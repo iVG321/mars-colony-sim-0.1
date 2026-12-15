@@ -10,8 +10,17 @@ namespace MarsColony.Forecast;
 public static class Forecaster
 {
     public static ForecastSnapshot Run(Colony colony, double horizonSols, double co2DangerKpa)
+        => Prepare(colony, horizonSols, co2DangerKpa)();
+
+    /// <summary>Copies the colony now; the returned job runs the copy ahead and may run on any thread (the copy shares nothing that changes).</summary>
+    public static Func<ForecastSnapshot> Prepare(Colony colony, double horizonSols, double co2DangerKpa)
     {
         var copy = colony.Clone();
+        return () => RunCopy(copy, horizonSols, co2DangerKpa);
+    }
+
+    static ForecastSnapshot RunCopy(Colony copy, double horizonSols, double co2DangerKpa)
+    {
         double start = copy.TimeS, sol = copy.SolS;
         long ticks = (long)Math.Ceiling(horizonSols * sol / copy.TickS);
         int dead0 = copy.Dead;
