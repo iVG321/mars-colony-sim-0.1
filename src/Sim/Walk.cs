@@ -23,6 +23,7 @@ public sealed partial class Colony
     double[] _cNext = Array.Empty<double>();  // when they next think
     double[] _cStay = Array.Empty<double>();  // when the stay at the goal ends
     long[] _cTicket = Array.Empty<long>();    // the lock's done count that frees them
+    int[] _cPick = Array.Empty<int>();        // indoors by day: which spot of the room (-1: their own bunk)
     long[] _lockDone = Array.Empty<long>();   // per airlock: cycles finished
     ulong _crewRng;
 
@@ -39,6 +40,7 @@ public sealed partial class Colony
         _cPhase = new byte[n]; _cAt = new int[n]; _cGoal = new int[n]; _cOut = new bool[n];
         _cX0 = new double[n]; _cY0 = new double[n]; _cT0 = new double[n]; _cX1 = new double[n]; _cY1 = new double[n]; _cT1 = new double[n];
         _cNext = new double[n]; _cStay = new double[n]; _cTicket = new long[n];
+        _cPick = Enumerable.Repeat(-1, n).ToArray();
         _lockDone = new long[m.ABuilding.Length];
         for (int i = 0; i < n; i++)
         {
@@ -57,6 +59,7 @@ public sealed partial class Colony
         _cX0 = (double[])o._cX0.Clone(); _cY0 = (double[])o._cY0.Clone(); _cT0 = (double[])o._cT0.Clone();
         _cX1 = (double[])o._cX1.Clone(); _cY1 = (double[])o._cY1.Clone(); _cT1 = (double[])o._cT1.Clone();
         _cNext = (double[])o._cNext.Clone(); _cStay = (double[])o._cStay.Clone(); _cTicket = (long[])o._cTicket.Clone();
+        _cPick = (int[])o._cPick.Clone();
         _lockDone = (long[])o._lockDone.Clone();
         _crewRng = o._crewRng;
         _walkSpeed = o._walkSpeed; _rethinkS = o._rethinkS; _insideStayS = o._insideStayS; _choreShare = o._choreShare; _choreS = o._choreS;
@@ -97,7 +100,11 @@ public sealed partial class Colony
 
         // what they want: bed at night; by day a stay indoors, now and then a chore at an outdoor building
         bool night = IsNight(LocalHourAt(t));
-        if (night) { if (_cGoal[i] != home) { _cGoal[i] = home; _cStay[i] = t; } }
+        if (night)
+        {
+            if (_cGoal[i] != home) { _cGoal[i] = home; _cStay[i] = t; }
+            if (_cPick[i] >= 0 && _cAt[i] == home && !_cOut[i] && _cPhase[i] == AtPlace) { _cPick[i] = -1; Leg(i, home, t); return; } // to bed
+        }
         else if (t >= _cStay[i] && _cAt[i] == _cGoal[i])
         {
             int site = _home[i];
@@ -111,6 +118,13 @@ public sealed partial class Colony
             {
                 _cGoal[i] = home;
                 _cStay[i] = t + _insideStayS * (0.5 + Next01());
+                if (_cAt[i] == home && !_cOut[i])
+                {
+                    // a new stay indoors: another spot in the room (the galley, a desk, a window), a short honest walk
+                    _cPick[i] = (int)(Next01() * IndoorSpots);
+                    Leg(i, home, t);
+                    return;
+                }
             }
         }
 
@@ -137,6 +151,8 @@ public sealed partial class Colony
         }
         Leg(i, goal, t);
     }
+
+    const int IndoorSpots = 8;
 
     bool IsNight(double hour) => _sleepFrom > _sleepTo ? hour >= _sleepFrom || hour < _sleepTo : hour >= _sleepFrom && hour < _sleepTo;
 
@@ -194,9 +210,10 @@ public sealed partial class Colony
         }
         if (m.BIndoor[b])
         {
-            // along the room's long side, two rows
+            // along the room's long side, two rows: their own bunk at night, the picked spot by day
+            if (_cPick[i] >= 0 && b == m.SiteHome[site]) slot = _cPick[i] + 3;
             bool alongX = hx >= hy;
-            double along = ((slot % 4) - 1.5) * Math.Min(1.5, (alongX ? hx : hy) * 0.4);
+            double along = ((slot % 4) - 1.5) * Math.Min(1.5, (alongX ? hx : hy) * 0.4) + (slot >= 4 ? ((slot / 8) % 2 == 0 ? 0.6 : -0.6) : 0);
             double across = ((slot / 4) % 2 - 0.5) * Math.Min(1.0, (alongX ? hy : hx) * 0.4);
             return alongX ? (bx + along, by + across) : (bx + across, by + along);
         }
