@@ -1,0 +1,699 @@
+{
+  "_about": "PROPOSED values for five future buildings (docs/buildings.md, 'Tier 2 physics specs', 2026-10-09). Nothing in sim-core, sim-runner, the game or the tests loads this file, and its status 'proposed' is not one the loader accepts, so it cannot be loaded by mistake. When a building is implemented, its entries move into devices.json or scenario_p0.json with a real status (sourced, derived, placeholder, lever or assumption). Each note starts with the basis the value would carry then. Keys follow devices.json (location, mass, packed_volume, footprint_w, footprint_d, power, ...).",
+  "greenhouse": {
+    "location": {
+      "value": "module",
+      "unit": "-",
+      "status": "proposed",
+      "note": "Basis: placeholder. Pressurised outdoor module whose air joins the habitat air, like workshop; its electrical power heats that air (less the energy stored in biomass)"
+    },
+    "mass": {
+      "value": 2500,
+      "unit": "kg",
+      "status": "proposed",
+      "note": "Basis: placeholder. Shell, racks, LED bars, pumps and condenser; workshop is 1,500 kg for 20 m3. Read through Sim.KitMassKg"
+    },
+    "packed_volume": {
+      "value": 30,
+      "unit": "m3",
+      "status": "proposed",
+      "note": "Basis: placeholder. Folded racks; below the 40 m3 pressurised volume. A 60 m3 ship budget (gameplay-loop 15.3) makes this half a window"
+    },
+    "footprint_w": {
+      "value": 8,
+      "unit": "m",
+      "status": "proposed",
+      "note": "Basis: placeholder. Cylinder 3 m across and 8 m long lying along x (concept art 20)"
+    },
+    "footprint_d": {
+      "value": 3,
+      "unit": "m",
+      "status": "proposed",
+      "note": "Basis: placeholder. Concept art 20"
+    },
+    "volume": {
+      "value": 40,
+      "unit": "m3",
+      "status": "proposed",
+      "note": "Basis: placeholder. Pressurised volume joined to the habitat air; below the 56.5 m3 gross cylinder, for racks and aisles"
+    },
+    "wall_area": {
+      "value": 89.5,
+      "unit": "m2",
+      "status": "proposed",
+      "note": "Basis: derived. 3 m x 8 m cylinder: side plus two ends, as workshop.wall_area is computed"
+    },
+    "heat_capacity": {
+      "value": 0.86,
+      "unit": "MJ/K",
+      "status": "proposed",
+      "note": "Basis: placeholder. Scaled from workshop (0.5 MJ/K for 52 m2 of wall) by wall area"
+    },
+    "leak": {
+      "value": 0.01,
+      "unit": "per sol",
+      "status": "proposed",
+      "note": "Basis: placeholder. Share of the module's own air lost per sol, as workshop.leak"
+    },
+    "growing_area": {
+      "value": 20,
+      "unit": "m2",
+      "status": "proposed",
+      "note": "Basis: placeholder. Racks in two tiers over an 18 m2 floor strip; 36% of one person's diet at full light (buildings.md S1)"
+    },
+    "led_efficacy": {
+      "value": 2.5,
+      "unit": "umol/J",
+      "status": "proposed",
+      "source": "Kusuma, Pattison and Bugbee 2020, Horticulture Research 7:56",
+      "note": "Basis: sourced. Physics Bible 5.6 planning value; best commercial fixtures were about 2.8 umol/J in early 2020, limit 3.4 for white+red"
+    },
+    "ppfd": {
+      "value": 620,
+      "unit": "umol/m2/s",
+      "status": "proposed",
+      "note": "Basis: placeholder. Wheat in controlled environments is grown at roughly 500-1,000; 620 x 18 h gives 40 mol/m2/day, the Physics Bible 5.6 target"
+    },
+    "photoperiod": {
+      "value": 18,
+      "unit": "h",
+      "status": "proposed",
+      "note": "Basis: placeholder. Lit hours per sol that the daily light integral is computed over; 620 umol/m2/s x 18 h = 40.2 mol/m2/sol"
+    },
+    "led_power": {
+      "value": 4.96,
+      "unit": "kW",
+      "status": "proposed",
+      "note": "Basis: derived. Rated: growing_area x ppfd / led_efficacy. Spare power only, throttleable; growth is proportional to the energy it gets, up to the daily light cap"
+    },
+    "dli_max": {
+      "value": 40.2,
+      "unit": "mol/m2/day",
+      "status": "proposed",
+      "note": "Basis: derived. Daily light cap per sol: ppfd x photoperiod. Light beyond it is not asked for (plants saturate)"
+    },
+    "keep_alive_power": {
+      "value": 0.4,
+      "unit": "kW",
+      "status": "proposed",
+      "note": "Basis: placeholder. Pumps, fans, condensing coil and controls. An ordinary load at the P-level just below water_recycler, so crops do not die in a storm"
+    },
+    "radiation_use_efficiency": {
+      "value": 0.7,
+      "unit": "g/mol",
+      "status": "proposed",
+      "source": "Wheeler, NASA crop productivity work (NTRS 20150022488)",
+      "note": "Basis: placeholder. Dry organic biomass per mol of PAR. Reported CEA values 0.4-0.6 g/mol (secondary), ceiling 1.6 g/mol (12% of PAR); 0.7 reproduces about 55 m2 per person, close to NASA's about 50 m2"
+    },
+    "harvest_index": {
+      "value": 0.41,
+      "unit": "1",
+      "status": "proposed",
+      "source": "Wheeler et al., NASA Biomass Production Chamber totals",
+      "note": "Basis: sourced. Edible share of dry biomass: 196 kg edible of 481 kg dry in NASA Kennedy Biomass Production Chamber crops"
+    },
+    "co2_per_kg_biomass": {
+      "value": 1.6129,
+      "unit": "kg/kg",
+      "status": "proposed",
+      "note": "Basis: derived. 1.00 kg CO2 per 0.62 kg dry food (crew.co2_produced / food): the plants make what the crew burns. Computed from crew values in code, not stored"
+    },
+    "o2_per_kg_biomass": {
+      "value": 1.3548,
+      "unit": "kg/kg",
+      "status": "proposed",
+      "note": "Basis: derived. 0.84 kg O2 per 0.62 kg dry food (crew.o2_consumed / food). Assimilation quotient CO2/O2 = 0.866, as Wheeler's range for non-carbohydrate crops"
+    },
+    "water_per_kg_biomass": {
+      "value": 0.7419,
+      "unit": "kg/kg",
+      "status": "proposed",
+      "note": "Basis: derived. 1 + O2 - CO2 per kg, so mass balances exactly; metabolic water of the same food is 0.46 kg/person/day against the BVAD 0.4"
+    },
+    "mineral_per_kg_biomass": {
+      "value": 0.05,
+      "unit": "kg/kg",
+      "status": "proposed",
+      "note": "Basis: placeholder. Mineral nutrients taken from the nutrient store and left in the residue; ash of dry plant matter is a few percent to about 10%"
+    },
+    "transpiration_ratio": {
+      "value": 150,
+      "unit": "kg/kg",
+      "status": "proposed",
+      "source": "Wheeler, NASA Biomass Production Chamber wheat gas exchange",
+      "note": "Basis: placeholder. Water transpired per kg of dry biomass: 4.5 L/m2/day average over an 86-day wheat stand in the Biomass Production Chamber, at about 30 g/m2/day"
+    },
+    "condensate_recovery": {
+      "value": 0.995,
+      "unit": "1",
+      "status": "proposed",
+      "note": "Basis: placeholder. Share of transpired water the module's cooling coil returns to the tank; the rest goes to the water sink"
+    },
+    "energy_per_kg_biomass": {
+      "value": 17.5,
+      "unit": "MJ/kg",
+      "status": "proposed",
+      "note": "Basis: sourced. Typical energy content of dry plant matter (17-20 MJ/kg); the share of LED energy it stores is about 3%"
+    },
+    "co2_full_rate_above": {
+      "value": 0.1,
+      "unit": "kPa",
+      "status": "proposed",
+      "note": "Basis: placeholder. Uptake is full above this cabin CO2 partial pressure (about 1,000 ppm, a typical growth-chamber setting); equals co2_scrubber.floor"
+    },
+    "co2_compensation": {
+      "value": 0.01,
+      "unit": "kPa",
+      "status": "proposed",
+      "note": "Basis: placeholder. No net uptake at or below this; C3 crops compensate near 0.005-0.01 kPa"
+    },
+    "water_reserve": {
+      "value": 200,
+      "unit": "kg",
+      "status": "proposed",
+      "note": "Basis: placeholder. Never draws growth water below this tank level: the crew first"
+    },
+    "led_cutout_above": {
+      "value": 297.15,
+      "unit": "K",
+      "status": "proposed",
+      "note": "Basis: placeholder. Lights stop above 24 C cabin temperature and resume below 23 C (comfort 20-25 C, NASA-STD-3001)"
+    },
+    "led_resume_below": {
+      "value": 296.15,
+      "unit": "K",
+      "status": "proposed",
+      "note": "Basis: placeholder. 23 C"
+    },
+    "establishment": {
+      "value": 25,
+      "unit": "sol",
+      "status": "proposed",
+      "source": "Wheeler, NASA Biomass Production Chamber wheat gas exchange",
+      "note": "Basis: sourced. Canopy reaches full gas exchange this long after planting: stand photosynthesis peaked at 25 days in the 86-day Biomass Production Chamber wheat study"
+    },
+    "crew_labour": {
+      "value": 1.0,
+      "unit": "h/sol",
+      "status": "proposed",
+      "note": "Basis: placeholder. Colonist-hours of tending for 20 m2 (planting, harvest, checks); view only until jobs exist"
+    },
+    "build_time": {
+      "value": 12,
+      "unit": "h",
+      "status": "proposed",
+      "note": "Basis: placeholder. Colonist-hours of work to build it (two colonists); a pressurised module with water and gas lines, between workshop (6 h) and airlock plus fit-out"
+    }
+  },
+  "kilopower": {
+    "location": {
+      "value": "outside",
+      "unit": "-",
+      "status": "proposed",
+      "note": "Basis: placeholder. Surface-sited unit, not in the lander hull; waste heat is rejected to the sky by its radiator"
+    },
+    "electric_output": {
+      "value": 10,
+      "unit": "kW",
+      "status": "proposed",
+      "source": "NASA Kilopower project; Physics Bible 5.1",
+      "note": "Basis: sourced. Kilopower-class 10 kWe unit (Physics Bible 5.1)"
+    },
+    "output_fade": {
+      "value": 0.03,
+      "unit": "per Earth year",
+      "status": "proposed",
+      "note": "Basis: placeholder. Same as reactor.output_fade; real fade mechanisms need sourcing"
+    },
+    "thermal_ratio": {
+      "value": 4.33,
+      "unit": "1",
+      "status": "proposed",
+      "source": "NASA Kilopower project",
+      "note": "Basis: sourced. 43.3 kWth / 10 kWe (Physics Bible 5.1), as reactor.thermal_ratio"
+    },
+    "service_life": {
+      "value": 12,
+      "unit": "Earth year",
+      "status": "proposed",
+      "source": "Physics Bible 5.1",
+      "note": "Basis: sourced. Lower bound of the 12-15 year design life"
+    },
+    "mass": {
+      "value": 1500,
+      "unit": "kg",
+      "status": "proposed",
+      "source": "Physics Bible 5.1 (secondary; primary NASA report to check)",
+      "note": "Basis: sourced. 10 kWe Mars variant, about 6.7 W/kg"
+    },
+    "packed_volume": {
+      "value": 6,
+      "unit": "m3",
+      "status": "proposed",
+      "note": "Basis: placeholder. Radiator umbrella stowed; 250 kg/m3"
+    },
+    "footprint_w": {
+      "value": 8,
+      "unit": "m",
+      "status": "proposed",
+      "note": "Basis: placeholder. Radiator umbrella 6 m across plus working clearance"
+    },
+    "footprint_d": {
+      "value": 8,
+      "unit": "m",
+      "status": "proposed",
+      "note": "Basis: placeholder. As footprint_w"
+    },
+    "stirling_units": {
+      "value": 8,
+      "unit": "1",
+      "status": "proposed",
+      "note": "Basis: placeholder. Ring of eight converters as concept art 18 (KRUSTY, the 1 kWe test, used eight)"
+    },
+    "radiator_temperature": {
+      "value": 400,
+      "unit": "K",
+      "status": "proposed",
+      "note": "Basis: placeholder. Heat-pipe radiator temperature that sizes the area; solved each tick for the why card, not a control"
+    },
+    "radiator_emissivity": {
+      "value": 0.9,
+      "unit": "1",
+      "status": "proposed",
+      "note": "Basis: placeholder. Coated radiator surface"
+    },
+    "radiator_area": {
+      "value": 28,
+      "unit": "m2",
+      "status": "proposed",
+      "note": "Basis: derived. Effective single-side area to reject 33.3 kW at 400 K against 210 K surroundings: Q / (eps sigma (T^4 - T_sink^4)) = 27.6 m2; an umbrella 6 m across is 28.3 m2"
+    },
+    "startup_ramp": {
+      "value": 6,
+      "unit": "h",
+      "status": "proposed",
+      "note": "Basis: placeholder. Linear rise from zero to full output after a cold start or a restart; heat pipes and converters warm slowly"
+    },
+    "exclusion_reference_distance": {
+      "value": 1000,
+      "unit": "m",
+      "status": "proposed",
+      "source": "NASA Fission Surface Power requirements (Physics Bible 5.1)",
+      "note": "Basis: sourced. Dose requirement point of NASA Fission Surface Power: 5 rem/year above background at 1 km for 40 kWe"
+    },
+    "exclusion_reference_power": {
+      "value": 40,
+      "unit": "kW",
+      "status": "proposed",
+      "source": "Physics Bible 5.1",
+      "note": "Basis: sourced. The 40 kWe Fission Surface Power class the reference distance belongs to"
+    },
+    "shield_areal_mass_per_decade": {
+      "value": 600,
+      "unit": "kg/m2",
+      "status": "proposed",
+      "note": "Basis: placeholder. Areal mass of regolith that cuts the dose tenfold: 0.4 m at 1,500 kg/m3. Order of magnitude from concrete shielding data scaled by density"
+    },
+    "build_time": {
+      "value": 16,
+      "unit": "h",
+      "status": "proposed",
+      "note": "Basis: placeholder. Colonist-hours of work (two colonists); pit, core, converters, radiator and cable. Robots do not handle the core"
+    },
+    "repair_time": {
+      "value": 4,
+      "unit": "h",
+      "status": "proposed",
+      "note": "Basis: placeholder. As events.failure.repair_time"
+    }
+  },
+  "water_recovery": {
+    "location": {
+      "value": "inside",
+      "unit": "-",
+      "status": "proposed",
+      "note": "Basis: placeholder. A rack inside the lander or H1; all its electrical power becomes cabin heat (its evaporation and condensation cancel inside)"
+    },
+    "mass": {
+      "value": 350,
+      "unit": "kg",
+      "status": "proposed",
+      "note": "Basis: placeholder. Recycler kit (250 kg) plus brine processor; ISS water recovery racks are of this order, not sourced"
+    },
+    "packed_volume": {
+      "value": 1.5,
+      "unit": "m3",
+      "status": "proposed",
+      "note": "Basis: placeholder. One rack crated"
+    },
+    "power": {
+      "value": 300,
+      "unit": "W",
+      "status": "proposed",
+      "note": "Basis: placeholder. Stage 1 (distillation and filtering), as water_recycler.power; runs all the time"
+    },
+    "stage1_recovery": {
+      "value": 0.935,
+      "unit": "1",
+      "status": "proposed",
+      "source": "NASA, reported by Space.com 2023 (ISS reaches 98% water recycling)",
+      "note": "Basis: sourced. ISS recovery before the Brine Processor Assembly was 93-94%"
+    },
+    "total_recovery": {
+      "value": 0.98,
+      "unit": "1",
+      "status": "proposed",
+      "source": "NASA, reported by Space.com 2023",
+      "note": "Basis: sourced. ISS recovery with the Brine Processor Assembly, announced by NASA in 2023"
+    },
+    "brine_recovery": {
+      "value": 0.6923,
+      "unit": "1",
+      "status": "proposed",
+      "note": "Basis: derived. (total_recovery - stage1_recovery) / (1 - stage1_recovery): the share of brine water the brine processor gets back. Computed in code"
+    },
+    "brine_power": {
+      "value": 160,
+      "unit": "W",
+      "status": "proposed",
+      "note": "Basis: derived. Brine processor while it runs: 0.2 kg/h x 0.8 kWh/kg"
+    },
+    "brine_rate": {
+      "value": 0.2,
+      "unit": "kg/h",
+      "status": "proposed",
+      "note": "Basis: placeholder. Most brine water it evaporates per hour; the crew's brine is 0.045 kg/h on average, so it runs about 18% of the time"
+    },
+    "brine_energy": {
+      "value": 0.8,
+      "unit": "kWh/kg",
+      "status": "proposed",
+      "note": "Basis: derived. Latent heat of evaporation (2.44 MJ/kg = 0.68 kWh/kg) plus 18% for heating and fans"
+    },
+    "brine_start_at": {
+      "value": 1,
+      "unit": "kg",
+      "status": "proposed",
+      "note": "Basis: placeholder. Starts a batch when the brine tank holds this much, runs until empty"
+    },
+    "brine_tank": {
+      "value": 20,
+      "unit": "kg",
+      "status": "proposed",
+      "note": "Basis: placeholder. When full, stage 1 sends its reject straight to the water sink (recovery falls to stage1_recovery)"
+    },
+    "standby_recycler": {
+      "value": true,
+      "unit": "-",
+      "status": "proposed",
+      "note": "Basis: placeholder. The lander recycler goes to standby while this unit is running, so the two do not both draw 300 W"
+    },
+    "build_time": {
+      "value": 4,
+      "unit": "h",
+      "status": "proposed",
+      "note": "Basis: placeholder. Colonist-hours of work (one colonist); a rack with water lines, between the recycler (1.5 h) and the Sabatier plant (4 h)"
+    }
+  },
+  "sintering_plant": {
+    "location": {
+      "value": "outside",
+      "unit": "-",
+      "status": "proposed",
+      "note": "Basis: placeholder. Waste heat stays outside; the hot blocks cool on a stack beside it"
+    },
+    "mass": {
+      "value": 800,
+      "unit": "kg",
+      "status": "proposed",
+      "note": "Basis: placeholder. Hopper, conveyor, microwave furnace, condenser and block press; not sourced"
+    },
+    "packed_volume": {
+      "value": 4,
+      "unit": "m3",
+      "status": "proposed",
+      "note": "Basis: placeholder. Folded conveyor and furnace"
+    },
+    "footprint_w": {
+      "value": 6,
+      "unit": "m",
+      "status": "proposed",
+      "note": "Basis: placeholder. Hopper, conveyor, furnace and a block stack (concept art 17)"
+    },
+    "footprint_d": {
+      "value": 4,
+      "unit": "m",
+      "status": "proposed",
+      "note": "Basis: placeholder. Concept art 17"
+    },
+    "power": {
+      "value": 3,
+      "unit": "kW",
+      "status": "proposed",
+      "note": "Basis: placeholder. Most it draws at the bus; spare power only, throttleable. Sets throughput: 5.47 kg/h of regolith"
+    },
+    "throttleable": {
+      "value": true,
+      "unit": "-",
+      "status": "proposed",
+      "note": "Basis: placeholder. Takes whatever spare power there is, up to its rating"
+    },
+    "sinter_temperature": {
+      "value": 1373,
+      "unit": "K",
+      "status": "proposed",
+      "source": "Korea Institute of Civil Engineering and Building Technology microwave sintering of KLS-1 simulant (reported by MBT Mag)",
+      "note": "Basis: sourced. 1,100 C: microwave sintering of lunar simulant at 1,080-1,120 C held 10 minutes gave blocks of 2.11 g/cm3"
+    },
+    "heating_efficiency": {
+      "value": 0.5,
+      "unit": "1",
+      "status": "proposed",
+      "note": "Basis: placeholder. Share of electrical energy that ends up as heat in the regolith (microwave coupling and wall loss)"
+    },
+    "specific_heat": {
+      "value": 0.8,
+      "unit": "kJ/(kg*K)",
+      "status": "proposed",
+      "source": "Physics Bible 2",
+      "note": "Basis: sourced. constants.json water_ice.specific_heat_regolith; rises at high temperature, so slightly low"
+    },
+    "excavation_energy": {
+      "value": 4,
+      "unit": "Wh/kg",
+      "status": "proposed",
+      "source": "NASA RASSOR 2.0 (NTRS 20210011366)",
+      "note": "Basis: sourced. RASSOR-class digging, as rover.excavation_energy; the plant's own scoop and conveyor"
+    },
+    "regolith_water": {
+      "value": 0.02,
+      "unit": "1",
+      "status": "proposed",
+      "source": "Leshin et al. 2013, Science 341 (Physics Bible 2)",
+      "note": "Basis: sourced. Water released on heating, by mass; about 2% in Gale fines"
+    },
+    "perchlorate": {
+      "value": 0.006,
+      "unit": "1",
+      "status": "proposed",
+      "source": "Hecht et al. 2009, Science 325",
+      "note": "Basis: sourced. Perchlorate by mass, 0.6 wt% at the Phoenix site"
+    },
+    "perchlorate_o2_fraction": {
+      "value": 0.5356,
+      "unit": "1",
+      "status": "proposed",
+      "note": "Basis: derived. O2 released per kg of calcium perchlorate when it decomposes: Ca(ClO4)2 -> CaCl2 + 4 O2, 128 / 238.98. Computed in code"
+    },
+    "water_capture": {
+      "value": 0.8,
+      "unit": "1",
+      "status": "proposed",
+      "note": "Basis: placeholder. Share of the released water the condenser returns to the tank; the rest goes to the water sink"
+    },
+    "block_density": {
+      "value": 2110,
+      "unit": "kg/m3",
+      "status": "proposed",
+      "source": "KICT KLS-1 microwave sintering",
+      "note": "Basis: sourced. Microwave-sintered simulant blocks"
+    },
+    "block_strength": {
+      "value": 40,
+      "unit": "MPa",
+      "status": "proposed",
+      "source": "arXiv 2308.14331, Synthetic space bricks from lunar and martian regolith via sintering",
+      "note": "Basis: sourced. Sintered Mars simulant (MGS-1) blocks reach 40-45 MPa; 6 MPa carries their own weight on Mars"
+    },
+    "block_store_capacity": {
+      "value": 20000,
+      "unit": "kg",
+      "status": "proposed",
+      "note": "Basis: placeholder. Block stack beside the plant; the plant waits when full"
+    },
+    "dust_emission": {
+      "value": 3e-05,
+      "unit": "kg/kg",
+      "status": "proposed",
+      "note": "Basis: placeholder. Airborne dust per kg of regolith handled at the hopper and conveyor; uncontrolled transfer points emit of the order 1e-6 to 1e-4 kg/kg (AP-42-type factors, to verify), and Mars has no humidity"
+    },
+    "dust_cross_section": {
+      "value": 400,
+      "unit": "m2/kg",
+      "status": "proposed",
+      "note": "Basis: derived. 3 Q / (4 r rho) with Q = 2, r = 1.5 um, rho = 2,500 kg/m3: transmission lost per kg of dust per m2 of panel"
+    },
+    "dust_spread_radius": {
+      "value": 50,
+      "unit": "m",
+      "status": "proposed",
+      "note": "Basis: placeholder. Dust falls evenly over a disc this wide around the plant (crude; no wind)"
+    },
+    "build_time": {
+      "value": 10,
+      "unit": "h",
+      "status": "proposed",
+      "note": "Basis: placeholder. Colonist-hours of work (two colonists); between the airlock (12 h) and the workshop (6 h)"
+    }
+  },
+  "ch4_generator": {
+    "location": {
+      "value": "outside",
+      "unit": "-",
+      "status": "proposed",
+      "note": "Basis: placeholder. Combustion and condenser outdoors; waste heat stays outside. Kept at least 30 m from crewed modules (methane and oxygen stored near each other)"
+    },
+    "mass": {
+      "value": 250,
+      "unit": "kg",
+      "status": "proposed",
+      "note": "Basis: placeholder. 5 kWe engine-generator (or fuel cell) with condenser, radiator and valves; not sourced"
+    },
+    "packed_volume": {
+      "value": 1.2,
+      "unit": "m3",
+      "status": "proposed",
+      "note": "Basis: placeholder. One generator crated"
+    },
+    "footprint_w": {
+      "value": 3,
+      "unit": "m",
+      "status": "proposed",
+      "note": "Basis: placeholder. Skid"
+    },
+    "footprint_d": {
+      "value": 2,
+      "unit": "m",
+      "status": "proposed",
+      "note": "Basis: placeholder. Skid"
+    },
+    "electric_output": {
+      "value": 5,
+      "unit": "kW",
+      "status": "proposed",
+      "note": "Basis: placeholder. Net at the bus, auxiliary loads included. Sized to carry the arrival kit's average 5.5 kW load nearly alone"
+    },
+    "electric_efficiency": {
+      "value": 0.35,
+      "unit": "1",
+      "status": "proposed",
+      "note": "Basis: placeholder. Electric output over the fuel's lower heating value. Between a small methane Stirling set (about 30%, vendor figure) and solid-oxide fuel cell hybrids (about 60%, secondary)"
+    },
+    "fuel_lhv": {
+      "value": 802.3,
+      "unit": "kJ/mol",
+      "status": "proposed",
+      "source": "Standard formation enthalpies (NIST Chemistry WebBook values); Cantera heating-value guide gives 50.025 MJ/kg",
+      "note": "Basis: sourced. CH4 + 2 O2 -> CO2 + 2 H2O(g) at 298 K: 2 x 241.83 + 393.51 + 74.87 kJ/mol; 50.01 MJ/kg"
+    },
+    "start_below_soc": {
+      "value": 0.25,
+      "unit": "1",
+      "status": "proposed",
+      "note": "Basis: placeholder. Auto mode starts when the lander battery falls below this charge"
+    },
+    "stop_at_soc": {
+      "value": 0.5,
+      "unit": "1",
+      "status": "proposed",
+      "note": "Basis: placeholder. and stops at this charge, well under the spare-load start charge (0.95), so no spare-only load ever runs on burned methane"
+    },
+    "condenser_recovery": {
+      "value": 0.95,
+      "unit": "1",
+      "status": "proposed",
+      "note": "Basis: placeholder. Share of the exhaust water returned to the tank; the rest leaves as vapour to the water sink"
+    },
+    "build_time": {
+      "value": 6,
+      "unit": "h",
+      "status": "proposed",
+      "note": "Basis: placeholder. Colonist-hours of work (two colonists); gas lines to the methane store and the O2 tank"
+    },
+    "safe_distance": {
+      "value": 30,
+      "unit": "m",
+      "status": "proposed",
+      "note": "Basis: placeholder. Minimum distance from any crewed module"
+    }
+  },
+  "stores": {
+    "o2_bulk": {
+      "value": 0,
+      "unit": "kg",
+      "status": "proposed",
+      "note": "Basis: placeholder. New O2 store for the generator, empty at landing; filled by Sabatier O2 once the cabin and the EVA cylinders are full"
+    },
+    "o2_bulk_capacity": {
+      "value": 600,
+      "unit": "kg",
+      "status": "proposed",
+      "note": "Basis: placeholder. Low-pressure tank in the lander's former oxygen tank section (4.7 t at 3 bar possible); 600 kg is 150 kg of methane burned, about 6 sols at 5 kW"
+    },
+    "food": {
+      "value": 1900,
+      "unit": "kg",
+      "status": "proposed",
+      "note": "Basis: derived. Dry food at landing: one resupply window for four crew (2.48 kg/day x 759 sols), buildings.md 2.0"
+    },
+    "food_capacity": {
+      "value": 3000,
+      "unit": "kg",
+      "status": "proposed",
+      "note": "Basis: placeholder. Storage depot"
+    },
+    "food_eaten": {
+      "value": 0.62,
+      "unit": "kg/day",
+      "status": "proposed",
+      "source": "NASA NTRS 20190027563",
+      "note": "Basis: sourced. Dry food per person, Physics Bible 2 (NASA Astronaut Mass Balance)"
+    },
+    "nutrients": {
+      "value": 10,
+      "unit": "kg",
+      "status": "proposed",
+      "note": "Basis: placeholder. Imported mineral nutrients for the greenhouse; 0.028 kg/sol at full light lasts about 355 sols"
+    },
+    "blocks_capacity": {
+      "value": 20000,
+      "unit": "kg",
+      "status": "proposed",
+      "note": "Basis: placeholder. See sintering_plant.block_store_capacity"
+    }
+  },
+  "build_recipes": {
+    "landing_pad_blocks": {
+      "value": 14900,
+      "unit": "kg",
+      "status": "proposed",
+      "note": "Basis: derived. A 1 cm sintered layer over the 30 m pad circle: 707 m2 x 0.01 m x 2,110 kg/m3; same order as the 20 t of loose regolith in buildings.md 2.3"
+    },
+    "kilopower_shield_wall_blocks": {
+      "value": 24000,
+      "unit": "kg",
+      "status": "proposed",
+      "note": "Basis: derived. A wall 10 m wide and 2 m high of two decades (1,200 kg/m2): 20 m2 x 1,200 kg/m2"
+    }
+  }
+}

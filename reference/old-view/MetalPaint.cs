@@ -1,0 +1,277 @@
+namespace MarsColony.Game.View;
+
+/// The console's material (HUD console, Ivo 2026-12-11; art/hud_target_v1.jpg is the target): worn brushed metal with bevels, rivets, grills, hazard trim
+/// and dark recessed glass. Everything is drawn with the canvas calls from one small procedural texture made once, so the frame costs a few hundred draw
+/// commands, redrawn only when the window size changes.
+public static class MetalPaint
+{
+    public static readonly Color Steel = new(0.30f, 0.31f, 0.33f);
+    public static readonly Color SteelDark = new(0.17f, 0.18f, 0.20f);
+    public static readonly Color SteelLight = new(0.42f, 0.43f, 0.45f);
+    public static readonly Color Glass = new(0.055f, 0.07f, 0.085f, 0.97f);
+    public static readonly Color GlassEdge = new(0.40f, 0.44f, 0.48f, 0.55f);
+    public static readonly Color HazardPaint = new(0.86f, 0.50f, 0.13f);
+    public static readonly Color Ink = new(0.90f, 0.92f, 0.94f);
+    public static readonly Color InkDim = new(0.62f, 0.66f, 0.70f);
+    public static readonly Color InkFaint = new(0.48f, 0.52f, 0.56f);
+    public static readonly Color Amber = new(0.98f, 0.72f, 0.25f);
+    public static readonly Color Red = new(0.95f, 0.30f, 0.26f);
+    public static readonly Color Teal = new(0.42f, 0.86f, 0.86f);
+    public static readonly Color Green = new(0.45f, 0.86f, 0.50f);
+
+    private static ImageTexture? _brushed;
+
+    /// Brushed, worn metal: horizontal streaks, a fine grain and a few scratches and dust specks, grey around 0.5 so a tint multiplies it.
+    public static Texture2D Brushed => _brushed ??= MakeBrushed();
+
+    private static ImageTexture MakeBrushed()
+    {
+        const int w = 256, h = 128;
+        var img = Image.CreateEmpty(w, h, false, Image.Format.Rgb8);
+        var rnd = new Random(4242);
+        var rows = new float[h];
+        for (int y = 0; y < h; y++) rows[y] = (float)(rnd.NextDouble() - 0.5) * 0.10f;
+        // streaks: each row has a slowly varying brightness along x
+        for (int y = 0; y < h; y++)
+        {
+            float phase = (float)rnd.NextDouble() * 6.28f, freq = 0.02f + (float)rnd.NextDouble() * 0.05f;
+            for (int x = 0; x < w; x++)
+            {
+                float v = 0.82f + rows[y] + Mathf.Sin(phase + x * freq) * 0.025f + (float)(rnd.NextDouble() - 0.5) * 0.06f;
+                img.SetPixel(x, y, new Color(v, v, v));
+            }
+        }
+        // scratches: short light and dark diagonal strokes
+        for (int k = 0; k < 40; k++)
+        {
+            int x0 = rnd.Next(w), y0 = rnd.Next(h), len = 6 + rnd.Next(26);
+            float dy = (float)(rnd.NextDouble() - 0.5) * 0.5f, shade = rnd.NextDouble() < 0.5 ? 0.12f : -0.12f;
+            for (int i = 0; i < len; i++)
+            {
+                int x = (x0 + i) % w, y = ((int)(y0 + i * dy) % h + h) % h;
+                var c = img.GetPixel(x, y);
+                img.SetPixel(x, y, new Color(c.R + shade, c.G + shade, c.B + shade));
+            }
+        }
+        // dust specks and pits
+        for (int k = 0; k < 260; k++)
+        {
+            int x = rnd.Next(w), y = rnd.Next(h);
+            float shade = rnd.NextDouble() < 0.7 ? -0.18f : 0.10f;
+            var c = img.GetPixel(x, y);
+            img.SetPixel(x, y, new Color(c.R + shade, c.G + shade * 0.9f, c.B + shade * 0.8f));
+        }
+        return ImageTexture.CreateFromImage(img);
+    }
+
+    /// A chamfered outline: the rectangle with its corners cut by <paramref name="cut"/> (0 for square), clockwise from the top left.
+    public static Vector2[] Chamfer(Rect2 r, float cut, bool tl = true, bool tr = true, bool br = true, bool bl = true)
+    {
+        var p = new List<Vector2>(8);
+        float x0 = r.Position.X, y0 = r.Position.Y, x1 = r.End.X, y1 = r.End.Y;
+        if (tl && cut > 0) { p.Add(new(x0, y0 + cut)); p.Add(new(x0 + cut, y0)); } else p.Add(new(x0, y0));
+        if (tr && cut > 0) { p.Add(new(x1 - cut, y0)); p.Add(new(x1, y0 + cut)); } else p.Add(new(x1, y0));
+        if (br && cut > 0) { p.Add(new(x1, y1 - cut)); p.Add(new(x1 - cut, y1)); } else p.Add(new(x1, y1));
+        if (bl && cut > 0) { p.Add(new(x0 + cut, y1)); p.Add(new(x0, y1 - cut)); } else p.Add(new(x0, y1));
+        return p.ToArray();
+    }
+
+    /// A metal plate over a polygon: the brushed texture tinted <paramref name="tint"/>, a lit edge where the outline faces up or left and a shadowed
+    /// one where it faces down or right (the bevel), and a dark rim. The canvas item must repeat its textures (<see cref="Prepare"/>).
+    public static void Plate(CanvasItem ci, Vector2[] pts, Color tint, float bevel = 2f, float texScale = 1f)
+    {
+        var uvs = new Vector2[pts.Length];
+        for (int i = 0; i < pts.Length; i++) uvs[i] = pts[i] / (new Vector2(256, 128) * texScale);
+        var cols = new Color[pts.Length];
+        // a soft vertical shade: lighter at the top of the plate, darker at the bottom
+        float top = pts.Min(p => p.Y), bottom = pts.Max(p => p.Y), span = Mathf.Max(1f, bottom - top);
+        for (int i = 0; i < pts.Length; i++) cols[i] = tint.Lightened(0.10f * (1f - (pts[i].Y - top) / span)).Darkened(0.12f * ((pts[i].Y - top) / span));
+        ci.DrawPolygon(pts, cols, uvs, Brushed);
+        Bevel(ci, pts, bevel);
+    }
+
+    /// The bevel of a closed outline: lit edges face up or left, shadowed edges face down or right.
+    public static void Bevel(CanvasItem ci, Vector2[] pts, float width = 2f, float lit = 0.22f, float shade = 0.45f)
+    {
+        var centre = Vector2.Zero;
+        foreach (var p in pts) centre += p;
+        centre /= pts.Length;
+        for (int i = 0; i < pts.Length; i++)
+        {
+            Vector2 a = pts[i], b = pts[(i + 1) % pts.Length];
+            var dir = (b - a).Normalized();
+            var normal = new Vector2(dir.Y, -dir.X);
+            if (normal.Dot((a + b) / 2 - centre) < 0) normal = -normal;   // outward
+            float face = -normal.Y * 0.8f - normal.X * 0.6f;   // up and left are lit
+            var inset = -normal * (width * 0.5f + 0.5f);
+            var col = face > 0 ? new Color(1, 1, 1, lit * Mathf.Clamp(face, 0.25f, 1f)) : new Color(0, 0, 0, shade * Mathf.Clamp(-face, 0.3f, 1f));
+            ci.DrawLine(a + inset, b + inset, col, width);
+        }
+        ci.DrawPolyline([.. pts, pts[0]], new Color(0.03f, 0.03f, 0.04f, 0.9f), 1f);
+    }
+
+    /// A recessed screen: dark glass, its upper and left inner edges in shadow, its lower and right edges catching a little light.
+    public static void Inset(CanvasItem ci, Rect2 r, Color? glass = null, Color? rim = null, float cut = 3f)
+    {
+        var pts = Chamfer(r, cut);
+        ci.DrawColoredPolygon(pts, glass ?? Glass);
+        for (int i = 0; i < pts.Length; i++)
+        {
+            Vector2 a = pts[i], b = pts[(i + 1) % pts.Length];
+            var d = b - a;
+            bool upperLeft = d.X > 0.1f && Mathf.Abs(d.Y) < Mathf.Abs(d.X) || d.Y < -0.1f && Mathf.Abs(d.X) < Mathf.Abs(d.Y);   // the top edge runs right, the left edge runs up
+            ci.DrawLine(a, b, upperLeft ? new Color(0, 0, 0, 0.75f) : new Color(1, 1, 1, 0.16f), 1.5f);
+        }
+        if (rim is { } rc) ci.DrawPolyline([.. pts, pts[0]], rc, 1.5f);
+    }
+
+    public static void Rivet(CanvasItem ci, Vector2 c, float r = 3f)
+    {
+        ci.DrawCircle(c + new Vector2(0.6f, 0.9f), r + 0.6f, new Color(0, 0, 0, 0.55f));
+        ci.DrawCircle(c, r, SteelLight.Darkened(0.15f));
+        ci.DrawCircle(c - new Vector2(r * 0.25f, r * 0.25f), r * 0.55f, SteelLight.Lightened(0.25f));
+        ci.DrawCircle(c - new Vector2(r * 0.4f, r * 0.4f), r * 0.2f, new Color(1, 1, 1, 0.55f));
+    }
+
+    /// A grill of slots across the rectangle: each slot dark with a lit lower lip.
+    public static void Grill(CanvasItem ci, Rect2 r, bool vertical, float slot = 3f, float gap = 4f)
+    {
+        if (vertical)
+        {
+            for (float x = r.Position.X; x + slot <= r.End.X; x += slot + gap)
+            {
+                ci.DrawRect(new Rect2(x, r.Position.Y, slot, r.Size.Y), new Color(0.02f, 0.02f, 0.03f, 0.9f));
+                ci.DrawLine(new Vector2(x + slot + 0.5f, r.Position.Y), new Vector2(x + slot + 0.5f, r.End.Y), new Color(1, 1, 1, 0.12f), 1f);
+            }
+            return;
+        }
+        for (float y = r.Position.Y; y + slot <= r.End.Y; y += slot + gap)
+        {
+            ci.DrawRect(new Rect2(r.Position.X, y, r.Size.X, slot), new Color(0.02f, 0.02f, 0.03f, 0.9f));
+            ci.DrawLine(new Vector2(r.Position.X, y + slot + 0.5f), new Vector2(r.End.X, y + slot + 0.5f), new Color(1, 1, 1, 0.12f), 1f);
+        }
+    }
+
+    /// Hazard trim: diagonal dusty orange and black stripes in the rectangle, with a dark line above and below.
+    public static void Hazard(CanvasItem ci, Rect2 r, float stripe = 10f, float alpha = 0.85f)
+    {
+        ci.DrawRect(r, new Color(0.07f, 0.06f, 0.05f));
+        float h = r.Size.Y;
+        for (float x = r.Position.X - h; x < r.End.X; x += stripe * 2)
+        {
+            var poly = new[] { new Vector2(x, r.End.Y), new Vector2(x + h, r.Position.Y), new Vector2(x + h + stripe, r.Position.Y), new Vector2(x + stripe, r.End.Y) };
+            var clipped = Clip(poly, r);
+            if (clipped.Length >= 3) ci.DrawColoredPolygon(clipped, HazardPaint with { A = alpha });
+        }
+        ci.DrawLine(r.Position, new Vector2(r.End.X, r.Position.Y), new Color(0, 0, 0, 0.8f), 1f);
+        ci.DrawLine(new Vector2(r.Position.X, r.End.Y), r.End, new Color(0, 0, 0, 0.8f), 1f);
+    }
+
+    /// The polygon clipped to the rectangle (Sutherland-Hodgman against its four sides).
+    private static Vector2[] Clip(Vector2[] poly, Rect2 r)
+    {
+        var list = poly.ToList();
+        list = ClipEdge(list, p => p.X >= r.Position.X, (a, b) => Cross(a, b, r.Position.X, true));
+        list = ClipEdge(list, p => p.X <= r.End.X, (a, b) => Cross(a, b, r.End.X, true));
+        list = ClipEdge(list, p => p.Y >= r.Position.Y, (a, b) => Cross(a, b, r.Position.Y, false));
+        list = ClipEdge(list, p => p.Y <= r.End.Y, (a, b) => Cross(a, b, r.End.Y, false));
+        return list.ToArray();
+    }
+
+    private static List<Vector2> ClipEdge(List<Vector2> input, Func<Vector2, bool> inside, Func<Vector2, Vector2, Vector2> cross)
+    {
+        var output = new List<Vector2>();
+        for (int i = 0; i < input.Count; i++)
+        {
+            Vector2 cur = input[i], prev = input[(i + input.Count - 1) % input.Count];
+            bool ci = inside(cur), pi = inside(prev);
+            if (ci)
+            {
+                if (!pi) output.Add(cross(prev, cur));
+                output.Add(cur);
+            }
+            else if (pi) output.Add(cross(prev, cur));
+        }
+        return output;
+    }
+
+    private static Vector2 Cross(Vector2 a, Vector2 b, float at, bool vertical)
+    {
+        float t = vertical ? (at - a.X) / (b.X - a.X) : (at - a.Y) / (b.Y - a.Y);
+        return a + (b - a) * t;
+    }
+
+    /// Small screws in the four corners of a rectangle, <paramref name="inset"/> px in.
+    public static void Screws(CanvasItem ci, Rect2 r, float inset = 6f, float radius = 2.6f)
+    {
+        Rivet(ci, r.Position + new Vector2(inset, inset), radius);
+        Rivet(ci, new Vector2(r.End.X - inset, r.Position.Y + inset), radius);
+        Rivet(ci, new Vector2(r.Position.X + inset, r.End.Y - inset), radius);
+        Rivet(ci, r.End - new Vector2(inset, inset), radius);
+    }
+
+    // ---- type ----------------------------------------------------------------------------------------------------
+
+    private static Font? _face, _bold, _caps;
+
+    /// Bahnschrift (Windows' DIN face), condensed: the console's mission control type, Segoe UI where it is missing.
+    public static Font Face => _face ??= new SystemFont { FontNames = ["Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", "Noto Sans", "sans-serif"], FontWeight = 400, FontStretch = 87 };
+
+    public static Font Bold => _bold ??= new SystemFont { FontNames = ["Bahnschrift SemiBold SemiConden", "Bahnschrift", "Segoe UI", "Noto Sans", "sans-serif"], FontWeight = 600, FontStretch = 87 };
+
+    /// The small-caps labels: the face spaced out a little.
+    public static Font Caps => _caps ??= new FontVariation { BaseFont = Face, SpacingGlyph = 1 };
+
+    public static float Width(Font font, string text, int size) => text.Length == 0 ? 0 : font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
+
+    /// Text drawn with its baseline at <paramref name="baseline"/>, from the left edge; returns the x after it.
+    public static float Text(CanvasItem ci, Font font, Vector2 baseline, string text, int size, Color colour)
+    {
+        if (text.Length == 0) return baseline.X;
+        ci.DrawString(font, baseline, text, HorizontalAlignment.Left, -1, size, colour);
+        return baseline.X + Width(font, text, size);
+    }
+
+    /// A theme for the console's own buttons and labels: the console's type, flat dark keys with a light rim.
+    public static Theme ConsoleTheme(int fontSize)
+    {
+        var t = new Theme { DefaultFont = Face, DefaultFontSize = fontSize };
+        t.SetColor("font_color", "Label", Ink);
+        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
+            t.SetStylebox(state, "Button", KeyBox(state));
+        t.SetColor("font_color", "Button", Ink);
+        t.SetColor("font_hover_color", "Button", Colors.White);
+        t.SetColor("font_pressed_color", "Button", Teal);
+        t.SetColor("font_hover_pressed_color", "Button", Teal);
+        t.SetColor("font_disabled_color", "Button", InkFaint);
+        t.SetColor("font_focus_color", "Button", Ink);
+        var tip = new StyleBoxFlat { BgColor = new Color(0.07f, 0.08f, 0.10f, 0.97f), ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 5, ContentMarginBottom = 5 };
+        tip.SetBorderWidthAll(1);
+        tip.BorderColor = GlassEdge;
+        t.SetStylebox("panel", "TooltipPanel", tip);
+        return t;
+    }
+
+    public static StyleBoxFlat KeyBox(string state)
+    {
+        var b = new StyleBoxFlat
+        {
+            BgColor = state switch
+            {
+                "hover" or "hover_pressed" => new Color(0.20f, 0.23f, 0.27f),
+                "pressed" => new Color(0.10f, 0.22f, 0.24f),
+                "disabled" => new Color(0.11f, 0.12f, 0.13f),
+                "focus" => new Color(0, 0, 0, 0),
+                _ => new Color(0.14f, 0.16f, 0.19f),
+            },
+            ContentMarginLeft = 7, ContentMarginRight = 7, ContentMarginTop = 2, ContentMarginBottom = 2,
+            DrawCenter = state != "focus",
+        };
+        b.SetBorderWidthAll(1);
+        b.BorderColor = state is "pressed" or "hover_pressed" ? Teal with { A = 0.8f } : new Color(1, 1, 1, state == "focus" ? 0 : 0.18f);
+        b.BorderWidthBottom = state == "focus" ? 0 : 2;
+        if (state is not ("pressed" or "focus")) b.BorderColor = b.BorderColor;
+        b.SetCornerRadiusAll(3);
+        return b;
+    }
+}

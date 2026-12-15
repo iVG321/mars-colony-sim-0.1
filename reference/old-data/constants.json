@@ -1,0 +1,383 @@
+{
+  "_about": "Physical constants and environment values for M0. Section numbers refer to docs/m0-spec.md.",
+
+  "nature": {
+    "stefan_boltzmann": { "value": 5.670374419e-8, "unit": "W/(m2*K4)", "status": "sourced", "source": "CODATA 2018 (exact in the SI)", "note": "Radiator rejection to the sky (the kilopower unit's radiator temperature)" },
+    "avogadro": { "value": 6.02214076e23, "unit": "1/mol", "status": "sourced", "source": "CODATA 2018 (exact in the SI)", "note": "Atoms per mole: converts the kilopower unit's U-235 burn to a mass" }
+  },
+
+  "radiation": {
+    "reference_distance": { "value": 1000, "unit": "m", "status": "sourced", "source": "NASA Fission Surface Power requirement (Physics Bible 5.1): 5 rem/yr above background at 1 km", "note": "The distance the dose requirement is set at" },
+    "reference_power": { "value": 40, "unit": "kW", "status": "sourced", "source": "NASA Fission Surface Power, 40 kWe class (Physics Bible 5.1)", "note": "The electric power the reference distance belongs to" },
+    "shield_decade": { "value": 600, "unit": "kg/m2", "status": "placeholder", "note": "Areal mass that cuts the dose tenfold (0.4 m of regolith at 1,500 kg/m3). Placeholder: order of magnitude from concrete shielding scaled by density" },
+    "berm_areal_mass": { "value": 1561, "unit": "kg/m2", "status": "derived", "source": "Dose rule: distance = 1 km x sqrt(P_e / 40 kW x 10^(-berm / decade))", "note": "The regolith berm round a kilopower unit: 1.04 m at 1,500 kg/m3. The 40 kWe unit (night power round, 2026-11-28) needs this much to keep the exclusion distance at 50 m; the 1,200 kg/m2 (0.8 m) berm of the 10 kWe sketch would give 100 m, and no legal spot near the base" },
+    "dose_rate": { "value": 0.5, "unit": "mSv/h", "status": "placeholder", "note": "[gameplay] Dose a colonist takes inside the exclusion radius of a running kilopower unit whose berm is unfinished. A unit cannot start before its berm is done (the startup lock), so in a normal run this accrues nothing; the counter guards the rule. Not a physics value: no source gives a rate for a half-built berm" },
+    "gcr_curve_areal": { "value": [0, 28, 280, 560, 840], "unit": "g/cm2", "status": "sourced", "source": "Hassler et al. 2014, Science 343, 1244797 (HZETRN curve normalised to Curiosity RAD), as transcribed by Turyshev 2026, arXiv:2610.00167 sec. IV.C; read 2026-11-30 (docs/reviews/2026-11-30-radiation-research.md rows 3-4)", "note": "Radiation shielding (2026-11-30): areal mass over the crew at which gcr_curve_dose is given. Between points the dose is interpolated on a log scale; past the last point it holds the last value" },
+    "gcr_curve_dose": { "value": [232, 295, 81, 15, 2.9], "unit": "mSv/yr", "status": "sourced", "source": "As gcr_curve_areal: 232 mSv/yr bare surface (RAD 0.64 +/- 0.12 mSv/day), 295 at 28 g/cm2 (secondary-particle buildup), 81 at 280, 15 at 560, 2.9 at 840", "note": "Galactic cosmic ray dose equivalent under a planar regolith cover. The first value is the outdoor background on the surface. A thin cover raises the dose a little (secondary neutrons; Zhang et al. 2022 put the peak at 30-40 cm of soil): the curve keeps that" },
+    "shell_areal": { "value": 10, "unit": "g/cm2", "status": "placeholder", "note": "Radiation shielding (2026-11-30): the areal mass of an enterable module's own shell and fit-out over the crew, the brief's small baseline. About an ISS module's order; no source for our kit shells. Added to any regolith over it" },
+    "spe_shield_areal": { "value": [0, 6, 10, 20, 45, 100, 300], "unit": "g/cm2", "status": "assumption", "source": "Built from two Mars-surface studies (docs/reviews/2026-11-30-radiation-research.md rows 20-22). Simonsen and Nealy 1993, NASA TP-3300, Table 3: at the Mars surface, 6 g/cm2 more CO2 (16 to 22 g/cm2) halves the Sept and Oct 1989 events' blood-forming-organ dose (1.4 to 0.7 and 1.8 to 0.8 cGy). Zaman, Townsend and Burahmah 2021, Aerospace 8, 143, Table 5: a hard event (AD 993/4) on the surface loses only 29% of its BFO dose behind 20 g/cm2 of aluminium, an e-fold of about 58 g/cm2. Read 2026-11-30", "note": "Radiation shielding (2026-11-30): areal mass over the crew at which spe_shield_share is given; interpolated on a log scale, held at the last value past the end. The first point after 0 is sourced (a typical big event halves in 6 g/cm2); deeper, the event's soft part is gone and what is left is cut ever more slowly, down to the hard event's slope. The shape between is an estimate, not a transport run. Replaced the bunker's assumed 1 / (1 + m / 100 kg/m2), which let half of an event into a bare module" },
+    "spe_shield_share": { "value": [1, 0.47, 0.3, 0.16, 0.075, 0.03, 0.001], "unit": "1", "status": "assumption", "source": "As spe_shield_areal: 0.47 at 6 g/cm2 is the mean of 0.7/1.4 and 0.8/1.8 (NASA TP-3300 Table 3); the tail past 45 g/cm2 follows the hard event's 58 g/cm2 e-fold (Zaman et al. 2021 Table 5); so does the last point", "note": "Share of a solar particle event's dose let through by an areal mass over the crew, on the Mars surface (the air's 16-22 g/cm2 is already in the outdoor dose). A bare module (10 g/cm2 shell) lets about 30% in, a 0.3 m pile (55 g/cm2 with the shell) about 6%, the shelter's mound about 4%, a buried module next to nothing. A lunar curve (Matthiae and Berger 2024: 7% at 10 g/cm2) cuts far faster because the Moon has no air to harden the event first" },
+    "place_moderate": { "value": 50, "unit": "mSv/yr", "status": "sourced", "source": "CNSC 2000: the 1-year limit for nuclear energy workers, as quoted by Zhang et al. 2022 (JGR Planets 127, e2021JE007157)", "note": "A place's background reads 'moderate' at or above this, 'low' below (the module card's Shielding line)" },
+    "place_high": { "value": 100, "unit": "mSv/yr", "status": "sourced", "source": "Brenner et al. 2003: added cancer risk is evident above 100 mSv a year, the threshold Zhang et al. 2022 size regolith depth for", "note": "A place's background reads 'high' at or above this. A bare module on Mars is about 250 mSv/yr" },
+    "career_rising": { "value": 0.5, "unit": "1", "status": "lever", "note": "[gameplay] A colonist's career dose reads 'rising' from this share of career_alert (300 mSv), and the Needs-you dose row comes up: the time to act on shielding. Below it reads 'low'" },
+    "career_high": { "value": 0.8, "unit": "1", "status": "lever", "note": "[gameplay] A colonist's career dose reads 'high' from this share of career_alert (480 mSv); at career_alert it reads 'over the limit'" },
+    "quiet_vehicle": { "value": 0.5, "unit": "mSv/sol", "status": "placeholder", "source": "storm-bunker brief (Ivo, 2026-10-11)", "note": "Background per sol seated in a vehicle whose kind gives no quiet_dose of its own (was quiet_rover, 2026-12-11)" },
+    "dose_start": { "value": 100, "unit": "mSv", "status": "placeholder", "source": "storm-bunker brief (Ivo, 2026-10-11)", "note": "Career dose each colonist arrives with (before the first sol). Counts towards the career alert, not the 30-sol window. Kept for Ivo to decide (2026-11-30): MSL RAD measured 1.84 mSv/day in cruise (Zeitlin et al. 2013), so a 6-month trip alone is about 330 mSv" },
+    "window_sols": { "value": 30, "unit": "1", "status": "placeholder", "source": "storm-bunker brief (Ivo, 2026-10-11)", "note": "Length of the rolling dose window" },
+    "window_alert": { "value": 50, "unit": "mSv", "status": "placeholder", "source": "storm-bunker brief (Ivo, 2026-10-11)", "note": "Dose taken in the rolling window that raises a warning alert" },
+    "career_alert": { "value": 600, "unit": "mSv", "status": "sourced", "source": "NASA-STD-3001 Vol. 1 Rev. C (2023): career effective dose under 600 mSv, all ages and sexes (OCHMO radiation technical brief; NASEM 2021); read 2026-11-30", "note": "Career dose that raises a critical alert. No health harm is modelled yet" },
+    "acute_window_sols": { "value": 7, "unit": "1", "status": "lever", "source": "Radiation v1 brief (Ivo, 2026-10-12), playtest HALE-9 numbers", "note": "[gameplay] Length of the acute window: the dose that counts towards radiation sickness. The 30-sol window and the career dose are unchanged" },
+    "acute_prodrome_mSv": { "value": 1000, "unit": "mSv", "status": "lever", "source": "Radiation v1 brief (Ivo, 2026-10-12), playtest HALE-9 numbers", "note": "[gameplay] Acute dose in the window at or above which a colonist has radiation sickness (level 1, prodrome): outdoor and optional work pauses and they rest indoors. A playtest threshold, not a clinical one; no source gives a 7-sol figure" },
+    "acute_severe_mSv": { "value": 2000, "unit": "mSv", "status": "lever", "source": "Radiation v1 brief (Ivo, 2026-10-12), playtest HALE-9 numbers", "note": "[gameplay] Acute dose in the window at or above which a colonist is at level 2 (severe): health takes the severe damage rate with no recovery. Code path only in v1: no visible outcome" },
+    "severe_damage_rate": { "value": 0.1, "unit": "per sol", "status": "lever", "source": "Radiation v1 brief (Ivo, 2026-10-12), playtest HALE-9 numbers", "note": "[gameplay] Health lost per sol at level 2: 0.1 per sol, which is 1/(10 sols) and about 1.1e-6 per second at the sol length. Fed into the health model as extra damage (no recovery)" },
+    "cancer_risk_per_sv": { "value": 0.055, "unit": "1", "status": "placeholder", "source": "ICRP Publication 103 (2007): nominal detriment-adjusted cancer risk, 5.5 % per sievert, whole population", "note": "Population placeholder, not a crew risk. Shown as a percent after the career dose, labelled, never rolled, and it never changes an outcome" }
+  },
+
+  "hull_patch": {
+    "_about": "Hull repair (design/hull-repair.md, HALE-9 HR1 to HR4; Category HullRepair). Patch kits are made in the workshop from bulk patch stock (cold cure). A kit seals one patch attempt. Inside a shut module a hole of up to 2 mm is patched with a kit; a hole of 2 to 25 mm gets an outside patch (one spare plate, one kit, a pair); over 25 mm the module is lost. Stores live in the workshop module (a workshop built) and exist only with one. Values not listed here are in leak (leaks spec) and workshop (HALE-9 workshop v1).",
+    "kit_mass_kg": { "value": 0.5, "unit": "kg", "status": "placeholder", "note": "Mass of one finished patch kit (laminate, bonding resin, applicator). Cargo count only: the stock it is made from moves into it" },
+    "kit_volume_m3": { "value": 0.004, "unit": "m3", "status": "placeholder", "note": "Volume of one finished kit (4 L). Used by the resupply manifest when kits are shipped (not wired in v1)" },
+    "stock_per_kit_kg": { "value": 0.5, "unit": "kg", "status": "placeholder", "note": "Bulk patch stock one make job takes out of the workshop's store and turns into one kit. No offcut loss in v1 (design section 2)" },
+    "stock_per_kit_volume_m3": { "value": 0.0005, "unit": "m3", "status": "placeholder", "note": "Volume of the bulk stock per kit (0.5 L)" },
+    "make_colonist_h": { "value": 1, "unit": "h", "status": "placeholder", "note": "Operator-hours at a workshop seat to make one kit (one colonist working). Shares the seat rule with repairs" },
+    "cure_h": { "value": 2, "unit": "h", "status": "placeholder", "note": "Cold cure after a make job. The kit is not usable until cured. No heat and no power in the cure. Its off-gas is read by the workshop trace-gas sensor (HR1)" },
+    "resin_named": { "value": true, "unit": "-", "status": "placeholder", "source": "Ivo, 2026-10-12: overrules the HR1 gate for the placeholder resin \"kits\" (to be sourced later); HALE-9 to rule on it", "note": "HR1 (HALE-9 safety rules; q-hull-repair Q1): the resin named from its SDS and its off-gas limit from the NASA SMAC table, and a workshop trace-gas sensor. Named as the placeholder kits, so the cargo carries its two starter kits (stores.patch_kits). Set false to refuse kits again (ES13)" },
+    "start_kits": { "value": 4, "unit": "1", "status": "lever", "note": "Finished kits when the workshop stands (design section 2: four attempts plus a spare batch)" },
+    "start_stock_kg": { "value": 10, "unit": "kg", "status": "lever", "note": "Bulk patch stock in the workshop when it stands (20 kits' worth less four kits is not modelled; the stock is a start count)" },
+    "stock_target": { "value": 2, "unit": "1", "status": "lever", "note": "The make job runs while finished kits and kits curing are below this, and stock is present" },
+    "stock_from": { "value": "polymer", "unit": "-", "status": "assumption", "source": "ceiling-200 (2026-12-08): a patch kit is a laminate and its bonding resin, both polymers", "note": "The colony store the workshop's bulk patch stock is made from once the landed stock is gone (one kit's stock_per_kit_kg at a time, through that store's ledger). Without it a big colony's holes waited for Earth's kits" },
+    "outside_patch_h": { "value": 1.5, "unit": "h", "status": "placeholder", "note": "Time the outside patch takes at the hole with the pair (the patcher outside, the tender at a workshop seat). Not sourced" },
+    "walk_home_h": { "value": 0.5, "unit": "h", "status": "placeholder", "note": "Allowance for the walk home from a patch site, added to the outing for the dust storm hold (HR3). Placeholder: the suit clocks (SU4) are the real limit and are not yet tied to the patch" },
+    "plate_max_mm": { "value": 25, "unit": "mm", "status": "lever", "note": "Largest hole an outside plate covers. Over this the module is lost (breach). Decided by Ivo, 2026-10-12 (design section 1, H-P7)" },
+        "shared_air_breach_mm": { "value": 2, "unit": "mm", "status": "placeholder", "source": "HALE-9 LF10 (CHANGE)", "note": "Early survival: a shared-air hole (H1 or the lander) over this is a breach with no inside patch and no kit offered (ES20). It is not a cap on the draw any more: the draw is the real size. Patch from inside is up to leak.patch_max_hole_mm" },
+    "n30_free": { "value": true, "unit": "-", "status": "lever", "note": "N-30 outside patch is a free starter item with no tech gate (Ivo, 2026-10-12). The workshop must stand, and the pair rule (d4_enforced) applies" },
+    "d4_enforced": { "value": true, "unit": "-", "status": "lever", "note": "HR4: the outside patch is a two-colonist order from the start (patcher outside, tender at a workshop seat). No single-colonist outing is offered" }
+  },
+
+  "seal_wear": {
+    "_about": "Airlock seal wear and the lock's dust (design/airlock-dust-seal-wear.md, sections 3 to 5, 11 and 13; build brief v1). Each seal's exposure grows with its pressure cycles, its thermal cycles and the dust in its groove; a seal fails when its exposure reaches a Weibull life drawn once per seal from rng_offsets.leak. Exposure accumulates in every run, but the draws and every wear effect (seal failures, suit abrasion) run only with leak events on, so the baseline stays byte-identical. Every value is a placeholder or lever until the seal material is tested.",
+    "weibull_shape": { "value": 2, "unit": "1", "status": "placeholder", "note": "beta (AD-P2): life rises as the seal ages" },
+    "warn_share_of_median": { "value": 0.4, "unit": "1", "status": "assumption", "source": "design/airlock-dust-seal-wear.md AS1 (#121)", "note": "The seal's maintenance reminder (not an alarm) goes up at this share of its median life (SimSeals.cs). Moved from code in refactor step 1" },
+    "thermal_ref_k": { "value": 50, "unit": "K", "status": "placeholder", "note": "dT_ref: the outdoor swing that counts as one full thermal cycle for a seal (spec 3.1)" },
+    "cold_per_k": { "value": 0.1, "unit": "1", "status": "placeholder", "note": "k_cold: extra wear per K that a seal sits below its low limit (0.1 per K: 10 K below doubles the rate)" },
+    "silicone_low_k": { "value": 213, "unit": "K", "status": "placeholder", "source": "Silicone service limit about -60 C (datasheet ranges, spec section 7); check the compound", "note": "T_lim of the silicone seals; a seal above it has no cold penalty" },
+    "suit_pressure_kpa": { "value": 30, "unit": "kPa", "status": "placeholder", "note": "The suit's own pressure at the suit-docking seal (spec 3.2 placeholder; no suit pressure is in the data yet)" },
+    "groove_share": { "value": 0.05, "unit": "1", "status": "placeholder", "note": "Share of the dust a cycle brings in that lodges in each seal's groove (spec 4.1)" },
+    "suit_dust_kg_per_cycle": { "value": 0.001, "unit": "kg", "status": "placeholder", "note": "Dust a suit brings into the lock on each entry or exit: 1 g (spec 4.1, m_suit_dust)" },
+    "groove_crit_kg": { "value": 0.0005, "unit": "kg", "status": "placeholder", "note": "m_crit: groove dust that doubles a seal's wear rate (0.5 g, spec 4.3)" },
+    "clean_fraction": { "value": 0.8, "unit": "1", "status": "placeholder", "note": "Share of a seal's groove the sol inspection (O7) cleans away each sol; the rest stays and wears the seal (spec 4.2)" },
+    "clean_time_h": { "value": 0.25, "unit": "h", "status": "placeholder", "note": "Colonist time to clean one lock, per sol (spec 4.2). Not charged to a colonist yet (a gap in the build)" },
+    "storm_face_kg_per_sol": { "value": 0.0005, "unit": "kg", "status": "placeholder", "note": "Dust that settles on the suitport's outer face per sol at optical depth 1 (0.5 g, scaled by the storm's tau; spec 4.1)" },
+    "suit_abrasion_crit_kg": { "value": 0.002, "unit": "kg", "status": "placeholder", "note": "m_crit_suit: the suit's dust load that doubles its wear (2 g, spec 5). It brings the 40 h service forward" },
+    "seal_kit_mass_kg": { "value": 0.2, "unit": "kg", "status": "placeholder", "note": "One seal kit for a swap (spec 3.7); the resupply catalogue carries it as a seal_kit line (not built)" },
+    "seal_kit_volume_m3": { "value": 0.0005, "unit": "m3", "status": "placeholder", "note": "One seal kit: 0.5 L (spec 3.7)" },
+    "seal_swap_time_h": { "value": 1, "unit": "h", "status": "placeholder", "note": "One colonist-hour at the lock for a seal swap (spec 3.7). Not charged to a colonist yet (a gap in the build)" },
+    "inner": {
+      "_about": "The inner vestibule seal (vestibule to cabin): it holds the cabin pressure while the vestibule pumps down, so it wears first and can drain the cabin. The lock's chamber hatches use the same factor.",
+      "scale_units": { "value": 14500, "unit": "1", "status": "assumption", "note": "eta, the Weibull scale: a double silicone seal with a leak-test port between the two seals. The doubling (580 x 2) is an assumption, not a sourced life (spec 3.6 and 14). Raised x12.5 from 1,160 (Ivo, 2026-10-12): the lock crew cycles about 16 times a sol where the spec assumed 2, so the first seal failure lands about sol 150 to 200 base-wide. Placeholder" },
+      "thermal_share": { "value": 0.1, "unit": "1", "status": "placeholder", "note": "f: the share of the outdoor swing that reaches the heated lock's seal (spec 3.3)" }
+    },
+    "suitport": {
+      "_about": "The suit-docking seal (suit to vestibule, outdoors): the suit's pressure on one side and the vestibule's on the other. It sees little pressure but much dust, and it is the seal that meets the cold.",
+      "scale_units": { "value": 7250, "unit": "1", "status": "placeholder", "note": "eta, a single silicone seal (spec 3.6). Raised x12.5 from 580 for the real lock cycle rate (about 16 a sol, Ivo 2026-10-12): see inner.scale_units. Placeholder" },
+      "thermal_share": { "value": 0.8, "unit": "1", "status": "placeholder", "note": "f: the share of the outdoor swing that reaches the outdoor seal (spec 3.3)" }
+    },
+    "module_tube": {
+      "_about": "A module's tube hatch seal (cabin to module). Its pressure step is small (the module is refilled before it opens), so it wears very slowly.",
+      "scale_units": { "value": 7250, "unit": "1", "status": "placeholder", "note": "eta, a single silicone seal (spec 3.6). Raised x12.5 from 580, as the suit-docking seal. Placeholder" },
+      "thermal_share": { "value": 0.02, "unit": "1", "status": "placeholder", "note": "f: the share of the outdoor swing that reaches a seal inside the cabin (spec 3.3)" }
+    }
+  },
+  "leak": {
+    "_about": "Holes in a module's hull or seal (leaks brief): the orifice flow in sim-core/Habitat/OrificeLeak.cs, choked or subsonic, at the module's own pressure and temperature.",
+    "discharge_coefficient": { "value": 0.8, "unit": "1", "status": "assumption", "note": "Cd of a round, sharp-edged hole (leaks brief). With it a 0.5 mm hole passes 0.11 kg/h at 81,060 Pa and 295 K; 1 mm 0.43, 2 mm 1.73, 3 mm 3.88, 10 mm 43.1 kg/h" },
+    "gamma": { "value": 1.4, "unit": "1", "status": "sourced", "source": "Ideal diatomic gas (air): heat-capacity ratio 1.4", "note": "Sets the choking ratio, 0.528 for air, and the flux factor" },
+    "warning_pressure_fraction": { "value": 0.97, "unit": "1", "status": "assumption", "source": "Leaks brief v1 (#113); m0-spec 7 (HALE-9 masked leak)", "note": "A module's pressure under this share of the pressure it should hold raises the leak warning alarm (SimLeaks.cs). Moved from code in refactor step 1" },
+    "critical_pressure_fraction": { "value": 0.86, "unit": "1", "status": "assumption", "source": "Leaks brief v1 (#113)", "note": "Under this share the leak alarm turns critical and the critical-leak incident opens (SimLeaks.cs). Moved from code in refactor step 1" }
+  },
+  "gas": {
+    "gas_constant": { "value": 8.314462618, "unit": "J/(mol*K)", "status": "sourced", "source": "CODATA 2018 (exact)", "note": "Spec 2" },
+    "molar_mass": {
+      "o2":  { "value": 0.031998, "unit": "kg/mol", "status": "sourced", "source": "IUPAC standard atomic weights", "note": "Spec 2" },
+      "co2": { "value": 0.044009, "unit": "kg/mol", "status": "sourced", "source": "IUPAC standard atomic weights", "note": "Spec 2" },
+      "co":  { "value": 0.028010, "unit": "kg/mol", "status": "sourced", "source": "IUPAC standard atomic weights", "note": "Spec 2" },
+      "n2":  { "value": 0.028014, "unit": "kg/mol", "status": "sourced", "source": "IUPAC standard atomic weights", "note": "Spec 2; the diluent is treated as N2 in M0" },
+      "h2o": { "value": 0.018015, "unit": "kg/mol", "status": "sourced", "source": "IUPAC standard atomic weights", "note": "Spec 2 (added in v0.11)" },
+      "h2":  { "value": 0.002016, "unit": "kg/mol", "status": "sourced", "source": "IUPAC standard atomic weights", "note": "Spec 2 (added in v0.11)" },
+      "ar":  { "value": 0.039948, "unit": "kg/mol", "status": "sourced", "source": "IUPAC standard atomic weights", "note": "Atmosphere processor: argon in Mars air" },
+      "ch4": { "value": 0.016043, "unit": "kg/mol", "status": "sourced", "source": "IUPAC standard atomic weights", "note": "Sabatier plant: CO2 + 4 H2 -> CH4 + 2 H2O (with these masses 44.009 + 4 x 2.016 = 16.043 + 2 x 18.015 = 52.073 g, so the reaction conserves mass)" }
+    }
+  },
+
+  "chemistry": {
+    "water_formation_enthalpy": { "value": 285.8, "unit": "kJ/mol", "status": "sourced", "source": "Standard enthalpy of formation of liquid water, NIST Chemistry WebBook (285.83 kJ/mol); Physics Bible 2", "note": "Electrolysis thermoneutral energy per kg O2 = 2 x this / M_O2 (2 H2O -> 2 H2 + O2), computed in code (Spec 6)" },
+    "co2_formation_enthalpy": { "value": 393.52, "unit": "kJ/mol", "status": "sourced", "source": "Standard enthalpy of formation of CO2 (gas) at 298.15 K, NIST-JANAF Thermochemical Tables (-393.52 kJ/mol; magnitude here)", "note": "The oxygen plant's CO2 electrolysis (2 CO2 -> 2 CO + O2) stores 2 x (this - co_formation_enthalpy) per mol of O2 in its products, computed in code (OxygenPlant.cs): 17.7 MJ/kg O2, about a third of the plant's 50 MJ/kg at 14 kWh/kg (power-use ledger, SimPowerUse.cs)" },
+    "polyethylene_formation_enthalpy": { "value": 28.4, "unit": "kJ/mol", "status": "derived", "source": "From polyethylene's higher heating value, 46.4 MJ/kg (Walters, Hackett and Lyon 2000, Fire and Materials 24:245, table of heats of combustion), with the CO2 and liquid water formation enthalpies here: 46.4 MJ/kg x 0.014027 kg/mol = 650.9 kJ/mol of CH2 = 393.52 + 285.8 - this (magnitude here; -28.4 kJ/mol per CH2 unit, in the range given for solid polyethylene)", "note": "Consumables chain (2026-11-25): the polymer plant's CO2 + H2O -> (CH2) + 1.5 O2 stores 393.52 + 285.8 - 28.4 = 650.9 kJ per mol of CH2 in its products" },
+    "co_formation_enthalpy": { "value": 110.53, "unit": "kJ/mol", "status": "sourced", "source": "Standard enthalpy of formation of CO (gas) at 298.15 K, NIST-JANAF Thermochemical Tables (-110.53 kJ/mol; magnitude here)", "note": "As co2_formation_enthalpy: the CO the plant vents keeps the energy it was given" },
+    "feo_formation_enthalpy": { "value": 272.0, "unit": "kJ/mol", "status": "sourced", "source": "Standard enthalpy of formation of FeO (wustite) at 298.15 K, NIST-JANAF Thermochemical Tables (about -272 kJ/mol; magnitude here)", "note": "Mars industry (2026-12-02): the chemistry the regolith smelter pays to split iron oxide into iron and oxygen. Mars soil iron is given as FeO-equivalent (APXS), so FeO stands for the mix of FeO, Fe2O3 and magnetite (Fe2O3 costs a little more per kg of iron: 2.05 against 1.35 kWh/kg). docs/reviews/2026-12-02-mars-industry-research.md" }
+  },
+
+  "water_ice": {
+    "latent_heat_fusion": { "value": 333.55, "unit": "kJ/kg", "status": "sourced", "source": "Standard value for ice at 0 C", "note": "Rover extraction energy (gameplay-loop 16.2)" },
+    "specific_heat_ice": { "value": 2.05, "unit": "kJ/(kg*K)", "status": "sourced", "source": "Standard value at 0 C; lower when colder, so the extraction energy is slightly overstated", "note": "Rover extraction energy" },
+    "specific_heat_water": { "value": 4.18, "unit": "kJ/(kg*K)", "status": "sourced", "source": "Standard value near 0-20 C", "note": "Rover extraction energy" },
+    "specific_heat_regolith": { "value": 0.8, "unit": "kJ/(kg*K)", "status": "placeholder", "source": "About 0.6 to 0.8 kJ/(kg K) in Mars thermal models (verify)", "note": "Dry soil dug with the ice is warmed to the oven temperature" },
+    "melting_point": { "value": 273.15, "unit": "K", "status": "sourced", "source": "Standard", "note": "Rover extraction energy" },
+    "sinter_temperature": { "value": 1373, "unit": "K", "status": "sourced", "source": "data/proposed_devices.json sintering_plant.sinter_temperature: microwave sintering of lunar simulant at 1,080 to 1,120 C held 10 minutes", "note": "The temperature regolith is held at to sinter into a brick (1,100 C). The brick press warms its regolith from the ground temperature to this" },
+    "ground_ice_temperature": { "value": 200, "unit": "K", "status": "placeholder", "note": "Temperature of the ice in the ground before digging, near the mid-latitude annual mean surface temperature" }
+  },
+
+  "metal": {
+    "_about": "Mars industry (2026-12-02): iron and steel numbers the regolith smelter and the metal shop read (docs/reviews/2026-12-02-mars-industry-research.md).",
+    "reduction_temperature": { "value": 1273, "unit": "K", "status": "sourced", "source": "Swinburne/CSIRO 2025: pure iron formed at about 1,000 C from a Gale crater simulant at Mars pressure (CSIRO news, read); Carbotek's hydrogen fluidised bed ran at 900-1,000 C (search summary)", "note": "The regolith smelter heats its feed from the ground to this before the iron oxide reduces" },
+    "iron_specific_heat": { "value": 0.449, "unit": "kJ/(kg*K)", "status": "sourced", "source": "Standard handbook value for iron at room temperature (0.449 kJ/kg/K); higher near the melt, so the melt energy is a little understated", "note": "The metal shop heats iron from the ground to its melt" },
+    "iron_melting_point": { "value": 1811, "unit": "K", "status": "sourced", "source": "Standard value for pure iron (1,538 C)", "note": "The metal shop's melt" },
+    "iron_fusion_heat": { "value": 247, "unit": "kJ/kg", "status": "sourced", "source": "Standard value for pure iron (13.8 kJ/mol over 55.845 g/mol)", "note": "The metal shop's melt: latent heat" }
+  },
+
+  "humidity": {
+    "saturation_a": { "value": 610.94, "unit": "Pa", "status": "sourced", "source": "Alduchov and Eskridge 1996, Improved Magnus form approximation of saturation vapor pressure, J. Appl. Meteorol. 35:601 (6.1094 hPa)", "note": "Saturation vapour pressure of water over liquid: e_s = a exp(b T / (T + c)), T in degrees C; accurate to about 0.4% from -40 to +50 C. The cabin's relative humidity is the vapour's partial pressure over this (m0-spec 7.9)" },
+    "saturation_b": { "value": 17.625, "unit": "1", "status": "sourced", "source": "Alduchov and Eskridge 1996 (as saturation_a)", "note": "Magnus exponent coefficient" },
+    "saturation_c": { "value": 243.04, "unit": "K", "status": "sourced", "source": "Alduchov and Eskridge 1996 (as saturation_a)", "note": "Magnus temperature offset, in kelvin (the same size as degrees C)" }
+  },
+
+  "mars": {
+    "regolith_perchlorate": { "value": 0.005, "unit": "kg/kg", "status": "sourced", "source": "Hecht et al. 2009, Science 325:64 (Phoenix Wet Chemistry Laboratory: 0.4 to 0.6% perchlorate by mass of the soil sample leached; the midpoint is used). Confirmed by Kounaves et al. 2010 (J. Geophys. Res. 115, E00E10)", "note": "Perchlorate in the soil of Mars's northern plains, as a mass fraction of the soil. A deposit's meltwater carries it: all of it dissolves into the water the rover melts out of the icy soil (m0-spec 7.9). The WCL figure is the leachable perchlorate, the minimum the soil holds" },
+    "gravity": { "value": 3.73, "unit": "m/s2", "status": "sourced", "source": "NASA NSSDC Mars fact sheet (Physics Bible 2)", "note": "Rover drive power" },
+    "surface_pressure": { "value": 636, "unit": "Pa", "status": "sourced", "source": "NASA NSSDC Mars fact sheet: 6.36 mb at the mean radius (varies about 4.0 to 8.7 mb with season and height)", "note": "Sabatier plant CO2 intake: the compressor lifts Martian air from this pressure to the reactor's (isothermal work R T ln(p_reactor / p_mars) / M_CO2, computed in code)" },
+    "atmosphere": {
+      "co2": { "value": 0.951,  "unit": "1", "status": "sourced", "source": "NASA NSSDC Mars fact sheet, atmospheric composition by volume (Physics Bible 2): CO2 95.1%", "note": "Atmosphere processor intake. Volume fraction = mole fraction for an ideal gas" },
+      "n2":  { "value": 0.026,  "unit": "1", "status": "sourced", "source": "NASA NSSDC Mars fact sheet, atmospheric composition by volume (Physics Bible 2): N2 2.6%", "note": "Buffer gas: captured by the atmosphere processor" },
+      "ar":  { "value": 0.019,  "unit": "1", "status": "sourced", "source": "NASA NSSDC Mars fact sheet, atmospheric composition by volume (Physics Bible 2): Ar 1.9%", "note": "Buffer gas: captured by the atmosphere processor" },
+      "o2":  { "value": 0.0016, "unit": "1", "status": "sourced", "source": "NASA NSSDC Mars fact sheet, atmospheric composition by volume (Physics Bible 2): O2 0.16%", "note": "Passes through the atmosphere processor and is vented" },
+      "co":  { "value": 0.0006, "unit": "1", "status": "sourced", "source": "NASA NSSDC Mars fact sheet, atmospheric composition by volume (Physics Bible 2): CO 0.06%", "note": "Passes through the atmosphere processor and is vented. The listed fractions sum to 99.82%; the code scales them to sum to 1 (the 0.18% of unlisted trace gases is spread in proportion)" }
+    }
+  },
+
+  "time": {
+    "sol_length": { "value": 24.6597, "unit": "h", "status": "sourced", "source": "NASA NSSDC Mars fact sheet", "note": "88,774.92 s. Stored in hours so the temperature model gets exactly the Python reference's 24.6597" },
+    "tick": { "value": 60, "unit": "s", "status": "lever", "note": "Spec 2: dt" },
+    "csv_interval": { "value": 1, "unit": "h", "status": "lever", "note": "Spec 4 step 14: one CSV row per sim-hour" },
+    "co2_average_window": { "value": 1, "unit": "h", "status": "sourced", "source": "NASA-STD-3001 (1-hour CO2 average limit)", "note": "Spec 7.1" }
+  },
+
+  "orbit": {
+    "sols_per_year": { "value": 668.6, "unit": "1", "status": "sourced", "source": "686.98 Earth days / 1.0275 (NASA NSSDC)", "note": "Spec 2; same value as temperature_model.py" },
+    "eccentricity": { "value": 0.0934, "unit": "1", "status": "sourced", "source": "NASA NSSDC Mars fact sheet", "note": "Spec 2, 5.2" },
+    "ls_perihelion": { "value": 251.0, "unit": "deg", "status": "assumption", "note": "Standard knowledge; verify (Spec 15)" },
+    "semi_major_axis": { "value": 1.52368, "unit": "AU", "status": "sourced", "source": "NASA NSSDC Mars fact sheet", "note": "Spec 5.2" },
+    "obliquity": { "value": 25.19, "unit": "deg", "status": "sourced", "source": "NASA NSSDC Mars fact sheet; verify", "note": "Spec 5.2" },
+    "solar_constant": { "value": 1361, "unit": "W/m2", "status": "sourced", "source": "Total solar irradiance at 1 AU", "note": "Spec 5.2" }
+  },
+
+  "site": {
+    "latitude": { "value": 45.0, "unit": "deg", "status": "lever", "note": "Spec 2 [decided]: 45N; temperature anchors from Viking Lander 2 at 48N used unchanged" }
+  },
+
+  "temperature": {
+    "summer_low": { "value": 191.0, "unit": "K", "status": "sourced", "source": "Viking Lander 2 early summer average daily minimum (NASA NTRS 19770033072)", "note": "temperature_model.py" },
+    "summer_high": { "value": 241.0, "unit": "K", "status": "sourced", "source": "Viking Lander 2 early summer average daily maximum (NASA NTRS 19770033072)", "note": "temperature_model.py" },
+    "winter_low": { "value": 160.0, "unit": "K", "status": "sourced", "source": "Viking Lander 2 late winter night minimum (NASA, Frost on Utopia Planitia)", "note": "temperature_model.py" },
+    "winter_high": { "value": 218.0, "unit": "K", "status": "placeholder", "note": "160 K plus the 58 K daily swing; Spec 15" },
+    "ls_warmest": { "value": 110.0, "unit": "deg", "status": "placeholder", "note": "Northern summer solstice (Ls 90) plus about 20 deg lag" },
+    "hour_of_min": { "value": 6.0, "unit": "local h", "status": "placeholder", "note": "Local solar time of the daily minimum" },
+    "hour_of_max": { "value": 14.0, "unit": "local h", "status": "placeholder", "note": "Local solar time of the daily maximum" },
+    "daily_variation": { "value": 0.10, "unit": "1", "status": "placeholder", "note": "Plus or minus this fraction of the sol's swing, drawn once per sol" }
+  },
+
+  "sunlight": {
+    "flux_table": {
+      "value": [[0.5, 0.810], [1.0, 0.732], [3.0, 0.460], [5.0, 0.294], [6.0, 0.228]],
+      "unit": "1", "status": "sourced", "source": "Appelbaum & Landis, NASA NTRS 19910009888",
+      "note": "Rows of [optical depth tau, normalized net flux f] with the sun overhead; linear interpolation. Using them at all sun angles is an assumption (Spec 5.2)"
+    },
+    "flux_normalisation": { "value": 0.9, "unit": "1", "status": "sourced", "source": "Appelbaum & Landis: G = S cos Z f(tau) / 0.9", "note": "Spec 5.2" },
+    "clear_tau": { "value": 0.5, "unit": "1", "status": "assumption", "note": "Clear-weather optical depth (Spec 5.2)" }
+  },
+
+  "panel_dust": {
+    "loss_rate": { "value": 0.002, "unit": "per sol", "status": "sourced", "source": "Lander and rover dust accumulation histories (typical 0.2% per sol)", "note": "Spec 9; a per-sol rate, applied per tick as (1 - rate)^(dt/sol)" }
+  },
+
+  "crew": {
+    "o2_consumed": { "value": 0.84, "unit": "kg/day", "status": "sourced", "source": "NASA NTRS 20190027563, Astronaut Mass Balance", "note": "Per person per Earth day (Spec 7.2)" },
+    "co2_produced": { "value": 1.00, "unit": "kg/day", "status": "sourced", "source": "NASA NTRS 20190027563, Astronaut Mass Balance", "note": "Per person per Earth day (Spec 7.2)" },
+    "heat": { "value": 120, "unit": "W", "status": "derived", "note": "Per person; from about 2,500 kcal/day (Physics Bible 2)" },
+    "water_from_tank": { "value": 3.25, "unit": "kg/day", "status": "derived", "note": "Per person: ISS-lean 4.35 kg minus 0.7 in food and 0.4 metabolic (Spec 7.2)" },
+    "food_dry": { "value": 0.62, "unit": "kg/day", "status": "sourced", "source": "Physics Bible 2 (NASA Astronaut Mass Balance)", "note": "Dry food per person per Earth day. The food store draws it per sol (crew.food_dry in kg/sol: 0.62 kg/day over the sol's 88,774.92 s = 0.637 kg/sol, SimFood.cs)" },
+    "consumables_use": { "value": 1.5, "unit": "kg/crew-sol", "status": "placeholder", "source": "NASA BVAD ballpark for hygiene, medical, clothing and packaging; placeholder", "note": "Per person per sol: the placeholder total, which included the food packaging. The consumables store draws this less the dry food (1.5 - 0.637 = 0.863 kg/crew-sol, SimConsumables.cs); the food itself is now its own store. Not sized yet" }
+  },
+
+  "crew_activity": {
+    "_about": "Activity levels above the crew's average (crew.heat, crew.o2_consumed, crew.co2_produced are the 24 h average of a person). A devices.json job names one in job.activity; while a colonist works that job their metabolism runs at its metabolic_rate: the power above crew.heat breathes O2 and makes CO2 at the crew's own ratios to crew.heat, ends as heat in the cabin (as crew.heat does, sensible and latent together), and the sweat is drunk from the clean tank and evaporates into the cabin air (Metabolism.cs, SimWaterLoop.cs StepCrewSweat). No activity named here changes the default run: no job in the default data names one.",
+    "exercise": {
+      "metabolic_rate": { "value": 600, "unit": "W", "status": "placeholder", "note": "Moderate aerobic exercise (treadmill or cycle ergometer, about 7 MET): 7 x 1.16 W/kg x 75 kg = 609 W, rounded to 600 W. Not sourced to a NASA table yet (BVAD gives exercise rates to check against). The 480 W above the 120 W average costs about 0.17 kg of O2 an hour" },
+      "sweat": { "value": 0.5, "unit": "kg/h", "status": "placeholder", "note": "Sweat at moderate exercise, about 0.5 to 1 L/h; the low end, as the cabin is cool. Its evaporation carries about 0.5 x 2.45 MJ/kg = 340 W of the 480 W extra (the heat itself is booked whole to the cabin, as crew.heat is). Not sourced" }
+    },
+    "wash": {
+      "metabolic_rate": { "value": 150, "unit": "W", "status": "placeholder", "note": "Standing at a basin or in a shower: light activity, about 1.5 MET. Above the crew's 120 W average by 30 W. Not sourced" },
+      "sweat": { "value": 0, "unit": "kg/h", "status": "placeholder", "note": "No sweat: the washing water is the wash station's own draw (devices.json wash_station.job.water_kg_h), not the worker's sweat. Not sourced" }
+    }
+  },
+
+  "greenhouse": {
+    "ppfd": { "value": 620, "unit": "umol/m2/s", "status": "placeholder", "note": "Light at the canopy while the lights are on. 620 x 18 h = 40.2 mol/m2/sol, the Physics Bible 5.6 target (about 500 to 1,000 is the controlled-environment range)" },
+    "photoperiod": { "value": 18, "unit": "h", "status": "placeholder", "note": "Hours of light in each sol, from the start of the sol: 18 h of light over the sol's 24.66 h. Not daylight-weighted" },
+    "led_efficacy": { "value": 2.5, "unit": "umol/J", "status": "sourced", "source": "Kusuma, Pattison and Bugbee 2020, Horticulture Research 7:56 (best fixtures about 2.8 umol/J)", "note": "PAR photons per joule of electricity at the LED driver" },
+    "sun_par_per_w": { "value": 2.05, "unit": "umol/J", "status": "derived", "source": "Ono and Cuello (SAE 2000-01-2427): about 4.6 umol/s per W of PAR on Mars as on Earth; PAR is about 0.45 of the shortwave", "note": "Greenhouse loop (2026-11-28): PAR photons per joule of the sky's horizontal sunlight (4.57 x 0.45). A clear equatorial sol gives about 30 mol/m2 outside, about 21 under 0.7 glazing: half the LED target of 40" },
+    "sun_heat_share": { "value": 0.85, "unit": "1", "status": "placeholder", "note": "Greenhouse loop (2026-11-28): the share of the sun through a glass roof that warms the greenhouse (the canopy and floor absorb most of it; the rest is reflected back out). It offsets the shell's heat loss and no more: the shades close once it is covered (SimHabitatZones.cs)" },
+    "ppfd_cap_share": { "value": 1.3, "unit": "1", "status": "placeholder", "note": "Greenhouse loop (2026-11-28): the most light, as a share of the target PPFD (620), that still grows more crop: about 800 umol/m2/s, where C3 canopies at 1,000 ppm CO2 begin to saturate. A clear Mars noon through glass is about 700" },
+    "local_share_sols": { "value": 10, "unit": "sol", "status": "lever", "note": "Greenhouse loop (2026-11-28): the sols the share of the meals the colony grew is averaged over (a harvest every 15 to 25 sols is eaten first, so one sol's share jumps)" },
+    "store_draw_floor": { "value": 0.1, "unit": "1", "status": "lever", "note": "Greenhouse loop (2026-11-28): the food clocks count the stores as drawn for the meals the crops do not feed (the ten-sol average), but never for less than this share of the meals: a harvest can fail" },
+    "co2_intake_fill": { "value": 0.5, "unit": "1", "status": "lever", "note": "Greenhouse loop (2026-11-28): the grow modules and bays pull Mars CO2 into the captured store up to this share of its room (the scrubbers fill the rest). A crop that feeds a colonist fixes about 1.5 kg of CO2 a sol, more than the colonist breathes out (1.0)" },
+    "plant_air_humidity": { "value": 0.7, "unit": "1", "status": "assumption", "note": "Food ladder (2026-11-28): the relative humidity of a low-pressure greenhouse's plant air; its leak carries that much water vapour to Mars (SimPlantAir.cs). Crop rooms run at 60 to 80%. At 10 kPa a kg of leaked plant air carries about 0.09 kg of water, about six times the cabin air's share" },
+    "plant_air_fill_rate": { "value": 2, "unit": "kg/h", "status": "placeholder", "note": "Greenhouse round 2 (2026-11-28): how fast a low-pressure greenhouse's own intake pumps dust-filtered Mars air into it (its keep-alive runs the small compressor: squeezing Mars air from 0.6 to 10 kPa takes about 0.1 MJ a kg, a few watts at this rate). A large greenhouse's 14 kg fill takes about 7 h. Not sourced" },
+    "plant_air_ready_share": { "value": 0.6, "unit": "1", "status": "lever", "note": "Greenhouse round 2: a low-pressure greenhouse's crop grows once its plant air is at this share of its fill or more; under it the plants wait (a fresh greenhouse fills first, a leaky one waits for its intake). 0.6 is 6 kPa, the low end crops grow at. Was 0.9: while power was short in the played game the intakes lagged and every crop stopped at 80%" },
+    "crop_cold": { "value": 278.15, "unit": "K", "status": "assumption", "source": "Potato and wheat stop growing near 5 °C (chilling); they survive a few cold nights", "note": "Greenhouse round 2: a low-pressure greenhouse colder than this grows nothing and its canopy ages as if starved (greenhouse.dark_limit, the kind's starve_limit). Its heater is a service load, shed before the cabin's heaters: the crew come first" },
+    "crop_freeze": { "value": 271.15, "unit": "K", "status": "assumption", "source": "Potato and wheat leaves freeze near -2 °C", "note": "Greenhouse round 2: a low-pressure greenhouse colder than this loses its canopy (it must regrow); between this and greenhouse.crop_cold the crop only stops growing" },
+    "cutout_reset": { "value": 2, "unit": "h", "status": "placeholder", "note": "Greenhouse round 2: a tripped independent cut-out is reset by the crew once the greenhouse's air has been under greenhouse.cut_resume this long (the detector trip still waits). Before, nothing in play reset it: one hot afternoon lost every crop for good" },
+    "suited_tend_share": { "value": 0.75, "unit": "1", "status": "assumption", "note": "Greenhouse round 2: the share of a tender's time in a low-pressure greenhouse that goes on the crop: its air is 10 kPa, so the crew suit up at its suit lock and work in gloves. A quarter of the time goes on suiting up and the slower gloved work. Not sourced" },
+    "nutrient_recovery": { "value": 0.9, "unit": "1", "status": "placeholder", "source": "MELiSSA and NASA residue-recycling studies recover most minerals from inedible biomass", "note": "Greenhouse loop (2026-11-28): share of the minerals a crop takes up that come back to the nutrient store when its residue is composted in the beds. Placeholder" },
+    "rue": { "value": 1.2, "unit": "g/mol", "status": "placeholder", "note": "Ivo 2026-11-15 (fix the growth rate): 1.2 g/mol so full light and CO2 give about 20 g edible per m2 a day (40 mol PAR a day x 1.2 x 0.41), inside the 1.6 ceiling. Was 0.7. Dry organic biomass per mol of PAR. Controlled-environment values are 0.4 to 0.6 g/mol, the ceiling 1.6 g/mol (Wheeler). 0.7 is the spec's pick, giving 55 m2 for a full diet" },
+    "chemical_energy": { "value": 17500, "unit": "kJ/kg", "status": "sourced", "source": "Typical dry plant matter (about 17.5 MJ/kg), as a heat-of-combustion figure", "note": "Energy stored in the dry biomass the plants form: out of the electric power the module draws, so it is not heat in the cabin (buildings.md S1: 2.73 kWh a sol at full light)" },
+    "harvest_index": { "value": 0.41, "unit": "1", "status": "sourced", "source": "NASA Kennedy Biomass Production Chamber crops (Wheeler)", "note": "Edible share of the dry biomass; the rest is crop residue" },
+    "transpiration": { "value": 150, "unit": "kg/kg", "status": "placeholder", "note": "Water transpired per kg of dry biomass formed, anchored to about 4.5 L/m2/day in the NASA wheat stand study. Not sourced to the crop mix" },
+    "condenser_return": { "value": 0.995, "unit": "1", "status": "placeholder", "note": "Share of the transpired water the grow module's cooling coil returns to the tank. The rest goes to the water sink (vapour lost)" },
+    "nutrients": { "value": 0.05, "unit": "kg/kg", "status": "placeholder", "note": "Mineral nutrients taken up per kg of dry biomass; they stay in the crop residue (plant ash is a few percent to about 10%)" },
+    "co2_full": { "value": 0.10, "unit": "kPa", "status": "placeholder", "note": "Cabin CO2 partial pressure at or above which uptake is full (about 1,000 ppm, a typical growth setting; the scrubber floor is the same)" },
+    "co2_zero": { "value": 0.01, "unit": "kPa", "status": "placeholder", "note": "Cabin CO2 partial pressure at or below which uptake stops; linear between the two" },
+    "canopy_ramp": { "value": 25, "unit": "sol", "status": "sourced", "source": "Biomass Production Chamber wheat study: stand photosynthesis peaked at 25 days", "note": "Gas exchange and light request ramp linearly from zero to full over this many sols after the canopy is planted" },
+    "dark_limit": { "value": 3, "unit": "sol", "status": "placeholder", "note": "Sols a canopy survives with no light (a power cut) or no irrigation before it dies and the ramp restarts" },
+    "harvest_cycle": { "value": 15, "unit": "sol", "status": "placeholder", "note": "The food loop: sols of growing from one harvest to the next, for a crop whose device names none (devices.json harvest_cycle). The edible mass stands on the plants until a tender brings the harvest in" },
+    "tend_buffer": { "value": 1, "unit": "sol", "status": "placeholder", "note": "The food stack: the most growth one round of tending covers ahead (a crop planted or tended full has this much cover). Not sourced" },
+    "tend_call": { "value": 0.5, "unit": "sol", "status": "placeholder", "note": "The food stack: a crop asks for a tender when its cover falls below this; the tender stays until the cover is full again. Not sourced" },
+    "untended_slow": { "value": 2, "unit": "sol", "status": "placeholder", "note": "The food stack: once a crop's tending runs out, its growth falls linearly from full to nothing over this many sols (untended crops slow down). Not sourced" },
+    "tend_urgent": { "value": 1, "unit": "sol", "status": "lever", "note": "Greenhouse loop (2026-11-28): a crop untended this long (half the slow-down, greenhouse.untended_slow) goes before the builds: a Grow colonist indoors leaves the build queue to tend it. Before, a colony busy building let every crop wilt" },
+    "untended_wilt": { "value": 4, "unit": "sol", "status": "placeholder", "note": "The food stack: a crop untended this long wilts: the canopy is lost and its ramp restarts once it is tended again (the starved limit's rule). Not sourced" },
+    "water_allowance_default": { "value": 1.0, "unit": "1", "status": "lever", "note": "Share of its irrigation water a grow module or bay may draw from the clean tank (the player's water slider, set_water_allowance). 1 = full; the default keeps every run as it was" },
+    "co2_store_kg": { "value": 50, "unit": "kg", "status": "placeholder", "note": "Ivo 2026-11-15 (CO2 piping, approved): the captured-CO2 store the scrubbers fill for the greenhouses. The crops draw from it first; what does not fit is vented outside. Not sourced" },
+    "water_reserve_draw": { "value": 10.0, "unit": "kg/day", "status": "placeholder", "note": "Narrow crop rule (Ivo 2026-11-15, approved small capped rate): all greenhouses together may draw this much clean water a day BELOW the crew reserve (and the clean-water floor), but never the tank below one day of the living crew's draw. 10 kg/day is about one salad shelf's full draw (9.3 kg a sol), so the shelf can run. Placeholder number; Ivo to set" },
+    "water_reserve": { "value": 200, "unit": "kg", "status": "placeholder", "note": "Growth never draws the clean tank below this (the crew's water first, and never below the clean-water floor either)" },
+    "cut_controller": { "value": 297.15, "unit": "K", "status": "placeholder", "source": "HALE-9 G3", "note": "Controller cuts the lights above 24 C cabin (297.15 K)" },
+    "cut_resume": { "value": 296.15, "unit": "K", "status": "placeholder", "source": "HALE-9 G3", "note": "Lights resume below 23 C (296.15 K)" },
+    "cut_out": { "value": 300.15, "unit": "K", "status": "placeholder", "source": "HALE-9 G3 and G4", "note": "Independent cut-out, its own sensor and relay: removes the module's power above 27 C cabin (300.15 K). Latched until reset. Each grow module carries one; a bay is refused without one" },
+    "o2_alarm": { "value": 138, "unit": "mmHg", "status": "placeholder", "source": "HALE-9 G5", "note": "Inspired O2 above which the O2-high alarm sounds and the lights interlock off" },
+    "detector_trip": { "value": 333.15, "unit": "K", "status": "placeholder", "source": "HALE-9 G6 and G7", "note": "Heat detector trip: a module or a shelf reading above 60 C. Placeholder: a real detector also trips on smoke, which is not modelled" },
+    "gate_run_frac": { "value": 0.5, "unit": "1", "status": "placeholder", "note": "Job 2 power gate (Ivo 2026-10-24): the lights run while the TOTAL stored fraction is at least this, and stop below the gate hysteresis (constants power.gate_hysteresis_frac). Replaces the lander-only run_start_soc and run_stop_soc (defaults 50/40 as the brief)" },
+    "food_low_sols": { "value": 200, "unit": "sol", "status": "lever", "note": "Food store days left below which the food clock turns amber (the Supplies chip, the what-breaks-first ladder, a calm Needs you notice)" },
+    "food_alarm_sols": { "value": 60, "unit": "sol", "status": "lever", "note": "Free pass 9: food store days left below which the food_low alarm sounds (the ALARM line and HALE-9's alert). Was the 200-sol amber line, so a fresh 4-colonist start with about 130 sols of food raised an ALARM at 06:00 on sol 0. Matches display.problems_food_warning_sols" },
+    "food_danger_sols": { "value": 50, "unit": "sol", "status": "placeholder", "note": "Food store days left below which the Supplies chip is red (placeholder: the consumables' red is 10 sols)" }
+  },
+
+  "air": {
+    "body_water_vapour_pressure": { "value": 47, "unit": "mmHg", "status": "sourced", "source": "Standard physiology (water vapour at body temperature)", "note": "Inspired O2 = (P_total - 47 mmHg) x O2 fraction (Spec 7.1)" },
+    "sea_level_pressure": { "value": 101325, "unit": "Pa", "status": "sourced", "source": "ISO 2533 International Standard Atmosphere", "note": "Reality check 2 (2026-11-30): Earth's sea-level air, for the plain-words cabin line (air.breathes_like): the cabin as a share of it and the height on Earth whose air gives the same inspired O2" },
+    "sea_level_o2_fraction": { "value": 0.2095, "unit": "1", "status": "sourced", "source": "Dry air, US Standard Atmosphere 1976", "note": "Reality check 2: Earth air's O2 share, for air.breathes_like" },
+    "isa_height_scale": { "value": 44330.8, "unit": "m", "status": "sourced", "source": "ISO 2533 standard atmosphere, troposphere: h = 44,330.8 m x (1 - (p / p0)^0.190263)", "note": "Reality check 2: turns an Earth air pressure into a height, for air.breathes_like" },
+    "isa_exponent": { "value": 0.190263, "unit": "1", "status": "sourced", "source": "ISO 2533 standard atmosphere, troposphere", "note": "Reality check 2: the exponent of the same formula" }
+  },
+
+  "health": {
+    "low_o2": {
+      "damage": { "value": 0.5, "unit": "per hour", "status": "placeholder", "note": "Spec 7.5" }
+    },
+    "high_co2": {
+      "threshold": { "value": 3, "unit": "mmHg", "status": "sourced", "source": "NASA-STD-3001 / OCHMO CO2 technical brief, 1-hour average limit", "note": "1-hour average above this damages health" },
+      "damage": { "value": 0.01, "unit": "per hour", "status": "placeholder", "source": "Round 22 (harm speed, Ivo's call): NASA's 3 mmHg 1-hour limit keeps headaches under about 1.4%; 1 to 1.5% CO2 (8 to 11 mmHg) is tolerated comfortably, headache and dyspnea at 2% (15 mmHg) after several hours (NRC SMAC volumes, EPA CO2 appendix B)", "note": "Was 0.1 (Spec 7.5): ten hours at the headache limit killed. Now about four sols: a slow harm while the scrubber is out, time to fix it" },
+      "severe_threshold": { "value": 30, "unit": "mmHg", "status": "sourced", "source": "About 4% CO2 at one atmosphere: headache, dizziness and uncomfortable dyspnea within minutes; 7 to 10% (53 to 76 mmHg) unconsciousness within minutes (NRC SMAC; EPA CO2 appendix B; FAA dry ice fact sheet)", "note": "Was 10 mmHg (Spec 7.5), about 1.3%, which the sources call tolerated" },
+      "severe_damage": { "value": 0.25, "unit": "per hour", "status": "placeholder", "note": "Above the severe threshold: about four hours. Was 0.5 above 10 mmHg" }
+    },
+    "temperature": {
+      "cold_threshold": { "value": 283, "unit": "K", "status": "placeholder", "note": "Spec 7.5" },
+      "hot_threshold": { "value": 308, "unit": "K", "status": "placeholder", "note": "Spec 7.5" },
+      "damage": { "value": 0.2, "unit": "per hour", "status": "placeholder", "note": "Spec 7.5. Round 22: the full rate, health.temperature.damage_band past the line (Health.TemperatureSeverity)" },
+      "damage_band": { "value": 20, "unit": "K", "status": "placeholder", "source": "Round 22 (harm speed, Ivo's call): hypothermia risk grows with prolonged exposure under 10 C, and most healthy people with mild to moderate hypothermia recover (Cleveland Clinic, NSW Health, Merck Manual)", "note": "The harm rate grows with the degrees past the line, full at this many: 5 h at -10 C, 10 h at 0 C" },
+      "damage_floor": { "value": 0.1, "unit": "1", "status": "placeholder", "note": "Round 22: the share of the full rate just past the line, about 50 h (two sols) at 9.9 C for a clothed crew. Was the full rate, 5 h" }
+    },
+    "no_water": {
+      "damage": { "value": 0.02, "unit": "per hour", "status": "placeholder", "note": "Spec 7.4, 7.5: while the tank cannot meet the crew's draw" }
+    },
+    "hypobaric": {
+      "threshold": { "value": 34.5, "unit": "kPa", "status": "sourced", "source": "NASA-STD-3001 Vol 2, V2 6006 (5.0 psia, the floor for indefinite exposure)", "note": "Total cabin pressure below this damages health (thin-air task, Ivo 2026-10-17). The hardwired low-pressure alarm is at cabin_alarms.pressure_alarm_red_fraction (RED) and display.pressure_warning_fraction (AMBER), Ivo 2026-10-20; this line stays the harm" },
+      "damage": { "value": 0.5, "unit": "per hour", "status": "placeholder", "note": "No sourced rate: set equal to health.low_o2.damage (thin-air task decision)" }
+    },
+    "o2_fire": {
+      "threshold": { "value": 0.38, "unit": "1", "status": "assumption", "source": "Reality check 2 (2026-11-30): NASA designs the exploration atmosphere for 34% O2 (NTRS 20220011152) and its test chamber stayed under 40% (ICES-2024-128), both read. Was 0.24, the ISS-like cap, below the old 26.7% cabin", "note": "Kept at the addition cap (life.o2_max_fraction). Cabin O2 mole fraction above this is a fire hazard: the HALE-9 forecast ceiling (its alarms are at cabin_alarms.o2_fire_amber and life.o2_max_fraction, Ivo 2026-10-20) and a harm at health.o2_fire.damage. Thin-air task, Ivo 2026-10-17" },
+      "damage": { "value": 0, "unit": "per hour", "status": "placeholder", "note": "Ivo 2026-10-17: harm off until the cabin O2 design is wired. Reality check 2: the 56.54 kPa cabin runs at 34% O2 for 128 mmHg inspired, under the 38% ceiling. The task's rate (health.low_o2.damage, 0.5 per hour) waits until the cabin atmosphere is reconciled with the ceiling. At 0 the condition is not set at all (no damage, recovery unaffected); the alarm stays" }
+    },
+    "hypoxia": {
+      "_about": "The hypoxia clock (Ivo 2026-10-18, decision 2): one clock per colonist, filled from the ppO2 of the air they breathe (the cabin pool, or their suit). It replaces the low-O2 harm (health.low_o2.damage): no double harm. Death at a full clock.",
+      "clear": { "value": 16, "unit": "kPa", "status": "assumption", "source": "Ivo 2026-10-18 hypoxia clock", "note": "ppO2 at or above this has no effect: the clock recovers at health.hypoxia.recovery_factor times the rate it last filled. The HYPOXIA cabin alarm sounds below it" },
+      "mild": { "value": 12, "unit": "kPa", "status": "assumption", "source": "Ivo 2026-10-18 hypoxia clock", "note": "Mild band 12 to 16 kPa: status Low oxygen and an alert; no damage, no clock" },
+      "severe": { "value": 8, "unit": "kPa", "status": "assumption", "source": "Ivo 2026-10-18 hypoxia clock", "note": "Band 8 to 12 kPa: the clock fills at health.hypoxia.rate_severe (death after 48 h cumulative in this band or worse)" },
+      "critical": { "value": 6, "unit": "kPa", "status": "assumption", "source": "Ivo 2026-10-18 hypoxia clock", "note": "Band 6 to 8 kPa: the clock fills at health.hypoxia.rate_critical (death after 4 h)" },
+      "rate_severe": { "value": 0.0208333333333333, "unit": "per hour", "status": "assumption", "source": "Ivo 2026-10-18 hypoxia clock", "note": "1/48 per hour: death after 48 h in the 8 to 12 kPa band" },
+      "rate_critical": { "value": 0.25, "unit": "per hour", "status": "assumption", "source": "Ivo 2026-10-18 hypoxia clock", "note": "1/4 per hour: death after 4 h in the 6 to 8 kPa band" },
+      "rate_lethal": { "value": 6, "unit": "per hour", "status": "assumption", "source": "Ivo 2026-10-18 hypoxia clock", "note": "6 per hour: death after 10 min below 6 kPa" },
+      "recovery_factor": { "value": 2, "unit": "1", "status": "assumption", "source": "Ivo 2026-10-18 hypoxia clock", "note": "The clock falls at this many times the rate it last filled, at or above health.hypoxia.clear" }
+    },
+    "recovery": { "value": 0.01, "unit": "per hour", "status": "placeholder", "note": "Spec 7.5: while no condition applies" },
+    "comfort_low": { "value": 293.15, "unit": "K", "status": "sourced", "source": "NASA-STD-3001 (about 20 to 25 C)", "note": "Logged only (Spec 7.5)" },
+    "comfort_high": { "value": 298.15, "unit": "K", "status": "sourced", "source": "NASA-STD-3001 (about 20 to 25 C)", "note": "Logged only (Spec 7.5)" },
+    "comfort_log_delay": { "value": 10, "unit": "min", "status": "lever", "note": "A move into or out of the comfort band is logged once it has lasted this long, so brief dips as the heat controllers cycle are not logged (Spec 7.5, amendment 3)" },
+    "comfort_leisure": { "value": 1, "unit": "h", "status": "lever", "note": "Leisure a colonist should have each sol for the comfort line (Anno UI item 4, Ivo 2026-10-12): display only, gates nothing in v1" }
+  },
+  "life": {
+    "_about": "Life-support limits (Ivo 2026-10-18, decision 1). Suits are not capped: they are pure O2 by design.",
+    "o2_max_fraction": { "value": 0.38, "unit": "1", "status": "assumption", "source": "Ivo 2026-10-18 O2 cap, moved with the 34% cabin (reality check 2, 2026-11-30): the old 30% sat 12% over the 26.7% cabin; 38% sits 12% over 34%, under the 40% NASA's chamber stayed below", "note": "Every controlled O2 addition into a cabin air pool (the oxygen plants, the oxygen generator, the emergency O2 valve, a storm bunker's O2 regulator) stops while that pool's O2 mole fraction is at or above this. The O2 fire-ceiling harm stays off (health.o2_fire.damage); its RED alarm line (Ivo 2026-10-20, HALE-9 safety list job 1); AMBER is cabin_alarms.o2_fire_amber" },
+    "pressure_trend_ref": { "value": 294.25, "unit": "K", "status": "assumption", "source": "Ivo 2026-10-19, the H8 forecast", "note": "The cabin pressure trend reads its samples at this temperature (21.1 °C, the middle of the heat exchanger's band), so the heat exchanger's swing does not set the trend (SimHypoxia.cs). Moved from code in refactor step 1" }
+  },
+  "cabin_alarms": {
+    "_about": "Hardwired cabin alarms (thin-air task, Ivo 2026-10-17): plain threshold checks in sim-core (Habitat/CabinAlarms.cs) that never read HALE-9 or the incidents, so they stay up if the main AI is down. Low inspired O2, the CO2 1-hour average, the O2 fire ceiling and the hypobaric floor use the health thresholds; the high-pressure limit is here",
+    "high_pressure": { "value": 103, "unit": "kPa", "status": "assumption", "note": "Upper cabin pressure bound, alarm only, no harm (thin-air task decision, Ivo 2026-10-17): about one atmosphere plus 1.7%" },
+    "_stages_about": "Ivo 2026-10-20, HALE-9 safety list (job 1): every hardwired alarm (low pressure, CO2, O2 fire) has two stages. AMBER is trending bad; RED is the harm-now line. The alarms stay independent of HALE-9. Thresholds are alarm lines only: no harm value changes (health.hypobaric, health.high_co2 and health.o2_fire keep theirs). Each alarm clears when its reading comes back past its line by the hysteresis below.",
+    "pressure_alarm_red_fraction": { "value": 0.93, "unit": "1", "status": "assumption", "source": "Ivo 2026-10-20, HALE-9 safety list (job 1); ISS-style practice, a caution a few % below nominal", "note": "RED low cabin pressure: total pressure under this share of module.start_pressure (93%, about 52.6 kPa on the 56.54 kPa cabin). An alarm only: the harm stays at health.hypobaric.threshold (34.5 kPa)" },
+    "co2_amber_average": { "value": 2, "unit": "mmHg", "status": "assumption", "source": "Ivo 2026-10-20, HALE-9 safety list (job 1)", "note": "AMBER high CO2: 1-hour average above this. RED is health.high_co2.threshold (3 mmHg), the harm line" },
+    "o2_fire_amber": { "value": 0.36, "unit": "1", "status": "assumption", "source": "Ivo 2026-10-20, HALE-9 safety list (job 1); moved with the 34% cabin (reality check 2)", "note": "AMBER O2 fire: cabin O2 mole fraction above this, just over the control band (33.0 to 35.3% at 56.54 kPa). RED is life.o2_max_fraction (38%, the addition cap)" },
+    "hysteresis_pressure": { "value": 0.5, "unit": "kPa", "status": "assumption", "source": "Ivo 2026-10-20, HALE-9 safety list (job 1)", "note": "A low-pressure alarm clears once the pressure is this far back above its line" },
+    "hysteresis_co2": { "value": 0.2, "unit": "mmHg", "status": "assumption", "source": "Ivo 2026-10-20, HALE-9 safety list (job 1)", "note": "A high-CO2 alarm clears once the 1-hour average is this far back below its line" },
+    "hysteresis_o2": { "value": 0.005, "unit": "1", "status": "assumption", "source": "Ivo 2026-10-20, HALE-9 safety list (job 1)", "note": "An O2 fire alarm clears once the cabin O2 fraction is this far back below its line" },
+    "cold_amber": { "value": 286.15, "unit": "K", "status": "assumption", "source": "Ivo 2026-10-20 ruling (cold alarm, fix it): AMBER cabin temperature, 13 C", "note": "AMBER low cabin temperature: a cabin air node below this (trending bad). RED is health.temperature.cold_threshold (283 K, 9.85 C), the harm line. Per air node: each module with its own node alarms by itself" },
+    "hysteresis_temperature": { "value": 0.5, "unit": "K", "status": "assumption", "source": "Ivo 2026-10-20 ruling (cold alarm, fix it)", "note": "A low-temperature alarm (amber or red) clears once the node is this far back above its line" }
+  },
+  "rover": {
+    "mission_cap_h": { "value": 8, "unit": "h", "status": "lever", "source": "Ivo ruling 2026-11-15 (raised from 6 h, approved)", "note": "Longest a water run may take from the rover leaving the pad to back on it. The auto trip planner digs only what fits in the cap (drive out and back taken off the 6 h), the trip turns back on it, and a manual Collect water order stops its dig on it. Moddable; the drill stays 2 kW (rover.drill_power)" },
+    "home_recheck_s": { "value": 600, "unit": "s", "status": "lever", "source": "Ivo ruling 2026-10-20", "note": "How often a rover halted off its pad with its driver aboard looks again for a clear 16 m route home (it also looks on every layout change). A route found: it drives home and the log says why; none: the halt stays, with no new alert. Moddable" }
+  },
+  "first_sols": {
+    "hide_after_sol":{ "value": 2, "unit": "1", "status": "placeholder", "note": "Sol from which the first-sols block may hide, once all five rows have held for one full sol (the later of the two). Anno UI item 5; a placeholder, not tuned" }
+  },
+  "panels": {
+    "clean_time_h": { "value": 0.25, "unit": "h", "status": "placeholder", "note": "Crew time to clean one solar tile or roof module, by a suited colonist outside (job 1b, Ivo 2026-10-24). A placeholder, not sourced" }
+  },
+  "environment": {
+    "_about": "The planet's environment, read by generators (plug-in probe 5, sim-core/Modules/GenericGenerator.cs): the air a rotor turns in and the wind it turns in. Planet values only: a unit names the key it reads (devices.json density, input), never a value of its own",
+    "wind_mean_speed": { "value": 5.5, "unit": "m/s", "status": "placeholder", "source": "Order of magnitude from lander and rover wind records: a few metres a second typically, most under 10 m/s, rarely above 20 outside dust storms. Not fitted", "note": "Mean of the hourly surface wind speed (Climate/Wind.cs, Rayleigh). Placeholder" },
+    "wind_reference_height": { "value": 1.5, "unit": "m", "status": "assumption", "source": "Lander met masts: Viking about 1.6 m, InSight TWINS booms about 1.2 m", "note": "Wind tiers (2026-12-09): the height wind_mean_speed is measured at. A turbine reads its hub height through the log wind profile (Climate/Wind.cs ShearFactor)" },
+    "wind_roughness_length": { "value": 0.01, "unit": "m", "status": "placeholder", "source": "Order of the Viking lander estimates (about 1 cm over rock-strewn plains, Sutton et al. 1978)", "note": "Wind tiers: the log profile's roughness length. At 1 cm a 20 m hub sees 1.5 times the mast wind, a 50 m hub 1.7 times; power goes as the cube" },
+    "wind_night_gain": { "value": 0.3, "unit": "1", "status": "assumption", "source": "Hartwick, Toon, Lundquist et al. 2023, Nature Astronomy 7, 298 (NASA Ames GCM): wind power peaks at night and offsets solar's diurnal and seasonal drops, most in the midlatitudes", "note": "Wind tiers (2026-12-09, Ivo: wind is the night and dust storm smoother): the mean wind swings this share above and below its sol mean, peaking at wind_peak_hour. The sol mean is unchanged. Shape assumed (a cosine); InSight's surface winds also gust by day with convection, which this leaves out" },
+    "wind_peak_hour": { "value": 2, "unit": "h", "status": "assumption", "source": "Hartwick et al. 2023 (night maximum)", "note": "Local hour of the windiest part of the sol" },
+    "wind_storm_gain": { "value": 0.5, "unit": "1", "status": "assumption", "source": "Hartwick et al. 2023: wind power stays strong in global dust storms, when solar collapses. InSight saw night winds fall in a regional storm (Viúdez-Moreiras et al. 2020), so the gain is a site assumption", "note": "Wind tiers: at a storm's peak dust the mean wind is this much higher (scaled by the storm's share of its peak optical depth over clear)" },
+    "air_density": { "value": 0.016, "unit": "kg/m3", "status": "derived", "note": "Surface air at surface_pressure (636 Pa) and about 210 K: rho = p / (R_CO2 T), R_CO2 = 189 J/(kg K), so 0.016 kg/m3. About 1.6% of Earth's" }
+  },
+  "power": {
+    "bus_voltage": { "value": 120, "unit": "V", "status": "placeholder", "source": "The ISS secondary bus is about 120 V DC (a comparison, not this colony's design)", "note": "handoff/cables: turns a cable's power into its current for the I squared R loss. Nothing else reads it" },
+    "spare_machine_gate_run_frac": { "value": 0.6, "unit": "1", "status": "lever", "note": "Night hand-play (2026-12-12): a spare-tier recipe machine (smelter, metal shop, polymer and protein plants, algae tanks, brick press) draws on the batteries only while they hold at least this share, and stops below it less the hysteresis; under that it takes only the generation the batteries cannot. A step above the greenhouse lights' line (greenhouse.gate_run_frac, 0.5): at the same line the smelters kept the batteries just under it and two farm halls stood half dark. The player can move it per machine" },
+    "gate_hysteresis_frac": { "value": 0.1, "unit": "1", "status": "placeholder", "note": "Job 2: how far below its run fraction a spare-power building stops (run 60% stops below 50%)" }
+  },
+  "crew_missing": {
+    "_about": "The crew's missing-needs lines (NeedsHover, Ivo 2026-11-07): the plain words each line starts with. The harm names are the names the incidents use (SimIncidents Harms), so one word per harm. Every number a line quotes is read from the health, air and crew keys, never copied here.",
+    "cold": { "value": "cold", "unit": "-", "status": "lever", "note": "The harm of a cabin under health.temperature.cold_threshold" },
+    "heat": { "value": "heat", "unit": "-", "status": "lever", "note": "The harm of a cabin over health.temperature.hot_threshold" },
+    "low_o2": { "value": "low O₂", "unit": "-", "status": "lever", "note": "The thin-air harm: inspired O₂ under the mild line (health.hypoxia.mild), the hypoxia clock fills under the severe band" },
+    "high_co2": { "value": "high CO₂", "unit": "-", "status": "lever", "note": "The CO₂ harm above health.high_co2.threshold (severe above health.high_co2.severe_threshold)" },
+    "no_water": { "value": "no water", "unit": "-", "status": "lever", "note": "The clean tank cannot meet the crew's draw this tick" },
+    "hypobaric": { "value": "low cabin pressure", "unit": "-", "status": "lever", "note": "The cabin's total pressure under health.hypobaric.threshold" },
+    "o2_fire": { "value": "O₂ too high", "unit": "-", "status": "lever", "note": "Cabin O₂ above health.o2_fire.threshold, while its harm rate is above zero" },
+    "radiation": { "value": "radiation", "unit": "-", "status": "lever", "note": "The colonist's acute radiation level (prodrome or severe)" },
+    "leisure": { "value": "leisure", "unit": "-", "status": "lever", "note": "The comfort line's leisure hour (health.comfort_leisure)" },
+    "comfort": { "value": "comfort", "unit": "-", "status": "lever", "note": "The cabin comfort band, health.comfort_low to health.comfort_high (a Notice, never a harm)" },
+    "recovering": { "value": "recovering", "unit": "-", "status": "lever", "note": "Health under full with no harm now: it recovers at health.recovery" },
+    "all_met": { "value": "All needs met", "unit": "-", "status": "lever", "note": "The one line a colonist shows when nothing is missing" }
+  }
+}

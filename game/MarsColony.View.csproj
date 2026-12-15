@@ -1,0 +1,17 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+
+  <PropertyGroup>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>MarsColony.View</RootNamespace>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../src/Data/MarsColony.Data.csproj" />
+    <ProjectReference Include="../src/Plan/MarsColony.Plan.csproj" />
+    <ProjectReference Include="../src/Snapshot/MarsColony.Snapshot.csproj" />
+    <ProjectReference Include="../src/Advice/MarsColony.Advice.csproj" />
+    <ProjectReference Include="../src/Host/MarsColony.Host.csproj" />
+  </ItemGroup>
+
+</Project>

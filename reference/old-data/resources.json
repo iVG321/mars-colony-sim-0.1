@@ -1,0 +1,2254 @@
+{
+  "_about": "Every resource the sim tracks (modular run 3). One group per resource, in the order the resource bar shows its player-facing ones. name: what the networks and the cards call it. measured_in: the unit its ledger uses. phase: solid, liquid, gas, energy or heat. player_facing: gets a cell on the resource bar (at most 12 cells are built). network: none, power, store or heat; network_order is its place in Sim.Networks and priority_key the scenario path of its priority list (highest first). ledger: the sim's ledger name; label: the bar's text; chip: the top-bar chip it counts toward (ids in sim-core ChipCatalogue; every player-facing resource has one); ledger_tab and ledger_slot: where the ledger panel lists it. cell: ledger (default) or count (count_key is a scenario value). start_store: for a resource with no ledger in code, a store of this many kg the sim declares (an inert ledger). Resource ids used in data/devices.json (a device's 'resources') must be keys of this file.",
+  "power": {"balance_clock": {"value": "ladder:power", "unit": "-", "status": "lever", "note": "The harm clock the Balance tab reads for this ledger's row (the what-breaks-first need): a row short of what it uses turns Critical when this clock is past its red line"}, 
+    "chip": {
+      "value": "power",
+      "unit": "-",
+      "status": "lever"
+    },
+    "name": {
+      "value": "power",
+      "unit": "-",
+      "status": "lever",
+      "note": "Ledger 'energy' (J); the power bus. Order of the list: kit.priorities"
+    },
+    "measured_in": {
+      "value": "W",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "energy",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": true,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "power",
+      "unit": "-",
+      "status": "lever"
+    },
+    "network_order": {
+      "value": 1,
+      "unit": "1",
+      "status": "lever"
+    },
+    "priority_key": {
+      "value": "kit.priorities",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "energy",
+      "unit": "-",
+      "status": "lever"
+    },
+    "label": {
+      "value": "Power",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "Energy",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 1,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "o2": {"balance_clock": {"value": "ladder:oxygen", "unit": "-", "status": "lever", "note": "The Balance tab's harm clock for the O2 row (the what-breaks-first need)"}, 
+    "molar_mass": {
+      "value": "gas.molar_mass.o2",
+      "unit": "-",
+      "status": "lever",
+      "note": "The open gas list (2026-10-26): its molar mass, a constants.json key; a recipe's molar-ratio flows and the cabin trace fraction read it"
+    },
+    "air_component": {
+      "value": "o2",
+      "unit": "-",
+      "status": "lever",
+      "note": "In the cabin it is the air model's O2: a recipe output routed to the cabin goes into the air of the habitat its machine serves"
+    },
+    "chip": {
+      "value": "air",
+      "unit": "-",
+      "status": "lever"
+    },
+    "name": {
+      "value": "O2",
+      "unit": "-",
+      "status": "lever",
+      "note": "Cabin oxygen"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": true,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "O2",
+      "unit": "-",
+      "status": "lever"
+    },
+    "label": {
+      "value": "O₂",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "O₂",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 2,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "co2": {"balance_clock": {"value": "ladder:co2", "unit": "-", "status": "lever", "note": "The Balance tab's harm clock for the CO2 row (the what-breaks-first need)"}, "balance_waste": {"value": true, "unit": "-", "status": "lever", "note": "A waste the colony must remove: on the Balance tab a rise is the bad direction (more breathed out than taken out), not a fall"}, 
+    "molar_mass": {
+      "value": "gas.molar_mass.co2",
+      "unit": "-",
+      "status": "lever",
+      "note": "The open gas list (2026-10-26): its molar mass, a constants.json key; a recipe's molar-ratio flows and the cabin trace fraction read it"
+    },
+    "air_component": {
+      "value": "co2",
+      "unit": "-",
+      "status": "lever",
+      "note": "In the cabin it is the air model's CO2"
+    },
+    "outside": {
+      "value": "external_co2",
+      "unit": "-",
+      "status": "lever",
+      "note": "Outdoors it is booked on the external CO2 ledger: a recipe input from outside draws on it, an output vented outside adds to it"
+    },
+    "chip": {
+      "value": "air",
+      "unit": "-",
+      "status": "lever"
+    },
+    "name": {
+      "value": "CO2",
+      "unit": "-",
+      "status": "lever",
+      "note": "Cabin CO2, shown as a level"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": true,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "CO2",
+      "unit": "-",
+      "status": "lever"
+    },
+    "label": {
+      "value": "CO₂",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "CO₂",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 3,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "buffer_gas": {
+    "capacity": {"value": "capacity:scenario:stores.buffer_gas_capacity", "unit": "-", "status": "lever", "note": "The store the bar reads its fill from (capacity_store of the cylinders); the chip shows percent full when every stored member has one"},
+    "chip": {
+      "value": "buffer_gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "name": {
+      "value": "buffer gas",
+      "unit": "-",
+      "status": "lever",
+      "note": "The buffer-gas cylinders"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": true,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "store",
+      "unit": "-",
+      "status": "lever"
+    },
+    "network_order": {
+      "value": 4,
+      "unit": "1",
+      "status": "lever"
+    },
+    "priority_key": {
+      "value": "networks.buffer_gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "buffer gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "label": {
+      "value": "buffer gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "Air",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 7,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "o2_reserve": {
+    "capacity": {"value": "capacity:o2.reserve", "unit": "-", "status": "lever", "note": "The emergency O₂ cylinders (the tank farm's O₂ cylinder): the chip shows percent full"},
+    "chip": {
+      "value": "o2",
+      "unit": "-",
+      "status": "lever"
+    },
+    "name": {
+      "value": "O2 reserve",
+      "unit": "-",
+      "status": "lever",
+      "note": "The emergency O2 cylinders"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": true,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "store",
+      "unit": "-",
+      "status": "lever"
+    },
+    "network_order": {
+      "value": 5,
+      "unit": "1",
+      "status": "lever"
+    },
+    "priority_key": {
+      "value": "networks.o2_reserve",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "O2 reserve",
+      "unit": "-",
+      "status": "lever"
+    },
+    "label": {
+      "value": "O₂ reserve",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "Air",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 8,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "eva_o2": {
+    "capacity": {"value": "capacity:scenario:stores.eva_o2_capacity", "unit": "-", "status": "lever", "note": "The EVA cylinders (stores.eva_o2_capacity)"},
+    "chip": {
+      "value": "o2",
+      "unit": "-",
+      "status": "lever"
+    },
+    "name": {
+      "value": "EVA O2",
+      "unit": "-",
+      "status": "lever",
+      "note": "The EVA O2 store"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": true,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "EVA O2",
+      "unit": "-",
+      "status": "lever"
+    },
+    "label": {
+      "value": "EVA O₂",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "Suits",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 10,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "suit_o2": {
+    "capacity": {"value": "capacity:suits.o2", "unit": "-", "status": "lever", "note": "The suits' O₂ tanks, one per suit"},
+    "chip": {
+      "value": "o2",
+      "unit": "-",
+      "status": "lever"
+    },
+    "name": {
+      "value": "suit O2",
+      "unit": "-",
+      "status": "lever",
+      "note": "O2 in the suits"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": true,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "suit O2",
+      "unit": "-",
+      "status": "lever"
+    },
+    "label": {
+      "value": "suit O₂",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "Suits",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 12,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "clean_water": {"balance_clock": {"value": "ladder:clean_water", "unit": "-", "status": "lever", "note": "The Balance tab's harm clock for the water row (the what-breaks-first need)"}, 
+    "capacity": {"value": "capacity:water.clean", "unit": "-", "status": "lever", "note": "The clean tanks: the lander day tank (stores.water_tank_capacity, 500 kg, enforced by the recovery unit pumping the excess out) plus the online farms' clean tanks"},
+    "tank": {"value": "stored:water.clean", "unit": "-", "status": "lever", "note": "What the percent counts: the clean water in the tanks, not the chip's kg"},
+    "chip": {
+      "value": "clean_water",
+      "unit": "-",
+      "status": "lever"
+    },
+    "name": {
+      "value": "clean water",
+      "unit": "-",
+      "status": "lever",
+      "note": "The lander's clean water tank (ledger 'water')"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "liquid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": true,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "store",
+      "unit": "-",
+      "status": "lever"
+    },
+    "network_order": {
+      "value": 2,
+      "unit": "1",
+      "status": "lever"
+    },
+    "priority_key": {
+      "value": "networks.water",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "water",
+      "unit": "-",
+      "status": "lever"
+    },
+    "label": {
+      "value": "water",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "Water",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 4,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "dirty_water": {
+    "capacity": {"value": "capacity:water.dirty", "unit": "-", "status": "lever", "note": "The dirty tanks (the lander dirty tank and the online farms' dirty tanks): the chip shows percent full"},
+    "tank": {"value": "stored:water.dirty", "unit": "-", "status": "lever", "note": "What the percent counts: the dirty water in the tanks, not batches or bags (kg hover only)"},
+    "chip": {
+      "value": "dirty_water",
+      "unit": "-",
+      "status": "lever"
+    },
+    "name": {
+      "value": "dirty water",
+      "unit": "-",
+      "status": "lever",
+      "note": "The lander's dirty water tank"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "liquid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": true,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "store",
+      "unit": "-",
+      "status": "lever"
+    },
+    "network_order": {
+      "value": 3,
+      "unit": "1",
+      "status": "lever"
+    },
+    "priority_key": {
+      "value": "networks.dirty_water",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "dirty water",
+      "unit": "-",
+      "status": "lever"
+    },
+    "label": {
+      "value": "dirty water",
+      "unit": "-",
+      "status": "lever"
+    }
+  },
+  "cargo": {
+    "chip": {
+      "value": "supplies",
+      "unit": "-",
+      "status": "lever"
+    },
+    "name": {
+      "value": "cargo",
+      "unit": "-",
+      "status": "lever",
+      "note": "Resupply cargo in transit; exists only when a launch window falls within the run"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "solid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": true,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "cargo",
+      "unit": "-",
+      "status": "lever"
+    },
+    "label": {
+      "value": "cargo",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "Cargo",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 16,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "methane": {
+    "capacity": {"value": "capacity:scenario:stores.methane_capacity", "unit": "-", "status": "lever", "note": "Methane tank capacity (stores.methane_capacity): the chip shows percent full"},
+    "molar_mass": {
+      "value": "gas.molar_mass.ch4",
+      "unit": "-",
+      "status": "lever",
+      "note": "The open gas list (2026-10-26): its molar mass, a constants.json key; a recipe's molar-ratio flows and the cabin trace fraction read it"
+    },
+    "hazard": {
+      "value": true,
+      "unit": "-",
+      "status": "lever",
+      "note": "Flammable (5% lower limit in air): a hazard gas. It has no cabin trace, so no recipe may route it into a habitat's air"
+    },
+    "chip": {
+      "value": "methane",
+      "unit": "-",
+      "status": "lever"
+    },
+    "name": {
+      "value": "methane",
+      "unit": "-",
+      "status": "lever",
+      "note": "Sabatier methane"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": true,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "methane",
+      "unit": "-",
+      "status": "lever"
+    },
+    "label": {
+      "value": "methane",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "Methane",
+      "unit": "-",
+      "status": "lever",
+      "note": "The Sabatier reactor's methane ledger gets a tab of its own (the methane chip opens it)"
+    },
+    "ledger_slot": {
+      "value": 17,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "spares": {
+    "chip": {
+      "value": "machinery",
+      "unit": "-",
+      "status": "lever"
+    },
+    "name": {
+      "value": "spares",
+      "unit": "-",
+      "status": "lever",
+      "note": "Spare kits (a count, not a ledger)"
+    },
+    "measured_in": {
+      "value": "1",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "solid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": true,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "label": {
+      "value": "Spares",
+      "unit": "-",
+      "status": "lever"
+    },
+    "cell": {
+      "value": "count",
+      "unit": "-",
+      "status": "lever"
+    },
+    "count_key": {
+      "value": "stores.spares",
+      "unit": "-",
+      "status": "lever"
+    }
+  },
+  "heat": {
+    "name": {
+      "value": "heat",
+      "unit": "-",
+      "status": "lever",
+      "note": "The cabin's heat bus"
+    },
+    "measured_in": {
+      "value": "W",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "heat",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "heat",
+      "unit": "-",
+      "status": "lever"
+    },
+    "network_order": {
+      "value": 6,
+      "unit": "1",
+      "status": "lever"
+    },
+    "priority_key": {
+      "value": "networks.heat",
+      "unit": "-",
+      "status": "lever"
+    }
+  },
+  "diluent": {
+    "molar_mass": {
+      "value": "gas.molar_mass.n2",
+      "unit": "-",
+      "status": "lever",
+      "note": "The open gas list (2026-10-26): its molar mass, a constants.json key; a recipe's molar-ratio flows and the cabin trace fraction read it; the diluent is treated as N2"
+    },
+    "air_component": {
+      "value": "diluent",
+      "unit": "-",
+      "status": "lever",
+      "note": "In the cabin it is the air model's diluent"
+    },
+    "name": {
+      "value": "diluent",
+      "unit": "-",
+      "status": "lever"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "diluent",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "Air",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 6,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "leaked_air": {
+    "name": {
+      "value": "leaked air",
+      "unit": "-",
+      "status": "lever",
+      "note": "Loss counter"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "leaked air",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "Air",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 9,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "water_sink": {
+    "name": {
+      "value": "water sink",
+      "unit": "-",
+      "status": "lever",
+      "note": "Loss counter"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "liquid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "water sink",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "Water",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 5,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "external_h2": {
+    "name": {
+      "value": "external H2",
+      "unit": "-",
+      "status": "lever"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "external H2",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "Outside",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 13,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "external_co": {
+    "name": {
+      "value": "external CO",
+      "unit": "-",
+      "status": "lever"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "external CO",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "Outside",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 14,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "external_co2": {
+    "name": {
+      "value": "external CO2",
+      "unit": "-",
+      "status": "lever"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "external CO2",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "Outside",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 15,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "plant_air": {
+    "name": { "value": "plant air", "unit": "-", "status": "lever" },
+    "measured_in": { "value": "kg", "unit": "-", "status": "lever" },
+    "phase": { "value": "gas", "unit": "-", "status": "lever" },
+    "player_facing": { "value": false, "unit": "-", "status": "lever" },
+    "network": { "value": "none", "unit": "-", "status": "lever" },
+    "ledger": { "value": "plant air", "unit": "-", "status": "lever", "note": "Greenhouse round 2 (2026-11-28): the Mars air in the low-pressure greenhouses, in from their intakes, out through their leaks" },
+    "ledger_tab": { "value": "Outside", "unit": "-", "status": "lever" },
+    "ledger_slot": { "value": 17, "unit": "1", "status": "lever" }
+  },
+  "captured_co2": {
+    "name": { "value": "captured CO2", "unit": "-", "status": "lever" },
+    "measured_in": { "value": "kg", "unit": "-", "status": "lever" },
+    "phase": { "value": "gas", "unit": "-", "status": "lever" },
+    "player_facing": { "value": false, "unit": "-", "status": "lever" },
+    "network": { "value": "none", "unit": "-", "status": "lever" },
+    "ledger": { "value": "captured CO2", "unit": "-", "status": "lever", "note": "Ivo 2026-11-15: the scrubbers' CO2 held for the greenhouses (greenhouse.co2_store_kg), drawn by the crops; overflow vented" },
+    "ledger_tab": { "value": "Outside", "unit": "-", "status": "lever" },
+    "ledger_slot": { "value": 16, "unit": "1", "status": "lever" }
+  },
+  "rover_o2": {
+    "name": {
+      "value": "rover O2",
+      "unit": "-",
+      "status": "lever"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "rover O2",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "Suits",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 11,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "vehicle_cabin_air": {
+    "name": {
+      "value": "vehicle cabin air",
+      "unit": "-",
+      "status": "lever"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "vehicle cabin air",
+      "unit": "-",
+      "status": "lever",
+      "note": "Vehicles 2 (2026-12-10): the air in the pressurised vehicles' cabins (SimVehicleCabin.cs)"
+    },
+    "ledger_tab": {
+      "value": "Suits",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 13,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "rover_energy": {
+    "name": {
+      "value": "rover energy",
+      "unit": "-",
+      "status": "lever"
+    },
+    "measured_in": {
+      "value": "J",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "energy",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "rover energy",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": { "value": "Energy", "unit": "-", "status": "lever", "note": "Opus play 7 (2026-11-25): the rover battery on the Energy tab under the colony battery, so its charge at the pad and its drain in the field (driving, drill, scanner, avionics, the suit pack, losses) show and balance. The charger draw is in the colony device consumption" },
+    "ledger_slot": { "value": 2, "unit": "1", "status": "lever" }
+  },
+  "vehicle_energy": {
+    "name": { "value": "vehicle energy", "unit": "-", "status": "lever" },
+    "measured_in": { "value": "J", "unit": "-", "status": "lever" },
+    "phase": { "value": "energy", "unit": "-", "status": "lever" },
+    "player_facing": { "value": false, "unit": "-", "status": "lever", "note": "Vehicle refactor (2026-12-10): the driverless vehicles' batteries (Vehicles/SimVehicles.cs); each unit's charge shows on its chip" },
+    "network": { "value": "none", "unit": "-", "status": "lever" },
+    "ledger": { "value": "vehicle energy", "unit": "-", "status": "lever" },
+    "ledger_tab": { "value": "Energy", "unit": "-", "status": "lever", "note": "Beside the rover battery: the dock's charge into them and their drain in the field" },
+    "ledger_slot": { "value": 3, "unit": "1", "status": "lever" }
+  },
+  "vehicle_cargo": {
+    "name": { "value": "vehicle cargo", "unit": "-", "status": "lever" },
+    "measured_in": { "value": "kg", "unit": "-", "status": "lever" },
+    "phase": { "value": "solid", "unit": "-", "status": "lever" },
+    "player_facing": { "value": false, "unit": "-", "status": "lever", "note": "Vehicle refactor (2026-12-10): what the driverless haulers carry between a hold and the base's store" },
+    "network": { "value": "none", "unit": "-", "status": "lever" },
+    "ledger": { "value": "vehicle cargo", "unit": "-", "status": "lever" }
+  },
+  "rover_water": {
+    "name": {
+      "value": "rover water",
+      "unit": "-",
+      "status": "lever"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "liquid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "rover water",
+      "unit": "-",
+      "status": "lever"
+    }
+  },
+  "ground_ice": {
+    "name": {
+      "value": "ground ice",
+      "unit": "-",
+      "status": "lever"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "solid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "ground ice",
+      "unit": "-",
+      "status": "lever"
+    }
+  },
+  "cabin_h2": {
+    "name": {
+      "value": "cabin H2",
+      "unit": "-",
+      "status": "lever"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "cabin H2",
+      "unit": "-",
+      "status": "lever"
+    }
+  },
+  "cabin_vapour": {
+    "name": {
+      "value": "cabin vapour",
+      "unit": "-",
+      "status": "lever"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "cabin vapour",
+      "unit": "-",
+      "status": "lever"
+    }
+  },
+  "equipment_water": {
+    "name": {
+      "value": "equipment water",
+      "unit": "-",
+      "status": "lever"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "liquid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "equipment water",
+      "unit": "-",
+      "status": "lever"
+    }
+  },
+  "brine": {
+    "name": {
+      "value": "brine",
+      "unit": "-",
+      "status": "lever"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "liquid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "brine",
+      "unit": "-",
+      "status": "lever"
+    }
+  },
+  "dissolved_solids": {
+    "name": {
+      "value": "dissolved solids",
+      "unit": "-",
+      "status": "lever"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "solid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "dissolved solids",
+      "unit": "-",
+      "status": "lever"
+    }
+  },
+  "salt_cake": {
+    "name": {
+      "value": "salt cake",
+      "unit": "-",
+      "status": "lever"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "solid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "salt cake",
+      "unit": "-",
+      "status": "lever"
+    }
+  },
+  "filter_cartridges": {
+    "count_key": {
+      "value": "stores.filter_cartridges",
+      "unit": "-",
+      "status": "lever"
+    },
+    "chip": {
+      "value": "supplies",
+      "unit": "-",
+      "status": "lever"
+    },
+    "name": {
+      "value": "filter cartridges",
+      "unit": "-",
+      "status": "lever",
+      "note": "Spare filter cartridges (scenario stores.filter_cartridges); a count, not a ledger"
+    },
+    "measured_in": {
+      "value": "1",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "solid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    }
+  },
+  "consumables": {
+    "chip": {
+      "value": "supplies",
+      "unit": "-",
+      "status": "lever"
+    },
+    "name": {
+      "value": "consumables",
+      "unit": "-",
+      "status": "lever",
+      "note": "Hygiene, medical, clothing and packaging supplies the crew uses up: one store (ledger 'consumables'), drawn per tick at crew x crew.consumables_use; it has no cell of its own, the Supplies chip shows it"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "solid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": true,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "consumables",
+      "unit": "-",
+      "status": "lever"
+    },
+    "label": {
+      "value": "consumables",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "Cargo",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 17,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "food": {"balance_clock": {"value": "ladder:food", "unit": "-", "status": "lever", "note": "The Balance tab's harm clock for the packaged food row (the what-breaks-first need: food of both stores)"}, 
+    "chip": {
+      "value": "supplies",
+      "unit": "-",
+      "status": "lever"
+    },
+    "name": {
+      "value": "food",
+      "unit": "-",
+      "status": "lever",
+      "note": "Packaged survival food (kg dry): the landing stock and Earth resupply, drawn per tick at crew x crew.food_dry for what the locally grown food (local_food) does not cover. It has no cell of its own: the Supplies chip shows it, with its days left"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "solid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": true,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "food",
+      "unit": "-",
+      "status": "lever"
+    },
+    "label": {
+      "value": "packaged survival food",
+      "unit": "-",
+      "status": "lever",
+      "note": "The food stack: the landing stock and Earth's food packs, eaten after the locally grown food"
+    },
+    "ledger_tab": {
+      "value": "Food",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 21,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "local_food": {"balance_clock": {"value": "ladder:food", "unit": "-", "status": "lever", "note": "The Balance tab's harm clock for the locally grown row (the what-breaks-first need: food of both stores)"}, 
+    "chip": {
+      "value": "supplies",
+      "unit": "-",
+      "status": "lever"
+    },
+    "name": {
+      "value": "local food",
+      "unit": "-",
+      "status": "lever",
+      "note": "Locally grown food (kg dry): the greenhouses' edible harvest (salad shelves, grow modules, the bay), eaten before the packaged survival food (SimFood.cs). No cell of its own: the Supplies chip shows it, with its days left"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "solid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": true,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "local food",
+      "unit": "-",
+      "status": "lever"
+    },
+    "label": {
+      "value": "locally grown food",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "Food",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 22,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "nutrients": {
+    "name": {
+      "value": "nutrients",
+      "unit": "-",
+      "status": "lever",
+      "note": "Mineral nutrients for the greenhouses (kg): imported, drawn into the crop at 0.05 kg per kg of dry biomass; growth stops when it is empty (buildings.md S1). Hidden: a store the greenhouse ledgers book"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "solid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "nutrients",
+      "unit": "-",
+      "status": "lever"
+    },
+    "label": {
+      "value": "nutrients",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "Cargo",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 19,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "crop_residue": {
+    "name": {
+      "value": "crop residue",
+      "unit": "-",
+      "status": "lever",
+      "note": "The inedible part of the greenhouse crop (kg dry: 59% of the dry biomass, plus the minerals it took up). A hidden store: nothing uses it (the supply works took it as make-up until the consumables chain, 2026-11-25; it makes up with polymer now)"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "solid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "crop residue",
+      "unit": "-",
+      "status": "lever"
+    },
+    "label": {
+      "value": "crop residue",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_tab": {
+      "value": "Cargo",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 20,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "consumables_waste": {
+    "name": {
+      "value": "consumables waste",
+      "unit": "-",
+      "status": "lever",
+      "note": "Used consumables, the sink of the draw (hidden: a loss counter, shown in the ledger panel only)"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "solid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "consumables waste",
+      "unit": "-",
+      "status": "lever"
+    }
+  },
+  "polymer": {
+    "name": { "value": "polymer", "unit": "-", "status": "lever", "note": "Consumables chain (2026-11-25): polyethylene the polymer plant makes from Mars CO2 and clean water, the supply works' make-up for the cloth, film and packaging the crew wear out (hidden: on the machines' cards and the ledger panel)" },
+    "measured_in": { "value": "kg", "unit": "-", "status": "lever" },
+    "phase": { "value": "solid", "unit": "-", "status": "lever" },
+    "player_facing": { "value": false, "unit": "-", "status": "lever" },
+    "network": { "value": "none", "unit": "-", "status": "lever" },
+    "ledger": { "value": "polymer", "unit": "-", "status": "lever", "note": "The polymer store's ledger: in from the polymer plant, out to the supply works" }
+  },
+  "spirulina": {
+    "name": { "value": "spirulina", "unit": "-", "status": "lever", "note": "Food ladder (2026-11-28): dried spirulina (Arthrospira) from the algae bioreactor, kg dry. It goes to the pantry under its own name, on the local food ledger (diet.tank_foods; SimProcessMachines.cs StoreFor). Protein-rich and bland" },
+    "label": { "value": "spirulina", "unit": "-", "status": "lever", "note": "Food ladder visual pass: the word on its flow arrow and cards" },
+    "measured_in": { "value": "kg", "unit": "-", "status": "lever" },
+    "phase": { "value": "solid", "unit": "-", "status": "lever" },
+    "player_facing": { "value": false, "unit": "-", "status": "lever" },
+    "network": { "value": "none", "unit": "-", "status": "lever", "note": "No ledger of its own: it is booked on the local food ledger, in under the machine's name (SimProcessMachines.cs StoreFor)" }
+  },
+  "bacterial_protein": {
+    "name": { "value": "bacterial protein", "unit": "-", "status": "lever", "note": "Food ladder (2026-11-28): dried hydrogen-oxidising bacteria from the gas-fed protein plant (like Solar Foods' Solein), kg dry. To the pantry on the local food ledger" },
+    "label": { "value": "protein", "unit": "-", "status": "lever", "note": "Food ladder visual pass: the word on its flow arrow and cards" },
+    "measured_in": { "value": "kg", "unit": "-", "status": "lever" },
+    "phase": { "value": "solid", "unit": "-", "status": "lever" },
+    "player_facing": { "value": false, "unit": "-", "status": "lever" },
+    "network": { "value": "none", "unit": "-", "status": "lever", "note": "No ledger of its own: it is booked on the local food ledger, in under the machine's name (SimProcessMachines.cs StoreFor)" }
+  },
+  "synthetic_fat": {
+    "name": { "value": "synthetic fat", "unit": "-", "status": "lever", "note": "Food ladder (2026-11-28): edible fat the gas-fed plant makes from CO2 and electrolysis hydrogen (Fischer-Tropsch chains made into fat, as Savor's butter from CO2 and Imhausen's 1940s Speisefett), kg. To the pantry on the local food ledger" },
+    "label": { "value": "fat", "unit": "-", "status": "lever", "note": "Food ladder visual pass: the word on its flow arrow and cards" },
+    "measured_in": { "value": "kg", "unit": "-", "status": "lever" },
+    "phase": { "value": "solid", "unit": "-", "status": "lever" },
+    "player_facing": { "value": false, "unit": "-", "status": "lever" },
+    "network": { "value": "none", "unit": "-", "status": "lever", "note": "No ledger of its own: it is booked on the local food ledger, in under the machine's name (SimProcessMachines.cs StoreFor)" }
+  },
+  "suit_co2": {
+    "name": {
+      "value": "suit CO2",
+      "unit": "-",
+      "status": "lever",
+      "note": "CO2 in the suits' breathing loops (suit life v1, internal: the suit card shows it)"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "suit CO2",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 20,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "suit_water_bags": {
+    "name": {
+      "value": "suit water bags",
+      "unit": "-",
+      "status": "lever",
+      "note": "Water in the suits' sublimator bags (suit life v1, internal)"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "liquid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "suit water bags",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 21,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "suit_sublimator": {
+    "name": {
+      "value": "suit sublimator",
+      "unit": "-",
+      "status": "lever",
+      "note": "Water the suits' sublimators vented overboard (suit life v1, internal)"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "liquid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "suit sublimator",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 22,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "suit_packs": {
+    "name": {
+      "value": "suit packs",
+      "unit": "-",
+      "status": "lever",
+      "note": "Energy in the suits' packs (suit life v1, internal; charged at the dock from outside the base grid)"
+    },
+    "measured_in": {
+      "value": "J",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "energy",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "suit packs",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger_slot": {
+      "value": 23,
+      "unit": "1",
+      "status": "lever"
+    }
+  },
+  "regolith": {
+    "name": {
+      "value": "regolith",
+      "unit": "-",
+      "status": "lever"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "solid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "regolith",
+      "unit": "-",
+      "status": "lever"
+    },
+    "_probe": {
+      "value": true,
+      "unit": "-",
+      "status": "lever",
+      "note": "Sintering plant probe (feat/sintering-plant-probe): declared so the probe loads; no store, ledger tally or mover behind it yet"
+    }
+  },
+  "brick": {
+    "name": {
+      "value": "brick",
+      "unit": "-",
+      "status": "lever",
+      "note": "Sintered regolith bricks (Ivo 2026-11-15, the resource system): pressed here from the regolith stockpile, stacked on the brick stockpile, carried by the crew into local builds"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "solid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "bricks",
+      "unit": "-",
+      "status": "lever",
+      "note": "The brick stockpile's ledger: in from the brick press, out when a build is finished with them. Its store is the stack plus what is carried out to sites"
+    }
+  },
+  "iron": {
+    "name": { "value": "iron", "unit": "-", "status": "lever", "note": "Mars industry (2026-12-02): sponge iron the regolith smelter reduces from heap regolith, kept on the iron pile. The metal shop casts it into steel; workshop rows take it for the metal shop's own frame" },
+    "measured_in": { "value": "kg", "unit": "-", "status": "lever" },
+    "phase": { "value": "solid", "unit": "-", "status": "lever" },
+    "player_facing": { "value": false, "unit": "-", "status": "lever" },
+    "network": { "value": "none", "unit": "-", "status": "lever" },
+    "ledger": { "value": "iron", "unit": "-", "status": "lever", "note": "The iron pile's ledger: in from the regolith smelter, out to the metal shop and the workshop" }
+  },
+  "steel": {
+    "name": { "value": "steel", "unit": "-", "status": "lever", "note": "Mars industry (2026-12-02): plate, tube, bar and wire the metal shop casts, rolls and arc-prints from smelter iron, kept on the steel pile. Plant-scale workshop rows (the water works) take it" },
+    "measured_in": { "value": "kg", "unit": "-", "status": "lever" },
+    "phase": { "value": "solid", "unit": "-", "status": "lever" },
+    "player_facing": { "value": false, "unit": "-", "status": "lever" },
+    "network": { "value": "none", "unit": "-", "status": "lever" },
+    "ledger": { "value": "steel", "unit": "-", "status": "lever", "note": "The steel pile's ledger: in from the metal shop, out to the workshop's plant-scale rows" }
+  },
+  "slag": {
+    "name": { "value": "slag", "unit": "-", "status": "lever", "note": "Mars industry (2026-12-02): the regolith smelter's spent rock (the soil less the iron and oxygen taken out of it), on its own heap. No use yet: cast basalt, bricks and berms from slag are a later rung" },
+    "measured_in": { "value": "kg", "unit": "-", "status": "lever" },
+    "phase": { "value": "solid", "unit": "-", "status": "lever" },
+    "player_facing": { "value": false, "unit": "-", "status": "lever" },
+    "network": { "value": "none", "unit": "-", "status": "lever" },
+    "ledger": { "value": "slag", "unit": "-", "status": "lever", "note": "The slag heap's ledger: in from the regolith smelter" }
+  },
+  "sintered_block": {
+    "name": {
+      "value": "sintered block",
+      "unit": "-",
+      "status": "lever"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "solid",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "sintered block",
+      "unit": "-",
+      "status": "lever"
+    },
+    "_probe": {
+      "value": true,
+      "unit": "-",
+      "status": "lever",
+      "note": "Sintering plant probe: the plant's product, declared only (no store or ledger tally yet)"
+    }
+  },
+  "excavated_ice": {
+    "name": { "value": "excavated ice", "unit": "-", "status": "lever", "note": "Water ice dug out of the ground and piled at the base, ready for a melter (stress test, 2026-10-26). Its store exists only when a recipe machine on the map takes it (SimProcessMachines.cs); the scenario's stores.excavated_ice is its starting pile. A machine with no hold fitted gives it its output, and the rover hauls a hold's load to it (SimRoverHaul.cs). The rover still melts what it digs itself in its own oven and brings water" },
+    "measured_in": { "value": "kg", "unit": "-", "status": "lever" },
+    "phase": { "value": "solid", "unit": "-", "status": "lever" },
+    "player_facing": { "value": false, "unit": "-", "status": "lever" },
+    "network": { "value": "none", "unit": "-", "status": "lever" },
+    "ledger": { "value": "ice stockpile", "unit": "-", "status": "lever" }
+  },
+  "co": {
+    "name": {
+      "value": "CO",
+      "unit": "-",
+      "status": "lever",
+      "note": "Carbon monoxide: the oxygen plants' leftover from splitting CO2, vented outside"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "molar_mass": {
+      "value": "gas.molar_mass.co",
+      "unit": "-",
+      "status": "lever",
+      "note": "The open gas list (2026-10-26): its molar mass, a constants.json key; a recipe's molar-ratio flows and the cabin trace fraction read it"
+    },
+    "hazard": {
+      "value": true,
+      "unit": "-",
+      "status": "lever",
+      "note": "Toxic: a hazard gas. It has no cabin trace, so no recipe may route it into a habitat's air"
+    },
+    "outside": {
+      "value": "external_co",
+      "unit": "-",
+      "status": "lever",
+      "note": "Outdoors it is booked on the external CO ledger"
+    }
+  },
+  "h2": {
+    "name": {
+      "value": "H2",
+      "unit": "-",
+      "status": "lever",
+      "note": "Hydrogen: a water electrolyser's product (HAL's Humble Hamster Wheel, stress test take 4) and the Sabatier plant's feed"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "h2",
+      "unit": "-",
+      "status": "lever",
+      "note": "The H2 held in the machines' pressure tanks (their sum): a tank of H2 on the map opens it"
+    },
+    "molar_mass": {
+      "value": "gas.molar_mass.h2",
+      "unit": "-",
+      "status": "lever",
+      "note": "The open gas list (2026-10-26): its molar mass, a constants.json key; a recipe's molar-ratio flows and the cabin trace fraction read it"
+    },
+    "hazard": {
+      "value": true,
+      "unit": "-",
+      "status": "lever",
+      "note": "Flammable (4% lower limit in air): a hazard gas. Its entry into a habitat's air is tracked and detected"
+    },
+    "cabin_trace": {
+      "value": "cabin_h2",
+      "unit": "-",
+      "status": "lever",
+      "note": "In the cabin it is a trace on the cabin H2 ledger: it leaves with the hull leak and the airlock vents"
+    },
+    "outside": {
+      "value": "external_h2",
+      "unit": "-",
+      "status": "lever",
+      "note": "Outdoors it is booked on the external H2 ledger"
+    },
+    "detector": {
+      "symbol": {
+        "value": "H2",
+        "unit": "-",
+        "status": "lever",
+        "note": "The cabin H2 detectors' name for it in their alarm"
+      },
+      "alarm": {
+        "value": "detectors.h2_alarm",
+        "unit": "-",
+        "status": "lever",
+        "note": "Scenario key of the alarm fraction"
+      },
+      "limit_note": {
+        "value": "a quarter of the 4% flammable limit",
+        "unit": "-",
+        "status": "lever",
+        "note": "What the alarm level is, in its alarm text"
+      }
+    }
+  },
+  "vented": {
+    "name": {
+      "value": "vented gas",
+      "unit": "-",
+      "status": "lever",
+      "note": "Gas a full pressure tank vented outside (its overflow rule: vent). One flow per gas and machine"
+    },
+    "measured_in": {
+      "value": "kg",
+      "unit": "-",
+      "status": "lever"
+    },
+    "phase": {
+      "value": "gas",
+      "unit": "-",
+      "status": "lever"
+    },
+    "player_facing": {
+      "value": false,
+      "unit": "-",
+      "status": "lever"
+    },
+    "network": {
+      "value": "none",
+      "unit": "-",
+      "status": "lever"
+    },
+    "ledger": {
+      "value": "vented",
+      "unit": "-",
+      "status": "lever",
+      "note": "Opened only when a machine with a pressure tank is on the map; not on the ledger panel yet (the panel's tabs list the base's standing ledgers)"
+    }
+  }
+}

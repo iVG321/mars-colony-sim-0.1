@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rot audit: today vs the colony spine</title>
+<style>
+  :root { --ink:#1d232b; --mute:#5d6875; --line:#c9d0d8; --bg:#f6f7f9; --card:#ffffff;
+          --life:#c2412d; --heat:#d9822b; --homes:#2f7d4f; --food:#6a9a2a; --water:#2a78b5; --ind:#6b5aa6; --res:#7a7f87; --cut:#b3261e; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  main { max-width:1200px; margin:0 auto; padding:24px 24px 48px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  h2 { font-size:18px; margin:32px 0 8px; }
+  p.sub { color:var(--mute); margin:0 0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin:12px 0; }
+  svg text { font-family: system-ui, "Segoe UI", sans-serif; }
+  .legend span { display:inline-block; margin-right:14px; font-size:13px; }
+  .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--mute); font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+<h1>Rot audit 2026-12-15: why fixes break each other, and the spine that stops it</h1>
+<p class="sub">Companion to <code>docs/reviews/2026-12-15-rot-audit.md</code>. Every number here was read from main 4d0ed7d7.</p>
+
+<h2>1. Today: eight systems, nine battery lines, nobody in charge</h2>
+<div class="card">
+<svg viewBox="0 0 1140 600" width="100%" role="img" aria-label="Battery bar with nine different lines used by different systems">
+  <!-- battery bar -->
+  <text x="40" y="28" font-size="14" fill="#5d6875">One battery %, the base's banks plus the rovers' and rooms' own packs (TotalStoredFrac). Each system reads it against its own line:</text>
+  <rect x="60" y="50" width="70" height="400" rx="8" fill="#eef1f4" stroke="#9aa5b1"/>
+  <rect x="60" y="250" width="70" height="200" rx="0" fill="#9fd3a8" opacity="0.6"/>
+  <text x="95" y="44" text-anchor="middle" font-size="12" fill="#5d6875">100%</text>
+  <text x="95" y="468" text-anchor="middle" font-size="12" fill="#5d6875">0%</text>
+  <!-- lines: y = 450 - 400*frac -->
+  <g font-size="13">
+    <line x1="130" y1="130" x2="520" y2="130" stroke="#2a78b5" stroke-width="2"/>
+    <text x="528" y="134">80%  EVA O2 cylinders refill <tspan fill="#5d6875">(stores.eva_o2_refill_gate_run_frac)</tspan></text>
+
+    <line x1="130" y1="210" x2="520" y2="210" stroke="#6b5aa6" stroke-width="2"/>
+    <text x="528" y="200">60%  smelters, polymer, protein plants <tspan fill="#5d6875">(power.spare_machine_gate_run_frac)</tspan></text>
+    <text x="528" y="216">60%  atmosphere processor, Sabatier <tspan fill="#5d6875">(own gate_run_frac each)</tspan></text>
+
+    <line x1="130" y1="250" x2="520" y2="250" stroke="#6a9a2a" stroke-width="2"/>
+    <text x="528" y="240">50%  grow lights <tspan fill="#5d6875">(greenhouse.gate_run_frac)</tspan>,  rover charging pad <tspan fill="#5d6875">(rover_charger.gate_run_frac)</tspan></text>
+    <text x="528" y="256">50%  "build a heated room" advice and "turn it back on" <tspan fill="#5d6875">(display.heated_room_battery_floor, a display key)</tspan></text>
+    <text x="528" y="272" fill="#5d6875">     ...unless a smelter is running, then 60% - 10% counts as "held" (BatteryHeldLastNight)</text>
+
+    <line x1="130" y1="330" x2="520" y2="330" stroke="#d9822b" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="528" y="334">30%  atmosphere processor may draw the battery down to here when buffer gas is low</text>
+
+    <line x1="130" y1="430" x2="520" y2="430" stroke="#c2412d" stroke-width="2"/>
+    <text x="528" y="434">5%   Earth decides whether to send crew <tspan fill="#5d6875">(resupply.crew.battery_floor)</tspan></text>
+  </g>
+  <g font-size="13" fill="#b3261e">
+    <text x="60" y="500" font-weight="600">What happened (journals 12-12 and 12-13):</text>
+    <text x="60" y="520">• the smelters hold the battery just over 50% every night, so "the battery fell to 50%" blocked bunks for 150 sols (newbie 61, 87)</text>
+    <text x="60" y="540">• lamps and smelters stopped at the same line: the lamps got half light, and Earth cut all 6 seats "for want of food" (night, sol 555)</text>
+    <text x="60" y="560">• the rovers sat at half charge for 30 sols while the lamps took the spare power: no ice came in (night, sol 137)</text>
+    <text x="60" y="580">• Earth says power is fine (5% line) while the homes advice says power is short (50% line), on the same night</text>
+  </g>
+</svg>
+</div>
+
+<div class="card">
+<svg viewBox="0 0 1140 360" width="100%" role="img" aria-label="Systems that each decide alone and the conflicts between them">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b3261e"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5d6875"/></marker>
+  </defs>
+  <g font-size="13">
+    <!-- boxes -->
+    <rect x="20" y="20" width="250" height="78" rx="8" fill="#fff" stroke="#9aa5b1"/>
+    <text x="32" y="42" font-weight="600">Power asks (Sim.Step 755-802)</text>
+    <text x="32" y="60" fill="#5d6875">~12 request functions in code order,</text>
+    <text x="32" y="76" fill="#5d6875">each with its own gate and exceptions</text>
+
+    <rect x="20" y="140" width="250" height="78" rx="8" fill="#fff" stroke="#9aa5b1"/>
+    <text x="32" y="162" font-weight="600">Workshop (SimWorkshop 105-240)</text>
+    <text x="32" y="180" fill="#5d6875">HeldForEarlier, HeldForSaving,</text>
+    <text x="32" y="196" fill="#5d6875">WithinReach, first_call, pipe rule</text>
+
+    <rect x="20" y="260" width="250" height="78" rx="8" fill="#fff" stroke="#9aa5b1"/>
+    <text x="32" y="282" font-weight="600">Arrivals (ArrivalRoom)</text>
+    <text x="32" y="300" fill="#5d6875">counts unbuilt bunks and O2 kits,</text>
+    <text x="32" y="316" fill="#5d6875">not the scrubber (fixed after 30 deaths)</text>
+
+    <rect x="580" y="80" width="250" height="200" rx="8" fill="#fff5f4" stroke="#b3261e"/>
+    <text x="595" y="104" font-weight="600">Needs-you rows (ProblemsReadout)</text>
+    <text x="595" y="124" fill="#5d6875">4,678 lines, ~120 rows</text>
+    <text x="595" y="142" fill="#5d6875">89 buttons that run commands:</text>
+    <text x="595" y="160" fill="#5d6875">Disable, Mothball, Cancel job,</text>
+    <text x="595" y="178" fill="#5d6875">SetWorkshopTarget, Enable...</text>
+    <text x="595" y="200" fill="#b3261e" font-weight="600">This is the real decision layer.</text>
+    <text x="595" y="218" fill="#b3261e">Each row decides alone.</text>
+    <text x="595" y="236" fill="#5d6875">Every tick: 26% (1000 crew) to</text>
+    <text x="595" y="254" fill="#5d6875">42% (200 crew) of it (12-01)</text>
+
+    <rect x="880" y="20" width="240" height="78" rx="8" fill="#fff" stroke="#9aa5b1"/>
+    <text x="892" y="42" font-weight="600">Bots (StrategyBot, GrowthPlayer)</text>
+    <text x="892" y="60" fill="#5d6875">press the rows' first button,</text>
+    <text x="892" y="76" fill="#5d6875">plus their own bunk/food rules</text>
+
+    <rect x="880" y="140" width="240" height="78" rx="8" fill="#fff" stroke="#9aa5b1"/>
+    <text x="892" y="162" font-weight="600">Player</text>
+    <text x="892" y="180" fill="#5d6875">presses rows; sees a battery %</text>
+    <text x="892" y="196" fill="#5d6875">that also counts the rover packs</text>
+
+    <rect x="880" y="260" width="240" height="78" rx="8" fill="#fff" stroke="#9aa5b1"/>
+    <text x="892" y="282" font-weight="600">Economy calculator</text>
+    <text x="892" y="300" fill="#5d6875">a third model of the same rules</text>
+    <text x="892" y="316" fill="#5d6875">(reach, tiers), on paper</text>
+
+    <!-- conflict arrows -->
+    <path d="M270,59 C420,59 500,100 580,100" stroke="#b3261e" stroke-width="2" fill="none" marker-end="url(#ar)"/>
+    <text x="290" y="122" fill="#b3261e">"turn off smelter" / "turn it back on"</text>
+    <text x="290" y="138" fill="#b3261e">8 times each in 50 sols (chaos 31)</text>
+    <path d="M270,179 C400,179 480,180 580,180" stroke="#b3261e" stroke-width="2" fill="none" marker-end="url(#ar)" marker-start="url(#ar)"/>
+    <text x="290" y="166" fill="#b3261e">"make wind plant" vs "cancel wind plant"</text>
+    <text x="290" y="200" fill="#b3261e">24 + 23 presses (chaos 33)</text>
+    <path d="M270,299 C400,299 480,250 580,240" stroke="#b3261e" stroke-width="2" fill="none" marker-end="url(#ar)"/>
+    <text x="290" y="330" fill="#b3261e">"make habitat kit" vs</text><text x="290" y="346" fill="#b3261e">"cancel: it holds polymer" (newbie 53)</text>
+    <path d="M880,59 C860,59 860,110 830,130" stroke="#5d6875" stroke-width="2" fill="none" marker-end="url(#ag)"/>
+    <path d="M880,179 L830,180" stroke="#5d6875" stroke-width="2" fill="none" marker-end="url(#ag)"/>
+  </g>
+</svg>
+<p style="margin:4px 0 0;color:#5d6875;font-size:13px">"Rows undo each other" was patched three times, one pair at a time (2c7f384b 12-06, b9272279 12-08, 1dc26d6e 12-12), and came back on 12-13. Pairwise patches grow with rows squared.</p>
+</div>
+
+<h2>2. The spine: one budget a sol, one pecking order in data</h2>
+<div class="card">
+<div class="legend">
+  <span><i style="background:var(--life)"></i>1 life support</span>
+  <span><i style="background:var(--heat)"></i>2 heat for lived-in rooms</span>
+  <span><i style="background:var(--homes)"></i>3 homes (bunks for crew + next wave)</span>
+  <span><i style="background:var(--food)"></i>4 food</span>
+  <span><i style="background:var(--water)"></i>5 water, spares reserve</span>
+  <span><i style="background:var(--ind)"></i>6 industry</span>
+  <span><i style="background:var(--res)"></i>7 research, comfort</span>
+</div>
+<svg viewBox="0 0 1140 560" width="100%" role="img" aria-label="Spine data flow: inputs, once-per-sol planner, budget, consumers, cuts, why card">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1d232b"/></marker>
+  </defs>
+  <g font-size="13">
+    <!-- inputs -->
+    <text x="20" y="22" font-weight="600" fill="#5d6875">INPUTS (already in the sim)</text>
+    <rect x="20" y="34" width="220" height="250" rx="8" fill="#fff" stroke="#9aa5b1"/>
+    <text x="34" y="58">Generation forecast for the sol</text>
+    <text x="34" y="74" fill="#5d6875">sun by Ls and tau, wind, kilopower,</text>
+    <text x="34" y="90" fill="#5d6875">reactor, storm stage</text>
+    <text x="34" y="116">Storage: banks only</text>
+    <text x="34" y="132" fill="#5d6875">(rover packs apart)</text>
+    <text x="34" y="158">Stocks + last sols' inflow</text>
+    <text x="34" y="174" fill="#5d6875">steel, spares, polymer, regolith</text>
+    <text x="34" y="200">Margins in sols (sol ledgers)</text>
+    <text x="34" y="216" fill="#5d6875">O2, CO2 capacity, water, food</text>
+    <text x="34" y="242">Bunks, crew, next wave, births</text>
+    <text x="34" y="268" fill="#5d6875">every kind's "serves" class (data)</text>
+
+    <!-- planner -->
+    <text x="300" y="22" font-weight="600" fill="#5d6875">ONCE A SOL (and on a trigger)</text>
+    <rect x="300" y="34" width="250" height="250" rx="8" fill="#eef6ff" stroke="#2a78b5" stroke-width="2"/>
+    <text x="316" y="58" font-weight="600">Colony planner</text>
+    <text x="316" y="80">1. Night reserve = energy to carry</text>
+    <text x="316" y="96">   classes 1-2 to dawn + margin</text>
+    <text x="316" y="118">2. Walk the pecking order:</text>
+    <text x="316" y="134">   each class takes its kWh, kg of</text>
+    <text x="316" y="150">   steel, spares, polymer, in order</text>
+    <text x="316" y="172">3. Whatever a class could not get</text>
+    <text x="316" y="188">   is a Cut, with who took it</text>
+    <text x="316" y="210">4. Next build: the first class short</text>
+    <text x="316" y="226">   whose cure fits the budget</text>
+    <text x="316" y="252" fill="#5d6875">Triggers: failure, storm stage,</text>
+    <text x="316" y="268" fill="#5d6875">building stands, ship lands, player edit</text>
+
+    <!-- budget -->
+    <text x="610" y="22" font-weight="600" fill="#5d6875">BUDGET (one object, saved)</text>
+    <rect x="610" y="34" width="250" height="250" rx="8" fill="#fff" stroke="#1d232b"/>
+    <g>
+      <rect x="626" y="50" width="218" height="22" fill="var(--life)"/><text x="634" y="66" fill="#fff">1 life: 9 kW, 0 kg steel</text>
+      <rect x="626" y="74" width="218" height="22" fill="var(--heat)"/><text x="634" y="90" fill="#fff">2 heat: 14 kW night</text>
+      <rect x="626" y="98" width="180" height="22" fill="var(--homes)"/><text x="634" y="114" fill="#fff">3 homes: 2.9 t steel saved</text>
+      <rect x="626" y="122" width="200" height="22" fill="var(--food)"/><text x="634" y="138" fill="#fff">4 food: lamps 30 kW day</text>
+      <rect x="626" y="146" width="160" height="22" fill="var(--water)"/><text x="634" y="162" fill="#fff">5 water, 2 spares</text>
+      <rect x="626" y="170" width="70" height="22" fill="var(--ind)"/><text x="634" y="186" fill="#fff">6 ind.</text>
+      <rect x="696" y="170" width="148" height="22" fill="none" stroke="var(--cut)" stroke-dasharray="4 3"/><text x="702" y="186" fill="var(--cut)">cut: smelter 2</text>
+      <rect x="626" y="194" width="30" height="22" fill="var(--res)"/>
+      <rect x="656" y="194" width="188" height="22" fill="none" stroke="var(--cut)" stroke-dasharray="4 3"/><text x="662" y="210" fill="var(--cut)">cut: lab bench</text>
+    </g>
+    <text x="626" y="240" fill="#5d6875">Night reserve: 62% of banks</text>
+    <text x="626" y="258" fill="#5d6875">Bunk target: crew 22 + wave 6</text>
+    <text x="626" y="276" fill="#5d6875">(example numbers)</text>
+
+    <!-- consumers -->
+    <text x="920" y="22" font-weight="600" fill="#5d6875">READ BY (each tick: a lookup)</text>
+    <rect x="920" y="34" width="200" height="34" rx="6" fill="#fff" stroke="#9aa5b1"/><text x="932" y="56">Power dispatch: rank = class</text>
+    <rect x="920" y="76" width="200" height="34" rx="6" fill="#fff" stroke="#9aa5b1"/><text x="932" y="98">Workshop: kg per class</text>
+    <rect x="920" y="118" width="200" height="34" rx="6" fill="#fff" stroke="#9aa5b1"/><text x="932" y="140">Arrivals: offer = margin</text>
+    <rect x="920" y="160" width="200" height="34" rx="6" fill="#fff" stroke="#9aa5b1"/><text x="932" y="182">Homes, rovers, machines</text>
+    <rect x="920" y="202" width="200" height="34" rx="6" fill="#fff" stroke="#9aa5b1"/><text x="932" y="224">Bots: same next build</text>
+    <rect x="920" y="244" width="200" height="40" rx="6" fill="#fff5f4" stroke="#b3261e"/><text x="932" y="262">Needs-you rows explain;</text><text x="932" y="278">they don't switch things</text>
+
+    <path d="M240,159 L296,159" stroke="#1d232b" stroke-width="2" marker-end="url(#a)"/>
+    <path d="M550,159 L606,159" stroke="#1d232b" stroke-width="2" marker-end="url(#a)"/>
+    <path d="M860,159 L916,159" stroke="#1d232b" stroke-width="2" marker-end="url(#a)"/>
+    <path d="M860,60 L916,51" stroke="#1d232b" stroke-width="1.5" marker-end="url(#a)"/>
+    <path d="M860,100 L916,93" stroke="#1d232b" stroke-width="1.5" marker-end="url(#a)"/>
+    <path d="M860,130 L916,135" stroke="#1d232b" stroke-width="1.5" marker-end="url(#a)"/>
+    <path d="M860,200 L916,219" stroke="#1d232b" stroke-width="1.5" marker-end="url(#a)"/>
+    <path d="M860,240 L916,262" stroke="#1d232b" stroke-width="1.5" marker-end="url(#a)"/>
+
+    <!-- pecking order from data -->
+    <rect x="300" y="310" width="250" height="90" rx="8" fill="#fff" stroke="#9aa5b1"/>
+    <text x="316" y="332" font-weight="600">data/colony_priorities.json</text>
+    <text x="316" y="352" fill="#5d6875">the order of classes, the night margin,</text>
+    <text x="316" y="368" fill="#5d6875">the spares reserve; each device kind</text>
+    <text x="316" y="384" fill="#5d6875">gets "serves": "food" etc. in devices.json</text>
+    <path d="M425,310 L425,288" stroke="#1d232b" stroke-width="1.5" marker-end="url(#a)"/>
+
+    <rect x="20" y="310" width="220" height="90" rx="8" fill="#fff" stroke="#9aa5b1"/>
+    <text x="34" y="332" font-weight="600">Player edits the order</text>
+    <text x="34" y="352" fill="#5d6875">drag "industry" above "food",</text>
+    <text x="34" y="368" fill="#5d6875">or pin one device: a trigger,</text>
+    <text x="34" y="384" fill="#5d6875">the budget is redone at once</text>
+    <path d="M240,355 L296,355" stroke="#1d232b" stroke-width="1.5" marker-end="url(#a)"/>
+
+    <!-- why card -->
+    <text x="610" y="330" font-weight="600" fill="#5d6875">THE "WHY" CARD (one per resource, read from the budget)</text>
+    <rect x="610" y="340" width="510" height="200" rx="8" fill="#fff" stroke="#1d232b"/>
+    <text x="626" y="364" font-weight="600">Power tonight: 412 kWh to give</text>
+    <g>
+      <rect x="626" y="376" width="120" height="20" fill="var(--life)"/><text x="752" y="391">life support 120</text>
+      <rect x="626" y="400" width="170" height="20" fill="var(--heat)"/><text x="802" y="415">heat, 9 lived-in rooms 170</text>
+      <rect x="626" y="424" width="80" height="20" fill="var(--food)"/><text x="712" y="439">grow lamps 80 of 140 wanted</text>
+      <rect x="626" y="448" width="42" height="20" fill="var(--ind)"/><text x="674" y="463">smelters 42 of 190 wanted</text>
+      <rect x="626" y="472" width="0" height="20" fill="var(--res)"/><text x="632" y="487" fill="var(--cut)">lab bench: 0 of 12, cut, the battery keeps 62% for the night</text>
+    </g>
+    <text x="626" y="514" fill="#5d6875">Buttons: "+1 wind turbine adds 22 kWh" · "Put industry above food" · "Pin lab bench"</text>
+    <text x="626" y="532" fill="#5d6875">(example numbers)</text>
+  </g>
+</svg>
+</div>
+
+<h2>3. Moving systems onto it, in order</h2>
+<div class="card">
+<svg viewBox="0 0 1140 190" width="100%" role="img" aria-label="Migration steps 0 to 5 with session counts">
+  <g font-size="13">
+    <g>
+      <rect x="10" y="20" width="170" height="130" rx="8" fill="#eef6ff" stroke="#2a78b5"/>
+      <text x="22" y="42" font-weight="600">0. Shadow spine</text>
+      <text x="22" y="62" fill="#5d6875">compute the budget,</text>
+      <text x="22" y="78" fill="#5d6875">change nothing; detector</text>
+      <text x="22" y="94" fill="#5d6875">rule "system overrode</text>
+      <text x="22" y="110" fill="#5d6875">the budget"; why card</text>
+      <text x="22" y="138" font-weight="600">1-2 sessions</text>
+    </g>
+    <g>
+      <rect x="196" y="20" width="170" height="130" rx="8" fill="#fff" stroke="#c2412d" stroke-width="2"/>
+      <text x="208" y="42" font-weight="600">1. Power</text>
+      <text x="208" y="62" fill="#5d6875">9 battery lines become</text>
+      <text x="208" y="78" fill="#5d6875">1 night reserve; spare</text>
+      <text x="208" y="94" fill="#5d6875">ask order becomes class</text>
+      <text x="208" y="110" fill="#5d6875">rank; restore latch goes</text>
+      <text x="208" y="138" font-weight="600">2 sessions</text>
+    </g>
+    <g>
+      <rect x="382" y="20" width="170" height="130" rx="8" fill="#fff" stroke="#6b5aa6" stroke-width="2"/>
+      <text x="394" y="42" font-weight="600">2. Stock</text>
+      <text x="394" y="62" fill="#5d6875">steel, spares, polymer</text>
+      <text x="394" y="78" fill="#5d6875">by class; HeldForEarlier,</text>
+      <text x="394" y="94" fill="#5d6875">HeldForSaving, first_call,</text>
+      <text x="394" y="110" fill="#5d6875">pipe rule deleted</text>
+      <text x="394" y="138" font-weight="600">2-3 sessions</text>
+    </g>
+    <g>
+      <rect x="568" y="20" width="170" height="130" rx="8" fill="#fff" stroke="#2f7d4f" stroke-width="2"/>
+      <text x="580" y="42" font-weight="600">3. Homes + arrivals</text>
+      <text x="580" y="62" fill="#5d6875">bunk target and Earth's</text>
+      <text x="580" y="78" fill="#5d6875">offer from the budget;</text>
+      <text x="580" y="94" fill="#5d6875">HeatedRoomWait leaves</text>
+      <text x="580" y="110" fill="#5d6875">the readout</text>
+      <text x="580" y="138" font-weight="600">1-2 sessions</text>
+    </g>
+    <g>
+      <rect x="754" y="20" width="170" height="130" rx="8" fill="#fff5f4" stroke="#b3261e" stroke-width="2"/>
+      <text x="766" y="42" font-weight="600">4. Needs-you</text>
+      <text x="766" y="62" fill="#5d6875">rows read cuts; Disable /</text>
+      <text x="766" y="78" fill="#5d6875">Cancel buttons become</text>
+      <text x="766" y="94" fill="#5d6875">"change order"; pair</text>
+      <text x="766" y="110" fill="#5d6875">patches deleted</text>
+      <text x="766" y="138" font-weight="600">3-4 sessions</text>
+    </g>
+    <g>
+      <rect x="940" y="20" width="190" height="130" rx="8" fill="#fff" stroke="#9aa5b1"/>
+      <text x="952" y="42" font-weight="600">5. Bots + rovers + rest</text>
+      <text x="952" y="62" fill="#5d6875">bots take the budget's</text>
+      <text x="952" y="78" fill="#5d6875">next build; rover and</text>
+      <text x="952" y="94" fill="#5d6875">machine gates read the</text>
+      <text x="952" y="110" fill="#5d6875">class rank</text>
+      <text x="952" y="138" font-weight="600">1-2 sessions</text>
+    </g>
+    <text x="10" y="178" fill="#5d6875">Total about 10-15 sessions. Each step ships alone, played and bot-checked before the next. Step 0 alone already shows where systems disagree.</text>
+  </g>
+</svg>
+</div>
+</main>
+</body>
+</html>

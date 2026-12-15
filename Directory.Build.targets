@@ -1,0 +1,28 @@
+<Project>
+  <!-- The layer rules from ARCHITECTURE.md section 1. A reference not listed here fails the build.
+       Change this table only with Ivo's OK. -->
+  <PropertyGroup>
+    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Data'"></AllowedLayers>
+    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Laws'"></AllowedLayers>
+    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Plan'">Data</AllowedLayers>
+    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Snapshot'">Data</AllowedLayers>
+    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Solver'">Data</AllowedLayers>
+    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Sim'">Data;Laws;Plan;Solver;Snapshot</AllowedLayers>
+    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Forecast'">Data;Sim;Snapshot</AllowedLayers>
+    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Advice'">Data;Snapshot</AllowedLayers>
+    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Host'">Data;Plan;Snapshot;Sim;Forecast</AllowedLayers>
+    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Runner'">Data;Plan;Snapshot;Host</AllowedLayers>
+    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.View'">Data;Plan;Snapshot;Advice;Host</AllowedLayers>
+  </PropertyGroup>
+
+  <Target Name="CheckLayerRules" BeforeTargets="ResolveProjectReferences;CoreCompile">
+    <Error Condition="'$(AllowedLayers)' == '' and '$(MSBuildProjectName)' != 'MarsColony.Data' and '$(MSBuildProjectName)' != 'MarsColony.Laws'"
+           Text="$(MSBuildProjectName) is not in the layer table (Directory.Build.targets). Add it there with Ivo's OK." />
+    <ItemGroup>
+      <_LayerRef Include="@(ProjectReference->'%(Filename)'->Replace('MarsColony.', ''))" />
+      <_BadLayerRef Include="@(_LayerRef)" Exclude="$(AllowedLayers)" />
+    </ItemGroup>
+    <Error Condition="'@(_BadLayerRef)' != ''"
+           Text="Layer rule broken: $(MSBuildProjectName) may not reference @(_BadLayerRef). Allowed: [$(AllowedLayers)]. See ARCHITECTURE.md section 1." />
+  </Target>
+</Project>

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>MarsColony.Sim</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Data/MarsColony.Data.csproj" />
+    <ProjectReference Include="../Laws/MarsColony.Laws.csproj" />
+    <ProjectReference Include="../Plan/MarsColony.Plan.csproj" />
+    <ProjectReference Include="../Solver/MarsColony.Solver.csproj" />
+    <ProjectReference Include="../Snapshot/MarsColony.Snapshot.csproj" />
+  </ItemGroup>
+
+</Project>

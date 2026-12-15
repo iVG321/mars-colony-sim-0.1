@@ -1,0 +1,283 @@
+namespace MarsColony.Game.View;
+
+/// The solar family (asset pass 5, Ivo 2026-12-06: the most common shape on a big colony's map).
+public static partial class Models
+{
+    public enum SolarForm { Earth, Regolith, Block }
+
+    /// One solar look at one footprint: its body at each dust level (baked when first shown) and its LED in each state.
+    public sealed class SolarSet
+    {
+        private readonly ArrayMesh?[] _bodies = new ArrayMesh?[4];
+        private readonly ArrayMesh?[] _leds = new ArrayMesh?[4];
+        internal SolarForm Form;
+        internal float W, D;
+
+        public ArrayMesh Body(int dust) => _bodies[dust = Math.Clamp(dust, 0, 3)] ??= BakeSolar(Form, W, D, dust);
+
+        public ArrayMesh Led(int state) => _leds[state = Math.Clamp(state, 0, 3)] ??= BakeSolarLed(Form, W, D, state);
+    }
+
+    private static readonly Dictionary<(SolarForm, float, float), SolarSet> SolarSets = new();
+
+    public static bool IsSolar(string kind) => KindLook.Model(kind) is "solar_panel" or "solar_array";
+
+    public static SolarForm FormOf(string kind, float w, float d) =>
+        KindLook.Model(kind) == "solar_array" || w * d >= 100f ? SolarForm.Block
+        : KindLook.MarsGlass(kind) ? SolarForm.Regolith
+        : SolarForm.Earth;
+
+    public static SolarSet Solar(string kind, float w, float d)
+    {
+        var form = FormOf(kind, w, d);
+        if (!SolarSets.TryGetValue((form, w, d), out var set)) SolarSets[(form, w, d)] = set = new SolarSet { Form = form, W = w, D = d };
+        return set;
+    }
+
+    public static int SolarDustLevel(int permille)
+    {
+        var steps = ViewStyle.SolarDustSteps;
+        int level = 0;
+        while (level < steps.Length && permille < steps[level] * 1000f) level++;
+        return level;
+    }
+
+    private static Model SolarModel(string kind, float w, float d)
+    {
+        var m = new Model();
+        m.AddKitMesh(Solar(kind, w, d).Body(0), ViewStyle.KindColour(kind), body: true);
+        return m;
+    }
+
+    // ---- baking ---------------------------------------------------------------------------------------------------------------------------------
+
+    private static readonly BoxMesh UnitBox = new() { Size = Vector3.One };
+    private static readonly Dictionary<int, CylinderMesh> UnitCyls = new();
+
+    /// The parts of one solar body before the bake: unit primitives scaled by their transforms, so nothing makes a mesh per part.
+    private sealed class SolarParts(int dust)
+    {
+        public readonly List<(Mesh, Transform3D, Color)> Parts = new();
+        public readonly int Dust = dust;
+        private uint _seed = 12345;
+
+        public void Box(Vector3 size, Vector3 at, Color c, Vector3 rotDeg = default) =>
+            Parts.Add((UnitBox, new Transform3D(Basis.FromEuler(rotDeg * (Mathf.Pi / 180f)) * Basis.FromScale(size), at), c));
+
+        public void Box(Vector3 size, Transform3D at, Color c) => Parts.Add((UnitBox, at * new Transform3D(Basis.FromScale(size), Vector3.Zero), c));
+
+        public void Cyl(float r, float h, Vector3 at, Color c, int seg = 6, Vector3? up = null)
+        {
+            if (!UnitCyls.TryGetValue(seg, out var mesh)) UnitCyls[seg] = mesh = new CylinderMesh { TopRadius = 1f, BottomRadius = 1f, Height = 1f, RadialSegments = seg, Rings = 1 };
+            var basis = up is { } u && !u.Normalized().IsEqualApprox(Vector3.Up) ? new Basis(new Quaternion(Vector3.Up, u.Normalized())) : Basis.Identity;
+            Parts.Add((mesh, new Transform3D(basis * Basis.FromScale(new Vector3(r, h, r)), at), c));
+        }
+
+        public void Strut(Vector3 a, Vector3 b, float r, Color c) => Cyl(r, a.DistanceTo(b), (a + b) / 2, c, 4, b - a);
+
+        public float Jitter()
+        {
+            _seed = _seed * 1664525u + 1013904223u;
+            return (_seed >> 8) / 16777216f;
+        }
+
+        public Color Cell(Color clean, float low)
+        {
+            float amount = ViewStyle.SolarDustTint[Dust] * (0.65f + 0.55f * low + 0.3f * (Jitter() - 0.5f));
+            var c = clean.Lerp(ViewStyle.SolarDust, Mathf.Clamp(amount, 0f, 0.85f));
+            return amount > 0.36f ? HullLook.Dull(c) : HullLook.Glazed(c);
+        }
+    }
+
+    private static Transform3D SolarTable(SolarParts p, float cx, float cz, float across, float slope, float tiltDeg, float lowY, int nx, int nz,
+        float gap, float frameW, float frameH, Color glass, Color back, Color frame)
+    {
+        var table = TableFrame(cx, cz, slope, tiltDeg, lowY);
+        // in the table's frame: x across, -z up the slope (north), +y off the glass
+        p.Box(new Vector3(across, 0.03f, slope), table, back);
+        float inW = across - 2 * frameW, inL = slope - 2 * frameW;
+        float cw = (inW - gap * (nx - 1)) / nx, cl = (inL - gap * (nz - 1)) / nz;
+        for (int j = 0; j < nz; j++)
+        {
+            float z = -inL / 2 + cl / 2 + j * (cl + gap);
+            float low = (z + inL / 2) / inL;   // 0 at the top (north), 1 at the low edge
+            for (int i = 0; i < nx; i++)
+            {
+                float x = -inW / 2 + cw / 2 + i * (cw + gap);
+                p.Box(new Vector3(cw, 0.02f, cl), table * new Transform3D(Basis.Identity, new Vector3(x, 0.02f, z)), p.Cell(glass, low));
+            }
+        }
+        // the frame: two rails up the slope, the low and high rails across
+        foreach (float x in new[] { -across / 2 + frameW / 2, across / 2 - frameW / 2 })
+            p.Box(new Vector3(frameW, frameH, slope), table * new Transform3D(Basis.Identity, new Vector3(x, frameH / 2 - 0.01f, 0)), frame);
+        foreach (float z in new[] { -slope / 2 + frameW / 2, slope / 2 - frameW / 2 })
+            p.Box(new Vector3(across, frameH, frameW), table * new Transform3D(Basis.Identity, new Vector3(0, frameH / 2 - 0.01f, z)), frame);
+        return table;
+    }
+
+    private static Vector3 Under(Transform3D table, float x, float u) => table * new Vector3(x, -0.03f, -u);
+
+    private static ArrayMesh BakeSolar(SolarForm form, float w, float d, int dust)
+    {
+        var p = new SolarParts(dust);
+        switch (form)
+        {
+            case SolarForm.Earth: EarthTile(p, w, d); break;
+            case SolarForm.Regolith: RegolithPanel(p, w, d); break;
+            default: ArrayBlock(p, w, d); break;
+        }
+        return MeshMerge.Build(p.Parts, groundShade: ViewStyle.WorldTextures);
+    }
+
+    private static (float Across, float Slope) PanelSize(float w, float d, float tiltDeg)
+    {
+        float slope = Mathf.Min(4.9f, (d - 0.3f) / Mathf.Cos(Mathf.DegToRad(tiltDeg)));
+        return (w - 0.1f, slope);
+    }
+
+    private static void EarthTile(SolarParts p, float w, float d)
+    {
+        var s = ViewStyle.SolarLook;
+        const float tilt = 25f, low = 0.5f;
+        var (across, slope) = PanelSize(w, d, tilt);
+        int nx = Math.Max(2, (int)Mathf.Round(across / 0.42f)), nz = Math.Max(3, (int)Mathf.Round(slope / 0.42f));
+        var table = SolarTable(p, 0, 0, across, slope, tilt, low, nx, nz, 0.025f, 0.05f, 0.05f, s.EarthCell, s.EarthBack, s.Alu);
+        // the legs: a short pair near the low edge, a tall pair near the high edge, a brace along each side, small foot pads
+        float u = slope / 2 - 0.35f;
+        foreach (float x in new[] { -across / 2 + 0.18f, across / 2 - 0.18f })
+        {
+            foreach (float uu in new[] { -u, u })
+            {
+                var top = Under(table, x, uu);
+                p.Cyl(0.035f, top.Y, new Vector3(x, top.Y / 2, top.Z), s.Alu);
+                p.Box(new Vector3(0.18f, 0.04f, 0.18f), new Vector3(x, 0.02f, top.Z), s.Pad);
+            }
+            var foot = new Vector3(x, 0.05f, Under(table, x, -u).Z);
+            p.Strut(foot, Under(table, x, u), 0.02f, s.Alu);
+        }
+        // the junction box on the east low leg, its cable down and away north along the ground
+        var jb = EarthJunction(w, d);
+        p.Box(new Vector3(0.12f, 0.18f, 0.1f), jb, s.Box);
+        p.Cyl(0.015f, jb.Y, new Vector3(jb.X, jb.Y / 2, jb.Z), s.Cable);
+        p.Box(new Vector3(0.03f, 0.03f, jb.Z + d / 2 - 0.05f), new Vector3(jb.X, 0.015f, (jb.Z - d / 2 + 0.05f) / 2), s.Cable);
+    }
+
+    private static void RegolithPanel(SolarParts p, float w, float d)
+    {
+        var s = ViewStyle.SolarLook;
+        const float tilt = 25f, low = 0.55f;
+        var (across, slope) = PanelSize(w, d, tilt);
+        int nz = Math.Max(2, (int)Mathf.Round(slope / 1.0f));
+        // the cast pad under it all, a shade off the plain
+        p.Box(new Vector3(w - 0.05f, 0.06f, d - 0.05f), new Vector3(0, 0.03f, 0), HullLook.Dull(s.Pad.Lerp(s.Sinter, 0.5f)));
+        var table = SolarTable(p, 0, 0, across, slope, tilt, low, 2, nz, 0.1f, 0.13f, 0.09f, s.MarsCell, HullLook.Dull(s.Sinter.Darkened(0.2f)), HullLook.Dull(s.Sinter));
+        // cast regolith supports: a sill under the low edge, two square piers under the high edge
+        float u = slope / 2 - 0.3f;
+        var sill = Under(table, 0, -u);
+        p.Box(new Vector3(across * 0.86f, sill.Y, 0.32f), new Vector3(0, sill.Y / 2, sill.Z), HullLook.Dull(s.Sinter.Darkened(0.08f)));
+        foreach (float x in new[] { -across / 2 + 0.3f, across / 2 - 0.3f })
+        {
+            var top = Under(table, x, u);
+            p.Box(new Vector3(0.34f, top.Y, 0.34f), new Vector3(x, top.Y / 2, top.Z), HullLook.Dull(s.Sinter.Lightened(0.05f)));
+        }
+        // the junction box at the east end of the sill, its cable away north
+        var jb = RegolithJunction(w, d);
+        p.Box(new Vector3(0.14f, 0.2f, 0.12f), jb, s.Box);
+        p.Box(new Vector3(0.03f, 0.03f, jb.Z + d / 2 - 0.05f), new Vector3(jb.X + 0.09f, 0.075f, (jb.Z - d / 2 + 0.05f) / 2), s.Cable);
+    }
+
+    private static void ArrayBlock(SolarParts p, float w, float d)
+    {
+        var s = ViewStyle.SolarLook;
+        const float tilt = 25f, slope = 2.4f, low = 0.45f, module = 2.0f;
+        float rise = slope * Mathf.Sin(Mathf.DegToRad(tilt)), run = slope * Mathf.Cos(Mathf.DegToRad(tilt));
+        // the graded pad
+        p.Box(new Vector3(w - 0.1f, 0.05f, d - 0.1f), new Vector3(0, 0.025f, 0), HullLook.Dull(s.Pad));
+        const int rows = 6;
+        float rowX0 = -w / 2 + 3.2f, rowX1 = w / 2 - 1.4f, runW = rowX1 - rowX0, cxRow = (rowX0 + rowX1) / 2;
+        float pitch = (d - 1.2f) / rows;
+        int modules = Math.Max(1, (int)(runW / (module + 0.08f)));
+        float mw = runW / modules;
+        var steel = ViewStyle.Shop.MarsSteel;
+        for (int r = 0; r < rows; r++)
+        {
+            float zc = -d / 2 + 0.6f + pitch * (r + 0.4f);   // the row's plan centre, its walkway south of it
+            // the modules: regolith glass in Mars-steel frames
+            Transform3D table = default;
+            for (int m = 0; m < modules; m++)
+                table = SolarTable(p, rowX0 + mw * (m + 0.5f), zc, mw - 0.08f, slope, tilt, low, 2, 4, 0.05f, 0.07f, 0.05f, s.MarsCell, s.Backing, s.MarsFrame);
+            // the table: piles in pairs (short south, tall north) every few metres, a rafter up the slope on each pair, two purlins along the row
+            int bays = Math.Max(2, (int)(runW / 3.2f));
+            for (int k = 0; k <= bays; k++)
+            {
+                float x = rowX0 + 0.2f + (runW - 0.4f) * k / bays;
+                var south = Under(table, 0, -slope / 2 + 0.3f) with { X = x };
+                var north = Under(table, 0, slope / 2 - 0.3f) with { X = x };
+                p.Box(new Vector3(0.1f, south.Y, 0.1f), new Vector3(x, south.Y / 2, south.Z), steel);
+                p.Box(new Vector3(0.1f, north.Y, 0.1f), new Vector3(x, north.Y / 2, north.Z), steel);
+                p.Box(new Vector3(0.08f, 0.1f, slope - 0.2f), table * new Transform3D(Basis.Identity, new Vector3(x - table.Origin.X, -0.09f, 0)), steel);
+            }
+            foreach (float u in new[] { -slope / 2 + 0.3f, slope / 2 - 0.3f })
+                p.Box(new Vector3(runW, 0.08f, 0.08f), table * new Transform3D(Basis.Identity, new Vector3(cxRow - table.Origin.X, -0.12f, -u)), steel);
+            // the cleaning robot docked on the east end of the row, riding its top rail
+            p.Box(new Vector3(0.5f, 0.22f, slope + 0.1f), table * new Transform3D(Basis.Identity, new Vector3(mw / 2 + 0.25f, 0.12f, 0)), s.Robot);
+            p.Box(new Vector3(0.52f, 0.06f, 0.3f), table * new Transform3D(Basis.Identity, new Vector3(mw / 2 + 0.25f, 0.25f, -slope / 2 + 0.1f)), s.Box);
+            // the grated walkway south of the row, for the crew and the cleaning runs
+            float zWalk = zc + run / 2 + (pitch - run) / 2;
+            p.Box(new Vector3(runW, 0.06f, Mathf.Max(0.6f, pitch - run - 0.5f)), new Vector3(cxRow, 0.08f, zWalk), s.Grate);
+            // the row's cable tray: off the west end of the table, down to the ground and into the west aisle
+            var drop = new Vector3(rowX0 - 0.3f, 0, zc);
+            p.Box(new Vector3(0.12f, low + rise / 2, 0.12f), drop with { Y = (low + rise / 2) / 2 }, s.Tray);
+            p.Box(new Vector3(0.6f, 0.1f, 0.15f), new Vector3(rowX0 - 0.6f, 0.06f, zc), s.Tray);
+        }
+        // the west aisle: the trunk tray along the rows' ends, a combiner box for each two rows, the inverter cabinet (with the LED) by the middle
+        float aisleX = -w / 2 + 1.6f;
+        p.Box(new Vector3(0.3f, 0.1f, d - 2f), new Vector3(aisleX + 0.6f, 0.06f, 0), s.Tray);
+        for (int c = 0; c < rows / 2; c++)
+        {
+            float z = -d / 2 + 0.6f + pitch * (2 * c + 0.9f);
+            p.Box(new Vector3(0.5f, 0.8f, 0.4f), new Vector3(aisleX + 0.6f, 0.45f, z), s.Box);
+            p.Box(new Vector3(0.52f, 0.06f, 0.42f), new Vector3(aisleX + 0.6f, 0.86f, z), s.Cabinet);
+        }
+        p.Box(new Vector3(1.4f, 1.7f, 2.4f), new Vector3(aisleX - 0.4f, 0.85f, 0.6f), s.Cabinet);
+        p.Box(new Vector3(1.44f, 0.12f, 2.44f), new Vector3(aisleX - 0.4f, 1.4f, 0.6f), ViewStyle.Kit.Brick);
+        p.Box(new Vector3(1.0f, 0.15f, 1.6f), new Vector3(aisleX - 0.4f, 1.78f, 0.6f), ViewStyle.Kit.Steel);   // its radiator fins on the roof
+    }
+
+    private static Transform3D TableFrame(float cx, float cz, float slope, float tiltDeg, float lowY)
+    {
+        float tilt = Mathf.DegToRad(tiltDeg);
+        return new Transform3D(Basis.FromEuler(new Vector3(tilt, 0, 0)), new Vector3(cx, lowY + slope / 2 * Mathf.Sin(tilt), cz));
+    }
+
+    private static Vector3 EarthJunction(float w, float d)
+    {
+        var (across, slope) = PanelSize(w, d, 25f);
+        return Under(TableFrame(0, 0, slope, 25f, 0.5f), across / 2 - 0.18f, -(slope / 2 - 0.35f)) + new Vector3(0.08f, -0.25f, 0);
+    }
+
+    private static Vector3 RegolithJunction(float w, float d)
+    {
+        var (across, slope) = PanelSize(w, d, 25f);
+        var sill = Under(TableFrame(0, 0, slope, 25f, 0.55f), 0, -(slope / 2 - 0.3f));
+        return new Vector3(across / 2 - 0.1f, sill.Y + 0.1f, sill.Z + 0.22f);
+    }
+
+    private static Vector3 SolarLedAt(SolarForm form, float w, float d) => form switch
+    {
+        SolarForm.Earth => EarthJunction(w, d) + new Vector3(0, 0.04f, 0.06f),
+        SolarForm.Regolith => RegolithJunction(w, d) + new Vector3(0, 0.05f, 0.07f),
+        _ => new Vector3(-w / 2 + 1.2f, 1.2f, 1.82f),
+    };
+
+    private static ArrayMesh BakeSolarLed(SolarForm form, float w, float d, int state)
+    {
+        var c = ViewStyle.SolarLook.Led[state];
+        float r = form is SolarForm.Earth or SolarForm.Regolith ? 0.045f : 0.09f;
+        var parts = new List<(Mesh, Transform3D, Color)>
+        {
+            (new SphereMesh { Radius = r, Height = 2 * r, RadialSegments = 8, Rings = 4 }, new Transform3D(Basis.Identity, SolarLedAt(form, w, d)), c),
+        };
+        return MeshMerge.Build(parts);
+    }
+}

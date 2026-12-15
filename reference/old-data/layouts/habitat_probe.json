@@ -1,0 +1,118 @@
+{
+  "_about": "PROBE (third plug-in probe, 2026-11-02): the starting cluster plus one made-up piece, the habitat probe (a small enterable habitat module, data only, joined to H1 by a tube). Nothing else is added. Used by HabitatProbeTests only. Base start (2026-11-13): the colony base hub (the cabin root and life support home) stands west of the lander, tubed to it; the lander stays joined, so it is on the bus through its tube.",
+  "schema_version": 2,
+  "id": "habitat_probe",
+  "name": "Habitat probe (third plug-in probe)",
+  "base": "data/scenario_p0.json",
+  "grid": {
+    "origin": {
+      "x": 1500,
+      "y": 1500
+    },
+    "width": 1000,
+    "depth": 1000
+  },
+  "structures": {
+    "lander": {
+      "x": 484,
+      "y": 495,
+      "w": 9,
+      "d": 9,
+      "start": "joined"
+    },
+    "habitat_h1": {
+      "x": 495,
+      "y": 496,
+      "w": 11,
+      "d": 5
+    },
+    "base": {
+      "kind": "colony_base",
+      "start": "joined",
+      "x": 475,
+      "y": 497,
+      "w": 6,
+      "d": 5
+    }
+  },
+  "devices": {
+    "solar_tile_1": {
+      "kind": "solar_tile",
+      "x": 504,
+      "y": 484,
+      "angle_steps": 0
+    },
+    "solar_tile_2": {
+      "kind": "solar_tile",
+      "x": 507,
+      "y": 484,
+      "angle_steps": 0
+    },
+    "solar_tile_3": {
+      "kind": "solar_tile",
+      "x": 510,
+      "y": 484,
+      "angle_steps": 0
+    },
+    "solar_tile_4": {
+      "kind": "solar_tile",
+      "x": 513,
+      "y": 484,
+      "angle_steps": 0
+    },
+    "oxygen_plant_a": {
+      "kind": "oxygen_plant_a",
+      "x": 495,
+      "y": 490,
+      "angle_steps": 0
+    },
+    "oxygen_plant_b": {
+      "kind": "oxygen_plant_b",
+      "x": 498,
+      "y": 490,
+      "angle_steps": 0
+    },
+    "airlock_1": {
+      "kind": "airlock",
+      "x": 508,
+      "y": 497,
+      "angle_steps": 0
+    },
+    "rover_charger": {
+      "kind": "rover_charger",
+      "x": 486,
+      "y": 507,
+      "angle_steps": 0
+    },
+    "habitat_probe": {
+      "kind": "habitat_probe",
+      "x": 497,
+      "y": 504,
+      "angle_steps": 0
+    }
+  },
+  "tubes": {
+    "tube_1": {
+      "from": "lander",
+      "to": "habitat_h1"
+    },
+    "tube_2": {
+      "from": "habitat_h1",
+      "to": "airlock_1"
+    },
+    "tube_3": {
+      "from": "habitat_h1",
+      "to": "habitat_probe"
+    },
+    "tube_base": {
+      "from": "lander",
+      "to": "base"
+    }
+  },
+  "links": {},
+  "menu": {
+    "listed": false,
+    "order": 0,
+    "blurb": ""
+  }
+}

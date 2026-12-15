@@ -1,0 +1,7 @@
+bin/
+obj/
+*.user
+.vs/
+.godot/
+__pycache__/
+*.csproj.old

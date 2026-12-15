@@ -1,0 +1,340 @@
+// The ground (terrain slice 2, 2026-12-08): the game's first shader file. One material draws the whole 4 km plain: the regolith
+// textures, the crater rims and ejecta blended into the dust, and the worn ground the sim keeps (prints, compacted track, road
+// with the loose dust pushed to its edges) read from two small wear maps the view uploads now and then (WearView).
+// No extra meshes: the wear is a look of the ground itself. Loaded by TerrainView; the skirt past the map edge uses it too.
+shader_type spatial;
+render_mode cull_disabled;
+
+uniform vec3 rock_colour : source_color;
+uniform vec3 crack_colour : source_color;
+uniform vec3 haze_colour : source_color;
+// the regolith textures (world graphics slice 1): dusty is the base, the others come in by patch, rock and slope
+uniform sampler2D tex_dusty : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tex_gravel : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tex_rocky : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tex_sparse : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 ground_ref;          // plain ground's vertex colour (ViewStyle.Ground, raw): the features tint the texture by their ratio to it
+uniform float tile_m = 7.0;       // metres a texture repeat covers
+uniform float tex_gain = 1.0;     // brightness of the textured ground
+uniform float tex_on = 1.0;       // 0: the old untextured look
+// the worn ground: R = the wear level / 3 (0 bare, 1/3 prints, 2/3 compacted track, 1 road), G = the highest level a few cells round,
+// B = the soft level (widened a cell and blurred by WearView), read bicubic so a path's edge is a smooth curve, never the grid's staircase
+uniform sampler2D wear_zone : filter_linear, repeat_disable;   // the build zone, one texel per walking cell (the sim's wear, WearView)
+uniform vec2 zone_size = vec2(1000.0);                         // the zone in metres; world x/z are the zone's metres
+uniform sampler2D wear_map : filter_linear, repeat_disable;    // the whole map, 4 m texels (the same wear, coarser, for the roads past the zone)
+uniform vec2 map_origin = vec2(-1500.0);                       // the map's corner in zone metres
+uniform vec2 map_size = vec2(4000.0);
+uniform float wear_on = 0.0;
+// the ice map (2026-12-10): the survey's ground ice over the whole map (map_origin, map_size), one texel per 10 m: r the water share on a log
+// ramp (1% to 90%), g surveyed, b a deposit. ice_on: the faint frost tint of mapped deposits, always; ice_full: the Ice overlay's heatmap
+uniform sampler2D ice_map : filter_linear, repeat_disable;
+uniform vec2 ice_origin = vec2(-1500.0);
+uniform vec2 ice_size = vec2(4000.0);
+uniform float ice_on = 0.0;
+uniform float ice_full = 0.0;
+// the morning frost (shader pass 2): 0 to 1 from the outside air's temperature (TerrainView.SetFrost), a look only
+uniform float frost = 0.0;
+uniform vec3 frost_colour : source_color = vec3(0.86, 0.86, 0.9);
+// a dust storm on the ground (shader pass 2): 0 to 1 with the dust in the air (TerrainView.SetWeather); streaks drift along the wind
+uniform float storm = 0.0;
+uniform vec3 storm_dust : source_color = vec3(0.78, 0.45, 0.26);
+uniform vec2 storm_wind = vec2(9.0, 4.0);
+
+varying vec3 world_pos;
+varying vec2 pattern;
+varying float skirt;
+
+// hashes without sin(): sin() of kilometre coordinates loses its precision and repeats in stripes
+float hash(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+vec2 hash2(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
+// close-zoom gravel: stones in about a third of the 0.33 m cells; x = how far onto a stone (0 off, 1 its top), y = its shade
+vec2 gravel(vec2 p) {
+    vec2 g = p * 3.0;
+    vec2 i = floor(g), f = fract(g);
+    vec2 best = vec2(0.0);
+    for (int y = -1; y <= 1; y++)
+        for (int x = -1; x <= 1; x++) {
+            vec2 o = vec2(float(x), float(y));
+            vec2 cell = i + o;
+            float r = hash(cell + 4.2);
+            if (r < 0.62) continue;
+            float rad = 0.1 + 0.55 * (r - 0.62);
+            float d = length(o + 0.2 + 0.6 * hash2(cell) - f);
+            float s = 1.0 - smoothstep(rad * 0.55, rad, d);
+            if (s > best.x) best = vec2(s, hash(cell + 9.1));
+        }
+    return best;
+}
+
+// x: distance to the nearest polygon edge, in cells (F2 - F1 of cellular noise); y: the nearest cell's own random number
+vec2 cell_edge(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    float f1 = 8.0, f2 = 8.0;
+    vec2 near_cell = i;
+    for (int y = -1; y <= 1; y++)
+        for (int x = -1; x <= 1; x++) {
+            vec2 g = vec2(float(x), float(y));
+            vec2 o = 0.15 + 0.7 * hash2(i + g);
+            float d = length(g + o - f);
+            if (d < f1) { f2 = f1; f1 = d; near_cell = i + g; } else if (d < f2) { f2 = d; }
+        }
+    return vec2(f2 - f1, hash(near_cell + 2.7));
+}
+
+// a B-spline bicubic read from four bilinear taps: the wear texels are 2 to 4 m, and a bilinear read draws their squares as kinks
+vec4 bspline(float v) {
+    vec4 n = vec4(1.0, 2.0, 3.0, 4.0) - v;
+    vec4 s = n * n * n;
+    float x = s.x, y = s.y - 4.0 * s.x, z = s.z - 4.0 * s.y + 6.0 * s.x;
+    return vec4(x, y, z, 6.0 - x - y - z) * (1.0 / 6.0);
+}
+vec4 texture_bicubic(sampler2D t, vec2 uv) {
+    vec2 size = vec2(textureSize(t, 0));
+    vec2 st = uv * size - 0.5;
+    vec2 f = fract(st);
+    st -= f;
+    vec4 xc = bspline(f.x), yc = bspline(f.y);
+    vec4 c = st.xxyy + vec2(-0.5, 1.5).xyxy;
+    vec4 sw = vec4(xc.xz + xc.yw, yc.xz + yc.yw);
+    vec4 o = (c + vec4(xc.yw, yc.yw) / sw) / size.xxyy;
+    float sx = sw.x / (sw.x + sw.y), sy = sw.z / (sw.z + sw.w);
+    return mix(mix(texture(t, o.yw), texture(t, o.xw), sx), mix(texture(t, o.yz), texture(t, o.xz), sx), sy);
+}
+
+// one texture without its repeat (shader pass 2: the old two-scale blend still showed the same stones in rows wherever one scale won). A slow
+// noise picks one of eight random offsets of the texture, and the bands between neighbours blend (by the texels' own brightness, so the
+// seam follows the stones instead of a soft line): two taps, as before, but no stretch of ground repeats. The blend keeps the texture's
+// contrast (variance-preserving: away from the mean by 1/sqrt(w² + (1-w)²)), so the mix does not go flat
+vec3 untiled(sampler2D t, vec2 p, float seed, float v) {   // v: the band noise times 8, shared by the layers (each its own offsets)
+    vec2 uv = p / tile_m;
+    vec2 dx = dFdx(uv), dy = dFdy(uv);   // one gradient for both taps: the offsets jump, and the mip level must not
+    float ia = floor(v), f = fract(v);
+    vec3 a = textureGrad(t, uv + hash2(vec2(ia, seed + 3.7)), dx, dy).rgb;
+    vec3 b = textureGrad(t, uv + hash2(vec2(ia + 1.0, seed + 3.7)), dx, dy).rgb;
+    float k = smoothstep(0.25, 0.75, f - 0.15 * dot(a - b, vec3(1.0)));
+    vec3 mean = textureLod(t, vec2(0.5), 12.0).rgb;
+    return clamp(mean + (mix(a, b, k) - mean) / sqrt(k * k + (1.0 - k) * (1.0 - k)), 0.0, 1.0);
+}
+
+void vertex() {
+    world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    pattern = UV2;
+    skirt = UV.x;   // the skirt past the map's edge (AddSkirt); 0 on the terrain itself
+}
+
+void fragment() {
+    vec2 p = world_pos.xz;
+    float mpx = length(fwidth(p));   // metres per pixel: the fine detail fades out before it can shimmer
+    vec3 c = COLOR.rgb;
+    // the dust's broad patterns go through a slow warp, so nothing lines up or repeats across the map
+    vec2 w = p + 45.0 * vec2(noise(p * 0.004 + 3.1), noise(p * 0.004 + 7.7)) - 22.5;
+    vec3 up0 = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+    float slope0 = 1.0 - normalize(up0).y;
+    float tex_lum = 0.5;
+    if (tex_on > 0.5) {
+        // regolith: dusty everywhere, sparse and gravel in patches tens of metres across, rocky on rock, rims and slopes
+        float tv = noise(p * 0.12) * 8.0;
+        vec3 g = untiled(tex_dusty, p, 0.0, tv);
+        float ws = smoothstep(0.42, 0.68, noise(w * 0.017 + 31.0));
+        if (ws > 0.01) g = mix(g, untiled(tex_sparse, p, 1.0, tv), ws);
+        float wg = smoothstep(0.55, 0.8, noise(w * 0.028 + 41.0));
+        if (wg > 0.01) g = mix(g, untiled(tex_gravel, p, 2.0, tv), wg * 0.85);
+        float wr = max(smoothstep(0.6, 0.85, noise(w * 0.021 + 53.0)) * 0.8, smoothstep(0.04, 0.2, slope0));
+        if (wr > 0.01) g = mix(g, untiled(tex_rocky, p, 3.0, tv), wr);
+        tex_lum = dot(g, vec3(0.3, 0.55, 0.15));
+        // crater floors darker, rims lighter, ejecta a shade off the plain (vertex colours are raw sRGB). The vertex colours change only
+        // every few metres, so the feature's strength is frayed by noise: rims and ejecta break into the dust instead of a smooth smear
+        float fray = 0.55 * noise(w * 0.05 + 61.0) + 0.3 * noise(p * 0.45 + 5.0) + 0.15 * noise(p * 2.1);
+        vec3 feature = pow(max(COLOR.rgb / ground_ref, vec3(0.0)), vec3(2.2 * mix(0.45, 1.55, fray)));
+        c = g * feature * tex_gain;
+    }
+    float n = 0.5 * noise(w * 0.02) + 0.3 * noise(p * 0.15) + 0.2 * noise(p * 0.9);
+    float region = noise(w * 0.0025 + 17.0); // broad brighter and darker dust, hundreds of metres across
+    c *= (0.84 + 0.32 * n) * (0.88 + 0.24 * region);
+    // drifts of pale fine dust and patches of darker, coarser sand, a few metres to tens of metres across
+    float patch = noise(w * 0.012 + 23.0);   // ~80 m: what keeps the default zoom from reading as one flat colour
+    c *= 0.88 + 0.24 * patch;
+    float drift = smoothstep(0.45, 0.8, noise(w * 0.06 + 5.0));
+    c *= mix(vec3(1.0), vec3(1.15, 1.09, 1.03), drift * 0.8);
+    float sand = smoothstep(0.5, 0.85, noise(w * 0.035 + 11.0));
+    c *= mix(vec3(1.0), vec3(0.78, 0.75, 0.77), sand * 0.65);
+    float speck = step(0.93, noise(p * 6.0)) * (1.0 - smoothstep(0.05, 0.2, mpx)) * (1.0 - tex_on);
+    c *= 1.0 - 0.35 * speck;
+    vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+    float slope = 1.0 - normalize(up).y;
+    c = mix(c, rock_colour * (0.85 + 0.3 * n), smoothstep(0.06, 0.3, slope) * (1.0 - 0.7 * tex_on));
+    // terrain slice 3: relief. A scarp's face (past ~15 deg) shows layered bedrock under the dust, darker and banded by height like the
+    // scalloped-depression walls in HiRISE; the lows hold pale wind-blown fines, the crests are scoured a shade darker
+    float face = smoothstep(0.03, 0.12, slope);
+    if (face > 0.01) {
+        // the bands break up along the face (a broken phase and a patchy strength), so they never read as contour lines
+        float strata = 0.5 + 0.5 * sin(world_pos.y * 3.1 + 9.0 * noise(p * 0.11 + 13.0) + 3.0 * noise(p * 0.7));
+        float show = smoothstep(0.35, 0.75, noise(p * 0.05 + 29.0));
+        c = mix(c, c * vec3(0.76, 0.70, 0.67) * (0.9 + 0.2 * strata * show), face * 0.8);
+    }
+    float low = smoothstep(1.5, -6.0, world_pos.y), crest = smoothstep(3.0, 10.0, world_pos.y);
+    c *= mix(vec3(1.0), vec3(1.07, 1.05, 1.02), low * 0.6) * (1.0 - 0.08 * crest);
+
+    // the worn ground (terrain slice 2; path polish 2026-12-09). The soft level is read bicubic through a slow meander and a small wobble, so a
+    // path is a smooth band a few metres wide with a soft dusty edge. Scuffing takes the bright dust off: the more traffic, the darker the ground
+    // (rover tracks read dark from orbit), a track flattens it, a road packs it greyer and pushes the loose dust into pale windrows at its edges
+    float road = 0.0, track = 0.0, berm = 0.0, frost_cover = 0.0;
+    if (wear_on > 0.5) {
+        vec2 wq = p + (vec2(noise(p * 0.045 + 1.0), noise(p * 0.045 + 6.1)) - 0.5) * 2.6
+                    + (vec2(noise(p * 0.21), noise(p * 0.21 + 7.3)) - 0.5) * 0.9;
+        vec2 zuv = wq / zone_size;
+        bool in_zone = zuv.x >= 0.0 && zuv.y >= 0.0 && zuv.x <= 1.0 && zuv.y <= 1.0;
+        vec2 muv = (wq - map_origin) / map_size;
+        float nearby = (in_zone ? texture(wear_zone, zuv).g : texture(wear_map, muv).g) * 3.0;
+        if (nearby > 0.01) {
+            vec4 wl = in_zone ? texture_bicubic(wear_zone, zuv) : texture_bicubic(wear_map, muv);
+            float lvl = wl.b * 3.0;
+            float wn = 0.6 * noise(p * 0.8 + 3.0) + 0.4 * noise(p * 2.7);
+            float s = lvl + (wn - 0.5) * 0.45;
+            // scuffed: a broad, soft darkening wherever feet and wheels went, the bright dust kicked off; a little browner, not black
+            float scuff = smoothstep(0.55, 2.4, s);
+            c *= mix(vec3(1.0), vec3(0.9, 0.87, 0.86), scuff);
+            // prints: scattered dark boot and wheel marks over the faint stage, gone once the ground is trodden flat
+            float prints = smoothstep(0.1, 0.8, s) * (1.0 - smoothstep(1.2, 1.8, s));
+            // one mark at a random spot in some of the 0.22 m cells (a thresholded value noise peaked on its lattice: the marks stood in rows)
+            vec2 pc = p * 4.6, pi = floor(pc);
+            float mark = step(1.0 - 0.45 * prints, hash(pi + 11.0)) * (1.0 - smoothstep(0.12, 0.3, length(fract(pc) - 0.2 - 0.6 * hash2(pi + 5.0))));
+            float speck = mark * prints * (1.0 - smoothstep(0.08, 0.5, mpx));
+            c *= 1.0 - 0.2 * speck;
+            // compacted track: trodden flat and darker still
+            track = smoothstep(1.15, 1.45, s);
+            c = mix(c, c * vec3(0.84, 0.8, 0.8), track);
+            // road: a smooth, packed, greyer surface, its grain pressed flat (less contrast)
+            road = smoothstep(2.2, 2.45, s);
+            float lum = dot(c, vec3(0.3, 0.55, 0.15));
+            vec3 packed_c = mix(vec3(lum) * vec3(1.06, 0.86, 0.74), c, 0.55) * (0.84 + 0.08 * noise(p * 0.7));
+            c = mix(c, packed_c, road);
+            // the windrows: the road's shoulder, where the soft level falls away but a road lies within a few metres
+            berm = smoothstep(2.0, 2.6, nearby) * smoothstep(0.9, 1.5, s) * (1.0 - smoothstep(1.9, 2.25, s)) * (0.55 + 0.45 * wn);
+            c = mix(c, c * vec3(1.22, 1.14, 1.05) + vec3(0.02, 0.01, 0.0), berm * 0.8);
+        }
+    }
+
+    // patterned ground (polygon troughs over ground ice): wobbly, soft, broken troughs with a little mound in each polygon, never a paving of
+    // straight lines. The patch's edge is frayed by noise so it melts into the plain instead of stopping on a circle
+    float trough = 0.0, poly_w = 0.0;
+    vec2 poly = vec2(1.0, 0.5);
+    float flat_wear = 1.0 - max(road, 0.6 * track);
+    if (pattern.x > 0.01) {
+        vec2 q = p / pattern.y;
+        q += (vec2(noise(q * 1.3 + 5.0), noise(q * 1.3 + 9.0)) - 0.5) * 0.45 + (vec2(noise(q * 4.7), noise(q * 4.7 + 3.0)) - 0.5) * 0.1;
+        float px = length(fwidth(q));
+        poly = cell_edge(q);
+        float wid = mix(0.05, 0.13, noise(q * 1.9 + 1.0));                    // the trough's width wanders along it (1-2 m on a 10-20 m polygon)
+        float gap = smoothstep(0.18, 0.45, noise(q * 0.9 + 17.0));            // and some troughs silt up and fade out
+        // seen from further out the trough is drawn as wide as a pixel or two but no darker in sum (its ink is kept, spread over the
+        // pixel), and the polygons lean on their tint and mounds instead: from orbit patterned ground reads as a soft mottle, not cracks
+        float spread = max(wid, 1.5 * px);
+        float ink = wid / spread;
+        float far_poly = smoothstep(0.01, 0.08, px);                          // ~100 px a cell down to ~12: the lines hand over to the mottle
+        // a swale, not a crack: a soft floor and a wide shallow shoulder
+        trough = (0.4 * (1.0 - smoothstep(0.0, spread, poly.x)) * ink + 0.6 * (1.0 - smoothstep(0.0, 2.5 * wid + 2.0 * px, poly.x)) * mix(1.0, ink, 0.5))
+            * gap * mix(1.0, 0.45, far_poly) * (1.0 - smoothstep(0.2, 0.5, px));
+        poly_w = smoothstep(0.1, 0.55, pattern.x + (noise(p * 0.04 + 2.0) - 0.5) * 0.5) * flat_wear;
+        // each polygon a shade apart and its middle a touch paler (its mound catches the light); stronger from afar, where it carries the pattern
+        float mound = smoothstep(0.05, 0.35, poly.x);
+        c *= 1.0 + ((poly.y - 0.5) * mix(0.07, 0.1, far_poly) + mix(0.04, 0.07, far_poly) * mound) * poly_w;
+        // the trough: shade and a little darker fill, never a black line
+        c = mix(c, c * mix(vec3(0.74, 0.7, 0.68), crack_colour / max(ground_ref, vec3(0.05)), 0.3), trough * poly_w * 0.85);
+    }
+
+    // relief the mesh is too coarse for (metres): ripples, then grit and gravel close in, each fading by the pixel's size
+    float flat_road = flat_wear;   // a track is trodden flat, a road graded smooth
+    float ripple = (1.0 - smoothstep(0.08, 0.3, mpx)) * flat_road;
+    float h = 0.05 * noise(p * 0.9 + 2.0) * ripple;
+    h += 0.03 * tex_lum * tex_on * (1.0 - smoothstep(0.015, 0.12, mpx)) * flat_road;   // the texture's stones stand up a little close in
+    h += 0.06 * berm * (0.6 + 0.4 * noise(p * 2.3)) * (1.0 - smoothstep(0.1, 0.5, mpx));   // the windrows stand up along the road
+    h += (0.04 * smoothstep(0.0, 0.4, poly.x) - 0.05 * trough) * poly_w * (1.0 - smoothstep(0.1, 0.5, mpx));   // polygons mound, troughs sag
+    float near = (1.0 - smoothstep(0.012, 0.045, mpx)) * flat_road;
+    if (near > 0.0) {
+        vec2 stone = gravel(p);
+        c = mix(c, c * mix(0.62, 1.05, stone.y) * vec3(0.95, 0.93, 0.95), stone.x * near);
+        h += (0.035 * stone.x + 0.004 * noise(p * 22.0)) * near;
+    }
+    // the morning frost: thin water ice in the cold traps first (polygon troughs, crater floors, pole-facing slopes, the lee of every pebble),
+    // then a patchy rime over the open plain at its fullest; never a white sheet, and the ground's own colour shows through it
+    if (frost > 0.002) {
+        float hollow = clamp(trough * poly_w * 2.2 + 0.6 * smoothstep(0.97, 0.8, dot(COLOR.rgb / ground_ref, vec3(0.3, 0.55, 0.15))), 0.0, 1.0);
+        float pole = 0.7 * smoothstep(0.01, 0.12, -normalize(up0).z);   // north faces away from the sun all day here
+        float patchy = 0.6 * noise(w * 0.09 + 71.0) + 0.4 * noise(p * 1.3 + 13.0);
+        float grains = noise(p * 7.0 + 3.0) * (1.0 - smoothstep(0.05, 0.3, mpx)) + 0.5 * smoothstep(0.05, 0.3, mpx);
+        float trap = max(hollow, pole);
+        float cover = smoothstep(0.0, 0.6, frost) * trap * smoothstep(0.15, 0.55, patchy + 0.3 * trap) * 0.65
+            + smoothstep(0.45, 1.0, frost) * (0.12 + 0.22 * smoothstep(0.4, 0.8, patchy));   // the open plain: a thin rime, the ground through it
+        cover = clamp(cover * mix(0.6, 1.0, grains), 0.0, 0.6);
+        c = mix(c, frost_colour * mix(0.85, 1.0, grains), cover);
+        frost_cover = cover;
+    }
+
+    // a dust storm: long pale streaks of blowing dust run over everything along the wind, a few metres to a hundred long, and the ground
+    // under the dust goes flatter and paler. They drift, so the storm moves even while the sim is paused at a glance
+    if (storm > 0.01) {
+        vec2 wd = normalize(storm_wind);
+        mat2 to_wind = mat2(vec2(wd.x, -wd.y), vec2(wd.y, wd.x));     // x along the wind, y across it
+        vec2 sp = to_wind * (p - storm_wind * TIME);
+        float plume = noise(sp * vec2(0.012, 0.07) + 3.0);            // ~80 m long, ~15 m wide
+        float wisp = noise(sp * vec2(0.05, 0.35) + 9.0);               // ~20 m by 3 m inside them
+        float streak = smoothstep(0.4, 0.8, plume) * (0.55 + 0.45 * wisp);
+        float lum = dot(c, vec3(0.3, 0.55, 0.15));
+        c = mix(c, mix(vec3(lum), c, 0.6) * 0.9 + storm_dust * 0.08, 0.25 * storm);    // the dust in the air flattens the ground
+        c = mix(c, storm_dust * 1.05, streak * storm * 0.45);
+    }
+
+    // the ice map: the survey's heatmap (slate dry ground, cyan icy soil, white dense ice) where the rover has mapped; unmapped ground is
+    // veiled grey under the overlay, so the player sees where the survey still has to go. Off the overlay only the mapped deposits show, as a
+    // faint frost: buried ice is not seen from the surface, but the player has mapped it
+    vec3 ice_glow = vec3(0.0);
+    if (ice_on > 0.001 || ice_full > 0.001) {
+        vec2 iq = (p - ice_origin) / ice_size + (vec2(noise(p * 0.07 + 2.0), noise(p * 0.07 + 8.0)) - 0.5) * (8.0 / ice_size);
+        vec4 ice = texture(ice_map, iq);
+        float known = smoothstep(0.25, 0.75, ice.g);
+        float t = ice.r;
+        // slate dry ground, a dim teal for the shallow field (to about 4%), bright cyan for icy soil patches (5 to 13%), white for dense ice
+        vec3 ramp = t < 0.32 ? mix(vec3(0.2, 0.22, 0.27), vec3(0.2, 0.42, 0.48), t / 0.32)
+            : t < 0.6 ? mix(vec3(0.2, 0.42, 0.48), vec3(0.15, 0.9, 1.0), (t - 0.32) / 0.28) : mix(vec3(0.15, 0.9, 1.0), vec3(1.0), (t - 0.6) / 0.4);
+        float a = known * (0.4 + 0.55 * t);
+        float lum = dot(c, vec3(0.3, 0.55, 0.15));
+        vec3 veiled = mix(c, vec3(lum) * 0.45, 0.88);
+        vec3 full = mix(mix(veiled, c, known), ramp, a);
+        float edge = (smoothstep(0.25, 0.5, ice.b) - smoothstep(0.5, 0.75, ice.b)) * known;   // a deposit's outline
+        full = mix(full, vec3(1.0, 0.95, 0.6), edge * 0.7);
+        float rim = (smoothstep(0.2, 0.5, ice.g) - smoothstep(0.5, 0.8, ice.g));               // the edge of the mapped ground
+        full = mix(full, vec3(0.55, 0.8, 1.0), rim * 0.35);
+        float faint = known * smoothstep(0.3, 0.6, ice.b) * ice_on * (0.25 + 0.2 * noise(p * 0.3));
+        vec3 soft = mix(c, vec3(0.86, 0.92, 0.98) * (0.8 + 0.3 * tex_lum), faint);
+        c = mix(soft, full, ice_full);
+        ice_glow = ramp * a * ice_full * 0.5;   // lit by the orange sky alone the blue ramp reads as pink
+    }
+
+    // bump from h (surface gradient): no tangents needed, NORMAL is in view space
+    vec3 dpdx = dFdx(VERTEX), dpdy = dFdy(VERTEX);
+    vec3 r1 = cross(dpdy, NORMAL), r2 = cross(NORMAL, dpdx);
+    float det = dot(dpdx, r1);
+    vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+    NORMAL = normalize(abs(det) * NORMAL - grad);
+    c = mix(c, haze_colour, smoothstep(0.0, 1.0, skirt));
+    ALBEDO = c;
+    EMISSION = ice_glow;   // the Ice overlay reads at night too
+    ROUGHNESS = mix(mix(0.97, 0.86, road), 0.7, frost_cover);
+    SPECULAR = 0.2;
+}

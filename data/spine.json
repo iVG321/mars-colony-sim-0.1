@@ -1,0 +1,27 @@
+{
+  "_about": "The colony priority spine (ARCHITECTURE.md section 4). Every rule the solver uses lives here; the economy view reads this same file. Edit numbers while testing. Only hard-coded rule: life_support stays on top. Numbers marked unset are placeholders until the first milestone picks them.",
+
+  "bands": ["life_support", "homes", "food", "industry", "research"],
+
+  "bump": { "bands": 1, "note": "The player may move one building up or down this many bands" },
+
+  "battery": {
+    "note": "One store with a reserve floor per band: a band may draw the battery down to its floor and no further. Emergency packs are not part of it.",
+    "reserve_floor": { "life_support": 0.0, "homes": 0.0, "food": 0.0, "industry": 0.0, "research": 0.0 },
+    "status": "unset"
+  },
+
+  "min_load_default": { "value": 0.0, "note": "0 throttles fully, 0.4 runs 40-100% or off, 1 all or nothing. A converter's own min_load in its PARTS overrides this" },
+
+  "band_of": {
+    "note": "Bands for things that are not a building's own part",
+    "rover_charging": "life_support",
+    "spares": "industry",
+    "construction": "industry"
+  },
+
+  "store_targets": {
+    "note": "Old keep lines become plain store targets the solver fills by priority: resource -> { band, target }",
+    "status": "unset"
+  }
+}

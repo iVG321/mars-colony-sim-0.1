@@ -1,0 +1,105 @@
+{
+  "_about": "The base start (Ivo 2026-11-13): a pre-supply mission built the colony base hub (tier 1) and one habitat, H1, on its south port, with the airlock on H1's far side. The crew land about 500 m west in the lander, which is no longer a habitat: it keeps the reactor, its heat loop, its command and the cargo. The reactor's feeder cable is laid to the hub but its lander end is not hooked up: that EVA job is the sol-1 goal. Until then the hub runs on its battery and the two standing solar tiles. The hub grows north (layout.base_growth), so H1 and the airlock sit south, just outside the next tier's ghost.",
+  "schema_version": 2,
+  "id": "first_colony",
+  "name": "First colony",
+  "base": "data/scenario_p0.json",
+  "grid": {
+    "origin": {
+      "x": 1500,
+      "y": 1500
+    },
+    "width": 1000,
+    "depth": 1000
+  },
+  "structures": {
+    "base": {
+      "kind": "colony_base",
+      "start": "joined",
+      "x": 557,
+      "y": 488,
+      "w": 6,
+      "d": 5
+    },
+    "habitat_h1": {
+      "start": "joined",
+      "x": 555,
+      "y": 499,
+      "w": 11,
+      "d": 5,
+      "angle_steps": 9
+    },
+    "lander": {
+      "start": "sealed",
+      "x": 54,
+      "y": 486,
+      "w": 9,
+      "d": 9
+    }
+  },
+  "omit": [
+    "oxygen_plant_a",
+    "oxygen_plant_b"
+  ],
+  "tubes": {
+    "_about": "The connector tubes of the base start: the hub to H1 (3 m face to face) and H1 to the airlock (3 m). The airlock hangs off H1, so the only door outside is through the habitat. The lander has no tube: it is 500 m away.",
+    "tube_1": {
+      "from": "base",
+      "to": "habitat_h1"
+    },
+    "tube_2": {
+      "from": "habitat_h1",
+      "to": "airlock_1"
+    }
+  },
+  "links": {},
+  "devices": {
+    "solar_tile_1": {
+      "kind": "solar_tile",
+      "x": 572,
+      "y": 486,
+      "angle_steps": 0
+    },
+    "solar_tile_2": {
+      "kind": "solar_tile",
+      "x": 575,
+      "y": 486,
+      "angle_steps": 0
+    },
+    "oxygen_plant_1": {
+      "kind": "oxygen_plant_pilot",
+      "x": 550,
+      "y": 503,
+      "angle_steps": 0
+    },
+    "airlock_1": {
+      "kind": "airlock",
+      "x": 558,
+      "y": 510,
+      "angle_steps": 0,
+      "start": "joined"
+    },
+    "rover_charger": {
+      "kind": "rover_charger",
+      "x": 577,
+      "y": 498,
+      "angle_steps": 0
+    },
+    "battery_bank_1": {
+      "kind": "battery_bank",
+      "x": 520,
+      "y": 497,
+      "angle_steps": 0
+    }
+  },
+  "menu": {
+    "listed": false,
+    "order": 0,
+    "blurb": "The base start: the colony base hub and H1 built by the pre-supply mission, its solar array and batteries running; the lander 500 m west with the reactor, its feeder not hooked up; two solar tiles standing, two in crates."
+  },
+  "cabin": "base",
+  "spawn": [
+    "habitat_h1",
+    "base"
+  ]
+}
