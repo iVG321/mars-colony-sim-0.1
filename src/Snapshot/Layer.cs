@@ -1,3 +1,3 @@
 // Snapshot layer. Read-only pictures of the colony, forecast and cut record.
-// Rules: ARCHITECTURE.md. Nothing here yet.
+// Rules: ARCHITECTURE.md.
 namespace MarsColony.Snapshot;

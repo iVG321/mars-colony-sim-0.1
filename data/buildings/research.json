@@ -1,0 +1,18 @@
+{
+  "dummy_lab": {
+    "header": {
+      "name": "Lab (dummy)",
+      "footprint": [5, 3],
+      "clearance": 0,
+      "ports": ["power"],
+      "build_cost": { "crates": 3, "crew_hours": 10 },
+      "unlock": "dummy",
+      "model": "science_lab",
+      "source": "Scale stand-in. old devices.json science_lab: 500 W keep-alive + 1000 W bench (placeholders). All or nothing"
+    },
+    "parts": [
+      { "part": "converter", "name": "Lab benches", "law": "fixed", "min_load": 1, "in": { "power_kw": 1.5 }, "out": {} },
+      { "part": "wear", "life_sols": 3000 }
+    ]
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "_about": "The 4-crew start. One site: the T1 base, a simple airlock, 6 solar tiles, a battery bank and a Kilopower. Start levels are kg (or a share of capacity for the battery). The cabin air starts at the spine's store targets.",
+
+  "crew_per_site": 4,
+
+  "sites": [
+    {
+      "id": "base",
+      "x": 0, "y": 0,
+      "buildings": [
+        { "kind": "base_t1", "id": "base", "start": { "water_clean_kg": 600, "water_dirty_kg": 65, "food_kg": 330, "n2_bottled_kg": 30 },
+          "start_source": "old scenario stores: food 330 kg (about 130 sols for four), buffer gas 30 kg, dirty tank half full; clean water 600 kg (old 400 kg plus margin for the O2 generator's draw; lever)" },
+        { "kind": "airlock", "id": "airlock" },
+        { "kind": "solar_tile", "id": "solar-1" },
+        { "kind": "solar_tile", "id": "solar-2" },
+        { "kind": "solar_tile", "id": "solar-3" },
+        { "kind": "solar_tile", "id": "solar-4" },
+        { "kind": "solar_tile", "id": "solar-5" },
+        { "kind": "solar_tile", "id": "solar-6" },
+        { "kind": "battery_bank", "id": "battery", "start": { "power_frac": 1.0 } },
+        { "kind": "kilopower", "id": "kilopower" }
+      ]
+    }
+  ],
+
+  "links": [],
+
+  "script": [
+    { "order": "eva", "target": "airlock", "every_sols": 7, "note": "A suited trip out and back: two lock cycles" }
+  ],
+
+  "scale": {
+    "note": "Runner --crew N: the site is copied until N colonists have homes; each copy gets these extra buildings and joins the first copy's power net by a cable",
+    "extra_per_site": ["dummy_lab", "dummy_workshop", "dummy_grow"],
+    "link": "power_cable",
+    "spacing_m": 60
+  }
+}

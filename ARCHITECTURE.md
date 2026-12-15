@@ -18,7 +18,7 @@ Each layer is one C# project. The project references enforce the arrows: a layer
 | **Advice** | Why cards and advice. Read-only: it cannot reference anything that writes. | Data, Snapshot |
 | **Host** | The one door. Hands out snapshots, takes orders. | Data, Plan, Snapshot, Sim, Forecast |
 | **View** (Godot, `game/`) | Reads snapshots, sends orders to Plan. | Data, Plan, Snapshot, Advice, Host |
-| **Runner** | Headless runs: bots, tick budget. | Data, Plan, Snapshot, Host |
+| **Runner** | Headless runs: bots, tick budget, why lines. | Data, Plan, Snapshot, Advice, Host |
 
 ## 2. Parts
 
@@ -54,7 +54,7 @@ Plain arrays per part type. One owner per field. Generic saves. No statics, no h
 - Every colonist is a permanent person: always a body and a position, a name and their own needs. Never spawned or despawned.
 - Needs are bulk arrays. A new need (hygiene, fitness...) is an extra column.
 - Cost control: a staggered rethink every few seconds, shared path and flow maps to common places, cheap but honest off-screen walking (real travel time, no teleports).
-- About 20 named story crew with traits come later, on top, without touching the core.
+- No separate story crew. Everyone is named and clickable (Prison Architect feel); stories come out of the machine through the why card.
 
 ## 7. Guards
 

@@ -21,6 +21,16 @@ dotnet build MarsColony.sln
 
 Open `game/` in Godot 4.7.2 .NET to run the View.
 
+## Run headless
+
+```
+dotnet run -c Release --project src/Runner -- --sols 100              # the 4-crew start: reports at 03:00 every 10 sols, forecast + why lines
+dotnet run -c Release --project src/Runner -- --crew 1000 --bench 3000  # tick budget: 1000 colonists, ms/tick
+dotnet run -c Release --project src/Runner -- --crew 1000 --sols 2 --every 1 --horizon 2
+```
+
+The run exits non-zero on a death; a broken ledger or a negative stock throws.
+
 ## Roadmap
 
 **Milestone 1:** 4 crew, power, air and water only. Solver, forecast and why card, visible in Godot with the real models. It must be boringly correct and better to play than the old 4-crew start. The old game stays playable until then.
