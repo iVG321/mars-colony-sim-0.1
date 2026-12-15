@@ -1,0 +1,251 @@
+using System.Globalization;
+using System.Text.Json;
+
+namespace MarsColony.Data;
+
+/// <summary>Reads data/ into definitions. Unit suffixes in keys are turned into SI per-second rates here, once.</summary>
+public static class Loader
+{
+    static readonly JsonDocumentOptions Opts = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+
+    /// <summary>Walks up from a folder until it finds data/spine.json.</summary>
+    public static string FindDataDir(string start)
+    {
+        var dir = new DirectoryInfo(start);
+        while (dir != null)
+        {
+            var p = Path.Combine(dir.FullName, "data", "spine.json");
+            if (File.Exists(p)) return Path.Combine(dir.FullName, "data");
+            dir = dir.Parent;
+        }
+        throw new DataException($"no data/spine.json above {start}");
+    }
+
+    public static GameData Load(string dataDir)
+    {
+        var laws = LoadValues(Path.Combine(dataDir, "laws.json"));
+        var resources = LoadResources(Path.Combine(dataDir, "resources.json"));
+        var spine = LoadSpine(Path.Combine(dataDir, "spine.json"));
+        var crew = LoadCrew(Path.Combine(dataDir, "crew.json"));
+        double day = laws["earth_day"], sol = laws["sol_length"];
+        var buildings = new Dictionary<string, BuildingDef>(StringComparer.Ordinal);
+        foreach (var file in Directory.GetFiles(Path.Combine(dataDir, "buildings"), "*.json").OrderBy(f => f, StringComparer.Ordinal))
+        {
+            string family = Path.GetFileNameWithoutExtension(file);
+            if (!spine.FamilyBand.ContainsKey(family)) throw new DataException($"{file}: family '{family}' has no band in spine.json family_band");
+            using var doc = JsonDocument.Parse(File.ReadAllText(file), Opts);
+            foreach (var b in doc.RootElement.EnumerateObject())
+            {
+                if (b.Name.StartsWith('_')) continue;
+                if (buildings.ContainsKey(b.Name)) throw new DataException($"building '{b.Name}' defined twice");
+                buildings[b.Name] = ParseBuilding(b.Name, family, b.Value, resources, day, sol);
+            }
+        }
+        return new GameData { Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings };
+    }
+
+    public static ScenarioDef LoadScenario(string path)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var r = doc.RootElement;
+        var sites = new List<SiteDef>();
+        foreach (var s in r.GetProperty("sites").EnumerateArray())
+        {
+            var bs = new List<PlacedBuilding>();
+            foreach (var b in s.GetProperty("buildings").EnumerateArray())
+                bs.Add(new PlacedBuilding { Kind = Str(b, "kind"), Id = Str(b, "id"), Start = b.TryGetProperty("start", out var st) ? Numbers(st) : new Dictionary<string, double>() });
+            sites.Add(new SiteDef { Id = Str(s, "id"), X = Num(s, "x", 0), Y = Num(s, "y", 0), Buildings = bs });
+        }
+        var links = new List<LinkDef>();
+        if (r.TryGetProperty("links", out var ls))
+            foreach (var l in ls.EnumerateArray()) links.Add(new LinkDef(Str(l, "kind"), Str(l, "from"), Str(l, "to")));
+        var script = new List<ScriptLine>();
+        if (r.TryGetProperty("script", out var sc))
+            foreach (var l in sc.EnumerateArray()) script.Add(new ScriptLine(Str(l, "order"), Str(l, "target"), Num(l, "every_sols", 0)));
+        ScaleDef? scale = null;
+        if (r.TryGetProperty("scale", out var sd))
+            scale = new ScaleDef
+            {
+                ExtraPerSite = sd.GetProperty("extra_per_site").EnumerateArray().Select(e => e.GetString()!).ToArray(),
+                Link = Str(sd, "link"),
+                SpacingM = Num(sd, "spacing_m", 50),
+            };
+        return new ScenarioDef
+        {
+            Name = Path.GetFileNameWithoutExtension(path),
+            CrewPerSite = (int)Num(r, "crew_per_site", 4),
+            Sites = sites, Links = links, Script = script, Scale = scale,
+        };
+    }
+
+    // ---------------------------------------------------------------------------------------------
+
+    static BuildingDef ParseBuilding(string id, string family, JsonElement e, IReadOnlyDictionary<string, ResourceDef> res, double day, double sol)
+    {
+        var h = e.GetProperty("header");
+        var parts = new List<PartDef>();
+        foreach (var p in e.GetProperty("parts").EnumerateArray())
+        {
+            string kind = Str(p, "part");
+            var type = kind switch
+            {
+                "converter" => PartType.Converter, "generator" => PartType.Generator, "store" => PartType.Store,
+                "conduit" => PartType.Conduit, "air_volume" => PartType.AirVolume, "heat" => PartType.Heat,
+                "shield" => PartType.Shield, "place" => PartType.Place, "work_seat" => PartType.WorkSeat,
+                "wear" => PartType.Wear, "sensor" => PartType.Sensor, "drive" => PartType.Drive,
+                _ => throw new DataException($"{id}: unknown part '{kind}'"),
+            };
+            var num = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (var f in p.EnumerateObject())
+                if (f.Value.ValueKind == JsonValueKind.Number) num[f.Name] = f.Value.GetDouble();
+            string? resource = p.TryGetProperty("resource", out var rr) ? rr.GetString() : null;
+            if (resource != null && !res.ContainsKey(resource)) throw new DataException($"{id}: unknown resource '{resource}'");
+            parts.Add(new PartDef
+            {
+                Type = type,
+                Name = p.TryGetProperty("name", out var n) ? n.GetString() : null,
+                Law = p.TryGetProperty("law", out var lw) ? lw.GetString() : null,
+                Band = p.TryGetProperty("band", out var bd) ? bd.GetString() : null,
+                Resource = resource,
+                Serves = p.TryGetProperty("serves", out var sv) ? sv.GetString() : null,
+                Num = num,
+                In = p.TryGetProperty("in", out var fi) ? Flows(id, fi, res, day, sol) : Array.Empty<Flow>(),
+                Out = p.TryGetProperty("out", out var fo) ? Flows(id, fo, res, day, sol) : Array.Empty<Flow>(),
+            });
+        }
+        SpecialDef? special = null;
+        if (e.TryGetProperty("special", out var sp))
+            special = new SpecialDef { Kind = Str(sp, "kind"), Num = Numbers(sp) };
+        return new BuildingDef
+        {
+            Id = id, Family = family,
+            Name = Str(h, "name"),
+            Source = h.TryGetProperty("source", out var src) ? src.GetString() ?? "" : "",
+            Parts = parts, Special = special,
+        };
+    }
+
+    /// <summary>"co2_kg_d": 4.7 -> Flow(co2, 4.7 / 86400 kg/s). "power_kw": 1 -> Flow(power, 1000 W). "vent_brine_kg_h" -> a vent.</summary>
+    static IReadOnlyList<Flow> Flows(string id, JsonElement e, IReadOnlyDictionary<string, ResourceDef> res, double day, double sol)
+    {
+        var list = new List<Flow>();
+        foreach (var f in e.EnumerateObject())
+        {
+            double v = f.Value.GetDouble();
+            (string name, double perSecond) = SplitUnit(id, f.Name, v, day, sol);
+            if (name.StartsWith("vent_", StringComparison.Ordinal)) list.Add(new Flow(null, name[5..], perSecond));
+            else if (res.ContainsKey(name)) list.Add(new Flow(name, null, perSecond));
+            else throw new DataException($"{id}: unknown resource '{name}' in '{f.Name}'");
+        }
+        return list;
+    }
+
+    public static (string name, double perSecond) SplitUnit(string id, string key, double v, double day, double sol)
+    {
+        (string suffix, double factor)[] units =
+        {
+            ("_kw", 1000.0), ("_w", 1.0),
+            ("_kg_d", 1.0 / day), ("_kg_h", 1.0 / 3600.0), ("_kg_sol", 1.0 / sol), ("_kg_s", 1.0),
+        };
+        foreach (var (suffix, factor) in units)
+            if (key.EndsWith(suffix, StringComparison.Ordinal)) return (key[..^suffix.Length], v * factor);
+        throw new DataException($"{id}: '{key}' has no known unit suffix (_kw, _w, _kg_d, _kg_h, _kg_sol, _kg_s)");
+    }
+
+    static Dictionary<string, double> LoadValues(string path)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var d = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var p in doc.RootElement.EnumerateObject())
+            if (p.Value.ValueKind == JsonValueKind.Object && p.Value.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.Number)
+                d[p.Name] = v.GetDouble();
+        return d;
+    }
+
+    static Dictionary<string, ResourceDef> LoadResources(string path)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var d = new Dictionary<string, ResourceDef>(StringComparer.Ordinal);
+        foreach (var p in doc.RootElement.EnumerateObject())
+        {
+            if (p.Name.StartsWith('_')) continue;
+            var kind = Str(p.Value, "kind") switch
+            {
+                "energy" => ResourceKind.Energy, "mass" => ResourceKind.Mass, "gas" => ResourceKind.Gas,
+                var k => throw new DataException($"resource {p.Name}: unknown kind '{k}'"),
+            };
+            double mm = Num(p.Value, "molar_mass_kg_mol", 0);
+            if (kind == ResourceKind.Gas && mm <= 0) throw new DataException($"gas {p.Name} needs molar_mass_kg_mol");
+            d[p.Name] = new ResourceDef { Id = p.Name, Name = Str(p.Value, "name"), Kind = kind, MolarMass = mm };
+        }
+        return d;
+    }
+
+    static Spine LoadSpine(string path)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var r = doc.RootElement;
+        var bands = r.GetProperty("bands").EnumerateArray().Select(b => b.GetString()!).ToArray();
+        if (bands.Length == 0 || bands[0] != "life_support") throw new DataException("spine.json: life_support must be the first band (the one hard-coded rule)");
+        var floors = new double[bands.Length];
+        var rf = r.GetProperty("battery").GetProperty("reserve_floor");
+        for (int i = 0; i < bands.Length; i++) floors[i] = rf.TryGetProperty(bands[i], out var f) ? f.GetDouble() : 0;
+        var targets = new Dictionary<string, StoreTarget>(StringComparer.Ordinal);
+        foreach (var t in r.GetProperty("store_targets").EnumerateObject())
+        {
+            if (t.Value.ValueKind != JsonValueKind.Object) continue;
+            targets[t.Name] = new StoreTarget
+            {
+                FillToKpa = Opt(t.Value, "fill_to_kpa"), DrainToKpa = Opt(t.Value, "drain_to_kpa"),
+                FillToFrac = Opt(t.Value, "fill_to_frac"), DrainToKg = Opt(t.Value, "drain_to_kg"),
+            };
+        }
+        return new Spine
+        {
+            Bands = bands,
+            BumpBands = (int)r.GetProperty("bump").GetProperty("bands").GetDouble(),
+            ReserveFloor = floors,
+            MinLoadDefault = r.GetProperty("min_load_default").GetProperty("value").GetDouble(),
+            FamilyBand = Strings(r.GetProperty("family_band")),
+            BandOf = Strings(r.GetProperty("band_of")),
+            StoreTargets = targets,
+        };
+    }
+
+    static CrewDef LoadCrew(string path)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var r = doc.RootElement;
+        var num = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var p in r.EnumerateObject())
+            if (p.Value.ValueKind == JsonValueKind.Object && p.Value.TryGetProperty("value", out var v)) num[p.Name] = v.GetDouble();
+        return new CrewDef
+        {
+            Num = num,
+            FirstNames = r.GetProperty("first_names").EnumerateArray().Select(x => x.GetString()!).ToArray(),
+            LastNames = r.GetProperty("last_names").EnumerateArray().Select(x => x.GetString()!).ToArray(),
+        };
+    }
+
+    static Dictionary<string, string> Strings(JsonElement e)
+    {
+        var d = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var p in e.EnumerateObject())
+            if (p.Name != "note" && p.Value.ValueKind == JsonValueKind.String) d[p.Name] = p.Value.GetString()!;
+        return d;
+    }
+
+    static Dictionary<string, double> Numbers(JsonElement e)
+    {
+        var d = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var p in e.EnumerateObject())
+            if (p.Value.ValueKind == JsonValueKind.Number) d[p.Name] = p.Value.GetDouble();
+        return d;
+    }
+
+    static string Str(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : throw new DataException($"missing string '{k}'");
+    static double Num(JsonElement e, string k, double fallback) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : fallback;
+    static double? Opt(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
+
+    public static string Fmt(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+}

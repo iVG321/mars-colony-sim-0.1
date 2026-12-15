@@ -1,0 +1,18 @@
+{
+  "dummy_workshop": {
+    "header": {
+      "name": "Workshop (dummy)",
+      "footprint": [4, 3],
+      "clearance": 0,
+      "ports": ["power"],
+      "build_cost": { "crates": 3, "crew_hours": 10 },
+      "unlock": "dummy",
+      "model": "workshop",
+      "source": "Scale stand-in. 3 kW placeholder, runs 40-100% or off"
+    },
+    "parts": [
+      { "part": "converter", "name": "Workshop tools", "law": "fixed", "min_load": 0.4, "in": { "power_kw": 3.0 }, "out": {} },
+      { "part": "wear", "life_sols": 3000 }
+    ]
+  }
+}

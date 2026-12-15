@@ -54,7 +54,7 @@ Plain arrays per part type. One owner per field. Generic saves. No statics, no h
 - Every colonist is a permanent person: always a body and a position, a name and their own needs. Never spawned or despawned.
 - Needs are bulk arrays. A new need (hygiene, fitness...) is an extra column.
 - Cost control: a staggered rethink every few seconds, shared path and flow maps to common places, cheap but honest off-screen walking (real travel time, no teleports).
-- About 20 named story crew with traits come later, on top, without touching the core.
+- No separate story crew. Everyone is named and clickable (Prison Architect feel); stories come out of the machine through the why card.
 
 ## 7. Guards
 

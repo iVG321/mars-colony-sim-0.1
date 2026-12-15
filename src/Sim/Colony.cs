@@ -1,0 +1,560 @@
+using MarsColony.Data;
+using MarsColony.Laws;
+using MarsColony.Plan;
+using MarsColony.Solver;
+
+namespace MarsColony.Sim;
+
+public sealed class LedgerException(string message) : Exception(message);
+
+/// <summary>What a forecast watches, read from the state after a tick.</summary>
+public readonly record struct Probe(double MinO2Kpa, double MaxCo2Kpa, double MinCleanWaterKg, double MinFoodKg, double MinBatteryFrac, int Dead);
+
+/// <summary>
+/// Owns the colony's state as plain arrays (one owner per field) and runs the tick:
+/// inputs -> solve -> apply -> observe (ARCHITECTURE.md section 3). Nothing runs outside a phase.
+/// </summary>
+public sealed partial class Colony
+{
+    internal readonly Model M;
+    public ColonyPlan Plan { get; }
+
+    // ---- state (copied by Clone)
+    long _tick;
+    double _time;
+    double[] _level;       // per store, J or kg
+    double[] _condition;   // per building, 1 new -> 0 worn out
+    double[] _dust;        // per generator, output share left after dust
+    double[] _genAge;      // per generator, s running
+    int[] _lockQueue;      // per airlock, cycles waiting
+    double[] _lockProgress;
+    // colonists: permanent people, needs as bulk columns
+    readonly string[] _name;
+    int[] _home;           // site
+    double[] _x, _y;
+    bool[] _alive;
+    double[] _nO2, _nWater, _nFood, _nSleep;
+    int[] _siteAlive;
+    int _dead;
+    // ledgers
+    double _mass0, _massRounding, _eGen, _eUsed, _eLoss, _eCurtailed, _stored0, _energyRounding;
+    double[] _vented;
+
+    // ---- scratch (rebuilt each tick, not state)
+    readonly Problem _p = new();
+    readonly Result _r = new();
+    readonly BandSolver _solver = new();
+    readonly List<Order> _orders = new();
+    int _bumpVersion = -1;
+    readonly int[] _dBand;
+    readonly double[] _netLevel, _fillRate, _drainRate;
+    readonly double[] _dustStep;
+    readonly double[] _siteDO2, _siteDWater, _siteDFood, _siteDSleep;
+    double _solarW, _genW, _loadW;
+    int _spillVent => Array.IndexOf(M.VentLabels, "spill");
+    // crew numbers
+    readonly double _hypoxiaPa, _o2EmptyS, _waterEmptyS, _foodEmptyS, _sleepDrainS, _sleepFillS, _sleepFrom, _sleepTo;
+
+    public static Colony Create(GameData data, ScenarioDef scenario, int crewTarget = 0)
+        => new(new Model(data, scenario, crewTarget));
+
+    Colony(Model m)
+    {
+        M = m;
+        Plan = new ColonyPlan(m.Spine);
+        _level = new double[m.StoreCount];
+        _condition = Enumerable.Repeat(1.0, m.BuildingCount).ToArray();
+        _dust = Enumerable.Repeat(1.0, m.GBuilding.Length).ToArray();
+        _genAge = new double[m.GBuilding.Length];
+        _lockQueue = new int[m.ABuilding.Length];
+        _lockProgress = new double[m.ABuilding.Length];
+        _vented = new double[m.VentLabels.Length];
+        double gasR = m.Data.Law("gas_constant"), tempK = m.Data.Law("cabin_temp");
+
+        // air starts at the spine's targets; CO2 at none
+        for (int i = 0; i < m.StoreCount; i++)
+        {
+            if (!m.SAir[i]) continue;
+            int r = m.SRes[i];
+            if (m.Spine.StoreTargets.TryGetValue(m.ResId[r], out var t) && t.FillToKpa is { } kpa)
+                _level[i] = Gas.MassKg(kpa * 1000, m.SVolume[i], tempK, m.ResMolar[r], gasR);
+        }
+        foreach (var (store, kg) in m.StartStore) _level[store] = kg;
+
+        // colonists: fill homes in order, a name and a body each
+        int n = m.CrewCount;
+        var crew = m.Data.Crew;
+        _name = new string[n]; _home = new int[n]; _x = new double[n]; _y = new double[n]; _alive = new bool[n];
+        _nO2 = new double[n]; _nWater = new double[n]; _nFood = new double[n]; _nSleep = new double[n];
+        _siteAlive = new int[m.SiteId.Length];
+        int site = 0;
+        for (int i = 0; i < n; i++)
+        {
+            while (site < m.SiteId.Length && (m.SiteHome[site] < 0 || _siteAlive[site] >= m.SiteBeds[site])) site++;
+            if (site >= m.SiteId.Length) throw new DataException($"no home with a free bed for colonist {i + 1} of {n}");
+            int f = i % crew.FirstNames.Length, l = (i / crew.FirstNames.Length + i * 7) % crew.LastNames.Length;
+            _name[i] = $"{crew.FirstNames[f]} {crew.LastNames[l]}";
+            _home[i] = site; _siteAlive[site]++;
+            _x[i] = m.SiteX[site] + 2.0 * (_siteAlive[site] - 1); _y[i] = m.SiteY[site];
+            _alive[i] = true; _nO2[i] = _nWater[i] = _nFood[i] = _nSleep[i] = 1.0;
+        }
+        _hypoxiaPa = crew.Need("hypoxia_kpa") * 1000; _o2EmptyS = crew.Need("o2_empty_s");
+        _waterEmptyS = crew.Need("water_empty_s"); _foodEmptyS = crew.Need("food_empty_s");
+        _sleepDrainS = crew.Need("sleep_drain_s"); _sleepFillS = crew.Need("sleep_fill_s");
+        _sleepFrom = crew.Need("sleep_from_h"); _sleepTo = crew.Need("sleep_to_h");
+
+        _dBand = new int[m.DemandCount];
+        _netLevel = new double[m.NetCount]; _fillRate = new double[m.NetCount]; _drainRate = new double[m.NetCount];
+        _dustStep = m.GDustPerSol.Select(d => Math.Pow(1 - d, m.Dt / m.SolS)).ToArray();
+        int S = m.SiteId.Length;
+        _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S]; _siteDSleep = new double[S];
+
+        _mass0 = MassInStores();
+        _stored0 = EnergyInStores();
+        _p.Size(m.NetCount, m.DemandCount, m.ConvCount, m.Bands);
+    }
+
+    Colony(Colony o)
+    {
+        M = o.M;
+        Plan = o.Plan.Clone();
+        _tick = o._tick; _time = o._time;
+        _level = (double[])o._level.Clone(); _condition = (double[])o._condition.Clone();
+        _dust = (double[])o._dust.Clone(); _genAge = (double[])o._genAge.Clone();
+        _lockQueue = (int[])o._lockQueue.Clone(); _lockProgress = (double[])o._lockProgress.Clone();
+        _name = o._name; _home = (int[])o._home.Clone(); _x = (double[])o._x.Clone(); _y = (double[])o._y.Clone();
+        _alive = (bool[])o._alive.Clone();
+        _nO2 = (double[])o._nO2.Clone(); _nWater = (double[])o._nWater.Clone(); _nFood = (double[])o._nFood.Clone(); _nSleep = (double[])o._nSleep.Clone();
+        _siteAlive = (int[])o._siteAlive.Clone(); _dead = o._dead;
+        _mass0 = o._mass0; _massRounding = o._massRounding; _eGen = o._eGen; _eUsed = o._eUsed; _eLoss = o._eLoss;
+        _eCurtailed = o._eCurtailed; _stored0 = o._stored0; _energyRounding = o._energyRounding;
+        _vented = (double[])o._vented.Clone();
+        _hypoxiaPa = o._hypoxiaPa; _o2EmptyS = o._o2EmptyS; _waterEmptyS = o._waterEmptyS; _foodEmptyS = o._foodEmptyS;
+        _sleepDrainS = o._sleepDrainS; _sleepFillS = o._sleepFillS; _sleepFrom = o._sleepFrom; _sleepTo = o._sleepTo;
+        _dBand = new int[M.DemandCount];
+        _netLevel = new double[M.NetCount]; _fillRate = new double[M.NetCount]; _drainRate = new double[M.NetCount];
+        _dustStep = o._dustStep;
+        int S = M.SiteId.Length;
+        _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S]; _siteDSleep = new double[S];
+        _p.Size(M.NetCount, M.DemandCount, M.ConvCount, M.Bands);
+    }
+
+    /// <summary>A full copy of the state sharing the immutable model: what the forecast runs ahead on.</summary>
+    public Colony Clone() => new(this);
+
+    public long Tick => _tick;
+    public double TimeS => _time;
+    public double TickS => M.Dt;
+    public double SolS => M.SolS;
+    public int CrewCount => _alive.Length;
+    public int Dead => _dead;
+    public int BuildingCount => M.BuildingCount;
+
+    public void Step()
+    {
+        Inputs();
+        _solver.Solve(_p, _r);
+        Apply();
+        Observe();
+    }
+
+    // =============================================================================================
+    // inputs: orders, bands, generation, stores, wants
+    // =============================================================================================
+
+    void Inputs()
+    {
+        var m = M;
+        double dt = m.Dt;
+
+        _orders.Clear();
+        Plan.TakePending(_orders);
+        foreach (var o in _orders)
+            if (o is EvaOrder eva)
+                for (int a = 0; a < m.ABuilding.Length; a++)
+                    if (m.BId[m.ABuilding[a]] == eva.AirlockId) _lockQueue[a] += 2;
+
+        if (Plan.BumpVersion != _bumpVersion)
+        {
+            _bumpVersion = Plan.BumpVersion;
+            int top = m.Bands - 1;
+            for (int d = 0; d < m.DemandCount; d++)
+            {
+                int b = m.DBandBase[d];
+                // life support is locked on top: nothing bumps into it or out of it
+                _dBand[d] = b == 0 ? 0 : Math.Clamp(b + Plan.BumpOf(m.BId[m.DOwner[d]]), 1, top);
+            }
+        }
+
+        // levels per net
+        Array.Clear(_netLevel);
+        for (int i = 0; i < m.StoreCount; i++) _netLevel[m.SNet[i]] += _level[i];
+
+        // nets for the solver
+        int B = m.Bands;
+        for (int n = 0; n < m.NetCount; n++)
+        {
+            _p.Free[n] = 0;
+            _p.StoreLevel[n] = _netLevel[n];
+            bool energy = m.ResKind[m.NetRes[n]] == ResourceKind.Energy;
+            _p.StoreCap[n] = m.NetFinite[n] ? m.NetCap[n] : 0;
+            _p.EffIn[n] = m.NetEffIn[n]; _p.EffOut[n] = m.NetEffOut[n];
+            _p.StoreOut[n] = energy ? 0 : double.PositiveInfinity;
+            _p.StoreIn[n] = 0;
+            for (int b = 0; b < B; b++) _p.Floor[n * B + b] = energy ? m.Spine.ReserveFloor[b] : 0;
+        }
+        for (int i = 0; i < m.StoreCount; i++)
+        {
+            if (m.ResKind[m.SRes[i]] != ResourceKind.Energy) continue;
+            int n = m.SNet[i];
+            _p.StoreOut[n] += m.SDischargeW[i] * dt;
+            _p.StoreIn[n] += m.SChargeW[i] * dt;
+        }
+
+        // generation
+        double sols = _time / m.SolS;
+        double hour = LocalHour;
+        var d0 = m.Data;
+        double ls = Solar.Ls(sols, d0.Law("start_ls"), d0.Law("sols_per_year"), d0.Law("eccentricity"), d0.Law("ls_perihelion"));
+        double au = Solar.DistanceAu(ls, d0.Law("semi_major_axis"), d0.Law("eccentricity"), d0.Law("ls_perihelion"));
+        double cosZ = Solar.CosZenith(d0.Law("latitude"), ls, d0.Law("obliquity"), hour);
+        _solarW = Solar.Horizontal(cosZ, au, d0.Law("solar_constant"), d0.Law("clear_tau"), d0.Law("diffuse_share"), d0.Law("flux_normalisation"));
+        _genW = 0;
+        for (int g = 0; g < m.GBuilding.Length; g++)
+        {
+            int b = m.GBuilding[g];
+            if (WornOut(b)) continue;
+            double w = m.GLaw[g] == 0
+                ? _solarW * m.GArea[g] * m.GEff[g] * _dust[g]
+                : Fission.ElectricW(m.GRatedW[g], m.GFadePerYear[g], _genAge[g] / m.YearS, m.GLifeYears[g], _genAge[g], m.GRampS[g]);
+            _p.Free[m.GNet[g]] += w * dt;
+            _genW += w;
+        }
+
+        // converter wants, from store targets (old keep lines) and room
+        Array.Clear(_fillRate); Array.Clear(_drainRate);
+        for (int c = 0; c < m.ConvCount; c++)
+        {
+            if (WornOut(m.CBuilding[c])) continue;
+            for (int k = 0; k < m.COutCount[c]; k++)
+            {
+                int o = m.COutStart[c] + k, n = m.COutNet[o];
+                if (n >= 0) _fillRate[n] += m.COutRate[o];
+            }
+            for (int k = 0; k < m.CInCount[c]; k++)
+            {
+                int i = m.CInStart[c] + k, n = m.CInNet[i];
+                if (!double.IsNaN(m.NetDrainKg[n])) _drainRate[n] += m.CInRate[i];
+            }
+        }
+        for (int c = 0; c < m.ConvCount; c++)
+        {
+            double want = WornOut(m.CBuilding[c]) ? 0 : 1;
+            bool finiteOut = false;
+            for (int k = 0; k < m.COutCount[c] && want > 0; k++)
+            {
+                int o = m.COutStart[c] + k, n = m.COutNet[o];
+                if (n < 0) continue;
+                double room = double.PositiveInfinity;
+                if (!double.IsNaN(m.NetFillKg[n])) room = m.NetFillKg[n] - _netLevel[n];
+                if (m.NetFinite[n]) { room = Math.Min(room, m.NetCap[n] - _netLevel[n]); finiteOut = true; }
+                if (!double.IsPositiveInfinity(room)) want = Math.Min(want, Math.Max(0, room) / (_fillRate[n] * dt));
+            }
+            for (int k = 0; k < m.CInCount[c] && want > 0; k++)
+            {
+                int i = m.CInStart[c] + k, n = m.CInNet[i];
+                if (double.IsNaN(m.NetDrainKg[n])) continue;
+                want = Math.Min(want, Math.Max(0, _netLevel[n] - m.NetDrainKg[n]) / (_drainRate[n] * dt));
+            }
+            want = Math.Clamp(want, 0, 1);
+            double min = m.CMinLoad[c];
+            if (want > 0 && want < min)
+            {
+                // under min_load it runs at min_load or not at all; a full store says not at all
+                bool fits = true;
+                if (finiteOut)
+                    for (int k = 0; k < m.COutCount[c]; k++)
+                    {
+                        int o = m.COutStart[c] + k, n = m.COutNet[o];
+                        if (n >= 0 && m.NetFinite[n] && min * m.COutRate[o] * dt > m.NetCap[n] - _netLevel[n]) fits = false;
+                    }
+                want = fits ? min : 0;
+            }
+            _p.ConvWant[c] = want;
+        }
+
+        // demands
+        for (int d = 0; d < m.DemandCount; d++)
+        {
+            _p.DNet[d] = m.DNet[d]; _p.DBand[d] = _dBand[d]; _p.DConv[d] = m.DConv[d]; _p.DOwner[d] = m.DOwner[d];
+            int idx = m.DIndex[d];
+            switch (m.DKind[d])
+            {
+                case 0: // converter input at full run
+                    _p.DFull[d] = m.CInRate[idx] * dt;
+                    _p.DMin[d] = m.CMinLoad[m.DConv[d]];
+                    break;
+                case 1: // place power
+                    _p.DFull[d] = WornOut(m.PBuilding[idx]) ? 0 : m.PPowerW[idx] * dt;
+                    _p.DMin[d] = 0;
+                    break;
+                case 2: // crew of a site
+                {
+                    int n = _siteAlive[idx];
+                    double rate = d == m.CrewDemandO2[idx] ? m.CrewO2 : d == m.CrewDemandWater[idx] ? m.CrewWater : m.CrewFood;
+                    _p.DFull[d] = n * rate * dt;
+                    _p.DMin[d] = 0;
+                    break;
+                }
+                case 3: // airlock pump, while a cycle waits
+                    _p.DFull[d] = _lockQueue[idx] > 0 && !WornOut(m.ABuilding[idx]) ? m.APumpW[idx] * dt : 0;
+                    _p.DMin[d] = 0;
+                    break;
+            }
+        }
+    }
+
+    // =============================================================================================
+    // apply: move what the solver granted, run converters, bodies, leaks, the airlock, wear
+    // =============================================================================================
+
+    void Apply()
+    {
+        var m = M;
+        double dt = m.Dt;
+
+        // stores: per net, what came out of the store and what went in
+        _loadW = 0;
+        for (int n = 0; n < m.NetCount; n++)
+        {
+            double fromStore = _r.FromStore[n], toStore = _r.ToStore[n];
+            bool energy = m.ResKind[m.NetRes[n]] == ResourceKind.Energy;
+            if (fromStore > 0) TakeFromNet(n, fromStore / _p.EffOut[n]);
+            if (toStore > 0) PutInNetByRoom(n, toStore * _p.EffIn[n]);
+            if (energy)
+            {
+                double used = _r.FromFree[n] + fromStore;
+                _eGen += _r.FromFree[n] + toStore;
+                _eUsed += used;
+                _eLoss += toStore * (1 - _p.EffIn[n]) + fromStore * (1 / _p.EffOut[n] - 1);
+                _eCurtailed += _r.Curtailed[n];
+                _loadW += used / dt;
+            }
+        }
+
+        // converters: outputs at their run
+        for (int c = 0; c < m.ConvCount; c++)
+        {
+            double run = _r.ConvRun[c];
+            if (run <= 0) continue;
+            for (int k = 0; k < m.COutCount[c]; k++)
+            {
+                int o = m.COutStart[c] + k;
+                double amt = run * m.COutRate[o] * dt;
+                int n = m.COutNet[o];
+                if (n < 0) _vented[m.COutVent[o]] += amt;
+                else PutInNet(n, amt);
+            }
+        }
+
+        // bodies: what each site's crew got, and what leaves them
+        int S = m.SiteId.Length;
+        double hour = LocalHour;
+        bool night = _sleepFrom > _sleepTo ? hour >= _sleepFrom || hour < _sleepTo : hour >= _sleepFrom && hour < _sleepTo;
+        double gasR = m.Data.Law("gas_constant"), tempK = m.Data.Law("cabin_temp");
+        for (int s = 0; s < S; s++)
+        {
+            int alive = _siteAlive[s];
+            if (alive == 0 || m.CrewDemandO2[s] < 0) continue;
+            double gO2 = Share(m.CrewDemandO2[s]), gW = Share(m.CrewDemandWater[s]), gF = Share(m.CrewDemandFood[s]);
+            double co2 = alive * dt * (gO2 * m.CrewO2 + gF * m.CrewCo2FromFood);
+            double dirty = alive * dt * (gW * m.CrewWater + gF * m.CrewMetabolicWater);
+            double solids = alive * dt * gF * m.CrewSolids;
+            PutInNet(m.SiteNet[s, m.ResCo2], co2);
+            PutInNet(m.SiteNet[s, m.ResWaterDirty], dirty);
+            PutInNet(m.SiteNet[s, m.ResWaste], solids);
+
+            int airNet = m.SiteNet[s, m.ResO2];
+            double ppO2 = Gas.PressurePa(NetLevelNow(airNet), m.NetVolume[airNet], tempK, m.ResMolar[m.ResO2], gasR);
+            _siteDO2[s] = (ppO2 >= _hypoxiaPa ? 1 : -1) * dt / _o2EmptyS;
+            _siteDWater[s] = (gW >= 1 - 1e-9 ? 1 : gW - 1) * dt / _waterEmptyS;
+            _siteDFood[s] = (gF >= 1 - 1e-9 ? 1 : gF - 1) * dt / _foodEmptyS;
+            if (night)
+            {
+                double bed = Math.Min(1, m.SiteBeds[s] / alive) * PlacePowerShare(s);
+                _siteDSleep[s] = dt * (bed / _sleepFillS - (1 - bed) / _sleepDrainS);
+            }
+            else _siteDSleep[s] = -dt / _sleepDrainS;
+        }
+        for (int i = 0; i < _alive.Length; i++)
+        {
+            if (!_alive[i]) continue;
+            int s = _home[i];
+            _nO2[i] = Math.Clamp(_nO2[i] + _siteDO2[s], 0, 1);
+            _nWater[i] = Math.Clamp(_nWater[i] + _siteDWater[s], 0, 1);
+            _nFood[i] = Math.Clamp(_nFood[i] + _siteDFood[s], 0, 1);
+            _nSleep[i] = Math.Clamp(_nSleep[i] + _siteDSleep[s], 0, 1);
+            if (_nO2[i] <= 0 || _nWater[i] <= 0 || _nFood[i] <= 0)
+            {
+                _alive[i] = false; _dead++; _siteAlive[s]--; // the body stays where it fell
+            }
+        }
+
+        // leaks: each air volume loses its share of its own air
+        int leakVent = Array.IndexOf(m.VentLabels, "leak");
+        for (int i = 0; i < m.StoreCount; i++)
+        {
+            if (!m.SAir[i] || m.SLeakPerS[i] <= 0) continue;
+            double lost = _level[i] * m.SLeakPerS[i] * dt;
+            _level[i] -= lost; _vented[leakVent] += lost;
+        }
+
+        // airlock (special, fenced): the pump runs on what it was granted; a finished cycle loses the vestibule's gas
+        int lockVent = Array.IndexOf(m.VentLabels, "airlock");
+        for (int a = 0; a < m.ABuilding.Length; a++)
+        {
+            if (_lockQueue[a] <= 0) continue;
+            _lockProgress[a] += Share(m.AirlockDemand[a]) * dt;
+            if (_lockProgress[a] < m.ACycleS[a]) continue;
+            _lockProgress[a] = 0; _lockQueue[a]--;
+            int s = m.ASite[a];
+            double pTotal = 0;
+            foreach (int r in new[] { m.ResO2, m.ResN2, m.ResCo2 })
+            {
+                int n = m.SiteNet[s, r];
+                pTotal += Gas.PressurePa(NetLevelNow(n), m.NetVolume[n], tempK, m.ResMolar[r], gasR);
+            }
+            if (pTotal <= 0) continue;
+            foreach (int r in new[] { m.ResO2, m.ResN2, m.ResCo2 })
+            {
+                int n = m.SiteNet[s, r];
+                double share = m.AVestibuleM3[a] / m.NetVolume[n] * Math.Min(1, m.APumpDownPa[a] / pTotal);
+                double lost = NetLevelNow(n) * share;
+                TakeFromNet(n, lost);
+                _vented[lockVent] += lost;
+            }
+        }
+
+        // wear (calendar), dust, reactor age
+        for (int b = 0; b < m.BuildingCount; b++)
+            if (m.BLifeS[b] > 0) _condition[b] = Math.Max(0, _condition[b] - dt / m.BLifeS[b]);
+        for (int g = 0; g < m.GBuilding.Length; g++) { _dust[g] *= _dustStep[g]; _genAge[g] += dt; }
+
+        _time += dt;
+        _tick++;
+    }
+
+    // =============================================================================================
+    // observe: ledgers balance, no negative stock
+    // =============================================================================================
+
+    void Observe()
+    {
+        var m = M;
+        for (int i = 0; i < m.StoreCount; i++)
+        {
+            double v = _level[i];
+            if (v >= 0) continue;
+            double scale = Math.Max(1, double.IsInfinity(m.SCap[i]) ? Math.Abs(_netLevel[m.SNet[i]]) : m.SCap[i]);
+            if (v < -1e-9 * scale)
+                throw new LedgerException($"negative stock: {m.BId[m.SBuilding[i]]} {m.ResId[m.SRes[i]]} = {v} at tick {_tick}");
+            // float rounding only: book it so the ledger stays exact
+            if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) _energyRounding -= v; else _massRounding -= v;
+            _level[i] = 0;
+        }
+        double massErr = MassInStores() + _vented.Sum() - _mass0 - _massRounding;
+        if (Math.Abs(massErr) > 1e-9 * Math.Max(1, _mass0))
+            throw new LedgerException($"mass ledger off by {massErr} kg at tick {_tick}");
+        double energyErr = EnergyError();
+        if (Math.Abs(energyErr) > 1e-9 * Math.Max(1, Math.Max(_eGen, _stored0)))
+            throw new LedgerException($"energy ledger off by {energyErr} J at tick {_tick}");
+    }
+
+    // =============================================================================================
+    // helpers
+    // =============================================================================================
+
+    public double LocalHour
+    {
+        get
+        {
+            double h = M.Data.Law("start_hour") + _time / M.SolS * 24.0;
+            return h % 24.0;
+        }
+    }
+
+    bool WornOut(int b) => M.BLifeS[b] > 0 && _condition[b] <= 0;
+
+    double Share(int d) => _p.DFull[d] > 0 ? _r.Grant[d] / _p.DFull[d] : 1;
+
+    double PlacePowerShare(int site) => M.SitePlaceDemand[site] >= 0 ? Share(M.SitePlaceDemand[site]) : 0;
+
+    double NetLevelNow(int n)
+    {
+        double sum = 0;
+        for (int k = M.NetStoreStart[n]; k < M.NetStoreStart[n + 1]; k++) sum += _level[M.NetStoreList[k]];
+        return sum;
+    }
+
+    /// <summary>Takes an amount from a net's stores, in proportion to what each holds.</summary>
+    void TakeFromNet(int n, double amount)
+    {
+        int s0 = M.NetStoreStart[n], s1 = M.NetStoreStart[n + 1];
+        double total = 0;
+        for (int k = s0; k < s1; k++) total += _level[M.NetStoreList[k]];
+        if (total <= 0) { if (amount > 1e-12) throw new LedgerException($"took {amount} from empty net {M.ResId[M.NetRes[n]]}"); return; }
+        double f = amount / total;
+        for (int k = s0; k < s1; k++) { int i = M.NetStoreList[k]; _level[i] -= f >= 1 ? _level[i] : _level[i] * f; }
+    }
+
+    /// <summary>Puts an amount into a net: air by volume, finite stores by room; what does not fit spills outside.</summary>
+    void PutInNet(int n, double amount)
+    {
+        if (amount <= 0) return;
+        int s0 = M.NetStoreStart[n], s1 = M.NetStoreStart[n + 1];
+        if (s0 == s1) { _vented[_spillVent] += amount; return; }
+        if (M.SAir[M.NetStoreList[s0]])
+        {
+            double vol = M.NetVolume[n];
+            for (int k = s0; k < s1; k++) { int i = M.NetStoreList[k]; _level[i] += amount * M.SVolume[i] / vol; }
+            return;
+        }
+        PutInNetByRoom(n, amount);
+    }
+
+    void PutInNetByRoom(int n, double amount)
+    {
+        int s0 = M.NetStoreStart[n], s1 = M.NetStoreStart[n + 1];
+        double room = 0;
+        for (int k = s0; k < s1; k++) { int i = M.NetStoreList[k]; room += Math.Max(0, M.SCap[i] - _level[i]); }
+        double put = Math.Min(amount, room);
+        if (room > 0)
+            for (int k = s0; k < s1; k++) { int i = M.NetStoreList[k]; _level[i] += put * Math.Max(0, M.SCap[i] - _level[i]) / room; }
+        double spill = amount - put;
+        if (spill > 0)
+        {
+            if (M.ResKind[M.NetRes[n]] == ResourceKind.Energy)
+            {
+                if (spill > 1e-9 * Math.Max(1, M.NetCap[n])) throw new LedgerException("energy spilled from a full battery: the solver should have curtailed it");
+                _energyRounding -= spill; // rounding only
+            }
+            else _vented[_spillVent] += spill;
+        }
+    }
+
+    double MassInStores()
+    {
+        double sum = 0;
+        for (int i = 0; i < M.StoreCount; i++) if (M.ResKind[M.SRes[i]] != ResourceKind.Energy) sum += _level[i];
+        return sum;
+    }
+
+    double EnergyInStores()
+    {
+        double sum = 0;
+        for (int i = 0; i < M.StoreCount; i++) if (M.ResKind[M.SRes[i]] == ResourceKind.Energy) sum += _level[i];
+        return sum;
+    }
+
+    double EnergyError() => _eGen - _eUsed - _eLoss - (EnergyInStores() - _stored0) + _energyRounding;
+}

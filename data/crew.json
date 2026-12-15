@@ -1,0 +1,22 @@
+{
+  "_about": "One colonist's body as numbers. Every colonist is a permanent person (ARCHITECTURE.md section 6); their needs live in bulk arrays, one column per need. The body is a pass-through: every kg in leaves as a kg out, so the mass ledger balances. Rates per Earth day.",
+
+  "o2_kg_d":           { "value": 0.84, "unit": "kg/day", "status": "sourced", "source": "NASA NTRS 20190027563, Astronaut Mass Balance" },
+  "water_kg_d":        { "value": 3.25, "unit": "kg/day", "status": "derived", "source": "old constants crew.water_from_tank: ISS-lean 4.35 kg minus 0.7 in food and 0.4 metabolic (Spec 7.2)" },
+  "food_kg_d":         { "value": 0.62, "unit": "kg/day", "status": "sourced", "source": "Physics Bible 2 (NASA Astronaut Mass Balance)" },
+  "co2_kg_d":          { "value": 1.0, "unit": "kg/day", "status": "sourced", "source": "NASA NTRS 20190027563, Astronaut Mass Balance" },
+  "metabolic_water_kg_d": { "value": 0.35, "unit": "kg/day", "status": "placeholder", "note": "Water made by burning food, leaves in urine, sweat and breath. Old Spec 7.2 used 0.4; 0.35 keeps the food split below non-negative. The food's carbon leaves as the CO2 above the O2's mass" },
+  "_split": "Outputs, exactly balanced: co2 = o2_in + (co2 - o2) from food; dirty water = water_in + metabolic water from food; solid waste = the rest of the food (derived at load, must not be negative)",
+
+  "hypoxia_kpa":       { "value": 13.0, "unit": "kPa", "status": "placeholder", "note": "Below this O2 partial pressure the O2 need drains. About the inspired O2 at 3,500 m on Earth. Not sourced" },
+  "o2_empty_s":        { "value": 600, "unit": "s", "status": "placeholder", "note": "From full to dead with no breathable O2" },
+  "water_empty_s":     { "value": 259200, "unit": "s", "status": "placeholder", "note": "About 3 days without water" },
+  "food_empty_s":      { "value": 2592000, "unit": "s", "status": "placeholder", "note": "About 30 days without food" },
+  "sleep_drain_s":     { "value": 86400, "unit": "s", "status": "placeholder", "note": "From rested to exhausted awake" },
+  "sleep_fill_s":      { "value": 28800, "unit": "s", "status": "placeholder", "note": "From exhausted to rested in a powered bed" },
+  "sleep_from_h":      { "value": 22, "unit": "local h", "status": "lever" },
+  "sleep_to_h":        { "value": 6, "unit": "local h", "status": "lever" },
+
+  "first_names": ["Ada", "Bram", "Chen", "Dara", "Emeka", "Freya", "Goran", "Hana", "Ines", "Jonas", "Kira", "Luca", "Mira", "Nils", "Oona", "Pavel", "Quinn", "Rosa", "Sami", "Tove"],
+  "last_names": ["Abara", "Berg", "Costa", "Dimov", "Ekwueme", "Falk", "Gupta", "Holm", "Ito", "Jensen", "Kovac", "Laine", "Moreau", "Novak", "Okafor", "Petrov", "Quist", "Rahman", "Silva", "Tanaka"]
+}

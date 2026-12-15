@@ -1,0 +1,68 @@
+{
+  "solar_tile": {
+    "header": {
+      "name": "Solar tile",
+      "footprint": [2, 5],
+      "clearance": 0,
+      "ports": ["power"],
+      "build_cost": { "crates": 1, "crew_hours": 2 },
+      "unlock": "start",
+      "model": "solar_tile",
+      "source": "old devices.json solar_tile: 10 m2 per tile, 20% cells (Spec 5.2, placeholders); dust from old constants panel_dust.loss_rate (lander and rover dust histories, about 0.2% a sol)"
+    },
+    "parts": [
+      { "part": "generator", "law": "solar", "area_m2": 10, "cell_efficiency": 0.2, "dust_loss_per_sol": 0.002 },
+      { "part": "wear", "life_sols": 6000 }
+    ]
+  },
+
+  "kilopower": {
+    "header": {
+      "name": "Kilopower reactor",
+      "footprint": [8, 8],
+      "clearance": 30,
+      "ports": ["power"],
+      "build_cost": { "crates": 4, "crew_hours": 12 },
+      "unlock": "start",
+      "model": "kilopower",
+      "source": "Kilopower-class fission unit. Rated 6.7 kWe = 1.2 x the 4-crew base's life support peak (5.57 kW: scrubber 1.0, recycler 0.743, O2 generator 2.0, cabin systems 0.72, airlock 0.1 + pump 1.0); placeholder sizing rule from the M1 brief. Fade, ramp and life from old devices.json kilopower (fade placeholder, 6 h ramp placeholder, 10-year life NTRS 20220004670)"
+    },
+    "parts": [
+      { "part": "generator", "law": "fission", "rated_kw": 6.7, "fade_per_year": 0.03, "ramp_h": 6, "life_years": 10 },
+      { "part": "wear", "life_sols": 3557 }
+    ]
+  },
+
+  "battery_bank": {
+    "header": {
+      "name": "Battery bank",
+      "footprint": [3, 2],
+      "clearance": 30,
+      "ports": ["power"],
+      "build_cost": { "crates": 1, "crew_hours": 3 },
+      "unlock": "start",
+      "model": "battery_bank",
+      "source": "old devices.json battery_bank: 50 kWh usable, 10 kW in and out, 90% round trip, split as sqrt on charge and on discharge (placeholders)"
+    },
+    "parts": [
+      { "part": "store", "resource": "power", "capacity_kwh": 50, "charge_kw": 10, "discharge_kw": 10, "round_trip": 0.9 },
+      { "part": "wear", "life_sols": 3000 }
+    ]
+  },
+
+  "power_cable": {
+    "header": {
+      "name": "Power cable",
+      "footprint": [1, 1],
+      "clearance": 0,
+      "ports": ["power"],
+      "build_cost": { "crates": 0, "crew_hours": 1 },
+      "unlock": "start",
+      "model": "cable",
+      "source": "Joins two sites' power nets. Capacity is a placeholder and is not yet a cut reason (M1)"
+    },
+    "parts": [
+      { "part": "conduit", "resource": "power", "capacity_kw": 100 }
+    ]
+  }
+}

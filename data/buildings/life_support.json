@@ -1,0 +1,56 @@
+{
+  "base_t1": {
+    "header": {
+      "name": "T1 base",
+      "footprint": [11, 5],
+      "clearance": 0,
+      "ports": ["power", "air", "water"],
+      "build_cost": { "crates": 10, "crew_hours": 40 },
+      "unlock": "start",
+      "model": "habitat_h1",
+      "source": "Volume and leak from old devices.json habitat_h1 (180 m3; ISS-derived 0.1% a sol). Scrubber rack = ISS CDRA (1000 W, 4.7 kg CO2 a day, NTRS 20150016500). Recycler = ISS WRS stage (743 W running, 3.4 kg/h, 93.5% back; Carter ICES 2009-01-2352, Space.com 2023). O2 generator = old oxygen_generator efficiency 0.7, sized at 6.8 kg/day (twice the 4-crew draw). Cabin systems = old habitat_systems 4 W/m3. Buffer valve 1 kg/h from old buffer_valve. Stores: old scenario stores (water tank 1000 kg placeholder, dirty tank about 10 sols plus bags, buffer gas 120 kg)"
+    },
+    "parts": [
+      { "part": "air_volume", "volume_m3": 180, "leak_per_sol": 0.001 },
+      { "part": "place", "serves": "sleep", "seats": 4, "power_kw": 0.5, "band": "homes" },
+
+      { "part": "converter", "name": "CO2 scrubber rack", "law": "fixed",
+        "in": { "power_kw": 1.0, "co2_kg_d": 4.7 }, "out": { "vent_co2_kg_d": 4.7 } },
+      { "part": "converter", "name": "Water recycler", "law": "fixed",
+        "in": { "power_kw": 0.743, "water_dirty_kg_h": 3.4 }, "out": { "water_clean_kg_h": 3.179, "vent_brine_kg_h": 0.221 } },
+      { "part": "converter", "name": "O2 generator", "law": "electrolysis", "o2_kg_d": 6.8, "efficiency": 0.7 },
+      { "part": "converter", "name": "Buffer valve", "law": "fixed",
+        "in": { "n2_bottled_kg_h": 1.0 }, "out": { "n2_kg_h": 1.0 } },
+      { "part": "converter", "name": "Cabin systems", "law": "fixed", "min_load": 1,
+        "in": { "power_kw": 0.72 }, "out": {} },
+
+      { "part": "store", "resource": "water_clean", "capacity_kg": 1000 },
+      { "part": "store", "resource": "water_dirty", "capacity_kg": 400 },
+      { "part": "store", "resource": "food", "capacity_kg": 500 },
+      { "part": "store", "resource": "n2_bottled", "capacity_kg": 120 },
+      { "part": "store", "resource": "waste", "capacity_kg": 500 },
+
+      { "part": "wear", "life_sols": 3000 }
+    ]
+  },
+
+  "airlock": {
+    "header": {
+      "name": "Simple airlock",
+      "footprint": [4, 3],
+      "clearance": 0,
+      "ports": ["power", "air"],
+      "build_cost": { "crates": 2, "crew_hours": 8 },
+      "unlock": "start",
+      "model": "airlock",
+      "source": "old devices.json airlock: 12 m3 room, sealed (leak 0), 100 W standing load; suitport cycle 5 min, 0.15 m3 vestibule pumped to 10 kPa, 1 kW pump (all placeholders)"
+    },
+    "parts": [
+      { "part": "air_volume", "volume_m3": 12, "leak_per_sol": 0.0 },
+      { "part": "converter", "name": "Lock electronics", "law": "fixed", "min_load": 1,
+        "in": { "power_kw": 0.1 }, "out": {} },
+      { "part": "wear", "life_sols": 3000 }
+    ],
+    "special": { "kind": "airlock", "pump_kw": 1.0, "cycle_min": 5, "vestibule_m3": 0.15, "pump_down_kpa": 10 }
+  }
+}

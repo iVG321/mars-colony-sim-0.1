@@ -3,25 +3,43 @@
 
   "bands": ["life_support", "homes", "food", "industry", "research"],
 
-  "bump": { "bands": 1, "note": "The player may move one building up or down this many bands" },
+  "bump": { "bands": 1, "note": "The player may move one building up or down this many bands. Nothing is bumped into or out of life_support (it is locked on top)" },
 
   "battery": {
-    "note": "One store with a reserve floor per band: a band may draw the battery down to its floor and no further. Emergency packs are not part of it.",
+    "note": "One store with a reserve floor per band: a band may draw the battery down to its floor and no further. Emergency packs are not part of it. Floors are shares of the net's battery capacity.",
     "reserve_floor": { "life_support": 0.0, "homes": 0.0, "food": 0.0, "industry": 0.0, "research": 0.0 },
     "status": "unset"
   },
 
   "min_load_default": { "value": 0.0, "note": "0 throttles fully, 0.4 runs 40-100% or off, 1 all or nothing. A converter's own min_load in its PARTS overrides this" },
 
+  "family_band": {
+    "note": "Each building file is a family; its parts sit in this band unless a part names its own",
+    "power": "life_support",
+    "life_support": "life_support",
+    "homes": "homes",
+    "food": "food",
+    "industry": "industry",
+    "research": "research"
+  },
+
   "band_of": {
     "note": "Bands for things that are not a building's own part",
+    "breathing": "life_support",
+    "drinking": "life_support",
+    "eating": "life_support",
+    "airlock": "life_support",
     "rover_charging": "life_support",
     "spares": "industry",
     "construction": "industry"
   },
 
   "store_targets": {
-    "note": "Old keep lines become plain store targets the solver fills by priority: resource -> { band, target }",
-    "status": "unset"
+    "note": "Old keep lines become plain store targets. fill_to: converters that make this resource run until the net holds this much. drain_to: converters that take it run while the net holds more. Gas targets are partial pressures in the net's air (kPa); others are a share of the net's store capacity (frac) or kg.",
+    "o2":          { "fill_to_kpa": 19.2, "source": "56.5 kPa cabin at 34% O2 (old reality check 2, 2026-11-30)" },
+    "n2":          { "fill_to_kpa": 37.3, "note": "The rest of the 56.5 kPa cabin" },
+    "co2":         { "drain_to_kpa": 0.4, "source": "NASA-STD-3001: 3 mmHg one-hour average" },
+    "water_dirty": { "drain_to_kg": 0.0 },
+    "water_clean": { "fill_to_frac": 1.0 }
   }
 }

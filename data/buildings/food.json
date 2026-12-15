@@ -1,0 +1,18 @@
+{
+  "dummy_grow": {
+    "header": {
+      "name": "Grow room (dummy)",
+      "footprint": [5, 4],
+      "clearance": 0,
+      "ports": ["power"],
+      "build_cost": { "crates": 3, "crew_hours": 10 },
+      "unlock": "dummy",
+      "model": "grow_module",
+      "source": "Scale stand-in. 2 kW of lamps, placeholder; throttles fully"
+    },
+    "parts": [
+      { "part": "converter", "name": "Grow lamps", "law": "fixed", "in": { "power_kw": 2.0 }, "out": {} },
+      { "part": "wear", "life_sols": 3000 }
+    ]
+  }
+}
