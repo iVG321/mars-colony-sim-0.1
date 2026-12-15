@@ -11,7 +11,11 @@ public sealed record CutSnap(
 public sealed record BuildingSnap(
     string Id, string Kind, string Name, string Site, string Band, int Bump,
     /// <summary>Least run share of its converters (1 = all running fully), or 1 with none.</summary>
-    double Run, double Condition, bool WornOut, double PowerW);
+    double Run, double Condition, bool WornOut, double PowerW,
+    IReadOnlyList<PartRunSnap> Parts);
+
+/// <summary>One converter of a building: how hard it ran (share of rated) and how hard it wanted to.</summary>
+public sealed record PartRunSnap(string Name, double Run, double Want);
 
 public sealed record StoreSnap(string Resource, string Name, double Level, double Capacity);
 

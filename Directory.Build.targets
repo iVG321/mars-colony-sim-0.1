@@ -11,7 +11,7 @@
     <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Forecast'">Data;Sim;Snapshot</AllowedLayers>
     <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Advice'">Data;Snapshot</AllowedLayers>
     <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Host'">Data;Plan;Snapshot;Sim;Forecast</AllowedLayers>
-    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Runner'">Data;Plan;Snapshot;Host</AllowedLayers>
+    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Runner'">Data;Plan;Snapshot;Advice;Host</AllowedLayers>
     <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.View'">Data;Plan;Snapshot;Advice;Host</AllowedLayers>
   </PropertyGroup>
 

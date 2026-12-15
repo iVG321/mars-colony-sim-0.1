@@ -1,4 +1,5 @@
 using MarsColony.Data;
+using MarsColony.Forecast;
 using MarsColony.Plan;
 using MarsColony.Sim;
 using MarsColony.Snapshot;
@@ -28,6 +29,9 @@ public sealed class ColonyHost
     public void Step(int ticks = 1) { for (int i = 0; i < ticks; i++) _colony.Step(); }
 
     public ColonySnapshot Snapshot() => _colony.Snapshot();
+
+    /// <summary>Runs the same tick ahead on a copy and reports the clocks. The colony itself does not move.</summary>
+    public ForecastSnapshot Forecast(double horizonSols) => Forecaster.Run(_colony, horizonSols, Data.Crew.Need("co2_danger_kpa"));
 
     public long Tick => _colony.Tick;
     public double TimeS => _colony.TimeS;

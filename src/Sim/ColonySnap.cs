@@ -32,10 +32,17 @@ public sealed partial class Colony
             for (int d = 0; d < m.DemandCount; d++)
                 if (m.NetRes[m.DNet[d]] == m.ResPower) power[m.DOwner[d]] += _r.Grant[d] / dt;
 
+        var parts = new List<PartRunSnap>[m.BuildingCount];
+        for (int c = 0; c < m.ConvCount; c++)
+        {
+            int b = m.CBuilding[c];
+            (parts[b] ??= new List<PartRunSnap>()).Add(new PartRunSnap(m.CName[c], _tick > 0 ? _r.ConvRun[c] : 0, _tick > 0 ? _p.ConvWant[c] : 0));
+        }
         var buildings = new List<BuildingSnap>(m.BuildingCount);
         for (int b = 0; b < m.BuildingCount; b++)
             buildings.Add(new BuildingSnap(m.BId[b], m.BKind[b], m.BName[b], m.SiteId[m.BSite[b]], m.Spine.Bands[m.BBand[b]],
-                Plan.BumpOf(m.BId[b]), run[b], _condition[b], WornOut(b), power[b]));
+                Plan.BumpOf(m.BId[b]), run[b], _condition[b], WornOut(b), power[b],
+                (IReadOnlyList<PartRunSnap>?)parts[b] ?? Array.Empty<PartRunSnap>()));
 
         var cuts = new List<CutSnap>();
         for (int k = 0; _tick > 0 && k < _r.CutCount; k++)

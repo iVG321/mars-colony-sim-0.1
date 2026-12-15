@@ -18,7 +18,7 @@ Each layer is one C# project. The project references enforce the arrows: a layer
 | **Advice** | Why cards and advice. Read-only: it cannot reference anything that writes. | Data, Snapshot |
 | **Host** | The one door. Hands out snapshots, takes orders. | Data, Plan, Snapshot, Sim, Forecast |
 | **View** (Godot, `game/`) | Reads snapshots, sends orders to Plan. | Data, Plan, Snapshot, Advice, Host |
-| **Runner** | Headless runs: bots, tick budget. | Data, Plan, Snapshot, Host |
+| **Runner** | Headless runs: bots, tick budget, why lines. | Data, Plan, Snapshot, Advice, Host |
 
 ## 2. Parts
 

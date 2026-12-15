@@ -9,6 +9,7 @@
   "_split": "Outputs, exactly balanced: co2 = o2_in + (co2 - o2) from food; dirty water = water_in + metabolic water from food; solid waste = the rest of the food (derived at load, must not be negative)",
 
   "hypoxia_kpa":       { "value": 13.0, "unit": "kPa", "status": "placeholder", "note": "Below this O2 partial pressure the O2 need drains. About the inspired O2 at 3,500 m on Earth. Not sourced" },
+  "co2_danger_kpa":    { "value": 4.0, "unit": "kPa", "status": "sourced", "source": "old constants health.high_co2.severe_threshold: 30 mmHg, about 4% CO2 at one atmosphere (headache, dizziness, dyspnea)", "note": "The forecast's air clock stops here" },
   "o2_empty_s":        { "value": 600, "unit": "s", "status": "placeholder", "note": "From full to dead with no breathable O2" },
   "water_empty_s":     { "value": 259200, "unit": "s", "status": "placeholder", "note": "About 3 days without water" },
   "food_empty_s":      { "value": 2592000, "unit": "s", "status": "placeholder", "note": "About 30 days without food" },
