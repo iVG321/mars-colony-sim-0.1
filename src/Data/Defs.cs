@@ -49,6 +49,10 @@ public sealed class BuildingDef
     /// <summary>Header: for placing, building and drawing. The solver never reads it.</summary>
     public required string Name { get; init; }
     public required string Source { get; init; }
+    /// <summary>Header: footprint in metres (width along x, depth along y before turning) and the 3D model's name.</summary>
+    public double FootprintW { get; init; } = 1;
+    public double FootprintD { get; init; } = 1;
+    public string Model { get; init; } = "";
     public required IReadOnlyList<PartDef> Parts { get; init; }
     public SpecialDef? Special { get; init; }
 }
@@ -89,6 +93,10 @@ public sealed class PlacedBuilding
     public required string Kind { get; init; }
     public required string Id { get; init; }
     public required IReadOnlyDictionary<string, double> Start { get; init; }
+    /// <summary>Where it stands: its centre in metres from the site's origin, and its turn in degrees (0, 90, 180, 270).</summary>
+    public double X { get; init; }
+    public double Y { get; init; }
+    public double Rot { get; init; }
 }
 
 public sealed class SiteDef
@@ -108,6 +116,8 @@ public sealed class ScaleDef
     public required string[] ExtraPerSite { get; init; }
     public required string Link { get; init; }
     public double SpacingM { get; init; }
+    /// <summary>Where each extra building stands at its copy, as (x, y) metres from the site's origin, in ExtraPerSite order.</summary>
+    public IReadOnlyList<(double X, double Y)> ExtraAt { get; init; } = Array.Empty<(double, double)>();
 }
 
 public sealed class ScenarioDef

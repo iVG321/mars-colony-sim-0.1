@@ -53,7 +53,11 @@ public static class Loader
         {
             var bs = new List<PlacedBuilding>();
             foreach (var b in s.GetProperty("buildings").EnumerateArray())
-                bs.Add(new PlacedBuilding { Kind = Str(b, "kind"), Id = Str(b, "id"), Start = b.TryGetProperty("start", out var st) ? Numbers(st) : new Dictionary<string, double>() });
+                bs.Add(new PlacedBuilding
+                {
+                    Kind = Str(b, "kind"), Id = Str(b, "id"), Start = b.TryGetProperty("start", out var st) ? Numbers(st) : new Dictionary<string, double>(),
+                    X = Num(b, "x", 0), Y = Num(b, "y", 0), Rot = Num(b, "rot", 0),
+                });
             sites.Add(new SiteDef { Id = Str(s, "id"), X = Num(s, "x", 0), Y = Num(s, "y", 0), Buildings = bs });
         }
         var links = new List<LinkDef>();
@@ -69,6 +73,9 @@ public static class Loader
                 ExtraPerSite = sd.GetProperty("extra_per_site").EnumerateArray().Select(e => e.GetString()!).ToArray(),
                 Link = Str(sd, "link"),
                 SpacingM = Num(sd, "spacing_m", 50),
+                ExtraAt = sd.TryGetProperty("extra_at", out var ea)
+                    ? ea.EnumerateArray().Select(a => (a[0].GetDouble(), a[1].GetDouble())).ToArray()
+                    : Array.Empty<(double, double)>(),
             };
         return new ScenarioDef
         {
@@ -116,10 +123,15 @@ public static class Loader
         SpecialDef? special = null;
         if (e.TryGetProperty("special", out var sp))
             special = new SpecialDef { Kind = Str(sp, "kind"), Num = Numbers(sp) };
+        double fw = 1, fd = 1;
+        if (h.TryGetProperty("footprint", out var fp) && fp.ValueKind == JsonValueKind.Array && fp.GetArrayLength() == 2)
+        { fw = fp[0].GetDouble(); fd = fp[1].GetDouble(); }
         return new BuildingDef
         {
             Id = id, Family = family,
             Name = Str(h, "name"),
+            FootprintW = fw, FootprintD = fd,
+            Model = h.TryGetProperty("model", out var md) ? md.GetString() ?? "" : "",
             Source = h.TryGetProperty("source", out var src) ? src.GetString() ?? "" : "",
             Parts = parts, Special = special,
         };

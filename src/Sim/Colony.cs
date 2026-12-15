@@ -31,7 +31,7 @@ public sealed partial class Colony
     // colonists: permanent people, needs as bulk columns
     readonly string[] _name;
     int[] _home;           // site
-    double[] _x, _y;
+    readonly int[] _slot;  // a colonist's place in their home's order (fixed)
     bool[] _alive;
     double[] _nO2, _nWater, _nFood, _nSleep;
     int[] _siteAlive;
@@ -47,6 +47,9 @@ public sealed partial class Colony
     readonly List<Order> _orders = new();
     int _bumpVersion = -1;
     readonly int[] _dBand;
+    readonly bool[] _bOff;          // per building: switched off in the plan
+    readonly double[] _genWBy;      // per generator: W last tick
+    readonly double[] _levelBefore; // per store: level before the last apply
     readonly double[] _netLevel, _fillRate, _drainRate;
     readonly double[] _dustStep;
     readonly double[] _siteDO2, _siteDWater, _siteDFood, _siteDSleep;
@@ -84,7 +87,7 @@ public sealed partial class Colony
         // colonists: fill homes in order, a name and a body each
         int n = m.CrewCount;
         var crew = m.Data.Crew;
-        _name = new string[n]; _home = new int[n]; _x = new double[n]; _y = new double[n]; _alive = new bool[n];
+        _name = new string[n]; _home = new int[n]; _slot = new int[n]; _alive = new bool[n];
         _nO2 = new double[n]; _nWater = new double[n]; _nFood = new double[n]; _nSleep = new double[n];
         _siteAlive = new int[m.SiteId.Length];
         int site = 0;
@@ -94,8 +97,7 @@ public sealed partial class Colony
             if (site >= m.SiteId.Length) throw new DataException($"no home with a free bed for colonist {i + 1} of {n}");
             int f = i % crew.FirstNames.Length, l = (i / crew.FirstNames.Length + i * 7) % crew.LastNames.Length;
             _name[i] = $"{crew.FirstNames[f]} {crew.LastNames[l]}";
-            _home[i] = site; _siteAlive[site]++;
-            _x[i] = m.SiteX[site] + 2.0 * (_siteAlive[site] - 1); _y[i] = m.SiteY[site];
+            _home[i] = site; _slot[i] = _siteAlive[site]; _siteAlive[site]++;
             _alive[i] = true; _nO2[i] = _nWater[i] = _nFood[i] = _nSleep[i] = 1.0;
         }
         _hypoxiaPa = crew.Need("hypoxia_kpa") * 1000; _o2EmptyS = crew.Need("o2_empty_s");
@@ -104,8 +106,10 @@ public sealed partial class Colony
         _sleepFrom = crew.Need("sleep_from_h"); _sleepTo = crew.Need("sleep_to_h");
 
         _dBand = new int[m.DemandCount];
+        _bOff = new bool[m.BuildingCount]; _genWBy = new double[m.GBuilding.Length]; _levelBefore = new double[m.StoreCount];
         _netLevel = new double[m.NetCount]; _fillRate = new double[m.NetCount]; _drainRate = new double[m.NetCount];
         _dustStep = m.GDustPerSol.Select(d => Math.Pow(1 - d, m.Dt / m.SolS)).ToArray();
+        InitWalk(crew);
         int S = m.SiteId.Length;
         _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S]; _siteDSleep = new double[S];
 
@@ -122,7 +126,7 @@ public sealed partial class Colony
         _level = (double[])o._level.Clone(); _condition = (double[])o._condition.Clone();
         _dust = (double[])o._dust.Clone(); _genAge = (double[])o._genAge.Clone();
         _lockQueue = (int[])o._lockQueue.Clone(); _lockProgress = (double[])o._lockProgress.Clone();
-        _name = o._name; _home = (int[])o._home.Clone(); _x = (double[])o._x.Clone(); _y = (double[])o._y.Clone();
+        _name = o._name; _home = (int[])o._home.Clone(); _slot = o._slot;
         _alive = (bool[])o._alive.Clone();
         _nO2 = (double[])o._nO2.Clone(); _nWater = (double[])o._nWater.Clone(); _nFood = (double[])o._nFood.Clone(); _nSleep = (double[])o._nSleep.Clone();
         _siteAlive = (int[])o._siteAlive.Clone(); _dead = o._dead;
@@ -132,6 +136,8 @@ public sealed partial class Colony
         _hypoxiaPa = o._hypoxiaPa; _o2EmptyS = o._o2EmptyS; _waterEmptyS = o._waterEmptyS; _foodEmptyS = o._foodEmptyS;
         _sleepDrainS = o._sleepDrainS; _sleepFillS = o._sleepFillS; _sleepFrom = o._sleepFrom; _sleepTo = o._sleepTo;
         _dBand = new int[M.DemandCount];
+        _bOff = new bool[M.BuildingCount]; _genWBy = new double[M.GBuilding.Length]; _levelBefore = new double[M.StoreCount];
+        CopyWalk(o);
         _netLevel = new double[M.NetCount]; _fillRate = new double[M.NetCount]; _drainRate = new double[M.NetCount];
         _dustStep = o._dustStep;
         int S = M.SiteId.Length;
@@ -174,9 +180,10 @@ public sealed partial class Colony
                 for (int a = 0; a < m.ABuilding.Length; a++)
                     if (m.BId[m.ABuilding[a]] == eva.AirlockId) _lockQueue[a] += 2;
 
-        if (Plan.BumpVersion != _bumpVersion)
+        if (Plan.Version != _bumpVersion)
         {
-            _bumpVersion = Plan.BumpVersion;
+            _bumpVersion = Plan.Version;
+            for (int b = 0; b < m.BuildingCount; b++) _bOff[b] = Plan.IsOff(m.BId[b]);
             int top = m.Bands - 1;
             for (int d = 0; d < m.DemandCount; d++)
             {
@@ -223,11 +230,13 @@ public sealed partial class Colony
         for (int g = 0; g < m.GBuilding.Length; g++)
         {
             int b = m.GBuilding[g];
-            if (WornOut(b)) continue;
+            _genWBy[g] = 0;
+            if (WornOut(b) || _bOff[b]) continue;
             double w = m.GLaw[g] == 0
                 ? _solarW * m.GArea[g] * m.GEff[g] * _dust[g]
                 : Fission.ElectricW(m.GRatedW[g], m.GFadePerYear[g], _genAge[g] / m.YearS, m.GLifeYears[g], _genAge[g], m.GRampS[g]);
             _p.Free[m.GNet[g]] += w * dt;
+            _genWBy[g] = w;
             _genW += w;
         }
 
@@ -235,7 +244,7 @@ public sealed partial class Colony
         Array.Clear(_fillRate); Array.Clear(_drainRate);
         for (int c = 0; c < m.ConvCount; c++)
         {
-            if (WornOut(m.CBuilding[c])) continue;
+            if (Stopped(m.CBuilding[c])) continue;
             for (int k = 0; k < m.COutCount[c]; k++)
             {
                 int o = m.COutStart[c] + k, n = m.COutNet[o];
@@ -249,7 +258,7 @@ public sealed partial class Colony
         }
         for (int c = 0; c < m.ConvCount; c++)
         {
-            double want = WornOut(m.CBuilding[c]) ? 0 : 1;
+            double want = Stopped(m.CBuilding[c]) ? 0 : 1;
             bool finiteOut = false;
             for (int k = 0; k < m.COutCount[c] && want > 0; k++)
             {
@@ -295,7 +304,7 @@ public sealed partial class Colony
                     _p.DMin[d] = m.CMinLoad[m.DConv[d]];
                     break;
                 case 1: // place power
-                    _p.DFull[d] = WornOut(m.PBuilding[idx]) ? 0 : m.PPowerW[idx] * dt;
+                    _p.DFull[d] = Stopped(m.PBuilding[idx]) ? 0 : m.PPowerW[idx] * dt;
                     _p.DMin[d] = 0;
                     break;
                 case 2: // crew of a site
@@ -307,7 +316,7 @@ public sealed partial class Colony
                     break;
                 }
                 case 3: // airlock pump, while a cycle waits
-                    _p.DFull[d] = _lockQueue[idx] > 0 && !WornOut(m.ABuilding[idx]) ? m.APumpW[idx] * dt : 0;
+                    _p.DFull[d] = _lockQueue[idx] > 0 && !Stopped(m.ABuilding[idx]) ? m.APumpW[idx] * dt : 0;
                     _p.DMin[d] = 0;
                     break;
             }
@@ -322,6 +331,8 @@ public sealed partial class Colony
     {
         var m = M;
         double dt = m.Dt;
+
+        Array.Copy(_level, _levelBefore, m.StoreCount);
 
         // stores: per net, what came out of the store and what went in
         _loadW = 0;
@@ -397,6 +408,7 @@ public sealed partial class Colony
             if (_nO2[i] <= 0 || _nWater[i] <= 0 || _nFood[i] <= 0)
             {
                 _alive[i] = false; _dead++; _siteAlive[s]--; // the body stays where it fell
+                Fall(i, _time + dt);
             }
         }
 
@@ -416,7 +428,7 @@ public sealed partial class Colony
             if (_lockQueue[a] <= 0) continue;
             _lockProgress[a] += Share(m.AirlockDemand[a]) * dt;
             if (_lockProgress[a] < m.ACycleS[a]) continue;
-            _lockProgress[a] = 0; _lockQueue[a]--;
+            _lockProgress[a] = 0; _lockQueue[a]--; _lockDone[a]++;
             int s = m.ASite[a];
             double pTotal = 0;
             foreach (int r in new[] { m.ResO2, m.ResN2, m.ResCo2 })
@@ -439,6 +451,9 @@ public sealed partial class Colony
         for (int b = 0; b < m.BuildingCount; b++)
             if (m.BLifeS[b] > 0) _condition[b] = Math.Max(0, _condition[b] - dt / m.BLifeS[b]);
         for (int g = 0; g < m.GBuilding.Length; g++) { _dust[g] *= _dustStep[g]; _genAge[g] += dt; }
+
+        // colonists: walk their legs, take the airlock, go to bed (Walk.cs)
+        Walk(_time + dt);
 
         _time += dt;
         _tick++;
@@ -484,6 +499,11 @@ public sealed partial class Colony
     }
 
     bool WornOut(int b) => M.BLifeS[b] > 0 && _condition[b] <= 0;
+
+    /// <summary>Worn out or switched off by the player: asks for nothing, makes nothing.</summary>
+    bool Stopped(int b) => _bOff[b] || WornOut(b);
+
+    double LocalHourAt(double t) => (M.Data.Law("start_hour") + t / M.SolS * 24.0) % 24.0;
 
     double Share(int d) => _p.DFull[d] > 0 ? _r.Grant[d] / _p.DFull[d] : 1;
 

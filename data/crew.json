@@ -18,6 +18,14 @@
   "sleep_from_h":      { "value": 22, "unit": "local h", "status": "lever" },
   "sleep_to_h":        { "value": 6, "unit": "local h", "status": "lever" },
 
+  "_walking": "Where colonists are (ARCHITECTURE.md section 6): each one walks real legs at a real speed between real places. A leg is a straight line from one standing spot to the next, timed by distance / speed, so the position at any moment is known without stepping it. Leaving or entering the pressurised rooms costs one airlock cycle each way; they wait inside the lock until it is done.",
+  "walk_speed_m_s":    { "value": 1.0, "unit": "m/s", "status": "placeholder", "note": "Indoor and suited walking alike. Apollo EVA walking was roughly 0.7-1.4 m/s; not sourced here" },
+  "rethink_s":         { "value": 300, "unit": "s", "status": "lever", "note": "A colonist standing still looks again this often; staggered across the crew so they do not all think in one tick" },
+  "inside_stay_h":     { "value": 3.0, "unit": "h", "status": "lever", "note": "Waking time indoors before a colonist considers a chore outside (0.5x to 1.5x of this)" },
+  "chore_share":       { "value": 0.15, "unit": "1", "status": "lever", "note": "Chance that a waking colonist, done with an indoor stay, goes out to check one of the site's outdoor buildings" },
+  "chore_h":           { "value": 0.75, "unit": "h", "status": "lever", "note": "Time spent at an outdoor building on a chore (0.5x to 1.5x of this)" },
+  "seed":              { "value": 4, "unit": "1", "status": "lever", "note": "The colonists' own random stream (SplitMix64): same seed and orders, same walks" },
+
   "first_names": ["Ada", "Bram", "Chen", "Dara", "Emeka", "Freya", "Goran", "Hana", "Ines", "Jonas", "Kira", "Luca", "Mira", "Nils", "Oona", "Pavel", "Quinn", "Rosa", "Sami", "Tove"],
   "last_names": ["Abara", "Berg", "Costa", "Dimov", "Ekwueme", "Falk", "Gupta", "Holm", "Ito", "Jensen", "Kovac", "Laine", "Moreau", "Novak", "Okafor", "Petrov", "Quist", "Rahman", "Silva", "Tanaka"]
 }

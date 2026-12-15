@@ -38,11 +38,51 @@ public sealed partial class Colony
             int b = m.CBuilding[c];
             (parts[b] ??= new List<PartRunSnap>()).Add(new PartRunSnap(m.CName[c], _tick > 0 ? _r.ConvRun[c] : 0, _tick > 0 ? _p.ConvWant[c] : 0));
         }
+        var flows = BuildingFlows();
+        var own = new List<StoreSnap>?[m.BuildingCount];
+        for (int i = 0; i < m.StoreCount; i++)
+        {
+            if (m.SAir[i]) continue;
+            string r = m.ResId[m.SRes[i]];
+            (own[m.SBuilding[i]] ??= new List<StoreSnap>()).Add(new StoreSnap(r, m.Data.Resources[r].Name, _level[i], m.SCap[i]));
+        }
+        // the band a bump moves: the first part of the building outside life support (nothing bumps into or out of it)
+        var bumpBase = Enumerable.Repeat(-1, m.BuildingCount).ToArray();
+        for (int d = 0; d < m.DemandCount; d++)
+            if (m.DBandBase[d] != 0 && m.DKind[d] != 2 && bumpBase[m.DOwner[d]] < 0) bumpBase[m.DOwner[d]] = m.DBandBase[d];
         var buildings = new List<BuildingSnap>(m.BuildingCount);
         for (int b = 0; b < m.BuildingCount; b++)
+        {
+            int bump = Plan.BumpOf(m.BId[b]);
+            string? bumped = bumpBase[b] < 0 ? null : m.Spine.Bands[Math.Clamp(bumpBase[b] + bump, 1, m.Bands - 1)];
             buildings.Add(new BuildingSnap(m.BId[b], m.BKind[b], m.BName[b], m.SiteId[m.BSite[b]], m.Spine.Bands[m.BBand[b]],
-                Plan.BumpOf(m.BId[b]), run[b], _condition[b], WornOut(b), power[b],
-                (IReadOnlyList<PartRunSnap>?)parts[b] ?? Array.Empty<PartRunSnap>()));
+                bump, run[b], _condition[b], WornOut(b), power[b],
+                (IReadOnlyList<PartRunSnap>?)parts[b] ?? Array.Empty<PartRunSnap>())
+            {
+                X = m.BX[b], Y = m.BY[b], RotDeg = m.BRot[b], HalfX = m.BHalfX[b], HalfY = m.BHalfY[b], Indoor = m.BIndoor[b],
+                Off = Plan.IsOff(m.BId[b]), Switchable = m.BSwitchable[b], BumpedBand = bumped,
+                Flows = (IReadOnlyList<FlowSnap>?)flows[b] ?? Array.Empty<FlowSnap>(),
+                Stores = (IReadOnlyList<StoreSnap>?)own[b] ?? Array.Empty<StoreSnap>(),
+            });
+        }
+
+        var colonists = new List<CrewMemberSnap>(_alive.Length);
+        for (int i = 0; i < _alive.Length; i++)
+        {
+            int a = m.SiteAirlock[_home[i]];
+            colonists.Add(new CrewMemberSnap(i, _name[i], _alive[i], m.BId[m.SiteHome[_home[i]]], m.BId[_cAt[i]], m.BId[_cGoal[i]], DoingOf(i), _cOut[i],
+                _cX0[i], _cY0[i], _cT0[i], _cX1[i], _cY1[i], _cT1[i], _nO2[i], _nWater[i], _nFood[i], _nSleep[i],
+                a >= 0 ? m.BId[m.ABuilding[a]] : null));
+        }
+        var d0 = m.Data;
+        double solsNow = _time / m.SolS;
+        double ls = Solar.Ls(solsNow, d0.Law("start_ls"), d0.Law("sols_per_year"), d0.Law("eccentricity"), d0.Law("ls_perihelion"));
+        double cosZ = Solar.CosZenith(d0.Law("latitude"), ls, d0.Law("obliquity"), LocalHour);
+        double az = Solar.AzimuthDeg(d0.Law("latitude"), ls, d0.Law("obliquity"), LocalHour);
+        double au = Solar.DistanceAu(ls, d0.Law("semi_major_axis"), d0.Law("eccentricity"), d0.Law("ls_perihelion"));
+        double sun = Solar.Horizontal(cosZ, au, d0.Law("solar_constant"), d0.Law("clear_tau"), d0.Law("diffuse_share"), d0.Law("flux_normalisation"));
+        double batCap = 0;
+        for (int i = 0; i < m.StoreCount; i++) if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) batCap += m.SCap[i];
 
         var cuts = new List<CutSnap>();
         for (int k = 0; _tick > 0 && k < _r.CutCount; k++)
@@ -97,7 +137,56 @@ public sealed partial class Colony
             Ledger = ledger,
             BatteryFrac = BatteryFrac(),
             GenerationW = _genW, LoadW = _loadW,
+            TickS = dt, Colonists = colonists,
+            SunElevationDeg = Math.Asin(Math.Clamp(cosZ, -1, 1)) * 180 / Math.PI, SunAzimuthDeg = az, SunlightWm2 = sun,
+            BatteryCapacityJ = batCap,
         };
+    }
+
+    /// <summary>Last tick's flows per building, read from the solver's grants, the converters' runs, the generators and the stores.</summary>
+    List<FlowSnap>?[] BuildingFlows()
+    {
+        var m = M;
+        double dt = m.Dt;
+        var f = new List<FlowSnap>?[m.BuildingCount];
+        void Add(int b, string part, string res, double perS, bool vent = false)
+        {
+            if (Math.Abs(perS) < 1e-15) return;
+            (f[b] ??= new List<FlowSnap>()).Add(new FlowSnap(part, res, perS, vent));
+        }
+        if (_tick == 0) return f;
+        for (int d = 0; d < m.DemandCount; d++)
+            Add(m.DOwner[d], m.DPart[d], m.ResId[m.NetRes[m.DNet[d]]], -_r.Grant[d] / dt);
+        for (int c = 0; c < m.ConvCount; c++)
+        {
+            double run = _r.ConvRun[c];
+            if (run <= 0) continue;
+            for (int k = 0; k < m.COutCount[c]; k++)
+            {
+                int o = m.COutStart[c] + k, n = m.COutNet[o];
+                Add(m.CBuilding[c], m.CName[c], n < 0 ? m.VentLabels[m.COutVent[o]] : m.ResId[m.NetRes[n]], run * m.COutRate[o], n < 0);
+            }
+        }
+        for (int s = 0; s < m.SiteId.Length; s++)
+        {
+            int alive = _siteAlive[s];
+            if (alive == 0 || m.CrewDemandO2[s] < 0) continue;
+            int owner = m.DOwner[m.CrewDemandO2[s]];
+            double gO2 = Share(m.CrewDemandO2[s]), gW = Share(m.CrewDemandWater[s]), gF = Share(m.CrewDemandFood[s]);
+            Add(owner, "Bodies", "co2", alive * (gO2 * m.CrewO2 + gF * m.CrewCo2FromFood));
+            Add(owner, "Bodies", "water_dirty", alive * (gW * m.CrewWater + gF * m.CrewMetabolicWater));
+            Add(owner, "Bodies", "waste", alive * gF * m.CrewSolids);
+        }
+        for (int g = 0; g < m.GBuilding.Length; g++) Add(m.GBuilding[g], "Generator", "power", _genWBy[g]);
+        for (int i = 0; i < m.StoreCount; i++)
+        {
+            if (m.ResKind[m.SRes[i]] != ResourceKind.Energy) continue;
+            double delta = (_level[i] - _levelBefore[i]) / dt;
+            int n = m.SNet[i];
+            if (delta > 0) Add(m.SBuilding[i], "Charging", "power", -delta / m.NetEffIn[n]);
+            else if (delta < 0) Add(m.SBuilding[i], "Discharging", "power", -delta * m.NetEffOut[n]);
+        }
+        return f;
     }
 
     double BatteryFrac()

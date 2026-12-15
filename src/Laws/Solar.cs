@@ -28,6 +28,16 @@ public static class Solar
         return Math.Sin(lat) * Math.Sin(dec) + Math.Cos(lat) * Math.Cos(dec) * Math.Cos(h);
     }
 
+    /// <summary>Sun azimuth in degrees from north, clockwise (east 90). For drawing the sun and its shadows.</summary>
+    public static double AzimuthDeg(double latitudeDeg, double lsDeg, double obliquityDeg, double localHour)
+    {
+        double dec = Math.Asin(Math.Sin(obliquityDeg * Deg) * Math.Sin(lsDeg * Deg));
+        double h = (localHour - 12.0) * 15.0 * Deg;
+        double lat = latitudeDeg * Deg;
+        double az = Math.Atan2(-Math.Sin(h) * Math.Cos(dec), Math.Cos(lat) * Math.Sin(dec) - Math.Sin(lat) * Math.Cos(dec) * Math.Cos(h)) / Deg;
+        return az < 0 ? az + 360.0 : az;
+    }
+
     /// <summary>
     /// Horizontal irradiance at the ground (W/m2): G = S/r^2 cos Z f(tau, Z) / 0.9 (Appelbaum and Landis form).
     /// f is the beam that gets through, exp(-tau / cos Z), plus a diffuse share of what is scattered out of it.
