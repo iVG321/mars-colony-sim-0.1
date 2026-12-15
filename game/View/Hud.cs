@@ -1,222 +1,270 @@
-using System.Globalization;
 using MarsColony.Advice;
+using MarsColony.Data;
 using MarsColony.Snapshot;
 
 namespace MarsColony.View;
 
 /// <summary>
-/// The screen: the top strip (real amounts and forecast clocks), the time controls, the measured costs, and the why card
-/// for whatever is clicked, with its lever (bump a band up or down, switch it off). Text comes from Advice; numbers from snapshots.
+/// The screen: the mission control console carried over from the old game. Top: the strip of real amounts and forecast clocks with the speed
+/// keycaps. Bottom: the console (minimap, HALE-9's line, the selection card or the Colony / Needs you / Goals tabs, the hotkey grid). Every word
+/// comes from Advice, every number from a snapshot; this class only places them. It refreshes a few times a second, not per tick.
 /// </summary>
 public sealed partial class Hud : CanvasLayer
 {
-    static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-    static readonly Color Ink = new(0.93f, 0.9f, 0.85f), Dim = new(0.7f, 0.66f, 0.6f), Warn = new(1f, 0.7f, 0.3f), Bad = new(1f, 0.42f, 0.35f), Good = new(0.6f, 0.92f, 0.6f);
+    public event Action<int>? SpeedPicked;          // index into the ladder
+    public event Action<string>? KeyPressed;        // a keycap or lever id
+    public event Action<string>? NeedPicked;        // a need row's building id
+    public event Action<Vector2>? MapPicked;        // a world x, y (north)
 
-    Label _time = null!, _perf = null!, _help = null!;
-    readonly Dictionary<string, Label> _chips = new();
-    readonly List<Button> _speedButtons = new();
-    PanelContainer _card = null!;
-    Label _cardTitle = null!, _cardWhy = null!;
-    VBoxContainer _cardLines = null!;
-    HBoxContainer _cardButtons = null!;
-    Button _up = null!, _down = null!, _switch = null!;
+    TopStrip _strip = null!;
+    ConsoleDeck _deck = null!;
+    PanelContainer _more = null!;
+    Label _moreTitle = null!, _moreWhy = null!;
+    VBoxContainer _moreLines = null!;
+    PanelContainer _keysHelp = null!;
+    Label _perf = null!;
+    GameData _data = null!;
 
-    public event Action<int>? SpeedPicked;       // index into the ladder
-    public event Action<int>? BumpPressed;       // -1 up, +1 down
-    public event Action? SwitchPressed;
-    public event Action? CardClosed;
+    public bool PerfShown { get => _perf.Visible; set => _perf.Visible = value; }
+    public string Tab => _deck.Body.Tab;
+    public float DeckTopY => _deck.TopEdgeY;
+    public float StripBottomY => _strip.StripH;
+
+    public void Setup(GameData data) => _data = data;
 
     public override void _Ready()
     {
-        var theme = new Theme { DefaultFontSize = 15 };
-        var root = new Control { Theme = theme, MouseFilter = Control.MouseFilterEnum.Ignore };
+        var root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = MetalPaint.ConsoleTheme(14) };
         root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(root);
 
-        // top strip
-        var top = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
-        top.AddThemeStyleboxOverride("panel", Box(new Color(0.06f, 0.05f, 0.05f, 0.82f), 0, 8));
-        top.SetAnchorsPreset(Control.LayoutPreset.TopWide);
-        root.AddChild(top);
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 18);
-        top.AddChild(row);
-        _time = L("", 17, Ink);
-        _time.CustomMinimumSize = new Vector2(150, 0);
-        row.AddChild(_time);
-        foreach (var (key, label) in new[] { ("power", "Power"), ("battery", "Battery"), ("o2", "O2"), ("co2", "CO2"), ("water", "Water"), ("food", "Food"), ("crew", "Crew") })
-        {
-            var v = new VBoxContainer();
-            v.AddThemeConstantOverride("separation", -2);
-            v.AddChild(L(label, 11, Dim));
-            var val = L("-", 15, Ink);
-            v.AddChild(val);
-            row.AddChild(v);
-            _chips[key] = val;
-        }
-        row.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
-        foreach (var (i, text) in new[] { (0, "||"), (1, "1x"), (2, "3x"), (3, "6x"), (4, "10x") })
-        {
-            var b = new Button { Text = text, ToggleMode = true, CustomMinimumSize = new Vector2(44, 30), FocusMode = Control.FocusModeEnum.None };
-            int idx = i;
-            b.Pressed += () => SpeedPicked?.Invoke(idx);
-            row.AddChild(b);
-            _speedButtons.Add(b);
-        }
-
-        // the forecast clocks: a second line under the strip
-        var clocks = new PanelContainer { Position = new Vector2(0, 52) };
-        clocks.AddThemeStyleboxOverride("panel", Box(new Color(0.06f, 0.05f, 0.05f, 0.6f), 0, 4));
-        clocks.SetAnchorsPreset(Control.LayoutPreset.TopWide);
-        clocks.OffsetTop = 54; clocks.OffsetBottom = 80;
-        root.AddChild(clocks);
-        var crow = new HBoxContainer();
-        crow.AddThemeConstantOverride("separation", 22);
-        clocks.AddChild(crow);
-        crow.AddChild(L("Forecast", 13, Dim));
-        foreach (var key in new[] { "f_air", "f_water", "f_food", "f_battery", "f_deaths" })
-        {
-            var l = L("-", 14, Ink);
-            crow.AddChild(l);
-            _chips[key] = l;
-        }
-
-        // the measured costs, bottom left; the controls, bottom right
-        _perf = L("", 13, Dim);
-        _perf.SetAnchorsPreset(Control.LayoutPreset.BottomLeft);
-        _perf.Position = new Vector2(12, -52);
-        _perf.GrowVertical = Control.GrowDirection.Begin;
+        _perf = new Label { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        _perf.AddThemeFontSizeOverride("font_size", 12);
+        _perf.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.7f));
+        _perf.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.8f));
+        _perf.Position = new Vector2(12, 60);
         root.AddChild(_perf);
-        _help = L("Click a building or colonist   WASD pan  Q/E turn  wheel zoom  right-drag tilt   Space pause  1-4 speed   R roofs   Esc close card", 12, Dim);
-        _help.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
-        _help.GrowHorizontal = Control.GrowDirection.Begin; _help.GrowVertical = Control.GrowDirection.Begin;
-        _help.Position = new Vector2(-12, -10);
-        root.AddChild(_help);
 
-        // the why card
-        _card = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(430, 0), MouseFilter = Control.MouseFilterEnum.Stop };
-        _card.AddThemeStyleboxOverride("panel", Box(new Color(0.08f, 0.07f, 0.07f, 0.9f), 8, 14));
-        _card.SetAnchorsPreset(Control.LayoutPreset.TopRight);
-        _card.GrowHorizontal = Control.GrowDirection.Begin;
-        _card.OffsetTop = 96; _card.OffsetRight = -14;
-        root.AddChild(_card);
-        var cv = new VBoxContainer();
-        cv.AddThemeConstantOverride("separation", 6);
-        _card.AddChild(cv);
+        _strip = new TopStrip();
+        root.AddChild(_strip);
+        _strip.SpeedPressed += i => SpeedPicked?.Invoke(i);
+
+        _deck = new ConsoleDeck();
+        root.AddChild(_deck);
+        _deck.KeyPressed += id => KeyPressed?.Invoke(id);
+        _deck.TabPressed += t => KeyPressed?.Invoke("tab:" + t);
+        _deck.NeedPressed += id => NeedPicked?.Invoke(id);
+        _deck.MapPressed += xy => MapPicked?.Invoke(xy);
+
+        // "More": the full why card, every part and flow, over the world above the console's right side
+        _more = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop, CustomMinimumSize = new Vector2(420, 0) };
+        var style = new StyleBoxFlat { BgColor = new Color(0.06f, 0.07f, 0.09f, 0.95f), ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 10, ContentMarginBottom = 12 };
+        style.SetBorderWidthAll(1);
+        style.BorderColor = MetalPaint.GlassEdge;
+        style.BorderWidthTop = 3;
+        style.SetCornerRadiusAll(3);
+        _more.AddThemeStyleboxOverride("panel", style);
+        _more.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
+        _more.GrowHorizontal = Control.GrowDirection.Begin;
+        _more.GrowVertical = Control.GrowDirection.Begin;
+        root.AddChild(_more);
+        var mv = new VBoxContainer();
+        mv.AddThemeConstantOverride("separation", 4);
+        _more.AddChild(mv);
         var head = new HBoxContainer();
-        _cardTitle = L("", 19, Ink);
-        _cardTitle.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        head.AddChild(_cardTitle);
-        var close = new Button { Text = "x", FocusMode = Control.FocusModeEnum.None, Flat = true };
-        close.Pressed += () => CardClosed?.Invoke();
+        _moreTitle = new Label();
+        _moreTitle.AddThemeFontOverride("font", MetalPaint.Bold);
+        _moreTitle.AddThemeFontSizeOverride("font_size", 17);
+        _moreTitle.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        head.AddChild(_moreTitle);
+        var close = new Button { Text = "×", FocusMode = Control.FocusModeEnum.None, Flat = true, TooltipText = "Close (M)" };
+        close.Pressed += () => KeyPressed?.Invoke("more");
         head.AddChild(close);
-        cv.AddChild(head);
-        _cardWhy = L("", 16, Warn);
-        _cardWhy.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _cardWhy.CustomMinimumSize = new Vector2(400, 0);
-        cv.AddChild(_cardWhy);
-        cv.AddChild(new HSeparator());
-        _cardLines = new VBoxContainer();
-        _cardLines.AddThemeConstantOverride("separation", 1);
-        cv.AddChild(_cardLines);
-        _cardButtons = new HBoxContainer();
-        _cardButtons.AddThemeConstantOverride("separation", 8);
-        cv.AddChild(_cardButtons);
-        _up = new Button { Text = "Band up", FocusMode = Control.FocusModeEnum.None, TooltipText = "Move this building one band up: it is served before the band it leaves" };
-        _down = new Button { Text = "Band down", FocusMode = Control.FocusModeEnum.None, TooltipText = "Move it one band down: it is served after the others in its old band" };
-        _switch = new Button { Text = "Switch off", FocusMode = Control.FocusModeEnum.None };
-        _up.Pressed += () => BumpPressed?.Invoke(-1);
-        _down.Pressed += () => BumpPressed?.Invoke(+1);
-        _switch.Pressed += () => SwitchPressed?.Invoke();
-        _cardButtons.AddChild(_up); _cardButtons.AddChild(_down); _cardButtons.AddChild(_switch);
-    }
+        mv.AddChild(head);
+        _moreWhy = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(400, 0) };
+        _moreWhy.AddThemeColorOverride("font_color", MetalPaint.Amber);
+        mv.AddChild(_moreWhy);
+        mv.AddChild(new HSeparator());
+        _moreLines = new VBoxContainer();
+        _moreLines.AddThemeConstantOverride("separation", 0);
+        mv.AddChild(_moreLines);
 
-    public void Speed(int index)
-    {
-        for (int i = 0; i < _speedButtons.Count; i++) _speedButtons[i].ButtonPressed = i == index;
-    }
-
-    public void Strip(ColonySnapshot s, ForecastSnapshot? f, double horizonSols)
-    {
-        int sol = (int)Math.Floor(s.Sol);
-        int hh = (int)s.LocalHour, mm = (int)((s.LocalHour - hh) * 60);
-        _time.Text = string.Format(Inv, "Sol {0}  {1:00}:{2:00}", sol, hh, mm);
-        var st = s.Stores.ToDictionary(x => x.Resource);
-        var air = s.Air.FirstOrDefault();
-        Set("power", string.Format(Inv, "{0:0.0} / {1:0.0} kW", s.GenerationW / 1000, s.LoadW / 1000), s.LoadW > s.GenerationW + 1 ? Warn : Ink);
-        Set("battery", string.Format(Inv, "{0:0}%  {1:0.0} kWh", s.BatteryFrac * 100, s.BatteryFrac * s.BatteryCapacityJ / 3.6e6), s.BatteryFrac < 0.2 ? Bad : s.BatteryFrac < 0.5 ? Warn : Ink);
-        Set("o2", air != null ? string.Format(Inv, "{0:0.0} kPa", air.O2Kpa) : "-", air != null && air.O2Kpa < 17 ? Bad : Ink);
-        Set("co2", air != null ? string.Format(Inv, "{0:0.00} kPa", air.Co2Kpa) : "-", air != null && air.Co2Kpa > 1 ? Bad : Ink);
-        Set("water", st.TryGetValue("water_clean", out var w) ? string.Format(Inv, "{0:0} kg", w.Level) : "-", Ink);
-        Set("food", st.TryGetValue("food", out var fd) ? string.Format(Inv, "{0:0} kg", fd.Level) : "-", Ink);
-        Set("crew", s.Crew.Dead > 0 ? $"{s.Crew.Alive} alive, {s.Crew.Dead} dead" : $"{s.Crew.Alive}", s.Crew.Dead > 0 ? Bad : Ink);
-        string Clock(string what, double? sols) => sols is { } v ? string.Format(Inv, "{0} {1:0.0} sols", what, v) : string.Format(Inv, "{0} > {1:0} sols", what, horizonSols);
-        Color C(double? v) => v is { } x ? (x < 3 ? Bad : Warn) : Good;
-        if (f == null)
+        _keysHelp = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _keysHelp.AddThemeStyleboxOverride("panel", style);
+        var help = new Label
         {
-            foreach (var k in new[] { "f_air", "f_water", "f_food", "f_battery", "f_deaths" }) Set(k, k == "f_air" ? "running..." : "", Dim);
-            return;
+            Text = "KEYS\n\nSpace  pause / run        1-4  speed 1x 3x 6x 10x\nWASD / arrows  pan        Q / E  turn        wheel  zoom\nright-drag  tilt and turn        middle-drag  pan\n\n"
+                 + "Click  a building or a colonist        Esc  clear the selection\nPgUp / PgDn  band up / down        X  switch off / on        M  more (the full why card)\n"
+                 + "H  a colonist's home        P  power overlay        O  air overlay        R  roofs on / off\nTab  next camera        C  colony        N  needs you        G  goals        B  build (not yet)\nF3  measured costs        F1  this list",
+        };
+        help.AddThemeFontSizeOverride("font_size", 14);
+        _keysHelp.AddChild(help);
+        root.AddChild(_keysHelp);
+        GetViewport().SizeChanged += PlaceMore;
+    }
+
+    void PlaceMore()
+    {
+        var view = GetViewport().GetVisibleRect().Size;
+        _more.OffsetRight = -14;
+        _more.OffsetBottom = -(_deck.TotalH + 10);
+        _keysHelp.Size = _keysHelp.GetCombinedMinimumSize();
+        _keysHelp.Position = (view - _keysHelp.Size) / 2;
+    }
+
+    public void ToggleKeys()
+    {
+        _keysHelp.Visible = !_keysHelp.Visible;
+        PlaceMore();
+    }
+
+    public void Speed(int index) => _strip.ShowSpeed(index);
+
+    public void Clock(ColonySnapshot s) => _strip.ShowClock(s.Sol, s.LocalHour);
+
+    public void Perf(string text) { if (_perf.Visible && _perf.Text != text) _perf.Text = text; }
+
+    public void SetTab(string tab) => _deck.Body.SetTab(tab);
+
+    /// <summary>Everything from one snapshot and the newest forecast: the strip, HALE-9, the body, the keys, the minimap and the More card.</summary>
+    public void Refresh(ColonySnapshot s, ForecastSnapshot? f, Selection sel, string? overlay, bool roofsOff, Vector2[] cameraGround, double timeNowS)
+    {
+        var needs = Deck.Needs(s, f, _data);
+        var alarms = new Dictionary<string, Tone>(StringComparer.Ordinal);
+        Tone loudest = Tone.Calm;
+        foreach (var n in needs)
+        {
+            if (n.Tone > loudest) loudest = n.Tone;
+            if (n.Tone >= Tone.Warning && (!alarms.TryGetValue(n.Cell, out var t) || n.Tone > t)) alarms[n.Cell] = n.Tone;
         }
-        Set("f_air", Clock("Air", f.AirSols) + (f.AirWhat != null ? $" ({f.AirWhat})" : ""), C(f.AirSols));
-        Set("f_water", Clock("Water", f.WaterSols), C(f.WaterSols));
-        Set("f_food", Clock("Food", f.FoodSols), C(f.FoodSols));
-        Set("f_battery", f.BatteryEmptySols is { } be ? string.Format(Inv, "Battery empty in {0:0.0} sols", be) : string.Format(Inv, "Battery lowest {0:0}%", f.BatteryMinFrac * 100), f.BatteryEmptySols != null ? Warn : Good);
-        Set("f_deaths", f.DeathsAhead > 0 ? $"{f.DeathsAhead} deaths ahead" : "no deaths ahead", f.DeathsAhead > 0 ? Bad : Good);
-    }
+        _strip.ShowCells(Deck.Strip(s, f), alarms);
+        var (line, tone) = Deck.Hale(needs, f);
+        _deck.Hale.Show(line, tone, needs.Count, loudest, "Goals · none yet");
 
-    void Set(string key, string text, Color c)
-    {
-        var l = _chips[key];
-        if (l.Text != text) l.Text = text;
-        l.AddThemeColorOverride("font_color", c);
-    }
-
-    public void Perf(string text) { if (_perf.Text != text) _perf.Text = text; }
-
-    /// <summary>Shows a why card. Buttons: bump when a band can move, switch when there is something to switch.</summary>
-    public void ShowCard(Card card, bool canUp, bool canDown, bool? switchedOn)
-    {
-        _card.Visible = true;
-        _cardTitle.Text = card.Title;
-        _cardWhy.Text = card.Why;
-        while (_cardLines.GetChildCount() < card.Lines.Count) _cardLines.AddChild(L("", 14, Ink));
-        for (int i = 0; i < _cardLines.GetChildCount(); i++)
+        // the selection, its levers, and the key grid's first row
+        var levers = new List<DeckKey?>();
+        string caption = "NOTHING SELECTED · F1 ALL KEYS";
+        if (sel.Building is { } b)
         {
-            var l = (Label)_cardLines.GetChild(i);
+            levers.Add(new DeckKey("up", "Band up", "PgUp", "Move this building one band up: it is served before the band it leaves", sel.CanUp));
+            levers.Add(new DeckKey("down", "Band down", "PgDn", "Move it one band down: it is served after the others in its old band", sel.CanDown));
+            levers.Add(sel.SwitchedOn is { } on ? new DeckKey("switch", on ? "Switch off" : "Switch on", "X", on ? "Switch it off: its parts stop asking" : "Switch it back on") : null);
+            levers.Add(new DeckKey("more", sel.MoreOpen ? "Less" : "More ▸", "M", "The full why card: every part, flow and store", true, sel.MoreOpen));
+            string? thumb = _data.Buildings.TryGetValue(b.Kind, out var def) && def.Model.Length > 0 ? $"res://art/thumbs/{def.Model}.png" : null;
+            _deck.Body.ShowSelection(Deck.Building(s, b), thumb, levers);
+            caption = "BUILDING SELECTED · F1 ALL KEYS";
+        }
+        else if (sel.Colonist is { } c)
+        {
+            levers.Add(new DeckKey("home", "Home", "H", "Select their home building"));
+            levers.Add(null);
+            levers.Add(null);
+            levers.Add(new DeckKey("more", sel.MoreOpen ? "Less" : "More ▸", "M", "The full why card", true, sel.MoreOpen));
+            _deck.Body.ShowSelection(Deck.Colonist(s, c), null, levers);
+            caption = "COLONIST SELECTED · F1 ALL KEYS";
+        }
+        else _deck.Body.ShowNothing(needs, Deck.Colony(s, f), Deck.Goals());
+
+        var keys = new List<DeckKey?>(ConsoleDeck.Keys)
+        {
+            Short(levers, 0), Short(levers, 1), Short(levers, 2),
+            new DeckKey("power", "Power", "P", "Power overlay: what each building makes or draws", true, overlay == "power"),
+            new DeckKey("air", "Air", "O", "Air overlay: each room's O₂ and CO₂", true, overlay == "air"),
+            new DeckKey("roofs", "Roofs", "R", "Roofs off to see inside, or on (pins it)", true, roofsOff),
+            new DeckKey("build", "Build", "B", "Building comes in a later milestone", false),
+            new DeckKey("camera", "Camera", "Tab", "Next camera preset"),
+            new DeckKey("tab:colony", "Colony", "C", "Clear the selection and show the colony at a glance", true, sel.None && Tab == "colony"),
+        };
+        _deck.ShowKeys(keys, caption);
+        _deck.ShowOverlay(overlay);
+
+        Minimap(s, overlay, cameraGround, timeNowS);
+        MoreCard(s, sel);
+    }
+
+    /// <summary>A lever as a keycap: the same id and key, a word short enough for the cap.</summary>
+    static DeckKey? Short(List<DeckKey?> levers, int i)
+    {
+        if (i >= levers.Count || levers[i] is not { } k) return null;
+        string label = k.Id switch { "up" => "Up", "down" => "Down", "switch" => k.Label == "Switch off" ? "Off" : "On", _ => k.Label };
+        return k with { Label = label };
+    }
+
+    void Minimap(ColonySnapshot s, string? overlay, Vector2[] cameraGround, double now)
+    {
+        var map = _deck.Map;
+        var cut = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var c in s.Cuts) cut.Add(c.BuildingId);
+        Dictionary<string, AirSnap>? air = null;
+        if (overlay == "air")
+        {
+            air = new Dictionary<string, AirSnap>(StringComparer.Ordinal);
+            foreach (var a in s.Air) air[a.Site] = a;
+        }
+        double hypoxia = _data.Crew.Need("hypoxia_kpa"), co2Danger = _data.Crew.Need("co2_danger_kpa");
+        int alive = 0;
+        foreach (var c in s.Colonists) if (c.Alive) alive++;
+        map.Begin(s.Buildings.Count, alive);
+        for (int i = 0; i < s.Buildings.Count; i++)
+        {
+            var b = s.Buildings[i];
+            var area = new Rect2((float)(b.X - b.HalfX), (float)(b.Y - b.HalfY), (float)(2 * b.HalfX), (float)(2 * b.HalfY));
+            map.SetBuilding(i, area, MapColour(b, overlay, cut, air, hypoxia, co2Danger));
+        }
+        int k = 0;
+        foreach (var c in s.Colonists)
+        {
+            if (!c.Alive) continue;
+            var (x, y) = c.At(now);
+            map.SetCrew(k++, new Vector2((float)x, (float)y));
+        }
+        map.End(cameraGround);
+    }
+
+    static readonly Color MapIndoor = new(0.86f, 0.82f, 0.72f), MapMaker = new(0.38f, 0.56f, 0.86f), MapOther = new(0.58f, 0.58f, 0.60f), MapOff = new(0.55f, 0.16f, 0.14f);
+
+    static Color MapColour(BuildingSnap b, string? overlay, HashSet<string> cut, Dictionary<string, AirSnap>? air, double hypoxia, double co2Danger)
+    {
+        if (b.Off || b.WornOut) return MapOff;
+        bool makes = false;
+        foreach (var fl in b.Flows) if (fl.Resource == "power" && fl.PerS > 0) { makes = true; break; }
+        if (overlay == "power") return cut.Contains(b.Id) ? MetalPaint.Amber : makes ? MetalPaint.Green : b.PowerW > 1 ? new Color(0.62f, 0.68f, 0.76f) : new Color(0.38f, 0.38f, 0.40f);
+        if (overlay == "air")
+        {
+            if (!b.Indoor || air == null || !air.TryGetValue(b.Site, out var a) || a.VolumeM3 <= 0) return new Color(0.34f, 0.34f, 0.36f);
+            return a.O2Kpa < hypoxia || a.Co2Kpa > co2Danger ? MetalPaint.Red : MetalPaint.Teal;
+        }
+        return cut.Contains(b.Id) ? MetalPaint.Amber : b.Indoor ? MapIndoor : makes ? MapMaker : MapOther;
+    }
+
+    void MoreCard(ColonySnapshot s, Selection sel)
+    {
+        Card? card = !sel.MoreOpen ? null : sel.Building is { } b ? Cards.Building(s, b) : sel.Colonist is { } c ? Cards.Colonist(s, c) : null;
+        _more.Visible = card != null;
+        if (card == null) return;
+        _moreTitle.Text = card.Title;
+        _moreWhy.Text = card.Why;
+        while (_moreLines.GetChildCount() < card.Lines.Count)
+        {
+            var l = new Label();
+            l.AddThemeFontSizeOverride("font_size", 13);
+            _moreLines.AddChild(l);
+        }
+        for (int i = 0; i < _moreLines.GetChildCount(); i++)
+        {
+            var l = (Label)_moreLines.GetChild(i);
             l.Visible = i < card.Lines.Count;
-            if (i < card.Lines.Count)
-            {
-                l.Text = card.Lines[i];
-                l.AddThemeColorOverride("font_color", card.Lines[i].StartsWith("Cut", StringComparison.Ordinal) ? Warn : card.Lines[i].StartsWith("+", StringComparison.Ordinal) ? Good : Ink);
-            }
+            if (!l.Visible) continue;
+            l.Text = card.Lines[i];
+            l.AddThemeColorOverride("font_color", card.Lines[i].StartsWith("Cut", StringComparison.Ordinal) ? MetalPaint.Amber : card.Lines[i].StartsWith("+", StringComparison.Ordinal) ? MetalPaint.Green : MetalPaint.Ink);
         }
-        _cardButtons.Visible = canUp || canDown || switchedOn != null;
-        _up.Visible = _down.Visible = canUp || canDown;
-        _up.Disabled = !canUp; _down.Disabled = !canDown;
-        _switch.Visible = switchedOn != null;
-        _switch.Text = switchedOn == false ? "Switch on" : "Switch off";
+        _more.Size = Vector2.Zero;
+        PlaceMore();
     }
+}
 
-    public void HideCard() => _card.Visible = false;
-
-    public bool CardVisible => _card.Visible;
-
-    static Label L(string text, int size, Color c)
-    {
-        var l = new Label { Text = text, MouseFilter = Control.MouseFilterEnum.Ignore };
-        l.AddThemeFontSizeOverride("font_size", size);
-        l.AddThemeColorOverride("font_color", c);
-        l.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.6f));
-        return l;
-    }
-
-    static StyleBoxFlat Box(Color bg, int radius, int pad)
-    {
-        var b = new StyleBoxFlat { BgColor = bg };
-        b.SetCornerRadiusAll(radius);
-        b.ContentMarginLeft = b.ContentMarginRight = pad + 4;
-        b.ContentMarginTop = b.ContentMarginBottom = pad;
-        return b;
-    }
+/// <summary>What is selected, as the console needs it: the building or colonist, and which levers work now.</summary>
+public readonly record struct Selection(BuildingSnap? Building, CrewMemberSnap? Colonist, bool CanUp, bool CanDown, bool? SwitchedOn, bool MoreOpen)
+{
+    public bool None => Building == null && Colonist == null;
 }

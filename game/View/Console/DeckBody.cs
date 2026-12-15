@@ -1,0 +1,379 @@
+using MarsColony.Advice;
+
+namespace MarsColony.View;
+
+/// <summary>
+/// The console's centre body: with nothing selected the tabs Colony / Needs you / Goals; with a selection its head (picture, name, state, the
+/// lever buttons) and its why line over three columns. A fixed pool of labels and buttons: a refresh sets words, it never builds rows.
+/// </summary>
+public sealed partial class DeckBody : Control
+{
+    public event Action<string>? TabPressed;
+    public event Action<string>? NeedPressed;
+    public event Action<string>? KeyPressed;
+
+    public bool Small { get; set; }
+
+    readonly List<Button> _tabs = new();
+    readonly Label _tabHint = Caps("");
+    readonly NeedsList _needs = new();
+    readonly DeckColumns _columns = new();
+    readonly SelectionHead _head = new();
+    readonly Label _why = new() { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Stop };
+    string _tab = "colony";
+    bool _nothing = true;
+    static readonly string[] TabIds = { "colony", "needs", "goals" };
+
+    public string Tab => _tab;
+
+    public override void _Ready()
+    {
+        MouseFilter = MouseFilterEnum.Pass;
+        foreach (var (id, label) in new[] { ("colony", "Colony"), ("needs", "Needs you"), ("goals", "Goals") })
+        {
+            var b = new Button { Text = label, ToggleMode = true, FocusMode = FocusModeEnum.None };
+            string tab = id;
+            b.Pressed += () => TabPressed?.Invoke(tab);
+            _tabs.Add(b);
+            AddChild(b);
+        }
+        _tabHint.HorizontalAlignment = HorizontalAlignment.Right;
+        AddChild(_tabHint);
+        AddChild(_needs);
+        _needs.NeedPressed += id => NeedPressed?.Invoke(id);
+        AddChild(_columns);
+        AddChild(_head);
+        _head.KeyPressed += id => KeyPressed?.Invoke(id);
+        _why.AddThemeFontSizeOverride("font_size", 14);
+        AddChild(_why);
+        Resized += Arrange;
+    }
+
+    static Label Caps(string text)
+    {
+        var l = new Label { Text = text, MouseFilter = MouseFilterEnum.Ignore };
+        l.AddThemeFontOverride("font", MetalPaint.Caps);
+        l.AddThemeFontSizeOverride("font_size", 9);
+        l.AddThemeColorOverride("font_color", MetalPaint.InkFaint);
+        return l;
+    }
+
+    public void Arrange()
+    {
+        float w = Size.X, h = Size.Y;
+        float tabH = Small ? 21 : 23, x = 0;
+        foreach (var t in _tabs)
+        {
+            t.Visible = _nothing;
+            float tw = MetalPaint.Width(MetalPaint.Face, t.Text, 13) + 22;
+            t.Position = new Vector2(x, 0);
+            t.Size = new Vector2(tw, tabH);
+            x += tw + 4;
+        }
+        _tabHint.Visible = _nothing;
+        _tabHint.Position = new Vector2(x + 10, 6);
+        _tabHint.Size = new Vector2(Mathf.Max(0, w - x - 10), tabH);
+        float top = _nothing ? tabH + 6 : 0;
+        float headW = _nothing ? 0 : Mathf.Clamp(w * 0.31f, 240, 360);
+        _head.Visible = !_nothing;
+        _head.Position = Vector2.Zero;
+        _head.Size = new Vector2(headW, h);
+        _head.Small = Small;
+        _needs.Visible = _nothing && _tab == "needs";
+        _needs.Position = new Vector2(0, top);
+        _needs.Size = new Vector2(w, h - top);
+        _needs.Small = Small;
+        _columns.Visible = !_needs.Visible;
+        float cx = _nothing ? 0 : headW + 16;
+        float whyH = _nothing ? 0 : Small ? 19 : 21;
+        _why.Visible = !_nothing;
+        _why.Position = new Vector2(cx, 0);
+        _why.Size = new Vector2(Mathf.Max(0, w - cx), whyH);
+        _columns.Position = new Vector2(cx, top + whyH + (_nothing ? 0 : 3));
+        _columns.Size = new Vector2(w - cx, h - top - whyH - (_nothing ? 0 : 3));
+        _columns.Small = Small;
+        _columns.QueueRedraw();
+    }
+
+    public void SetTab(string tab)
+    {
+        if (tab == _tab) return;
+        _tab = tab;
+        Arrange();
+    }
+
+    public void ShowNothing(IReadOnlyList<Need> needs, IReadOnlyList<DeckColumn> colony, IReadOnlyList<DeckColumn> goals)
+    {
+        if (!_nothing) { _nothing = true; Arrange(); }
+        for (int i = 0; i < _tabs.Count; i++)
+        {
+            _tabs[i].SetPressedNoSignal(TabIds[i] == _tab);
+            string text = TabIds[i] switch { "needs" => needs.Count > 0 ? $"Needs you · {needs.Count}" : "Needs you", _ => _tabs[i].Text };
+            if (_tabs[i].Text != text) { _tabs[i].Text = text; Arrange(); }
+        }
+        _tabHint.Text = _tab switch
+        {
+            "needs" => "MOST URGENT FIRST · EACH ROW LIGHTS ITS NUMBER UP TOP · CLICK GOES TO THE BUILDING",
+            "goals" => "EARTH'S GOALS · NOT IN THIS MILESTONE YET",
+            _ => "THE COLONY AT A GLANCE · HOVER THE TOP STRIP FOR MORE",
+        };
+        if (_tab == "needs") _needs.Show(needs);
+        else _columns.Show(_tab == "goals" ? goals : colony);
+    }
+
+    public void ShowSelection(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> levers)
+    {
+        if (_nothing) { _nothing = false; Arrange(); }
+        _head.Show(card, thumb, levers);
+        if (_why.Text != card.Why) { _why.Text = card.Why; _why.TooltipText = card.Why; }
+        _why.AddThemeColorOverride("font_color", card.StatusTone >= Tone.Notice ? MetalPaint.ToneInk(card.StatusTone, MetalPaint.Ink) : MetalPaint.Ink);
+        _columns.Show(card.Columns);
+    }
+}
+
+/// <summary>Up to four columns of label and number rows, each with a small-caps head. Drawn by hand from the words, so a refresh is a redraw.</summary>
+public sealed partial class DeckColumns : Control
+{
+    public bool Small { get; set; }
+    IReadOnlyList<DeckColumn> _cols = Array.Empty<DeckColumn>();
+    readonly List<(Rect2 Rect, string Tip)> _tips = new();
+
+    public DeckColumns() { MouseFilter = MouseFilterEnum.Pass; TooltipText = " "; }
+
+    public void Show(IReadOnlyList<DeckColumn> cols)
+    {
+        _cols = cols;
+        QueueRedraw();
+    }
+
+    public override string _GetTooltip(Vector2 at)
+    {
+        foreach (var (r, tip) in _tips) if (r.HasPoint(at)) return tip;
+        return "";
+    }
+
+    public override void _Draw()
+    {
+        _tips.Clear();
+        int n = Math.Max(1, _cols.Count);
+        float gap = 18, w = (Size.X - gap * (n - 1)) / n;
+        int size = Small ? 13 : 14, head = Small ? 9 : 10;
+        float line = Small ? 17 : 19;
+        for (int i = 0; i < _cols.Count; i++)
+        {
+            float x = i * (w + gap);
+            if (i > 0) DrawLine(new Vector2(x - gap / 2, 2), new Vector2(x - gap / 2, Size.Y - 2), new Color(1, 1, 1, 0.07f), 1f);
+            var col = _cols[i];
+            float y = head + 3;
+            MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x, y), col.Head, head, MetalPaint.InkFaint);
+            y += 3;
+            int rows = (int)Math.Min(col.Rows.Count, Math.Max(1, Math.Floor((Size.Y - y) / line)));
+            if (col.Rows.Count == 0) MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y + line - 4), "nothing", size, MetalPaint.InkFaint);
+            for (int k = 0; k < rows; k++)
+            {
+                var row = col.Rows[k];
+                y += line;
+                var ink = MetalPaint.ToneInk(row.Tone, MetalPaint.Ink);
+                float rw = row.Right.Length > 0 ? MetalPaint.Width(MetalPaint.Bold, row.Right, size) : 0;
+                string left = row.Left;
+                float room = w - rw - 10;
+                while (left.Length > 3 && MetalPaint.Width(MetalPaint.Face, left, size) > room) left = left[..^2] + "…";
+                var leftInk = row.Right.Length == 0 ? (row.Tone == Tone.Calm ? MetalPaint.Ink : ink) : MetalPaint.InkDim.Lerp(ink, row.Tone == Tone.Calm ? 0.15f : 0.6f);
+                MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y - 4), left, size, leftInk);
+                if (row.Right.Length > 0) MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + w - rw, y - 4), row.Right, size, ink);
+                if (row.Tip.Length > 0 || left != row.Left) _tips.Add((new Rect2(x, y - line, w, line), row.Tip.Length > 0 ? row.Tip : row.Left));
+            }
+            if (col.Rows.Count > rows)
+            {
+                string more = $"+{col.Rows.Count - rows} more";
+                MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + w - MetalPaint.Width(MetalPaint.Face, more, 11), head + 3), more, 11, MetalPaint.InkFaint);
+                _tips.Add((new Rect2(x, 0, w, head + 6), string.Join("\n", col.Rows.Skip(rows).Select(r => r.Right.Length > 0 ? $"{r.Left}: {r.Right}" : r.Left))));
+            }
+        }
+    }
+}
+
+/// <summary>
+/// The Needs you tab: the rows in two columns, most urgent first, each a dot in its tone, its title and its detail. A fixed pool of rows;
+/// a click on a row with a building selects it. The rest is "+N more".
+/// </summary>
+public sealed partial class NeedsList : Control
+{
+    public event Action<string>? NeedPressed;
+    public bool Small { get; set; }
+    const int Pool = 12;
+    readonly List<Button> _rows = new();
+    readonly List<(Color Dot, string Title, string Detail, string? Id)> _shown = new();
+    readonly Label _more = new() { MouseFilter = MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Right };
+    readonly Label _calm = new() { MouseFilter = MouseFilterEnum.Ignore, Text = "Nothing needs you right now. HALE-9 watches the rest." };
+
+    public override void _Ready()
+    {
+        for (int i = 0; i < Pool; i++)
+        {
+            int idx = i;
+            var b = new Button { Flat = true, FocusMode = FocusModeEnum.None, ClipText = true, Alignment = HorizontalAlignment.Left };
+            b.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
+            b.AddThemeStyleboxOverride("disabled", new StyleBoxEmpty());
+            b.Pressed += () => { if (idx < _shown.Count && _shown[idx].Id is { } id) NeedPressed?.Invoke(id); };
+            b.Draw += () => DrawRow(b, idx);
+            _rows.Add(b);
+            AddChild(b);
+        }
+        _more.AddThemeFontSizeOverride("font_size", 11);
+        _more.AddThemeColorOverride("font_color", MetalPaint.InkFaint);
+        AddChild(_more);
+        _calm.AddThemeColorOverride("font_color", MetalPaint.InkDim);
+        _calm.AddThemeFontSizeOverride("font_size", 14);
+        AddChild(_calm);
+        Resized += () => Show(_last);
+    }
+
+    IReadOnlyList<Need> _last = Array.Empty<Need>();
+
+    public void Show(IReadOnlyList<Need> needs)
+    {
+        _last = needs;
+        float line = Small ? 19 : 21;
+        int perCol = Math.Max(1, (int)Math.Floor(Size.Y / line));
+        int fit = Math.Min(Pool, perCol * 2);
+        int shown = Math.Min(needs.Count, needs.Count > fit ? fit - 1 : fit);
+        _shown.Clear();
+        float colW = (Size.X - 20) / 2;
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            var b = _rows[i];
+            b.Visible = i < shown;
+            if (i >= shown) continue;
+            var n = needs[i];
+            _shown.Add((MetalPaint.ToneInk(n.Tone, MetalPaint.InkDim), n.Title, n.Detail, n.BuildingId));
+            int col = i / perCol, row = i % perCol;
+            b.Position = new Vector2(col * (colW + 20), row * line);
+            b.Size = new Vector2(colW, line);
+            b.Disabled = n.BuildingId == null;
+            b.MouseDefaultCursorShape = n.BuildingId != null ? CursorShape.PointingHand : CursorShape.Arrow;
+            b.TooltipText = n.Detail.Length > 0 ? $"{n.Title}: {n.Detail}" : n.Title;
+            b.QueueRedraw();
+        }
+        _more.Visible = needs.Count > shown;
+        _more.Text = $"+{needs.Count - shown} more";
+        _more.Position = new Vector2(colW + 20, (perCol - 1) * line + 2);
+        _more.Size = new Vector2(colW, line);
+        _calm.Visible = needs.Count == 0;
+        _calm.Position = new Vector2(0, 2);
+        _calm.Size = new Vector2(Size.X, line);
+    }
+
+    void DrawRow(Button b, int i)
+    {
+        if (i >= _shown.Count) return;
+        var (dot, title, detail, id) = _shown[i];
+        float h = b.Size.Y, size = Small ? 13 : 14;
+        if (b.IsHovered() && id != null) b.DrawRect(new Rect2(Vector2.Zero, b.Size), new Color(1, 1, 1, 0.05f));
+        b.DrawCircle(new Vector2(6, h / 2), 3.5f, dot);
+        float x = MetalPaint.Text(b, MetalPaint.Bold, new Vector2(16, h / 2 + size * 0.36f), title, (int)size, MetalPaint.Ink);
+        if (detail.Length == 0) return;
+        string d = "  " + detail;
+        float room = b.Size.X - x - 4;
+        while (d.Length > 4 && MetalPaint.Width(MetalPaint.Face, d, (int)size - 1) > room) d = d[..^2] + "…";
+        MetalPaint.Text(b, MetalPaint.Face, new Vector2(x, h / 2 + size * 0.36f), d, (int)size - 1, MetalPaint.InkDim);
+    }
+}
+
+/// <summary>The selection's head: a picture in a recessed well, the name, what it is, its state in a pill, and the lever buttons.</summary>
+public sealed partial class SelectionHead : Control
+{
+    public event Action<string>? KeyPressed;
+    public bool Small { get; set; }
+    DeckCard? _card;
+    Texture2D? _thumb;
+    string? _thumbPath;
+    readonly List<Button> _levers = new();
+    readonly List<string> _leverIds = new();
+
+    public override void _Ready()
+    {
+        MouseFilter = MouseFilterEnum.Pass;
+        for (int i = 0; i < 4; i++)
+        {
+            int idx = i;
+            var b = new Button { FocusMode = FocusModeEnum.None, Visible = false, ToggleMode = true };
+            b.AddThemeFontSizeOverride("font_size", 12);
+            b.Pressed += () => { if (idx < _leverIds.Count) KeyPressed?.Invoke(_leverIds[idx]); };
+            _levers.Add(b);
+            AddChild(b);
+        }
+    }
+
+    public void Show(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> levers)
+    {
+        _card = card;
+        if (thumb != _thumbPath)
+        {
+            _thumbPath = thumb;
+            _thumb = thumb != null && ResourceLoader.Exists(thumb) ? GD.Load<Texture2D>(thumb) : null;
+        }
+        // the levers: two rows of two beside the picture, against the bottom
+        float pic = Pic, x0 = pic + 12, bh = Small ? 21 : 23;
+        float bw = Mathf.Floor((Size.X - x0 - 4) / 2);
+        _leverIds.Clear();
+        int shown = 0, count = levers.Count(k => k != null), rows = (Math.Min(count, _levers.Count) + 1) / 2;
+        foreach (var k in levers)
+        {
+            if (k == null || shown >= _levers.Count) continue;
+            var b = _levers[shown];
+            _leverIds.Add(k.Id);
+            b.Visible = true;
+            b.Text = k.Label;
+            b.Disabled = !k.Enabled;
+            b.TooltipText = k.Tip;
+            b.ButtonPressed = k.Lit;
+            int row = shown / 2, col = shown % 2;
+            b.Position = new Vector2(x0 + col * (bw + 4), Size.Y - (rows - row) * (bh + 3) + 3);
+            b.Size = new Vector2(bw, bh);
+            shown++;
+        }
+        for (int i = shown; i < _levers.Count; i++) _levers[i].Visible = false;
+        QueueRedraw();
+    }
+
+    float Pic => Mathf.Min(Size.Y - 4, Small ? 84 : 104);
+
+    public override void _Draw()
+    {
+        if (_card == null) return;
+        float pic = Pic;
+        var well = new Rect2(0, 2, pic, pic);
+        MetalPaint.Inset(this, well, new Color(0.04f, 0.05f, 0.06f, 0.98f), null, 4f);
+        if (_thumb != null)
+        {
+            var ts = _thumb.GetSize();
+            float s = Mathf.Min((pic - 8) / ts.X, (pic - 8) / ts.Y);
+            var sz = ts * s;
+            DrawTextureRect(_thumb, new Rect2(well.GetCenter() - sz / 2, sz), false);
+        }
+        else
+        {
+            var c = well.GetCenter();
+            DrawCircle(c + new Vector2(0, -pic * 0.12f), pic * 0.13f, MetalPaint.InkDim);
+            DrawCircle(c + new Vector2(0, pic * 0.22f), pic * 0.22f, MetalPaint.InkDim);
+            DrawRect(new Rect2(well.Position.X + 4, c.Y + pic * 0.34f, pic - 8, pic * 0.16f - 4), new Color(0.04f, 0.05f, 0.06f, 0.98f));
+        }
+        var dot = MetalPaint.ToneInk(_card.StatusTone, MetalPaint.Green);
+        DrawCircle(new Vector2(pic - 7, 9), 3.5f, dot);
+        float x = pic + 12, size = Small ? 17 : 19;
+        string title = _card.Title;
+        float room = Size.X - x - 4;
+        while (title.Length > 4 && MetalPaint.Width(MetalPaint.Bold, title, (int)size) > room) title = title[..^2] + "…";
+        MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, size + 1), title, (int)size, MetalPaint.Ink);
+        float sx = MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, size + 17), _card.Sub, 12, MetalPaint.InkDim);
+        // the state pill, after what it is
+        int ps = 11;
+        float pw = MetalPaint.Width(MetalPaint.Face, _card.Status, ps) + 16, py = size + 4;
+        x = sx + 8;
+        var pill = new Rect2(x, py, pw, 17);
+        DrawRect(pill, dot with { A = 0.16f });
+        DrawRect(pill, dot with { A = 0.7f }, false, 1f);
+        MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + 8, py + 13), _card.Status, ps, dot.Lightened(0.2f));
+    }
+}
