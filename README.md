@@ -30,7 +30,7 @@ Double-click `play.bat` (it builds the view, imports on the first run, and start
 - The bottom left shows the sim thread's ms/tick and ms per frame, the view's fps, and the forecast's cost.
 
 Switches go after the .bat, or after `--` on a Godot command line: `--tight`, `--crew N`, `--skip-to SOL`, `--speed 0-4`,
-`--order bump:ID:+1,off:ID`, `--select ID|crew:N`, `--cam base|wide|top|colony|block`, `--roofs on|off`, `--shot FILE` (saves a screenshot after `--frames N` frames, then quits).
+`--order bump:ID:+1,off:ID` (+1 = one band up, as Band up), `--select ID|crew:N`, `--cam base|wide|top|colony|block`, `--roofs on|off`, `--shot FILE` (saves a screenshot after `--frames N` frames, then quits).
 
 ## Run headless
 

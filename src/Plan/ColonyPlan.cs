@@ -4,6 +4,8 @@ namespace MarsColony.Plan;
 
 public abstract record Order;
 /// <summary>Move one building up (-1) or down (+1) a band. The bump moves the whole building.</summary>
+/// <summary>Move a building's bumpable parts by Delta bands in the band order: -1 is one band up (higher priority),
+/// +1 one band down. Life support never moves.</summary>
 public sealed record BumpOrder(string BuildingId, int Delta) : Order;
 /// <summary>Switch a building off (On = false) or back on. Off: it asks for nothing and makes nothing. Not a cut: the player's intent.</summary>
 public sealed record SwitchOrder(string BuildingId, bool On) : Order;

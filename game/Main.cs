@@ -14,7 +14,7 @@ namespace MarsColony.View;
 /// own thread (LiveColony); this node only draws the newest snapshot and places the colonists between ticks.
 ///
 /// Switches (after --): --tight (the tight-power start), --crew N (scale copies, dummy buildings), --skip-to SOL,
-/// --speed 0-4, --select ID (a building id, or crew:N), --order bump:ID:-1,off:ID, --cam base|wide|top|colony,
+/// --speed 0-4, --select ID (a building id, or crew:N), --order bump:ID:+1 (up) or -1 (down),off:ID, --cam base|wide|top|colony,
 /// --roofs on|off, --shot FILE.png (save one frame and quit), --frames N (frames before the shot).
 /// </summary>
 public partial class Main : Node3D
@@ -58,7 +58,8 @@ public partial class Main : Node3D
             foreach (var o in orders.Split(',', StringSplitOptions.RemoveEmptyEntries))
             {
                 var p = o.Split(':');
-                if (p[0] == "bump") _live.Order(new BumpOrder(p[1], int.Parse(p[2], Inv)));
+                // bump:ID:+1 is one band up (higher priority), like the card's Band up; the order counts in band steps down
+                if (p[0] == "bump") _live.Order(new BumpOrder(p[1], -int.Parse(p[2], Inv)));
                 else if (p[0] == "off") _live.Order(new SwitchOrder(p[1], false));
                 else if (p[0] == "eva") _live.Order(new EvaOrder(p[1]));
             }
@@ -277,16 +278,18 @@ public partial class Main : Node3D
         return n;
     }
 
-    /// <summary>"Lab (dummy): off, battery under research floor": the why line's state and first reason, for a label over the model.</summary>
+    /// <summary>"T1 base: Beds off, battery under homes floor": the why line's part, state and first reason, for a label over
+    /// the model. The part stays in: a building whose bunks dropped is not a building that is off.</summary>
     static string ShortLabel(BuildingSnap b, string why)
     {
         int colon = why.IndexOf(": ", StringComparison.Ordinal);
-        if (colon < 0) return b.Name;
-        string head = why[..colon], reason = why[(colon + 2)..];
+        if (colon < 0 || !why.StartsWith(b.Name, StringComparison.Ordinal)) return b.Name;
+        string head = why[b.Name.Length..colon].Trim(), reason = why[(colon + 2)..];
         int paren = reason.IndexOf(" (", StringComparison.Ordinal);
         if (paren > 0) reason = reason[..paren];
-        string state = head.EndsWith(" off", StringComparison.Ordinal) ? "off" : head[(head.LastIndexOf(' ') + 1)..];
-        return $"{b.Name}: {state}, {reason}";
+        if (head.StartsWith('(')) head = head[1..].Replace(")", "");   // "(Beds) at 38%" -> "Beds at 38%"
+        if (b.Parts.Count > 1 && !b.Off && !b.WornOut) reason += "; the rest runs";
+        return $"{b.Name}: {head}, {reason}";
     }
 
     static Rect2 Bounds(ColonySnapshot s)

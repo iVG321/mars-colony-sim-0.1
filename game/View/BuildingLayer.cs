@@ -78,11 +78,14 @@ public sealed partial class BuildingLayer : Node3D
     /// <summary>Per snapshot: the state of each building, written only where it changed.</summary>
     public void Apply(ColonySnapshot s, float night)
     {
-        var cutShare = new Dictionary<string, double>(StringComparer.Ordinal);
+        // the tint follows how much of the building's power went missing, not its worst part:
+        // a base whose bunks dropped but whose life support runs is lightly marked, not drawn as dead
+        var missingW = new Dictionary<string, double>(StringComparer.Ordinal);
+        var anyCut = new HashSet<string>(StringComparer.Ordinal);
         foreach (var c in s.Cuts)
         {
-            double share = c.AskedPerS > 0 ? c.GotPerS / c.AskedPerS : 0;
-            cutShare[c.BuildingId] = cutShare.TryGetValue(c.BuildingId, out var v) ? Math.Min(v, share) : share;
+            anyCut.Add(c.BuildingId);
+            if (c.Resource == "power") missingW[c.BuildingId] = missingW.GetValueOrDefault(c.BuildingId) + Math.Max(0, c.AskedPerS - c.GotPerS);
         }
         float nightQ = Mathf.Round(night * 20) / 20;
         foreach (var set in _kinds.Values)
@@ -92,7 +95,13 @@ public sealed partial class BuildingLayer : Node3D
                 var b = s.Buildings[set.Buildings[k]];
                 bool stopped = b.Off || b.WornOut;
                 float g = b.WornOut ? 0.3f : b.Off ? 0.42f : 1f;
-                float cut = cutShare.TryGetValue(b.Id, out var sh) && !stopped ? (sh <= 1e-6 ? 0.6f : 0.35f) : 0f;
+                float cut = 0f;
+                if (!stopped && anyCut.Contains(b.Id))
+                {
+                    double miss = missingW.GetValueOrDefault(b.Id), asked = miss + Math.Max(0, b.PowerW);
+                    cut = asked > 1 ? 0.15f + 0.45f * (float)(miss / asked) : 0.35f;
+                    cut = Mathf.Round(cut * 20) / 20; // quantised, so small swings do not rewrite the buffers
+                }
                 bool powered = !stopped && b.PowerW > 1;
                 float r = nightQ * (powered ? 1f : stopped ? 0f : 0.15f);
                 int o = k * 3;
