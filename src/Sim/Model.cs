@@ -29,6 +29,10 @@ internal sealed class Model
     public readonly string[] BId, BKind, BName;
     public readonly int[] BSite, BBand;
     public readonly double[] BLifeS; // 0 = no wear part
+    public readonly double[] BX, BY, BRot, BHalfX, BHalfY; // centre in world metres; half extents after the turn
+    public readonly bool[] BIndoor;     // has an air volume: a pressurised room
+    public readonly bool[] BSwitchable; // has something a switch turns off (a converter, a generator, a place or a special)
+    public readonly int[] BAirlock;     // airlock index, -1 if not an airlock
     public int BuildingCount => BId.Length;
 
     // nets
@@ -101,10 +105,14 @@ internal sealed class Model
             foreach (var s in scen.Sites)
             {
                 string sid = k == 0 ? s.Id : $"{s.Id}@{k}";
-                var bl = s.Buildings.Select(b => new PlacedBuilding { Kind = b.Kind, Id = k == 0 ? b.Id : $"{b.Id}@{k}", Start = b.Start }).ToList();
+                var bl = s.Buildings.Select(b => new PlacedBuilding { Kind = b.Kind, Id = k == 0 ? b.Id : $"{b.Id}@{k}", Start = b.Start, X = b.X, Y = b.Y, Rot = b.Rot }).ToList();
                 if (copies > 1 && scen.Scale != null)
-                    foreach (var extra in scen.Scale.ExtraPerSite)
-                        bl.Add(new PlacedBuilding { Kind = extra, Id = $"{extra}@{k}", Start = new Dictionary<string, double>() });
+                    for (int e = 0; e < scen.Scale.ExtraPerSite.Length; e++)
+                    {
+                        var at = e < scen.Scale.ExtraAt.Count ? scen.Scale.ExtraAt[e] : (0.0, 0.0);
+                        string extra = scen.Scale.ExtraPerSite[e];
+                        bl.Add(new PlacedBuilding { Kind = extra, Id = $"{extra}@{k}", Start = new Dictionary<string, double>(), X = at.Item1, Y = at.Item2 });
+                    }
                 double spacing = scen.Scale?.SpacingM ?? 50;
                 sites.Add((sid, s.X + spacing * (k % 25), s.Y + spacing * (k / 25), bl));
                 if (k > 0 && scen.Scale != null) links.Add(new LinkDef(scen.Scale.Link, scen.Sites[0].Id, sid));
@@ -148,6 +156,8 @@ internal sealed class Model
         // ---- buildings and parts
         var bId = new List<string>(); var bKind = new List<string>(); var bName = new List<string>();
         var bSite = new List<int>(); var bBand = new List<int>(); var bLife = new List<double>();
+        var bX = new List<double>(); var bY = new List<double>(); var bRot = new List<double>(); var bHx = new List<double>(); var bHy = new List<double>();
+        var bIndoor = new List<bool>(); var bSwitch = new List<bool>(); var bAirlock = new List<int>();
         var sB = new List<int>(); var sR = new List<int>(); var sN = new List<int>(); var sCap = new List<double>();
         var sCh = new List<double>(); var sDis = new List<double>(); var sVol = new List<double>(); var sLeak = new List<double>(); var sAir = new List<bool>();
         var netEff = new double[N]; var netEffSet = new bool[N];
@@ -173,6 +183,12 @@ internal sealed class Model
                 int b = bId.Count;
                 int famBand = Spine.BandIndex(Spine.FamilyBand[def.Family]);
                 bId.Add(pb.Id); bKind.Add(def.Id); bName.Add(def.Name); bSite.Add(s); bBand.Add(famBand);
+                bool turned = ((int)Math.Round(pb.Rot / 90.0) & 1) == 1;
+                bX.Add(sites[s].x + pb.X); bY.Add(sites[s].y + pb.Y); bRot.Add(pb.Rot);
+                bHx.Add((turned ? def.FootprintD : def.FootprintW) / 2); bHy.Add((turned ? def.FootprintW : def.FootprintD) / 2);
+                bIndoor.Add(def.Parts.Any(p => p.Type == PartType.AirVolume));
+                bSwitch.Add(def.Special != null || def.Parts.Any(p => p.Type is PartType.Converter or PartType.Generator or PartType.Place));
+                bAirlock.Add(def.Special?.Kind == "airlock" ? aB.Count : -1);
                 double life = 0;
                 int PartBand(PartDef p) => p.Band != null ? Spine.BandIndex(p.Band) : famBand;
                 bool anyPart = false;
@@ -302,6 +318,8 @@ internal sealed class Model
         }
 
         BId = bId.ToArray(); BKind = bKind.ToArray(); BName = bName.ToArray(); BSite = bSite.ToArray(); BBand = bBand.ToArray(); BLifeS = bLife.ToArray();
+        BX = bX.ToArray(); BY = bY.ToArray(); BRot = bRot.ToArray(); BHalfX = bHx.ToArray(); BHalfY = bHy.ToArray();
+        BIndoor = bIndoor.ToArray(); BSwitchable = bSwitch.ToArray(); BAirlock = bAirlock.ToArray();
         SBuilding = sB.ToArray(); SRes = sR.ToArray(); SNet = sN.ToArray(); SCap = sCap.ToArray(); SChargeW = sCh.ToArray();
         SDischargeW = sDis.ToArray(); SVolume = sVol.ToArray(); SLeakPerS = sLeak.ToArray(); SAir = sAir.ToArray();
         CBuilding = cB.ToArray(); CName = cName.ToArray(); CMinLoad = cMin.ToArray();
@@ -407,7 +425,21 @@ internal sealed class Model
         for (int p = 0; p < PBuilding.Length; p++) SiteBeds[PSite[p]] += PSeats[p];
         Copies = copies;
         CrewCount = crewTarget > 0 ? crewTarget : scen.CrewPerSite * scen.Sites.Count;
+
+        // where colonists can go: each site's airlock and its outdoor buildings (no air volume, not an airlock)
+        SiteAirlock = Enumerable.Repeat(-1, S).ToArray();
+        for (int a = ABuilding.Length - 1; a >= 0; a--) SiteAirlock[ASite[a]] = a;
+        var outCount = new int[S + 1];
+        for (int b = 0; b < BId.Length; b++) if (!BIndoor[b] && BAirlock[b] < 0) outCount[BSite[b] + 1]++;
+        for (int s = 0; s < S; s++) outCount[s + 1] += outCount[s];
+        SiteOutStart = (int[])outCount.Clone();
+        SiteOutList = new int[outCount[S]];
+        var oc = (int[])outCount.Clone();
+        for (int b = 0; b < BId.Length; b++) if (!BIndoor[b] && BAirlock[b] < 0) SiteOutList[oc[BSite[b]]++] = b;
     }
+
+    public readonly int[] SiteAirlock;               // per site: its first airlock, -1 if none
+    public readonly int[] SiteOutStart, SiteOutList; // per site: the outdoor buildings a chore can go to
 
     public readonly List<int> ConvBand = new();
     public readonly List<(int store, double kg)> StartStore;

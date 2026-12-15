@@ -33,6 +33,9 @@ public sealed class ColonyHost
     /// <summary>Runs the same tick ahead on a copy and reports the clocks. The colony itself does not move.</summary>
     public ForecastSnapshot Forecast(double horizonSols) => Forecaster.Run(_colony, horizonSols, Data.Crew.Need("co2_danger_kpa"));
 
+    /// <summary>Copies the colony now; the job runs the copy ahead on any thread and leaves the colony alone.</summary>
+    public Func<ForecastSnapshot> PrepareForecast(double horizonSols) => Forecaster.Prepare(_colony, horizonSols, Data.Crew.Need("co2_danger_kpa"));
+
     public long Tick => _colony.Tick;
     public double TimeS => _colony.TimeS;
     public double TickS => _colony.TickS;

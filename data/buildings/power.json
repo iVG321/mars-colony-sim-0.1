@@ -33,6 +33,23 @@
     ]
   },
 
+  "kilopower_small": {
+    "header": {
+      "name": "Kilopower reactor (small)",
+      "footprint": [8, 8],
+      "clearance": 30,
+      "ports": ["power"],
+      "build_cost": { "crates": 3, "crew_hours": 10 },
+      "unlock": "start",
+      "model": "kilopower",
+      "source": "The tight-power start's reactor. Kilopower designs span 1 to 10 kWe (NASA Kilopower project); 3 kWe is a placeholder pick, a bit over half the 4-crew base's life support peak, so the battery and the bands have to carry the rest. Fade, ramp and life as the big unit"
+    },
+    "parts": [
+      { "part": "generator", "law": "fission", "rated_kw": 3.0, "fade_per_year": 0.03, "ramp_h": 6, "life_years": 10 },
+      { "part": "wear", "life_sols": 3557 }
+    ]
+  },
+
   "battery_bank": {
     "header": {
       "name": "Battery bank",

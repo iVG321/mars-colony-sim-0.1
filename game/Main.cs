@@ -1,8 +1,320 @@
-using Godot;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using MarsColony.Advice;
+using MarsColony.Data;
+using MarsColony.Host;
+using MarsColony.Plan;
+using MarsColony.Snapshot;
 
 namespace MarsColony.View;
 
-// View layer: reads snapshots, sends orders to Plan (ARCHITECTURE.md). Nothing here yet.
+/// <summary>
+/// The View (ARCHITECTURE.md section 1): reads snapshots through the Host and sends orders to Plan. The colony runs on its
+/// own thread (LiveColony); this node only draws the newest snapshot and places the colonists between ticks.
+///
+/// Switches (after --): --tight (the tight-power start), --crew N (scale copies, dummy buildings), --skip-to SOL,
+/// --speed 0-4, --select ID (a building id, or crew:N), --order bump:ID:+1 (up) or -1 (down),off:ID, --cam base|wide|top|colony,
+/// --roofs on|off, --shot FILE.png (save one frame and quit), --frames N (frames before the shot).
+/// </summary>
 public partial class Main : Node3D
 {
+    static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    static readonly double[] Ladder = { 0, 1, 3, 6, 10 };
+    const double TicksPerSecondAt1x = 1.0; // 1x: one 60 s tick per real second, a sol in about 25 minutes
+
+    LiveColony _live = null!;
+    GameData _data = null!;
+    WorldLayer _world = null!;
+    BuildingLayer _buildings = null!;
+    CrewLayer _crew = null!;
+    CameraRig _rig = null!;
+    Hud _hud = null!;
+    Node3D _marker = null!;
+    Label3D _nameTag = null!;
+    ColonySnapshot? _shown;
+    int _speedIndex = 1, _lastRunning = 1;
+    string? _selected;           // building id, or "crew:N"
+    double _horizon;
+    string? _shot;
+    int _shotFrames = 90, _frames;
+    double _viewMs, _frameMsAvg;
+    Vector2 _pressAt;
+    bool _roofsPinned;
+    const float RoofsOffBelowM = 60f;
+
+    public override void _Ready()
+    {
+        var args = ParseArgs(OS.GetCmdlineUserArgs());
+        string dataDir = Loader.FindDataDir(ProjectSettings.GlobalizePath("res://"));
+        string scenario = Path.Combine(dataDir, "scenarios", args.ContainsKey("tight") ? "start_tight.json" : "start_4crew.json");
+        int crew = args.TryGetValue("crew", out var c) ? int.Parse(c, Inv) : 0;
+        var host = ColonyHost.Load(dataDir, scenario, crew);
+        _data = host.Data;
+        _horizon = host.CrewCount > 50 ? 2 : 30;
+        _live = new LiveColony(host, TicksPerSecondAt1x, _horizon);
+        if (args.TryGetValue("skip-to", out var skip)) _live.SkipTo(double.Parse(skip, Inv));
+        if (args.TryGetValue("order", out var orders))
+            foreach (var o in orders.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var p = o.Split(':');
+                // bump:ID:+1 is one band up (higher priority), like the card's Band up; the order counts in band steps down
+                if (p[0] == "bump") _live.Order(new BumpOrder(p[1], -int.Parse(p[2], Inv)));
+                else if (p[0] == "off") _live.Order(new SwitchOrder(p[1], false));
+                else if (p[0] == "eva") _live.Order(new EvaOrder(p[1]));
+            }
+        if (args.TryGetValue("speed", out var sp)) _speedIndex = Math.Clamp(int.Parse(sp, Inv), 0, 4);
+        _selected = args.TryGetValue("select", out var sel) ? sel : null;
+        _shot = args.TryGetValue("shot", out var shot) ? shot : null;
+        if (args.TryGetValue("frames", out var fr)) _shotFrames = int.Parse(fr, Inv);
+        if (_shot != null && !args.ContainsKey("speed")) _speedIndex = 0;
+
+        var s = _live.Latest;
+        var rect = Bounds(s);
+        _world = new WorldLayer();
+        AddChild(_world);
+        _world.Build(rect);
+        _buildings = new BuildingLayer();
+        AddChild(_buildings);
+        _buildings.RememberHeights(_data);
+        _buildings.Build(s, _data);
+        if (args.TryGetValue("roofs", out var roofs)) { _roofsPinned = true; _buildings.SetCutaway(roofs == "off"); }
+        _crew = new CrewLayer();
+        AddChild(_crew);
+        _rig = new CameraRig();
+        AddChild(_rig);
+        string cam = args.TryGetValue("cam", out var cm) ? cm : "base";
+        if (cam == "wide") _rig.Frame(new Vector3(3, 0, -6), 75, -28, 40);
+        else if (cam == "colony") _rig.Frame(new Vector3(rect.GetCenter().X, 0, -rect.GetCenter().Y), Mathf.Max(rect.Size.X, rect.Size.Y) * 0.75f + 80, -20, 50);
+        else if (cam == "block") _rig.Frame(new Vector3(60, 0, -60), 210, -25, 38);
+        else if (cam == "top") _rig.Frame(new Vector3(2, 0, -10), 95, 0, 80);
+        else _rig.Frame(new Vector3(0, 0, -3), 38, -32, 34);
+        _rig.MaxDistance = Mathf.Max(2500f, Mathf.Max(rect.Size.X, rect.Size.Y) * 2);
+        _marker = Marker();
+        AddChild(_marker);
+        _nameTag = new Label3D { Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 40, PixelSize = 0.008f, OutlineSize = 10, NoDepthTest = true, Visible = false, Modulate = new Color(1, 0.95f, 0.7f) };
+        AddChild(_nameTag);
+
+        _hud = new Hud();
+        AddChild(_hud);
+        _hud.SpeedPicked += i => SetSpeed(i);
+        _hud.BumpPressed += d => { if (_selected != null && !_selected.StartsWith("crew:", StringComparison.Ordinal)) _live.Order(new BumpOrder(_selected, d)); };
+        _hud.SwitchPressed += () =>
+        {
+            var b = _live.Latest.Buildings.FirstOrDefault(x => x.Id == _selected);
+            if (b != null) _live.Order(new SwitchOrder(b.Id, b.Off));
+        };
+        _hud.CardClosed += () => { _selected = null; _hud.HideCard(); };
+        SetSpeed(_speedIndex);
+        _live.Start();
+    }
+
+    void SetSpeed(int i)
+    {
+        _speedIndex = i;
+        if (i > 0) _lastRunning = i;
+        _live.Speed = Ladder[i];
+        _hud?.Speed(i);
+    }
+
+    public override void _Process(double delta)
+    {
+        long t0 = Stopwatch.GetTimestamp();
+        var s = _live.Latest;
+        if (!ReferenceEquals(s, _shown))
+        {
+            _shown = s;
+            _world.Apply(s);
+            _buildings.Apply(s, _world.Night);
+            _buildings.CabinLights(s, _world.Night);
+            var lines = new Dictionary<string, string>(StringComparer.Ordinal);
+            var cutIds = new HashSet<string>(s.Cuts.Select(x => x.BuildingId), StringComparer.Ordinal);
+            if (s.Buildings.Count <= 60)
+                foreach (var (b, line) in Why.Lines(s))
+                    if (b.Off || b.WornOut || cutIds.Contains(b.Id)) lines[b.Id] = ShortLabel(b, line);
+            _buildings.Labels(s, lines);
+            _hud.Strip(s, _live.Forecast, _horizon);
+            RefreshCard(s);
+        }
+        _world.Haze(_rig.Distance);
+        // roofs come off when the camera is close (to see the crew inside), until R pins them
+        if (!_roofsPinned && (_rig.Distance < RoofsOffBelowM) != _buildings.Cutaway) _buildings.SetCutaway(_rig.Distance < RoofsOffBelowM);
+        double now = _live.TimeNowS;
+        _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY);
+        PlaceMarker(s, now);
+        _viewMs = _viewMs * 0.95 + (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency * 0.05;
+        _frameMsAvg = _frameMsAvg * 0.95 + delta * 1000 * 0.05;
+        if (Engine.GetFramesDrawn() % 10 == 0)
+        {
+            _hud.Strip(s, _live.Forecast, _horizon);
+            double fps = Engine.GetFramesPerSecond();
+            double simPerFrame = fps > 0 ? _live.BusyMsPerSecond / fps : 0;
+            _hud.Perf(string.Format(Inv,
+                "Sim thread: {0:0.000} ms/tick, {1:0.0} ticks/s, snapshot {2:0.00} ms, busy {3:0.0} ms/s = {4:0.00} ms per frame   forecast {5:0.0} s for {6:0} sols\n" +
+                "View: {7:0} fps, frame {8:0.0} ms, view work {9:0.00} ms   {10} colonists, {11} buildings",
+                _live.MsPerTick, _live.TicksPerSecond, _live.MsPerSnapshot, _live.BusyMsPerSecond, simPerFrame, _live.ForecastSeconds, _horizon,
+                fps, _frameMsAvg, _viewMs, s.Colonists.Count, s.Buildings.Count));
+        }
+        if (_shot != null && ++_frames == _shotFrames)
+        {
+            var img = GetViewport().GetTexture().GetImage();
+            img.SavePng(_shot);
+            GD.Print($"shot saved: {_shot}  |  {_hudPerfForLog()}");
+            GetTree().Quit();
+        }
+    }
+
+    string _hudPerfForLog() => string.Format(Inv, "sim {0:0.000} ms/tick, {1:0.0} ticks/s, snapshot {2:0.00} ms, busy {3:0.0} ms/s; view {4:0} fps, frame {5:0.0} ms, view work {6:0.00} ms",
+        _live.MsPerTick, _live.TicksPerSecond, _live.MsPerSnapshot, _live.BusyMsPerSecond, Engine.GetFramesPerSecond(), _frameMsAvg, _viewMs);
+
+    void RefreshCard(ColonySnapshot s)
+    {
+        if (_selected == null) { _hud.HideCard(); return; }
+        if (_selected.StartsWith("crew:", StringComparison.Ordinal))
+        {
+            int i = int.Parse(_selected[5..], Inv);
+            if (i < 0 || i >= s.Colonists.Count) return;
+            _hud.ShowCard(Cards.Colonist(s, s.Colonists[i]), false, false, null);
+            return;
+        }
+        var b = s.Buildings.FirstOrDefault(x => x.Id == _selected);
+        if (b == null) return;
+        var bands = s.Bands;
+        int max = _data.Spine.BumpBands;
+        int at = b.BumpedBand != null ? Array.IndexOf(bands, b.BumpedBand) : -1;
+        bool canUp = at > 1 && b.Bump > -max, canDown = at >= 1 && at < bands.Length - 1 && b.Bump < max;
+        _hud.ShowCard(Cards.Building(s, b), canUp, canDown, b.Switchable ? !b.Off : null);
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (e is InputEventKey k && k.Pressed && !k.Echo)
+        {
+            switch (k.Keycode)
+            {
+                case Key.Space: SetSpeed(_speedIndex == 0 ? _lastRunning : 0); break;
+                case Key.Key1: SetSpeed(1); break;
+                case Key.Key2: SetSpeed(2); break;
+                case Key.Key3: SetSpeed(3); break;
+                case Key.Key4: SetSpeed(4); break;
+                case Key.R: _roofsPinned = true; _buildings.SetCutaway(!_buildings.Cutaway); break;
+                case Key.Escape: _selected = null; _hud.HideCard(); break;
+            }
+        }
+        if (e is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left)
+        {
+            if (mb.Pressed) _pressAt = mb.Position;
+            else if (mb.Position.DistanceTo(_pressAt) < 6) Pick(mb.Position);
+        }
+    }
+
+    void Pick(Vector2 screen)
+    {
+        var cam = _rig.Camera;
+        var from = cam.ProjectRayOrigin(screen);
+        var dir = cam.ProjectRayNormal(screen);
+        var s = _live.Latest;
+        double now = _live.TimeNowS;
+        // colonists first: the nearest one to the ray, within a body's width
+        int best = -1; float bestD = 0.9f;
+        for (int i = 0; i < s.Colonists.Count; i++)
+        {
+            var p = CrewLayer.Place(s.Colonists[i], now, _buildings.IndoorFloorY).Origin + new Vector3(0, 0.9f, 0);
+            float along = (p - from).Dot(dir);
+            if (along <= 0) continue;
+            float d = (from + dir * along).DistanceTo(p);
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        if (best >= 0) { Select($"crew:{best}"); return; }
+        if (Mathf.Abs(dir.Y) < 1e-4f) return;
+        // buildings: where the ray meets the ground, the smallest footprint that holds it (with a little margin)
+        float tHit = -from.Y / dir.Y;
+        if (tHit <= 0) return;
+        var g = from + dir * tHit;
+        double x = g.X, y = -g.Z;
+        BuildingSnap? hit = null;
+        foreach (var b in s.Buildings)
+            if (Math.Abs(x - b.X) <= b.HalfX + 0.6 && Math.Abs(y - b.Y) <= b.HalfY + 0.6 && (hit == null || b.HalfX * b.HalfY < hit.HalfX * hit.HalfY)) hit = b;
+        if (hit != null) Select(hit.Id);
+        else { _selected = null; _hud.HideCard(); }
+    }
+
+    void Select(string id)
+    {
+        _selected = id;
+        RefreshCard(_live.Latest);
+    }
+
+    void PlaceMarker(ColonySnapshot s, double now)
+    {
+        _marker.Visible = false; _nameTag.Visible = false;
+        if (_selected == null) return;
+        if (_selected.StartsWith("crew:", StringComparison.Ordinal))
+        {
+            int i = int.Parse(_selected[5..], Inv);
+            if (i < 0 || i >= s.Colonists.Count) return;
+            var p = CrewLayer.Place(s.Colonists[i], now, _buildings.IndoorFloorY).Origin;
+            _marker.Visible = true;
+            _marker.Transform = new Transform3D(Basis.FromScale(new Vector3(0.7f, 1, 0.7f)), p + new Vector3(0, 0.03f, 0));
+            _nameTag.Visible = true;
+            _nameTag.Text = s.Colonists[i].Name;
+            _nameTag.Position = p + new Vector3(0, 2.2f, 0);
+            return;
+        }
+        var b = s.Buildings.FirstOrDefault(x => x.Id == _selected);
+        if (b == null) return;
+        _marker.Visible = true;
+        _marker.Transform = new Transform3D(Basis.FromScale(new Vector3((float)b.HalfX + 0.5f, 1, (float)b.HalfY + 0.5f)), new Vector3((float)b.X, 0.05f, (float)-b.Y));
+    }
+
+    /// <summary>A unit square frame on the ground (scaled to the selection), unshaded so it reads at night.</summary>
+    static Node3D Marker()
+    {
+        var n = new Node3D();
+        var mat = new StandardMaterial3D { AlbedoColor = new Color(1f, 0.85f, 0.3f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+        foreach (var (pos, size) in new[] { (new Vector3(0, 0, -1), new Vector3(2.04f, 0.04f, 0.06f)), (new Vector3(0, 0, 1), new Vector3(2.04f, 0.04f, 0.06f)),
+                                             (new Vector3(-1, 0, 0), new Vector3(0.06f, 0.04f, 2.04f)), (new Vector3(1, 0, 0), new Vector3(0.06f, 0.04f, 2.04f)) })
+            n.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, Position = pos, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        return n;
+    }
+
+    /// <summary>"T1 base: Beds off, battery under homes floor": the why line's part, state and first reason, for a label over
+    /// the model. The part stays in: a building whose bunks dropped is not a building that is off.</summary>
+    static string ShortLabel(BuildingSnap b, string why)
+    {
+        int colon = why.IndexOf(": ", StringComparison.Ordinal);
+        if (colon < 0 || !why.StartsWith(b.Name, StringComparison.Ordinal)) return b.Name;
+        string head = why[b.Name.Length..colon].Trim(), reason = why[(colon + 2)..];
+        int paren = reason.IndexOf(" (", StringComparison.Ordinal);
+        if (paren > 0) reason = reason[..paren];
+        if (head.StartsWith('(')) head = head[1..].Replace(")", "");   // "(Beds) at 38%" -> "Beds at 38%"
+        if (b.Parts.Count > 1 && !b.Off && !b.WornOut) reason += "; the rest runs";
+        return $"{b.Name}: {head}, {reason}";
+    }
+
+    static Rect2 Bounds(ColonySnapshot s)
+    {
+        float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
+        foreach (var b in s.Buildings)
+        {
+            x0 = Mathf.Min(x0, (float)(b.X - b.HalfX)); x1 = Mathf.Max(x1, (float)(b.X + b.HalfX));
+            y0 = Mathf.Min(y0, (float)(b.Y - b.HalfY)); y1 = Mathf.Max(y1, (float)(b.Y + b.HalfY));
+        }
+        return new Rect2(x0, y0, x1 - x0, y1 - y0);
+    }
+
+    static Dictionary<string, string> ParseArgs(string[] args)
+    {
+        var d = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (!args[i].StartsWith("--", StringComparison.Ordinal)) continue;
+            string key = args[i][2..];
+            bool hasValue = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal);
+            d[key] = hasValue ? args[++i] : "";
+        }
+        return d;
+    }
+
+    public override void _ExitTree() => _live?.Dispose();
 }

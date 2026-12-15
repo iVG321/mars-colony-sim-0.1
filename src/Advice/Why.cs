@@ -26,6 +26,7 @@ public static class Why
     public static string Line(BuildingSnap b, IReadOnlyList<CutSnap>? cuts)
     {
         if (b.WornOut) return $"{b.Name} off: worn out";
+        if (b.Off) return $"{b.Name} off: switched off by you";
         if (cuts == null || cuts.Count == 0)
         {
             if (b.Parts.Count == 0) return $"{b.Name} running";
@@ -58,9 +59,9 @@ public static class Why
         _ => "cut",
     };
 
-    static string Band(string band) => band.Replace('_', ' ');
+    internal static string Band(string band) => band.Replace('_', ' ');
 
-    static string Res(string resource) => resource switch
+    internal static string Res(string resource) => resource switch
     {
         "power" => "power",
         "water_clean" => "clean water",
@@ -69,6 +70,8 @@ public static class Why
         "o2" => "cabin O2",
         "co2" => "cabin CO2",
         "n2" => "cabin diluent",
+        "food" => "food",
+        "waste" => "solid waste",
         _ => resource.Replace('_', ' '),
     };
 }
