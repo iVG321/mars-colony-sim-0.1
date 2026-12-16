@@ -14,7 +14,7 @@ static class SaveChecks
 {
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    public static int Run(string dataDir, string scenario, int crew, double saveAt, double sols)
+    public static int Run(string dataDir, string scenario, int crew, double saveAt, double sols, IReadOnlyList<MarsColony.Plan.Order> places)
     {
         int failed = 0;
         void Check(bool ok, string what) { Console.WriteLine((ok ? "  ok    " : "  FAIL  ") + what); if (!ok) failed++; }
@@ -23,8 +23,11 @@ static class SaveChecks
         try
         {
             var a = ColonyHost.Load(dataDir, scenario, crew);
-            Console.WriteLine($"{a.Scenario.Name}: {a.CrewCount} colonists, save at sol {saveAt}, run to sol {sols}");
+            foreach (var o in places) a.Order(o);
+            Console.WriteLine($"{a.Scenario.Name}: {a.CrewCount} colonists, {places.Count} sites placed, save at sol {saveAt}, run to sol {sols}");
             a.Step(TicksTo(a, saveAt));
+            int sites = a.Snapshot().Buildings.Count(x => x.Work != null);
+            if (places.Count > 0) Console.WriteLine($"  {sites} sites under way at the save");
             Check(a.StateBytes().AsSpan().SequenceEqual(a.SaveAndReload().StateBytes()), "a save in memory loads back equal");
             string file = Path.Combine(dir, "slot1.mcsave");
             var cost = a.Save(file);
@@ -44,6 +47,25 @@ static class SaveChecks
             Console.WriteLine(string.Format(Inv, "        mass error {0:0.0e0} kg, energy error {1:0.0e0} J, crew {2}/{3}, battery {4:0.0}%",
                 sb.Ledger.MassErrorKg, sb.Ledger.EnergyErrorJ, sb.Crew.Alive, sb.Crew.Alive + sb.Crew.Dead, sb.BatteryFrac * 100));
             Check(sb.Ledger.MassErrorKg == sa.Ledger.MassErrorKg && sb.Ledger.EnergyErrorJ == sa.Ledger.EnergyErrorJ, "ledgers after the load balance as they do without it (the tick throws on a broken one)");
+
+            // Ivo tunes the rules mid-test: a save loads after spine.json's numbers change, and is refused only when a building's parts do
+            string tuned = Path.Combine(dir, "data-tuned");
+            CopyDir(dataDir, tuned);
+            string spinePath = Path.Combine(tuned, "spine.json");
+            string spine = File.ReadAllText(spinePath);
+            string spineTuned = System.Text.RegularExpressions.Regex.Replace(spine, @"(""teardown_share""\s*:\s*\{\s*""value""\s*:\s*)[0-9.]+", "${1}0.75");
+            spineTuned = System.Text.RegularExpressions.Regex.Replace(spineTuned, @"(""value""\s*:\s*)0\.([0-9]+)", m => m.Groups[1].Value + "0." + m.Groups[2].Value + "1", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
+            File.WriteAllText(spinePath, spineTuned);
+            string? tunedErr = null;
+            try { ColonyHost.LoadSave(tuned, file).Step(10); } catch (Exception e) { tunedErr = e.Message; }
+            Check(spineTuned != spine && tunedErr == null, $"loads after spine.json numbers change{(tunedErr != null ? ": " + tunedErr : "")}");
+            File.WriteAllText(spinePath, spine);
+            string lsPath = Path.Combine(tuned, "buildings", "power.json");
+            string ls = File.ReadAllText(lsPath);
+            File.WriteAllText(lsPath, ls.Replace("{ \"part\": \"store\", \"resource\": \"power\", \"capacity_kwh\": 50,", "{ \"part\": \"store\", \"resource\": \"water_clean\", \"capacity_kg\": 10 }, { \"part\": \"store\", \"resource\": \"power\", \"capacity_kwh\": 50,"));
+            string? partsErr = null;
+            try { ColonyHost.LoadSave(tuned, file); } catch (InvalidDataException e) { partsErr = e.Message; } catch (Exception e) { partsErr = "CRASH " + e.Message; }
+            Check(File.ReadAllText(lsPath) != ls && partsErr != null && !partsErr.StartsWith("CRASH", StringComparison.Ordinal), $"refused when a building's parts change: \"{partsErr}\"");
 
             // files the game must refuse with words
             var bytes = File.ReadAllBytes(file);
@@ -72,6 +94,13 @@ static class SaveChecks
         finally { Directory.Delete(dir, recursive: true); }
         Console.WriteLine(failed == 0 ? "DONE: saves load, the loaded run equals the unsaved one, ledgers balance, bad files are refused" : $"FAILED: {failed} save checks");
         return failed == 0 ? 0 : 1;
+    }
+
+    static void CopyDir(string from, string to)
+    {
+        foreach (var d in Directory.GetDirectories(from, "*", SearchOption.AllDirectories)) Directory.CreateDirectory(Path.Combine(to, Path.GetRelativePath(from, d)));
+        Directory.CreateDirectory(to);
+        foreach (var f in Directory.GetFiles(from, "*", SearchOption.AllDirectories)) File.Copy(f, Path.Combine(to, Path.GetRelativePath(from, f)), true);
     }
 
     public static int Bench(string dataDir, string scenario, int crew)

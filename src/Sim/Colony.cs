@@ -21,7 +21,8 @@ public readonly record struct Probe(double MinO2Kpa, double MaxCo2Kpa, double Mi
 /// </remarks>
 public sealed partial class Colony
 {
-    [NotSaved] internal readonly Model M;
+    [NotSaved] internal Model M;
+    [NotSaved] readonly SitePlan _sites;
     [field: NotSaved] public ColonyPlan Plan { get; private set; }
 
     // ---- state (copied by Clone)
@@ -29,6 +30,17 @@ public sealed partial class Colony
     double _time;
     double[] _level;       // per store, J or kg
     double[] _condition;   // per building, 1 new -> 0 worn out
+    // the layout: what stands where (Layout.cs). Changes when a building is placed, finished or torn down; the model is compiled from it
+    string[] _lKind = null!, _lId = null!; // set by SetLayout in every constructor
+    int[] _lSite = null!;
+    double[] _lX = null!, _lY = null!, _lRot = null!;
+    byte[] _lState = null!;
+    string[] _ventLabels = null!; // the vent ledger's columns: outlive the converters that vent, so a load keeps them in order
+    int _placed;           // buildings placed so far, for their ids
+    int _layoutVersion;    // counts layout changes, so the view knows to redraw the buildings
+    double[] _bKit;        // per building: a site's kit delivered so far (kg): its store
+    double[] _bDone;       // per building: a site's or teardown's work done (crew-seconds)
+    double _builtKg;       // mass standing as buildings (kits built); the mass ledger counts it
     double[] _dust;        // per generator, output share left after dust
     double[] _genAge;      // per generator, s running
     int[] _lockQueue;      // per airlock, cycles waiting
@@ -48,34 +60,47 @@ public sealed partial class Colony
     // ---- the last tick's question and answer: rebuilt each tick, saved so a loaded game shows the same picture as before the save
     readonly Problem _p = new();
     readonly Result _r = new();
-    readonly double[] _genWBy;      // per generator: W last tick
-    readonly double[] _levelBefore; // per store: level before the last apply
+    double[] _genWBy;      // per generator: W last tick
+    double[] _levelBefore; // per store: level before the last apply
     double _solarW, _genW, _loadW;
+    bool _posed;                    // the question and answer above are real (a step or a preview has run)
 
     // ---- scratch (rebuilt each tick, not state)
     [NotSaved] readonly BandSolver _solver = new();
     [NotSaved] readonly List<Order> _orders = new();
     [NotSaved] int _bumpVersion = -1;
-    [NotSaved] readonly int[] _dBand;
-    [NotSaved] readonly bool[] _bOff;          // per building: switched off in the plan
-    [NotSaved] readonly double[] _netLevel, _fillRate, _drainRate;
+    // scratch sized by the model, made by Scratch() in every constructor and on a relayout
+    [NotSaved] int[] _dBand = null!;
+    [NotSaved] bool[] _bOff = null!;          // per building: switched off in the plan
+    [NotSaved] double[] _netLevel = null!, _fillRate = null!, _drainRate = null!;
+    [NotSaved] int[] _wWorkers = null!, _wHaulers = null!, _wWaiting = null!, _wBuilders = null!; // per work, this tick: at the seat, walking to the pad for it, waiting at the pad, at or heading for the seat
+    [NotSaved] double[] _wInflight = null!;                     // per work: kit carried towards it (kg)
     [NotSaved] readonly double[] _siteDO2, _siteDWater, _siteDFood, _siteDSleep;
     int _spillVent => Array.IndexOf(M.VentLabels, "spill");
     // ---- numbers from data (rebuilt on load, so a save picks up edited data)
-    [NotSaved] readonly double[] _dustStep;
+    [NotSaved] double[] _dustStep = null!;
     [NotSaved] readonly double _hypoxiaPa, _o2EmptyS, _waterEmptyS, _foodEmptyS, _sleepDrainS, _sleepFillS, _sleepFrom, _sleepTo;
 
     public static Colony Create(GameData data, ScenarioDef scenario, int crewTarget = 0)
     {
-        var c = new Colony(new Model(data, scenario, crewTarget));
+        var (sites, entries) = SitePlan.From(scenario, crewTarget);
+        var problem = Placement.CheckLayout(data, entries.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)).ToList());
+        if (problem != null) throw new DataException($"{scenario.Name}: the starting layout breaks the clearance rule: {problem}");
+        var c = new Colony(new Model(data, sites, entries), sites, entries);
         foreach (var line in scenario.Script) c.Plan.Schedule(line);
+        c.Preview();
         return c;
     }
 
-    Colony(Model m)
+    Colony(Model m, SitePlan sites, IReadOnlyList<LayoutEntry> entries)
     {
         M = m;
+        _sites = sites;
         Plan = new ColonyPlan(m.Spine);
+        SetLayout(entries);
+        _ventLabels = m.VentLabels;
+        _bKit = new double[m.BuildingCount]; _bDone = new double[m.BuildingCount];
+        foreach (var e in entries) if (e.State == LayoutEntry.Standing) _builtKg += m.Data.Buildings[e.Kind].Cost.KitKg;
         _level = new double[m.StoreCount];
         _condition = Enumerable.Repeat(1.0, m.BuildingCount).ToArray();
         _dust = Enumerable.Repeat(1.0, m.GBuilding.Length).ToArray();
@@ -116,24 +141,55 @@ public sealed partial class Colony
         _sleepDrainS = crew.Need("sleep_drain_s"); _sleepFillS = crew.Need("sleep_fill_s");
         _sleepFrom = crew.Need("sleep_from_h"); _sleepTo = crew.Need("sleep_to_h");
 
-        _dBand = new int[m.DemandCount];
-        _bOff = new bool[m.BuildingCount]; _genWBy = new double[m.GBuilding.Length]; _levelBefore = new double[m.StoreCount];
-        _netLevel = new double[m.NetCount]; _fillRate = new double[m.NetCount]; _drainRate = new double[m.NetCount];
-        _dustStep = m.GDustPerSol.Select(d => Math.Pow(1 - d, m.Dt / m.SolS)).ToArray();
+        _genWBy = new double[m.GBuilding.Length]; _levelBefore = new double[m.StoreCount];
+        Scratch(m);
         InitWalk(crew);
         int S = m.SiteId.Length;
         _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S]; _siteDSleep = new double[S];
 
-        _mass0 = MassInStores();
+        _mass0 = MassInStores() + _builtKg;
         _stored0 = EnergyInStores();
         _p.Size(m.NetCount, m.DemandCount, m.ConvCount, m.Bands);
+    }
+
+    /// <summary>Per-tick scratch sized by the model (made again on a relayout).</summary>
+    void Scratch(Model m)
+    {
+        _dBand = new int[m.DemandCount];
+        _bOff = new bool[m.BuildingCount];
+        _netLevel = new double[m.NetCount]; _fillRate = new double[m.NetCount]; _drainRate = new double[m.NetCount];
+        _dustStep = m.GDustPerSol.Select(d => Math.Pow(1 - d, m.Dt / m.SolS)).ToArray();
+        _wWorkers = new int[m.WorkCount]; _wHaulers = new int[m.WorkCount]; _wWaiting = new int[m.WorkCount]; _wBuilders = new int[m.WorkCount]; _wInflight = new double[m.WorkCount];
+        _bumpVersion = -1;
+    }
+
+    void SetLayout(IReadOnlyList<LayoutEntry> entries)
+    {
+        int n = entries.Count;
+        _lKind = new string[n]; _lId = new string[n]; _lSite = new int[n]; _lX = new double[n]; _lY = new double[n]; _lRot = new double[n]; _lState = new byte[n];
+        for (int i = 0; i < n; i++)
+        {
+            var e = entries[i];
+            _lKind[i] = e.Kind; _lId[i] = e.Id; _lSite[i] = e.Site; _lX[i] = e.X; _lY[i] = e.Y; _lRot[i] = e.Rot; _lState[i] = e.State;
+        }
+    }
+
+    List<LayoutEntry> Entries()
+    {
+        var list = new List<LayoutEntry>(_lId.Length + 1);
+        for (int i = 0; i < _lId.Length; i++) list.Add(new LayoutEntry(_lKind[i], _lId[i], _lSite[i], _lX[i], _lY[i], _lRot[i], _lState[i], null));
+        return list;
     }
 
     Colony(Colony o)
     {
         M = o.M;
+        _sites = o._sites;
         Plan = o.Plan.Clone();
         _tick = o._tick; _time = o._time;
+        _lKind = o._lKind; _lId = o._lId; _lSite = o._lSite; _lX = o._lX; _lY = o._lY; _lRot = o._lRot; _lState = o._lState; // replaced whole on a change, never written in place
+        _placed = o._placed; _layoutVersion = o._layoutVersion; _ventLabels = o._ventLabels;
+        _bKit = (double[])o._bKit.Clone(); _bDone = (double[])o._bDone.Clone(); _builtKg = o._builtKg;
         _level = (double[])o._level.Clone(); _condition = (double[])o._condition.Clone();
         _dust = (double[])o._dust.Clone(); _genAge = (double[])o._genAge.Clone();
         _lockQueue = (int[])o._lockQueue.Clone(); _lockProgress = (double[])o._lockProgress.Clone();
@@ -146,17 +202,15 @@ public sealed partial class Colony
         _vented = (double[])o._vented.Clone();
         _hypoxiaPa = o._hypoxiaPa; _o2EmptyS = o._o2EmptyS; _waterEmptyS = o._waterEmptyS; _foodEmptyS = o._foodEmptyS;
         _sleepDrainS = o._sleepDrainS; _sleepFillS = o._sleepFillS; _sleepFrom = o._sleepFrom; _sleepTo = o._sleepTo;
-        _dBand = new int[M.DemandCount];
-        _bOff = new bool[M.BuildingCount]; _genWBy = new double[M.GBuilding.Length]; _levelBefore = new double[M.StoreCount];
+        _genWBy = new double[M.GBuilding.Length]; _levelBefore = new double[M.StoreCount];
         CopyWalk(o);
-        _netLevel = new double[M.NetCount]; _fillRate = new double[M.NetCount]; _drainRate = new double[M.NetCount];
-        _dustStep = o._dustStep;
+        Scratch(M);
         int S = M.SiteId.Length;
         _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S]; _siteDSleep = new double[S];
         // the last tick's question and answer, so a copy shows (and saves) the same picture
         CopyPlain(o._p, _p); CopyPlain(o._r, _r);
         Array.Copy(o._genWBy, _genWBy, _genWBy.Length); Array.Copy(o._levelBefore, _levelBefore, _levelBefore.Length);
-        _solarW = o._solarW; _genW = o._genW; _loadW = o._loadW;
+        _solarW = o._solarW; _genW = o._genW; _loadW = o._loadW; _posed = o._posed;
     }
 
     /// <summary>A full copy of the state sharing the immutable model: what the forecast runs ahead on.</summary>
@@ -174,6 +228,7 @@ public sealed partial class Colony
     {
         Inputs();
         _solver.Solve(_p, _r);
+        _posed = true;
         Apply();
         Observe();
     }
@@ -184,16 +239,32 @@ public sealed partial class Colony
 
     void Inputs()
     {
-        var m = M;
-        double dt = m.Dt;
+        TakeOrders();
+        Pose();
+    }
 
+    /// <summary>The orders waiting in the plan: EVAs, and the build orders that change the layout (Build.cs).</summary>
+    void TakeOrders()
+    {
+        var m = M;
         _orders.Clear();
         Plan.TakePending(_orders, _time / m.SolS);
+        List<LayoutEntry>? layout = null;
         foreach (var o in _orders)
+        {
             if (o is EvaOrder eva)
                 for (int a = 0; a < m.ABuilding.Length; a++)
                     if (m.BId[m.ABuilding[a]] == eva.AirlockId) _lockQueue[a] += 2;
+            if (o is PlaceOrder or CancelOrder or DeconstructOrder) BuildOrder(o, layout ??= Entries());
+        }
+        if (layout != null) Relayout(layout);
+    }
 
+    /// <summary>The solver's question for this tick, from the state as it stands. Changes nothing but the question (and the generators' W).</summary>
+    void Pose()
+    {
+        var m = M;
+        double dt = m.Dt;
         if (Plan.Version != _bumpVersion)
         {
             _bumpVersion = Plan.Version;
@@ -240,15 +311,20 @@ public sealed partial class Colony
         double au = Solar.DistanceAu(ls, d0.Law("semi_major_axis"), d0.Law("eccentricity"), d0.Law("ls_perihelion"));
         double cosZ = Solar.CosZenith(d0.Law("latitude"), ls, d0.Law("obliquity"), hour);
         _solarW = Solar.Horizontal(cosZ, au, d0.Law("solar_constant"), d0.Law("clear_tau"), d0.Law("diffuse_share"), d0.Law("flux_normalisation"));
+        double windMast = m.GLaw.Length > 0 ? Laws.Wind.MastSpeed(d0.Law("wind_mean_speed"), d0.Law("wind_night_gain"), d0.Law("wind_peak_hour"), hour) : 0;
         _genW = 0;
         for (int g = 0; g < m.GBuilding.Length; g++)
         {
             int b = m.GBuilding[g];
             _genWBy[g] = 0;
             if (WornOut(b) || _bOff[b]) continue;
-            double w = m.GLaw[g] == 0
-                ? _solarW * m.GArea[g] * m.GEff[g] * _dust[g]
-                : Fission.ElectricW(m.GRatedW[g], m.GFadePerYear[g], _genAge[g] / m.YearS, m.GLifeYears[g], _genAge[g], m.GRampS[g]);
+            double w = m.GLaw[g] switch
+            {
+                0 => _solarW * m.GArea[g] * m.GEff[g] * _dust[g],
+                1 => Fission.ElectricW(m.GRatedW[g], m.GFadePerYear[g], _genAge[g] / m.YearS, m.GLifeYears[g], _genAge[g], m.GRampS[g]),
+                _ => Laws.Wind.RotorW(Laws.Wind.AtHeight(windMast, d0.Law("wind_reference_height"), m.GHub[g], d0.Law("wind_roughness_length")),
+                        d0.Law("air_density"), m.GRadius[g], m.GCp[g], m.GCutIn[g], m.GRated[g], m.GCutOut[g]),
+            };
             _p.Free[m.GNet[g]] += w * dt;
             _genWBy[g] = w;
             _genW += w;
@@ -267,7 +343,7 @@ public sealed partial class Colony
             for (int k = 0; k < m.CInCount[c]; k++)
             {
                 int i = m.CInStart[c] + k, n = m.CInNet[i];
-                if (!double.IsNaN(m.NetDrainKg[n])) _drainRate[n] += m.CInRate[i];
+                if (n >= 0 && !double.IsNaN(m.NetDrainKg[n])) _drainRate[n] += m.CInRate[i];
             }
         }
         for (int c = 0; c < m.ConvCount; c++)
@@ -286,7 +362,7 @@ public sealed partial class Colony
             for (int k = 0; k < m.CInCount[c] && want > 0; k++)
             {
                 int i = m.CInStart[c] + k, n = m.CInNet[i];
-                if (double.IsNaN(m.NetDrainKg[n])) continue;
+                if (n < 0 || double.IsNaN(m.NetDrainKg[n])) continue;
                 want = Math.Min(want, Math.Max(0, _netLevel[n] - m.NetDrainKg[n]) / (_drainRate[n] * dt));
             }
             want = Math.Clamp(want, 0, 1);
@@ -305,6 +381,9 @@ public sealed partial class Colony
             }
             _p.ConvWant[c] = want;
         }
+
+        // works: who is at each this tick, counted from the colonists (Build.cs)
+        if (m.WorkCount > 0) CountWork();
 
         // demands
         for (int d = 0; d < m.DemandCount; d++)
@@ -331,6 +410,14 @@ public sealed partial class Colony
                 }
                 case 3: // airlock pump, while a cycle waits
                     _p.DFull[d] = _lockQueue[idx] > 0 && !Stopped(m.ABuilding[idx]) ? m.APumpW[idx] * dt : 0;
+                    _p.DMin[d] = 0;
+                    break;
+                case 4: // a work's tools, for the crew at it
+                    _p.DFull[d] = _wWorkers[idx] > 0 && CanProgress(idx) ? _wWorkers[idx] * m.WToolsW[idx] * dt : 0;
+                    _p.DMin[d] = 0;
+                    break;
+                case 5: // a site's kit: what the crew waiting at the pad for it can carry, up to the room in its store
+                    _p.DFull[d] = _wWaiting[idx] > 0 ? Math.Min(_wWaiting[idx] * m.WCrateKg[idx], KitRoom(idx)) : 0;
                     _p.DMin[d] = 0;
                     break;
             }
@@ -379,6 +466,11 @@ public sealed partial class Colony
                 int n = m.COutNet[o];
                 if (n < 0) _vented[m.COutVent[o]] += amt;
                 else PutInNet(n, amt);
+            }
+            for (int k = 0; k < m.CInCount[c]; k++)
+            {
+                int i = m.CInStart[c] + k;
+                if (m.CInVent[i] >= 0) _vented[m.CInVent[i]] -= run * m.CInRate[i] * dt; // taken in from outside: the vent ledger's column runs negative
             }
         }
 
@@ -461,6 +553,9 @@ public sealed partial class Colony
             }
         }
 
+        // works: the kit the solver let the crew at the pad pick up, and the work done at the sites (Build.cs)
+        List<int>? finished = m.WorkCount > 0 ? Work(dt) : null;
+
         // wear (calendar), dust, reactor age
         for (int b = 0; b < m.BuildingCount; b++)
             if (m.BLifeS[b] > 0) _condition[b] = Math.Max(0, _condition[b] - dt / m.BLifeS[b]);
@@ -471,6 +566,13 @@ public sealed partial class Colony
 
         _time += dt;
         _tick++;
+
+        // a finished site stands, a finished teardown is gone: the layout changes, so the model does, and the picture with it
+        if (finished is { Count: > 0 })
+        {
+            Finish(finished);
+            Preview();
+        }
     }
 
     // =============================================================================================
@@ -491,7 +593,7 @@ public sealed partial class Colony
             if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) _energyRounding -= v; else _massRounding -= v;
             _level[i] = 0;
         }
-        double massErr = MassInStores() + _vented.Sum() - _mass0 - _massRounding;
+        double massErr = MassNow() + _vented.Sum() - _mass0 - _massRounding;
         if (Math.Abs(massErr) > 1e-9 * Math.Max(1, _mass0))
             throw new LedgerException($"mass ledger off by {massErr} kg at tick {_tick}");
         double energyErr = EnergyError();
@@ -574,6 +676,15 @@ public sealed partial class Colony
             }
             else _vented[_spillVent] += spill;
         }
+    }
+
+    /// <summary>All the colony's mass that has not left it: stores, buildings standing, kits at sites and in the crew's hands.</summary>
+    double MassNow()
+    {
+        double sum = MassInStores() + _builtKg;
+        foreach (double k in _bKit) sum += k;
+        foreach (double c in _cCarry) sum += c;
+        return sum;
     }
 
     double MassInStores()

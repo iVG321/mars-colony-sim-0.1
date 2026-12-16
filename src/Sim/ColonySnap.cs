@@ -26,9 +26,9 @@ public sealed partial class Colony
 
         var run = Enumerable.Repeat(1.0, m.BuildingCount).ToArray();
         for (int c = 0; c < m.ConvCount; c++)
-            if (_tick > 0) run[m.CBuilding[c]] = Math.Min(run[m.CBuilding[c]], _r.ConvRun[c]);
+            if (_posed) run[m.CBuilding[c]] = Math.Min(run[m.CBuilding[c]], _r.ConvRun[c]);
         var power = new double[m.BuildingCount];
-        if (_tick > 0)
+        if (_posed)
             for (int d = 0; d < m.DemandCount; d++)
                 if (m.NetRes[m.DNet[d]] == m.ResPower) power[m.DOwner[d]] += _r.Grant[d] / dt;
 
@@ -36,7 +36,7 @@ public sealed partial class Colony
         for (int c = 0; c < m.ConvCount; c++)
         {
             int b = m.CBuilding[c];
-            (parts[b] ??= new List<PartRunSnap>()).Add(new PartRunSnap(m.CName[c], _tick > 0 ? _r.ConvRun[c] : 0, _tick > 0 ? _p.ConvWant[c] : 0));
+            (parts[b] ??= new List<PartRunSnap>()).Add(new PartRunSnap(m.CName[c], _posed ? _r.ConvRun[c] : 0, _posed ? _p.ConvWant[c] : 0));
         }
         var flows = BuildingFlows();
         var own = new List<StoreSnap>?[m.BuildingCount];
@@ -50,6 +50,10 @@ public sealed partial class Colony
         var bumpBase = Enumerable.Repeat(-1, m.BuildingCount).ToArray();
         for (int d = 0; d < m.DemandCount; d++)
             if (m.DBandBase[d] != 0 && m.DKind[d] != 2 && bumpBase[m.DOwner[d]] < 0) bumpBase[m.DOwner[d]] = m.DBandBase[d];
+        var tenders = new int[m.BuildingCount];
+        for (int i = 0; i < _alive.Length; i++)
+            if (_alive[i] && _cJob[i] == JobTend && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i]) tenders[_cFor[i]]++;
+        if (m.WorkCount > 0) CountWork(); // the counts as they stand now (the step's own were taken before the colonists moved)
         var buildings = new List<BuildingSnap>(m.BuildingCount);
         for (int b = 0; b < m.BuildingCount; b++)
         {
@@ -63,6 +67,8 @@ public sealed partial class Colony
                 Off = Plan.IsOff(m.BId[b]), Switchable = m.BSwitchable[b], BumpedBand = bumped,
                 Flows = (IReadOnlyList<FlowSnap>?)flows[b] ?? Array.Empty<FlowSnap>(),
                 Stores = (IReadOnlyList<StoreSnap>?)own[b] ?? Array.Empty<StoreSnap>(),
+                Work = m.BWork[b] >= 0 ? WorkOf(m.BWork[b]) : null,
+                TendSeats = m.BTend[b] >= 0 ? m.TSeats[m.BTend[b]] : 0, Tending = tenders[b],
             });
         }
 
@@ -72,7 +78,8 @@ public sealed partial class Colony
             int a = m.SiteAirlock[_home[i]];
             colonists.Add(new CrewMemberSnap(i, _name[i], _alive[i], m.BId[m.SiteHome[_home[i]]], m.BId[_cAt[i]], m.BId[_cGoal[i]], DoingOf(i), _cOut[i],
                 _cX0[i], _cY0[i], _cT0[i], _cX1[i], _cY1[i], _cT1[i], _nO2[i], _nWater[i], _nFood[i], _nSleep[i],
-                a >= 0 ? m.BId[m.ABuilding[a]] : null));
+                a >= 0 ? m.BId[m.ABuilding[a]] : null)
+            { CarryKg = _cCarry[i], JobFor = _cFor[i] >= 0 ? m.BId[_cFor[i]] : null });
         }
         var d0 = m.Data;
         double solsNow = _time / m.SolS;
@@ -85,7 +92,7 @@ public sealed partial class Colony
         for (int i = 0; i < m.StoreCount; i++) if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) batCap += m.SCap[i];
 
         var cuts = new List<CutSnap>();
-        for (int k = 0; _tick > 0 && k < _r.CutCount; k++)
+        for (int k = 0; _posed && k < _r.CutCount; k++)
         {
             var c = _r.Cuts[k];
             cuts.Add(new CutSnap(m.BId[c.Owner], m.BName[c.Owner], m.DPart[c.Demand], m.ResId[m.NetRes[c.Net]], m.Spine.Bands[c.Band],
@@ -124,7 +131,7 @@ public sealed partial class Colony
 
         var vented = new Dictionary<string, double>(StringComparer.Ordinal);
         for (int v = 0; v < m.VentLabels.Length; v++) vented[m.VentLabels[v]] = _vented[v];
-        double massNow = MassInStores();
+        double massNow = MassNow();
         var ledger = new LedgerSnap(_mass0, massNow, _vented.Sum(), massNow + _vented.Sum() - _mass0 - _massRounding,
             _eGen, _eUsed, _eLoss, EnergyInStores() - _stored0, EnergyError(), _eCurtailed, vented);
 
@@ -140,7 +147,27 @@ public sealed partial class Colony
             TickS = dt, Colonists = colonists,
             SunElevationDeg = Math.Asin(Math.Clamp(cosZ, -1, 1)) * 180 / Math.PI, SunAzimuthDeg = az, SunlightWm2 = sun,
             BatteryCapacityJ = batCap,
+            LayoutVersion = _layoutVersion,
         };
+    }
+
+    WorkSnap WorkOf(int w)
+    {
+        var m = M;
+        int b = m.WBuilding[w];
+        int td = m.WToolDemand[w];
+        double asked = _posed ? _p.DFull[td] / m.Dt : 0, got = _posed ? _r.Grant[td] / m.Dt : 0;
+        double pad = m.WKitNet[w] >= 0 ? NetLevelNow(m.WKitNet[w]) : 0;
+        return new WorkSnap(m.WDown[w], _bKit[b], m.WKitCap[w], m.WCrateKg[w], pad, _bDone[b], m.WNeedS[w],
+            _wWorkers[w], m.WSeats[w], _wHaulers[w] + (_wInflight[w] > 0 ? CarryingFor(b) : 0), _wWaiting[w], _wBuilders[w], asked, got,
+            m.Spine.Bands[_posed ? _p.DBand[td] : m.DBandBase[td]]);
+    }
+
+    int CarryingFor(int b)
+    {
+        int n = 0;
+        for (int i = 0; i < _alive.Length; i++) if (_alive[i] && _cFor[i] == b && _cCarry[i] > 0) n++;
+        return n;
     }
 
     /// <summary>Last tick's flows per building, read from the solver's grants, the converters' runs, the generators and the stores.</summary>
@@ -154,7 +181,7 @@ public sealed partial class Colony
             if (Math.Abs(perS) < 1e-15) return;
             (f[b] ??= new List<FlowSnap>()).Add(new FlowSnap(part, res, perS, vent));
         }
-        if (_tick == 0) return f;
+        if (!_posed) return f;
         for (int d = 0; d < m.DemandCount; d++)
             Add(m.DOwner[d], m.DPart[d], m.ResId[m.NetRes[m.DNet[d]]], -_r.Grant[d] / dt);
         for (int c = 0; c < m.ConvCount; c++)

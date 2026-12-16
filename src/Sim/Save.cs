@@ -23,10 +23,11 @@ public sealed class NotSavedAttribute : Attribute;
 public sealed partial class Colony
 {
     /// <summary>Bump this when the file layout or the meaning of a saved field changes. A save of another format is refused with a clear reason.</summary>
-    public const int SaveFormat = 1;
+    public const int SaveFormat = 2; // 2: the layout is state (buildings placed, built, torn down)
     static readonly byte[] Magic = "MCSSAVE1"u8.ToArray();
 
-    /// <summary>The building data this colony was built from, as counts and a hash of the ids: a save only fits the same shape.</summary>
+    /// <summary>The colony's layout and the parts its buildings are made of, as counts and a hash: a save fits only the same shape.
+    /// Numbers in data (rates, capacities, the spine's levers) are not in it: a save made before a tuning loads after it.</summary>
     public string Shape
     {
         get
@@ -34,9 +35,13 @@ public sealed partial class Colony
             var m = M;
             ulong h = 14695981039346656037UL;
             void Mix(string s) { foreach (char ch in s) { h ^= ch; h *= 1099511628211UL; } h ^= 0xFF; h *= 1099511628211UL; }
-            foreach (var id in m.BId) Mix(id);
+            for (int b = 0; b < m.BuildingCount; b++) { Mix(m.BId[b]); Mix(m.BKind[b]); Mix(m.BState[b].ToString()); }
+            for (int i = 0; i < m.StoreCount; i++) { Mix(m.SKey[i]); Mix(m.ResId[m.SRes[i]]); }
+            foreach (var k in m.GKey) Mix(k);
+            foreach (var n in m.CName) Mix(n);
             foreach (var id in m.ResId) Mix(id);
-            return $"b{m.BuildingCount} s{m.StoreCount} d{m.DemandCount} c{m.ConvCount} n{m.NetCount} crew{m.CrewCount} sites{m.SiteId.Length} #{h:x16}";
+            foreach (var v in m.VentLabels) Mix(v);
+            return $"b{m.BuildingCount} s{m.StoreCount} c{m.ConvCount} g{m.GKey.Length} crew{m.CrewCount} sites{m.SiteId.Length} #{h:x16}";
         }
     }
 
@@ -183,12 +188,9 @@ public sealed partial class Colony
         try { info = ReadHead(r); }
         catch (EndOfStreamException) { throw new SaveException("The file is cut short or damaged."); }
         if (info.Problem != null) throw new SaveException(info.Problem);
-        var c = new Colony(new Model(data, scenario, info.CrewTarget));
-        if (c.Shape != info.Shape)
-            throw new SaveException($"Made with other building data (the save: {info.Shape}; data/ now: {c.Shape}). Load it with the data it was made with.");
         try
         {
-            c.Plan = ColonyPlan.Read(r, data.Spine);
+            var plan = ColonyPlan.Read(r, data.Spine);
             var saved = new Dictionary<string, (byte Kind, object Value)>(StringComparer.Ordinal);
             for (int n = r.ReadInt32(); n > 0; n--)
             {
@@ -204,14 +206,44 @@ public sealed partial class Colony
                 saved[name] = (kind, value);
             }
             if (!r.ReadBytes(Magic.Length).AsSpan().SequenceEqual(Magic)) throw new SaveException("The file is cut short or damaged.");
+
+            // the model comes from the saved layout (what the player built), not the scenario's start
+            var (sites, _) = SitePlan.From(scenario, info.CrewTarget);
+            string[] kinds = Strings(saved, "_lKind"), ids = Strings(saved, "_lId");
+            int[] site = Numbers<int>(saved, "_lSite"); double[] x = Numbers<double>(saved, "_lX"), y = Numbers<double>(saved, "_lY"), rot = Numbers<double>(saved, "_lRot");
+            byte[] state = Numbers<byte>(saved, "_lState");
+            if (new[] { ids.Length, site.Length, x.Length, y.Length, rot.Length, state.Length }.Any(l => l != kinds.Length))
+                throw new SaveException("The file is damaged (its layout does not add up).");
+            var entries = new List<LayoutEntry>(kinds.Length);
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                if (!data.Buildings.ContainsKey(kinds[i])) throw new SaveException($"Made with a building this game does not have ({kinds[i]}).");
+                if (site[i] < 0 || site[i] >= sites.Id.Length) throw new SaveException("The file is damaged (a building on a site that is not there).");
+                entries.Add(new LayoutEntry(kinds[i], ids[i], site[i], x[i], y[i], rot[i], state[i], null));
+            }
+            var c = new Colony(new Model(data, sites, entries, Strings(saved, "_ventLabels")), sites, entries);
+            if (c.Shape != info.Shape)
+                throw new SaveException($"Made with other building data (the save: {info.Shape}; data/ now: {c.Shape}): a building's parts changed. Load it with the data it was made with.");
+            c.Plan = plan;
             var used = new HashSet<string>(StringComparer.Ordinal);
             Pour(c, "", saved, used);
             var extra = saved.Keys.Where(k => !used.Contains(k)).ToList();
             if (extra.Count > 0)
                 throw new SaveException($"Made by a different build of the game: it holds {string.Join(", ", extra.Take(4))} that this game does not have (same save format {SaveFormat}).");
+            return c; // the saved question and answer are the picture: no preview, so the load equals the save field for field
         }
         catch (EndOfStreamException) { throw new SaveException("The file is cut short or damaged."); }
-        return c;
+        catch (DataException e) { throw new SaveException($"The saved layout does not fit data/ now: {e.Message}"); }
+    }
+
+    static string[] Strings(Dictionary<string, (byte Kind, object Value)> saved, string name)
+        => saved.TryGetValue(name, out var v) && v.Value is string[] s ? s : throw new SaveException($"Made by a different build of the game: it has no {name} (same save format {SaveFormat}).");
+
+    static T[] Numbers<T>(Dictionary<string, (byte Kind, object Value)> saved, string name) where T : unmanaged
+    {
+        if (!saved.TryGetValue(name, out var v) || v.Kind != 1 || v.Value is not (int len, byte[] bytes) || bytes.Length != len * SizeOf(typeof(T)))
+            throw new SaveException($"Made by a different build of the game: it has no {name} (same save format {SaveFormat}).");
+        return MemoryMarshal.Cast<byte, T>(bytes).ToArray();
     }
 
     static void Pour(object owner, string prefix, Dictionary<string, (byte Kind, object Value)> saved, HashSet<string> used)

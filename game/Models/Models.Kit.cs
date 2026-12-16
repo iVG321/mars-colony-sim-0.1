@@ -40,6 +40,10 @@ public static partial class Models
             Action<KitParts, float, float, float> build = look switch
             {
                 "suitport_shell" => AirlockLock,   // the airlock (Models.Airlock.cs)
+                "command_hub" => CommandHub,       // the colony base (Models.Command.cs)
+                "grow_module" => GrowModule,       // Models.Build.cs
+                "wind_turbine" => WindTurbine,
+                "cargo_pad" => CargoPad,
                 _ => Press,
             };
             build(p, w, d, h);

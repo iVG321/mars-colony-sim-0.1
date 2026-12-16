@@ -48,6 +48,11 @@ public static class Cards
             CrewDoing.Chore => $"Checking {Name(c.AtId)} (suited, outside)",
             CrewDoing.Walking => $"Walking to {Name(c.AtId)}" + (c.Outside ? " (suited)" : ""),
             CrewDoing.WaitingLock => $"In the airlock, waiting for a cycle ({(c.Outside ? "coming in" : "going out")})",
+            CrewDoing.Hauling => c.CarryKg > 0
+                ? string.Format(Inv, "Carrying {0:0} kg of kit to {1} (suited)", c.CarryKg, Name(c.JobFor ?? c.GoalId))
+                : $"Fetching kit from the cargo pad for {Name(c.JobFor ?? c.GoalId)} (suited)",
+            CrewDoing.Building => byId.TryGetValue(c.AtId, out var site) && site.Work is { Down: true } ? $"Taking down {Name(c.AtId)} (suited)" : $"Building {Name(c.AtId)} (suited)",
+            CrewDoing.Tending => $"Tending {Name(c.AtId)} (suited)",
             _ => "",
         };
         var lines = new List<string> { doing };

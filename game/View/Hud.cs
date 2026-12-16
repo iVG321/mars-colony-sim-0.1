@@ -130,7 +130,8 @@ public sealed partial class Hud : CanvasLayer
     public void SetTab(string tab) => _deck.Body.SetTab(tab);
 
     /// <summary>Everything from one snapshot and the newest forecast: the strip, HALE-9, the body, the keys, the minimap and the More card.</summary>
-    public void Refresh(ColonySnapshot s, ForecastSnapshot? f, Selection sel, string? overlay, bool roofsOff, Vector2[] cameraGround, double timeNowS)
+    public void Refresh(ColonySnapshot s, ForecastSnapshot? f, Selection sel, string? overlay, bool roofsOff, Vector2[] cameraGround, double timeNowS,
+        string? placing = null, string? placeWords = null)
     {
         var needs = Needs = Deck.Needs(s, f, _data);
         var alarms = new Dictionary<string, Tone>(StringComparer.Ordinal);
@@ -151,7 +152,15 @@ public sealed partial class Hud : CanvasLayer
         {
             levers.Add(new DeckKey("up", "Band up", "PgUp", "Move this building one band up: it is served before the band it leaves", sel.CanUp));
             levers.Add(new DeckKey("down", "Band down", "PgDn", "Move it one band down: it is served after the others in its old band", sel.CanDown));
-            levers.Add(sel.SwitchedOn is { } on ? new DeckKey("switch", on ? "Switch off" : "Switch on", "X", on ? "Switch it off: its parts stop asking" : "Switch it back on") : null);
+            if (b.Work is { Down: false })
+                levers.Add(new DeckKey("remove", "Cancel site", "Del", "Take the site away: its kit, delivered or in the crew's hands, goes back to the cargo pad"));
+            else if (b.Work == null && _data.Buildings.TryGetValue(b.Kind, out var bdef))
+            {
+                levers.Add(sel.SwitchedOn is { } on ? new DeckKey("switch", on ? "Switch off" : "Switch on", "X", on ? "Switch it off: its parts stop asking" : "Switch it back on") : null);
+                bool can = bdef.KitResource != null && !bdef.Pressurised && !bdef.IsHome;
+                levers.Add(new DeckKey("remove", "Take down", "Del", can ? "The crew take it apart; its kit goes back to the cargo pad" : "A room people live or breathe in cannot be taken down", can));
+            }
+            else levers.Add(null);
             levers.Add(new DeckKey("more", sel.MoreOpen ? "Less" : "More ▸", "M", "The full why card: every part, flow and store", true, sel.MoreOpen));
             string? thumb = _data.Buildings.TryGetValue(b.Kind, out var def) && def.Model.Length > 0 ? $"res://art/thumbs/{def.Model}.png" : null;
             _deck.Body.ShowSelection(Deck.Building(s, b), thumb, levers);
@@ -166,7 +175,9 @@ public sealed partial class Hud : CanvasLayer
             _deck.Body.ShowSelection(Deck.Colonist(s, c), null, levers);
             caption = "COLONIST SELECTED · F1 ALL KEYS";
         }
-        else _deck.Body.ShowNothing(needs, Deck.Colony(s, f), Deck.Goals());
+        else _deck.Body.ShowNothing(needs, Deck.Colony(s, f), Deck.Goals(), Tab == "build" ? BuildChips(s, placing) : Array.Empty<BuildChip>(),
+            placing != null && _data.Buildings.TryGetValue(placing, out var pd)
+                ? $"PLACING {pd.Name.ToUpperInvariant()} · {(placeWords ?? "").ToUpperInvariant()} · CLICK PLACES · R TURNS · SHIFT KEEPS PLACING · RIGHT CLICK STOPS" : null);
 
         var keys = new List<DeckKey?>(ConsoleDeck.Keys)
         {
@@ -174,7 +185,7 @@ public sealed partial class Hud : CanvasLayer
             new DeckKey("power", "Power", "P", "Power overlay: what each building makes or draws", true, overlay == "power"),
             new DeckKey("air", "Air", "O", "Air overlay: each room's O₂ and CO₂", true, overlay == "air"),
             new DeckKey("roofs", "Roofs", "R", "Roofs off to see inside, or on (pins it)", true, roofsOff),
-            new DeckKey("build", "Build", "B", "Building comes in a later milestone", false),
+            new DeckKey("build", "Build", "B", "The build menu: pick a kind, place its site; the crew carry its kit from the cargo pad and build it", true, Tab == "build" && sel.None),
             new DeckKey("camera", "Camera", "Tab", "Next camera preset"),
             new DeckKey("tab:colony", "Colony", "C", "Clear the selection and show the colony at a glance", true, sel.None && Tab == "colony"),
         };
@@ -185,11 +196,32 @@ public sealed partial class Hud : CanvasLayer
         MoreCard(s, sel);
     }
 
+    /// <summary>The build menu's chips: every kind with a menu in its header, with the kits on the pad.</summary>
+    List<BuildChip> BuildChips(ColonySnapshot s, string? placing)
+    {
+        var onPad = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var st in s.Stores) if (st.Resource.StartsWith("kit_", StringComparison.Ordinal)) onPad[st.Resource[4..]] = st.Level;
+        var chips = new List<BuildChip>();
+        foreach (var def in _data.Buildings.Values.Where(d => d.Menu != null && d.KitResource != null).OrderBy(d => d.Menu, StringComparer.Ordinal).ThenBy(d => d.Name, StringComparer.Ordinal))
+        {
+            double kg = onPad.GetValueOrDefault(def.Id);
+            int kits = (int)Math.Floor(kg / def.Cost.KitKg + 1e-9);
+            string badge = kits > 0 ? (kits == 1 ? "1 kit on the pad" : $"{kits} kits on the pad") : kg > 0 ? $"{kg:0} kg on the pad" : "no kit on the pad";
+            string tip = $"{def.Name}: {def.Blurb}\nKit {def.Cost.KitKg:0} kg in {def.Cost.Crates} crates · {def.Cost.CrewHours:0.#} crew-hours, {def.Cost.Crew} at a time" +
+                (def.Cost.PowerKw > 0 ? $" · tools {def.Cost.PowerKw:0.#} kW each" : "") +
+                $"\nClearance {def.Clearance.All:0.#} m" + (def.Clearance.Homes > def.Clearance.All ? $", {def.Clearance.Homes:0} m from homes" : "") +
+                (def.Clearance.Same > def.Clearance.All ? $", {def.Clearance.Same:0} m from another {def.Name.ToLowerInvariant()}" : "");
+            string? thumb = def.Model.Length > 0 ? $"res://art/thumbs/{def.Model}.png" : null;
+            chips.Add(new BuildChip(def.Id, def.Name, def.Menu!, thumb, badge, kits > 0 ? Tone.Good : Tone.Warning, tip, placing == def.Id));
+        }
+        return chips;
+    }
+
     /// <summary>A lever as a keycap: the same id and key, a word short enough for the cap.</summary>
     static DeckKey? Short(List<DeckKey?> levers, int i)
     {
         if (i >= levers.Count || levers[i] is not { } k) return null;
-        string label = k.Id switch { "up" => "Up", "down" => "Down", "switch" => k.Label == "Switch off" ? "Off" : "On", _ => k.Label };
+        string label = k.Id switch { "up" => "Up", "down" => "Down", "switch" => k.Label == "Switch off" ? "Off" : "On", "remove" => k.Label == "Cancel site" ? "Cancel" : "Take down", _ => k.Label };
         return k with { Label = label };
     }
 

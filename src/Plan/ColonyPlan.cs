@@ -11,6 +11,13 @@ public sealed record BumpOrder(string BuildingId, int Delta) : Order;
 public sealed record SwitchOrder(string BuildingId, bool On) : Order;
 /// <summary>A suited trip out and back through an airlock: two lock cycles.</summary>
 public sealed record EvaOrder(string AirlockId) : Order;
+/// <summary>Stake out a site for a building of Kind, centred at (X, Y) metres, turned Rot degrees clockwise. The crew carry its kit from the
+/// cargo pad and build it. Refused (dropped) where the clearance rule says no.</summary>
+public sealed record PlaceOrder(string Kind, double X, double Y, double Rot) : Order;
+/// <summary>Take a site away before it stands: its kit goes back to the pad.</summary>
+public sealed record CancelOrder(string BuildingId) : Order;
+/// <summary>Take a standing building down: the crew work it apart and its kit goes back to the pad.</summary>
+public sealed record DeconstructOrder(string BuildingId) : Order;
 
 /// <summary>
 /// The player's intent: standing bumps and switches, orders not yet taken by the sim, and standing orders on a timer

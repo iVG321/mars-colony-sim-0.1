@@ -30,12 +30,29 @@ public sealed record BuildingSnap(
     public IReadOnlyList<FlowSnap> Flows { get; init; } = Array.Empty<FlowSnap>();
     /// <summary>Its own stores (not cabin air).</summary>
     public IReadOnlyList<StoreSnap> Stores { get; init; } = Array.Empty<StoreSnap>();
+    /// <summary>Set while it is a site or coming down: the work on it. Null for a standing building.</summary>
+    public WorkSnap? Work { get; init; }
+    /// <summary>A standing building with a work seat (the grow module): seats, and the crew at them now.</summary>
+    public int TendSeats { get; init; }
+    public int Tending { get; init; }
+}
+
+/// <summary>
+/// The work on a site (or a building coming down). Kit: its store, filled crate by crate from the pad. DoneS/NeedS: crew-seconds of
+/// work. The work goes only as far as the kit delivered lets it. Crew: at the seat now; Seats: how many it takes; Haulers: on their way
+/// to the pad or back with a crate; Waiting: at the pad for a crate. Tools: asked and got (W), in Band.
+/// </summary>
+public sealed record WorkSnap(
+    bool Down, double KitKg, double KitNeedKg, double CrateKg, double PadKitKg, double DoneS, double NeedS,
+    int Crew, int Seats, int Haulers, int Waiting, int Builders, double ToolsAskedW, double ToolsGotW, string Band)
+{
+    public double Done => NeedS > 0 ? Math.Clamp(DoneS / NeedS, 0, 1) : 1;
 }
 
 /// <summary>One flow of a building last tick. Vent: it left the colony under that label.</summary>
 public sealed record FlowSnap(string Part, string Resource, double PerS, bool Vent);
 
-public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead }
+public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending }
 
 /// <summary>
 /// One colonist. Where they are: on a leg from (X0, Y0) at T0 to (X1, Y1) at T1 (sim seconds), a straight line,
@@ -46,6 +63,9 @@ public sealed record CrewMemberSnap(
     double X0, double Y0, double T0, double X1, double Y1, double T1,
     double O2, double Water, double Food, double Sleep, string? AirlockId)
 {
+    /// <summary>Kit in their hands (kg), and the building their job is for (a site, or what they tend).</summary>
+    public double CarryKg { get; init; }
+    public string? JobFor { get; init; }
     public (double X, double Y) At(double timeS)
     {
         double span = T1 - T0;
@@ -91,6 +111,8 @@ public sealed class ColonySnapshot
     public required double SunAzimuthDeg { get; init; }
     public required double SunlightWm2 { get; init; }
     public required double BatteryCapacityJ { get; init; }
+    /// <summary>Counts layout changes (a site placed, finished, torn down): the view redraws the buildings when it moves.</summary>
+    public int LayoutVersion { get; init; }
 }
 
 /// <summary>Clocks from running the same solver ahead on a copy. Null = not within the horizon.</summary>

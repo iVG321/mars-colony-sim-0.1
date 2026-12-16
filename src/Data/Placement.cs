@@ -1,0 +1,157 @@
+namespace MarsColony.Data;
+
+/// <summary>A building on the ground, for the placement rule: where it stands and what it is.</summary>
+public readonly record struct Footprint(string Id, string Kind, double X, double Y, double Rot);
+
+public enum PlaceProblem { None, Overlap, Clearance, MustDock, Unknown }
+
+/// <summary>What the placement rule says: fine, or the first blocker and the gap it needs (m) against the gap there is.</summary>
+public readonly record struct PlaceCheck(PlaceProblem Problem, string? BlockerId, string? BlockerKind, double NeedM, double GapM)
+{
+    public bool Ok => Problem == PlaceProblem.None;
+    public static readonly PlaceCheck Fine = new(PlaceProblem.None, null, null, 0, 0);
+}
+
+/// <summary>
+/// The clearance rule, read from the HEADER only (no per-kind code). Every kind has a clearance ring (Clearance: against anything,
+/// against homes, against its own kind); the gap two footprints need is the larger of their two rings. Dock ports are the one
+/// exception: two buildings whose docks meet may touch there, and that pair is exempt from the rings. A pressurised kind must dock to
+/// a pressurised building (its air joins theirs), unless it is the first room. Footprints never overlap.
+/// Turns are clockwise in degrees, multiples of 90; x east, y north, metres.
+/// </summary>
+public static class Placement
+{
+    const double Eps = 1e-6, DockTouch = 0.3;
+
+    public static bool Turned(double rot) => ((int)Math.Round(rot / 90.0) & 1) == 1;
+
+    /// <summary>Half extents after the turn.</summary>
+    public static (double Hx, double Hy) Half(BuildingDef d, double rot)
+        => Turned(rot) ? (d.FootprintD / 2, d.FootprintW / 2) : (d.FootprintW / 2, d.FootprintD / 2);
+
+    /// <summary>A point in the kind's own frame (before the turn), turned clockwise by rot, about the centre.</summary>
+    public static (double X, double Y) Turn(double px, double py, double rot)
+    {
+        double r = Math.Round(rot / 90.0) * Math.PI / 2;
+        double c = Math.Round(Math.Cos(r)), s = Math.Round(Math.Sin(r));
+        return (px * c + py * s, -px * s + py * c);
+    }
+
+    /// <summary>The dock points of a kind standing at (x, y), turned, with the outward direction of each.</summary>
+    public static IEnumerable<(double X, double Y, double Nx, double Ny)> Docks(BuildingDef d, double x, double y, double rot)
+    {
+        foreach (char f in d.Docks)
+        {
+            var (px, py, nx, ny) = f switch
+            {
+                'n' => (0.0, d.FootprintD / 2, 0.0, 1.0),
+                'e' => (d.FootprintW / 2, 0.0, 1.0, 0.0),
+                's' => (0.0, -d.FootprintD / 2, 0.0, -1.0),
+                _ => (-d.FootprintW / 2, 0.0, -1.0, 0.0),
+            };
+            var (ox, oy) = Turn(px, py, rot);
+            var (tx, ty) = Turn(nx, ny, rot);
+            yield return (x + ox, y + oy, tx, ty);
+        }
+    }
+
+    /// <summary>The gap between two footprints (0 when they touch); negative overlap is reported as overlap.</summary>
+    static (double Gap, bool Overlap) Gap(double x, double y, double hx, double hy, double ox, double oy, double ohx, double ohy)
+    {
+        double dx = Math.Abs(x - ox) - (hx + ohx), dy = Math.Abs(y - oy) - (hy + ohy);
+        if (dx < -Eps && dy < -Eps) return (0, true);
+        double gx = Math.Max(0, dx), gy = Math.Max(0, dy);
+        return (Math.Sqrt(gx * gx + gy * gy), false);
+    }
+
+    static bool Docked(BuildingDef a, double ax, double ay, double arot, BuildingDef b, double bx, double by, double brot)
+    {
+        if (a.Docks.Count == 0 || b.Docks.Count == 0) return false;
+        foreach (var p in Docks(a, ax, ay, arot))
+            foreach (var q in Docks(b, bx, by, brot))
+                if (Math.Abs(p.X - q.X) < DockTouch && Math.Abs(p.Y - q.Y) < DockTouch && p.Nx * q.Nx + p.Ny * q.Ny < -0.5) return true;
+        return false;
+    }
+
+    /// <summary>May a building of this kind stand at (x, y, rot) among the others? The first blocker by the largest shortfall.</summary>
+    public static PlaceCheck Check(GameData data, string kind, double x, double y, double rot, IEnumerable<Footprint> others, string? skipId = null)
+    {
+        if (!data.Buildings.TryGetValue(kind, out var d)) return new PlaceCheck(PlaceProblem.Unknown, null, null, 0, 0);
+        var (hx, hy) = Half(d, rot);
+        bool anyRoom = false, dockedToRoom = false;
+        PlaceCheck worst = PlaceCheck.Fine;
+        double worstShort = 0;
+        foreach (var o in others)
+        {
+            if (o.Id == skipId || !data.Buildings.TryGetValue(o.Kind, out var od)) continue;
+            if (od.Pressurised) anyRoom = true;
+            var (ohx, ohy) = Half(od, o.Rot);
+            // a quick reject: far beyond the largest ring either could have
+            double reach = hx + ohx + hy + ohy + Math.Max(Ring(d), Ring(od));
+            if (Math.Abs(x - o.X) > reach || Math.Abs(y - o.Y) > reach) continue;
+            var (gap, overlap) = Gap(x, y, hx, hy, o.X, o.Y, ohx, ohy);
+            if (overlap) return new PlaceCheck(PlaceProblem.Overlap, o.Id, o.Kind, 0, 0);
+            if (Docked(d, x, y, rot, od, o.X, o.Y, o.Rot))
+            {
+                if (d.Pressurised && od.Pressurised) dockedToRoom = true;
+                continue;
+            }
+            bool same = o.Kind == kind;
+            double need = Math.Max(d.Clearance.Against(od, same), od.Clearance.Against(d, same));
+            if (gap < need - Eps && need - gap > worstShort)
+            {
+                worstShort = need - gap;
+                worst = new PlaceCheck(PlaceProblem.Clearance, o.Id, o.Kind, need, gap);
+            }
+        }
+        if (!worst.Ok) return worst;
+        if (d.Pressurised && anyRoom && !dockedToRoom) return new PlaceCheck(PlaceProblem.MustDock, null, null, 0, 0);
+        return PlaceCheck.Fine;
+    }
+
+    static double Ring(BuildingDef d) => Math.Max(d.Clearance.All, Math.Max(d.Clearance.Homes, d.Clearance.Same));
+
+    /// <summary>The nearest spot within reach (m) where one of the kind's docks meets a free dock of another building, or null.</summary>
+    public static (double X, double Y)? SnapToDock(GameData data, string kind, double x, double y, double rot, IReadOnlyList<Footprint> others, double reach)
+    {
+        if (!data.Buildings.TryGetValue(kind, out var d) || d.Docks.Count == 0) return null;
+        (double X, double Y)? best = null;
+        double bestD = reach;
+        foreach (var o in others)
+        {
+            if (!data.Buildings.TryGetValue(o.Kind, out var od) || od.Docks.Count == 0) continue;
+            if (Math.Abs(o.X - x) > reach + 40 || Math.Abs(o.Y - y) > reach + 40) continue;
+            foreach (var q in Docks(od, o.X, o.Y, o.Rot))
+                foreach (var p in Docks(d, 0, 0, rot))
+                {
+                    if (p.Nx * q.Nx + p.Ny * q.Ny > -0.5) continue; // faces must look at each other
+                    double cx = q.X - p.X, cy = q.Y - p.Y;
+                    double dist = Math.Sqrt((cx - x) * (cx - x) + (cy - y) * (cy - y));
+                    if (dist < bestD && Check(data, kind, cx, cy, rot, others).Ok) { bestD = dist; best = (cx, cy); }
+                }
+        }
+        return best;
+    }
+
+    /// <summary>Every building against every other (a starting layout must pass its own rule). Sweeps along x, so a big layout stays cheap.
+    /// Returns the first problem as words, or null.</summary>
+    public static string? CheckLayout(GameData data, IReadOnlyList<Footprint> all)
+    {
+        double maxReach = 0;
+        foreach (var f in all)
+            if (data.Buildings.TryGetValue(f.Kind, out var d)) maxReach = Math.Max(maxReach, Math.Max(d.FootprintW, d.FootprintD) + Ring(d));
+        var order = Enumerable.Range(0, all.Count).OrderBy(i => all[i].X).ToArray();
+        var near = new List<Footprint>();
+        for (int k = 0; k < order.Length; k++)
+        {
+            var f = all[order[k]];
+            near.Clear();
+            for (int j = k - 1; j >= 0 && f.X - all[order[j]].X <= 2 * maxReach; j--) near.Add(all[order[j]]);
+            for (int j = k + 1; j < order.Length && all[order[j]].X - f.X <= 2 * maxReach; j++) near.Add(all[order[j]]);
+            var c = Check(data, f.Kind, f.X, f.Y, f.Rot, near);
+            // a pressurised building with no pressurised neighbour in reach is a first room: fine
+            if (!c.Ok) return $"{f.Id} ({f.Kind}): {c.Problem}" + (c.BlockerId != null ? $" with {c.BlockerId}, needs {c.NeedM:0.##} m, has {c.GapM:0.##} m" : "");
+        }
+        return null;
+    }
+}

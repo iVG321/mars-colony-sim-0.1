@@ -115,6 +115,7 @@ public sealed class LiveColony : IDisposable
             double speed = Speed;
             bool changed = false;
             while (_orders.TryDequeue(out var o)) { _host.Order(o); changed = true; forecastWanted = true; }
+            if (changed) _host.ApplyOrders();
             TakeSaves();
 
             owed = speed > 0 ? Math.Min(owed + realS * speed * TicksPerSecondAt1x, speed * TicksPerSecondAt1x * 0.25 + 1) : 0;

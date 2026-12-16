@@ -1,4 +1,5 @@
 using System.Globalization;
+using MarsColony.Data;
 using MarsColony.Snapshot;
 
 namespace MarsColony.Advice;
@@ -25,6 +26,7 @@ public static class Why
 
     public static string Line(BuildingSnap b, IReadOnlyList<CutSnap>? cuts)
     {
+        if (b.Work != null) return $"{b.Name} {(b.Work.Down ? "coming down" : "site")}: {SiteState(b, cuts, null)}";
         if (b.WornOut) return $"{b.Name} off: worn out";
         if (b.Off) return $"{b.Name} off: switched off by you";
         if (cuts == null || cuts.Count == 0)
@@ -47,6 +49,49 @@ public static class Why
         string state = share <= 1e-9 ? "off" : string.Format(Inv, "at {0:0}%", share * 100);
         string who = cuts.Count > 1 || main.Part == b.Name ? b.Name : $"{b.Name} ({main.Part})";
         return $"{who} {state}: {Reason(main.Reason, main.Cause, main.Band, main.Resource, main.LimitResource)}";
+    }
+
+    /// <summary>What a site (or a building coming down) waits on, or how far it is: "waiting: crew busy", "waiting: power, industry band".</summary>
+    public static string Site(BuildingSnap b, ColonySnapshot s)
+        => SiteState(b, s.Cuts.Where(c => c.BuildingId == b.Id).ToList(), s);
+
+    static string SiteState(BuildingSnap b, IReadOnlyList<CutSnap>? cuts, ColonySnapshot? s)
+    {
+        var w = b.Work!;
+        string pct = string.Format(Inv, "{0:0}%", Math.Floor(w.Done * 100));
+        var tools = cuts?.FirstOrDefault(c => c.Part == "Tools" && c.GotPerS < c.AskedPerS * 0.999);
+        var kit = cuts?.FirstOrDefault(c => c.Part == "Kit" && c.GotPerS < c.AskedPerS * 0.999);
+        bool asleep = s != null && s.Crew.Alive > 0 && s.Colonists.Count(c => c.Alive && c.Doing == CrewDoing.Sleeping) * 2 > s.Crew.Alive;
+        if (w.Crew > 0)
+        {
+            if (tools != null) return $"waiting: power, {Band(tools.Band)} band ({pct} built)";
+            return w.Down ? $"being taken down, {pct}" : $"being built, {pct}";
+        }
+        double kitFrac = w.KitNeedKg > 0 ? w.KitKg / w.KitNeedKg : 1;
+        bool kitWall = !w.Down && w.Done >= kitFrac - 1e-6; // the work has caught up with the kit delivered
+        if (kitWall)
+        {
+            if (kit != null) return $"waiting: kit, {Band(kit.Band)} band ({w.KitKg:0} of {w.KitNeedKg:0} kg here)";
+            if (w.Haulers + w.Waiting > 0) return string.Format(Inv, "crew carrying the kit ({0:0} of {1:0} kg here)", w.KitKg, w.KitNeedKg);
+            if (w.PadKitKg < 1e-6) return string.Format(Inv, "waiting: kit (none on the pad; {0:0} of {1:0} kg here)", w.KitKg, w.KitNeedKg);
+        }
+        else if (w.Builders > 0) return $"crew on the way ({pct} built)";
+        if (asleep) return $"waiting: crew asleep ({pct} built)";
+        return $"waiting: crew busy ({pct} built)";
+    }
+
+    /// <summary>The placement rule's answer as words: "too close to Wind turbine, needs 12 m".</summary>
+    public static string Placement(PlaceCheck c, GameData data)
+    {
+        string name = c.BlockerKind != null && data.Buildings.TryGetValue(c.BlockerKind, out var d) ? d.Name : c.BlockerKind ?? "something";
+        return c.Problem switch
+        {
+            PlaceProblem.None => "fits here",
+            PlaceProblem.Overlap => $"on top of {name}",
+            PlaceProblem.Clearance => string.Format(Inv, "too close to {0}, needs {1:0.#} m (has {2:0.#} m)", name, c.NeedM, Math.Max(0, c.GapM)),
+            PlaceProblem.MustDock => "must dock to a port of the base (a pressurised room joins at a port)",
+            _ => "not a building this game has",
+        };
     }
 
     static string Reason(CutWhy reason, CutWhy cause, string band, string resource, string? limit) => reason switch

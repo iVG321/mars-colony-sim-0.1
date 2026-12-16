@@ -16,7 +16,9 @@ namespace MarsColony.View;
 /// Main makes one per game (and a frozen one behind the start menu) and frees it when the game ends.
 ///
 /// Switches it reads (after --): --skip-to SOL, --speed 0-4, --select ID (a building id, or crew:N), --order bump:ID:+1 (up) or
-/// -1 (down),off:ID, --cam base|wide|top|colony|block, --roofs on|off, --overlay power|air, --tab colony|needs|goals, --more, --perf on|off.
+/// -1 (down),off:ID, --cam base|wide|top|colony|block, --roofs on|off, --overlay power|air, --tab colony|needs|goals|build, --more, --perf on|off,
+/// --place KIND,X,Y[,ROT];... (sites placed before --skip-to runs), --ghost KIND,X,Y[,ROT] (placing, the ghost held there, not at the mouse),
+/// --look X,Y,DIST (the camera on that spot).
 /// </summary>
 public partial class GameSession : Node3D
 {
@@ -36,10 +38,20 @@ public partial class GameSession : Node3D
     readonly string? _autosavePath;
     readonly bool _backdrop;
     LiveColony _live = null!;
+    FrameWatchdog? _watchdog;
     GameData _data = null!;
     WorldLayer _world = null!;
     BuildingLayer _buildings = null!;
     CrewLayer _crew = null!;
+    CrateLayer _crates = null!;
+    Ghost _ghost = null!;
+    string? _placing;            // the kind being placed, or null
+    double _placeRot;
+    (double X, double Y)? _ghostPinned;
+    Vector2 _mouse = new(-1, -1);   // --ghost: held at a spot instead of the mouse
+    PlaceCheck _placeCheck;
+    (double X, double Y) _placeAt;
+    string? _placeWords;
     CameraRig _rig = null!;
     Hud _hud = null!;
     Node3D _marker = null!;
@@ -47,6 +59,7 @@ public partial class GameSession : Node3D
     ColonySnapshot? _shown;
     Rect2 _rect;
     int _speedIndex = 1, _lastRunning = 1, _cam;
+    bool _thumbOnly;   // --thumb KIND: the console hidden, one model framed for a card picture
     string? _selected;           // building id, or "crew:N"
     string? _overlay;            // power, air
     bool _moreOpen;
@@ -82,8 +95,16 @@ public partial class GameSession : Node3D
         var args = _args;
         var host = _host;
         _data = host.Data;
-        _horizon = host.CrewCount > 50 ? 2 : 30;
+        // a small colony looks far ahead: the starting food runs out near sol 130, and the forecast must see it coming from sol 0
+        _horizon = host.CrewCount > 50 ? 2 : 150;
         _live = new LiveColony(host, TicksPerSecondAt1x, _horizon, autosavePath: _autosavePath);
+        if (args.TryGetValue("place", out var places))
+            foreach (var pl in places.Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var a = pl.Split(',');
+                host.Order(new PlaceOrder(a[0], double.Parse(a[1], Inv), double.Parse(a[2], Inv), a.Length > 3 ? double.Parse(a[3], Inv) : 0));
+                host.ApplyOrders();
+            }
         if (args.TryGetValue("skip-to", out var skip)) _live.SkipTo(double.Parse(skip, Inv));
         if (args.TryGetValue("order", out var orders))
             foreach (var o in orders.Split(',', StringSplitOptions.RemoveEmptyEntries))
@@ -106,15 +127,37 @@ public partial class GameSession : Node3D
         _buildings = new BuildingLayer();
         AddChild(_buildings);
         _buildings.RememberHeights(_data);
+        double bakeMs = BuildingLayer.Prewarm(_data);
+        if (!_backdrop) GD.Print($"models baked up front: {bakeMs:0} ms");
         _buildings.Build(s, _data);
         if (args.TryGetValue("roofs", out var roofs)) { _roofsPinned = true; _buildings.SetCutaway(roofs == "off"); }
         _crew = new CrewLayer();
         AddChild(_crew);
+        _crates = new CrateLayer();
+        _crates.Setup(_data);
+        AddChild(_crates);
+        _ghost = new Ghost();
+        AddChild(_ghost);
         _rig = new CameraRig();
         AddChild(_rig);
         string cam = args.TryGetValue("cam", out var cm) ? cm : "base";
         _cam = Math.Max(0, Array.IndexOf(Cams, cam));
         Frame(cam);
+        if (args.TryGetValue("look", out var look))
+        {
+            var l = look.Split(',').Select(v => float.Parse(v, Inv)).ToArray();
+            _rig.Frame(new Vector3(l[0], 0, -l[1]), l.Length > 2 ? l[2] : 60, -30, 38);
+        }
+        if (args.TryGetValue("thumb", out var thumbKind) && _data.Buildings.TryGetValue(thumbKind, out var thumbDef))
+        {
+            // a card picture: the model alone on open ground well away from the base, no labels, no console
+            var spot = new Vector3(_rect.End.X + 60, 0, -(_rect.Position.Y - 60));
+            AddChild(BuildingLayer.Lone(thumbDef, _data, spot));
+            float h = BuildingLayer.HeightOf(thumbDef.Model);
+            float size = Mathf.Max((float)Math.Max(thumbDef.FootprintW, thumbDef.FootprintD), h);
+            _rig.Frame(spot + new Vector3(0, h * 0.45f, 0), size * 1.45f + 3, -35, 30);
+            _thumbOnly = true;
+        }
         _rig.MaxDistance = Mathf.Max(2500f, Mathf.Max(_rect.Size.X, _rect.Size.Y) * 2);
         _marker = Marker();
         AddChild(_marker);
@@ -125,19 +168,38 @@ public partial class GameSession : Node3D
         _hud.Setup(_data);
         AddChild(_hud);
         _hud.PerfShown = args.TryGetValue("perf", out var perf) ? perf != "off" : host.CrewCount > 50;
-        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "needs" or "goals") _hud.SetTab(tab);
+        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "needs" or "goals" or "build") _hud.SetTab(tab);
+        if (args.TryGetValue("ghost", out var gh))
+        {
+            var a = gh.Split(',');
+            _hud.SetTab("build");
+            _placing = a[0];
+            _placeRot = a.Length > 3 ? double.Parse(a[3], Inv) : 0;
+            _ghostPinned = (double.Parse(a[1], Inv), double.Parse(a[2], Inv));
+        }
         _hud.SpeedPicked += i => SetSpeed(i);
         _hud.KeyPressed += Press;
         _hud.NeedPicked += id => Select(id);
         _hud.MapPicked += xy => _rig.Focus = new Vector3(xy.X, 0, -xy.Y);
         _rig.Frozen = _frozen;
+        if (_thumbOnly) { _hud.Visible = false; _marker.Visible = false; }
         if (_backdrop)
         {
             _hud.Visible = false;
             _speedIndex = 0;
         }
         SetSpeed(_speedIndex);
-        if (!_backdrop) _live.Start();
+        if (!_backdrop)
+        {
+            _live.Start();
+            var live = _live;
+            _watchdog = new FrameWatchdog(() =>
+            {
+                var snap = live.Latest;
+                return string.Format(Inv, "Colony: sol {0:0.000}, speed {1:0}x, {2} buildings, layout {3}, {4} colonists. Sim thread: {5:0.0} ticks/s, {6:0.00} ms/tick.",
+                    snap.Sol, live.Speed, snap.Buildings.Count, snap.LayoutVersion, snap.Colonists.Count, live.TicksPerSecond, live.MsPerTick);
+            }, _autosavePath != null ? Path.GetDirectoryName(_autosavePath) : null);
+        }
     }
 
     void Frame(string cam)
@@ -175,21 +237,76 @@ public partial class GameSession : Node3D
             case "roofs": _roofsPinned = true; _buildings.SetCutaway(!_buildings.Cutaway); break;
             case "camera": _cam = (_cam + 1) % Cams.Length; Frame(Cams[_cam]); break;
             case "fit": Frame("colony"); break;
-            case "build": break;   // a disabled slot until building exists
+            case "build":
+                _selected = null; _moreOpen = false;
+                if (Tab == "build") { StopPlacing(); _hud.SetTab("colony"); } else _hud.SetTab("build");
+                break;
+            case "remove":
+                if (b?.Work is { Down: false }) _live.Order(new CancelOrder(b.Id));
+                else if (b != null && b.Work == null && _data.Buildings.TryGetValue(b.Kind, out var rd) && ColonyCanTakeDown(rd)) _live.Order(new DeconstructOrder(b.Id));
+                break;
             default:
-                if (id.StartsWith("tab:", StringComparison.Ordinal)) { _selected = null; _moreOpen = false; _hud.SetTab(id[4..]); }
+                if (id.StartsWith("tab:", StringComparison.Ordinal)) { _selected = null; _moreOpen = false; if (id != "tab:build") StopPlacing(); _hud.SetTab(id[4..]); }
+                else if (id.StartsWith("place:", StringComparison.Ordinal)) { _placing = _placing == id[6..] ? null : id[6..]; _placeRot = 0; _ghostPinned = null; if (_placing == null) _ghost.Visible = false; }
                 break;
         }
         _hudDirty = true;
     }
 
+    string Tab => _hud.Tab;
+
+    static bool ColonyCanTakeDown(BuildingDef d) => d.KitResource != null && !d.Pressurised && !d.IsHome;
+
+    void StopPlacing()
+    {
+        _placing = null;
+        _ghostPinned = null;
+        _ghost.Visible = false;
+        _hudDirty = true;
+    }
+
+    /// <summary>The ghost at the mouse (or its pinned spot): snapped to a half-metre grid, or onto a port if one is near; checked by the same rule the sim runs.</summary>
+    void PlaceGhost(ColonySnapshot s)
+    {
+        if (_placing == null || !_data.Buildings.TryGetValue(_placing, out var def)) { _ghost.Visible = false; return; }
+        (double X, double Y)? at = _ghostPinned;
+        if (at == null)
+        {
+            var mouse = _mouse;
+            if (mouse.Y > _hud.DeckTopY || mouse.Y < _hud.StripBottomY) { _ghost.Visible = false; return; }
+            var cam = _rig.Camera;
+            var from = cam.ProjectRayOrigin(mouse);
+            var dir = cam.ProjectRayNormal(mouse);
+            if (dir.Y > -1e-3f) { _ghost.Visible = false; return; }
+            var g = from + dir * (-from.Y / dir.Y);
+            at = (Math.Round(g.X * 2) / 2, Math.Round(-g.Z * 2) / 2);
+        }
+        var (x, y) = at.Value;
+        if (_ghostPinned == null && def.Docks.Count > 0 && ColonyHost.SnapToDock(_data, s, def.Id, x, y, _placeRot, 3.0) is { } snap) (x, y) = snap;
+        _placeAt = (x, y);
+        _placeCheck = ColonyHost.CheckPlace(_data, s, def.Id, x, y, _placeRot);
+        string words = Why.Placement(_placeCheck, _data);
+        if (words != _placeWords) { _placeWords = words; _hudDirty = true; }
+        var blocker = _placeCheck.BlockerId != null ? s.Buildings.FirstOrDefault(b => b.Id == _placeCheck.BlockerId) : null;
+        _ghost.Show(def, _data, x, y, _placeRot, _placeCheck, words, blocker, _buildings.HeightOfKind(def.Id));
+    }
+
+    void PlaceHere()
+    {
+        if (_placing == null || !_placeCheck.Ok) { if (_placing != null) Said?.Invoke($"Cannot place it here: {_placeWords}"); return; }
+        _live.Order(new PlaceOrder(_placing, _placeAt.X, _placeAt.Y, _placeRot));
+        if (!Input.IsKeyPressed(Key.Shift)) StopPlacing();
+    }
+
     public override void _Process(double delta)
     {
         long t0 = Stopwatch.GetTimestamp();
+        _watchdog?.Beat("view update");
         var s = _live.Latest;
         if (!ReferenceEquals(s, _shown))
         {
             _shown = s;
+            if (_buildings.NeedsBuild(s)) { _buildings.Build(s, _data); _buildings.SetCutaway(_buildings.Cutaway); _hudDirty = true; }
             _world.Apply(s);
             _buildings.Apply(s, _world.Night);
             _buildings.CabinLights(s, _world.Night);
@@ -201,6 +318,8 @@ public partial class GameSession : Node3D
         if (!_roofsPinned && (_rig.Distance < RoofsOffBelowM) != _buildings.Cutaway) _buildings.SetCutaway(_rig.Distance < RoofsOffBelowM);
         double now = _live.TimeNowS;
         _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY);
+        _crates.Draw(s, now, _buildings.IndoorFloorY);
+        PlaceGhost(s);
         PlaceMarker(s, now);
         double wall = Time.GetTicksMsec() / 1000.0;
         if (_hudDirty || wall - _hudAt >= HudEveryS)
@@ -208,7 +327,7 @@ public partial class GameSession : Node3D
             long h0 = Stopwatch.GetTimestamp();
             _hudDirty = false;
             _hudAt = wall;
-            _hud.Refresh(s, _live.Forecast, SelectionOf(s), _overlay, _buildings.Cutaway, CameraGround(), now);
+            _hud.Refresh(s, _live.Forecast, SelectionOf(s), _overlay, _buildings.Cutaway, CameraGround(), now, _placing, _placeWords);
             _hudMs = (Stopwatch.GetTimestamp() - h0) * 1000.0 / Stopwatch.Frequency;
             if (!_backdrop) AutoSlow(_hud.Needs);
         }
@@ -219,6 +338,7 @@ public partial class GameSession : Node3D
                 : string.Format(Inv, "autosave at sol {0:0.00}: {1:0} KB, sim thread {2:0.00} ms (copy), write {3:0.0} ms (pool thread)", auto.Sol, auto.Cost.Bytes / 1024.0, auto.Cost.CopyMs, auto.Cost.WriteMs));
             if (auto.Error != null) Said?.Invoke("Autosave failed: " + auto.Error);
         }
+        _watchdog?.Beat("drawn");
         _viewMs = _viewMs * 0.95 + (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency * 0.05;
         _frameMsAvg = _frameMsAvg * 0.95 + delta * 1000 * 0.05;
         if (Engine.GetFramesDrawn() % 10 == 0)
@@ -281,7 +401,8 @@ public partial class GameSession : Node3D
         }
         var cutIds = new HashSet<string>(s.Cuts.Select(x => x.BuildingId), StringComparer.Ordinal);
         foreach (var (b, line) in Why.Lines(s))
-            if (b.Off || b.WornOut || cutIds.Contains(b.Id)) lines[b.Id] = ShortLabel(b, line);
+            if (b.Work != null) lines[b.Id] = $"{b.Name}: {Why.Site(b, s)}";
+            else if (b.Off || b.WornOut || cutIds.Contains(b.Id)) lines[b.Id] = ShortLabel(b, line);
         return lines;
     }
 
@@ -322,6 +443,12 @@ public partial class GameSession : Node3D
         return pts;
     }
 
+    /// <summary>The mouse as the last mouse event put it (all events, the console's too): the ghost follows it.</summary>
+    public override void _Input(InputEvent e)
+    {
+        if (e is InputEventMouse m) _mouse = m.Position;
+    }
+
     public override void _UnhandledInput(InputEvent e)
     {
         if (_frozen) return;
@@ -334,7 +461,11 @@ public partial class GameSession : Node3D
                 case Key.Key2: SetSpeed(2); break;
                 case Key.Key3: SetSpeed(3); break;
                 case Key.Key4: SetSpeed(4); break;
-                case Key.R: Press("roofs"); break;
+                case Key.R:
+                    if (_placing != null) { _placeRot = (_placeRot + 90) % 360; break; }
+                    Press("roofs"); break;
+                case Key.B: Press("build"); break;
+                case Key.Delete: Press("remove"); break;
                 case Key.P: Press("power"); break;
                 case Key.O: Press("air"); break;
                 case Key.Pageup: Press("up"); break;
@@ -349,15 +480,21 @@ public partial class GameSession : Node3D
                 case Key.F1: _hud.ToggleKeys(); break;
                 case Key.F3: _hud.PerfShown = !_hud.PerfShown; break;
                 case Key.Escape:
-                    if (_selected != null || _moreOpen) { _selected = null; _moreOpen = false; _hudDirty = true; }
+                    if (_placing != null) StopPlacing();
+                    else if (_selected != null || _moreOpen) { _selected = null; _moreOpen = false; _hudDirty = true; }
                     else MenuWanted?.Invoke();
                     break;
             }
         }
+        if (e is InputEventMouseButton rb && rb.ButtonIndex == MouseButton.Right && rb.Pressed && _placing != null) { StopPlacing(); return; }
         if (e is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left)
         {
             if (mb.Pressed) _pressAt = mb.Position;
-            else if (mb.Position.DistanceTo(_pressAt) < 6) Pick(mb.Position);
+            else if (mb.Position.DistanceTo(_pressAt) < 6)
+            {
+                if (_placing != null) PlaceHere();
+                else Pick(mb.Position);
+            }
         }
     }
 
@@ -456,5 +593,5 @@ public partial class GameSession : Node3D
         return new Rect2(x0, y0, x1 - x0, y1 - y0);
     }
 
-    public override void _ExitTree() => _live?.Dispose();
+    public override void _ExitTree() { _watchdog?.Dispose(); _live?.Dispose(); }
 }
