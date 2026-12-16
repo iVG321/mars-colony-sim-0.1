@@ -49,15 +49,29 @@ public sealed class ColonyHost
     public static (double X, double Y)? SnapToDock(GameData data, ColonySnapshot s, string kind, double x, double y, double rot, double withinM)
         => Placement.SnapToDock(data, kind, x, y, rot, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)).ToList(), withinM);
 
-    public void Step(int ticks = 1) { for (int i = 0; i < ticks; i++) _colony.Step(); }
+    public void Step(int ticks = 1)
+    {
+        for (int i = 0; i < ticks; i++)
+        {
+            // Earth's word on the manifest's seats, at the launch: a forecast on a copy with them landed now, given as an order before the
+            // step that launches (deterministic: the same state gives the same verdict on every machine and every run)
+            if (_colony.SeatVerdictDue)
+            {
+                int seats = _colony.ManifestSeats;
+                var (ok, why) = Forecaster.PrepareSeats(_colony, seats, Data.Earth.SeatCheckSols, Data.Crew.Need("co2_danger_kpa"))();
+                _colony.Plan.Give(new SeatVerdictOrder(seats, ok, why));
+            }
+            _colony.Step();
+        }
+    }
 
     public ColonySnapshot Snapshot() => _colony.Snapshot();
 
     /// <summary>Runs the same tick ahead on a copy and reports the clocks. The colony itself does not move.</summary>
-    public ForecastSnapshot Forecast(double horizonSols) => Forecaster.Run(_colony, horizonSols, Data.Crew.Need("co2_danger_kpa"));
+    public ForecastSnapshot Forecast(double horizonSols) => Forecaster.Prepare(_colony, horizonSols, Data.Crew.Need("co2_danger_kpa"), Data.Earth.SeatCheckSols)();
 
     /// <summary>Copies the colony now; the job runs the copy ahead on any thread and leaves the colony alone.</summary>
-    public Func<ForecastSnapshot> PrepareForecast(double horizonSols) => Forecaster.Prepare(_colony, horizonSols, Data.Crew.Need("co2_danger_kpa"));
+    public Func<ForecastSnapshot> PrepareForecast(double horizonSols) => Forecaster.Prepare(_colony, horizonSols, Data.Crew.Need("co2_danger_kpa"), Data.Earth.SeatCheckSols);
 
     public long Tick => _colony.Tick;
     public double TimeS => _colony.TimeS;

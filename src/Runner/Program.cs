@@ -19,6 +19,7 @@ public static class Program
         double sols = 100; int crew = 0; int benchTicks = 0; int printEvery = 10; double horizon = 30; double reportHour = 3;
         double? checkSavesAt = null; bool saveBench = false;
         var places = new List<Order>(); bool traceSites = false;
+        var manifest = new List<(double Sol, ManifestOrder Order)>();
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -40,12 +41,18 @@ public static class Program
                     places.Add(new PlaceOrder(a[0], double.Parse(a[1], Inv), double.Parse(a[2], Inv), a.Length > 3 ? double.Parse(a[3], Inv) : 0));
                     break;
                 }
+                case "--manifest": // sol,item,count: put a catalogue line on the next window's manifest at that sol (Mission Support pays)
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new ManifestOrder(a[1], int.Parse(a[2], Inv))));
+                    break;
+                }
                 default: Console.Error.WriteLine($"unknown argument {args[i]}"); return 2;
             }
         }
         if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols, places);
         if (saveBench) return SaveChecks.Bench(dataDir, scenario, crew);
-        return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites);
+        return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites, manifest);
     }
 
     /// <summary>Tick budget: build the colony, warm up a sol, then time ticks.</summary>
@@ -81,7 +88,8 @@ public static class Program
         return 0;
     }
 
-    static int Run(string dataDir, string scenario, int crew, double sols, int printEvery, double horizon, double reportHour, List<Order> places, bool traceSites)
+    static int Run(string dataDir, string scenario, int crew, double sols, int printEvery, double horizon, double reportHour, List<Order> places, bool traceSites,
+        List<(double Sol, ManifestOrder Order)> manifest)
     {
         var host = ColonyHost.Load(dataDir, scenario, crew);
         foreach (var o in places)
@@ -96,8 +104,15 @@ public static class Program
         double lastHour = host.Snapshot().LocalHour;
         var sw = Stopwatch.StartNew();
         double forecastMs = 0;
+        int nextLine = 0;
+        manifest.Sort((a, b) => a.Sol.CompareTo(b.Sol));
         for (long t = 0; t < total; t++)
         {
+            while (nextLine < manifest.Count && host.TimeS / host.SolS >= manifest[nextLine].Sol)
+            {
+                Console.WriteLine($"  sol {host.TimeS / host.SolS:0.0}: manifest {manifest[nextLine].Order.Item} {manifest[nextLine].Order.Delta:+0;-0}");
+                host.Order(manifest[nextLine++].Order);
+            }
             host.Step(); // the scenario's script is a standing order in the plan
             var snapHour = host.Snapshot().LocalHour;
             if (traceSites && Math.Floor(snapHour) != Math.Floor(lastHour))
@@ -143,6 +158,7 @@ public static class Program
             s.Ledger.MassErrorKg, s.Ledger.MassVentedKg, s.Ledger.EnergyErrorJ, s.Ledger.EnergyGeneratedJ / 3.6e6,
             s.Crew.MinO2, s.Crew.MinWater, s.Crew.MinFood, s.Crew.MinSleep, s.Ledger.MassTakenInKg, s.Ledger.MassLandedKg,
             s.Ledger.MsHeld, s.Ledger.MsEarned, s.Ledger.MsSpent, s.Ledger.MsError));
+        Console.WriteLine("  crew doing: " + string.Join(", ", s.Colonists.Where(c => c.Doing != CrewDoing.Dead).GroupBy(c => c.Doing).OrderByDescending(g => g.Count()).Select(g => $"{g.Count()} {g.Key}")));
         if (s.Earth is { } e)
         {
             Console.WriteLine(string.Format(Inv, "  earth: goals met {0}/{1} | next window {2} launches sol {3:0}{4} | manifest {5} | {6}",
@@ -168,6 +184,7 @@ public static class Program
         string Clock(double? v) => v is { } x ? x.ToString("0.0", Inv) + " sols" : $"> {horizon:0} sols";
         Console.WriteLine($"  forecast: air {Clock(f.AirSols)}{(f.AirWhat != null ? $" ({f.AirWhat})" : "")}, water {Clock(f.WaterSols)}, food {Clock(f.FoodSols)}, battery empty {Clock(f.BatteryEmptySols)} (lowest {f.BatteryMinFrac * 100:0.0}%), deaths ahead {f.DeathsAhead}, " +
             $"no spares {(f.SparesOutAtRateSols is { } so ? (f.SparesOutSols != null ? $"in {so:0.0} sols" : $"in ~{so:0} sols at this rate") : f.SparesGrowing ? "never at this rate" : $"> {horizon:0} sols (none used)")} ({f.SparesStartKg:0} -> {f.SparesEndKg:0} kg)");
+        if (f.SeatsFor > 0) Console.WriteLine($"  earth's word on {f.SeatsFor} seats: {f.SeatsWhy}");
         Console.WriteLine(string.Format(Inv, "  forecast heat and wear: homes {0:0.0} to {1:0.0} C, harm {2}{3}, first break {4}{5}",
             f.MinHomeK - 273.15, f.MaxHomeK - 273.15, Clock(f.TempSols), f.TempWhat != null ? $" ({f.TempWhat})" : "", Clock(f.BreakSols),
             f.BreakPart != null ? $" ({f.BreakPart} at {f.BreakBuildingId}{(f.BreakNoSpares ? ", no spares" : "")}){Deck.BreakThen(f)}" : ""));

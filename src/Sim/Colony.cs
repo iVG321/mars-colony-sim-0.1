@@ -274,7 +274,7 @@ public sealed partial class Colony
                     if (m.BId[m.ABuilding[a]] == eva.AirlockId) _lockQueue[a] += 2;
             if (o is PlaceOrder or CancelOrder or DeconstructOrder) BuildOrder(o, layout ??= Entries());
             if (o is ManifestOrder mo) ManifestLine(mo);
-            if (o is SeatVerdictOrder sv) { _seatFor = sv.Seats; _seatOk = sv.Ok; _seatWhy = sv.Why; }
+            if (o is SeatVerdictOrder sv) TakeSeatVerdict(sv);
         }
         if (layout != null) Relayout(layout);
     }

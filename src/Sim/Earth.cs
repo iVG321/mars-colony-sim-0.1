@@ -36,6 +36,7 @@ public sealed partial class Colony
     int _seatFor = -1;                           // the seat count Earth's last verdict was for, its answer and its words
     bool _seatOk;
     string _seatWhy = "";
+    double _seatAtS = -1;                        // when that verdict came
     long _earthHour = -1;
 
     [NotSaved] EarthDef _e = null!;
@@ -67,7 +68,7 @@ public sealed partial class Colony
         _window = o._window; _earthNote = o._earthNote;
         _goalState = (byte[])o._goalState.Clone(); _goalSol = (double[])o._goalSol.Clone(); _made = (double[])o._made.Clone();
         _ms0 = o._ms0; _msIn = o._msIn; _msOut = o._msOut; _landedKg = o._landedKg;
-        _seatFor = o._seatFor; _seatOk = o._seatOk; _seatWhy = o._seatWhy; _earthHour = o._earthHour;
+        _seatFor = o._seatFor; _seatOk = o._seatOk; _seatWhy = o._seatWhy; _seatAtS = o._seatAtS; _earthHour = o._earthHour;
     }
 
     /// <summary>The MS account's net: the first site's with a Mission Support store, -1 if none stands.</summary>
@@ -131,8 +132,26 @@ public sealed partial class Colony
         }
     }
 
-    /// <summary>Earth's verdict on the manifest's seats is due: the next step crosses the launch and no verdict is held for this seat count.</summary>
-    public bool SeatVerdictDue => ManifestSeats > 0 && _seatFor != ManifestSeats && _time + M.Dt >= LaunchS(_window) && !LaunchHeldByParked;
+    /// <summary>Earth's verdict on the manifest's seats is due: the next step crosses the launch and no verdict from the last sol holds for this seat count.</summary>
+    public bool SeatVerdictDue => _time + M.Dt >= LaunchS(_window) && ManifestSeats > 0 && !LaunchHeldByParked
+        && (_seatFor != ManifestSeats || _seatAtS < LaunchS(_window) - M.SolS);
+
+    void TakeSeatVerdict(SeatVerdictOrder v) { _seatFor = v.Seats; _seatOk = v.Ok; _seatWhy = v.Why; _seatAtS = _time; }
+
+    /// <summary>For Earth's seat check on a copy: why the colony has no room for this many more now (built bunks, O2 and CO2 rated for
+    /// everyone), or null.</summary>
+    public string? SeatRoom(int seats) => NoRoom(0, seats);
+
+    /// <summary>For Earth's seat check on a copy only: the seats' crew step off a lander by the pad now, as a ship would land them.</summary>
+    public void LandSeatsForCheck(int seats)
+    {
+        var m = M;
+        int pad = m.SitePad[0] >= 0 ? m.SitePad[0] : m.SiteHome[0];
+        double x = (pad >= 0 ? m.BX[pad] : 0) + _e.ZoneX, y = (pad >= 0 ? m.BY[pad] : 0) + _e.ZoneY;
+        AddColonists(seats, 0, x, y, _time);
+    }
+
+    public int AliveCount { get { int n = 0; foreach (bool a in _alive) if (a) n++; return n; } }
 
     bool LaunchHeldByParked
     {

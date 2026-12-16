@@ -242,6 +242,7 @@ public sealed class EarthDef
     public double PeriodS { get; init; }
     public double CrewTransitS { get; init; }
     public double OrbitSuppliesS { get; init; }
+    public double SeatCheckSols { get; init; }
     public bool NoLaunchWhileParked { get; init; }
     public double ZoneX { get; init; }
     public double ZoneY { get; init; }

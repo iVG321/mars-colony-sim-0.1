@@ -12,11 +12,45 @@ public static class Forecaster
     public static ForecastSnapshot Run(Colony colony, double horizonSols, double co2DangerKpa)
         => Prepare(colony, horizonSols, co2DangerKpa)();
 
-    /// <summary>Copies the colony now; the returned job runs the copy ahead and may run on any thread (the copy shares nothing that changes).</summary>
-    public static Func<ForecastSnapshot> Prepare(Colony colony, double horizonSols, double co2DangerKpa)
+    /// <summary>Copies the colony now; the returned job runs the copy ahead and may run on any thread (the copy shares nothing that changes).
+    /// With crew seats on the next window's manifest it runs a second copy with them landed now: Earth's word on booking them.</summary>
+    public static Func<ForecastSnapshot> Prepare(Colony colony, double horizonSols, double co2DangerKpa, double seatHorizonSols = 0)
     {
         var copy = colony.Clone();
-        return () => RunCopy(copy, horizonSols, co2DangerKpa);
+        int seats = seatHorizonSols > 0 ? colony.ManifestSeats : 0;
+        var seatJob = seats > 0 ? PrepareSeats(colony, seats, seatHorizonSols, co2DangerKpa) : null;
+        return () =>
+        {
+            var f = RunCopy(copy, horizonSols, co2DangerKpa);
+            if (seatJob == null) return f;
+            var (ok, why) = seatJob();
+            return f.WithSeats(seats, ok, why);
+        };
+    }
+
+    /// <summary>Earth books crew seats only if the colony could house and feed them now: built bunks and O2 and CO2 rated for everyone,
+    /// then a copy with them landed now, run ahead with the same tick (ships on the way land in it too), with no clock running out and
+    /// no death. The why line names the first clock that would ("seat held: food runs out sol 210 with 8 crew").</summary>
+    public static Func<(bool Ok, string Why)> PrepareSeats(Colony colony, int seats, double horizonSols, double co2DangerKpa)
+    {
+        string? room = colony.SeatRoom(seats);
+        if (room != null) { string w = $"seat held: {room}"; return () => (false, w); }
+        var copy = colony.Clone();
+        copy.LandSeatsForCheck(seats);
+        return () =>
+        {
+            int crew = copy.AliveCount;
+            var f = RunCopy(copy, horizonSols, co2DangerKpa);
+            double at(double s) => Math.Floor(f.StartSol + s);
+            var first = new (double? Sols, string What)[]
+            {
+                (f.FoodSols, "food runs out"), (f.WaterSols, "clean water runs dry"), (f.AirSols, f.AirWhat ?? "the air fails"),
+                (f.DeathsAhead > 0 ? f.HorizonSols : null, "someone dies"),
+            }.Where(c => c.Sols != null).OrderBy(c => c.Sols).FirstOrDefault();
+            if (first.Sols is { } t)
+                return (false, $"seat held: {first.What} sol {at(t):0} with {crew} crew");
+            return (true, $"seats booked: {crew} crew housed and fed past sol {at(f.HorizonSols):0}");
+        };
     }
 
     static ForecastSnapshot RunCopy(Colony copy, double horizonSols, double co2DangerKpa)

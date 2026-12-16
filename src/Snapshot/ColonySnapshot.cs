@@ -291,9 +291,21 @@ public sealed class ForecastSnapshot
     public bool SparesGrowing => SparesEndKg > SparesStartKg + 1e-6;
     public double? SparesOutAtRateSols => SparesOutSols ?? (SparesEndKg < SparesStartKg - 1e-6 && HorizonSols > 0
         ? HorizonSols + Math.Max(0, SparesEndKg - SparesRepairKg) / ((SparesStartKg - SparesEndKg) / HorizonSols) : null);
+    /// <summary>Earth's word on the manifest's crew seats, from a second copy with them landed now: for how many (0: none on the
+    /// manifest, no check), yes or no, and the why line ("seat held: food runs out sol 210 with 8 crew").</summary>
+    public int SeatsFor { get; private set; }
+    public bool SeatsOk { get; private set; }
+    public string SeatsWhy { get; private set; } = "";
     /// <summary>The sol the forecast started from, to name clocks by sol ("CO2 harm sol 41").</summary>
     public double StartSol { get; init; }
     /// <summary>The lowest and highest home temperature ahead (K).</summary>
     public double MinHomeK { get; init; } = double.NaN;
     public double MaxHomeK { get; init; } = double.NaN;
+
+    public ForecastSnapshot WithSeats(int seats, bool ok, string why)
+    {
+        var c = (ForecastSnapshot)MemberwiseClone();
+        c.SeatsFor = seats; c.SeatsOk = ok; c.SeatsWhy = why;
+        return c;
+    }
 }
