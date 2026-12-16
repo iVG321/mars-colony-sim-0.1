@@ -11,7 +11,7 @@
         { "kind": "base_t1", "id": "base", "x": 0, "y": 0, "start": { "water_clean_kg": 600, "water_dirty_kg": 65, "food_kg": 330, "n2_bottled_kg": 30 },
           "start_source": "old scenario stores: food 330 kg (about 130 sols for four), buffer gas 30 kg, dirty tank half full; clean water 600 kg (old 400 kg plus margin for the O2 generator's draw; lever)" },
         { "kind": "airlock", "id": "airlock", "x": -7.5, "y": 0 },
-        { "kind": "cargo_pad", "id": "pad", "x": -16, "y": -8, "start": { "spares_kg": 160 }, "start_note": "Four spare parts (old start stores.spares 3, cargo_2 brought 4; 40 kg each, assumed)", "kits": { "solar_tile": 4, "battery_bank": 1, "grow_module": 1, "wind_turbine": 1 },
+        { "kind": "cargo_pad", "id": "pad", "x": -16, "y": -8, "start": { "spares_kg": 160 }, "start_note": "Four spare parts (old start stores.spares 3, cargo_2 brought 4; 40 kg each, assumed)", "kits": { "solar_tile": 4, "battery_bank": 1, "grow_module": 1, "wind_turbine": 1, "regolith_digger": 1 },
           "kits_note": "The landing cargo, crated on the pad: four solar tiles, a battery bank, the grow module (food runs out about sol 130 without it) and a wind turbine (old scenario build.*.kits: 4 tiles, 1 bank, 1 grow module, 2 turbines)" },
         { "kind": "solar_tile", "id": "solar-1", "x": -5.0, "y": -9 },
         { "kind": "solar_tile", "id": "solar-2", "x": -2.5, "y": -9 },

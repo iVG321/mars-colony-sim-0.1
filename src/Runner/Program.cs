@@ -148,6 +148,9 @@ public static class Program
             string.Join(", ", s.Buildings.SelectMany(b => b.Wear.Select(w => (b, w))).OrderBy(x => x.w.Condition).Take(4)
                 .Select(x => string.Format(Inv, "{0} {1:0}%{2}", x.w.Part, x.w.Condition * 100, x.w.SolsToBreak is { } t ? string.Format(Inv, " (breaks in {0:0} sols)", t) : ""))),
             s.Buildings.Select(b => b.Dust).DefaultIfEmpty(1).Min() * 100));
+        string[] chain = { "regolith", "steel", "slag", "scrap", "spares", "polymer", "bricks", "parts", "o2_bottled" };
+        var have = chain.Where(st.ContainsKey).Select(r => string.Format(Inv, "{0} {1:0.0}/{2:0} kg", r, st[r].Level, st[r].Capacity)).ToList();
+        if (have.Count > 0) Console.WriteLine("  industry: " + string.Join(", ", have));
         var f = host.Forecast(horizon);
         string Clock(double? v) => v is { } x ? x.ToString("0.0", Inv) + " sols" : $"> {horizon:0} sols";
         Console.WriteLine($"  forecast: air {Clock(f.AirSols)}{(f.AirWhat != null ? $" ({f.AirWhat})" : "")}, water {Clock(f.WaterSols)}, food {Clock(f.FoodSols)}, battery empty {Clock(f.BatteryEmptySols)} (lowest {f.BatteryMinFrac * 100:0.0}%), deaths ahead {f.DeathsAhead}");

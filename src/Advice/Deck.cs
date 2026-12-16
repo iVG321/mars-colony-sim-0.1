@@ -434,7 +434,7 @@ public static class Deck
         {
             CrewDoing.Sleeping => "asleep", CrewDoing.Chore => "on a chore", CrewDoing.Walking => "walking", CrewDoing.WaitingLock => "in the airlock",
             CrewDoing.Hauling => "hauling kit", CrewDoing.Building => "building", CrewDoing.Tending => "tending",
-            CrewDoing.FetchingSpares => "fetching spares", CrewDoing.Repairing => "repairing", CrewDoing.Cleaning => "cleaning panels", _ => "indoors",
+            CrewDoing.FetchingSpares => "fetching spares", CrewDoing.Repairing => "repairing", CrewDoing.Cleaning => "cleaning panels", CrewDoing.Operating => "running a plant", _ => "indoors",
         };
         Tone tone = !c.Alive ? Tone.Critical : card.Why == "Fine" ? Tone.Good : Tone.Warning;
         return new DeckCard(c.Name, c.Outside ? "Colonist · outside, suited" : "Colonist", status, tone, card.Why, "crew",

@@ -36,7 +36,15 @@ public sealed partial class Colony
         for (int c = 0; c < m.ConvCount; c++)
         {
             int b = m.CBuilding[c];
-            (parts[b] ??= new List<PartRunSnap>()).Add(new PartRunSnap(m.CName[c], _posed ? _r.ConvRun[c] : 0, _posed ? _p.ConvWant[c] : 0));
+            var ins = new List<(string, double)>(m.CInCount[c]); var outs = new List<(string, double)>(m.COutCount[c]);
+            for (int k = 0; k < m.CInCount[c]; k++) { int i = m.CInStart[c] + k; ins.Add((m.CInRes[i] >= 0 ? m.ResId[m.CInRes[i]] : m.VentLabels[m.CInVent[i]], m.CInRate[i])); }
+            for (int k = 0; k < m.COutCount[c]; k++) { int o = m.COutStart[c] + k; outs.Add((m.COutNet[o] >= 0 ? m.ResId[m.NetRes[m.COutNet[o]]] : "vent_" + m.VentLabels[m.COutVent[o]], m.COutRate[o])); }
+            (parts[b] ??= new List<PartRunSnap>()).Add(new PartRunSnap(m.CName[c], _posed ? _r.ConvRun[c] : 0, _posed ? _p.ConvWant[c] : 0)
+            {
+                Held = _posed ? (HeldWhy)_cHeld[c] : HeldWhy.None,
+                HeldResource = _posed && _cHeldNet[c] >= 0 ? m.ResId[m.NetRes[_cHeldNet[c]]] : null,
+                In = ins, Out = outs,
+            });
         }
         var flows = BuildingFlows();
         var own = new List<StoreSnap>?[m.BuildingCount];
@@ -54,6 +62,7 @@ public sealed partial class Colony
         for (int i = 0; i < _alive.Length; i++)
             if (_alive[i] && _cJob[i] == JobTend && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i]) tenders[_cFor[i]]++;
         if (m.WorkCount > 0) CountWork(); // the counts as they stand now (the step's own were taken before the colonists moved)
+        CountOperators();
         if (m.JobCount > 0) CountJobs();
         // wear per building, a repair job per wear part, a cleaning per panel; heat per volume; machine radiators
         var wearBy = new List<WearSnap>?[m.BuildingCount];
@@ -122,6 +131,9 @@ public sealed partial class Colony
                 Stores = (IReadOnlyList<StoreSnap>?)own[b] ?? Array.Empty<StoreSnap>(),
                 Work = m.BWork[b] >= 0 ? WorkOf(m.BWork[b]) : null,
                 TendSeats = m.BTend[b] >= 0 ? m.TSeats[m.BTend[b]] : 0, Tending = tenders[b],
+                OperateSeats = m.BOperate[b] >= 0 ? m.OSeats[m.BOperate[b]] : 0,
+                Operating = m.BOperate[b] >= 0 ? _oAt[m.BOperate[b]] : 0,
+                OperateComing = m.BOperate[b] >= 0 ? _oCrew[m.BOperate[b]] - _oAt[m.BOperate[b]] : 0,
                 Wear = (IReadOnlyList<WearSnap>?)wearBy[b] ?? Array.Empty<WearSnap>(),
                 Heat = volOf[b], Radiator = radOf[b], Dust = dustOf[b], Cleaning = cleanJob[b],
             });

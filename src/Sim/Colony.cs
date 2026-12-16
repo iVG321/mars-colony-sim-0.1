@@ -162,6 +162,7 @@ public sealed partial class Colony
         _dustStep = m.GDustPerSol.Select(d => Math.Pow(1 - d, m.Dt / m.SolS)).ToArray();
         _wWorkers = new int[m.WorkCount]; _wHaulers = new int[m.WorkCount]; _wWaiting = new int[m.WorkCount]; _wBuilders = new int[m.WorkCount]; _wInflight = new double[m.WorkCount];
         HeatScratch(m);
+        IndustryScratch(m);
         _bumpVersion = -1;
     }
 
@@ -212,6 +213,7 @@ public sealed partial class Colony
         _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S]; _siteDSleep = new double[S]; _siteDWarm = new double[S];
         // the last tick's question and answer, so a copy shows (and saves) the same picture
         CopyPlain(o._p, _p); CopyPlain(o._r, _r);
+        _cHeld = (byte[])o._cHeld.Clone(); _cHeldNet = (int[])o._cHeldNet.Clone();
         Array.Copy(o._genWBy, _genWBy, _genWBy.Length); Array.Copy(o._levelBefore, _levelBefore, _levelBefore.Length);
         _solarW = o._solarW; _genW = o._genW; _loadW = o._loadW; _posed = o._posed;
     }
@@ -357,31 +359,51 @@ public sealed partial class Colony
                 if (n >= 0 && !double.IsNaN(m.NetDrainKg[n])) _drainRate[n] += m.CInRate[i];
             }
         }
+        CountOperators();
         for (int c = 0; c < m.ConvCount; c++)
         {
-            double want = Stopped(m.CBuilding[c]) ? 0 : 1;
+            // the want and the term that held it lowest (Industry.cs): the why card reads it
+            byte held = HeldNone; int heldNet = -1;
+            double want = 1;
+            if (Stopped(m.CBuilding[c])) { want = 0; held = HeldOff; }
             bool finiteOut = false;
             for (int k = 0; k < m.COutCount[c] && want > 0; k++)
             {
                 int o = m.COutStart[c] + k, n = m.COutNet[o];
                 if (n < 0) continue;
-                double room = double.PositiveInfinity;
+                if (m.NetStoreStart[n + 1] == m.NetStoreStart[n]) { want = 0; held = HeldNoStore; heldNet = n; break; } // nowhere to put it: it does not run
+                double room = double.PositiveInfinity, full = double.PositiveInfinity;
                 if (!double.IsNaN(m.NetFillKg[n])) room = m.NetFillKg[n] - _netLevel[n];
-                if (m.NetFinite[n]) { room = Math.Min(room, m.NetCap[n] - _netLevel[n]); finiteOut = true; }
-                if (!double.IsPositiveInfinity(room)) want = Math.Min(want, Math.Max(0, room) / (_fillRate[n] * dt));
+                if (m.NetFinite[n]) { full = m.NetCap[n] - _netLevel[n]; finiteOut = true; }
+                double r = Math.Min(room, full);
+                if (double.IsPositiveInfinity(r)) continue;
+                double w = Math.Max(0, r) / (_fillRate[n] * dt);
+                if (w < want) { want = w; held = full <= room ? HeldFull : HeldTarget; heldNet = n; }
             }
             for (int k = 0; k < m.CInCount[c] && want > 0; k++)
             {
                 int i = m.CInStart[c] + k, n = m.CInNet[i];
                 if (n < 0 || double.IsNaN(m.NetDrainKg[n])) continue;
-                want = Math.Min(want, Math.Max(0, _netLevel[n] - m.NetDrainKg[n]) / (_drainRate[n] * dt));
+                double w = Math.Max(0, _netLevel[n] - m.NetDrainKg[n]) / (_drainRate[n] * dt);
+                if (w < want) { want = w; held = HeldTarget; heldNet = n; }
             }
-            want = Math.Clamp(Math.Min(want, WearFactor(m.CWear[c])), 0, 1); // a worn part gives less, a broken one nothing
+            double worn = WearFactor(m.CWear[c]); // a worn part gives less, a broken one nothing
+            if (worn < want) { want = worn; held = HeldWorn; heldNet = -1; }
+            want = Math.Clamp(want, 0, 1);
+            _cFree[c] = want;
+            int seat = m.COperate[c];
+            bool crewHeld = false;
+            if (seat >= 0)
+            {
+                // a plant runs as far as crew sit at its seat
+                double crew = Math.Min(1, (double)_oAt[seat] / m.OSeats[seat]);
+                if (crew < want) { want = crew; held = HeldCrew; heldNet = -1; crewHeld = true; }
+            }
             double min = m.CMinLoad[c];
             if (want > 0 && want < min)
             {
-                // under min_load it runs at min_load or not at all; a full store says not at all
-                bool fits = true;
+                // under min_load it runs at min_load or not at all; a full store says not at all, so does too few crew
+                bool fits = !crewHeld;
                 if (finiteOut)
                     for (int k = 0; k < m.COutCount[c]; k++)
                     {
@@ -391,6 +413,8 @@ public sealed partial class Colony
                 want = fits ? min : 0;
             }
             _p.ConvWant[c] = want;
+            _cHeld[c] = want >= 1 ? HeldNone : held;
+            _cHeldNet[c] = want >= 1 ? -1 : heldNet;
         }
 
         // heat: the outside air now, each volume's heater and radiator asks (HeatWear.cs)

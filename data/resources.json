@@ -10,5 +10,6 @@
   "water_dirty": { "kind": "mass", "name": "Dirty water" },
   "food":        { "kind": "mass", "name": "Food" },
   "waste":       { "kind": "mass", "name": "Solid waste" },
+  "regolith":    { "kind": "mass", "name": "Regolith", "note": "Loose Mars soil dug at the site and heaped beside the digger: the feed of the smelter and the brick press, and a building material. Dug from the ground, it enters the colony through the digger's intake (the mass ledger's outside column runs negative)" },
   "spares":      { "kind": "mass", "name": "Spare parts", "note": "Earth-made spare parts in crates on the cargo pad (old repair_spare: about 40 kg a part, assumed). A repair takes its wear part's spares_kg; the worn parts it replaces leave as the scrap vent" }
 }

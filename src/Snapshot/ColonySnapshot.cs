@@ -36,6 +36,10 @@ public sealed record BuildingSnap(
     /// <summary>A standing building with a work seat (the grow module): seats, and the crew at them now.</summary>
     public int TendSeats { get; init; }
     public int Tending { get; init; }
+    /// <summary>A plant (an operate seat): seats, crew at them now, and crew on their way. Its converters run as far as the seats are filled.</summary>
+    public int OperateSeats { get; init; }
+    public int Operating { get; init; }
+    public int OperateComing { get; init; }
     /// <summary>Its wear parts, one per worn machine part (a building with no wear part: empty).</summary>
     public IReadOnlyList<WearSnap> Wear { get; init; } = Array.Empty<WearSnap>();
     /// <summary>A pressurised room: its air volume's heat. Null for anything else.</summary>
@@ -88,7 +92,7 @@ public sealed record WorkSnap(
 /// <summary>One flow of a building last tick. Vent: it left the colony under that label.</summary>
 public sealed record FlowSnap(string Part, string Resource, double PerS, bool Vent);
 
-public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning }
+public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning, Operating }
 
 /// <summary>
 /// One colonist. Where they are: on a leg from (X0, Y0) at T0 to (X1, Y1) at T1 (sim seconds), a straight line,
@@ -114,8 +118,20 @@ public sealed record CrewMemberSnap(
     }
 }
 
-/// <summary>One converter of a building: how hard it ran (share of rated) and how hard it wanted to.</summary>
-public sealed record PartRunSnap(string Name, double Run, double Want);
+/// <summary>Why a converter wanted less than full: its output store is full (Resource names it), there is no store for its output, a store
+/// is at its target, a part is worn, it is switched off, or there are too few crew at its seat.</summary>
+public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew }
+
+/// <summary>One converter of a building: how hard it ran (share of rated) and how hard it wanted to, and what held its want down
+/// (HeldResource: the store's resource for Full, NoStore and Target).</summary>
+public sealed record PartRunSnap(string Name, double Run, double Want)
+{
+    public HeldWhy Held { get; init; }
+    public string? HeldResource { get; init; }
+    /// <summary>Its inputs and outputs at full run (per second; power in W), by resource id; vents and intakes carry their label.</summary>
+    public IReadOnlyList<(string Resource, double PerS)> In { get; init; } = Array.Empty<(string, double)>();
+    public IReadOnlyList<(string Resource, double PerS)> Out { get; init; } = Array.Empty<(string, double)>();
+}
 
 public sealed record StoreSnap(string Resource, string Name, double Level, double Capacity);
 

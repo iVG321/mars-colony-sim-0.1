@@ -38,6 +38,7 @@ internal sealed class Model
     public readonly byte[] BState;      // LayoutEntry.Standing, UnderWay (a site) or ComingDown
     public readonly int[] BWork;        // its work (a site or a teardown), -1 if it stands
     public readonly int[] BTend;        // its tend seat (a standing building with a work seat), -1 if none
+    public readonly int[] BOperate;     // its operate seat (a plant run by crew at it), -1 if none
     public int BuildingCount => BId.Length;
 
     // works: sites and teardowns (ARCHITECTURE.md section 2: a site is a temporary store with a target plus a work seat)
@@ -50,6 +51,11 @@ internal sealed class Model
     // tend seats: standing buildings with a work seat (the grow module's racks)
     public readonly int[] TBuilding, TSeats;
     public readonly int[] SiteTendStart, SiteTendList;
+
+    // operate seats: plants whose converters run only as far as crew sit at them (a work seat that serves "operate")
+    public readonly int[] OBuilding, OSeats;
+    public readonly int[] OConvStart, OConvEnd, ODemand; // its building's converters (contiguous), and the first one's first demand (-1: none)
+    public readonly int[] SiteOpStart, SiteOpList;
 
     // keys that survive a relayout: a store or generator is its building's id and its place among that building's parts
     public readonly string[] SKey, GKey;
@@ -86,6 +92,7 @@ internal sealed class Model
     public readonly int[] GBuilding, GNet, GLaw; // 0 solar, 1 fission, 2 wind
     public readonly double[] GThermalRatio, GRadiatorW, GCleanS; // waste heat per W out (0: none to shed), what its radiator sheds (W), crew-seconds to clean it (0: none)
     public readonly int[] GWear, CWear;                          // the wear part a generator or converter wears with, -1 if none
+    public readonly int[] COperate;                              // the operate seat a converter's run waits on, -1 if it runs without crew
     public readonly double[] CHeatShare;                         // share of a converter's power that ends as heat where it stands (data heat_share, default 1)
     public readonly double[] GArea, GEff, GDustPerSol, GRatedW, GFadePerYear, GRampS, GLifeYears;
     public readonly double[] GRadius, GHub, GCp, GCutIn, GRated, GCutOut;
@@ -198,6 +205,7 @@ internal sealed class Model
         var wB = new List<int>(); var wS = new List<int>(); var wKr = new List<int>(); var wKn = new List<int>(); var wSeats = new List<int>();
         var wCap = new List<double>(); var wCrate = new List<double>(); var wNeed = new List<double>(); var wTools = new List<double>(); var wDown = new List<bool>();
         var tB = new List<int>(); var tSeats = new List<int>();
+        var oB = new List<int>(); var oSeats = new List<int>(); var bOp = new List<int>(); var cOp = new List<int>(); var oC0 = new List<int>(); var oC1 = new List<int>();
         var sKey = new List<string>(); var gKey = new List<string>(); var cInVent = new List<int>();
         var gRad = new List<double>(); var gHub = new List<double>(); var gCp = new List<double>(); var gCi = new List<double>(); var gRt = new List<double>(); var gCo = new List<double>();
         var sB = new List<int>(); var sR = new List<int>(); var sN = new List<int>(); var sCap = new List<double>();
@@ -234,7 +242,7 @@ internal sealed class Model
                 bIndoor.Add(standing && def.Pressurised);
                 bSwitch.Add(standing && (def.Special != null || def.Parts.Any(p => p.Type is PartType.Converter or PartType.Generator or PartType.Place)));
                 bAirlock.Add(standing && def.Special?.Kind == "airlock" ? aB.Count : -1);
-                bTend.Add(-1);
+                bTend.Add(-1); bOp.Add(-1);
                 if (!standing)
                 {
                     // a site or a teardown: no parts of its own yet (or any more), only the work: a kit store with a target and a seat
@@ -409,7 +417,15 @@ internal sealed class Model
                         case PartType.Conduit:
                             break; // conduits join nets above; a placed conduit building joins nothing new in M1
                         case PartType.WorkSeat:
-                            if (part.Serves != "tend") throw new DataException($"{def.Id}: work seat serves '{part.Serves}': only tend is in M1 (a site's seat comes from its header)");
+                            if (part.Serves == "operate")
+                            {
+                                // a plant: its converters run as far as crew sit here (seats at it / seats)
+                                if (bOp[b] >= 0) throw new DataException($"{def.Id}: one operate seat part per building");
+                                bOp[b] = oB.Count;
+                                oB.Add(b); oSeats.Add(Math.Max(1, (int)part.Need("seats")));
+                                break;
+                            }
+                            if (part.Serves != "tend") throw new DataException($"{def.Id}: work seat serves '{part.Serves}': tend or operate (a site's seat comes from its header)");
                             bTend[b] = tB.Count;
                             tB.Add(b); tSeats.Add((int)part.Need("seats"));
                             break;
@@ -418,6 +434,9 @@ internal sealed class Model
                     }
                 }
                 if (!anyPart) throw new DataException($"{def.Id} has no parts");
+                while (cOp.Count < cB.Count) cOp.Add(bOp[b]);
+                if (bOp[b] >= 0 && cB.Count == c0) throw new DataException($"{def.Id}: an operate seat runs converters; it has none");
+                if (bOp[b] >= 0) { oC0.Add(c0); oC1.Add(cB.Count); }
                 // heat: an air volume's walls, heater and radiator, or the radiator a machine sheds its waste heat by
                 bVol.Add(-1);
                 if (hasVolume)
@@ -473,6 +492,7 @@ internal sealed class Model
         WBuilding = wB.ToArray(); WSite = wS.ToArray(); WKitRes = wKr.ToArray(); WKitNet = wKn.ToArray(); WSeats = wSeats.ToArray();
         WKitCap = wCap.ToArray(); WCrateKg = wCrate.ToArray(); WNeedS = wNeed.ToArray(); WToolsW = wTools.ToArray(); WDown = wDown.ToArray();
         TBuilding = tB.ToArray(); TSeats = tSeats.ToArray();
+        OBuilding = oB.ToArray(); OSeats = oSeats.ToArray(); BOperate = bOp.ToArray(); COperate = cOp.ToArray(); OConvStart = oC0.ToArray(); OConvEnd = oC1.ToArray();
         SBuilding = sB.ToArray(); SRes = sR.ToArray(); SNet = sN.ToArray(); SCap = sCap.ToArray(); SChargeW = sCh.ToArray();
         SDischargeW = sDis.ToArray(); SVolume = sVol.ToArray(); SLeakPerS = sLeak.ToArray(); SAir = sAir.ToArray();
         CBuilding = cB.ToArray(); CName = cName.ToArray(); CMinLoad = cMin.ToArray();
@@ -607,6 +627,8 @@ internal sealed class Model
             dNet.Add(WKitNet[w]); dConv.Add(-1); dOwner.Add(owner); dBand.Add(construction); dKind.Add(5); dIdx.Add(w); dPart.Add("Kit");
         }
         DemandCount = dNet.Count;
+        ODemand = new int[OBuilding.Length];
+        for (int o = 0; o < OBuilding.Length; o++) { ODemand[o] = -1; for (int d = 0; d < dConv.Count && ODemand[o] < 0; d++) if (dConv[d] == OConvStart[o]) ODemand[o] = d; }
         DNet = dNet.ToArray(); DConv = dConv.ToArray(); DOwner = dOwner.ToArray(); DBandBase = dBand.ToArray(); DKind = dKind.ToArray(); DIndex = dIdx.ToArray(); DPart = dPart.ToArray();
         // where the power each demand uses ends as heat: in its building's own air volume (a converter's share, all of a bed, a lock pump, a heater);
         // a radiator pump's heat leaves with the coolant, tools and outdoor machines warm Mars
@@ -648,6 +670,7 @@ internal sealed class Model
         for (int i = 0; i < SRes.Length; i++)
             if (ResIsKit[SRes[i]] && SitePad[BSite[SBuilding[i]]] < 0) SitePad[BSite[SBuilding[i]]] = SBuilding[i];
         (SiteTendStart, SiteTendList) = PerSite(S, TBuilding.Length, t => BSite[TBuilding[t]]);
+        (SiteOpStart, SiteOpList) = PerSite(S, OBuilding.Length, o => BSite[OBuilding[o]]);
 
         // maintenance jobs: a repair per wear part, a cleaning per panel that gathers dust
         SiteHomeVolume = new int[S];

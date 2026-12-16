@@ -1,0 +1,89 @@
+using MarsColony.Data;
+
+namespace MarsColony.Sim;
+
+/// <summary>
+/// Plants (the Mars resource chain): converters with an operate seat run only as far as crew sit at it. Nothing here cuts: the crew at the
+/// seat is a fact of the state, like a worn part, and it sets how hard the converter wants to run; the solver then fills its inputs by band.
+/// Each converter also keeps why it wanted less than full (held): its output store full, no store to put it in, at its target, worn,
+/// switched off, or no crew at the seat. The why card reads it.
+/// </summary>
+public sealed partial class Colony
+{
+    /// <summary>Why a converter wanted less than full this tick (the term that held it lowest).</summary>
+    internal const byte HeldNone = 0, HeldOff = 1, HeldNoStore = 2, HeldFull = 3, HeldTarget = 4, HeldWorn = 5, HeldCrew = 6;
+
+    // ---- the last tick's picture (saved with the question and answer)
+    byte[] _cHeld = Array.Empty<byte>();   // per converter: HeldNone..HeldCrew
+    int[] _cHeldNet = Array.Empty<int>();  // per converter: the net a store reason names, -1 if none
+
+    // ---- scratch
+    [NotSaved] int[] _oAt = Array.Empty<int>(), _oCrew = Array.Empty<int>(); // per operate seat, this tick: crew at it, crew at it or on the way
+    [NotSaved] double[] _cFree = Array.Empty<double>();                    // per converter: its want before the crew at its seat (0 = nothing to do)
+
+    void IndustryScratch(Model m)
+    {
+        _oAt = new int[m.OBuilding.Length]; _oCrew = new int[m.OBuilding.Length];
+        _cFree = new double[m.ConvCount];
+        if (_cHeld.Length != m.ConvCount) { _cHeld = new byte[m.ConvCount]; _cHeldNet = new int[m.ConvCount]; Array.Fill(_cHeldNet, -1); }
+    }
+
+    /// <summary>Who sits at each operate seat this tick, and who is on their way to one, from the colonists' own state.</summary>
+    void CountOperators()
+    {
+        var m = M;
+        if (m.OBuilding.Length == 0) return;
+        Array.Clear(_oAt); Array.Clear(_oCrew);
+        for (int i = 0; i < _alive.Length; i++)
+        {
+            if (!_alive[i] || _cJob[i] != JobOperate) continue;
+            int f = _cFor[i];
+            int o = f >= 0 ? m.BOperate[f] : -1;
+            if (o < 0) continue;
+            _oCrew[o]++;
+            if (_cPhase[i] == AtPlace && _cAt[i] == f && _cOut[i] == !m.BIndoor[f]) _oAt[o]++;
+        }
+    }
+
+    /// <summary>A plant has work for its crew: one of its converters wants to run (before the crew) and has something in every input.</summary>
+    bool PlantReady(int o)
+    {
+        var m = M;
+        if (_bOff[m.OBuilding[o]]) return false;
+        for (int c = m.OConvStart[o]; c < m.OConvEnd[o]; c++)
+        {
+            if (_cFree[c] <= 0) continue;
+            bool fed = true;
+            for (int k = 0; k < m.CInCount[c] && fed; k++)
+            {
+                int i = m.CInStart[c] + k, n = m.CInNet[i];
+                if (n >= 0 && m.NetRes[n] != m.ResPower && _netLevel[n] <= KitEps) fed = false;
+            }
+            if (fed) return true;
+        }
+        return false;
+    }
+
+    /// <summary>The operate seat a waking colonist takes: the lowest band first (a bumped plant goes first), then the plant with the
+    /// fewest crew for its seats, the one they sit at already on a tie. -1 if none has work and a free seat.</summary>
+    int PickPlant(int i, int site, int ownO, int bandAbove)
+    {
+        var m = M;
+        int best = -1, bestBand = bandAbove; double bestFill = double.MaxValue;
+        for (int k = m.SiteOpStart[site]; k < m.SiteOpStart[site + 1]; k++)
+        {
+            int o = m.SiteOpList[k];
+            int crew = _oCrew[o] - (o == ownO ? 1 : 0);
+            if (crew >= m.OSeats[o] || !PlantReady(o)) continue;
+            int band = PlantBand(o);
+            double fill = (double)crew / m.OSeats[o];
+            if (band > bestBand) continue;
+            if (band == bestBand && (fill > bestFill || (fill == bestFill && o != ownO))) continue;
+            best = o; bestBand = band; bestFill = fill;
+        }
+        return best;
+    }
+
+    /// <summary>The band a plant's crew work in: its first converter's, after the bump.</summary>
+    int PlantBand(int o) => M.ODemand[o] >= 0 ? _dBand[M.ODemand[o]] : M.ConvBand[M.OConvStart[o]];
+}

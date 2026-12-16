@@ -16,6 +16,29 @@
     ]
   },
 
+  "regolith_digger": {
+    "header": {
+      "name": "Regolith digger",
+      "footprint": [4, 4],
+      "clearance": { "all": 3, "homes": 20 },
+      "ports": ["power"],
+      "build_cost": { "kit_kg": 400, "crates": 4, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
+      "build_note": "Kit: a mast, the drag bucket, its winch and cable and a short conveyor, 400 kg in four crates (placeholder; RASSOR 2.0 alone is 66 kg). 8 crew-hours, placeholders",
+      "menu": "industry",
+      "blurb": "A drag bucket on a mast scrapes loose regolith into a heap: 60 kg an hour on 0.5 kW, with someone at the controls. The start of the chain.",
+      "unlock": "start",
+      "model": "digger",
+      "source": "A fixed digger: a drag bucket hauled on a cable from a mast to the heap (a slusher, as mines use), worked by one colonist at its controls. Digging energy: RASSOR 2.0's 4 W per kg/h of excavation (Mueller et al., ASCE Earth & Space 2016, NTRS 20210011366; old devices.json regolith_digger.dig_energy): 0.24 kW at 60 kg/h, plus the winch's travel and the conveyor, so 0.5 kW (placeholder). Rate 60 kg/h: a quarter of RASSOR's 250 kg/h dig rate, for one bucket on a cable (placeholder). Heap 5 t beside it (old dig_stock_target was 15 t for a farm hall; lever). Keeps 20 m from homes: the dust it throws (old dig_clear 25 m)"
+    },
+    "parts": [
+      { "part": "converter", "name": "Drag bucket", "law": "fixed",
+        "in": { "power_kw": 0.5, "intake_regolith_kg_h": 60 }, "out": { "regolith_kg_h": 60 } },
+      { "part": "store", "resource": "regolith", "capacity_kg": 5000, "note": "The regolith heap beside it" },
+      { "part": "work_seat", "serves": "operate", "seats": 1, "note": "One colonist at the winch controls; it digs only while someone is there" },
+      { "part": "wear", "life_run_h": 1500, "spares_kg": 40, "repair_h": 3, "note": "Cable, bucket teeth and the winch's bearings in abrasive dust: about 125 sols at 12 h a sol. Placeholder (old dig_service_life 100 t of digging, 1,700 h at 60 kg/h)" }
+    ]
+  },
+
   "cargo_pad": {
     "header": {
       "name": "Cargo pad",

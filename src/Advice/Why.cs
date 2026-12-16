@@ -35,6 +35,7 @@ public static class Why
         if (b.Wear.FirstOrDefault(w => w.Broken) is { } br)
             return b.WornOut ? $"{b.Name} off: broken, {Repair(br)}" : $"{b.Name} ({br.Part}) off: broken, {Repair(br)}";
         if (b.Off) return $"{b.Name} off: switched off by you";
+        if (b.OperateSeats > 0) return Plant(b, cuts);
         var machineCuts = cuts?.Where(c => !IsHeatPart(c.Part) || b.Heat == null).ToList();
         if (machineCuts == null || machineCuts.Count == 0)
         {
@@ -64,6 +65,90 @@ public static class Why
         string who = cuts.Count > 1 || main.Part == b.Name ? b.Name : $"{b.Name} ({main.Part})";
         return $"{who} {state}: {Reason(main.Reason, main.Cause, main.Band, main.Resource, main.LimitResource)}";
     }
+
+    /// <summary>A plant's line: what it makes, or what it waits on. "Regolith smelter running: 0.25 kg/h steel", "Regolith smelter waiting: crew",
+    /// "Regolith smelter off: slag heap full", "Regolith smelter waiting: regolith (heap empty)", "Workshop waiting: power, industry band".
+    /// With more than one recipe, each that is not running says why.</summary>
+    public static string Plant(BuildingSnap b, IReadOnlyList<CutSnap>? cuts)
+    {
+        var states = b.Parts.Select(p => (Part: p, State: PartState(b, p, cuts))).ToList();
+        var running = states.Where(x => x.State == null).ToList();
+        if (b.Parts.Count == 1)
+        {
+            var (p, st) = states[0];
+            return st == null ? $"{b.Name} running: {Makes(p)}" : $"{b.Name} {st}";
+        }
+        if (running.Count == b.Parts.Count) return $"{b.Name} running: {string.Join(", ", running.Select(x => Makes(x.Part)))}";
+        if (running.Count == 0)
+        {
+            // all wait: on one thing, say it once
+            var distinct = states.Select(x => x.State).Distinct().ToList();
+            if (distinct.Count == 1) return $"{b.Name} {distinct[0]}";
+            return $"{b.Name}: {string.Join("; ", states.Select(x => $"{x.Part.Name} {x.State}"))}";
+        }
+        return $"{b.Name} running: {string.Join(", ", running.Select(x => Makes(x.Part)))}; {string.Join("; ", states.Where(x => x.State != null).Select(x => $"{x.Part.Name} {x.State}"))}";
+    }
+
+    /// <summary>What one recipe of a plant waits on, or null while it runs as hard as it wants.</summary>
+    static string? PartState(BuildingSnap b, PartRunSnap p, IReadOnlyList<CutSnap>? cuts)
+    {
+        // a cut first: the inputs it asked for and did not get (an empty store, or power by band)
+        var mine = cuts?.Where(c => c.Part == p.Name && c.GotPerS < c.AskedPerS * 0.999).ToList();
+        if (mine is { Count: > 0 })
+        {
+            var main = mine.FirstOrDefault(c => c.Reason != CutWhy.InputShort) ?? mine[0];
+            string res = main.Reason == CutWhy.InputShort ? main.LimitResource ?? main.Resource : main.Resource;
+            if (res == "power")
+            {
+                var why = main.Reason == CutWhy.InputShort ? main.Cause : main.Reason == CutWhy.MinLoad ? main.Cause : main.Reason;
+                return why == CutWhy.BatteryFloor ? $"waiting: power (battery under the {Band(main.Band)} floor)" : $"waiting: power, {Band(main.Band)} band";
+            }
+            return $"waiting: {Res(res)}" + (main.Reason is CutWhy.Short or CutWhy.InputShort or CutWhy.MinLoad ? $" ({StoreName(res)} empty)" : "");
+        }
+        if (p.Want <= 1e-9 || p.Run < p.Want * 0.999 || p.Want < 0.999)
+        {
+            string res = p.HeldResource ?? "";
+            switch (p.Held)
+            {
+                case HeldWhy.Off: return "off: switched off by you";
+                case HeldWhy.Crew:
+                    if (b.OperateComing > 0 && p.Want <= 1e-9) return "waiting: crew on the way";
+                    return p.Want <= 1e-9 ? $"waiting: crew ({b.Operating} of {b.OperateSeats} at the seat{(b.OperateSeats == 1 ? "" : "s")})"
+                        : string.Format(Inv, "at {0:0}%: crew ({1} of {2} at the seats)", p.Run * 100, b.Operating, b.OperateSeats);
+                case HeldWhy.Full: return p.Want <= 1e-9 ? $"off: {StoreName(res)} full" : string.Format(Inv, "at {0:0}%: {1} nearly full", p.Run * 100, StoreName(res));
+                case HeldWhy.NoStore: return $"off: nowhere to put the {Res(res)} (no {StoreName(res)})";
+                case HeldWhy.Target: return p.Want <= 1e-9 ? $"idle: {Res(res)} at its target" : string.Format(Inv, "eased to {0:0}%: {1} near its target", p.Run * 100, Res(res));
+                case HeldWhy.Worn: return string.Format(Inv, "at {0:0}%: worn", p.Run * 100);
+            }
+        }
+        return null;
+    }
+
+    /// <summary>A recipe's main product at its run: "60 kg/h regolith".</summary>
+    static string Makes(PartRunSnap p)
+    {
+        var o = p.Out.FirstOrDefault(x => !x.Resource.StartsWith("vent_", StringComparison.Ordinal));
+        if (o.Resource == null) return string.Format(Inv, "{0} {1:0}%", p.Name, p.Run * 100);
+        return string.Format(Inv, "{0} kg/h {1}", Rate(o.PerS * p.Run * 3600), Res(o.Resource));
+    }
+
+    static string Rate(double kgH) => kgH.ToString(kgH >= 10 ? "0" : kgH >= 1 ? "0.0" : "0.00", Inv);
+
+    /// <summary>The store a resource sits in, as the crew would call it: "regolith heap", "slag heap", "steel rack".</summary>
+    public static string StoreName(string resource) => resource switch
+    {
+        "regolith" => "regolith heap",
+        "slag" => "slag heap",
+        "steel" => "steel rack",
+        "scrap" => "scrap bin",
+        "spares" => "spares shelf",
+        "bricks" => "brick stack",
+        "parts" => "parts rack",
+        "polymer" => "polymer store",
+        "o2_bottled" => "O2 tank",
+        "water_clean" => "clean water tank",
+        _ => Res(resource) + " store",
+    };
 
     static bool IsHeatPart(string part) => part is "Heater (life support)" or "Heater (comfort)" or "Radiator pump";
 
