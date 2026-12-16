@@ -223,13 +223,22 @@ public static class Why
             if (tools != null) return $"waiting: power, {Band(tools.Band)} band ({pct} built)";
             return w.Down ? $"being taken down, {pct}" : $"being built, {pct}";
         }
-        double kitFrac = w.KitNeedKg > 0 ? w.KitKg / w.KitNeedKg : 1;
-        bool kitWall = !w.Down && w.Done >= kitFrac - 1e-6; // the work has caught up with the kit delivered
+        // the material furthest behind is the wall: the work goes only as far as it lets it
+        MaterialSnap? wall = null;
+        foreach (var mt in w.Materials)
+            if (mt.NeedKg > 0 && (wall == null || mt.HaveKg / mt.NeedKg < wall.HaveKg / wall.NeedKg)) wall = mt;
+        bool kitWall = !w.Down && wall != null && w.Done >= wall.HaveKg / wall.NeedKg - 1e-6;
         if (kitWall)
         {
-            if (kit != null) return $"waiting: kit, {Band(kit.Band)} band ({w.KitKg:0} of {w.KitNeedKg:0} kg here)";
-            if (w.Haulers + w.Waiting > 0) return string.Format(Inv, "crew carrying the kit ({0:0} of {1:0} kg here)", w.KitKg, w.KitNeedKg);
-            if (w.PadKitKg < 1e-6) return string.Format(Inv, "waiting: kit (none on the pad; {0:0} of {1:0} kg here)", w.KitKg, w.KitNeedKg);
+            string what = wall!.IsKit ? "kit" : wall.Name.ToLowerInvariant();
+            string here = string.Format(Inv, "{0:0} of {1:0} kg here", wall.HaveKg, wall.NeedKg);
+            var cut = cuts?.FirstOrDefault(c => c.Part == (wall.IsKit ? "Kit" : wall.Name) && c.GotPerS < c.AskedPerS * 0.999);
+            if (cut != null) return $"waiting: {what}, {Band(cut.Band)} band ({here})";
+            if (wall.Haulers + wall.Waiting > 0 || wall.CarriedKg > 0) return $"crew carrying the {what} ({here})";
+            if (!wall.HasSource) return $"waiting: {what} (no {StoreName(wall.Resource)} at this site; {here})";
+            if (wall.SourceKg < 1e-6) return wall.IsKit ? $"waiting: kit (none on the pad; {here})" : $"waiting: {what} ({StoreName(wall.Resource)} empty; {here})";
+            if (wall.SourceKg < wall.LoadKg - 1e-6)
+                return string.Format(Inv, "waiting: {0} ({1:0} kg in the {2}, a load is {3:0} kg; {4})", what, wall.SourceKg, StoreName(wall.Resource), wall.LoadKg, here);
         }
         else if (w.Builders > 0) return $"crew on the way ({pct} built)";
         if (asleep) return $"waiting: crew asleep ({pct} built)";

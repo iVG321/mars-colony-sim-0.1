@@ -87,6 +87,17 @@ public sealed record WorkSnap(
     int Crew, int Seats, int Haulers, int Waiting, int Builders, double ToolsAskedW, double ToolsGotW, string Band)
 {
     public double Done => NeedS > 0 ? Math.Clamp(DoneS / NeedS, 0, 1) : 1;
+    /// <summary>Each thing the site takes in: the Earth kit and the Mars materials. KitKg and KitNeedKg above are their sums.</summary>
+    public IReadOnlyList<MaterialSnap> Materials { get; init; } = Array.Empty<MaterialSnap>();
+}
+
+/// <summary>One thing a site takes in: here and needed (kg), at its source now (kg; HasSource false when no building at the site stores it),
+/// the source's name, crew walking for it and waiting at the source. IsKit: the Earth kit from the cargo pad.</summary>
+public sealed record MaterialSnap(string Resource, string Name, bool IsKit, double HaveKg, double NeedKg, double SourceKg, bool HasSource, string? SourceName,
+    int Haulers, int Waiting, double CarriedKg)
+{
+    /// <summary>A trip's load (kg): a full cart, or what the site still lacks. The crew walk for it only once the source holds that much.</summary>
+    public double LoadKg { get; init; }
 }
 
 /// <summary>One flow of a building last tick. Vent: it left the colony under that label.</summary>

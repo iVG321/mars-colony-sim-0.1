@@ -255,7 +255,7 @@ public partial class GameSession : Node3D
 
     string Tab => _hud.Tab;
 
-    static bool ColonyCanTakeDown(BuildingDef d) => d.KitResource != null && !d.Pressurised && !d.IsHome;
+    static bool ColonyCanTakeDown(BuildingDef d) => d.CanTakeDown;
 
     void StopPlacing()
     {

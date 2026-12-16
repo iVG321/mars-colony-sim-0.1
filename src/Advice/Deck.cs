@@ -397,18 +397,24 @@ public static class Deck
         var (status, tone) = w.Down ? ("coming down", Tone.Notice) : waiting ? ("waiting", Tone.Notice) : ("being built", Tone.Good);
         var kit = new List<DeckRow>();
         if (!w.Down)
-        {
-            kit.Add(new DeckRow("Kit here", string.Format(Inv, "{0:0} / {1:0} kg", w.KitKg, w.KitNeedKg), w.KitKg < w.KitNeedKg ? Tone.Calm : Tone.Good,
-                "The site's store: its kit, carried crate by crate from the cargo pad. The work goes only as far as the kit here lets it"));
-            kit.Add(new DeckRow("On the pad", string.Format(Inv, "{0:0} kg", w.PadKitKg), w.PadKitKg <= 0 && w.KitKg < w.KitNeedKg ? Tone.Warning : Tone.Calm, "This kind's kit still on the cargo pad"));
-            kit.Add(new DeckRow("Per trip", string.Format(Inv, "{0:0} kg", w.CrateKg), Tone.Calm, "What one colonist carries per trip (data/crew.json carry_kg)"));
-        }
+            foreach (var mt in w.Materials)
+            {
+                string label = mt.IsKit ? "Kit here" : $"{mt.Name} here";
+                string src = mt.IsKit ? "on the cargo pad" : mt.HasSource ? $"in the {Why.StoreName(mt.Resource)} ({mt.SourceName})" : $"none: no {Why.StoreName(mt.Resource)} at this site";
+                kit.Add(new DeckRow(label, string.Format(Inv, "{0:0} / {1:0} kg", mt.HaveKg, mt.NeedKg), mt.HaveKg < mt.NeedKg - 1e-6 ? Tone.Calm : Tone.Good,
+                    (mt.IsKit ? "The site's store for its Earth kit, carried crate by crate from the cargo pad"
+                              : $"The site's store for its {mt.Name.ToLowerInvariant()}, made on Mars and carried from the {Why.StoreName(mt.Resource)}") +
+                    string.Format(Inv, ". The work goes only as far as the scarcest material here lets it. {0:0} kg {1}; {2:0} kg a trip", mt.SourceKg, src, w.CrateKg)));
+                if (mt.HaveKg < mt.NeedKg - 1e-6)
+                    kit.Add(new DeckRow(mt.IsKit ? "On the pad" : $"In the {Why.StoreName(mt.Resource)}", mt.HasSource ? string.Format(Inv, "{0:0} kg", mt.SourceKg) : "none here",
+                        mt.SourceKg <= 0 ? Tone.Warning : Tone.Calm, mt.IsKit ? "This kind's kit still on the cargo pad" : $"{mt.Name} at this site the crew can carry over"));
+            }
         kit.Add(new DeckRow(w.Down ? "Taken down" : "Built", string.Format(Inv, "{0:0}%", Math.Floor(w.Done * 100)), Tone.Calm,
             string.Format(Inv, "{0:0.0} of {1:0.0} crew-hours", w.DoneS / 3600, w.NeedS / 3600)));
         var crew = new List<DeckRow>
         {
             new("At the site", $"{w.Crew} of {w.Seats}", Tone.Calm, "Crew working it now, of the seats it has (its header's build_cost.crew)"),
-            new("Carrying kit", $"{w.Haulers + w.Waiting}", Tone.Calm, "Crew on their way to the pad, waiting there for a crate, or carrying one here"),
+            new("Carrying", $"{w.Haulers + w.Waiting}", Tone.Calm, "Crew on their way to the pad or a store, waiting there for a load, or carrying one here"),
             new("Tools", w.ToolsAskedW > 0 ? string.Format(Inv, "{0:0.0} of {1:0.0} kW", w.ToolsGotW / 1000, w.ToolsAskedW / 1000) : "-",
                 w.ToolsGotW < w.ToolsAskedW * 0.999 ? Tone.Warning : Tone.Calm, $"Power for the crew's tools, in the {Why.Band(w.Band)} band"),
             new("Band", Cap(Why.Band(w.Band)), Tone.Calm, "Building sits in this band: Band up puts its crates and tools ahead of the rest"),

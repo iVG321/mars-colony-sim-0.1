@@ -25,7 +25,7 @@ public sealed partial class Colony
         {
             case PlaceOrder p:
             {
-                if (!data.Buildings.TryGetValue(p.Kind, out var def) || def.Menu == null || def.KitResource == null) return;
+                if (!data.Buildings.TryGetValue(p.Kind, out var def) || def.Menu == null || !def.Buildable) return;
                 double rot = ((Math.Round(p.Rot / 90.0) * 90) % 360 + 360) % 360;
                 var check = Placement.Check(data, p.Kind, p.X, p.Y, rot, layout.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)));
                 if (!check.Ok) return;
@@ -59,20 +59,20 @@ public sealed partial class Colony
     }
 
     /// <summary>Only what came as a kit comes down, and never a room people live or breathe in.</summary>
-    public static bool CanTakeDown(BuildingDef def) => def.KitResource != null && !def.Pressurised && !def.IsHome;
+    public static bool CanTakeDown(BuildingDef def) => def.CanTakeDown;
 
-    /// <summary>A cancelled site: its kit, delivered and in the crew's hands, goes back into the pad's net.</summary>
+    /// <summary>A cancelled site: its kit and materials, delivered and in the crew's hands, go back into their nets.</summary>
     void ReturnKit(int b)
     {
-        int w = M.BWork[b], net = M.WKitNet[w];
-        if (net < 0) return;
-        PutInNet(net, _bKit[b]);
-        _bKit[b] = 0; _bDone[b] = 0;
+        var m = M;
+        int w = m.BWork[b];
+        for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) { PutInNet(m.MNet[k], _mHave[k]); _mHave[k] = 0; }
+        _bDone[b] = 0;
         for (int i = 0; i < _alive.Length; i++)
         {
             if (_cFor[i] != b) continue;
-            if (_cCarry[i] > 0) { PutInNet(net, _cCarry[i]); _cCarry[i] = 0; }
-            _cJob[i] = JobNone; _cFor[i] = -1;
+            if (_cCarry[i] > 0 && _cJob[i] == JobHaul && _cMat[i] >= 0) { PutInNet(m.MNet[_cMat[i]], _cCarry[i]); _cCarry[i] = 0; }
+            _cJob[i] = JobNone; _cFor[i] = -1; _cMat[i] = -1;
         }
     }
 
@@ -102,12 +102,12 @@ public sealed partial class Colony
 
     // ---- the work, each tick -----------------------------------------------------------------------------------------------------
 
-    /// <summary>Who is at each work this tick, from the colonists' own state: at the seat, on their way to it, waiting at the pad for a
-    /// crate for it, walking to the pad for it, and the kit already in hands for it.</summary>
+    /// <summary>Who is at each work this tick, from the colonists' own state: at the seat, on their way to it, waiting at a material's
+    /// source for a load of it, walking to the source for it, and what is already in hands for it.</summary>
     void CountWork()
     {
         var m = M;
-        Array.Clear(_wWorkers); Array.Clear(_wHaulers); Array.Clear(_wWaiting); Array.Clear(_wInflight); Array.Clear(_wBuilders);
+        Array.Clear(_wWorkers); Array.Clear(_wBuilders); Array.Clear(_mHaulers); Array.Clear(_mWaiting); Array.Clear(_mInflight);
         for (int i = 0; i < _alive.Length; i++)
         {
             int f = _cFor[i];
@@ -121,11 +121,20 @@ public sealed partial class Colony
             }
             else if (_cJob[i] == JobHaul)
             {
-                if (_cCarry[i] > 0) _wInflight[w] += _cCarry[i];
-                else if (_cPhase[i] == AtPlace && _cOut[i] && _cAt[i] == m.SitePad[m.WSite[w]]) _wWaiting[w]++;
-                else _wHaulers[w]++;
+                int k = _cMat[i];
+                if (k < 0 || m.MWork[k] != w) continue;
+                if (_cCarry[i] > 0) _mInflight[k] += _cCarry[i];
+                else if (AtSource(i, k)) _mWaiting[k]++;
+                else _mHaulers[k]++;
             }
         }
+    }
+
+    /// <summary>Colonist i stands at material k's source, on the right side of the lock, ready for a load.</summary>
+    bool AtSource(int i, int k)
+    {
+        int src = M.MSource[k];
+        return src >= 0 && _cPhase[i] == AtPlace && _cAt[i] == src && _cOut[i] == !M.BIndoor[src];
     }
 
     bool CanProgress(int w)
@@ -133,11 +142,29 @@ public sealed partial class Colony
         int b = M.WBuilding[w];
         double need = M.WNeedS[w];
         if (M.WDown[w]) return _bDone[b] < need;
-        return _bDone[b] < need * Math.Min(1, _bKit[b] / M.WKitCap[w]) - 1e-9;
+        return _bDone[b] < need * MatFrac(w) - 1e-9;
     }
 
-    /// <summary>Room left in a site's kit store after what is already on its way.</summary>
-    double KitRoom(int w) => M.WDown[w] ? 0 : Math.Max(0, M.WKitCap[w] - _bKit[M.WBuilding[w]] - _wInflight[w]);
+    /// <summary>How far a site's materials let the work go: the least delivered share of any of them.</summary>
+    double MatFrac(int w)
+    {
+        var m = M;
+        double f = 1;
+        for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) f = Math.Min(f, m.MCap[k] > 0 ? _mHave[k] / m.MCap[k] : 1);
+        return Math.Min(1, f);
+    }
+
+    bool MatsIn(int w)
+    {
+        for (int k = M.WMatStart[w]; k < M.WMatEnd[w]; k++) if (_mHave[k] < M.MCap[k] - KitEps) return false;
+        return true;
+    }
+
+    /// <summary>What one trip of material k should bring: a full cart, or what the site still lacks if less.</summary>
+    double Load(int k) => Math.Min(M.MCrate[k], Math.Max(0, M.MCap[k] - _mHave[k]));
+
+    /// <summary>Room left in a material's store at its site after what is already on its way.</summary>
+    double MatRoom(int k) => Math.Max(0, M.MCap[k] - _mHave[k] - _mInflight[k]);
 
     /// <summary>The apply phase's work step: crates into the hands of those waiting at the pad (what the solver granted), work done at the
     /// seats (as fast as the crew at them and the share of tool power they got). Returns the works that finished.</summary>
@@ -145,22 +172,15 @@ public sealed partial class Colony
     {
         var m = M;
         bool anyPickup = false;
-        for (int w = 0; w < m.WorkCount; w++)
-        {
-            int d = m.WPickupDemand[w];
-            if (d >= 0 && _r.Grant[d] > 0) anyPickup = true;
-        }
+        for (int k = 0; k < m.MatCount && !anyPickup; k++) if (_r.Grant[m.MPickup[k]] > 0) anyPickup = true;
         if (anyPickup)
             for (int i = 0; i < _alive.Length; i++)
             {
-                int f = _cFor[i];
-                if (f < 0 || !_alive[i] || _cJob[i] != JobHaul || _cCarry[i] > 0) continue;
-                int w = m.BWork[f];
-                if (w < 0 || _wWaiting[w] == 0 || _cPhase[i] != AtPlace || !_cOut[i] || _cAt[i] != m.SitePad[m.WSite[w]]) continue;
-                int d = m.WPickupDemand[w];
-                if (d < 0) continue;
-                _cCarry[i] = _r.Grant[d] / _wWaiting[w];
-                _cNext[i] = _time + _loadS; // loading the cart, then off to the site
+                if (!_alive[i] || _cJob[i] != JobHaul || _cCarry[i] > 0) continue;
+                int k = _cMat[i];
+                if (k < 0 || _mWaiting[k] == 0 || !AtSource(i, k)) continue;
+                _cCarry[i] = _r.Grant[m.MPickup[k]] / _mWaiting[k];
+                if (_cCarry[i] > 0) _cNext[i] = _time + _loadS; // loading the cart, then off to the site
             }
         List<int>? done = null;
         for (int w = 0; w < m.WorkCount; w++)
@@ -169,25 +189,25 @@ public sealed partial class Colony
             if (_wWorkers[w] > 0 && CanProgress(w))
             {
                 double share = m.WToolsW[w] > 0 ? Share(m.WToolDemand[w]) : 1;
-                double cap = m.WDown[w] ? m.WNeedS[w] : m.WNeedS[w] * Math.Min(1, _bKit[b] / m.WKitCap[w]);
+                double cap = m.WDown[w] ? m.WNeedS[w] : m.WNeedS[w] * MatFrac(w);
                 _bDone[b] = Math.Min(cap, _bDone[b] + _wWorkers[w] * dt * share);
             }
-            if (_bDone[b] >= m.WNeedS[w] - 1e-6 && (m.WDown[w] || _bKit[b] >= m.WKitCap[w] - KitEps)) (done ??= new List<int>()).Add(b);
+            if (_bDone[b] >= m.WNeedS[w] - 1e-6 && (m.WDown[w] || MatsIn(w))) (done ??= new List<int>()).Add(b);
         }
         return done;
     }
 
-    /// <summary>A colonist at a site with a crate puts it in the site's store (what does not fit goes back to the pad's net).</summary>
+    /// <summary>A colonist at a site with a load puts it in the site's store for it (what does not fit goes back to its net).</summary>
     void Drop(int i)
     {
         var m = M;
-        int f = _cFor[i], w = f >= 0 ? m.BWork[f] : -1;
+        int k = _cMat[i];
         double carry = _cCarry[i];
         _cCarry[i] = 0;
-        if (w < 0 || m.WDown[w]) { if (w >= 0 && m.WKitNet[w] >= 0) PutInNet(m.WKitNet[w], carry); return; }
-        double put = Math.Min(carry, Math.Max(0, m.WKitCap[w] - _bKit[f]));
-        _bKit[f] += put;
-        if (carry > put) PutInNet(m.WKitNet[w], carry - put);
+        if (k < 0) return;
+        double put = Math.Min(carry, Math.Max(0, m.MCap[k] - _mHave[k]));
+        _mHave[k] += put;
+        if (carry > put) PutInNet(m.MNet[k], carry - put);
     }
 
     /// <summary>Sites that finished stand; teardowns that finished are gone, their kit back on the pad.</summary>
@@ -202,17 +222,19 @@ public sealed partial class Colony
             var def = m.Data.Buildings[m.BKind[b]];
             if (m.BState[b] == LayoutEntry.UnderWay)
             {
-                _builtKg += _bKit[b];
-                _bKit[b] = 0; _bDone[b] = 0;
+                int w = m.BWork[b];
+                for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) { _builtKg += _mHave[k]; _mHave[k] = 0; }
+                _bDone[b] = 0;
                 layout[at] = layout[at] with { State = LayoutEntry.Standing };
             }
             else
             {
-                double kit = def.Cost.KitKg;
-                _builtKg -= kit;
+                // down: the kit back on the pad, the Mars materials back to their stores (what does not fit spills)
+                _builtKg -= def.Cost.TotalKg;
                 _bDone[b] = 0;
-                int r = Array.IndexOf(m.ResId, def.KitResource);
-                PutInNet(m.SiteNet[m.BSite[b], r], kit);
+                int s = m.BSite[b];
+                if (def.KitResource != null) PutInNet(m.SiteNet[s, Array.IndexOf(m.ResId, def.KitResource)], def.Cost.KitKg);
+                foreach (var (res, kg) in def.Cost.Local) PutInNet(m.SiteNet[s, Array.IndexOf(m.ResId, res)], kg);
                 layout.RemoveAt(at);
             }
         }
@@ -238,11 +260,19 @@ public sealed partial class Colony
             if (!kept[j] && _level[j] != 0) throw new LedgerException($"relayout lost {old.SKey[j]} holding {_level[j]}");
 
         var bOld = Index(old.BId);
-        var kit = new double[m.BuildingCount]; var done = new double[m.BuildingCount];
+        var done = new double[m.BuildingCount];
         var bMap = new int[old.BuildingCount];
         Array.Fill(bMap, -1);
         for (int b = 0; b < m.BuildingCount; b++)
-            if (bOld.TryGetValue(m.BId[b], out int j)) { kit[b] = _bKit[j]; done[b] = _bDone[j]; bMap[j] = b; }
+            if (bOld.TryGetValue(m.BId[b], out int j)) { done[b] = _bDone[j]; bMap[j] = b; }
+        // a site's materials by their key; a material gone must be empty by now (cancel and finish moved it)
+        var mOld = Index(old.MKey);
+        var have = new double[m.MatCount]; var mMap = new int[old.MatCount];
+        Array.Fill(mMap, -1);
+        for (int k = 0; k < m.MatCount; k++)
+            if (mOld.TryGetValue(m.MKey[k], out int j)) { have[k] = _mHave[j]; mMap[j] = k; }
+        for (int j = 0; j < old.MatCount; j++)
+            if (mMap[j] < 0 && _mHave[j] != 0) throw new LedgerException($"relayout lost {old.MKey[j]} ({_mHave[j]} kg)");
 
         // heat: a volume keeps its temperature by its building; a new room starts at the outside air's (the heat ledger takes it in)
         var volT = new double[m.VolumeCount];
@@ -268,9 +298,8 @@ public sealed partial class Colony
         for (int k = 0; k < m.JobCount; k++)
             if (jOld.TryGetValue(m.JKey[k], out int j)) { jSp[k] = _jSpares[j]; jDone[k] = _jDone[j]; jMap[j] = k; }
         var lostSpares = new List<(int Site, double Kg)>();
+        var lostLoads = new List<(int Site, int Res, double Kg)>();
         for (int j = 0; j < old.JobCount; j++) if (jMap[j] < 0 && _jSpares[j] > 0) lostSpares.Add((old.JSite[j], _jSpares[j]));
-        for (int j = 0; j < old.BuildingCount; j++)
-            if (bMap[j] < 0 && (_bKit[j] != 0)) throw new LedgerException($"relayout lost {old.BId[j]}'s kit ({_bKit[j]} kg)");
 
         var gOld = Index(old.GKey);
         var dust = new double[m.GBuilding.Length]; var age = new double[m.GBuilding.Length]; var genW = new double[m.GBuilding.Length];
@@ -299,6 +328,13 @@ public sealed partial class Colony
             int goal = bMap[_cGoal[i]];
             if (goal < 0) { _cGoal[i] = m.SiteHome[site]; _cNext[i] = Math.Min(_cNext[i], _time); }
             else _cGoal[i] = goal;
+            if (_cMat[i] >= 0)
+            {
+                // a load in hand for a material that is gone goes back to its resource's store at the site
+                int k = mMap[_cMat[i]];
+                if (k < 0 && _cCarry[i] > 0 && _cJob[i] == JobHaul) { lostLoads.Add((site, old.MRes[_cMat[i]], _cCarry[i])); _cCarry[i] = 0; }
+                _cMat[i] = k;
+            }
             if (_cFor[i] >= 0)
             {
                 int f = bMap[_cFor[i]];
@@ -318,7 +354,7 @@ public sealed partial class Colony
 
         M = m;
         _level = level; _levelBefore = before;
-        _bKit = kit; _bDone = done;
+        _mHave = have; _bDone = done;
         _dust = dust; _genAge = age; _genWBy = genW; _genWasteW = waste; _genCapped = capped;
         _volT = volT;
         (_volMachW, _volCrewW, _volLsW, _volCfW, _volLossW, _volRadW, _volLsAsk, _volCfAsk, _volRadWant, _volRadCap)
@@ -327,6 +363,7 @@ public sealed partial class Colony
         _lockQueue = lq; _lockProgress = lp; _lockDone = ld;
         _vented = vented;
         foreach (var (site, kg) in lostSpares) PutInNet(m.SiteNet[site, m.ResSpares], kg);
+        foreach (var (site, res, kg) in lostLoads) PutInNet(m.SiteNet[site, res], kg); // resource indices are the same in both models (data, not layout)
         Scratch(m);
         _p.Size(m.NetCount, m.DemandCount, m.ConvCount, m.Bands);
         SetLayout(layout);

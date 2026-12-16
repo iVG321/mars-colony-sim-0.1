@@ -45,8 +45,8 @@
       "footprint": [6, 4],
       "clearance": { "all": 3, "homes": 10 },
       "ports": ["power"],
-      "build_cost": { "kit_kg": 1500, "crates": 8, "crew_hours": 30, "crew": 2, "power_kw": 1.0 },
-      "build_note": "Kit: the Earth core, 1,500 kg: the hydrogen loop's electrolyser stack, the furnace's heating elements, the magnetic separator and the controller (old devices.json regolith_smelter mass 3,000 kg, half of it the refractory lining sintered from regolith on site). 30 crew-hours (old workshop row: 30 h). Placeholders",
+      "build_cost": { "kit_kg": 1500, "crates": 8, "regolith_kg": 1500, "crew_hours": 30, "crew": 2, "power_kw": 1.0 },
+      "build_note": "Kit: the Earth core, 1,500 kg: the hydrogen loop's electrolyser stack, the furnace's heating elements, the magnetic separator and the controller (old devices.json regolith_smelter mass 3,000 kg, half of it the refractory lining sintered from regolith on site). The lining is that other half: 1,500 kg of regolith from the digger's heap, carried over and rammed in, so the digger comes first. 30 crew-hours (old workshop row: 30 h). Placeholders",
       "menu": "industry",
       "blurb": "Separates the iron-rich grains from the heap, reduces them with hydrogen and casts the iron into steel stock: 0.25 kg/h of steel on 2.7 kW, slag on its heap, the oxygen in its own tank.",
       "unlock": "start",
@@ -107,8 +107,8 @@
       "footprint": [5, 3],
       "clearance": { "all": 3, "homes": 10 },
       "ports": ["power"],
-      "build_cost": { "kit_kg": 300, "crates": 3, "crew_hours": 40, "crew": 2, "power_kw": 1.0 },
-      "build_note": "Kit 300 kg: the Earth core (the induction furnace's power supply, the arc head's controller, the mill's spindle and drives). 40 crew-hours, placeholder",
+      "build_cost": { "kit_kg": 300, "crates": 3, "parts_kg": 300, "bricks_kg": 600, "crew_hours": 40, "crew": 2, "power_kw": 1.0 },
+      "build_note": "Kit 300 kg: the Earth core (the induction furnace's power supply, the arc head's controller, the mill's spindle and drives). The rest is Mars-made: 300 kg of building parts from the workshop's parts bench for the frame, beds and hood, and 600 kg of bricks for the furnace bed and floor (old metal_shop Mars cost: iron 300 + sintered regolith 300; bricks double for the floor, placeholder). 40 crew-hours, placeholder",
       "menu": "industry",
       "blurb": "The second shop, out in the open: twice the workshop's spares, parts and scrap melting, with the hot metal kept out of the cabin air. Two seats, worked in suits.",
       "unlock": "start",
@@ -177,6 +177,25 @@
       { "part": "store", "resource": "bricks", "capacity_kg": 3000, "note": "The brick stack" },
       { "part": "work_seat", "serves": "operate", "seats": 1, "note": "One colonist at the hopper and the press" },
       { "part": "wear", "life_run_h": 2500, "spares_kg": 40, "repair_h": 4, "note": "Magnetron, press seals and dies in abrasive dust. Placeholder" }
+    ]
+  },
+
+  "slag_heap": {
+    "header": {
+      "name": "Slag heap",
+      "footprint": [5, 5],
+      "clearance": { "all": 2 },
+      "ports": [],
+      "build_cost": { "bricks_kg": 400, "crew_hours": 6, "crew": 2 },
+      "build_note": "Mars-made only: a brick retaining wall around a levelled patch, 400 kg of bricks (placeholder). Nothing comes from Earth",
+      "menu": "industry",
+      "blurb": "A walled patch for 4 t more slag: the smelter waits when its own heap is full. Built from bricks, no kit.",
+      "unlock": "start",
+      "model": "slag_heap",
+      "source": "A heap of slag at its angle of repose inside a low wall; 4 t on 25 m2 is about 1.7 m deep at a bulk density near 1,800 kg/m3 (placeholder, crushed basaltic slag 1,500-2,000 kg/m3)"
+    },
+    "parts": [
+      { "part": "store", "resource": "slag", "capacity_kg": 4000, "note": "The heap" }
     ]
   },
 

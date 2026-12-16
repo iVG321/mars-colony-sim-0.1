@@ -42,8 +42,16 @@ internal sealed class Model
     public int BuildingCount => BId.Length;
 
     // works: sites and teardowns (ARCHITECTURE.md section 2: a site is a temporary store with a target plus a work seat)
-    public readonly int[] WBuilding, WSite, WKitRes, WKitNet, WSeats, WToolDemand, WPickupDemand;
-    public readonly double[] WKitCap, WCrateKg, WNeedS, WToolsW;
+    public readonly int[] WBuilding, WSite, WSeats, WToolDemand;
+    public readonly double[] WNeedS, WToolsW;
+    public readonly int[] WMatStart, WMatEnd; // its materials (a site's stores with a target: the Earth kit and the Mars materials)
+
+    // materials: one store per thing a site takes in, filled by its own pickup demand in the construction band
+    public readonly int[] MWork, MRes, MNet, MSource, MPickup; // source: the building the crew fetch it from (the pad, the steel rack...), -1 if none stands
+    public readonly double[] MCap, MCrate;
+    public readonly bool[] MIsKit;
+    public readonly string[] MKey;                              // building id # resource: survives a relayout
+    public int MatCount => MWork.Length;
     public readonly bool[] WDown;
     public int WorkCount => WBuilding.Length;
     public readonly int[] SiteWorkStart, SiteWorkList; // per site: its works in layout order
@@ -203,8 +211,9 @@ internal sealed class Model
         var bX = new List<double>(); var bY = new List<double>(); var bRot = new List<double>(); var bHx = new List<double>(); var bHy = new List<double>();
         var bIndoor = new List<bool>(); var bSwitch = new List<bool>(); var bAirlock = new List<int>();
         var bState = new List<byte>(); var bWork = new List<int>(); var bTend = new List<int>();
-        var wB = new List<int>(); var wS = new List<int>(); var wKr = new List<int>(); var wKn = new List<int>(); var wSeats = new List<int>();
-        var wCap = new List<double>(); var wCrate = new List<double>(); var wNeed = new List<double>(); var wTools = new List<double>(); var wDown = new List<bool>();
+        var wB = new List<int>(); var wS = new List<int>(); var wSeats = new List<int>(); var wM0 = new List<int>(); var wM1 = new List<int>();
+        var wNeed = new List<double>(); var wTools = new List<double>(); var wDown = new List<bool>();
+        var mW = new List<int>(); var mR = new List<int>(); var mN = new List<int>(); var mCap = new List<double>(); var mCrate = new List<double>(); var mKit = new List<bool>(); var mKey = new List<string>();
         var tB = new List<int>(); var tSeats = new List<int>();
         var oB = new List<int>(); var oSeats = new List<int>(); var bOp = new List<int>(); var cOp = new List<int>(); var oC0 = new List<int>(); var oC1 = new List<int>();
         var sKey = new List<string>(); var gKey = new List<string>(); var cInVent = new List<int>();
@@ -252,9 +261,18 @@ internal sealed class Model
                     bVol.Add(-1);
                     wB.Add(b); wS.Add(s);
                     bool down = pb.State == LayoutEntry.ComingDown;
-                    int kr = def.KitResource != null ? R(def.KitResource) : -1;
-                    wKr.Add(down ? -1 : kr); wKn.Add(down || kr < 0 ? -1 : SiteNet[s, kr]);
-                    wCap.Add(down ? 0 : def.Cost.KitKg); wCrate.Add(Math.Min(def.Cost.KitKg / Math.Max(1, def.Cost.Crates), data.Crew.Need("carry_kg")));
+                    double carry = data.Crew.Need("carry_kg");
+                    void Mat(int r, double kg, double crate, bool kit)
+                    {
+                        mW.Add(wB.Count - 1); mR.Add(r); mN.Add(SiteNet[s, r]); mCap.Add(kg); mCrate.Add(crate); mKit.Add(kit); mKey.Add($"{pb.Id}#{ResId[r]}");
+                    }
+                    wM0.Add(mW.Count);
+                    if (!down)
+                    {
+                        if (def.KitResource != null) Mat(R(def.KitResource), def.Cost.KitKg, Math.Min(def.Cost.KitKg / Math.Max(1, def.Cost.Crates), carry), true);
+                        foreach (var (res, kg) in def.Cost.Local.OrderBy(x => x.Key, StringComparer.Ordinal)) Mat(R(res), kg, carry, false);
+                    }
+                    wM1.Add(mW.Count);
                     wNeed.Add(Math.Max(Dt, def.Cost.CrewHours * 3600 * (down ? Spine.TeardownShare : 1)));
                     wSeats.Add(def.Cost.Crew); wTools.Add(def.Cost.PowerKw * 1000); wDown.Add(down);
                     continue;
@@ -492,8 +510,9 @@ internal sealed class Model
         BState = bState.ToArray(); BWork = bWork.ToArray(); BTend = bTend.ToArray();
         SKey = sKey.ToArray(); GKey = gKey.ToArray(); CInVent = cInVent.ToArray();
         GRadius = gRad.ToArray(); GHub = gHub.ToArray(); GCp = gCp.ToArray(); GCutIn = gCi.ToArray(); GRated = gRt.ToArray(); GCutOut = gCo.ToArray();
-        WBuilding = wB.ToArray(); WSite = wS.ToArray(); WKitRes = wKr.ToArray(); WKitNet = wKn.ToArray(); WSeats = wSeats.ToArray();
-        WKitCap = wCap.ToArray(); WCrateKg = wCrate.ToArray(); WNeedS = wNeed.ToArray(); WToolsW = wTools.ToArray(); WDown = wDown.ToArray();
+        WBuilding = wB.ToArray(); WSite = wS.ToArray(); WSeats = wSeats.ToArray(); WMatStart = wM0.ToArray(); WMatEnd = wM1.ToArray();
+        WNeedS = wNeed.ToArray(); WToolsW = wTools.ToArray(); WDown = wDown.ToArray();
+        MWork = mW.ToArray(); MRes = mR.ToArray(); MNet = mN.ToArray(); MCap = mCap.ToArray(); MCrate = mCrate.ToArray(); MIsKit = mKit.ToArray(); MKey = mKey.ToArray();
         TBuilding = tB.ToArray(); TSeats = tSeats.ToArray();
         OBuilding = oB.ToArray(); OSeats = oSeats.ToArray(); BOperate = bOp.ToArray(); COperate = cOp.ToArray(); OConvStart = oC0.ToArray(); OConvEnd = oC1.ToArray();
         SBuilding = sB.ToArray(); SRes = sR.ToArray(); SNet = sN.ToArray(); SCap = sCap.ToArray(); SChargeW = sCh.ToArray();
@@ -621,16 +640,20 @@ internal sealed class Model
             if (pad0[s] < 0) continue;
             SiteSparesDemand[s] = dNet.Count; dNet.Add(SiteNet[s, ResSpares]); dConv.Add(-1); dOwner.Add(pad0[s]); dBand.Add(bSpares); dKind.Add(9); dIdx.Add(s); dPart.Add("Spares");
         }
-        WToolDemand = new int[WBuilding.Length]; WPickupDemand = new int[WBuilding.Length];
+        WToolDemand = new int[WBuilding.Length];
         for (int w = 0; w < WBuilding.Length; w++)
         {
             int owner = WBuilding[w];
             WToolDemand[w] = dNet.Count;
             dNet.Add(SiteNet[WSite[w], ResPower]); dConv.Add(-1); dOwner.Add(owner); dBand.Add(construction); dKind.Add(4); dIdx.Add(w); dPart.Add("Tools");
-            WPickupDemand[w] = -1;
-            if (WKitNet[w] < 0) continue;
-            WPickupDemand[w] = dNet.Count;
-            dNet.Add(WKitNet[w]); dConv.Add(-1); dOwner.Add(owner); dBand.Add(construction); dKind.Add(5); dIdx.Add(w); dPart.Add("Kit");
+        }
+        // each material's pickup: the crew waiting at its source ask for a cart load, in the construction band
+        MPickup = new int[MWork.Length];
+        for (int k = 0; k < MWork.Length; k++)
+        {
+            MPickup[k] = dNet.Count;
+            dNet.Add(MNet[k]); dConv.Add(-1); dOwner.Add(WBuilding[MWork[k]]); dBand.Add(construction); dKind.Add(5); dIdx.Add(k);
+            dPart.Add(MIsKit[k] ? "Kit" : data.Resources[ResId[MRes[k]]].Name);
         }
         DemandCount = dNet.Count;
         ODemand = new int[OBuilding.Length];
@@ -675,6 +698,21 @@ internal sealed class Model
         SitePad = Enumerable.Repeat(-1, S).ToArray();
         for (int i = 0; i < SRes.Length; i++)
             if (ResIsKit[SRes[i]] && SitePad[BSite[SBuilding[i]]] < 0) SitePad[BSite[SBuilding[i]]] = SBuilding[i];
+        // where the crew fetch a material: the pad for a kit, else a standing building at the site that stores it, outdoors first
+        // (no lock cycle with a load); the net is pooled, so any of them hands out the same stock
+        MSource = new int[MWork.Length];
+        for (int k = 0; k < MWork.Length; k++)
+        {
+            int site = WSite[MWork[k]];
+            MSource[k] = -1;
+            if (MIsKit[k]) { MSource[k] = SitePad[site]; continue; }
+            for (int i = 0; i < SRes.Length; i++)
+            {
+                int sb = SBuilding[i];
+                if (SRes[i] != MRes[k] || SAir[i] || BSite[sb] != site || BState[sb] != LayoutEntry.Standing) continue;
+                if (MSource[k] < 0 || (BIndoor[MSource[k]] && !BIndoor[sb])) MSource[k] = sb;
+            }
+        }
         (SiteTendStart, SiteTendList) = PerSite(S, TBuilding.Length, t => BSite[TBuilding[t]]);
         (SiteOpStart, SiteOpList) = PerSite(S, OBuilding.Length, o => BSite[OBuilding[o]]);
 

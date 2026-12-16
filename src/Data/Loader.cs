@@ -56,6 +56,10 @@ public static class Loader
             }
             var buildings = new Dictionary<string, BuildingDef>(StringComparer.Ordinal);
             foreach (var (id, family, e) in raw) buildings[id] = ParseBuilding(id, family, e, resources, day, sol);
+            foreach (var b in buildings.Values)
+                foreach (var r in b.Cost.Local.Keys)
+                    if (!resources.TryGetValue(r, out var rd) || rd.Kind != ResourceKind.Mass || rd.IsKit)
+                        throw new DataException($"{b.Id}: build_cost '{r}_kg' is not a material (a mass resource in resources.json)");
             return new GameData { Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings };
         }
         finally { foreach (var d in docs) d.Dispose(); }
@@ -193,7 +197,12 @@ public static class Loader
         if (!h.TryGetProperty("build_cost", out var c)) return new BuildCost(0, 1, 0, 1, 0);
         int crates = (int)Num(c, "crates", 1), crew = (int)Num(c, "crew", 1);
         if (crates < 1 || crew < 1) throw new DataException($"{id}: build_cost needs at least one crate and one crew seat");
-        return new BuildCost(Num(c, "kit_kg", 0), crates, Num(c, "crew_hours", 0), crew, Num(c, "power_kw", 0));
+        // every other "<resource>_kg" is a Mars material the site takes besides its kit
+        var local = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var p in c.EnumerateObject())
+            if (p.Name != "kit_kg" && p.Name.EndsWith("_kg", StringComparison.Ordinal) && p.Value.ValueKind == JsonValueKind.Number && p.Value.GetDouble() > 0)
+                local[p.Name[..^3]] = p.Value.GetDouble();
+        return new BuildCost(Num(c, "kit_kg", 0), crates, Num(c, "crew_hours", 0), crew, Num(c, "power_kw", 0)) { Local = local };
     }
 
     /// <summary>"co2_kg_d": 4.7 -> Flow(co2, 4.7 / 86400 kg/s). "power_kw": 1 -> Flow(power, 1000 W). "vent_brine_kg_h" -> a vent.</summary>

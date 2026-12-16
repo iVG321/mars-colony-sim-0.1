@@ -241,10 +241,23 @@ public sealed partial class Colony
         int b = m.WBuilding[w];
         int td = m.WToolDemand[w];
         double asked = _posed ? _p.DFull[td] / m.Dt : 0, got = _posed ? _r.Grant[td] / m.Dt : 0;
-        double pad = m.WKitNet[w] >= 0 ? NetLevelNow(m.WKitNet[w]) : 0;
-        return new WorkSnap(m.WDown[w], _bKit[b], m.WKitCap[w], m.WCrateKg[w], pad, _bDone[b], m.WNeedS[w],
-            _wWorkers[w], m.WSeats[w], _wHaulers[w] + (_wInflight[w] > 0 ? CarryingFor(b) : 0), _wWaiting[w], _wBuilders[w], asked, got,
-            m.Spine.Bands[_posed ? _p.DBand[td] : m.DBandBase[td]]);
+        double have = 0, need = 0, pad = 0, crate = 0; int haul = 0, wait = 0;
+        var mats = new List<MaterialSnap>(m.WMatEnd[w] - m.WMatStart[w]);
+        for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++)
+        {
+            double at = NetLevelNow(m.MNet[k]);
+            have += _mHave[k]; need += m.MCap[k]; haul += _mHaulers[k]; wait += _mWaiting[k];
+            if (m.MIsKit[k]) { pad = at; crate = m.MCrate[k]; }
+            else if (crate == 0) crate = m.MCrate[k];
+            string r = m.ResId[m.MRes[k]];
+            mats.Add(new MaterialSnap(r, m.Data.Resources[r].Name, m.MIsKit[k], _mHave[k], m.MCap[k], at, m.MSource[k] >= 0, m.MSource[k] >= 0 ? m.BName[m.MSource[k]] : null,
+                _mHaulers[k], _mWaiting[k], _mInflight[k]) { LoadKg = Load(k) });
+        }
+        bool inflight = false;
+        for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) if (_mInflight[k] > 0) inflight = true;
+        return new WorkSnap(m.WDown[w], have, need, crate, pad, _bDone[b], m.WNeedS[w],
+            _wWorkers[w], m.WSeats[w], haul + (inflight ? CarryingFor(b) : 0), wait, _wBuilders[w], asked, got,
+            m.Spine.Bands[_posed ? _p.DBand[td] : m.DBandBase[td]]) { Materials = mats };
     }
 
     int CarryingFor(int b)

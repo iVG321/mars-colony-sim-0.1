@@ -38,7 +38,7 @@ public sealed partial class Colony
     string[] _ventLabels = null!; // the vent ledger's columns: outlive the converters that vent, so a load keeps them in order
     int _placed;           // buildings placed so far, for their ids
     int _layoutVersion;    // counts layout changes, so the view knows to redraw the buildings
-    double[] _bKit;        // per building: a site's kit delivered so far (kg): its store
+    double[] _mHave;       // per material of a site (Model.M*): delivered so far (kg): its store
     double[] _bDone;       // per building: a site's or teardown's work done (crew-seconds)
     double _builtKg;       // mass standing as buildings (kits built); the mass ledger counts it
     double[] _dust;        // per generator, output share left after dust
@@ -73,8 +73,9 @@ public sealed partial class Colony
     [NotSaved] int[] _dBand = null!;
     [NotSaved] bool[] _bOff = null!;          // per building: switched off in the plan
     [NotSaved] double[] _netLevel = null!, _fillRate = null!, _drainRate = null!;
-    [NotSaved] int[] _wWorkers = null!, _wHaulers = null!, _wWaiting = null!, _wBuilders = null!; // per work, this tick: at the seat, walking to the pad for it, waiting at the pad, at or heading for the seat
-    [NotSaved] double[] _wInflight = null!;                     // per work: kit carried towards it (kg)
+    [NotSaved] int[] _wWorkers = null!, _wBuilders = null!;     // per work, this tick: at the seat, at or heading for the seat
+    [NotSaved] int[] _mHaulers = null!, _mWaiting = null!;      // per material, this tick: walking to its source for it, waiting at the source
+    [NotSaved] double[] _mInflight = null!;                     // per material: carried towards its site (kg)
     [NotSaved] readonly double[] _siteDO2, _siteDWater, _siteDFood, _siteDSleep, _siteDWarm;
     int _spillVent => Array.IndexOf(M.VentLabels, "spill");
     // ---- numbers from data (rebuilt on load, so a save picks up edited data)
@@ -99,8 +100,8 @@ public sealed partial class Colony
         Plan = new ColonyPlan(m.Spine);
         SetLayout(entries);
         _ventLabels = m.VentLabels;
-        _bKit = new double[m.BuildingCount]; _bDone = new double[m.BuildingCount];
-        foreach (var e in entries) if (e.State == LayoutEntry.Standing) _builtKg += m.Data.Buildings[e.Kind].Cost.KitKg;
+        _mHave = new double[m.MatCount]; _bDone = new double[m.BuildingCount];
+        foreach (var e in entries) if (e.State == LayoutEntry.Standing) _builtKg += m.Data.Buildings[e.Kind].Cost.TotalKg;
         _level = new double[m.StoreCount];
         _dust = Enumerable.Repeat(1.0, m.GBuilding.Length).ToArray();
         _genAge = new double[m.GBuilding.Length];
@@ -160,7 +161,8 @@ public sealed partial class Colony
         _bOff = new bool[m.BuildingCount];
         _netLevel = new double[m.NetCount]; _fillRate = new double[m.NetCount]; _drainRate = new double[m.NetCount];
         _dustStep = m.GDustPerSol.Select(d => Math.Pow(1 - d, m.Dt / m.SolS)).ToArray();
-        _wWorkers = new int[m.WorkCount]; _wHaulers = new int[m.WorkCount]; _wWaiting = new int[m.WorkCount]; _wBuilders = new int[m.WorkCount]; _wInflight = new double[m.WorkCount];
+        _wWorkers = new int[m.WorkCount]; _wBuilders = new int[m.WorkCount];
+        _mHaulers = new int[m.MatCount]; _mWaiting = new int[m.MatCount]; _mInflight = new double[m.MatCount];
         HeatScratch(m);
         IndustryScratch(m);
         _bumpVersion = -1;
@@ -192,7 +194,7 @@ public sealed partial class Colony
         _tick = o._tick; _time = o._time;
         _lKind = o._lKind; _lId = o._lId; _lSite = o._lSite; _lX = o._lX; _lY = o._lY; _lRot = o._lRot; _lState = o._lState; // replaced whole on a change, never written in place
         _placed = o._placed; _layoutVersion = o._layoutVersion; _ventLabels = o._ventLabels;
-        _bKit = (double[])o._bKit.Clone(); _bDone = (double[])o._bDone.Clone(); _builtKg = o._builtKg;
+        _mHave = (double[])o._mHave.Clone(); _bDone = (double[])o._bDone.Clone(); _builtKg = o._builtKg;
         _level = (double[])o._level.Clone();
         _dust = (double[])o._dust.Clone(); _genAge = (double[])o._genAge.Clone();
         _lockQueue = (int[])o._lockQueue.Clone(); _lockProgress = (double[])o._lockProgress.Clone();
@@ -456,8 +458,8 @@ public sealed partial class Colony
                     _p.DFull[d] = _wWorkers[idx] > 0 && CanProgress(idx) ? _wWorkers[idx] * m.WToolsW[idx] * dt : 0;
                     _p.DMin[d] = 0;
                     break;
-                case 5: // a site's kit: what the crew waiting at the pad for it can carry, up to the room in its store
-                    _p.DFull[d] = _wWaiting[idx] > 0 ? Math.Min(_wWaiting[idx] * m.WCrateKg[idx], KitRoom(idx)) : 0;
+                case 5: // a site's material: what the crew waiting at its source can carry, up to the room in its store
+                    _p.DFull[d] = _mWaiting[idx] > 0 ? Math.Min(_mWaiting[idx] * m.MCrate[idx], MatRoom(idx)) : 0;
                     _p.DMin[d] = 0;
                     break;
                 case 6: // a volume's heater up to the life support floor: no switch reaches it, only the solver
@@ -742,7 +744,7 @@ public sealed partial class Colony
     double MassNow()
     {
         double sum = MassInStores() + _builtKg;
-        foreach (double k in _bKit) sum += k;
+        foreach (double k in _mHave) sum += k;
         foreach (double c in _cCarry) sum += c;
         foreach (double j in _jSpares) sum += j;
         return sum;
