@@ -25,7 +25,7 @@ Each building is a **HEADER** and a list of **PARTS** (ARCHITECTURE.md section 2
     },
     "parts": [
       { "part": "generator", "law": "solar", "rated_kw": 1.0 },
-      { "part": "wear", "life_sols": 3000 }
+      { "part": "wear", "life_run_h": 60000, "spares_kg": 20, "repair_h": 2 }
     ]
   }
 }
@@ -48,3 +48,22 @@ Header fields for placing and building (all optional except `name`, `footprint`,
 A placed building is a **site**: it stands in the layout as under way, with a kit store and work seats. Crew carry the kit from the pad (`crew.json` `carry_kg` a trip, `crate_load_min` to load), then work the seats; tools draw `power_kw` in the construction band. Taking down is `spine.json` `construction.teardown_share` of the build work and puts the kit back on the pad. Pressurised kinds and homes cannot be taken down. In a scenario, a building with a kits store (the cargo pad) may carry `"kits": { "<kind>": count }`: that many kits of each kind, crated on it at sol 0.
 - A **part** names one of the 12 parts and carries only numbers and a law name. A part may give its own `band` (default: the building's family band) and, for a converter, its own `min_load`.
 - No behaviour flags. If a building seems to need a rule, it is a solver rule in `spine.json` or a new law, and Ivo decides which.
+
+## Heat and wear parts
+
+- **heat** (one per pressurised room, required with an `air_volume`): `wall_u` (W/m²K) and `wall_m2` lose heat to the outside air
+  (`laws.json` outside_* curve, day and night, summer and winter); `cover_m` of regolith in series cuts it (`regolith_conductivity`).
+  `heat_capacity_mj_k` sets how fast the room's own temperature moves. `heater_kw` is the room heater: up to `spine.json heat.life_support_floor_k`
+  it asks in the **life support** band (`band_of.heating`), from there to `comfort_floor_k` in the **homes** band (`comfort_heat`).
+  `radiator_m2`, `emissivity`, `loop_approach_k` and `pump_kw` are the room's radiator: it sheds heat over `cool_above_k` (Stefan-Boltzmann
+  to `radiator_sink_k`), its pump asks in the life support band (`cooling`). Every machine's power lands in its room as heat,
+  times the converter's `heat_share` (default 1; an electrolyser keeps `efficiency` as chemistry, so its heat_share is 1 - efficiency),
+  plus `crew.json heat_w` a body.
+- On a **generator**, `thermal_ratio` (thermal / electric), `radiator_m2`, `emissivity` and `loop_k` give a machine radiator: the output
+  is held to what the radiator can shed (the why line says "radiator undersized"). Waste heat leaves to the sky, not into a room.
+- **wear**: `life_run_h` (hours at full run from new to broken), `spares_kg` (a repair takes them from the site's pad store of `spares`),
+  `repair_h` (crew time at the seat), `of` (the converter it wears; none = every machine of the building). Condition falls with the run
+  share; under `spine.json wear.worn_below` the output falls toward `worn_output_at_zero` and a repair is posted; at zero it is off.
+  A finished repair sets it to new; the spares leave as scrap. Nothing latches: a job is open exactly while the part is worn.
+- On a solar **generator**, `dust_loss_per_sol` takes output; under `wear.clean_below` a cleaning job (`clean_h`, no spares) is posted.
+- A scenario's pad gets spares with `"start": { "spares_kg": N }` on its building.

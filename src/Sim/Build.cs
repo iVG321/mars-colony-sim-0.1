@@ -238,22 +238,46 @@ public sealed partial class Colony
             if (!kept[j] && _level[j] != 0) throw new LedgerException($"relayout lost {old.SKey[j]} holding {_level[j]}");
 
         var bOld = Index(old.BId);
-        var cond = new double[m.BuildingCount]; var kit = new double[m.BuildingCount]; var done = new double[m.BuildingCount];
+        var kit = new double[m.BuildingCount]; var done = new double[m.BuildingCount];
         var bMap = new int[old.BuildingCount];
         Array.Fill(bMap, -1);
         for (int b = 0; b < m.BuildingCount; b++)
+            if (bOld.TryGetValue(m.BId[b], out int j)) { kit[b] = _bKit[j]; done[b] = _bDone[j]; bMap[j] = b; }
+
+        // heat: a volume keeps its temperature by its building; a new room starts at the outside air's (the heat ledger takes it in)
+        var volT = new double[m.VolumeCount];
+        var vPic = new double[10][];
+        for (int k = 0; k < vPic.Length; k++) vPic[k] = new double[m.VolumeCount];
+        var vOldPic = new[] { _volMachW, _volCrewW, _volLsW, _volCfW, _volLossW, _volRadW, _volLsAsk, _volCfAsk, _volRadWant, _volRadCap };
+        var keptVol = new bool[old.VolumeCount];
+        for (int v = 0; v < m.VolumeCount; v++)
         {
-            if (bOld.TryGetValue(m.BId[b], out int j)) { cond[b] = _condition[j]; kit[b] = _bKit[j]; done[b] = _bDone[j]; bMap[j] = b; }
-            else cond[b] = 1;
+            int ov = bOld.TryGetValue(m.BId[m.VBuilding[v]], out int ob) ? old.BVolume[ob] : -1;
+            if (ov >= 0) { volT[v] = _volT[ov]; keptVol[ov] = true; for (int k = 0; k < vPic.Length; k++) vPic[k][v] = vOldPic[k][ov]; }
+            else { volT[v] = _outsideK; _heat0 += m.VCap[v] * volT[v]; }
         }
+        for (int ov = 0; ov < old.VolumeCount; ov++) if (!keptVol[ov]) _heat0 -= old.VCap[ov] * _volT[ov];
+        // wear by its key, jobs by theirs; spares at a job that is gone go back to its site's pad
+        var wOld = Index(old.WpKey);
+        var wear = new double[m.WearCount]; var wearRun = new double[m.WearCount];
+        for (int k = 0; k < m.WearCount; k++)
+            if (wOld.TryGetValue(m.WpKey[k], out int j)) { wear[k] = _wear[j]; wearRun[k] = _wearRun[j]; } else wear[k] = 1;
+        var jOld = Index(old.JKey);
+        var jSp = new double[m.JobCount]; var jDone = new double[m.JobCount]; var jMap = new int[old.JobCount];
+        Array.Fill(jMap, -1);
+        for (int k = 0; k < m.JobCount; k++)
+            if (jOld.TryGetValue(m.JKey[k], out int j)) { jSp[k] = _jSpares[j]; jDone[k] = _jDone[j]; jMap[j] = k; }
+        var lostSpares = new List<(int Site, double Kg)>();
+        for (int j = 0; j < old.JobCount; j++) if (jMap[j] < 0 && _jSpares[j] > 0) lostSpares.Add((old.JSite[j], _jSpares[j]));
         for (int j = 0; j < old.BuildingCount; j++)
             if (bMap[j] < 0 && (_bKit[j] != 0)) throw new LedgerException($"relayout lost {old.BId[j]}'s kit ({_bKit[j]} kg)");
 
         var gOld = Index(old.GKey);
         var dust = new double[m.GBuilding.Length]; var age = new double[m.GBuilding.Length]; var genW = new double[m.GBuilding.Length];
+        var waste = new double[m.GBuilding.Length]; var capped = new bool[m.GBuilding.Length];
         for (int g = 0; g < m.GBuilding.Length; g++)
         {
-            if (gOld.TryGetValue(m.GKey[g], out int j)) { dust[g] = _dust[j]; age[g] = _genAge[j]; genW[g] = _genWBy[j]; }
+            if (gOld.TryGetValue(m.GKey[g], out int j)) { dust[g] = _dust[j]; age[g] = _genAge[j]; genW[g] = _genWBy[j]; waste[g] = _genWasteW[j]; capped[g] = _genCapped[j]; }
             else dust[g] = 1;
         }
 
@@ -280,14 +304,29 @@ public sealed partial class Colony
                 int f = bMap[_cFor[i]];
                 if (f < 0) { _cJob[i] = JobNone; _cFor[i] = -1; } else _cFor[i] = f;
             }
+            if (_cTask[i] >= 0)
+            {
+                int k = jMap[_cTask[i]];
+                if (k < 0)
+                {
+                    if (_cCarry[i] > 0) { lostSpares.Add((old.JSite[_cTask[i]], _cCarry[i])); _cCarry[i] = 0; }
+                    _cTask[i] = -1; _cJob[i] = JobNone; _cFor[i] = -1;
+                }
+                else _cTask[i] = k;
+            }
         }
 
         M = m;
         _level = level; _levelBefore = before;
-        _condition = cond; _bKit = kit; _bDone = done;
-        _dust = dust; _genAge = age; _genWBy = genW;
+        _bKit = kit; _bDone = done;
+        _dust = dust; _genAge = age; _genWBy = genW; _genWasteW = waste; _genCapped = capped;
+        _volT = volT;
+        (_volMachW, _volCrewW, _volLsW, _volCfW, _volLossW, _volRadW, _volLsAsk, _volCfAsk, _volRadWant, _volRadCap)
+            = (vPic[0], vPic[1], vPic[2], vPic[3], vPic[4], vPic[5], vPic[6], vPic[7], vPic[8], vPic[9]);
+        _wear = wear; _wearRun = wearRun; _jSpares = jSp; _jDone = jDone;
         _lockQueue = lq; _lockProgress = lp; _lockDone = ld;
         _vented = vented;
+        foreach (var (site, kg) in lostSpares) PutInNet(m.SiteNet[site, m.ResSpares], kg);
         Scratch(m);
         _p.Size(m.NetCount, m.DemandCount, m.ConvCount, m.Bands);
         SetLayout(layout);

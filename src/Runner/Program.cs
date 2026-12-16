@@ -141,9 +141,19 @@ public static class Program
         Console.WriteLine(string.Format(Inv, "  ledger: mass error {0:0.0e0} kg (vented {1:0.00} kg), energy error {2:0.0e0} J of {3:0.0} kWh generated; needs min O2 {4:0.00} water {5:0.00} food {6:0.00} sleep {7:0.00}",
             s.Ledger.MassErrorKg, s.Ledger.MassVentedKg, s.Ledger.EnergyErrorJ, s.Ledger.EnergyGeneratedJ / 3.6e6,
             s.Crew.MinO2, s.Crew.MinWater, s.Crew.MinFood, s.Crew.MinSleep));
+        Console.WriteLine(string.Format(Inv, "  heat: outside {0:0.0} C | {1} | heat ledger error {2:0.0e0} J of {3:0.0} kWh in",
+            s.OutsideK - 273.15, string.Join(" | ", s.Volumes.Take(6).Select(v => string.Format(Inv, "{0} {1:0.0} C (heaters {2:0.00}+{3:0.00} kW, radiator {4:0.00} kW)",
+                v.Name, v.TempK - 273.15, v.HeaterLsW / 1000, v.HeaterComfortW / 1000, v.RadiatorW / 1000))), s.HeatErrorJ, s.HeatInJ / 3.6e6));
+        Console.WriteLine(string.Format(Inv, "  wear: spares {0:0} kg, repairs open {1}, cleanings open {2}, broken {3}, dustiest panel {5:0.0}% | {4}", s.SparesKg, s.RepairsOpen, s.CleaningsOpen, s.PartsBroken,
+            string.Join(", ", s.Buildings.SelectMany(b => b.Wear.Select(w => (b, w))).OrderBy(x => x.w.Condition).Take(4)
+                .Select(x => string.Format(Inv, "{0} {1:0}%{2}", x.w.Part, x.w.Condition * 100, x.w.SolsToBreak is { } t ? string.Format(Inv, " (breaks in {0:0} sols)", t) : ""))),
+            s.Buildings.Select(b => b.Dust).DefaultIfEmpty(1).Min() * 100));
         var f = host.Forecast(horizon);
         string Clock(double? v) => v is { } x ? x.ToString("0.0", Inv) + " sols" : $"> {horizon:0} sols";
         Console.WriteLine($"  forecast: air {Clock(f.AirSols)}{(f.AirWhat != null ? $" ({f.AirWhat})" : "")}, water {Clock(f.WaterSols)}, food {Clock(f.FoodSols)}, battery empty {Clock(f.BatteryEmptySols)} (lowest {f.BatteryMinFrac * 100:0.0}%), deaths ahead {f.DeathsAhead}");
+        Console.WriteLine(string.Format(Inv, "  forecast heat and wear: homes {0:0.0} to {1:0.0} C, harm {2}{3}, first break {4}{5}",
+            f.MinHomeK - 273.15, f.MaxHomeK - 273.15, Clock(f.TempSols), f.TempWhat != null ? $" ({f.TempWhat})" : "", Clock(f.BreakSols),
+            f.BreakPart != null ? $" ({f.BreakPart} at {f.BreakBuildingId}{(f.BreakNoSpares ? ", no spares" : "")}){Deck.BreakThen(f)}" : ""));
         int shown = 0;
         foreach (var b in s.Buildings)
             if (b.Work is { } w)

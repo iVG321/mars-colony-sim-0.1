@@ -1,0 +1,292 @@
+using MarsColony.Data;
+using MarsColony.Laws;
+
+namespace MarsColony.Sim;
+
+/// <summary>
+/// Heat and wear (ARCHITECTURE.md section 2: the Heat and Wear parts). Every air volume has its own temperature from one law:
+/// the heat of the power its parts use, its crew's bodies and its heaters, less what its walls lose to the outside air and what its
+/// radiator sheds. Its heaters (life support up to the life support floor, homes up to comfort) and its radiator pump are demands like
+/// any other: only the solver, by band, cuts them. A machine radiator caps its generator at what it can shed.
+/// Wear parts lose condition with their part's run hours; a worn part gives less, a broken one nothing. A worn part (or a dusty panel)
+/// is a maintenance job: open while its condition (or dust) says so, never a latch. A colonist fetches its spares from the pad (a
+/// demand in the spares band), carries them in and works the seat; the old part leaves as scrap.
+/// </summary>
+public sealed partial class Colony
+{
+    // ---- state (copied by Clone)
+    double[] _volT = Array.Empty<double>();     // per volume, K
+    double _heat0, _heatIn, _heatOut;           // the heat ledger: what the volumes held at the start, what came in, what went out (J)
+    double[] _wear = Array.Empty<double>();     // per wear part: condition, 1 new -> 0 broken
+    double[] _jSpares = Array.Empty<double>();  // per job: spares delivered to it (kg)
+    double[] _jDone = Array.Empty<double>();    // per job: crew-seconds of work done
+    double[] _nWarm = Array.Empty<double>();    // per colonist: warmth, 1 fine -> 0 dead of cold or heat
+    // the last tick's heat picture (saved, so a loaded game shows the same)
+    double _outsideK;
+    double[] _volMachW = Array.Empty<double>(), _volCrewW = Array.Empty<double>(), _volLsW = Array.Empty<double>(), _volCfW = Array.Empty<double>();
+    double[] _volLossW = Array.Empty<double>(), _volRadW = Array.Empty<double>();
+    double[] _volLsAsk = Array.Empty<double>(), _volCfAsk = Array.Empty<double>(), _volRadWant = Array.Empty<double>(), _volRadCap = Array.Empty<double>();
+    double[] _wearRun = Array.Empty<double>();  // per wear part: its run share last tick
+    double[] _genWasteW = Array.Empty<double>();// per generator: waste heat its radiator shed (W)
+    bool[] _genCapped = Array.Empty<bool>();    // per generator: held under its output by its radiator
+
+    // ---- scratch
+    [NotSaved] int[] _jCrew = Array.Empty<int>(), _jWorkers = Array.Empty<int>(), _jWaiting = Array.Empty<int>();
+    [NotSaved] double[] _jInflight = Array.Empty<double>(), _siteSparesAsk = Array.Empty<double>();
+    [NotSaved] bool _anyJobOpen;
+    // ---- numbers from data
+    [NotSaved] double _coldHarmK, _hotHarmK, _tempBandK, _tempEmptyS;
+
+    void InitHeatWear(double startK)
+    {
+        var m = M;
+        _volT = Enumerable.Repeat(startK, m.VolumeCount).ToArray();
+        _wear = Enumerable.Repeat(1.0, m.WearCount).ToArray();
+        _jSpares = new double[m.JobCount]; _jDone = new double[m.JobCount];
+        _nWarm = Enumerable.Repeat(1.0, _alive.Length).ToArray();
+        HeatPicture(m);
+        for (int v = 0; v < m.VolumeCount; v++) _heat0 += m.VCap[v] * _volT[v];
+    }
+
+    void HeatNumbers(CrewDef crew)
+    {
+        _coldHarmK = crew.Need("cold_harm_k"); _hotHarmK = crew.Need("hot_harm_k");
+        _tempBandK = crew.Need("temp_band_k"); _tempEmptyS = crew.Need("temp_empty_s");
+    }
+
+    /// <summary>The picture arrays sized by the model (a relayout carries them across by key, then calls this for the rest).</summary>
+    void HeatPicture(Model m)
+    {
+        int V = m.VolumeCount;
+        _volMachW = Fit(_volMachW, V); _volCrewW = Fit(_volCrewW, V); _volLsW = Fit(_volLsW, V); _volCfW = Fit(_volCfW, V);
+        _volLossW = Fit(_volLossW, V); _volRadW = Fit(_volRadW, V);
+        _volLsAsk = Fit(_volLsAsk, V); _volCfAsk = Fit(_volCfAsk, V); _volRadWant = Fit(_volRadWant, V); _volRadCap = Fit(_volRadCap, V);
+        _wearRun = Fit(_wearRun, m.WearCount);
+        _genWasteW = Fit(_genWasteW, m.GBuilding.Length);
+        _genCapped = _genCapped.Length == m.GBuilding.Length ? _genCapped : new bool[m.GBuilding.Length];
+    }
+
+    static double[] Fit(double[] a, int n) => a.Length == n ? a : new double[n];
+
+    void HeatScratch(Model m)
+    {
+        int J = m.JobCount;
+        _jCrew = new int[J]; _jWorkers = new int[J]; _jWaiting = new int[J]; _jInflight = new double[J];
+        _siteSparesAsk = new double[m.SiteId.Length];
+    }
+
+    void CopyHeatWear(Colony o)
+    {
+        _volT = (double[])o._volT.Clone(); _heat0 = o._heat0; _heatIn = o._heatIn; _heatOut = o._heatOut;
+        _wear = (double[])o._wear.Clone(); _jSpares = (double[])o._jSpares.Clone(); _jDone = (double[])o._jDone.Clone();
+        _nWarm = (double[])o._nWarm.Clone();
+        _outsideK = o._outsideK;
+        _volMachW = (double[])o._volMachW.Clone(); _volCrewW = (double[])o._volCrewW.Clone(); _volLsW = (double[])o._volLsW.Clone(); _volCfW = (double[])o._volCfW.Clone();
+        _volLossW = (double[])o._volLossW.Clone(); _volRadW = (double[])o._volRadW.Clone();
+        _volLsAsk = (double[])o._volLsAsk.Clone(); _volCfAsk = (double[])o._volCfAsk.Clone(); _volRadWant = (double[])o._volRadWant.Clone(); _volRadCap = (double[])o._volRadCap.Clone();
+        _wearRun = (double[])o._wearRun.Clone(); _genWasteW = (double[])o._genWasteW.Clone(); _genCapped = (bool[])o._genCapped.Clone();
+        _coldHarmK = o._coldHarmK; _hotHarmK = o._hotHarmK; _tempBandK = o._tempBandK; _tempEmptyS = o._tempEmptyS;
+    }
+
+    // =============================================================================================
+    // wear
+    // =============================================================================================
+
+    /// <summary>Output share a wear part leaves its machine: full above worn_below, falling to worn_output_at_zero, nothing when broken.</summary>
+    double WearFactor(int k)
+    {
+        if (k < 0) return 1;
+        double c = _wear[k];
+        if (c <= 0) return 0;
+        var w = M.Spine.Wear;
+        return c >= w.WornBelow ? 1 : w.WornOutputAtZero + (1 - w.WornOutputAtZero) * c / w.WornBelow;
+    }
+
+    bool Broken(int k) => k >= 0 && _wear[k] <= 0;
+
+    /// <summary>A job is open while its part is worn or its panel dusty: read from the state, never set.</summary>
+    bool JobOpen(int j)
+    {
+        var m = M;
+        return m.JWear[j] >= 0 ? _wear[m.JWear[j]] < m.Spine.Wear.WornBelow : _dust[m.JGen[j]] < m.Spine.Wear.CleanBelow;
+    }
+
+    /// <summary>Spares a job still wants carried to it, after what is there and on its way.</summary>
+    double SparesShort(int j) => Math.Max(0, M.JSparesKg[j] - _jSpares[j] - _jInflight[j]);
+
+    bool SparesIn(int j) => _jSpares[j] >= M.JSparesKg[j] - KitEps;
+
+    void ApplyWear(double dt)
+    {
+        var m = M;
+        Array.Clear(_wearRun);
+        for (int c = 0; c < m.ConvCount; c++)
+        {
+            int k = m.CWear[c];
+            if (k >= 0 && _r.ConvRun[c] > _wearRun[k]) _wearRun[k] = _r.ConvRun[c];
+        }
+        for (int g = 0; g < m.GBuilding.Length; g++)
+        {
+            int k = m.GWear[g];
+            if (k >= 0 && _genWBy[g] > 0) _wearRun[k] = 1;
+        }
+        for (int k = 0; k < m.WearCount; k++)
+            if (_wearRun[k] > 0) _wear[k] = Math.Max(0, _wear[k] - _wearRun[k] * dt / m.WpLifeS[k]);
+    }
+
+    // =============================================================================================
+    // heat: the question (Pose) and the answer (Apply)
+    // =============================================================================================
+
+    /// <summary>Each volume's heater and radiator asks: what lands it on its setpoints this tick, given last tick's machine heat, its crew
+    /// and its walls now. The heaters ask up to their rating; the radiator up to what it can shed at this temperature.</summary>
+    void PoseHeat(double outsideK)
+    {
+        var m = M;
+        double dt = m.Dt;
+        _outsideK = outsideK;
+        var h = m.Spine.Heat;
+        for (int v = 0; v < m.VolumeCount; v++)
+        {
+            double t = _volT[v], cap = m.VCap[v];
+            double free = _volMachW[v] + CrewHeatW(v) - Heat.WallLossW(1, m.VUA[v], t, outsideK);
+            double To(double target) => cap * (target - t) / dt - free; // heater W that lands exactly on the target this tick
+            double ls = Math.Clamp(To(h.LifeSupportFloorK), 0, m.VHeaterW[v]);
+            double cf = Math.Max(0, Math.Clamp(To(h.ComfortFloorK), 0, m.VHeaterW[v]) - ls);
+            double radCap = m.VRadM2[v] > 0 ? Heat.RadiatorW(m.VEps[v], m.Sigma, m.VRadM2[v], t - m.VApproach[v], m.SinkK) : 0;
+            _volLsAsk[v] = ls; _volCfAsk[v] = cf; _volRadCap[v] = radCap;
+            _volRadWant[v] = Math.Clamp(-To(h.CoolAboveK), 0, radCap);
+        }
+    }
+
+    double RadPumpAskW(int v) => _volRadCap[v] > 0 ? M.VPumpW[v] * _volRadWant[v] / _volRadCap[v] : 0;
+
+    double CrewHeatW(int v)
+    {
+        var m = M;
+        int s = m.VSite[v];
+        return m.SiteHomeVolume[s] == v ? _siteAlive[s] * m.CrewHeatW : 0;
+    }
+
+    /// <summary>The heat each volume got this tick, and its new temperature. The heat ledger takes every term.</summary>
+    void ApplyHeat(double dt)
+    {
+        var m = M;
+        int V = m.VolumeCount;
+        if (V == 0) return;
+        Array.Clear(_volMachW); Array.Clear(_volLsW); Array.Clear(_volCfW);
+        for (int d = 0; d < m.DemandCount; d++)
+        {
+            int v = m.DHeatVol[d];
+            if (v < 0) continue;
+            double w = _r.Grant[d] * m.DHeatShare[d] / dt;
+            switch (m.DKind[d])
+            {
+                case 6: _volLsW[v] += w; break;
+                case 7: _volCfW[v] += w; break;
+                default: _volMachW[v] += w; break;
+            }
+        }
+        for (int v = 0; v < V; v++)
+        {
+            double t = _volT[v];
+            double crew = CrewHeatW(v);
+            double loss = Heat.WallLossW(1, m.VUA[v], t, _outsideK);
+            double rad = m.VDemandPump[v] >= 0 ? Share(m.VDemandPump[v]) * _volRadWant[v] : 0;
+            double gain = _volMachW[v] + crew + _volLsW[v] + _volCfW[v];
+            _volCrewW[v] = crew; _volLossW[v] = loss; _volRadW[v] = rad;
+            _volT[v] = t + dt * (gain - loss - rad) / m.VCap[v];
+            _heatIn += gain * dt;
+            _heatOut += (loss + rad) * dt;
+        }
+    }
+
+    double HeatHeld()
+    {
+        double sum = 0;
+        for (int v = 0; v < M.VolumeCount; v++) sum += M.VCap[v] * _volT[v];
+        return sum;
+    }
+
+    double HeatError() => HeatHeld() - _heat0 - (_heatIn - _heatOut);
+
+    /// <summary>Warmth per site: drains past the cold or hot harm line of the home's air (faster the further past), recovers inside them.</summary>
+    double WarmthDelta(int site, double dt)
+    {
+        int v = M.SiteHomeVolume[site];
+        if (v < 0) return 0;
+        double t = _volT[v];
+        double past = t < _coldHarmK ? _coldHarmK - t : t > _hotHarmK ? t - _hotHarmK : 0;
+        return past > 0 ? -dt * (past / _tempBandK) / _tempEmptyS : dt / _tempEmptyS;
+    }
+
+    // =============================================================================================
+    // jobs: who is at each, the spares pickup, the work
+    // =============================================================================================
+
+    /// <summary>Who is on each job this tick, from the colonists' own state, and what the crew waiting at each pad ask for.</summary>
+    void CountJobs()
+    {
+        var m = M;
+        _anyJobOpen = false;
+        for (int j = 0; j < m.JobCount && !_anyJobOpen; j++) if (JobOpen(j)) _anyJobOpen = true;
+        Array.Clear(_jCrew); Array.Clear(_jWorkers); Array.Clear(_jInflight); Array.Clear(_siteSparesAsk);
+        Array.Fill(_jWaiting, -1);
+        bool anyone = false;
+        for (int i = 0; i < _alive.Length; i++)
+        {
+            int j = _cTask[i];
+            if (j < 0 || !_alive[i]) continue;
+            anyone = true;
+            _jCrew[j]++;
+            int b = m.JBuilding[j];
+            if (_cJob[i] == JobSpares)
+            {
+                if (_cCarry[i] > 0) _jInflight[j] += _cCarry[i];
+                else if (_cPhase[i] == AtPlace && _cOut[i] && _cAt[i] == m.SiteSparesPad[m.JSite[j]]) _jWaiting[j] = i;
+            }
+            else if (_cJob[i] == JobRepair && _cPhase[i] == AtPlace && _cAt[i] == b && _cOut[i] == !m.BIndoor[b]) _jWorkers[j]++;
+        }
+        if (!anyone) return;
+        for (int j = 0; j < m.JobCount; j++)
+            if (_jWaiting[j] >= 0) _siteSparesAsk[m.JSite[j]] += SparesShort(j);
+    }
+
+    /// <summary>The apply phase's jobs: spares into the hands of those waiting at the pad (what the solver granted), work at the seats;
+    /// a finished repair makes its part new and sends the old one out as scrap, a finished cleaning wipes the panel.</summary>
+    void ApplyJobs(double dt)
+    {
+        var m = M;
+        for (int s = 0; s < m.SiteId.Length; s++)
+        {
+            int d = m.SiteSparesDemand[s];
+            if (d < 0 || _r.Grant[d] <= 0 || _p.DFull[d] <= 0) continue;
+            double share = _r.Grant[d] / _p.DFull[d];
+            for (int k = m.SiteJobStart[s]; k < m.SiteJobStart[s + 1]; k++)
+            {
+                int j = m.SiteJobList[k], i = _jWaiting[j];
+                if (i < 0) continue;
+                double got = SparesShort(j) * share;
+                if (got <= 0) continue;
+                _cCarry[i] = got;
+                _jInflight[j] += got;
+                _cNext[i] = _time + _loadS; // the crate onto the cart, then off to the part
+            }
+        }
+        int scrap = Array.IndexOf(m.VentLabels, "scrap");
+        for (int j = 0; j < m.JobCount; j++)
+        {
+            if (_jWorkers[j] == 0 || !JobOpen(j) || !SparesIn(j)) continue;
+            _jDone[j] += _jWorkers[j] * dt;
+            if (_jDone[j] < m.JWorkS[j] - 1e-6) continue;
+            _jDone[j] = 0;
+            if (m.JWear[j] >= 0)
+            {
+                _wear[m.JWear[j]] = 1;
+                _vented[scrap] += _jSpares[j]; // the new part goes in, the worn one out: the colony's mass drops by the spares
+                _jSpares[j] = 0;
+            }
+            else _dust[m.JGen[j]] = 1;
+        }
+    }
+}

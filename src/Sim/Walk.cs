@@ -12,7 +12,7 @@ namespace MarsColony.Sim;
 public sealed partial class Colony
 {
     const byte AtPlace = 0, OnLeg = 1, InLock = 2;
-    const byte JobNone = 0, JobHaul = 1, JobBuild = 2, JobTend = 3;
+    const byte JobNone = 0, JobHaul = 1, JobBuild = 2, JobTend = 3, JobSpares = 4, JobRepair = 5;
 
     // ---- state (copied by Clone)
     byte[] _cPhase = Array.Empty<byte>();
@@ -27,7 +27,8 @@ public sealed partial class Colony
     int[] _cPick = Array.Empty<int>();        // indoors by day: which spot of the room (-1: their own bunk)
     byte[] _cJob = Array.Empty<byte>();       // what they are doing for the colony: none, hauling a site's kit, building a site, tending
     int[] _cFor = Array.Empty<int>();         // the building the job is for (a site, or the building they tend), -1 if none
-    double[] _cCarry = Array.Empty<double>(); // kit in their hands (kg), for the site _cFor
+    double[] _cCarry = Array.Empty<double>(); // kit or spares in their hands (kg), for the site _cFor or the job _cTask
+    int[] _cTask = Array.Empty<int>();        // the maintenance job (repair or cleaning) they are on, -1 if none
     long[] _lockDone = Array.Empty<long>();   // per airlock: cycles finished
     ulong _crewRng;
 
@@ -48,6 +49,7 @@ public sealed partial class Colony
         _cNext = new double[n]; _cStay = new double[n]; _cTicket = new long[n];
         _cPick = Enumerable.Repeat(-1, n).ToArray();
         _cJob = new byte[n]; _cFor = Enumerable.Repeat(-1, n).ToArray(); _cCarry = new double[n];
+        _cTask = Enumerable.Repeat(-1, n).ToArray();
         _lockDone = new long[m.ABuilding.Length];
         for (int i = 0; i < n; i++)
         {
@@ -68,6 +70,7 @@ public sealed partial class Colony
         _cNext = (double[])o._cNext.Clone(); _cStay = (double[])o._cStay.Clone(); _cTicket = (long[])o._cTicket.Clone();
         _cPick = (int[])o._cPick.Clone();
         _cJob = (byte[])o._cJob.Clone(); _cFor = (int[])o._cFor.Clone(); _cCarry = (double[])o._cCarry.Clone();
+        _cTask = (int[])o._cTask.Clone();
         _lockDone = (long[])o._lockDone.Clone();
         _crewRng = o._crewRng;
         _walkSpeed = o._walkSpeed; _rethinkS = o._rethinkS; _insideStayS = o._insideStayS; _choreShare = o._choreShare; _choreS = o._choreS; _tendShare = o._tendShare; _loadS = o._loadS;
@@ -120,12 +123,29 @@ public sealed partial class Colony
                 _cJob[i] = JobNone; _cFor[i] = -1; // none on the pad for it now (or its band was cut): something else
             }
         }
-        if (_cJob[i] != JobNone && !JobStillOn(i, night)) { _cJob[i] = JobNone; _cFor[i] = -1; }
+        // spares carried in for a repair, or a turn at the pad for them
+        if (_cJob[i] == JobSpares && _cPhase[i] == AtPlace)
+        {
+            int j = _cTask[i], b = m.JBuilding[j];
+            if (_cCarry[i] > 0 && _cAt[i] == b && _cOut[i] == !m.BIndoor[b])
+            {
+                _jSpares[j] += _cCarry[i]; _cCarry[i] = 0;
+                _cJob[i] = JobRepair; // and stay to fit them
+            }
+            else if (_cCarry[i] <= 0 && _cOut[i] && _cAt[i] == m.SiteSparesPad[_home[i]] && !night)
+            {
+                int d = m.SiteSparesDemand[_home[i]];
+                bool refused = d >= 0 && _p.DFull[d] > 0 && _r.Grant[d] <= 0;
+                if (!refused && SparesShort(j) > KitEps && NetLevelNow(m.SiteNet[_home[i], m.ResSpares]) > KitEps) { _cNext[i] = tEnd + m.Dt; return; } // the pickup is next tick's ask
+                DropTask(i); // none on the pad (or its band was cut): the part waits
+            }
+        }
+        if (_cJob[i] != JobNone && !JobStillOn(i, night)) { if (_cTask[i] >= 0) DropTask(i); else { _cJob[i] = JobNone; _cFor[i] = -1; } }
 
         // what they want: bed at night; by day a job for the colony if there is one, else a stay indoors, now and then a chore outside
         if (night)
         {
-            if (_cCarry[i] <= 0) { _cJob[i] = JobNone; _cFor[i] = -1; } // a crate in hand stays in hand till morning
+            if (_cCarry[i] <= 0) { if (_cTask[i] >= 0) DropTask(i); _cJob[i] = JobNone; _cFor[i] = -1; } // a crate in hand stays in hand till morning
             if (_cGoal[i] != home) { _cGoal[i] = home; _cStay[i] = t; }
             if (_cPick[i] >= 0 && _cAt[i] == home && !_cOut[i] && _cPhase[i] == AtPlace) { _cPick[i] = -1; Leg(i, home, t); return; } // to bed
         }
@@ -141,6 +161,8 @@ public sealed partial class Colony
                 int f = _cFor[i];
                 _cGoal[i] = _cJob[i] == JobHaul && _cCarry[i] <= 0 ? m.SitePad[m.WSite[m.BWork[f]]] : f;
             }
+            else if (_cJob[i] is JobSpares or JobRepair)
+                _cGoal[i] = _cJob[i] == JobSpares && _cCarry[i] <= 0 ? m.SiteSparesPad[_home[i]] : _cFor[i];
             else if (t >= _cStay[i] && _cAt[i] == _cGoal[i])
             {
                 if (_cJob[i] == JobTend) { _cJob[i] = JobNone; _cFor[i] = -1; }
@@ -178,8 +200,8 @@ public sealed partial class Colony
         bool goalOut = !m.BIndoor[goal];
         if (_cAt[i] == goal && _cOut[i] == goalOut)
         {
-            if (_cJob[i] == JobHaul) { _cNext[i] = tEnd + m.Dt; return; } // at the pad: the pickup is next tick's ask
-            if (double.IsPositiveInfinity(_cStay[i]) && _cJob[i] != JobBuild) _cStay[i] = t + _choreS * (0.5 + Next01());
+            if (_cJob[i] is JobHaul or JobSpares) { _cNext[i] = tEnd + m.Dt; return; } // at the pad: the pickup is next tick's ask
+            if (double.IsPositiveInfinity(_cStay[i]) && _cJob[i] is not (JobBuild or JobRepair)) _cStay[i] = t + _choreS * (0.5 + Next01());
             _cNext[i] = t + _rethinkS;
             return;
         }
@@ -210,6 +232,8 @@ public sealed partial class Colony
             case JobHaul: return w >= 0 && (_cCarry[i] > 0 || (!night && !m.WDown[w] && m.SitePad[m.WSite[w]] >= 0));
             case JobBuild: return w >= 0 && !night && CanProgress(w);
             case JobTend: return m.BTend[f] >= 0 && !night;
+            case JobSpares: return _cTask[i] >= 0 && (_cCarry[i] > 0 || (!night && JobOpen(_cTask[i])));
+            case JobRepair: return _cTask[i] >= 0 && !night && JobOpen(_cTask[i]) && SparesIn(_cTask[i]);
             default: return false;
         }
     }
@@ -221,9 +245,35 @@ public sealed partial class Colony
         var m = M;
         int site = _home[i];
         int s0 = m.SiteWorkStart[site], s1 = m.SiteWorkStart[site + 1];
+        byte bestJob = JobNone; int bestW = -1, bestBand = int.MaxValue;
+        // maintenance first at equal band: a worn part or a dusty panel, one colonist each; one that wants spares only if the pad has some
+        if (_anyJobOpen)
+        {
+            double padSpares = m.SiteSparesPad[site] >= 0 ? NetLevelNow(m.SiteNet[site, m.ResSpares]) : 0;
+            int bestJ = -1; byte jobKind = JobNone;
+            for (int k = m.SiteJobStart[site]; k < m.SiteJobStart[site + 1]; k++)
+            {
+                int j = m.SiteJobList[k];
+                if (m.JBand[j] >= bestBand || _jCrew[j] > 0 || !JobOpen(j)) continue;
+                bool fetch = SparesShort(j) > KitEps;
+                if (fetch && padSpares <= KitEps) continue;
+                bestJ = j; bestBand = m.JBand[j]; jobKind = fetch ? JobSpares : JobRepair;
+            }
+            if (bestJ >= 0)
+            {
+                bool workBeats = false;
+                for (int k = s0; k < s1 && !workBeats; k++) workBeats = _dBand[m.WToolDemand[m.SiteWorkList[k]]] < bestBand;
+                if (!workBeats)
+                {
+                    _jCrew[bestJ]++;
+                    _cTask[i] = bestJ;
+                    return (jobKind, m.JBuilding[bestJ]);
+                }
+                bestBand = int.MaxValue;
+            }
+        }
         if (s0 == s1) return (JobNone, -1);
         int pad = m.SitePad[site];
-        byte bestJob = JobNone; int bestW = -1, bestBand = int.MaxValue;
         for (int k = s0; k < s1; k++)
         {
             int w = m.SiteWorkList[k];
@@ -240,6 +290,13 @@ public sealed partial class Colony
         if (bestJob == JobNone) return (JobNone, -1);
         if (bestJob == JobBuild) _wBuilders[bestW]++; else _wHaulers[bestW]++;
         return (bestJob, m.WBuilding[bestW]);
+    }
+
+    /// <summary>Off a maintenance job; spares in hand go back to the pad's store.</summary>
+    void DropTask(int i)
+    {
+        if (_cCarry[i] > 0) { PutInNet(M.SiteNet[_home[i], M.ResSpares], _cCarry[i]); _cCarry[i] = 0; }
+        _cTask[i] = -1; _cJob[i] = JobNone; _cFor[i] = -1;
     }
 
     const int IndoorSpots = 8;
@@ -333,6 +390,8 @@ public sealed partial class Colony
         if (!_alive[i]) return CrewDoing.Dead;
         if (_cPhase[i] == InLock) return CrewDoing.WaitingLock;
         if (_cJob[i] == JobHaul) return CrewDoing.Hauling;
+        if (_cJob[i] == JobSpares) return CrewDoing.FetchingSpares;
+        if (_cJob[i] == JobRepair && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i]) return M.JWear[_cTask[i]] >= 0 ? CrewDoing.Repairing : CrewDoing.Cleaning;
         if (_cPhase[i] == OnLeg) return CrewDoing.Walking;
         if (_cJob[i] == JobBuild && _cAt[i] == _cFor[i]) return CrewDoing.Building;
         if (_cJob[i] == JobTend && _cAt[i] == _cFor[i]) return CrewDoing.Tending;

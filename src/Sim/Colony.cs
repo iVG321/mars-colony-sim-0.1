@@ -8,7 +8,8 @@ namespace MarsColony.Sim;
 public sealed class LedgerException(string message) : Exception(message);
 
 /// <summary>What a forecast watches, read from the state after a tick.</summary>
-public readonly record struct Probe(double MinO2Kpa, double MaxCo2Kpa, double MinCleanWaterKg, double MinFoodKg, double MinBatteryFrac, int Dead);
+public readonly record struct Probe(double MinO2Kpa, double MaxCo2Kpa, double MinCleanWaterKg, double MinFoodKg, double MinBatteryFrac, int Dead,
+    double MinHomeK, double MaxHomeK, int Broken);
 
 /// <summary>
 /// Owns the colony's state as plain arrays (one owner per field) and runs the tick:
@@ -29,7 +30,6 @@ public sealed partial class Colony
     long _tick;
     double _time;
     double[] _level;       // per store, J or kg
-    double[] _condition;   // per building, 1 new -> 0 worn out
     // the layout: what stands where (Layout.cs). Changes when a building is placed, finished or torn down; the model is compiled from it
     string[] _lKind = null!, _lId = null!; // set by SetLayout in every constructor
     int[] _lSite = null!;
@@ -75,7 +75,7 @@ public sealed partial class Colony
     [NotSaved] double[] _netLevel = null!, _fillRate = null!, _drainRate = null!;
     [NotSaved] int[] _wWorkers = null!, _wHaulers = null!, _wWaiting = null!, _wBuilders = null!; // per work, this tick: at the seat, walking to the pad for it, waiting at the pad, at or heading for the seat
     [NotSaved] double[] _wInflight = null!;                     // per work: kit carried towards it (kg)
-    [NotSaved] readonly double[] _siteDO2, _siteDWater, _siteDFood, _siteDSleep;
+    [NotSaved] readonly double[] _siteDO2, _siteDWater, _siteDFood, _siteDSleep, _siteDWarm;
     int _spillVent => Array.IndexOf(M.VentLabels, "spill");
     // ---- numbers from data (rebuilt on load, so a save picks up edited data)
     [NotSaved] double[] _dustStep = null!;
@@ -102,7 +102,6 @@ public sealed partial class Colony
         _bKit = new double[m.BuildingCount]; _bDone = new double[m.BuildingCount];
         foreach (var e in entries) if (e.State == LayoutEntry.Standing) _builtKg += m.Data.Buildings[e.Kind].Cost.KitKg;
         _level = new double[m.StoreCount];
-        _condition = Enumerable.Repeat(1.0, m.BuildingCount).ToArray();
         _dust = Enumerable.Repeat(1.0, m.GBuilding.Length).ToArray();
         _genAge = new double[m.GBuilding.Length];
         _lockQueue = new int[m.ABuilding.Length];
@@ -142,10 +141,12 @@ public sealed partial class Colony
         _sleepFrom = crew.Need("sleep_from_h"); _sleepTo = crew.Need("sleep_to_h");
 
         _genWBy = new double[m.GBuilding.Length]; _levelBefore = new double[m.StoreCount];
-        Scratch(m);
         InitWalk(crew);
+        HeatNumbers(crew);
+        InitHeatWear(tempK);
+        Scratch(m);
         int S = m.SiteId.Length;
-        _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S]; _siteDSleep = new double[S];
+        _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S]; _siteDSleep = new double[S]; _siteDWarm = new double[S];
 
         _mass0 = MassInStores() + _builtKg;
         _stored0 = EnergyInStores();
@@ -160,6 +161,7 @@ public sealed partial class Colony
         _netLevel = new double[m.NetCount]; _fillRate = new double[m.NetCount]; _drainRate = new double[m.NetCount];
         _dustStep = m.GDustPerSol.Select(d => Math.Pow(1 - d, m.Dt / m.SolS)).ToArray();
         _wWorkers = new int[m.WorkCount]; _wHaulers = new int[m.WorkCount]; _wWaiting = new int[m.WorkCount]; _wBuilders = new int[m.WorkCount]; _wInflight = new double[m.WorkCount];
+        HeatScratch(m);
         _bumpVersion = -1;
     }
 
@@ -190,7 +192,7 @@ public sealed partial class Colony
         _lKind = o._lKind; _lId = o._lId; _lSite = o._lSite; _lX = o._lX; _lY = o._lY; _lRot = o._lRot; _lState = o._lState; // replaced whole on a change, never written in place
         _placed = o._placed; _layoutVersion = o._layoutVersion; _ventLabels = o._ventLabels;
         _bKit = (double[])o._bKit.Clone(); _bDone = (double[])o._bDone.Clone(); _builtKg = o._builtKg;
-        _level = (double[])o._level.Clone(); _condition = (double[])o._condition.Clone();
+        _level = (double[])o._level.Clone();
         _dust = (double[])o._dust.Clone(); _genAge = (double[])o._genAge.Clone();
         _lockQueue = (int[])o._lockQueue.Clone(); _lockProgress = (double[])o._lockProgress.Clone();
         _name = o._name; _home = (int[])o._home.Clone(); _slot = o._slot;
@@ -204,9 +206,10 @@ public sealed partial class Colony
         _sleepDrainS = o._sleepDrainS; _sleepFillS = o._sleepFillS; _sleepFrom = o._sleepFrom; _sleepTo = o._sleepTo;
         _genWBy = new double[M.GBuilding.Length]; _levelBefore = new double[M.StoreCount];
         CopyWalk(o);
+        CopyHeatWear(o);
         Scratch(M);
         int S = M.SiteId.Length;
-        _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S]; _siteDSleep = new double[S];
+        _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S]; _siteDSleep = new double[S]; _siteDWarm = new double[S];
         // the last tick's question and answer, so a copy shows (and saves) the same picture
         CopyPlain(o._p, _p); CopyPlain(o._r, _r);
         Array.Copy(o._genWBy, _genWBy, _genWBy.Length); Array.Copy(o._levelBefore, _levelBefore, _levelBefore.Length);
@@ -316,8 +319,8 @@ public sealed partial class Colony
         for (int g = 0; g < m.GBuilding.Length; g++)
         {
             int b = m.GBuilding[g];
-            _genWBy[g] = 0;
-            if (WornOut(b) || _bOff[b]) continue;
+            _genWBy[g] = 0; _genWasteW[g] = 0; _genCapped[g] = false;
+            if (_bOff[b] || Broken(m.GWear[g])) continue;
             double w = m.GLaw[g] switch
             {
                 0 => _solarW * m.GArea[g] * m.GEff[g] * _dust[g],
@@ -325,6 +328,14 @@ public sealed partial class Colony
                 _ => Laws.Wind.RotorW(Laws.Wind.AtHeight(windMast, d0.Law("wind_reference_height"), m.GHub[g], d0.Law("wind_roughness_length")),
                         d0.Law("air_density"), m.GRadius[g], m.GCp[g], m.GCutIn[g], m.GRated[g], m.GCutOut[g]),
             };
+            w *= WearFactor(m.GWear[g]);
+            if (m.GThermalRatio[g] > 0)
+            {
+                // its waste heat has to go somewhere: no more power than its radiator can shed the heat of
+                double most = m.GRadiatorW[g] / m.GThermalRatio[g];
+                if (w > most) { w = most; _genCapped[g] = true; }
+                _genWasteW[g] = w * m.GThermalRatio[g];
+            }
             _p.Free[m.GNet[g]] += w * dt;
             _genWBy[g] = w;
             _genW += w;
@@ -365,7 +376,7 @@ public sealed partial class Colony
                 if (n < 0 || double.IsNaN(m.NetDrainKg[n])) continue;
                 want = Math.Min(want, Math.Max(0, _netLevel[n] - m.NetDrainKg[n]) / (_drainRate[n] * dt));
             }
-            want = Math.Clamp(want, 0, 1);
+            want = Math.Clamp(Math.Min(want, WearFactor(m.CWear[c])), 0, 1); // a worn part gives less, a broken one nothing
             double min = m.CMinLoad[c];
             if (want > 0 && want < min)
             {
@@ -382,8 +393,13 @@ public sealed partial class Colony
             _p.ConvWant[c] = want;
         }
 
-        // works: who is at each this tick, counted from the colonists (Build.cs)
+        // heat: the outside air now, each volume's heater and radiator asks (HeatWear.cs)
+        PoseHeat(Laws.Heat.OutsideK(ls, hour, d0.Law("outside_summer_low_k"), d0.Law("outside_summer_high_k"), d0.Law("outside_winter_low_k"),
+            d0.Law("outside_winter_high_k"), d0.Law("outside_ls_warmest"), d0.Law("outside_hour_min"), d0.Law("outside_hour_max")));
+
+        // works: who is at each this tick, counted from the colonists (Build.cs); maintenance jobs the same way (HeatWear.cs)
         if (m.WorkCount > 0) CountWork();
+        if (m.JobCount > 0) CountJobs();
 
         // demands
         for (int d = 0; d < m.DemandCount; d++)
@@ -418,6 +434,22 @@ public sealed partial class Colony
                     break;
                 case 5: // a site's kit: what the crew waiting at the pad for it can carry, up to the room in its store
                     _p.DFull[d] = _wWaiting[idx] > 0 ? Math.Min(_wWaiting[idx] * m.WCrateKg[idx], KitRoom(idx)) : 0;
+                    _p.DMin[d] = 0;
+                    break;
+                case 6: // a volume's heater up to the life support floor: no switch reaches it, only the solver
+                    _p.DFull[d] = _volLsAsk[idx] * dt;
+                    _p.DMin[d] = 0;
+                    break;
+                case 7: // the rest of the way to comfort, in the homes band
+                    _p.DFull[d] = _volCfAsk[idx] * dt;
+                    _p.DMin[d] = 0;
+                    break;
+                case 8: // the radiator's pump, as hard as the heat it has to shed
+                    _p.DFull[d] = RadPumpAskW(idx) * dt;
+                    _p.DMin[d] = 0;
+                    break;
+                case 9: // spares: what the crew waiting at the site's pad still need for their repairs
+                    _p.DFull[d] = _siteSparesAsk[idx];
                     _p.DMin[d] = 0;
                     break;
             }
@@ -502,6 +534,7 @@ public sealed partial class Colony
                 _siteDSleep[s] = dt * (bed / _sleepFillS - (1 - bed) / _sleepDrainS);
             }
             else _siteDSleep[s] = -dt / _sleepDrainS;
+            _siteDWarm[s] = WarmthDelta(s, dt);
         }
         for (int i = 0; i < _alive.Length; i++)
         {
@@ -511,7 +544,8 @@ public sealed partial class Colony
             _nWater[i] = Math.Clamp(_nWater[i] + _siteDWater[s], 0, 1);
             _nFood[i] = Math.Clamp(_nFood[i] + _siteDFood[s], 0, 1);
             _nSleep[i] = Math.Clamp(_nSleep[i] + _siteDSleep[s], 0, 1);
-            if (_nO2[i] <= 0 || _nWater[i] <= 0 || _nFood[i] <= 0)
+            _nWarm[i] = Math.Clamp(_nWarm[i] + _siteDWarm[s], 0, 1);
+            if (_nO2[i] <= 0 || _nWater[i] <= 0 || _nFood[i] <= 0 || _nWarm[i] <= 0)
             {
                 _alive[i] = false; _dead++; _siteAlive[s]--; // the body stays where it fell
                 Fall(i, _time + dt);
@@ -556,9 +590,10 @@ public sealed partial class Colony
         // works: the kit the solver let the crew at the pad pick up, and the work done at the sites (Build.cs)
         List<int>? finished = m.WorkCount > 0 ? Work(dt) : null;
 
-        // wear (calendar), dust, reactor age
-        for (int b = 0; b < m.BuildingCount; b++)
-            if (m.BLifeS[b] > 0) _condition[b] = Math.Max(0, _condition[b] - dt / m.BLifeS[b]);
+        // heat: each volume's new temperature; wear by run hours; the maintenance jobs (HeatWear.cs); dust, reactor age
+        ApplyHeat(dt);
+        ApplyWear(dt);
+        if (m.JobCount > 0) ApplyJobs(dt);
         for (int g = 0; g < m.GBuilding.Length; g++) { _dust[g] *= _dustStep[g]; _genAge[g] += dt; }
 
         // colonists: walk their legs, take the airlock, go to bed (Walk.cs)
@@ -599,6 +634,9 @@ public sealed partial class Colony
         double energyErr = EnergyError();
         if (Math.Abs(energyErr) > 1e-9 * Math.Max(1, Math.Max(_eGen, _stored0)))
             throw new LedgerException($"energy ledger off by {energyErr} J at tick {_tick}");
+        double heatErr = HeatError();
+        if (Math.Abs(heatErr) > 1e-9 * Math.Max(1, Math.Max(Math.Max(_heatIn, _heatOut), Math.Abs(_heat0))))
+            throw new LedgerException($"heat ledger off by {heatErr} J at tick {_tick}");
     }
 
     // =============================================================================================
@@ -614,10 +652,8 @@ public sealed partial class Colony
         }
     }
 
-    bool WornOut(int b) => M.BLifeS[b] > 0 && _condition[b] <= 0;
-
-    /// <summary>Worn out or switched off by the player: asks for nothing, makes nothing.</summary>
-    bool Stopped(int b) => _bOff[b] || WornOut(b);
+    /// <summary>Switched off by the player: asks for nothing, makes nothing. A broken part stops on its own (WearFactor); heaters and radiators have no switch.</summary>
+    bool Stopped(int b) => _bOff[b];
 
     double LocalHourAt(double t) => (M.Data.Law("start_hour") + t / M.SolS * 24.0) % 24.0;
 
@@ -684,6 +720,7 @@ public sealed partial class Colony
         double sum = MassInStores() + _builtKg;
         foreach (double k in _bKit) sum += k;
         foreach (double c in _cCarry) sum += c;
+        foreach (double j in _jSpares) sum += j;
         return sum;
     }
 

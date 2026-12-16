@@ -40,7 +40,12 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
 - Camera: WASD pan, Q/E turn, wheel zoom, right-drag tilt, middle-drag pan, Tab next preset; click or drag the minimap to look there. Roofs come off when you zoom in close; R pins them on or off.
 - Click a building or a colonist: the console shows its why line, what it takes in and gives out, its band and parts. Levers: PgUp / PgDn band up / down (one band, Plan order), X switch off / on, M the full why card. Esc clears it.
 - Nothing selected: C Colony (power, air, stores, crew), N Needs you (most urgent first; a click goes to the building; each row lights its number in the strip), G Goals (an empty slot until goals exist).
-- Overlays: P power (what each building makes or draws), O air (each room's O2 and CO2). F1 lists every key.
+- Overlays: P power (what each building makes or draws), O air (each room's temperature, O2 and CO2). F1 lists every key.
+- **Heat and wear**: every pressurised room has its own temperature (walls lose heat to the day-night outside air; machines, crew and the
+  heater bring it in; a radiator sheds it). Heat to the life support floor (12 °C) is life support, to 20 °C is homes: on a short night the
+  homes band is cut first. Machines wear with run hours; a worn part posts a repair, a colonist fetches spares from the pad and fixes it.
+  No spares: it keeps wearing and breaks, and the forecast says when. Panels dust up and get cleaned. The strip shows the coldest room and
+  the spares; a room's card has a HEAT column, a building's card its parts' condition and sols to break.
 - **Build**: B opens the Build tab (kinds by group, with how many kits are on the pad). Pick one: its ghost follows the mouse on a 0.5 m grid, green where it fits, red with the reason ("too close to T1 base, needs 60 m"); R turns it, a click places a site, Shift+click keeps placing, right-click or Esc stops. Docking kinds (the airlock) snap to a port within 3 m. Crew carry the crates from the cargo pad, then work the site; it rises as it is built. Select a site: its why line says what it waits on; Cancel site returns the kit. Select a finished building: Take down (Delete) puts its kit back on the pad. The base and pressurised rooms cannot be taken down.
 - F3 shows the measured costs (on by default with `--crew`): the sim thread's ms/tick, the view's fps and the console's refresh.
 
@@ -53,7 +58,8 @@ opens a menu screen (for shots), `--saves DIR` uses another save folder and sett
 ## Run headless
 
 ```
-dotnet run -c Release --project src/Runner -- --sols 100              # the 4-crew start: reports at 03:00 every 10 sols, forecast + why lines
+dotnet run -c Release --project src/Runner -- --sols 100              # the 4-crew start: reports at 03:00 every 10 sols, forecast, heat, wear + why lines
+dotnet run -c Release --project src/Runner -- --scenario data/scenarios/start_tight.json --sols 60 --hour 8   # tight start: the cold dawn and its why line
 dotnet run -c Release --project src/Runner -- --crew 1000 --bench 3000  # tick budget: 1000 colonists, ms/tick
 dotnet run -c Release --project src/Runner -- --crew 1000 --sols 2 --every 1 --horizon 2
 dotnet run -c Release --project src/Runner -- --sols 3 --trace-sites --place grow_module,16,6 --place solar_tile,10,-9   # sites from the pad, hour by hour

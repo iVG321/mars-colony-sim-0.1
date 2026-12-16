@@ -10,6 +10,13 @@
 
   "hypoxia_kpa":       { "value": 13.0, "unit": "kPa", "status": "placeholder", "note": "Below this O2 partial pressure the O2 need drains. About the inspired O2 at 3,500 m on Earth. Not sourced" },
   "co2_danger_kpa":    { "value": 4.0, "unit": "kPa", "status": "sourced", "source": "old constants health.high_co2.severe_threshold: 30 mmHg, about 4% CO2 at one atmosphere (headache, dizziness, dyspnea)", "note": "The forecast's air clock stops here" },
+  "heat_w":            { "value": 120, "unit": "W", "status": "derived", "source": "old constants crew.heat: about 2,500 kcal/day (Physics Bible 2)", "note": "A colonist's body heat, into their home's air volume" },
+  "cold_harm_k":       { "value": 283.15, "unit": "K", "status": "placeholder", "source": "old constants health.temperature.cold_threshold (283 K, Spec 7.5)", "note": "Under this the crew's warmth drains" },
+  "hot_harm_k":        { "value": 308.15, "unit": "K", "status": "placeholder", "source": "old constants health.temperature.hot_threshold (308 K, Spec 7.5)", "note": "Over this the crew's warmth drains (heat stress)" },
+  "cold_alarm_k":      { "value": 286.15, "unit": "K", "status": "lever", "source": "old constants cabin_alarms.cold_amber: 13 C (Ivo 2026-10-20)", "note": "Needs you warns under this, before the harm line" },
+  "hot_alarm_k":       { "value": 303.15, "unit": "K", "status": "lever", "note": "Needs you warns over this (30 C), before the harm line. Not sourced" },
+  "temp_band_k":       { "value": 20, "unit": "K", "status": "placeholder", "source": "old constants health.temperature.damage_band (round 22, Ivo's call)", "note": "The warmth drain grows with the kelvins past the harm line, full at this many" },
+  "temp_empty_s":      { "value": 18000, "unit": "s", "status": "placeholder", "source": "old health.temperature: 5 h at -10 C (20 K past the line) for a clothed crew", "note": "From warm to dead at temp_band_k past the line; a quarter of that past it is four times as long. Recovers at the same speed once back inside the lines" },
   "o2_empty_s":        { "value": 600, "unit": "s", "status": "placeholder", "note": "From full to dead with no breathable O2" },
   "water_empty_s":     { "value": 259200, "unit": "s", "status": "placeholder", "note": "About 3 days without water" },
   "food_empty_s":      { "value": 2592000, "unit": "s", "status": "placeholder", "note": "About 30 days without food" },

@@ -24,13 +24,26 @@ public static class Why
         return lines;
     }
 
-    public static string Line(BuildingSnap b, IReadOnlyList<CutSnap>? cuts)
+    public static string Line(BuildingSnap b, IReadOnlyList<CutSnap>? cuts) => Line(b, cuts, heat: true);
+
+    /// <summary>The why line; heat: false leaves a room's temperature out (when a list already shows it on its own row).</summary>
+    public static string Line(BuildingSnap b, IReadOnlyList<CutSnap>? cuts, bool heat)
     {
         if (b.Work != null) return $"{b.Name} {(b.Work.Down ? "coming down" : "site")}: {SiteState(b, cuts, null)}";
-        if (b.WornOut) return $"{b.Name} off: worn out";
+        // a room too cold or too hot speaks first: it is the one that harms the crew
+        if (heat && b.Heat is { } v && Heat(b, v, cuts) is { } hl) return hl;
+        if (b.Wear.FirstOrDefault(w => w.Broken) is { } br)
+            return b.WornOut ? $"{b.Name} off: broken, {Repair(br)}" : $"{b.Name} ({br.Part}) off: broken, {Repair(br)}";
         if (b.Off) return $"{b.Name} off: switched off by you";
-        if (cuts == null || cuts.Count == 0)
+        var machineCuts = cuts?.Where(c => !IsHeatPart(c.Part) || b.Heat == null).ToList();
+        if (machineCuts == null || machineCuts.Count == 0)
         {
+            if (b.Wear.Where(w => w.Worn).MinBy(w => w.Condition) is { } worn)
+                return string.Format(Inv, "{0} worn: {1:0}% left, output {2:0}%, {3}", worn.Part == b.Name ? b.Name : $"{b.Name} ({worn.Part})", worn.Condition * 100, worn.Output * 100, Repair(worn));
+            if (b.Radiator is { Capped: true } rad)
+                return string.Format(Inv, "{0} held back: radiator undersized (sheds {1:0.0} kW at most)", b.Name, rad.CapacityW / 1000);
+            if (b.Cleaning is { } cl)
+                return string.Format(Inv, "{0} at {1:0}%: dusty, {2}", b.Name, b.Dust * 100, Clean(cl));
             if (b.Parts.Count == 0) return $"{b.Name} running";
             var idle = b.Parts.Where(p => p.Run <= 0).Select(p => p.Name).ToList();
             var eased = b.Parts.Where(p => p.Run > 0 && p.Run < 1).Select(p => string.Format(Inv, "{0} {1}%", p.Name, (p.Run * 100).ToString(p.Run < 0.01 ? "0.##" : "0", Inv))).ToList();
@@ -41,6 +54,7 @@ public static class Why
             if (idle.Count > 0) bits.Add("idle at target: " + string.Join(", ", idle));
             return $"{b.Name} running ({string.Join("; ", bits)})";
         }
+        cuts = machineCuts;
         // The cause, not the knock-on: a cut on the building's own net beats "held back by another input".
         CutSnap main = cuts[0];
         foreach (var c in cuts)
@@ -50,6 +64,61 @@ public static class Why
         string who = cuts.Count > 1 || main.Part == b.Name ? b.Name : $"{b.Name} ({main.Part})";
         return $"{who} {state}: {Reason(main.Reason, main.Cause, main.Band, main.Resource, main.LimitResource)}";
     }
+
+    static bool IsHeatPart(string part) => part is "Heater (life support)" or "Heater (comfort)" or "Radiator pump";
+
+    /// <summary>A room's temperature as a why line when it is off its setpoints: "T1 base 9 °C: heater cut, battery under life support floor",
+    /// "T1 base 31 °C: radiator undersized". Null while it sits between its comfort floor and its cooling line.</summary>
+    public static string? Heat(BuildingSnap b, VolumeSnap v, IReadOnlyList<CutSnap>? cuts)
+    {
+        const double slack = 0.5; // the heater lands on its floor each tick; half a kelvin under it is a real shortfall
+        string t = $"{b.Name} {C(v.TempK)}";
+        CutSnap? Cut(string part) => cuts?.FirstOrDefault(c => c.Part == part && c.GotPerS < c.AskedPerS * 0.999);
+        if (v.TempK < v.ComfortFloorK - slack)
+        {
+            // what the heaters got against what they asked: a cut heater says so and why, a full one is too small
+            string cold = v.TempK < v.LifeSupportFloorK - slack ? "still cold" : "still cool";
+            double got = v.HeaterLsW + v.HeaterComfortW, asked = v.HeaterLsAskW + v.HeaterComfortAskW;
+            if (got < asked * 0.999 - 1)
+            {
+                var c = Cut("Heater (life support)") ?? Cut("Heater (comfort)");
+                string why = c != null ? Reason(c.Reason, c.Cause, c.Band, c.Resource, c.LimitResource)
+                    : v.HeaterLsW < v.HeaterLsAskW * 0.999 - 1 ? "not enough power for the life support band" : "not enough power for the homes band";
+                return string.Format(Inv, "{0}: heater {1:0.0} of {2:0.0} kW, power cut: {3}", t, got / 1000, asked / 1000, why);
+            }
+            if (asked >= v.HeaterRatedW - 1) return string.Format(Inv, "{0}: heater at its full {1:0.0} kW, {2}: too small for the night", t, v.HeaterRatedW / 1000, cold);
+            return $"{t}: warming up";
+        }
+        if (v.TempK > v.CoolAboveK + slack)
+        {
+            if (v.RadiatorCapW <= 0) return $"{t}: no radiator to shed its heat";
+            if (Cut("Radiator pump") is { } c) return $"{t}: radiator pump cut, {Reason(c.Reason, c.Cause, c.Band, c.Resource, c.LimitResource)}";
+            if (v.RadiatorWantW >= v.RadiatorCapW - 1) return string.Format(Inv, "{0}: radiator undersized (sheds {1:0.0} kW at most)", t, v.RadiatorCapW / 1000);
+            return $"{t}: cooling down";
+        }
+        return null;
+    }
+
+    /// <summary>Where a worn or broken part's repair stands: "repair under way, 40%", "crew fetching spares", "no spares on the pad".</summary>
+    public static string Repair(WearSnap w)
+    {
+        var j = w.Repair;
+        if (j == null) return "no repair posted";
+        if (j.Working > 0) return string.Format(Inv, "repair under way, {0:0}%", Math.Floor(j.Done * 100));
+        if (j.SparesHereKg < j.SparesNeedKg - 1e-6)
+        {
+            if (j.Fetching > 0) return "crew fetching spares";
+            if (j.PadSparesKg < j.SparesNeedKg - j.SparesHereKg - 1e-6) return string.Format(Inv, "no spares on the pad (a repair takes {0:0} kg)", j.SparesNeedKg);
+            return "repair waits for crew";
+        }
+        return j.Crew > 0 ? "crew on the way with the spares" : "spares here, repair waits for crew";
+    }
+
+    public static string Clean(JobSnap j)
+        => j.Working > 0 ? string.Format(Inv, "being cleaned, {0:0}%", Math.Floor(j.Done * 100)) : j.Crew > 0 ? "crew on the way to clean it" : "cleaning waits for crew";
+
+    /// <summary>A temperature in Celsius: "21 °C".</summary>
+    public static string C(double k) => string.Format(Inv, "{0:0} °C", k - 273.15);
 
     /// <summary>What a site (or a building coming down) waits on, or how far it is: "waiting: crew busy", "waiting: power, industry band".</summary>
     public static string Site(BuildingSnap b, ColonySnapshot s)

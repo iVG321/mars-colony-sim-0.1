@@ -32,7 +32,26 @@
     "airlock": "life_support",
     "rover_charging": "life_support",
     "spares": "industry",
-    "construction": "industry"
+    "construction": "industry",
+    "heating": "life_support",
+    "comfort_heat": "homes",
+    "cooling": "life_support",
+    "heat_note": "Every air volume's heat (the Heat part): its heater up to heat.life_support_floor_k is life support (cold kills), the rest of the way to heat.comfort_floor_k is homes; its radiator pump is life support (a cabin that cooks kills too). Nothing else switches a heater or a radiator: only these bands, through the solver",
+    "repair_note": "A repair or a panel cleaning is crew work at the part's own building, ranked by that building's band; the spares it takes are fetched from the pad's store in the spares band (section 4: spares are industry)"
+  },
+
+  "heat": {
+    "note": "Setpoints every air volume is held to (Heat part). Between comfort_floor_k and cool_above_k nothing is spent: the room floats with its machines, its crew and the night",
+    "life_support_floor_k": { "value": 285.15, "unit": "K", "status": "lever", "source": "12 C: two kelvin over the cold harm line (crew.json cold_harm_k, old health.temperature.cold_threshold 283 K, Spec 7.5)" },
+    "comfort_floor_k": { "value": 293.15, "unit": "K", "status": "sourced", "source": "20 C, the low end of NASA-STD-3001's 20-25 C comfort band (old health.comfort_low)" },
+    "cool_above_k": { "value": 297.15, "unit": "K", "status": "lever", "source": "24 C: a degree under the comfort band's top (old health.comfort_high 298.15 K); the old cabin radiator opened at 22-23 C" }
+  },
+
+  "wear": {
+    "note": "Wear parts lose condition with their part's run hours (life_run_h in the part). Under worn_below the part is worn: its building posts a repair (crew and spares) and its output falls linearly to worn_output_at_zero as the condition runs out; at zero it is broken and off until repaired. A repair brings it back to new",
+    "worn_below": { "value": 0.25, "unit": "1", "status": "lever", "note": "Old seal wear warned at 0.4 of the median life (seal_wear.warn_share_of_median); a quarter left gives the crew a few sols for the common parts" },
+    "worn_output_at_zero": { "value": 0.5, "unit": "1", "status": "lever", "note": "A worn part's output just before it breaks. Not sourced" },
+    "clean_below": { "value": 0.94, "unit": "1", "status": "lever", "source": "old scenario crews.clean_below was 0.9; raised so the first cleaning comes near sol 30 at 0.2 %/sol dust", "note": "A solar panel whose dust leaves less than this share of its output posts a cleaning job (crew time, no spares)" }
   },
 
   "construction": {
