@@ -20,7 +20,7 @@ internal sealed class Model
     public readonly string[] ResId;
     public readonly ResourceKind[] ResKind;
     public readonly double[] ResMolar;
-    public readonly int ResPower, ResO2, ResCo2, ResN2, ResWaterClean, ResWaterDirty, ResFood, ResWaste, ResSpares, ResScrap;
+    public readonly int ResPower, ResO2, ResCo2, ResN2, ResWaterClean, ResWaterDirty, ResFood, ResWaste, ResSpares, ResScrap, ResMs;
 
     // sites
     public readonly string[] SiteId;
@@ -164,7 +164,7 @@ internal sealed class Model
         ResIsKit = ResId.Select(r => data.Resources[r].IsKit).ToArray();
         int R(string id) { int i = Array.IndexOf(ResId, id); return i >= 0 ? i : throw new DataException($"resource '{id}' missing from resources.json"); }
         ResPower = R("power"); ResO2 = R("o2"); ResCo2 = R("co2"); ResN2 = R("n2");
-        ResWaterClean = R("water_clean"); ResWaterDirty = R("water_dirty"); ResFood = R("food"); ResWaste = R("waste"); ResSpares = R("spares"); ResScrap = R("scrap");
+        ResWaterClean = R("water_clean"); ResWaterDirty = R("water_dirty"); ResFood = R("food"); ResWaste = R("waste"); ResSpares = R("spares"); ResScrap = R("scrap"); ResMs = R(data.Earth.MsResource);
         Sigma = data.Law("stefan_boltzmann"); SinkK = data.Law("radiator_sink_k"); CrewHeatW = data.Crew.Need("heat_w");
 
         var links = plan.Links;
@@ -337,7 +337,7 @@ internal sealed class Model
                             }
                             else
                             {
-                                double cap = part.Need("capacity_kg");
+                                double cap = part.Need(ResKind[r] == ResourceKind.Points ? "capacity" : "capacity_kg");
                                 sCap.Add(cap); sCh.Add(double.PositiveInfinity); sDis.Add(double.PositiveInfinity);
                                 if (pb.Start != null && pb.Start.TryGetValue(ResId[r] + "_kg", out var kg))
                                 {

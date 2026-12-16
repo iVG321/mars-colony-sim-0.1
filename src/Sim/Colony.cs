@@ -51,9 +51,9 @@ public sealed partial class Colony
     int[] _lockQueue;      // per airlock, cycles waiting
     double[] _lockProgress;
     // colonists: permanent people, needs as bulk columns
-    readonly string[] _name;
+    string[] _name;        // grows when crew land (Earth.cs), never shrinks
     int[] _home;           // site
-    readonly int[] _slot;  // a colonist's place in their home's order (fixed)
+    int[] _slot;           // a colonist's place in their home's order (fixed)
     bool[] _alive;
     double[] _nO2, _nWater, _nFood, _nSleep;
     int[] _siteAlive;
@@ -81,6 +81,8 @@ public sealed partial class Colony
     [NotSaved] int[] _wWorkers = null!, _wBuilders = null!;     // per work, this tick: at the seat, at or heading for the seat
     [NotSaved] int[] _mHaulers = null!, _mWaiting = null!;      // per material, this tick: walking to its source for it, waiting at the source
     [NotSaved] double[] _mInflight = null!;                     // per material: carried towards its site (kg)
+    [NotSaved] bool[] _mKitOk = null!;                          // per material: a kit the pad holds whole for this site (Build.cs CountWork)
+    [NotSaved] double[] _kitClaim = null!;                      // per net: kit kg older sites claimed this tick
     [NotSaved] readonly double[] _siteDO2, _siteDWater, _siteDFood, _siteDSleep, _siteDWarm;
     int _spillVent => Array.IndexOf(M.VentLabels, "spill");
     // ---- numbers from data (rebuilt on load, so a save picks up edited data)
@@ -150,6 +152,7 @@ public sealed partial class Colony
         InitWalk(crew);
         HeatNumbers(crew);
         InitHeatWear(tempK);
+        InitEarth();
         Scratch(m);
         int S = m.SiteId.Length;
         _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S]; _siteDSleep = new double[S]; _siteDWarm = new double[S];
@@ -168,6 +171,7 @@ public sealed partial class Colony
         _dustStep = m.GDustPerSol.Select(d => Math.Pow(1 - d, m.Dt / m.SolS)).ToArray();
         _wWorkers = new int[m.WorkCount]; _wBuilders = new int[m.WorkCount];
         _mHaulers = new int[m.MatCount]; _mWaiting = new int[m.MatCount]; _mInflight = new double[m.MatCount];
+        _mKitOk = new bool[m.MatCount]; _kitClaim = new double[m.NetCount];
         HeatScratch(m);
         IndustryScratch(m);
         _bumpVersion = -1;
@@ -203,7 +207,7 @@ public sealed partial class Colony
         _level = (double[])o._level.Clone();
         _dust = (double[])o._dust.Clone(); _genAge = (double[])o._genAge.Clone();
         _lockQueue = (int[])o._lockQueue.Clone(); _lockProgress = (double[])o._lockProgress.Clone();
-        _name = o._name; _home = (int[])o._home.Clone(); _slot = o._slot;
+        _name = (string[])o._name.Clone(); _home = (int[])o._home.Clone(); _slot = (int[])o._slot.Clone();
         _alive = (bool[])o._alive.Clone();
         _nO2 = (double[])o._nO2.Clone(); _nWater = (double[])o._nWater.Clone(); _nFood = (double[])o._nFood.Clone(); _nSleep = (double[])o._nSleep.Clone();
         _siteAlive = (int[])o._siteAlive.Clone(); _dead = o._dead;
@@ -215,6 +219,7 @@ public sealed partial class Colony
         _genWBy = new double[M.GBuilding.Length]; _levelBefore = new double[M.StoreCount];
         CopyWalk(o);
         CopyHeatWear(o);
+        CopyEarth(o);
         Scratch(M);
         int S = M.SiteId.Length;
         _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S]; _siteDSleep = new double[S]; _siteDWarm = new double[S];
@@ -268,6 +273,8 @@ public sealed partial class Colony
                 for (int a = 0; a < m.ABuilding.Length; a++)
                     if (m.BId[m.ABuilding[a]] == eva.AirlockId) _lockQueue[a] += 2;
             if (o is PlaceOrder or CancelOrder or DeconstructOrder) BuildOrder(o, layout ??= Entries());
+            if (o is ManifestOrder mo) ManifestLine(mo);
+            if (o is SeatVerdictOrder sv) { _seatFor = sv.Seats; _seatOk = sv.Ok; _seatWhy = sv.Why; }
         }
         if (layout != null) Relayout(layout);
     }
@@ -528,7 +535,7 @@ public sealed partial class Colony
                 double amt = run * m.COutRate[o] * dt;
                 int n = m.COutNet[o];
                 if (n < 0) _vented[m.COutVent[o]] += amt;
-                else PutInNet(n, amt);
+                else { PutInNet(n, amt); _made[m.NetRes[n]] += amt; }
             }
             for (int k = 0; k < m.CInCount[c]; k++)
             {
@@ -627,6 +634,9 @@ public sealed partial class Colony
         if (m.JobCount > 0) ApplyJobs(dt);
         for (int g = 0; g < m.GBuilding.Length; g++) { _dust[g] *= _dustStep[g]; _genAge[g] += dt; }
 
+        // Earth: launches, landings (new crew step down here and walk this tick), goals paid (Earth.cs)
+        EarthStep(_time + dt);
+
         // colonists: walk their legs, take the airlock, go to bed (Walk.cs)
         Walk(_time + dt);
 
@@ -656,12 +666,15 @@ public sealed partial class Colony
             if (v < -1e-9 * scale)
                 throw new LedgerException($"negative stock: {m.BId[m.SBuilding[i]]} {m.ResId[m.SRes[i]]} = {v} at tick {_tick}");
             // float rounding only: book it so the ledger stays exact
-            if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) _energyRounding -= v; else _massRounding -= v;
+            if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) _energyRounding -= v; else if (m.ResKind[m.SRes[i]] == ResourceKind.Points) _msIn -= v; else _massRounding -= v;
             _level[i] = 0;
         }
-        double massErr = MassNow() + _vented.Sum() - _mass0 - _massRounding;
-        if (Math.Abs(massErr) > 1e-9 * Math.Max(1, _mass0))
+        double massErr = MassNow() + _vented.Sum() - _mass0 - _massRounding - _landedKg;
+        if (Math.Abs(massErr) > 1e-9 * Math.Max(1, _mass0 + _landedKg))
             throw new LedgerException($"mass ledger off by {massErr} kg at tick {_tick}");
+        double msErr = MsError();
+        if (Math.Abs(msErr) > 1e-9 * Math.Max(1, _msIn))
+            throw new LedgerException($"Mission Support ledger off by {msErr} MS at tick {_tick}");
         double energyErr = EnergyError();
         if (Math.Abs(energyErr) > 1e-9 * Math.Max(1, Math.Max(_eGen, _stored0)))
             throw new LedgerException($"energy ledger off by {energyErr} J at tick {_tick}");
@@ -758,7 +771,7 @@ public sealed partial class Colony
     double MassInStores()
     {
         double sum = 0;
-        for (int i = 0; i < M.StoreCount; i++) if (M.ResKind[M.SRes[i]] != ResourceKind.Energy) sum += _level[i];
+        for (int i = 0; i < M.StoreCount; i++) if (M.ResKind[M.SRes[i]] is ResourceKind.Mass or ResourceKind.Gas) sum += _level[i];
         return sum;
     }
 

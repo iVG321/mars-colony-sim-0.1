@@ -98,6 +98,8 @@ public sealed record MaterialSnap(string Resource, string Name, bool IsKit, doub
 {
     /// <summary>A trip's load (kg): a full cart, or what the site still lacks. The crew walk for it only once the source holds that much.</summary>
     public double LoadKg { get; init; }
+    /// <summary>A kit on the pad that an older site of the same kind claims first: this site waits for the next one.</summary>
+    public bool KitClaimed { get; init; }
 }
 
 /// <summary>One flow of a building last tick. Vent: it left the colony under that label.</summary>
@@ -156,10 +158,58 @@ public sealed record CrewSnap(int Alive, int Dead, double MinO2, double MinWater
     public double MinWarm { get; init; } = 1;
 }
 
+/// <summary>The ledgers. Mass: what the colony held at the start, holds now, let out (vents, leaks, spills), took in from Mars through
+/// intakes (dug regolith, Mars CO2) and had land from Earth. Mission Support: earned (goals, refunds), spent (manifest lines), held.</summary>
 public sealed record LedgerSnap(
     double MassStartKg, double MassNowKg, double MassVentedKg, double MassErrorKg,
     double EnergyGeneratedJ, double EnergyUsedJ, double EnergyLossJ, double EnergyStoredDeltaJ, double EnergyErrorJ,
-    double EnergyCurtailedJ, IReadOnlyDictionary<string, double> VentedByLabel);
+    double EnergyCurtailedJ, IReadOnlyDictionary<string, double> VentedByLabel)
+{
+    public double MassTakenInKg { get; init; }
+    public IReadOnlyDictionary<string, double> TakenInByLabel { get; init; } = new Dictionary<string, double>();
+    public double MassLandedKg { get; init; }
+    public double MsEarned { get; init; }
+    public double MsSpent { get; init; }
+    public double MsHeld { get; init; }
+    public double MsError { get; init; }
+}
+
+public enum ShipState : byte { Flying, Parked, Down }
+public enum GoalState : byte { Open, Met, Missed }
+
+/// <summary>A goal Earth pays for: how far along (Have of Need, in Unit: "", "kg", "sol", "crew").</summary>
+public sealed record GoalSnap(string Id, string Label, double Pays, GoalState State, double Sol, double Have, double Need, string Unit);
+public sealed record CargoLineSnap(string Item, string Label, int Count, double Kg);
+/// <summary>A ship of a launch window: flying (lands at LandSol), parked in orbit (since ParkedSol, its crew on supplies for SuppliesLeftSols more,
+/// and why it waits), or down at (X, Y).</summary>
+public sealed record ShipSnap(int Index, string Label, int Window, int Wave, ShipState State, double LandSol, double ParkedSol, double SuppliesLeftSols,
+    int Seats, IReadOnlyList<CargoLineSnap> Cargo, double X, double Y, string Why);
+public sealed record ManifestLineSnap(string Item, string Label, int Count, double Price, bool Seat, double Kg);
+public sealed record CatalogueSnap(string Item, string Label, double Price, bool Seat, double Kg);
+
+/// <summary>Earth: the Mission Support account, its goals, the fleet, the next window's manifest and Earth's word on its seats.</summary>
+public sealed class EarthSnap
+{
+    public required string Unit { get; init; }
+    public required double MsHeld { get; init; }
+    public required IReadOnlyList<GoalSnap> Goals { get; init; }
+    public required IReadOnlyList<ShipSnap> Ships { get; init; }
+    public required IReadOnlyList<ManifestLineSnap> Manifest { get; init; }
+    public required IReadOnlyList<CatalogueSnap> Catalogue { get; init; }
+    public required int NextWindow { get; init; }
+    public required double LaunchSol { get; init; }
+    /// <summary>A ship waits in orbit: Earth launches nothing at the next window.</summary>
+    public required bool LaunchHeld { get; init; }
+    public required string Note { get; init; }
+    public required int ManifestSeats { get; init; }
+    /// <summary>Earth's last word on the seats: for how many, yes or no, and why. SeatFor -1: none yet.</summary>
+    public required int SeatFor { get; init; }
+    public required bool SeatOk { get; init; }
+    public required string SeatWhy { get; init; }
+    public double ManifestKg { get; init; }
+    public double FleetCargoKg { get; init; }
+    public int FleetSeats { get; init; }
+}
 
 public sealed class ColonySnapshot
 {
@@ -202,6 +252,8 @@ public sealed class ColonySnapshot
     public double HeatInJ { get; init; }
     public double HeatOutJ { get; init; }
     public double HeatErrorJ { get; init; }
+    /// <summary>Earth: Mission Support, goals, ships and the manifest.</summary>
+    public EarthSnap? Earth { get; init; }
 }
 
 /// <summary>Clocks from running the same solver ahead on a copy. Null = not within the horizon.</summary>

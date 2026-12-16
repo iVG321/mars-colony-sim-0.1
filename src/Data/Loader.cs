@@ -60,7 +60,8 @@ public static class Loader
                 foreach (var r in b.Cost.Local.Keys)
                     if (!resources.TryGetValue(r, out var rd) || rd.Kind != ResourceKind.Mass || rd.IsKit)
                         throw new DataException($"{b.Id}: build_cost '{r}_kg' is not a material (a mass resource in resources.json)");
-            return new GameData { Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings };
+            var earth = LoadEarth(Path.Combine(dataDir, "earth.json"), resources, buildings, day, sol);
+            return new GameData { Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings, Earth = earth };
         }
         finally { foreach (var d in docs) d.Dispose(); }
     }
@@ -254,14 +255,85 @@ public static class Loader
             if (p.Name.StartsWith('_')) continue;
             var kind = Str(p.Value, "kind") switch
             {
-                "energy" => ResourceKind.Energy, "mass" => ResourceKind.Mass, "gas" => ResourceKind.Gas,
+                "energy" => ResourceKind.Energy, "mass" => ResourceKind.Mass, "gas" => ResourceKind.Gas, "points" => ResourceKind.Points,
                 var k => throw new DataException($"resource {p.Name}: unknown kind '{k}'"),
             };
             double mm = Num(p.Value, "molar_mass_kg_mol", 0);
             if (kind == ResourceKind.Gas && mm <= 0) throw new DataException($"gas {p.Name} needs molar_mass_kg_mol");
-            d[p.Name] = new ResourceDef { Id = p.Name, Name = Str(p.Value, "name"), Kind = kind, MolarMass = mm };
+            string name = Str(p.Value, "name");
+            d[p.Name] = new ResourceDef
+            {
+                Id = p.Name, Name = name, Kind = kind, MolarMass = mm,
+                Store = p.Value.TryGetProperty("store", out var st) && st.ValueKind == JsonValueKind.String ? st.GetString()! : name + " store",
+                Unit = p.Value.TryGetProperty("unit", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString()! : "kg",
+            };
         }
         return d;
+    }
+
+    static EarthDef LoadEarth(string path, Dictionary<string, ResourceDef> resources, Dictionary<string, BuildingDef> buildings, double day, double sol)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var r = doc.RootElement;
+        double V(JsonElement e, string k) => e.TryGetProperty(k, out var x) && x.ValueKind == JsonValueKind.Object && x.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.Number
+            ? v.GetDouble() : throw new DataException($"earth.json: missing {{ \"value\" }} for '{k}'");
+        var ms = r.GetProperty("mission_support");
+        string msRes = Str(ms, "resource");
+        if (!resources.TryGetValue(msRes, out var msDef) || msDef.Kind != ResourceKind.Points) throw new DataException($"earth.json: mission_support.resource '{msRes}' is not a points resource");
+        var goals = new List<GoalDef>();
+        foreach (var g in r.GetProperty("goals").EnumerateArray())
+        {
+            string? built = g.TryGetProperty("built", out var b) ? b.GetString() : null, made = g.TryGetProperty("made", out var mk) ? mk.GetString() : null;
+            if (built != null && !buildings.ContainsKey(built)) throw new DataException($"earth.json goal {Str(g, "id")}: no building '{built}'");
+            if (made != null && !resources.ContainsKey(made)) throw new DataException($"earth.json goal {Str(g, "id")}: no resource '{made}'");
+            goals.Add(new GoalDef(Str(g, "id"), Str(g, "label"), Num(g, "pays", 0), built, (int)Num(g, "count", 1), made, Num(g, "kg", 0), Num(g, "alive_at_sol", 0), (int)Num(g, "crew_at_least", 0)));
+        }
+        var cat = new Dictionary<string, CatalogueItem>(StringComparer.Ordinal);
+        var order = new List<string>();
+        foreach (var c in r.GetProperty("catalogue").EnumerateObject())
+        {
+            if (c.Name.StartsWith('_')) continue;
+            double price = Num(c.Value, "price", -1);
+            if (price < 0) throw new DataException($"earth.json catalogue {c.Name}: no price");
+            if (c.Name.StartsWith("kit:"))
+            {
+                string kind = c.Name[4..];
+                if (!buildings.TryGetValue(kind, out var bd) || bd.KitResource == null) throw new DataException($"earth.json catalogue {c.Name}: no building with a kit '{kind}'");
+                cat[c.Name] = new CatalogueItem(c.Name, bd.Name + " kit", price, false, bd.KitResource, bd.Cost.KitKg);
+            }
+            else if (Num(c.Value, "seat", 0) > 0) cat[c.Name] = new CatalogueItem(c.Name, Str(c.Value, "label"), price, true, null, 0);
+            else
+            {
+                string res = Str(c.Value, "resource");
+                if (!resources.TryGetValue(res, out var rd) || rd.Kind != ResourceKind.Mass) throw new DataException($"earth.json catalogue {c.Name}: '{res}' is not a mass resource");
+                cat[c.Name] = new CatalogueItem(c.Name, Str(c.Value, "label"), price, false, res, Num(c.Value, "kg", 0));
+            }
+            order.Add(c.Name);
+        }
+        var w = r.GetProperty("windows");
+        var zone = w.GetProperty("landing_zone_m").GetProperty("value");
+        var ships = r.GetProperty("ships").EnumerateArray().Select(s => new ShipDef(Str(s, "label"), (int)Num(s, "seats", 0), Num(s, "cargo_kg", 0))).ToList();
+        var lands = w.GetProperty("lands_sol").EnumerateArray().Select(x => x.GetDouble()).ToArray();
+        if (lands.Length != ships.Count) throw new DataException("earth.json: one ship per wave (windows.lands_sol and ships differ in length)");
+        var founding = new List<FoundingWave>();
+        foreach (var f in r.GetProperty("founding").EnumerateArray())
+        {
+            var lines = new List<(string, int)>();
+            foreach (var c in f.GetProperty("cargo").EnumerateObject())
+            {
+                if (!cat.ContainsKey(c.Name)) throw new DataException($"earth.json founding: '{c.Name}' is not in the catalogue");
+                lines.Add((c.Name, c.Value.GetInt32()));
+            }
+            founding.Add(new FoundingWave((int)Num(f, "seats", 0), lines));
+        }
+        if (founding.Count > ships.Count) throw new DataException("earth.json: more founding waves than ships");
+        return new EarthDef
+        {
+            MsResource = msRes, MsStart = V(ms, "start"), Goals = goals, LandsSol = lands,
+            PeriodS = V(w, "period_days") * day, CrewTransitS = V(w, "crew_transit_days") * day, OrbitSuppliesS = V(w, "orbit_supplies_sols") * sol,
+            NoLaunchWhileParked = V(w, "no_launch_while_parked") > 0, ZoneX = zone[0].GetDouble(), ZoneY = zone[1].GetDouble(), SpacingM = V(w, "landing_spacing_m"),
+            Ships = ships, Founding = founding, Catalogue = cat, CatalogueOrder = order,
+        };
     }
 
     static Spine LoadSpine(string path)

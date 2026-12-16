@@ -18,6 +18,11 @@ public sealed record PlaceOrder(string Kind, double X, double Y, double Rot) : O
 public sealed record CancelOrder(string BuildingId) : Order;
 /// <summary>Take a standing building down: the crew work it apart and its kit goes back to the pad.</summary>
 public sealed record DeconstructOrder(string BuildingId) : Order;
+/// <summary>Add Delta of a catalogue item to the next launch window's manifest (negative takes it off): Mission Support pays its price,
+/// or gets it back. Only what the account holds is taken.</summary>
+public sealed record ManifestOrder(string Item, int Delta) : Order;
+/// <summary>Earth's word on booking Seats crew seats: a forecast on a copy of the colony with them here (the host runs it), and its why line.</summary>
+public sealed record SeatVerdictOrder(int Seats, bool Ok, string Why) : Order;
 
 /// <summary>
 /// The player's intent: standing bumps and switches, orders not yet taken by the sim, and standing orders on a timer

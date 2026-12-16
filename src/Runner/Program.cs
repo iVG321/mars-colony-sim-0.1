@@ -3,6 +3,7 @@ using System.Globalization;
 using MarsColony.Advice;
 using MarsColony.Data;
 using MarsColony.Host;
+using MarsColony.Snapshot;
 using MarsColony.Plan;
 
 namespace MarsColony.Runner;
@@ -138,9 +139,21 @@ public static class Program
             "sol {0:0.00} {1:00.0}h | crew {2}/{3} | battery {4:0.0}% | gen {5:0.00} kW load {6:0.00} kW | O2 {7:0.00} CO2 {8:0.000} N2 {9:0.00} kPa | water {10} dirty {11} food {12} buffer gas {13} kg",
             s.Sol, s.LocalHour, s.Crew.Alive, s.Crew.Alive + s.Crew.Dead, s.BatteryFrac * 100, s.GenerationW / 1000, s.LoadW / 1000,
             air?.O2Kpa ?? 0, air?.Co2Kpa ?? 0, air?.N2Kpa ?? 0, Kg("water_clean"), Kg("water_dirty"), Kg("food"), Kg("n2_bottled")));
-        Console.WriteLine(string.Format(Inv, "  ledger: mass error {0:0.0e0} kg (vented {1:0.00} kg), energy error {2:0.0e0} J of {3:0.0} kWh generated; needs min O2 {4:0.00} water {5:0.00} food {6:0.00} sleep {7:0.00}",
+        Console.WriteLine(string.Format(Inv, "  ledger: mass error {0:0.0e0} kg (vented {1:0.00} kg, taken in from Mars {8:0.00} kg, landed from Earth {9:0} kg), energy error {2:0.0e0} J of {3:0.0} kWh generated; MS held {10:0} (earned {11:0}, spent {12:0}, error {13:0.0e0}); needs min O2 {4:0.00} water {5:0.00} food {6:0.00} sleep {7:0.00}",
             s.Ledger.MassErrorKg, s.Ledger.MassVentedKg, s.Ledger.EnergyErrorJ, s.Ledger.EnergyGeneratedJ / 3.6e6,
-            s.Crew.MinO2, s.Crew.MinWater, s.Crew.MinFood, s.Crew.MinSleep));
+            s.Crew.MinO2, s.Crew.MinWater, s.Crew.MinFood, s.Crew.MinSleep, s.Ledger.MassTakenInKg, s.Ledger.MassLandedKg,
+            s.Ledger.MsHeld, s.Ledger.MsEarned, s.Ledger.MsSpent, s.Ledger.MsError));
+        if (s.Earth is { } e)
+        {
+            Console.WriteLine(string.Format(Inv, "  earth: goals met {0}/{1} | next window {2} launches sol {3:0}{4} | manifest {5} | {6}",
+                e.Goals.Count(g => g.State == GoalState.Met), e.Goals.Count, e.NextWindow, e.LaunchSol, e.LaunchHeld ? " (held: a ship waits in orbit)" : "",
+                e.Manifest.Count == 0 ? "empty" : string.Join(", ", e.Manifest.Select(l => $"{l.Count} {l.Label}")),
+                e.SeatFor >= 0 ? $"seats {e.SeatFor}: {(e.SeatOk ? "booked" : "held")} {e.SeatWhy}" : ""));
+            foreach (var sh in e.Ships.Where(x => x.State != ShipState.Down || x.LandSol > s.Sol - 10))
+                Console.WriteLine(string.Format(Inv, "  ship: {0} (window {1}) {2}, {3} seats, {4}{5}", sh.Label, sh.Window,
+                    sh.State switch { ShipState.Flying => $"lands sol {sh.LandSol:0}", ShipState.Parked => $"parked in orbit since sol {sh.ParkedSol:0.0}, supplies {sh.SuppliesLeftSols:0.0} sols: {sh.Why}", _ => $"down at {sh.X:0},{sh.Y:0}" },
+                    sh.Seats, string.Join(", ", sh.Cargo.Select(c => $"{c.Count} {c.Label}")), ""));
+        }
         Console.WriteLine(string.Format(Inv, "  heat: outside {0:0.0} C | {1} | heat ledger error {2:0.0e0} J of {3:0.0} kWh in",
             s.OutsideK - 273.15, string.Join(" | ", s.Volumes.Take(6).Select(v => string.Format(Inv, "{0} {1:0.0} C (heaters {2:0.00}+{3:0.00} kW, radiator {4:0.00} kW)",
                 v.Name, v.TempK - 273.15, v.HeaterLsW / 1000, v.HeaterComfortW / 1000, v.RadiatorW / 1000))), s.HeatErrorJ, s.HeatInJ / 3.6e6));

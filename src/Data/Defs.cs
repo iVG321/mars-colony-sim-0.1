@@ -3,7 +3,7 @@ namespace MarsColony.Data;
 /// <summary>The 12 parts of ARCHITECTURE.md section 2.</summary>
 public enum PartType { Converter, Generator, Store, Conduit, AirVolume, Heat, Shield, Place, WorkSeat, Wear, Sensor, Drive }
 
-public enum ResourceKind { Energy, Mass, Gas }
+public enum ResourceKind { Energy, Mass, Gas, Points }
 
 public sealed class ResourceDef
 {
@@ -14,6 +14,10 @@ public sealed class ResourceDef
     public double MolarMass { get; init; }
     /// <summary>A building's kit (made by the loader, one per kind with a kit in its header).</summary>
     public bool IsKit { get; init; }
+    /// <summary>Its store as the words say it ("steel rack", "clean water tank"); "&lt;name&gt; store" when data gives none.</summary>
+    public string Store { get; init; } = "";
+    /// <summary>The unit a point store counts in ("MS"); "kg" for the rest.</summary>
+    public string Unit { get; init; } = "kg";
 }
 
 /// <summary>A rate of one resource: per second in SI (W for energy, kg/s for mass). A vent output names its label in Vent and has Resource null;
@@ -208,8 +212,43 @@ public sealed class GameData
     public required IReadOnlyDictionary<string, double> Laws { get; init; }
     public required CrewDef Crew { get; init; }
     public required IReadOnlyDictionary<string, BuildingDef> Buildings { get; init; }
+    public required EarthDef Earth { get; init; }
 
     public double Law(string key) => Laws.TryGetValue(key, out var v) ? v : throw new DataException($"laws.json is missing '{key}'");
 }
 
 public sealed class DataException(string message) : Exception(message);
+
+/// <summary>A goal Earth pays Mission Support for, once (data/earth.json goals). One check per goal: the first field set.</summary>
+public sealed record GoalDef(string Id, string Label, double Pays, string? Built, int Count, string? Made, double Kg, double AliveAtSol, int CrewAtLeast);
+
+/// <summary>A line Mission Support buys: a crew seat, or kg of a resource (a kit is its building's kit_kg of kit_&lt;kind&gt;).</summary>
+public sealed record CatalogueItem(string Id, string Label, double Price, bool Seat, string? Resource, double Kg);
+
+/// <summary>One ship of a window's split fleet: who and what it can carry.</summary>
+public sealed record ShipDef(string Label, int Seats, double CargoKg);
+
+/// <summary>A founding wave: what the window before sol 0 sent on each ship.</summary>
+public sealed record FoundingWave(int Seats, IReadOnlyList<(string Item, int Count)> Cargo);
+
+/// <summary>Earth: Mission Support, its goals, the launch windows and the fleet (data/earth.json). SI: seconds.</summary>
+public sealed class EarthDef
+{
+    public required string MsResource { get; init; }
+    public double MsStart { get; init; }
+    public required IReadOnlyList<GoalDef> Goals { get; init; }
+    /// <summary>Per wave of a window: sols after the window's start its ship lands.</summary>
+    public required double[] LandsSol { get; init; }
+    public double PeriodS { get; init; }
+    public double CrewTransitS { get; init; }
+    public double OrbitSuppliesS { get; init; }
+    public bool NoLaunchWhileParked { get; init; }
+    public double ZoneX { get; init; }
+    public double ZoneY { get; init; }
+    public double SpacingM { get; init; }
+    public required IReadOnlyList<ShipDef> Ships { get; init; }
+    public required IReadOnlyList<FoundingWave> Founding { get; init; }
+    public required IReadOnlyDictionary<string, CatalogueItem> Catalogue { get; init; }
+    /// <summary>The catalogue in data order, for the manifest.</summary>
+    public required IReadOnlyList<string> CatalogueOrder { get; init; }
+}

@@ -237,6 +237,7 @@ public static class Why
             if (cut != null) return $"waiting: {what}, {Band(cut.Band)} band ({here})";
             if (wall.Haulers + wall.Waiting > 0 || wall.CarriedKg > 0) return $"crew carrying the {what} ({here})";
             if (!wall.HasSource) return $"waiting: {what} (no {StoreName(wall.Resource)} at this site; {here})";
+            if (wall.KitClaimed) return $"waiting: kit (the one on the pad goes to an older site first; {here})";
             if (wall.SourceKg < 1e-6) return wall.IsKit ? $"waiting: kit (none on the pad; {here})" : $"waiting: {what} ({StoreName(wall.Resource)} empty; {here})";
             if (wall.SourceKg < wall.LoadKg - 1e-6)
                 return string.Format(Inv, "waiting: {0} ({1:0} kg in the {2}, a load is {3:0} kg; {4})", what, wall.SourceKg, StoreName(wall.Resource), wall.LoadKg, here);

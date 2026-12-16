@@ -1,0 +1,35 @@
+{
+  "crew_quarters": {
+    "header": {
+      "name": "Crew quarters",
+      "footprint": [11, 5],
+      "clearance": { "all": 2 },
+      "docks": ["w", "e"],
+      "ports": ["power", "air"],
+      "build_cost": { "kit_kg": 3200, "crates": 8, "crew_hours": 30, "crew": 2, "power_kw": 1.0 },
+      "build_note": "Kit 3,200 kg: an H1 shell like the base's with four bunks and its own scrubber rack (old devices.json habitat_h1 shell, placeholder mass). 30 crew-hours, placeholder",
+      "menu": "habitat",
+      "blurb": "Four bunks, a CO2 scrubber rack and an O2 generator in a docked H1 cylinder: room for four more crew. Docks on both ends, so quarters chain. A crew ship lands its people only to built bunks.",
+      "unlock": "start",
+      "model": "habitat_h1",
+      "source": "Home before people (old scenario cargo_3 habitat_inflatable, 'home before people'). Shell: the H1 cylinder (old habitat_h1 geometry, 11 x 4.6 m), 120 m3 at the base's 0.1% leak a sol. Walls 150 m2 at U 0.15 (the base's 10 cm blanket); heater U x A x 130 K = 2.9 kW; heat capacity at the base's 2.2 MJ/K per 215 m2, placeholder. Scrubber rack = ISS CDRA (1000 W, 4.7 kg CO2 a day, NTRS 20150016500), so the site's CO2 removal grows with its bunks. Cabin systems 4 W/m3 (old habitat_systems)"
+    },
+    "parts": [
+      { "part": "air_volume", "volume_m3": 120, "leak_per_sol": 0.001 },
+      { "part": "heat", "wall_u": 0.15, "wall_m2": 150, "heat_capacity_mj_k": 1.5, "heater_kw": 2.9,
+        "radiator_m2": 12, "emissivity": 0.9, "loop_approach_k": 3, "pump_kw": 0.15,
+        "note": "As the base's walls and fin row, scaled to 150 m2 (placeholder)" },
+      { "part": "place", "serves": "sleep", "seats": 4, "power_kw": 0.3, "band": "homes" },
+      { "part": "converter", "name": "CO2 scrubber rack", "law": "fixed", "band": "life_support",
+        "in": { "power_kw": 1.0, "co2_kg_d": 4.7 }, "out": { "vent_co2_kg_d": 4.7 } },
+      { "part": "converter", "name": "O2 generator", "law": "electrolysis", "band": "life_support", "o2_kg_d": 3.4, "efficiency": 0.7, "heat_share": 0.3,
+        "note": "The base's generator at half size: twice the draw of its four bunks (placeholder)" },
+      { "part": "converter", "name": "Cabin systems", "law": "fixed", "min_load": 1,
+        "in": { "power_kw": 0.48 }, "out": {} },
+      { "part": "store", "resource": "food", "capacity_kg": 300 },
+      { "part": "wear", "of": "CO2 scrubber rack", "life_run_h": 1000, "spares_kg": 40, "repair_h": 4, "note": "As the base's rack (placeholder)" },
+      { "part": "wear", "of": "O2 generator", "life_run_h": 2000, "spares_kg": 40, "repair_h": 4, "note": "As the base's (placeholder)" },
+      { "part": "wear", "of": "Cabin systems", "life_run_h": 4000, "spares_kg": 40, "repair_h": 2, "note": "As the base's (placeholder)" }
+    ]
+  }
+}

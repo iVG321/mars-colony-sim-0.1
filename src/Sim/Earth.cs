@@ -1,0 +1,430 @@
+using MarsColony.Data;
+using MarsColony.Plan;
+using MarsColony.Snapshot;
+
+namespace MarsColony.Sim;
+
+/// <summary>
+/// Earth is the clock (data/earth.json). Mission Support (MS) is a store like any other, on the cargo pad: goals met pay into it,
+/// manifest lines take their price out. Launch windows send a split fleet; a ship lands its cargo on the pad (the mass ledger's
+/// door in) and its crew as permanent people at the lander, who walk to the base. A ship with crew lands only to room: built
+/// bunks and life support rated for everyone; else it parks in orbit on its own supplies. While a ship waits, Earth launches
+/// nothing. Earth books seats only on a verdict the host gives (a forecast on a copy with them here: SeatVerdictOrder).
+/// </summary>
+public sealed partial class Colony
+{
+    const byte ShipFlying = 0, ShipParked = 1, ShipDown = 2;
+    const byte GoalOpen = 0, GoalMet = 1, GoalMissed = 2;
+
+    // ---- state (copied by Clone)
+    int[] _shWindow = Array.Empty<int>(), _shWave = Array.Empty<int>(), _shSeats = Array.Empty<int>();
+    byte[] _shState = Array.Empty<byte>();
+    double[] _shLandS = Array.Empty<double>(), _shParkS = Array.Empty<double>(), _shDownS = Array.Empty<double>();
+    double[] _shX = Array.Empty<double>(), _shY = Array.Empty<double>();
+    string[] _shWhy = Array.Empty<string>();     // why a parked ship waits ("" when it does not)
+    int[] _cgShip = Array.Empty<int>(), _cgCount = Array.Empty<int>(); // the cargo aboard: ship, catalogue item, count
+    string[] _cgItem = Array.Empty<string>();
+    string[] _manItem = Array.Empty<string>();   // the next window's manifest: catalogue item, count (paid for)
+    int[] _manCount = Array.Empty<int>();
+    int _window = 1;                             // the next window to launch (0 is the founding one, launched before sol 0)
+    string _earthNote = "";                      // the last launch's words: what flew, what was held and why
+    byte[] _goalState = Array.Empty<byte>();
+    double[] _goalSol = Array.Empty<double>();
+    double[] _made = Array.Empty<double>();      // per resource: kg made by converters since sol 0
+    double _ms0, _msIn, _msOut;                  // the MS ledger: held = start + earned and refunded - spent
+    double _landedKg;                            // mass that came down from Earth: the mass ledger's other door
+    int _seatFor = -1;                           // the seat count Earth's last verdict was for, its answer and its words
+    bool _seatOk;
+    string _seatWhy = "";
+    long _earthHour = -1;
+
+    [NotSaved] EarthDef _e = null!;
+
+    void InitEarth()
+    {
+        var m = M;
+        _e = m.Data.Earth;
+        _goalState = new byte[_e.Goals.Count]; _goalSol = new double[_e.Goals.Count];
+        _made = new double[m.ResId.Length];
+        for (int j = 0; j < _e.Founding.Count; j++)
+        {
+            int s = AddShip(0, j);
+            _shSeats[s] = _e.Founding[j].Seats;
+            foreach (var (item, count) in _e.Founding[j].Cargo) AddCargo(s, item, count);
+        }
+        if (_e.MsStart > 0 && MsNet >= 0) PutInNet(MsNet, _e.MsStart);
+        _ms0 = MsNow();
+    }
+
+    void CopyEarth(Colony o)
+    {
+        _e = o._e;
+        _shWindow = (int[])o._shWindow.Clone(); _shWave = (int[])o._shWave.Clone(); _shSeats = (int[])o._shSeats.Clone();
+        _shState = (byte[])o._shState.Clone(); _shLandS = (double[])o._shLandS.Clone(); _shParkS = (double[])o._shParkS.Clone();
+        _shDownS = (double[])o._shDownS.Clone(); _shX = (double[])o._shX.Clone(); _shY = (double[])o._shY.Clone(); _shWhy = (string[])o._shWhy.Clone();
+        _cgShip = (int[])o._cgShip.Clone(); _cgCount = (int[])o._cgCount.Clone(); _cgItem = (string[])o._cgItem.Clone();
+        _manItem = (string[])o._manItem.Clone(); _manCount = (int[])o._manCount.Clone();
+        _window = o._window; _earthNote = o._earthNote;
+        _goalState = (byte[])o._goalState.Clone(); _goalSol = (double[])o._goalSol.Clone(); _made = (double[])o._made.Clone();
+        _ms0 = o._ms0; _msIn = o._msIn; _msOut = o._msOut; _landedKg = o._landedKg;
+        _seatFor = o._seatFor; _seatOk = o._seatOk; _seatWhy = o._seatWhy; _earthHour = o._earthHour;
+    }
+
+    /// <summary>The MS account's net: the first site's with a Mission Support store, -1 if none stands.</summary>
+    int MsNet
+    {
+        get
+        {
+            var m = M;
+            for (int s = 0; s < m.SiteId.Length; s++) { int n = m.SiteNet[s, m.ResMs]; if (m.NetStoreStart[n + 1] > m.NetStoreStart[n]) return n; }
+            return -1;
+        }
+    }
+
+    double MsNow()
+    {
+        double sum = 0;
+        for (int i = 0; i < M.StoreCount; i++) if (M.SRes[i] == M.ResMs) sum += _level[i];
+        return sum;
+    }
+
+    double MsError() => MsNow() - _ms0 - _msIn + _msOut;
+
+    int AddShip(int window, int wave)
+    {
+        int s = _shWindow.Length;
+        _shWindow = Grow(_shWindow, 1, window); _shWave = Grow(_shWave, 1, wave); _shSeats = Grow(_shSeats, 1, 0);
+        _shState = Grow(_shState, 1, ShipFlying);
+        _shLandS = Grow(_shLandS, 1, WindowStartS(window) + _e.LandsSol[wave] * M.SolS);
+        _shParkS = Grow(_shParkS, 1, -1.0); _shDownS = Grow(_shDownS, 1, -1.0);
+        _shX = Grow(_shX, 1, 0.0); _shY = Grow(_shY, 1, 0.0); _shWhy = Grow(_shWhy, 1, "");
+        return s;
+    }
+
+    void AddCargo(int ship, string item, int count)
+    {
+        _cgShip = Grow(_cgShip, 1, ship); _cgItem = Grow(_cgItem, 1, item); _cgCount = Grow(_cgCount, 1, count);
+    }
+
+    static T[] Grow<T>(T[] a, int add, T fill)
+    {
+        var b = new T[a.Length + add];
+        Array.Copy(a, b, a.Length);
+        for (int i = a.Length; i < b.Length; i++) b[i] = fill;
+        return b;
+    }
+
+    double WindowStartS(int w) => w * _e.PeriodS;
+
+    /// <summary>When window w launches: its first ship's fast transfer before that ship lands. The manifest closes then.</summary>
+    public double LaunchS(int w) => WindowStartS(w) + _e.LandsSol[0] * M.SolS - _e.CrewTransitS;
+
+    /// <summary>The next window to launch and when; the seats on its manifest.</summary>
+    public int NextWindow => _window;
+    public int ManifestSeats
+    {
+        get
+        {
+            int n = 0;
+            for (int i = 0; i < _manItem.Length; i++) if (_e.Catalogue[_manItem[i]].Seat) n += _manCount[i];
+            return n;
+        }
+    }
+
+    /// <summary>Earth's verdict on the manifest's seats is due: the next step crosses the launch and no verdict is held for this seat count.</summary>
+    public bool SeatVerdictDue => ManifestSeats > 0 && _seatFor != ManifestSeats && _time + M.Dt >= LaunchS(_window) && !LaunchHeldByParked;
+
+    bool LaunchHeldByParked
+    {
+        get
+        {
+            if (!_e.NoLaunchWhileParked) return false;
+            foreach (byte st in _shState) if (st == ShipParked) return true;
+            return false;
+        }
+    }
+
+    // ---- orders
+
+    void ManifestLine(ManifestOrder o)
+    {
+        if (!_e.Catalogue.TryGetValue(o.Item, out var item) || o.Delta == 0) return;
+        int at = Array.IndexOf(_manItem, o.Item);
+        int have = at >= 0 ? _manCount[at] : 0;
+        int delta = Math.Max(o.Delta, -have);
+        if (delta > 0)
+        {
+            // only what the account holds: a line Earth cannot pay for is not taken
+            int n = MsNet;
+            if (n < 0) return;
+            delta = Math.Min(delta, (int)Math.Floor(NetLevelNow(n) / Math.Max(item.Price, 1e-9) + 1e-9));
+            if (delta <= 0) return;
+            TakeFromNet(n, delta * item.Price); _msOut += delta * item.Price;
+        }
+        else if (delta < 0) PayIn(-delta * item.Price); // back into the account
+        if (delta == 0) return;
+        if (at < 0) { _manItem = Grow(_manItem, 1, o.Item); _manCount = Grow(_manCount, 1, 0); at = _manItem.Length - 1; }
+        _manCount[at] += delta;
+        if (_manCount[at] == 0)
+        {
+            _manItem = _manItem.Where((_, k) => k != at).ToArray();
+            _manCount = _manCount.Where((_, k) => k != at).ToArray();
+        }
+    }
+
+    void PayIn(double ms)
+    {
+        if (ms <= 0) return;
+        int n = MsNet;
+        if (n < 0) return;
+        PutInNet(n, ms); _msIn += ms;
+    }
+
+    // ---- the tick's step (apply phase, before the walk: crew who land this tick walk this tick)
+
+    void EarthStep(double t)
+    {
+        var m = M;
+        // launch: the window's ships leave with the manifest, seats only on Earth's yes
+        if (t >= LaunchS(_window)) Launch();
+        // landings: a ship whose time has come lands, or parks while there is no room for its crew; parked ones look again each hour
+        long hour = (long)Math.Floor(t / 3600);
+        bool newHour = hour != _earthHour;
+        _earthHour = hour;
+        for (int s = 0; s < _shState.Length; s++)
+        {
+            if (_shState[s] == ShipDown || t < _shLandS[s]) continue;
+            if (_shState[s] == ShipParked && !newHour) continue;
+            int site = 0;
+            string? why = _shSeats[s] > 0 ? NoRoom(site, _shSeats[s]) : null;
+            bool suppliesOut = _shState[s] == ShipParked && t - _shParkS[s] >= _e.OrbitSuppliesS;
+            if (why != null && !suppliesOut)
+            {
+                if (_shState[s] != ShipParked) { _shState[s] = ShipParked; _shParkS[s] = t; }
+                _shWhy[s] = why;
+                continue;
+            }
+            Land(s, site, t);
+        }
+        if (newHour) CheckGoals(t);
+    }
+
+    void Launch()
+    {
+        var e = _e;
+        int w = _window++;
+        if (LaunchHeldByParked)
+        {
+            _earthNote = $"Window {w} held: a ship waits in orbit, so Earth launched nothing. The manifest waits for window {w + 1}.";
+            return;
+        }
+        int seats = ManifestSeats;
+        bool seatsGo = seats > 0 && _seatFor == seats && _seatOk;
+        int first = _shWindow.Length;
+        for (int j = 0; j < e.Ships.Count; j++) AddShip(w, j);
+        var room = e.Ships.Select(sh => sh.CargoKg).ToArray();
+        var seatRoom = e.Ships.Select(sh => sh.Seats).ToArray();
+        var keepItem = new List<string>(); var keepCount = new List<int>();
+        int heldSeats = 0, flown = 0;
+        for (int i = 0; i < _manItem.Length; i++)
+        {
+            var item = e.Catalogue[_manItem[i]];
+            int left = _manCount[i];
+            if (item.Seat && !seatsGo) { heldSeats += left; keepItem.Add(_manItem[i]); keepCount.Add(left); continue; }
+            for (int j = 0; j < e.Ships.Count && left > 0; j++)
+            {
+                int fit = item.Seat ? Math.Min(left, seatRoom[j]) : item.Kg <= 0 ? left : Math.Min(left, (int)Math.Floor(room[j] / item.Kg + 1e-9));
+                if (fit <= 0) continue;
+                if (item.Seat) { _shSeats[first + j] += fit; seatRoom[j] -= fit; }
+                else { AddCargo(first + j, _manItem[i], fit); room[j] -= fit * item.Kg; }
+                left -= fit; flown += fit;
+            }
+            if (left > 0) { keepItem.Add(_manItem[i]); keepCount.Add(left); }
+        }
+        _manItem = keepItem.ToArray(); _manCount = keepCount.ToArray();
+        // ships with nothing aboard stay home
+        for (int j = 0; j < e.Ships.Count; j++)
+            if (_shSeats[first + j] == 0 && Array.IndexOf(_cgShip, first + j) < 0) _shState[first + j] = ShipDown;
+        _earthNote = $"Window {w} launched {flown} line{(flown == 1 ? "" : "s")}" + (heldSeats > 0 ? $"; {heldSeats} seat{(heldSeats == 1 ? "" : "s")} held: {(_seatFor == seats ? _seatWhy : "no verdict")}" : "") + ".";
+    }
+
+    /// <summary>Why the site has no room for this many more crew, or null: free built bunks, and the O2 made and CO2 taken out by its
+    /// standing converters rated for everyone (an unbuilt kit counts for nothing).</summary>
+    string? NoRoom(int site, int more)
+    {
+        var m = M;
+        int free = Math.Max(0, (int)Math.Round(m.SiteBeds[site]) - _siteAlive[site]);
+        if (free < more) return $"{free} of {more} bunk{(more == 1 ? "" : "s")} free";
+        int crew = _siteAlive[site] + more;
+        int o2Net = m.SiteNet[site, m.ResO2], co2Net = m.SiteNet[site, m.ResCo2];
+        double o2 = 0, co2 = 0;
+        for (int c = 0; c < m.ConvCount; c++)
+        {
+            for (int k = m.COutStart[c]; k < m.COutStart[c] + m.COutCount[c]; k++) if (m.COutNet[k] == o2Net) o2 += m.COutRate[k];
+            for (int k = m.CInStart[c]; k < m.CInStart[c] + m.CInCount[c]; k++) if (m.CInNet[k] == co2Net) co2 += m.CInRate[k];
+        }
+        double day = m.Data.Law("earth_day");
+        double needO2 = crew * m.CrewO2, needCo2 = crew * (m.CrewO2 + m.CrewCo2FromFood);
+        if (o2 < needO2) return $"O2 made {o2 * day:0.0} kg/d, {crew} crew breathe {needO2 * day:0.0}";
+        if (co2 < needCo2) return $"CO2 scrubbed {co2 * day:0.0} kg/d, {crew} crew make {needCo2 * day:0.0}";
+        return null;
+    }
+
+    void Land(int s, int site, double t)
+    {
+        var m = M;
+        // where it stands: the landing zone off the site's pad, one spacing per ship down so far
+        int pad = m.SitePad[site] >= 0 ? m.SitePad[site] : m.SiteHome[site];
+        int down = 0;
+        foreach (byte st in _shState) if (st == ShipDown) down++;
+        double bx = pad >= 0 ? m.BX[pad] : 0, by = pad >= 0 ? m.BY[pad] : 0;
+        _shX[s] = bx + _e.ZoneX + (down % 4) * _e.SpacingM;
+        _shY[s] = by + _e.ZoneY - (down / 4) * _e.SpacingM;
+        _shState[s] = ShipDown; _shDownS[s] = t; _shWhy[s] = "";
+        // the cargo: crates on the pad (its own stores first, the site's after), mass in through the colony's door
+        for (int k = 0; k < _cgShip.Length; k++)
+        {
+            if (_cgShip[k] != s) continue;
+            var item = _e.Catalogue[_cgItem[k]];
+            if (item.Resource == null) continue;
+            double kg = item.Kg * _cgCount[k];
+            int r = Array.IndexOf(m.ResId, item.Resource);
+            if (r < 0) continue;
+            _landedKg += kg;
+            for (int i = 0; i < m.StoreCount && kg > 0; i++)
+            {
+                if (m.SBuilding[i] != pad || m.SRes[i] != r) continue;
+                double put = Math.Min(kg, Math.Max(0, m.SCap[i] - _level[i]));
+                _level[i] += put; kg -= put;
+            }
+            if (kg > 0) PutInNet(m.SiteNet[site, r], kg);
+        }
+        if (_shSeats[s] > 0) AddColonists(_shSeats[s], site, _shX[s], _shY[s], t);
+    }
+
+    /// <summary>New crew off a lander: permanent people from this moment (ARCHITECTURE section 6), born where they step down, outside and
+    /// suited, who walk to their home's airlock. Homes: free built bunks first; a ship forced down on empty supplies crowds the base.</summary>
+    void AddColonists(int k, int site, double x, double y, double t)
+    {
+        var m = M;
+        var crew = m.Data.Crew;
+        int n0 = _alive.Length;
+        _name = Grow(_name, k, ""); _home = Grow(_home, k, site); _slot = Grow(_slot, k, 0); _alive = Grow(_alive, k, true);
+        _nO2 = Grow(_nO2, k, 1.0); _nWater = Grow(_nWater, k, 1.0); _nFood = Grow(_nFood, k, 1.0); _nSleep = Grow(_nSleep, k, 1.0); _nWarm = Grow(_nWarm, k, 1.0);
+        _cPhase = Grow(_cPhase, k, AtPlace); _cAt = Grow(_cAt, k, 0); _cGoal = Grow(_cGoal, k, 0); _cOut = Grow(_cOut, k, true);
+        _cX0 = Grow(_cX0, k, 0.0); _cY0 = Grow(_cY0, k, 0.0); _cT0 = Grow(_cT0, k, 0.0); _cX1 = Grow(_cX1, k, 0.0); _cY1 = Grow(_cY1, k, 0.0); _cT1 = Grow(_cT1, k, 0.0);
+        _cNext = Grow(_cNext, k, t); _cStay = Grow(_cStay, k, t); _cTicket = Grow(_cTicket, k, 0L); _cPick = Grow(_cPick, k, -1);
+        _cJob = Grow(_cJob, k, JobNone); _cFor = Grow(_cFor, k, -1); _cCarry = Grow(_cCarry, k, 0.0); _cTask = Grow(_cTask, k, -1); _cMat = Grow(_cMat, k, -1);
+        for (int i = n0; i < n0 + k; i++)
+        {
+            int home = site;
+            for (int s = 0; s < m.SiteId.Length; s++)
+                if (m.SiteHome[s] >= 0 && _siteAlive[s] < m.SiteBeds[s]) { home = s; break; }
+            int f = i % crew.FirstNames.Length, l = (i / crew.FirstNames.Length + i * 7) % crew.LastNames.Length;
+            _name[i] = $"{crew.FirstNames[f]} {crew.LastNames[l]}";
+            int slot = 0;
+            for (int j = 0; j < i; j++) if (_home[j] == home) slot++;
+            _home[i] = home; _slot[i] = slot; _siteAlive[home]++;
+            int pad = m.SitePad[home] >= 0 ? m.SitePad[home] : m.SiteHome[home];
+            _cAt[i] = pad; _cGoal[i] = m.SiteHome[home];
+            // a few steps apart on the lander's ramp
+            Stand(i, x + ((i - n0) % 3 - 1) * 1.2, y - 3 - (i - n0) / 3 * 1.2, t);
+            _cNext[i] = t + (i - n0) * 2.0; // down the ramp one by one
+        }
+    }
+
+    void CheckGoals(double t)
+    {
+        var m = M;
+        var goals = _e.Goals;
+        int alive = 0;
+        foreach (bool a in _alive) if (a) alive++;
+        double sol = t / m.SolS;
+        for (int g = 0; g < Math.Min(goals.Count, _goalState.Length); g++)
+        {
+            if (_goalState[g] != GoalOpen) continue;
+            var d = goals[g];
+            bool met;
+            if (d.Built != null)
+            {
+                int n = 0;
+                for (int b = 0; b < m.BuildingCount; b++) if (m.BKind[b] == d.Built && m.BState[b] == LayoutEntry.Standing) n++;
+                met = n >= d.Count;
+            }
+            else if (d.Made != null) { int r = Array.IndexOf(m.ResId, d.Made); met = r >= 0 && _made[r] >= d.Kg; }
+            else if (d.AliveAtSol > 0)
+            {
+                if (_dead > 0) { _goalState[g] = GoalMissed; _goalSol[g] = sol; continue; }
+                met = sol >= d.AliveAtSol;
+            }
+            else met = d.CrewAtLeast > 0 && alive >= d.CrewAtLeast;
+            if (!met) continue;
+            _goalState[g] = GoalMet; _goalSol[g] = sol;
+            PayIn(d.Pays); // into the account: the ledger's earned column
+        }
+    }
+
+    // ---- the snapshot's Earth
+
+    EarthSnap EarthSnapshot()
+    {
+        var m = M;
+        var e = _e;
+        double sol = _time / m.SolS;
+        int alive = 0;
+        foreach (bool a in _alive) if (a) alive++;
+        var goals = new List<GoalSnap>(e.Goals.Count);
+        for (int g = 0; g < e.Goals.Count; g++)
+        {
+            var d = e.Goals[g];
+            var st = g < _goalState.Length ? (GoalState)_goalState[g] : GoalState.Open;
+            double when = g < _goalSol.Length ? _goalSol[g] : 0;
+            double have, need; string unit;
+            if (d.Built != null)
+            {
+                int n = 0;
+                for (int b = 0; b < m.BuildingCount; b++) if (m.BKind[b] == d.Built && m.BState[b] == LayoutEntry.Standing) n++;
+                have = n; need = d.Count; unit = "";
+            }
+            else if (d.Made != null) { int r = Array.IndexOf(m.ResId, d.Made); have = r >= 0 ? _made[r] : 0; need = d.Kg; unit = "kg"; }
+            else if (d.AliveAtSol > 0) { have = Math.Min(sol, d.AliveAtSol); need = d.AliveAtSol; unit = "sol"; }
+            else { have = alive; need = d.CrewAtLeast; unit = "crew"; }
+            goals.Add(new GoalSnap(d.Id, d.Label, d.Pays, st, when, have, need, unit));
+        }
+        var ships = new List<ShipSnap>(_shState.Length);
+        double fleetKg = 0; int fleetSeats = 0;
+        for (int s = 0; s < _shState.Length; s++)
+        {
+            var cargo = new List<CargoLineSnap>();
+            for (int k = 0; k < _cgShip.Length; k++)
+            {
+                if (_cgShip[k] != s) continue;
+                var it = e.Catalogue[_cgItem[k]];
+                cargo.Add(new CargoLineSnap(_cgItem[k], it.Label, _cgCount[k], it.Kg * _cgCount[k]));
+            }
+            bool empty = _shState[s] == ShipDown && _shDownS[s] < 0; // a ship that never flew (nothing aboard)
+            if (empty) continue;
+            var state = (ShipState)_shState[s];
+            if (state != ShipState.Down) { fleetKg += cargo.Sum(c => c.Kg); fleetSeats += _shSeats[s]; }
+            double left = state == ShipState.Parked ? Math.Max(0, (e.OrbitSuppliesS - (_time - _shParkS[s])) / m.SolS) : 0;
+            ships.Add(new ShipSnap(s, e.Ships[_shWave[s]].Label, _shWindow[s], _shWave[s], state, _shLandS[s] / m.SolS,
+                _shParkS[s] >= 0 ? _shParkS[s] / m.SolS : -1, left, _shSeats[s], cargo, _shX[s], _shY[s], _shWhy[s]));
+        }
+        var manifest = new List<ManifestLineSnap>(_manItem.Length);
+        double manKg = 0;
+        for (int i = 0; i < _manItem.Length; i++)
+        {
+            var it = e.Catalogue[_manItem[i]];
+            manifest.Add(new ManifestLineSnap(_manItem[i], it.Label, _manCount[i], it.Price, it.Seat, it.Kg));
+            manKg += it.Kg * _manCount[i];
+        }
+        var cat = e.CatalogueOrder.Select(id => { var it = e.Catalogue[id]; return new CatalogueSnap(id, it.Label, it.Price, it.Seat, it.Kg); }).ToList();
+        return new EarthSnap
+        {
+            Unit = m.Data.Resources[e.MsResource].Unit, MsHeld = MsNow(), Goals = goals, Ships = ships, Manifest = manifest, Catalogue = cat,
+            NextWindow = _window, LaunchSol = LaunchS(_window) / m.SolS, LaunchHeld = LaunchHeldByParked, Note = _earthNote,
+            ManifestSeats = ManifestSeats, SeatFor = _seatFor, SeatOk = _seatOk, SeatWhy = _seatWhy,
+            ManifestKg = manKg, FleetCargoKg = fleetKg, FleetSeats = fleetSeats,
+        };
+    }
+}
