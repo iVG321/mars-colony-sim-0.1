@@ -9,6 +9,8 @@ namespace MarsColony.Host;
 /// A colony running on its own thread, for the View. The sim thread takes the queued orders, steps whole ticks at the
 /// chosen speed, and publishes a fresh snapshot after each batch; the forecast runs on a pool thread on a copy. The
 /// View never waits on the sim: it reads the newest snapshot and places colonists between ticks from their legs.
+/// Saves are taken between ticks on the sim thread (a copy of the colony) and written on a pool thread; with an autosave
+/// path it saves there once per sol, at midnight.
 /// </summary>
 public sealed class LiveColony : IDisposable
 {
@@ -21,7 +23,12 @@ public sealed class LiveColony : IDisposable
     volatile ForecastSnapshot? _forecast;
     volatile bool _forecastBusy;
     double _speed;
-    double[] _nextScript;
+    readonly ConcurrentQueue<(string Path, TaskCompletionSource<SaveCost> Done)> _saves = new();
+    readonly object _writeLock = new();
+    readonly string? _autosavePath;
+    long _autosaveSol;
+    volatile bool _autosaveBusy;
+    int _writesPending;
 
     sealed record Published(ColonySnapshot Snap, long Stamp, double Speed);
 
@@ -29,24 +36,40 @@ public sealed class LiveColony : IDisposable
     public double TicksPerSecondAt1x { get; }
     public ColonyHost Host => _host;
 
-    public LiveColony(ColonyHost host, double ticksPerSecondAt1x, double horizonSols, double forecastEveryHours = 1)
+    public LiveColony(ColonyHost host, double ticksPerSecondAt1x, double horizonSols, double forecastEveryHours = 1, string? autosavePath = null)
     {
         _host = host;
         TicksPerSecondAt1x = ticksPerSecondAt1x;
         _horizonSols = horizonSols;
         _forecastEveryS = forecastEveryHours * 3600;
-        _nextScript = host.Scenario.Script.Select(s => s.EverySols).ToArray();
+        _autosavePath = autosavePath;
+        _autosaveSol = SolNow;
         _latest = new Published(host.Snapshot(), Stopwatch.GetTimestamp(), 0);
         _thread = new Thread(Loop) { IsBackground = true, Name = "sim" };
     }
 
-    /// <summary>Runs ahead before the thread starts (the --skip-to switch). Scenario script lines fire as they would live.</summary>
+    /// <summary>Runs ahead before the thread starts (the --skip-to switch). Standing orders (the scenario's script) fire as they would live.</summary>
     public void SkipTo(double sol)
     {
         long ticks = (long)Math.Ceiling(sol * _host.SolS / _host.TickS) - _host.Tick;
-        for (long t = 0; t < ticks; t++) { Script(); _host.Step(); }
+        _host.Step((int)Math.Max(0, ticks));
+        _autosaveSol = SolNow;
         _latest = new Published(_host.Snapshot(), Stopwatch.GetTimestamp(), 0);
     }
+
+    long SolNow => (long)Math.Floor(_host.TimeS / _host.SolS);
+
+    /// <summary>Saves the colony to a file between two ticks. The task ends when the file is written (or fails with the reason).</summary>
+    public Task<SaveCost> Save(string path)
+    {
+        var done = new TaskCompletionSource<SaveCost>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _saves.Enqueue((path, done));
+        if (!_thread.IsAlive) TakeSaves(); // not started yet (or stopped): save on this thread
+        return done.Task;
+    }
+
+    /// <summary>The last autosave: when (sol), what it cost, or why it failed.</summary>
+    public (double Sol, SaveCost Cost, string? Error)? LastAutosave { get; private set; }
 
     public void Start() => _thread.Start();
 
@@ -92,13 +115,13 @@ public sealed class LiveColony : IDisposable
             double speed = Speed;
             bool changed = false;
             while (_orders.TryDequeue(out var o)) { _host.Order(o); changed = true; forecastWanted = true; }
+            TakeSaves();
 
             owed = speed > 0 ? Math.Min(owed + realS * speed * TicksPerSecondAt1x, speed * TicksPerSecondAt1x * 0.25 + 1) : 0;
             int steps = 0;
             long b0 = Stopwatch.GetTimestamp();
             while (owed >= 1 && _running)
             {
-                Script();
                 long t0 = Stopwatch.GetTimestamp();
                 _host.Step();
                 double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
@@ -106,6 +129,7 @@ public sealed class LiveColony : IDisposable
                 owed -= 1; steps++;
                 if ((Stopwatch.GetTimestamp() - b0) * 1000.0 / Stopwatch.Frequency > 40) { owed = 0; break; } // never fall behind into a spiral
             }
+            if (steps > 0 && _autosavePath != null && SolNow > _autosaveSol && !_autosaveBusy) Autosave();
             if (steps > 0 || changed)
             {
                 long s0 = Stopwatch.GetTimestamp();
@@ -137,21 +161,45 @@ public sealed class LiveColony : IDisposable
         }
     }
 
-    void Script()
+    void TakeSaves()
     {
-        double sol = _host.TimeS / _host.SolS;
-        for (int k = 0; k < _nextScript.Length; k++)
+        while (_saves.TryDequeue(out var req))
         {
-            var line = _host.Scenario.Script[k];
-            if (line.EverySols <= 0 || sol < _nextScript[k]) continue;
-            _nextScript[k] += line.EverySols;
-            if (line.Order == "eva") _host.Order(new EvaOrder(line.Target));
+            Func<string, SaveCost> job;
+            try { job = _host.PrepareSave(); }
+            catch (Exception e) { req.Done.SetException(e); continue; }
+            var (path, done) = req;
+            Interlocked.Increment(ref _writesPending);
+            Task.Run(() =>
+            {
+                try { lock (_writeLock) done.SetResult(job(path)); }
+                catch (Exception e) { done.SetException(e); }
+                finally { Interlocked.Decrement(ref _writesPending); }
+            });
         }
+    }
+
+    /// <summary>Once per sol: the copy is taken here between ticks, the file is written on a pool thread.</summary>
+    void Autosave()
+    {
+        _autosaveSol = SolNow;
+        _autosaveBusy = true;
+        double sol = _host.TimeS / _host.SolS;
+        var job = _host.PrepareSave();
+        string path = _autosavePath!;
+        Interlocked.Increment(ref _writesPending);
+        Task.Run(() =>
+        {
+            try { lock (_writeLock) LastAutosave = (sol, job(path), null); }
+            catch (Exception e) { LastAutosave = (sol, default, e.Message); }
+            finally { _autosaveBusy = false; Interlocked.Decrement(ref _writesPending); }
+        });
     }
 
     public void Dispose()
     {
         _running = false;
         if (_thread.IsAlive) _thread.Join(500);
+        SpinWait.SpinUntil(() => Volatile.Read(ref _writesPending) == 0, 10000); // a save being written finishes first
     }
 }

@@ -32,6 +32,9 @@ public sealed partial class Hud : CanvasLayer
 
     public void Setup(GameData data) => _data = data;
 
+    /// <summary>The Needs you rows of the last refresh (auto-slow reads them).</summary>
+    public IReadOnlyList<Need> Needs { get; private set; } = Array.Empty<Need>();
+
     public override void _Ready()
     {
         var root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = MetalPaint.ConsoleTheme(14) };
@@ -129,7 +132,7 @@ public sealed partial class Hud : CanvasLayer
     /// <summary>Everything from one snapshot and the newest forecast: the strip, HALE-9, the body, the keys, the minimap and the More card.</summary>
     public void Refresh(ColonySnapshot s, ForecastSnapshot? f, Selection sel, string? overlay, bool roofsOff, Vector2[] cameraGround, double timeNowS)
     {
-        var needs = Deck.Needs(s, f, _data);
+        var needs = Needs = Deck.Needs(s, f, _data);
         var alarms = new Dictionary<string, Tone>(StringComparer.Ordinal);
         Tone loudest = Tone.Calm;
         foreach (var n in needs)

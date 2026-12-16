@@ -14,10 +14,15 @@ public readonly record struct Probe(double MinO2Kpa, double MaxCo2Kpa, double Mi
 /// Owns the colony's state as plain arrays (one owner per field) and runs the tick:
 /// inputs -> solve -> apply -> observe (ARCHITECTURE.md section 3). Nothing runs outside a phase.
 /// </summary>
+/// <remarks>
+/// Saves are generic (Save.cs): every instance field here and in the other parts of this class is written by name,
+/// unless it is marked [NotSaved] (numbers from data, rebuilt from the model on load, and per-tick scratch).
+/// A new state field needs nothing more; a field of a type the save cannot write fails the first save, loudly.
+/// </remarks>
 public sealed partial class Colony
 {
-    internal readonly Model M;
-    public ColonyPlan Plan { get; }
+    [NotSaved] internal readonly Model M;
+    [field: NotSaved] public ColonyPlan Plan { get; private set; }
 
     // ---- state (copied by Clone)
     long _tick;
@@ -40,26 +45,32 @@ public sealed partial class Colony
     double _mass0, _massRounding, _eGen, _eUsed, _eLoss, _eCurtailed, _stored0, _energyRounding;
     double[] _vented;
 
-    // ---- scratch (rebuilt each tick, not state)
+    // ---- the last tick's question and answer: rebuilt each tick, saved so a loaded game shows the same picture as before the save
     readonly Problem _p = new();
     readonly Result _r = new();
-    readonly BandSolver _solver = new();
-    readonly List<Order> _orders = new();
-    int _bumpVersion = -1;
-    readonly int[] _dBand;
-    readonly bool[] _bOff;          // per building: switched off in the plan
     readonly double[] _genWBy;      // per generator: W last tick
     readonly double[] _levelBefore; // per store: level before the last apply
-    readonly double[] _netLevel, _fillRate, _drainRate;
-    readonly double[] _dustStep;
-    readonly double[] _siteDO2, _siteDWater, _siteDFood, _siteDSleep;
     double _solarW, _genW, _loadW;
+
+    // ---- scratch (rebuilt each tick, not state)
+    [NotSaved] readonly BandSolver _solver = new();
+    [NotSaved] readonly List<Order> _orders = new();
+    [NotSaved] int _bumpVersion = -1;
+    [NotSaved] readonly int[] _dBand;
+    [NotSaved] readonly bool[] _bOff;          // per building: switched off in the plan
+    [NotSaved] readonly double[] _netLevel, _fillRate, _drainRate;
+    [NotSaved] readonly double[] _siteDO2, _siteDWater, _siteDFood, _siteDSleep;
     int _spillVent => Array.IndexOf(M.VentLabels, "spill");
-    // crew numbers
-    readonly double _hypoxiaPa, _o2EmptyS, _waterEmptyS, _foodEmptyS, _sleepDrainS, _sleepFillS, _sleepFrom, _sleepTo;
+    // ---- numbers from data (rebuilt on load, so a save picks up edited data)
+    [NotSaved] readonly double[] _dustStep;
+    [NotSaved] readonly double _hypoxiaPa, _o2EmptyS, _waterEmptyS, _foodEmptyS, _sleepDrainS, _sleepFillS, _sleepFrom, _sleepTo;
 
     public static Colony Create(GameData data, ScenarioDef scenario, int crewTarget = 0)
-        => new(new Model(data, scenario, crewTarget));
+    {
+        var c = new Colony(new Model(data, scenario, crewTarget));
+        foreach (var line in scenario.Script) c.Plan.Schedule(line);
+        return c;
+    }
 
     Colony(Model m)
     {
@@ -142,7 +153,10 @@ public sealed partial class Colony
         _dustStep = o._dustStep;
         int S = M.SiteId.Length;
         _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S]; _siteDSleep = new double[S];
-        _p.Size(M.NetCount, M.DemandCount, M.ConvCount, M.Bands);
+        // the last tick's question and answer, so a copy shows (and saves) the same picture
+        CopyPlain(o._p, _p); CopyPlain(o._r, _r);
+        Array.Copy(o._genWBy, _genWBy, _genWBy.Length); Array.Copy(o._levelBefore, _levelBefore, _levelBefore.Length);
+        _solarW = o._solarW; _genW = o._genW; _loadW = o._loadW;
     }
 
     /// <summary>A full copy of the state sharing the immutable model: what the forecast runs ahead on.</summary>
@@ -174,7 +188,7 @@ public sealed partial class Colony
         double dt = m.Dt;
 
         _orders.Clear();
-        Plan.TakePending(_orders);
+        Plan.TakePending(_orders, _time / m.SolS);
         foreach (var o in _orders)
             if (o is EvaOrder eva)
                 for (int a = 0; a < m.ABuilding.Length; a++)

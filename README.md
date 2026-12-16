@@ -22,7 +22,15 @@ dotnet build MarsColony.sln
 ## Play
 
 Double-click `play.bat` (it builds the view, imports on the first run, and starts Godot 4.7.2 Mono from its WinGet folder).
-`play-tight.bat` is the tight-power start (3 panels, a 3 kWe Kilopower, three stand-in loads), and `play-1000.bat` is 1000 colonists on copied sites, to check the tick budget.
+It opens on the main menu: **New game** (Normal start or Tight power start), **Continue** (the newest save), **Load**, **Settings**, **Quit**.
+`play-tight.bat` starts the tight-power start straight away (3 panels, a 3 kWe Kilopower, three stand-in loads), and `play-1000.bat` is 1000
+colonists on copied sites, to check the tick budget.
+
+- **Esc** in a game (with nothing selected) is the pause menu: Resume, Save, Load, Settings, Quit to menu.
+- **Saves**: three slots and an autosave once a sol, in the game's user folder (`%APPDATA%\Godot\app_userdata\Mars Colony Sim 0.1\saves`).
+  A loaded game starts paused. A save from another save format, or made with other building data, is listed with the reason and cannot be loaded.
+- **Settings** (kept in `settings.cfg` beside the saves): display (window, maximized, fullscreen), window size, UI scale, auto-slow on warnings
+  (a new warning or critical row in Needs you drops 6x and 10x to 1x; on by default), volume (a placeholder: no sounds yet).
 
 The screen is the mission control console from the old game: a top strip of real amounts with their forecast clocks, and a metal
 console along the bottom (minimap, HALE-9's line, the selection card or the Colony / Needs you / Goals tabs, the hotkey grid).
@@ -35,7 +43,10 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
 - Overlays: P power (what each building makes or draws), O air (each room's O2 and CO2). B Build is a disabled slot for now. F1 lists every key.
 - F3 shows the measured costs (on by default with `--crew`): the sim thread's ms/tick, the view's fps and the console's refresh.
 
-Switches go after the .bat, or after `--` on a Godot command line: `--tight`, `--crew N`, `--skip-to SOL`, `--speed 0-4`,
+Switches go after the .bat, or after `--` on a Godot command line. Any of `--play`, `--tight`, `--crew N`, `--skip-to SOL` or `--load SLOT`
+(autosave, slot1-3) skips the menu, and so does `--shot` alone. `--screen start|new|load|settings|pause|pause-save|pause-load|pause-settings`
+opens a menu screen (for shots), `--saves DIR` uses another save folder and settings file (test runs leave the real ones alone),
+`--ui-scale X`, `--press "New game;Normal start;wait:60;esc;Save;Slot 1"` clicks menu buttons by their first words (a click script). In a game: `--speed 0-4`,
 `--order bump:ID:+1,off:ID` (+1 = one band up, as Band up), `--select ID|crew:N`, `--cam base|wide|top|colony|block`, `--roofs on|off`, `--overlay power|air`, `--tab colony|needs|goals`, `--more`, `--perf on|off`, `--shot FILE` (saves a screenshot after `--frames N` frames, then quits).
 
 ## Run headless
@@ -47,6 +58,15 @@ dotnet run -c Release --project src/Runner -- --crew 1000 --sols 2 --every 1 --h
 ```
 
 The run exits non-zero on a death; a broken ledger or a negative stock throws.
+
+```
+dotnet run -c Release --project src/Runner -- --check-saves 20 --sols 100   # save at sol 20, load, run both to 100: equal state, ledgers, bad files refused
+dotnet run -c Release --project src/Runner -- --save-bench --crew 1000       # save file size, ms on the sim thread, write and load ms
+```
+
+Saves are generic (ARCHITECTURE.md section 5, `src/Sim/Save.cs`): every field of the colony is written by name unless it is `[NotSaved]`
+(numbers from data, per-tick scratch), with the Plan (bumps, switches, waiting and standing orders) beside it. A new state field needs no
+save code. Change `Colony.SaveFormat` when the layout or the meaning of a saved field changes.
 
 ## Roadmap
 

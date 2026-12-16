@@ -7,6 +7,8 @@ public sealed partial class CameraRig : Node3D
     public Vector3 Focus = Vector3.Zero;
     public float Yaw = Mathf.DegToRad(-30f), Pitch = Mathf.DegToRad(38f), Distance = 55f;
     public float MinDistance = 6f, MaxDistance = 2500f;
+    /// <summary>Under a menu: keys and the mouse do nothing.</summary>
+    public bool Frozen;
 
     public override void _Ready()
     {
@@ -24,6 +26,7 @@ public sealed partial class CameraRig : Node3D
     public override void _Process(double delta)
     {
         float dt = (float)delta;
+        if (Frozen) { Place(); return; }
         var move = Vector2.Zero;
         if (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up)) move.Y -= 1;
         if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down)) move.Y += 1;
@@ -44,6 +47,7 @@ public sealed partial class CameraRig : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if (Frozen) return;
         if (e is InputEventMouseButton mb && mb.Pressed)
         {
             if (mb.ButtonIndex == MouseButton.WheelUp) Distance = Mathf.Max(MinDistance, Distance * 0.88f);

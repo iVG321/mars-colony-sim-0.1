@@ -1,9 +1,9 @@
+using System.Reflection;
 using MarsColony.Data;
 
 namespace MarsColony.Plan;
 
 public abstract record Order;
-/// <summary>Move one building up (-1) or down (+1) a band. The bump moves the whole building.</summary>
 /// <summary>Move a building's bumpable parts by Delta bands in the band order: -1 is one band up (higher priority),
 /// +1 one band down. Life support never moves.</summary>
 public sealed record BumpOrder(string BuildingId, int Delta) : Order;
@@ -12,13 +12,25 @@ public sealed record SwitchOrder(string BuildingId, bool On) : Order;
 /// <summary>A suited trip out and back through an airlock: two lock cycles.</summary>
 public sealed record EvaOrder(string AirlockId) : Order;
 
-/// <summary>The player's intent: standing bumps and orders not yet taken by the sim. Nothing else lives here.</summary>
+/// <summary>
+/// The player's intent: standing bumps and switches, orders not yet taken by the sim, and standing orders on a timer
+/// (the scenario's script: an EVA every few sols). Nothing else lives here.
+/// </summary>
 public sealed class ColonyPlan
 {
     readonly Dictionary<string, int> _bump = new(StringComparer.Ordinal);
     readonly HashSet<string> _off = new(StringComparer.Ordinal);
     readonly List<Order> _pending = new();
+    readonly List<Standing> _standing = new();
     readonly int _maxBump;
+
+    /// <summary>An order given every EverySols, next at NextSol.</summary>
+    sealed class Standing(string order, string target, double everySols, double nextSol)
+    {
+        public readonly string Order = order, Target = target;
+        public readonly double EverySols = everySols;
+        public double NextSol = nextSol;
+    }
 
     public ColonyPlan(Spine spine) { _maxBump = spine.BumpBands; }
     ColonyPlan(int maxBump) { _maxBump = maxBump; }
@@ -43,16 +55,28 @@ public sealed class ColonyPlan
         _pending.Add(order);
     }
 
+    /// <summary>A standing order: "eva" through Target every EverySols, the first at sol EverySols.</summary>
+    public void Schedule(ScriptLine line)
+    {
+        if (line.EverySols > 0) _standing.Add(new Standing(line.Order, line.Target, line.EverySols, line.EverySols));
+    }
+
     public int BumpOf(string buildingId) => _bump.TryGetValue(buildingId, out var v) ? v : 0;
 
     public bool IsOff(string buildingId) => _off.Contains(buildingId);
 
-    /// <summary>The sim's inputs phase takes the waiting orders, oldest first.</summary>
-    public int TakePending(List<Order> into)
+    /// <summary>The sim's inputs phase takes the waiting orders, oldest first, then the standing orders that are due at this sol.</summary>
+    public int TakePending(List<Order> into, double sol)
     {
         into.AddRange(_pending);
         int n = _pending.Count;
         _pending.Clear();
+        foreach (var s in _standing)
+        {
+            if (sol < s.NextSol) continue;
+            s.NextSol += s.EverySols;
+            if (s.Order == "eva") { into.Add(new EvaOrder(s.Target)); n++; }
+        }
         return n;
     }
 
@@ -62,6 +86,70 @@ public sealed class ColonyPlan
         foreach (var kv in _bump) c._bump[kv.Key] = kv.Value;
         c._off.UnionWith(_off);
         c._pending.AddRange(_pending);
+        foreach (var s in _standing) c._standing.Add(new Standing(s.Order, s.Target, s.EverySols, s.NextSol));
         return c;
+    }
+
+    // ---- saves: the plan writes itself whole; orders by their record type and constructor values, so a new order type needs no save code
+
+    public void Write(BinaryWriter w)
+    {
+        w.Write(Version);
+        w.Write(_bump.Count);
+        foreach (var kv in _bump.OrderBy(k => k.Key, StringComparer.Ordinal)) { w.Write(kv.Key); w.Write(kv.Value); }
+        w.Write(_off.Count);
+        foreach (var id in _off.Order(StringComparer.Ordinal)) w.Write(id);
+        w.Write(_pending.Count);
+        foreach (var o in _pending) WriteOrder(w, o);
+        w.Write(_standing.Count);
+        foreach (var s in _standing) { w.Write(s.Order); w.Write(s.Target); w.Write(s.EverySols); w.Write(s.NextSol); }
+    }
+
+    public static ColonyPlan Read(BinaryReader r, Spine spine)
+    {
+        var p = new ColonyPlan(spine) { Version = r.ReadInt32() };
+        for (int i = r.ReadInt32(); i > 0; i--) p._bump[r.ReadString()] = r.ReadInt32();
+        for (int i = r.ReadInt32(); i > 0; i--) p._off.Add(r.ReadString());
+        for (int i = r.ReadInt32(); i > 0; i--) p._pending.Add(ReadOrder(r));
+        for (int i = r.ReadInt32(); i > 0; i--) p._standing.Add(new Standing(r.ReadString(), r.ReadString(), r.ReadDouble(), r.ReadDouble()));
+        return p;
+    }
+
+    static void WriteOrder(BinaryWriter w, Order o)
+    {
+        var t = o.GetType();
+        w.Write(t.Name);
+        var ps = t.GetConstructors()[0].GetParameters();
+        w.Write(ps.Length);
+        foreach (var p in ps)
+        {
+            object? v = t.GetProperty(p.Name!)!.GetValue(o);
+            switch (v)
+            {
+                case string s: w.Write((byte)0); w.Write(s); break;
+                case int i: w.Write((byte)1); w.Write(i); break;
+                case bool b: w.Write((byte)2); w.Write(b); break;
+                case double d: w.Write((byte)3); w.Write(d); break;
+                default: throw new InvalidOperationException($"{t.Name}.{p.Name} is a {p.ParameterType.Name}: an order may hold strings, ints, bools and doubles only");
+            }
+        }
+    }
+
+    static Order ReadOrder(BinaryReader r)
+    {
+        string name = r.ReadString();
+        var t = typeof(Order).Assembly.GetTypes().FirstOrDefault(x => x.Name == name && typeof(Order).IsAssignableFrom(x))
+            ?? throw new InvalidDataException($"the save holds an order this game does not know ({name})");
+        var args = new object[r.ReadInt32()];
+        for (int i = 0; i < args.Length; i++)
+            args[i] = r.ReadByte() switch
+            {
+                0 => r.ReadString(),
+                1 => r.ReadInt32(),
+                2 => r.ReadBoolean(),
+                3 => r.ReadDouble(),
+                var k => throw new InvalidDataException($"bad value kind {k} in a saved {name}"),
+            };
+        return (Order)Activator.CreateInstance(t, BindingFlags.Public | BindingFlags.Instance, null, args, null)!;
     }
 }

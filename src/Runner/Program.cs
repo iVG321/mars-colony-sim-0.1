@@ -16,6 +16,7 @@ public static class Program
         string dataDir = Loader.FindDataDir(AppContext.BaseDirectory);
         string scenario = Path.Combine(dataDir, "scenarios", "start_4crew.json");
         double sols = 100; int crew = 0; int benchTicks = 0; int printEvery = 10; double horizon = 30; double reportHour = 3;
+        double? checkSavesAt = null; bool saveBench = false;
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -27,9 +28,13 @@ public static class Program
                 case "--every": printEvery = int.Parse(args[++i], Inv); break;
                 case "--horizon": horizon = double.Parse(args[++i], Inv); break;
                 case "--hour": reportHour = double.Parse(args[++i], Inv); break;
+                case "--check-saves": checkSavesAt = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? double.Parse(args[++i], Inv) : 20; break;
+                case "--save-bench": saveBench = true; break;
                 default: Console.Error.WriteLine($"unknown argument {args[i]}"); return 2;
             }
         }
+        if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols);
+        if (saveBench) return SaveChecks.Bench(dataDir, scenario, crew);
         return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour);
     }
 
@@ -62,7 +67,6 @@ public static class Program
     {
         var host = ColonyHost.Load(dataDir, scenario, crew);
         long total = (long)Math.Ceiling(sols * host.SolS / host.TickS);
-        var nextScript = host.Scenario.Script.Select(s => s.EverySols).ToArray();
         Console.WriteLine($"{host.Scenario.Name}: {host.CrewCount} colonists, {host.BuildingCount} buildings, {sols} sols, tick {host.TickS} s");
         int nextReportSol = 0;
         double lastHour = host.Snapshot().LocalHour;
@@ -70,15 +74,7 @@ public static class Program
         double forecastMs = 0;
         for (long t = 0; t < total; t++)
         {
-            double sol = host.TimeS / host.SolS;
-            for (int k = 0; k < nextScript.Length; k++)
-            {
-                var line = host.Scenario.Script[k];
-                if (line.EverySols <= 0 || sol < nextScript[k]) continue;
-                nextScript[k] += line.EverySols;
-                if (line.Order == "eva") host.Order(new EvaOrder(line.Target));
-            }
-            host.Step();
+            host.Step(); // the scenario's script is a standing order in the plan
             var snapHour = host.Snapshot().LocalHour;
             bool crossed = lastHour < reportHour && snapHour >= reportHour || lastHour > snapHour && snapHour >= reportHour;
             lastHour = snapHour;

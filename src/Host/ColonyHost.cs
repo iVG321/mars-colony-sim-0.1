@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using MarsColony.Data;
 using MarsColony.Forecast;
 using MarsColony.Plan;
@@ -6,22 +7,30 @@ using MarsColony.Snapshot;
 
 namespace MarsColony.Host;
 
-/// <summary>The one door to a running colony. Takes orders, steps time, hands out snapshots. Exposes no sim types.</summary>
+/// <summary>What one save cost: bytes on disk, ms to copy the colony (on the caller's thread) and ms to write it (any thread).</summary>
+public readonly record struct SaveCost(long Bytes, double CopyMs, double WriteMs);
+
+/// <summary>The one door to a running colony. Takes orders, steps time, hands out snapshots, saves and loads. Exposes no sim types.</summary>
 public sealed class ColonyHost
 {
     readonly Colony _colony;
+    readonly string _scenarioFile;   // the file name in data/scenarios, written into saves
+    readonly int _crewTarget;
 
     public GameData Data { get; }
     public ScenarioDef Scenario { get; }
 
-    ColonyHost(GameData data, ScenarioDef scenario, Colony colony) { Data = data; Scenario = scenario; _colony = colony; }
+    ColonyHost(GameData data, ScenarioDef scenario, Colony colony, string scenarioFile, int crewTarget)
+    {
+        Data = data; Scenario = scenario; _colony = colony; _scenarioFile = scenarioFile; _crewTarget = crewTarget;
+    }
 
     /// <summary>Loads data/ and a scenario. crew > 0 copies the scenario's sites until that many colonists have homes.</summary>
     public static ColonyHost Load(string dataDir, string scenarioPath, int crew = 0)
     {
         var data = Loader.Load(dataDir);
         var scen = Loader.LoadScenario(scenarioPath);
-        return new ColonyHost(data, scen, Colony.Create(data, scen, crew));
+        return new ColonyHost(data, scen, Colony.Create(data, scen, crew), Path.GetFileName(scenarioPath), crew);
     }
 
     public void Order(Order order) => _colony.Plan.Give(order);
@@ -42,4 +51,88 @@ public sealed class ColonyHost
     public double SolS => _colony.SolS;
     public int CrewCount => _colony.CrewCount;
     public int BuildingCount => _colony.BuildingCount;
+
+    // ---- saves (generic: the Sim writes its own arrays, see src/Sim/Save.cs)
+
+    /// <summary>Saves now, on this thread.</summary>
+    public SaveCost Save(string path) => PrepareSave()(path);
+
+    /// <summary>Copies the colony now (cheap: the forecast does the same every hour); the job writes the copy to a file on any
+    /// thread, so a save never stalls the sim. The file is written beside its place and moved in whole: a crash mid-write
+    /// leaves the old save.</summary>
+    public Func<string, SaveCost> PrepareSave()
+    {
+        long t0 = Stopwatch.GetTimestamp();
+        var copy = _colony.Clone();
+        double copyMs = Ms(t0);
+        string scenarioFile = _scenarioFile, scenarioName = Scenario.Name;
+        int crewTarget = _crewTarget;
+        return path =>
+        {
+            long w0 = Stopwatch.GetTimestamp();
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            string temp = path + ".tmp";
+            try
+            {
+                using (var fs = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16))
+                {
+                    copy.Save(fs, scenarioFile, scenarioName, crewTarget);
+                    fs.Flush(flushToDisk: true);
+                }
+                File.Move(temp, path, overwrite: true);
+            }
+            catch
+            {
+                if (File.Exists(temp)) File.Delete(temp);
+                throw;
+            }
+            return new SaveCost(new FileInfo(path).Length, copyMs, Ms(w0));
+        };
+    }
+
+    /// <summary>What a save file holds, or why it cannot be loaded. Never throws.</summary>
+    public static SaveInfo ReadInfo(string path)
+    {
+        try
+        {
+            using var fs = File.OpenRead(path);
+            return Colony.ReadInfo(fs);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return new SaveInfo { Format = 0, Problem = "The file cannot be read: " + e.Message };
+        }
+    }
+
+    /// <summary>Loads a save: data/ and the save's scenario rebuild the colony's shape, the file fills in its state.
+    /// Throws InvalidDataException with words for the player when the save does not fit.</summary>
+    public static ColonyHost LoadSave(string dataDir, string savePath)
+    {
+        var info = ReadInfo(savePath);
+        if (info.Problem != null) throw new InvalidDataException(info.Problem);
+        string scenarioPath = Path.Combine(dataDir, "scenarios", info.Scenario);
+        if (!File.Exists(scenarioPath)) throw new InvalidDataException($"Made with a scenario this game does not have ({info.Scenario}).");
+        var data = Loader.Load(dataDir);
+        var scen = Loader.LoadScenario(scenarioPath);
+        try
+        {
+            using var fs = File.OpenRead(savePath);
+            return new ColonyHost(data, scen, Colony.Load(data, scen, fs), info.Scenario, info.CrewTarget);
+        }
+        catch (SaveException e) { throw new InvalidDataException(e.Message); }
+    }
+
+    /// <summary>Writes the colony to memory and reads it back into a new host: a save and a load without a file.</summary>
+    public ColonyHost SaveAndReload()
+    {
+        using var ms = new MemoryStream();
+        _colony.Save(ms, _scenarioFile, Scenario.Name, _crewTarget);
+        ms.Position = 0;
+        return new ColonyHost(Data, Scenario, Colony.Load(Data, Scenario, ms), _scenarioFile, _crewTarget);
+    }
+
+    /// <summary>The whole saved state as bytes (no time stamp): equal bytes, equal colonies.</summary>
+    public byte[] StateBytes() => _colony.StateBytes();
+
+    static double Ms(long t0) => (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
 }
