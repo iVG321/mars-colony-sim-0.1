@@ -39,7 +39,7 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
 - Speed: the keycaps top left, or Space (pause) and 1-4 (1x, 3x, 6x, 10x). 1x is one 60 s tick per real second.
 - Camera: WASD pan, Q/E turn, wheel zoom, right-drag tilt, middle-drag pan, Tab next preset; click or drag the minimap to look there. Roofs come off when you zoom in close; R pins them on or off.
 - Click a building or a colonist: the console shows its why line, what it takes in and gives out, its band and parts. Levers: PgUp / PgDn band up / down (one band, Plan order), X switch off / on, M the full why card. Esc clears it.
-- Nothing selected: C Colony (power, air, stores, crew), N Needs you (most urgent first; a click goes to the building; each row lights its number in the strip), G Goals (an empty slot until goals exist).
+- Nothing selected: C Colony (power, air, stores, crew), N Needs you (most urgent first; a click goes to the building; each row lights its number in the strip), G Goals (what Earth pays for, each goal's progress, the Mission Support account), L Earth (the next launch's manifest and the fleet).
 - Overlays: P power (what each building makes or draws), O air (each room's temperature, O2 and CO2). F1 lists every key.
 - **Heat and wear**: every pressurised room has its own temperature (walls lose heat to the day-night outside air; machines, crew and the
   heater bring it in; a radiator sheds it). Heat to the life support floor (12 °C) is life support, to 20 °C is homes: on a short night the
@@ -54,13 +54,25 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
   water). The metal shop takes its Earth core plus workshop parts and bricks. Each plant needs a colonist at its seat; its why line says what it
   waits on ("off: slag heap full", "waiting: crew", "waiting: steel (steel rack empty)"). The strip's INDUSTRY cell shows the steel being
   made; the spares cell says when spares run out at this rate, or "never out" while the chain keeps up.
+- **Earth** (`data/earth.json`): Earth is the clock. Goals (build a smelter, make 25 kg of steel, everyone alive at sol 100...) pay
+  Mission Support (MS) once each, into an account on the cargo pad: a store like any other, with its own ledger. A launch window sends a
+  split fleet: the founding one lands at sols 52, 120, 250 and 400 with crew, spares, food, water and kits; the next window launches about
+  780 sols later. Before each launch, spend MS in the Earth tab (L): click a catalogue line to add it, right click to take it off (the MS
+  comes back). Cargo lands as crates on the cargo pad; kits are hauled like the start crates. Seats are new colonists: they step down the
+  lander's stair and walk in. Seats and landings take one check: free built bunks, then a copy of the colony with them landed that
+  runs ahead (150 sols for seats, 30 for a landing) without running out of food, water or air and with nobody dying; otherwise the line
+  says why ("seat held: food runs out sol 110 with 14 crew"). Cargo always lands on schedule. Crew with no room wait in orbit on the ship's
+  supplies (60 sols, shown in Needs you and on its card); while they wait Earth launches nothing. When the supplies run out they land
+  anyway, crowded: the forecast shows that ahead as a critical row ("First ship lands crowded sol 112, CO2 over the danger line sol 121").
+  Bad air is a slope: past the hypoxia line or the CO2 danger line the crew's O2 need drains, faster the further past. Crew quarters
+  (4 bunks, with their own scrubber and O2 generator) are the room the colony builds for them.
 - F3 shows the measured costs (on by default with `--crew`): the sim thread's ms/tick, the view's fps and the console's refresh.
 
 Switches go after the .bat, or after `--` on a Godot command line. Any of `--play`, `--tight`, `--crew N`, `--skip-to SOL` or `--load SLOT`
 (autosave, slot1-3) skips the menu, and so does `--shot` alone. `--screen start|new|load|settings|pause|pause-save|pause-load|pause-settings`
 opens a menu screen (for shots), `--saves DIR` uses another save folder and settings file (test runs leave the real ones alone),
 `--ui-scale X`, `--press "New game;Normal start;wait:60;esc;Save;Slot 1"` clicks menu buttons by their first words (a click script). In a game: `--speed 0-4`,
-`--order bump:ID:+1,off:ID` (+1 = one band up, as Band up), `--select ID|crew:N`, `--cam base|wide|top|colony|block`, `--roofs on|off`, `--overlay power|air`, `--tab colony|needs|goals`, `--more`, `--perf on|off`, `--tab build`, `--place KIND,X,Y[,ROT];...` (sites placed at the start), `--ghost KIND,X,Y[,ROT]` (a pinned ghost), `--look X,Y[,DIST]`, `--thumb KIND` (the model alone, for card pictures in `game/art/thumbs`), `--shot FILE` (saves a screenshot after `--frames N` frames, then quits).
+`--order bump:ID:+1,off:ID` (+1 = one band up, as Band up), `--select ID|crew:N`, `--cam base|wide|top|colony|block`, `--roofs on|off`, `--overlay power|air`, `--tab colony|needs|goals|earth`, `--manifest ITEM,COUNT;...` (bought after `--skip-to`), `--select ship:N` (a lander), `--more`, `--perf on|off`, `--tab build`, `--place KIND,X,Y[,ROT];...` (sites placed at the start), `--ghost KIND,X,Y[,ROT]` (a pinned ghost), `--look X,Y[,DIST]`, `--thumb KIND` (the model alone, for card pictures in `game/art/thumbs`), `--shot FILE` (saves a screenshot after `--frames N` frames, then quits).
 
 ## Run headless
 
@@ -71,6 +83,7 @@ dotnet run -c Release --project src/Runner -- --crew 1000 --bench 3000  # tick b
 dotnet run -c Release --project src/Runner -- --crew 1000 --sols 2 --every 1 --horizon 2
 dotnet run -c Release --project src/Runner -- --sols 3 --trace-sites --place grow_module,16,6 --place solar_tile,10,-9   # sites from the pad, hour by hour
 dotnet run -c Release --project src/Runner -- --check-build   # placement refusals, sites built, cancel and take-down give the kit back
+dotnet run -c Release --project src/Runner -- --sols 60 --every 4 --manifest 40,seat,2 --manifest 40,food_pallet,1   # Earth: ships, goals, the manifest and Earth's word on its seats
 ```
 
 The run exits non-zero on a death; a broken ledger or a negative stock throws.

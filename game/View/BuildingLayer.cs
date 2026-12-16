@@ -298,5 +298,8 @@ public sealed partial class BuildingLayer : Node3D
         return root;
     }
 
+    /// <summary>The shared material for one model part (other layers draw models too: the landers).</summary>
+    public static ShaderMaterial PartMaterial(ModelPart part) => Material(part);
+
     public static ShaderMaterial VertexMaterial() => Material(new ModelPart(new BoxMesh(), Transform3D.Identity, null, PartLayer.Trim, 0f));
 }

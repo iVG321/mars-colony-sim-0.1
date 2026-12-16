@@ -49,6 +49,8 @@ public sealed record BuildingSnap(
     /// <summary>A panel: the share of its output dust leaves it (1 clean), and its cleaning job while it wants one.</summary>
     public double Dust { get; init; } = 1;
     public JobSnap? Cleaning { get; init; }
+    /// <summary>Every resource's words (the colony's one shared map): what the why lines call a resource and its store.</summary>
+    public IReadOnlyDictionary<string, ResourceLabel> Labels { get; init; } = new Dictionary<string, ResourceLabel>();
 }
 
 /// <summary>
@@ -98,6 +100,8 @@ public sealed record MaterialSnap(string Resource, string Name, bool IsKit, doub
 {
     /// <summary>A trip's load (kg): a full cart, or what the site still lacks. The crew walk for it only once the source holds that much.</summary>
     public double LoadKg { get; init; }
+    /// <summary>A kit on the pad that an older site of the same kind claims first: this site waits for the next one.</summary>
+    public bool KitClaimed { get; init; }
 }
 
 /// <summary>One flow of a building last tick. Vent: it left the colony under that label.</summary>
@@ -148,6 +152,10 @@ public sealed record PartRunSnap(string Name, double Run, double Want)
 
 public sealed record StoreSnap(string Resource, string Name, double Level, double Capacity);
 
+/// <summary>A resource as the player reads it (data/resources.json): its name ("Clean water"), the word mid-sentence ("clean water"),
+/// what its store is called ("clean water tank"), its unit, and its hover in the Mars chain ("" when it is not in it).</summary>
+public sealed record ResourceLabel(string Id, string Name, string Word, string Store, string Unit, string Tip, string Cell = "", int Order = 0);
+
 public sealed record AirSnap(string Site, double O2Kpa, double Co2Kpa, double N2Kpa, double VolumeM3);
 
 public sealed record CrewSnap(int Alive, int Dead, double MinO2, double MinWater, double MinFood, double MinSleep, double MeanSleep)
@@ -156,10 +164,66 @@ public sealed record CrewSnap(int Alive, int Dead, double MinO2, double MinWater
     public double MinWarm { get; init; } = 1;
 }
 
+/// <summary>The ledgers. Mass: what the colony held at the start, holds now, let out (vents, leaks, spills), took in from Mars through
+/// intakes (dug regolith, Mars CO2) and had land from Earth. Mission Support: earned (goals, refunds), spent (manifest lines), held.</summary>
 public sealed record LedgerSnap(
     double MassStartKg, double MassNowKg, double MassVentedKg, double MassErrorKg,
     double EnergyGeneratedJ, double EnergyUsedJ, double EnergyLossJ, double EnergyStoredDeltaJ, double EnergyErrorJ,
-    double EnergyCurtailedJ, IReadOnlyDictionary<string, double> VentedByLabel);
+    double EnergyCurtailedJ, IReadOnlyDictionary<string, double> VentedByLabel)
+{
+    public double MassTakenInKg { get; init; }
+    public IReadOnlyDictionary<string, double> TakenInByLabel { get; init; } = new Dictionary<string, double>();
+    public double MassLandedKg { get; init; }
+    public double MsEarned { get; init; }
+    public double MsSpent { get; init; }
+    public double MsHeld { get; init; }
+    public double MsError { get; init; }
+}
+
+public enum ShipState : byte { Flying, Parked, Down }
+public enum GoalState : byte { Open, Met, Missed }
+
+/// <summary>A goal Earth pays for: how far along (Have of Need, in Unit: "", "kg", "sol", "crew").</summary>
+public sealed record GoalSnap(string Id, string Label, double Pays, GoalState State, double Sol, double Have, double Need, string Unit);
+public sealed record CargoLineSnap(string Item, string Label, int Count, double Kg, string? Resource);
+/// <summary>A ship of a launch window: flying (lands at LandSol), parked in orbit (since ParkedSol, its crew on supplies for SuppliesLeftSols more,
+/// and why it waits), or down at (X, Y).</summary>
+public sealed record ShipSnap(int Index, string Label, int Window, int Wave, ShipState State, double LandSol, double ParkedSol, double SuppliesLeftSols,
+    int Seats, IReadOnlyList<CargoLineSnap> Cargo, double X, double Y, string Why)
+{
+    /// <summary>Its cargo is down (on schedule, even while its crew wait in orbit): the lander stands at X, Y.</summary>
+    public bool CargoDown { get; init; }
+    /// <summary>The sol its crew landed crowded (supplies out, no room), or -1.</summary>
+    public double CrowdedSol { get; init; } = -1;
+    /// <summary>Earth's last word on landing its crew ("lands: 8 crew housed and fed past sol 160"), "" if never asked.</summary>
+    public string LandWord { get; init; } = "";
+}
+public sealed record ManifestLineSnap(string Item, string Label, int Count, double Price, bool Seat, double Kg);
+public sealed record CatalogueSnap(string Item, string Label, double Price, bool Seat, double Kg);
+
+/// <summary>Earth: the Mission Support account, its goals, the fleet, the next window's manifest and Earth's word on its seats.</summary>
+public sealed class EarthSnap
+{
+    public required string Unit { get; init; }
+    public required double MsHeld { get; init; }
+    public required IReadOnlyList<GoalSnap> Goals { get; init; }
+    public required IReadOnlyList<ShipSnap> Ships { get; init; }
+    public required IReadOnlyList<ManifestLineSnap> Manifest { get; init; }
+    public required IReadOnlyList<CatalogueSnap> Catalogue { get; init; }
+    public required int NextWindow { get; init; }
+    public required double LaunchSol { get; init; }
+    /// <summary>A ship waits in orbit: Earth launches nothing at the next window.</summary>
+    public required bool LaunchHeld { get; init; }
+    public required string Note { get; init; }
+    public required int ManifestSeats { get; init; }
+    /// <summary>Earth's last word on the seats: for how many, yes or no, and why. SeatFor -1: none yet.</summary>
+    public required int SeatFor { get; init; }
+    public required bool SeatOk { get; init; }
+    public required string SeatWhy { get; init; }
+    public double ManifestKg { get; init; }
+    public double FleetCargoKg { get; init; }
+    public int FleetSeats { get; init; }
+}
 
 public sealed class ColonySnapshot
 {
@@ -202,11 +266,22 @@ public sealed class ColonySnapshot
     public double HeatInJ { get; init; }
     public double HeatOutJ { get; init; }
     public double HeatErrorJ { get; init; }
+    /// <summary>Earth: Mission Support, goals, ships and the manifest.</summary>
+    public EarthSnap? Earth { get; init; }
+    /// <summary>Every resource's words, in data order (shared, never changes).</summary>
+    public IReadOnlyDictionary<string, ResourceLabel> Labels { get; init; } = new Dictionary<string, ResourceLabel>();
 }
 
 /// <summary>Clocks from running the same solver ahead on a copy. Null = not within the horizon.</summary>
 public sealed class ForecastSnapshot
 {
+    /// <summary>A crew ship that lands crowded ahead (its supplies out, no room): its name, in how many sols, how crowded ("12 crew on 8
+    /// bunks"), and the first harm clock at or after it.</summary>
+    public string? CrowdedShip { get; init; }
+    public double? CrowdedSols { get; init; }
+    public string? CrowdedNote { get; init; }
+    public double? CrowdedThenSols { get; init; }
+    public string? CrowdedThenWhat { get; init; }
     public required double HorizonSols { get; init; }
     public double? AirSols { get; init; }
     public string? AirWhat { get; init; }
@@ -239,9 +314,21 @@ public sealed class ForecastSnapshot
     public bool SparesGrowing => SparesEndKg > SparesStartKg + 1e-6;
     public double? SparesOutAtRateSols => SparesOutSols ?? (SparesEndKg < SparesStartKg - 1e-6 && HorizonSols > 0
         ? HorizonSols + Math.Max(0, SparesEndKg - SparesRepairKg) / ((SparesStartKg - SparesEndKg) / HorizonSols) : null);
+    /// <summary>Earth's word on the manifest's crew seats, from a second copy with them landed now: for how many (0: none on the
+    /// manifest, no check), yes or no, and the why line ("seat held: food runs out sol 210 with 8 crew").</summary>
+    public int SeatsFor { get; private set; }
+    public bool SeatsOk { get; private set; }
+    public string SeatsWhy { get; private set; } = "";
     /// <summary>The sol the forecast started from, to name clocks by sol ("CO2 harm sol 41").</summary>
     public double StartSol { get; init; }
     /// <summary>The lowest and highest home temperature ahead (K).</summary>
     public double MinHomeK { get; init; } = double.NaN;
     public double MaxHomeK { get; init; } = double.NaN;
+
+    public ForecastSnapshot WithSeats(int seats, bool ok, string why)
+    {
+        var c = (ForecastSnapshot)MemberwiseClone();
+        c.SeatsFor = seats; c.SeatsOk = ok; c.SeatsWhy = why;
+        return c;
+    }
 }

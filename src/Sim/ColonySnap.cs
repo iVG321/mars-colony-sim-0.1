@@ -135,7 +135,7 @@ public sealed partial class Colony
                 Operating = m.BOperate[b] >= 0 ? _oAt[m.BOperate[b]] : 0,
                 OperateComing = m.BOperate[b] >= 0 ? _oCrew[m.BOperate[b]] - _oAt[m.BOperate[b]] : 0,
                 Wear = (IReadOnlyList<WearSnap>?)wearBy[b] ?? Array.Empty<WearSnap>(),
-                Heat = volOf[b], Radiator = radOf[b], Dust = dustOf[b], Cleaning = cleanJob[b],
+                Heat = volOf[b], Radiator = radOf[b], Dust = dustOf[b], Cleaning = cleanJob[b], Labels = m.Labels,
             });
         }
 
@@ -200,11 +200,23 @@ public sealed partial class Colony
             minS = Math.Min(minS, _nSleep[i]); sumS += _nSleep[i];
         }
 
+        // the outside column split by its sign: what left (vents, leaks, spills) and what intakes took in from Mars (dug regolith, Mars CO2)
         var vented = new Dictionary<string, double>(StringComparer.Ordinal);
-        for (int v = 0; v < m.VentLabels.Length; v++) vented[m.VentLabels[v]] = _vented[v];
+        var takenIn = new Dictionary<string, double>(StringComparer.Ordinal);
+        double ventedKg = 0, takenKg = 0;
+        for (int v = 0; v < m.VentLabels.Length; v++)
+        {
+            string label = m.VentLabels[v];
+            if (label.StartsWith("intake_", StringComparison.Ordinal)) { takenIn[label[7..]] = -_vented[v]; takenKg -= _vented[v]; }
+            else { vented[label] = _vented[v]; ventedKg += _vented[v]; }
+        }
         double massNow = MassNow();
-        var ledger = new LedgerSnap(_mass0, massNow, _vented.Sum(), massNow + _vented.Sum() - _mass0 - _massRounding,
-            _eGen, _eUsed, _eLoss, EnergyInStores() - _stored0, EnergyError(), _eCurtailed, vented);
+        var ledger = new LedgerSnap(_mass0, massNow, ventedKg, massNow + _vented.Sum() - _mass0 - _massRounding - _landedKg,
+            _eGen, _eUsed, _eLoss, EnergyInStores() - _stored0, EnergyError(), _eCurtailed, vented)
+        {
+            MassTakenInKg = takenKg, TakenInByLabel = takenIn, MassLandedKg = _landedKg,
+            MsEarned = _msIn, MsSpent = _msOut, MsHeld = MsNow(), MsError = MsError(),
+        };
 
         return new ColonySnapshot
         {
@@ -219,6 +231,7 @@ public sealed partial class Colony
             SunElevationDeg = Math.Asin(Math.Clamp(cosZ, -1, 1)) * 180 / Math.PI, SunAzimuthDeg = az, SunlightWm2 = sun,
             BatteryCapacityJ = batCap,
             LayoutVersion = _layoutVersion,
+            Earth = EarthSnapshot(), Labels = m.Labels,
             Volumes = volumes, OutsideK = _outsideK,
             SparesKg = sparesKg, SparesPerRepairKg = perRepair,
             RepairsOpen = repairsOpen, CleaningsOpen = cleaningsOpen, PartsBroken = broken,
@@ -251,7 +264,7 @@ public sealed partial class Colony
             else if (crate == 0) crate = m.MCrate[k];
             string r = m.ResId[m.MRes[k]];
             mats.Add(new MaterialSnap(r, m.Data.Resources[r].Name, m.MIsKit[k], _mHave[k], m.MCap[k], at, m.MSource[k] >= 0, m.MSource[k] >= 0 ? m.BName[m.MSource[k]] : null,
-                _mHaulers[k], _mWaiting[k], _mInflight[k]) { LoadKg = Load(k) });
+                _mHaulers[k], _mWaiting[k], _mInflight[k]) { LoadKg = Load(k), KitClaimed = m.MIsKit[k] && !_mKitOk[k] && at > KitEps });
         }
         bool inflight = false;
         for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) if (_mInflight[k] > 0) inflight = true;

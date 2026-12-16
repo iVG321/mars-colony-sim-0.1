@@ -128,6 +128,18 @@ public sealed partial class Colony
                 else _mHaulers[k]++;
             }
         }
+        // a kit is one thing: it goes whole to one site, the oldest first. A site hauls its kit only while the pad holds all it still
+        // needs past what older sites of the same kit claimed (two sites placed on one kit once split it 3,100 + 100 kg and both stalled)
+        Array.Clear(_kitClaim);
+        for (int k = 0; k < m.MatCount; k++)
+        {
+            if (!m.MIsKit[k]) continue;
+            double rest = m.MCap[k] - _mHave[k] - _mInflight[k];
+            if (rest <= KitEps) { _mKitOk[k] = true; continue; }
+            int n = m.MNet[k];
+            _mKitOk[k] = NetLevelNow(n) - _kitClaim[n] >= rest - KitEps;
+            if (_mKitOk[k]) _kitClaim[n] += rest;
+        }
     }
 
     /// <summary>Colonist i stands at material k's source, on the right side of the lock, ready for a load.</summary>
@@ -258,6 +270,22 @@ public sealed partial class Colony
             if (sOld.TryGetValue(m.SKey[i], out int j)) { level[i] = _level[j]; before[i] = _levelBefore[j]; kept[j] = true; }
         for (int j = 0; j < old.StoreCount; j++)
             if (!kept[j] && _level[j] != 0) throw new LedgerException($"relayout lost {old.SKey[j]} holding {_level[j]}");
+        // a new room's kit carries its first fill of air (cylinders): it opens at the cabin's partial pressures, the gas out of the mass
+        // standing as buildings, so docking it never thins the air the crew breathe (a 120 m3 room joined empty took O2 under the hypoxia line)
+        for (int i = 0; i < m.StoreCount; i++)
+        {
+            if (!m.SAir[i] || sOld.ContainsKey(m.SKey[i])) continue;
+            double kg = 0, vol = 0;
+            int n = m.SNet[i];
+            for (int k = m.NetStoreStart[n]; k < m.NetStoreStart[n + 1]; k++)
+            {
+                int j = m.NetStoreList[k];
+                if (j != i && sOld.ContainsKey(m.SKey[j])) { kg += level[j]; vol += m.SVolume[j]; }
+            }
+            if (vol <= 0) continue;
+            double fill = Math.Min(kg / vol * m.SVolume[i], _builtKg);
+            level[i] = fill; _builtKg -= fill;
+        }
 
         var bOld = Index(old.BId);
         var done = new double[m.BuildingCount];

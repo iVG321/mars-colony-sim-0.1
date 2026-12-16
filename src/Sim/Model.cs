@@ -1,4 +1,5 @@
 using MarsColony.Data;
+using MarsColony.Snapshot;
 using MarsColony.Laws;
 
 namespace MarsColony.Sim;
@@ -20,7 +21,9 @@ internal sealed class Model
     public readonly string[] ResId;
     public readonly ResourceKind[] ResKind;
     public readonly double[] ResMolar;
-    public readonly int ResPower, ResO2, ResCo2, ResN2, ResWaterClean, ResWaterDirty, ResFood, ResWaste, ResSpares, ResScrap;
+    public readonly int ResPower, ResO2, ResCo2, ResN2, ResWaterClean, ResWaterDirty, ResFood, ResWaste, ResSpares, ResScrap, ResMs;
+    /// <summary>Every resource's words for the player, from data (one map, shared by every snapshot).</summary>
+    public readonly IReadOnlyDictionary<string, ResourceLabel> Labels;
 
     // sites
     public readonly string[] SiteId;
@@ -164,7 +167,13 @@ internal sealed class Model
         ResIsKit = ResId.Select(r => data.Resources[r].IsKit).ToArray();
         int R(string id) { int i = Array.IndexOf(ResId, id); return i >= 0 ? i : throw new DataException($"resource '{id}' missing from resources.json"); }
         ResPower = R("power"); ResO2 = R("o2"); ResCo2 = R("co2"); ResN2 = R("n2");
-        ResWaterClean = R("water_clean"); ResWaterDirty = R("water_dirty"); ResFood = R("food"); ResWaste = R("waste"); ResSpares = R("spares"); ResScrap = R("scrap");
+        ResWaterClean = R("water_clean"); ResWaterDirty = R("water_dirty"); ResFood = R("food"); ResWaste = R("waste"); ResSpares = R("spares"); ResScrap = R("scrap"); ResMs = R(data.Earth.MsResource);
+        var labels = new Dictionary<string, ResourceLabel>(StringComparer.Ordinal);
+        int order = 0;
+        foreach (var rd in data.Resources.Values)
+            labels[rd.Id] = new ResourceLabel(rd.Id, rd.Name, rd.Name.Length > 1 && char.IsLower(rd.Name[1]) ? char.ToLowerInvariant(rd.Name[0]) + rd.Name[1..] : rd.Name,
+                rd.Store, rd.Unit, rd.Tip, rd.Cell, order++);
+        Labels = labels;
         Sigma = data.Law("stefan_boltzmann"); SinkK = data.Law("radiator_sink_k"); CrewHeatW = data.Crew.Need("heat_w");
 
         var links = plan.Links;
@@ -337,7 +346,7 @@ internal sealed class Model
                             }
                             else
                             {
-                                double cap = part.Need("capacity_kg");
+                                double cap = part.Need(ResKind[r] == ResourceKind.Points ? "capacity" : "capacity_kg");
                                 sCap.Add(cap); sCh.Add(double.PositiveInfinity); sDis.Add(double.PositiveInfinity);
                                 if (pb.Start != null && pb.Start.TryGetValue(ResId[r] + "_kg", out var kg))
                                 {

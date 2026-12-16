@@ -121,7 +121,7 @@ public sealed partial class Colony
             {
                 int d = m.MPickup[k];
                 bool refused = _p.DFull[d] > 0 && _r.Grant[d] <= 0;
-                if (!refused && MatRoom(k) > KitEps && NetLevelNow(m.MNet[k]) >= Load(k) - KitEps) { _cNext[i] = tEnd + m.Dt; return; } // the pickup is next tick's ask
+                if (!refused && (!m.MIsKit[k] || _mKitOk[k]) && MatRoom(k) > KitEps && NetLevelNow(m.MNet[k]) >= Load(k) - KitEps) { _cNext[i] = tEnd + m.Dt; return; } // the pickup is next tick's ask
                 _cJob[i] = JobNone; _cFor[i] = -1; _cMat[i] = -1; // none at the source for it now (or its band was cut): something else
             }
         }
@@ -296,7 +296,7 @@ public sealed partial class Colony
             int pick = -1; double pickFrac = double.MaxValue;
             for (int q = m.WMatStart[w]; q < m.WMatEnd[w]; q++)
             {
-                if (m.MSource[q] < 0) continue;
+                if (m.MSource[q] < 0 || (m.MIsKit[q] && !_mKitOk[q])) continue;
                 double crate = m.MCrate[q], going = (_mHaulers[q] + _mWaiting[q]) * crate;
                 double load = Math.Min(crate, MatRoom(q) - going); // a full cart, or the last of it: never a walk for a trickle
                 if (load <= KitEps || NetLevelNow(m.MNet[q]) < going + load - KitEps) continue;

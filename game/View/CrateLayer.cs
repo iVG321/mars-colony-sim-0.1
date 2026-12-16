@@ -13,6 +13,7 @@ public sealed partial class CrateLayer : Node3D
     MultiMesh _mm = null!;
     GameData _data = null!;
     double _carryKg;
+    readonly Dictionary<string, double> _cargoCrateKg = new(StringComparer.Ordinal);   // what Earth crates (data/earth.json): food pallets, water tanks, spares
     readonly List<Transform3D> _at = new();
     const float Pitch = 1.05f;   // crate spacing on the ground (m)
     const int MaxPerStack = 2;
@@ -21,6 +22,8 @@ public sealed partial class CrateLayer : Node3D
     {
         _data = data;
         _carryKg = data.Crew.Need("carry_kg");
+        foreach (var it in data.Earth.Catalogue.Values)
+            if (!it.Seat && it.Resource != null && !it.Resource.StartsWith("kit_", StringComparison.Ordinal) && it.Kg > 0) _cargoCrateKg[it.Resource] = it.Kg;
     }
 
     public override void _Ready()
@@ -48,9 +51,13 @@ public sealed partial class CrateLayer : Node3D
                     continue;
                 }
                 int crates = 0;
+                bool pad = false;
                 foreach (var st in b.Stores)
-                    if (st.Resource.StartsWith("kit_", StringComparison.Ordinal) && st.Level > 1e-6)
-                        crates += (int)Math.Ceiling(st.Level / CrateKg(st.Resource[4..]) - 1e-6);
+                    if (st.Resource.StartsWith("kit_", StringComparison.Ordinal)) { pad = true; if (st.Level > 1e-6) crates += (int)Math.Ceiling(st.Level / CrateKg(st.Resource[4..]) - 1e-6); }
+                // a pad (it holds kits) also stacks what Earth landed in crates: a crate per catalogue line's kg
+                if (pad)
+                    foreach (var st in b.Stores)
+                        if (st.Level > 1e-6 && _cargoCrateKg.TryGetValue(st.Resource, out var kg)) crates += (int)Math.Ceiling(st.Level / kg - 1e-6);
                 if (crates > 0) Grid(world, b, crates);
             }
         foreach (var c in s.Colonists)

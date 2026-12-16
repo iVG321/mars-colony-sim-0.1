@@ -18,19 +18,21 @@ public sealed partial class DeckBody : Control
     readonly Label _tabHint = Caps("");
     readonly NeedsList _needs = new();
     readonly BuildGrid _build = new();
+    readonly ManifestGrid _catalogue = new();
+    readonly DeckColumns _manifest = new();
     readonly DeckColumns _columns = new();
     readonly SelectionHead _head = new();
     readonly Label _why = new() { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Stop };
     string _tab = "colony";
     bool _nothing = true;
-    static readonly string[] TabIds = { "colony", "needs", "goals", "build" };
+    static readonly string[] TabIds = { "colony", "needs", "goals", "earth", "build" };
 
     public string Tab => _tab;
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Pass;
-        foreach (var (id, label) in new[] { ("colony", "Colony"), ("needs", "Needs you"), ("goals", "Goals"), ("build", "Build") })
+        foreach (var (id, label) in new[] { ("colony", "Colony"), ("needs", "Needs you"), ("goals", "Goals"), ("earth", "Earth"), ("build", "Build") })
         {
             var b = new Button { Text = label, ToggleMode = true, FocusMode = FocusModeEnum.None };
             string tab = id;
@@ -44,6 +46,9 @@ public sealed partial class DeckBody : Control
         _needs.NeedPressed += id => NeedPressed?.Invoke(id);
         AddChild(_build);
         _build.KindPressed += kind => KeyPressed?.Invoke("place:" + kind);
+        AddChild(_catalogue);
+        _catalogue.ItemPressed += id => KeyPressed?.Invoke("manifest:" + id);
+        AddChild(_manifest);
         AddChild(_columns);
         AddChild(_head);
         _head.KeyPressed += id => KeyPressed?.Invoke(id);
@@ -89,7 +94,17 @@ public sealed partial class DeckBody : Control
         _build.Visible = _nothing && _tab == "build";
         _build.Position = new Vector2(0, top);
         _build.Size = new Vector2(w, h - top);
-        _columns.Visible = !_needs.Visible && !_build.Visible;
+        bool earth = _nothing && _tab == "earth";
+        float catW = Mathf.Floor(w * 0.5f);
+        _catalogue.Visible = earth;
+        _catalogue.Position = new Vector2(0, top);
+        _catalogue.Size = new Vector2(catW, h - top);
+        _manifest.Visible = earth;
+        _manifest.Position = new Vector2(catW + 16, top);
+        _manifest.Size = new Vector2(Mathf.Max(0, w - catW - 16), h - top);
+        _manifest.Small = true;
+        _manifest.QueueRedraw();
+        _columns.Visible = !_needs.Visible && !_build.Visible && !earth;
         float cx = _nothing ? 0 : headW + 16;
         float whyH = _nothing ? 0 : Small ? 19 : 21;
         _why.Visible = !_nothing;
@@ -108,7 +123,8 @@ public sealed partial class DeckBody : Control
         Arrange();
     }
 
-    public void ShowNothing(IReadOnlyList<Need> needs, IReadOnlyList<DeckColumn> colony, IReadOnlyList<DeckColumn> goals, IReadOnlyList<BuildChip> build, string? buildHint)
+    public void ShowNothing(IReadOnlyList<Need> needs, IReadOnlyList<DeckColumn> colony, IReadOnlyList<DeckColumn> goals, IReadOnlyList<BuildChip> build,
+        IReadOnlyList<ManifestChip> catalogue, IReadOnlyList<DeckColumn> manifest, string? buildHint)
     {
         if (!_nothing) { _nothing = true; Arrange(); }
         for (int i = 0; i < _tabs.Count; i++)
@@ -120,12 +136,14 @@ public sealed partial class DeckBody : Control
         _tabHint.Text = _tab switch
         {
             "needs" => "MOST URGENT FIRST · EACH ROW LIGHTS ITS NUMBER UP TOP · CLICK GOES TO THE BUILDING",
-            "goals" => "EARTH'S GOALS · NOT IN THIS MILESTONE YET",
+            "goals" => "WHAT EARTH PAYS MISSION SUPPORT FOR · EACH PAYS ONCE",
+            "earth" => "THE NEXT LAUNCH'S MANIFEST · CLICK ADDS · RIGHT CLICK TAKES OFF · EARTH HOLDS SEATS IT CAN'T HOUSE OR FEED",
             "build" => buildHint ?? "PICK ONE · ITS KIT COMES FROM THE CARGO PAD · THE CREW CARRY IT AND BUILD IT",
             _ => "THE COLONY AT A GLANCE · HOVER THE TOP STRIP FOR MORE",
         };
         if (_tab == "needs") _needs.Show(needs);
         else if (_tab == "build") _build.Show(build);
+        else if (_tab == "earth") { _catalogue.Show(catalogue); _manifest.Show(manifest); }
         else _columns.Show(_tab == "goals" ? goals : colony);
     }
 
@@ -482,5 +500,78 @@ public sealed partial class SelectionHead : Control
         DrawRect(pill, dot with { A = 0.16f });
         DrawRect(pill, dot with { A = 0.7f }, false, 1f);
         MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + 8, py + 13), _card.Status, ps, dot.Lightened(0.2f));
+    }
+}
+
+/// <summary>A line Mission Support can buy: its name, its price, how many are on the manifest, whether the account can pay for one more.</summary>
+public sealed record ManifestChip(string Item, string Label, string Price, int Count, bool Afford, string Tip);
+
+/// <summary>
+/// The Earth tab's catalogue: small chips in rows, each a line Mission Support buys. A click adds one to the manifest ("manifest:+ITEM"),
+/// a right click takes one off ("manifest:-ITEM"). A fixed pool of buttons, drawn by hand.
+/// </summary>
+public sealed partial class ManifestGrid : Control
+{
+    public event Action<string>? ItemPressed;
+    const int Pool = 20;
+    readonly List<Button> _chips = new();
+    IReadOnlyList<ManifestChip> _shown = Array.Empty<ManifestChip>();
+
+    public override void _Ready()
+    {
+        MouseFilter = MouseFilterEnum.Pass;
+        for (int i = 0; i < Pool; i++)
+        {
+            int idx = i;
+            var b = new Button { Flat = true, FocusMode = FocusModeEnum.None, ClipText = true, MouseDefaultCursorShape = CursorShape.PointingHand,
+                ButtonMask = MouseButtonMask.Left | MouseButtonMask.Right };
+            foreach (var st in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" }) b.AddThemeStyleboxOverride(st, new StyleBoxEmpty());
+            b.GuiInput += e =>
+            {
+                if (e is InputEventMouseButton mb && mb.Pressed && idx < _shown.Count && mb.ButtonIndex is MouseButton.Left or MouseButton.Right)
+                {
+                    ItemPressed?.Invoke((mb.ButtonIndex == MouseButton.Right ? "-" : "+") + _shown[idx].Item);
+                    b.AcceptEvent();
+                }
+            };
+            b.Draw += () => DrawChip(b, idx);
+            _chips.Add(b);
+            AddChild(b);
+        }
+        Resized += () => Show(_shown);
+    }
+
+    public void Show(IReadOnlyList<ManifestChip> chips)
+    {
+        _shown = chips;
+        int rows = Math.Max(1, (int)(Size.Y / 24f)), cols = Math.Max(1, (chips.Count + rows - 1) / rows);
+        float chipW = (Size.X - (cols - 1) * 4) / cols, chipH = Mathf.Min(24, Size.Y / rows) - 3;
+        for (int i = 0; i < Pool; i++)
+        {
+            var b = _chips[i];
+            b.Visible = i < chips.Count;
+            if (!b.Visible) continue;
+            int col = i / rows, row = i % rows;
+            b.Position = new Vector2(col * (chipW + 4), row * (chipH + 3));
+            b.Size = new Vector2(chipW, chipH);
+            b.TooltipText = chips[i].Tip;
+            b.QueueRedraw();
+        }
+    }
+
+    void DrawChip(Button b, int i)
+    {
+        if (i >= _shown.Count) return;
+        var c = _shown[i];
+        var r = new Rect2(Vector2.Zero, b.Size);
+        bool lit = c.Count > 0;
+        b.DrawRect(r, lit ? new Color(0.10f, 0.24f, 0.26f) : b.IsHovered() ? new Color(0.20f, 0.22f, 0.24f) : new Color(0.13f, 0.145f, 0.16f));
+        b.DrawRect(r, lit ? MetalPaint.Teal : new Color(1, 1, 1, 0.12f), false, 1f);
+        float y = r.Size.Y / 2 + 4;
+        float pw = MetalPaint.Width(MetalPaint.Bold, c.Price, 11);
+        string name = (lit ? $"{c.Count}× " : "") + c.Label;
+        while (name.Length > 4 && MetalPaint.Width(MetalPaint.Face, name, 12) > r.Size.X - pw - 14) name = name[..^2] + "…";
+        MetalPaint.Text(b, MetalPaint.Face, new Vector2(5, y), name, 12, lit ? MetalPaint.Teal : MetalPaint.Ink);
+        MetalPaint.Text(b, MetalPaint.Bold, new Vector2(r.Size.X - pw - 5, y), c.Price, 11, c.Afford ? MetalPaint.InkDim : MetalPaint.InkFaint);
     }
 }

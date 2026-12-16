@@ -1,0 +1,80 @@
+{
+  "_about": "Earth is the clock (m1-earth, 2026-12-16). Mission Support (MS) is a store like any other: goals met pay into it, a manifest line takes its price out. Launch windows send a split fleet: one window's ships land at the sols in windows.lands_sol; the next window's ships land period_days later. The founding window launched before sol 0, so its cargo and crew are fixed here; every later window carries what the player put on its manifest. Ships with crew land only to room (built bunks and life support rated for everyone); otherwise they park in orbit on their own supplies. Rewritten from the old game's resupply data (reference: old scenario_p0 resupply.*), never its code.",
+
+  "mission_support": {
+    "resource": "mission_support",
+    "start": { "value": 0, "unit": "MS", "status": "lever", "note": "Earth pays for results: the account starts empty" }
+  },
+
+  "goals": [
+    { "id": "dig", "label": "Dig the first regolith", "made": "regolith", "kg": 500, "pays": 6,
+      "note": "The digger's first heap: about a sol of digging" },
+    { "id": "digger_and_smelter", "label": "Stand up the smelter", "built": "smelter", "count": 1, "pays": 10 },
+    { "id": "first_steel", "label": "Make 25 kg of Mars steel", "made": "steel", "kg": 25, "pays": 12 },
+    { "id": "quarters", "label": "Build crew quarters before the crew ship", "built": "crew_quarters", "count": 1, "pays": 10,
+      "note": "Home before people: the sol-52 ship lands its crew only to built bunks" },
+    { "id": "alive_30", "label": "Everyone alive at sol 30", "alive_at_sol": 30, "pays": 8 },
+    { "id": "mars_spares", "label": "Make 40 kg of spares on Mars", "made": "spares", "kg": 40, "pays": 15,
+      "note": "One repair's worth from Mars steel" },
+    { "id": "eight", "label": "Eight on Mars", "crew_at_least": 8, "pays": 10 },
+    { "id": "bricks", "label": "Press a tonne of bricks", "made": "bricks", "kg": 1000, "pays": 8 },
+    { "id": "alive_100", "label": "Everyone alive at sol 100", "alive_at_sol": 100, "pays": 15 },
+    { "id": "alive_250", "label": "Everyone alive at sol 250", "alive_at_sol": 250, "pays": 25 }
+  ],
+  "goals_note": "A goal is met once and pays once, into the account. Checks: built (standing buildings of a kind), made (kg a converter made of a resource since sol 0), alive_at_sol (no deaths by that sol), crew_at_least (living colonists). Prices and pays are levers; the sum is sized so the first window's manifest buys about one new crew's worth (placeholder)",
+
+  "windows": {
+    "lands_sol": [52, 120, 250, 400],
+    "lands_sol_note": "Split fleet (Ivo 2026-12-10, old resupply.fleet): one window's ships leave across the launch period and fly transfers from fast to slow, so they come down months apart. The first ship lands this many sols after the window's own start; the founding window's at sol 52",
+    "period_days": { "value": 779.94, "unit": "day", "status": "sourced", "source": "Earth-Mars synodic period, about 26 months (old resupply.synodic_period)" },
+    "crew_transit_days": { "value": 150, "unit": "day", "status": "assumption", "source": "old resupply.crew_transit: a window's first ship flies a fast transfer", "note": "The window launches this long before its first ship lands: the manifest closes then" },
+    "orbit_supplies_sols": { "value": 60, "unit": "sol", "status": "lever", "source": "old resupply.fleet.orbit_supplies", "note": "How long a crew ship parked in orbit keeps its crew on its own stores. When they run out it lands its crew whatever the room" },
+    "no_launch_while_parked": { "value": 1, "unit": "1", "status": "lever", "source": "old resupply.fleet.no_launch_while_parked", "note": "1: while any crew ship waits in orbit, Earth launches nothing at the next window (ships already flying still come); its manifest waits for the window after" },
+    "landing_zone_m": { "value": [-40, -30], "unit": "m", "status": "placeholder", "note": "Where ships come down, from the site's cargo pad (x east, y north): far enough that their plume does not sandblast the base" },
+    "seat_check_sols": { "value": 150, "unit": "sol", "status": "lever", "note": "How far ahead Earth's seat check runs its copy with the new crew landed now (the forecast's own horizon)" },
+    "landing_check_sols": { "value": 30, "unit": "sol", "status": "lever", "note": "How far ahead a crew ship's landing check runs its copy with them landed now: they land if that copy runs out of nothing and nobody dies (the same check as the seats). Free built bunks come first" },
+    "landing_recheck_sols": { "value": 1, "unit": "sol", "status": "lever", "note": "A landing check holds this long; a ship parked with bunks free is checked again after it. A forecast copy has no host to ask: past this its ships land to free bunks alone" },
+    "check_crew_sols": { "value": 1800, "unit": "crew sol", "status": "lever", "note": "The cost cap of one seat or landing check: its horizon shrinks so crew x sols stays under this (12 crew: 150 sols; 1000 crew: 1.8 sols), so a big colony's check does not stall the sim thread" },
+    "landing_spacing_m": { "value": 14, "unit": "m", "status": "placeholder", "note": "Between landers standing on the zone" },
+    "ramp_foot_m": { "value": 6.6, "unit": "m", "status": "placeholder", "note": "From a lander's centre south to the foot of its stair, where its crew step down (the lander model's stair)" }
+  },
+
+  "ships": [
+    { "label": "First ship", "seats": 12, "cargo_kg": 6000, "note": "A crew deck on a heavy lander, the fast transfer (old fleet.crew_seats first step: 10, rounded up). Placeholder" },
+    { "label": "Second ship", "seats": 8, "cargo_kg": 12000 },
+    { "label": "Third ship", "seats": 8, "cargo_kg": 12000 },
+    { "label": "Fourth ship", "seats": 8, "cargo_kg": 12000 }
+  ],
+  "ships_note": "One per wave of a window, in the order of windows.lands_sol. A manifest line goes on the earliest ship of the window with room for it. 7.5% of a 100 t lander is the colony's (old resupply.ship_share); placeholders",
+
+  "founding": [
+    { "seats": 4, "cargo": { "food_pallet": 2, "water_tank": 3, "spares_crate": 3, "buffer_gas": 2, "kit:crew_quarters": 1, "kit:solar_tile": 8, "kit:battery_bank": 1 },
+      "note": "Founding wave 2, sol 52 (old crew_2 at sol 52): four more crew, their food and water, a second crew quarters for the wave after, and the power the new rooms draw" },
+    { "seats": 4, "cargo": { "food_pallet": 3, "water_tank": 4, "spares_crate": 3, "kit:grow_module": 1, "kit:solar_tile": 4 },
+      "note": "Founding wave 3, sol 120 (old wave_2)" },
+    { "seats": 4, "cargo": { "food_pallet": 3, "water_tank": 6, "spares_crate": 3, "kit:crew_quarters": 1, "kit:battery_bank": 1 },
+      "note": "Founding wave 4, sol 250 (old wave_3)" },
+    { "seats": 4, "cargo": { "food_pallet": 4, "water_tank": 6, "spares_crate": 4, "buffer_gas": 2 },
+      "note": "Founding wave 5, sol 400 (old wave_4)" }
+  ],
+
+  "catalogue": {
+    "seat":         { "label": "Crew seat", "seat": 1, "price": 12, "note": "A colonist and their 150 kg of suit and kit (old catalogue colonist.unit_mass). Earth books a seat only if the colony could house and feed them now (a forecast on a copy with them here)" },
+    "spares_crate": { "label": "Spares crate", "resource": "spares", "kg": 40, "price": 4, "note": "One repair's worth (old repair_spare 40 kg)" },
+    "food_pallet":  { "label": "Food pallet", "resource": "food", "kg": 250, "price": 5, "note": "About 100 crew-sols of packaged food at 0.62 kg a day (old food_pack 500 kg, halved)" },
+    "water_tank":   { "label": "Water tank", "resource": "water_clean", "kg": 500, "price": 4, "note": "Clean water in a landed tank (old cargo water_drum). The base has no water of its own yet: its O2 generator splits about 0.95 kg of water a crew-day and the CO2 vents take the oxygen away, so Earth's water is the clock until the colony mines ice" },
+    "buffer_gas":   { "label": "Buffer gas cylinders", "resource": "n2_bottled", "kg": 30, "price": 4, "note": "Old buffer_gas_cylinder" },
+    "kit:crew_quarters":   { "price": 20 },
+    "kit:grow_module":     { "price": 15 },
+    "kit:solar_tile":      { "price": 3 },
+    "kit:battery_bank":    { "price": 6 },
+    "kit:wind_turbine":    { "price": 6 },
+    "kit:regolith_digger": { "price": 8 },
+    "kit:smelter":         { "price": 18 },
+    "kit:workshop":        { "price": 14 },
+    "kit:polymer_plant":   { "price": 10 },
+    "kit:brick_press":     { "price": 8 },
+    "kit:metal_shop":      { "price": 10 }
+  },
+  "catalogue_note": "What Mission Support buys. A kit line is one whole kit of that kind (its header's kit_kg), crated on the pad when its ship lands. Prices are MS (placeholders, Ivo tunes)"
+}

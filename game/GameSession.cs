@@ -16,7 +16,7 @@ namespace MarsColony.View;
 /// Main makes one per game (and a frozen one behind the start menu) and frees it when the game ends.
 ///
 /// Switches it reads (after --): --skip-to SOL, --speed 0-4, --select ID (a building id, or crew:N), --order bump:ID:+1 (up) or
-/// -1 (down),off:ID, --cam base|wide|top|colony|block, --roofs on|off, --overlay power|air, --tab colony|needs|goals|build, --more, --perf on|off,
+/// -1 (down),off:ID, --cam base|wide|top|colony|block, --roofs on|off, --overlay power|air, --tab colony|needs|goals|build|earth, --manifest ITEM,COUNT;... (bought after --skip-to), --more, --perf on|off,
 /// --place KIND,X,Y[,ROT];... (sites placed before --skip-to runs), --ghost KIND,X,Y[,ROT] (placing, the ghost held there, not at the mouse),
 /// --look X,Y,DIST (the camera on that spot).
 /// </summary>
@@ -44,6 +44,7 @@ public partial class GameSession : Node3D
     BuildingLayer _buildings = null!;
     CrewLayer _crew = null!;
     CrateLayer _crates = null!;
+    ShipLayer _ships = null!;
     Ghost _ghost = null!;
     string? _placing;            // the kind being placed, or null
     double _placeRot;
@@ -115,6 +116,13 @@ public partial class GameSession : Node3D
                 else if (p[0] == "off") _live.Order(new SwitchOrder(p[1], false));
                 else if (p[0] == "eva") _live.Order(new EvaOrder(p[1]));
             }
+        // --manifest ITEM,COUNT;...: lines bought after --skip-to (Mission Support is earned by then), as the Earth tab's clicks would
+        if (args.TryGetValue("manifest", out var man))
+            foreach (var line in man.Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var a = line.Split(',');
+                _live.Order(new ManifestOrder(a[0], a.Length > 1 ? int.Parse(a[1], Inv) : 1));
+            }
         _selected = args.TryGetValue("select", out var sel) ? sel : null;
         if (args.TryGetValue("overlay", out var ov) && ov is "power" or "air") _overlay = ov;
         _moreOpen = args.ContainsKey("more");
@@ -136,6 +144,8 @@ public partial class GameSession : Node3D
         _crates = new CrateLayer();
         _crates.Setup(_data);
         AddChild(_crates);
+        _ships = new ShipLayer();
+        AddChild(_ships);
         _ghost = new Ghost();
         AddChild(_ghost);
         _rig = new CameraRig();
@@ -168,7 +178,7 @@ public partial class GameSession : Node3D
         _hud.Setup(_data);
         AddChild(_hud);
         _hud.PerfShown = args.TryGetValue("perf", out var perf) ? perf != "off" : host.CrewCount > 50;
-        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "needs" or "goals" or "build") _hud.SetTab(tab);
+        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "needs" or "goals" or "build" or "earth") _hud.SetTab(tab);
         if (args.TryGetValue("ghost", out var gh))
         {
             var a = gh.Split(',');
@@ -247,6 +257,12 @@ public partial class GameSession : Node3D
                 break;
             default:
                 if (id.StartsWith("tab:", StringComparison.Ordinal)) { _selected = null; _moreOpen = false; if (id != "tab:build") StopPlacing(); _hud.SetTab(id[4..]); }
+                else if (id.StartsWith("manifest:", StringComparison.Ordinal))
+                {
+                    // the Earth tab's catalogue: a click adds a line, a right click (or shift) takes one off
+                    int delta = id[9] == '-' || Input.IsKeyPressed(Key.Shift) ? -1 : 1;
+                    _live.Order(new ManifestOrder(id[10..], delta));
+                }
                 else if (id.StartsWith("place:", StringComparison.Ordinal)) { _placing = _placing == id[6..] ? null : id[6..]; _placeRot = 0; _ghostPinned = null; if (_placing == null) _ghost.Visible = false; }
                 break;
         }
@@ -319,6 +335,7 @@ public partial class GameSession : Node3D
         double now = _live.TimeNowS;
         _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY);
         _crates.Draw(s, now, _buildings.IndoorFloorY);
+        _ships.Draw(s);
         PlaceGhost(s);
         PlaceMarker(s, now);
         double wall = Time.GetTicksMsec() / 1000.0;
@@ -415,6 +432,12 @@ public partial class GameSession : Node3D
             int i = int.Parse(_selected[5..], Inv);
             return i >= 0 && i < s.Colonists.Count ? new Selection(null, s.Colonists[i], false, false, null, _moreOpen) : default;
         }
+        if (_selected.StartsWith("ship:", StringComparison.Ordinal))
+        {
+            int i = int.Parse(_selected[5..], Inv);
+            var sh = s.Earth?.Ships.FirstOrDefault(x => x.Index == i);
+            return sh != null ? new Selection(null, null, false, false, null, false, sh) : default;
+        }
         var b = s.Buildings.FirstOrDefault(x => x.Id == _selected);
         if (b == null) return default;
         var bands = s.Bands;
@@ -478,6 +501,7 @@ public partial class GameSession : Node3D
                 case Key.C: Press("tab:colony"); break;
                 case Key.N: Press("tab:needs"); break;
                 case Key.G: Press("tab:goals"); break;
+                case Key.L: Press("tab:earth"); break;
                 case Key.F1: _hud.ToggleKeys(); break;
                 case Key.F3: _hud.PerfShown = !_hud.PerfShown; break;
                 case Key.Escape:
@@ -517,6 +541,12 @@ public partial class GameSession : Node3D
             if (d < bestD) { bestD = d; best = i; }
         }
         if (best >= 0) { Select($"crew:{best}"); return; }
+        if (Mathf.Abs(dir.Y) > 1e-4f && -from.Y / dir.Y > 0)
+        {
+            // a lander: where the ray meets the ground, within its legs
+            var gp = from + dir * (-from.Y / dir.Y);
+            if (ShipLayer.At(s, gp.X, -gp.Z) is { } ship) { Select($"ship:{ship.Index}"); return; }
+        }
         if (Mathf.Abs(dir.Y) < 1e-4f) return;
         // buildings: where the ray meets the ground, the smallest footprint that holds it (with a little margin)
         float tHit = -from.Y / dir.Y;
@@ -550,6 +580,14 @@ public partial class GameSession : Node3D
             _nameTag.Visible = true;
             _nameTag.Text = s.Colonists[i].Name;
             _nameTag.Position = p + new Vector3(0, 2.2f, 0);
+            return;
+        }
+        if (_selected.StartsWith("ship:", StringComparison.Ordinal))
+        {
+            int i = int.Parse(_selected[5..], Inv);
+            if (s.Earth?.Ships.FirstOrDefault(x => x.Index == i) is not { } sh || !(sh.State == ShipState.Down || sh.CargoDown)) return;
+            _marker.Visible = true;
+            _marker.Transform = new Transform3D(Basis.FromScale(new Vector3(5.5f, 1, 5.5f)), new Vector3((float)sh.X, 0.05f, (float)-sh.Y));
             return;
         }
         var b = s.Buildings.FirstOrDefault(x => x.Id == _selected);

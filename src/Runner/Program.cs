@@ -3,6 +3,7 @@ using System.Globalization;
 using MarsColony.Advice;
 using MarsColony.Data;
 using MarsColony.Host;
+using MarsColony.Snapshot;
 using MarsColony.Plan;
 
 namespace MarsColony.Runner;
@@ -18,6 +19,7 @@ public static class Program
         double sols = 100; int crew = 0; int benchTicks = 0; int printEvery = 10; double horizon = 30; double reportHour = 3;
         double? checkSavesAt = null; bool saveBench = false;
         var places = new List<Order>(); bool traceSites = false;
+        var manifest = new List<(double Sol, ManifestOrder Order)>();
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -39,12 +41,18 @@ public static class Program
                     places.Add(new PlaceOrder(a[0], double.Parse(a[1], Inv), double.Parse(a[2], Inv), a.Length > 3 ? double.Parse(a[3], Inv) : 0));
                     break;
                 }
+                case "--manifest": // sol,item,count: put a catalogue line on the next window's manifest at that sol (Mission Support pays)
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new ManifestOrder(a[1], int.Parse(a[2], Inv))));
+                    break;
+                }
                 default: Console.Error.WriteLine($"unknown argument {args[i]}"); return 2;
             }
         }
         if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols, places);
         if (saveBench) return SaveChecks.Bench(dataDir, scenario, crew);
-        return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites);
+        return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites, manifest);
     }
 
     /// <summary>Tick budget: build the colony, warm up a sol, then time ticks.</summary>
@@ -80,7 +88,8 @@ public static class Program
         return 0;
     }
 
-    static int Run(string dataDir, string scenario, int crew, double sols, int printEvery, double horizon, double reportHour, List<Order> places, bool traceSites)
+    static int Run(string dataDir, string scenario, int crew, double sols, int printEvery, double horizon, double reportHour, List<Order> places, bool traceSites,
+        List<(double Sol, ManifestOrder Order)> manifest)
     {
         var host = ColonyHost.Load(dataDir, scenario, crew);
         foreach (var o in places)
@@ -95,8 +104,15 @@ public static class Program
         double lastHour = host.Snapshot().LocalHour;
         var sw = Stopwatch.StartNew();
         double forecastMs = 0;
+        int nextLine = 0;
+        manifest.Sort((a, b) => a.Sol.CompareTo(b.Sol));
         for (long t = 0; t < total; t++)
         {
+            while (nextLine < manifest.Count && host.TimeS / host.SolS >= manifest[nextLine].Sol)
+            {
+                Console.WriteLine($"  sol {host.TimeS / host.SolS:0.0}: manifest {manifest[nextLine].Order.Item} {manifest[nextLine].Order.Delta:+0;-0}");
+                host.Order(manifest[nextLine++].Order);
+            }
             host.Step(); // the scenario's script is a standing order in the plan
             var snapHour = host.Snapshot().LocalHour;
             if (traceSites && Math.Floor(snapHour) != Math.Floor(lastHour))
@@ -138,9 +154,28 @@ public static class Program
             "sol {0:0.00} {1:00.0}h | crew {2}/{3} | battery {4:0.0}% | gen {5:0.00} kW load {6:0.00} kW | O2 {7:0.00} CO2 {8:0.000} N2 {9:0.00} kPa | water {10} dirty {11} food {12} buffer gas {13} kg",
             s.Sol, s.LocalHour, s.Crew.Alive, s.Crew.Alive + s.Crew.Dead, s.BatteryFrac * 100, s.GenerationW / 1000, s.LoadW / 1000,
             air?.O2Kpa ?? 0, air?.Co2Kpa ?? 0, air?.N2Kpa ?? 0, Kg("water_clean"), Kg("water_dirty"), Kg("food"), Kg("n2_bottled")));
-        Console.WriteLine(string.Format(Inv, "  ledger: mass error {0:0.0e0} kg (vented {1:0.00} kg), energy error {2:0.0e0} J of {3:0.0} kWh generated; needs min O2 {4:0.00} water {5:0.00} food {6:0.00} sleep {7:0.00}",
+        Console.WriteLine(string.Format(Inv, "  ledger: mass error {0:0.0e0} kg (vented {1:0.00} kg, taken in from Mars {8:0.00} kg, landed from Earth {9:0} kg), energy error {2:0.0e0} J of {3:0.0} kWh generated; MS held {10:0} (earned {11:0}, spent {12:0}, error {13:0.0e0}); needs min O2 {4:0.00} water {5:0.00} food {6:0.00} sleep {7:0.00}",
             s.Ledger.MassErrorKg, s.Ledger.MassVentedKg, s.Ledger.EnergyErrorJ, s.Ledger.EnergyGeneratedJ / 3.6e6,
-            s.Crew.MinO2, s.Crew.MinWater, s.Crew.MinFood, s.Crew.MinSleep));
+            s.Crew.MinO2, s.Crew.MinWater, s.Crew.MinFood, s.Crew.MinSleep, s.Ledger.MassTakenInKg, s.Ledger.MassLandedKg,
+            s.Ledger.MsHeld, s.Ledger.MsEarned, s.Ledger.MsSpent, s.Ledger.MsError));
+        if (Environment.GetEnvironmentVariable("MCS_LEGS") is { Length: > 0 } legs)   // a debug aid: the legs of colonists from index N on
+            foreach (var c in s.Colonists.Skip(int.Parse(legs, Inv)))
+                Console.WriteLine(string.Format(Inv, "  leg {0} {1}: ({2:0.0},{3:0.0}) t{4:0} -> ({5:0.0},{6:0.0}) t{7:0} now t{8:0} {9} out={10}",
+                    c.Index, c.Name, c.X0, c.Y0, c.T0, c.X1, c.Y1, c.T1, s.TimeS, c.Doing, c.Outside));
+        Console.WriteLine("  crew doing: " + string.Join(", ", s.Colonists.Where(c => c.Doing != CrewDoing.Dead).GroupBy(c => c.Doing).OrderByDescending(g => g.Count()).Select(g => $"{g.Count()} {g.Key}")));
+        if (s.Earth is { } e)
+        {
+            Console.WriteLine(string.Format(Inv, "  earth: goals met {0}/{1} | next window {2} launches sol {3:0}{4} | manifest {5} | {6}",
+                e.Goals.Count(g => g.State == GoalState.Met), e.Goals.Count, e.NextWindow, e.LaunchSol, e.LaunchHeld ? " (held: a ship waits in orbit)" : "",
+                e.Manifest.Count == 0 ? "empty" : string.Join(", ", e.Manifest.Select(l => $"{l.Count} {l.Label}")),
+                e.SeatFor >= 0 ? $"seats {e.SeatFor}: {(e.SeatOk ? "booked" : "held")} {e.SeatWhy}" : ""));
+            foreach (var sh in e.Ships.Where(x => x.State != ShipState.Down || x.LandSol > s.Sol - 10))
+                Console.WriteLine(string.Format(Inv, "  ship: {0} (window {1}) {2}, {3} seats, {4}{5}", sh.Label, sh.Window,
+                    sh.State switch { ShipState.Flying => $"lands sol {sh.LandSol:0}", ShipState.Parked => $"parked in orbit since sol {sh.ParkedSol:0.0}, supplies {sh.SuppliesLeftSols:0.0} sols: {sh.Why}", _ => $"down at {sh.X:0},{sh.Y:0}" },
+                    sh.Seats, string.Join(", ", sh.Cargo.Select(c => $"{c.Count} {c.Label}")),
+                    (sh.CargoDown && sh.State != ShipState.Down ? " (cargo down)" : "") + (sh.CrowdedSol >= 0 ? string.Format(Inv, " (crew landed crowded sol {0:0.0})", sh.CrowdedSol) : "")
+                    + (sh.LandWord.Length > 0 ? $" | earth: {sh.LandWord}" : "")));
+        }
         Console.WriteLine(string.Format(Inv, "  heat: outside {0:0.0} C | {1} | heat ledger error {2:0.0e0} J of {3:0.0} kWh in",
             s.OutsideK - 273.15, string.Join(" | ", s.Volumes.Take(6).Select(v => string.Format(Inv, "{0} {1:0.0} C (heaters {2:0.00}+{3:0.00} kW, radiator {4:0.00} kW)",
                 v.Name, v.TempK - 273.15, v.HeaterLsW / 1000, v.HeaterComfortW / 1000, v.RadiatorW / 1000))), s.HeatErrorJ, s.HeatInJ / 3.6e6));
@@ -155,6 +190,9 @@ public static class Program
         string Clock(double? v) => v is { } x ? x.ToString("0.0", Inv) + " sols" : $"> {horizon:0} sols";
         Console.WriteLine($"  forecast: air {Clock(f.AirSols)}{(f.AirWhat != null ? $" ({f.AirWhat})" : "")}, water {Clock(f.WaterSols)}, food {Clock(f.FoodSols)}, battery empty {Clock(f.BatteryEmptySols)} (lowest {f.BatteryMinFrac * 100:0.0}%), deaths ahead {f.DeathsAhead}, " +
             $"no spares {(f.SparesOutAtRateSols is { } so ? (f.SparesOutSols != null ? $"in {so:0.0} sols" : $"in ~{so:0} sols at this rate") : f.SparesGrowing ? "never at this rate" : $"> {horizon:0} sols (none used)")} ({f.SparesStartKg:0} -> {f.SparesEndKg:0} kg)");
+        if (f.SeatsFor > 0) Console.WriteLine($"  earth's word on {f.SeatsFor} seats: {f.SeatsWhy}");
+        if (f.CrowdedSols is { } cs) Console.WriteLine(string.Format(Inv, "  crowded landing ahead: {0} sol {1:0} ({2}){3}", f.CrowdedShip, Math.Floor(f.StartSol + cs), f.CrowdedNote,
+            f.CrowdedThenSols is { } ct ? string.Format(Inv, ", {0} sol {1:0}", f.CrowdedThenWhat, Math.Floor(f.StartSol + ct)) : ""));
         Console.WriteLine(string.Format(Inv, "  forecast heat and wear: homes {0:0.0} to {1:0.0} C, harm {2}{3}, first break {4}{5}",
             f.MinHomeK - 273.15, f.MaxHomeK - 273.15, Clock(f.TempSols), f.TempWhat != null ? $" ({f.TempWhat})" : "", Clock(f.BreakSols),
             f.BreakPart != null ? $" ({f.BreakPart} at {f.BreakBuildingId}{(f.BreakNoSpares ? ", no spares" : "")}){Deck.BreakThen(f)}" : ""));
