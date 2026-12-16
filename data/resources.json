@@ -9,5 +9,6 @@
   "water_clean": { "kind": "mass", "name": "Clean water" },
   "water_dirty": { "kind": "mass", "name": "Dirty water" },
   "food":        { "kind": "mass", "name": "Food" },
-  "waste":       { "kind": "mass", "name": "Solid waste" }
+  "waste":       { "kind": "mass", "name": "Solid waste" },
+  "spares":      { "kind": "mass", "name": "Spare parts", "note": "Earth-made spare parts in crates on the cargo pad (old repair_spare: about 40 kg a part, assumed). A repair takes its wear part's spares_kg; the worn parts it replaces leave as the scrap vent" }
 }

@@ -20,7 +20,7 @@ internal sealed class Model
     public readonly string[] ResId;
     public readonly ResourceKind[] ResKind;
     public readonly double[] ResMolar;
-    public readonly int ResPower, ResO2, ResCo2, ResN2, ResWaterClean, ResWaterDirty, ResFood, ResWaste;
+    public readonly int ResPower, ResO2, ResCo2, ResN2, ResWaterClean, ResWaterDirty, ResFood, ResWaste, ResSpares;
 
     // sites
     public readonly string[] SiteId;
@@ -30,7 +30,7 @@ internal sealed class Model
     // buildings
     public readonly string[] BId, BKind, BName;
     public readonly int[] BSite, BBand;
-    public readonly double[] BLifeS; // 0 = no wear part
+    public readonly int[] BVolume;      // its air volume's heat index, -1 if none
     public readonly double[] BX, BY, BRot, BHalfX, BHalfY; // centre in world metres; half extents after the turn
     public readonly bool[] BIndoor;     // has an air volume: a pressurised room
     public readonly bool[] BSwitchable; // has something a switch turns off (a converter, a generator, a place or a special)
@@ -84,8 +84,34 @@ internal sealed class Model
 
     // generators
     public readonly int[] GBuilding, GNet, GLaw; // 0 solar, 1 fission, 2 wind
+    public readonly double[] GThermalRatio, GRadiatorW, GCleanS; // waste heat per W out (0: none to shed), what its radiator sheds (W), crew-seconds to clean it (0: none)
+    public readonly int[] GWear, CWear;                          // the wear part a generator or converter wears with, -1 if none
+    public readonly double[] CHeatShare;                         // share of a converter's power that ends as heat where it stands (electrolysis keeps its efficiency as chemistry)
     public readonly double[] GArea, GEff, GDustPerSol, GRatedW, GFadePerYear, GRampS, GLifeYears;
     public readonly double[] GRadius, GHub, GCp, GCutIn, GRated, GCutOut;
+
+    // air volumes' heat (Heat part on a pressurised building): one per volume
+    public readonly int[] VBuilding, VSite;
+    public readonly double[] VUA, VCap, VHeaterW, VRadM2, VEps, VApproach, VPumpW;
+    public readonly int[] VDemandLs, VDemandComfort, VDemandPump; // -1 if none
+    public int VolumeCount => VBuilding.Length;
+    public readonly int[] SiteHomeVolume;  // the volume the site's crew live in, -1 if none
+    public readonly double Sigma, SinkK, CrewHeatW;
+
+    // wear parts: each wears one converter (of) or the building's machines; a repair job each
+    public readonly int[] WpBuilding;
+    public readonly string[] WpName, WpKey;
+    public readonly double[] WpLifeS, WpSparesKg, WpRepairS;
+    public int WearCount => WpBuilding.Length;
+
+    // maintenance jobs: a repair per wear part (JWear), then a cleaning per panel (JGen); crew work at the building
+    public readonly int[] JBuilding, JWear, JGen, JSite, JBand;
+    public readonly double[] JSparesKg, JWorkS;
+    public readonly string[] JKey;
+    public int JobCount => JBuilding.Length;
+    public readonly int[] SiteJobStart, SiteJobList;
+    public readonly int[] SiteSparesDemand; // per site: the spares pickup at its pad, -1 if none
+    public readonly int[] SiteSparesPad;    // per site: the building holding its spares (the cargo pad), -1 if none
 
     // places
     public readonly int[] PBuilding, PNet, PSite;
@@ -98,7 +124,9 @@ internal sealed class Model
 
     // demand template: converter inputs first (contiguous per converter), then places, crew, airlocks
     public readonly int DemandCount;
-    public readonly int[] DNet, DConv, DOwner, DBandBase, DKind, DIndex; // kind: 0 conv, 1 place, 2 crew, 3 airlock, 4 work tools, 5 kit pickup
+    public readonly int[] DNet, DConv, DOwner, DBandBase, DKind, DIndex; // kind: 0 conv, 1 place, 2 crew, 3 airlock, 4 work tools, 5 kit pickup, 6 heater (life support), 7 heater (comfort), 8 radiator pump, 9 spares pickup
+    public readonly int[] DHeatVol;     // power that ends as heat in this volume, -1 if none (heaters included)
+    public readonly double[] DHeatShare;
     public readonly string[] DPart;
     public readonly int[] CrewDemandO2, CrewDemandWater, CrewDemandFood; // per site, -1 if none
     public readonly int[] PlaceDemand, AirlockDemand;
@@ -118,7 +146,8 @@ internal sealed class Model
         ResIsKit = ResId.Select(r => data.Resources[r].IsKit).ToArray();
         int R(string id) { int i = Array.IndexOf(ResId, id); return i >= 0 ? i : throw new DataException($"resource '{id}' missing from resources.json"); }
         ResPower = R("power"); ResO2 = R("o2"); ResCo2 = R("co2"); ResN2 = R("n2");
-        ResWaterClean = R("water_clean"); ResWaterDirty = R("water_dirty"); ResFood = R("food"); ResWaste = R("waste");
+        ResWaterClean = R("water_clean"); ResWaterDirty = R("water_dirty"); ResFood = R("food"); ResWaste = R("waste"); ResSpares = R("spares");
+        Sigma = data.Law("stefan_boltzmann"); SinkK = data.Law("radiator_sink_k"); CrewHeatW = data.Crew.Need("heat_w");
 
         var links = plan.Links;
         int S = plan.Id.Length;
@@ -157,7 +186,12 @@ internal sealed class Model
 
         // ---- buildings and parts
         var bId = new List<string>(); var bKind = new List<string>(); var bName = new List<string>();
-        var bSite = new List<int>(); var bBand = new List<int>(); var bLife = new List<double>();
+        var bSite = new List<int>(); var bBand = new List<int>(); var bVol = new List<int>();
+        var gTr = new List<double>(); var gRadW = new List<double>(); var gClean = new List<double>(); var gWear = new List<int>(); var cWear = new List<int>(); var cHeat = new List<double>();
+        var vB = new List<int>(); var vS = new List<int>(); var vUA = new List<double>(); var vCap = new List<double>(); var vHeat = new List<double>();
+        var vRad = new List<double>(); var vEps = new List<double>(); var vApp = new List<double>(); var vPump = new List<double>();
+        var wpB = new List<int>(); var wpName = new List<string>(); var wpKey = new List<string>(); var wpLife = new List<double>(); var wpSp = new List<double>(); var wpRep = new List<double>();
+        double regolithK = data.Law("regolith_conductivity");
         var bX = new List<double>(); var bY = new List<double>(); var bRot = new List<double>(); var bHx = new List<double>(); var bHy = new List<double>();
         var bIndoor = new List<bool>(); var bSwitch = new List<bool>(); var bAirlock = new List<int>();
         var bState = new List<byte>(); var bWork = new List<int>(); var bTend = new List<int>();
@@ -205,7 +239,7 @@ internal sealed class Model
                 {
                     // a site or a teardown: no parts of its own yet (or any more), only the work: a kit store with a target and a seat
                     bWork.Add(wB.Count);
-                    bLife.Add(0);
+                    bVol.Add(-1);
                     wB.Add(b); wS.Add(s);
                     bool down = pb.State == LayoutEntry.ComingDown;
                     int kr = def.KitResource != null ? R(def.KitResource) : -1;
@@ -217,7 +251,9 @@ internal sealed class Model
                 }
                 bWork.Add(-1);
                 int storeOrdinal = 0, genOrdinal = 0;
-                double life = 0;
+                int c0 = cB.Count, g0 = gB.Count;
+                PartDef? heatPart = null; bool hasVolume = false;
+                var wearParts = new List<PartDef>();
                 int PartBand(PartDef p) => p.Band != null ? Spine.BandIndex(p.Band) : famBand;
                 bool anyPart = false;
                 foreach (var part in def.Parts)
@@ -226,7 +262,11 @@ internal sealed class Model
                     switch (part.Type)
                     {
                         case PartType.Wear:
-                            life = part.Need("life_sols") * SolS;
+                            wearParts.Add(part);
+                            break;
+                        case PartType.Heat:
+                            if (heatPart != null) throw new DataException($"{def.Id}: one heat part per building");
+                            heatPart = part;
                             break;
                         case PartType.Store when part.Resource == "kits":
                         {
@@ -280,6 +320,7 @@ internal sealed class Model
                         }
                         case PartType.AirVolume:
                         {
+                            hasVolume = true;
                             double vol = part.Need("volume_m3");
                             double leak = part.Get("leak_per_sol", 0) / SolS;
                             foreach (int r in new[] { ResO2, ResN2, ResCo2 })
@@ -329,12 +370,15 @@ internal sealed class Model
                             if (Math.Abs(massIn - massOut) > 1e-12 * Math.Max(1e-9, massIn))
                                 throw new DataException($"{def.Id} {part.Name}: mass in {massIn * DayS} kg/day != mass out {massOut * DayS} kg/day");
                             ConvBand.Add(PartBand(part));
+                            cWear.Add(-1);
+                            cHeat.Add(part.Law == "electrolysis" ? 1 - part.Need("efficiency") : 1);
                             break;
                         }
                         case PartType.Generator:
                         {
                             gB.Add(b); gN.Add(SiteNet[s, ResPower]); gKey.Add($"{pb.Id}#{genOrdinal++}");
                             gRad.Add(0); gHub.Add(0); gCp.Add(0); gCi.Add(0); gRt.Add(0); gCo.Add(0);
+                            gTr.Add(0); gRadW.Add(double.PositiveInfinity); gWear.Add(-1); gClean.Add(part.Get("clean_h", 0) * 3600);
                             if (part.Law == "solar")
                             {
                                 gL.Add(0); gA.Add(part.Need("area_m2")); gE.Add(part.Need("cell_efficiency")); gD.Add(part.Get("dust_loss_per_sol", 0));
@@ -372,7 +416,39 @@ internal sealed class Model
                     }
                 }
                 if (!anyPart) throw new DataException($"{def.Id} has no parts");
-                bLife.Add(life);
+                // heat: an air volume's walls, heater and radiator, or the radiator a machine sheds its waste heat by
+                bVol.Add(-1);
+                if (hasVolume)
+                {
+                    var h = heatPart ?? throw new DataException($"{def.Id}: an air volume needs a heat part (its walls and heater)");
+                    bVol[b] = vB.Count;
+                    vB.Add(b); vS.Add(s);
+                    vUA.Add(Heat.CoveredU(h.Need("wall_u"), h.Get("cover_m", 0), regolithK) * h.Need("wall_m2"));
+                    vCap.Add(h.Need("heat_capacity_mj_k") * 1e6); vHeat.Add(h.Need("heater_kw") * 1000);
+                    vRad.Add(h.Get("radiator_m2", 0)); vEps.Add(h.Get("emissivity", 0.9)); vApp.Add(h.Get("loop_approach_k", 0)); vPump.Add(h.Get("pump_kw", 0) * 1000);
+                }
+                else if (heatPart is { } h)
+                {
+                    double ratio = h.Need("thermal_ratio");
+                    if (ratio <= 1) throw new DataException($"{def.Id}: thermal_ratio is heat out per W of power, so above 1");
+                    double shed = Heat.RadiatorW(h.Need("emissivity"), Sigma, h.Need("radiator_m2"), h.Need("loop_k"), SinkK);
+                    if (gB.Count == g0) throw new DataException($"{def.Id}: a machine radiator sheds a generator's waste heat; it has none");
+                    for (int g = g0; g < gB.Count; g++) { gTr[g] = ratio - 1; gRadW[g] = shed; }
+                }
+                // wear: a part named by "of" (a converter), else every machine of the building; named ones win
+                foreach (var wp in wearParts.OrderBy(w => w.Of != null))
+                {
+                    int k = wpB.Count;
+                    wpB.Add(b); wpKey.Add($"{pb.Id}#w{wearParts.IndexOf(wp)}"); // its place among the building's wear parts, as written
+                    wpName.Add(wp.Of ?? def.Name);
+                    wpLife.Add(wp.Need("life_run_h") * 3600); wpSp.Add(wp.Get("spares_kg", 0)); wpRep.Add(Math.Max(Dt, wp.Need("repair_h") * 3600));
+                    bool any = false;
+                    for (int c = c0; c < cB.Count; c++)
+                        if (wp.Of == null || cName[c] == wp.Of) { cWear[c] = k; any = true; }
+                    if (wp.Of == null)
+                        for (int g = g0; g < gB.Count; g++) { gWear[g] = k; any = true; }
+                    if (!any) throw new DataException($"{def.Id}: wear part of '{wp.Of ?? "its machines"}' wears nothing (no such converter, or no machines)");
+                }
                 if (def.Special is { } sp)
                 {
                     if (sp.Kind != "airlock") throw new DataException($"{def.Id}: unknown special '{sp.Kind}'");
@@ -382,7 +458,11 @@ internal sealed class Model
             }
         }
 
-        BId = bId.ToArray(); BKind = bKind.ToArray(); BName = bName.ToArray(); BSite = bSite.ToArray(); BBand = bBand.ToArray(); BLifeS = bLife.ToArray();
+        BId = bId.ToArray(); BKind = bKind.ToArray(); BName = bName.ToArray(); BSite = bSite.ToArray(); BBand = bBand.ToArray(); BVolume = bVol.ToArray();
+        GThermalRatio = gTr.ToArray(); GRadiatorW = gRadW.ToArray(); GCleanS = gClean.ToArray(); GWear = gWear.ToArray(); CWear = cWear.ToArray(); CHeatShare = cHeat.ToArray();
+        VBuilding = vB.ToArray(); VSite = vS.ToArray(); VUA = vUA.ToArray(); VCap = vCap.ToArray(); VHeaterW = vHeat.ToArray();
+        VRadM2 = vRad.ToArray(); VEps = vEps.ToArray(); VApproach = vApp.ToArray(); VPumpW = vPump.ToArray();
+        WpBuilding = wpB.ToArray(); WpName = wpName.ToArray(); WpKey = wpKey.ToArray(); WpLifeS = wpLife.ToArray(); WpSparesKg = wpSp.ToArray(); WpRepairS = wpRep.ToArray();
         BX = bX.ToArray(); BY = bY.ToArray(); BRot = bRot.ToArray(); BHalfX = bHx.ToArray(); BHalfY = bHy.ToArray();
         BIndoor = bIndoor.ToArray(); BSwitchable = bSwitch.ToArray(); BAirlock = bAirlock.ToArray();
         BState = bState.ToArray(); BWork = bWork.ToArray(); BTend = bTend.ToArray();
@@ -396,7 +476,7 @@ internal sealed class Model
         CBuilding = cB.ToArray(); CName = cName.ToArray(); CMinLoad = cMin.ToArray();
         CInStart = cInS.ToArray(); CInCount = cInC.ToArray(); CInRes = inRes.ToArray(); CInNet = inNet.ToArray(); CInRate = inRate.ToArray();
         COutStart = cOutS.ToArray(); COutCount = cOutC.ToArray(); COutNet = outNet.ToArray(); COutVent = outVent.ToArray(); COutRate = outRate.ToArray();
-        foreach (var fixedLabel in new[] { "leak", "airlock", "spill" }) Vent(fixedLabel);
+        foreach (var fixedLabel in new[] { "leak", "airlock", "spill", "scrap" }) Vent(fixedLabel);
         VentLabels = vents.ToArray();
         GBuilding = gB.ToArray(); GNet = gN.ToArray(); GLaw = gL.ToArray(); GArea = gA.ToArray(); GEff = gE.ToArray(); GDustPerSol = gD.ToArray();
         GRatedW = gW.ToArray(); GFadePerYear = gF.ToArray(); GRampS = gRa.ToArray(); GLifeYears = gLi.ToArray();
@@ -486,6 +566,33 @@ internal sealed class Model
             AirlockDemand[a] = dNet.Count;
             dNet.Add(APowerNet[a]); dConv.Add(-1); dOwner.Add(ABuilding[a]); dBand.Add(la); dKind.Add(3); dIdx.Add(a); dPart.Add("Lock pump");
         }
+        // heat: each volume's heaters (life support, then comfort) and its radiator pump
+        int bHeat = Spine.BandIndex(Spine.BandOf.TryGetValue("heating", out var bh) ? bh : "life_support");
+        int bComfort = Spine.BandIndex(Spine.BandOf.TryGetValue("comfort_heat", out var bcf) ? bcf : "homes");
+        int bCool = Spine.BandIndex(Spine.BandOf.TryGetValue("cooling", out var bcl) ? bcl : "life_support");
+        int V = VBuilding.Length;
+        VDemandLs = new int[V]; VDemandComfort = new int[V]; VDemandPump = new int[V];
+        for (int v = 0; v < V; v++)
+        {
+            int b = VBuilding[v], net = SiteNet[VSite[v], ResPower];
+            VDemandLs[v] = dNet.Count; dNet.Add(net); dConv.Add(-1); dOwner.Add(b); dBand.Add(bHeat); dKind.Add(6); dIdx.Add(v); dPart.Add("Heater (life support)");
+            VDemandComfort[v] = dNet.Count; dNet.Add(net); dConv.Add(-1); dOwner.Add(b); dBand.Add(bComfort); dKind.Add(7); dIdx.Add(v); dPart.Add("Heater (comfort)");
+            VDemandPump[v] = -1;
+            if (VRadM2[v] <= 0) continue;
+            VDemandPump[v] = dNet.Count; dNet.Add(net); dConv.Add(-1); dOwner.Add(b); dBand.Add(bCool); dKind.Add(8); dIdx.Add(v); dPart.Add("Radiator pump");
+        }
+        // the spares pickup: crew waiting at a site's pad for spare parts ask for them in the spares band
+        int bSpares = Spine.BandIndex(Spine.BandOf.TryGetValue("spares", out var bsp) ? bsp : "industry");
+        var pad0 = Enumerable.Repeat(-1, S).ToArray();
+        for (int i = 0; i < SRes.Length; i++)
+            if (SRes[i] == ResSpares && pad0[BSite[SBuilding[i]]] < 0) pad0[BSite[SBuilding[i]]] = SBuilding[i];
+        SiteSparesPad = pad0;
+        SiteSparesDemand = Enumerable.Repeat(-1, S).ToArray();
+        for (int s = 0; s < S; s++)
+        {
+            if (pad0[s] < 0) continue;
+            SiteSparesDemand[s] = dNet.Count; dNet.Add(SiteNet[s, ResSpares]); dConv.Add(-1); dOwner.Add(pad0[s]); dBand.Add(bSpares); dKind.Add(9); dIdx.Add(s); dPart.Add("Spares");
+        }
         WToolDemand = new int[WBuilding.Length]; WPickupDemand = new int[WBuilding.Length];
         for (int w = 0; w < WBuilding.Length; w++)
         {
@@ -499,6 +606,19 @@ internal sealed class Model
         }
         DemandCount = dNet.Count;
         DNet = dNet.ToArray(); DConv = dConv.ToArray(); DOwner = dOwner.ToArray(); DBandBase = dBand.ToArray(); DKind = dKind.ToArray(); DIndex = dIdx.ToArray(); DPart = dPart.ToArray();
+        // where the power each demand uses ends as heat: in its building's own air volume (a converter's share, all of a bed, a lock pump, a heater);
+        // a radiator pump's heat leaves with the coolant, tools and outdoor machines warm Mars
+        DHeatVol = new int[DemandCount]; DHeatShare = new double[DemandCount];
+        for (int d = 0; d < DemandCount; d++)
+        {
+            DHeatVol[d] = -1;
+            if (NetRes[DNet[d]] != ResPower) continue;
+            int v = BVolume[DOwner[d]];
+            if (v < 0) continue;
+            double share = DKind[d] switch { 0 => CHeatShare[DConv[d]], 1 or 3 or 6 or 7 => 1, _ => 0 };
+            if (share <= 0) continue;
+            DHeatVol[d] = v; DHeatShare[d] = share;
+        }
 
         // homes per site, for colonists
         SiteHome = new int[S];
@@ -526,6 +646,26 @@ internal sealed class Model
         for (int i = 0; i < SRes.Length; i++)
             if (ResIsKit[SRes[i]] && SitePad[BSite[SBuilding[i]]] < 0) SitePad[BSite[SBuilding[i]]] = SBuilding[i];
         (SiteTendStart, SiteTendList) = PerSite(S, TBuilding.Length, t => BSite[TBuilding[t]]);
+
+        // maintenance jobs: a repair per wear part, a cleaning per panel that gathers dust
+        SiteHomeVolume = new int[S];
+        for (int s = 0; s < S; s++) SiteHomeVolume[s] = SiteHome[s] >= 0 ? BVolume[SiteHome[s]] : -1;
+        var jB = new List<int>(); var jW = new List<int>(); var jG = new List<int>(); var jSp = new List<double>(); var jWork = new List<double>(); var jKey = new List<string>(); var jBand = new List<int>();
+        for (int k = 0; k < WpBuilding.Length; k++)
+        {
+            int band = famBandOf(WpBuilding[k]);
+            for (int c = 0; c < CBuilding.Length; c++) if (CWear[c] == k) band = Math.Min(band, ConvBand[c]);
+            jB.Add(WpBuilding[k]); jW.Add(k); jG.Add(-1); jSp.Add(WpSparesKg[k]); jWork.Add(WpRepairS[k]); jKey.Add("repair:" + WpKey[k]); jBand.Add(band);
+        }
+        for (int g = 0; g < GBuilding.Length; g++)
+        {
+            if (GCleanS[g] <= 0 || GDustPerSol[g] <= 0) continue;
+            jB.Add(GBuilding[g]); jW.Add(-1); jG.Add(g); jSp.Add(0); jWork.Add(Math.Max(Dt, GCleanS[g])); jKey.Add("clean:" + GKey[g]); jBand.Add(famBandOf(GBuilding[g]));
+        }
+        JBuilding = jB.ToArray(); JWear = jW.ToArray(); JGen = jG.ToArray(); JSparesKg = jSp.ToArray(); JWorkS = jWork.ToArray(); JKey = jKey.ToArray(); JBand = jBand.ToArray();
+        JSite = JBuilding.Select(b => BSite[b]).ToArray();
+        (SiteJobStart, SiteJobList) = PerSite(S, JBuilding.Length, j => JSite[j]);
+        int famBandOf(int b) => BBand[b];
     }
 
     /// <summary>Items grouped by site, in their own order: (start per site, list).</summary>

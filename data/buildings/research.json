@@ -12,7 +12,7 @@
     },
     "parts": [
       { "part": "converter", "name": "Lab benches", "law": "fixed", "min_load": 1, "in": { "power_kw": 1.5 }, "out": {} },
-      { "part": "wear", "life_sols": 3000 }
+      { "part": "wear", "life_run_h": 20000, "spares_kg": 40, "repair_h": 2 }
     ]
   }
 }

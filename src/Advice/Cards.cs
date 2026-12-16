@@ -32,7 +32,23 @@ public static class Cards
                 ? string.Format(Inv, "Holds {0:0.0} of {1:0} kWh ({2:0}%)", st.Level / 3.6e6, st.Capacity / 3.6e6, st.Capacity > 0 ? st.Level / st.Capacity * 100 : 0)
                 : string.Format(Inv, "Holds {0:0.0} of {1:0} kg {2}", st.Level, st.Capacity, Why.Res(st.Resource)));
         if (b.Flows.Count == 0 && b.Stores.Count == 0 && !b.Off) lines.Add("Nothing flowing this tick");
-        lines.Add(string.Format(Inv, "Condition {0:0}%", b.Condition * 100));
+        if (b.Heat is { } v)
+        {
+            lines.Add(string.Format(Inv, "Temperature {0} (outside {1}); heaters hold {2} (life support) and {3} (homes), the radiator sheds over {4}",
+                Why.C(v.TempK), Why.C(v.OutsideK), Why.C(v.LifeSupportFloorK), Why.C(v.ComfortFloorK), Why.C(v.CoolAboveK)));
+            lines.Add(string.Format(Inv, "Heat in: machines {0:0.00} kW, crew {1:0.00} kW ({2}), heater {3:0.00} of {4:0.00} kW asked (life support) + {5:0.00} of {6:0.00} kW (comfort)",
+                v.MachinesW / 1000, v.CrewW / 1000, v.Crew, v.HeaterLsW / 1000, v.HeaterLsAskW / 1000, v.HeaterComfortW / 1000, v.HeaterComfortAskW / 1000));
+            lines.Add(string.Format(Inv, "Heat out: walls {0:0.00} kW (U x A {1:0.0} W/K), radiator {2:0.00} of {3:0.00} kW wanted ({4:0.00} kW at most)",
+                v.WallsW / 1000, v.UaWPerK, v.RadiatorW / 1000, v.RadiatorWantW / 1000, v.RadiatorCapW / 1000));
+        }
+        if (b.Radiator is { } rad)
+            lines.Add(string.Format(Inv, "Radiator: sheds {0:0.0} of {1:0.0} kW of waste heat{2}", rad.ShedW / 1000, rad.CapacityW / 1000, rad.Capped ? " (at its limit: the output is held to it)" : ""));
+        foreach (var w in b.Wear)
+            lines.Add(string.Format(Inv, "{0}: condition {1:0}%, output {2:0}%, {3}; a repair takes {4:0} kg of spares{5}", w.Part, w.Condition * 100, w.Output * 100,
+                w.Broken ? "broken" : w.SolsToBreak is { } t ? string.Format(Inv, "breaks in {0:0.0} sols at today's run", t) : "idle, not wearing",
+                w.SparesKg, w.Repair != null ? $" ({Why.Repair(w)})" : ""));
+        if (b.Cleaning != null || b.Dust < 1)
+            lines.Add(string.Format(Inv, "Dust: {0:0}% of its output left{1}", b.Dust * 100, b.Cleaning != null ? $" ({Why.Clean(b.Cleaning)})" : ""));
         return new Card($"{b.Name}  ({b.Id})", Why.Line(b, cuts), lines);
     }
 
@@ -53,16 +69,21 @@ public static class Cards
                 : $"Fetching kit from the cargo pad for {Name(c.JobFor ?? c.GoalId)} (suited)",
             CrewDoing.Building => byId.TryGetValue(c.AtId, out var site) && site.Work is { Down: true } ? $"Taking down {Name(c.AtId)} (suited)" : $"Building {Name(c.AtId)} (suited)",
             CrewDoing.Tending => $"Tending {Name(c.AtId)} (suited)",
+            CrewDoing.FetchingSpares => c.CarryKg > 0
+                ? string.Format(Inv, "Carrying {0:0} kg of spares to {1}", c.CarryKg, Name(c.JobFor ?? c.GoalId)) + (c.Outside ? " (suited)" : "")
+                : $"Fetching spares from the cargo pad for {Name(c.JobFor ?? c.GoalId)} (suited)",
+            CrewDoing.Repairing => $"Repairing {Name(c.AtId)}" + (c.Outside ? " (suited)" : ""),
+            CrewDoing.Cleaning => $"Cleaning {Name(c.AtId)} (suited)",
             _ => "",
         };
         var lines = new List<string> { doing };
         if (c.GoalId != c.AtId && c.Doing != CrewDoing.Dead) lines.Add($"Heading for {Name(c.GoalId)}");
-        lines.Add(string.Format(Inv, "O2 {0:0}%   water {1:0}%   food {2:0}%   rest {3:0}%", c.O2 * 100, c.Water * 100, c.Food * 100, c.Sleep * 100));
+        lines.Add(string.Format(Inv, "O2 {0:0}%   water {1:0}%   food {2:0}%   rest {3:0}%   warmth {4:0}%", c.O2 * 100, c.Water * 100, c.Food * 100, c.Sleep * 100, c.Warm * 100));
         string why = c.Alive ? "Fine" : "Dead";
         if (c.Alive)
         {
             var home = byId.TryGetValue(c.HomeId, out var h) ? h : null;
-            var worst = new[] { ("O2", c.O2), ("water", c.Water), ("food", c.Food), ("rest", c.Sleep) }.MinBy(x => x.Item2);
+            var worst = new[] { ("O2", c.O2), ("water", c.Water), ("food", c.Food), ("rest", c.Sleep), ("warmth", c.Warm) }.MinBy(x => x.Item2);
             if (c.Doing == CrewDoing.WaitingLock && c.AirlockId != null && byId.TryGetValue(c.AirlockId, out var lk))
             {
                 var lockCut = s.Cuts.FirstOrDefault(x => x.BuildingId == lk.Id && x.Part == "Lock pump");
@@ -73,7 +94,9 @@ public static class Cards
             else if (worst.Item2 < 0.5 && home != null)
             {
                 var cut = s.Cuts.FirstOrDefault(x => x.BuildingId == home.Id && (worst.Item1 == "rest" ? x.Part == "Beds" : x.Part is "Breathing" or "Drinking" or "Eating"));
-                why = cut != null ? $"Low {worst.Item1}: " + Why.Line(home, new[] { cut }) : $"Low {worst.Item1}";
+                if (worst.Item1 == "warmth" && home.Heat is { } hv)
+                    why = $"Low warmth: " + (Why.Heat(home, hv, s.Cuts.Where(x => x.BuildingId == home.Id).ToList()) ?? $"{home.Name} {Why.C(hv.TempK)}");
+                else why = cut != null ? $"Low {worst.Item1}: " + Why.Line(home, new[] { cut }) : $"Low {worst.Item1}";
             }
             else if (worst.Item2 < 0.5) why = $"Low {worst.Item1}";
             if (home != null) lines.Add($"Home: {home.Name}");

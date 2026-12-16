@@ -14,8 +14,9 @@
       "source": "old devices.json solar_tile: 10 m2 per tile, 20% cells (Spec 5.2, placeholders); dust from old constants panel_dust.loss_rate (lander and rover dust histories, about 0.2% a sol)"
     },
     "parts": [
-      { "part": "generator", "law": "solar", "area_m2": 10, "cell_efficiency": 0.2, "dust_loss_per_sol": 0.002 },
-      { "part": "wear", "life_sols": 6000 }
+      { "part": "generator", "law": "solar", "area_m2": 10, "cell_efficiency": 0.2, "dust_loss_per_sol": 0.002, "clean_h": 0.25,
+        "clean_note": "Cleaning: a suited colonist, 0.25 h a tile (old panels.clean_time_h, placeholder), when the dust leaves under spine wear.clean_below" },
+      { "part": "wear", "life_run_h": 60000, "spares_kg": 40, "repair_h": 2, "note": "Cells and wiring: about ten years of daylight. Placeholder" }
     ]
   },
 
@@ -35,7 +36,9 @@
     },
     "parts": [
       { "part": "generator", "law": "fission", "rated_kw": 6.7, "fade_per_year": 0.03, "ramp_h": 6, "life_years": 10 },
-      { "part": "wear", "life_sols": 3557 }
+      { "part": "heat", "thermal_ratio": 4.33, "radiator_m2": 24, "emissivity": 0.9, "loop_k": 390,
+        "note": "Thermal ratio 4.33 (NASA Kilopower 43.3 kWth / 10 kWe; old kilopower.thermal_ratio): 22.3 kW of waste heat at 6.7 kWe. Radiator: the old unit's 390 K coated panels (emissivity 0.9), sized here at 24 m2 to shed 26 kW to the 210 K sky. Its output is capped at what the radiator can shed" },
+      { "part": "wear", "life_run_h": 87600, "spares_kg": 120, "repair_h": 16, "note": "Pumps, Stirling convertors and controls: ten years of running (the fission law's own service life). Three spares, placeholder" }
     ]
   },
 
@@ -52,7 +55,8 @@
     },
     "parts": [
       { "part": "generator", "law": "fission", "rated_kw": 3.0, "fade_per_year": 0.03, "ramp_h": 6, "life_years": 10 },
-      { "part": "wear", "life_sols": 3557 }
+      { "part": "heat", "thermal_ratio": 4.33, "radiator_m2": 11, "emissivity": 0.9, "loop_k": 390, "note": "As the big unit: 10 kW of waste heat at 3 kWe, 11 m2 sheds 11.9 kW" },
+      { "part": "wear", "life_run_h": 87600, "spares_kg": 120, "repair_h": 16, "note": "As the big unit" }
     ]
   },
 
@@ -71,8 +75,7 @@
       "source": "old devices.json battery_bank: 50 kWh usable, 10 kW in and out, 90% round trip, split as sqrt on charge and on discharge (placeholders)"
     },
     "parts": [
-      { "part": "store", "resource": "power", "capacity_kwh": 50, "charge_kw": 10, "discharge_kw": 10, "round_trip": 0.9 },
-      { "part": "wear", "life_sols": 3000 }
+      { "part": "store", "resource": "power", "capacity_kwh": 50, "charge_kw": 10, "discharge_kw": 10, "round_trip": 0.9 }
     ]
   },
 
@@ -108,7 +111,7 @@
     },
     "parts": [
       { "part": "generator", "law": "wind", "rotor_radius_m": 10, "hub_height_m": 20, "power_coefficient": 0.35, "cut_in_m_s": 3, "rated_m_s": 16, "cut_out_m_s": 40 },
-      { "part": "wear", "life_sols": 6000 }
+      { "part": "wear", "life_run_h": 40000, "spares_kg": 80, "repair_h": 6, "note": "Bearings and the generator: about five years of turning. Placeholder" }
     ]
   }
 }

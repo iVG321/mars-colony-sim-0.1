@@ -12,7 +12,7 @@
     },
     "parts": [
       { "part": "converter", "name": "Workshop tools", "law": "fixed", "min_load": 0.4, "in": { "power_kw": 3.0 }, "out": {} },
-      { "part": "wear", "life_sols": 3000 }
+      { "part": "wear", "life_run_h": 20000, "spares_kg": 40, "repair_h": 2 }
     ]
   },
 
@@ -25,10 +25,11 @@
       "build_cost": { "kit_kg": 0, "crates": 1, "crew_hours": 0 },
       "unlock": "start",
       "model": "cargo_pad",
-      "source": "Where the landing cargo stands: crated kits on pallets, carried from here to their sites. Holds up to 20 t of each kit (placeholder: room is not yet a limit)"
+      "source": "Where the landing cargo stands: crated kits on pallets, carried from here to their sites. Holds up to 20 t of each kit (placeholder: room is not yet a limit). The spare parts crates stand here too"
     },
     "parts": [
-      { "part": "store", "resource": "kits", "capacity_kg": 20000 }
+      { "part": "store", "resource": "kits", "capacity_kg": 20000 },
+      { "part": "store", "resource": "spares", "capacity_kg": 2000 }
     ]
   }
 }

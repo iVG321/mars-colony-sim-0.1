@@ -10,7 +10,8 @@ public sealed record CutSnap(
 
 public sealed record BuildingSnap(
     string Id, string Kind, string Name, string Site, string Band, int Bump,
-    /// <summary>Least run share of its converters (1 = all running fully), or 1 with none.</summary>
+    /// <summary>Least run share of its converters (1 = all running fully), or 1 with none. Condition: its most worn part's (1 with no wear part).
+    /// WornOut: every machine it has is broken, so it does nothing (a single broken part is in Wear).</summary>
     double Run, double Condition, bool WornOut, double PowerW,
     IReadOnlyList<PartRunSnap> Parts)
 {
@@ -35,7 +36,42 @@ public sealed record BuildingSnap(
     /// <summary>A standing building with a work seat (the grow module): seats, and the crew at them now.</summary>
     public int TendSeats { get; init; }
     public int Tending { get; init; }
+    /// <summary>Its wear parts, one per worn machine part (a building with no wear part: empty).</summary>
+    public IReadOnlyList<WearSnap> Wear { get; init; } = Array.Empty<WearSnap>();
+    /// <summary>A pressurised room: its air volume's heat. Null for anything else.</summary>
+    public VolumeSnap? Heat { get; init; }
+    /// <summary>A machine that sheds waste heat (the Kilopower): its radiator. Null for anything else.</summary>
+    public RadiatorSnap? Radiator { get; init; }
+    /// <summary>A panel: the share of its output dust leaves it (1 clean), and its cleaning job while it wants one.</summary>
+    public double Dust { get; init; } = 1;
+    public JobSnap? Cleaning { get; init; }
 }
+
+/// <summary>
+/// One wear part: Part is the converter it wears (or the building's name for all its machines). Condition 1 new to 0 broken; Output the
+/// share it still gives; Worn under the spine's worn_below (a repair is posted); RunShare how hard it ran last tick; SolsToBreak at that
+/// run (null while it stands idle); SparesKg a repair takes. Repair: its job while it is worn.
+/// </summary>
+public sealed record WearSnap(string Part, double Condition, double Output, bool Worn, bool Broken, double RunShare, double? SolsToBreak, double SparesKg, JobSnap? Repair);
+
+/// <summary>A maintenance job (a repair or a cleaning): spares at it and needed (kg), on the site's pad now, work done and needed
+/// (crew-seconds), crew on it (walking, fetching or at the seat) and at the seat now.</summary>
+public sealed record JobSnap(bool IsRepair, double SparesHereKg, double SparesNeedKg, double PadSparesKg, double DoneS, double NeedS, int Crew, int Working, int Fetching)
+{
+    public double Done => NeedS > 0 ? Math.Clamp(DoneS / NeedS, 0, 1) : 1;
+}
+
+/// <summary>
+/// One air volume's heat last tick (W): what came in (its machines' power, its crew's bodies, its heaters) and what went out (its walls to
+/// the outside air, its radiator). Heaters and the radiator: asked (what lands the room on its setpoints) and got (what the solver gave).
+/// </summary>
+public sealed record VolumeSnap(string BuildingId, string Name, string Site, double TempK, double OutsideK,
+    double MachinesW, double CrewW, int Crew, double HeaterLsW, double HeaterLsAskW, double HeaterComfortW, double HeaterComfortAskW, double HeaterRatedW,
+    double WallsW, double RadiatorW, double RadiatorWantW, double RadiatorCapW, double UaWPerK, bool CrewHome,
+    double LifeSupportFloorK, double ComfortFloorK, double CoolAboveK);
+
+/// <summary>A machine radiator: the waste heat it shed last tick and the most it can (W). Capped: its machine was held under its output by it.</summary>
+public sealed record RadiatorSnap(double ShedW, double CapacityW, bool Capped);
 
 /// <summary>
 /// The work on a site (or a building coming down). Kit: its store, filled crate by crate from the pad. DoneS/NeedS: crew-seconds of
@@ -52,7 +88,7 @@ public sealed record WorkSnap(
 /// <summary>One flow of a building last tick. Vent: it left the colony under that label.</summary>
 public sealed record FlowSnap(string Part, string Resource, double PerS, bool Vent);
 
-public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending }
+public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning }
 
 /// <summary>
 /// One colonist. Where they are: on a leg from (X0, Y0) at T0 to (X1, Y1) at T1 (sim seconds), a straight line,
@@ -66,6 +102,10 @@ public sealed record CrewMemberSnap(
     /// <summary>Kit in their hands (kg), and the building their job is for (a site, or what they tend).</summary>
     public double CarryKg { get; init; }
     public string? JobFor { get; init; }
+    /// <summary>Warmth: 1 fine, drains past the cold or hot harm line of their home's air, 0 dead.</summary>
+    public double Warm { get; init; } = 1;
+    /// <summary>The temperature of their home's air (K), or NaN with no home volume.</summary>
+    public double HomeK { get; init; } = double.NaN;
     public (double X, double Y) At(double timeS)
     {
         double span = T1 - T0;
@@ -81,7 +121,11 @@ public sealed record StoreSnap(string Resource, string Name, double Level, doubl
 
 public sealed record AirSnap(string Site, double O2Kpa, double Co2Kpa, double N2Kpa, double VolumeM3);
 
-public sealed record CrewSnap(int Alive, int Dead, double MinO2, double MinWater, double MinFood, double MinSleep, double MeanSleep);
+public sealed record CrewSnap(int Alive, int Dead, double MinO2, double MinWater, double MinFood, double MinSleep, double MeanSleep)
+{
+    /// <summary>The lowest warmth (1 fine, 0 dead of cold or heat).</summary>
+    public double MinWarm { get; init; } = 1;
+}
 
 public sealed record LedgerSnap(
     double MassStartKg, double MassNowKg, double MassVentedKg, double MassErrorKg,
@@ -113,6 +157,21 @@ public sealed class ColonySnapshot
     public required double BatteryCapacityJ { get; init; }
     /// <summary>Counts layout changes (a site placed, finished, torn down): the view redraws the buildings when it moves.</summary>
     public int LayoutVersion { get; init; }
+    /// <summary>Every air volume's own heat, in building order. Never averaged: each room has its own temperature.</summary>
+    public IReadOnlyList<VolumeSnap> Volumes { get; init; } = Array.Empty<VolumeSnap>();
+    /// <summary>The outside air now (K).</summary>
+    public double OutsideK { get; init; }
+    /// <summary>Spare parts on every pad (kg), and what one repair takes most often (kg), to count repairs left.</summary>
+    public double SparesKg { get; init; }
+    public double SparesPerRepairKg { get; init; }
+    /// <summary>Open maintenance jobs: worn parts waiting for repair, dusty panels waiting for cleaning; and broken parts.</summary>
+    public int RepairsOpen { get; init; }
+    public int CleaningsOpen { get; init; }
+    public int PartsBroken { get; init; }
+    /// <summary>The heat ledger: what the volumes held at the start, what came in, what went out, and the error (J).</summary>
+    public double HeatInJ { get; init; }
+    public double HeatOutJ { get; init; }
+    public double HeatErrorJ { get; init; }
 }
 
 /// <summary>Clocks from running the same solver ahead on a copy. Null = not within the horizon.</summary>
@@ -126,4 +185,16 @@ public sealed class ForecastSnapshot
     public double? BatteryEmptySols { get; init; }
     public required double BatteryMinFrac { get; init; }
     public required int DeathsAhead { get; init; }
+    /// <summary>When a home's air first passes a harm line (cold or heat), and what.</summary>
+    public double? TempSols { get; init; }
+    public string? TempWhat { get; init; }
+    /// <summary>The first part to break within the horizon (a worn part the crew did not repair in time), its building, and whether its
+    /// site's pad had the spares for it when it broke.</summary>
+    public double? BreakSols { get; init; }
+    public string? BreakPart { get; init; }
+    public string? BreakBuildingId { get; init; }
+    public bool BreakNoSpares { get; init; }
+    /// <summary>The lowest and highest home temperature ahead (K).</summary>
+    public double MinHomeK { get; init; } = double.NaN;
+    public double MaxHomeK { get; init; } = double.NaN;
 }

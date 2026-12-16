@@ -140,6 +140,7 @@ public static class Loader
                 Band = p.TryGetProperty("band", out var bd) ? bd.GetString() : null,
                 Resource = resource,
                 Serves = p.TryGetProperty("serves", out var sv) ? sv.GetString() : null,
+                Of = p.TryGetProperty("of", out var of) ? of.GetString() : null,
                 Num = num,
                 In = p.TryGetProperty("in", out var fi) ? Flows(id, fi, res, day, sol, input: true) : Array.Empty<Flow>(),
                 Out = p.TryGetProperty("out", out var fo) ? Flows(id, fo, res, day, sol, input: false) : Array.Empty<Flow>(),
@@ -273,8 +274,14 @@ public static class Loader
                 FillToFrac = Opt(t.Value, "fill_to_frac"), DrainToKg = Opt(t.Value, "drain_to_kg"),
             };
         }
+        var heat = r.GetProperty("heat");
+        var wear = r.GetProperty("wear");
+        double V(JsonElement e, string k) => e.TryGetProperty(k, out var x) && x.ValueKind == JsonValueKind.Object && x.TryGetProperty("value", out var v) ? v.GetDouble()
+            : throw new DataException($"spine.json: missing {{ \"value\" }} for '{k}'");
         return new Spine
         {
+            Heat = new HeatRules { LifeSupportFloorK = V(heat, "life_support_floor_k"), ComfortFloorK = V(heat, "comfort_floor_k"), CoolAboveK = V(heat, "cool_above_k") },
+            Wear = new WearRules { WornBelow = V(wear, "worn_below"), WornOutputAtZero = V(wear, "worn_output_at_zero"), CleanBelow = V(wear, "clean_below") },
             TeardownShare = r.TryGetProperty("construction", out var con) ? Num(con, "teardown_share", 0.5) : 0.5,
             Bands = bands,
             BumpBands = (int)r.GetProperty("bump").GetProperty("bands").GetDouble(),

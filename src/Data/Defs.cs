@@ -29,6 +29,8 @@ public sealed class PartDef
     public string? Band { get; init; }
     public string? Resource { get; init; }
     public string? Serves { get; init; }
+    /// <summary>A wear part: the name of the part it wears (a converter's name), or null for the building's machines as a whole.</summary>
+    public string? Of { get; init; }
     /// <summary>Plain numbers of the part, by key, as written (units in the key).</summary>
     public required IReadOnlyDictionary<string, double> Num { get; init; }
     public IReadOnlyList<Flow> In { get; init; } = Array.Empty<Flow>();
@@ -92,8 +94,32 @@ public sealed class StoreTarget
     public double? FillToKpa, DrainToKpa, FillToFrac, DrainToKg;
 }
 
+/// <summary>spine.json heat: the setpoints every air volume is held to, and the bands that pay for them.</summary>
+public sealed class HeatRules
+{
+    /// <summary>The life support heater holds the volume at or above this (K).</summary>
+    public required double LifeSupportFloorK { get; init; }
+    /// <summary>The comfort heater (homes band) holds it at or above this (K).</summary>
+    public required double ComfortFloorK { get; init; }
+    /// <summary>The radiator sheds heat above this (K).</summary>
+    public required double CoolAboveK { get; init; }
+}
+
+/// <summary>spine.json wear: when a part counts as worn, what it gives then, and when a panel wants cleaning.</summary>
+public sealed class WearRules
+{
+    /// <summary>Under this condition a part is worn: a repair is posted and its output falls.</summary>
+    public required double WornBelow { get; init; }
+    /// <summary>Output share just before it breaks (condition 0+); it falls linearly to this from full at WornBelow.</summary>
+    public required double WornOutputAtZero { get; init; }
+    /// <summary>A panel whose dust leaves less than this share of its output posts a cleaning job.</summary>
+    public required double CleanBelow { get; init; }
+}
+
 public sealed class Spine
 {
+    public required HeatRules Heat { get; init; }
+    public required WearRules Wear { get; init; }
     /// <summary>Coming down takes this share of the crew hours that putting it up took.</summary>
     public double TeardownShare { get; init; } = 0.5;
     public required string[] Bands { get; init; }

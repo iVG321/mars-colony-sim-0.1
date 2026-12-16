@@ -402,7 +402,8 @@ public partial class GameSession : Node3D
         var cutIds = new HashSet<string>(s.Cuts.Select(x => x.BuildingId), StringComparer.Ordinal);
         foreach (var (b, line) in Why.Lines(s))
             if (b.Work != null) lines[b.Id] = $"{b.Name}: {Why.Site(b, s)}";
-            else if (b.Off || b.WornOut || cutIds.Contains(b.Id)) lines[b.Id] = ShortLabel(b, line);
+            else if (b.Off || b.WornOut || cutIds.Contains(b.Id) || b.Wear.Any(w => w.Worn) || b.Cleaning != null || b.Radiator is { Capped: true }
+                || (b.Heat is { } v && Why.Heat(b, v, null) != null)) lines[b.Id] = ShortLabel(b, line);
         return lines;
     }
 

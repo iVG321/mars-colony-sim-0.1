@@ -23,7 +23,7 @@ public sealed class NotSavedAttribute : Attribute;
 public sealed partial class Colony
 {
     /// <summary>Bump this when the file layout or the meaning of a saved field changes. A save of another format is refused with a clear reason.</summary>
-    public const int SaveFormat = 2; // 2: the layout is state (buildings placed, built, torn down)
+    public const int SaveFormat = 3; // 2: the layout is state (buildings placed, built, torn down); 3: heat per volume, wear per part, maintenance jobs
     static readonly byte[] Magic = "MCSSAVE1"u8.ToArray();
 
     /// <summary>The colony's layout and the parts its buildings are made of, as counts and a hash: a save fits only the same shape.
@@ -41,6 +41,9 @@ public sealed partial class Colony
             foreach (var n in m.CName) Mix(n);
             foreach (var id in m.ResId) Mix(id);
             foreach (var v in m.VentLabels) Mix(v);
+            foreach (var k in m.WpKey) Mix(k);
+            foreach (var k in m.JKey) Mix(k);
+            foreach (int b in m.VBuilding) Mix(m.BId[b]);
             return $"b{m.BuildingCount} s{m.StoreCount} c{m.ConvCount} g{m.GKey.Length} crew{m.CrewCount} sites{m.SiteId.Length} #{h:x16}";
         }
     }
