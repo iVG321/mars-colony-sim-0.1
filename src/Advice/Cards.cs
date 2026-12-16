@@ -22,15 +22,15 @@ public static class Cards
                 : $"Band: {Why.Band(bb)}{BumpText(b.Bump)}");
         else lines.Add($"Band: {band} (locked on top: no bump)");
         foreach (var c in cuts)
-            lines.Add(string.Format(Inv, "Cut: {0} {1} got {2} of {3}", c.Part, Why.Res(c.Resource), Rate(c.Resource, c.GotPerS), Rate(c.Resource, c.AskedPerS)));
+            lines.Add(string.Format(Inv, "Cut: {0} {1} got {2} of {3}", c.Part, Why.Res(s.Labels, c.Resource), Rate(c.Resource, c.GotPerS), Rate(c.Resource, c.AskedPerS)));
         foreach (var f in b.Flows.Where(f => f.PerS > 0).OrderByDescending(f => f.Resource == "power"))
-            lines.Add($"+ {Rate(f.Resource, f.PerS)} {Res(f)}  ({f.Part})");
+            lines.Add($"+ {Rate(f.Resource, f.PerS)} {Res(s.Labels, f)}  ({f.Part})");
         foreach (var f in b.Flows.Where(f => f.PerS < 0).OrderByDescending(f => f.Resource == "power"))
-            lines.Add($"- {Rate(f.Resource, -f.PerS)} {Res(f)}  ({f.Part})");
+            lines.Add($"- {Rate(f.Resource, -f.PerS)} {Res(s.Labels, f)}  ({f.Part})");
         foreach (var st in b.Stores)
             lines.Add(st.Resource == "power"
                 ? string.Format(Inv, "Holds {0:0.0} of {1:0} kWh ({2:0}%)", st.Level / 3.6e6, st.Capacity / 3.6e6, st.Capacity > 0 ? st.Level / st.Capacity * 100 : 0)
-                : string.Format(Inv, "Holds {0:0.0} of {1:0} kg {2}", st.Level, st.Capacity, Why.Res(st.Resource)));
+                : string.Format(Inv, "Holds {0:0.0} of {1:0} kg {2}", st.Level, st.Capacity, Why.Res(s.Labels, st.Resource)));
         if (b.Flows.Count == 0 && b.Stores.Count == 0 && !b.Off) lines.Add("Nothing flowing this tick");
         if (b.Heat is { } v)
         {
@@ -106,7 +106,7 @@ public static class Cards
 
     static string BumpText(int bump) => bump == 0 ? "" : bump < 0 ? $" (bumped up {-bump})" : $" (bumped down {bump})";
 
-    static string Res(FlowSnap f) => f.Vent ? $"{f.Resource.Replace('_', ' ')} vented" : Why.Res(f.Resource);
+    static string Res(IReadOnlyDictionary<string, ResourceLabel> labels, FlowSnap f) => f.Vent ? $"{Why.Res(labels, f.Resource)} vented" : Why.Res(labels, f.Resource);
 
     /// <summary>Power in kW; mass in kg per Earth day.</summary>
     public static string Rate(string resource, double perS) => resource == "power"

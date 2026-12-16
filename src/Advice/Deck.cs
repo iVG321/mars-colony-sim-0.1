@@ -246,7 +246,7 @@ public static class Deck
         if (cutBuildings <= 6) needs.AddRange(perBuilding);
         else
             foreach (var ((band, why), (count, first, res)) in folded.OrderBy(k => Array.IndexOf(s.Bands, k.Key.Band)))
-                needs.Add(new Need($"{Plural(count, "building")} cut in {Why.Band(band)}", Reason(why, band, res), BandTone(band), CellOf(res), first));
+                needs.Add(new Need($"{Plural(count, "building")} cut in {Why.Band(band)}", Reason(s.Labels, why, band, res), BandTone(band), CellOf(res), first));
         if (worn > 0) needs.Add(new Need(worn == 1 ? $"{Name(s, firstWorn!)} broken" : $"{worn} buildings broken", "off until repaired", Tone.Warning, "spares", firstWorn));
         if (off > 0) needs.Add(new Need(off == 1 ? $"{Name(s, firstOff!)} switched off" : $"{off} buildings switched off", "by you: Switch on is on its card", Tone.Notice, "power", firstOff));
 
@@ -348,21 +348,13 @@ public static class Deck
     static List<DeckRow> IndustryRows(ColonySnapshot s, Dictionary<string, StoreSnap> st)
     {
         var rows = new List<DeckRow>();
-        foreach (var (id, tip) in new[]
-        {
-            ("regolith", "Dug by the regolith digger; the smelter and the brick press eat it"),
-            ("steel", "From the smelter (and the scrap crucible); the workshop turns it into spares and building parts"),
-            ("slag", "What the smelter leaves: 11 kg a kg of steel. A full heap stops the smelter; the brick press works it down"),
-            ("polymer", "From the polymer plant: cabin CO₂ and clean water"),
-            ("bricks", "From the brick press: for the metal shop and the slag heap"),
-            ("parts", "Building parts from the workshop's parts bench: Mars-made buildings take them"),
-            ("scrap", "Worn parts back from repairs: the scrap crucible melts them back into steel"),
-        })
+        // the chain's resources are the ones data gives a tip (data/resources.json), in data order
+        foreach (var (id, tip) in s.Labels.Values.Where(l => l.Tip.Length > 0).Select(l => (l.Id, l.Tip)))
         {
             if (!st.TryGetValue(id, out var x) || x.Capacity <= 0) continue;
             bool full = x.Level >= x.Capacity * 0.995;   // a store eases off just short of full
             rows.Add(new DeckRow(x.Name, string.Format(Inv, x.Capacity >= 2000 ? "{0:0.0} / {1:0.0} t" : "{0:0} / {1:0} kg", x.Capacity >= 2000 ? x.Level / 1000 : x.Level, x.Capacity >= 2000 ? x.Capacity / 1000 : x.Capacity),
-                full && id is "slag" or "regolith" or "bricks" ? Tone.Notice : Tone.Calm, tip + (full ? " (full)" : "")));
+                full ? Tone.Notice : Tone.Calm, tip + (full ? " (full)" : "")));
         }
         return rows;
     }
@@ -401,7 +393,7 @@ public static class Deck
                 bool vent = kv.Key.EndsWith("|vent", StringComparison.Ordinal);
                 string res = vent ? kv.Key[..^5] : kv.Key;
                 string tip = string.Join("\n", b.Flows.Where(x => x.Resource == res && x.Vent == vent && (head == "TAKES IN" ? x.PerS < 0 : x.PerS > 0)).Select(x => $"{x.Part}: {Cards.Rate(res, Math.Abs(x.PerS))}"));
-                return new DeckRow(vent ? $"{res.Replace('_', ' ')} (vented)" : Cap(Why.Res(res)), Cards.Rate(res, kv.Value), Tone.Calm, tip);
+                return new DeckRow(vent ? $"{Cap(Why.Res(b.Labels, res))} (vented)" : Cap(Why.Res(b.Labels, res)), Cards.Rate(res, kv.Value), Tone.Calm, tip);
             }).ToList());
 
         var state = new List<DeckRow>();
@@ -422,7 +414,7 @@ public static class Deck
             state.Add(new DeckRow("Radiator", string.Format(Inv, "{0:0.0} of {1:0.0} kW", rad.ShedW / 1000, rad.CapacityW / 1000), rad.Capped ? Tone.Warning : Tone.Calm,
                 rad.Capped ? "Its waste heat is at the radiator's limit: the output is held to what it can shed" : "Waste heat shed to the sky, of what the radiator can shed"));
         foreach (var c in cuts)
-            state.Add(new DeckRow($"{c.Part}: {Why.Res(c.Resource)}", $"{Cards.Rate(c.Resource, c.GotPerS)} of {Cards.Rate(c.Resource, c.AskedPerS)}", Tone.Warning, Why.Line(b, new[] { c })));
+            state.Add(new DeckRow($"{c.Part}: {Why.Res(b.Labels, c.Resource)}", $"{Cards.Rate(c.Resource, c.GotPerS)} of {Cards.Rate(c.Resource, c.AskedPerS)}", Tone.Warning, Why.Line(b, new[] { c })));
         foreach (var p in b.Parts)
             if (p.Want > 0 && !cuts.Any(c => c.Part == p.Name)) state.Add(new DeckRow(p.Name, string.Format(Inv, "{0:0}%", p.Run * 100), Tone.Calm, string.Format(Inv, "Running at {0:0}% of rated; wanted {1:0}%", p.Run * 100, p.Want * 100)));
         foreach (var st in b.Stores)
@@ -449,13 +441,13 @@ public static class Deck
             foreach (var mt in w.Materials)
             {
                 string label = mt.IsKit ? "Kit here" : $"{mt.Name} here";
-                string src = mt.IsKit ? "on the cargo pad" : mt.HasSource ? $"in the {Why.StoreName(mt.Resource)} ({mt.SourceName})" : $"none: no {Why.StoreName(mt.Resource)} at this site";
+                string src = mt.IsKit ? "on the cargo pad" : mt.HasSource ? $"in the {Why.StoreName(b.Labels, mt.Resource)} ({mt.SourceName})" : $"none: no {Why.StoreName(b.Labels, mt.Resource)} at this site";
                 kit.Add(new DeckRow(label, string.Format(Inv, "{0:0} / {1:0} kg", mt.HaveKg, mt.NeedKg), mt.HaveKg < mt.NeedKg - 1e-6 ? Tone.Calm : Tone.Good,
                     (mt.IsKit ? "The site's store for its Earth kit, carried crate by crate from the cargo pad"
-                              : $"The site's store for its {mt.Name.ToLowerInvariant()}, made on Mars and carried from the {Why.StoreName(mt.Resource)}") +
+                              : $"The site's store for its {mt.Name.ToLowerInvariant()}, made on Mars and carried from the {Why.StoreName(b.Labels, mt.Resource)}") +
                     string.Format(Inv, ". The work goes only as far as the scarcest material here lets it. {0:0} kg {1}; {2:0} kg a trip", mt.SourceKg, src, w.CrateKg)));
                 if (mt.HaveKg < mt.NeedKg - 1e-6)
-                    kit.Add(new DeckRow(mt.IsKit ? "On the pad" : $"In the {Why.StoreName(mt.Resource)}", mt.HasSource ? string.Format(Inv, "{0:0} kg", mt.SourceKg) : "none here",
+                    kit.Add(new DeckRow(mt.IsKit ? "On the pad" : $"In the {Why.StoreName(b.Labels, mt.Resource)}", mt.HasSource ? string.Format(Inv, "{0:0} kg", mt.SourceKg) : "none here",
                         mt.SourceKg <= 0 ? Tone.Warning : Tone.Calm, mt.IsKit ? "This kind's kit still on the cargo pad" : $"{mt.Name} at this site the crew can carry over"));
             }
         kit.Add(new DeckRow(w.Down ? "Taken down" : "Built", string.Format(Inv, "{0:0}%", Math.Floor(w.Done * 100)), Tone.Calm,
@@ -574,10 +566,10 @@ public static class Deck
         return (o2, co2, total, rooms);
     }
 
-    static string Reason(CutWhy why, string band, string res) => why switch
+    static string Reason(IReadOnlyDictionary<string, ResourceLabel> L, CutWhy why, string band, string res) => why switch
     {
-        CutWhy.BatteryFloor => res == "power" ? $"battery under the {Why.Band(band)} floor" : $"{Why.Res(res)} under the {Why.Band(band)} floor",
-        CutWhy.Short => $"not enough {Why.Res(res)}",
+        CutWhy.BatteryFloor => res == "power" ? $"battery under the {Why.Band(band)} floor" : $"{Why.Res(L, res)} under the {Why.Band(band)} floor",
+        CutWhy.Short => $"not enough {Why.Res(L, res)}",
         CutWhy.StoreRate => "the battery can't discharge any faster",
         CutWhy.MinLoad => "their share fell under their minimum load",
         CutWhy.InputShort => $"short of an input",

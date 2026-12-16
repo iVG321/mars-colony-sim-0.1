@@ -18,6 +18,8 @@ public sealed class ResourceDef
     public string Store { get; init; } = "";
     /// <summary>The unit a point store counts in ("MS"); "kg" for the rest.</summary>
     public string Unit { get; init; } = "kg";
+    /// <summary>Its row's hover in the Colony tab's Mars chain; a resource with one is in that list.</summary>
+    public string Tip { get; init; } = "";
 }
 
 /// <summary>A rate of one resource: per second in SI (W for energy, kg/s for mass). A vent output names its label in Vent and has Resource null;

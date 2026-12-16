@@ -49,6 +49,8 @@ public sealed record BuildingSnap(
     /// <summary>A panel: the share of its output dust leaves it (1 clean), and its cleaning job while it wants one.</summary>
     public double Dust { get; init; } = 1;
     public JobSnap? Cleaning { get; init; }
+    /// <summary>Every resource's words (the colony's one shared map): what the why lines call a resource and its store.</summary>
+    public IReadOnlyDictionary<string, ResourceLabel> Labels { get; init; } = new Dictionary<string, ResourceLabel>();
 }
 
 /// <summary>
@@ -149,6 +151,10 @@ public sealed record PartRunSnap(string Name, double Run, double Want)
 }
 
 public sealed record StoreSnap(string Resource, string Name, double Level, double Capacity);
+
+/// <summary>A resource as the player reads it (data/resources.json): its name ("Clean water"), the word mid-sentence ("clean water"),
+/// what its store is called ("clean water tank"), its unit, and its hover in the Mars chain ("" when it is not in it).</summary>
+public sealed record ResourceLabel(string Id, string Name, string Word, string Store, string Unit, string Tip);
 
 public sealed record AirSnap(string Site, double O2Kpa, double Co2Kpa, double N2Kpa, double VolumeM3);
 
@@ -254,6 +260,8 @@ public sealed class ColonySnapshot
     public double HeatErrorJ { get; init; }
     /// <summary>Earth: Mission Support, goals, ships and the manifest.</summary>
     public EarthSnap? Earth { get; init; }
+    /// <summary>Every resource's words, in data order (shared, never changes).</summary>
+    public IReadOnlyDictionary<string, ResourceLabel> Labels { get; init; } = new Dictionary<string, ResourceLabel>();
 }
 
 /// <summary>Clocks from running the same solver ahead on a copy. Null = not within the horizon.</summary>
