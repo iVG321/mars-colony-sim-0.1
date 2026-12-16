@@ -14,5 +14,7 @@
   "steel":       { "kind": "mass", "name": "Steel", "note": "Sponge iron from the smelter, melted and cast into bar and plate stock on the steel rack: what spares, building parts and Mars-made buildings are cut from" },
   "slag":        { "kind": "mass", "name": "Slag", "note": "The smelter's spent rock: the regolith less the iron and the oxygen taken out of it. Tipped on the slag heap; the brick press takes some back" },
   "o2_bottled":  { "kind": "mass", "name": "Bottled O2", "note": "Oxygen a plant splits out of rock or CO2, held in its own tank on the plant, never let into the cabin air (old rule, Ivo 2026-11-25). A full tank vents its top through a relief valve" },
+  "scrap":       { "kind": "mass", "name": "Scrap", "note": "Worn parts a repair takes out, and the swarf of cutting spares: in the scrap bin on the cargo pad until a shop melts it back into steel (about 0.6 of it)" },
+  "parts":       { "kind": "mass", "name": "Building parts", "note": "Frames, brackets, panels, ducts and fittings a shop cuts and welds from steel: what a Mars-made building takes besides its Earth core" },
   "spares":      { "kind": "mass", "name": "Spare parts", "note": "Earth-made spare parts in crates on the cargo pad (old repair_spare: about 40 kg a part, assumed). A repair takes its wear part's spares_kg; the worn parts it replaces leave as the scrap vent" }
 }

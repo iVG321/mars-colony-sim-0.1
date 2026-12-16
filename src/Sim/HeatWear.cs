@@ -201,6 +201,14 @@ public sealed partial class Colony
         }
     }
 
+    /// <summary>Worn parts into the site's scrap bin; with no bin they leave the colony as the scrap vent (what the bin cannot hold spills).</summary>
+    void Scrap(int site, double kg)
+    {
+        int n = M.SiteNet[site, M.ResScrap];
+        if (M.NetStoreStart[n + 1] > M.NetStoreStart[n]) PutInNet(n, kg);
+        else _vented[Array.IndexOf(M.VentLabels, "scrap")] += kg;
+    }
+
     double HeatHeld()
     {
         double sum = 0;
@@ -273,7 +281,6 @@ public sealed partial class Colony
                 _cNext[i] = _time + _loadS; // the crate onto the cart, then off to the part
             }
         }
-        int scrap = Array.IndexOf(m.VentLabels, "scrap");
         for (int j = 0; j < m.JobCount; j++)
         {
             if (_jWorkers[j] == 0 || !JobOpen(j) || !SparesIn(j)) continue;
@@ -283,7 +290,7 @@ public sealed partial class Colony
             if (m.JWear[j] >= 0)
             {
                 _wear[m.JWear[j]] = 1;
-                _vented[scrap] += _jSpares[j]; // the new part goes in, the worn one out: the colony's mass drops by the spares
+                Scrap(m.JSite[j], _jSpares[j]); // the new part goes in, the worn one out to the scrap bin
                 _jSpares[j] = 0;
             }
             else _dust[m.JGen[j]] = 1;
