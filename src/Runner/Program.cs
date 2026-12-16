@@ -158,6 +158,10 @@ public static class Program
             s.Ledger.MassErrorKg, s.Ledger.MassVentedKg, s.Ledger.EnergyErrorJ, s.Ledger.EnergyGeneratedJ / 3.6e6,
             s.Crew.MinO2, s.Crew.MinWater, s.Crew.MinFood, s.Crew.MinSleep, s.Ledger.MassTakenInKg, s.Ledger.MassLandedKg,
             s.Ledger.MsHeld, s.Ledger.MsEarned, s.Ledger.MsSpent, s.Ledger.MsError));
+        if (Environment.GetEnvironmentVariable("MCS_LEGS") is { Length: > 0 } legs)   // a debug aid: the legs of colonists from index N on
+            foreach (var c in s.Colonists.Skip(int.Parse(legs, Inv)))
+                Console.WriteLine(string.Format(Inv, "  leg {0} {1}: ({2:0.0},{3:0.0}) t{4:0} -> ({5:0.0},{6:0.0}) t{7:0} now t{8:0} {9} out={10}",
+                    c.Index, c.Name, c.X0, c.Y0, c.T0, c.X1, c.Y1, c.T1, s.TimeS, c.Doing, c.Outside));
         Console.WriteLine("  crew doing: " + string.Join(", ", s.Colonists.Where(c => c.Doing != CrewDoing.Dead).GroupBy(c => c.Doing).OrderByDescending(g => g.Count()).Select(g => $"{g.Count()} {g.Key}")));
         if (s.Earth is { } e)
         {

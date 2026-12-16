@@ -32,7 +32,8 @@
     "no_launch_while_parked": { "value": 1, "unit": "1", "status": "lever", "source": "old resupply.fleet.no_launch_while_parked", "note": "1: while any crew ship waits in orbit, Earth launches nothing at the next window (ships already flying still come); its manifest waits for the window after" },
     "landing_zone_m": { "value": [-40, -30], "unit": "m", "status": "placeholder", "note": "Where ships come down, from the site's cargo pad (x east, y north): far enough that their plume does not sandblast the base" },
     "seat_check_sols": { "value": 150, "unit": "sol", "status": "lever", "note": "How far ahead Earth's seat check runs its copy with the new crew landed now (the forecast's own horizon)" },
-    "landing_spacing_m": { "value": 14, "unit": "m", "status": "placeholder", "note": "Between landers standing on the zone" }
+    "landing_spacing_m": { "value": 14, "unit": "m", "status": "placeholder", "note": "Between landers standing on the zone" },
+    "ramp_foot_m": { "value": 6.6, "unit": "m", "status": "placeholder", "note": "From a lander's centre south to the foot of its stair, where its crew step down (the lander model's stair)" }
   },
 
   "ships": [

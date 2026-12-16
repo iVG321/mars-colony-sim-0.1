@@ -346,9 +346,10 @@ public sealed partial class Colony
             _home[i] = home; _slot[i] = slot; _siteAlive[home]++;
             int pad = m.SitePad[home] >= 0 ? m.SitePad[home] : m.SiteHome[home];
             _cAt[i] = pad; _cGoal[i] = m.SiteHome[home];
-            // a few steps apart on the lander's ramp
-            Stand(i, x + ((i - n0) % 3 - 1) * 1.2, y - 3 - (i - n0) / 3 * 1.2, t);
-            _cNext[i] = t + (i - n0) * 2.0; // down the ramp one by one
+            // a few steps apart at the foot of the lander's stair, then down the stair one by one and the walk to the pad: a real leg,
+            // so they are seen crossing the ground (the pad is where every walk outside starts from)
+            Stand(i, x + ((i - n0) % 3 - 1) * 1.2, y - _e.RampFootM - (i - n0) / 3 * 1.2, t);
+            Leg(i, pad, t + (i - n0) * 2.0);
         }
     }
 
@@ -419,7 +420,7 @@ public sealed partial class Colony
             {
                 if (_cgShip[k] != s) continue;
                 var it = e.Catalogue[_cgItem[k]];
-                cargo.Add(new CargoLineSnap(_cgItem[k], it.Label, _cgCount[k], it.Kg * _cgCount[k]));
+                cargo.Add(new CargoLineSnap(_cgItem[k], it.Label, _cgCount[k], it.Kg * _cgCount[k], it.Resource));
             }
             bool empty = _shState[s] == ShipDown && _shDownS[s] < 0; // a ship that never flew (nothing aboard)
             if (empty) continue;

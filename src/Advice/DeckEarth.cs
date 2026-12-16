@@ -1,0 +1,148 @@
+using MarsColony.Snapshot;
+
+namespace MarsColony.Advice;
+
+/// <summary>Earth in the console: the Goals tab (what Earth pays for), the Earth tab's manifest and fleet, a ship's card, and what needs you
+/// from Earth (a ship parked in orbit, a seat Earth holds). Every number is read from the snapshot's Earth and the forecast.</summary>
+public static partial class Deck
+{
+    /// <summary>HALE-9's right corner: goals met and the Mission Support account.</summary>
+    public static string GoalsLine(ColonySnapshot s) => s.Earth is { } e
+        ? string.Format(Inv, "Goals {0}/{1} · {2:0} {3}", e.Goals.Count(g => g.State == GoalState.Met), e.Goals.Count, e.MsHeld, e.Unit)
+        : "Goals · none";
+
+    /// <summary>The Goals tab: the open goals with how far along each is and what it pays, the met ones, and the account.</summary>
+    public static IReadOnlyList<DeckColumn> Goals(ColonySnapshot s)
+    {
+        if (s.Earth is not { } e) return new[] { new DeckColumn("EARTH'S GOALS", Array.Empty<DeckRow>()) };
+        string Progress(GoalSnap g) => g.Unit switch
+        {
+            "kg" => string.Format(Inv, "{0:0} / {1:0} kg", Math.Min(g.Have, g.Need), g.Need),
+            "sol" => string.Format(Inv, "sol {0:0} / {1:0}", g.Have, g.Need),
+            "crew" => string.Format(Inv, "{0:0} / {1:0} crew", g.Have, g.Need),
+            _ => string.Format(Inv, "{0:0} / {1:0} built", g.Have, g.Need),
+        };
+        var open = e.Goals.Where(g => g.State == GoalState.Open)
+            .OrderByDescending(g => g.Need > 0 ? g.Have / g.Need : 0)
+            .Select(g => new DeckRow($"{g.Label} · {g.Pays:0} {e.Unit}", Progress(g), g.Need > 0 && g.Have / g.Need >= 0.5 ? Tone.Good : Tone.Calm,
+                $"{g.Label}: {Progress(g)}. Earth pays {g.Pays:0} {e.Unit} once, into the Mission Support account on the cargo pad")).ToList();
+        var done = e.Goals.Where(g => g.State != GoalState.Open).OrderByDescending(g => g.Sol)
+            .Select(g => g.State == GoalState.Met
+                ? new DeckRow(g.Label, $"+{g.Pays:0} {e.Unit}", Tone.Good, string.Format(Inv, "Met sol {0:0}: Earth paid {1:0} {2}", g.Sol, g.Pays, e.Unit))
+                : new DeckRow(g.Label, "missed", Tone.Notice, string.Format(Inv, "Missed sol {0:0}: someone died before it", g.Sol))).ToList();
+        var account = new List<DeckRow>
+        {
+            new("Held", string.Format(Inv, "{0:0} {1}", e.MsHeld, e.Unit), Tone.Calm, "Mission Support: Earth's goodwill as a budget. Goals pay into it, the manifest spends it"),
+            new("Earned", string.Format(Inv, "{0:0} {1}", s.Ledger.MsEarned, e.Unit)),
+            new("Spent on manifests", string.Format(Inv, "{0:0} {1}", s.Ledger.MsSpent, e.Unit)),
+            new($"Window {e.NextWindow} launches", string.Format(Inv, "sol {0:0} (in {1:0})", e.LaunchSol, Math.Max(0, e.LaunchSol - s.Sol)),
+                e.LaunchHeld ? Tone.Warning : Tone.Calm, e.LaunchHeld ? "A ship waits in orbit: Earth launches nothing at this window" : "The manifest closes then; spend Mission Support on it in the Earth tab (E)"),
+        };
+        return new[]
+        {
+            new DeckColumn($"EARTH'S GOALS · {open.Count} OPEN", open),
+            new DeckColumn($"MET · {done.Count(r => r.Tone == Tone.Good)}", done),
+            new DeckColumn("MISSION SUPPORT", account),
+        };
+    }
+
+    /// <summary>The Earth tab's right side: the next window's manifest with Earth's word on its seats, and the fleet.</summary>
+    public static IReadOnlyList<DeckColumn> Manifest(ColonySnapshot s, ForecastSnapshot? f)
+    {
+        if (s.Earth is not { } e) return Array.Empty<DeckColumn>();
+        var man = new List<DeckRow>();
+        foreach (var l in e.Manifest)
+            man.Add(new DeckRow($"{l.Count} × {l.Label}", string.Format(Inv, "{0:0} {1}", l.Count * l.Price, e.Unit), Tone.Calm,
+                l.Seat ? "Crew seats: permanent colonists, born at the lander, who walk to the base" : string.Format(Inv, "{0:0} kg, crated on the pad when its ship lands", l.Count * l.Kg)));
+        if (e.ManifestSeats > 0)
+        {
+            // Earth's word, the forecast's newest (the launch takes a fresh one)
+            bool? ok = f?.SeatsFor == e.ManifestSeats ? f.SeatsOk : null;
+            string why = f?.SeatsFor == e.ManifestSeats ? f.SeatsWhy : "Earth is checking: a copy of the colony with them landed now, run ahead";
+            man.Insert(0, new DeckRow(Cap(why), "", ok == false ? Tone.Warning : ok == true ? Tone.Good : Tone.Calm,
+                "Earth books a seat only if the colony could house and feed them now: built bunks, O₂ and CO₂ rated for everyone, and a forecast with them here that runs out of nothing"));
+        }
+        if (e.Manifest.Count == 0) man.Add(new DeckRow("Empty: click the catalogue to add a line", "", Tone.Calm));
+        if (e.Note.Length > 0) man.Add(new DeckRow(e.Note, "", Tone.Calm, e.Note));
+        var fleet = new List<DeckRow>();
+        foreach (var sh in e.Ships.Where(x => x.State != ShipState.Down).OrderBy(x => x.LandSol))
+            fleet.Add(ShipRow(s, sh));
+        foreach (var sh in e.Ships.Where(x => x.State == ShipState.Down).OrderByDescending(x => x.LandSol).Take(2))
+            fleet.Add(ShipRow(s, sh));
+        return new[]
+        {
+            new DeckColumn(string.Format(Inv, "MANIFEST · WINDOW {0} · LAUNCHES SOL {1:0} · {2:0} {3} LEFT", e.NextWindow, e.LaunchSol, e.MsHeld, e.Unit), man),
+            new DeckColumn("THE FLEET", fleet),
+        };
+    }
+
+    static DeckRow ShipRow(ColonySnapshot s, ShipSnap sh)
+    {
+        string what = string.Join(", ", (sh.Seats > 0 ? new[] { $"{sh.Seats} crew" } : Array.Empty<string>()).Concat(sh.Cargo.Select(c => $"{c.Count} {c.Label}")));
+        return sh.State switch
+        {
+            ShipState.Parked => new DeckRow($"{sh.Label} (window {sh.Window}): parked in orbit", string.Format(Inv, "{0:0} sols left", sh.SuppliesLeftSols), sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning,
+                $"Waits: {sh.Why}. Aboard: {what}"),
+            ShipState.Flying => new DeckRow($"{sh.Label} (window {sh.Window})", string.Format(Inv, "lands sol {0:0}", sh.LandSol), Tone.Calm, $"Aboard: {what}"),
+            _ => new DeckRow($"{sh.Label} (window {sh.Window}): down", string.Format(Inv, "sol {0:0}", sh.LandSol), Tone.Calm, $"Brought: {what}"),
+        };
+    }
+
+    /// <summary>A ship's card: where it is, what it carries, and why a parked one waits.</summary>
+    public static DeckCard Ship(ColonySnapshot s, ShipSnap sh)
+    {
+        string why = sh.State switch
+        {
+            ShipState.Parked => string.Format(Inv, "Parked in orbit since sol {0:0}: {1}. Its crew live on ship supplies, {2:0.0} sols left; then it lands them crowded. Earth launches nothing while it waits",
+                sh.ParkedSol, sh.Why, sh.SuppliesLeftSols),
+            ShipState.Flying => string.Format(Inv, "On its way: lands sol {0:0}, in {1:0} sols, if there is room for its crew (built bunks, O₂ and CO₂ for everyone)", sh.LandSol, Math.Max(0, sh.LandSol - s.Sol)),
+            _ => string.Format(Inv, "Down sol {0:0}: its cargo crated on the cargo pad, its crew walked to the base", sh.LandSol),
+        };
+        var (status, tone) = sh.State switch
+        {
+            ShipState.Parked => ("parked in orbit", sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning),
+            ShipState.Flying => ("in flight", Tone.Calm),
+            _ => ("landed", Tone.Good),
+        };
+        var aboard = new List<DeckRow>();
+        if (sh.Seats > 0) aboard.Add(new DeckRow("Crew", sh.Seats.ToString(Inv), Tone.Calm, "Permanent colonists from the moment they step down"));
+        foreach (var c in sh.Cargo) aboard.Add(new DeckRow(c.Label, c.Kg > 0 ? string.Format(Inv, "{0} · {1:0} kg", c.Count, c.Kg) : c.Count.ToString(Inv)));
+        var clock = new List<DeckRow>
+        {
+            new("Window", sh.Window == 0 ? "founding" : sh.Window.ToString(Inv)),
+            new(sh.State == ShipState.Down ? "Landed" : "Lands", string.Format(Inv, "sol {0:0}", sh.LandSol)),
+        };
+        if (sh.State == ShipState.Parked)
+        {
+            clock.Add(new DeckRow("Parked since", string.Format(Inv, "sol {0:0.0}", sh.ParkedSol)));
+            clock.Add(new DeckRow("Ship supplies left", string.Format(Inv, "{0:0.0} sols", sh.SuppliesLeftSols), sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning));
+            clock.Add(new DeckRow("Waits for", sh.Why, Tone.Warning, "Build crew quarters (bunks, a scrubber rack, an O₂ generator) and the ship lands the next hour"));
+        }
+        return new DeckCard(sh.Label, sh.Window == 0 ? "Founding fleet" : $"Window {sh.Window} fleet", status, tone, why, "Ship",
+            new[] { new DeckColumn("ABOARD", aboard), new DeckColumn("CLOCK", clock) });
+    }
+
+    /// <summary>What the ships on the way bring of a resource: one row each (the forecast's clocks land them).</summary>
+    static IEnumerable<DeckRow> ShipsBringing(ColonySnapshot s, string resource)
+    {
+        if (s.Earth is not { } e) yield break;
+        foreach (var sh in e.Ships.Where(x => x.State != ShipState.Down).OrderBy(x => x.LandSol))
+        {
+            double kg = sh.Cargo.Where(c => c.Resource == resource).Sum(c => c.Kg);
+            if (kg <= 0) continue;
+            yield return new DeckRow(string.Format(Inv, "{0} lands sol {1:0}", sh.Label, sh.LandSol), string.Format(Inv, "+{0:0} kg", kg), Tone.Calm,
+                sh.State == ShipState.Parked ? $"Parked in orbit: {sh.Why}" : "In the forecast: the copy run ahead lands it");
+        }
+    }
+
+    /// <summary>Earth's rows in what needs you: a ship parked in orbit (its supplies clock), and seats Earth holds.</summary>
+    static IEnumerable<Need> EarthNeeds(ColonySnapshot s, ForecastSnapshot? f)
+    {
+        if (s.Earth is not { } e) yield break;
+        foreach (var sh in e.Ships.Where(x => x.State == ShipState.Parked))
+            yield return new Need(string.Format(Inv, "{0} parked in orbit, {1:0} sols of supplies", sh.Label, sh.SuppliesLeftSols),
+                $"{sh.Why}; {sh.Seats} crew wait, no launch next window", sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning, "crew", $"ship:{sh.Index}");
+        if (e.ManifestSeats > 0 && f?.SeatsFor == e.ManifestSeats && !f.SeatsOk)
+            yield return new Need($"{Plural(e.ManifestSeats, "seat")} held by Earth", f.SeatsWhy, Tone.Notice, "crew", null);
+    }
+}

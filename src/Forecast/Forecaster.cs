@@ -39,8 +39,8 @@ public static class Forecaster
         copy.LandSeatsForCheck(seats);
         return () =>
         {
-            int crew = copy.AliveCount;
             var f = RunCopy(copy, horizonSols, co2DangerKpa);
+            int crew = copy.AliveCount + f.DeathsAhead;   // everyone the copy had to keep: the seats, and the ships on the way that landed in it
             double at(double s) => Math.Floor(f.StartSol + s);
             var first = new (double? Sols, string What)[]
             {

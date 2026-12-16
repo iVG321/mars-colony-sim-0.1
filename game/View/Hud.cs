@@ -98,7 +98,7 @@ public sealed partial class Hud : CanvasLayer
         {
             Text = "KEYS\n\nSpace  pause / run        1-4  speed 1x 3x 6x 10x\nWASD / arrows  pan        Q / E  turn        wheel  zoom\nright-drag  tilt and turn        middle-drag  pan\n\n"
                  + "Click  a building or a colonist        Esc  clear the selection\nPgUp / PgDn  band up / down        X  switch off / on        M  more (the full why card)\n"
-                 + "H  a colonist's home        P  power overlay        O  air overlay        R  roofs on / off\nTab  next camera        C  colony        N  needs you        G  goals        B  build (not yet)\nF3  measured costs        F1  this list",
+                 + "H  a colonist's home        P  power overlay        O  air overlay        R  roofs on / off\nTab  next camera        C  colony        N  needs you        G  goals        L  Earth (manifest)        B  build\nF3  measured costs        F1  this list",
         };
         help.AddThemeFontSizeOverride("font_size", 14);
         _keysHelp.AddChild(help);
@@ -143,7 +143,7 @@ public sealed partial class Hud : CanvasLayer
         }
         _strip.ShowCells(Deck.Strip(s, f), alarms);
         var (line, tone) = Deck.Hale(needs, f);
-        _deck.Hale.Show(line, tone, needs.Count, loudest, "Goals · none yet");
+        _deck.Hale.Show(line, tone, needs.Count, loudest, Deck.GoalsLine(s));
 
         // the selection, its levers, and the key grid's first row
         var levers = new List<DeckKey?>();
@@ -175,7 +175,14 @@ public sealed partial class Hud : CanvasLayer
             _deck.Body.ShowSelection(Deck.Colonist(s, c), null, levers);
             caption = "COLONIST SELECTED · F1 ALL KEYS";
         }
-        else _deck.Body.ShowNothing(needs, Deck.Colony(s, f), Deck.Goals(), Tab == "build" ? BuildChips(s, placing) : Array.Empty<BuildChip>(),
+        else if (sel.Ship is { } ship)
+        {
+            levers.Add(null); levers.Add(null); levers.Add(null);
+            _deck.Body.ShowSelection(Deck.Ship(s, ship), null, levers);
+            caption = "LANDER SELECTED · F1 ALL KEYS";
+        }
+        else _deck.Body.ShowNothing(needs, Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), Tab == "build" ? BuildChips(s, placing) : Array.Empty<BuildChip>(),
+            Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
             placing != null && _data.Buildings.TryGetValue(placing, out var pd)
                 ? $"PLACING {pd.Name.ToUpperInvariant()} · {(placeWords ?? "").ToUpperInvariant()} · CLICK PLACES · R TURNS · SHIFT KEEPS PLACING · RIGHT CLICK STOPS" : null);
 
@@ -194,6 +201,21 @@ public sealed partial class Hud : CanvasLayer
 
         Minimap(s, overlay, cameraGround, timeNowS);
         MoreCard(s, sel);
+    }
+
+    /// <summary>The Earth tab's catalogue: every line Mission Support buys (data/earth.json), its price, how many are on the manifest.</summary>
+    static List<ManifestChip> ManifestChips(ColonySnapshot s)
+    {
+        var chips = new List<ManifestChip>();
+        if (s.Earth is not { } e) return chips;
+        foreach (var c in e.Catalogue)
+        {
+            int n = e.Manifest.FirstOrDefault(l => l.Item == c.Item)?.Count ?? 0;
+            string what = c.Seat ? "a crew seat: a colonist for good" : c.Kg > 0 ? $"{c.Kg:0} kg" : "";
+            chips.Add(new ManifestChip(c.Item, c.Label, $"{c.Price:0} {e.Unit}", n, c.Price <= e.MsHeld + 1e-9,
+                $"{c.Label}: {what}, {c.Price:0} {e.Unit}.\nClick adds one to the manifest; right click takes one off (the {e.Unit} comes back)."));
+        }
+        return chips;
     }
 
     /// <summary>The build menu's chips: every kind with a menu in its header, with the kits on the pad.</summary>
@@ -311,7 +333,7 @@ public sealed partial class Hud : CanvasLayer
 }
 
 /// <summary>What is selected, as the console needs it: the building or colonist, and which levers work now.</summary>
-public readonly record struct Selection(BuildingSnap? Building, CrewMemberSnap? Colonist, bool CanUp, bool CanDown, bool? SwitchedOn, bool MoreOpen)
+public readonly record struct Selection(BuildingSnap? Building, CrewMemberSnap? Colonist, bool CanUp, bool CanDown, bool? SwitchedOn, bool MoreOpen, ShipSnap? Ship = null)
 {
-    public bool None => Building == null && Colonist == null;
+    public bool None => Building == null && Colonist == null && Ship == null;
 }

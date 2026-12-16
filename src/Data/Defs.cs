@@ -248,6 +248,8 @@ public sealed class EarthDef
     public bool NoLaunchWhileParked { get; init; }
     public double ZoneX { get; init; }
     public double ZoneY { get; init; }
+    /// <summary>From a lander's centre south to the foot of its stair, where its crew step down.</summary>
+    public double RampFootM { get; init; }
     public double SpacingM { get; init; }
     public required IReadOnlyList<ShipDef> Ships { get; init; }
     public required IReadOnlyList<FoundingWave> Founding { get; init; }

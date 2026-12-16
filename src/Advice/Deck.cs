@@ -29,7 +29,7 @@ public sealed record StripCell(string Id, string Label, string Value, string Uni
 /// The words of the console (the mission control HUD): read from a snapshot and the forecast, never from anything that writes.
 /// Every list here is bounded: a 1000-colonist colony gives the same number of rows as a 4-person one.
 /// </summary>
-public static class Deck
+public static partial class Deck
 {
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     public const int MaxNeeds = 24;
@@ -96,13 +96,14 @@ public static class Deck
             string spAux = f?.BreakSols is { } bs ? $"break in {Sols(bs)}" : s.PartsBroken > 0 ? $"{s.PartsBroken} broken"
                 : f == null ? Plural(repairs, "repair") : outAt is { } oa ? (f.SparesOutSols != null ? $"out in {Sols(oa)}" : string.Format(Inv, "lasts {0:0} sols", oa)) : f.SparesGrowing ? "never out" : $"holds {f.HorizonSols:0} sols";
             cells.Add(new StripCell("spares", "SPARES", Num(s.SparesKg, "0"), "kg", "", "", spAux,
-                s.PartsBroken > 0 || f?.BreakSols != null ? Tone.Warning : repairs == 0 ? Tone.Notice : Tone.Calm, new[]
-                {
+                s.PartsBroken > 0 || f?.BreakSols != null ? Tone.Warning : repairs == 0 ? Tone.Notice : Tone.Calm,
+                [
                     new DeckRow("Spare parts on the pads", string.Format(Inv, "{0:0} kg", s.SparesKg)),
                     new DeckRow("Repairs that leaves", string.Format(Inv, "{0} (at {1:0} kg each)", repairs, s.SparesPerRepairKg), repairs == 0 ? Tone.Warning : Tone.Calm),
                     new DeckRow("Worn parts waiting", s.RepairsOpen.ToString(Inv), s.RepairsOpen > 0 ? Tone.Notice : Tone.Calm),
                     new DeckRow("Broken parts", s.PartsBroken.ToString(Inv), s.PartsBroken > 0 ? Tone.Warning : Tone.Calm),
                     new DeckRow("Dusty panels waiting", s.CleaningsOpen.ToString(Inv)),
+                    .. ShipsBringing(s, "spares"),
                     new DeckRow("No spares", f == null ? "running…" : outAt is { } oq ? (f.SparesOutSols != null ? $"in {Sols(oq)}" : $"in about {Sols(oq)} at this rate") : f.SparesGrowing ? "never, at this rate" : $"none used in {f.HorizonSols:0} sols",
                         outAt is { } o3 && o3 < f!.HorizonSols ? Tone.Warning : outAt != null ? Tone.Notice : Tone.Good,
                         f == null ? "" : string.Format(Inv, "The run ahead: {0:0} kg now, {1:0} kg in {2:0} sols, repairs and the workshop's spares lathe included. ", f.SparesStartKg, f.SparesEndKg, f.HorizonSols) +
@@ -110,7 +111,7 @@ public static class Deck
                             : outAt != null ? "Past the forecast: its net loss carried on" : f.SparesGrowing ? "The stock grows: the chain makes more than the wear takes" : "No repair falls due in the forecast")),
                     new DeckRow("Forecast first break", f == null ? "running…" : f.BreakSols is { } b2 ? $"{f.BreakPart} in {Sols(b2)}{(f.BreakNoSpares ? ", no spares" : "")}" : $"none in {f.HorizonSols:0} sols", f?.BreakSols != null ? Tone.Warning : Tone.Calm,
                         f?.BreakSols != null ? $"{f.BreakPart} breaks in {Sols(f.BreakSols.Value)}, {(f.BreakNoSpares ? "no spares" : "repair not in time")}{BreakThen(f)}" : ""),
-                }));
+                ]));
         }
 
         if (IndustryRows(s, st) is { Count: > 0 } ind)
@@ -129,8 +130,8 @@ public static class Deck
                 indAux.Length > 0 ? indAux : string.Format(Inv, "{0:0} kg in the racks", stl?.Level ?? 0), indTone, tip));
         }
 
-        cells.Add(StoreCell("water", "WATER · CLEAN", st.GetValueOrDefault("water_clean"), st.GetValueOrDefault("water_dirty"), "Dirty water", Clock(f?.WaterSols, "dry"), ClockTone(f?.WaterSols), f, f?.WaterSols));
-        cells.Add(StoreCell("food", "FOOD", st.GetValueOrDefault("food"), null, "", Clock(f?.FoodSols, "gone"), ClockTone(f?.FoodSols), f, f?.FoodSols));
+        cells.Add(StoreCell(s, "water", "WATER · CLEAN", st.GetValueOrDefault("water_clean"), st.GetValueOrDefault("water_dirty"), "Dirty water", Clock(f?.WaterSols, "dry"), ClockTone(f?.WaterSols), f, f?.WaterSols));
+        cells.Add(StoreCell(s, "food", "FOOD", st.GetValueOrDefault("food"), null, "", Clock(f?.FoodSols, "gone"), ClockTone(f?.FoodSols), f, f?.FoodSols));
 
         var crew = s.Crew;
         string crewAux = f == null ? "" : f.DeathsAhead > 0 ? $"{f.DeathsAhead} deaths ahead" : "safe";
@@ -158,14 +159,16 @@ public static class Deck
         return cells;
     }
 
-    static StripCell StoreCell(string id, string label, StoreSnap? store, StoreSnap? second, string secondName, string aux, Tone auxTone, ForecastSnapshot? f, double? clock)
+    static StripCell StoreCell(ColonySnapshot s, string id, string label, StoreSnap? store, StoreSnap? second, string secondName, string aux, Tone auxTone, ForecastSnapshot? f, double? clock)
     {
         var tip = new List<DeckRow>
         {
             new("Holds", store != null ? string.Format(Inv, "{0:0.0} of {1:0} kg", store.Level, store.Capacity) : "no store"),
         };
         if (second != null) tip.Add(new DeckRow(secondName, string.Format(Inv, "{0:0.0} of {1:0} kg", second.Level, second.Capacity)));
-        tip.Add(new DeckRow("Forecast", f == null ? "running…" : clock is { } v ? $"runs out in {Sols(v)}" : $"lasts past {f.HorizonSols:0} sols", auxTone));
+        tip.Add(new DeckRow("Forecast", f == null ? "running…" : clock is { } v ? $"runs out in {Sols(v)}" : $"lasts past {f.HorizonSols:0} sols", auxTone,
+            "The copy run ahead lands the ships on the way, so their cargo is in this clock"));
+        if (store != null) tip.AddRange(ShipsBringing(s, store.Resource));
         return new StripCell(id, label, store != null ? Num(store.Level, "0") : "–", "kg", "", "", aux, auxTone, tip);
     }
 
@@ -283,6 +286,7 @@ public static class Deck
         int chilled = s.Colonists.Count(c => c.Alive && c.Warm < 0.75);
         if (chilled > 0) needs.Add(new Need($"{Plural(chilled, "colonist")} {(s.Colonists.Where(c => c.Alive && c.Warm < 0.75).All(c => c.HomeK > hotHarm) ? "overheating" : "chilled")}", "their warmth is under three quarters: their home is past a harm line", Tone.Critical, "temp", null));
 
+        needs.AddRange(EarthNeeds(s, f));
         return needs.OrderByDescending(n => n.Tone).Take(MaxNeeds).ToList();   // a stable sort: same tone keeps its order
     }
 
@@ -359,11 +363,6 @@ public static class Deck
         return rows;
     }
 
-    /// <summary>The Goals tab: there is no goal system yet, so it says so instead of inventing one.</summary>
-    public static IReadOnlyList<DeckColumn> Goals() => new[]
-    {
-        new DeckColumn("EARTH'S GOALS", new[] { new DeckRow("No goals yet: they arrive with a later milestone", "", Tone.Notice) }),
-    };
 
     // ---- the selection card ---------------------------------------------------------------------------------------
 

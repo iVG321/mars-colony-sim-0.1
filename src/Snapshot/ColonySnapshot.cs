@@ -185,7 +185,7 @@ public enum GoalState : byte { Open, Met, Missed }
 
 /// <summary>A goal Earth pays for: how far along (Have of Need, in Unit: "", "kg", "sol", "crew").</summary>
 public sealed record GoalSnap(string Id, string Label, double Pays, GoalState State, double Sol, double Have, double Need, string Unit);
-public sealed record CargoLineSnap(string Item, string Label, int Count, double Kg);
+public sealed record CargoLineSnap(string Item, string Label, int Count, double Kg, string? Resource);
 /// <summary>A ship of a launch window: flying (lands at LandSol), parked in orbit (since ParkedSol, its crew on supplies for SuppliesLeftSols more,
 /// and why it waits), or down at (X, Y).</summary>
 public sealed record ShipSnap(int Index, string Label, int Window, int Wave, ShipState State, double LandSol, double ParkedSol, double SuppliesLeftSols,
