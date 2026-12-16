@@ -38,6 +38,7 @@ public partial class GameSession : Node3D
     readonly string? _autosavePath;
     readonly bool _backdrop;
     LiveColony _live = null!;
+    FrameWatchdog? _watchdog;
     GameData _data = null!;
     WorldLayer _world = null!;
     BuildingLayer _buildings = null!;
@@ -126,6 +127,8 @@ public partial class GameSession : Node3D
         _buildings = new BuildingLayer();
         AddChild(_buildings);
         _buildings.RememberHeights(_data);
+        double bakeMs = BuildingLayer.Prewarm(_data);
+        if (!_backdrop) GD.Print($"models baked up front: {bakeMs:0} ms");
         _buildings.Build(s, _data);
         if (args.TryGetValue("roofs", out var roofs)) { _roofsPinned = true; _buildings.SetCutaway(roofs == "off"); }
         _crew = new CrewLayer();
@@ -186,7 +189,17 @@ public partial class GameSession : Node3D
             _speedIndex = 0;
         }
         SetSpeed(_speedIndex);
-        if (!_backdrop) _live.Start();
+        if (!_backdrop)
+        {
+            _live.Start();
+            var live = _live;
+            _watchdog = new FrameWatchdog(() =>
+            {
+                var snap = live.Latest;
+                return string.Format(Inv, "Colony: sol {0:0.000}, speed {1:0}x, {2} buildings, layout {3}, {4} colonists. Sim thread: {5:0.0} ticks/s, {6:0.00} ms/tick.",
+                    snap.Sol, live.Speed, snap.Buildings.Count, snap.LayoutVersion, snap.Colonists.Count, live.TicksPerSecond, live.MsPerTick);
+            }, _autosavePath != null ? Path.GetDirectoryName(_autosavePath) : null);
+        }
     }
 
     void Frame(string cam)
@@ -288,6 +301,7 @@ public partial class GameSession : Node3D
     public override void _Process(double delta)
     {
         long t0 = Stopwatch.GetTimestamp();
+        _watchdog?.Beat("view update");
         var s = _live.Latest;
         if (!ReferenceEquals(s, _shown))
         {
@@ -324,6 +338,7 @@ public partial class GameSession : Node3D
                 : string.Format(Inv, "autosave at sol {0:0.00}: {1:0} KB, sim thread {2:0.00} ms (copy), write {3:0.0} ms (pool thread)", auto.Sol, auto.Cost.Bytes / 1024.0, auto.Cost.CopyMs, auto.Cost.WriteMs));
             if (auto.Error != null) Said?.Invoke("Autosave failed: " + auto.Error);
         }
+        _watchdog?.Beat("drawn");
         _viewMs = _viewMs * 0.95 + (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency * 0.05;
         _frameMsAvg = _frameMsAvg * 0.95 + delta * 1000 * 0.05;
         if (Engine.GetFramesDrawn() % 10 == 0)
@@ -578,5 +593,5 @@ public partial class GameSession : Node3D
         return new Rect2(x0, y0, x1 - x0, y1 - y0);
     }
 
-    public override void _ExitTree() => _live?.Dispose();
+    public override void _ExitTree() { _watchdog?.Dispose(); _live?.Dispose(); }
 }

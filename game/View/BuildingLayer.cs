@@ -229,6 +229,21 @@ public sealed partial class BuildingLayer : Node3D
     readonly Dictionary<string, float> _heights = new(StringComparer.Ordinal);
     public float HeightOfKind(string kind) => _heights.TryGetValue(kind, out var h) ? h : 3f;
 
+    /// <summary>
+    /// Bakes every kind's model while the game loads, before the first frame is drawn. A model bake makes a few hundred throwaway
+    /// primitive meshes (each a GPU buffer) on the main thread; done lazily, the first site of a kind baked it in the middle of a
+    /// live frame. On AMD's Vulkan driver a bake landing in the first frames after start (a grow module site at 10x shows up on
+    /// frame 1) left the frame's present spinning forever (branch task/m1-build-fix). Baked here, no kind bakes mid-game, so
+    /// placing the first of a kind never hitches either. Returns the time it took (ms).
+    /// </summary>
+    public static double Prewarm(GameData data)
+    {
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        foreach (var def in data.Buildings.Values) ModelOf(def, data);
+        _ = Models.Models.Crate();
+        return (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+    }
+
     public void RememberHeights(GameData data)
     {
         foreach (var (id, def) in data.Buildings) _heights[id] = HeightOf(def.Model);
