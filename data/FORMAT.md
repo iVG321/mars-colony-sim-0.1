@@ -56,8 +56,9 @@ A placed building is a **site**: it stands in the layout as under way, with a ki
   `heat_capacity_mj_k` sets how fast the room's own temperature moves. `heater_kw` is the room heater: up to `spine.json heat.life_support_floor_k`
   it asks in the **life support** band (`band_of.heating`), from there to `comfort_floor_k` in the **homes** band (`comfort_heat`).
   `radiator_m2`, `emissivity`, `loop_approach_k` and `pump_kw` are the room's radiator: it sheds heat over `cool_above_k` (Stefan-Boltzmann
-  to `radiator_sink_k`), its pump asks in the life support band (`cooling`). Every machine's power lands in its room as heat
-  (an electrolyser keeps its efficiency's share as chemistry), plus `crew.json heat_w` a body.
+  to `radiator_sink_k`), its pump asks in the life support band (`cooling`). Every machine's power lands in its room as heat,
+  times the converter's `heat_share` (default 1; an electrolyser keeps `efficiency` as chemistry, so its heat_share is 1 - efficiency),
+  plus `crew.json heat_w` a body.
 - On a **generator**, `thermal_ratio` (thermal / electric), `radiator_m2`, `emissivity` and `loop_k` give a machine radiator: the output
   is held to what the radiator can shed (the why line says "radiator undersized"). Waste heat leaves to the sky, not into a room.
 - **wear**: `life_run_h` (hours at full run from new to broken), `spares_kg` (a repair takes them from the site's pad store of `spares`),

@@ -10,7 +10,7 @@
       "unlock": "start",
       "model": "command_hub",
       "model_note": "The colony base's own T1 model (old game asset pass 1, Models.Command.cs: the command hub, tier by footprint). T2 (10 x 8 m) and T3 (14 x 10 m) are the same routine at their footprints; old data scenario_p0 progression.upgrades",
-      "source": "Volume and leak from old devices.json habitat_h1 (180 m3; ISS-derived 0.1% a sol). Scrubber rack = ISS CDRA (1000 W, 4.7 kg CO2 a day, NTRS 20150016500). Recycler = ISS WRS stage (743 W running, 3.4 kg/h, 93.5% back; Carter ICES 2009-01-2352, Space.com 2023). O2 generator = old oxygen_generator efficiency 0.7, sized at 6.8 kg/day (twice the 4-crew draw). Cabin systems = old habitat_systems 4 W/m3. Buffer valve 1 kg/h from old buffer_valve. Stores: old scenario stores (water tank 1000 kg placeholder, dirty tank about 10 sols plus bags, buffer gas 120 kg)"
+      "source": "Volume and leak from old devices.json habitat_h1 (180 m3; ISS-derived 0.1% a sol). Scrubber rack = ISS CDRA (1000 W, 4.7 kg CO2 a day, NTRS 20150016500). Recycler = ISS WRS stage (743 W running, 3.4 kg/h, 93.5% back; Carter ICES 2009-01-2352, Space.com 2023). O2 generator = old oxygen_generator efficiency 0.7, sized at 6.8 kg/day (twice the 4-crew draw); heat_share 0.3 derived = 1 - efficiency (the rest leaves as chemical energy in the H2 and O2). Cabin systems = old habitat_systems 4 W/m3. Buffer valve 1 kg/h from old buffer_valve. Stores: old scenario stores (water tank 1000 kg placeholder, dirty tank about 10 sols plus bags, buffer gas 120 kg)"
     },
     "parts": [
       { "part": "air_volume", "volume_m3": 180, "leak_per_sol": 0.001 },
@@ -23,7 +23,7 @@
         "in": { "power_kw": 1.0, "co2_kg_d": 4.7 }, "out": { "vent_co2_kg_d": 4.7 } },
       { "part": "converter", "name": "Water recycler", "law": "fixed",
         "in": { "power_kw": 0.743, "water_dirty_kg_h": 3.4 }, "out": { "water_clean_kg_h": 3.179, "vent_brine_kg_h": 0.221 } },
-      { "part": "converter", "name": "O2 generator", "law": "electrolysis", "o2_kg_d": 6.8, "efficiency": 0.7 },
+      { "part": "converter", "name": "O2 generator", "law": "electrolysis", "o2_kg_d": 6.8, "efficiency": 0.7, "heat_share": 0.3 },
       { "part": "converter", "name": "Buffer valve", "law": "fixed",
         "in": { "n2_bottled_kg_h": 1.0 }, "out": { "n2_kg_h": 1.0 } },
       { "part": "converter", "name": "Cabin systems", "law": "fixed", "min_load": 1,

@@ -101,7 +101,8 @@ public static class Deck
                     new DeckRow("Worn parts waiting", s.RepairsOpen.ToString(Inv), s.RepairsOpen > 0 ? Tone.Notice : Tone.Calm),
                     new DeckRow("Broken parts", s.PartsBroken.ToString(Inv), s.PartsBroken > 0 ? Tone.Warning : Tone.Calm),
                     new DeckRow("Dusty panels waiting", s.CleaningsOpen.ToString(Inv)),
-                    new DeckRow("Forecast first break", f == null ? "running…" : f.BreakSols is { } b2 ? $"{f.BreakPart} in {Sols(b2)}{(f.BreakNoSpares ? ", no spares" : "")}" : $"none in {f.HorizonSols:0} sols", f?.BreakSols != null ? Tone.Warning : Tone.Calm),
+                    new DeckRow("Forecast first break", f == null ? "running…" : f.BreakSols is { } b2 ? $"{f.BreakPart} in {Sols(b2)}{(f.BreakNoSpares ? ", no spares" : "")}" : $"none in {f.HorizonSols:0} sols", f?.BreakSols != null ? Tone.Warning : Tone.Calm,
+                        f?.BreakSols != null ? $"{f.BreakPart} breaks in {Sols(f.BreakSols.Value)}, {(f.BreakNoSpares ? "no spares" : "repair not in time")}{BreakThen(f)}" : ""),
                 }));
         }
 
@@ -236,9 +237,8 @@ public static class Deck
             if (f.TempSols is { } ts) needs.Add(new Need($"{(f.TempWhat?.Contains("cold") == true ? "Cold" : "Heat")} harm in {Sols(ts)}", f.TempWhat ?? "", Tone.Warning, "temp", null));
             if (f.BreakSols is { } bk)
             {
-                // "CO2 scrubber rack breaks in 3.0 sols: no spares, CO2 over the danger line in 6.2 sols"
-                string after = f.AirSols is { } a2 && a2 > bk ? $"; then {f.AirWhat} in {Sols(a2)}" : f.WaterSols is { } w2 && w2 > bk ? $"; then clean water runs dry in {Sols(w2)}" : "";
-                needs.Add(new Need($"{f.BreakPart} breaks in {Sols(bk)}", (f.BreakNoSpares ? "no spares on the pad to repair it" : "its repair does not come in time") + after,
+                // "CO2 scrubber rack breaks in 26.0 sols: no spares -> CO2 over the danger line sol 41"
+                needs.Add(new Need($"{f.BreakPart} breaks in {Sols(bk)}", (f.BreakNoSpares ? "no spares" : "its repair does not come in time") + BreakThen(f),
                     f.BreakNoSpares ? Tone.Warning : Tone.Notice, "spares", f.BreakBuildingId));
             }
         }
@@ -473,7 +473,7 @@ public static class Deck
             string.Format(Inv, "Life support band: {0:0.00} of {1:0.00} kW asked (holds {2}). Homes band: {3:0.00} of {4:0.00} kW asked (holds {5}). Rated {6:0.0} kW",
                 v.HeaterLsW / 1000, v.HeaterLsAskW / 1000, Cdeg(v.LifeSupportFloorK), v.HeaterComfortW / 1000, v.HeaterComfortAskW / 1000, Cdeg(v.ComfortFloorK), v.HeaterRatedW / 1000)));
         rows.Add(new DeckRow("− Walls", Kw2(v.WallsW), Tone.Calm, string.Format(Inv, "U x A = {0:0.0} W/K against the outside air at {1}", v.UaWPerK, Cdeg(v.OutsideK))));
-        rows.Add(new DeckRow("+ Machines", Kw2(v.MachinesW), Tone.Calm, "The power its parts used, as heat (an O2 generator keeps its efficiency's share as chemistry)"));
+        rows.Add(new DeckRow("+ Machines", Kw2(v.MachinesW), Tone.Calm, "The power its parts used, as heat (less what a part keeps as chemistry: data heat_share)"));
         if (v.CrewW > 0) rows.Add(new DeckRow($"+ Crew ({v.Crew})", Kw2(v.CrewW), Tone.Calm, "Body heat, 120 W each (data/crew.json heat_w)"));
         if (v.RadiatorCapW > 0 || v.RadiatorWantW > 0)
             rows.Add(new DeckRow("− Radiator", Kw2(v.RadiatorW), v.RadiatorW < v.RadiatorWantW * 0.999 || (v.RadiatorWantW > 0 && v.RadiatorWantW >= v.RadiatorCapW - 1) ? Tone.Warning : Tone.Calm,
@@ -539,6 +539,10 @@ public static class Deck
     static string Name(ColonySnapshot s, string id) => s.Buildings.FirstOrDefault(b => b.Id == id)?.Name ?? id;
 
     public static string Sols(double sols) => string.Format(Inv, "{0:0.0} sols", sols);
+
+    /// <summary>" -> CO2 over the danger line sol 41": what a forecast break leads to, by the sol it happens; empty when nothing follows in the horizon.</summary>
+    public static string BreakThen(ForecastSnapshot f)
+        => f.BreakThenSols is { } t ? string.Format(Inv, " → {0} sol {1:0}", f.BreakThenWhat, Math.Floor(f.StartSol + t)) : "";
 
     static string Plural(int n, string word) => n == 1 ? $"1 {word}" : $"{n} {word}s";
 

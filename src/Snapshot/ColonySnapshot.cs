@@ -194,6 +194,11 @@ public sealed class ForecastSnapshot
     public string? BreakPart { get; init; }
     public string? BreakBuildingId { get; init; }
     public bool BreakNoSpares { get; init; }
+    /// <summary>What the break leads to: the first harm clock at or after it (from now, sols) and what, or null within the horizon.</summary>
+    public double? BreakThenSols { get; init; }
+    public string? BreakThenWhat { get; init; }
+    /// <summary>The sol the forecast started from, to name clocks by sol ("CO2 harm sol 41").</summary>
+    public double StartSol { get; init; }
     /// <summary>The lowest and highest home temperature ahead (K).</summary>
     public double MinHomeK { get; init; } = double.NaN;
     public double MaxHomeK { get; init; } = double.NaN;

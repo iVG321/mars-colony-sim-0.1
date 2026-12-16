@@ -86,7 +86,7 @@ internal sealed class Model
     public readonly int[] GBuilding, GNet, GLaw; // 0 solar, 1 fission, 2 wind
     public readonly double[] GThermalRatio, GRadiatorW, GCleanS; // waste heat per W out (0: none to shed), what its radiator sheds (W), crew-seconds to clean it (0: none)
     public readonly int[] GWear, CWear;                          // the wear part a generator or converter wears with, -1 if none
-    public readonly double[] CHeatShare;                         // share of a converter's power that ends as heat where it stands (electrolysis keeps its efficiency as chemistry)
+    public readonly double[] CHeatShare;                         // share of a converter's power that ends as heat where it stands (data heat_share, default 1)
     public readonly double[] GArea, GEff, GDustPerSol, GRatedW, GFadePerYear, GRampS, GLifeYears;
     public readonly double[] GRadius, GHub, GCp, GCutIn, GRated, GCutOut;
 
@@ -371,7 +371,9 @@ internal sealed class Model
                                 throw new DataException($"{def.Id} {part.Name}: mass in {massIn * DayS} kg/day != mass out {massOut * DayS} kg/day");
                             ConvBand.Add(PartBand(part));
                             cWear.Add(-1);
-                            cHeat.Add(part.Law == "electrolysis" ? 1 - part.Need("efficiency") : 1);
+                            double heatShare = part.Get("heat_share", 1);
+                            if (heatShare < 0 || heatShare > 1) throw new DataException($"{def.Id} {part.Name}: heat_share {heatShare} must be between 0 and 1");
+                            cHeat.Add(heatShare);
                             break;
                         }
                         case PartType.Generator:

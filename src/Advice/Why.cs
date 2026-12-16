@@ -74,16 +74,19 @@ public static class Why
         const double slack = 0.5; // the heater lands on its floor each tick; half a kelvin under it is a real shortfall
         string t = $"{b.Name} {C(v.TempK)}";
         CutSnap? Cut(string part) => cuts?.FirstOrDefault(c => c.Part == part && c.GotPerS < c.AskedPerS * 0.999);
-        if (v.TempK < v.LifeSupportFloorK - slack)
-        {
-            if (Cut("Heater (life support)") is { } c) return $"{t}: heater cut, {Reason(c.Reason, c.Cause, c.Band, c.Resource, c.LimitResource)}";
-            if (v.HeaterLsAskW >= v.HeaterRatedW - 1) return string.Format(Inv, "{0}: heater too small ({1:0.0} kW, all of it on)", t, v.HeaterRatedW / 1000);
-            return $"{t}: warming up";
-        }
         if (v.TempK < v.ComfortFloorK - slack)
         {
-            if (Cut("Heater (comfort)") is { } c) return $"{t}: comfort heat cut, {Reason(c.Reason, c.Cause, c.Band, c.Resource, c.LimitResource)}";
-            if (v.HeaterLsAskW + v.HeaterComfortAskW >= v.HeaterRatedW - 1) return string.Format(Inv, "{0}: heater at its full {1:0.0} kW, still cool", t, v.HeaterRatedW / 1000);
+            // what the heaters got against what they asked: a cut heater says so and why, a full one is too small
+            string cold = v.TempK < v.LifeSupportFloorK - slack ? "still cold" : "still cool";
+            double got = v.HeaterLsW + v.HeaterComfortW, asked = v.HeaterLsAskW + v.HeaterComfortAskW;
+            if (got < asked * 0.999 - 1)
+            {
+                var c = Cut("Heater (life support)") ?? Cut("Heater (comfort)");
+                string why = c != null ? Reason(c.Reason, c.Cause, c.Band, c.Resource, c.LimitResource)
+                    : v.HeaterLsW < v.HeaterLsAskW * 0.999 - 1 ? "not enough power for the life support band" : "not enough power for the homes band";
+                return string.Format(Inv, "{0}: heater {1:0.0} of {2:0.0} kW, power cut: {3}", t, got / 1000, asked / 1000, why);
+            }
+            if (asked >= v.HeaterRatedW - 1) return string.Format(Inv, "{0}: heater at its full {1:0.0} kW, {2}: too small for the night", t, v.HeaterRatedW / 1000, cold);
             return $"{t}: warming up";
         }
         if (v.TempK > v.CoolAboveK + slack)

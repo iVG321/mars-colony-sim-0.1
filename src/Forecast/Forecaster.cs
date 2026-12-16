@@ -25,7 +25,7 @@ public static class Forecaster
         long ticks = (long)Math.Ceiling(horizonSols * sol / copy.TickS);
         int dead0 = copy.Dead;
         double hypoxia = copy.HypoxiaKpa;
-        double? air = null, water = null, food = null, battery = null, temp = null, brk = null;
+        double? air = null, water = null, food = null, battery = null, temp = null, brk = null, death = null;
         string? airWhat = null, tempWhat = null, brkPart = null, brkId = null;
         bool brkNoSpares = false;
         var p0 = copy.Probe();
@@ -47,6 +47,7 @@ public static class Forecaster
             if (!double.IsNaN(p.MinHomeK)) { minK = double.IsNaN(minK) ? p.MinHomeK : Math.Min(minK, p.MinHomeK); maxK = double.IsNaN(maxK) ? p.MaxHomeK : Math.Max(maxK, p.MaxHomeK); }
             if (temp == null && p.MinHomeK < cold) { temp = sols; tempWhat = "a home under the cold harm line"; }
             if (temp == null && p.MaxHomeK > hot) { temp = sols; tempWhat = "a home over the heat harm line"; }
+            if (death == null && copy.Dead > dead0) death = sols;
             if (brk == null && p.Broken > broken0)
             {
                 // a part broke ahead: name the first one that was not broken at the start
@@ -59,8 +60,14 @@ public static class Forecaster
             }
             if (air != null && water != null && food != null && battery != null && temp != null && brk != null) break;
         }
+        // a break carried through: the first harm clock that falls at or after it (what the broken part leads to)
+        double? then = null; string? thenWhat = null;
+        if (brk is { } bAt)
+            foreach (var (at, what) in new[] { (air, airWhat), (water, "clean water runs dry"), (food, "food runs out"), (temp, tempWhat), (death, "first death") })
+                if (at is { } x && x >= bAt && (then == null || x < then)) { then = x; thenWhat = what; }
         return new ForecastSnapshot
         {
+            StartSol = start / sol, BreakThenSols = then, BreakThenWhat = thenWhat,
             HorizonSols = horizonSols,
             AirSols = air, AirWhat = airWhat, WaterSols = water, FoodSols = food, BatteryEmptySols = battery,
             BatteryMinFrac = minBat, DeathsAhead = copy.Dead - dead0,
