@@ -156,6 +156,30 @@
     ]
   },
 
+  "brick_press": {
+    "header": {
+      "name": "Brick press",
+      "footprint": [4, 3],
+      "clearance": { "all": 3, "homes": 10 },
+      "ports": ["power"],
+      "build_cost": { "kit_kg": 600, "crates": 3, "crew_hours": 12, "crew": 2, "power_kw": 0.5 },
+      "build_note": "Kit 600 kg: hopper, microwave furnace and block press (old devices.json brick_press mass, not sourced). 12 crew-hours, placeholder",
+      "menu": "industry",
+      "blurb": "Sinters crushed slag bound with fresh regolith into blocks: 2 kg/h of bricks on 2.4 kW, and the slag heap goes down.",
+      "unlock": "start",
+      "model": "press",
+      "source": "A fifth of the old brick press (old devices.json brick_press: 10 kg/h of brick at about 12 kW, 1.2 kWh per kg of brick, Ivo's defaults; efficiency 0.228). Feed: three quarters crushed slag (already fired, nothing to drive off) bound with a quarter fresh regolith, whose water and volatiles (old: 0.05 kg per kg of regolith, driven off at 1,100 C) are vented. Slag share an assumption: sintered basaltic slag and regolith blends are studied for lunar and Mars blocks, the mix is not sourced. Kiln min_load 0.4. Brick stack 3 t (placeholder)"
+    },
+    "parts": [
+      { "part": "converter", "name": "Kiln and press", "law": "fixed", "min_load": 0.4,
+        "in": { "power_kw": 2.4, "regolith_kg_h": 0.525, "slag_kg_h": 1.5 },
+        "out": { "bricks_kg_h": 2.0, "vent_volatiles_kg_h": 0.025 } },
+      { "part": "store", "resource": "bricks", "capacity_kg": 3000, "note": "The brick stack" },
+      { "part": "work_seat", "serves": "operate", "seats": 1, "note": "One colonist at the hopper and the press" },
+      { "part": "wear", "life_run_h": 2500, "spares_kg": 40, "repair_h": 4, "note": "Magnetron, press seals and dies in abrasive dust. Placeholder" }
+    ]
+  },
+
   "cargo_pad": {
     "header": {
       "name": "Cargo pad",

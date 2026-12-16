@@ -17,5 +17,6 @@
   "scrap":       { "kind": "mass", "name": "Scrap", "note": "Worn parts a repair takes out, and the swarf of cutting spares: in the scrap bin on the cargo pad until a shop melts it back into steel (about 0.6 of it)" },
   "parts":       { "kind": "mass", "name": "Building parts", "note": "Frames, brackets, panels, ducts and fittings a shop cuts and welds from steel: what a Mars-made building takes besides its Earth core" },
   "polymer":     { "kind": "mass", "name": "Polymer", "note": "Polyethylene the polymer plant makes from cabin CO2 and clean water (old consumables chain): seals, gaskets, liners and film for building parts" },
+  "bricks":      { "kind": "mass", "name": "Bricks", "note": "Sintered blocks of regolith and crushed slag from the brick press, stacked beside it: footings, walls and shielding for Mars-made buildings" },
   "spares":      { "kind": "mass", "name": "Spare parts", "note": "Earth-made spare parts in crates on the cargo pad (old repair_spare: about 40 kg a part, assumed). A repair takes its wear part's spares_kg; the worn parts it replaces leave as the scrap vent" }
 }
