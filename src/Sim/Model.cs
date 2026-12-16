@@ -20,7 +20,7 @@ internal sealed class Model
     public readonly string[] ResId;
     public readonly ResourceKind[] ResKind;
     public readonly double[] ResMolar;
-    public readonly int ResPower, ResO2, ResCo2, ResN2, ResWaterClean, ResWaterDirty, ResFood, ResWaste, ResSpares;
+    public readonly int ResPower, ResO2, ResCo2, ResN2, ResWaterClean, ResWaterDirty, ResFood, ResWaste, ResSpares, ResScrap;
 
     // sites
     public readonly string[] SiteId;
@@ -38,11 +38,22 @@ internal sealed class Model
     public readonly byte[] BState;      // LayoutEntry.Standing, UnderWay (a site) or ComingDown
     public readonly int[] BWork;        // its work (a site or a teardown), -1 if it stands
     public readonly int[] BTend;        // its tend seat (a standing building with a work seat), -1 if none
+    public readonly int[] BOperate;     // its operate seat (a plant run by crew at it), -1 if none
     public int BuildingCount => BId.Length;
 
     // works: sites and teardowns (ARCHITECTURE.md section 2: a site is a temporary store with a target plus a work seat)
-    public readonly int[] WBuilding, WSite, WKitRes, WKitNet, WSeats, WToolDemand, WPickupDemand;
-    public readonly double[] WKitCap, WCrateKg, WNeedS, WToolsW;
+    public readonly int[] WBuilding, WSite, WSeats, WToolDemand;
+    public readonly double[] WNeedS, WToolsW;
+    public readonly int[] WMatStart, WMatEnd; // its materials (a site's stores with a target: the Earth kit and the Mars materials)
+
+    // materials: one store per thing a site takes in, filled by its own pickup demand in the construction band
+    public readonly int[] MWork, MRes, MNet, MSource, MPickup; // source: the building the crew fetch it from (the pad, the steel rack...), -1 if none stands
+    public readonly double[] MCap, MCrate;
+    public readonly bool[] MIsKit;
+    public readonly string[] MKey;                              // building id # resource: survives a relayout
+    public int MatCount => MWork.Length;
+    /// <summary>What the commonest repair takes in spares (kg), 0 if nothing wears.</summary>
+    public readonly double CommonRepairKg;
     public readonly bool[] WDown;
     public int WorkCount => WBuilding.Length;
     public readonly int[] SiteWorkStart, SiteWorkList; // per site: its works in layout order
@@ -50,6 +61,11 @@ internal sealed class Model
     // tend seats: standing buildings with a work seat (the grow module's racks)
     public readonly int[] TBuilding, TSeats;
     public readonly int[] SiteTendStart, SiteTendList;
+
+    // operate seats: plants whose converters run only as far as crew sit at them (a work seat that serves "operate")
+    public readonly int[] OBuilding, OSeats;
+    public readonly int[] OConvStart, OConvEnd, ODemand; // its building's converters (contiguous), and the first one's first demand (-1: none)
+    public readonly int[] SiteOpStart, SiteOpList;
 
     // keys that survive a relayout: a store or generator is its building's id and its place among that building's parts
     public readonly string[] SKey, GKey;
@@ -64,6 +80,7 @@ internal sealed class Model
     public readonly bool[] NetFinite;
     public readonly double[] NetEffIn, NetEffOut;
     public readonly double[] NetFillKg, NetDrainKg; // NaN = no target
+    public readonly double[]? NetFloor;             // [net * Bands + band]: a store's reserve floor by band (spine store_targets reserve_floor), null if none has one
     public readonly int[] NetStoreStart, NetStoreList;
     public int NetCount => NetRes.Length;
 
@@ -86,6 +103,7 @@ internal sealed class Model
     public readonly int[] GBuilding, GNet, GLaw; // 0 solar, 1 fission, 2 wind
     public readonly double[] GThermalRatio, GRadiatorW, GCleanS; // waste heat per W out (0: none to shed), what its radiator sheds (W), crew-seconds to clean it (0: none)
     public readonly int[] GWear, CWear;                          // the wear part a generator or converter wears with, -1 if none
+    public readonly int[] COperate;                              // the operate seat a converter's run waits on, -1 if it runs without crew
     public readonly double[] CHeatShare;                         // share of a converter's power that ends as heat where it stands (data heat_share, default 1)
     public readonly double[] GArea, GEff, GDustPerSol, GRatedW, GFadePerYear, GRampS, GLifeYears;
     public readonly double[] GRadius, GHub, GCp, GCutIn, GRated, GCutOut;
@@ -146,7 +164,7 @@ internal sealed class Model
         ResIsKit = ResId.Select(r => data.Resources[r].IsKit).ToArray();
         int R(string id) { int i = Array.IndexOf(ResId, id); return i >= 0 ? i : throw new DataException($"resource '{id}' missing from resources.json"); }
         ResPower = R("power"); ResO2 = R("o2"); ResCo2 = R("co2"); ResN2 = R("n2");
-        ResWaterClean = R("water_clean"); ResWaterDirty = R("water_dirty"); ResFood = R("food"); ResWaste = R("waste"); ResSpares = R("spares");
+        ResWaterClean = R("water_clean"); ResWaterDirty = R("water_dirty"); ResFood = R("food"); ResWaste = R("waste"); ResSpares = R("spares"); ResScrap = R("scrap");
         Sigma = data.Law("stefan_boltzmann"); SinkK = data.Law("radiator_sink_k"); CrewHeatW = data.Crew.Need("heat_w");
 
         var links = plan.Links;
@@ -195,9 +213,11 @@ internal sealed class Model
         var bX = new List<double>(); var bY = new List<double>(); var bRot = new List<double>(); var bHx = new List<double>(); var bHy = new List<double>();
         var bIndoor = new List<bool>(); var bSwitch = new List<bool>(); var bAirlock = new List<int>();
         var bState = new List<byte>(); var bWork = new List<int>(); var bTend = new List<int>();
-        var wB = new List<int>(); var wS = new List<int>(); var wKr = new List<int>(); var wKn = new List<int>(); var wSeats = new List<int>();
-        var wCap = new List<double>(); var wCrate = new List<double>(); var wNeed = new List<double>(); var wTools = new List<double>(); var wDown = new List<bool>();
+        var wB = new List<int>(); var wS = new List<int>(); var wSeats = new List<int>(); var wM0 = new List<int>(); var wM1 = new List<int>();
+        var wNeed = new List<double>(); var wTools = new List<double>(); var wDown = new List<bool>();
+        var mW = new List<int>(); var mR = new List<int>(); var mN = new List<int>(); var mCap = new List<double>(); var mCrate = new List<double>(); var mKit = new List<bool>(); var mKey = new List<string>();
         var tB = new List<int>(); var tSeats = new List<int>();
+        var oB = new List<int>(); var oSeats = new List<int>(); var bOp = new List<int>(); var cOp = new List<int>(); var oC0 = new List<int>(); var oC1 = new List<int>();
         var sKey = new List<string>(); var gKey = new List<string>(); var cInVent = new List<int>();
         var gRad = new List<double>(); var gHub = new List<double>(); var gCp = new List<double>(); var gCi = new List<double>(); var gRt = new List<double>(); var gCo = new List<double>();
         var sB = new List<int>(); var sR = new List<int>(); var sN = new List<int>(); var sCap = new List<double>();
@@ -234,7 +254,8 @@ internal sealed class Model
                 bIndoor.Add(standing && def.Pressurised);
                 bSwitch.Add(standing && (def.Special != null || def.Parts.Any(p => p.Type is PartType.Converter or PartType.Generator or PartType.Place)));
                 bAirlock.Add(standing && def.Special?.Kind == "airlock" ? aB.Count : -1);
-                bTend.Add(-1);
+                bTend.Add(-1); bOp.Add(-1);
+                string? opOf = null;
                 if (!standing)
                 {
                     // a site or a teardown: no parts of its own yet (or any more), only the work: a kit store with a target and a seat
@@ -242,9 +263,18 @@ internal sealed class Model
                     bVol.Add(-1);
                     wB.Add(b); wS.Add(s);
                     bool down = pb.State == LayoutEntry.ComingDown;
-                    int kr = def.KitResource != null ? R(def.KitResource) : -1;
-                    wKr.Add(down ? -1 : kr); wKn.Add(down || kr < 0 ? -1 : SiteNet[s, kr]);
-                    wCap.Add(down ? 0 : def.Cost.KitKg); wCrate.Add(Math.Min(def.Cost.KitKg / Math.Max(1, def.Cost.Crates), data.Crew.Need("carry_kg")));
+                    double carry = data.Crew.Need("carry_kg");
+                    void Mat(int r, double kg, double crate, bool kit)
+                    {
+                        mW.Add(wB.Count - 1); mR.Add(r); mN.Add(SiteNet[s, r]); mCap.Add(kg); mCrate.Add(crate); mKit.Add(kit); mKey.Add($"{pb.Id}#{ResId[r]}");
+                    }
+                    wM0.Add(mW.Count);
+                    if (!down)
+                    {
+                        if (def.KitResource != null) Mat(R(def.KitResource), def.Cost.KitKg, Math.Min(def.Cost.KitKg / Math.Max(1, def.Cost.Crates), carry), true);
+                        foreach (var (res, kg) in def.Cost.Local.OrderBy(x => x.Key, StringComparer.Ordinal)) Mat(R(res), kg, carry, false);
+                    }
+                    wM1.Add(mW.Count);
                     wNeed.Add(Math.Max(Dt, def.Cost.CrewHours * 3600 * (down ? Spine.TeardownShare : 1)));
                     wSeats.Add(def.Cost.Crew); wTools.Add(def.Cost.PowerKw * 1000); wDown.Add(down);
                     continue;
@@ -409,7 +439,15 @@ internal sealed class Model
                         case PartType.Conduit:
                             break; // conduits join nets above; a placed conduit building joins nothing new in M1
                         case PartType.WorkSeat:
-                            if (part.Serves != "tend") throw new DataException($"{def.Id}: work seat serves '{part.Serves}': only tend is in M1 (a site's seat comes from its header)");
+                            if (part.Serves == "operate")
+                            {
+                                // a plant: its converters run as far as crew sit here (seats at it / seats)
+                                if (bOp[b] >= 0) throw new DataException($"{def.Id}: one operate seat part per building");
+                                bOp[b] = oB.Count; opOf = part.Of;
+                                oB.Add(b); oSeats.Add(Math.Max(1, (int)part.Need("seats")));
+                                break;
+                            }
+                            if (part.Serves != "tend") throw new DataException($"{def.Id}: work seat serves '{part.Serves}': tend or operate (a site's seat comes from its header)");
                             bTend[b] = tB.Count;
                             tB.Add(b); tSeats.Add((int)part.Need("seats"));
                             break;
@@ -418,6 +456,10 @@ internal sealed class Model
                     }
                 }
                 if (!anyPart) throw new DataException($"{def.Id} has no parts");
+                // the seat runs the converter it names ("of"), or every converter of the building
+                while (cOp.Count < cB.Count) cOp.Add(bOp[b] >= 0 && (opOf == null || cName[cOp.Count] == opOf) ? bOp[b] : -1);
+                if (bOp[b] >= 0 && !cOp.Skip(c0).Any(x => x >= 0)) throw new DataException($"{def.Id}: its operate seat runs '{opOf ?? "its converters"}': no such converter");
+                if (bOp[b] >= 0) { oC0.Add(c0); oC1.Add(cB.Count); }
                 // heat: an air volume's walls, heater and radiator, or the radiator a machine sheds its waste heat by
                 bVol.Add(-1);
                 if (hasVolume)
@@ -465,14 +507,17 @@ internal sealed class Model
         VBuilding = vB.ToArray(); VSite = vS.ToArray(); VUA = vUA.ToArray(); VCap = vCap.ToArray(); VHeaterW = vHeat.ToArray();
         VRadM2 = vRad.ToArray(); VEps = vEps.ToArray(); VApproach = vApp.ToArray(); VPumpW = vPump.ToArray();
         WpBuilding = wpB.ToArray(); WpName = wpName.ToArray(); WpKey = wpKey.ToArray(); WpLifeS = wpLife.ToArray(); WpSparesKg = wpSp.ToArray(); WpRepairS = wpRep.ToArray();
+        CommonRepairKg = WpSparesKg.Length > 0 ? WpSparesKg.GroupBy(x => x).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).First().Key : 0;
         BX = bX.ToArray(); BY = bY.ToArray(); BRot = bRot.ToArray(); BHalfX = bHx.ToArray(); BHalfY = bHy.ToArray();
         BIndoor = bIndoor.ToArray(); BSwitchable = bSwitch.ToArray(); BAirlock = bAirlock.ToArray();
         BState = bState.ToArray(); BWork = bWork.ToArray(); BTend = bTend.ToArray();
         SKey = sKey.ToArray(); GKey = gKey.ToArray(); CInVent = cInVent.ToArray();
         GRadius = gRad.ToArray(); GHub = gHub.ToArray(); GCp = gCp.ToArray(); GCutIn = gCi.ToArray(); GRated = gRt.ToArray(); GCutOut = gCo.ToArray();
-        WBuilding = wB.ToArray(); WSite = wS.ToArray(); WKitRes = wKr.ToArray(); WKitNet = wKn.ToArray(); WSeats = wSeats.ToArray();
-        WKitCap = wCap.ToArray(); WCrateKg = wCrate.ToArray(); WNeedS = wNeed.ToArray(); WToolsW = wTools.ToArray(); WDown = wDown.ToArray();
+        WBuilding = wB.ToArray(); WSite = wS.ToArray(); WSeats = wSeats.ToArray(); WMatStart = wM0.ToArray(); WMatEnd = wM1.ToArray();
+        WNeedS = wNeed.ToArray(); WToolsW = wTools.ToArray(); WDown = wDown.ToArray();
+        MWork = mW.ToArray(); MRes = mR.ToArray(); MNet = mN.ToArray(); MCap = mCap.ToArray(); MCrate = mCrate.ToArray(); MIsKit = mKit.ToArray(); MKey = mKey.ToArray();
         TBuilding = tB.ToArray(); TSeats = tSeats.ToArray();
+        OBuilding = oB.ToArray(); OSeats = oSeats.ToArray(); BOperate = bOp.ToArray(); COperate = cOp.ToArray(); OConvStart = oC0.ToArray(); OConvEnd = oC1.ToArray();
         SBuilding = sB.ToArray(); SRes = sR.ToArray(); SNet = sN.ToArray(); SCap = sCap.ToArray(); SChargeW = sCh.ToArray();
         SDischargeW = sDis.ToArray(); SVolume = sVol.ToArray(); SLeakPerS = sLeak.ToArray(); SAir = sAir.ToArray();
         CBuilding = cB.ToArray(); CName = cName.ToArray(); CMinLoad = cMin.ToArray();
@@ -516,7 +561,10 @@ internal sealed class Model
             else
             {
                 if (t.FillToFrac is { } f) NetFillKg[n] = f * NetCap[n];
+                if (t.FillToKg is { } fk) NetFillKg[n] = Math.Min(fk, NetCap[n]);
                 if (t.DrainToKg is { } d) NetDrainKg[n] = d;
+                if (t.DrainToFrac is { } df) NetDrainKg[n] = df * NetCap[n];
+                if (t.ReserveFloor is { } rf) { NetFloor ??= new double[N * Bands]; for (int b = 0; b < Bands; b++) NetFloor[n * Bands + b] = rf[b]; }
             }
         }
 
@@ -595,18 +643,24 @@ internal sealed class Model
             if (pad0[s] < 0) continue;
             SiteSparesDemand[s] = dNet.Count; dNet.Add(SiteNet[s, ResSpares]); dConv.Add(-1); dOwner.Add(pad0[s]); dBand.Add(bSpares); dKind.Add(9); dIdx.Add(s); dPart.Add("Spares");
         }
-        WToolDemand = new int[WBuilding.Length]; WPickupDemand = new int[WBuilding.Length];
+        WToolDemand = new int[WBuilding.Length];
         for (int w = 0; w < WBuilding.Length; w++)
         {
             int owner = WBuilding[w];
             WToolDemand[w] = dNet.Count;
             dNet.Add(SiteNet[WSite[w], ResPower]); dConv.Add(-1); dOwner.Add(owner); dBand.Add(construction); dKind.Add(4); dIdx.Add(w); dPart.Add("Tools");
-            WPickupDemand[w] = -1;
-            if (WKitNet[w] < 0) continue;
-            WPickupDemand[w] = dNet.Count;
-            dNet.Add(WKitNet[w]); dConv.Add(-1); dOwner.Add(owner); dBand.Add(construction); dKind.Add(5); dIdx.Add(w); dPart.Add("Kit");
+        }
+        // each material's pickup: the crew waiting at its source ask for a cart load, in the construction band
+        MPickup = new int[MWork.Length];
+        for (int k = 0; k < MWork.Length; k++)
+        {
+            MPickup[k] = dNet.Count;
+            dNet.Add(MNet[k]); dConv.Add(-1); dOwner.Add(WBuilding[MWork[k]]); dBand.Add(construction); dKind.Add(5); dIdx.Add(k);
+            dPart.Add(MIsKit[k] ? "Kit" : data.Resources[ResId[MRes[k]]].Name);
         }
         DemandCount = dNet.Count;
+        ODemand = new int[OBuilding.Length];
+        for (int o = 0; o < OBuilding.Length; o++) { ODemand[o] = -1; for (int d = 0; d < dConv.Count && ODemand[o] < 0; d++) if (dConv[d] == OConvStart[o]) ODemand[o] = d; }
         DNet = dNet.ToArray(); DConv = dConv.ToArray(); DOwner = dOwner.ToArray(); DBandBase = dBand.ToArray(); DKind = dKind.ToArray(); DIndex = dIdx.ToArray(); DPart = dPart.ToArray();
         // where the power each demand uses ends as heat: in its building's own air volume (a converter's share, all of a bed, a lock pump, a heater);
         // a radiator pump's heat leaves with the coolant, tools and outdoor machines warm Mars
@@ -647,7 +701,23 @@ internal sealed class Model
         SitePad = Enumerable.Repeat(-1, S).ToArray();
         for (int i = 0; i < SRes.Length; i++)
             if (ResIsKit[SRes[i]] && SitePad[BSite[SBuilding[i]]] < 0) SitePad[BSite[SBuilding[i]]] = SBuilding[i];
+        // where the crew fetch a material: the pad for a kit, else a standing building at the site that stores it, outdoors first
+        // (no lock cycle with a load); the net is pooled, so any of them hands out the same stock
+        MSource = new int[MWork.Length];
+        for (int k = 0; k < MWork.Length; k++)
+        {
+            int site = WSite[MWork[k]];
+            MSource[k] = -1;
+            if (MIsKit[k]) { MSource[k] = SitePad[site]; continue; }
+            for (int i = 0; i < SRes.Length; i++)
+            {
+                int sb = SBuilding[i];
+                if (SRes[i] != MRes[k] || SAir[i] || BSite[sb] != site || BState[sb] != LayoutEntry.Standing) continue;
+                if (MSource[k] < 0 || (BIndoor[MSource[k]] && !BIndoor[sb])) MSource[k] = sb;
+            }
+        }
         (SiteTendStart, SiteTendList) = PerSite(S, TBuilding.Length, t => BSite[TBuilding[t]]);
+        (SiteOpStart, SiteOpList) = PerSite(S, OBuilding.Length, o => BSite[OBuilding[o]]);
 
         // maintenance jobs: a repair per wear part, a cleaning per panel that gathers dust
         SiteHomeVolume = new int[S];

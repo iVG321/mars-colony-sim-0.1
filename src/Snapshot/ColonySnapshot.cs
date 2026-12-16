@@ -36,6 +36,10 @@ public sealed record BuildingSnap(
     /// <summary>A standing building with a work seat (the grow module): seats, and the crew at them now.</summary>
     public int TendSeats { get; init; }
     public int Tending { get; init; }
+    /// <summary>A plant (an operate seat): seats, crew at them now, and crew on their way. Its converters run as far as the seats are filled.</summary>
+    public int OperateSeats { get; init; }
+    public int Operating { get; init; }
+    public int OperateComing { get; init; }
     /// <summary>Its wear parts, one per worn machine part (a building with no wear part: empty).</summary>
     public IReadOnlyList<WearSnap> Wear { get; init; } = Array.Empty<WearSnap>();
     /// <summary>A pressurised room: its air volume's heat. Null for anything else.</summary>
@@ -83,12 +87,23 @@ public sealed record WorkSnap(
     int Crew, int Seats, int Haulers, int Waiting, int Builders, double ToolsAskedW, double ToolsGotW, string Band)
 {
     public double Done => NeedS > 0 ? Math.Clamp(DoneS / NeedS, 0, 1) : 1;
+    /// <summary>Each thing the site takes in: the Earth kit and the Mars materials. KitKg and KitNeedKg above are their sums.</summary>
+    public IReadOnlyList<MaterialSnap> Materials { get; init; } = Array.Empty<MaterialSnap>();
+}
+
+/// <summary>One thing a site takes in: here and needed (kg), at its source now (kg; HasSource false when no building at the site stores it),
+/// the source's name, crew walking for it and waiting at the source. IsKit: the Earth kit from the cargo pad.</summary>
+public sealed record MaterialSnap(string Resource, string Name, bool IsKit, double HaveKg, double NeedKg, double SourceKg, bool HasSource, string? SourceName,
+    int Haulers, int Waiting, double CarriedKg)
+{
+    /// <summary>A trip's load (kg): a full cart, or what the site still lacks. The crew walk for it only once the source holds that much.</summary>
+    public double LoadKg { get; init; }
 }
 
 /// <summary>One flow of a building last tick. Vent: it left the colony under that label.</summary>
 public sealed record FlowSnap(string Part, string Resource, double PerS, bool Vent);
 
-public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning }
+public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning, Operating }
 
 /// <summary>
 /// One colonist. Where they are: on a leg from (X0, Y0) at T0 to (X1, Y1) at T1 (sim seconds), a straight line,
@@ -114,8 +129,22 @@ public sealed record CrewMemberSnap(
     }
 }
 
-/// <summary>One converter of a building: how hard it ran (share of rated) and how hard it wanted to.</summary>
-public sealed record PartRunSnap(string Name, double Run, double Want);
+/// <summary>Why a converter wanted less than full: its output store is full (Resource names it), there is no store for its output, a store
+/// is at its target, a part is worn, it is switched off, or there are too few crew at its seat.</summary>
+public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew }
+
+/// <summary>One converter of a building: how hard it ran (share of rated) and how hard it wanted to, and what held its want down
+/// (HeldResource: the store's resource for Full, NoStore and Target).</summary>
+public sealed record PartRunSnap(string Name, double Run, double Want)
+{
+    public HeldWhy Held { get; init; }
+    /// <summary>Run by its building's operate seat (a plant's recipe), not a valve that runs on its own.</summary>
+    public bool Operated { get; init; }
+    public string? HeldResource { get; init; }
+    /// <summary>Its inputs and outputs at full run (per second; power in W), by resource id; vents and intakes carry their label.</summary>
+    public IReadOnlyList<(string Resource, double PerS)> In { get; init; } = Array.Empty<(string, double)>();
+    public IReadOnlyList<(string Resource, double PerS)> Out { get; init; } = Array.Empty<(string, double)>();
+}
 
 public sealed record StoreSnap(string Resource, string Name, double Level, double Capacity);
 
@@ -162,6 +191,7 @@ public sealed class ColonySnapshot
     /// <summary>The outside air now (K).</summary>
     public double OutsideK { get; init; }
     /// <summary>Spare parts on every pad (kg), and what one repair takes most often (kg), to count repairs left.</summary>
+    public double SolS { get; init; }   // a sol (s): for per-sol rates in the view
     public double SparesKg { get; init; }
     public double SparesPerRepairKg { get; init; }
     /// <summary>Open maintenance jobs: worn parts waiting for repair, dusty panels waiting for cleaning; and broken parts.</summary>
@@ -197,6 +227,18 @@ public sealed class ForecastSnapshot
     /// <summary>What the break leads to: the first harm clock at or after it (from now, sols) and what, or null within the horizon.</summary>
     public double? BreakThenSols { get; init; }
     public string? BreakThenWhat { get; init; }
+    /// <summary>Spares: when the stores fall under one repair's worth in the run ahead (null: not within the horizon), and the
+    /// stock at the start and the end of the run ahead (kg). The trend between them says whether the chain keeps up.</summary>
+    public double? SparesOutSols { get; init; }
+    public double SparesStartKg { get; init; }
+    public double SparesEndKg { get; init; }
+    public double SparesRepairKg { get; init; }
+    /// <summary>Sols until no spares at the run ahead's own rate: the clock if it falls inside the horizon, else the run's net change carried on
+    /// (an extrapolation, said as such); null when the stock holds or grows: never at this rate.</summary>
+    /// <summary>The run ahead ends with more spares than it started with: the chain makes more than the wear takes.</summary>
+    public bool SparesGrowing => SparesEndKg > SparesStartKg + 1e-6;
+    public double? SparesOutAtRateSols => SparesOutSols ?? (SparesEndKg < SparesStartKg - 1e-6 && HorizonSols > 0
+        ? HorizonSols + Math.Max(0, SparesEndKg - SparesRepairKg) / ((SparesStartKg - SparesEndKg) / HorizonSols) : null);
     /// <summary>The sol the forecast started from, to name clocks by sol ("CO2 harm sol 41").</summary>
     public double StartSol { get; init; }
     /// <summary>The lowest and highest home temperature ahead (K).</summary>

@@ -47,6 +47,13 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
   No spares: it keeps wearing and breaks, and the forecast says when. Panels dust up and get cleaned. The strip shows the coldest room and
   the spares; a room's card has a HEAT column, a building's card its parts' condition and sols to break.
 - **Build**: B opens the Build tab (kinds by group, with how many kits are on the pad). Pick one: its ghost follows the mouse on a 0.5 m grid, green where it fits, red with the reason ("too close to T1 base, needs 60 m"); R turns it, a click places a site, Shift+click keeps placing, right-click or Esc stops. Docking kinds (the airlock) snap to a port within 3 m. Crew carry the crates from the cargo pad, then work the site; it rises as it is built. Select a site: its why line says what it waits on; Cancel site returns the kit. Select a finished building: Take down (Delete) puts its kit back on the pad. The base and pressurised rooms cannot be taken down.
+- **Industry**: dirt in, spares out. The pad carries the Earth cores of the chain. Regolith digger (dirt to its heap) → regolith smelter
+  (steel, slag to its heap, O2 to its own tank, vented; its lining is 1.5 t of the digger's regolith) → workshop (docks to the base: spares
+  and building parts from steel, worn parts back to steel at 60%). The brick press works the slag heap down into bricks; a slag heap is all
+  bricks. The polymer plant makes polymer from the cabin's CO2 and clean water (never under the CO2 target, never under a quarter of the
+  water). The metal shop takes its Earth core plus workshop parts and bricks. Each plant needs a colonist at its seat; its why line says what it
+  waits on ("off: slag heap full", "waiting: crew", "waiting: steel (steel rack empty)"). The strip's INDUSTRY cell shows the steel being
+  made; the spares cell says when spares run out at this rate, or "never out" while the chain keeps up.
 - F3 shows the measured costs (on by default with `--crew`): the sim thread's ms/tick, the view's fps and the console's refresh.
 
 Switches go after the .bat, or after `--` on a Godot command line. Any of `--play`, `--tight`, `--crew N`, `--skip-to SOL` or `--load SLOT`

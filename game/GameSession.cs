@@ -255,7 +255,7 @@ public partial class GameSession : Node3D
 
     string Tab => _hud.Tab;
 
-    static bool ColonyCanTakeDown(BuildingDef d) => d.KitResource != null && !d.Pressurised && !d.IsHome;
+    static bool ColonyCanTakeDown(BuildingDef d) => d.CanTakeDown;
 
     void StopPlacing()
     {
@@ -576,8 +576,16 @@ public partial class GameSession : Node3D
         int colon = why.IndexOf(": ", StringComparison.Ordinal);
         if (colon < 0 || !why.StartsWith(b.Name, StringComparison.Ordinal)) return b.Name;
         string head = why[b.Name.Length..colon].Trim(), reason = why[(colon + 2)..];
+        int more = 0;
+        if (head.Length == 0)
+        {
+            // a plant's line names its recipes itself ("Spares lathe waiting: steel (steel rack empty); Parts bench ..."): its first, and how many more
+            var recipes = reason.Split("; ");
+            reason = recipes[0]; more = recipes.Length - 1;
+        }
         int paren = reason.IndexOf(" (", StringComparison.Ordinal);
         if (paren > 0) reason = reason[..paren];
+        if (head.Length == 0) return $"{b.Name}: {reason}{(more > 0 ? $" (+{more})" : "")}";
         if (head.StartsWith('(')) head = head[1..].Replace(")", "");   // "(Beds) at 38%" -> "Beds at 38%"
         if (b.Parts.Count > 1 && !b.Off && !b.WornOut) reason += "; the rest runs";
         return $"{b.Name}: {head}, {reason}";

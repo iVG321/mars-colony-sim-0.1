@@ -54,9 +54,15 @@ public sealed record Clearance(double All, double Homes, double Same)
     public double Against(BuildingDef other, bool sameKind) => Math.Max(All, Math.Max(other.IsHome ? Homes : 0, sameKind ? Same : 0));
 }
 
-/// <summary>Header: what building it takes. KitKg: the kit's mass (it arrives in Crates crates, one carry each); CrewHours of work at the
-/// site by up to Crew colonists at once, each drawing PowerKw of tools while they work.</summary>
-public sealed record BuildCost(double KitKg, int Crates, double CrewHours, int Crew, double PowerKw);
+/// <summary>Header: what building it takes. KitKg: the Earth kit's mass (it arrives in Crates crates on the cargo pad, one carry each);
+/// Local: Mars materials by resource (kg), carried from the store that holds them (steel from the steel rack, bricks from the stack);
+/// CrewHours of work at the site by up to Crew colonists at once, each drawing PowerKw of tools while they work.</summary>
+public sealed record BuildCost(double KitKg, int Crates, double CrewHours, int Crew, double PowerKw)
+{
+    public IReadOnlyDictionary<string, double> Local { get; init; } = new Dictionary<string, double>();
+    /// <summary>Everything the site takes in, kit and Mars materials (kg): the mass that stands as the building.</summary>
+    public double TotalKg => KitKg + Local.Values.Sum();
+}
 
 public sealed class BuildingDef
 {
@@ -87,11 +93,17 @@ public sealed class BuildingDef
     public bool Pressurised { get; init; }
     /// <summary>The resource its kit is, or null if it has no kit.</summary>
     public string? KitResource => Cost.KitKg > 0 ? "kit_" + Id : null;
+    /// <summary>It can be built (and taken down): it has an Earth kit, Mars materials, or both.</summary>
+    public bool Buildable => Cost.KitKg > 0 || Cost.Local.Count > 0;
+    /// <summary>The crew can take it apart: built from a kit or materials, and no room people live or breathe in.</summary>
+    public bool CanTakeDown => Buildable && !Pressurised && !IsHome;
 }
 
 public sealed class StoreTarget
 {
-    public double? FillToKpa, DrainToKpa, FillToFrac, DrainToKg;
+    public double? FillToKpa, DrainToKpa, FillToFrac, DrainToKg, DrainToFrac, FillToKg;
+    /// <summary>Reserve floor per band index (share of the net's capacity a band may not draw it under), or null: the battery's kind of floor, for a store.</summary>
+    public double[]? ReserveFloor;
 }
 
 /// <summary>spine.json heat: the setpoints every air volume is held to, and the bands that pay for them.</summary>

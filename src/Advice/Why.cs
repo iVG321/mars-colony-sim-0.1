@@ -35,6 +35,7 @@ public static class Why
         if (b.Wear.FirstOrDefault(w => w.Broken) is { } br)
             return b.WornOut ? $"{b.Name} off: broken, {Repair(br)}" : $"{b.Name} ({br.Part}) off: broken, {Repair(br)}";
         if (b.Off) return $"{b.Name} off: switched off by you";
+        if (b.OperateSeats > 0) return Plant(b, cuts);
         var machineCuts = cuts?.Where(c => !IsHeatPart(c.Part) || b.Heat == null).ToList();
         if (machineCuts == null || machineCuts.Count == 0)
         {
@@ -64,6 +65,93 @@ public static class Why
         string who = cuts.Count > 1 || main.Part == b.Name ? b.Name : $"{b.Name} ({main.Part})";
         return $"{who} {state}: {Reason(main.Reason, main.Cause, main.Band, main.Resource, main.LimitResource)}";
     }
+
+    /// <summary>A plant's line: what it makes, or what it waits on. "Regolith smelter running: 0.25 kg/h steel", "Regolith smelter waiting: crew",
+    /// "Regolith smelter off: slag heap full", "Regolith smelter waiting: regolith (heap empty)", "Workshop waiting: power, industry band".
+    /// With more than one recipe, each that is not running says why.</summary>
+    public static string Plant(BuildingSnap b, IReadOnlyList<CutSnap>? cuts)
+    {
+        var states = b.Parts.Where(p => p.Operated).Select(p => (Part: p, State: PartState(b, p, cuts))).ToList();
+        var running = states.Where(x => x.State == null).ToList();
+        if (states.Count == 1)
+        {
+            var (p, st) = states[0];
+            return st == null ? $"{b.Name} running: {Makes(p)}" : $"{b.Name} {st}";
+        }
+        if (running.Count == states.Count) return $"{b.Name} running: {string.Join(", ", running.Select(x => Makes(x.Part)))}";
+        if (running.Count == 0)
+        {
+            // all wait: on one thing, say it once
+            var distinct = states.Select(x => x.State).Distinct().ToList();
+            if (distinct.Count == 1) return $"{b.Name} {distinct[0]}";
+            return $"{b.Name}: {string.Join("; ", states.Select(x => $"{x.Part.Name} {x.State}"))}";
+        }
+        // some run, some wait: each recipe by name, the running ones first
+        return $"{b.Name}: {string.Join("; ", running.Select(x => $"{x.Part.Name} running, {Makes(x.Part)}").Concat(states.Where(x => x.State != null).Select(x => $"{x.Part.Name} {x.State}")))}";
+    }
+
+    /// <summary>What one recipe of a plant waits on, or null while it runs as hard as it wants.</summary>
+    static string? PartState(BuildingSnap b, PartRunSnap p, IReadOnlyList<CutSnap>? cuts)
+    {
+        // a cut first: the inputs it asked for and did not get (an empty store, or power by band)
+        var mine = cuts?.Where(c => c.Part == p.Name && c.GotPerS < c.AskedPerS * 0.999).ToList();
+        if (mine is { Count: > 0 })
+        {
+            var main = mine.FirstOrDefault(c => c.Reason != CutWhy.InputShort) ?? mine[0];
+            string res = main.Reason == CutWhy.InputShort ? main.LimitResource ?? main.Resource : main.Resource;
+            if (res == "power")
+            {
+                var why = main.Reason == CutWhy.InputShort ? main.Cause : main.Reason == CutWhy.MinLoad ? main.Cause : main.Reason;
+                return why == CutWhy.BatteryFloor ? $"waiting: power (battery under the {Band(main.Band)} floor)" : $"waiting: power, {Band(main.Band)} band";
+            }
+            var cause = main.Reason is CutWhy.InputShort or CutWhy.MinLoad ? main.Cause : main.Reason;
+            if (cause == CutWhy.BatteryFloor) return $"waiting: {Res(res)} (kept for life support: under the {Band(main.Band)} floor)";
+            return $"waiting: {Res(res)} ({StoreName(res)} empty)";
+        }
+        if (p.Want <= 1e-9 || p.Run < p.Want * 0.999 || p.Want < 0.999)
+        {
+            string res = p.HeldResource ?? "";
+            switch (p.Held)
+            {
+                case HeldWhy.Off: return "off: switched off by you";
+                case HeldWhy.Crew:
+                    if (b.OperateComing > 0 && p.Want <= 1e-9) return "waiting: crew on the way";
+                    return p.Want <= 1e-9 ? $"waiting: crew ({b.Operating} of {b.OperateSeats} at the seat{(b.OperateSeats == 1 ? "" : "s")})"
+                        : string.Format(Inv, "at {0:0}%: crew ({1} of {2} at the seats)", p.Run * 100, b.Operating, b.OperateSeats);
+                case HeldWhy.Full: return p.Want <= 1e-9 ? $"off: {StoreName(res)} full" : string.Format(Inv, "at {0:0}%: {1} nearly full", p.Run * 100, StoreName(res));
+                case HeldWhy.NoStore: return $"off: nowhere to put the {Res(res)} (no {StoreName(res)})";
+                case HeldWhy.Target: return p.Want <= 1e-9 ? $"idle: {Res(res)} at its target" : string.Format(Inv, "eased to {0:0}%: {1} near its target", p.Run * 100, Res(res));
+                case HeldWhy.Worn: return string.Format(Inv, "at {0:0}%: worn", p.Run * 100);
+            }
+        }
+        return null;
+    }
+
+    /// <summary>A recipe's main product at its run: "60 kg/h regolith".</summary>
+    static string Makes(PartRunSnap p)
+    {
+        var o = p.Out.FirstOrDefault(x => !x.Resource.StartsWith("vent_", StringComparison.Ordinal));
+        if (o.Resource == null) return string.Format(Inv, "{0} {1:0}%", p.Name, p.Run * 100);
+        return string.Format(Inv, "{0} kg/h {1}", Rate(o.PerS * p.Run * 3600), Res(o.Resource));
+    }
+
+    static string Rate(double kgH) => kgH.ToString(kgH >= 10 ? "0" : kgH >= 1 ? "0.0" : "0.00", Inv);
+
+    /// <summary>The store a resource sits in, as the crew would call it: "regolith heap", "slag heap", "steel rack".</summary>
+    public static string StoreName(string resource) => resource switch
+    {
+        "regolith" => "regolith heap",
+        "slag" => "slag heap",
+        "steel" => "steel rack",
+        "scrap" => "scrap bin",
+        "spares" => "spares shelf",
+        "bricks" => "brick stack",
+        "parts" => "parts rack",
+        "polymer" => "polymer store",
+        "o2_bottled" => "O2 tank",
+        "water_clean" => "clean water tank",
+        _ => Res(resource) + " store",
+    };
 
     static bool IsHeatPart(string part) => part is "Heater (life support)" or "Heater (comfort)" or "Radiator pump";
 
@@ -136,13 +224,22 @@ public static class Why
             if (tools != null) return $"waiting: power, {Band(tools.Band)} band ({pct} built)";
             return w.Down ? $"being taken down, {pct}" : $"being built, {pct}";
         }
-        double kitFrac = w.KitNeedKg > 0 ? w.KitKg / w.KitNeedKg : 1;
-        bool kitWall = !w.Down && w.Done >= kitFrac - 1e-6; // the work has caught up with the kit delivered
+        // the material furthest behind is the wall: the work goes only as far as it lets it
+        MaterialSnap? wall = null;
+        foreach (var mt in w.Materials)
+            if (mt.NeedKg > 0 && (wall == null || mt.HaveKg / mt.NeedKg < wall.HaveKg / wall.NeedKg)) wall = mt;
+        bool kitWall = !w.Down && wall != null && w.Done >= wall.HaveKg / wall.NeedKg - 1e-6;
         if (kitWall)
         {
-            if (kit != null) return $"waiting: kit, {Band(kit.Band)} band ({w.KitKg:0} of {w.KitNeedKg:0} kg here)";
-            if (w.Haulers + w.Waiting > 0) return string.Format(Inv, "crew carrying the kit ({0:0} of {1:0} kg here)", w.KitKg, w.KitNeedKg);
-            if (w.PadKitKg < 1e-6) return string.Format(Inv, "waiting: kit (none on the pad; {0:0} of {1:0} kg here)", w.KitKg, w.KitNeedKg);
+            string what = wall!.IsKit ? "kit" : wall.Name.ToLowerInvariant();
+            string here = string.Format(Inv, "{0:0} of {1:0} kg here", wall.HaveKg, wall.NeedKg);
+            var cut = cuts?.FirstOrDefault(c => c.Part == (wall.IsKit ? "Kit" : wall.Name) && c.GotPerS < c.AskedPerS * 0.999);
+            if (cut != null) return $"waiting: {what}, {Band(cut.Band)} band ({here})";
+            if (wall.Haulers + wall.Waiting > 0 || wall.CarriedKg > 0) return $"crew carrying the {what} ({here})";
+            if (!wall.HasSource) return $"waiting: {what} (no {StoreName(wall.Resource)} at this site; {here})";
+            if (wall.SourceKg < 1e-6) return wall.IsKit ? $"waiting: kit (none on the pad; {here})" : $"waiting: {what} ({StoreName(wall.Resource)} empty; {here})";
+            if (wall.SourceKg < wall.LoadKg - 1e-6)
+                return string.Format(Inv, "waiting: {0} ({1:0} kg in the {2}, a load is {3:0} kg; {4})", what, wall.SourceKg, StoreName(wall.Resource), wall.LoadKg, here);
         }
         else if (w.Builders > 0) return $"crew on the way ({pct} built)";
         if (asleep) return $"waiting: crew asleep ({pct} built)";
@@ -165,7 +262,7 @@ public static class Why
 
     static string Reason(CutWhy reason, CutWhy cause, string band, string resource, string? limit) => reason switch
     {
-        CutWhy.BatteryFloor => $"battery under {Band(band)} floor",
+        CutWhy.BatteryFloor => resource == "power" ? $"battery under {Band(band)} floor" : $"{Res(resource)} under the {Band(band)} floor (kept for life support)",
         CutWhy.Short => $"not enough {Res(resource)} for the {Band(band)} band",
         CutWhy.StoreRate => "battery can't discharge any faster",
         CutWhy.MinLoad => $"{Reason(cause, CutWhy.None, band, resource, null)} (its share was under its minimum load)",
@@ -182,6 +279,7 @@ public static class Why
         "water_dirty" => "dirty water",
         "n2_bottled" => "buffer gas",
         "o2" => "cabin O2",
+        "o2_bottled" => "bottled O2",
         "co2" => "cabin CO2",
         "n2" => "cabin diluent",
         "food" => "food",

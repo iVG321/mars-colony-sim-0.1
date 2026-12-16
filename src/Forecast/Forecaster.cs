@@ -29,6 +29,7 @@ public static class Forecaster
         string? airWhat = null, tempWhat = null, brkPart = null, brkId = null;
         bool brkNoSpares = false;
         var p0 = copy.Probe();
+        double? spares = null; double sparesEnd = p0.SparesKg;
         double minBat = p0.MinBatteryFrac, minK = p0.MinHomeK, maxK = p0.MaxHomeK;
         int broken0 = p0.Broken;
         var brokenAtStart = p0.Broken > 0 ? new HashSet<(string, string)>(copy.BrokenNow().Select(x => (x.Part, x.BuildingId))) : new HashSet<(string, string)>();
@@ -48,6 +49,8 @@ public static class Forecaster
             if (temp == null && p.MinHomeK < cold) { temp = sols; tempWhat = "a home under the cold harm line"; }
             if (temp == null && p.MaxHomeK > hot) { temp = sols; tempWhat = "a home over the heat harm line"; }
             if (death == null && copy.Dead > dead0) death = sols;
+            sparesEnd = p.SparesKg;
+            if (spares == null && p.RepairKg > 0 && p.SparesKg < p.RepairKg && p0.SparesKg >= p0.RepairKg) spares = sols;
             if (brk == null && p.Broken > broken0)
             {
                 // a part broke ahead: name the first one that was not broken at the start
@@ -58,7 +61,7 @@ public static class Forecaster
                     break;
                 }
             }
-            if (air != null && water != null && food != null && battery != null && temp != null && brk != null) break;
+            // runs the whole horizon: the spares trend wants its end
         }
         // a break carried through: the first harm clock that falls at or after it (what the broken part leads to)
         double? then = null; string? thenWhat = null;
@@ -73,6 +76,8 @@ public static class Forecaster
             BatteryMinFrac = minBat, DeathsAhead = copy.Dead - dead0,
             TempSols = temp, TempWhat = tempWhat, MinHomeK = minK, MaxHomeK = maxK,
             BreakSols = brk, BreakPart = brkPart, BreakBuildingId = brkId, BreakNoSpares = brkNoSpares,
+            SparesOutSols = spares ?? (p0.RepairKg > 0 && p0.SparesKg < p0.RepairKg ? 0 : null),
+            SparesStartKg = p0.SparesKg, SparesEndKg = sparesEnd, SparesRepairKg = p0.RepairKg,
         };
     }
 }

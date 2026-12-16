@@ -36,7 +36,15 @@ public sealed partial class Colony
         for (int c = 0; c < m.ConvCount; c++)
         {
             int b = m.CBuilding[c];
-            (parts[b] ??= new List<PartRunSnap>()).Add(new PartRunSnap(m.CName[c], _posed ? _r.ConvRun[c] : 0, _posed ? _p.ConvWant[c] : 0));
+            var ins = new List<(string, double)>(m.CInCount[c]); var outs = new List<(string, double)>(m.COutCount[c]);
+            for (int k = 0; k < m.CInCount[c]; k++) { int i = m.CInStart[c] + k; ins.Add((m.CInRes[i] >= 0 ? m.ResId[m.CInRes[i]] : m.VentLabels[m.CInVent[i]], m.CInRate[i])); }
+            for (int k = 0; k < m.COutCount[c]; k++) { int o = m.COutStart[c] + k; outs.Add((m.COutNet[o] >= 0 ? m.ResId[m.NetRes[m.COutNet[o]]] : "vent_" + m.VentLabels[m.COutVent[o]], m.COutRate[o])); }
+            (parts[b] ??= new List<PartRunSnap>()).Add(new PartRunSnap(m.CName[c], _posed ? _r.ConvRun[c] : 0, _posed ? _p.ConvWant[c] : 0)
+            {
+                Held = _posed ? (HeldWhy)_cHeld[c] : HeldWhy.None,
+                HeldResource = _posed && _cHeldNet[c] >= 0 ? m.ResId[m.NetRes[_cHeldNet[c]]] : null,
+                In = ins, Out = outs, Operated = m.COperate[c] >= 0,
+            });
         }
         var flows = BuildingFlows();
         var own = new List<StoreSnap>?[m.BuildingCount];
@@ -54,6 +62,7 @@ public sealed partial class Colony
         for (int i = 0; i < _alive.Length; i++)
             if (_alive[i] && _cJob[i] == JobTend && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i]) tenders[_cFor[i]]++;
         if (m.WorkCount > 0) CountWork(); // the counts as they stand now (the step's own were taken before the colonists moved)
+        CountOperators();
         if (m.JobCount > 0) CountJobs();
         // wear per building, a repair job per wear part, a cleaning per panel; heat per volume; machine radiators
         var wearBy = new List<WearSnap>?[m.BuildingCount];
@@ -84,7 +93,7 @@ public sealed partial class Colony
         }
         double sparesKg = 0;
         for (int i = 0; i < m.StoreCount; i++) if (m.SRes[i] == m.ResSpares) sparesKg += _level[i];
-        double perRepair = m.WearCount > 0 ? m.WpSparesKg.GroupBy(x => x).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).First().Key : 0;
+        double perRepair = m.CommonRepairKg;
         var h = m.Spine.Heat;
         var volumes = new List<VolumeSnap>(m.VolumeCount);
         var volOf = new VolumeSnap?[m.BuildingCount];
@@ -122,6 +131,9 @@ public sealed partial class Colony
                 Stores = (IReadOnlyList<StoreSnap>?)own[b] ?? Array.Empty<StoreSnap>(),
                 Work = m.BWork[b] >= 0 ? WorkOf(m.BWork[b]) : null,
                 TendSeats = m.BTend[b] >= 0 ? m.TSeats[m.BTend[b]] : 0, Tending = tenders[b],
+                OperateSeats = m.BOperate[b] >= 0 ? m.OSeats[m.BOperate[b]] : 0,
+                Operating = m.BOperate[b] >= 0 ? _oAt[m.BOperate[b]] : 0,
+                OperateComing = m.BOperate[b] >= 0 ? _oCrew[m.BOperate[b]] - _oAt[m.BOperate[b]] : 0,
                 Wear = (IReadOnlyList<WearSnap>?)wearBy[b] ?? Array.Empty<WearSnap>(),
                 Heat = volOf[b], Radiator = radOf[b], Dust = dustOf[b], Cleaning = cleanJob[b],
             });
@@ -196,7 +208,7 @@ public sealed partial class Colony
 
         return new ColonySnapshot
         {
-            Tick = _tick, TimeS = _time, Sol = _time / m.SolS, LocalHour = LocalHour,
+            Tick = _tick, TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour,
             Bands = m.Spine.Bands,
             Buildings = buildings, Cuts = cuts, Stores = stores, Air = air,
             Crew = new CrewSnap(alive, _dead, minO2, minW, minF, minS, alive > 0 ? sumS / alive : 0) { MinWarm = minWarm },
@@ -229,10 +241,23 @@ public sealed partial class Colony
         int b = m.WBuilding[w];
         int td = m.WToolDemand[w];
         double asked = _posed ? _p.DFull[td] / m.Dt : 0, got = _posed ? _r.Grant[td] / m.Dt : 0;
-        double pad = m.WKitNet[w] >= 0 ? NetLevelNow(m.WKitNet[w]) : 0;
-        return new WorkSnap(m.WDown[w], _bKit[b], m.WKitCap[w], m.WCrateKg[w], pad, _bDone[b], m.WNeedS[w],
-            _wWorkers[w], m.WSeats[w], _wHaulers[w] + (_wInflight[w] > 0 ? CarryingFor(b) : 0), _wWaiting[w], _wBuilders[w], asked, got,
-            m.Spine.Bands[_posed ? _p.DBand[td] : m.DBandBase[td]]);
+        double have = 0, need = 0, pad = 0, crate = 0; int haul = 0, wait = 0;
+        var mats = new List<MaterialSnap>(m.WMatEnd[w] - m.WMatStart[w]);
+        for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++)
+        {
+            double at = NetLevelNow(m.MNet[k]);
+            have += _mHave[k]; need += m.MCap[k]; haul += _mHaulers[k]; wait += _mWaiting[k];
+            if (m.MIsKit[k]) { pad = at; crate = m.MCrate[k]; }
+            else if (crate == 0) crate = m.MCrate[k];
+            string r = m.ResId[m.MRes[k]];
+            mats.Add(new MaterialSnap(r, m.Data.Resources[r].Name, m.MIsKit[k], _mHave[k], m.MCap[k], at, m.MSource[k] >= 0, m.MSource[k] >= 0 ? m.BName[m.MSource[k]] : null,
+                _mHaulers[k], _mWaiting[k], _mInflight[k]) { LoadKg = Load(k) });
+        }
+        bool inflight = false;
+        for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) if (_mInflight[k] > 0) inflight = true;
+        return new WorkSnap(m.WDown[w], have, need, crate, pad, _bDone[b], m.WNeedS[w],
+            _wWorkers[w], m.WSeats[w], haul + (inflight ? CarryingFor(b) : 0), wait, _wBuilders[w], asked, got,
+            m.Spine.Bands[_posed ? _p.DBand[td] : m.DBandBase[td]]) { Materials = mats };
     }
 
     int CarryingFor(int b)
@@ -325,7 +350,10 @@ public sealed partial class Colony
         }
         int broken = 0;
         for (int k = 0; k < m.WearCount; k++) if (_wear[k] <= 0) broken++;
-        return new Probe(minO2, maxCo2, minWater, minFood, minBat == double.MaxValue ? 0 : minBat, _dead, minK, maxK, broken);
+        double spares = 0;
+        for (int i = 0; i < m.StoreCount; i++) if (m.SRes[i] == m.ResSpares) spares += _level[i];
+        return new Probe(minO2, maxCo2, minWater, minFood, minBat == double.MaxValue ? 0 : minBat, _dead, minK, maxK, broken)
+            { SparesKg = spares, RepairKg = m.CommonRepairKg };
     }
 
     /// <summary>Every broken part now: its name, its building's id, and whether its site's pad lacks the spares a repair takes.

@@ -16,6 +16,189 @@
     ]
   },
 
+  "regolith_digger": {
+    "header": {
+      "name": "Regolith digger",
+      "footprint": [4, 4],
+      "clearance": { "all": 3, "homes": 20 },
+      "ports": ["power"],
+      "build_cost": { "kit_kg": 400, "crates": 4, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
+      "build_note": "Kit: a mast, the drag bucket, its winch and cable and a short conveyor, 400 kg in four crates (placeholder; RASSOR 2.0 alone is 66 kg). 8 crew-hours, placeholders",
+      "menu": "industry",
+      "blurb": "A drag bucket on a mast scrapes loose regolith into a heap: 60 kg an hour on 0.5 kW, with someone at the controls. The start of the chain.",
+      "unlock": "start",
+      "model": "digger",
+      "source": "A fixed digger: a drag bucket hauled on a cable from a mast to the heap (a slusher, as mines use), worked by one colonist at its controls. Digging energy: RASSOR 2.0's 4 W per kg/h of excavation (Mueller et al., ASCE Earth & Space 2016, NTRS 20210011366; old devices.json regolith_digger.dig_energy): 0.24 kW at 60 kg/h, plus the winch's travel and the conveyor, so 0.5 kW (placeholder). Rate 60 kg/h: a quarter of RASSOR's 250 kg/h dig rate, for one bucket on a cable (placeholder). Heap 5 t beside it (old dig_stock_target was 15 t for a farm hall; lever). Keeps 20 m from homes: the dust it throws (old dig_clear 25 m)"
+    },
+    "parts": [
+      { "part": "converter", "name": "Drag bucket", "law": "fixed",
+        "in": { "power_kw": 0.5, "intake_regolith_kg_h": 60 }, "out": { "regolith_kg_h": 60 } },
+      { "part": "store", "resource": "regolith", "capacity_kg": 5000, "note": "The regolith heap beside it" },
+      { "part": "work_seat", "serves": "operate", "seats": 1, "note": "One colonist at the winch controls; it digs only while someone is there" },
+      { "part": "wear", "life_run_h": 1500, "spares_kg": 40, "repair_h": 3, "note": "Cable, bucket teeth and the winch's bearings in abrasive dust: about 125 sols at 12 h a sol. Placeholder (old dig_service_life 100 t of digging, 1,700 h at 60 kg/h)" }
+    ]
+  },
+
+  "smelter": {
+    "header": {
+      "name": "Regolith smelter",
+      "footprint": [6, 4],
+      "clearance": { "all": 3, "homes": 10 },
+      "ports": ["power"],
+      "build_cost": { "kit_kg": 1500, "crates": 8, "regolith_kg": 1500, "crew_hours": 30, "crew": 2, "power_kw": 1.0 },
+      "build_note": "Kit: the Earth core, 1,500 kg: the hydrogen loop's electrolyser stack, the furnace's heating elements, the magnetic separator and the controller (old devices.json regolith_smelter mass 3,000 kg, half of it the refractory lining sintered from regolith on site). The lining is that other half: 1,500 kg of regolith from the digger's heap, carried over and rammed in, so the digger comes first. 30 crew-hours (old workshop row: 30 h). Placeholders",
+      "menu": "industry",
+      "blurb": "Separates the iron-rich grains from the heap, reduces them with hydrogen and casts the iron into steel stock: 0.25 kg/h of steel on 2.7 kW, slag on its heap, the oxygen in its own tank.",
+      "unlock": "start",
+      "model": "smelter",
+      "source": "A pilot unit of the old regolith smelter (old devices.json regolith_smelter, at a quarter of its 1 kg/h): 12.5 kg of regolith per kg of iron (yield 0.08: the soil's about 14% iron as FeO-equivalent 18 wt% at Gale and Meridiani, about 60% of it got out; assumption, lever), O2 0.2865 kg per kg of iron (half a mol of O2 per mol of Fe from FeO: 15.999 / 55.845), slag the rest (mass in = mass out). Power: the old smelter's 10 kWh per kg of iron (efficiency 0.43, half the feed heat recovered from the slag; not sourced) plus the old metal shop's 0.9 kWh per kg to melt and cast it (efficiency 0.3), so 10.9 kWh per kg of steel: 2.7 kW at 0.25 kg/h. Iron to steel is taken as 1:1 (the old metal shop's mass rule). Furnace min_load 0.4: it holds its heat or goes cold. Stores: steel rack 1 t, slag heap 2 t (placeholder: about 60 sols of smelting at 12 h a sol), O2 tank 30 kg (old o2_store 30 kg)"
+    },
+    "parts": [
+      { "part": "converter", "name": "Furnace", "law": "fixed", "min_load": 0.4,
+        "in": { "power_kw": 2.7, "regolith_kg_h": 3.125 },
+        "out": { "steel_kg_h": 0.25, "o2_bottled_kg_h": 0.07162235, "slag_kg_h": 2.80337765 } },
+      { "part": "converter", "name": "O2 relief valve", "law": "fixed",
+        "in": { "o2_bottled_kg_h": 0.5 }, "out": { "vent_o2_kg_h": 0.5 },
+        "note": "Vents the tank's top (spine store_targets o2_bottled drain_to_frac), so a full tank never stops the furnace. No power, no crew" },
+      { "part": "store", "resource": "steel", "capacity_kg": 1000, "note": "The steel rack" },
+      { "part": "store", "resource": "slag", "capacity_kg": 2000, "note": "The slag heap: full, the furnace waits" },
+      { "part": "store", "resource": "o2_bottled", "capacity_kg": 30, "note": "Its O2 tank (old o2_store 30 kg, about four sols of the old smelter's O2)" },
+      { "part": "work_seat", "serves": "operate", "of": "Furnace", "seats": 1, "note": "One colonist feeding the separator and tapping the casts; the furnace runs only while someone is there" },
+      { "part": "wear", "of": "Furnace", "life_run_h": 2000, "spares_kg": 40, "repair_h": 6, "note": "Heating elements and the electrolyser stack: about 160 sols at 12 h a sol. Placeholder" }
+    ]
+  },
+
+  "workshop": {
+    "header": {
+      "name": "Workshop",
+      "footprint": [4, 3],
+      "clearance": { "all": 2 },
+      "docks": ["w", "e"],
+      "ports": ["power", "air"],
+      "build_cost": { "kit_kg": 1500, "crates": 6, "crew_hours": 24, "crew": 2, "power_kw": 1.0 },
+      "build_note": "Kit 1,500 kg: the old workshop's 1,200 kg pressure shell and its 300 kg fit-out (docs/buildings.md 2.4). 24 crew-hours, placeholder",
+      "menu": "industry",
+      "blurb": "A small pressurised shop docked to the base: a lathe and mill cut spares from steel, a bench makes building parts, a crucible melts scrap back into steel. Two seats, worked in shirtsleeves.",
+      "unlock": "start",
+      "model": "workshop",
+      "source": "The old workshop module (old devices.json workshop: a 3 m cylinder 4 m long, 20 m3, 52 m2 of wall at U 0.3, 0.5 MJ/K, leak 0.1%/sol, two seats). Spares: the old workshop's repair_spare row, a 40 kg spare machined from 45 kg of Mars steel in 8 h at 3 kW (the 5 kg of swarf goes to the scrap bin). Parts: 1 kg/h of welded and cut steel stock at 1.5 kW (placeholder). Scrap: an induction crucible melts 1 kg/h back into 0.6 kg of steel (Ivo's ~0.6 yield; the rest is oxide and slag, vented as dross) at 0.9 kWh per kg melted (old metal_shop melt figure), so 1 kW. Every machine's power ends as heat in its room; its radiator sheds it"
+    },
+    "parts": [
+      { "part": "air_volume", "volume_m3": 20, "leak_per_sol": 0.001 },
+      { "part": "heat", "wall_u": 0.3, "wall_m2": 52, "heat_capacity_mj_k": 0.5, "heater_kw": 2.0,
+        "radiator_m2": 16, "emissivity": 0.9, "loop_approach_k": 3, "pump_kw": 0.15,
+        "note": "Old workshop walls: 52 m2 at U 0.3 (a 5 cm kit blanket), 0.5 MJ/K. Heater U x A x 130 K = 2.0 kW. Radiator: the machines put up to 5.5 kW into 20 m3; 16 m2 sheds about 4.5 kW at 24 C with the walls' 1.3 kW (placeholder, as the base's fin row)" },
+      { "part": "converter", "name": "Spares lathe", "law": "fixed",
+        "in": { "power_kw": 3.0, "steel_kg_h": 5.625 }, "out": { "spares_kg_h": 5.0, "scrap_kg_h": 0.625 } },
+      { "part": "converter", "name": "Parts bench", "law": "fixed",
+        "in": { "power_kw": 1.5, "steel_kg_h": 1.0 }, "out": { "parts_kg_h": 1.0 } },
+      { "part": "converter", "name": "Scrap crucible", "law": "fixed", "min_load": 0.4,
+        "in": { "power_kw": 1.0, "scrap_kg_h": 1.0 }, "out": { "steel_kg_h": 0.6, "vent_dross_kg_h": 0.4 } },
+      { "part": "store", "resource": "steel", "capacity_kg": 300, "note": "Bar stock rack" },
+      { "part": "store", "resource": "parts", "capacity_kg": 300, "note": "Finished parts rack" },
+      { "part": "work_seat", "serves": "operate", "seats": 2 },
+      { "part": "wear", "life_run_h": 3000, "spares_kg": 40, "repair_h": 4, "note": "Spindles, bearings and the crucible's coil: about 250 sols at 12 h a sol. Placeholder" }
+    ]
+  },
+
+  "metal_shop": {
+    "header": {
+      "name": "Metal shop",
+      "footprint": [5, 3],
+      "clearance": { "all": 3, "homes": 10 },
+      "ports": ["power"],
+      "build_cost": { "kit_kg": 300, "crates": 3, "parts_kg": 300, "bricks_kg": 600, "crew_hours": 40, "crew": 2, "power_kw": 1.0 },
+      "build_note": "Kit 300 kg: the Earth core (the induction furnace's power supply, the arc head's controller, the mill's spindle and drives). The rest is Mars-made: 300 kg of building parts from the workshop's parts bench for the frame, beds and hood, and 600 kg of bricks for the furnace bed and floor (old metal_shop Mars cost: iron 300 + sintered regolith 300; bricks double for the floor, placeholder). 40 crew-hours, placeholder",
+      "menu": "industry",
+      "blurb": "The second shop, out in the open: twice the workshop's spares, parts and scrap melting, with the hot metal kept out of the cabin air. Two seats, worked in suits.",
+      "unlock": "start",
+      "model": "metal_shop",
+      "source": "Tier 2 of the shop (old devices.json metal_shop: furnace, caster and roll stand outside the cabin air; 2 kg/h class, 1.8 kW to melt; wire-arc heads lay 1-10 kg/h, WAAM reviews). Twice the workshop's rows: spares 10 kg/h from 11.25 kg/h of steel at 6 kW, parts 2 kg/h at 3 kW, scrap 2 kg/h melted at 2 kW into 1.2 kg/h of steel. All placeholders"
+    },
+    "parts": [
+      { "part": "converter", "name": "Spares line", "law": "fixed",
+        "in": { "power_kw": 6.0, "steel_kg_h": 11.25 }, "out": { "spares_kg_h": 10.0, "scrap_kg_h": 1.25 } },
+      { "part": "converter", "name": "Parts line", "law": "fixed",
+        "in": { "power_kw": 3.0, "steel_kg_h": 1.9, "polymer_kg_h": 0.1 }, "out": { "parts_kg_h": 2.0 },
+        "note": "Welded frames and panels with their seals, gaskets and liners: 5% polymer by mass (placeholder), so the T2 shop's parts wait on the polymer plant" },
+      { "part": "converter", "name": "Scrap furnace", "law": "fixed", "min_load": 0.4,
+        "in": { "power_kw": 2.0, "scrap_kg_h": 2.0 }, "out": { "steel_kg_h": 1.2, "vent_dross_kg_h": 0.8 } },
+      { "part": "store", "resource": "parts", "capacity_kg": 1000, "note": "Parts racks" },
+      { "part": "work_seat", "serves": "operate", "seats": 2 },
+      { "part": "wear", "life_run_h": 3000, "spares_kg": 40, "repair_h": 6, "note": "Placeholder" }
+    ]
+  },
+
+  "polymer_plant": {
+    "header": {
+      "name": "Polymer plant",
+      "footprint": [3, 3],
+      "clearance": { "all": 2 },
+      "ports": ["power", "air", "water"],
+      "build_cost": { "kit_kg": 600, "crates": 3, "crew_hours": 12, "crew": 2, "power_kw": 0.5 },
+      "build_note": "Kit 600 kg: the electrolyser stack, two small catalytic reactors, the compressor and the extruder on a skid (old devices.json polymer_plant mass). 12 crew-hours, placeholder",
+      "menu": "industry",
+      "blurb": "Turns the crew's breathed-out CO2 and clean water into polyethylene for seals and liners, through electrolysis, methanol and ethylene: 0.05 kg/h on 1.85 kW. Its O2 goes to its own tank.",
+      "unlock": "start",
+      "model": "polymer_plant",
+      "source": "Half the old polymer plant (old devices.json polymer_plant: 0.1 kg/h of polymer, 3.7 kW, efficiency 0.35). CO2 + H2O(l) -> (CH2) + 1.5 O2: per kg of polymer 3.137 kg of CO2 (one mol per mol of CH2, 0.044009 kg/mol), 1.284 kg of water (0.018015 kg/mol) and 3.422 kg of O2 (1.5 mol, 0.031998 kg/mol); mass in = mass out. The CO2 comes from the cabin air through a duct from the air loop, so the plant takes the crew's CO2 beside the scrubber, never under the spine's CO2 drain target; the old plant took Mars air. Its O2 goes to its own 10 kg tank (old o2_store), vented over 90% by its relief valve: never the cabin (Ivo 2026-11-25)"
+    },
+    "parts": [
+      { "part": "converter", "name": "Reactor train", "law": "fixed",
+        "in": { "power_kw": 1.85, "co2_kg_h": 0.1568725, "water_clean_kg_h": 0.0642155 },
+        "out": { "polymer_kg_h": 0.05, "o2_bottled_kg_h": 0.171088 } },
+      { "part": "converter", "name": "O2 relief valve", "law": "fixed",
+        "in": { "o2_bottled_kg_h": 0.5 }, "out": { "vent_o2_kg_h": 0.5 } },
+      { "part": "store", "resource": "polymer", "capacity_kg": 200, "note": "Pellet store" },
+      { "part": "store", "resource": "o2_bottled", "capacity_kg": 10, "note": "Its O2 tank (old o2_store 10 kg)" },
+      { "part": "work_seat", "serves": "operate", "of": "Reactor train", "seats": 1, "note": "One colonist minding the reactors and the extruder" },
+      { "part": "wear", "of": "Reactor train", "life_run_h": 2500, "spares_kg": 40, "repair_h": 4, "note": "The electrolyser stack and the catalyst beds. Placeholder" }
+    ]
+  },
+
+  "brick_press": {
+    "header": {
+      "name": "Brick press",
+      "footprint": [4, 3],
+      "clearance": { "all": 3, "homes": 10 },
+      "ports": ["power"],
+      "build_cost": { "kit_kg": 600, "crates": 3, "crew_hours": 12, "crew": 2, "power_kw": 0.5 },
+      "build_note": "Kit 600 kg: hopper, microwave furnace and block press (old devices.json brick_press mass, not sourced). 12 crew-hours, placeholder",
+      "menu": "industry",
+      "blurb": "Sinters crushed slag bound with fresh regolith into blocks: 2 kg/h of bricks on 2.4 kW, and the slag heap goes down.",
+      "unlock": "start",
+      "model": "press",
+      "source": "A fifth of the old brick press (old devices.json brick_press: 10 kg/h of brick at about 12 kW, 1.2 kWh per kg of brick, Ivo's defaults; efficiency 0.228). Feed: three quarters crushed slag (already fired, nothing to drive off) bound with a quarter fresh regolith, whose water and volatiles (old: 0.05 kg per kg of regolith, driven off at 1,100 C) are vented. Slag share an assumption: sintered basaltic slag and regolith blends are studied for lunar and Mars blocks, the mix is not sourced. Kiln min_load 0.4. Brick stack 3 t (placeholder)"
+    },
+    "parts": [
+      { "part": "converter", "name": "Kiln and press", "law": "fixed", "min_load": 0.4,
+        "in": { "power_kw": 2.4, "regolith_kg_h": 0.525, "slag_kg_h": 1.5 },
+        "out": { "bricks_kg_h": 2.0, "vent_volatiles_kg_h": 0.025 } },
+      { "part": "store", "resource": "bricks", "capacity_kg": 3000, "note": "The brick stack" },
+      { "part": "work_seat", "serves": "operate", "seats": 1, "note": "One colonist at the hopper and the press" },
+      { "part": "wear", "life_run_h": 2500, "spares_kg": 40, "repair_h": 4, "note": "Magnetron, press seals and dies in abrasive dust. Placeholder" }
+    ]
+  },
+
+  "slag_heap": {
+    "header": {
+      "name": "Slag heap",
+      "footprint": [5, 5],
+      "clearance": { "all": 2 },
+      "ports": [],
+      "build_cost": { "bricks_kg": 400, "crew_hours": 6, "crew": 2 },
+      "build_note": "Mars-made only: a brick retaining wall around a levelled patch, 400 kg of bricks (placeholder). Nothing comes from Earth",
+      "menu": "industry",
+      "blurb": "A walled patch for 4 t more slag: the smelter waits when its own heap is full. Built from bricks, no kit.",
+      "unlock": "start",
+      "model": "slag_heap",
+      "source": "A heap of slag at its angle of repose inside a low wall; 4 t on 25 m2 is about 1.7 m deep at a bulk density near 1,800 kg/m3 (placeholder, crushed basaltic slag 1,500-2,000 kg/m3)"
+    },
+    "parts": [
+      { "part": "store", "resource": "slag", "capacity_kg": 4000, "note": "The heap" }
+    ]
+  },
+
   "cargo_pad": {
     "header": {
       "name": "Cargo pad",
@@ -29,7 +212,8 @@
     },
     "parts": [
       { "part": "store", "resource": "kits", "capacity_kg": 20000 },
-      { "part": "store", "resource": "spares", "capacity_kg": 2000 }
+      { "part": "store", "resource": "spares", "capacity_kg": 2000 },
+      { "part": "store", "resource": "scrap", "capacity_kg": 2000, "note": "The scrap bin: worn parts out of repairs, swarf from the shops. Placeholder size" }
     ]
   }
 }

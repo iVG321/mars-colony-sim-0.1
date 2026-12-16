@@ -61,11 +61,16 @@
   },
 
   "store_targets": {
-    "note": "Old keep lines become plain store targets. fill_to: converters that make this resource run until the net holds this much. drain_to: converters that take it run while the net holds more. Gas targets are partial pressures in the net's air (kPa); others are a share of the net's store capacity (frac) or kg.",
+    "note": "Old keep lines become plain store targets. fill_to: converters that make this resource run until the net holds this much. drain_to: converters that take it run while the net holds more. Gas targets are partial pressures in the net's air (kPa); others are a share of the net's store capacity (frac) or kg (fill_to_kg, drain_to_kg). reserve_floor: by band, a share of the store's capacity that band's demands may not draw it under, as the battery's floors (water kept from industry for the crew).",
     "o2":          { "fill_to_kpa": 19.2, "source": "56.5 kPa cabin at 34% O2 (old reality check 2, 2026-11-30)" },
     "n2":          { "fill_to_kpa": 37.3, "note": "The rest of the 56.5 kPa cabin" },
     "co2":         { "drain_to_kpa": 0.4, "source": "NASA-STD-3001: 3 mmHg one-hour average" },
     "water_dirty": { "drain_to_kg": 0.0 },
-    "water_clean": { "fill_to_frac": 1.0 }
+    "water_clean": { "fill_to_frac": 1.0, "reserve_floor": { "industry": 0.25, "research": 0.25 }, "status": "lever",
+                     "note": "reserve_floor: as the battery's, a share of the tanks' capacity a band may not draw under: industry (the polymer plant) stops with a quarter of the clean water left, kept for drinking and the O2 generator (HALE-9 check, 2026-12-16)" },
+    "spares":      { "fill_to_kg": 400, "status": "lever", "note": "A shop cuts spares from steel until the pads hold this much (ten 40 kg spares); the steel beyond it waits for building parts and Mars-made buildings" },
+    "polymer":     { "fill_to_kg": 200, "status": "lever", "note": "The polymer plant runs until the stores hold this much" },
+    "parts":       { "fill_to_kg": 500, "status": "lever", "note": "A shop makes building parts until the racks hold this much" },
+    "o2_bottled":  { "drain_to_frac": 0.9, "note": "A plant's O2 tank: its relief valve vents what is over 90% of the tanks' room, so a full tank never stops the plant that fills it. drain_to_frac: converters that take it run while the net holds more than this share of its capacity" }
   }
 }

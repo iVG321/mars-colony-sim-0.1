@@ -92,7 +92,9 @@ public static class Deck
         if (s.SparesPerRepairKg > 0)
         {
             int repairs = (int)Math.Floor(s.SparesKg / s.SparesPerRepairKg + 1e-9);
-            string spAux = f?.BreakSols is { } bs ? $"break in {Sols(bs)}" : s.PartsBroken > 0 ? $"{s.PartsBroken} broken" : s.RepairsOpen > 0 ? $"{s.RepairsOpen} worn" : Plural(repairs, "repair");
+            double? outAt = f?.SparesOutAtRateSols;
+            string spAux = f?.BreakSols is { } bs ? $"break in {Sols(bs)}" : s.PartsBroken > 0 ? $"{s.PartsBroken} broken"
+                : f == null ? Plural(repairs, "repair") : outAt is { } oa ? (f.SparesOutSols != null ? $"out in {Sols(oa)}" : string.Format(Inv, "lasts {0:0} sols", oa)) : f.SparesGrowing ? "never out" : $"holds {f.HorizonSols:0} sols";
             cells.Add(new StripCell("spares", "SPARES", Num(s.SparesKg, "0"), "kg", "", "", spAux,
                 s.PartsBroken > 0 || f?.BreakSols != null ? Tone.Warning : repairs == 0 ? Tone.Notice : Tone.Calm, new[]
                 {
@@ -101,9 +103,30 @@ public static class Deck
                     new DeckRow("Worn parts waiting", s.RepairsOpen.ToString(Inv), s.RepairsOpen > 0 ? Tone.Notice : Tone.Calm),
                     new DeckRow("Broken parts", s.PartsBroken.ToString(Inv), s.PartsBroken > 0 ? Tone.Warning : Tone.Calm),
                     new DeckRow("Dusty panels waiting", s.CleaningsOpen.ToString(Inv)),
+                    new DeckRow("No spares", f == null ? "running…" : outAt is { } oq ? (f.SparesOutSols != null ? $"in {Sols(oq)}" : $"in about {Sols(oq)} at this rate") : f.SparesGrowing ? "never, at this rate" : $"none used in {f.HorizonSols:0} sols",
+                        outAt is { } o3 && o3 < f!.HorizonSols ? Tone.Warning : outAt != null ? Tone.Notice : Tone.Good,
+                        f == null ? "" : string.Format(Inv, "The run ahead: {0:0} kg now, {1:0} kg in {2:0} sols, repairs and the workshop's spares lathe included. ", f.SparesStartKg, f.SparesEndKg, f.HorizonSols) +
+                        (f.SparesOutSols != null ? "Under one repair's worth inside the forecast"
+                            : outAt != null ? "Past the forecast: its net loss carried on" : f.SparesGrowing ? "The stock grows: the chain makes more than the wear takes" : "No repair falls due in the forecast")),
                     new DeckRow("Forecast first break", f == null ? "running…" : f.BreakSols is { } b2 ? $"{f.BreakPart} in {Sols(b2)}{(f.BreakNoSpares ? ", no spares" : "")}" : $"none in {f.HorizonSols:0} sols", f?.BreakSols != null ? Tone.Warning : Tone.Calm,
                         f?.BreakSols != null ? $"{f.BreakPart} breaks in {Sols(f.BreakSols.Value)}, {(f.BreakNoSpares ? "no spares" : "repair not in time")}{BreakThen(f)}" : ""),
                 }));
+        }
+
+        if (IndustryRows(s, st) is { Count: > 0 } ind)
+        {
+            // the chain's wall, if any: a heap or stack full, or the steel the workshop waits on
+            string indAux = ""; Tone indTone = Tone.Calm;
+            if (st.TryGetValue("slag", out var sl) && sl.Capacity > 0 && sl.Level >= sl.Capacity * 0.995) { indAux = "slag heap full"; indTone = Tone.Notice; }
+
+            st.TryGetValue("steel", out var stl); st.TryGetValue("polymer", out var pol);
+            // steel being made this tick (kg a sol): the workshop takes it as it comes, so the rate says more than the rack
+            double steelKgSol = s.Buildings.SelectMany(b => b.Flows).Where(x => x.Resource == "steel" && x.PerS > 0).Sum(x => x.PerS) * s.SolS;
+            var tip = new List<DeckRow> { new("Steel being made now", string.Format(Inv, "{0:0.0} kg a sol", steelKgSol), steelKgSol > 0 ? Tone.Good : Tone.Calm,
+                "The smelter's and the scrap crucible's steel this tick, as a sol's worth") };
+            tip.AddRange(ind);
+            cells.Add(new StripCell("industry", "INDUSTRY", Num(steelKgSol, "0"), "kg/sol steel", pol != null ? Num(pol.Level, "0") : "", pol != null ? "kg polymer" : "",
+                indAux.Length > 0 ? indAux : string.Format(Inv, "{0:0} kg in the racks", stl?.Level ?? 0), indTone, tip));
         }
 
         cells.Add(StoreCell("water", "WATER · CLEAN", st.GetValueOrDefault("water_clean"), st.GetValueOrDefault("water_dirty"), "Dirty water", Clock(f?.WaterSols, "dry"), ClockTone(f?.WaterSols), f, f?.WaterSols));
@@ -315,7 +338,33 @@ public static class Deck
             stores.Insert(0, new DeckRow("Spare parts", string.Format(Inv, "{0:0} kg", s.SparesKg), s.SparesKg < s.SparesPerRepairKg ? Tone.Warning : Tone.Calm,
                 string.Format(Inv, "{0} repairs at {1:0} kg each; {2} worn parts waiting, {3} broken", Math.Floor(s.SparesKg / s.SparesPerRepairKg + 1e-9), s.SparesPerRepairKg, s.RepairsOpen, s.PartsBroken)));
         }
-        return new[] { new DeckColumn("POWER", power), new DeckColumn("AIR AND HEAT", air), new DeckColumn("STORES", stores), new DeckColumn("CREW", crew) };
+        var cols = new List<DeckColumn> { new("POWER", power), new("AIR AND HEAT", air), new("STORES", stores) };
+        if (IndustryRows(s, st) is { Count: > 0 } ind) cols.Add(new DeckColumn("INDUSTRY", ind));
+        cols.Add(new DeckColumn("CREW", crew));
+        return cols;
+    }
+
+    /// <summary>The Mars chain's stores, dirt to spares: what each holds of its room, a full heap or stack marked. Empty with no industry built.</summary>
+    static List<DeckRow> IndustryRows(ColonySnapshot s, Dictionary<string, StoreSnap> st)
+    {
+        var rows = new List<DeckRow>();
+        foreach (var (id, tip) in new[]
+        {
+            ("regolith", "Dug by the regolith digger; the smelter and the brick press eat it"),
+            ("steel", "From the smelter (and the scrap crucible); the workshop turns it into spares and building parts"),
+            ("slag", "What the smelter leaves: 11 kg a kg of steel. A full heap stops the smelter; the brick press works it down"),
+            ("polymer", "From the polymer plant: cabin CO₂ and clean water"),
+            ("bricks", "From the brick press: for the metal shop and the slag heap"),
+            ("parts", "Building parts from the workshop's parts bench: Mars-made buildings take them"),
+            ("scrap", "Worn parts back from repairs: the scrap crucible melts them back into steel"),
+        })
+        {
+            if (!st.TryGetValue(id, out var x) || x.Capacity <= 0) continue;
+            bool full = x.Level >= x.Capacity * 0.995;   // a store eases off just short of full
+            rows.Add(new DeckRow(x.Name, string.Format(Inv, x.Capacity >= 2000 ? "{0:0.0} / {1:0.0} t" : "{0:0} / {1:0} kg", x.Capacity >= 2000 ? x.Level / 1000 : x.Level, x.Capacity >= 2000 ? x.Capacity / 1000 : x.Capacity),
+                full && id is "slag" or "regolith" or "bricks" ? Tone.Notice : Tone.Calm, tip + (full ? " (full)" : "")));
+        }
+        return rows;
     }
 
     /// <summary>The Goals tab: there is no goal system yet, so it says so instead of inventing one.</summary>
@@ -397,18 +446,24 @@ public static class Deck
         var (status, tone) = w.Down ? ("coming down", Tone.Notice) : waiting ? ("waiting", Tone.Notice) : ("being built", Tone.Good);
         var kit = new List<DeckRow>();
         if (!w.Down)
-        {
-            kit.Add(new DeckRow("Kit here", string.Format(Inv, "{0:0} / {1:0} kg", w.KitKg, w.KitNeedKg), w.KitKg < w.KitNeedKg ? Tone.Calm : Tone.Good,
-                "The site's store: its kit, carried crate by crate from the cargo pad. The work goes only as far as the kit here lets it"));
-            kit.Add(new DeckRow("On the pad", string.Format(Inv, "{0:0} kg", w.PadKitKg), w.PadKitKg <= 0 && w.KitKg < w.KitNeedKg ? Tone.Warning : Tone.Calm, "This kind's kit still on the cargo pad"));
-            kit.Add(new DeckRow("Per trip", string.Format(Inv, "{0:0} kg", w.CrateKg), Tone.Calm, "What one colonist carries per trip (data/crew.json carry_kg)"));
-        }
+            foreach (var mt in w.Materials)
+            {
+                string label = mt.IsKit ? "Kit here" : $"{mt.Name} here";
+                string src = mt.IsKit ? "on the cargo pad" : mt.HasSource ? $"in the {Why.StoreName(mt.Resource)} ({mt.SourceName})" : $"none: no {Why.StoreName(mt.Resource)} at this site";
+                kit.Add(new DeckRow(label, string.Format(Inv, "{0:0} / {1:0} kg", mt.HaveKg, mt.NeedKg), mt.HaveKg < mt.NeedKg - 1e-6 ? Tone.Calm : Tone.Good,
+                    (mt.IsKit ? "The site's store for its Earth kit, carried crate by crate from the cargo pad"
+                              : $"The site's store for its {mt.Name.ToLowerInvariant()}, made on Mars and carried from the {Why.StoreName(mt.Resource)}") +
+                    string.Format(Inv, ". The work goes only as far as the scarcest material here lets it. {0:0} kg {1}; {2:0} kg a trip", mt.SourceKg, src, w.CrateKg)));
+                if (mt.HaveKg < mt.NeedKg - 1e-6)
+                    kit.Add(new DeckRow(mt.IsKit ? "On the pad" : $"In the {Why.StoreName(mt.Resource)}", mt.HasSource ? string.Format(Inv, "{0:0} kg", mt.SourceKg) : "none here",
+                        mt.SourceKg <= 0 ? Tone.Warning : Tone.Calm, mt.IsKit ? "This kind's kit still on the cargo pad" : $"{mt.Name} at this site the crew can carry over"));
+            }
         kit.Add(new DeckRow(w.Down ? "Taken down" : "Built", string.Format(Inv, "{0:0}%", Math.Floor(w.Done * 100)), Tone.Calm,
             string.Format(Inv, "{0:0.0} of {1:0.0} crew-hours", w.DoneS / 3600, w.NeedS / 3600)));
         var crew = new List<DeckRow>
         {
             new("At the site", $"{w.Crew} of {w.Seats}", Tone.Calm, "Crew working it now, of the seats it has (its header's build_cost.crew)"),
-            new("Carrying kit", $"{w.Haulers + w.Waiting}", Tone.Calm, "Crew on their way to the pad, waiting there for a crate, or carrying one here"),
+            new("Carrying", $"{w.Haulers + w.Waiting}", Tone.Calm, "Crew on their way to the pad or a store, waiting there for a load, or carrying one here"),
             new("Tools", w.ToolsAskedW > 0 ? string.Format(Inv, "{0:0.0} of {1:0.0} kW", w.ToolsGotW / 1000, w.ToolsAskedW / 1000) : "-",
                 w.ToolsGotW < w.ToolsAskedW * 0.999 ? Tone.Warning : Tone.Calm, $"Power for the crew's tools, in the {Why.Band(w.Band)} band"),
             new("Band", Cap(Why.Band(w.Band)), Tone.Calm, "Building sits in this band: Band up puts its crates and tools ahead of the rest"),
@@ -434,7 +489,7 @@ public static class Deck
         {
             CrewDoing.Sleeping => "asleep", CrewDoing.Chore => "on a chore", CrewDoing.Walking => "walking", CrewDoing.WaitingLock => "in the airlock",
             CrewDoing.Hauling => "hauling kit", CrewDoing.Building => "building", CrewDoing.Tending => "tending",
-            CrewDoing.FetchingSpares => "fetching spares", CrewDoing.Repairing => "repairing", CrewDoing.Cleaning => "cleaning panels", _ => "indoors",
+            CrewDoing.FetchingSpares => "fetching spares", CrewDoing.Repairing => "repairing", CrewDoing.Cleaning => "cleaning panels", CrewDoing.Operating => "running a plant", _ => "indoors",
         };
         Tone tone = !c.Alive ? Tone.Critical : card.Why == "Fine" ? Tone.Good : Tone.Warning;
         return new DeckCard(c.Name, c.Outside ? "Colonist · outside, suited" : "Colonist", status, tone, card.Why, "crew",
@@ -521,7 +576,7 @@ public static class Deck
 
     static string Reason(CutWhy why, string band, string res) => why switch
     {
-        CutWhy.BatteryFloor => $"battery under the {Why.Band(band)} floor",
+        CutWhy.BatteryFloor => res == "power" ? $"battery under the {Why.Band(band)} floor" : $"{Why.Res(res)} under the {Why.Band(band)} floor",
         CutWhy.Short => $"not enough {Why.Res(res)}",
         CutWhy.StoreRate => "the battery can't discharge any faster",
         CutWhy.MinLoad => "their share fell under their minimum load",

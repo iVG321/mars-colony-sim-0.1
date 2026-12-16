@@ -23,7 +23,7 @@ public sealed class NotSavedAttribute : Attribute;
 public sealed partial class Colony
 {
     /// <summary>Bump this when the file layout or the meaning of a saved field changes. A save of another format is refused with a clear reason.</summary>
-    public const int SaveFormat = 3; // 2: the layout is state (buildings placed, built, torn down); 3: heat per volume, wear per part, maintenance jobs
+    public const int SaveFormat = 4; // 2: the layout is state (buildings placed, built, torn down); 3: heat per volume, wear per part, maintenance jobs; 4: plants (operate seats, why a converter held back)
     static readonly byte[] Magic = "MCSSAVE1"u8.ToArray();
 
     /// <summary>The colony's layout and the parts its buildings are made of, as counts and a hash: a save fits only the same shape.

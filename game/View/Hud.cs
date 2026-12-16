@@ -157,8 +157,8 @@ public sealed partial class Hud : CanvasLayer
             else if (b.Work == null && _data.Buildings.TryGetValue(b.Kind, out var bdef))
             {
                 levers.Add(sel.SwitchedOn is { } on ? new DeckKey("switch", on ? "Switch off" : "Switch on", "X", on ? "Switch it off: its parts stop asking" : "Switch it back on") : null);
-                bool can = bdef.KitResource != null && !bdef.Pressurised && !bdef.IsHome;
-                levers.Add(new DeckKey("remove", "Take down", "Del", can ? "The crew take it apart; its kit goes back to the cargo pad" : "A room people live or breathe in cannot be taken down", can));
+                bool can = bdef.CanTakeDown;
+                levers.Add(new DeckKey("remove", "Take down", "Del", can ? "The crew take it apart; its kit goes back to the cargo pad, its Mars materials to their stores" : "A room people live or breathe in cannot be taken down", can));
             }
             else levers.Add(null);
             levers.Add(new DeckKey("more", sel.MoreOpen ? "Less" : "More ▸", "M", "The full why card: every part, flow and store", true, sel.MoreOpen));
@@ -200,19 +200,31 @@ public sealed partial class Hud : CanvasLayer
     List<BuildChip> BuildChips(ColonySnapshot s, string? placing)
     {
         var onPad = new Dictionary<string, double>(StringComparer.Ordinal);
-        foreach (var st in s.Stores) if (st.Resource.StartsWith("kit_", StringComparison.Ordinal)) onPad[st.Resource[4..]] = st.Level;
+        var held = new Dictionary<string, double>(StringComparer.Ordinal); // every resource in the colony's stores
+        foreach (var st in s.Stores)
+        {
+            if (st.Resource.StartsWith("kit_", StringComparison.Ordinal)) onPad[st.Resource[4..]] = st.Level;
+            held[st.Resource] = held.GetValueOrDefault(st.Resource) + st.Level;
+        }
         var chips = new List<BuildChip>();
-        foreach (var def in _data.Buildings.Values.Where(d => d.Menu != null && d.KitResource != null).OrderBy(d => d.Menu, StringComparer.Ordinal).ThenBy(d => d.Name, StringComparer.Ordinal))
+        foreach (var def in _data.Buildings.Values.Where(d => d.Menu != null && d.Buildable).OrderBy(d => d.Menu, StringComparer.Ordinal).ThenBy(d => d.Name, StringComparer.Ordinal))
         {
             double kg = onPad.GetValueOrDefault(def.Id);
-            int kits = (int)Math.Floor(kg / def.Cost.KitKg + 1e-9);
-            string badge = kits > 0 ? (kits == 1 ? "1 kit on the pad" : $"{kits} kits on the pad") : kg > 0 ? $"{kg:0} kg on the pad" : "no kit on the pad";
-            string tip = $"{def.Name}: {def.Blurb}\nKit {def.Cost.KitKg:0} kg in {def.Cost.Crates} crates · {def.Cost.CrewHours:0.#} crew-hours, {def.Cost.Crew} at a time" +
+            int kits = def.Cost.KitKg > 0 ? (int)Math.Floor(kg / def.Cost.KitKg + 1e-9) : 1;
+            // Mars materials short in the stores now (the site waits for the rest as it is made)
+            var shortOf = def.Cost.Local.Where(x => held.GetValueOrDefault(x.Key) < x.Value - 1e-6)
+                .Select(x => $"{held.GetValueOrDefault(x.Key):0}/{x.Value:0} kg {_data.Resources[x.Key].Name.ToLowerInvariant()}").ToList();
+            string badge = def.Cost.KitKg <= 0 ? (shortOf.Count == 0 ? "materials in store" : shortOf[0])
+                : kits > 0 ? (kits == 1 ? "1 kit on the pad" : $"{kits} kits on the pad") : kg > 0 ? $"{kg:0} kg on the pad" : "no kit on the pad";
+            if (kits > 0 && def.Cost.KitKg > 0 && shortOf.Count > 0) badge += ", " + shortOf[0];
+            string cost = string.Join(" + ", (def.Cost.KitKg > 0 ? new[] { $"kit {def.Cost.KitKg:0} kg in {def.Cost.Crates} crates" } : Array.Empty<string>())
+                .Concat(def.Cost.Local.Select(x => $"{x.Value:0} kg {_data.Resources[x.Key].Name.ToLowerInvariant()}")));
+            string tip = $"{def.Name}: {def.Blurb}\n{char.ToUpperInvariant(cost[0])}{cost[1..]} · {def.Cost.CrewHours:0.#} crew-hours, {def.Cost.Crew} at a time" +
                 (def.Cost.PowerKw > 0 ? $" · tools {def.Cost.PowerKw:0.#} kW each" : "") +
                 $"\nClearance {def.Clearance.All:0.#} m" + (def.Clearance.Homes > def.Clearance.All ? $", {def.Clearance.Homes:0} m from homes" : "") +
                 (def.Clearance.Same > def.Clearance.All ? $", {def.Clearance.Same:0} m from another {def.Name.ToLowerInvariant()}" : "");
             string? thumb = def.Model.Length > 0 ? $"res://art/thumbs/{def.Model}.png" : null;
-            chips.Add(new BuildChip(def.Id, def.Name, def.Menu!, thumb, badge, kits > 0 ? Tone.Good : Tone.Warning, tip, placing == def.Id));
+            chips.Add(new BuildChip(def.Id, def.Name, def.Menu!, thumb, badge, kits > 0 && shortOf.Count == 0 ? Tone.Good : kits > 0 ? Tone.Notice : Tone.Warning, tip, placing == def.Id));
         }
         return chips;
     }

@@ -9,7 +9,12 @@ public sealed class LedgerException(string message) : Exception(message);
 
 /// <summary>What a forecast watches, read from the state after a tick.</summary>
 public readonly record struct Probe(double MinO2Kpa, double MaxCo2Kpa, double MinCleanWaterKg, double MinFoodKg, double MinBatteryFrac, int Dead,
-    double MinHomeK, double MaxHomeK, int Broken);
+    double MinHomeK, double MaxHomeK, int Broken)
+{
+    /// <summary>Spares in all the colony's stores (kg), and what the commonest repair takes (kg): under that, the next such repair waits.</summary>
+    public double SparesKg { get; init; }
+    public double RepairKg { get; init; }
+}
 
 /// <summary>
 /// Owns the colony's state as plain arrays (one owner per field) and runs the tick:
@@ -38,7 +43,7 @@ public sealed partial class Colony
     string[] _ventLabels = null!; // the vent ledger's columns: outlive the converters that vent, so a load keeps them in order
     int _placed;           // buildings placed so far, for their ids
     int _layoutVersion;    // counts layout changes, so the view knows to redraw the buildings
-    double[] _bKit;        // per building: a site's kit delivered so far (kg): its store
+    double[] _mHave;       // per material of a site (Model.M*): delivered so far (kg): its store
     double[] _bDone;       // per building: a site's or teardown's work done (crew-seconds)
     double _builtKg;       // mass standing as buildings (kits built); the mass ledger counts it
     double[] _dust;        // per generator, output share left after dust
@@ -73,8 +78,9 @@ public sealed partial class Colony
     [NotSaved] int[] _dBand = null!;
     [NotSaved] bool[] _bOff = null!;          // per building: switched off in the plan
     [NotSaved] double[] _netLevel = null!, _fillRate = null!, _drainRate = null!;
-    [NotSaved] int[] _wWorkers = null!, _wHaulers = null!, _wWaiting = null!, _wBuilders = null!; // per work, this tick: at the seat, walking to the pad for it, waiting at the pad, at or heading for the seat
-    [NotSaved] double[] _wInflight = null!;                     // per work: kit carried towards it (kg)
+    [NotSaved] int[] _wWorkers = null!, _wBuilders = null!;     // per work, this tick: at the seat, at or heading for the seat
+    [NotSaved] int[] _mHaulers = null!, _mWaiting = null!;      // per material, this tick: walking to its source for it, waiting at the source
+    [NotSaved] double[] _mInflight = null!;                     // per material: carried towards its site (kg)
     [NotSaved] readonly double[] _siteDO2, _siteDWater, _siteDFood, _siteDSleep, _siteDWarm;
     int _spillVent => Array.IndexOf(M.VentLabels, "spill");
     // ---- numbers from data (rebuilt on load, so a save picks up edited data)
@@ -99,8 +105,8 @@ public sealed partial class Colony
         Plan = new ColonyPlan(m.Spine);
         SetLayout(entries);
         _ventLabels = m.VentLabels;
-        _bKit = new double[m.BuildingCount]; _bDone = new double[m.BuildingCount];
-        foreach (var e in entries) if (e.State == LayoutEntry.Standing) _builtKg += m.Data.Buildings[e.Kind].Cost.KitKg;
+        _mHave = new double[m.MatCount]; _bDone = new double[m.BuildingCount];
+        foreach (var e in entries) if (e.State == LayoutEntry.Standing) _builtKg += m.Data.Buildings[e.Kind].Cost.TotalKg;
         _level = new double[m.StoreCount];
         _dust = Enumerable.Repeat(1.0, m.GBuilding.Length).ToArray();
         _genAge = new double[m.GBuilding.Length];
@@ -160,8 +166,10 @@ public sealed partial class Colony
         _bOff = new bool[m.BuildingCount];
         _netLevel = new double[m.NetCount]; _fillRate = new double[m.NetCount]; _drainRate = new double[m.NetCount];
         _dustStep = m.GDustPerSol.Select(d => Math.Pow(1 - d, m.Dt / m.SolS)).ToArray();
-        _wWorkers = new int[m.WorkCount]; _wHaulers = new int[m.WorkCount]; _wWaiting = new int[m.WorkCount]; _wBuilders = new int[m.WorkCount]; _wInflight = new double[m.WorkCount];
+        _wWorkers = new int[m.WorkCount]; _wBuilders = new int[m.WorkCount];
+        _mHaulers = new int[m.MatCount]; _mWaiting = new int[m.MatCount]; _mInflight = new double[m.MatCount];
         HeatScratch(m);
+        IndustryScratch(m);
         _bumpVersion = -1;
     }
 
@@ -191,7 +199,7 @@ public sealed partial class Colony
         _tick = o._tick; _time = o._time;
         _lKind = o._lKind; _lId = o._lId; _lSite = o._lSite; _lX = o._lX; _lY = o._lY; _lRot = o._lRot; _lState = o._lState; // replaced whole on a change, never written in place
         _placed = o._placed; _layoutVersion = o._layoutVersion; _ventLabels = o._ventLabels;
-        _bKit = (double[])o._bKit.Clone(); _bDone = (double[])o._bDone.Clone(); _builtKg = o._builtKg;
+        _mHave = (double[])o._mHave.Clone(); _bDone = (double[])o._bDone.Clone(); _builtKg = o._builtKg;
         _level = (double[])o._level.Clone();
         _dust = (double[])o._dust.Clone(); _genAge = (double[])o._genAge.Clone();
         _lockQueue = (int[])o._lockQueue.Clone(); _lockProgress = (double[])o._lockProgress.Clone();
@@ -212,6 +220,7 @@ public sealed partial class Colony
         _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S]; _siteDSleep = new double[S]; _siteDWarm = new double[S];
         // the last tick's question and answer, so a copy shows (and saves) the same picture
         CopyPlain(o._p, _p); CopyPlain(o._r, _r);
+        _cHeld = (byte[])o._cHeld.Clone(); _cHeldNet = (int[])o._cHeldNet.Clone();
         Array.Copy(o._genWBy, _genWBy, _genWBy.Length); Array.Copy(o._levelBefore, _levelBefore, _levelBefore.Length);
         _solarW = o._solarW; _genW = o._genW; _loadW = o._loadW; _posed = o._posed;
     }
@@ -296,7 +305,7 @@ public sealed partial class Colony
             _p.EffIn[n] = m.NetEffIn[n]; _p.EffOut[n] = m.NetEffOut[n];
             _p.StoreOut[n] = energy ? 0 : double.PositiveInfinity;
             _p.StoreIn[n] = 0;
-            for (int b = 0; b < B; b++) _p.Floor[n * B + b] = energy ? m.Spine.ReserveFloor[b] : 0;
+            for (int b = 0; b < B; b++) _p.Floor[n * B + b] = energy ? m.Spine.ReserveFloor[b] : m.NetFloor?[n * B + b] ?? 0;
         }
         for (int i = 0; i < m.StoreCount; i++)
         {
@@ -357,31 +366,51 @@ public sealed partial class Colony
                 if (n >= 0 && !double.IsNaN(m.NetDrainKg[n])) _drainRate[n] += m.CInRate[i];
             }
         }
+        CountOperators();
         for (int c = 0; c < m.ConvCount; c++)
         {
-            double want = Stopped(m.CBuilding[c]) ? 0 : 1;
+            // the want and the term that held it lowest (Industry.cs): the why card reads it
+            byte held = HeldNone; int heldNet = -1;
+            double want = 1;
+            if (Stopped(m.CBuilding[c])) { want = 0; held = HeldOff; }
             bool finiteOut = false;
             for (int k = 0; k < m.COutCount[c] && want > 0; k++)
             {
                 int o = m.COutStart[c] + k, n = m.COutNet[o];
                 if (n < 0) continue;
-                double room = double.PositiveInfinity;
+                if (m.NetStoreStart[n + 1] == m.NetStoreStart[n]) { want = 0; held = HeldNoStore; heldNet = n; break; } // nowhere to put it: it does not run
+                double room = double.PositiveInfinity, full = double.PositiveInfinity;
                 if (!double.IsNaN(m.NetFillKg[n])) room = m.NetFillKg[n] - _netLevel[n];
-                if (m.NetFinite[n]) { room = Math.Min(room, m.NetCap[n] - _netLevel[n]); finiteOut = true; }
-                if (!double.IsPositiveInfinity(room)) want = Math.Min(want, Math.Max(0, room) / (_fillRate[n] * dt));
+                if (m.NetFinite[n]) { full = m.NetCap[n] - _netLevel[n]; finiteOut = true; }
+                double r = Math.Min(room, full);
+                if (double.IsPositiveInfinity(r)) continue;
+                double w = Math.Max(0, r) / (_fillRate[n] * dt);
+                if (w < want) { want = w; held = full <= room ? HeldFull : HeldTarget; heldNet = n; }
             }
             for (int k = 0; k < m.CInCount[c] && want > 0; k++)
             {
                 int i = m.CInStart[c] + k, n = m.CInNet[i];
                 if (n < 0 || double.IsNaN(m.NetDrainKg[n])) continue;
-                want = Math.Min(want, Math.Max(0, _netLevel[n] - m.NetDrainKg[n]) / (_drainRate[n] * dt));
+                double w = Math.Max(0, _netLevel[n] - m.NetDrainKg[n]) / (_drainRate[n] * dt);
+                if (w < want) { want = w; held = HeldTarget; heldNet = n; }
             }
-            want = Math.Clamp(Math.Min(want, WearFactor(m.CWear[c])), 0, 1); // a worn part gives less, a broken one nothing
+            double worn = WearFactor(m.CWear[c]); // a worn part gives less, a broken one nothing
+            if (worn < want) { want = worn; held = HeldWorn; heldNet = -1; }
+            want = Math.Clamp(want, 0, 1);
+            _cFree[c] = want;
+            int seat = m.COperate[c];
+            bool crewHeld = false;
+            if (seat >= 0)
+            {
+                // a plant runs as far as crew sit at its seat
+                double crew = Math.Min(1, (double)_oAt[seat] / m.OSeats[seat]);
+                if (crew < want) { want = crew; held = HeldCrew; heldNet = -1; crewHeld = true; }
+            }
             double min = m.CMinLoad[c];
             if (want > 0 && want < min)
             {
-                // under min_load it runs at min_load or not at all; a full store says not at all
-                bool fits = true;
+                // under min_load it runs at min_load or not at all; a full store says not at all, so does too few crew
+                bool fits = !crewHeld;
                 if (finiteOut)
                     for (int k = 0; k < m.COutCount[c]; k++)
                     {
@@ -391,6 +420,8 @@ public sealed partial class Colony
                 want = fits ? min : 0;
             }
             _p.ConvWant[c] = want;
+            _cHeld[c] = want >= 1 ? HeldNone : held;
+            _cHeldNet[c] = want >= 1 ? -1 : heldNet;
         }
 
         // heat: the outside air now, each volume's heater and radiator asks (HeatWear.cs)
@@ -432,8 +463,8 @@ public sealed partial class Colony
                     _p.DFull[d] = _wWorkers[idx] > 0 && CanProgress(idx) ? _wWorkers[idx] * m.WToolsW[idx] * dt : 0;
                     _p.DMin[d] = 0;
                     break;
-                case 5: // a site's kit: what the crew waiting at the pad for it can carry, up to the room in its store
-                    _p.DFull[d] = _wWaiting[idx] > 0 ? Math.Min(_wWaiting[idx] * m.WCrateKg[idx], KitRoom(idx)) : 0;
+                case 5: // a site's material: what the crew waiting at its source can carry, up to the room in its store
+                    _p.DFull[d] = _mWaiting[idx] > 0 ? Math.Min(_mWaiting[idx] * m.MCrate[idx], MatRoom(idx)) : 0;
                     _p.DMin[d] = 0;
                     break;
                 case 6: // a volume's heater up to the life support floor: no switch reaches it, only the solver
@@ -718,7 +749,7 @@ public sealed partial class Colony
     double MassNow()
     {
         double sum = MassInStores() + _builtKg;
-        foreach (double k in _bKit) sum += k;
+        foreach (double k in _mHave) sum += k;
         foreach (double c in _cCarry) sum += c;
         foreach (double j in _jSpares) sum += j;
         return sum;
