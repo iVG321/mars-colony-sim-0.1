@@ -154,7 +154,7 @@ public sealed record StoreSnap(string Resource, string Name, double Level, doubl
 
 /// <summary>A resource as the player reads it (data/resources.json): its name ("Clean water"), the word mid-sentence ("clean water"),
 /// what its store is called ("clean water tank"), its unit, and its hover in the Mars chain ("" when it is not in it).</summary>
-public sealed record ResourceLabel(string Id, string Name, string Word, string Store, string Unit, string Tip);
+public sealed record ResourceLabel(string Id, string Name, string Word, string Store, string Unit, string Tip, string Cell = "", int Order = 0);
 
 public sealed record AirSnap(string Site, double O2Kpa, double Co2Kpa, double N2Kpa, double VolumeM3);
 

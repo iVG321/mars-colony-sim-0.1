@@ -267,6 +267,7 @@ public static class Loader
                 Store = p.Value.TryGetProperty("store", out var st) && st.ValueKind == JsonValueKind.String ? st.GetString()! : name + " store",
                 Unit = p.Value.TryGetProperty("unit", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString()! : "kg",
                 Tip = p.Value.TryGetProperty("tip", out var tp) && tp.ValueKind == JsonValueKind.String ? tp.GetString()! : "",
+                Cell = p.Value.TryGetProperty("cell", out var ce) && ce.ValueKind == JsonValueKind.String ? ce.GetString()! : "",
             };
         }
         return d;

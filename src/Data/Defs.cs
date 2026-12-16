@@ -20,6 +20,8 @@ public sealed class ResourceDef
     public string Unit { get; init; } = "kg";
     /// <summary>Its row's hover in the Colony tab's Mars chain; a resource with one is in that list.</summary>
     public string Tip { get; init; } = "";
+    /// <summary>The top strip cell that shows it ("water", "food", "spares", "industry"), "stores" for a Colony tab row only, or "".</summary>
+    public string Cell { get; init; } = "";
 }
 
 /// <summary>A rate of one resource: per second in SI (W for energy, kg/s for mass). A vent output names its label in Vent and has Resource null;

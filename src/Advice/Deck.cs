@@ -40,6 +40,8 @@ public static partial class Deck
     {
         var cells = new List<StripCell>(8);
         var st = Stores(s);
+        // the cells' resources and words come from data/resources.json ("cell", "name", "store")
+        var water = InCell(s, "water"); var food = InCell(s, "food"); var spares = InCell(s, "spares"); var industry = InCell(s, "industry");
         string Clock(double? sols, string what) => f == null ? "" : sols is { } v ? string.Format(Inv, "{0} in {1}", what, Sols(v)) : string.Format(Inv, "> {0:0} sols", f.HorizonSols);
         Tone ClockTone(double? sols) => f == null ? Tone.Calm : sols != null ? Tone.Warning : Tone.Good;
 
@@ -95,15 +97,15 @@ public static partial class Deck
             double? outAt = f?.SparesOutAtRateSols;
             string spAux = f?.BreakSols is { } bs ? $"break in {Sols(bs)}" : s.PartsBroken > 0 ? $"{s.PartsBroken} broken"
                 : f == null ? Plural(repairs, "repair") : outAt is { } oa ? (f.SparesOutSols != null ? $"out in {Sols(oa)}" : string.Format(Inv, "lasts {0:0} sols", oa)) : f.SparesGrowing ? "never out" : $"holds {f.HorizonSols:0} sols";
-            cells.Add(new StripCell("spares", "SPARES", Num(s.SparesKg, "0"), "kg", "", "", spAux,
+            cells.Add(new StripCell("spares", Up(spares, 0, "SPARES"), Num(s.SparesKg, "0"), "kg", "", "", spAux,
                 s.PartsBroken > 0 || f?.BreakSols != null ? Tone.Warning : repairs == 0 ? Tone.Notice : Tone.Calm,
                 [
-                    new DeckRow("Spare parts on the pads", string.Format(Inv, "{0:0} kg", s.SparesKg)),
+                    new DeckRow($"{NameOf(spares, 0)} on the pads", string.Format(Inv, "{0:0} kg", s.SparesKg)),
                     new DeckRow("Repairs that leaves", string.Format(Inv, "{0} (at {1:0} kg each)", repairs, s.SparesPerRepairKg), repairs == 0 ? Tone.Warning : Tone.Calm),
                     new DeckRow("Worn parts waiting", s.RepairsOpen.ToString(Inv), s.RepairsOpen > 0 ? Tone.Notice : Tone.Calm),
                     new DeckRow("Broken parts", s.PartsBroken.ToString(Inv), s.PartsBroken > 0 ? Tone.Warning : Tone.Calm),
                     new DeckRow("Dusty panels waiting", s.CleaningsOpen.ToString(Inv)),
-                    .. ShipsBringing(s, "spares"),
+                    .. (spares.Count > 0 ? ShipsBringing(s, spares[0].Id) : Array.Empty<DeckRow>()),
                     new DeckRow("No spares", f == null ? "running…" : outAt is { } oq ? (f.SparesOutSols != null ? $"in {Sols(oq)}" : $"in about {Sols(oq)} at this rate") : f.SparesGrowing ? "never, at this rate" : $"none used in {f.HorizonSols:0} sols",
                         outAt is { } o3 && o3 < f!.HorizonSols ? Tone.Warning : outAt != null ? Tone.Notice : Tone.Good,
                         f == null ? "" : string.Format(Inv, "The run ahead: {0:0} kg now, {1:0} kg in {2:0} sols, repairs and the workshop's spares lathe included. ", f.SparesStartKg, f.SparesEndKg, f.HorizonSols) +
@@ -118,20 +120,22 @@ public static partial class Deck
         {
             // the chain's wall, if any: a heap or stack full, or the steel the workshop waits on
             string indAux = ""; Tone indTone = Tone.Calm;
-            if (st.TryGetValue("slag", out var sl) && sl.Capacity > 0 && sl.Level >= sl.Capacity * 0.995) { indAux = "slag heap full"; indTone = Tone.Notice; }
+            foreach (var l in s.Labels.Values.Where(l => l.Tip.Length > 0).OrderBy(l => l.Order))
+                if (st.TryGetValue(l.Id, out var full) && full.Capacity > 0 && full.Level >= full.Capacity * 0.995) { indAux = $"{l.Store} full"; indTone = Tone.Notice; break; }
 
-            st.TryGetValue("steel", out var stl); st.TryGetValue("polymer", out var pol);
+            StoreSnap? stl = industry.Count > 0 ? st.GetValueOrDefault(industry[0].Id) : null, pol = industry.Count > 1 ? st.GetValueOrDefault(industry[1].Id) : null;
+            string made = industry.Count > 0 ? industry[0].Id : "";
             // steel being made this tick (kg a sol): the workshop takes it as it comes, so the rate says more than the rack
-            double steelKgSol = s.Buildings.SelectMany(b => b.Flows).Where(x => x.Resource == "steel" && x.PerS > 0).Sum(x => x.PerS) * s.SolS;
-            var tip = new List<DeckRow> { new("Steel being made now", string.Format(Inv, "{0:0.0} kg a sol", steelKgSol), steelKgSol > 0 ? Tone.Good : Tone.Calm,
-                "The smelter's and the scrap crucible's steel this tick, as a sol's worth") };
+            double steelKgSol = s.Buildings.SelectMany(b => b.Flows).Where(x => x.Resource == made && x.PerS > 0).Sum(x => x.PerS) * s.SolS;
+            var tip = new List<DeckRow> { new($"{NameOf(industry, 0)} being made now", string.Format(Inv, "{0:0.0} kg a sol", steelKgSol), steelKgSol > 0 ? Tone.Good : Tone.Calm,
+                $"What the plants made this tick, as a sol's worth") };
             tip.AddRange(ind);
-            cells.Add(new StripCell("industry", "INDUSTRY", Num(steelKgSol, "0"), "kg/sol steel", pol != null ? Num(pol.Level, "0") : "", pol != null ? "kg polymer" : "",
+            cells.Add(new StripCell("industry", "INDUSTRY", Num(steelKgSol, "0"), $"kg/sol {WordOf(industry, 0)}", pol != null ? Num(pol.Level, "0") : "", pol != null ? $"kg {WordOf(industry, 1)}" : "",
                 indAux.Length > 0 ? indAux : string.Format(Inv, "{0:0} kg in the racks", stl?.Level ?? 0), indTone, tip));
         }
 
-        cells.Add(StoreCell(s, "water", "WATER · CLEAN", st.GetValueOrDefault("water_clean"), st.GetValueOrDefault("water_dirty"), "Dirty water", Clock(f?.WaterSols, "dry"), ClockTone(f?.WaterSols), f, f?.WaterSols));
-        cells.Add(StoreCell(s, "food", "FOOD", st.GetValueOrDefault("food"), null, "", Clock(f?.FoodSols, "gone"), ClockTone(f?.FoodSols), f, f?.FoodSols));
+        cells.Add(StoreCell(s, "water", Up(water, 0, "WATER"), water.Count > 0 ? st.GetValueOrDefault(water[0].Id) : null, water.Count > 1 ? st.GetValueOrDefault(water[1].Id) : null, NameOf(water, 1), Clock(f?.WaterSols, "dry"), ClockTone(f?.WaterSols), f, f?.WaterSols));
+        cells.Add(StoreCell(s, "food", Up(food, 0, "FOOD"), food.Count > 0 ? st.GetValueOrDefault(food[0].Id) : null, null, "", Clock(f?.FoodSols, "gone"), ClockTone(f?.FoodSols), f, f?.FoodSols));
 
         var crew = s.Crew;
         string crewAux = f == null ? "" : f.DeathsAhead > 0 ? $"{f.DeathsAhead} deaths ahead" : "safe";
@@ -240,7 +244,7 @@ public static partial class Deck
             {
                 string line = Why.Line(b, cuts, heat: false);
                 int colon = line.IndexOf(": ", StringComparison.Ordinal);
-                perBuilding.Add(new Need(colon > 0 ? line[..colon] : line, colon > 0 ? line[(colon + 2)..] : "", BandTone(main.Band), CellOf(main.Resource), b.Id));
+                perBuilding.Add(new Need(colon > 0 ? line[..colon] : line, colon > 0 ? line[(colon + 2)..] : "", BandTone(main.Band), CellOf(s, main.Resource), b.Id));
             }
             var key = (main.Band, main.Reason);
             folded[key] = folded.TryGetValue(key, out var v) ? (v.Count + 1, v.First, v.Res) : (1, b.Id, main.Resource);
@@ -249,7 +253,7 @@ public static partial class Deck
         if (cutBuildings <= 6) needs.AddRange(perBuilding);
         else
             foreach (var ((band, why), (count, first, res)) in folded.OrderBy(k => Array.IndexOf(s.Bands, k.Key.Band)))
-                needs.Add(new Need($"{Plural(count, "building")} cut in {Why.Band(band)}", Reason(s.Labels, why, band, res), BandTone(band), CellOf(res), first));
+                needs.Add(new Need($"{Plural(count, "building")} cut in {Why.Band(band)}", Reason(s.Labels, why, band, res), BandTone(band), CellOf(s, res), first));
         if (worn > 0) needs.Add(new Need(worn == 1 ? $"{Name(s, firstWorn!)} broken" : $"{worn} buildings broken", "off until repaired", Tone.Warning, "spares", firstWorn));
         if (off > 0) needs.Add(new Need(off == 1 ? $"{Name(s, firstOff!)} switched off" : $"{off} buildings switched off", "by you: Switch on is on its card", Tone.Notice, "power", firstOff));
 
@@ -257,8 +261,8 @@ public static partial class Deck
         if (f != null)
         {
             if (f.AirSols is { } a) needs.Add(new Need($"Air runs out in {Sols(a)}", f.AirWhat ?? "", Tone.Warning, f.AirWhat?.StartsWith("CO2", StringComparison.Ordinal) == true ? "co2" : "o2", null));
-            if (f.WaterSols is { } w) needs.Add(new Need($"Clean water runs dry in {Sols(w)}", "the forecast's store hits zero", Tone.Warning, "water", null));
-            if (f.FoodSols is { } fd) needs.Add(new Need($"Food runs out in {Sols(fd)}", "the forecast's store hits zero", Tone.Warning, "food", null));
+            if (f.WaterSols is { } w) needs.Add(new Need($"{NameOf(InCell(s, "water"), 0)} runs dry in {Sols(w)}", "the forecast's store hits zero", Tone.Warning, "water", null));
+            if (f.FoodSols is { } fd) needs.Add(new Need($"{NameOf(InCell(s, "food"), 0)} runs out in {Sols(fd)}", "the forecast's store hits zero", Tone.Warning, "food", null));
             if (f.BatteryEmptySols is { } be) needs.Add(new Need($"Battery empty in {Sols(be)}", "everything above the life support floor gets cut first", Tone.Warning, "battery", null));
             if (f.TempSols is { } ts) needs.Add(new Need($"{(f.TempWhat?.Contains("cold") == true ? "Cold" : "Heat")} harm in {Sols(ts)}", f.TempWhat ?? "", Tone.Warning, "temp", null));
             if (f.BreakSols is { } bk)
@@ -323,8 +327,8 @@ public static partial class Deck
             new("Rooms", rooms.ToString(Inv)),
         };
         var stores = new List<DeckRow>();
-        foreach (var id in new[] { "water_clean", "water_dirty", "food", "n2_bottled", "waste" })
-            if (st.TryGetValue(id, out var x)) stores.Add(new DeckRow(x.Name, string.Format(Inv, "{0:0} / {1:0} kg", x.Level, x.Capacity)));
+        foreach (var l in s.Labels.Values.Where(l => l.Cell is "water" or "food" or "stores").OrderBy(l => l.Order))
+            if (st.TryGetValue(l.Id, out var x)) stores.Add(new DeckRow(x.Name, string.Format(Inv, "{0:0} / {1:0} kg", x.Level, x.Capacity)));
         var crew = new List<DeckRow>
         {
             new("Alive", s.Crew.Alive.ToString(Inv)),
@@ -339,7 +343,7 @@ public static partial class Deck
             air.Add(new DeckRow(v.Name, Cdeg(v.TempK), TempTone(v.TempK, null), HeatTip(v)));
         if (s.SparesPerRepairKg > 0)
         {
-            stores.Insert(0, new DeckRow("Spare parts", string.Format(Inv, "{0:0} kg", s.SparesKg), s.SparesKg < s.SparesPerRepairKg ? Tone.Warning : Tone.Calm,
+            stores.Insert(0, new DeckRow(NameOf(InCell(s, "spares"), 0), string.Format(Inv, "{0:0} kg", s.SparesKg), s.SparesKg < s.SparesPerRepairKg ? Tone.Warning : Tone.Calm,
                 string.Format(Inv, "{0} repairs at {1:0} kg each; {2} worn parts waiting, {3} broken", Math.Floor(s.SparesKg / s.SparesPerRepairKg + 1e-9), s.SparesPerRepairKg, s.RepairsOpen, s.PartsBroken)));
         }
         var cols = new List<DeckColumn> { new("POWER", power), new("AIR AND HEAT", air), new("STORES", stores) };
@@ -577,10 +581,14 @@ public static partial class Deck
 
     static Tone BandTone(string band) => band is "life_support" or "homes" ? Tone.Warning : Tone.Notice;
 
-    static string CellOf(string resource) => resource switch
-    {
-        "power" => "power", "o2" => "o2", "co2" => "co2", "water_clean" or "water_dirty" => "water", "food" => "food", _ => "power",
-    };
+    /// <summary>The strip cell a resource lights (data/resources.json "cell"); power when it has none.</summary>
+    static string CellOf(ColonySnapshot s, string resource) => s.Labels.TryGetValue(resource, out var l) && l.Cell is { Length: > 0 } c && c != "stores" ? c : "power";
+
+    /// <summary>A strip cell's resources, in data order: the first is its number, the next its second.</summary>
+    static List<ResourceLabel> InCell(ColonySnapshot s, string cell) => s.Labels.Values.Where(l => l.Cell == cell).OrderBy(l => l.Order).ToList();
+    static string NameOf(List<ResourceLabel> cell, int i) => i < cell.Count ? cell[i].Name : "";
+    static string WordOf(List<ResourceLabel> cell, int i) => i < cell.Count ? cell[i].Word : "";
+    static string Up(List<ResourceLabel> cell, int i, string none) => i < cell.Count ? cell[i].Name.ToUpperInvariant() : none;
 
     static string Name(ColonySnapshot s, string id) => s.Buildings.FirstOrDefault(b => b.Id == id)?.Name ?? id;
 

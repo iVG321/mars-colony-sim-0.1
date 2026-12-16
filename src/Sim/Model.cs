@@ -169,9 +169,10 @@ internal sealed class Model
         ResPower = R("power"); ResO2 = R("o2"); ResCo2 = R("co2"); ResN2 = R("n2");
         ResWaterClean = R("water_clean"); ResWaterDirty = R("water_dirty"); ResFood = R("food"); ResWaste = R("waste"); ResSpares = R("spares"); ResScrap = R("scrap"); ResMs = R(data.Earth.MsResource);
         var labels = new Dictionary<string, ResourceLabel>(StringComparer.Ordinal);
+        int order = 0;
         foreach (var rd in data.Resources.Values)
             labels[rd.Id] = new ResourceLabel(rd.Id, rd.Name, rd.Name.Length > 1 && char.IsLower(rd.Name[1]) ? char.ToLowerInvariant(rd.Name[0]) + rd.Name[1..] : rd.Name,
-                rd.Store, rd.Unit, rd.Tip);
+                rd.Store, rd.Unit, rd.Tip, rd.Cell, order++);
         Labels = labels;
         Sigma = data.Law("stefan_boltzmann"); SinkK = data.Law("radiator_sink_k"); CrewHeatW = data.Crew.Need("heat_w");
 

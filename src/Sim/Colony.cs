@@ -87,7 +87,7 @@ public sealed partial class Colony
     int _spillVent => Array.IndexOf(M.VentLabels, "spill");
     // ---- numbers from data (rebuilt on load, so a save picks up edited data)
     [NotSaved] double[] _dustStep = null!;
-    [NotSaved] readonly double _hypoxiaPa, _o2EmptyS, _waterEmptyS, _foodEmptyS, _sleepDrainS, _sleepFillS, _sleepFrom, _sleepTo;
+    [NotSaved] readonly double _hypoxiaPa, _hypoxiaBandPa, _co2DangerPa, _co2BandPa, _o2EmptyS, _waterEmptyS, _foodEmptyS, _sleepDrainS, _sleepFillS, _sleepFrom, _sleepTo;
 
     public static Colony Create(GameData data, ScenarioDef scenario, int crewTarget = 0)
     {
@@ -144,6 +144,7 @@ public sealed partial class Colony
             _alive[i] = true; _nO2[i] = _nWater[i] = _nFood[i] = _nSleep[i] = 1.0;
         }
         _hypoxiaPa = crew.Need("hypoxia_kpa") * 1000; _o2EmptyS = crew.Need("o2_empty_s");
+        _hypoxiaBandPa = crew.Need("hypoxia_band_kpa") * 1000; _co2DangerPa = crew.Need("co2_danger_kpa") * 1000; _co2BandPa = crew.Need("co2_band_kpa") * 1000;
         _waterEmptyS = crew.Need("water_empty_s"); _foodEmptyS = crew.Need("food_empty_s");
         _sleepDrainS = crew.Need("sleep_drain_s"); _sleepFillS = crew.Need("sleep_fill_s");
         _sleepFrom = crew.Need("sleep_from_h"); _sleepTo = crew.Need("sleep_to_h");
@@ -214,7 +215,7 @@ public sealed partial class Colony
         _mass0 = o._mass0; _massRounding = o._massRounding; _eGen = o._eGen; _eUsed = o._eUsed; _eLoss = o._eLoss;
         _eCurtailed = o._eCurtailed; _stored0 = o._stored0; _energyRounding = o._energyRounding;
         _vented = (double[])o._vented.Clone();
-        _hypoxiaPa = o._hypoxiaPa; _o2EmptyS = o._o2EmptyS; _waterEmptyS = o._waterEmptyS; _foodEmptyS = o._foodEmptyS;
+        _hypoxiaPa = o._hypoxiaPa; _hypoxiaBandPa = o._hypoxiaBandPa; _co2DangerPa = o._co2DangerPa; _co2BandPa = o._co2BandPa; _o2EmptyS = o._o2EmptyS; _waterEmptyS = o._waterEmptyS; _foodEmptyS = o._foodEmptyS;
         _sleepDrainS = o._sleepDrainS; _sleepFillS = o._sleepFillS; _sleepFrom = o._sleepFrom; _sleepTo = o._sleepTo;
         _genWBy = new double[M.GBuilding.Length]; _levelBefore = new double[M.StoreCount];
         CopyWalk(o);
@@ -563,7 +564,11 @@ public sealed partial class Colony
 
             int airNet = m.SiteNet[s, m.ResO2];
             double ppO2 = Gas.PressurePa(NetLevelNow(airNet), m.NetVolume[airNet], tempK, m.ResMolar[m.ResO2], gasR);
-            _siteDO2[s] = (ppO2 >= _hypoxiaPa ? 1 : -1) * dt / _o2EmptyS;
+            int co2Net = m.SiteNet[s, m.ResCo2];
+            double ppCo2 = Gas.PressurePa(NetLevelNow(co2Net), m.NetVolume[co2Net], tempK, m.ResMolar[m.ResCo2], gasR);
+            // bad air is a slope: the share of the band past the hypoxia line or the CO2 danger line, whichever is worse, squared
+            double bad = Math.Max(Math.Clamp((_hypoxiaPa - ppO2) / _hypoxiaBandPa, 0, 1), Math.Clamp((ppCo2 - _co2DangerPa) / _co2BandPa, 0, 1));
+            _siteDO2[s] = (bad > 0 ? -bad * bad : 1) * dt / _o2EmptyS;
             _siteDWater[s] = (gW >= 1 - 1e-9 ? 1 : gW - 1) * dt / _waterEmptyS;
             _siteDFood[s] = (gF >= 1 - 1e-9 ? 1 : gF - 1) * dt / _foodEmptyS;
             if (night)
