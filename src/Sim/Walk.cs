@@ -28,7 +28,7 @@ public sealed partial class Colony
     ulong _crewRng;
 
     // ---- numbers (from crew.json)
-    double _walkSpeed, _rethinkS, _insideStayS, _choreShare, _choreS;
+    [NotSaved] double _walkSpeed, _rethinkS, _insideStayS, _choreShare, _choreS;
 
     void InitWalk(CrewDef crew)
     {

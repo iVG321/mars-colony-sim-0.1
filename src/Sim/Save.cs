@@ -1,0 +1,276 @@
+using System.Reflection;
+using System.Runtime.InteropServices;
+using MarsColony.Data;
+using MarsColony.Plan;
+using MarsColony.Snapshot;
+
+namespace MarsColony.Sim;
+
+public sealed class SaveException(string message) : Exception(message);
+
+/// <summary>Not part of a save: per-tick scratch, or numbers taken from data (rebuilt from the model on load).</summary>
+[AttributeUsage(AttributeTargets.Field)]
+public sealed class NotSavedAttribute : Attribute;
+
+/// <summary>
+/// Generic saves (ARCHITECTURE.md section 5): the colony's plain arrays, the plan, the colonists and the clock, written by
+/// field name. There is no per-building or per-part save code: a field is saved unless it is [NotSaved]. The model
+/// (the colony's shape) is not saved; a load rebuilds it from data/ and the scenario, then pours the arrays back in.
+///
+/// File: "MCSSAVE1", the format number, the head (SaveInfo), the plan, then the fields: name, kind, length, raw bytes.
+/// The magic and the format number come first in every format, so any build can say what a file is.
+/// </summary>
+public sealed partial class Colony
+{
+    /// <summary>Bump this when the file layout or the meaning of a saved field changes. A save of another format is refused with a clear reason.</summary>
+    public const int SaveFormat = 1;
+    static readonly byte[] Magic = "MCSSAVE1"u8.ToArray();
+
+    /// <summary>The building data this colony was built from, as counts and a hash of the ids: a save only fits the same shape.</summary>
+    public string Shape
+    {
+        get
+        {
+            var m = M;
+            ulong h = 14695981039346656037UL;
+            void Mix(string s) { foreach (char ch in s) { h ^= ch; h *= 1099511628211UL; } h ^= 0xFF; h *= 1099511628211UL; }
+            foreach (var id in m.BId) Mix(id);
+            foreach (var id in m.ResId) Mix(id);
+            return $"b{m.BuildingCount} s{m.StoreCount} d{m.DemandCount} c{m.ConvCount} n{m.NetCount} crew{m.CrewCount} sites{m.SiteId.Length} #{h:x16}";
+        }
+    }
+
+    // ---- writing
+
+    public void Save(Stream to, string scenarioFile, string scenarioName, int crewTarget)
+    {
+        using var w = new BinaryWriter(to, System.Text.Encoding.UTF8, leaveOpen: true);
+        w.Write(Magic);
+        w.Write(SaveFormat);
+        int alive = 0;
+        foreach (bool a in _alive) if (a) alive++;
+        w.Write(scenarioFile); w.Write(scenarioName); w.Write(crewTarget);
+        w.Write(_time / M.SolS); w.Write(LocalHour); w.Write(alive); w.Write(_alive.Length);
+        w.Write(DateTime.UtcNow.Ticks); w.Write(Shape);
+        Plan.Write(w);
+        var fields = new List<(string Name, object? Value)>();
+        Gather(this, "", fields);
+        w.Write(fields.Count);
+        foreach (var (name, value) in fields) { w.Write(name); WriteValue(w, name, value); }
+        w.Write(Magic); // the tail: a cut-off file fails here, not halfway through a colony
+    }
+
+    /// <summary>Every saved field, depth first: plain objects (the solver's question and answer) by their own fields.</summary>
+    static void Gather(object owner, string prefix, List<(string, object?)> into)
+    {
+        foreach (var f in SavedFields(owner.GetType()))
+        {
+            object? v = f.GetValue(owner);
+            string name = prefix + f.Name;
+            if (IsPlainObject(f.FieldType)) { Gather(v ?? throw new SaveException($"{name} is null"), name + ".", into); continue; }
+            into.Add((name, v));
+        }
+    }
+
+    static readonly Dictionary<Type, FieldInfo[]> FieldCache = new();
+
+    static FieldInfo[] SavedFields(Type t)
+    {
+        lock (FieldCache)
+        {
+            if (FieldCache.TryGetValue(t, out var cached)) return cached;
+            var fs = t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                .Where(f => !f.IsDefined(typeof(NotSavedAttribute), false))
+                .OrderBy(f => f.Name, StringComparer.Ordinal).ToArray();
+            FieldCache[t] = fs;
+            return fs;
+        }
+    }
+
+    static bool IsPlainObject(Type t) => t.IsClass && t != typeof(string) && !t.IsArray;
+
+    // kinds: 0 scalar (raw bytes), 1 array of an unmanaged type (raw bytes), 2 string, 3 string[]
+    static void WriteValue(BinaryWriter w, string name, object? v)
+    {
+        switch (v)
+        {
+            case string s: w.Write((byte)2); w.Write(s); return;
+            case string[] ss: w.Write((byte)3); w.Write(ss.Length); foreach (var s in ss) w.Write(s); return;
+            case Array a when Unmanaged(a.GetType().GetElementType()!):
+                w.Write((byte)1); w.Write(a.Length);
+                var bytes = ArrayBytes(a);
+                w.Write(bytes.Length); w.Write(bytes);
+                return;
+            case not null when Unmanaged(v.GetType()):
+                w.Write((byte)0); w.Write(1);
+                var one = Array.CreateInstance(v.GetType(), 1);
+                one.SetValue(v, 0);
+                var b1 = ArrayBytes(one);
+                w.Write(b1.Length); w.Write(b1);
+                return;
+            default:
+                throw new SaveException($"Colony field {name} is a {v?.GetType().Name ?? "null"}, which the save cannot write. " +
+                    "State is plain arrays and numbers; mark scratch and numbers from data [NotSaved].");
+        }
+    }
+
+    static readonly Dictionary<Type, int> SizeCache = new();
+
+    /// <summary>The element size of a value type with no references inside (numbers, bools, enums, plain structs), or -1.</summary>
+    static int SizeOf(Type t)
+    {
+        lock (SizeCache)
+        {
+            if (SizeCache.TryGetValue(t, out int size)) return size;
+            bool plain = t.IsValueType && !(bool)typeof(System.Runtime.CompilerServices.RuntimeHelpers)
+                .GetMethod(nameof(System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences))!.MakeGenericMethod(t).Invoke(null, null)!;
+            size = plain ? (int)typeof(System.Runtime.CompilerServices.Unsafe).GetMethod(nameof(System.Runtime.CompilerServices.Unsafe.SizeOf))!.MakeGenericMethod(t).Invoke(null, null)! : -1;
+            SizeCache[t] = size;
+            return size;
+        }
+    }
+
+    static bool Unmanaged(Type t) => SizeOf(t) > 0;
+
+    static byte[] ArrayBytes(Array a)
+        => MemoryMarshal.CreateReadOnlySpan(ref MemoryMarshal.GetArrayDataReference(a), SizeOf(a.GetType().GetElementType()!) * a.Length).ToArray();
+
+    // ---- reading
+
+    /// <summary>The head of a save: what it holds, or why it cannot be loaded. Never throws on a bad file.</summary>
+    public static SaveInfo ReadInfo(Stream from)
+    {
+        try
+        {
+            using var r = new BinaryReader(from, System.Text.Encoding.UTF8, leaveOpen: true);
+            var info = ReadHead(r);
+            if (info.Problem == null && from.CanSeek)
+            {
+                // the tail: a file cut short shows as damaged in the list, not only when it is loaded
+                from.Seek(-Magic.Length, SeekOrigin.End);
+                if (!r.ReadBytes(Magic.Length).AsSpan().SequenceEqual(Magic)) return info with { Problem = "The file is cut short or damaged." };
+            }
+            return info;
+        }
+        catch (Exception e) when (e is EndOfStreamException or IOException or InvalidDataException or ArgumentException)
+        {
+            return new SaveInfo { Format = 0, Problem = "The file is cut short or damaged." };
+        }
+    }
+
+    static SaveInfo ReadHead(BinaryReader r)
+    {
+        var magic = r.ReadBytes(Magic.Length);
+        if (!magic.AsSpan().SequenceEqual(Magic)) return new SaveInfo { Format = 0, Problem = "Not a Mars Colony Sim 0.1 save." };
+        int format = r.ReadInt32();
+        if (format > SaveFormat)
+            return new SaveInfo { Format = format, Problem = $"Made by a newer version of the game (save format {format}; this game reads format {SaveFormat}). Update the game to load it." };
+        if (format < SaveFormat)
+            return new SaveInfo { Format = format, Problem = $"Made by an older version of the game (save format {format}; this game reads format {SaveFormat}) and cannot be converted." };
+        return new SaveInfo
+        {
+            Format = format, Scenario = r.ReadString(), ScenarioName = r.ReadString(), CrewTarget = r.ReadInt32(),
+            Sol = r.ReadDouble(), LocalHour = r.ReadDouble(), Alive = r.ReadInt32(), Crew = r.ReadInt32(),
+            SavedUtc = new DateTime(r.ReadInt64(), DateTimeKind.Utc), Shape = r.ReadString(),
+        };
+    }
+
+    /// <summary>Builds the colony from data and the scenario, then pours the saved state in. Throws SaveException with words for the player.</summary>
+    public static Colony Load(GameData data, ScenarioDef scenario, Stream from)
+    {
+        using var r = new BinaryReader(from, System.Text.Encoding.UTF8, leaveOpen: true);
+        SaveInfo info;
+        try { info = ReadHead(r); }
+        catch (EndOfStreamException) { throw new SaveException("The file is cut short or damaged."); }
+        if (info.Problem != null) throw new SaveException(info.Problem);
+        var c = new Colony(new Model(data, scenario, info.CrewTarget));
+        if (c.Shape != info.Shape)
+            throw new SaveException($"Made with other building data (the save: {info.Shape}; data/ now: {c.Shape}). Load it with the data it was made with.");
+        try
+        {
+            c.Plan = ColonyPlan.Read(r, data.Spine);
+            var saved = new Dictionary<string, (byte Kind, object Value)>(StringComparer.Ordinal);
+            for (int n = r.ReadInt32(); n > 0; n--)
+            {
+                string name = r.ReadString();
+                byte kind = r.ReadByte();
+                object value = kind switch
+                {
+                    0 or 1 => (r.ReadInt32() is var len && kind == 1 ? len : -1, r.ReadBytes(r.ReadInt32())),
+                    2 => r.ReadString(),
+                    3 => Enumerable.Range(0, r.ReadInt32()).Select(_ => r.ReadString()).ToArray(),
+                    _ => throw new SaveException($"The file is damaged (field {name} has kind {kind})."),
+                };
+                saved[name] = (kind, value);
+            }
+            if (!r.ReadBytes(Magic.Length).AsSpan().SequenceEqual(Magic)) throw new SaveException("The file is cut short or damaged.");
+            var used = new HashSet<string>(StringComparer.Ordinal);
+            Pour(c, "", saved, used);
+            var extra = saved.Keys.Where(k => !used.Contains(k)).ToList();
+            if (extra.Count > 0)
+                throw new SaveException($"Made by a different build of the game: it holds {string.Join(", ", extra.Take(4))} that this game does not have (same save format {SaveFormat}).");
+        }
+        catch (EndOfStreamException) { throw new SaveException("The file is cut short or damaged."); }
+        return c;
+    }
+
+    static void Pour(object owner, string prefix, Dictionary<string, (byte Kind, object Value)> saved, HashSet<string> used)
+    {
+        foreach (var f in SavedFields(owner.GetType()))
+        {
+            string name = prefix + f.Name;
+            if (IsPlainObject(f.FieldType)) { Pour(f.GetValue(owner)!, name + ".", saved, used); continue; }
+            if (!saved.TryGetValue(name, out var s))
+                throw new SaveException($"Made by a different build of the game: it has no {name} (same save format {SaveFormat}).");
+            used.Add(name);
+            var t = f.FieldType;
+            object value;
+            if (t == typeof(string) && s.Kind == 2) value = s.Value;
+            else if (t == typeof(string[]) && s.Kind == 3) value = s.Value;
+            else if (s.Kind is 0 or 1 && s.Value is (int len, byte[] bytes))
+            {
+                bool array = t.IsArray;
+                var elem = array ? t.GetElementType()! : t;
+                if (array != (s.Kind == 1) || !Unmanaged(elem) || bytes.Length != SizeOf(elem) * (array ? len : 1))
+                    throw new SaveException($"Made by a different build of the game: {name} has another type (same save format {SaveFormat}).");
+                var a = Array.CreateInstance(elem, array ? len : 1);
+                bytes.AsSpan().CopyTo(MemoryMarshal.CreateSpan(ref MemoryMarshal.GetArrayDataReference(a), bytes.Length));
+                value = array ? a : a.GetValue(0)!;
+            }
+            else throw new SaveException($"Made by a different build of the game: {name} has another type (same save format {SaveFormat}).");
+
+            // a readonly array keeps its object (the code holds on to it): the save must fill it exactly
+            if (f.IsInitOnly && value is Array src && f.GetValue(owner) is Array dst && dst.GetType() == src.GetType())
+            {
+                if (dst.Length != src.Length)
+                    throw new SaveException($"Made with other building data: {name} holds {src.Length} values, this game has {dst.Length}.");
+                Array.Copy(src, dst, src.Length);
+            }
+            else f.SetValue(owner, value);
+        }
+    }
+
+    /// <summary>Copies a plain object's saved fields (the solver's question and answer): numbers as they are, arrays as copies.</summary>
+    static void CopyPlain(object from, object to)
+    {
+        foreach (var f in SavedFields(from.GetType()))
+        {
+            object? v = f.GetValue(from);
+            f.SetValue(to, v is Array a ? a.Clone() : v);
+        }
+    }
+
+    /// <summary>The whole saved state as bytes, without the head's clock of when: two colonies in the same state give the same bytes.</summary>
+    public byte[] StateBytes()
+    {
+        using var ms = new MemoryStream();
+        using (var w = new BinaryWriter(ms, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            Plan.Write(w);
+            var fields = new List<(string Name, object? Value)>();
+            Gather(this, "", fields);
+            foreach (var (name, value) in fields) { w.Write(name); WriteValue(w, name, value); }
+        }
+        return ms.ToArray();
+    }
+}

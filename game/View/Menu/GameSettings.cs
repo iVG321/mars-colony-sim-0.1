@@ -1,0 +1,87 @@
+using System.Globalization;
+
+namespace MarsColony.View;
+
+/// <summary>
+/// The player's settings (view only), kept in user://settings.cfg and applied at start: the window, the UI scale,
+/// auto-slow on warnings and the volume (a placeholder until the game has sounds).
+/// </summary>
+public static class GameSettings
+{
+    /// <summary>user://settings.cfg; a test run with --saves DIR keeps its settings there instead.</summary>
+    public static string FilePath { get; set; } = "user://settings.cfg";
+    static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    public enum WindowMode { Windowed, Maximized, Fullscreen }
+    public static readonly Vector2I[] Sizes = { new(1280, 720), new(1600, 900), new(1920, 1080), new(2560, 1440) };
+    public static readonly float[] Scales = { 0.75f, 0.9f, 1f, 1.1f, 1.25f, 1.5f };
+
+    public static WindowMode Window { get; private set; } = WindowMode.Maximized;
+    public static Vector2I Size { get; private set; } = new(1600, 900);
+    public static float UiScale { get; private set; } = 1f;
+    /// <summary>On: a new warning or critical row in Needs you drops the speed to SlowTo when it runs faster than SlowAbove.</summary>
+    public static bool AutoSlow { get; private set; } = true;
+    public const int SlowAboveIndex = 2, SlowToIndex = 1;   // ladder indices: above 3x, down to 1x (the old game's rule)
+    public static float Volume { get; private set; } = 0.8f;
+
+    /// <summary>Reads the file; window and size only when the command line did not set them (a --resolution shot keeps its size).</summary>
+    public static void Load(Window root, bool keepWindow)
+    {
+        var cfg = new ConfigFile();
+        if (cfg.Load(FilePath) == Error.Ok)
+        {
+            Window = Enum.TryParse<WindowMode>((string)cfg.GetValue("display", "window", Window.ToString()), out var w) ? w : Window;
+            Size = (Vector2I)cfg.GetValue("display", "size", Size);
+            UiScale = (float)(double)cfg.GetValue("display", "ui_scale", (double)UiScale);
+            AutoSlow = (bool)cfg.GetValue("game", "auto_slow", AutoSlow);
+            Volume = (float)(double)cfg.GetValue("audio", "volume", (double)Volume);
+        }
+        if (!keepWindow) ApplyWindow(root);
+        ApplyScale(root);
+    }
+
+    public static void SetWindow(Window root, WindowMode mode) { Window = mode; ApplyWindow(root); Save(); }
+    public static void SetSize(Window root, Vector2I size) { Size = size; if (Window != WindowMode.Windowed) Window = WindowMode.Windowed; ApplyWindow(root); Save(); }
+    public static void SetUiScale(Window root, float scale) { UiScale = scale; ApplyScale(root); Save(); }
+    /// <summary>The --ui-scale switch: this run only, not written to the file.</summary>
+    public static void SetUiScaleForRun(Window root, float scale) { UiScale = scale; ApplyScale(root); }
+    public static void SetAutoSlow(bool on) { AutoSlow = on; Save(); }
+    public static void SetVolume(float v) { Volume = Math.Clamp(v, 0, 1); Save(); }
+
+    public static string WindowText => Window switch { WindowMode.Windowed => "Window", WindowMode.Maximized => "Maximized window", _ => "Fullscreen" };
+    public static string SizeText => $"{Size.X} × {Size.Y}";
+    public static string ScaleText => string.Format(Inv, "{0:0}%", UiScale * 100);
+    public static string VolumeText => string.Format(Inv, "{0:0}%", Volume * 100);
+
+    static void ApplyWindow(Window root)
+    {
+        switch (Window)
+        {
+            case WindowMode.Fullscreen:
+                DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
+                break;
+            case WindowMode.Maximized:
+                DisplayServer.WindowSetMode(DisplayServer.WindowMode.Maximized);
+                break;
+            default:
+                DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
+                DisplayServer.WindowSetSize(Size);
+                var screen = DisplayServer.ScreenGetUsableRect(DisplayServer.WindowGetCurrentScreen());
+                DisplayServer.WindowSetPosition(screen.Position + (screen.Size - Size) / 2);
+                break;
+        }
+    }
+
+    static void ApplyScale(Window root) => root.ContentScaleFactor = UiScale;
+
+    static void Save()
+    {
+        var cfg = new ConfigFile();
+        cfg.SetValue("display", "window", Window.ToString());
+        cfg.SetValue("display", "size", Size);
+        cfg.SetValue("display", "ui_scale", (double)UiScale);
+        cfg.SetValue("game", "auto_slow", AutoSlow);
+        cfg.SetValue("audio", "volume", (double)Volume);
+        if (cfg.Save(FilePath) != Error.Ok) GD.PushWarning($"Mars Colony: could not save {FilePath}");
+    }
+}
