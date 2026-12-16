@@ -521,7 +521,7 @@ public static class Deck
 
     static string Reason(CutWhy why, string band, string res) => why switch
     {
-        CutWhy.BatteryFloor => $"battery under the {Why.Band(band)} floor",
+        CutWhy.BatteryFloor => res == "power" ? $"battery under the {Why.Band(band)} floor" : $"{Why.Res(res)} under the {Why.Band(band)} floor",
         CutWhy.Short => $"not enough {Why.Res(res)}",
         CutWhy.StoreRate => "the battery can't discharge any faster",
         CutWhy.MinLoad => "their share fell under their minimum load",

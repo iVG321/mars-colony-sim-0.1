@@ -119,12 +119,40 @@
       { "part": "converter", "name": "Spares line", "law": "fixed",
         "in": { "power_kw": 6.0, "steel_kg_h": 11.25 }, "out": { "spares_kg_h": 10.0, "scrap_kg_h": 1.25 } },
       { "part": "converter", "name": "Parts line", "law": "fixed",
-        "in": { "power_kw": 3.0, "steel_kg_h": 2.0 }, "out": { "parts_kg_h": 2.0 } },
+        "in": { "power_kw": 3.0, "steel_kg_h": 1.9, "polymer_kg_h": 0.1 }, "out": { "parts_kg_h": 2.0 },
+        "note": "Welded frames and panels with their seals, gaskets and liners: 5% polymer by mass (placeholder), so the T2 shop's parts wait on the polymer plant" },
       { "part": "converter", "name": "Scrap furnace", "law": "fixed", "min_load": 0.4,
         "in": { "power_kw": 2.0, "scrap_kg_h": 2.0 }, "out": { "steel_kg_h": 1.2, "vent_dross_kg_h": 0.8 } },
       { "part": "store", "resource": "parts", "capacity_kg": 1000, "note": "Parts racks" },
       { "part": "work_seat", "serves": "operate", "seats": 2 },
       { "part": "wear", "life_run_h": 3000, "spares_kg": 40, "repair_h": 6, "note": "Placeholder" }
+    ]
+  },
+
+  "polymer_plant": {
+    "header": {
+      "name": "Polymer plant",
+      "footprint": [3, 3],
+      "clearance": { "all": 2 },
+      "ports": ["power", "air", "water"],
+      "build_cost": { "kit_kg": 600, "crates": 3, "crew_hours": 12, "crew": 2, "power_kw": 0.5 },
+      "build_note": "Kit 600 kg: the electrolyser stack, two small catalytic reactors, the compressor and the extruder on a skid (old devices.json polymer_plant mass). 12 crew-hours, placeholder",
+      "menu": "industry",
+      "blurb": "Turns the crew's breathed-out CO2 and clean water into polyethylene for seals and liners, through electrolysis, methanol and ethylene: 0.05 kg/h on 1.85 kW. Its O2 goes to its own tank.",
+      "unlock": "start",
+      "model": "polymer_plant",
+      "source": "Half the old polymer plant (old devices.json polymer_plant: 0.1 kg/h of polymer, 3.7 kW, efficiency 0.35). CO2 + H2O(l) -> (CH2) + 1.5 O2: per kg of polymer 3.137 kg of CO2 (one mol per mol of CH2, 0.044009 kg/mol), 1.284 kg of water (0.018015 kg/mol) and 3.422 kg of O2 (1.5 mol, 0.031998 kg/mol); mass in = mass out. The CO2 comes from the cabin air through a duct from the air loop, so the plant takes the crew's CO2 beside the scrubber, never under the spine's CO2 drain target; the old plant took Mars air. Its O2 goes to its own 10 kg tank (old o2_store), vented over 90% by its relief valve: never the cabin (Ivo 2026-11-25)"
+    },
+    "parts": [
+      { "part": "converter", "name": "Reactor train", "law": "fixed",
+        "in": { "power_kw": 1.85, "co2_kg_h": 0.1568725, "water_clean_kg_h": 0.0642155 },
+        "out": { "polymer_kg_h": 0.05, "o2_bottled_kg_h": 0.171088 } },
+      { "part": "converter", "name": "O2 relief valve", "law": "fixed",
+        "in": { "o2_bottled_kg_h": 0.5 }, "out": { "vent_o2_kg_h": 0.5 } },
+      { "part": "store", "resource": "polymer", "capacity_kg": 200, "note": "Pellet store" },
+      { "part": "store", "resource": "o2_bottled", "capacity_kg": 10, "note": "Its O2 tank (old o2_store 10 kg)" },
+      { "part": "work_seat", "serves": "operate", "of": "Reactor train", "seats": 1, "note": "One colonist minding the reactors and the extruder" },
+      { "part": "wear", "of": "Reactor train", "life_run_h": 2500, "spares_kg": 40, "repair_h": 4, "note": "The electrolyser stack and the catalyst beds. Placeholder" }
     ]
   },
 

@@ -298,7 +298,7 @@ public sealed partial class Colony
             _p.EffIn[n] = m.NetEffIn[n]; _p.EffOut[n] = m.NetEffOut[n];
             _p.StoreOut[n] = energy ? 0 : double.PositiveInfinity;
             _p.StoreIn[n] = 0;
-            for (int b = 0; b < B; b++) _p.Floor[n * B + b] = energy ? m.Spine.ReserveFloor[b] : 0;
+            for (int b = 0; b < B; b++) _p.Floor[n * B + b] = energy ? m.Spine.ReserveFloor[b] : m.NetFloor?[n * B + b] ?? 0;
         }
         for (int i = 0; i < m.StoreCount; i++)
         {

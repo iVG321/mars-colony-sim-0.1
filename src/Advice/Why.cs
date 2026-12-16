@@ -103,7 +103,9 @@ public static class Why
                 var why = main.Reason == CutWhy.InputShort ? main.Cause : main.Reason == CutWhy.MinLoad ? main.Cause : main.Reason;
                 return why == CutWhy.BatteryFloor ? $"waiting: power (battery under the {Band(main.Band)} floor)" : $"waiting: power, {Band(main.Band)} band";
             }
-            return $"waiting: {Res(res)}" + (main.Reason is CutWhy.Short or CutWhy.InputShort or CutWhy.MinLoad ? $" ({StoreName(res)} empty)" : "");
+            var cause = main.Reason is CutWhy.InputShort or CutWhy.MinLoad ? main.Cause : main.Reason;
+            if (cause == CutWhy.BatteryFloor) return $"waiting: {Res(res)} (kept for life support: under the {Band(main.Band)} floor)";
+            return $"waiting: {Res(res)} ({StoreName(res)} empty)";
         }
         if (p.Want <= 1e-9 || p.Run < p.Want * 0.999 || p.Want < 0.999)
         {
@@ -250,7 +252,7 @@ public static class Why
 
     static string Reason(CutWhy reason, CutWhy cause, string band, string resource, string? limit) => reason switch
     {
-        CutWhy.BatteryFloor => $"battery under {Band(band)} floor",
+        CutWhy.BatteryFloor => resource == "power" ? $"battery under {Band(band)} floor" : $"{Res(resource)} under the {Band(band)} floor (kept for life support)",
         CutWhy.Short => $"not enough {Res(resource)} for the {Band(band)} band",
         CutWhy.StoreRate => "battery can't discharge any faster",
         CutWhy.MinLoad => $"{Reason(cause, CutWhy.None, band, resource, null)} (its share was under its minimum load)",

@@ -92,6 +92,8 @@ public sealed class BuildingDef
 public sealed class StoreTarget
 {
     public double? FillToKpa, DrainToKpa, FillToFrac, DrainToKg, DrainToFrac, FillToKg;
+    /// <summary>Reserve floor per band index (share of the net's capacity a band may not draw it under), or null: the battery's kind of floor, for a store.</summary>
+    public double[]? ReserveFloor;
 }
 
 /// <summary>spine.json heat: the setpoints every air volume is held to, and the bands that pay for them.</summary>

@@ -50,6 +50,7 @@ public sealed partial class Colony
     {
         var m = M;
         if (_bOff[m.OBuilding[o]]) return false;
+        int band = PlantBand(o);
         for (int c = m.OConvStart[o]; c < m.OConvEnd[o]; c++)
         {
             if (_cFree[c] <= 0 || M.COperate[c] != o) continue;
@@ -57,7 +58,9 @@ public sealed partial class Colony
             for (int k = 0; k < m.CInCount[c] && fed; k++)
             {
                 int i = m.CInStart[c] + k, n = m.CInNet[i];
-                if (n >= 0 && m.NetRes[n] != m.ResPower && _netLevel[n] <= KitEps) fed = false;
+                if (n < 0 || m.NetRes[n] == m.ResPower) continue;
+                double floor = m.NetFloor != null ? m.NetFloor[n * m.Bands + band] * m.NetCap[n] : 0; // under its band's floor it is not theirs to take
+                if (_netLevel[n] <= floor + KitEps) fed = false;
             }
             if (fed) return true;
         }

@@ -70,6 +70,7 @@ internal sealed class Model
     public readonly bool[] NetFinite;
     public readonly double[] NetEffIn, NetEffOut;
     public readonly double[] NetFillKg, NetDrainKg; // NaN = no target
+    public readonly double[]? NetFloor;             // [net * Bands + band]: a store's reserve floor by band (spine store_targets reserve_floor), null if none has one
     public readonly int[] NetStoreStart, NetStoreList;
     public int NetCount => NetRes.Length;
 
@@ -541,6 +542,7 @@ internal sealed class Model
                 if (t.FillToKg is { } fk) NetFillKg[n] = Math.Min(fk, NetCap[n]);
                 if (t.DrainToKg is { } d) NetDrainKg[n] = d;
                 if (t.DrainToFrac is { } df) NetDrainKg[n] = df * NetCap[n];
+                if (t.ReserveFloor is { } rf) { NetFloor ??= new double[N * Bands]; for (int b = 0; b < Bands; b++) NetFloor[n * Bands + b] = rf[b]; }
             }
         }
 

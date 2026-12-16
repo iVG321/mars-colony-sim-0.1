@@ -273,6 +273,8 @@ public static class Loader
                 FillToKpa = Opt(t.Value, "fill_to_kpa"), DrainToKpa = Opt(t.Value, "drain_to_kpa"),
                 FillToFrac = Opt(t.Value, "fill_to_frac"), DrainToKg = Opt(t.Value, "drain_to_kg"),
                 DrainToFrac = Opt(t.Value, "drain_to_frac"), FillToKg = Opt(t.Value, "fill_to_kg"),
+                ReserveFloor = t.Value.TryGetProperty("reserve_floor", out var tf) && tf.ValueKind == JsonValueKind.Object
+                    ? bands.Select(b => tf.TryGetProperty(b, out var x) && x.ValueKind == JsonValueKind.Number ? x.GetDouble() : 0).ToArray() : null,
             };
         }
         var heat = r.GetProperty("heat");
