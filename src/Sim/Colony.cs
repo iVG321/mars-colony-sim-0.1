@@ -9,7 +9,12 @@ public sealed class LedgerException(string message) : Exception(message);
 
 /// <summary>What a forecast watches, read from the state after a tick.</summary>
 public readonly record struct Probe(double MinO2Kpa, double MaxCo2Kpa, double MinCleanWaterKg, double MinFoodKg, double MinBatteryFrac, int Dead,
-    double MinHomeK, double MaxHomeK, int Broken);
+    double MinHomeK, double MaxHomeK, int Broken)
+{
+    /// <summary>Spares in all the colony's stores (kg), and what the commonest repair takes (kg): under that, the next such repair waits.</summary>
+    public double SparesKg { get; init; }
+    public double RepairKg { get; init; }
+}
 
 /// <summary>
 /// Owns the colony's state as plain arrays (one owner per field) and runs the tick:

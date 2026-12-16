@@ -52,6 +52,8 @@ internal sealed class Model
     public readonly bool[] MIsKit;
     public readonly string[] MKey;                              // building id # resource: survives a relayout
     public int MatCount => MWork.Length;
+    /// <summary>What the commonest repair takes in spares (kg), 0 if nothing wears.</summary>
+    public readonly double CommonRepairKg;
     public readonly bool[] WDown;
     public int WorkCount => WBuilding.Length;
     public readonly int[] SiteWorkStart, SiteWorkList; // per site: its works in layout order
@@ -505,6 +507,7 @@ internal sealed class Model
         VBuilding = vB.ToArray(); VSite = vS.ToArray(); VUA = vUA.ToArray(); VCap = vCap.ToArray(); VHeaterW = vHeat.ToArray();
         VRadM2 = vRad.ToArray(); VEps = vEps.ToArray(); VApproach = vApp.ToArray(); VPumpW = vPump.ToArray();
         WpBuilding = wpB.ToArray(); WpName = wpName.ToArray(); WpKey = wpKey.ToArray(); WpLifeS = wpLife.ToArray(); WpSparesKg = wpSp.ToArray(); WpRepairS = wpRep.ToArray();
+        CommonRepairKg = WpSparesKg.Length > 0 ? WpSparesKg.GroupBy(x => x).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).First().Key : 0;
         BX = bX.ToArray(); BY = bY.ToArray(); BRot = bRot.ToArray(); BHalfX = bHx.ToArray(); BHalfY = bHy.ToArray();
         BIndoor = bIndoor.ToArray(); BSwitchable = bSwitch.ToArray(); BAirlock = bAirlock.ToArray();
         BState = bState.ToArray(); BWork = bWork.ToArray(); BTend = bTend.ToArray();

@@ -93,7 +93,7 @@ public sealed partial class Colony
         }
         double sparesKg = 0;
         for (int i = 0; i < m.StoreCount; i++) if (m.SRes[i] == m.ResSpares) sparesKg += _level[i];
-        double perRepair = m.WearCount > 0 ? m.WpSparesKg.GroupBy(x => x).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).First().Key : 0;
+        double perRepair = m.CommonRepairKg;
         var h = m.Spine.Heat;
         var volumes = new List<VolumeSnap>(m.VolumeCount);
         var volOf = new VolumeSnap?[m.BuildingCount];
@@ -208,7 +208,7 @@ public sealed partial class Colony
 
         return new ColonySnapshot
         {
-            Tick = _tick, TimeS = _time, Sol = _time / m.SolS, LocalHour = LocalHour,
+            Tick = _tick, TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour,
             Bands = m.Spine.Bands,
             Buildings = buildings, Cuts = cuts, Stores = stores, Air = air,
             Crew = new CrewSnap(alive, _dead, minO2, minW, minF, minS, alive > 0 ? sumS / alive : 0) { MinWarm = minWarm },
@@ -350,7 +350,10 @@ public sealed partial class Colony
         }
         int broken = 0;
         for (int k = 0; k < m.WearCount; k++) if (_wear[k] <= 0) broken++;
-        return new Probe(minO2, maxCo2, minWater, minFood, minBat == double.MaxValue ? 0 : minBat, _dead, minK, maxK, broken);
+        double spares = 0;
+        for (int i = 0; i < m.StoreCount; i++) if (m.SRes[i] == m.ResSpares) spares += _level[i];
+        return new Probe(minO2, maxCo2, minWater, minFood, minBat == double.MaxValue ? 0 : minBat, _dead, minK, maxK, broken)
+            { SparesKg = spares, RepairKg = m.CommonRepairKg };
     }
 
     /// <summary>Every broken part now: its name, its building's id, and whether its site's pad lacks the spares a repair takes.

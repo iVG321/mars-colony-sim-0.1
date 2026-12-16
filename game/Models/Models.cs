@@ -69,6 +69,7 @@ public static partial class Models
     {
         "habitat_h1" => Habitat(accent, 1),
         "command_hub" or "grow_module" or "wind_turbine" or "cargo_pad" => KitModel(model, w, d, h, accent, variant),
+        "digger" or "smelter" or "workshop" or "metal_shop" or "polymer_plant" or "slag_heap" or "press" => KitModel(model, w, d, Math.Max(h, 2.6f), accent, variant),   // Models.Industry.cs
         "airlock" => KitModel("suitport_shell", w, d, 3.3f, accent, null, 1),
         "solar_tile" => SolarModel(w, d),
         "battery_bank" => BatteryModel(w, d),

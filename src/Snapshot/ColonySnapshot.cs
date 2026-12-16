@@ -191,6 +191,7 @@ public sealed class ColonySnapshot
     /// <summary>The outside air now (K).</summary>
     public double OutsideK { get; init; }
     /// <summary>Spare parts on every pad (kg), and what one repair takes most often (kg), to count repairs left.</summary>
+    public double SolS { get; init; }   // a sol (s): for per-sol rates in the view
     public double SparesKg { get; init; }
     public double SparesPerRepairKg { get; init; }
     /// <summary>Open maintenance jobs: worn parts waiting for repair, dusty panels waiting for cleaning; and broken parts.</summary>
@@ -226,6 +227,18 @@ public sealed class ForecastSnapshot
     /// <summary>What the break leads to: the first harm clock at or after it (from now, sols) and what, or null within the horizon.</summary>
     public double? BreakThenSols { get; init; }
     public string? BreakThenWhat { get; init; }
+    /// <summary>Spares: when the stores fall under one repair's worth in the run ahead (null: not within the horizon), and the
+    /// stock at the start and the end of the run ahead (kg). The trend between them says whether the chain keeps up.</summary>
+    public double? SparesOutSols { get; init; }
+    public double SparesStartKg { get; init; }
+    public double SparesEndKg { get; init; }
+    public double SparesRepairKg { get; init; }
+    /// <summary>Sols until no spares at the run ahead's own rate: the clock if it falls inside the horizon, else the run's net change carried on
+    /// (an extrapolation, said as such); null when the stock holds or grows: never at this rate.</summary>
+    /// <summary>The run ahead ends with more spares than it started with: the chain makes more than the wear takes.</summary>
+    public bool SparesGrowing => SparesEndKg > SparesStartKg + 1e-6;
+    public double? SparesOutAtRateSols => SparesOutSols ?? (SparesEndKg < SparesStartKg - 1e-6 && HorizonSols > 0
+        ? HorizonSols + Math.Max(0, SparesEndKg - SparesRepairKg) / ((SparesStartKg - SparesEndKg) / HorizonSols) : null);
     /// <summary>The sol the forecast started from, to name clocks by sol ("CO2 harm sol 41").</summary>
     public double StartSol { get; init; }
     /// <summary>The lowest and highest home temperature ahead (K).</summary>

@@ -153,7 +153,8 @@ public static class Program
         if (have.Count > 0) Console.WriteLine("  industry: " + string.Join(", ", have));
         var f = host.Forecast(horizon);
         string Clock(double? v) => v is { } x ? x.ToString("0.0", Inv) + " sols" : $"> {horizon:0} sols";
-        Console.WriteLine($"  forecast: air {Clock(f.AirSols)}{(f.AirWhat != null ? $" ({f.AirWhat})" : "")}, water {Clock(f.WaterSols)}, food {Clock(f.FoodSols)}, battery empty {Clock(f.BatteryEmptySols)} (lowest {f.BatteryMinFrac * 100:0.0}%), deaths ahead {f.DeathsAhead}");
+        Console.WriteLine($"  forecast: air {Clock(f.AirSols)}{(f.AirWhat != null ? $" ({f.AirWhat})" : "")}, water {Clock(f.WaterSols)}, food {Clock(f.FoodSols)}, battery empty {Clock(f.BatteryEmptySols)} (lowest {f.BatteryMinFrac * 100:0.0}%), deaths ahead {f.DeathsAhead}, " +
+            $"no spares {(f.SparesOutAtRateSols is { } so ? (f.SparesOutSols != null ? $"in {so:0.0} sols" : $"in ~{so:0} sols at this rate") : f.SparesGrowing ? "never at this rate" : $"> {horizon:0} sols (none used)")} ({f.SparesStartKg:0} -> {f.SparesEndKg:0} kg)");
         Console.WriteLine(string.Format(Inv, "  forecast heat and wear: homes {0:0.0} to {1:0.0} C, harm {2}{3}, first break {4}{5}",
             f.MinHomeK - 273.15, f.MaxHomeK - 273.15, Clock(f.TempSols), f.TempWhat != null ? $" ({f.TempWhat})" : "", Clock(f.BreakSols),
             f.BreakPart != null ? $" ({f.BreakPart} at {f.BreakBuildingId}{(f.BreakNoSpares ? ", no spares" : "")}){Deck.BreakThen(f)}" : ""));

@@ -86,7 +86,8 @@ public static class Why
             if (distinct.Count == 1) return $"{b.Name} {distinct[0]}";
             return $"{b.Name}: {string.Join("; ", states.Select(x => $"{x.Part.Name} {x.State}"))}";
         }
-        return $"{b.Name} running: {string.Join(", ", running.Select(x => Makes(x.Part)))}; {string.Join("; ", states.Where(x => x.State != null).Select(x => $"{x.Part.Name} {x.State}"))}";
+        // some run, some wait: each recipe by name, the running ones first
+        return $"{b.Name}: {string.Join("; ", running.Select(x => $"{x.Part.Name} running, {Makes(x.Part)}").Concat(states.Where(x => x.State != null).Select(x => $"{x.Part.Name} {x.State}")))}";
     }
 
     /// <summary>What one recipe of a plant waits on, or null while it runs as hard as it wants.</summary>
