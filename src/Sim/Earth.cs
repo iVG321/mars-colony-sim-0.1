@@ -7,9 +7,10 @@ namespace MarsColony.Sim;
 /// <summary>
 /// Earth is the clock (data/earth.json). Mission Support (MS) is a store like any other, on the cargo pad: goals met pay into it,
 /// manifest lines take their price out. Launch windows send a split fleet; a ship lands its cargo on the pad (the mass ledger's
-/// door in) and its crew as permanent people at the lander, who walk to the base. A ship with crew lands only to room: built
-/// bunks and life support rated for everyone; else it parks in orbit on its own supplies. While a ship waits, Earth launches
-/// nothing. Earth books seats only on a verdict the host gives (a forecast on a copy with them here: SeatVerdictOrder).
+/// door in) on schedule, always, and its crew as permanent people at the lander, who walk to the base. The crew land only to room:
+/// free built bunks, then Earth's word (a forecast on a copy with them landed: LandVerdictOrder, the same check as the seats'
+/// SeatVerdictOrder); else they wait in orbit on the ship's supplies and land crowded when those run out. While a ship waits, Earth
+/// launches nothing.
 /// </summary>
 public sealed partial class Colony
 {
@@ -22,6 +23,12 @@ public sealed partial class Colony
     double[] _shLandS = Array.Empty<double>(), _shParkS = Array.Empty<double>(), _shDownS = Array.Empty<double>();
     double[] _shX = Array.Empty<double>(), _shY = Array.Empty<double>();
     string[] _shWhy = Array.Empty<string>();     // why a parked ship waits ("" when it does not)
+    bool[] _shCargoDown = Array.Empty<bool>();   // its cargo landed (on schedule, whatever its crew do)
+    bool[] _shVerOk = Array.Empty<bool>();       // Earth's last word on landing its crew, its words and when (-1: never asked)
+    string[] _shVerWhy = Array.Empty<string>();
+    double[] _shVerAt = Array.Empty<double>();
+    double[] _shCrowdS = Array.Empty<double>();  // when its crew landed crowded, supplies out (-1: they did not)
+    string[] _shCrowdNote = Array.Empty<string>();
     int[] _cgShip = Array.Empty<int>(), _cgCount = Array.Empty<int>(); // the cargo aboard: ship, catalogue item, count
     string[] _cgItem = Array.Empty<string>();
     string[] _manItem = Array.Empty<string>();   // the next window's manifest: catalogue item, count (paid for)
@@ -40,6 +47,7 @@ public sealed partial class Colony
     long _earthHour = -1;
 
     [NotSaved] EarthDef _e = null!;
+    [NotSaved] int _bunksFreeAtInputs;           // scratch: free bunks when this tick's orders were taken (the host asked Earth before it)
 
     void InitEarth()
     {
@@ -63,6 +71,8 @@ public sealed partial class Colony
         _shWindow = (int[])o._shWindow.Clone(); _shWave = (int[])o._shWave.Clone(); _shSeats = (int[])o._shSeats.Clone();
         _shState = (byte[])o._shState.Clone(); _shLandS = (double[])o._shLandS.Clone(); _shParkS = (double[])o._shParkS.Clone();
         _shDownS = (double[])o._shDownS.Clone(); _shX = (double[])o._shX.Clone(); _shY = (double[])o._shY.Clone(); _shWhy = (string[])o._shWhy.Clone();
+        _shCargoDown = (bool[])o._shCargoDown.Clone(); _shVerOk = (bool[])o._shVerOk.Clone(); _shVerWhy = (string[])o._shVerWhy.Clone();
+        _shVerAt = (double[])o._shVerAt.Clone(); _shCrowdS = (double[])o._shCrowdS.Clone(); _shCrowdNote = (string[])o._shCrowdNote.Clone();
         _cgShip = (int[])o._cgShip.Clone(); _cgCount = (int[])o._cgCount.Clone(); _cgItem = (string[])o._cgItem.Clone();
         _manItem = (string[])o._manItem.Clone(); _manCount = (int[])o._manCount.Clone();
         _window = o._window; _earthNote = o._earthNote;
@@ -99,6 +109,8 @@ public sealed partial class Colony
         _shLandS = Grow(_shLandS, 1, WindowStartS(window) + _e.LandsSol[wave] * M.SolS);
         _shParkS = Grow(_shParkS, 1, -1.0); _shDownS = Grow(_shDownS, 1, -1.0);
         _shX = Grow(_shX, 1, 0.0); _shY = Grow(_shY, 1, 0.0); _shWhy = Grow(_shWhy, 1, "");
+        _shCargoDown = Grow(_shCargoDown, 1, false); _shVerOk = Grow(_shVerOk, 1, false); _shVerWhy = Grow(_shVerWhy, 1, ""); _shVerAt = Grow(_shVerAt, 1, -1.0);
+        _shCrowdS = Grow(_shCrowdS, 1, -1.0); _shCrowdNote = Grow(_shCrowdNote, 1, "");
         return s;
     }
 
@@ -138,9 +150,48 @@ public sealed partial class Colony
 
     void TakeSeatVerdict(SeatVerdictOrder v) { _seatFor = v.Seats; _seatOk = v.Ok; _seatWhy = v.Why; _seatAtS = _time; }
 
-    /// <summary>For Earth's seat check on a copy: why the colony has no room for this many more now (built bunks, O2 and CO2 rated for
-    /// everyone), or null.</summary>
-    public string? SeatRoom(int seats) => NoRoom(0, seats);
+    /// <summary>For Earth's seat and landing checks: why the colony has no bunks for this many more now, or null. The rest (air, water,
+    /// food for everyone) is the forecast's to say, on a copy with them landed.</summary>
+    public string? SeatRoom(int seats) => NoBunks(0, seats);
+
+    /// <summary>A crew ship whose landing check is due before the next step: its time has come (or it waits in orbit), its bunks are
+    /// free, and Earth's last word on it is older than the recheck; -1 if none.</summary>
+    public int LandingVerdictDue
+    {
+        get
+        {
+            double t = _time + M.Dt;
+            for (int s = 0; s < _shState.Length; s++)
+                if (_shState[s] != ShipDown && _shSeats[s] > 0 && t >= _shLandS[s] && !VerdictFresh(s, t) && NoBunks(0, _shSeats[s]) == null) return s;
+            return -1;
+        }
+    }
+
+    public int ShipSeats(int s) => _shSeats[s];
+
+    bool VerdictFresh(int s, double t) => _shVerAt[s] >= 0 && t - _shVerAt[s] < _e.LandingRecheckS;
+
+    void TakeLandVerdict(LandVerdictOrder v)
+    {
+        if (v.Ship < 0 || v.Ship >= _shState.Length) return;
+        _shVerOk[v.Ship] = v.Ok; _shVerWhy[v.Ship] = v.Why; _shVerAt[v.Ship] = _time;
+    }
+
+    /// <summary>For the landing check on a copy only: this ship's crew (and its cargo, if still aboard) come down now.</summary>
+    public void LandShipForCheck(int s)
+    {
+        if (!_shCargoDown[s]) LandCargo(s, 0);
+        LandCrew(s, 0, _time, crowded: false);
+    }
+
+    /// <summary>For the forecast: the first crew ship that landed crowded at or after a time (its name, when, how crowded), or null.</summary>
+    public (string Ship, double AtS, string Note)? FirstCrowdedLanding(double fromS)
+    {
+        int best = -1;
+        for (int s = 0; s < _shCrowdS.Length; s++)
+            if (_shCrowdS[s] >= fromS && (best < 0 || _shCrowdS[s] < _shCrowdS[best])) best = s;
+        return best < 0 ? null : (_e.Ships[_shWave[best]].Label, _shCrowdS[best], _shCrowdNote[best]);
+    }
 
     /// <summary>For Earth's seat check on a copy only: the seats' crew step off a lander by the pad now, as a ship would land them.</summary>
     public void LandSeatsForCheck(int seats)
@@ -213,9 +264,16 @@ public sealed partial class Colony
         for (int s = 0; s < _shState.Length; s++)
         {
             if (_shState[s] == ShipDown || t < _shLandS[s]) continue;
-            if (_shState[s] == ShipParked && !newHour) continue;
             int site = 0;
-            string? why = _shSeats[s] > 0 ? NoRoom(site, _shSeats[s]) : null;
+            // the cargo never waits for seats: the crates come down on schedule
+            if (!_shCargoDown[s]) LandCargo(s, site);
+            if (_shSeats[s] == 0) { _shState[s] = ShipDown; _shDownS[s] = t; _shWhy[s] = ""; continue; }
+            if (_shState[s] == ShipParked && !newHour) continue;
+            // the crew: free built bunks, then Earth's word on a copy with them landed (a copy has no host: past the recheck, bunks alone)
+            string? why = NoBunks(site, _shSeats[s]);
+            if (why == null && VerdictFresh(s, t) && !_shVerOk[s]) why = _shVerWhy[s];
+            // bunks freed inside this tick (a death): the host had no chance to ask Earth yet; it asks before the next
+            else if (why == null && !VerdictFresh(s, t) && _bunksFreeAtInputs < _shSeats[s]) why = "waiting for Earth's word";
             bool suppliesOut = _shState[s] == ShipParked && t - _shParkS[s] >= _e.OrbitSuppliesS;
             if (why != null && !suppliesOut)
             {
@@ -223,7 +281,7 @@ public sealed partial class Colony
                 _shWhy[s] = why;
                 continue;
             }
-            Land(s, site, t);
+            LandCrew(s, site, t, crowded: why != null);
         }
         if (newHour) CheckGoals(t);
     }
@@ -267,40 +325,25 @@ public sealed partial class Colony
         _earthNote = $"Window {w} launched {flown} line{(flown == 1 ? "" : "s")}" + (heldSeats > 0 ? $"; {heldSeats} seat{(heldSeats == 1 ? "" : "s")} held: {(_seatFor == seats ? _seatWhy : "no verdict")}" : "") + ".";
     }
 
-    /// <summary>Why the site has no room for this many more crew, or null: free built bunks, and the O2 made and CO2 taken out by its
-    /// standing converters rated for everyone (an unbuilt kit counts for nothing).</summary>
-    string? NoRoom(int site, int more)
+    /// <summary>Why the site has too few free built bunks for this many more crew, or null (an unbuilt kit counts for nothing).</summary>
+    string? NoBunks(int site, int more)
     {
-        var m = M;
-        int free = Math.Max(0, (int)Math.Round(m.SiteBeds[site]) - _siteAlive[site]);
-        if (free < more) return $"{free} of {more} bunk{(more == 1 ? "" : "s")} free";
-        int crew = _siteAlive[site] + more;
-        int o2Net = m.SiteNet[site, m.ResO2], co2Net = m.SiteNet[site, m.ResCo2];
-        double o2 = 0, co2 = 0;
-        for (int c = 0; c < m.ConvCount; c++)
-        {
-            for (int k = m.COutStart[c]; k < m.COutStart[c] + m.COutCount[c]; k++) if (m.COutNet[k] == o2Net) o2 += m.COutRate[k];
-            for (int k = m.CInStart[c]; k < m.CInStart[c] + m.CInCount[c]; k++) if (m.CInNet[k] == co2Net) co2 += m.CInRate[k];
-        }
-        double day = m.Data.Law("earth_day");
-        double needO2 = crew * m.CrewO2, needCo2 = crew * (m.CrewO2 + m.CrewCo2FromFood);
-        if (o2 < needO2) return $"O2 made {o2 * day:0.0} kg/d, {crew} crew breathe {needO2 * day:0.0}";
-        if (co2 < needCo2) return $"CO2 scrubbed {co2 * day:0.0} kg/d, {crew} crew make {needCo2 * day:0.0}";
-        return null;
+        int free = Math.Max(0, (int)Math.Round(M.SiteBeds[site]) - _siteAlive[site]);
+        return free < more ? $"{free} of {more} bunk{(more == 1 ? "" : "s")} free" : null;
     }
 
-    void Land(int s, int site, double t)
+    /// <summary>A ship's cargo comes down on schedule: the lander stands on the zone off the pad, its crates go to the pad (its own
+    /// stores first, the site's after), mass in through the colony's door.</summary>
+    void LandCargo(int s, int site)
     {
         var m = M;
-        // where it stands: the landing zone off the site's pad, one spacing per ship down so far
         int pad = m.SitePad[site] >= 0 ? m.SitePad[site] : m.SiteHome[site];
         int down = 0;
-        foreach (byte st in _shState) if (st == ShipDown) down++;
+        for (int k = 0; k < _shCargoDown.Length; k++) if (_shCargoDown[k]) down++;
         double bx = pad >= 0 ? m.BX[pad] : 0, by = pad >= 0 ? m.BY[pad] : 0;
         _shX[s] = bx + _e.ZoneX + (down % 4) * _e.SpacingM;
         _shY[s] = by + _e.ZoneY - (down / 4) * _e.SpacingM;
-        _shState[s] = ShipDown; _shDownS[s] = t; _shWhy[s] = "";
-        // the cargo: crates on the pad (its own stores first, the site's after), mass in through the colony's door
+        _shCargoDown[s] = true;
         for (int k = 0; k < _cgShip.Length; k++)
         {
             if (_cgShip[k] != s) continue;
@@ -318,6 +361,17 @@ public sealed partial class Colony
             }
             if (kg > 0) PutInNet(m.SiteNet[site, r], kg);
         }
+    }
+
+    /// <summary>A ship's crew come down its lander's stair. Crowded: its supplies ran out with no room for them (the forecast shows it).</summary>
+    void LandCrew(int s, int site, double t, bool crowded)
+    {
+        if (crowded)
+        {
+            _shCrowdS[s] = t;
+            _shCrowdNote[s] = $"{_siteAlive[site] + _shSeats[s]} crew on {(int)Math.Round(M.SiteBeds[site])} bunks";
+        }
+        _shState[s] = ShipDown; _shDownS[s] = t; _shWhy[s] = "";
         if (_shSeats[s] > 0) AddColonists(_shSeats[s], site, _shX[s], _shY[s], t);
     }
 
@@ -425,10 +479,11 @@ public sealed partial class Colony
             bool empty = _shState[s] == ShipDown && _shDownS[s] < 0; // a ship that never flew (nothing aboard)
             if (empty) continue;
             var state = (ShipState)_shState[s];
-            if (state != ShipState.Down) { fleetKg += cargo.Sum(c => c.Kg); fleetSeats += _shSeats[s]; }
+            if (state != ShipState.Down) { if (!_shCargoDown[s]) fleetKg += cargo.Sum(c => c.Kg); fleetSeats += _shSeats[s]; }
             double left = state == ShipState.Parked ? Math.Max(0, (e.OrbitSuppliesS - (_time - _shParkS[s])) / m.SolS) : 0;
             ships.Add(new ShipSnap(s, e.Ships[_shWave[s]].Label, _shWindow[s], _shWave[s], state, _shLandS[s] / m.SolS,
-                _shParkS[s] >= 0 ? _shParkS[s] / m.SolS : -1, left, _shSeats[s], cargo, _shX[s], _shY[s], _shWhy[s]));
+                _shParkS[s] >= 0 ? _shParkS[s] / m.SolS : -1, left, _shSeats[s], cargo, _shX[s], _shY[s], _shWhy[s])
+            { CargoDown = _shCargoDown[s], CrowdedSol = _shCrowdS[s] >= 0 ? _shCrowdS[s] / m.SolS : -1, LandWord = _shVerAt[s] >= 0 ? _shVerWhy[s] : "" });
         }
         var manifest = new List<ManifestLineSnap>(_manItem.Length);
         double manKg = 0;

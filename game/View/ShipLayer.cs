@@ -28,7 +28,7 @@ public sealed partial class ShipLayer : Node3D
     {
         if (s.Earth is not { } e) return;
         _down.Clear();
-        foreach (var sh in e.Ships) if (sh.State == ShipState.Down) _down.Add(sh);
+        foreach (var sh in e.Ships) if (sh.State == ShipState.Down || sh.CargoDown) _down.Add(sh);   // the lander stands once its cargo is down
         if (_down.Count == _shown) return;
         _shown = _down.Count;
         foreach (var (mm, at) in _parts)
@@ -49,7 +49,7 @@ public sealed partial class ShipLayer : Node3D
     {
         if (s.Earth is not { } e) return null;
         foreach (var sh in e.Ships)
-            if (sh.State == ShipState.Down && (x - sh.X) * (x - sh.X) + (y - sh.Y) * (y - sh.Y) <= 5.5 * 5.5) return sh;
+            if ((sh.State == ShipState.Down || sh.CargoDown) && (x - sh.X) * (x - sh.X) + (y - sh.Y) * (y - sh.Y) <= 5.5 * 5.5) return sh;
         return null;
     }
 }

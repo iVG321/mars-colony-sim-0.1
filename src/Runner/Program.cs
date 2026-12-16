@@ -172,7 +172,9 @@ public static class Program
             foreach (var sh in e.Ships.Where(x => x.State != ShipState.Down || x.LandSol > s.Sol - 10))
                 Console.WriteLine(string.Format(Inv, "  ship: {0} (window {1}) {2}, {3} seats, {4}{5}", sh.Label, sh.Window,
                     sh.State switch { ShipState.Flying => $"lands sol {sh.LandSol:0}", ShipState.Parked => $"parked in orbit since sol {sh.ParkedSol:0.0}, supplies {sh.SuppliesLeftSols:0.0} sols: {sh.Why}", _ => $"down at {sh.X:0},{sh.Y:0}" },
-                    sh.Seats, string.Join(", ", sh.Cargo.Select(c => $"{c.Count} {c.Label}")), ""));
+                    sh.Seats, string.Join(", ", sh.Cargo.Select(c => $"{c.Count} {c.Label}")),
+                    (sh.CargoDown && sh.State != ShipState.Down ? " (cargo down)" : "") + (sh.CrowdedSol >= 0 ? string.Format(Inv, " (crew landed crowded sol {0:0.0})", sh.CrowdedSol) : "")
+                    + (sh.LandWord.Length > 0 ? $" | earth: {sh.LandWord}" : "")));
         }
         Console.WriteLine(string.Format(Inv, "  heat: outside {0:0.0} C | {1} | heat ledger error {2:0.0e0} J of {3:0.0} kWh in",
             s.OutsideK - 273.15, string.Join(" | ", s.Volumes.Take(6).Select(v => string.Format(Inv, "{0} {1:0.0} C (heaters {2:0.00}+{3:0.00} kW, radiator {4:0.00} kW)",
@@ -189,6 +191,8 @@ public static class Program
         Console.WriteLine($"  forecast: air {Clock(f.AirSols)}{(f.AirWhat != null ? $" ({f.AirWhat})" : "")}, water {Clock(f.WaterSols)}, food {Clock(f.FoodSols)}, battery empty {Clock(f.BatteryEmptySols)} (lowest {f.BatteryMinFrac * 100:0.0}%), deaths ahead {f.DeathsAhead}, " +
             $"no spares {(f.SparesOutAtRateSols is { } so ? (f.SparesOutSols != null ? $"in {so:0.0} sols" : $"in ~{so:0} sols at this rate") : f.SparesGrowing ? "never at this rate" : $"> {horizon:0} sols (none used)")} ({f.SparesStartKg:0} -> {f.SparesEndKg:0} kg)");
         if (f.SeatsFor > 0) Console.WriteLine($"  earth's word on {f.SeatsFor} seats: {f.SeatsWhy}");
+        if (f.CrowdedSols is { } cs) Console.WriteLine(string.Format(Inv, "  crowded landing ahead: {0} sol {1:0} ({2}){3}", f.CrowdedShip, Math.Floor(f.StartSol + cs), f.CrowdedNote,
+            f.CrowdedThenSols is { } ct ? string.Format(Inv, ", {0} sol {1:0}", f.CrowdedThenWhat, Math.Floor(f.StartSol + ct)) : ""));
         Console.WriteLine(string.Format(Inv, "  forecast heat and wear: homes {0:0.0} to {1:0.0} C, harm {2}{3}, first break {4}{5}",
             f.MinHomeK - 273.15, f.MaxHomeK - 273.15, Clock(f.TempSols), f.TempWhat != null ? $" ({f.TempWhat})" : "", Clock(f.BreakSols),
             f.BreakPart != null ? $" ({f.BreakPart} at {f.BreakBuildingId}{(f.BreakNoSpares ? ", no spares" : "")}){Deck.BreakThen(f)}" : ""));

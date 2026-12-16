@@ -276,8 +276,10 @@ public sealed partial class Colony
             if (o is PlaceOrder or CancelOrder or DeconstructOrder) BuildOrder(o, layout ??= Entries());
             if (o is ManifestOrder mo) ManifestLine(mo);
             if (o is SeatVerdictOrder sv) TakeSeatVerdict(sv);
+            if (o is LandVerdictOrder lv) TakeLandVerdict(lv);
         }
         if (layout != null) Relayout(layout);
+        _bunksFreeAtInputs = Math.Max(0, (int)Math.Round(m.SiteBeds[0]) - _siteAlive[0]);
     }
 
     /// <summary>The solver's question for this tick, from the state as it stands. Changes nothing but the question (and the generators' W).</summary>

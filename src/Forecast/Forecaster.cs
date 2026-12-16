@@ -14,11 +14,11 @@ public static class Forecaster
 
     /// <summary>Copies the colony now; the returned job runs the copy ahead and may run on any thread (the copy shares nothing that changes).
     /// With crew seats on the next window's manifest it runs a second copy with them landed now: Earth's word on booking them.</summary>
-    public static Func<ForecastSnapshot> Prepare(Colony colony, double horizonSols, double co2DangerKpa, double seatHorizonSols = 0)
+    public static Func<ForecastSnapshot> Prepare(Colony colony, double horizonSols, double co2DangerKpa, double seatHorizonSols = 0, double crewSolsCap = 0)
     {
         var copy = colony.Clone();
         int seats = seatHorizonSols > 0 ? colony.ManifestSeats : 0;
-        var seatJob = seats > 0 ? PrepareSeats(colony, seats, seatHorizonSols, co2DangerKpa) : null;
+        var seatJob = seats > 0 ? PrepareSeats(colony, seats, seatHorizonSols, co2DangerKpa, crewSolsCap) : null;
         return () =>
         {
             var f = RunCopy(copy, horizonSols, co2DangerKpa);
@@ -28,19 +28,31 @@ public static class Forecaster
         };
     }
 
-    /// <summary>Earth books crew seats only if the colony could house and feed them now: built bunks and O2 and CO2 rated for everyone,
-    /// then a copy with them landed now, run ahead with the same tick (ships on the way land in it too), with no clock running out and
-    /// no death. The why line names the first clock that would ("seat held: food runs out sol 210 with 8 crew").</summary>
-    public static Func<(bool Ok, string Why)> PrepareSeats(Colony colony, int seats, double horizonSols, double co2DangerKpa)
+    /// <summary>Earth books crew seats only if the colony could take them now: free built bunks, then a copy with them landed now, run
+    /// ahead with the same tick (ships on the way land in it too), with no clock running out and no death. The why line names the first
+    /// clock that would ("seat held: food runs out sol 210 with 8 crew"). The same check as a crew ship's landing (PrepareLanding).</summary>
+    public static Func<(bool Ok, string Why)> PrepareSeats(Colony colony, int seats, double horizonSols, double co2DangerKpa, double crewSolsCap = 0)
+        => PrepareRoom(colony, seats, c => c.LandSeatsForCheck(seats), horizonSols, co2DangerKpa, crewSolsCap, "seat held", "seats booked");
+
+    /// <summary>Whether a crew ship's crew can land now: the seats' check (free bunks, then a copy with them landed that runs out of
+    /// nothing), its why line the ship's while it waits in orbit ("waits: CO2 over the danger line sol 186 with 12 crew").</summary>
+    public static Func<(bool Ok, string Why)> PrepareLanding(Colony colony, int ship, double horizonSols, double co2DangerKpa, double crewSolsCap = 0)
+        => PrepareRoom(colony, colony.ShipSeats(ship), c => c.LandShipForCheck(ship), horizonSols, co2DangerKpa, crewSolsCap, "waits", "lands");
+
+    /// <summary>The one room check: bunks, then the copy. Its horizon shrinks so crew x sols stays under the cap (a big colony's check
+    /// stays cheap).</summary>
+    static Func<(bool Ok, string Why)> PrepareRoom(Colony colony, int more, Action<Colony> land, double horizonSols, double co2DangerKpa, double crewSolsCap,
+        string no, string yes)
     {
-        string? room = colony.SeatRoom(seats);
-        if (room != null) { string w = $"seat held: {room}"; return () => (false, w); }
+        string? room = colony.SeatRoom(more);
+        if (room != null) { string w = $"{no}: {room}"; return () => (false, w); }
         var copy = colony.Clone();
-        copy.LandSeatsForCheck(seats);
+        land(copy);
+        if (crewSolsCap > 0) horizonSols = Math.Min(horizonSols, crewSolsCap / Math.Max(1, copy.AliveCount));
         return () =>
         {
             var f = RunCopy(copy, horizonSols, co2DangerKpa);
-            int crew = copy.AliveCount + f.DeathsAhead;   // everyone the copy had to keep: the seats, and the ships on the way that landed in it
+            int crew = copy.AliveCount + f.DeathsAhead;   // everyone the copy had to keep: them, and the ships on the way that landed in it
             double at(double s) => Math.Floor(f.StartSol + s);
             var first = new (double? Sols, string What)[]
             {
@@ -48,8 +60,8 @@ public static class Forecaster
                 (f.DeathsAhead > 0 ? f.HorizonSols : null, "someone dies"),
             }.Where(c => c.Sols != null).OrderBy(c => c.Sols).FirstOrDefault();
             if (first.Sols is { } t)
-                return (false, $"seat held: {first.What} sol {at(t):0} with {crew} crew");
-            return (true, $"seats booked: {crew} crew housed and fed past sol {at(f.HorizonSols):0}");
+                return (false, $"{no}: {first.What} sol {at(t):0} with {crew} crew");
+            return (true, $"{yes}: {crew} crew housed and fed past sol {at(f.HorizonSols):0}");
         };
     }
 
@@ -98,13 +110,24 @@ public static class Forecaster
             // runs the whole horizon: the spares trend wants its end
         }
         // a break carried through: the first harm clock that falls at or after it (what the broken part leads to)
+        var harms = new[] { (air, airWhat), (water, "clean water runs dry"), (food, "food runs out"), (temp, tempWhat), (death, "first death") };
+        (double?, string?) After(double from)
+        {
+            double? th = null; string? tw = null;
+            foreach (var (at, what) in harms)
+                if (at is { } x && x >= from && (th == null || x < th)) { th = x; tw = what; }
+            return (th, tw);
+        }
         double? then = null; string? thenWhat = null;
-        if (brk is { } bAt)
-            foreach (var (at, what) in new[] { (air, airWhat), (water, "clean water runs dry"), (food, "food runs out"), (temp, tempWhat), (death, "first death") })
-                if (at is { } x && x >= bAt && (then == null || x < then)) { then = x; thenWhat = what; }
+        if (brk is { } bAt) (then, thenWhat) = After(bAt);
+        // a crew ship that lands crowded ahead (its supplies out, no room for its crew), and what it leads to
+        var crowd = copy.FirstCrowdedLanding(start);
+        double? crowdAt = crowd is { } cr ? (cr.AtS - start) / sol : null;
+        var (crowdThen, crowdThenWhat) = crowdAt is { } ca ? After(ca) : (null, null);
         return new ForecastSnapshot
         {
             StartSol = start / sol, BreakThenSols = then, BreakThenWhat = thenWhat,
+            CrowdedShip = crowd?.Ship, CrowdedSols = crowdAt, CrowdedNote = crowd?.Note, CrowdedThenSols = crowdThen, CrowdedThenWhat = crowdThenWhat,
             HorizonSols = horizonSols,
             AirSols = air, AirWhat = airWhat, WaterSols = water, FoodSols = food, BatteryEmptySols = battery,
             BatteryMinFrac = minBat, DeathsAhead = copy.Dead - dead0,

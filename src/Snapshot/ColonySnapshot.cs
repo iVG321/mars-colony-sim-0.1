@@ -189,7 +189,15 @@ public sealed record CargoLineSnap(string Item, string Label, int Count, double 
 /// <summary>A ship of a launch window: flying (lands at LandSol), parked in orbit (since ParkedSol, its crew on supplies for SuppliesLeftSols more,
 /// and why it waits), or down at (X, Y).</summary>
 public sealed record ShipSnap(int Index, string Label, int Window, int Wave, ShipState State, double LandSol, double ParkedSol, double SuppliesLeftSols,
-    int Seats, IReadOnlyList<CargoLineSnap> Cargo, double X, double Y, string Why);
+    int Seats, IReadOnlyList<CargoLineSnap> Cargo, double X, double Y, string Why)
+{
+    /// <summary>Its cargo is down (on schedule, even while its crew wait in orbit): the lander stands at X, Y.</summary>
+    public bool CargoDown { get; init; }
+    /// <summary>The sol its crew landed crowded (supplies out, no room), or -1.</summary>
+    public double CrowdedSol { get; init; } = -1;
+    /// <summary>Earth's last word on landing its crew ("lands: 8 crew housed and fed past sol 160"), "" if never asked.</summary>
+    public string LandWord { get; init; } = "";
+}
 public sealed record ManifestLineSnap(string Item, string Label, int Count, double Price, bool Seat, double Kg);
 public sealed record CatalogueSnap(string Item, string Label, double Price, bool Seat, double Kg);
 
@@ -267,6 +275,13 @@ public sealed class ColonySnapshot
 /// <summary>Clocks from running the same solver ahead on a copy. Null = not within the horizon.</summary>
 public sealed class ForecastSnapshot
 {
+    /// <summary>A crew ship that lands crowded ahead (its supplies out, no room): its name, in how many sols, how crowded ("12 crew on 8
+    /// bunks"), and the first harm clock at or after it.</summary>
+    public string? CrowdedShip { get; init; }
+    public double? CrowdedSols { get; init; }
+    public string? CrowdedNote { get; init; }
+    public double? CrowdedThenSols { get; init; }
+    public string? CrowdedThenWhat { get; init; }
     public required double HorizonSols { get; init; }
     public double? AirSols { get; init; }
     public string? AirWhat { get; init; }

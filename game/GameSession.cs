@@ -585,7 +585,7 @@ public partial class GameSession : Node3D
         if (_selected.StartsWith("ship:", StringComparison.Ordinal))
         {
             int i = int.Parse(_selected[5..], Inv);
-            if (s.Earth?.Ships.FirstOrDefault(x => x.Index == i) is not { State: ShipState.Down } sh) return;
+            if (s.Earth?.Ships.FirstOrDefault(x => x.Index == i) is not { } sh || !(sh.State == ShipState.Down || sh.CargoDown)) return;
             _marker.Visible = true;
             _marker.Transform = new Transform3D(Basis.FromScale(new Vector3(5.5f, 1, 5.5f)), new Vector3((float)sh.X, 0.05f, (float)-sh.Y));
             return;

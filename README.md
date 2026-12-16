@@ -59,10 +59,12 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
   split fleet: the founding one lands at sols 52, 120, 250 and 400 with crew, spares, food, water and kits; the next window launches about
   780 sols later. Before each launch, spend MS in the Earth tab (L): click a catalogue line to add it, right click to take it off (the MS
   comes back). Cargo lands as crates on the cargo pad; kits are hauled like the start crates. Seats are new colonists: they step down the
-  lander's stair and walk in. Earth books a seat only if the colony could take them now (built bunks free, O2 made and CO2 scrubbed for
-  everyone) and a copy of the colony with them landed runs 150 sols without running out of food, water or air; otherwise the line says why
-  ("seat held: food runs out sol 110 with 14 crew"). A ship that arrives with no room parks in orbit on its own supplies (60 sols, shown in
-  Needs you and on its card); while it waits Earth launches nothing. When the supplies run out it lands anyway, crowded. Crew quarters
+  lander's stair and walk in. Seats and landings take one check: free built bunks, then a copy of the colony with them landed that
+  runs ahead (150 sols for seats, 30 for a landing) without running out of food, water or air and with nobody dying; otherwise the line
+  says why ("seat held: food runs out sol 110 with 14 crew"). Cargo always lands on schedule. Crew with no room wait in orbit on the ship's
+  supplies (60 sols, shown in Needs you and on its card); while they wait Earth launches nothing. When the supplies run out they land
+  anyway, crowded: the forecast shows that ahead as a critical row ("First ship lands crowded sol 112, CO2 over the danger line sol 121").
+  Bad air is a slope: past the hypoxia line or the CO2 danger line the crew's O2 need drains, faster the further past. Crew quarters
   (4 bunks, with their own scrubber and O2 generator) are the room the colony builds for them.
 - F3 shows the measured costs (on by default with `--crew`): the sim thread's ms/tick, the view's fps and the console's refresh.
 

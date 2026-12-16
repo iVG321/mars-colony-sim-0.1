@@ -93,14 +93,15 @@ public static partial class Deck
     {
         string why = sh.State switch
         {
-            ShipState.Parked => string.Format(Inv, "Parked in orbit since sol {0:0}: {1}. Its crew live on ship supplies, {2:0.0} sols left; then it lands them crowded. Earth launches nothing while it waits",
-                sh.ParkedSol, sh.Why, sh.SuppliesLeftSols),
+            ShipState.Parked => string.Format(Inv, "Crew in orbit since sol {0:0}: {1}. They live on ship supplies, {2:0.0} sols left; then they land crowded. {3}Earth launches nothing while they wait",
+                sh.ParkedSol, sh.Why, sh.SuppliesLeftSols, sh.CargoDown ? "Its cargo is already on the pad. " : ""),
             ShipState.Flying => string.Format(Inv, "On its way: lands sol {0:0}, in {1:0} sols, if there is room for its crew (built bunks, O₂ and CO₂ for everyone)", sh.LandSol, Math.Max(0, sh.LandSol - s.Sol)),
-            _ => string.Format(Inv, "Down sol {0:0}: its cargo crated on the cargo pad, its crew walked to the base", sh.LandSol),
+            _ => sh.CrowdedSol >= 0 ? string.Format(Inv, "Down sol {0:0}: its crew landed crowded sol {1:0}, supplies out with no room for them", sh.LandSol, sh.CrowdedSol)
+                : string.Format(Inv, "Down sol {0:0}: its cargo crated on the cargo pad, its crew walked to the base", sh.LandSol),
         };
         var (status, tone) = sh.State switch
         {
-            ShipState.Parked => ("parked in orbit", sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning),
+            ShipState.Parked => (sh.CargoDown ? "crew in orbit" : "parked in orbit", sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning),
             ShipState.Flying => ("in flight", Tone.Calm),
             _ => ("landed", Tone.Good),
         };
@@ -126,7 +127,7 @@ public static partial class Deck
     static IEnumerable<DeckRow> ShipsBringing(ColonySnapshot s, string resource)
     {
         if (s.Earth is not { } e) yield break;
-        foreach (var sh in e.Ships.Where(x => x.State != ShipState.Down).OrderBy(x => x.LandSol))
+        foreach (var sh in e.Ships.Where(x => x.State != ShipState.Down && !x.CargoDown).OrderBy(x => x.LandSol))
         {
             double kg = sh.Cargo.Where(c => c.Resource == resource).Sum(c => c.Kg);
             if (kg <= 0) continue;
@@ -139,6 +140,14 @@ public static partial class Deck
     static IEnumerable<Need> EarthNeeds(ColonySnapshot s, ForecastSnapshot? f)
     {
         if (s.Earth is not { } e) yield break;
+        // a crowded landing ahead is never silent: when, how crowded, what it leads to, and the fix
+        if (f?.CrowdedSols is { } cs)
+        {
+            string then = f.CrowdedThenSols is { } ct ? string.Format(Inv, ", {0} sol {1:0}", f.CrowdedThenWhat, Math.Floor(f.StartSol + ct)) : "";
+            yield return new Need(string.Format(Inv, "{0} lands crowded sol {1:0}{2}", f.CrowdedShip, Math.Floor(f.StartSol + cs), then),
+                $"its supplies run out with no room: {f.CrowdedNote}. Build crew quarters (bunks, a CO2 scrubber rack, an O2 generator) before then",
+                Tone.Critical, "crew", e.Ships.FirstOrDefault(x => x.State == ShipState.Parked && x.Label == f.CrowdedShip) is { } p ? $"ship:{p.Index}" : null);
+        }
         foreach (var sh in e.Ships.Where(x => x.State == ShipState.Parked))
             yield return new Need(string.Format(Inv, "{0} parked in orbit, {1:0} sols of supplies", sh.Label, sh.SuppliesLeftSols),
                 $"{sh.Why}; {sh.Seats} crew wait, no launch next window", sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning, "crew", $"ship:{sh.Index}");
