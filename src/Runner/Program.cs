@@ -17,6 +17,7 @@ public static class Program
         string scenario = Path.Combine(dataDir, "scenarios", "start_4crew.json");
         double sols = 100; int crew = 0; int benchTicks = 0; int printEvery = 10; double horizon = 30; double reportHour = 3;
         double? checkSavesAt = null; bool saveBench = false;
+        var places = new List<Order>(); bool traceSites = false;
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -30,16 +31,24 @@ public static class Program
                 case "--hour": reportHour = double.Parse(args[++i], Inv); break;
                 case "--check-saves": checkSavesAt = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? double.Parse(args[++i], Inv) : 20; break;
                 case "--save-bench": saveBench = true; break;
+                case "--check-build": return BuildChecks.Run(dataDir, scenario);
+                case "--trace-sites": traceSites = true; break; // every sim hour while a site stands: kit, work, crew, the why
+                case "--place": // kind,x,y[,rot]: a site placed at the start, as the build menu would
+                {
+                    var a = args[++i].Split(',');
+                    places.Add(new PlaceOrder(a[0], double.Parse(a[1], Inv), double.Parse(a[2], Inv), a.Length > 3 ? double.Parse(a[3], Inv) : 0));
+                    break;
+                }
                 default: Console.Error.WriteLine($"unknown argument {args[i]}"); return 2;
             }
         }
-        if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols);
+        if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols, places);
         if (saveBench) return SaveChecks.Bench(dataDir, scenario, crew);
-        return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour);
+        return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites);
     }
 
     /// <summary>Tick budget: build the colony, warm up a sol, then time ticks.</summary>
-    static int Bench(string dataDir, string scenario, int crew, int ticks)
+    static int Bench(string dataDir, string scenario, int crew, int ticks, List<Order> places)
     {
         var sw = Stopwatch.StartNew();
         var host = ColonyHost.Load(dataDir, scenario, crew);
@@ -55,6 +64,14 @@ public static class Program
         }
         Array.Sort(times);
         double mean = times.Average();
+        if (places.Count > 0)
+        {
+            // a layout change compiles the model again and carries the state across: what that costs at this size
+            foreach (var o in places) host.Order(o);
+            long p0 = Stopwatch.GetTimestamp();
+            host.Step();
+            Console.WriteLine(string.Format(Inv, "relayout tick ({0} sites placed): {1:0.0} ms", places.Count, (Stopwatch.GetTimestamp() - p0) * 1000.0 / Stopwatch.Frequency));
+        }
         var snap = host.Snapshot();
         Console.WriteLine(string.Format(Inv, "{0} ticks ({1:0.##} sols) after a 1-sol warm-up: mean {2:0.000} ms/tick, median {3:0.000}, p99 {4:0.000}, max {5:0.000}",
             ticks, ticks * host.TickS / host.SolS, mean, times[ticks / 2], times[(int)(ticks * 0.99)], times[^1]));
@@ -63,9 +80,15 @@ public static class Program
         return 0;
     }
 
-    static int Run(string dataDir, string scenario, int crew, double sols, int printEvery, double horizon, double reportHour)
+    static int Run(string dataDir, string scenario, int crew, double sols, int printEvery, double horizon, double reportHour, List<Order> places, bool traceSites)
     {
         var host = ColonyHost.Load(dataDir, scenario, crew);
+        foreach (var o in places)
+        {
+            var c = host.CheckPlace(((PlaceOrder)o).Kind, ((PlaceOrder)o).X, ((PlaceOrder)o).Y, ((PlaceOrder)o).Rot);
+            Console.WriteLine($"place {o}: {(c.Ok ? "ok" : Why.Placement(c, host.Data))}");
+            host.Order(o);
+        }
         long total = (long)Math.Ceiling(sols * host.SolS / host.TickS);
         Console.WriteLine($"{host.Scenario.Name}: {host.CrewCount} colonists, {host.BuildingCount} buildings, {sols} sols, tick {host.TickS} s");
         int nextReportSol = 0;
@@ -76,6 +99,16 @@ public static class Program
         {
             host.Step(); // the scenario's script is a standing order in the plan
             var snapHour = host.Snapshot().LocalHour;
+            if (traceSites && Math.Floor(snapHour) != Math.Floor(lastHour))
+            {
+                var ts = host.Snapshot();
+                foreach (var b in ts.Buildings)
+                    if (b.Work is { } w)
+                        Console.WriteLine(string.Format(Inv, "  sol {0:0.00} {1:00}h {2}: kit {3:0}/{4:0} kg, work {5:0}%, seat {6}/{7}, haulers {8}, at pad {9}, tools {10:0}/{11:0} W | {12}",
+                            ts.Sol, Math.Floor(ts.LocalHour), b.Id, w.KitKg, w.KitNeedKg, w.Done * 100, w.Crew, w.Seats, w.Haulers, w.Waiting, w.ToolsGotW, w.ToolsAskedW, Why.Site(b, ts)));
+                string doing = string.Join(" ", ts.Colonists.Select(c => $"{c.Doing}{(c.CarryKg > 0 ? $"[{c.CarryKg:0}kg]" : "")}"));
+                if (ts.Buildings.Any(b => b.Work != null) || ts.Colonists.Any(c => c.Doing == Snapshot.CrewDoing.Tending)) Console.WriteLine($"    crew: {doing}");
+            }
             bool crossed = lastHour < reportHour && snapHour >= reportHour || lastHour > snapHour && snapHour >= reportHour;
             lastHour = snapHour;
             if (crossed && host.TimeS / host.SolS >= nextReportSol)
@@ -112,6 +145,10 @@ public static class Program
         string Clock(double? v) => v is { } x ? x.ToString("0.0", Inv) + " sols" : $"> {horizon:0} sols";
         Console.WriteLine($"  forecast: air {Clock(f.AirSols)}{(f.AirWhat != null ? $" ({f.AirWhat})" : "")}, water {Clock(f.WaterSols)}, food {Clock(f.FoodSols)}, battery empty {Clock(f.BatteryEmptySols)} (lowest {f.BatteryMinFrac * 100:0.0}%), deaths ahead {f.DeathsAhead}");
         int shown = 0;
+        foreach (var b in s.Buildings)
+            if (b.Work is { } w)
+                Console.WriteLine(string.Format(Inv, "  site: {0} ({1}) kit {2:0}/{3:0} kg, work {4:0}%, at seat {5}/{6}, haulers {7}, at pad {8}, tools {9:0}/{10:0} W | {11}",
+                    b.Name, b.Id, w.KitKg, w.KitNeedKg, w.Done * 100, w.Crew, w.Seats, w.Haulers, w.Waiting, w.ToolsGotW, w.ToolsAskedW, Why.Site(b, s)));
         foreach (var (b, line) in Why.Lines(s))
         {
             if (!whyAll && line.EndsWith(" running", StringComparison.Ordinal)) continue;

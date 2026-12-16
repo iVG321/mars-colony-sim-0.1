@@ -28,20 +28,37 @@ public static class Loader
         var spine = LoadSpine(Path.Combine(dataDir, "spine.json"));
         var crew = LoadCrew(Path.Combine(dataDir, "crew.json"));
         double day = laws["earth_day"], sol = laws["sol_length"];
-        var buildings = new Dictionary<string, BuildingDef>(StringComparer.Ordinal);
-        foreach (var file in Directory.GetFiles(Path.Combine(dataDir, "buildings"), "*.json").OrderBy(f => f, StringComparer.Ordinal))
+        // two passes: the kits are resources, one per kind with a kit in its header, so every header is read before any part
+        var docs = new List<JsonDocument>();
+        var raw = new List<(string Id, string Family, JsonElement E)>();
+        try
         {
-            string family = Path.GetFileNameWithoutExtension(file);
-            if (!spine.FamilyBand.ContainsKey(family)) throw new DataException($"{file}: family '{family}' has no band in spine.json family_band");
-            using var doc = JsonDocument.Parse(File.ReadAllText(file), Opts);
-            foreach (var b in doc.RootElement.EnumerateObject())
+            foreach (var file in Directory.GetFiles(Path.Combine(dataDir, "buildings"), "*.json").OrderBy(f => f, StringComparer.Ordinal))
             {
-                if (b.Name.StartsWith('_')) continue;
-                if (buildings.ContainsKey(b.Name)) throw new DataException($"building '{b.Name}' defined twice");
-                buildings[b.Name] = ParseBuilding(b.Name, family, b.Value, resources, day, sol);
+                string family = Path.GetFileNameWithoutExtension(file);
+                if (!spine.FamilyBand.ContainsKey(family)) throw new DataException($"{file}: family '{family}' has no band in spine.json family_band");
+                var doc = JsonDocument.Parse(File.ReadAllText(file), Opts);
+                docs.Add(doc);
+                foreach (var b in doc.RootElement.EnumerateObject())
+                {
+                    if (b.Name.StartsWith('_')) continue;
+                    if (raw.Any(r => r.Id == b.Name)) throw new DataException($"building '{b.Name}' defined twice");
+                    raw.Add((b.Name, family, b.Value));
+                }
             }
+            foreach (var (id, _, e) in raw)
+            {
+                var cost = ParseCost(id, e.GetProperty("header"));
+                if (cost.KitKg <= 0) continue;
+                string kit = "kit_" + id;
+                if (resources.ContainsKey(kit)) throw new DataException($"resource '{kit}' clashes with {id}'s kit");
+                resources[kit] = new ResourceDef { Id = kit, Name = Str(e.GetProperty("header"), "name") + " kit", Kind = ResourceKind.Mass, IsKit = true };
+            }
+            var buildings = new Dictionary<string, BuildingDef>(StringComparer.Ordinal);
+            foreach (var (id, family, e) in raw) buildings[id] = ParseBuilding(id, family, e, resources, day, sol);
+            return new GameData { Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings };
         }
-        return new GameData { Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings };
+        finally { foreach (var d in docs) d.Dispose(); }
     }
 
     public static ScenarioDef LoadScenario(string path)
@@ -53,11 +70,18 @@ public static class Loader
         {
             var bs = new List<PlacedBuilding>();
             foreach (var b in s.GetProperty("buildings").EnumerateArray())
+            {
+                var start = b.TryGetProperty("start", out var st) ? Numbers(st) : new Dictionary<string, double>();
+                // "kits": { "solar_tile": 2 }: whole kits of a kind, as start["kits:solar_tile"] = 2 (the model turns them into kg)
+                if (b.TryGetProperty("kits", out var kits))
+                    foreach (var k in kits.EnumerateObject())
+                        if (k.Value.ValueKind == JsonValueKind.Number) start["kits:" + k.Name] = k.Value.GetDouble();
                 bs.Add(new PlacedBuilding
                 {
-                    Kind = Str(b, "kind"), Id = Str(b, "id"), Start = b.TryGetProperty("start", out var st) ? Numbers(st) : new Dictionary<string, double>(),
+                    Kind = Str(b, "kind"), Id = Str(b, "id"), Start = start,
                     X = Num(b, "x", 0), Y = Num(b, "y", 0), Rot = Num(b, "rot", 0),
                 });
+            }
             sites.Add(new SiteDef { Id = Str(s, "id"), X = Num(s, "x", 0), Y = Num(s, "y", 0), Buildings = bs });
         }
         var links = new List<LinkDef>();
@@ -106,7 +130,8 @@ public static class Loader
             foreach (var f in p.EnumerateObject())
                 if (f.Value.ValueKind == JsonValueKind.Number) num[f.Name] = f.Value.GetDouble();
             string? resource = p.TryGetProperty("resource", out var rr) ? rr.GetString() : null;
-            if (resource != null && !res.ContainsKey(resource)) throw new DataException($"{id}: unknown resource '{resource}'");
+            // a store of "kits" holds every kind's kit (a cargo pad): the model gives it one store per kit
+            if (resource != null && !res.ContainsKey(resource) && !(resource == "kits" && type == PartType.Store)) throw new DataException($"{id}: unknown resource '{resource}'");
             parts.Add(new PartDef
             {
                 Type = type,
@@ -116,8 +141,8 @@ public static class Loader
                 Resource = resource,
                 Serves = p.TryGetProperty("serves", out var sv) ? sv.GetString() : null,
                 Num = num,
-                In = p.TryGetProperty("in", out var fi) ? Flows(id, fi, res, day, sol) : Array.Empty<Flow>(),
-                Out = p.TryGetProperty("out", out var fo) ? Flows(id, fo, res, day, sol) : Array.Empty<Flow>(),
+                In = p.TryGetProperty("in", out var fi) ? Flows(id, fi, res, day, sol, input: true) : Array.Empty<Flow>(),
+                Out = p.TryGetProperty("out", out var fo) ? Flows(id, fo, res, day, sol, input: false) : Array.Empty<Flow>(),
             });
         }
         SpecialDef? special = null;
@@ -126,6 +151,14 @@ public static class Loader
         double fw = 1, fd = 1;
         if (h.TryGetProperty("footprint", out var fp) && fp.ValueKind == JsonValueKind.Array && fp.GetArrayLength() == 2)
         { fw = fp[0].GetDouble(); fd = fp[1].GetDouble(); }
+        var docks = new List<char>();
+        if (h.TryGetProperty("docks", out var dk))
+            foreach (var f in dk.EnumerateArray())
+            {
+                string face = f.GetString() ?? "";
+                if (face.Length != 1 || "nesw".IndexOf(face[0]) < 0) throw new DataException($"{id}: dock '{face}' is not a face (n, e, s, w)");
+                docks.Add(face[0]);
+            }
         return new BuildingDef
         {
             Id = id, Family = family,
@@ -133,19 +166,47 @@ public static class Loader
             FootprintW = fw, FootprintD = fd,
             Model = h.TryGetProperty("model", out var md) ? md.GetString() ?? "" : "",
             Source = h.TryGetProperty("source", out var src) ? src.GetString() ?? "" : "",
+            Clearance = ParseClearance(id, h),
+            Docks = docks,
+            Cost = ParseCost(id, h),
+            Menu = h.TryGetProperty("menu", out var mn) ? mn.GetString() : null,
+            Unlock = h.TryGetProperty("unlock", out var ul) ? ul.GetString() ?? "" : "",
+            Blurb = h.TryGetProperty("blurb", out var bl) ? bl.GetString() ?? "" : "",
             Parts = parts, Special = special,
+            IsHome = parts.Any(p => p.Type == PartType.Place && p.Serves == "sleep"),
+            Pressurised = parts.Any(p => p.Type == PartType.AirVolume),
         };
     }
 
+    /// <summary>"clearance": 2 (against anything), or { "all": 2, "homes": 30, "same": 80 }.</summary>
+    static Clearance ParseClearance(string id, JsonElement h)
+    {
+        if (!h.TryGetProperty("clearance", out var c)) return new Clearance(0, 0, 0);
+        if (c.ValueKind == JsonValueKind.Number) return new Clearance(c.GetDouble(), 0, 0);
+        if (c.ValueKind != JsonValueKind.Object) throw new DataException($"{id}: clearance is a number or {{ all, homes, same }}");
+        return new Clearance(Num(c, "all", 0), Num(c, "homes", 0), Num(c, "same", 0));
+    }
+
+    static BuildCost ParseCost(string id, JsonElement h)
+    {
+        if (!h.TryGetProperty("build_cost", out var c)) return new BuildCost(0, 1, 0, 1, 0);
+        int crates = (int)Num(c, "crates", 1), crew = (int)Num(c, "crew", 1);
+        if (crates < 1 || crew < 1) throw new DataException($"{id}: build_cost needs at least one crate and one crew seat");
+        return new BuildCost(Num(c, "kit_kg", 0), crates, Num(c, "crew_hours", 0), crew, Num(c, "power_kw", 0));
+    }
+
     /// <summary>"co2_kg_d": 4.7 -> Flow(co2, 4.7 / 86400 kg/s). "power_kw": 1 -> Flow(power, 1000 W). "vent_brine_kg_h" -> a vent.</summary>
-    static IReadOnlyList<Flow> Flows(string id, JsonElement e, IReadOnlyDictionary<string, ResourceDef> res, double day, double sol)
+    static IReadOnlyList<Flow> Flows(string id, JsonElement e, IReadOnlyDictionary<string, ResourceDef> res, double day, double sol, bool input)
     {
         var list = new List<Flow>();
         foreach (var f in e.EnumerateObject())
         {
             double v = f.Value.GetDouble();
             (string name, double perSecond) = SplitUnit(id, f.Name, v, day, sol);
-            if (name.StartsWith("vent_", StringComparison.Ordinal)) list.Add(new Flow(null, name[5..], perSecond));
+            if (!input && name.StartsWith("vent_", StringComparison.Ordinal)) list.Add(new Flow(null, name[5..], perSecond));
+            else if (input && name.StartsWith("intake_", StringComparison.Ordinal)) list.Add(new Flow(null, name, perSecond));
+            else if (name.StartsWith("vent_", StringComparison.Ordinal) || name.StartsWith("intake_", StringComparison.Ordinal))
+                throw new DataException($"{id}: '{f.Name}': a vent is an output and an intake an input");
             else if (res.ContainsKey(name)) list.Add(new Flow(name, null, perSecond));
             else throw new DataException($"{id}: unknown resource '{name}' in '{f.Name}'");
         }
@@ -214,6 +275,7 @@ public static class Loader
         }
         return new Spine
         {
+            TeardownShare = r.TryGetProperty("construction", out var con) ? Num(con, "teardown_share", 0.5) : 0.5,
             Bands = bands,
             BumpBands = (int)r.GetProperty("bump").GetProperty("bands").GetDouble(),
             ReserveFloor = floors,

@@ -35,6 +35,20 @@ public sealed class ColonyHost
 
     public void Order(Order order) => _colony.Plan.Give(order);
 
+    /// <summary>Applies the orders given so far without stepping (paused: a placed site shows at once; the run is the same as taking them next tick).</summary>
+    public void ApplyOrders() => _colony.TakeOrdersNow();
+
+    /// <summary>Would a building of this kind fit here? The same clearance rule the sim applies to a PlaceOrder (data/ HEADER rings and ports).</summary>
+    public PlaceCheck CheckPlace(string kind, double x, double y, double rot) => CheckPlace(Data, Snapshot(), kind, x, y, rot);
+
+    /// <summary>The same check against a snapshot (the view's ghost: it holds a snapshot, not the colony).</summary>
+    public static PlaceCheck CheckPlace(GameData data, ColonySnapshot s, string kind, double x, double y, double rot)
+        => Placement.Check(data, kind, x, y, rot, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)));
+
+    /// <summary>A ghost near a port snaps onto it (an airlock onto the base): the centre and turn that dock it, or null if none is near.</summary>
+    public static (double X, double Y)? SnapToDock(GameData data, ColonySnapshot s, string kind, double x, double y, double rot, double withinM)
+        => Placement.SnapToDock(data, kind, x, y, rot, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)).ToList(), withinM);
+
     public void Step(int ticks = 1) { for (int i = 0; i < ticks; i++) _colony.Step(); }
 
     public ColonySnapshot Snapshot() => _colony.Snapshot();

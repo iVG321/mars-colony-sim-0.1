@@ -65,9 +65,10 @@ public sealed class Model
 public static partial class Models
 {
     /// <summary>The model for a building header's model name and footprint (metres), or a plain box for one with no art yet.</summary>
-    public static Model For(string model, float w, float d, float h, Color accent) => model switch
+    public static Model For(string model, float w, float d, float h, Color accent, string? variant = null) => model switch
     {
         "habitat_h1" => Habitat(accent, 1),
+        "command_hub" or "grow_module" or "wind_turbine" or "cargo_pad" => KitModel(model, w, d, h, accent, variant),
         "airlock" => KitModel("suitport_shell", w, d, 3.3f, accent, null, 1),
         "solar_tile" => SolarModel(w, d),
         "battery_bank" => BatteryModel(w, d),

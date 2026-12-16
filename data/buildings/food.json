@@ -14,5 +14,28 @@
       { "part": "converter", "name": "Grow lamps", "law": "fixed", "in": { "power_kw": 2.0 }, "out": {} },
       { "part": "wear", "life_sols": 3000 }
     ]
+  },
+
+  "grow_module": {
+    "header": {
+      "name": "Grow module",
+      "footprint": [8, 4],
+      "clearance": { "all": 2 },
+      "ports": ["power", "water"],
+      "build_cost": { "kit_kg": 2500, "crates": 5, "crew_hours": 12, "crew": 2, "power_kw": 0.5 },
+      "build_note": "Kit 2,500 kg and 12 crew-hours for two colonists (old devices.json grow_module mass, old scenario build_time: buildings.md S1); placeholders",
+      "menu": "food",
+      "blurb": "30 m2 of potatoes on racks under 2.2 kW of LEDs, on its own Mars air: food for about one colonist. Tended in suits.",
+      "unlock": "start",
+      "model": "grow_module",
+      "source": "Racks of potatoes on Mars air (the old tier 2 greenhouse's way: its own 10 kPa canopy of compressed Mars CO2, tended in suits), so the cabin air does not carry it. 30 m2 of canopy (two tiers in the 8 x 4 m module). Light: 400 umol/m2/s for 12 h a sol (NASA Biomass Production Chamber potato runs, Wheeler et al.), LEDs at 2.7 umol/J: 148 W/m2 for half the day, so 2.2 kW on average for 30 m2 (assumption). Yield: 18 g of edible dry mass per m2 a day, harvest index 0.7 (Wheeler et al. BPC potatoes; old devices.json harvest_index 0.7): 0.54 kg/d food, 0.23 kg/d inedible biomass to the waste store. Photosynthesis, per kg of biomass (as CH2O): 1.467 kg CO2 and 0.600 kg water in, 1.067 kg O2 out (stoichiometry). The CO2 comes from Mars air through its compressor (an intake), the O2 leaves with its canopy air (a vent). Transpired water is condensed back, so it nets out. All rates placeholders until the crop law exists"
+    },
+    "parts": [
+      { "part": "converter", "name": "Grow racks", "law": "fixed",
+        "in": { "power_kw": 2.2, "water_clean_kg_d": 0.4626, "intake_co2_kg_d": 1.1314 },
+        "out": { "food_kg_d": 0.54, "waste_kg_d": 0.2314, "vent_o2_kg_d": 0.8226 } },
+      { "part": "work_seat", "serves": "tend", "seats": 2 },
+      { "part": "wear", "life_sols": 3000 }
+    ]
   }
 }

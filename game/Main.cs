@@ -183,6 +183,24 @@ public partial class Main : Node3D
     {
         _pressAt = _frames + 20;
         if (step.StartsWith("wait:", StringComparison.Ordinal)) { _pressAt = _frames + int.Parse(step[5..], Inv); return; }
+        if (step.StartsWith("click:", StringComparison.Ordinal))   // click:X,Y a left click at that window spot, through the real input (the OS cursor stays put)
+        {
+            var xy = step[6..].Split(',');
+            var at = new Vector2(float.Parse(xy[0], Inv), float.Parse(xy[1], Inv));
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+            Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, ButtonMask = MouseButtonMask.Left, Pressed = true });
+            Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, Pressed = false });
+            GD.Print($"press: {step}");
+            return;
+        }
+        if (step.StartsWith("move:", StringComparison.Ordinal))   // move:X,Y the mouse to that spot (the ghost follows)
+        {
+            var xy = step[5..].Split(',');
+            var at = new Vector2(float.Parse(xy[0], Inv), float.Parse(xy[1], Inv));
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+            GD.Print($"press: {step}");
+            return;
+        }
         if (step == "esc")
         {
             Input.ParseInputEvent(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true });

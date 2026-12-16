@@ -246,6 +246,7 @@ public static class Deck
 
     public static DeckCard Building(ColonySnapshot s, BuildingSnap b)
     {
+        if (b.Work != null) return Site(s, b);
         var cuts = s.Cuts.Where(c => c.BuildingId == b.Id).ToList();
         string why = Why.Line(b, cuts);
         var (status, tone) = b.WornOut ? ("worn out", Tone.Critical) : b.Off ? ("switched off", Tone.Notice)
@@ -290,6 +291,35 @@ public static class Deck
         return new DeckCard(b.Name, sub, status, tone, why, b.Kind, cols);
     }
 
+    /// <summary>A site (or a building coming down): what it waits on, its kit, its work, who is on it.</summary>
+    public static DeckCard Site(ColonySnapshot s, BuildingSnap b)
+    {
+        var w = b.Work!;
+        string why = Why.Site(b, s);
+        bool waiting = why.StartsWith("waiting", StringComparison.Ordinal);
+        var (status, tone) = w.Down ? ("coming down", Tone.Notice) : waiting ? ("waiting", Tone.Notice) : ("being built", Tone.Good);
+        var kit = new List<DeckRow>();
+        if (!w.Down)
+        {
+            kit.Add(new DeckRow("Kit here", string.Format(Inv, "{0:0} / {1:0} kg", w.KitKg, w.KitNeedKg), w.KitKg < w.KitNeedKg ? Tone.Calm : Tone.Good,
+                "The site's store: its kit, carried crate by crate from the cargo pad. The work goes only as far as the kit here lets it"));
+            kit.Add(new DeckRow("On the pad", string.Format(Inv, "{0:0} kg", w.PadKitKg), w.PadKitKg <= 0 && w.KitKg < w.KitNeedKg ? Tone.Warning : Tone.Calm, "This kind's kit still on the cargo pad"));
+            kit.Add(new DeckRow("Per trip", string.Format(Inv, "{0:0} kg", w.CrateKg), Tone.Calm, "What one colonist carries per trip (data/crew.json carry_kg)"));
+        }
+        kit.Add(new DeckRow(w.Down ? "Taken down" : "Built", string.Format(Inv, "{0:0}%", Math.Floor(w.Done * 100)), Tone.Calm,
+            string.Format(Inv, "{0:0.0} of {1:0.0} crew-hours", w.DoneS / 3600, w.NeedS / 3600)));
+        var crew = new List<DeckRow>
+        {
+            new("At the site", $"{w.Crew} of {w.Seats}", Tone.Calm, "Crew working it now, of the seats it has (its header's build_cost.crew)"),
+            new("Carrying kit", $"{w.Haulers + w.Waiting}", Tone.Calm, "Crew on their way to the pad, waiting there for a crate, or carrying one here"),
+            new("Tools", w.ToolsAskedW > 0 ? string.Format(Inv, "{0:0.0} of {1:0.0} kW", w.ToolsGotW / 1000, w.ToolsAskedW / 1000) : "-",
+                w.ToolsGotW < w.ToolsAskedW * 0.999 ? Tone.Warning : Tone.Calm, $"Power for the crew's tools, in the {Why.Band(w.Band)} band"),
+            new("Band", Cap(Why.Band(w.Band)), Tone.Calm, "Building sits in this band: Band up puts its crates and tools ahead of the rest"),
+        };
+        string sub = $"{(w.Down ? "Coming down" : "Site")} · {b.Id}";
+        return new DeckCard(b.Name, sub, status, tone, why, b.Kind, new[] { new DeckColumn(w.Down ? "TEARDOWN" : "KIT AND WORK", kit), new DeckColumn("CREW", crew) });
+    }
+
     public static DeckCard Colonist(ColonySnapshot s, CrewMemberSnap c)
     {
         var card = Cards.Colonist(s, c);   // the why line and where they are come from the one card
@@ -304,7 +334,8 @@ public static class Deck
         var where = card.Lines.Where(l => !l.StartsWith("O2 ", StringComparison.Ordinal)).Select(l => new DeckRow(l, "")).ToList();
         string status = !c.Alive ? "dead" : c.Doing switch
         {
-            CrewDoing.Sleeping => "asleep", CrewDoing.Chore => "on a chore", CrewDoing.Walking => "walking", CrewDoing.WaitingLock => "in the airlock", _ => "indoors",
+            CrewDoing.Sleeping => "asleep", CrewDoing.Chore => "on a chore", CrewDoing.Walking => "walking", CrewDoing.WaitingLock => "in the airlock",
+            CrewDoing.Hauling => "hauling kit", CrewDoing.Building => "building", CrewDoing.Tending => "tending", _ => "indoors",
         };
         Tone tone = !c.Alive ? Tone.Critical : card.Why == "Fine" ? Tone.Good : Tone.Warning;
         return new DeckCard(c.Name, c.Outside ? "Colonist · outside, suited" : "Colonist", status, tone, card.Why, "crew",

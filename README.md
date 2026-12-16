@@ -28,7 +28,7 @@ colonists on copied sites, to check the tick budget.
 
 - **Esc** in a game (with nothing selected) is the pause menu: Resume, Save, Load, Settings, Quit to menu.
 - **Saves**: three slots and an autosave once a sol, in the game's user folder (`%APPDATA%\Godot\app_userdata\Mars Colony Sim 0.1\saves`).
-  A loaded game starts paused. A save from another save format, or made with other building data, is listed with the reason and cannot be loaded.
+  A loaded game starts paused. A save from another save format, or with another building or part layout (kinds, stores, parts), is listed with the reason and cannot be loaded. Changed numbers in `spine.json` or the building files do not stop a load: the save takes the data as it is now.
 - **Settings** (kept in `settings.cfg` beside the saves): display (window, maximized, fullscreen), window size, UI scale, auto-slow on warnings
   (a new warning or critical row in Needs you drops 6x and 10x to 1x; on by default), volume (a placeholder: no sounds yet).
 
@@ -40,14 +40,15 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
 - Camera: WASD pan, Q/E turn, wheel zoom, right-drag tilt, middle-drag pan, Tab next preset; click or drag the minimap to look there. Roofs come off when you zoom in close; R pins them on or off.
 - Click a building or a colonist: the console shows its why line, what it takes in and gives out, its band and parts. Levers: PgUp / PgDn band up / down (one band, Plan order), X switch off / on, M the full why card. Esc clears it.
 - Nothing selected: C Colony (power, air, stores, crew), N Needs you (most urgent first; a click goes to the building; each row lights its number in the strip), G Goals (an empty slot until goals exist).
-- Overlays: P power (what each building makes or draws), O air (each room's O2 and CO2). B Build is a disabled slot for now. F1 lists every key.
+- Overlays: P power (what each building makes or draws), O air (each room's O2 and CO2). F1 lists every key.
+- **Build**: B opens the Build tab (kinds by group, with how many kits are on the pad). Pick one: its ghost follows the mouse on a 0.5 m grid, green where it fits, red with the reason ("too close to T1 base, needs 60 m"); R turns it, a click places a site, Shift+click keeps placing, right-click or Esc stops. Docking kinds (the airlock) snap to a port within 3 m. Crew carry the crates from the cargo pad, then work the site; it rises as it is built. Select a site: its why line says what it waits on; Cancel site returns the kit. Select a finished building: Take down (Delete) puts its kit back on the pad. The base and pressurised rooms cannot be taken down.
 - F3 shows the measured costs (on by default with `--crew`): the sim thread's ms/tick, the view's fps and the console's refresh.
 
 Switches go after the .bat, or after `--` on a Godot command line. Any of `--play`, `--tight`, `--crew N`, `--skip-to SOL` or `--load SLOT`
 (autosave, slot1-3) skips the menu, and so does `--shot` alone. `--screen start|new|load|settings|pause|pause-save|pause-load|pause-settings`
 opens a menu screen (for shots), `--saves DIR` uses another save folder and settings file (test runs leave the real ones alone),
 `--ui-scale X`, `--press "New game;Normal start;wait:60;esc;Save;Slot 1"` clicks menu buttons by their first words (a click script). In a game: `--speed 0-4`,
-`--order bump:ID:+1,off:ID` (+1 = one band up, as Band up), `--select ID|crew:N`, `--cam base|wide|top|colony|block`, `--roofs on|off`, `--overlay power|air`, `--tab colony|needs|goals`, `--more`, `--perf on|off`, `--shot FILE` (saves a screenshot after `--frames N` frames, then quits).
+`--order bump:ID:+1,off:ID` (+1 = one band up, as Band up), `--select ID|crew:N`, `--cam base|wide|top|colony|block`, `--roofs on|off`, `--overlay power|air`, `--tab colony|needs|goals`, `--more`, `--perf on|off`, `--tab build`, `--place KIND,X,Y[,ROT];...` (sites placed at the start), `--ghost KIND,X,Y[,ROT]` (a pinned ghost), `--look X,Y[,DIST]`, `--thumb KIND` (the model alone, for card pictures in `game/art/thumbs`), `--shot FILE` (saves a screenshot after `--frames N` frames, then quits).
 
 ## Run headless
 
@@ -55,6 +56,8 @@ opens a menu screen (for shots), `--saves DIR` uses another save folder and sett
 dotnet run -c Release --project src/Runner -- --sols 100              # the 4-crew start: reports at 03:00 every 10 sols, forecast + why lines
 dotnet run -c Release --project src/Runner -- --crew 1000 --bench 3000  # tick budget: 1000 colonists, ms/tick
 dotnet run -c Release --project src/Runner -- --crew 1000 --sols 2 --every 1 --horizon 2
+dotnet run -c Release --project src/Runner -- --sols 3 --trace-sites --place grow_module,16,6 --place solar_tile,10,-9   # sites from the pad, hour by hour
+dotnet run -c Release --project src/Runner -- --check-build   # placement refusals, sites built, cancel and take-down give the kit back
 ```
 
 The run exits non-zero on a death; a broken ledger or a negative stock throws.

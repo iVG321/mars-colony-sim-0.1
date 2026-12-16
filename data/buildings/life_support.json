@@ -3,11 +3,13 @@
     "header": {
       "name": "T1 base",
       "footprint": [11, 5],
-      "clearance": 0,
+      "clearance": { "all": 2 },
+      "docks": ["w", "e"],
       "ports": ["power", "air", "water"],
-      "build_cost": { "crates": 10, "crew_hours": 40 },
+      "build_cost": { "kit_kg": 3000, "crates": 10, "crew_hours": 40, "crew": 4, "power_kw": 1.0 },
       "unlock": "start",
-      "model": "habitat_h1",
+      "model": "command_hub",
+      "model_note": "The colony base's own T1 model (old game asset pass 1, Models.Command.cs: the command hub, tier by footprint). T2 (10 x 8 m) and T3 (14 x 10 m) are the same routine at their footprints; old data scenario_p0 progression.upgrades",
       "source": "Volume and leak from old devices.json habitat_h1 (180 m3; ISS-derived 0.1% a sol). Scrubber rack = ISS CDRA (1000 W, 4.7 kg CO2 a day, NTRS 20150016500). Recycler = ISS WRS stage (743 W running, 3.4 kg/h, 93.5% back; Carter ICES 2009-01-2352, Space.com 2023). O2 generator = old oxygen_generator efficiency 0.7, sized at 6.8 kg/day (twice the 4-crew draw). Cabin systems = old habitat_systems 4 W/m3. Buffer valve 1 kg/h from old buffer_valve. Stores: old scenario stores (water tank 1000 kg placeholder, dirty tank about 10 sols plus bags, buffer gas 120 kg)"
     },
     "parts": [
@@ -38,9 +40,10 @@
     "header": {
       "name": "Simple airlock",
       "footprint": [4, 3],
-      "clearance": 0,
+      "clearance": { "all": 2 },
+      "docks": ["e"],
       "ports": ["power", "air"],
-      "build_cost": { "crates": 2, "crew_hours": 8 },
+      "build_cost": { "kit_kg": 1200, "crates": 4, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
       "unlock": "start",
       "model": "airlock",
       "source": "old devices.json airlock: 12 m3 room, sealed (leak 0), 100 W standing load; suitport cycle 5 min, 0.15 m3 vestibule pumped to 10 kPa, 1 kW pump (all placeholders)"

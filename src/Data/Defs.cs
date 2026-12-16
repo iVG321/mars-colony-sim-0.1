@@ -12,9 +12,12 @@ public sealed class ResourceDef
     public required ResourceKind Kind { get; init; }
     /// <summary>kg/mol, gases only.</summary>
     public double MolarMass { get; init; }
+    /// <summary>A building's kit (made by the loader, one per kind with a kit in its header).</summary>
+    public bool IsKit { get; init; }
 }
 
-/// <summary>A rate of one resource: per second in SI (W for energy, kg/s for mass). A vent output names its label in Vent and has Resource null.</summary>
+/// <summary>A rate of one resource: per second in SI (W for energy, kg/s for mass). A vent output names its label in Vent and has Resource null;
+/// an intake input (taken from the outside, Mars air) names its label in Vent too, on the input side.</summary>
 public readonly record struct Flow(string? Resource, string? Vent, double PerSecond);
 
 public sealed class PartDef
@@ -42,6 +45,17 @@ public sealed class SpecialDef
     public double Need(string key) => Num.TryGetValue(key, out var v) ? v : throw new DataException($"special {Kind} is missing '{key}'");
 }
 
+/// <summary>Header: the ring (m) no other footprint may enter. All: against anything; Homes: against a building people sleep in;
+/// Same: against another of the same kind (a rotor's wake). The gap two buildings need is the larger of their rings.</summary>
+public sealed record Clearance(double All, double Homes, double Same)
+{
+    public double Against(BuildingDef other, bool sameKind) => Math.Max(All, Math.Max(other.IsHome ? Homes : 0, sameKind ? Same : 0));
+}
+
+/// <summary>Header: what building it takes. KitKg: the kit's mass (it arrives in Crates crates, one carry each); CrewHours of work at the
+/// site by up to Crew colonists at once, each drawing PowerKw of tools while they work.</summary>
+public sealed record BuildCost(double KitKg, int Crates, double CrewHours, int Crew, double PowerKw);
+
 public sealed class BuildingDef
 {
     public required string Id { get; init; }
@@ -53,8 +67,24 @@ public sealed class BuildingDef
     public double FootprintW { get; init; } = 1;
     public double FootprintD { get; init; } = 1;
     public string Model { get; init; } = "";
+    public Clearance Clearance { get; init; } = new(0, 0, 0);
+    /// <summary>Header: dock ports, as faces of the footprint before turning (n, e, s, w): another building's dock may meet one here.</summary>
+    public IReadOnlyList<char> Docks { get; init; } = Array.Empty<char>();
+    public BuildCost Cost { get; init; } = new(0, 1, 0, 1, 0);
+    /// <summary>Header: the build menu group it sits in, or null when the player cannot build it.</summary>
+    public string? Menu { get; init; }
+    public string Unlock { get; init; } = "";
+    /// <summary>Header: the one line the build menu shows.</summary>
+    public string Blurb { get; init; } = "";
     public required IReadOnlyList<PartDef> Parts { get; init; }
     public SpecialDef? Special { get; init; }
+
+    /// <summary>People sleep in it (it has a place that serves sleep).</summary>
+    public bool IsHome { get; init; }
+    /// <summary>It holds cabin air: it has to dock to another pressurised building, or be the first.</summary>
+    public bool Pressurised { get; init; }
+    /// <summary>The resource its kit is, or null if it has no kit.</summary>
+    public string? KitResource => Cost.KitKg > 0 ? "kit_" + Id : null;
 }
 
 public sealed class StoreTarget
@@ -64,6 +94,8 @@ public sealed class StoreTarget
 
 public sealed class Spine
 {
+    /// <summary>Coming down takes this share of the crew hours that putting it up took.</summary>
+    public double TeardownShare { get; init; } = 0.5;
     public required string[] Bands { get; init; }
     public required int BumpBands { get; init; }
     /// <summary>Battery reserve floor per band index, as a share of capacity.</summary>

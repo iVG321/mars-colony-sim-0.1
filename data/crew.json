@@ -23,6 +23,9 @@
   "rethink_s":         { "value": 300, "unit": "s", "status": "lever", "note": "A colonist standing still looks again this often; staggered across the crew so they do not all think in one tick" },
   "inside_stay_h":     { "value": 3.0, "unit": "h", "status": "lever", "note": "Waking time indoors before a colonist considers a chore outside (0.5x to 1.5x of this)" },
   "chore_share":       { "value": 0.15, "unit": "1", "status": "lever", "note": "Chance that a waking colonist, done with an indoor stay, goes out to check one of the site's outdoor buildings" },
+  "tend_share":        { "value": 0.6, "unit": "1", "status": "lever", "note": "Of the chores outside, the share spent tending a building with a work seat (the grow module's racks) when the site has one" },
+  "carry_kg":          { "value": 100, "unit": "kg", "status": "placeholder", "note": "Kit one suited colonist moves from the pad per trip, on a hand cart (Mars weight of 100 kg is 38 kgf). A site's crate is its kit over its crate count, up to this" },
+  "crate_load_min":    { "value": 10, "unit": "min", "status": "placeholder", "note": "Time at the pad to unstrap a crate and load the cart" },
   "chore_h":           { "value": 0.75, "unit": "h", "status": "lever", "note": "Time spent at an outdoor building on a chore (0.5x to 1.5x of this)" },
   "seed":              { "value": 4, "unit": "1", "status": "lever", "note": "The colonists' own random stream (SplitMix64): same seed and orders, same walks" },
 

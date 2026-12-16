@@ -4,8 +4,10 @@ using MarsColony.Laws;
 namespace MarsColony.Sim;
 
 /// <summary>
-/// The colony's shape, compiled once from data: buildings, their parts as flat arrays, the nets and the demand
-/// template. Never changes during a run, so a forecast copy shares it. Mutable state lives in <see cref="Colony"/>.
+/// The colony's shape, compiled from data and the layout: buildings, their parts as flat arrays, the nets and the demand
+/// template. Immutable: when the layout changes (a building placed, finished, torn down), the colony compiles a new one and
+/// carries its state across by key (Colony.Relayout). A forecast copy shares it until its own layout changes. Mutable state lives in
+/// <see cref="Colony"/>.
 /// </summary>
 internal sealed class Model
 {
@@ -33,7 +35,26 @@ internal sealed class Model
     public readonly bool[] BIndoor;     // has an air volume: a pressurised room
     public readonly bool[] BSwitchable; // has something a switch turns off (a converter, a generator, a place or a special)
     public readonly int[] BAirlock;     // airlock index, -1 if not an airlock
+    public readonly byte[] BState;      // LayoutEntry.Standing, UnderWay (a site) or ComingDown
+    public readonly int[] BWork;        // its work (a site or a teardown), -1 if it stands
+    public readonly int[] BTend;        // its tend seat (a standing building with a work seat), -1 if none
     public int BuildingCount => BId.Length;
+
+    // works: sites and teardowns (ARCHITECTURE.md section 2: a site is a temporary store with a target plus a work seat)
+    public readonly int[] WBuilding, WSite, WKitRes, WKitNet, WSeats, WToolDemand, WPickupDemand;
+    public readonly double[] WKitCap, WCrateKg, WNeedS, WToolsW;
+    public readonly bool[] WDown;
+    public int WorkCount => WBuilding.Length;
+    public readonly int[] SiteWorkStart, SiteWorkList; // per site: its works in layout order
+
+    // tend seats: standing buildings with a work seat (the grow module's racks)
+    public readonly int[] TBuilding, TSeats;
+    public readonly int[] SiteTendStart, SiteTendList;
+
+    // keys that survive a relayout: a store or generator is its building's id and its place among that building's parts
+    public readonly string[] SKey, GKey;
+    public readonly bool[] ResIsKit;
+    public readonly SitePlan Sites;
 
     // nets
     public readonly int[] NetRes;
@@ -56,14 +77,15 @@ internal sealed class Model
     public readonly int[] CBuilding;
     public readonly string[] CName;
     public readonly double[] CMinLoad;
-    public readonly int[] CInStart, CInCount, CInRes, CInNet; public readonly double[] CInRate;
+    public readonly int[] CInStart, CInCount, CInRes, CInNet, CInVent; public readonly double[] CInRate; // an intake: CInRes -1, CInVent its label
     public readonly int[] COutStart, COutCount, COutNet, COutVent; public readonly double[] COutRate;
     public readonly string[] VentLabels;
     public int ConvCount => CBuilding.Length;
 
     // generators
-    public readonly int[] GBuilding, GNet, GLaw; // 0 solar, 1 fission
+    public readonly int[] GBuilding, GNet, GLaw; // 0 solar, 1 fission, 2 wind
     public readonly double[] GArea, GEff, GDustPerSol, GRatedW, GFadePerYear, GRampS, GLifeYears;
+    public readonly double[] GRadius, GHub, GCp, GCutIn, GRated, GCutOut;
 
     // places
     public readonly int[] PBuilding, PNet, PSite;
@@ -76,7 +98,7 @@ internal sealed class Model
 
     // demand template: converter inputs first (contiguous per converter), then places, crew, airlocks
     public readonly int DemandCount;
-    public readonly int[] DNet, DConv, DOwner, DBandBase, DKind, DIndex; // kind: 0 conv, 1 place, 2 crew, 3 airlock
+    public readonly int[] DNet, DConv, DOwner, DBandBase, DKind, DIndex; // kind: 0 conv, 1 place, 2 crew, 3 airlock, 4 work tools, 5 kit pickup
     public readonly string[] DPart;
     public readonly int[] CrewDemandO2, CrewDemandWater, CrewDemandFood; // per site, -1 if none
     public readonly int[] PlaceDemand, AirlockDemand;
@@ -84,44 +106,24 @@ internal sealed class Model
     // crew body (per second, per person)
     public readonly double CrewO2, CrewWater, CrewFood, CrewCo2FromFood, CrewMetabolicWater, CrewSolids;
 
-    public Model(GameData data, ScenarioDef scen, int crewTarget)
+    /// <param name="keepVents">The vent labels of the model this one replaces, kept first and in order: the ledger's columns outlive the converters.</param>
+    public Model(GameData data, SitePlan plan, IReadOnlyList<LayoutEntry> layout, IReadOnlyList<string>? keepVents = null)
     {
-        Data = data; Spine = data.Spine; Bands = Spine.Bands.Length;
+        Data = data; Spine = data.Spine; Bands = Spine.Bands.Length; Sites = plan;
         Dt = data.Law("tick"); SolS = data.Law("sol_length"); DayS = data.Law("earth_day"); YearS = data.Law("earth_year");
 
         ResId = data.Resources.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray();
         ResKind = ResId.Select(r => data.Resources[r].Kind).ToArray();
         ResMolar = ResId.Select(r => data.Resources[r].MolarMass).ToArray();
+        ResIsKit = ResId.Select(r => data.Resources[r].IsKit).ToArray();
         int R(string id) { int i = Array.IndexOf(ResId, id); return i >= 0 ? i : throw new DataException($"resource '{id}' missing from resources.json"); }
         ResPower = R("power"); ResO2 = R("o2"); ResCo2 = R("co2"); ResN2 = R("n2");
         ResWaterClean = R("water_clean"); ResWaterDirty = R("water_dirty"); ResFood = R("food"); ResWaste = R("waste");
 
-        // ---- expand the scenario for scale: copy the sites until crewTarget colonists have homes
-        var sites = new List<(string id, double x, double y, List<PlacedBuilding> b)>();
-        var links = new List<LinkDef>(scen.Links);
-        int copies = Math.Max(1, (int)Math.Ceiling(crewTarget / (double)(scen.CrewPerSite * scen.Sites.Count)));
-        for (int k = 0; k < copies; k++)
-        {
-            foreach (var s in scen.Sites)
-            {
-                string sid = k == 0 ? s.Id : $"{s.Id}@{k}";
-                var bl = s.Buildings.Select(b => new PlacedBuilding { Kind = b.Kind, Id = k == 0 ? b.Id : $"{b.Id}@{k}", Start = b.Start, X = b.X, Y = b.Y, Rot = b.Rot }).ToList();
-                if (copies > 1 && scen.Scale != null)
-                    for (int e = 0; e < scen.Scale.ExtraPerSite.Length; e++)
-                    {
-                        var at = e < scen.Scale.ExtraAt.Count ? scen.Scale.ExtraAt[e] : (0.0, 0.0);
-                        string extra = scen.Scale.ExtraPerSite[e];
-                        bl.Add(new PlacedBuilding { Kind = extra, Id = $"{extra}@{k}", Start = new Dictionary<string, double>(), X = at.Item1, Y = at.Item2 });
-                    }
-                double spacing = scen.Scale?.SpacingM ?? 50;
-                sites.Add((sid, s.X + spacing * (k % 25), s.Y + spacing * (k / 25), bl));
-                if (k > 0 && scen.Scale != null) links.Add(new LinkDef(scen.Scale.Link, scen.Sites[0].Id, sid));
-            }
-        }
-        int S = sites.Count;
-        SiteId = sites.Select(s => s.id).ToArray();
-        SiteX = sites.Select(s => s.x).ToArray();
-        SiteY = sites.Select(s => s.y).ToArray();
+        var links = plan.Links;
+        int S = plan.Id.Length;
+
+        SiteId = plan.Id; SiteX = plan.X; SiteY = plan.Y;
 
         // ---- join sites per resource through conduits (union-find)
         int nr = ResId.Length;
@@ -158,13 +160,19 @@ internal sealed class Model
         var bSite = new List<int>(); var bBand = new List<int>(); var bLife = new List<double>();
         var bX = new List<double>(); var bY = new List<double>(); var bRot = new List<double>(); var bHx = new List<double>(); var bHy = new List<double>();
         var bIndoor = new List<bool>(); var bSwitch = new List<bool>(); var bAirlock = new List<int>();
+        var bState = new List<byte>(); var bWork = new List<int>(); var bTend = new List<int>();
+        var wB = new List<int>(); var wS = new List<int>(); var wKr = new List<int>(); var wKn = new List<int>(); var wSeats = new List<int>();
+        var wCap = new List<double>(); var wCrate = new List<double>(); var wNeed = new List<double>(); var wTools = new List<double>(); var wDown = new List<bool>();
+        var tB = new List<int>(); var tSeats = new List<int>();
+        var sKey = new List<string>(); var gKey = new List<string>(); var cInVent = new List<int>();
+        var gRad = new List<double>(); var gHub = new List<double>(); var gCp = new List<double>(); var gCi = new List<double>(); var gRt = new List<double>(); var gCo = new List<double>();
         var sB = new List<int>(); var sR = new List<int>(); var sN = new List<int>(); var sCap = new List<double>();
         var sCh = new List<double>(); var sDis = new List<double>(); var sVol = new List<double>(); var sLeak = new List<double>(); var sAir = new List<bool>();
         var netEff = new double[N]; var netEffSet = new bool[N];
         var cB = new List<int>(); var cName = new List<string>(); var cMin = new List<double>();
         var cInS = new List<int>(); var cInC = new List<int>(); var inRes = new List<int>(); var inNet = new List<int>(); var inRate = new List<double>();
         var cOutS = new List<int>(); var cOutC = new List<int>(); var outNet = new List<int>(); var outVent = new List<int>(); var outRate = new List<double>();
-        var vents = new List<string>();
+        var vents = new List<string>(keepVents ?? Array.Empty<string>()); // the kept columns first, so every index points into VentLabels
         var gB = new List<int>(); var gN = new List<int>(); var gL = new List<int>();
         var gA = new List<double>(); var gE = new List<double>(); var gD = new List<double>(); var gW = new List<double>(); var gF = new List<double>(); var gRa = new List<double>(); var gLi = new List<double>();
         var pB = new List<int>(); var pN = new List<int>(); var pS = new List<int>(); var pSeats = new List<double>(); var pW = new List<double>(); var pBand = new List<int>();
@@ -175,20 +183,40 @@ internal sealed class Model
         double gasR = data.Law("gas_constant"), tempK = data.Law("cabin_temp");
         int Vent(string label) { int i = vents.IndexOf(label); if (i < 0) { i = vents.Count; vents.Add(label); } return i; }
 
-        for (int s = 0; s < S; s++)
+        int construction = Spine.BandIndex(Spine.BandOf.TryGetValue("construction", out var bc) ? bc : "industry");
+        foreach (var pb in layout)
         {
-            foreach (var pb in sites[s].b)
             {
+                int s = pb.Site;
                 var def = data.Buildings.TryGetValue(pb.Kind, out var dd) ? dd : throw new DataException($"unknown building kind '{pb.Kind}'");
                 int b = bId.Count;
                 int famBand = Spine.BandIndex(Spine.FamilyBand[def.Family]);
-                bId.Add(pb.Id); bKind.Add(def.Id); bName.Add(def.Name); bSite.Add(s); bBand.Add(famBand);
-                bool turned = ((int)Math.Round(pb.Rot / 90.0) & 1) == 1;
-                bX.Add(sites[s].x + pb.X); bY.Add(sites[s].y + pb.Y); bRot.Add(pb.Rot);
-                bHx.Add((turned ? def.FootprintD : def.FootprintW) / 2); bHy.Add((turned ? def.FootprintW : def.FootprintD) / 2);
-                bIndoor.Add(def.Parts.Any(p => p.Type == PartType.AirVolume));
-                bSwitch.Add(def.Special != null || def.Parts.Any(p => p.Type is PartType.Converter or PartType.Generator or PartType.Place));
-                bAirlock.Add(def.Special?.Kind == "airlock" ? aB.Count : -1);
+                bool standing = pb.State == LayoutEntry.Standing;
+                bId.Add(pb.Id); bKind.Add(def.Id); bName.Add(def.Name); bSite.Add(s); bBand.Add(standing ? famBand : construction);
+                bState.Add(pb.State);
+                bX.Add(pb.X); bY.Add(pb.Y); bRot.Add(pb.Rot);
+                var (hx, hy) = Placement.Half(def, pb.Rot);
+                bHx.Add(hx); bHy.Add(hy);
+                bIndoor.Add(standing && def.Pressurised);
+                bSwitch.Add(standing && (def.Special != null || def.Parts.Any(p => p.Type is PartType.Converter or PartType.Generator or PartType.Place)));
+                bAirlock.Add(standing && def.Special?.Kind == "airlock" ? aB.Count : -1);
+                bTend.Add(-1);
+                if (!standing)
+                {
+                    // a site or a teardown: no parts of its own yet (or any more), only the work: a kit store with a target and a seat
+                    bWork.Add(wB.Count);
+                    bLife.Add(0);
+                    wB.Add(b); wS.Add(s);
+                    bool down = pb.State == LayoutEntry.ComingDown;
+                    int kr = def.KitResource != null ? R(def.KitResource) : -1;
+                    wKr.Add(down ? -1 : kr); wKn.Add(down || kr < 0 ? -1 : SiteNet[s, kr]);
+                    wCap.Add(down ? 0 : def.Cost.KitKg); wCrate.Add(Math.Min(def.Cost.KitKg / Math.Max(1, def.Cost.Crates), data.Crew.Need("carry_kg")));
+                    wNeed.Add(Math.Max(Dt, def.Cost.CrewHours * 3600 * (down ? Spine.TeardownShare : 1)));
+                    wSeats.Add(def.Cost.Crew); wTools.Add(def.Cost.PowerKw * 1000); wDown.Add(down);
+                    continue;
+                }
+                bWork.Add(-1);
+                int storeOrdinal = 0, genOrdinal = 0;
                 double life = 0;
                 int PartBand(PartDef p) => p.Band != null ? Spine.BandIndex(p.Band) : famBand;
                 bool anyPart = false;
@@ -200,10 +228,32 @@ internal sealed class Model
                         case PartType.Wear:
                             life = part.Need("life_sols") * SolS;
                             break;
+                        case PartType.Store when part.Resource == "kits":
+                        {
+                            // a cargo pad: one store per kit, each up to capacity_kg; start "kits:<kind>" counts whole kits
+                            double cap = part.Need("capacity_kg");
+                            for (int r = 0; r < ResId.Length; r++)
+                            {
+                                if (!ResIsKit[r]) continue;
+                                int si = sN.Count;
+                                sKey.Add($"{pb.Id}#{storeOrdinal++}");
+                                sB.Add(b); sR.Add(r); sN.Add(SiteNet[s, r]); sCap.Add(cap); sCh.Add(double.PositiveInfinity); sDis.Add(double.PositiveInfinity);
+                                sVol.Add(0); sLeak.Add(0); sAir.Add(false);
+                                string kind = ResId[r][4..];
+                                if (pb.Start != null && pb.Start.TryGetValue("kits:" + kind, out var count))
+                                {
+                                    double kg = count * data.Buildings[kind].Cost.KitKg;
+                                    if (kg > cap) throw new DataException($"{pb.Id}: {count} {kind} kits ({kg} kg) are over its {cap} kg");
+                                    startLevels.Add((si, kg));
+                                }
+                            }
+                            break;
+                        }
                         case PartType.Store:
                         {
                             int r = R(part.Resource ?? throw new DataException($"{def.Id}: store needs a resource"));
                             int n = SiteNet[s, r];
+                            sKey.Add($"{pb.Id}#{storeOrdinal++}");
                             int si = sN.Count;
                             if (ResKind[r] == ResourceKind.Energy)
                             {
@@ -213,13 +263,13 @@ internal sealed class Model
                                 double eff = Math.Sqrt(rt);
                                 if (netEffSet[n] && Math.Abs(netEff[n] - eff) > 1e-12) throw new DataException($"{def.Id}: batteries on one net must share a round trip (M1)");
                                 netEff[n] = eff; netEffSet[n] = true;
-                                if (pb.Start.TryGetValue("power_frac", out var f)) startLevels.Add((si, f * cap));
+                                if (pb.Start != null && pb.Start.TryGetValue("power_frac", out var f)) startLevels.Add((si, f * cap));
                             }
                             else
                             {
                                 double cap = part.Need("capacity_kg");
                                 sCap.Add(cap); sCh.Add(double.PositiveInfinity); sDis.Add(double.PositiveInfinity);
-                                if (pb.Start.TryGetValue(ResId[r] + "_kg", out var kg))
+                                if (pb.Start != null && pb.Start.TryGetValue(ResId[r] + "_kg", out var kg))
                                 {
                                     if (kg > cap) throw new DataException($"{pb.Id}: start {ResId[r]} {kg} kg is over its {cap} kg");
                                     startLevels.Add((si, kg));
@@ -235,6 +285,7 @@ internal sealed class Model
                             foreach (int r in new[] { ResO2, ResN2, ResCo2 })
                             {
                                 int si = sN.Count;
+                                sKey.Add($"{pb.Id}#{storeOrdinal++}");
                                 sB.Add(b); sR.Add(r); sN.Add(SiteNet[s, r]); sCap.Add(double.PositiveInfinity);
                                 sCh.Add(double.PositiveInfinity); sDis.Add(double.PositiveInfinity); sVol.Add(vol); sLeak.Add(leak); sAir.Add(true);
                             }
@@ -260,8 +311,9 @@ internal sealed class Model
                             cInS.Add(inRes.Count);
                             foreach (var f in ins)
                             {
-                                int r = R(f.Resource ?? throw new DataException($"{def.Id}: an input cannot be a vent"));
-                                inRes.Add(r); inNet.Add(SiteNet[s, r]); inRate.Add(f.PerSecond);
+                                if (f.Resource == null) { inRes.Add(-1); inNet.Add(-1); cInVent.Add(Vent(f.Vent!)); inRate.Add(f.PerSecond); massIn += f.PerSecond; continue; } // an intake from outside
+                                int r = R(f.Resource);
+                                inRes.Add(r); inNet.Add(SiteNet[s, r]); inRate.Add(f.PerSecond); cInVent.Add(-1);
                                 if (ResKind[r] != ResourceKind.Energy) massIn += f.PerSecond;
                             }
                             cInC.Add(inRes.Count - cInS[c]);
@@ -281,7 +333,8 @@ internal sealed class Model
                         }
                         case PartType.Generator:
                         {
-                            gB.Add(b); gN.Add(SiteNet[s, ResPower]);
+                            gB.Add(b); gN.Add(SiteNet[s, ResPower]); gKey.Add($"{pb.Id}#{genOrdinal++}");
+                            gRad.Add(0); gHub.Add(0); gCp.Add(0); gCi.Add(0); gRt.Add(0); gCo.Add(0);
                             if (part.Law == "solar")
                             {
                                 gL.Add(0); gA.Add(part.Need("area_m2")); gE.Add(part.Need("cell_efficiency")); gD.Add(part.Get("dust_loss_per_sol", 0));
@@ -291,6 +344,13 @@ internal sealed class Model
                             {
                                 gL.Add(1); gA.Add(0); gE.Add(0); gD.Add(0);
                                 gW.Add(part.Need("rated_kw") * 1000); gF.Add(part.Get("fade_per_year", 0)); gRa.Add(part.Get("ramp_h", 0) * 3600); gLi.Add(part.Get("life_years", double.PositiveInfinity));
+                            }
+                            else if (part.Law == "wind")
+                            {
+                                gL.Add(2); gA.Add(0); gE.Add(0); gD.Add(0); gW.Add(0); gF.Add(0); gRa.Add(0); gLi.Add(double.PositiveInfinity);
+                                int g = gRad.Count - 1;
+                                gRad[g] = part.Need("rotor_radius_m"); gHub[g] = part.Need("hub_height_m"); gCp[g] = part.Need("power_coefficient");
+                                gCi[g] = part.Need("cut_in_m_s"); gRt[g] = part.Need("rated_m_s"); gCo[g] = part.Need("cut_out_m_s");
                             }
                             else throw new DataException($"{def.Id}: unknown generator law '{part.Law}'");
                             break;
@@ -302,6 +362,11 @@ internal sealed class Model
                             break;
                         case PartType.Conduit:
                             break; // conduits join nets above; a placed conduit building joins nothing new in M1
+                        case PartType.WorkSeat:
+                            if (part.Serves != "tend") throw new DataException($"{def.Id}: work seat serves '{part.Serves}': only tend is in M1 (a site's seat comes from its header)");
+                            bTend[b] = tB.Count;
+                            tB.Add(b); tSeats.Add((int)part.Need("seats"));
+                            break;
                         default:
                             throw new DataException($"{def.Id}: part {part.Type} is not in M1 yet");
                     }
@@ -320,12 +385,19 @@ internal sealed class Model
         BId = bId.ToArray(); BKind = bKind.ToArray(); BName = bName.ToArray(); BSite = bSite.ToArray(); BBand = bBand.ToArray(); BLifeS = bLife.ToArray();
         BX = bX.ToArray(); BY = bY.ToArray(); BRot = bRot.ToArray(); BHalfX = bHx.ToArray(); BHalfY = bHy.ToArray();
         BIndoor = bIndoor.ToArray(); BSwitchable = bSwitch.ToArray(); BAirlock = bAirlock.ToArray();
+        BState = bState.ToArray(); BWork = bWork.ToArray(); BTend = bTend.ToArray();
+        SKey = sKey.ToArray(); GKey = gKey.ToArray(); CInVent = cInVent.ToArray();
+        GRadius = gRad.ToArray(); GHub = gHub.ToArray(); GCp = gCp.ToArray(); GCutIn = gCi.ToArray(); GRated = gRt.ToArray(); GCutOut = gCo.ToArray();
+        WBuilding = wB.ToArray(); WSite = wS.ToArray(); WKitRes = wKr.ToArray(); WKitNet = wKn.ToArray(); WSeats = wSeats.ToArray();
+        WKitCap = wCap.ToArray(); WCrateKg = wCrate.ToArray(); WNeedS = wNeed.ToArray(); WToolsW = wTools.ToArray(); WDown = wDown.ToArray();
+        TBuilding = tB.ToArray(); TSeats = tSeats.ToArray();
         SBuilding = sB.ToArray(); SRes = sR.ToArray(); SNet = sN.ToArray(); SCap = sCap.ToArray(); SChargeW = sCh.ToArray();
         SDischargeW = sDis.ToArray(); SVolume = sVol.ToArray(); SLeakPerS = sLeak.ToArray(); SAir = sAir.ToArray();
         CBuilding = cB.ToArray(); CName = cName.ToArray(); CMinLoad = cMin.ToArray();
         CInStart = cInS.ToArray(); CInCount = cInC.ToArray(); CInRes = inRes.ToArray(); CInNet = inNet.ToArray(); CInRate = inRate.ToArray();
         COutStart = cOutS.ToArray(); COutCount = cOutC.ToArray(); COutNet = outNet.ToArray(); COutVent = outVent.ToArray(); COutRate = outRate.ToArray();
-        VentLabels = vents.Concat(new[] { "leak", "airlock", "spill" }).Distinct().ToArray();
+        foreach (var fixedLabel in new[] { "leak", "airlock", "spill" }) Vent(fixedLabel);
+        VentLabels = vents.ToArray();
         GBuilding = gB.ToArray(); GNet = gN.ToArray(); GLaw = gL.ToArray(); GArea = gA.ToArray(); GEff = gE.ToArray(); GDustPerSol = gD.ToArray();
         GRatedW = gW.ToArray(); GFadePerYear = gF.ToArray(); GRampS = gRa.ToArray(); GLifeYears = gLi.ToArray();
         PBuilding = pB.ToArray(); PNet = pN.ToArray(); PSite = pS.ToArray(); PSeats = pSeats.ToArray(); PPowerW = pW.ToArray(); PBand = pBand.ToArray();
@@ -382,6 +454,7 @@ internal sealed class Model
             for (int k = 0; k < CInCount[c]; k++)
             {
                 int i = CInStart[c] + k;
+                if (CInNet[i] < 0) continue; // an intake from outside: nobody else asks for Mars air
                 dNet.Add(CInNet[i]); dConv.Add(c); dOwner.Add(CBuilding[c]); dBand.Add(ConvBand[c]); dKind.Add(0); dIdx.Add(i); dPart.Add(CName[c]);
             }
         PlaceDemand = new int[PBuilding.Length];
@@ -413,6 +486,17 @@ internal sealed class Model
             AirlockDemand[a] = dNet.Count;
             dNet.Add(APowerNet[a]); dConv.Add(-1); dOwner.Add(ABuilding[a]); dBand.Add(la); dKind.Add(3); dIdx.Add(a); dPart.Add("Lock pump");
         }
+        WToolDemand = new int[WBuilding.Length]; WPickupDemand = new int[WBuilding.Length];
+        for (int w = 0; w < WBuilding.Length; w++)
+        {
+            int owner = WBuilding[w];
+            WToolDemand[w] = dNet.Count;
+            dNet.Add(SiteNet[WSite[w], ResPower]); dConv.Add(-1); dOwner.Add(owner); dBand.Add(construction); dKind.Add(4); dIdx.Add(w); dPart.Add("Tools");
+            WPickupDemand[w] = -1;
+            if (WKitNet[w] < 0) continue;
+            WPickupDemand[w] = dNet.Count;
+            dNet.Add(WKitNet[w]); dConv.Add(-1); dOwner.Add(owner); dBand.Add(construction); dKind.Add(5); dIdx.Add(w); dPart.Add("Kit");
+        }
         DemandCount = dNet.Count;
         DNet = dNet.ToArray(); DConv = dConv.ToArray(); DOwner = dOwner.ToArray(); DBandBase = dBand.ToArray(); DKind = dKind.ToArray(); DIndex = dIdx.ToArray(); DPart = dPart.ToArray();
 
@@ -423,22 +507,41 @@ internal sealed class Model
         for (int p = PBuilding.Length - 1; p >= 0; p--) SitePlaceDemand[PSite[p]] = PlaceDemand[p];
         SiteBeds = new double[S];
         for (int p = 0; p < PBuilding.Length; p++) SiteBeds[PSite[p]] += PSeats[p];
-        Copies = copies;
-        CrewCount = crewTarget > 0 ? crewTarget : scen.CrewPerSite * scen.Sites.Count;
+        Copies = plan.Copies;
+        CrewCount = plan.CrewCount;
 
         // where colonists can go: each site's airlock and its outdoor buildings (no air volume, not an airlock)
         SiteAirlock = Enumerable.Repeat(-1, S).ToArray();
         for (int a = ABuilding.Length - 1; a >= 0; a--) SiteAirlock[ASite[a]] = a;
         var outCount = new int[S + 1];
-        for (int b = 0; b < BId.Length; b++) if (!BIndoor[b] && BAirlock[b] < 0) outCount[BSite[b] + 1]++;
+        bool Chore(int b) => !BIndoor[b] && BAirlock[b] < 0 && BState[b] == LayoutEntry.Standing;
+        for (int b = 0; b < BId.Length; b++) if (Chore(b)) outCount[BSite[b] + 1]++;
         for (int s = 0; s < S; s++) outCount[s + 1] += outCount[s];
         SiteOutStart = (int[])outCount.Clone();
         SiteOutList = new int[outCount[S]];
         var oc = (int[])outCount.Clone();
-        for (int b = 0; b < BId.Length; b++) if (!BIndoor[b] && BAirlock[b] < 0) SiteOutList[oc[BSite[b]]++] = b;
+        for (int b = 0; b < BId.Length; b++) if (Chore(b)) SiteOutList[oc[BSite[b]]++] = b;
+        (SiteWorkStart, SiteWorkList) = PerSite(S, WBuilding.Length, w => WSite[w]);
+        SitePad = Enumerable.Repeat(-1, S).ToArray();
+        for (int i = 0; i < SRes.Length; i++)
+            if (ResIsKit[SRes[i]] && SitePad[BSite[SBuilding[i]]] < 0) SitePad[BSite[SBuilding[i]]] = SBuilding[i];
+        (SiteTendStart, SiteTendList) = PerSite(S, TBuilding.Length, t => BSite[TBuilding[t]]);
+    }
+
+    /// <summary>Items grouped by site, in their own order: (start per site, list).</summary>
+    static (int[] Start, int[] List) PerSite(int sites, int count, Func<int, int> siteOf)
+    {
+        var start = new int[sites + 1];
+        for (int i = 0; i < count; i++) start[siteOf(i) + 1]++;
+        for (int s = 0; s < sites; s++) start[s + 1] += start[s];
+        var list = new int[count];
+        var cur = (int[])start.Clone();
+        for (int i = 0; i < count; i++) list[cur[siteOf(i)]++] = i;
+        return (start, list);
     }
 
     public readonly int[] SiteAirlock;               // per site: its first airlock, -1 if none
+    public readonly int[] SitePad;                   // per site: the building that holds its kits (a cargo pad), -1 if none
     public readonly int[] SiteOutStart, SiteOutList; // per site: the outdoor buildings a chore can go to
 
     public readonly List<int> ConvBand = new();

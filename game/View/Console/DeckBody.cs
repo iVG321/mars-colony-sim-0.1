@@ -17,19 +17,20 @@ public sealed partial class DeckBody : Control
     readonly List<Button> _tabs = new();
     readonly Label _tabHint = Caps("");
     readonly NeedsList _needs = new();
+    readonly BuildGrid _build = new();
     readonly DeckColumns _columns = new();
     readonly SelectionHead _head = new();
     readonly Label _why = new() { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Stop };
     string _tab = "colony";
     bool _nothing = true;
-    static readonly string[] TabIds = { "colony", "needs", "goals" };
+    static readonly string[] TabIds = { "colony", "needs", "goals", "build" };
 
     public string Tab => _tab;
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Pass;
-        foreach (var (id, label) in new[] { ("colony", "Colony"), ("needs", "Needs you"), ("goals", "Goals") })
+        foreach (var (id, label) in new[] { ("colony", "Colony"), ("needs", "Needs you"), ("goals", "Goals"), ("build", "Build") })
         {
             var b = new Button { Text = label, ToggleMode = true, FocusMode = FocusModeEnum.None };
             string tab = id;
@@ -41,6 +42,8 @@ public sealed partial class DeckBody : Control
         AddChild(_tabHint);
         AddChild(_needs);
         _needs.NeedPressed += id => NeedPressed?.Invoke(id);
+        AddChild(_build);
+        _build.KindPressed += kind => KeyPressed?.Invoke("place:" + kind);
         AddChild(_columns);
         AddChild(_head);
         _head.KeyPressed += id => KeyPressed?.Invoke(id);
@@ -83,7 +86,10 @@ public sealed partial class DeckBody : Control
         _needs.Position = new Vector2(0, top);
         _needs.Size = new Vector2(w, h - top);
         _needs.Small = Small;
-        _columns.Visible = !_needs.Visible;
+        _build.Visible = _nothing && _tab == "build";
+        _build.Position = new Vector2(0, top);
+        _build.Size = new Vector2(w, h - top);
+        _columns.Visible = !_needs.Visible && !_build.Visible;
         float cx = _nothing ? 0 : headW + 16;
         float whyH = _nothing ? 0 : Small ? 19 : 21;
         _why.Visible = !_nothing;
@@ -102,7 +108,7 @@ public sealed partial class DeckBody : Control
         Arrange();
     }
 
-    public void ShowNothing(IReadOnlyList<Need> needs, IReadOnlyList<DeckColumn> colony, IReadOnlyList<DeckColumn> goals)
+    public void ShowNothing(IReadOnlyList<Need> needs, IReadOnlyList<DeckColumn> colony, IReadOnlyList<DeckColumn> goals, IReadOnlyList<BuildChip> build, string? buildHint)
     {
         if (!_nothing) { _nothing = true; Arrange(); }
         for (int i = 0; i < _tabs.Count; i++)
@@ -115,9 +121,11 @@ public sealed partial class DeckBody : Control
         {
             "needs" => "MOST URGENT FIRST · EACH ROW LIGHTS ITS NUMBER UP TOP · CLICK GOES TO THE BUILDING",
             "goals" => "EARTH'S GOALS · NOT IN THIS MILESTONE YET",
+            "build" => buildHint ?? "PICK ONE · ITS KIT COMES FROM THE CARGO PAD · THE CREW CARRY IT AND BUILD IT",
             _ => "THE COLONY AT A GLANCE · HOVER THE TOP STRIP FOR MORE",
         };
         if (_tab == "needs") _needs.Show(needs);
+        else if (_tab == "build") _build.Show(build);
         else _columns.Show(_tab == "goals" ? goals : colony);
     }
 
@@ -128,6 +136,105 @@ public sealed partial class DeckBody : Control
         if (_why.Text != card.Why) { _why.Text = card.Why; _why.TooltipText = card.Why; }
         _why.AddThemeColorOverride("font_color", card.StatusTone >= Tone.Notice ? MetalPaint.ToneInk(card.StatusTone, MetalPaint.Ink) : MetalPaint.Ink);
         _columns.Show(card.Columns);
+    }
+}
+
+/// <summary>One kind in the build menu: its picture, name, its group (the header's menu), the kits on the pad as a badge, a hover, lit while placing.</summary>
+public sealed record BuildChip(string Kind, string Name, string Group, string? Thumb, string Badge, Tone BadgeTone, string Tip, bool Lit);
+
+/// <summary>
+/// The Build tab (the old game's build menu, in the console): the kinds grouped by their header's menu, each a chip with its picture, its name
+/// and how many kits wait on the pad. A click starts placing it. A fixed pool of buttons, drawn by hand.
+/// </summary>
+public sealed partial class BuildGrid : Control
+{
+    public event Action<string>? KindPressed;
+    const int Pool = 16;
+    readonly List<Button> _chips = new();
+    IReadOnlyList<BuildChip> _shown = Array.Empty<BuildChip>();
+    readonly Dictionary<string, Texture2D?> _thumbs = new(StringComparer.Ordinal);
+    readonly List<(string Title, float X, Color Swatch)> _groups = new();
+
+    static Color Swatch(string group) => group switch
+    {
+        "power" => new Color(0.95f, 0.74f, 0.32f), "food" => new Color(0.56f, 0.82f, 0.45f), "air" => new Color(0.36f, 0.78f, 0.74f),
+        "habitat" => new Color(0.66f, 0.70f, 0.82f), "industry" => new Color(0.86f, 0.54f, 0.38f), _ => new Color(0.72f, 0.62f, 0.86f),
+    };
+
+    public override void _Ready()
+    {
+        MouseFilter = MouseFilterEnum.Pass;
+        for (int i = 0; i < Pool; i++)
+        {
+            int idx = i;
+            var b = new Button { Flat = true, FocusMode = FocusModeEnum.None, ClipText = true, MouseDefaultCursorShape = CursorShape.PointingHand };
+            foreach (var st in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" }) b.AddThemeStyleboxOverride(st, new StyleBoxEmpty());
+            b.Pressed += () => { if (idx < _shown.Count) KindPressed?.Invoke(_shown[idx].Kind); };
+            b.Draw += () => DrawChip(b, idx);
+            _chips.Add(b);
+            AddChild(b);
+        }
+        Resized += () => Show(_shown);
+    }
+
+    public void Show(IReadOnlyList<BuildChip> chips)
+    {
+        _shown = chips;
+        _groups.Clear();
+        float chipW = Mathf.Clamp((Size.X - 40) / 5f, 150, 196), chipH = Mathf.Min(46, (Size.Y - 18) / 2 - 3), titleH = 14, x = 0;
+        int i = 0;
+        foreach (var group in chips.Select(c => c.Group).Distinct())
+        {
+            var members = chips.Where(c => c.Group == group).ToList();
+            int rows = Math.Max(1, (int)((Size.Y - titleH) / (chipH + 4))), cols = (members.Count + rows - 1) / rows;
+            _groups.Add((group.ToUpperInvariant(), x, Swatch(group)));
+            for (int k = 0; k < members.Count && i < Pool; k++, i++)
+            {
+                var b = _chips[i];
+                int col = k / rows, row = k % rows;
+                b.Visible = true;
+                b.Position = new Vector2(x + col * (chipW + 4), titleH + row * (chipH + 4));
+                b.Size = new Vector2(chipW, chipH);
+                b.TooltipText = members[k].Tip;
+                b.QueueRedraw();
+            }
+            x += cols * (chipW + 4) + 14;
+        }
+        // the pool follows the chips' order: rebuild the order to match the buttons
+        _shown = chips.GroupBy(c => c.Group).SelectMany(g => g).ToList();
+        for (; i < Pool; i++) _chips[i].Visible = false;
+        QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        foreach (var (title, x, swatch) in _groups)
+        {
+            DrawRect(new Rect2(x, 2, 8, 8), swatch);
+            MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x + 13, 10), title, 9, MetalPaint.InkFaint);
+        }
+    }
+
+    void DrawChip(Button b, int i)
+    {
+        if (i >= _shown.Count) return;
+        var c = _shown[i];
+        var r = new Rect2(Vector2.Zero, b.Size);
+        var face = c.Lit ? new Color(0.10f, 0.24f, 0.26f) : b.IsHovered() ? new Color(0.20f, 0.22f, 0.24f) : new Color(0.13f, 0.145f, 0.16f);
+        b.DrawRect(r, face);
+        b.DrawRect(r, c.Lit ? MetalPaint.Teal : Swatch(c.Group) with { A = 0.55f }, false, 1f);
+        b.DrawRect(new Rect2(0, 0, 3, r.Size.Y), Swatch(c.Group));
+        float pic = r.Size.Y - 6;
+        if (c.Thumb != null)
+        {
+            if (!_thumbs.TryGetValue(c.Thumb, out var tex)) _thumbs[c.Thumb] = tex = ResourceLoader.Exists(c.Thumb) ? GD.Load<Texture2D>(c.Thumb) : null;
+            if (tex != null) b.DrawTextureRect(tex, new Rect2(6, 3, pic, pic), false);
+        }
+        float tx = 6 + pic + 7;
+        string name = c.Name;
+        while (name.Length > 4 && MetalPaint.Width(MetalPaint.Bold, name, 13) > r.Size.X - tx - 6) name = name[..^2] + "…";
+        MetalPaint.Text(b, MetalPaint.Bold, new Vector2(tx, r.Size.Y / 2 - 2), name, 13, c.Lit ? MetalPaint.Teal : MetalPaint.Ink);
+        MetalPaint.Text(b, MetalPaint.Face, new Vector2(tx, r.Size.Y / 2 + 13), c.Badge, 11, MetalPaint.ToneInk(c.BadgeTone, MetalPaint.InkDim));
     }
 }
 
@@ -294,7 +401,7 @@ public sealed partial class SelectionHead : Control
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Pass;
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 6; i++)
         {
             int idx = i;
             var b = new Button { FocusMode = FocusModeEnum.None, Visible = false, ToggleMode = true };
