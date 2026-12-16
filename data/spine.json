@@ -66,6 +66,7 @@
     "n2":          { "fill_to_kpa": 37.3, "note": "The rest of the 56.5 kPa cabin" },
     "co2":         { "drain_to_kpa": 0.4, "source": "NASA-STD-3001: 3 mmHg one-hour average" },
     "water_dirty": { "drain_to_kg": 0.0 },
-    "water_clean": { "fill_to_frac": 1.0 }
+    "water_clean": { "fill_to_frac": 1.0 },
+    "o2_bottled":  { "drain_to_frac": 0.9, "note": "A plant's O2 tank: its relief valve vents what is over 90% of the tanks' room, so a full tank never stops the plant that fills it. drain_to_frac: converters that take it run while the net holds more than this share of its capacity" }
   }
 }

@@ -127,6 +127,8 @@ public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew }
 public sealed record PartRunSnap(string Name, double Run, double Want)
 {
     public HeldWhy Held { get; init; }
+    /// <summary>Run by its building's operate seat (a plant's recipe), not a valve that runs on its own.</summary>
+    public bool Operated { get; init; }
     public string? HeldResource { get; init; }
     /// <summary>Its inputs and outputs at full run (per second; power in W), by resource id; vents and intakes carry their label.</summary>
     public IReadOnlyList<(string Resource, double PerS)> In { get; init; } = Array.Empty<(string, double)>();

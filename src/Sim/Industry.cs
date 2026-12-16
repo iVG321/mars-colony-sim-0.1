@@ -52,7 +52,7 @@ public sealed partial class Colony
         if (_bOff[m.OBuilding[o]]) return false;
         for (int c = m.OConvStart[o]; c < m.OConvEnd[o]; c++)
         {
-            if (_cFree[c] <= 0) continue;
+            if (_cFree[c] <= 0 || M.COperate[c] != o) continue;
             bool fed = true;
             for (int k = 0; k < m.CInCount[c] && fed; k++)
             {

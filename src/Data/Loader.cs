@@ -272,6 +272,7 @@ public static class Loader
             {
                 FillToKpa = Opt(t.Value, "fill_to_kpa"), DrainToKpa = Opt(t.Value, "drain_to_kpa"),
                 FillToFrac = Opt(t.Value, "fill_to_frac"), DrainToKg = Opt(t.Value, "drain_to_kg"),
+                DrainToFrac = Opt(t.Value, "drain_to_frac"), FillToKg = Opt(t.Value, "fill_to_kg"),
             };
         }
         var heat = r.GetProperty("heat");

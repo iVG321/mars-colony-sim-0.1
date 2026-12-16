@@ -39,6 +39,35 @@
     ]
   },
 
+  "smelter": {
+    "header": {
+      "name": "Regolith smelter",
+      "footprint": [6, 4],
+      "clearance": { "all": 3, "homes": 10 },
+      "ports": ["power"],
+      "build_cost": { "kit_kg": 1500, "crates": 8, "crew_hours": 30, "crew": 2, "power_kw": 1.0 },
+      "build_note": "Kit: the Earth core, 1,500 kg: the hydrogen loop's electrolyser stack, the furnace's heating elements, the magnetic separator and the controller (old devices.json regolith_smelter mass 3,000 kg, half of it the refractory lining sintered from regolith on site). 30 crew-hours (old workshop row: 30 h). Placeholders",
+      "menu": "industry",
+      "blurb": "Separates the iron-rich grains from the heap, reduces them with hydrogen and casts the iron into steel stock: 0.25 kg/h of steel on 2.7 kW, slag on its heap, the oxygen in its own tank.",
+      "unlock": "start",
+      "model": "smelter",
+      "source": "A pilot unit of the old regolith smelter (old devices.json regolith_smelter, at a quarter of its 1 kg/h): 12.5 kg of regolith per kg of iron (yield 0.08: the soil's about 14% iron as FeO-equivalent 18 wt% at Gale and Meridiani, about 60% of it got out; assumption, lever), O2 0.2865 kg per kg of iron (half a mol of O2 per mol of Fe from FeO: 15.999 / 55.845), slag the rest (mass in = mass out). Power: the old smelter's 10 kWh per kg of iron (efficiency 0.43, half the feed heat recovered from the slag; not sourced) plus the old metal shop's 0.9 kWh per kg to melt and cast it (efficiency 0.3), so 10.9 kWh per kg of steel: 2.7 kW at 0.25 kg/h. Iron to steel is taken as 1:1 (the old metal shop's mass rule). Furnace min_load 0.4: it holds its heat or goes cold. Stores: steel rack 1 t, slag heap 2 t (placeholder: about 60 sols of smelting at 12 h a sol), O2 tank 30 kg (old o2_store 30 kg)"
+    },
+    "parts": [
+      { "part": "converter", "name": "Furnace", "law": "fixed", "min_load": 0.4,
+        "in": { "power_kw": 2.7, "regolith_kg_h": 3.125 },
+        "out": { "steel_kg_h": 0.25, "o2_bottled_kg_h": 0.07162235, "slag_kg_h": 2.80337765 } },
+      { "part": "converter", "name": "O2 relief valve", "law": "fixed",
+        "in": { "o2_bottled_kg_h": 0.5 }, "out": { "vent_o2_kg_h": 0.5 },
+        "note": "Vents the tank's top (spine store_targets o2_bottled drain_to_frac), so a full tank never stops the furnace. No power, no crew" },
+      { "part": "store", "resource": "steel", "capacity_kg": 1000, "note": "The steel rack" },
+      { "part": "store", "resource": "slag", "capacity_kg": 2000, "note": "The slag heap: full, the furnace waits" },
+      { "part": "store", "resource": "o2_bottled", "capacity_kg": 30, "note": "Its O2 tank (old o2_store 30 kg, about four sols of the old smelter's O2)" },
+      { "part": "work_seat", "serves": "operate", "of": "Furnace", "seats": 1, "note": "One colonist feeding the separator and tapping the casts; the furnace runs only while someone is there" },
+      { "part": "wear", "of": "Furnace", "life_run_h": 2000, "spares_kg": 40, "repair_h": 6, "note": "Heating elements and the electrolyser stack: about 160 sols at 12 h a sol. Placeholder" }
+    ]
+  },
+
   "cargo_pad": {
     "header": {
       "name": "Cargo pad",

@@ -91,7 +91,7 @@ public sealed class BuildingDef
 
 public sealed class StoreTarget
 {
-    public double? FillToKpa, DrainToKpa, FillToFrac, DrainToKg;
+    public double? FillToKpa, DrainToKpa, FillToFrac, DrainToKg, DrainToFrac, FillToKg;
 }
 
 /// <summary>spine.json heat: the setpoints every air volume is held to, and the bands that pay for them.</summary>

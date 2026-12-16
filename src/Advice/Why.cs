@@ -71,14 +71,14 @@ public static class Why
     /// With more than one recipe, each that is not running says why.</summary>
     public static string Plant(BuildingSnap b, IReadOnlyList<CutSnap>? cuts)
     {
-        var states = b.Parts.Select(p => (Part: p, State: PartState(b, p, cuts))).ToList();
+        var states = b.Parts.Where(p => p.Operated).Select(p => (Part: p, State: PartState(b, p, cuts))).ToList();
         var running = states.Where(x => x.State == null).ToList();
-        if (b.Parts.Count == 1)
+        if (states.Count == 1)
         {
             var (p, st) = states[0];
             return st == null ? $"{b.Name} running: {Makes(p)}" : $"{b.Name} {st}";
         }
-        if (running.Count == b.Parts.Count) return $"{b.Name} running: {string.Join(", ", running.Select(x => Makes(x.Part)))}";
+        if (running.Count == states.Count) return $"{b.Name} running: {string.Join(", ", running.Select(x => Makes(x.Part)))}";
         if (running.Count == 0)
         {
             // all wait: on one thing, say it once
@@ -267,6 +267,7 @@ public static class Why
         "water_dirty" => "dirty water",
         "n2_bottled" => "buffer gas",
         "o2" => "cabin O2",
+        "o2_bottled" => "bottled O2",
         "co2" => "cabin CO2",
         "n2" => "cabin diluent",
         "food" => "food",

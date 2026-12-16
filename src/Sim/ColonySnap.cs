@@ -43,7 +43,7 @@ public sealed partial class Colony
             {
                 Held = _posed ? (HeldWhy)_cHeld[c] : HeldWhy.None,
                 HeldResource = _posed && _cHeldNet[c] >= 0 ? m.ResId[m.NetRes[_cHeldNet[c]]] : null,
-                In = ins, Out = outs,
+                In = ins, Out = outs, Operated = m.COperate[c] >= 0,
             });
         }
         var flows = BuildingFlows();

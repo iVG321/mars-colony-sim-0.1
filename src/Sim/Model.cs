@@ -243,6 +243,7 @@ internal sealed class Model
                 bSwitch.Add(standing && (def.Special != null || def.Parts.Any(p => p.Type is PartType.Converter or PartType.Generator or PartType.Place)));
                 bAirlock.Add(standing && def.Special?.Kind == "airlock" ? aB.Count : -1);
                 bTend.Add(-1); bOp.Add(-1);
+                string? opOf = null;
                 if (!standing)
                 {
                     // a site or a teardown: no parts of its own yet (or any more), only the work: a kit store with a target and a seat
@@ -421,7 +422,7 @@ internal sealed class Model
                             {
                                 // a plant: its converters run as far as crew sit here (seats at it / seats)
                                 if (bOp[b] >= 0) throw new DataException($"{def.Id}: one operate seat part per building");
-                                bOp[b] = oB.Count;
+                                bOp[b] = oB.Count; opOf = part.Of;
                                 oB.Add(b); oSeats.Add(Math.Max(1, (int)part.Need("seats")));
                                 break;
                             }
@@ -434,8 +435,9 @@ internal sealed class Model
                     }
                 }
                 if (!anyPart) throw new DataException($"{def.Id} has no parts");
-                while (cOp.Count < cB.Count) cOp.Add(bOp[b]);
-                if (bOp[b] >= 0 && cB.Count == c0) throw new DataException($"{def.Id}: an operate seat runs converters; it has none");
+                // the seat runs the converter it names ("of"), or every converter of the building
+                while (cOp.Count < cB.Count) cOp.Add(bOp[b] >= 0 && (opOf == null || cName[cOp.Count] == opOf) ? bOp[b] : -1);
+                if (bOp[b] >= 0 && !cOp.Skip(c0).Any(x => x >= 0)) throw new DataException($"{def.Id}: its operate seat runs '{opOf ?? "its converters"}': no such converter");
                 if (bOp[b] >= 0) { oC0.Add(c0); oC1.Add(cB.Count); }
                 // heat: an air volume's walls, heater and radiator, or the radiator a machine sheds its waste heat by
                 bVol.Add(-1);
@@ -536,7 +538,9 @@ internal sealed class Model
             else
             {
                 if (t.FillToFrac is { } f) NetFillKg[n] = f * NetCap[n];
+                if (t.FillToKg is { } fk) NetFillKg[n] = Math.Min(fk, NetCap[n]);
                 if (t.DrainToKg is { } d) NetDrainKg[n] = d;
+                if (t.DrainToFrac is { } df) NetDrainKg[n] = df * NetCap[n];
             }
         }
 
