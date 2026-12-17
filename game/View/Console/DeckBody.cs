@@ -321,20 +321,23 @@ public sealed partial class DeckColumns : Control
         float gap = 18, w = (Size.X - gap * (n - 1)) / n;
         int size = Small ? 13 : 14, head = Small ? 9 : 10;
         float line = Small ? 17 : 19;
+        int fit = (int)Math.Max(1, Math.Floor((Size.Y - head - 6) / line));
         for (int i = 0; i < _cols.Count; i++)
         {
             float x = i * (w + gap);
             if (i > 0) DrawLine(new Vector2(x - gap / 2, 2), new Vector2(x - gap / 2, Size.Y - 2), new Color(1, 1, 1, 0.07f), 1f);
             var col = _cols[i];
-            float y = head + 3;
-            MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x, y), col.Head, head, MetalPaint.InkFaint);
-            y += 3;
-            int rows = (int)Math.Min(col.Rows.Count, Math.Max(1, Math.Floor((Size.Y - y) / line)));
-            if (col.Rows.Count == 0) MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y + line - 4), "nothing", size, MetalPaint.InkFaint);
+            // an overflowing column wraps into an empty neighbour rather than hiding rows behind "+N more"
+            bool wrap = col.Rows.Count > fit && i + 1 < _cols.Count && _cols[i + 1].Rows.Count == 0;
+            float y0 = head + 6;
+            MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x, head + 3), col.Head, head, MetalPaint.InkFaint);
+            int rows = Math.Min(col.Rows.Count, wrap ? fit * 2 : fit);
+            if (col.Rows.Count == 0) MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y0 + line - 4), "nothing", size, MetalPaint.InkFaint);
             for (int k = 0; k < rows; k++)
             {
                 var row = col.Rows[k];
-                y += line;
+                float y = y0 + (k % fit + 1) * line;
+                if (k == fit) x += w + gap;
                 var ink = MetalPaint.ToneInk(row.Tone, MetalPaint.Ink);
                 float rw = row.Right.Length > 0 ? MetalPaint.Width(MetalPaint.Bold, row.Right, size) : 0;
                 string left = row.Left;
@@ -351,6 +354,7 @@ public sealed partial class DeckColumns : Control
                 MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + w - MetalPaint.Width(MetalPaint.Face, more, 11), head + 3), more, 11, MetalPaint.InkFaint);
                 _tips.Add((new Rect2(x, 0, w, head + 6), string.Join("\n", col.Rows.Skip(rows).Select(r => r.Right.Length > 0 ? $"{r.Left}: {r.Right}" : r.Left))));
             }
+            if (wrap) i++;   // the neighbour's room is used: skip its (empty) column
         }
     }
 }
