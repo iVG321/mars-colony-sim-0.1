@@ -371,6 +371,7 @@ public static class Loader
             Heat = new HeatRules { LifeSupportFloorK = V(heat, "life_support_floor_k"), ComfortFloorK = V(heat, "comfort_floor_k"), CoolAboveK = V(heat, "cool_above_k") },
             Wear = new WearRules { WornBelow = V(wear, "worn_below"), WornOutputAtZero = V(wear, "worn_output_at_zero"), CleanBelow = V(wear, "clean_below") },
             TeardownShare = r.TryGetProperty("construction", out var con) ? Num(con, "teardown_share", 0.5) : 0.5,
+            ConfirmCheckSols = r.TryGetProperty("confirm", out var cf) ? V(cf, "power_source_check_sols") : 2,
             Bands = bands,
             BumpBands = (int)r.GetProperty("bump").GetProperty("bands").GetDouble(),
             ReserveFloor = floors,

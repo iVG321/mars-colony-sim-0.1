@@ -400,6 +400,9 @@ public sealed partial class Colony
     /// <summary>The spine's band names, top first.</summary>
     public IReadOnlyList<string> BandNames => M.Spine.Bands;
 
+    /// <summary>For a what-if forecast on a copy only: switch a building off (as the player's Switch off), to see what its loss leads to.</summary>
+    public void SwitchOffForCheck(string buildingId) => Plan.Give(new MarsColony.Plan.SwitchOrder(buildingId, false));
+
     /// <summary>Every broken part now: its name, its building's id, and whether its site's pad lacks the spares a repair takes.
     /// For the forecast, read only when the count of broken parts rises.</summary>
     public List<(string Part, string BuildingId, bool NoSpares)> BrokenNow()

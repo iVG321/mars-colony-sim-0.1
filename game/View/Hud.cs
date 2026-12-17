@@ -35,6 +35,9 @@ public sealed partial class Hud : CanvasLayer
     /// <summary>The Needs you rows of the last refresh (auto-slow reads them).</summary>
     public IReadOnlyList<Need> Needs { get; private set; } = Array.Empty<Need>();
 
+    /// <summary>The one confirm card (taking down or switching off a power source).</summary>
+    public ConfirmCard Confirm { get; } = new();
+
     public override void _Ready()
     {
         var root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = MetalPaint.ConsoleTheme(14) };
@@ -105,6 +108,7 @@ public sealed partial class Hud : CanvasLayer
         help.AddThemeFontSizeOverride("font_size", 14);
         _keysHelp.AddChild(help);
         root.AddChild(_keysHelp);
+        root.AddChild(Confirm);   // last: over everything
         GetViewport().SizeChanged += PlaceMore;
         _deck.HeightChanged += PlaceMore;
     }

@@ -107,6 +107,8 @@ public sealed class BuildingDef
     public bool Buildable => Cost.KitKg > 0 || Cost.Local.Count > 0;
     /// <summary>The crew can take it apart: built from a kit or materials, and no room people live or breathe in.</summary>
     public bool CanTakeDown => Buildable && !Pressurised && !IsHome;
+    /// <summary>It feeds the power net: a generator part, or a store of power (a battery). Taking it down or switching it off asks first.</summary>
+    public bool IsPowerSource => Parts.Any(p => p.Type == PartType.Generator || (p.Type == PartType.Store && p.Resource == "power"));
 }
 
 public sealed class StoreTarget
@@ -144,6 +146,8 @@ public sealed class Spine
     public required WearRules Wear { get; init; }
     /// <summary>Coming down takes this share of the crew hours that putting it up took.</summary>
     public double TeardownShare { get; init; } = 0.5;
+    /// <summary>How far ahead (sols) the what-if runs before a power source is taken down or switched off (spine confirm).</summary>
+    public double ConfirmCheckSols { get; init; } = 2;
     public required string[] Bands { get; init; }
     public required int BumpBands { get; init; }
     /// <summary>Battery reserve floor per band index, as a share of capacity.</summary>

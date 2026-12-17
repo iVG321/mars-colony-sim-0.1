@@ -65,6 +65,19 @@ public static class Forecaster
         };
     }
 
+    /// <summary>What-if: the colony with one building switched off (a power source taken down or turned off), run ahead on a copy with the
+    /// same tick. The confirm before the player does it quotes this.</summary>
+    public static Func<ForecastSnapshot> PrepareWithout(Colony colony, string buildingId, double horizonSols, double co2DangerKpa)
+    {
+        var copy = colony.Clone();
+        copy.SwitchOffForCheck(buildingId);
+        return () =>
+        {
+            var f = RunCopy(copy, horizonSols, co2DangerKpa);
+            return f.WithWithout(buildingId);
+        };
+    }
+
     static ForecastSnapshot RunCopy(Colony copy, double horizonSols, double co2DangerKpa)
     {
         double start = copy.TimeS, sol = copy.SolS, startHour = copy.LocalHour;

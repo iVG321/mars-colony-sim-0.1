@@ -205,6 +205,7 @@ public partial class GameSession : Node3D
         _hud.SpeedPicked += i => SetSpeed(i);
         _hud.KeyPressed += Press;
         _hud.NeedPicked += id => Select(id);
+        _hud.Confirm.Confirmed += ConfirmedPowerLoss;
         _hud.MapPicked += xy => _rig.Focus = new Vector3(xy.X, 0, -xy.Y);
         _rig.Frozen = _frozen;
         if (_thumbOnly) { _hud.Visible = false; _marker.Visible = false; }
@@ -245,6 +246,41 @@ public partial class GameSession : Node3D
         _hud?.Speed(i);
     }
 
+    // ---- the confirm before a power source goes: the what-if forecast (the colony without it) runs while the card is up
+    string? _askId;
+    bool _askTakeDown;
+    volatile ForecastSnapshot? _whatIf;
+    int _askSerial;
+
+    bool IsPowerSource(BuildingSnap b) => _data.Buildings.TryGetValue(b.Kind, out var d) && d.IsPowerSource;
+
+    void AskPowerLoss(BuildingSnap b, bool takeDown)
+    {
+        _askId = b.Id; _askTakeDown = takeDown; _whatIf = null;
+        int serial = ++_askSerial;
+        var (title, body, tone) = Deck.PowerLoss(_live.Latest, b, takeDown, _live.Forecast, null);
+        _hud.Confirm.Show(title, body, tone, takeDown ? "Take down" : "Switch off");
+        _live.ForecastWithout(b.Id).ContinueWith(t => { if (serial == _askSerial && t.IsCompletedSuccessfully) _whatIf = t.Result; });
+    }
+
+    void ConfirmedPowerLoss()
+    {
+        if (_askId == null) return;
+        _live.Order(_askTakeDown ? new DeconstructOrder(_askId) : new SwitchOrder(_askId, false));
+        _askId = null;
+        _hudDirty = true;
+    }
+
+    /// <summary>While the confirm is up: its words, again once the what-if is back.</summary>
+    void ConfirmWords(ColonySnapshot s)
+    {
+        if (_askId == null || !_hud.Confirm.Open) return;
+        var b = s.Buildings.FirstOrDefault(x => x.Id == _askId);
+        if (b == null) { _hud.Confirm.Close(); _askId = null; return; }
+        var (_, body, tone) = Deck.PowerLoss(s, b, _askTakeDown, _live.Forecast, _whatIf);
+        _hud.Confirm.Words(body, tone);
+    }
+
     /// <summary>A keycap, a lever or its hotkey.</summary>
     void Press(string id)
     {
@@ -255,7 +291,13 @@ public partial class GameSession : Node3D
         {
             case "up": if (b != null && sel.CanUp) _live.Order(new BumpOrder(b.Id, -1)); break;
             case "down": if (b != null && sel.CanDown) _live.Order(new BumpOrder(b.Id, +1)); break;
-            case "switch": if (b != null && b.Switchable) _live.Order(new SwitchOrder(b.Id, b.Off)); break;
+            case "switch":
+                if (b != null && b.Switchable)
+                {
+                    if (!b.Off && IsPowerSource(b)) AskPowerLoss(b, takeDown: false);
+                    else _live.Order(new SwitchOrder(b.Id, b.Off));
+                }
+                break;
             case "more": if (!sel.None) _moreOpen = !_moreOpen; break;
             case "home": if (sel.Colonist is { } c) Select(c.HomeId); break;
             case "follow":
@@ -279,7 +321,11 @@ public partial class GameSession : Node3D
                 break;
             case "remove":
                 if (b?.Work is { Down: false }) _live.Order(new CancelOrder(b.Id));
-                else if (b != null && b.Work == null && _data.Buildings.TryGetValue(b.Kind, out var rd) && ColonyCanTakeDown(rd)) _live.Order(new DeconstructOrder(b.Id));
+                else if (b != null && b.Work == null && _data.Buildings.TryGetValue(b.Kind, out var rd) && ColonyCanTakeDown(rd))
+                {
+                    if (rd.IsPowerSource) AskPowerLoss(b, takeDown: true);
+                    else _live.Order(new DeconstructOrder(b.Id));
+                }
                 break;
             default:
                 if (id.StartsWith("tab:", StringComparison.Ordinal))
@@ -396,6 +442,7 @@ public partial class GameSession : Node3D
             long h0 = Stopwatch.GetTimestamp();
             _hudDirty = false;
             _hudAt = wall;
+            ConfirmWords(s);
             _hud.Refresh(s, _live.Forecast, SelectionOf(s), _overlay, _buildings.Cutaway, CameraGround(), now, _placing, _placeWords, _jobsLit);
             _hudMs = (Stopwatch.GetTimestamp() - h0) * 1000.0 / Stopwatch.Frequency;
             if (!_backdrop) AutoSlow(_hud.Needs);
@@ -605,7 +652,8 @@ public partial class GameSession : Node3D
                 case Key.F1: _hud.ToggleKeys(); break;
                 case Key.F3: _hud.PerfShown = !_hud.PerfShown; break;
                 case Key.Escape:
-                    if (_placing != null) StopPlacing();
+                    if (_hud.Confirm.Open) { _hud.Confirm.Close(); _askId = null; }
+                    else if (_placing != null) StopPlacing();
                     else if (_selected != null || _group != null || _moreOpen) { _selected = null; _group = null; _moreOpen = false; _hudDirty = true; }
                     else MenuWanted?.Invoke();
                     break;

@@ -295,6 +295,8 @@ public sealed class ForecastSnapshot
     public IReadOnlyList<FloorHitSnap> FloorHits { get; init; } = Array.Empty<FloorHitSnap>();
     /// <summary>The local hour the forecast started at, to name a clock by the time of day ("02:10").</summary>
     public double StartLocalHour { get; init; }
+    /// <summary>A what-if run: the building switched off in the copy (null for the colony as it stands).</summary>
+    public string? Without { get; private set; }
     /// <summary>A crew ship that lands crowded ahead (its supplies out, no room): its name, in how many sols, how crowded ("12 crew on 8
     /// bunks"), and the first harm clock at or after it.</summary>
     public string? CrowdedShip { get; init; }
@@ -344,6 +346,13 @@ public sealed class ForecastSnapshot
     /// <summary>The lowest and highest home temperature ahead (K).</summary>
     public double MinHomeK { get; init; } = double.NaN;
     public double MaxHomeK { get; init; } = double.NaN;
+
+    public ForecastSnapshot WithWithout(string buildingId)
+    {
+        var c = (ForecastSnapshot)MemberwiseClone();
+        c.Without = buildingId;
+        return c;
+    }
 
     public ForecastSnapshot WithSeats(int seats, bool ok, string why)
     {

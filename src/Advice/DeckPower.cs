@@ -115,4 +115,37 @@ public static partial class Deck
         return $"{where}{lifeSupport}: {now}. Click for its card: Band up / Band down (PgUp / PgDn) move it one band.";
     }
 
+    // ---- the confirm before a power source goes -------------------------------------------------------------------
+
+    /// <summary>The words of the confirm before taking down or switching off a power source, from the what-if forecast (the colony without
+    /// it) against the forecast as it stands: what it gives now, when the battery empties, which band floors it brings and whom they cut,
+    /// deaths. Null what-if: still running.</summary>
+    public static (string Title, string Body, Tone Tone) PowerLoss(ColonySnapshot s, BuildingSnap b, bool takeDown, ForecastSnapshot? now, ForecastSnapshot? without)
+    {
+        string verb = takeDown ? "Take down" : "Switch off";
+        string title = $"{verb} {b.Name}?";
+        double makes = b.Flows.Where(x => x.Resource == "power" && x.PerS > 0).Sum(x => x.PerS);
+        var lines = new List<string>();
+        if (makes > 1) lines.Add(string.Format(Inv, "It makes {0:0.00} kW now.", makes / 1000));
+        else if (b.Stores.FirstOrDefault(x => x.Resource == "power") is { } bat) lines.Add(string.Format(Inv, "It holds {0:0.0} of {1:0.0} kWh.", bat.Level / 3.6e6, bat.Capacity / 3.6e6));
+        if (takeDown) lines.Add("It stops the moment the crew start taking it apart.");
+        if (without == null) return (title, string.Join("\n", lines.Append("Running the forecast without it…")), Tone.Notice);
+        string horizon = string.Format(Inv, "the next {0:0} sols", without.HorizonSols);
+        var harm = new List<string>();
+        if (without.BatteryEmptySols is { } be && (now?.BatteryEmptySols is not { } nb || be < nb - 1e-3))
+            harm.Add(string.Format(Inv, "battery empty in {0:0.0} h ({1})", Math.Max(0, HoursFromNow(s, without, be)), ClockAt(s, without, be)));
+        foreach (var hit in without.FloorHits)
+        {
+            var was = now?.FloorHits.FirstOrDefault(x => x.Band == hit.Band);
+            if (was != null && was.Sols <= hit.Sols + 1e-3) continue;   // it came as soon (or sooner) with it standing
+            if (hit.Cut.Count == 0) continue;
+            harm.Add($"{Why.Band(hit.Band)} cut {ClockAt(s, without, hit.Sols)}: {Names(s, hit.Cut, 4)}");
+        }
+        int deaths = without.DeathsAhead - (now?.DeathsAhead ?? 0);
+        if (without.TempSols is { } ts && now?.TempSols is null) harm.Add($"{without.TempWhat} {ClockAt(s, without, ts)}");
+        if (deaths > 0) harm.Add($"{Plural(deaths, "death")} within {horizon}");
+        if (harm.Count == 0) lines.Add($"Without it the forecast sees no new cut in {horizon}.");
+        else lines.Add($"Without it, in {horizon}:\n• " + string.Join("\n• ", harm));
+        return (title, string.Join("\n", lines), deaths > 0 ? Tone.Critical : harm.Count > 0 ? Tone.Warning : Tone.Calm);
+    }
 }

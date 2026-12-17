@@ -54,6 +54,11 @@
     "clean_below": { "value": 0.94, "unit": "1", "status": "lever", "source": "old scenario crews.clean_below was 0.9; raised so the first cleaning comes near sol 30 at 0.2 %/sol dust", "note": "A solar panel whose dust leaves less than this share of its output posts a cleaning job (crew time, no spares)" }
   },
 
+  "confirm": {
+    "note": "Taking down or switching off a power source (a generator part or a power store, from its PARTS) asks first, quoting a what-if forecast: the colony without it, run ahead this far with the same tick",
+    "power_source_check_sols": { "value": 2, "unit": "sol", "status": "lever", "note": "Long enough to see the night after; short, so a 1000-colonist check stays quick" }
+  },
+
   "construction": {
     "note": "A placed building is a site: a store that wants its kit (filled in the construction band, carried crate by crate from the cargo pad) and a work seat for its crew hours (its tools draw power in the same band). Coming down: the same seat, for this share of the crew hours; the kit goes back to the pad",
     "teardown_share": 0.5,
