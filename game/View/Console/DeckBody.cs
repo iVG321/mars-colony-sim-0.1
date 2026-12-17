@@ -288,8 +288,9 @@ public sealed partial class BuildGrid : Control
         while (name.Length > 4 && MetalPaint.Width(MetalPaint.Bold, name, 13) > r.Size.X - tx - 6) name = name[..^2] + "…";
         MetalPaint.Text(b, MetalPaint.Bold, new Vector2(tx, r.Size.Y / 2 - 2), name, 13, c.Lit ? MetalPaint.Teal : MetalPaint.Ink);
         string badge = c.Badge;
-        while (badge.Length > 4 && MetalPaint.Width(MetalPaint.Face, badge, 11) > r.Size.X - tx - 6) badge = badge[..^2] + "…";
-        MetalPaint.Text(b, MetalPaint.Face, new Vector2(tx, r.Size.Y / 2 + 13), badge, 11, MetalPaint.ToneInk(c.BadgeTone, MetalPaint.InkDim));
+        int bs = MetalPaint.Width(MetalPaint.Face, badge, 11) > r.Size.X - tx - 6 ? 10 : 11;   // one size down before cutting it
+        while (badge.Length > 4 && MetalPaint.Width(MetalPaint.Face, badge, bs) > r.Size.X - tx - 6) badge = badge[..^2] + "…";
+        MetalPaint.Text(b, MetalPaint.Face, new Vector2(tx, r.Size.Y / 2 + 13), badge, bs, MetalPaint.ToneInk(c.BadgeTone, MetalPaint.InkDim));
     }
 }
 
