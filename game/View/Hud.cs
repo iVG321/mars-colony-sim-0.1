@@ -166,7 +166,7 @@ public sealed partial class Hud : CanvasLayer
             else levers.Add(null);
             levers.Add(new DeckKey("more", sel.MoreOpen ? "Less" : "More ▸", "M", "The full why card: every part, flow and store", true, sel.MoreOpen));
             string? thumb = _data.Buildings.TryGetValue(b.Kind, out var def) && def.Model.Length > 0 ? $"res://art/thumbs/{def.Model}.png" : null;
-            _deck.Body.ShowSelection(Deck.Building(s, b), thumb, levers);
+            _deck.Body.ShowSelection(Deck.Building(s, b), thumb, levers, needs.Count);
             caption = "BUILDING SELECTED · F1 ALL KEYS";
         }
         else if (sel.Colonist is { } c)
@@ -175,7 +175,7 @@ public sealed partial class Hud : CanvasLayer
             levers.Add(new DeckKey("follow", "Follow", "F", "The camera follows them until you pan (WASD or middle drag)"));
             levers.Add(new DeckKey("tab:jobs", "Jobs", "J", "Their work priorities: build, haul, operate, repair, dig"));
             levers.Add(new DeckKey("more", sel.MoreOpen ? "Less" : "More ▸", "M", "The full why card", true, sel.MoreOpen));
-            _deck.Body.ShowSelection(Deck.Colonist(s, c), null, levers);
+            _deck.Body.ShowSelection(Deck.Colonist(s, c), null, levers, needs.Count);
             caption = "COLONIST SELECTED · RIGHT CLICK A BUILDING, SITE OR THE PAD: DO THIS NOW";
         }
         else if (sel.Group is { Count: > 0 } g)
@@ -183,13 +183,13 @@ public sealed partial class Hud : CanvasLayer
             levers.Add(new DeckKey("rest", "Go inside", "I", "All of them: go inside and rest a while"));
             levers.Add(new DeckKey("tab:jobs", "Jobs", "J", "Their work priorities"));
             levers.Add(null);
-            _deck.Body.ShowSelection(Deck.Group(s, g), null, levers);
+            _deck.Body.ShowSelection(Deck.Group(s, g), null, levers, needs.Count);
             caption = $"{g.Count} COLONISTS SELECTED · RIGHT CLICK A BUILDING, SITE OR THE PAD: THEY ALL GO";
         }
         else if (sel.Ship is { } ship)
         {
             levers.Add(null); levers.Add(null); levers.Add(null);
-            _deck.Body.ShowSelection(Deck.Ship(s, ship), null, levers);
+            _deck.Body.ShowSelection(Deck.Ship(s, ship), null, levers, needs.Count);
             caption = "LANDER SELECTED · F1 ALL KEYS";
         }
         else _deck.Body.ShowNothing(needs, Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), Tab == "build" ? BuildChips(s, placing) : Array.Empty<BuildChip>(),
@@ -265,7 +265,8 @@ public sealed partial class Hud : CanvasLayer
                 .Select(x => $"{held.GetValueOrDefault(x.Key):0}/{x.Value:0} kg {_data.Resources[x.Key].Name.ToLowerInvariant()}").ToList();
             string badge = def.Cost.KitKg <= 0 ? (shortOf.Count == 0 ? "materials in store" : shortOf[0])
                 : kits > 0 ? (kits == 1 ? "1 kit on the pad" : $"{kits} kits on the pad") : kg > 0 ? $"{kg:0} kg on the pad" : "no kit on the pad";
-            if (kits > 0 && def.Cost.KitKg > 0 && shortOf.Count > 0) badge += ", " + shortOf[0];
+            // kit here, Mars material short: the material is the news, and both do not fit on the chip
+            if (kits > 0 && def.Cost.KitKg > 0 && shortOf.Count > 0) badge = shortOf[0];
             string cost = string.Join(" + ", (def.Cost.KitKg > 0 ? new[] { $"kit {def.Cost.KitKg:0} kg in {def.Cost.Crates} crates" } : Array.Empty<string>())
                 .Concat(def.Cost.Local.Select(x => $"{x.Value:0} kg {_data.Resources[x.Key].Name.ToLowerInvariant()}")));
             string tip = $"{def.Name}: {def.Blurb}\n{char.ToUpperInvariant(cost[0])}{cost[1..]} · {def.Cost.CrewHours:0.#} crew-hours, {def.Cost.Crew} at a time" +

@@ -550,6 +550,7 @@ public static partial class Deck
         double made = 0, used = 0;
         foreach (var fl in b.Flows) if (fl.Resource == "power") { if (fl.PerS > 0) made += fl.PerS; else used -= fl.PerS; }
         if (made > 0 && made >= used) return string.Format(Inv, "{0}: +{1:0.00} kW", b.Name, (made - used) / 1000);
+        if (used < 5) return $"{b.Name}: 0.00 kW";   // nothing drawn: not "-0.00 kW"
         return string.Format(Inv, "{0}: {1:0.00} kW", b.Name, -used / 1000);
     }
 

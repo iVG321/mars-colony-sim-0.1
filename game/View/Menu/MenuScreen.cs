@@ -16,6 +16,8 @@ public sealed partial class MenuScreen : CanvasLayer
 
     public Func<SaveSlots> Slots { get; set; } = null!;
     public Func<string> LastSaveText { get; set; } = () => "";
+    /// <summary>Local solar hour a new run starts at (laws.json start_hour), for the New game hint.</summary>
+    public double StartHour { get; set; } = 8.0;
 
     const int ButtonW = 300, ButtonH = 42, ButtonFont = 18, SlotW = 470, SlotH = 58, SlotFont = 15;
     static readonly Color Ink = new(0.92f, 0.94f, 0.96f), InkDim = new(0.72f, 0.77f, 0.83f);
@@ -191,7 +193,7 @@ public sealed partial class MenuScreen : CanvasLayer
         _buttons.AddChild(CardButton("Normal start", "4 crew in the T1 base: an airlock, six solar tiles, a battery bank and a Kilopower", true, () => NewGamePressed?.Invoke(false)));
         _buttons.AddChild(CardButton("Tight power start", "Half the power plant: three solar tiles and the small Kilopower, plus a grow room, a workshop and a lab. The solver has to cut", true, () => NewGamePressed?.Invoke(true)));
         _buttons.AddChild(Button("Back", ShowMain));
-        Hint("Both start at sol 0, 06:00");
+        Hint($"Both start at sol 0, {(int)StartHour:00}:{(int)Math.Round(StartHour % 1 * 60):00}");
     }
 
     void ShowSlots(bool save)
