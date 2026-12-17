@@ -80,6 +80,7 @@ public partial class Main : Node3D
     void ShowStart()
     {
         var host = ColonyHost.Load(_dataDir, Scenario(false));
+        _menu.StartHour = host.Data.Law("start_hour");
         var args = new Dictionary<string, string>(StringComparer.Ordinal) { ["cam"] = "menu", ["roofs"] = "on" };
         Replace(new GameSession(host, args, autosavePath: null, speedIndex: 0, backdrop: true) { Frozen = true });
         _inGame = false;
