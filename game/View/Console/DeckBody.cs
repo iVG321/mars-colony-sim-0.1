@@ -402,6 +402,7 @@ public sealed partial class NeedsList : Control
         int shown = Math.Min(needs.Count, needs.Count > fit ? fit - 1 : fit);
         _shown.Clear();
         float colW = (Size.X - 20) / 2;
+        float rowW = shown <= perCol && needs.Count <= shown ? Size.X : colW;   // one column: rows use the whole width
         for (int i = 0; i < _rows.Count; i++)
         {
             var b = _rows[i];
@@ -411,7 +412,7 @@ public sealed partial class NeedsList : Control
             _shown.Add((MetalPaint.ToneInk(n.Tone, MetalPaint.InkDim), n.Title, n.Detail, n.BuildingId));
             int col = i / perCol, row = i % perCol;
             b.Position = new Vector2(col * (colW + 20), row * line);
-            b.Size = new Vector2(colW, line);
+            b.Size = new Vector2(rowW, line);
             b.Disabled = n.BuildingId == null;
             b.MouseDefaultCursorShape = n.BuildingId != null ? CursorShape.PointingHand : CursorShape.Arrow;
             b.TooltipText = n.Detail.Length > 0 ? $"{n.Title}: {n.Detail}" : n.Title;
