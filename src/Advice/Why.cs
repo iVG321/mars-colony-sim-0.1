@@ -205,12 +205,13 @@ public static class Why
     {
         var w = b.Work!;
         string pct = string.Format(Inv, "{0:0}%", Math.Floor(w.Done * 100));
+        string done = w.Down ? $"{pct} taken down" : $"{pct} built";   // a building coming down is not "0% built"
         var tools = cuts?.FirstOrDefault(c => c.Part == "Tools" && c.GotPerS < c.AskedPerS * 0.999);
         var kit = cuts?.FirstOrDefault(c => c.Part == "Kit" && c.GotPerS < c.AskedPerS * 0.999);
         bool asleep = s != null && s.Crew.Alive > 0 && s.Colonists.Count(c => c.Alive && c.Doing == CrewDoing.Sleeping) * 2 > s.Crew.Alive;
         if (w.Crew > 0)
         {
-            if (tools != null) return $"waiting: power, {Band(tools.Band)} band ({pct} built)";
+            if (tools != null) return $"waiting: power, {Band(tools.Band)} band ({done})";
             return w.Down ? $"being taken down, {pct}" : $"being built, {pct}";
         }
         // the material furthest behind is the wall: the work goes only as far as it lets it
@@ -232,9 +233,9 @@ public static class Why
             if (wall.SourceKg < wall.LoadKg - 1e-6)
                 return string.Format(Inv, "waiting: {0} ({1:0} kg in the {2}, a load is {3:0} kg; {4})", what, wall.SourceKg, StoreName(b.Labels, wall.Resource), wall.LoadKg, here);
         }
-        else if (w.Builders > 0) return $"crew on the way ({pct} built)";
-        if (asleep) return $"waiting: crew asleep ({pct} built)";
-        return $"waiting: crew busy ({pct} built)";
+        else if (w.Builders > 0) return $"crew on the way ({done})";
+        if (asleep) return $"waiting: crew asleep ({done})";
+        return $"waiting: crew busy ({done})";
     }
 
     /// <summary>The placement rule's answer as words: "too close to Wind turbine, needs 12 m".</summary>
