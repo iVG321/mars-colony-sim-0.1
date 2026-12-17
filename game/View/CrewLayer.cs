@@ -29,6 +29,8 @@ public sealed partial class CrewLayer : Node3D
         Add(Models.Models.CrewHead, false);
     }
 
+    const double StepM = 0.75;
+
     /// <summary>Where colonist c is drawn at sim time t: position and facing.</summary>
     public static Transform3D Place(CrewMemberSnap c, double t, float indoorY)
     {
@@ -38,6 +40,15 @@ public sealed partial class CrewLayer : Node3D
         // a figure faces +z in its own frame; the leg runs (dx, -dy) in the scene
         var basis = new Basis(Vector3.Up, yaw + Mathf.Pi);
         float h = c.Outside ? 0f : indoorY;
+        double span = c.T1 - c.T0;
+        if (span > 0 && t > c.T0 && t < c.T1 && c.Doing is not (CrewDoing.Dead or CrewDoing.Sleeping))
+        {
+            // a step every StepM along the leg: a bob and a sway, so a walk reads as a walk and not a slide
+            double walked = (t - c.T0) / span * Math.Sqrt(dx * dx + dy * dy);
+            float phase = (float)(walked / StepM * Math.PI);
+            h += 0.06f * Mathf.Abs(Mathf.Sin(phase));
+            basis = basis * new Basis(Vector3.Forward, 0.07f * Mathf.Sin(phase));
+        }
         if (c.Doing is CrewDoing.Sleeping or CrewDoing.Dead)
         {
             basis = basis * new Basis(Vector3.Right, -Mathf.Pi / 2);

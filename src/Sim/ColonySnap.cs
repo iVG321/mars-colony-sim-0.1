@@ -139,6 +139,7 @@ public sealed partial class Colony
             });
         }
 
+        int W = WorkKind.Names.Length;
         var colonists = new List<CrewMemberSnap>(_alive.Length);
         for (int i = 0; i < _alive.Length; i++)
         {
@@ -149,6 +150,9 @@ public sealed partial class Colony
             {
                 CarryKg = _cCarry[i], JobFor = _cFor[i] >= 0 ? m.BId[_cFor[i]] : null, Warm = _nWarm[i],
                 HomeK = m.SiteHomeVolume[_home[i]] >= 0 ? _volT[m.SiteHomeVolume[_home[i]]] : double.NaN,
+                ByYou = _cByYou[i] >= 0, Job = (CrewJob)_cJob[i], OrderWaiting = _cOrderKind[i] != OrderNone,
+                NextMealH = NextMealH(i, _time), BedH = _sleepFrom,
+                Priorities = _cPrio.Length >= (i + 1) * W ? new ArraySegment<byte>(_cPrio, i * W, W) : Array.Empty<byte>(),
             });
         }
         var d0 = m.Data;

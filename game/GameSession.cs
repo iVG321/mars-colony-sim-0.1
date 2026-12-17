@@ -62,6 +62,13 @@ public partial class GameSession : Node3D
     int _speedIndex = 1, _lastRunning = 1, _cam;
     bool _thumbOnly;   // --thumb KIND: the console hidden, one model framed for a card picture
     string? _selected;           // building id, or "crew:N"
+    List<int>? _group;           // a box of colonists (two or more); _selected is null then
+    HashSet<int>? _jobsLit;      // the colonists picked when the Jobs tab opened: lit and first in its grid
+    BoxMarquee _box = null!;
+    bool _boxing;
+    Vector2 _rPressAt;
+    Node3D _orderMark = null!;
+    double _orderMarkUntil;
     string? _overlay;            // power, air
     bool _moreOpen;
     double _horizon, _hudAt = double.NegativeInfinity;
@@ -73,6 +80,7 @@ public partial class GameSession : Node3D
     Vector2 _pressAt;
     bool _roofsPinned;
     const float RoofsOffBelowM = 60f;
+    const float PickPx = 18f;   // a click this close to a colonist on screen picks them
 
     /// <param name="backdrop">Behind the start menu: no console, no sim thread.</param>
     public GameSession(ColonyHost host, Dictionary<string, string> args, string? autosavePath, int speedIndex, bool backdrop = false)
@@ -169,8 +177,15 @@ public partial class GameSession : Node3D
             _thumbOnly = true;
         }
         _rig.MaxDistance = Mathf.Max(2500f, Mathf.Max(_rect.Size.X, _rect.Size.Y) * 2);
-        _marker = Marker();
+        _marker = Marker(new Color(1f, 0.85f, 0.3f));
         AddChild(_marker);
+        _orderMark = Marker(new Color(0.3f, 0.95f, 0.85f));
+        _orderMark.Visible = false;
+        AddChild(_orderMark);
+        var boxLayer = new CanvasLayer { Layer = 5 };
+        AddChild(boxLayer);
+        _box = new BoxMarquee();
+        boxLayer.AddChild(_box);
         _nameTag = new Label3D { Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 40, PixelSize = 0.008f, OutlineSize = 10, NoDepthTest = true, Visible = false, Modulate = new Color(1, 0.95f, 0.7f) };
         AddChild(_nameTag);
 
@@ -219,7 +234,7 @@ public partial class GameSession : Node3D
         else if (cam == "block") _rig.Frame(new Vector3(60, 0, -60), 210, -25, 38);
         else if (cam == "menu") _rig.Frame(new Vector3(36, 0, 12), 80, -28, 32);   // the start menu: the base left of the menu card
         else if (cam == "top") _rig.Frame(new Vector3(2, 0, -10), 95, 0, 80);
-        else _rig.Frame(new Vector3(0, 0, -3), 38, -32, 34);
+        else _rig.Frame(new Vector3(-3, 0, 1), 46, -32, 36);   // the base, its lock and the cargo pad: where the crew walk
     }
 
     public void SetSpeed(int i)
@@ -243,6 +258,17 @@ public partial class GameSession : Node3D
             case "switch": if (b != null && b.Switchable) _live.Order(new SwitchOrder(b.Id, b.Off)); break;
             case "more": if (!sel.None) _moreOpen = !_moreOpen; break;
             case "home": if (sel.Colonist is { } c) Select(c.HomeId); break;
+            case "follow":
+                if (sel.Colonist is { } fc)
+                {
+                    int fi = fc.Index;
+                    _rig.Follow = _rig.Follow == null ? () => fi < _live.Latest.Colonists.Count ? CrewLayer.Place(_live.Latest.Colonists[fi], _live.TimeNowS, _buildings.IndoorFloorY).Origin : null : null;
+                }
+                break;
+            case "rest":
+                foreach (int ci in SelectedCrew(s)) _live.Order(new RestOrder(ci));
+                if (SelectedCrew(s).Count > 0) Said?.Invoke(SelectedCrew(s).Count == 1 ? $"{s.Colonists[SelectedCrew(s)[0]].Name}: going inside to rest (your order)" : $"{SelectedCrew(s).Count} colonists: going inside to rest (your order)");
+                break;
             case "power": case "air": _overlay = _overlay == id ? null : id; _shown = null; break;
             case "roofs": _roofsPinned = true; _buildings.SetCutaway(!_buildings.Cutaway); break;
             case "camera": _cam = (_cam + 1) % Cams.Length; Frame(Cams[_cam]); break;
@@ -256,7 +282,33 @@ public partial class GameSession : Node3D
                 else if (b != null && b.Work == null && _data.Buildings.TryGetValue(b.Kind, out var rd) && ColonyCanTakeDown(rd)) _live.Order(new DeconstructOrder(b.Id));
                 break;
             default:
-                if (id.StartsWith("tab:", StringComparison.Ordinal)) { _selected = null; _moreOpen = false; if (id != "tab:build") StopPlacing(); _hud.SetTab(id[4..]); }
+                if (id.StartsWith("tab:", StringComparison.Ordinal))
+                {
+                    if (id == "tab:jobs") { var picked = SelectedCrew(s); _jobsLit = picked.Count > 0 ? picked.ToHashSet() : null; }
+                    _selected = null; _group = null; _moreOpen = false; if (id != "tab:build") StopPlacing(); _hud.SetTab(id[4..]);
+                }
+                else if (id.StartsWith("prio:", StringComparison.Ordinal))
+                {
+                    // prio:COLONIST:WORK:+1 / -1, a cell of the Jobs grid
+                    var p = id.Split(':');
+                    int ci = int.Parse(p[1], Inv), w = int.Parse(p[2], Inv), step = int.Parse(p[3], Inv);
+                    if (ci < s.Colonists.Count) _live.Order(new PriorityOrder(ci, WorkKind.Names[w], StepLevel(Level(s.Colonists[ci], w), step)));
+                }
+                else if (id.StartsWith("prioall:", StringComparison.Ordinal))
+                {
+                    // a column's head: the whole column one step, from the level most of them have (only the lit ones if some are lit)
+                    var p = id.Split(':');
+                    int w = int.Parse(p[1], Inv), step = int.Parse(p[2], Inv);
+                    var who = s.Colonists.Where(c => c.Alive && (_jobsLit == null || _jobsLit.Contains(c.Index))).ToList();
+                    if (who.Count > 0)
+                    {
+                        int common = who.GroupBy(x => Level(x, w)).OrderByDescending(g => g.Count()).First().Key;
+                        int next = StepLevel(common, step);
+                        foreach (var x in who) _live.Order(new PriorityOrder(x.Index, WorkKind.Names[w], next));
+                        Said?.Invoke($"{(who.Count == 1 ? who[0].Name : $"{who.Count} colonists")}: {WorkKind.Names[w]} {Deck.Level(next)}");
+                    }
+                }
+                else if (id.StartsWith("pick:", StringComparison.Ordinal)) { Select(id[5..]); }
                 else if (id.StartsWith("manifest:", StringComparison.Ordinal))
                 {
                     // the Earth tab's catalogue: a click adds a line, a right click (or shift) takes one off
@@ -344,7 +396,7 @@ public partial class GameSession : Node3D
             long h0 = Stopwatch.GetTimestamp();
             _hudDirty = false;
             _hudAt = wall;
-            _hud.Refresh(s, _live.Forecast, SelectionOf(s), _overlay, _buildings.Cutaway, CameraGround(), now, _placing, _placeWords);
+            _hud.Refresh(s, _live.Forecast, SelectionOf(s), _overlay, _buildings.Cutaway, CameraGround(), now, _placing, _placeWords, _jobsLit);
             _hudMs = (Stopwatch.GetTimestamp() - h0) * 1000.0 / Stopwatch.Frequency;
             if (!_backdrop) AutoSlow(_hud.Needs);
         }
@@ -392,6 +444,46 @@ public partial class GameSession : Node3D
     public string PerfLine() => string.Format(Inv, "sim {0:0.000} ms/tick, {1:0.0} ticks/s, snapshot {2:0.00} ms, busy {3:0.0} ms/s; view {4:0} fps, frame {5:0.0} ms, view work {6:0.00} ms, console refresh {7:0.00} ms",
         _live.MsPerTick, _live.TicksPerSecond, _live.MsPerSnapshot, _live.BusyMsPerSecond, Engine.GetFramesPerSecond(), _frameMsAvg, _viewMs, _hudMs);
 
+    /// <summary>For click scripts: where TARGET is on screen now (crew:N, building:ID, or a ground point X,Y), or null if off screen.</summary>
+    public Vector2? ScreenOf(string target)
+    {
+        var p = WorldOf(target);
+        if (p == null || _rig.Camera.IsPositionBehind(p.Value)) return null;
+        var at = _rig.Camera.UnprojectPosition(p.Value);
+        var size = GetViewport().GetVisibleRect().Size;
+        return at.X < 0 || at.Y < _hud.StripBottomY || at.X > size.X || at.Y > _hud.DeckTopY ? null : at;
+    }
+
+    /// <summary>For click scripts: a console button by its id, as a click on it sends it (place:KIND, tab:jobs, prio:...).</summary>
+    public void PressDeck(string id) => Press(id);
+
+    /// <summary>For click scripts: the camera on TARGET (crew:N, building:ID or X,Y), optionally at a distance (",DIST" at the end).</summary>
+    public void LookAt(string target)
+    {
+        float dist = _rig.Distance;
+        int comma = target.LastIndexOf(',');
+        if (target.Count(ch => ch == ',') == (target.Contains(':') ? 1 : 2) && float.TryParse(target[(comma + 1)..], NumberStyles.Float, Inv, out var dd)) { dist = dd; target = target[..comma]; }
+        if (WorldOf(target) is { } p) { _rig.Focus = new Vector3(p.X, 0, p.Z); _rig.Distance = dist; }
+    }
+
+    Vector3? WorldOf(string target)
+    {
+        var s = _live.Latest;
+        if (target.StartsWith("crew:", StringComparison.Ordinal))
+        {
+            int i = int.Parse(target[5..], Inv);
+            return i < s.Colonists.Count ? CrewLayer.Place(s.Colonists[i], _live.TimeNowS, _buildings.IndoorFloorY).Origin + new Vector3(0, 0.9f, 0) : null;
+        }
+        if (target.StartsWith("building:", StringComparison.Ordinal))
+        {
+            string id = target[9..];
+            var b = s.Buildings.FirstOrDefault(x => x.Id == id || (id.EndsWith('*') && x.Id.StartsWith(id[..^1], StringComparison.Ordinal)));
+            return b == null ? null : new Vector3((float)b.X, 0, (float)-b.Y);
+        }
+        var xy = target.Split(',');
+        return xy.Length == 2 ? new Vector3(float.Parse(xy[0], Inv), 0, -float.Parse(xy[1], Inv)) : null;
+    }
+
     /// <summary>"Sol 12  06:00", for the pause menu.</summary>
     public string ClockText()
     {
@@ -426,6 +518,11 @@ public partial class GameSession : Node3D
 
     Selection SelectionOf(ColonySnapshot s)
     {
+        if (_group != null)
+        {
+            var g = _group.Where(i => i < s.Colonists.Count).Select(i => s.Colonists[i]).ToList();
+            return g.Count > 0 ? new Selection(null, null, false, false, null, false, null, g) : default;
+        }
         if (_selected == null) return default;
         if (_selected.StartsWith("crew:", StringComparison.Ordinal))
         {
@@ -497,6 +594,9 @@ public partial class GameSession : Node3D
                 case Key.X: Press("switch"); break;
                 case Key.M: Press("more"); break;
                 case Key.H: Press("home"); break;
+                case Key.I: Press("rest"); break;
+                case Key.J: Press("tab:jobs"); break;
+                case Key.F: Press("follow"); break;
                 case Key.Tab: Press("camera"); break;
                 case Key.C: Press("tab:colony"); break;
                 case Key.N: Press("tab:needs"); break;
@@ -506,21 +606,109 @@ public partial class GameSession : Node3D
                 case Key.F3: _hud.PerfShown = !_hud.PerfShown; break;
                 case Key.Escape:
                     if (_placing != null) StopPlacing();
-                    else if (_selected != null || _moreOpen) { _selected = null; _moreOpen = false; _hudDirty = true; }
+                    else if (_selected != null || _group != null || _moreOpen) { _selected = null; _group = null; _moreOpen = false; _hudDirty = true; }
                     else MenuWanted?.Invoke();
                     break;
             }
         }
         if (e is InputEventMouseButton rb && rb.ButtonIndex == MouseButton.Right && rb.Pressed && _placing != null) { StopPlacing(); return; }
+        if (e is InputEventMouseButton rc && rc.ButtonIndex == MouseButton.Right)
+        {
+            // a right click (no drag: a drag turns the camera) with crew picked: "do this now" at what is under the mouse
+            if (rc.Pressed) _rPressAt = rc.Position;
+            else if (rc.Position.DistanceTo(_rPressAt) < 6 && _placing == null) OrderAt(rc.Position);
+        }
+        if (e is InputEventMouseMotion mm && (mm.ButtonMask & MouseButtonMask.Left) != 0 && _placing == null)
+        {
+            // a left drag over the world: a box round colonists
+            if (!_boxing && mm.Position.DistanceTo(_pressAt) >= 6 && _pressAt.Y > _hud.StripBottomY && _pressAt.Y < _hud.DeckTopY) _boxing = true;
+            if (_boxing) _box.Show(_pressAt, mm.Position);
+        }
         if (e is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left)
         {
-            if (mb.Pressed) _pressAt = mb.Position;
+            if (mb.Pressed) { _pressAt = mb.Position; _boxing = false; }
+            else if (_boxing) { _boxing = false; _box.Hide(); BoxSelect(_pressAt, mb.Position); }
             else if (mb.Position.DistanceTo(_pressAt) < 6)
             {
                 if (_placing != null) PlaceHere();
                 else Pick(mb.Position);
             }
         }
+    }
+
+    static int Level(CrewMemberSnap c, int w) => c.Priorities.Count > w ? c.Priorities[w] : WorkKind.Normal;
+
+    /// <summary>The Jobs grid's step: 2 normal, 1 first, 3 last, – never, and round again (a right click goes back).</summary>
+    static int StepLevel(int v, int step)
+    {
+        int[] ring = { WorkKind.Normal, WorkKind.First, WorkKind.Last, WorkKind.Never };
+        int at = Math.Max(0, Array.IndexOf(ring, v));
+        return ring[((at + step) % ring.Length + ring.Length) % ring.Length];
+    }
+
+    /// <summary>The colonists picked now: one, a box of them, or none.</summary>
+    List<int> SelectedCrew(ColonySnapshot s)
+    {
+        if (_group != null) return _group.Where(i => i < s.Colonists.Count && s.Colonists[i].Alive).ToList();
+        if (_selected != null && _selected.StartsWith("crew:", StringComparison.Ordinal) && int.TryParse(_selected[5..], NumberStyles.Integer, Inv, out int i) && i < s.Colonists.Count && s.Colonists[i].Alive)
+            return new List<int> { i };
+        return new List<int>();
+    }
+
+    /// <summary>The colonists drawn inside a screen box: one is a plain pick, more a group, none clears.</summary>
+    void BoxSelect(Vector2 a, Vector2 b)
+    {
+        var rect = new Rect2(a, Vector2.Zero).Expand(b);
+        var cam = _rig.Camera;
+        var s = _live.Latest;
+        double now = _live.TimeNowS;
+        var inside = new List<int>();
+        for (int i = 0; i < s.Colonists.Count; i++)
+        {
+            var c = s.Colonists[i];
+            if (!c.Alive) continue;
+            var p = CrewLayer.Place(c, now, _buildings.IndoorFloorY).Origin + new Vector3(0, 0.9f, 0);
+            if (cam.IsPositionBehind(p)) continue;
+            if (rect.HasPoint(cam.UnprojectPosition(p))) inside.Add(i);
+        }
+        _moreOpen = false;
+        if (inside.Count == 1) { _group = null; Select($"crew:{inside[0]}"); return; }
+        _selected = null;
+        _group = inside.Count > 1 ? inside : null;
+        _hudDirty = true;
+    }
+
+    /// <summary>"Do this now": every picked colonist gets the job at the building, site or pad under the mouse (Plan's CrewOrder).</summary>
+    void OrderAt(Vector2 screen)
+    {
+        var s = _live.Latest;
+        var crew = SelectedCrew(s);
+        if (crew.Count == 0) return;
+        var hit = BuildingAt(screen, s);
+        if (hit == null) { Said?.Invoke("Right click a building, a site or the cargo pad to send them there"); return; }
+        foreach (int i in crew) _live.Order(new CrewOrder(i, hit.Id));
+        string verb = hit.Work is { Down: false } ? "build" : hit.Work is { Down: true } ? "take down" : hit.Kind == "cargo_pad" ? "carry kit from" : "go to";
+        Said?.Invoke($"{(crew.Count == 1 ? s.Colonists[crew[0]].Name : $"{crew.Count} colonists")}: {verb} {hit.Name} (your order)");
+        _orderMark.Transform = new Transform3D(Basis.FromScale(new Vector3((float)hit.HalfX + 0.8f, 1, (float)hit.HalfY + 0.8f)), new Vector3((float)hit.X, 0.07f, (float)-hit.Y));
+        _orderMarkUntil = Time.GetTicksMsec() / 1000.0 + 1.5;
+        _hudDirty = true;
+    }
+
+    /// <summary>The building whose footprint (a little margin round it) holds the ground point under the mouse; the smallest if several.</summary>
+    BuildingSnap? BuildingAt(Vector2 screen, ColonySnapshot s)
+    {
+        var cam = _rig.Camera;
+        var from = cam.ProjectRayOrigin(screen);
+        var dir = cam.ProjectRayNormal(screen);
+        if (Mathf.Abs(dir.Y) < 1e-4f) return null;
+        float tHit = -from.Y / dir.Y;
+        if (tHit <= 0) return null;
+        var g = from + dir * tHit;
+        double x = g.X, y = -g.Z;
+        BuildingSnap? hit = null;
+        foreach (var b in s.Buildings)
+            if (Math.Abs(x - b.X) <= b.HalfX + 0.6 && Math.Abs(y - b.Y) <= b.HalfY + 0.6 && (hit == null || b.HalfX * b.HalfY < hit.HalfX * hit.HalfY)) hit = b;
+        return hit;
     }
 
     void Pick(Vector2 screen)
@@ -530,17 +718,20 @@ public partial class GameSession : Node3D
         var dir = cam.ProjectRayNormal(screen);
         var s = _live.Latest;
         double now = _live.TimeNowS;
-        // colonists first: the nearest one to the ray, within a body's width
-        int best = -1; float bestD = 0.9f;
+        // colonists first: the nearest one on screen to the click, within a body's width or PickPx, whichever is more (a far figure is
+        // a few pixels wide: a click near it still takes it). Hidden under a roof: not pickable.
+        int best = -1; float bestD = float.MaxValue;
         for (int i = 0; i < s.Colonists.Count; i++)
         {
-            var p = CrewLayer.Place(s.Colonists[i], now, _buildings.IndoorFloorY).Origin + new Vector3(0, 0.9f, 0);
-            float along = (p - from).Dot(dir);
-            if (along <= 0) continue;
-            float d = (from + dir * along).DistanceTo(p);
-            if (d < bestD) { bestD = d; best = i; }
+            var c = s.Colonists[i];
+            if (!c.Outside && !_buildings.Cutaway) continue;
+            var p = CrewLayer.Place(c, now, _buildings.IndoorFloorY).Origin + new Vector3(0, 0.9f, 0);
+            if (cam.IsPositionBehind(p)) continue;
+            float d = cam.UnprojectPosition(p).DistanceTo(screen);
+            float body = cam.UnprojectPosition(p + cam.GlobalBasis.X * 0.6f).DistanceTo(cam.UnprojectPosition(p));
+            if (d < Mathf.Max(PickPx, body) && d < bestD) { bestD = d; best = i; }
         }
-        if (best >= 0) { Select($"crew:{best}"); return; }
+        if (best >= 0) { _group = null; Select($"crew:{best}"); return; }
         if (Mathf.Abs(dir.Y) > 1e-4f && -from.Y / dir.Y > 0)
         {
             // a lander: where the ray meets the ground, within its legs
@@ -556,6 +747,7 @@ public partial class GameSession : Node3D
         BuildingSnap? hit = null;
         foreach (var b in s.Buildings)
             if (Math.Abs(x - b.X) <= b.HalfX + 0.6 && Math.Abs(y - b.Y) <= b.HalfY + 0.6 && (hit == null || b.HalfX * b.HalfY < hit.HalfX * hit.HalfY)) hit = b;
+        _group = null;
         if (hit != null) Select(hit.Id);
         else { _selected = null; _moreOpen = false; _hudDirty = true; }
     }
@@ -563,12 +755,25 @@ public partial class GameSession : Node3D
     void Select(string id)
     {
         _selected = id;
+        _group = null;
         _hudDirty = true;
     }
 
     void PlaceMarker(ColonySnapshot s, double now)
     {
+        _orderMark.Visible = Time.GetTicksMsec() / 1000.0 < _orderMarkUntil;
         _marker.Visible = false; _nameTag.Visible = false;
+        if (_group != null && _group.Count > 0)
+        {
+            // a box of crew: the marker under the first, the count over them
+            var g0 = CrewLayer.Place(s.Colonists[Math.Min(_group[0], s.Colonists.Count - 1)], now, _buildings.IndoorFloorY).Origin;
+            _marker.Visible = true;
+            _marker.Transform = new Transform3D(Basis.FromScale(new Vector3(0.7f, 1, 0.7f)), g0 + new Vector3(0, 0.03f, 0));
+            _nameTag.Visible = true;
+            _nameTag.Text = $"{_group.Count} colonists";
+            _nameTag.Position = g0 + new Vector3(0, 2.2f, 0);
+            return;
+        }
         if (_selected == null) return;
         if (_selected.StartsWith("crew:", StringComparison.Ordinal))
         {
@@ -597,10 +802,10 @@ public partial class GameSession : Node3D
     }
 
     /// <summary>A unit square frame on the ground (scaled to the selection), unshaded so it reads at night.</summary>
-    static Node3D Marker()
+    static Node3D Marker(Color colour)
     {
         var n = new Node3D();
-        var mat = new StandardMaterial3D { AlbedoColor = new Color(1f, 0.85f, 0.3f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+        var mat = new StandardMaterial3D { AlbedoColor = colour, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
         foreach (var (pos, size) in new[] { (new Vector3(0, 0, -1), new Vector3(2.04f, 0.04f, 0.06f)), (new Vector3(0, 0, 1), new Vector3(2.04f, 0.04f, 0.06f)),
                                              (new Vector3(-1, 0, 0), new Vector3(0.06f, 0.04f, 2.04f)), (new Vector3(1, 0, 0), new Vector3(0.06f, 0.04f, 2.04f)) })
             n.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, Position = pos, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });

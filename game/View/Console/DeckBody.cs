@@ -11,6 +11,11 @@ public sealed partial class DeckBody : Control
     public event Action<string>? TabPressed;
     public event Action<string>? NeedPressed;
     public event Action<string>? KeyPressed;
+    /// <summary>The height the content asks for changed (a card with more rows or levers): the deck sizes itself to it.</summary>
+    public event Action? WantChanged;
+
+    /// <summary>The body height the shown content needs to show all of it; 0 for the tabs (they fit the deck's own height).</summary>
+    public float WantH { get; private set; }
 
     public bool Small { get; set; }
 
@@ -20,19 +25,20 @@ public sealed partial class DeckBody : Control
     readonly BuildGrid _build = new();
     readonly ManifestGrid _catalogue = new();
     readonly DeckColumns _manifest = new();
+    readonly WorkGrid _jobs = new();
     readonly DeckColumns _columns = new();
     readonly SelectionHead _head = new();
     readonly Label _why = new() { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Stop };
     string _tab = "colony";
     bool _nothing = true;
-    static readonly string[] TabIds = { "colony", "needs", "goals", "earth", "build" };
+    static readonly string[] TabIds = { "colony", "needs", "goals", "earth", "build", "jobs" };
 
     public string Tab => _tab;
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Pass;
-        foreach (var (id, label) in new[] { ("colony", "Colony"), ("needs", "Needs you"), ("goals", "Goals"), ("earth", "Earth"), ("build", "Build") })
+        foreach (var (id, label) in new[] { ("colony", "Colony"), ("needs", "Needs you"), ("goals", "Goals"), ("earth", "Earth"), ("build", "Build"), ("jobs", "Jobs") })
         {
             var b = new Button { Text = label, ToggleMode = true, FocusMode = FocusModeEnum.None };
             string tab = id;
@@ -49,6 +55,8 @@ public sealed partial class DeckBody : Control
         AddChild(_catalogue);
         _catalogue.ItemPressed += id => KeyPressed?.Invoke("manifest:" + id);
         AddChild(_manifest);
+        AddChild(_jobs);
+        _jobs.Pressed += id => KeyPressed?.Invoke(id);
         AddChild(_columns);
         AddChild(_head);
         _head.KeyPressed += id => KeyPressed?.Invoke(id);
@@ -72,7 +80,7 @@ public sealed partial class DeckBody : Control
         float tabH = Small ? 21 : 23, x = 0;
         foreach (var t in _tabs)
         {
-            t.Visible = _nothing;
+            t.Visible = true; // the tabs stay up with a selection: one click back to the colony, the build menu or the jobs
             float tw = MetalPaint.Width(MetalPaint.Face, t.Text, 13) + 22;
             t.Position = new Vector2(x, 0);
             t.Size = new Vector2(tw, tabH);
@@ -81,11 +89,11 @@ public sealed partial class DeckBody : Control
         _tabHint.Visible = _nothing;
         _tabHint.Position = new Vector2(x + 10, 6);
         _tabHint.Size = new Vector2(Mathf.Max(0, w - x - 10), tabH);
-        float top = _nothing ? tabH + 6 : 0;
+        float top = tabH + 6;
         float headW = _nothing ? 0 : Mathf.Clamp(w * 0.31f, 240, 360);
         _head.Visible = !_nothing;
-        _head.Position = Vector2.Zero;
-        _head.Size = new Vector2(headW, h);
+        _head.Position = new Vector2(0, top);
+        _head.Size = new Vector2(headW, h - top);
         _head.Small = Small;
         _needs.Visible = _nothing && _tab == "needs";
         _needs.Position = new Vector2(0, top);
@@ -104,16 +112,27 @@ public sealed partial class DeckBody : Control
         _manifest.Size = new Vector2(Mathf.Max(0, w - catW - 16), h - top);
         _manifest.Small = true;
         _manifest.QueueRedraw();
-        _columns.Visible = !_needs.Visible && !_build.Visible && !earth;
+        _jobs.Visible = _nothing && _tab == "jobs";
+        _jobs.Position = new Vector2(0, top);
+        _jobs.Size = new Vector2(w, h - top);
+        _columns.Visible = !_needs.Visible && !_build.Visible && !earth && !_jobs.Visible;
         float cx = _nothing ? 0 : headW + 16;
         float whyH = _nothing ? 0 : Small ? 19 : 21;
         _why.Visible = !_nothing;
-        _why.Position = new Vector2(cx, 0);
+        _why.Position = new Vector2(cx, top);
         _why.Size = new Vector2(Mathf.Max(0, w - cx), whyH);
         _columns.Position = new Vector2(cx, top + whyH + (_nothing ? 0 : 3));
         _columns.Size = new Vector2(w - cx, h - top - whyH - (_nothing ? 0 : 3));
         _columns.Small = Small;
         _columns.QueueRedraw();
+    }
+
+    void Want(float h)
+    {
+        h = Mathf.Ceil(h);
+        if (Mathf.Abs(h - WantH) < 1) return;
+        WantH = h;
+        WantChanged?.Invoke();
     }
 
     public void SetTab(string tab)
@@ -124,9 +143,10 @@ public sealed partial class DeckBody : Control
     }
 
     public void ShowNothing(IReadOnlyList<Need> needs, IReadOnlyList<DeckColumn> colony, IReadOnlyList<DeckColumn> goals, IReadOnlyList<BuildChip> build,
-        IReadOnlyList<ManifestChip> catalogue, IReadOnlyList<DeckColumn> manifest, string? buildHint)
+        IReadOnlyList<ManifestChip> catalogue, IReadOnlyList<DeckColumn> manifest, string? buildHint, IReadOnlyList<JobRow> jobs)
     {
         if (!_nothing) { _nothing = true; Arrange(); }
+        Want(0);
         for (int i = 0; i < _tabs.Count; i++)
         {
             _tabs[i].SetPressedNoSignal(TabIds[i] == _tab);
@@ -139,17 +159,27 @@ public sealed partial class DeckBody : Control
             "goals" => "WHAT EARTH PAYS MISSION SUPPORT FOR · EACH PAYS ONCE",
             "earth" => "THE NEXT LAUNCH'S MANIFEST · CLICK ADDS · RIGHT CLICK TAKES OFF · EARTH HOLDS SEATS IT CAN'T HOUSE OR FEED",
             "build" => buildHint ?? "PICK ONE · ITS KIT COMES FROM THE CARGO PAD · THE CREW CARRY IT AND BUILD IT",
+            "jobs" => "1 FIRST · 2 NORMAL · 3 LAST · – NEVER · CLICK STEPS · RIGHT CLICK BACK · A HEAD SETS THE COLUMN",
             _ => "THE COLONY AT A GLANCE · HOVER THE TOP STRIP FOR MORE",
         };
         if (_tab == "needs") _needs.Show(needs);
         else if (_tab == "build") _build.Show(build);
         else if (_tab == "earth") { _catalogue.Show(catalogue); _manifest.Show(manifest); }
+        else if (_tab == "jobs") _jobs.Show(jobs);
         else _columns.Show(_tab == "goals" ? goals : colony);
     }
 
     public void ShowSelection(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> levers)
     {
         if (_nothing) { _nothing = false; Arrange(); }
+        foreach (var t in _tabs) t.SetPressedNoSignal(false);
+        // all of the card: the head's name and levers, or the why line over the longest column, whichever is taller
+        float tabH = Small ? 21 : 23, bh = Small ? 21 : 23, line = Small ? 17 : 19, colHead = Small ? 9 : 10, whyH = Small ? 19 : 21;
+        int leverRows = (Math.Min(levers.Count(k => k != null), SelectionHead.LeverPool) + 1) / 2;
+        float headNeed = (Small ? 42 : 46) + leverRows * (bh + 3) + 2;
+        int rows = card.Columns.Count == 0 ? 0 : card.Columns.Max(c => Math.Max(1, c.Rows.Count));
+        float colNeed = whyH + 3 + colHead + 3 + rows * line + 6;
+        Want(tabH + 6 + Math.Max(headNeed, colNeed));
         _head.Show(card, thumb, levers);
         if (_why.Text != card.Why) { _why.Text = card.Why; _why.TooltipText = card.Why; }
         _why.AddThemeColorOverride("font_color", card.StatusTone >= Tone.Notice ? MetalPaint.ToneInk(card.StatusTone, MetalPaint.Ink) : MetalPaint.Ink);
@@ -199,12 +229,17 @@ public sealed partial class BuildGrid : Control
     {
         _shown = chips;
         _groups.Clear();
-        float chipW = Mathf.Clamp((Size.X - 40) / 5f, 150, 196), chipH = Mathf.Min(46, (Size.Y - 18) / 2 - 3), titleH = 14, x = 0;
+        float chipH = Mathf.Min(46, (Size.Y - 18) / 2 - 3), titleH = 14, x = 0;
+        int rows = Math.Max(1, (int)((Size.Y - titleH) / (chipH + 4)));
+        // every group's columns fit the body's width: the chips narrow (to 110 px) rather than run under the right shoulder
+        var groups = chips.Select(c => c.Group).Distinct().ToList();
+        int allCols = groups.Sum(g => (chips.Count(c => c.Group == g) + rows - 1) / rows);
+        float chipW = allCols == 0 ? 196 : Mathf.Clamp((Size.X - 14 * (groups.Count - 1) - 4 * allCols) / allCols, 110, 196);
         int i = 0;
-        foreach (var group in chips.Select(c => c.Group).Distinct())
+        foreach (var group in groups)
         {
             var members = chips.Where(c => c.Group == group).ToList();
-            int rows = Math.Max(1, (int)((Size.Y - titleH) / (chipH + 4))), cols = (members.Count + rows - 1) / rows;
+            int cols = (members.Count + rows - 1) / rows;
             _groups.Add((group.ToUpperInvariant(), x, Swatch(group)));
             for (int k = 0; k < members.Count && i < Pool; k++, i++)
             {
@@ -252,7 +287,9 @@ public sealed partial class BuildGrid : Control
         string name = c.Name;
         while (name.Length > 4 && MetalPaint.Width(MetalPaint.Bold, name, 13) > r.Size.X - tx - 6) name = name[..^2] + "…";
         MetalPaint.Text(b, MetalPaint.Bold, new Vector2(tx, r.Size.Y / 2 - 2), name, 13, c.Lit ? MetalPaint.Teal : MetalPaint.Ink);
-        MetalPaint.Text(b, MetalPaint.Face, new Vector2(tx, r.Size.Y / 2 + 13), c.Badge, 11, MetalPaint.ToneInk(c.BadgeTone, MetalPaint.InkDim));
+        string badge = c.Badge;
+        while (badge.Length > 4 && MetalPaint.Width(MetalPaint.Face, badge, 11) > r.Size.X - tx - 6) badge = badge[..^2] + "…";
+        MetalPaint.Text(b, MetalPaint.Face, new Vector2(tx, r.Size.Y / 2 + 13), badge, 11, MetalPaint.ToneInk(c.BadgeTone, MetalPaint.InkDim));
     }
 }
 
@@ -413,13 +450,14 @@ public sealed partial class SelectionHead : Control
     DeckCard? _card;
     Texture2D? _thumb;
     string? _thumbPath;
+    public const int LeverPool = 6;
     readonly List<Button> _levers = new();
     readonly List<string> _leverIds = new();
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Pass;
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < LeverPool; i++)
         {
             int idx = i;
             var b = new Button { FocusMode = FocusModeEnum.None, Visible = false, ToggleMode = true };

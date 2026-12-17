@@ -73,7 +73,8 @@ A placed building is a **site**: it stands in the layout as under way, with a st
 - **work_seat** `"serves": "operate"`: a plant's crew seat, `seats` colonists. Its converters run only with crew at it, in proportion
   (one of two seats filled: half). `of` names the one converter it runs; none = every converter of the building. A converter it does not
   run (a relief valve) runs on its own. One operate seat part per building. Crew take a plant's seat when its band is the best work
-  going and it has its inputs; they leave it at night.
+  going and it has its inputs; they leave it at night. `"work": "dig"` files the seat under dig in the crew's work priorities
+  (the regolith digger); none = operate.
 - A plant's output store full (`fill_to` reached, or no room) holds it back; with no store for an output at its site it does not run.
   The why line says which: "off: slag heap full", "waiting: crew (0 of 1 at the seat)", "waiting: steel (steel rack empty)",
   "waiting: power, industry band".

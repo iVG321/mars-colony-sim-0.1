@@ -18,7 +18,7 @@ public static class Program
         string scenario = Path.Combine(dataDir, "scenarios", "start_4crew.json");
         double sols = 100; int crew = 0; int benchTicks = 0; int printEvery = 10; double horizon = 30; double reportHour = 3;
         double? checkSavesAt = null; bool saveBench = false;
-        var places = new List<Order>(); bool traceSites = false;
+        var places = new List<Order>(); bool traceSites = false, buildRun = false;
         var manifest = new List<(double Sol, ManifestOrder Order)>();
         for (int i = 0; i < args.Length; i++)
         {
@@ -34,6 +34,7 @@ public static class Program
                 case "--check-saves": checkSavesAt = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? double.Parse(args[++i], Inv) : 20; break;
                 case "--save-bench": saveBench = true; break;
                 case "--check-build": return BuildChecks.Run(dataDir, scenario);
+                case "--build-run": buildRun = true; break; // the --place sites tick by tick: when each stands, pad waits, plant seats (BuildRun.cs)
                 case "--trace-sites": traceSites = true; break; // every sim hour while a site stands: kit, work, crew, the why
                 case "--place": // kind,x,y[,rot]: a site placed at the start, as the build menu would
                 {
@@ -50,6 +51,7 @@ public static class Program
                 default: Console.Error.WriteLine($"unknown argument {args[i]}"); return 2;
             }
         }
+        if (buildRun) return BuildRun.Run(dataDir, scenario, sols, places);
         if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols, places);
         if (saveBench) return SaveChecks.Bench(dataDir, scenario, crew);
         return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites, manifest);

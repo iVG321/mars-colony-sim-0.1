@@ -37,6 +37,8 @@ public sealed class PartDef
     public string? Band { get; init; }
     public string? Resource { get; init; }
     public string? Serves { get; init; }
+    /// <summary>A work seat's kind of work for the crew's priorities (Work.Names), or null for the seat's own (operate).</summary>
+    public string? Work { get; init; }
     /// <summary>A wear part: the name of the part it wears (a converter's name), or null for the building's machines as a whole.</summary>
     public string? Of { get; init; }
     /// <summary>Plain numbers of the part, by key, as written (units in the key).</summary>
@@ -261,4 +263,14 @@ public sealed class EarthDef
     public required IReadOnlyDictionary<string, CatalogueItem> Catalogue { get; init; }
     /// <summary>The catalogue in data order, for the manifest.</summary>
     public required IReadOnlyList<string> CatalogueOrder { get; init; }
+}
+
+/// <summary>The kinds of colony work a colonist can be set to do first, normally, last or never (Plan's PriorityOrder). A plant's
+/// operate seat is "operate" unless its work_seat says "work": "dig" (the regolith digger).</summary>
+public static class WorkKind
+{
+    public static readonly string[] Names = { "build", "haul", "operate", "repair", "dig" };
+    public const int Build = 0, Haul = 1, Operate = 2, Repair = 3, Dig = 4;
+    /// <summary>Levels: 0 never, 1 first, 2 normal (the default), 3 last.</summary>
+    public const int Never = 0, First = 1, Normal = 2, Last = 3;
 }

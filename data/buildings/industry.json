@@ -34,7 +34,7 @@
       { "part": "converter", "name": "Drag bucket", "law": "fixed",
         "in": { "power_kw": 0.5, "intake_regolith_kg_h": 60 }, "out": { "regolith_kg_h": 60 } },
       { "part": "store", "resource": "regolith", "capacity_kg": 5000, "note": "The regolith heap beside it" },
-      { "part": "work_seat", "serves": "operate", "seats": 1, "note": "One colonist at the winch controls; it digs only while someone is there" },
+      { "part": "work_seat", "serves": "operate", "work": "dig", "seats": 1, "note": "One colonist at the winch controls; it digs only while someone is there. Dig work in the crew's priorities" },
       { "part": "wear", "life_run_h": 1500, "spares_kg": 40, "repair_h": 3, "note": "Cable, bucket teeth and the winch's bearings in abrasive dust: about 125 sols at 12 h a sol. Placeholder (old dig_service_life 100 t of digging, 1,700 h at 60 kg/h)" }
     ]
   },

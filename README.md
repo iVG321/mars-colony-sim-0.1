@@ -39,6 +39,17 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
 - Speed: the keycaps top left, or Space (pause) and 1-4 (1x, 3x, 6x, 10x). 1x is one 60 s tick per real second.
 - Camera: WASD pan, Q/E turn, wheel zoom, right-drag tilt, middle-drag pan, Tab next preset; click or drag the minimap to look there. Roofs come off when you zoom in close; R pins them on or off.
 - Click a building or a colonist: the console shows its why line, what it takes in and gives out, its band and parts. Levers: PgUp / PgDn band up / down (one band, Plan order), X switch off / on, M the full why card. Esc clears it.
+- **The crew**: each colonist lives a day: bed from 22:00 to 06:00, three meals at the home's table (06:30, 12:00, 18:30, each one a few
+  minutes off the others), colony work between (build, haul kit, run a plant, repair, dig), and when there is none they rest or move
+  about the room, now and then a chore outside. They walk at a game pace (crew.json `walk_speed_m_s`, a lever): a walk across the base
+  takes seconds at 1x. A colonist's card says what they do, why ("Ordered by you: build Grow module", "Colony work: Grow module needs its
+  kit carried", "Off duty: no colony work"), their needs, what is next (the open site, the next meal, bed) and their work levels.
+  A building's or site's card lists who works there and who is on the way, by name.
+- **Commands**: drag a box round colonists to pick several. With crew picked, right click a building, a site or the cargo pad: "do this now"
+  (build the site, carry a load for it, run the plant, fix the part, tend it, or just go there), one job, then back to their own day; the
+  solver still decides what the job gets. I: go inside and rest. F: the camera follows them. J: the Jobs tab, every colonist's level for
+  build, haul, operate, repair and dig (1 first, 2 normal, 3 last, – never; click steps, right click steps back, a column's head steps the
+  whole column).
 - Nothing selected: C Colony (power, air, stores, crew), N Needs you (most urgent first; a click goes to the building; each row lights its number in the strip), G Goals (what Earth pays for, each goal's progress, the Mission Support account), L Earth (the next launch's manifest and the fleet).
 - Overlays: P power (what each building makes or draws), O air (each room's temperature, O2 and CO2). F1 lists every key.
 - **Heat and wear**: every pressurised room has its own temperature (walls lose heat to the day-night outside air; machines, crew and the
@@ -71,7 +82,10 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
 Switches go after the .bat, or after `--` on a Godot command line. Any of `--play`, `--tight`, `--crew N`, `--skip-to SOL` or `--load SLOT`
 (autosave, slot1-3) skips the menu, and so does `--shot` alone. `--screen start|new|load|settings|pause|pause-save|pause-load|pause-settings`
 opens a menu screen (for shots), `--saves DIR` uses another save folder and settings file (test runs leave the real ones alone),
-`--ui-scale X`, `--press "New game;Normal start;wait:60;esc;Save;Slot 1"` clicks menu buttons by their first words (a click script). In a game: `--speed 0-4`,
+`--ui-scale X`, `--press "New game;Normal start;wait:60;esc;Save;Slot 1"` clicks menu buttons by their first words (a click script); in a game
+it also takes `lclick:` / `rclick:` / `hover:` on `crew:N`, `building:ID` (a trailing `*` matches the start of an id) or a ground point `X,Y`,
+`box:TARGET|TARGET` (a left drag), `wheel:N` (N wheel notches, + in), `key:B`, `deck:ID` (a console button by its id, such as `place:grow_module`), `look:TARGET[,DIST]`, `shot:NAME` (a screenshot into `--shots DIR`,
+the run goes on) and `quit`. In a game: `--speed 0-4`,
 `--order bump:ID:+1,off:ID` (+1 = one band up, as Band up), `--select ID|crew:N`, `--cam base|wide|top|colony|block`, `--roofs on|off`, `--overlay power|air`, `--tab colony|needs|goals|earth`, `--manifest ITEM,COUNT;...` (bought after `--skip-to`), `--select ship:N` (a lander), `--more`, `--perf on|off`, `--tab build`, `--place KIND,X,Y[,ROT];...` (sites placed at the start), `--ghost KIND,X,Y[,ROT]` (a pinned ghost), `--look X,Y[,DIST]`, `--thumb KIND` (the model alone, for card pictures in `game/art/thumbs`), `--shot FILE` (saves a screenshot after `--frames N` frames, then quits).
 
 ## Run headless
@@ -82,6 +96,7 @@ dotnet run -c Release --project src/Runner -- --scenario data/scenarios/start_ti
 dotnet run -c Release --project src/Runner -- --crew 1000 --bench 3000  # tick budget: 1000 colonists, ms/tick
 dotnet run -c Release --project src/Runner -- --crew 1000 --sols 2 --every 1 --horizon 2
 dotnet run -c Release --project src/Runner -- --sols 3 --trace-sites --place grow_module,16,6 --place solar_tile,10,-9   # sites from the pad, hour by hour
+dotnet run -c Release --project src/Runner -- --build-run --sols 10 --place grow_module,16,6 --place workshop,8,0 --place regolith_digger,30,-25 --place smelter,22,-30   # when each site stands, waits at the pad, how full each plant's seat was by day (reads only the snapshot: the same file runs on main for a before/after)
 dotnet run -c Release --project src/Runner -- --check-build   # placement refusals, sites built, cancel and take-down give the kit back
 dotnet run -c Release --project src/Runner -- --sols 60 --every 4 --manifest 40,seat,2 --manifest 40,food_pallet,1   # Earth: ships, goals, the manifest and Earth's word on its seats
 ```

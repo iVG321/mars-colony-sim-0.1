@@ -30,6 +30,8 @@ public sealed partial class ConsoleDeck : Control
     Vector2 _laidFor;
 
     public float DeckH { get; private set; } = 182;
+    /// <summary>The deck grew or shrank (a card asked for more room): whatever sits above it moves with it.</summary>
+    public event Action? HeightChanged;
     public float Rise { get; private set; } = 14;
     public float TotalH => DeckH + Rise;
     float _leftW, _rightW;
@@ -64,6 +66,7 @@ public sealed partial class ConsoleDeck : Control
         _body.TabPressed += t => TabPressed?.Invoke(t);
         _body.NeedPressed += id => NeedPressed?.Invoke(id);
         _body.KeyPressed += id => KeyPressed?.Invoke(id);
+        _body.WantChanged += () => { _laidFor = default; Relayout(); HeightChanged?.Invoke(); };
         for (int i = 0; i < Keys; i++)
         {
             var k = new KeyCap();
@@ -87,19 +90,22 @@ public sealed partial class ConsoleDeck : Control
         var view = GetViewportRect().Size;
         if (view == _laidFor) return;
         _laidFor = view;
-        DeckH = HeightFor(view);
         Rise = view.Y < 800 ? 10 : 14;
         bool small = view.X < 1500;
-        float shoulderH = DeckH + Rise;
+        float haleH = small ? 24 : 27;
+        // the shoulders keep the deck's own height; the centre plate rises to show all of a selection's card (to 42% of the window)
+        float baseH = HeightFor(view);
+        DeckH = Mathf.Max(baseH, Mathf.Min(Mathf.Round(view.Y * 0.42f), _body.WantH + 14 + haleH + 6 + 9));
+        float shoulderH = baseH + Rise;
         float keyH = Mathf.Floor((shoulderH - 26 - 2 * 4) / 3f);
         float keyW = Mathf.Floor(keyH * (small ? 1.22f : 1.3f));
         _rightW = 3 * keyW + 2 * 4 + 26;
         _leftW = Mathf.Round(shoulderH * (small ? 1.2f : 1.32f));
         AnchorLeft = 0; AnchorRight = 1; AnchorTop = 1; AnchorBottom = 1;
         OffsetLeft = 0; OffsetRight = 0; OffsetTop = -DeckH; OffsetBottom = 0;
-        _leftShoulder.Position = new Vector2(0, -Rise);
+        _leftShoulder.Position = new Vector2(0, DeckH - baseH - Rise);
         _leftShoulder.Size = new Vector2(_leftW, shoulderH);
-        _rightShoulder.Position = new Vector2(view.X - _rightW, -Rise);
+        _rightShoulder.Position = new Vector2(view.X - _rightW, DeckH - baseH - Rise);
         _rightShoulder.Size = new Vector2(_rightW, shoulderH);
         float btnH = small ? 22 : 25;
         Map.Position = new Vector2(14, 12);
@@ -115,7 +121,6 @@ public sealed partial class ConsoleDeck : Control
         _caption.Position = new Vector2(8, shoulderH - 14);
         _caption.Size = new Vector2(_rightW - 20, 12);
         float cx = _leftW + 6, cw = view.X - _leftW - _rightW - 12;
-        float haleH = small ? 24 : 27;
         _hale.Position = new Vector2(cx + 10, 14);
         _hale.Size = new Vector2(cw - 20, haleH);
         _body.Position = new Vector2(cx + 10, 14 + haleH + 6);

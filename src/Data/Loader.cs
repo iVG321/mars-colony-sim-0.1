@@ -145,6 +145,7 @@ public static class Loader
                 Band = p.TryGetProperty("band", out var bd) ? bd.GetString() : null,
                 Resource = resource,
                 Serves = p.TryGetProperty("serves", out var sv) ? sv.GetString() : null,
+                Work = p.TryGetProperty("work", out var wk) ? wk.GetString() : null,
                 Of = p.TryGetProperty("of", out var of) ? of.GetString() : null,
                 Num = num,
                 In = p.TryGetProperty("in", out var fi) ? Flows(id, fi, res, day, sol, input: true) : Array.Empty<Flow>(),

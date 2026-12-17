@@ -221,7 +221,8 @@ public static class Why
         if (kitWall)
         {
             string what = wall!.IsKit ? "kit" : wall.Name.ToLowerInvariant();
-            string here = string.Format(Inv, "{0:0} of {1:0} kg here", wall.HaveKg, wall.NeedKg);
+            // the work goes only as far as the kit here lets it: say both, so 1400 of 2500 kg is not read as the progress
+            string here = string.Format(Inv, "{0:0} of {1:0} kg here, {2} built", wall.HaveKg, wall.NeedKg, pct);
             var cut = cuts?.FirstOrDefault(c => c.Part == (wall.IsKit ? "Kit" : wall.Name) && c.GotPerS < c.AskedPerS * 0.999);
             if (cut != null) return $"waiting: {what}, {Band(cut.Band)} band ({here})";
             if (wall.Haulers + wall.Waiting > 0 || wall.CarriedKg > 0) return $"crew carrying the {what} ({here})";
