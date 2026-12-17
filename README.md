@@ -84,7 +84,7 @@ Switches go after the .bat, or after `--` on a Godot command line. Any of `--pla
 opens a menu screen (for shots), `--saves DIR` uses another save folder and settings file (test runs leave the real ones alone),
 `--ui-scale X`, `--press "New game;Normal start;wait:60;esc;Save;Slot 1"` clicks menu buttons by their first words (a click script); in a game
 it also takes `lclick:` / `rclick:` / `hover:` on `crew:N`, `building:ID` (a trailing `*` matches the start of an id) or a ground point `X,Y`,
-`key:B`, `deck:ID` (a console button by its id, such as `place:grow_module`), `look:TARGET[,DIST]`, `shot:NAME` (a screenshot into `--shots DIR`,
+`box:TARGET|TARGET` (a left drag), `wheel:N` (N wheel notches, + in), `key:B`, `deck:ID` (a console button by its id, such as `place:grow_module`), `look:TARGET[,DIST]`, `shot:NAME` (a screenshot into `--shots DIR`,
 the run goes on) and `quit`. In a game: `--speed 0-4`,
 `--order bump:ID:+1,off:ID` (+1 = one band up, as Band up), `--select ID|crew:N`, `--cam base|wide|top|colony|block`, `--roofs on|off`, `--overlay power|air`, `--tab colony|needs|goals|earth`, `--manifest ITEM,COUNT;...` (bought after `--skip-to`), `--select ship:N` (a lander), `--more`, `--perf on|off`, `--tab build`, `--place KIND,X,Y[,ROT];...` (sites placed at the start), `--ghost KIND,X,Y[,ROT]` (a pinned ghost), `--look X,Y[,DIST]`, `--thumb KIND` (the model alone, for card pictures in `game/art/thumbs`), `--shot FILE` (saves a screenshot after `--frames N` frames, then quits).
 
@@ -96,6 +96,7 @@ dotnet run -c Release --project src/Runner -- --scenario data/scenarios/start_ti
 dotnet run -c Release --project src/Runner -- --crew 1000 --bench 3000  # tick budget: 1000 colonists, ms/tick
 dotnet run -c Release --project src/Runner -- --crew 1000 --sols 2 --every 1 --horizon 2
 dotnet run -c Release --project src/Runner -- --sols 3 --trace-sites --place grow_module,16,6 --place solar_tile,10,-9   # sites from the pad, hour by hour
+dotnet run -c Release --project src/Runner -- --build-run --sols 10 --place grow_module,16,6 --place workshop,8,0 --place regolith_digger,30,-25 --place smelter,22,-30   # when each site stands, waits at the pad, how full each plant's seat was by day (reads only the snapshot: the same file runs on main for a before/after)
 dotnet run -c Release --project src/Runner -- --check-build   # placement refusals, sites built, cancel and take-down give the kit back
 dotnet run -c Release --project src/Runner -- --sols 60 --every 4 --manifest 40,seat,2 --manifest 40,food_pallet,1   # Earth: ships, goals, the manifest and Earth's word on its seats
 ```

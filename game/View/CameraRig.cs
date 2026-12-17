@@ -7,7 +7,9 @@ public sealed partial class CameraRig : Node3D
     public Camera3D Camera { get; private set; } = null!;
     public Vector3 Focus = Vector3.Zero;
     public float Yaw = Mathf.DegToRad(-30f), Pitch = Mathf.DegToRad(38f), Distance = 55f;
-    public float MinDistance = 6f, MaxDistance = 2500f;
+    public float MinDistance = 4f, MaxDistance = 2500f;
+    /// <summary>One wheel notch: a fifth closer (or further). A fine wheel or a touchpad sends parts of a notch.</summary>
+    const float NotchStep = 0.8f;
     /// <summary>Under a menu: keys and the mouse do nothing.</summary>
     public bool Frozen;
     /// <summary>Where the camera follows (world), or null. Panning lets go.</summary>
@@ -62,16 +64,19 @@ public sealed partial class CameraRig : Node3D
     public override void _UnhandledInput(InputEvent e)
     {
         if (Frozen) return;
-        if (e is InputEventMouseButton mb && mb.Pressed)
+        if (e is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
         {
-            if (mb.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
-            {
-                _wantDistance = mb.ButtonIndex == MouseButton.WheelUp ? Mathf.Max(MinDistance, _wantDistance * 0.85f) : Mathf.Min(MaxDistance, _wantDistance / 0.85f);
-                var from = Camera.ProjectRayOrigin(mb.Position);
-                var dir = Camera.ProjectRayNormal(mb.Position);
-                _zoomToward = dir.Y < -0.05f && mb.ButtonIndex == MouseButton.WheelUp;
-                if (_zoomToward) _zoomAt = from + dir * (-from.Y / dir.Y);
-            }
+            // a fine wheel sends a part of a notch in Factor (0 from some drivers: a whole notch)
+            float notches = mb.Factor > 0 ? Mathf.Min(mb.Factor, 3f) : 1f;
+            ZoomBy(mb.ButtonIndex == MouseButton.WheelUp ? notches : -notches, mb.Position);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (e is InputEventPanGesture pan && Mathf.Abs(pan.Delta.Y) > Mathf.Abs(pan.Delta.X)) { ZoomBy(-pan.Delta.Y * 0.5f, pan.Position); GetViewport().SetInputAsHandled(); }   // two fingers on a touchpad
+        else if (e is InputEventMagnifyGesture mg) { ZoomBy(Mathf.Log(mg.Factor) / -Mathf.Log(NotchStep), mg.Position); GetViewport().SetInputAsHandled(); }    // a pinch
+        else if (e is InputEventKey k && k.Pressed && k.Keycode is Key.Equal or Key.KpAdd or Key.Minus or Key.KpSubtract)
+        {
+            ZoomBy(k.Keycode is Key.Equal or Key.KpAdd ? 1.5f : -1.5f, GetViewport().GetVisibleRect().Size / 2);
+            GetViewport().SetInputAsHandled();
         }
         if (e is InputEventMouseMotion mm)
         {
@@ -82,6 +87,17 @@ public sealed partial class CameraRig : Node3D
             }
             if ((mm.ButtonMask & MouseButtonMask.Middle) != 0) { Follow = null; Pan(new Vector2(-mm.Relative.X, -mm.Relative.Y) * Distance * 0.0018f); }
         }
+    }
+
+    /// <summary>Zoom by some notches (+ in, - out), in toward the ground under the screen point.</summary>
+    public void ZoomBy(float notches, Vector2 at)
+    {
+        if (Camera == null || notches == 0) return;
+        _wantDistance = Mathf.Clamp(_wantDistance * Mathf.Pow(NotchStep, notches), MinDistance, MaxDistance);
+        var from = Camera.ProjectRayOrigin(at);
+        var dir = Camera.ProjectRayNormal(at);
+        _zoomToward = dir.Y < -0.05f && notches > 0;
+        if (_zoomToward) _zoomAt = from + dir * (-from.Y / dir.Y);
     }
 
     void Place()

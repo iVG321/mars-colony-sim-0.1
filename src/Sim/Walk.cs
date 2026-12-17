@@ -119,7 +119,8 @@ public sealed partial class Colony
             }
         }
         // a job the player gave them goes on through the night (a rest order is at home anyway)
-        bool night = IsNight(LocalHourAt(t)) && (_cByYou[i] < 0 || _cJob[i] == JobRest);
+        // a load in hand is put down at its site first (not held at the airlock all night), then bed
+        bool night = IsNight(LocalHourAt(t)) && (_cByYou[i] < 0 || _cJob[i] == JobRest) && _cCarry[i] <= 0;
 
         // a job's own step where they stand: a load put down at its site, or a turn at its source for one (Build.cs)
         if (_cJob[i] == JobHaul && _cPhase[i] == AtPlace)
@@ -158,12 +159,13 @@ public sealed partial class Colony
         {
             TakeOrder(i, t);
         }
-        night = IsNight(LocalHourAt(t)) && (_cByYou[i] < 0 || _cJob[i] == JobRest);
+        night = IsNight(LocalHourAt(t)) && (_cByYou[i] < 0 || _cJob[i] == JobRest) && _cCarry[i] <= 0;
 
         // what they want: bed at night; by day a job for the colony if there is one, else a stay indoors, now and then a chore outside
         if (night)
         {
-            if (_cCarry[i] <= 0) { if (_cTask[i] >= 0) DropTask(i); _cJob[i] = JobNone; _cFor[i] = -1; _cByYou[i] = -1; } // a crate in hand stays in hand till morning
+            if (_cTask[i] >= 0) DropTask(i);
+            _cJob[i] = JobNone; _cFor[i] = -1; _cByYou[i] = -1;
             if (_cGoal[i] != home) { _cGoal[i] = home; _cStay[i] = t; }
             if (_cPick[i] >= 0 && _cAt[i] == home && !_cOut[i] && _cPhase[i] == AtPlace) { _cPick[i] = -1; Leg(i, home, t); return; } // to bed
         }

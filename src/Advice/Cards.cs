@@ -66,8 +66,9 @@ public static class Cards
             CrewDoing.Walking => $"Walking to {Name(c.AtId)}" + Purpose(c, jobFor) + (c.Outside ? " (suited)" : ""),
             CrewDoing.WaitingLock => $"In the airlock, waiting for a cycle ({(c.Outside ? "coming in" : "going out")})",
             CrewDoing.Hauling => c.CarryKg > 0
-                ? string.Format(Inv, "Carrying {0:0} kg of kit to {1} (suited)", c.CarryKg, jobFor)
-                : $"Fetching kit from the cargo pad for {jobFor} (suited)",
+                ? AtSource(s, c) ? string.Format(Inv, "Loading {0:0} kg of kit onto the cart at {1} for {2} (suited)", c.CarryKg, Name(c.AtId), jobFor)
+                    : string.Format(Inv, "Carrying {0:0} kg of kit to {1} (suited)", c.CarryKg, jobFor)
+                : AtSource(s, c) ? $"Waiting at {Name(c.AtId)} for a load for {jobFor} (suited)" : $"Fetching kit from the cargo pad for {jobFor} (suited)",
             CrewDoing.Building => byId.TryGetValue(c.AtId, out var site) && site.Work is { Down: true } ? $"Taking down {Name(c.AtId)} (suited)" : $"Building {Name(c.AtId)} (suited)",
             CrewDoing.Tending => $"Tending {Name(c.AtId)} (suited)",
             CrewDoing.FetchingSpares => c.CarryKg > 0
@@ -108,6 +109,9 @@ public static class Cards
         return new Card(c.Name, why, lines);
     }
 
+    /// <summary>Standing (not on a leg) at a building that is not the one their job is for: the pad or another source.</summary>
+    static bool AtSource(ColonySnapshot s, CrewMemberSnap c) => s.TimeS >= c.T1 && c.JobFor != null && c.AtId != c.JobFor;
+
     static string Purpose(CrewMemberSnap c, string jobFor) => c.Job switch
     {
         CrewJob.Eat => " for a meal",
@@ -136,6 +140,19 @@ public static class Cards
                 CrewJob.Tend => $"Ordered by you: tend {jobFor}",
                 _ => "Ordered by you",
             };
+        // standing at the pad with empty hands: what the load waits on (the queue, an older site, an empty pad, the band)
+        if (c.Doing == CrewDoing.Hauling && c.CarryKg <= 0 && AtSource(s, c) && c.JobFor != null && byId.TryGetValue(c.JobFor, out var site) && site.Work is { } w)
+        {
+            var kit = w.Materials.Where(m => m.NeedKg > 0 && m.HaveKg < m.NeedKg).MinBy(m => m.HaveKg / m.NeedKg);
+            string wait = kit == null ? "the site has all it needs; they go back to their day"
+                : s.Cuts.FirstOrDefault(x => x.BuildingId == site.Id && x.Part == (kit.IsKit ? "Kit" : kit.Name) && x.GotPerS < x.AskedPerS * 0.999) is { } cut
+                    ? $"the {(kit.IsKit ? "kit" : kit.Name.ToLowerInvariant())} is held back: {Why.Band(cut.Band)} band"
+                : kit.KitClaimed ? "the kit on the pad goes to an older site first"
+                : kit.SourceKg < kit.LoadKg - 1e-6 ? string.Format(Inv, "only {0:0} kg left there, a load is {1:0} kg", kit.SourceKg, kit.LoadKg)
+                : kit.Waiting > 1 ? $"their turn at the crates ({kit.Waiting} waiting)"
+                : "their turn at the crates";
+            return (c.ByYou ? "Ordered by you, waiting: " : "Waiting at the pad: ") + wait;
+        }
         if (c.OrderWaiting) return c.CarryKg > 0 ? "Your order is next: after the load in their hands is put down" : "Your order is next";
         return c.Job switch
         {

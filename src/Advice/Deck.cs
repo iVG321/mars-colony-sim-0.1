@@ -489,14 +489,17 @@ public static partial class Deck
         for (int w = 0; w < WorkKind.Names.Length; w++)
             work.Add(new DeckRow(Cap(WorkKind.Names[w]), Level(c.Priorities.Count > w ? c.Priorities[w] : WorkKind.Normal), Tone.Calm,
                 "Their priority for this work: 1 first, 2 normal, 3 last, – never. Set it in the Jobs tab (J)"));
-        return new DeckCard(c.Name, c.Outside ? "Colonist · outside, suited" : "Colonist", Status(c), tone, card.Why, "crew",
+        return new DeckCard(c.Name, c.Outside ? "Colonist · outside, suited" : "Colonist", Status(c, s.TimeS), tone, card.Why, "crew",
             new[] { new DeckColumn("DOING", where), new DeckColumn("NEEDS", needs), new DeckColumn("WORK", work) });
     }
 
     public static string Level(int v) => v == WorkKind.Never ? "–" : v.ToString(Inv);
 
     /// <summary>A colonist's state in two words, for the card's pill and the crew lists.</summary>
-    public static string Status(CrewMemberSnap c) => !c.Alive ? "dead" : c.Doing switch
+    /// <summary>A colonist's state in two words. With the snapshot's time, a hauler standing still says which step it is at.</summary>
+    public static string Status(CrewMemberSnap c, double nowS = double.NaN) => !c.Alive ? "dead"
+        : c.Doing == CrewDoing.Hauling && nowS >= c.T1 ? (c.CarryKg <= 0 ? "waiting for a load" : c.AtId == c.JobFor ? "unloading kit" : "loading the cart")
+        : c.Doing switch
     {
         CrewDoing.Sleeping => "asleep", CrewDoing.Chore => c.Job == CrewJob.Go ? "sent out" : "on a chore", CrewDoing.Walking => c.Job == CrewJob.Eat ? "to a meal" : "walking",
         CrewDoing.WaitingLock => "in the airlock", CrewDoing.Hauling => "hauling kit", CrewDoing.Building => "building", CrewDoing.Tending => "tending",
@@ -514,7 +517,7 @@ public static partial class Deck
             if (!c.Alive || c.Job is CrewJob.None or CrewJob.Eat or CrewJob.Rest) continue;
             if (c.JobFor != b.Id) continue;
             bool at = c.AtId == b.Id && c.Doing != CrewDoing.Walking;
-            string what = Status(c) + (c.ByYou ? " · your order" : "") + (c.CarryKg > 0 ? string.Format(Inv, " · {0:0} kg", c.CarryKg) : "");
+            string what = Status(c, s.TimeS) + (c.ByYou ? " · your order" : "") + (c.CarryKg > 0 ? string.Format(Inv, " · {0:0} kg", c.CarryKg) : "");
             (at ? here : coming).Add(new DeckRow(c.Name, what, c.ByYou ? Tone.Notice : Tone.Calm, Cards.Colonist(s, c).Why));
         }
         if (here.Count == 0 && coming.Count == 0) return null;
@@ -528,7 +531,7 @@ public static partial class Deck
     public static DeckCard Group(ColonySnapshot s, IReadOnlyList<CrewMemberSnap> crew)
     {
         var cols = new List<DeckColumn>();
-        var rows = crew.Select(c => new DeckRow(c.Name, Status(c) + (c.ByYou ? " · your order" : ""), c.ByYou ? Tone.Notice : Tone.Calm, Cards.Colonist(s, c).Why)).ToList();
+        var rows = crew.Select(c => new DeckRow(c.Name, Status(c, s.TimeS) + (c.ByYou ? " · your order" : ""), c.ByYou ? Tone.Notice : Tone.Calm, Cards.Colonist(s, c).Why)).ToList();
         const int per = 5;
         for (int k = 0; k < rows.Count && cols.Count < 3; k += per) cols.Add(new DeckColumn(k == 0 ? "CREW" : "", rows.Skip(k).Take(per).ToList()));
         if (rows.Count > per * 3) cols[^1] = cols[^1] with { Rows = cols[^1].Rows.Append(new DeckRow($"+{rows.Count - per * 3} more", "")).ToList() };

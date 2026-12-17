@@ -96,7 +96,7 @@ public sealed partial class Hud : CanvasLayer
         _keysHelp.AddThemeStyleboxOverride("panel", style);
         var help = new Label
         {
-            Text = "KEYS\n\nSpace  pause / run        1-4  speed 1x 3x 6x 10x\nWASD / arrows  pan        Q / E  turn        wheel  zoom\nright-drag  tilt and turn        middle-drag  pan\n\n"
+            Text = "KEYS\n\nSpace  pause / run        1-4  speed 1x 3x 6x 10x\nWASD / arrows  pan        Q / E  turn        wheel or + / -  zoom (towards the mouse)\nright-drag  tilt and turn        middle-drag  pan\n\n"
                  + "Click  a building or a colonist        Esc  clear the selection\nPgUp / PgDn  band up / down        X  switch off / on        M  more (the full why card)\n"
                  + "Drag  a box round colonists        Right click  (crew picked) do this now: build a site, carry kit from the pad, run a plant, go there\n"
                  + "I  go inside and rest        F  follow a colonist        J  jobs (work priorities)\n"
@@ -106,6 +106,7 @@ public sealed partial class Hud : CanvasLayer
         _keysHelp.AddChild(help);
         root.AddChild(_keysHelp);
         GetViewport().SizeChanged += PlaceMore;
+        _deck.HeightChanged += PlaceMore;
     }
 
     void PlaceMore()
@@ -223,7 +224,7 @@ public sealed partial class Hud : CanvasLayer
             if (!c.Alive) continue;
             var lv = new byte[WorkKind.Names.Length];
             for (int w = 0; w < lv.Length; w++) lv[w] = c.Priorities.Count > w ? c.Priorities[w] : (byte)WorkKind.Normal;
-            rows.Add(new JobRow(c.Index, c.Name, Deck.Status(c) + (c.ByYou ? " · your order" : ""), lv, lit?.Contains(c.Index) == true));
+            rows.Add(new JobRow(c.Index, c.Name, Deck.Status(c, s.TimeS) + (c.ByYou ? " · your order" : ""), lv, lit?.Contains(c.Index) == true));
         }
         if (lit is { Count: > 0 }) rows = rows.OrderByDescending(r => r.Lit).ToList();
         return rows;

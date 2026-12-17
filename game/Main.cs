@@ -213,6 +213,15 @@ public partial class Main : Node3D
             GD.Print(string.Format(Inv, "press: {0} at {1:0},{2:0}", step, at.X, at.Y));
             return;
         }
+        if (step.StartsWith("wheel:", StringComparison.Ordinal))   // wheel:N  N wheel notches at the window's centre (+ in, - out)
+        {
+            int n = int.Parse(step[6..], Inv);
+            var at = GetViewport().GetVisibleRect().Size / 2;
+            for (int i = 0; i < Math.Abs(n); i++)
+                Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, Pressed = true, Factor = 1 });
+            GD.Print($"press: {step}");
+            return;
+        }
         if (step.StartsWith("box:", StringComparison.Ordinal))   // box:TARGET|TARGET a left drag from one to the other (a box round colonists)
         {
             var ends = step[4..].Split('|');
