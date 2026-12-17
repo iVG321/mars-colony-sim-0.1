@@ -213,6 +213,17 @@ public partial class Main : Node3D
             GD.Print(string.Format(Inv, "press: {0} at {1:0},{2:0}", step, at.X, at.Y));
             return;
         }
+        if (step.StartsWith("box:", StringComparison.Ordinal))   // box:TARGET|TARGET a left drag from one to the other (a box round colonists)
+        {
+            var ends = step[4..].Split('|');
+            if (_session?.ScreenOf(ends[0]) is not { } a || _session.ScreenOf(ends[1]) is not { } b) { GD.Print($"press: {step} NOT ON SCREEN"); return; }
+            Input.ParseInputEvent(new InputEventMouseButton { Position = a, GlobalPosition = a, ButtonIndex = MouseButton.Left, ButtonMask = MouseButtonMask.Left, Pressed = true });
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = (a + b) / 2, GlobalPosition = (a + b) / 2, ButtonMask = MouseButtonMask.Left });
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = b, GlobalPosition = b, ButtonMask = MouseButtonMask.Left });
+            Input.ParseInputEvent(new InputEventMouseButton { Position = b, GlobalPosition = b, ButtonIndex = MouseButton.Left, Pressed = false });
+            GD.Print($"press: {step}");
+            return;
+        }
         if (step.StartsWith("hover:", StringComparison.Ordinal))   // hover:TARGET the mouse over it (a ghost follows)
         {
             if (_session?.ScreenOf(step[6..]) is not { } at) { GD.Print($"press: {step} NOT ON SCREEN"); return; }

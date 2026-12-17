@@ -80,6 +80,7 @@ public partial class GameSession : Node3D
     Vector2 _pressAt;
     bool _roofsPinned;
     const float RoofsOffBelowM = 60f;
+    const float PickPx = 18f;   // a click this close to a colonist on screen picks them
 
     /// <param name="backdrop">Behind the start menu: no console, no sim thread.</param>
     public GameSession(ColonyHost host, Dictionary<string, string> args, string? autosavePath, int speedIndex, bool backdrop = false)
@@ -717,15 +718,18 @@ public partial class GameSession : Node3D
         var dir = cam.ProjectRayNormal(screen);
         var s = _live.Latest;
         double now = _live.TimeNowS;
-        // colonists first: the nearest one to the ray, within a body's width
-        int best = -1; float bestD = 0.9f;
+        // colonists first: the nearest one on screen to the click, within a body's width or PickPx, whichever is more (a far figure is
+        // a few pixels wide: a click near it still takes it). Hidden under a roof: not pickable.
+        int best = -1; float bestD = float.MaxValue;
         for (int i = 0; i < s.Colonists.Count; i++)
         {
-            var p = CrewLayer.Place(s.Colonists[i], now, _buildings.IndoorFloorY).Origin + new Vector3(0, 0.9f, 0);
-            float along = (p - from).Dot(dir);
-            if (along <= 0) continue;
-            float d = (from + dir * along).DistanceTo(p);
-            if (d < bestD) { bestD = d; best = i; }
+            var c = s.Colonists[i];
+            if (!c.Outside && !_buildings.Cutaway) continue;
+            var p = CrewLayer.Place(c, now, _buildings.IndoorFloorY).Origin + new Vector3(0, 0.9f, 0);
+            if (cam.IsPositionBehind(p)) continue;
+            float d = cam.UnprojectPosition(p).DistanceTo(screen);
+            float body = cam.UnprojectPosition(p + cam.GlobalBasis.X * 0.6f).DistanceTo(cam.UnprojectPosition(p));
+            if (d < Mathf.Max(PickPx, body) && d < bestD) { bestD = d; best = i; }
         }
         if (best >= 0) { _group = null; Select($"crew:{best}"); return; }
         if (Mathf.Abs(dir.Y) > 1e-4f && -from.Y / dir.Y > 0)
