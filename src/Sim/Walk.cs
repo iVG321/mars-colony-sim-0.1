@@ -59,7 +59,7 @@ public sealed partial class Colony
             _cAt[i] = _cGoal[i] = home;
             var (x, y) = Spot(i, home, false);
             Stand(i, x, y, 0);
-            _cStay[i] = _insideStayS * (0.25 + Next01());
+            _cStay[i] = _insideStayS * (0.05 + 0.6 * Next01()); // the first stays are short: the crew are up and about within a few real seconds at 1x
             _cNext[i] = _rethinkS * (i + 0.5) / n; // staggered
         }
     }
