@@ -46,6 +46,9 @@ public sealed class ColonyHost
         => Placement.Check(data, kind, x, y, rot, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)));
 
     /// <summary>A ghost near a port snaps onto it (an airlock onto the base): the centre and turn that dock it, or null if none is near.</summary>
+    public static List<(double X, double Y, double PortX, double PortY)> FreeDocks(GameData data, ColonySnapshot s, string kind, double rot)
+        => Placement.FreeDocks(data, kind, rot, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)).ToList());
+
     public static (double X, double Y)? SnapToDock(GameData data, ColonySnapshot s, string kind, double x, double y, double rot, double withinM)
         => Placement.SnapToDock(data, kind, x, y, rot, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)).ToList(), withinM);
 
@@ -78,6 +81,11 @@ public sealed class ColonyHost
 
     /// <summary>Copies the colony now; the job runs the copy ahead on any thread and leaves the colony alone.</summary>
     public Func<ForecastSnapshot> PrepareForecast(double horizonSols) => Forecaster.Prepare(_colony, horizonSols, Data.Crew.Need("co2_danger_kpa"), Data.Earth.SeatCheckSols, Data.Earth.CheckCrewSols);
+
+    /// <summary>Copies the colony now with one building switched off; the job runs that copy ahead (spine confirm horizon) on any thread.
+    /// The confirm before taking down or switching off a power source quotes it.</summary>
+    public Func<ForecastSnapshot> PrepareWithout(string buildingId)
+        => Forecaster.PrepareWithout(_colony, buildingId, Data.Spine.ConfirmCheckSols, Data.Crew.Need("co2_danger_kpa"));
 
     public long Tick => _colony.Tick;
     public double TimeS => _colony.TimeS;

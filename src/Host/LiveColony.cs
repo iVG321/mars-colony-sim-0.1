@@ -24,6 +24,7 @@ public sealed class LiveColony : IDisposable
     volatile bool _forecastBusy;
     double _speed;
     readonly ConcurrentQueue<(string Path, TaskCompletionSource<SaveCost> Done)> _saves = new();
+    readonly ConcurrentQueue<(string Id, TaskCompletionSource<ForecastSnapshot> Done)> _whatIfs = new();
     readonly object _writeLock = new();
     readonly string? _autosavePath;
     long _autosaveSol;
@@ -117,6 +118,7 @@ public sealed class LiveColony : IDisposable
             while (_orders.TryDequeue(out var o)) { _host.Order(o); changed = true; forecastWanted = true; }
             if (changed) _host.ApplyOrders();
             TakeSaves();
+            TakeWhatIfs();
 
             owed = speed > 0 ? Math.Min(owed + realS * speed * TicksPerSecondAt1x, speed * TicksPerSecondAt1x * 0.25 + 1) : 0;
             int steps = 0;
@@ -159,6 +161,31 @@ public sealed class LiveColony : IDisposable
             // sleep until the next tick is due (or a short nap while paused, to pick up orders)
             double waitMs = speed > 0 ? Math.Max(0, (1 - owed) / (speed * TicksPerSecondAt1x) * 1000) : 15;
             Thread.Sleep((int)Math.Clamp(waitMs, 1, 15));
+        }
+    }
+
+    /// <summary>The forecast with one building switched off (a what-if): the copy is taken between two ticks, run on a pool thread.</summary>
+    public Task<ForecastSnapshot> ForecastWithout(string buildingId)
+    {
+        var done = new TaskCompletionSource<ForecastSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _whatIfs.Enqueue((buildingId, done));
+        if (!_thread.IsAlive) TakeWhatIfs();
+        return done.Task;
+    }
+
+    void TakeWhatIfs()
+    {
+        while (_whatIfs.TryDequeue(out var req))
+        {
+            Func<ForecastSnapshot> job;
+            try { job = _host.PrepareWithout(req.Id); }
+            catch (Exception e) { req.Done.SetException(e); continue; }
+            var done = req.Done;
+            Task.Run(() =>
+            {
+                try { done.SetResult(job()); }
+                catch (Exception e) { done.SetException(e); }
+            });
         }
     }
 

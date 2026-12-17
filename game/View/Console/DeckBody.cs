@@ -31,14 +31,14 @@ public sealed partial class DeckBody : Control
     readonly Label _why = new() { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Stop };
     string _tab = "colony";
     bool _nothing = true;
-    static readonly string[] TabIds = { "colony", "needs", "goals", "earth", "build", "jobs" };
+    static readonly string[] TabIds = { "colony", "needs", "power", "goals", "earth", "build", "jobs" };
 
     public string Tab => _tab;
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Pass;
-        foreach (var (id, label) in new[] { ("colony", "Colony"), ("needs", "Needs you"), ("goals", "Goals"), ("earth", "Earth"), ("build", "Build"), ("jobs", "Jobs") })
+        foreach (var (id, label) in new[] { ("colony", "Colony"), ("needs", "Needs you"), ("power", "Power"), ("goals", "Goals"), ("earth", "Earth"), ("build", "Build"), ("jobs", "Jobs") })
         {
             var b = new Button { Text = label, ToggleMode = true, FocusMode = FocusModeEnum.None };
             string tab = id;
@@ -58,6 +58,7 @@ public sealed partial class DeckBody : Control
         AddChild(_jobs);
         _jobs.Pressed += id => KeyPressed?.Invoke(id);
         AddChild(_columns);
+        _columns.Picked += id => NeedPressed?.Invoke(id);
         AddChild(_head);
         _head.KeyPressed += id => KeyPressed?.Invoke(id);
         _why.AddThemeFontSizeOverride("font_size", 14);
@@ -147,18 +148,14 @@ public sealed partial class DeckBody : Control
     {
         if (!_nothing) { _nothing = true; Arrange(); }
         Want(0);
-        for (int i = 0; i < _tabs.Count; i++)
-        {
-            _tabs[i].SetPressedNoSignal(TabIds[i] == _tab);
-            string text = TabIds[i] switch { "needs" => needs.Count > 0 ? $"Needs you · {needs.Count}" : "Needs you", _ => _tabs[i].Text };
-            if (_tabs[i].Text != text) { _tabs[i].Text = text; Arrange(); }
-        }
+        TabLabels(needs.Count, true);
         _tabHint.Text = _tab switch
         {
             "needs" => "MOST URGENT FIRST · EACH ROW LIGHTS ITS NUMBER UP TOP · CLICK GOES TO THE BUILDING",
             "goals" => "WHAT EARTH PAYS MISSION SUPPORT FOR · EACH PAYS ONCE",
             "earth" => "THE NEXT LAUNCH'S MANIFEST · CLICK ADDS · RIGHT CLICK TAKES OFF · EARTH HOLDS SEATS IT CAN'T HOUSE OR FEED",
             "build" => buildHint ?? "PICK ONE · ITS KIT COMES FROM THE CARGO PAD · THE CREW CARRY IT AND BUILD IT",
+            "power" => "BANDS TOP FIRST · EACH MAY DRAW THE BATTERY DOWN TO ITS FLOOR · CLICK A BUILDING: BAND UP / DOWN ON ITS CARD (PGUP / PGDN)",
             "jobs" => "1 FIRST · 2 NORMAL · 3 LAST · – NEVER · CLICK STEPS · RIGHT CLICK BACK · A HEAD SETS THE COLUMN",
             _ => "THE COLONY AT A GLANCE · HOVER THE TOP STRIP FOR MORE",
         };
@@ -169,10 +166,21 @@ public sealed partial class DeckBody : Control
         else _columns.Show(_tab == "goals" ? goals : colony);
     }
 
-    public void ShowSelection(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> levers)
+    // the tabs stay up with a selection too, so their count is kept current either way
+    void TabLabels(int needCount, bool pressed)
+    {
+        for (int i = 0; i < _tabs.Count; i++)
+        {
+            _tabs[i].SetPressedNoSignal(pressed && TabIds[i] == _tab);
+            string text = TabIds[i] switch { "needs" => needCount > 0 ? $"Needs you · {needCount}" : "Needs you", _ => _tabs[i].Text };
+            if (_tabs[i].Text != text) { _tabs[i].Text = text; Arrange(); }
+        }
+    }
+
+    public void ShowSelection(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> levers, int needCount)
     {
         if (_nothing) { _nothing = false; Arrange(); }
-        foreach (var t in _tabs) t.SetPressedNoSignal(false);
+        TabLabels(needCount, false);
         // all of the card: the head's name and levers, or the why line over the longest column, whichever is taller
         float tabH = Small ? 21 : 23, bh = Small ? 21 : 23, line = Small ? 17 : 19, colHead = Small ? 9 : 10, whyH = Small ? 19 : 21;
         int leverRows = (Math.Min(levers.Count(k => k != null), SelectionHead.LeverPool) + 1) / 2;
@@ -288,8 +296,9 @@ public sealed partial class BuildGrid : Control
         while (name.Length > 4 && MetalPaint.Width(MetalPaint.Bold, name, 13) > r.Size.X - tx - 6) name = name[..^2] + "…";
         MetalPaint.Text(b, MetalPaint.Bold, new Vector2(tx, r.Size.Y / 2 - 2), name, 13, c.Lit ? MetalPaint.Teal : MetalPaint.Ink);
         string badge = c.Badge;
-        while (badge.Length > 4 && MetalPaint.Width(MetalPaint.Face, badge, 11) > r.Size.X - tx - 6) badge = badge[..^2] + "…";
-        MetalPaint.Text(b, MetalPaint.Face, new Vector2(tx, r.Size.Y / 2 + 13), badge, 11, MetalPaint.ToneInk(c.BadgeTone, MetalPaint.InkDim));
+        int bs = MetalPaint.Width(MetalPaint.Face, badge, 11) > r.Size.X - tx - 6 ? 10 : 11;   // one size down before cutting it
+        while (badge.Length > 4 && MetalPaint.Width(MetalPaint.Face, badge, bs) > r.Size.X - tx - 6) badge = badge[..^2] + "…";
+        MetalPaint.Text(b, MetalPaint.Face, new Vector2(tx, r.Size.Y / 2 + 13), badge, bs, MetalPaint.ToneInk(c.BadgeTone, MetalPaint.InkDim));
     }
 }
 
@@ -299,6 +308,21 @@ public sealed partial class DeckColumns : Control
     public bool Small { get; set; }
     IReadOnlyList<DeckColumn> _cols = Array.Empty<DeckColumn>();
     readonly List<(Rect2 Rect, string Tip)> _tips = new();
+    readonly List<(Rect2 Rect, string Id)> _picks = new();
+    /// <summary>A row that names a building was clicked: its id.</summary>
+    public event Action<string>? Picked;
+
+    public override void _GuiInput(InputEvent e)
+    {
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb)
+            foreach (var (r, id) in _picks)
+                if (r.HasPoint(mb.Position)) { Picked?.Invoke(id); AcceptEvent(); return; }
+        if (e is InputEventMouseMotion mm)
+        {
+            var shape = _picks.Any(p => p.Rect.HasPoint(mm.Position)) ? CursorShape.PointingHand : CursorShape.Arrow;
+            if (MouseDefaultCursorShape != shape) MouseDefaultCursorShape = shape;
+        }
+    }
 
     public DeckColumns() { MouseFilter = MouseFilterEnum.Pass; TooltipText = " "; }
 
@@ -317,24 +341,28 @@ public sealed partial class DeckColumns : Control
     public override void _Draw()
     {
         _tips.Clear();
+        _picks.Clear();
         int n = Math.Max(1, _cols.Count);
         float gap = 18, w = (Size.X - gap * (n - 1)) / n;
         int size = Small ? 13 : 14, head = Small ? 9 : 10;
         float line = Small ? 17 : 19;
+        int fit = (int)Math.Max(1, Math.Floor((Size.Y - head - 6) / line));
         for (int i = 0; i < _cols.Count; i++)
         {
             float x = i * (w + gap);
             if (i > 0) DrawLine(new Vector2(x - gap / 2, 2), new Vector2(x - gap / 2, Size.Y - 2), new Color(1, 1, 1, 0.07f), 1f);
             var col = _cols[i];
-            float y = head + 3;
-            MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x, y), col.Head, head, MetalPaint.InkFaint);
-            y += 3;
-            int rows = (int)Math.Min(col.Rows.Count, Math.Max(1, Math.Floor((Size.Y - y) / line)));
-            if (col.Rows.Count == 0) MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y + line - 4), "nothing", size, MetalPaint.InkFaint);
+            // an overflowing column wraps into an empty neighbour rather than hiding rows behind "+N more"
+            bool wrap = col.Rows.Count > fit && i + 1 < _cols.Count && _cols[i + 1].Rows.Count == 0;
+            float y0 = head + 6;
+            MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x, head + 3), col.Head, head, MetalPaint.InkFaint);
+            int rows = Math.Min(col.Rows.Count, wrap ? fit * 2 : fit);
+            if (col.Rows.Count == 0) MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y0 + line - 4), "nothing", size, MetalPaint.InkFaint);
             for (int k = 0; k < rows; k++)
             {
                 var row = col.Rows[k];
-                y += line;
+                float y = y0 + (k % fit + 1) * line;
+                if (k == fit) x += w + gap;
                 var ink = MetalPaint.ToneInk(row.Tone, MetalPaint.Ink);
                 float rw = row.Right.Length > 0 ? MetalPaint.Width(MetalPaint.Bold, row.Right, size) : 0;
                 string left = row.Left;
@@ -344,6 +372,7 @@ public sealed partial class DeckColumns : Control
                 MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y - 4), left, size, leftInk);
                 if (row.Right.Length > 0) MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + w - rw, y - 4), row.Right, size, ink);
                 if (row.Tip.Length > 0 || left != row.Left) _tips.Add((new Rect2(x, y - line, w, line), row.Tip.Length > 0 ? row.Tip : row.Left));
+                if (row.Pick != null) _picks.Add((new Rect2(x, y - line, w, line), row.Pick));
             }
             if (col.Rows.Count > rows)
             {
@@ -351,6 +380,7 @@ public sealed partial class DeckColumns : Control
                 MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + w - MetalPaint.Width(MetalPaint.Face, more, 11), head + 3), more, 11, MetalPaint.InkFaint);
                 _tips.Add((new Rect2(x, 0, w, head + 6), string.Join("\n", col.Rows.Skip(rows).Select(r => r.Right.Length > 0 ? $"{r.Left}: {r.Right}" : r.Left))));
             }
+            if (wrap) i++;   // the neighbour's room is used: skip its (empty) column
         }
     }
 }
@@ -402,6 +432,7 @@ public sealed partial class NeedsList : Control
         int shown = Math.Min(needs.Count, needs.Count > fit ? fit - 1 : fit);
         _shown.Clear();
         float colW = (Size.X - 20) / 2;
+        float rowW = shown <= perCol && needs.Count <= shown ? Size.X : colW;   // one column: rows use the whole width
         for (int i = 0; i < _rows.Count; i++)
         {
             var b = _rows[i];
@@ -411,7 +442,7 @@ public sealed partial class NeedsList : Control
             _shown.Add((MetalPaint.ToneInk(n.Tone, MetalPaint.InkDim), n.Title, n.Detail, n.BuildingId));
             int col = i / perCol, row = i % perCol;
             b.Position = new Vector2(col * (colW + 20), row * line);
-            b.Size = new Vector2(colW, line);
+            b.Size = new Vector2(rowW, line);
             b.Disabled = n.BuildingId == null;
             b.MouseDefaultCursorShape = n.BuildingId != null ? CursorShape.PointingHand : CursorShape.Arrow;
             b.TooltipText = n.Detail.Length > 0 ? $"{n.Title}: {n.Detail}" : n.Title;

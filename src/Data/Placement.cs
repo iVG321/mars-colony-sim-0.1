@@ -104,14 +104,35 @@ public static class Placement
                 worst = new PlaceCheck(PlaceProblem.Clearance, o.Id, o.Kind, need, gap);
             }
         }
-        if (!worst.Ok) return worst;
+        // a room that is not docked is wrong first of all: say so before any ring (a ring away from a port is no help to the player)
         if (d.Pressurised && anyRoom && !dockedToRoom) return new PlaceCheck(PlaceProblem.MustDock, null, null, 0, 0);
-        return PlaceCheck.Fine;
+        return worst;
     }
 
     static double Ring(BuildingDef d) => Math.Max(d.Clearance.All, Math.Max(d.Clearance.Homes, d.Clearance.Same));
 
-    /// <summary>The nearest spot within reach (m) where one of the kind's docks meets a free dock of another building, or null.</summary>
+    /// <summary>Every spot where a building of this kind, turned rot, docks to a port of another building and passes the rule: its centre and
+    /// the port it joins (world metres). What the ghost marks while a room is being placed.</summary>
+    public static List<(double X, double Y, double PortX, double PortY)> FreeDocks(GameData data, string kind, double rot, IReadOnlyList<Footprint> others)
+    {
+        var list = new List<(double, double, double, double)>();
+        if (!data.Buildings.TryGetValue(kind, out var d) || d.Docks.Count == 0) return list;
+        foreach (var o in others)
+        {
+            if (!data.Buildings.TryGetValue(o.Kind, out var od) || od.Docks.Count == 0) continue;
+            foreach (var q in Docks(od, o.X, o.Y, o.Rot))
+                foreach (var p in Docks(d, 0, 0, rot))
+                {
+                    if (p.Nx * q.Nx + p.Ny * q.Ny > -0.5) continue;
+                    double cx = q.X - p.X, cy = q.Y - p.Y;
+                    if (Check(data, kind, cx, cy, rot, others).Ok) list.Add((cx, cy, q.X, q.Y));
+                }
+        }
+        return list;
+    }
+
+    /// <summary>The nearest spot within reach (m) where one of the kind's docks meets a free dock of another building, or null. Near is by the
+    /// port or by the spot's centre, whichever is closer: a player points at the port, or where the room would stand.</summary>
     public static (double X, double Y)? SnapToDock(GameData data, string kind, double x, double y, double rot, IReadOnlyList<Footprint> others, double reach)
     {
         if (!data.Buildings.TryGetValue(kind, out var d) || d.Docks.Count == 0) return null;
@@ -126,7 +147,7 @@ public static class Placement
                 {
                     if (p.Nx * q.Nx + p.Ny * q.Ny > -0.5) continue; // faces must look at each other
                     double cx = q.X - p.X, cy = q.Y - p.Y;
-                    double dist = Math.Sqrt((cx - x) * (cx - x) + (cy - y) * (cy - y));
+                    double dist = Math.Min(Math.Sqrt((cx - x) * (cx - x) + (cy - y) * (cy - y)), Math.Sqrt((q.X - x) * (q.X - x) + (q.Y - y) * (q.Y - y)));
                     if (dist < bestD && Check(data, kind, cx, cy, rot, others).Ok) { bestD = dist; best = (cx, cy); }
                 }
         }

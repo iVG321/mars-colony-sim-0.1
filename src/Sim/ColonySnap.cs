@@ -369,9 +369,39 @@ public sealed partial class Colony
         for (int k = 0; k < m.WearCount; k++) if (_wear[k] <= 0) broken++;
         double spares = 0;
         for (int i = 0; i < m.StoreCount; i++) if (m.SRes[i] == m.ResSpares) spares += _level[i];
+        int floorBands = 0;
+        if (_posed)
+            for (int i = 0; i < _r.CutCount; i++)
+            {
+                ref readonly var cut = ref _r.Cuts[i];
+                if (m.NetRes[cut.Net] == m.ResPower && (cut.Reason == CutReason.BatteryFloor || cut.Cause == CutReason.BatteryFloor)) floorBands |= 1 << cut.Band;
+            }
         return new Probe(minO2, maxCo2, minWater, minFood, minBat == double.MaxValue ? 0 : minBat, _dead, minK, maxK, broken)
-            { SparesKg = spares, RepairKg = m.CommonRepairKg };
+            { SparesKg = spares, RepairKg = m.CommonRepairKg, FloorBands = floorBands };
     }
+
+    /// <summary>The buildings whose power the battery floor cut this tick in band b (as Probe.FloorBands), by id, each once.
+    /// For the forecast: read only the first time a band hits its floor ahead.</summary>
+    public List<string> FloorCutIds(int band)
+    {
+        var m = M;
+        var names = new List<string>();
+        if (!_posed) return names;
+        for (int i = 0; i < _r.CutCount; i++)
+        {
+            ref readonly var cut = ref _r.Cuts[i];
+            if (cut.Band != band || m.NetRes[cut.Net] != m.ResPower || (cut.Reason != CutReason.BatteryFloor && cut.Cause != CutReason.BatteryFloor)) continue;
+            string n = m.BId[cut.Owner];
+            if (!names.Contains(n)) names.Add(n);
+        }
+        return names;
+    }
+
+    /// <summary>The spine's band names, top first.</summary>
+    public IReadOnlyList<string> BandNames => M.Spine.Bands;
+
+    /// <summary>For a what-if forecast on a copy only: switch a building off (as the player's Switch off), to see what its loss leads to.</summary>
+    public void SwitchOffForCheck(string buildingId) => Plan.Give(new MarsColony.Plan.SwitchOrder(buildingId, false));
 
     /// <summary>Every broken part now: its name, its building's id, and whether its site's pad lacks the spares a repair takes.
     /// For the forecast, read only when the count of broken parts rises.</summary>
