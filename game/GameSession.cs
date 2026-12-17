@@ -488,7 +488,7 @@ public partial class GameSession : Node3D
     public string ClockText()
     {
         var s = _live.Latest;
-        int sol = (int)Math.Floor(s.Sol);
+        int sol = TopStrip.CalendarSol(s.Sol, s.LocalHour);   // the same sol number as the top strip's clock
         return string.Format(Inv, "Sol {0}  {1:00}:{2:00}", sol, Math.Floor(s.LocalHour), Math.Floor(s.LocalHour % 1 * 60));
     }
 
