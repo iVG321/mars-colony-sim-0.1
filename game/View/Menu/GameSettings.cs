@@ -64,9 +64,16 @@ public static class GameSettings
                 DisplayServer.WindowSetMode(DisplayServer.WindowMode.Maximized);
                 break;
             default:
+                var screen = DisplayServer.ScreenGetUsableRect(DisplayServer.WindowGetCurrentScreen());
+                // A window as big as the usable screen (1920 x 1080 above a taskbar) would put its title bar off the
+                // top and its bottom under the taskbar, cutting the top strip and the console: show it maximized.
+                if (Size.X >= screen.Size.X || Size.Y >= screen.Size.Y)
+                {
+                    DisplayServer.WindowSetMode(DisplayServer.WindowMode.Maximized);
+                    break;
+                }
                 DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
                 DisplayServer.WindowSetSize(Size);
-                var screen = DisplayServer.ScreenGetUsableRect(DisplayServer.WindowGetCurrentScreen());
                 DisplayServer.WindowSetPosition(screen.Position + (screen.Size - Size) / 2);
                 break;
         }
