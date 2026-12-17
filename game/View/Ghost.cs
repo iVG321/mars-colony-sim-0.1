@@ -17,6 +17,8 @@ public sealed partial class Ghost : Node3D
     readonly MeshInstance3D _foot = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _ring = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _blocker = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+    readonly MeshInstance3D _ports = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+    readonly StandardMaterial3D _portMat = Line(new Color(0.45f, 1f, 0.5f, 0.85f));
     readonly Label3D _label = new()
     {
         Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0006f, FontSize = 26, OutlineSize = 9,
@@ -41,6 +43,7 @@ public sealed partial class Ghost : Node3D
         AddChild(_foot);
         AddChild(_ring);
         AddChild(_blocker);
+        AddChild(_ports);
         AddChild(_label);
         Visible = false;
     }
@@ -91,6 +94,30 @@ public sealed partial class Ghost : Node3D
         _label.Text = $"{def.Name}\n{words}";
         _label.Modulate = check.Ok ? new Color(0.78f, 1f, 0.78f) : new Color(1f, 0.72f, 0.66f);
         _label.Position = new Vector3((float)x, height + 1.5f, (float)-y);
+    }
+
+    /// <summary>The free ports a room being placed may dock to (Placement.FreeDocks): a green square on each, so the player sees where it
+    /// can go before pointing there. Empty hides them.</summary>
+    public void Ports(IReadOnlyList<(double X, double Y, double PortX, double PortY)> free)
+    {
+        _ports.Visible = free.Count > 0;
+        if (free.Count == 0) return;
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        foreach (var f in free)
+        {
+            float px = (float)f.PortX, pz = (float)-f.PortY, h = 0.9f, t = 0.22f;
+            void Bar(float x0, float z0, float x1, float z1)
+            {
+                st.AddVertex(new Vector3(x0, 0, z0)); st.AddVertex(new Vector3(x1, 0, z0)); st.AddVertex(new Vector3(x1, 0, z1));
+                st.AddVertex(new Vector3(x0, 0, z0)); st.AddVertex(new Vector3(x1, 0, z1)); st.AddVertex(new Vector3(x0, 0, z1));
+            }
+            Bar(px - h, pz - h, px + h, pz - h + t); Bar(px - h, pz + h - t, px + h, pz + h);
+            Bar(px - h, pz - h, px - h + t, pz + h); Bar(px + h - t, pz - h, px + h, pz + h);
+        }
+        _ports.Mesh = st.Commit();
+        _ports.MaterialOverride = _portMat;
+        _ports.Position = new Vector3(0, 0.1f, 0);
     }
 
     /// <summary>A rectangle of flat bars on the ground, half extents hx (x) by hy (north), bar width t.</summary>

@@ -396,14 +396,26 @@ public partial class GameSession : Node3D
             at = (Math.Round(g.X * 2) / 2, Math.Round(-g.Z * 2) / 2);
         }
         var (x, y) = at.Value;
-        if (_ghostPinned == null && def.Docks.Count > 0 && ColonyHost.SnapToDock(_data, s, def.Id, x, y, _placeRot, 3.0) is { } snap) (x, y) = snap;
+        // a room's free ports, marked on the ground: recounted only when the layout, the kind or its turn changes
+        if (def.Pressurised && def.Docks.Count > 0)
+        {
+            var key = (def.Id, _placeRot, s.LayoutVersion);
+            if (_portsKey != key) { _portsKey = key; _freePorts = ColonyHost.FreeDocks(_data, s, def.Id, _placeRot); _ghost.Ports(_freePorts); }
+        }
+        else if (_freePorts.Count > 0) { _freePorts = new(); _portsKey = default; _ghost.Ports(_freePorts); }
+        if (_ghostPinned == null && def.Docks.Count > 0 && ColonyHost.SnapToDock(_data, s, def.Id, x, y, _placeRot, 6.0) is { } snap) (x, y) = snap;
         _placeAt = (x, y);
         _placeCheck = ColonyHost.CheckPlace(_data, s, def.Id, x, y, _placeRot);
-        string words = Why.Placement(_placeCheck, _data);
+        string words = _placeCheck.Problem == PlaceProblem.MustDock && def.Pressurised && _freePorts.Count == 0
+            ? "must dock to a port, and no port is free for it turned this way: R turns it"
+            : Why.Placement(_placeCheck, _data);
         if (words != _placeWords) { _placeWords = words; _hudDirty = true; }
         var blocker = _placeCheck.BlockerId != null ? s.Buildings.FirstOrDefault(b => b.Id == _placeCheck.BlockerId) : null;
         _ghost.Show(def, _data, x, y, _placeRot, _placeCheck, words, blocker, _buildings.HeightOfKind(def.Id));
     }
+
+    (string, double, int) _portsKey;
+    List<(double X, double Y, double PortX, double PortY)> _freePorts = new();
 
     void PlaceHere()
     {

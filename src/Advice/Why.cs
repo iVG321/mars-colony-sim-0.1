@@ -247,7 +247,7 @@ public static class Why
             PlaceProblem.None => "fits here",
             PlaceProblem.Overlap => $"on top of {name}",
             PlaceProblem.Clearance => string.Format(Inv, "too close to {0}, needs {1:0.#} m (has {2:0.#} m)", name, c.NeedM, Math.Max(0, c.GapM)),
-            PlaceProblem.MustDock => "must dock to a port of the base (a pressurised room joins at a port)",
+            PlaceProblem.MustDock => "must dock to a port: bring it to a green port mark and it snaps on",
             _ => "not a building this game has",
         };
     }
