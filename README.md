@@ -33,12 +33,12 @@ colonists on copied sites, to check the tick budget.
   (a new warning or critical row in Needs you drops 6x and 10x to 1x; on by default), volume (a placeholder: no sounds yet).
 
 The screen is the mission control console from the old game: a top strip of real amounts with their forecast clocks, and a metal
-console along the bottom (minimap, HALE-9's line, the selection card or the Colony / Needs you / Goals tabs, the hotkey grid).
+console along the bottom (minimap, HALE-9's line, the selection card or the Colony / Needs you / Power / Goals tabs, the hotkey grid).
 Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a snapshot.
 
 - Speed: the keycaps top left, or Space (pause) and 1-4 (1x, 3x, 6x, 10x). 1x is one 60 s tick per real second.
 - Camera: WASD pan, Q/E turn, wheel zoom, right-drag tilt, middle-drag pan, Tab next preset; click or drag the minimap to look there. Roofs come off when you zoom in close; R pins them on or off.
-- Click a building or a colonist: the console shows its why line, what it takes in and gives out, its band and parts. Levers: PgUp / PgDn band up / down (one band, Plan order), X switch off / on, M the full why card. Esc clears it.
+- Click a building or a colonist: the console shows its why line, what it takes in and gives out, its band and parts. Levers: PgUp / PgDn band up / down (one band, Plan order), X switch off / on, M the full why card. Esc clears it. Taking down or switching off a power source (a generator part or a power store) asks first, quoting the forecast without it.
 - **The crew**: each colonist lives a day: bed from 22:00 to 06:00, three meals at the home's table (06:30, 12:00, 18:30, each one a few
   minutes off the others), colony work between (build, haul kit, run a plant, repair, dig), and when there is none they rest or move
   about the room, now and then a chore outside. They walk at a game pace (crew.json `walk_speed_m_s`, a lever): a walk across the base
@@ -50,14 +50,14 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
   solver still decides what the job gets. I: go inside and rest. F: the camera follows them. J: the Jobs tab, every colonist's level for
   build, haul, operate, repair and dig (1 first, 2 normal, 3 last, – never; click steps, right click steps back, a column's head steps the
   whole column).
-- Nothing selected: C Colony (power, air, stores, crew), N Needs you (most urgent first; a click goes to the building; each row lights its number in the strip), G Goals (what Earth pays for, each goal's progress, the Mission Support account), L Earth (the next launch's manifest and the fleet).
+- Nothing selected: C Colony (power, air, stores, crew), N Needs you (most urgent first; a click goes to the building; each row lights its number in the strip; "Battery at the homes floor 02:10: cuts ..." before a floor is hit), Power (the bands top first, each with its battery floor from spine.json, the forecast's first hit of it and whom it cuts, the buildings drawing in it; a click opens the building's card for Band up / down), G Goals (what Earth pays for, each goal's progress, the Mission Support account), L Earth (the next launch's manifest and the fleet).
 - Overlays: P power (what each building makes or draws), O air (each room's temperature, O2 and CO2). F1 lists every key.
 - **Heat and wear**: every pressurised room has its own temperature (walls lose heat to the day-night outside air; machines, crew and the
   heater bring it in; a radiator sheds it). Heat to the life support floor (12 °C) is life support, to 20 °C is homes: on a short night the
   homes band is cut first. Machines wear with run hours; a worn part posts a repair, a colonist fetches spares from the pad and fixes it.
   No spares: it keeps wearing and breaks, and the forecast says when. Panels dust up and get cleaned. The strip shows the coldest room and
   the spares; a room's card has a HEAT column, a building's card its parts' condition and sols to break.
-- **Build**: B opens the Build tab (kinds by group, with how many kits are on the pad). Pick one: its ghost follows the mouse on a 0.5 m grid, green where it fits, red with the reason ("too close to T1 base, needs 60 m"); R turns it, a click places a site, Shift+click keeps placing, right-click or Esc stops. Docking kinds (the airlock) snap to a port within 3 m. Crew carry the crates from the cargo pad, then work the site; it rises as it is built. Select a site: its why line says what it waits on; Cancel site returns the kit. Select a finished building: Take down (Delete) puts its kit back on the pad. The base and pressurised rooms cannot be taken down.
+- **Build**: B opens the Build tab (kinds by group, with how many kits are on the pad). Pick one: its ghost follows the mouse on a 0.5 m grid, green where it fits, red with the reason ("too close to T1 base, needs 60 m"); R turns it, a click places a site, Shift+click keeps placing, right-click or Esc stops. Docking kinds (rooms, the airlock) snap to a port within 6 m of the port or of the spot; while a room is being placed every free port that would take it has a green mark, and an undocked room says "must dock" before any ring. Crew carry the crates from the cargo pad, then work the site; it rises as it is built. Select a site: its why line says what it waits on; Cancel site returns the kit. Select a finished building: Take down (Delete) puts its kit back on the pad. The base and pressurised rooms cannot be taken down.
 - **Industry**: dirt in, spares out. The pad carries the Earth cores of the chain. Regolith digger (dirt to its heap) → regolith smelter
   (steel, slag to its heap, O2 to its own tank, vented; its lining is 1.5 t of the digger's regolith) → workshop (docks to the base: spares
   and building parts from steel, worn parts back to steel at 60%). The brick press works the slag heap down into bricks; a slag heap is all
@@ -86,7 +86,7 @@ opens a menu screen (for shots), `--saves DIR` uses another save folder and sett
 it also takes `lclick:` / `rclick:` / `hover:` on `crew:N`, `building:ID` (a trailing `*` matches the start of an id) or a ground point `X,Y`,
 `box:TARGET|TARGET` (a left drag), `wheel:N` (N wheel notches, + in), `key:B`, `deck:ID` (a console button by its id, such as `place:grow_module`), `look:TARGET[,DIST]`, `shot:NAME` (a screenshot into `--shots DIR`,
 the run goes on) and `quit`. In a game: `--speed 0-4`,
-`--order bump:ID:+1,off:ID` (+1 = one band up, as Band up), `--select ID|crew:N`, `--cam base|wide|top|colony|block`, `--roofs on|off`, `--overlay power|air`, `--tab colony|needs|goals|earth`, `--manifest ITEM,COUNT;...` (bought after `--skip-to`), `--select ship:N` (a lander), `--more`, `--perf on|off`, `--tab build`, `--place KIND,X,Y[,ROT];...` (sites placed at the start), `--ghost KIND,X,Y[,ROT]` (a pinned ghost), `--look X,Y[,DIST]`, `--thumb KIND` (the model alone, for card pictures in `game/art/thumbs`), `--shot FILE` (saves a screenshot after `--frames N` frames, then quits).
+`--order bump:ID:+1,off:ID` (+1 = one band up, as Band up), `--select ID|crew:N`, `--cam base|wide|top|colony|block`, `--roofs on|off`, `--overlay power|air`, `--tab colony|needs|power|goals|earth`, `--manifest ITEM,COUNT;...` (bought after `--skip-to`), `--select ship:N` (a lander), `--more`, `--perf on|off`, `--tab build`, `--place KIND,X,Y[,ROT];...` (sites placed at the start), `--ghost KIND,X,Y[,ROT]` (a pinned ghost), `--look X,Y[,DIST]`, `--thumb KIND` (the model alone, for card pictures in `game/art/thumbs`), `--shot FILE` (saves a screenshot after `--frames N` frames, then quits).
 
 ## Run headless
 
