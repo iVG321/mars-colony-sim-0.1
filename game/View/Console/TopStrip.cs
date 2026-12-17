@@ -66,11 +66,16 @@ public sealed partial class TopStrip : Control
     public void ShowClock(double sol, double localHour)
     {
         int h = (int)localHour, m = (int)((localHour - h) * 60);
-        string clock = $"Sol {(int)Math.Floor(sol)}", time = $"{h:00}:{m:00}";
+        string clock = $"Sol {CalendarSol(sol, localHour)}", time = $"{h:00}:{m:00}";
         if (clock == _clock && time == _time) return;
         (_clock, _time) = (clock, time);
         QueueRedraw();
     }
+
+    /// <summary>The sol number on the clock: it turns over at local midnight, with the time beside it. Elapsed sols
+    /// count from the run's start hour (08:00), so floor(sol) still read "Sol 0" at 01:51 the next night.
+    /// sol·24 + start hour = 24·day + local hour, with the start hour in [0, 24).</summary>
+    public static int CalendarSol(double sol, double localHour) => (int)Math.Ceiling((sol * 24.0 - localHour) / 24.0 - 1e-6);
 
     /// <summary>New words for the cells, and the loudest need per cell.</summary>
     public void ShowCells(IReadOnlyList<StripCell> words, IReadOnlyDictionary<string, Tone> alarms)

@@ -35,8 +35,8 @@ public sealed class SaveSlots
 
     public static string Describe(SaveInfo info)
     {
-        int sol = (int)Math.Floor(info.Sol);
         double hour = info.LocalHour;
+        int sol = TopStrip.CalendarSol(info.Sol, hour);
         string start = info.ScenarioName switch { "start_tight" => "Tight power start", "start_4crew" => "Normal start", var n => n };
         if (info.CrewTarget > 0) start += $" ({info.Crew} colonists)";
         return string.Format(Inv, "{0} · Sol {1} {2:00}:{3:00} · crew {4}/{5} · saved {6:d MMM HH:mm}",
