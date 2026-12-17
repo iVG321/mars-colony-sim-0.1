@@ -1,6 +1,7 @@
 namespace MarsColony.View;
 
-/// <summary>An orbit camera: WASD / arrows pan, Q and E turn, the wheel zooms, right-drag turns and tilts, middle-drag pans.</summary>
+/// <summary>An orbit camera: WASD / arrows pan, Q and E turn, the wheel zooms (eased, towards the spot under the mouse), right-drag turns
+/// and tilts, middle-drag pans. Follow: the focus eases after a moving point (a colonist) until the player pans.</summary>
 public sealed partial class CameraRig : Node3D
 {
     public Camera3D Camera { get; private set; } = null!;
@@ -9,6 +10,11 @@ public sealed partial class CameraRig : Node3D
     public float MinDistance = 6f, MaxDistance = 2500f;
     /// <summary>Under a menu: keys and the mouse do nothing.</summary>
     public bool Frozen;
+    /// <summary>Where the camera follows (world), or null. Panning lets go.</summary>
+    public Func<Vector3?>? Follow;
+    float _wantDistance = 55f;
+    Vector3 _zoomAt;      // the ground under the mouse when the wheel turned
+    bool _zoomToward;
 
     public override void _Ready()
     {
@@ -19,7 +25,7 @@ public sealed partial class CameraRig : Node3D
 
     public void Frame(Vector3 focus, float distance, float yawDeg, float pitchDeg)
     {
-        Focus = focus; Distance = distance; Yaw = Mathf.DegToRad(yawDeg); Pitch = Mathf.DegToRad(pitchDeg);
+        Focus = focus; Distance = _wantDistance = distance; Yaw = Mathf.DegToRad(yawDeg); Pitch = Mathf.DegToRad(pitchDeg);
         Place();
     }
 
@@ -32,9 +38,17 @@ public sealed partial class CameraRig : Node3D
         if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down)) move.Y += 1;
         if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left)) move.X -= 1;
         if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right)) move.X += 1;
-        if (move != Vector2.Zero) Pan(move.Normalized() * Distance * 0.9f * dt);
+        if (move != Vector2.Zero) { Follow = null; Pan(move.Normalized() * Distance * 0.9f * dt); }
         if (Input.IsKeyPressed(Key.Q)) Yaw += 1.4f * dt;
         if (Input.IsKeyPressed(Key.E)) Yaw -= 1.4f * dt;
+        // the wheel eases in: a tenth of a second to the new distance, the spot under the mouse held still
+        if (!Mathf.IsEqualApprox(Distance, _wantDistance))
+        {
+            float before = Distance;
+            Distance = Mathf.Abs(_wantDistance - Distance) < 0.01f ? _wantDistance : Mathf.Lerp(Distance, _wantDistance, 1 - Mathf.Exp(-14f * dt));
+            if (_zoomToward && Follow == null) Focus += (_zoomAt - Focus) * (1 - Distance / before);
+        }
+        if (Follow?.Invoke() is { } f) Focus = Focus.Lerp(new Vector3(f.X, 0, f.Z), 1 - Mathf.Exp(-6f * dt));
         Place();
     }
 
@@ -50,8 +64,14 @@ public sealed partial class CameraRig : Node3D
         if (Frozen) return;
         if (e is InputEventMouseButton mb && mb.Pressed)
         {
-            if (mb.ButtonIndex == MouseButton.WheelUp) Distance = Mathf.Max(MinDistance, Distance * 0.88f);
-            if (mb.ButtonIndex == MouseButton.WheelDown) Distance = Mathf.Min(MaxDistance, Distance / 0.88f);
+            if (mb.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+            {
+                _wantDistance = mb.ButtonIndex == MouseButton.WheelUp ? Mathf.Max(MinDistance, _wantDistance * 0.85f) : Mathf.Min(MaxDistance, _wantDistance / 0.85f);
+                var from = Camera.ProjectRayOrigin(mb.Position);
+                var dir = Camera.ProjectRayNormal(mb.Position);
+                _zoomToward = dir.Y < -0.05f && mb.ButtonIndex == MouseButton.WheelUp;
+                if (_zoomToward) _zoomAt = from + dir * (-from.Y / dir.Y);
+            }
         }
         if (e is InputEventMouseMotion mm)
         {
@@ -60,7 +80,7 @@ public sealed partial class CameraRig : Node3D
                 Yaw -= mm.Relative.X * 0.006f;
                 Pitch = Mathf.Clamp(Pitch + mm.Relative.Y * 0.004f, Mathf.DegToRad(8f), Mathf.DegToRad(85f));
             }
-            if ((mm.ButtonMask & MouseButtonMask.Middle) != 0) Pan(new Vector2(-mm.Relative.X, -mm.Relative.Y) * Distance * 0.0018f);
+            if ((mm.ButtonMask & MouseButtonMask.Middle) != 0) { Follow = null; Pan(new Vector2(-mm.Relative.X, -mm.Relative.Y) * Distance * 0.0018f); }
         }
     }
 

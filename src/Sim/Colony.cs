@@ -151,6 +151,8 @@ public sealed partial class Colony
 
         _genWBy = new double[m.GBuilding.Length]; _levelBefore = new double[m.StoreCount];
         InitWalk(crew);
+        InitRhythm(crew);
+        InitOrders(crew);
         HeatNumbers(crew);
         InitHeatWear(tempK);
         InitEarth();
@@ -219,6 +221,8 @@ public sealed partial class Colony
         _sleepDrainS = o._sleepDrainS; _sleepFillS = o._sleepFillS; _sleepFrom = o._sleepFrom; _sleepTo = o._sleepTo;
         _genWBy = new double[M.GBuilding.Length]; _levelBefore = new double[M.StoreCount];
         CopyWalk(o);
+        CopyRhythm(o);
+        CopyOrders(o);
         CopyHeatWear(o);
         CopyEarth(o);
         Scratch(M);
@@ -277,7 +281,9 @@ public sealed partial class Colony
             if (o is ManifestOrder mo) ManifestLine(mo);
             if (o is SeatVerdictOrder sv) TakeSeatVerdict(sv);
             if (o is LandVerdictOrder lv) TakeLandVerdict(lv);
+            if (o is CrewOrder or RestOrder) CrewOrderTaken(o);
         }
+        PrioritiesFromPlan();
         if (layout != null) Relayout(layout);
         _bunksFreeAtInputs = Math.Max(0, (int)Math.Round(m.SiteBeds[0]) - _siteAlive[0]);
     }

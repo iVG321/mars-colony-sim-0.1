@@ -21,6 +21,14 @@ public sealed record DeconstructOrder(string BuildingId) : Order;
 /// <summary>Add Delta of a catalogue item to the next launch window's manifest (negative takes it off): Mission Support pays its price,
 /// or gets it back. Only what the account holds is taken.</summary>
 public sealed record ManifestOrder(string Item, int Delta) : Order;
+/// <summary>Colonist's priority for one kind of work (Data.WorkKind.Names: build, haul, operate, repair, dig): 1 first, 2 normal, 3 last,
+/// 0 never. A standing choice, like a bump: they take the work of their best level first, by band within it.</summary>
+public sealed record PriorityOrder(int Colonist, string Work, int Level) : Order;
+/// <summary>"Do this now": Colonist goes to BuildingId and does the one job there (builds a site, carries a load for it from the pad,
+/// runs a plant, repairs, tends), or just goes there if it has none; then back to their own day. The solver still decides what they get.</summary>
+public sealed record CrewOrder(int Colonist, string BuildingId) : Order;
+/// <summary>Go inside and rest: Colonist puts down their job and rests at home for a while (crew.json rest_order_h).</summary>
+public sealed record RestOrder(int Colonist) : Order;
 /// <summary>Earth's word on booking Seats crew seats: a forecast on a copy of the colony with them here (the host runs it), and its why line.</summary>
 public sealed record SeatVerdictOrder(int Seats, bool Ok, string Why) : Order;
 /// <summary>Earth's word on landing a crew ship now: a forecast on a copy with its crew landed (Host gives it; the ship lands or parks on it).</summary>
@@ -34,6 +42,7 @@ public sealed class ColonyPlan
 {
     readonly Dictionary<string, int> _bump = new(StringComparer.Ordinal);
     readonly HashSet<string> _off = new(StringComparer.Ordinal);
+    readonly Dictionary<(int Colonist, string Work), int> _prio = new();
     readonly List<Order> _pending = new();
     readonly List<Standing> _standing = new();
     readonly int _maxBump;
@@ -66,6 +75,14 @@ public sealed class ColonyPlan
             if (sw.On ? _off.Remove(sw.BuildingId) : _off.Add(sw.BuildingId)) Version++;
             return;
         }
+        if (order is PriorityOrder po)
+        {
+            int level = Math.Clamp(po.Level, 0, WorkKind.Last);
+            if (PriorityOf(po.Colonist, po.Work) == level) return;
+            if (level == WorkKind.Normal) _prio.Remove((po.Colonist, po.Work)); else _prio[(po.Colonist, po.Work)] = level;
+            Version++;
+            return;
+        }
         _pending.Add(order);
     }
 
@@ -78,6 +95,12 @@ public sealed class ColonyPlan
     public int BumpOf(string buildingId) => _bump.TryGetValue(buildingId, out var v) ? v : 0;
 
     public bool IsOff(string buildingId) => _off.Contains(buildingId);
+
+    /// <summary>A colonist's level for one kind of work: 1 first, 2 normal (the default), 3 last, 0 never.</summary>
+    public int PriorityOf(int colonist, string work) => _prio.TryGetValue((colonist, work), out var v) ? v : WorkKind.Normal;
+
+    /// <summary>Has anyone a level other than normal (so the sim can skip the lookups when nobody has).</summary>
+    public bool AnyPriority => _prio.Count > 0;
 
     /// <summary>The sim's inputs phase takes the waiting orders, oldest first, then the standing orders that are due at this sol.</summary>
     public int TakePending(List<Order> into, double sol)
@@ -99,6 +122,7 @@ public sealed class ColonyPlan
         var c = new ColonyPlan(_maxBump) { Version = Version };
         foreach (var kv in _bump) c._bump[kv.Key] = kv.Value;
         c._off.UnionWith(_off);
+        foreach (var kv in _prio) c._prio[kv.Key] = kv.Value;
         c._pending.AddRange(_pending);
         foreach (var s in _standing) c._standing.Add(new Standing(s.Order, s.Target, s.EverySols, s.NextSol));
         return c;
@@ -113,6 +137,8 @@ public sealed class ColonyPlan
         foreach (var kv in _bump.OrderBy(k => k.Key, StringComparer.Ordinal)) { w.Write(kv.Key); w.Write(kv.Value); }
         w.Write(_off.Count);
         foreach (var id in _off.Order(StringComparer.Ordinal)) w.Write(id);
+        w.Write(_prio.Count);
+        foreach (var kv in _prio.OrderBy(k => k.Key.Colonist).ThenBy(k => k.Key.Work, StringComparer.Ordinal)) { w.Write(kv.Key.Colonist); w.Write(kv.Key.Work); w.Write(kv.Value); }
         w.Write(_pending.Count);
         foreach (var o in _pending) WriteOrder(w, o);
         w.Write(_standing.Count);
@@ -124,6 +150,7 @@ public sealed class ColonyPlan
         var p = new ColonyPlan(spine) { Version = r.ReadInt32() };
         for (int i = r.ReadInt32(); i > 0; i--) p._bump[r.ReadString()] = r.ReadInt32();
         for (int i = r.ReadInt32(); i > 0; i--) p._off.Add(r.ReadString());
+        for (int i = r.ReadInt32(); i > 0; i--) { int c = r.ReadInt32(); string wk = r.ReadString(); p._prio[(c, wk)] = r.ReadInt32(); }
         for (int i = r.ReadInt32(); i > 0; i--) p._pending.Add(ReadOrder(r));
         for (int i = r.ReadInt32(); i > 0; i--) p._standing.Add(new Standing(r.ReadString(), r.ReadString(), r.ReadDouble(), r.ReadDouble()));
         return p;

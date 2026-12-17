@@ -66,7 +66,7 @@ internal sealed class Model
     public readonly int[] SiteTendStart, SiteTendList;
 
     // operate seats: plants whose converters run only as far as crew sit at them (a work seat that serves "operate")
-    public readonly int[] OBuilding, OSeats;
+    public readonly int[] OBuilding, OSeats, OWork;   // OWork: the seat's kind of work for the crew's priorities (WorkKind.Operate or WorkKind.Dig)
     public readonly int[] OConvStart, OConvEnd, ODemand; // its building's converters (contiguous), and the first one's first demand (-1: none)
     public readonly int[] SiteOpStart, SiteOpList;
 
@@ -226,7 +226,7 @@ internal sealed class Model
         var wNeed = new List<double>(); var wTools = new List<double>(); var wDown = new List<bool>();
         var mW = new List<int>(); var mR = new List<int>(); var mN = new List<int>(); var mCap = new List<double>(); var mCrate = new List<double>(); var mKit = new List<bool>(); var mKey = new List<string>();
         var tB = new List<int>(); var tSeats = new List<int>();
-        var oB = new List<int>(); var oSeats = new List<int>(); var bOp = new List<int>(); var cOp = new List<int>(); var oC0 = new List<int>(); var oC1 = new List<int>();
+        var oB = new List<int>(); var oSeats = new List<int>(); var oWork = new List<int>(); var bOp = new List<int>(); var cOp = new List<int>(); var oC0 = new List<int>(); var oC1 = new List<int>();
         var sKey = new List<string>(); var gKey = new List<string>(); var cInVent = new List<int>();
         var gRad = new List<double>(); var gHub = new List<double>(); var gCp = new List<double>(); var gCi = new List<double>(); var gRt = new List<double>(); var gCo = new List<double>();
         var sB = new List<int>(); var sR = new List<int>(); var sN = new List<int>(); var sCap = new List<double>();
@@ -454,6 +454,9 @@ internal sealed class Model
                                 if (bOp[b] >= 0) throw new DataException($"{def.Id}: one operate seat part per building");
                                 bOp[b] = oB.Count; opOf = part.Of;
                                 oB.Add(b); oSeats.Add(Math.Max(1, (int)part.Need("seats")));
+                                int wk = Array.IndexOf(WorkKind.Names, part.Work ?? "operate");
+                                if (wk is not (WorkKind.Operate or WorkKind.Dig)) throw new DataException($"{def.Id}: operate seat work '{part.Work}': operate or dig");
+                                oWork.Add(wk);
                                 break;
                             }
                             if (part.Serves != "tend") throw new DataException($"{def.Id}: work seat serves '{part.Serves}': tend or operate (a site's seat comes from its header)");
@@ -526,7 +529,7 @@ internal sealed class Model
         WNeedS = wNeed.ToArray(); WToolsW = wTools.ToArray(); WDown = wDown.ToArray();
         MWork = mW.ToArray(); MRes = mR.ToArray(); MNet = mN.ToArray(); MCap = mCap.ToArray(); MCrate = mCrate.ToArray(); MIsKit = mKit.ToArray(); MKey = mKey.ToArray();
         TBuilding = tB.ToArray(); TSeats = tSeats.ToArray();
-        OBuilding = oB.ToArray(); OSeats = oSeats.ToArray(); BOperate = bOp.ToArray(); COperate = cOp.ToArray(); OConvStart = oC0.ToArray(); OConvEnd = oC1.ToArray();
+        OBuilding = oB.ToArray(); OSeats = oSeats.ToArray(); OWork = oWork.ToArray(); BOperate = bOp.ToArray(); COperate = cOp.ToArray(); OConvStart = oC0.ToArray(); OConvEnd = oC1.ToArray();
         SBuilding = sB.ToArray(); SRes = sR.ToArray(); SNet = sN.ToArray(); SCap = sCap.ToArray(); SChargeW = sCh.ToArray();
         SDischargeW = sDis.ToArray(); SVolume = sVol.ToArray(); SLeakPerS = sLeak.ToArray(); SAir = sAir.ToArray();
         CBuilding = cB.ToArray(); CName = cName.ToArray(); CMinLoad = cMin.ToArray();

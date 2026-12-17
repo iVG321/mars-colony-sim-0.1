@@ -56,30 +56,34 @@ public static class Cards
     {
         var byId = s.Buildings.ToDictionary(b => b.Id);
         string Name(string id) => byId.TryGetValue(id, out var b) ? b.Name : id;
+        string jobFor = Name(c.JobFor ?? c.GoalId);
         string doing = c.Doing switch
         {
             CrewDoing.Dead => $"Dead, by {Name(c.AtId)}",
             CrewDoing.Sleeping => $"Asleep in {Name(c.AtId)}",
-            CrewDoing.Indoors => $"In {Name(c.AtId)}",
-            CrewDoing.Chore => $"Checking {Name(c.AtId)} (suited, outside)",
-            CrewDoing.Walking => $"Walking to {Name(c.AtId)}" + (c.Outside ? " (suited)" : ""),
+            CrewDoing.Indoors => c.Job == CrewJob.Go ? $"At {Name(c.AtId)}, as you said" : $"Off duty in {Name(c.AtId)}",
+            CrewDoing.Chore => c.Job == CrewJob.Go ? $"At {Name(c.AtId)}, as you said (suited)" : $"Checking {Name(c.AtId)} (suited, outside)",
+            CrewDoing.Walking => $"Walking to {Name(c.AtId)}" + Purpose(c, jobFor) + (c.Outside ? " (suited)" : ""),
             CrewDoing.WaitingLock => $"In the airlock, waiting for a cycle ({(c.Outside ? "coming in" : "going out")})",
             CrewDoing.Hauling => c.CarryKg > 0
-                ? string.Format(Inv, "Carrying {0:0} kg of kit to {1} (suited)", c.CarryKg, Name(c.JobFor ?? c.GoalId))
-                : $"Fetching kit from the cargo pad for {Name(c.JobFor ?? c.GoalId)} (suited)",
+                ? string.Format(Inv, "Carrying {0:0} kg of kit to {1} (suited)", c.CarryKg, jobFor)
+                : $"Fetching kit from the cargo pad for {jobFor} (suited)",
             CrewDoing.Building => byId.TryGetValue(c.AtId, out var site) && site.Work is { Down: true } ? $"Taking down {Name(c.AtId)} (suited)" : $"Building {Name(c.AtId)} (suited)",
             CrewDoing.Tending => $"Tending {Name(c.AtId)} (suited)",
             CrewDoing.FetchingSpares => c.CarryKg > 0
-                ? string.Format(Inv, "Carrying {0:0} kg of spares to {1}", c.CarryKg, Name(c.JobFor ?? c.GoalId)) + (c.Outside ? " (suited)" : "")
-                : $"Fetching spares from the cargo pad for {Name(c.JobFor ?? c.GoalId)} (suited)",
+                ? string.Format(Inv, "Carrying {0:0} kg of spares to {1}", c.CarryKg, jobFor) + (c.Outside ? " (suited)" : "")
+                : $"Fetching spares from the cargo pad for {jobFor} (suited)",
             CrewDoing.Repairing => $"Repairing {Name(c.AtId)}" + (c.Outside ? " (suited)" : ""),
             CrewDoing.Cleaning => $"Cleaning {Name(c.AtId)} (suited)",
+            CrewDoing.Operating => $"Running {Name(c.AtId)}" + (c.Outside ? " (suited)" : ""),
+            CrewDoing.Eating => $"Eating at the table in {Name(c.AtId)}",
+            CrewDoing.Resting => $"Resting in {Name(c.AtId)}",
             _ => "",
         };
         var lines = new List<string> { doing };
         if (c.GoalId != c.AtId && c.Doing != CrewDoing.Dead) lines.Add($"Heading for {Name(c.GoalId)}");
         lines.Add(string.Format(Inv, "O2 {0:0}%   water {1:0}%   food {2:0}%   rest {3:0}%   warmth {4:0}%", c.O2 * 100, c.Water * 100, c.Food * 100, c.Sleep * 100, c.Warm * 100));
-        string why = c.Alive ? "Fine" : "Dead";
+        string why = c.Alive ? Reason(s, c, byId, jobFor) : "Dead";
         if (c.Alive)
         {
             var home = byId.TryGetValue(c.HomeId, out var h) ? h : null;
@@ -96,13 +100,74 @@ public static class Cards
                 var cut = s.Cuts.FirstOrDefault(x => x.BuildingId == home.Id && (worst.Item1 == "rest" ? x.Part == "Beds" : x.Part is "Breathing" or "Drinking" or "Eating"));
                 if (worst.Item1 == "warmth" && home.Heat is { } hv)
                     why = $"Low warmth: " + (Why.Heat(home, hv, s.Cuts.Where(x => x.BuildingId == home.Id).ToList()) ?? $"{home.Name} {Why.C(hv.TempK)}");
-                else why = cut != null ? $"Low {worst.Item1}: " + Why.Line(home, new[] { cut }) : $"Low {worst.Item1}";
+                else if (worst.Item1 != "rest" || cut != null) why = cut != null ? $"Low {worst.Item1}: " + Why.Line(home, new[] { cut }) : $"Low {worst.Item1}";
             }
-            else if (worst.Item2 < 0.5) why = $"Low {worst.Item1}";
             if (home != null) lines.Add($"Home: {home.Name}");
+            lines.Add("Next: " + Next(s, c, byId));
         }
         return new Card(c.Name, why, lines);
     }
+
+    static string Purpose(CrewMemberSnap c, string jobFor) => c.Job switch
+    {
+        CrewJob.Eat => " for a meal",
+        CrewJob.Rest => " to rest",
+        CrewJob.Build => $" to build {jobFor}",
+        CrewJob.Operate => $" to run {jobFor}",
+        CrewJob.Repair => $" to repair {jobFor}",
+        CrewJob.Tend => $" to tend {jobFor}",
+        CrewJob.Go => " (your order)",
+        _ => "",
+    };
+
+    /// <summary>Why they do what they do: the player's order, the colony's work, the clock (bed, a meal), or nothing to do.</summary>
+    static string Reason(ColonySnapshot s, CrewMemberSnap c, Dictionary<string, BuildingSnap> byId, string jobFor)
+    {
+        string band = c.JobFor != null && byId.TryGetValue(c.JobFor, out var jb) && jb.BumpedBand is { } bb ? $", {Why.Band(bb)} band" : "";
+        if (c.ByYou)
+            return c.Job switch
+            {
+                CrewJob.Rest => "Ordered by you: go inside and rest",
+                CrewJob.Go => $"Ordered by you: go to {jobFor} (nothing to do there now)",
+                CrewJob.Build => $"Ordered by you: build {jobFor}",
+                CrewJob.Haul => $"Ordered by you: carry a load for {jobFor}",
+                CrewJob.Operate => $"Ordered by you: a turn at {jobFor}'s seat",
+                CrewJob.Repair or CrewJob.Spares => $"Ordered by you: fix {jobFor}",
+                CrewJob.Tend => $"Ordered by you: tend {jobFor}",
+                _ => "Ordered by you",
+            };
+        if (c.OrderWaiting) return c.CarryKg > 0 ? "Your order is next: after the load in their hands is put down" : "Your order is next";
+        return c.Job switch
+        {
+            CrewJob.Eat => "Meal time: three meals a sol at the home's table",
+            CrewJob.Build => $"Colony work: {jobFor} is a site with kit to build{band}",
+            CrewJob.Haul => $"Colony work: {jobFor} needs its kit carried from the pad{band}",
+            CrewJob.Operate => $"Colony work: {jobFor} runs only with crew at its seat{band}",
+            CrewJob.Repair or CrewJob.Spares => $"Colony work: {jobFor} has a worn part or dust{band}",
+            CrewJob.Tend => $"A chore: {jobFor}'s racks want tending",
+            _ => c.Doing == CrewDoing.Sleeping ? "Night: in bed until morning"
+                : c.Doing == CrewDoing.Chore ? "A chore: a look round the outside buildings"
+                : "Off duty: no colony work for them now (place a site, or give an order)",
+        };
+    }
+
+    /// <summary>What comes next for them: the open colony work at their site they would take, else their next meal and bed.</summary>
+    static string Next(ColonySnapshot s, CrewMemberSnap c, Dictionary<string, BuildingSnap> byId)
+    {
+        var parts = new List<string>();
+        if (c.ByYou || c.Job != CrewJob.None) parts.Add(c.ByYou ? "back to their own day" : "this job until it is done");
+        string? site = byId.TryGetValue(c.HomeId, out var home) ? home.Site : null;
+        bool Can(int w) => c.Priorities.Count <= w || c.Priorities[w] != 0;
+        var work = s.Buildings.Where(b => b.Site == site && b.Work is { Down: false } w && b.Id != c.JobFor && ((Can(0) && w.Crew < w.Seats) || (Can(1) && w.KitKg < w.KitNeedKg)))
+            .OrderBy(b => Array.IndexOf(s.Bands, b.BumpedBand ?? b.Band)).FirstOrDefault();
+        if (work != null) parts.Add($"{work.Name} site{(work.BumpedBand is { } bb ? $" ({Why.Band(bb)} band)" : "")}");
+        if (!double.IsNaN(c.NextMealH)) parts.Add($"{MealName(c.NextMealH)} at {Clock(c.NextMealH)}");
+        if (!double.IsNaN(c.BedH)) parts.Add($"bed at {Clock(c.BedH)}");
+        return string.Join(" · ", parts);
+    }
+
+    static string MealName(double h) => h < 10 ? "breakfast" : h < 15 ? "lunch" : "dinner";
+    public static string Clock(double h) => string.Format(Inv, "{0:00}:{1:00}", Math.Floor(h % 24), Math.Floor(h % 1 * 60));
 
     static string BumpText(int bump) => bump == 0 ? "" : bump < 0 ? $" (bumped up {-bump})" : $" (bumped down {bump})";
 

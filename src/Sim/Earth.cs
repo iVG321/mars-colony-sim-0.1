@@ -388,6 +388,7 @@ public sealed partial class Colony
         _cX0 = Grow(_cX0, k, 0.0); _cY0 = Grow(_cY0, k, 0.0); _cT0 = Grow(_cT0, k, 0.0); _cX1 = Grow(_cX1, k, 0.0); _cY1 = Grow(_cY1, k, 0.0); _cT1 = Grow(_cT1, k, 0.0);
         _cNext = Grow(_cNext, k, t); _cStay = Grow(_cStay, k, t); _cTicket = Grow(_cTicket, k, 0L); _cPick = Grow(_cPick, k, -1);
         _cJob = Grow(_cJob, k, JobNone); _cFor = Grow(_cFor, k, -1); _cCarry = Grow(_cCarry, k, 0.0); _cTask = Grow(_cTask, k, -1); _cMat = Grow(_cMat, k, -1);
+        GrowOrders(k, t);
         for (int i = n0; i < n0 + k; i++)
         {
             int home = site;

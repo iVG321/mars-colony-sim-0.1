@@ -201,6 +201,45 @@ public partial class Main : Node3D
             GD.Print($"press: {step}");
             return;
         }
+        if (step.StartsWith("lclick:", StringComparison.Ordinal) || step.StartsWith("rclick:", StringComparison.Ordinal))
+        {
+            // lclick:TARGET / rclick:TARGET a click on crew:N, building:ID or a ground point X,Y, wherever the camera shows it now (real input)
+            bool right = step[0] == 'r';
+            if (_session?.ScreenOf(step[7..]) is not { } at) { GD.Print($"press: {step} NOT ON SCREEN"); return; }
+            var button = right ? MouseButton.Right : MouseButton.Left;
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+            Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = button, ButtonMask = right ? MouseButtonMask.Right : MouseButtonMask.Left, Pressed = true });
+            Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = button, Pressed = false });
+            GD.Print(string.Format(Inv, "press: {0} at {1:0},{2:0}", step, at.X, at.Y));
+            return;
+        }
+        if (step.StartsWith("hover:", StringComparison.Ordinal))   // hover:TARGET the mouse over it (a ghost follows)
+        {
+            if (_session?.ScreenOf(step[6..]) is not { } at) { GD.Print($"press: {step} NOT ON SCREEN"); return; }
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+            GD.Print($"press: {step}");
+            return;
+        }
+        if (step.StartsWith("deck:", StringComparison.Ordinal)) { _session?.PressDeck(step[5..]); GD.Print($"press: {step}"); return; }   // deck:ID a console button by its id (place:KIND, tab:jobs...)
+        if (step.StartsWith("key:", StringComparison.Ordinal))   // key:B a key press through the real input
+        {
+            var key = OS.FindKeycodeFromString(step[4..]);
+            Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true });
+            Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = false });
+            GD.Print($"press: {step}");
+            return;
+        }
+        if (step.StartsWith("look:", StringComparison.Ordinal)) { _session?.LookAt(step[5..]); GD.Print($"press: {step}"); return; }   // look:TARGET[,DIST] the camera on it
+        if (step.StartsWith("shot:", StringComparison.Ordinal))  // shot:NAME a screenshot into the --shots folder, the run goes on
+        {
+            string dir = _args.TryGetValue("shots", out var d) ? d : ProjectSettings.GlobalizePath("user://shots");
+            Directory.CreateDirectory(dir);
+            string file = Path.Combine(dir, step[5..] + ".png");
+            GetViewport().GetTexture().GetImage().SavePng(file);
+            GD.Print($"shot saved: {file}  |  {_session?.ClockText()}  |  {_session?.PerfLine()}");
+            return;
+        }
+        if (step == "quit") { GetTree().Quit(); return; }
         if (step == "esc")
         {
             Input.ParseInputEvent(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true });

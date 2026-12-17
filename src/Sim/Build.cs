@@ -368,6 +368,8 @@ public sealed partial class Colony
                 int f = bMap[_cFor[i]];
                 if (f < 0) { _cJob[i] = JobNone; _cFor[i] = -1; } else _cFor[i] = f;
             }
+            if (_cByYou[i] >= 0) _cByYou[i] = bMap[_cByYou[i]];           // gone: their own day again
+            if (_cOrder[i] >= 0 && (_cOrder[i] = bMap[_cOrder[i]]) < 0) _cOrderKind[i] = OrderNone;
             if (_cTask[i] >= 0)
             {
                 int k = jMap[_cTask[i]];

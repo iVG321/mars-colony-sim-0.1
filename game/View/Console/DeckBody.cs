@@ -20,19 +20,20 @@ public sealed partial class DeckBody : Control
     readonly BuildGrid _build = new();
     readonly ManifestGrid _catalogue = new();
     readonly DeckColumns _manifest = new();
+    readonly WorkGrid _jobs = new();
     readonly DeckColumns _columns = new();
     readonly SelectionHead _head = new();
     readonly Label _why = new() { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Stop };
     string _tab = "colony";
     bool _nothing = true;
-    static readonly string[] TabIds = { "colony", "needs", "goals", "earth", "build" };
+    static readonly string[] TabIds = { "colony", "needs", "goals", "earth", "build", "jobs" };
 
     public string Tab => _tab;
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Pass;
-        foreach (var (id, label) in new[] { ("colony", "Colony"), ("needs", "Needs you"), ("goals", "Goals"), ("earth", "Earth"), ("build", "Build") })
+        foreach (var (id, label) in new[] { ("colony", "Colony"), ("needs", "Needs you"), ("goals", "Goals"), ("earth", "Earth"), ("build", "Build"), ("jobs", "Jobs") })
         {
             var b = new Button { Text = label, ToggleMode = true, FocusMode = FocusModeEnum.None };
             string tab = id;
@@ -49,6 +50,8 @@ public sealed partial class DeckBody : Control
         AddChild(_catalogue);
         _catalogue.ItemPressed += id => KeyPressed?.Invoke("manifest:" + id);
         AddChild(_manifest);
+        AddChild(_jobs);
+        _jobs.Pressed += id => KeyPressed?.Invoke(id);
         AddChild(_columns);
         AddChild(_head);
         _head.KeyPressed += id => KeyPressed?.Invoke(id);
@@ -104,7 +107,10 @@ public sealed partial class DeckBody : Control
         _manifest.Size = new Vector2(Mathf.Max(0, w - catW - 16), h - top);
         _manifest.Small = true;
         _manifest.QueueRedraw();
-        _columns.Visible = !_needs.Visible && !_build.Visible && !earth;
+        _jobs.Visible = _nothing && _tab == "jobs";
+        _jobs.Position = new Vector2(0, top);
+        _jobs.Size = new Vector2(w, h - top);
+        _columns.Visible = !_needs.Visible && !_build.Visible && !earth && !_jobs.Visible;
         float cx = _nothing ? 0 : headW + 16;
         float whyH = _nothing ? 0 : Small ? 19 : 21;
         _why.Visible = !_nothing;
@@ -124,7 +130,7 @@ public sealed partial class DeckBody : Control
     }
 
     public void ShowNothing(IReadOnlyList<Need> needs, IReadOnlyList<DeckColumn> colony, IReadOnlyList<DeckColumn> goals, IReadOnlyList<BuildChip> build,
-        IReadOnlyList<ManifestChip> catalogue, IReadOnlyList<DeckColumn> manifest, string? buildHint)
+        IReadOnlyList<ManifestChip> catalogue, IReadOnlyList<DeckColumn> manifest, string? buildHint, IReadOnlyList<JobRow> jobs)
     {
         if (!_nothing) { _nothing = true; Arrange(); }
         for (int i = 0; i < _tabs.Count; i++)
@@ -139,11 +145,13 @@ public sealed partial class DeckBody : Control
             "goals" => "WHAT EARTH PAYS MISSION SUPPORT FOR · EACH PAYS ONCE",
             "earth" => "THE NEXT LAUNCH'S MANIFEST · CLICK ADDS · RIGHT CLICK TAKES OFF · EARTH HOLDS SEATS IT CAN'T HOUSE OR FEED",
             "build" => buildHint ?? "PICK ONE · ITS KIT COMES FROM THE CARGO PAD · THE CREW CARRY IT AND BUILD IT",
+            "jobs" => "1 FIRST · 2 NORMAL · 3 LAST · – NEVER · CLICK STEPS · RIGHT CLICK BACK · A HEAD SETS THE COLUMN",
             _ => "THE COLONY AT A GLANCE · HOVER THE TOP STRIP FOR MORE",
         };
         if (_tab == "needs") _needs.Show(needs);
         else if (_tab == "build") _build.Show(build);
         else if (_tab == "earth") { _catalogue.Show(catalogue); _manifest.Show(manifest); }
+        else if (_tab == "jobs") _jobs.Show(jobs);
         else _columns.Show(_tab == "goals" ? goals : colony);
     }
 

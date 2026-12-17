@@ -69,7 +69,7 @@ public sealed partial class Colony
 
     /// <summary>The operate seat a waking colonist takes: the lowest band first (a bumped plant goes first), then the plant with the
     /// fewest crew for its seats, the one they sit at already on a tie. -1 if none has work and a free seat.</summary>
-    int PickPlant(int i, int site, int ownO, int bandAbove)
+    int PickPlant(int i, int site, int ownO, int bandAbove, int mask)
     {
         var m = M;
         int best = -1, bestBand = bandAbove; double bestFill = double.MaxValue;
@@ -77,7 +77,7 @@ public sealed partial class Colony
         {
             int o = m.SiteOpList[k];
             int crew = _oCrew[o] - (o == ownO ? 1 : 0);
-            if (crew >= m.OSeats[o] || !PlantReady(o)) continue;
+            if ((mask & 1 << m.OWork[o]) == 0 || crew >= m.OSeats[o] || !PlantReady(o)) continue;
             int band = PlantBand(o);
             double fill = (double)crew / m.OSeats[o];
             if (band > bestBand) continue;

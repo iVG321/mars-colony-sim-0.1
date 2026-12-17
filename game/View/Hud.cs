@@ -98,6 +98,8 @@ public sealed partial class Hud : CanvasLayer
         {
             Text = "KEYS\n\nSpace  pause / run        1-4  speed 1x 3x 6x 10x\nWASD / arrows  pan        Q / E  turn        wheel  zoom\nright-drag  tilt and turn        middle-drag  pan\n\n"
                  + "Click  a building or a colonist        Esc  clear the selection\nPgUp / PgDn  band up / down        X  switch off / on        M  more (the full why card)\n"
+                 + "Drag  a box round colonists        Right click  (crew picked) do this now: build a site, carry kit from the pad, run a plant, go there\n"
+                 + "I  go inside and rest        F  follow a colonist        J  jobs (work priorities)\n"
                  + "H  a colonist's home        P  power overlay        O  air overlay        R  roofs on / off\nTab  next camera        C  colony        N  needs you        G  goals        L  Earth (manifest)        B  build\nF3  measured costs        F1  this list",
         };
         help.AddThemeFontSizeOverride("font_size", 14);
@@ -131,7 +133,7 @@ public sealed partial class Hud : CanvasLayer
 
     /// <summary>Everything from one snapshot and the newest forecast: the strip, HALE-9, the body, the keys, the minimap and the More card.</summary>
     public void Refresh(ColonySnapshot s, ForecastSnapshot? f, Selection sel, string? overlay, bool roofsOff, Vector2[] cameraGround, double timeNowS,
-        string? placing = null, string? placeWords = null)
+        string? placing = null, string? placeWords = null, IReadOnlySet<int>? jobsLit = null)
     {
         var needs = Needs = Deck.Needs(s, f, _data);
         var alarms = new Dictionary<string, Tone>(StringComparer.Ordinal);
@@ -168,12 +170,20 @@ public sealed partial class Hud : CanvasLayer
         }
         else if (sel.Colonist is { } c)
         {
-            levers.Add(new DeckKey("home", "Home", "H", "Select their home building"));
-            levers.Add(null);
-            levers.Add(null);
+            levers.Add(new DeckKey("rest", "Go inside", "I", "Go inside and rest: they put down their job and rest at home for a while, then back to their day", c.Alive));
+            levers.Add(new DeckKey("follow", "Follow", "F", "The camera follows them until you pan (WASD or middle drag)"));
+            levers.Add(new DeckKey("tab:jobs", "Jobs", "J", "Their work priorities: build, haul, operate, repair, dig"));
             levers.Add(new DeckKey("more", sel.MoreOpen ? "Less" : "More ▸", "M", "The full why card", true, sel.MoreOpen));
             _deck.Body.ShowSelection(Deck.Colonist(s, c), null, levers);
-            caption = "COLONIST SELECTED · F1 ALL KEYS";
+            caption = "COLONIST SELECTED · RIGHT CLICK A BUILDING, SITE OR THE PAD: DO THIS NOW";
+        }
+        else if (sel.Group is { Count: > 0 } g)
+        {
+            levers.Add(new DeckKey("rest", "Go inside", "I", "All of them: go inside and rest a while"));
+            levers.Add(new DeckKey("tab:jobs", "Jobs", "J", "Their work priorities"));
+            levers.Add(null);
+            _deck.Body.ShowSelection(Deck.Group(s, g), null, levers);
+            caption = $"{g.Count} COLONISTS SELECTED · RIGHT CLICK A BUILDING, SITE OR THE PAD: THEY ALL GO";
         }
         else if (sel.Ship is { } ship)
         {
@@ -184,7 +194,8 @@ public sealed partial class Hud : CanvasLayer
         else _deck.Body.ShowNothing(needs, Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), Tab == "build" ? BuildChips(s, placing) : Array.Empty<BuildChip>(),
             Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
             placing != null && _data.Buildings.TryGetValue(placing, out var pd)
-                ? $"PLACING {pd.Name.ToUpperInvariant()} · {(placeWords ?? "").ToUpperInvariant()} · CLICK PLACES · R TURNS · SHIFT KEEPS PLACING · RIGHT CLICK STOPS" : null);
+                ? $"PLACING {pd.Name.ToUpperInvariant()} · {(placeWords ?? "").ToUpperInvariant()} · CLICK PLACES · R TURNS · SHIFT KEEPS PLACING · RIGHT CLICK STOPS" : null,
+            Tab == "jobs" ? JobRows(s, jobsLit) : Array.Empty<JobRow>());
 
         var keys = new List<DeckKey?>(ConsoleDeck.Keys)
         {
@@ -201,6 +212,21 @@ public sealed partial class Hud : CanvasLayer
 
         Minimap(s, overlay, cameraGround, timeNowS);
         MoreCard(s, sel);
+    }
+
+    /// <summary>The Jobs tab: every living colonist, the ones picked last lit and first.</summary>
+    static List<JobRow> JobRows(ColonySnapshot s, IReadOnlySet<int>? lit)
+    {
+        var rows = new List<JobRow>(s.Colonists.Count);
+        foreach (var c in s.Colonists)
+        {
+            if (!c.Alive) continue;
+            var lv = new byte[WorkKind.Names.Length];
+            for (int w = 0; w < lv.Length; w++) lv[w] = c.Priorities.Count > w ? c.Priorities[w] : (byte)WorkKind.Normal;
+            rows.Add(new JobRow(c.Index, c.Name, Deck.Status(c) + (c.ByYou ? " · your order" : ""), lv, lit?.Contains(c.Index) == true));
+        }
+        if (lit is { Count: > 0 }) rows = rows.OrderByDescending(r => r.Lit).ToList();
+        return rows;
     }
 
     /// <summary>The Earth tab's catalogue: every line Mission Support buys (data/earth.json), its price, how many are on the manifest.</summary>
@@ -333,7 +359,8 @@ public sealed partial class Hud : CanvasLayer
 }
 
 /// <summary>What is selected, as the console needs it: the building or colonist, and which levers work now.</summary>
-public readonly record struct Selection(BuildingSnap? Building, CrewMemberSnap? Colonist, bool CanUp, bool CanDown, bool? SwitchedOn, bool MoreOpen, ShipSnap? Ship = null)
+public readonly record struct Selection(BuildingSnap? Building, CrewMemberSnap? Colonist, bool CanUp, bool CanDown, bool? SwitchedOn, bool MoreOpen, ShipSnap? Ship = null,
+    IReadOnlyList<CrewMemberSnap>? Group = null)
 {
-    public bool None => Building == null && Colonist == null && Ship == null;
+    public bool None => Building == null && Colonist == null && Ship == null && Group == null;
 }

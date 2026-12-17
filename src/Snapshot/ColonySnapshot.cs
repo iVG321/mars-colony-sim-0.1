@@ -107,7 +107,10 @@ public sealed record MaterialSnap(string Resource, string Name, bool IsKit, doub
 /// <summary>One flow of a building last tick. Vent: it left the colony under that label.</summary>
 public sealed record FlowSnap(string Part, string Resource, double PerS, bool Vent);
 
-public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning, Operating }
+/// <summary>The job a colonist is on (what they do it for, whether at it yet or on the way): Go is a player's "go there" with nothing to do there.</summary>
+public enum CrewJob : byte { None, Haul, Build, Tend, Spares, Repair, Operate, Eat, Go, Rest }
+
+public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning, Operating, Eating, Resting }
 
 /// <summary>
 /// One colonist. Where they are: on a leg from (X0, Y0) at T0 to (X1, Y1) at T1 (sim seconds), a straight line,
@@ -125,6 +128,15 @@ public sealed record CrewMemberSnap(
     public double Warm { get; init; } = 1;
     /// <summary>The temperature of their home's air (K), or NaN with no home volume.</summary>
     public double HomeK { get; init; } = double.NaN;
+    /// <summary>The job they are on was the player's order ("do this now", "go inside and rest"), or one is waiting for their next think.</summary>
+    public bool ByYou { get; init; }
+    public CrewJob Job { get; init; }
+    public bool OrderWaiting { get; init; }
+    /// <summary>Their next meal (local hour) and bedtime (local hour), for the card's "next" line.</summary>
+    public double NextMealH { get; init; } = double.NaN;
+    public double BedH { get; init; } = double.NaN;
+    /// <summary>Their level for each kind of work (Data.WorkKind.Names order): 1 first, 2 normal, 3 last, 0 never.</summary>
+    public IReadOnlyList<byte> Priorities { get; init; } = Array.Empty<byte>();
     public (double X, double Y) At(double timeS)
     {
         double span = T1 - T0;
