@@ -136,3 +136,54 @@ missing.
 down a solar tile that was in the way, and then crew quarters docked to the workshop's far port, 30 m from the
 Kilopower. Rotated the other way, it was 29.2 m from the 30 m clearance.
 ![](handplay-1/43-quarters-dock-workshop-tile-blocks.jpg) ![](handplay-1/44-quarters-29m-of-30.jpg) ![](handplay-1/46-quarters-fit-via-workshop.jpg)
+
+## Run 2, continued (sol 3–6): the base grows, then the night catches it
+
+**27. FIXED and seen: a long build-card badge now fits.** "Metal shop 0/300 kg building parts" shows in full.
+![](handplay-1/49-badge-fits-fixed.jpg)
+
+**28. Power overlay: labels stack into an unreadable pile around the base.** Six solar tiles, two battery banks, the
+workshop, the T1 base and the airlock all print their own line on top of each other. The single "0.00 kW" tags read
+right now.
+![](handplay-1/50-power-overlay-labels-stack.jpg)
+
+**29. FEELS WRONG: a priority change waits for the current job, and nothing says so.** I set Ada's Build to "never".
+Her card shows Build "–", yet she keeps "Building Workshop … this job until it is done". Then she hauls kit. With
+Operate at 1 she still never goes to the digger, which says "waiting: crew (0 of 1 at the seat)". A right-click order
+works, and the card says plainly "Your order is next: after the load in their hands is put down". But the "Next:" line
+under it still names the smelter site.
+![](handplay-1/51-build-never-still-building.jpg) ![](handplay-1/52-digger-waits-crew-operate1-hauls.jpg)
+
+**30. WHY? A half-built workshop raised COLDEST ROOM · ALERT at −44 °C.** The workshop was a 48% site with nobody
+inside, but its "heater at its full 2.0 kW, still cold: too small for the night" took the top line. When it was done
+it stayed on alert at 5 °C, still empty.
+![](handplay-1/53-half-built-workshop-cold-alert.jpg)
+
+**31. FIXED: the "Needs you · 1" tab count was stale while something was selected.** The chip said "Nothing needs
+you" right above it. The tabs stay up with a selection, but only the no-selection path refreshed their labels.
+![](handplay-1/54-stale-needs-you-count.jpg)
+
+**32. WHY? "Heater too small for the night" while the room was warming.** The new crew quarters read 6 °C with "heater
+at its full 2.9 kW, still cold: too small for the night". The heat column shows 2.9 + 1.3 kW in and 2.2 kW out
+through the walls. An hour later it was at 19 °C. It was warming up from cold after being built. The heater was never
+too small.
+![](handplay-1/55-quarters-cold-heat-adds-up-warm.jpg) ![](handplay-1/56-quarters-warmed-anyway.jpg)
+
+**33. DEAD: the smelter is finally built, and it cannot run.** On sol 5 at 16:26, the digger, the smelter and the
+workshop's scrap crucible all wait on "power (battery under the industry floor)". The battery is at 45%. The battery
+tile shows charge, kWh and forecast, but not the floor's value, and nothing says how to raise it. In three sols the
+colony has made 0 kg of steel.
+![](handplay-1/57-industry-floor-not-shown.jpg)
+
+**34. The night catches up: sol 6 dawn, the battery at its 20% floor, homes and food cut.** The crew quarters (4.4 kW)
+and an empty workshop (2 kW heater) doubled the night draw. The forecast said "All quiet… no deaths in 150 sols" when
+I placed both. At dawn: crew quarters off ("its share was under its minimum load"), grow module off, heaters
+throttled, and the crew tile lost its "safe". The only lever I found was Switch off on the empty workshop, but Ada was
+inside "running a plant" while every plant there read 0 kW.
+![](handplay-1/58-sol6-dawn-power-cuts.jpg)
+
+**35. Workshop card: the state column cuts plant names.** "Spares lat… 0.00 kW of 1.50 kW" and "Spares lat… 0 kg/d
+of 67.5 kg/d" look like the same row twice. The same happens to "Parts benc…", "Scrap cruc…" and "Heater (co…".
+Not fixed: the five-column card has no room, and it needs a layout change, not a label.
+
+I stopped at sol 6 07:06 (paused) when Ivo started using the desktop, so the mouse would not get in the way.
