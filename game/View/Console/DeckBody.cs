@@ -147,12 +147,7 @@ public sealed partial class DeckBody : Control
     {
         if (!_nothing) { _nothing = true; Arrange(); }
         Want(0);
-        for (int i = 0; i < _tabs.Count; i++)
-        {
-            _tabs[i].SetPressedNoSignal(TabIds[i] == _tab);
-            string text = TabIds[i] switch { "needs" => needs.Count > 0 ? $"Needs you · {needs.Count}" : "Needs you", _ => _tabs[i].Text };
-            if (_tabs[i].Text != text) { _tabs[i].Text = text; Arrange(); }
-        }
+        TabLabels(needs.Count, true);
         _tabHint.Text = _tab switch
         {
             "needs" => "MOST URGENT FIRST · EACH ROW LIGHTS ITS NUMBER UP TOP · CLICK GOES TO THE BUILDING",
@@ -169,10 +164,21 @@ public sealed partial class DeckBody : Control
         else _columns.Show(_tab == "goals" ? goals : colony);
     }
 
-    public void ShowSelection(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> levers)
+    // the tabs stay up with a selection too, so their count is kept current either way
+    void TabLabels(int needCount, bool pressed)
+    {
+        for (int i = 0; i < _tabs.Count; i++)
+        {
+            _tabs[i].SetPressedNoSignal(pressed && TabIds[i] == _tab);
+            string text = TabIds[i] switch { "needs" => needCount > 0 ? $"Needs you · {needCount}" : "Needs you", _ => _tabs[i].Text };
+            if (_tabs[i].Text != text) { _tabs[i].Text = text; Arrange(); }
+        }
+    }
+
+    public void ShowSelection(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> levers, int needCount)
     {
         if (_nothing) { _nothing = false; Arrange(); }
-        foreach (var t in _tabs) t.SetPressedNoSignal(false);
+        TabLabels(needCount, false);
         // all of the card: the head's name and levers, or the why line over the longest column, whichever is taller
         float tabH = Small ? 21 : 23, bh = Small ? 21 : 23, line = Small ? 17 : 19, colHead = Small ? 9 : 10, whyH = Small ? 19 : 21;
         int leverRows = (Math.Min(levers.Count(k => k != null), SelectionHead.LeverPool) + 1) / 2;
