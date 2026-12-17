@@ -67,7 +67,11 @@ public static class Forecaster
 
     static ForecastSnapshot RunCopy(Colony copy, double horizonSols, double co2DangerKpa)
     {
-        double start = copy.TimeS, sol = copy.SolS;
+        double start = copy.TimeS, sol = copy.SolS, startHour = copy.LocalHour;
+        var bandNames = copy.BandNames;
+        var floorAt = new double?[bandNames.Count];
+        var floorCut = new List<string>?[bandNames.Count];
+        int floorSeen = 0;
         long ticks = (long)Math.Ceiling(horizonSols * sol / copy.TickS);
         int dead0 = copy.Dead;
         double hypoxia = copy.HypoxiaKpa;
@@ -91,6 +95,12 @@ public static class Forecaster
             if (food == null && p.MinFoodKg <= 0) food = sols;
             if (battery == null && p.MinBatteryFrac <= 1e-9) battery = sols;
             minBat = Math.Min(minBat, p.MinBatteryFrac);
+            if ((p.FloorBands & ~floorSeen) != 0)
+                for (int b = 0; b < floorAt.Length; b++)
+                    if ((p.FloorBands & (1 << b)) != 0 && (floorSeen & (1 << b)) == 0)
+                    {
+                        floorSeen |= 1 << b; floorAt[b] = sols; floorCut[b] = copy.FloorCutIds(b);
+                    }
             if (!double.IsNaN(p.MinHomeK)) { minK = double.IsNaN(minK) ? p.MinHomeK : Math.Min(minK, p.MinHomeK); maxK = double.IsNaN(maxK) ? p.MaxHomeK : Math.Max(maxK, p.MaxHomeK); }
             if (temp == null && p.MinHomeK < cold) { temp = sols; tempWhat = "a home under the cold harm line"; }
             if (temp == null && p.MaxHomeK > hot) { temp = sols; tempWhat = "a home over the heat harm line"; }
@@ -124,8 +134,12 @@ public static class Forecaster
         var crowd = copy.FirstCrowdedLanding(start);
         double? crowdAt = crowd is { } cr ? (cr.AtS - start) / sol : null;
         var (crowdThen, crowdThenWhat) = crowdAt is { } ca ? After(ca) : (null, null);
+        var hits = new List<FloorHitSnap>();
+        for (int b = 0; b < floorAt.Length; b++)
+            if (floorAt[b] is { } at) hits.Add(new FloorHitSnap(bandNames[b], at, floorCut[b]!));
         return new ForecastSnapshot
         {
+            FloorHits = hits, StartLocalHour = startHour,
             StartSol = start / sol, BreakThenSols = then, BreakThenWhat = thenWhat,
             CrowdedShip = crowd?.Ship, CrowdedSols = crowdAt, CrowdedNote = crowd?.Note, CrowdedThenSols = crowdThen, CrowdedThenWhat = crowdThenWhat,
             HorizonSols = horizonSols,

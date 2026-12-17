@@ -193,7 +193,7 @@ public partial class GameSession : Node3D
         _hud.Setup(_data);
         AddChild(_hud);
         _hud.PerfShown = args.TryGetValue("perf", out var perf) ? perf != "off" : host.CrewCount > 50;
-        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "needs" or "goals" or "build" or "earth") _hud.SetTab(tab);
+        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "needs" or "power" or "goals" or "build" or "earth") _hud.SetTab(tab);
         if (args.TryGetValue("ghost", out var gh))
         {
             var a = gh.Split(',');

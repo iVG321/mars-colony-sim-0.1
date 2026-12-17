@@ -1,0 +1,118 @@
+using MarsColony.Data;
+using MarsColony.Snapshot;
+
+namespace MarsColony.Advice;
+
+/// <summary>
+/// The night power lever, in words: the bands top first with their battery floors (spine.json), who stands in each and who is cut now,
+/// the forecast's first floor hit per band and whom it cuts, and the confirm before a power source goes. Nothing here decides: the solver
+/// cuts, the forecast runs the same solver ahead, the player bumps a building one band on its card.
+/// </summary>
+public static partial class Deck
+{
+    /// <summary>The sol number the clock shows: it turns over at local midnight (the run starts at the laws' start hour on sol 0).</summary>
+    public static int CalendarSol(double sol, double localHour) => (int)Math.Ceiling((sol * 24.0 - localHour) / 24.0 - 1e-6);
+
+    /// <summary>A forecast clock as the time of day it falls at: "02:10", or "sol 7 02:10" when that is not today.</summary>
+    public static string ClockAt(ColonySnapshot s, ForecastSnapshot f, double sols)
+    {
+        double hour = ((f.StartLocalHour + sols * 24.0) % 24.0 + 24.0) % 24.0;
+        int h = (int)Math.Floor(hour), m = (int)Math.Floor((hour - h) * 60);
+        int day = CalendarSol(f.StartSol + sols, hour), today = CalendarSol(s.Sol, s.LocalHour);
+        string time = string.Format(Inv, "{0:00}:{1:00}", h, m);
+        return day == today ? time : $"sol {day} {time}";
+    }
+
+    /// <summary>Hours (the clock's) from now to a forecast clock; negative when the forecast's start already passed it.</summary>
+    public static double HoursFromNow(ColonySnapshot s, ForecastSnapshot f, double sols) => (f.StartSol + sols - s.Sol) * 24.0;
+
+    static string Names(ColonySnapshot s, IReadOnlyList<string> ids, int most)
+    {
+        var names = ids.Take(most).Select(id => Name(s, id)).ToList();
+        if (ids.Count > most) names.Add($"{ids.Count - most} more");
+        return string.Join(", ", names);
+    }
+
+    /// <summary>The forecast's floor hits within the next sol, for Needs you: "Battery at the homes floor 02:10: cuts Crew quarters, T1 base".
+    /// A hit that is already happening is left out (the cut rows say it). The row opens the first building it cuts: Band up / down is on its card.</summary>
+    static IEnumerable<Need> FloorNeeds(ColonySnapshot s, ForecastSnapshot f)
+    {
+        foreach (var hit in f.FloorHits)
+        {
+            double h = HoursFromNow(s, f, hit.Sols);
+            if (h <= 0.25 || h > 24 || hit.Cut.Count == 0) continue;
+            yield return new Need($"Battery at the {Why.Band(hit.Band)} floor {ClockAt(s, f, hit.Sols)}",
+                $"cuts {Names(s, hit.Cut, 3)}; bump a building down on its card, or switch one off", BandTone(hit.Band), "battery", hit.Cut[0]);
+        }
+    }
+
+    // ---- the Power tab --------------------------------------------------------------------------------------------
+
+    /// <summary>One column per band, top first: its battery floor, the forecast's first hit of it and whom that cuts, then the buildings that
+    /// draw power in it (cut ones first). A row with a building opens its card, where Band up / Band down move it one band.</summary>
+    public static IReadOnlyList<DeckColumn> Power(ColonySnapshot s, ForecastSnapshot? f, GameData data)
+    {
+        double capKwh = s.BatteryCapacityJ / 3.6e6;
+        var cutPower = new Dictionary<string, CutSnap>(StringComparer.Ordinal);
+        foreach (var c in s.Cuts)
+            if (c.Resource == "power" && !cutPower.ContainsKey(c.BuildingId)) cutPower[c.BuildingId] = c;
+        var byId = new Dictionary<string, BuildingSnap>(StringComparer.Ordinal);
+        foreach (var b in s.Buildings) byId[b.Id] = b;
+        var cols = new List<DeckColumn>();
+        for (int i = 0; i < s.Bands.Length; i++)
+        {
+            string band = s.Bands[i];
+            double floor = i < data.Spine.ReserveFloor.Length ? data.Spine.ReserveFloor[i] : 0;
+            var rows = new List<DeckRow>
+            {
+                new("Battery floor", string.Format(Inv, "{0:0}%  {1:0} kWh", floor * 100, floor * capKwh),
+                    s.BatteryFrac <= floor + 1e-3 && floor > 0 ? Tone.Warning : Tone.Calm,
+                    string.Format(Inv, "{0} may draw the battery down to {1:0}% and no further (spine.json battery.reserve_floor). Now at {2:0}%.",
+                        Why.Band(band), floor * 100, s.BatteryFrac * 100)),
+            };
+            var hit = f?.FloorHits.FirstOrDefault(x => x.Band == band);
+            var shown = new HashSet<string>(StringComparer.Ordinal);
+            if (f == null) rows.Add(new DeckRow("Floor ahead", "forecast running"));
+            else if (hit == null)
+            {
+                if (i == 0 && f.BatteryEmptySols is { } be) rows.Add(new DeckRow("Battery empty", ClockAt(s, f, be), Tone.Critical, "Life support may empty the battery; then it is short"));
+                else rows.Add(new DeckRow("Floor ahead", $"not in {f.HorizonSols:0} sols", Tone.Good, "The forecast never brings the battery down to this band's floor"));
+            }
+            else
+            {
+                double h = HoursFromNow(s, f, hit.Sols);
+                rows.Add(new DeckRow(h <= 0.25 ? "At its floor" : "Floor ahead", h <= 0.25 ? "now" : ClockAt(s, f, hit.Sols), BandTone(band),
+                    $"The forecast's battery reaches this band's floor then and the solver cuts: {Names(s, hit.Cut, 8)}"));
+                foreach (var id in hit.Cut)
+                    if (shown.Count < 40 && shown.Add(id) && byId.TryGetValue(id, out var hb))
+                        rows.Add(new DeckRow(hb.Name + BumpMark(hb), cutPower.ContainsKey(id) ? "cut now" : "cut " + (h <= 0.25 ? "now" : ClockAt(s, f, hit.Sols)),
+                            BandTone(band), CutTip(s, hb, cutPower), hb.Id));
+            }
+            // the buildings drawing in this band (where a bump left them), cut ones first, then by draw
+            foreach (var b in s.Buildings.Where(b => (b.BumpedBand ?? b.Band) == band && (b.PowerW > 1 || cutPower.ContainsKey(b.Id) || b.Off))
+                         .OrderByDescending(b => cutPower.ContainsKey(b.Id)).ThenByDescending(b => b.PowerW))
+            {
+                if (!shown.Add(b.Id)) continue;
+                bool cut = cutPower.ContainsKey(b.Id);
+                rows.Add(new DeckRow(b.Name + BumpMark(b), b.Off ? "off" : cut ? "cut now" : Kw(b.PowerW), b.Off ? Tone.Notice : cut ? BandTone(band) : Tone.Calm,
+                    CutTip(s, b, cutPower), b.Id));
+            }
+            cols.Add(new DeckColumn(string.Format(Inv, "{0} · floor {1:0}%", Why.Band(band).ToUpperInvariant(), floor * 100), rows));
+        }
+        return cols;
+    }
+
+    /// <summary>"▲" bumped up a band, "▼" down, nothing in its own band.</summary>
+    static string BumpMark(BuildingSnap b) => b.Bump < 0 ? "  ▲" : b.Bump > 0 ? "  ▼" : "";
+
+    static string CutTip(ColonySnapshot s, BuildingSnap b, Dictionary<string, CutSnap> cutPower)
+    {
+        string where = b.Bump == 0 ? $"In {Why.Band(b.BumpedBand ?? b.Band)}" : $"Bumped {(b.Bump < 0 ? "up" : "down")} to {Why.Band(b.BumpedBand ?? b.Band)}";
+        string now = b.Off ? "switched off by you" : cutPower.TryGetValue(b.Id, out var c)
+            ? string.Format(Inv, "cut now: got {0:0.00} of {1:0.00} kW ({2})", c.GotPerS / 1000, c.AskedPerS / 1000, Reason(s.Labels, c.Reason == CutWhy.MinLoad || c.Reason == CutWhy.InputShort ? c.Cause : c.Reason, c.Band, "power"))
+            : string.Format(Inv, "drawing {0:0.00} kW", b.PowerW / 1000);
+        string lifeSupport = b.Band == "life_support" && b.BumpedBand != null ? "; its life support parts stay on top" : "";
+        return $"{where}{lifeSupport}: {now}. Click for its card: Band up / Band down (PgUp / PgDn) move it one band.";
+    }
+
+}

@@ -14,6 +14,9 @@ public readonly record struct Probe(double MinO2Kpa, double MaxCo2Kpa, double Mi
     /// <summary>Spares in all the colony's stores (kg), and what the commonest repair takes (kg): under that, the next such repair waits.</summary>
     public double SparesKg { get; init; }
     public double RepairKg { get; init; }
+    /// <summary>Bit b set: a power demand in band b was cut this tick because the battery stood at band b's reserve floor
+    /// (spine battery.reserve_floor), directly or as a min_load drop the floor caused.</summary>
+    public int FloorBands { get; init; }
 }
 
 /// <summary>

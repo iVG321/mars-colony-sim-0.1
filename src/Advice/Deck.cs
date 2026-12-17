@@ -8,7 +8,7 @@ namespace MarsColony.Advice;
 public enum Tone { Calm, Good, Notice, Warning, Critical }
 
 /// <summary>One line of a console column: what, how much, its tone, and its hover.</summary>
-public sealed record DeckRow(string Left, string Right, Tone Tone = Tone.Calm, string Tip = "");
+public sealed record DeckRow(string Left, string Right, Tone Tone = Tone.Calm, string Tip = "", string? Pick = null);
 
 /// <summary>One column of the console's centre card: a small-caps head and its lines.</summary>
 public sealed record DeckColumn(string Head, IReadOnlyList<DeckRow> Rows);
@@ -264,6 +264,7 @@ public static partial class Deck
             if (f.WaterSols is { } w) needs.Add(new Need($"{NameOf(InCell(s, "water"), 0)} runs dry in {Sols(w)}", "the forecast's store hits zero", Tone.Warning, "water", null));
             if (f.FoodSols is { } fd) needs.Add(new Need($"{NameOf(InCell(s, "food"), 0)} runs out in {Sols(fd)}", "the forecast's store hits zero", Tone.Warning, "food", null));
             if (f.BatteryEmptySols is { } be) needs.Add(new Need($"Battery empty in {Sols(be)}", "everything above the life support floor gets cut first", Tone.Warning, "battery", null));
+            needs.AddRange(FloorNeeds(s, f));
             if (f.TempSols is { } ts) needs.Add(new Need($"{(f.TempWhat?.Contains("cold") == true ? "Cold" : "Heat")} harm in {Sols(ts)}", f.TempWhat ?? "", Tone.Warning, "temp", null));
             if (f.BreakSols is { } bk)
             {

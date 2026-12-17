@@ -31,14 +31,14 @@ public sealed partial class DeckBody : Control
     readonly Label _why = new() { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Stop };
     string _tab = "colony";
     bool _nothing = true;
-    static readonly string[] TabIds = { "colony", "needs", "goals", "earth", "build", "jobs" };
+    static readonly string[] TabIds = { "colony", "needs", "power", "goals", "earth", "build", "jobs" };
 
     public string Tab => _tab;
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Pass;
-        foreach (var (id, label) in new[] { ("colony", "Colony"), ("needs", "Needs you"), ("goals", "Goals"), ("earth", "Earth"), ("build", "Build"), ("jobs", "Jobs") })
+        foreach (var (id, label) in new[] { ("colony", "Colony"), ("needs", "Needs you"), ("power", "Power"), ("goals", "Goals"), ("earth", "Earth"), ("build", "Build"), ("jobs", "Jobs") })
         {
             var b = new Button { Text = label, ToggleMode = true, FocusMode = FocusModeEnum.None };
             string tab = id;
@@ -58,6 +58,7 @@ public sealed partial class DeckBody : Control
         AddChild(_jobs);
         _jobs.Pressed += id => KeyPressed?.Invoke(id);
         AddChild(_columns);
+        _columns.Picked += id => NeedPressed?.Invoke(id);
         AddChild(_head);
         _head.KeyPressed += id => KeyPressed?.Invoke(id);
         _why.AddThemeFontSizeOverride("font_size", 14);
@@ -154,6 +155,7 @@ public sealed partial class DeckBody : Control
             "goals" => "WHAT EARTH PAYS MISSION SUPPORT FOR · EACH PAYS ONCE",
             "earth" => "THE NEXT LAUNCH'S MANIFEST · CLICK ADDS · RIGHT CLICK TAKES OFF · EARTH HOLDS SEATS IT CAN'T HOUSE OR FEED",
             "build" => buildHint ?? "PICK ONE · ITS KIT COMES FROM THE CARGO PAD · THE CREW CARRY IT AND BUILD IT",
+            "power" => "BANDS TOP FIRST · EACH MAY DRAW THE BATTERY DOWN TO ITS FLOOR · CLICK A BUILDING: BAND UP / DOWN ON ITS CARD (PGUP / PGDN)",
             "jobs" => "1 FIRST · 2 NORMAL · 3 LAST · – NEVER · CLICK STEPS · RIGHT CLICK BACK · A HEAD SETS THE COLUMN",
             _ => "THE COLONY AT A GLANCE · HOVER THE TOP STRIP FOR MORE",
         };
@@ -306,6 +308,21 @@ public sealed partial class DeckColumns : Control
     public bool Small { get; set; }
     IReadOnlyList<DeckColumn> _cols = Array.Empty<DeckColumn>();
     readonly List<(Rect2 Rect, string Tip)> _tips = new();
+    readonly List<(Rect2 Rect, string Id)> _picks = new();
+    /// <summary>A row that names a building was clicked: its id.</summary>
+    public event Action<string>? Picked;
+
+    public override void _GuiInput(InputEvent e)
+    {
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb)
+            foreach (var (r, id) in _picks)
+                if (r.HasPoint(mb.Position)) { Picked?.Invoke(id); AcceptEvent(); return; }
+        if (e is InputEventMouseMotion mm)
+        {
+            var shape = _picks.Any(p => p.Rect.HasPoint(mm.Position)) ? CursorShape.PointingHand : CursorShape.Arrow;
+            if (MouseDefaultCursorShape != shape) MouseDefaultCursorShape = shape;
+        }
+    }
 
     public DeckColumns() { MouseFilter = MouseFilterEnum.Pass; TooltipText = " "; }
 
@@ -324,6 +341,7 @@ public sealed partial class DeckColumns : Control
     public override void _Draw()
     {
         _tips.Clear();
+        _picks.Clear();
         int n = Math.Max(1, _cols.Count);
         float gap = 18, w = (Size.X - gap * (n - 1)) / n;
         int size = Small ? 13 : 14, head = Small ? 9 : 10;
@@ -354,6 +372,7 @@ public sealed partial class DeckColumns : Control
                 MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y - 4), left, size, leftInk);
                 if (row.Right.Length > 0) MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + w - rw, y - 4), row.Right, size, ink);
                 if (row.Tip.Length > 0 || left != row.Left) _tips.Add((new Rect2(x, y - line, w, line), row.Tip.Length > 0 ? row.Tip : row.Left));
+                if (row.Pick != null) _picks.Add((new Rect2(x, y - line, w, line), row.Pick));
             }
             if (col.Rows.Count > rows)
             {

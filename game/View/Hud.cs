@@ -192,7 +192,7 @@ public sealed partial class Hud : CanvasLayer
             _deck.Body.ShowSelection(Deck.Ship(s, ship), null, levers, needs.Count);
             caption = "LANDER SELECTED · F1 ALL KEYS";
         }
-        else _deck.Body.ShowNothing(needs, Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), Tab == "build" ? BuildChips(s, placing) : Array.Empty<BuildChip>(),
+        else _deck.Body.ShowNothing(needs, Tab == "power" ? Deck.Power(s, f, _data) : Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), Tab == "build" ? BuildChips(s, placing) : Array.Empty<BuildChip>(),
             Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
             placing != null && _data.Buildings.TryGetValue(placing, out var pd)
                 ? $"PLACING {pd.Name.ToUpperInvariant()} · {(placeWords ?? "").ToUpperInvariant()} · CLICK PLACES · R TURNS · SHIFT KEEPS PLACING · RIGHT CLICK STOPS" : null,

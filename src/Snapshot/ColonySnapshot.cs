@@ -284,9 +284,17 @@ public sealed class ColonySnapshot
     public IReadOnlyDictionary<string, ResourceLabel> Labels { get; init; } = new Dictionary<string, ResourceLabel>();
 }
 
+/// <summary>The first time ahead the battery stands at a band's reserve floor and the solver cuts that band's power: the band, when (sols from
+/// the forecast's start), and the buildings it cut then, by id.</summary>
+public sealed record FloorHitSnap(string Band, double Sols, IReadOnlyList<string> Cut);
+
 /// <summary>Clocks from running the same solver ahead on a copy. Null = not within the horizon.</summary>
 public sealed class ForecastSnapshot
 {
+    /// <summary>Per band, top first, the first floor hit ahead (bands that never hit theirs are left out).</summary>
+    public IReadOnlyList<FloorHitSnap> FloorHits { get; init; } = Array.Empty<FloorHitSnap>();
+    /// <summary>The local hour the forecast started at, to name a clock by the time of day ("02:10").</summary>
+    public double StartLocalHour { get; init; }
     /// <summary>A crew ship that lands crowded ahead (its supplies out, no room): its name, in how many sols, how crowded ("12 crew on 8
     /// bunks"), and the first harm clock at or after it.</summary>
     public string? CrowdedShip { get; init; }

@@ -75,7 +75,7 @@ public sealed partial class TopStrip : Control
     /// <summary>The sol number on the clock: it turns over at local midnight, with the time beside it. Elapsed sols
     /// count from the run's start hour (08:00), so floor(sol) still read "Sol 0" at 01:51 the next night.
     /// sol·24 + start hour = 24·day + local hour, with the start hour in [0, 24).</summary>
-    public static int CalendarSol(double sol, double localHour) => (int)Math.Ceiling((sol * 24.0 - localHour) / 24.0 - 1e-6);
+    public static int CalendarSol(double sol, double localHour) => Deck.CalendarSol(sol, localHour);
 
     /// <summary>New words for the cells, and the loudest need per cell.</summary>
     public void ShowCells(IReadOnlyList<StripCell> words, IReadOnlyDictionary<string, Tone> alarms)
