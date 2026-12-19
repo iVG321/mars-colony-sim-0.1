@@ -122,6 +122,48 @@
     ]
   },
 
+  "amine_scrubber": {
+    "header": {
+      "name": "CO2 scrubber (amine)",
+      "footprint": [2, 2],
+      "clearance": { "all": 2 },
+      "ports": ["power", "air"],
+      "build_cost": { "kit_kg": 250, "crates": 2, "crew_hours": 4, "crew": 2, "power_kw": 0.3 },
+      "build_note": "Kit 250 kg: two solid-amine beds, the blower and the duct to the base's air (placeholder; an ISS CDRA rack is about 200 kg). 4 crew-hours, placeholder",
+      "menu": "air",
+      "blurb": "Solid-amine beds that dump their CO2 to Mars vacuum, ducted to the base's air: 6.6 kg of CO2 a day (six crew) on 0.5 kW. Each habitat rack does 4.7 kg on 1 kW.",
+      "unlock": "start",
+      "model": "amine_scrubber",
+      "model_note": "Clean placeholder (no old outdoor model: the old amine scrubber was a refit of the base's rack, Models.Cdra.cs): two gold beds, a blower, a duct",
+      "source": "Old devices.json co2_scrubber_mk2 (device tiers 2026-12-05): Collins Aerospace's solid-amine unit removes 40% more CO2 than the old one in the same size (collinsaerospace.com, submarine life support), 4.7 x 1.4 = 6.58 kg/day. Power 500 W (tier staircase 2026-12-13, assumption: amine beds let their CO2 go to vacuum, so no bed heaters; Orion and the ISS amine swingbed work this way)"
+    },
+    "parts": [
+      { "part": "converter", "name": "Amine beds", "law": "fixed", "in": { "power_kw": 0.5, "co2_kg_d": 6.58 }, "out": { "vent_co2_kg_d": 6.58 } },
+      { "part": "wear", "of": "Amine beds", "life_run_h": 2000, "spares_kg": 40, "repair_h": 3, "note": "Valves and the blower. Placeholder" }
+    ]
+  },
+
+  "air_plant": {
+    "header": {
+      "name": "Air plant",
+      "footprint": [8, 6],
+      "clearance": { "all": 3, "homes": 6 },
+      "ports": ["power", "air"],
+      "build_cost": { "parts_kg": 500, "polymer_kg": 80, "bricks_kg": 600, "crew_hours": 40, "crew": 3, "power_kw": 1.0 },
+      "build_note": "Mars-made, no Earth kit (old air_plant: 'made here, never crated', 700 kg): 500 kg of building parts for the bed towers, blowers and ducts, 80 kg of polymer for the duct liners and seals, 600 kg of bricks for the footing. 40 crew-hours. Placeholders",
+      "menu": "air",
+      "blurb": "One amine plant for about 60 crew, built from Mars parts: 60 kg of CO2 a day on 3.5 kW, ducted to the base's air. A quarter of the habitat racks' power a kg.",
+      "unlock": "start",
+      "model": "air_plant",
+      "model_note": "Old game's air pass model (Models.Air.cs AirPlantLook): bed towers, the blower house, the stripper column",
+      "source": "Old devices.json air_plant (device tiers 2026-12-05): a submarine clears its crew's CO2 in one regenerative amine plant; one for about 60 crew at 1 kg a day each (NASA, NTRS 20050210002), 12.8 CDRAs. 3,500 W = 1.4 kWh a kg of CO2 (tier staircase 2026-12-13, assumption: blowers and valves, the beds emptied to Mars vacuum)"
+    },
+    "parts": [
+      { "part": "converter", "name": "Amine plant", "law": "fixed", "in": { "power_kw": 3.5, "co2_kg_d": 60 }, "out": { "vent_co2_kg_d": 60 } },
+      { "part": "wear", "of": "Amine plant", "life_run_h": 4000, "spares_kg": 80, "repair_h": 6, "note": "Placeholder" }
+    ]
+  },
+
   "gas_tank_farm": {
     "header": {
       "name": "Gas tank farm",
