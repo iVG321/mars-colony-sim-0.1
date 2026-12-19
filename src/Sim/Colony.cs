@@ -52,7 +52,8 @@ public sealed partial class Colony
     double[] _dust;        // per generator, output share left after dust
     double[] _genAge;      // per generator, s running
     int[] _lockQueue;      // per airlock, cycles waiting
-    double[] _lockProgress;
+    double[] _lockWaitS;    // per airlock: colonist-seconds spent waiting for a free suitport, since the start (the queue past its ports, a tick at a time)
+    double[] _lockProgress; // per suitport (Model.APortStart): how far its cycle is, oldest first; the first min(queue, ports) are cycling
     // colonists: permanent people, needs as bulk columns
     string[] _name;        // grows when crew land (Earth.cs), never shrinks
     int[] _home;           // site
@@ -120,7 +121,8 @@ public sealed partial class Colony
         _dust = Enumerable.Repeat(1.0, m.GBuilding.Length).ToArray();
         _genAge = new double[m.GBuilding.Length];
         _lockQueue = new int[m.ABuilding.Length];
-        _lockProgress = new double[m.ABuilding.Length];
+        _lockProgress = new double[m.APortStart[m.ABuilding.Length]];
+        _lockWaitS = new double[m.ABuilding.Length];
         _vented = new double[m.VentLabels.Length];
         double gasR = m.Data.Law("gas_constant"), tempK = m.Data.Law("cabin_temp");
 
@@ -228,7 +230,7 @@ public sealed partial class Colony
         _mHave = (double[])o._mHave.Clone(); _bDone = (double[])o._bDone.Clone(); _builtKg = o._builtKg;
         _level = (double[])o._level.Clone();
         _dust = (double[])o._dust.Clone(); _genAge = (double[])o._genAge.Clone();
-        _lockQueue = (int[])o._lockQueue.Clone(); _lockProgress = (double[])o._lockProgress.Clone();
+        _lockQueue = (int[])o._lockQueue.Clone(); _lockProgress = (double[])o._lockProgress.Clone(); _lockWaitS = (double[])o._lockWaitS.Clone();
         _name = (string[])o._name.Clone(); _home = (int[])o._home.Clone(); _slot = (int[])o._slot.Clone();
         _alive = (bool[])o._alive.Clone();
         _nO2 = (double[])o._nO2.Clone(); _nWater = (double[])o._nWater.Clone(); _nFood = (double[])o._nFood.Clone(); _nSleep = (double[])o._nSleep.Clone();
@@ -551,7 +553,7 @@ public sealed partial class Colony
                     break;
                 }
                 case 3: // airlock pump, while a cycle waits
-                    _p.DFull[d] = _lockQueue[idx] > 0 && !Stopped(m.ABuilding[idx]) ? m.APumpW[idx] * dt : 0;
+                    _p.DFull[d] = _lockQueue[idx] > 0 && !Stopped(m.ABuilding[idx]) ? Math.Min(_lockQueue[idx], m.APorts[idx]) * m.APumpW[idx] * dt : 0; // a pump per suitport cycling
                     _p.DMin[d] = 0;
                     break;
                 case 4: // a work's tools, for the crew at it
@@ -700,9 +702,19 @@ public sealed partial class Colony
         for (int a = 0; a < m.ABuilding.Length; a++)
         {
             if (_lockQueue[a] <= 0) continue;
-            _lockProgress[a] += Share(m.AirlockDemand[a]) * dt;
-            if (_lockProgress[a] < m.ACycleS[a]) continue;
-            _lockProgress[a] = 0; _lockQueue[a]--; _lockDone[a]++;
+            // the suitport bank: up to one cycle per port at once, all on the same pump share, so they finish in the order they began
+            int p0 = m.APortStart[a], active = Math.Min(_lockQueue[a], m.APorts[a]);
+            _lockWaitS[a] += (_lockQueue[a] - active) * dt;
+            double step = Share(m.AirlockDemand[a]) * dt;
+            int cycled = 0;
+            for (int k = 0; k < active; k++)
+            {
+                _lockProgress[p0 + k] += step;
+                if (_lockProgress[p0 + k] >= m.ACycleS[a]) cycled++;
+            }
+            if (cycled == 0) continue;
+            for (int k = 0; k < m.APorts[a]; k++) _lockProgress[p0 + k] = k + cycled < active ? _lockProgress[p0 + k + cycled] : 0;
+            _lockQueue[a] -= cycled; _lockDone[a] += cycled;
             int s = m.ASite[a];
             double pTotal = 0;
             foreach (int r in new[] { m.ResO2, m.ResN2, m.ResCo2 })
@@ -714,7 +726,7 @@ public sealed partial class Colony
             foreach (int r in new[] { m.ResO2, m.ResN2, m.ResCo2 })
             {
                 int n = m.SiteNet[s, r];
-                double share = m.AVestibuleM3[a] / m.NetVolume[n] * Math.Min(1, m.APumpDownPa[a] / pTotal);
+                double share = Math.Min(1, cycled * m.AVestibuleM3[a] / m.NetVolume[n] * Math.Min(1, m.APumpDownPa[a] / pTotal));
                 double lost = NetLevelNow(n) * share;
                 TakeFromNet(n, lost);
                 _vented[lockVent] += lost;

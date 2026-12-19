@@ -35,7 +35,7 @@ public sealed class Unit
     // homes and rooms
     public int Bunks; public double PlaceKwh;
     public bool Room; public double UA, HeaterMaxKw, VolumeM3, LeakPerSol;
-    public bool Airlock; public double LockPumpKw, LockCycleMin;
+    public bool Airlock; public double LockPumpKw, LockCycleMin, LockPorts = 1;
     public List<WearDef> Wear { get; } = new();
     public int OperateSeats, TendSeats;
     public string? OperateOf;
@@ -178,7 +178,7 @@ public sealed class Catalog
                         break;
                 }
             }
-            if (b.Special is { Kind: "airlock" } sp) { u.Airlock = true; u.LockPumpKw = sp.Need("pump_kw"); u.LockCycleMin = sp.Need("cycle_min"); }
+            if (b.Special is { Kind: "airlock" } sp) { u.Airlock = true; u.LockPumpKw = sp.Need("pump_kw"); u.LockCycleMin = sp.Need("cycle_min"); u.LockPorts = sp.Need("suitports"); }
             u.Ms = d.Earth.Catalogue.TryGetValue("kit:" + b.Id, out var item) ? item.Price : null;
             u.MsEstimate = u.Ms ?? b.Cost.KitKg * msPerKitKg;
             u.Orderable = u.Ms != null || (b.Cost.KitKg <= 0 && b.Cost.Local.Count > 0);

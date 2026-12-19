@@ -186,6 +186,9 @@ public static class Program
             foreach (var c in s.Colonists.Skip(int.Parse(legs, Inv)))
                 Console.WriteLine(string.Format(Inv, "  leg {0} {1}: ({2:0.0},{3:0.0}) t{4:0} -> ({5:0.0},{6:0.0}) t{7:0} now t{8:0} {9} out={10}",
                     c.Index, c.Name, c.X0, c.Y0, c.T0, c.X1, c.Y1, c.T1, s.TimeS, c.Doing, c.Outside));
+        foreach (var b in s.Buildings.Where(b => b.Lock != null))
+            Console.WriteLine(string.Format(Inv, "  lock {0}: {1} ports, {2} cycles done, waited {3:0.0} crew-hours for a free port ({4:0.0} min a cycle on average){5}", b.Id, b.Lock!.Ports, b.Lock.Done,
+                b.Lock.WaitedS / 3600, b.Lock.Done > 0 ? b.Lock.WaitedS / 60 / b.Lock.Done : 0, b.Heat is { } v ? string.Format(Inv, ", room {0:0.0} C", v.TempK - 273.15) : ""));
         Console.WriteLine("  crew doing: " + string.Join(", ", s.Colonists.Where(c => c.Doing != CrewDoing.Dead).GroupBy(c => c.Doing).OrderByDescending(g => g.Count()).Select(g => $"{g.Count()} {g.Key}")));
         if (s.Earth is { } e)
         {
