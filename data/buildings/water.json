@@ -19,7 +19,7 @@
     "parts": [
       { "part": "converter", "name": "Auger and screen", "law": "fixed",
         "in": { "power_kw": 2.4, "intake_icy_soil_kg_h": 100 }, "out": { "ice_kg_h": 7, "vent_tailings_kg_h": 93 } },
-      { "part": "store", "resource": "ice", "capacity_kg": 500, "note": "The ice bin: about 70 hours of the drill, about 50 of the melter. Full, the drill waits (placeholder; old rover ice_pile_target 200 kg)" },
+      { "part": "store", "resource": "ice", "capacity_kg": 500, "note": "The ice bin: about 70 hours of the drill, nearly 6 sols of the melter, so it carries the melter through the night. Full, the drill waits (placeholder; old rover ice_pile_target 200 kg)" },
       { "part": "work_seat", "serves": "operate", "work": "dig", "seats": 1, "note": "One colonist at the controls, as the regolith digger: it drills only while someone is there. Dig work in the crew's priorities" },
       { "part": "wear", "life_run_h": 1500, "spares_kg": 40, "repair_h": 3, "note": "Auger flights and screen in abrasive frozen soil: about 100 sols at 15 h a sol. Placeholder (the digger's 1,500 h)" }
     ]
@@ -34,14 +34,14 @@
       "build_cost": { "kit_kg": 150, "crates": 2, "crew_hours": 4, "crew": 2, "power_kw": 0.5 },
       "build_note": "Kit 150 kg: the melt tank, its heater, the pump and the filter train (old devices.json ice_melter.mass 150 kg, placeholder). 4 crew-hours, placeholder",
       "menu": "water",
-      "blurb": "Melts the drill's ice and filters out the grit and perchlorate: 10 kg of clean water an hour on 1.55 kW, no crew. Stops short of full tanks so the recyclers keep room.",
+      "blurb": "Melts the drill's ice and filters out the grit and perchlorate, day and night: 3.5 kg of clean water an hour (85 kg a sol) on 0.58 kW, no crew. Stops short of full tanks so the recyclers keep room.",
       "unlock": "start",
       "model": "ice_melter",
-      "source": "The old game's ice melter (old devices.json ice_melter.process.energy): each kg of ice warmed from the ground's 200 K to 273.15 K at 2.05 kJ/(kg K) (150 kJ) and melted at 333.55 kJ/kg, 483.5 kJ/kg, with 90% of the power reaching the ice (old efficiency 0.9): 537 kJ/kg, 0.149 kWh/kg, so 1.49 kW at 10 kg/h; plus a 60 W filter pump (old tank farm pump_power 60 W) = 1.55 kW. Changed from the old game: its water goes through a sediment and ion-exchange filter to the clean tank, not to the dirty tank for the recycler (old free pass 10 found melting into the dirty tank spilled the crew's own water; here the recyclers stay on the crew's water). The filter keeps 1% of the mass as wet silt and spent resin, vented (assumption; ground ice carries 0.5-1% perchlorate and dust, Phoenix WCL). Old rate 36 kg/h; a quarter-size unit for one drill, placeholder. All of its power leaves as heat to Mars"
+      "source": "The old game's ice melter (old devices.json ice_melter.process.energy): each kg of ice warmed from the ground's 200 K to 273.15 K at 2.05 kJ/(kg K) (150 kJ) and melted at 333.55 kJ/kg, 483.5 kJ/kg, with 90% of the power reaching the ice (old efficiency 0.9): 537 kJ/kg, 0.149 kWh/kg, so 0.52 kW at 3.5 kg/h; plus a 60 W filter pump (old tank farm pump_power 60 W) = 0.58 kW. Changed from the old game: its water goes through a sediment and ion-exchange filter to the clean tank, not to the dirty tank for the recycler (old free pass 10 found melting into the dirty tank spilled the crew's own water; here the recyclers stay on the crew's water). The filter keeps 1% of the mass as wet silt and spent resin, vented (assumption; ground ice carries 0.5-1% perchlorate and dust, Phoenix WCL). Old rate 36 kg/h; sized to one drill's day: the drill makes about 100 kg of ice in its 15 working hours, the melter takes 86 kg over the whole sol, so the bin carries the night and the melter never stands waiting on ice (placeholder). All of its power leaves as heat to Mars"
     },
     "parts": [
       { "part": "converter", "name": "Melt tank", "law": "fixed",
-        "in": { "power_kw": 1.55, "ice_kg_h": 10 }, "out": { "water_clean_kg_h": 9.9, "vent_silt_kg_h": 0.1 } },
+        "in": { "power_kw": 0.58, "ice_kg_h": 3.5 }, "out": { "water_clean_kg_h": 3.465, "vent_silt_kg_h": 0.035 } },
       { "part": "store", "resource": "water_clean", "capacity_kg": 100, "note": "The melt tank's clean side, on the colony's water line (placeholder)" },
       { "part": "wear", "life_run_h": 3000, "spares_kg": 40, "repair_h": 2, "note": "Heater element, pump and filter housings: about 200 sols at 15 h a sol. Placeholder" }
     ]
