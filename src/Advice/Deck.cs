@@ -211,8 +211,9 @@ public static partial class Deck
             string line = b != null ? Why.Heat(b, v, s.Cuts.Where(c => c.BuildingId == b.Id).ToList()) ?? $"{v.Name} {Why.C(v.TempK)}" : $"{v.Name} {Why.C(v.TempK)}";
             int colon = line.IndexOf(": ", StringComparison.Ordinal);
             string what = v.TempK < coldHarm ? "under the cold harm line" : v.TempK > hotHarm ? "over the heat harm line" : v.TempK < coldAlarm ? "cold" : "hot";
+            // a room nobody lives in and nobody is in (a new room warming up, an empty workshop) harms no one yet: a notice, not an alarm
             needs.Add(new Need(colon > 0 ? line[..colon] : line, (colon > 0 ? line[(colon + 2)..] + "; " : "") + what + (v.CrewHome && harm ? ": the crew's warmth is draining" : ""),
-                harm && v.CrewHome ? Tone.Critical : Tone.Warning, "temp", v.BuildingId));
+                harm && v.CrewHome ? Tone.Critical : !v.CrewHome && v.Crew == 0 ? Tone.Notice : Tone.Warning, "temp", v.BuildingId));
         }
         if (tempMore > 0) needs.Add(new Need($"{Plural(tempMore, "more room")} past a temperature alarm", "the coldest room's tip in the strip lists them", Tone.Warning, "temp", null));
         // broken parts and worn ones the pad has no spares for
@@ -302,7 +303,7 @@ public static partial class Deck
         int chilled = s.Colonists.Count(c => c.Alive && c.Warm < 0.75);
         if (chilled > 0) needs.Add(new Need($"{Plural(chilled, "colonist")} {(s.Colonists.Where(c => c.Alive && c.Warm < 0.75).All(c => c.HomeK > hotHarm) ? "overheating" : "chilled")}", "their warmth is under three quarters: their home is past a harm line", Tone.Critical, "temp", null));
 
-        needs.AddRange(EarthNeeds(s, f));
+        needs.AddRange(EarthNeeds(s, f, data));
         needs.AddRange(StormNeeds(s, f));
         needs.AddRange(Hints(s, f, data));
         return needs.OrderByDescending(n => n.Tone).Take(MaxNeeds).ToList();   // a stable sort: same tone keeps its order
@@ -314,9 +315,12 @@ public static partial class Deck
     public static (string Line, Tone Tone, Need? From) Hale(IReadOnlyList<Need> needs, ForecastSnapshot? f, ColonySnapshot s, GameData data)
     {
         static string Say(Need n) => n.Detail.Length > 0 ? $"{n.Title}: {n.Detail}" : n.Title;
-        if (needs.Count > 0 && needs[0].Tone >= Tone.Warning) return (Say(needs[0]), needs[0].Tone, needs[0]);
+        // of the loudest rows, the first with a button: HALE-9 speaks for the one the player can act on
+        var top = needs.Count > 0 && needs[0].Tone >= Tone.Warning ? needs.TakeWhile(n => n.Tone == needs[0].Tone).FirstOrDefault(n => n.Press != null) ?? needs[0]
+            : needs.Count > 0 ? needs[0] : null;
+        if (top != null && top.Tone >= Tone.Warning) return (Say(top), top.Tone, top);
         if (GoalNews(s, data.Earth.GoalNewsSols) is { } met) return (GoalPaid(s, met), Tone.Good, null);
-        if (needs.Count > 0) return (Say(needs[0]), needs[0].Tone, needs[0]);
+        if (top != null) return (Say(top), top.Tone, top);
         string next = NextGoal(s) is { } g ? string.Format(Inv, " Next goal: {0} ({1:0} {2}).", g.Label, g.Pays, s.Earth!.Unit) : "";
         if (f == null) return ("Running the forecast: the same solver, played ahead on a copy of the colony." + next, Tone.Calm, null);
         return ($"All quiet: no shortfall and no deaths in the next {f.HorizonSols:0} sols." + next, Tone.Good, null);

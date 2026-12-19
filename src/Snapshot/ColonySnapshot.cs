@@ -67,6 +67,8 @@ public sealed record WearSnap(string Part, double Condition, double Output, bool
 public sealed record JobSnap(bool IsRepair, double SparesHereKg, double SparesNeedKg, double PadSparesKg, double DoneS, double NeedS, int Crew, int Working, int Fetching)
 {
     public double Done => NeedS > 0 ? Math.Clamp(DoneS / NeedS, 0, 1) : 1;
+    /// <summary>Outside work holds for a dust storm and this job is outdoors: nobody goes out to it until the storm eases.</summary>
+    public bool StormHeld { get; init; }
 }
 
 /// <summary>

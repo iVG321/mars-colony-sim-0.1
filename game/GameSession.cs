@@ -413,7 +413,7 @@ public partial class GameSession : Node3D
                     {
                         string? no = Deck.DepotRefusal(e0, line);
                         if (no != null) Said?.Invoke(no);
-                        else { _live.Order(new DepotOrder(item)); Said?.Invoke(Deck.DepotBought(e0, line, s.Sol)); }
+                        else { _live.Order(new DepotOrder(item)); Said?.Invoke(Deck.DepotBought(s, e0, line)); }
                     }
                 }
                 else if (id.StartsWith("manifest:-depot:", StringComparison.Ordinal)) { }

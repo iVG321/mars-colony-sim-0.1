@@ -13,6 +13,20 @@ public static partial class Deck
     /// <summary>The sol number the clock shows: it turns over at local midnight (the run starts at the laws' start hour on sol 0).</summary>
     public static int CalendarSol(double sol, double localHour) => (int)Math.Ceiling((sol * 24.0 - localHour) / 24.0 - 1e-6);
 
+    /// <summary>A moment in sim sols (the snapshot's Sol: time / sol length, 0 at the run's start) as the top strip's clock reads it:
+    /// "sol 4 01:16", or "01:16" when it falls today. The strip's day turns at local midnight, not at the run's start hour.</summary>
+    public static string SolClock(ColonySnapshot s, double sol)
+    {
+        double hour = ((s.LocalHour + (sol - s.Sol) * 24.0) % 24.0 + 24.0) % 24.0;
+        int h = (int)Math.Floor(hour), m = (int)Math.Floor((hour - h) * 60);
+        int day = CalendarSol(sol, hour), today = CalendarSol(s.Sol, s.LocalHour);
+        string time = string.Format(Inv, "{0:00}:{1:00}", h, m);
+        return day == today ? time : $"sol {day} {time}";
+    }
+
+    /// <summary>The strip's day number of a moment in sim sols.</summary>
+    public static int SolDay(ColonySnapshot s, double sol) => CalendarSol(sol, ((s.LocalHour + (sol - s.Sol) * 24.0) % 24.0 + 24.0) % 24.0);
+
     /// <summary>A forecast clock as the time of day it falls at: "02:10", or "sol 7 02:10" when that is not today.</summary>
     public static string ClockAt(ColonySnapshot s, ForecastSnapshot f, double sols)
     {

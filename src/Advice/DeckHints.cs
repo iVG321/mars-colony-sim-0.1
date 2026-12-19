@@ -10,6 +10,15 @@ namespace MarsColony.Advice;
 /// </summary>
 public static partial class Deck
 {
+    /// <summary>A row that tells the player to build homes gets the button that does it: the home kind in the hand, unless one is
+    /// already placed (then the row's words are the site's to answer).</summary>
+    static Need HomeButton(Need n, ColonySnapshot s, GameData data)
+    {
+        string kind = data.Hints.HomeKind;
+        if (kind.Length == 0 || !data.Buildings.TryGetValue(kind, out var d) || s.Buildings.Any(b => b.Kind == kind && b.Work is not { Down: true })) return n;
+        return n with { Verb = "Place " + d.Name.ToLowerInvariant(), Press = "place:" + kind };
+    }
+
     /// <summary>The hints now, most pressing first: a storm the battery will not carry, spares running out, bunks for a crew ship ahead,
     /// the next goal's building, Mission Support to spend. Each press appears once.</summary>
     public static IReadOnlyList<Need> Hints(ColonySnapshot s, ForecastSnapshot? f, GameData data)
@@ -45,13 +54,13 @@ public static partial class Deck
         if (StormNow(s) is { Phase: StormPhase.Warned or StormPhase.Rising } storm && f is { StormSeen: true }
             && (f.StormMinBatteryFrac < h.StormBatteryFrac || f.StormFloorBands.Count > 0 || f.StormDeaths > 0))
         {
-            string title = string.Format(Inv, "{0} sol {1:0.0}: battery to {2:0}%", storm.Label, storm.StartSol, f.StormMinBatteryFrac * 100);
+            string title = string.Format(Inv, "{0} {1}: battery to {2:0}%", storm.Label, SolClock(s, storm.StartSol), f.StormMinBatteryFrac * 100);
             string why = f.StormFloorBands.Count > 0 ? $"{string.Join(", ", f.StormFloorBands.Select(Why.Band))} cut at the floor through it; " : "";
             var tone = f.StormDeaths > 0 ? Tone.Critical : Tone.Warning;
             if (h.StormPlace.FirstOrDefault(KitWaits) is { } kind)
                 Add(Place(title, why + $"a {Name(kind).ToLowerInvariant()} kit waits on the pad: build it before the storm", tone, kind, "battery"));
-            else if (Buyable(h.DepotPickStorm) is { } d)
-                Add(Buy(title, why + string.Format(Inv, "a drop lands in {0:0.0} sols, before the storm", e!.DropSols), tone, d, "battery"));
+            else if (e != null && s.Sol + e.DropSols < storm.StartSol && Buyable(h.DepotPickStorm) is { } d)   // only a drop that beats the storm down
+                Add(Buy(title, why + $"a drop lands {SolClock(s, s.Sol + e.DropSols)}, before the storm", tone, d, "battery"));
         }
 
         // spares: a repair waits on them now, or the forecast runs them out soon
@@ -97,10 +106,12 @@ public static partial class Deck
         // Mission Support to spend: a depot drop worth having now
         if (e != null && e.MsHeld >= h.SpendFromMs)
         {
-            bool stormAhead = s.Storms.Any(x => x.Phase is StormPhase.Warned or StormPhase.Rising or StormPhase.Peak);
-            if (Buyable(stormAhead ? h.DepotPickStorm.Concat(h.DepotPick) : h.DepotPick) is { } d && !pressed.Contains("depot:" + d.Item))
+            // a storm still ahead that a drop beats down: its picks first, and the line says so
+            var ahead = s.Storms.FirstOrDefault(x => x.Phase == StormPhase.Warned && s.Sol + e.DropSols < x.StartSol);
+            if (Buyable(ahead != null ? h.DepotPickStorm.Concat(h.DepotPick) : h.DepotPick) is { } d && !pressed.Contains("depot:" + d.Item))
                 Add(Buy(string.Format(Inv, "{0:0} {1} to spend", e.MsHeld, e.Unit),
-                    string.Format(Inv, "{0} from the orbital depot lands in {1:0.0} sols; {2} of {3} left", d.Label, e.DropSols, d.Left, d.Start), Tone.Notice, d, "ms"));
+                    string.Format(Inv, "{0} from the orbital depot lands {1}{2}; {3} of {4} left", d.Label, SolClock(s, s.Sol + e.DropSols),
+                        ahead != null && h.DepotPickStorm.Contains(d.Item) ? $", before the {ahead.Label.ToLowerInvariant()}" : "", d.Left, d.Start), Tone.Good, d, "ms"));
         }
         return list;
     }

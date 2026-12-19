@@ -1,3 +1,4 @@
+using MarsColony.Data;
 using MarsColony.Snapshot;
 
 namespace MarsColony.Advice;
@@ -104,10 +105,10 @@ public static partial class Deck
     {
         var rows = new List<DeckRow>();
         foreach (var d in e.Drops.Where(x => !x.Down).OrderBy(x => x.LandSol))
-            rows.Add(new DeckRow($"Capsule: {d.Label}", string.Format(Inv, "lands sol {0:0.0}", d.LandSol), Tone.Good,
-                string.Format(Inv, "Dropped from the depot: it comes down beside the cargo pad sol {0:0.0}, in {1:0.0} sols, and its crates go on the pad", d.LandSol, Math.Max(0, d.LandSol - s.Sol))));
+            rows.Add(new DeckRow($"Capsule: {d.Label}", "lands " + SolClock(s, d.LandSol), Tone.Good,
+                string.Format(Inv, "Dropped from the depot: it comes down beside the cargo pad {0}, in {1:0.0} sols, and its crates go on the pad", SolClock(s, d.LandSol), Math.Max(0, d.LandSol - s.Sol))));
         foreach (var d in e.Drops.Where(x => x.Down && s.Sol - x.LandSol < 1).OrderByDescending(x => x.LandSol))
-            rows.Add(new DeckRow($"Capsule down: {d.Label}", string.Format(Inv, "sol {0:0.0}", d.LandSol), Tone.Calm, "Its crates are on the cargo pad"));
+            rows.Add(new DeckRow($"Capsule down: {d.Label}", SolClock(s, d.LandSol), Tone.Calm, "Its crates are on the cargo pad"));
         int left = e.Depot.Sum(d => d.Left), start = e.Depot.Sum(d => d.Start);
         rows.Add(new DeckRow("Orbital depot (amber chips)", $"{left} of {start} drops left", left == 0 ? Tone.Notice : Tone.Calm,
             string.Format(Inv, "Earth parked it in orbit before sol 0. A drop lands on the cargo pad {0:0.0} sols after you buy it. It is never restocked: what it holds is all there is", e.DropSols)));
@@ -127,8 +128,8 @@ public static partial class Deck
         : null;
 
     /// <summary>The toast after a buy.</summary>
-    public static string DepotBought(EarthSnap e, DepotSnap d, double sol) => string.Format(Inv,
-        "Drop bought: {0} for {1:0} {2}. Its capsule lands by the cargo pad sol {3:0.0}", d.Label, d.Price, e.Unit, sol + e.DropSols);
+    public static string DepotBought(ColonySnapshot s, EarthSnap e, DepotSnap d) => string.Format(Inv,
+        "Drop bought: {0} for {1:0} {2}. Its capsule lands by the cargo pad {3}", d.Label, d.Price, e.Unit, SolClock(s, s.Sol + e.DropSols));
 
 
     static DeckRow ShipRow(ColonySnapshot s, ShipSnap sh)
@@ -192,7 +193,7 @@ public static partial class Deck
     }
 
     /// <summary>Earth's rows in what needs you: a ship parked in orbit (its supplies clock), and seats Earth holds.</summary>
-    static IEnumerable<Need> EarthNeeds(ColonySnapshot s, ForecastSnapshot? f)
+    static IEnumerable<Need> EarthNeeds(ColonySnapshot s, ForecastSnapshot? f, GameData data)
     {
         if (s.Earth is not { } e) yield break;
         // a crowded landing ahead is never silent: when, how crowded, what it leads to, and the fix
@@ -202,13 +203,13 @@ public static partial class Deck
             // the ship's arrival sol is the one the Earth tab shows (the same ship record); the crowded landing is later, when its orbit supplies end
             var ship = e.Ships.FirstOrDefault(x => x.Label == f.CrowdedShip && x.State != ShipState.Down);
             string arrives = ship != null && ship.State == ShipState.Flying ? string.Format(Inv, "arrives sol {0:0}, ", ship.LandSol) : "";
-            yield return new Need(string.Format(Inv, "{0} {1}lands crowded sol {2:0}{3}", f.CrowdedShip, arrives, Math.Floor(f.StartSol + cs), then),
+            yield return HomeButton(new Need(string.Format(Inv, "{0} {1}lands crowded sol {2:0}{3}", f.CrowdedShip, arrives, Math.Floor(f.StartSol + cs), then),
                 $"its supplies run out with no room: {f.CrowdedNote}. Build crew quarters (bunks, a CO2 scrubber rack, an O2 generator) before then",
-                Tone.Critical, "crew", e.Ships.FirstOrDefault(x => x.State == ShipState.Parked && x.Label == f.CrowdedShip) is { } p ? $"ship:{p.Index}" : null);
+                Tone.Critical, "crew", e.Ships.FirstOrDefault(x => x.State == ShipState.Parked && x.Label == f.CrowdedShip) is { } p ? $"ship:{p.Index}" : null), s, data);
         }
         foreach (var sh in e.Ships.Where(x => x.State == ShipState.Parked))
-            yield return new Need(string.Format(Inv, "{0} parked in orbit, {1:0} sols of supplies", sh.Label, sh.SuppliesLeftSols),
-                $"{sh.Why}; {sh.Seats} crew wait, no launch next window", sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning, "crew", $"ship:{sh.Index}");
+            yield return HomeButton(new Need(string.Format(Inv, "{0} parked in orbit, {1:0} sols of supplies", sh.Label, sh.SuppliesLeftSols),
+                $"{sh.Why}; {sh.Seats} crew wait, no launch next window", sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning, "crew", $"ship:{sh.Index}"), s, data);
         if (e.ManifestSeats > 0 && f?.SeatsFor == e.ManifestSeats && !f.SeatsOk)
             yield return new Need($"{Plural(e.ManifestSeats, "seat")} held by Earth", f.SeatsWhy, Tone.Notice, "crew", null);
     }

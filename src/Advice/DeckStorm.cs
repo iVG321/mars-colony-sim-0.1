@@ -35,23 +35,23 @@ public static partial class Deck
             StormPhase.Warned => string.Format(Inv, "{0} in {1:0.0} sols", st.Label, st.StartSol - s.Sol),
             StormPhase.Rising => $"{st.Label} rising",
             StormPhase.Peak => string.Format(Inv, "{0}: sunlight {1:0}%", st.Label, st.Insolation * 100),
-            _ => string.Format(Inv, "{0} clearing, clear sol {1:0.0}", st.Label, st.EndSol),
+            _ => $"{st.Label} clearing, clear {SolClock(s, st.EndSol)}",
         };
-        string what = string.Format(Inv, "sols {0:0.0}-{1:0.0}, sunlight down to {2:0}%, outside work holds{3}. Forecast: {4}",
-            st.StartSol, st.EndSol, st.PeakInsolation * 100, st.OutsideHold ? " now" : "", StormOutlook(s, f));
+        string what = string.Format(Inv, "{0} to {1}, sunlight down to {2:0}%, outside work holds{3}. Forecast: {4}",
+            SolClock(s, st.StartSol), SolClock(s, st.EndSol), st.PeakInsolation * 100, st.OutsideHold ? " now" : "", StormOutlook(s, f));
         yield return new Need(title, what, f is { StormDeaths: > 0 } ? Tone.Critical : Tone.Notice, "sun", null);
     }
 
     /// <summary>The sun cell's small word during a storm or its warning.</summary>
     static (string Aux, Tone Tone) StormAux(ColonySnapshot s) => StormNow(s) is { } st
-        ? (st.Phase == StormPhase.Warned ? string.Format(Inv, "storm sol {0:0.0}", st.StartSol) : string.Format(Inv, "storm {0:0}%", st.Insolation * 100), Tone.Notice)
+        ? (st.Phase == StormPhase.Warned ? $"storm sol {SolDay(s, st.StartSol)}" : string.Format(Inv, "storm {0:0}%", st.Insolation * 100), Tone.Notice)
         : ("", Tone.Calm);
 
     /// <summary>The sun cell's hover rows for a storm.</summary>
     static IEnumerable<DeckRow> StormTip(ColonySnapshot s, ForecastSnapshot? f)
     {
         if (StormNow(s) is not { } st) yield break;
-        yield return new DeckRow(st.Label, string.Format(Inv, "sol {0:0.0} to {1:0.0}", st.StartSol, st.EndSol), Tone.Notice);
+        yield return new DeckRow(st.Label, $"{SolClock(s, st.StartSol)} to {SolClock(s, st.EndSol)}", Tone.Notice);
         yield return new DeckRow("Sunlight at its peak", string.Format(Inv, "{0:0}% of clear sky", st.PeakInsolation * 100));
         yield return new DeckRow("Sunlight now", string.Format(Inv, "{0:0}% of clear sky", st.Insolation * 100));
         yield return new DeckRow("Through it", StormOutlook(s, f));
@@ -59,7 +59,7 @@ public static partial class Deck
 
     /// <summary>The Power tab's life support column: the storm's outlook on the battery, at its top.</summary>
     static DeckRow? StormPowerRow(ColonySnapshot s, ForecastSnapshot? f) => StormNow(s) is { } st
-        ? new DeckRow(string.Format(Inv, "{0} sol {1:0.0}-{2:0.0}", st.Label, st.StartSol, st.EndSol),
+        ? new DeckRow($"{st.Label} sol {SolDay(s, st.StartSol)}-{SolDay(s, st.EndSol)}",
             f is { StormSeen: true } ? (f.StormMinBatteryFrac >= 0.995 ? "battery full" : string.Format(Inv, "lowest {0:0}%", f.StormMinBatteryFrac * 100)) : "",
             Tone.Notice, "Through the storm: " + StormOutlook(s, f))
         : null;

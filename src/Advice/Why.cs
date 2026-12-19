@@ -195,7 +195,8 @@ public static class Why
     }
 
     public static string Clean(JobSnap j)
-        => j.Working > 0 ? string.Format(Inv, "being cleaned, {0:0}%", Math.Floor(j.Done * 100)) : j.Crew > 0 ? "crew on the way to clean it" : "cleaning waits for crew";
+        => j.Working > 0 ? string.Format(Inv, "being cleaned, {0:0}%", Math.Floor(j.Done * 100)) : j.Crew > 0 ? "crew on the way to clean it"
+            : j.StormHeld ? "cleaning holds until the dust storm eases" : "cleaning waits for crew";
 
     /// <summary>A temperature in Celsius: "21 °C".</summary>
     public static string C(double k) => string.Format(Inv, "{0:0} °C", k - 273.15);
