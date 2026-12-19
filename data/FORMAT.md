@@ -99,3 +99,12 @@ its card shows what is left in its main product's terms, and the forecast names 
   vented (laws.json `mars_air_*`, `air_intake_k`, `co2_sublimation_heat`).
 - In `resources.json`, `runs_out` (words, "buffer gas runs out"), `runs_out_then` (what follows) and `runs_out_cell` (the strip cell
   its row points at) put a forecast clock on that stock at the site holding least of it; Needs you shows it within twice the horizon.
+
+## Airlocks (special)
+
+A building's `"special": { "kind": "airlock", ... }` makes it a lock: `suitports` (cycles that run at once), `pump_kw` (per port, drawn
+for the whole cycle while that port cycles), `cycle_min`, `vestibule_m3` and `pump_down_kpa` (each finished cycle loses the vestibule's
+gas left at that pressure). A colonist going in or out takes the lock of their site that gets them there soonest (the walk to it, the
+whole cycles queued ahead of them over its ports, the walk on); one already standing at a lock uses it. A pressurised kind docks on a
+free hatch (`docks`), so a new lock goes on the end or side hatch of a room.
+
