@@ -56,6 +56,7 @@ public partial class GameSession : Node3D
     CameraRig _rig = null!;
     Hud _hud = null!;
     Node3D _marker = null!;
+    SelectionMarks _marks = null!;
     Label3D _nameTag = null!;
     ColonySnapshot? _shown;
     Rect2 _rect;
@@ -179,6 +180,8 @@ public partial class GameSession : Node3D
         _rig.MaxDistance = Mathf.Max(2500f, Mathf.Max(_rect.Size.X, _rect.Size.Y) * 2);
         _marker = Marker(new Color(1f, 0.85f, 0.3f));
         AddChild(_marker);
+        _marks = new SelectionMarks();
+        AddChild(_marks);
         _orderMark = Marker(new Color(0.3f, 0.95f, 0.85f));
         _orderMark.Visible = false;
         AddChild(_orderMark);
@@ -819,46 +822,51 @@ public partial class GameSession : Node3D
         _hudDirty = true;
     }
 
+    static readonly int[] NoCrew = Array.Empty<int>();
+    readonly int[] _one = new int[1];
+
+    /// <summary>The selection on the ground: a ring under each picked colonist, a band round a picked building, a frame under a lander.</summary>
     void PlaceMarker(ColonySnapshot s, double now)
     {
         _orderMark.Visible = Time.GetTicksMsec() / 1000.0 < _orderMarkUntil;
         _marker.Visible = false; _nameTag.Visible = false;
+        float floorY = _buildings.IndoorFloorY;
         if (_group != null && _group.Count > 0)
         {
-            // a box of crew: the marker under the first, the count over them
-            var g0 = CrewLayer.Place(s.Colonists[Math.Min(_group[0], s.Colonists.Count - 1)], now, _buildings.IndoorFloorY).Origin;
-            _marker.Visible = true;
-            _marker.Transform = new Transform3D(Basis.FromScale(new Vector3(0.7f, 1, 0.7f)), g0 + new Vector3(0, 0.03f, 0));
+            // a box of crew: a ring under each, the count over the first
+            _marks.Crew(s.Colonists, _group, now, floorY);
+            _marks.Building(null);
+            var g0 = CrewLayer.Place(s.Colonists[Math.Min(_group[0], s.Colonists.Count - 1)], now, floorY).Origin;
             _nameTag.Visible = true;
             _nameTag.Text = $"{_group.Count} colonists";
             _nameTag.Position = g0 + new Vector3(0, 2.2f, 0);
             return;
         }
-        if (_selected == null) return;
-        if (_selected.StartsWith("crew:", StringComparison.Ordinal))
+        if (_selected != null && _selected.StartsWith("crew:", StringComparison.Ordinal))
         {
             int i = int.Parse(_selected[5..], Inv);
-            if (i < 0 || i >= s.Colonists.Count) return;
-            var p = CrewLayer.Place(s.Colonists[i], now, _buildings.IndoorFloorY).Origin;
-            _marker.Visible = true;
-            _marker.Transform = new Transform3D(Basis.FromScale(new Vector3(0.7f, 1, 0.7f)), p + new Vector3(0, 0.03f, 0));
+            _marks.Building(null);
+            if (i < 0 || i >= s.Colonists.Count) { _marks.Crew(s.Colonists, NoCrew, now, floorY); return; }
+            _one[0] = i;
+            _marks.Crew(s.Colonists, _one, now, floorY);
+            var p = CrewLayer.Place(s.Colonists[i], now, floorY).Origin;
             _nameTag.Visible = true;
             _nameTag.Text = s.Colonists[i].Name;
             _nameTag.Position = p + new Vector3(0, 2.2f, 0);
             return;
         }
+        _marks.Crew(s.Colonists, NoCrew, now, floorY);
+        if (_selected == null) { _marks.Building(null); return; }
         if (_selected.StartsWith("ship:", StringComparison.Ordinal))
         {
+            _marks.Building(null);
             int i = int.Parse(_selected[5..], Inv);
             if (s.Earth?.Ships.FirstOrDefault(x => x.Index == i) is not { } sh || !(sh.State == ShipState.Down || sh.CargoDown)) return;
             _marker.Visible = true;
             _marker.Transform = new Transform3D(Basis.FromScale(new Vector3(5.5f, 1, 5.5f)), new Vector3((float)sh.X, 0.05f, (float)-sh.Y));
             return;
         }
-        var b = s.Buildings.FirstOrDefault(x => x.Id == _selected);
-        if (b == null) return;
-        _marker.Visible = true;
-        _marker.Transform = new Transform3D(Basis.FromScale(new Vector3((float)b.HalfX + 0.5f, 1, (float)b.HalfY + 0.5f)), new Vector3((float)b.X, 0.05f, (float)-b.Y));
+        _marks.Building(s.Buildings.FirstOrDefault(x => x.Id == _selected));
     }
 
     /// <summary>A unit square frame on the ground (scaled to the selection), unshaded so it reads at night.</summary>
