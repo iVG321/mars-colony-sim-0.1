@@ -28,7 +28,7 @@ public sealed partial class LockLayer : Node3D
         public double PadX, PadY;      // the pad's middle (sim metres), and its across axis
         public double PadAx, PadAy;
         public double PadNx, PadNy;    // the pad's step away from the hull (the way out)
-        public int Ports, PortStart, Drawn;   // ports, the first of its suits, how many rings the model has for them
+        public int Ports, PortStart, Drawn, BIndex;   // BIndex: its place in the snapshot's buildings (fixed until the layout moves)   // ports, the first of its suits, how many rings the model has for them
         public int Cycling = -1;
         public readonly List<int> Queue = new();
     }
@@ -37,18 +37,24 @@ public sealed partial class LockLayer : Node3D
     readonly Dictionary<string, int> _byId = new(StringComparer.Ordinal);
     readonly List<(MultiMesh Mesh, float[] Buf)> _suitParts = new();
     Transform3D[] _portSuit = Array.Empty<Transform3D>();
-    MeshInstance3D? _pads;
+    readonly MultiMesh _padMesh = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
+    readonly MultiMesh _ringMesh = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
+    // the locks by ground cell (CellM): a spot looks only at the locks whose zone reaches its cell, so 250 locks cost as little as 1
+    readonly Dictionary<long, List<int>> _cells = new();
+    const double CellM = 16;
     // per colonist, from the newest snapshot: -1 nothing special, -2 hidden (cycling), else their place in the lock's queue
     int[] _rank = Array.Empty<int>();
     int[] _lockOf = Array.Empty<int>();
     ColonySnapshot? _for;
     double[] _t1 = Array.Empty<double>();
+    // per colonist, once per snapshot: their leg's ends as drawn (moved off a lock's shell), and the raw ends they came from
+    double[] _ends = Array.Empty<double>();   // x0 y0 x1 y1 drawn, x0 y0 x1 y1 raw
     readonly Comparison<int> _byArrival;
 
     const double PadOutM = 0.4, PadDeepM = 1.3, CabinInM = 1.2, QueueStepM = 0.7;
     const float PortY = 1.4f;
     const int MaxShownPorts = 6;
-    static readonly CylinderMesh Ring = new() { TopRadius = 1, BottomRadius = 1, Height = 1, RadialSegments = 16, Rings = 1 };
+    const float PadW = 1f;   // the pad mesh is a metre wide, stretched to the lock's width per instance
 
     public LockLayer()
     {
@@ -59,6 +65,22 @@ public sealed partial class LockLayer : Node3D
             AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat });
             _suitParts.Add((mm, Array.Empty<float>()));
         }
+        var lk = ViewStyle.Lock;
+        var k = ViewStyle.Kit;
+        // one pad and one ring, built once in their own frames (pad: x across, z out; ring: facing +z), drawn as instances
+        _padMesh.Mesh = MeshMerge.Build(new List<(Mesh, Transform3D, Color)>
+        {
+            (new BoxMesh { Size = new Vector3(PadW, 0.06f, (float)PadDeepM) }, new Transform3D(Basis.Identity, new Vector3(0, 0.03f, 0)), lk.Grate),
+            (new BoxMesh { Size = new Vector3(PadW, 0.05f, 0.08f) }, new Transform3D(Basis.Identity, new Vector3(0, 0.035f, (float)(PadDeepM / 2))), lk.Hazard),
+        });
+        var axisZ = new Basis(Vector3.Right, Mathf.Pi / 2);   // a cylinder's axis is y: lay it along z
+        _ringMesh.Mesh = MeshMerge.Build(new List<(Mesh, Transform3D, Color)>
+        {
+            (new CylinderMesh { TopRadius = 0.3f, BottomRadius = 0.3f, Height = 0.08f, RadialSegments = 16, Rings = 1 }, new Transform3D(axisZ, Vector3.Zero), k.Dark.Lightened(0.1f)),
+            (new CylinderMesh { TopRadius = 0.22f, BottomRadius = 0.22f, Height = 0.06f, RadialSegments = 16, Rings = 1 }, new Transform3D(axisZ, new Vector3(0, 0, 0.03f)), k.Steel),
+        });
+        AddChild(new MultiMeshInstance3D { Multimesh = _padMesh, MaterialOverride = mat });
+        AddChild(new MultiMeshInstance3D { Multimesh = _ringMesh, MaterialOverride = mat });
         _byArrival = (a, b) => _t1[a] != _t1[b] ? _t1[a].CompareTo(_t1[b]) : a.CompareTo(b);
     }
 
@@ -67,12 +89,15 @@ public sealed partial class LockLayer : Node3D
     {
         _locks.Clear(); _byId.Clear();
         var suits = new List<Transform3D>();
-        var pads = new List<(Mesh, Transform3D, Color)>();
+        var pads = new List<Transform3D>();
+        var rings = new List<Transform3D>();
+        _cells.Clear();
         var lk = ViewStyle.Lock;
-        foreach (var b in s.Buildings)
+        for (int bi = 0; bi < s.Buildings.Count; bi++)
         {
+            var b = s.Buildings[bi];
             if (b.Lock is not { } ls || !data.Buildings.TryGetValue(b.Kind, out var def)) continue;
-            var L = new Lock { Id = b.Id, Cx = b.X, Cy = b.Y, Ports = ls.Ports, PortStart = suits.Count };
+            var L = new Lock { Id = b.Id, Cx = b.X, Cy = b.Y, Ports = ls.Ports, PortStart = suits.Count, BIndex = bi };
             // the way out, as the sim finds it: away from the nearest room of its site, along the axis the two do not overlap on
             BuildingSnap? room = null; double best = double.PositiveInfinity;
             foreach (var r in s.Buildings)
@@ -94,22 +119,27 @@ public sealed partial class LockLayer : Node3D
             L.Drawn = n;
             float half = Mathf.Max(0.3f, (float)L.Across - 0.4f), step = n > 1 ? Mathf.Min(0.7f, 2 * half / (n - 1)) : 0;
             var suitBasis = new Basis(Vector3.Up.Cross(outW), Vector3.Up, outW);   // a figure faces +z: out, its back to the hull
-            var ringBasis = new Basis(acrossW, outW, -Vector3.Up);                  // a cylinder's axis is y: lay it along the way out
             for (int k = 0; k < n; k++)
             {
                 var at = faceW + acrossW * ((k - (n - 1) / 2f) * step);
                 suits.Add(new Transform3D(suitBasis, at + outW * 0.22f + new Vector3(0, PortY - 1.08f, 0)));
-                pads.Add((Ring, new Transform3D(ringBasis * Basis.FromScale(new Vector3(0.3f, 0.08f, 0.3f)), at + new Vector3(0, PortY, 0)), ViewStyle.Kit.Dark.Lightened(0.1f)));
-                pads.Add((Ring, new Transform3D(ringBasis * Basis.FromScale(new Vector3(0.22f, 0.1f, 0.22f)), at + new Vector3(0, PortY, 0) + outW * 0.02f), ViewStyle.Kit.Steel));
+                rings.Add(new Transform3D(suitBasis, at + new Vector3(0, PortY, 0)));
             }
             float padW = 2 * (float)L.Across, padAt = (float)(PadOutM + PadDeepM / 2);
             var padBasis = new Basis(acrossW, Vector3.Up, outW);
             var padMid = faceW + outW * padAt;
-            pads.Add((new BoxMesh { Size = new Vector3(padW, 0.06f, (float)PadDeepM) }, new Transform3D(padBasis, padMid + new Vector3(0, 0.03f, 0)), lk.Grate));
-            pads.Add((new BoxMesh { Size = new Vector3(padW + 0.1f, 0.05f, 0.08f) }, new Transform3D(padBasis, padMid + outW * (float)(PadDeepM / 2) + new Vector3(0, 0.035f, 0)), lk.Hazard));
+            pads.Add(new Transform3D(padBasis * Basis.FromScale(new Vector3(padW / PadW, 1, 1)), padMid));
             L.PadX = padMid.X; L.PadY = -padMid.Z;
             L.PadAx = -L.OutY; L.PadAy = L.OutX;
             L.PadNx = L.OutX; L.PadNy = L.OutY;
+            // its zone (shell, pad and the step beyond) in the cell index
+            double zone = Math.Max(L.Reach, L.Across) + 3;
+            for (long cx = (long)Math.Floor((L.Cx - zone) / CellM); cx <= (long)Math.Floor((L.Cx + zone) / CellM); cx++)
+                for (long cy = (long)Math.Floor((L.Cy - zone) / CellM); cy <= (long)Math.Floor((L.Cy + zone) / CellM); cy++)
+                {
+                    if (!_cells.TryGetValue(Key(cx, cy), out var list)) _cells[Key(cx, cy)] = list = new List<int>(2);
+                    list.Add(_locks.Count);
+                }
             _byId[b.Id] = _locks.Count;
             _locks.Add(L);
         }
@@ -119,13 +149,8 @@ public sealed partial class LockLayer : Node3D
             _suitParts[p].Mesh.InstanceCount = _portSuit.Length;
             _suitParts[p] = (_suitParts[p].Mesh, new float[_portSuit.Length * 12]);
         }
-        _pads?.QueueFree();
-        _pads = null;
-        if (pads.Count > 0)
-        {
-            _pads = new MeshInstance3D { Mesh = MeshMerge.Build(pads), MaterialOverride = BuildingLayer.VertexMaterial() };
-            AddChild(_pads);
-        }
+        Fill(_padMesh, pads);
+        Fill(_ringMesh, rings);
         _for = null;
         Apply(s);
     }
@@ -136,21 +161,25 @@ public sealed partial class LockLayer : Node3D
         if (ReferenceEquals(s, _for)) return;
         _for = s;
         bool suitsMoved = false;
-        foreach (var b in s.Buildings)
+        foreach (var L in _locks)
         {
-            if (b.Lock is not { } ls || !_byId.TryGetValue(b.Id, out int li)) continue;
-            var L = _locks[li];
+            if (L.BIndex >= s.Buildings.Count || s.Buildings[L.BIndex].Lock is not { } ls) continue;
             if (L.Cycling != ls.Cycling) { L.Cycling = ls.Cycling; suitsMoved = true; }
         }
         if (suitsMoved) WriteSuits();
         int n = s.Colonists.Count;
-        if (_rank.Length != n) { _rank = new int[n]; _lockOf = new int[n]; _t1 = new double[n]; }
+        if (_rank.Length != n) { _rank = new int[n]; _lockOf = new int[n]; _t1 = new double[n]; _ends = new double[n * 8]; }
         foreach (var L in _locks) L.Queue.Clear();
         for (int i = 0; i < n; i++)
         {
             var c = s.Colonists[i];
             _rank[i] = -1; _lockOf[i] = -1;
             _t1[i] = c.T1;
+            var (x0, y0) = Off(c.X0, c.Y0, c.Outside);
+            var (x1, y1) = Off(c.X1, c.Y1, c.Outside);
+            int e = i * 8;
+            _ends[e] = x0; _ends[e + 1] = y0; _ends[e + 2] = x1; _ends[e + 3] = y1;
+            _ends[e + 4] = c.X0; _ends[e + 5] = c.Y0; _ends[e + 6] = c.X1; _ends[e + 7] = c.Y1;
             if (c.Doing == CrewDoing.WaitingLock && c.AtId != null && _byId.TryGetValue(c.AtId, out int li)) { _lockOf[i] = li; _locks[li].Queue.Add(i); }
         }
         foreach (var L in _locks)
@@ -182,6 +211,17 @@ public sealed partial class LockLayer : Node3D
         foreach (var (mesh, buf) in _suitParts) mesh.Buffer = buf;
     }
 
+    static long Key(long cx, long cy) => (cx << 32) ^ (cy & 0xffffffffL);
+
+    static void Fill(MultiMesh mm, List<Transform3D> xfs)
+    {
+        mm.InstanceCount = xfs.Count;
+        if (xfs.Count == 0) return;
+        var buf = new float[xfs.Count * 12];
+        for (int i = 0; i < xfs.Count; i++) Write(buf, i, xfs[i]);
+        mm.Buffer = buf;
+    }
+
     static void Write(float[] buf, int i, Transform3D xf)
     {
         var b = xf.Basis; int o = i * 12;
@@ -211,8 +251,11 @@ public sealed partial class LockLayer : Node3D
             double along = L.Reach + CabinInM + (r / 2) * QueueStepM, side = ((r % 2) - 0.5) * QueueStepM;
             return (L.Cx - L.OutX * along - L.OutY * side, L.Cy - L.OutY * along + L.OutX * side);
         }
-        var (x0, y0) = Off(c.X0, c.Y0, c.Outside);
-        var (x1, y1) = Off(c.X1, c.Y1, c.Outside);
+        double x0, y0, x1, y1;
+        int e = i * 8;
+        if (i < _rank.Length && _ends[e + 4] == c.X0 && _ends[e + 5] == c.Y0 && _ends[e + 6] == c.X1 && _ends[e + 7] == c.Y1)
+        { x0 = _ends[e]; y0 = _ends[e + 1]; x1 = _ends[e + 2]; y1 = _ends[e + 3]; }   // worked out with the snapshot
+        else { (x0, y0) = Off(c.X0, c.Y0, c.Outside); (x1, y1) = Off(c.X1, c.Y1, c.Outside); }   // a newer snapshot than the layer's
         double span = c.T1 - c.T0, f = span > 0 ? Math.Clamp((t - c.T0) / span, 0, 1) : 1;
         return (x0 + (x1 - x0) * f, y0 + (y1 - y0) * f);
     }
@@ -220,8 +263,10 @@ public sealed partial class LockLayer : Node3D
     /// <summary>A spot on or in a lock's shell, moved: indoors into the docked room behind the hatch, outdoors onto the pad.</summary>
     (double X, double Y) Off(double x, double y, bool outside)
     {
-        foreach (var L in _locks)
+        if (!_cells.TryGetValue(Key((long)Math.Floor(x / CellM), (long)Math.Floor(y / CellM)), out var near)) return (x, y);
+        foreach (int li in near)
         {
+            var L = _locks[li];
             double rx = x - L.Cx, ry = y - L.Cy;
             double along = rx * L.OutX + ry * L.OutY, side = -rx * L.OutY + ry * L.OutX;
             if (Math.Abs(side) > L.Across + 1.5) continue;
