@@ -260,7 +260,7 @@ public sealed partial class Colony
         }
         if (_cOut[i] != goalOut)
         {
-            int a = m.SiteAirlock[_home[i]];
+            int a = m.BAirlock[_cAt[i]] >= 0 && _cPhase[i] == AtPlace && !cut ? m.BAirlock[_cAt[i]] : PickLock(i, goal, t); // at a lock already: that one
             if (a < 0) { _cOut[i] = goalOut; Leg(i, goal, t); return; } // no airlock at this site: walk straight
             int lockB = m.ABuilding[a];
             if (_cAt[i] != lockB || cut) { Leg(i, lockB, t); return; }
@@ -271,6 +271,28 @@ public sealed partial class Colony
             return;
         }
         Leg(i, goal, t);
+    }
+
+    /// <summary>Which of their site's airlocks colonist i takes to reach goal: the least time all told, the walk to the lock, the wait for a
+    /// free suitport (the cycles ahead of them over its ports) and the walk on from it. A switched-off lock only if every one is off.</summary>
+    int PickLock(int i, int goal, double t)
+    {
+        var m = M;
+        int site = _home[i], l0 = m.SiteLockStart[site], l1 = m.SiteLockStart[site + 1];
+        if (l1 - l0 <= 1) return l1 > l0 ? m.SiteLockList[l0] : -1;
+        var (px, py) = PositionAt(i, t);
+        double gx = m.BX[goal], gy = m.BY[goal];
+        int best = -1; double bestCost = double.PositiveInfinity;
+        for (int k = l0; k < l1; k++)
+        {
+            int a = m.SiteLockList[k], lb = m.ABuilding[a];
+            double lx = m.BX[lb], ly = m.BY[lb];
+            double walk = (Math.Sqrt((lx - px) * (lx - px) + (ly - py) * (ly - py)) + Math.Sqrt((gx - lx) * (gx - lx) + (gy - ly) * (gy - ly))) / _walkSpeed;
+            double wait = _lockQueue[a] / m.APorts[a] * m.ACycleS[a]; // whole cycles ahead: none while a port is free
+            double cost = walk + wait + (Stopped(lb) ? 1e9 : 0);
+            if (cost < bestCost) { bestCost = cost; best = a; }
+        }
+        return best;
     }
 
     /// <summary>Is their job still there to do? A site that stands now, a site with nothing to do until more kit comes, night.</summary>
@@ -417,10 +439,7 @@ public sealed partial class Colony
         int a = m.SiteAirlock[site];
         if (m.BAirlock[b] >= 0)
         {
-            int home = m.SiteHome[site];
-            double dx = home >= 0 ? bx - m.BX[home] : 1, dy = home >= 0 ? by - m.BY[home] : 0;
-            double len = Math.Max(1e-9, Math.Sqrt(dx * dx + dy * dy));
-            dx /= len; dy /= len;
+            double dx = m.AOutX[m.BAirlock[b]], dy = m.AOutY[m.BAirlock[b]];
             double reach = Math.Abs(dx) * hx + Math.Abs(dy) * hy;
             double side = ((slot % 3) - 1) * 0.5;
             return outside
@@ -446,6 +465,12 @@ public sealed partial class Colony
         }
         // outdoor: the footprint's edge nearest the lock's outer door, a step out, spread by slot
         double ox = bx, oy = by - hy - 10;
+        for (int k = m.SiteLockStart[site], near = int.MaxValue; k < m.SiteLockStart[site + 1]; k++) // the nearest lock's side
+        {
+            int lb = m.ABuilding[m.SiteLockList[k]];
+            int d2 = (int)Math.Min(int.MaxValue - 1, (m.BX[lb] - bx) * (m.BX[lb] - bx) + (m.BY[lb] - by) * (m.BY[lb] - by));
+            if (d2 < near) { near = d2; a = m.SiteLockList[k]; }
+        }
         if (a >= 0) { var o = Spot(i, m.ABuilding[a], true); ox = o.X; oy = o.Y; }
         double cx = Math.Clamp(ox, bx - hx, bx + hx), cy = Math.Clamp(oy, by - hy, by + hy);
         double ex = cx - bx, ey = cy - by;

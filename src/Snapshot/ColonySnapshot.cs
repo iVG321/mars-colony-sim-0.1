@@ -22,6 +22,8 @@ public sealed record BuildingSnap(
     public double HalfX { get; init; }
     public double HalfY { get; init; }
     public bool Indoor { get; init; }
+    /// <summary>An airlock: its suitport bank now. Null for anything else.</summary>
+    public LockSnap? Lock { get; init; }
     /// <summary>The finite ground patch it digs, or null.</summary>
     public GroundSnap? Ground { get; init; }
     /// <summary>Switched off in the plan (the player's intent, not a cut).</summary>
@@ -186,6 +188,9 @@ public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOu
 /// <summary>A clocked stock running out: its words (resources.json runs_out, runs_out_then), in how many sols, whether inside the forecast
 /// run (else the run's trend carried on), and its kg now.</summary>
 public sealed record StockOutSnap(string Resource, string What, string Then, string Cell, double Sols, bool InHorizon, double NowKg);
+
+/// <summary>An airlock's suitport bank: ports, cycles running and waiting behind them, cycles done since the start, one cycle's length (s), colonist-seconds waited for a free port since the start.</summary>
+public sealed record LockSnap(int Ports, int Cycling, int Waiting, long Done, double CycleS, double WaitedS);
 
 public sealed record GroundSnap(string Name, string Yield, double LeftKg, double CapKg);
 
