@@ -21,6 +21,9 @@ public sealed record DeconstructOrder(string BuildingId) : Order;
 /// <summary>Add Delta of a catalogue item to the next launch window's manifest (negative takes it off): Mission Support pays its price,
 /// or gets it back. Only what the account holds is taken.</summary>
 public sealed record ManifestOrder(string Item, int Delta) : Order;
+/// <summary>Buy one drop capsule of a depot line (data/earth.json depot): Mission Support pays its price now, the depot's stock falls by
+/// one, the capsule lands on the cargo pad drop_sols later. Refused (nothing happens) if the account or the depot cannot.</summary>
+public sealed record DepotOrder(string Item) : Order;
 /// <summary>Colonist's priority for one kind of work (Data.WorkKind.Names: build, haul, operate, repair, dig): 1 first, 2 normal, 3 last,
 /// 0 never. A standing choice, like a bump: they take the work of their best level first, by band within it.</summary>
 public sealed record PriorityOrder(int Colonist, string Work, int Level) : Order;

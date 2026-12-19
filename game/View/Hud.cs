@@ -59,7 +59,8 @@ public sealed partial class Hud : CanvasLayer
         root.AddChild(_deck);
         _deck.KeyPressed += id => KeyPressed?.Invoke(id);
         _deck.TabPressed += t => KeyPressed?.Invoke("tab:" + t);
-        _deck.NeedPressed += id => NeedPicked?.Invoke(id);
+        // a need row: a hint's button presses its verb; any other row goes to its building
+        _deck.NeedPressed += id => { if (id.StartsWith("press:", StringComparison.Ordinal)) KeyPressed?.Invoke(id[6..]); else NeedPicked?.Invoke(id); };
         _deck.MapPressed += xy => MapPicked?.Invoke(xy);
 
         // "More": the full why card, every part and flow, over the world above the console's right side
@@ -148,9 +149,9 @@ public sealed partial class Hud : CanvasLayer
             if (n.Tone > loudest) loudest = n.Tone;
             if (n.Tone >= Tone.Warning && (!alarms.TryGetValue(n.Cell, out var t) || n.Tone > t)) alarms[n.Cell] = n.Tone;
         }
-        _strip.ShowCells(Deck.Strip(s, f), alarms);
-        var (line, tone) = Deck.Hale(needs, f);
-        _deck.Hale.Show(line, tone, needs.Count, loudest, Deck.GoalsLine(s));
+        _strip.ShowCells(Deck.Strip(s, f, _data), alarms);
+        var (line, tone, from) = Deck.Hale(needs, f, s, _data);
+        _deck.Hale.Show(line, tone, needs.Count, loudest, Deck.GoalsLine(s), from?.Verb, from?.Press);
 
         // the selection, its levers, and the key grid's first row
         var levers = new List<DeckKey?>();
@@ -247,6 +248,9 @@ public sealed partial class Hud : CanvasLayer
     {
         var chips = new List<ManifestChip>();
         if (s.Earth is not { } e) return chips;
+        // the orbital depot first: a click buys one drop capsule now
+        foreach (var d in e.Depot)
+            chips.Add(new ManifestChip("depot:" + d.Item, d.Label, $"{d.Price:0} {e.Unit}", 0, d.Price <= e.MsHeld + 1e-9, Deck.DepotTip(e, d), Depot: true, Left: d.Left));
         foreach (var c in e.Catalogue)
         {
             int n = e.Manifest.FirstOrDefault(l => l.Item == c.Item)?.Count ?? 0;

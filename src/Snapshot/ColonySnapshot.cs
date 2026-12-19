@@ -71,6 +71,8 @@ public sealed record WearSnap(string Part, double Condition, double Output, bool
 public sealed record JobSnap(bool IsRepair, double SparesHereKg, double SparesNeedKg, double PadSparesKg, double DoneS, double NeedS, int Crew, int Working, int Fetching)
 {
     public double Done => NeedS > 0 ? Math.Clamp(DoneS / NeedS, 0, 1) : 1;
+    /// <summary>Outside work holds for a dust storm and this job is outdoors: nobody goes out to it until the storm eases.</summary>
+    public bool StormHeld { get; init; }
 }
 
 /// <summary>
@@ -333,6 +335,16 @@ public sealed record ShipSnap(int Index, string Label, int Window, int Wave, Shi
 }
 public sealed record ManifestLineSnap(string Item, string Label, int Count, double Price, bool Seat, double Kg);
 public sealed record CatalogueSnap(string Item, string Label, double Price, bool Seat, double Kg);
+/// <summary>Where a dust storm stands: not seen yet, warned (orbiters see it build), rising, at its peak, clearing, over.</summary>
+public enum StormPhase : byte { Unseen, Warned, Rising, Peak, Clearing, Over }
+/// <summary>A dust storm of the event table: its clock in sols (warning, start, peak from and to, end), its peak and present insolation
+/// (the share of clear-sky sunlight that reaches the ground), and whether outside work holds now.</summary>
+public sealed record StormSnap(string Id, string Label, StormPhase Phase, double WarnSol, double StartSol, double PeakSol, double PeakEndSol, double EndSol,
+    double PeakInsolation, double Insolation, bool OutsideHold);
+/// <summary>A line of the orbital supply depot: what is left of what it started with, the price of one drop, what one drop carries.</summary>
+public sealed record DepotSnap(string Item, string Label, int Left, int Start, double Price, double Kg, string? Resource);
+/// <summary>A drop capsule bought off the depot: its line, when it lands (or landed) and where, beside the cargo pad.</summary>
+public sealed record DropSnap(string Item, string Label, double LandSol, bool Down, double X, double Y);
 
 /// <summary>Earth: the Mission Support account, its goals, the fleet, the next window's manifest and Earth's word on its seats.</summary>
 public sealed class EarthSnap
@@ -356,6 +368,15 @@ public sealed class EarthSnap
     public double ManifestKg { get; init; }
     public double FleetCargoKg { get; init; }
     public int FleetSeats { get; init; }
+    /// <summary>The orbital supply depot and the drop capsules bought off it; the last buy's words; a drop's time from buy to pad (sols) and
+    /// how long before touchdown a capsule shows in the sky (sols).</summary>
+    public IReadOnlyList<DepotSnap> Depot { get; init; } = Array.Empty<DepotSnap>();
+    public IReadOnlyList<DropSnap> Drops { get; init; } = Array.Empty<DropSnap>();
+    public string DepotNote { get; init; } = "";
+    /// <summary>Built bunks nobody sleeps in yet (the first site): what a landing crew needs.</summary>
+    public int BunksFree { get; init; }
+    public double DropSols { get; init; }
+    public double DescentSols { get; init; }
 }
 
 public sealed class ColonySnapshot
@@ -403,6 +424,8 @@ public sealed class ColonySnapshot
     public double HeatErrorJ { get; init; }
     /// <summary>Earth: Mission Support, goals, ships and the manifest.</summary>
     public EarthSnap? Earth { get; init; }
+    /// <summary>The event table's dust storms (data/events.json), each with its clock and the sky now.</summary>
+    public IReadOnlyList<StormSnap> Storms { get; init; } = Array.Empty<StormSnap>();
     /// <summary>Every resource's words, in data order (shared, never changes).</summary>
     public IReadOnlyDictionary<string, ResourceLabel> Labels { get; init; } = new Dictionary<string, ResourceLabel>();
 }
@@ -414,6 +437,16 @@ public sealed record FloorHitSnap(string Band, double Sols, IReadOnlyList<string
 /// <summary>Clocks from running the same solver ahead on a copy. Null = not within the horizon.</summary>
 public sealed class ForecastSnapshot
 {
+    /// <summary>Through a dust storm ahead (the copy's sky dark): whether it ran into one, and its worst: the battery's lowest share and when
+    /// (sols from now), the bands cut at their battery floor, the lowest cabin O2, the highest CO2, the coldest home, deaths inside it.</summary>
+    public bool StormSeen { get; init; }
+    public double StormMinBatteryFrac { get; init; } = 1;
+    public double StormMinBatterySols { get; init; }
+    public IReadOnlyList<string> StormFloorBands { get; init; } = Array.Empty<string>();
+    public double StormMinO2Kpa { get; init; } = double.NaN;
+    public double StormMaxCo2Kpa { get; init; } = double.NaN;
+    public double StormMinHomeK { get; init; } = double.NaN;
+    public int StormDeaths { get; init; }
     /// <summary>Per band, top first, the first floor hit ahead (bands that never hit theirs are left out).</summary>
     public IReadOnlyList<FloorHitSnap> FloorHits { get; init; } = Array.Empty<FloorHitSnap>();
     /// <summary>The local hour the forecast started at, to name a clock by the time of day ("02:10").</summary>
@@ -437,6 +470,8 @@ public sealed class ForecastSnapshot
     public double? BatteryEmptySols { get; init; }
     public required double BatteryMinFrac { get; init; }
     public required int DeathsAhead { get; init; }
+    /// <summary>When the first of them dies (sols from the forecast's start), null when nobody does.</summary>
+    public double? DeathSols { get; init; }
     /// <summary>When a home's air first passes a harm line (cold or heat), and what.</summary>
     public double? TempSols { get; init; }
     public string? TempWhat { get; init; }

@@ -25,4 +25,4 @@ back up to a tick of walking (3.6 m at 0.06 m/s) on every click. Orders are now 
 
 ## Numbers
 - 1000 bench (3000 ticks): main 0.86-0.93 ms/tick, branch 0.97-1.19 (noisy cloud box); fields ~0.24 ms each, ~11 per site, made once.
-- start_4crew, start_tight to sol 100: 0 deaths, ledgers balanced, needs as main. Saves: format 9 (older saves refused).
+- start_4crew, start_tight to sol 100: 0 deaths, ledgers balanced, needs as main. Saves: format 11 (older saves refused).

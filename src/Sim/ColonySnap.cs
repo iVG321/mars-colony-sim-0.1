@@ -181,7 +181,7 @@ public sealed partial class Colony
         double ls = Rates.Ls(d0, solsNow);
         double cosZ = Solar.CosZenith(d0.Law("latitude"), ls, d0.Law("obliquity"), LocalHour);
         double az = Solar.AzimuthDeg(d0.Law("latitude"), ls, d0.Law("obliquity"), LocalHour);
-        double sun = Rates.SunW(d0, solsNow, LocalHour);
+        double sun = Rates.SunW(d0, solsNow, LocalHour) * _insolation;   // under a dust storm's scalar, as the generators see it
         double batCap = 0;
         for (int i = 0; i < m.StoreCount; i++) if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) batCap += m.SCap[i];
 
@@ -255,7 +255,7 @@ public sealed partial class Colony
             SunElevationDeg = Math.Asin(Math.Clamp(cosZ, -1, 1)) * 180 / Math.PI, SunAzimuthDeg = az, SunlightWm2 = sun,
             BatteryCapacityJ = batCap,
             LayoutVersion = _layoutVersion,
-            Earth = EarthSnapshot(), Labels = m.Labels,
+            Earth = EarthSnapshot(), Storms = StormSnapshot(), Labels = m.Labels,
             Volumes = volumes, OutsideK = _outsideK,
             SparesKg = sparesKg, SparesPerRepairKg = perRepair,
             RepairsOpen = repairsOpen, CleaningsOpen = cleaningsOpen, PartsBroken = broken,
@@ -269,7 +269,7 @@ public sealed partial class Colony
         int fetching = 0;
         for (int i = 0; i < _alive.Length; i++) if (_alive[i] && _cTask[i] == j && _cJob[i] == JobSpares) fetching++;
         double pad = m.SiteSparesPad[m.JSite[j]] >= 0 ? NetLevelNow(m.SiteNet[m.JSite[j], m.ResSpares]) : 0;
-        return new JobSnap(m.JWear[j] >= 0, _jSpares[j], m.JSparesKg[j], pad, _jDone[j], m.JWorkS[j], _jCrew[j], _jWorkers[j], fetching);
+        return new JobSnap(m.JWear[j] >= 0, _jSpares[j], m.JSparesKg[j], pad, _jDone[j], m.JWorkS[j], _jCrew[j], _jWorkers[j], fetching) { StormHeld = JobHeldOutside(j) };
     }
 
     WorkSnap WorkOf(int w)

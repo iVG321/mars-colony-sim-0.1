@@ -115,7 +115,7 @@ public partial class Main : Node3D
         // (deferred: the session that asks is the one being replaced)
         next.RestartWanted += () => Callable.From(() => StartNew(_lastTight, _lastCrew, new Dictionary<string, string>(StringComparer.Ordinal), speed: 1)).CallDeferred();
         next.MainMenuWanted += () => Callable.From(ShowStart).CallDeferred();
-        next.Said += text => { GD.Print("toast: " + text); _menu.Toast(text); };
+        next.Said += text => { GD.Print("toast: " + text); _menu.Toast(text, Math.Max(3, text.Length / 22.0)); };
     }
 
     void OpenPause()

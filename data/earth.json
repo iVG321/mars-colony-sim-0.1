@@ -7,21 +7,26 @@
   },
 
   "goals": [
-    { "id": "dig", "label": "Dig the first regolith", "made": "regolith", "kg": 500, "pays": 6,
+    { "id": "tiles", "label": "Stand up the four solar tiles from the pad", "built": "solar_tile", "count": 10, "pays": 6,
+      "note": "Sol 0-1, the first night: the start has six tiles standing and four kits on the pad, an hour's work each" },
+    { "id": "first_night", "label": "Everyone through the first night", "alive_at_sol": 1, "pays": 4 },
+    { "id": "dig", "label": "Dig the first regolith", "made": "regolith", "kg": 500, "place": "regolith_digger", "pays": 6,
       "note": "The digger's first heap: about a sol of digging" },
-    { "id": "digger_and_smelter", "label": "Stand up the smelter", "built": "smelter", "count": 1, "pays": 10 },
-    { "id": "first_steel", "label": "Make 25 kg of Mars steel", "made": "steel", "kg": 25, "pays": 12 },
-    { "id": "quarters", "label": "Build crew quarters before the crew ship", "built": "crew_quarters", "count": 1, "pays": 10,
-      "note": "Home before people: the sol-52 ship lands its crew only to built bunks" },
-    { "id": "alive_30", "label": "Everyone alive at sol 30", "alive_at_sol": 30, "pays": 8 },
-    { "id": "mars_spares", "label": "Make 40 kg of spares on Mars", "made": "spares", "kg": 40, "pays": 15,
+    { "id": "smelter", "label": "Stand up the smelter", "built": "smelter", "count": 1, "pays": 10,
+      "note": "Its lining is 1,500 kg of the digger's regolith" },
+    { "id": "first_steel", "label": "Make 25 kg of Mars steel", "made": "steel", "kg": 25, "place": "smelter", "pays": 12,
+      "note": "Sol 2-6: steel flowing. With the first goals this is about 38 MS: two or three depot drops" },
+    { "id": "storm", "label": "Everyone alive through the dust storm", "alive_through": "first_storm", "pays": 10,
+      "note": "Sols 12-18: the storm of data/events.json. Met the hour it clears with nobody dead" },
+    { "id": "quarters", "label": "Build crew quarters for the sol-52 crew", "built": "crew_quarters", "count": 1, "pays": 10,
+      "note": "Sol 15-20: home before people. The sol-52 ship lands its crew only to built bunks" },
+    { "id": "mars_spares", "label": "Make 40 kg of spares on Mars", "made": "spares", "kg": 40, "place": "workshop", "pays": 15,
       "note": "One repair's worth from Mars steel" },
     { "id": "eight", "label": "Eight on Mars", "crew_at_least": 8, "pays": 10 },
-    { "id": "bricks", "label": "Press a tonne of bricks", "made": "bricks", "kg": 1000, "pays": 8 },
-    { "id": "alive_100", "label": "Everyone alive at sol 100", "alive_at_sol": 100, "pays": 15 },
-    { "id": "alive_250", "label": "Everyone alive at sol 250", "alive_at_sol": 250, "pays": 25 }
+    { "id": "alive_60", "label": "Everyone alive at sol 60", "alive_at_sol": 60, "pays": 12 }
   ],
-  "goals_note": "A goal is met once and pays once, into the account. Checks: built (standing buildings of a kind), made (kg a converter made of a resource since sol 0), alive_at_sol (no deaths by that sol), crew_at_least (living colonists). Prices and pays are levers; the sum is sized so the first window's manifest buys about one new crew's worth (placeholder)",
+  "goal_news_sols": { "value": 0.25, "unit": "sol", "status": "lever", "note": "A goal just met is HALE-9's line this long (unless a warning or worse is up); the toast says it once" },
+  "goals_note": "Earth's checklist for sols 0-60 (early loop, Ivo 2026-12-19), in the order the console shows it: the first open goals are the 'next'. A goal is met once and pays once, into the account. No deadlines: a goal is missed only if someone dies (the alive goals). Checks: built (standing buildings of a kind), made (kg a converter made of a resource since sol 0), alive_at_sol (no deaths by that sol), alive_through (an event of events.json over with no deaths), crew_at_least (living colonists). place: the building the goal's hint puts in your hand (a made goal's maker). Pays are levers; the goals up to the steel pay for two or three depot drops (placeholder)",
 
   "windows": {
     "lands_sol": [52, 120, 250, 400],
@@ -80,5 +85,18 @@
     "kit:water_recycler":  { "price": 12 },
     "kit:water_tank_farm": { "price": 4 }
   },
+  "depot": {
+    "_about": "The orbital supply depot (early loop, Ivo 2026-12-19): Earth parked a small depot in Mars orbit before the founding crew landed. Mission Support buys a drop capsule off it at any time, not only at a launch window; the capsule comes down on the cargo pad as crates. What the depot holds at the start is all there is: it is never restocked, so its stock is a clock you can see run down. No express ship from Earth (unphysical, ruled out). Lines are catalogue items (their label, resource and kg); count and price are the depot's own. Prices are about 1.8x the launch manifest's: the goods cost what Earth asks, the capsule and the stock waiting in orbit cost the rest. Checked with economy-view.bat (2026-12-19): a Mars-made spare costs 0.013 MS/kg once a lathe runs, Earth's 0.10 MS/kg, the depot's 0.175: the depot is for now, the lathe for later. The first goals pay about 30 MS by sol 10, so two or three drops: a choice, not a shopping list (levers, Ivo tunes)",
+    "drop_sols": { "value": 2.5, "unit": "sol", "status": "assumption", "note": "From the buy to the crates on the pad: the depot waits for its orbit to pass over the site, deorbits a capsule, entry, parachute and retro-rockets. Order of a few orbits of phasing; not sourced" },
+    "descent_min": { "value": 30, "unit": "min", "status": "placeholder", "note": "For the view: how long before touchdown the capsule shows in the sky, falling under its parachute (30 game minutes = 30 s at 1x)" },
+    "stock": {
+      "spares_crate":     { "count": 3, "price": 7,  "note": "One repair's worth each: the CO2 scrubber rack's first wear-out comes near sol 25 in the start" },
+      "food_pallet":      { "count": 1, "price": 8,  "note": "About 100 crew-sols of packaged food" },
+      "buffer_gas":       { "count": 2, "price": 6,  "note": "Nitrogen for the cabin's leaks and lock cycles" },
+      "kit:solar_tile":   { "count": 4, "price": 5,  "note": "A tile kit: the cell packs of 0.1 (about 1 kW at noon in clear air)" },
+      "kit:battery_bank": { "count": 1, "price": 11, "note": "A second bank: the night, and the storm's dim sols, on stored power" }
+    }
+  },
+
   "catalogue_note": "What Mission Support buys. A kit line is one whole kit of that kind (its header's kit_kg), crated on the pad when its ship lands. Prices are MS (placeholders, Ivo tunes)"
 }

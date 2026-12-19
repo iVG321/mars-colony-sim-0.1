@@ -1,3 +1,4 @@
+using MarsColony.Data;
 using MarsColony.Snapshot;
 
 namespace MarsColony.Advice;
@@ -22,10 +23,10 @@ public static partial class Deck
             "crew" => string.Format(Inv, "{0:0} / {1:0} crew", g.Have, g.Need),
             _ => string.Format(Inv, "{0:0} / {1:0} built", g.Have, g.Need),
         };
+        // Earth's checklist in its own order: the first open ones are what is next
         var open = e.Goals.Where(g => g.State == GoalState.Open)
-            .OrderByDescending(g => g.Need > 0 ? g.Have / g.Need : 0)
-            .Select(g => new DeckRow($"{g.Label} · {g.Pays:0} {e.Unit}", Progress(g), g.Need > 0 && g.Have / g.Need >= 0.5 ? Tone.Good : Tone.Calm,
-                $"{g.Label}: {Progress(g)}. Earth pays {g.Pays:0} {e.Unit} once, into the Mission Support account on the cargo pad")).ToList();
+            .Select((g, k) => new DeckRow($"{(k < NextGoals ? "▸ " : "")}{g.Label} · {g.Pays:0} {e.Unit}", Progress(g), k < NextGoals ? Tone.Good : Tone.Calm,
+                $"{g.Label}: {Progress(g)}. Earth pays {g.Pays:0} {e.Unit} once, into the Mission Support account on the cargo pad. No deadline: only a death misses an alive goal")).ToList();
         var done = e.Goals.Where(g => g.State != GoalState.Open).OrderByDescending(g => g.Sol)
             .Select(g => g.State == GoalState.Met
                 ? new DeckRow(g.Label, $"+{g.Pays:0} {e.Unit}", Tone.Good, string.Format(Inv, "Met sol {0:0}: Earth paid {1:0} {2}", g.Sol, g.Pays, e.Unit))
@@ -46,7 +47,28 @@ public static partial class Deck
         };
     }
 
+    /// <summary>How many open goals the checklist marks as next.</summary>
+    public const int NextGoals = 3;
+
+    /// <summary>The first open goal of Earth's checklist, or null when all are met or missed.</summary>
+    public static GoalSnap? NextGoal(ColonySnapshot s) => s.Earth?.Goals.FirstOrDefault(g => g.State == GoalState.Open);
+
+    /// <summary>The goal met most lately, if it was met within the last few hours (earth.json goal_news_sols): HALE-9 says it.</summary>
+    public static GoalSnap? GoalNews(ColonySnapshot s, double newsSols) => s.Earth?.Goals
+        .Where(g => g.State == GoalState.Met && s.Sol - g.Sol < newsSols).OrderByDescending(g => g.Sol).FirstOrDefault();
+
+    /// <summary>The words when a goal pays: the toast and HALE-9's line.</summary>
+    public static string GoalPaid(ColonySnapshot s, GoalSnap g)
+    {
+        var e = s.Earth!;
+        var next = NextGoal(s);
+        bool depot = e.Depot.Any(d => d.Left > 0 && d.Price <= e.MsHeld + 1e-9);
+        return string.Format(Inv, "Goal met: {0}. Earth pays +{1:0} {2}, {3:0} to spend{4}.{5}", g.Label, g.Pays, e.Unit, e.MsHeld,
+            depot ? " at the orbital depot (Earth tab)" : "", next != null ? $" Next: {next.Label}" : "");
+    }
+
     /// <summary>The Earth tab's right side: the next window's manifest with Earth's word on its seats, and the fleet.</summary>
+
     public static IReadOnlyList<DeckColumn> Manifest(ColonySnapshot s, ForecastSnapshot? f)
     {
         if (s.Earth is not { } e) return Array.Empty<DeckColumn>();
@@ -71,10 +93,44 @@ public static partial class Deck
             fleet.Add(ShipRow(s, sh));
         return new[]
         {
-            new DeckColumn(string.Format(Inv, "MANIFEST · WINDOW {0} · LAUNCHES SOL {1:0} · {2:0} {3} LEFT", e.NextWindow, e.LaunchSol, e.MsHeld, e.Unit), man),
+            new DeckColumn(string.Format(Inv, "{0:0} {1} TO SPEND · DEPOT AND MANIFEST", e.MsHeld, e.Unit), DepotRows(s, e).Concat(man.Prepend(
+                new DeckRow(string.Format(Inv, "Manifest, window {0}", e.NextWindow), string.Format(Inv, "launches sol {0:0}", e.LaunchSol), Tone.Calm,
+                    "The next launch window: lines on it fly then and land months later on the split fleet"))).ToList()),
             new DeckColumn("THE FLEET", fleet),
         };
     }
+
+    /// <summary>The depot column: the capsules on their way (when each lands), the ones just down, what the depot still holds, the last buy's words.</summary>
+    static List<DeckRow> DepotRows(ColonySnapshot s, EarthSnap e)
+    {
+        var rows = new List<DeckRow>();
+        foreach (var d in e.Drops.Where(x => !x.Down).OrderBy(x => x.LandSol))
+            rows.Add(new DeckRow($"Capsule: {d.Label}", "lands " + SolClock(s, d.LandSol), Tone.Good,
+                string.Format(Inv, "Dropped from the depot: it comes down beside the cargo pad {0}, in {1:0.0} sols, and its crates go on the pad", SolClock(s, d.LandSol), Math.Max(0, d.LandSol - s.Sol))));
+        foreach (var d in e.Drops.Where(x => x.Down && s.Sol - x.LandSol < 1).OrderByDescending(x => x.LandSol))
+            rows.Add(new DeckRow($"Capsule down: {d.Label}", SolClock(s, d.LandSol), Tone.Calm, "Its crates are on the cargo pad"));
+        int left = e.Depot.Sum(d => d.Left), start = e.Depot.Sum(d => d.Start);
+        rows.Add(new DeckRow("Orbital depot (amber chips)", $"{left} of {start} drops left", left == 0 ? Tone.Notice : Tone.Calm,
+            string.Format(Inv, "Earth parked it in orbit before sol 0. A drop lands on the cargo pad {0:0.0} sols after you buy it. It is never restocked: what it holds is all there is", e.DropSols)));
+        return rows;
+
+    }
+
+    /// <summary>A depot chip's hover: what one drop carries, its price, how long it takes, what is left.</summary>
+    public static string DepotTip(EarthSnap e, DepotSnap d) => string.Format(Inv,
+        "{0}: {1}{2:0} {3} a drop, on the cargo pad {4:0.0} sols after you buy it. The depot holds {5} of {6}; it is never restocked.\nClick buys one now.",
+        d.Label, d.Kg > 0 ? string.Format(Inv, "{0:0} kg, ", d.Kg) : "", d.Price, e.Unit, e.DropSols, d.Left, d.Start);
+
+    /// <summary>Why a drop of this line cannot be bought now, or null: the toast says it and nothing is sent.</summary>
+    public static string? DepotRefusal(EarthSnap e, DepotSnap d) =>
+        d.Left <= 0 ? $"The depot has no {d.Label.ToLowerInvariant()} left"
+        : d.Price > e.MsHeld + 1e-9 ? string.Format(Inv, "{0} costs {1:0} {2}; the account holds {3:0}. Goals met pay into it (G)", d.Label, d.Price, e.Unit, e.MsHeld)
+        : null;
+
+    /// <summary>The toast after a buy.</summary>
+    public static string DepotBought(ColonySnapshot s, EarthSnap e, DepotSnap d) => string.Format(Inv,
+        "Drop bought: {0} for {1:0} {2}. Its capsule lands by the cargo pad {3}", d.Label, d.Price, e.Unit, SolClock(s, s.Sol + e.DropSols));
+
 
     static DeckRow ShipRow(ColonySnapshot s, ShipSnap sh)
     {
@@ -137,23 +193,37 @@ public static partial class Deck
     }
 
     /// <summary>Earth's rows in what needs you: a ship parked in orbit (its supplies clock), and seats Earth holds.</summary>
-    static IEnumerable<Need> EarthNeeds(ColonySnapshot s, ForecastSnapshot? f)
+    static IEnumerable<Need> EarthNeeds(ColonySnapshot s, ForecastSnapshot? f, GameData data)
     {
         if (s.Earth is not { } e) yield break;
         // a crowded landing ahead is never silent: when, how crowded, what it leads to, and the fix
         if (f?.CrowdedSols is { } cs)
         {
-            string then = f.CrowdedThenSols is { } ct ? string.Format(Inv, ", {0} sol {1:0}", f.CrowdedThenWhat, Math.Floor(f.StartSol + ct)) : "";
+            string then = f.CrowdedThenSols is { } ct ? string.Format(Inv, "{0} sol {1:0}", f.CrowdedThenWhat, SolDay(s, f.StartSol + ct)) : "";
             // the ship's arrival sol is the one the Earth tab shows (the same ship record); the crowded landing is later, when its orbit supplies end
             var ship = e.Ships.FirstOrDefault(x => x.Label == f.CrowdedShip && x.State != ShipState.Down);
-            string arrives = ship != null && ship.State == ShipState.Flying ? string.Format(Inv, "arrives sol {0:0}, ", ship.LandSol) : "";
-            yield return new Need(string.Format(Inv, "{0} {1}lands crowded sol {2:0}{3}", f.CrowdedShip, arrives, Math.Floor(f.StartSol + cs), then),
-                $"its supplies run out with no room: {f.CrowdedNote}. Build crew quarters (bunks, a CO2 scrubber rack, an O2 generator) before then",
-                Tone.Critical, "crew", e.Ships.FirstOrDefault(x => x.State == ShipState.Parked && x.Label == f.CrowdedShip) is { } p ? $"ship:{p.Index}" : null);
+            // one sol only: while the ship flies, the sol it arrives (the bunks must stand by then, the Earth tab's same sol); once it waits
+            // parked in orbit, the sol its supplies end and it lands crowded
+            bool flying = ship != null && ship.State == ShipState.Flying, parked = ship != null && ship.State == ShipState.Parked;
+            string when = flying ? string.Format(Inv, "arrives sol {0:0}, no bunks", ship!.LandSol)
+                : parked ? string.Format(Inv, "parked in orbit, {0:0} sols of supplies", ship!.SuppliesLeftSols) : string.Format(Inv, "lands crowded sol {0}", SolDay(s, f.StartSol + cs));
+            // the title says when and what it costs (short: it shares a line with its button); the detail says how
+            string worst = CrowdedExplains(f) ? $"{Plural(f.DeathsAhead, "death")} {DeathWhen(s, f)}" : then;
+            string detail = (flying ? "it waits in orbit on its own supplies, then lands crowded; " : "") + (CrowdedExplains(f) && then.Length > 0 ? then + "; " : "");
+            // as loud as the harm it leads to is near (the first death, else the harm clock after the landing, else the landing)
+            // and never quieter than the bunks hint it stands in for (arrival inside a quarter of hints.json bunks_lead_sols) or the parked
+            // ship's own row (its supplies under 10 sols: critical)
+            double lead = f.DeathSols ?? f.CrowdedThenSols ?? cs;
+            var tone = LeadTone(lead, data);
+            if (flying && ship!.LandSol - s.Sol <= data.Hints.BunksLeadSols / 4 && tone < Tone.Warning) tone = Tone.Warning;
+            if (parked && (ship!.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning) is var pt && pt > tone) tone = pt;
+            yield return HomeButton(new Need($"{f.CrowdedShip} {when}{(worst.Length > 0 ? ": " + worst : "")}",
+                $"{detail}{f.CrowdedNote}. Build crew quarters (bunks, a CO2 scrubber rack, an O2 generator) before then",
+                tone, "crew", e.Ships.FirstOrDefault(x => x.State == ShipState.Parked && x.Label == f.CrowdedShip) is { } p ? $"ship:{p.Index}" : null), s, data);
         }
-        foreach (var sh in e.Ships.Where(x => x.State == ShipState.Parked))
-            yield return new Need(string.Format(Inv, "{0} parked in orbit, {1:0} sols of supplies", sh.Label, sh.SuppliesLeftSols),
-                $"{sh.Why}; {sh.Seats} crew wait, no launch next window", sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning, "crew", $"ship:{sh.Index}");
+        foreach (var sh in e.Ships.Where(x => x.State == ShipState.Parked && x.Label != f?.CrowdedShip))   // the crowded row speaks for its own ship
+            yield return HomeButton(new Need(string.Format(Inv, "{0} parked in orbit, {1:0} sols of supplies", sh.Label, sh.SuppliesLeftSols),
+                $"{sh.Why}; {sh.Seats} crew wait, no launch next window", sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning, "crew", $"ship:{sh.Index}"), s, data);
         if (e.ManifestSeats > 0 && f?.SeatsFor == e.ManifestSeats && !f.SeatsOk)
             yield return new Need($"{Plural(e.ManifestSeats, "seat")} held by Earth", f.SeatsWhy, Tone.Notice, "crew", null);
     }
