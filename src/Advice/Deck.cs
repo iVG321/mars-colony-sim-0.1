@@ -640,11 +640,12 @@ public static partial class Deck
     public static DeckCard Group(ColonySnapshot s, IReadOnlyList<CrewMemberSnap> crew)
     {
         var cols = new List<DeckColumn>();
-        var rows = crew.Select(c => new DeckRow(c.Name, Status(c, s.TimeS) + (c.ByYou ? " · your order" : ""), c.ByYou ? Tone.Notice : Tone.Calm, Cards.Colonist(s, c).Why)).ToList();
+        // only the rows shown are worded (a box over hundreds of crew must stay cheap: a colonist's why reads the buildings)
         const int per = 5;
+        var rows = crew.Take(per * 3).Select(c => new DeckRow(c.Name, Status(c, s.TimeS) + (c.ByYou ? " · your order" : ""), c.ByYou ? Tone.Notice : Tone.Calm, Cards.Colonist(s, c).Why)).ToList();
         for (int k = 0; k < rows.Count && cols.Count < 3; k += per) cols.Add(new DeckColumn(k == 0 ? "CREW" : "", rows.Skip(k).Take(per).ToList()));
-        if (rows.Count > per * 3) cols[^1] = cols[^1] with { Rows = cols[^1].Rows.Append(new DeckRow($"+{rows.Count - per * 3} more", "")).ToList() };
-        int working = crew.Count(c => c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest));
+        if (crew.Count > per * 3) cols[^1] = cols[^1] with { Rows = cols[^1].Rows.Append(new DeckRow($"+{crew.Count - per * 3} more", "")).ToList() };
+        int working = crew.Count(c => c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest or CrewJob.Go));
         string why = $"{crew.Count} colonists: {working} on colony work, {crew.Count(c => c.Doing == CrewDoing.Sleeping)} asleep, {crew.Count(c => c.ByYou)} on your orders. Right click a building, site or the pad: they all go";
         return new DeckCard($"{crew.Count} colonists", "Selected", "group", Tone.Calm, why, "crew", cols);
     }

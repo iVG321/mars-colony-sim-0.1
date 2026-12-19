@@ -140,7 +140,9 @@ public sealed partial class SelectionMarks : Node3D
     const float PingS = 0.8f;
     readonly List<(MeshInstance3D Node, StandardMaterial3D Mat, double Born, float Radius)> _pings = new();
     readonly MeshInstance3D _lines = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-    readonly ImmediateMesh _lineMesh = new();
+    readonly ArrayMesh _lineMesh = new();
+    readonly List<Vector3> _lineVerts = new();
+    readonly Godot.Collections.Array _lineArrays = new();
     readonly RingSet _spots = new(OrderGreen, 0.9f);
     bool _linesReady;
 
@@ -185,21 +187,27 @@ public sealed partial class SelectionMarks : Node3D
     {
         LinesReady();
         _lineMesh.ClearSurfaces();
-        if (lines.Any(l => l.A.DistanceTo(l.B) >= 0.3f))
+        _lineVerts.Clear();
+        // dashed (0.7 m on, 0.5 m off, at most 40 dashes a line, longer ones stretch); a big group's lines are solid: one array, one upload
+        bool dashed = lines.Count <= 40;
+        foreach (var (a, b) in lines)
         {
-            _lineMesh.SurfaceBegin(Mesh.PrimitiveType.Lines);
-            foreach (var (a, b) in lines)
+            float len = a.DistanceTo(b);
+            if (len < 0.3f) continue;
+            if (!dashed) { _lineVerts.Add(a); _lineVerts.Add(b); continue; }
+            var dir = (b - a) / len;
+            float period = Mathf.Max(1.2f, len / 40f), on = period * 0.58f;
+            for (float d = 0; d < len; d += period)
             {
-                float len = a.DistanceTo(b);
-                if (len < 0.3f) continue;
-                var dir = (b - a) / len;
-                for (float d = 0; d < len; d += 1.2f)   // a dash of 0.7 m, a gap of 0.5 m
-                {
-                    _lineMesh.SurfaceAddVertex(a + dir * d);
-                    _lineMesh.SurfaceAddVertex(a + dir * Mathf.Min(d + 0.7f, len));
-                }
+                _lineVerts.Add(a + dir * d);
+                _lineVerts.Add(a + dir * Mathf.Min(d + on, len));
             }
-            _lineMesh.SurfaceEnd();
+        }
+        if (_lineVerts.Count > 0)
+        {
+            _lineArrays.Resize((int)Mesh.ArrayType.Max);
+            _lineArrays[(int)Mesh.ArrayType.Vertex] = _lineVerts.ToArray();
+            _lineMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Lines, _lineArrays);
         }
         _spots.SetAt(spotsOf, crew);
     }

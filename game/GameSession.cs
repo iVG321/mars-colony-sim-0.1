@@ -557,6 +557,11 @@ public partial class GameSession : Node3D
     /// <summary>For click scripts: where TARGET is on screen now (crew:N, building:ID, or a ground point X,Y), or null if off screen.</summary>
     public Vector2? ScreenOf(string target)
     {
+        if (target.StartsWith("screen:", StringComparison.Ordinal))   // a window spot as it is (click scripts)
+        {
+            var xy = target[7..].Split(',');
+            return new Vector2(float.Parse(xy[0], Inv), float.Parse(xy[1], Inv));
+        }
         var p = WorldOf(target);
         if (p == null || _rig.Camera.IsPositionBehind(p.Value)) return null;
         var at = _rig.Camera.UnprojectPosition(p.Value);
