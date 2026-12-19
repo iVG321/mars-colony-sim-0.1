@@ -141,11 +141,18 @@ public static partial class Deck
             if (hit.Cut.Count == 0) continue;
             harm.Add($"{Why.Band(hit.Band)} cut {ClockAt(s, without, hit.Sols)}: {Names(s, hit.Cut, 4)}");
         }
-        int deaths = without.DeathsAhead - (now?.DeathsAhead ?? 0);
-        if (without.TempSols is { } ts && now?.TempSols is null) harm.Add($"{without.TempWhat} {ClockAt(s, without, ts)}");
-        if (deaths > 0) harm.Add($"{Plural(deaths, "death")} within {horizon}");
-        if (harm.Count == 0) lines.Add($"Without it the forecast sees no new cut in {horizon}.");
+        // the cold (or heat) line: new, or more than an hour sooner than the colony as it stands crosses it
+        if (without.TempSols is { } ts && (now?.TempSols is not { } nts || ts < nts - 1.0 / 24))
+            harm.Add(now?.TempSols is { } was
+                ? $"{without.TempWhat} {ClockAt(s, without, ts)} (with it: {ClockAt(s, now, was)})"
+                : $"{without.TempWhat} {ClockAt(s, without, ts)}");
+        // deaths inside the what-if's own window, even when the long forecast already had them further off: the what-if runs only
+        // a couple of sols, so "the same count as before" can mean "they now die tonight"
+        if (without.DeathsAhead > 0)
+            harm.Add($"{Plural(without.DeathsAhead, "death")} within {horizon}" + (now?.DeathsAhead > 0 && without.DeathsAhead <= now.DeathsAhead
+                ? string.Format(Inv, " (the forecast had them within {0:0} sols)", now.HorizonSols) : ""));
+        if (harm.Count == 0) lines.Add($"Without it the forecast sees no new harm in {horizon}: no cut, no cold, no deaths.");
         else lines.Add($"Without it, in {horizon}:\n• " + string.Join("\n• ", harm));
-        return (title, string.Join("\n", lines), deaths > 0 ? Tone.Critical : harm.Count > 0 ? Tone.Warning : Tone.Calm);
+        return (title, string.Join("\n", lines), without.DeathsAhead > 0 ? Tone.Critical : harm.Count > 0 ? Tone.Warning : Tone.Calm);
     }
 }
