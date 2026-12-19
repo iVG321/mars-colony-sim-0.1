@@ -456,6 +456,8 @@ public partial class GameSession : Node3D
         _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY);
         double wallNow = Time.GetTicksMsec() / 1000.0;
         if (wallNow - _gridAt >= GridEveryS) { _gridAt = wallNow; _grid.Rebuild(_crew.Drawn, _crew.DrawnAlive, s.Colonists.Count); }
+        if (wallNow - _hoverAt >= HoverEveryS) { _hoverAt = wallNow; UpdateHover(s); }
+        ShowHover(s, now);
         if (_boxing && wallNow - _litAt >= LitEveryS) { _litAt = wallNow; CrewInBox(_pressAt, _boxEnd, _boxLit); }
         _marks.Lit(s.Colonists, _boxing ? _boxLit : NoCrew, now, _buildings.IndoorFloorY);
         _crates.Draw(s, now, _buildings.IndoorFloorY);
@@ -801,6 +803,24 @@ public partial class GameSession : Node3D
             if (d < Mathf.Max(PickPx, body) && d < bestD) { bestD = d; best = i; }
         }
         return best;
+    }
+
+    /// <summary>What the mouse is over in the world (a colonist first, else a building or site), a few times a second.</summary>
+    void UpdateHover(ColonySnapshot s)
+    {
+        _hoverCrew = -1; _hoverBuilding = null;
+        if (_frozen || _boxing || _placing != null || _mouse.X < 0 || _mouse.Y > _hud.DeckTopY || _mouse.Y < _hud.StripBottomY) return;
+        if (GetViewport().GuiGetHoveredControl() is { MouseFilter: Control.MouseFilterEnum.Stop }) return;
+        _hoverCrew = CrewAt(_mouse);
+        if (_hoverCrew < 0) _hoverBuilding = BuildingAt(_mouse, s)?.Id;
+    }
+
+    void ShowHover(ColonySnapshot s, double now)
+    {
+        CrewMemberSnap? c = _hoverCrew >= 0 && _hoverCrew < s.Colonists.Count && $"crew:{_hoverCrew}" != _selected && !(_group?.Contains(_hoverCrew) ?? false) ? s.Colonists[_hoverCrew] : null;
+        BuildingSnap? b = c == null && _hoverBuilding != null && _hoverBuilding != _selected ? s.Buildings.FirstOrDefault(x => x.Id == _hoverBuilding) : null;
+        string? tag = c != null ? Deck.HoverTag(s, c) : b != null ? Deck.HoverTag(s, b) : null;
+        _marks.Hover(c, b, b != null ? _buildings.HeightOfKind(b.Kind) : 0, tag, now, _buildings.IndoorFloorY);
     }
 
     /// <summary>"Do this now": every picked colonist gets the job at the building, site or pad under the mouse (Plan's CrewOrder).</summary>

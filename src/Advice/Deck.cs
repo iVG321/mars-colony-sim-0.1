@@ -494,6 +494,13 @@ public static partial class Deck
             new[] { new DeckColumn("DOING", where), new DeckColumn("NEEDS", needs), new DeckColumn("WORK", work) });
     }
 
+    /// <summary>The small tag over the thing under the mouse: who or what it is, and in a few words what it is doing.</summary>
+    public static string HoverTag(ColonySnapshot s, CrewMemberSnap c) => $"{c.Name} · {Status(c, s.TimeS)}";
+
+    public static string HoverTag(ColonySnapshot s, BuildingSnap b) => b.Work is { } w
+        ? string.Format(Inv, "{0} · {1} {2:0}%", b.Name, w.Down ? "coming down" : "site", Math.Floor(w.Done * 100))
+        : b.Off ? $"{b.Name} · switched off" : b.Name;
+
     public static string Level(int v) => v == WorkKind.Never ? "–" : v.ToString(Inv);
 
     /// <summary>A colonist's state in two words, for the card's pill and the crew lists.</summary>
