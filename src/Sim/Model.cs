@@ -84,6 +84,7 @@ internal sealed class Model
     public readonly double[] NetEffIn, NetEffOut;
     public readonly double[] NetFillKg, NetDrainKg; // NaN = no target
     public readonly bool[] NetDrainVentsOnly; // the drain target holds back only converters with a vent output (spine drain_vents_only)
+    public readonly double[]? NetFillBand;          // [net * Bands + band]: a band's own fill target (kg, spine fill_to_frac_by_band), NaN where it keeps NetFillKg; null if none has one
     public readonly double[]? NetFloor;             // [net * Bands + band]: a store's reserve floor by band (spine store_targets reserve_floor), null if none has one
     public readonly int[] NetStoreStart, NetStoreList;
     public int NetCount => NetRes.Length;
@@ -568,6 +569,11 @@ internal sealed class Model
                 if (t.DrainToKg is { } d) NetDrainKg[n] = d;
                 if (t.DrainToFrac is { } df) NetDrainKg[n] = df * NetCap[n];
                 NetDrainVentsOnly[n] = t.DrainVentsOnly;
+                if (t.FillToFracByBand is { } fb)
+                {
+                    NetFillBand ??= Enumerable.Repeat(double.NaN, N * Bands).ToArray();
+                    for (int b = 0; b < Bands; b++) NetFillBand[n * Bands + b] = fb[b] * NetCap[n];
+                }
                 if (t.ReserveFloor is { } rf) { NetFloor ??= new double[N * Bands]; for (int b = 0; b < Bands; b++) NetFloor[n * Bands + b] = rf[b]; }
             }
         }

@@ -63,6 +63,10 @@ public static class Why
         double share = main.AskedPerS > 0 ? main.GotPerS / main.AskedPerS : 0;
         string state = share <= 1e-9 ? "off" : string.Format(Inv, "at {0:0}%", share * 100);
         string who = cuts.Count > 1 || main.Part == b.Name ? b.Name : $"{b.Name} ({main.Part})";
+        // a machine starved of a material (the melter with an empty ice bin) waits on it, as a plant does: "waiting: ice (ice bin empty)"
+        if (main.Reason is CutWhy.Short or CutWhy.InputShort && (main.Reason == CutWhy.InputShort ? main.LimitResource ?? main.Resource : main.Resource) != "power"
+            && b.Parts.FirstOrDefault(p => p.Name == main.Part) is { } part && PartState(b, part, cuts) is { } waits)
+            return $"{(main.Part == b.Name || b.Parts.Count == 1 ? b.Name : $"{b.Name} ({main.Part})")} {waits}";
         return $"{who} {state}: {Reason(b.Labels, main.Reason, main.Cause, main.Band, main.Resource, main.LimitResource)}";
     }
 

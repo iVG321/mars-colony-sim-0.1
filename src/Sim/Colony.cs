@@ -408,6 +408,7 @@ public sealed partial class Colony
                 if (m.NetStoreStart[n + 1] == m.NetStoreStart[n]) { want = 0; held = HeldNoStore; heldNet = n; break; } // nowhere to put it: it does not run
                 double room = double.PositiveInfinity, full = double.PositiveInfinity;
                 if (!double.IsNaN(m.NetFillKg[n])) room = m.NetFillKg[n] - _netLevel[n];
+                if (m.NetFillBand != null && m.NetFillBand[n * m.Bands + ConvBandNow(c)] is var fb && !double.IsNaN(fb)) room = Math.Min(room, fb - _netLevel[n]);
                 if (m.NetFinite[n]) { full = m.NetCap[n] - _netLevel[n]; finiteOut = true; }
                 double r = Math.Min(room, full);
                 if (double.IsPositiveInfinity(r)) continue;
@@ -728,6 +729,13 @@ public sealed partial class Colony
             double h = M.Data.Law("start_hour") + _time / M.SolS * 24.0;
             return h % 24.0;
         }
+    }
+
+    /// <summary>A converter's band now: its part's band, moved by its building's bump (life support stays on top).</summary>
+    int ConvBandNow(int c)
+    {
+        int b = M.ConvBand[c];
+        return b == 0 ? 0 : Math.Clamp(b + Plan.BumpOf(M.BId[M.CBuilding[c]]), 1, M.Bands - 1);
     }
 
     /// <summary>Switched off by the player: asks for nothing, makes nothing. A broken part stops on its own (WearFactor); heaters and radiators have no switch.</summary>

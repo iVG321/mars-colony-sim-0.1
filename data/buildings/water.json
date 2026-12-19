@@ -1,0 +1,49 @@
+{
+  "_about": "The water chain (old game's ice chain, ported without vehicles, 12-19): the ice drill digs shallow icy ground beside the base into its ice bin, the melter melts and filters the ice into clean water, the water recycler (a second one, apart from the base's built-in stage) cleans the crew's dirty water, and the water tank farm adds storage as the crew grows. Family band: food (spine family_band water), so the drill and melter run after life support, homes and food and before industry; the recycler and the frost heaters name life_support. The melter stops short of full tanks (spine water_clean fill_to_frac_by_band) so the recyclers always have room for the crew's water.",
+
+  "ice_drill": {
+    "header": {
+      "name": "Ice drill",
+      "footprint": [3, 3],
+      "clearance": { "all": 3, "homes": 15 },
+      "ports": ["power"],
+      "sits_on": "icy_soil",
+      "build_cost": { "kit_kg": 300, "crates": 3, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
+      "build_note": "Kit 300 kg: the auger head, mast, heated screen and the ice bin (old devices.json ice_drill.mass 300 kg, placeholder). 8 crew-hours (as the regolith digger), placeholder",
+      "menu": "water",
+      "blurb": "Augers shallow icy ground, warms it and screens out the ice into its bin: 7 kg of ice an hour on 2.4 kW, with someone at the controls. Must stand on the pale icy patch.",
+      "unlock": "start",
+      "model": "ice_drill",
+      "source": "The old game's ice drill at a quarter of its rig (old devices.json ice_drill, reality check 2): 100 kg/h of icy soil (old 400 kg/h, from RASSOR 2.0's about 2.7 t a day for a 66 kg robot and M-WIP's 68 kg/h of soil for 1.4 kg/h of water at 2%) at 24 Wh per kg dug (old rover.excavation_energy 10 Wh/kg, a lever over RASSOR's 4 Wh/kg for loose regolith, plus warming the soil from about 200 K to near 0 C to free its ice: regolith 0.8 kJ/(kg K), old constants), so 2.4 kW. At 7% (data/ground.json icy_soil ice_share) that is 7 kg/h of ice; 0.34 kWh per kg of water, and with the melter's 0.15 the old 0.49 kWh/kg in all. Real concepts: Honeybee's RedWater coring drill (melts in the borehole, NASA SBIR 2018), the Rodwell (Antarctic: melt a cavity, pump it; a fit for the rich deep ice, not this soil), NASA M-WIP (excavate and heat icy regolith). The dry soil goes back on the ground as tailings (vented, the mass ledger's outside column). Assumption: the screen sorts the freed ice from the warmed soil without melting it (the old game's split). Keeps 15 m from homes: the dust it throws (the digger keeps 20 m)"
+    },
+    "parts": [
+      { "part": "converter", "name": "Auger and screen", "law": "fixed",
+        "in": { "power_kw": 2.4, "intake_icy_soil_kg_h": 100 }, "out": { "ice_kg_h": 7, "vent_tailings_kg_h": 93 } },
+      { "part": "store", "resource": "ice", "capacity_kg": 500, "note": "The ice bin: about 70 hours of the drill, about 50 of the melter. Full, the drill waits (placeholder; old rover ice_pile_target 200 kg)" },
+      { "part": "work_seat", "serves": "operate", "work": "dig", "seats": 1, "note": "One colonist at the controls, as the regolith digger: it drills only while someone is there. Dig work in the crew's priorities" },
+      { "part": "wear", "life_run_h": 1500, "spares_kg": 40, "repair_h": 3, "note": "Auger flights and screen in abrasive frozen soil: about 100 sols at 15 h a sol. Placeholder (the digger's 1,500 h)" }
+    ]
+  },
+
+  "ice_melter": {
+    "header": {
+      "name": "Ice melter",
+      "footprint": [3, 2],
+      "clearance": { "all": 2 },
+      "ports": ["power", "water"],
+      "build_cost": { "kit_kg": 150, "crates": 2, "crew_hours": 4, "crew": 2, "power_kw": 0.5 },
+      "build_note": "Kit 150 kg: the melt tank, its heater, the pump and the filter train (old devices.json ice_melter.mass 150 kg, placeholder). 4 crew-hours, placeholder",
+      "menu": "water",
+      "blurb": "Melts the drill's ice and filters out the grit and perchlorate: 10 kg of clean water an hour on 1.55 kW, no crew. Stops short of full tanks so the recyclers keep room.",
+      "unlock": "start",
+      "model": "ice_melter",
+      "source": "The old game's ice melter (old devices.json ice_melter.process.energy): each kg of ice warmed from the ground's 200 K to 273.15 K at 2.05 kJ/(kg K) (150 kJ) and melted at 333.55 kJ/kg, 483.5 kJ/kg, with 90% of the power reaching the ice (old efficiency 0.9): 537 kJ/kg, 0.149 kWh/kg, so 1.49 kW at 10 kg/h; plus a 60 W filter pump (old tank farm pump_power 60 W) = 1.55 kW. Changed from the old game: its water goes through a sediment and ion-exchange filter to the clean tank, not to the dirty tank for the recycler (old free pass 10 found melting into the dirty tank spilled the crew's own water; here the recyclers stay on the crew's water). The filter keeps 1% of the mass as wet silt and spent resin, vented (assumption; ground ice carries 0.5-1% perchlorate and dust, Phoenix WCL). Old rate 36 kg/h; a quarter-size unit for one drill, placeholder. All of its power leaves as heat to Mars"
+    },
+    "parts": [
+      { "part": "converter", "name": "Melt tank", "law": "fixed",
+        "in": { "power_kw": 1.55, "ice_kg_h": 10 }, "out": { "water_clean_kg_h": 9.9, "vent_silt_kg_h": 0.1 } },
+      { "part": "store", "resource": "water_clean", "capacity_kg": 100, "note": "The melt tank's clean side, on the colony's water line (placeholder)" },
+      { "part": "wear", "life_run_h": 3000, "spares_kg": 40, "repair_h": 2, "note": "Heater element, pump and filter housings: about 200 sols at 15 h a sol. Placeholder" }
+    ]
+  }
+}

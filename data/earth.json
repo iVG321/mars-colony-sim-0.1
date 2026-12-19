@@ -74,7 +74,9 @@
     "kit:workshop":        { "price": 14 },
     "kit:polymer_plant":   { "price": 10 },
     "kit:brick_press":     { "price": 8 },
-    "kit:metal_shop":      { "price": 10 }
+    "kit:metal_shop":      { "price": 10 },
+    "kit:ice_drill":       { "price": 6, "note": "Water chain (12-19), as the regolith digger's kin" },
+    "kit:ice_melter":      { "price": 4 }
   },
   "catalogue_note": "What Mission Support buys. A kit line is one whole kit of that kind (its header's kit_kg), crated on the pad when its ship lands. Prices are MS (placeholders, Ivo tunes)"
 }

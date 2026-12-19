@@ -391,6 +391,8 @@ public static class Loader
                 DrainVentsOnly = t.Value.TryGetProperty("drain_vents_only", out var dvo) && dvo.ValueKind == JsonValueKind.True,
                 ReserveFloor = t.Value.TryGetProperty("reserve_floor", out var tf) && tf.ValueKind == JsonValueKind.Object
                     ? bands.Select(b => tf.TryGetProperty(b, out var x) && x.ValueKind == JsonValueKind.Number ? x.GetDouble() : 0).ToArray() : null,
+                FillToFracByBand = t.Value.TryGetProperty("fill_to_frac_by_band", out var fb) && fb.ValueKind == JsonValueKind.Object
+                    ? bands.Select(b => fb.TryGetProperty(b, out var x) && x.ValueKind == JsonValueKind.Number ? x.GetDouble() : double.NaN).ToArray() : null,
             };
         }
         var heat = r.GetProperty("heat");
