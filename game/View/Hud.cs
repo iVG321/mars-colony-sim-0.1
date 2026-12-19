@@ -200,10 +200,10 @@ public sealed partial class Hud : CanvasLayer
         }
         // a tab opened over the selection: the tab shows, and its hint says what is still picked
         string? overHint = !tabOver ? null
-            : sel.Building is { } ob ? $"{ob.Name} still selected · click it for its card · Esc clears"
-            : sel.Colonist is { } oc ? $"{oc.Name} still selected · right click gives them orders · click them for their card · Esc clears"
-            : sel.Group is { Count: > 0 } og ? $"{og.Count} colonists still selected · right click gives them orders · Esc clears"
-            : "The lander still selected · Esc clears";
+            : sel.Building is { } ob ? $"{ob.Name} still selected · click it or this line for its card · Esc clears"
+            : sel.Colonist is { } oc ? $"{oc.Name} still selected · right click gives them orders · click them or this line for their card · Esc clears"
+            : sel.Group is { Count: > 0 } og ? $"{og.Count} colonists still selected · right click gives them orders · click this line for their card · Esc clears"
+            : "The lander still selected · click this line for its card · Esc clears";
         if (sel.None || tabOver) _deck.Body.ShowNothing(needs, Tab == "power" ? Deck.Power(s, f, _data) : Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), Tab == "build" ? BuildChips(s, placing) : Array.Empty<BuildChip>(),
             Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
             placing != null && _data.Buildings.TryGetValue(placing, out var pd)

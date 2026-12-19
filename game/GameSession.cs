@@ -331,6 +331,7 @@ public partial class GameSession : Node3D
                 }
                 break;
             case "more": if (!sel.None) _moreOpen = !_moreOpen; break;
+            case "card": _tabOverOn = false; _hudDirty = true; break;   // the gold hint under a tab: back to the picked thing's card
             case "home": if (sel.Colonist is { } c) Select(c.HomeId); break;
             case "follow":
                 if (sel.Colonist is { } fc)
@@ -1038,6 +1039,7 @@ public partial class GameSession : Node3D
     {
         _selected = id;
         _group = null;
+        _tabOverOn = false;   // a click on a thing opens its card, even when it was the one still picked under a tab
         _hudDirty = true;
     }
 

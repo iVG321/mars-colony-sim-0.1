@@ -48,6 +48,8 @@ public sealed partial class DeckBody : Control
             AddChild(b);
         }
         _tabHint.HorizontalAlignment = HorizontalAlignment.Right;
+        // gold (a tab over a selection): a click on the line brings the picked thing's card back
+        _tabHint.GuiInput += e => { if (_hintGold && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { KeyPressed?.Invoke("card"); _tabHint.AcceptEvent(); } };
         AddChild(_tabHint);
         AddChild(_needs);
         _needs.NeedPressed += id => NeedPressed?.Invoke(id);
@@ -151,7 +153,9 @@ public sealed partial class DeckBody : Control
         Want(0);
         TabLabels(needs.Count, true);
         // the selection-gold hint when a tab sits over a selection, so it reads as "still picked", not as the tab's help
-        if ((overHint != null) != _hintGold) { _hintGold = overHint != null; _tabHint.AddThemeColorOverride("font_color", _hintGold ? new Color(1f, 0.82f, 0.28f) : MetalPaint.InkFaint); }
+        if ((overHint != null) != _hintGold) { _hintGold = overHint != null; _tabHint.AddThemeColorOverride("font_color", _hintGold ? new Color(1f, 0.82f, 0.28f) : MetalPaint.InkFaint);
+            _tabHint.MouseFilter = _hintGold ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
+            _tabHint.MouseDefaultCursorShape = _hintGold ? CursorShape.PointingHand : CursorShape.Arrow; }
         _tabHint.Text = _tab switch
         {
             "build" when buildHint != null => buildHint,
