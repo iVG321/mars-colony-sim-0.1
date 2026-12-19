@@ -288,6 +288,7 @@ public sealed partial class Colony
         }
         PrioritiesFromPlan();
         if (layout != null) Relayout(layout);
+        SeatsFromPlan();
         _bunksFreeAtInputs = Math.Max(0, (int)Math.Round(m.SiteBeds[0]) - _siteAlive[0]);
     }
 

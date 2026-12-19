@@ -134,6 +134,7 @@ public sealed partial class Colony
                 OperateSeats = m.BOperate[b] >= 0 ? m.OSeats[m.BOperate[b]] : 0,
                 Operating = m.BOperate[b] >= 0 ? _oAt[m.BOperate[b]] : 0,
                 OperateComing = m.BOperate[b] >= 0 ? _oCrew[m.BOperate[b]] - _oAt[m.BOperate[b]] : 0,
+                OperateWork = m.BOperate[b] >= 0 ? WorkKind.Names[m.OWork[m.BOperate[b]]] : "operate",
                 Wear = (IReadOnlyList<WearSnap>?)wearBy[b] ?? Array.Empty<WearSnap>(),
                 Heat = volOf[b], Radiator = radOf[b], Dust = dustOf[b], Cleaning = cleanJob[b], Labels = m.Labels,
             });
@@ -155,6 +156,7 @@ public sealed partial class Colony
                 Priorities = _cPrio.Length >= (i + 1) * W ? new ArraySegment<byte>(_cPrio, i * W, W) : Array.Empty<byte>(),
                 OrderAt = OrderPoint(i), ToSpot = _cSpot[i] && _cJob[i] == JobGo,
                 OrderForId = _cOrderFor[i] >= 0 ? m.BId[_cOrderFor[i]] : null,
+                SeatId = SeatOf(i) is var st and >= 0 ? m.BId[st] : null,
                 LastOrder = _cEndWhy[i] == 0 ? null : new OrderEndSnap((OrderEndWhy)_cEndWhy[i], _cEndFor[i] >= 0 ? m.BId[_cEndFor[i]] : null, _cEndName[i], _cEndT[i] / m.SolS, (CrewJob)_cEndJob[i]),
             });
         }

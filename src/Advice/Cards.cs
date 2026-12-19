@@ -182,7 +182,7 @@ public static class Cards
     static string Next(ColonySnapshot s, CrewMemberSnap c, Dictionary<string, BuildingSnap> byId)
     {
         var parts = new List<string>();
-        if (c.ByYou || c.Job != CrewJob.None) parts.Add(c.ByYou ? "back to their own day" : "this job until it is done");
+        if (c.ByYou || c.Job != CrewJob.None) parts.Add(c.ByYou ? "back to their own day" : c.SeatId != null && c.JobFor == c.SeatId ? "their seat, after each meal and night" : "this job until it is done");
         string? site = byId.TryGetValue(c.HomeId, out var home) ? home.Site : null;
         bool Can(int w) => c.Priorities.Count <= w || c.Priorities[w] != 0;
         var work = s.Buildings.Where(b => b.Site == site && b.Work is { Down: false } w && b.Id != c.JobFor && ((Can(0) && w.Crew < w.Seats) || (Can(1) && w.KitKg < w.KitNeedKg)))

@@ -40,6 +40,8 @@ public sealed record BuildingSnap(
     public int OperateSeats { get; init; }
     public int Operating { get; init; }
     public int OperateComing { get; init; }
+    /// <summary>The kind of work its seat counts as in the crew's priorities ("operate", or "dig" for a digger).</summary>
+    public string OperateWork { get; init; } = "operate";
     /// <summary>Its wear parts, one per worn machine part (a building with no wear part: empty).</summary>
     public IReadOnlyList<WearSnap> Wear { get; init; } = Array.Empty<WearSnap>();
     /// <summary>A pressurised room: its air volume's heat. Null for anything else.</summary>
@@ -153,7 +155,9 @@ public sealed record CrewMemberSnap(
     /// <summary>The player's last order that ended, and why; null if none yet.</summary>
     public OrderEndSnap? LastOrder { get; init; }
     /// <summary>Anything of the player's still on them: a job they were given, one waiting for them, or a standing order paused for a meal or bed.</summary>
-    public bool HasOrder => ByYou || OrderWaiting || OrderForId != null;
+    public bool HasOrder => ByYou || OrderWaiting || OrderForId != null || SeatId != null;
+    /// <summary>The plant whose seat the player gave them (they work it every day, breaking for meals and bed); null if none.</summary>
+    public string? SeatId { get; init; }
     public (double X, double Y) At(double timeS)
     {
         double span = T1 - T0;

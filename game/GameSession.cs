@@ -875,7 +875,8 @@ public partial class GameSession : Node3D
             _orderEndSeen[c.Index] = e.Sol;
             if (first) continue;   // a loaded game: old endings are not news
             bool picked = SelectedCrew(s).Contains(c.Index);
-            if (e.Why is not (OrderEndWhy.Done or OrderEndWhy.Stopped) || picked) Said?.Invoke(Deck.OrderEnded(c, e));
+            if (e.Why == OrderEndWhy.Stopped) continue;   // the player stopped it: no news
+            if (e.Why != OrderEndWhy.Done || picked) Said?.Invoke(Deck.OrderEnded(c, e));
         }
     }
     bool _orderEndPrimed;
@@ -920,6 +921,7 @@ public partial class GameSession : Node3D
         float r = hit != null ? (float)Math.Max(hit.HalfX, hit.HalfY) + 0.6f : 1.1f;
         double px = hit?.X ?? ground.X, py = hit?.Y ?? ground.Y;
         if (!intent.Ok) { Said?.Invoke(intent.Words); _marks.Ping(px, py, r, ok: false); return; }
+        if (intent.Take > 0) { crew = crew.Take(intent.Take).ToList(); who = who.Take(intent.Take).ToList(); }
         for (int k = 0; k < crew.Count; k++)
         {
             int i = crew[k];
@@ -931,6 +933,11 @@ public partial class GameSession : Node3D
                     _live.Order(new GoOrder(i, ground.X + Math.Cos(ang) * rad, ground.Y + Math.Sin(ang) * rad));
                     break;
                 case OrderVerb.Rest: _live.Order(new RestOrder(i)); break;
+                case OrderVerb.Work:
+                    // a seat of their own at the plant: a running order of theirs is put down first
+                    if (s.Colonists[i].ByYou || s.Colonists[i].OrderWaiting || s.Colonists[i].OrderForId != null) _live.Order(new StopOrder(i));
+                    _live.Order(new SeatOrder(i, hit!.Id));
+                    break;
                 default: _live.Order(new CrewOrder(i, hit!.Id)); break;
             }
         }

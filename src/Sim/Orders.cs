@@ -35,6 +35,9 @@ public sealed partial class Colony
     [NotSaved] bool[] _cPrioPlain = Array.Empty<bool>(); // every level normal: one pass, as before priorities
     [NotSaved] int _prioVersion = -1;
     [NotSaved] double _restS, _stintS;
+    [NotSaved] int[] _cSeat = Array.Empty<int>(); // per colonist: the plant the player gave them a seat at (from the Plan), -1 none
+    [NotSaved] int _seatVersion = -1;
+    [NotSaved] Model? _seatModel;
 
     void InitOrders(CrewDef crew)
     {
@@ -113,6 +116,46 @@ public sealed partial class Colony
         }
     }
 
+    /// <summary>The seats the player assigned, as building indexes for this model; a colonist given a new seat looks again now.</summary>
+    void SeatsFromPlan()
+    {
+        var m = M;
+        int n = _alive.Length;
+        if (Plan.Version == _seatVersion && ReferenceEquals(_seatModel, m) && _cSeat.Length == n) return;
+        var old = _cSeat.Length == n && ReferenceEquals(_seatModel, m) ? _cSeat : null;
+        _seatVersion = Plan.Version; _seatModel = m;
+        var seat = new int[n];
+        Array.Fill(seat, -1);
+        foreach (var (c, id) in Plan.Seats)
+        {
+            if (c < 0 || c >= n) continue;
+            int b = Array.IndexOf(m.BId, id);
+            if (b >= 0 && m.BOperate[b] >= 0) seat[c] = b;
+        }
+        _cSeat = seat;
+        if (old != null) for (int i = 0; i < n; i++) if (seat[i] >= 0 && seat[i] != old[i]) Repick(i);
+    }
+
+    /// <summary>Colonist i's assigned seat (a building index), -1 if none; rebuilt if the layout changed since.</summary>
+    int SeatOf(int i)
+    {
+        if (!ReferenceEquals(_seatModel, M) || _cSeat.Length != _alive.Length) SeatsFromPlan();
+        return _cSeat[i];
+    }
+
+    /// <summary>Colonist i puts down work they picked themselves and looks again at once (a meal, bed, a load in hand and the player's
+    /// own orders are kept). The tick's crew counts are rebuilt after the orders are taken.</summary>
+    void Repick(int i)
+    {
+        if (!_alive[i]) return;
+        if (_cByYou[i] < 0 && _cCarry[i] <= 0 && _cJob[i] is JobBuild or JobHaul or JobOperate or JobTend or JobRepair or JobSpares)
+        {
+            if (_cTask[i] >= 0) DropTask(i); else { _cJob[i] = JobNone; _cFor[i] = -1; _cMat[i] = -1; }
+            _cStay[i] = _time;
+        }
+        if (_cJob[i] is not (JobEat or JobRest) && _cPhase[i] == AtPlace) _cNext[i] = Math.Min(_cNext[i], _time);
+    }
+
     /// <summary>Which kinds of work colonist i takes at this level (a bit per Work index).</summary>
     int WorkMask(int i, int level)
     {
@@ -150,6 +193,13 @@ public sealed partial class Colony
         {
             // at a meal or in bed with an order standing: the order goes, the meal or the night stays
             if (_cOrderFor[i] >= 0) EndOrder(i, _cOrderFor[i], OrderEndWhy.Stopped, _cEndJobNow(i));
+            // at the seat the player gave them (the plan took the seat away with the stop): up from it
+            else if (_cJob[i] == JobOperate && _cFor[i] >= 0)
+            {
+                EndOrder(i, _cFor[i], OrderEndWhy.Stopped, JobOperate);
+                _oCrew[m.BOperate[_cFor[i]]]--;
+                _cJob[i] = JobNone; _cFor[i] = -1; _cGoal[i] = home; _cStay[i] = t;
+            }
             return;
         }
         if (kind == OrderStop && _cByYou[i] >= 0) EndOrder(i, _cOrderFor[i] >= 0 ? _cOrderFor[i] : _cByYou[i], OrderEndWhy.Stopped, _cJob[i]);

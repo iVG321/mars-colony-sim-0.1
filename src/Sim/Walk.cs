@@ -190,7 +190,10 @@ public sealed partial class Colony
             {
                 // an operator looks again too: a repair or a site may come first, or their plant has run out of work
                 int ownO = _cJob[i] == JobOperate && _cFor[i] >= 0 ? m.BOperate[_cFor[i]] : -1;
-                var (job, f) = PickJobByPriority(i, ownO);
+                int seat = SeatOf(i);
+                // the seat the player gave them comes first, whatever the plant waits on and however full it is (the others make room)
+                var (job, f) = seat >= 0 && !_bOff[seat] && m.BSite[seat] == _home[i] ? (JobOperate, seat) : PickJobByPriority(i, ownO);
+                if (job == JobOperate && f == seat && f != _cFor[i]) _oCrew[m.BOperate[f]]++;
                 if (job != JobNone)
                 {
                     if (ownO >= 0 && !(job == JobOperate && f == _cFor[i])) _oCrew[ownO]--;

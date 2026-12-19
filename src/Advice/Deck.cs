@@ -520,12 +520,32 @@ public static partial class Deck
             string pause = c.Job == CrewJob.Eat ? "after their meal" : c.Doing == CrewDoing.Sleeping || c.Job == CrewJob.None && c.Doing == CrewDoing.Indoors ? "in the morning" : "next";
             rows.Add(new DeckRow($"Work on {name}", $"back to it {pause}", Tone.Notice, "Your order stands: they eat and sleep, then go back to it until it is done. X or Stop order puts it down"));
         }
+        if (c.SeatId != null)
+        {
+            var seat = s.Buildings.FirstOrDefault(b => b.Id == c.SeatId);
+            string name = seat?.Name ?? c.SeatId;
+            rows.Add(new DeckRow($"Seat at {name}", SeatState(c, seat), Tone.Notice,
+                $"Given by you: they work {name}'s seat every day, whatever else there is to do; they break for meals, bed and air. X or Stop order takes it away"));
+        }
         if (!c.HasOrder && c.LastOrder is { } last && s.Sol - last.Sol < 1)
         {
             var (words, tone) = EndWords(last);
             rows.Add(new DeckRow(Cap(OrderName(last)), ShortEnd(last), tone, Cap(words) + ". Ended at " + Cards.Clock(((s.LocalHour - (s.Sol - last.Sol) * 24) % 24 + 24) % 24)));
         }
         return rows;
+    }
+
+    /// <summary>Where a colonist with a seat of their own is against it: at it, or why not.</summary>
+    static string SeatState(CrewMemberSnap c, BuildingSnap? seat)
+    {
+        if (seat == null) return "the plant is gone";
+        if (seat.Off) return "plant switched off";
+        if (c.Job == CrewJob.Operate && c.JobFor == seat.Id) return c.AtId == seat.Id && c.Doing != CrewDoing.Walking ? "at it" : "on the way";
+        if (c.Job == CrewJob.Eat) return "at a meal";
+        if (c.Doing == CrewDoing.Sleeping) return "asleep";
+        if (c.ByYou || c.OrderForId != null) return "your order first";
+        if (c.Job == CrewJob.Haul && c.CarryKg > 0) return "putting a load down";
+        return "back at their next look";
     }
 
     static string OrderName(OrderEndSnap e)
@@ -587,8 +607,21 @@ public static partial class Deck
             string what = Status(c, s.TimeS) + (c.ByYou ? " · your order" : "") + (c.CarryKg > 0 ? string.Format(Inv, " · {0:0} kg", c.CarryKg) : "");
             (at ? here : coming).Add(new DeckRow(c.Name, what, c.ByYou ? Tone.Notice : Tone.Calm, Cards.Colonist(s, c).Why));
         }
-        if (here.Count == 0 && coming.Count == 0) return null;
         var rows = new List<DeckRow>();
+        if (b.OperateSeats > 0)
+        {
+            var given = s.Colonists.Where(c => c.Alive && c.SeatId == b.Id).ToList();
+            string work = b.OperateWork == "dig" ? "Dig" : "Operate";
+            string seatsWord = string.Format(Inv, "{0} of {1}", b.Operating, b.OperateSeats);
+            string tip = given.Count == 0
+                ? $"Nobody has a seat here: crew take it when it has work and their {work} level is the highest they have free. Pick a colonist and right click it to give them a seat of their own"
+                : "Seats you gave: they keep them, breaking for meals, bed and air";
+            rows.Add(new DeckRow("Seats manned", seatsWord, b.Operating < b.OperateSeats ? Tone.Notice : Tone.Good, tip));
+            foreach (var c in given) rows.Add(new DeckRow(c.Name, "seat · " + SeatState(c, b), Tone.Notice, "Given by you"));
+            if (b.Operating == 0 && given.Count == 0 && here.Count == 0 && coming.Count == 0)
+                rows.Add(new DeckRow("Empty", b.Off ? "switched off" : $"nobody given it ({work})", Tone.Calm, tip));
+        }
+        if (here.Count == 0 && coming.Count == 0 && rows.Count == 0) return null;
         if (here.Count > 0) { rows.Add(new DeckRow($"Here ({here.Count})", "", Tone.Calm)); rows.AddRange(here.Take(4)); }
         if (coming.Count > 0) { rows.Add(new DeckRow($"On the way ({coming.Count})", "", Tone.Calm)); rows.AddRange(coming.Take(4)); }
         return new DeckColumn("WHO", rows);

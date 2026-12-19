@@ -7,7 +7,11 @@ namespace MarsColony.Advice;
 public enum OrderVerb : byte { None, GoSpot, Go, Build, Haul, TakeDown, Work, Fix, Rest, Refused }
 
 /// <summary>An order's preview: its verb, the words ("Work at Regolith smelter", "Can't: no kit here or on the pad") and whether it can go.</summary>
-public sealed record OrderIntent(OrderVerb Verb, string Words, bool Ok);
+public sealed record OrderIntent(OrderVerb Verb, string Words, bool Ok)
+{
+    /// <summary>How many of the picked colonists the order is for (the first ones), 0 for all: a plant with fewer free seats than them.</summary>
+    public int Take { get; init; }
+}
 
 public static partial class Deck
 {
@@ -57,10 +61,12 @@ public static partial class Deck
         if (b.OperateSeats > 0)
         {
             if (b.Off) return Refuse($"Can't work at {b.Name}: it is switched off");
-            int taken = s.Colonists.Count(c => c.Alive && c.Job == CrewJob.Operate && c.JobFor == b.Id && !alive.Contains(c));
+            // a seat given to a colonist is theirs (the sim's seat rule): the others at the plant make room, so only the given seats count
+            if (alive.All(c => c.SeatId == b.Id)) return Refuse(alive.Count == 1 ? $"{alive[0].Name} has a seat at {b.Name} already" : $"They have seats at {b.Name} already");
+            int taken = s.Colonists.Count(c => c.Alive && c.SeatId == b.Id && !alive.Contains(c));
             int free = b.OperateSeats - taken;
-            if (free <= 0) return Refuse(string.Format(Inv, "Can't: {0} is full ({1} of {1} seats taken)", b.Name, b.OperateSeats));
-            if (alive.Count > free) return new OrderIntent(OrderVerb.Work, string.Format(Inv, "Work at {0} ({1} seat{2} free: the first {1})", b.Name, free, free == 1 ? "" : "s"), true);
+            if (free <= 0) return Refuse(string.Format(Inv, "Can't: {0} is full ({1} of {1} seat{2} given to others)", b.Name, b.OperateSeats, b.OperateSeats == 1 ? "" : "s"));
+            if (alive.Count > free) return new OrderIntent(OrderVerb.Work, string.Format(Inv, "Work at {0} ({1} seat{2} free: the first {1})", b.Name, free, free == 1 ? "" : "s"), true) { Take = free };
             return new OrderIntent(OrderVerb.Work, $"Work at {b.Name}" + who, true);
         }
         if (b.Wear.Any(x => x.Worn || x.Broken)) return new OrderIntent(OrderVerb.Fix, $"Fix {b.Name}" + who, true);
