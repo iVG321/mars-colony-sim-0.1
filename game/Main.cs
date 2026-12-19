@@ -32,6 +32,7 @@ public partial class Main : Node3D
     int _shotFrames = 90, _frames;
     readonly Queue<string> _press = new();
     int _pressAt = 30;
+    Vector2 _held;
     double _worstFrameMs;
 
     public override void _Ready()
@@ -231,6 +232,31 @@ public partial class Main : Node3D
             Input.ParseInputEvent(new InputEventMouseMotion { Position = (a + b) / 2, GlobalPosition = (a + b) / 2, ButtonMask = MouseButtonMask.Left });
             Input.ParseInputEvent(new InputEventMouseMotion { Position = b, GlobalPosition = b, ButtonMask = MouseButtonMask.Left });
             Input.ParseInputEvent(new InputEventMouseButton { Position = b, GlobalPosition = b, ButtonIndex = MouseButton.Left, Pressed = false });
+            GD.Print($"press: {step}");
+            return;
+        }
+        if (step.StartsWith("boxhold:", StringComparison.Ordinal))   // boxhold:TARGET|TARGET a left drag held open (release: let go), for shots mid-drag
+        {
+            var ends = step[8..].Split('|');
+            if (_session?.ScreenOf(ends[0]) is not { } a || _session.ScreenOf(ends[1]) is not { } b) { GD.Print($"press: {step} NOT ON SCREEN"); return; }
+            _held = b;
+            Input.ParseInputEvent(new InputEventMouseButton { Position = a, GlobalPosition = a, ButtonIndex = MouseButton.Left, ButtonMask = MouseButtonMask.Left, Pressed = true });
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = (a + b) / 2, GlobalPosition = (a + b) / 2, ButtonMask = MouseButtonMask.Left });
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = b, GlobalPosition = b, ButtonMask = MouseButtonMask.Left });
+            GD.Print($"press: {step}");
+            return;
+        }
+        if (step == "release")
+        {
+            Input.ParseInputEvent(new InputEventMouseButton { Position = _held, GlobalPosition = _held, ButtonIndex = MouseButton.Left, Pressed = false });
+            GD.Print("press: release");
+            return;
+        }
+        if (step.StartsWith("keydown:", StringComparison.Ordinal) || step.StartsWith("keyup:", StringComparison.Ordinal))   // keydown:Shift ... keyup:Shift a key held
+        {
+            bool down = step[3] == 'd';
+            var key = OS.FindKeycodeFromString(step[(down ? 8 : 6)..]);
+            Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down });
             GD.Print($"press: {step}");
             return;
         }

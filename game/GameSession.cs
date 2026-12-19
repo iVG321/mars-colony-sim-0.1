@@ -57,6 +57,13 @@ public partial class GameSession : Node3D
     Hud _hud = null!;
     Node3D _marker = null!;
     SelectionMarks _marks = null!;
+    readonly CrewGrid _grid = new();
+    double _gridAt = double.NegativeInfinity, _hoverAt = double.NegativeInfinity, _litAt = double.NegativeInfinity;
+    readonly List<int> _near = new(), _boxLit = new();
+    Vector2 _boxEnd;
+    int _hoverCrew = -1;            // the colonist under the mouse, or -1
+    string? _hoverBuilding;         // else the building under the mouse
+    const double GridEveryS = 0.1, HoverEveryS = 0.05, LitEveryS = 0.04;
     Label3D _nameTag = null!;
     ColonySnapshot? _shown;
     Rect2 _rect;
@@ -189,7 +196,7 @@ public partial class GameSession : Node3D
         AddChild(boxLayer);
         _box = new BoxMarquee();
         boxLayer.AddChild(_box);
-        _nameTag = new Label3D { Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 40, PixelSize = 0.008f, OutlineSize = 10, NoDepthTest = true, Visible = false, Modulate = new Color(1, 0.95f, 0.7f) };
+        _nameTag = SelectionMarks.Tag(new Color(1, 0.92f, 0.6f));
         AddChild(_nameTag);
 
         _hud = new Hud();
@@ -447,6 +454,10 @@ public partial class GameSession : Node3D
         if (!_roofsPinned && (_rig.Distance < RoofsOffBelowM) != _buildings.Cutaway) _buildings.SetCutaway(_rig.Distance < RoofsOffBelowM);
         double now = _live.TimeNowS;
         _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY);
+        double wallNow = Time.GetTicksMsec() / 1000.0;
+        if (wallNow - _gridAt >= GridEveryS) { _gridAt = wallNow; _grid.Rebuild(_crew.Drawn, _crew.DrawnAlive, s.Colonists.Count); }
+        if (_boxing && wallNow - _litAt >= LitEveryS) { _litAt = wallNow; CrewInBox(_pressAt, _boxEnd, _boxLit); }
+        _marks.Lit(s.Colonists, _boxing ? _boxLit : NoCrew, now, _buildings.IndoorFloorY);
         _crates.Draw(s, now, _buildings.IndoorFloorY);
         _ships.Draw(s);
         PlaceGhost(s);
@@ -685,7 +696,7 @@ public partial class GameSession : Node3D
         {
             // a left drag over the world: a box round colonists
             if (!_boxing && mm.Position.DistanceTo(_pressAt) >= 6 && _pressAt.Y > _hud.StripBottomY && _pressAt.Y < _hud.DeckTopY) _boxing = true;
-            if (_boxing) _box.Show(_pressAt, mm.Position);
+            if (_boxing) { _boxEnd = mm.Position; _box.Show(_pressAt, mm.Position); }
         }
         if (e is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left)
         {
@@ -718,27 +729,78 @@ public partial class GameSession : Node3D
         return new List<int>();
     }
 
-    /// <summary>The colonists drawn inside a screen box: one is a plain pick, more a group, none clears.</summary>
+    /// <summary>The colonists drawn inside a screen box: one is a plain pick, more a group, none clears. With Shift held, the box adds to
+    /// the colonists already picked (and never clears them).</summary>
     void BoxSelect(Vector2 a, Vector2 b)
     {
-        var rect = new Rect2(a, Vector2.Zero).Expand(b);
-        var cam = _rig.Camera;
         var s = _live.Latest;
-        double now = _live.TimeNowS;
         var inside = new List<int>();
-        for (int i = 0; i < s.Colonists.Count; i++)
-        {
-            var c = s.Colonists[i];
-            if (!c.Alive) continue;
-            var p = CrewLayer.Place(c, now, _buildings.IndoorFloorY).Origin + new Vector3(0, 0.9f, 0);
-            if (cam.IsPositionBehind(p)) continue;
-            if (rect.HasPoint(cam.UnprojectPosition(p))) inside.Add(i);
-        }
+        CrewInBox(a, b, inside);
         _moreOpen = false;
+        if (Input.IsKeyPressed(Key.Shift))
+        {
+            var had = SelectedCrew(s);
+            foreach (int i in inside) if (!had.Contains(i)) had.Add(i);
+            inside = had;
+        }
         if (inside.Count == 1) { _group = null; Select($"crew:{inside[0]}"); return; }
         _selected = null;
         _group = inside.Count > 1 ? inside : null;
         _hudDirty = true;
+    }
+
+    /// <summary>The living colonists whose body is inside a screen box, found through the ground grid: the box's corners on the ground give
+    /// the cells to look in, then each one there is checked on screen.</summary>
+    void CrewInBox(Vector2 a, Vector2 b, List<int> into)
+    {
+        into.Clear();
+        var rect = new Rect2(a, Vector2.Zero).Expand(b);
+        var cam = _rig.Camera;
+        float x0 = float.MaxValue, z0 = float.MaxValue, x1 = float.MinValue, z1 = float.MinValue;
+        bool all = false;
+        foreach (var corner in new[] { rect.Position, new Vector2(rect.End.X, rect.Position.Y), rect.End, new Vector2(rect.Position.X, rect.End.Y) })
+        {
+            var from = cam.ProjectRayOrigin(corner);
+            var dir = cam.ProjectRayNormal(corner);
+            if (dir.Y > -1e-3f) { all = true; break; }   // over the horizon: look at everyone
+            var g = from + dir * (-from.Y / dir.Y);
+            x0 = Mathf.Min(x0, g.X); x1 = Mathf.Max(x1, g.X); z0 = Mathf.Min(z0, g.Z); z1 = Mathf.Max(z1, g.Z);
+        }
+        if (all) { _near.Clear(); for (int i = 0; i < _grid.Count; i++) _near.Add(i); }
+        else _grid.Query(x0, z0, x1, z1, 3f, _near);
+        foreach (int i in _near)
+        {
+            if (i >= _grid.Count || !_grid.Alive(i)) continue;
+            var p = _grid.Position(i) + new Vector3(0, 0.9f, 0);
+            if (cam.IsPositionBehind(p)) continue;
+            if (rect.HasPoint(cam.UnprojectPosition(p))) into.Add(i);
+        }
+        into.Sort();
+    }
+
+    /// <summary>The colonist drawn nearest the mouse, within a body's width or PickPx (whichever is more), from the grid cells round the
+    /// ground point under it; -1 if none. Hidden under a roof: not pickable.</summary>
+    int CrewAt(Vector2 screen)
+    {
+        var cam = _rig.Camera;
+        var from = cam.ProjectRayOrigin(screen);
+        var dir = cam.ProjectRayNormal(screen);
+        if (dir.Y > -1e-3f) return -1;
+        var g = from + dir * (-from.Y / dir.Y);
+        _grid.Query(g.X, g.Z, g.X, g.Z, 4f, _near);
+        int best = -1; float bestD = float.MaxValue;
+        foreach (int i in _near)
+        {
+            if (i >= _grid.Count || !_grid.Alive(i)) continue;
+            if (!_crew.DrawnOutside[i] && !_buildings.Cutaway) continue;
+            var p = _grid.Position(i) + new Vector3(0, 0.9f, 0);
+            if (cam.IsPositionBehind(p)) continue;
+            var at = cam.UnprojectPosition(p);
+            float d = at.DistanceTo(screen);
+            float body = cam.UnprojectPosition(p + cam.GlobalBasis.X * 0.6f).DistanceTo(at);
+            if (d < Mathf.Max(PickPx, body) && d < bestD) { bestD = d; best = i; }
+        }
+        return best;
     }
 
     /// <summary>"Do this now": every picked colonist gets the job at the building, site or pad under the mouse (Plan's CrewOrder).</summary>
@@ -780,19 +842,18 @@ public partial class GameSession : Node3D
         var from = cam.ProjectRayOrigin(screen);
         var dir = cam.ProjectRayNormal(screen);
         var s = _live.Latest;
-        double now = _live.TimeNowS;
-        // colonists first: the nearest one on screen to the click, within a body's width or PickPx, whichever is more (a far figure is
-        // a few pixels wide: a click near it still takes it). Hidden under a roof: not pickable.
-        int best = -1; float bestD = float.MaxValue;
-        for (int i = 0; i < s.Colonists.Count; i++)
+        // colonists first: the nearest one on screen to the click (CrewAt: through the ground grid)
+        int best = CrewAt(screen);
+        if (best >= 0 && Input.IsKeyPressed(Key.Shift))
         {
-            var c = s.Colonists[i];
-            if (!c.Outside && !_buildings.Cutaway) continue;
-            var p = CrewLayer.Place(c, now, _buildings.IndoorFloorY).Origin + new Vector3(0, 0.9f, 0);
-            if (cam.IsPositionBehind(p)) continue;
-            float d = cam.UnprojectPosition(p).DistanceTo(screen);
-            float body = cam.UnprojectPosition(p + cam.GlobalBasis.X * 0.6f).DistanceTo(cam.UnprojectPosition(p));
-            if (d < Mathf.Max(PickPx, body) && d < bestD) { bestD = d; best = i; }
+            // Shift: this colonist in or out of the picked ones (the old game's shift click)
+            var had = SelectedCrew(s);
+            if (!had.Remove(best)) had.Add(best);
+            had.Sort();
+            _moreOpen = false;
+            if (had.Count == 1) Select($"crew:{had[0]}");
+            else { _selected = null; _group = had.Count > 1 ? had : null; _hudDirty = true; }
+            return;
         }
         if (best >= 0) { _group = null; Select($"crew:{best}"); return; }
         if (Mathf.Abs(dir.Y) > 1e-4f && -from.Y / dir.Y > 0)

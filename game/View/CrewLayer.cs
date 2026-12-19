@@ -13,6 +13,11 @@ public sealed partial class CrewLayer : Node3D
     float[][] _bufs = Array.Empty<float[]>();
     int _count;
 
+    /// <summary>Where each colonist was drawn this frame (their feet), and whether they are alive: for hover, picks and the box.</summary>
+    public Vector3[] Drawn { get; private set; } = Array.Empty<Vector3>();
+    public bool[] DrawnAlive { get; private set; } = Array.Empty<bool>();
+    public bool[] DrawnOutside { get; private set; } = Array.Empty<bool>();
+
     public override void _Ready()
     {
         var mat = BuildingLayer.VertexMaterial();
@@ -65,12 +70,14 @@ public sealed partial class CrewLayer : Node3D
             _count = n;
             _bufs = new float[_parts.Count][];
             for (int p = 0; p < _parts.Count; p++) { _parts[p].Mesh.InstanceCount = n; _bufs[p] = new float[n * 12]; }
+            Drawn = new Vector3[n]; DrawnAlive = new bool[n]; DrawnOutside = new bool[n];
         }
         var hidden = new Transform3D(Basis.FromScale(Vector3.Zero), new Vector3(0, -100, 0));
         for (int i = 0; i < n; i++)
         {
             var c = crew[i];
             var xf = Place(c, t, indoorY);
+            Drawn[i] = xf.Origin; DrawnAlive[i] = c.Alive; DrawnOutside[i] = c.Outside;
             for (int p = 0; p < _parts.Count; p++)
             {
                 var use = _parts[p].Suit == c.Outside ? xf : hidden;
