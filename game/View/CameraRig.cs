@@ -42,6 +42,13 @@ public sealed partial class CameraRig : Node3D
         Place();
     }
 
+    /// <summary>The distance the free lens would need for the same ground width on screen: roofs, haze and labels go by this, so the
+    /// narrow preset lens (which stands further back) takes the roofs off at the same zoom as the free one.</summary>
+    public float ViewDistance => Camera == null ? Distance : Distance * Mathf.Tan(Mathf.DegToRad(Camera.Fov) / 2) / Mathf.Tan(Mathf.DegToRad(FreeFovDeg) / 2);
+
+    /// <summary>Jump to a distance (no easing back to an old wheel target).</summary>
+    public void ZoomTo(float distance) { Distance = _wantDistance = Mathf.Clamp(distance, MinDistance, MaxDistance); Place(); }
+
     /// <summary>Tab: the next of the old game's views, on the same spot with the same ground width on screen.</summary>
     public void NextPreset() => UsePreset((Preset + 1) % Presets.Length);
 
