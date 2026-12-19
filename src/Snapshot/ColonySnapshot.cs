@@ -280,6 +280,8 @@ public sealed class EarthSnap
     public IReadOnlyList<DepotSnap> Depot { get; init; } = Array.Empty<DepotSnap>();
     public IReadOnlyList<DropSnap> Drops { get; init; } = Array.Empty<DropSnap>();
     public string DepotNote { get; init; } = "";
+    /// <summary>Built bunks nobody sleeps in yet (the first site): what a landing crew needs.</summary>
+    public int BunksFree { get; init; }
     public double DropSols { get; init; }
     public double DescentSols { get; init; }
 }

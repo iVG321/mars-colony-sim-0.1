@@ -518,7 +518,7 @@ public sealed partial class Colony
             NextWindow = _window, LaunchSol = LaunchS(_window) / m.SolS, LaunchHeld = LaunchHeldByParked, Note = _earthNote,
             ManifestSeats = ManifestSeats, SeatFor = _seatFor, SeatOk = _seatOk, SeatWhy = _seatWhy,
             ManifestKg = manKg, FleetCargoKg = fleetKg, FleetSeats = fleetSeats,
-            Depot = depot.Lines, Drops = depot.Drops, DepotNote = _dpNote, DropSols = e.DepotDropS / m.SolS, DescentSols = e.DepotDescentS / m.SolS,
+            Depot = depot.Lines, Drops = depot.Drops, DepotNote = _dpNote, BunksFree = Math.Max(0, (int)Math.Round(m.SiteBeds[0]) - _siteAlive[0]), DropSols = e.DepotDropS / m.SolS, DescentSols = e.DepotDescentS / m.SolS,
         };
     }
 }

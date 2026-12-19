@@ -59,7 +59,8 @@ public sealed partial class Hud : CanvasLayer
         root.AddChild(_deck);
         _deck.KeyPressed += id => KeyPressed?.Invoke(id);
         _deck.TabPressed += t => KeyPressed?.Invoke("tab:" + t);
-        _deck.NeedPressed += id => NeedPicked?.Invoke(id);
+        // a need row: a hint's button presses its verb; any other row goes to its building
+        _deck.NeedPressed += id => { if (id.StartsWith("press:", StringComparison.Ordinal)) KeyPressed?.Invoke(id[6..]); else NeedPicked?.Invoke(id); };
         _deck.MapPressed += xy => MapPicked?.Invoke(xy);
 
         // "More": the full why card, every part and flow, over the world above the console's right side
@@ -149,8 +150,8 @@ public sealed partial class Hud : CanvasLayer
             if (n.Tone >= Tone.Warning && (!alarms.TryGetValue(n.Cell, out var t) || n.Tone > t)) alarms[n.Cell] = n.Tone;
         }
         _strip.ShowCells(Deck.Strip(s, f), alarms);
-        var (line, tone) = Deck.Hale(needs, f, s, _data);
-        _deck.Hale.Show(line, tone, needs.Count, loudest, Deck.GoalsLine(s));
+        var (line, tone, from) = Deck.Hale(needs, f, s, _data);
+        _deck.Hale.Show(line, tone, needs.Count, loudest, Deck.GoalsLine(s), from?.Verb, from?.Press);
 
         // the selection, its levers, and the key grid's first row
         var levers = new List<DeckKey?>();

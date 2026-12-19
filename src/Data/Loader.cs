@@ -66,7 +66,11 @@ public static class Loader
             foreach (var g in earth.Goals)
                 if (g.AliveThrough != null && !events.Storms.Any(x => x.Id == g.AliveThrough))
                     throw new DataException($"earth.json goal {g.Id}: alive_through '{g.AliveThrough}' is not an event of events.json");
-            return new GameData { Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings, Earth = earth, Events = events };
+            foreach (var g in earth.Goals)
+                if (g.Place != null && !buildings.ContainsKey(g.Place)) throw new DataException($"earth.json goal {g.Id}: place '{g.Place}' is not a building kind");
+            string hintsPath = Path.Combine(dataDir, "hints.json");
+            var hints = File.Exists(hintsPath) ? LoadHints(hintsPath, buildings, earth) : new HintsDef();
+            return new GameData { Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings, Earth = earth, Events = events, Hints = hints };
         }
         finally { foreach (var d in docs) d.Dispose(); }
     }
@@ -279,6 +283,25 @@ public static class Loader
         return d;
     }
 
+    static HintsDef LoadHints(string path, IReadOnlyDictionary<string, BuildingDef> buildings, EarthDef earth)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var r = doc.RootElement;
+        JsonElement Val(string k) => r.TryGetProperty(k, out var x) && x.TryGetProperty("value", out var v) ? v : throw new DataException($"hints.json: missing {{ \"value\" }} for '{k}'");
+        List<string> List(string k) => Val(k).EnumerateArray().Select(e => e.GetString()!).ToList();
+        var h = new HintsDef
+        {
+            StormBatteryFrac = Val("storm_battery_frac").GetDouble(), SparesShortSols = Val("spares_short_sols").GetDouble(),
+            BunksLeadSols = Val("bunks_lead_sols").GetDouble(), SpendFromMs = Val("spend_from_ms").GetDouble(),
+            DepotPickStorm = List("depot_pick_storm"), DepotPick = List("depot_pick"), StormPlace = List("storm_place"), HomeKind = Val("home_kind").GetString()!,
+        };
+        foreach (var item in h.DepotPickStorm.Concat(h.DepotPick))
+            if (!earth.Depot.Any(d => d.Item == item)) throw new DataException($"hints.json: '{item}' is not a line of earth.json depot");
+        foreach (var kind in h.StormPlace.Append(h.HomeKind))
+            if (!buildings.ContainsKey(kind)) throw new DataException($"hints.json: '{kind}' is not a building kind");
+        return h;
+    }
+
     static EventsDef LoadEvents(string path, double sol)
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
@@ -317,7 +340,7 @@ public static class Loader
             if (built != null && !buildings.ContainsKey(built)) throw new DataException($"earth.json goal {Str(g, "id")}: no building '{built}'");
             if (made != null && !resources.ContainsKey(made)) throw new DataException($"earth.json goal {Str(g, "id")}: no resource '{made}'");
             goals.Add(new GoalDef(Str(g, "id"), Str(g, "label"), Num(g, "pays", 0), built, (int)Num(g, "count", 1), made, Num(g, "kg", 0), Num(g, "alive_at_sol", 0), (int)Num(g, "crew_at_least", 0))
-                { AliveThrough = g.TryGetProperty("alive_through", out var at) ? at.GetString() : null });
+                { AliveThrough = g.TryGetProperty("alive_through", out var at) ? at.GetString() : null, Place = g.TryGetProperty("place", out var pl) ? pl.GetString() : null });
         }
         var cat = new Dictionary<string, CatalogueItem>(StringComparer.Ordinal);
         var order = new List<string>();

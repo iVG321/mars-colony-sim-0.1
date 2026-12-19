@@ -404,7 +404,7 @@ public sealed partial class NeedsList : Control
     public bool Small { get; set; }
     const int Pool = 12;
     readonly List<Button> _rows = new();
-    readonly List<(Color Dot, string Title, string Detail, string? Id, int Lines)> _shown = new();
+    readonly List<(Color Dot, string Title, string Detail, string? Id, int Lines, string? Verb)> _shown = new();
     readonly Label _more = new() { MouseFilter = MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Right };
     readonly Label _calm = new() { MouseFilter = MouseFilterEnum.Ignore, Text = "Nothing needs you right now. HALE-9 watches the rest." };
 
@@ -416,7 +416,7 @@ public sealed partial class NeedsList : Control
             var b = new Button { Flat = true, FocusMode = FocusModeEnum.None, ClipText = true, Alignment = HorizontalAlignment.Left };
             b.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
             b.AddThemeStyleboxOverride("disabled", new StyleBoxEmpty());
-            b.Pressed += () => { if (idx < _shown.Count && _shown[idx].Id is { } id) NeedPressed?.Invoke(id); };
+            b.Pressed += () => { if (idx < _shown.Count && _shown[idx].Id is { } id) NeedPressed?.Invoke(id); };   // a hint's id is "press:" + its press
             b.Draw += () => DrawRow(b, idx);
             _rows.Add(b);
             AddChild(b);
@@ -453,13 +453,14 @@ public sealed partial class NeedsList : Control
             int lines = perCol > 1 && !DetailFits(n, rowW) ? 2 : 1;
             if (used + lines > perCol) { col++; used = 0; }
             if (col > 1) { b.Visible = false; shown = i; continue; }
-            _shown.Add((MetalPaint.ToneInk(n.Tone, MetalPaint.InkDim), n.Title, n.Detail, n.BuildingId, lines));
+            string? id = n.Press != null && n.Verb != null ? "press:" + n.Press : n.BuildingId;
+            _shown.Add((MetalPaint.ToneInk(n.Tone, MetalPaint.InkDim), n.Title, n.Detail, id, lines, n.Press != null ? n.Verb : null));
             b.Position = new Vector2(col * (colW + 20), used * line);
             b.Size = new Vector2(rowW, line * lines);
             used += lines;
-            b.Disabled = n.BuildingId == null;
-            b.MouseDefaultCursorShape = n.BuildingId != null ? CursorShape.PointingHand : CursorShape.Arrow;
-            b.TooltipText = n.Detail.Length > 0 ? $"{n.Title}: {n.Detail}" : n.Title;
+            b.Disabled = id == null;
+            b.MouseDefaultCursorShape = id != null ? CursorShape.PointingHand : CursorShape.Arrow;
+            b.TooltipText = (n.Detail.Length > 0 ? $"{n.Title}: {n.Detail}" : n.Title) + (n.Press != null && n.Verb != null ? $"\nClick: {n.Verb}" : "");
             b.QueueRedraw();
         }
         _more.Visible = needs.Count > shown;
@@ -473,24 +474,37 @@ public sealed partial class NeedsList : Control
 
     float TextSize => Small ? 13 : 14;
 
+    float ChipW(string verb) => MetalPaint.Width(MetalPaint.Bold, "▸ " + verb, (int)TextSize - 2) + 14;
+
     bool DetailFits(Need n, float rowW)
     {
         if (n.Detail.Length == 0) return true;
         float x = 16 + MetalPaint.Width(MetalPaint.Bold, n.Title, (int)TextSize);
-        return MetalPaint.Width(MetalPaint.Face, "  " + n.Detail, (int)TextSize - 1) <= rowW - x - 4;
+        float chip = n.Press != null && n.Verb != null ? ChipW(n.Verb) + 8 : 0;
+        return MetalPaint.Width(MetalPaint.Face, "  " + n.Detail, (int)TextSize - 1) <= rowW - x - 4 - chip;
     }
 
     void DrawRow(Button b, int i)
     {
         if (i >= _shown.Count) return;
-        var (dot, title, detail, id, lines) = _shown[i];
+        var (dot, title, detail, id, lines, verb) = _shown[i];
         float line = b.Size.Y / lines, size = TextSize;
         if (b.IsHovered() && id != null) b.DrawRect(new Rect2(Vector2.Zero, b.Size), new Color(1, 1, 1, 0.05f));
         b.DrawCircle(new Vector2(6, line / 2), 3.5f, dot);
+        // a hint's button: its verb in a teal chip at the row's right end (the whole row presses it)
+        float chip = 0;
+        if (verb != null)
+        {
+            chip = ChipW(verb) + 8;
+            var r = new Rect2(b.Size.X - chip + 6, 2, chip - 8, line - 4);
+            b.DrawRect(r, MetalPaint.Teal with { A = b.IsHovered() ? 0.30f : 0.16f });
+            b.DrawRect(r, MetalPaint.Teal with { A = 0.7f }, false, 1);
+            MetalPaint.Text(b, MetalPaint.Bold, new Vector2(r.Position.X + 6, line / 2 + (size - 2) * 0.36f), "▸ " + verb, (int)size - 2, MetalPaint.Ink);
+        }
         float x = MetalPaint.Text(b, MetalPaint.Bold, new Vector2(16, line / 2 + size * 0.36f), title, (int)size, MetalPaint.Ink);
         if (detail.Length == 0) return;
         int fs = (int)size - 1;
-        float room = b.Size.X - x - 4;
+        float room = b.Size.X - x - 4 - chip;
         string d = "  " + detail, rest = "";
         if (lines > 1 && MetalPaint.Width(MetalPaint.Face, d, fs) > room)
         {

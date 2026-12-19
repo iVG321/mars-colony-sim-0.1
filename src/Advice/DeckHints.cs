@@ -1,0 +1,107 @@
+using MarsColony.Data;
+using MarsColony.Snapshot;
+
+namespace MarsColony.Advice;
+
+/// <summary>
+/// HALE-9's hints: a few one-line hints fired by the situation, each with a button that does the thing: it puts a building in the
+/// player's hand ("place:KIND") or buys a depot drop ("depot:ITEM"). A hint with nothing doable is never made: that stays a notice.
+/// Read from the snapshot, the forecast and data/hints.json only; recomputed per snapshot, a handful of passes over the buildings.
+/// </summary>
+public static partial class Deck
+{
+    /// <summary>The hints now, most pressing first: a storm the battery will not carry, spares running out, bunks for a crew ship ahead,
+    /// the next goal's building, Mission Support to spend. Each press appears once.</summary>
+    public static IReadOnlyList<Need> Hints(ColonySnapshot s, ForecastSnapshot? f, GameData data)
+    {
+        var e = s.Earth;
+        var h = data.Hints;
+        var list = new List<Need>();
+        var pressed = new HashSet<string>(StringComparer.Ordinal);
+        void Add(Need n) { if (n.Press != null && pressed.Add(n.Press)) list.Add(n); }
+
+        var st = Stores(s);
+        var placed = new Dictionary<string, int>(StringComparer.Ordinal);   // standing or raised, per kind
+        var raising = new Dictionary<string, int>(StringComparer.Ordinal);  // sites still being raised: their kits are spoken for
+        foreach (var b in s.Buildings)
+        {
+            if (b.Work is { Down: true }) continue;
+            placed[b.Kind] = placed.GetValueOrDefault(b.Kind) + 1;
+            if (b.Work != null) raising[b.Kind] = raising.GetValueOrDefault(b.Kind) + 1;
+        }
+        // kits on hand nobody has placed yet: what is in the stores (pad and sites) less one per site still being raised
+        int KitsWaiting(string kind) => data.Buildings.TryGetValue(kind, out var d) && d.KitResource is { } kr && st.TryGetValue(kr, out var x) && d.Cost.KitKg > 0
+            ? Math.Max(0, (int)Math.Floor(x.Level / d.Cost.KitKg + 1e-6) - raising.GetValueOrDefault(kind)) : 0;
+        bool KitWaits(string kind) => KitsWaiting(kind) > 0;
+        string Name(string kind) => data.Buildings.TryGetValue(kind, out var d) ? d.Name : kind;
+        DepotSnap? Buyable(IEnumerable<string> items) => e == null ? null
+            : items.Select(i => e.Depot.FirstOrDefault(d => d.Item == i)).FirstOrDefault(d => d != null && DepotRefusal(e, d) == null);
+        Need Buy(string title, string detail, Tone tone, DepotSnap d, string cell) => new(title, detail, tone, cell, null)
+            { Verb = string.Format(Inv, "Buy {0} · {1:0} {2}", d.Label.ToLowerInvariant(), d.Price, e!.Unit), Press = "depot:" + d.Item };
+        Need Place(string title, string detail, Tone tone, string kind, string cell) => new(title, detail, tone, cell, null)
+            { Verb = "Place " + Name(kind).ToLowerInvariant(), Press = "place:" + kind };
+
+        // a storm the battery will not carry: panels or a battery bank before it, from the pad first, else the depot
+        if (StormNow(s) is { Phase: StormPhase.Warned or StormPhase.Rising } storm && f is { StormSeen: true }
+            && (f.StormMinBatteryFrac < h.StormBatteryFrac || f.StormFloorBands.Count > 0 || f.StormDeaths > 0))
+        {
+            string title = string.Format(Inv, "{0} sol {1:0.0}: battery to {2:0}%", storm.Label, storm.StartSol, f.StormMinBatteryFrac * 100);
+            string why = f.StormFloorBands.Count > 0 ? $"{string.Join(", ", f.StormFloorBands.Select(Why.Band))} cut at the floor through it; " : "";
+            var tone = f.StormDeaths > 0 ? Tone.Critical : Tone.Warning;
+            if (h.StormPlace.FirstOrDefault(KitWaits) is { } kind)
+                Add(Place(title, why + $"a {Name(kind).ToLowerInvariant()} kit waits on the pad: build it before the storm", tone, kind, "battery"));
+            else if (Buyable(h.DepotPickStorm) is { } d)
+                Add(Buy(title, why + string.Format(Inv, "a drop lands in {0:0.0} sols, before the storm", e!.DropSols), tone, d, "battery"));
+        }
+
+        // spares: a repair waits on them now, or the forecast runs them out soon
+        if (e != null && e.Depot.FirstOrDefault(d => d.Item == "spares_crate") is { } crate && DepotRefusal(e, crate) == null)
+        {
+            bool waiting = s.Buildings.Any(b => b.Wear.Any(w => (w.Broken || w.Worn) && w.Repair is { } j && j.SparesHereKg + j.PadSparesKg < j.SparesNeedKg - 1e-6 && j.Fetching == 0));
+            if (waiting) Add(Buy("A repair waits for spares", string.Format(Inv, "the pad has too few; a crate ({0:0} kg) lands in {1:0.0} sols", crate.Kg, e.DropSols), Tone.Warning, crate, "spares"));
+            else if (f?.SparesOutAtRateSols is { } so && so < h.SparesShortSols)
+                Add(Buy(string.Format(Inv, "Spares out in ~{0:0} sols", so), string.Format(Inv, "at the present wear; a crate ({0:0} kg) lands in {1:0.0} sols", crate.Kg, e.DropSols), Tone.Notice, crate, "spares"));
+        }
+
+        // bunks for a crew ship ahead
+        if (e != null && h.HomeKind.Length > 0 && placed.GetValueOrDefault(h.HomeKind) == 0
+            && e.Ships.Where(x => x.State == ShipState.Flying && x.Seats > 0).OrderBy(x => x.LandSol).FirstOrDefault() is { } ship
+            && ship.LandSol - s.Sol <= h.BunksLeadSols && e.BunksFree < ship.Seats)
+        {
+            double inSols = ship.LandSol - s.Sol;
+            Add(Place(string.Format(Inv, "{0} lands {1} crew sol {2:0}", ship.Label, ship.Seats, ship.LandSol),
+                $"{Plural(e.BunksFree, "free bunk")}: it parks in orbit until there is room{(KitWaits(h.HomeKind) ? $"; the {Name(h.HomeKind).ToLowerInvariant()} kit waits on the pad" : "")}",
+                inSols <= h.BunksLeadSols / 4 ? Tone.Warning : Tone.Notice, h.HomeKind, "crew"));
+        }
+
+        // the next goal that is a building: put it in the hand
+        if (e != null)
+            foreach (var g in e.Goals)
+            {
+                if (g.State != GoalState.Open) continue;
+                var def = data.Earth.Goals.FirstOrDefault(x => x.Id == g.Id);
+                if (def == null || (def.Place ?? def.Built) is not { } kind || placed.GetValueOrDefault(kind) >= (def.Built == kind ? def.Count : 1)) continue;
+                string from = KitWaits(kind) ? (KitsWaiting(kind) > 1 ? $"{KitsWaiting(kind)} kits wait on the pad" : "its kit waits on the pad")
+                    : data.Buildings.TryGetValue(kind, out var bd) && bd.Cost.Local.Count > 0 ? "built from Mars materials" : "";
+                if (from.Length == 0) continue;   // nothing to build it from yet: no verb, no hint
+                Add(Place(string.Format(Inv, "Next goal: {0} (+{1:0} {2})", g.Label, g.Pays, e.Unit), from, Tone.Notice, kind, "goals"));
+                break;
+            }
+
+        // a kit a depot drop brought, still on the pad: put it in the hand
+        if (e != null)
+            foreach (var d in e.Depot)
+                if (d.Item.StartsWith("kit:", StringComparison.Ordinal) && d.Item[4..] is var kk && KitWaits(kk) && e.Drops.Any(x => x.Down && x.Item == d.Item))
+                    Add(Place($"{Plural(KitsWaiting(kk), Name(kk).ToLowerInvariant() + " kit")} on the pad", "a depot drop brought it: it does nothing until it is built", Tone.Notice, kk, "power"));
+
+        // Mission Support to spend: a depot drop worth having now
+        if (e != null && e.MsHeld >= h.SpendFromMs)
+        {
+            bool stormAhead = s.Storms.Any(x => x.Phase is StormPhase.Warned or StormPhase.Rising or StormPhase.Peak);
+            if (Buyable(stormAhead ? h.DepotPickStorm.Concat(h.DepotPick) : h.DepotPick) is { } d && !pressed.Contains("depot:" + d.Item))
+                Add(Buy(string.Format(Inv, "{0:0} {1} to spend", e.MsHeld, e.Unit),
+                    string.Format(Inv, "{0} from the orbital depot lands in {1:0.0} sols; {2} of {3} left", d.Label, e.DropSols, d.Left, d.Start), Tone.Notice, d, "ms"));
+        }
+        return list;
+    }
+}

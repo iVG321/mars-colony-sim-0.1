@@ -20,7 +20,13 @@ public sealed record DeckCard(string Title, string Sub, string Status, Tone Stat
 /// One thing that needs the player, most urgent first. Cell: the top strip cell it lights (power, battery, o2, co2, water, food, crew).
 /// BuildingId: the building a click goes to, if there is one.
 /// </summary>
-public sealed record Need(string Title, string Detail, Tone Tone, string Cell, string? BuildingId);
+public sealed record Need(string Title, string Detail, Tone Tone, string Cell, string? BuildingId)
+{
+    /// <summary>A hint's button: its verb ("Place crew quarters") and the press id it sends ("place:crew_quarters", "depot:spares_crate").
+    /// Only a row with one may be a warning born of a hint; without one it is a notice.</summary>
+    public string? Verb { get; init; }
+    public string? Press { get; init; }
+}
 
 /// <summary>One top strip cell: a small-caps label, the amount and its unit, an optional second amount, and the forecast words beside it.</summary>
 public sealed record StripCell(string Id, string Label, string Value, string Unit, string Value2, string Unit2, string Aux, Tone AuxTone, IReadOnlyList<DeckRow> Tip);
@@ -298,20 +304,22 @@ public static partial class Deck
 
         needs.AddRange(EarthNeeds(s, f));
         needs.AddRange(StormNeeds(s, f));
+        needs.AddRange(Hints(s, f, data));
         return needs.OrderByDescending(n => n.Tone).Take(MaxNeeds).ToList();   // a stable sort: same tone keeps its order
     }
 
     /// <summary>HALE-9's one line: a warning or worse first; then a goal just met; then the most urgent need; else the forecast's
-    /// all-clear with the next goal on Earth's checklist.</summary>
-    public static (string Line, Tone Tone) Hale(IReadOnlyList<Need> needs, ForecastSnapshot? f, ColonySnapshot s, GameData data)
+    /// all-clear with the next goal on Earth's checklist.
+    /// The third value is the need the line speaks for (its button, if it is a hint), or null.</summary>
+    public static (string Line, Tone Tone, Need? From) Hale(IReadOnlyList<Need> needs, ForecastSnapshot? f, ColonySnapshot s, GameData data)
     {
         static string Say(Need n) => n.Detail.Length > 0 ? $"{n.Title}: {n.Detail}" : n.Title;
-        if (needs.Count > 0 && needs[0].Tone >= Tone.Warning) return (Say(needs[0]), needs[0].Tone);
-        if (GoalNews(s, data.Earth.GoalNewsSols) is { } met) return (GoalPaid(s, met), Tone.Good);
-        if (needs.Count > 0) return (Say(needs[0]), needs[0].Tone);
+        if (needs.Count > 0 && needs[0].Tone >= Tone.Warning) return (Say(needs[0]), needs[0].Tone, needs[0]);
+        if (GoalNews(s, data.Earth.GoalNewsSols) is { } met) return (GoalPaid(s, met), Tone.Good, null);
+        if (needs.Count > 0) return (Say(needs[0]), needs[0].Tone, needs[0]);
         string next = NextGoal(s) is { } g ? string.Format(Inv, " Next goal: {0} ({1:0} {2}).", g.Label, g.Pays, s.Earth!.Unit) : "";
-        if (f == null) return ("Running the forecast: the same solver, played ahead on a copy of the colony." + next, Tone.Calm);
-        return ($"All quiet: no shortfall and no deaths in the next {f.HorizonSols:0} sols." + next, Tone.Good);
+        if (f == null) return ("Running the forecast: the same solver, played ahead on a copy of the colony." + next, Tone.Calm, null);
+        return ($"All quiet: no shortfall and no deaths in the next {f.HorizonSols:0} sols." + next, Tone.Good, null);
     }
 
 
