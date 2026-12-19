@@ -129,6 +129,9 @@ public static class Program
     {
         var failed = new HashSet<string>(StringComparer.Ordinal);
         int lastBotSlot = -1;
+        // HALE-9's storm check: the worst inside every storm, read once a sim hour from the snapshot (Ivo's item 5)
+        bool inStorm = false; double stBat = 1, stO2 = double.MaxValue, stCo2 = 0, stK = double.MaxValue, stSol0 = 0; int stDead0 = 0, stLsCutHours = 0, stHours = 0;
+        var stBands = new SortedSet<string>(StringComparer.Ordinal);
         var host = ColonyHost.Load(dataDir, scenario, crew);
         foreach (var o0 in places)
         {
@@ -162,6 +165,30 @@ public static class Program
             }
             host.Step(); // the scenario's script is a standing order in the plan
             var snapHour = host.Snapshot().LocalHour;
+            if (Math.Floor(snapHour) != Math.Floor(lastHour) || t == total - 1)
+            {
+                var ss = host.Snapshot();
+                bool on = ss.Storms.Any(x => x.Insolation < 1);
+                if (on && !inStorm) { inStorm = true; stSol0 = ss.Sol; stDead0 = ss.Crew.Dead; }
+                if (on)
+                {
+                    stHours++;
+                    stBat = Math.Min(stBat, ss.BatteryFrac);
+                    var (o2, co2, _, _) = Deck.Air(ss);
+                    if (o2 is { } a) stO2 = Math.Min(stO2, a);
+                    if (co2 is { } c) stCo2 = Math.Max(stCo2, c);
+                    foreach (var v in ss.Volumes) if (v.CrewHome) stK = Math.Min(stK, v.TempK);
+                    foreach (var c2 in ss.Cuts) stBands.Add(c2.Band);
+                    if (ss.Cuts.Any(c2 => c2.Band == ss.Bands[0])) stLsCutHours++;
+                }
+                if (inStorm && (!on || t == total - 1))
+                {
+                    inStorm = false;
+                    Console.WriteLine(string.Format(Inv, "  storm check sol {0:0.00}-{1:0.00}: battery lowest {2:0.0}%, O2 lowest {3:0.00} kPa, CO2 highest {4:0.000} kPa, coldest home {5:0.0} C, " +
+                        "bands cut {6}, life support cut {7} of {8} h, deaths in it {9}", stSol0, ss.Sol, stBat * 100, stO2, stCo2, stK - 273.15,
+                        stBands.Count > 0 ? string.Join("+", stBands) : "none", stLsCutHours, stHours, ss.Crew.Dead - stDead0));
+                }
+            }
             int botSlot = (int)Math.Floor(host.TimeS / host.SolS * 4);
             if (followHints && botSlot != lastBotSlot)
             {
