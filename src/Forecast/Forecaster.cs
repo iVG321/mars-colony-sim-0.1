@@ -89,7 +89,7 @@ public static class Forecaster
         int dead0 = copy.Dead;
         double hypoxia = copy.HypoxiaKpa;
         double? air = null, water = null, food = null, battery = null, temp = null, brk = null, death = null;
-        string? airWhat = null, tempWhat = null, brkPart = null, brkId = null;
+        string? airWhat = null, airCell = null, tempWhat = null, brkPart = null, brkId = null;
         bool brkNoSpares = false;
         var p0 = copy.Probe();
         double? spares = null; double sparesEnd = p0.SparesKg;
@@ -102,8 +102,8 @@ public static class Forecaster
             copy.Step();
             var p = copy.Probe();
             double sols = (copy.TimeS - start) / sol;
-            if (air == null && p.MinO2Kpa < hypoxia) { air = sols; airWhat = "O2 under the hypoxia line"; }
-            if (air == null && p.MaxCo2Kpa > co2DangerKpa) { air = sols; airWhat = "CO2 over the danger line"; }
+            if (air == null && p.MinO2Kpa < hypoxia) { air = sols; airWhat = "O2 under the hypoxia line"; airCell = "o2"; }
+            if (air == null && p.MaxCo2Kpa > co2DangerKpa) { air = sols; airWhat = "CO2 over the danger line"; airCell = "co2"; }
             if (water == null && p.MinCleanWaterKg <= 0) water = sols;
             if (food == null && p.MinFoodKg <= 0) food = sols;
             if (battery == null && p.MinBatteryFrac <= 1e-9) battery = sols;
@@ -156,7 +156,7 @@ public static class Forecaster
             StartSol = start / sol, BreakThenSols = then, BreakThenWhat = thenWhat,
             CrowdedShip = crowd?.Ship, CrowdedSols = crowdAt, CrowdedNote = crowd?.Note, CrowdedThenSols = crowdThen, CrowdedThenWhat = crowdThenWhat,
             HorizonSols = horizonSols,
-            AirSols = air, AirWhat = airWhat, WaterSols = water, FoodSols = food, BatteryEmptySols = battery,
+            AirSols = air, AirWhat = airWhat, AirCell = airCell, WaterSols = water, FoodSols = food, BatteryEmptySols = battery,
             BatteryMinFrac = minBat, DeathsAhead = copy.Dead - dead0,
             TempSols = temp, TempWhat = tempWhat, MinHomeK = minK, MaxHomeK = maxK,
             BreakSols = brk, BreakPart = brkPart, BreakBuildingId = brkId, BreakNoSpares = brkNoSpares,

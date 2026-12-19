@@ -307,6 +307,8 @@ public sealed class ForecastSnapshot
     public required double HorizonSols { get; init; }
     public double? AirSols { get; init; }
     public string? AirWhat { get; init; }
+    /// <summary>The strip cell the air clock belongs to ("o2" or "co2"): what tripped it, so no view guesses from the words.</summary>
+    public string? AirCell { get; init; }
     public double? WaterSols { get; init; }
     public double? FoodSols { get; init; }
     public double? BatteryEmptySols { get; init; }

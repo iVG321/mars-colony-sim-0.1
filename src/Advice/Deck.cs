@@ -66,14 +66,14 @@ public static partial class Deck
 
         var (o2, co2, total, rooms) = Air(s);
         string airAux = Clock(f?.AirSols, "out");
-        cells.Add(new StripCell("o2", "CABIN O₂", o2 is { } a ? Num(a, "0.0") : "–", "kPa", "", "", airAux, ClockTone(f?.AirSols), new[]
+        cells.Add(new StripCell("o2", Up(InCell(s, "o2"), 0, "CABIN O₂"), o2 is { } a ? Num(a, "0.0") : "–", "kPa", "", "", airAux, ClockTone(f?.AirSols), new[]
         {
             new DeckRow("Lowest room O₂", o2 is { } lo ? string.Format(Inv, "{0:0.0} kPa", lo) : "no rooms"),
             new DeckRow("Cabin pressure", total is { } p ? string.Format(Inv, "{0:0.0} kPa", p) : "–"),
             new DeckRow("Pressurised rooms", rooms.ToString(Inv)),
             new DeckRow("Air clock", f == null ? "running…" : f.AirSols is { } av ? $"{Sols(av)}: {f.AirWhat}" : $"clear for {f.HorizonSols:0} sols", ClockTone(f?.AirSols)),
         }));
-        cells.Add(new StripCell("co2", "CABIN CO₂", co2 is { } c ? Num(c, "0.00") : "–", "kPa", "", "", "", Tone.Calm, new[]
+        cells.Add(new StripCell("co2", Up(InCell(s, "co2"), 0, "CABIN CO₂"), co2 is { } c ? Num(c, "0.00") : "–", "kPa", "", "", "", Tone.Calm, new[]
         {
             new DeckRow("Highest room CO₂", co2 is { } hi ? string.Format(Inv, "{0:0.00} kPa", hi) : "no rooms"),
         }));
@@ -260,7 +260,7 @@ public static partial class Deck
         // the forecast's clocks: after what is cut now
         if (f != null)
         {
-            if (f.AirSols is { } a) needs.Add(new Need($"Air runs out in {Sols(a)}", f.AirWhat ?? "", Tone.Warning, f.AirWhat?.StartsWith("CO2", StringComparison.Ordinal) == true ? "co2" : "o2", null));
+            if (f.AirSols is { } a) needs.Add(new Need($"Air runs out in {Sols(a)}", f.AirWhat ?? "", Tone.Warning, f.AirCell ?? "o2", null));
             if (f.WaterSols is { } w) needs.Add(new Need($"{NameOf(InCell(s, "water"), 0)} runs dry in {Sols(w)}", "the forecast's store hits zero", Tone.Warning, "water", null));
             if (f.FoodSols is { } fd) needs.Add(new Need($"{NameOf(InCell(s, "food"), 0)} runs out in {Sols(fd)}", "the forecast's store hits zero", Tone.Warning, "food", null));
             if (f.BatteryEmptySols is { } be) needs.Add(new Need($"Battery empty in {Sols(be)}", "everything above the life support floor gets cut first", Tone.Warning, "battery", null));
