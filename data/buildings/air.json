@@ -1,5 +1,5 @@
 {
-  "_about": "The air chain (12-19, ported from the old game as numbers and design only): O2 makers that split Mars CO2 (oxygen unit -> double-stack oxygen plant -> oxygen works), buffer gas out of Mars air (atmosphere processor -> gas works), CO2 scrubbing past the habitat racks (amine scrubber -> air plant), and a gas tank farm. Each tier is cheaper per kg than the one below it (Ivo's tier rule). Nothing a plant makes goes straight into the cabin: O2 lands in the plant's own tank (bottled O2, one net with the base's reserve and the tank farm) and an O2 feed lets it into the air only while the cabin is under its O2 target (spine store_targets o2), the base's reserve path (Ivo 2026-12-19). The O2 makers sit in life support and stop at 80% of the colony's O2 tanks (spine o2_bottled fill_to_frac_by_band); the buffer gas makers run on spare power (research band), as the old processor did.",
+  "_about": "The air chain (12-19, ported from the old game as numbers and design only): O2 makers that split Mars CO2 (oxygen unit -> double-stack oxygen plant -> oxygen works), buffer gas out of Mars air (atmosphere processor -> gas works), CO2 scrubbing past the habitat racks (amine scrubber -> air plant), and a gas tank farm. Each tier is cheaper per kg than the one below it (Ivo's tier rule). Nothing a plant makes goes straight into the cabin: O2 lands in the plant's own tank (bottled O2, one net with the base's reserve and the tank farm) and an O2 feed lets it into the air only while the cabin is under its O2 target (spine store_targets o2), the base's reserve path (Ivo 2026-12-19). The O2 makers fill tanks, not the cabin, so they sit in the homes band, under life support: when power runs short the heaters, radiator pumps, scrubbers and habitat O2 generators go first and the tanks carry the cabin (a 4-crew grid with an oxygen works froze its crew on sol 1 when the makers shared the life support band with the heaters, 12-19). They stop at 80% of the colony's O2 tanks (spine o2_bottled fill_to_frac_by_band); the buffer gas makers run on spare power (research band), as the old processor did.",
 
   "oxygen_unit": {
     "header": {
@@ -17,7 +17,7 @@
       "source": "Old devices.json oxygen_plant_b: 2.5/14 kg O2 an hour at 14 kWh/kg (CO2 electrolysis runs 12 to 15 kWh/kg; ruling 2026-10-31). Efficiency 0.35 = the 4.91 kWh/kg chemistry floor (laws co_to_co2_enthalpy) / 14. MOXIE: Hecht et al., Science Advances 2022 (PMC9432831)"
     },
     "parts": [
-      { "part": "converter", "name": "Oxygen stack", "law": "co2_electrolysis", "o2_kg_h": 0.17857, "efficiency": 0.35, "heat_share": 0.65,
+      { "part": "converter", "name": "Oxygen stack", "law": "co2_electrolysis", "band": "homes", "o2_kg_h": 0.17857, "efficiency": 0.35, "heat_share": 0.65,
         "note": "0.179 kg/h = 4.40 kg a sol; 2.51 kW. Mars CO2 in through the dust filter (2.75 kg a kg of O2), the CO vented (1.75 kg). heat_share = 1 - efficiency, as the O2 generator's" },
       { "part": "converter", "name": "O2 feed", "law": "fixed", "in": { "o2_bottled_kg_h": 0.5 }, "out": { "o2_kg_h": 0.5 },
         "note": "Its regulator into the cabin air, as the base's O2 feed: bottled O2 only while the cabin is under its O2 target, never past it. Nearly three times the stack, so a crowded cabin drains the tanks fast. No power" },
@@ -42,7 +42,7 @@
       "source": "Old devices.json oxygen_plant_mk2 (tier staircase 2026-12-13): the stack doubled (MOXIE scales by cells and stacks, Hecht et al. 2022), 0.357 kg/h at 9 kWh/kg: the doubled stack shares one hot box and one compressor and the leaving gas heats the incoming. MOXIE's team puts a scaled plant at about 10 kWh/kg. Efficiency 0.546 = 4.91 / 9 (assumption)"
     },
     "parts": [
-      { "part": "converter", "name": "Oxygen stacks", "law": "co2_electrolysis", "o2_kg_h": 0.35714, "efficiency": 0.546, "heat_share": 0.454,
+      { "part": "converter", "name": "Oxygen stacks", "law": "co2_electrolysis", "band": "homes", "o2_kg_h": 0.35714, "efficiency": 0.546, "heat_share": 0.454,
         "note": "0.357 kg/h = 8.81 kg a sol; 3.21 kW" },
       { "part": "converter", "name": "O2 feed", "law": "fixed", "in": { "o2_bottled_kg_h": 1.0 }, "out": { "o2_kg_h": 1.0 }, "note": "As the oxygen unit's feed" },
       { "part": "store", "resource": "o2_bottled", "capacity_kg": 40, "note": "Two bottles. Placeholder" },
@@ -66,7 +66,7 @@
       "source": "Old devices.json oxygen_works: 2.5 kg/h (Hecht et al., Science Advances 2022: a MOXIE-like system scaled several hundred times makes 2 to 3 kg/h) at 7 kWh/kg (MOXIE PI, NASA 2023: a full-scale version would use about 90% of the power; 70% of the power in the gas as Earth's best high-temperature electrolysers, an assumption). Efficiency 0.70 = 4.91 / 7"
     },
     "parts": [
-      { "part": "converter", "name": "Stack hall", "law": "co2_electrolysis", "o2_kg_h": 2.5, "efficiency": 0.70, "heat_share": 0.30, "min_load": 0.2,
+      { "part": "converter", "name": "Stack hall", "law": "co2_electrolysis", "band": "homes", "o2_kg_h": 2.5, "efficiency": 0.70, "heat_share": 0.30, "min_load": 0.2,
         "note": "2.5 kg/h = 61.6 kg a sol; 17.5 kW. min_load 0.2: the hall's stacks are kept hot, so under a fifth of its rate it shuts down instead (placeholder)" },
       { "part": "converter", "name": "O2 feed", "law": "fixed", "in": { "o2_bottled_kg_h": 6.0 }, "out": { "o2_kg_h": 6.0 }, "note": "As the oxygen unit's feed, at the hall's size" },
       { "part": "store", "resource": "o2_bottled", "capacity_kg": 200, "note": "Its O2 tanks: about three sols of its output. Placeholder" },

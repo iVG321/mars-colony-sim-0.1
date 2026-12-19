@@ -24,7 +24,7 @@
     "research": "research",
     "water": "food",
     "air": "life_support",
-    "air_note": "The air chain (buildings/air.json): O2 makers and scrubbers are breathing; the buffer gas makers name the research band in their parts (spare power, as the old processor)",
+    "air_note": "The air chain (buildings/air.json): scrubbers and the feeds and valves into the cabin are breathing; the O2 makers fill tanks and name the homes band, the buffer gas makers the research band (spare power, as the old processor)",
     "water_note": "The water chain (buildings/water.json): the ice drill and the melter make water for the crew to drink but are not breathing or warmth, so they sit with food, over industry; the recycler and the frost heaters name life_support in their parts"
   },
 
@@ -81,7 +81,7 @@
     "spares":      { "fill_to_kg": 200, "status": "lever", "note": "A shop cuts spares from steel until the pads hold this much (five 40 kg spares); the steel beyond it waits for building parts and Mars-made buildings. Balance 50 (12-19): was 400 kg, which sent nearly all the first smelter's steel to the lathe while the start's 160 kg sat unused and the parts bench starved" },
     "polymer":     { "fill_to_kg": 200, "status": "lever", "note": "The polymer plant runs until the stores hold this much" },
     "parts":       { "fill_to_kg": 500, "status": "lever", "note": "A shop makes building parts until the racks hold this much" },
-    "o2_bottled":  { "drain_to_frac": 0.9, "drain_vents_only": true, "fill_to_frac_by_band": { "life_support": 0.8 },
-                     "fill_note": "fill_to_frac_by_band: the O2 makers (air.json, life support) stop at 80% of the colony's O2 tanks, under the relief valves' 90%, so they never make O2 only to vent it, and they start again as the feeds draw the tanks down. The plants that bottle O2 on the side (grow module, smelter, polymer) keep running and fill the rest (air chain, 12-19)", "note": "A plant's O2 tank: its relief valve vents what is over 90% of the tanks' room, so a full tank never stops the plant that fills it. drain_to_frac: converters that take it run while the net holds more than this share of its capacity. drain_vents_only: that holds back only a converter that vents (a relief valve); the base's O2 feed carries the bottled O2 on into the cabin air at any level, so the reserve is used, not just overflowed" }
+    "o2_bottled":  { "drain_to_frac": 0.9, "drain_vents_only": true, "fill_to_frac_by_band": { "homes": 0.8 },
+                     "fill_note": "fill_to_frac_by_band: the O2 makers (air.json, homes band) stop at 80% of the colony's O2 tanks, under the relief valves' 90%, so they never make O2 only to vent it, and they start again as the feeds draw the tanks down. The plants that bottle O2 on the side (grow module, smelter, polymer) keep running and fill the rest (air chain, 12-19)", "note": "A plant's O2 tank: its relief valve vents what is over 90% of the tanks' room, so a full tank never stops the plant that fills it. drain_to_frac: converters that take it run while the net holds more than this share of its capacity. drain_vents_only: that holds back only a converter that vents (a relief valve); the base's O2 feed carries the bottled O2 on into the cabin air at any level, so the reserve is used, not just overflowed" }
   }
 }
