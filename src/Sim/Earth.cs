@@ -63,6 +63,7 @@ public sealed partial class Colony
         }
         if (_e.MsStart > 0 && MsNet >= 0) PutInNet(MsNet, _e.MsStart);
         _ms0 = MsNow();
+        InitDepot();
     }
 
     void CopyEarth(Colony o)
@@ -79,6 +80,7 @@ public sealed partial class Colony
         _goalState = (byte[])o._goalState.Clone(); _goalSol = (double[])o._goalSol.Clone(); _made = (double[])o._made.Clone();
         _ms0 = o._ms0; _msIn = o._msIn; _msOut = o._msOut; _landedKg = o._landedKg;
         _seatFor = o._seatFor; _seatOk = o._seatOk; _seatWhy = o._seatWhy; _seatAtS = o._seatAtS; _earthHour = o._earthHour;
+        CopyDepot(o);
     }
 
     /// <summary>The MS account's net: the first site's with a Mission Support store, -1 if none stands.</summary>
@@ -283,6 +285,7 @@ public sealed partial class Colony
             }
             LandCrew(s, site, t, crowded: why != null);
         }
+        DepotStep(t);
         if (newHour) CheckGoals(t);
     }
 
@@ -345,22 +348,28 @@ public sealed partial class Colony
         _shY[s] = by + _e.ZoneY - (down / 4) * _e.SpacingM;
         _shCargoDown[s] = true;
         for (int k = 0; k < _cgShip.Length; k++)
+            if (_cgShip[k] == s) LandItem(_cgItem[k], _cgCount[k], site);
+    }
+
+    /// <summary>A catalogue line comes down on a site's pad: its crates into the pad's own stores first, the site's after; mass in through the
+    /// colony's door (the ship's cargo and the depot's drop capsules).</summary>
+    void LandItem(string id, int count, int site)
+    {
+        var m = M;
+        var item = _e.Catalogue[id];
+        if (item.Resource == null) return;
+        int pad = m.SitePad[site] >= 0 ? m.SitePad[site] : m.SiteHome[site];
+        double kg = item.Kg * count;
+        int r = Array.IndexOf(m.ResId, item.Resource);
+        if (r < 0) return;
+        _landedKg += kg;
+        for (int i = 0; i < m.StoreCount && kg > 0; i++)
         {
-            if (_cgShip[k] != s) continue;
-            var item = _e.Catalogue[_cgItem[k]];
-            if (item.Resource == null) continue;
-            double kg = item.Kg * _cgCount[k];
-            int r = Array.IndexOf(m.ResId, item.Resource);
-            if (r < 0) continue;
-            _landedKg += kg;
-            for (int i = 0; i < m.StoreCount && kg > 0; i++)
-            {
-                if (m.SBuilding[i] != pad || m.SRes[i] != r) continue;
-                double put = Math.Min(kg, Math.Max(0, m.SCap[i] - _level[i]));
-                _level[i] += put; kg -= put;
-            }
-            if (kg > 0) PutInNet(m.SiteNet[site, r], kg);
+            if (m.SBuilding[i] != pad || m.SRes[i] != r) continue;
+            double put = Math.Min(kg, Math.Max(0, m.SCap[i] - _level[i]));
+            _level[i] += put; kg -= put;
         }
+        if (kg > 0) PutInNet(m.SiteNet[site, r], kg);
     }
 
     /// <summary>A ship's crew come down its lander's stair. Crowded: its supplies ran out with no room for them (the forecast shows it).</summary>
@@ -494,6 +503,7 @@ public sealed partial class Colony
             manifest.Add(new ManifestLineSnap(_manItem[i], it.Label, _manCount[i], it.Price, it.Seat, it.Kg));
             manKg += it.Kg * _manCount[i];
         }
+        var depot = DepotSnapshot();
         var cat = e.CatalogueOrder.Select(id => { var it = e.Catalogue[id]; return new CatalogueSnap(id, it.Label, it.Price, it.Seat, it.Kg); }).ToList();
         return new EarthSnap
         {
@@ -501,6 +511,7 @@ public sealed partial class Colony
             NextWindow = _window, LaunchSol = LaunchS(_window) / m.SolS, LaunchHeld = LaunchHeldByParked, Note = _earthNote,
             ManifestSeats = ManifestSeats, SeatFor = _seatFor, SeatOk = _seatOk, SeatWhy = _seatWhy,
             ManifestKg = manKg, FleetCargoKg = fleetKg, FleetSeats = fleetSeats,
+            Depot = depot.Lines, Drops = depot.Drops, DepotNote = _dpNote, DropSols = e.DepotDropS / m.SolS, DescentSols = e.DepotDescentS / m.SolS,
         };
     }
 }

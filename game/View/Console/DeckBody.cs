@@ -162,7 +162,7 @@ public sealed partial class DeckBody : Control
             _ when overHint != null => overHint.ToUpperInvariant(),
             "needs" => "MOST URGENT FIRST · EACH ROW LIGHTS ITS NUMBER UP TOP · CLICK GOES TO THE BUILDING",
             "goals" => "WHAT EARTH PAYS MISSION SUPPORT FOR · EACH PAYS ONCE",
-            "earth" => "THE NEXT LAUNCH'S MANIFEST · CLICK ADDS · RIGHT CLICK TAKES OFF · EARTH HOLDS SEATS IT CAN'T HOUSE OR FEED",
+            "earth" => "AMBER: THE ORBITAL DEPOT · CLICK BUYS ONE DROP · GREY: THE NEXT LAUNCH'S MANIFEST · CLICK ADDS · RIGHT CLICK TAKES OFF",
             "build" => "PICK ONE · ITS KIT COMES FROM THE CARGO PAD · THE CREW CARRY IT AND BUILD IT",
             "power" => "BANDS TOP FIRST · EACH MAY DRAW THE BATTERY DOWN TO ITS FLOOR · CLICK A BUILDING: BAND UP / DOWN ON ITS CARD (PGUP / PGDN)",
             "jobs" => "1 FIRST · 2 NORMAL · 3 LAST · – NEVER · CLICK STEPS · RIGHT CLICK BACK · A HEAD SETS THE COLUMN",
@@ -610,7 +610,7 @@ public sealed partial class SelectionHead : Control
 }
 
 /// <summary>A line Mission Support can buy: its name, its price, how many are on the manifest, whether the account can pay for one more.</summary>
-public sealed record ManifestChip(string Item, string Label, string Price, int Count, bool Afford, string Tip);
+public sealed record ManifestChip(string Item, string Label, string Price, int Count, bool Afford, string Tip, bool Depot = false, int Left = 0);
 
 /// <summary>
 /// The Earth tab's catalogue: small chips in rows, each a line Mission Support buys. A click adds one to the manifest ("manifest:+ITEM"),
@@ -619,7 +619,7 @@ public sealed record ManifestChip(string Item, string Label, string Price, int C
 public sealed partial class ManifestGrid : Control
 {
     public event Action<string>? ItemPressed;
-    const int Pool = 20;
+    const int Pool = 28;
     readonly List<Button> _chips = new();
     IReadOnlyList<ManifestChip> _shown = Array.Empty<ManifestChip>();
 
@@ -670,6 +670,20 @@ public sealed partial class ManifestGrid : Control
         if (i >= _shown.Count) return;
         var c = _shown[i];
         var r = new Rect2(Vector2.Zero, b.Size);
+        if (c.Depot)
+        {
+            // a depot line: amber, what is left, the price of one drop; dim when the depot has none left
+            bool any = c.Left > 0;
+            b.DrawRect(r, b.IsHovered() && any ? new Color(0.24f, 0.19f, 0.10f) : new Color(0.16f, 0.13f, 0.08f));
+            b.DrawRect(r, any ? MetalPaint.Amber with { A = 0.75f } : new Color(1, 1, 1, 0.10f), false, 1f);
+            float yd = r.Size.Y / 2 + 4;
+            float pwd = MetalPaint.Width(MetalPaint.Bold, c.Price, 11);
+            string named = $"{c.Left}× {c.Label}";
+            while (named.Length > 4 && MetalPaint.Width(MetalPaint.Face, named, 12) > r.Size.X - pwd - 14) named = named[..^2] + "…";
+            MetalPaint.Text(b, MetalPaint.Face, new Vector2(5, yd), named, 12, any ? MetalPaint.Ink : MetalPaint.InkFaint);
+            MetalPaint.Text(b, MetalPaint.Bold, new Vector2(r.Size.X - pwd - 5, yd), c.Price, 11, any && c.Afford ? MetalPaint.Amber : MetalPaint.InkFaint);
+            return;
+        }
         bool lit = c.Count > 0;
         b.DrawRect(r, lit ? new Color(0.10f, 0.24f, 0.26f) : b.IsHovered() ? new Color(0.20f, 0.22f, 0.24f) : new Color(0.13f, 0.145f, 0.16f));
         b.DrawRect(r, lit ? MetalPaint.Teal : new Color(1, 1, 1, 0.12f), false, 1f);

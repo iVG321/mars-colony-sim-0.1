@@ -242,6 +242,10 @@ public sealed record ShipSnap(int Index, string Label, int Window, int Wave, Shi
 }
 public sealed record ManifestLineSnap(string Item, string Label, int Count, double Price, bool Seat, double Kg);
 public sealed record CatalogueSnap(string Item, string Label, double Price, bool Seat, double Kg);
+/// <summary>A line of the orbital supply depot: what is left of what it started with, the price of one drop, what one drop carries.</summary>
+public sealed record DepotSnap(string Item, string Label, int Left, int Start, double Price, double Kg, string? Resource);
+/// <summary>A drop capsule bought off the depot: its line, when it lands (or landed) and where, beside the cargo pad.</summary>
+public sealed record DropSnap(string Item, string Label, double LandSol, bool Down, double X, double Y);
 
 /// <summary>Earth: the Mission Support account, its goals, the fleet, the next window's manifest and Earth's word on its seats.</summary>
 public sealed class EarthSnap
@@ -265,6 +269,13 @@ public sealed class EarthSnap
     public double ManifestKg { get; init; }
     public double FleetCargoKg { get; init; }
     public int FleetSeats { get; init; }
+    /// <summary>The orbital supply depot and the drop capsules bought off it; the last buy's words; a drop's time from buy to pad (sols) and
+    /// how long before touchdown a capsule shows in the sky (sols).</summary>
+    public IReadOnlyList<DepotSnap> Depot { get; init; } = Array.Empty<DepotSnap>();
+    public IReadOnlyList<DropSnap> Drops { get; init; } = Array.Empty<DropSnap>();
+    public string DepotNote { get; init; } = "";
+    public double DropSols { get; init; }
+    public double DescentSols { get; init; }
 }
 
 public sealed class ColonySnapshot

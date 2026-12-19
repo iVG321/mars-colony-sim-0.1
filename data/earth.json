@@ -76,5 +76,18 @@
     "kit:brick_press":     { "price": 8 },
     "kit:metal_shop":      { "price": 10 }
   },
+  "depot": {
+    "_about": "The orbital supply depot (early loop, Ivo 2026-12-19): Earth parked a small depot in Mars orbit before the founding crew landed. Mission Support buys a drop capsule off it at any time, not only at a launch window; the capsule comes down on the cargo pad as crates. What the depot holds at the start is all there is: it is never restocked, so its stock is a clock you can see run down. No express ship from Earth (unphysical, ruled out). Lines are catalogue items (their label, resource and kg); count and price are the depot's own. Prices are about 1.8x the launch manifest's: the goods cost what Earth asks, the capsule and the stock waiting in orbit cost the rest. Checked with economy-view.bat (2026-12-19): a Mars-made spare costs 0.013 MS/kg once a lathe runs, Earth's 0.10 MS/kg, the depot's 0.175: the depot is for now, the lathe for later. The first goals pay about 30 MS by sol 10, so two or three drops: a choice, not a shopping list (levers, Ivo tunes)",
+    "drop_sols": { "value": 2.5, "unit": "sol", "status": "assumption", "note": "From the buy to the crates on the pad: the depot waits for its orbit to pass over the site, deorbits a capsule, entry, parachute and retro-rockets. Order of a few orbits of phasing; not sourced" },
+    "descent_min": { "value": 30, "unit": "min", "status": "placeholder", "note": "For the view: how long before touchdown the capsule shows in the sky, falling under its parachute (30 game minutes = 30 s at 1x)" },
+    "stock": {
+      "spares_crate":     { "count": 3, "price": 7,  "note": "One repair's worth each: the CO2 scrubber rack's first wear-out comes near sol 25 in the start" },
+      "food_pallet":      { "count": 1, "price": 8,  "note": "About 100 crew-sols of packaged food" },
+      "buffer_gas":       { "count": 2, "price": 6,  "note": "Nitrogen for the cabin's leaks and lock cycles" },
+      "kit:solar_tile":   { "count": 4, "price": 5,  "note": "A tile kit: the cell packs of 0.1 (about 1 kW at noon in clear air)" },
+      "kit:battery_bank": { "count": 1, "price": 11, "note": "A second bank: the night, and the storm's dim sols, on stored power" }
+    }
+  },
+
   "catalogue_note": "What Mission Support buys. A kit line is one whole kit of that kind (its header's kit_kg), crated on the pad when its ship lands. Prices are MS (placeholders, Ivo tunes)"
 }

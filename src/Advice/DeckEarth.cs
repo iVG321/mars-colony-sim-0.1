@@ -71,10 +71,44 @@ public static partial class Deck
             fleet.Add(ShipRow(s, sh));
         return new[]
         {
-            new DeckColumn(string.Format(Inv, "MANIFEST · WINDOW {0} · LAUNCHES SOL {1:0} · {2:0} {3} LEFT", e.NextWindow, e.LaunchSol, e.MsHeld, e.Unit), man),
+            new DeckColumn(string.Format(Inv, "{0:0} {1} TO SPEND · DEPOT AND MANIFEST", e.MsHeld, e.Unit), DepotRows(s, e).Concat(man.Prepend(
+                new DeckRow(string.Format(Inv, "Manifest, window {0}", e.NextWindow), string.Format(Inv, "launches sol {0:0}", e.LaunchSol), Tone.Calm,
+                    "The next launch window: lines on it fly then and land months later on the split fleet"))).ToList()),
             new DeckColumn("THE FLEET", fleet),
         };
     }
+
+    /// <summary>The depot column: the capsules on their way (when each lands), the ones just down, what the depot still holds, the last buy's words.</summary>
+    static List<DeckRow> DepotRows(ColonySnapshot s, EarthSnap e)
+    {
+        var rows = new List<DeckRow>();
+        foreach (var d in e.Drops.Where(x => !x.Down).OrderBy(x => x.LandSol))
+            rows.Add(new DeckRow($"Capsule: {d.Label}", string.Format(Inv, "lands sol {0:0.0}", d.LandSol), Tone.Good,
+                string.Format(Inv, "Dropped from the depot: it comes down beside the cargo pad sol {0:0.0}, in {1:0.0} sols, and its crates go on the pad", d.LandSol, Math.Max(0, d.LandSol - s.Sol))));
+        foreach (var d in e.Drops.Where(x => x.Down && s.Sol - x.LandSol < 1).OrderByDescending(x => x.LandSol))
+            rows.Add(new DeckRow($"Capsule down: {d.Label}", string.Format(Inv, "sol {0:0.0}", d.LandSol), Tone.Calm, "Its crates are on the cargo pad"));
+        int left = e.Depot.Sum(d => d.Left), start = e.Depot.Sum(d => d.Start);
+        rows.Add(new DeckRow("Orbital depot (amber chips)", $"{left} of {start} drops left", left == 0 ? Tone.Notice : Tone.Calm,
+            string.Format(Inv, "Earth parked it in orbit before sol 0. A drop lands on the cargo pad {0:0.0} sols after you buy it. It is never restocked: what it holds is all there is", e.DropSols)));
+        return rows;
+
+    }
+
+    /// <summary>A depot chip's hover: what one drop carries, its price, how long it takes, what is left.</summary>
+    public static string DepotTip(EarthSnap e, DepotSnap d) => string.Format(Inv,
+        "{0}: {1}{2:0} {3} a drop, on the cargo pad {4:0.0} sols after you buy it. The depot holds {5} of {6}; it is never restocked.\nClick buys one now.",
+        d.Label, d.Kg > 0 ? string.Format(Inv, "{0:0} kg, ", d.Kg) : "", d.Price, e.Unit, e.DropSols, d.Left, d.Start);
+
+    /// <summary>Why a drop of this line cannot be bought now, or null: the toast says it and nothing is sent.</summary>
+    public static string? DepotRefusal(EarthSnap e, DepotSnap d) =>
+        d.Left <= 0 ? $"The depot has no {d.Label.ToLowerInvariant()} left"
+        : d.Price > e.MsHeld + 1e-9 ? string.Format(Inv, "{0} costs {1:0} {2}; the account holds {3:0}. Goals met pay into it (G)", d.Label, d.Price, e.Unit, e.MsHeld)
+        : null;
+
+    /// <summary>The toast after a buy.</summary>
+    public static string DepotBought(EarthSnap e, DepotSnap d, double sol) => string.Format(Inv,
+        "Drop bought: {0} for {1:0} {2}. Its capsule lands by the cargo pad sol {3:0.0}", d.Label, d.Price, e.Unit, sol + e.DropSols);
+
 
     static DeckRow ShipRow(ColonySnapshot s, ShipSnap sh)
     {

@@ -330,13 +330,29 @@ public static class Loader
             founding.Add(new FoundingWave((int)Num(f, "seats", 0), lines));
         }
         if (founding.Count > ships.Count) throw new DataException("earth.json: more founding waves than ships");
+        var depot = new List<DepotLine>();
+        double dropS = 0, descentS = 0;
+        if (r.TryGetProperty("depot", out var dp))
+        {
+            dropS = V(dp, "drop_sols") * sol;
+            descentS = V(dp, "descent_min") * 60;
+            foreach (var l in dp.GetProperty("stock").EnumerateObject())
+            {
+                if (l.Name.StartsWith('_')) continue;
+                if (!cat.TryGetValue(l.Name, out var it) || it.Seat) throw new DataException($"earth.json depot: '{l.Name}' is not a cargo line of the catalogue");
+                int count = (int)Num(l.Value, "count", -1);
+                double price = Num(l.Value, "price", -1);
+                if (count < 0 || price < 0) throw new DataException($"earth.json depot {l.Name}: needs a count and a price");
+                depot.Add(new DepotLine(l.Name, count, price));
+            }
+        }
         return new EarthDef
         {
             MsResource = msRes, MsStart = V(ms, "start"), Goals = goals, LandsSol = lands,
             PeriodS = V(w, "period_days") * day, CrewTransitS = V(w, "crew_transit_days") * day, OrbitSuppliesS = V(w, "orbit_supplies_sols") * sol, SeatCheckSols = V(w, "seat_check_sols"),
             LandingCheckSols = V(w, "landing_check_sols"), LandingRecheckS = V(w, "landing_recheck_sols") * sol, CheckCrewSols = V(w, "check_crew_sols"),
             NoLaunchWhileParked = V(w, "no_launch_while_parked") > 0, ZoneX = zone[0].GetDouble(), ZoneY = zone[1].GetDouble(), SpacingM = V(w, "landing_spacing_m"), RampFootM = V(w, "ramp_foot_m"),
-            Ships = ships, Founding = founding, Catalogue = cat, CatalogueOrder = order,
+            Ships = ships, Founding = founding, Catalogue = cat, CatalogueOrder = order, Depot = depot, DepotDropS = dropS, DepotDescentS = descentS,
         };
     }
 

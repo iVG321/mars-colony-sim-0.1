@@ -247,6 +247,9 @@ public sealed partial class Hud : CanvasLayer
     {
         var chips = new List<ManifestChip>();
         if (s.Earth is not { } e) return chips;
+        // the orbital depot first: a click buys one drop capsule now
+        foreach (var d in e.Depot)
+            chips.Add(new ManifestChip("depot:" + d.Item, d.Label, $"{d.Price:0} {e.Unit}", 0, d.Price <= e.MsHeld + 1e-9, Deck.DepotTip(e, d), Depot: true, Left: d.Left));
         foreach (var c in e.Catalogue)
         {
             int n = e.Manifest.FirstOrDefault(l => l.Item == c.Item)?.Count ?? 0;

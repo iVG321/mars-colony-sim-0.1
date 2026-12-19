@@ -237,6 +237,9 @@ public sealed record GoalDef(string Id, string Label, double Pays, string? Built
 /// <summary>A line Mission Support buys: a crew seat, or kg of a resource (a kit is its building's kit_kg of kit_&lt;kind&gt;).</summary>
 public sealed record CatalogueItem(string Id, string Label, double Price, bool Seat, string? Resource, double Kg);
 
+/// <summary>A line of the orbital supply depot (data/earth.json depot): a catalogue item, how many the depot holds at the start, its price in MS.</summary>
+public sealed record DepotLine(string Item, int Count, double Price);
+
 /// <summary>One ship of a window's split fleet: who and what it can carry.</summary>
 public sealed record ShipDef(string Label, int Seats, double CargoKg);
 
@@ -269,6 +272,11 @@ public sealed class EarthDef
     public required IReadOnlyDictionary<string, CatalogueItem> Catalogue { get; init; }
     /// <summary>The catalogue in data order, for the manifest.</summary>
     public required IReadOnlyList<string> CatalogueOrder { get; init; }
+    /// <summary>The orbital supply depot: what it holds at the start (in data order), and how long a drop capsule takes from the buy to the pad (s).</summary>
+    public IReadOnlyList<DepotLine> Depot { get; init; } = Array.Empty<DepotLine>();
+    public double DepotDropS { get; init; }
+    /// <summary>For the view: how long before touchdown a drop capsule shows in the sky (s).</summary>
+    public double DepotDescentS { get; init; }
 }
 
 /// <summary>The kinds of colony work a colonist can be set to do first, normally, last or never (Plan's PriorityOrder). A plant's

@@ -19,7 +19,7 @@ public static class Program
         double sols = 100; int crew = 0; int benchTicks = 0; int printEvery = 10; double horizon = 30; double reportHour = 3;
         double? checkSavesAt = null; bool saveBench = false; double? flowsFrom = null;
         var places = new List<Order>(); bool traceSites = false, buildRun = false;
-        var manifest = new List<(double Sol, ManifestOrder Order)>();
+        var manifest = new List<(double Sol, Order Order)>();
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -47,6 +47,12 @@ public static class Program
                 {
                     var a = args[++i].Split(',');
                     manifest.Add((double.Parse(a[0], Inv), new ManifestOrder(a[1], int.Parse(a[2], Inv))));
+                    break;
+                }
+                case "--depot": // sol,item: buy one drop capsule of a depot line at that sol (Mission Support pays)
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new DepotOrder(a[1])));
                     break;
                 }
                 default: Console.Error.WriteLine($"unknown argument {args[i]}"); return 2;
@@ -92,7 +98,7 @@ public static class Program
     }
 
     static int Run(string dataDir, string scenario, int crew, double sols, int printEvery, double horizon, double reportHour, List<Order> places, bool traceSites,
-        List<(double Sol, ManifestOrder Order)> manifest, double? flowsFrom = null)
+        List<(double Sol, Order Order)> manifest, double? flowsFrom = null)
     {
         var host = ColonyHost.Load(dataDir, scenario, crew);
         foreach (var o in places)
@@ -114,7 +120,7 @@ public static class Program
         {
             while (nextLine < manifest.Count && host.TimeS / host.SolS >= manifest[nextLine].Sol)
             {
-                Console.WriteLine($"  sol {host.TimeS / host.SolS:0.0}: manifest {manifest[nextLine].Order.Item} {manifest[nextLine].Order.Delta:+0;-0}");
+                Console.WriteLine($"  sol {host.TimeS / host.SolS:0.0}: {manifest[nextLine].Order}");
                 host.Order(manifest[nextLine++].Order);
             }
             host.Step(); // the scenario's script is a standing order in the plan
@@ -193,6 +199,9 @@ public static class Program
                 e.Goals.Count(g => g.State == GoalState.Met), e.Goals.Count, e.NextWindow, e.LaunchSol, e.LaunchHeld ? " (held: a ship waits in orbit)" : "",
                 e.Manifest.Count == 0 ? "empty" : string.Join(", ", e.Manifest.Select(l => $"{l.Count} {l.Label}")),
                 e.SeatFor >= 0 ? $"seats {e.SeatFor}: {(e.SeatOk ? "booked" : "held")} {e.SeatWhy}" : ""));
+            if (e.Depot.Count > 0)
+                Console.WriteLine(string.Format(Inv, "  depot: {0} | drops {1} | {2}", string.Join(", ", e.Depot.Select(d => $"{d.Left}/{d.Start} {d.Label} {d.Price:0}")),
+                    e.Drops.Count == 0 ? "none" : string.Join(", ", e.Drops.Select(d => $"{d.Label} {(d.Down ? "down" : "lands")} sol {d.LandSol:0.0}")), e.DepotNote));
             foreach (var sh in e.Ships.Where(x => x.State != ShipState.Down || x.LandSol > s.Sol - 10))
                 Console.WriteLine(string.Format(Inv, "  ship: {0} (window {1}) {2}, {3} seats, {4}{5}", sh.Label, sh.Window,
                     sh.State switch { ShipState.Flying => $"arrives sol {sh.LandSol:0}", ShipState.Parked => $"parked in orbit since sol {sh.ParkedSol:0.0}, supplies {sh.SuppliesLeftSols:0.0} sols: {sh.Why}", _ => $"down at {sh.X:0},{sh.Y:0}" },

@@ -403,6 +403,20 @@ public partial class GameSession : Node3D
                     }
                 }
                 else if (id.StartsWith("pick:", StringComparison.Ordinal)) { Select(id[5..]); }
+                else if (id.StartsWith("manifest:+depot:", StringComparison.Ordinal) || id.StartsWith("depot:", StringComparison.Ordinal))
+                {
+                    // a depot chip, or a hint's button: one drop capsule, paid now; the words come back with the snapshot
+                    string item = id[(id.IndexOf("depot:", StringComparison.Ordinal) + 6)..];
+                    var e0 = s.Earth;
+                    var line = e0?.Depot.FirstOrDefault(d => d.Item == item);
+                    if (e0 != null && line != null)
+                    {
+                        string? no = Deck.DepotRefusal(e0, line);
+                        if (no != null) Said?.Invoke(no);
+                        else { _live.Order(new DepotOrder(item)); Said?.Invoke(Deck.DepotBought(e0, line, s.Sol)); }
+                    }
+                }
+                else if (id.StartsWith("manifest:-depot:", StringComparison.Ordinal)) { }
                 else if (id.StartsWith("manifest:", StringComparison.Ordinal))
                 {
                     // the Earth tab's catalogue: a click adds a line, a right click (or shift) takes one off
@@ -508,6 +522,7 @@ public partial class GameSession : Node3D
         _marks.Lit(s.Colonists, _boxing ? _boxLit : NoCrew, now, _buildings.IndoorFloorY);
         _crates.Draw(s, now, _buildings.IndoorFloorY);
         _ships.Draw(s);
+        _ships.DrawDrops(s, now);
         PlaceGhost(s);
         PlaceMarker(s, now);
         double wall = Time.GetTicksMsec() / 1000.0;
