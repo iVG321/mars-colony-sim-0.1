@@ -46,6 +46,19 @@ public sealed partial class Colony
                 In = ins, Out = outs, Operated = m.COperate[c] >= 0,
             });
         }
+        var groundOf = new GroundSnap?[m.BuildingCount];
+        for (int c = 0; c < m.ConvCount; c++)
+        {
+            int gp = m.CGround[c];
+            if (gp < 0 || double.IsInfinity(m.GroundCapKg[gp])) continue;
+            int o = -1;
+            for (int k = 0; k < m.COutCount[c] && o < 0; k++) if (m.COutNet[m.COutStart[c] + k] >= 0) o = m.COutStart[c] + k;
+            if (o < 0) continue;
+            double y = m.COutRate[o] / m.CGroundRate[c]; // the yield per kg dug
+            string kind = _sites.Ground[gp].Kind;
+            groundOf[m.CBuilding[c]] = new GroundSnap(m.Data.Ground.TryGetValue(kind, out var gd) ? gd.Name : kind, m.ResId[m.NetRes[m.COutNet[o]]],
+                Math.Max(0, m.GroundCapKg[gp] - _groundDug[gp]) * y, m.GroundCapKg[gp] * y);
+        }
         var flows = BuildingFlows();
         var own = new List<StoreSnap>?[m.BuildingCount];
         for (int i = 0; i < m.StoreCount; i++)
@@ -125,7 +138,7 @@ public sealed partial class Colony
                 bump, run[b], minCond[b], machines[b] > 0 && machinesDead[b] == machines[b], power[b],
                 (IReadOnlyList<PartRunSnap>?)parts[b] ?? Array.Empty<PartRunSnap>())
             {
-                X = m.BX[b], Y = m.BY[b], RotDeg = m.BRot[b], HalfX = m.BHalfX[b], HalfY = m.BHalfY[b], Indoor = m.BIndoor[b],
+                X = m.BX[b], Y = m.BY[b], RotDeg = m.BRot[b], HalfX = m.BHalfX[b], HalfY = m.BHalfY[b], Indoor = m.BIndoor[b], Ground = groundOf[b],
                 Off = Plan.IsOff(m.BId[b]), Switchable = m.BSwitchable[b], BumpedBand = bumped,
                 Flows = (IReadOnlyList<FlowSnap>?)flows[b] ?? Array.Empty<FlowSnap>(),
                 Stores = (IReadOnlyList<StoreSnap>?)own[b] ?? Array.Empty<StoreSnap>(),

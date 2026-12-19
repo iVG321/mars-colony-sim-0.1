@@ -22,6 +22,8 @@ public sealed record BuildingSnap(
     public double HalfX { get; init; }
     public double HalfY { get; init; }
     public bool Indoor { get; init; }
+    /// <summary>The finite ground patch it digs, or null.</summary>
+    public GroundSnap? Ground { get; init; }
     /// <summary>Switched off in the plan (the player's intent, not a cut).</summary>
     public bool Off { get; init; }
     public bool Switchable { get; init; }
@@ -177,7 +179,11 @@ public sealed record CrewMemberSnap(
 
 /// <summary>Why a converter wanted less than full: its output store is full (Resource names it), there is no store for its output, a store
 /// is at its target, a part is worn, it is switched off, or there are too few crew at its seat.</summary>
-public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew }
+public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut }
+
+/// <summary>The finite ground patch a building digs (the icy patch): its name, what digging it yields (resource id), and how much of that
+/// is left in it and was there at the start (kg of the yield, at the digger's own yield per kg dug).</summary>
+public sealed record GroundSnap(string Name, string Yield, double LeftKg, double CapKg);
 
 /// <summary>One converter of a building: how hard it ran (share of rated) and how hard it wanted to, and what held its want down
 /// (HeldResource: the store's resource for Full, NoStore and Target).</summary>
@@ -361,6 +367,11 @@ public sealed class ForecastSnapshot
     /// <summary>Spares: when the stores fall under one repair's worth in the run ahead (null: not within the horizon), and the
     /// stock at the start and the end of the run ahead (kg). The trend between them says whether the chain keeps up.</summary>
     public double? SparesOutSols { get; init; }
+    /// <summary>A dug patch (near ice) running out: the patch's name, and sols until it is dug out (inside the horizon if it empties there,
+    /// else the run's dig rate carried on: an extrapolation, said as such). Null: nothing digs a finite patch.</summary>
+    public string? GroundName { get; init; }
+    public double? GroundOutSols { get; init; }
+    public bool GroundOutInHorizon { get; init; }
     public double SparesStartKg { get; init; }
     public double SparesEndKg { get; init; }
     public double SparesRepairKg { get; init; }

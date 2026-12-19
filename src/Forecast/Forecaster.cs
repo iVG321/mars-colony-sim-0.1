@@ -92,6 +92,8 @@ public static class Forecaster
         string? airWhat = null, airCell = null, tempWhat = null, brkPart = null, brkId = null;
         bool brkNoSpares = false;
         var p0 = copy.Probe();
+        var ground0 = copy.DugGround();
+        var groundOutAt = new double?[ground0.Count];
         double? spares = null; double sparesEnd = p0.SparesKg;
         double minBat = p0.MinBatteryFrac, minK = p0.MinHomeK, maxK = p0.MaxHomeK;
         int broken0 = p0.Broken;
@@ -118,6 +120,8 @@ public static class Forecaster
             if (temp == null && p.MinHomeK < cold) { temp = sols; tempWhat = "a home under the cold harm line"; }
             if (temp == null && p.MaxHomeK > hot) { temp = sols; tempWhat = "a home over the heat harm line"; }
             if (death == null && copy.Dead > dead0) death = sols;
+            for (int g = 0; g < ground0.Count; g++)
+                if (groundOutAt[g] == null && ground0[g].LeftKg > 1e-6 && copy.GroundLeftKg(ground0[g].Patch) <= 1e-6) groundOutAt[g] = sols;
             sparesEnd = p.SparesKg;
             if (spares == null && p.RepairKg > 0 && p.SparesKg < p.RepairKg && p0.SparesKg >= p0.RepairKg) spares = sols;
             if (brk == null && p.Broken > broken0)
@@ -147,6 +151,15 @@ public static class Forecaster
         var crowd = copy.FirstCrowdedLanding(start);
         double? crowdAt = crowd is { } cr ? (cr.AtS - start) / sol : null;
         var (crowdThen, crowdThenWhat) = crowdAt is { } ca ? After(ca) : (null, null);
+        // a dug patch running out: inside the horizon if it emptied there, else its dig rate in the run carried on (the soonest patch)
+        string? groundName = null; double? groundOut = null; bool groundIn = false;
+        var ground1 = copy.DugGround();
+        for (int g = 0; g < ground0.Count && g < ground1.Count; g++)
+        {
+            double rate = (ground1[g].DugKg - ground0[g].DugKg) / horizonSols;
+            double? outAt = ground0[g].LeftKg <= 1e-6 ? 0 : groundOutAt[g] ?? (rate > 0 ? horizonSols + ground1[g].LeftKg / rate : null);
+            if (outAt is { } o && (groundOut == null || o < groundOut)) { groundOut = o; groundName = ground0[g].Name; groundIn = o <= horizonSols; }
+        }
         var hits = new List<FloorHitSnap>();
         for (int b = 0; b < floorAt.Length; b++)
             if (floorAt[b] is { } at) hits.Add(new FloorHitSnap(bandNames[b], at, floorCut[b]!));
@@ -162,6 +175,7 @@ public static class Forecaster
             BreakSols = brk, BreakPart = brkPart, BreakBuildingId = brkId, BreakNoSpares = brkNoSpares,
             SparesOutSols = spares ?? (p0.RepairKg > 0 && p0.SparesKg < p0.RepairKg ? 0 : null),
             SparesStartKg = p0.SparesKg, SparesEndKg = sparesEnd, SparesRepairKg = p0.RepairKg,
+            GroundName = groundName, GroundOutSols = groundOut, GroundOutInHorizon = groundIn,
         };
     }
 }

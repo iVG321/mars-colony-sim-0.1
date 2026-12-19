@@ -11,10 +11,10 @@ namespace MarsColony.Sim;
 public sealed partial class Colony
 {
     /// <summary>Why a converter wanted less than full this tick (the term that held it lowest).</summary>
-    internal const byte HeldNone = 0, HeldOff = 1, HeldNoStore = 2, HeldFull = 3, HeldTarget = 4, HeldWorn = 5, HeldCrew = 6;
+    internal const byte HeldNone = 0, HeldOff = 1, HeldNoStore = 2, HeldFull = 3, HeldTarget = 4, HeldWorn = 5, HeldCrew = 6, HeldDugOut = 7;
 
     // ---- the last tick's picture (saved with the question and answer)
-    byte[] _cHeld = Array.Empty<byte>();   // per converter: HeldNone..HeldCrew
+    byte[] _cHeld = Array.Empty<byte>();   // per converter: HeldNone..HeldDugOut
     int[] _cHeldNet = Array.Empty<int>();  // per converter: the net a store reason names, -1 if none
 
     // ---- scratch

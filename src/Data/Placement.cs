@@ -76,14 +76,20 @@ public static class Placement
 
     /// <summary>Does the footprint lie wholly inside one patch of its sits_on ground kind? (True for a kind that may stand anywhere.)</summary>
     public static bool OnGround(BuildingDef d, double x, double y, double rot, IReadOnlyList<GroundPatch>? ground)
+        => d.SitsOn == null || GroundUnder(d, x, y, rot, ground) >= 0;
+
+    /// <summary>The patch (index into ground) of its sits_on kind that a building at (x, y, rot) stands wholly inside, -1 if none.</summary>
+    public static int GroundUnder(BuildingDef d, double x, double y, double rot, IReadOnlyList<GroundPatch>? ground)
     {
-        if (d.SitsOn == null) return true;
-        if (ground == null) return false;
+        if (d.SitsOn == null || ground == null) return -1;
         var (hx, hy) = Half(d, rot);
-        foreach (var g in ground)
+        for (int i = 0; i < ground.Count; i++)
+        {
+            var g = ground[i];
             if (g.Kind == d.SitsOn && x - hx >= g.X - g.W / 2 - Eps && x + hx <= g.X + g.W / 2 + Eps && y - hy >= g.Y - g.D / 2 - Eps && y + hy <= g.Y + g.D / 2 + Eps)
-                return true;
-        return false;
+                return i;
+        }
+        return -1;
     }
 
     /// <summary>May a building of this kind stand at (x, y, rot) among the others, on this ground? The first blocker by the largest shortfall.

@@ -214,6 +214,8 @@ public static class Program
         string Clock(double? v) => v is { } x ? x.ToString("0.0", Inv) + " sols" : $"> {horizon:0} sols";
         Console.WriteLine($"  forecast: air {Clock(f.AirSols)}{(f.AirWhat != null ? $" ({f.AirWhat})" : "")}, water {Clock(f.WaterSols)}, food {Clock(f.FoodSols)}, battery empty {Clock(f.BatteryEmptySols)} (lowest {f.BatteryMinFrac * 100:0.0}%), deaths ahead {f.DeathsAhead}, " +
             $"no spares {(f.SparesOutAtRateSols is { } so ? (f.SparesOutSols != null ? $"in {so:0.0} sols" : $"in ~{so:0} sols at this rate") : f.SparesGrowing ? "never at this rate" : $"> {horizon:0} sols (none used)")} ({f.SparesStartKg:0} -> {f.SparesEndKg:0} kg)");
+        if (f.GroundName != null) Console.WriteLine(string.Format(Inv, "  ground: {0} dug out {1}", f.GroundName,
+            f.GroundOutSols is { } gs ? string.Format(Inv, "{0}{1:0} sols (sol {2:0}){3}", f.GroundOutInHorizon ? "in " : "in ~", gs, f.StartSol + gs, f.GroundOutInHorizon ? "" : " at this rate") : "never at this rate"));
         if (f.SeatsFor > 0) Console.WriteLine($"  earth's word on {f.SeatsFor} seats: {f.SeatsWhy}");
         if (f.CrowdedSols is { } cs) Console.WriteLine(string.Format(Inv, "  crowded landing ahead: {0} sol {1:0} ({2}){3}", f.CrowdedShip, Math.Floor(f.StartSol + cs), f.CrowdedNote,
             f.CrowdedThenSols is { } ct ? string.Format(Inv, ", {0} sol {1:0}", f.CrowdedThenWhat, Math.Floor(f.StartSol + ct)) : ""));

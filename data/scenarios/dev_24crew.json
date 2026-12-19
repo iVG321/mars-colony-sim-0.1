@@ -8,7 +8,7 @@
       "id": "base",
       "x": 0, "y": 0,
       "ground": [
-        { "id": "ice-near", "kind": "icy_soil", "x": 30, "y": -32, "w": 24, "d": 20 }
+        { "id": "ice-near", "kind": "icy_soil", "x": 30, "y": -32, "w": 10, "d": 8, "note": "Dev only: a small patch (about 4 t of ice) so a run sees it dug out; the starts have 24 x 20 m (about 25 t)" }
       ],
       "buildings": [
         { "kind": "base_t1", "id": "base", "x": 0, "y": 0, "start": { "water_clean_kg": 1000, "water_dirty_kg": 65, "food_kg": 500, "n2_bottled_kg": 60 } },
@@ -18,8 +18,9 @@
         { "kind": "crew_quarters", "id": "q3", "x": 33, "y": 0, "start": { "food_kg": 300 } },
         { "kind": "crew_quarters", "id": "q4", "x": 44, "y": 0, "start": { "food_kg": 300 } },
         { "kind": "crew_quarters", "id": "q5", "x": 55, "y": 0, "start": { "food_kg": 300 } },
-        { "kind": "cargo_pad", "id": "pad", "x": -16, "y": -8, "start": { "spares_kg": 2000, "food_kg": 1500, "n2_bottled_kg": 200 },
+        { "kind": "cargo_pad", "id": "pad", "x": -16, "y": -8, "start": { "spares_kg": 2000, "food_kg": 3000, "n2_bottled_kg": 300 },
           "kits": { "ice_drill": 1, "ice_melter": 1, "water_tank_farm": 1, "water_recycler": 1 } },
+        { "kind": "cargo_pad", "id": "pad-2", "x": -30, "y": -8, "start": { "spares_kg": 2000, "n2_bottled_kg": 300 }, "start_note": "Dev only: a second pad of spares and buffer gas so 24+ crew outlive the spares wall (no workshop chain here) and the run reaches the ice patch running out" },
         { "kind": "solar_tile", "id": "solar-1", "x": -5.0, "y": -9 },
         { "kind": "solar_tile", "id": "solar-2", "x": -2.5, "y": -9 },
         { "kind": "solar_tile", "id": "solar-3", "x": 0.0, "y": -9 },

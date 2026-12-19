@@ -54,6 +54,9 @@ A placed building is a **site**: it stands in the layout as under way, with a st
 
 Kinds of ground (shallow icy soil...) with a name and their numbers. A scenario's site lists its patches: `"ground": [{ "id", "kind", "x", "y", "w", "d" }]`,
 rectangles in metres from the site's origin; copies of a site for scale bring their own. The view draws them; the placement rule reads them for `sits_on`.
+A kind with `depth_m` and `soil_density_kg_m3` is finite: a patch holds w x d x depth x density of soil. A converter of a `sits_on` building whose
+input is `intake_<that kind>` digs the patch it stands on; the patch counts down as it runs, its want is held to what is left (why: "dug out"),
+its card shows what is left in its main product's terms, and the forecast names the sol it runs out.
 
 ## Heat and wear parts
 

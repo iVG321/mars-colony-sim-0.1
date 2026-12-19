@@ -19,3 +19,9 @@ After: no water rows at any crew size up to 1000. 50 crew runs 1 drill, 1 melter
 - dev_24crew (24 crew, grows to 28 at sol 125) with the chain placed: 150 sols, 0 deaths, clean water held at its 90 % line (4,590 kg), dirty 0.1 kg. Without the chain all 24 die of thirst by sol ~50.
 - Carry-overs seen at 24+ crew, not water: buffer gas runs out ~sol 150, spares run low, airlock room runs hot.
 - 1000 bench: +~0.05 ms/tick. That is the cost of one more resource (every resource gets a net on every site, used or not); a dummy resource on main costs the same. Follow-up idea: skip nets with no store and no demand.
+
+## Finite near ice (Ivo 12-19)
+- The patch holds area x depth x soil density (depth 0.5 m, assumption): 24 x 20 m = 360 t of soil, about 25 t of ice. Drills on it count it down and stop "dug out".
+- Drill card: "Shallow icy ground: 18.0 t ice left". Forecast: "dug out in ~N sols (sol M) at this rate" (carried on past the 30-sol run), exact inside it; Needs-you row within 60 sols (Notice), 30 (Warning), then "dug out: water now rests on the recyclers and Earth".
+- 4-crew: the drill idles once tanks reach 90%, so the patch lasts (hundreds of sols+). 50 crew (economy view: a drill at ~40%) is about a year. dev_24crew uses a quarter-size patch (about 4 t) to see the end: forecast from sol ~19, dug out sol 49, water then falls ~24 kg/sol between Earth ships.
+- dev_24crew dies at sol ~182 of an O2 wall, not water: the base O2 generator runs 86% at 24 crew and can't carry 28 (O2 falls from sol 125, forecast flags hypoxia 25 sols ahead), the landing at sol 180 crowds to 32.
