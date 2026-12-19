@@ -214,6 +214,7 @@ public static class Program
         string Clock(double? v) => v is { } x ? x.ToString("0.0", Inv) + " sols" : $"> {horizon:0} sols";
         Console.WriteLine($"  forecast: air {Clock(f.AirSols)}{(f.AirWhat != null ? $" ({f.AirWhat})" : "")}, water {Clock(f.WaterSols)}, food {Clock(f.FoodSols)}, battery empty {Clock(f.BatteryEmptySols)} (lowest {f.BatteryMinFrac * 100:0.0}%), deaths ahead {f.DeathsAhead}, " +
             $"no spares {(f.SparesOutAtRateSols is { } so ? (f.SparesOutSols != null ? $"in {so:0.0} sols" : $"in ~{so:0} sols at this rate") : f.SparesGrowing ? "never at this rate" : $"> {horizon:0} sols (none used)")} ({f.SparesStartKg:0} -> {f.SparesEndKg:0} kg)");
+        foreach (var stk in f.StockOuts) Console.WriteLine(string.Format(Inv, "  stock: {0} in {1}{2:0.0} sols (sol {3:0}), {4:0.0} kg now", stk.What, stk.InHorizon ? "" : "~", stk.Sols, Math.Floor(f.StartSol + stk.Sols), stk.NowKg));
         if (f.GroundName != null) Console.WriteLine(string.Format(Inv, "  ground: {0} dug out {1}", f.GroundName,
             f.GroundOutSols is { } gs ? string.Format(Inv, "{0}{1:0} sols (sol {2:0}){3}", f.GroundOutInHorizon ? "in " : "in ~", gs, f.StartSol + gs, f.GroundOutInHorizon ? "" : " at this rate") : "never at this rate"));
         if (f.SeatsFor > 0) Console.WriteLine($"  earth's word on {f.SeatsFor} seats: {f.SeatsWhy}");

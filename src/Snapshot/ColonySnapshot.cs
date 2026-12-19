@@ -183,6 +183,10 @@ public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOu
 
 /// <summary>The finite ground patch a building digs (the icy patch): its name, what digging it yields (resource id), and how much of that
 /// is left in it and was there at the start (kg of the yield, at the digger's own yield per kg dug).</summary>
+/// <summary>A clocked stock running out: its words (resources.json runs_out, runs_out_then), in how many sols, whether inside the forecast
+/// run (else the run's trend carried on), and its kg now.</summary>
+public sealed record StockOutSnap(string Resource, string What, string Then, string Cell, double Sols, bool InHorizon, double NowKg);
+
 public sealed record GroundSnap(string Name, string Yield, double LeftKg, double CapKg);
 
 /// <summary>One converter of a building: how hard it ran (share of rated) and how hard it wanted to, and what held its want down
@@ -369,6 +373,9 @@ public sealed class ForecastSnapshot
     public double? SparesOutSols { get; init; }
     /// <summary>A dug patch (near ice) running out: the patch's name, and sols until it is dug out (inside the horizon if it empties there,
     /// else the run's dig rate carried on: an extrapolation, said as such). Null: nothing digs a finite patch.</summary>
+    /// <summary>Stocks data keeps a clock on (resources.json runs_out) that empty within twice the horizon: inside the run, or the run's
+    /// trend carried on. Soonest first.</summary>
+    public IReadOnlyList<StockOutSnap> StockOuts { get; init; } = Array.Empty<StockOutSnap>();
     public string? GroundName { get; init; }
     public double? GroundOutSols { get; init; }
     public bool GroundOutInHorizon { get; init; }

@@ -270,6 +270,24 @@ public sealed partial class Colony
         return list;
     }
 
+    /// <summary>The resources data puts a run-out clock on (resources.json runs_out), by index: the forecast watches their stock.</summary>
+    public IReadOnlyList<(int Res, ResourceDef Def)> ClockedStocks()
+    {
+        var m = M; var list = new List<(int, ResourceDef)>();
+        for (int r = 0; r < m.ResId.Length; r++)
+            if (m.Data.Resources.TryGetValue(m.ResId[r], out var rd) && rd.RunsOut.Length > 0) list.Add((r, rd));
+        return list;
+    }
+
+    /// <summary>A resource's stock at the site that holds least of it (kg; NaN where no site stores it): cheap, for the forecast's tick loop.</summary>
+    public double MinStockKg(int res)
+    {
+        var m = M; double min = double.NaN;
+        for (int n = 0; n < m.NetCount; n++)
+            if (m.NetRes[n] == res && m.NetFinite[n]) { double v = NetLevelNow(n); if (double.IsNaN(min) || v < min) min = v; }
+        return min;
+    }
+
     /// <summary>Soil left in a ground patch (kg): cheap, for the forecast's tick loop.</summary>
     public double GroundLeftKg(int patch) => Math.Max(0, M.GroundCapKg[patch] - _groundDug[patch]);
 

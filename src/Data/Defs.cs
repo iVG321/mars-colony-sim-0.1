@@ -22,6 +22,12 @@ public sealed class ResourceDef
     public string Tip { get; init; } = "";
     /// <summary>The top strip cell that shows it ("water", "food", "spares", "industry"), "stores" for a Colony tab row only, or "".</summary>
     public string Cell { get; init; } = "";
+    /// <summary>data "runs_out": the forecast keeps a clock on this stock (the lowest site's) and Needs you names it in these words ("buffer
+    /// gas runs out"), with "runs_out_then" after it (what follows). Empty: no clock.</summary>
+    public string RunsOut { get; init; } = "";
+    public string RunsOutThen { get; init; } = "";
+    /// <summary>data "runs_out_cell": the strip cell its run-out row points at ("o2"); else its own cell.</summary>
+    public string RunsOutCell { get; init; } = "";
 }
 
 /// <summary>A rate of one resource: per second in SI (W for energy, kg/s for mass). A vent output names its label in Vent and has Resource null;
