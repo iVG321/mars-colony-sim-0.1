@@ -91,7 +91,7 @@ public static class ViewStyle
     public const ulong PebbleSeed = 0x9E3779B97F4A7C15;
     public static readonly Color Pebble = new(0.36f, 0.19f, 0.11f);
 
-    public static readonly Color IcyGround = new(0.78f, 0.80f, 0.82f, 0.55f), IcyGroundRim = new(0.62f, 0.80f, 0.95f), IcyFleck = new(0.90f, 0.94f, 0.98f);   // shallow icy ground: frost-pale over the ochre, a blue rim so the drill's patch reads from far
+    public static readonly Color IcyGround = new(0.74f, 0.80f, 0.86f, 0.38f), IcyGroundRim = new(0.62f, 0.80f, 0.95f), IcyFleck = new(0.90f, 0.94f, 0.98f);   // shallow icy ground: frost-pale over the ochre, a blue rim so the drill's patch reads from far
     public static readonly Color Ground = new(0.54f, 0.34f, 0.23f); // Mars ochre, from the sketches (look pass: a touch less saturated, towards butterscotch)
 
     // Terrain (V2 Spec 5) [proposal; tune freely]: 250 m chunks with three levels of detail (quads a side: 2 m,

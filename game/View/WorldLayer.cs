@@ -145,13 +145,13 @@ public sealed partial class WorldLayer : Node3D
             foreach (var (sx, sz, ox, oz) in new[] { (w, t, 0f, d / 2 - t / 2), (w, t, 0f, -d / 2 + t / 2), (t, d, w / 2 - t / 2, 0f), (t, d, -w / 2 + t / 2, 0f) })
                 AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(sx, sz) }, MaterialOverride = rim, Position = new Vector3(x + ox, 0.03f, z + oz),
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-            // ice flecks: low pale lumps, about one per 6 m2, merged into one mesh
+            // ice flecks: low pale lumps, about one per 3 m2, merged into one mesh
             var parts = new List<(Mesh, Transform3D, Color)>();
             var lump = new SphereMesh { Radius = 0.5f, Height = 0.3f, RadialSegments = 6, Rings = 3 };
-            int n = (int)(w * d / 6);
+            int n = (int)(w * d / 3);
             for (int i = 0; i < n; i++)
             {
-                float px = x + rng.RandfRange(-w / 2 + 0.6f, w / 2 - 0.6f), pz = z + rng.RandfRange(-d / 2 + 0.6f, d / 2 - 0.6f), r = rng.RandfRange(0.3f, 1.1f);
+                float px = x + rng.RandfRange(-w / 2 + 0.6f, w / 2 - 0.6f), pz = z + rng.RandfRange(-d / 2 + 0.6f, d / 2 - 0.6f), r = rng.RandfRange(0.2f, 0.6f);
                 parts.Add((lump, new Transform3D(Basis.FromScale(new Vector3(r, r * 0.4f, r * rng.RandfRange(0.6f, 1.2f))), new Vector3(px, 0.02f, pz)), ViewStyle.IcyFleck));
             }
             if (parts.Count > 0) AddChild(new MeshInstance3D { Mesh = MeshMerge.Build(parts), MaterialOverride = fleck, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
