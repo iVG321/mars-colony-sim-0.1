@@ -1,0 +1,99 @@
+{
+  "_about": "The air chain (12-19, ported from the old game as numbers and design only): O2 makers that split Mars CO2 (oxygen unit -> double-stack oxygen plant -> oxygen works), buffer gas out of Mars air (atmosphere processor -> gas works), CO2 scrubbing past the habitat racks (amine scrubber -> air plant), and a gas tank farm. Each tier is cheaper per kg than the one below it (Ivo's tier rule). Nothing a plant makes goes straight into the cabin: O2 lands in the plant's own tank (bottled O2, one net with the base's reserve and the tank farm) and an O2 feed lets it into the air only while the cabin is under its O2 target (spine store_targets o2), the base's reserve path (Ivo 2026-12-19). The O2 makers sit in life support and stop at 80% of the colony's O2 tanks (spine o2_bottled fill_to_frac_by_band); the buffer gas makers run on spare power (research band), as the old processor did.",
+
+  "oxygen_unit": {
+    "header": {
+      "name": "Oxygen unit",
+      "footprint": [2, 2],
+      "clearance": { "all": 2 },
+      "ports": ["power"],
+      "build_cost": { "kit_kg": 500, "crates": 2, "crew_hours": 6, "crew": 2, "power_kw": 0.5 },
+      "build_note": "Kit 500 kg (old devices.json oxygen_plant_b mass: MOXIE's 17.1 kg flight unit for about 6 g/h, scaled by output). 6 crew-hours, placeholder",
+      "menu": "air",
+      "blurb": "A MOXIE-style hot box that splits Mars CO2 into oxygen: 4.4 kg of O2 a sol (about five crew) on 2.5 kW. The O2 goes to its own tank, then into the cabin through its feed.",
+      "unlock": "start",
+      "model": "oxygen_unit",
+      "model_note": "Old game's air pass model (reference/old-view/Models.Air.cs OxygenUnitLook): hot box, cabinet, scroll compressor, dust filter, O2 bottle, CO stack",
+      "source": "Old devices.json oxygen_plant_b: 2.5/14 kg O2 an hour at 14 kWh/kg (CO2 electrolysis runs 12 to 15 kWh/kg; ruling 2026-10-31). Efficiency 0.35 = the 4.91 kWh/kg chemistry floor (laws co_to_co2_enthalpy) / 14. MOXIE: Hecht et al., Science Advances 2022 (PMC9432831)"
+    },
+    "parts": [
+      { "part": "converter", "name": "Oxygen stack", "law": "co2_electrolysis", "o2_kg_h": 0.17857, "efficiency": 0.35, "heat_share": 0.65,
+        "note": "0.179 kg/h = 4.40 kg a sol; 2.51 kW. Mars CO2 in through the dust filter (2.75 kg a kg of O2), the CO vented (1.75 kg). heat_share = 1 - efficiency, as the O2 generator's" },
+      { "part": "converter", "name": "O2 feed", "law": "fixed", "in": { "o2_bottled_kg_h": 0.5 }, "out": { "o2_kg_h": 0.5 },
+        "note": "Its regulator into the cabin air, as the base's O2 feed: bottled O2 only while the cabin is under its O2 target, never past it. Nearly three times the stack, so a crowded cabin drains the tanks fast. No power" },
+      { "part": "store", "resource": "o2_bottled", "capacity_kg": 20, "note": "Its O2 bottle: about four sols of its own output. Placeholder" },
+      { "part": "wear", "of": "Oxygen stack", "life_run_h": 3000, "spares_kg": 40, "repair_h": 4, "note": "Cell stack and compressor scrolls: about 120 sols at full run. Placeholder (MOXIE ran 16 times on Mars without wearing out)" }
+    ]
+  },
+
+  "oxygen_plant": {
+    "header": {
+      "name": "Oxygen plant (double stack)",
+      "footprint": [3, 2],
+      "clearance": { "all": 2 },
+      "ports": ["power"],
+      "build_cost": { "kit_kg": 700, "crates": 3, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
+      "build_note": "Kit 700 kg: the unit's 500 kg and a second stack with its manifold (old oxygen_plant_mk2 mass, not sourced). 8 crew-hours, placeholder",
+      "menu": "air",
+      "blurb": "Two oxygen stacks in one hot box: 8.8 kg of O2 a sol (about ten crew) on 3.2 kW. A third less power a kg than the oxygen unit.",
+      "unlock": "start",
+      "model": "oxygen_unit_twin",
+      "model_note": "Old game's air pass model (Models.Air.cs OxygenUnitLook, twin): two hot boxes on a manifold, two compressors, two bottles",
+      "source": "Old devices.json oxygen_plant_mk2 (tier staircase 2026-12-13): the stack doubled (MOXIE scales by cells and stacks, Hecht et al. 2022), 0.357 kg/h at 9 kWh/kg: the doubled stack shares one hot box and one compressor and the leaving gas heats the incoming. MOXIE's team puts a scaled plant at about 10 kWh/kg. Efficiency 0.546 = 4.91 / 9 (assumption)"
+    },
+    "parts": [
+      { "part": "converter", "name": "Oxygen stacks", "law": "co2_electrolysis", "o2_kg_h": 0.35714, "efficiency": 0.546, "heat_share": 0.454,
+        "note": "0.357 kg/h = 8.81 kg a sol; 3.21 kW" },
+      { "part": "converter", "name": "O2 feed", "law": "fixed", "in": { "o2_bottled_kg_h": 1.0 }, "out": { "o2_kg_h": 1.0 }, "note": "As the oxygen unit's feed" },
+      { "part": "store", "resource": "o2_bottled", "capacity_kg": 40, "note": "Two bottles. Placeholder" },
+      { "part": "wear", "of": "Oxygen stacks", "life_run_h": 3000, "spares_kg": 40, "repair_h": 5, "note": "Placeholder" }
+    ]
+  },
+
+  "oxygen_works": {
+    "header": {
+      "name": "Oxygen works",
+      "footprint": [10, 7],
+      "clearance": { "all": 3, "homes": 10 },
+      "ports": ["power"],
+      "build_cost": { "parts_kg": 700, "bricks_kg": 1500, "polymer_kg": 60, "crew_hours": 60, "crew": 3, "power_kw": 2.0 },
+      "build_note": "Mars-made, no Earth kit (old oxygen_works: 'made here, never crated', 900 kg): 700 kg of building parts for the stacks' frames, manifolds and the compressor, 60 kg of polymer for seals, 1,500 kg of bricks for the hall's footing and walls. 60 crew-hours. Placeholders",
+      "menu": "air",
+      "blurb": "A hall of oxygen stacks built from Mars parts and bricks: 62 kg of O2 a sol (about 70 crew) on 17.5 kW. Half the oxygen unit's power a kg.",
+      "unlock": "start",
+      "model": "oxygen_works",
+      "model_note": "Old game's air pass model (Models.Air.cs OxygenWorksLook): a long stack hall with roof vents and an intake stack",
+      "source": "Old devices.json oxygen_works: 2.5 kg/h (Hecht et al., Science Advances 2022: a MOXIE-like system scaled several hundred times makes 2 to 3 kg/h) at 7 kWh/kg (MOXIE PI, NASA 2023: a full-scale version would use about 90% of the power; 70% of the power in the gas as Earth's best high-temperature electrolysers, an assumption). Efficiency 0.70 = 4.91 / 7"
+    },
+    "parts": [
+      { "part": "converter", "name": "Stack hall", "law": "co2_electrolysis", "o2_kg_h": 2.5, "efficiency": 0.70, "heat_share": 0.30, "min_load": 0.2,
+        "note": "2.5 kg/h = 61.6 kg a sol; 17.5 kW. min_load 0.2: the hall's stacks are kept hot, so under a fifth of its rate it shuts down instead (placeholder)" },
+      { "part": "converter", "name": "O2 feed", "law": "fixed", "in": { "o2_bottled_kg_h": 6.0 }, "out": { "o2_kg_h": 6.0 }, "note": "As the oxygen unit's feed, at the hall's size" },
+      { "part": "store", "resource": "o2_bottled", "capacity_kg": 200, "note": "Its O2 tanks: about three sols of its output. Placeholder" },
+      { "part": "wear", "of": "Stack hall", "life_run_h": 4000, "spares_kg": 80, "repair_h": 8, "note": "Placeholder: stacks are swapped a module at a time" }
+    ]
+  },
+
+  "gas_tank_farm": {
+    "header": {
+      "name": "Gas tank farm",
+      "footprint": [4, 3],
+      "clearance": { "all": 2 },
+      "ports": ["air"],
+      "build_cost": { "kit_kg": 400, "crates": 2, "crew_hours": 4, "crew": 2, "power_kw": 0.3 },
+      "build_note": "Kit 400 kg: a row of composite cylinders on a skid with their regulator (placeholder). 4 crew-hours, placeholder",
+      "menu": "air",
+      "blurb": "A row of O2 and buffer gas cylinders: 400 kg of bottled O2 and 300 kg of buffer gas, with a regulator that lets the O2 into the cabin as it is needed.",
+      "unlock": "start",
+      "model": "gas_tanks",
+      "model_note": "Clean placeholder after the old air pass's bottles (Models.Air.cs AirParts.Bottle): a row of cylinders on a skid",
+      "source": "Old devices.json gas_tank_farm (the lander's tank section, O2 200 kg, buffer gas cylinders): sizes placeholder. The O2 makers stop at 80% of the colony's O2 tanks, so a tank farm is the colony's O2 bank: about 16 sols of 30 crew"
+    },
+    "parts": [
+      { "part": "converter", "name": "O2 feed", "law": "fixed", "in": { "o2_bottled_kg_h": 2.0 }, "out": { "o2_kg_h": 2.0 }, "note": "Its regulator into the cabin air, as the base's O2 feed" },
+      { "part": "store", "resource": "o2_bottled", "capacity_kg": 400 },
+      { "part": "store", "resource": "n2_bottled", "capacity_kg": 300 },
+      { "part": "wear", "of": "O2 feed", "life_run_h": 8000, "spares_kg": 40, "repair_h": 1, "note": "Placeholder" }
+    ]
+  }
+}

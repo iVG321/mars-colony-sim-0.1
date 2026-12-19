@@ -35,6 +35,17 @@
   "water_formation_enthalpy": { "value": 285800, "unit": "J/mol", "status": "sourced", "source": "NIST Chemistry WebBook: 285.83 kJ/mol, liquid water" },
   "water_molar_mass": { "value": 0.018015, "unit": "kg/mol", "status": "sourced", "source": "IUPAC" },
 
+  "_air": "The air chain (12-19): CO2 electrolysis (MOXIE) and buffer gas out of Mars air. Mars air from the NASA NSSDC fact sheet, the separation numbers from the old thin-air model (reference/old-data/devices.json atmosphere_processor)",
+  "co_to_co2_enthalpy": { "value": 282980, "unit": "J/mol", "status": "sourced", "source": "NIST Chemistry WebBook: formation enthalpy CO2 -393.51 kJ/mol, CO -110.53 kJ/mol; the difference is what splitting CO2 to CO stores", "note": "Solid-oxide electrolysis floor: 2 x 282.98 kJ per mol of O2 = 17.7 MJ (4.9 kWh) a kg of O2 (old constants chemistry.co2_formation_enthalpy, co_formation_enthalpy)" },
+  "co_molar_mass": { "value": 0.028010, "unit": "kg/mol", "status": "sourced", "source": "IUPAC standard atomic weights" },
+  "ar_molar_mass": { "value": 0.039948, "unit": "kg/mol", "status": "sourced", "source": "IUPAC standard atomic weights (old constants gas.molar_mass.ar)" },
+  "mars_air_co2_frac": { "value": 0.951, "unit": "1", "status": "sourced", "source": "NASA NSSDC Mars fact sheet, composition by volume: CO2 95.1%" },
+  "mars_air_n2_frac": { "value": 0.0259, "unit": "1", "status": "sourced", "source": "NASA NSSDC Mars fact sheet: N2 2.59%" },
+  "mars_air_ar_frac": { "value": 0.0194, "unit": "1", "status": "sourced", "source": "NASA NSSDC Mars fact sheet: Ar 1.94%", "note": "The 0.4% left (O2, CO, trace) is counted with the CO2 in the mean molar mass, so the mole fractions sum to 1: the CO2 share is 1 - N2 - Ar for the law" },
+  "mars_air_pressure_pa": { "value": 636, "unit": "Pa", "status": "sourced", "source": "NASA NSSDC Mars fact sheet: 6.36 mb mean surface pressure (old constants environment.surface_pressure)" },
+  "air_intake_k": { "value": 210, "unit": "K", "status": "placeholder", "source": "old devices.json atmosphere_processor radiator_sink: the intake air and the intercoolers sit near the night sky's 210 K", "note": "One temperature for the whole sol; no seasons in the law yet" },
+  "co2_sublimation_heat": { "value": 571000, "unit": "J/kg", "status": "sourced", "source": "CO2 enthalpy of sublimation 25.2 kJ/mol at 195 K (NIST WebBook) / 0.044 kg/mol = 571 kJ/kg (old atmosphere_processor separation_latent_heat)" },
+
   "wind_mean_speed": { "value": 5.5, "unit": "m/s", "status": "placeholder", "source": "old constants environment.wind_mean_speed: order of magnitude from lander and rover wind records (a few m/s typically, most under 10 m/s). Not fitted", "note": "At wind_reference_height. The wind law has no gusts and no storms yet: a mean with a night peak" },
   "wind_reference_height": { "value": 1.5, "unit": "m", "status": "assumption", "source": "old constants: lander met masts (Viking about 1.6 m, InSight TWINS about 1.2 m)" },
   "wind_roughness_length": { "value": 0.01, "unit": "m", "status": "placeholder", "source": "old constants: order of the Viking lander estimates (about 1 cm, Sutton et al. 1978)", "note": "The log profile's roughness length: hub wind = mast wind x ln(hub / z0) / ln(ref / z0)" },

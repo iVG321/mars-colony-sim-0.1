@@ -24,6 +24,30 @@ public static class Rates
             return (new[] { new Flow("power", null, o2 * ePerKg), new Flow("water_clean", null, water) },
                     new[] { new Flow("o2", null, o2), new Flow(null, "h2", water - o2) });
         }
+        if (part.Law == "co2_electrolysis")
+        {
+            // solid-oxide (MOXIE): Mars CO2 in, bottled O2 out to the plant's own tank, the CO vented
+            double o2 = part.Need("o2_kg_h") / 3600;
+            double mO2 = data.Resources["o2"].MolarMass;
+            double ePerKg = Electrolysis.Co2EnergyPerKgO2(data.Law("co_to_co2_enthalpy"), mO2, part.Need("efficiency"));
+            double co2 = o2 * Electrolysis.Co2PerKgO2(data.Resources["co2"].MolarMass, mO2);
+            return (new[] { new Flow("power", null, o2 * ePerKg), new Flow(null, "intake_mars_co2", co2) },
+                    new[] { new Flow("o2_bottled", null, o2), new Flow(null, "co", co2 - o2) });
+        }
+        if (part.Law == "air_separation")
+        {
+            // buffer gas from Mars air: compress, freeze the CO2 out, keep the N2 and Ar (bottled as the diluent, counted as N2)
+            double xN2 = data.Law("mars_air_n2_frac"), xAr = data.Law("mars_air_ar_frac");
+            double mN2 = data.Resources["n2"].MolarMass, mAr = data.Law("ar_molar_mass"), mCo2 = data.Resources["co2"].MolarMass;
+            double mBuffer = xN2 * mN2 + xAr * mAr, mMean = (1 - xN2 - xAr) * mCo2 + mBuffer;
+            double bufferShare = mBuffer / mMean;
+            double compress = AirSeparation.CompressJPerKg(data.Law("gas_constant"), mMean, data.Law("air_intake_k"), data.Law("mars_air_pressure_pa"),
+                part.Need("delivery_kpa") * 1000, part.Need("compressor_efficiency"));
+            double ePerKgAir = AirSeparation.EnergyPerKgAir(compress, 1 - bufferShare, data.Law("co2_sublimation_heat"), part.Need("separation_cop"));
+            double w = part.Need("power_kw") * 1000, air = w / ePerKgAir, gas = air * bufferShare;
+            return (new[] { new Flow("power", null, w), new Flow(null, "intake_mars_air", air) },
+                    new[] { new Flow("n2_bottled", null, gas), new Flow(null, "mars_air_spent", air - gas) });
+        }
         if (part.Law is not (null or "fixed")) throw new DataException($"{part.Name}: unknown converter law '{part.Law}'");
         return (part.In, part.Out);
     }
