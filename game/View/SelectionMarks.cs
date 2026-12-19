@@ -12,7 +12,7 @@ public sealed partial class SelectionMarks : Node3D
     public static readonly Color Accent = new(1f, 0.82f, 0.28f);
 
     const float RingY = 0.05f;
-    readonly RingSet _picked = new(Accent, 0.95f), _lit = new(HoverTint, 0.75f);
+    readonly RingSet _picked = new(Accent, 0.95f, through: true), _lit = new(HoverTint, 0.75f);
     readonly MeshInstance3D _band = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
     readonly MeshInstance3D _hoverBand = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
     readonly MeshInstance3D _hoverRing = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
@@ -49,10 +49,17 @@ public sealed partial class SelectionMarks : Node3D
         readonly MultiMesh _mm = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
         float[] _buf = Array.Empty<float>();
 
-        public RingSet(Color colour, float alpha)
+        /// <summary>through: a fainter copy of the same rings drawn over walls and roofs, so a picked colonist behind one still shows
+        /// where they are (the visible ring sits on top of it).</summary>
+        public RingSet(Color colour, float alpha, bool through = false)
         {
             _mm.Mesh = Torus();
             Node = new MultiMeshInstance3D { Multimesh = _mm, MaterialOverride = Flat(colour, alpha), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            if (!through) return;
+            var see = Flat(colour, 0.45f);
+            see.NoDepthTest = true;
+            see.RenderPriority = 5;
+            Node.AddChild(new MultiMeshInstance3D { Multimesh = _mm, MaterialOverride = see, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         }
 
         public static TorusMesh Torus() => new() { InnerRadius = 0.42f, OuterRadius = 0.6f, Rings = 24, RingSegments = 4 };
