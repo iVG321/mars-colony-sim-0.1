@@ -536,6 +536,9 @@ public static partial class Deck
     }
 
     /// <summary>Where a colonist with a seat of their own is against it: at it, or why not.</summary>
+    /// <summary>A colonist's order on a row of a list: taken, waiting to be taken (a load in hand, the lock cycling), or a seat.</summary>
+    static string OrderMark(CrewMemberSnap c) => c.OrderWaiting ? " · your order next" : c.ByYou || c.OrderForId != null ? " · your order" : c.SeatId != null ? " · seat" : "";
+
     static string SeatState(CrewMemberSnap c, BuildingSnap? seat)
     {
         if (seat == null) return "the plant is gone";
@@ -613,8 +616,8 @@ public static partial class Deck
             if (!c.Alive || c.Job is CrewJob.None or CrewJob.Eat or CrewJob.Rest) continue;
             if (c.JobFor != b.Id) continue;
             bool at = c.AtId == b.Id && c.Doing != CrewDoing.Walking;
-            string what = Status(c, s.TimeS) + (c.ByYou ? " · your order" : "") + (c.CarryKg > 0 ? string.Format(Inv, " · {0:0} kg", c.CarryKg) : "");
-            (at ? here : coming).Add(new DeckRow(c.Name, what, c.ByYou ? Tone.Notice : Tone.Calm, Cards.Colonist(s, c).Why));
+            string what = Status(c, s.TimeS) + OrderMark(c) + (c.CarryKg > 0 ? string.Format(Inv, " · {0:0} kg", c.CarryKg) : "");
+            (at ? here : coming).Add(new DeckRow(c.Name, what, c.HasOrder ? Tone.Notice : Tone.Calm, Cards.Colonist(s, c).Why));
         }
         var rows = new List<DeckRow>();
         if (b.OperateSeats > 0)
@@ -642,11 +645,11 @@ public static partial class Deck
         var cols = new List<DeckColumn>();
         // only the rows shown are worded (a box over hundreds of crew must stay cheap: a colonist's why reads the buildings)
         const int per = 5;
-        var rows = crew.Take(per * 3).Select(c => new DeckRow(c.Name, Status(c, s.TimeS) + (c.ByYou ? " · your order" : ""), c.ByYou ? Tone.Notice : Tone.Calm, Cards.Colonist(s, c).Why)).ToList();
+        var rows = crew.Take(per * 3).Select(c => new DeckRow(c.Name, Status(c, s.TimeS) + OrderMark(c), c.HasOrder ? Tone.Notice : Tone.Calm, Cards.Colonist(s, c).Why)).ToList();
         for (int k = 0; k < rows.Count && cols.Count < 3; k += per) cols.Add(new DeckColumn(k == 0 ? "CREW" : "", rows.Skip(k).Take(per).ToList()));
         if (crew.Count > per * 3) cols[^1] = cols[^1] with { Rows = cols[^1].Rows.Append(new DeckRow($"+{crew.Count - per * 3} more", "")).ToList() };
         int working = crew.Count(c => c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest or CrewJob.Go));
-        string why = $"{crew.Count} colonists: {working} on colony work, {crew.Count(c => c.Doing == CrewDoing.Sleeping)} asleep, {crew.Count(c => c.ByYou)} on your orders. Right click a building, site or the pad: they all go";
+        string why = $"{crew.Count} colonists: {working} on colony work, {crew.Count(c => c.Doing == CrewDoing.Sleeping)} asleep, {crew.Count(c => c.HasOrder)} on your orders. Right click a building, site or the pad: they all go";
         return new DeckCard($"{crew.Count} colonists", "Selected", "group", Tone.Calm, why, "crew", cols);
     }
 
