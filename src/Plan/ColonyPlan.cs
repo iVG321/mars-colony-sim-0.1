@@ -29,6 +29,13 @@ public sealed record PriorityOrder(int Colonist, string Work, int Level) : Order
 public sealed record CrewOrder(int Colonist, string BuildingId) : Order;
 /// <summary>Go inside and rest: Colonist puts down their job and rests at home for a while (crew.json rest_order_h).</summary>
 public sealed record RestOrder(int Colonist) : Order;
+/// <summary>"Go here": Colonist walks (suited, through the airlock) to the ground spot (X, Y) metres, stays a while, then back to their day.</summary>
+public sealed record GoOrder(int Colonist, double X, double Y) : Order;
+/// <summary>Stop the order Colonist is on (or the one waiting for them): they put it down and go back to their own day.</summary>
+public sealed record StopOrder(int Colonist) : Order;
+/// <summary>The player gives a colonist a plant's seat to keep (they work it every day, breaking for meals and bed); "" takes it away.
+/// It stands in the plan until changed; a Stop order ends it too.</summary>
+public sealed record SeatOrder(int Colonist, string BuildingId) : Order;
 /// <summary>Earth's word on booking Seats crew seats: a forecast on a copy of the colony with them here (the host runs it), and its why line.</summary>
 public sealed record SeatVerdictOrder(int Seats, bool Ok, string Why) : Order;
 /// <summary>Earth's word on landing a crew ship now: a forecast on a copy with its crew landed (Host gives it; the ship lands or parks on it).</summary>
@@ -43,6 +50,7 @@ public sealed class ColonyPlan
     readonly Dictionary<string, int> _bump = new(StringComparer.Ordinal);
     readonly HashSet<string> _off = new(StringComparer.Ordinal);
     readonly Dictionary<(int Colonist, string Work), int> _prio = new();
+    readonly SortedDictionary<int, string> _seat = new();
     readonly List<Order> _pending = new();
     readonly List<Standing> _standing = new();
     readonly int _maxBump;
@@ -83,8 +91,20 @@ public sealed class ColonyPlan
             Version++;
             return;
         }
+        if (order is SeatOrder so)
+        {
+            if (so.BuildingId.Length == 0) { if (_seat.Remove(so.Colonist)) Version++; }
+            else if (!(_seat.TryGetValue(so.Colonist, out var was) && was == so.BuildingId)) { _seat[so.Colonist] = so.BuildingId; Version++; }
+            return;
+        }
+        if (order is StopOrder st && _seat.Remove(st.Colonist)) Version++;
         _pending.Add(order);
     }
+
+    /// <summary>The seats the player assigned: colonist index to the plant's building id.</summary>
+    public IReadOnlyDictionary<int, string> Seats => _seat;
+
+    public string? SeatOf(int colonist) => _seat.TryGetValue(colonist, out var id) ? id : null;
 
     /// <summary>A standing order: "eva" through Target every EverySols, the first at sol EverySols.</summary>
     public void Schedule(ScriptLine line)
@@ -123,6 +143,7 @@ public sealed class ColonyPlan
         foreach (var kv in _bump) c._bump[kv.Key] = kv.Value;
         c._off.UnionWith(_off);
         foreach (var kv in _prio) c._prio[kv.Key] = kv.Value;
+        foreach (var kv in _seat) c._seat[kv.Key] = kv.Value;
         c._pending.AddRange(_pending);
         foreach (var s in _standing) c._standing.Add(new Standing(s.Order, s.Target, s.EverySols, s.NextSol));
         return c;
@@ -143,6 +164,8 @@ public sealed class ColonyPlan
         foreach (var o in _pending) WriteOrder(w, o);
         w.Write(_standing.Count);
         foreach (var s in _standing) { w.Write(s.Order); w.Write(s.Target); w.Write(s.EverySols); w.Write(s.NextSol); }
+        w.Write(_seat.Count);
+        foreach (var kv in _seat) { w.Write(kv.Key); w.Write(kv.Value); }
     }
 
     public static ColonyPlan Read(BinaryReader r, Spine spine)
@@ -153,6 +176,7 @@ public sealed class ColonyPlan
         for (int i = r.ReadInt32(); i > 0; i--) { int c = r.ReadInt32(); string wk = r.ReadString(); p._prio[(c, wk)] = r.ReadInt32(); }
         for (int i = r.ReadInt32(); i > 0; i--) p._pending.Add(ReadOrder(r));
         for (int i = r.ReadInt32(); i > 0; i--) p._standing.Add(new Standing(r.ReadString(), r.ReadString(), r.ReadDouble(), r.ReadDouble()));
+        for (int i = r.ReadInt32(); i > 0; i--) { int c = r.ReadInt32(); p._seat[c] = r.ReadString(); }
         return p;
     }
 

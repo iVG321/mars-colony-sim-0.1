@@ -18,13 +18,33 @@ public sealed partial class WorkGrid : Control
     IReadOnlyList<JobRow> _rows = Array.Empty<JobRow>();
     int _scroll;
     const float RowH = 19, HeadH = 18;
+    readonly Dictionary<int, byte[]> _was = new();               // per colonist: the levels last shown, to see which changed
+    readonly Dictionary<(int Colonist, int Work), ulong> _flash = new(); // a cell whose level just changed: when (ms), for the flash
+    const ulong FlashMs = 1100;
 
     public WorkGrid() { MouseFilter = MouseFilterEnum.Stop; ClipContents = true; }
 
     public void Show(IReadOnlyList<JobRow> rows)
     {
         _rows = rows;
+        // a level that changed since the last show flashes: the order reached the colony
+        ulong now = Time.GetTicksMsec();
+        foreach (var r in rows)
+        {
+            if (_was.TryGetValue(r.Index, out var was) && was.Length == r.Levels.Length)
+                for (int w = 0; w < was.Length; w++) if (was[w] != r.Levels[w]) _flash[(r.Index, w)] = now;
+            _was[r.Index] = (byte[])r.Levels.Clone();
+        }
+        SetProcess(_flash.Count > 0);
         _scroll = Math.Clamp(_scroll, 0, Math.Max(0, rows.Count - RowsShown()));
+        QueueRedraw();
+    }
+
+    public override void _Process(double delta)
+    {
+        ulong now = Time.GetTicksMsec();
+        foreach (var k in _flash.Where(kv => now - kv.Value > FlashMs).Select(kv => kv.Key).ToList()) _flash.Remove(k);
+        if (_flash.Count == 0) SetProcess(false);
         QueueRedraw();
     }
 
@@ -84,6 +104,12 @@ public sealed partial class WorkGrid : Control
                 string t = Deck.Level(v);
                 float tw = MetalPaint.Width(MetalPaint.Bold, t, 12);
                 MetalPaint.Text(this, MetalPaint.Bold, new Vector2(cell.Position.X + (cell.Size.X - tw) / 2, y + 14), t, 12, v == 1 ? MetalPaint.Teal : v == 0 ? MetalPaint.InkFaint : MetalPaint.Ink);
+                if (_flash.TryGetValue((row.Index, w), out var at0))
+                {
+                    float a = 1f - Mathf.Clamp((Time.GetTicksMsec() - at0) / (float)FlashMs, 0, 1);
+                    DrawRect(cell, new Color(1f, 0.82f, 0.28f, 0.45f * a));
+                    DrawRect(cell.Grow(1), new Color(1f, 0.82f, 0.28f, a), false, 2f);
+                }
             }
         }
         if (_rows.Count > RowsShown())

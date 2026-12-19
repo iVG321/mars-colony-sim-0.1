@@ -496,9 +496,107 @@ public static partial class Deck
         for (int w = 0; w < WorkKind.Names.Length; w++)
             work.Add(new DeckRow(Cap(WorkKind.Names[w]), Level(c.Priorities.Count > w ? c.Priorities[w] : WorkKind.Normal), Tone.Calm,
                 "Their priority for this work: 1 first, 2 normal, 3 last, – never. Set it in the Jobs tab (J)"));
-        return new DeckCard(c.Name, c.Outside ? "Colonist · outside, suited" : "Colonist", Status(c, s.TimeS), tone, card.Why, "crew",
-            new[] { new DeckColumn("DOING", where), new DeckColumn("NEEDS", needs), new DeckColumn("WORK", work) });
+        var cols = new List<DeckColumn> { new("DOING", where), new("NEEDS", needs), new("WORK", work) };
+        if (OrderRows(s, c) is { Count: > 0 } order) cols.Insert(0, new DeckColumn("YOUR ORDER", order));
+        return new DeckCard(c.Name, c.Outside ? "Colonist · outside, suited" : "Colonist", Status(c, s.TimeS), tone, card.Why, "crew", cols);
     }
+
+    /// <summary>The small tag over the thing under the mouse: who or what it is, and in a few words what it is doing.</summary>
+    public static string HoverTag(ColonySnapshot s, CrewMemberSnap c) => $"{c.Name} · {Status(c, s.TimeS)}";
+
+    public static string HoverTag(ColonySnapshot s, BuildingSnap b) => b.Work is { } w
+        ? string.Format(Inv, "{0} · {1} {2:0}%", b.Name, w.Down ? "coming down" : "site", Math.Floor(w.Done * 100))
+        : b.Off ? $"{b.Name} · switched off" : b.Name;
+
+    /// <summary>The colonist's order from the player: what it is and that it is live (Stop order puts it down).</summary>
+    public static List<DeckRow> OrderRows(ColonySnapshot s, CrewMemberSnap c)
+    {
+        var rows = new List<DeckRow>();
+        if (!c.Alive) return rows;
+        if (c.OrderWaiting) rows.Add(new DeckRow("Taken at their next step", "waiting", Tone.Notice, "The order reached them; they take it at once, or after the load in their hands is put down"));
+        else if (c.ByYou)
+        {
+            string why = Cards.OrderLine(s, c);
+            const string head = "Ordered by you: ";
+            rows.Add(new DeckRow(Cap(why.StartsWith(head, StringComparison.Ordinal) ? why[head.Length..] : why), "live", Tone.Notice, "Your order: they keep at it until it is done. X or Stop order puts it down"));
+        }
+        else if (c.OrderForId != null)
+        {
+            string name = s.Buildings.FirstOrDefault(b => b.Id == c.OrderForId)?.Name ?? c.OrderForId;
+            string pause = c.Job == CrewJob.Eat ? "after their meal" : c.Doing == CrewDoing.Sleeping || c.Job == CrewJob.None && c.Doing == CrewDoing.Indoors ? "in the morning" : "next";
+            rows.Add(new DeckRow($"Work on {name}", $"back to it {pause}", Tone.Notice, "Your order stands: they eat and sleep, then go back to it until it is done. X or Stop order puts it down"));
+        }
+        if (c.SeatId != null)
+        {
+            var seat = s.Buildings.FirstOrDefault(b => b.Id == c.SeatId);
+            string name = seat?.Name ?? c.SeatId;
+            rows.Add(new DeckRow($"Seat at {name}", SeatState(c, seat), Tone.Notice,
+                $"Given by you: they work {name}'s seat every day, whatever else there is to do; they break for meals, bed and air. X or Stop order takes it away"));
+        }
+        if (!c.HasOrder && c.LastOrder is { } last && s.Sol - last.Sol < 1)
+        {
+            var (words, tone) = EndWords(last);
+            rows.Add(new DeckRow(Cap(OrderName(last)), ShortEnd(last), tone, Cap(words) + ". Ended at " + Cards.Clock(((s.LocalHour - (s.Sol - last.Sol) * 24) % 24 + 24) % 24)));
+        }
+        return rows;
+    }
+
+    /// <summary>Where a colonist with a seat of their own is against it: at it, or why not.</summary>
+    /// <summary>A colonist's order on a row of a list: taken, waiting to be taken (a load in hand, the lock cycling), or a seat.</summary>
+    static string OrderMark(CrewMemberSnap c) => c.OrderWaiting ? " · your order next" : c.ByYou || c.OrderForId != null ? " · your order" : c.SeatId != null ? " · seat" : "";
+
+    static string SeatState(CrewMemberSnap c, BuildingSnap? seat)
+    {
+        if (seat == null) return "the plant is gone";
+        if (seat.Off) return "plant switched off";
+        if (c.Job == CrewJob.Operate && c.JobFor == seat.Id) return c.AtId == seat.Id && c.Doing != CrewDoing.Walking ? "at it" : "on the way";
+        if (c.Job == CrewJob.Eat) return "at a meal";
+        if (c.Doing == CrewDoing.Sleeping) return "asleep";
+        if (c.ByYou || c.OrderForId != null) return "your order first";
+        if (c.Job == CrewJob.Haul && c.CarryKg > 0) return "putting a load down";
+        return "back at their next look";
+    }
+
+    static string OrderName(OrderEndSnap e)
+    {
+        string n = e.BuildingName.Length > 0 ? e.BuildingName : "there";
+        return e.Job switch
+        {
+            CrewJob.Build => $"build {n}", CrewJob.Haul => e.BuildingName == "" ? "carry kit" : $"carry kit from {n}", CrewJob.Repair or CrewJob.Spares => $"fix {n}",
+            CrewJob.Operate => $"work at {n}", CrewJob.Rest => "rest", CrewJob.Tend => $"tend {n}",
+            CrewJob.Go => e.BuildingName == "" ? "go to the spot" : $"go to {n}", _ => n,
+        };
+    }
+
+    /// <summary>Why the player's order ended, in a few words, and how loud: done is calm, a refusal a warning.</summary>
+    public static (string Words, Tone Tone) EndWords(OrderEndSnap e) => e.Why switch
+    {
+        OrderEndWhy.Done => ("done", Tone.Good),
+        OrderEndWhy.Stopped => ("stopped by you", Tone.Calm),
+        OrderEndWhy.NoKit => ("can't go on: no kit or material here or at its source", Tone.Warning),
+        OrderEndWhy.NothingToCarry => ("can't: nothing on the pad for a site", Tone.Warning),
+        OrderEndWhy.PlantIdle => ("can't: the plant has no work now", Tone.Warning),
+        OrderEndWhy.Gone => ("can't: the building is gone", Tone.Warning),
+        _ => ("", Tone.Calm),
+    };
+
+    static string ShortEnd(OrderEndSnap e) => e.Why switch
+    {
+        OrderEndWhy.Done => "done", OrderEndWhy.Stopped => "stopped", OrderEndWhy.NoKit => "can't: no kit",
+        OrderEndWhy.NothingToCarry => "can't: pad empty", OrderEndWhy.PlantIdle => "can't: no work", OrderEndWhy.Gone => "can't: gone", _ => "",
+    };
+
+    /// <summary>The toast after a Jobs cell click: who, which work, the new level and what it does to them.</summary>
+    public static string PriorityToast(CrewMemberSnap c, string work, int level) => level switch
+    {
+        0 => $"{c.Name}: never {work}; they put it down and look again now",
+        1 => $"{c.Name}: {work} first; they look again at their work now",
+        3 => $"{c.Name}: {work} last; they look again at their work now",
+        _ => $"{c.Name}: {work} normal; they look again at their work now",
+    };
+
+    /// <summary>The toast when an order ends: "Ada Abara: build Grow module done" / "...: can't go on: no kit ...".</summary>
+    public static string OrderEnded(CrewMemberSnap c, OrderEndSnap e) => $"{c.Name}: {OrderName(e)}, {EndWords(e).Words}";
 
     public static string Level(int v) => v == WorkKind.Never ? "–" : v.ToString(Inv);
 
@@ -524,11 +622,24 @@ public static partial class Deck
             if (!c.Alive || c.Job is CrewJob.None or CrewJob.Eat or CrewJob.Rest) continue;
             if (c.JobFor != b.Id) continue;
             bool at = c.AtId == b.Id && c.Doing != CrewDoing.Walking;
-            string what = Status(c, s.TimeS) + (c.ByYou ? " · your order" : "") + (c.CarryKg > 0 ? string.Format(Inv, " · {0:0} kg", c.CarryKg) : "");
-            (at ? here : coming).Add(new DeckRow(c.Name, what, c.ByYou ? Tone.Notice : Tone.Calm, Cards.Colonist(s, c).Why));
+            string what = Status(c, s.TimeS) + OrderMark(c) + (c.CarryKg > 0 ? string.Format(Inv, " · {0:0} kg", c.CarryKg) : "");
+            (at ? here : coming).Add(new DeckRow(c.Name, what, c.HasOrder ? Tone.Notice : Tone.Calm, Cards.Colonist(s, c).Why));
         }
-        if (here.Count == 0 && coming.Count == 0) return null;
         var rows = new List<DeckRow>();
+        if (b.OperateSeats > 0)
+        {
+            var given = s.Colonists.Where(c => c.Alive && c.SeatId == b.Id).ToList();
+            string work = b.OperateWork == "dig" ? "Dig" : "Operate";
+            string seatsWord = string.Format(Inv, "{0} of {1}", b.Operating, b.OperateSeats);
+            string tip = given.Count == 0
+                ? $"Nobody has a seat here: crew take it when it has work and their {work} level is the highest they have free. Pick a colonist and right click it to give them a seat of their own"
+                : "Seats you gave: they keep them, breaking for meals, bed and air";
+            rows.Add(new DeckRow("Seats manned", seatsWord, b.Operating < b.OperateSeats ? Tone.Notice : Tone.Good, tip));
+            foreach (var c in given) rows.Add(new DeckRow(c.Name, "seat · " + SeatState(c, b), Tone.Notice, "Given by you"));
+            if (b.Operating == 0 && given.Count == 0 && here.Count == 0 && coming.Count == 0)
+                rows.Add(new DeckRow("Empty", b.Off ? "switched off" : $"nobody given it ({work})", Tone.Calm, tip));
+        }
+        if (here.Count == 0 && coming.Count == 0 && rows.Count == 0) return null;
         if (here.Count > 0) { rows.Add(new DeckRow($"Here ({here.Count})", "", Tone.Calm)); rows.AddRange(here.Take(4)); }
         if (coming.Count > 0) { rows.Add(new DeckRow($"On the way ({coming.Count})", "", Tone.Calm)); rows.AddRange(coming.Take(4)); }
         return new DeckColumn("WHO", rows);
@@ -538,12 +649,13 @@ public static partial class Deck
     public static DeckCard Group(ColonySnapshot s, IReadOnlyList<CrewMemberSnap> crew)
     {
         var cols = new List<DeckColumn>();
-        var rows = crew.Select(c => new DeckRow(c.Name, Status(c, s.TimeS) + (c.ByYou ? " · your order" : ""), c.ByYou ? Tone.Notice : Tone.Calm, Cards.Colonist(s, c).Why)).ToList();
+        // only the rows shown are worded (a box over hundreds of crew must stay cheap: a colonist's why reads the buildings)
         const int per = 5;
+        var rows = crew.Take(per * 3).Select(c => new DeckRow(c.Name, Status(c, s.TimeS) + OrderMark(c), c.HasOrder ? Tone.Notice : Tone.Calm, Cards.Colonist(s, c).Why)).ToList();
         for (int k = 0; k < rows.Count && cols.Count < 3; k += per) cols.Add(new DeckColumn(k == 0 ? "CREW" : "", rows.Skip(k).Take(per).ToList()));
-        if (rows.Count > per * 3) cols[^1] = cols[^1] with { Rows = cols[^1].Rows.Append(new DeckRow($"+{rows.Count - per * 3} more", "")).ToList() };
-        int working = crew.Count(c => c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest));
-        string why = $"{crew.Count} colonists: {working} on colony work, {crew.Count(c => c.Doing == CrewDoing.Sleeping)} asleep, {crew.Count(c => c.ByYou)} on your orders. Right click a building, site or the pad: they all go";
+        if (crew.Count > per * 3) cols[^1] = cols[^1] with { Rows = cols[^1].Rows.Append(new DeckRow($"+{crew.Count - per * 3} more", "")).ToList() };
+        int working = crew.Count(c => c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest or CrewJob.Go));
+        string why = $"{crew.Count} colonists: {working} on colony work, {crew.Count(c => c.Doing == CrewDoing.Sleeping)} asleep, {crew.Count(c => c.HasOrder)} on your orders. Right click a building, site or the pad: they all go";
         return new DeckCard($"{crew.Count} colonists", "Selected", "group", Tone.Calm, why, "crew", cols);
     }
 

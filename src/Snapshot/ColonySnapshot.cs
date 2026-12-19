@@ -40,6 +40,8 @@ public sealed record BuildingSnap(
     public int OperateSeats { get; init; }
     public int Operating { get; init; }
     public int OperateComing { get; init; }
+    /// <summary>The kind of work its seat counts as in the crew's priorities ("operate", or "dig" for a digger).</summary>
+    public string OperateWork { get; init; } = "operate";
     /// <summary>Its wear parts, one per worn machine part (a building with no wear part: empty).</summary>
     public IReadOnlyList<WearSnap> Wear { get; init; } = Array.Empty<WearSnap>();
     /// <summary>A pressurised room: its air volume's heat. Null for anything else.</summary>
@@ -110,6 +112,20 @@ public sealed record FlowSnap(string Part, string Resource, double PerS, bool Ve
 /// <summary>The job a colonist is on (what they do it for, whether at it yet or on the way): Go is a player's "go there" with nothing to do there.</summary>
 public enum CrewJob : byte { None, Haul, Build, Tend, Spares, Repair, Operate, Eat, Go, Rest }
 
+/// <summary>Why the player's last order to a colonist ended: done, stopped by the player, or why it could not go on.</summary>
+public enum OrderEndWhy : byte { None, Done, Stopped, NoKit, NothingToCarry, PlantIdle, Gone }
+
+/// <summary>The player's last order to a colonist that has ended: why, the building it was for (and its name, kept if it is gone), when,
+/// and what kind of job it was.</summary>
+public sealed record OrderEndSnap(OrderEndWhy Why, string? BuildingId, string BuildingName, double Sol, CrewJob Job);
+
+/// <summary>What a colonist died of: the need that ran out, and for air and warmth which side of the line.</summary>
+public enum DeathCause : byte { None, Hypoxia, Co2, Thirst, Hunger, Cold, Heat }
+
+/// <summary>A colonist's death: what of, when (sol), where (the building's name), the reading at the time and the harm line it crossed
+/// (Pa for air, K for warmth; 0 for thirst and hunger).</summary>
+public sealed record DeathSnap(DeathCause Cause, double Sol, string Place, double Value, double Line);
+
 public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning, Operating, Eating, Resting }
 
 /// <summary>
@@ -137,6 +153,20 @@ public sealed record CrewMemberSnap(
     public double BedH { get; init; } = double.NaN;
     /// <summary>Their level for each kind of work (Data.WorkKind.Names order): 1 first, 2 normal, 3 last, 0 never.</summary>
     public IReadOnlyList<byte> Priorities { get; init; } = Array.Empty<byte>();
+    /// <summary>Where the player's order points (the building's centre, or the ground spot of a "go here"), while it is live or waiting; else null.</summary>
+    public (double X, double Y)? OrderAt { get; init; }
+    /// <summary>Their job is a "go here" to a spot on the ground (OrderAt), not to the building AtId names.</summary>
+    public bool ToSpot { get; init; }
+    /// <summary>A build, haul or repair order still stands (they may be at a meal or in bed: they go back to it after), and its building.</summary>
+    public string? OrderForId { get; init; }
+    /// <summary>The player's last order that ended, and why; null if none yet.</summary>
+    public OrderEndSnap? LastOrder { get; init; }
+    /// <summary>Anything of the player's still on them: a job they were given, one waiting for them, or a standing order paused for a meal or bed.</summary>
+    /// <summary>Set once they are dead: what of, when, where.</summary>
+    public DeathSnap? Death { get; init; }
+    public bool HasOrder => ByYou || OrderWaiting || OrderForId != null || SeatId != null;
+    /// <summary>The plant whose seat the player gave them (they work it every day, breaking for meals and bed); null if none.</summary>
+    public string? SeatId { get; init; }
     public (double X, double Y) At(double timeS)
     {
         double span = T1 - T0;

@@ -118,9 +118,9 @@ public sealed partial class Colony
                 break;
             }
         }
-        // a job the player gave them goes on through the night (a rest order is at home anyway)
-        // a load in hand is put down at its site first (not held at the airlock all night), then bed
-        bool night = IsNight(LocalHourAt(t)) && (_cByYou[i] < 0 || _cJob[i] == JobRest) && _cCarry[i] <= 0;
+        // a one-off job the player gave them (go there, a turn at a seat) goes on through the night; a standing order (build, haul, fix)
+        // stops for bed and goes on in the morning; a load in hand is put down at its site first (not held at the airlock all night)
+        bool night = NightFor(i, t);
 
         // a job's own step where they stand: a load put down at its site, or a turn at its source for one (Build.cs)
         if (_cJob[i] == JobHaul && _cPhase[i] == AtPlace)
@@ -152,6 +152,8 @@ public sealed partial class Colony
                 DropTask(i); // none on the pad (or its band was cut): the part waits
             }
         }
+        // waiting at a site for its kit, the order standing: looked at again (build once the kit is in, or the order's end)
+        if (_cJob[i] == JobGo && _cOrderFor[i] >= 0 && _cByYou[i] >= 0 && _cAt[i] == _cFor[i] && _cPhase[i] == AtPlace) { _cJob[i] = JobNone; _cFor[i] = -1; }
         if (_cJob[i] != JobNone && !JobStillOn(i, night)) { if (_cTask[i] >= 0) DropTask(i); else { _cJob[i] = JobNone; _cFor[i] = -1; } }
         if (_cJob[i] == JobNone) _cByYou[i] = -1; // their ordered job is done: back to their own day
         // the player's word, taken now (a load in hand is delivered first)
@@ -159,7 +161,7 @@ public sealed partial class Colony
         {
             TakeOrder(i, t);
         }
-        night = IsNight(LocalHourAt(t)) && (_cByYou[i] < 0 || _cJob[i] == JobRest) && _cCarry[i] <= 0;
+        night = NightFor(i, t);
 
         // what they want: bed at night; by day a job for the colony if there is one, else a stay indoors, now and then a chore outside
         if (night)
@@ -172,19 +174,26 @@ public sealed partial class Colony
         else
         {
             // a meal: the table at home, whatever they were on (an ordered job and a load in hand come first)
-            int meal = _cByYou[i] < 0 && _cCarry[i] <= 0 && _cJob[i] != JobEat ? MealDue(i, t) : -1;
+            // (a standing order waits for the meal and goes on after it; a one-off order comes first)
+            int meal = (_cByYou[i] < 0 || _cOrderFor[i] >= 0) && _cCarry[i] <= 0 && _cJob[i] != JobEat ? MealDue(i, t) : -1;
             if (meal >= 0)
             {
+                _cByYou[i] = -1;
                 GoEat(i, meal);
                 if (_cAt[i] == home && !_cOut[i] && !cut) { Leg(i, home, t); return; } // in the room already: across to the table
             }
             // an ordered stint at a plant ends after its stay; then they pick again like anyone
             if (_cByYou[i] >= 0 && _cJob[i] == JobOperate && _cAt[i] == _cFor[i] && t >= _cStay[i]) _cByYou[i] = -1;
+            // a standing order of theirs, picked up again after a load, a meal or the night
+            if (_cJob[i] == JobNone && _cOrderFor[i] >= 0 && _cCarry[i] <= 0 && ContinueOrder(i, t)) { }
             if (_cJob[i] is JobNone or JobTend or JobOperate && _cCarry[i] <= 0 && _cByYou[i] < 0)
             {
                 // an operator looks again too: a repair or a site may come first, or their plant has run out of work
                 int ownO = _cJob[i] == JobOperate && _cFor[i] >= 0 ? m.BOperate[_cFor[i]] : -1;
-                var (job, f) = PickJobByPriority(i, ownO);
+                int seat = SeatOf(i);
+                // the seat the player gave them comes first, whatever the plant waits on and however full it is (the others make room)
+                var (job, f) = seat >= 0 && !_bOff[seat] && m.BSite[seat] == _home[i] ? (JobOperate, seat) : PickJobByPriority(i, ownO);
+                if (job == JobOperate && f == seat && f != _cFor[i]) _oCrew[m.BOperate[f]]++;
                 if (job != JobNone)
                 {
                     if (ownO >= 0 && !(job == JobOperate && f == _cFor[i])) _oCrew[ownO]--;
@@ -193,7 +202,7 @@ public sealed partial class Colony
                 }
                 else if (ownO >= 0) { _oCrew[ownO]--; _cJob[i] = JobNone; _cFor[i] = -1; _cGoal[i] = home; _cStay[i] = t; }
             }
-            if (_cJob[i] is JobOperate or JobGo) _cGoal[i] = _cFor[i];
+            if (_cJob[i] == JobOperate || _cJob[i] == JobGo && !(_cSpot[i] && t >= _cStay[i] && _cAt[i] == _cFor[i])) _cGoal[i] = _cFor[i]; // a "go here" ends once its stay at the spot is up
             else if (_cJob[i] is JobEat or JobRest && t < _cStay[i]) _cGoal[i] = home;
             else if (_cJob[i] is JobHaul or JobBuild)
             {
@@ -204,7 +213,9 @@ public sealed partial class Colony
                 _cGoal[i] = _cJob[i] == JobSpares && _cCarry[i] <= 0 ? m.SiteSparesPad[_home[i]] : _cFor[i];
             else if (t >= _cStay[i] && _cAt[i] == _cGoal[i])
             {
+                if (_cByYou[i] >= 0 && _cJob[i] is JobGo or JobRest or JobTend && _cOrderFor[i] < 0) EndOrder(i, _cJob[i] == JobGo && _cSpot[i] ? -1 : _cFor[i], OrderEndWhy.Done, _cJob[i]);
                 if (_cJob[i] is JobTend or JobEat or JobGo or JobRest) { _cJob[i] = JobNone; _cFor[i] = -1; _cByYou[i] = -1; }
+                if (_cOrderFor[i] >= 0) _cStay[i] = t; // after a meal with an order standing: back to it at the next look, not after a stay
                 int site = _home[i];
                 int n0 = m.SiteOutStart[site], nOut = m.SiteOutStart[site + 1] - n0;
                 int t0 = m.SiteTendStart[site], nTend = m.SiteTendStart[site + 1] - t0;
@@ -358,6 +369,9 @@ public sealed partial class Colony
 
     const int IndoorSpots = 8;
 
+    /// <summary>Bedtime for colonist i at t: at night, with nothing in their hands, unless a one-off order of the player's keeps them up.</summary>
+    bool NightFor(int i, double t) => IsNight(LocalHourAt(t)) && _cCarry[i] <= 0 && (_cByYou[i] < 0 || _cJob[i] == JobRest || _cOrderFor[i] >= 0);
+
     bool IsNight(double hour) => _sleepFrom > _sleepTo ? hour >= _sleepFrom || hour < _sleepTo : hour >= _sleepFrom && hour < _sleepTo;
 
     void Stand(int i, double x, double y, double t)
@@ -396,6 +410,7 @@ public sealed partial class Colony
     (double X, double Y) Spot(int i, int b, bool outside)
     {
         var m = M;
+        if (outside && _cSpot[i] && _cJob[i] == JobGo && b == _cFor[i]) return (_cGoX[i], _cGoY[i]); // "go here": the spot itself
         int slot = _slot[i];
         double bx = m.BX[b], by = m.BY[b], hx = m.BHalfX[b], hy = m.BHalfY[b];
         int site = m.BSite[b];

@@ -31,6 +31,7 @@ public sealed partial class DeckBody : Control
     readonly Label _why = new() { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Stop };
     string _tab = "colony";
     bool _nothing = true;
+    bool _hintGold;
     static readonly string[] TabIds = { "colony", "needs", "power", "goals", "earth", "build", "jobs" };
 
     public string Tab => _tab;
@@ -47,6 +48,8 @@ public sealed partial class DeckBody : Control
             AddChild(b);
         }
         _tabHint.HorizontalAlignment = HorizontalAlignment.Right;
+        // gold (a tab over a selection): a click on the line brings the picked thing's card back
+        _tabHint.GuiInput += e => { if (_hintGold && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { KeyPressed?.Invoke("card"); _tabHint.AcceptEvent(); } };
         AddChild(_tabHint);
         AddChild(_needs);
         _needs.NeedPressed += id => NeedPressed?.Invoke(id);
@@ -144,17 +147,23 @@ public sealed partial class DeckBody : Control
     }
 
     public void ShowNothing(IReadOnlyList<Need> needs, IReadOnlyList<DeckColumn> colony, IReadOnlyList<DeckColumn> goals, IReadOnlyList<BuildChip> build,
-        IReadOnlyList<ManifestChip> catalogue, IReadOnlyList<DeckColumn> manifest, string? buildHint, IReadOnlyList<JobRow> jobs)
+        IReadOnlyList<ManifestChip> catalogue, IReadOnlyList<DeckColumn> manifest, string? buildHint, IReadOnlyList<JobRow> jobs, string? overHint = null)
     {
         if (!_nothing) { _nothing = true; Arrange(); }
         Want(0);
         TabLabels(needs.Count, true);
+        // the selection-gold hint when a tab sits over a selection, so it reads as "still picked", not as the tab's help
+        if ((overHint != null) != _hintGold) { _hintGold = overHint != null; _tabHint.AddThemeColorOverride("font_color", _hintGold ? new Color(1f, 0.82f, 0.28f) : MetalPaint.InkFaint);
+            _tabHint.MouseFilter = _hintGold ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
+            _tabHint.MouseDefaultCursorShape = _hintGold ? CursorShape.PointingHand : CursorShape.Arrow; }
         _tabHint.Text = _tab switch
         {
+            "build" when buildHint != null => buildHint,
+            _ when overHint != null => overHint.ToUpperInvariant(),
             "needs" => "MOST URGENT FIRST · EACH ROW LIGHTS ITS NUMBER UP TOP · CLICK GOES TO THE BUILDING",
             "goals" => "WHAT EARTH PAYS MISSION SUPPORT FOR · EACH PAYS ONCE",
             "earth" => "THE NEXT LAUNCH'S MANIFEST · CLICK ADDS · RIGHT CLICK TAKES OFF · EARTH HOLDS SEATS IT CAN'T HOUSE OR FEED",
-            "build" => buildHint ?? "PICK ONE · ITS KIT COMES FROM THE CARGO PAD · THE CREW CARRY IT AND BUILD IT",
+            "build" => "PICK ONE · ITS KIT COMES FROM THE CARGO PAD · THE CREW CARRY IT AND BUILD IT",
             "power" => "BANDS TOP FIRST · EACH MAY DRAW THE BATTERY DOWN TO ITS FLOOR · CLICK A BUILDING: BAND UP / DOWN ON ITS CARD (PGUP / PGDN)",
             "jobs" => "1 FIRST · 2 NORMAL · 3 LAST · – NEVER · CLICK STEPS · RIGHT CLICK BACK · A HEAD SETS THE COLUMN",
             _ => "THE COLONY AT A GLANCE · HOVER THE TOP STRIP FOR MORE",

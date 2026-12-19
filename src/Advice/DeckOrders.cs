@@ -1,0 +1,89 @@
+using System.Globalization;
+using MarsColony.Snapshot;
+
+namespace MarsColony.Advice;
+
+/// <summary>What a right click with crew selected would do over a target: the order the view sends, and the words by the pointer.</summary>
+public enum OrderVerb : byte { None, GoSpot, Go, Build, Haul, TakeDown, Work, Fix, Rest, Refused }
+
+/// <summary>An order's preview: its verb, the words ("Work at Regolith smelter", "Can't: no kit here or on the pad") and whether it can go.</summary>
+public sealed record OrderIntent(OrderVerb Verb, string Words, bool Ok)
+{
+    /// <summary>How many of the picked colonists the order is for (the first ones), 0 for all: a plant with fewer free seats than them.</summary>
+    public int Take { get; init; }
+}
+
+public static partial class Deck
+{
+    static readonly OrderIntent NoIntent = new(OrderVerb.None, "", false);
+
+    /// <summary>The order a right click would give these colonists over building b (null: the bare ground at a spot). Read from the
+    /// snapshot only, by the same rules the sim's order follows (Sim/Orders.cs JobAt): a site with work or kit to carry, a plant's seat,
+    /// a worn part, home to rest, else just go there. A refusal says why, so a click never drops silently.</summary>
+    public static OrderIntent Intent(ColonySnapshot s, IReadOnlyList<CrewMemberSnap> crew, BuildingSnap? b)
+    {
+        var alive = crew.Where(c => c.Alive).ToList();
+        if (alive.Count == 0) return NoIntent;
+        string who = alive.Count == 1 ? "" : $" ({alive.Count})";
+        var home = s.Buildings.FirstOrDefault(x => x.Id == alive[0].HomeId);
+        if (b == null)
+        {
+            var lockB = alive[0].AirlockId is { } lockId ? s.Buildings.FirstOrDefault(x => x.Id == lockId) : null;
+            if (lockB is { Off: true } && alive.Any(c => !c.Outside)) return Refuse($"Can't go out: {lockB.Name} is switched off");
+            return new OrderIntent(OrderVerb.GoSpot, "Go here" + who, true);
+        }
+        if (home != null && b.Site != home.Site) return Refuse($"Can't: {b.Name} is at another site");
+        if (b.Work is { } w)
+        {
+            if (w.Down) return new OrderIntent(OrderVerb.TakeDown, $"Take down {b.Name}" + who, true);
+            double frac = w.Materials.Count == 0 ? 1 : w.Materials.Min(m => m.NeedKg > 0 ? m.HaveKg / m.NeedKg : 1);
+            bool canBuild = w.Done < frac - 1e-9;
+            var lacking = w.Materials.Where(m => m.HaveKg < m.NeedKg - 1e-6).ToList();
+            // a load is theirs to carry if the source holds one and the site has room past what others already carry or wait for (Build.cs HaulPick)
+            bool canHaul = lacking.Any(m => !m.KitClaimed && m.SourceKg >= Math.Min(m.LoadKg > 0 ? m.LoadKg : 1e-6, m.NeedKg - m.HaveKg) - 1e-6
+                && m.NeedKg - m.HaveKg - m.CarriedKg - (m.Haulers + m.Waiting) * Math.Max(m.LoadKg, 1e-6) > 1e-6);
+            bool coming = lacking.Any(m => m.Haulers + m.Waiting > 0 || m.CarriedKg > 1e-6);
+            if (canBuild) return new OrderIntent(OrderVerb.Build, $"Build {b.Name}" + who, true);
+            if (canHaul) return new OrderIntent(OrderVerb.Haul, $"Carry kit to {b.Name}" + who, true);
+            if (coming) return new OrderIntent(OrderVerb.Build, $"Build {b.Name} (its kit is on the way)" + who, true);
+            var short1 = lacking.FirstOrDefault();
+            string why = short1 == null ? "it has all it needs" :
+                short1.KitClaimed ? "the kit on the pad goes to an older site first" :
+                short1.IsKit ? "no kit here or on the cargo pad" :
+                $"no {short1.Name.ToLowerInvariant()} here or in the {short1.SourceName ?? "stores"}";
+            return Refuse($"Can't build {b.Name}: {why}");
+        }
+        if (b.Kind == "cargo_pad")
+        {
+            bool any = s.Buildings.Any(x => x.Site == b.Site && x.Work is { Down: false } sw && sw.Materials.Any(m => m.IsKit && m.HaveKg < m.NeedKg - 1e-6 && m.SourceKg > 1e-6 && !m.KitClaimed));
+            return any ? new OrderIntent(OrderVerb.Haul, "Carry kit from the cargo pad" + who, true) : Refuse("Can't: no site needs kit from the pad now");
+        }
+        if (b.OperateSeats > 0)
+        {
+            if (b.Off) return Refuse($"Can't work at {b.Name}: it is switched off");
+            // a seat given to a colonist is theirs (the sim's seat rule): the others at the plant make room, so only the given seats count
+            if (alive.All(c => c.SeatId == b.Id)) return Refuse(alive.Count == 1 ? $"{alive[0].Name} has a seat at {b.Name} already" : $"They have seats at {b.Name} already");
+            int taken = s.Colonists.Count(c => c.Alive && c.SeatId == b.Id && !alive.Contains(c));
+            int free = b.OperateSeats - taken;
+            if (free <= 0) return Refuse(string.Format(Inv, "Can't: {0} is full ({1} of {1} seat{2} given to others)", b.Name, b.OperateSeats, b.OperateSeats == 1 ? "" : "s"));
+            if (alive.Count > free) return new OrderIntent(OrderVerb.Work, string.Format(Inv, "Work at {0} ({1} seat{2} free: the first {1})", b.Name, free, free == 1 ? "" : "s"), true) { Take = free };
+            return new OrderIntent(OrderVerb.Work, $"Work at {b.Name}" + who, true);
+        }
+        if (b.Wear.Any(x => x.Worn || x.Broken)) return new OrderIntent(OrderVerb.Fix, $"Fix {b.Name}" + who, true);
+        if (b.Id == alive[0].HomeId) return new OrderIntent(OrderVerb.Rest, $"Rest in {b.Name}" + who, true);
+        if (b.TendSeats > 0) return new OrderIntent(OrderVerb.Go, $"Tend {b.Name}" + who, true);
+        return new OrderIntent(OrderVerb.Go, $"Go to {b.Name}" + who, true);
+    }
+
+    static OrderIntent Refuse(string why) => new(OrderVerb.Refused, why, false);
+
+    /// <summary>The toast after a right click: who, what, and that it is the player's order.</summary>
+    public static string Ordered(IReadOnlyList<CrewMemberSnap> crew, OrderIntent intent)
+    {
+        string who = crew.Count == 1 ? crew[0].Name : string.Format(CultureInfo.InvariantCulture, "{0} colonists", crew.Count);
+        string words = intent.Words;
+        int paren = words.LastIndexOf(" (", StringComparison.Ordinal);
+        if (crew.Count > 1 && paren > 0 && words.EndsWith(")", StringComparison.Ordinal) && !words.Contains("seat", StringComparison.Ordinal)) words = words[..paren];
+        return $"{who}: {char.ToLowerInvariant(words[0])}{words[1..]} (your order)";
+    }
+}

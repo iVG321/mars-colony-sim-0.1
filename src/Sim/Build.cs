@@ -1,5 +1,6 @@
 using MarsColony.Data;
 using MarsColony.Plan;
+using MarsColony.Snapshot;
 
 namespace MarsColony.Sim;
 
@@ -370,6 +371,14 @@ public sealed partial class Colony
             }
             if (_cByYou[i] >= 0) _cByYou[i] = bMap[_cByYou[i]];           // gone: their own day again
             if (_cOrder[i] >= 0 && (_cOrder[i] = bMap[_cOrder[i]]) < 0) _cOrderKind[i] = OrderNone;
+            if (_cOrderFor[i] >= 0 && bMap[_cOrderFor[i]] < 0)
+            {
+                // the building of a standing order is gone (cancelled, taken down): said on the card
+                _cEndWhy[i] = (byte)OrderEndWhy.Gone; _cEndJob[i] = _cEndJobNow(i); _cEndFor[i] = -1; _cEndName[i] = old.BName[_cOrderFor[i]]; _cEndT[i] = _time;
+                _cOrderFor[i] = -1;
+            }
+            else if (_cOrderFor[i] >= 0) _cOrderFor[i] = bMap[_cOrderFor[i]];
+            if (_cEndFor[i] >= 0) _cEndFor[i] = bMap[_cEndFor[i]];
             if (_cTask[i] >= 0)
             {
                 int k = jMap[_cTask[i]];
