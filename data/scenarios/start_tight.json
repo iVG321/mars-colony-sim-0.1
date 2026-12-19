@@ -7,6 +7,10 @@
     {
       "id": "base",
       "x": 0, "y": 0,
+      "ground": [
+        { "id": "ice-near", "kind": "icy_soil", "x": 34, "y": -4, "w": 24, "d": 20,
+          "note": "Shallow icy ground east of the base (data/ground.json icy_soil): where an ice drill may stand. Past the industry plots README places (digger 30,-25) and the scale copies' extras at x 17, inside the flat ground round the base" }
+      ],
       "buildings": [
         { "kind": "base_t1", "id": "base", "x": 0, "y": 0, "start": { "water_clean_kg": 600, "water_dirty_kg": 65, "food_kg": 330, "n2_bottled_kg": 30 } },
         { "kind": "airlock", "id": "airlock", "x": -7.5, "y": 0 },

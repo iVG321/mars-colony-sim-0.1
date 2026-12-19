@@ -84,6 +84,7 @@ internal sealed class Model
     public readonly double[] NetEffIn, NetEffOut;
     public readonly double[] NetFillKg, NetDrainKg; // NaN = no target
     public readonly bool[] NetDrainVentsOnly; // the drain target holds back only converters with a vent output (spine drain_vents_only)
+    public readonly double[]? NetFillBand;          // [net * Bands + band]: a band's own fill target (kg, spine fill_to_frac_by_band), NaN where it keeps NetFillKg; null if none has one
     public readonly double[]? NetFloor;             // [net * Bands + band]: a store's reserve floor by band (spine store_targets reserve_floor), null if none has one
     public readonly int[] NetStoreStart, NetStoreList;
     public int NetCount => NetRes.Length;
@@ -98,6 +99,8 @@ internal sealed class Model
     public readonly int[] CBuilding;
     public readonly string[] CName;
     public readonly double[] CMinLoad;
+    public readonly int[] CGround; public readonly double[] CGroundRate; // per converter: the ground patch its intake digs (-1 none), kg/s dug at full run
+    public readonly double[] GroundCapKg;                                 // per ground patch: the soil it holds at the start (area x depth_m x soil_density_kg_m3)
     public readonly int[] CInStart, CInCount, CInRes, CInNet, CInVent; public readonly double[] CInRate; // an intake: CInRes -1, CInVent its label
     public readonly int[] COutStart, COutCount, COutNet, COutVent; public readonly double[] COutRate;
     public readonly string[] VentLabels;
@@ -234,6 +237,7 @@ internal sealed class Model
         var sCh = new List<double>(); var sDis = new List<double>(); var sVol = new List<double>(); var sLeak = new List<double>(); var sAir = new List<bool>();
         var netEff = new double[N]; var netEffSet = new bool[N];
         var cB = new List<int>(); var cName = new List<string>(); var cMin = new List<double>();
+        var cGround = new List<int>(); var cGroundRate = new List<double>();
         var cInS = new List<int>(); var cInC = new List<int>(); var inRes = new List<int>(); var inNet = new List<int>(); var inRate = new List<double>();
         var cOutS = new List<int>(); var cOutC = new List<int>(); var outNet = new List<int>(); var outVent = new List<int>(); var outRate = new List<double>();
         var vents = new List<string>(keepVents ?? Array.Empty<string>()); // the kept columns first, so every index points into VentLabels
@@ -376,13 +380,20 @@ internal sealed class Model
                         {
                             int c = cB.Count;
                             cB.Add(b); cName.Add(part.Name ?? def.Name);
+                            int under = def.SitsOn != null ? Placement.GroundUnder(def, pb.X, pb.Y, pb.Rot, plan.Ground) : -1;
+                            cGround.Add(-1); cGroundRate.Add(0);
                             cMin.Add(part.Get("min_load", Spine.MinLoadDefault));
                             var (ins, outs) = Rates.ConverterFlows(data, part);
                             double massIn = 0, massOut = 0;
                             cInS.Add(inRes.Count);
                             foreach (var f in ins)
                             {
-                                if (f.Resource == null) { inRes.Add(-1); inNet.Add(-1); cInVent.Add(Vent(f.Vent!)); inRate.Add(f.PerSecond); massIn += f.PerSecond; continue; } // an intake from outside
+                                if (f.Resource == null)
+                                {
+                                    // an intake from outside; one of the ground it sits on digs that patch, which counts down
+                                    if (under >= 0 && f.Vent == "intake_" + def.SitsOn) { cGround[c] = under; cGroundRate[c] += f.PerSecond; }
+                                    inRes.Add(-1); inNet.Add(-1); cInVent.Add(Vent(f.Vent!)); inRate.Add(f.PerSecond); massIn += f.PerSecond; continue;
+                                }
                                 int r = R(f.Resource);
                                 inRes.Add(r); inNet.Add(SiteNet[s, r]); inRate.Add(f.PerSecond); cInVent.Add(-1);
                                 if (ResKind[r] != ResourceKind.Energy) massIn += f.PerSecond;
@@ -524,6 +535,9 @@ internal sealed class Model
         SBuilding = sB.ToArray(); SRes = sR.ToArray(); SNet = sN.ToArray(); SCap = sCap.ToArray(); SChargeW = sCh.ToArray();
         SDischargeW = sDis.ToArray(); SVolume = sVol.ToArray(); SLeakPerS = sLeak.ToArray(); SAir = sAir.ToArray();
         CBuilding = cB.ToArray(); CName = cName.ToArray(); CMinLoad = cMin.ToArray();
+        CGround = cGround.ToArray(); CGroundRate = cGroundRate.ToArray();
+        GroundCapKg = plan.Ground.Select(g => data.Ground.TryGetValue(g.Kind, out var gd) && gd.Num.TryGetValue("depth_m", out var dep) && gd.Num.TryGetValue("soil_density_kg_m3", out var rho)
+            ? g.W * g.D * dep * rho : double.PositiveInfinity).ToArray();
         CInStart = cInS.ToArray(); CInCount = cInC.ToArray(); CInRes = inRes.ToArray(); CInNet = inNet.ToArray(); CInRate = inRate.ToArray();
         COutStart = cOutS.ToArray(); COutCount = cOutC.ToArray(); COutNet = outNet.ToArray(); COutVent = outVent.ToArray(); COutRate = outRate.ToArray();
         foreach (var fixedLabel in new[] { "leak", "airlock", "spill", "scrap" }) Vent(fixedLabel);
@@ -568,6 +582,11 @@ internal sealed class Model
                 if (t.DrainToKg is { } d) NetDrainKg[n] = d;
                 if (t.DrainToFrac is { } df) NetDrainKg[n] = df * NetCap[n];
                 NetDrainVentsOnly[n] = t.DrainVentsOnly;
+                if (t.FillToFracByBand is { } fb)
+                {
+                    NetFillBand ??= Enumerable.Repeat(double.NaN, N * Bands).ToArray();
+                    for (int b = 0; b < Bands; b++) NetFillBand[n * Bands + b] = fb[b] * NetCap[n];
+                }
                 if (t.ReserveFloor is { } rf) { NetFloor ??= new double[N * Bands]; for (int b = 0; b < Bands; b++) NetFloor[n * Bands + b] = rf[b]; }
             }
         }

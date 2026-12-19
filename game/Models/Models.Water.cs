@@ -1,0 +1,97 @@
+using Godot;
+
+namespace MarsColony.View.Models;
+
+/// <summary>The water chain's looks (m1-ice, 12-19): ice drill, ice melter, water recycler box, water tank farm. Clean placeholders on the kit
+/// parts, after the old game's water pass (reference/old-view/Models.Water.cs: the drill's reel, mast and ice bin, the melter's hopper and melt
+/// tank, the recovery box, the bermed tank row), rebuilt small in the 0.1 style so they bake once per kind like the industry chain.</summary>
+public static partial class Models
+{
+    static readonly Color WaterIce = new(0.84f, 0.91f, 0.97f), WaterBlue = new(0.26f, 0.52f, 0.86f), WaterReel = new(0.88f, 0.52f, 0.14f),
+        WaterTubing = new(0.26f, 0.27f, 0.29f), WaterSpoil = new(0.46f, 0.36f, 0.30f), WaterQuilt = new(0.84f, 0.85f, 0.84f), WaterBerm = new(0.55f, 0.37f, 0.26f),
+        WaterHeat = new(1.0f, 0.42f, 0.10f), WaterGauge = new(0.35f, 0.70f, 1.0f);
+
+    /// <summary>The ice drill (3 x 3 m): a mast over the wellhead with its auger, the tubing reel, the heated screen, the ice bin in the south-east
+    /// corner (pale ice heaped in it) and a fan of dry tailings on the ground.</summary>
+    private static void IceDrill(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        p.Skid(w, d);
+        float deck = 0.18f, wx = w * 0.17f, wz = -d * 0.12f, top = 3.8f;
+        p.Box(0.26f, top - deck, 0.26f, wx + 0.32f, deck + (top - deck) / 2, wz, k.Steel);   // the mast
+        p.Box(0.28f, 0.12f, 0.28f, wx + 0.32f, deck + 1.0f, wz, p.Accent);
+        p.Box(0.42f, 0.5f, 0.38f, wx, top - 0.75f, wz, k.Dark);   // the drive head
+        p.Box(0.44f, 0.08f, 0.40f, wx, top - 0.55f, wz, p.Accent);
+        p.Cyl(0.09f, top - 0.9f, wx, deck + (top - 0.9f) / 2, wz, k.Steel, seg: 8);   // the auger stem
+        p.Cyl(0.26f, 0.35f, wx, deck + 0.17f, wz, k.Dark, seg: 14);   // the wellhead collar
+        p.Box(0.6f, 0.08f, 0.6f, wx + 0.32f, deck + 0.04f, wz, k.Dark);   // the mast's foot plate
+        // the tubing reel west of centre, flanges facing the camera
+        float rx = -w * 0.25f, ry = deck + 0.82f, rz = d * 0.12f;
+        foreach (float z in new[] { -0.36f, 0.36f }) p.Cyl(0.72f, 0.05f, rx, ry, rz + z, WaterReel, new Vector3(90, 0, 0), seg: 24);
+        p.Cyl(0.55f, 0.67f, rx, ry, rz, WaterTubing, new Vector3(90, 0, 0), seg: 24);
+        p.Box(0.9f, 0.1f, 0.9f, rx, deck + 0.05f, rz, k.Dark);
+        // the heated screen: a sloped box from the well to the bin, its heater glowing
+        float bx = w / 2 - 0.5f, bz = d / 2 - 0.45f;
+        p.Box(0.32f, 0.22f, 1.3f, (wx + bx) / 2, deck + 0.55f, (wz + bz) / 2, k.Pale, new Vector3(-18, 0, 0));
+        p.LampBox(0.2f, 0.05f, 0.5f, (wx + bx) / 2, deck + 0.68f, (wz + bz) / 2, WaterHeat, new Vector3(-18, 0, 0));
+        // the ice bin: an open box heaped with ice
+        p.Box(0.85f, 0.55f, 0.75f, bx, deck + 0.28f, bz, k.Steel);
+        p.Box(0.87f, 0.08f, 0.77f, bx, deck + 0.58f, bz, p.Accent);
+        p.Cyl(0.05f, 0.25f, bx, deck + 0.68f, bz, WaterIce, topR: 0.38f, seg: 10, rotDeg: new Vector3(180, 0, 0));
+        // tailings: a low fan of dry soil off the north-west corner of the skid
+        p.Cyl(0.05f, 0.4f, -w / 2 + 0.2f, 0.2f, -d / 2 + 0.2f, WaterSpoil, topR: 0.75f, seg: 12, rotDeg: new Vector3(180, 0, 0));
+        p.Lamp(0.07f, wx + 0.32f, top + 0.05f, wz, WaterHeat);   // the mast's beacon
+    }
+
+    /// <summary>The ice melter (3 x 2 m): a hopper over a round insulated melt tank with its steam vent, the filter columns and the clean outlet.</summary>
+    private static void IceMelter(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        p.Skid(w, d);
+        float deck = 0.18f, tx = -w / 2 + 0.95f;
+        p.Cyl(0.7f, 1.1f, tx, deck + 0.55f, 0, WaterQuilt, seg: 20);   // the insulated melt tank
+        p.Cyl(0.72f, 0.12f, tx, deck + 0.75f, 0, p.Accent, seg: 20);
+        p.Cyl(0.5f, 0.45f, tx, deck + 1.33f, 0, k.Steel, topR: 0.2f, seg: 16, rotDeg: new Vector3(180, 0, 0));   // the hopper, mouth up
+        p.Cyl(0.46f, 0.04f, tx, deck + 1.56f, 0, WaterIce, seg: 16);   // ice in its mouth
+        p.Cyl(0.06f, 0.7f, tx + 0.45f, deck + 1.55f, -0.35f, k.Dark, seg: 8);   // the steam vent
+        p.LampBox(0.3f, 0.05f, 0.04f, tx, deck + 0.4f, 0.71f, WaterHeat);   // the heater's window
+        // the filter train: two columns and the clean outlet pipe
+        foreach (float x in new[] { 0.35f, 0.8f })
+        {
+            p.Cyl(0.16f, 1.0f, x, deck + 0.5f, -0.25f, k.Pale, seg: 12);
+            p.Cyl(0.17f, 0.08f, x, deck + 1.0f, -0.25f, WaterBlue, seg: 12);
+        }
+        p.Box(0.9f, 0.08f, 0.08f, 0.55f, deck + 0.25f, 0.35f, WaterBlue);
+        p.Box(0.4f, 0.5f, 0.35f, w / 2 - 0.3f, deck + 0.25f, 0.45f, k.Dark);   // the pump and controls
+        p.LampBox(0.12f, 0.08f, 0.02f, w / 2 - 0.3f, deck + 0.35f, 0.63f, WaterGauge);
+    }
+
+    /// <summary>The water recycler (2 x 2 m): an insulated box on its skid, the distiller drum showing on top, a brine bag and a lit gauge.</summary>
+    private static void WaterRecyclerBox(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        p.Skid(w, d);
+        float deck = 0.18f, bh = 1.5f;
+        p.Box(w - 0.3f, bh, d - 0.3f, 0, deck + bh / 2, 0, WaterQuilt);   // the quilted box
+        p.Box(w - 0.26f, 0.14f, d - 0.26f, 0, deck + bh - 0.1f, 0, p.Accent);
+        p.Cyl(0.35f, 0.3f, -0.2f, deck + bh + 0.15f, -0.1f, k.Steel, new Vector3(0, 0, 90), seg: 16);   // the distiller drum
+        p.Cyl(0.12f, 0.4f, 0.45f, deck + bh + 0.2f, 0.3f, WaterBlue, seg: 10);   // the clean water stub
+        p.Box(0.4f, 0.25f, 0.3f, w / 2 - 0.1f, deck + 0.13f, d / 2 - 0.15f, new Color(0.93f, 0.92f, 0.86f));   // the brine bag
+        p.LampBox(0.22f, 0.12f, 0.02f, -0.3f, deck + 0.9f, d / 2 - 0.14f, WaterGauge);
+    }
+
+    /// <summary>The water tank farm (3 x 2 m): two upright tanks, clean and dirty, half sunk in a regolith berm, with the pump box and a level gauge.</summary>
+    private static void WaterTankFarm(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        p.Box(w, 0.7f, d, 0, 0.35f, 0, WaterBerm);   // the berm
+        p.Box(w - 0.3f, 0.1f, d - 0.3f, 0, 0.72f, 0, WaterBerm.Darkened(0.12f));
+        p.Cyl(0.62f, 1.1f, -0.65f, 0.95f, 0, k.White, seg: 20);   // the clean tank (1 m3)
+        p.Cyl(0.64f, 0.12f, -0.65f, 1.3f, 0, WaterBlue, seg: 20);
+        p.Cyl(0.42f, 0.8f, 0.75f, 0.8f, -0.1f, k.Pale, seg: 18);   // the dirty tank (0.25 m3)
+        p.Cyl(0.44f, 0.1f, 0.75f, 1.05f, -0.1f, ViewStyle.Kit.DirtyWater, seg: 18);
+        p.Box(0.45f, 0.4f, 0.35f, w / 2 - 0.35f, 0.9f, d / 2 - 0.3f, k.Dark);   // the pump box
+        p.Box(0.47f, 0.06f, 0.37f, w / 2 - 0.35f, 1.12f, d / 2 - 0.3f, p.Accent);
+        p.LampBox(0.05f, 0.5f, 0.02f, -0.65f, 1.0f, 0.63f, WaterGauge);   // the clean tank's level gauge
+    }
+}

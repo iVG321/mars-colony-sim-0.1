@@ -214,7 +214,7 @@ public sealed record BuildChip(string Kind, string Name, string Group, string? T
 public sealed partial class BuildGrid : Control
 {
     public event Action<string>? KindPressed;
-    const int Pool = 16;
+    const int Pool = 32;
     readonly List<Button> _chips = new();
     IReadOnlyList<BuildChip> _shown = Array.Empty<BuildChip>();
     readonly Dictionary<string, Texture2D?> _thumbs = new(StringComparer.Ordinal);
@@ -223,7 +223,7 @@ public sealed partial class BuildGrid : Control
     static Color Swatch(string group) => group switch
     {
         "power" => new Color(0.95f, 0.74f, 0.32f), "food" => new Color(0.56f, 0.82f, 0.45f), "air" => new Color(0.36f, 0.78f, 0.74f),
-        "habitat" => new Color(0.66f, 0.70f, 0.82f), "industry" => new Color(0.86f, 0.54f, 0.38f), _ => new Color(0.72f, 0.62f, 0.86f),
+        "habitat" => new Color(0.66f, 0.70f, 0.82f), "industry" => new Color(0.86f, 0.54f, 0.38f), "water" => new Color(0.40f, 0.66f, 0.95f), _ => new Color(0.72f, 0.62f, 0.86f),
     };
 
     public override void _Ready()
@@ -248,10 +248,10 @@ public sealed partial class BuildGrid : Control
         _groups.Clear();
         float chipH = Mathf.Min(46, (Size.Y - 18) / 2 - 3), titleH = 14, x = 0;
         int rows = Math.Max(1, (int)((Size.Y - titleH) / (chipH + 4)));
-        // every group's columns fit the body's width: the chips narrow (to 110 px) rather than run under the right shoulder
+        // every group's columns fit the body's width: the chips narrow (to 84 px, the picture dropped under 120) rather than run under the right shoulder
         var groups = chips.Select(c => c.Group).Distinct().ToList();
         int allCols = groups.Sum(g => (chips.Count(c => c.Group == g) + rows - 1) / rows);
-        float chipW = allCols == 0 ? 196 : Mathf.Clamp((Size.X - 14 * (groups.Count - 1) - 4 * allCols) / allCols, 110, 196);
+        float chipW = allCols == 0 ? 196 : Mathf.Clamp((Size.X - 14 * (groups.Count - 1) - 4 * allCols) / allCols, 84, 196);
         int i = 0;
         foreach (var group in groups)
         {
@@ -294,8 +294,8 @@ public sealed partial class BuildGrid : Control
         b.DrawRect(r, face);
         b.DrawRect(r, c.Lit ? MetalPaint.Teal : Swatch(c.Group) with { A = 0.55f }, false, 1f);
         b.DrawRect(new Rect2(0, 0, 3, r.Size.Y), Swatch(c.Group));
-        float pic = r.Size.Y - 6;
-        if (c.Thumb != null)
+        float pic = r.Size.X < 120 ? -7 : r.Size.Y - 6;   // a narrow chip (a full menu) gives its picture's room to the name
+        if (c.Thumb != null && pic > 0)
         {
             if (!_thumbs.TryGetValue(c.Thumb, out var tex)) _thumbs[c.Thumb] = tex = ResourceLoader.Exists(c.Thumb) ? GD.Load<Texture2D>(c.Thumb) : null;
             if (tex != null) b.DrawTextureRect(tex, new Rect2(6, 3, pic, pic), false);

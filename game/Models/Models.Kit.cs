@@ -50,6 +50,10 @@ public static partial class Models
                 "metal_shop" => MetalShop,
                 "polymer_plant" => PolymerPlant,
                 "slag_heap" => SlagHeap,
+                "ice_drill" => IceDrill,           // the water chain (Models.Water.cs)
+                "ice_melter" => IceMelter,
+                "water_recycler" => WaterRecyclerBox,
+                "water_tank" => WaterTankFarm,
                 _ => Press,
             };
             build(p, w, d, h);
