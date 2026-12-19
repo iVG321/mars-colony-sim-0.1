@@ -61,12 +61,13 @@ noon, and 10x between, with pauses to read. Times below are the top strip's cloc
 
 ## Open questions for Ivo
 
-1. **The bunks beat comes at sol 2, not sols 15-20.** At sol 0 the 150-sol forecast already shows the sol-52 ship landing crowded
-   (Critical), so the first sensible click is crew quarters. Options: the forecast's horizon for that row, a later first ship, or accept
-   the early beat.
+1. **The bunks beat comes at sol 2, not sols 15-20.** At sol 0 the 150-sol forecast already shows the sol-52 ship landing crowded.
+   Ivo, 2026-12-19: the red "8 deaths ahead" at sol 0 was a phantom alarm. Fixed (5028509): forecast harms are graded by lead time
+   (`hints.json` alarm_*_within_sols: a notice beyond 20 sols, a warning inside 20, critical inside 5), and the crowded-ship row carries
+   the deaths ("8 deaths by sol 117") with its Place crew quarters button. Shots 22-alarm-sol-0.01 and 22-alarm-sol-100.
 2. **The first night has no teeth.** The Kilopower carries the night (battery lowest 66-71%, floors never reached).
-3. **New battery banks start empty.** Two banks placed just before the storm dropped the battery share from 100% to 46% and the
-   industry floor (50%) cut the smelter. Should a bank's floor count only charged capacity, or should a new bank arrive charged?
+3. **New battery banks start empty.** Ivo, 2026-12-19: they arrive half charged. Done (cfcd10c, spine battery.arrival_charge 0.5):
+   the hint bot's storm lowest is now 76.5% (was 54.7%), industry still cut briefly at the peak.
 4. **Sols 18-25 have no next.** Goals after the storm are passive (sol 52, sol 60). A goal for the post-storm stretch (the metal shop,
    a grow module) would give it one.
 5. **Ivo's autosave from main cannot load on this branch** (save format 10). Continue is greyed out until a new game is saved.
