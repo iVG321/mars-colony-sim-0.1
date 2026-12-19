@@ -83,7 +83,7 @@ public static partial class Deck
         {
             ShipState.Parked => new DeckRow($"{sh.Label} (window {sh.Window}): parked in orbit", string.Format(Inv, "{0:0} sols left", sh.SuppliesLeftSols), sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning,
                 $"Waits: {sh.Why}. Aboard: {what}"),
-            ShipState.Flying => new DeckRow($"{sh.Label} (window {sh.Window})", string.Format(Inv, "lands sol {0:0}", sh.LandSol), Tone.Calm, $"Aboard: {what}"),
+            ShipState.Flying => new DeckRow($"{sh.Label} (window {sh.Window})", string.Format(Inv, "arrives sol {0:0}", sh.LandSol), Tone.Calm, $"Aboard: {what}"),
             _ => new DeckRow($"{sh.Label} (window {sh.Window}): down", string.Format(Inv, "sol {0:0}", sh.LandSol), Tone.Calm, $"Brought: {what}"),
         };
     }
@@ -95,7 +95,7 @@ public static partial class Deck
         {
             ShipState.Parked => string.Format(Inv, "Crew in orbit since sol {0:0}: {1}. They live on ship supplies, {2:0.0} sols left; then they land crowded. {3}Earth launches nothing while they wait",
                 sh.ParkedSol, sh.Why, sh.SuppliesLeftSols, sh.CargoDown ? "Its cargo is already on the pad. " : ""),
-            ShipState.Flying => string.Format(Inv, "On its way: lands sol {0:0}, in {1:0} sols, if there is room for its crew (built bunks, O₂ and CO₂ for everyone)", sh.LandSol, Math.Max(0, sh.LandSol - s.Sol)),
+            ShipState.Flying => string.Format(Inv, "On its way: arrives sol {0:0}, in {1:0} sols. It lands its crew if there is room (built bunks, O₂ and CO₂ for everyone), else it parks in orbit", sh.LandSol, Math.Max(0, sh.LandSol - s.Sol)),
             _ => sh.CrowdedSol >= 0 ? string.Format(Inv, "Down sol {0:0}: its crew landed crowded sol {1:0}, supplies out with no room for them", sh.LandSol, sh.CrowdedSol)
                 : string.Format(Inv, "Down sol {0:0}: its cargo crated on the cargo pad, its crew walked to the base", sh.LandSol),
         };
@@ -111,7 +111,7 @@ public static partial class Deck
         var clock = new List<DeckRow>
         {
             new("Window", sh.Window == 0 ? "founding" : sh.Window.ToString(Inv)),
-            new(sh.State == ShipState.Down ? "Landed" : "Lands", string.Format(Inv, "sol {0:0}", sh.LandSol)),
+            new(sh.State == ShipState.Down ? "Landed" : "Arrives", string.Format(Inv, "sol {0:0}", sh.LandSol)),
         };
         if (sh.State == ShipState.Parked)
         {
@@ -131,7 +131,7 @@ public static partial class Deck
         {
             double kg = sh.Cargo.Where(c => c.Resource == resource).Sum(c => c.Kg);
             if (kg <= 0) continue;
-            yield return new DeckRow(string.Format(Inv, "{0} lands sol {1:0}", sh.Label, sh.LandSol), string.Format(Inv, "+{0:0} kg", kg), Tone.Calm,
+            yield return new DeckRow(string.Format(Inv, "{0} arrives sol {1:0}", sh.Label, sh.LandSol), string.Format(Inv, "+{0:0} kg", kg), Tone.Calm,
                 sh.State == ShipState.Parked ? $"Parked in orbit: {sh.Why}" : "In the forecast: the copy run ahead lands it");
         }
     }
@@ -144,7 +144,10 @@ public static partial class Deck
         if (f?.CrowdedSols is { } cs)
         {
             string then = f.CrowdedThenSols is { } ct ? string.Format(Inv, ", {0} sol {1:0}", f.CrowdedThenWhat, Math.Floor(f.StartSol + ct)) : "";
-            yield return new Need(string.Format(Inv, "{0} lands crowded sol {1:0}{2}", f.CrowdedShip, Math.Floor(f.StartSol + cs), then),
+            // the ship's arrival sol is the one the Earth tab shows (the same ship record); the crowded landing is later, when its orbit supplies end
+            var ship = e.Ships.FirstOrDefault(x => x.Label == f.CrowdedShip && x.State != ShipState.Down);
+            string arrives = ship != null && ship.State == ShipState.Flying ? string.Format(Inv, "arrives sol {0:0}, ", ship.LandSol) : "";
+            yield return new Need(string.Format(Inv, "{0} {1}lands crowded sol {2:0}{3}", f.CrowdedShip, arrives, Math.Floor(f.StartSol + cs), then),
                 $"its supplies run out with no room: {f.CrowdedNote}. Build crew quarters (bunks, a CO2 scrubber rack, an O2 generator) before then",
                 Tone.Critical, "crew", e.Ships.FirstOrDefault(x => x.State == ShipState.Parked && x.Label == f.CrowdedShip) is { } p ? $"ship:{p.Index}" : null);
         }
