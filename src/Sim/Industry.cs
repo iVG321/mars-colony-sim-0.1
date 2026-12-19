@@ -79,6 +79,7 @@ public sealed partial class Colony
             int crew = _oCrew[o] - (o == ownO ? 1 : 0);
             if ((mask & 1 << m.OWork[o]) == 0 || crew >= m.OSeats[o] || !PlantReady(o)) continue;
             int band = PlantBand(o);
+            if (HeldOutside(m.OBuilding[o], band)) continue;
             double fill = (double)crew / m.OSeats[o];
             if (band > bestBand) continue;
             if (band == bestBand && (fill > bestFill || (fill == bestFill && o != ownO))) continue;

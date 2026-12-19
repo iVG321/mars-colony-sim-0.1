@@ -70,6 +70,7 @@ public static partial class Deck
                     string.Format(Inv, "{0} may draw the battery down to {1:0}% and no further (spine.json battery.reserve_floor). Now at {2:0}%.",
                         Why.Band(band), floor * 100, s.BatteryFrac * 100)),
             };
+            if (i == 0 && StormPowerRow(s, f) is { } stormRow) rows.Insert(0, stormRow);
             var hit = f?.FloorHits.FirstOrDefault(x => x.Band == band);
             var shown = new HashSet<string>(StringComparer.Ordinal);
             if (f == null) rows.Add(new DeckRow("Floor ahead", "forecast running"));

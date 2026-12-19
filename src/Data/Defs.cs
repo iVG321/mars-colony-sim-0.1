@@ -225,6 +225,8 @@ public sealed class GameData
     public required CrewDef Crew { get; init; }
     public required IReadOnlyDictionary<string, BuildingDef> Buildings { get; init; }
     public required EarthDef Earth { get; init; }
+    /// <summary>The event table (data/events.json): scheduled from data, drawn once at the start from the events' own stream.</summary>
+    public EventsDef Events { get; init; } = new();
 
     public double Law(string key) => Laws.TryGetValue(key, out var v) ? v : throw new DataException($"laws.json is missing '{key}'");
 }
@@ -232,10 +234,26 @@ public sealed class GameData
 public sealed class DataException(string message) : Exception(message);
 
 /// <summary>A goal Earth pays Mission Support for, once (data/earth.json goals). One check per goal: the first field set.</summary>
-public sealed record GoalDef(string Id, string Label, double Pays, string? Built, int Count, string? Made, double Kg, double AliveAtSol, int CrewAtLeast);
+public sealed record GoalDef(string Id, string Label, double Pays, string? Built, int Count, string? Made, double Kg, double AliveAtSol, int CrewAtLeast)
+{
+    /// <summary>alive_through: an event's id (a dust storm of data/events.json): met when it is over and nobody has died.</summary>
+    public string? AliveThrough { get; init; }
+}
 
 /// <summary>A line Mission Support buys: a crew seat, or kg of a resource (a kit is its building's kit_kg of kit_&lt;kind&gt;).</summary>
 public sealed record CatalogueItem(string Id, string Label, double Price, bool Seat, string? Resource, double Kg);
+
+/// <summary>A dust storm from the event table: its start is drawn uniform in [StartMinS, StartMaxS]; then it ramps, holds and decays.
+/// Insolation is the share of clear-sky sunlight that reaches the ground (the one scalar the sim multiplies into sunlight). SI: seconds.</summary>
+public sealed record StormDef(string Id, string Label, double StartMinS, double StartMaxS, double WarnS, double RampS, double HoldS, double DecayS,
+    double PeakInsolation, double OutsideHoldBelow, double PanelDustGain);
+
+/// <summary>The event table (data/events.json).</summary>
+public sealed class EventsDef
+{
+    public ulong Seed { get; init; }
+    public IReadOnlyList<StormDef> Storms { get; init; } = Array.Empty<StormDef>();
+}
 
 /// <summary>A line of the orbital supply depot (data/earth.json depot): a catalogue item, how many the depot holds at the start, its price in MS.</summary>
 public sealed record DepotLine(string Item, int Count, double Price);

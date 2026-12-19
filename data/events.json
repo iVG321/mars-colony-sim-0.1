@@ -1,0 +1,20 @@
+{
+  "_about": "The event table (early loop, Ivo 2026-12-19). Events are scheduled from data and drawn once at the start from their own SplitMix64 stream (seed below), so the same start gives the same events on every run. An event changes inputs only, never a rule: a dust storm is one global insolation scalar the sim multiplies into sunlight before the solver runs (the solver still does all the cutting), an outside-work hold, and more dust on the panels. The forecast runs the same tick on a copy, so it sees the storm coming. Each storm is { value, unit, status, source, note } per number.",
+
+  "seed": { "value": 20261219, "unit": "1", "status": "lever", "note": "The events' own random stream (SplitMix64): it draws each storm's start inside its window" },
+
+  "dust_storms": [
+    {
+      "id": "first_storm",
+      "label": "Dust storm",
+      "start_sol": { "value": [12.0, 12.5], "unit": "sol", "status": "lever", "source": "Ivo 2026-12-19: one storm, sols 12-18", "note": "Its start is drawn uniform in this window (the events' stream)" },
+      "warn_sols": { "value": 3, "unit": "sol", "status": "lever", "source": "Ivo 2026-12-19: a free 3-sol warning, no research", "note": "Orbiters see a regional storm build days ahead; HALE-9 and the forecast show it from this long before its start" },
+      "ramp_sols": { "value": 1, "unit": "sol", "status": "placeholder", "note": "From clear sky to the peak, linear" },
+      "hold_sols": { "value": 3, "unit": "sol", "status": "placeholder", "note": "At the peak" },
+      "decay_sols": { "value": 2, "unit": "sol", "status": "placeholder", "note": "From the peak back to clear sky, linear" },
+      "peak_insolation": { "value": 0.2, "unit": "1", "status": "placeholder", "source": "Order of magnitude from Opportunity's 2007 regional storm (optical depth about 5): its array fell to 128 Wh a sol (NASA JPL, July 2007), roughly a fifth of what it made before; that also held dust on the panels", "note": "The share of clear-sky sunlight that reaches the ground at the peak: the insolation scalar. 0.2 is a moderate regional storm, not a global one" },
+      "outside_hold_below": { "value": 0.5, "unit": "1", "status": "lever", "note": "While the insolation scalar is under this, outside work holds: no hauling, building, digging, chores or cleaning outdoors. Repairs in the life support band still go out (a CO2 scrubber cannot wait out a storm). The player's own orders still go" },
+      "panel_dust_gain": { "value": 8, "unit": "1", "status": "placeholder", "note": "At the peak, panels gather dust this many times faster than their own dust_per_sol, scaled by how deep the storm is: after it, the panels want cleaning. Not sourced" }
+    }
+  ]
+}

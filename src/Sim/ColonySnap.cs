@@ -166,7 +166,7 @@ public sealed partial class Colony
         double ls = Rates.Ls(d0, solsNow);
         double cosZ = Solar.CosZenith(d0.Law("latitude"), ls, d0.Law("obliquity"), LocalHour);
         double az = Solar.AzimuthDeg(d0.Law("latitude"), ls, d0.Law("obliquity"), LocalHour);
-        double sun = Rates.SunW(d0, solsNow, LocalHour);
+        double sun = Rates.SunW(d0, solsNow, LocalHour) * _insolation;   // under a dust storm's scalar, as the generators see it
         double batCap = 0;
         for (int i = 0; i < m.StoreCount; i++) if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) batCap += m.SCap[i];
 
@@ -240,7 +240,7 @@ public sealed partial class Colony
             SunElevationDeg = Math.Asin(Math.Clamp(cosZ, -1, 1)) * 180 / Math.PI, SunAzimuthDeg = az, SunlightWm2 = sun,
             BatteryCapacityJ = batCap,
             LayoutVersion = _layoutVersion,
-            Earth = EarthSnapshot(), Labels = m.Labels,
+            Earth = EarthSnapshot(), Storms = StormSnapshot(), Labels = m.Labels,
             Volumes = volumes, OutsideK = _outsideK,
             SparesKg = sparesKg, SparesPerRepairKg = perRepair,
             RepairsOpen = repairsOpen, CleaningsOpen = cleaningsOpen, PartsBroken = broken,

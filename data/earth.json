@@ -16,6 +16,8 @@
       "note": "Its lining is 1,500 kg of the digger's regolith" },
     { "id": "first_steel", "label": "Make 25 kg of Mars steel", "made": "steel", "kg": 25, "pays": 12,
       "note": "Sol 2-6: steel flowing. With the first goals this is about 38 MS: two or three depot drops" },
+    { "id": "storm", "label": "Everyone alive through the dust storm", "alive_through": "first_storm", "pays": 10,
+      "note": "Sols 12-18: the storm of data/events.json. Met the hour it clears with nobody dead" },
     { "id": "quarters", "label": "Build crew quarters for the sol-52 crew", "built": "crew_quarters", "count": 1, "pays": 10,
       "note": "Sol 15-20: home before people. The sol-52 ship lands its crew only to built bunks" },
     { "id": "mars_spares", "label": "Make 40 kg of spares on Mars", "made": "spares", "kg": 40, "pays": 15,
@@ -24,7 +26,7 @@
     { "id": "alive_60", "label": "Everyone alive at sol 60", "alive_at_sol": 60, "pays": 12 }
   ],
   "goal_news_sols": { "value": 0.25, "unit": "sol", "status": "lever", "note": "A goal just met is HALE-9's line this long (unless a warning or worse is up); the toast says it once" },
-  "goals_note": "Earth's checklist for sols 0-60 (early loop, Ivo 2026-12-19), in the order the console shows it: the first open goals are the 'next'. A goal is met once and pays once, into the account. No deadlines: a goal is missed only if someone dies (the alive goals). Checks: built (standing buildings of a kind), made (kg a converter made of a resource since sol 0), alive_at_sol (no deaths by that sol), crew_at_least (living colonists). Pays are levers; the goals up to the steel pay for two or three depot drops (placeholder)",
+  "goals_note": "Earth's checklist for sols 0-60 (early loop, Ivo 2026-12-19), in the order the console shows it: the first open goals are the 'next'. A goal is met once and pays once, into the account. No deadlines: a goal is missed only if someone dies (the alive goals). Checks: built (standing buildings of a kind), made (kg a converter made of a resource since sol 0), alive_at_sol (no deaths by that sol), alive_through (an event of events.json over with no deaths), crew_at_least (living colonists). Pays are levers; the goals up to the steel pay for two or three depot drops (placeholder)",
 
   "windows": {
     "lands_sol": [52, 120, 250, 400],

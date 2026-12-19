@@ -61,7 +61,12 @@ public static class Loader
                     if (!resources.TryGetValue(r, out var rd) || rd.Kind != ResourceKind.Mass || rd.IsKit)
                         throw new DataException($"{b.Id}: build_cost '{r}_kg' is not a material (a mass resource in resources.json)");
             var earth = LoadEarth(Path.Combine(dataDir, "earth.json"), resources, buildings, day, sol);
-            return new GameData { Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings, Earth = earth };
+            string eventsPath = Path.Combine(dataDir, "events.json");
+            var events = File.Exists(eventsPath) ? LoadEvents(eventsPath, sol) : new EventsDef();
+            foreach (var g in earth.Goals)
+                if (g.AliveThrough != null && !events.Storms.Any(x => x.Id == g.AliveThrough))
+                    throw new DataException($"earth.json goal {g.Id}: alive_through '{g.AliveThrough}' is not an event of events.json");
+            return new GameData { Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings, Earth = earth, Events = events };
         }
         finally { foreach (var d in docs) d.Dispose(); }
     }
@@ -274,6 +279,28 @@ public static class Loader
         return d;
     }
 
+    static EventsDef LoadEvents(string path, double sol)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var r = doc.RootElement;
+        JsonElement Val(JsonElement e, string k) => e.TryGetProperty(k, out var x) && x.ValueKind == JsonValueKind.Object && x.TryGetProperty("value", out var v)
+            ? v : throw new DataException($"events.json: missing {{ \"value\" }} for '{k}'");
+        double V(JsonElement e, string k) => Val(e, k) is { ValueKind: JsonValueKind.Number } v ? v.GetDouble() : throw new DataException($"events.json: '{k}' is not a number");
+        var storms = new List<StormDef>();
+        if (r.TryGetProperty("dust_storms", out var ds))
+            foreach (var e in ds.EnumerateArray())
+            {
+                var w = Val(e, "start_sol");
+                if (w.ValueKind != JsonValueKind.Array || w.GetArrayLength() != 2) throw new DataException("events.json: a storm's start_sol is [first, last]");
+                double a = w[0].GetDouble() * sol, b = w[1].GetDouble() * sol;
+                double peak = V(e, "peak_insolation");
+                if (b < a || peak < 0 || peak > 1) throw new DataException($"events.json storm {Str(e, "id")}: start_sol runs backwards or peak_insolation is outside 0-1");
+                storms.Add(new StormDef(Str(e, "id"), Str(e, "label"), a, b, V(e, "warn_sols") * sol, V(e, "ramp_sols") * sol, V(e, "hold_sols") * sol, V(e, "decay_sols") * sol,
+                    peak, V(e, "outside_hold_below"), V(e, "panel_dust_gain")));
+            }
+        return new EventsDef { Seed = (ulong)V(r, "seed"), Storms = storms };
+    }
+
     static EarthDef LoadEarth(string path, Dictionary<string, ResourceDef> resources, Dictionary<string, BuildingDef> buildings, double day, double sol)
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
@@ -289,7 +316,8 @@ public static class Loader
             string? built = g.TryGetProperty("built", out var b) ? b.GetString() : null, made = g.TryGetProperty("made", out var mk) ? mk.GetString() : null;
             if (built != null && !buildings.ContainsKey(built)) throw new DataException($"earth.json goal {Str(g, "id")}: no building '{built}'");
             if (made != null && !resources.ContainsKey(made)) throw new DataException($"earth.json goal {Str(g, "id")}: no resource '{made}'");
-            goals.Add(new GoalDef(Str(g, "id"), Str(g, "label"), Num(g, "pays", 0), built, (int)Num(g, "count", 1), made, Num(g, "kg", 0), Num(g, "alive_at_sol", 0), (int)Num(g, "crew_at_least", 0)));
+            goals.Add(new GoalDef(Str(g, "id"), Str(g, "label"), Num(g, "pays", 0), built, (int)Num(g, "count", 1), made, Num(g, "kg", 0), Num(g, "alive_at_sol", 0), (int)Num(g, "crew_at_least", 0))
+                { AliveThrough = g.TryGetProperty("alive_through", out var at) ? at.GetString() : null });
         }
         var cat = new Dictionary<string, CatalogueItem>(StringComparer.Ordinal);
         var order = new List<string>();

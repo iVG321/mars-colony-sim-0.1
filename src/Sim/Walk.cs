@@ -219,7 +219,7 @@ public sealed partial class Colony
                 int site = _home[i];
                 int n0 = m.SiteOutStart[site], nOut = m.SiteOutStart[site + 1] - n0;
                 int t0 = m.SiteTendStart[site], nTend = m.SiteTendStart[site + 1] - t0;
-                if (_cGoal[i] == home && nOut > 0 && Next01() < _choreShare)
+                if (_cGoal[i] == home && nOut > 0 && !_outsideHold && Next01() < _choreShare)
                 {
                     if (nTend > 0 && Next01() < _tendShare && Does(i, WorkKind.Operate))
                     {
@@ -280,6 +280,15 @@ public sealed partial class Colony
         int f = _cFor[i];
         if (f < 0) return false;
         int w = m.BWork[f];
+        // a storm's outside hold: outdoor work stops and they come in (a load in hand is put down at its site first; life support repairs go on)
+        if (_outsideHold)
+            switch (_cJob[i])
+            {
+                case JobBuild: if (w >= 0 && HeldOutside(f, _dBand[m.WToolDemand[w]])) return false; break;
+                case JobHaul: if (_cCarry[i] <= 0 && w >= 0 && (HeldOutside(f, _dBand[m.WToolDemand[w]]) || (_cMat[i] >= 0 && HeldOutside(m.MSource[_cMat[i]], _dBand[m.WToolDemand[w]])))) return false; break;
+                case JobOperate: if (m.BOperate[f] >= 0 && SeatOf(i) != f && HeldOutside(f, PlantBand(m.BOperate[f]))) return false; break;
+                case JobSpares: case JobRepair: if (_cTask[i] >= 0 && _cCarry[i] <= 0 && JobHeldOutside(_cTask[i])) return false; break;
+            }
         switch (_cJob[i])
         {
             case JobHaul: return w >= 0 && _cMat[i] >= 0 && (_cCarry[i] > 0 || (!night && !m.WDown[w] && m.MSource[_cMat[i]] >= 0));
@@ -311,9 +320,9 @@ public sealed partial class Colony
             for (int k = m.SiteJobStart[site]; k < m.SiteJobStart[site + 1]; k++)
             {
                 int j = m.SiteJobList[k];
-                if (m.JBand[j] >= bestBand || _jCrew[j] > 0 || !JobOpen(j)) continue;
+                if (m.JBand[j] >= bestBand || _jCrew[j] > 0 || !JobOpen(j) || JobHeldOutside(j)) continue;
                 bool fetch = SparesShort(j) > KitEps;
-                if (fetch && padSpares <= KitEps) continue;
+                if (fetch && (padSpares <= KitEps || HeldOutside(m.SiteSparesPad[site], m.JBand[j]))) continue;
                 bestJ = j; bestBand = m.JBand[j]; jobKind = fetch ? JobSpares : JobRepair;
             }
             if (bestJ >= 0)
@@ -334,11 +343,12 @@ public sealed partial class Colony
         {
             int w = m.SiteWorkList[k];
             int band = _dBand[m.WToolDemand[w]];
-            if (band >= bestBand) continue;
+            if (band >= bestBand || HeldOutside(m.WBuilding[w], band)) continue;
             if (doBuild && CanProgress(w) && _wBuilders[w] < m.WSeats[w]) { bestJob = JobBuild; bestW = w; bestBand = band; continue; }
             if (m.WDown[w] || !doHaul) continue;
             // a load of the material furthest behind that its source has and its store has room for (a full cart, or the last of it)
             int pick = HaulPick(w, -1);
+            if (pick >= 0 && HeldOutside(m.MSource[pick], band)) continue;
             if (pick >= 0) { bestJob = JobHaul; bestW = w; bestBand = band; bestMat = pick; }
         }
         if (bestJob == JobNone || m.SiteOpStart[site + 1] > m.SiteOpStart[site])

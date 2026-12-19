@@ -436,6 +436,12 @@ public sealed partial class Colony
                 met = n >= d.Count;
             }
             else if (d.Made != null) { int r = Array.IndexOf(m.ResId, d.Made); met = r >= 0 && _made[r] >= d.Kg; }
+            else if (d.AliveThrough != null)
+            {
+                if (_dead > 0) { _goalState[g] = GoalMissed; _goalSol[g] = sol; continue; }
+                double end = StormEndOf(d.AliveThrough);
+                met = end >= 0 && t >= end;
+            }
             else if (d.AliveAtSol > 0)
             {
                 if (_dead > 0) { _goalState[g] = GoalMissed; _goalSol[g] = sol; continue; }
@@ -471,6 +477,7 @@ public sealed partial class Colony
                 have = n; need = d.Count; unit = "";
             }
             else if (d.Made != null) { int r = Array.IndexOf(m.ResId, d.Made); have = r >= 0 ? _made[r] : 0; need = d.Kg; unit = "kg"; }
+            else if (d.AliveThrough != null) { double end = Math.Ceiling(StormEndOf(d.AliveThrough) / m.SolS * 10) / 10; have = Math.Min(sol, end); need = end; unit = "sol"; }
             else if (d.AliveAtSol > 0) { have = Math.Min(sol, d.AliveAtSol); need = d.AliveAtSol; unit = "sol"; }
             else { have = alive; need = d.CrewAtLeast; unit = "crew"; }
             goals.Add(new GoalSnap(d.Id, d.Label, d.Pays, st, when, have, need, unit));

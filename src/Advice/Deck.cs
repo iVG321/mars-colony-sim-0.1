@@ -152,11 +152,12 @@ public static partial class Deck
             }));
 
         bool day = s.SunElevationDeg > 0;
-        cells.Add(new StripCell("sun", "SUN", day ? Num(s.SunlightWm2, "0") : "Night", day ? "W/m²" : "", "", "", "", Tone.Calm, new[]
+        var (stormAux, stormTone) = StormAux(s);
+        cells.Add(new StripCell("sun", "SUN", day ? Num(s.SunlightWm2, "0") : "Night", day ? "W/m²" : "", "", "", stormAux, stormTone, new[]
         {
             new DeckRow("Sunlight on flat ground", string.Format(Inv, "{0:0} W/m²", s.SunlightWm2)),
             new DeckRow("Sun elevation", string.Format(Inv, "{0:0.0}°", s.SunElevationDeg)),
-        }));
+        }.Concat(StormTip(s, f)).ToList()));
         cells.Add(new StripCell("forecast", "FORECAST", f == null ? "…" : f.HorizonSols.ToString("0", Inv), f == null ? "running" : "sols ahead", "", "", "", Tone.Calm, new[]
         {
             new DeckRow("The same solver, run ahead on a copy", ""),
@@ -296,6 +297,7 @@ public static partial class Deck
         if (chilled > 0) needs.Add(new Need($"{Plural(chilled, "colonist")} {(s.Colonists.Where(c => c.Alive && c.Warm < 0.75).All(c => c.HomeK > hotHarm) ? "overheating" : "chilled")}", "their warmth is under three quarters: their home is past a harm line", Tone.Critical, "temp", null));
 
         needs.AddRange(EarthNeeds(s, f));
+        needs.AddRange(StormNeeds(s, f));
         return needs.OrderByDescending(n => n.Tone).Take(MaxNeeds).ToList();   // a stable sort: same tone keeps its order
     }
 
