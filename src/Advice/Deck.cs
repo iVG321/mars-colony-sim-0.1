@@ -401,6 +401,8 @@ public static partial class Deck
                 bool vent = kv.Key.EndsWith("|vent", StringComparison.Ordinal);
                 string res = vent ? kv.Key[..^5] : kv.Key;
                 string tip = string.Join("\n", b.Flows.Where(x => x.Resource == res && x.Vent == vent && (head == "TAKES IN" ? x.PerS < 0 : x.PerS > 0)).Select(x => $"{x.Part}: {Cards.Rate(res, Math.Abs(x.PerS))}"));
+                // what a made thing goes into: its store (data/resources.json "store"), so "Bottled O2" reads as bound for the O2 tanks and the reserve, never the cabin
+                if (head != "TAKES IN" && !vent && res != "power" && b.Stores.Any(x => x.Resource == res) && b.Labels.TryGetValue(res, out var lab) && lab.Store.Length > 0) tip += $"\nGoes into the {lab.Store}, shared with every tank of it on the site";
                 return new DeckRow(vent ? $"{Cap(Why.Res(b.Labels, res))} (vented)" : Cap(Why.Res(b.Labels, res)), Cards.Rate(res, kv.Value), Tone.Calm, tip);
             }).ToList());
 

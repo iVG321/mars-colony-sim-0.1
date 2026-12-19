@@ -76,6 +76,6 @@
     "spares":      { "fill_to_kg": 400, "status": "lever", "note": "A shop cuts spares from steel until the pads hold this much (ten 40 kg spares); the steel beyond it waits for building parts and Mars-made buildings" },
     "polymer":     { "fill_to_kg": 200, "status": "lever", "note": "The polymer plant runs until the stores hold this much" },
     "parts":       { "fill_to_kg": 500, "status": "lever", "note": "A shop makes building parts until the racks hold this much" },
-    "o2_bottled":  { "drain_to_frac": 0.9, "note": "A plant's O2 tank: its relief valve vents what is over 90% of the tanks' room, so a full tank never stops the plant that fills it. drain_to_frac: converters that take it run while the net holds more than this share of its capacity" }
+    "o2_bottled":  { "drain_to_frac": 0.9, "drain_vents_only": true, "note": "A plant's O2 tank: its relief valve vents what is over 90% of the tanks' room, so a full tank never stops the plant that fills it. drain_to_frac: converters that take it run while the net holds more than this share of its capacity. drain_vents_only: that holds back only a converter that vents (a relief valve); the base's O2 feed carries the bottled O2 on into the cabin air at any level, so the reserve is used, not just overflowed" }
   }
 }
