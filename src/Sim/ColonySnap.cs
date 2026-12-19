@@ -163,6 +163,7 @@ public sealed partial class Colony
                 _cX0[i], _cY0[i], _cT0[i], _cX1[i], _cY1[i], _cT1[i], _nO2[i], _nWater[i], _nFood[i], _nSleep[i],
                 a >= 0 ? m.BId[m.ABuilding[a]] : null)
             {
+                Via = _cViaN[i] > 0 && _cPhase[i] == OnLeg ? _cVia.AsSpan(i * ViaMax * 2, 2 * _cViaN[i]).ToArray() : null,
                 CarryKg = _cCarry[i], JobFor = _cFor[i] >= 0 ? m.BId[_cFor[i]] : null, Warm = _nWarm[i],
                 HomeK = m.SiteHomeVolume[_home[i]] >= 0 ? _volT[m.SiteHomeVolume[_home[i]]] : double.NaN,
                 ByYou = _cByYou[i] >= 0, Job = (CrewJob)_cJob[i], OrderWaiting = _cOrderKind[i] != OrderNone,

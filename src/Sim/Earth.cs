@@ -389,6 +389,7 @@ public sealed partial class Colony
         _cNext = Grow(_cNext, k, t); _cStay = Grow(_cStay, k, t); _cTicket = Grow(_cTicket, k, 0L); _cPick = Grow(_cPick, k, -1);
         _cJob = Grow(_cJob, k, JobNone); _cFor = Grow(_cFor, k, -1); _cCarry = Grow(_cCarry, k, 0.0); _cTask = Grow(_cTask, k, -1); _cMat = Grow(_cMat, k, -1);
         GrowOrders(k, t);
+        _cVia = Grow(_cVia, k * ViaMax * 2, 0.0); _cViaN = Grow(_cViaN, k, (byte)0);
         for (int i = n0; i < n0 + k; i++)
         {
             int home = site;

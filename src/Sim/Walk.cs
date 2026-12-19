@@ -31,6 +31,8 @@ public sealed partial class Colony
     int[] _cTask = Array.Empty<int>();        // the maintenance job (repair or cleaning) they are on, -1 if none
     int[] _cMat = Array.Empty<int>();         // hauling: the site material they fetch (Model.M*), -1 if none
     long[] _lockDone = Array.Empty<long>();   // per airlock: cycles finished
+    double[] _cVia = Array.Empty<double>();   // per colonist, ViaMax corners (x, y) of their leg between (x0, y0) and (x1, y1): round buildings outside, through doors inside
+    byte[] _cViaN = Array.Empty<byte>();      // how many of them their leg has (0: a straight leg)
     ulong _crewRng;
 
     // ---- numbers (from crew.json)
@@ -53,6 +55,7 @@ public sealed partial class Colony
         _cTask = Enumerable.Repeat(-1, n).ToArray();
         _cMat = Enumerable.Repeat(-1, n).ToArray();
         _lockDone = new long[m.ABuilding.Length];
+        _cVia = new double[n * ViaMax * 2]; _cViaN = new byte[n];
         for (int i = 0; i < n; i++)
         {
             int home = m.SiteHome[_home[i]];
@@ -74,6 +77,7 @@ public sealed partial class Colony
         _cJob = (byte[])o._cJob.Clone(); _cFor = (int[])o._cFor.Clone(); _cCarry = (double[])o._cCarry.Clone();
         _cTask = (int[])o._cTask.Clone(); _cMat = (int[])o._cMat.Clone();
         _lockDone = (long[])o._lockDone.Clone();
+        _cVia = (double[])o._cVia.Clone(); _cViaN = (byte[])o._cViaN.Clone();
         _crewRng = o._crewRng;
         _walkSpeed = o._walkSpeed; _rethinkS = o._rethinkS; _insideStayS = o._insideStayS; _choreShare = o._choreShare; _choreS = o._choreS; _tendShare = o._tendShare; _loadS = o._loadS;
     }
@@ -390,6 +394,8 @@ public sealed partial class Colony
     }
 
     const int IndoorSpots = 8;
+    /// <summary>Corners a leg keeps (a buffer size, not physics): a longer route walks its last stretch straight.</summary>
+    internal const int ViaMax = 16;
 
     /// <summary>Bedtime for colonist i at t: at night, with nothing in their hands, unless a one-off order of the player's keeps them up.</summary>
     bool NightFor(int i, double t) => IsNight(LocalHourAt(t)) && _cCarry[i] <= 0 && (_cByYou[i] < 0 || _cJob[i] == JobRest || _cOrderFor[i] >= 0);
@@ -399,24 +405,44 @@ public sealed partial class Colony
     void Stand(int i, double x, double y, double t)
     {
         _cPhase[i] = AtPlace;
+        _cViaN[i] = 0;
         _cX0[i] = _cX1[i] = x; _cY0[i] = _cY1[i] = y; _cT0[i] = _cT1[i] = t;
     }
 
+    /// <summary>A walk from where they stand to their spot at building to: round every building outside (the site's shared walking
+    /// fields), through the doors between rooms inside (Nav.cs). Timed by its real length, corners and all.</summary>
     void Leg(int i, int to, double t)
     {
+        var m = M;
         var (x, y) = Spot(i, to, _cOut[i]);
-        double dist = Math.Sqrt((x - _cX1[i]) * (x - _cX1[i]) + (y - _cY1[i]) * (y - _cY1[i]));
-        _cX0[i] = _cX1[i]; _cY0[i] = _cY1[i]; _cT0[i] = t;
+        double fx = _cX1[i], fy = _cY1[i];
+        var via = _cVia.AsSpan(i * ViaMax * 2, ViaMax * 2);
+        int site = m.BSite[to], nv;
+        if (_cOut[i])
+        {
+            bool spot = _cSpot[i] && _cJob[i] == JobGo && to == _cFor[i];
+            var (sx, sy) = spot ? (x, y) : Spot(i, to, true, SeedSlot);
+            nv = m.Nav.Outside(site, fx, fy, x, y, !spot, sx, sy, via);
+        }
+        else nv = m.Nav.Inside(site, fx, fy, _cAt[i], to, via);
+        _cViaN[i] = (byte)nv;
+        double dist = CrewMemberSnap.Length(fx, fy, x, y, via[..(2 * nv)]);
+        _cX0[i] = fx; _cY0[i] = fy; _cT0[i] = t;
         _cX1[i] = x; _cY1[i] = y; _cT1[i] = t + dist / _walkSpeed;
         _cAt[i] = to;
         _cPhase[i] = OnLeg;
         _cNext[i] = _cT1[i];
     }
 
+    /// <summary>The slot whose spot at a building is its middle one (spread 0 by an outdoor building and by a lock's outer door): every
+    /// colonist's walk there shares the field seeded on it.</summary>
+    const int SeedSlot = 7;
+
     /// <summary>A dead colonist stays where they fell.</summary>
     void Fall(int i, double t)
     {
         var (x, y) = PositionAt(i, t);
+        _cViaN[i] = 0;
         _cX0[i] = _cX1[i] = x; _cY0[i] = _cY1[i] = y; _cT0[i] = _cT1[i] = t;
         _cNext[i] = double.PositiveInfinity;
     }
@@ -425,15 +451,16 @@ public sealed partial class Colony
     {
         double span = _cT1[i] - _cT0[i];
         double f = span > 0 ? Math.Clamp((t - _cT0[i]) / span, 0, 1) : 1;
-        return (_cX0[i] + (_cX1[i] - _cX0[i]) * f, _cY0[i] + (_cY1[i] - _cY0[i]) * f);
+        var (x, y, _, _) = CrewMemberSnap.Walked(_cX0[i], _cY0[i], _cX1[i], _cY1[i], _cVia.AsSpan(i * ViaMax * 2, 2 * _cViaN[i]), f);
+        return (x, y);
     }
 
     /// <summary>Where colonist i stands at building b: inside a room, by the lock's inner or outer door, or at an outdoor building's edge nearest the lock.</summary>
-    (double X, double Y) Spot(int i, int b, bool outside)
+    (double X, double Y) Spot(int i, int b, bool outside, int slotAs = -1)
     {
         var m = M;
-        if (outside && _cSpot[i] && _cJob[i] == JobGo && b == _cFor[i]) return (_cGoX[i], _cGoY[i]); // "go here": the spot itself
-        int slot = _slot[i];
+        if (slotAs < 0 && outside && _cSpot[i] && _cJob[i] == JobGo && b == _cFor[i]) return (_cGoX[i], _cGoY[i]); // "go here": the spot itself
+        int slot = slotAs >= 0 ? slotAs : _slot[i];
         double bx = m.BX[b], by = m.BY[b], hx = m.BHalfX[b], hy = m.BHalfY[b];
         int site = m.BSite[b];
         int a = m.SiteAirlock[site];
@@ -471,7 +498,7 @@ public sealed partial class Colony
             int d2 = (int)Math.Min(int.MaxValue - 1, (m.BX[lb] - bx) * (m.BX[lb] - bx) + (m.BY[lb] - by) * (m.BY[lb] - by));
             if (d2 < near) { near = d2; a = m.SiteLockList[k]; }
         }
-        if (a >= 0) { var o = Spot(i, m.ABuilding[a], true); ox = o.X; oy = o.Y; }
+        if (a >= 0) { var o = Spot(i, m.ABuilding[a], true, slotAs >= 0 ? slotAs : -1); ox = o.X; oy = o.Y; }
         double cx = Math.Clamp(ox, bx - hx, bx + hx), cy = Math.Clamp(oy, by - hy, by + hy);
         double ex = cx - bx, ey = cy - by;
         double spread = ((slot % 5) - 2) * 0.6;

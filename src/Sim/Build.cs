@@ -263,6 +263,7 @@ public sealed partial class Colony
     {
         var old = M;
         var m = new Model(old.Data, _sites, layout, old.VentLabels);
+        m.NavFrom(old);
 
         var sOld = Index(old.SKey);
         var level = new double[m.StoreCount]; var before = new double[m.StoreCount];
