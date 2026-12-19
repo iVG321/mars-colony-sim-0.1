@@ -153,6 +153,7 @@ public sealed partial class Colony
                 ByYou = _cByYou[i] >= 0, Job = (CrewJob)_cJob[i], OrderWaiting = _cOrderKind[i] != OrderNone,
                 NextMealH = NextMealH(i, _time), BedH = _sleepFrom,
                 Priorities = _cPrio.Length >= (i + 1) * W ? new ArraySegment<byte>(_cPrio, i * W, W) : Array.Empty<byte>(),
+                OrderAt = OrderPoint(i), ToSpot = _cSpot[i] && _cJob[i] == JobGo,
             });
         }
         var d0 = m.Data;

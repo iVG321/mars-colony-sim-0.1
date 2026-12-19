@@ -490,8 +490,9 @@ public static partial class Deck
         for (int w = 0; w < WorkKind.Names.Length; w++)
             work.Add(new DeckRow(Cap(WorkKind.Names[w]), Level(c.Priorities.Count > w ? c.Priorities[w] : WorkKind.Normal), Tone.Calm,
                 "Their priority for this work: 1 first, 2 normal, 3 last, – never. Set it in the Jobs tab (J)"));
-        return new DeckCard(c.Name, c.Outside ? "Colonist · outside, suited" : "Colonist", Status(c, s.TimeS), tone, card.Why, "crew",
-            new[] { new DeckColumn("DOING", where), new DeckColumn("NEEDS", needs), new DeckColumn("WORK", work) });
+        var cols = new List<DeckColumn> { new("DOING", where), new("NEEDS", needs), new("WORK", work) };
+        if (OrderRows(s, c) is { Count: > 0 } order) cols.Insert(0, new DeckColumn("YOUR ORDER", order));
+        return new DeckCard(c.Name, c.Outside ? "Colonist · outside, suited" : "Colonist", Status(c, s.TimeS), tone, card.Why, "crew", cols);
     }
 
     /// <summary>The small tag over the thing under the mouse: who or what it is, and in a few words what it is doing.</summary>
@@ -500,6 +501,21 @@ public static partial class Deck
     public static string HoverTag(ColonySnapshot s, BuildingSnap b) => b.Work is { } w
         ? string.Format(Inv, "{0} · {1} {2:0}%", b.Name, w.Down ? "coming down" : "site", Math.Floor(w.Done * 100))
         : b.Off ? $"{b.Name} · switched off" : b.Name;
+
+    /// <summary>The colonist's order from the player: what it is and that it is live (Stop order puts it down).</summary>
+    public static List<DeckRow> OrderRows(ColonySnapshot s, CrewMemberSnap c)
+    {
+        var rows = new List<DeckRow>();
+        if (!c.Alive) return rows;
+        if (c.OrderWaiting) rows.Add(new DeckRow("Taken at their next step", "waiting", Tone.Notice, "The order reached them; they take it at once, or after the load in their hands is put down"));
+        else if (c.ByYou)
+        {
+            string why = Cards.OrderLine(s, c);
+            const string head = "Ordered by you: ";
+            rows.Add(new DeckRow(Cap(why.StartsWith(head, StringComparison.Ordinal) ? why[head.Length..] : why), "live", Tone.Notice, "Your order: they keep at it until it is done. X or Stop order puts it down"));
+        }
+        return rows;
+    }
 
     public static string Level(int v) => v == WorkKind.Never ? "–" : v.ToString(Inv);
 

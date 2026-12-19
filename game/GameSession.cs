@@ -75,8 +75,11 @@ public partial class GameSession : Node3D
     BoxMarquee _box = null!;
     bool _boxing;
     Vector2 _rPressAt;
-    Node3D _orderMark = null!;
-    double _orderMarkUntil;
+    Label _intentLabel = null!;     // what a right click would do now, by the pointer (crew selected)
+    OrderIntent? _intent;
+    Input.CursorShape _cursor = Input.CursorShape.Arrow;
+    readonly List<(Vector3 A, Vector3 B)> _orderLines = new();
+    readonly List<int> _spotCrew = new();
     string? _overlay;            // power, air
     bool _moreOpen;
     double _horizon, _hudAt = double.NegativeInfinity;
@@ -189,13 +192,15 @@ public partial class GameSession : Node3D
         AddChild(_marker);
         _marks = new SelectionMarks();
         AddChild(_marks);
-        _orderMark = Marker(new Color(0.3f, 0.95f, 0.85f));
-        _orderMark.Visible = false;
-        AddChild(_orderMark);
         var boxLayer = new CanvasLayer { Layer = 5 };
         AddChild(boxLayer);
         _box = new BoxMarquee();
         boxLayer.AddChild(_box);
+        _intentLabel = new Label { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        _intentLabel.AddThemeFontSizeOverride("font_size", 17);
+        _intentLabel.AddThemeConstantOverride("outline_size", 6);
+        _intentLabel.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.9f));
+        boxLayer.AddChild(_intentLabel);
         _nameTag = SelectionMarks.Tag(new Color(1, 0.92f, 0.6f));
         AddChild(_nameTag);
 
@@ -317,6 +322,13 @@ public partial class GameSession : Node3D
                     _rig.Follow = _rig.Follow == null ? () => fi < _live.Latest.Colonists.Count ? CrewLayer.Place(_live.Latest.Colonists[fi], _live.TimeNowS, _buildings.IndoorFloorY).Origin : null : null;
                 }
                 break;
+            case "stop":
+            {
+                var live = SelectedCrew(s).Where(i => s.Colonists[i].ByYou || s.Colonists[i].OrderWaiting).ToList();
+                foreach (int ci in live) _live.Order(new StopOrder(ci));
+                if (live.Count > 0) Said?.Invoke(live.Count == 1 ? $"{s.Colonists[live[0]].Name}: order stopped, back to their own day" : $"{live.Count} colonists: orders stopped, back to their own day");
+                break;
+            }
             case "rest":
                 foreach (int ci in SelectedCrew(s)) _live.Order(new RestOrder(ci));
                 if (SelectedCrew(s).Count > 0) Said?.Invoke(SelectedCrew(s).Count == 1 ? $"{s.Colonists[SelectedCrew(s)[0]].Name}: going inside to rest (your order)" : $"{SelectedCrew(s).Count} colonists: going inside to rest (your order)");
@@ -458,6 +470,8 @@ public partial class GameSession : Node3D
         if (wallNow - _gridAt >= GridEveryS) { _gridAt = wallNow; _grid.Rebuild(_crew.Drawn, _crew.DrawnAlive, s.Colonists.Count); }
         if (wallNow - _hoverAt >= HoverEveryS) { _hoverAt = wallNow; UpdateHover(s); }
         ShowHover(s, now);
+        ShowIntent();
+        ShowOrders(s, now);
         if (_boxing && wallNow - _litAt >= LitEveryS) { _litAt = wallNow; CrewInBox(_pressAt, _boxEnd, _boxLit); }
         _marks.Lit(s.Colonists, _boxing ? _boxLit : NoCrew, now, _buildings.IndoorFloorY);
         _crates.Draw(s, now, _buildings.IndoorFloorY);
@@ -666,7 +680,7 @@ public partial class GameSession : Node3D
                 case Key.O: Press("air"); break;
                 case Key.Pageup: Press("up"); break;
                 case Key.Pagedown: Press("down"); break;
-                case Key.X: Press("switch"); break;
+                case Key.X: Press(SelectedCrew(_live.Latest).Count > 0 ? "stop" : "switch"); break;
                 case Key.M: Press("more"); break;
                 case Key.H: Press("home"); break;
                 case Key.I: Press("rest"); break;
@@ -808,11 +822,59 @@ public partial class GameSession : Node3D
     /// <summary>What the mouse is over in the world (a colonist first, else a building or site), a few times a second.</summary>
     void UpdateHover(ColonySnapshot s)
     {
-        _hoverCrew = -1; _hoverBuilding = null;
+        _hoverCrew = -1; _hoverBuilding = null; _intent = null;
         if (_frozen || _boxing || _placing != null || _mouse.X < 0 || _mouse.Y > _hud.DeckTopY || _mouse.Y < _hud.StripBottomY) return;
         if (GetViewport().GuiGetHoveredControl() is { MouseFilter: Control.MouseFilterEnum.Stop }) return;
         _hoverCrew = CrewAt(_mouse);
         if (_hoverCrew < 0) _hoverBuilding = BuildingAt(_mouse, s)?.Id;
+        // crew picked: what a right click here would do (over another colonist a click picks them: no order)
+        var crew = SelectedCrew(s);
+        if (crew.Count > 0 && _hoverCrew < 0 && GroundAt(_mouse) != null)
+            _intent = Deck.Intent(s, crew.Select(i => s.Colonists[i]).ToList(), _hoverBuilding != null ? s.Buildings.FirstOrDefault(x => x.Id == _hoverBuilding) : null);
+    }
+
+    /// <summary>The intent words by the pointer, green when the order can go, red with the reason when it cannot; the cursor to match.</summary>
+    void ShowIntent()
+    {
+        var shape = Input.CursorShape.Arrow;
+        if (_intent is { Verb: not OrderVerb.None } it)
+        {
+            if (_intentLabel.Text != it.Words) _intentLabel.Text = it.Words;
+            _intentLabel.AddThemeColorOverride("font_color", it.Ok ? SelectionMarks.OrderGreen : SelectionMarks.Refused);
+            _intentLabel.Position = _mouse + new Vector2(20, 16);
+            _intentLabel.Visible = true;
+            shape = it.Ok ? Input.CursorShape.Cross : Input.CursorShape.Forbidden;
+        }
+        else _intentLabel.Visible = false;
+        if (shape != _cursor) { _cursor = shape; Input.SetDefaultCursorShape(shape); }
+    }
+
+    /// <summary>The ground point (sim x, y) under a screen point, or null above the horizon.</summary>
+    (double X, double Y)? GroundAt(Vector2 screen)
+    {
+        var cam = _rig.Camera;
+        var from = cam.ProjectRayOrigin(screen);
+        var dir = cam.ProjectRayNormal(screen);
+        if (dir.Y > -1e-4f) return null;
+        var g = from + dir * (-from.Y / dir.Y);
+        return (g.X, -g.Z);
+    }
+
+    /// <summary>The live orders of the picked colonists, drawn: a dashed line from each to where it points, a ring on a "go here" spot.</summary>
+    void ShowOrders(ColonySnapshot s, double now)
+    {
+        _orderLines.Clear(); _spotCrew.Clear();
+        float floorY = _buildings.IndoorFloorY;
+        foreach (int i in SelectedCrew(s))
+        {
+            var c = s.Colonists[i];
+            if (c.OrderAt is not { } at) continue;
+            var p = CrewLayer.Place(c, now, floorY).Origin;
+            _orderLines.Add((new Vector3(p.X, (c.Outside ? 0 : floorY) + 0.1f, p.Z), new Vector3((float)at.X, 0.1f, (float)-at.Y)));
+            if (c.ToSpot) _spotCrew.Add(i);
+        }
+        _marks.Orders(_orderLines, s.Colonists, _spotCrew, now, floorY);
+        _marks.Animate();
     }
 
     void ShowHover(ColonySnapshot s, double now)
@@ -823,19 +885,37 @@ public partial class GameSession : Node3D
         _marks.Hover(c, b, b != null ? _buildings.HeightOfKind(b.Kind) : 0, tag, now, _buildings.IndoorFloorY);
     }
 
-    /// <summary>"Do this now": every picked colonist gets the job at the building, site or pad under the mouse (Plan's CrewOrder).</summary>
+    /// <summary>A right click with crew picked: the order Advice previews for the target under the mouse (Deck.Intent), sent to Plan for
+    /// each of them; a green ring where it landed. A refusal is said, with a red ring, and nothing is sent.</summary>
     void OrderAt(Vector2 screen)
     {
         var s = _live.Latest;
         var crew = SelectedCrew(s);
         if (crew.Count == 0) return;
+        if (CrewAt(screen) >= 0) return;   // over a colonist: no order (a left click picks them)
+        if (GroundAt(screen) is not { } ground) return;
         var hit = BuildingAt(screen, s);
-        if (hit == null) { Said?.Invoke("Right click a building, a site or the cargo pad to send them there"); return; }
-        foreach (int i in crew) _live.Order(new CrewOrder(i, hit.Id));
-        string verb = hit.Work is { Down: false } ? "build" : hit.Work is { Down: true } ? "take down" : hit.Kind == "cargo_pad" ? "carry kit from" : "go to";
-        Said?.Invoke($"{(crew.Count == 1 ? s.Colonists[crew[0]].Name : $"{crew.Count} colonists")}: {verb} {hit.Name} (your order)");
-        _orderMark.Transform = new Transform3D(Basis.FromScale(new Vector3((float)hit.HalfX + 0.8f, 1, (float)hit.HalfY + 0.8f)), new Vector3((float)hit.X, 0.07f, (float)-hit.Y));
-        _orderMarkUntil = Time.GetTicksMsec() / 1000.0 + 1.5;
+        var who = crew.Select(i => s.Colonists[i]).ToList();
+        var intent = Deck.Intent(s, who, hit);
+        float r = hit != null ? (float)Math.Max(hit.HalfX, hit.HalfY) + 0.6f : 1.1f;
+        double px = hit?.X ?? ground.X, py = hit?.Y ?? ground.Y;
+        if (!intent.Ok) { Said?.Invoke(intent.Words); _marks.Ping(px, py, r, ok: false); return; }
+        for (int k = 0; k < crew.Count; k++)
+        {
+            int i = crew[k];
+            switch (intent.Verb)
+            {
+                case OrderVerb.GoSpot:
+                    // a group spreads round the spot (a ring of 0.9 m spacing), so they do not all stand on one point
+                    double ang = k * 2.39996, rad = k == 0 ? 0 : 0.9 * Math.Sqrt(k);
+                    _live.Order(new GoOrder(i, ground.X + Math.Cos(ang) * rad, ground.Y + Math.Sin(ang) * rad));
+                    break;
+                case OrderVerb.Rest: _live.Order(new RestOrder(i)); break;
+                default: _live.Order(new CrewOrder(i, hit!.Id)); break;
+            }
+        }
+        Said?.Invoke(Deck.Ordered(who, intent));
+        _marks.Ping(px, py, r, ok: true);
         _hudDirty = true;
     }
 
@@ -909,7 +989,6 @@ public partial class GameSession : Node3D
     /// <summary>The selection on the ground: a ring under each picked colonist, a band round a picked building, a frame under a lander.</summary>
     void PlaceMarker(ColonySnapshot s, double now)
     {
-        _orderMark.Visible = Time.GetTicksMsec() / 1000.0 < _orderMarkUntil;
         _marker.Visible = false; _nameTag.Visible = false;
         float floorY = _buildings.IndoorFloorY;
         if (_group != null && _group.Count > 0)

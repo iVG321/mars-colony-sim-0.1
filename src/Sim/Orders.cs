@@ -12,13 +12,15 @@ namespace MarsColony.Sim;
 public sealed partial class Colony
 {
     const byte JobGo = 8, JobRest = 9;
-    const byte OrderNone = 0, OrderDo = 1, OrderRest = 2;
+    const byte OrderNone = 0, OrderDo = 1, OrderRest = 2, OrderGo = 3, OrderStop = 4;
 
     // ---- state (copied by Clone)
     int[] _cOrder = Array.Empty<int>();        // the building the player sent them to, waiting for their next think, -1 none
     byte[] _cOrderKind = Array.Empty<byte>();  // OrderNone, OrderDo, OrderRest
     int[] _cByYou = Array.Empty<int>();        // the building of the job the player gave them, -1 while it is their own pick
     double[] _cRestTill = Array.Empty<double>();
+    double[] _cGoX = Array.Empty<double>(), _cGoY = Array.Empty<double>(); // a "go here" spot: waiting in the order, then the spot they walk to
+    bool[] _cSpot = Array.Empty<bool>();       // their JobGo heads for (_cGoX, _cGoY), not for the building _cFor (the spot's anchor)
 
     // ---- from the plan (rebuilt when it changes): per colonist and kind of work, its level (WorkKind.Never..Last)
     [NotSaved] byte[] _cPrio = Array.Empty<byte>();
@@ -31,6 +33,7 @@ public sealed partial class Colony
         int n = _alive.Length;
         _cOrder = Enumerable.Repeat(-1, n).ToArray(); _cOrderKind = new byte[n];
         _cByYou = Enumerable.Repeat(-1, n).ToArray(); _cRestTill = new double[n];
+        _cGoX = new double[n]; _cGoY = new double[n]; _cSpot = new bool[n];
         OrderNumbers(crew);
     }
 
@@ -40,6 +43,7 @@ public sealed partial class Colony
     {
         _cOrder = (int[])o._cOrder.Clone(); _cOrderKind = (byte[])o._cOrderKind.Clone();
         _cByYou = (int[])o._cByYou.Clone(); _cRestTill = (double[])o._cRestTill.Clone();
+        _cGoX = (double[])o._cGoX.Clone(); _cGoY = (double[])o._cGoY.Clone(); _cSpot = (bool[])o._cSpot.Clone();
         _restS = o._restS; _stintS = o._stintS; _prioVersion = -1;
     }
 
@@ -47,6 +51,7 @@ public sealed partial class Colony
     {
         _cOrder = Grow(_cOrder, k, -1); _cOrderKind = Grow(_cOrderKind, k, OrderNone);
         _cByYou = Grow(_cByYou, k, -1); _cRestTill = Grow(_cRestTill, k, 0.0);
+        _cGoX = Grow(_cGoX, k, 0.0); _cGoY = Grow(_cGoY, k, 0.0); _cSpot = Grow(_cSpot, k, false);
         _cMeal = Grow(_cMeal, k, 0);
         for (int i = _cMeal.Length - k; i < _cMeal.Length; i++) _cMeal[i] = LastMealBefore(i, t); // a landing crew eats from their next meal on
         _prioVersion = -1;
@@ -57,11 +62,15 @@ public sealed partial class Colony
     {
         var m = M;
         int i; int b = -1; byte kind;
+        double gx = 0, gy = 0;
         if (o is CrewOrder co) { i = co.Colonist; b = Array.IndexOf(m.BId, co.BuildingId); kind = OrderDo; if (b < 0) return; }
         else if (o is RestOrder ro) { i = ro.Colonist; kind = OrderRest; }
+        else if (o is GoOrder go) { i = go.Colonist; kind = OrderGo; gx = go.X; gy = go.Y; }
+        else if (o is StopOrder so) { i = so.Colonist; kind = OrderStop; }
         else return;
         if (i < 0 || i >= _alive.Length || !_alive[i]) return;
         _cOrder[i] = b; _cOrderKind[i] = kind;
+        if (kind == OrderGo) { _cGoX[i] = gx; _cGoY[i] = gy; }
         _cNext[i] = Math.Min(_cNext[i], _time);
     }
 
@@ -125,6 +134,28 @@ public sealed partial class Colony
         _cJob[i] = JobNone; _cFor[i] = -1; _cMat[i] = -1;
         _cPick[i] = -1;
         _cStay[i] = double.PositiveInfinity; // set on arrival
+        _cSpot[i] = false;
+        if (kind == OrderStop)
+        {
+            // their own day again, from where they stand
+            _cByYou[i] = -1;
+            _cGoal[i] = home; _cStay[i] = t;
+            return;
+        }
+        if (kind == OrderGo)
+        {
+            // a spot on the ground: anchored to the outdoor building nearest it at their site (outside, through the lock), drawn at the spot
+            int site = _home[i], anchor = -1; double best = double.MaxValue;
+            for (int bb = 0; bb < m.BuildingCount; bb++)
+            {
+                if (m.BSite[bb] != site || m.BIndoor[bb] || m.BAirlock[bb] >= 0) continue;
+                double d = (m.BX[bb] - _cGoX[i]) * (m.BX[bb] - _cGoX[i]) + (m.BY[bb] - _cGoY[i]) * (m.BY[bb] - _cGoY[i]);
+                if (d < best) { best = d; anchor = bb; }
+            }
+            if (anchor < 0) { _cGoal[i] = home; _cStay[i] = t; return; }
+            _cJob[i] = JobGo; _cFor[i] = anchor; _cByYou[i] = anchor; _cGoal[i] = anchor; _cSpot[i] = true;
+            return;
+        }
         if (kind == OrderRest)
         {
             _cJob[i] = JobRest; _cFor[i] = home; _cByYou[i] = home;
@@ -190,6 +221,24 @@ public sealed partial class Colony
             if (frac < pickFrac) { pick = q; pickFrac = frac; }
         }
         return pick;
+    }
+
+    /// <summary>Where the player's word to colonist i points, for the view's line: the order waiting on them, else the job they were given.</summary>
+    (double X, double Y)? OrderPoint(int i)
+    {
+        var m = M;
+        if (!_alive[i]) return null;
+        switch (_cOrderKind[i])
+        {
+            case OrderDo: return _cOrder[i] >= 0 ? (m.BX[_cOrder[i]], m.BY[_cOrder[i]]) : null;
+            case OrderGo: return (_cGoX[i], _cGoY[i]);
+            case OrderRest: { int h = m.SiteHome[_home[i]]; return (m.BX[h], m.BY[h]); }
+            case OrderStop: return null;
+        }
+        if (_cByYou[i] < 0) return null;
+        if (_cSpot[i] && _cJob[i] == JobGo) return (_cGoX[i], _cGoY[i]);
+        int f = _cFor[i] >= 0 ? _cFor[i] : _cByYou[i];
+        return (m.BX[f], m.BY[f]);
     }
 
     /// <summary>When a stay starts on arrival: a meal, an ordered rest, an ordered stint at a plant, a chore.</summary>

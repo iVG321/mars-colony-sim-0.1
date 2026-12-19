@@ -396,6 +396,7 @@ public sealed partial class Colony
     (double X, double Y) Spot(int i, int b, bool outside)
     {
         var m = M;
+        if (outside && _cSpot[i] && _cJob[i] == JobGo && b == _cFor[i]) return (_cGoX[i], _cGoY[i]); // "go here": the spot itself
         int slot = _slot[i];
         double bx = m.BX[b], by = m.BY[b], hx = m.BHalfX[b], hy = m.BHalfY[b];
         int site = m.BSite[b];

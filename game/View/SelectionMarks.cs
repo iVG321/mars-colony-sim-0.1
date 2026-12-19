@@ -74,6 +74,20 @@ public sealed partial class SelectionMarks : Node3D
             _mm.Buffer = _buf;
         }
 
+        /// <summary>Small rings on the ground at these colonists' "go here" spots.</summary>
+        public void SetAt(IReadOnlyList<int> who, IReadOnlyList<CrewMemberSnap> crew)
+        {
+            int n = 0;
+            foreach (int i in who) if (crew[i].OrderAt != null) n++;
+            int count = Math.Max(n, 1);
+            if (_buf.Length != count * 12) { _buf = new float[count * 12]; _mm.InstanceCount = count; }
+            n = 0;
+            foreach (int i in who)
+                if (crew[i].OrderAt is { } at) Put(n++, (float)at.X, 0.06f, (float)-at.Y, 0.7f);
+            if (n == 0) Put(0, 0, -100, 0, 0);
+            _mm.Buffer = _buf;
+        }
+
         void Put(int k, float x, float y, float z, float scale)
         {
             int o = k * 12;
@@ -118,6 +132,76 @@ public sealed partial class SelectionMarks : Node3D
         }
         _hoverTag.Visible = tag != null && (c != null || b != null);
         if (tag != null && _hoverTag.Text != tag) _hoverTag.Text = tag;
+    }
+
+    // ---- orders: a flash where an order landed, a line from each selected colonist to their live order, a ring on a "go here" spot
+
+    public static readonly Color OrderGreen = new(0.35f, 0.95f, 0.45f), Refused = new(1f, 0.38f, 0.3f);
+    const float PingS = 0.8f;
+    readonly List<(MeshInstance3D Node, StandardMaterial3D Mat, double Born, float Radius)> _pings = new();
+    readonly MeshInstance3D _lines = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+    readonly ImmediateMesh _lineMesh = new();
+    readonly RingSet _spots = new(OrderGreen, 0.9f);
+    bool _linesReady;
+
+    void LinesReady()
+    {
+        if (_linesReady) return;
+        _linesReady = true;
+        _lines.Mesh = _lineMesh;
+        _lines.MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(OrderGreen, 0.85f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, NoDepthTest = true };
+        AddChild(_lines);
+        AddChild(_spots.Node);
+    }
+
+    /// <summary>A ring at (x, y) that shrinks to radius and fades: green where an order landed, red where it was refused.</summary>
+    public void Ping(double x, double y, float radius, bool ok)
+    {
+        var mat = Flat(ok ? OrderGreen : Refused, 1f);
+        var node = new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.86f, OuterRadius = 1f, Rings = 32, RingSegments = 4 }, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        node.Position = new Vector3((float)x, 0.12f, (float)-y);
+        AddChild(node);
+        _pings.Add((node, mat, Time.GetTicksMsec() / 1000.0, radius));
+        Animate();
+    }
+
+    /// <summary>The pings' frame: each one shrinks from 1.6x to its radius and fades out in PingS.</summary>
+    public void Animate()
+    {
+        double now = Time.GetTicksMsec() / 1000.0;
+        for (int k = _pings.Count - 1; k >= 0; k--)
+        {
+            var (node, mat, born, r) = _pings[k];
+            float f = (float)((now - born) / PingS);
+            if (f >= 1) { node.QueueFree(); _pings.RemoveAt(k); continue; }
+            float sc = r * (1.6f - 0.6f * f);
+            node.Scale = new Vector3(sc, 1, sc);
+            mat.AlbedoColor = new Color(mat.AlbedoColor, 1f - f * f);
+        }
+    }
+
+    /// <summary>Dashed lines from each colonist to where their order points (a, b in the scene), and a ring on each "go here" spot.</summary>
+    public void Orders(IReadOnlyList<(Vector3 A, Vector3 B)> lines, IReadOnlyList<CrewMemberSnap> crew, IReadOnlyList<int> spotsOf, double t, float indoorY)
+    {
+        LinesReady();
+        _lineMesh.ClearSurfaces();
+        if (lines.Count > 0)
+        {
+            _lineMesh.SurfaceBegin(Mesh.PrimitiveType.Lines);
+            foreach (var (a, b) in lines)
+            {
+                float len = a.DistanceTo(b);
+                if (len < 0.3f) continue;
+                var dir = (b - a) / len;
+                for (float d = 0; d < len; d += 1.2f)   // a dash of 0.7 m, a gap of 0.5 m
+                {
+                    _lineMesh.SurfaceAddVertex(a + dir * d);
+                    _lineMesh.SurfaceAddVertex(a + dir * Mathf.Min(d + 0.7f, len));
+                }
+            }
+            _lineMesh.SurfaceEnd();
+        }
+        _spots.SetAt(spotsOf, crew);
     }
 
     /// <summary>A band round a building's footprint (null: none). Rebuilt only when the building or its footprint changes.</summary>

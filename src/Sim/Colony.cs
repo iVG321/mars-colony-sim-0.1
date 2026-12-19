@@ -284,7 +284,7 @@ public sealed partial class Colony
             if (o is ManifestOrder mo) ManifestLine(mo);
             if (o is SeatVerdictOrder sv) TakeSeatVerdict(sv);
             if (o is LandVerdictOrder lv) TakeLandVerdict(lv);
-            if (o is CrewOrder or RestOrder) CrewOrderTaken(o);
+            if (o is CrewOrder or RestOrder or GoOrder or StopOrder) CrewOrderTaken(o);
         }
         PrioritiesFromPlan();
         if (layout != null) Relayout(layout);

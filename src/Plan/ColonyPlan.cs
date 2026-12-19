@@ -29,6 +29,10 @@ public sealed record PriorityOrder(int Colonist, string Work, int Level) : Order
 public sealed record CrewOrder(int Colonist, string BuildingId) : Order;
 /// <summary>Go inside and rest: Colonist puts down their job and rests at home for a while (crew.json rest_order_h).</summary>
 public sealed record RestOrder(int Colonist) : Order;
+/// <summary>"Go here": Colonist walks (suited, through the airlock) to the ground spot (X, Y) metres, stays a while, then back to their day.</summary>
+public sealed record GoOrder(int Colonist, double X, double Y) : Order;
+/// <summary>Stop the order Colonist is on (or the one waiting for them): they put it down and go back to their own day.</summary>
+public sealed record StopOrder(int Colonist) : Order;
 /// <summary>Earth's word on booking Seats crew seats: a forecast on a copy of the colony with them here (the host runs it), and its why line.</summary>
 public sealed record SeatVerdictOrder(int Seats, bool Ok, string Why) : Order;
 /// <summary>Earth's word on landing a crew ship now: a forecast on a copy with its crew landed (Host gives it; the ship lands or parks on it).</summary>

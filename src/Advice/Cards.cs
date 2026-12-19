@@ -62,8 +62,8 @@ public static class Cards
             CrewDoing.Dead => $"Dead, by {Name(c.AtId)}",
             CrewDoing.Sleeping => $"Asleep in {Name(c.AtId)}",
             CrewDoing.Indoors => c.Job == CrewJob.Go ? $"At {Name(c.AtId)}, as you said" : $"Off duty in {Name(c.AtId)}",
-            CrewDoing.Chore => c.Job == CrewJob.Go ? $"At {Name(c.AtId)}, as you said (suited)" : $"Checking {Name(c.AtId)} (suited, outside)",
-            CrewDoing.Walking => $"Walking to {Name(c.AtId)}" + Purpose(c, jobFor) + (c.Outside ? " (suited)" : ""),
+            CrewDoing.Chore => c.ToSpot ? "At the spot you sent them to (suited)" : c.Job == CrewJob.Go ? $"At {Name(c.AtId)}, as you said (suited)" : $"Checking {Name(c.AtId)} (suited, outside)",
+            CrewDoing.Walking => c.ToSpot && c.Outside ? "Walking to the spot you picked (suited)" : $"Walking to {Name(c.AtId)}" + Purpose(c, jobFor) + (c.Outside ? " (suited)" : ""),
             CrewDoing.WaitingLock => $"In the airlock, waiting for a cycle ({(c.Outside ? "coming in" : "going out")})",
             CrewDoing.Hauling => c.CarryKg > 0
                 ? AtSource(s, c) ? string.Format(Inv, "Loading {0:0} kg of kit onto the cart at {1} for {2} (suited)", c.CarryKg, Name(c.AtId), jobFor)
@@ -82,7 +82,7 @@ public static class Cards
             _ => "",
         };
         var lines = new List<string> { doing };
-        if (c.GoalId != c.AtId && c.Doing != CrewDoing.Dead) lines.Add($"Heading for {Name(c.GoalId)}");
+        if (c.GoalId != c.AtId && c.Doing != CrewDoing.Dead) lines.Add(c.ToSpot ? "Heading for the spot you picked" : $"Heading for {Name(c.GoalId)}");
         lines.Add(string.Format(Inv, "O2 {0:0}%   water {1:0}%   food {2:0}%   rest {3:0}%   warmth {4:0}%", c.O2 * 100, c.Water * 100, c.Food * 100, c.Sleep * 100, c.Warm * 100));
         string why = c.Alive ? Reason(s, c, byId, jobFor) : "Dead";
         if (c.Alive)
@@ -128,18 +128,6 @@ public static class Cards
     static string Reason(ColonySnapshot s, CrewMemberSnap c, Dictionary<string, BuildingSnap> byId, string jobFor)
     {
         string band = c.JobFor != null && byId.TryGetValue(c.JobFor, out var jb) && jb.BumpedBand is { } bb ? $", {Why.Band(bb)} band" : "";
-        if (c.ByYou)
-            return c.Job switch
-            {
-                CrewJob.Rest => "Ordered by you: go inside and rest",
-                CrewJob.Go => $"Ordered by you: go to {jobFor} (nothing to do there now)",
-                CrewJob.Build => $"Ordered by you: build {jobFor}",
-                CrewJob.Haul => $"Ordered by you: carry a load for {jobFor}",
-                CrewJob.Operate => $"Ordered by you: a turn at {jobFor}'s seat",
-                CrewJob.Repair or CrewJob.Spares => $"Ordered by you: fix {jobFor}",
-                CrewJob.Tend => $"Ordered by you: tend {jobFor}",
-                _ => "Ordered by you",
-            };
         // standing at the pad with empty hands: what the load waits on (the queue, an older site, an empty pad, the band)
         if (c.Doing == CrewDoing.Hauling && c.CarryKg <= 0 && AtSource(s, c) && c.JobFor != null && byId.TryGetValue(c.JobFor, out var site) && site.Work is { } w)
         {
@@ -153,6 +141,7 @@ public static class Cards
                 : "their turn at the crates";
             return (c.ByYou ? "Ordered by you, waiting: " : "Waiting at the pad: ") + wait;
         }
+        if (c.ByYou) return OrderLine(c, jobFor);
         if (c.OrderWaiting) return c.CarryKg > 0 ? "Your order is next: after the load in their hands is put down" : "Your order is next";
         return c.Job switch
         {
@@ -167,6 +156,26 @@ public static class Cards
                 : "Off duty: no colony work for them now (place a site, or give an order)",
         };
     }
+
+    /// <summary>The order the player gave them, in words ("Ordered by you: build Grow module"), whatever they are waiting on now.</summary>
+    public static string OrderLine(ColonySnapshot s, CrewMemberSnap c)
+    {
+        var byId = s.Buildings.ToDictionary(b => b.Id);
+        string id = c.JobFor ?? c.GoalId;
+        return OrderLine(c, byId.TryGetValue(id, out var b) ? b.Name : id);
+    }
+
+    static string OrderLine(CrewMemberSnap c, string jobFor) => c.Job switch
+    {
+        CrewJob.Rest => "Ordered by you: go inside and rest",
+        CrewJob.Go => c.ToSpot ? "Ordered by you: go to the spot you picked, stay a while" : $"Ordered by you: go to {jobFor} (nothing to do there now)",
+        CrewJob.Build => $"Ordered by you: build {jobFor}",
+        CrewJob.Haul => $"Ordered by you: carry a load for {jobFor}",
+        CrewJob.Operate => $"Ordered by you: a turn at {jobFor}'s seat",
+        CrewJob.Repair or CrewJob.Spares => $"Ordered by you: fix {jobFor}",
+        CrewJob.Tend => $"Ordered by you: tend {jobFor}",
+        _ => "Ordered by you",
+    };
 
     /// <summary>What comes next for them: the open colony work at their site they would take, else their next meal and bed.</summary>
     static string Next(ColonySnapshot s, CrewMemberSnap c, Dictionary<string, BuildingSnap> byId)

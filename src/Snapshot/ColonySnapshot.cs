@@ -137,6 +137,10 @@ public sealed record CrewMemberSnap(
     public double BedH { get; init; } = double.NaN;
     /// <summary>Their level for each kind of work (Data.WorkKind.Names order): 1 first, 2 normal, 3 last, 0 never.</summary>
     public IReadOnlyList<byte> Priorities { get; init; } = Array.Empty<byte>();
+    /// <summary>Where the player's order points (the building's centre, or the ground spot of a "go here"), while it is live or waiting; else null.</summary>
+    public (double X, double Y)? OrderAt { get; init; }
+    /// <summary>Their job is a "go here" to a spot on the ground (OrderAt), not to the building AtId names.</summary>
+    public bool ToSpot { get; init; }
     public (double X, double Y) At(double timeS)
     {
         double span = T1 - T0;
