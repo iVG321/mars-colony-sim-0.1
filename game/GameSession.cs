@@ -75,6 +75,12 @@ public partial class GameSession : Node3D
     bool _thumbOnly;   // --thumb KIND: the console hidden, one model framed for a card picture
     string? _selected;           // building id, or "crew:N"
     List<int>? _group;           // a box of colonists (two or more); _selected is null then
+    // a console tab opened over the selection: the tab shows, the selection (rings, right click orders) stays.
+    // It holds for the selection it was opened on; a new pick shows the card again.
+    string? _tabOverSel; List<int>? _tabOverGroup; bool _tabOverOn;
+    bool Picked => _selected != null || _group != null;
+    bool TabOver => _tabOverOn && Picked && _tabOverSel == _selected && ReferenceEquals(_tabOverGroup, _group);
+    void OpenTabOver() { _tabOverOn = Picked; _tabOverSel = _selected; _tabOverGroup = _group; _hudDirty = true; }
     HashSet<int>? _jobsLit;      // the colonists picked when the Jobs tab opened: lit and first in its grid
     BoxMarquee _box = null!;
     bool _boxing;
@@ -349,8 +355,9 @@ public partial class GameSession : Node3D
             case "camera": _cam = (_cam + 1) % Cams.Length; Frame(Cams[_cam]); break;
             case "fit": Frame("colony"); break;
             case "build":
-                _selected = null; _moreOpen = false;
-                if (Tab == "build") { StopPlacing(); _hud.SetTab("colony"); } else _hud.SetTab("build");
+                _moreOpen = false;
+                if (Tab == "build" && (!Picked || TabOver)) { StopPlacing(); _hud.SetTab("colony"); _tabOverOn = false; _hudDirty = true; }
+                else { _hud.SetTab("build"); OpenTabOver(); }
                 break;
             case "remove":
                 if (b?.Work is { Down: false }) _live.Order(new CancelOrder(b.Id));
@@ -364,7 +371,7 @@ public partial class GameSession : Node3D
                 if (id.StartsWith("tab:", StringComparison.Ordinal))
                 {
                     if (id == "tab:jobs") { var picked = SelectedCrew(s); _jobsLit = picked.Count > 0 ? picked.ToHashSet() : null; }
-                    _selected = null; _group = null; _moreOpen = false; if (id != "tab:build") StopPlacing(); _hud.SetTab(id[4..]);
+                    _moreOpen = false; if (id != "tab:build") StopPlacing(); _hud.SetTab(id[4..]); OpenTabOver();
                 }
                 else if (id.StartsWith("prio:", StringComparison.Ordinal))
                 {
@@ -506,7 +513,7 @@ public partial class GameSession : Node3D
             _hudDirty = false;
             _hudAt = wall;
             ConfirmWords(s);
-            _hud.Refresh(s, _live.Forecast, SelectionOf(s), _overlay, _buildings.Cutaway, CameraGround(), now, _placing, _placeWords, _jobsLit);
+            _hud.Refresh(s, _live.Forecast, SelectionOf(s), _overlay, _buildings.Cutaway, CameraGround(), now, _placing, _placeWords, _jobsLit, TabOver);
             _hudMs = (Stopwatch.GetTimestamp() - h0) * 1000.0 / Stopwatch.Frequency;
             if (!_backdrop) AutoSlow(_hud.Needs);
         }

@@ -138,7 +138,7 @@ public sealed partial class Hud : CanvasLayer
 
     /// <summary>Everything from one snapshot and the newest forecast: the strip, HALE-9, the body, the keys, the minimap and the More card.</summary>
     public void Refresh(ColonySnapshot s, ForecastSnapshot? f, Selection sel, string? overlay, bool roofsOff, Vector2[] cameraGround, double timeNowS,
-        string? placing = null, string? placeWords = null, IReadOnlySet<int>? jobsLit = null)
+        string? placing = null, string? placeWords = null, IReadOnlySet<int>? jobsLit = null, bool tabOver = false)
     {
         var needs = Needs = Deck.Needs(s, f, _data);
         var alarms = new Dictionary<string, Tone>(StringComparer.Ordinal);
@@ -170,7 +170,7 @@ public sealed partial class Hud : CanvasLayer
             else levers.Add(null);
             levers.Add(new DeckKey("more", sel.MoreOpen ? "Less" : "More ▸", "M", "The full why card: every part, flow and store", true, sel.MoreOpen));
             string? thumb = _data.Buildings.TryGetValue(b.Kind, out var def) && def.Model.Length > 0 ? $"res://art/thumbs/{def.Model}.png" : null;
-            _deck.Body.ShowSelection(Deck.Building(s, b), thumb, levers, needs.Count);
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Building(s, b), thumb, levers, needs.Count);
             caption = "BUILDING SELECTED · F1 ALL KEYS";
         }
         else if (sel.Colonist is { } c)
@@ -180,7 +180,7 @@ public sealed partial class Hud : CanvasLayer
             levers.Add(new DeckKey("follow", "Follow", "F", "The camera follows them until you pan (WASD or middle drag)"));
             levers.Add(new DeckKey("tab:jobs", "Jobs", "J", "Their work priorities: build, haul, operate, repair, dig"));
             levers.Add(new DeckKey("more", sel.MoreOpen ? "Less" : "More ▸", "M", "The full why card", true, sel.MoreOpen));
-            _deck.Body.ShowSelection(Deck.Colonist(s, c), null, levers, needs.Count);
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Colonist(s, c), null, levers, needs.Count);
             caption = "COLONIST SELECTED · RIGHT CLICK A BUILDING, SITE OR THE PAD: DO THIS NOW";
         }
         else if (sel.Group is { Count: > 0 } g)
@@ -189,20 +189,26 @@ public sealed partial class Hud : CanvasLayer
             levers.Add(new DeckKey("stop", "Stop orders", "X", "Stop the orders they are on: back to their own day", g.Any(c => c.Alive && c.HasOrder)));
             levers.Add(new DeckKey("tab:jobs", "Jobs", "J", "Their work priorities"));
             levers.Add(null);
-            _deck.Body.ShowSelection(Deck.Group(s, g), null, levers, needs.Count);
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Group(s, g), null, levers, needs.Count);
             caption = $"{g.Count} COLONISTS SELECTED · RIGHT CLICK A BUILDING, SITE OR THE PAD: THEY ALL GO";
         }
         else if (sel.Ship is { } ship)
         {
             levers.Add(null); levers.Add(null); levers.Add(null);
-            _deck.Body.ShowSelection(Deck.Ship(s, ship), null, levers, needs.Count);
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Ship(s, ship), null, levers, needs.Count);
             caption = "LANDER SELECTED · F1 ALL KEYS";
         }
-        else _deck.Body.ShowNothing(needs, Tab == "power" ? Deck.Power(s, f, _data) : Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), Tab == "build" ? BuildChips(s, placing) : Array.Empty<BuildChip>(),
+        // a tab opened over the selection: the tab shows, and its hint says what is still picked
+        string? overHint = !tabOver ? null
+            : sel.Building is { } ob ? $"{ob.Name} still selected · click it for its card · Esc clears"
+            : sel.Colonist is { } oc ? $"{oc.Name} still selected · right click gives them orders · click them for their card · Esc clears"
+            : sel.Group is { Count: > 0 } og ? $"{og.Count} colonists still selected · right click gives them orders · Esc clears"
+            : "The lander still selected · Esc clears";
+        if (sel.None || tabOver) _deck.Body.ShowNothing(needs, Tab == "power" ? Deck.Power(s, f, _data) : Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), Tab == "build" ? BuildChips(s, placing) : Array.Empty<BuildChip>(),
             Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
             placing != null && _data.Buildings.TryGetValue(placing, out var pd)
                 ? $"PLACING {pd.Name.ToUpperInvariant()} · {(placeWords ?? "").ToUpperInvariant()} · CLICK PLACES · R TURNS · SHIFT KEEPS PLACING · RIGHT CLICK STOPS" : null,
-            Tab == "jobs" ? JobRows(s, jobsLit) : Array.Empty<JobRow>());
+            Tab == "jobs" ? JobRows(s, jobsLit) : Array.Empty<JobRow>(), overHint);
 
         var keys = new List<DeckKey?>(ConsoleDeck.Keys)
         {
@@ -210,9 +216,9 @@ public sealed partial class Hud : CanvasLayer
             new DeckKey("power", "Power", "P", "Power overlay: what each building makes or draws", true, overlay == "power"),
             new DeckKey("air", "Air", "O", "Air overlay: each room's O₂ and CO₂", true, overlay == "air"),
             new DeckKey("roofs", "Roofs", "R", "Roofs off to see inside, or on (pins it)", true, roofsOff),
-            new DeckKey("build", "Build", "B", "The build menu: pick a kind, place its site; the crew carry its kit from the cargo pad and build it", true, Tab == "build" && sel.None),
+            new DeckKey("build", "Build", "B", "The build menu: pick a kind, place its site; the crew carry its kit from the cargo pad and build it", true, Tab == "build" && (sel.None || tabOver)),
             new DeckKey("camera", "Camera", "Tab", "Next camera preset"),
-            new DeckKey("tab:colony", "Colony", "C", "Clear the selection and show the colony at a glance", true, sel.None && Tab == "colony"),
+            new DeckKey("tab:colony", "Colony", "C", "The colony at a glance (Esc clears the selection)", true, (sel.None || tabOver) && Tab == "colony"),
         };
         _deck.ShowKeys(keys, caption);
         _deck.ShowOverlay(overlay);
