@@ -154,6 +154,8 @@ public sealed class Spine
     public required int BumpBands { get; init; }
     /// <summary>Battery reserve floor per band index, as a share of capacity.</summary>
     public required double[] ReserveFloor { get; init; }
+    /// <summary>Share of its capacity a battery built during play holds when it stands up (spine battery.arrival_charge).</summary>
+    public double BatteryArrivalCharge { get; init; }
     public required double MinLoadDefault { get; init; }
     public required IReadOnlyDictionary<string, string> FamilyBand { get; init; }
     public required IReadOnlyDictionary<string, string> BandOf { get; init; }

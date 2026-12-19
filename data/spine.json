@@ -9,7 +9,8 @@
     "note": "One store with a reserve floor per band: a band may draw the battery down to its floor and no further. Emergency packs are not part of it. Floors are shares of the net's battery capacity.",
     "reserve_floor": { "life_support": 0.0, "homes": 0.2, "food": 0.2, "industry": 0.5, "research": 0.5 },
     "status": "lever",
-    "source": "M1 starting values (Ivo's brief, 2026-12-15): life support may empty it, homes and food keep 20%, industry and research keep 50%. Ivo tunes"
+    "source": "M1 starting values (Ivo's brief, 2026-12-15): life support may empty it, homes and food keep 20%, industry and research keep 50%. Ivo tunes",
+    "arrival_charge": { "value": 0.5, "unit": "fraction", "status": "lever", "source": "Ivo, 2026-12-19: new battery banks arrive half charged", "note": "Share of its capacity a battery built during play holds when it stands up: the charge it shipped with (lithium packs are stored and shipped part charged). Booked into the energy ledger as energy that came with the kit. An empty bank joined to the net dropped the battery's share and the industry floor cut the smelter" }
   },
 
   "min_load_default": { "value": 0.0, "note": "0 throttles fully, 0.4 runs 40-100% or off, 1 all or nothing. A converter's own min_load in its PARTS overrides this" },

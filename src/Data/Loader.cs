@@ -445,6 +445,7 @@ public static class Loader
             ReserveFloor = floors,
             MinLoadDefault = r.GetProperty("min_load_default").GetProperty("value").GetDouble(),
             FamilyBand = Strings(r.GetProperty("family_band")),
+            BatteryArrivalCharge = Math.Clamp(V(r.GetProperty("battery"), "arrival_charge"), 0, 1),
             BandOf = Strings(r.GetProperty("band_of")),
             StoreTargets = targets,
         };
