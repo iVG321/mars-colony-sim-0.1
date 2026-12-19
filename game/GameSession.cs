@@ -879,7 +879,13 @@ public partial class GameSession : Node3D
         {
             if (_intentLabel.Text != it.Words) _intentLabel.Text = it.Words;
             _intentLabel.AddThemeColorOverride("font_color", it.Ok ? SelectionMarks.OrderGreen : SelectionMarks.Refused);
-            _intentLabel.Position = _mouse + new Vector2(20, 16);
+            // by the pointer, kept on screen: past the right edge it flips to the pointer's left, past the bottom above it
+            var size = _intentLabel.GetCombinedMinimumSize();
+            var view = GetViewport().GetVisibleRect().Size;
+            var at = _mouse + new Vector2(20, 16);
+            if (at.X + size.X > view.X - 6) at.X = _mouse.X - 12 - size.X;
+            if (at.Y + size.Y > view.Y - 6) at.Y = _mouse.Y - 8 - size.Y;
+            _intentLabel.Position = new Vector2(Mathf.Clamp(at.X, 6, Mathf.Max(6, view.X - 6 - size.X)), Mathf.Max(6, at.Y));
             _intentLabel.Visible = true;
             shape = it.Ok ? Input.CursorShape.Cross : Input.CursorShape.Forbidden;
         }
