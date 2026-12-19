@@ -265,6 +265,9 @@ public sealed class HintsDef
     public IReadOnlyList<string> DepotPick { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> StormPlace { get; init; } = Array.Empty<string>();
     public string HomeKind { get; init; } = "";
+    /// <summary>Forecast harms further ahead than this are notices, inside it warnings; inside the critical lead, critical (sols).</summary>
+    public double AlarmWarningWithinSols { get; init; } = 20;
+    public double AlarmCriticalWithinSols { get; init; } = 5;
 }
 
 /// <summary>The event table (data/events.json).</summary>

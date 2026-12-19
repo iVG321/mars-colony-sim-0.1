@@ -377,6 +377,8 @@ public sealed class ForecastSnapshot
     public double? BatteryEmptySols { get; init; }
     public required double BatteryMinFrac { get; init; }
     public required int DeathsAhead { get; init; }
+    /// <summary>When the first of them dies (sols from the forecast's start), null when nobody does.</summary>
+    public double? DeathSols { get; init; }
     /// <summary>When a home's air first passes a harm line (cold or heat), and what.</summary>
     public double? TempSols { get; init; }
     public string? TempWhat { get; init; }

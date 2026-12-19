@@ -149,7 +149,7 @@ public sealed partial class Hud : CanvasLayer
             if (n.Tone > loudest) loudest = n.Tone;
             if (n.Tone >= Tone.Warning && (!alarms.TryGetValue(n.Cell, out var t) || n.Tone > t)) alarms[n.Cell] = n.Tone;
         }
-        _strip.ShowCells(Deck.Strip(s, f), alarms);
+        _strip.ShowCells(Deck.Strip(s, f, _data), alarms);
         var (line, tone, from) = Deck.Hale(needs, f, s, _data);
         _deck.Hale.Show(line, tone, needs.Count, loudest, Deck.GoalsLine(s), from?.Verb, from?.Press);
 

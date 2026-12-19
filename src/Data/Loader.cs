@@ -294,7 +294,9 @@ public static class Loader
             StormBatteryFrac = Val("storm_battery_frac").GetDouble(), SparesShortSols = Val("spares_short_sols").GetDouble(),
             BunksLeadSols = Val("bunks_lead_sols").GetDouble(), SpendFromMs = Val("spend_from_ms").GetDouble(),
             DepotPickStorm = List("depot_pick_storm"), DepotPick = List("depot_pick"), StormPlace = List("storm_place"), HomeKind = Val("home_kind").GetString()!,
+            AlarmWarningWithinSols = Val("alarm_warning_within_sols").GetDouble(), AlarmCriticalWithinSols = Val("alarm_critical_within_sols").GetDouble(),
         };
+        if (h.AlarmCriticalWithinSols > h.AlarmWarningWithinSols) throw new DataException("hints.json: alarm_critical_within_sols must not exceed alarm_warning_within_sols");
         foreach (var item in h.DepotPickStorm.Concat(h.DepotPick))
             if (!earth.Depot.Any(d => d.Item == item)) throw new DataException($"hints.json: '{item}' is not a line of earth.json depot");
         foreach (var kind in h.StormPlace.Append(h.HomeKind))
@@ -443,9 +445,9 @@ public static class Loader
             Bands = bands,
             BumpBands = (int)r.GetProperty("bump").GetProperty("bands").GetDouble(),
             ReserveFloor = floors,
+            BatteryArrivalCharge = Math.Clamp(V(r.GetProperty("battery"), "arrival_charge"), 0, 1),
             MinLoadDefault = r.GetProperty("min_load_default").GetProperty("value").GetDouble(),
             FamilyBand = Strings(r.GetProperty("family_band")),
-            BatteryArrivalCharge = Math.Clamp(V(r.GetProperty("battery"), "arrival_charge"), 0, 1),
             BandOf = Strings(r.GetProperty("band_of")),
             StoreTargets = targets,
         };

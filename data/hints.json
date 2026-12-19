@@ -9,5 +9,7 @@
   "depot_pick_storm": { "value": ["kit:battery_bank", "kit:solar_tile"], "unit": "", "status": "lever", "note": "What the spend and storm hints offer from the depot while a storm is warned or on, first left and affordable" },
   "depot_pick": { "value": ["kit:solar_tile", "spares_crate", "buffer_gas", "food_pallet"], "unit": "", "status": "lever", "note": "What the spend hint offers otherwise, first left and affordable" },
   "storm_place": { "value": ["solar_tile", "battery_bank"], "unit": "", "status": "lever", "note": "Kits the storm hint offers to place when one waits on the pad, before the depot" },
+  "alarm_warning_within_sols": { "value": 20, "unit": "sol", "status": "lever", "source": "Ivo, 2026-12-19: the sol-0 '8 deaths ahead' alarm for a crew ship 115 sols out was a phantom", "note": "A forecast harm (a death, the air, water, food or the battery running out) further ahead than this is a notice: something to plan for, no slowdown. Inside it, a warning (the game slows to 1x)" },
+  "alarm_critical_within_sols": { "value": 5, "unit": "sol", "status": "lever", "source": "Ivo, 2026-12-19", "note": "A forecast harm inside this many sols is critical (red; the game pauses)" },
   "home_kind": { "value": "crew_quarters", "unit": "", "status": "lever", "note": "The building the bunks hint puts in your hand" }
 }

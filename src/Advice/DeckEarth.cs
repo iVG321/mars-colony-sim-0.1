@@ -199,13 +199,18 @@ public static partial class Deck
         // a crowded landing ahead is never silent: when, how crowded, what it leads to, and the fix
         if (f?.CrowdedSols is { } cs)
         {
-            string then = f.CrowdedThenSols is { } ct ? string.Format(Inv, ", {0} sol {1:0}", f.CrowdedThenWhat, Math.Floor(f.StartSol + ct)) : "";
+            string then = f.CrowdedThenSols is { } ct ? string.Format(Inv, "{0} sol {1:0}", f.CrowdedThenWhat, SolDay(s, f.StartSol + ct)) : "";
             // the ship's arrival sol is the one the Earth tab shows (the same ship record); the crowded landing is later, when its orbit supplies end
             var ship = e.Ships.FirstOrDefault(x => x.Label == f.CrowdedShip && x.State != ShipState.Down);
-            string arrives = ship != null && ship.State == ShipState.Flying ? string.Format(Inv, "arrives sol {0:0}, ", ship.LandSol) : "";
-            yield return HomeButton(new Need(string.Format(Inv, "{0} {1}lands crowded sol {2:0}{3}", f.CrowdedShip, arrives, Math.Floor(f.StartSol + cs), then),
-                $"its supplies run out with no room: {f.CrowdedNote}. Build crew quarters (bunks, a CO2 scrubber rack, an O2 generator) before then",
-                Tone.Critical, "crew", e.Ships.FirstOrDefault(x => x.State == ShipState.Parked && x.Label == f.CrowdedShip) is { } p ? $"ship:{p.Index}" : null), s, data);
+            string arrives = ship != null && ship.State == ShipState.Flying ? string.Format(Inv, "arrives sol {0:0}, waits in orbit; ", ship.LandSol) : "";
+            // the title says when and what it costs (short: it shares a line with its button); the detail says how
+            string worst = CrowdedExplains(f) ? $"{Plural(f.DeathsAhead, "death")} {DeathWhen(s, f)}" : then;
+            string detail = arrives + (CrowdedExplains(f) && then.Length > 0 ? then + "; " : "");
+            // as loud as the harm it leads to is near (the first death, else the harm clock after the landing, else the landing)
+            double lead = f.DeathSols ?? f.CrowdedThenSols ?? cs;
+            yield return HomeButton(new Need(string.Format(Inv, "{0} lands crowded sol {1:0}{2}", f.CrowdedShip, SolDay(s, f.StartSol + cs), worst.Length > 0 ? ": " + worst : ""),
+                $"{detail}its supplies run out with no room: {f.CrowdedNote}. Build crew quarters (bunks, a CO2 scrubber rack, an O2 generator) before then",
+                LeadTone(lead, data), "crew", e.Ships.FirstOrDefault(x => x.State == ShipState.Parked && x.Label == f.CrowdedShip) is { } p ? $"ship:{p.Index}" : null), s, data);
         }
         foreach (var sh in e.Ships.Where(x => x.State == ShipState.Parked))
             yield return HomeButton(new Need(string.Format(Inv, "{0} parked in orbit, {1:0} sols of supplies", sh.Label, sh.SuppliesLeftSols),

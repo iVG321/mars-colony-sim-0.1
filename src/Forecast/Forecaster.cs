@@ -57,7 +57,7 @@ public static class Forecaster
             var first = new (double? Sols, string What)[]
             {
                 (f.FoodSols, "food runs out"), (f.WaterSols, "clean water runs dry"), (f.AirSols, f.AirWhat ?? "the air fails"),
-                (f.DeathsAhead > 0 ? f.HorizonSols : null, "someone dies"),
+                (f.DeathSols, "someone dies"),
             }.Where(c => c.Sols != null).OrderBy(c => c.Sols).FirstOrDefault();
             if (first.Sols is { } t)
                 return (false, $"{no}: {first.What} sol {at(t):0} with {crew} crew");
@@ -173,7 +173,7 @@ public static class Forecaster
             CrowdedShip = crowd?.Ship, CrowdedSols = crowdAt, CrowdedNote = crowd?.Note, CrowdedThenSols = crowdThen, CrowdedThenWhat = crowdThenWhat,
             HorizonSols = horizonSols,
             AirSols = air, AirWhat = airWhat, AirCell = airCell, WaterSols = water, FoodSols = food, BatteryEmptySols = battery,
-            BatteryMinFrac = minBat, DeathsAhead = copy.Dead - dead0,
+            BatteryMinFrac = minBat, DeathsAhead = copy.Dead - dead0, DeathSols = death,
             TempSols = temp, TempWhat = tempWhat, MinHomeK = minK, MaxHomeK = maxK,
             BreakSols = brk, BreakPart = brkPart, BreakBuildingId = brkId, BreakNoSpares = brkNoSpares,
             SparesOutSols = spares ?? (p0.RepairKg > 0 && p0.SparesKg < p0.RepairKg ? 0 : null),
