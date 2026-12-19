@@ -102,7 +102,7 @@ public partial class GameSession : Node3D
     Vector2 _pressAt;
     bool _roofsPinned;
     const float RoofsOffBelowM = 60f;
-    const float PickPx = 18f;   // a click this close to a colonist on screen picks them
+    const float PickPx = 30f;   // a click this close to a colonist on screen picks them, before the building they stand at
 
     /// <param name="backdrop">Behind the start menu: no console, no sim thread.</param>
     public GameSession(ColonyHost host, Dictionary<string, string> args, string? autosavePath, int speedIndex, bool backdrop = false)
@@ -837,7 +837,11 @@ public partial class GameSession : Node3D
         var dir = cam.ProjectRayNormal(screen);
         if (dir.Y > -1e-3f) return -1;
         var g = from + dir * (-from.Y / dir.Y);
-        _grid.Query(g.X, g.Z, g.X, g.Z, 4f, _near);
+        // the ground cells as far as PickPx reaches on screen (a far camera: many metres), never less than 4 m
+        float reach = 4f;
+        var dir2 = cam.ProjectRayNormal(screen + new Vector2(PickPx, PickPx));
+        if (dir2.Y < -1e-3f) { var from2 = cam.ProjectRayOrigin(screen + new Vector2(PickPx, PickPx)); reach = Mathf.Clamp((from2 + dir2 * (-from2.Y / dir2.Y)).DistanceTo(g) + 2f, 4f, 60f); }
+        _grid.Query(g.X, g.Z, g.X, g.Z, reach, _near);
         int best = -1; float bestD = float.MaxValue;
         foreach (int i in _near)
         {
