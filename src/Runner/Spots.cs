@@ -1,0 +1,38 @@
+using MarsColony.Data;
+using MarsColony.Host;
+using MarsColony.Snapshot;
+
+namespace MarsColony.Runner;
+
+/// <summary>
+/// Where a headless player puts a site: a free dock port first for a kind that docks (a room on the base), else the first spot on rings
+/// around the base (or its own kind) that passes the same clearance rule the build menu's ghost uses (ColonyHost.CheckPlace). Rings in 2.5 m steps; on each
+/// ring the spots run from the south round, so a solar tile lands beside the solar row. A tool of the runner, not a rule of the game.
+/// </summary>
+public static class Spots
+{
+    public static (double X, double Y, double Rot)? Find(GameData data, ColonySnapshot s, string kind)
+    {
+        if (!data.Buildings.TryGetValue(kind, out var def)) return null;
+        if (def.Docks.Count > 0)
+            foreach (double rot in new[] { 0.0, 90, 180, 270 })
+                foreach (var (x, y, _, _) in ColonyHost.FreeDocks(data, s, kind, rot))
+                    if (ColonyHost.CheckPlace(data, s, kind, x, y, rot).Ok) return (x, y, rot);
+        // beside its own kind if one stands (a solar tile joins the row); else rings that keep 15 m off the base, so the ring of dock
+        // ports round the rooms stays free for the rooms to come
+        var same = s.Buildings.FirstOrDefault(b => b.Kind == kind);
+        var home = s.Buildings.FirstOrDefault(b => b.Indoor);
+        double cx = same?.X ?? home?.X ?? 0, cy = same?.Y ?? home?.Y ?? 0;
+        for (double r = same != null ? 2.5 : 15; r <= 120; r += 2.5)
+        {
+            int n = Math.Max(8, (int)(2 * Math.PI * r / 2.5));
+            for (int k = 0; k < n; k++)
+            {
+                double a = -Math.PI / 2 + 2 * Math.PI * k / n;
+                double x = Math.Round((cx + r * Math.Cos(a)) * 2) / 2, y = Math.Round((cy + r * Math.Sin(a)) * 2) / 2;
+                if (ColonyHost.CheckPlace(data, s, kind, x, y, 0).Ok) return (x, y, 0);
+            }
+        }
+        return null;
+    }
+}

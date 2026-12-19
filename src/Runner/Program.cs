@@ -18,8 +18,9 @@ public static class Program
         string scenario = Path.Combine(dataDir, "scenarios", "start_4crew.json");
         double sols = 100; int crew = 0; int benchTicks = 0; int printEvery = 10; double horizon = 30; double reportHour = 3;
         double? checkSavesAt = null; bool saveBench = false; double? flowsFrom = null;
-        var places = new List<Order>(); bool traceSites = false, buildRun = false;
-        var manifest = new List<(double Sol, ManifestOrder Order)>();
+        var places = new List<Order>(); bool traceSites = false, buildRun = false, followHints = false;
+        var manifest = new List<(double Sol, Order Order)>();
+        var needsAt = new List<double>();
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -37,6 +38,11 @@ public static class Program
                 case "--check-build": return BuildChecks.Run(dataDir, scenario);
                 case "--build-run": buildRun = true; break; // the --place sites tick by tick: when each stands, pad waits, plant seats (BuildRun.cs)
                 case "--trace-sites": traceSites = true; break; // every sim hour while a site stands: kit, work, crew, the why
+                case "--needs-at": needsAt.AddRange(args[++i].Split(',').Select(x => double.Parse(x, Inv))); break; // sol[,sol...]: HALE-9's line and what needs you, on the game's 150-sol forecast
+                case "--follow-hints": followHints = true; break; // a player who presses HALE-9's hint buttons: every 6 sim hours, the most pressing hint's button
+                case "--place-auto": // kind[,kind...]: sites placed at the start where Spots.Find puts them (a free dock, else rings round the base)
+                    foreach (var k in args[++i].Split(',')) places.Add(new PlaceOrder(k, double.NaN, double.NaN, 0));
+                    break;
                 case "--place": // kind,x,y[,rot]: a site placed at the start, as the build menu would
                 {
                     var a = args[++i].Split(',');
@@ -49,13 +55,55 @@ public static class Program
                     manifest.Add((double.Parse(a[0], Inv), new ManifestOrder(a[1], int.Parse(a[2], Inv))));
                     break;
                 }
+                case "--depot": // sol,item: buy one drop capsule of a depot line at that sol (Mission Support pays)
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new DepotOrder(a[1])));
+                    break;
+                }
                 default: Console.Error.WriteLine($"unknown argument {args[i]}"); return 2;
             }
         }
         if (buildRun) return BuildRun.Run(dataDir, scenario, sols, places);
         if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols, places);
         if (saveBench) return SaveChecks.Bench(dataDir, scenario, crew);
-        return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites, manifest, flowsFrom);
+        return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites, manifest, flowsFrom, followHints, needsAt);
+    }
+
+    /// <summary>The hint-following player: the most pressing hint with a button, pressed the way the view would (a "place:" hint's
+    /// building where Spots.Find puts it, a "depot:" hint's drop bought). A forecast 10 sols ahead, enough to see a warned storm through.</summary>
+    static void FollowHint(ColonyHost host, HashSet<string> failed)
+    {
+        var s = host.Snapshot();
+        var f = host.Forecast(10);
+        foreach (var h in Deck.Hints(s, f, host.Data))
+        {
+            if (h.Press is not { } press || failed.Contains(press)) continue;
+            if (press.StartsWith("place:", StringComparison.Ordinal))
+            {
+                string kind = press[6..];
+                if (Spots.Find(host.Data, s, kind) is not { } sp) { failed.Add(press); Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Title} -> {h.Verb}: no spot found"); continue; }
+                host.Order(new PlaceOrder(kind, sp.X, sp.Y, sp.Rot));
+            }
+            else if (press.StartsWith("depot:", StringComparison.Ordinal)) host.Order(new DepotOrder(press[6..]));
+            else continue;
+            host.ApplyOrders();
+            Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Title} ({h.Tone}) -> {h.Verb}");
+            return;
+        }
+    }
+
+    /// <summary>What the player reads at this moment: HALE-9's line and every row of what needs you, with its tone and button, on the
+    /// game's own 150-sol forecast.</summary>
+    static void PrintNeeds(ColonyHost host)
+    {
+        var s = host.Snapshot();
+        var f = host.Forecast(150);
+        var needs = Deck.Needs(s, f, host.Data);
+        var (line, tone, _) = Deck.Hale(needs, f, s, host.Data);
+        Console.WriteLine($"  needs sol {s.Sol:0.00}: HALE-9 ({tone}) {line}");
+        foreach (var n in needs)
+            Console.WriteLine($"    [{n.Tone}] {n.Title} | {n.Detail}{(n.Verb != null ? $"  -> {n.Verb}" : "")}");
     }
 
     /// <summary>Tick budget: build the colony, warm up a sol, then time ticks.</summary>
@@ -92,14 +140,26 @@ public static class Program
     }
 
     static int Run(string dataDir, string scenario, int crew, double sols, int printEvery, double horizon, double reportHour, List<Order> places, bool traceSites,
-        List<(double Sol, ManifestOrder Order)> manifest, double? flowsFrom = null)
+        List<(double Sol, Order Order)> manifest, double? flowsFrom = null, bool followHints = false, List<double>? needsAt = null)
     {
+        var failed = new HashSet<string>(StringComparer.Ordinal);
+        needsAt = needsAt?.OrderBy(x => x).ToList() ?? new List<double>();
+        int lastBotSlot = -1;
+        var stormCheck = new StormCheck();   // HALE-9's storm check: the worst inside every storm (StormCheck.cs)
         var host = ColonyHost.Load(dataDir, scenario, crew);
-        foreach (var o in places)
+        foreach (var o0 in places)
         {
-            var c = host.CheckPlace(((PlaceOrder)o).Kind, ((PlaceOrder)o).X, ((PlaceOrder)o).Y, ((PlaceOrder)o).Rot);
+            var o = (PlaceOrder)o0;
+            if (double.IsNaN(o.X))
+            {
+                var spot = Spots.Find(host.Data, host.Snapshot(), o.Kind);
+                if (spot is not { } sp) { Console.WriteLine($"place {o.Kind}: no spot found"); continue; }
+                o = new PlaceOrder(o.Kind, sp.X, sp.Y, sp.Rot);
+            }
+            var c = host.CheckPlace(o.Kind, o.X, o.Y, o.Rot);
             Console.WriteLine($"place {o}: {(c.Ok ? "ok" : Why.Placement(c, host.Data))}");
             host.Order(o);
+            host.ApplyOrders();
         }
         long total = (long)Math.Ceiling(sols * host.SolS / host.TickS);
         Console.WriteLine($"{host.Scenario.Name}: {host.CrewCount} colonists, {host.BuildingCount} buildings, {sols} sols, tick {host.TickS} s");
@@ -114,11 +174,29 @@ public static class Program
         {
             while (nextLine < manifest.Count && host.TimeS / host.SolS >= manifest[nextLine].Sol)
             {
-                Console.WriteLine($"  sol {host.TimeS / host.SolS:0.0}: manifest {manifest[nextLine].Order.Item} {manifest[nextLine].Order.Delta:+0;-0}");
+                Console.WriteLine($"  sol {host.TimeS / host.SolS:0.0}: {manifest[nextLine].Order}");
                 host.Order(manifest[nextLine++].Order);
             }
             host.Step(); // the scenario's script is a standing order in the plan
-            var snapHour = host.Snapshot().LocalHour;
+            var tickSnap = host.Snapshot();
+            var snapHour = tickSnap.LocalHour;
+            if (Math.Floor(snapHour) != Math.Floor(lastHour) || t == total - 1)
+                stormCheck.Sample(tickSnap, t == total - 1);   // the tick's own snapshot: a second one an hour cost 0.25 ms/tick at 1000 crew
+            int botSlot = (int)Math.Floor(host.TimeS / host.SolS * 4);
+            while (needsAt.Count > 0 && host.TimeS / host.SolS >= needsAt[0])
+            {
+                needsAt.RemoveAt(0);
+                long nT0 = Stopwatch.GetTimestamp();
+                PrintNeeds(host);
+                forecastMs += Stopwatch.GetElapsedTime(nT0).TotalMilliseconds;
+            }
+            if (followHints && botSlot != lastBotSlot)
+            {
+                lastBotSlot = botSlot;
+                long botT0 = Stopwatch.GetTimestamp();
+                FollowHint(host, failed);
+                forecastMs += Stopwatch.GetElapsedTime(botT0).TotalMilliseconds;
+            }
             if (flowsFrom is { } ff && host.TimeS / host.SolS >= ff)
             {
                 // per part and resource, what it made (+) and used (-) this tick, summed for a per-sol average at the end
@@ -192,10 +270,17 @@ public static class Program
         Console.WriteLine("  crew doing: " + string.Join(", ", s.Colonists.Where(c => c.Doing != CrewDoing.Dead).GroupBy(c => c.Doing).OrderByDescending(g => g.Count()).Select(g => $"{g.Count()} {g.Key}")));
         if (s.Earth is { } e)
         {
+            foreach (var ds in s.Storms)
+                Console.WriteLine(string.Format(Inv, "  storm: {0} {1}, warned sol {2:0.00}, starts {3:0.00}, peak {4:0.00}-{5:0.00}, clear {6:0.00}; sunlight now {7:P0}{8}",
+                    ds.Label, ds.Phase, ds.WarnSol, ds.StartSol, ds.PeakSol, ds.PeakEndSol, ds.EndSol, ds.Insolation, ds.OutsideHold ? ", outside work holds" : ""));
+            foreach (var g in e.Goals.Where(g => g.State != GoalState.Open)) Console.WriteLine(string.Format(Inv, "  goal {0} sol {1:0.00}: {2} (+{3:0})", g.State, g.Sol, g.Label, g.Pays));
             Console.WriteLine(string.Format(Inv, "  earth: goals met {0}/{1} | next window {2} launches sol {3:0}{4} | manifest {5} | {6}",
                 e.Goals.Count(g => g.State == GoalState.Met), e.Goals.Count, e.NextWindow, e.LaunchSol, e.LaunchHeld ? " (held: a ship waits in orbit)" : "",
                 e.Manifest.Count == 0 ? "empty" : string.Join(", ", e.Manifest.Select(l => $"{l.Count} {l.Label}")),
                 e.SeatFor >= 0 ? $"seats {e.SeatFor}: {(e.SeatOk ? "booked" : "held")} {e.SeatWhy}" : ""));
+            if (e.Depot.Count > 0)
+                Console.WriteLine(string.Format(Inv, "  depot: {0} | drops {1} | {2}", string.Join(", ", e.Depot.Select(d => $"{d.Left}/{d.Start} {d.Label} {d.Price:0}")),
+                    e.Drops.Count == 0 ? "none" : string.Join(", ", e.Drops.Select(d => $"{d.Label} {(d.Down ? "down" : "lands")} sol {d.LandSol:0.0}")), e.DepotNote));
             foreach (var sh in e.Ships.Where(x => x.State != ShipState.Down || x.LandSol > s.Sol - 10))
                 Console.WriteLine(string.Format(Inv, "  ship: {0} (window {1}) {2}, {3} seats, {4}{5}", sh.Label, sh.Window,
                     sh.State switch { ShipState.Flying => $"arrives sol {sh.LandSol:0}", ShipState.Parked => $"parked in orbit since sol {sh.ParkedSol:0.0}, supplies {sh.SuppliesLeftSols:0.0} sols: {sh.Why}", _ => $"down at {sh.X:0},{sh.Y:0}" },
@@ -217,6 +302,8 @@ public static class Program
         string Clock(double? v) => v is { } x ? x.ToString("0.0", Inv) + " sols" : $"> {horizon:0} sols";
         Console.WriteLine($"  forecast: air {Clock(f.AirSols)}{(f.AirWhat != null ? $" ({f.AirWhat})" : "")}, water {Clock(f.WaterSols)}, food {Clock(f.FoodSols)}, battery empty {Clock(f.BatteryEmptySols)} (lowest {f.BatteryMinFrac * 100:0.0}%), deaths ahead {f.DeathsAhead}, " +
             $"no spares {(f.SparesOutAtRateSols is { } so ? (f.SparesOutSols != null ? $"in {so:0.0} sols" : $"in ~{so:0} sols at this rate") : f.SparesGrowing ? "never at this rate" : $"> {horizon:0} sols (none used)")} ({f.SparesStartKg:0} -> {f.SparesEndKg:0} kg)");
+        if (f.StormSeen) Console.WriteLine(string.Format(Inv, "  forecast through the storm: {0}; O2 lowest {1:0.00} kPa, CO2 highest {2:0.000} kPa, coldest home {3:0.0} C",
+            MarsColony.Advice.Deck.StormOutlook(s, f), f.StormMinO2Kpa, f.StormMaxCo2Kpa, f.StormMinHomeK - 273.15));
         foreach (var stk in f.StockOuts) Console.WriteLine(string.Format(Inv, "  stock: {0} in {1}{2:0.0} sols (sol {3:0}), {4:0.0} kg now", stk.What, stk.InHorizon ? "" : "~", stk.Sols, Math.Floor(f.StartSol + stk.Sols), stk.NowKg));
         if (f.GroundName != null) Console.WriteLine(string.Format(Inv, "  ground: {0} dug out {1}", f.GroundName,
             f.GroundOutSols is { } gs ? string.Format(Inv, "{0}{1:0} sols (sol {2:0}){3}", f.GroundOutInHorizon ? "in " : "in ~", gs, f.StartSol + gs, f.GroundOutInHorizon ? "" : " at this rate") : "never at this rate"));

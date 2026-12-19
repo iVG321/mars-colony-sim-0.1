@@ -102,7 +102,9 @@ public sealed partial class WorldLayer : Node3D
     }
 
     /// <summary>Haze that scales with the camera's distance (the old view's rule): the focus always sits behind the same thin veil.</summary>
-    public void Haze(float cameraDistanceM) => _env.Environment.FogDensity = ViewStyle.HazeAtFocusClear / Mathf.Max(20f, cameraDistanceM) * 0.5f;
+    public void Haze(float cameraDistanceM) => _env.Environment.FogDensity = ViewStyle.HazeAtFocusClear / Mathf.Max(20f, cameraDistanceM) * 0.5f * (1f + 6f * _dust);
+
+    float _dust;   // a dust storm's depth now: 0 clear, 1 no sun at all (1 - the snapshot's insolation scalar); a look only
 
     /// <summary>The sun from the snapshot; colours by its height (a look only).</summary>
     public void Apply(ColonySnapshot s)
@@ -118,10 +120,18 @@ public sealed partial class WorldLayer : Node3D
         _sun.LookAtFromPosition(toSun * 100f, Vector3.Zero, Mathf.Abs(toSun.Y) > 0.99f ? Vector3.Forward : Vector3.Up);
         _sun.LightColor = ViewStyle.NightLight.Lerp(ViewStyle.DaySun.Lerp(ViewStyle.LowSun, low * ViewStyle.LowSunFraction), day);
         _sun.LightEnergy = Mathf.Lerp(NightSun, ViewStyle.DayLightEnergy, day);
+        // a dust storm: the beam fades into a brown glow, the sky and the haze go the colour of the dust
+        float ins = 1f;
+        foreach (var st in s.Storms) ins = Mathf.Min(ins, (float)st.Insolation);
+        _dust = 1f - ins;
+        _sun.LightEnergy *= Mathf.Lerp(1f, 0.25f, _dust);
+        _sun.LightColor = _sun.LightColor.Lerp(ViewStyle.StormHaze, 0.6f * _dust);
         var e = _env.Environment;
         e.AmbientLightEnergy = Mathf.Lerp(NightAmbient, ViewStyle.DayAmbientEnergy, day) + ViewStyle.DuskAmbientBoost * low * day;
         var horizon = new Color(0.1f, 0.09f, 0.14f).Lerp(ViewStyle.DuskSkyHorizon.Lerp(ViewStyle.DaySkyHorizon, 1 - low), day);
         var zenith = ViewStyle.NightSkyZenith.Lerp(ViewStyle.DuskSkyZenith.Lerp(ViewStyle.DaySkyZenith, 1 - low), day);
+        horizon = horizon.Lerp(ViewStyle.StormHaze * Mathf.Lerp(0.15f, 0.8f, day), 0.85f * _dust);
+        zenith = zenith.Lerp(ViewStyle.StormHaze * Mathf.Lerp(0.1f, 0.6f, day), 0.8f * _dust);
         _sky.SkyHorizonColor = horizon; _sky.SkyTopColor = zenith; _sky.GroundHorizonColor = horizon;
         _sky.GroundBottomColor = ViewStyle.Ground.Darkened(0.5f) * Mathf.Lerp(0.1f, 1f, day);
         e.FogLightColor = horizon;
