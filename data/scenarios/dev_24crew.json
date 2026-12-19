@@ -19,7 +19,7 @@
         { "kind": "crew_quarters", "id": "q4", "x": 44, "y": 0, "start": { "food_kg": 300 } },
         { "kind": "crew_quarters", "id": "q5", "x": 55, "y": 0, "start": { "food_kg": 300 } },
         { "kind": "cargo_pad", "id": "pad", "x": -16, "y": -8, "start": { "spares_kg": 2000, "food_kg": 3000, "n2_bottled_kg": 300 },
-          "kits": { "ice_drill": 1, "ice_melter": 1, "water_tank_farm": 1, "water_recycler": 1, "oxygen_unit": 2, "oxygen_plant": 2, "gas_tank_farm": 1 } },
+          "kits": { "ice_drill": 1, "ice_melter": 1, "water_tank_farm": 1, "water_recycler": 1, "oxygen_unit": 2, "oxygen_plant": 2, "atmosphere_processor": 2, "gas_tank_farm": 1 } },
         { "kind": "cargo_pad", "id": "pad-2", "x": -30, "y": -8, "start": { "spares_kg": 2000, "n2_bottled_kg": 300 }, "start_note": "Dev only: a second pad of spares and buffer gas so 24+ crew outlive the spares wall (no workshop chain here) and the run reaches the ice patch running out" },
         { "kind": "solar_tile", "id": "solar-1", "x": -5.0, "y": -9 },
         { "kind": "solar_tile", "id": "solar-2", "x": -2.5, "y": -9 },

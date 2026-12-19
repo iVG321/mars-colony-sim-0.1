@@ -74,6 +74,54 @@
     ]
   },
 
+  "atmosphere_processor": {
+    "header": {
+      "name": "Atmosphere processor",
+      "footprint": [2, 2],
+      "clearance": { "all": 2 },
+      "ports": ["power"],
+      "build_cost": { "kit_kg": 150, "crates": 1, "crew_hours": 4, "crew": 2, "power_kw": 0.5 },
+      "build_note": "Kit 150 kg (old devices.json atmosphere_processor mass, docs/buildings.md 2.2, placeholder). 4 crew-hours, placeholder",
+      "menu": "air",
+      "blurb": "Compresses Mars air and freezes the CO2 out, keeping the nitrogen and argon: buffer gas made here, 2.6 kg a sol at full run on 1 kW. Runs on spare power.",
+      "unlock": "start",
+      "model": "stack_skid",
+      "model_note": "Old game's air pass model (Models.Air.cs AtmosphereLook): intake stack, compressor, cold box, gas bottle",
+      "source": "Old devices.json atmosphere_processor (thin-air task, Ivo 2026-10-17): 1 kW, three intercooled stages to 350 kPa at isothermal efficiency 0.6, CO2 frozen out at COP 0.75. Law air_separation: 1,157 kJ a kg of air, 3.45% of the air's mass is N2 and Ar (NSSDC), so 9.3 kWh a kg of buffer gas, 0.107 kg/h (the old game had 9.4 kWh/kg, 2.6 kg a sol)"
+    },
+    "parts": [
+      { "part": "converter", "name": "Compressor and cold box", "law": "air_separation", "band": "research",
+        "power_kw": 1.0, "compressor_efficiency": 0.6, "separation_cop": 0.75, "delivery_kpa": 350,
+        "note": "Spare power only (research band, the bottom: it waits behind every other load and keeps the battery's research floor). 0.107 kg/h of buffer gas from 3.1 kg/h of air; the spent air (CO2, the O2 and CO traces) goes back outside. compressor_efficiency, separation_cop and delivery_kpa are the old placeholders" },
+      { "part": "store", "resource": "n2_bottled", "capacity_kg": 30, "note": "One buffer gas cylinder on the skid (old buffer_gas_cylinder 30 kg)" },
+      { "part": "wear", "of": "Compressor and cold box", "life_run_h": 4000, "spares_kg": 40, "repair_h": 3, "note": "Compressor valves and the cold head. Placeholder" }
+    ]
+  },
+
+  "gas_works": {
+    "header": {
+      "name": "Gas works",
+      "footprint": [8, 6],
+      "clearance": { "all": 3, "homes": 10 },
+      "ports": ["power"],
+      "build_cost": { "parts_kg": 600, "bricks_kg": 800, "polymer_kg": 40, "crew_hours": 40, "crew": 3, "power_kw": 1.0 },
+      "build_note": "Mars-made, no Earth kit (old gas_works: 'made here, never crated', 1,600 kg): 600 kg of building parts for the compressor train and the separation columns, 40 kg of polymer for seals, 800 kg of bricks for the pallet's footing and the radiator wing's posts. 40 crew-hours. Placeholders",
+      "menu": "air",
+      "blurb": "A pallet-scale compressor and separator built from Mars parts: 26 kg of buffer gas a sol at full run on 6 kW, 40% less power a kg than the processor. Runs on spare power.",
+      "unlock": "start",
+      "model": "gas_works",
+      "model_note": "Old game's air pass model (Models.Air.cs GasWorksLook): separation columns, gas spheres, a radiator wing",
+      "source": "Old devices.json gas_works (tier staircase 2026-12-13): a pallet compressor at isothermal efficiency 0.75 (Earth's industrial machines reach 0.75 to 0.85) and cold recovered from the CO2 snow, COP 1.5 (an ideal machine would reach about 3). Law air_separation: 5.7 kWh a kg of buffer gas. Sized at 6 kW (the old one was 12 kW, 52 kg a sol, ten times a 300-crew colony's losses); NASA's Mars ISRU studies process air on pallets (NTRS 20230017069)"
+    },
+    "parts": [
+      { "part": "converter", "name": "Separation train", "law": "air_separation", "band": "research", "min_load": 0.2,
+        "power_kw": 6.0, "compressor_efficiency": 0.75, "separation_cop": 1.5, "delivery_kpa": 350,
+        "note": "1.06 kg/h of buffer gas, 26 kg a sol at full run, on spare power (research band)" },
+      { "part": "store", "resource": "n2_bottled", "capacity_kg": 300, "note": "Its gas spheres. Placeholder" },
+      { "part": "wear", "of": "Separation train", "life_run_h": 5000, "spares_kg": 80, "repair_h": 6, "note": "Placeholder" }
+    ]
+  },
+
   "gas_tank_farm": {
     "header": {
       "name": "Gas tank farm",
