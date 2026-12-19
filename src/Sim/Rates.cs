@@ -1,0 +1,97 @@
+using MarsColony.Data;
+using MarsColony.Laws;
+
+namespace MarsColony.Sim;
+
+/// <summary>
+/// The sim's own rate rules as pure functions of the data: what a converter takes and gives, what the sky gives a generator, what a room's
+/// walls lose, what a body uses. The model compiles from these, and the economy view (tools/economy) reads the very same functions, so a
+/// balance diagram can never drift from the game's flows (ARCHITECTURE.md section 4: there is no second formula anywhere). SI: per second.
+/// </summary>
+public static class Rates
+{
+    public const double DayS = 86400;
+
+    /// <summary>A converter's inputs and outputs per second: as written for a fixed converter, from the electrolysis law for an O2 generator.</summary>
+    public static (IReadOnlyList<Flow> In, IReadOnlyList<Flow> Out) ConverterFlows(GameData data, PartDef part)
+    {
+        if (part.Law == "electrolysis")
+        {
+            double o2 = part.Need("o2_kg_d") / DayS;
+            double mO2 = data.Resources["o2"].MolarMass;
+            double ePerKg = Electrolysis.EnergyPerKgO2(data.Law("water_formation_enthalpy"), mO2, part.Need("efficiency"));
+            double water = o2 * Electrolysis.WaterPerKgO2(data.Law("water_molar_mass"), mO2);
+            return (new[] { new Flow("power", null, o2 * ePerKg), new Flow("water_clean", null, water) },
+                    new[] { new Flow("o2", null, o2), new Flow(null, "h2", water - o2) });
+        }
+        if (part.Law is not (null or "fixed")) throw new DataException($"{part.Name}: unknown converter law '{part.Law}'");
+        return (part.In, part.Out);
+    }
+
+    /// <summary>Sunlight on the ground (W/m2) at a time since landing (sols) and local hour.</summary>
+    public static double SunW(GameData d, double sols, double hour)
+    {
+        double ls = Ls(d, sols);
+        double au = Solar.DistanceAu(ls, d.Law("semi_major_axis"), d.Law("eccentricity"), d.Law("ls_perihelion"));
+        double cosZ = Solar.CosZenith(d.Law("latitude"), ls, d.Law("obliquity"), hour);
+        return Solar.Horizontal(cosZ, au, d.Law("solar_constant"), d.Law("clear_tau"), d.Law("diffuse_share"), d.Law("flux_normalisation"));
+    }
+
+    public static double Ls(GameData d, double sols) => Solar.Ls(sols, d.Law("start_ls"), d.Law("sols_per_year"), d.Law("eccentricity"), d.Law("ls_perihelion"));
+
+    /// <summary>Wind at the mast (m/s) at a local hour.</summary>
+    public static double WindMast(GameData d, double hour) => Laws.Wind.MastSpeed(d.Law("wind_mean_speed"), d.Law("wind_night_gain"), d.Law("wind_peak_hour"), hour);
+
+    /// <summary>Outside air (K) at a time since landing and a local hour.</summary>
+    public static double OutsideK(GameData d, double sols, double hour) => Laws.Heat.OutsideK(Ls(d, sols), hour, d.Law("outside_summer_low_k"), d.Law("outside_summer_high_k"),
+        d.Law("outside_winter_low_k"), d.Law("outside_winter_high_k"), d.Law("outside_ls_warmest"), d.Law("outside_hour_min"), d.Law("outside_hour_max"));
+
+    /// <summary>
+    /// A new, clean, unworn generator's electric output (W) under a sun (W/m2) and a mast wind (m/s), held to what its machine radiator can
+    /// shed (heat part with thermal_ratio). Fission at full ramp, year zero. The live tick runs the same laws over compiled arrays, with
+    /// dust, wear, fade and ramp on top.
+    /// </summary>
+    public static double GeneratorW(GameData d, BuildingDef def, PartDef gen, double sunW, double windMast)
+    {
+        double w = gen.Law switch
+        {
+            "solar" => sunW * gen.Need("area_m2") * gen.Need("cell_efficiency"),
+            "fission" => Fission.ElectricW(gen.Need("rated_kw") * 1000, gen.Get("fade_per_year", 0), 0, gen.Get("life_years", double.PositiveInfinity), 1, 0),
+            "wind" => Laws.Wind.RotorW(Laws.Wind.AtHeight(windMast, d.Law("wind_reference_height"), gen.Need("hub_height_m"), d.Law("wind_roughness_length")),
+                d.Law("air_density"), gen.Need("rotor_radius_m"), gen.Need("power_coefficient"), gen.Need("cut_in_m_s"), gen.Need("rated_m_s"), gen.Need("cut_out_m_s")),
+            _ => throw new DataException($"{def.Id}: unknown generator law '{gen.Law}'"),
+        };
+        var heat = def.Parts.FirstOrDefault(p => p.Type == PartType.Heat && p.Num.ContainsKey("thermal_ratio"));
+        if (heat != null && !def.Parts.Any(p => p.Type == PartType.AirVolume))
+        {
+            double most = MachineRadiatorW(d, heat) / (heat.Need("thermal_ratio") - 1);
+            w = Math.Min(w, most);
+        }
+        return w;
+    }
+
+    /// <summary>What a machine radiator (a generator's heat part) sheds to the sky (W).</summary>
+    public static double MachineRadiatorW(GameData d, PartDef heat) =>
+        Laws.Heat.RadiatorW(heat.Need("emissivity"), d.Law("stefan_boltzmann"), heat.Need("radiator_m2"), heat.Need("loop_k"), d.Law("radiator_sink_k"));
+
+    /// <summary>A room's walls: U x A (W/K) with its regolith cover in series.</summary>
+    public static double WallUA(GameData d, PartDef heat) =>
+        Laws.Heat.CoveredU(heat.Need("wall_u"), heat.Get("cover_m", 0), d.Law("regolith_conductivity")) * heat.Need("wall_m2");
+
+    /// <summary>kg of a cabin gas in a cubic metre at a partial pressure (kPa), at the temperature the gas law reads cabin air at.</summary>
+    public static double CabinGasKgPerM3(GameData d, string gas, double kPa) =>
+        Gas.MassKg(kPa * 1000, 1, d.Law("cabin_temp"), d.Resources[gas].MolarMass, d.Law("gas_constant"));
+
+    /// <summary>One colonist's body per second: what goes in and what comes out, balanced by mass (crew.json).</summary>
+    public sealed record Body(double O2, double Water, double Food, double Co2, double DirtyWater, double Solids, double HeatW);
+
+    public static Body CrewBody(GameData d)
+    {
+        var c = d.Crew;
+        double o2 = c.Need("o2_kg_d") / DayS, water = c.Need("water_kg_d") / DayS, food = c.Need("food_kg_d") / DayS;
+        double co2FromFood = (c.Need("co2_kg_d") - c.Need("o2_kg_d")) / DayS, metabolic = c.Need("metabolic_water_kg_d") / DayS;
+        double solids = food - co2FromFood - metabolic;
+        if (co2FromFood < 0 || solids < 0) throw new DataException("crew.json: the food split goes negative (co2 - o2 + metabolic water > food)");
+        return new Body(o2, water, food, o2 + co2FromFood, water + metabolic, solids, c.Need("heat_w"));
+    }
+}

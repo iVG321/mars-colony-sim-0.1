@@ -347,11 +347,8 @@ public sealed partial class Colony
         double sols = _time / m.SolS;
         double hour = LocalHour;
         var d0 = m.Data;
-        double ls = Solar.Ls(sols, d0.Law("start_ls"), d0.Law("sols_per_year"), d0.Law("eccentricity"), d0.Law("ls_perihelion"));
-        double au = Solar.DistanceAu(ls, d0.Law("semi_major_axis"), d0.Law("eccentricity"), d0.Law("ls_perihelion"));
-        double cosZ = Solar.CosZenith(d0.Law("latitude"), ls, d0.Law("obliquity"), hour);
-        _solarW = Solar.Horizontal(cosZ, au, d0.Law("solar_constant"), d0.Law("clear_tau"), d0.Law("diffuse_share"), d0.Law("flux_normalisation"));
-        double windMast = m.GLaw.Length > 0 ? Laws.Wind.MastSpeed(d0.Law("wind_mean_speed"), d0.Law("wind_night_gain"), d0.Law("wind_peak_hour"), hour) : 0;
+        _solarW = Rates.SunW(d0, sols, hour);
+        double windMast = m.GLaw.Length > 0 ? Rates.WindMast(d0, hour) : 0;
         _genW = 0;
         for (int g = 0; g < m.GBuilding.Length; g++)
         {
@@ -461,8 +458,7 @@ public sealed partial class Colony
         }
 
         // heat: the outside air now, each volume's heater and radiator asks (HeatWear.cs)
-        PoseHeat(Laws.Heat.OutsideK(ls, hour, d0.Law("outside_summer_low_k"), d0.Law("outside_summer_high_k"), d0.Law("outside_winter_low_k"),
-            d0.Law("outside_winter_high_k"), d0.Law("outside_ls_warmest"), d0.Law("outside_hour_min"), d0.Law("outside_hour_max")));
+        PoseHeat(Rates.OutsideK(d0, sols, hour));
 
         // works: who is at each this tick, counted from the colonists (Build.cs); maintenance jobs the same way (HeatWear.cs)
         if (m.WorkCount > 0) CountWork();

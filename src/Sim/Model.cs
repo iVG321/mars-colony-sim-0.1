@@ -377,17 +377,7 @@ internal sealed class Model
                             int c = cB.Count;
                             cB.Add(b); cName.Add(part.Name ?? def.Name);
                             cMin.Add(part.Get("min_load", Spine.MinLoadDefault));
-                            IReadOnlyList<Flow> ins = part.In, outs = part.Out;
-                            if (part.Law == "electrolysis")
-                            {
-                                double o2 = part.Need("o2_kg_d") / DayS;
-                                double mO2 = data.Resources["o2"].MolarMass;
-                                double ePerKg = Electrolysis.EnergyPerKgO2(data.Law("water_formation_enthalpy"), mO2, part.Need("efficiency"));
-                                double water = o2 * Electrolysis.WaterPerKgO2(data.Law("water_molar_mass"), mO2);
-                                ins = new[] { new Flow("power", null, o2 * ePerKg), new Flow("water_clean", null, water) };
-                                outs = new[] { new Flow("o2", null, o2), new Flow(null, "h2", water - o2) };
-                            }
-                            else if (part.Law is not (null or "fixed")) throw new DataException($"{def.Id}: unknown converter law '{part.Law}'");
+                            var (ins, outs) = Rates.ConverterFlows(data, part);
                             double massIn = 0, massOut = 0;
                             cInS.Add(inRes.Count);
                             foreach (var f in ins)
@@ -480,7 +470,7 @@ internal sealed class Model
                     var h = heatPart ?? throw new DataException($"{def.Id}: an air volume needs a heat part (its walls and heater)");
                     bVol[b] = vB.Count;
                     vB.Add(b); vS.Add(s);
-                    vUA.Add(Heat.CoveredU(h.Need("wall_u"), h.Get("cover_m", 0), regolithK) * h.Need("wall_m2"));
+                    vUA.Add(Rates.WallUA(data, h));
                     vCap.Add(h.Need("heat_capacity_mj_k") * 1e6); vHeat.Add(h.Need("heater_kw") * 1000);
                     vRad.Add(h.Get("radiator_m2", 0)); vEps.Add(h.Get("emissivity", 0.9)); vApp.Add(h.Get("loop_approach_k", 0)); vPump.Add(h.Get("pump_kw", 0) * 1000);
                 }
@@ -488,7 +478,7 @@ internal sealed class Model
                 {
                     double ratio = h.Need("thermal_ratio");
                     if (ratio <= 1) throw new DataException($"{def.Id}: thermal_ratio is heat out per W of power, so above 1");
-                    double shed = Heat.RadiatorW(h.Need("emissivity"), Sigma, h.Need("radiator_m2"), h.Need("loop_k"), SinkK);
+                    double shed = Rates.MachineRadiatorW(data, h);
                     if (gB.Count == g0) throw new DataException($"{def.Id}: a machine radiator sheds a generator's waste heat; it has none");
                     for (int g = g0; g < gB.Count; g++) { gTr[g] = ratio - 1; gRadW[g] = shed; }
                 }
@@ -583,14 +573,9 @@ internal sealed class Model
         }
 
         // ---- crew body, per person per second
-        var crew = data.Crew;
-        CrewO2 = crew.Need("o2_kg_d") / DayS;
-        CrewWater = crew.Need("water_kg_d") / DayS;
-        CrewFood = crew.Need("food_kg_d") / DayS;
-        CrewCo2FromFood = (crew.Need("co2_kg_d") - crew.Need("o2_kg_d")) / DayS;
-        CrewMetabolicWater = crew.Need("metabolic_water_kg_d") / DayS;
-        CrewSolids = CrewFood - CrewCo2FromFood - CrewMetabolicWater;
-        if (CrewCo2FromFood < 0 || CrewSolids < 0) throw new DataException("crew.json: the food split goes negative (co2 - o2 + metabolic water > food)");
+        var body = Rates.CrewBody(data);
+        (CrewO2, CrewWater, CrewFood, CrewMetabolicWater, CrewSolids) = (body.O2, body.Water, body.Food, body.DirtyWater - body.Water, body.Solids);
+        CrewCo2FromFood = body.Co2 - body.O2;
 
         // ---- demand template
         var dNet = new List<int>(); var dConv = new List<int>(); var dOwner = new List<int>(); var dBand = new List<int>(); var dKind = new List<int>(); var dIdx = new List<int>(); var dPart = new List<string>();
