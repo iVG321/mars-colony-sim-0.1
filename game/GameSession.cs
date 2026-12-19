@@ -476,6 +476,7 @@ public partial class GameSession : Node3D
     {
         long t0 = Stopwatch.GetTimestamp();
         _watchdog?.Beat("view update");
+        long ordersIn = _live.OrdersInLatest;   // read before the snapshot: the snapshot is then at least this new
         var s = _live.Latest;
         if (!ReferenceEquals(s, _shown))
         {
@@ -490,6 +491,8 @@ public partial class GameSession : Node3D
             // the colony is gone: the end screen, once, with the clock stopped (Look at the colony closes it; the bodies stay)
             if (!_endShown && !Frozen && Deck.ColonyLost(s)) { _endShown = true; SetSpeed(0); _end.Show(Deck.End(s)); }
         }
+        // the first snapshot that shows an order just given: the card's words now, the same frame (not up to HudEveryS later)
+        if (ordersIn != _ordersShown) { _ordersShown = ordersIn; _hudDirty = true; }
         _world.Haze(_rig.Distance);
         // roofs come off when the camera is close (to see the crew inside), until R pins them
         if (!_roofsPinned && (_rig.Distance < RoofsOffBelowM) != _buildings.Cutaway) _buildings.SetCutaway(_rig.Distance < RoofsOffBelowM);
@@ -922,6 +925,7 @@ public partial class GameSession : Node3D
         }
     }
     bool _orderEndPrimed;
+    long _ordersShown;
 
     /// <summary>The live orders of the picked colonists, drawn: a dashed line from each to where it points, a ring on a "go here" spot.</summary>
     void ShowOrders(ColonySnapshot s, double now)

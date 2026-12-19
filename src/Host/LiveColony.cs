@@ -31,7 +31,8 @@ public sealed class LiveColony : IDisposable
     volatile bool _autosaveBusy;
     int _writesPending;
 
-    sealed record Published(ColonySnapshot Snap, long Stamp, double Speed);
+    sealed record Published(ColonySnapshot Snap, long Stamp, double Speed, long Orders = 0);
+    long _ordersSent, _ordersApplied;
 
     /// <summary>Ticks per real second at 1x.</summary>
     public double TicksPerSecondAt1x { get; }
@@ -74,7 +75,12 @@ public sealed class LiveColony : IDisposable
 
     public void Start() => _thread.Start();
 
-    public void Order(Order order) => _orders.Enqueue(order);
+    public void Order(Order order) { Interlocked.Increment(ref _ordersSent); _orders.Enqueue(order); }
+
+    /// <summary>Orders handed in so far, and how many of them the newest snapshot already shows: a view that waits for the second to
+    /// reach the first redraws its words the moment the order shows, not on its next routine refresh.</summary>
+    public long OrdersSent => Interlocked.Read(ref _ordersSent);
+    public long OrdersInLatest => _latest.Orders;
 
     /// <summary>0 = paused; 1, 3, 6, 10 = the speed ladder.</summary>
     public double Speed { get => Volatile.Read(ref _speed); set => Volatile.Write(ref _speed, Math.Max(0, value)); }
@@ -115,7 +121,7 @@ public sealed class LiveColony : IDisposable
             last = now;
             double speed = Speed;
             bool changed = false;
-            while (_orders.TryDequeue(out var o)) { _host.Order(o); changed = true; forecastWanted = true; }
+            while (_orders.TryDequeue(out var o)) { _host.Order(o); changed = true; forecastWanted = true; _ordersApplied++; }
             if (changed) _host.ApplyOrders();
             TakeSaves();
             TakeWhatIfs();
@@ -139,7 +145,7 @@ public sealed class LiveColony : IDisposable
                 var snap = _host.Snapshot();
                 double ms = (Stopwatch.GetTimestamp() - s0) * 1000.0 / Stopwatch.Frequency;
                 MsPerSnapshot = MsPerSnapshot <= 0 ? ms : MsPerSnapshot * 0.9 + ms * 0.1;
-                _latest = new Published(snap, Stopwatch.GetTimestamp(), speed);
+                _latest = new Published(snap, Stopwatch.GetTimestamp(), speed, _ordersApplied);
             }
             else if (_latest.Speed != speed) _latest = _latest with { Stamp = Stopwatch.GetTimestamp(), Speed = speed };
             busyAcc += (Stopwatch.GetTimestamp() - b0) * 1000.0 / Stopwatch.Frequency;
