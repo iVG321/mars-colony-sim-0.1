@@ -114,6 +114,8 @@ public sealed class BuildingDef
 public sealed class StoreTarget
 {
     public double? FillToKpa, DrainToKpa, FillToFrac, DrainToKg, DrainToFrac, FillToKg;
+    /// <summary>The drain target holds back only converters that vent (a relief valve); one that carries the resource on into another net runs at any level.</summary>
+    public bool DrainVentsOnly;
     /// <summary>Reserve floor per band index (share of the net's capacity a band may not draw it under), or null: the battery's kind of floor, for a store.</summary>
     public double[]? ReserveFloor;
 }

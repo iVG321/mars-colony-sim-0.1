@@ -73,9 +73,9 @@
     "water_dirty": { "drain_to_kg": 0.0 },
     "water_clean": { "fill_to_frac": 1.0, "reserve_floor": { "industry": 0.25, "research": 0.25 }, "status": "lever",
                      "note": "reserve_floor: as the battery's, a share of the tanks' capacity a band may not draw under: industry (the polymer plant) stops with a quarter of the clean water left, kept for drinking and the O2 generator (HALE-9 check, 2026-12-16)" },
-    "spares":      { "fill_to_kg": 400, "status": "lever", "note": "A shop cuts spares from steel until the pads hold this much (ten 40 kg spares); the steel beyond it waits for building parts and Mars-made buildings" },
+    "spares":      { "fill_to_kg": 200, "status": "lever", "note": "A shop cuts spares from steel until the pads hold this much (five 40 kg spares); the steel beyond it waits for building parts and Mars-made buildings. Balance 50 (12-19): was 400 kg, which sent nearly all the first smelter's steel to the lathe while the start's 160 kg sat unused and the parts bench starved" },
     "polymer":     { "fill_to_kg": 200, "status": "lever", "note": "The polymer plant runs until the stores hold this much" },
     "parts":       { "fill_to_kg": 500, "status": "lever", "note": "A shop makes building parts until the racks hold this much" },
-    "o2_bottled":  { "drain_to_frac": 0.9, "note": "A plant's O2 tank: its relief valve vents what is over 90% of the tanks' room, so a full tank never stops the plant that fills it. drain_to_frac: converters that take it run while the net holds more than this share of its capacity" }
+    "o2_bottled":  { "drain_to_frac": 0.9, "drain_vents_only": true, "note": "A plant's O2 tank: its relief valve vents what is over 90% of the tanks' room, so a full tank never stops the plant that fills it. drain_to_frac: converters that take it run while the net holds more than this share of its capacity. drain_vents_only: that holds back only a converter that vents (a relief valve); the base's O2 feed carries the bottled O2 on into the cabin air at any level, so the reserve is used, not just overflowed" }
   }
 }

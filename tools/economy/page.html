@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mars Colony 0.1 economy</title>
+<style>
+:root { --bg:#0f1114; --panel:#17191d; --card:#1f2227; --line:#33373e; --ink:#efefef; --soft:#a9adb4; --mars:#d28e05; --earth:#338ced; --bad:#dc3c3d; --badtext:#ff8f8f; --good:#7fc08a; --moved:#9887ef; --given:#6b717c; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.35 "Segoe UI",system-ui,sans-serif; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+button { font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:6px; cursor:pointer; padding:4px 9px; }
+button:hover { border-color:var(--soft); } button.on { background:var(--ink); color:#111; border-color:var(--ink); }
+button.moved { box-shadow:0 0 0 2px var(--moved); }
+header { display:flex; flex-wrap:wrap; gap:6px 18px; align-items:center; padding:9px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+header h1 { font-size:15px; margin:0; font-weight:600; }
+.group { display:flex; gap:5px; align-items:center; } .group > span.l { color:var(--soft); margin-right:2px; }
+#crewNow { font-size:20px; font-weight:600; min-width:92px; }
+input[type=range] { width:150px; accent-color:#efefef; }
+.key { margin-left:auto; display:flex; gap:12px; color:var(--soft); font-size:12.5px; } .key i { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+#bars { padding:8px 16px 6px; border-bottom:1px solid var(--line); }
+.bar { display:flex; align-items:center; gap:10px; margin-bottom:4px; }
+.bar .name { width:200px; flex:none; line-height:1.15; } .bar .name b { font-size:15px; } .bar .name span { color:var(--soft); font-size:12px; display:block; }
+.track { flex:1; display:flex; gap:2px; height:26px; min-width:0; position:relative; }
+.seg { background:#3b414b; border-radius:3px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; padding:0 6px; font-size:12px; line-height:26px; min-width:3px; }
+.seg.hot { background:#8e2527; } .seg.rest { background:#24282e; color:var(--soft); } .seg.earth { background:#23588f; } .seg.mars { background:#7a5306; }
+main { flex:1; display:flex; min-height:0; }
+#view { flex:1; overflow:auto; padding:12px 16px 40px; min-width:0; }
+aside { width:380px; flex:none; background:var(--panel); border-left:1px solid var(--line); overflow:auto; padding:12px 16px 30px; }
+aside h2 { font-size:17px; margin:2px 0 4px; } aside h3 { font-size:13px; margin:14px 0 5px; color:var(--soft); font-weight:600; }
+aside p { margin:5px 0; } .soft { color:var(--soft); }
+.facts { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; font-size:13px; } .facts span { color:var(--soft); }
+table.flows { border-collapse:collapse; width:100%; font-size:12.5px; } table.flows td { padding:1px 4px; border-bottom:1px solid #262a30; } table.flows td.n { text-align:right; white-space:nowrap; }
+td.in { color:#ffb36b; } td.out { color:#8fd19e; } td.vent { color:var(--soft); }
+/* tree */
+.row { display:grid; grid-template-columns:190px 1fr; gap:10px; align-items:stretch; margin-bottom:8px; }
+.row .res { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:6px 9px; }
+.row .res b { display:block; font-size:13.5px; } .row .res span { color:var(--soft); font-size:12px; display:block; } .row .res.bad { border-color:var(--bad); }
+.ways { display:flex; align-items:center; gap:4px; flex-wrap:wrap; }
+.way { width:176px; min-height:70px; background:#15171a; border:1px dashed #474c55; border-left:5px solid var(--mars); border-radius:6px; padding:4px 7px; cursor:pointer; color:#bfc3ca; position:relative; }
+.way.earth { border-left-color:var(--earth); } .way.nosale { border-left-color:var(--given); }
+.way.on { background:#343a44; border-top:1px solid #efefef; border-right:1px solid #efefef; border-bottom:1px solid #efefef; color:#fff; }
+.way.bad { box-shadow:0 0 0 1.5px var(--bad); }
+.way:hover, .way.sel { box-shadow:0 0 0 2px #fff9; }
+.way .nm { font-size:12.5px; font-weight:600; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .way .cv { font-size:11.5px; color:var(--soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.way .ln { display:flex; align-items:baseline; gap:6px; font-size:12px; white-space:nowrap; } .way .ln b { font-size:15px; } .way .ln .pr { margin-left:auto; }
+.way .cnt { position:absolute; right:6px; top:3px; font-weight:700; font-size:14px; color:#fff; }
+.step { width:42px; text-align:center; font-size:12px; font-weight:700; color:var(--good); line-height:14px; } .step.bad { color:var(--badtext); } .step::after { content:"→"; display:block; font-weight:400; color:var(--soft); }
+.was { font-style:normal; color:#fff; background:#4b3f86; border-radius:4px; padding:0 5px; font-size:11px; margin-left:4px; }
+.tag { font-size:10.5px; border-radius:4px; padding:0 4px; background:#2a2e35; color:var(--soft); margin-left:3px; }
+/* bill */
+.fam { margin-bottom:14px; } .fam h2 { font-size:14px; margin:0 0 6px; color:var(--soft); font-weight:600; text-transform:capitalize; }
+.cards { display:flex; flex-wrap:wrap; gap:8px; }
+.card { width:220px; background:var(--card); border:1px solid var(--line); border-left:5px solid var(--mars); border-radius:7px; padding:6px 9px; cursor:pointer; }
+.card.earth { border-left-color:var(--earth); } .card.given { border-left-color:var(--given); } .card.bad { border-color:var(--bad); }
+.card:hover, .card.sel { background:#2c3038; box-shadow:0 0 0 2px #fff6; }
+.card .t { font-weight:600; font-size:13px; } .card .n { font-size:21px; font-weight:600; } .card .m { color:var(--soft); font-size:12px; }
+.busy { height:6px; border-radius:3px; background:#3a3f48; overflow:hidden; margin:4px 0; } .busy i { display:block; height:100%; background:#c9cdd4; }
+/* tiers */
+.ladder { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:9px 13px; margin-bottom:12px; }
+.ladder h2 { font-size:14px; margin:0 0 6px; } .ladder h2 small { color:var(--soft); font-weight:400; }
+.lrow { display:grid; grid-template-columns:230px 1fr 64px 44px; gap:8px; align-items:center; padding:2px 3px; border-radius:5px; cursor:pointer; font-size:12.5px; }
+.lrow:hover { background:#2c3038; } .lrow .st { text-align:right; font-weight:700; color:var(--good); } .lrow .st.bad { color:var(--badtext); }
+.stack { display:flex; height:16px; } .stack i { display:block; height:100%; } .stack i:first-child { border-radius:3px 0 0 3px; } .stack i:last-child { border-radius:0 3px 3px 0; }
+.lrow.pick .nm::before { content:"● "; } .lrow.pick .nm { font-weight:700; }
+.lrow.nosale { opacity:.6; }
+.legend { display:flex; gap:12px; font-size:12px; color:var(--soft); margin:0 0 10px; } .legend i { display:inline-block; width:11px; height:11px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+/* problems */
+.issue { border-left:3px solid var(--bad); background:var(--card); padding:6px 10px; margin:6px 0; border-radius:0 6px 6px 0; cursor:pointer; } .issue.warn { border-color:var(--mars); } .issue:hover { background:#2c3038; }
+.moved { border-left:3px solid var(--moved); background:var(--card); padding:6px 10px; margin:6px 0; border-radius:0 6px 6px 0; }
+h3.sec { font-size:14px; margin:16px 0 6px; }
+/* o2 */
+.o2tab { border-collapse:collapse; font-size:13px; margin-top:10px; } .o2tab th { text-align:left; color:var(--soft); font-weight:600; padding:3px 10px 3px 0; } .o2tab td { padding:3px 10px 3px 0; border-bottom:1px solid #262a30; } .o2tab td.n { text-align:right; }
+#tip { position:fixed; display:none; background:#000; border:1px solid var(--soft); border-radius:6px; padding:6px 9px; font-size:12.5px; pointer-events:none; max-width:360px; z-index:9; white-space:pre-line; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mars Colony 0.1 economy</h1>
+  <div class="group"><span id="crewNow"></span><input type="range" id="crew" aria-label="Crew size" min="0"></div>
+  <div class="group" id="policy"><span class="l">Get it</span></div>
+  <div class="group" id="tabs"></div>
+  <div class="key"><span><i style="background:var(--mars)"></i>Mars-made</span><span><i style="background:var(--earth)"></i>Earth kit / Earth stores</span><span><i style="background:var(--given)"></i>Earth doesn't sell it</span><span><i style="background:var(--bad)"></i>Problem</span><span><i style="background:var(--moved)"></i>Moved</span></div>
+</header>
+<div id="bars"></div>
+<main><div id="view"></div><aside id="side"></aside></main>
+<div id="tip"></div>
+<script>
+// economy-view.bat fills these: the numbers now, and the numbers before the last data change (null on the first run)
+const D = /*DATA*/null, BEFORE = /*BEFORE*/null;
+const $ = id => document.getElementById(id), U = D.units, M = D.meta;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const num = v => { const a = Math.abs(v); return a === 0 ? "0" : a < 0.001 ? v.toExponential(1) : a < 0.01 ? v.toFixed(4) : v.toLocaleString("en-US", {maximumFractionDigits: a < 1 ? 3 : a < 100 ? 1 : 0}); };
+const kg = v => Math.abs(v) >= 10000 ? num(v / 1000) + " t" : num(v) + " kg";
+const ms = v => num(v) + " MS";
+const label = r => r.startsWith("removed:") ? (D.removed[r] ?? r) : (D.res[r]?.name ?? r);
+const unitOf = r => r === "power" ? "kWh" : r === "bunks" ? "bunk" : "kg";
+const per = r => r === "power" ? "kWh" : r === "bunks" ? "bunk-sol" : "kg";
+const famName = f => ({life_support: "life support", power: "power", homes: "homes", food: "food", industry: "industry", research: "research", heating: "heating"}[f] ?? f);
+const sizes = M.sizes;
+const POL = [["cheap", "Cheapest", "Earth or Mars, whichever costs less all in (Earth's ships have room for " + num(M.cargoKg / 1000) + " t a window)"],
+             ["mars", "Mars first", "Earth only for what nothing on Mars makes"],
+             ["landed", "As landed", "Only what stands at the start, the landing season: the check against the headless runner"]];
+const TABS = [["tree", "Whole tree"], ["bill", "This colony"], ["tiers", "Price per unit"], ["o2", "O₂ sources"], ["issues", "Problems"]];
+let crewIx = 0, pol = "cheap", tab = "tree", sel = null;
+
+const runOf = (data, crew, p) => data?.runs.find(r => p === "landed" ? r.asLanded : (!r.asLanded && r.crew === crew && r.marsFirst === (p === "mars")));
+const now = () => runOf(D, sizes[crewIx], pol);
+const was = () => runOf(BEFORE, sizes[crewIx], pol);
+const line = (run, kind) => run?.lines.find(l => l.kind === kind);
+const ladderOf = (data, res) => data?.ladders.find(l => l.res === res);
+const rowOf = (data, res, kind, conv) => ladderOf(data, res)?.rows.find(r => r.kind === kind && r.conv === conv);
+const isMarsMade = k => U[k] && Object.keys(U[k].local).length > 0;
+const colourOf = k => !U[k].orderable ? "nosale" : isMarsMade(k) ? "" : "earth";
+const moved = (a, b, rel = 0.01) => b !== undefined && b !== null && Math.abs(a - b) > rel * Math.max(Math.abs(a), Math.abs(b), 1e-12);
+
+// ---------- header
+function header() {
+  const r = $("crew"); r.max = sizes.length - 1; r.value = crewIx;
+  r.oninput = () => { crewIx = +r.value; if (pol === "landed") pol = "cheap"; draw(); };
+  $("policy").innerHTML = '<span class="l">Get it</span>' + POL.map(([k, t, tip]) => `<button data-p="${k}" data-tip="${esc(tip)}">${t}</button>`).join("");
+  $("policy").querySelectorAll("button").forEach(b => b.onclick = () => { pol = b.dataset.p; draw(); });
+  $("tabs").innerHTML = TABS.map(([k, t]) => `<button data-t="${k}">${t}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.t; draw(); });
+}
+
+// ---------- bars: power, crew time, Earth, ground
+function seg(parts, total, cls = "") {
+  return parts.filter(p => p[1] > 0).map(([n, v, c, tip]) => `<div class="seg ${c ?? cls}" style="flex:${v / total}" data-tip="${esc(tip ?? n + ": " + num(v))}">${esc(n)}</div>`).join("");
+}
+function bars() {
+  const r = now(), b = was();
+  const pw = Object.entries(r.power).sort((a, z) => z[1] - a[1]);
+  const pTot = Math.max(r.firm, r.load);
+  const crewUse = Object.entries(r.crewHours).sort((a, z) => z[1] - a[1]);
+  const used = crewUse.reduce((s, x) => s + x[1], 0);
+  const imp = Object.entries(r.import).map(([k, v]) => [label(k), v * M.windowSols / 1000, "earth", `${label(k)}: ${kg(v)} a sol, ${kg(v * M.windowSols)} a window`]);
+  const eTot = imp.reduce((s, x) => s + x[1], 0);
+  const wasTxt = (a, z, f) => moved(a, z) ? `<em class="was">was ${f(z)}</em>` : "";
+  $("bars").innerHTML = `
+  <div class="bar"><div class="name"><b>${num(r.load)} kW</b>${wasTxt(r.load, b?.load, num)}<span>power, ${num(r.firm)} kW steady supply, battery ${num(r.battHave)} of ${num(r.battNeed)} kWh</span></div>
+    <div class="track">${seg(pw.map(([f, v]) => [famName(f), v, "", `${famName(f)}: ${num(v)} kW`]), pTot)}${r.firm > r.load ? seg([["spare", r.firm - r.load, "rest"]], pTot) : ""}</div></div>
+  <div class="bar"><div class="name"><b>${num(100 * used / r.crewAvail)}% crew time</b><span>${num(used)} of ${num(r.crewAvail)} awake work hours a sol</span></div>
+    <div class="track">${seg(crewUse.map(([j, v]) => [j, v, used > r.crewAvail ? "hot" : "", `${j}: ${num(v)} h a sol`]), Math.max(used, r.crewAvail))}${used < r.crewAvail ? seg([["free (chores, rest)", r.crewAvail - used, "rest"]], r.crewAvail) : ""}</div></div>
+  <div class="bar"><div class="name"><b>${num(eTot)} t from Earth</b>${wasTxt(r.earthKg, b?.earthKg, v => num(v / 1000) + " t")}<span>a window (${ms(r.earthMs)}); the fleet carries ${num(M.cargoKg / 1000)} t. Kits to build it: ${kg(r.kitKg)}, ${ms(r.kitMs)}</span></div>
+    <div class="track">${seg(imp, Math.max(eTot, M.cargoKg / 1000))}${eTot < M.cargoKg / 1000 ? seg([["room left", M.cargoKg / 1000 - eTot, "rest"]], M.cargoKg / 1000) : ""}</div></div>
+  <div class="bar"><div class="name"><b>${num(r.ground / 10000)} ha</b><span>ground, footprints with their rings</span></div>
+    <div class="track">${seg(r.lines.map(l => [U[l.kind].name, l.n * U[l.kind].m2, colourOf(l.kind) === "earth" ? "earth" : colourOf(l.kind) === "" ? "mars" : "", `${l.n} × ${U[l.kind].name}: ${num(l.n * U[l.kind].m2)} m²`]).sort((a, z) => z[1] - a[1]), r.ground)}</div></div>`;
+}
+
+// ---------- whole tree: every way to make each thing, tiers side by side, the winner lit
+function tree() {
+  const r = now(), b = was();
+  const order = ["food", "water_clean", "o2", "removed:co2", "n2", "n2_bottled", "bunks", "power", "spares", "steel", "regolith", "parts", "polymer", "bricks"];
+  const lads = [...D.ladders].sort((a, z) => (order.indexOf(a.res) + 99) % 99 - (order.indexOf(z.res) + 99) % 99 || (order.indexOf(a.res) < 0) - (order.indexOf(z.res) < 0));
+  let h = "";
+  for (const l of lads) {
+    const used = l.res === "power" ? r.load * M.solHours : l.res === "bunks" ? r.crew : l.res.startsWith("removed:") ? (r.made[l.res.slice(8)] ?? 0) : (r.used[l.res] ?? 0);
+    const imp = r.import[l.res] ?? 0, short = r.shortOf[l.res] ?? r.shortOf["drain:" + l.res.replace("removed:", "")] ?? 0;
+    const bad = short > 0 || (l.rows.length === 0) || r.issues.some(i => i.res === l.res && i.level === "bad");
+    h += `<div class="row"><div class="res${bad ? " bad" : ""}"><b>${esc(label(l.res))}</b><span>${l.res === "bunks" ? r.crew + " needed" : num(used) + " " + unitOf(l.res) + " a sol"}</span>`
+      + (imp > 0 ? `<span style="color:#7fb5f2">${num(imp)} from Earth</span>` : "") + (short > 0 ? `<span style="color:var(--badtext)">⚠ ${num(short)} short</span>` : "") + `</div><div class="ways">`;
+    let prev = null;
+    l.rows.forEach((w, i) => {
+      const ln = line(r, w.kind), d = r.duty[w.kind], u = U[w.kind];
+      const ci = u.convs.findIndex(c => c.name === w.conv);
+      const on = ln && (ci < 0 ? true : (d?.[ci] ?? 0) > 1e-9);
+      if (i > 0 && w.step !== null) h += `<div class="step${w.step > 0 ? " bad" : ""}" data-tip="Price per ${per(l.res)} against the tier below">${w.step > 0 ? "+" : ""}${Math.round(w.step * 100)}%</div>`;
+      else if (i > 0) h += `<div class="step" style="visibility:hidden">·</div>`;
+      const bl = line(b, w.kind), bw = rowOf(BEFORE, l.res, w.kind, w.conv);
+      h += `<div class="way ${colourOf(w.kind)}${on ? " on" : ""}${sel === w.kind ? " sel" : ""}" data-k="${w.kind}" data-tip="${esc(tipWay(l.res, w))}">`
+        + (on ? `<span class="cnt">${ln.n}×${bl && bl.n !== ln.n ? `<em class="was">was ${bl.n}</em>` : ""}</span>` : "")
+        + `<div class="nm">${esc(u.name)}</div><div class="cv">${w.conv !== u.name ? esc(w.conv) : u.orderable ? "" : "not sold by Earth"}${u.given ? '<span class="tag">start</span>' : ""}${u.freeKits ? '<span class="tag">' + u.freeKits + ' kit' + (u.freeKits > 1 ? "s" : "") + ' on pad</span>' : ""}</div>`
+        + `<div class="ln"><b>${num(w.perBuilding)}</b> ${unitOf(l.res)}/sol<span class="pr">${num(w.price)} MS${bw && moved(w.price, bw.price) ? `<em class="was">was ${num(bw.price)}</em>` : ""}</span></div>`
+        + (on && ci >= 0 ? `<div class="busy"><i style="width:${Math.min(100, 100 * d[ci] / u.convs[ci].maxDuty)}%"></i></div>` : "") + `</div>`;
+      prev = w;
+    });
+    if (l.earth !== null) h += `<div class="step" style="color:var(--soft)">or</div><div class="way earth${imp > 0 ? " on" : ""}" data-tip="${esc(`Earth: ${l.earthLabel}, ${num(l.earth)} MS a kg. Its ships carry ${num(M.cargoKg / 1000)} t a window, shared`)}"><div class="nm">Earth</div><div class="cv">${esc(l.earthLabel)}</div><div class="ln"><b>${imp > 0 ? num(imp) : "—"}</b> kg/sol<span class="pr">${num(l.earth)} MS</span></div></div>`;
+    if (l.rows.length === 0 && l.earth === null) h += `<span class="soft">nothing makes it</span>`;
+    h += `</div></div>`;
+  }
+  $("view").innerHTML = `<p class="soft" style="margin:0 0 10px">Every way to get each thing, smallest tier left. Lit: what this colony runs (count, and how busy). Price: MS per ${"unit"} all in (kit over ${num(M.horizonSols)} sols, power, crew time, inputs, spares). Arrows: a tier up should be cheaper per unit (green).</p>` + h;
+  hookCards();
+}
+function tipWay(res, w) {
+  const u = U[w.kind];
+  return `${u.name}${w.conv !== u.name ? " — " + w.conv : ""}\n${num(w.perBuilding)} ${unitOf(res)} a sol each\nPrice ${num(w.price)} MS per ${per(res)}: kit ${num(w.earth)}, power ${num(w.power)}, crew ${num(w.work)}, inputs ${num(w.materials)}, spares ${num(w.spares)}`
+    + `\nPer ${per(res)}: ${num(w.kw)} kW, ${num(w.hours)} crew h, ${num(w.m2)} m²${w.estimated ? "\nKit price estimated by mass: Earth doesn't sell it" : ""}`;
+}
+
+// ---------- this colony: the bill, by family
+function bill() {
+  const r = now(), b = was();
+  const fams = {};
+  r.lines.forEach(l => (fams[U[l.kind].family] ??= []).push(l));
+  let h = "";
+  for (const [f, ls] of Object.entries(fams)) {
+    h += `<div class="fam"><h2>${famName(f)}</h2><div class="cards">`;
+    for (const l of ls) {
+      const u = U[l.kind], bl = line(b, l.kind);
+      const bad = r.issues.some(i => i.kind === l.kind && i.level === "bad");
+      const cls = l.given === l.n ? "given" : colourOf(l.kind);
+      h += `<div class="card ${cls}${bad ? " bad" : ""}${sel === l.kind ? " sel" : ""}" data-k="${l.kind}"><div class="t">${esc(u.name)}</div>`
+        + `<div class="n">${l.n}${bl && bl.n !== l.n ? `<em class="was">was ${bl.n}</em>` : ""}</div><div class="busy"><i style="width:${Math.min(100, l.duty * 100)}%"></i></div>`
+        + `<div class="m">${num(l.duty * 100)}% busy · ${esc(l.job)}${l.given ? ` · ${l.given} at start` : ""}${l.freeKits ? ` · ${l.freeKits} from pad kits` : ""}</div></div>`;
+    }
+    h += `</div></div>`;
+  }
+  if (b) {
+    const gone = b.lines.filter(x => !line(r, x.kind));
+    if (gone.length) h += `<div class="fam"><h2>gone since the data change</h2>${gone.map(x => `<div class="moved">${esc(U[x.kind]?.name ?? x.kind)}: was ${x.n}</div>`).join("")}</div>`;
+  }
+  $("view").innerHTML = h;
+  hookCards();
+}
+
+// ---------- price per unit: every way, the price split
+const PARTS = [["earth", "Earth kit", "#338ced"], ["power", "Power", "#e3b341"], ["work", "Crew time", "#7fc08a"], ["materials", "Inputs", "#d28e05"], ["spares", "Spares", "#b07cd8"]];
+function tiers() {
+  const r = now();
+  let h = `<div class="legend">${PARTS.map(([, n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}<span>· Step: price per unit against the tier below (green = cheaper, as it should be)</span></div>`;
+  for (const l of D.ladders.filter(l => l.rows.length)) {
+    const max = Math.max(...l.rows.map(w => w.price), l.earth ?? 0, 1e-12);
+    h += `<div class="ladder"><h2>${esc(label(l.res))} <small>MS per ${per(l.res)}</small></h2>`;
+    l.rows.forEach(w => {
+      const u = U[w.kind], ln = line(r, w.kind), ci = u.convs.findIndex(c => c.name === w.conv);
+      const pick = ln && (ci < 0 || (r.duty[w.kind]?.[ci] ?? 0) > 1e-9);
+      h += `<div class="lrow${pick ? " pick" : ""}${u.orderable ? "" : " nosale"}" data-k="${w.kind}" data-tip="${esc(tipWay(l.res, w))}"><div class="nm">${esc(u.name)}${w.conv !== u.name ? ` <span class="soft">${esc(w.conv)}</span>` : ""}</div>`
+        + `<div class="stack" style="width:${100 * w.price / max}%">${PARTS.map(([k, , c]) => w[k] > 0 ? `<i style="flex:${w[k]};background:${c}"></i>` : "").join("")}</div>`
+        + `<div style="text-align:right">${num(w.price)}</div><div class="st${w.step > 0 ? " bad" : ""}">${w.step === null ? "" : (w.step > 0 ? "+" : "") + Math.round(w.step * 100) + "%"}</div></div>`;
+    });
+    if (l.earth !== null) h += `<div class="lrow"><div class="nm">Earth <span class="soft">${esc(l.earthLabel)}</span></div><div class="stack" style="width:${100 * l.earth / max}%"><i style="flex:1;background:#23588f"></i></div><div style="text-align:right">${num(l.earth)}</div><div></div></div>`;
+    h += `</div>`;
+  }
+  $("view").innerHTML = `<p class="soft" style="margin:0 0 10px">A crew hour costs ${num(M.hourMs)} MS (what a colonist eats, drinks, breathes and sleeps in, per working hour); a kWh of battery ${num(M.batteryMsPerKwh)} MS of kit. Faded: Earth doesn't sell its kit, its price is a guess by kit mass.</p>` + h;
+  hookCards();
+}
+
+// ---------- O2 sources: who makes the cabin's O2, and could the bottled O2 alone carry the crew?
+function o2() {
+  const r = now(), b = was();
+  const crew = r.crew * M.o2PerCrew, need = r.used.o2 ?? 0, other = need - crew;
+  const src = r.o2.filter(o => o.kg > 1e-6);
+  const tot = Math.max(need, src.reduce((s, o) => s + o.kg, 0));
+  let h = `<div class="bar"><div class="name"><b>${num(need)} kg/sol</b><span>cabin O₂ used: crew ${num(crew)}, leaks and airlock ${num(other)}</span></div><div class="track">${seg([["crew", crew, ""], ["leaks + airlock", other, "rest"]], tot)}</div></div>`;
+  h += `<div class="bar"><div class="name"><b>${num(src.reduce((s, o) => s + o.kg, 0))} kg/sol</b><span>made at this size</span></div><div class="track">${seg(src.map(o => [o.source + (o.source.includes("generator") ? "" : " (bottled)"), o.kg, o.source.includes("generator") ? "earth" : "mars", `${U[o.kind].name} — ${o.source}: ${num(o.kg)} kg a sol`]), tot)}</div></div>`;
+  if ((r.vented.o2_bottled ?? 0) + (r.vented.o2 ?? 0) > 1e-6) h += `<p style="color:var(--badtext)">⚠ ${num((r.vented.o2_bottled ?? 0) + (r.vented.o2 ?? 0))} kg a sol of bottled O₂ goes out of relief valves (more than the cabin takes)</p>`;
+  h += `<table class="o2tab"><tr><th>Source</th><th>Building</th><th>kg/sol each (full)</th><th>Feeds crew each</th><th>Running here</th><th>kg/sol here</th><th>Main job</th></tr>`;
+  const all = {};
+  for (const [k, u] of Object.entries(U)) u.convs.forEach((c, i) => { const o = (c.out.o2 ?? 0) + (c.out.o2_bottled ?? 0); if (o > 0 && !c.in.o2_bottled) all[k + "|" + i] = {k, c, full: o * c.maxDuty}; });
+  for (const {k, c, full} of Object.values(all).sort((a, z) => z.full - a.full)) {
+    const here = r.o2.find(o => o.kind === k && o.source === c.name), ln = line(r, k), bo = b?.o2.find(o => o.kind === k && o.source === c.name);
+    h += `<tr><td>${esc(c.name)}</td><td>${esc(U[k].name)}</td><td class="n">${num(full)}</td><td class="n">${num(full / M.o2PerCrew)}</td><td class="n">${ln ? ln.n : 0}</td><td class="n">${num(here?.kg ?? 0)}${bo && moved(here?.kg ?? 0, bo.kg) ? `<em class="was">was ${num(bo.kg)}</em>` : ""}</td><td>${c.main && c.main !== "o2" ? esc(label(c.main)) : "O₂"}</td></tr>`;
+  }
+  h += `</table><p class="soft">A colonist breathes ${num(M.o2PerCrew)} kg a sol. Plants run by day only (${num(M.dayShare * 100)}% of a sol) while crew sit at them; the grow module runs round the clock. Bottled O₂ reaches the cabin through the base's O₂ feed; the electrolysis O₂ generators make the rest from water.</p>`;
+  $("view").innerHTML = h;
+  hookCards();
+}
+
+// ---------- problems and what moved
+function issues() {
+  const r = now(), b = was();
+  let h = "";
+  const mv = movedList();
+  if (mv.length) h += `<h3 class="sec" style="color:var(--moved)">What moved since the last data change</h3>` + mv.map(m => `<div class="moved">${m}</div>`).join("");
+  else if (!BEFORE) h += `<p class="soft">First run: change a number in data/ and run economy-view.bat again to see what moved.</p>`;
+  h += `<h3 class="sec">Problems at ${r.crew} crew</h3>` + (r.issues.length ? r.issues.map(i => `<div class="issue ${i.level}" data-k="${i.kind ?? ""}">${esc(i.text)}</div>`).join("") : `<p class="soft">None.</p>`);
+  const dear = [];
+  for (const l of D.ladders) l.rows.forEach(w => { if (w.step > 0) dear.push(`${U[w.kind].name}${w.conv !== U[w.kind].name ? " (" + w.conv + ")" : ""} costs ${Math.round(w.step * 100)}% more per ${per(l.res)} of ${label(l.res).toLowerCase()} than the tier below`); });
+  if (dear.length) h += `<h3 class="sec">Tiers that don't pay (every size)</h3>` + dear.map(t => `<div class="issue warn">${esc(t)}</div>`).join("");
+  $("view").innerHTML = h;
+  $("view").querySelectorAll(".issue[data-k]").forEach(e => e.onclick = () => { if (e.dataset.k) { sel = e.dataset.k; draw(); } });
+}
+function movedList() {
+  if (!BEFORE) return [];
+  const out = [], r = now(), b = was();
+  if (b) {
+    for (const l of r.lines) { const x = line(b, l.kind); if (!x) out.push(`<b>${esc(U[l.kind].name)}</b>: new, ${l.n}`); else if (x.n !== l.n) out.push(`<b>${esc(U[l.kind].name)}</b>: ${x.n} → ${l.n}`); }
+    for (const x of b.lines) if (!line(r, x.kind)) out.push(`<b>${esc(U[x.kind]?.name ?? x.kind)}</b>: ${x.n} → 0`);
+    for (const [k, n, f] of [["load", "Power", v => num(v) + " kW"], ["earthKg", "Earth cargo", v => kg(v) + " a window"], ["ground", "Ground", v => num(v) + " m²"], ["spares", "Spares", v => kg(v) + " a sol"]])
+      if (moved(r[k], b[k])) out.push(`<b>${n}</b>: ${f(b[k])} → ${f(r[k])}`);
+  }
+  for (const l of D.ladders) for (const w of l.rows) { const x = rowOf(BEFORE, l.res, w.kind, w.conv); if (x && moved(w.price, x.price)) out.push(`<b>${esc(U[w.kind].name)}</b> ${esc(label(l.res).toLowerCase())}: ${num(x.price)} → ${num(w.price)} MS per ${per(l.res)}${moved(w.perBuilding, x.perBuilding) ? `, ${num(x.perBuilding)} → ${num(w.perBuilding)} ${unitOf(l.res)}/sol each` : ""}`); }
+  return out;
+}
+
+// ---------- side panel: one building
+function side() {
+  const r = now();
+  if (!sel || !U[sel]) {
+    const mv = movedList();
+    $("side").innerHTML = `<h2>${r.asLanded ? "As landed" : r.crew + " crew"}</h2><p class="soft">${POL.find(p => p[0] === pol)[2]}.</p>
+      <div class="facts"><span>Power</span><b>${num(r.load)} kW</b><span>Heating</span><b>${num(r.power.heating ?? 0)} kW (coldest sol, ${num(M.coldestK - 273.15)} °C mean outside)</b>
+      <span>Spares</span><b>${kg(r.spares)} a sol</b><span>Airlock</span><b>${num(r.lockCycles)} cycles a sol</b><span>Earth</span><b>${kg(r.earthKg)} a window, ${ms(r.earthMs)}</b></div>
+      <h3>Problems</h3>${r.issues.slice(0, 8).map(i => `<div class="issue ${i.level}">${esc(i.text)}</div>`).join("") || '<p class="soft">None.</p>'}
+      ${mv.length ? `<h3 style="color:var(--moved)">What moved</h3>${mv.slice(0, 10).map(m => `<div class="moved">${m}</div>`).join("")}` : ""}
+      <p class="soft" style="margin-top:14px">Click any building. Numbers from data/ as of ${esc(M.when)} (data ${esc(M.dataHash)}).</p>`;
+    return;
+  }
+  const u = U[sel], ln = line(r, sel), d = r.duty[sel];
+  const fl = (o, cls, sign) => Object.entries(o).map(([k, v]) => `<tr><td class="${cls}">${sign} ${esc(k === "power" ? "power" : label(k))}</td><td class="n">${num(v)} ${k === "power" ? "kWh" : "kg"}</td></tr>`).join("");
+  let h = `<h2>${esc(u.name)}</h2><p class="soft">${esc(u.blurb)}</p><div class="facts">
+    <span>Here</span><b>${ln ? `${ln.n} (${esc(ln.job)})` : "not built at this size"}</b>
+    <span>Kit</span><b>${kg(u.kitKg)}${u.ms !== null ? `, ${ms(u.ms)}` : `, Earth doesn't sell it (≈${ms(u.msEst)} by mass)`}</b>
+    ${Object.keys(u.local).length ? `<span>Mars materials</span><b>${Object.entries(u.local).map(([k, v]) => kg(v) + " " + label(k).toLowerCase()).join(", ")}</b>` : ""}
+    <span>Build</span><b>${num(u.buildH)} crew hours</b><span>Ground</span><b>${num(u.m2)} m² with its ring</b>
+    ${u.seats ? `<span>Crew</span><b>${u.seats} at its seat, by day</b>` : ""}${u.bunks ? `<span>Bunks</span><b>${u.bunks}</b>` : ""}
+    ${u.gen ? `<span>Power</span><b>${num(u.gen.firm)} kW steady (worst sol ${num(u.gen.worst)} kWh, average ${num(u.gen.avg)} kWh, peak ${num(u.gen.peak)} kW${u.gen.battery ? `, needs ${num(u.gen.battery)} kWh of battery` : ""})</b>` : ""}
+    ${u.storage ? `<span>Stores</span><b>${num(u.storage)} kWh</b>` : ""}<span>Spares</span><b>${kg(u.wear)} a sol at full run</b></div>`;
+  u.convs.forEach((c, i) => {
+    h += `<h3>${esc(c.name)} <span style="font-weight:400">— ${c.role}${c.operated ? ", crewed (max " + num(c.maxDuty * 100) + "% of a sol)" : ""}${d ? `, running ${num(100 * (d[i] ?? 0) / c.maxDuty)}%` : ""}</span></h3><table class="flows">`
+      + fl(c.in, "in", "in") + fl(c.intake, "in", "in from Mars:") + fl(c.out, "out", "out") + fl(c.vent, "vent", "vented:") + `</table>`;
+  });
+  h += `<p class="soft">A sol's worth at full duty (24 h of a ${num(M.solHours)} h sol).</p>`;
+  const rows = D.ladders.flatMap(l => l.rows.filter(w => w.kind === sel).map(w => [l.res, w]));
+  if (rows.length) h += `<h3>Price per unit</h3>` + rows.map(([res, w]) => `<div class="soft" style="font-size:12.5px;margin:3px 0">${esc(label(res))}: <b style="color:var(--ink)">${num(w.price)} MS</b> per ${per(res)} (kit ${num(w.earth)}, power ${num(w.power)}, crew ${num(w.work)}, inputs ${num(w.materials)}, spares ${num(w.spares)})</div>`).join("");
+  h += `<p><button id="unsel">Back to the colony</button></p>`;
+  $("side").innerHTML = h;
+  $("unsel").onclick = () => { sel = null; draw(); };
+}
+
+function hookCards() {
+  $("view").querySelectorAll("[data-k]").forEach(e => e.onclick = () => { if (e.dataset.k) { sel = sel === e.dataset.k ? null : e.dataset.k; draw(); } });
+}
+
+function draw() {
+  const r = now();
+  $("crewNow").textContent = r.asLanded ? `${r.crew} crew, landed` : `${r.crew} crew`;
+  $("policy").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.p === pol));
+  $("tabs").querySelectorAll("button").forEach(b => {
+    b.classList.toggle("on", b.dataset.t === tab);
+    if (b.dataset.t === "issues") { const n = r.issues.filter(i => i.level === "bad").length; b.textContent = `Problems${n ? " (" + n + ")" : ""}`; b.classList.toggle("moved", movedList().length > 0); }
+  });
+  bars();
+  ({tree, bill, tiers, o2, issues})[tab]();
+  side();
+}
+
+// hover tips
+const tip = $("tip");
+document.addEventListener("mouseover", e => { const t = e.target.closest("[data-tip]"); if (!t) { tip.style.display = "none"; return; } tip.textContent = t.dataset.tip; tip.style.display = "block"; });
+document.addEventListener("mousemove", e => { tip.style.left = Math.min(e.clientX + 14, innerWidth - 370) + "px"; tip.style.top = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 6) + "px"; });
+
+// URL hash for a direct look: #crew=300&tab=o2&pick=cheap&sel=smelter
+const q = new URLSearchParams(location.hash.slice(1));
+if (q.has("crew")) crewIx = Math.max(0, sizes.indexOf(+q.get("crew")));
+if (q.has("tab")) tab = q.get("tab");
+if (q.has("pick")) pol = q.get("pick");
+if (q.has("sel")) sel = q.get("sel");
+header(); draw();
+</script>
+</body>
+</html>

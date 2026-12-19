@@ -26,6 +26,9 @@
       { "part": "converter", "name": "O2 generator", "law": "electrolysis", "o2_kg_d": 6.8, "efficiency": 0.7, "heat_share": 0.3 },
       { "part": "converter", "name": "Buffer valve", "law": "fixed",
         "in": { "n2_bottled_kg_h": 1.0 }, "out": { "n2_kg_h": 1.0 } },
+      { "part": "converter", "name": "O2 feed", "law": "fixed", "band": "life_support",
+        "in": { "o2_bottled_kg_h": 1.0 }, "out": { "o2_kg_h": 1.0 },
+        "note": "The reserve's regulator, as the buffer valve is the diluent's: bottled O2 from the colony's O2 tanks (the plants' own tanks and the reserve below, one net) goes into the cabin air while it is under its O2 target (spine store_targets o2 fill_to_kpa), at the normal reserve to cabin path and never past that target. No power, no crew. The electrolysis O2 generator makes what the tanks do not (Ivo 2026-12-19)" },
       { "part": "converter", "name": "Cabin systems", "law": "fixed", "min_load": 1,
         "in": { "power_kw": 0.72 }, "out": {} },
 
@@ -33,6 +36,7 @@
       { "part": "store", "resource": "water_dirty", "capacity_kg": 400 },
       { "part": "store", "resource": "food", "capacity_kg": 500 },
       { "part": "store", "resource": "n2_bottled", "capacity_kg": 120 },
+      { "part": "store", "resource": "o2_bottled", "capacity_kg": 40, "note": "The colony's O2 reserve tank: what the grow module, smelter and polymer plant bottle fills it (one net with their own tanks); the O2 feed draws it into the cabin. About 12 sols of four crew at 0.84 kg a crew-sol. Placeholder size" },
       { "part": "store", "resource": "waste", "capacity_kg": 500 },
 
       { "part": "wear", "of": "CO2 scrubber rack", "life_run_h": 1000, "spares_kg": 40, "repair_h": 4,

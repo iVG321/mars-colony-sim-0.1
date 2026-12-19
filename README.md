@@ -13,6 +13,22 @@ A Mars colony sim that scales to 1000+ colonists. A clean rebuild of the old gam
 - `reference/` the old game's data and model code, as a read-only quarry.
 - `docs/background/` why the rebuild: the rot audit and the parts inventory.
 
+## Economy view
+
+Double-click `economy-view.bat`: it reads `data/` as it is now and opens one offline page (`.economy/economy.html`) for balancing on a diagram
+instead of guessing from runs. Its numbers come from the sim's own rate functions (`src/Sim/Rates.cs`: converters, sun, wind, fission, walls,
+the crew body), so it cannot drift from the game. The tool is `tools/economy` (a dev tool that only reads; nothing in the game depends on it;
+its view settings are in `tools/economy/economy.json`).
+
+- Crew slider 4 to 1000: the steady-state colony at that size (how many of each building, how busy), solved from the flows: crew needs,
+  then the machines that meet them, then what those machines need. The start's buildings and pad kits are free.
+- **Get it**: Cheapest (Earth or Mars, whichever costs less all in, Earth's ships capped at the fleet's cargo a window), Mars first,
+  or As landed (only the start, the check against the headless runner).
+- **Whole tree**: every way to make each thing, tiers side by side, what this colony runs lit; green/red % = a tier up is cheaper/dearer per unit.
+- **Price per unit** in MS all in: the kit over a launch window, power, crew time (a colonist's keep per working hour), inputs, spares.
+- **O₂ sources**: each plant's kg a sol against the crew's 0.86 kg each. **Problems**: dead ends, piles, vented O₂, crew or Earth over capacity.
+- Change a number in `data/` and run it again: purple "was" marks and the Problems tab list what moved.
+
 ## Build
 
 ```

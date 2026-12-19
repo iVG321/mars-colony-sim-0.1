@@ -17,7 +17,7 @@ public static class Program
         string dataDir = Loader.FindDataDir(AppContext.BaseDirectory);
         string scenario = Path.Combine(dataDir, "scenarios", "start_4crew.json");
         double sols = 100; int crew = 0; int benchTicks = 0; int printEvery = 10; double horizon = 30; double reportHour = 3;
-        double? checkSavesAt = null; bool saveBench = false;
+        double? checkSavesAt = null; bool saveBench = false; double? flowsFrom = null;
         var places = new List<Order>(); bool traceSites = false, buildRun = false;
         var manifest = new List<(double Sol, ManifestOrder Order)>();
         for (int i = 0; i < args.Length; i++)
@@ -33,6 +33,7 @@ public static class Program
                 case "--hour": reportHour = double.Parse(args[++i], Inv); break;
                 case "--check-saves": checkSavesAt = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? double.Parse(args[++i], Inv) : 20; break;
                 case "--save-bench": saveBench = true; break;
+                case "--flows": flowsFrom = double.Parse(args[++i], Inv); break; // from that sol on: every building's flows, averaged a sol (the economy view's check)
                 case "--check-build": return BuildChecks.Run(dataDir, scenario);
                 case "--build-run": buildRun = true; break; // the --place sites tick by tick: when each stands, pad waits, plant seats (BuildRun.cs)
                 case "--trace-sites": traceSites = true; break; // every sim hour while a site stands: kit, work, crew, the why
@@ -54,7 +55,7 @@ public static class Program
         if (buildRun) return BuildRun.Run(dataDir, scenario, sols, places);
         if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols, places);
         if (saveBench) return SaveChecks.Bench(dataDir, scenario, crew);
-        return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites, manifest);
+        return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites, manifest, flowsFrom);
     }
 
     /// <summary>Tick budget: build the colony, warm up a sol, then time ticks.</summary>
@@ -91,7 +92,7 @@ public static class Program
     }
 
     static int Run(string dataDir, string scenario, int crew, double sols, int printEvery, double horizon, double reportHour, List<Order> places, bool traceSites,
-        List<(double Sol, ManifestOrder Order)> manifest)
+        List<(double Sol, ManifestOrder Order)> manifest, double? flowsFrom = null)
     {
         var host = ColonyHost.Load(dataDir, scenario, crew);
         foreach (var o in places)
@@ -107,6 +108,7 @@ public static class Program
         var sw = Stopwatch.StartNew();
         double forecastMs = 0;
         int nextLine = 0;
+        long flowTicks = 0; var flowSum = new Dictionary<string, double>(StringComparer.Ordinal);
         manifest.Sort((a, b) => a.Sol.CompareTo(b.Sol));
         for (long t = 0; t < total; t++)
         {
@@ -117,6 +119,17 @@ public static class Program
             }
             host.Step(); // the scenario's script is a standing order in the plan
             var snapHour = host.Snapshot().LocalHour;
+            if (flowsFrom is { } ff && host.TimeS / host.SolS >= ff)
+            {
+                // per part and resource, what it made (+) and used (-) this tick, summed for a per-sol average at the end
+                flowTicks++;
+                foreach (var b in host.Snapshot().Buildings)
+                    foreach (var f in b.Flows)
+                    {
+                        string key = $"{f.Resource}{(f.Vent ? " (vented)" : "")}\t{(f.PerS >= 0 ? "made" : "used")}\t{b.Kind}/{f.Part}";
+                        flowSum[key] = flowSum.GetValueOrDefault(key) + f.PerS;
+                    }
+            }
             if (traceSites && Math.Floor(snapHour) != Math.Floor(lastHour))
             {
                 var ts = host.Snapshot();
@@ -135,6 +148,15 @@ public static class Program
                 long f0 = Stopwatch.GetTimestamp();
                 Report(host, horizon, whyAll: false);
                 forecastMs += (Stopwatch.GetTimestamp() - f0) * 1000.0 / Stopwatch.Frequency;
+            }
+        }
+        if (flowTicks > 0)
+        {
+            Console.WriteLine($"flows, a sol's average over {flowTicks * host.TickS / host.SolS:0.0} sols (power in kW, the rest in kg a sol):");
+            foreach (var (k, v) in flowSum.OrderBy(x => x.Key, StringComparer.Ordinal))
+            {
+                double avg = v / flowTicks, shown = k.StartsWith("power", StringComparison.Ordinal) ? avg / 1000 : avg * host.SolS;
+                if (Math.Abs(shown) > 1e-6) Console.WriteLine(string.Format(Inv, "  {0,-80} {1,10:0.000}", k.Replace("\t", "  "), shown));
             }
         }
         double simMs = sw.Elapsed.TotalMilliseconds - forecastMs;
@@ -173,7 +195,7 @@ public static class Program
                 e.SeatFor >= 0 ? $"seats {e.SeatFor}: {(e.SeatOk ? "booked" : "held")} {e.SeatWhy}" : ""));
             foreach (var sh in e.Ships.Where(x => x.State != ShipState.Down || x.LandSol > s.Sol - 10))
                 Console.WriteLine(string.Format(Inv, "  ship: {0} (window {1}) {2}, {3} seats, {4}{5}", sh.Label, sh.Window,
-                    sh.State switch { ShipState.Flying => $"lands sol {sh.LandSol:0}", ShipState.Parked => $"parked in orbit since sol {sh.ParkedSol:0.0}, supplies {sh.SuppliesLeftSols:0.0} sols: {sh.Why}", _ => $"down at {sh.X:0},{sh.Y:0}" },
+                    sh.State switch { ShipState.Flying => $"arrives sol {sh.LandSol:0}", ShipState.Parked => $"parked in orbit since sol {sh.ParkedSol:0.0}, supplies {sh.SuppliesLeftSols:0.0} sols: {sh.Why}", _ => $"down at {sh.X:0},{sh.Y:0}" },
                     sh.Seats, string.Join(", ", sh.Cargo.Select(c => $"{c.Count} {c.Label}")),
                     (sh.CargoDown && sh.State != ShipState.Down ? " (cargo down)" : "") + (sh.CrowdedSol >= 0 ? string.Format(Inv, " (crew landed crowded sol {0:0.0})", sh.CrowdedSol) : "")
                     + (sh.LandWord.Length > 0 ? $" | earth: {sh.LandWord}" : "")));

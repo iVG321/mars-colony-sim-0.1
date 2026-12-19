@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The economy view (economy-view.bat): a read-only dev tool. It reads data/ and calls the sim's own rate functions (src/Sim/Rates.cs);
+       nothing references it. -->
+  <PropertyGroup>
+    <RootNamespace>MarsColony.Economy</RootNamespace>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Data/MarsColony.Data.csproj" />
+    <ProjectReference Include="../../src/Sim/MarsColony.Sim.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="economy.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="page.html" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

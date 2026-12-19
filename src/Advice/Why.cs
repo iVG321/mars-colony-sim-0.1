@@ -163,6 +163,9 @@ public static class Why
                     : v.HeaterLsW < v.HeaterLsAskW * 0.999 - 1 ? "not enough power for the life support band" : "not enough power for the homes band";
                 return string.Format(Inv, "{0}: heater {1:0.0} of {2:0.0} kW, power cut: {3}", t, got / 1000, asked / 1000, why);
             }
+            // a heater at full power is "too small" only while the room still loses more than it gains; a cold room that gains is warming up
+            double netW = got + v.MachinesW + v.CrewW - v.WallsW - v.RadiatorW;
+            if (netW > 1) return string.Format(Inv, "{0}: warming up, heater at its full {1:0.0} kW and gaining {2:0.0} kW", t, v.HeaterRatedW / 1000, netW / 1000);
             if (asked >= v.HeaterRatedW - 1) return string.Format(Inv, "{0}: heater at its full {1:0.0} kW, {2}: too small for the night", t, v.HeaterRatedW / 1000, cold);
             return $"{t}: warming up";
         }

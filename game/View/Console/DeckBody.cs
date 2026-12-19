@@ -400,7 +400,7 @@ public sealed partial class NeedsList : Control
     public bool Small { get; set; }
     const int Pool = 12;
     readonly List<Button> _rows = new();
-    readonly List<(Color Dot, string Title, string Detail, string? Id)> _shown = new();
+    readonly List<(Color Dot, string Title, string Detail, string? Id, int Lines)> _shown = new();
     readonly Label _more = new() { MouseFilter = MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Right };
     readonly Label _calm = new() { MouseFilter = MouseFilterEnum.Ignore, Text = "Nothing needs you right now. HALE-9 watches the rest." };
 
@@ -438,16 +438,21 @@ public sealed partial class NeedsList : Control
         _shown.Clear();
         float colW = (Size.X - 20) / 2;
         float rowW = shown <= perCol && needs.Count <= shown ? Size.X : colW;   // one column: rows use the whole width
+        // greedy packing: a row whose detail does not fit on its line takes a second line (never cut a fix text), then the next column
+        int col = 0, used = 0;
         for (int i = 0; i < _rows.Count; i++)
         {
             var b = _rows[i];
             b.Visible = i < shown;
             if (i >= shown) continue;
             var n = needs[i];
-            _shown.Add((MetalPaint.ToneInk(n.Tone, MetalPaint.InkDim), n.Title, n.Detail, n.BuildingId));
-            int col = i / perCol, row = i % perCol;
-            b.Position = new Vector2(col * (colW + 20), row * line);
-            b.Size = new Vector2(rowW, line);
+            int lines = perCol > 1 && !DetailFits(n, rowW) ? 2 : 1;
+            if (used + lines > perCol) { col++; used = 0; }
+            if (col > 1) { b.Visible = false; shown = i; continue; }
+            _shown.Add((MetalPaint.ToneInk(n.Tone, MetalPaint.InkDim), n.Title, n.Detail, n.BuildingId, lines));
+            b.Position = new Vector2(col * (colW + 20), used * line);
+            b.Size = new Vector2(rowW, line * lines);
+            used += lines;
             b.Disabled = n.BuildingId == null;
             b.MouseDefaultCursorShape = n.BuildingId != null ? CursorShape.PointingHand : CursorShape.Arrow;
             b.TooltipText = n.Detail.Length > 0 ? $"{n.Title}: {n.Detail}" : n.Title;
@@ -462,19 +467,42 @@ public sealed partial class NeedsList : Control
         _calm.Size = new Vector2(Size.X, line);
     }
 
+    float TextSize => Small ? 13 : 14;
+
+    bool DetailFits(Need n, float rowW)
+    {
+        if (n.Detail.Length == 0) return true;
+        float x = 16 + MetalPaint.Width(MetalPaint.Bold, n.Title, (int)TextSize);
+        return MetalPaint.Width(MetalPaint.Face, "  " + n.Detail, (int)TextSize - 1) <= rowW - x - 4;
+    }
+
     void DrawRow(Button b, int i)
     {
         if (i >= _shown.Count) return;
-        var (dot, title, detail, id) = _shown[i];
-        float h = b.Size.Y, size = Small ? 13 : 14;
+        var (dot, title, detail, id, lines) = _shown[i];
+        float line = b.Size.Y / lines, size = TextSize;
         if (b.IsHovered() && id != null) b.DrawRect(new Rect2(Vector2.Zero, b.Size), new Color(1, 1, 1, 0.05f));
-        b.DrawCircle(new Vector2(6, h / 2), 3.5f, dot);
-        float x = MetalPaint.Text(b, MetalPaint.Bold, new Vector2(16, h / 2 + size * 0.36f), title, (int)size, MetalPaint.Ink);
+        b.DrawCircle(new Vector2(6, line / 2), 3.5f, dot);
+        float x = MetalPaint.Text(b, MetalPaint.Bold, new Vector2(16, line / 2 + size * 0.36f), title, (int)size, MetalPaint.Ink);
         if (detail.Length == 0) return;
-        string d = "  " + detail;
+        int fs = (int)size - 1;
         float room = b.Size.X - x - 4;
-        while (d.Length > 4 && MetalPaint.Width(MetalPaint.Face, d, (int)size - 1) > room) d = d[..^2] + "…";
-        MetalPaint.Text(b, MetalPaint.Face, new Vector2(x, h / 2 + size * 0.36f), d, (int)size - 1, MetalPaint.InkDim);
+        string d = "  " + detail, rest = "";
+        if (lines > 1 && MetalPaint.Width(MetalPaint.Face, d, fs) > room)
+        {
+            // break at the last space that fits on the first line; the rest goes under the title
+            int cut = d.Length;
+            while (cut > 3 && (d[cut - 1] != ' ' || MetalPaint.Width(MetalPaint.Face, d[..cut], fs) > room)) cut--;
+            if (cut <= 3) cut = d.Length;
+            rest = d[cut..].TrimStart();
+            d = d[..cut];
+        }
+        while (d.Length > 4 && MetalPaint.Width(MetalPaint.Face, d, fs) > room) d = d[..^2] + "…";
+        MetalPaint.Text(b, MetalPaint.Face, new Vector2(x, line / 2 + size * 0.36f), d, fs, MetalPaint.InkDim);
+        if (rest.Length == 0) return;
+        float room2 = b.Size.X - 16 - 4;
+        while (rest.Length > 4 && MetalPaint.Width(MetalPaint.Face, rest, fs) > room2) rest = rest[..^2] + "…";
+        MetalPaint.Text(b, MetalPaint.Face, new Vector2(16, line * 1.5f + size * 0.36f), rest, fs, MetalPaint.InkDim);
     }
 }
 

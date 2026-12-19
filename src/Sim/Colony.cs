@@ -170,6 +170,15 @@ public sealed partial class Colony
     }
 
     /// <summary>Per-tick scratch sized by the model (made again on a relayout).</summary>
+    /// <summary>A net's drain target holds converter c back: always, or (spine drain_vents_only) only when c vents something out of the colony.</summary>
+    bool DrainHolds(int c, int net)
+    {
+        var m = M;
+        if (!m.NetDrainVentsOnly[net]) return true;
+        for (int k = 0; k < m.COutCount[c]; k++) if (m.COutVent[m.COutStart[c] + k] >= 0) return true;
+        return false;
+    }
+
     void Scratch(Model m)
     {
         _dBand = new int[m.DemandCount];
@@ -340,11 +349,8 @@ public sealed partial class Colony
         double sols = _time / m.SolS;
         double hour = LocalHour;
         var d0 = m.Data;
-        double ls = Solar.Ls(sols, d0.Law("start_ls"), d0.Law("sols_per_year"), d0.Law("eccentricity"), d0.Law("ls_perihelion"));
-        double au = Solar.DistanceAu(ls, d0.Law("semi_major_axis"), d0.Law("eccentricity"), d0.Law("ls_perihelion"));
-        double cosZ = Solar.CosZenith(d0.Law("latitude"), ls, d0.Law("obliquity"), hour);
-        _solarW = Solar.Horizontal(cosZ, au, d0.Law("solar_constant"), d0.Law("clear_tau"), d0.Law("diffuse_share"), d0.Law("flux_normalisation"));
-        double windMast = m.GLaw.Length > 0 ? Laws.Wind.MastSpeed(d0.Law("wind_mean_speed"), d0.Law("wind_night_gain"), d0.Law("wind_peak_hour"), hour) : 0;
+        _solarW = Rates.SunW(d0, sols, hour);
+        double windMast = m.GLaw.Length > 0 ? Rates.WindMast(d0, hour) : 0;
         _genW = 0;
         for (int g = 0; g < m.GBuilding.Length; g++)
         {
@@ -384,7 +390,7 @@ public sealed partial class Colony
             for (int k = 0; k < m.CInCount[c]; k++)
             {
                 int i = m.CInStart[c] + k, n = m.CInNet[i];
-                if (n >= 0 && !double.IsNaN(m.NetDrainKg[n])) _drainRate[n] += m.CInRate[i];
+                if (n >= 0 && !double.IsNaN(m.NetDrainKg[n]) && DrainHolds(c, n)) _drainRate[n] += m.CInRate[i];
             }
         }
         CountOperators();
@@ -411,7 +417,15 @@ public sealed partial class Colony
             for (int k = 0; k < m.CInCount[c] && want > 0; k++)
             {
                 int i = m.CInStart[c] + k, n = m.CInNet[i];
-                if (n < 0 || double.IsNaN(m.NetDrainKg[n])) continue;
+                if (n < 0) continue;
+                if (m.NetDrainVentsOnly[n] && !DrainHolds(c, n))
+                {
+                    // a reserve's regulator (the O2 feed) wants only what the tanks hold: an empty reserve is idle, not a life support shortfall
+                    double have = _netLevel[n] / (m.CInRate[i] * dt);
+                    if (have < want) { want = have; held = HeldTarget; heldNet = n; }
+                    continue;
+                }
+                if (double.IsNaN(m.NetDrainKg[n]) || !DrainHolds(c, n)) continue;
                 double w = Math.Max(0, _netLevel[n] - m.NetDrainKg[n]) / (_drainRate[n] * dt);
                 if (w < want) { want = w; held = HeldTarget; heldNet = n; }
             }
@@ -446,8 +460,7 @@ public sealed partial class Colony
         }
 
         // heat: the outside air now, each volume's heater and radiator asks (HeatWear.cs)
-        PoseHeat(Laws.Heat.OutsideK(ls, hour, d0.Law("outside_summer_low_k"), d0.Law("outside_summer_high_k"), d0.Law("outside_winter_low_k"),
-            d0.Law("outside_winter_high_k"), d0.Law("outside_ls_warmest"), d0.Law("outside_hour_min"), d0.Law("outside_hour_max")));
+        PoseHeat(Rates.OutsideK(d0, sols, hour));
 
         // works: who is at each this tick, counted from the colonists (Build.cs); maintenance jobs the same way (HeatWear.cs)
         if (m.WorkCount > 0) CountWork();

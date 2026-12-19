@@ -65,17 +65,19 @@ public static partial class Deck
             }));
 
         var (o2, co2, total, rooms) = Air(s);
-        string airAux = Clock(f?.AirSols, "out");
-        cells.Add(new StripCell("o2", "CABIN O₂", o2 is { } a ? Num(a, "0.0") : "–", "kPa", "", "", airAux, ClockTone(f?.AirSols), new[]
+        bool airO2 = f?.AirCell != "co2", airCo2 = f?.AirCell == "co2";   // the clock sits on the cell that tripped it
+        string airAux = airO2 ? Clock(f?.AirSols, "out") : "";
+        cells.Add(new StripCell("o2", Up(InCell(s, "o2"), 0, "CABIN O₂"), o2 is { } a ? Num(a, "0.0") : "–", "kPa", "", "", airAux, airO2 ? ClockTone(f?.AirSols) : Tone.Calm, new[]
         {
             new DeckRow("Lowest room O₂", o2 is { } lo ? string.Format(Inv, "{0:0.0} kPa", lo) : "no rooms"),
             new DeckRow("Cabin pressure", total is { } p ? string.Format(Inv, "{0:0.0} kPa", p) : "–"),
             new DeckRow("Pressurised rooms", rooms.ToString(Inv)),
-            new DeckRow("Air clock", f == null ? "running…" : f.AirSols is { } av ? $"{Sols(av)}: {f.AirWhat}" : $"clear for {f.HorizonSols:0} sols", ClockTone(f?.AirSols)),
+            new DeckRow("Air clock", f == null ? "running…" : airO2 && f.AirSols is { } av ? $"{Sols(av)}: {f.AirWhat}" : $"clear for {f.HorizonSols:0} sols", airO2 ? ClockTone(f?.AirSols) : Tone.Calm),
         }));
-        cells.Add(new StripCell("co2", "CABIN CO₂", co2 is { } c ? Num(c, "0.00") : "–", "kPa", "", "", "", Tone.Calm, new[]
+        cells.Add(new StripCell("co2", Up(InCell(s, "co2"), 0, "CABIN CO₂"), co2 is { } c ? Num(c, "0.00") : "–", "kPa", "", "", airCo2 ? Clock(f?.AirSols, "over the line") : "", airCo2 ? ClockTone(f?.AirSols) : Tone.Calm, new[]
         {
             new DeckRow("Highest room CO₂", co2 is { } hi ? string.Format(Inv, "{0:0.00} kPa", hi) : "no rooms"),
+            new DeckRow("CO₂ clock", f == null ? "running…" : airCo2 && f.AirSols is { } cv ? $"{Sols(cv)}: {f.AirWhat}" : $"clear for {f.HorizonSols:0} sols", airCo2 ? ClockTone(f?.AirSols) : Tone.Calm),
         }));
 
         // every room's own temperature: the coldest in the cell, all of them in its tip (never an average)
@@ -195,8 +197,10 @@ public static partial class Deck
         {
             bool harm = v.TempK < coldHarm || v.TempK > hotHarm;
             if (!harm && v.TempK >= coldAlarm && v.TempK <= hotAlarm) break;
-            if (tempRows++ >= 4) { tempMore++; continue; }
             var b = s.Buildings.FirstOrDefault(x => x.Id == v.BuildingId);
+            // a site still being raised (or taken down) with nobody living in it is not an alarm: it is not a room yet
+            if (b?.Work != null && !v.CrewHome) continue;
+            if (tempRows++ >= 4) { tempMore++; continue; }
             string line = b != null ? Why.Heat(b, v, s.Cuts.Where(c => c.BuildingId == b.Id).ToList()) ?? $"{v.Name} {Why.C(v.TempK)}" : $"{v.Name} {Why.C(v.TempK)}";
             int colon = line.IndexOf(": ", StringComparison.Ordinal);
             string what = v.TempK < coldHarm ? "under the cold harm line" : v.TempK > hotHarm ? "over the heat harm line" : v.TempK < coldAlarm ? "cold" : "hot";
@@ -260,7 +264,7 @@ public static partial class Deck
         // the forecast's clocks: after what is cut now
         if (f != null)
         {
-            if (f.AirSols is { } a) needs.Add(new Need($"Air runs out in {Sols(a)}", f.AirWhat ?? "", Tone.Warning, f.AirWhat?.StartsWith("CO2", StringComparison.Ordinal) == true ? "co2" : "o2", null));
+            if (f.AirSols is { } a) needs.Add(new Need($"Air runs out in {Sols(a)}", f.AirWhat ?? "", Tone.Warning, f.AirCell ?? "o2", null));
             if (f.WaterSols is { } w) needs.Add(new Need($"{NameOf(InCell(s, "water"), 0)} runs dry in {Sols(w)}", "the forecast's store hits zero", Tone.Warning, "water", null));
             if (f.FoodSols is { } fd) needs.Add(new Need($"{NameOf(InCell(s, "food"), 0)} runs out in {Sols(fd)}", "the forecast's store hits zero", Tone.Warning, "food", null));
             if (f.BatteryEmptySols is { } be) needs.Add(new Need($"Battery empty in {Sols(be)}", "everything above the life support floor gets cut first", Tone.Warning, "battery", null));
@@ -397,6 +401,8 @@ public static partial class Deck
                 bool vent = kv.Key.EndsWith("|vent", StringComparison.Ordinal);
                 string res = vent ? kv.Key[..^5] : kv.Key;
                 string tip = string.Join("\n", b.Flows.Where(x => x.Resource == res && x.Vent == vent && (head == "TAKES IN" ? x.PerS < 0 : x.PerS > 0)).Select(x => $"{x.Part}: {Cards.Rate(res, Math.Abs(x.PerS))}"));
+                // what a made thing goes into: its store (data/resources.json "store"), so "Bottled O2" reads as bound for the O2 tanks and the reserve, never the cabin
+                if (head != "TAKES IN" && !vent && res != "power" && b.Stores.Any(x => x.Resource == res) && b.Labels.TryGetValue(res, out var lab) && lab.Store.Length > 0) tip += $"\nGoes into the {lab.Store}, shared with every tank of it on the site";
                 return new DeckRow(vent ? $"{Cap(Why.Res(b.Labels, res))} (vented)" : Cap(Why.Res(b.Labels, res)), Cards.Rate(res, kv.Value), Tone.Calm, tip);
             }).ToList());
 
