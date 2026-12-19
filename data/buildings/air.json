@@ -93,6 +93,8 @@
       { "part": "converter", "name": "Compressor and cold box", "law": "air_separation", "band": "research",
         "power_kw": 1.0, "compressor_efficiency": 0.6, "separation_cop": 0.75, "delivery_kpa": 350,
         "note": "Spare power only (research band, the bottom: it waits behind every other load and keeps the battery's research floor). 0.107 kg/h of buffer gas from 3.1 kg/h of air; the spent air (CO2, the O2 and CO traces) goes back outside. compressor_efficiency, separation_cop and delivery_kpa are the old placeholders" },
+      { "part": "converter", "name": "Buffer valve", "law": "fixed", "band": "life_support", "in": { "n2_bottled_kg_h": 0.5 }, "out": { "n2_kg_h": 0.5 },
+        "note": "Its own valve into the cabin air, as the base's (old buffer_valve): only while the cabin is under its diluent target (spine store_targets n2), so the base's 1 kg/h valve is not the colony's only door for buffer gas. No power" },
       { "part": "store", "resource": "n2_bottled", "capacity_kg": 30, "note": "One buffer gas cylinder on the skid (old buffer_gas_cylinder 30 kg)" },
       { "part": "wear", "of": "Compressor and cold box", "life_run_h": 4000, "spares_kg": 40, "repair_h": 3, "note": "Compressor valves and the cold head. Placeholder" }
     ]
@@ -117,6 +119,8 @@
       { "part": "converter", "name": "Separation train", "law": "air_separation", "band": "research", "min_load": 0.2,
         "power_kw": 6.0, "compressor_efficiency": 0.75, "separation_cop": 1.5, "delivery_kpa": 350,
         "note": "1.06 kg/h of buffer gas, 26 kg a sol at full run, on spare power (research band)" },
+      { "part": "converter", "name": "Buffer valve", "law": "fixed", "band": "life_support", "in": { "n2_bottled_kg_h": 4.0 }, "out": { "n2_kg_h": 4.0 },
+        "note": "As the processor's valve, at the works' size (a 300-crew colony loses about 25 kg of diluent a sol to leaks and airlock cycles)" },
       { "part": "store", "resource": "n2_bottled", "capacity_kg": 300, "note": "Its gas spheres. Placeholder" },
       { "part": "wear", "of": "Separation train", "life_run_h": 5000, "spares_kg": 80, "repair_h": 6, "note": "Placeholder" }
     ]
@@ -173,7 +177,7 @@
       "build_cost": { "kit_kg": 400, "crates": 2, "crew_hours": 4, "crew": 2, "power_kw": 0.3 },
       "build_note": "Kit 400 kg: a row of composite cylinders on a skid with their regulator (placeholder). 4 crew-hours, placeholder",
       "menu": "air",
-      "blurb": "A row of O2 and buffer gas cylinders: 400 kg of bottled O2 and 300 kg of buffer gas, with a regulator that lets the O2 into the cabin as it is needed.",
+      "blurb": "A row of O2 and buffer gas cylinders: 400 kg of bottled O2 and 300 kg of buffer gas, with the regulators that let them into the cabin as it needs them.",
       "unlock": "start",
       "model": "gas_tanks",
       "model_note": "Clean placeholder after the old air pass's bottles (Models.Air.cs AirParts.Bottle): a row of cylinders on a skid",
@@ -181,6 +185,7 @@
     },
     "parts": [
       { "part": "converter", "name": "O2 feed", "law": "fixed", "in": { "o2_bottled_kg_h": 2.0 }, "out": { "o2_kg_h": 2.0 }, "note": "Its regulator into the cabin air, as the base's O2 feed" },
+      { "part": "converter", "name": "Buffer valve", "law": "fixed", "in": { "n2_bottled_kg_h": 2.0 }, "out": { "n2_kg_h": 2.0 }, "note": "Its valve for the buffer gas cylinders, as the base's" },
       { "part": "store", "resource": "o2_bottled", "capacity_kg": 400 },
       { "part": "store", "resource": "n2_bottled", "capacity_kg": 300 },
       { "part": "wear", "of": "O2 feed", "life_run_h": 8000, "spares_kg": 40, "repair_h": 1, "note": "Placeholder" }
