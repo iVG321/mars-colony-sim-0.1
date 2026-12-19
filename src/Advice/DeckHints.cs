@@ -75,7 +75,8 @@ public static partial class Deck
         // bunks for a crew ship ahead
         if (e != null && h.HomeKind.Length > 0 && placed.GetValueOrDefault(h.HomeKind) == 0
             && e.Ships.Where(x => x.State == ShipState.Flying && x.Seats > 0).OrderBy(x => x.LandSol).FirstOrDefault() is { } ship
-            && ship.LandSol - s.Sol <= h.BunksLeadSols && e.BunksFree < ship.Seats)
+            && ship.LandSol - s.Sol <= h.BunksLeadSols && e.BunksFree < ship.Seats
+            && f?.CrowdedShip != ship.Label)   // a crowded landing ahead for this ship: its row speaks for it (one row, one sol)
         {
             double inSols = ship.LandSol - s.Sol;
             Add(Place(string.Format(Inv, "{0} lands {1} crew sol {2:0}", ship.Label, ship.Seats, ship.LandSol),

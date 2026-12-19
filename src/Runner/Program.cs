@@ -20,6 +20,7 @@ public static class Program
         double? checkSavesAt = null; bool saveBench = false; double? flowsFrom = null;
         var places = new List<Order>(); bool traceSites = false, buildRun = false, followHints = false;
         var manifest = new List<(double Sol, Order Order)>();
+        var needsAt = new List<double>();
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -37,6 +38,7 @@ public static class Program
                 case "--check-build": return BuildChecks.Run(dataDir, scenario);
                 case "--build-run": buildRun = true; break; // the --place sites tick by tick: when each stands, pad waits, plant seats (BuildRun.cs)
                 case "--trace-sites": traceSites = true; break; // every sim hour while a site stands: kit, work, crew, the why
+                case "--needs-at": needsAt.AddRange(args[++i].Split(',').Select(x => double.Parse(x, Inv))); break; // sol[,sol...]: HALE-9's line and what needs you, on the game's 150-sol forecast
                 case "--follow-hints": followHints = true; break; // a player who presses HALE-9's hint buttons: every 6 sim hours, the most pressing hint's button
                 case "--place-auto": // kind[,kind...]: sites placed at the start where Spots.Find puts them (a free dock, else rings round the base)
                     foreach (var k in args[++i].Split(',')) places.Add(new PlaceOrder(k, double.NaN, double.NaN, 0));
@@ -65,7 +67,7 @@ public static class Program
         if (buildRun) return BuildRun.Run(dataDir, scenario, sols, places);
         if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols, places);
         if (saveBench) return SaveChecks.Bench(dataDir, scenario, crew);
-        return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites, manifest, flowsFrom, followHints);
+        return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites, manifest, flowsFrom, followHints, needsAt);
     }
 
     /// <summary>The hint-following player: the most pressing hint with a button, pressed the way the view would (a "place:" hint's
@@ -89,6 +91,19 @@ public static class Program
             Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Title} ({h.Tone}) -> {h.Verb}");
             return;
         }
+    }
+
+    /// <summary>What the player reads at this moment: HALE-9's line and every row of what needs you, with its tone and button, on the
+    /// game's own 150-sol forecast.</summary>
+    static void PrintNeeds(ColonyHost host)
+    {
+        var s = host.Snapshot();
+        var f = host.Forecast(150);
+        var needs = Deck.Needs(s, f, host.Data);
+        var (line, tone, _) = Deck.Hale(needs, f, s, host.Data);
+        Console.WriteLine($"  needs sol {s.Sol:0.00}: HALE-9 ({tone}) {line}");
+        foreach (var n in needs)
+            Console.WriteLine($"    [{n.Tone}] {n.Title} | {n.Detail}{(n.Verb != null ? $"  -> {n.Verb}" : "")}");
     }
 
     /// <summary>Tick budget: build the colony, warm up a sol, then time ticks.</summary>
@@ -125,9 +140,10 @@ public static class Program
     }
 
     static int Run(string dataDir, string scenario, int crew, double sols, int printEvery, double horizon, double reportHour, List<Order> places, bool traceSites,
-        List<(double Sol, Order Order)> manifest, double? flowsFrom = null, bool followHints = false)
+        List<(double Sol, Order Order)> manifest, double? flowsFrom = null, bool followHints = false, List<double>? needsAt = null)
     {
         var failed = new HashSet<string>(StringComparer.Ordinal);
+        needsAt = needsAt?.OrderBy(x => x).ToList() ?? new List<double>();
         int lastBotSlot = -1;
         var stormCheck = new StormCheck();   // HALE-9's storm check: the worst inside every storm (StormCheck.cs)
         var host = ColonyHost.Load(dataDir, scenario, crew);
@@ -167,6 +183,13 @@ public static class Program
             if (Math.Floor(snapHour) != Math.Floor(lastHour) || t == total - 1)
                 stormCheck.Sample(tickSnap, t == total - 1);   // the tick's own snapshot: a second one an hour cost 0.25 ms/tick at 1000 crew
             int botSlot = (int)Math.Floor(host.TimeS / host.SolS * 4);
+            while (needsAt.Count > 0 && host.TimeS / host.SolS >= needsAt[0])
+            {
+                needsAt.RemoveAt(0);
+                long nT0 = Stopwatch.GetTimestamp();
+                PrintNeeds(host);
+                forecastMs += Stopwatch.GetElapsedTime(nT0).TotalMilliseconds;
+            }
             if (followHints && botSlot != lastBotSlot)
             {
                 lastBotSlot = botSlot;

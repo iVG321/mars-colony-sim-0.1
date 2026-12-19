@@ -78,3 +78,21 @@ noon, and 10x between, with pauses to read. Times below are the top strip's cloc
 - The capsule's descent is above the camera for most of its 30 minutes.
 - Twelve "dusty" labels over the panels during the storm.
 - The Earth tab's "arrives sol 52" and other fleet sols still count sim sols (older rows than this branch).
+
+## After the main merge (airlocks, ground, stock clocks)
+
+Ivo, 2026-12-19: after placing the tiles and crew quarters, what needs you still showed button-less rows ("Buffer gas runs out",
+"8 deaths by sol 150", "Air runs out", "Water recycler breaks") and an amber O2 pill; beat 5 is hints with buttons only.
+
+- A forecast clock with no button further off than `alarm_warning_within_sols` (20) is no row at all: air, water, food, battery,
+  heat, part breaks, main's ground and stock clocks (buffer gas). Its strip cell still shows it, calm. Inside 20 sols it comes back as
+  a warning. The amber O2 pill was main's buffer gas row at Warning on the o2 cell.
+- Deaths that far off are no row either; the crew cell reads "safe 149 sols" and its tip still counts them. The "8 deaths by sol
+  150" after quarters was the forecast's edge: the water recycler breaking with no spares at sol 139, CO2 after it.
+- The first ship shows one sol in one row: "First ship arrives sol 52, no bunks: 8 deaths by sol 117 [Place crew quarters]" while
+  it flies, "First ship parked in orbit, 22 sols of supplies: ..." once parked. The bunks hint and the parked row fold into it; it
+  is never quieter than either (Warning inside 10 sols of arrival, Critical under 10 sols of supplies).
+- Runner `--needs-at sol[,sol...]` prints HALE-9's line and every row of what needs you on the game's 150-sol forecast.
+
+Checks: `--check-build` DONE, `--check-saves 20 --sols 100` DONE, sol-100 runs on start_4crew and start_tight: 0 deaths, ledgers
+balanced. Shot 23-needs-after-quarters: one row (Place regolith digger), O2 calm.

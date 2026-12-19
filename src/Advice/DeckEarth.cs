@@ -202,17 +202,26 @@ public static partial class Deck
             string then = f.CrowdedThenSols is { } ct ? string.Format(Inv, "{0} sol {1:0}", f.CrowdedThenWhat, SolDay(s, f.StartSol + ct)) : "";
             // the ship's arrival sol is the one the Earth tab shows (the same ship record); the crowded landing is later, when its orbit supplies end
             var ship = e.Ships.FirstOrDefault(x => x.Label == f.CrowdedShip && x.State != ShipState.Down);
-            string arrives = ship != null && ship.State == ShipState.Flying ? string.Format(Inv, "arrives sol {0:0}, waits in orbit; ", ship.LandSol) : "";
+            // one sol only: while the ship flies, the sol it arrives (the bunks must stand by then, the Earth tab's same sol); once it waits
+            // parked in orbit, the sol its supplies end and it lands crowded
+            bool flying = ship != null && ship.State == ShipState.Flying, parked = ship != null && ship.State == ShipState.Parked;
+            string when = flying ? string.Format(Inv, "arrives sol {0:0}, no bunks", ship!.LandSol)
+                : parked ? string.Format(Inv, "parked in orbit, {0:0} sols of supplies", ship!.SuppliesLeftSols) : string.Format(Inv, "lands crowded sol {0}", SolDay(s, f.StartSol + cs));
             // the title says when and what it costs (short: it shares a line with its button); the detail says how
             string worst = CrowdedExplains(f) ? $"{Plural(f.DeathsAhead, "death")} {DeathWhen(s, f)}" : then;
-            string detail = arrives + (CrowdedExplains(f) && then.Length > 0 ? then + "; " : "");
+            string detail = (flying ? "it waits in orbit on its own supplies, then lands crowded; " : "") + (CrowdedExplains(f) && then.Length > 0 ? then + "; " : "");
             // as loud as the harm it leads to is near (the first death, else the harm clock after the landing, else the landing)
+            // and never quieter than the bunks hint it stands in for (arrival inside a quarter of hints.json bunks_lead_sols) or the parked
+            // ship's own row (its supplies under 10 sols: critical)
             double lead = f.DeathSols ?? f.CrowdedThenSols ?? cs;
-            yield return HomeButton(new Need(string.Format(Inv, "{0} lands crowded sol {1:0}{2}", f.CrowdedShip, SolDay(s, f.StartSol + cs), worst.Length > 0 ? ": " + worst : ""),
-                $"{detail}its supplies run out with no room: {f.CrowdedNote}. Build crew quarters (bunks, a CO2 scrubber rack, an O2 generator) before then",
-                LeadTone(lead, data), "crew", e.Ships.FirstOrDefault(x => x.State == ShipState.Parked && x.Label == f.CrowdedShip) is { } p ? $"ship:{p.Index}" : null), s, data);
+            var tone = LeadTone(lead, data);
+            if (flying && ship!.LandSol - s.Sol <= data.Hints.BunksLeadSols / 4 && tone < Tone.Warning) tone = Tone.Warning;
+            if (parked && (ship!.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning) is var pt && pt > tone) tone = pt;
+            yield return HomeButton(new Need($"{f.CrowdedShip} {when}{(worst.Length > 0 ? ": " + worst : "")}",
+                $"{detail}{f.CrowdedNote}. Build crew quarters (bunks, a CO2 scrubber rack, an O2 generator) before then",
+                tone, "crew", e.Ships.FirstOrDefault(x => x.State == ShipState.Parked && x.Label == f.CrowdedShip) is { } p ? $"ship:{p.Index}" : null), s, data);
         }
-        foreach (var sh in e.Ships.Where(x => x.State == ShipState.Parked))
+        foreach (var sh in e.Ships.Where(x => x.State == ShipState.Parked && x.Label != f?.CrowdedShip))   // the crowded row speaks for its own ship
             yield return HomeButton(new Need(string.Format(Inv, "{0} parked in orbit, {1:0} sols of supplies", sh.Label, sh.SuppliesLeftSols),
                 $"{sh.Why}; {sh.Seats} crew wait, no launch next window", sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning, "crew", $"ship:{sh.Index}"), s, data);
         if (e.ManifestSeats > 0 && f?.SeatsFor == e.ManifestSeats && !f.SeatsOk)

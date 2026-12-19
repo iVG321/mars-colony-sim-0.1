@@ -55,6 +55,9 @@ public static partial class Deck
         return day == CalendarSol(s.Sol, s.LocalHour) ? "today" : $"by sol {day}";
     }
 
+    /// <summary>A forecast harm close enough to be a row in what needs you (inside hints.json alarm_warning_within_sols).</summary>
+    static bool Near(double sols, GameData data) => sols <= data.Hints.AlarmWarningWithinSols;
+
     /// <summary>A crowded crew ship lands before the first death: its row carries the deaths and the fix.</summary>
     static bool CrowdedExplains(ForecastSnapshot f) => f.CrowdedSols is { } cs && f.DeathSols is { } ds && cs <= ds;
 
@@ -163,9 +166,13 @@ public static partial class Deck
         cells.Add(StoreCell(s, "food", Up(food, 0, "FOOD"), food.Count > 0 ? st.GetValueOrDefault(food[0].Id) : null, null, "", Clock(f?.FoodSols, "gone"), ClockTone(f?.FoodSols), f, f?.FoodSols));
 
         var crew = s.Crew;
-        string crewAux = f == null ? "" : f.DeathsAhead > 0 ? $"{f.DeathsAhead} {(f.DeathsAhead == 1 ? "death" : "deaths")} {DeathWhen(s, f)}" : "safe";
+        // deaths far off read as how long everyone is safe for (the tip still counts them); near, the count and when
+        double? deathAt = f is { DeathsAhead: > 0 } ? f.DeathSols ?? f.HorizonSols : null;
+        bool deathNear = deathAt is { } dn && Near(dn, data);
+        string crewAux = f == null ? "" : deathNear ? $"{f.DeathsAhead} {(f.DeathsAhead == 1 ? "death" : "deaths")} {DeathWhen(s, f)}"
+            : deathAt is { } df ? string.Format(Inv, "safe {0:0} sols", Math.Floor(df)) : "safe";
         cells.Add(new StripCell("crew", "CREW", crew.Alive.ToString(Inv), crew.Dead > 0 ? "alive" : "", crew.Dead > 0 ? crew.Dead.ToString(Inv) : "", crew.Dead > 0 ? "dead" : "",
-            crewAux, f == null ? Tone.Calm : f.DeathsAhead > 0 ? LeadTone(f.DeathSols ?? f.HorizonSols, data) : Tone.Good, new[]
+            crewAux, f == null ? Tone.Calm : deathNear ? LeadTone(deathAt, data) : Tone.Good, new[]
             {
                 new DeckRow("Alive", crew.Alive.ToString(Inv)),
                 new DeckRow("Dead", crew.Dead.ToString(Inv), crew.Dead > 0 ? Tone.Critical : Tone.Calm),
@@ -212,7 +219,9 @@ public static partial class Deck
         double hypoxia = data.Crew.Need("hypoxia_kpa"), co2Danger = data.Crew.Need("co2_danger_kpa");
         if (s.Crew.Dead > 0) needs.Add(new Need($"{Plural(s.Crew.Dead, "colonist")} dead", "the why card of each one says where and how", Tone.Critical, "crew", null));
         // deaths ahead, as loud as they are near; a crowded crew ship that leads to them says so on its own row (with the button that fixes it)
-        if (f is { DeathsAhead: > 0 } && !CrowdedExplains(f))
+        // deaths far off (past hints.json alarm_warning_within_sols) are no row: what needs you is what to do now, and a far death with
+        // no button is the forecast's edge (the crew cell's tip still counts them); a crowded ship's row carries its own, with the fix
+        if (f is { DeathsAhead: > 0 } && !CrowdedExplains(f) && Near(f.DeathSols ?? f.HorizonSols, data))
             needs.Add(new Need($"{Plural(f.DeathsAhead, "death")} {DeathWhen(s, f)}", "the forecast loses them if nothing changes; the crew card's why says where",
                 LeadTone(f.DeathSols ?? f.HorizonSols, data), "crew", null));
         var (o2, co2, _, _) = Air(s);
@@ -294,31 +303,31 @@ public static partial class Deck
         if (f != null)
         {
             // a clock far ahead is a plan (notice), near it a warning; the one a crowded crew ship leads to sits on that ship's row
+            // a clock with no button further off than the warning lead is no row at all (its strip cell and tip still show it): beat 5,
+            // what needs you is hints with buttons and harms close enough to act on
             Tone Clock(double sols) => (Tone)Math.Min((int)Tone.Warning, (int)LeadTone(sols, data));
             bool OnShipRow(double sols) => f.CrowdedThenSols is { } ct && Math.Abs(ct - sols) < 1e-9;
-            if (f.AirSols is { } a && !OnShipRow(a)) needs.Add(new Need($"Air runs out in {Sols(a)}", f.AirWhat ?? "", Clock(a), f.AirCell ?? "o2", null));
-            if (f.WaterSols is { } w && !OnShipRow(w)) needs.Add(new Need($"{NameOf(InCell(s, "water"), 0)} runs dry in {Sols(w)}", "the forecast's store hits zero", Clock(w), "water", null));
-            if (f.FoodSols is { } fd && !OnShipRow(fd)) needs.Add(new Need($"{NameOf(InCell(s, "food"), 0)} runs out in {Sols(fd)}", "the forecast's store hits zero", Clock(fd), "food", null));
-            if (f.BatteryEmptySols is { } be) needs.Add(new Need($"Battery empty in {Sols(be)}", "everything above the life support floor gets cut first", Clock(be), "battery", null));
+            bool Show(double sols) => Near(sols, data) && !OnShipRow(sols);
+            if (f.AirSols is { } a && Show(a)) needs.Add(new Need($"Air runs out in {Sols(a)}", f.AirWhat ?? "", Clock(a), f.AirCell ?? "o2", null));
+            if (f.WaterSols is { } w && Show(w)) needs.Add(new Need($"{NameOf(InCell(s, "water"), 0)} runs dry in {Sols(w)}", "the forecast's store hits zero", Clock(w), "water", null));
+            if (f.FoodSols is { } fd && Show(fd)) needs.Add(new Need($"{NameOf(InCell(s, "food"), 0)} runs out in {Sols(fd)}", "the forecast's store hits zero", Clock(fd), "food", null));
+            if (f.BatteryEmptySols is { } be && Near(be, data)) needs.Add(new Need($"Battery empty in {Sols(be)}", "everything above the life support floor gets cut first", Clock(be), "battery", null));
             needs.AddRange(FloorNeeds(s, f));
             // a dug patch running out: loud inside the forecast, a quiet heads-up within twice its length (carried on at this rate)
             if (f.GroundOutSols is { } go && go <= 1e-9)
                 needs.Add(new Need($"{f.GroundName} dug out", "its drills stand idle: water now rests on the recyclers and Earth", Tone.Notice, "water", null));
-            else if (f.GroundOutSols is { } go2 && go2 <= 2 * f.HorizonSols)
-                needs.Add(new Need($"{f.GroundName} dug out in {(f.GroundOutInHorizon ? "" : "about ")}{Sols(go2)}",
-                    string.Format(Inv, "sol {0:0}{1}: its drills stop", f.StartSol + go2, f.GroundOutInHorizon ? "" : " at this rate"),
-                    f.GroundOutInHorizon ? Clock(go2) : Tone.Notice, "water", null));
+            else if (f.GroundOutSols is { } go2 && Near(go2, data))
+                needs.Add(new Need($"{f.GroundName} dug out in {Sols(go2)}", string.Format(Inv, "sol {0}: its drills stop", SolDay(s, f.StartSol + go2)), Clock(go2), "water", null));
             // a clocked stock (resources.json runs_out): loud inside the forecast, a quiet heads-up within twice its length
             foreach (var so in f.StockOuts)
             {
                 string what = char.ToUpperInvariant(so.What[0]) + so.What[1..];
                 if (so.Sols <= 1e-9) needs.Add(new Need($"{what}: none left", so.Then, Tone.Warning, so.Cell, null));
-                else needs.Add(new Need($"{what} in {(so.InHorizon ? "" : "about ")}{Sols(so.Sols)}",
-                    string.Format(Inv, "sol {0:0}{1}{2}", f.StartSol + so.Sols, so.InHorizon ? "" : " at this rate", so.Then.Length > 0 ? ": " + so.Then : ""),
-                    so.InHorizon ? Clock(so.Sols) : Tone.Notice, so.Cell, null));
+                else if (Show(so.Sols)) needs.Add(new Need($"{what} in {Sols(so.Sols)}",
+                    string.Format(Inv, "sol {0}{1}", SolDay(s, f.StartSol + so.Sols), so.Then.Length > 0 ? ": " + so.Then : ""), Clock(so.Sols), so.Cell, null));
             }
-            if (f.TempSols is { } ts && !OnShipRow(ts)) needs.Add(new Need($"{(f.TempWhat?.Contains("cold") == true ? "Cold" : "Heat")} harm in {Sols(ts)}", f.TempWhat ?? "", Clock(ts), "temp", null));
-            if (f.BreakSols is { } bk)
+            if (f.TempSols is { } ts && Show(ts)) needs.Add(new Need($"{(f.TempWhat?.Contains("cold") == true ? "Cold" : "Heat")} harm in {Sols(ts)}", f.TempWhat ?? "", Clock(ts), "temp", null));
+            if (f.BreakSols is { } bk && Near(bk, data))
             {
                 // "CO2 scrubber rack breaks in 26.0 sols: no spares -> CO2 over the danger line sol 41"
                 needs.Add(new Need($"{f.BreakPart} breaks in {Sols(bk)}", (f.BreakNoSpares ? "no spares" : "its repair does not come in time") + BreakThen(f),
