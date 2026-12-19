@@ -100,7 +100,9 @@ public sealed partial class Colony
         if (i < 0 || i >= _alive.Length || !_alive[i]) return;
         _cOrder[i] = b; _cOrderKind[i] = kind;
         if (kind == OrderGo) { _cGoX[i] = gx; _cGoY[i] = gy; }
-        _cNext[i] = Math.Min(_cNext[i], _time);
+        // they take it at this tick's end, not its start: the view already shows them up to a tick ahead on their leg, and a walk cut at
+        // the start pulled them back up to a tick's walk (3.6 m at 0.06 m/s) on every click: the stutter on a right-click order
+        _cNext[i] = Math.Min(_cNext[i], _time + m.Dt);
     }
 
     /// <summary>The plan's priorities as a flat array, when the plan changed or the crew grew.</summary>

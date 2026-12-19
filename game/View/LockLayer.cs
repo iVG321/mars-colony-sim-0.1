@@ -256,8 +256,9 @@ public sealed partial class LockLayer : Node3D
         if (i < _rank.Length && _ends[e + 4] == c.X0 && _ends[e + 5] == c.Y0 && _ends[e + 6] == c.X1 && _ends[e + 7] == c.Y1)
         { x0 = _ends[e]; y0 = _ends[e + 1]; x1 = _ends[e + 2]; y1 = _ends[e + 3]; }   // worked out with the snapshot
         else { (x0, y0) = Off(c.X0, c.Y0, c.Outside); (x1, y1) = Off(c.X1, c.Y1, c.Outside); }   // a newer snapshot than the layer's
-        double span = c.T1 - c.T0, f = span > 0 ? Math.Clamp((t - c.T0) / span, 0, 1) : 1;
-        return (x0 + (x1 - x0) * f, y0 + (y1 - y0) * f);
+        if (x0 == c.X0 && y0 == c.Y0 && x1 == c.X1 && y1 == c.Y1) return c.At(t);   // nowhere near a lock: their own route
+        var (wx, wy, _, _) = CrewMemberSnap.Walked(x0, y0, x1, y1, c.Via, c.Fraction(t));   // the same corners, the ends moved
+        return (wx, wy);
     }
 
     /// <summary>A spot on or in a lock's shell, moved: indoors into the docked room behind the hatch, outdoors onto the pad.</summary>

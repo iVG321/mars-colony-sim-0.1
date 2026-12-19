@@ -173,11 +173,87 @@ public sealed record CrewMemberSnap(
     public bool HasOrder => ByYou || OrderWaiting || OrderForId != null || SeatId != null;
     /// <summary>The plant whose seat the player gave them (they work it every day, breaking for meals and bed); null if none.</summary>
     public string? SeatId { get; init; }
+    /// <summary>The corners of their leg between (X0, Y0) and (X1, Y1), as x, y pairs (round buildings outside, through doors inside); null
+    /// for a straight leg. The leg's time is its whole length at walking speed.</summary>
+    public double[]? Via { get; init; }
+
     public (double X, double Y) At(double timeS)
     {
+        var (x, y, _, _) = Walked(X0, Y0, X1, Y1, Via, Fraction(timeS));
+        return (x, y);
+    }
+
+    /// <summary>Which way they face at timeS: the stretch of the leg they are on (zero when standing).</summary>
+    public (double Dx, double Dy) Heading(double timeS)
+    {
+        var (_, _, dx, dy) = Walked(X0, Y0, X1, Y1, Via, Fraction(timeS));
+        return (dx, dy);
+    }
+
+    /// <summary>The first corner of Via they have not reached yet at timeS (Via.Length / 2 once past the last).</summary>
+    public int NextCorner(double timeS)
+    {
+        if (Via is not { Length: > 0 } via) return 0;
+        double left = Fraction(timeS) * Length(X0, Y0, X1, Y1, via), px = X0, py = Y0;
+        for (int k = 0; k < via.Length / 2; k++)
+        {
+            double len = Math.Sqrt((via[2 * k] - px) * (via[2 * k] - px) + (via[2 * k + 1] - py) * (via[2 * k + 1] - py));
+            if (left < len) return k;
+            left -= len;
+            (px, py) = (via[2 * k], via[2 * k + 1]);
+        }
+        return via.Length / 2;
+    }
+
+    /// <summary>How far along the leg at timeS, 0 to 1.</summary>
+    public double Fraction(double timeS)
+    {
         double span = T1 - T0;
-        double f = span > 0 ? Math.Clamp((timeS - T0) / span, 0, 1) : 1;
-        return (X0 + (X1 - X0) * f, Y0 + (Y1 - Y0) * f);
+        return span > 0 ? Math.Clamp((timeS - T0) / span, 0, 1) : 1;
+    }
+
+    /// <summary>A point a fraction f of the way along a leg from (x0, y0) through the corners in via to (x1, y1), by length, and the
+    /// direction of the stretch it is on. The one formula the sim and the view share for where a walker is.</summary>
+    public static (double X, double Y, double Dx, double Dy) Walked(double x0, double y0, double x1, double y1, ReadOnlySpan<double> via, double f)
+    {
+        int n = via.Length / 2;
+        if (n == 0) return (x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, x1 - x0, y1 - y0);
+        double total = 0, px = x0, py = y0;
+        for (int k = 0; k <= n; k++)
+        {
+            double qx = k < n ? via[2 * k] : x1, qy = k < n ? via[2 * k + 1] : y1;
+            total += Math.Sqrt((qx - px) * (qx - px) + (qy - py) * (qy - py));
+            (px, py) = (qx, qy);
+        }
+        double left = f * total;
+        px = x0; py = y0;
+        for (int k = 0; k <= n; k++)
+        {
+            double qx = k < n ? via[2 * k] : x1, qy = k < n ? via[2 * k + 1] : y1;
+            double len = Math.Sqrt((qx - px) * (qx - px) + (qy - py) * (qy - py));
+            if (left <= len || k == n)
+            {
+                double g = len > 0 ? Math.Clamp(left / len, 0, 1) : 1;
+                return (px + (qx - px) * g, py + (qy - py) * g, qx - px, qy - py);
+            }
+            left -= len;
+            (px, py) = (qx, qy);
+        }
+        return (x1, y1, 0, 0);
+    }
+
+    /// <summary>A leg's length through its corners (m).</summary>
+    public static double Length(double x0, double y0, double x1, double y1, ReadOnlySpan<double> via)
+    {
+        int n = via.Length / 2;
+        double total = 0, px = x0, py = y0;
+        for (int k = 0; k <= n; k++)
+        {
+            double qx = k < n ? via[2 * k] : x1, qy = k < n ? via[2 * k + 1] : y1;
+            total += Math.Sqrt((qx - px) * (qx - px) + (qy - py) * (qy - py));
+            (px, py) = (qx, qy);
+        }
+        return total;
     }
 }
 

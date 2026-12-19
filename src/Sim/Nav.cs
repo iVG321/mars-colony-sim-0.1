@@ -1,0 +1,367 @@
+using MarsColony.Data;
+
+namespace MarsColony.Sim;
+
+/// <summary>
+/// Walking routes (ARCHITECTURE.md section 6: shared path maps to common places). Derived from the model, like the model never saved:
+/// a new layout makes a new map.
+///
+/// Outside: one walking grid per site (a box round the site's buildings plus a margin, every building's footprint blocked with a body's
+/// clearance), and one shared distance field per place the crew walk to (a building's standing spot), made the first time anyone walks
+/// there. A colonist follows the field downhill from where they stand and keeps only the corners (line of sight), so a walk of any length
+/// costs a few hundred cell reads, whatever the crew count. A leg with a clear line costs one line check and no field at all.
+/// Inside: the rooms of a site are a graph, joined where two footprints meet (a dock), and a walk between rooms goes through each door.
+///
+/// Quarried from the old game's Pathfinder (8-way steps, no corner cutting, footprints grown by a body's clearance, nearest free cell,
+/// corners kept by line of sight), not its shape: no per-colonist A*, no statics, no wear or slopes (0.1 has no terrain yet).
+/// The fields are filled lazily under one lock: a field is a pure function of the layout, so who asks first never changes an answer.
+/// </summary>
+internal sealed class NavMap
+{
+    const ushort Far = ushort.MaxValue;
+    const int Straight = 10, Diagonal = 14;
+    static readonly int[] StepX = { 1, -1, 0, 0, 1, -1, 1, -1 };
+    static readonly int[] StepY = { 0, 0, 1, -1, 1, 1, -1, -1 };
+
+    readonly Model _m;
+    readonly double _cell, _body, _pass, _margin, _dockGap;
+    readonly object _gate = new();
+
+    // per site, the grid: origin (world m), size in cells, blocked cells; made on first use
+    readonly Grid?[] _grid;
+    // the grids of the map this one replaced: a site whose footprints did not change keeps its grid and every field on it
+    readonly Grid?[] _inherit;
+    // scratch, used under the lock
+    ushort[] _tmp = Array.Empty<ushort>();
+    readonly List<int> _path = new();
+    const int Buckets = Diagonal + 1;
+    readonly int[][] _bucket = Enumerable.Range(0, Buckets).Select(_ => new int[256]).ToArray();
+    readonly int[] _bucketN = new int[Buckets];
+
+    void Push(int bk, int c)
+    {
+        if (_bucketN[bk] == _bucket[bk].Length) Array.Resize(ref _bucket[bk], _bucket[bk].Length * 2);
+        _bucket[bk][_bucketN[bk]++] = c;
+    }
+
+    // rooms: per site, the indoor buildings and the doors between them (made in the constructor: a few per site)
+    readonly int[] _roomStart, _roomList;
+    readonly List<(int A, int B, double X, double Y)>[] _doors;
+
+    sealed class Grid
+    {
+        public double X0, Y0;
+        public int W, H;
+        public bool[] Blocked = Array.Empty<bool>();
+        // the footprints in the box grown by the pass clearance, for line checks against the real shapes: x0, x1, y0, y1 each
+        public double[] Box = Array.Empty<double>();
+        // the distance fields made on this grid, by their seed cell (locked on itself: a grid can outlive its map, see the constructor)
+        public readonly Dictionary<int, ushort[]> Fields = new();
+    }
+
+    public int FieldsMade { get; private set; }
+
+    internal NavMap(Model m, NavMap? old)
+    {
+        _m = m;
+        var crew = m.Data.Crew;
+        _cell = crew.Need("nav_cell_m"); _body = crew.Need("nav_body_m"); _pass = crew.Need("nav_pass_m"); _margin = crew.Need("nav_margin_m"); _dockGap = crew.Need("nav_dock_gap_m");
+        int S = m.SiteId.Length;
+        _grid = new Grid?[S];
+        _inherit = old != null && old._grid.Length == S ? (Grid?[])old._grid.Clone() : new Grid?[S];
+        // rooms per site, in building order
+        _roomStart = new int[S + 1];
+        for (int b = 0; b < m.BuildingCount; b++) if (m.BIndoor[b]) _roomStart[m.BSite[b] + 1]++;
+        for (int s = 0; s < S; s++) _roomStart[s + 1] += _roomStart[s];
+        _roomList = new int[_roomStart[S]];
+        var fill = (int[])_roomStart.Clone();
+        for (int b = 0; b < m.BuildingCount; b++) if (m.BIndoor[b]) _roomList[fill[m.BSite[b]]++] = b;
+        _doors = new List<(int, int, double, double)>[m.BuildingCount];
+        for (int s = 0; s < S; s++)
+            for (int p = _roomStart[s]; p < _roomStart[s + 1]; p++)
+                for (int q = p + 1; q < _roomStart[s + 1]; q++)
+                {
+                    int a = _roomList[p], b = _roomList[q];
+                    if (Door(a, b) is not { } d) continue;
+                    (_doors[a] ??= new()).Add((a, b, d.X, d.Y));
+                    (_doors[b] ??= new()).Add((b, a, d.X, d.Y));
+                }
+    }
+
+    /// <summary>Where two rooms meet: their footprints touch (within the dock gap) along a shared stretch at least a body wide. The door is
+    /// the middle of that stretch, on the line between them.</summary>
+    (double X, double Y)? Door(int a, int b)
+    {
+        var m = _m;
+        double gx = Math.Abs(m.BX[a] - m.BX[b]) - m.BHalfX[a] - m.BHalfX[b];
+        double gy = Math.Abs(m.BY[a] - m.BY[b]) - m.BHalfY[a] - m.BHalfY[b];
+        double minWidth = 2 * _body;
+        if (gx <= _dockGap && gx >= -0.5 && gy < -minWidth)
+        {
+            // side by side along x: the shared stretch is in y
+            double y0 = Math.Max(m.BY[a] - m.BHalfY[a], m.BY[b] - m.BHalfY[b]), y1 = Math.Min(m.BY[a] + m.BHalfY[a], m.BY[b] + m.BHalfY[b]);
+            double xa = m.BX[a] + Math.Sign(m.BX[b] - m.BX[a]) * m.BHalfX[a], xb = m.BX[b] + Math.Sign(m.BX[a] - m.BX[b]) * m.BHalfX[b];
+            return ((xa + xb) / 2, (y0 + y1) / 2);
+        }
+        if (gy <= _dockGap && gy >= -0.5 && gx < -minWidth)
+        {
+            double x0 = Math.Max(m.BX[a] - m.BHalfX[a], m.BX[b] - m.BHalfX[b]), x1 = Math.Min(m.BX[a] + m.BHalfX[a], m.BX[b] + m.BHalfX[b]);
+            double ya = m.BY[a] + Math.Sign(m.BY[b] - m.BY[a]) * m.BHalfY[a], yb = m.BY[b] + Math.Sign(m.BY[a] - m.BY[b]) * m.BHalfY[b];
+            return ((x0 + x1) / 2, (ya + yb) / 2);
+        }
+        return null;
+    }
+
+    // ---------------------------------------------------------------- inside
+
+    /// <summary>The doors on a walk inside from (x0, y0) in room <paramref name="from"/> to room <paramref name="to"/>: the fewest doors
+    /// (rooms in building order break ties). Writes the door points into via (x, y pairs); returns how many, 0 for the same room or no way
+    /// through (then the walk is the old straight line).</summary>
+    public int Inside(int site, double x0, double y0, int from, int to, Span<double> via)
+    {
+        var m = _m;
+        int here = RoomAt(site, x0, y0);
+        if (here >= 0) from = here;
+        if (from == to || from < 0 || to < 0 || !m.BIndoor[from] || !m.BIndoor[to]) return 0;
+        int r0 = _roomStart[site], n = _roomStart[site + 1] - r0;
+        if (n <= 1) return 0;
+        Span<int> back = n <= 128 ? stackalloc int[n] : new int[n];
+        Span<int> queue = n <= 128 ? stackalloc int[n] : new int[n];
+        back.Fill(-2);
+        int Local(int b) { for (int k = 0; k < n; k++) if (_roomList[r0 + k] == b) return k; return -1; }
+        int start = Local(from), goal = Local(to);
+        if (start < 0 || goal < 0) return 0;
+        int head = 0, tail = 0;
+        queue[tail++] = start; back[start] = -1;
+        while (head < tail && back[goal] == -2)
+        {
+            int k = queue[head++];
+            var ds = _doors[_roomList[r0 + k]];
+            if (ds == null) continue;
+            foreach (var d in ds)
+            {
+                int j = Local(d.B);
+                if (j >= 0 && back[j] == -2) { back[j] = k; queue[tail++] = j; }
+            }
+        }
+        if (back[goal] == -2) return 0;
+        int count = 0;
+        for (int k = goal; back[k] >= 0; k = back[k]) count++;
+        if (count * 2 > via.Length) return 0;
+        int w = count;
+        for (int k = goal; back[k] >= 0; k = back[k])
+        {
+            int a = _roomList[r0 + back[k]], b = _roomList[r0 + k];
+            foreach (var d in _doors[a]!) if (d.B == b) { w--; via[2 * w] = d.X; via[2 * w + 1] = d.Y; break; }
+        }
+        return count;
+    }
+
+    /// <summary>The room of a site that holds a point (a body's clearance of slack), or -1.</summary>
+    public int RoomAt(int site, double x, double y)
+    {
+        var m = _m;
+        for (int p = _roomStart[site]; p < _roomStart[site + 1]; p++)
+        {
+            int b = _roomList[p];
+            if (Math.Abs(x - m.BX[b]) <= m.BHalfX[b] + _body && Math.Abs(y - m.BY[b]) <= m.BHalfY[b] + _body) return b;
+        }
+        return -1;
+    }
+
+    // ---------------------------------------------------------------- outside
+
+    /// <summary>The corners of a walk outside at a site from (x0, y0) to (x1, y1), round every building. shared: the field seeded on
+    /// (sx, sy) is kept for everyone who walks there (a building's standing spot); false for a one-off spot (a field for this walk only). Writes the
+    /// corners into via (x, y pairs, the ends not included); returns how many (0: a straight line is clear, or there is no way round:
+    /// then the walk is the old straight line, never a stuck colonist).</summary>
+    public int Outside(int site, double x0, double y0, double x1, double y1, bool shared, double sx, double sy, Span<double> via)
+    {
+        lock (_gate)
+        {
+            var g = GridOf(site);
+            if (Clear(g, x0, y0, x1, y1)) return 0;
+            ushort[] field;
+            if (shared)
+            {
+                int key = Math.Clamp(CellX(g, sx), 0, g.W - 1) + Math.Clamp(CellY(g, sy), 0, g.H - 1) * g.W;
+                lock (g.Fields)
+                    if (!g.Fields.TryGetValue(key, out field!)) g.Fields[key] = field = MakeField(g, sx, sy, null);
+            }
+            else field = MakeField(g, x1, y1, _tmp.Length >= g.W * g.H ? _tmp : (_tmp = new ushort[g.W * g.H]));
+            int s = FreeNear(g, CellX(g, x0), CellY(g, y0), field);
+            if (s < 0) return 0;
+            // downhill to the seed, cell by cell
+            _path.Clear();
+            int c = s, guard = g.W * g.H;
+            _path.Add(c);
+            while (field[c] > 0 && guard-- > 0)
+            {
+                int best = -1; ushort bestD = field[c];
+                for (int k = 0; k < 8; k++)
+                {
+                    int n = Step(g, c, k);
+                    if (n >= 0 && field[n] < bestD) { bestD = field[n]; best = n; }
+                }
+                if (best < 0) break;
+                c = best;
+                _path.Add(c);
+            }
+            // the corners: from each kept point, the furthest point on the path still in plain sight
+            int count = 0;
+            double ax = x0, ay = y0;
+            int i = -1, last = _path.Count; // points: path cells 0..last-1, then the goal (index last); i = -1 is the start
+            while (true)
+            {
+                int j = i + 1; // the next point is taken even out of sight (a start inside a grown footprint steps out to its free cell)
+                while (j < last && SeeFrom(g, ax, ay, j + 1, x1, y1)) j++;
+                if (j >= last) break;
+                if (2 * count + 2 > via.Length) break; // too many corners: the rest of the way is straight
+                var (px, py) = Centre(g, _path[j]);
+                via[2 * count] = px; via[2 * count + 1] = py; count++;
+                (ax, ay) = (px, py);
+                i = j;
+            }
+            return count;
+        }
+    }
+
+    bool SeeFrom(Grid g, double ax, double ay, int k, double x1, double y1)
+    {
+        var (bx, by) = k >= _path.Count ? (x1, y1) : Centre(g, _path[k]);
+        return Clear(g, ax, ay, bx, by);
+    }
+
+    Grid GridOf(int site)
+    {
+        if (_grid[site] is { } done) return done;
+        var m = _m;
+        double minX = m.SiteX[site], maxX = minX, minY = m.SiteY[site], maxY = minY;
+        for (int b = 0; b < m.BuildingCount; b++)
+        {
+            if (m.BSite[b] != site) continue;
+            minX = Math.Min(minX, m.BX[b] - m.BHalfX[b]); maxX = Math.Max(maxX, m.BX[b] + m.BHalfX[b]);
+            minY = Math.Min(minY, m.BY[b] - m.BHalfY[b]); maxY = Math.Max(maxY, m.BY[b] + m.BHalfY[b]);
+        }
+        var g = new Grid { X0 = minX - _margin, Y0 = minY - _margin };
+        g.W = (int)Math.Ceiling((maxX - minX + 2 * _margin) / _cell);
+        g.H = (int)Math.Ceiling((maxY - minY + 2 * _margin) / _cell);
+        g.Blocked = new bool[g.W * g.H];
+        double x1 = g.X0 + g.W * _cell, y1 = g.Y0 + g.H * _cell;
+        var box = new List<double>();
+        // every footprint in the box (a neighbour site's too), grown by a body's clearance: a cell is blocked when its centre is inside
+        for (int b = 0; b < m.BuildingCount; b++)
+        {
+            double hx = m.BHalfX[b] + _body, hy = m.BHalfY[b] + _body;
+            if (m.BX[b] + hx < g.X0 || m.BX[b] - hx > x1 || m.BY[b] + hy < g.Y0 || m.BY[b] - hy > y1) continue;
+            double px = m.BHalfX[b] + _pass, py = m.BHalfY[b] + _pass;
+            box.Add(m.BX[b] - px); box.Add(m.BX[b] + px); box.Add(m.BY[b] - py); box.Add(m.BY[b] + py);
+            int cx0 = Math.Max(0, (int)Math.Ceiling((m.BX[b] - hx - g.X0) / _cell - 0.5)), cx1 = Math.Min(g.W - 1, (int)Math.Floor((m.BX[b] + hx - g.X0) / _cell - 0.5));
+            int cy0 = Math.Max(0, (int)Math.Ceiling((m.BY[b] - hy - g.Y0) / _cell - 0.5)), cy1 = Math.Min(g.H - 1, (int)Math.Floor((m.BY[b] + hy - g.Y0) / _cell - 0.5));
+            for (int y = cy0; y <= cy1; y++)
+                for (int x = cx0; x <= cx1; x++) g.Blocked[x + y * g.W] = true;
+        }
+        g.Box = box.ToArray();
+        // the same footprints as on the map before: its grid, fields and all (a building placed elsewhere costs this site nothing)
+        if (_inherit[site] is { } was && was.W == g.W && was.H == g.H && was.X0 == g.X0 && was.Y0 == g.Y0 && was.Box.AsSpan().SequenceEqual(g.Box)) g = was;
+        _inherit[site] = null;
+        return _grid[site] = g;
+    }
+
+    /// <summary>Distances (tenths of a cell step, 8-way, no corner cutting) from every free cell to the cell nearest (sx, sy).</summary>
+    ushort[] MakeField(Grid g, double sx, double sy, ushort[]? into)
+    {
+        FieldsMade++;
+        int n = g.W * g.H;
+        var d = into ?? new ushort[n];
+        Array.Fill(d, Far, 0, n);
+        int seed = FreeNear(g, Math.Clamp(CellX(g, sx), 0, g.W - 1), Math.Clamp(CellY(g, sy), 0, g.H - 1), null);
+        if (seed < 0) return d;
+        // Dial's buckets: steps cost 10 or 14, so every cell waiting sits within 15 of the one leaving
+        for (int k = 0; k < Buckets; k++) _bucketN[k] = 0;
+        d[seed] = 0;
+        Push(0, seed);
+        int waiting = 1;
+        for (int at = 0; waiting > 0; at++)
+        {
+            int bk = at % Buckets;
+            while (_bucketN[bk] > 0)
+            {
+                int c = _bucket[bk][--_bucketN[bk]];
+                waiting--;
+                if (d[c] != at) continue;
+                for (int k = 0; k < 8; k++)
+                {
+                    int nb = Step(g, c, k);
+                    if (nb < 0) continue;
+                    int nd = at + (k < 4 ? Straight : Diagonal);
+                    if (nd < d[nb] && nd < Far) { d[nb] = (ushort)nd; Push(nd % Buckets, nb); waiting++; }
+                }
+            }
+        }
+        return d;
+    }
+
+    /// <summary>The cell one step k from c, or -1 when it is off the grid, blocked, or a diagonal that would clip a blocked corner.</summary>
+    static int Step(Grid g, int c, int k)
+    {
+        int x = c % g.W + StepX[k], y = c / g.W + StepY[k];
+        if (x < 0 || y < 0 || x >= g.W || y >= g.H) return -1;
+        int n = x + y * g.W;
+        if (g.Blocked[n]) return -1;
+        if (k >= 4 && (g.Blocked[x + (c / g.W) * g.W] || g.Blocked[c % g.W + y * g.W])) return -1;
+        return n;
+    }
+
+    /// <summary>The free cell nearest (cx, cy) (with a finite distance in field, if given), searched in growing rings; -1 if none near.</summary>
+    static int FreeNear(Grid g, int cx, int cy, ushort[]? field)
+    {
+        cx = Math.Clamp(cx, 0, g.W - 1); cy = Math.Clamp(cy, 0, g.H - 1);
+        for (int r = 0; r <= 12; r++)
+        {
+            int best = -1, bestD = int.MaxValue;
+            for (int y = cy - r; y <= cy + r; y++)
+                for (int x = cx - r; x <= cx + r; x++)
+                {
+                    if (Math.Max(Math.Abs(x - cx), Math.Abs(y - cy)) != r || x < 0 || y < 0 || x >= g.W || y >= g.H) continue;
+                    int c = x + y * g.W;
+                    if (g.Blocked[c] || (field != null && field[c] == Far)) continue;
+                    int dd = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+                    if (dd < bestD) { bestD = dd; best = c; }
+                }
+            if (best >= 0) return best;
+        }
+        return -1;
+    }
+
+    int CellX(Grid g, double x) => (int)Math.Floor((x - g.X0) / _cell);
+    int CellY(Grid g, double y) => (int)Math.Floor((y - g.Y0) / _cell);
+    (double X, double Y) Centre(Grid g, int c) => (g.X0 + (c % g.W + 0.5) * _cell, g.Y0 + (c / g.W + 0.5) * _cell);
+
+    /// <summary>Whether a straight walk from a to b keeps the pass clearance from every footprint near the site (slab test on each grown
+    /// footprint). A footprint that holds either end does not count, so a spot at a building's edge can still be left and reached.</summary>
+    static bool Clear(Grid g, double ax, double ay, double bx, double by)
+    {
+        var box = g.Box;
+        double dx = bx - ax, dy = by - ay;
+        for (int k = 0; k < box.Length; k += 4)
+        {
+            double x0 = box[k], x1 = box[k + 1], y0 = box[k + 2], y1 = box[k + 3];
+            if (Math.Max(ax, bx) < x0 || Math.Min(ax, bx) > x1 || Math.Max(ay, by) < y0 || Math.Min(ay, by) > y1) continue;
+            if ((ax >= x0 && ax <= x1 && ay >= y0 && ay <= y1) || (bx >= x0 && bx <= x1 && by >= y0 && by <= y1)) continue;
+            double t0 = 0, t1 = 1;
+            if (!Slab(ax, dx, x0, x1, ref t0, ref t1) || !Slab(ay, dy, y0, y1, ref t0, ref t1)) continue;
+            return false;
+        }
+        return true;
+    }
+
+    static bool Slab(double a, double d, double lo, double hi, ref double t0, ref double t1)
+    {
+        if (Math.Abs(d) < 1e-12) return a >= lo && a <= hi;
+        double u = (lo - a) / d, v = (hi - a) / d;
+        if (u > v) (u, v) = (v, u);
+        t0 = Math.Max(t0, u); t1 = Math.Min(t1, v);
+        return t0 <= t1;
+    }
+}

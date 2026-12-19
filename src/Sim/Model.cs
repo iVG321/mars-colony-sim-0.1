@@ -798,6 +798,12 @@ internal sealed class Model
         return (start, list);
     }
 
+    NavMap? _nav, _navBefore;
+    /// <summary>Walking routes on this layout (made on first use, shared by every copy that shares the model).</summary>
+    public NavMap Nav => LazyInitializer.EnsureInitialized(ref _nav, () => { var n = new NavMap(this, _navBefore); _navBefore = null; return n; });
+    /// <summary>A relayout: the sites whose footprints did not change keep their walking grids and fields from the model before.</summary>
+    public void NavFrom(Model before) => _navBefore = before._nav;
+
     public readonly int[] SiteAirlock;               // per site: its first airlock, -1 if none
     public readonly int[] SitePad;                   // per site: the building that holds its kits (a cargo pad), -1 if none
     public readonly int[] SiteOutStart, SiteOutList; // per site: the outdoor buildings a chore can go to
