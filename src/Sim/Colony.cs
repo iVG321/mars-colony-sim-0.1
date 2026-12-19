@@ -79,6 +79,7 @@ public sealed partial class Colony
     [NotSaved] int _bumpVersion = -1;
     // scratch sized by the model, made by Scratch() in every constructor and on a relayout
     [NotSaved] int[] _dBand = null!;
+    [NotSaved] int[] _cBand = null!; // a converter's band with its building's bump, refreshed when bumps change
     [NotSaved] bool[] _bOff = null!;          // per building: switched off in the plan
     [NotSaved] double[] _netLevel = null!, _fillRate = null!, _drainRate = null!;
     [NotSaved] int[] _wWorkers = null!, _wBuilders = null!;     // per work, this tick: at the seat, at or heading for the seat
@@ -182,6 +183,7 @@ public sealed partial class Colony
     void Scratch(Model m)
     {
         _dBand = new int[m.DemandCount];
+        _cBand = new int[m.ConvCount];
         _bOff = new bool[m.BuildingCount];
         _netLevel = new double[m.NetCount]; _fillRate = new double[m.NetCount]; _drainRate = new double[m.NetCount];
         _dustStep = m.GDustPerSol.Select(d => Math.Pow(1 - d, m.Dt / m.SolS)).ToArray();
@@ -318,6 +320,11 @@ public sealed partial class Colony
                 // life support is locked on top: nothing bumps into it or out of it
                 _dBand[d] = b == 0 ? 0 : Math.Clamp(b + Plan.BumpOf(m.BId[m.DOwner[d]]), 1, top);
             }
+            for (int c = 0; c < m.ConvCount; c++)
+            {
+                int b = m.ConvBand[c];
+                _cBand[c] = b == 0 ? 0 : Math.Clamp(b + Plan.BumpOf(m.BId[m.CBuilding[c]]), 1, top);
+            }
         }
 
         // levels per net
@@ -408,7 +415,7 @@ public sealed partial class Colony
                 if (m.NetStoreStart[n + 1] == m.NetStoreStart[n]) { want = 0; held = HeldNoStore; heldNet = n; break; } // nowhere to put it: it does not run
                 double room = double.PositiveInfinity, full = double.PositiveInfinity;
                 if (!double.IsNaN(m.NetFillKg[n])) room = m.NetFillKg[n] - _netLevel[n];
-                if (m.NetFillBand != null && m.NetFillBand[n * m.Bands + ConvBandNow(c)] is var fb && !double.IsNaN(fb)) room = Math.Min(room, fb - _netLevel[n]);
+                if (m.NetFillBand != null && m.NetFillBand[n * m.Bands + _cBand[c]] is var fb && !double.IsNaN(fb)) room = Math.Min(room, fb - _netLevel[n]);
                 if (m.NetFinite[n]) { full = m.NetCap[n] - _netLevel[n]; finiteOut = true; }
                 double r = Math.Min(room, full);
                 if (double.IsPositiveInfinity(r)) continue;
@@ -729,13 +736,6 @@ public sealed partial class Colony
             double h = M.Data.Law("start_hour") + _time / M.SolS * 24.0;
             return h % 24.0;
         }
-    }
-
-    /// <summary>A converter's band now: its part's band, moved by its building's bump (life support stays on top).</summary>
-    int ConvBandNow(int c)
-    {
-        int b = M.ConvBand[c];
-        return b == 0 ? 0 : Math.Clamp(b + Plan.BumpOf(M.BId[M.CBuilding[c]]), 1, M.Bands - 1);
     }
 
     /// <summary>Switched off by the player: asks for nothing, makes nothing. A broken part stops on its own (WearFactor); heaters and radiators have no switch.</summary>
