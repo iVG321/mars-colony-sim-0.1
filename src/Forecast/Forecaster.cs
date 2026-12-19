@@ -57,7 +57,7 @@ public static class Forecaster
             var first = new (double? Sols, string What)[]
             {
                 (f.FoodSols, "food runs out"), (f.WaterSols, "clean water runs dry"), (f.AirSols, f.AirWhat ?? "the air fails"),
-                (f.DeathsAhead > 0 ? f.HorizonSols : null, "someone dies"),
+                (f.DeathSols, "someone dies"),
             }.Where(c => c.Sols != null).OrderBy(c => c.Sols).FirstOrDefault();
             if (first.Sols is { } t)
                 return (false, $"{no}: {first.What} sol {at(t):0} with {crew} crew");
@@ -102,11 +102,24 @@ public static class Forecaster
         int broken0 = p0.Broken;
         var brokenAtStart = p0.Broken > 0 ? new HashSet<(string, string)>(copy.BrokenNow().Select(x => (x.Part, x.BuildingId))) : new HashSet<(string, string)>();
         double cold = copy.ColdHarmK, hot = copy.HotHarmK;
+        // through a dust storm: its worst moments (the same probe, read only while the copy's sky is dark)
+        bool stormSeen = false; double stMinBat = 1, stMinBatAt = 0, stMinO2 = double.NaN, stMaxCo2 = double.NaN, stMinK = double.NaN; int stFloor = 0, stDead = 0;
         for (long t = 0; t < ticks; t++)
         {
+            int deadBefore = copy.Dead;
             copy.Step();
             var p = copy.Probe();
             double sols = (copy.TimeS - start) / sol;
+            if (copy.StormOn)
+            {
+                stormSeen = true;
+                if (p.MinBatteryFrac < stMinBat) { stMinBat = p.MinBatteryFrac; stMinBatAt = sols; }
+                stFloor |= p.FloorBands;
+                stMinO2 = double.IsNaN(stMinO2) ? p.MinO2Kpa : Math.Min(stMinO2, p.MinO2Kpa);
+                stMaxCo2 = double.IsNaN(stMaxCo2) ? p.MaxCo2Kpa : Math.Max(stMaxCo2, p.MaxCo2Kpa);
+                if (!double.IsNaN(p.MinHomeK)) stMinK = double.IsNaN(stMinK) ? p.MinHomeK : Math.Min(stMinK, p.MinHomeK);
+                stDead += copy.Dead - deadBefore;
+            }
             if (air == null && p.MinO2Kpa < hypoxia) { air = sols; airWhat = "O2 under the hypoxia line"; airCell = "o2"; }
             if (air == null && p.MaxCo2Kpa > co2DangerKpa) { air = sols; airWhat = "CO2 over the danger line"; airCell = "co2"; }
             if (water == null && p.MinCleanWaterKg <= 0) water = sols;
@@ -182,12 +195,15 @@ public static class Forecaster
             if (floorAt[b] is { } at) hits.Add(new FloorHitSnap(bandNames[b], at, floorCut[b]!));
         return new ForecastSnapshot
         {
+            StormSeen = stormSeen, StormMinBatteryFrac = stMinBat, StormMinBatterySols = stMinBatAt, StormMinO2Kpa = stMinO2, StormMaxCo2Kpa = stMaxCo2,
+            StormMinHomeK = stMinK, StormDeaths = stDead,
+            StormFloorBands = Enumerable.Range(0, bandNames.Count).Where(b => (stFloor & (1 << b)) != 0).Select(b => bandNames[b]).ToList(),
             FloorHits = hits, StartLocalHour = startHour,
             StartSol = start / sol, BreakThenSols = then, BreakThenWhat = thenWhat,
             CrowdedShip = crowd?.Ship, CrowdedSols = crowdAt, CrowdedNote = crowd?.Note, CrowdedThenSols = crowdThen, CrowdedThenWhat = crowdThenWhat,
             HorizonSols = horizonSols,
             AirSols = air, AirWhat = airWhat, AirCell = airCell, WaterSols = water, FoodSols = food, BatteryEmptySols = battery,
-            BatteryMinFrac = minBat, DeathsAhead = copy.Dead - dead0,
+            BatteryMinFrac = minBat, DeathsAhead = copy.Dead - dead0, DeathSols = death,
             TempSols = temp, TempWhat = tempWhat, MinHomeK = minK, MaxHomeK = maxK,
             BreakSols = brk, BreakPart = brkPart, BreakBuildingId = brkId, BreakNoSpares = brkNoSpares,
             SparesOutSols = spares ?? (p0.RepairKg > 0 && p0.SparesKg < p0.RepairKg ? 0 : null),

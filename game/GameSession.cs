@@ -410,6 +410,20 @@ public partial class GameSession : Node3D
                     }
                 }
                 else if (id.StartsWith("pick:", StringComparison.Ordinal)) { Select(id[5..]); }
+                else if (id.StartsWith("manifest:+depot:", StringComparison.Ordinal) || id.StartsWith("depot:", StringComparison.Ordinal))
+                {
+                    // a depot chip, or a hint's button: one drop capsule, paid now; the words come back with the snapshot
+                    string item = id[(id.IndexOf("depot:", StringComparison.Ordinal) + 6)..];
+                    var e0 = s.Earth;
+                    var line = e0?.Depot.FirstOrDefault(d => d.Item == item);
+                    if (e0 != null && line != null)
+                    {
+                        string? no = Deck.DepotRefusal(e0, line);
+                        if (no != null) Said?.Invoke(no);
+                        else { _live.Order(new DepotOrder(item)); Said?.Invoke(Deck.DepotBought(s, e0, line)); }
+                    }
+                }
+                else if (id.StartsWith("manifest:-depot:", StringComparison.Ordinal)) { }
                 else if (id.StartsWith("manifest:", StringComparison.Ordinal))
                 {
                     // the Earth tab's catalogue: a click adds a line, a right click (or shift) takes one off
@@ -496,6 +510,7 @@ public partial class GameSession : Node3D
             _buildings.Labels(s, Tags(s));
             _hud.Clock(s);
             SayOrderEnds(s);
+            SayGoalsMet(s);
             // the colony is gone: the end screen, once, with the clock stopped (Look at the colony closes it; the bodies stay)
             if (!_endShown && !Frozen && Deck.ColonyLost(s)) { _endShown = true; SetSpeed(0); _end.Show(Deck.End(s)); }
         }
@@ -516,6 +531,7 @@ public partial class GameSession : Node3D
         _marks.Lit(s.Colonists, _boxing ? _boxLit : NoCrew, now, _buildings.IndoorFloorY);
         _crates.Draw(s, now, _buildings.IndoorFloorY);
         _ships.Draw(s);
+        _ships.DrawDrops(s, now);
         PlaceGhost(s);
         PlaceMarker(s, now);
         double wall = Time.GetTicksMsec() / 1000.0;
@@ -933,6 +949,21 @@ public partial class GameSession : Node3D
         }
     }
     bool _orderEndPrimed;
+
+    /// <summary>A goal met since the last snapshot is said in the toast, once (the game does not slow or pause for it; HALE-9 says it a few
+    /// hours more). A loaded game's goals met before are not news.</summary>
+    void SayGoalsMet(ColonySnapshot s)
+    {
+        if (s.Earth is not { } e) return;
+        bool first = _goalsSeen == null;
+        _goalsSeen ??= new HashSet<string>(StringComparer.Ordinal);
+        foreach (var g in e.Goals)
+        {
+            if (g.State != GoalState.Met || !_goalsSeen.Add(g.Id) || first) continue;
+            Said?.Invoke(Deck.GoalPaid(s, g));
+        }
+    }
+    HashSet<string>? _goalsSeen;
     long _ordersShown;
 
     /// <summary>The live orders of the picked colonists, drawn: a dashed line from each to where it points, a ring on a "go here" spot.</summary>

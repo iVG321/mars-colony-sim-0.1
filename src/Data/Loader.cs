@@ -64,7 +64,16 @@ public static class Loader
             var ground = LoadGround(Path.Combine(dataDir, "ground.json"));
             foreach (var b in buildings.Values)
                 if (b.SitsOn != null && !ground.ContainsKey(b.SitsOn)) throw new DataException($"{b.Id}: sits_on '{b.SitsOn}' is not a ground kind in ground.json");
-            return new GameData { Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings, Earth = earth, Ground = ground };
+            string eventsPath = Path.Combine(dataDir, "events.json");
+            var events = File.Exists(eventsPath) ? LoadEvents(eventsPath, sol) : new EventsDef();
+            foreach (var g in earth.Goals)
+                if (g.AliveThrough != null && !events.Storms.Any(x => x.Id == g.AliveThrough))
+                    throw new DataException($"earth.json goal {g.Id}: alive_through '{g.AliveThrough}' is not an event of events.json");
+            foreach (var g in earth.Goals)
+                if (g.Place != null && !buildings.ContainsKey(g.Place)) throw new DataException($"earth.json goal {g.Id}: place '{g.Place}' is not a building kind");
+            string hintsPath = Path.Combine(dataDir, "hints.json");
+            var hints = File.Exists(hintsPath) ? LoadHints(hintsPath, buildings, earth) : new HintsDef();
+            return new GameData { Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground };
         }
         finally { foreach (var d in docs) d.Dispose(); }
     }
@@ -307,6 +316,49 @@ public static class Loader
         return d;
     }
 
+    static HintsDef LoadHints(string path, IReadOnlyDictionary<string, BuildingDef> buildings, EarthDef earth)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var r = doc.RootElement;
+        JsonElement Val(string k) => r.TryGetProperty(k, out var x) && x.TryGetProperty("value", out var v) ? v : throw new DataException($"hints.json: missing {{ \"value\" }} for '{k}'");
+        List<string> List(string k) => Val(k).EnumerateArray().Select(e => e.GetString()!).ToList();
+        var h = new HintsDef
+        {
+            StormBatteryFrac = Val("storm_battery_frac").GetDouble(), SparesShortSols = Val("spares_short_sols").GetDouble(),
+            BunksLeadSols = Val("bunks_lead_sols").GetDouble(), SpendFromMs = Val("spend_from_ms").GetDouble(),
+            DepotPickStorm = List("depot_pick_storm"), DepotPick = List("depot_pick"), StormPlace = List("storm_place"), HomeKind = Val("home_kind").GetString()!,
+            AlarmWarningWithinSols = Val("alarm_warning_within_sols").GetDouble(), AlarmCriticalWithinSols = Val("alarm_critical_within_sols").GetDouble(),
+        };
+        if (h.AlarmCriticalWithinSols > h.AlarmWarningWithinSols) throw new DataException("hints.json: alarm_critical_within_sols must not exceed alarm_warning_within_sols");
+        foreach (var item in h.DepotPickStorm.Concat(h.DepotPick))
+            if (!earth.Depot.Any(d => d.Item == item)) throw new DataException($"hints.json: '{item}' is not a line of earth.json depot");
+        foreach (var kind in h.StormPlace.Append(h.HomeKind))
+            if (!buildings.ContainsKey(kind)) throw new DataException($"hints.json: '{kind}' is not a building kind");
+        return h;
+    }
+
+    static EventsDef LoadEvents(string path, double sol)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var r = doc.RootElement;
+        JsonElement Val(JsonElement e, string k) => e.TryGetProperty(k, out var x) && x.ValueKind == JsonValueKind.Object && x.TryGetProperty("value", out var v)
+            ? v : throw new DataException($"events.json: missing {{ \"value\" }} for '{k}'");
+        double V(JsonElement e, string k) => Val(e, k) is { ValueKind: JsonValueKind.Number } v ? v.GetDouble() : throw new DataException($"events.json: '{k}' is not a number");
+        var storms = new List<StormDef>();
+        if (r.TryGetProperty("dust_storms", out var ds))
+            foreach (var e in ds.EnumerateArray())
+            {
+                var w = Val(e, "start_sol");
+                if (w.ValueKind != JsonValueKind.Array || w.GetArrayLength() != 2) throw new DataException("events.json: a storm's start_sol is [first, last]");
+                double a = w[0].GetDouble() * sol, b = w[1].GetDouble() * sol;
+                double peak = V(e, "peak_insolation");
+                if (b < a || peak < 0 || peak > 1) throw new DataException($"events.json storm {Str(e, "id")}: start_sol runs backwards or peak_insolation is outside 0-1");
+                storms.Add(new StormDef(Str(e, "id"), Str(e, "label"), a, b, V(e, "warn_sols") * sol, V(e, "ramp_sols") * sol, V(e, "hold_sols") * sol, V(e, "decay_sols") * sol,
+                    peak, V(e, "outside_hold_below"), V(e, "panel_dust_gain")));
+            }
+        return new EventsDef { Seed = (ulong)V(r, "seed"), Storms = storms };
+    }
+
     static EarthDef LoadEarth(string path, Dictionary<string, ResourceDef> resources, Dictionary<string, BuildingDef> buildings, double day, double sol)
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
@@ -322,7 +374,8 @@ public static class Loader
             string? built = g.TryGetProperty("built", out var b) ? b.GetString() : null, made = g.TryGetProperty("made", out var mk) ? mk.GetString() : null;
             if (built != null && !buildings.ContainsKey(built)) throw new DataException($"earth.json goal {Str(g, "id")}: no building '{built}'");
             if (made != null && !resources.ContainsKey(made)) throw new DataException($"earth.json goal {Str(g, "id")}: no resource '{made}'");
-            goals.Add(new GoalDef(Str(g, "id"), Str(g, "label"), Num(g, "pays", 0), built, (int)Num(g, "count", 1), made, Num(g, "kg", 0), Num(g, "alive_at_sol", 0), (int)Num(g, "crew_at_least", 0)));
+            goals.Add(new GoalDef(Str(g, "id"), Str(g, "label"), Num(g, "pays", 0), built, (int)Num(g, "count", 1), made, Num(g, "kg", 0), Num(g, "alive_at_sol", 0), (int)Num(g, "crew_at_least", 0))
+                { AliveThrough = g.TryGetProperty("alive_through", out var at) ? at.GetString() : null, Place = g.TryGetProperty("place", out var pl) ? pl.GetString() : null });
         }
         var cat = new Dictionary<string, CatalogueItem>(StringComparer.Ordinal);
         var order = new List<string>();
@@ -363,13 +416,29 @@ public static class Loader
             founding.Add(new FoundingWave((int)Num(f, "seats", 0), lines));
         }
         if (founding.Count > ships.Count) throw new DataException("earth.json: more founding waves than ships");
+        var depot = new List<DepotLine>();
+        double dropS = 0, descentS = 0;
+        if (r.TryGetProperty("depot", out var dp))
+        {
+            dropS = V(dp, "drop_sols") * sol;
+            descentS = V(dp, "descent_min") * 60;
+            foreach (var l in dp.GetProperty("stock").EnumerateObject())
+            {
+                if (l.Name.StartsWith('_')) continue;
+                if (!cat.TryGetValue(l.Name, out var it) || it.Seat) throw new DataException($"earth.json depot: '{l.Name}' is not a cargo line of the catalogue");
+                int count = (int)Num(l.Value, "count", -1);
+                double price = Num(l.Value, "price", -1);
+                if (count < 0 || price < 0) throw new DataException($"earth.json depot {l.Name}: needs a count and a price");
+                depot.Add(new DepotLine(l.Name, count, price));
+            }
+        }
         return new EarthDef
         {
             MsResource = msRes, MsStart = V(ms, "start"), Goals = goals, LandsSol = lands,
             PeriodS = V(w, "period_days") * day, CrewTransitS = V(w, "crew_transit_days") * day, OrbitSuppliesS = V(w, "orbit_supplies_sols") * sol, SeatCheckSols = V(w, "seat_check_sols"),
             LandingCheckSols = V(w, "landing_check_sols"), LandingRecheckS = V(w, "landing_recheck_sols") * sol, CheckCrewSols = V(w, "check_crew_sols"),
             NoLaunchWhileParked = V(w, "no_launch_while_parked") > 0, ZoneX = zone[0].GetDouble(), ZoneY = zone[1].GetDouble(), SpacingM = V(w, "landing_spacing_m"), RampFootM = V(w, "ramp_foot_m"),
-            Ships = ships, Founding = founding, Catalogue = cat, CatalogueOrder = order,
+            Ships = ships, Founding = founding, Catalogue = cat, CatalogueOrder = order, Depot = depot, DepotDropS = dropS, GoalNewsSols = r.TryGetProperty("goal_news_sols", out _) ? V(r, "goal_news_sols") : 0.25, DepotDescentS = descentS,
         };
     }
 
@@ -411,6 +480,7 @@ public static class Loader
             Bands = bands,
             BumpBands = (int)r.GetProperty("bump").GetProperty("bands").GetDouble(),
             ReserveFloor = floors,
+            BatteryArrivalCharge = Math.Clamp(V(r.GetProperty("battery"), "arrival_charge"), 0, 1),
             MinLoadDefault = r.GetProperty("min_load_default").GetProperty("value").GetDouble(),
             FamilyBand = Strings(r.GetProperty("family_band")),
             BandOf = Strings(r.GetProperty("band_of")),

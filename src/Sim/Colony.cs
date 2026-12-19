@@ -165,6 +165,7 @@ public sealed partial class Colony
         HeatNumbers(crew);
         InitHeatWear(tempK);
         InitEarth();
+        InitStorm();
         Scratch(m);
         int S = m.SiteId.Length;
         _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S]; _siteDSleep = new double[S]; _siteDWarm = new double[S];
@@ -246,6 +247,7 @@ public sealed partial class Colony
         CopyOrders(o);
         CopyHeatWear(o);
         CopyEarth(o);
+        CopyStorm(o);
         Scratch(M);
         int S = M.SiteId.Length;
         _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S]; _siteDSleep = new double[S]; _siteDWarm = new double[S];
@@ -337,6 +339,7 @@ public sealed partial class Colony
                     if (m.BId[m.ABuilding[a]] == eva.AirlockId) _lockQueue[a] += 2;
             if (o is PlaceOrder or CancelOrder or DeconstructOrder) BuildOrder(o, layout ??= Entries());
             if (o is ManifestOrder mo) ManifestLine(mo);
+            if (o is DepotOrder dpo) DepotBuy(dpo);
             if (o is SeatVerdictOrder sv) TakeSeatVerdict(sv);
             if (o is LandVerdictOrder lv) TakeLandVerdict(lv);
             if (o is CrewOrder or RestOrder or GoOrder or StopOrder) CrewOrderTaken(o);
@@ -399,7 +402,9 @@ public sealed partial class Colony
         double sols = _time / m.SolS;
         double hour = LocalHour;
         var d0 = m.Data;
-        _solarW = Rates.SunW(d0, sols, hour);
+        // the sky: a dust storm (Storm.cs, data/events.json) is one scalar on the sunlight; the solver does the cutting
+        PoseStorm();
+        _solarW = Rates.SunW(d0, sols, hour) * _insolation;
         double windMast = m.GLaw.Length > 0 ? Rates.WindMast(d0, hour) : 0;
         _genW = 0;
         for (int g = 0; g < m.GBuilding.Length; g++)
@@ -740,7 +745,8 @@ public sealed partial class Colony
         ApplyHeat(dt);
         ApplyWear(dt);
         if (m.JobCount > 0) ApplyJobs(dt);
-        for (int g = 0; g < m.GBuilding.Length; g++) { _dust[g] *= _dustStep[g]; _genAge[g] += dt; }
+        double dustF = StormDustFactor();
+        for (int g = 0; g < m.GBuilding.Length; g++) { _dust[g] *= dustF > 1 ? Math.Pow(_dustStep[g], dustF) : _dustStep[g]; _genAge[g] += dt; }
 
         // Earth: launches, landings (new crew step down here and walk this tick), goals paid (Earth.cs)
         EarthStep(_time + dt);

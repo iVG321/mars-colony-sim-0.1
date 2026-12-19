@@ -288,6 +288,15 @@ public sealed partial class Colony
             level[i] = fill; _builtKg -= fill;
         }
 
+        // a battery built during play stands up holding the charge it shipped with: energy that came with the kit, so the energy
+        // ledger's starting store grows by it (an empty bank joined to the net dropped the battery's share under the industry floor)
+        for (int i = 0; i < m.StoreCount; i++)
+        {
+            if (m.ResKind[m.SRes[i]] != ResourceKind.Energy || sOld.ContainsKey(m.SKey[i])) continue;
+            double charge = m.Spine.BatteryArrivalCharge * m.SCap[i];
+            level[i] = charge; _stored0 += charge;
+        }
+
         var bOld = Index(old.BId);
         var done = new double[m.BuildingCount];
         var bMap = new int[old.BuildingCount];

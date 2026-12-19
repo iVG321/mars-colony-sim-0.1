@@ -61,7 +61,7 @@ public sealed partial class ConsoleDeck : Control
             _leftShoulder.AddChild(k);
         }
         AddChild(_hale);
-        _hale.TabPressed += t => TabPressed?.Invoke(t);
+        _hale.TabPressed += t => { if (t.StartsWith("press:", StringComparison.Ordinal)) NeedPressed?.Invoke(t); else TabPressed?.Invoke(t); };
         AddChild(_body);
         _body.TabPressed += t => TabPressed?.Invoke(t);
         _body.NeedPressed += id => NeedPressed?.Invoke(id);
@@ -274,6 +274,8 @@ public sealed partial class HaleLine : Control
     readonly Label _line = new() { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Stop };
     readonly Button _needs = new() { FocusMode = FocusModeEnum.None };
     readonly Button _goals = new() { FocusMode = FocusModeEnum.None };
+    readonly Button _act = new() { FocusMode = FocusModeEnum.None, Visible = false };   // the hint's button: its verb, pressed as a key
+    string? _actPress;
     Color _dot = MetalPaint.Green;
 
     public HaleLine() { MouseFilter = MouseFilterEnum.Pass; }
@@ -289,20 +291,30 @@ public sealed partial class HaleLine : Control
         _needs.Pressed += () => TabPressed?.Invoke("needs");
         _needs.TooltipText = "What needs you, most urgent first (N)";
         AddChild(_needs);
+        _act.Pressed += () => { if (_actPress != null) TabPressed?.Invoke("press:" + _actPress); };
+        _act.AddThemeColorOverride("font_color", MetalPaint.Teal);
+        _act.AddThemeFontSizeOverride("font_size", 13);
+        AddChild(_act);
         _goals.Pressed += () => TabPressed?.Invoke("goals");
         _goals.TooltipText = "Earth's goals (G)";
         AddChild(_goals);
         Resized += Arrange;
     }
 
-    public void Show(string line, Tone tone, int needs, Tone needsTone, string goals)
+    public void Show(string line, Tone tone, int needs, Tone needsTone, string goals, string? verb = null, string? press = null)
     {
+        string actText = verb != null ? "▸ " + verb : "";
+        bool actMoved = _act.Text != actText || _act.Visible != (verb != null);
+        _actPress = press;
+        _act.Visible = verb != null && press != null;
+        _act.Text = actText;
+        _act.TooltipText = verb ?? "";
         if (_line.Text != line) { _line.Text = line; _line.TooltipText = line; }
         _line.AddThemeColorOverride("font_color", tone <= Tone.Good ? MetalPaint.InkDim : MetalPaint.Ink);
         var dot = MetalPaint.ToneInk(tone, MetalPaint.Green);
         if (dot != _dot) { _dot = dot; QueueRedraw(); }
         string n = needs == 0 ? "Nothing needs you" : needs == 1 ? "1 needs you" : $"{needs} need you";
-        bool moved = _needs.Text != n || _goals.Text != goals;
+        bool moved = _needs.Text != n || _goals.Text != goals || actMoved;
         _needs.Text = n;
         _needs.AddThemeColorOverride("font_color", needs == 0 ? MetalPaint.InkDim : MetalPaint.ToneInk(needsTone, MetalPaint.InkDim));
         _goals.Text = goals;
@@ -317,8 +329,9 @@ public sealed partial class HaleLine : Control
         _name.Size = new Vector2(nameW, h);
         x += nameW + 16;
         float right = Size.X;
-        foreach (var b in new[] { _goals, _needs })
+        foreach (var b in new[] { _goals, _needs, _act })
         {
+            if (!b.Visible) continue;
             float w = MetalPaint.Width(MetalPaint.Face, b.Text, 13) + 18;
             right -= w;
             b.Position = new Vector2(right, 2);
