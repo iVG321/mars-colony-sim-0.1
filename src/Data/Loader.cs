@@ -299,6 +299,9 @@ public static class Loader
                 Unit = p.Value.TryGetProperty("unit", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString()! : "kg",
                 Tip = p.Value.TryGetProperty("tip", out var tp) && tp.ValueKind == JsonValueKind.String ? tp.GetString()! : "",
                 Cell = p.Value.TryGetProperty("cell", out var ce) && ce.ValueKind == JsonValueKind.String ? ce.GetString()! : "",
+                RunsOut = p.Value.TryGetProperty("runs_out", out var ro) && ro.ValueKind == JsonValueKind.String ? ro.GetString()! : "",
+                RunsOutThen = p.Value.TryGetProperty("runs_out_then", out var rt) && rt.ValueKind == JsonValueKind.String ? rt.GetString()! : "",
+                RunsOutCell = p.Value.TryGetProperty("runs_out_cell", out var rc) && rc.ValueKind == JsonValueKind.String ? rc.GetString()! : "",
             };
         }
         return d;

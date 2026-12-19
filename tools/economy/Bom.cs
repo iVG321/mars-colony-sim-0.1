@@ -239,7 +239,9 @@ public sealed class Bom
     (double Need, Dictionary<string, double> Avail) Fill(string r, double need, List<(Unit U, Conv C)> who, Func<(Unit U, Conv C), double> per, Func<(Unit U, Conv C), double> cost)
     {
         var byproduct = new HashSet<string>(who.SelectMany(x => x.C.In.Keys).Where(k => k != "power" && k != r && !c.DrainTargets.Contains(k)
-            && !All().Any(y => y.C.Role == "make" && y.C.Main == k) && !c.EarthSells.ContainsKey(k)), StringComparer.Ordinal);
+            && !All().Any(y => y.C.Role == "make" && y.C.Main == k && (!AsLanded || N(y.U.Kind) > 0)) && !c.EarthSells.ContainsKey(k)), StringComparer.Ordinal);
+        // as landed, a resource only an unbuilt plant makes on purpose (bottled O2 before any O2 maker stands) is a by-product too: its users
+        // (the O2 feed) run on what the standing plants give off, as in the runner
         var (made, used) = Flows(cv => who.Any(x => x.C == cv));
         var avail = byproduct.ToDictionary(k => k, k => made.GetValueOrDefault(k) - used.GetValueOrDefault(k), StringComparer.Ordinal);
         // what must be taken away anyway (cabin CO2, dirty water): a maker may take it before the drains do, never more than is made

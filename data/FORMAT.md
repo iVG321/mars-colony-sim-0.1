@@ -90,3 +90,12 @@ its card shows what is left in its main product's terms, and the forecast names 
 - A converter's inputs and outputs must balance by mass (vents and intakes included); an `intake_*` input takes from outside the colony
   (regolith dug, Mars air), a `vent_*` output leaves it (dross, volatiles, relief O2). Both are in the mass ledger.
 - Repairs put the worn parts in the site's `scrap` store (the pad holds a bin) for the scrap crucible; with none they leave as scrap.
+
+## Air chain laws and run-out clocks
+
+- A converter with `"law": "co2_electrolysis"` takes `o2_kg_h` and `efficiency`: Mars CO2 in (an intake), bottled O2 out to its
+  building's tank, CO vented, power from laws.json `co_to_co2_enthalpy` over the efficiency. `"law": "air_separation"` takes
+  `power_kw`, `compressor_efficiency`, `separation_cop`, `delivery_kpa`: Mars air in, buffer gas (`n2_bottled`) out, the spent air
+  vented (laws.json `mars_air_*`, `air_intake_k`, `co2_sublimation_heat`).
+- In `resources.json`, `runs_out` (words, "buffer gas runs out"), `runs_out_then` (what follows) and `runs_out_cell` (the strip cell
+  its row points at) put a forecast clock on that stock at the site holding least of it; Needs you shows it within twice the horizon.

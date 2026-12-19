@@ -276,6 +276,15 @@ public static partial class Deck
                 needs.Add(new Need($"{f.GroundName} dug out in {(f.GroundOutInHorizon ? "" : "about ")}{Sols(go2)}",
                     string.Format(Inv, "sol {0:0}{1}: its drills stop", f.StartSol + go2, f.GroundOutInHorizon ? "" : " at this rate"),
                     f.GroundOutInHorizon ? Tone.Warning : Tone.Notice, "water", null));
+            // a clocked stock (resources.json runs_out): loud inside the forecast, a quiet heads-up within twice its length
+            foreach (var so in f.StockOuts)
+            {
+                string what = char.ToUpperInvariant(so.What[0]) + so.What[1..];
+                if (so.Sols <= 1e-9) needs.Add(new Need($"{what}: none left", so.Then, Tone.Warning, so.Cell, null));
+                else needs.Add(new Need($"{what} in {(so.InHorizon ? "" : "about ")}{Sols(so.Sols)}",
+                    string.Format(Inv, "sol {0:0}{1}{2}", f.StartSol + so.Sols, so.InHorizon ? "" : " at this rate", so.Then.Length > 0 ? ": " + so.Then : ""),
+                    so.InHorizon ? Tone.Warning : Tone.Notice, so.Cell, null));
+            }
             if (f.TempSols is { } ts) needs.Add(new Need($"{(f.TempWhat?.Contains("cold") == true ? "Cold" : "Heat")} harm in {Sols(ts)}", f.TempWhat ?? "", Tone.Warning, "temp", null));
             if (f.BreakSols is { } bk)
             {
