@@ -1,0 +1,330 @@
+{
+  "_about": "Dev check (12-19, the air job): one site with 50 crew, past the walls dev_24crew shows (the habitat O2 generators and CO2 racks have no margin past their bunks; buffer gas is Earth-only). The 4-crew start's base and airlock, twelve crew quarters chained east, nine Kilopowers past their 30 m keep-out, a full-size icy patch. The Mars-made top tiers (oxygen works, gas works, air plant) stand from the start, as if built; the kit tiers come as pad kits for --place. Not a play start: no Earth logic is tuned for it.",
+  "crew_per_site": 50,
+  "sites": [
+    {
+      "id": "base",
+      "x": 0,
+      "y": 0,
+      "ground": [
+        {
+          "id": "ice-near",
+          "kind": "icy_soil",
+          "x": 30,
+          "y": -32,
+          "w": 24,
+          "d": 20,
+          "note": "The starts' full-size patch (about 25 t of ice)"
+        }
+      ],
+      "buildings": [
+        {
+          "kind": "base_t1",
+          "id": "base",
+          "x": 0,
+          "y": 0,
+          "start": {
+            "water_clean_kg": 1000,
+            "water_dirty_kg": 65,
+            "food_kg": 500,
+            "n2_bottled_kg": 60
+          }
+        },
+        {
+          "kind": "airlock",
+          "id": "airlock",
+          "x": -7.5,
+          "y": 0
+        },
+        {
+          "kind": "crew_quarters",
+          "id": "q1",
+          "x": 11,
+          "y": 0,
+          "start": {
+            "food_kg": 300
+          }
+        },
+        {
+          "kind": "crew_quarters",
+          "id": "q2",
+          "x": 22,
+          "y": 0,
+          "start": {
+            "food_kg": 300
+          }
+        },
+        {
+          "kind": "crew_quarters",
+          "id": "q3",
+          "x": 33,
+          "y": 0,
+          "start": {
+            "food_kg": 300
+          }
+        },
+        {
+          "kind": "crew_quarters",
+          "id": "q4",
+          "x": 44,
+          "y": 0,
+          "start": {
+            "food_kg": 300
+          }
+        },
+        {
+          "kind": "crew_quarters",
+          "id": "q5",
+          "x": 55,
+          "y": 0,
+          "start": {
+            "food_kg": 300
+          }
+        },
+        {
+          "kind": "crew_quarters",
+          "id": "q6",
+          "x": 66,
+          "y": 0,
+          "start": {
+            "food_kg": 300
+          }
+        },
+        {
+          "kind": "crew_quarters",
+          "id": "q7",
+          "x": 77,
+          "y": 0,
+          "start": {
+            "food_kg": 300
+          }
+        },
+        {
+          "kind": "crew_quarters",
+          "id": "q8",
+          "x": 88,
+          "y": 0,
+          "start": {
+            "food_kg": 300
+          }
+        },
+        {
+          "kind": "crew_quarters",
+          "id": "q9",
+          "x": 99,
+          "y": 0,
+          "start": {
+            "food_kg": 300
+          }
+        },
+        {
+          "kind": "crew_quarters",
+          "id": "q10",
+          "x": 110,
+          "y": 0,
+          "start": {
+            "food_kg": 300
+          }
+        },
+        {
+          "kind": "crew_quarters",
+          "id": "q11",
+          "x": 121,
+          "y": 0,
+          "start": {
+            "food_kg": 300
+          }
+        },
+        {
+          "kind": "crew_quarters",
+          "id": "q12",
+          "x": 132,
+          "y": 0,
+          "start": {
+            "food_kg": 300
+          }
+        },
+        {
+          "kind": "cargo_pad",
+          "id": "pad",
+          "x": -16,
+          "y": -8,
+          "start": {
+            "spares_kg": 2000,
+            "food_kg": 3000,
+            "n2_bottled_kg": 300
+          },
+          "kits": {
+            "ice_drill": 2,
+            "ice_melter": 2,
+            "water_tank_farm": 1,
+            "water_recycler": 2,
+            "oxygen_unit": 2,
+            "oxygen_plant": 2,
+            "atmosphere_processor": 2,
+            "amine_scrubber": 3,
+            "gas_tank_farm": 1, "airlock": 1 }
+        },
+        {
+          "kind": "cargo_pad",
+          "id": "pad-2",
+          "x": -30,
+          "y": -8,
+          "start": {
+            "spares_kg": 2000,
+            "n2_bottled_kg": 300
+          },
+          "start_note": "Dev only: a second pad of spares and buffer gas so 24+ crew outlive the spares wall (no workshop chain here) and the run reaches the ice patch running out"
+        },
+        {
+          "kind": "solar_tile",
+          "id": "solar-1",
+          "x": -5.0,
+          "y": -9
+        },
+        {
+          "kind": "solar_tile",
+          "id": "solar-2",
+          "x": -2.5,
+          "y": -9
+        },
+        {
+          "kind": "solar_tile",
+          "id": "solar-3",
+          "x": 0.0,
+          "y": -9
+        },
+        {
+          "kind": "solar_tile",
+          "id": "solar-4",
+          "x": 2.5,
+          "y": -9
+        },
+        {
+          "kind": "solar_tile",
+          "id": "solar-5",
+          "x": 5.0,
+          "y": -9
+        },
+        {
+          "kind": "solar_tile",
+          "id": "solar-6",
+          "x": 7.5,
+          "y": -9
+        },
+        {
+          "kind": "battery_bank",
+          "id": "battery",
+          "x": 2,
+          "y": 6,
+          "start": {
+            "power_frac": 1.0
+          }
+        },
+        {
+          "kind": "battery_bank",
+          "id": "battery-2",
+          "x": 8,
+          "y": 6,
+          "start": {
+            "power_frac": 1.0
+          }
+        },
+        {
+          "kind": "battery_bank",
+          "id": "battery-3",
+          "x": 14,
+          "y": 6,
+          "start": {
+            "power_frac": 1.0
+          }
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-0",
+          "x": -44,
+          "y": 45
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-1",
+          "x": -32,
+          "y": 45
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-2",
+          "x": -20,
+          "y": 45
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-3",
+          "x": -8,
+          "y": 45
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-4",
+          "x": 4,
+          "y": 45
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-5",
+          "x": 16,
+          "y": 45
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-6",
+          "x": 28,
+          "y": 45
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-7",
+          "x": 40,
+          "y": 45
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-8",
+          "x": 52,
+          "y": 45
+        },
+        {
+          "kind": "cargo_pad",
+          "id": "pad-3",
+          "x": -44,
+          "y": -8,
+          "start": {
+            "spares_kg": 2000,
+            "food_kg": 3000
+          },
+          "start_note": "Dev only: more spares and food so 50 crew reach sol 250 on the air question"
+        },
+        {
+          "kind": "oxygen_works",
+          "id": "o2-works",
+          "x": -30,
+          "y": -32
+        },
+        {
+          "kind": "gas_works",
+          "id": "gas-works",
+          "x": -14,
+          "y": -34
+        },
+        {
+          "kind": "air_plant",
+          "id": "air-plant",
+          "x": -2,
+          "y": -34
+        }
+      ]
+    }
+  ],
+  "links": [],
+  "script": []
+}

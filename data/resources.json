@@ -5,7 +5,9 @@
   "o2":          { "kind": "gas",  "name": "Cabin O₂", "cell": "o2",  "molar_mass_kg_mol": 0.031998, "source": "IUPAC standard atomic weights (reference/old-data/constants.json gas.molar_mass.o2)" },
   "co2":         { "kind": "gas",  "name": "Cabin CO₂", "cell": "co2", "molar_mass_kg_mol": 0.044009, "source": "IUPAC standard atomic weights (reference/old-data/constants.json gas.molar_mass.co2)" },
   "n2":          { "kind": "gas",  "name": "Cabin diluent", "molar_mass_kg_mol": 0.028014, "source": "IUPAC standard atomic weights; the diluent is treated as N2 (old buffer_valve note)" },
-  "n2_bottled":  { "kind": "mass", "name": "Buffer gas", "cell": "stores", "store": "buffer gas tank" },
+  "n2_bottled":  { "kind": "mass", "name": "Buffer gas", "cell": "stores", "store": "buffer gas tank",
+                   "runs_out": "buffer gas runs out", "runs_out_then": "the cabin loses diluent with every leak and airlock cycle: build an atmosphere processor", "runs_out_cell": "o2",
+                   "runs_out_note": "The forecast's clock on the buffer gas (nitrogen and argon) the buffer valve tops the cabin up with: Earth's cylinders, or the atmosphere processor and gas works (air chain, 12-19)" },
   "water_clean": { "kind": "mass", "name": "Clean water", "cell": "water", "store": "clean water tank" },
   "water_dirty": { "kind": "mass", "name": "Dirty water", "cell": "water", "store": "dirty water tank" },
   "food":        { "kind": "mass", "name": "Food", "cell": "food", "store": "food store" },
@@ -18,6 +20,7 @@
   "parts":       { "kind": "mass", "name": "Building parts", "store": "parts rack", "tip": "Building parts from the workshop's parts bench: Mars-made buildings take them", "note": "Frames, brackets, panels, ducts and fittings a shop cuts and welds from steel: what a Mars-made building takes besides its Earth core" },
   "polymer":     { "kind": "mass", "name": "Polymer", "cell": "industry", "store": "polymer store", "tip": "From the polymer plant: cabin CO2 and clean water", "note": "Polyethylene the polymer plant makes from cabin CO2 and clean water (old consumables chain): seals, gaskets, liners and film for building parts" },
   "bricks":      { "kind": "mass", "name": "Bricks", "store": "brick stack", "tip": "From the brick press: for the metal shop and the slag heap", "note": "Sintered blocks of regolith and crushed slag from the brick press, stacked beside it: footings, walls and shielding for Mars-made buildings" },
+  "ice":         { "kind": "mass", "name": "Ice", "store": "ice bin", "tip": "Dug by the ice drill from the icy patch; the ice melter turns it into clean water", "note": "Water ice freed from shallow icy ground by the ice drill's heated screen, in its bin until the melter takes it. Dug from the ground, it enters the colony through the drill's intake (the mass ledger's outside column runs negative)" },
   "mission_support": { "kind": "points", "name": "Mission Support", "unit": "MS", "store": "Mission Support account", "note": "Earth's goodwill as a budget (old resupply.mission_support): goals met pay into it, a launch manifest spends it. Not mass: the mass ledger leaves it out, the MS ledger keeps it (earned - spent = held)" },
   "spares":      { "kind": "mass", "name": "Spare parts", "cell": "spares", "store": "spares shelf", "note": "Earth-made spare parts in crates on the cargo pad (old repair_spare: about 40 kg a part, assumed). A repair takes its wear part's spares_kg; the worn parts it replaces leave as the scrap vent" }
 }

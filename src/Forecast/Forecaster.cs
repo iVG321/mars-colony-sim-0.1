@@ -92,6 +92,11 @@ public static class Forecaster
         string? airWhat = null, airCell = null, tempWhat = null, brkPart = null, brkId = null;
         bool brkNoSpares = false;
         var p0 = copy.Probe();
+        var ground0 = copy.DugGround();
+        var groundOutAt = new double?[ground0.Count];
+        var stocks = copy.ClockedStocks();
+        var stock0 = stocks.Select(x => copy.MinStockKg(x.Res)).ToArray();
+        var stockOutAt = new double?[stocks.Count];
         double? spares = null; double sparesEnd = p0.SparesKg;
         double minBat = p0.MinBatteryFrac, minK = p0.MinHomeK, maxK = p0.MaxHomeK;
         int broken0 = p0.Broken;
@@ -131,6 +136,10 @@ public static class Forecaster
             if (temp == null && p.MinHomeK < cold) { temp = sols; tempWhat = "a home under the cold harm line"; }
             if (temp == null && p.MaxHomeK > hot) { temp = sols; tempWhat = "a home over the heat harm line"; }
             if (death == null && copy.Dead > dead0) death = sols;
+            for (int g = 0; g < ground0.Count; g++)
+                if (groundOutAt[g] == null && ground0[g].LeftKg > 1e-6 && copy.GroundLeftKg(ground0[g].Patch) <= 1e-6) groundOutAt[g] = sols;
+            for (int k = 0; k < stocks.Count; k++)
+                if (stockOutAt[k] == null && stock0[k] > 1e-6 && copy.MinStockKg(stocks[k].Res) <= 1e-6) stockOutAt[k] = sols;
             sparesEnd = p.SparesKg;
             if (spares == null && p.RepairKg > 0 && p.SparesKg < p.RepairKg && p0.SparesKg >= p0.RepairKg) spares = sols;
             if (brk == null && p.Broken > broken0)
@@ -160,6 +169,27 @@ public static class Forecaster
         var crowd = copy.FirstCrowdedLanding(start);
         double? crowdAt = crowd is { } cr ? (cr.AtS - start) / sol : null;
         var (crowdThen, crowdThenWhat) = crowdAt is { } ca ? After(ca) : (null, null);
+        // a dug patch running out: inside the horizon if it emptied there, else its dig rate in the run carried on (the soonest patch)
+        string? groundName = null; double? groundOut = null; bool groundIn = false;
+        var ground1 = copy.DugGround();
+        for (int g = 0; g < ground0.Count && g < ground1.Count; g++)
+        {
+            double rate = (ground1[g].DugKg - ground0[g].DugKg) / horizonSols;
+            double? outAt = ground0[g].LeftKg <= 1e-6 ? 0 : groundOutAt[g] ?? (rate > 0 ? horizonSols + ground1[g].LeftKg / rate : null);
+            if (outAt is { } o && (groundOut == null || o < groundOut)) { groundOut = o; groundName = ground0[g].Name; groundIn = o <= horizonSols; }
+        }
+        // a clocked stock (buffer gas...) running out: inside the horizon if it emptied there, else the run's net draw carried on
+        var stockOuts = new List<StockOutSnap>();
+        for (int k = 0; k < stocks.Count; k++)
+        {
+            if (double.IsNaN(stock0[k])) continue;
+            double end = copy.MinStockKg(stocks[k].Res), rate = (stock0[k] - end) / horizonSols;
+            double? outAt = stock0[k] <= 1e-6 ? 0 : stockOutAt[k] ?? (rate > 1e-9 ? horizonSols + end / rate : null);
+            if (outAt is not { } o || o > 2 * horizonSols) continue;
+            var rd = stocks[k].Def;
+            stockOuts.Add(new StockOutSnap(rd.Id, rd.RunsOut, rd.RunsOutThen, rd.RunsOutCell.Length > 0 ? rd.RunsOutCell : rd.Cell, o, o <= horizonSols, stock0[k]));
+        }
+        stockOuts.Sort((a, b) => a.Sols.CompareTo(b.Sols));
         var hits = new List<FloorHitSnap>();
         for (int b = 0; b < floorAt.Length; b++)
             if (floorAt[b] is { } at) hits.Add(new FloorHitSnap(bandNames[b], at, floorCut[b]!));
@@ -178,6 +208,8 @@ public static class Forecaster
             BreakSols = brk, BreakPart = brkPart, BreakBuildingId = brkId, BreakNoSpares = brkNoSpares,
             SparesOutSols = spares ?? (p0.RepairKg > 0 && p0.SparesKg < p0.RepairKg ? 0 : null),
             SparesStartKg = p0.SparesKg, SparesEndKg = sparesEnd, SparesRepairKg = p0.RepairKg,
+            StockOuts = stockOuts,
+            GroundName = groundName, GroundOutSols = groundOut, GroundOutInHorizon = groundIn,
         };
     }
 }

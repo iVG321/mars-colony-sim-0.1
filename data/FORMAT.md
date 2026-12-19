@@ -44,10 +44,19 @@ Header fields for placing and building (all optional except `name`, `footprint`,
 | `menu` | Build-menu group (`food`, `power`, ...). No menu: not in the build menu. |
 | `blurb` | One line for the build menu card. |
 | `unlock` | `start` = in the menu from sol 0. |
+| `sits_on` | A ground kind from `data/ground.json` (`icy_soil`): the whole footprint must stand inside a patch of it, or the ghost goes red ("must stand on shallow icy ground"). |
 
 A placed building is a **site**: it stands in the layout as under way, with a store for its kit and one for each Mars material, and work seats. Each store is filled in the construction band from where that resource is kept at the site (the pad for a kit; for a material a standing building that stores it, outdoors first), one cart load a trip and never a walk for less than a load (or what is still missing); the work goes only as far as the scarcest of them lets it. Crew carry the kit from the pad (`crew.json` `carry_kg` a trip, `crate_load_min` to load), then work the seats; tools draw `power_kw` in the construction band. Taking down is `spine.json` `construction.teardown_share` of the build work and puts the kit back on the pad. Pressurised kinds and homes cannot be taken down. In a scenario, a building with a kits store (the cargo pad) may carry `"kits": { "<kind>": count }`: that many kits of each kind, crated on it at sol 0.
 - A **part** names one of the 12 parts and carries only numbers and a law name. A part may give its own `band` (default: the building's family band) and, for a converter, its own `min_load`.
 - No behaviour flags. If a building seems to need a rule, it is a solver rule in `spine.json` or a new law, and Ivo decides which.
+
+## Ground: `data/ground.json` and a site's `ground`
+
+Kinds of ground (shallow icy soil...) with a name and their numbers. A scenario's site lists its patches: `"ground": [{ "id", "kind", "x", "y", "w", "d" }]`,
+rectangles in metres from the site's origin; copies of a site for scale bring their own. The view draws them; the placement rule reads them for `sits_on`.
+A kind with `depth_m` and `soil_density_kg_m3` is finite: a patch holds w x d x depth x density of soil. A converter of a `sits_on` building whose
+input is `intake_<that kind>` digs the patch it stands on; the patch counts down as it runs, its want is held to what is left (why: "dug out"),
+its card shows what is left in its main product's terms, and the forecast names the sol it runs out.
 
 ## Heat and wear parts
 
@@ -81,3 +90,21 @@ A placed building is a **site**: it stands in the layout as under way, with a st
 - A converter's inputs and outputs must balance by mass (vents and intakes included); an `intake_*` input takes from outside the colony
   (regolith dug, Mars air), a `vent_*` output leaves it (dross, volatiles, relief O2). Both are in the mass ledger.
 - Repairs put the worn parts in the site's `scrap` store (the pad holds a bin) for the scrap crucible; with none they leave as scrap.
+
+## Air chain laws and run-out clocks
+
+- A converter with `"law": "co2_electrolysis"` takes `o2_kg_h` and `efficiency`: Mars CO2 in (an intake), bottled O2 out to its
+  building's tank, CO vented, power from laws.json `co_to_co2_enthalpy` over the efficiency. `"law": "air_separation"` takes
+  `power_kw`, `compressor_efficiency`, `separation_cop`, `delivery_kpa`: Mars air in, buffer gas (`n2_bottled`) out, the spent air
+  vented (laws.json `mars_air_*`, `air_intake_k`, `co2_sublimation_heat`).
+- In `resources.json`, `runs_out` (words, "buffer gas runs out"), `runs_out_then` (what follows) and `runs_out_cell` (the strip cell
+  its row points at) put a forecast clock on that stock at the site holding least of it; Needs you shows it within twice the horizon.
+
+## Airlocks (special)
+
+A building's `"special": { "kind": "airlock", ... }` makes it a lock: `suitports` (cycles that run at once), `pump_kw` (per port, drawn
+for the whole cycle while that port cycles), `cycle_min`, `vestibule_m3` and `pump_down_kpa` (each finished cycle loses the vestibule's
+gas left at that pressure). A colonist going in or out takes the lock of their site that gets them there soonest (the walk to it, the
+whole cycles queued ahead of them over its ports, the walk on); one already standing at a lock uses it. A pressurised kind docks on a
+free hatch (`docks`), so a new lock goes on the end or side hatch of a room.
+

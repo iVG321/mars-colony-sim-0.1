@@ -241,6 +241,9 @@ public static class Program
             foreach (var c in s.Colonists.Skip(int.Parse(legs, Inv)))
                 Console.WriteLine(string.Format(Inv, "  leg {0} {1}: ({2:0.0},{3:0.0}) t{4:0} -> ({5:0.0},{6:0.0}) t{7:0} now t{8:0} {9} out={10}",
                     c.Index, c.Name, c.X0, c.Y0, c.T0, c.X1, c.Y1, c.T1, s.TimeS, c.Doing, c.Outside));
+        foreach (var b in s.Buildings.Where(b => b.Lock != null))
+            Console.WriteLine(string.Format(Inv, "  lock {0}: {1} ports, {2} cycles done, waited {3:0.0} crew-hours for a free port ({4:0.0} min a cycle on average){5}", b.Id, b.Lock!.Ports, b.Lock.Done,
+                b.Lock.WaitedS / 3600, b.Lock.Done > 0 ? b.Lock.WaitedS / 60 / b.Lock.Done : 0, b.Heat is { } v ? string.Format(Inv, ", room {0:0.0} C", v.TempK - 273.15) : ""));
         Console.WriteLine("  crew doing: " + string.Join(", ", s.Colonists.Where(c => c.Doing != CrewDoing.Dead).GroupBy(c => c.Doing).OrderByDescending(g => g.Count()).Select(g => $"{g.Count()} {g.Key}")));
         if (s.Earth is { } e)
         {
@@ -278,6 +281,9 @@ public static class Program
             $"no spares {(f.SparesOutAtRateSols is { } so ? (f.SparesOutSols != null ? $"in {so:0.0} sols" : $"in ~{so:0} sols at this rate") : f.SparesGrowing ? "never at this rate" : $"> {horizon:0} sols (none used)")} ({f.SparesStartKg:0} -> {f.SparesEndKg:0} kg)");
         if (f.StormSeen) Console.WriteLine(string.Format(Inv, "  forecast through the storm: {0}; O2 lowest {1:0.00} kPa, CO2 highest {2:0.000} kPa, coldest home {3:0.0} C",
             MarsColony.Advice.Deck.StormOutlook(s, f), f.StormMinO2Kpa, f.StormMaxCo2Kpa, f.StormMinHomeK - 273.15));
+        foreach (var stk in f.StockOuts) Console.WriteLine(string.Format(Inv, "  stock: {0} in {1}{2:0.0} sols (sol {3:0}), {4:0.0} kg now", stk.What, stk.InHorizon ? "" : "~", stk.Sols, Math.Floor(f.StartSol + stk.Sols), stk.NowKg));
+        if (f.GroundName != null) Console.WriteLine(string.Format(Inv, "  ground: {0} dug out {1}", f.GroundName,
+            f.GroundOutSols is { } gs ? string.Format(Inv, "{0}{1:0} sols (sol {2:0}){3}", f.GroundOutInHorizon ? "in " : "in ~", gs, f.StartSol + gs, f.GroundOutInHorizon ? "" : " at this rate") : "never at this rate"));
         if (f.SeatsFor > 0) Console.WriteLine($"  earth's word on {f.SeatsFor} seats: {f.SeatsWhy}");
         if (f.CrowdedSols is { } cs) Console.WriteLine(string.Format(Inv, "  crowded landing ahead: {0} sol {1:0} ({2}){3}", f.CrowdedShip, Math.Floor(f.StartSol + cs), f.CrowdedNote,
             f.CrowdedThenSols is { } ct ? string.Format(Inv, ", {0} sol {1:0}", f.CrowdedThenWhat, Math.Floor(f.StartSol + ct)) : ""));

@@ -1,0 +1,13 @@
+{
+  "_about": "Kinds of ground on the map. A scenario's site lists its patches (\"ground\": [{ id, kind, x, y, w, d }], metres from the site's origin, a rectangle); a building whose header says sits_on must stand wholly inside a patch of that kind (Placement.OnGround), and the ghost says so. The numbers are for the buildings' notes and the economy view; the drill's own rates are in its parts (they assume this ground).",
+
+  "icy_soil": {
+    "name": "Shallow icy ground",
+    "ice_share": { "value": 0.07, "unit": "kg water / kg dug", "status": "assumption",
+      "source": "Old game reality check 2 (reference/old-data/devices.json ice_drill.process.deposit_material): a 7% deposit; Mars Subsurface Water Ice Mapping (SWIM, NASA/PSI 2019-2021) puts ice within a metre at the mid-latitudes; Phoenix (68 N, 2008) dug pore ice at 5-18 cm; the M-WIP study (Abbud-Madrid et al. 2016) took 2% to 7% as the working range for icy regolith",
+      "note": "Water in the top metre of soil, the near-base patch. The rich deposits farther out (old ice map: rich ice tens to hundreds of metres from base) come with the rovers" },
+    "depth_m": { "value": 0.5, "unit": "m", "status": "assumption", "note": "Dug depth of the shallow icy layer the drill works over its patch (Phoenix found pore ice 5-18 cm down; SWIM: ice within the top metre). Sets how much the patch holds: area x depth x soil density, counted down as it is dug (Model.GroundCapKg, Colony._groundDug). 24 x 20 m x 0.5 m x 1,500 kg/m3 = 360 t of soil, about 25 t of ice at 7%: a few hundred sols of one drill" },
+    "soil_density_kg_m3": { "value": 1500, "unit": "kg/m3", "status": "sourced", "source": "Bulk density of Martian regolith about 1,200-1,600 kg/m3 (Viking and MER soil mechanics, old constants regolith)" },
+    "_finite_note": "Finite (Ivo 12-19): the near patch runs out; the drill stops with \"dug out\" and the forecast names the sol ahead. The rich deposits farther out (old ice map, 1-1.3 km) come with the rovers"
+  }
+}

@@ -33,7 +33,7 @@ public sealed class Bom
     public Dictionary<string, double> HeaterKw { get; } = new(StringComparer.Ordinal);
     public List<(string Source, string Kind, double KgSol, double FullKgSol)> O2 { get; } = new();
     public List<Issue> Issues { get; } = new();
-    public double LoadKw, FirmKw, BatteryNeedKwh, BatteryHaveKwh, CrewAvailH, LockCycles, LocksNeeded, EarthKgWindow, EarthMsWindow, KitKgNew, KitMsNew, GroundM2, SparesKgSol;
+    public double LoadKw, FirmKw, BatteryNeedKwh, BatteryHaveKwh, CrewAvailH, LockCycles, LocksNeeded, LockCapacity, EarthKgWindow, EarthMsWindow, KitKgNew, KitMsNew, GroundM2, SparesKgSol;
 
     public double Duty(Conv cv) => duty.GetValueOrDefault(cv);
     int N(string k) => Count.GetValueOrDefault(k);
@@ -207,6 +207,12 @@ public sealed class Bom
                 .OrderBy(u => p.Rows.First(r => r.Kind == u.Kind && r.Res == "power") is var row && FreeKit(u) ? row.Price - row.Earth : row.Price).FirstOrDefault();
             if (src != null) Add(src, Math.Max(1, (int)Math.Ceiling((LoadKw - FirmKw) / src.FirmKw - 1e-9)), "power");
         }
+        // airlocks: enough suitports for the cycles, the cheapest port first (a Mars-made hall once there are parts and bricks)
+        if (LockCycles > LockCapacity + 1e-9)
+        {
+            var lk = c.Units.Values.Where(u => u.Airlock && (u.Orderable || FreeKit(u))).OrderBy(u => (FreeKit(u) ? 0 : p.Capex(u)) / u.LockPorts).FirstOrDefault();
+            if (lk != null) Add(lk, (int)Math.Ceiling((LockCycles - LockCapacity) / PerLock(lk) - 1e-9), "suitports");
+        }
         BatteryNeedKwh = c.Units.Values.Sum(u => u.BattKwhPerUnit * N(u.Kind));
         BatteryHaveKwh = c.Units.Values.Sum(u => u.StorageKwh * N(u.Kind));
         if (BatteryHaveKwh < BatteryNeedKwh - 1e-9)
@@ -239,7 +245,9 @@ public sealed class Bom
     (double Need, Dictionary<string, double> Avail) Fill(string r, double need, List<(Unit U, Conv C)> who, Func<(Unit U, Conv C), double> per, Func<(Unit U, Conv C), double> cost)
     {
         var byproduct = new HashSet<string>(who.SelectMany(x => x.C.In.Keys).Where(k => k != "power" && k != r && !c.DrainTargets.Contains(k)
-            && !All().Any(y => y.C.Role == "make" && y.C.Main == k) && !c.EarthSells.ContainsKey(k)), StringComparer.Ordinal);
+            && !All().Any(y => y.C.Role == "make" && y.C.Main == k && (!AsLanded || N(y.U.Kind) > 0)) && !c.EarthSells.ContainsKey(k)), StringComparer.Ordinal);
+        // as landed, a resource only an unbuilt plant makes on purpose (bottled O2 before any O2 maker stands) is a by-product too: its users
+        // (the O2 feed) run on what the standing plants give off, as in the runner
         var (made, used) = Flows(cv => who.Any(x => x.C == cv));
         var avail = byproduct.ToDictionary(k => k, k => made.GetValueOrDefault(k) - used.GetValueOrDefault(k), StringComparer.Ordinal);
         // what must be taken away anyway (cabin CO2, dirty water): a maker may take it before the drains do, never more than is made
@@ -287,19 +295,23 @@ public sealed class Bom
             if (!u.Room && u.OperateSeats > 0)
                 LockCycles += 2 * u.OperateSeats * k * u.Convs.Where(cv => cv.Operated).Select(cv => Duty(cv) / cv.MaxDuty).DefaultIfEmpty(0).Max();
         }
-        var lockU = c.Units.Values.FirstOrDefault(u => u.Airlock);
         // idle crew take a chore outside now and then (crew.json chore_share after each indoor stay of inside_stay_h): two cycles each
         double busy = WorkHours();
         double idle = Math.Max(0, Crew * c.DayShare * h - busy) * 3600 / c.SolS * 24;   // local hours, as the crew's day runs
         LockCycles += 2 * idle / c.Data.Crew.Need("inside_stay_h") * c.Data.Crew.Need("chore_share");
-        if (lockU != null)
+        var locks = c.Units.Values.Where(u => u.Airlock).ToList();
+        if (locks.Count > 0)
         {
-            double perLock = c.DayShare * h * 60 / lockU.LockCycleMin;
-            LocksNeeded = Math.Max(1, Math.Ceiling(LockCycles / perLock - 1e-9));
-            Add("life_support", LockCycles * lockU.LockPumpKw * lockU.LockCycleMin / 60 / h);
+            LockCapacity = locks.Sum(u => N(u.Kind) * PerLock(u));
+            LocksNeeded = locks.Sum(u => N(u.Kind));
+            var lk = locks.FirstOrDefault(u => N(u.Kind) > 0) ?? locks[0];   // a cycle costs its pump for the cycle (every lock kind's pump and cycle are alike)
+            Add("life_support", LockCycles * lk.LockPumpKw * lk.LockCycleMin / 60 / h);
         }
         return total;
     }
+
+    /// <summary>Lock cycles a sol one lock of this kind can run: every suitport at once, through the crew's day.</summary>
+    double PerLock(Unit u) => c.DayShare * c.HoursPerSol * 60 / u.LockCycleMin * u.LockPorts;
 
     /// <summary>Crew hours a sol the work takes: plant seats by day and repairs.</summary>
     double WorkHours()
@@ -390,8 +402,8 @@ public sealed class Bom
             if (!u.Orderable && N(u.Kind) > u.Given + u.GivenKits)
                 Issues.Add(new("bad", $"Needs {N(u.Kind)} {u.Def.Name}, has {u.Given}: Earth does not sell its kit and Mars can't make it", u.Kind, null));
         var lockU = c.Units.Values.FirstOrDefault(u => u.Airlock);
-        if (lockU != null && LocksNeeded > N(lockU.Kind))
-            Issues.Add(new(lockU.Orderable ? "warn" : "bad", $"{LockCycles:0} airlock cycles a sol need {LocksNeeded:0} airlocks, it has {N(lockU.Kind)}{(lockU.Orderable ? "" : ": nobody can build another")}", lockU.Kind, null));
+        if (lockU != null && LockCycles > LockCapacity + 1e-9)
+            Issues.Add(new("bad", $"{LockCycles:0} airlock cycles a sol, its {LocksNeeded:0} airlock{(LocksNeeded == 1 ? "" : "s")} run {LockCapacity:0}: nobody can build another", lockU.Kind, null));
         double crewH = CrewHours.Values.Sum();
         if (crewH > CrewAvailH * 1.0001) Issues.Add(new("bad", $"Crew can't keep up: {crewH:0} work hours a sol needed, {CrewAvailH:0} awake ({crewH / CrewAvailH:P0})", null, null));
         if (EarthKgWindow > c.CargoPerWindowKg) Issues.Add(new("bad", $"Earth can't fly it: {EarthKgWindow / 1000:#,0.#} t a window wanted, the fleet carries {c.CargoPerWindowKg / 1000:0} t", null, null));

@@ -52,7 +52,8 @@ public sealed partial class Colony
     double[] _dust;        // per generator, output share left after dust
     double[] _genAge;      // per generator, s running
     int[] _lockQueue;      // per airlock, cycles waiting
-    double[] _lockProgress;
+    double[] _lockWaitS;    // per airlock: colonist-seconds spent waiting for a free suitport, since the start (the queue past its ports, a tick at a time)
+    double[] _lockProgress; // per suitport (Model.APortStart): how far its cycle is, oldest first; the first min(queue, ports) are cycling
     // colonists: permanent people, needs as bulk columns
     string[] _name;        // grows when crew land (Earth.cs), never shrinks
     int[] _home;           // site
@@ -79,6 +80,9 @@ public sealed partial class Colony
     [NotSaved] int _bumpVersion = -1;
     // scratch sized by the model, made by Scratch() in every constructor and on a relayout
     [NotSaved] int[] _dBand = null!;
+    [NotSaved] int[] _cBand = null!;
+    [NotSaved] double[] _groundRate = Array.Empty<double>(); // per ground patch, this tick: kg/s its diggers would take at full run
+    double[] _groundDug = Array.Empty<double>(); // per ground patch: soil dug out of it so far (kg); the patch holds M.GroundCapKg // a converter's band with its building's bump, refreshed when bumps change
     [NotSaved] bool[] _bOff = null!;          // per building: switched off in the plan
     [NotSaved] double[] _netLevel = null!, _fillRate = null!, _drainRate = null!;
     [NotSaved] int[] _wWorkers = null!, _wBuilders = null!;     // per work, this tick: at the seat, at or heading for the seat
@@ -96,7 +100,7 @@ public sealed partial class Colony
     public static Colony Create(GameData data, ScenarioDef scenario, int crewTarget = 0)
     {
         var (sites, entries) = SitePlan.From(scenario, crewTarget);
-        var problem = Placement.CheckLayout(data, entries.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)).ToList());
+        var problem = Placement.CheckLayout(data, entries.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)).ToList(), sites.Ground);
         if (problem != null) throw new DataException($"{scenario.Name}: the starting layout breaks the clearance rule: {problem}");
         var c = new Colony(new Model(data, sites, entries), sites, entries);
         foreach (var line in scenario.Script) c.Plan.Schedule(line);
@@ -117,7 +121,8 @@ public sealed partial class Colony
         _dust = Enumerable.Repeat(1.0, m.GBuilding.Length).ToArray();
         _genAge = new double[m.GBuilding.Length];
         _lockQueue = new int[m.ABuilding.Length];
-        _lockProgress = new double[m.ABuilding.Length];
+        _lockProgress = new double[m.APortStart[m.ABuilding.Length]];
+        _lockWaitS = new double[m.ABuilding.Length];
         _vented = new double[m.VentLabels.Length];
         double gasR = m.Data.Law("gas_constant"), tempK = m.Data.Law("cabin_temp");
 
@@ -183,6 +188,9 @@ public sealed partial class Colony
     void Scratch(Model m)
     {
         _dBand = new int[m.DemandCount];
+        _cBand = new int[m.ConvCount];
+        if (_groundDug.Length != m.GroundCapKg.Length) Array.Resize(ref _groundDug, m.GroundCapKg.Length); // patches never change in a run
+        _groundRate = new double[m.GroundCapKg.Length];
         _bOff = new bool[m.BuildingCount];
         _netLevel = new double[m.NetCount]; _fillRate = new double[m.NetCount]; _drainRate = new double[m.NetCount];
         _dustStep = m.GDustPerSol.Select(d => Math.Pow(1 - d, m.Dt / m.SolS)).ToArray();
@@ -223,14 +231,14 @@ public sealed partial class Colony
         _mHave = (double[])o._mHave.Clone(); _bDone = (double[])o._bDone.Clone(); _builtKg = o._builtKg;
         _level = (double[])o._level.Clone();
         _dust = (double[])o._dust.Clone(); _genAge = (double[])o._genAge.Clone();
-        _lockQueue = (int[])o._lockQueue.Clone(); _lockProgress = (double[])o._lockProgress.Clone();
+        _lockQueue = (int[])o._lockQueue.Clone(); _lockProgress = (double[])o._lockProgress.Clone(); _lockWaitS = (double[])o._lockWaitS.Clone();
         _name = (string[])o._name.Clone(); _home = (int[])o._home.Clone(); _slot = (int[])o._slot.Clone();
         _alive = (bool[])o._alive.Clone();
         _nO2 = (double[])o._nO2.Clone(); _nWater = (double[])o._nWater.Clone(); _nFood = (double[])o._nFood.Clone(); _nSleep = (double[])o._nSleep.Clone();
         _siteAlive = (int[])o._siteAlive.Clone(); _dead = o._dead;
         _mass0 = o._mass0; _massRounding = o._massRounding; _eGen = o._eGen; _eUsed = o._eUsed; _eLoss = o._eLoss;
         _eCurtailed = o._eCurtailed; _stored0 = o._stored0; _energyRounding = o._energyRounding;
-        _vented = (double[])o._vented.Clone();
+        _vented = (double[])o._vented.Clone(); _groundDug = (double[])o._groundDug.Clone();
         _hypoxiaPa = o._hypoxiaPa; _hypoxiaBandPa = o._hypoxiaBandPa; _co2DangerPa = o._co2DangerPa; _co2BandPa = o._co2BandPa; _o2EmptyS = o._o2EmptyS; _waterEmptyS = o._waterEmptyS; _foodEmptyS = o._foodEmptyS;
         _sleepDrainS = o._sleepDrainS; _sleepFillS = o._sleepFillS; _sleepFrom = o._sleepFrom; _sleepTo = o._sleepTo;
         _genWBy = new double[M.GBuilding.Length]; _levelBefore = new double[M.StoreCount];
@@ -249,6 +257,43 @@ public sealed partial class Colony
         Array.Copy(o._genWBy, _genWBy, _genWBy.Length); Array.Copy(o._levelBefore, _levelBefore, _levelBefore.Length);
         _solarW = o._solarW; _genW = o._genW; _loadW = o._loadW; _posed = o._posed;
     }
+
+    /// <summary>The finite ground patches something digs: name, soil left (kg) and soil dug so far (kg). The forecast reads the trend.</summary>
+    public IReadOnlyList<(int Patch, string Name, double LeftKg, double DugKg)> DugGround()
+    {
+        var m = M; var list = new List<(int, string, double, double)>();
+        for (int p = 0; p < m.GroundCapKg.Length; p++)
+        {
+            if (double.IsInfinity(m.GroundCapKg[p])) continue;
+            bool dug = false;
+            for (int c = 0; c < m.ConvCount && !dug; c++) dug = m.CGround[c] == p;
+            if (!dug) continue;
+            string kind = _sites.Ground[p].Kind;
+            list.Add((p, m.Data.Ground.TryGetValue(kind, out var gd) ? gd.Name : kind, Math.Max(0, m.GroundCapKg[p] - _groundDug[p]), _groundDug[p]));
+        }
+        return list;
+    }
+
+    /// <summary>The resources data puts a run-out clock on (resources.json runs_out), by index: the forecast watches their stock.</summary>
+    public IReadOnlyList<(int Res, ResourceDef Def)> ClockedStocks()
+    {
+        var m = M; var list = new List<(int, ResourceDef)>();
+        for (int r = 0; r < m.ResId.Length; r++)
+            if (m.Data.Resources.TryGetValue(m.ResId[r], out var rd) && rd.RunsOut.Length > 0) list.Add((r, rd));
+        return list;
+    }
+
+    /// <summary>A resource's stock at the site that holds least of it (kg; NaN where no site stores it): cheap, for the forecast's tick loop.</summary>
+    public double MinStockKg(int res)
+    {
+        var m = M; double min = double.NaN;
+        for (int n = 0; n < m.NetCount; n++)
+            if (m.NetRes[n] == res && m.NetFinite[n]) { double v = NetLevelNow(n); if (double.IsNaN(min) || v < min) min = v; }
+        return min;
+    }
+
+    /// <summary>Soil left in a ground patch (kg): cheap, for the forecast's tick loop.</summary>
+    public double GroundLeftKg(int patch) => Math.Max(0, M.GroundCapKg[patch] - _groundDug[patch]);
 
     /// <summary>A full copy of the state sharing the immutable model: what the forecast runs ahead on.</summary>
     public Colony Clone() => new(this);
@@ -320,6 +365,11 @@ public sealed partial class Colony
                 int b = m.DBandBase[d];
                 // life support is locked on top: nothing bumps into it or out of it
                 _dBand[d] = b == 0 ? 0 : Math.Clamp(b + Plan.BumpOf(m.BId[m.DOwner[d]]), 1, top);
+            }
+            for (int c = 0; c < m.ConvCount; c++)
+            {
+                int b = m.ConvBand[c];
+                _cBand[c] = b == 0 ? 0 : Math.Clamp(b + Plan.BumpOf(m.BId[m.CBuilding[c]]), 1, top);
             }
         }
 
@@ -398,6 +448,11 @@ public sealed partial class Colony
                 if (n >= 0 && !double.IsNaN(m.NetDrainKg[n]) && DrainHolds(c, n)) _drainRate[n] += m.CInRate[i];
             }
         }
+        if (_groundRate.Length > 0)
+        {
+            Array.Clear(_groundRate);
+            for (int c = 0; c < m.ConvCount; c++) if (m.CGround[c] >= 0 && !Stopped(m.CBuilding[c])) _groundRate[m.CGround[c]] += m.CGroundRate[c];
+        }
         CountOperators();
         for (int c = 0; c < m.ConvCount; c++)
         {
@@ -413,6 +468,7 @@ public sealed partial class Colony
                 if (m.NetStoreStart[n + 1] == m.NetStoreStart[n]) { want = 0; held = HeldNoStore; heldNet = n; break; } // nowhere to put it: it does not run
                 double room = double.PositiveInfinity, full = double.PositiveInfinity;
                 if (!double.IsNaN(m.NetFillKg[n])) room = m.NetFillKg[n] - _netLevel[n];
+                if (m.NetFillBand != null && m.NetFillBand[n * m.Bands + _cBand[c]] is var fb && !double.IsNaN(fb)) room = Math.Min(room, fb - _netLevel[n]);
                 if (m.NetFinite[n]) { full = m.NetCap[n] - _netLevel[n]; finiteOut = true; }
                 double r = Math.Min(room, full);
                 if (double.IsPositiveInfinity(r)) continue;
@@ -433,6 +489,13 @@ public sealed partial class Colony
                 if (double.IsNaN(m.NetDrainKg[n]) || !DrainHolds(c, n)) continue;
                 double w = Math.Max(0, _netLevel[n] - m.NetDrainKg[n]) / (_drainRate[n] * dt);
                 if (w < want) { want = w; held = HeldTarget; heldNet = n; }
+            }
+            if (m.CGround[c] is var gp and >= 0 && want > 0)
+            {
+                // digging a finite patch: what is left of it, shared by everything digging it this tick
+                double left = Math.Max(0, m.GroundCapKg[gp] - _groundDug[gp]);
+                double w = left / (_groundRate[gp] * dt);
+                if (w < want) { want = w; held = HeldDugOut; heldNet = -1; }
             }
             double worn = WearFactor(m.CWear[c]); // a worn part gives less, a broken one nothing
             if (worn < want) { want = worn; held = HeldWorn; heldNet = -1; }
@@ -495,7 +558,7 @@ public sealed partial class Colony
                     break;
                 }
                 case 3: // airlock pump, while a cycle waits
-                    _p.DFull[d] = _lockQueue[idx] > 0 && !Stopped(m.ABuilding[idx]) ? m.APumpW[idx] * dt : 0;
+                    _p.DFull[d] = _lockQueue[idx] > 0 && !Stopped(m.ABuilding[idx]) ? Math.Min(_lockQueue[idx], m.APorts[idx]) * m.APumpW[idx] * dt : 0; // a pump per suitport cycling
                     _p.DMin[d] = 0;
                     break;
                 case 4: // a work's tools, for the crew at it
@@ -574,6 +637,7 @@ public sealed partial class Colony
                 int i = m.CInStart[c] + k;
                 if (m.CInVent[i] >= 0) _vented[m.CInVent[i]] -= run * m.CInRate[i] * dt; // taken in from outside: the vent ledger's column runs negative
             }
+            if (m.CGround[c] >= 0) _groundDug[m.CGround[c]] += run * m.CGroundRate[c] * dt;
         }
 
         // bodies: what each site's crew got, and what leaves them
@@ -643,9 +707,19 @@ public sealed partial class Colony
         for (int a = 0; a < m.ABuilding.Length; a++)
         {
             if (_lockQueue[a] <= 0) continue;
-            _lockProgress[a] += Share(m.AirlockDemand[a]) * dt;
-            if (_lockProgress[a] < m.ACycleS[a]) continue;
-            _lockProgress[a] = 0; _lockQueue[a]--; _lockDone[a]++;
+            // the suitport bank: up to one cycle per port at once, all on the same pump share, so they finish in the order they began
+            int p0 = m.APortStart[a], active = Math.Min(_lockQueue[a], m.APorts[a]);
+            _lockWaitS[a] += (_lockQueue[a] - active) * dt;
+            double step = Share(m.AirlockDemand[a]) * dt;
+            int cycled = 0;
+            for (int k = 0; k < active; k++)
+            {
+                _lockProgress[p0 + k] += step;
+                if (_lockProgress[p0 + k] >= m.ACycleS[a]) cycled++;
+            }
+            if (cycled == 0) continue;
+            for (int k = 0; k < m.APorts[a]; k++) _lockProgress[p0 + k] = k + cycled < active ? _lockProgress[p0 + k + cycled] : 0;
+            _lockQueue[a] -= cycled; _lockDone[a] += cycled;
             int s = m.ASite[a];
             double pTotal = 0;
             foreach (int r in new[] { m.ResO2, m.ResN2, m.ResCo2 })
@@ -657,7 +731,7 @@ public sealed partial class Colony
             foreach (int r in new[] { m.ResO2, m.ResN2, m.ResCo2 })
             {
                 int n = m.SiteNet[s, r];
-                double share = m.AVestibuleM3[a] / m.NetVolume[n] * Math.Min(1, m.APumpDownPa[a] / pTotal);
+                double share = Math.Min(1, cycled * m.AVestibuleM3[a] / m.NetVolume[n] * Math.Min(1, m.APumpDownPa[a] / pTotal));
                 double lost = NetLevelNow(n) * share;
                 TakeFromNet(n, lost);
                 _vented[lockVent] += lost;

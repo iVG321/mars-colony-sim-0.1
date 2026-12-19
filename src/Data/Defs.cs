@@ -22,6 +22,12 @@ public sealed class ResourceDef
     public string Tip { get; init; } = "";
     /// <summary>The top strip cell that shows it ("water", "food", "spares", "industry"), "stores" for a Colony tab row only, or "".</summary>
     public string Cell { get; init; } = "";
+    /// <summary>data "runs_out": the forecast keeps a clock on this stock (the lowest site's) and Needs you names it in these words ("buffer
+    /// gas runs out"), with "runs_out_then" after it (what follows). Empty: no clock.</summary>
+    public string RunsOut { get; init; } = "";
+    public string RunsOutThen { get; init; } = "";
+    /// <summary>data "runs_out_cell": the strip cell its run-out row points at ("o2"); else its own cell.</summary>
+    public string RunsOutCell { get; init; } = "";
 }
 
 /// <summary>A rate of one resource: per second in SI (W for energy, kg/s for mass). A vent output names its label in Vent and has Resource null;
@@ -94,6 +100,8 @@ public sealed class BuildingDef
     public string Unlock { get; init; } = "";
     /// <summary>Header: the one line the build menu shows.</summary>
     public string Blurb { get; init; } = "";
+    /// <summary>Header: the ground kind (data/ground.json) its whole footprint must stand on (an ice drill on icy ground), or null for anywhere.</summary>
+    public string? SitsOn { get; init; }
     public required IReadOnlyList<PartDef> Parts { get; init; }
     public SpecialDef? Special { get; init; }
 
@@ -118,6 +126,9 @@ public sealed class StoreTarget
     public bool DrainVentsOnly;
     /// <summary>Reserve floor per band index (share of the net's capacity a band may not draw it under), or null: the battery's kind of floor, for a store.</summary>
     public double[]? ReserveFloor;
+    /// <summary>Fill target per band index (share of the net's capacity), NaN where the band keeps fill_to: makers in a lower band stop
+    /// short, so the life support makers (the water recycler) always have room. Null if none.</summary>
+    public double[]? FillToFracByBand;
 }
 
 /// <summary>spine.json heat: the setpoints every air volume is held to, and the bands that pay for them.</summary>
@@ -193,7 +204,21 @@ public sealed class SiteDef
     public double X { get; init; }
     public double Y { get; init; }
     public required IReadOnlyList<PlacedBuilding> Buildings { get; init; }
+    /// <summary>Ground patches of the site (an icy field), in metres from the site's origin.</summary>
+    public IReadOnlyList<GroundPatch> Ground { get; init; } = Array.Empty<GroundPatch>();
 }
+
+/// <summary>A kind of ground (data/ground.json): what it is called and its numbers (ice share of the dug soil...), as written.</summary>
+public sealed class GroundDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required IReadOnlyDictionary<string, double> Num { get; init; }
+}
+
+/// <summary>A patch of ground on the map: a rectangle (centre x, y and size w along x, d along y, metres) of one ground kind.
+/// Never changes during a run; a building whose header says sits_on must stand wholly inside a patch of that kind.</summary>
+public readonly record struct GroundPatch(string Id, string Kind, double X, double Y, double W, double D);
 
 public sealed record LinkDef(string Kind, string From, string To);
 
@@ -231,6 +256,8 @@ public sealed class GameData
     public EventsDef Events { get; init; } = new();
     /// <summary>HALE-9's hint levers (data/hints.json): when a hint fires and what its button offers. Advice reads them; the sim never does.</summary>
     public HintsDef Hints { get; init; } = new();
+    /// <summary>Ground kinds (data/ground.json) by id.</summary>
+    public IReadOnlyDictionary<string, GroundDef> Ground { get; init; } = new Dictionary<string, GroundDef>();
 
     public double Law(string key) => Laws.TryGetValue(key, out var v) ? v : throw new DataException($"laws.json is missing '{key}'");
 }

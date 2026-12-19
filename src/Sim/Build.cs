@@ -28,7 +28,7 @@ public sealed partial class Colony
             {
                 if (!data.Buildings.TryGetValue(p.Kind, out var def) || def.Menu == null || !def.Buildable) return;
                 double rot = ((Math.Round(p.Rot / 90.0) * 90) % 360 + 360) % 360;
-                var check = Placement.Check(data, p.Kind, p.X, p.Y, rot, layout.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)));
+                var check = Placement.Check(data, p.Kind, p.X, p.Y, rot, layout.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)), null, _sites.Ground);
                 if (!check.Ok) return;
                 string id;
                 do id = $"{p.Kind}-{++_placed}"; while (layout.Any(e => e.Id == id));
@@ -349,10 +349,14 @@ public sealed partial class Colony
         }
 
         int A = m.ABuilding.Length;
-        var lq = new int[A]; var lp = new double[A]; var ld = new long[A];
+        var lq = new int[A]; var lp = new double[m.APortStart[A]]; var ld = new long[A]; var lw = new double[A];
         for (int a = 0; a < A; a++)
             for (int j = 0; j < old.ABuilding.Length; j++)
-                if (old.BId[old.ABuilding[j]] == m.BId[m.ABuilding[a]]) { lq[a] = _lockQueue[j]; lp[a] = _lockProgress[j]; ld[a] = _lockDone[j]; }
+                if (old.BId[old.ABuilding[j]] == m.BId[m.ABuilding[a]])
+                {
+                    lq[a] = _lockQueue[j]; ld[a] = _lockDone[j]; lw[a] = _lockWaitS[j];
+                    for (int k = 0; k < Math.Min(m.APorts[a], old.APorts[j]); k++) lp[m.APortStart[a] + k] = _lockProgress[old.APortStart[j] + k];
+                }
 
         var vented = new double[m.VentLabels.Length];
         for (int v = 0; v < old.VentLabels.Length; v++) vented[Array.IndexOf(m.VentLabels, old.VentLabels[v])] = _vented[v]; // kept first, in order
@@ -408,7 +412,7 @@ public sealed partial class Colony
         (_volMachW, _volCrewW, _volLsW, _volCfW, _volLossW, _volRadW, _volLsAsk, _volCfAsk, _volRadWant, _volRadCap)
             = (vPic[0], vPic[1], vPic[2], vPic[3], vPic[4], vPic[5], vPic[6], vPic[7], vPic[8], vPic[9]);
         _wear = wear; _wearRun = wearRun; _jSpares = jSp; _jDone = jDone;
-        _lockQueue = lq; _lockProgress = lp; _lockDone = ld;
+        _lockQueue = lq; _lockProgress = lp; _lockDone = ld; _lockWaitS = lw;
         _vented = vented;
         foreach (var (site, kg) in lostSpares) PutInNet(m.SiteNet[site, m.ResSpares], kg);
         foreach (var (site, res, kg) in lostLoads) PutInNet(m.SiteNet[site, res], kg); // resource indices are the same in both models (data, not layout)

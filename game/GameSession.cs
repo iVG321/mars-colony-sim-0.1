@@ -162,6 +162,7 @@ public partial class GameSession : Node3D
         _world = new WorldLayer();
         AddChild(_world);
         _world.Build(_rect);
+        _world.Ground(s.Ground);
         _buildings = new BuildingLayer();
         AddChild(_buildings);
         _buildings.RememberHeights(_data);

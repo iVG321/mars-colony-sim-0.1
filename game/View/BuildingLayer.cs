@@ -39,7 +39,7 @@ public sealed partial class BuildingLayer : Node3D
         string? variant = null;
         if (def.Model == "wind_turbine" && def.Parts.FirstOrDefault(p => p.Type == PartType.Generator) is { } g)
             variant = Models.Models.TurbineVariant(g.Get("rotor_radius_m", 10), g.Get("hub_height_m", 20));
-        return Models.Models.For(def.Model, (float)def.FootprintW, (float)def.FootprintD, HeightOf(def.Model), AccentOf(data.Spine.FamilyBand[def.Family]), variant);
+        return Models.Models.For(def.Model, (float)def.FootprintW, (float)def.FootprintD, HeightOf(def.Model), def.Family == "water" ? ViewStyle.Kit.Water : AccentOf(data.Spine.FamilyBand[def.Family]), variant);
     }
 
     /// <summary>From a snapshot; again whenever its layout version moves (a site placed, finished or gone). Buildings do not move otherwise.</summary>
@@ -252,8 +252,11 @@ public sealed partial class BuildingLayer : Node3D
     /// <summary>Model heights (m), from the old view data's heights for these models.</summary>
     public static float HeightOf(string model) => model switch
     {
-        "habitat_h1" => 4.9f, "airlock" => 3.3f, "solar_tile" => 2.6f, "battery_bank" => 1.6f, "kilopower" => 3.0f,
+        "habitat_h1" => 4.9f, "airlock" => 3.3f, "airlock_mars" => 3.3f, "solar_tile" => 2.6f, "battery_bank" => 1.6f, "kilopower" => 3.0f,
         "command_hub" => 3.4f, "grow_module" => 2.8f, "wind_turbine" => 22f, "cargo_pad" => 1.2f,
+        "ice_drill" => 3.9f, "ice_melter" => 1.8f, "water_recycler" => 2.0f, "water_tank" => 1.5f,
+        "oxygen_unit" => 2.1f, "oxygen_unit_twin" => 2.5f, "oxygen_works" => 5.0f, "stack_skid" => 2.2f, "gas_works" => 6.5f, "air_plant" => 7.0f,
+        "amine_scrubber" => 2.1f, "gas_tanks" => 1.4f,   // old devices.json view.height of each (the air pass)
         _ => 2.5f,
     };
 

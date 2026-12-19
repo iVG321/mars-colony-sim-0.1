@@ -47,6 +47,10 @@ public static class Cards
             lines.Add(string.Format(Inv, "{0}: condition {1:0}%, output {2:0}%, {3}; a repair takes {4:0} kg of spares{5}", w.Part, w.Condition * 100, w.Output * 100,
                 w.Broken ? "broken" : w.SolsToBreak is { } t ? string.Format(Inv, "breaks in {0:0.0} sols at today's run", t) : "idle, not wearing",
                 w.SparesKg, w.Repair != null ? $" ({Why.Repair(w)})" : ""));
+        if (b.Lock is { } lk)
+            lines.Add(string.Format(Inv, "Suitports: {0} of {1} cycling, {2} waiting behind them, {3:0} min a cycle; {4} cycles since landing", lk.Cycling, lk.Ports, lk.Waiting, lk.CycleS / 60, lk.Done));
+        if (b.Ground is { } gr)
+            lines.Add(string.Format(Inv, "{0}: {1:0.0} of {2:0.0} t {3} left in the patch", gr.Name, gr.LeftKg / 1000, gr.CapKg / 1000, Why.Res(b.Labels, gr.Yield)));
         if (b.Cleaning != null || b.Dust < 1)
             lines.Add(string.Format(Inv, "Dust: {0:0}% of its output left{1}", b.Dust * 100, b.Cleaning != null ? $" ({Why.Clean(b.Cleaning)})" : ""));
         return new Card($"{b.Name}  ({b.Id})", Why.Line(b, cuts), lines);

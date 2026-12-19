@@ -63,6 +63,10 @@ public static class Why
         double share = main.AskedPerS > 0 ? main.GotPerS / main.AskedPerS : 0;
         string state = share <= 1e-9 ? "off" : string.Format(Inv, "at {0:0}%", share * 100);
         string who = cuts.Count > 1 || main.Part == b.Name ? b.Name : $"{b.Name} ({main.Part})";
+        // a machine starved of a material (the melter with an empty ice bin) waits on it, as a plant does: "waiting: ice (ice bin empty)"
+        if (main.Reason is CutWhy.Short or CutWhy.InputShort && (main.Reason == CutWhy.InputShort ? main.LimitResource ?? main.Resource : main.Resource) != "power"
+            && b.Parts.FirstOrDefault(p => p.Name == main.Part) is { } part && PartState(b, part, cuts) is { } waits)
+            return $"{(main.Part == b.Name || b.Parts.Count == 1 ? b.Name : $"{b.Name} ({main.Part})")} {waits}";
         return $"{who} {state}: {Reason(b.Labels, main.Reason, main.Cause, main.Band, main.Resource, main.LimitResource)}";
     }
 
@@ -123,6 +127,7 @@ public static class Why
                 case HeldWhy.NoStore: return $"off: nowhere to put the {Res(L, res)} (no {StoreName(L, res)})";
                 case HeldWhy.Target: return p.Want <= 1e-9 ? $"idle: {Res(L, res)} at its target" : string.Format(Inv, "eased to {0:0}%: {1} near its target", p.Run * 100, Res(L, res));
                 case HeldWhy.Worn: return string.Format(Inv, "at {0:0}%: worn", p.Run * 100);
+                case HeldWhy.DugOut: return p.Want <= 1e-9 ? $"off: {b.Ground?.Name.ToLowerInvariant() ?? "its ground"} dug out" : string.Format(Inv, "at {0:0}%: the last of the {1}", p.Run * 100, b.Ground?.Name.ToLowerInvariant() ?? "ground");
             }
         }
         return null;
@@ -252,6 +257,7 @@ public static class Why
             PlaceProblem.Overlap => $"on top of {name}",
             PlaceProblem.Clearance => string.Format(Inv, "too close to {0}, needs {1:0.#} m (has {2:0.#} m)", name, c.NeedM, Math.Max(0, c.GapM)),
             PlaceProblem.MustDock => "must dock to a port: bring it to a green port mark and it snaps on",
+            PlaceProblem.OffGround => $"must stand on {(c.BlockerKind != null && data.Ground.TryGetValue(c.BlockerKind, out var g) ? g.Name.ToLowerInvariant() : "its ground")}: move it inside the marked patch",
             _ => "not a building this game has",
         };
     }

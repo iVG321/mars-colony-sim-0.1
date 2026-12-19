@@ -84,6 +84,7 @@ internal sealed class Model
     public readonly double[] NetEffIn, NetEffOut;
     public readonly double[] NetFillKg, NetDrainKg; // NaN = no target
     public readonly bool[] NetDrainVentsOnly; // the drain target holds back only converters with a vent output (spine drain_vents_only)
+    public readonly double[]? NetFillBand;          // [net * Bands + band]: a band's own fill target (kg, spine fill_to_frac_by_band), NaN where it keeps NetFillKg; null if none has one
     public readonly double[]? NetFloor;             // [net * Bands + band]: a store's reserve floor by band (spine store_targets reserve_floor), null if none has one
     public readonly int[] NetStoreStart, NetStoreList;
     public int NetCount => NetRes.Length;
@@ -98,6 +99,8 @@ internal sealed class Model
     public readonly int[] CBuilding;
     public readonly string[] CName;
     public readonly double[] CMinLoad;
+    public readonly int[] CGround; public readonly double[] CGroundRate; // per converter: the ground patch its intake digs (-1 none), kg/s dug at full run
+    public readonly double[] GroundCapKg;                                 // per ground patch: the soil it holds at the start (area x depth_m x soil_density_kg_m3)
     public readonly int[] CInStart, CInCount, CInRes, CInNet, CInVent; public readonly double[] CInRate; // an intake: CInRes -1, CInVent its label
     public readonly int[] COutStart, COutCount, COutNet, COutVent; public readonly double[] COutRate;
     public readonly string[] VentLabels;
@@ -143,6 +146,9 @@ internal sealed class Model
     // airlocks (special, fenced: posts a want, never cuts)
     public readonly int[] ABuilding, APowerNet, ASite;
     public readonly double[] APumpW, ACycleS, AVestibuleM3, APumpDownPa;
+    public readonly int[] APorts, APortStart;   // suitports per lock (cycles that run at once); each lock's first slot in the per-port arrays
+    public readonly double[] AOutX, AOutY;      // the way out of each lock: the unit step from the room it docks on to the lock (axis-snapped)
+    public readonly int[] SiteLockStart, SiteLockList; // per site: its airlocks
 
     // demand template: converter inputs first (contiguous per converter), then places, crew, airlocks
     public readonly int DemandCount;
@@ -234,13 +240,14 @@ internal sealed class Model
         var sCh = new List<double>(); var sDis = new List<double>(); var sVol = new List<double>(); var sLeak = new List<double>(); var sAir = new List<bool>();
         var netEff = new double[N]; var netEffSet = new bool[N];
         var cB = new List<int>(); var cName = new List<string>(); var cMin = new List<double>();
+        var cGround = new List<int>(); var cGroundRate = new List<double>();
         var cInS = new List<int>(); var cInC = new List<int>(); var inRes = new List<int>(); var inNet = new List<int>(); var inRate = new List<double>();
         var cOutS = new List<int>(); var cOutC = new List<int>(); var outNet = new List<int>(); var outVent = new List<int>(); var outRate = new List<double>();
         var vents = new List<string>(keepVents ?? Array.Empty<string>()); // the kept columns first, so every index points into VentLabels
         var gB = new List<int>(); var gN = new List<int>(); var gL = new List<int>();
         var gA = new List<double>(); var gE = new List<double>(); var gD = new List<double>(); var gW = new List<double>(); var gF = new List<double>(); var gRa = new List<double>(); var gLi = new List<double>();
         var pB = new List<int>(); var pN = new List<int>(); var pS = new List<int>(); var pSeats = new List<double>(); var pW = new List<double>(); var pBand = new List<int>();
-        var aB = new List<int>(); var aN = new List<int>(); var aS = new List<int>(); var aW = new List<double>(); var aC = new List<double>(); var aV = new List<double>(); var aP = new List<double>();
+        var aB = new List<int>(); var aN = new List<int>(); var aS = new List<int>(); var aW = new List<double>(); var aC = new List<double>(); var aV = new List<double>(); var aP = new List<double>(); var aPorts = new List<int>();
         var startLevels = new List<(int store, double kg)>();
         StartStore = new List<(int, double)>();
 
@@ -376,13 +383,20 @@ internal sealed class Model
                         {
                             int c = cB.Count;
                             cB.Add(b); cName.Add(part.Name ?? def.Name);
+                            int under = def.SitsOn != null ? Placement.GroundUnder(def, pb.X, pb.Y, pb.Rot, plan.Ground) : -1;
+                            cGround.Add(-1); cGroundRate.Add(0);
                             cMin.Add(part.Get("min_load", Spine.MinLoadDefault));
                             var (ins, outs) = Rates.ConverterFlows(data, part);
                             double massIn = 0, massOut = 0;
                             cInS.Add(inRes.Count);
                             foreach (var f in ins)
                             {
-                                if (f.Resource == null) { inRes.Add(-1); inNet.Add(-1); cInVent.Add(Vent(f.Vent!)); inRate.Add(f.PerSecond); massIn += f.PerSecond; continue; } // an intake from outside
+                                if (f.Resource == null)
+                                {
+                                    // an intake from outside; one of the ground it sits on digs that patch, which counts down
+                                    if (under >= 0 && f.Vent == "intake_" + def.SitsOn) { cGround[c] = under; cGroundRate[c] += f.PerSecond; }
+                                    inRes.Add(-1); inNet.Add(-1); cInVent.Add(Vent(f.Vent!)); inRate.Add(f.PerSecond); massIn += f.PerSecond; continue;
+                                }
                                 int r = R(f.Resource);
                                 inRes.Add(r); inNet.Add(SiteNet[s, r]); inRate.Add(f.PerSecond); cInVent.Add(-1);
                                 if (ResKind[r] != ResourceKind.Energy) massIn += f.PerSecond;
@@ -500,7 +514,7 @@ internal sealed class Model
                 {
                     if (sp.Kind != "airlock") throw new DataException($"{def.Id}: unknown special '{sp.Kind}'");
                     aB.Add(b); aN.Add(SiteNet[s, ResPower]); aS.Add(s);
-                    aW.Add(sp.Need("pump_kw") * 1000); aC.Add(sp.Need("cycle_min") * 60); aV.Add(sp.Need("vestibule_m3")); aP.Add(sp.Need("pump_down_kpa") * 1000);
+                    aW.Add(sp.Need("pump_kw") * 1000); aPorts.Add(Math.Max(1, (int)Math.Round(sp.Need("suitports")))); aC.Add(sp.Need("cycle_min") * 60); aV.Add(sp.Need("vestibule_m3")); aP.Add(sp.Need("pump_down_kpa") * 1000);
                 }
             }
         }
@@ -524,6 +538,9 @@ internal sealed class Model
         SBuilding = sB.ToArray(); SRes = sR.ToArray(); SNet = sN.ToArray(); SCap = sCap.ToArray(); SChargeW = sCh.ToArray();
         SDischargeW = sDis.ToArray(); SVolume = sVol.ToArray(); SLeakPerS = sLeak.ToArray(); SAir = sAir.ToArray();
         CBuilding = cB.ToArray(); CName = cName.ToArray(); CMinLoad = cMin.ToArray();
+        CGround = cGround.ToArray(); CGroundRate = cGroundRate.ToArray();
+        GroundCapKg = plan.Ground.Select(g => data.Ground.TryGetValue(g.Kind, out var gd) && gd.Num.TryGetValue("depth_m", out var dep) && gd.Num.TryGetValue("soil_density_kg_m3", out var rho)
+            ? g.W * g.D * dep * rho : double.PositiveInfinity).ToArray();
         CInStart = cInS.ToArray(); CInCount = cInC.ToArray(); CInRes = inRes.ToArray(); CInNet = inNet.ToArray(); CInRate = inRate.ToArray();
         COutStart = cOutS.ToArray(); COutCount = cOutC.ToArray(); COutNet = outNet.ToArray(); COutVent = outVent.ToArray(); COutRate = outRate.ToArray();
         foreach (var fixedLabel in new[] { "leak", "airlock", "spill", "scrap" }) Vent(fixedLabel);
@@ -532,6 +549,8 @@ internal sealed class Model
         GRatedW = gW.ToArray(); GFadePerYear = gF.ToArray(); GRampS = gRa.ToArray(); GLifeYears = gLi.ToArray();
         PBuilding = pB.ToArray(); PNet = pN.ToArray(); PSite = pS.ToArray(); PSeats = pSeats.ToArray(); PPowerW = pW.ToArray(); PBand = pBand.ToArray();
         ABuilding = aB.ToArray(); APowerNet = aN.ToArray(); ASite = aS.ToArray(); APumpW = aW.ToArray(); ACycleS = aC.ToArray(); AVestibuleM3 = aV.ToArray(); APumpDownPa = aP.ToArray();
+        APorts = aPorts.ToArray(); APortStart = new int[APorts.Length + 1];
+        for (int a = 0; a < APorts.Length; a++) APortStart[a + 1] = APortStart[a] + APorts[a];
         StartStore.AddRange(startLevels);
 
         // ---- nets: stores, volumes, capacity, efficiency, targets
@@ -568,6 +587,11 @@ internal sealed class Model
                 if (t.DrainToKg is { } d) NetDrainKg[n] = d;
                 if (t.DrainToFrac is { } df) NetDrainKg[n] = df * NetCap[n];
                 NetDrainVentsOnly[n] = t.DrainVentsOnly;
+                if (t.FillToFracByBand is { } fb)
+                {
+                    NetFillBand ??= Enumerable.Repeat(double.NaN, N * Bands).ToArray();
+                    for (int b = 0; b < Bands; b++) NetFillBand[n * Bands + b] = fb[b] * NetCap[n];
+                }
                 if (t.ReserveFloor is { } rf) { NetFloor ??= new double[N * Bands]; for (int b = 0; b < Bands; b++) NetFloor[n * Bands + b] = rf[b]; }
             }
         }
@@ -688,6 +712,29 @@ internal sealed class Model
         // where colonists can go: each site's airlock and its outdoor buildings (no air volume, not an airlock)
         SiteAirlock = Enumerable.Repeat(-1, S).ToArray();
         for (int a = ABuilding.Length - 1; a >= 0; a--) SiteAirlock[ASite[a]] = a;
+        SiteLockStart = new int[S + 1];
+        for (int a = 0; a < ABuilding.Length; a++) SiteLockStart[ASite[a] + 1]++;
+        for (int s = 0; s < S; s++) SiteLockStart[s + 1] += SiteLockStart[s];
+        SiteLockList = new int[ABuilding.Length];
+        var lockFill = (int[])SiteLockStart.Clone();
+        for (int a = 0; a < ABuilding.Length; a++) SiteLockList[lockFill[ASite[a]]++] = a;
+        // each lock's way out: away from the nearest room of its site (the one it docks on), along the footprint's main axis
+        AOutX = new double[ABuilding.Length]; AOutY = new double[ABuilding.Length];
+        for (int a = 0; a < ABuilding.Length; a++)
+        {
+            int lb = ABuilding[a], room = -1; double best = double.PositiveInfinity;
+            for (int b = 0; b < BId.Length; b++)
+            {
+                if (b == lb || !BIndoor[b] || BAirlock[b] >= 0 || BSite[b] != ASite[a]) continue;
+                double gx = Math.Max(0, Math.Abs(BX[b] - BX[lb]) - BHalfX[b] - BHalfX[lb]), gy = Math.Max(0, Math.Abs(BY[b] - BY[lb]) - BHalfY[b] - BHalfY[lb]);
+                double g = gx * gx + gy * gy;
+                if (g < best) { best = g; room = b; }
+            }
+            double dx = room >= 0 ? BX[lb] - BX[room] : 1, dy = room >= 0 ? BY[lb] - BY[room] : 0;
+            // the side of the room it sits off: the axis on which the two footprints do not overlap
+            bool alongX = room < 0 || Math.Abs(dx) - BHalfX[room] - BHalfX[lb] > Math.Abs(dy) - BHalfY[room] - BHalfY[lb];
+            if (alongX) { AOutX[a] = dx >= 0 ? 1 : -1; AOutY[a] = 0; } else { AOutX[a] = 0; AOutY[a] = dy >= 0 ? 1 : -1; }
+        }
         var outCount = new int[S + 1];
         bool Chore(int b) => !BIndoor[b] && BAirlock[b] < 0 && BState[b] == LayoutEntry.Standing;
         for (int b = 0; b < BId.Length; b++) if (Chore(b)) outCount[BSite[b] + 1]++;

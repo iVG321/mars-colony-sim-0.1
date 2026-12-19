@@ -301,6 +301,22 @@ public static partial class Deck
             if (f.FoodSols is { } fd && !OnShipRow(fd)) needs.Add(new Need($"{NameOf(InCell(s, "food"), 0)} runs out in {Sols(fd)}", "the forecast's store hits zero", Clock(fd), "food", null));
             if (f.BatteryEmptySols is { } be) needs.Add(new Need($"Battery empty in {Sols(be)}", "everything above the life support floor gets cut first", Clock(be), "battery", null));
             needs.AddRange(FloorNeeds(s, f));
+            // a dug patch running out: loud inside the forecast, a quiet heads-up within twice its length (carried on at this rate)
+            if (f.GroundOutSols is { } go && go <= 1e-9)
+                needs.Add(new Need($"{f.GroundName} dug out", "its drills stand idle: water now rests on the recyclers and Earth", Tone.Notice, "water", null));
+            else if (f.GroundOutSols is { } go2 && go2 <= 2 * f.HorizonSols)
+                needs.Add(new Need($"{f.GroundName} dug out in {(f.GroundOutInHorizon ? "" : "about ")}{Sols(go2)}",
+                    string.Format(Inv, "sol {0:0}{1}: its drills stop", f.StartSol + go2, f.GroundOutInHorizon ? "" : " at this rate"),
+                    f.GroundOutInHorizon ? Clock(go2) : Tone.Notice, "water", null));
+            // a clocked stock (resources.json runs_out): loud inside the forecast, a quiet heads-up within twice its length
+            foreach (var so in f.StockOuts)
+            {
+                string what = char.ToUpperInvariant(so.What[0]) + so.What[1..];
+                if (so.Sols <= 1e-9) needs.Add(new Need($"{what}: none left", so.Then, Tone.Warning, so.Cell, null));
+                else needs.Add(new Need($"{what} in {(so.InHorizon ? "" : "about ")}{Sols(so.Sols)}",
+                    string.Format(Inv, "sol {0:0}{1}{2}", f.StartSol + so.Sols, so.InHorizon ? "" : " at this rate", so.Then.Length > 0 ? ": " + so.Then : ""),
+                    so.InHorizon ? Clock(so.Sols) : Tone.Notice, so.Cell, null));
+            }
             if (f.TempSols is { } ts && !OnShipRow(ts)) needs.Add(new Need($"{(f.TempWhat?.Contains("cold") == true ? "Cold" : "Heat")} harm in {Sols(ts)}", f.TempWhat ?? "", Clock(ts), "temp", null));
             if (f.BreakSols is { } bk)
             {
@@ -458,6 +474,10 @@ public static partial class Deck
                 string.Format(Inv, "{0}: condition {1:0}%, output {2:0}%. {3}. A repair takes {4:0} kg of spares{5}", w.Part, w.Condition * 100, w.Output * 100,
                     w.SolsToBreak is { } t2 ? string.Format(Inv, "Breaks in {0:0.0} sols at today's run ({1:0}%)", t2, w.RunShare * 100) : "Not running: it does not wear",
                     w.SparesKg, w.Repair != null ? $"; repair: {Why.Repair(w)}" : "")));
+        if (b.Ground is { } gr)
+            state.Add(new DeckRow(gr.Name, string.Format(Inv, "{0:0.0} t {1} left", gr.LeftKg / 1000, Why.Res(b.Labels, gr.Yield)),
+                gr.LeftKg <= 0 ? Tone.Warning : gr.LeftKg < gr.CapKg * 0.2 ? Tone.Notice : Tone.Calm,
+                string.Format(Inv, "The patch it digs held {0:0.0} t of {1} at the start; every digger on it shares what is left. Dug out, the drill stops", gr.CapKg / 1000, Why.Res(b.Labels, gr.Yield))));
         if (b.Cleaning != null || b.Dust < 1)
             state.Add(new DeckRow("Dust", string.Format(Inv, "{0:0}% output", b.Dust * 100), b.Cleaning != null ? Tone.Notice : Tone.Calm, b.Cleaning != null ? Why.Clean(b.Cleaning) : "Cleaned when the dust takes a tenth (spine wear.clean_below)"));
         if (b.Radiator is { } rad)
