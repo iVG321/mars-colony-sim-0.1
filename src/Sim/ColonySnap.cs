@@ -157,11 +157,10 @@ public sealed partial class Colony
         }
         var d0 = m.Data;
         double solsNow = _time / m.SolS;
-        double ls = Solar.Ls(solsNow, d0.Law("start_ls"), d0.Law("sols_per_year"), d0.Law("eccentricity"), d0.Law("ls_perihelion"));
+        double ls = Rates.Ls(d0, solsNow);
         double cosZ = Solar.CosZenith(d0.Law("latitude"), ls, d0.Law("obliquity"), LocalHour);
         double az = Solar.AzimuthDeg(d0.Law("latitude"), ls, d0.Law("obliquity"), LocalHour);
-        double au = Solar.DistanceAu(ls, d0.Law("semi_major_axis"), d0.Law("eccentricity"), d0.Law("ls_perihelion"));
-        double sun = Solar.Horizontal(cosZ, au, d0.Law("solar_constant"), d0.Law("clear_tau"), d0.Law("diffuse_share"), d0.Law("flux_normalisation"));
+        double sun = Rates.SunW(d0, solsNow, LocalHour);
         double batCap = 0;
         for (int i = 0; i < m.StoreCount; i++) if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) batCap += m.SCap[i];
 
