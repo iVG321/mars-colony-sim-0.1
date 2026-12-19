@@ -56,7 +56,8 @@ Unsure moments:
 - 07 group box: one of the three rings sat under the base wall; only the "3 colonists" tag and the card told me how many I had.
 - 08 the Build keycap (bottom right): my first click only raised its tooltip, the menu did not open. The Build tab in the console did.
 - 08 and 21: opening the Build or Jobs tab dropped my selection without a word (the 3-colonist group, then Ada). I boxed them
-  again after placing the site. Open: keep the selection when a console tab opens, or say "selection cleared".
+  again after placing the site. Fixed in 499299e: a tab opens over the selection, a gold hint names what is still picked.
+  The dead Build keycap was the same bug: it cleared a single pick but not a group, so the group card stayed up.
 - 11 site hover: the hover tag "Regolith digger site 0%" sat on top of the site's own label; both were unreadable.
 - 12/13 group haul order: the toast said three took it, but the group card marked only Chen "your order"; Bram and Dara showed
   plain "loading the cart" / "hauling kit". Their order waited behind the load in hand and was taken a moment later.
@@ -67,7 +68,7 @@ Unsure moments:
   is the body width on screen, small at that zoom.
 - 33 I clicked the grey block (the dummy lab) and nothing happened, no card, no word. Open: stand-in loads cannot be picked.
 - 44 death run: switching off the small Kilopower (the last heat source, battery empty) asked "Without it the forecast sees no
-  new cut in the next 2 sols". True for power bands, but the crew froze nine hours later. Open: the confirm should name the
-  cold (rooms under the 10 °C line) as well as cuts.
+  new cut in the next 2 sols". True for power bands, but the crew froze nine hours later. Fixed in 0340e80: it lists the deaths
+  inside its 2-sol window and the cold line when it comes sooner ("under the cold harm line sol 2 00:22 (with it: sol 2 05:45)").
 - 47 three of four died "in Simple airlock" with "their home's air at -14 °C": the place is right (they went to the airlock),
   the line reads oddly. Left as is.
