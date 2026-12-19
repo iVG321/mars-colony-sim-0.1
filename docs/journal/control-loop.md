@@ -64,11 +64,33 @@ Unsure moments:
   Fixed in 1ea30c3: crew lists say "your order next" while an order waits, "seat" for a seat.
 - 14 go here never ended: Ada stood at her spot five hours, through lunch, card still "live". Fixed in 1ea30c3:
   a go-here ends when its stay is up (about an hour), with a "go to the spot, done" toast.
-- 23 I clicked Ada at the digger at dusk and got the digger. The card said so plainly, but I meant her. Open: the pick radius
-  is the body width on screen, small at that zoom.
+- 23 I clicked Ada at the digger at dusk and got the digger. The card said so plainly, but I meant her. Fixed in e86de68:
+  a colonist within 30 px of the click wins over the building they stand at.
 - 33 I clicked the grey block (the dummy lab) and nothing happened, no card, no word. Open: stand-in loads cannot be picked.
 - 44 death run: switching off the small Kilopower (the last heat source, battery empty) asked "Without it the forecast sees no
   new cut in the next 2 sols". True for power bands, but the crew froze nine hours later. Fixed in 0340e80: it lists the deaths
   inside its 2-sol window and the cold line when it comes sooner ("under the cold harm line sol 2 00:22 (with it: sol 2 05:45)").
 - 47 three of four died "in Simple airlock" with "their home's air at -14 °C": the place is right (they went to the airlock),
   the line reads oddly. Left as is.
+
+## Round 2 (after merging main 4f52e30), verified in play at 1x, shots 50-82
+
+Ivo's five, each its own commit, then a Normal start at 1x, mouse only, sol 0 08:00 to 19:13:
+- e84adbd: clicking the building still picked under a tab kept the tab up, so the card never came. A click on a thing now
+  always opens its card, and the gold "still selected" line is clickable. Checked on the Kilopower (53-57) and on the
+  digger site (70-72).
+- e86de68: a colonist within 30 px of the click wins over the building under them; the ground search grows with camera
+  distance. Checked by clicking 24 px off Ada at the digger site: Ada picked (74).
+- e30a823: the pointer's order words flip left (or up) at the screen edge. Checked: "Go here" at the right edge (65), "Carry
+  kit to Regolith digger" (69) and the red "Ada Abara has a seat at Regolith digger already" (80), all on screen.
+- 3354d58: a picked colonist behind a wall or roof keeps a faint ring drawn through it. Checked: Bram inside the hab with the
+  roof on (60), Ada the same at dusk (78).
+- 3262032: each snapshot carries how many orders it holds; the console redraws the moment that moves. Checked: 0.12 s after a
+  go-here the card already showed "Your order · waiting" with the toast (62); same for the seat order (80).
+- A refused order (76): red words at the pointer, a red ring on the cargo pad, toast "Can't: no site needs kit from the pad now".
+- An assigned seat left empty says why on the plant card: "Ada Abara · seat · on the way" (81), "seat · at a meal" (82).
+
+Unsure moments:
+- 63 the Fit key moved the camera to empty ground away from the base; the minimap click brought me back. Not looked into.
+- 69 the hover tag over a site still sits on the site's own label and runs off the right edge there (3D labels, not
+  clamped). Still open.
