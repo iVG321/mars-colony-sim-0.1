@@ -80,6 +80,7 @@ public partial class GameSession : Node3D
     Input.CursorShape _cursor = Input.CursorShape.Arrow;
     readonly List<(Vector3 A, Vector3 B)> _orderLines = new();
     readonly List<int> _spotCrew = new();
+    readonly Dictionary<int, double> _orderEndSeen = new();   // per colonist: the end time of their last order already said
     string? _overlay;            // power, air
     bool _moreOpen;
     double _horizon, _hudAt = double.NegativeInfinity;
@@ -324,7 +325,7 @@ public partial class GameSession : Node3D
                 break;
             case "stop":
             {
-                var live = SelectedCrew(s).Where(i => s.Colonists[i].ByYou || s.Colonists[i].OrderWaiting).ToList();
+                var live = SelectedCrew(s).Where(i => s.Colonists[i].HasOrder).ToList();
                 foreach (int ci in live) _live.Order(new StopOrder(ci));
                 if (live.Count > 0) Said?.Invoke(live.Count == 1 ? $"{s.Colonists[live[0]].Name}: order stopped, back to their own day" : $"{live.Count} colonists: orders stopped, back to their own day");
                 break;
@@ -460,6 +461,7 @@ public partial class GameSession : Node3D
             _buildings.CabinLights(s, _world.Night);
             _buildings.Labels(s, Tags(s));
             _hud.Clock(s);
+            SayOrderEnds(s);
         }
         _world.Haze(_rig.Distance);
         // roofs come off when the camera is close (to see the crew inside), until R pins them
@@ -859,6 +861,24 @@ public partial class GameSession : Node3D
         var g = from + dir * (-from.Y / dir.Y);
         return (g.X, -g.Z);
     }
+
+    /// <summary>An order that ended since the last snapshot is said in the toast: done for the picked colonists, any refusal for anyone
+    /// (no order ends silently). Only colonists who ever had an order are looked at past the first pass.</summary>
+    void SayOrderEnds(ColonySnapshot s)
+    {
+        bool first = _orderEndSeen.Count == 0 && !_orderEndPrimed;
+        _orderEndPrimed = true;
+        foreach (var c in s.Colonists)
+        {
+            if (c.LastOrder is not { } e) continue;
+            if (_orderEndSeen.TryGetValue(c.Index, out var seen) && seen >= e.Sol) continue;
+            _orderEndSeen[c.Index] = e.Sol;
+            if (first) continue;   // a loaded game: old endings are not news
+            bool picked = SelectedCrew(s).Contains(c.Index);
+            if (e.Why is not (OrderEndWhy.Done or OrderEndWhy.Stopped) || picked) Said?.Invoke(Deck.OrderEnded(c, e));
+        }
+    }
+    bool _orderEndPrimed;
 
     /// <summary>The live orders of the picked colonists, drawn: a dashed line from each to where it points, a ring on a "go here" spot.</summary>
     void ShowOrders(ColonySnapshot s, double now)

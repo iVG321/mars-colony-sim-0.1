@@ -154,6 +154,8 @@ public sealed partial class Colony
                 NextMealH = NextMealH(i, _time), BedH = _sleepFrom,
                 Priorities = _cPrio.Length >= (i + 1) * W ? new ArraySegment<byte>(_cPrio, i * W, W) : Array.Empty<byte>(),
                 OrderAt = OrderPoint(i), ToSpot = _cSpot[i] && _cJob[i] == JobGo,
+                OrderForId = _cOrderFor[i] >= 0 ? m.BId[_cOrderFor[i]] : null,
+                LastOrder = _cEndWhy[i] == 0 ? null : new OrderEndSnap((OrderEndWhy)_cEndWhy[i], _cEndFor[i] >= 0 ? m.BId[_cEndFor[i]] : null, _cEndName[i], _cEndT[i] / m.SolS, (CrewJob)_cEndJob[i]),
             });
         }
         var d0 = m.Data;

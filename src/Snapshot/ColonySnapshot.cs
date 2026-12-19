@@ -110,6 +110,13 @@ public sealed record FlowSnap(string Part, string Resource, double PerS, bool Ve
 /// <summary>The job a colonist is on (what they do it for, whether at it yet or on the way): Go is a player's "go there" with nothing to do there.</summary>
 public enum CrewJob : byte { None, Haul, Build, Tend, Spares, Repair, Operate, Eat, Go, Rest }
 
+/// <summary>Why the player's last order to a colonist ended: done, stopped by the player, or why it could not go on.</summary>
+public enum OrderEndWhy : byte { None, Done, Stopped, NoKit, NothingToCarry, PlantIdle, Gone }
+
+/// <summary>The player's last order to a colonist that has ended: why, the building it was for (and its name, kept if it is gone), when,
+/// and what kind of job it was.</summary>
+public sealed record OrderEndSnap(OrderEndWhy Why, string? BuildingId, string BuildingName, double Sol, CrewJob Job);
+
 public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning, Operating, Eating, Resting }
 
 /// <summary>
@@ -141,6 +148,12 @@ public sealed record CrewMemberSnap(
     public (double X, double Y)? OrderAt { get; init; }
     /// <summary>Their job is a "go here" to a spot on the ground (OrderAt), not to the building AtId names.</summary>
     public bool ToSpot { get; init; }
+    /// <summary>A build, haul or repair order still stands (they may be at a meal or in bed: they go back to it after), and its building.</summary>
+    public string? OrderForId { get; init; }
+    /// <summary>The player's last order that ended, and why; null if none yet.</summary>
+    public OrderEndSnap? LastOrder { get; init; }
+    /// <summary>Anything of the player's still on them: a job they were given, one waiting for them, or a standing order paused for a meal or bed.</summary>
+    public bool HasOrder => ByYou || OrderWaiting || OrderForId != null;
     public (double X, double Y) At(double timeS)
     {
         double span = T1 - T0;

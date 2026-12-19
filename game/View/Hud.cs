@@ -176,7 +176,7 @@ public sealed partial class Hud : CanvasLayer
         else if (sel.Colonist is { } c)
         {
             levers.Add(new DeckKey("rest", "Go inside", "I", "Go inside and rest: they put down their job and rest at home for a while, then back to their day", c.Alive));
-            levers.Add(new DeckKey("stop", "Stop order", "X", "Stop the order they are on: they put it down and go back to their own day", c.Alive && (c.ByYou || c.OrderWaiting)));
+            levers.Add(new DeckKey("stop", "Stop order", "X", "Stop the order they are on: they put it down and go back to their own day", c.Alive && c.HasOrder));
             levers.Add(new DeckKey("follow", "Follow", "F", "The camera follows them until you pan (WASD or middle drag)"));
             levers.Add(new DeckKey("tab:jobs", "Jobs", "J", "Their work priorities: build, haul, operate, repair, dig"));
             levers.Add(new DeckKey("more", sel.MoreOpen ? "Less" : "More ▸", "M", "The full why card", true, sel.MoreOpen));
@@ -186,7 +186,7 @@ public sealed partial class Hud : CanvasLayer
         else if (sel.Group is { Count: > 0 } g)
         {
             levers.Add(new DeckKey("rest", "Go inside", "I", "All of them: go inside and rest a while"));
-            levers.Add(new DeckKey("stop", "Stop orders", "X", "Stop the orders they are on: back to their own day", g.Any(c => c.Alive && (c.ByYou || c.OrderWaiting))));
+            levers.Add(new DeckKey("stop", "Stop orders", "X", "Stop the orders they are on: back to their own day", g.Any(c => c.Alive && c.HasOrder)));
             levers.Add(new DeckKey("tab:jobs", "Jobs", "J", "Their work priorities"));
             levers.Add(null);
             _deck.Body.ShowSelection(Deck.Group(s, g), null, levers, needs.Count);

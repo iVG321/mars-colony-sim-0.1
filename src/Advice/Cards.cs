@@ -168,6 +168,7 @@ public static class Cards
     static string OrderLine(CrewMemberSnap c, string jobFor) => c.Job switch
     {
         CrewJob.Rest => "Ordered by you: go inside and rest",
+        CrewJob.Go when c.OrderForId != null => $"Ordered by you: build {jobFor}, waiting at the site for its kit",
         CrewJob.Go => c.ToSpot ? "Ordered by you: go to the spot you picked, stay a while" : $"Ordered by you: go to {jobFor} (nothing to do there now)",
         CrewJob.Build => $"Ordered by you: build {jobFor}",
         CrewJob.Haul => $"Ordered by you: carry a load for {jobFor}",

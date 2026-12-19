@@ -185,7 +185,7 @@ public sealed partial class SelectionMarks : Node3D
     {
         LinesReady();
         _lineMesh.ClearSurfaces();
-        if (lines.Count > 0)
+        if (lines.Any(l => l.A.DistanceTo(l.B) >= 0.3f))
         {
             _lineMesh.SurfaceBegin(Mesh.PrimitiveType.Lines);
             foreach (var (a, b) in lines)

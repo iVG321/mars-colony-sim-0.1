@@ -514,8 +514,51 @@ public static partial class Deck
             const string head = "Ordered by you: ";
             rows.Add(new DeckRow(Cap(why.StartsWith(head, StringComparison.Ordinal) ? why[head.Length..] : why), "live", Tone.Notice, "Your order: they keep at it until it is done. X or Stop order puts it down"));
         }
+        else if (c.OrderForId != null)
+        {
+            string name = s.Buildings.FirstOrDefault(b => b.Id == c.OrderForId)?.Name ?? c.OrderForId;
+            string pause = c.Job == CrewJob.Eat ? "after their meal" : c.Doing == CrewDoing.Sleeping || c.Job == CrewJob.None && c.Doing == CrewDoing.Indoors ? "in the morning" : "next";
+            rows.Add(new DeckRow($"Work on {name}", $"back to it {pause}", Tone.Notice, "Your order stands: they eat and sleep, then go back to it until it is done. X or Stop order puts it down"));
+        }
+        if (!c.HasOrder && c.LastOrder is { } last && s.Sol - last.Sol < 1)
+        {
+            var (words, tone) = EndWords(last);
+            rows.Add(new DeckRow(Cap(OrderName(last)), ShortEnd(last), tone, Cap(words) + ". Ended at " + Cards.Clock(((s.LocalHour - (s.Sol - last.Sol) * 24) % 24 + 24) % 24)));
+        }
         return rows;
     }
+
+    static string OrderName(OrderEndSnap e)
+    {
+        string n = e.BuildingName.Length > 0 ? e.BuildingName : "there";
+        return e.Job switch
+        {
+            CrewJob.Build => $"build {n}", CrewJob.Haul => e.BuildingName == "" ? "carry kit" : $"carry kit from {n}", CrewJob.Repair or CrewJob.Spares => $"fix {n}",
+            CrewJob.Operate => $"work at {n}", CrewJob.Rest => "rest", CrewJob.Tend => $"tend {n}",
+            CrewJob.Go => e.BuildingName == "" ? "go to the spot" : $"go to {n}", _ => n,
+        };
+    }
+
+    /// <summary>Why the player's order ended, in a few words, and how loud: done is calm, a refusal a warning.</summary>
+    public static (string Words, Tone Tone) EndWords(OrderEndSnap e) => e.Why switch
+    {
+        OrderEndWhy.Done => ("done", Tone.Good),
+        OrderEndWhy.Stopped => ("stopped by you", Tone.Calm),
+        OrderEndWhy.NoKit => ("can't go on: no kit or material here or at its source", Tone.Warning),
+        OrderEndWhy.NothingToCarry => ("can't: nothing on the pad for a site", Tone.Warning),
+        OrderEndWhy.PlantIdle => ("can't: the plant has no work now", Tone.Warning),
+        OrderEndWhy.Gone => ("can't: the building is gone", Tone.Warning),
+        _ => ("", Tone.Calm),
+    };
+
+    static string ShortEnd(OrderEndSnap e) => e.Why switch
+    {
+        OrderEndWhy.Done => "done", OrderEndWhy.Stopped => "stopped", OrderEndWhy.NoKit => "can't: no kit",
+        OrderEndWhy.NothingToCarry => "can't: pad empty", OrderEndWhy.PlantIdle => "can't: no work", OrderEndWhy.Gone => "can't: gone", _ => "",
+    };
+
+    /// <summary>The toast when an order ends: "Ada Abara: build Grow module done" / "...: can't go on: no kit ...".</summary>
+    public static string OrderEnded(CrewMemberSnap c, OrderEndSnap e) => $"{c.Name}: {OrderName(e)}, {EndWords(e).Words}";
 
     public static string Level(int v) => v == WorkKind.Never ? "–" : v.ToString(Inv);
 

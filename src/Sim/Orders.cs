@@ -1,5 +1,6 @@
 using MarsColony.Data;
 using MarsColony.Plan;
+using MarsColony.Snapshot;
 
 namespace MarsColony.Sim;
 
@@ -21,6 +22,13 @@ public sealed partial class Colony
     double[] _cRestTill = Array.Empty<double>();
     double[] _cGoX = Array.Empty<double>(), _cGoY = Array.Empty<double>(); // a "go here" spot: waiting in the order, then the spot they walk to
     bool[] _cSpot = Array.Empty<bool>();       // their JobGo heads for (_cGoX, _cGoY), not for the building _cFor (the spot's anchor)
+    int[] _cOrderFor = Array.Empty<int>();     // a build, haul or repair order that stands until it is done: its building, -1 none
+    byte[] _cOrderJob = Array.Empty<byte>();   // and the job it began as (JobBuild, JobHaul, JobRepair...)
+    byte[] _cEndWhy = Array.Empty<byte>();     // the last order that ended: why (Snapshot.OrderEndWhy), what job, its building and name, when
+    byte[] _cEndJob = Array.Empty<byte>();
+    int[] _cEndFor = Array.Empty<int>();
+    string[] _cEndName = Array.Empty<string>();
+    double[] _cEndT = Array.Empty<double>();
 
     // ---- from the plan (rebuilt when it changes): per colonist and kind of work, its level (WorkKind.Never..Last)
     [NotSaved] byte[] _cPrio = Array.Empty<byte>();
@@ -34,6 +42,8 @@ public sealed partial class Colony
         _cOrder = Enumerable.Repeat(-1, n).ToArray(); _cOrderKind = new byte[n];
         _cByYou = Enumerable.Repeat(-1, n).ToArray(); _cRestTill = new double[n];
         _cGoX = new double[n]; _cGoY = new double[n]; _cSpot = new bool[n];
+        _cOrderFor = Enumerable.Repeat(-1, n).ToArray(); _cOrderJob = new byte[n]; _cEndWhy = new byte[n]; _cEndJob = new byte[n];
+        _cEndFor = Enumerable.Repeat(-1, n).ToArray(); _cEndName = Enumerable.Repeat("", n).ToArray(); _cEndT = new double[n];
         OrderNumbers(crew);
     }
 
@@ -44,6 +54,8 @@ public sealed partial class Colony
         _cOrder = (int[])o._cOrder.Clone(); _cOrderKind = (byte[])o._cOrderKind.Clone();
         _cByYou = (int[])o._cByYou.Clone(); _cRestTill = (double[])o._cRestTill.Clone();
         _cGoX = (double[])o._cGoX.Clone(); _cGoY = (double[])o._cGoY.Clone(); _cSpot = (bool[])o._cSpot.Clone();
+        _cOrderFor = (int[])o._cOrderFor.Clone(); _cOrderJob = (byte[])o._cOrderJob.Clone(); _cEndWhy = (byte[])o._cEndWhy.Clone(); _cEndJob = (byte[])o._cEndJob.Clone();
+        _cEndFor = (int[])o._cEndFor.Clone(); _cEndName = (string[])o._cEndName.Clone(); _cEndT = (double[])o._cEndT.Clone();
         _restS = o._restS; _stintS = o._stintS; _prioVersion = -1;
     }
 
@@ -52,6 +64,8 @@ public sealed partial class Colony
         _cOrder = Grow(_cOrder, k, -1); _cOrderKind = Grow(_cOrderKind, k, OrderNone);
         _cByYou = Grow(_cByYou, k, -1); _cRestTill = Grow(_cRestTill, k, 0.0);
         _cGoX = Grow(_cGoX, k, 0.0); _cGoY = Grow(_cGoY, k, 0.0); _cSpot = Grow(_cSpot, k, false);
+        _cOrderFor = Grow(_cOrderFor, k, -1); _cOrderJob = Grow(_cOrderJob, k, (byte)0); _cEndWhy = Grow(_cEndWhy, k, (byte)0); _cEndJob = Grow(_cEndJob, k, (byte)0);
+        _cEndFor = Grow(_cEndFor, k, -1); _cEndName = Grow(_cEndName, k, ""); _cEndT = Grow(_cEndT, k, 0.0);
         _cMeal = Grow(_cMeal, k, 0);
         for (int i = _cMeal.Length - k; i < _cMeal.Length; i++) _cMeal[i] = LastMealBefore(i, t); // a landing crew eats from their next meal on
         _prioVersion = -1;
@@ -63,7 +77,11 @@ public sealed partial class Colony
         var m = M;
         int i; int b = -1; byte kind;
         double gx = 0, gy = 0;
-        if (o is CrewOrder co) { i = co.Colonist; b = Array.IndexOf(m.BId, co.BuildingId); kind = OrderDo; if (b < 0) return; }
+        if (o is CrewOrder co)
+        {
+            i = co.Colonist; b = Array.IndexOf(m.BId, co.BuildingId); kind = OrderDo;
+            if (b < 0) { if (i >= 0 && i < _alive.Length) { _cEndWhy[i] = (byte)OrderEndWhy.Gone; _cEndJob[i] = JobGo; _cEndFor[i] = -1; _cEndName[i] = co.BuildingId; _cEndT[i] = _time; } return; }
+        }
         else if (o is RestOrder ro) { i = ro.Colonist; kind = OrderRest; }
         else if (o is GoOrder go) { i = go.Colonist; kind = OrderGo; gx = go.X; gy = go.Y; }
         else if (o is StopOrder so) { i = so.Colonist; kind = OrderStop; }
@@ -128,6 +146,14 @@ public sealed partial class Colony
         byte kind = _cOrderKind[i];
         int b = _cOrder[i];
         _cOrderKind[i] = OrderNone; _cOrder[i] = -1;
+        if (kind == OrderStop && _cByYou[i] < 0)
+        {
+            // at a meal or in bed with an order standing: the order goes, the meal or the night stays
+            if (_cOrderFor[i] >= 0) EndOrder(i, _cOrderFor[i], OrderEndWhy.Stopped, _cEndJobNow(i));
+            return;
+        }
+        if (kind == OrderStop && _cByYou[i] >= 0) EndOrder(i, _cOrderFor[i] >= 0 ? _cOrderFor[i] : _cByYou[i], OrderEndWhy.Stopped, _cJob[i]);
+        _cOrderFor[i] = -1;
         // put down the job they were on (nothing is in their hands here: a load is delivered before an order is taken)
         if (_cTask[i] >= 0) DropTask(i);
         else if (_cJob[i] == JobOperate && _cFor[i] >= 0) _oCrew[m.BOperate[_cFor[i]]]--;
@@ -165,7 +191,66 @@ public sealed partial class Colony
             return;
         }
         var (job, f) = JobAt(i, b);
+        if (job == JobGo && KitComing(b))
+        {
+            // the site's kit is in another colonist's hands: they go and wait for it, the order standing
+            _cJob[i] = JobGo; _cFor[i] = b; _cByYou[i] = b; _cOrderFor[i] = b; _cOrderJob[i] = JobBuild;
+            _cGoal[i] = b; _cPick[i] = -1; _cStay[i] = double.PositiveInfinity;
+            return;
+        }
+        if (job == JobGo && HasWork(b))
+        {
+            // a site, the pad or a plant with nothing to do for them now: said, not walked to (Deck.Intent says it before the click too)
+            EndOrder(i, b, WhyNoWork(b), m.BWork[b] >= 0 ? JobBuild : m.BOperate[b] >= 0 ? JobOperate : JobHaul);
+            _cGoal[i] = home; _cStay[i] = t;
+            return;
+        }
         _cJob[i] = job; _cFor[i] = f; _cByYou[i] = f;
+        if (job is JobBuild or JobHaul or JobRepair or JobSpares) { _cOrderFor[i] = b; _cOrderJob[i] = job == JobSpares ? JobRepair : job; } // it stands until the site is built, the load carried, the part fixed
+    }
+
+    /// <summary>Is the kit for site b in someone's hands or being fetched (so an order to build it waits at the site, not ends)?</summary>
+    bool KitComing(int b)
+    {
+        var m = M;
+        int w = m.BWork[b];
+        if (w < 0 || m.WDown[w]) return false;
+        for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) if (_mInflight[k] > KitEps || _mHaulers[k] + _mWaiting[k] > 0) return true;
+        return false;
+    }
+
+    bool HasWork(int b) => M.BWork[b] >= 0 || M.BOperate[b] >= 0 || M.BKind[b] == "cargo_pad";
+
+    OrderEndWhy WhyNoWork(int b) => M.BWork[b] >= 0 ? OrderEndWhy.NoKit : M.BOperate[b] >= 0 ? OrderEndWhy.PlantIdle : OrderEndWhy.NothingToCarry;
+
+    byte _cEndJobNow(int i) => _cOrderJob[i] == JobHaul && M.BWork[_cOrderFor[i]] >= 0 ? JobBuild : _cOrderJob[i];
+
+    /// <summary>The player's order to colonist i has ended: why, for which building (its name kept), when. The card and a toast say it.</summary>
+    void EndOrder(int i, int b, OrderEndWhy why, byte job)
+    {
+        _cOrderFor[i] = -1;
+        _cEndWhy[i] = (byte)why; _cEndJob[i] = job; _cEndFor[i] = b; _cEndName[i] = b >= 0 ? M.BName[b] : ""; _cEndT[i] = _time;
+    }
+
+    /// <summary>A standing order, picked up again (after a load was put down, a meal, a night): the next step of the job at its building,
+    /// or its end, with why (built, nothing left to carry, no kit, fixed).</summary>
+    bool ContinueOrder(int i, double t)
+    {
+        var m = M;
+        int b = _cOrderFor[i];
+        byte was = _cEndJobNow(i);
+        var (job, f) = JobAt(i, b);
+        if (job is JobBuild or JobHaul or JobRepair or JobSpares)
+        {
+            _cJob[i] = job; _cFor[i] = f; _cByYou[i] = f;
+            _cPick[i] = -1; _cStay[i] = double.PositiveInfinity;
+            return true;
+        }
+        if (job == JobOperate && f >= 0) _oCrew[m.BOperate[f]]--; // JobAt counted a seat it will not take
+        if (job == JobGo && KitComing(b)) { _cJob[i] = JobGo; _cFor[i] = b; _cByYou[i] = b; _cPick[i] = -1; _cStay[i] = double.PositiveInfinity; return true; }
+        bool done = m.BWork[b] < 0 || m.BKind[b] == "cargo_pad" || was == JobRepair || (m.WDown[m.BWork[b]] && !CanProgress(m.BWork[b]));
+        EndOrder(i, b, done ? OrderEndWhy.Done : OrderEndWhy.NoKit, was);
+        return false;
     }
 
     /// <summary>The one job at building b for colonist i: build its site, carry a load for it (or, at the pad or a store, for the oldest
@@ -235,7 +320,7 @@ public sealed partial class Colony
             case OrderRest: { int h = m.SiteHome[_home[i]]; return (m.BX[h], m.BY[h]); }
             case OrderStop: return null;
         }
-        if (_cByYou[i] < 0) return null;
+        if (_cByYou[i] < 0) return _cOrderFor[i] >= 0 ? (m.BX[_cOrderFor[i]], m.BY[_cOrderFor[i]]) : null;
         if (_cSpot[i] && _cJob[i] == JobGo) return (_cGoX[i], _cGoY[i]);
         int f = _cFor[i] >= 0 ? _cFor[i] : _cByYou[i];
         return (m.BX[f], m.BY[f]);
