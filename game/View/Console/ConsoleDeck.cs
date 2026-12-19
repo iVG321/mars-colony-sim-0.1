@@ -251,6 +251,8 @@ public sealed partial class KeyCap : Button
                 _letter, letterSize, _lit ? MetalPaint.Teal : MetalPaint.Amber with { A = Disabled ? 0.4f : 0.9f });
         int size = Compact ? 13 : Size.Y < 46 ? 12 : 13;
         string label = _label;
+        // a small window: a size or two smaller before the word is cut ("Camera", not "Ca…")
+        while (size > 9 && MetalPaint.Width(MetalPaint.Face, label, size) > top.Size.X - 8) size--;
         while (label.Length > 3 && MetalPaint.Width(MetalPaint.Face, label, size) > top.Size.X - 8) label = label[..^2] + "…";
         float w = MetalPaint.Width(MetalPaint.Face, label, size);
         float baseline = Compact ? top.Position.Y + top.Size.Y / 2 + size * 0.36f + (_letter.Length > 0 ? 2 : 0) : top.End.Y - 8;

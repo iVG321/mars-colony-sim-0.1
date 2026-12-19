@@ -53,8 +53,13 @@ public static class GameSettings
     public static string ScaleText => string.Format(Inv, "{0:0}%", UiScale * 100);
     public static string VolumeText => string.Format(Inv, "{0:0}%", Volume * 100);
 
+    /// <summary>Run inside the Godot editor's Game tab: the editor owns the window's size and place (under its game bar).
+    /// Maximizing or sizing it from here would push the window under that bar and cut off the bottom of the console.</summary>
+    public static bool Embedded => Engine.IsEmbeddedInEditor();
+
     static void ApplyWindow(Window root)
     {
+        if (Embedded) return;
         switch (Window)
         {
             case WindowMode.Fullscreen:
