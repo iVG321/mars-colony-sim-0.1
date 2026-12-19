@@ -28,7 +28,7 @@ public sealed partial class Colony
             {
                 if (!data.Buildings.TryGetValue(p.Kind, out var def) || def.Menu == null || !def.Buildable) return;
                 double rot = ((Math.Round(p.Rot / 90.0) * 90) % 360 + 360) % 360;
-                var check = Placement.Check(data, p.Kind, p.X, p.Y, rot, layout.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)));
+                var check = Placement.Check(data, p.Kind, p.X, p.Y, rot, layout.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)), null, _sites.Ground);
                 if (!check.Ok) return;
                 string id;
                 do id = $"{p.Kind}-{++_placed}"; while (layout.Any(e => e.Id == id));

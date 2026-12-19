@@ -13,12 +13,15 @@ internal sealed class SitePlan
     public required List<LinkDef> Links;
     public required int CrewCount;
     public required int Copies;
+    /// <summary>Ground patches (icy fields) in world metres: every copy of a site brings its own.</summary>
+    public required GroundPatch[] Ground;
 
     /// <summary>The sites, and the scenario's buildings on them in world metres (the first layout).</summary>
     public static (SitePlan Plan, List<LayoutEntry> Entries) From(ScenarioDef scen, int crewTarget)
     {
         var ids = new List<string>(); var xs = new List<double>(); var ys = new List<double>();
         var entries = new List<LayoutEntry>();
+        var ground = new List<GroundPatch>();
         var links = new List<LinkDef>(scen.Links);
         int copies = Math.Max(1, (int)Math.Ceiling(crewTarget / (double)(scen.CrewPerSite * scen.Sites.Count)));
         for (int k = 0; k < copies; k++)
@@ -30,6 +33,7 @@ internal sealed class SitePlan
                 double sx = s.X + spacing * (k % 25), sy = s.Y + spacing * (k / 25);
                 int site = ids.Count;
                 ids.Add(sid); xs.Add(sx); ys.Add(sy);
+                foreach (var g in s.Ground) ground.Add(g with { Id = k == 0 ? g.Id : $"{g.Id}@{k}", X = sx + g.X, Y = sy + g.Y });
                 foreach (var b in s.Buildings)
                     entries.Add(new LayoutEntry(b.Kind, k == 0 ? b.Id : $"{b.Id}@{k}", site, sx + b.X, sy + b.Y, b.Rot, LayoutEntry.Standing, b.Start));
                 if (copies > 1 && scen.Scale != null)
@@ -46,6 +50,7 @@ internal sealed class SitePlan
         {
             Id = ids.ToArray(), X = xs.ToArray(), Y = ys.ToArray(), Links = links,
             CrewCount = crewTarget > 0 ? crewTarget : scen.CrewPerSite * scen.Sites.Count, Copies = copies,
+            Ground = ground.ToArray(),
         };
         return (plan, entries);
     }

@@ -44,10 +44,16 @@ Header fields for placing and building (all optional except `name`, `footprint`,
 | `menu` | Build-menu group (`food`, `power`, ...). No menu: not in the build menu. |
 | `blurb` | One line for the build menu card. |
 | `unlock` | `start` = in the menu from sol 0. |
+| `sits_on` | A ground kind from `data/ground.json` (`icy_soil`): the whole footprint must stand inside a patch of it, or the ghost goes red ("must stand on shallow icy ground"). |
 
 A placed building is a **site**: it stands in the layout as under way, with a store for its kit and one for each Mars material, and work seats. Each store is filled in the construction band from where that resource is kept at the site (the pad for a kit; for a material a standing building that stores it, outdoors first), one cart load a trip and never a walk for less than a load (or what is still missing); the work goes only as far as the scarcest of them lets it. Crew carry the kit from the pad (`crew.json` `carry_kg` a trip, `crate_load_min` to load), then work the seats; tools draw `power_kw` in the construction band. Taking down is `spine.json` `construction.teardown_share` of the build work and puts the kit back on the pad. Pressurised kinds and homes cannot be taken down. In a scenario, a building with a kits store (the cargo pad) may carry `"kits": { "<kind>": count }`: that many kits of each kind, crated on it at sol 0.
 - A **part** names one of the 12 parts and carries only numbers and a law name. A part may give its own `band` (default: the building's family band) and, for a converter, its own `min_load`.
 - No behaviour flags. If a building seems to need a rule, it is a solver rule in `spine.json` or a new law, and Ivo decides which.
+
+## Ground: `data/ground.json` and a site's `ground`
+
+Kinds of ground (shallow icy soil...) with a name and their numbers. A scenario's site lists its patches: `"ground": [{ "id", "kind", "x", "y", "w", "d" }]`,
+rectangles in metres from the site's origin; copies of a site for scale bring their own. The view draws them; the placement rule reads them for `sits_on`.
 
 ## Heat and wear parts
 

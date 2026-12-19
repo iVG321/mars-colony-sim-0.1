@@ -3,9 +3,10 @@ namespace MarsColony.Data;
 /// <summary>A building on the ground, for the placement rule: where it stands and what it is.</summary>
 public readonly record struct Footprint(string Id, string Kind, double X, double Y, double Rot);
 
-public enum PlaceProblem { None, Overlap, Clearance, MustDock, Unknown }
+public enum PlaceProblem { None, Overlap, Clearance, MustDock, OffGround, Unknown }
 
-/// <summary>What the placement rule says: fine, or the first blocker and the gap it needs (m) against the gap there is.</summary>
+/// <summary>What the placement rule says: fine, or the first blocker and the gap it needs (m) against the gap there is.
+/// OffGround: BlockerKind names the ground kind (data/ground.json) it must stand on.</summary>
 public readonly record struct PlaceCheck(PlaceProblem Problem, string? BlockerId, string? BlockerKind, double NeedM, double GapM)
 {
     public bool Ok => Problem == PlaceProblem.None;
@@ -73,11 +74,26 @@ public static class Placement
         return false;
     }
 
-    /// <summary>May a building of this kind stand at (x, y, rot) among the others? The first blocker by the largest shortfall.</summary>
-    public static PlaceCheck Check(GameData data, string kind, double x, double y, double rot, IEnumerable<Footprint> others, string? skipId = null)
+    /// <summary>Does the footprint lie wholly inside one patch of its sits_on ground kind? (True for a kind that may stand anywhere.)</summary>
+    public static bool OnGround(BuildingDef d, double x, double y, double rot, IReadOnlyList<GroundPatch>? ground)
+    {
+        if (d.SitsOn == null) return true;
+        if (ground == null) return false;
+        var (hx, hy) = Half(d, rot);
+        foreach (var g in ground)
+            if (g.Kind == d.SitsOn && x - hx >= g.X - g.W / 2 - Eps && x + hx <= g.X + g.W / 2 + Eps && y - hy >= g.Y - g.D / 2 - Eps && y + hy <= g.Y + g.D / 2 + Eps)
+                return true;
+        return false;
+    }
+
+    /// <summary>May a building of this kind stand at (x, y, rot) among the others, on this ground? The first blocker by the largest shortfall.
+    /// A kind with sits_on off its ground is refused first after an overlap: no ring matters until it stands on the right ground.</summary>
+    public static PlaceCheck Check(GameData data, string kind, double x, double y, double rot, IEnumerable<Footprint> others, string? skipId = null,
+        IReadOnlyList<GroundPatch>? ground = null)
     {
         if (!data.Buildings.TryGetValue(kind, out var d)) return new PlaceCheck(PlaceProblem.Unknown, null, null, 0, 0);
         var (hx, hy) = Half(d, rot);
+        bool onGround = OnGround(d, x, y, rot, ground);
         bool anyRoom = false, dockedToRoom = false;
         PlaceCheck worst = PlaceCheck.Fine;
         double worstShort = 0;
@@ -104,6 +120,7 @@ public static class Placement
                 worst = new PlaceCheck(PlaceProblem.Clearance, o.Id, o.Kind, need, gap);
             }
         }
+        if (!onGround) return new PlaceCheck(PlaceProblem.OffGround, null, d.SitsOn, 0, 0);
         // a room that is not docked is wrong first of all: say so before any ring (a ring away from a port is no help to the player)
         if (d.Pressurised && anyRoom && !dockedToRoom) return new PlaceCheck(PlaceProblem.MustDock, null, null, 0, 0);
         return worst;
@@ -156,7 +173,7 @@ public static class Placement
 
     /// <summary>Every building against every other (a starting layout must pass its own rule). Sweeps along x, so a big layout stays cheap.
     /// Returns the first problem as words, or null.</summary>
-    public static string? CheckLayout(GameData data, IReadOnlyList<Footprint> all)
+    public static string? CheckLayout(GameData data, IReadOnlyList<Footprint> all, IReadOnlyList<GroundPatch>? ground = null)
     {
         double maxReach = 0;
         foreach (var f in all)
@@ -169,7 +186,7 @@ public static class Placement
             near.Clear();
             for (int j = k - 1; j >= 0 && f.X - all[order[j]].X <= 2 * maxReach; j--) near.Add(all[order[j]]);
             for (int j = k + 1; j < order.Length && all[order[j]].X - f.X <= 2 * maxReach; j++) near.Add(all[order[j]]);
-            var c = Check(data, f.Kind, f.X, f.Y, f.Rot, near);
+            var c = Check(data, f.Kind, f.X, f.Y, f.Rot, near, null, ground);
             // a pressurised building with no pressurised neighbour in reach is a first room: fine
             if (!c.Ok) return $"{f.Id} ({f.Kind}): {c.Problem}" + (c.BlockerId != null ? $" with {c.BlockerId}, needs {c.NeedM:0.##} m, has {c.GapM:0.##} m" : "");
         }

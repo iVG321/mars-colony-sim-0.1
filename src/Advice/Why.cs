@@ -251,6 +251,7 @@ public static class Why
             PlaceProblem.Overlap => $"on top of {name}",
             PlaceProblem.Clearance => string.Format(Inv, "too close to {0}, needs {1:0.#} m (has {2:0.#} m)", name, c.NeedM, Math.Max(0, c.GapM)),
             PlaceProblem.MustDock => "must dock to a port: bring it to a green port mark and it snaps on",
+            PlaceProblem.OffGround => $"must stand on {(c.BlockerKind != null && data.Ground.TryGetValue(c.BlockerKind, out var g) ? g.Name.ToLowerInvariant() : "its ground")}: move it inside the marked patch",
             _ => "not a building this game has",
         };
     }

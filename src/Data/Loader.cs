@@ -61,7 +61,10 @@ public static class Loader
                     if (!resources.TryGetValue(r, out var rd) || rd.Kind != ResourceKind.Mass || rd.IsKit)
                         throw new DataException($"{b.Id}: build_cost '{r}_kg' is not a material (a mass resource in resources.json)");
             var earth = LoadEarth(Path.Combine(dataDir, "earth.json"), resources, buildings, day, sol);
-            return new GameData { Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings, Earth = earth };
+            var ground = LoadGround(Path.Combine(dataDir, "ground.json"));
+            foreach (var b in buildings.Values)
+                if (b.SitsOn != null && !ground.ContainsKey(b.SitsOn)) throw new DataException($"{b.Id}: sits_on '{b.SitsOn}' is not a ground kind in ground.json");
+            return new GameData { Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings, Earth = earth, Ground = ground };
         }
         finally { foreach (var d in docs) d.Dispose(); }
     }
@@ -87,7 +90,15 @@ public static class Loader
                     X = Num(b, "x", 0), Y = Num(b, "y", 0), Rot = Num(b, "rot", 0),
                 });
             }
-            sites.Add(new SiteDef { Id = Str(s, "id"), X = Num(s, "x", 0), Y = Num(s, "y", 0), Buildings = bs });
+            var ground = new List<GroundPatch>();
+            if (s.TryGetProperty("ground", out var gr))
+                foreach (var g in gr.EnumerateArray())
+                {
+                    var gp = new GroundPatch(Str(g, "id"), Str(g, "kind"), Num(g, "x", 0), Num(g, "y", 0), Num(g, "w", 0), Num(g, "d", 0));
+                    if (gp.W <= 0 || gp.D <= 0) throw new DataException($"{path}: ground '{gp.Id}' needs a size (w, d in metres)");
+                    ground.Add(gp);
+                }
+            sites.Add(new SiteDef { Id = Str(s, "id"), X = Num(s, "x", 0), Y = Num(s, "y", 0), Buildings = bs, Ground = ground });
         }
         var links = new List<LinkDef>();
         if (r.TryGetProperty("links", out var ls))
@@ -179,6 +190,7 @@ public static class Loader
             Menu = h.TryGetProperty("menu", out var mn) ? mn.GetString() : null,
             Unlock = h.TryGetProperty("unlock", out var ul) ? ul.GetString() ?? "" : "",
             Blurb = h.TryGetProperty("blurb", out var bl) ? bl.GetString() ?? "" : "",
+            SitsOn = h.TryGetProperty("sits_on", out var so) ? so.GetString() : null,
             Parts = parts, Special = special,
             IsHome = parts.Any(p => p.Type == PartType.Place && p.Serves == "sleep"),
             Pressurised = parts.Any(p => p.Type == PartType.AirVolume),
@@ -235,6 +247,24 @@ public static class Loader
         foreach (var (suffix, factor) in units)
             if (key.EndsWith(suffix, StringComparison.Ordinal)) return (key[..^suffix.Length], v * factor);
         throw new DataException($"{id}: '{key}' has no known unit suffix (_kw, _w, _kg_d, _kg_h, _kg_sol, _kg_s)");
+    }
+
+    /// <summary>data/ground.json: ground kinds by id, each a name and its numbers ({ "value" } or plain). No file: no ground kinds.</summary>
+    static Dictionary<string, GroundDef> LoadGround(string path)
+    {
+        var d = new Dictionary<string, GroundDef>(StringComparer.Ordinal);
+        if (!File.Exists(path)) return d;
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        foreach (var p in doc.RootElement.EnumerateObject())
+        {
+            if (p.Name.StartsWith('_')) continue;
+            var num = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (var f in p.Value.EnumerateObject())
+                if (f.Value.ValueKind == JsonValueKind.Number) num[f.Name] = f.Value.GetDouble();
+                else if (f.Value.ValueKind == JsonValueKind.Object && f.Value.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.Number) num[f.Name] = v.GetDouble();
+            d[p.Name] = new GroundDef { Id = p.Name, Name = Str(p.Value, "name"), Num = num };
+        }
+        return d;
     }
 
     static Dictionary<string, double> LoadValues(string path)

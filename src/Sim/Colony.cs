@@ -96,7 +96,7 @@ public sealed partial class Colony
     public static Colony Create(GameData data, ScenarioDef scenario, int crewTarget = 0)
     {
         var (sites, entries) = SitePlan.From(scenario, crewTarget);
-        var problem = Placement.CheckLayout(data, entries.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)).ToList());
+        var problem = Placement.CheckLayout(data, entries.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)).ToList(), sites.Ground);
         if (problem != null) throw new DataException($"{scenario.Name}: the starting layout breaks the clearance rule: {problem}");
         var c = new Colony(new Model(data, sites, entries), sites, entries);
         foreach (var line in scenario.Script) c.Plan.Schedule(line);

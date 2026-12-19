@@ -94,6 +94,8 @@ public sealed class BuildingDef
     public string Unlock { get; init; } = "";
     /// <summary>Header: the one line the build menu shows.</summary>
     public string Blurb { get; init; } = "";
+    /// <summary>Header: the ground kind (data/ground.json) its whole footprint must stand on (an ice drill on icy ground), or null for anywhere.</summary>
+    public string? SitsOn { get; init; }
     public required IReadOnlyList<PartDef> Parts { get; init; }
     public SpecialDef? Special { get; init; }
 
@@ -191,7 +193,21 @@ public sealed class SiteDef
     public double X { get; init; }
     public double Y { get; init; }
     public required IReadOnlyList<PlacedBuilding> Buildings { get; init; }
+    /// <summary>Ground patches of the site (an icy field), in metres from the site's origin.</summary>
+    public IReadOnlyList<GroundPatch> Ground { get; init; } = Array.Empty<GroundPatch>();
 }
+
+/// <summary>A kind of ground (data/ground.json): what it is called and its numbers (ice share of the dug soil...), as written.</summary>
+public sealed class GroundDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required IReadOnlyDictionary<string, double> Num { get; init; }
+}
+
+/// <summary>A patch of ground on the map: a rectangle (centre x, y and size w along x, d along y, metres) of one ground kind.
+/// Never changes during a run; a building whose header says sits_on must stand wholly inside a patch of that kind.</summary>
+public readonly record struct GroundPatch(string Id, string Kind, double X, double Y, double W, double D);
 
 public sealed record LinkDef(string Kind, string From, string To);
 
@@ -225,6 +241,8 @@ public sealed class GameData
     public required CrewDef Crew { get; init; }
     public required IReadOnlyDictionary<string, BuildingDef> Buildings { get; init; }
     public required EarthDef Earth { get; init; }
+    /// <summary>Ground kinds (data/ground.json) by id.</summary>
+    public IReadOnlyDictionary<string, GroundDef> Ground { get; init; } = new Dictionary<string, GroundDef>();
 
     public double Law(string key) => Laws.TryGetValue(key, out var v) ? v : throw new DataException($"laws.json is missing '{key}'");
 }

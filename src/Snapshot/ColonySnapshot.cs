@@ -275,6 +275,8 @@ public sealed class ColonySnapshot
     public required double LocalHour { get; init; }
     public required string[] Bands { get; init; }
     public required IReadOnlyList<BuildingSnap> Buildings { get; init; }
+    /// <summary>The map's ground patches (icy fields) in world metres: drawn under the buildings, and the ground the placement rule reads.</summary>
+    public IReadOnlyList<MarsColony.Data.GroundPatch> Ground { get; init; } = Array.Empty<MarsColony.Data.GroundPatch>();
     public required IReadOnlyList<CutSnap> Cuts { get; init; }
     public required IReadOnlyList<StoreSnap> Stores { get; init; }
     public required IReadOnlyList<AirSnap> Air { get; init; }
