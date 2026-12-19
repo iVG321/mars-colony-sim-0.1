@@ -33,7 +33,6 @@ public partial class GameSession : Node3D
 
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     static readonly double[] Ladder = { 0, 1, 3, 6, 10 };
-    static readonly string[] Cams = { "base", "wide", "top", "colony" };
     const double TicksPerSecondAt1x = 1.0; // 1x: one 60 s tick per real second, a sol in about 25 minutes
     const double HudEveryS = 0.25;         // the console's words refresh this often (the clock every snapshot)
 
@@ -71,7 +70,7 @@ public partial class GameSession : Node3D
     Label3D _nameTag = null!;
     ColonySnapshot? _shown;
     Rect2 _rect;
-    int _speedIndex = 1, _lastRunning = 1, _cam;
+    int _speedIndex = 1, _lastRunning = 1;
     bool _thumbOnly;   // --thumb KIND: the console hidden, one model framed for a card picture
     string? _selected;           // building id, or "crew:N"
     List<int>? _group;           // a box of colonists (two or more); _selected is null then
@@ -182,8 +181,10 @@ public partial class GameSession : Node3D
         _rig = new CameraRig();
         AddChild(_rig);
         string cam = args.TryGetValue("cam", out var cm) ? cm : "base";
-        _cam = Math.Max(0, Array.IndexOf(Cams, cam));
         Frame(cam);
+        // a normal start: the old game's isometric view on the base (its default since 2026-10-07); --preset top looks straight down
+        if (args.TryGetValue("preset", out var pre)) _rig.UsePreset(pre == "top" ? 1 : 0);
+        else if (!args.ContainsKey("cam")) _rig.UsePreset(0);
         if (args.TryGetValue("look", out var look))
         {
             var l = look.Split(',').Select(v => float.Parse(v, Inv)).ToArray();
@@ -354,7 +355,7 @@ public partial class GameSession : Node3D
                 break;
             case "power": case "air": _overlay = _overlay == id ? null : id; _shown = null; break;
             case "roofs": _roofsPinned = true; _buildings.SetCutaway(!_buildings.Cutaway); break;
-            case "camera": _cam = (_cam + 1) % Cams.Length; Frame(Cams[_cam]); break;
+            case "camera": _rig.NextPreset(); break;   // the old game's Tab: isometric, top-down
             case "fit": Frame("colony"); break;
             case "build":
                 _moreOpen = false;

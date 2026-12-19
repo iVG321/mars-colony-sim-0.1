@@ -1,13 +1,22 @@
 namespace MarsColony.View;
 
-/// <summary>An orbit camera: WASD / arrows pan, Q and E turn, the wheel zooms (eased, towards the spot under the mouse), right-drag turns
-/// and tilts, middle-drag pans. Follow: the focus eases after a moving point (a colonist) until the player pans.</summary>
+/// <summary>An orbit camera: WASD / arrows pan, Q and E turn, the wheel zooms (eased, towards the spot under the mouse), Alt + wheel tilts,
+/// right-drag turns and tilts, middle-drag pans. Tab steps through the old game's two views (isometric, top-down) through the old game's
+/// narrow lens, keeping the spot and the ground width on screen. Follow: the focus eases after a moving point (a colonist) until the player pans.</summary>
 public sealed partial class CameraRig : Node3D
 {
     public Camera3D Camera { get; private set; } = null!;
     public Vector3 Focus = Vector3.Zero;
     public float Yaw = Mathf.DegToRad(-30f), Pitch = Mathf.DegToRad(38f), Distance = 55f;
     public float MinDistance = 4f, MaxDistance = 2500f;
+    /// <summary>The free lens (start framings, --cam shots, card pictures) and the old game's narrow lens its presets used (V2 Spec 3).</summary>
+    public const float FreeFovDeg = 50f, PresetFovDeg = 25f;
+    /// <summary>The old game's views, same order and key (Tab): isometric (atan(1/√2) elevation, 45° yaw) first, then straight down.</summary>
+    static readonly (string Name, float PitchDeg, float YawDeg)[] Presets = { ("isometric", 35.264f, 45f), ("top-down", 90f, 0f) };
+    /// <summary>The preset on screen, or -1 for a free framing (turned, tilted or framed by a shot).</summary>
+    public int Preset { get; private set; } = -1;
+    public string PresetName => Preset >= 0 ? Presets[Preset].Name : "free";
+    const float TiltStepDeg = 3f, MinPitchDeg = 8f, MaxPitchDeg = 90f;
     /// <summary>One wheel notch: a fifth closer (or further). A fine wheel or a touchpad sends parts of a notch.</summary>
     const float NotchStep = 0.8f;
     /// <summary>Under a menu: keys and the mouse do nothing.</summary>
@@ -20,7 +29,7 @@ public sealed partial class CameraRig : Node3D
 
     public override void _Ready()
     {
-        Camera = new Camera3D { Fov = 50f, Near = 0.1f, Far = 9000f };
+        Camera = new Camera3D { Fov = FreeFovDeg, Near = 0.1f, Far = 9000f };
         AddChild(Camera);
         Place();
     }
@@ -28,7 +37,30 @@ public sealed partial class CameraRig : Node3D
     public void Frame(Vector3 focus, float distance, float yawDeg, float pitchDeg)
     {
         Focus = focus; Distance = _wantDistance = distance; Yaw = Mathf.DegToRad(yawDeg); Pitch = Mathf.DegToRad(pitchDeg);
+        Preset = -1;
+        SetLens(FreeFovDeg);
         Place();
+    }
+
+    /// <summary>Tab: the next of the old game's views, on the same spot with the same ground width on screen.</summary>
+    public void NextPreset() => UsePreset((Preset + 1) % Presets.Length);
+
+    public void UsePreset(int i)
+    {
+        Preset = Math.Clamp(i, 0, Presets.Length - 1);
+        Pitch = Mathf.DegToRad(Presets[Preset].PitchDeg);
+        Yaw = Mathf.DegToRad(Presets[Preset].YawDeg);
+        SetLens(PresetFovDeg);
+        Place();
+    }
+
+    /// <summary>Change the lens and keep the ground width on screen: the distance (and its limits) scale with 1/tan(fov/2).</summary>
+    void SetLens(float fovDeg)
+    {
+        if (Camera == null || Mathf.IsEqualApprox(Camera.Fov, fovDeg)) return;
+        float k = Mathf.Tan(Mathf.DegToRad(Camera.Fov) / 2) / Mathf.Tan(Mathf.DegToRad(fovDeg) / 2);
+        Camera.Fov = fovDeg;
+        Distance *= k; _wantDistance *= k; MinDistance *= k; MaxDistance *= k;
     }
 
     public override void _Process(double delta)
@@ -41,8 +73,8 @@ public sealed partial class CameraRig : Node3D
         if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left)) move.X -= 1;
         if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right)) move.X += 1;
         if (move != Vector2.Zero) { Follow = null; Pan(move.Normalized() * Distance * 0.9f * dt); }
-        if (Input.IsKeyPressed(Key.Q)) Yaw += 1.4f * dt;
-        if (Input.IsKeyPressed(Key.E)) Yaw -= 1.4f * dt;
+        if (Input.IsKeyPressed(Key.Q)) { Yaw += 1.4f * dt; Preset = -1; }
+        if (Input.IsKeyPressed(Key.E)) { Yaw -= 1.4f * dt; Preset = -1; }
         // the wheel eases in: a tenth of a second to the new distance, the spot under the mouse held still
         if (!Mathf.IsEqualApprox(Distance, _wantDistance))
         {
@@ -68,6 +100,7 @@ public sealed partial class CameraRig : Node3D
         {
             // a fine wheel sends a part of a notch in Factor (0 from some drivers: a whole notch)
             float notches = mb.Factor > 0 ? Mathf.Min(mb.Factor, 3f) : 1f;
+            if (mb.AltPressed) { Tilt((mb.ButtonIndex == MouseButton.WheelUp ? 1 : -1) * TiltStepDeg * notches); GetViewport().SetInputAsHandled(); return; }   // the old game's tilt key
             ZoomBy(mb.ButtonIndex == MouseButton.WheelUp ? notches : -notches, mb.Position);
             GetViewport().SetInputAsHandled();
         }
@@ -83,10 +116,17 @@ public sealed partial class CameraRig : Node3D
             if ((mm.ButtonMask & MouseButtonMask.Right) != 0)
             {
                 Yaw -= mm.Relative.X * 0.006f;
-                Pitch = Mathf.Clamp(Pitch + mm.Relative.Y * 0.004f, Mathf.DegToRad(8f), Mathf.DegToRad(85f));
+                Pitch = Mathf.Clamp(Pitch + mm.Relative.Y * 0.004f, Mathf.DegToRad(MinPitchDeg), Mathf.DegToRad(MaxPitchDeg));
+                if (mm.Relative != Vector2.Zero) Preset = -1;
             }
             if ((mm.ButtonMask & MouseButtonMask.Middle) != 0) { Follow = null; Pan(new Vector2(-mm.Relative.X, -mm.Relative.Y) * Distance * 0.0018f); }
         }
+    }
+
+    void Tilt(float deg)
+    {
+        Pitch = Mathf.Clamp(Pitch + Mathf.DegToRad(deg), Mathf.DegToRad(MinPitchDeg), Mathf.DegToRad(MaxPitchDeg));
+        Preset = -1;
     }
 
     /// <summary>Zoom by some notches (+ in, - out), in toward the ground under the screen point.</summary>
@@ -103,7 +143,8 @@ public sealed partial class CameraRig : Node3D
     void Place()
     {
         if (Camera == null) return;
-        var offset = new Vector3(Mathf.Sin(Yaw) * Mathf.Cos(Pitch), Mathf.Sin(Pitch), Mathf.Cos(Yaw) * Mathf.Cos(Pitch)) * Distance;
-        Camera.LookAtFromPosition(Focus + offset, Focus, Vector3.Up);
+        // a basis from the angles, not a look-at: straight down (90°) has no up vector to look along
+        var basis = Basis.FromEuler(new Vector3(-Pitch, Yaw, 0));
+        Camera.Transform = new Transform3D(basis, Focus + basis.Z * Distance);
     }
 }

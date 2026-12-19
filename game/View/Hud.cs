@@ -99,11 +99,11 @@ public sealed partial class Hud : CanvasLayer
         _keysHelp.AddThemeStyleboxOverride("panel", style);
         var help = new Label
         {
-            Text = "KEYS\n\nSpace  pause / run        1-4  speed 1x 3x 6x 10x\nWASD / arrows  pan        Q / E  turn        wheel or + / -  zoom (towards the mouse)\nright-drag  tilt and turn        middle-drag  pan\n\n"
+            Text = "KEYS\n\nSpace  pause / run        1-4  speed 1x 3x 6x 10x\nWASD / arrows  pan        Q / E  turn        wheel or + / -  zoom (towards the mouse)        Alt + wheel  tilt\nright-drag  tilt and turn        middle-drag  pan\n\n"
                  + "Click  a building or a colonist        Esc  clear the selection\nPgUp / PgDn  band up / down        X  switch off / on        M  more (the full why card)\n"
                  + "Drag  a box round colonists        Right click  (crew picked) do this now: build a site, carry kit from the pad, run a plant, go there\n"
                  + "I  go inside and rest        F  follow a colonist        J  jobs (work priorities)\n"
-                 + "H  a colonist's home        P  power overlay        O  air overlay        R  roofs on / off\nTab  next camera        C  colony        N  needs you        G  goals        L  Earth (manifest)        B  build\nF3  measured costs        F1  this list",
+                 + "H  a colonist's home        P  power overlay        O  air overlay        R  roofs on / off\nTab  isometric / top-down        C  colony        N  needs you        G  goals        L  Earth (manifest)        B  build\nF3  measured costs        F1  this list",
         };
         help.AddThemeFontSizeOverride("font_size", 14);
         _keysHelp.AddChild(help);
@@ -217,7 +217,7 @@ public sealed partial class Hud : CanvasLayer
             new DeckKey("air", "Air", "O", "Air overlay: each room's O₂ and CO₂", true, overlay == "air"),
             new DeckKey("roofs", "Roofs", "R", "Roofs off to see inside, or on (pins it)", true, roofsOff),
             new DeckKey("build", "Build", "B", "The build menu: pick a kind, place its site; the crew carry its kit from the cargo pad and build it", true, Tab == "build" && (sel.None || tabOver)),
-            new DeckKey("camera", "Camera", "Tab", "Next camera preset"),
+            new DeckKey("camera", "Camera", "Tab", "Camera: isometric / top-down (the old game's views)"),
             new DeckKey("tab:colony", "Colony", "C", "The colony at a glance (Esc clears the selection)", true, (sel.None || tabOver) && Tab == "colony"),
         };
         _deck.ShowKeys(keys, caption);
