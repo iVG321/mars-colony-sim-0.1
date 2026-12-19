@@ -40,7 +40,7 @@ public sealed partial class CrewLayer : Node3D
     public static Transform3D Place(CrewMemberSnap c, double t, float indoorY)
     {
         var (x, y) = c.At(t);
-        double dx = c.X1 - c.X0, dy = c.Y1 - c.Y0;
+        var (dx, dy) = c.Heading(t); // the stretch of the leg they are on: they turn at each corner
         float yaw = dx * dx + dy * dy > 1e-6 ? Mathf.Atan2((float)dx, (float)-dy) : (c.Index * 1.7f) % Mathf.Tau;
         // a figure faces +z in its own frame; the leg runs (dx, -dy) in the scene
         var basis = new Basis(Vector3.Up, yaw + Mathf.Pi);
@@ -49,7 +49,7 @@ public sealed partial class CrewLayer : Node3D
         if (span > 0 && t > c.T0 && t < c.T1 && c.Doing is not (CrewDoing.Dead or CrewDoing.Sleeping))
         {
             // a step every StepM along the leg: a bob and a sway, so a walk reads as a walk and not a slide
-            double walked = (t - c.T0) / span * Math.Sqrt(dx * dx + dy * dy);
+            double walked = c.Fraction(t) * CrewMemberSnap.Length(c.X0, c.Y0, c.X1, c.Y1, c.Via);
             float phase = (float)(walked / StepM * Math.PI);
             h += 0.06f * Mathf.Abs(Mathf.Sin(phase));
             basis = basis * new Basis(Vector3.Forward, 0.07f * Mathf.Sin(phase));

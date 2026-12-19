@@ -969,7 +969,22 @@ public partial class GameSession : Node3D
             var c = s.Colonists[i];
             if (c.OrderAt is not { } at) continue;
             var p = CrewLayer.Place(c, now, floorY).Origin;
-            _orderLines.Add((new Vector3(p.X, (c.Outside ? 0 : floorY) + 0.1f, p.Z), new Vector3((float)at.X, 0.1f, (float)-at.Y)));
+            // the way they will walk: round the buildings on the leg they are on (its corners still ahead), then on to the order's point
+            float y = (c.Outside ? 0 : floorY) + 0.1f;
+            var from = new Vector3(p.X, y, p.Z);
+            if (c.Via is { } via && now < c.T1)
+            {
+                for (int k = c.NextCorner(now); k < via.Length / 2; k++)
+                {
+                    var corner = new Vector3((float)via[2 * k], y, (float)-via[2 * k + 1]);
+                    _orderLines.Add((from, corner));
+                    from = corner;
+                }
+                var end = new Vector3((float)c.X1, y, (float)-c.Y1);
+                _orderLines.Add((from, end));
+                from = end;
+            }
+            _orderLines.Add((from, new Vector3((float)at.X, 0.1f, (float)-at.Y)));
             if (c.ToSpot) _spotCrew.Add(i);
         }
         _marks.Orders(_orderLines, s.Colonists, _spotCrew, now, floorY);
