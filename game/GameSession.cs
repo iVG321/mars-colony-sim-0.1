@@ -361,7 +361,13 @@ public partial class GameSession : Node3D
                     // prio:COLONIST:WORK:+1 / -1, a cell of the Jobs grid
                     var p = id.Split(':');
                     int ci = int.Parse(p[1], Inv), w = int.Parse(p[2], Inv), step = int.Parse(p[3], Inv);
-                    if (ci < s.Colonists.Count) _live.Order(new PriorityOrder(ci, WorkKind.Names[w], StepLevel(Level(s.Colonists[ci], w), step)));
+                    if (ci < s.Colonists.Count)
+                    {
+                        int next = StepLevel(Level(s.Colonists[ci], w), step);
+                        _live.Order(new PriorityOrder(ci, WorkKind.Names[w], next));
+                        Said?.Invoke(Deck.PriorityToast(s.Colonists[ci], WorkKind.Names[w], next));
+                        _hudDirty = true;
+                    }
                 }
                 else if (id.StartsWith("prioall:", StringComparison.Ordinal))
                 {
@@ -374,7 +380,8 @@ public partial class GameSession : Node3D
                         int common = who.GroupBy(x => Level(x, w)).OrderByDescending(g => g.Count()).First().Key;
                         int next = StepLevel(common, step);
                         foreach (var x in who) _live.Order(new PriorityOrder(x.Index, WorkKind.Names[w], next));
-                        Said?.Invoke($"{(who.Count == 1 ? who[0].Name : $"{who.Count} colonists")}: {WorkKind.Names[w]} {Deck.Level(next)}");
+                        Said?.Invoke($"{(who.Count == 1 ? who[0].Name : $"{who.Count} colonists")}: {WorkKind.Names[w]} {Deck.Level(next)}; they look again at their work now");
+                        _hudDirty = true;
                     }
                 }
                 else if (id.StartsWith("pick:", StringComparison.Ordinal)) { Select(id[5..]); }

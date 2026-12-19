@@ -577,6 +577,15 @@ public static partial class Deck
         OrderEndWhy.NothingToCarry => "can't: pad empty", OrderEndWhy.PlantIdle => "can't: no work", OrderEndWhy.Gone => "can't: gone", _ => "",
     };
 
+    /// <summary>The toast after a Jobs cell click: who, which work, the new level and what it does to them.</summary>
+    public static string PriorityToast(CrewMemberSnap c, string work, int level) => level switch
+    {
+        0 => $"{c.Name}: never {work}; they put it down and look again now",
+        1 => $"{c.Name}: {work} first; they look again at their work now",
+        3 => $"{c.Name}: {work} last; they look again at their work now",
+        _ => $"{c.Name}: {work} normal; they look again at their work now",
+    };
+
     /// <summary>The toast when an order ends: "Ada Abara: build Grow module done" / "...: can't go on: no kit ...".</summary>
     public static string OrderEnded(CrewMemberSnap c, OrderEndSnap e) => $"{c.Name}: {OrderName(e)}, {EndWords(e).Words}";
 

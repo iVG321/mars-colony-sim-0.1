@@ -101,6 +101,7 @@ public sealed partial class Colony
         int n = _alive.Length, W = WorkKind.Names.Length;
         if (Plan.Version == _prioVersion && _cPrio.Length == n * W) return;
         _prioVersion = Plan.Version;
+        var old = _cPrio.Length == n * W ? _cPrio : null;
         _cPrio = new byte[n * W]; _cPrioPlain = new bool[n];
         bool any = Plan.AnyPriority;
         for (int i = 0; i < n; i++)
@@ -113,6 +114,8 @@ public sealed partial class Colony
                 plain &= v == WorkKind.Normal;
             }
             _cPrioPlain[i] = plain;
+            // a level changed: they put down what they picked by the old levels and look again now
+            if (old != null && !old.AsSpan(i * W, W).SequenceEqual(_cPrio.AsSpan(i * W, W))) Repick(i);
         }
     }
 
