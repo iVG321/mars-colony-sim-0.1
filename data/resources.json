@@ -2,8 +2,8 @@
   "_about": "Every resource the solver moves. name: the word the player reads; store: what its store is called (default \"<name> store\"); tip: the hover on its row of the Colony tab's Mars chain (a resource with a tip is in that list, in this order); cell: the top strip cell that shows it (the first resource of a cell is its number, the next its second number; industry shows the first one's rate made; stores are only rows in the Colony tab). kind: energy (J), points (a budget, counted in unit), mass (kg) or gas (kg, held in an air volume; its partial pressure comes from the Gas law). A part key names a resource plus a unit suffix (power_kw, co2_kg_d). An output named vent_<x> leaves the colony (it goes on the mass ledger's outside column).",
 
   "power":       { "kind": "energy", "name": "Power", "cell": "power", "store": "battery" },
-  "o2":          { "kind": "gas",  "name": "Cabin O2", "cell": "o2",  "molar_mass_kg_mol": 0.031998, "source": "IUPAC standard atomic weights (reference/old-data/constants.json gas.molar_mass.o2)" },
-  "co2":         { "kind": "gas",  "name": "Cabin CO2", "cell": "co2", "molar_mass_kg_mol": 0.044009, "source": "IUPAC standard atomic weights (reference/old-data/constants.json gas.molar_mass.co2)" },
+  "o2":          { "kind": "gas",  "name": "Cabin O₂", "cell": "o2",  "molar_mass_kg_mol": 0.031998, "source": "IUPAC standard atomic weights (reference/old-data/constants.json gas.molar_mass.o2)" },
+  "co2":         { "kind": "gas",  "name": "Cabin CO₂", "cell": "co2", "molar_mass_kg_mol": 0.044009, "source": "IUPAC standard atomic weights (reference/old-data/constants.json gas.molar_mass.co2)" },
   "n2":          { "kind": "gas",  "name": "Cabin diluent", "molar_mass_kg_mol": 0.028014, "source": "IUPAC standard atomic weights; the diluent is treated as N2 (old buffer_valve note)" },
   "n2_bottled":  { "kind": "mass", "name": "Buffer gas", "cell": "stores", "store": "buffer gas tank" },
   "water_clean": { "kind": "mass", "name": "Clean water", "cell": "water", "store": "clean water tank" },

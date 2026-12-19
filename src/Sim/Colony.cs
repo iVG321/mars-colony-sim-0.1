@@ -169,6 +169,15 @@ public sealed partial class Colony
     }
 
     /// <summary>Per-tick scratch sized by the model (made again on a relayout).</summary>
+    /// <summary>A net's drain target holds converter c back: always, or (spine drain_vents_only) only when c vents something out of the colony.</summary>
+    bool DrainHolds(int c, int net)
+    {
+        var m = M;
+        if (!m.NetDrainVentsOnly[net]) return true;
+        for (int k = 0; k < m.COutCount[c]; k++) if (m.COutVent[m.COutStart[c] + k] >= 0) return true;
+        return false;
+    }
+
     void Scratch(Model m)
     {
         _dBand = new int[m.DemandCount];
@@ -382,7 +391,7 @@ public sealed partial class Colony
             for (int k = 0; k < m.CInCount[c]; k++)
             {
                 int i = m.CInStart[c] + k, n = m.CInNet[i];
-                if (n >= 0 && !double.IsNaN(m.NetDrainKg[n])) _drainRate[n] += m.CInRate[i];
+                if (n >= 0 && !double.IsNaN(m.NetDrainKg[n]) && DrainHolds(c, n)) _drainRate[n] += m.CInRate[i];
             }
         }
         CountOperators();
@@ -409,7 +418,15 @@ public sealed partial class Colony
             for (int k = 0; k < m.CInCount[c] && want > 0; k++)
             {
                 int i = m.CInStart[c] + k, n = m.CInNet[i];
-                if (n < 0 || double.IsNaN(m.NetDrainKg[n])) continue;
+                if (n < 0) continue;
+                if (m.NetDrainVentsOnly[n] && !DrainHolds(c, n))
+                {
+                    // a reserve's regulator (the O2 feed) wants only what the tanks hold: an empty reserve is idle, not a life support shortfall
+                    double have = _netLevel[n] / (m.CInRate[i] * dt);
+                    if (have < want) { want = have; held = HeldTarget; heldNet = n; }
+                    continue;
+                }
+                if (double.IsNaN(m.NetDrainKg[n]) || !DrainHolds(c, n)) continue;
                 double w = Math.Max(0, _netLevel[n] - m.NetDrainKg[n]) / (_drainRate[n] * dt);
                 if (w < want) { want = w; held = HeldTarget; heldNet = n; }
             }

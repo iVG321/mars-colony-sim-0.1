@@ -28,12 +28,16 @@
       "blurb": "30 m2 of potatoes on racks under 2.2 kW of LEDs, on its own Mars air: food for about one colonist. Tended in suits.",
       "unlock": "start",
       "model": "grow_module",
-      "source": "Racks of potatoes on Mars air (the old tier 2 greenhouse's way: its own 10 kPa canopy of compressed Mars CO2, tended in suits), so the cabin air does not carry it. 30 m2 of canopy (two tiers in the 8 x 4 m module). Light: 400 umol/m2/s for 12 h a sol (NASA Biomass Production Chamber potato runs, Wheeler et al.), LEDs at 2.7 umol/J: 148 W/m2 for half the day, so 2.2 kW on average for 30 m2 (assumption). Yield: 18 g of edible dry mass per m2 a day, harvest index 0.7 (Wheeler et al. BPC potatoes; old devices.json harvest_index 0.7): 0.54 kg/d food, 0.23 kg/d inedible biomass to the waste store. Photosynthesis, per kg of biomass (as CH2O): 1.467 kg CO2 and 0.600 kg water in, 1.067 kg O2 out (stoichiometry). The CO2 comes from Mars air through its compressor (an intake), the O2 leaves with its canopy air (a vent). Transpired water is condensed back, so it nets out. All rates placeholders until the crop law exists"
+      "source": "Racks of potatoes on Mars air (the old tier 2 greenhouse's way: its own 10 kPa canopy of compressed Mars CO2, tended in suits), so the cabin air does not carry it. 30 m2 of canopy (two tiers in the 8 x 4 m module). Light: 400 umol/m2/s for 12 h a sol (NASA Biomass Production Chamber potato runs, Wheeler et al.), LEDs at 2.7 umol/J: 148 W/m2 for half the day, so 2.2 kW on average for 30 m2 (assumption). Yield: 18 g of edible dry mass per m2 a day, harvest index 0.7 (Wheeler et al. BPC potatoes; old devices.json harvest_index 0.7): 0.54 kg/d food, 0.23 kg/d inedible biomass to the waste store. Photosynthesis, per kg of biomass (as CH2O): 1.467 kg CO2 and 0.600 kg water in, 1.067 kg O2 out (stoichiometry). The CO2 comes from Mars air through its compressor (an intake), the O2 goes into its own tank first, and a relief valve vents only what is over the tank's top (as the smelter and polymer plant do). Transpired water is condensed back, so it nets out. All rates placeholders until the crop law exists"
     },
     "parts": [
       { "part": "converter", "name": "Grow racks", "law": "fixed",
         "in": { "power_kw": 2.2, "water_clean_kg_d": 0.4626, "intake_co2_kg_d": 1.1314 },
-        "out": { "food_kg_d": 0.54, "waste_kg_d": 0.2314, "vent_o2_kg_d": 0.8226 } },
+        "out": { "food_kg_d": 0.54, "waste_kg_d": 0.2314, "o2_bottled_kg_d": 0.8226 } },
+      { "part": "converter", "name": "O2 relief valve", "law": "fixed",
+        "in": { "o2_bottled_kg_h": 0.5 }, "out": { "vent_o2_kg_h": 0.5 },
+        "note": "Vents the tank's top (spine store_targets o2_bottled drain_to_frac), so a full tank never stops the racks. No power, no crew. Same valve as the smelter and polymer plant" },
+      { "part": "store", "resource": "o2_bottled", "capacity_kg": 10, "note": "Its O2 tank (as the polymer plant's): the canopy O2 is bottled here first, never let into the cabin air (Ivo 2026-11-25), and only the top is vented, visibly. Placeholder size: about 12 sols of the racks' O2" },
       { "part": "work_seat", "serves": "tend", "seats": 2 },
       { "part": "wear", "life_run_h": 20000, "spares_kg": 40, "repair_h": 4, "note": "LED panels and pumps: about two years. Placeholder" }
     ]

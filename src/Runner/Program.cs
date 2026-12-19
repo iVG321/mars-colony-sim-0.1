@@ -173,7 +173,7 @@ public static class Program
                 e.SeatFor >= 0 ? $"seats {e.SeatFor}: {(e.SeatOk ? "booked" : "held")} {e.SeatWhy}" : ""));
             foreach (var sh in e.Ships.Where(x => x.State != ShipState.Down || x.LandSol > s.Sol - 10))
                 Console.WriteLine(string.Format(Inv, "  ship: {0} (window {1}) {2}, {3} seats, {4}{5}", sh.Label, sh.Window,
-                    sh.State switch { ShipState.Flying => $"lands sol {sh.LandSol:0}", ShipState.Parked => $"parked in orbit since sol {sh.ParkedSol:0.0}, supplies {sh.SuppliesLeftSols:0.0} sols: {sh.Why}", _ => $"down at {sh.X:0},{sh.Y:0}" },
+                    sh.State switch { ShipState.Flying => $"arrives sol {sh.LandSol:0}", ShipState.Parked => $"parked in orbit since sol {sh.ParkedSol:0.0}, supplies {sh.SuppliesLeftSols:0.0} sols: {sh.Why}", _ => $"down at {sh.X:0},{sh.Y:0}" },
                     sh.Seats, string.Join(", ", sh.Cargo.Select(c => $"{c.Count} {c.Label}")),
                     (sh.CargoDown && sh.State != ShipState.Down ? " (cargo down)" : "") + (sh.CrowdedSol >= 0 ? string.Format(Inv, " (crew landed crowded sol {0:0.0})", sh.CrowdedSol) : "")
                     + (sh.LandWord.Length > 0 ? $" | earth: {sh.LandWord}" : "")));

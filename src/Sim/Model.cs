@@ -83,6 +83,7 @@ internal sealed class Model
     public readonly bool[] NetFinite;
     public readonly double[] NetEffIn, NetEffOut;
     public readonly double[] NetFillKg, NetDrainKg; // NaN = no target
+    public readonly bool[] NetDrainVentsOnly; // the drain target holds back only converters with a vent output (spine drain_vents_only)
     public readonly double[]? NetFloor;             // [net * Bands + band]: a store's reserve floor by band (spine store_targets reserve_floor), null if none has one
     public readonly int[] NetStoreStart, NetStoreList;
     public int NetCount => NetRes.Length;
@@ -545,7 +546,7 @@ internal sealed class Model
 
         // ---- nets: stores, volumes, capacity, efficiency, targets
         NetVolume = new double[N]; NetCap = new double[N]; NetFinite = new bool[N];
-        NetEffIn = new double[N]; NetEffOut = new double[N]; NetFillKg = new double[N]; NetDrainKg = new double[N];
+        NetEffIn = new double[N]; NetEffOut = new double[N]; NetFillKg = new double[N]; NetDrainKg = new double[N]; NetDrainVentsOnly = new bool[N];
         var counts = new int[N + 1];
         for (int i = 0; i < SNet.Length; i++) counts[SNet[i] + 1]++;
         for (int n = 0; n < N; n++) counts[n + 1] += counts[n];
@@ -576,6 +577,7 @@ internal sealed class Model
                 if (t.FillToKg is { } fk) NetFillKg[n] = Math.Min(fk, NetCap[n]);
                 if (t.DrainToKg is { } d) NetDrainKg[n] = d;
                 if (t.DrainToFrac is { } df) NetDrainKg[n] = df * NetCap[n];
+                NetDrainVentsOnly[n] = t.DrainVentsOnly;
                 if (t.ReserveFloor is { } rf) { NetFloor ??= new double[N * Bands]; for (int b = 0; b < Bands; b++) NetFloor[n * Bands + b] = rf[b]; }
             }
         }
