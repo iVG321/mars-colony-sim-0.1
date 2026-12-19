@@ -149,7 +149,7 @@ public sealed partial class Hud : CanvasLayer
             if (n.Tone >= Tone.Warning && (!alarms.TryGetValue(n.Cell, out var t) || n.Tone > t)) alarms[n.Cell] = n.Tone;
         }
         _strip.ShowCells(Deck.Strip(s, f), alarms);
-        var (line, tone) = Deck.Hale(needs, f);
+        var (line, tone) = Deck.Hale(needs, f, s, _data);
         _deck.Hale.Show(line, tone, needs.Count, loudest, Deck.GoalsLine(s));
 
         // the selection, its levers, and the key grid's first row

@@ -37,6 +37,9 @@ public static class Program
                 case "--check-build": return BuildChecks.Run(dataDir, scenario);
                 case "--build-run": buildRun = true; break; // the --place sites tick by tick: when each stands, pad waits, plant seats (BuildRun.cs)
                 case "--trace-sites": traceSites = true; break; // every sim hour while a site stands: kit, work, crew, the why
+                case "--place-auto": // kind[,kind...]: sites placed at the start where Spots.Find puts them (a free dock, else rings round the base)
+                    foreach (var k in args[++i].Split(',')) places.Add(new PlaceOrder(k, double.NaN, double.NaN, 0));
+                    break;
                 case "--place": // kind,x,y[,rot]: a site placed at the start, as the build menu would
                 {
                     var a = args[++i].Split(',');
@@ -101,11 +104,19 @@ public static class Program
         List<(double Sol, Order Order)> manifest, double? flowsFrom = null)
     {
         var host = ColonyHost.Load(dataDir, scenario, crew);
-        foreach (var o in places)
+        foreach (var o0 in places)
         {
-            var c = host.CheckPlace(((PlaceOrder)o).Kind, ((PlaceOrder)o).X, ((PlaceOrder)o).Y, ((PlaceOrder)o).Rot);
+            var o = (PlaceOrder)o0;
+            if (double.IsNaN(o.X))
+            {
+                var spot = Spots.Find(host.Data, host.Snapshot(), o.Kind);
+                if (spot is not { } sp) { Console.WriteLine($"place {o.Kind}: no spot found"); continue; }
+                o = new PlaceOrder(o.Kind, sp.X, sp.Y, sp.Rot);
+            }
+            var c = host.CheckPlace(o.Kind, o.X, o.Y, o.Rot);
             Console.WriteLine($"place {o}: {(c.Ok ? "ok" : Why.Placement(c, host.Data))}");
             host.Order(o);
+            host.ApplyOrders();
         }
         long total = (long)Math.Ceiling(sols * host.SolS / host.TickS);
         Console.WriteLine($"{host.Scenario.Name}: {host.CrewCount} colonists, {host.BuildingCount} buildings, {sols} sols, tick {host.TickS} s");
@@ -195,6 +206,7 @@ public static class Program
         Console.WriteLine("  crew doing: " + string.Join(", ", s.Colonists.Where(c => c.Doing != CrewDoing.Dead).GroupBy(c => c.Doing).OrderByDescending(g => g.Count()).Select(g => $"{g.Count()} {g.Key}")));
         if (s.Earth is { } e)
         {
+            foreach (var g in e.Goals.Where(g => g.State != GoalState.Open)) Console.WriteLine(string.Format(Inv, "  goal {0} sol {1:0.00}: {2} (+{3:0})", g.State, g.Sol, g.Label, g.Pays));
             Console.WriteLine(string.Format(Inv, "  earth: goals met {0}/{1} | next window {2} launches sol {3:0}{4} | manifest {5} | {6}",
                 e.Goals.Count(g => g.State == GoalState.Met), e.Goals.Count, e.NextWindow, e.LaunchSol, e.LaunchHeld ? " (held: a ship waits in orbit)" : "",
                 e.Manifest.Count == 0 ? "empty" : string.Join(", ", e.Manifest.Select(l => $"{l.Count} {l.Label}")),

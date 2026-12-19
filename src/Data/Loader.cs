@@ -352,7 +352,7 @@ public static class Loader
             PeriodS = V(w, "period_days") * day, CrewTransitS = V(w, "crew_transit_days") * day, OrbitSuppliesS = V(w, "orbit_supplies_sols") * sol, SeatCheckSols = V(w, "seat_check_sols"),
             LandingCheckSols = V(w, "landing_check_sols"), LandingRecheckS = V(w, "landing_recheck_sols") * sol, CheckCrewSols = V(w, "check_crew_sols"),
             NoLaunchWhileParked = V(w, "no_launch_while_parked") > 0, ZoneX = zone[0].GetDouble(), ZoneY = zone[1].GetDouble(), SpacingM = V(w, "landing_spacing_m"), RampFootM = V(w, "ramp_foot_m"),
-            Ships = ships, Founding = founding, Catalogue = cat, CatalogueOrder = order, Depot = depot, DepotDropS = dropS, DepotDescentS = descentS,
+            Ships = ships, Founding = founding, Catalogue = cat, CatalogueOrder = order, Depot = depot, DepotDropS = dropS, GoalNewsSols = r.TryGetProperty("goal_news_sols", out _) ? V(r, "goal_news_sols") : 0.25, DepotDescentS = descentS,
         };
     }
 

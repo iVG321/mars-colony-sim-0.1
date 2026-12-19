@@ -22,10 +22,10 @@ public static partial class Deck
             "crew" => string.Format(Inv, "{0:0} / {1:0} crew", g.Have, g.Need),
             _ => string.Format(Inv, "{0:0} / {1:0} built", g.Have, g.Need),
         };
+        // Earth's checklist in its own order: the first open ones are what is next
         var open = e.Goals.Where(g => g.State == GoalState.Open)
-            .OrderByDescending(g => g.Need > 0 ? g.Have / g.Need : 0)
-            .Select(g => new DeckRow($"{g.Label} · {g.Pays:0} {e.Unit}", Progress(g), g.Need > 0 && g.Have / g.Need >= 0.5 ? Tone.Good : Tone.Calm,
-                $"{g.Label}: {Progress(g)}. Earth pays {g.Pays:0} {e.Unit} once, into the Mission Support account on the cargo pad")).ToList();
+            .Select((g, k) => new DeckRow($"{(k < NextGoals ? "▸ " : "")}{g.Label} · {g.Pays:0} {e.Unit}", Progress(g), k < NextGoals ? Tone.Good : Tone.Calm,
+                $"{g.Label}: {Progress(g)}. Earth pays {g.Pays:0} {e.Unit} once, into the Mission Support account on the cargo pad. No deadline: only a death misses an alive goal")).ToList();
         var done = e.Goals.Where(g => g.State != GoalState.Open).OrderByDescending(g => g.Sol)
             .Select(g => g.State == GoalState.Met
                 ? new DeckRow(g.Label, $"+{g.Pays:0} {e.Unit}", Tone.Good, string.Format(Inv, "Met sol {0:0}: Earth paid {1:0} {2}", g.Sol, g.Pays, e.Unit))
@@ -46,7 +46,28 @@ public static partial class Deck
         };
     }
 
+    /// <summary>How many open goals the checklist marks as next.</summary>
+    public const int NextGoals = 3;
+
+    /// <summary>The first open goal of Earth's checklist, or null when all are met or missed.</summary>
+    public static GoalSnap? NextGoal(ColonySnapshot s) => s.Earth?.Goals.FirstOrDefault(g => g.State == GoalState.Open);
+
+    /// <summary>The goal met most lately, if it was met within the last few hours (earth.json goal_news_sols): HALE-9 says it.</summary>
+    public static GoalSnap? GoalNews(ColonySnapshot s, double newsSols) => s.Earth?.Goals
+        .Where(g => g.State == GoalState.Met && s.Sol - g.Sol < newsSols).OrderByDescending(g => g.Sol).FirstOrDefault();
+
+    /// <summary>The words when a goal pays: the toast and HALE-9's line.</summary>
+    public static string GoalPaid(ColonySnapshot s, GoalSnap g)
+    {
+        var e = s.Earth!;
+        var next = NextGoal(s);
+        bool depot = e.Depot.Any(d => d.Left > 0 && d.Price <= e.MsHeld + 1e-9);
+        return string.Format(Inv, "Goal met: {0}. Earth pays +{1:0} {2}, {3:0} to spend{4}.{5}", g.Label, g.Pays, e.Unit, e.MsHeld,
+            depot ? " at the orbital depot (Earth tab)" : "", next != null ? $" Next: {next.Label}" : "");
+    }
+
     /// <summary>The Earth tab's right side: the next window's manifest with Earth's word on its seats, and the fleet.</summary>
+
     public static IReadOnlyList<DeckColumn> Manifest(ColonySnapshot s, ForecastSnapshot? f)
     {
         if (s.Earth is not { } e) return Array.Empty<DeckColumn>();

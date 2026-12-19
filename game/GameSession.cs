@@ -502,6 +502,7 @@ public partial class GameSession : Node3D
             _buildings.Labels(s, Tags(s));
             _hud.Clock(s);
             SayOrderEnds(s);
+            SayGoalsMet(s);
             // the colony is gone: the end screen, once, with the clock stopped (Look at the colony closes it; the bodies stay)
             if (!_endShown && !Frozen && Deck.ColonyLost(s)) { _endShown = true; SetSpeed(0); _end.Show(Deck.End(s)); }
         }
@@ -940,6 +941,21 @@ public partial class GameSession : Node3D
         }
     }
     bool _orderEndPrimed;
+
+    /// <summary>A goal met since the last snapshot is said in the toast, once (the game does not slow or pause for it; HALE-9 says it a few
+    /// hours more). A loaded game's goals met before are not news.</summary>
+    void SayGoalsMet(ColonySnapshot s)
+    {
+        if (s.Earth is not { } e) return;
+        bool first = _goalsSeen == null;
+        _goalsSeen ??= new HashSet<string>(StringComparer.Ordinal);
+        foreach (var g in e.Goals)
+        {
+            if (g.State != GoalState.Met || !_goalsSeen.Add(g.Id) || first) continue;
+            Said?.Invoke(Deck.GoalPaid(s, g));
+        }
+    }
+    HashSet<string>? _goalsSeen;
     long _ordersShown;
 
     /// <summary>The live orders of the picked colonists, drawn: a dashed line from each to where it points, a ring on a "go here" spot.</summary>

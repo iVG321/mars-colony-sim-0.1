@@ -299,17 +299,19 @@ public static partial class Deck
         return needs.OrderByDescending(n => n.Tone).Take(MaxNeeds).ToList();   // a stable sort: same tone keeps its order
     }
 
-    /// <summary>HALE-9's one line: the most urgent need, or the forecast's all-clear.</summary>
-    public static (string Line, Tone Tone) Hale(IReadOnlyList<Need> needs, ForecastSnapshot? f)
+    /// <summary>HALE-9's one line: a warning or worse first; then a goal just met; then the most urgent need; else the forecast's
+    /// all-clear with the next goal on Earth's checklist.</summary>
+    public static (string Line, Tone Tone) Hale(IReadOnlyList<Need> needs, ForecastSnapshot? f, ColonySnapshot s, GameData data)
     {
-        if (needs.Count > 0)
-        {
-            var n = needs[0];
-            return (n.Detail.Length > 0 ? $"{n.Title}: {n.Detail}" : n.Title, n.Tone);
-        }
-        if (f == null) return ("Running the forecast: the same solver, played ahead on a copy of the colony.", Tone.Calm);
-        return ($"All quiet. The forecast sees no shortfall and no deaths in the next {f.HorizonSols:0} sols.", Tone.Good);
+        static string Say(Need n) => n.Detail.Length > 0 ? $"{n.Title}: {n.Detail}" : n.Title;
+        if (needs.Count > 0 && needs[0].Tone >= Tone.Warning) return (Say(needs[0]), needs[0].Tone);
+        if (GoalNews(s, data.Earth.GoalNewsSols) is { } met) return (GoalPaid(s, met), Tone.Good);
+        if (needs.Count > 0) return (Say(needs[0]), needs[0].Tone);
+        string next = NextGoal(s) is { } g ? string.Format(Inv, " Next goal: {0} ({1:0} {2}).", g.Label, g.Pays, s.Earth!.Unit) : "";
+        if (f == null) return ("Running the forecast: the same solver, played ahead on a copy of the colony." + next, Tone.Calm);
+        return ($"All quiet: no shortfall and no deaths in the next {f.HorizonSols:0} sols." + next, Tone.Good);
     }
+
 
     // ---- the Colony tab -------------------------------------------------------------------------------------------
 

@@ -275,6 +275,8 @@ public sealed class EarthDef
     /// <summary>The orbital supply depot: what it holds at the start (in data order), and how long a drop capsule takes from the buy to the pad (s).</summary>
     public IReadOnlyList<DepotLine> Depot { get; init; } = Array.Empty<DepotLine>();
     public double DepotDropS { get; init; }
+    /// <summary>For HALE-9: how long a goal just met stays its line (sols).</summary>
+    public double GoalNewsSols { get; init; } = 0.25;
     /// <summary>For the view: how long before touchdown a drop capsule shows in the sky (s).</summary>
     public double DepotDescentS { get; init; }
 }
