@@ -33,7 +33,6 @@ public partial class GameSession : Node3D
 
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     static readonly double[] Ladder = { 0, 1, 3, 6, 10 };
-    static readonly string[] Cams = { "base", "wide", "top", "colony" };
     const double TicksPerSecondAt1x = 1.0; // 1x: one 60 s tick per real second, a sol in about 25 minutes
     const double HudEveryS = 0.25;         // the console's words refresh this often (the clock every snapshot)
 
@@ -47,6 +46,7 @@ public partial class GameSession : Node3D
     WorldLayer _world = null!;
     BuildingLayer _buildings = null!;
     CrewLayer _crew = null!;
+    LockLayer _locks = null!;
     CrateLayer _crates = null!;
     ShipLayer _ships = null!;
     Ghost _ghost = null!;
@@ -71,7 +71,7 @@ public partial class GameSession : Node3D
     Label3D _nameTag = null!;
     ColonySnapshot? _shown;
     Rect2 _rect;
-    int _speedIndex = 1, _lastRunning = 1, _cam;
+    int _speedIndex = 1, _lastRunning = 1;
     bool _thumbOnly;   // --thumb KIND: the console hidden, one model framed for a card picture
     string? _selected;           // building id, or "crew:N"
     List<int>? _group;           // a box of colonists (two or more); _selected is null then
@@ -169,6 +169,10 @@ public partial class GameSession : Node3D
         double bakeMs = BuildingLayer.Prewarm(_data);
         if (!_backdrop) GD.Print($"models baked up front: {bakeMs:0} ms");
         _buildings.Build(s, _data);
+        _locks = new LockLayer();
+        AddChild(_locks);
+        LockLayer.Current = _locks;
+        _locks.Build(s, _data);
         if (args.TryGetValue("roofs", out var roofs)) { _roofsPinned = true; _buildings.SetCutaway(roofs == "off"); }
         _crew = new CrewLayer();
         AddChild(_crew);
@@ -182,8 +186,10 @@ public partial class GameSession : Node3D
         _rig = new CameraRig();
         AddChild(_rig);
         string cam = args.TryGetValue("cam", out var cm) ? cm : "base";
-        _cam = Math.Max(0, Array.IndexOf(Cams, cam));
         Frame(cam);
+        // a normal start: the old game's isometric view on the base (its default since 2026-10-07); --preset top looks straight down
+        if (args.TryGetValue("preset", out var pre)) _rig.UsePreset(pre == "top" ? 1 : 0);
+        else if (!args.ContainsKey("cam")) _rig.UsePreset(0);
         if (args.TryGetValue("look", out var look))
         {
             var l = look.Split(',').Select(v => float.Parse(v, Inv)).ToArray();
@@ -354,7 +360,7 @@ public partial class GameSession : Node3D
                 break;
             case "power": case "air": _overlay = _overlay == id ? null : id; _shown = null; break;
             case "roofs": _roofsPinned = true; _buildings.SetCutaway(!_buildings.Cutaway); break;
-            case "camera": _cam = (_cam + 1) % Cams.Length; Frame(Cams[_cam]); break;
+            case "camera": _rig.NextPreset(); break;   // the old game's Tab: isometric, top-down
             case "fit": Frame("colony"); break;
             case "build":
                 _moreOpen = false;
@@ -496,7 +502,8 @@ public partial class GameSession : Node3D
         if (!ReferenceEquals(s, _shown))
         {
             _shown = s;
-            if (_buildings.NeedsBuild(s)) { _buildings.Build(s, _data); _buildings.SetCutaway(_buildings.Cutaway); _hudDirty = true; }
+            if (_buildings.NeedsBuild(s)) { _buildings.Build(s, _data); _buildings.SetCutaway(_buildings.Cutaway); _locks.Build(s, _data); _hudDirty = true; }
+            _locks.Apply(s);
             _world.Apply(s);
             _buildings.Apply(s, _world.Night);
             _buildings.CabinLights(s, _world.Night);
@@ -509,9 +516,9 @@ public partial class GameSession : Node3D
         }
         // the first snapshot that shows an order just given: the card's words now, the same frame (not up to HudEveryS later)
         if (ordersIn != _ordersShown) { _ordersShown = ordersIn; _hudDirty = true; }
-        _world.Haze(_rig.Distance);
+        _world.Haze(_rig.ViewDistance);
         // roofs come off when the camera is close (to see the crew inside), until R pins them
-        if (!_roofsPinned && (_rig.Distance < RoofsOffBelowM) != _buildings.Cutaway) _buildings.SetCutaway(_rig.Distance < RoofsOffBelowM);
+        if (!_roofsPinned && (_rig.ViewDistance < RoofsOffBelowM) != _buildings.Cutaway) _buildings.SetCutaway(_rig.ViewDistance < RoofsOffBelowM);
         double now = _live.TimeNowS;
         _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY);
         double wallNow = Time.GetTicksMsec() / 1000.0;
@@ -606,7 +613,7 @@ public partial class GameSession : Node3D
         float dist = _rig.Distance;
         int comma = target.LastIndexOf(',');
         if (target.Count(ch => ch == ',') == (target.Contains(':') ? 1 : 2) && float.TryParse(target[(comma + 1)..], NumberStyles.Float, Inv, out var dd)) { dist = dd; target = target[..comma]; }
-        if (WorldOf(target) is { } p) { _rig.Focus = new Vector3(p.X, 0, p.Z); _rig.Distance = dist; }
+        if (WorldOf(target) is { } p) { _rig.Focus = new Vector3(p.X, 0, p.Z); _rig.ZoomTo(dist); }
     }
 
     Vector3? WorldOf(string target)
@@ -1194,5 +1201,5 @@ public partial class GameSession : Node3D
         return new Rect2(x0, y0, x1 - x0, y1 - y0);
     }
 
-    public override void _ExitTree() { _watchdog?.Dispose(); _live?.Dispose(); }
+    public override void _ExitTree() { _watchdog?.Dispose(); _live?.Dispose(); if (ReferenceEquals(LockLayer.Current, _locks)) LockLayer.Current = null; }
 }

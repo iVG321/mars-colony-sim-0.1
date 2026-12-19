@@ -18,6 +18,10 @@ public sealed partial class TopStrip : Control
         public Tone Alarm;
         public Rect2 Rect;
         public bool NoAux;
+        /// <summary>Too narrow a window: the second value goes and the unit keeps one word ("kg/sol", "kWh").</summary>
+        public bool Lean;
+        /// <summary>Narrower still: the cell is not drawn (never a lit one).</summary>
+        public bool Hidden;
     }
 
     readonly List<Cell> _cells = new();
@@ -104,11 +108,22 @@ public sealed partial class TopStrip : Control
 
     static string LabelText(Cell c) => c.Alarm >= Tone.Warning ? $"{c.Words.Label} · {(c.Alarm == Tone.Critical ? "ALARM" : "ALERT")}" : c.Words.Label;
 
+    /// <summary>The unit a lean cell shows: "of 50 kWh" keeps "kWh", "kg/sol steel" keeps "kg/sol".</summary>
+    static string LeanUnit(string unit)
+    {
+        if (unit.Length == 0) return unit;
+        var parts = unit.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 0 ? "" : parts[0] == "of" ? parts[^1] : parts[0];
+    }
+
+    static string UnitOf(Cell c) => c.Lean ? LeanUnit(c.Words.Unit) : c.Words.Unit;
+
     float CellWidth(Cell c)
     {
         var w = c.Words;
-        float x = MetalPaint.Width(MetalPaint.Bold, w.Value, ValueSize) + Gap(w.Unit) + MetalPaint.Width(MetalPaint.Face, w.Unit, UnitSize);
-        if (w.Value2.Length > 0) x += 6 + MetalPaint.Width(MetalPaint.Bold, w.Value2, ValueSize) + Gap(w.Unit2) + MetalPaint.Width(MetalPaint.Face, w.Unit2, UnitSize);
+        string unit = UnitOf(c);
+        float x = MetalPaint.Width(MetalPaint.Bold, w.Value, ValueSize) + Gap(unit) + MetalPaint.Width(MetalPaint.Face, unit, UnitSize);
+        if (!c.Lean && w.Value2.Length > 0) x += 6 + MetalPaint.Width(MetalPaint.Bold, w.Value2, ValueSize) + Gap(w.Unit2) + MetalPaint.Width(MetalPaint.Face, w.Unit2, UnitSize);
         if (!c.NoAux && w.Aux.Length > 0) x += 7 + MetalPaint.Width(MetalPaint.Face, w.Aux, UnitSize);
         return Mathf.Max(x, MetalPaint.Width(MetalPaint.Caps, LabelText(c), LabelSize)) + 2 * Pad;
     }
@@ -126,24 +141,46 @@ public sealed partial class TopStrip : Control
         foreach (var k in _speeds) { k.Position = new Vector2(x, y); k.Size = new Vector2(keyW, keyH); x += keyW + 3; }
         x += 10;
         float right = Size.X - 10;
-        // too wide: the forecast words go, the least needed first; a lit cell keeps its words
-        foreach (var c in _cells) c.NoAux = false;
-        float Total() => _cells.Sum(CellWidth) + 4 * (_cells.Count - 1) + 14;
-        foreach (var id in new[] { "forecast", "sun", "power", "crew", "battery", "food", "water", "o2" })
+        // too wide for the window (whatever its size: the editor's game bar, a small window): step down until it fits,
+        // the least needed first, and a lit cell always keeps its words
+        foreach (var c in _cells) { c.NoAux = false; c.Lean = false; c.Hidden = false; }
+        float Total() { float t = 14; int n = 0; foreach (var c in _cells) if (!c.Hidden) { t += CellWidth(c); n++; } return t + 4 * Math.Max(0, n - 1); }
+        bool Fits() => Total() <= right - x;
+        string[] order = { "forecast", "sun", "power", "crew", "battery", "food", "water", "o2", "industry", "spares", "temp", "co2" };
+        // 1. the forecast words after each value
+        foreach (var id in order)
         {
-            if (Total() <= right - x) break;
+            if (Fits()) break;
             if (_cells.FirstOrDefault(c => c.Words.Id == id) is { } c && c.Alarm < Tone.Warning) c.NoAux = true;
+        }
+        // 2. the sun and forecast cells (the HALE-9 line and the Needs tab carry the forecast)
+        foreach (var id in new[] { "sun", "forecast" })
+        {
+            if (Fits()) break;
+            if (_cells.FirstOrDefault(c => c.Words.Id == id) is { } c) c.Hidden = true;
+        }
+        // 3. second values and long units
+        foreach (var id in order)
+        {
+            if (Fits()) break;
+            if (id != "crew" && _cells.FirstOrDefault(c => c.Words.Id == id) is { } c && c.Alarm < Tone.Warning) c.Lean = true;   // the crew cell keeps its dead count
+        }
+        // 4. last: calm cells, least needed first (hover a neighbour or open the Colony tab for them)
+        foreach (var id in new[] { "industry", "spares", "temp", "battery", "food", "water" })
+        {
+            if (Fits()) break;
+            if (_cells.FirstOrDefault(c => c.Words.Id == id) is { } c && c.Alarm < Tone.Warning) c.Hidden = true;
         }
         float cy = 4, ch = h - 9;
         var rightGroup = new HashSet<string> { "sun", "forecast" };
-        foreach (var c in _cells.Where(c => !rightGroup.Contains(c.Words.Id)))
+        foreach (var c in _cells.Where(c => !c.Hidden && !rightGroup.Contains(c.Words.Id)))
         {
             float w = CellWidth(c);
             c.Rect = new Rect2(x, cy, w, ch);
             x += w + 4;
         }
         float rx = right;
-        foreach (var c in _cells.Where(c => rightGroup.Contains(c.Words.Id)).Reverse())
+        foreach (var c in _cells.Where(c => !c.Hidden && rightGroup.Contains(c.Words.Id)).Reverse())
         {
             float w = CellWidth(c);
             rx -= w;
@@ -166,7 +203,7 @@ public sealed partial class TopStrip : Control
         DrawLine(new Vector2(_clockRight, 8), new Vector2(_clockRight, h - 10), new Color(0, 0, 0, 0.6f), 1f);
         MetalPaint.Rivet(this, new Vector2(5, 6), 1.8f);
         MetalPaint.Rivet(this, new Vector2(Size.X - 5, 6), 1.8f);
-        foreach (var c in _cells) DrawCell(c);
+        foreach (var c in _cells) if (!c.Hidden) DrawCell(c);
     }
 
     void DrawCell(Cell c)
@@ -182,8 +219,9 @@ public sealed partial class TopStrip : Control
         float baseY = r.End.Y - (Compact ? 6 : 7);
         var ink = alarm == Tone.Critical ? Colors.White : alarm == Tone.Warning ? new Color(1f, 0.9f, 0.72f) : MetalPaint.Ink;
         float x = MetalPaint.Text(this, MetalPaint.Bold, new Vector2(r.Position.X + Pad, baseY), w.Value, ValueSize, ink);
-        x = MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + Gap(w.Unit), baseY), w.Unit, UnitSize, MetalPaint.InkDim);
-        if (w.Value2.Length > 0)
+        string unit = UnitOf(c);
+        x = MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + Gap(unit), baseY), unit, UnitSize, MetalPaint.InkDim);
+        if (!c.Lean && w.Value2.Length > 0)
         {
             x = MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + 6, baseY), w.Value2, ValueSize, w.Id == "crew" ? MetalPaint.Red : ink);
             x = MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + Gap(w.Unit2), baseY), w.Unit2, UnitSize, MetalPaint.InkDim);
@@ -195,7 +233,7 @@ public sealed partial class TopStrip : Control
 
     public override void _GuiInput(InputEvent e)
     {
-        if (e is InputEventMouseMotion m) Hover(_cells.FirstOrDefault(c => c.Rect.HasPoint(m.Position)));
+        if (e is InputEventMouseMotion m) Hover(_cells.FirstOrDefault(c => !c.Hidden && c.Rect.HasPoint(m.Position)));
     }
 
     public override void _Notification(int what)

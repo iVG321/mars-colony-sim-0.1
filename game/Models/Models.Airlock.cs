@@ -39,7 +39,7 @@ public static partial class Models
         p.LockSkid();
         if (p.Tier >= 2) p.Paving(Mathf.Max(w, d), Mathf.Min(w, d), rows: 2);
         p.LockHatch(p.Tier);
-        p.LockSuitports(p.Tier);
+        // the suitports, their hanging suits and the pad are the view's (LockLayer): on the outer end, a suit on each free port
         p.Layer = KitParts.Layers.Roof;
         p.LockVessel(p.Tier);
         p.Layer = KitParts.Layers.Body;
@@ -225,38 +225,6 @@ public static partial class Models
             Windows.Add((new BoxMesh { Size = new Vector3(0.14f, 0.08f, 0.02f) }, T(x - fw / 2 - 0.42f, yc + 0.05f, z + 0.065f, default), k.Dark));
             // the status light's housing over the frame (the light is the instance's node, see LockLight)
             Box(0.56f, 0.15f, 0.1f, x, sill + fh + 0.2f, z + 0.03f, k.Dark);
-        }
-
-        public void LockSuitports(int tier)
-        {
-            var k = ViewStyle.Kit;
-            var lk = ViewStyle.Lock;
-            const float portY = 1.4f;
-            var ports = new[] { (-1.55f, LockAxisY, LockR), (-0.95f, LockAxisY, LockR), (0.95f, CrewAxisY, CrewR), (1.52f, CrewAxisY, CrewR) };
-            for (int i = 0; i < ports.Length; i++)
-            {
-                var (x, axis, r) = ports[i];
-                float dy = portY - axis, zz = -Mathf.Sqrt(r * r - dy * dy);
-                var n = new Vector3(0, dy / r, zz / r);   // the hull's outward normal there
-                var face = new Basis(Vector3.Right, n, Vector3.Right.Cross(n)).Orthonormalized();
-                var keep = Layer;
-                Layer = Layers.Roof;   // the rings sit on the hull: they go with it in a cutaway (the suits stand on the ground and stay)
-                Put(new CylinderMesh { TopRadius = 0.3f, BottomRadius = 0.3f, Height = 0.08f, RadialSegments = 16, Rings = 1 }, new Transform3D(Turn * face, Turn * (new Vector3(x, portY, zz) + n * 0.02f)), k.Dark.Lightened(0.1f));
-                Put(new CylinderMesh { TopRadius = 0.22f, BottomRadius = 0.22f, Height = 0.06f, RadialSegments = 16, Rings = 1 }, new Transform3D(Turn * face, Turn * (new Vector3(x, portY, zz) + n * 0.05f)), k.Steel);
-                Layer = keep;
-                bool docked = tier >= 3 || i % 2 == 0;
-                if (docked) Suit(new Vector3(x, 0.1f, zz - 0.42f), 180f, helmetOn: true);
-            }
-            if (tier < 2) return;
-            Layer = Layers.Roof;   // hung from the hull: off with it in a cutaway
-            // the canopy over the bank (T2 Mars steel; T3 the same, a shade darker with dust): a sloped sheet on two brackets, on each part
-            foreach (var (x0, x1, axis, r) in new[] { (-1.85f, -0.62f, LockAxisY, LockR), (0.7f, 1.85f, CrewAxisY, CrewR) })
-            {
-                float y = 2.45f, z = -Mathf.Sqrt(Mathf.Max(0.01f, r * r - (y - axis) * (y - axis))) - 0.35f;
-                Box(x1 - x0, 0.05f, 0.85f, (x0 + x1) / 2, y, z, tier >= 3 ? k.Steel.Darkened(0.15f) : k.Steel, new Vector3(14, 0, 0));
-                Box(x1 - x0 + 0.04f, 0.1f, 0.06f, (x0 + x1) / 2, y - 0.1f, z - 0.42f, lk.Band);
-            }
-            Layer = Layers.Body;
         }
 
         public void Suit(Vector3 foot, float yawDeg, bool helmetOn)

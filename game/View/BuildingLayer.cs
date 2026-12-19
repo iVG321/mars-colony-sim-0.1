@@ -24,6 +24,9 @@ public sealed partial class BuildingLayer : Node3D
         public readonly List<(MultiMesh Mesh, MultiMeshInstance3D Node, ModelPart Part)> Parts = new();
         public float[] State = Array.Empty<float>();       // per building: r g b, and how far it has risen (1 = standing)
         public bool Dirty = true;
+        /// <summary>Stays closed with the roofs off: an airlock is a small sealed vessel and nobody stands in it (LockLayer), so its
+        /// open lower hull only read as a tub.</summary>
+        public bool Sealed;
     }
 
     readonly Dictionary<string, KindSet> _kinds = new(StringComparer.Ordinal);
@@ -58,7 +61,7 @@ public sealed partial class BuildingLayer : Node3D
             {
                 var def = data.Buildings[b.Kind];
                 var model = ModelOf(def, data);
-                _kinds[b.Kind] = set = new KindSet { Kind = b.Kind, Model = model };
+                _kinds[b.Kind] = set = new KindSet { Kind = b.Kind, Model = model, Sealed = def.Special?.Kind == "airlock" };
                 if (def.IsHome && model.FloorY > 0) IndoorFloorY = model.FloorY;
             }
             set.Buildings.Add(i);
@@ -87,8 +90,11 @@ public sealed partial class BuildingLayer : Node3D
     {
         _cutaway = on;
         foreach (var set in _kinds.Values)
+        {
+            bool cut = on && !set.Sealed;
             foreach (var (_, node, part) in set.Parts)
-                node.Visible = part.Layer == PartLayer.Floor ? on : !(on && (part.InRoof || part.Layer is PartLayer.Roof or PartLayer.RoofTrim));
+                node.Visible = part.Layer == PartLayer.Floor ? cut : !(cut && (part.InRoof || part.Layer is PartLayer.Roof or PartLayer.RoofTrim));
+        }
     }
 
     public bool Cutaway => _cutaway;

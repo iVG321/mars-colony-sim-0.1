@@ -39,7 +39,7 @@ public sealed partial class CrewLayer : Node3D
     /// <summary>Where colonist c is drawn at sim time t: position and facing.</summary>
     public static Transform3D Place(CrewMemberSnap c, double t, float indoorY)
     {
-        var (x, y) = c.At(t);
+        var (x, y) = LockLayer.Current is { } locks ? locks.At(c, t) : c.At(t);   // off the airlock's shell (LockLayer)
         var (dx, dy) = c.Heading(t); // the stretch of the leg they are on: they turn at each corner
         float yaw = dx * dx + dy * dy > 1e-6 ? Mathf.Atan2((float)dx, (float)-dy) : (c.Index * 1.7f) % Mathf.Tau;
         // a figure faces +z in its own frame; the leg runs (dx, -dy) in the scene
@@ -77,10 +77,11 @@ public sealed partial class CrewLayer : Node3D
         {
             var c = crew[i];
             var xf = Place(c, t, indoorY);
+            bool inCycle = LockLayer.Current?.Hidden(c) == true;   // in a running suitport cycle: in the suit or the vestibule, not drawn
             Drawn[i] = xf.Origin; DrawnAlive[i] = c.Alive; DrawnOutside[i] = c.Outside;
             for (int p = 0; p < _parts.Count; p++)
             {
-                var use = _parts[p].Suit == c.Outside ? xf : hidden;
+                var use = !inCycle && _parts[p].Suit == c.Outside ? xf : hidden;
                 var b = use.Basis;
                 var buf = _bufs[p];
                 int o = i * 12;
