@@ -163,8 +163,7 @@
             "oxygen_plant": 2,
             "atmosphere_processor": 2,
             "amine_scrubber": 3,
-            "gas_tank_farm": 1
-          }
+            "gas_tank_farm": 1, "airlock": 1 }
         },
         {
           "kind": "cargo_pad",

@@ -73,6 +73,7 @@ public static partial class Models
         "ice_drill" or "ice_melter" or "water_recycler" or "water_tank" => KitModel(model, w, d, h, accent, variant),   // Models.Water.cs
         "oxygen_unit" or "oxygen_unit_twin" or "oxygen_works" or "stack_skid" or "gas_works" or "air_plant" or "amine_scrubber" or "gas_tanks" => AirModel(model, w, d, accent),   // Models.Air.cs
         "airlock" => KitModel("suitport_shell", w, d, 3.3f, accent, null, 1),
+        "airlock_mars" => KitModel("suitport_shell", w, d, 3.3f, accent, null, 3),   // the Mars-built lock: the vessel's T3 look (brick berm, Mars steel)
         "solar_tile" => SolarModel(w, d),
         "battery_bank" => BatteryModel(w, d),
         "kilopower" => ReactorModel(w, d),

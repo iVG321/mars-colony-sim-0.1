@@ -57,18 +57,51 @@
       "docks": ["e"],
       "ports": ["power", "air"],
       "build_cost": { "kit_kg": 1200, "crates": 4, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
+      "build_note": "Kit 1,200 kg: the 12 m3 shell, the four-port suitport bank, the vestibule pumps and the lock electronics (old devices.json airlock.mass, placeholder). 8 crew-hours, placeholder",
+      "menu": "habitat",
+      "blurb": "A suitport bank: four crew can suit up and go out (or come in) at once, 5 minutes a cycle, about 20 g of air lost each. Docks on a free hatch of the base or crew quarters (the quarters have side hatches). Build another when crew queue at the door: about one for every 50 crew.",
       "unlock": "start",
       "model": "airlock",
-      "source": "old devices.json airlock: 12 m3 room, sealed (leak 0), 100 W standing load; suitport cycle 5 min, 0.15 m3 vestibule pumped to 10 kPa, 1 kW pump (all placeholders)"
+      "source": "old devices.json airlock: 12 m3 room, sealed (leak 0), 100 W standing load; a bank of 4 suitports (airlock.suitports, one per baseline crew: that many cycle at once), 5 min a cycle, 0.15 m3 vestibule pumped to 10 kPa (all placeholders). Reality check (12-19): NASA suitport work (Constellation, MMSEV; Gernhardt, NTRS 20220005714) puts pre-EVA time at under 30 minutes against hours for the ISS, and only the small vestibule is pumped down. The ISS Quest crewlock (about 5.6 m3) uses a 1 to 1.5 kW depress pump for about 45 minutes and still dumps roughly 0.45 kg of air a cycle (NTRS 20080013418; UMD ENAE 697 airlocks lecture); a suitport loses about 0.15 m3 x 10 kPa, some 18 g of cabin air, 25 times less. Prebreathe is left out: the 56.5 kPa, 34% O2 cabin is NASA's exploration atmosphere, chosen to make it short (assumption)"
     },
     "parts": [
       { "part": "air_volume", "volume_m3": 12, "leak_per_sol": 0.0 },
       { "part": "heat", "wall_u": 0.15, "wall_m2": 29.4, "heat_capacity_mj_k": 0.3, "heater_kw": 0.6,
-        "note": "old devices.json airlock: a 2.2 m cylinder holding 12 m3 (29.4 m2 of wall), U 0.15, 0.3 MJ/K. Heater U x A x 130 K = 0.57 kW, so 0.6: the old 75 W lock heater leaned on the cabin's warm inner wall, and walls between rooms do not pass heat yet" },
+        "radiator_m2": 2.5, "emissivity": 0.9, "loop_approach_k": 3, "pump_kw": 0.03,
+        "note": "old devices.json airlock: a 2.2 m cylinder holding 12 m3 (29.4 m2 of wall), U 0.15, 0.3 MJ/K. Heater U x A x 130 K = 0.57 kW, so 0.6: the old 75 W lock heater leaned on the cabin's warm inner wall, and walls between rooms do not pass heat yet. Radiator (12-19): the lock's pumps and electronics put up to 0.5 kW into a room that loses only 4.4 W/K through its blanket, so with a busy bank and no radiator it cooked (100+ C at 50 crew); a 2.5 m2 panel on the base's loop sheds about 0.5 kW at 22 C (the base's 24 m2 shed 4.6 kW). Placeholder" },
       { "part": "converter", "name": "Lock electronics", "law": "fixed", "min_load": 1,
         "in": { "power_kw": 0.1 }, "out": {} },
       { "part": "wear", "of": "Lock electronics", "life_run_h": 8000, "spares_kg": 40, "repair_h": 2, "note": "Placeholder: about a year" }
     ],
-    "special": { "kind": "airlock", "pump_kw": 1.0, "cycle_min": 5, "vestibule_m3": 0.15, "pump_down_kpa": 10 }
+    "special": { "kind": "airlock", "suitports": 4, "pump_kw": 0.1, "cycle_min": 5, "vestibule_m3": 0.15, "pump_down_kpa": 10,
+      "note": "suitports: cycles that run at once, each with its own vestibule pump (pump_kw is per port, drawn for the whole cycle while it runs). Pump derived (12-19): taking a 0.15 m3 vestibule from the 56.5 kPa cabin down to 10 kPa and back into the cabin is V x (p0 - p1 - p1 ln(p0/p1)) = 4.4 kJ of isothermal work; a small vacuum pump at 25% (assumption) over a 2.5-minute pump-down draws about 0.12 kW, so 0.1. The old 1 kW was the 4 m3 chamber's pump (docs/buildings.md 2.2), not the suitports'" }
+  }
+,
+  "airlock_mars": {
+    "header": {
+      "name": "Mars-built airlock",
+      "footprint": [4, 3],
+      "clearance": { "all": 2 },
+      "docks": ["e"],
+      "ports": ["power", "air"],
+      "build_cost": { "parts_kg": 600, "polymer_kg": 60, "bricks_kg": 1200, "crew_hours": 30, "crew": 3, "power_kw": 1.0 },
+      "build_note": "Mars-made, no Earth kit: 600 kg of building parts for the shell, the hatches and the six suitport rings (Mars steel), 60 kg of polymer for the door and suit seals, 1,200 kg of bricks for the footing and a berm over the north side. 30 crew-hours. Placeholders",
+      "menu": "habitat",
+      "blurb": "The same lock built from Mars steel, polymer seals and a brick berm, with six suitports along both sides: six crew through at once, 5 minutes a cycle. No Earth kit; docks on a free hatch like the kit airlock.",
+      "unlock": "start",
+      "model": "airlock_mars",
+      "source": "As the kit airlock (old devices.json airlock: 12 m3 room, 100 W lock electronics, 0.15 m3 vestibules to 10 kPa, 5 min a cycle), with suitports on both long sides of the 3.2 m vessel: six at about a metre apart (the old bank's four on one side; assumption). A later-colony shell like the old game's Mars-made tiers ('made here, never crated'): the pressure vessel from metal-shop steel, as the oxygen works' frames. Placeholder"
+    },
+    "parts": [
+      { "part": "air_volume", "volume_m3": 12, "leak_per_sol": 0.0 },
+      { "part": "heat", "wall_u": 0.15, "wall_m2": 29.4, "heat_capacity_mj_k": 0.3, "heater_kw": 0.6,
+        "radiator_m2": 3.5, "emissivity": 0.9, "loop_approach_k": 3, "pump_kw": 0.04,
+        "note": "As the kit airlock's room; the radiator sized up for six pumps (0.7 kW at most) at the same 0.2 kW a m2. Placeholder" },
+      { "part": "converter", "name": "Lock electronics", "law": "fixed", "min_load": 1,
+        "in": { "power_kw": 0.1 }, "out": {} },
+      { "part": "wear", "of": "Lock electronics", "life_run_h": 8000, "spares_kg": 40, "repair_h": 2, "note": "Placeholder: about a year, as the kit airlock" }
+    ],
+    "special": { "kind": "airlock", "suitports": 6, "pump_kw": 0.1, "cycle_min": 5, "vestibule_m3": 0.15, "pump_down_kpa": 10,
+      "note": "As the kit airlock's suitports (pump_kw per port, derived there), six of them" }
   }
 }
