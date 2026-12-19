@@ -24,7 +24,7 @@ public sealed class Prices
 
     public double P(string r) => Of.TryGetValue(r, out var v) ? v : double.PositiveInfinity;
 
-    double Capex(Unit u) => (u.Ms ?? u.MsEstimate) + u.Def.Cost.Local.Sum(l => l.Value * Fin(P(l.Key)));
+    public double Capex(Unit u) => (u.Ms ?? u.MsEstimate) + u.Def.Cost.Local.Sum(l => l.Value * Fin(P(l.Key)));
     static double Fin(double v) => double.IsFinite(v) ? v : 0;
 
     /// <summary>Spares a building of this kind wears through a sol with its converters at these duties (kg).</summary>
