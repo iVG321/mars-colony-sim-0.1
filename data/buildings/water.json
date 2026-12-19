@@ -45,5 +45,53 @@
       { "part": "store", "resource": "water_clean", "capacity_kg": 100, "note": "The melt tank's clean side, on the colony's water line (placeholder)" },
       { "part": "wear", "life_run_h": 3000, "spares_kg": 40, "repair_h": 2, "note": "Heater element, pump and filter housings: about 200 sols at 15 h a sol. Placeholder" }
     ]
+  },
+
+  "water_recycler": {
+    "header": {
+      "name": "Water recycler",
+      "footprint": [2, 2],
+      "clearance": { "all": 2 },
+      "ports": ["power", "water"],
+      "build_cost": { "kit_kg": 1000, "crates": 5, "crew_hours": 12, "crew": 2, "power_kw": 0.5 },
+      "build_note": "Kit 1,000 kg: one ISS-class water recovery stage (urine processor and water processor) in an insulated box with its frost heater. The ISS WRS racks are 2 x 771 kg (Spaceflight Now, STS-126), much of it launch structure; a ground unit about two thirds of that (assumption). 12 crew-hours, placeholder",
+      "menu": "water",
+      "blurb": "A second water recycler, beside the base's own: 3.4 kg of the crew's dirty water an hour back to 93.5% clean, on 0.74 kW and a frost heater. One for about every 22 crew.",
+      "unlock": "start",
+      "model": "water_recycler",
+      "source": "The base's own recycler stage as a box of its own (old devices.json water_recovery, docs/buildings.md S3: outdoor, insulated, serviced on EVA): ISS WRS 743 W running, 3.4 kg/h, 93.5% back (Carter ICES 2009-01-2352; Space.com 2023), the brine vented (no brine dryer yet). Frost heater 0.3 kW, always on: the old water_recovery's 500 W heater held 283 K on the coldest night with its own 297 W standby inside the box; this one runs only while there is dirty water, so a steady 0.3 kW is the average (assumption). Life support band (water for drinking), as the base's own"
+    },
+    "parts": [
+      { "part": "converter", "name": "Water recycler", "law": "fixed", "band": "life_support",
+        "in": { "power_kw": 0.743, "water_dirty_kg_h": 3.4 }, "out": { "water_clean_kg_h": 3.179, "vent_brine_kg_h": 0.221 } },
+      { "part": "converter", "name": "Frost heater", "law": "fixed", "band": "life_support", "min_load": 1,
+        "in": { "power_kw": 0.3 }, "out": {} },
+      { "part": "store", "resource": "water_dirty", "capacity_kg": 100, "note": "Its feed tank, on the colony's dirty water line (placeholder)" },
+      { "part": "wear", "of": "Water recycler", "life_run_h": 400, "spares_kg": 40, "repair_h": 4, "note": "As the base's recycler: ISS UPA distillation assemblies were swapped every year or two. Placeholder" },
+      { "part": "wear", "of": "Frost heater", "life_run_h": 8000, "spares_kg": 40, "repair_h": 1, "note": "Placeholder" }
+    ]
+  },
+
+  "water_tank_farm": {
+    "header": {
+      "name": "Water tank farm",
+      "footprint": [3, 2],
+      "clearance": { "all": 2 },
+      "ports": ["water"],
+      "build_cost": { "kit_kg": 600, "crates": 3, "crew_hours": 6, "crew": 2, "power_kw": 0.5 },
+      "build_note": "Kit 600 kg: two empty tanks, the vault, its insulation, pump and heater (old devices.json water_tank_farm.mass 600 kg, not sourced). 6 crew-hours, placeholder",
+      "menu": "water",
+      "blurb": "A bermed vault with a 1,000 kg clean tank and a 250 kg dirty tank on the colony's water line, kept above freezing by a small heater. More room as the crew grows.",
+      "unlock": "start",
+      "model": "water_tank",
+      "source": "The old water tank farm (old devices.json water_tank_farm, docs/buildings.md S6): clean 1,000 kg (1 m3), dirty 250 kg (about 19 days of 4 crew's dirty water), an insulated vault under a regolith berm. Frost heater 0.15 kW always on: the old vault held 278.5 K against the 200 K ground at UA x 78.5 K = 141 W (placeholder). Life support band"
+    },
+    "parts": [
+      { "part": "store", "resource": "water_clean", "capacity_kg": 1000 },
+      { "part": "store", "resource": "water_dirty", "capacity_kg": 250 },
+      { "part": "converter", "name": "Frost heater", "law": "fixed", "band": "life_support", "min_load": 1,
+        "in": { "power_kw": 0.15 }, "out": {} },
+      { "part": "wear", "of": "Frost heater", "life_run_h": 8000, "spares_kg": 40, "repair_h": 1, "note": "Placeholder" }
+    ]
   }
 }
