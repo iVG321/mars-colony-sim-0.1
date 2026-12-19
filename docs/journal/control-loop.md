@@ -35,3 +35,39 @@ shift box, the intent label (words instead of cursor pictures), the flash, live 
 Not ported: the stacked-pick hover line (0.1 picks the smallest footprint) and the box being off at far zoom (the grid keeps it cheap).
 
 ## Log: moments I was unsure what was selected or whether an order took
+
+The verify on 19 Dec: `play.bat`, Normal start from the menu, 1x, mouse only (the speed keycaps clicked to pass time),
+sol 0 08:00 to sol 2 21:15; then a Tight power start from the menu, run to the end screen. Shots are in
+`E:\Claudia Local Sandbox\control-loop-shots` (named by step: 03 hover, 04 select, 05/06 go here, 07 group box,
+09-13 build site and haul order, 14-16 rest, 18-25 seat, 21/22 priority, 30-48 death run and end screen).
+
+Sure it took (no doubt at the time):
+- Go here (05/06): toast, green ring at the spot, dashed line, card YOUR ORDER "waiting", then "live".
+- Rest (15/16): hover said "Rest in T1 base", toast, ring round the base, line, card "Go inside and rest · live", later "Rest · done".
+- Seat (18-20): hover "Work at Regolith digger", toast, ring, card "Seat at Regolith digger · back at their next look", then "at it".
+  The hover on the same plant after that said "Ada Abara has a seat at Regolith digger already" in red.
+- Seat held for 2 sols (24/25): at it 09:43, 14:44, 10:48, 15:48, 20:55; asleep at night; "on the way" after dinner.
+  Plant card "Seats manned 1 of 1"; regolith 345 to 1790 kg.
+- Priority (22): the cell flashed gold, toast "Bram Holm: dig first; they look again at their work now".
+- Death run (46/47): end screen at sol 2 01:42, "HALE-9: crew lost on sol 2", four rows with sol, place and cause.
+  Main menu (48) went back to the menu with Continue on the autosave.
+
+Unsure moments:
+- 07 group box: one of the three rings sat under the base wall; only the "3 colonists" tag and the card told me how many I had.
+- 08 the Build keycap (bottom right): my first click only raised its tooltip, the menu did not open. The Build tab in the console did.
+- 08 and 21: opening the Build or Jobs tab dropped my selection without a word (the 3-colonist group, then Ada). I boxed them
+  again after placing the site. Open: keep the selection when a console tab opens, or say "selection cleared".
+- 11 site hover: the hover tag "Regolith digger site 0%" sat on top of the site's own label; both were unreadable.
+- 12/13 group haul order: the toast said three took it, but the group card marked only Chen "your order"; Bram and Dara showed
+  plain "loading the cart" / "hauling kit". Their order waited behind the load in hand and was taken a moment later.
+  Fixed in 1ea30c3: crew lists say "your order next" while an order waits, "seat" for a seat.
+- 14 go here never ended: Ada stood at her spot five hours, through lunch, card still "live". Fixed in 1ea30c3:
+  a go-here ends when its stay is up (about an hour), with a "go to the spot, done" toast.
+- 23 I clicked Ada at the digger at dusk and got the digger. The card said so plainly, but I meant her. Open: the pick radius
+  is the body width on screen, small at that zoom.
+- 33 I clicked the grey block (the dummy lab) and nothing happened, no card, no word. Open: stand-in loads cannot be picked.
+- 44 death run: switching off the small Kilopower (the last heat source, battery empty) asked "Without it the forecast sees no
+  new cut in the next 2 sols". True for power bands, but the crew froze nine hours later. Open: the confirm should name the
+  cold (rooms under the 10 °C line) as well as cuts.
+- 47 three of four died "in Simple airlock" with "their home's air at -14 °C": the place is right (they went to the airlock),
+  the line reads oddly. Left as is.
