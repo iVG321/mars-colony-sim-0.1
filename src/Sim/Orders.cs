@@ -29,6 +29,10 @@ public sealed partial class Colony
     int[] _cEndFor = Array.Empty<int>();
     string[] _cEndName = Array.Empty<string>();
     double[] _cEndT = Array.Empty<double>();
+    // deaths: what of (Snapshot.DeathCause), when, where (the building's name, kept if it goes), the reading and the line it crossed
+    byte[] _cDiedOf = Array.Empty<byte>();
+    double[] _cDiedT = Array.Empty<double>(), _cDiedVal = Array.Empty<double>(), _cDiedLine = Array.Empty<double>();
+    string[] _cDiedAt = Array.Empty<string>();
 
     // ---- from the plan (rebuilt when it changes): per colonist and kind of work, its level (WorkKind.Never..Last)
     [NotSaved] byte[] _cPrio = Array.Empty<byte>();
@@ -47,6 +51,7 @@ public sealed partial class Colony
         _cGoX = new double[n]; _cGoY = new double[n]; _cSpot = new bool[n];
         _cOrderFor = Enumerable.Repeat(-1, n).ToArray(); _cOrderJob = new byte[n]; _cEndWhy = new byte[n]; _cEndJob = new byte[n];
         _cEndFor = Enumerable.Repeat(-1, n).ToArray(); _cEndName = Enumerable.Repeat("", n).ToArray(); _cEndT = new double[n];
+        _cDiedOf = new byte[n]; _cDiedT = new double[n]; _cDiedVal = new double[n]; _cDiedLine = new double[n]; _cDiedAt = Enumerable.Repeat("", n).ToArray();
         OrderNumbers(crew);
     }
 
@@ -59,6 +64,8 @@ public sealed partial class Colony
         _cGoX = (double[])o._cGoX.Clone(); _cGoY = (double[])o._cGoY.Clone(); _cSpot = (bool[])o._cSpot.Clone();
         _cOrderFor = (int[])o._cOrderFor.Clone(); _cOrderJob = (byte[])o._cOrderJob.Clone(); _cEndWhy = (byte[])o._cEndWhy.Clone(); _cEndJob = (byte[])o._cEndJob.Clone();
         _cEndFor = (int[])o._cEndFor.Clone(); _cEndName = (string[])o._cEndName.Clone(); _cEndT = (double[])o._cEndT.Clone();
+        _cDiedOf = (byte[])o._cDiedOf.Clone(); _cDiedT = (double[])o._cDiedT.Clone(); _cDiedVal = (double[])o._cDiedVal.Clone();
+        _cDiedLine = (double[])o._cDiedLine.Clone(); _cDiedAt = (string[])o._cDiedAt.Clone();
         _restS = o._restS; _stintS = o._stintS; _prioVersion = -1;
     }
 
@@ -69,6 +76,7 @@ public sealed partial class Colony
         _cGoX = Grow(_cGoX, k, 0.0); _cGoY = Grow(_cGoY, k, 0.0); _cSpot = Grow(_cSpot, k, false);
         _cOrderFor = Grow(_cOrderFor, k, -1); _cOrderJob = Grow(_cOrderJob, k, (byte)0); _cEndWhy = Grow(_cEndWhy, k, (byte)0); _cEndJob = Grow(_cEndJob, k, (byte)0);
         _cEndFor = Grow(_cEndFor, k, -1); _cEndName = Grow(_cEndName, k, ""); _cEndT = Grow(_cEndT, k, 0.0);
+        _cDiedOf = Grow(_cDiedOf, k, (byte)0); _cDiedT = Grow(_cDiedT, k, 0.0); _cDiedVal = Grow(_cDiedVal, k, 0.0); _cDiedLine = Grow(_cDiedLine, k, 0.0); _cDiedAt = Grow(_cDiedAt, k, "");
         _cMeal = Grow(_cMeal, k, 0);
         for (int i = _cMeal.Length - k; i < _cMeal.Length; i++) _cMeal[i] = LastMealBefore(i, t); // a landing crew eats from their next meal on
         _prioVersion = -1;

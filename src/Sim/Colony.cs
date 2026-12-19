@@ -87,6 +87,7 @@ public sealed partial class Colony
     [NotSaved] bool[] _mKitOk = null!;                          // per material: a kit the pad holds whole for this site (Build.cs CountWork)
     [NotSaved] double[] _kitClaim = null!;                      // per net: kit kg older sites claimed this tick
     [NotSaved] readonly double[] _siteDO2, _siteDWater, _siteDFood, _siteDSleep, _siteDWarm;
+    [NotSaved] double[] _siteO2Pa = Array.Empty<double>(), _siteCo2Pa = Array.Empty<double>(); // this tick's cabin readings, for a death's why
     int _spillVent => Array.IndexOf(M.VentLabels, "spill");
     // ---- numbers from data (rebuilt on load, so a save picks up edited data)
     [NotSaved] double[] _dustStep = null!;
@@ -580,6 +581,8 @@ public sealed partial class Colony
             double ppCo2 = Gas.PressurePa(NetLevelNow(co2Net), m.NetVolume[co2Net], tempK, m.ResMolar[m.ResCo2], gasR);
             // bad air is a slope: the share of the band past the hypoxia line or the CO2 danger line, whichever is worse, squared
             double bad = Math.Max(Math.Clamp((_hypoxiaPa - ppO2) / _hypoxiaBandPa, 0, 1), Math.Clamp((ppCo2 - _co2DangerPa) / _co2BandPa, 0, 1));
+            if (_siteO2Pa.Length != S) { _siteO2Pa = new double[S]; _siteCo2Pa = new double[S]; }
+            _siteO2Pa[s] = ppO2; _siteCo2Pa[s] = ppCo2;
             _siteDO2[s] = (bad > 0 ? -bad * bad : 1) * dt / _o2EmptyS;
             _siteDWater[s] = (gW >= 1 - 1e-9 ? 1 : gW - 1) * dt / _waterEmptyS;
             _siteDFood[s] = (gF >= 1 - 1e-9 ? 1 : gF - 1) * dt / _foodEmptyS;
@@ -604,6 +607,7 @@ public sealed partial class Colony
             {
                 _alive[i] = false; _dead++; _siteAlive[s]--; // the body stays where it fell
                 Fall(i, _time + dt);
+                RecordDeath(i, s, _time + dt);
             }
         }
 

@@ -157,6 +157,7 @@ public sealed partial class Colony
                 OrderAt = OrderPoint(i), ToSpot = _cSpot[i] && _cJob[i] == JobGo,
                 OrderForId = _cOrderFor[i] >= 0 ? m.BId[_cOrderFor[i]] : null,
                 SeatId = SeatOf(i) is var st and >= 0 ? m.BId[st] : null,
+                Death = _cDiedOf[i] == 0 ? null : new DeathSnap((DeathCause)_cDiedOf[i], _cDiedT[i] / m.SolS, _cDiedAt[i], _cDiedVal[i], _cDiedLine[i]),
                 LastOrder = _cEndWhy[i] == 0 ? null : new OrderEndSnap((OrderEndWhy)_cEndWhy[i], _cEndFor[i] >= 0 ? m.BId[_cEndFor[i]] : null, _cEndName[i], _cEndT[i] / m.SolS, (CrewJob)_cEndJob[i]),
             });
         }

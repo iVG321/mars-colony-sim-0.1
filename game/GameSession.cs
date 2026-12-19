@@ -24,6 +24,10 @@ public partial class GameSession : Node3D
 {
     /// <summary>Esc with nothing to close: the pause menu.</summary>
     public event Action? MenuWanted;
+    /// <summary>The end screen's buttons: start the same start again, or the main menu.</summary>
+    public event Action? RestartWanted, MainMenuWanted;
+    EndScreen _end = null!;
+    bool _endShown;
     /// <summary>A line for the toast ("Slowed to 1x: ...").</summary>
     public event Action<string>? Said;
 
@@ -208,6 +212,12 @@ public partial class GameSession : Node3D
         _hud = new Hud();
         _hud.Setup(_data);
         AddChild(_hud);
+        var endLayer = new CanvasLayer { Layer = 30 };
+        AddChild(endLayer);
+        _end = new EndScreen();
+        endLayer.AddChild(_end);
+        _end.RestartPressed += () => RestartWanted?.Invoke();
+        _end.MenuPressed += () => MainMenuWanted?.Invoke();
         _hud.PerfShown = args.TryGetValue("perf", out var perf) ? perf != "off" : host.CrewCount > 50;
         if (args.TryGetValue("tab", out var tab) && tab is "colony" or "needs" or "power" or "goals" or "build" or "earth") _hud.SetTab(tab);
         if (args.TryGetValue("ghost", out var gh))
@@ -469,6 +479,8 @@ public partial class GameSession : Node3D
             _buildings.Labels(s, Tags(s));
             _hud.Clock(s);
             SayOrderEnds(s);
+            // the colony is gone: the end screen, once, with the clock stopped (Look at the colony closes it; the bodies stay)
+            if (!_endShown && !Frozen && Deck.ColonyLost(s)) { _endShown = true; SetSpeed(0); _end.Show(Deck.End(s)); }
         }
         _world.Haze(_rig.Distance);
         // roofs come off when the camera is close (to see the crew inside), until R pins them

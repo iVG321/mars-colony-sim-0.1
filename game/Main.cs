@@ -89,7 +89,11 @@ public partial class Main : Node3D
     }
 
     void StartNew(bool tight, int crew, Dictionary<string, string> args, int speed)
-        => Play(ColonyHost.Load(_dataDir, Scenario(tight), crew), args, speed);
+    {
+        _lastTight = tight; _lastCrew = crew;
+        Play(ColonyHost.Load(_dataDir, Scenario(tight), crew), args, speed);
+    }
+    bool _lastTight; int _lastCrew;   // the start the end screen's Restart starts again
 
     void Play(ColonyHost host, Dictionary<string, string> args, int speed)
     {
@@ -108,6 +112,9 @@ public partial class Main : Node3D
         _session = next;
         AddChild(next);
         next.MenuWanted += OpenPause;
+        // (deferred: the session that asks is the one being replaced)
+        next.RestartWanted += () => Callable.From(() => StartNew(_lastTight, _lastCrew, new Dictionary<string, string>(StringComparer.Ordinal), speed: 1)).CallDeferred();
+        next.MainMenuWanted += () => Callable.From(ShowStart).CallDeferred();
         next.Said += text => { GD.Print("toast: " + text); _menu.Toast(text); };
     }
 

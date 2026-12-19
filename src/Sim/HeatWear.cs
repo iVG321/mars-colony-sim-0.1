@@ -1,5 +1,6 @@
 using MarsColony.Data;
 using MarsColony.Laws;
+using MarsColony.Snapshot;
 
 namespace MarsColony.Sim;
 
@@ -219,6 +220,29 @@ public sealed partial class Colony
     double HeatError() => HeatHeld() - _heat0 - (_heatIn - _heatOut);
 
     /// <summary>Warmth per site: drains past the cold or hot harm line of the home's air (faster the further past), recovers inside them.</summary>
+    /// <summary>What colonist i died of, when and where, with the reading and the line it crossed (the end screen's words).</summary>
+    void RecordDeath(int i, int s, double t)
+    {
+        var m = M;
+        DeathCause why; double val = 0, line = 0;
+        if (_nO2[i] <= 0)
+        {
+            double o2 = _siteO2Pa.Length > s ? _siteO2Pa[s] : 0, co2 = _siteCo2Pa.Length > s ? _siteCo2Pa[s] : 0;
+            bool hyp = (_hypoxiaPa - o2) / _hypoxiaBandPa >= (co2 - _co2DangerPa) / _co2BandPa;
+            why = hyp ? DeathCause.Hypoxia : DeathCause.Co2; val = hyp ? o2 : co2; line = hyp ? _hypoxiaPa : _co2DangerPa;
+        }
+        else if (_nWater[i] <= 0) why = DeathCause.Thirst;
+        else if (_nFood[i] <= 0) why = DeathCause.Hunger;
+        else
+        {
+            int v = m.SiteHomeVolume[s];
+            val = v >= 0 ? _volT[v] : 0;
+            why = val > _hotHarmK ? DeathCause.Heat : DeathCause.Cold; line = why == DeathCause.Heat ? _hotHarmK : _coldHarmK;
+        }
+        _cDiedOf[i] = (byte)why; _cDiedT[i] = t; _cDiedVal[i] = val; _cDiedLine[i] = line;
+        _cDiedAt[i] = _cAt[i] >= 0 ? m.BName[_cAt[i]] : "";
+    }
+
     double WarmthDelta(int site, double dt)
     {
         int v = M.SiteHomeVolume[site];

@@ -119,6 +119,13 @@ public enum OrderEndWhy : byte { None, Done, Stopped, NoKit, NothingToCarry, Pla
 /// and what kind of job it was.</summary>
 public sealed record OrderEndSnap(OrderEndWhy Why, string? BuildingId, string BuildingName, double Sol, CrewJob Job);
 
+/// <summary>What a colonist died of: the need that ran out, and for air and warmth which side of the line.</summary>
+public enum DeathCause : byte { None, Hypoxia, Co2, Thirst, Hunger, Cold, Heat }
+
+/// <summary>A colonist's death: what of, when (sol), where (the building's name), the reading at the time and the harm line it crossed
+/// (Pa for air, K for warmth; 0 for thirst and hunger).</summary>
+public sealed record DeathSnap(DeathCause Cause, double Sol, string Place, double Value, double Line);
+
 public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning, Operating, Eating, Resting }
 
 /// <summary>
@@ -155,6 +162,8 @@ public sealed record CrewMemberSnap(
     /// <summary>The player's last order that ended, and why; null if none yet.</summary>
     public OrderEndSnap? LastOrder { get; init; }
     /// <summary>Anything of the player's still on them: a job they were given, one waiting for them, or a standing order paused for a meal or bed.</summary>
+    /// <summary>Set once they are dead: what of, when, where.</summary>
+    public DeathSnap? Death { get; init; }
     public bool HasOrder => ByYou || OrderWaiting || OrderForId != null || SeatId != null;
     /// <summary>The plant whose seat the player gave them (they work it every day, breaking for meals and bed); null if none.</summary>
     public string? SeatId { get; init; }
