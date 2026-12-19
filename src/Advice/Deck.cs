@@ -65,17 +65,19 @@ public static partial class Deck
             }));
 
         var (o2, co2, total, rooms) = Air(s);
-        string airAux = Clock(f?.AirSols, "out");
-        cells.Add(new StripCell("o2", Up(InCell(s, "o2"), 0, "CABIN O₂"), o2 is { } a ? Num(a, "0.0") : "–", "kPa", "", "", airAux, ClockTone(f?.AirSols), new[]
+        bool airO2 = f?.AirCell != "co2", airCo2 = f?.AirCell == "co2";   // the clock sits on the cell that tripped it
+        string airAux = airO2 ? Clock(f?.AirSols, "out") : "";
+        cells.Add(new StripCell("o2", Up(InCell(s, "o2"), 0, "CABIN O₂"), o2 is { } a ? Num(a, "0.0") : "–", "kPa", "", "", airAux, airO2 ? ClockTone(f?.AirSols) : Tone.Calm, new[]
         {
             new DeckRow("Lowest room O₂", o2 is { } lo ? string.Format(Inv, "{0:0.0} kPa", lo) : "no rooms"),
             new DeckRow("Cabin pressure", total is { } p ? string.Format(Inv, "{0:0.0} kPa", p) : "–"),
             new DeckRow("Pressurised rooms", rooms.ToString(Inv)),
-            new DeckRow("Air clock", f == null ? "running…" : f.AirSols is { } av ? $"{Sols(av)}: {f.AirWhat}" : $"clear for {f.HorizonSols:0} sols", ClockTone(f?.AirSols)),
+            new DeckRow("Air clock", f == null ? "running…" : airO2 && f.AirSols is { } av ? $"{Sols(av)}: {f.AirWhat}" : $"clear for {f.HorizonSols:0} sols", airO2 ? ClockTone(f?.AirSols) : Tone.Calm),
         }));
-        cells.Add(new StripCell("co2", Up(InCell(s, "co2"), 0, "CABIN CO₂"), co2 is { } c ? Num(c, "0.00") : "–", "kPa", "", "", "", Tone.Calm, new[]
+        cells.Add(new StripCell("co2", Up(InCell(s, "co2"), 0, "CABIN CO₂"), co2 is { } c ? Num(c, "0.00") : "–", "kPa", "", "", airCo2 ? Clock(f?.AirSols, "over the line") : "", airCo2 ? ClockTone(f?.AirSols) : Tone.Calm, new[]
         {
             new DeckRow("Highest room CO₂", co2 is { } hi ? string.Format(Inv, "{0:0.00} kPa", hi) : "no rooms"),
+            new DeckRow("CO₂ clock", f == null ? "running…" : airCo2 && f.AirSols is { } cv ? $"{Sols(cv)}: {f.AirWhat}" : $"clear for {f.HorizonSols:0} sols", airCo2 ? ClockTone(f?.AirSols) : Tone.Calm),
         }));
 
         // every room's own temperature: the coldest in the cell, all of them in its tip (never an average)
@@ -195,8 +197,10 @@ public static partial class Deck
         {
             bool harm = v.TempK < coldHarm || v.TempK > hotHarm;
             if (!harm && v.TempK >= coldAlarm && v.TempK <= hotAlarm) break;
-            if (tempRows++ >= 4) { tempMore++; continue; }
             var b = s.Buildings.FirstOrDefault(x => x.Id == v.BuildingId);
+            // a site still being raised (or taken down) with nobody living in it is not an alarm: it is not a room yet
+            if (b?.Work != null && !v.CrewHome) continue;
+            if (tempRows++ >= 4) { tempMore++; continue; }
             string line = b != null ? Why.Heat(b, v, s.Cuts.Where(c => c.BuildingId == b.Id).ToList()) ?? $"{v.Name} {Why.C(v.TempK)}" : $"{v.Name} {Why.C(v.TempK)}";
             int colon = line.IndexOf(": ", StringComparison.Ordinal);
             string what = v.TempK < coldHarm ? "under the cold harm line" : v.TempK > hotHarm ? "over the heat harm line" : v.TempK < coldAlarm ? "cold" : "hot";
