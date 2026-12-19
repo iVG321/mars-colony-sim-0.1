@@ -13,6 +13,8 @@
     <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Host'">Data;Plan;Snapshot;Sim;Forecast</AllowedLayers>
     <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Runner'">Data;Plan;Snapshot;Advice;Host</AllowedLayers>
     <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.View'">Data;Plan;Snapshot;Advice;Host</AllowedLayers>
+    <!-- tools/economy, the economy view: a dev tool that only reads. Data plus the sim's own rate functions (Sim/Rates.cs); nothing references it. -->
+    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Economy'">Data;Sim</AllowedLayers>
   </PropertyGroup>
 
   <Target Name="CheckLayerRules" BeforeTargets="ResolveProjectReferences;CoreCompile">

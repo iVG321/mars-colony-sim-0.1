@@ -5,3 +5,4 @@ obj/
 .godot/
 __pycache__/
 *.csproj.old
+.economy/

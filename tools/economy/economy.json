@@ -1,0 +1,9 @@
+{
+  "_about": "Settings of the economy view (tools/economy, a read-only dev tool). The physics and the rules are NOT here: they come from data/ through the sim's own rate functions (src/Sim/Rates.cs). These are only how the view looks at them.",
+
+  "crew_sizes": { "value": [4, 8, 12, 22, 50, 100, 200, 300, 500, 1000], "unit": "crew", "status": "lever", "note": "The stops of the crew slider" },
+  "start_scenario": { "value": "start_4crew.json", "status": "lever", "note": "Its buildings and the kits on its pad are given: the colony has them without ordering" },
+  "horizon_windows": { "value": 1, "unit": "launch window", "status": "lever", "note": "A building's price is spread over this many launch windows of its output (earth.json windows.period_days each). Longer makes kit-heavy machines look cheaper against power and crew time" },
+  "power_season_samples": { "value": 24, "unit": "1", "status": "lever", "note": "Sols sampled across the Mars year to find each power source's worst sol (the one the colony must get through) and its year average" },
+  "hours_per_sol_samples": { "value": 96, "unit": "1", "status": "lever", "note": "Steps a sol is cut into when the sun, the wind and the outside air are integrated" }
+}
