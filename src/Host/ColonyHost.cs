@@ -41,8 +41,10 @@ public sealed class ColonyHost
 
     public void Order(Order order) => _colony.Plan.Give(order);
 
-    /// <summary>Applies the orders given so far without stepping (paused: a placed site shows at once; the run is the same as taking them next tick).</summary>
-    public void ApplyOrders() => _colony.TakeOrdersNow();
+    /// <summary>Applies the orders given so far without stepping (paused: a placed site shows at once; the run is the same as taking them next tick).
+    /// atS: the sim time the player gave them at, between this tick and the next (the view's clock): a colonist's order is taken then, their
+    /// walk cut where they stood at that moment. Left out, an order waits for the colonist's think at the tick's end.</summary>
+    public void ApplyOrders(double atS = double.NaN) => _colony.TakeOrdersNow(atS);
 
     /// <summary>Would a building of this kind fit here? The same clearance rule the sim applies to a PlaceOrder (data/ HEADER rings and ports).</summary>
     public PlaceCheck CheckPlace(string kind, double x, double y, double rot) => CheckPlace(Data, Snapshot(), kind, x, y, rot, World);

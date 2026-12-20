@@ -355,18 +355,20 @@ public partial class GameSession : Node3D
                 if (sel.Colonist is { } fc)
                 {
                     int fi = fc.Index;
-                    _rig.Follow = _rig.Follow == null ? () => fi < _live.Latest.Colonists.Count ? CrewLayer.Place(_live.Latest.Colonists[fi], _live.TimeNowS, _buildings.IndoorFloorY).Origin : null : null;
+                    _rig.Follow = _rig.Follow == null ? () => _live.Now is var (fs, ft) && fi < fs.Colonists.Count ? CrewLayer.Place(fs.Colonists[fi], ft, _buildings.IndoorFloorY).Origin : null : null;
                 }
                 break;
             case "stop":
             {
                 var live = SelectedCrew(s).Where(i => s.Colonists[i].HasOrder).ToList();
-                foreach (int ci in live) _live.Order(new StopOrder(ci));
+                double at = _live.TimeNowS;
+                foreach (int ci in live) _live.Order(new StopOrder(ci, CrewLayer.WalkTime(s.Colonists[ci], at)));
                 if (live.Count > 0) Said?.Invoke(live.Count == 1 ? $"{s.Colonists[live[0]].Name}: order stopped, back to their own day" : $"{live.Count} colonists: orders stopped, back to their own day");
                 break;
             }
             case "rest":
-                foreach (int ci in SelectedCrew(s)) _live.Order(new RestOrder(ci));
+                double rat = _live.TimeNowS;
+                foreach (int ci in SelectedCrew(s)) _live.Order(new RestOrder(ci, CrewLayer.WalkTime(s.Colonists[ci], rat)));
                 if (SelectedCrew(s).Count > 0) Said?.Invoke(SelectedCrew(s).Count == 1 ? $"{s.Colonists[SelectedCrew(s)[0]].Name}: going inside to rest (your order)" : $"{SelectedCrew(s).Count} colonists: going inside to rest (your order)");
                 break;
             case "power": case "air": _overlay = _overlay == id ? null : id; _shown = null; break;
@@ -509,7 +511,7 @@ public partial class GameSession : Node3D
         long t0 = Stopwatch.GetTimestamp();
         _watchdog?.Beat("view update");
         long ordersIn = _live.OrdersInLatest;   // read before the snapshot: the snapshot is then at least this new
-        var s = _live.Latest;
+        var (s, now) = _live.Now;   // the snapshot and its clock read together: one frame never pairs one snapshot's walks with another's time
         if (!ReferenceEquals(s, _shown))
         {
             _shown = s;
@@ -532,8 +534,8 @@ public partial class GameSession : Node3D
         if (s.Scout is { } fog) _scout.Apply(fog, delta);
         // roofs come off when the camera is close (to see the crew inside), until R pins them
         if (!_roofsPinned && (_rig.ViewDistance < RoofsOffBelowM) != _buildings.Cutaway) _buildings.SetCutaway(_rig.ViewDistance < RoofsOffBelowM);
-        double now = _live.TimeNowS;
         _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY);
+        if (_args.ContainsKey("walk-probe")) WalkProbe(s, now);
         double wallNow = Time.GetTicksMsec() / 1000.0;
         if (wallNow - _gridAt >= GridEveryS) { _gridAt = wallNow; _grid.Rebuild(_crew.Drawn, _crew.DrawnAlive, s.Colonists.Count); }
         if (wallNow - _hoverAt >= HoverEveryS) { _hoverAt = wallNow; UpdateHover(s); }
@@ -1040,11 +1042,64 @@ public partial class GameSession : Node3D
         _marks.Hover(c, b, b != null ? _buildings.HeightOfKind(b.Kind) : 0, tag, now, _buildings.IndoorFloorY);
     }
 
+    // ---- --walk-probe: the right-click hop check. Every few seconds the first colonist walking outside gets a "go here" off to their side, given
+    // the way a right click gives it; every frame logs where they were drawn, so a hop backwards or a slow turn shows in numbers
+    // (a screenshot cannot catch either). Log: user://walk-probe.csv, plus a summary line per order on the console.
+    System.IO.StreamWriter? _probeLog;
+    int _probeWho = -1, _probeOrders;
+    double _probeAtWall = 3, _probeSentWall = -1, _probeTurnMs = -1, _probeBackM;
+    Vector3 _probeLast;
+    (double X, double Y) _probeDest;
+    double _probeOldT0;
+
+    void WalkProbe(ColonySnapshot s, double now)
+    {
+        double wall = Time.GetTicksMsec() / 1000.0;
+        _probeLog ??= new System.IO.StreamWriter(ProjectSettings.GlobalizePath("user://walk-probe.csv")) { AutoFlush = true };
+        if (_probeWho >= 0 && _probeWho < _crew.Drawn.Length)
+        {
+            var p = _crew.Drawn[_probeWho];
+            var step = p - _probeLast;
+            var (hx, hy) = s.Colonists[_probeWho].Heading(CrewLayer.WalkTime(s.Colonists[_probeWho], now));
+            // the first frame drawn on the new walk (the route may set off round a building, not straight at the spot)
+            if (_probeSentWall >= 0 && _probeTurnMs < 0 && s.Colonists[_probeWho].T0 != _probeOldT0) _probeTurnMs = (wall - _probeSentWall) * 1000;
+            // a step against the way they were walking last frame, while the order is fresh
+            if (_probeSentWall >= 0 && wall - _probeSentWall < 2) _probeBackM = Math.Max(_probeBackM, -(step.X * _probeHeadX + -step.Z * _probeHeadY));
+            _probeHeadX = hx; _probeHeadY = hy;
+            double hl = Math.Sqrt(hx * hx + hy * hy); if (hl > 1e-9) { _probeHeadX /= hl; _probeHeadY /= hl; }
+            _probeLog.WriteLine(FormattableString.Invariant($"{wall:F3},{now:F2},{_probeWho},{p.X:F3},{-p.Z:F3},{step.Length():F3},{(_probeFresh ? "order" : "")}"));
+            _probeLast = p; _probeFresh = false;
+        }
+        if (wall < _probeAtWall) return;
+        _probeAtWall = wall + 4;
+        if (_probeSentWall >= 0)
+        {
+            string line = FormattableString.Invariant($"walk-probe: order {_probeOrders} to colonist {_probeWho}: new walk drawn after {_probeTurnMs:F0} ms, biggest step backwards {_probeBackM:F2} m");
+            GD.Print(line); _probeLog.WriteLine("# " + line);
+        }
+        _probeSentWall = -1;
+        if (_probeOrders >= 6) { GetTree().Quit(); return; }
+        int who = -1;
+        for (int i = 0; i < s.Colonists.Count; i++) { var c = s.Colonists[i]; if (c.Alive && c.Outside && c.T1 > now + 20) { who = i; break; } }
+        if (who < 0) return;
+        var cc = s.Colonists[who];
+        double at = CrewLayer.WalkTime(cc, now);
+        var (px, py) = cc.At(at);
+        var (dx, dy) = cc.Heading(at);
+        double l = Math.Sqrt(dx * dx + dy * dy); if (l < 1e-9) { dx = 1; dy = 0; l = 1; }
+        _probeDest = (px - dy / l * 10 - dx / l * 5, py + dx / l * 10 - dy / l * 5);   // to their side and a little back: a sharp turn
+        _probeOldT0 = cc.T0;
+        _probeWho = who; _probeLast = _crew.Drawn[who]; _probeSentWall = wall; _probeTurnMs = -1; _probeBackM = 0; _probeOrders++; _probeFresh = true;
+        _live.Order(new GoOrder(who, _probeDest.X, _probeDest.Y, at));
+    }
+    double _probeHeadX, _probeHeadY;
+    bool _probeFresh;
+
     /// <summary>A right click with crew picked: the order Advice previews for the target under the mouse (Deck.Intent), sent to Plan for
     /// each of them; a green ring where it landed. A refusal is said, with a red ring, and nothing is sent.</summary>
     void OrderAt(Vector2 screen)
     {
-        var s = _live.Latest;
+        var (s, now) = _live.Now;
         var crew = SelectedCrew(s);
         if (crew.Count == 0) return;
         if (CrewAt(screen) >= 0) return;   // over a colonist: no order (a left click picks them)
@@ -1059,20 +1114,22 @@ public partial class GameSession : Node3D
         for (int k = 0; k < crew.Count; k++)
         {
             int i = crew[k];
+            // the moment on their walk they were drawn at: the order is taken there, so they turn where they stand on screen, this frame
+            double at = CrewLayer.WalkTime(s.Colonists[i], now);
             switch (intent.Verb)
             {
                 case OrderVerb.GoSpot:
                     // a group spreads round the spot (a ring of 0.9 m spacing), so they do not all stand on one point
                     double ang = k * 2.39996, rad = k == 0 ? 0 : 0.9 * Math.Sqrt(k);
-                    _live.Order(new GoOrder(i, ground.X + Math.Cos(ang) * rad, ground.Y + Math.Sin(ang) * rad));
+                    _live.Order(new GoOrder(i, ground.X + Math.Cos(ang) * rad, ground.Y + Math.Sin(ang) * rad, at));
                     break;
-                case OrderVerb.Rest: _live.Order(new RestOrder(i)); break;
+                case OrderVerb.Rest: _live.Order(new RestOrder(i, at)); break;
                 case OrderVerb.Work:
                     // a seat of their own at the plant: a running order of theirs is put down first
-                    if (s.Colonists[i].ByYou || s.Colonists[i].OrderWaiting || s.Colonists[i].OrderForId != null) _live.Order(new StopOrder(i));
+                    if (s.Colonists[i].ByYou || s.Colonists[i].OrderWaiting || s.Colonists[i].OrderForId != null) _live.Order(new StopOrder(i, at));
                     _live.Order(new SeatOrder(i, hit!.Id));
                     break;
-                default: _live.Order(new CrewOrder(i, hit!.Id)); break;
+                default: _live.Order(new CrewOrder(i, hit!.Id, at)); break;
             }
         }
         Said?.Invoke(Deck.Ordered(who, intent));

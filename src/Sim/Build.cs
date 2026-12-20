@@ -440,10 +440,13 @@ public sealed partial class Colony
     }
 
     /// <summary>Takes the orders waiting in the plan now, without a step, and shows their effect (a site placed while paused stands on the
-    /// map at once). The next step would take them first thing anyway, so the run is the same either way.</summary>
-    public void TakeOrdersNow()
+    /// map at once). The next step would take them first thing anyway, so the run is the same either way. atS (the moment the player gave
+    /// them, between this tick and the next): crew orders are taken at that moment, not at the colonists' next think (Orders.cs).</summary>
+    public void TakeOrdersNow(double atS = double.NaN)
     {
-        TakeOrders();
+        _orderAtS = atS;
+        try { TakeOrders(); }
+        finally { _orderAtS = double.NaN; }
         Preview();
     }
 

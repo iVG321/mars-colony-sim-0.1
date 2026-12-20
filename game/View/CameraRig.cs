@@ -1,7 +1,7 @@
 namespace MarsColony.View;
 
 /// <summary>An orbit camera: WASD / arrows pan, Q and E turn, the wheel zooms (eased, towards the spot under the mouse), Alt + wheel tilts,
-/// right-drag turns and tilts, middle-drag pans. Tab steps through the old game's two views (isometric, top-down) through the old game's
+/// middle-drag pans (the right button only gives orders, as in the old game). Tab steps through the old game's two views (isometric, top-down) through the old game's
 /// narrow lens, keeping the spot and the ground width on screen. Follow: the focus eases after a moving point (a colonist) until the player pans.</summary>
 public sealed partial class CameraRig : Node3D
 {
@@ -11,8 +11,12 @@ public sealed partial class CameraRig : Node3D
     public float MinDistance = 4f, MaxDistance = 2500f;
     /// <summary>The free lens (start framings, --cam shots, card pictures) and the old game's narrow lens its presets used (V2 Spec 3).</summary>
     public const float FreeFovDeg = 50f, PresetFovDeg = 25f;
-    /// <summary>The old game's views, same order and key (Tab): isometric (atan(1/√2) elevation, 45° yaw) first, then straight down.</summary>
-    static readonly (string Name, float PitchDeg, float YawDeg)[] Presets = { ("isometric", 35.264f, 45f), ("top-down", 90f, 0f) };
+    /// <summary>The old game's views, same order and key (Tab): isometric (atan(1/√2) elevation) first, then straight down. The old game
+    /// drew sim y as +z and looked from yaw 45°; this view draws sim y as -z, so the same corner of the map (sim +x, +y) is yaw 135°.
+    /// At 45° here the camera sat a quarter turn round from the old one.</summary>
+    static readonly (string Name, float PitchDeg, float YawDeg)[] Presets = { ("isometric", 35.264f, 135f), ("top-down", 90f, 0f) };
+    /// <summary>Q and E in the isometric view: a quarter turn a tap, so the view stays square on the map.</summary>
+    const float IsoTurnDeg = 90f;
     /// <summary>The preset on screen, or -1 for a free framing (turned, tilted or framed by a shot).</summary>
     public int Preset { get; private set; } = -1;
     public string PresetName => Preset >= 0 ? Presets[Preset].Name : "free";
@@ -80,8 +84,11 @@ public sealed partial class CameraRig : Node3D
         if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left)) move.X -= 1;
         if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right)) move.X += 1;
         if (move != Vector2.Zero) { Follow = null; Pan(move.Normalized() * Distance * 0.9f * dt); }
-        if (Input.IsKeyPressed(Key.Q)) { Yaw += 1.4f * dt; Preset = -1; }
-        if (Input.IsKeyPressed(Key.E)) { Yaw -= 1.4f * dt; Preset = -1; }
+        if (Preset != 0)   // the isometric view turns a quarter at a tap (_UnhandledInput); any other view turns smoothly while held
+        {
+            if (Input.IsKeyPressed(Key.Q)) { Yaw += 1.4f * dt; Preset = -1; }
+            if (Input.IsKeyPressed(Key.E)) { Yaw -= 1.4f * dt; Preset = -1; }
+        }
         // the wheel eases in: a tenth of a second to the new distance, the spot under the mouse held still
         if (!Mathf.IsEqualApprox(Distance, _wantDistance))
         {
@@ -113,6 +120,11 @@ public sealed partial class CameraRig : Node3D
         }
         else if (e is InputEventPanGesture pan && Mathf.Abs(pan.Delta.Y) > Mathf.Abs(pan.Delta.X)) { ZoomBy(-pan.Delta.Y * 0.5f, pan.Position); GetViewport().SetInputAsHandled(); }   // two fingers on a touchpad
         else if (e is InputEventMagnifyGesture mg) { ZoomBy(Mathf.Log(mg.Factor) / -Mathf.Log(NotchStep), mg.Position); GetViewport().SetInputAsHandled(); }    // a pinch
+        else if (e is InputEventKey qe && qe.Pressed && !qe.Echo && Preset == 0 && qe.Keycode is Key.Q or Key.E)
+        {
+            Yaw += Mathf.DegToRad(qe.Keycode == Key.Q ? IsoTurnDeg : -IsoTurnDeg);
+            GetViewport().SetInputAsHandled();
+        }
         else if (e is InputEventKey k && k.Pressed && k.Keycode is Key.Equal or Key.KpAdd or Key.Minus or Key.KpSubtract)
         {
             ZoomBy(k.Keycode is Key.Equal or Key.KpAdd ? 1.5f : -1.5f, GetViewport().GetVisibleRect().Size / 2);
@@ -120,12 +132,7 @@ public sealed partial class CameraRig : Node3D
         }
         if (e is InputEventMouseMotion mm)
         {
-            if ((mm.ButtonMask & MouseButtonMask.Right) != 0)
-            {
-                Yaw -= mm.Relative.X * 0.006f;
-                Pitch = Mathf.Clamp(Pitch + mm.Relative.Y * 0.004f, Mathf.DegToRad(MinPitchDeg), Mathf.DegToRad(MaxPitchDeg));
-                if (mm.Relative != Vector2.Zero) Preset = -1;
-            }
+            // the right button is the order button only (the old game's rule): it never turns or tilts the camera
             if ((mm.ButtonMask & MouseButtonMask.Middle) != 0) { Follow = null; Pan(new Vector2(-mm.Relative.X, -mm.Relative.Y) * Distance * 0.0018f); }
         }
     }

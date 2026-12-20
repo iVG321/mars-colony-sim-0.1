@@ -29,13 +29,15 @@ public sealed record DepotOrder(string Item) : Order;
 public sealed record PriorityOrder(int Colonist, string Work, int Level) : Order;
 /// <summary>"Do this now": Colonist goes to BuildingId and does the one job there (builds a site, carries a load for it from the pad,
 /// runs a plant, repairs, tends), or just goes there if it has none; then back to their own day. The solver still decides what they get.</summary>
-public sealed record CrewOrder(int Colonist, string BuildingId) : Order;
+public sealed record CrewOrder(int Colonist, string BuildingId, double AtS = double.NaN) : Order;
 /// <summary>Go inside and rest: Colonist puts down their job and rests at home for a while (crew.json rest_order_h).</summary>
-public sealed record RestOrder(int Colonist) : Order;
+public sealed record RestOrder(int Colonist, double AtS = double.NaN) : Order;
 /// <summary>"Go here": Colonist walks (suited, through the airlock) to the ground spot (X, Y) metres, stays a while, then back to their day.</summary>
-public sealed record GoOrder(int Colonist, double X, double Y) : Order;
+public sealed record GoOrder(int Colonist, double X, double Y, double AtS = double.NaN) : Order;
 /// <summary>Stop the order Colonist is on (or the one waiting for them): they put it down and go back to their own day.</summary>
-public sealed record StopOrder(int Colonist) : Order;
+public sealed record StopOrder(int Colonist, double AtS = double.NaN) : Order;
+// AtS on the four crew orders above: the sim time on the colonist's walk the player saw them at when they gave it (the view's clock for them).
+// The order is taken at that moment, their walk cut where they were drawn. NaN: taken at their next think.
 /// <summary>The player gives a colonist a plant's seat to keep (they work it every day, breaking for meals and bed); "" takes it away.
 /// It stands in the plan until changed; a Stop order ends it too.</summary>
 public sealed record SeatOrder(int Colonist, string BuildingId) : Order;
