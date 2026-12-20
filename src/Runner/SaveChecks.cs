@@ -22,7 +22,7 @@ static class SaveChecks
         Directory.CreateDirectory(dir);
         try
         {
-            var a = ColonyHost.Load(dataDir, scenario, crew);
+            var a = ColonyHost.Load(dataDir, scenario, crew, Program.MapSeed);
             foreach (var o in places) a.Order(o);
             Console.WriteLine($"{a.Scenario.Name}: {a.CrewCount} colonists, {places.Count} sites placed, save at sol {saveAt}, run to sol {sols}");
             a.Step(TicksTo(a, saveAt));
@@ -106,7 +106,7 @@ static class SaveChecks
     public static int Bench(string dataDir, string scenario, int crew)
     {
         var sw = Stopwatch.StartNew();
-        var host = ColonyHost.Load(dataDir, scenario, crew);
+        var host = ColonyHost.Load(dataDir, scenario, crew, Program.MapSeed);
         Console.WriteLine($"built {host.CrewCount} colonists, {host.BuildingCount} buildings in {sw.ElapsedMilliseconds} ms");
         host.Step(TicksTo(host, 1));
         string dir = Path.Combine(Path.GetTempPath(), "mcs-save-bench-" + Environment.ProcessId);

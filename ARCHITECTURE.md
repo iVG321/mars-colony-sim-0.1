@@ -10,15 +10,16 @@ Each layer is one C# project. The project references enforce the arrows: a layer
 |---|---|---|
 | **Data** | Building definitions: a **HEADER** (footprint, clearances, ports, build cost, unlock node, 3D model; the solver never reads it) and **PARTS**. Plus `spine.json`. | nothing |
 | **Laws** | A short, named list of physics (solar, electrolysis, fission...). Pure functions: numbers in, numbers out. | nothing |
+| **World** | The map: terrain generators (craters, ridges, dunes, boulders, outcrops, scarps, rubble), later fog cells and deposits. Pure functions of (seed, `data/world.json`), baked once when a colony is made or loaded; nothing per tick. Saves store the seed (plus fog/survey bits and dug amounts as they come), never the baked map. Approved by Ivo 2026-12-20. | Data |
 | **Plan** | Player orders, bumps, band order. The only place intent lives. | Data |
 | **Snapshot** | Read-only pictures of the colony, the forecast and the cut record. | Data |
 | **Solver** | Dumb. Runs once per tick. The **only** thing that cuts. | Data |
-| **Sim** | Owns the state and runs the tick phases. | Data, Laws, Plan, Solver, Snapshot |
+| **Sim** | Owns the state and runs the tick phases. | Data, Laws, Plan, Solver, Snapshot, World |
 | **Forecast** | Runs the same solver ahead on a copy. There is no second formula anywhere. | Data, Sim, Snapshot |
 | **Advice** | Why cards and advice. Read-only: it cannot reference anything that writes. | Data, Snapshot |
-| **Host** | The one door. Hands out snapshots, takes orders. | Data, Plan, Snapshot, Sim, Forecast |
-| **View** (Godot, `game/`) | Reads snapshots, sends orders to Plan. | Data, Plan, Snapshot, Advice, Host |
-| **Runner** | Headless runs: bots, tick budget, why lines. | Data, Plan, Snapshot, Advice, Host |
+| **Host** | The one door. Hands out snapshots, takes orders. | Data, Plan, Snapshot, Sim, Forecast, World |
+| **View** (Godot, `game/`) | Reads snapshots, sends orders to Plan. Draws the map. | Data, Plan, Snapshot, Advice, Host, World |
+| **Runner** | Headless runs: bots, tick budget, why lines. | Data, Plan, Snapshot, Advice, Host, World |
 
 ## 2. Parts
 

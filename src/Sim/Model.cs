@@ -27,6 +27,8 @@ internal sealed class Model
 
     // sites
     public readonly string[] SiteId;
+    /// <summary>The map (World layer), the site plan's: Nav reads its blocked cells.</summary>
+    public readonly MarsColony.World.WorldMap World;
     public readonly double[] SiteX, SiteY;
     public readonly int[,] SiteNet; // [site, resource] -> net, -1 if none
 
@@ -186,7 +188,7 @@ internal sealed class Model
         var links = plan.Links;
         int S = plan.Id.Length;
 
-        SiteId = plan.Id; SiteX = plan.X; SiteY = plan.Y;
+        SiteId = plan.Id; SiteX = plan.X; SiteY = plan.Y; World = plan.World;
 
         // ---- join sites per resource through conduits (union-find)
         int nr = ResId.Length;

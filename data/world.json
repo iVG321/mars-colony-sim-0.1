@@ -1,0 +1,991 @@
+{
+  "_about": "The map (World layer, ARCHITECTURE.md; vehicles design step 1, 2026-12-20): the old game's terrain generators and their numbers, ported as they were (old repo scenario_p0.json terrain block). Everything here is a pure function of (seed, these numbers), baked once when a colony is made or loaded; nothing reads it per tick and saves keep only the seed. Sim frame: metres, x east, y north, the first site's origin at 0,0; the generators work in the old map frame (x east, y south from the map's north-west corner) and src/World/WorldMap.cs converts.",
+  "world": {
+    "_about": "The map's size and where the colony sits on it.",
+    "width": {
+      "value": 4000,
+      "unit": "m",
+      "status": "lever",
+      "source": "old scenario_p0.json world.width",
+      "note": "Map width. Grows by itself if the sites (scale copies at 1000 crew) need more room than this leaves at the edges (edge_min)"
+    },
+    "depth": {
+      "value": 4000,
+      "unit": "m",
+      "status": "lever",
+      "source": "old scenario_p0.json world.depth",
+      "note": "Map depth (north-south)"
+    },
+    "edge_min": {
+      "value": 800,
+      "unit": "m",
+      "status": "lever",
+      "note": "At least this much natural land between the flat build zone and the map's edge on every side"
+    },
+    "cell": {
+      "value": 2,
+      "unit": "m",
+      "status": "lever",
+      "source": "old SimGround walking grid (2 m cells)",
+      "note": "The baked grid's cell: height, ground kind and slope per cell. 4 km at 2 m is 4 M cells, about 28 MB"
+    },
+    "flat_margin": {
+      "value": 150,
+      "unit": "m",
+      "status": "lever",
+      "note": "Vehicles design step 1 (Ivo 2026-12-20: keep the start build zone flat, no pads yet): the flat build zone is the box round every site's buildings and ground patches grown by this much. Nothing is generated on it and its height is 0; past it the land fades in over terrain.zone_margin. Building outside it waits for levelled pads (design step 4)"
+    },
+    "default_seed": {
+      "value": 20261220,
+      "unit": "1",
+      "status": "lever",
+      "note": "The map seed when none is given: the headless runner, the bench and the 1000-colonist check use it so their runs repeat. A new game from the menu draws a random seed (Ivo 2026-12-20: random seed per start)"
+    }
+  },
+  "rng_offsets": {
+    "_about": "Each generator's own stream: seed + offset (SplitMix64), so changing one generator's numbers leaves the others' draws as they were.",
+    "terrain": {
+      "value": 3,
+      "unit": "1",
+      "status": "lever",
+      "source": "old rng_offsets.terrain"
+    },
+    "ground": {
+      "value": 16,
+      "unit": "1",
+      "status": "lever",
+      "source": "old rng_offsets.ground"
+    },
+    "relief": {
+      "value": 18,
+      "unit": "1",
+      "status": "lever",
+      "source": "old rng_offsets.relief (default 18)"
+    }
+  },
+  "terrain": {
+    "_about": "Terrain generator (V2 Spec 2): heights in metres from + - * / and square roots only, so every platform gives the same map. Ranges draw uniformly between min and max. No M0-M3 physics uses it. 0.1: ported as it was; the build zone is the flat zone round the sites (world.flat_margin).",
+    "zone_margin": {
+      "value": 60,
+      "unit": "m",
+      "status": "lever",
+      "note": "Height is 0 inside the build zone and blends to natural terrain over this margin"
+    },
+    "plains": {
+      "long_wavelength": {
+        "value": 600,
+        "unit": "m",
+        "status": "placeholder",
+        "note": "Smooth value noise, first octave"
+      },
+      "long_amplitude": {
+        "value": 4.5,
+        "unit": "m",
+        "status": "placeholder"
+      },
+      "short_wavelength": {
+        "value": 150,
+        "unit": "m",
+        "status": "placeholder",
+        "note": "Second octave"
+      },
+      "short_amplitude": {
+        "value": 1.5,
+        "unit": "m",
+        "status": "placeholder",
+        "note": "With the first octave the plains stay within +-6 m"
+      }
+    },
+    "craters": {
+      "count": {
+        "value": 150,
+        "unit": "1",
+        "status": "placeholder",
+        "note": "Tune by eye"
+      },
+      "min_diameter": {
+        "value": 10,
+        "unit": "m",
+        "status": "placeholder"
+      },
+      "max_diameter": {
+        "value": 300,
+        "unit": "m",
+        "status": "placeholder"
+      },
+      "size_exponent": {
+        "value": 1,
+        "unit": "1",
+        "status": "placeholder",
+        "note": "Cumulative power law N(>D) ~ D^-k; k = 1 or 2 (inverted exactly). Real small Martian craters are nearer 2; 1 gives the 4 km map a few big craters (tune by eye)"
+      },
+      "depth_ratio": {
+        "value": 0.2,
+        "unit": "1",
+        "status": "placeholder",
+        "note": "Rim crest to floor, over diameter (simple craters, Pike 1977)"
+      },
+      "rim_ratio": {
+        "value": 0.04,
+        "unit": "1",
+        "status": "placeholder",
+        "note": "Rim crest above the surrounding ground, over diameter"
+      },
+      "ejecta_radii": {
+        "value": 2,
+        "unit": "1",
+        "status": "placeholder",
+        "note": "Ejecta thins as (r/R)^-3 and ends at this many radii from the centre"
+      }
+    },
+    "ridges": {
+      "count_min": {
+        "value": 2,
+        "unit": "1",
+        "status": "placeholder"
+      },
+      "count_max": {
+        "value": 4,
+        "unit": "1",
+        "status": "placeholder"
+      },
+      "length_min": {
+        "value": 600,
+        "unit": "m",
+        "status": "placeholder"
+      },
+      "length_max": {
+        "value": 1400,
+        "unit": "m",
+        "status": "placeholder"
+      },
+      "half_width_min": {
+        "value": 50,
+        "unit": "m",
+        "status": "placeholder"
+      },
+      "half_width_max": {
+        "value": 120,
+        "unit": "m",
+        "status": "placeholder"
+      },
+      "height_min": {
+        "value": 10,
+        "unit": "m",
+        "status": "placeholder"
+      },
+      "height_max": {
+        "value": 25,
+        "unit": "m",
+        "status": "placeholder"
+      },
+      "roughness": {
+        "value": 0.3,
+        "unit": "1",
+        "status": "placeholder",
+        "note": "Share of the ridge height that varies along it (rocky crest)"
+      },
+      "roughness_wavelength": {
+        "value": 120,
+        "unit": "m",
+        "status": "placeholder"
+      }
+    },
+    "dunes": {
+      "fields_min": {
+        "value": 2,
+        "unit": "1",
+        "status": "placeholder"
+      },
+      "fields_max": {
+        "value": 3,
+        "unit": "1",
+        "status": "placeholder"
+      },
+      "radius_min": {
+        "value": 150,
+        "unit": "m",
+        "status": "placeholder"
+      },
+      "radius_max": {
+        "value": 350,
+        "unit": "m",
+        "status": "placeholder"
+      },
+      "height_min": {
+        "value": 1,
+        "unit": "m",
+        "status": "placeholder"
+      },
+      "height_max": {
+        "value": 3,
+        "unit": "m",
+        "status": "placeholder"
+      },
+      "wavelength_min": {
+        "value": 25,
+        "unit": "m",
+        "status": "placeholder",
+        "note": "Crest spacing"
+      },
+      "wavelength_max": {
+        "value": 45,
+        "unit": "m",
+        "status": "placeholder"
+      },
+      "wind_x": {
+        "value": 1,
+        "unit": "1",
+        "status": "placeholder",
+        "note": "Prevailing wind direction (towards +x east, +y south); crests run across it"
+      },
+      "wind_y": {
+        "value": -0.4,
+        "unit": "1",
+        "status": "placeholder"
+      },
+      "stoss_share": {
+        "value": 0.75,
+        "unit": "1",
+        "status": "placeholder",
+        "note": "Share of each wavelength on the gentle windward side; the rest is the steep lee face"
+      }
+    },
+    "patterned_ground": {
+      "patches_min": {
+        "value": 4,
+        "unit": "1",
+        "status": "placeholder"
+      },
+      "patches_max": {
+        "value": 8,
+        "unit": "1",
+        "status": "placeholder"
+      },
+      "radius_min": {
+        "value": 80,
+        "unit": "m",
+        "status": "placeholder"
+      },
+      "radius_max": {
+        "value": 250,
+        "unit": "m",
+        "status": "placeholder"
+      },
+      "cell_min": {
+        "value": 5,
+        "unit": "m",
+        "status": "placeholder",
+        "note": "Polygon cell size, typical of ice-rich mid-latitude plains"
+      },
+      "cell_max": {
+        "value": 20,
+        "unit": "m",
+        "status": "placeholder"
+      }
+    },
+    "boulders": {
+      "crater_min_diameter": {
+        "value": 80,
+        "unit": "m",
+        "status": "placeholder",
+        "note": "Craters at least this wide have a boulder field round the rim"
+      },
+      "per_crater": {
+        "value": 40,
+        "unit": "1",
+        "status": "placeholder"
+      },
+      "per_ridge": {
+        "value": 80,
+        "unit": "1",
+        "status": "placeholder"
+      },
+      "diameter_min": {
+        "value": 0.5,
+        "unit": "m",
+        "status": "placeholder"
+      },
+      "diameter_max": {
+        "value": 3,
+        "unit": "m",
+        "status": "placeholder"
+      }
+    },
+    "relief": {
+      "_about": "Terrain slice 3 (2026-12-10): the land's own relief over the whole map, build zone included (sim-core/World/Relief.cs), from seed + rng_offsets.relief. A self-affine plain (value noise octaves, amplitude falling by 2^-hurst an octave) calibrated to Mars slope statistics, a calmer landing site, eroded mantle scarps a few metres high, and rubble (talus at scarp feet, rock fields) that blocks walking, building and the rover. Measure it with sim-runner relief-stats.",
+      "enabled": {
+        "value": true,
+        "unit": "-",
+        "status": "lever",
+        "note": "Off: the flat build zone of before (slice 1 and 2)"
+      },
+      "hurst": {
+        "value": 0.8,
+        "unit": "1",
+        "status": "sourced",
+        "source": "Aharonson, Zuber and Rothman 2001, JGR 106, 23723, Statistics of Mars' topography from MOLA: H ~0.7-0.9 on the plains",
+        "note": "Slope falls with baseline L as L^(H-1)"
+      },
+      "top_wavelength": {
+        "value": 3000,
+        "unit": "m",
+        "status": "assumption",
+        "note": "The longest octave: the map's broad swells"
+      },
+      "octaves": {
+        "value": 10,
+        "unit": "1",
+        "status": "assumption",
+        "note": "Down to ~6 m wavelengths, three walking cells: finer roughness is the slice-1 rocks and ripples"
+      },
+      "top_amplitude": {
+        "value": 12,
+        "unit": "m",
+        "status": "derived",
+        "source": "Fergason et al. 2017, Space Sci Rev 211, 109 (InSight site: mean slope 3.2 deg at 1 m baseline, >99% under 15 deg); Plaut and Garneau, rms slope 0.3-0.9 deg at 700-1000 m; Kreslavsky and Head 2000 (northern plains < 0.5 deg at km scale)",
+        "note": "Tuned with sim-runner relief-stats so the plain away from the site has a mean slope near 2 deg at 2 m and near 0.7 deg at 1 km (the 1 m figure includes the rocks and small craters slice 1 draws)"
+      },
+      "ridged_share": {
+        "value": 0.35,
+        "unit": "1",
+        "status": "assumption",
+        "note": "Share of the middle octaves folded into crests (1-|n|): eroded ridges and swales, not soft blobs"
+      },
+      "calm_radius": {
+        "value": 500,
+        "unit": "m",
+        "status": "assumption",
+        "note": "The landing site was picked for its low slopes: the relief reaches its full size this far from the base hub"
+      },
+      "calm_share": {
+        "value": 0.45,
+        "unit": "1",
+        "status": "assumption",
+        "note": "Share of the relief left at the base hub"
+      },
+      "scarps": {
+        "wavelength": {
+          "value": 700,
+          "unit": "m",
+          "status": "assumption",
+          "note": "Spacing of the eroded mantle's edges"
+        },
+        "coverage": {
+          "value": 0.33,
+          "unit": "1",
+          "status": "assumption",
+          "note": "About this share of the land is the high, remnant mantle"
+        },
+        "height_min": {
+          "value": 2,
+          "unit": "m",
+          "status": "placeholder",
+          "source": "HiRISE ESP_056041_2270 and PSP_001938_2265 (Utopia scalloped depressions and eroded scallops with layers): steep pole-facing scarps a few metres to tens of metres high",
+          "note": "Step at a scarp"
+        },
+        "height_max": {
+          "value": 10,
+          "unit": "m",
+          "status": "placeholder",
+          "source": "As height_min",
+          "note": "Kept below the deep scallops (tens of metres): the plain round a landing site. 6 m read flat on screen"
+        },
+        "face": {
+          "value": 12,
+          "unit": "m",
+          "status": "assumption",
+          "note": "Typical width of a scarp's face: a 6 m step over 12 m is ~35 deg where the line is sharp; where the field turns gently the face widens into a ramp"
+        },
+        "warp": {
+          "value": 180,
+          "unit": "m",
+          "status": "assumption",
+          "note": "How far the scarp lines wander and lobe"
+        },
+        "clear": {
+          "value": 80,
+          "unit": "m",
+          "status": "lever",
+          "note": "No steep scarp face or rubble within this of the kept start ground (terrain.ground.keep) or a piece the map places"
+        }
+      },
+      "rubble": {
+        "talus_band": {
+          "value": 7,
+          "unit": "m",
+          "status": "assumption",
+          "note": "Width of the talus band below a scarp's face"
+        },
+        "talus_share": {
+          "value": 0.5,
+          "unit": "1",
+          "status": "assumption",
+          "note": "Share of a scarp's foot under talus; the rest is open, so the rubble comes in aprons with gaps"
+        },
+        "field_share": {
+          "value": 0.12,
+          "unit": "1",
+          "status": "placeholder",
+          "source": "Golombek et al. 2003 and 2008 (rock abundance at landing sites: most of the land 5-10% cover, rock fields 20-30% that a rover avoids)",
+          "note": "Ivo 2026-12-10 rocks and debris of impassable terrain here and there; 2026-12-20 denser (old 0.06): the top share of a slow noise is a rock field (blocked)"
+        },
+        "field_wavelength": {
+          "value": 110,
+          "unit": "m",
+          "status": "assumption",
+          "note": "Size of the rock-field patches"
+        }
+      }
+    },
+    "slopes": {
+      "_about": "Terrain slice 3 (2026-12-10): what the slope does (SimGround.cs). Heights are baked once per run onto the walking grid; nothing per tick reads the terrain.",
+      "walk_max": {
+        "value": 30,
+        "unit": "deg",
+        "status": "sourced",
+        "source": "Angle of repose of dry loose regolith ~30-35 deg (Mars dune slip faces and MER/Phoenix soil tests)",
+        "note": "Steeper cells block walking: no loose slope steeper stands still"
+      },
+      "rover_max": {
+        "value": 20,
+        "unit": "deg",
+        "status": "lever",
+        "source": "Curiosity and Perseverance drive plans keep under ~20-25 deg for traction and tilt",
+        "note": "Steeper cells block the rover and driverless units"
+      },
+      "build_max": {
+        "value": 15,
+        "unit": "deg",
+        "status": "lever",
+        "source": "InSight: >99% of its site under 15 deg (Fergason et al. 2017), the lander's limit",
+        "note": "No building where any cell under it is steeper: too steep to level a pad"
+      },
+      "pad_max_relief": {
+        "value": 2.5,
+        "unit": "m",
+        "status": "lever",
+        "note": "No building where its footprint's high and low corners are farther apart: a deeper cut needs a retaining wall the game does not have"
+      },
+      "level_rate": {
+        "value": 0.75,
+        "unit": "m3/h",
+        "status": "placeholder",
+        "source": "Hand excavation of loose soil ~1-1.5 m3 per labourer-hour on Earth; slower in a suit",
+        "note": "Cut moved per builder-hour to level a pad (cut and fill balance on the pad: the pad sits at the footprint's mean height). Added to the site's build time"
+      },
+      "walk_climb": {
+        "value": 3.5,
+        "unit": "1",
+        "status": "sourced",
+        "source": "Tobler 1993 hiking function v = 6 exp(-3.5 |s + 0.05|) km/h; used for planetary EVA traverses (Acta Astronautica 2024, UCL)",
+        "note": "A walker's speed falls as exp(-this x uphill gradient), and a route's step costs as much more"
+      },
+      "walk_descent": {
+        "value": 0.1,
+        "unit": "1",
+        "status": "derived",
+        "source": "Tobler 1993",
+        "note": "Down a gradient steeper than this walkers slow too (Tobler's peak lies near -0.05)"
+      },
+      "rover_down_min": {
+        "value": 0.3,
+        "unit": "1",
+        "status": "assumption",
+        "note": "Downhill the rover's drive effort falls with the grade's pull (grade over rolling resistance) but never below this share of the flat effort (braking, no regeneration)"
+      }
+    },
+    "ground": {
+      "_about": "Terrain slice 1 (2026-12-08): obstacles on the flat ground, drawn from seed + rng_offsets.ground (sim-core/World/Ground.cs). Craters by a cumulative size table, boulder halos round the fresh ones, boulder blotches on ghost rings, loose boulders, rock outcrops, wind-ripple patches and polygon patches, after the HiRISE notes in docs/design-notes.md. Rims, pits, outcrops and boulders block building, walking and the rover; ripples block building only; floors are open. The ground round the start is kept clear (keep). A save holds the seed, never the cells.",
+      "enabled": {
+        "value": true,
+        "unit": "-",
+        "status": "lever",
+        "note": "Off: the flat pad of before (no obstacles)"
+      },
+      "craters": {
+        "diameters": {
+          "value": [
+            8,
+            15,
+            30,
+            60,
+            120,
+            250,
+            400
+          ],
+          "unit": "m",
+          "status": "sourced",
+          "source": "HiRISE ESP_070377_2050 (southern Utopia, Zhurong area), browse 3.4 m/px, counted 2026-12-08",
+          "note": "Bin edges of the cumulative table below"
+        },
+        "per_area": {
+          "value": [
+            40,
+            18,
+            7,
+            2.5,
+            0.6,
+            0.12,
+            0
+          ],
+          "unit": "per km2",
+          "status": "derived",
+          "source": "HiRISE ESP_070377_2050 (southern Utopia, Zhurong area), browse 3.4 m/px, counted 2026-12-08",
+          "note": "Craters at least each diameter per km2. Counted on Utopia: N(>=100 m) ~0.7, N(>=40 m) ~7 per km2, a cumulative slope of ~-2.5 (literature: production -2.5 to -3, equilibrium ~-2 at small sizes). Halved for a site with some ice-rich mantle (Arcadia shows ~0.5 per km2 at >= 20 m): most of the land stays open, as at every landing candidate"
+        },
+        "pit_max_diameter": {
+          "value": 18,
+          "unit": "m",
+          "status": "lever",
+          "note": "A crater smaller than this is blocked whole (a pit, too small and steep to build in); a bigger one blocks only its rim band"
+        },
+        "rim_inner": {
+          "value": 0.72,
+          "unit": "1",
+          "status": "assumption",
+          "note": "Rim band from this share of the radius (inner wall)"
+        },
+        "rim_outer": {
+          "value": 1.14,
+          "unit": "1",
+          "status": "assumption",
+          "note": "to this share (outer flank): the no-build ring"
+        },
+        "rim_wobble": {
+          "value": 0.07,
+          "unit": "1",
+          "status": "sourced",
+          "source": "HiRISE ESP_070377_2050 (southern Utopia, Zhurong area), browse 3.4 m/px, counted 2026-12-08",
+          "note": "Rim radius varies round the crater by up to this share: no perfect circles"
+        },
+        "stretch_max": {
+          "value": 0.15,
+          "unit": "1",
+          "status": "sourced",
+          "source": "HiRISE ESP_070377_2050 (southern Utopia, Zhurong area), browse 3.4 m/px, counted 2026-12-08",
+          "note": "Craters are up to this much longer one way (oval)"
+        },
+        "cluster_share": {
+          "value": 0.3,
+          "unit": "1",
+          "status": "sourced",
+          "source": "HiRISE ESP_060706_2195 (Arcadia Planitia Starship candidate) and ESP_060707_2160 (Phlegra Montes), browse, 2026-12-08",
+          "note": "Share placed a little way off an earlier crater: pairs, triplets and chains of secondaries"
+        },
+        "fresh_share": {
+          "value": 0.12,
+          "unit": "1",
+          "status": "sourced",
+          "source": "HiRISE ESP_070377_2050 (southern Utopia, Zhurong area), browse 3.4 m/px, counted 2026-12-08",
+          "note": "Share of the craters at least fresh_min_diameter wide that are fresh: crisp raised rim, tinted ejecta, a boulder halo. The rest are old and soft"
+        },
+        "fresh_min_diameter": {
+          "value": 25,
+          "unit": "m",
+          "status": "assumption",
+          "note": "Smaller fresh craters throw no boulders big enough to matter"
+        },
+        "gap_width": {
+          "value": 12,
+          "unit": "m",
+          "status": "lever",
+          "note": "Each rim has gaps this wide (old rims are broken; a fresh one gets gaps_min) so walkers and the rover reach the floor; 12 m passes the rover's 1.5 m clearance with room"
+        },
+        "gaps_min": {
+          "value": 1,
+          "unit": "1",
+          "status": "lever",
+          "note": "Fewest gaps in a rim"
+        },
+        "gaps_max": {
+          "value": 3,
+          "unit": "1",
+          "status": "lever",
+          "note": "Most gaps in an old rim"
+        },
+        "sandy_min_diameter": {
+          "value": 100,
+          "unit": "m",
+          "status": "sourced",
+          "source": "HiRISE ESP_070377_2050 (southern Utopia, Zhurong area), browse 3.4 m/px, counted 2026-12-08",
+          "note": "Old craters at least this wide may hold a ripple field on the floor"
+        },
+        "sandy_share": {
+          "value": 0.4,
+          "unit": "1",
+          "status": "assumption",
+          "note": "Share of those that do"
+        },
+        "sandy_floor_radii": {
+          "value": 0.45,
+          "unit": "1",
+          "status": "assumption",
+          "note": "The floor's ripple field reaches this share of the radius: a ring of open floor stays between it and the rim"
+        },
+        "rim_height_ratio": {
+          "value": 0.03,
+          "unit": "1",
+          "status": "assumption",
+          "note": "Old rim crest above the plain, over diameter (view only: the rim is no-build ground)"
+        },
+        "fresh_rim_height_ratio": {
+          "value": 0.05,
+          "unit": "1",
+          "status": "sourced",
+          "source": "Pike 1977, simple crater morphometry: rim height ~0.04 D",
+          "note": "Fresh rim crest, over diameter (view only)"
+        },
+        "pit_depth_ratio": {
+          "value": 0.12,
+          "unit": "1",
+          "status": "assumption",
+          "note": "Depth of a pit below the plain, over diameter (view only)"
+        },
+        "fresh_depth_ratio": {
+          "value": 0.2,
+          "unit": "1",
+          "status": "sourced",
+          "source": "Pike 1977 (simple craters d/D ~0.2); Daubar et al. 2014, JGR Planets 119, 2620 (new HiRISE craters d/D 0.23 on average)",
+          "note": "Terrain slice 3: rim crest to floor over diameter for a fresh crater: a real bowl, its upper walls steep enough to refuse building"
+        },
+        "old_depth_ratio": {
+          "value": 0.07,
+          "unit": "1",
+          "status": "sourced",
+          "source": "Daubar et al. 2014 (degraded and secondary craters d/D ~0.08, 0.15-0.2 in places); Utopia and Arcadia mantled craters are shallower still",
+          "note": "Terrain slice 3: rim crest to floor over diameter for an old, infilled crater"
+        },
+        "old_floor_power": {
+          "value": 4,
+          "unit": "1",
+          "status": "assumption",
+          "note": "Terrain slice 3: an old crater's bowl rises as (r/R)^this: a flat infilled floor you can build on, walls steepening toward the rim (2 would be a parabola)"
+        }
+      },
+      "boulders": {
+        "halo_rim_per_area": {
+          "value": 60000,
+          "unit": "per km2",
+          "status": "assumption",
+          "source": "HiRISE PSP_010624_2045 (fresh 300 m crater: boulders up to 9-10 m at the rim, smaller ones thrown further), 2026-12-08",
+          "note": "Boulders per km2 at a fresh rim; thins as (r/R)^-3 out to halo_outer_radii. A 60 m fresh crater gets about 220, a 250 m one about 3900: crowded at the rim as on the HiRISE image"
+        },
+        "halo_outer_radii": {
+          "value": 3,
+          "unit": "1",
+          "status": "sourced",
+          "source": "HiRISE PSP_010624_2045 (fresh 300 m crater: boulders up to 9-10 m at the rim, smaller ones thrown further), 2026-12-08",
+          "note": "The halo ends this many radii out"
+        },
+        "halo_ray_share": {
+          "value": 0.5,
+          "unit": "1",
+          "status": "sourced",
+          "source": "HiRISE PSP_010624_2045 (fresh 300 m crater: boulders up to 9-10 m at the rim, smaller ones thrown further), 2026-12-08",
+          "note": "Share of the halo strewn along a few radial rays"
+        },
+        "halo_skew": {
+          "value": 0.6,
+          "unit": "1",
+          "status": "sourced",
+          "source": "HiRISE PSP_010624_2045 (fresh 300 m crater: boulders up to 9-10 m at the rim, smaller ones thrown further), 2026-12-08",
+          "note": "How lopsided a halo is (an oblique impact): 0 even"
+        },
+        "halo_fallback_share": {
+          "value": 0.08,
+          "unit": "1",
+          "status": "sourced",
+          "source": "HiRISE PSP_010624_2045 (fresh 300 m crater: boulders up to 9-10 m at the rim, smaller ones thrown further), 2026-12-08",
+          "note": "Share that fell back onto the floor"
+        },
+        "max_share_of_crater": {
+          "value": 0.03,
+          "unit": "1",
+          "status": "sourced",
+          "source": "HiRISE PSP_010624_2045 (fresh 300 m crater: boulders up to 9-10 m at the rim, smaller ones thrown further), 2026-12-08",
+          "note": "Largest boulder at the rim, over the crater's diameter (9-10 m at a 300 m crater); smaller further out"
+        },
+        "min_diameter": {
+          "value": 0.5,
+          "unit": "m",
+          "status": "assumption",
+          "note": "Smallest boulder drawn (smaller rocks are the view's pebbles); every boulder blocks building"
+        },
+        "walk_block_diameter": {
+          "value": 1.2,
+          "unit": "m",
+          "status": "lever",
+          "note": "Boulders at least this wide block walking and the rover too"
+        },
+        "loose_per_area": {
+          "value": 2500,
+          "unit": "per km2",
+          "status": "lever",
+          "source": "Golombek & Rapp 1997, Golombek et al. 2003 (rock abundance at the landing sites: 5-20% of the ground under rocks, boulders of half a metre and up every few metres at Viking 2); old value 40 per km2 (smooth southern Utopia, HiRISE ESP_069665_2055)",
+          "note": "Ivo 2026-12-20: the land must be dense with rocks and boulders so a rover can't just drive straight. Loose boulders scattered over the whole plain (off the flat zone); about a third are big enough to block walking (walk_block_diameter)"
+        },
+        "loose_max_diameter": {
+          "value": 2.5,
+          "unit": "m",
+          "status": "lever",
+          "note": "Largest loose or blotch boulder (old 1.8 m). Sizes fall off as u^3, so most are half-metre rocks"
+        },
+        "blotch_per_area": {
+          "value": 6,
+          "unit": "per km2",
+          "status": "lever",
+          "source": "NASA release, boulder-strewn plain in northern Utopia (Cydnus Rupes): blotches of boulders coincide with a faint circular ridge",
+          "note": "Ivo 2026-12-20 dense rocks: boulder blotches on the faint ring of an almost-gone crater (old 0.5 per km2, the NASA Cydnus Rupes release). These are the boulder fields a rover weaves through"
+        },
+        "blotch_radius_min": {
+          "value": 25,
+          "unit": "m",
+          "status": "assumption",
+          "note": "Ghost ring radius"
+        },
+        "blotch_radius_max": {
+          "value": 60,
+          "unit": "m",
+          "status": "assumption",
+          "note": ""
+        },
+        "blotch_count_min": {
+          "value": 60,
+          "unit": "1",
+          "status": "lever",
+          "note": "Boulders in a blotch"
+        },
+        "blotch_count_max": {
+          "value": 160,
+          "unit": "1",
+          "status": "lever",
+          "note": ""
+        }
+      },
+      "outcrops": {
+        "per_area": {
+          "value": 0.5,
+          "unit": "per km2",
+          "status": "sourced",
+          "source": "HiRISE ESP_070377_2050 (southern Utopia, Zhurong area), browse 3.4 m/px, counted 2026-12-08",
+          "note": "Rock knobs and small mesas: lobed, blocked whole"
+        },
+        "radius_min": {
+          "value": 10,
+          "unit": "m",
+          "status": "assumption",
+          "note": ""
+        },
+        "radius_max": {
+          "value": 40,
+          "unit": "m",
+          "status": "assumption",
+          "note": ""
+        },
+        "height_min": {
+          "value": 1.5,
+          "unit": "m",
+          "status": "assumption",
+          "note": "View only (blocked ground)"
+        },
+        "height_max": {
+          "value": 4,
+          "unit": "m",
+          "status": "assumption",
+          "note": ""
+        },
+        "talus_per_m": {
+          "value": 0.25,
+          "unit": "1",
+          "status": "assumption",
+          "note": "Boulders fallen round the edge, per metre of outline"
+        }
+      },
+      "sand": {
+        "per_area": {
+          "value": 1.0,
+          "unit": "per km2",
+          "status": "sourced",
+          "source": "HiRISE ESP_060706_2195 (Arcadia Planitia Starship candidate) and ESP_060707_2160 (Phlegra Montes), browse, 2026-12-08",
+          "note": "Patches of bright wind ripples (TARs), crests across terrain.dunes' wind"
+        },
+        "length_min": {
+          "value": 60,
+          "unit": "m",
+          "status": "sourced",
+          "source": "HiRISE ESP_060706_2195 (Arcadia Planitia Starship candidate) and ESP_060707_2160 (Phlegra Montes), browse, 2026-12-08",
+          "note": "Patch length along the crests"
+        },
+        "length_max": {
+          "value": 200,
+          "unit": "m",
+          "status": "sourced",
+          "source": "HiRISE ESP_060706_2195 (Arcadia Planitia Starship candidate) and ESP_060707_2160 (Phlegra Montes), browse, 2026-12-08",
+          "note": ""
+        },
+        "width_min": {
+          "value": 20,
+          "unit": "m",
+          "status": "assumption",
+          "note": ""
+        },
+        "width_max": {
+          "value": 60,
+          "unit": "m",
+          "status": "assumption",
+          "note": ""
+        },
+        "wavelength": {
+          "value": 16,
+          "unit": "m",
+          "status": "sourced",
+          "source": "HiRISE ESP_060706_2195 (Arcadia Planitia Starship candidate) and ESP_060707_2160 (Phlegra Montes), browse, 2026-12-08",
+          "note": "Crest spacing (TARs on the browse images: 20-40 m; a little tighter so a patch shows several)"
+        },
+        "height": {
+          "value": 0.8,
+          "unit": "m",
+          "status": "assumption",
+          "note": "Crest height (view only; walkers cross, nothing is built on it)"
+        }
+      },
+      "polygons": {
+        "per_area": {
+          "value": 0.8,
+          "unit": "per km2",
+          "status": "assumption",
+          "note": "Patches of polygon cracks on the pad: open ground, a hint of ice below (view only)"
+        },
+        "radius_min": {
+          "value": 40,
+          "unit": "m",
+          "status": "assumption",
+          "note": ""
+        },
+        "radius_max": {
+          "value": 110,
+          "unit": "m",
+          "status": "assumption",
+          "note": ""
+        },
+        "cell_min": {
+          "value": 6,
+          "unit": "m",
+          "status": "assumption",
+          "note": ""
+        },
+        "cell_max": {
+          "value": 14,
+          "unit": "m",
+          "status": "assumption",
+          "note": ""
+        }
+      },
+      "keep": {
+        "start_clear": {
+          "value": 110,
+          "unit": "m",
+          "status": "lever",
+          "note": "No obstacle within this of the colony base hub: the start's building ground and the base's growth stay open"
+        },
+        "lander_clear": {
+          "value": 70,
+          "unit": "m",
+          "status": "lever",
+          "note": "Nor round the lander and its crate pad"
+        },
+        "piece_margin": {
+          "value": 8,
+          "unit": "m",
+          "status": "lever",
+          "note": "Nor within this of anything the map places"
+        },
+        "corridor_half_width": {
+          "value": 15,
+          "unit": "m",
+          "status": "lever",
+          "note": "Nor along the lander-to-base drive"
+        },
+        "deposit_clear": {
+          "value": 30,
+          "unit": "m",
+          "status": "lever",
+          "note": "Nor within this of a water deposit's centre or a scouted site"
+        }
+      },
+      "showcase_kinds": {
+        "value": [
+          "crater_fresh",
+          "crater_sandy",
+          "outcrop",
+          "blotch",
+          "sand"
+        ],
+        "unit": "-",
+        "status": "lever",
+        "note": "Features placed near the start so the player sees the land at once, one per row of showcase"
+      },
+      "showcase": {
+        "value": [
+          [
+            90,
+            430
+          ],
+          [
+            150,
+            530
+          ],
+          [
+            22,
+            370
+          ],
+          [
+            45,
+            470
+          ],
+          [
+            120,
+            460
+          ]
+        ],
+        "unit": "1",
+        "status": "lever",
+        "note": "Per showcase kind: size (m: crater diameter, outcrop or ghost radius, patch length) and distance from the base hub (m; a fresh crater needs start_clear plus its halo, 3 radii), on a bearing drawn from the seed. 0.1 (2026-12-20): each distance 170 m further out than the old game's, past the flat build zone (world.flat_margin), so the showcase still lands"
+      },
+      "showcase_avoid_cos": {
+        "value": 0.75,
+        "unit": "1",
+        "status": "lever",
+        "note": "No showcase within acos(this) of the bearing to the lander (about 41 degrees), so the lander drive stays open"
+      },
+      "ice_crater": {
+        "_about": "Ice map (2026-12-10): one small crater 1 to 1.3 km out, guaranteed, whose floor holds the map's rich ice sheet (terrain slice 4's small crater). Own random stream, so the rest of the ground is drawn as before.",
+        "diameter_min": {
+          "value": 190,
+          "unit": "m",
+          "status": "lever",
+          "note": "Smallest; its open floor (deposits.sheet_floor_share of the radius) holds the sheet"
+        },
+        "diameter_max": {
+          "value": 260,
+          "unit": "m",
+          "status": "lever",
+          "note": "Largest"
+        },
+        "distance_min": {
+          "value": 1000,
+          "unit": "m",
+          "status": "lever",
+          "note": "Nearest from the base hub"
+        },
+        "distance_max": {
+          "value": 1300,
+          "unit": "m",
+          "status": "lever",
+          "note": "Farthest: the rover reaches 1,500 m from its pad (rover.manual_range_m)"
+        }
+      }
+    }
+  }
+}

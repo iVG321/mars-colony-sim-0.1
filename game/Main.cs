@@ -91,7 +91,10 @@ public partial class Main : Node3D
     void StartNew(bool tight, int crew, Dictionary<string, string> args, int speed)
     {
         _lastTight = tight; _lastCrew = crew;
-        Play(ColonyHost.Load(_dataDir, Scenario(tight), crew), args, speed);
+        // a new map every start (Ivo 2026-12-20: random seed per start); --seed N on the command line gives a fixed one
+        ulong seed = (args.TryGetValue("seed", out var sv) || _args.TryGetValue("seed", out sv)) && ulong.TryParse(sv, out var fixedSeed)
+            ? fixedSeed : (ulong)System.Random.Shared.NextInt64(1, long.MaxValue);
+        Play(ColonyHost.Load(_dataDir, Scenario(tight), crew, seed), args, speed);
     }
     bool _lastTight; int _lastCrew;   // the start the end screen's Restart starts again
 

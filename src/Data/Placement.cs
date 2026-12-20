@@ -3,10 +3,11 @@ namespace MarsColony.Data;
 /// <summary>A building on the ground, for the placement rule: where it stands and what it is.</summary>
 public readonly record struct Footprint(string Id, string Kind, double X, double Y, double Rot);
 
-public enum PlaceProblem { None, Overlap, Clearance, MustDock, OffGround, Unknown }
+public enum PlaceProblem { None, Overlap, Clearance, MustDock, OffGround, Unknown, Terrain }
 
 /// <summary>What the placement rule says: fine, or the first blocker and the gap it needs (m) against the gap there is.
-/// OffGround: BlockerKind names the ground kind (data/ground.json) it must stand on.</summary>
+/// OffGround: BlockerKind names the ground kind (data/ground.json) it must stand on. Terrain: the map says no (the World layer's words in
+/// BlockerKind: "on a crater rim", "off the flat build ground"); the sim and the host add that check after this one, Data cannot see the map.</summary>
 public readonly record struct PlaceCheck(PlaceProblem Problem, string? BlockerId, string? BlockerKind, double NeedM, double GapM)
 {
     public bool Ok => Problem == PlaceProblem.None;

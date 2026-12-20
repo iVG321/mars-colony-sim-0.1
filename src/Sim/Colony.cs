@@ -37,6 +37,7 @@ public sealed partial class Colony
     // ---- state (copied by Clone)
     long _tick;
     double _time;
+    ulong _worldSeed;      // the map's seed (World layer): the map itself is drawn again from it on load, never saved
     double[] _level;       // per store, J or kg
     // the layout: what stands where (Layout.cs). Changes when a building is placed, finished or torn down; the model is compiled from it
     string[] _lKind = null!, _lId = null!; // set by SetLayout in every constructor
@@ -97,12 +98,14 @@ public sealed partial class Colony
     [NotSaved] double[] _dustStep = null!;
     [NotSaved] readonly double _hypoxiaPa, _hypoxiaBandPa, _co2DangerPa, _co2BandPa, _o2EmptyS, _waterEmptyS, _foodEmptyS, _sleepDrainS, _sleepFillS, _sleepFrom, _sleepTo;
 
-    public static Colony Create(GameData data, ScenarioDef scenario, int crewTarget = 0)
+    public static Colony Create(GameData data, ScenarioDef scenario, int crewTarget = 0, ulong? seed = null)
     {
         var (sites, entries) = SitePlan.From(scenario, crewTarget);
+        ulong worldSeed = seed ?? MarsColony.World.WorldMap.DefaultSeed(new MarsColony.World.DataSet("world.json", data.WorldJson));
+        sites.Bake(data, worldSeed, entries);
         var problem = Placement.CheckLayout(data, entries.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)).ToList(), sites.Ground);
         if (problem != null) throw new DataException($"{scenario.Name}: the starting layout breaks the clearance rule: {problem}");
-        var c = new Colony(new Model(data, sites, entries), sites, entries);
+        var c = new Colony(new Model(data, sites, entries), sites, entries) { _worldSeed = worldSeed };
         foreach (var line in scenario.Script) c.Plan.Schedule(line);
         c.Preview();
         return c;
@@ -225,7 +228,7 @@ public sealed partial class Colony
         M = o.M;
         _sites = o._sites;
         Plan = o.Plan.Clone();
-        _tick = o._tick; _time = o._time;
+        _tick = o._tick; _time = o._time; _worldSeed = o._worldSeed;
         _lKind = o._lKind; _lId = o._lId; _lSite = o._lSite; _lX = o._lX; _lY = o._lY; _lRot = o._lRot; _lState = o._lState; // replaced whole on a change, never written in place
         _placed = o._placed; _layoutVersion = o._layoutVersion; _ventLabels = o._ventLabels;
         _mHave = (double[])o._mHave.Clone(); _bDone = (double[])o._bDone.Clone(); _builtKg = o._builtKg;
@@ -294,6 +297,10 @@ public sealed partial class Colony
 
     /// <summary>Soil left in a ground patch (kg): cheap, for the forecast's tick loop.</summary>
     public double GroundLeftKg(int patch) => Math.Max(0, M.GroundCapKg[patch] - _groundDug[patch]);
+
+    /// <summary>The map this colony stands on (World layer): baked once from the seed, shared by every copy, never changed.</summary>
+    public MarsColony.World.WorldMap World => _sites.World;
+    public ulong WorldSeed => _worldSeed;
 
     /// <summary>A full copy of the state sharing the immutable model: what the forecast runs ahead on.</summary>
     public Colony Clone() => new(this);

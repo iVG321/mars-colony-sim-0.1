@@ -258,6 +258,9 @@ public sealed class GameData
     public HintsDef Hints { get; init; } = new();
     /// <summary>Ground kinds (data/ground.json) by id.</summary>
     public IReadOnlyDictionary<string, GroundDef> Ground { get; init; } = new Dictionary<string, GroundDef>();
+    /// <summary>The map's data (data/world.json) as text: the World layer reads it (its generators keep the old game's dotted-path reader);
+    /// the Data layer only carries it, so a colony made from this GameData draws its map from the same numbers.</summary>
+    public string WorldJson { get; init; } = "";
 
     public double Law(string key) => Laws.TryGetValue(key, out var v) ? v : throw new DataException($"laws.json is missing '{key}'");
 }

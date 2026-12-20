@@ -18,6 +18,14 @@ public sealed partial class Colony
 
     // ---- orders ------------------------------------------------------------------------------------------------------------------
 
+    /// <summary>The map's word on a building's box (World layer): fine on the flat build zone, else the reason (rocks, slope, no pads yet).</summary>
+    public static PlaceCheck TerrainCheck(GameData data, MarsColony.World.WorldMap world, string kind, double x, double y, double rot)
+    {
+        if (!data.Buildings.TryGetValue(kind, out var d)) return PlaceCheck.Fine;
+        var (hx, hy) = Placement.Half(d, rot);
+        return world.BuildProblem(x - hx, y - hy, x + hx, y + hy) is { } why ? new PlaceCheck(PlaceProblem.Terrain, null, why, 0, 0) : PlaceCheck.Fine;
+    }
+
     void BuildOrder(Order o, List<LayoutEntry> layout)
     {
         var m = M;
@@ -29,7 +37,7 @@ public sealed partial class Colony
                 if (!data.Buildings.TryGetValue(p.Kind, out var def) || def.Menu == null || !def.Buildable) return;
                 double rot = ((Math.Round(p.Rot / 90.0) * 90) % 360 + 360) % 360;
                 var check = Placement.Check(data, p.Kind, p.X, p.Y, rot, layout.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)), null, _sites.Ground);
-                if (!check.Ok) return;
+                if (!check.Ok || TerrainCheck(data, M.World, p.Kind, p.X, p.Y, rot) is { Ok: false }) return;
                 string id;
                 do id = $"{p.Kind}-{++_placed}"; while (layout.Any(e => e.Id == id));
                 layout.Add(new LayoutEntry(p.Kind, id, _sites.Nearest(p.X, p.Y), p.X, p.Y, rot, LayoutEntry.UnderWay, null));

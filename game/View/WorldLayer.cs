@@ -4,7 +4,7 @@ using MarsColony.View.Models;
 namespace MarsColony.View;
 
 /// <summary>
-/// The ground (the regolith shader on a gently rolling plain, flat where the colony stands), the sky and the sun. The sun
+/// The ground (the map's terrain, <see cref="TerrainLayer"/>: flat where the colony stands), the sky and the sun. The sun
 /// stands where the snapshot says (elevation and azimuth from the sim's solar law); the view only chooses colours.
 /// </summary>
 public sealed partial class WorldLayer : Node3D
@@ -19,9 +19,14 @@ public sealed partial class WorldLayer : Node3D
     /// <summary>0 by day, 1 at night: for lit windows.</summary>
     public float Night { get; private set; }
 
-    public void Build(Rect2 colonyXY)
+    /// <summary>The map's ground (World layer, drawn by <see cref="TerrainLayer"/>): the sim's own heights, rocks and craters.</summary>
+    public TerrainLayer Terrain { get; private set; } = null!;
+
+    public void Build(MarsColony.World.WorldMap map, IEnumerable<Rect2> footprints)
     {
-        BuildGround(colonyXY);
+        Terrain = new TerrainLayer();
+        AddChild(Terrain);
+        Terrain.Build(map, footprints);
         _sky = new ProceduralSkyMaterial
         {
             SkyTopColor = ViewStyle.DaySkyZenith, SkyHorizonColor = ViewStyle.DaySkyHorizon,
@@ -50,57 +55,6 @@ public sealed partial class WorldLayer : Node3D
         AddChild(_sun);
     }
 
-    void BuildGround(Rect2 colony)
-    {
-        // a 3 km plain (more for a big colony) of 30 m cells; flat over the colony and 60 m round it, low hills beyond
-        var flat = colony.Grow(60f);
-        float half = Mathf.Max(1500f, Mathf.Max(Mathf.Abs(flat.Position.X), Mathf.Abs(flat.End.X)) + 900f);
-        float halfY = Mathf.Max(1500f, Mathf.Max(Mathf.Abs(flat.Position.Y), Mathf.Abs(flat.End.Y)) + 900f);
-        float cx = flat.GetCenter().X, cy = flat.GetCenter().Y;
-        const float cell = 30f;
-        int nx = (int)(2 * half / cell), ny = (int)(2 * halfY / cell);
-        var noise = new FastNoiseLite { Seed = 7, Frequency = 0.004f, FractalOctaves = 4 };
-        var tint = new FastNoiseLite { Seed = 11, Frequency = 0.012f, FractalOctaves = 3 };
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        Vector3 V(int i, int j, out Color c)
-        {
-            float x = cx - half + i * cell, y = cy - halfY + j * cell;
-            float dx = Mathf.Max(0, Mathf.Max(flat.Position.X - x, x - flat.End.X));
-            float dy = Mathf.Max(0, Mathf.Max(flat.Position.Y - y, y - flat.End.Y));
-            float away = Mathf.Clamp(Mathf.Sqrt(dx * dx + dy * dy) / 400f, 0, 1);
-            float h = noise.GetNoise2D(x, y) * 14f * away * away;
-            float k = tint.GetNoise2D(x, y);
-            c = k > 0 ? ViewStyle.Ground.Lerp(ViewStyle.TerrainRim, k * 0.6f) : ViewStyle.Ground.Lerp(ViewStyle.TerrainCraterFloor, -k * 0.7f);
-            return new Vector3(x, h, -y);
-        }
-        for (int j = 0; j < ny; j++)
-            for (int i = 0; i < nx; i++)
-            {
-                var a = V(i, j, out var ca); var b = V(i + 1, j, out var cb); var c = V(i + 1, j + 1, out var cc); var d = V(i, j + 1, out var cd);
-                void P(Vector3 p, Color col) { st.SetColor(col); st.SetUV(Vector2.Zero); st.AddVertex(p); }
-                P(a, ca); P(c, cc); P(b, cb);
-                P(a, ca); P(d, cd); P(c, cc);
-            }
-        st.GenerateNormals();
-        var mesh = st.Commit();
-        var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/ground.gdshader") };
-        mat.SetShaderParameter("rock_colour", ViewStyle.TerrainRock);
-        mat.SetShaderParameter("haze_colour", ViewStyle.DaySkyHorizon);
-        mat.SetShaderParameter("crack_colour", ViewStyle.TerrainCrack);
-        mat.SetShaderParameter("tex_dusty", GD.Load<Texture2D>("res://art/world/ground_regolith_dusty_02.jpg"));
-        mat.SetShaderParameter("tex_gravel", GD.Load<Texture2D>("res://art/world/ground_regolith_gravel_01.jpg"));
-        mat.SetShaderParameter("tex_rocky", GD.Load<Texture2D>("res://art/world/ground_regolith_rocky_04.jpg"));
-        mat.SetShaderParameter("tex_sparse", GD.Load<Texture2D>("res://art/world/ground_regolith_sparse_03.jpg"));
-        mat.SetShaderParameter("ground_ref", new Vector3(ViewStyle.Ground.R, ViewStyle.Ground.G, ViewStyle.Ground.B));
-        mat.SetShaderParameter("tile_m", ViewStyle.RegolithTileM);
-        mat.SetShaderParameter("tex_gain", ViewStyle.RegolithGain);
-        mat.SetShaderParameter("tex_on", 1f);
-        mat.SetShaderParameter("frost_colour", ViewStyle.TerrainFrost);
-        mat.SetShaderParameter("storm_dust", ViewStyle.StormHaze);
-        AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-    }
-
     /// <summary>Haze that scales with the camera's distance (the old view's rule): the focus always sits behind the same thin veil.</summary>
     public void Haze(float cameraDistanceM) => _env.Environment.FogDensity = ViewStyle.HazeAtFocusClear / Mathf.Max(20f, cameraDistanceM) * 0.5f * (1f + 6f * _dust);
 
@@ -124,6 +78,7 @@ public sealed partial class WorldLayer : Node3D
         float ins = 1f;
         foreach (var st in s.Storms) ins = Mathf.Min(ins, (float)st.Insolation);
         _dust = 1f - ins;
+        Terrain.SetStorm(_dust);
         _sun.LightEnergy *= Mathf.Lerp(1f, 0.25f, _dust);
         _sun.LightColor = _sun.LightColor.Lerp(ViewStyle.StormHaze, 0.6f * _dust);
         var e = _env.Environment;

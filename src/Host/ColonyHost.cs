@@ -4,6 +4,7 @@ using MarsColony.Forecast;
 using MarsColony.Plan;
 using MarsColony.Sim;
 using MarsColony.Snapshot;
+using MarsColony.World;
 
 namespace MarsColony.Host;
 
@@ -25,13 +26,18 @@ public sealed class ColonyHost
         Data = data; Scenario = scenario; _colony = colony; _scenarioFile = scenarioFile; _crewTarget = crewTarget;
     }
 
-    /// <summary>Loads data/ and a scenario. crew > 0 copies the scenario's sites until that many colonists have homes.</summary>
-    public static ColonyHost Load(string dataDir, string scenarioPath, int crew = 0)
+    /// <summary>Loads data/ and a scenario. crew > 0 copies the scenario's sites until that many colonists have homes. seed: the map's
+    /// (World layer); null takes data/world.json's default_seed, so headless runs and benches repeat. A new game passes a random one.</summary>
+    public static ColonyHost Load(string dataDir, string scenarioPath, int crew = 0, ulong? seed = null)
     {
         var data = Loader.Load(dataDir);
         var scen = Loader.LoadScenario(scenarioPath);
-        return new ColonyHost(data, scen, Colony.Create(data, scen, crew), Path.GetFileName(scenarioPath), crew);
+        return new ColonyHost(data, scen, Colony.Create(data, scen, crew, seed), Path.GetFileName(scenarioPath), crew);
     }
+
+    /// <summary>The map (World layer): baked once from the seed, never changed. The view draws it; nothing here writes it.</summary>
+    public WorldMap World => _colony.World;
+    public ulong WorldSeed => _colony.WorldSeed;
 
     public void Order(Order order) => _colony.Plan.Give(order);
 
@@ -39,11 +45,14 @@ public sealed class ColonyHost
     public void ApplyOrders() => _colony.TakeOrdersNow();
 
     /// <summary>Would a building of this kind fit here? The same clearance rule the sim applies to a PlaceOrder (data/ HEADER rings and ports).</summary>
-    public PlaceCheck CheckPlace(string kind, double x, double y, double rot) => CheckPlace(Data, Snapshot(), kind, x, y, rot);
+    public PlaceCheck CheckPlace(string kind, double x, double y, double rot) => CheckPlace(Data, Snapshot(), kind, x, y, rot, World);
 
-    /// <summary>The same check against a snapshot (the view's ghost: it holds a snapshot, not the colony).</summary>
-    public static PlaceCheck CheckPlace(GameData data, ColonySnapshot s, string kind, double x, double y, double rot)
-        => Placement.Check(data, kind, x, y, rot, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)), null, s.Ground);
+    /// <summary>The same check against a snapshot (the view's ghost: it holds a snapshot, not the colony), then the map's word on the ground.</summary>
+    public static PlaceCheck CheckPlace(GameData data, ColonySnapshot s, string kind, double x, double y, double rot, WorldMap? world = null)
+    {
+        var c = Placement.Check(data, kind, x, y, rot, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)), null, s.Ground);
+        return c.Ok && world != null ? Colony.TerrainCheck(data, world, kind, x, y, rot) : c;
+    }
 
     /// <summary>A ghost near a port snaps onto it (an airlock onto the base): the centre and turn that dock it, or null if none is near.</summary>
     public static List<(double X, double Y, double PortX, double PortY)> FreeDocks(GameData data, ColonySnapshot s, string kind, double rot)
