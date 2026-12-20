@@ -44,6 +44,7 @@ public partial class GameSession : Node3D
     FrameWatchdog? _watchdog;
     GameData _data = null!;
     WorldLayer _world = null!;
+    ScoutLayer _scout = null!;
     BuildingLayer _buildings = null!;
     CrewLayer _crew = null!;
     LockLayer _locks = null!;
@@ -167,6 +168,12 @@ public partial class GameSession : Node3D
             return new Rect2((float)(b.X - hx), (float)(b.Y - hy), (float)(2 * hx), (float)(2 * hy));
         }));
         _world.Ground(s.Ground);
+        _scout = new ScoutLayer();
+        AddChild(_scout);
+        _scout.Build(_host.World, _world.Terrain, s);
+        if (args.ContainsKey("ice")) _scout.SetIceView(true);   // --ice: start on the ice view (shots)
+        var map = _host.World;
+        CrewLayer.GroundAt = (x, y) => map.OnFlat(x, y) ? 0f : (float)map.HeightAt(x, y);   // out on the map, they walk on its ground
         _buildings = new BuildingLayer();
         AddChild(_buildings);
         _buildings.RememberHeights(_data);
@@ -515,12 +522,14 @@ public partial class GameSession : Node3D
             _hud.Clock(s);
             SayOrderEnds(s);
             SayGoalsMet(s);
+            SayFinds(s);
             // the colony is gone: the end screen, once, with the clock stopped (Look at the colony closes it; the bodies stay)
             if (!_endShown && !Frozen && Deck.ColonyLost(s)) { _endShown = true; SetSpeed(0); _end.Show(Deck.End(s)); }
         }
         // the first snapshot that shows an order just given: the card's words now, the same frame (not up to HudEveryS later)
         if (ordersIn != _ordersShown) { _ordersShown = ordersIn; _hudDirty = true; }
         _world.Haze(_rig.ViewDistance);
+        if (s.Scout is { } fog) _scout.Apply(fog, delta);
         // roofs come off when the camera is close (to see the crew inside), until R pins them
         if (!_roofsPinned && (_rig.ViewDistance < RoofsOffBelowM) != _buildings.Cutaway) _buildings.SetCutaway(_rig.ViewDistance < RoofsOffBelowM);
         double now = _live.TimeNowS;
@@ -752,6 +761,10 @@ public partial class GameSession : Node3D
                 case Key.J: Press("tab:jobs"); break;
                 case Key.F: Press("follow"); break;
                 case Key.Tab: Press("camera"); break;
+                case Key.V:
+                    _scout.SetIceView(!_scout.IceView);
+                    Said?.Invoke(_scout.IceView ? "Ice view: the ground your crew have surveyed, dry slate to icy cyan to white ice" : "Ice view off");
+                    break;
                 case Key.C: Press("tab:colony"); break;
                 case Key.N: Press("tab:needs"); break;
                 case Key.G: Press("tab:goals"); break;
@@ -968,6 +981,23 @@ public partial class GameSession : Node3D
         }
     }
     HashSet<string>? _goalsSeen;
+
+    /// <summary>A deposit found since the last snapshot is said in the toast, once; on the first snapshot the scouting how-to instead.</summary>
+    void SayFinds(ColonySnapshot s)
+    {
+        if (s.Scout is not { } fog) return;
+        if (_findsSeen == null)
+        {
+            _findsSeen = fog.Found.Select(f => f.Index).ToHashSet();
+            if (_findsSeen.Count == 0)
+                Said?.Invoke($"Orbit marked {_host.World.Scout.Hints.Count} spots that might hold ice. Right-click a colonist onto a ring: they walk out and survey for an hour. V shows what they've mapped");
+            return;
+        }
+        foreach (var f in fog.Found)
+            if (_findsSeen.Add(f.Index))
+                Said?.Invoke($"Ice found: {f.Family}, {f.WaterFraction * 100:0}% ice {f.DepthM:0.#} m down, about {f.WaterKg / 1000:#,0} t of water");
+    }
+    HashSet<int>? _findsSeen;
     long _ordersShown;
 
     /// <summary>The live orders of the picked colonists, drawn: a dashed line from each to where it points, a ring on a "go here" spot.</summary>

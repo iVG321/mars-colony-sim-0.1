@@ -163,6 +163,8 @@ public sealed record CrewMemberSnap(
     public (double X, double Y)? OrderAt { get; init; }
     /// <summary>Their job is a "go here" to a spot on the ground (OrderAt), not to the building AtId names.</summary>
     public bool ToSpot { get; init; }
+    /// <summary>Their EVA survey of the spot they stand on outside: -1 none, 0 to 1 under way, 1 mapped for ice.</summary>
+    public double SurveyShare { get; init; } = -1;
     /// <summary>A build, haul or repair order still stands (they may be at a meal or in bed: they go back to it after), and its building.</summary>
     public string? OrderForId { get; init; }
     /// <summary>The player's last order that ended, and why; null if none yet.</summary>
@@ -379,6 +381,14 @@ public sealed class EarthSnap
     public double DescentSols { get; init; }
 }
 
+/// <summary>A water deposit the crew have found by surveying: its family ("icy regolith" or "buried glacier"), middle and bounding radius
+/// (world metres), the water share of the material, the cover over it, the water it holds and when it was found.</summary>
+public sealed record FoundDepositSnap(int Index, string Family, double X, double Y, double RadiusM, double WaterFraction, double DepthM, double WaterKg, double Sol);
+
+/// <summary>The scouting fog (vehicles step 2): the explored and surveyed bit grids (the map's Scouting geometry says what a bit means)
+/// and the deposits found. Version grows on every change, so a reader redraws only then.</summary>
+public sealed record ScoutSnap(int Version, ulong[] Explored, ulong[] Surveyed, IReadOnlyList<FoundDepositSnap> Found);
+
 public sealed class ColonySnapshot
 {
     public required long Tick { get; init; }
@@ -389,6 +399,8 @@ public sealed class ColonySnapshot
     public required IReadOnlyList<BuildingSnap> Buildings { get; init; }
     /// <summary>The map's ground patches (icy fields) in world metres: drawn under the buildings, and the ground the placement rule reads.</summary>
     public IReadOnlyList<MarsColony.Data.GroundPatch> Ground { get; init; } = Array.Empty<MarsColony.Data.GroundPatch>();
+    /// <summary>The scouting fog and the deposits found.</summary>
+    public ScoutSnap? Scout { get; init; }
     public required IReadOnlyList<CutSnap> Cuts { get; init; }
     public required IReadOnlyList<StoreSnap> Stores { get; init; }
     public required IReadOnlyList<AirSnap> Air { get; init; }

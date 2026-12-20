@@ -37,6 +37,9 @@ public sealed partial class CrewLayer : Node3D
     const double StepM = 0.75;
 
     /// <summary>Where colonist c is drawn at sim time t: position and facing.</summary>
+    /// <summary>The map's ground height under a point outside (sim metres); 0 on the flat build zone. Set by the session.</summary>
+    public static Func<double, double, float>? GroundAt;
+
     public static Transform3D Place(CrewMemberSnap c, double t, float indoorY)
     {
         var (x, y) = LockLayer.Current is { } locks ? locks.At(c, t) : c.At(t);   // off the airlock's shell (LockLayer)
@@ -44,7 +47,7 @@ public sealed partial class CrewLayer : Node3D
         float yaw = dx * dx + dy * dy > 1e-6 ? Mathf.Atan2((float)dx, (float)-dy) : (c.Index * 1.7f) % Mathf.Tau;
         // a figure faces +z in its own frame; the leg runs (dx, -dy) in the scene
         var basis = new Basis(Vector3.Up, yaw + Mathf.Pi);
-        float h = c.Outside ? 0f : indoorY;
+        float h = c.Outside ? (GroundAt?.Invoke(x, y) ?? 0f) : indoorY;
         double span = c.T1 - c.T0;
         if (span > 0 && t > c.T0 && t < c.T1 && c.Doing is not (CrewDoing.Dead or CrewDoing.Sleeping))
         {

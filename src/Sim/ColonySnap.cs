@@ -169,7 +169,7 @@ public sealed partial class Colony
                 ByYou = _cByYou[i] >= 0, Job = (CrewJob)_cJob[i], OrderWaiting = _cOrderKind[i] != OrderNone,
                 NextMealH = NextMealH(i, _time), BedH = _sleepFrom,
                 Priorities = _cPrio.Length >= (i + 1) * W ? new ArraySegment<byte>(_cPrio, i * W, W) : Array.Empty<byte>(),
-                OrderAt = OrderPoint(i), ToSpot = _cSpot[i] && _cJob[i] == JobGo,
+                OrderAt = OrderPoint(i), ToSpot = _cSpot[i] && _cJob[i] == JobGo, SurveyShare = SurveyShare(i, _time),
                 OrderForId = _cOrderFor[i] >= 0 ? m.BId[_cOrderFor[i]] : null,
                 SeatId = SeatOf(i) is var st and >= 0 ? m.BId[st] : null,
                 Death = _cDiedOf[i] == 0 ? null : new DeathSnap((DeathCause)_cDiedOf[i], _cDiedT[i] / m.SolS, _cDiedAt[i], _cDiedVal[i], _cDiedLine[i]),
@@ -246,7 +246,7 @@ public sealed partial class Colony
         {
             Tick = _tick, TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour,
             Bands = m.Spine.Bands,
-            Buildings = buildings, Ground = _sites.Ground, Cuts = cuts, Stores = stores, Air = air,
+            Buildings = buildings, Ground = _sites.Ground, Scout = ScoutPicture(), Cuts = cuts, Stores = stores, Air = air,
             Crew = new CrewSnap(alive, _dead, minO2, minW, minF, minS, alive > 0 ? sumS / alive : 0) { MinWarm = minWarm },
             Ledger = ledger,
             BatteryFrac = BatteryFrac(),
