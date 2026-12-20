@@ -22,6 +22,7 @@
     "radar_tonnage_error":   { "value": 0.35, "unit": "1", "status": "placeholder", "note": "The radar's tonnage guess is off by up to this share either way (drawn once per deposit from the map seed)" },
     "track_spacing_m":       { "value": 4, "unit": "m", "status": "lever", "note": "Driven tracks are kept as a point every this many metres (vehicles design: driven routes stay as faint tracks for later haulers)" },
     "track_max_points":      { "value": 60000, "unit": "1", "status": "lever", "note": "The oldest track points fade out past this many (about 240 km of tracks at 4 m)" },
+    "plan_ticks":            { "value": 3, "unit": "ticks", "status": "lever", "note": "A leg is planned on a worker thread while the vehicle waits this many ticks before setting off (3 ticks = 0.3 s wall at 10x, room for a 2-3 km leg's plan); the sim thread waits only if a plan is still not in then" },
     "field_cache":           { "value": 24, "unit": "1", "status": "lever", "note": "Coarse distance fields kept (one per destination: each pad is one, shared by every vehicle going home)" },
     "route_point_spacing_m": { "value": 20, "unit": "m", "status": "lever", "note": "A drawn route keeps a point every this many metres of the drag" },
     "route_max_points":      { "value": 96, "unit": "1", "status": "lever", "note": "Points a drawn route may have (about 1.9 km of line at 20 m)" },

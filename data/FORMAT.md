@@ -114,7 +114,7 @@ free hatch (`docks`), so a new lock goes on the end or side hatch of a room.
 A vehicle is a building on wheels. Two blocks:
 - `rules`: numbers every vehicle shares (value objects like crew.json): `min_turn_radius_m` (16, Ivo: no kind may turn tighter),
   `gameplay_slowdown` (vehicles move this many times slower than their real speed, as in the old game), the driving grid
-  (`coarse_cell_m`, `coarse_block_share`, `field_cache`), the look-ahead weave (`step_m`, `arc_count`, `pursuit_m`, `arrive_m`, `reverse_m`,
+  (`coarse_cell_m`, `coarse_block_share`, `field_cache`, `plan_ticks`: the ticks a vehicle waits while its leg is planned off the sim thread), the look-ahead weave (`step_m`, `arc_count`, `pursuit_m`, `arrive_m`, `reverse_m`,
   `max_reverses`, `stuck_m`, `stuck_replans`, `max_leg_m`, `building_clear_m`), trips (`reserve_frac`, `home_detour`, `dark_margin_h`,
   `dark_sun_deg`), what a moving vehicle maps (`explore_m`, `radar_confidence`, `radar_tonnage_error`), tracks (`track_spacing_m`,
   `track_max_points`), the route tool (`route_point_spacing_m`, `route_max_points`) and `park_spacing_m`.

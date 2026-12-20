@@ -148,10 +148,12 @@ public sealed class DriveMap
     /// <summary>The distance field to a coarse cell (metres along open cells; +inf where it cannot be reached), shared by every vehicle.</summary>
     public float[] Field(int goal)
     {
+        // the lock only guards the cache: a field is worked out outside it, so a vehicle's leg planned on a worker thread never holds the
+        // sim thread up (two threads after the same new field each make it; the first one in is kept)
         lock (_gate)
-        {
             for (var n = _fields.First; n != null; n = n.Next)
                 if (n.Value.Cell == goal) { _fields.Remove(n); _fields.AddFirst(n); return n.Value.Dist; }
+        {
             var dist = new float[CW * CD];
             Array.Fill(dist, float.PositiveInfinity);
             if (goal >= 0)
@@ -175,8 +177,13 @@ public sealed class DriveMap
                     }
                 }
             }
-            _fields.AddFirst((goal, dist));
-            while (_fields.Count > _fieldCache) _fields.RemoveLast();
+            lock (_gate)
+            {
+                for (var n = _fields.First; n != null; n = n.Next)
+                    if (n.Value.Cell == goal) return n.Value.Dist;
+                _fields.AddFirst((goal, dist));
+                while (_fields.Count > _fieldCache) _fields.RemoveLast();
+            }
             return dist;
         }
     }

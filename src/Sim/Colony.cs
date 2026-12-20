@@ -107,6 +107,7 @@ public sealed partial class Colony
         if (problem != null) throw new DataException($"{scenario.Name}: the starting layout breaks the clearance rule: {problem}");
         var c = new Colony(new Model(data, sites, entries), sites, entries) { _worldSeed = worldSeed };
         c.InitVehicles(scenario);
+        c.WarmDriveMaps();
         foreach (var line in scenario.Script) c.Plan.Schedule(line);
         c.Preview();
         return c;

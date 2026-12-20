@@ -64,6 +64,7 @@ public sealed partial class Colony
 
     // ---- derived (rebuilt on load)
     [NotSaved] DrivePath?[] _vPath = Array.Empty<DrivePath?>();
+    [NotSaved] Task<DrivePath>?[] _vPlan = Array.Empty<Task<DrivePath>?>();   // a leg being planned off the sim thread (the vehicle starts it a tick later)
     [NotSaved] Dictionary<string, RoutePlanner.Car>? _cars;
     [NotSaved] int _routeMax;
 
@@ -122,6 +123,7 @@ public sealed partial class Colony
         _vTx = (double[])o._vTx.Clone(); _vTy = (double[])o._vTy.Clone();
         _fogRadar = (ulong[])o._fogRadar.Clone(); _depRadar = (bool[])o._depRadar.Clone(); _depRadarSol = (double[])o._depRadarSol.Clone();
         _vPath = (DrivePath?[])o._vPath.Clone();   // paths are immutable: shared
+        _vPlan = (Task<DrivePath>?[])o._vPlan.Clone();   // and so is a plan under way (its answer is the same for both)
         _cars = o._cars; _routeMax = o._routeMax;
     }
 
@@ -215,6 +217,7 @@ public sealed partial class Colony
         var m = M;
         if (_cRide.Length < _alive.Length) { int n0 = _cRide.Length; Array.Resize(ref _cRide, _alive.Length); for (int i = n0; i < _cRide.Length; i++) _cRide[i] = -1; }
         if (_vPath.Length != nv) Array.Resize(ref _vPath, nv);
+        if (_vPlan.Length != nv) Array.Resize(ref _vPlan, nv);
         // charging: what the solver granted each pad's demand goes into the vehicle on its bay
         for (int k = 0; k < m.DkBuilding.Length; k++)
         {
@@ -288,10 +291,12 @@ public sealed partial class Colony
         bool points = _vTrip[v] is TripSurvey or TripGo;
         bool home = _vTrip[v] is TripSurvey or TripHome;
         if (!points && !home) return;
-        _vLx[v] = _vX[v]; _vLy[v] = _vY[v]; _vLh[v] = _vH[v]; _vLt[v] = t; _vLRev[v] = rev; _vLDone[v] = 0;
+        // the leg starts a tick from now: it is planned off the sim thread meanwhile (a 2-3 km leg takes tens of ms), the vehicle waits
+        // where it stands; the same numbers plan the same leg however long the planning takes, so a run stays deterministic
+        _vLx[v] = _vX[v]; _vLy[v] = _vY[v]; _vLh[v] = _vH[v]; _vLt[v] = t + PlanWaitS; _vLRev[v] = rev; _vLDone[v] = 0;
         _vLPoints[v] = points; _vLHome[v] = home;
         if (home) PickHome(v);
-        _vPath[v] = PlanLeg(v);
+        PlanAsync(v);
         if (_vMode[v] == VDocked) _vAt[v] = home ? _vAt[v] : "";
         _vMode[v] = VDriving;
     }
@@ -312,8 +317,36 @@ public sealed partial class Colony
         if (pick.Length == 0) { var (px, py, _) = ParkSpot(v, _vSite[v]); _vLPx[v] = px; _vLPy[v] = py; }
     }
 
+    /// <summary>Starts planning vehicle v's leg on a worker thread from its leg's numbers as they stand now; the first tick that drives it
+    /// takes the answer (waiting only if it is not in yet). The home pad's distance field is made there too, for the reserve check.</summary>
+    void PlanAsync(int v)
+    {
+        if (_vPath.Length != VehicleCount) Array.Resize(ref _vPath, VehicleCount);
+        if (_vPlan.Length != VehicleCount) Array.Resize(ref _vPlan, VehicleCount);
+        _vPath[v] = null;
+        var plan = PlanInputs(v);
+        var home = HomeGoalOf(v);
+        _vPlan[v] = Task.Run(() => { var path = plan(); var (map, goal) = home(); if (goal >= 0) map.Field(goal); return path; });
+    }
+
+    /// <summary>Seconds a vehicle waits for its leg's plan before it sets off (rules.plan_ticks ticks).</summary>
+    double PlanWaitS => VR.Need("plan_ticks") * M.Dt;
+
+    /// <summary>Makes each vehicle kind's driving map for this layout on a worker thread (the first leg would otherwise make it).</summary>
+    void WarmDriveMaps()
+    {
+        if (VehicleCount == 0) return;
+        var m = M;
+        var slopes = new HashSet<double>();
+        for (int v = 0; v < VehicleCount; v++) slopes.Add(KindOf(v).Drive.Need("max_slope_deg"));
+        foreach (double sl in slopes) Task.Run(() => m.Drive(sl));
+    }
+
     /// <summary>The leg from its saved start (a pure function of the map, the layout and those numbers: a load plans the same leg).</summary>
-    DrivePath PlanLeg(int v)
+    DrivePath PlanLeg(int v) => PlanInputs(v)();
+
+    /// <summary>Vehicle v's leg as a function of values read now (safe to run on another thread while the colony steps on).</summary>
+    Func<DrivePath> PlanInputs(int v)
     {
         var m = M;
         var car = CarOf(v);
@@ -327,19 +360,51 @@ public sealed partial class Colony
             if (b >= 0 && m.BDock[b] >= 0) dock = RoutePlanner.DockOf(m.Data.Buildings[m.BKind[b]], m.BX[b], m.BY[b], m.BRot[b]);
             else pts.Add((_vLPx[v], _vLPy[v]));
         }
-        var map = m.Drive(KindOf(v).Drive.Need("max_slope_deg"));
-        return RoutePlanner.Plan(map, car, new Pose(_vLx[v], _vLy[v], _vLh[v]), _vLRev[v], pts, dock);
+        double slope = KindOf(v).Drive.Need("max_slope_deg");
+        var start = new Pose(_vLx[v], _vLy[v], _vLh[v]);
+        double rev = _vLRev[v];
+        return () => RoutePlanner.Plan(m.Drive(slope), car, start, rev, pts, dock);
     }
 
     DrivePath PathOf(int v)
     {
         if (_vPath.Length != VehicleCount) Array.Resize(ref _vPath, VehicleCount);   // a loaded colony: legs are planned again from their saved starts
-        return _vPath[v] ??= PlanLeg(v);
+        if (_vPath[v] != null) return _vPath[v]!;
+        if (v < _vPlan.Length && _vPlan[v] is { } task) { _vPlan[v] = null; return _vPath[v] = task.Result; }
+        return _vPath[v] = PlanLeg(v);
+    }
+
+    /// <summary>The leg if it is planned already (the picture never waits for a plan), else null.</summary>
+    DrivePath? PathIfReady(int v)
+    {
+        if (v < _vPath.Length && _vPath[v] != null) return _vPath[v];
+        if (v < _vPlan.Length && _vPlan[v] is { IsCompletedSuccessfully: true } task) return task.Result;
+        return null;
+    }
+
+    /// <summary>The driving map and the coarse cell of vehicle v's home pad's mouth (the reserve check's field), -1 if no home pad.</summary>
+    /// (A function of values read now: it runs on the worker thread with the plan.)
+    Func<(DriveMap Map, int Goal)> HomeGoalOf(int v)
+    {
+        var m = M;
+        double slope = KindOf(v).Drive.Need("max_slope_deg");
+        string home = _vHome[v];
+        return () =>
+        {
+            var map = m.Drive(slope);
+            int b = Array.IndexOf(m.BId, home);
+            if (b < 0) return (map, -1);
+            var dk = RoutePlanner.DockOf(m.Data.Buildings[m.BKind[b]], m.BX[b], m.BY[b], m.BRot[b]);
+            int goal = map.CoarseCell(dk.MouthX, dk.MouthY);
+            if (!map.CoarseOpen(goal)) goal = map.NearestOpen(dk.MouthX, dk.MouthY);
+            return (map, goal);
+        };
     }
 
     /// <summary>One tick of a moving vehicle: along its leg to tEnd, its battery, radar, explored fog and tracks; the leg's end.</summary>
     void DriveOn(int v, double tEnd)
     {
+        if (tEnd <= _vLt[v]) return;   // the leg starts next tick (being planned)
         var def = KindOf(v);
         var path = PathOf(v);
         double from = _vLDone[v], to = Math.Min(path.Duration, tEnd - _vLt[v]);
@@ -413,7 +478,7 @@ public sealed partial class Colony
         {
             _vWhy[v] = 2;
             // could not get through: home if it was not already trying; else it stops here and its driver walks home
-            if (!_vLHome[v] || _vLPoints[v]) { _vTrip[v] = TripHome; StartLeg(v, tEnd); if (_vPath[v] is { Count: > 1 }) return; }
+            if (!_vLHome[v] || _vLPoints[v]) { _vTrip[v] = TripHome; StartLeg(v, tEnd); return; }
             _vTrip[v] = TripNone; _vMode[v] = VParked; _vAt[v] = "";
             GetOff(v, tEnd);
             return;
@@ -566,14 +631,15 @@ public sealed partial class Colony
     /// driver on their way keeps its building by id (Relayout maps it).</summary>
     void VehiclesRelayout()
     {
+        WarmDriveMaps();
         for (int v = 0; v < VehicleCount; v++)
         {
-            if (_vMode[v] != VDriving) { _vPath[v] = null; continue; }
+            if (_vMode[v] != VDriving) { _vPath[v] = null; if (v < _vPlan.Length) _vPlan[v] = null; continue; }
             bool home = _vLHome[v];
             bool points = _vLPoints[v];
-            _vLx[v] = _vX[v]; _vLy[v] = _vY[v]; _vLh[v] = _vH[v]; _vLt[v] += _vLDone[v]; _vLDone[v] = 0; _vLRev[v] = 0;
+            _vLx[v] = _vX[v]; _vLy[v] = _vY[v]; _vLh[v] = _vH[v]; _vLt[v] = _time + PlanWaitS; _vLDone[v] = 0; _vLRev[v] = 0;
             _vLHome[v] = home; _vLPoints[v] = points;
-            _vPath[v] = PlanLeg(v);
+            PlanAsync(v);
         }
     }
 
@@ -598,7 +664,7 @@ public sealed partial class Colony
             var def = KindOf(v);
             var car = CarOf(v);
             double cap = BatteryJ(def);
-            DrivePath? path = _vMode[v] == VDriving ? PathOf(v) : null;
+            DrivePath? path = _vMode[v] == VDriving ? PathIfReady(v) : null;
             var route = new double[_vRouteN[v] * 2];
             Array.Copy(_vRoute, v * max * 2, route, 0, route.Length);
             // one-charge reach, out and back, keeping the reserve; and how far it gets out and back before dark from now
@@ -629,6 +695,7 @@ public sealed partial class Colony
         string who = dr >= 0 ? _name[dr] : "";
         return _vMode[v] switch
         {
+            VDriving when _time < _vLt[v] => "planning the route",
             VDriving when _vLHome[v] && !_vLPoints[v] => _vWhy[v] == 1 ? "heading home: battery low" : _vWhy[v] == 2 ? "heading home: could not get through" : "heading home",
             VDriving when _vLHome[v] => "on a survey route",
             VDriving => "driving to a spot",

@@ -35,10 +35,12 @@ no pivots. Nothing hard-coded; adding a vehicle is data only.
 
 ## Numbers
 - Real numbers give 22 km out and back on a charge (900 kg, Crr 0.15, 70%, 0.12 kW aux): daylight (1-4 km) is the real limit. Asked Ivo.
-- Planning a 2-3 km leg: 30-80 ms (one long one 180 ms) on the sim thread, once per leg.
+- Planning a 2-3 km leg: 30-80 ms (one long one 180 ms), once per leg, on a worker thread. The vehicle waits `plan_ticks` (3) ticks "planning the route",
+  then takes the answer; the sim thread only waits if it is still not in (fast-forward runs). Same numbers in, same leg out: still deterministic.
+  Driving maps are made on a worker at start and relayout; the distance-field cache lock no longer covers the Dijkstra.
+- Worst tick at 10x (runner `--pace-ms 100`), dev_24crew, 5 rovers sent at once: 1.6 ms (was 170-190 ms).
 - 1000 bench: 2.6 -> 2.8 ms/tick (250 more pads in the copies); 4crew and tight 100 sols with daily trips: 0 deaths.
 
 ## Not done / next
 - Rovers on more vehicles than pads: the extras park and charge only when a pad is free as they come home (no swap job yet).
-- Leg planning on the sim thread (a hitch at 10x is possible); move it off-thread if it shows.
 - Pads are placed by the scenario; the build menu can place them but pads off the flat zone wait for step 4.
