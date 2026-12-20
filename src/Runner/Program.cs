@@ -14,6 +14,8 @@ public static class Program
 
     /// <summary>--seed N or random: the map's seed (World layer). Unset: data/world.json's default_seed, so runs and benches repeat.</summary>
     internal static int Scouts;
+    internal static bool Drive;
+    internal static double DriveCheckSol = double.NaN;
     internal static string? SaveTo;
     internal static ulong? MapSeed;
 
@@ -55,6 +57,8 @@ public static class Program
                 case "--trace-sites": traceSites = true; break; // every sim hour while a site stands: kit, work, crew, the why
                 case "--needs-at": needsAt.AddRange(args[++i].Split(',').Select(x => double.Parse(x, Inv))); break; // sol[,sol...]: HALE-9's line and what needs you, on the game's 150-sol forecast
                 case "--save-to": SaveTo = args[++i]; break; // write the colony to this file at the run's end (the game loads it with --saves DIR --load NAME)
+                case "--drive": Drive = true; break; // vehicles get a survey route every morning (DriveBot.cs)
+                case "--drive-check": DriveCheckSol = double.Parse(args[++i], Inv); Drive = true; break; // at that sol: save, load, run both an hour, compare
                 case "--scout": Scouts = int.Parse(args[++i], Inv); break; // N colonists survey the orbital hints on foot by day (ScoutBot.cs)
                 case "--follow-hints": followHints = true; break; // a player who presses HALE-9's hint buttons: every 6 sim hours, the most pressing hint's button
                 case "--place-auto": // kind[,kind...]: sites placed at the start where Spots.Find puts them (a free dock, else rings round the base)
@@ -165,6 +169,8 @@ public static class Program
         int lastBotSlot = -1;
         var stormCheck = new StormCheck();   // HALE-9's storm check: the worst inside every storm (StormCheck.cs)
         var scoutBot = Scouts > 0 ? new ScoutBot(Scouts) : null;
+        var driveBot = Drive ? new DriveBot() : null;
+        bool driveOk = true;
         double scoutSol = 0;
         var host = ColonyHost.Load(dataDir, scenario, crew, MapSeed);
         PrintMap(host);
@@ -208,6 +214,8 @@ public static class Program
                 scoutBot.Hour(host, tickSnap);
                 if (Math.Floor(tickSnap.Sol) != scoutSol) { scoutSol = Math.Floor(tickSnap.Sol); scoutBot.Sol(host, tickSnap); }
             }
+            if (driveBot != null && Math.Floor(snapHour * 4) != Math.Floor(lastHour * 4)) driveBot.Hour(host, tickSnap);
+            if (!double.IsNaN(DriveCheckSol) && host.TimeS / host.SolS >= DriveCheckSol) { DriveCheckSol = double.NaN; driveOk = DriveBot.Check(host); }
             int botSlot = (int)Math.Floor(host.TimeS / host.SolS * 4);
             while (needsAt.Count > 0 && host.TimeS / host.SolS >= needsAt[0])
             {
@@ -269,7 +277,12 @@ public static class Program
         var end = host.Snapshot();
         if (SaveTo != null) { host.Save(SaveTo); Console.WriteLine($"saved to {SaveTo}"); }
         Console.WriteLine(end.Crew.Dead == 0 ? "DONE: 0 deaths, ledgers balanced every tick, no negative stock" : $"FAILED: {end.Crew.Dead} deaths");
-        return end.Crew.Dead == 0 ? 0 : 1;
+        if (driveBot != null)
+        {
+            Console.WriteLine($"drive bot: {driveBot.Trips} routes sent, {driveBot.Finds} radar finds, tracks {(end.Tracks?.Points.Length ?? 0) / 2} points");
+            foreach (var v in end.Vehicles) Console.WriteLine(string.Format(Inv, "  {0} ({1}): {2}, battery {3:0}%, odometer {4:0.0} km", v.Id, v.Kind, v.Status, v.ChargeFrac * 100, v.OdometerM / 1000));
+        }
+        return end.Crew.Dead == 0 && driveOk ? 0 : 1;
     }
 
     static void Report(ColonyHost host, double horizon, bool whyAll)

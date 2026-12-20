@@ -133,6 +133,27 @@ public static partial class Models
         p.LampBox(0.3f, 0.12f, 0.2f, -w / 2 + 0.4f, 3.25f, -d / 2 + 0.4f, ViewStyle.Command.Flood);
     }
 
+    /// <summary>A vehicle charging pad: its footprint is the bay and the straight lane in (nothing may be built on it). A rolled lane with
+    /// dashed edges, a sintered bay slab at the far end (sim +y, model -z) with a stop bar, and the charging post beside the bay.</summary>
+    private static void ChargingPad(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        float bay = Math.Min(8f, d * 0.3f), bayZ = -d / 2 + bay / 2;
+        p.Box(w * 0.92f, 0.03f, d - bay, 0, 0.015f, bay / 2, new Color(0.47f, 0.42f, 0.37f));
+        for (float z = -d / 2 + bay + 1f; z < d / 2 - 1f; z += 3f)
+            foreach (float s in new[] { -1f, 1f })
+                p.Box(0.12f, 0.02f, 1.5f, s * (w / 2 - 0.3f), 0.04f, z, PadPaint);
+        p.Box(w, 0.1f, bay, 0, 0.05f, bayZ, PadDeck);
+        p.Box(w - 0.6f, 0.02f, 0.25f, 0, 0.11f, -d / 2 + bay - 0.2f, PadPaint);
+        foreach (float s in new[] { -1f, 1f }) p.Box(0.12f, 0.14f, bay, s * (w / 2), 0.07f, bayZ, k.Steel);
+        // the post: a cabinet on the bay's left with its cable boom
+        p.Box(0.6f, 1.4f, 0.5f, -w / 2 - 0.5f, 0.7f, bayZ - bay * 0.2f, k.Steel);
+        p.Box(0.5f, 0.3f, 0.06f, -w / 2 - 0.5f, 1.1f, bayZ - bay * 0.2f + 0.27f, PadPaint);
+        p.Box(1.2f, 0.06f, 0.06f, -w / 2, 1.35f, bayZ - bay * 0.2f, k.Steel);
+        p.Cyl(0.05f, 3.0f, w / 2 + 0.3f, 1.5f, -d / 2 + 0.3f, k.Steel, seg: 6);
+        p.LampBox(0.3f, 0.12f, 0.2f, w / 2 + 0.3f, 3.05f, -d / 2 + 0.3f, ViewStyle.Command.Flood);
+    }
+
     private static ArrayMesh? _crate;
 
     /// <summary>One kit crate (old Models.Cargo.cs), 0.9 x 0.75 x 0.9 m: white with a ribbed face, a frame on its edges and the orange band.

@@ -116,7 +116,7 @@ public sealed record MaterialSnap(string Resource, string Name, bool IsKit, doub
 public sealed record FlowSnap(string Part, string Resource, double PerS, bool Vent);
 
 /// <summary>The job a colonist is on (what they do it for, whether at it yet or on the way): Go is a player's "go there" with nothing to do there.</summary>
-public enum CrewJob : byte { None, Haul, Build, Tend, Spares, Repair, Operate, Eat, Go, Rest }
+public enum CrewJob : byte { None, Haul, Build, Tend, Spares, Repair, Operate, Eat, Go, Rest, Drive = 10 }
 
 /// <summary>Why the player's last order to a colonist ended: done, stopped by the player, or why it could not go on.</summary>
 public enum OrderEndWhy : byte { None, Done, Stopped, NoKit, NothingToCarry, PlantIdle, Gone }
@@ -132,7 +132,7 @@ public enum DeathCause : byte { None, Hypoxia, Co2, Thirst, Hunger, Cold, Heat }
 /// (Pa for air, K for warmth; 0 for thirst and hunger).</summary>
 public sealed record DeathSnap(DeathCause Cause, double Sol, string Place, double Value, double Line);
 
-public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning, Operating, Eating, Resting }
+public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning, Operating, Eating, Resting, Driving }
 
 /// <summary>
 /// One colonist. Where they are: on a leg from (X0, Y0) at T0 to (X1, Y1) at T1 (sim seconds), a straight line,
@@ -383,11 +383,20 @@ public sealed class EarthSnap
 
 /// <summary>A water deposit the crew have found by surveying: its family ("icy regolith" or "buried glacier"), middle and bounding radius
 /// (world metres), the water share of the material, the cover over it, the water it holds and when it was found.</summary>
-public sealed record FoundDepositSnap(int Index, string Family, double X, double Y, double RadiusM, double WaterFraction, double DepthM, double WaterKg, double Sol);
+public sealed record FoundDepositSnap(int Index, string Family, double X, double Y, double RadiusM, double WaterFraction, double DepthM, double WaterKg, double Sol)
+{
+    /// <summary>Found by a vehicle's ground radar, not surveyed on foot: Confidence sure (rules.radar_confidence), WaterKg a guess.</summary>
+    public bool ByRadar { get; init; }
+    public double Confidence { get; init; } = 1;
+}
 
 /// <summary>The scouting fog (vehicles step 2): the explored and surveyed bit grids (the map's Scouting geometry says what a bit means)
 /// and the deposits found. Version grows on every change, so a reader redraws only then.</summary>
-public sealed record ScoutSnap(int Version, ulong[] Explored, ulong[] Surveyed, IReadOnlyList<FoundDepositSnap> Found);
+public sealed record ScoutSnap(int Version, ulong[] Explored, ulong[] Surveyed, IReadOnlyList<FoundDepositSnap> Found)
+{
+    /// <summary>Cells under a vehicle's ground radar strip (the surveyed grid's geometry).</summary>
+    public ulong[] Radar { get; init; } = Array.Empty<ulong>();
+}
 
 public sealed class ColonySnapshot
 {
@@ -401,6 +410,9 @@ public sealed class ColonySnapshot
     public IReadOnlyList<MarsColony.Data.GroundPatch> Ground { get; init; } = Array.Empty<MarsColony.Data.GroundPatch>();
     /// <summary>The scouting fog and the deposits found.</summary>
     public ScoutSnap? Scout { get; init; }
+    /// <summary>The vehicles, and the tracks they left.</summary>
+    public IReadOnlyList<VehicleSnap> Vehicles { get; init; } = Array.Empty<VehicleSnap>();
+    public TracksSnap? Tracks { get; init; }
     public required IReadOnlyList<CutSnap> Cuts { get; init; }
     public required IReadOnlyList<StoreSnap> Stores { get; init; }
     public required IReadOnlyList<AirSnap> Air { get; init; }

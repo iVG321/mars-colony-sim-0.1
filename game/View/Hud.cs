@@ -193,6 +193,16 @@ public sealed partial class Hud : CanvasLayer
             if (!tabOver) _deck.Body.ShowSelection(Deck.Group(s, g), null, levers, needs.Count);
             caption = $"{g.Count} COLONISTS SELECTED · RIGHT CLICK A BUILDING, SITE OR THE PAD: THEY ALL GO";
         }
+        else if (sel.Vehicle is { } veh)
+        {
+            levers.Add(new DeckKey("route", sel.Drawing ? (sel.RoutePoints > 0 ? "Send route" : "Drawing…") : "Draw route", sel.Drawing ? "Enter" : "T",
+                sel.Drawing ? "Send the route you drew: a crew member who does drive work takes the seat and drives it, then home to a pad" : "Draw a survey route out from the base: click or drag points; the card shows the cost as you go", !sel.Drawing || sel.RoutePoints > 0));
+            levers.Add(sel.Drawing ? new DeckKey("routecancel", "Cancel", "Esc", "Stop drawing; nothing is sent") : new DeckKey("home", "Come home", "H", "Drive home now (its own pad, else a free one)", !veh.Docked));
+            levers.Add(new DeckKey("follow", "Follow", "F", "The camera follows it until you pan"));
+            levers.Add(sel.Drawing ? new DeckKey("routeundo", "Undo point", "⌫", "Take the last point off", sel.RoutePoints > 0) : null);
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Vehicle(s, veh, sel.Route, sel.RoutePoints), null, levers, needs.Count);
+            caption = sel.Drawing ? "DRAWING A SURVEY ROUTE · CLICK OR DRAG POINTS · ENTER SENDS · ESC CANCELS" : "VEHICLE SELECTED · T DRAW A ROUTE · RIGHT CLICK: DRIVE THERE";
+        }
         else if (sel.Ship is { } ship)
         {
             levers.Add(null); levers.Add(null); levers.Add(null);
@@ -204,6 +214,7 @@ public sealed partial class Hud : CanvasLayer
             : sel.Building is { } ob ? $"{ob.Name} still selected · click it or this line for its card · Esc clears"
             : sel.Colonist is { } oc ? $"{oc.Name} still selected · right click gives them orders · click them or this line for their card · Esc clears"
             : sel.Group is { Count: > 0 } og ? $"{og.Count} colonists still selected · right click gives them orders · click this line for their card · Esc clears"
+            : sel.Vehicle is { } ov ? $"{ov.Name} still selected · right click drives it there · click this line for its card · Esc clears"
             : "The lander still selected · click this line for its card · Esc clears";
         if (sel.None || tabOver) _deck.Body.ShowNothing(needs, Tab == "power" ? Deck.Power(s, f, _data) : Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), Tab == "build" ? BuildChips(s, placing) : Array.Empty<BuildChip>(),
             Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
@@ -380,5 +391,10 @@ public sealed partial class Hud : CanvasLayer
 public readonly record struct Selection(BuildingSnap? Building, CrewMemberSnap? Colonist, bool CanUp, bool CanDown, bool? SwitchedOn, bool MoreOpen, ShipSnap? Ship = null,
     IReadOnlyList<CrewMemberSnap>? Group = null)
 {
-    public bool None => Building == null && Colonist == null && Ship == null && Group == null;
+    /// <summary>A vehicle, and the survey route being drawn for it (its card's numbers, how many points, whether the tool is on).</summary>
+    public VehicleSnap? Vehicle { get; init; }
+    public RouteCostSnap? Route { get; init; }
+    public int RoutePoints { get; init; }
+    public bool Drawing { get; init; }
+    public bool None => Building == null && Colonist == null && Ship == null && Group == null && Vehicle == null;
 }

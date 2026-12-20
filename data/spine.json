@@ -25,6 +25,8 @@
     "research": "research",
     "water": "food",
     "air": "life_support",
+    "vehicles": "industry",
+    "vehicles_note": "The charging pad (buildings/vehicles.json): building it is construction; its charging asks in band_of.rover_charging",
     "air_note": "The air chain (buildings/air.json): scrubbers and the feeds and valves into the cabin are breathing; the O2 makers fill tanks and name the homes band, the buffer gas makers the research band (spare power, as the old processor)",
     "water_note": "The water chain (buildings/water.json): the ice drill and the melter make water for the crew to drink but are not breathing or warmth, so they sit with food, over industry; the recycler and the frost heaters name life_support in their parts"
   },

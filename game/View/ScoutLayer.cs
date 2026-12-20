@@ -90,6 +90,13 @@ public sealed partial class ScoutLayer : Node3D
     /// <summary>Every frame: a new fog version starts the cells it cleared fading; the fading cells step on.</summary>
     public void Apply(ScoutSnap fog, double deltaS)
     {
+        if (fog.Version != _version && fog.Radar.Length == fog.Surveyed.Length)
+        {
+            // a vehicle's radar strip counts as mapped for the ice view and the hints (its finds say how sure they are)
+            var merged = (ulong[])fog.Surveyed.Clone();
+            for (int w = 0; w < merged.Length; w++) merged[w] |= fog.Radar[w];
+            fog = fog with { Surveyed = merged };
+        }
         if (fog.Version != _version)
         {
             _version = fog.Version;
@@ -229,10 +236,13 @@ public sealed partial class ScoutLayer : Node3D
         }
         foreach (var f in fog.Found)
         {
-            if (_finds.ContainsKey(f.Index)) continue;
+            string text = f.ByRadar
+                ? $"{Capital(f.Family)}?\nradar: {f.Confidence * 100:0}% sure\n~{f.WaterKg / 1000:#,0} t water (a guess)\nsurvey on foot to be sure"
+                : $"{Capital(f.Family)}\n{f.WaterFraction * 100:0}% ice, {f.DepthM:0.#} m down\n~{f.WaterKg / 1000:#,0} t water";
+            if (_finds.TryGetValue(f.Index, out var had)) { had.Text = text; continue; }   // a radar find surveyed on foot: the sure words
             var label = new Label3D
             {
-                Text = $"{Capital(f.Family)}\n{f.WaterFraction * 100:0}% ice, {f.DepthM:0.#} m down\n~{f.WaterKg / 1000:#,0} t water",
+                Text = text,
                 FontSize = 28, PixelSize = 0.001f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = true, FixedSize = true,
                 Modulate = FoundColour, OutlineSize = 8, OutlineModulate = new Color(0, 0, 0, 0.8f), Position = Local(f.X, f.Y, 10f),
             };

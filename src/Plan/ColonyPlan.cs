@@ -41,6 +41,28 @@ public sealed record StopOrder(int Colonist, double AtS = double.NaN) : Order;
 /// <summary>The player gives a colonist a plant's seat to keep (they work it every day, breaking for meals and bed); "" takes it away.
 /// It stands in the plan until changed; a Stop order ends it too.</summary>
 public sealed record SeatOrder(int Colonist, string BuildingId) : Order;
+/// <summary>A drawn survey route for a vehicle: it drives the points in order (a colonist who does "drive" work takes its seat first), its
+/// radar mapping a strip either side, then comes home to a pad. Route = the points as "x,y;x,y;..." metres (orders hold plain values only).</summary>
+public sealed record VehicleRouteOrder(string VehicleId, string Route) : Order
+{
+    public static string Encode(IEnumerable<(double X, double Y)> points)
+        => string.Join(";", points.Select(p => p.X.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "," + p.Y.ToString("R", System.Globalization.CultureInfo.InvariantCulture)));
+    public static List<(double X, double Y)> Points(string route)
+    {
+        var list = new List<(double, double)>();
+        foreach (var part in route.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var xy = part.Split(',');
+            if (xy.Length == 2 && double.TryParse(xy[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double x)
+                && double.TryParse(xy[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double y)) list.Add((x, y));
+        }
+        return list;
+    }
+}
+/// <summary>Right click with a vehicle selected: it drives to the spot (X, Y) metres and waits there with its driver; home at their bedtime.</summary>
+public sealed record VehicleGoOrder(string VehicleId, double X, double Y) : Order;
+/// <summary>The vehicle comes home now (its own pad, else a free one, else it parks beside them).</summary>
+public sealed record VehicleHomeOrder(string VehicleId) : Order;
 /// <summary>Earth's word on booking Seats crew seats: a forecast on a copy of the colony with them here (the host runs it), and its why line.</summary>
 public sealed record SeatVerdictOrder(int Seats, bool Ok, string Why) : Order;
 /// <summary>Earth's word on landing a crew ship now: a forecast on a copy with its crew landed (Host gives it; the ship lands or parks on it).</summary>

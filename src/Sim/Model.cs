@@ -152,9 +152,14 @@ internal sealed class Model
     public readonly double[] AOutX, AOutY;      // the way out of each lock: the unit step from the room it docks on to the lock (axis-snapped)
     public readonly int[] SiteLockStart, SiteLockList; // per site: its airlocks
 
+    // vehicle docks (special vehicle_dock, the charging pad): where a vehicle stands and charges; its draw is a demand in band_of.rover_charging
+    public readonly int[] DkBuilding, DkSite, DkDemand;
+    public readonly double[] DkChargeW, DkBayM;
+    public readonly int[] BDock;                       // per building: its dock index, -1 if none
+
     // demand template: converter inputs first (contiguous per converter), then places, crew, airlocks
     public readonly int DemandCount;
-    public readonly int[] DNet, DConv, DOwner, DBandBase, DKind, DIndex; // kind: 0 conv, 1 place, 2 crew, 3 airlock, 4 work tools, 5 kit pickup, 6 heater (life support), 7 heater (comfort), 8 radiator pump, 9 spares pickup
+    public readonly int[] DNet, DConv, DOwner, DBandBase, DKind, DIndex; // kind: 0 conv, 1 place, 2 crew, 3 airlock, 4 work tools, 5 kit pickup, 6 heater (life support), 7 heater (comfort), 8 radiator pump, 9 spares pickup, 10 vehicle charging
     public readonly int[] DHeatVol;     // power that ends as heat in this volume, -1 if none (heaters included)
     public readonly double[] DHeatShare;
     public readonly string[] DPart;
@@ -250,6 +255,8 @@ internal sealed class Model
         var gA = new List<double>(); var gE = new List<double>(); var gD = new List<double>(); var gW = new List<double>(); var gF = new List<double>(); var gRa = new List<double>(); var gLi = new List<double>();
         var pB = new List<int>(); var pN = new List<int>(); var pS = new List<int>(); var pSeats = new List<double>(); var pW = new List<double>(); var pBand = new List<int>();
         var aB = new List<int>(); var aN = new List<int>(); var aS = new List<int>(); var aW = new List<double>(); var aC = new List<double>(); var aV = new List<double>(); var aP = new List<double>(); var aPorts = new List<int>();
+        var dkB = new List<int>(); var dkS = new List<int>(); var dkW = new List<double>(); var dkBay = new List<double>();
+        var bDock = new List<int>();
         var startLevels = new List<(int store, double kg)>();
         StartStore = new List<(int, double)>();
 
@@ -273,7 +280,7 @@ internal sealed class Model
                 bIndoor.Add(standing && def.Pressurised);
                 bSwitch.Add(standing && (def.Special != null || def.Parts.Any(p => p.Type is PartType.Converter or PartType.Generator or PartType.Place)));
                 bAirlock.Add(standing && def.Special?.Kind == "airlock" ? aB.Count : -1);
-                bTend.Add(-1); bOp.Add(-1);
+                bTend.Add(-1); bOp.Add(-1); bDock.Add(-1);
                 string? opOf = null;
                 if (!standing)
                 {
@@ -512,7 +519,12 @@ internal sealed class Model
                         for (int g = g0; g < gB.Count; g++) { gWear[g] = k; any = true; }
                     if (!any) throw new DataException($"{def.Id}: wear part of '{wp.Of ?? "its machines"}' wears nothing (no such converter, or no machines)");
                 }
-                if (def.Special is { } sp)
+                if (def.Special is { Kind: "vehicle_dock" } dk)
+                {
+                    bDock[b] = dkB.Count;
+                    dkB.Add(b); dkS.Add(s); dkW.Add(dk.Need("charge_kw") * 1000); dkBay.Add(dk.Need("bay_m"));
+                }
+                else if (def.Special is { } sp)
                 {
                     if (sp.Kind != "airlock") throw new DataException($"{def.Id}: unknown special '{sp.Kind}'");
                     aB.Add(b); aN.Add(SiteNet[s, ResPower]); aS.Add(s);
@@ -551,6 +563,7 @@ internal sealed class Model
         GRatedW = gW.ToArray(); GFadePerYear = gF.ToArray(); GRampS = gRa.ToArray(); GLifeYears = gLi.ToArray();
         PBuilding = pB.ToArray(); PNet = pN.ToArray(); PSite = pS.ToArray(); PSeats = pSeats.ToArray(); PPowerW = pW.ToArray(); PBand = pBand.ToArray();
         ABuilding = aB.ToArray(); APowerNet = aN.ToArray(); ASite = aS.ToArray(); APumpW = aW.ToArray(); ACycleS = aC.ToArray(); AVestibuleM3 = aV.ToArray(); APumpDownPa = aP.ToArray();
+        DkBuilding = dkB.ToArray(); DkSite = dkS.ToArray(); DkChargeW = dkW.ToArray(); DkBayM = dkBay.ToArray(); BDock = bDock.ToArray();
         APorts = aPorts.ToArray(); APortStart = new int[APorts.Length + 1];
         for (int a = 0; a < APorts.Length; a++) APortStart[a + 1] = APortStart[a] + APorts[a];
         StartStore.AddRange(startLevels);
@@ -667,6 +680,14 @@ internal sealed class Model
         {
             if (pad0[s] < 0) continue;
             SiteSparesDemand[s] = dNet.Count; dNet.Add(SiteNet[s, ResSpares]); dConv.Add(-1); dOwner.Add(pad0[s]); dBand.Add(bSpares); dKind.Add(9); dIdx.Add(s); dPart.Add("Spares");
+        }
+        // each dock's charging: the vehicle on its bay asks the site's power net for its charge, in band_of.rover_charging (spine: life support)
+        int bCharge = Spine.BandIndex(Spine.BandOf.TryGetValue("rover_charging", out var brc) ? brc : "life_support");
+        DkDemand = new int[DkBuilding.Length];
+        for (int k = 0; k < DkBuilding.Length; k++)
+        {
+            DkDemand[k] = dNet.Count;
+            dNet.Add(SiteNet[DkSite[k], ResPower]); dConv.Add(-1); dOwner.Add(DkBuilding[k]); dBand.Add(bCharge); dKind.Add(10); dIdx.Add(k); dPart.Add("Charging");
         }
         WToolDemand = new int[WBuilding.Length];
         for (int w = 0; w < WBuilding.Length; w++)
@@ -804,7 +825,28 @@ internal sealed class Model
     /// <summary>Walking routes on this layout (made on first use, shared by every copy that shares the model).</summary>
     public NavMap Nav => LazyInitializer.EnsureInitialized(ref _nav, () => { var n = new NavMap(this, _navBefore); _navBefore = null; return n; });
     /// <summary>A relayout: the sites whose footprints did not change keep their walking grids and fields from the model before.</summary>
-    public void NavFrom(Model before) => _navBefore = before._nav;
+    public void NavFrom(Model before) { _navBefore = before._nav; _driveBefore = before._drive ?? before._driveBefore; }
+
+    Dictionary<double, DriveMap>? _drive, _driveBefore;
+    /// <summary>The driving map for vehicles that climb at most maxSlopeDeg on this layout (made on first use, one per slope limit, shared by
+    /// every copy that shares the model; a relayout keeps each one's terrain grid).</summary>
+    public DriveMap Drive(double maxSlopeDeg)
+    {
+        lock (_driveGate)
+        {
+            _drive ??= new Dictionary<double, DriveMap>();
+            if (_drive.TryGetValue(maxSlopeDeg, out var d)) return d;
+            DriveMap? before = null;
+            _driveBefore?.TryGetValue(maxSlopeDeg, out before);
+            var boxes = new List<(double, double, double, double)>();
+            for (int b = 0; b < BuildingCount; b++)
+                if (BDock[b] < 0) boxes.Add((BX[b] - BHalfX[b], BY[b] - BHalfY[b], BX[b] + BHalfX[b], BY[b] + BHalfY[b]));
+            return _drive[maxSlopeDeg] = new DriveMap(World, Data.VehicleRules!, maxSlopeDeg, boxes, DriveGrow(Data), before);
+        }
+    }
+    readonly object _driveGate = new();
+    /// <summary>How far a vehicle keeps off a building's footprint (rules.building_clear_m).</summary>
+    public static double DriveGrow(GameData data) => data.VehicleRules?.Need("building_clear_m") ?? 0;
 
     public readonly int[] SiteAirlock;               // per site: its first airlock, -1 if none
     public readonly int[] SitePad;                   // per site: the building that holds its kits (a cargo pad), -1 if none

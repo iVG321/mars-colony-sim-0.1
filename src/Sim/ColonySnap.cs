@@ -246,7 +246,7 @@ public sealed partial class Colony
         {
             Tick = _tick, TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour,
             Bands = m.Spine.Bands,
-            Buildings = buildings, Ground = _sites.Ground, Scout = ScoutPicture(), Cuts = cuts, Stores = stores, Air = air,
+            Buildings = buildings, Ground = _sites.Ground, Scout = ScoutPicture(), Vehicles = VehicleSnaps(), Tracks = TracksPicture(), Cuts = cuts, Stores = stores, Air = air,
             Crew = new CrewSnap(alive, _dead, minO2, minW, minF, minS, alive > 0 ? sumS / alive : 0) { MinWarm = minWarm },
             Ledger = ledger,
             BatteryFrac = BatteryFrac(),

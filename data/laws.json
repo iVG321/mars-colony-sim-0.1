@@ -2,6 +2,7 @@
   "_about": "Constants the laws read. Each is { value, unit, status, source, note }. status: sourced, derived, placeholder, lever or assumption. Numbers lifted from reference/old-data/constants.json with their sources.",
 
   "tick":            { "value": 60, "unit": "s", "status": "lever", "note": "Sim tick length. Rates are per second inside the sim, so this changes cost, not the physics" },
+  "mars_gravity":    { "value": 3.721, "unit": "m/s2", "status": "sourced", "source": "NASA NSSDC Mars fact sheet: surface gravity 3.71 m/s2 (equatorial 3.721)", "note": "Vehicles: rolling and climbing energy (m g)" },
   "sol_length":      { "value": 88775.244, "unit": "s", "status": "sourced", "source": "NASA NSSDC Mars fact sheet: 24.6597 h" },
   "earth_day":       { "value": 86400, "unit": "s", "status": "sourced", "note": "Per-day rates in data mean per Earth day" },
   "earth_year":      { "value": 31557600, "unit": "s", "status": "sourced", "note": "Julian year" },
