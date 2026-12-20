@@ -114,6 +114,12 @@ public sealed partial class Colony
             var d = sc.Deposits[k];
             found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, d.WaterKg, _depFoundSol[k]));
         }
-        return _scoutSnap = new ScoutSnap(_fogVersion, (ulong[])_fogSeen.Clone(), (ulong[])_fogMapped.Clone(), found);
+        for (int k = 0; k < _depRadar.Length; k++)
+        {
+            if (!_depRadar[k] || _depFound[k]) continue;
+            var d = sc.Deposits[k];
+            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, RadarGuessKg(k), _depRadarSol[k]) { ByRadar = true, Confidence = VR.Need("radar_confidence") });
+        }
+        return _scoutSnap = new ScoutSnap(_fogVersion, (ulong[])_fogSeen.Clone(), (ulong[])_fogMapped.Clone(), found) { Radar = (ulong[])_fogRadar.Clone() };
     }
 }

@@ -79,6 +79,7 @@ public sealed partial class Colony
         _cEndFor = Grow(_cEndFor, k, -1); _cEndName = Grow(_cEndName, k, ""); _cEndT = Grow(_cEndT, k, 0.0);
         _cDiedOf = Grow(_cDiedOf, k, (byte)0); _cDiedT = Grow(_cDiedT, k, 0.0); _cDiedVal = Grow(_cDiedVal, k, 0.0); _cDiedLine = Grow(_cDiedLine, k, 0.0); _cDiedAt = Grow(_cDiedAt, k, "");
         _cMeal = Grow(_cMeal, k, 0);
+        _cRide = Grow(_cRide, k, -1);
         for (int i = _cMeal.Length - k; i < _cMeal.Length; i++) _cMeal[i] = LastMealBefore(i, t); // a landing crew eats from their next meal on
         _prioVersion = -1;
     }
@@ -200,7 +201,7 @@ public sealed partial class Colony
     /// <summary>The colony's work for colonist i: their first level, then normal, then last; within a level, as before (band, then age).</summary>
     (byte Job, int For) PickJobByPriority(int i, int ownO)
     {
-        const int all = (1 << 5) - 1;
+        int all = (1 << WorkKind.Names.Length) - 1;
         if (_cPrioPlain.Length == 0 || _cPrioPlain[i]) return PickJob(i, ownO, all);
         for (int level = WorkKind.First; level <= WorkKind.Last; level++)
         {

@@ -106,6 +106,8 @@ public sealed partial class Colony
         var problem = Placement.CheckLayout(data, entries.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)).ToList(), sites.Ground);
         if (problem != null) throw new DataException($"{scenario.Name}: the starting layout breaks the clearance rule: {problem}");
         var c = new Colony(new Model(data, sites, entries), sites, entries) { _worldSeed = worldSeed };
+        c.InitVehicles(scenario);
+        c.WarmDriveMaps();
         foreach (var line in scenario.Script) c.Plan.Schedule(line);
         c.Preview();
         return c;
@@ -253,6 +255,7 @@ public sealed partial class Colony
         CopyHeatWear(o);
         CopyEarth(o);
         CopyStorm(o);
+        CopyVehicles(o);
         Scratch(M);
         int S = M.SiteId.Length;
         _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S]; _siteDSleep = new double[S]; _siteDWarm = new double[S];
@@ -352,6 +355,7 @@ public sealed partial class Colony
             if (o is SeatVerdictOrder sv) TakeSeatVerdict(sv);
             if (o is LandVerdictOrder lv) TakeLandVerdict(lv);
             if (o is CrewOrder or RestOrder or GoOrder or StopOrder) CrewOrderTaken(o);
+            if (o is VehicleRouteOrder or VehicleGoOrder or VehicleHomeOrder) VehicleOrderTaken(o);
         }
         PrioritiesFromPlan();
         if (layout != null) Relayout(layout);
@@ -594,6 +598,10 @@ public sealed partial class Colony
                     _p.DFull[d] = _siteSparesAsk[idx];
                     _p.DMin[d] = 0;
                     break;
+                case 10: // a pad's charging post: the vehicle on its bay, as fast as post and vehicle allow, up to the room in its battery (Vehicles.cs)
+                    _p.DFull[d] = DockAskJ(idx, dt);
+                    _p.DMin[d] = 0;
+                    break;
             }
         }
     }
@@ -760,6 +768,9 @@ public sealed partial class Colony
         // Earth: launches, landings (new crew step down here and walk this tick), goals paid (Earth.cs)
         EarthStep(_time + dt);
 
+        // vehicles: charge on their pads, drive their legs, map their strips; drivers get off at the end (Vehicles.cs)
+        Vehicles(_time + dt);
+
         // colonists: walk their legs, take the airlock, go to bed (Walk.cs)
         Walk(_time + dt);
         Survey(_time + dt);
@@ -802,6 +813,9 @@ public sealed partial class Colony
         double energyErr = EnergyError();
         if (Math.Abs(energyErr) > 1e-9 * Math.Max(1, Math.Max(_eGen, _stored0)))
             throw new LedgerException($"energy ledger off by {energyErr} J at tick {_tick}");
+        double vErr = VehicleEnergyError();
+        if (Math.Abs(vErr) > 1e-9 * Math.Max(1, Math.Max(_vEIn, _vE0)))
+            throw new LedgerException($"vehicle energy ledger off by {vErr} J at tick {_tick}");
         double heatErr = HeatError();
         if (Math.Abs(heatErr) > 1e-9 * Math.Max(1, Math.Max(Math.Max(_heatIn, _heatOut), Math.Abs(_heat0))))
             throw new LedgerException($"heat ledger off by {heatErr} J at tick {_tick}");

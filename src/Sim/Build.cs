@@ -430,6 +430,7 @@ public sealed partial class Colony
         SetLayout(layout);
         _ventLabels = m.VentLabels;
         _layoutVersion++;
+        VehiclesRelayout();
     }
 
     static Dictionary<string, int> Index(string[] keys)

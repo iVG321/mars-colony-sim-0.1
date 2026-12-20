@@ -44,6 +44,7 @@ public static partial class Models
                 "grow_module" => GrowModule,       // Models.Build.cs
                 "wind_turbine" => WindTurbine,
                 "cargo_pad" => CargoPad,
+                "charging_pad" => ChargingPad,   // Models.Build.cs
                 "digger" => Digger,                // the industry chain (Models.Industry.cs)
                 "smelter" => Smelter,
                 "workshop" => WorkshopRoom,

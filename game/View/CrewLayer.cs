@@ -127,7 +127,7 @@ public sealed partial class CrewLayer : Node3D
         {
             var c = crew[i];
             var xf = Place(c, t, indoorY);
-            bool inCycle = LockLayer.Current?.Hidden(c) == true;   // in a running suitport cycle: in the suit or the vestibule, not drawn
+            bool inCycle = LockLayer.Current?.Hidden(c) == true || c.Doing == CrewDoing.Driving;   // in a running suitport cycle (in the suit or the vestibule) or aboard a vehicle: not drawn
             Drawn[i] = xf.Origin; DrawnAlive[i] = c.Alive; DrawnOutside[i] = c.Outside;
             for (int p = 0; p < _parts.Count; p++)
             {

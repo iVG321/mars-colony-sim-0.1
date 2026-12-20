@@ -108,3 +108,28 @@ gas left at that pressure). A colonist going in or out takes the lock of their s
 whole cycles queued ahead of them over its ports, the walk on); one already standing at a lock uses it. A pressurised kind docks on a
 free hatch (`docks`), so a new lock goes on the end or side hatch of a room.
 
+
+## Vehicles: `data/vehicles.json` (vehicles design step 3)
+
+A vehicle is a building on wheels. Two blocks:
+- `rules`: numbers every vehicle shares (value objects like crew.json): `min_turn_radius_m` (16, Ivo: no kind may turn tighter),
+  `gameplay_slowdown` (vehicles move this many times slower than their real speed, as in the old game), the driving grid
+  (`coarse_cell_m`, `coarse_block_share`, `field_cache`, `plan_ticks`: the ticks a vehicle waits while its leg is planned off the sim thread), the look-ahead weave (`step_m`, `arc_count`, `pursuit_m`, `arrive_m`, `reverse_m`,
+  `max_reverses`, `stuck_m`, `stuck_replans`, `max_leg_m`, `building_clear_m`), trips (`reserve_frac`, `home_detour`, `dark_margin_h`,
+  `dark_sun_deg`), what a moving vehicle maps (`explore_m`, `radar_confidence`, `radar_tonnage_error`), tracks (`track_spacing_m`,
+  `track_max_points`), the route tool (`route_point_spacing_m`, `route_max_points`) and `park_spacing_m`.
+- `kinds`: one entry per vehicle kind, a header (`name`, `model`, `footprint`, `blurb`) and `parts` exactly like a building's. What it can
+  do is the parts it carries, never its name:
+  - `{ "kind": "drive", "speed_m_s", "reverse_speed_m_s", "turn_radius_m", "max_slope_deg", "mass_kg", "rolling_resistance",
+    "drive_efficiency", "aux_kw", "look_ahead_m", "half_width_m" }` (required): how it moves and what a metre costs
+    (m g (Crr ds + climb) / efficiency + aux for the time).
+  - `{ "kind": "store", "resource": "power", "capacity_kwh", "charge_kw", "discharge_kw", "round_trip" }`: its battery. None: it never
+    runs flat.
+  - `{ "kind": "work_seat", "serves": "drive", "seats": 1, "work": "drive" }`: the driver's seat, filled like a plant seat by a colonist
+    who does drive work. None: it drives itself.
+  - `{ "kind": "sensor", "law": "ground_radar", "strip_m" }`: maps a strip either side of its tracks for ice.
+
+A pad is any building whose `special` is `{ "kind": "vehicle_dock", "charge_kw", "bay_m" }`: its footprint is the bay (the far `bay_m`)
+and the straight lane in (nothing may be built on it). It charges the vehicle on its bay through an ordinary demand in
+`spine.band_of.rover_charging`. A scenario's `"vehicles": [{ "kind", "id", "pad", "site"? }]` puts vehicles on pads at the start (more
+vehicles than pads park in a row beside the first pad). A new vehicle kind is a new entry in `kinds` and nothing else.

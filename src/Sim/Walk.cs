@@ -99,6 +99,9 @@ public sealed partial class Colony
         bool cut = false; // an order stopped them mid-leg: they stand short of _cAt
         switch (_cPhase[i])
         {
+            case Riding: // aboard a vehicle: it carries them, and lets them off at the end (Vehicles.cs GetOff)
+                _cNext[i] = double.PositiveInfinity;
+                return;
             case OnLeg:
                 if (t < _cT1[i])
                 {
@@ -206,7 +209,8 @@ public sealed partial class Colony
                 }
                 else if (ownO >= 0) { _oCrew[ownO]--; _cJob[i] = JobNone; _cFor[i] = -1; _cGoal[i] = home; _cStay[i] = t; }
             }
-            if (_cJob[i] == JobOperate || _cJob[i] == JobGo && !(_cSpot[i] && t >= _cStay[i] && _cAt[i] == _cFor[i])) _cGoal[i] = _cFor[i]; // a "go here" ends once its stay at the spot is up
+            if (_cJob[i] == JobDrive) _cGoal[i] = _cFor[i];
+            else if (_cJob[i] == JobOperate || _cJob[i] == JobGo && !(_cSpot[i] && t >= _cStay[i] && _cAt[i] == _cFor[i])) _cGoal[i] = _cFor[i]; // a "go here" ends once its stay at the spot is up
             else if (_cJob[i] is JobEat or JobRest && t < _cStay[i]) _cGoal[i] = home;
             else if (_cJob[i] is JobHaul or JobBuild)
             {
@@ -252,6 +256,14 @@ public sealed partial class Colony
         // how to get there: a leg, or the airlock first
         int goal = _cGoal[i];
         bool goalOut = !m.BIndoor[goal];
+        if (_cJob[i] == JobDrive && _cAt[i] == goal && _cOut[i] && !cut && _cPhase[i] == AtPlace)
+        {
+            int v = _cRide[i];
+            var (dx, dy) = Door(v);
+            if (Math.Abs(_cX1[i] - dx) + Math.Abs(_cY1[i] - dy) < 0.5) { Board(i, v, t); return; }
+            Leg(i, goal, t); // the vehicle stands somewhere else than when they set off: on to its door
+            return;
+        }
         if (_cAt[i] == goal && _cOut[i] == goalOut && !cut)
         {
             if (_cJob[i] is JobHaul or JobSpares) { _cNext[i] = tEnd + m.Dt; return; } // at the pad: the pickup is next tick's ask
@@ -325,6 +337,7 @@ public sealed partial class Colony
             case JobRepair: return _cTask[i] >= 0 && !night && JobOpen(_cTask[i]) && SparesIn(_cTask[i]);
             case JobEat: case JobRest: return !night;
             case JobGo: return true;
+            case JobDrive: return _cRide[i] >= 0 && _vDriver[_cRide[i]] == i && _vTrip[_cRide[i]] != TripNone && !night && !_outsideHold;
             default: return false;
         }
     }
@@ -363,6 +376,12 @@ public sealed partial class Colony
                 }
                 bestBand = int.MaxValue;
             }
+        }
+        // a vehicle with a trip the player gave it and nobody to drive it (Vehicles.cs): the driver's seat, like a plant's
+        if ((mask & 1 << WorkKind.Drive) != 0 && i < _cRide.Length && !IsNight(LocalHour) && VehicleWanting(i) is var veh and >= 0)
+        {
+            _vDriver[veh] = i; _cRide[i] = veh;
+            return (JobDrive, Anchor(veh));
         }
         if (s0 == s1) return PickOperate(i, site, ownO, int.MaxValue, mask);
         for (int k = s0; k < s1; k++)
@@ -430,7 +449,7 @@ public sealed partial class Colony
         int site = m.BSite[to], nv;
         if (_cOut[i])
         {
-            bool spot = _cSpot[i] && _cJob[i] == JobGo && to == _cFor[i];
+            bool spot = (_cSpot[i] && _cJob[i] == JobGo || _cJob[i] == JobDrive) && to == _cFor[i];
             var (sx, sy) = spot ? (x, y) : Spot(i, to, true, SeedSlot);
             nv = m.Nav.Outside(site, fx, fy, x, y, !spot, sx, sy, via);
         }
@@ -470,6 +489,7 @@ public sealed partial class Colony
     {
         var m = M;
         if (slotAs < 0 && outside && _cSpot[i] && _cJob[i] == JobGo && b == _cFor[i]) return (_cGoX[i], _cGoY[i]); // "go here": the spot itself
+        if (slotAs < 0 && outside && _cJob[i] == JobDrive && b == _cFor[i] && _cRide[i] >= 0) return Door(_cRide[i]); // to drive: the vehicle's door
         int slot = slotAs >= 0 ? slotAs : _slot[i];
         double bx = m.BX[b], by = m.BY[b], hx = m.BHalfX[b], hy = m.BHalfY[b];
         int site = m.BSite[b];
@@ -531,6 +551,7 @@ public sealed partial class Colony
     {
         if (!_alive[i]) return CrewDoing.Dead;
         if (_cPhase[i] == InLock) return CrewDoing.WaitingLock;
+        if (_cPhase[i] == Riding) return CrewDoing.Driving;
         if (_cJob[i] == JobHaul) return CrewDoing.Hauling;
         if (_cJob[i] == JobSpares) return CrewDoing.FetchingSpares;
         if (_cJob[i] == JobRepair && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i]) return M.JWear[_cTask[i]] >= 0 ? CrewDoing.Repairing : CrewDoing.Cleaning;

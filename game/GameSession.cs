@@ -50,6 +50,13 @@ public partial class GameSession : Node3D
     LockLayer _locks = null!;
     CrateLayer _crates = null!;
     ShipLayer _ships = null!;
+    VehicleLayer _vehicles = null!;
+    // a survey route being drawn for the picked vehicle: its points (a new list on every change), and the route card's answer for it
+    List<(double X, double Y)>? _route;
+    RouteCostSnap? _routeCost;
+    object? _routeCostFor;
+    bool _routeBusy;
+    bool _routeDrag;
     Ghost _ghost = null!;
     string? _placing;            // the kind being placed, or null
     double _placeRot;
@@ -155,6 +162,12 @@ public partial class GameSession : Node3D
                 _live.Order(new ManifestOrder(a[0], a.Length > 1 ? int.Parse(a[1], Inv) : 1));
             }
         _selected = args.TryGetValue("select", out var sel) ? sel : null;
+        // --route ID:x,y;x,y...: the route tool open on vehicle ID with those points drawn (for shots of the route card)
+        if (args.TryGetValue("route", out var rt) && rt.IndexOf(':') is var colon and > 0)
+        {
+            _selected = "veh:" + rt[..colon];
+            _route = VehicleRouteOrder.Points(rt[(colon + 1)..]);
+        }
         if (args.TryGetValue("overlay", out var ov) && ov is "power" or "air") _overlay = ov;
         _moreOpen = args.ContainsKey("more");
 
@@ -192,6 +205,8 @@ public partial class GameSession : Node3D
         AddChild(_crates);
         _ships = new ShipLayer();
         AddChild(_ships);
+        _vehicles = new VehicleLayer();
+        AddChild(_vehicles);
         _ghost = new Ghost();
         AddChild(_ghost);
         _rig = new CameraRig();
@@ -201,6 +216,17 @@ public partial class GameSession : Node3D
         // a normal start: the old game's isometric view on the base (its default since 2026-10-07); --preset top looks straight down
         if (args.TryGetValue("preset", out var pre)) _rig.UsePreset(pre == "top" ? 1 : 0);
         else if (!args.ContainsKey("cam")) _rig.UsePreset(0);
+        if (!args.ContainsKey("look") && PickedVehicle is { } lookAt && s.Vehicles.FirstOrDefault(v => v.Id == lookAt) is { } lv)
+        {
+            // a picked vehicle at the start (--select veh:ID, --route): the camera on it, or on its route's middle while one is drawn
+            double fx = lv.X, fy = lv.Y, size = 70;
+            if (_route is { Count: > 0 } dr)
+            {
+                double x0 = Math.Min(lv.X, dr.Min(p => p.X)), x1 = Math.Max(lv.X, dr.Max(p => p.X)), y0 = Math.Min(lv.Y, dr.Min(p => p.Y)), y1 = Math.Max(lv.Y, dr.Max(p => p.Y));
+                fx = (x0 + x1) / 2; fy = (y0 + y1) / 2; size = Math.Max(120, Math.Max(x1 - x0, y1 - y0) * 1.3);
+            }
+            _rig.Frame(new Vector3((float)fx, 0, (float)-fy), (float)size, 135, 42);
+        }
         if (args.TryGetValue("look", out var look))
         {
             var l = look.Split(',').Select(v => float.Parse(v, Inv)).ToArray();
@@ -350,9 +376,26 @@ public partial class GameSession : Node3D
                 break;
             case "more": if (!sel.None) _moreOpen = !_moreOpen; break;
             case "card": _tabOverOn = false; _hudDirty = true; break;   // the gold hint under a tab: back to the picked thing's card
-            case "home": if (sel.Colonist is { } c) Select(c.HomeId); break;
+            case "home":
+                if (sel.Colonist is { } c) Select(c.HomeId);
+                else if (sel.Vehicle is { } hv) { _live.Order(new VehicleHomeOrder(hv.Id)); _route = null; Said?.Invoke($"{hv.Name}: coming home"); }
+                break;
+            case "route":
+                if (sel.Vehicle is { } rv)
+                {
+                    if (_route == null) { _route = new(); Said?.Invoke($"{rv.Name}: click or drag out a survey route from the base · Enter sends it · Backspace takes the last point off · Esc cancels"); }
+                    else SendRoute(rv);
+                }
+                break;
+            case "routeundo": if (_route is { Count: > 0 }) _route = _route.Take(_route.Count - 1).ToList(); break;
+            case "routecancel": _route = null; break;
             case "follow":
-                if (sel.Colonist is { } fc)
+                if (sel.Vehicle is { } fv)
+                {
+                    string vid = fv.Id;
+                    _rig.Follow = _rig.Follow == null ? () => _live.Now is var (fs, ft) && fs.Vehicles.FirstOrDefault(x => x.Id == vid) is { } fx ? VehicleLayer.WorldOf(fx, ft).Origin : null : null;
+                }
+                else if (sel.Colonist is { } fc)
                 {
                     int fi = fc.Index;
                     _rig.Follow = _rig.Follow == null ? () => _live.Now is var (fs, ft) && fi < fs.Colonists.Count ? CrewLayer.Place(fs.Colonists[fi], ft, _buildings.IndoorFloorY).Origin : null : null;
@@ -547,6 +590,8 @@ public partial class GameSession : Node3D
         _crates.Draw(s, now, _buildings.IndoorFloorY);
         _ships.Draw(s);
         _ships.DrawDrops(s, now);
+        RouteCard(s);
+        _vehicles.Draw(s, now, PickedVehicle, _route, _routeCost);
         PlaceGhost(s);
         PlaceMarker(s, now);
         double wall = Time.GetTicksMsec() / 1000.0;
@@ -700,6 +745,11 @@ public partial class GameSession : Node3D
             var sh = s.Earth?.Ships.FirstOrDefault(x => x.Index == i);
             return sh != null ? new Selection(null, null, false, false, null, false, sh) : default;
         }
+        if (_selected.StartsWith("veh:", StringComparison.Ordinal))
+        {
+            var v = s.Vehicles.FirstOrDefault(x => x.Id == _selected[4..]);
+            return v != null ? new Selection(null, null, false, false, null, false) { Vehicle = v, Route = _route != null ? _routeCost ?? RouteCostSnap.None : null, RoutePoints = _route?.Count ?? 0, Drawing = _route != null } : default;
+        }
         var b = s.Buildings.FirstOrDefault(x => x.Id == _selected);
         if (b == null) return default;
         var bands = s.Bands;
@@ -759,6 +809,9 @@ public partial class GameSession : Node3D
                 case Key.X: Press(SelectedCrew(_live.Latest).Count > 0 ? "stop" : "switch"); break;
                 case Key.M: Press("more"); break;
                 case Key.H: Press("home"); break;
+                case Key.T: Press("route"); break;
+                case Key.Enter: case Key.KpEnter: if (_route != null) Press("route"); break;
+                case Key.Backspace: Press("routeundo"); break;
                 case Key.I: Press("rest"); break;
                 case Key.J: Press("tab:jobs"); break;
                 case Key.F: Press("follow"); break;
@@ -775,6 +828,7 @@ public partial class GameSession : Node3D
                 case Key.F3: _hud.PerfShown = !_hud.PerfShown; break;
                 case Key.Escape:
                     if (_hud.Confirm.Open) { _hud.Confirm.Close(); _askId = null; }
+                    else if (_route != null) { _route = null; _hudDirty = true; }
                     else if (_placing != null) StopPlacing();
                     else if (_selected != null || _group != null || _moreOpen) { _selected = null; _group = null; _moreOpen = false; _hudDirty = true; }
                     else MenuWanted?.Invoke();
@@ -788,6 +842,7 @@ public partial class GameSession : Node3D
             if (rc.Pressed) _rPressAt = rc.Position;
             else if (rc.Position.DistanceTo(_rPressAt) < 6 && _placing == null) OrderAt(rc.Position);
         }
+        if (_route != null && PickedVehicle != null && RouteMouse(e)) return;
         if (e is InputEventMouseMotion mm && (mm.ButtonMask & MouseButtonMask.Left) != 0 && _placing == null)
         {
             // a left drag over the world: a box round colonists
@@ -1101,6 +1156,16 @@ public partial class GameSession : Node3D
     {
         var (s, now) = _live.Now;
         var crew = SelectedCrew(s);
+        if (crew.Count == 0 && PickedVehicle is { } vid && s.Vehicles.FirstOrDefault(x => x.Id == vid) is { } veh && GroundAt(screen) is { } spot)
+        {
+            // a right click with a vehicle picked: drive there and wait (a crew member takes the seat first); the route tool is the normal way
+            _route = null;
+            _live.Order(new VehicleGoOrder(veh.Id, spot.X, spot.Y));
+            Said?.Invoke(veh.HasSeat && !veh.Aboard ? $"{veh.Name}: drive there (your order) · a driver walks out first" : $"{veh.Name}: drive there (your order)");
+            _marks.Ping(spot.X, spot.Y, 2f, ok: true);
+            _hudDirty = true;
+            return;
+        }
         if (crew.Count == 0) return;
         if (CrewAt(screen) >= 0) return;   // over a colonist: no order (a left click picks them)
         if (GroundAt(screen) is not { } ground) return;
@@ -1135,6 +1200,60 @@ public partial class GameSession : Node3D
         Said?.Invoke(Deck.Ordered(who, intent));
         _marks.Ping(px, py, r, ok: true);
         _hudDirty = true;
+    }
+
+    string? PickedVehicle => _selected != null && _selected.StartsWith("veh:", StringComparison.Ordinal) ? _selected[4..] : null;
+
+    /// <summary>The route tool's mouse: a left click puts a point down, a left drag lays points every route_point_spacing_m. True: taken.</summary>
+    bool RouteMouse(InputEvent e)
+    {
+        if (_route == null) return false;
+        double spacing = _data.VehicleRules?.Need("route_point_spacing_m") ?? 20;
+        int max = (int)(_data.VehicleRules?.Need("route_max_points") ?? 96);
+        bool OnWorld(Vector2 p) => p.Y > _hud.StripBottomY && p.Y < _hud.DeckTopY;
+        void Add(Vector2 p, bool always)
+        {
+            if (_route.Count >= max || GroundAt(p) is not { } g) return;
+            if (!always && _route.Count > 0 && Math.Sqrt((g.X - _route[^1].X) * (g.X - _route[^1].X) + (g.Y - _route[^1].Y) * (g.Y - _route[^1].Y)) < spacing) return;
+            _route = new List<(double X, double Y)>(_route) { g };
+            _hudDirty = true;
+        }
+        if (e is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left)
+        {
+            if (mb.Pressed && OnWorld(mb.Position)) { _routeDrag = true; _pressAt = mb.Position; Add(mb.Position, true); return true; }
+            if (!mb.Pressed && _routeDrag) { _routeDrag = false; return true; }
+        }
+        if (e is InputEventMouseMotion mm && _routeDrag && (mm.ButtonMask & MouseButtonMask.Left) != 0) { Add(mm.Position, false); return true; }
+        return false;
+    }
+
+    void SendRoute(VehicleSnap v)
+    {
+        if (_route is not { Count: > 0 } r) { _route = null; return; }
+        _live.Order(new VehicleRouteOrder(v.Id, VehicleRouteOrder.Encode(r)));
+        var c = _routeCost;
+        Said?.Invoke(c is { Ok: true }
+            ? string.Format(Inv, "{0}: survey route sent · {1:0.0} km, {2:0.0} h, {3:0}% battery left{4}{5}", v.Name, c.LengthM / 1000, c.DurationS / 3600, c.BatteryLeftFrac * 100,
+                c.BeforeDark ? "" : " · NOT back before dark", v.HasSeat && !v.Aboard ? " · a driver walks out" : "")
+            : $"{v.Name}: survey route sent");
+        _route = null;
+        _hudDirty = true;
+    }
+
+    /// <summary>The route card's numbers for the route being drawn: worked out off the frame (a plan takes tens of ms), the newest draft wins.</summary>
+    void RouteCard(ColonySnapshot s)
+    {
+        if (_route == null || PickedVehicle is not { } vid) { _routeCost = null; _routeCostFor = null; if (_route != null && PickedVehicle == null) _route = null; return; }
+        if (_route.Count == 0) { _routeCost = null; _routeCostFor = _route; return; }
+        if (ReferenceEquals(_routeCostFor, _route) || _routeBusy) return;
+        var draft = _route; var data = _data; var world = _host.World;
+        _routeBusy = true;
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            RouteCostSnap c;
+            try { c = ColonyHost.RouteCost(data, world, s, vid, draft); } catch (Exception) { c = RouteCostSnap.None; }
+            Callable.From(() => { _routeBusy = false; if (ReferenceEquals(draft, _route)) { _routeCost = c; _routeCostFor = draft; _hudDirty = true; } }).CallDeferred();
+        });
     }
 
     /// <summary>The building whose footprint (a little margin round it) holds the ground point under the mouse; the smallest if several.</summary>
@@ -1178,6 +1297,7 @@ public partial class GameSession : Node3D
         {
             // a lander: where the ray meets the ground, within its legs
             var gp = from + dir * (-from.Y / dir.Y);
+            if (VehicleLayer.At(s, _live.TimeNowS, gp.X, -gp.Z) is { } veh) { Select($"veh:{veh.Id}"); return; }
             if (ShipLayer.At(s, gp.X, -gp.Z) is { } ship) { Select($"ship:{ship.Index}"); return; }
         }
         if (Mathf.Abs(dir.Y) < 1e-4f) return;
@@ -1236,6 +1356,18 @@ public partial class GameSession : Node3D
         }
         _marks.Crew(s.Colonists, NoCrew, now, floorY);
         if (_selected == null) { _marks.Building(null); return; }
+        if (_selected.StartsWith("veh:", StringComparison.Ordinal))
+        {
+            _marks.Building(null);
+            if (s.Vehicles.FirstOrDefault(x => x.Id == _selected[4..]) is not { } veh) return;
+            _marker.Visible = true;
+            var at = VehicleLayer.WorldOf(veh, now);
+            _marker.Transform = new Transform3D(at.Basis * Basis.FromScale(new Vector3((float)veh.LengthM / 2 + 0.6f, 1, (float)veh.WidthM / 2 + 0.6f)), at.Origin + new Vector3(0, 0.05f, 0));
+            _nameTag.Visible = true;
+            _nameTag.Text = veh.Name;
+            _nameTag.Position = at.Origin + new Vector3(0, 3f, 0);
+            return;
+        }
         if (_selected.StartsWith("ship:", StringComparison.Ordinal))
         {
             _marks.Building(null);

@@ -75,7 +75,12 @@ public static class Loader
             var hints = File.Exists(hintsPath) ? LoadHints(hintsPath, buildings, earth) : new HintsDef();
             string worldPath = Path.Combine(dataDir, "world.json");
             string world = File.Exists(worldPath) ? File.ReadAllText(worldPath) : throw new DataException($"no {worldPath}: the map's data (World layer)");
-            return new GameData { Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world };
+            string vehiclesPath = Path.Combine(dataDir, "vehicles.json");
+            var (vehicles, vrules) = File.Exists(vehiclesPath) ? LoadVehicles(vehiclesPath, resources, day, sol) : (new Dictionary<string, VehicleDef>(), null);
+            if (vehicles.Count > 0 && !buildings.Values.Any(b => b.Special?.Kind == "vehicle_dock"))
+                throw new DataException("vehicles.json has vehicles but no building has a vehicle_dock special (a charging pad to stand on)");
+            return new GameData { Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
+                Vehicles = vehicles, VehicleRules = vrules };
         }
         finally { foreach (var d in docs) d.Dispose(); }
     }
@@ -128,8 +133,13 @@ public static class Loader
                     ? ea.EnumerateArray().Select(a => (a[0].GetDouble(), a[1].GetDouble())).ToArray()
                     : Array.Empty<(double, double)>(),
             };
+        var vehicles = new List<ScenarioVehicle>();
+        if (r.TryGetProperty("vehicles", out var vs))
+            foreach (var v in vs.EnumerateArray())
+                vehicles.Add(new ScenarioVehicle(Str(v, "kind"), Str(v, "id"), Str(v, "pad"), v.TryGetProperty("site", out var vsite) ? vsite.GetString()! : sites[0].Id));
         return new ScenarioDef
         {
+            Vehicles = vehicles,
             Name = Path.GetFileNameWithoutExtension(path),
             CrewPerSite = (int)Num(r, "crew_per_site", 4),
             Sites = sites, Links = links, Script = script, Scale = scale,
@@ -141,39 +151,7 @@ public static class Loader
     static BuildingDef ParseBuilding(string id, string family, JsonElement e, IReadOnlyDictionary<string, ResourceDef> res, double day, double sol)
     {
         var h = e.GetProperty("header");
-        var parts = new List<PartDef>();
-        foreach (var p in e.GetProperty("parts").EnumerateArray())
-        {
-            string kind = Str(p, "part");
-            var type = kind switch
-            {
-                "converter" => PartType.Converter, "generator" => PartType.Generator, "store" => PartType.Store,
-                "conduit" => PartType.Conduit, "air_volume" => PartType.AirVolume, "heat" => PartType.Heat,
-                "shield" => PartType.Shield, "place" => PartType.Place, "work_seat" => PartType.WorkSeat,
-                "wear" => PartType.Wear, "sensor" => PartType.Sensor, "drive" => PartType.Drive,
-                _ => throw new DataException($"{id}: unknown part '{kind}'"),
-            };
-            var num = new Dictionary<string, double>(StringComparer.Ordinal);
-            foreach (var f in p.EnumerateObject())
-                if (f.Value.ValueKind == JsonValueKind.Number) num[f.Name] = f.Value.GetDouble();
-            string? resource = p.TryGetProperty("resource", out var rr) ? rr.GetString() : null;
-            // a store of "kits" holds every kind's kit (a cargo pad): the model gives it one store per kit
-            if (resource != null && !res.ContainsKey(resource) && !(resource == "kits" && type == PartType.Store)) throw new DataException($"{id}: unknown resource '{resource}'");
-            parts.Add(new PartDef
-            {
-                Type = type,
-                Name = p.TryGetProperty("name", out var n) ? n.GetString() : null,
-                Law = p.TryGetProperty("law", out var lw) ? lw.GetString() : null,
-                Band = p.TryGetProperty("band", out var bd) ? bd.GetString() : null,
-                Resource = resource,
-                Serves = p.TryGetProperty("serves", out var sv) ? sv.GetString() : null,
-                Work = p.TryGetProperty("work", out var wk) ? wk.GetString() : null,
-                Of = p.TryGetProperty("of", out var of) ? of.GetString() : null,
-                Num = num,
-                In = p.TryGetProperty("in", out var fi) ? Flows(id, fi, res, day, sol, input: true) : Array.Empty<Flow>(),
-                Out = p.TryGetProperty("out", out var fo) ? Flows(id, fo, res, day, sol, input: false) : Array.Empty<Flow>(),
-            });
-        }
+        var parts = ParseParts(id, e.GetProperty("parts"), res, day, sol);
         SpecialDef? special = null;
         if (e.TryGetProperty("special", out var sp))
             special = new SpecialDef { Kind = Str(sp, "kind"), Num = Numbers(sp) };
@@ -206,6 +184,82 @@ public static class Loader
             IsHome = parts.Any(p => p.Type == PartType.Place && p.Serves == "sleep"),
             Pressurised = parts.Any(p => p.Type == PartType.AirVolume),
         };
+    }
+
+
+    /// <summary>data/vehicles.json: "rules" (value objects, as crew.json) and "kinds" (a header and parts each, as a building).</summary>
+    static (Dictionary<string, VehicleDef>, VehicleRules) LoadVehicles(string path, IReadOnlyDictionary<string, ResourceDef> res, double day, double sol)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var r = doc.RootElement;
+        var num = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var p in r.GetProperty("rules").EnumerateObject())
+            if (p.Value.ValueKind == JsonValueKind.Object && p.Value.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.Number) num[p.Name] = v.GetDouble();
+        var rules = new VehicleRules { Num = num };
+        double minTurn = rules.Need("min_turn_radius_m");
+        var kinds = new Dictionary<string, VehicleDef>(StringComparer.Ordinal);
+        foreach (var k in r.GetProperty("kinds").EnumerateObject())
+        {
+            if (k.Name.StartsWith('_')) continue;
+            var h = k.Value.GetProperty("header");
+            var parts = ParseParts(k.Name, k.Value.GetProperty("parts"), res, day, sol);
+            double fw = 2, fd = 4;
+            if (h.TryGetProperty("footprint", out var fp) && fp.ValueKind == JsonValueKind.Array && fp.GetArrayLength() == 2) { fw = fp[0].GetDouble(); fd = fp[1].GetDouble(); }
+            var def = new VehicleDef
+            {
+                Id = k.Name, Name = Str(h, "name"), Source = h.TryGetProperty("source", out var src) ? src.GetString() ?? "" : "",
+                Model = h.TryGetProperty("model", out var md) ? md.GetString() ?? "" : "", Blurb = h.TryGetProperty("blurb", out var bl) ? bl.GetString() ?? "" : "",
+                FootprintW = fw, FootprintD = fd, Parts = parts,
+            };
+            if (!parts.Any(p => p.Type == PartType.Drive)) throw new DataException($"vehicle {k.Name}: needs a drive part");
+            foreach (var key in new[] { "speed_m_s", "reverse_speed_m_s", "turn_radius_m", "max_slope_deg", "mass_kg", "rolling_resistance", "drive_efficiency", "aux_kw", "look_ahead_m", "half_width_m" })
+                def.Drive.Need(key);
+            if (def.Drive.Need("turn_radius_m") < minTurn) throw new DataException($"vehicle {k.Name}: turn_radius_m {def.Drive.Need("turn_radius_m")} is under the rules' min_turn_radius_m {minTurn} (Ivo's ruling: never tighter)");
+            if (def.Battery is { } bat) { bat.Need("capacity_kwh"); bat.Need("charge_kw"); bat.Need("round_trip"); }
+            if (def.Sensor("ground_radar") is { } rad) rad.Need("strip_m");
+            if (def.Seat is { } seat && seat.Work != null && Array.IndexOf(WorkKind.Names, seat.Work) < 0) throw new DataException($"vehicle {k.Name}: seat work '{seat.Work}' is not a kind of work");
+            kinds[k.Name] = def;
+        }
+        return (kinds, rules);
+    }
+
+    /// <summary>A "parts" array: the 12 parts of ARCHITECTURE.md section 2, numbers as written (a building's or a vehicle's).</summary>
+    static List<PartDef> ParseParts(string id, JsonElement partsArray, IReadOnlyDictionary<string, ResourceDef> res, double day, double sol)
+    {
+        var parts = new List<PartDef>();
+        foreach (var p in partsArray.EnumerateArray())
+        {
+            string kind = Str(p, "part");
+            var type = kind switch
+            {
+                "converter" => PartType.Converter, "generator" => PartType.Generator, "store" => PartType.Store,
+                "conduit" => PartType.Conduit, "air_volume" => PartType.AirVolume, "heat" => PartType.Heat,
+                "shield" => PartType.Shield, "place" => PartType.Place, "work_seat" => PartType.WorkSeat,
+                "wear" => PartType.Wear, "sensor" => PartType.Sensor, "drive" => PartType.Drive,
+                _ => throw new DataException($"{id}: unknown part '{kind}'"),
+            };
+            var num = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (var f in p.EnumerateObject())
+                if (f.Value.ValueKind == JsonValueKind.Number) num[f.Name] = f.Value.GetDouble();
+            string? resource = p.TryGetProperty("resource", out var rr) ? rr.GetString() : null;
+            // a store of "kits" holds every kind's kit (a cargo pad): the model gives it one store per kit
+            if (resource != null && !res.ContainsKey(resource) && !(resource == "kits" && type == PartType.Store)) throw new DataException($"{id}: unknown resource '{resource}'");
+            parts.Add(new PartDef
+            {
+                Type = type,
+                Name = p.TryGetProperty("name", out var n) ? n.GetString() : null,
+                Law = p.TryGetProperty("law", out var lw) ? lw.GetString() : null,
+                Band = p.TryGetProperty("band", out var bd) ? bd.GetString() : null,
+                Resource = resource,
+                Serves = p.TryGetProperty("serves", out var sv) ? sv.GetString() : null,
+                Work = p.TryGetProperty("work", out var wk) ? wk.GetString() : null,
+                Of = p.TryGetProperty("of", out var of) ? of.GetString() : null,
+                Num = num,
+                In = p.TryGetProperty("in", out var fi) ? Flows(id, fi, res, day, sol, input: true) : Array.Empty<Flow>(),
+                Out = p.TryGetProperty("out", out var fo) ? Flows(id, fo, res, day, sol, input: false) : Array.Empty<Flow>(),
+            });
+        }
+        return parts;
     }
 
     /// <summary>"clearance": 2 (against anything), or { "all": 2, "homes": 30, "same": 80 }.</summary>

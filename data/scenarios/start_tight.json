@@ -16,6 +16,7 @@
         { "kind": "airlock", "id": "airlock", "x": -7.5, "y": 0 },
         { "kind": "cargo_pad", "id": "pad", "x": -16, "y": -8, "start": { "spares_kg": 40 }, "start_note": "One spare part: the tight start runs short of spares as of power", "kits": { "solar_tile": 4, "battery_bank": 1, "grow_module": 1, "wind_turbine": 1 },
           "kits_note": "The landing cargo, crated on the pad: four solar tiles, a battery bank, the grow module (food runs out about sol 130 without it) and a wind turbine (old scenario build.*.kits: 4 tiles, 1 bank, 1 grow module, 2 turbines)" },
+        { "kind": "charging_pad", "id": "rover-pad", "x": -20, "y": 26, "rot": 180 },
         { "kind": "solar_tile", "id": "solar-1", "x": -2.5, "y": -9 },
         { "kind": "solar_tile", "id": "solar-2", "x": 0.0, "y": -9 },
         { "kind": "solar_tile", "id": "solar-3", "x": 2.5, "y": -9 },
@@ -27,6 +28,11 @@
       ]
     }
   ],
+
+  "vehicles": [
+    { "kind": "scout_rover", "id": "rover-1", "pad": "rover-pad" }
+  ],
+  "vehicles_note": "Vehicles at the start (data/vehicles.json kinds), each on its pad (a building with a vehicle_dock special); more vehicles than pads park beside the first pad",
 
   "links": [],
 

@@ -87,6 +87,34 @@ public sealed class ColonyHost
 
     public ColonySnapshot Snapshot() => _colony.Snapshot();
 
+    /// <summary>The route card: what a drawn route would cost vehicleId from where it stands now (length, time, battery left, back before dark).</summary>
+    public RouteCostSnap RouteCost(string vehicleId, IReadOnlyList<(double X, double Y)> points) => RouteCost(Data, World, Snapshot(), vehicleId, points);
+
+    /// <summary>The route card from any thread (the view's, while the player drags): a pure function of a snapshot, the map and data. The
+    /// driving map for the snapshot's layout is kept between calls while the layout stays the same.</summary>
+    public static RouteCostSnap RouteCost(GameData data, WorldMap world, ColonySnapshot s, string vehicleId, IReadOnlyList<(double X, double Y)> points)
+    {
+        var vs = s.Vehicles.FirstOrDefault(x => x.Id == vehicleId);
+        if (vs == null || !data.Vehicles.TryGetValue(vs.Kind, out var def)) return RouteCostSnap.None;
+        double slope = def.Drive.Need("max_slope_deg");
+        DriveMap map;
+        lock (_routeMaps)
+        {
+            var key = (s.LayoutVersion, slope);
+            if (_routeMapsWorld != world || _routeMapsData != data) { _routeMaps.Clear(); _routeMapsWorld = world; _routeMapsData = data; }
+            if (!_routeMaps.TryGetValue(key, out map!))
+            {
+                var before = _routeMaps.Values.FirstOrDefault(m => m.MaxSlopeDeg == slope);
+                if (_routeMaps.Count > 4) _routeMaps.Clear();
+                _routeMaps[key] = map = Colony.DriveMapFor(data, world, s, slope, before);
+            }
+        }
+        return Colony.RouteCost(data, world, s, vehicleId, points, map);
+    }
+    static readonly Dictionary<(int, double), DriveMap> _routeMaps = new();
+    static WorldMap? _routeMapsWorld;
+    static GameData? _routeMapsData;
+
     /// <summary>Runs the same tick ahead on a copy and reports the clocks. The colony itself does not move.</summary>
     public ForecastSnapshot Forecast(double horizonSols) => Forecaster.Prepare(_colony, horizonSols, Data.Crew.Need("co2_danger_kpa"), Data.Earth.SeatCheckSols, Data.Earth.CheckCrewSols)();
 

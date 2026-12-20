@@ -61,6 +61,18 @@ public static class Rates
         return Solar.Horizontal(cosZ, au, d.Law("solar_constant"), d.Law("clear_tau"), d.Law("diffuse_share"), d.Law("flux_normalisation"));
     }
 
+    /// <summary>The sun's elevation (deg, negative at night) at a time since landing (sols) and local hour.</summary>
+    public static double SunElevationDeg(GameData d, double sols, double hour)
+        => Math.Asin(Math.Clamp(Solar.CosZenith(d.Law("latitude"), Ls(d, sols), d.Law("obliquity"), hour), -1, 1)) * 180 / Math.PI;
+
+    /// <summary>Local hours (a 24th of a sol each, as LocalHour) from (sols, hour) until the sun is under darkDeg (0 if it already is; 24 if it never sets).</summary>
+    public static double HoursToDark(GameData d, double sols, double hour, double darkDeg)
+    {
+        for (double h = 0; h < 24; h += 0.05)
+            if (SunElevationDeg(d, sols + h / 24, (hour + h) % 24) < darkDeg) return h;
+        return 24;
+    }
+
     public static double Ls(GameData d, double sols) => Solar.Ls(sols, d.Law("start_ls"), d.Law("sols_per_year"), d.Law("eccentricity"), d.Law("ls_perihelion"));
 
     /// <summary>Wind at the mast (m/s) at a local hour.</summary>

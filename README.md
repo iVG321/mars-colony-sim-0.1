@@ -68,6 +68,11 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
   whole column).
 - Nothing selected: C Colony (power, air, stores, crew), N Needs you (most urgent first; a click goes to the building; each row lights its number in the strip; "Battery at the homes floor 02:10: cuts ..." before a floor is hit), Power (the bands top first, each with its battery floor from spine.json, the forecast's first hit of it and whom it cuts, the buildings drawing in it; a click opens the building's card for Band up / down), G Goals (what Earth pays for, each goal's progress, the Mission Support account), L Earth (the next launch's manifest and the fleet).
 - Overlays: P power (what each building makes or draws), O air (each room's temperature, O2 and CO2). F1 lists every key.
+- **Vehicles** (`data/vehicles.json`): the scout rover starts on its charging pad. Click it: its card shows battery, driver and reach.
+  T draws a survey route (click or drag points out from the base; the card shows distance, hours, battery left and back by dark, the
+  planned path drawn green or red; Enter sends, Backspace takes a point off, Esc cancels). A colonist who does drive work walks out and
+  takes the seat. Its ground radar maps a strip either side of its tracks: finds show as "?" with how sure it is until surveyed on foot.
+  Right click with it picked: drive there and wait. H: come home. F: follow. Tracks stay as faint ruts.
 - **Heat and wear**: every pressurised room has its own temperature (walls lose heat to the day-night outside air; machines, crew and the
   heater bring it in; a radiator sheds it). Heat to the life support floor (12 °C) is life support, to 20 °C is homes: on a short night the
   homes band is cut first. Machines wear with run hours; a worn part posts a repair, a colonist fetches spares from the pad and fixes it.

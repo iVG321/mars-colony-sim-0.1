@@ -220,6 +220,46 @@ public sealed class GroundDef
 /// Never changes during a run; a building whose header says sits_on must stand wholly inside a patch of that kind.</summary>
 public readonly record struct GroundPatch(string Id, string Kind, double X, double Y, double W, double D);
 
+
+/// <summary>
+/// A kind of vehicle (data/vehicles.json): a building on wheels. A header (name, model, footprint, where the numbers came from) and the same
+/// PARTS a building has; what a vehicle can do is the parts it carries, never its kind's name: a <c>drive</c> moves it, a power <c>store</c>
+/// is its battery, a <c>work_seat</c> that serves <c>drive</c> is the driver's seat (none: it waits for no one), a <c>sensor</c> with
+/// <c>law ground_radar</c> maps a strip either side of its tracks. A new vehicle is a new entry here and nothing else.
+/// </summary>
+public sealed class VehicleDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required string Source { get; init; }
+    public string Model { get; init; } = "";
+    public string Blurb { get; init; } = "";
+    /// <summary>Header: footprint in metres (width across, length along its heading).</summary>
+    public double FootprintW { get; init; } = 2;
+    public double FootprintD { get; init; } = 4;
+    public required IReadOnlyList<PartDef> Parts { get; init; }
+
+    /// <summary>The drive part: speeds, turn radius, slope limit, mass and rolling numbers (required).</summary>
+    public PartDef Drive => Parts.First(p => p.Type == PartType.Drive);
+    /// <summary>Its battery: the store of power, or null (it runs on nothing it carries).</summary>
+    public PartDef? Battery => Parts.FirstOrDefault(p => p.Type == PartType.Store && p.Resource == "power");
+    /// <summary>The driver's seat: a work seat that serves drive, or null (driverless).</summary>
+    public PartDef? Seat => Parts.FirstOrDefault(p => p.Type == PartType.WorkSeat && p.Serves == "drive");
+    /// <summary>A sensor part by its law (ground_radar...), or null.</summary>
+    public PartDef? Sensor(string law) => Parts.FirstOrDefault(p => p.Type == PartType.Sensor && p.Law == law);
+}
+
+/// <summary>data/vehicles.json rules: the numbers every vehicle shares (driving grids, look-ahead, the route card's lines, the radar's odds),
+/// by key, in SI as written.</summary>
+public sealed class VehicleRules
+{
+    public required IReadOnlyDictionary<string, double> Num { get; init; }
+    public double Need(string key) => Num.TryGetValue(key, out var v) ? v : throw new DataException($"vehicles.json rules is missing '{key}'");
+}
+
+/// <summary>A vehicle a scenario starts with: its kind, its id, the pad (a building with a vehicle_dock special) it stands on, and its site.</summary>
+public sealed record ScenarioVehicle(string Kind, string Id, string Pad, string Site);
+
 public sealed record LinkDef(string Kind, string From, string To);
 
 public sealed record ScriptLine(string Order, string Target, double EverySols);
@@ -241,6 +281,8 @@ public sealed class ScenarioDef
     public required IReadOnlyList<LinkDef> Links { get; init; }
     public required IReadOnlyList<ScriptLine> Script { get; init; }
     public ScaleDef? Scale { get; init; }
+    /// <summary>The vehicles at the start (data/vehicles.json kinds), each on its pad.</summary>
+    public IReadOnlyList<ScenarioVehicle> Vehicles { get; init; } = Array.Empty<ScenarioVehicle>();
 }
 
 /// <summary>Everything loaded from data/.</summary>
@@ -261,6 +303,9 @@ public sealed class GameData
     /// <summary>The map's data (data/world.json) as text: the World layer reads it (its generators keep the old game's dotted-path reader);
     /// the Data layer only carries it, so a colony made from this GameData draws its map from the same numbers.</summary>
     public string WorldJson { get; init; } = "";
+    /// <summary>Vehicle kinds (data/vehicles.json) by id, and the rules they share.</summary>
+    public IReadOnlyDictionary<string, VehicleDef> Vehicles { get; init; } = new Dictionary<string, VehicleDef>();
+    public VehicleRules? VehicleRules { get; init; }
 
     public double Law(string key) => Laws.TryGetValue(key, out var v) ? v : throw new DataException($"laws.json is missing '{key}'");
 }
@@ -355,8 +400,8 @@ public sealed class EarthDef
 /// operate seat is "operate" unless its work_seat says "work": "dig" (the regolith digger).</summary>
 public static class WorkKind
 {
-    public static readonly string[] Names = { "build", "haul", "operate", "repair", "dig" };
-    public const int Build = 0, Haul = 1, Operate = 2, Repair = 3, Dig = 4;
+    public static readonly string[] Names = { "build", "haul", "operate", "repair", "dig", "drive" };
+    public const int Build = 0, Haul = 1, Operate = 2, Repair = 3, Dig = 4, Drive = 5;
     /// <summary>Levels: 0 never, 1 first, 2 normal (the default), 3 last.</summary>
     public const int Never = 0, First = 1, Normal = 2, Last = 3;
 }

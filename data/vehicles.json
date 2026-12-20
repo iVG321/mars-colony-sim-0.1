@@ -1,0 +1,67 @@
+{
+  "_about": "Vehicles (vehicles design step 3, Ivo 2026-12-20: 'a building on wheels'; 'nothing hard-coded'; 'I want to be able to add vehicles later'). Two blocks. rules: the numbers every vehicle shares (driving grids, the look-ahead, the route card, the radar's odds), value objects as crew.json. kinds: one entry per vehicle kind, a header and PARTS exactly like a building (data/FORMAT.md). What a vehicle can do is the parts it carries, never its kind's name: drive (moves it; its numbers below), store resource power (its battery), work_seat serves drive (the driver's seat: a colonist takes it like a plant seat; none = it waits for nobody), sensor law ground_radar (maps a strip either side of its tracks). A new vehicle kind is a new entry here and nothing else; a scenario's \"vehicles\" list puts one on a pad (a building whose special is vehicle_dock).",
+
+  "rules": {
+    "min_turn_radius_m":     { "value": 16, "unit": "m", "status": "lever", "source": "Ivo's ruling 2026-10-20 (the number is his, not a source)", "note": "No vehicle kind may turn tighter: the loader refuses a drive part whose turn_radius_m is under this. Pad approaches end on an arc lined up with the pad; a three-point turn (reversing) is the fallback; no pivots" },
+    "gameplay_slowdown":     { "value": 6, "unit": "1", "status": "lever", "source": "old rover.gameplay_slowdown (Ivo, the one deliberate exception to the physics)", "note": "Vehicles move this many times slower than their real speed, so a trip reads at 1x (60 game s a real s) the way the crew's game-pace walking does. Energy per metre does not change; time does" },
+    "coarse_cell_m":         { "value": 8, "unit": "m", "status": "lever", "source": "vehicles design 6 (12-20): coarse drive grid", "note": "The shared corridor grid: one distance field per destination on cells this big (4 km map = 500 x 500). Picks the way round crater rims, scarps and boulder fields; the fine look-ahead weaves round single rocks inside it" },
+    "coarse_block_share":    { "value": 0.15, "unit": "1", "status": "lever", "note": "A coarse cell is closed when more than this share of its fine 2 m cells is blocked for the vehicle (rocks, rims, pits, outcrops, too steep). Lower: wider berths round boulder fields" },
+    "step_m":                { "value": 1.0, "unit": "m", "status": "lever", "note": "The route is driven in steps this long when it is planned (once per leg, never per tick): heading turns at most step/turn_radius each step" },
+    "arc_count":             { "value": 9, "unit": "1", "status": "lever", "source": "AutoNav-style arc voting (Perseverance GESTALT picks among candidate arcs)", "note": "Candidate steering arcs from hard left to hard right (all at or wider than the turn radius) checked over the look-ahead each step; the clear one closest to the corridor wins" },
+    "pursuit_m":             { "value": 24, "unit": "m", "status": "lever", "note": "The point on the corridor the vehicle steers for, this far ahead along it (pure pursuit)" },
+    "arrive_m":              { "value": 8, "unit": "m", "status": "lever", "note": "A route point counts as reached this close" },
+    "reverse_m":             { "value": 10, "unit": "m", "status": "lever", "note": "Three-point turn: with every arc ahead blocked, it backs up this far on the opposite lock, then tries again" },
+    "max_reverses":          { "value": 6, "unit": "1", "status": "lever", "note": "Three-point turns per leg before it stops where it is and says it cannot get through" },
+    "max_leg_m":             { "value": 20000, "unit": "m", "status": "lever", "note": "A planned leg stops growing past this length (a safety cap on the planner, not a range)" },
+    "reserve_frac":          { "value": 0.2, "unit": "1", "status": "lever", "source": "old rover battery reserve 0.2", "note": "Battery kept back: a vehicle out on a route turns for home when what is left would fall under this share of its battery on the way back, and the route card goes red if a route would spend it" },
+    "home_detour":           { "value": 1.25, "unit": "1", "status": "lever", "note": "The way home is measured on the coarse grid's distance field; the weave round rocks adds about this much on top" },
+    "dark_margin_h":         { "value": 0.5, "unit": "h", "status": "lever", "note": "The route card's 'back before dark' turns red when the vehicle would be home later than this before sunset" },
+    "dark_sun_deg":          { "value": 0, "unit": "deg", "status": "lever", "note": "Dark means the sun under this elevation" },
+    "explore_m":             { "value": 150, "unit": "m", "status": "lever", "note": "A moving vehicle's crew see the ground this far round it (the explored fog, 50 m cells)" },
+    "radar_confidence":      { "value": 0.8, "unit": "1", "status": "lever", "source": "Ivo 2026-12-19: radar bumps an orbit hint to about 80%", "note": "Certainty ladder: orbit hint, then ground radar (this sure, with a tonnage guess), then a survey on foot or a drill core (exact)" },
+    "radar_tonnage_error":   { "value": 0.35, "unit": "1", "status": "placeholder", "note": "The radar's tonnage guess is off by up to this share either way (drawn once per deposit from the map seed)" },
+    "track_spacing_m":       { "value": 4, "unit": "m", "status": "lever", "note": "Driven tracks are kept as a point every this many metres (vehicles design: driven routes stay as faint tracks for later haulers)" },
+    "track_max_points":      { "value": 60000, "unit": "1", "status": "lever", "note": "The oldest track points fade out past this many (about 240 km of tracks at 4 m)" },
+    "plan_ticks":            { "value": 3, "unit": "ticks", "status": "lever", "note": "A leg is planned on a worker thread while the vehicle waits this many ticks before setting off (3 ticks = 0.3 s wall at 10x, room for a 2-3 km leg's plan); the sim thread waits only if a plan is still not in then" },
+    "field_cache":           { "value": 24, "unit": "1", "status": "lever", "note": "Coarse distance fields kept (one per destination: each pad is one, shared by every vehicle going home)" },
+    "route_point_spacing_m": { "value": 20, "unit": "m", "status": "lever", "note": "A drawn route keeps a point every this many metres of the drag" },
+    "route_max_points":      { "value": 96, "unit": "1", "status": "lever", "note": "Points a drawn route may have (about 1.9 km of line at 20 m)" },
+    "stuck_m":               { "value": 60, "unit": "m", "status": "lever", "note": "A planned leg that drives this far without getting on along its corridor counts as stuck: the cells ahead are shut for that leg and it takes its own way round" },
+    "stuck_replans":         { "value": 12, "unit": "1", "status": "lever", "note": "How many times one stretch of a leg may get stuck and go round before the vehicle gives up on that point (then the next point, or home)" },
+    "building_clear_m":      { "value": 1.5, "unit": "m", "status": "assumption", "source": "placeholder: a driver's margin off a wall", "note": "How far a vehicle's planned path keeps off any building that is not a pad (added to the vehicle's own half width)" },
+    "park_spacing_m":        { "value": 9, "unit": "m", "status": "lever", "note": "A vehicle home with every pad taken parks in a row beside the first pad, this far apart, and does not charge until a pad is free when it next comes home" }
+  },
+
+  "kinds": {
+    "scout_rover": {
+      "header": {
+        "name": "Scout rover",
+        "model": "scout_rover",
+        "footprint": [2.4, 4.0],
+        "blurb": "Two seats, open cab, ground radar. Draw it a survey route and a colonist drives it",
+        "source": "Old repo rover_frame (scout rover, 2 seats, airless, suit on): speed 5 km/h on regolith, top 10 km/h (Apollo LRV handbook), rolling resistance 0.15 (Bekker, loose sand), drive efficiency 0.7, battery round trip 0.9. Mass and battery are placeholders: an unpressurised two-seat Mars rover; Apollo LRV 210 kg empty, 8.7 kWh. Radar strip after Perseverance RIMFAX (a ground-penetrating radar under the rover), widened for the game"
+      },
+      "parts": [
+        { "part": "drive", "speed_m_s": 1.39, "reverse_speed_m_s": 0.5, "turn_radius_m": 16, "max_slope_deg": 20, "mass_kg": 900, "rolling_resistance": 0.15, "drive_efficiency": 0.7, "aux_kw": 0.12, "look_ahead_m": 14, "half_width_m": 1.3,
+          "note": "speed 5 km/h real (old rover.speed), slowed by rules.gameplay_slowdown; climb energy is m g dh / drive_efficiency on top of rolling; aux_kw: avionics, radar, lights while it runs (placeholder)" },
+        { "part": "store", "resource": "power", "capacity_kwh": 20, "charge_kw": 3, "discharge_kw": 10, "round_trip": 0.9, "note": "Placeholder battery: about twice the Apollo LRV's" },
+        { "part": "work_seat", "serves": "drive", "seats": 1, "work": "drive", "note": "The driver's seat: a colonist who does 'drive' work takes it when a route waits, like a plant seat" },
+        { "part": "sensor", "law": "ground_radar", "strip_m": 30, "note": "Maps for ice this far either side of its tracks while it drives (placeholder; RIMFAX images a narrow strip under the rover)" }
+      ]
+    },
+    "utility_buggy": {
+      "header": {
+        "name": "Utility buggy",
+        "model": "utility_buggy",
+        "footprint": [2.0, 3.2],
+        "blurb": "A light one-seat runabout, no radar. Proof a vehicle is data only",
+        "source": "Example kind (12-20): Ivo 'I want to be able to add vehicles later'. Not sourced: a lighter LRV-like frame"
+      },
+      "parts": [
+        { "part": "drive", "speed_m_s": 2.2, "reverse_speed_m_s": 0.6, "turn_radius_m": 18, "max_slope_deg": 18, "mass_kg": 450, "rolling_resistance": 0.15, "drive_efficiency": 0.7, "aux_kw": 0.05, "look_ahead_m": 12, "half_width_m": 1.1 },
+        { "part": "store", "resource": "power", "capacity_kwh": 8, "charge_kw": 2, "discharge_kw": 6, "round_trip": 0.9 },
+        { "part": "work_seat", "serves": "drive", "seats": 1, "work": "drive" }
+      ]
+    }
+  }
+}
