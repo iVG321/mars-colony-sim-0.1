@@ -1,0 +1,119 @@
+using MarsColony.World;
+using MarsColony.Snapshot;
+
+namespace MarsColony.Sim;
+
+/// <summary>
+/// Scouting fog and the crew's EVA survey (vehicles design step 2). Two bit grids over the map, both saved: explored (what the ground looks
+/// like, 50 m cells) and surveyed (whether there is ice under it, 20 m cells). Walking outside explores round a colonist; standing at one spot
+/// outside for the survey time maps a disc for ice, and a deposit whose shape shows in a newly mapped cell is found. The deposits and the
+/// orbital hints themselves are the map's (World/Scouting.cs, baked from the seed); only what the crew have seen is colony state.
+/// Cost: one bool read per colonist per tick, and a few sums for the few who are outside; a disc only when a colonist crosses a cell edge.
+/// </summary>
+public sealed partial class Colony
+{
+    // ---- state (saved, copied by Clone)
+    ulong[] _fogSeen = Array.Empty<ulong>();      // explored cells (Scouting.ExploredCell), a bit each
+    ulong[] _fogMapped = Array.Empty<ulong>();    // surveyed cells (Scouting.SurveyedCell), a bit each
+    bool[] _depFound = Array.Empty<bool>();       // per deposit (Scouting.Deposits): shown on the map
+    double[] _depFoundSol = Array.Empty<double>();
+    int _fogVersion;                              // grows on every change: the snapshot copies the bits only then
+    int[] _cFogCell = Array.Empty<int>();         // per colonist: the explored cell they last revealed round (-1: none)
+    double[] _cSurveyFrom = Array.Empty<double>(); // per colonist: when they began standing at their spot outside (NaN: not standing out; +inf: mapped)
+
+    [NotSaved] ScoutSnap? _scoutSnap;
+
+    Scouting Scout => M.World.Scout;
+
+    void InitSurvey()
+    {
+        var sc = Scout;
+        _fogSeen = new ulong[(sc.ExploredBits + 63) / 64];
+        _fogMapped = new ulong[(sc.SurveyedBits + 63) / 64];
+        _depFound = new bool[sc.Deposits.Count];
+        _depFoundSol = new double[sc.Deposits.Count];
+        sc.Disc(_fogSeen, false, sc.HubX, sc.HubY, sc.StartExploredM);
+        sc.Disc(_fogMapped, true, sc.HubX, sc.HubY, sc.StartSurveyedM, c => FindIn(c));
+        GrowSurvey(_alive.Length);
+        _fogVersion = 1;
+    }
+
+    void GrowSurvey(int n)
+    {
+        int n0 = _cFogCell.Length;
+        if (n0 >= n) return;
+        Array.Resize(ref _cFogCell, n); Array.Resize(ref _cSurveyFrom, n);
+        for (int i = n0; i < n; i++) { _cFogCell[i] = -1; _cSurveyFrom[i] = double.NaN; }
+    }
+
+    void CopySurvey(Colony o)
+    {
+        _fogSeen = (ulong[])o._fogSeen.Clone(); _fogMapped = (ulong[])o._fogMapped.Clone();
+        _depFound = (bool[])o._depFound.Clone(); _depFoundSol = (double[])o._depFoundSol.Clone();
+        _fogVersion = o._fogVersion;
+        _cFogCell = (int[])o._cFogCell.Clone(); _cSurveyFrom = (double[])o._cSurveyFrom.Clone();
+        _scoutSnap = o._scoutSnap;
+    }
+
+    /// <summary>The apply phase, after the walks: everyone outside explores round them; anyone standing out long enough maps their spot.</summary>
+    void Survey(double tEnd)
+    {
+        if (_cFogCell.Length < _alive.Length) GrowSurvey(_alive.Length);
+        var sc = Scout;
+        for (int i = 0; i < _alive.Length; i++)
+        {
+            if (!_alive[i] || !_cOut[i] || _cPhase[i] == InLock) { _cSurveyFrom[i] = double.NaN; continue; }
+            var (x, y) = PositionAt(i, tEnd);
+            int cell = sc.ExploredCell(x, y);
+            if (cell != _cFogCell[i])
+            {
+                _cFogCell[i] = cell;
+                if (sc.Disc(_fogSeen, false, x, y, sc.ColonistExploreM) > 0) _fogVersion++;
+            }
+            if (_cPhase[i] != AtPlace) { _cSurveyFrom[i] = double.NaN; continue; }
+            if (double.IsNaN(_cSurveyFrom[i])) { _cSurveyFrom[i] = tEnd; continue; }
+            if (tEnd - _cSurveyFrom[i] < sc.SurveyTimeS) continue;
+            _cSurveyFrom[i] = double.PositiveInfinity;
+            if (sc.Disc(_fogMapped, true, x, y, sc.SurveyRadiusM, c => FindIn(c)) > 0) _fogVersion++;
+        }
+    }
+
+    /// <summary>A newly surveyed cell: any deposit whose shape shows there is found.</summary>
+    void FindIn(int c)
+    {
+        var sc = Scout;
+        var (x, y) = sc.SurveyedCentre(c);
+        for (int k = 0; k < _depFound.Length; k++)
+        {
+            if (_depFound[k]) continue;
+            var d = sc.Deposits[k];
+            if ((d.X - x) * (d.X - x) + (d.Y - y) * (d.Y - y) > d.RadiusM * d.RadiusM) continue;
+            if (!sc.DepositInCell(k, c)) continue;
+            _depFound[k] = true; _depFoundSol[k] = _time / M.SolS;
+        }
+    }
+
+    /// <summary>How far colonist i's survey of their spot has come: -1 not surveying, 0 to 1 under way, 1 mapped.</summary>
+    double SurveyShare(int i, double t)
+    {
+        if (i >= _cSurveyFrom.Length) return -1;
+        double from = _cSurveyFrom[i];
+        if (double.IsNaN(from)) return -1;
+        if (double.IsPositiveInfinity(from)) return 1;
+        return Math.Clamp((t - from) / Scout.SurveyTimeS, 0, 0.999);
+    }
+
+    ScoutSnap ScoutPicture()
+    {
+        if (_scoutSnap is { } s && s.Version == _fogVersion) return s;
+        var found = new List<FoundDepositSnap>();
+        var sc = Scout;
+        for (int k = 0; k < _depFound.Length; k++)
+        {
+            if (!_depFound[k]) continue;
+            var d = sc.Deposits[k];
+            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, d.WaterKg, _depFoundSol[k]));
+        }
+        return _scoutSnap = new ScoutSnap(_fogVersion, (ulong[])_fogSeen.Clone(), (ulong[])_fogMapped.Clone(), found);
+    }
+}

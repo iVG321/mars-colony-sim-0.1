@@ -395,6 +395,7 @@ public sealed partial class Colony
         JobEat => t + _mealS,
         JobRest => Math.Max(t, _cRestTill[i]),
         JobOperate => t + _stintS,
-        _ => t + _choreS * (0.5 + Next01()),
+        // a "go here" spot outside: long enough to survey it for ice (Survey.cs), however short the chore draw
+        _ => _cSpot[i] && _cJob[i] == JobGo && _cOut[i] ? t + Math.Max(_choreS * (0.5 + Next01()), Scout.SurveyTimeS * 1.05) : t + _choreS * (0.5 + Next01()),
     };
 }

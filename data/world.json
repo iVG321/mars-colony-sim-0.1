@@ -61,6 +61,30 @@
       "unit": "1",
       "status": "lever",
       "source": "old rng_offsets.relief (default 18)"
+    },
+    "deposits": {
+      "value": 6,
+      "unit": "1",
+      "status": "lever",
+      "source": "old rng_offsets.deposits: water deposits and hints"
+    },
+    "scouted": {
+      "value": 10,
+      "unit": "1",
+      "status": "lever",
+      "source": "old rng_offsets.scouted (unused while scouted_count is 0)"
+    },
+    "sheets": {
+      "value": 17,
+      "unit": "1",
+      "status": "lever",
+      "source": "old rng_offsets.sheets: the rich ice sheet"
+    },
+    "hints": {
+      "value": 19,
+      "unit": "1",
+      "status": "lever",
+      "source": "0.1: each hint's signal strength draw"
     }
   },
   "terrain": {
@@ -986,6 +1010,452 @@
           "note": "Farthest: the rover reaches 1,500 m from its pad (rover.manual_range_m)"
         }
       }
+    }
+  },
+  "deposits": {
+    "_about": "Water ice on the map (old ice map 2026-12-10, ported as it was into src/World/Deposits.cs and IceField.cs): a shallow icy soil field everywhere (field_*), a few icy soil patches (shown as 'icy regolith'), a few buried ice lenses and one rich ice sheet (both shown as 'buried glacier'). Drawn once from the seed and the terrain, hidden until the crew survey the ground; orbit gives only fuzzy hints with honest odds. Distances from the base hub. 0.1: the scenario's own near-base ice patch (data/ground.json) stays known from sol 0, so life support never waits on scouting; the old scouted patch is off (scouted_count 0).",
+    "soil_count_min": {
+      "value": 3,
+      "unit": "1",
+      "status": "lever",
+      "note": "Fewest icy soil patches (lean, diggable shallow ice) on a map"
+    },
+    "soil_count_max": {
+      "value": 5,
+      "unit": "1",
+      "status": "lever",
+      "note": "Most icy soil patches on a map"
+    },
+    "soil_distance_min": {
+      "value": 300,
+      "unit": "m",
+      "status": "lever",
+      "note": "Nearest an icy soil patch (other than the scouted one) lies from the landing site"
+    },
+    "soil_distance_max": {
+      "value": 1400,
+      "unit": "m",
+      "status": "lever",
+      "note": "Farthest an icy soil patch lies (old: the rover's reach)"
+    },
+    "dense_count_min": {
+      "value": 2,
+      "unit": "1",
+      "status": "lever",
+      "note": "Fewest buried ice lenses (dense, finite) on a map"
+    },
+    "dense_count_max": {
+      "value": 3,
+      "unit": "1",
+      "status": "lever",
+      "note": "Most buried ice lenses on a map"
+    },
+    "dense_distance_min": {
+      "value": 450,
+      "unit": "m",
+      "status": "lever",
+      "note": "Nearest a buried ice lens lies: closer than the rich sheet (Ivo 2026-12-10: a few closer, finite deposits)"
+    },
+    "dense_distance_max": {
+      "value": 950,
+      "unit": "m",
+      "status": "lever",
+      "note": "Farthest a buried ice lens lies"
+    },
+    "dense_fraction_min": {
+      "value": 0.6,
+      "unit": "kg/kg",
+      "status": "sourced",
+      "source": "Phoenix: the bright Dodo-Goldilocks ice was nearly pure excess ice (Mellon 2009, Smith 2009); Utopia 50-85% ice (Stuurman 2016)",
+      "note": "Water mass fraction of the leanest buried ice lens"
+    },
+    "dense_fraction_max": {
+      "value": 0.95,
+      "unit": "kg/kg",
+      "status": "sourced",
+      "source": "Phoenix Dodo-Goldilocks (Mellon 2009)",
+      "note": "Water mass fraction of the richest lens"
+    },
+    "dense_radius_min": {
+      "value": 25,
+      "unit": "m",
+      "status": "placeholder",
+      "note": "Core radius of the smallest lens's footprint (its organic outline wobbles past it)"
+    },
+    "dense_radius_max": {
+      "value": 55,
+      "unit": "m",
+      "status": "placeholder",
+      "note": "Core radius of the largest lens's footprint"
+    },
+    "dense_thickness_min": {
+      "value": 0.5,
+      "unit": "m",
+      "status": "placeholder",
+      "note": "Thinnest lens; its water is its footprint x thickness x ice density x fraction"
+    },
+    "dense_thickness_max": {
+      "value": 2,
+      "unit": "m",
+      "status": "placeholder",
+      "note": "Thickest lens"
+    },
+    "clear_of_base": {
+      "value": 150,
+      "unit": "m",
+      "status": "lever",
+      "note": "No deposit's core within this of the landing site (the base grows there)"
+    },
+    "field_cell": {
+      "value": 10,
+      "unit": "m",
+      "status": "lever",
+      "note": "Cell of the ice map raster the view and the cursor readout read (the field itself is continuous)"
+    },
+    "field_soil_min": {
+      "value": 0.01,
+      "unit": "kg/kg",
+      "status": "sourced",
+      "source": "Odyssey neutron spectrometer: 2-10% water-equivalent hydrogen equatorward of 45 deg (Feldman 2004), the dry top layer over it",
+      "note": "Water fraction of the driest shallow soil"
+    },
+    "field_soil_max": {
+      "value": 0.04,
+      "unit": "kg/kg",
+      "status": "sourced",
+      "source": "Odyssey WEH 2-10% (Feldman 2004); the patches (icy_soil_fraction_*) go richer",
+      "note": "Water fraction of the richest shallow soil outside a patch"
+    },
+    "field_patch_wavelength": {
+      "value": 450,
+      "unit": "m",
+      "status": "assumption",
+      "note": "Size of the shallow ice's patches: the ice table's depth varies with slope and the soil's thermal inertia (Mellon 2009 at Phoenix: tenfold trench to trench). Not sourced as a length"
+    },
+    "field_warp": {
+      "value": 220,
+      "unit": "m",
+      "status": "assumption",
+      "note": "How far the patches' outlines are pushed about (domain warp), so they read as natural blots and fingers, not circles"
+    },
+    "field_coverage": {
+      "value": 0.5,
+      "unit": "1",
+      "status": "lever",
+      "note": "Share of the ground where the shallow ice is rich; the rest is the dry background"
+    },
+    "field_regional_wavelength": {
+      "value": 3000,
+      "unit": "m",
+      "status": "sourced",
+      "source": "SWIM: ~3 km per pixel ice consistency maps (Morgan 2021; Putzig 2025)",
+      "note": "The broad swell over the map: one SWIM ice-consistency pixel"
+    },
+    "field_regional_share": {
+      "value": 0.4,
+      "unit": "1",
+      "status": "lever",
+      "note": "How much the regional swell moves the field"
+    },
+    "field_floor_gain": {
+      "value": 0.8,
+      "unit": "1",
+      "status": "assumption",
+      "source": "Terraced and filled craters over excess ice in Arcadia (Bramson 2015)",
+      "note": "Crater floors hold more shallow ice (cold, shaded, fill collects)"
+    },
+    "field_pole_gain": {
+      "value": 0.9,
+      "unit": "1",
+      "status": "sourced",
+      "source": "Aharonson and Schorghofer 2006",
+      "note": "Pole-facing slopes hold more shallow ice: they run colder"
+    },
+    "field_pole_slope": {
+      "value": 0.15,
+      "unit": "1",
+      "status": "assumption",
+      "note": "Pole-facing slope (rise over run) at which the cold-trap boost is full"
+    },
+    "field_rock_cut": {
+      "value": 0.8,
+      "unit": "1",
+      "status": "assumption",
+      "note": "Bare rock, outcrops and crater rims hold little shallow ice (no pore space)"
+    },
+    "field_layer": {
+      "value": 1,
+      "unit": "m",
+      "status": "assumption",
+      "note": "Depth of icy soil a patch's water is counted over (as rover.mined_layer)"
+    },
+    "field_soil_density": {
+      "value": 1500,
+      "unit": "kg/m3",
+      "status": "sourced",
+      "source": "Physics Bible: regolith bulk density about 1500 kg/m3",
+      "note": "Bulk density of the icy regolith a patch's water is counted in"
+    },
+    "icy_soil_fraction_min": {
+      "value": 0.05,
+      "unit": "kg/kg",
+      "status": "sourced",
+      "source": "Mars Odyssey neutron maps; Curiosity SAM about 2% in Gale fines (Physics Bible 2)",
+      "note": "Water mass fraction of the leanest icy soil patch (the shallow field around it is leaner still)"
+    },
+    "icy_soil_fraction_max": {
+      "value": 0.13,
+      "unit": "kg/kg",
+      "status": "sourced",
+      "source": "Physics Bible 2 (up to about 13%)",
+      "note": "Water mass fraction of the richest icy soil patch"
+    },
+    "icy_soil_depth_min": {
+      "value": 0.05,
+      "unit": "m",
+      "status": "sourced",
+      "source": "Phoenix: ice at about 5-18 cm (Smith et al. 2009)",
+      "note": "Depth to icy soil"
+    },
+    "icy_soil_depth_max": {
+      "value": 0.3,
+      "unit": "m",
+      "status": "placeholder",
+      "note": "Depth to icy soil"
+    },
+    "glacier_depth_min": {
+      "value": 0.3,
+      "unit": "m",
+      "status": "sourced",
+      "source": "Fresh mid-latitude craters expose ice at 0.3-2 m (Byrne et al. 2009; Physics Bible 2)",
+      "note": "Overburden over glacier ice"
+    },
+    "glacier_depth_max": {
+      "value": 2,
+      "unit": "m",
+      "status": "sourced",
+      "source": "Physics Bible 2",
+      "note": "Overburden over glacier ice"
+    },
+    "radius_min": {
+      "value": 40,
+      "unit": "m",
+      "status": "placeholder",
+      "note": "Core radius of the smallest icy soil patch (its organic outline wobbles and breaks past it)"
+    },
+    "radius_max": {
+      "value": 90,
+      "unit": "m",
+      "status": "placeholder",
+      "note": "Core radius of the largest icy soil patch; its water is its shape's area x field_layer x field_soil_density x its fraction"
+    },
+    "hint_error": {
+      "value": 150,
+      "unit": "m",
+      "status": "placeholder",
+      "note": "An orbital hint's centre lies up to this far from its deposit's centre (SWIM-style maps narrow the search but never give exact spots)"
+    },
+    "hint_radius": {
+      "value": 250,
+      "unit": "m",
+      "status": "placeholder",
+      "note": "Radius of the fuzzy circle the player sees for each hint"
+    },
+    "false_hints": {
+      "value": 6,
+      "unit": "1",
+      "status": "lever",
+      "note": "Hints with no ice under them, drawn in the same ring. 0.1: raised from 2 so a hint is a real gamble and the odds mean something"
+    },
+    "scouted_count": {
+      "value": 0,
+      "unit": "1",
+      "status": "placeholder",
+      "note": "0.1: off. The scenario's own near ice patch (ground.json) is the known one; this would add a second, drawn one"
+    },
+    "scouted_min_m": {
+      "value": 200,
+      "unit": "m",
+      "status": "placeholder",
+      "note": "Nearest a scouted deposit lies from the landing site. Not sourced"
+    },
+    "sheet_count_min": {
+      "value": 1,
+      "unit": "1",
+      "status": "lever",
+      "source": "Ivo 2026-12-08 (ice mine design): 1 to 2 rich deposits a map",
+      "note": "Exactly one rich ice sheet a map (Ivo 2026-12-10), in the guaranteed small crater (terrain.ground.ice_crater)"
+    },
+    "sheet_count_max": {
+      "value": 1,
+      "unit": "1",
+      "status": "lever",
+      "source": "Ivo 2026-12-08",
+      "note": "Exactly one (Ivo 2026-12-10)"
+    },
+    "sheet_distance_min": {
+      "value": 1000,
+      "unit": "m",
+      "status": "lever",
+      "source": "Ivo 2026-12-08: 1 to 2 km from the start",
+      "note": "Nearest an ice sheet lies from the landing site"
+    },
+    "sheet_distance_max": {
+      "value": 1450,
+      "unit": "m",
+      "status": "lever",
+      "source": "Ivo 2026-12-08: 1 to 2 km",
+      "note": "Farthest: trimmed to the rover's reach (rover.manual_range_m, 1500 m from the pad) so its haul trip can serve a mine there. A pipeline needs no reach"
+    },
+    "sheet_fraction_min": {
+      "value": 0.6,
+      "unit": "kg/kg",
+      "status": "sourced",
+      "source": "Stuurman et al. 2016 (GRL, SHARAD, Utopia Planitia): 50 to 85% water ice by volume, the rest dust and rock. Read 2026-12-08",
+      "note": "Water mass fraction of the leanest sheet: the middle of Stuurman's range"
+    },
+    "sheet_fraction_max": {
+      "value": 0.9,
+      "unit": "kg/kg",
+      "status": "sourced",
+      "source": "Dundas et al. 2018 (Science 359:199): the scarps expose relatively clean, layered ice; the SWIM maps find the ice purest near the surface (Morgan et al. 2021, Nat Astron). deposits.glacier_fraction is 0.9. Read 2026-12-08",
+      "note": "Water mass fraction of the richest sheet"
+    },
+    "sheet_cover_min": {
+      "value": 1,
+      "unit": "m",
+      "status": "sourced",
+      "source": "Dundas et al. 2018: the ice begins 1 to 2 m below the surface at the scarps. Read 2026-12-08",
+      "note": "Least overburden (dry regolith and ice-cemented soil) over the sheet"
+    },
+    "sheet_cover_max": {
+      "value": 10,
+      "unit": "m",
+      "status": "sourced",
+      "source": "Stuurman et al. 2016: a soil covering about 1 to 10 m thick (3 to 33 ft). Read 2026-12-08",
+      "note": "Most overburden over the sheet"
+    },
+    "sheet_thickness_min": {
+      "value": 80,
+      "unit": "m",
+      "status": "sourced",
+      "source": "Stuurman et al. 2016: 80 to 170 m thick (260 to 560 ft); Dundas et al. 2018: over 100 m. Read 2026-12-08",
+      "note": "Thinnest sheet below its cover"
+    },
+    "sheet_thickness_max": {
+      "value": 170,
+      "unit": "m",
+      "status": "sourced",
+      "source": "Stuurman et al. 2016. Read 2026-12-08",
+      "note": "Thickest sheet below its cover"
+    },
+    "sheet_radius_min": {
+      "value": 60,
+      "unit": "m",
+      "status": "placeholder",
+      "note": "Game choice: the footprint of the rich patch mapped near the base. The real sheets span hundreds of thousands of km2 (Utopia: about 375,000 km2); this is only where the mapped ice is shallowest and cleanest"
+    },
+    "sheet_radius_max": {
+      "value": 150,
+      "unit": "m",
+      "status": "placeholder",
+      "note": "Game choice, as sheet_radius_min. Even a 60 m patch 80 m thick at 60% holds about 500,000 t of water: centuries of a 1000-crew colony"
+    },
+    "sheet_crater_floor_min": {
+      "value": 40,
+      "unit": "m",
+      "status": "placeholder",
+      "note": "Game choice: a crater floor at least this wide (radius) holds the sheet's centre; craters cut through the cover and show the ice (Byrne et al. 2009; Dundas et al. 2018). With none in the ring the sheet lies on the open plain"
+    },
+    "sheet_floor_share": {
+      "value": 0.65,
+      "unit": "1",
+      "status": "placeholder",
+      "note": "A crater's open floor as a share of its radius: inside the rim band, which starts at terrain.ground craters.rim_inner (0.72) less its wobble"
+    },
+    "sheet_ice_density": {
+      "value": 917,
+      "unit": "kg/m3",
+      "status": "sourced",
+      "source": "Water ice Ih at 0 C, 917 kg/m3 (CRC Handbook)",
+      "note": "Bulk density used for the sheet's water: volume x density x water fraction"
+    },
+    "scouted_max_m": {
+      "value": 450,
+      "unit": "m",
+      "status": "placeholder",
+      "note": "Farthest a scouted deposit lies from the landing site (the pad is about 10 m from the site, so it stays inside rover.manual_range_m). Not sourced"
+    },
+    "hint_signal_real": {
+      "value": [
+        0.1,
+        0.2,
+        0.3,
+        0.4
+      ],
+      "unit": "1",
+      "status": "assumption",
+      "note": "0.1: each hint shows one of four signal strengths (weak to strong). A hint over real ice draws its strength with these weights; the odds the player sees come from these and hint_signal_false (Bayes over the expected counts), so '65%' really is right about 65% of the time"
+    },
+    "hint_signal_false": {
+      "value": [
+        0.4,
+        0.3,
+        0.2,
+        0.1
+      ],
+      "unit": "1",
+      "status": "assumption",
+      "note": "0.1: the same for a false hint (no ice under it): mostly weak signals"
+    }
+  },
+  "fog": {
+    "_about": "0.1 scouting fog (old rover-explore-fog numbers): an explored grid (50 m cells: what the ground looks like) and a surveyed grid (20 m cells: whether there is ice under it). Both are bit grids in the save. Walking outside explores; standing still at one spot outside for survey_time maps a disc for ice (crew EVA survey, until rovers come).",
+    "explored_cell": {
+      "value": 50,
+      "unit": "m",
+      "status": "placeholder",
+      "source": "old world.fog_cell_m",
+      "note": "Side of an explored fog cell"
+    },
+    "surveyed_cell": {
+      "value": 20,
+      "unit": "m",
+      "status": "lever",
+      "source": "old world.survey_cell_m",
+      "note": "Side of a surveyed (ice-mapped) cell"
+    },
+    "start_explored": {
+      "value": 300,
+      "unit": "m",
+      "status": "placeholder",
+      "source": "old world.fog_lander_m",
+      "note": "Cells within this of the base hub are explored from sol 0 (the landing approach saw them)"
+    },
+    "start_surveyed": {
+      "value": 120,
+      "unit": "m",
+      "status": "assumption",
+      "note": "0.1: ground within this of the base hub is ice-mapped from sol 0 (the landing site was chosen over its near ice patch)"
+    },
+    "colonist_explore": {
+      "value": 60,
+      "unit": "m",
+      "status": "placeholder",
+      "source": "old world.fog_colonist_m",
+      "note": "Cells within this of a colonist walking outside are explored (and stay explored)"
+    },
+    "survey_radius": {
+      "value": 60,
+      "unit": "m",
+      "status": "assumption",
+      "note": "0.1 crew EVA survey: a colonist who stands at one spot outside for survey_time maps the ground ice within this (a hand-carried ground-penetrating radar or neutron probe sweep). Rovers map a wider strip later"
+    },
+    "survey_time": {
+      "value": 1,
+      "unit": "h",
+      "status": "assumption",
+      "note": "0.1 crew EVA survey: standing time at one spot before its disc is mapped"
     }
   }
 }

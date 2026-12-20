@@ -15,7 +15,8 @@ namespace MarsColony.Sim;
 /// Quarried from the old game's Pathfinder (8-way steps, no corner cutting, footprints grown by a body's clearance, nearest free cell,
 /// corners kept by line of sight), not its shape: no per-colonist A*, no statics, no wear. The map (World layer) blocks its cells too:
 /// boulders, rims, pits, outcrops and ground steeper than the walk limit (terrain.slopes.walk_max), read once when a site's grid is made;
-/// on the flat build zone it blocks nothing, so a start costs what it did.
+/// on the flat build zone it blocks nothing, so a start costs what it did. A walk with an end off the site's grid (a survey spot out on
+/// the map) gets a grid of its own on the map's 2 m cells, made for that walk and dropped (FarGrid).
 /// The fields are filled lazily under one lock: a field is a pure function of the layout, so who asks first never changes an answer.
 /// </summary>
 internal sealed class NavMap
@@ -26,7 +27,7 @@ internal sealed class NavMap
     static readonly int[] StepY = { 0, 0, 1, -1, 1, 1, -1, -1 };
 
     readonly Model _m;
-    readonly double _cell, _body, _pass, _margin, _dockGap;
+    readonly double _cell, _body, _pass, _margin, _dockGap, _farMargin;
     readonly object _gate = new();
 
     // per site, the grid: origin (world m), size in cells, blocked cells; made on first use
@@ -52,7 +53,7 @@ internal sealed class NavMap
 
     sealed class Grid
     {
-        public double X0, Y0;
+        public double X0, Y0, Cell;
         public int W, H;
         public bool[] Blocked = Array.Empty<bool>();
         // the footprints in the box grown by the pass clearance, for line checks against the real shapes: x0, x1, y0, y1 each
@@ -70,6 +71,7 @@ internal sealed class NavMap
         _m = m;
         var crew = m.Data.Crew;
         _cell = crew.Need("nav_cell_m"); _body = crew.Need("nav_body_m"); _pass = crew.Need("nav_pass_m"); _margin = crew.Need("nav_margin_m"); _dockGap = crew.Need("nav_dock_gap_m");
+        _farMargin = crew.Need("nav_far_margin_m");
         int S = m.SiteId.Length;
         _grid = new Grid?[S];
         _inherit = old != null && old._grid.Length == S ? (Grid?[])old._grid.Clone() : new Grid?[S];
@@ -184,6 +186,8 @@ internal sealed class NavMap
         lock (_gate)
         {
             var g = GridOf(site);
+            // an end off the site's grid (a survey spot out on the map): a grid for this walk alone, on the map's own cells
+            if (!OnGrid(g, x0, y0) || !OnGrid(g, x1, y1)) { g = FarGrid(x0, y0, x1, y1); shared = false; }
             if (Clear(g, x0, y0, x1, y1)) return 0;
             ushort[] field;
             if (shared)
@@ -247,7 +251,7 @@ internal sealed class NavMap
             minX = Math.Min(minX, m.BX[b] - m.BHalfX[b]); maxX = Math.Max(maxX, m.BX[b] + m.BHalfX[b]);
             minY = Math.Min(minY, m.BY[b] - m.BHalfY[b]); maxY = Math.Max(maxY, m.BY[b] + m.BHalfY[b]);
         }
-        var g = new Grid { X0 = minX - _margin, Y0 = minY - _margin };
+        var g = new Grid { X0 = minX - _margin, Y0 = minY - _margin, Cell = _cell };
         g.W = (int)Math.Ceiling((maxX - minX + 2 * _margin) / _cell);
         g.H = (int)Math.Ceiling((maxY - minY + 2 * _margin) / _cell);
         g.Blocked = new bool[g.W * g.H];
@@ -282,6 +286,44 @@ internal sealed class NavMap
         _inherit[site] = null;
         return _grid[site] = g;
     }
+
+    static bool OnGrid(Grid g, double x, double y) => x >= g.X0 && y >= g.Y0 && x < g.X0 + g.W * g.Cell && y < g.Y0 + g.H * g.Cell;
+
+    /// <summary>A one-off grid for a walk with an end out on the map: the box round both ends plus a margin, on the map's cells (2 m), every
+    /// building's footprint and the map's rocks, rims and steep ground blocked. Made per walk (a player's order, a few a sol), never kept.</summary>
+    Grid FarGrid(double x0, double y0, double x1, double y1)
+    {
+        var m = _m;
+        var world = m.World;
+        double cell = world.CellM;
+        var g = new Grid { Cell = cell };
+        g.X0 = Math.Floor((Math.Min(x0, x1) - _farMargin) / cell) * cell; g.Y0 = Math.Floor((Math.Min(y0, y1) - _farMargin) / cell) * cell;
+        g.W = (int)Math.Ceiling((Math.Max(x0, x1) + _farMargin - g.X0) / cell); g.H = (int)Math.Ceiling((Math.Max(y0, y1) + _farMargin - g.Y0) / cell);
+        g.Blocked = new bool[g.W * g.H];
+        double gx1 = g.X0 + g.W * cell, gy1 = g.Y0 + g.H * cell;
+        var box = new List<double>();
+        for (int b = 0; b < m.BuildingCount; b++)
+        {
+            double hx = m.BHalfX[b] + _body, hy = m.BHalfY[b] + _body;
+            if (m.BX[b] + hx < g.X0 || m.BX[b] - hx > gx1 || m.BY[b] + hy < g.Y0 || m.BY[b] - hy > gy1) continue;
+            double px = m.BHalfX[b] + _pass, py = m.BHalfY[b] + _pass;
+            box.Add(m.BX[b] - px); box.Add(m.BX[b] + px); box.Add(m.BY[b] - py); box.Add(m.BY[b] + py);
+            int cx0 = Math.Max(0, (int)Math.Ceiling((m.BX[b] - hx - g.X0) / cell - 0.5)), cx1 = Math.Min(g.W - 1, (int)Math.Floor((m.BX[b] + hx - g.X0) / cell - 0.5));
+            int cy0 = Math.Max(0, (int)Math.Ceiling((m.BY[b] - hy - g.Y0) / cell - 0.5)), cy1 = Math.Min(g.H - 1, (int)Math.Floor((m.BY[b] + hy - g.Y0) / cell - 0.5));
+            for (int y = cy0; y <= cy1; y++)
+                for (int x = cx0; x <= cx1; x++) g.Blocked[x + y * g.W] = true;
+        }
+        g.Box = box.ToArray();
+        var rough = new bool[g.W * g.H];
+        for (int y = 0; y < g.H; y++)
+            for (int x = 0; x < g.W; x++)
+                if (world.WalkBlocked(g.X0 + (x + 0.5) * cell, g.Y0 + (y + 0.5) * cell)) { rough[x + y * g.W] = true; g.Blocked[x + y * g.W] = true; }
+        g.Rough = rough;
+        FarGridsMade++;
+        return g;
+    }
+
+    public int FarGridsMade { get; private set; }
 
     /// <summary>Distances (tenths of a cell step, 8-way, no corner cutting) from every free cell to the cell nearest (sx, sy).</summary>
     ushort[] MakeField(Grid g, double sx, double sy, ushort[]? into)
@@ -349,9 +391,9 @@ internal sealed class NavMap
         return -1;
     }
 
-    int CellX(Grid g, double x) => (int)Math.Floor((x - g.X0) / _cell);
-    int CellY(Grid g, double y) => (int)Math.Floor((y - g.Y0) / _cell);
-    (double X, double Y) Centre(Grid g, int c) => (g.X0 + (c % g.W + 0.5) * _cell, g.Y0 + (c / g.W + 0.5) * _cell);
+    static int CellX(Grid g, double x) => (int)Math.Floor((x - g.X0) / g.Cell);
+    static int CellY(Grid g, double y) => (int)Math.Floor((y - g.Y0) / g.Cell);
+    static (double X, double Y) Centre(Grid g, int c) => (g.X0 + (c % g.W + 0.5) * g.Cell, g.Y0 + (c / g.W + 0.5) * g.Cell);
 
     /// <summary>Whether a straight walk from a to b keeps the pass clearance from every footprint near the site (slab test on each grown
     /// footprint). A footprint that holds either end does not count, so a spot at a building's edge can still be left and reached.</summary>
@@ -377,7 +419,7 @@ internal sealed class NavMap
     bool ClearOfRough(Grid g, bool[] rough, double ax, double ay, double bx, double by)
     {
         double len = Math.Sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
-        int n = (int)Math.Ceiling(len / (0.5 * _cell));
+        int n = (int)Math.Ceiling(len / (0.5 * g.Cell));
         int first = CellX(g, ax) + CellY(g, ay) * g.W, last = CellX(g, bx) + CellY(g, by) * g.W;
         for (int k = 1; k < n; k++)
         {

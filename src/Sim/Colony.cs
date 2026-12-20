@@ -163,6 +163,7 @@ public sealed partial class Colony
 
         _genWBy = new double[m.GBuilding.Length]; _levelBefore = new double[m.StoreCount];
         InitWalk(crew);
+        InitSurvey();
         InitRhythm(crew);
         InitOrders(crew);
         HeatNumbers(crew);
@@ -246,6 +247,7 @@ public sealed partial class Colony
         _sleepDrainS = o._sleepDrainS; _sleepFillS = o._sleepFillS; _sleepFrom = o._sleepFrom; _sleepTo = o._sleepTo;
         _genWBy = new double[M.GBuilding.Length]; _levelBefore = new double[M.StoreCount];
         CopyWalk(o);
+        CopySurvey(o);
         CopyRhythm(o);
         CopyOrders(o);
         CopyHeatWear(o);
@@ -760,6 +762,7 @@ public sealed partial class Colony
 
         // colonists: walk their legs, take the airlock, go to bed (Walk.cs)
         Walk(_time + dt);
+        Survey(_time + dt);
 
         _time += dt;
         _tick++;

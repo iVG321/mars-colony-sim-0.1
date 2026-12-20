@@ -45,7 +45,9 @@ public sealed class WorldMap
     public double WalkMaxDeg { get; }
     public double RoverMaxDeg { get; }
     public double BuildMaxDeg { get; }
-    public double BakeMs { get; }
+    public double BakeMs { get; private set; }
+    /// <summary>The hidden deposits, the orbital hints and the fog grids' geometry (Scouting.cs).</summary>
+    public Scouting Scout { get; private set; } = null!;
 
     /// <summary>Bytes the baked arrays hold.</summary>
     public long Bytes => Height.LongLength * 4 + Kind.LongLength + Slope.LongLength + Rubble.LongLength;
@@ -112,9 +114,12 @@ public sealed class WorldMap
                 slope[i + j * w] = (byte)Math.Clamp(Math.Round(deg * 4), 0, 255);
             }
         });
-        return new WorldMap(seed, terrain, x0, y1, cell, w, dd, h, kind, slope, rubble, new SiteBox(fx0, fy0, fx1, fy1),
-            d.Number("terrain.slopes.walk_max", "deg"), d.Number("terrain.slopes.rover_max", "deg"), d.Number("terrain.slopes.build_max", "deg"),
-            sw.Elapsed.TotalMilliseconds);
+        var map = new WorldMap(seed, terrain, x0, y1, cell, w, dd, h, kind, slope, rubble, new SiteBox(fx0, fy0, fx1, fy1),
+            d.Number("terrain.slopes.walk_max", "deg"), d.Number("terrain.slopes.rover_max", "deg"), d.Number("terrain.slopes.build_max", "deg"), 0);
+        // the hidden deposits and orbital hints (step 2), from the same seed and the terrain just drawn
+        map.Scout = new Scouting(d, map, terrain, (first.X0 + first.X1) / 2, (first.Y0 + first.Y1) / 2, seed);
+        map.BakeMs = sw.Elapsed.TotalMilliseconds;
+        return map;
     }
 
     // ---- frames

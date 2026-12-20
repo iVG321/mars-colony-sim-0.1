@@ -405,7 +405,7 @@ public sealed partial class Colony
 
     const int IndoorSpots = 8;
     /// <summary>Corners a leg keeps (a buffer size, not physics): a longer route walks its last stretch straight.</summary>
-    internal const int ViaMax = 16;
+    internal const int ViaMax = 32;
 
     /// <summary>Bedtime for colonist i at t: at night, with nothing in their hands, unless a one-off order of the player's keeps them up.</summary>
     bool NightFor(int i, double t) => IsNight(LocalHourAt(t)) && _cCarry[i] <= 0 && (_cByYou[i] < 0 || _cJob[i] == JobRest || _cOrderFor[i] >= 0);

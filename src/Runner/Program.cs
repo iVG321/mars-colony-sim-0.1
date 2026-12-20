@@ -13,6 +13,8 @@ public static class Program
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     /// <summary>--seed N or random: the map's seed (World layer). Unset: data/world.json's default_seed, so runs and benches repeat.</summary>
+    internal static int Scouts;
+    internal static string? SaveTo;
     internal static ulong? MapSeed;
 
     /// <summary>One line on the map a run stands on: its seed, the bake's cost and how rough it is.</summary>
@@ -52,6 +54,8 @@ public static class Program
                 case "--build-run": buildRun = true; break; // the --place sites tick by tick: when each stands, pad waits, plant seats (BuildRun.cs)
                 case "--trace-sites": traceSites = true; break; // every sim hour while a site stands: kit, work, crew, the why
                 case "--needs-at": needsAt.AddRange(args[++i].Split(',').Select(x => double.Parse(x, Inv))); break; // sol[,sol...]: HALE-9's line and what needs you, on the game's 150-sol forecast
+                case "--save-to": SaveTo = args[++i]; break; // write the colony to this file at the run's end (the game loads it with --saves DIR --load NAME)
+                case "--scout": Scouts = int.Parse(args[++i], Inv); break; // N colonists survey the orbital hints on foot by day (ScoutBot.cs)
                 case "--follow-hints": followHints = true; break; // a player who presses HALE-9's hint buttons: every 6 sim hours, the most pressing hint's button
                 case "--place-auto": // kind[,kind...]: sites placed at the start where Spots.Find puts them (a free dock, else rings round the base)
                     foreach (var k in args[++i].Split(',')) places.Add(new PlaceOrder(k, double.NaN, double.NaN, 0));
@@ -160,6 +164,8 @@ public static class Program
         needsAt = needsAt?.OrderBy(x => x).ToList() ?? new List<double>();
         int lastBotSlot = -1;
         var stormCheck = new StormCheck();   // HALE-9's storm check: the worst inside every storm (StormCheck.cs)
+        var scoutBot = Scouts > 0 ? new ScoutBot(Scouts) : null;
+        double scoutSol = 0;
         var host = ColonyHost.Load(dataDir, scenario, crew, MapSeed);
         PrintMap(host);
         foreach (var o0 in places)
@@ -197,6 +203,11 @@ public static class Program
             var snapHour = tickSnap.LocalHour;
             if (Math.Floor(snapHour) != Math.Floor(lastHour) || t == total - 1)
                 stormCheck.Sample(tickSnap, t == total - 1);   // the tick's own snapshot: a second one an hour cost 0.25 ms/tick at 1000 crew
+            if (scoutBot != null && Math.Floor(snapHour) != Math.Floor(lastHour))
+            {
+                scoutBot.Hour(host, tickSnap);
+                if (Math.Floor(tickSnap.Sol) != scoutSol) { scoutSol = Math.Floor(tickSnap.Sol); scoutBot.Sol(host, tickSnap); }
+            }
             int botSlot = (int)Math.Floor(host.TimeS / host.SolS * 4);
             while (needsAt.Count > 0 && host.TimeS / host.SolS >= needsAt[0])
             {
@@ -256,6 +267,7 @@ public static class Program
         Console.WriteLine(string.Format(Inv, "ran {0} ticks: {1:0.000} ms/tick for the colony; forecasts and reports took {2:0.0} s", total, simMs / total, forecastMs / 1000));
         Report(host, horizon, whyAll: true);
         var end = host.Snapshot();
+        if (SaveTo != null) { host.Save(SaveTo); Console.WriteLine($"saved to {SaveTo}"); }
         Console.WriteLine(end.Crew.Dead == 0 ? "DONE: 0 deaths, ledgers balanced every tick, no negative stock" : $"FAILED: {end.Crew.Dead} deaths");
         return end.Crew.Dead == 0 ? 0 : 1;
     }
