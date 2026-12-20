@@ -21,6 +21,14 @@ public static partial class Deck
             new("Driver", v.DriverName ?? (v.HasSeat ? "none" : "drives itself"), Tone.Calm, "A colonist who does drive work takes the seat when it has a trip, like a plant seat"),
             new("Driven", string.Format(Inv, "{0:0.0} km", v.OdometerM / 1000)),
         };
+        if (v.CargoCapKg > 0)
+        {
+            string to = v.HaulTo != null ? s.Buildings.FirstOrDefault(b => b.Id == v.HaulTo)?.Name ?? v.HaulTo : null!;
+            state.Add(new DeckRow("Trailer", string.Format(Inv, "{0:0} of {1:0} kg", v.CargoKg, v.CargoCapKg), Tone.Calm,
+                "Hauls a dig site's spoil to the soil oven when a bin holds half a load and the base has room. Each haul takes a driver's day time"));
+            if (v.HaulFrom != null || v.HaulTo != null)
+                state.Add(new DeckRow("Haul", (v.HaulFrom != null ? (s.Buildings.FirstOrDefault(b => b.Id == v.HaulFrom)?.Name ?? v.HaulFrom) + " → " : "→ ") + (to ?? "base")));
+        }
         if (v.Radar > 0) state.Add(new DeckRow("Ground radar", string.Format(Inv, "{0:0} m strip each side", v.Radar), Tone.Calm, "Maps the ground for ice either side of its tracks: a find is likely, not sure, until a colonist surveys it on foot"));
         bool battLimit = v.ReachBatteryM <= v.ReachDarkM;
         var reach = new List<DeckRow>

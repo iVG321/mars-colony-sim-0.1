@@ -276,8 +276,7 @@ public sealed partial class Colony
             bool dug = false;
             for (int c = 0; c < m.ConvCount && !dug; c++) dug = m.CGround[c] == p;
             if (!dug) continue;
-            string kind = _sites.Ground[p].Kind;
-            list.Add((p, m.Data.Ground.TryGetValue(kind, out var gd) ? gd.Name : kind, Math.Max(0, m.GroundCapKg[p] - _groundDug[p]), _groundDug[p]));
+            list.Add((p, m.GroundName(p), Math.Max(0, m.GroundCapKg[p] - _groundDug[p]), _groundDug[p]));
         }
         return list;
     }
@@ -598,6 +597,10 @@ public sealed partial class Colony
                     _p.DFull[d] = _siteSparesAsk[idx];
                     _p.DMin[d] = 0;
                     break;
+                case 11: // a haul pickup's store: the vehicle loading there, as fast as it loads, up to the room in its cargo (Haul.cs)
+                    _p.DFull[d] = LoadAskKg(idx, dt);
+                    _p.DMin[d] = 0;
+                    break;
                 case 10: // a pad's charging post: the vehicle on its bay, as fast as post and vehicle allow, up to the room in its battery (Vehicles.cs)
                     _p.DFull[d] = DockAskJ(idx, dt);
                     _p.DMin[d] = 0;
@@ -816,6 +819,9 @@ public sealed partial class Colony
         double vErr = VehicleEnergyError();
         if (Math.Abs(vErr) > 1e-9 * Math.Max(1, Math.Max(_vEIn, _vE0)))
             throw new LedgerException($"vehicle energy ledger off by {vErr} J at tick {_tick}");
+        double haulErr = AllCargoKg() - (_haulLoadedKg - _haulTippedKg);
+        if (Math.Abs(haulErr) > 1e-9 * Math.Max(1, _haulLoadedKg))
+            throw new LedgerException($"haul ledger off by {haulErr} kg at tick {_tick}");
         double heatErr = HeatError();
         if (Math.Abs(heatErr) > 1e-9 * Math.Max(1, Math.Max(Math.Max(_heatIn, _heatOut), Math.Abs(_heat0))))
             throw new LedgerException($"heat ledger off by {heatErr} J at tick {_tick}");
@@ -903,6 +909,7 @@ public sealed partial class Colony
         foreach (double k in _mHave) sum += k;
         foreach (double c in _cCarry) sum += c;
         foreach (double j in _jSpares) sum += j;
+        sum += AllCargoKg();
         return sum;
     }
 

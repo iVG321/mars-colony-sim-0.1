@@ -55,8 +55,7 @@ public sealed partial class Colony
             for (int k = 0; k < m.COutCount[c] && o < 0; k++) if (m.COutNet[m.COutStart[c] + k] >= 0) o = m.COutStart[c] + k;
             if (o < 0) continue;
             double y = m.COutRate[o] / m.CGroundRate[c]; // the yield per kg dug
-            string kind = _sites.Ground[gp].Kind;
-            groundOf[m.CBuilding[c]] = new GroundSnap(m.Data.Ground.TryGetValue(kind, out var gd) ? gd.Name : kind, m.ResId[m.NetRes[m.COutNet[o]]],
+            groundOf[m.CBuilding[c]] = new GroundSnap(m.GroundName(gp), m.ResId[m.NetRes[m.COutNet[o]]],
                 Math.Max(0, m.GroundCapKg[gp] - _groundDug[gp]) * y, m.GroundCapKg[gp] * y);
         }
         var flows = BuildingFlows();
@@ -375,7 +374,7 @@ public sealed partial class Colony
         }
         double minBat = double.MaxValue;
         for (int n = 0; n < m.NetCount; n++)
-            if (m.NetRes[n] == m.ResPower && m.NetCap[n] > 0) minBat = Math.Min(minBat, NetLevelNow(n) / m.NetCap[n]);
+            if (m.NetRes[n] == m.ResPower && m.NetCap[n] > 0 && m.NetOwner[n] < 0) minBat = Math.Min(minBat, NetLevelNow(n) / m.NetCap[n]);
         double minK = double.NaN, maxK = double.NaN;
         for (int s = 0; s < m.SiteId.Length; s++)
         {
@@ -394,7 +393,7 @@ public sealed partial class Colony
             for (int i = 0; i < _r.CutCount; i++)
             {
                 ref readonly var cut = ref _r.Cuts[i];
-                if (m.NetRes[cut.Net] == m.ResPower && (cut.Reason == CutReason.BatteryFloor || cut.Cause == CutReason.BatteryFloor)) floorBands |= 1 << cut.Band;
+                if (m.NetRes[cut.Net] == m.ResPower && m.NetOwner[cut.Net] < 0 && (cut.Reason == CutReason.BatteryFloor || cut.Cause == CutReason.BatteryFloor)) floorBands |= 1 << cut.Band;
             }
         return new Probe(minO2, maxCo2, minWater, minFood, minBat == double.MaxValue ? 0 : minBat, _dead, minK, maxK, broken)
             { SparesKg = spares, RepairKg = m.CommonRepairKg, FloorBands = floorBands };

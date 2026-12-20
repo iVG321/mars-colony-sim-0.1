@@ -70,7 +70,7 @@ public static partial class Models
         "habitat_h1" => Habitat(accent, 1),
         "command_hub" or "grow_module" or "wind_turbine" or "cargo_pad" or "charging_pad" => KitModel(model, w, d, h, accent, variant),
         "digger" or "smelter" or "workshop" or "metal_shop" or "polymer_plant" or "slag_heap" or "press" => KitModel(model, w, d, Math.Max(h, 2.6f), accent, variant),   // Models.Industry.cs
-        "ice_drill" or "ice_melter" or "water_recycler" or "water_tank" => KitModel(model, w, d, h, accent, variant),   // Models.Water.cs
+        "ice_drill" or "ice_melter" or "water_recycler" or "water_tank" or "dig_site" or "soil_oven" => KitModel(model, w, d, h, accent, variant),   // Models.Water.cs
         "oxygen_unit" or "oxygen_unit_twin" or "oxygen_works" or "stack_skid" or "gas_works" or "air_plant" or "amine_scrubber" or "gas_tanks" => AirModel(model, w, d, accent),   // Models.Air.cs
         "airlock" => KitModel("suitport_shell", w, d, 3.3f, accent, null, 1),
         "airlock_mars" => KitModel("suitport_shell", w, d, 3.3f, accent, null, 3),   // the Mars-built lock: the vessel's T3 look (brick berm, Mars steel)

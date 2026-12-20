@@ -10,7 +10,7 @@ namespace MarsColony.View;
 /// </summary>
 public sealed partial class VehicleLayer : Node3D
 {
-    readonly Dictionary<string, (Node3D Body, Node3D Driver)> _bodies = new(StringComparer.Ordinal);
+    readonly Dictionary<string, (Node3D Body, Node3D Driver, Node3D? Load)> _bodies = new(StringComparer.Ordinal);
     readonly MultiMesh _tracks = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new PlaneMesh { Size = new Vector2(0.45f, 4.2f) }, InstanceCount = 0 };
     readonly MeshInstance3D _leg = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _ring = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
@@ -65,6 +65,13 @@ public sealed partial class VehicleLayer : Node3D
             if (!_bodies.TryGetValue(v.Id, out var b)) { b = Build(v); _bodies[v.Id] = b; }
             b.Body.Transform = WorldOf(v, t);
             b.Driver.Visible = v.Aboard;
+            if (b.Load != null)
+            {
+                // the load heaped in the trailer: grows with what it carries
+                float f = v.CargoCapKg > 0 ? (float)Math.Clamp(v.CargoKg / v.CargoCapKg, 0, 1) : 0;
+                b.Load.Visible = f > 0.01f;
+                b.Load.Scale = new Vector3(1, Math.Max(0.05f, f), 1);
+            }
         }
         DrawTracks(s);
         var sel = picked != null ? s.Vehicles.FirstOrDefault(v => v.Id == picked) : null;
@@ -76,7 +83,7 @@ public sealed partial class VehicleLayer : Node3D
     // ---------------------------------------------------------------- the model
 
     /// <summary>A rover from its size and abilities: a chassis on six wheels, a battery deck, a seat with a roll bar, a radar mast if it has one.</summary>
-    (Node3D, Node3D) Build(VehicleSnap v)
+    (Node3D, Node3D, Node3D?) Build(VehicleSnap v)
     {
         float L = (float)Math.Max(1.5, v.LengthM), W = (float)Math.Max(1.2, v.WidthM);
         var root = new Node3D { Name = v.Id };
@@ -116,8 +123,33 @@ public sealed partial class VehicleLayer : Node3D
         driver.AddChild(new MeshInstance3D { Mesh = new CapsuleMesh { Radius = 0.2f, Height = 0.8f }, Position = new Vector3(L * 0.2f, deckY + 0.85f, W * 0.18f), MaterialOverride = suit });
         driver.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.17f, Height = 0.34f }, Position = new Vector3(L * 0.2f, deckY + 1.35f, W * 0.18f), MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.85f, 0.6f, 0.2f), Metallic = 0.7f, Roughness = 0.2f } });
         root.AddChild(driver);
+        Node3D? load = null;
+        if (v.CargoCapKg > 0)
+        {
+            // a cargo part: a two-wheel tipping trailer on a tow bar behind, its load a heap that grows with the cargo
+            float tl = 2.6f, tw = W * 0.92f, tx = -L / 2 - 0.7f - tl / 2, tY = wheelR * 1.5f;
+            root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.9f, 0.08f, 0.1f) }, Position = new Vector3(-L / 2 - 0.35f, deckY - 0.05f, 0), MaterialOverride = dark });
+            root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(tl, 0.1f, tw) }, Position = new Vector3(tx, tY, 0), MaterialOverride = chassis });
+            foreach (float side in new[] { -1f, 1f })
+            {
+                root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(tl, 0.5f, 0.06f) }, Position = new Vector3(tx, tY + 0.3f, side * (tw / 2 - 0.03f)), MaterialOverride = chassis });
+                root.AddChild(new MeshInstance3D
+                {
+                    Mesh = new CylinderMesh { TopRadius = wheelR, BottomRadius = wheelR, Height = 0.22f, RadialSegments = 14 },
+                    Position = new Vector3(tx, wheelR, side * (tw / 2 + 0.12f)), RotationDegrees = new Vector3(90, 0, 0), MaterialOverride = dark,
+                });
+            }
+            foreach (float end in new[] { -1f, 1f })
+                root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.5f, tw) }, Position = new Vector3(tx + end * (tl / 2 - 0.03f), tY + 0.3f, 0), MaterialOverride = accent });
+            load = new Node3D { Position = new Vector3(tx, tY + 0.05f, 0) };
+            var soil = new StandardMaterial3D { AlbedoColor = new Color(0.46f, 0.34f, 0.27f), Roughness = 1f };
+            load.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(tl - 0.2f, 0.45f, tw - 0.2f) }, Position = new Vector3(0, 0.22f, 0), MaterialOverride = soil });
+            load.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.9f, Height = 0.35f, RadialSegments = 12 }, Position = new Vector3(0, 0.62f, 0), MaterialOverride = soil });
+            load.Visible = false;
+            root.AddChild(load);
+        }
         AddChild(root);
-        return (root, driver);
+        return (root, driver, load);
     }
 
     // ---------------------------------------------------------------- tracks

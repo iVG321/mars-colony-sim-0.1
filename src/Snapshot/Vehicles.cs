@@ -53,7 +53,7 @@ public sealed class DrivePath
 }
 
 /// <summary>A vehicle's trip: none, a drawn survey route (then home), a spot (right click: drive there and wait), home.</summary>
-public enum VehicleTrip : byte { None, Survey, Go, Home }
+public enum VehicleTrip : byte { None, Survey, Go, Home, Haul, Park }
 
 /// <summary>The last word on a vehicle's trip.</summary>
 public enum VehicleWord : byte { None, TurnedBackBattery, Blocked, Done }
@@ -90,6 +90,12 @@ public sealed record VehicleSnap(string Id, string Kind, string Name, string Sit
     public double LengthM { get; init; }
     public double WidthM { get; init; }
     public VehicleWord Last { get; init; }
+    /// <summary>Its cargo (a trailer's load, kg) and what it holds at most; 0 and 0 without a cargo part.</summary>
+    public double CargoKg { get; init; }
+    public double CargoCapKg { get; init; }
+    /// <summary>On a haul: the building it loads at and the one it tips at (ids), else null.</summary>
+    public string? HaulFrom { get; init; }
+    public string? HaulTo { get; init; }
     public double ChargeFrac => CapacityJ > 0 ? ChargeJ / CapacityJ : 1;
     /// <summary>Where it is at sim time t (between snapshots): on its leg if it moves, else where it stands.</summary>
     public Pose PoseAt(double t) => Moving && Path is { Count: > 0 } p ? p.PoseAt(t - PathStartS) : new Pose(X, Y, Heading);

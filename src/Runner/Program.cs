@@ -14,6 +14,7 @@ public static class Program
 
     /// <summary>--seed N or random: the map's seed (World layer). Unset: data/world.json's default_seed, so runs and benches repeat.</summary>
     internal static int Scouts;
+    internal static bool Dig;
     internal static bool Drive;
     internal static double DriveCheckSol = double.NaN;
     internal static double PaceMs;
@@ -61,6 +62,7 @@ public static class Program
                 case "--pace-ms": PaceMs = double.Parse(args[++i], Inv); break; // after the drive bot sends routes, run 2 h of ticks at this wall pace (100 = 10x) and report the worst tick
                 case "--drive": Drive = true; break; // vehicles get a survey route every morning (DriveBot.cs)
                 case "--drive-check": DriveCheckSol = double.Parse(args[++i], Inv); Drive = true; break; // at that sol: save, load, run both an hour, compare
+                case "--dig": Dig = true; break; // a player who places a dig site on the first found icy regolith and a soil oven, then watches the hauls (HaulBot.cs)
                 case "--scout": Scouts = int.Parse(args[++i], Inv); break; // N colonists survey the orbital hints on foot by day (ScoutBot.cs)
                 case "--follow-hints": followHints = true; break; // a player who presses HALE-9's hint buttons: every 6 sim hours, the most pressing hint's button
                 case "--place-auto": // kind[,kind...]: sites placed at the start where Spots.Find puts them (a free dock, else rings round the base)
@@ -172,6 +174,8 @@ public static class Program
         var stormCheck = new StormCheck();   // HALE-9's storm check: the worst inside every storm (StormCheck.cs)
         var scoutBot = Scouts > 0 ? new ScoutBot(Scouts) : null;
         var driveBot = Drive ? new DriveBot() : null;
+        var haulBot = Dig ? new HaulBot() : null;
+        double haulSol = -1;
         bool driveOk = true;
         double scoutSol = 0;
         var host = ColonyHost.Load(dataDir, scenario, crew, MapSeed);
@@ -222,6 +226,11 @@ public static class Program
                 if (Math.Floor(tickSnap.Sol) != scoutSol) { scoutSol = Math.Floor(tickSnap.Sol); scoutBot.Sol(host, tickSnap); }
             }
             if (driveBot != null && Math.Floor(snapHour * 4) != Math.Floor(lastHour * 4)) { int sent = driveBot.Trips; driveBot.Hour(host, tickSnap); if (PaceMs > 0 && driveBot.Trips - sent >= 2) { paceLeft = 120; Console.WriteLine($"  pacing 120 ticks at {PaceMs:0} ms after {driveBot.Trips - sent} routes sent together"); } }
+            if (haulBot != null && Math.Floor(snapHour) != Math.Floor(lastHour))
+            {
+                haulBot.Hour(host, tickSnap);
+                if (Math.Floor(tickSnap.Sol) != haulSol) { haulSol = Math.Floor(tickSnap.Sol); haulBot.Sol(host, tickSnap); }
+            }
             if (!double.IsNaN(DriveCheckSol) && host.TimeS / host.SolS >= DriveCheckSol) { DriveCheckSol = double.NaN; driveOk = DriveBot.Check(host); }
             int botSlot = (int)Math.Floor(host.TimeS / host.SolS * 4);
             while (needsAt.Count > 0 && host.TimeS / host.SolS >= needsAt[0])
@@ -290,7 +299,8 @@ public static class Program
             Console.WriteLine($"drive bot: {driveBot.Trips} routes sent, {driveBot.Finds} radar finds, tracks {(end.Tracks?.Points.Length ?? 0) / 2} points");
             foreach (var v in end.Vehicles) Console.WriteLine(string.Format(Inv, "  {0} ({1}): {2}, battery {3:0}%, odometer {4:0.0} km", v.Id, v.Kind, v.Status, v.ChargeFrac * 100, v.OdometerM / 1000));
         }
-        return end.Crew.Dead == 0 && driveOk ? 0 : 1;
+        if (haulBot != null) Console.WriteLine($"haul bot: {haulBot.Hauls} loads tipped; mid-haul saves {(haulBot.SavesOk ? "load back equal" : "FAILED")}");
+        return end.Crew.Dead == 0 && driveOk && (haulBot?.SavesOk ?? true) ? 0 : 1;
     }
 
     static void Report(ColonyHost host, double horizon, bool whyAll)

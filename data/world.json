@@ -485,6 +485,13 @@
         "source": "InSight: >99% of its site under 15 deg (Fergason et al. 2017), the lander's limit",
         "note": "No building where any cell under it is steeper: too steep to level a pad"
       },
+      "dig_max": {
+        "value": 15,
+        "unit": "deg",
+        "status": "sourced",
+        "source": "Schuler et al., ISRU Pilot Excavator (IPEx) TRL 5 Design Overview, ASCEND 2024 (ntrs.nasa.gov/citations/20240008162): mobility designed for slopes up to 15 deg (old devices.json regolith_digger.dig_max_slope)",
+        "note": "Hauling and digging (vehicles design step 5): a dig site (a building whose header says digs) may stand off the flat build zone, with no levelled pad, where no cell under it is steeper than this and nothing blocks it (rocks, rims, pits). Lever: raise it to let dig sites onto rougher deposits"
+      },
       "pad_max_relief": {
         "value": 2.5,
         "unit": "m",

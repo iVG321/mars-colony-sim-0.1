@@ -45,6 +45,8 @@ public sealed class WorldMap
     public double WalkMaxDeg { get; }
     public double RoverMaxDeg { get; }
     public double BuildMaxDeg { get; }
+    /// <summary>The steepest ground a dig site may stand on out in the field (terrain.slopes.dig_max): no levelled pad, the robot works the slope.</summary>
+    public double DigMaxDeg { get; }
     public double BakeMs { get; private set; }
     /// <summary>The hidden deposits, the orbital hints and the fog grids' geometry (Scouting.cs).</summary>
     public Scouting Scout { get; private set; } = null!;
@@ -55,10 +57,10 @@ public sealed class WorldMap
     public static ulong DefaultSeed(DataSet d) => d.Get("world.default_seed").UInt64();
 
     WorldMap(ulong seed, Terrain terrain, double x0, double y1, double cell, int w, int d, float[] h, byte[] k, byte[] s, bool[] rubble, SiteBox flat,
-        double walk, double rover, double build, double ms)
+        double walk, double rover, double build, double dig, double ms)
     {
         (Seed, Terrain, X0, Y1, CellM, W, D, Height, Kind, Slope, Rubble, Flat) = (seed, terrain, x0, y1, cell, w, d, h, k, s, rubble, flat);
-        (WalkMaxDeg, RoverMaxDeg, BuildMaxDeg, BakeMs) = (walk, rover, build, ms);
+        (WalkMaxDeg, RoverMaxDeg, BuildMaxDeg, DigMaxDeg, BakeMs) = (walk, rover, build, dig, ms);
     }
 
     /// <summary>Draws and bakes the map for a seed round the colony's sites (each a box in sim metres; the first holds the base).</summary>
@@ -115,7 +117,7 @@ public sealed class WorldMap
             }
         });
         var map = new WorldMap(seed, terrain, x0, y1, cell, w, dd, h, kind, slope, rubble, new SiteBox(fx0, fy0, fx1, fy1),
-            d.Number("terrain.slopes.walk_max", "deg"), d.Number("terrain.slopes.rover_max", "deg"), d.Number("terrain.slopes.build_max", "deg"), 0);
+            d.Number("terrain.slopes.walk_max", "deg"), d.Number("terrain.slopes.rover_max", "deg"), d.Number("terrain.slopes.build_max", "deg"), d.Number("terrain.slopes.dig_max", "deg"), 0);
         // the hidden deposits and orbital hints (step 2), from the same seed and the terrain just drawn
         map.Scout = new Scouting(d, map, terrain, (first.X0 + first.X1) / 2, (first.Y0 + first.Y1) / 2, seed);
         map.BakeMs = sw.Elapsed.TotalMilliseconds;
@@ -181,6 +183,26 @@ public sealed class WorldMap
         if (worst >= GroundKind.Rock) return Ground.Reason(worst);
         if (steep > BuildMaxDeg) return string.Create(CultureInfo.InvariantCulture, $"too steep: the ground slopes {steep:0} deg");
         return "off the flat build ground: levelled pads come later";
+    }
+
+    /// <summary>Why a dig site's box (sim metres) can't stand here, or null: out in the field it needs no pad, only ground clear of rocks, rims
+    /// and pits and no steeper than <see cref="DigMaxDeg"/> (vehicles design: a minimal rule for dig sites; levelled pads stay for step 4).</summary>
+    public string? DigProblem(double x0, double y0, double x1, double y1)
+    {
+        if (x0 >= Flat.X0 && x1 <= Flat.X1 && y0 >= Flat.Y0 && y1 <= Flat.Y1) return null;
+        var worst = GroundKind.Open;
+        double steep = 0;
+        for (double y = y0 + CellM / 2; y < y1; y += CellM)
+            for (double x = x0 + CellM / 2; x < x1; x += CellM)
+            {
+                if (CellAt(x, y) < 0) return "off the map";
+                var k = KindAt(x, y);
+                if (k > worst) worst = k;
+                steep = Math.Max(steep, SlopeDegAt(x, y));
+            }
+        if (worst >= GroundKind.Rock) return Ground.Reason(worst);
+        if (steep > DigMaxDeg) return string.Create(CultureInfo.InvariantCulture, $"too steep to dig: the ground slopes {steep:0} deg (a dig site works up to {DigMaxDeg:0})");
+        return null;
     }
 
     /// <summary>Counts for the bench line: boulders, blocked cells (walk), steep cells.</summary>
