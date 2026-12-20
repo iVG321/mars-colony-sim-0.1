@@ -105,6 +105,7 @@ public sealed partial class Colony
         _fogRadar = new ulong[(sc.SvCols * sc.SvRows + 63) / 64];
         _depRadar = new bool[sc.Deposits.Count]; _depRadarSol = new double[sc.Deposits.Count];
         _trackXY = n > 0 ? new double[(int)VR.Need("track_max_points") * 2] : Array.Empty<double>();
+        InitHaul();
     }
 
     void CopyVehicles(Colony o)
@@ -125,6 +126,7 @@ public sealed partial class Colony
         _vPath = (DrivePath?[])o._vPath.Clone();   // paths are immutable: shared
         _vPlan = (Task<DrivePath>?[])o._vPlan.Clone();   // and so is a plan under way (its answer is the same for both)
         _cars = o._cars; _routeMax = o._routeMax;
+        CopyHaul(o);
     }
 
     int VehicleCount => _vKind.Length;
@@ -177,6 +179,7 @@ public sealed partial class Colony
         int v = o switch { VehicleRouteOrder r => Array.IndexOf(_vId, r.VehicleId), VehicleGoOrder g => Array.IndexOf(_vId, g.VehicleId), VehicleHomeOrder h => Array.IndexOf(_vId, h.VehicleId), _ => -1 };
         if (v < 0) return;
         int max = RouteMax;
+        _vHaul[v] = HaulNone; _vHaulFrom[v] = ""; _vHaulTo[v] = "";   // the player's word ends a haul (what is aboard stays aboard)
         switch (o)
         {
             case VehicleRouteOrder r:
@@ -231,6 +234,7 @@ public sealed partial class Colony
             double put = Math.Min(g * eta, room);
             _vCharge[v] += put; _vEIn += g; _vELoss += g - put;
         }
+        HaulStep(tEnd);
         for (int v = 0; v < nv; v++)
         {
             // a driver who went off to something else (a meal, bed, a player's order) frees the seat; one aboard stays
@@ -244,6 +248,8 @@ public sealed partial class Colony
                     DriveOn(v, tEnd);
                     break;
                 case VOut:
+                    // loading or tipping on a haul (Haul.cs)
+                    if (_vTrip[v] == TripHaul && _vHaul[v] is HaulLoad or HaulTip) { if (_vAboard[v] || driverless) HaulWork(v, tEnd); break; }
                     // waiting out on the map with its driver: home at their bedtime, or on to a new trip
                     if (_vTrip[v] != TripNone && (_vAboard[v] || driverless)) StartLeg(v, _time);
                     else if (_vAboard[v] && IsNight(LocalHourAt(tEnd))) { _vTrip[v] = TripHome; StartLeg(v, _time); }
@@ -288,14 +294,23 @@ public sealed partial class Colony
             var pd = m.Data.Buildings[m.BKind[pb]];
             rev = pd.FootprintD - (pd.Special?.Need("bay_m") ?? 0) / 2 + car.R * 0.25;
         }
-        bool points = _vTrip[v] is TripSurvey or TripGo;
-        bool home = _vTrip[v] is TripSurvey or TripHome;
+        if (_vTrip[v] == TripHaul && _vHaul[v] is not (HaulOut or HaulDrop)) { _vHaul[v] = HaulNone; _vTrip[v] = TripHome; }
+        if (_vTrip[v] == TripHaul)
+        {
+            // a haul's leg: to the pickup, or to the building it tips into, stopping beside it
+            int hb = Array.IndexOf(m.BId, _vHaul[v] == HaulOut ? _vHaulFrom[v] : _vHaulTo[v]);
+            if (hb < 0) { _vHaul[v] = HaulNone; _vTrip[v] = TripHome; }
+            else { var (sx, sy) = HaulSpot(v, hb); _vRoute[v * max * 2] = sx; _vRoute[v * max * 2 + 1] = sy; _vRouteN[v] = 1; }
+        }
+        bool points = _vTrip[v] is TripSurvey or TripGo or TripHaul;
+        bool home = _vTrip[v] is TripSurvey or TripHome or TripPark;
         if (!points && !home) return;
         // the leg starts a tick from now: it is planned off the sim thread meanwhile (a 2-3 km leg takes tens of ms), the vehicle waits
         // where it stands; the same numbers plan the same leg however long the planning takes, so a run stays deterministic
         _vLx[v] = _vX[v]; _vLy[v] = _vY[v]; _vLh[v] = _vH[v]; _vLt[v] = t + PlanWaitS; _vLRev[v] = rev; _vLDone[v] = 0;
         _vLPoints[v] = points; _vLHome[v] = home;
         if (home) PickHome(v);
+        if (_vTrip[v] == TripPark) { _vAt[v] = ""; var (px, py, _) = ParkSpot(v, _vSite[v]); _vLPx[v] = px; _vLPy[v] = py; }
         PlanAsync(v);
         if (_vMode[v] == VDocked) _vAt[v] = home ? _vAt[v] : "";
         _vMode[v] = VDriving;
@@ -349,7 +364,7 @@ public sealed partial class Colony
     Func<DrivePath> PlanInputs(int v)
     {
         var m = M;
-        var car = CarOf(v);
+        var car = CarFor(v);
         int max = RouteMax;
         var pts = new List<(double X, double Y)>();
         if (_vLPoints[v]) for (int k = 0; k < _vRouteN[v]; k++) pts.Add((_vRoute[(v * max + k) * 2], _vRoute[(v * max + k) * 2 + 1]));
@@ -467,7 +482,7 @@ public sealed partial class Colony
         var f = map.Field(goal);
         int c = map.CoarseCell(x, y);
         double dist = c >= 0 && !float.IsPositiveInfinity(f[c]) ? f[c] : Math.Sqrt((x - dk.MouthX) * (x - dk.MouthX) + (y - dk.MouthY) * (y - dk.MouthY));
-        return (dist * VR.Need("home_detour") + m.Data.Buildings[m.BKind[b]].FootprintD) * CarOf(v).FlatJPerM / Eta(def);
+        return (dist * VR.Need("home_detour") + m.Data.Buildings[m.BKind[b]].FootprintD) * CarFor(v).FlatJPerM / Eta(def);
     }
 
     void EndLeg(int v, DrivePath path, double tEnd)
@@ -477,6 +492,7 @@ public sealed partial class Colony
         if (!path.Through)
         {
             _vWhy[v] = 2;
+            _vHaul[v] = HaulNone; _vHaulFrom[v] = ""; _vHaulTo[v] = "";
             // could not get through: home if it was not already trying; else it stops here and its driver walks home
             if (!_vLHome[v] || _vLPoints[v]) { _vTrip[v] = TripHome; StartLeg(v, tEnd); return; }
             _vTrip[v] = TripNone; _vMode[v] = VParked; _vAt[v] = "";
@@ -490,6 +506,12 @@ public sealed partial class Colony
             if (_vWhy[v] == 0) _vWhy[v] = 3;
             _vTrip[v] = TripNone; _vRouteN[v] = 0;
             GetOff(v, tEnd);
+            return;
+        }
+        // a haul: it loads or tips here (Haul.cs)
+        if (_vTrip[v] == TripHaul)
+        {
+            _vMode[v] = VOut; _vHaul[v] = _vHaul[v] == HaulOut ? HaulLoad : HaulTip; _vHaulT[v] = tEnd;
             return;
         }
         // a spot: it waits there with its driver
@@ -683,6 +705,8 @@ public sealed partial class Colony
                 ReachBatteryM = battReach, ReachDarkM = darkReach, ToDarkS = toDarkS, OdometerM = _vOdo[v],
                 HomeX = home >= 0 ? m.BX[home] : _vX[v], HomeY = home >= 0 ? m.BY[home] : _vY[v],
                 Model = def.Model, LengthM = def.FootprintD, WidthM = def.FootprintW, Last = (VehicleWord)_vWhy[v],
+                CargoKg = CargoKg(v), CargoCapKg = CargoCap(v),
+                HaulFrom = _vHaul[v] != HaulNone ? _vHaulFrom[v] : null, HaulTo = _vHaul[v] != HaulNone ? _vHaulTo[v] : null,
             });
         }
         return list;
@@ -690,6 +714,7 @@ public sealed partial class Colony
 
     string VehicleStatus(int v)
     {
+        if (HaulStatus(v) is { } haul) return haul;
         var def = KindOf(v);
         int dr = _vDriver[v];
         string who = dr >= 0 ? _name[dr] : "";

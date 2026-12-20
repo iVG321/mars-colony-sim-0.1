@@ -53,7 +53,9 @@ public sealed class ColonyHost
     public static PlaceCheck CheckPlace(GameData data, ColonySnapshot s, string kind, double x, double y, double rot, WorldMap? world = null)
     {
         var c = Placement.Check(data, kind, x, y, rot, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)), null, s.Ground);
-        return c.Ok && world != null ? Colony.TerrainCheck(data, world, kind, x, y, rot) : c;
+        if (!c.Ok || world == null) return c;
+        var found = s.Scout?.Found;
+        return Colony.TerrainCheck(data, world, kind, x, y, rot, found == null ? null : k => found.Any(f => f.Index == k));
     }
 
     /// <summary>A ghost near a port snaps onto it (an airlock onto the base): the centre and turn that dock it, or null if none is near.</summary>

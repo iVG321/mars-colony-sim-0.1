@@ -144,6 +144,20 @@ public sealed class Scouting
         return n;
     }
 
+    /// <summary>The deposit of a family (IcyRegolith, BuriedGlacier) whose shape holds the point (sim metres), the first by index; -1 if none.</summary>
+    public int DepositAt(double x, double y, string family)
+    {
+        int c = SurveyedCell(x, y);
+        if (c < 0) return -1;
+        for (int k = 0; k < Deposits.Count; k++)
+        {
+            var d = Deposits[k];
+            if (d.Family != family || (d.X - x) * (d.X - x) + (d.Y - y) * (d.Y - y) > d.RadiusM * d.RadiusM) continue;
+            if (DepositInCell(k, c)) return k;
+        }
+        return -1;
+    }
+
     /// <summary>Whether deposit k shows in a surveyed cell (its shape reaches the cell's centre).</summary>
     public bool DepositInCell(int k, int c)
     {

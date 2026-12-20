@@ -102,6 +102,16 @@ public sealed class BuildingDef
     public string Blurb { get; init; } = "";
     /// <summary>Header: the ground kind (data/ground.json) its whole footprint must stand on (an ice drill on icy ground), or null for anywhere.</summary>
     public string? SitsOn { get; init; }
+    /// <summary>Header own_grid: its parts are on nets of its own (its solar mat, battery and piles), never on the site's: a field building out on
+    /// the map, past any cable. What it makes leaves only by a vehicle's haul (a store part with haul_out).</summary>
+    public bool OwnGrid { get; init; }
+    /// <summary>Header digs: the deposit family (World layer, "icy regolith") it must stand over, found by the crew or a radar; null for none.
+    /// It may stand off the flat build zone on gentle ground (world.json terrain.slopes.dig_max), and its intake digs that deposit down.</summary>
+    public string? Digs { get; init; }
+    /// <summary>Header deposit_split: the two outputs of its digging converter that the deposit's own water fraction splits (water, rest); the
+    /// data's rates are the nominal grade, the model re-splits their sum per deposit.</summary>
+    public string? SplitWater { get; init; }
+    public string? SplitRest { get; init; }
     public required IReadOnlyList<PartDef> Parts { get; init; }
     public SpecialDef? Special { get; init; }
 
@@ -247,6 +257,8 @@ public sealed class VehicleDef
     public PartDef? Seat => Parts.FirstOrDefault(p => p.Type == PartType.WorkSeat && p.Serves == "drive");
     /// <summary>A sensor part by its law (ground_radar...), or null.</summary>
     public PartDef? Sensor(string law) => Parts.FirstOrDefault(p => p.Type == PartType.Sensor && p.Law == law);
+    /// <summary>Its cargo (a trailer or a bed): a store of "cargo", or null. It carries what a haul pickup's haul_out stores hold, up to capacity_kg.</summary>
+    public PartDef? Cargo => Parts.FirstOrDefault(p => p.Type == PartType.Store && p.Resource == "cargo");
 }
 
 /// <summary>data/vehicles.json rules: the numbers every vehicle shares (driving grids, look-ahead, the route card's lines, the radar's odds),

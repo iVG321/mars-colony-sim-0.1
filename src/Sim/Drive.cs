@@ -324,13 +324,14 @@ public static class RoutePlanner
     {
         public double Speed, ReverseSpeed, R, HalfW, LookAhead, MassKg, Crr, Eff, AuxW, G;
         public double Step, Pursuit, Arrive, ReverseM, MaxLeg, StuckM; public int Arcs, MaxReverses, Replans;
-        public Car(VehicleDef v, VehicleRules rules, double gravity)
+        /// <param name="extraKg">Mass it pulls or carries past its drive's own: an empty trailer and the load aboard (cargo store part).</param>
+        public Car(VehicleDef v, VehicleRules rules, double gravity, double extraKg = 0)
         {
             var d = v.Drive;
             double slow = rules.Need("gameplay_slowdown");
             Speed = d.Need("speed_m_s") / slow; ReverseSpeed = d.Need("reverse_speed_m_s") / slow;
             R = d.Need("turn_radius_m"); HalfW = d.Need("half_width_m"); LookAhead = d.Need("look_ahead_m");
-            MassKg = d.Need("mass_kg"); Crr = d.Need("rolling_resistance"); Eff = d.Need("drive_efficiency"); AuxW = d.Need("aux_kw") * 1000; G = gravity;
+            MassKg = d.Need("mass_kg") + extraKg; Crr = d.Need("rolling_resistance"); Eff = d.Need("drive_efficiency"); AuxW = d.Need("aux_kw") * 1000; G = gravity;
             Step = rules.Need("step_m"); Pursuit = rules.Need("pursuit_m"); Arrive = rules.Need("arrive_m"); ReverseM = rules.Need("reverse_m");
             MaxLeg = rules.Need("max_leg_m"); Arcs = Math.Max(3, (int)rules.Need("arc_count")) | 1; MaxReverses = (int)rules.Need("max_reverses");
             StuckM = rules.Need("stuck_m"); Replans = (int)rules.Need("stuck_replans");

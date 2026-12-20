@@ -94,4 +94,66 @@ public static partial class Models
         p.Box(0.47f, 0.06f, 0.37f, w / 2 - 0.35f, 1.12f, d / 2 - 0.3f, p.Accent);
         p.LampBox(0.05f, 0.5f, 0.02f, -0.65f, 1.0f, 0.63f, WaterGauge);   // the clean tank's level gauge
     }
+
+    /// <summary>The dig site (6 x 6 m, out in the field): a small two-drum digging robot (RASSOR 2.0) at the edge of its shallow pit, its roll-out
+    /// solar mat and battery box, a radio mast, and the two spoil bins heaped with dug soil, where the hauler loads.</summary>
+    private static void DigSite(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        // the pit it skims: a dark scraped patch in the north-east quarter
+        p.Box(w * 0.42f, 0.03f, d * 0.4f, w * 0.22f, 0.015f, -d * 0.22f, WaterSpoil);
+        // the robot: a low body between two bucket drums on arms
+        float rx = w * 0.12f, rz = -d * 0.08f;
+        p.Box(0.9f, 0.32f, 0.55f, rx, 0.42f, rz, k.Pale);
+        p.Box(0.92f, 0.06f, 0.57f, rx, 0.6f, rz, p.Accent);
+        foreach (float sx in new[] { -0.75f, 0.75f })
+        {
+            p.Cyl(0.26f, 0.7f, rx + sx, 0.3f, rz, k.Dark, new Vector3(90, 0, 0), seg: 14);   // a bucket drum
+            p.Box(0.5f, 0.08f, 0.08f, rx + sx * 0.55f, 0.42f, rz - 0.3f, k.Steel);           // its arm
+        }
+        p.Box(0.12f, 0.2f, 0.12f, rx, 0.68f, rz, k.Dark);   // the camera head
+        // the solar mat on low legs, south side, and the battery box beside it
+        p.Box(w * 0.62f, 0.04f, d * 0.28f, -w * 0.12f, 0.35f, d * 0.3f, new Color(0.10f, 0.16f, 0.32f), new Vector3(-12, 0, 0));
+        p.Box(w * 0.64f, 0.06f, 0.06f, -w * 0.12f, 0.3f, d * 0.3f + d * 0.14f, k.Steel);
+        p.Box(0.7f, 0.5f, 0.5f, w * 0.38f, 0.25f, d * 0.32f, k.Steel);
+        p.Box(0.72f, 0.06f, 0.52f, w * 0.38f, 0.5f, d * 0.32f, p.Accent);
+        // the radio mast and its beacon
+        p.Cyl(0.04f, 2.4f, -w * 0.42f, 1.2f, d * 0.08f, k.Steel, seg: 8);
+        p.Cyl(0.22f, 0.05f, -w * 0.42f, 2.3f, d * 0.08f, k.Pale, new Vector3(60, 0, 0), seg: 14);
+        p.Lamp(0.07f, -w * 0.42f, 2.45f, d * 0.08f, WaterHeat);
+        // two spoil bins on the west, heaped with dug soil (pale with frost where the ice shows)
+        foreach (float bz in new[] { -d * 0.3f, -d * 0.05f })
+        {
+            float bx = -w * 0.3f;
+            p.Box(1.5f, 0.6f, 1.1f, bx, 0.3f, bz, k.Steel);
+            p.Box(1.52f, 0.06f, 1.12f, bx, 0.62f, bz, p.Accent);
+            p.Cyl(0.08f, 0.45f, bx, 0.84f, bz, WaterSpoil, topR: 0.62f, seg: 12, rotDeg: new Vector3(180, 0, 0));
+            p.Cyl(0.04f, 0.12f, bx + 0.25f, 0.95f, bz + 0.1f, WaterIce, topR: 0.22f, seg: 8, rotDeg: new Vector3(180, 0, 0));
+        }
+    }
+
+    /// <summary>The soil oven (4 x 3 m): a hopper the hauler tips into, a heated kiln drum, the ice screen into a small ice bin, and the conveyor
+    /// that drops the dry rock on the tailings heap off the east end.</summary>
+    private static void SoilOven(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        p.Skid(w, d);
+        float deck = 0.18f;
+        // the hopper, mouth up, at the west end, dirt in its mouth
+        float hx = -w / 2 + 0.75f;
+        p.Cyl(0.65f, 0.9f, hx, deck + 1.1f, 0, k.Steel, topR: 0.2f, seg: 16, rotDeg: new Vector3(180, 0, 0));
+        p.Cyl(0.6f, 0.05f, hx, deck + 1.53f, 0, WaterSpoil, seg: 16);
+        foreach (float sz in new[] { -0.45f, 0.45f }) p.Box(0.1f, 0.7f, 0.1f, hx, deck + 0.35f, sz, k.Dark);
+        // the kiln drum along the skid, its heater band glowing
+        p.Cyl(0.45f, 1.9f, 0.1f, deck + 0.75f, 0, WaterQuilt, new Vector3(0, 0, 90), seg: 18);
+        p.Cyl(0.47f, 0.18f, 0.1f, deck + 0.75f, 0, p.Accent, new Vector3(0, 0, 90), seg: 18);
+        p.LampBox(0.5f, 0.05f, 0.12f, 0.1f, deck + 1.22f, 0, WaterHeat);
+        foreach (float sx in new[] { -0.6f, 0.8f }) p.Box(0.12f, 0.5f, 0.7f, sx, deck + 0.25f, 0, k.Dark);
+        // the ice bin on the north side, pale ice heaped
+        p.Box(0.8f, 0.5f, 0.6f, 0.4f, deck + 0.25f, -d / 2 + 0.4f, k.Steel);
+        p.Cyl(0.05f, 0.22f, 0.4f, deck + 0.6f, -d / 2 + 0.4f, WaterIce, topR: 0.34f, seg: 10, rotDeg: new Vector3(180, 0, 0));
+        // the tailings conveyor out of the east end, and the heap beyond the skid's edge
+        p.Box(1.2f, 0.08f, 0.35f, w / 2 - 0.3f, deck + 0.75f, d * 0.2f, k.Dark, new Vector3(0, 0, -20));
+        p.Cyl(0.1f, 0.9f, w / 2 + 0.1f, 0.45f, d * 0.25f, WaterSpoil, topR: 1.1f, seg: 14, rotDeg: new Vector3(180, 0, 0));
+    }
 }

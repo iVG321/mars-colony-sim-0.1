@@ -45,6 +45,9 @@ Header fields for placing and building (all optional except `name`, `footprint`,
 | `blurb` | One line for the build menu card. |
 | `unlock` | `start` = in the menu from sol 0. |
 | `sits_on` | A ground kind from `data/ground.json` (`icy_soil`): the whole footprint must stand inside a patch of it, or the ghost goes red ("must stand on shallow icy ground"). |
+| `own_grid` | `true`: the building stands alone in the field. Each of its resources gets a net of its own (its own solar, battery and stores), so it never joins the base's nets and the base never feeds it. Its crew (if any) walk the far-walk grid. |
+| `digs` | A deposit family from `data/world.json` (`icy_regolith`): it must be placed with its centre on a found (surveyed or radar-mapped) deposit of that family, on ground no steeper than `terrain.slopes.dig_max`. A converter input `intake_<family>` digs that deposit, which counts down like a ground patch. |
+| `deposit_split` | `{ "water": "<resource>", "rest": "<resource>" }`: a digging converter's outputs are re-split by the deposit's own ice fraction, so a 5% patch makes 5% `water` and 95% `rest` whatever the data's nominal numbers say. |
 
 A placed building is a **site**: it stands in the layout as under way, with a store for its kit and one for each Mars material, and work seats. Each store is filled in the construction band from where that resource is kept at the site (the pad for a kit; for a material a standing building that stores it, outdoors first), one cart load a trip and never a walk for less than a load (or what is still missing); the work goes only as far as the scarcest of them lets it. Crew carry the kit from the pad (`crew.json` `carry_kg` a trip, `crate_load_min` to load), then work the seats; tools draw `power_kw` in the construction band. Taking down is `spine.json` `construction.teardown_share` of the build work and puts the kit back on the pad. Pressurised kinds and homes cannot be taken down. In a scenario, a building with a kits store (the cargo pad) may carry `"kits": { "<kind>": count }`: that many kits of each kind, crated on it at sol 0.
 - A **part** names one of the 12 parts and carries only numbers and a law name. A part may give its own `band` (default: the building's family band) and, for a converter, its own `min_load`.
@@ -133,3 +136,16 @@ A pad is any building whose `special` is `{ "kind": "vehicle_dock", "charge_kw",
 and the straight lane in (nothing may be built on it). It charges the vehicle on its bay through an ordinary demand in
 `spine.band_of.rover_charging`. A scenario's `"vehicles": [{ "kind", "id", "pad", "site"? }]` puts vehicles on pads at the start (more
 vehicles than pads park in a row beside the first pad). A new vehicle kind is a new entry in `kinds` and nothing else.
+
+### Hauling (vehicles design step 5)
+- A vehicle part `{ "kind": "store", "resource": "cargo", "capacity_kg", "load_kg_h", "unload_kg_h", "trailer_kg"? }` makes it a hauler:
+  it carries any mass resources up to `capacity_kg`, and the trailer plus the load add to its driving mass (a full trailer costs more energy a metre).
+- A building store with `"haul_out": true` is a pickup: what piles there waits for a hauler instead of walking anywhere. Loading is an
+  ordinary demand ("Loading", building band) from the pile into the parked hauler at `load_kg_h`; tipping fills the drop's stores at
+  `unload_kg_h`, never past their room.
+- Haul trips are wants like any trip: by day, a hauler with a driver free goes to the fullest pickup whose pile is at least
+  `rules.haul_trigger` of a load, loads until full, empty or `haul_wait_h`, drives to the base building that takes those resources and tips.
+  It stops `haul_spot_m` beside a building on the side facing home. A hauler still carrying `haul_trigger` of a load goes straight to a drop.
+- Pad swap: a vehicle parked off-pad below `swap_below_frac` charge takes a pad whose vehicle is idle and at least `swap_full_frac` charged;
+  that one parks. One swap a site at a time.
+- Cargo aboard is in the mass ledger; loaded minus tipped must equal what rides in trailers every tick.

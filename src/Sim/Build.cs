@@ -18,13 +18,26 @@ public sealed partial class Colony
 
     // ---- orders ------------------------------------------------------------------------------------------------------------------
 
-    /// <summary>The map's word on a building's box (World layer): fine on the flat build zone, else the reason (rocks, slope, no pads yet).</summary>
-    public static PlaceCheck TerrainCheck(GameData data, MarsColony.World.WorldMap world, string kind, double x, double y, double rot)
+    /// <summary>The map's word on a building's box (World layer): fine on the flat build zone, else the reason (rocks, slope, no pads yet).
+    /// A dig site (header digs) stands out in the field instead: over a deposit of its family that the crew have found (found(k): surveyed or
+    /// radar found), on ground no steeper than terrain.slopes.dig_max.</summary>
+    public static PlaceCheck TerrainCheck(GameData data, MarsColony.World.WorldMap world, string kind, double x, double y, double rot, Func<int, bool>? found = null)
     {
         if (!data.Buildings.TryGetValue(kind, out var d)) return PlaceCheck.Fine;
         var (hx, hy) = Placement.Half(d, rot);
+        if (d.Digs != null)
+        {
+            string family = d.Digs.Replace('_', ' ');
+            int k = world.Scout.DepositAt(x, y, family);
+            if (k < 0 || found == null || !found(k))
+                return new PlaceCheck(PlaceProblem.Terrain, null, k < 0 ? $"not over {family}: a dig site stands on a found deposit" : $"this {family} is not found yet: survey it or drive the radar over it", 0, 0);
+            return world.DigProblem(x - hx, y - hy, x + hx, y + hy) is { } dwhy ? new PlaceCheck(PlaceProblem.Terrain, null, dwhy, 0, 0) : PlaceCheck.Fine;
+        }
         return world.BuildProblem(x - hx, y - hy, x + hx, y + hy) is { } why ? new PlaceCheck(PlaceProblem.Terrain, null, why, 0, 0) : PlaceCheck.Fine;
     }
+
+    /// <summary>Deposit k is on the player's map: surveyed on foot or found by a rover's radar.</summary>
+    bool DepositKnown(int k) => k >= 0 && (k < _depFound.Length && _depFound[k] || k < _depRadar.Length && _depRadar[k]);
 
     void BuildOrder(Order o, List<LayoutEntry> layout)
     {
@@ -37,7 +50,7 @@ public sealed partial class Colony
                 if (!data.Buildings.TryGetValue(p.Kind, out var def) || def.Menu == null || !def.Buildable) return;
                 double rot = ((Math.Round(p.Rot / 90.0) * 90) % 360 + 360) % 360;
                 var check = Placement.Check(data, p.Kind, p.X, p.Y, rot, layout.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)), null, _sites.Ground);
-                if (!check.Ok || TerrainCheck(data, M.World, p.Kind, p.X, p.Y, rot) is { Ok: false }) return;
+                if (!check.Ok || TerrainCheck(data, M.World, p.Kind, p.X, p.Y, rot, DepositKnown) is { Ok: false }) return;
                 string id;
                 do id = $"{p.Kind}-{++_placed}"; while (layout.Any(e => e.Id == id));
                 layout.Add(new LayoutEntry(p.Kind, id, _sites.Nearest(p.X, p.Y), p.X, p.Y, rot, LayoutEntry.UnderWay, null));

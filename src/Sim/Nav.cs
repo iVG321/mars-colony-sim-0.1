@@ -247,7 +247,7 @@ internal sealed class NavMap
         double minX = m.SiteX[site], maxX = minX, minY = m.SiteY[site], maxY = minY;
         for (int b = 0; b < m.BuildingCount; b++)
         {
-            if (m.BSite[b] != site) continue;
+            if (m.BSite[b] != site || m.BField[b]) continue;   // a dig site out in the field: walks to it are far walks, the base's grid stays small
             minX = Math.Min(minX, m.BX[b] - m.BHalfX[b]); maxX = Math.Max(maxX, m.BX[b] + m.BHalfX[b]);
             minY = Math.Min(minY, m.BY[b] - m.BHalfY[b]); maxY = Math.Max(maxY, m.BY[b] + m.BHalfY[b]);
         }

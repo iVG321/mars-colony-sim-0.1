@@ -180,6 +180,10 @@ public static class Loader
             Unlock = h.TryGetProperty("unlock", out var ul) ? ul.GetString() ?? "" : "",
             Blurb = h.TryGetProperty("blurb", out var bl) ? bl.GetString() ?? "" : "",
             SitsOn = h.TryGetProperty("sits_on", out var so) ? so.GetString() : null,
+            OwnGrid = h.TryGetProperty("own_grid", out var og) && og.ValueKind == JsonValueKind.True,
+            Digs = h.TryGetProperty("digs", out var dg) ? dg.GetString() : null,
+            SplitWater = h.TryGetProperty("deposit_split", out var ds) && ds.TryGetProperty("water", out var dw) ? dw.GetString() : null,
+            SplitRest = h.TryGetProperty("deposit_split", out var ds2) && ds2.TryGetProperty("rest", out var dr) ? dr.GetString() : null,
             Parts = parts, Special = special,
             IsHome = parts.Any(p => p.Type == PartType.Place && p.Serves == "sleep"),
             Pressurised = parts.Any(p => p.Type == PartType.AirVolume),
@@ -217,6 +221,7 @@ public static class Loader
             if (def.Drive.Need("turn_radius_m") < minTurn) throw new DataException($"vehicle {k.Name}: turn_radius_m {def.Drive.Need("turn_radius_m")} is under the rules' min_turn_radius_m {minTurn} (Ivo's ruling: never tighter)");
             if (def.Battery is { } bat) { bat.Need("capacity_kwh"); bat.Need("charge_kw"); bat.Need("round_trip"); }
             if (def.Sensor("ground_radar") is { } rad) rad.Need("strip_m");
+            if (def.Cargo is { } cargo) { cargo.Need("capacity_kg"); cargo.Need("load_kg_h"); cargo.Need("unload_kg_h"); cargo.Get("trailer_kg", 0); }
             if (def.Seat is { } seat && seat.Work != null && Array.IndexOf(WorkKind.Names, seat.Work) < 0) throw new DataException($"vehicle {k.Name}: seat work '{seat.Work}' is not a kind of work");
             kinds[k.Name] = def;
         }
@@ -243,7 +248,7 @@ public static class Loader
                 if (f.Value.ValueKind == JsonValueKind.Number) num[f.Name] = f.Value.GetDouble();
             string? resource = p.TryGetProperty("resource", out var rr) ? rr.GetString() : null;
             // a store of "kits" holds every kind's kit (a cargo pad): the model gives it one store per kit
-            if (resource != null && !res.ContainsKey(resource) && !(resource == "kits" && type == PartType.Store)) throw new DataException($"{id}: unknown resource '{resource}'");
+            if (resource != null && !res.ContainsKey(resource) && !(resource is "kits" or "cargo" && type == PartType.Store)) throw new DataException($"{id}: unknown resource '{resource}'");
             parts.Add(new PartDef
             {
                 Type = type,
