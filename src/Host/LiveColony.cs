@@ -26,12 +26,17 @@ public sealed class LiveColony : IDisposable
     readonly ConcurrentQueue<(string Path, TaskCompletionSource<SaveCost> Done)> _saves = new();
     readonly ConcurrentQueue<(string Id, TaskCompletionSource<ForecastSnapshot> Done)> _whatIfs = new();
     readonly object _writeLock = new();
+    readonly AutoResetEvent _wake = new(false);   // an order wakes the sim thread from its nap at once
     readonly string? _autosavePath;
     long _autosaveSol;
     volatile bool _autosaveBusy;
     int _writesPending;
 
-    sealed record Published(ColonySnapshot Snap, long Stamp, double Speed, long Orders = 0);
+    /// <summary>A snapshot and the view's clock for it: Phase ticks past the snapshot's time at Stamp, then Speed on from there. The clock is
+    /// the sim thread's own pacing (its owed part of a tick), so it runs on unbroken across a publish: an order taken mid-tick, a pause or a
+    /// change of speed republishes without setting it back to the tick's start (that set-back drew every walking colonist up to a tick's
+    /// walk backwards for a moment, then forwards again when the tick landed: the hop on a right-click).</summary>
+    sealed record Published(ColonySnapshot Snap, long Stamp, double Speed, long Orders = 0, double Phase = 0);
     long _ordersSent, _ordersApplied;
 
     /// <summary>Ticks per real second at 1x.</summary>
@@ -75,7 +80,7 @@ public sealed class LiveColony : IDisposable
 
     public void Start() => _thread.Start();
 
-    public void Order(Order order) { Interlocked.Increment(ref _ordersSent); _orders.Enqueue(order); }
+    public void Order(Order order) { Interlocked.Increment(ref _ordersSent); _orders.Enqueue(order); _wake.Set(); }
 
     /// <summary>Orders handed in so far, and how many of them the newest snapshot already shows: a view that waits for the second to
     /// reach the first redraws its words the moment the order shows, not on its next routine refresh.</summary>
@@ -89,15 +94,17 @@ public sealed class LiveColony : IDisposable
     public ForecastSnapshot? Forecast => _forecast;
 
     /// <summary>Sim seconds now, between the newest snapshot's tick and the next one, for placing colonists on their legs.</summary>
-    public double TimeNowS
+    public double TimeNowS => TimeOf(_latest);
+
+    /// <summary>The newest snapshot and the sim time to draw it at, read together (a snapshot published between two reads cannot pair one
+    /// snapshot's legs with the other's clock).</summary>
+    public (ColonySnapshot Snap, double TimeS) Now { get { var p = _latest; return (p.Snap, TimeOf(p)); } }
+
+    double TimeOf(Published p)
     {
-        get
-        {
-            var p = _latest;
-            double realS = (Stopwatch.GetTimestamp() - p.Stamp) / (double)Stopwatch.Frequency;
-            double ticks = Math.Clamp(realS * p.Speed * TicksPerSecondAt1x, 0, 1);
-            return p.Snap.TimeS + ticks * p.Snap.TickS;
-        }
+        double realS = (Stopwatch.GetTimestamp() - p.Stamp) / (double)Stopwatch.Frequency;
+        double ticks = Math.Clamp(p.Phase + realS * p.Speed * TicksPerSecondAt1x, 0, 1);
+        return p.Snap.TimeS + ticks * p.Snap.TickS;
     }
 
     // ---- measured on the sim thread
@@ -122,11 +129,13 @@ public sealed class LiveColony : IDisposable
             double speed = Speed;
             bool changed = false;
             while (_orders.TryDequeue(out var o)) { _host.Order(o); changed = true; forecastWanted = true; _ordersApplied++; }
-            if (changed) _host.ApplyOrders();
+            // taken at the moment the view shows now: a colonist's walk is cut where they are drawn and their new one starts there, this frame
+            if (changed) _host.ApplyOrders(TimeNowS);
             TakeSaves();
             TakeWhatIfs();
 
-            owed = speed > 0 ? Math.Min(owed + realS * speed * TicksPerSecondAt1x, speed * TicksPerSecondAt1x * 0.25 + 1) : 0;
+            // paused, the part of a tick already shown is kept: the clock stands still and goes on from there
+            owed = speed > 0 ? Math.Min(owed + realS * speed * TicksPerSecondAt1x, speed * TicksPerSecondAt1x * 0.25 + 1) : owed;
             int steps = 0;
             long b0 = Stopwatch.GetTimestamp();
             while (owed >= 1 && _running)
@@ -136,7 +145,7 @@ public sealed class LiveColony : IDisposable
                 double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
                 MsPerTick = MsPerTick <= 0 ? ms : MsPerTick * 0.95 + ms * 0.05;
                 owed -= 1; steps++;
-                if ((Stopwatch.GetTimestamp() - b0) * 1000.0 / Stopwatch.Frequency > 40) { owed = 0; break; } // never fall behind into a spiral
+                if ((Stopwatch.GetTimestamp() - b0) * 1000.0 / Stopwatch.Frequency > 40) { owed -= Math.Floor(owed); break; } // never fall behind into a spiral (whole ticks dropped, the clock's place in the tick kept)
             }
             if (steps > 0 && _autosavePath != null && SolNow > _autosaveSol && !_autosaveBusy) Autosave();
             if (steps > 0 || changed)
@@ -145,9 +154,9 @@ public sealed class LiveColony : IDisposable
                 var snap = _host.Snapshot();
                 double ms = (Stopwatch.GetTimestamp() - s0) * 1000.0 / Stopwatch.Frequency;
                 MsPerSnapshot = MsPerSnapshot <= 0 ? ms : MsPerSnapshot * 0.9 + ms * 0.1;
-                _latest = new Published(snap, Stopwatch.GetTimestamp(), speed, _ordersApplied);
+                _latest = new Published(snap, now, speed, _ordersApplied, Math.Min(owed, 1));
             }
-            else if (_latest.Speed != speed) _latest = _latest with { Stamp = Stopwatch.GetTimestamp(), Speed = speed };
+            else if (_latest.Speed != speed) _latest = _latest with { Stamp = now, Speed = speed, Phase = Math.Min(owed, 1) };
             busyAcc += (Stopwatch.GetTimestamp() - b0) * 1000.0 / Stopwatch.Frequency;
             ticksAcc += steps; windowS += realS;
             if (windowS >= 1) { BusyMsPerSecond = busyAcc / windowS; TicksPerSecond = ticksAcc / windowS; busyAcc = ticksAcc = windowS = 0; }
@@ -166,7 +175,7 @@ public sealed class LiveColony : IDisposable
 
             // sleep until the next tick is due (or a short nap while paused, to pick up orders)
             double waitMs = speed > 0 ? Math.Max(0, (1 - owed) / (speed * TicksPerSecondAt1x) * 1000) : 15;
-            Thread.Sleep((int)Math.Clamp(waitMs, 1, 15));
+            _wake.WaitOne((int)Math.Clamp(waitMs, 1, 15));
         }
     }
 
@@ -233,6 +242,7 @@ public sealed class LiveColony : IDisposable
     public void Dispose()
     {
         _running = false;
+        _wake.Set();
         if (_thread.IsAlive) _thread.Join(500);
         SpinWait.SpinUntil(() => Volatile.Read(ref _writesPending) == 0, 10000); // a save being written finishes first
     }

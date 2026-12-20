@@ -42,6 +42,7 @@ public sealed partial class CrewLayer : Node3D
 
     public static Transform3D Place(CrewMemberSnap c, double t, float indoorY)
     {
+        t = WalkTime(c, t);
         var (x, y) = LockLayer.Current is { } locks ? locks.At(c, t) : c.At(t);   // off the airlock's shell (LockLayer)
         var (dx, dy) = c.Heading(t); // the stretch of the leg they are on: they turn at each corner
         float yaw = dx * dx + dy * dy > 1e-6 ? Mathf.Atan2((float)dx, (float)-dy) : (c.Index * 1.7f) % Mathf.Tau;
@@ -65,9 +66,55 @@ public sealed partial class CrewLayer : Node3D
         return new Transform3D(basis, new Vector3((float)x, h, (float)-y));
     }
 
+    // ---- catching up a walk the view learnt of late
+    // The view draws up to a tick past the newest snapshot along each colonist's walk. A colonist who arrives inside that tick and sets off
+    // again starts the new walk at their arrival time, but the snapshot that shows it lands only at the tick's end: drawn on the sim's clock
+    // they would pop forward along it (up to a tick's walk, 3.6 m at 1x). Instead a walk seen late is played from its start, where they
+    // stood, a little quicker than the sim's until it meets the sim's clock (by its end, at most 3x). Per colonist: two doubles and a flag.
+    static double[] s_legT0 = Array.Empty<double>(), s_seenAt = Array.Empty<double>();
+    static bool[] s_late = Array.Empty<bool>();
+    const double MostCatchUp = 3;
+
+    /// <summary>The time on colonist c's walk to draw them at for view time t: t itself, unless their walk was seen late (see above).</summary>
+    public static double WalkTime(CrewMemberSnap c, double t)
+    {
+        int i = c.Index;
+        if ((uint)i >= (uint)s_late.Length || !s_late[i] || s_legT0[i] != c.T0) return t;
+        double span = c.T1 - c.T0, seen = s_seenAt[i];
+        double end = Math.Max(c.T1, seen + span / MostCatchUp);
+        if (t >= end) return t;
+        return Math.Max(c.T0, c.T0 + (t - seen) / (end - seen) * span);
+    }
+
+    /// <summary>Once a frame, before drawing: a walk that started before the view's time and set off from where the colonist was drawn
+    /// last frame is a walk seen late.</summary>
+    void SeeWalks(IReadOnlyList<CrewMemberSnap> crew, double t, bool drawnBefore)
+    {
+        int n = crew.Count;
+        if (s_late.Length < n)
+        {
+            int old = s_late.Length;
+            Array.Resize(ref s_legT0, n); Array.Resize(ref s_seenAt, n); Array.Resize(ref s_late, n);
+            for (int i = old; i < n; i++) s_legT0[i] = double.NaN;
+        }
+        for (int k = 0; k < n; k++)
+        {
+            var c = crew[k];
+            int i = c.Index;
+            if ((uint)i >= (uint)n || s_legT0[i] == c.T0) continue;
+            s_legT0[i] = c.T0; s_late[i] = false;
+            if (!drawnBefore || k >= Drawn.Length || c.T1 <= c.T0 || t <= c.T0 || c.Doing is CrewDoing.Dead or CrewDoing.Sleeping) continue;
+            float dx = Drawn[k].X - (float)c.X0, dy = -Drawn[k].Z - (float)c.Y0;
+            if (dx * dx + dy * dy > 0.25f) continue;   // not standing at its start last frame (an order cut, a lock): drawn as it is
+            s_late[i] = true; s_seenAt[i] = t;
+        }
+    }
+
     public void Draw(IReadOnlyList<CrewMemberSnap> crew, double t, float indoorY)
     {
         int n = crew.Count;
+        bool drawnBefore = n == _count;
+        SeeWalks(crew, t, drawnBefore);
         if (n != _count)
         {
             _count = n;

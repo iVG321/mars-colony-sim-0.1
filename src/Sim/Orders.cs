@@ -42,6 +42,7 @@ public sealed partial class Colony
     [NotSaved] int[] _cSeat = Array.Empty<int>(); // per colonist: the plant the player gave them a seat at (from the Plan), -1 none
     [NotSaved] int _seatVersion = -1;
     [NotSaved] Model? _seatModel;
+    [NotSaved] double _orderAtS = double.NaN; // while orders are taken between ticks: the moment the player gave them (TakeOrdersNow)
 
     void InitOrders(CrewDef crew)
     {
@@ -87,22 +88,39 @@ public sealed partial class Colony
     {
         var m = M;
         int i; int b = -1; byte kind;
-        double gx = 0, gy = 0;
+        double gx = 0, gy = 0, atS = double.NaN;
         if (o is CrewOrder co)
         {
-            i = co.Colonist; b = Array.IndexOf(m.BId, co.BuildingId); kind = OrderDo;
+            i = co.Colonist; b = Array.IndexOf(m.BId, co.BuildingId); kind = OrderDo; atS = co.AtS;
             if (b < 0) { if (i >= 0 && i < _alive.Length) { _cEndWhy[i] = (byte)OrderEndWhy.Gone; _cEndJob[i] = JobGo; _cEndFor[i] = -1; _cEndName[i] = co.BuildingId; _cEndT[i] = _time; } return; }
         }
-        else if (o is RestOrder ro) { i = ro.Colonist; kind = OrderRest; }
-        else if (o is GoOrder go) { i = go.Colonist; kind = OrderGo; gx = go.X; gy = go.Y; }
-        else if (o is StopOrder so) { i = so.Colonist; kind = OrderStop; }
+        else if (o is RestOrder ro) { i = ro.Colonist; kind = OrderRest; atS = ro.AtS; }
+        else if (o is GoOrder go) { i = go.Colonist; kind = OrderGo; gx = go.X; gy = go.Y; atS = go.AtS; }
+        else if (o is StopOrder so) { i = so.Colonist; kind = OrderStop; atS = so.AtS; }
         else return;
         if (i < 0 || i >= _alive.Length || !_alive[i]) return;
+        double tEnd = _time + m.Dt;
+        if (double.IsNaN(atS)) atS = _orderAtS;   // the order's own moment, else the batch's (TakeOrdersNow)
+        if (double.IsNaN(atS) || !_posed)
+        {
+            // given with no moment (a script, the runner): taken at their next think, by this tick's end at the latest
+            _cOrder[i] = b; _cOrderKind[i] = kind;
+            if (kind == OrderGo) { _cGoX[i] = gx; _cGoY[i] = gy; }
+            _cNext[i] = Math.Min(_cNext[i], tEnd);
+            return;
+        }
+        // the player's click, at the moment the view showed (inside this tick): the thinks they had due before it run first, then they take
+        // the order right there, so the new walk starts where they were drawn and the snapshot taken after shows it the same frame. Taken at
+        // the tick's end instead, the colonist walked on the old leg up to a real second at 1x before turning.
+        // on a walk, the moment may be a little before this tick (the view plays a walk it learnt of late from its start, CrewLayer): the
+        // cut is still on the walk they are on, so the new one starts where they were drawn
+        double lo = _cPhase[i] == OnLeg ? Math.Max(_time - m.Dt, Math.Min(_time, _cT0[i])) : _time;
+        double tc = Math.Clamp(atS, lo, tEnd);
+        for (int k = 0; k < 6 && _cNext[i] < tc; k++) Think(i, _cNext[i], tEnd);
         _cOrder[i] = b; _cOrderKind[i] = kind;
         if (kind == OrderGo) { _cGoX[i] = gx; _cGoY[i] = gy; }
-        // they take it at this tick's end, not its start: the view already shows them up to a tick ahead on their leg, and a walk cut at
-        // the start pulled them back up to a tick's walk (3.6 m at 0.06 m/s) on every click: the stutter on a right-click order
-        _cNext[i] = Math.Min(_cNext[i], _time + m.Dt);
+        _cNext[i] = Math.Min(_cNext[i], tc);
+        for (int k = 0; k < 6 && _cNext[i] <= tc; k++) Think(i, _cNext[i], tEnd);
     }
 
     /// <summary>The plan's priorities as a flat array, when the plan changed or the crew grew.</summary>
