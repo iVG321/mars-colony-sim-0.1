@@ -4,15 +4,17 @@
   <PropertyGroup>
     <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Data'"></AllowedLayers>
     <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Laws'"></AllowedLayers>
+    <!-- World: the map (terrain, fog cells, deposits). Ivo approved the row 2026-12-20 00:18 (vehicles design). -->
+    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.World'">Data</AllowedLayers>
     <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Plan'">Data</AllowedLayers>
     <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Snapshot'">Data</AllowedLayers>
     <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Solver'">Data</AllowedLayers>
-    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Sim'">Data;Laws;Plan;Solver;Snapshot</AllowedLayers>
+    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Sim'">Data;Laws;Plan;Solver;Snapshot;World</AllowedLayers>
     <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Forecast'">Data;Sim;Snapshot</AllowedLayers>
     <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Advice'">Data;Snapshot</AllowedLayers>
-    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Host'">Data;Plan;Snapshot;Sim;Forecast</AllowedLayers>
-    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Runner'">Data;Plan;Snapshot;Advice;Host</AllowedLayers>
-    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.View'">Data;Plan;Snapshot;Advice;Host</AllowedLayers>
+    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Host'">Data;Plan;Snapshot;Sim;Forecast;World</AllowedLayers>
+    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Runner'">Data;Plan;Snapshot;Advice;Host;World</AllowedLayers>
+    <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.View'">Data;Plan;Snapshot;Advice;Host;World</AllowedLayers>
     <!-- tools/economy, the economy view: a dev tool that only reads. Data plus the sim's own rate functions (Sim/Rates.cs); nothing references it. -->
     <AllowedLayers Condition="'$(MSBuildProjectName)' == 'MarsColony.Economy'">Data;Sim</AllowedLayers>
   </PropertyGroup>

@@ -13,7 +13,9 @@ namespace MarsColony.Sim;
 /// Inside: the rooms of a site are a graph, joined where two footprints meet (a dock), and a walk between rooms goes through each door.
 ///
 /// Quarried from the old game's Pathfinder (8-way steps, no corner cutting, footprints grown by a body's clearance, nearest free cell,
-/// corners kept by line of sight), not its shape: no per-colonist A*, no statics, no wear or slopes (0.1 has no terrain yet).
+/// corners kept by line of sight), not its shape: no per-colonist A*, no statics, no wear. The map (World layer) blocks its cells too:
+/// boulders, rims, pits, outcrops and ground steeper than the walk limit (terrain.slopes.walk_max), read once when a site's grid is made;
+/// on the flat build zone it blocks nothing, so a start costs what it did.
 /// The fields are filled lazily under one lock: a field is a pure function of the layout, so who asks first never changes an answer.
 /// </summary>
 internal sealed class NavMap
@@ -55,6 +57,8 @@ internal sealed class NavMap
         public bool[] Blocked = Array.Empty<bool>();
         // the footprints in the box grown by the pass clearance, for line checks against the real shapes: x0, x1, y0, y1 each
         public double[] Box = Array.Empty<double>();
+        // the cells the map blocks (rocks, rims, steep ground), for line checks; null when the box holds none (the flat zone)
+        public bool[]? Rough;
         // the distance fields made on this grid, by their seed cell (locked on itself: a grid can outlive its map, see the constructor)
         public readonly Dictionary<int, ushort[]> Fields = new();
     }
@@ -262,6 +266,17 @@ internal sealed class NavMap
                 for (int x = cx0; x <= cx1; x++) g.Blocked[x + y * g.W] = true;
         }
         g.Box = box.ToArray();
+        // the map's own blocked ground under the box: a rock or a rim is a footprint like any other
+        var world = m.World;
+        if (!(g.X0 >= world.Flat.X0 && x1 <= world.Flat.X1 && g.Y0 >= world.Flat.Y0 && y1 <= world.Flat.Y1))
+        {
+            var rough = new bool[g.W * g.H];
+            bool any = false;
+            for (int y = 0; y < g.H; y++)
+                for (int x = 0; x < g.W; x++)
+                    if (world.WalkBlocked(g.X0 + (x + 0.5) * _cell, g.Y0 + (y + 0.5) * _cell)) { rough[x + y * g.W] = true; g.Blocked[x + y * g.W] = true; any = true; }
+            if (any) g.Rough = rough;
+        }
         // the same footprints as on the map before: its grid, fields and all (a building placed elsewhere costs this site nothing)
         if (_inherit[site] is { } was && was.W == g.W && was.H == g.H && was.X0 == g.X0 && was.Y0 == g.Y0 && was.Box.AsSpan().SequenceEqual(g.Box)) g = was;
         _inherit[site] = null;
@@ -340,8 +355,9 @@ internal sealed class NavMap
 
     /// <summary>Whether a straight walk from a to b keeps the pass clearance from every footprint near the site (slab test on each grown
     /// footprint). A footprint that holds either end does not count, so a spot at a building's edge can still be left and reached.</summary>
-    static bool Clear(Grid g, double ax, double ay, double bx, double by)
+    bool Clear(Grid g, double ax, double ay, double bx, double by)
     {
+        if (g.Rough is { } rough && !ClearOfRough(g, rough, ax, ay, bx, by)) return false;
         var box = g.Box;
         double dx = bx - ax, dy = by - ay;
         for (int k = 0; k < box.Length; k += 4)
@@ -352,6 +368,24 @@ internal sealed class NavMap
             double t0 = 0, t1 = 1;
             if (!Slab(ax, dx, x0, x1, ref t0, ref t1) || !Slab(ay, dy, y0, y1, ref t0, ref t1)) continue;
             return false;
+        }
+        return true;
+    }
+
+    /// <summary>Whether a straight walk crosses none of the map's blocked cells (sampled every half cell; the end cells do not count, so a
+    /// spot beside a rock can still be left and reached).</summary>
+    bool ClearOfRough(Grid g, bool[] rough, double ax, double ay, double bx, double by)
+    {
+        double len = Math.Sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+        int n = (int)Math.Ceiling(len / (0.5 * _cell));
+        int first = CellX(g, ax) + CellY(g, ay) * g.W, last = CellX(g, bx) + CellY(g, by) * g.W;
+        for (int k = 1; k < n; k++)
+        {
+            double t = k / (double)n;
+            int cx = CellX(g, ax + (bx - ax) * t), cy = CellY(g, ay + (by - ay) * t);
+            if (cx < 0 || cy < 0 || cx >= g.W || cy >= g.H) continue;
+            int c = cx + cy * g.W;
+            if (c != first && c != last && rough[c]) return false;
         }
         return true;
     }

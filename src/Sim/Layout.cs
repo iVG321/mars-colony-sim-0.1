@@ -1,4 +1,5 @@
 using MarsColony.Data;
+using MarsColony.World;
 
 namespace MarsColony.Sim;
 
@@ -15,6 +16,29 @@ internal sealed class SitePlan
     public required int Copies;
     /// <summary>Ground patches (icy fields) in world metres: every copy of a site brings its own.</summary>
     public required GroundPatch[] Ground;
+    /// <summary>The map (World layer), drawn from the colony's seed round the scenario's sites: set once by <see cref="Bake"/>, never changed.
+    /// Like the sites, rebuilt on load (from the saved seed), never saved.</summary>
+    public WorldMap World { get; private set; } = null!;
+
+    /// <summary>Draws the map for a seed round the sites as the scenario lays them out (not what the player builds later, so the map never
+    /// moves under a colony): per site, the box round its origin, its starting buildings and its ground patches.</summary>
+    public void Bake(GameData data, ulong seed, IReadOnlyList<LayoutEntry> entries)
+    {
+        var boxes = new SiteBox[Id.Length];
+        for (int s = 0; s < Id.Length; s++) boxes[s] = new SiteBox(X[s], Y[s], X[s], Y[s]);
+        static SiteBox Grow(SiteBox b, double x0, double y0, double x1, double y1) => new(Math.Min(b.X0, x0), Math.Min(b.Y0, y0), Math.Max(b.X1, x1), Math.Max(b.Y1, y1));
+        foreach (var e in entries)
+        {
+            var (hx, hy) = Placement.Half(data.Buildings[e.Kind], e.Rot);
+            boxes[e.Site] = Grow(boxes[e.Site], e.X - hx, e.Y - hy, e.X + hx, e.Y + hy);
+        }
+        foreach (var g in Ground)
+        {
+            int s = Nearest(g.X, g.Y);
+            boxes[s] = Grow(boxes[s], g.X - g.W / 2, g.Y - g.D / 2, g.X + g.W / 2, g.Y + g.D / 2);
+        }
+        World = WorldMap.Bake(new DataSet("world.json", data.WorldJson), seed, boxes);
+    }
 
     /// <summary>The sites, and the scenario's buildings on them in world metres (the first layout).</summary>
     public static (SitePlan Plan, List<LayoutEntry> Entries) From(ScenarioDef scen, int crewTarget)

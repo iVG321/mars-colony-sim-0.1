@@ -73,7 +73,9 @@ public static class Loader
                 if (g.Place != null && !buildings.ContainsKey(g.Place)) throw new DataException($"earth.json goal {g.Id}: place '{g.Place}' is not a building kind");
             string hintsPath = Path.Combine(dataDir, "hints.json");
             var hints = File.Exists(hintsPath) ? LoadHints(hintsPath, buildings, earth) : new HintsDef();
-            return new GameData { Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground };
+            string worldPath = Path.Combine(dataDir, "world.json");
+            string world = File.Exists(worldPath) ? File.ReadAllText(worldPath) : throw new DataException($"no {worldPath}: the map's data (World layer)");
+            return new GameData { Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world };
         }
         finally { foreach (var d in docs) d.Dispose(); }
     }

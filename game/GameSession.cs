@@ -161,7 +161,11 @@ public partial class GameSession : Node3D
         _rect = Bounds(s);
         _world = new WorldLayer();
         AddChild(_world);
-        _world.Build(_rect);
+        _world.Build(_host.World, s.Buildings.Select(b =>
+        {
+            var (hx, hy) = _data.Buildings.TryGetValue(b.Kind, out var bd) ? Placement.Half(bd, b.RotDeg) : (1.0, 1.0);
+            return new Rect2((float)(b.X - hx), (float)(b.Y - hy), (float)(2 * hx), (float)(2 * hy));
+        }));
         _world.Ground(s.Ground);
         _buildings = new BuildingLayer();
         AddChild(_buildings);
@@ -474,7 +478,7 @@ public partial class GameSession : Node3D
         else if (_freePorts.Count > 0) { _freePorts = new(); _portsKey = default; _ghost.Ports(_freePorts); }
         if (_ghostPinned == null && def.Docks.Count > 0 && ColonyHost.SnapToDock(_data, s, def.Id, x, y, _placeRot, 6.0) is { } snap) (x, y) = snap;
         _placeAt = (x, y);
-        _placeCheck = ColonyHost.CheckPlace(_data, s, def.Id, x, y, _placeRot);
+        _placeCheck = ColonyHost.CheckPlace(_data, s, def.Id, x, y, _placeRot, _host.World);
         string words = _placeCheck.Problem == PlaceProblem.MustDock && def.Pressurised && _freePorts.Count == 0
             ? "must dock to a port, and no port is free for it turned this way: R turns it"
             : Why.Placement(_placeCheck, _data);

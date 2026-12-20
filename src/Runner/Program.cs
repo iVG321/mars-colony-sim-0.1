@@ -12,6 +12,18 @@ public static class Program
 {
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
+    /// <summary>--seed N or random: the map's seed (World layer). Unset: data/world.json's default_seed, so runs and benches repeat.</summary>
+    internal static ulong? MapSeed;
+
+    /// <summary>One line on the map a run stands on: its seed, the bake's cost and how rough it is.</summary>
+    internal static void PrintMap(ColonyHost host)
+    {
+        var w = host.World;
+        var (boulders, craters, blocked) = w.Stats();
+        Console.WriteLine(string.Format(Inv, "map seed {0}: {1} x {2} cells of {3} m baked in {4:0} ms, {5:0.0} MB; {6} boulders, {7} craters, {8:0.0}% of cells blocked for walking",
+            host.WorldSeed, w.W, w.D, w.CellM, w.BakeMs, w.Bytes / 1048576.0, boulders, craters, blocked * 100));
+    }
+
     public static int Main(string[] args)
     {
         string dataDir = Loader.FindDataDir(AppContext.BaseDirectory);
@@ -28,6 +40,7 @@ public static class Program
                 case "--scenario": scenario = args[++i]; break;
                 case "--sols": sols = double.Parse(args[++i], Inv); break;
                 case "--crew": crew = int.Parse(args[++i], Inv); break;
+                case "--seed": { string v = args[++i]; MapSeed = v == "random" ? (ulong)Random.Shared.NextInt64(1, long.MaxValue) : ulong.Parse(v, Inv); break; }
                 case "--bench": benchTicks = int.Parse(args[++i], Inv); break;
                 case "--every": printEvery = int.Parse(args[++i], Inv); break;
                 case "--horizon": horizon = double.Parse(args[++i], Inv); break;
@@ -110,7 +123,8 @@ public static class Program
     static int Bench(string dataDir, string scenario, int crew, int ticks, List<Order> places)
     {
         var sw = Stopwatch.StartNew();
-        var host = ColonyHost.Load(dataDir, scenario, crew);
+        var host = ColonyHost.Load(dataDir, scenario, crew, MapSeed);
+        PrintMap(host);
         Console.WriteLine($"built {host.CrewCount} colonists, {host.BuildingCount} buildings in {sw.ElapsedMilliseconds} ms");
         int warm = (int)Math.Ceiling(host.SolS / host.TickS);
         host.Step(warm);
@@ -146,7 +160,8 @@ public static class Program
         needsAt = needsAt?.OrderBy(x => x).ToList() ?? new List<double>();
         int lastBotSlot = -1;
         var stormCheck = new StormCheck();   // HALE-9's storm check: the worst inside every storm (StormCheck.cs)
-        var host = ColonyHost.Load(dataDir, scenario, crew);
+        var host = ColonyHost.Load(dataDir, scenario, crew, MapSeed);
+        PrintMap(host);
         foreach (var o0 in places)
         {
             var o = (PlaceOrder)o0;

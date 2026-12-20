@@ -10,6 +10,7 @@
     <ProjectReference Include="../Plan/MarsColony.Plan.csproj" />
     <ProjectReference Include="../Solver/MarsColony.Solver.csproj" />
     <ProjectReference Include="../Snapshot/MarsColony.Snapshot.csproj" />
+    <ProjectReference Include="../World/MarsColony.World.csproj" />
   </ItemGroup>
 
 </Project>

@@ -11,6 +11,7 @@
     <ProjectReference Include="../Snapshot/MarsColony.Snapshot.csproj" />
     <ProjectReference Include="../Advice/MarsColony.Advice.csproj" />
     <ProjectReference Include="../Host/MarsColony.Host.csproj" />
+    <ProjectReference Include="../World/MarsColony.World.csproj" />
   </ItemGroup>
 
 </Project>

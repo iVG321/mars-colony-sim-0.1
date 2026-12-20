@@ -23,7 +23,7 @@ public sealed class NotSavedAttribute : Attribute;
 public sealed partial class Colony
 {
     /// <summary>Bump this when the file layout or the meaning of a saved field changes. A save of another format is refused with a clear reason.</summary>
-    public const int SaveFormat = 11; // 11: walking routes (corners of a leg); 10: dust storms (drawn starts, the sky now); 9: the orbital depot (stock left, drop capsules); 8: go-here spots, orders that stick, seat assignments, causes of death; 7: meals, crew orders and work priorities (the plan writes the priorities); 2: the layout is state (buildings placed, built, torn down); 3: heat per volume, wear per part, maintenance jobs; 4: plants (operate seats, why a converter held back); 5: Earth (ships, manifest, goals, Mission Support) and a crew that grows; 6: cargo lands on schedule, landing checks, crowded landings
+    public const int SaveFormat = 12; // 12: the map's seed (World layer: terrain drawn again from it); 11: walking routes (corners of a leg); 10: dust storms (drawn starts, the sky now); 9: the orbital depot (stock left, drop capsules); 8: go-here spots, orders that stick, seat assignments, causes of death; 7: meals, crew orders and work priorities (the plan writes the priorities); 2: the layout is state (buildings placed, built, torn down); 3: heat per volume, wear per part, maintenance jobs; 4: plants (operate seats, why a converter held back); 5: Earth (ships, manifest, goals, Mission Support) and a crew that grows; 6: cargo lands on schedule, landing checks, crowded landings
     static readonly byte[] Magic = "MCSSAVE1"u8.ToArray();
 
     /// <summary>The colony's layout and the parts its buildings are made of, as counts and a hash: a save fits only the same shape.
@@ -211,7 +211,10 @@ public sealed partial class Colony
             if (!r.ReadBytes(Magic.Length).AsSpan().SequenceEqual(Magic)) throw new SaveException("The file is cut short or damaged.");
 
             // the model comes from the saved layout (what the player built), not the scenario's start
-            var (sites, _) = SitePlan.From(scenario, info.CrewTarget);
+            var (sites, startEntries) = SitePlan.From(scenario, info.CrewTarget);
+            if (!saved.TryGetValue("_worldSeed", out var seedField) || seedField.Value is not (int, byte[] seedBytes) || seedBytes.Length != 8)
+                throw new SaveException($"Made by a different build of the game: it has no map seed (same save format {SaveFormat}).");
+            sites.Bake(data, BitConverter.ToUInt64(seedBytes), startEntries);
             string[] kinds = Strings(saved, "_lKind"), ids = Strings(saved, "_lId");
             int[] site = Numbers<int>(saved, "_lSite"); double[] x = Numbers<double>(saved, "_lX"), y = Numbers<double>(saved, "_lY"), rot = Numbers<double>(saved, "_lRot");
             byte[] state = Numbers<byte>(saved, "_lState");
