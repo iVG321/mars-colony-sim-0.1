@@ -261,7 +261,7 @@ public sealed record CrewMemberSnap(
 
 /// <summary>Why a converter wanted less than full: its output store is full (Resource names it), there is no store for its output, a store
 /// is at its target, a part is worn, it is switched off, or there are too few crew at its seat.</summary>
-public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut }
+public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit }
 
 /// <summary>The finite ground patch a building digs (the icy patch): its name, what digging it yields (resource id), and how much of that
 /// is left in it and was there at the start (kg of the yield, at the digger's own yield per kg dug).</summary>

@@ -71,6 +71,12 @@
     "buffer_gas":   { "label": "Buffer gas cylinders", "resource": "n2_bottled", "kg": 30, "price": 4, "note": "Old buffer_gas_cylinder" },
     "kit:crew_quarters":   { "price": 20 },
     "kit:grow_module":     { "price": 15 },
+    "kit:greenhouse":      { "price": 12, "note": "Food ladder (12-21): placeholder prices, by kit mass and what it saves Earth in food pallets" },
+    "kit:grow_bay":        { "price": 18 },
+    "kit:algae_tanks":     { "price": 6 },
+    "kit:protein_plant":   { "price": 20 },
+    "kit:farm_hall":       { "price": 5, "note": "The Earth core only: the hall itself is Mars-made" },
+    "kit:food_works":      { "price": 6, "note": "The Earth core only: the works itself is Mars-made" },
     "kit:solar_tile":      { "price": 3 },
     "kit:battery_bank":    { "price": 6 },
     "kit:wind_turbine":    { "price": 6 },
@@ -94,7 +100,9 @@
       "food_pallet":      { "count": 1, "price": 8,  "note": "About 100 crew-sols of packaged food" },
       "buffer_gas":       { "count": 2, "price": 6,  "note": "Nitrogen for the cabin's leaks and lock cycles" },
       "kit:solar_tile":   { "count": 4, "price": 5,  "note": "A tile kit: the cell packs of 0.1 (about 1 kW at noon in clear air)" },
-      "kit:battery_bank": { "count": 1, "price": 11, "note": "A second bank: the night, and the storm's dim sols, on stored power" }
+      "kit:battery_bank": { "count": 1, "price": 11, "note": "A second bank: the night, and the storm's dim sols, on stored power" },
+      "kit:greenhouse": { "count": 1, "price": 22, "note": "The first sunlit greenhouse (food ladder, 12-21): without it the only food building in reach before the next window (about sol 830) is the pad's grow module. About 1.8x the catalogue's 12. Its berm is 400 kg of the digger's regolith (lever)" },
+      "kit:algae_tanks": { "count": 1, "price": 11, "note": "A small algae skid: about 0.7 kg food a sol for 4 kW. About 1.8x the catalogue's 6 (lever)" }
     }
   },
 

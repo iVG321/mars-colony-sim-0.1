@@ -42,6 +42,7 @@ public static partial class Models
                 "suitport_shell" => AirlockLock,   // the airlock (Models.Airlock.cs)
                 "command_hub" => CommandHub,       // the colony base (Models.Command.cs)
                 "grow_module" => GrowModule,       // Models.Build.cs
+                "grow_room" => GrowRoom,           // the greenhouses, grow bay and farm hall (Models.Food.cs)
                 "wind_turbine" => WindTurbine,
                 "cargo_pad" => CargoPad,
                 "charging_pad" => ChargingPad,   // Models.Build.cs

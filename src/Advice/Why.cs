@@ -46,11 +46,17 @@ public static class Why
             if (b.Cleaning is { } cl)
                 return string.Format(Inv, "{0} at {1:0}%: dusty, {2}", b.Name, b.Dust * 100, Clean(cl));
             if (b.Parts.Count == 0) return $"{b.Name} running";
-            var idle = b.Parts.Where(p => p.Run <= 0).Select(p => p.Name).ToList();
-            var eased = b.Parts.Where(p => p.Run > 0 && p.Run < 1).Select(p => string.Format(Inv, "{0} {1}%", p.Name, (p.Run * 100).ToString(p.Run < 0.01 ? "0.##" : "0", Inv))).ToList();
-            if (idle.Count == b.Parts.Count) return $"{b.Name} idle: its stores are at target";
-            if (idle.Count == 0 && eased.Count == 0) return $"{b.Name} running";
+            // crops held by the sky (the food ladder) say so, not "at target"
+            var sky = b.Parts.Where(p => p.Held is HeldWhy.Dark or HeldWhy.Sunlit && p.Run < 0.999).ToList();
+            var rest = b.Parts.Where(p => !sky.Contains(p)).ToList();
+            var idle = rest.Where(p => p.Run <= 0).Select(p => p.Name).ToList();
+            var eased = rest.Where(p => p.Run > 0 && p.Run < 1).Select(p => string.Format(Inv, "{0} {1}%", p.Name, (p.Run * 100).ToString(p.Run < 0.01 ? "0.##" : "0", Inv))).ToList();
+            if (sky.Count == 0 && idle.Count == b.Parts.Count) return $"{b.Name} idle: its stores are at target";
+            if (sky.Count == 0 && idle.Count == 0 && eased.Count == 0) return $"{b.Name} running";
             var bits = new List<string>();
+            foreach (var p in sky)
+                bits.Add(p.Held == HeldWhy.Dark ? (p.Run <= 1e-9 ? $"{p.Name} waiting for the sun" : string.Format(Inv, "{0} {1:0}% in the sun through its glass", p.Name, p.Run * 100))
+                    : p.Run <= 1e-9 ? $"{p.Name} off, the sun lights the crop" : string.Format(Inv, "{0} {1:0}%, filling the sun's gap", p.Name, p.Run * 100));
             if (eased.Count > 0) bits.Add("eased to its targets: " + string.Join(", ", eased));
             if (idle.Count > 0) bits.Add("idle at target: " + string.Join(", ", idle));
             return $"{b.Name} running ({string.Join("; ", bits)})";
@@ -62,7 +68,8 @@ public static class Why
             if (main.Reason == CutWhy.InputShort && c.Reason != CutWhy.InputShort) main = c;
         double share = main.AskedPerS > 0 ? main.GotPerS / main.AskedPerS : 0;
         string state = share <= 1e-9 ? "off" : string.Format(Inv, "at {0:0}%", share * 100);
-        string who = cuts.Count > 1 || main.Part == b.Name ? b.Name : $"{b.Name} ({main.Part})";
+        // every cut on one part (a greenhouse's fill lights): name that part, so "off" is not read as the whole building
+        string who = main.Part == b.Name || b.Parts.Count <= 1 || cuts.Any(c => c.Part != main.Part) ? b.Name : $"{b.Name} ({main.Part})";
         // a machine starved of a material (the melter with an empty ice bin) waits on it, as a plant does: "waiting: ice (ice bin empty)"
         if (main.Reason is CutWhy.Short or CutWhy.InputShort && (main.Reason == CutWhy.InputShort ? main.LimitResource ?? main.Resource : main.Resource) != "power"
             && b.Parts.FirstOrDefault(p => p.Name == main.Part) is { } part && PartState(b, part, cuts) is { } waits)
@@ -127,6 +134,8 @@ public static class Why
                 case HeldWhy.NoStore: return $"off: nowhere to put the {Res(L, res)} (no {StoreName(L, res)})";
                 case HeldWhy.Target: return p.Want <= 1e-9 ? $"idle: {Res(L, res)} at its target" : string.Format(Inv, "eased to {0:0}%: {1} near its target", p.Run * 100, Res(L, res));
                 case HeldWhy.Worn: return string.Format(Inv, "at {0:0}%: worn", p.Run * 100);
+                case HeldWhy.Dark: return p.Want <= 1e-9 ? "waiting: sun (dark)" : string.Format(Inv, "at {0:0}%: the sun through its glass", p.Run * 100);
+                case HeldWhy.Sunlit: return p.Want <= 1e-9 ? "off: the sun lights the crop" : string.Format(Inv, "at {0:0}%: filling the sun's gap", p.Run * 100);
                 case HeldWhy.DugOut: return p.Want <= 1e-9 ? $"off: {b.Ground?.Name.ToLowerInvariant() ?? "its ground"} dug out" : string.Format(Inv, "at {0:0}%: the last of the {1}", p.Run * 100, b.Ground?.Name.ToLowerInvariant() ?? "ground");
             }
         }

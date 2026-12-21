@@ -2,44 +2,631 @@
   "dummy_grow": {
     "header": {
       "name": "Grow room (dummy)",
-      "footprint": [5, 4],
+      "footprint": [
+        5,
+        4
+      ],
       "clearance": 0,
-      "ports": ["power"],
-      "build_cost": { "crates": 3, "crew_hours": 10 },
+      "ports": [
+        "power"
+      ],
+      "build_cost": {
+        "crates": 3,
+        "crew_hours": 10
+      },
       "unlock": "dummy",
       "model": "grow_module",
       "source": "Scale stand-in. 2 kW of lamps, placeholder; throttles fully"
     },
     "parts": [
-      { "part": "converter", "name": "Grow lamps", "law": "fixed", "in": { "power_kw": 2.0 }, "out": {} },
-      { "part": "wear", "life_run_h": 20000, "spares_kg": 40, "repair_h": 2 }
+      {
+        "part": "converter",
+        "name": "Grow lamps",
+        "law": "fixed",
+        "in": {
+          "power_kw": 2.0
+        },
+        "out": {}
+      },
+      {
+        "part": "wear",
+        "life_run_h": 20000,
+        "spares_kg": 40,
+        "repair_h": 2
+      }
     ]
   },
-
   "grow_module": {
     "header": {
       "name": "Grow module",
-      "footprint": [8, 4],
-      "clearance": { "all": 2 },
-      "ports": ["power", "water"],
-      "build_cost": { "kit_kg": 2500, "crates": 5, "crew_hours": 12, "crew": 2, "power_kw": 0.5 },
+      "footprint": [
+        8,
+        4
+      ],
+      "clearance": {
+        "all": 2
+      },
+      "ports": [
+        "power",
+        "water"
+      ],
+      "build_cost": {
+        "kit_kg": 2500,
+        "crates": 5,
+        "crew_hours": 12,
+        "crew": 2,
+        "power_kw": 0.5
+      },
       "build_note": "Kit 2,500 kg and 12 crew-hours for two colonists (old devices.json grow_module mass, old scenario build_time: buildings.md S1); placeholders",
       "menu": "food",
       "blurb": "30 m2 of potatoes on racks under 2.2 kW of LEDs, on its own Mars air: food for about one colonist. Tended in suits.",
       "unlock": "start",
       "model": "grow_module",
-      "source": "Racks of potatoes on Mars air (the old tier 2 greenhouse's way: its own 10 kPa canopy of compressed Mars CO2, tended in suits), so the cabin air does not carry it. 30 m2 of canopy (two tiers in the 8 x 4 m module). Light: 400 umol/m2/s for 12 h a sol (NASA Biomass Production Chamber potato runs, Wheeler et al.), LEDs at 2.7 umol/J: 148 W/m2 for half the day, so 2.2 kW on average for 30 m2 (assumption). Yield: 18 g of edible dry mass per m2 a day, harvest index 0.7 (Wheeler et al. BPC potatoes; old devices.json harvest_index 0.7): 0.54 kg/d food, 0.23 kg/d inedible biomass to the waste store. Photosynthesis, per kg of biomass (as CH2O): 1.467 kg CO2 and 0.600 kg water in, 1.067 kg O2 out (stoichiometry). The CO2 comes from Mars air through its compressor (an intake), the O2 goes into its own tank first, and a relief valve vents only what is over the tank's top (as the smelter and polymer plant do). Transpired water is condensed back, so it nets out. All rates placeholders until the crop law exists"
+      "source": "Racks of potatoes on Mars air (the old tier 2 greenhouse's way: its own 10 kPa canopy of compressed Mars CO2, tended in suits), so the cabin air does not carry it. 30 m2 of canopy (two tiers in the 8 x 4 m module). Light: 400 umol/m2/s for 12 h of each 24 (NASA Biomass Production Chamber potato runs, Wheeler et al.), so 200 umol/m2/s on average, from LEDs at 2.7 umol/J: 2.2 kW on average (laws: crop). Growth: 1.2 g of dry biomass per mol of PAR (old constants greenhouse.rue, Ivo 2026-11-15: inside Wheeler's 1.6 ceiling), harvest index 0.7 (potato tubers, Wheeler et al. BPC): about 0.44 kg of food a sol, the residue to the waste bin. Photosynthesis (CH2O): Mars CO2 through its intake, the O2 into its own tank first, and a relief valve vents only what is over the tank's top. Transpired water is condensed back, so it nets out. Food ladder (12-21): was a fixed 0.54 kg/d; now the same crop law as the greenhouses, so the whole ladder moves with one RUE"
     },
     "parts": [
-      { "part": "converter", "name": "Grow racks", "law": "fixed",
-        "in": { "power_kw": 2.2, "water_clean_kg_d": 0.4626, "intake_co2_kg_d": 1.1314 },
-        "out": { "food_kg_d": 0.54, "waste_kg_d": 0.2314, "o2_bottled_kg_d": 0.8226 } },
-      { "part": "converter", "name": "O2 relief valve", "law": "fixed",
-        "in": { "o2_bottled_kg_h": 0.5 }, "out": { "vent_o2_kg_h": 0.5 },
-        "note": "Vents the tank's top (spine store_targets o2_bottled drain_to_frac), so a full tank never stops the racks. No power, no crew. Same valve as the smelter and polymer plant" },
-      { "part": "store", "resource": "o2_bottled", "capacity_kg": 10, "note": "Its O2 tank (as the polymer plant's): the canopy O2 is bottled here first, never let into the cabin air (Ivo 2026-11-25), and only the top is vented, visibly. Placeholder size: about 12 sols of the racks' O2" },
-      { "part": "work_seat", "serves": "tend", "seats": 2 },
-      { "part": "wear", "life_run_h": 20000, "spares_kg": 40, "repair_h": 4, "note": "LED panels and pumps: about two years. Placeholder" }
+      {
+        "part": "converter",
+        "name": "Grow racks",
+        "law": "crop",
+        "area_m2": 30,
+        "ppfd_umol": 200,
+        "led_efficacy_umol_j": 2.7,
+        "rue_g_mol": 1.2,
+        "harvest_index": 0.7,
+        "compost_share": 0.9
+      },
+      {
+        "part": "converter",
+        "name": "O2 relief valve",
+        "law": "fixed",
+        "in": {
+          "o2_bottled_kg_h": 0.5
+        },
+        "out": {
+          "vent_o2_kg_h": 0.5
+        },
+        "note": "Vents the tank's top (spine store_targets o2_bottled drain_to_frac), so a full tank never stops the racks. No power, no crew. Same valve as the smelter and polymer plant"
+      },
+      {
+        "part": "store",
+        "resource": "o2_bottled",
+        "capacity_kg": 10,
+        "note": "Its O2 tank (as the polymer plant's): the canopy O2 is bottled here first, never let into the cabin air (Ivo 2026-11-25), and only the top is vented, visibly. Placeholder size: about 12 sols of the racks' O2"
+      },
+      {
+        "part": "work_seat",
+        "serves": "tend",
+        "seats": 2
+      },
+      {
+        "part": "wear",
+        "life_run_h": 20000,
+        "spares_kg": 40,
+        "repair_h": 4,
+        "note": "LED panels and pumps: about two years. Placeholder"
+      }
+    ]
+  },
+  "greenhouse": {
+    "header": {
+      "name": "Greenhouse",
+      "footprint": [
+        8,
+        5
+      ],
+      "clearance": {
+        "all": 2
+      },
+      "ports": [
+        "power",
+        "water"
+      ],
+      "build_cost": {
+        "kit_kg": 1800,
+        "crates": 6,
+        "regolith_kg": 400,
+        "crew_hours": 30,
+        "crew": 2,
+        "power_kw": 0.5
+      },
+      "build_note": "Kit 1,800 kg: the collector glazing (double polycarbonate, about 10 kg a m2), frame, beds, pumps and fill lights (old devices.json grow_module_large.mass, greenhouse loop 2026-11-28). The berm is 400 kg of the digger's regolith, bagged and heaped on site (old game: 200 kg of bricks; bagged regolith so a 4-crew start can build it before the brick press runs, play check 12-21; placeholder). 30 crew-hours, placeholder",
+      "menu": "food",
+      "blurb": "40 m2 of potatoes and wheat in a regolith-shielded vault, lit by the sun through its collector glass. Free food by day; its LEDs fill the night on spare power.",
+      "unlock": "start",
+      "model": "greenhouse",
+      "source": "Old tier 2 greenhouse (reference/old-data/devices.json grow_module_large, greenhouse round 2, 2026-11-28): 40 m2 of potatoes and wheat on its own 10 kPa Mars air in a shielded 8 x 5 m vault, lit by sun collectors, LEDs filling in on spare power. RUE 1.2 g/mol (old greenhouse.rue), harvest index 0.6 for the potato and wheat mix (old: derived). Keep-alive 300 W: pumps, fans, condensing coil and the vault's night heat (old keep_alive, about 7.5 W a m2). A clear noon puts about 500 umol/m2/s on the canopy; a sol of sun alone grows about 0.4 kg of food, about two thirds of a colonist"
+    },
+    "parts": [
+      {
+        "part": "converter",
+        "name": "Sunlit beds",
+        "law": "crop",
+        "area_m2": 40,
+        "ppfd_umol": 800,
+        "glazing": 0.5,
+        "rue_g_mol": 1.2,
+        "harvest_index": 0.6,
+        "compost_share": 0.9,
+        "note": "Sunlight through its collector glazing (laws: crop with glazing): sun on the ground x 2.05 umol/J of PAR (laws sun_par_per_w) x glazing, as a share of ppfd_umol. 800 umol/m2/s is where C3 canopies at high CO2 start to saturate (old greenhouse.ppfd_cap_share 1.3 x 620), so the run is the sun's share of that. No power; glazing: old grow_module_large.glazing_transmission 0.5: a regolith-shielded vault lit through a glazed collector band, not an exposed glass house (assumption)"
+      },
+      {
+        "part": "converter",
+        "name": "Fill lights",
+        "law": "crop",
+        "band": "research",
+        "area_m2": 40,
+        "ppfd_umol": 300,
+        "glazing": 0.5,
+        "led_efficacy_umol_j": 2.5,
+        "rue_g_mol": 1.2,
+        "harvest_index": 0.6,
+        "compost_share": 0.9,
+        "note": "Fill LEDs: light the gap the sun leaves under 300 umol/m2/s (night, dawn, dust storms), at 2.5 umol/J (old greenhouse.led_efficacy). Research band: spare power only, as the old game's fill lights: 4.8 kW at full"
+      },
+      {
+        "part": "converter",
+        "name": "Pumps and heat",
+        "law": "fixed",
+        "in": {
+          "power_kw": 0.3
+        },
+        "out": {},
+        "note": "Keep-alive: pumps, fans, the condensing coil, the intake compressor and the buried vault's night heat (old grow_module_large.keep_alive 300 W). Placeholder"
+      },
+      {
+        "part": "converter",
+        "name": "O2 relief valve",
+        "law": "fixed",
+        "in": {
+          "o2_bottled_kg_h": 1.0
+        },
+        "out": {
+          "vent_o2_kg_h": 1.0
+        },
+        "note": "Vents the tank's top (spine store_targets o2_bottled drain_to_frac), so a full tank never stops the crop. Sized over its most O2 an hour"
+      },
+      {
+        "part": "store",
+        "resource": "o2_bottled",
+        "capacity_kg": 20,
+        "note": "Its O2 tank: the crop's O2 is bottled here first, never let into the cabin air (Ivo 2026-11-25); the base's O2 feed draws the colony's tanks. Placeholder"
+      },
+      {
+        "part": "work_seat",
+        "serves": "tend",
+        "seats": 2
+      },
+      {
+        "part": "wear",
+        "life_run_h": 20000,
+        "spares_kg": 40,
+        "repair_h": 4,
+        "note": "Pumps, fans and fill LED drivers: about two years. Placeholder"
+      }
+    ]
+  },
+  "grow_bay": {
+    "header": {
+      "name": "Grow bay",
+      "footprint": [
+        8,
+        9
+      ],
+      "clearance": {
+        "all": 2
+      },
+      "ports": [
+        "power",
+        "water"
+      ],
+      "build_cost": {
+        "kit_kg": 3000,
+        "crates": 8,
+        "regolith_kg": 600,
+        "crew_hours": 50,
+        "crew": 3,
+        "power_kw": 0.5
+      },
+      "build_note": "Kit 3,000 kg: the bay's glass vault, frame, beds, pumps and fill lights (old devices.json grow_bay.mass, greenhouse loop 2026-11-28). The berm is 600 kg of the digger's regolith, bagged on site (old game: 300 kg of bricks; regolith so it comes before the brick press, placeholder). 50 crew-hours, placeholder",
+      "menu": "food",
+      "blurb": "60 m2 of staple crops (wheat, potato, soy) under a shielded vault with sun collectors: the farm a small colony grows its own food in.",
+      "unlock": "start",
+      "model": "grow_bay",
+      "source": "Old tier 3 greenhouse (reference/old-data/devices.json grow_bay): 60 m2 of staple crops in rotation, an 8 x 9 m shielded vault on its own 10 kPa Mars air, sun collectors, LEDs filling in on spare power. RUE 1.2 g/mol, harvest index 0.6 (wheat, potato and soy mix). Keep-alive 450 W (old: about 7.5 W a m2). A sol of sun alone grows about 0.6 kg of food, about one colonist"
+    },
+    "parts": [
+      {
+        "part": "converter",
+        "name": "Sunlit beds",
+        "law": "crop",
+        "area_m2": 60,
+        "ppfd_umol": 800,
+        "glazing": 0.5,
+        "rue_g_mol": 1.2,
+        "harvest_index": 0.6,
+        "compost_share": 0.9,
+        "note": "Sunlight through its collector glazing (laws: crop with glazing): sun on the ground x 2.05 umol/J of PAR (laws sun_par_per_w) x glazing, as a share of ppfd_umol. 800 umol/m2/s is where C3 canopies at high CO2 start to saturate (old greenhouse.ppfd_cap_share 1.3 x 620), so the run is the sun's share of that. No power; glazing: old grow_module_large.glazing_transmission 0.5: a regolith-shielded vault lit through a glazed collector band, not an exposed glass house (assumption)"
+      },
+      {
+        "part": "converter",
+        "name": "Fill lights",
+        "law": "crop",
+        "band": "research",
+        "area_m2": 60,
+        "ppfd_umol": 300,
+        "glazing": 0.5,
+        "led_efficacy_umol_j": 2.5,
+        "rue_g_mol": 1.2,
+        "harvest_index": 0.6,
+        "compost_share": 0.9,
+        "note": "Fill LEDs: light the gap the sun leaves under 300 umol/m2/s (night, dawn, dust storms), at 2.5 umol/J (old greenhouse.led_efficacy). Research band: spare power only, as the old game's fill lights: 7.2 kW at full"
+      },
+      {
+        "part": "converter",
+        "name": "Pumps and heat",
+        "law": "fixed",
+        "in": {
+          "power_kw": 0.45
+        },
+        "out": {},
+        "note": "Keep-alive for 60 m2 (old grow_bay.keep_alive 450 W). Placeholder"
+      },
+      {
+        "part": "converter",
+        "name": "O2 relief valve",
+        "law": "fixed",
+        "in": {
+          "o2_bottled_kg_h": 1.5
+        },
+        "out": {
+          "vent_o2_kg_h": 1.5
+        },
+        "note": "Vents the tank's top (spine store_targets o2_bottled drain_to_frac), so a full tank never stops the crop. Sized over its most O2 an hour"
+      },
+      {
+        "part": "store",
+        "resource": "o2_bottled",
+        "capacity_kg": 30,
+        "note": "Its O2 tank, as the greenhouse's. Placeholder"
+      },
+      {
+        "part": "work_seat",
+        "serves": "tend",
+        "seats": 4
+      },
+      {
+        "part": "wear",
+        "life_run_h": 20000,
+        "spares_kg": 40,
+        "repair_h": 4,
+        "note": "Pumps, fans and fill LED drivers: about two years. Placeholder"
+      }
+    ]
+  },
+  "farm_hall": {
+    "header": {
+      "name": "Farm hall",
+      "footprint": [
+        24,
+        20
+      ],
+      "clearance": {
+        "all": 3
+      },
+      "ports": [
+        "power",
+        "water"
+      ],
+      "build_cost": {
+        "kit_kg": 600,
+        "crates": 3,
+        "parts_kg": 2500,
+        "bricks_kg": 4000,
+        "polymer_kg": 80,
+        "crew_hours": 200,
+        "crew": 4,
+        "power_kw": 1.0
+      },
+      "build_note": "Made on Mars (old farm_hall: 15 t, no Earth catalogue line). The Earth core is 600 kg: pump and fan drives, the gantry's controllers and the LED drivers (placeholder). 2,500 kg of building parts for the frame, racks and gantry, 4,000 kg of bricks for the vault's walls and berm footing, 80 kg of polymer for the seals and drip lines (old farm_hall kit row: 80 kg polymer). 200 crew-hours for four, placeholder",
+      "menu": "food",
+      "blurb": "400 m2 of staple crops in a buried 24 x 20 m vault made on Mars: about six colonists' food in the sun alone, many more with its LEDs on spare power.",
+      "unlock": "start",
+      "model": "farm_hall",
+      "source": "Old tier 4 greenhouse (reference/old-data/devices.json farm_hall): 400 m2 of canopy on a 480 m2 floor (80 m2 of aisles, BVAD's low access share with a tending gantry), a low regolith-covered vault with collector glazing along its crown, its own 10 kPa Mars air. Keep-alive 1.2 kW (old: 3 W a m2, one plant serves the floor). RUE 1.2 g/mol, harvest index 0.6. A sol of sun alone grows about 4 kg of food"
+    },
+    "parts": [
+      {
+        "part": "converter",
+        "name": "Sunlit beds",
+        "law": "crop",
+        "area_m2": 400,
+        "ppfd_umol": 800,
+        "glazing": 0.5,
+        "rue_g_mol": 1.2,
+        "harvest_index": 0.6,
+        "compost_share": 0.9,
+        "note": "Sunlight through its collector glazing (laws: crop with glazing): sun on the ground x 2.05 umol/J of PAR (laws sun_par_per_w) x glazing, as a share of ppfd_umol. 800 umol/m2/s is where C3 canopies at high CO2 start to saturate (old greenhouse.ppfd_cap_share 1.3 x 620), so the run is the sun's share of that. No power; glazing: old grow_module_large.glazing_transmission 0.5: a regolith-shielded vault lit through a glazed collector band, not an exposed glass house (assumption)"
+      },
+      {
+        "part": "converter",
+        "name": "Fill lights",
+        "law": "crop",
+        "band": "research",
+        "area_m2": 400,
+        "ppfd_umol": 300,
+        "glazing": 0.5,
+        "led_efficacy_umol_j": 2.5,
+        "rue_g_mol": 1.2,
+        "harvest_index": 0.6,
+        "compost_share": 0.9,
+        "note": "Fill LEDs: light the gap the sun leaves under 300 umol/m2/s (night, dawn, dust storms), at 2.5 umol/J (old greenhouse.led_efficacy). Research band: spare power only, as the old game's fill lights: 48 kW at full: only a colony with spare power lights a hall at night"
+      },
+      {
+        "part": "converter",
+        "name": "Pumps and heat",
+        "law": "fixed",
+        "in": {
+          "power_kw": 1.2
+        },
+        "out": {},
+        "note": "Keep-alive for 400 m2 (old farm_hall.keep_alive 1,200 W). Placeholder"
+      },
+      {
+        "part": "converter",
+        "name": "O2 relief valve",
+        "law": "fixed",
+        "in": {
+          "o2_bottled_kg_h": 6.0
+        },
+        "out": {
+          "vent_o2_kg_h": 6.0
+        },
+        "note": "Vents the tank's top (spine store_targets o2_bottled drain_to_frac), so a full tank never stops the crop. Sized over its most O2 an hour"
+      },
+      {
+        "part": "store",
+        "resource": "o2_bottled",
+        "capacity_kg": 120,
+        "note": "Its O2 tank, as the greenhouse's. Placeholder"
+      },
+      {
+        "part": "work_seat",
+        "serves": "tend",
+        "seats": 8
+      },
+      {
+        "part": "wear",
+        "life_run_h": 20000,
+        "spares_kg": 120,
+        "repair_h": 8,
+        "note": "Pumps, fans, the gantry and fill LED drivers: about two years. Placeholder"
+      }
+    ]
+  },
+  "algae_tanks": {
+    "header": {
+      "name": "Algae tanks",
+      "footprint": [
+        4,
+        3
+      ],
+      "clearance": {
+        "all": 2
+      },
+      "ports": [
+        "power",
+        "water"
+      ],
+      "build_cost": {
+        "kit_kg": 900,
+        "crates": 3,
+        "crew_hours": 12,
+        "crew": 2,
+        "power_kw": 0.5
+      },
+      "build_note": "Kit 900 kg: the tube panels, LEDs, pumps, the shed's insulation and the dewatering filter; the water is Mars' (old devices.json algae_tanks.mass). 12 crew-hours, placeholder",
+      "menu": "food",
+      "blurb": "Spirulina in tube panels under LEDs: about 0.7 kg of protein-rich food a sol for 4 kW. No sun needed. Bland.",
+      "unlock": "start",
+      "model": "algae_tanks",
+      "source": "Old algae tanks (reference/old-data/devices.json algae_tanks, food ladder 2026-11-28): about 1 m3 of culture. MELiSSA's pilot photobioreactor made about 0.58 g a litre a day at 930 umol/m2/s (Garcia-Gragera 2021). 4 kW x 0.92 to the LEDs x 2.8 umol/J is 37 mol of light an hour at 0.8 g dry a mol: 0.0297 kg/h (0.71 kg a sol). Spirulina as CH1.6O0.4N0.2 (old _about): 1.79 kg CO2 and 0.097 kg N2 a kg (the N2 rides the Mars air intake, booked as CO2), 0.605 kg water, 1.495 kg O2 out. Mass in = mass out"
+    },
+    "parts": [
+      {
+        "part": "converter",
+        "name": "Spirulina panels",
+        "law": "fixed",
+        "in": {
+          "power_kw": 4.0,
+          "water_clean_kg_h": 0.01798,
+          "intake_mars_co2_kg_h": 0.05612
+        },
+        "out": {
+          "food_kg_h": 0.0297,
+          "o2_bottled_kg_h": 0.0444
+        },
+        "note": "Old algae_tanks.process: the culture water itself is recycled; what goes in is fixed into the biomass and split for its O2. The LEDs dim: it throttles fully (min_load 0)"
+      },
+      {
+        "part": "converter",
+        "name": "O2 relief valve",
+        "law": "fixed",
+        "in": {
+          "o2_bottled_kg_h": 0.1
+        },
+        "out": {
+          "vent_o2_kg_h": 0.1
+        },
+        "note": "Vents the tank's top (spine store_targets o2_bottled drain_to_frac), so a full tank never stops the crop. Sized over its most O2 an hour"
+      },
+      {
+        "part": "store",
+        "resource": "o2_bottled",
+        "capacity_kg": 3,
+        "note": "Its O2 tank: the plant's spare O2 is bottled here first, never let into the cabin air (old process.routes.o2 o2_store, Ivo 2026-11-25); the base's O2 feed draws the colony's tanks. About three sols of its O2 (old o2_store 3 kg)"
+      },
+      {
+        "part": "wear",
+        "life_run_h": 20000,
+        "spares_kg": 40,
+        "repair_h": 3,
+        "note": "Pumps, LED drivers and the harvest filter. Placeholder"
+      }
+    ]
+  },
+  "protein_plant": {
+    "header": {
+      "name": "Protein plant",
+      "footprint": [
+        6,
+        4
+      ],
+      "clearance": {
+        "all": 3,
+        "homes": 8
+      },
+      "ports": [
+        "power",
+        "water"
+      ],
+      "build_cost": {
+        "kit_kg": 3500,
+        "crates": 8,
+        "crew_hours": 40,
+        "crew": 2,
+        "power_kw": 1.0
+      },
+      "build_note": "Kit 3,500 kg: a 19 kW electrolyser, two pressure fermenters, the fat reactor, compressor and dryer (old devices.json protein_plant.mass). 40 crew-hours, placeholder",
+      "menu": "food",
+      "blurb": "Bacterial protein and fat from power, water and Mars air: about 19 colonists' food a sol for 19 kW. No sun, no soil. Bland.",
+      "unlock": "start",
+      "model": "protein_plant",
+      "source": "Old gas-fed protein plant (reference/old-data/devices.json protein_plant, food wall reality check 2026-12-04): hydrogen-oxidising bacteria fed electrolyser hydrogen and Mars CO2 (Solar Foods' Solein: about 1.85 kg CO2 a kg, electrolysis about 18-30 kWh a kg of biomass), plus a Fischer-Tropsch fat line. 0.25 kg/h of protein at 40 kWh/kg and 0.25 kg/h of fat: 19.25 kW for 0.5 kg/h of food (12 kg a sol). Protein line 1.85 kg CO2 + 0.11 kg N2 a kg, fat line 3.14 kg CO2 a kg; water 0.66 and 1.28 kg a kg; spare O2 1.62 and 3.42 kg a kg. Mass in = mass out. Its heat leaves through its radiators to Mars"
+    },
+    "parts": [
+      {
+        "part": "converter",
+        "name": "Fermenters and fat line",
+        "law": "fixed",
+        "in": {
+          "power_kw": 19.25,
+          "water_clean_kg_h": 0.48627,
+          "intake_mars_co2_kg_h": 1.27472
+        },
+        "out": {
+          "food_kg_h": 0.5,
+          "o2_bottled_kg_h": 1.26099
+        },
+        "note": "Old protein_plant.process (bacterial protein and synthetic fat, one food here). Electrolysers turn down to about a tenth (old min_power_fraction 0.1)",
+        "min_load": 0.1
+      },
+      {
+        "part": "converter",
+        "name": "O2 relief valve",
+        "law": "fixed",
+        "in": {
+          "o2_bottled_kg_h": 1.5
+        },
+        "out": {
+          "vent_o2_kg_h": 1.5
+        },
+        "note": "Vents the tank's top (spine store_targets o2_bottled drain_to_frac), so a full tank never stops the crop. Sized over its most O2 an hour"
+      },
+      {
+        "part": "store",
+        "resource": "o2_bottled",
+        "capacity_kg": 30,
+        "note": "Its O2 tank: the plant's spare O2 is bottled here first, never let into the cabin air (old process.routes.o2 o2_store, Ivo 2026-11-25); the base's O2 feed draws the colony's tanks. About a sol of its O2 (old o2_store 30 kg)"
+      },
+      {
+        "part": "wear",
+        "life_run_h": 15000,
+        "spares_kg": 80,
+        "repair_h": 6,
+        "note": "Electrolyser stack, compressor and the fermenters' sterile valves and probes (old: 8 spares for the Mars-made one). Placeholder"
+      }
+    ]
+  },
+  "food_works": {
+    "header": {
+      "name": "Food works",
+      "footprint": [
+        16,
+        12
+      ],
+      "clearance": {
+        "all": 4,
+        "homes": 12
+      },
+      "ports": [
+        "power",
+        "water"
+      ],
+      "build_cost": {
+        "kit_kg": 800,
+        "crates": 4,
+        "parts_kg": 2500,
+        "bricks_kg": 1500,
+        "polymer_kg": 100,
+        "crew_hours": 160,
+        "crew": 4,
+        "power_kw": 2.0
+      },
+      "build_note": "Made on Mars from steel (old MakeItem food_works: 8 Earth spares, 2,500 kg steel, 100 kg polymer, 160 h). The Earth core is 800 kg: the electrolyser stacks' membranes, the fermenters' sterile valves and probes (placeholder). 2,500 kg of building parts for the hall, fermenter shells and radiators, 1,500 kg of bricks for the floor and berm, 100 kg of polymer for seals and liners",
+      "menu": "food",
+      "blurb": "The protein plant at factory scale, built on Mars: about 190 colonists' food a sol for 138 kW. No sun. Bland.",
+      "unlock": "start",
+      "model": "food_works",
+      "source": "Old food works (reference/old-data/devices.json food_works, tier staircase 2026-12-13): ten protein plants' food from one high-temperature electrolyser hall: 2.5 kg/h of protein at 27 kWh/kg and 2.5 kg/h of fat at 28 kWh/kg, 137.5 kW for 5 kg/h of food (120 kg a sol). Same recipe per kg as the protein plant. Mass in = mass out"
+    },
+    "parts": [
+      {
+        "part": "converter",
+        "name": "Electrolyser hall and fermenters",
+        "law": "fixed",
+        "in": {
+          "power_kw": 137.5,
+          "water_clean_kg_h": 4.8627,
+          "intake_mars_co2_kg_h": 12.7472
+        },
+        "out": {
+          "food_kg_h": 5.0,
+          "o2_bottled_kg_h": 12.6099
+        },
+        "note": "Old food_works.process",
+        "min_load": 0.1
+      },
+      {
+        "part": "converter",
+        "name": "O2 relief valve",
+        "law": "fixed",
+        "in": {
+          "o2_bottled_kg_h": 15.0
+        },
+        "out": {
+          "vent_o2_kg_h": 15.0
+        },
+        "note": "Vents the tank's top (spine store_targets o2_bottled drain_to_frac), so a full tank never stops the crop. Sized over its most O2 an hour"
+      },
+      {
+        "part": "store",
+        "resource": "o2_bottled",
+        "capacity_kg": 300,
+        "note": "Its O2 tank: the plant's spare O2 is bottled here first, never let into the cabin air (old process.routes.o2 o2_store, Ivo 2026-11-25); the base's O2 feed draws the colony's tanks. About a sol of its O2 (old o2_store 300 kg)"
+      },
+      {
+        "part": "work_seat",
+        "serves": "tend",
+        "seats": 2
+      },
+      {
+        "part": "wear",
+        "life_run_h": 15000,
+        "spares_kg": 200,
+        "repair_h": 12,
+        "note": "Electrolyser stacks, compressors and the fermenters' valves. Placeholder"
+      }
     ]
   }
 }

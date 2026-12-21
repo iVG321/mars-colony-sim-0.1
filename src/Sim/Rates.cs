@@ -48,9 +48,58 @@ public static class Rates
             return (new[] { new Flow("power", null, w), new Flow(null, "intake_mars_air", air) },
                     new[] { new Flow("n2_bottled", null, gas), new Flow(null, "mars_air_spent", air - gas) });
         }
+        if (part.Law == "crop") return CropFlows(data, part);
         if (part.Law is not (null or "fixed")) throw new DataException($"{part.Name}: unknown converter law '{part.Law}'");
         return (part.In, part.Out);
     }
+
+    /// <summary>
+    /// A crop canopy at full run (the food ladder): `area_m2` under `ppfd_umol`, making biomass at `rue_g_mol`, split by `harvest_index`
+    /// into food and residue; `compost_share` of the residue is composted back in the beds, the rest goes to the waste bin. Lit by LEDs when the part gives `led_efficacy_umol_j` (their power is the input), by the
+    /// sun when it gives `glazing` only (no power: the tick holds its run to the sunlight through the glazing, LightCap). Both: LEDs that
+    /// fill the sun's gap. Mars CO2 in through its intake, O2 bottled in its own tank, never into the cabin air.
+    /// </summary>
+    public static (IReadOnlyList<Flow> In, IReadOnlyList<Flow> Out) CropFlows(GameData data, PartDef part)
+    {
+        double area = part.Need("area_m2"), ppfd = part.Need("ppfd_umol");
+        double bio = Crop.BiomassKgS(Crop.ParMolS(area, ppfd), part.Need("rue_g_mol"));
+        double hi = part.Need("harvest_index");
+        if (hi <= 0 || hi > 1) throw new DataException($"{part.Name}: harvest_index {hi} must be in (0, 1]");
+        double mB = data.Law("biomass_molar_mass");
+        // residue composted in the beds (CH2O + O2 -> CO2 + H2O) gives back the very gas and water it was grown from, so net it out:
+        // the colony's flows are the food plus the residue that is not composted
+        double compost = part.Get("compost_share", 0);
+        if (compost < 0 || compost > 1) throw new DataException($"{part.Name}: compost_share {compost} must be in [0, 1]");
+        double food = bio * hi, residue = bio * (1 - hi) * (1 - compost), net = food + residue;
+        double co2 = net * Crop.PerKgBiomass(data.Resources["co2"].MolarMass, mB);
+        double water = net * Crop.PerKgBiomass(data.Law("water_molar_mass"), mB);
+        double o2 = co2 + water - net; // mass in = mass out (the molar masses close it to 1e-6; the O2 takes the rest exactly)
+        var ins = new List<Flow>();
+        if (part.Num.ContainsKey("led_efficacy_umol_j")) ins.Add(new Flow("power", null, Crop.LedW(area, ppfd, part.Need("led_efficacy_umol_j"))));
+        else if (!part.Num.ContainsKey("glazing")) throw new DataException($"{part.Name}: a crop needs led_efficacy_umol_j (LEDs) or glazing (sun), or both");
+        ins.Add(new Flow("water_clean", null, water));
+        ins.Add(new Flow(null, "intake_mars_co2", co2));
+        var outs = new List<Flow> { new("food", null, food), new("o2_bottled", null, o2) };
+        if (residue > 0) outs.Insert(1, new Flow("waste", null, residue));
+        return (ins, outs);
+    }
+
+    /// <summary>A crop converter's light term for the tick (0 none, 1 sunlit, 2 LEDs filling the sun's gap) and its share of full run per
+    /// W/m2 of sunlight on the ground (glazing x PAR per W / the part's PPFD).</summary>
+    public static (byte Kind, double PerSunW) CropLight(GameData data, PartDef part)
+    {
+        if (part.Law != "crop" || !part.Num.ContainsKey("glazing")) return (0, 0);
+        double k = Crop.SunPpfd(1, data.Law("sun_par_per_w"), part.Need("glazing")) / part.Need("ppfd_umol");
+        return (part.Num.ContainsKey("led_efficacy_umol_j") ? (byte)2 : (byte)1, k);
+    }
+
+    /// <summary>A crop's share of full run under a sun (W/m2): sunlit, the sun's share of its PPFD (to 1); LED fill, the gap left (to 0).</summary>
+    public static double LightCap(byte kind, double perSunW, double sunW) => kind switch
+    {
+        1 => Math.Min(1, sunW * perSunW),
+        2 => Math.Max(0, 1 - sunW * perSunW),
+        _ => 1,
+    };
 
     /// <summary>Sunlight on the ground (W/m2) at a time since landing (sols) and local hour.</summary>
     public static double SunW(GameData d, double sols, double hour)

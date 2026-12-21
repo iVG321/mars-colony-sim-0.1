@@ -62,7 +62,7 @@ public partial class Main : Node3D
 
         string screen = _args.TryGetValue("screen", out var scr) ? scr : "";
         bool direct = screen.StartsWith("pause", StringComparison.Ordinal)
-            || (screen.Length == 0 && new[] { "play", "tight", "crew", "skip-to", "load" }.Any(_args.ContainsKey))
+            || (screen.Length == 0 && new[] { "play", "tight", "crew", "skip-to", "load", "scenario" }.Any(_args.ContainsKey))
             || (screen.Length == 0 && _shot != null && !_args.ContainsKey("press"));   // a plain --shot is of the game; with --press it starts at the menu
         if (_args.TryGetValue("load", out var slot)) LoadSlot(slot);
         else if (direct) StartNew(_args.ContainsKey("tight"), _args.TryGetValue("crew", out var c) ? int.Parse(c, Inv) : 0, _args,
@@ -174,7 +174,9 @@ public partial class Main : Node3D
         return newest == null ? "Nothing is saved yet: this run is lost." : $"The newest save is {newest.Name}: {newest.Detail}. Time since then is lost.";
     }
 
-    string Scenario(bool tight) => Path.Combine(_dataDir, "scenarios", tight ? "start_tight.json" : "start_4crew.json");
+    /// <summary>The start's scenario file; --scenario NAME (a file in data/scenarios, e.g. dev_food) picks a dev look instead.</summary>
+    string Scenario(bool tight) => Path.Combine(_dataDir, "scenarios",
+        _args.TryGetValue("scenario", out var sc) && sc.Length > 0 ? (sc.EndsWith(".json", StringComparison.Ordinal) ? sc : sc + ".json") : tight ? "start_tight.json" : "start_4crew.json");
 
     public override void _Process(double delta)
     {

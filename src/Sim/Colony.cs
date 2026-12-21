@@ -509,6 +509,13 @@ public sealed partial class Colony
                 double w = left / (_groundRate[gp] * dt);
                 if (w < want) { want = w; held = HeldDugOut; heldNet = -1; }
             }
+            if (m.CLight[c] != 0 && want > 0)
+            {
+                // a crop under the sky (the food ladder): sunlit racks grow as far as the sun through the glazing reaches their PPFD,
+                // their fill LEDs only light the gap the sun leaves
+                double light = Rates.LightCap(m.CLight[c], m.CLightK[c], _solarW);
+                if (light < want) { want = light; held = m.CLight[c] == 1 ? HeldDark : HeldSunlit; heldNet = -1; }
+            }
             double worn = WearFactor(m.CWear[c]); // a worn part gives less, a broken one nothing
             if (worn < want) { want = worn; held = HeldWorn; heldNet = -1; }
             want = Math.Clamp(want, 0, 1);

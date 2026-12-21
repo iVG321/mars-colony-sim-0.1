@@ -94,6 +94,19 @@ its card shows what is left in its main product's terms, and the forecast names 
   (regolith dug, Mars air), a `vent_*` output leaves it (dross, volatiles, relief O2). Both are in the mass ledger.
 - Repairs put the worn parts in the site's `scrap` store (the pad holds a bin) for the scrap crucible; with none they leave as scrap.
 
+## Crops (the food ladder)
+
+A converter with `"law": "crop"` is a canopy: `area_m2` under `ppfd_umol` (umol/m2/s) makes dry biomass at `rue_g_mol` (g per mol of PAR),
+split by `harvest_index` into food and residue; `compost_share` of the residue is composted back in the beds (it returns the CO2 and water it
+was grown from), the rest goes to the waste bin. Photosynthesis as CO2 + H2O -> CH2O + O2 (laws.json `biomass_molar_mass`): Mars CO2 in through
+its intake, clean water in, O2 into the building's own `o2_bottled` tank (give it a store and a relief valve, as every O2 maker). The light:
+- `led_efficacy_umol_j` only: LED racks; their power is the input (area x PPFD / efficacy) and they run whenever they get it (the grow module).
+- `glazing` only: sunlit beds, no power. Each tick the run is held to the sun on the ground x laws `sun_par_per_w` x glazing, as a share of
+  `ppfd_umol` (why: "waiting: sun (dark)", "at 40%: the sun through its glass"). A dust storm dims it like a solar panel.
+- both: fill LEDs that light only the gap the sun leaves under `ppfd_umol` (why: "off: the sun lights the crop"). Give them their own `band`
+  (the ladder puts them in research: spare power).
+A new crop building is data only: a header, a sunlit and/or LED crop part, a keep-alive converter (power in, nothing out), an O2 tank and valve.
+
 ## Air chain laws and run-out clocks
 
 - A converter with `"law": "co2_electrolysis"` takes `o2_kg_h` and `efficiency`: Mars CO2 in (an intake), bottled O2 out to its
