@@ -5,7 +5,7 @@ namespace MarsColony.Advice;
 
 /// <summary>
 /// HALE-9's hints: a few one-line hints fired by the situation, each with a button that does the thing: it puts a building in the
-/// player's hand ("place:KIND") or buys a depot drop ("depot:ITEM"). A hint with nothing doable is never made: that stays a notice.
+/// player's hand ("place:KIND") or buys a depot drop ("depot:ITEM"). A hint with nothing doable is never made (but for the full store row): that stays a notice.
 /// Read from the snapshot, the forecast and data/hints.json only; recomputed per snapshot, a handful of passes over the buildings.
 /// </summary>
 public static partial class Deck
@@ -112,25 +112,38 @@ public static partial class Deck
                 Add(Buy(string.Format(Inv, "Spares out in ~{0:0} sols", so), string.Format(Inv, "at the present wear; a crate ({0:0} kg) lands in {1:0.0} sols", crate.Kg, e.DropSols), Tone.Notice, crate, "spares"));
         }
 
-        // a machine's by-product filling its stores (hints.json full_store): full, the machine stops, and what it makes with it
+        // a machine's by-product filling its stores (hints.json full_store): one row from the share on, with the button when there is
+        // something to do and the reason when there is not. Its tone comes from the store's level alone, never from the machine's state
+        // this tick: a full heap lets the furnace run in fits, and a tone that followed it slowed the game at every fit
         foreach (var (res, kinds) in h.FullStore)
         {
             if (!st.TryGetValue(res, out var fs) || fs.Capacity <= 0 || fs.Level < fs.Capacity * h.FullStoreShare) continue;
             var maker = s.Buildings.FirstOrDefault(b => b.Work == null && !b.Off && b.Parts.Any(p => p.Out.Any(o => o.Resource == res)));
             if (maker == null) continue;
-            bool full = maker.Parts.Any(p => p.Held == HeldWhy.Full && p.HeldResource == res);
+            bool full = fs.Level >= fs.Capacity * h.FullStoreFullShare;
+            var words = h.FullStoreWords;
+            string store = Why.StoreName(s.Labels, res);
+            string Say(string key, string kind = "", string what = "") => words[key].Replace("{store}", store).Replace("{maker}", maker.Name.ToLowerInvariant())
+                .Replace("{pct}", (fs.Level / fs.Capacity * 100).ToString("0", Inv)).Replace("{kind}", Name(kind).ToLowerInvariant()).Replace("{what}", what);
+            string title = Cap(Say(full ? "full" : "filling")), then = Say(full ? "full_then" : "filling_then");
+            Tone tone = full ? Tone.Warning : Tone.Notice;
+            string? offer = null, building = null, shortOf = null;
             foreach (var kind in kinds)
             {
-                if (!data.Buildings.TryGetValue(kind, out var fd) || raising.GetValueOrDefault(kind) > 0) continue;
-                bool kit = fd.Cost.KitKg > 0;
-                if (kit ? placed.GetValueOrDefault(kind) > 0 || !KitWaits(kind)
-                    : fd.Cost.Local.Any(l => !st.TryGetValue(l.Key, out var x) || x.Level < l.Value)) continue;
-                string store = Why.StoreName(s.Labels, res);
-                Add(Place(full ? $"{maker.Name} stopped: {store} full" : string.Format(Inv, "{0} {1:0}% full", Cap(store), fs.Level / fs.Capacity * 100),
-                    $"{(full ? "it makes nothing until there is room" : $"when full, the {maker.Name.ToLowerInvariant()} stops")}; {(kit ? "the kit waits in the stores" : "the materials are in the stores")}",
-                    full ? Tone.Warning : Tone.Notice, kind, "industry"));
-                break;
+                if (!data.Buildings.TryGetValue(kind, out var fd)) continue;
+                if (raising.GetValueOrDefault(kind) > 0) { building = Say("building", kind); continue; }
+                if (fd.Cost.KitKg > 0)
+                {
+                    if (placed.GetValueOrDefault(kind) == 0 && KitWaits(kind)) { offer = kind; break; }
+                }
+                else if (fd.Cost.Local.All(l => st.TryGetValue(l.Key, out var x) && x.Level >= l.Value)) { offer = kind; break; }
+                else shortOf = Say("short", kind, string.Join(", ", fd.Cost.Local.Select(l =>
+                    string.Format(Inv, "{0:0} kg of {1} ({2:0} now)", l.Value, Why.Res(s.Labels, l.Key), st.TryGetValue(l.Key, out var x) ? x.Level : 0))));
             }
+            if (offer != null)
+                Add(Place(title, $"{then}; {Say(data.Buildings[offer].Cost.KitKg > 0 ? "kit" : "materials")}", tone, offer, "industry") with { Lift = true });
+            else
+                list.Add(new Need(title, (building ?? shortOf) is { } why ? $"{then}; {why}" : then, tone, "industry", null) { Lift = true });
         }
 
         // bunks for a crew ship ahead

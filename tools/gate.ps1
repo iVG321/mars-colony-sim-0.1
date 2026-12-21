@@ -1,4 +1,4 @@
-# The check before a merge (ARCHITECTURE.md section 7): builds the runner, then runs side by side
+# The check before a merge (ARCHITECTURE.md section 7): builds the runner and the game (either failing fails), then runs side by side
 #   - the hint-following bot to sol 300 on the normal start: nobody may die
 #   - the same on the tight start, which only pushes the systems (Ivo, 2026-12-21): deaths are reported, a crash or a broken ledger fails
 #   - the build check and the save check
@@ -12,6 +12,8 @@ Push-Location $root
 try {
     dotnet build src/Runner -c Release --nologo -v q
     if ($LASTEXITCODE -ne 0) { Write-Host 'FAIL  build'; exit 1 }
+    dotnet build game/MarsColony.View.csproj --nologo -v q
+    if ($LASTEXITCODE -ne 0) { Write-Host 'FAIL  build (game)'; exit 1 }
     $dll = 'src/Runner/bin/Release/net8.0/MarsColony.Runner.dll'
     $checks = [ordered]@{
         'hints-normal' = "--sols $Sols --every 30 --horizon 5 --follow-hints"
