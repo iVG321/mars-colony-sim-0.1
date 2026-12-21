@@ -93,6 +93,17 @@ public sealed class ColonyHost
     /// <summary>The route card: what a drawn route would cost vehicleId from where it stands now (length, time, battery left, back before dark).</summary>
     public RouteCostSnap RouteCost(string vehicleId, IReadOnlyList<(double X, double Y)> points) => RouteCost(Data, World, Snapshot(), vehicleId, points);
 
+    /// <summary>The survey loop HALE-9's samples button sends vehicleId on (the view draws it on the route tool first): three points round the
+    /// nearest orbital hint not yet settled, within hints.json survey_reach_share of the vehicle's reach now. Null: none in reach. Off the
+    /// sim tick, a pure function of a snapshot, the map and data.</summary>
+    public static List<(double X, double Y)>? SurveyLoop(GameData data, WorldMap world, ColonySnapshot s, string vehicleId)
+    {
+        if (s.Vehicles.FirstOrDefault(x => x.Id == vehicleId) is not { } v || s.Scout is not { } fog) return null;
+        var h = data.Hints;
+        var found = new HashSet<int>(fog.Found.Select(f => f.Index));
+        return world.Scout.SurveyLoop(fog.Surveyed, fog.Radar, found, v.X, v.Y, Math.Min(v.ReachBatteryM, v.ReachDarkM) * h.SurveyReachShare, h.SurveyDoneShare, h.SurveyRadarDoneShare);
+    }
+
     /// <summary>The route card from any thread (the view's, while the player drags): a pure function of a snapshot, the map and data. The
     /// driving map for the snapshot's layout is kept between calls while the layout stays the same.</summary>
     public static RouteCostSnap RouteCost(GameData data, WorldMap world, ColonySnapshot s, string vehicleId, IReadOnlyList<(double X, double Y)> points)

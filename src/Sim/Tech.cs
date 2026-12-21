@@ -162,6 +162,9 @@ public sealed partial class Colony
         return _tStanding.Contains(q);
     }
 
+    /// <summary>Whether a node has a kind built from Mars-made material (the only thing its research changes).</summary>
+    bool HasMarsMade(TechNodeDef n) { foreach (var kind in n.Kinds) if (Tk.NeedsResearch(M.Data.Buildings[kind])) return true; return false; }
+
     /// <summary>Why a lab job cannot start now, or LabWhy.Ok.</summary>
     LabWhy StartWhy(string job, out string[] missing)
     {
@@ -174,6 +177,7 @@ public sealed partial class Colony
             if (n.Future) return LabWhy.Future;
             if (n.Research is not { } r) return LabWhy.NothingToResearch;
             if (_tRes[k]) return LabWhy.Done;
+            if (!HasMarsMade(n)) return LabWhy.NoGain;   // research only matters for Mars-made kinds: never spend samples on a label
             if (!_tOpen[k]) { missing = n.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray(); return LabWhy.Locked; }
             if (M.LabBench.Length == 0) return LabWhy.NoLab;
             if (_labJob.Length > 0) return _labJob == job ? LabWhy.Running : LabWhy.Busy;

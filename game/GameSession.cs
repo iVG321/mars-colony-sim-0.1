@@ -493,6 +493,22 @@ public partial class GameSession : Node3D
                     _live.Order(new ManifestOrder(id[10..], delta));
                 }
                 else if (id.StartsWith("tech:", StringComparison.Ordinal)) { _hud.Tech.Show(id[5..]); _hudDirty = true; }
+                else if (id.StartsWith("lab:", StringComparison.Ordinal)) { _live.Order(new LabOrder(id[4..])); _hudDirty = true; }
+                else if (id.StartsWith("survey:", StringComparison.Ordinal))
+                {
+                    // HALE-9's samples button: the vehicle picked, the route tool open with the suggested loop drawn; the route card shows
+                    // its cost and Enter sends it (the player can still move the points)
+                    string vid = id[7..];
+                    var loop = ColonyHost.SurveyLoop(_data, _host.World, s, vid);
+                    var sv = s.Vehicles.FirstOrDefault(x => x.Id == vid);
+                    if (loop == null || sv == null) Said?.Invoke("No orbital hint left in reach that is not surveyed yet: draw a route by hand (T on a rover)");
+                    else
+                    {
+                        Select("veh:" + vid);
+                        _route = loop;
+                        Said?.Invoke($"{sv.Name}: a survey loop round the nearest orbital hint is drawn · Enter sends it · its radar brings a sample home from every deposit it finds");
+                    }
+                }
                 else if (id.StartsWith("place:", StringComparison.Ordinal) && Deck.Lock(s, id[6..]) is { } lk && s.Tech is { } tm)
                 {
                     // the tech map holds the kind back: say why and open the map on its node

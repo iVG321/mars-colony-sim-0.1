@@ -130,6 +130,16 @@ public static class Program
                 host.Order(new PlaceOrder(kind, sp.X, sp.Y, sp.Rot));
             }
             else if (press.StartsWith("depot:", StringComparison.Ordinal)) host.Order(new DepotOrder(press[6..]));
+            else if (press.StartsWith("lab:", StringComparison.Ordinal)) host.Order(new LabOrder(press[4..]));
+            else if (press.StartsWith("survey:", StringComparison.Ordinal))
+            {
+                // the route tool with the suggested loop, sent as the player would after a look at the route card
+                string vid = press[7..];
+                if (ColonyHost.SurveyLoop(host.Data, host.World, s, vid) is not { } loop) { Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Verb}: no unsurveyed hint in reach"); continue; }
+                var cost = host.RouteCost(vid, loop);
+                if (!cost.Through || !cost.BeforeDark) { Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Verb}: route card says no ({(cost.Through ? "not back before dark" : "blocked")})"); continue; }
+                host.Order(new VehicleRouteOrder(vid, VehicleRouteOrder.Encode(loop)));
+            }
             else continue;
             host.ApplyOrders();
             Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Title} ({h.Tone}) -> {h.Verb}");

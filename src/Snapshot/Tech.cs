@@ -4,8 +4,9 @@ namespace MarsColony.Snapshot;
 /// researched (its Mars-made kinds may be built); one of its Mars-made kinds stands (made on Mars).</summary>
 public enum TechStage : byte { Locked, Open, FromEarth, Researched, MadeOnMars }
 
-/// <summary>Why a lab job cannot start (Ok: it can). Running: it is the job the lab runs now.</summary>
-public enum LabWhy : byte { Ok, Running, Busy, NoLab, Done, Locked, Samples, Missing, Floor, Hidden, NothingToResearch, Future, Unknown }
+/// <summary>Why a lab job cannot start (Ok: it can). Running: it is the job the lab runs now. NoGain: the node has no Mars-made kind, so
+/// researching it would only change its label (refused so it never spends scarce samples).</summary>
+public enum LabWhy : byte { Ok, Running, Busy, NoLab, Done, Locked, Samples, Missing, Floor, Hidden, NothingToResearch, Future, Unknown, NoGain }
 
 /// <summary>A building kind on a node: whether one stands, and whether it is built from Mars-made material (so it waits for the research).</summary>
 public sealed record TechKindSnap(string Kind, string Name, bool Standing, bool MarsMade);

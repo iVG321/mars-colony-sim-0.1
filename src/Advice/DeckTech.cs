@@ -33,6 +33,15 @@ public static partial class Deck
         return $"{name} sits on {NodeLabel(t, lk.Node)} on the tech map (K), dark until {string.Join(" and ", dark.Select(n => n!.Label))} {(dark.Count == 1 ? "is" : "are")} lit: {how}";
     }
 
+    /// <summary>A vehicle HALE-9 may send out for samples: a ground radar, at home on its pad with nothing to do, daylight enough left
+    /// (hints.json survey_min_daylight_h). Null when none is.</summary>
+    public static VehicleSnap? SurveyVehicle(ColonySnapshot s, GameData data)
+    {
+        foreach (var v in s.Vehicles)
+            if (v.Radar > 0 && v.Docked && !v.Moving && v.Trip == VehicleTrip.None && v.ToDarkS >= data.Hints.SurveyMinDaylightH * 3600) return v;
+        return null;
+    }
+
     /// <summary>The HUD's lab line: "LAB · Steel · 3.2 h left", "LAB · E-3 · paused (no crew at the bench)", "LAB · idle"; null with no tech map.</summary>
     public static string? LabLine(ColonySnapshot s)
     {
@@ -70,7 +79,8 @@ public static partial class Deck
         LabWhy.NoLab => "build a science lab first",
         LabWhy.Done => "done",
         LabWhy.Locked => $"dark: light {string.Join(" and ", missing.Select(p => NodeLabel(t, p)))} first",
-        LabWhy.Samples => $"not enough samples ({t.Samples} on hand): survey finds and rover radar finds bring them in",
+        LabWhy.Samples => $"not enough samples ({t.Samples} on hand{(t.SamplesAboard > 0 ? $", {t.SamplesAboard} aboard" : "")}): a rover's radar brings one home from every deposit it finds (pick the scout rover, T draws a survey route), and a survey on foot from every deposit it finds",
+        LabWhy.NoGain => "nothing to gain: none of its buildings is made from Mars material yet, so research would only change its label (and spend its samples)",
         LabWhy.Missing => $"needs {string.Join(" and ", missing.Select(q => t.Node(q) is { } n ? n.Label + " lit" : KindName(data, q) + " standing"))}",
         LabWhy.Floor => string.Format(Inv, "would take the clean water under the floor ({0:0} kg, {1:0} kg now): it never drinks the crew", t.FloorKg, t.CleanWaterKg),
         LabWhy.Hidden => "not in the game yet",

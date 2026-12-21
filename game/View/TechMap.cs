@@ -95,7 +95,8 @@ public sealed partial class TechMap : Control
         string sig = string.Concat(t.Nodes.Select(n => (char)('a' + (int)n.Stage) + (n.Fogged ? "f" : "") + (int)n.Research)) + _picked + t.Samples + t.Note + t.Job?.Job
             + string.Concat(t.Experiments.Select(e => (int)e.Why)) + (t.Job != null ? Math.Floor(t.Job.DoneS / t.Job.NeedS * 50) + (double.IsNaN(t.Job.LeftS) ? "p" + (int)t.Job.Held : "") : "");
         _head.Text = string.Format(System.Globalization.CultureInfo.InvariantCulture, "samples {0}{1} · points {2:0} · clean water {3:0} kg, experiment floor {4:0} kg{5}",
-            t.Samples, t.SamplesAboard > 0 ? $" (+{t.SamplesAboard} aboard)" : "", t.Points, t.CleanWaterKg, t.FloorKg, t.Labs == 0 ? " · no science lab yet" : "");
+            t.Samples, t.SamplesAboard > 0 ? $" (+{t.SamplesAboard} aboard)" : "", t.Points, t.CleanWaterKg, t.FloorKg, t.Labs == 0 ? " · no science lab yet" : "")
+            + "\nSamples come from scouting: a rover's radar brings one home from every deposit it finds (pick the scout rover, T draws a route), a survey on foot one per find";
         _graph.QueueRedraw();
         if (sig == _sig) return;
         _sig = sig;

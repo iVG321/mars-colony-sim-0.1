@@ -376,6 +376,17 @@ public sealed class HintsDef
     /// <summary>Forecast harms further ahead than this are notices, inside it warnings; inside the critical lead, critical (sols).</summary>
     public double AlarmWarningWithinSols { get; init; } = 20;
     public double AlarmCriticalWithinSols { get; init; } = 5;
+    /// <summary>Kinds HALE-9 leads the player towards through the tech map, in order: while one is locked, a hint steps down its chain
+    /// (place the parent's kit, research the node, fetch samples). LeadBuilds: those it also puts in the hand (or buys) once open.</summary>
+    public IReadOnlyList<string> UnlockLeads { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<string> LeadBuilds { get; init; } = Array.Empty<string>();
+    /// <summary>The survey hint: a radar vehicle at home with at least this much daylight left (h) is offered a loop round the nearest
+    /// orbital hint not yet settled, within this share of its reach; a hint is settled when its deposit is found, this share of its circle
+    /// is surveyed on foot, or this share is under a radar strip.</summary>
+    public double SurveyMinDaylightH { get; init; } = 3;
+    public double SurveyReachShare { get; init; } = 0.8;
+    public double SurveyDoneShare { get; init; } = 0.6;
+    public double SurveyRadarDoneShare { get; init; } = 0.05;
 }
 
 /// <summary>The event table (data/events.json).</summary>

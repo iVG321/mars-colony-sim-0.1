@@ -94,3 +94,28 @@ lab's room and parts (old science_lab module; the wet bench 8 kg/h and hood 6 kg
   07a the digger still locked (its click opened the map on Regolith); 07b E-1 done (6 points, 6 MS), Workshop lit, Regolith open;
   08 the build menu with the digger open (sol 1.6, staged with the runner and loaded); 09-11 the digger placed, built and digging;
   12 Regolith lit, Steel open; 13 the fog lever at 1 (an option, not the default).
+
+## Review fixes before the merge (12-21 evening, Ivo: "Fix first and then merge")
+The Penka review said merge, with three catches. Fixed:
+1. **Samples were a hidden gate.** Every mid-game node needs samples, a start has none, and nothing said so (a hint bot got 0 in 200
+   sols). Now HALE-9 leads there: `hints.json unlock_leads` (greenhouse, bermed vault) is walked in order; while a lead is locked its hint
+   steps down the chain (place a dark parent's kit, then **"Research Steel in the lab (12 h, 2 samples)"**, which starts the job), and
+   when its node's research wants more samples than are on hand and aboard, **"Steel: 0 of 2 samples · Send scout rover to survey"**.
+   That button picks the rover and opens the route tool with a loop round the nearest orbital hint not yet settled (World
+   `Scouting.SurveyLoop`, via `ColonyHost.SurveyLoop`; off the sim tick, button press only); the route card shows the cost and Enter
+   sends it. Offered only to a radar vehicle at home with 3 h of daylight left (`survey_*` levers). The tech map's head line now says
+   where samples come from, and the "not enough samples" words name the rover and T.
+2. **Greenhouse behind the atmosphere processor with no hint.** The greenhouse is the first lead: "Greenhouse: needs Atmosphere +
+   Workshop lit · Place atmosphere processor (lights Atmosphere)". Once open (`lead_builds`), it buys the depot kit (22 MS) and puts it
+   in the hand; while it can't afford the kit, the generic "MS to spend" hint holds off so the account saves for it.
+3. **Label-only research.** A node with no Mars-made kind now refuses research (`LabWhy.NoGain`, the Research button greyed with
+   "nothing to gain: none of its buildings is made from Mars material yet"), so it never spends samples on a label.
+- Also fixed in the view: the Needs-you tab drew a second-column row under a full-width first-column row when a row wrapped to two
+  lines (the width was picked before the packing).
+- Checks (cloud, Debug): `--follow-hints --sols 100` 0 deaths: atmosphere processor sol 1.25, science lab 1.5, rover sent sol 2, 3
+  and 3.25, Steel research started sol 3.5 (2 samples, both from radar finds), done by sol 10; greenhouse kit bought sol 4.25, placed
+  sol 6.75. `--sols 100` 0 deaths, `--check-saves 20 --sols 60` ok, `--check-build` ok. 1000 crew: 3.87 ms/tick on this branch vs
+  3.89 ms/tick before the fixes on the same (slow cloud) box: unchanged. Shots: 01 the samples hint, 02 the loop on the route card,
+  03 the research hint, 04 the map's samples line, 05 a label-only node greyed.
+- Not done: no samples hint for colonies without a radar vehicle (foot surveys still bring samples, the map says so). Leads stop at the
+  unlock for the vault (mid game, Ivo 12-21); nothing yet leads past Steel to Metal shop (3 samples).

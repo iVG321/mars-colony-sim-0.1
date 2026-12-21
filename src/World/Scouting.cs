@@ -183,4 +183,29 @@ public sealed class Scouting
             }
         return all == 0 ? 0 : done / (double)all;
     }
+
+    /// <summary>The survey loop HALE-9's samples button and the route tool suggest for a vehicle at (vx, vy): three points round the nearest
+    /// orbital hint not yet settled (its deposit found, doneShare of its circle surveyed on foot, or radarDoneShare under a radar strip),
+    /// with its whole circle within reachM. Null when no hint is left in reach. Off the sim tick: called on a button press only.</summary>
+    public List<(double X, double Y)>? SurveyLoop(ulong[] surveyed, ulong[] radar, ISet<int> foundDeposits, double vx, double vy, double reachM, double doneShare, double radarDoneShare)
+    {
+        HintSpot? best = null; double bd = double.MaxValue;
+        foreach (var h in Hints)
+        {
+            double d = Math.Sqrt((h.X - vx) * (h.X - vx) + (h.Y - vy) * (h.Y - vy));
+            if (d + h.RadiusM > reachM || d >= bd) continue;
+            if (h.DepositIndex >= 0 && foundDeposits.Contains(h.DepositIndex)) continue;
+            if (HintSurveyed(surveyed, h) >= doneShare) continue;
+            if (radar.Length > 0 && HintSurveyed(radar, h) >= radarDoneShare) continue;
+            bd = d; best = h;
+        }
+        if (best is not { } hint) return null;
+        var pts = new List<(double X, double Y)>(3);
+        for (int k = 0; k < 3; k++)
+        {
+            double a = Math.Atan2(vy - hint.Y, vx - hint.X) + Math.PI * (0.5 + k * 0.5);
+            pts.Add((hint.X + Math.Cos(a) * hint.RadiusM * 0.6, hint.Y + Math.Sin(a) * hint.RadiusM * 0.6));
+        }
+        return pts;
+    }
 }

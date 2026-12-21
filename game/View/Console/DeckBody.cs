@@ -442,7 +442,11 @@ public sealed partial class NeedsList : Control
         int shown = Math.Min(needs.Count, needs.Count > fit ? fit - 1 : fit);
         _shown.Clear();
         float colW = (Size.X - 20) / 2;
-        float rowW = shown <= perCol && needs.Count <= shown ? Size.X : colW;   // one column: rows use the whole width
+        // one column (every row fits down the left, its second lines counted): rows use the whole width; else two columns, or a row
+        // packed into the second column would sit under a full-width row of the first
+        int fullLines = 0;
+        for (int i = 0; i < shown; i++) fullLines += perCol > 1 && !DetailFits(needs[i], Size.X) ? 2 : 1;
+        float rowW = fullLines <= perCol && needs.Count <= shown ? Size.X : colW;
         // greedy packing: a row whose detail does not fit on its line takes a second line (never cut a fix text), then the next column
         int col = 0, used = 0;
         for (int i = 0; i < _rows.Count; i++)
