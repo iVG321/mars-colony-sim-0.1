@@ -89,6 +89,12 @@ public static class Program
                     manifest.Add((double.Parse(a[0], Inv), new DepotOrder(a[1])));
                     break;
                 }
+                case "--place-at": // sol,kind: at that sol a site where Spots.Find puts it (a second home the hints did not ask for)
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new PlaceOrder(a[1], double.NaN, double.NaN, 0)));
+                    break;
+                }
                 case "--off": // sol,building id: switch a building off at that sol (a reactor lost: what the colony does without it)
                 {
                     var a = args[++i].Split(',');
@@ -244,7 +250,13 @@ public static class Program
             while (nextLine < manifest.Count && host.TimeS / host.SolS >= manifest[nextLine].Sol)
             {
                 Console.WriteLine($"  sol {host.TimeS / host.SolS:0.0}: {manifest[nextLine].Order}");
-                host.Order(manifest[nextLine++].Order);
+                var due = manifest[nextLine++].Order;
+                if (due is PlaceOrder { X: double.NaN } at)
+                {
+                    if (Spots.Find(host.Data, host.Snapshot(), at.Kind) is not { } spot) { Console.WriteLine($"  place {at.Kind}: no spot found"); continue; }
+                    due = new PlaceOrder(at.Kind, spot.X, spot.Y, spot.Rot);
+                }
+                host.Order(due);
             }
             long stepT0 = Stopwatch.GetTimestamp();
             host.Step(); // the scenario's script is a standing order in the plan

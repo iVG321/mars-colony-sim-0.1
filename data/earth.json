@@ -35,10 +35,14 @@
     { "id": "alive_200", "label": "Everyone alive at sol 200", "alive_at_sol": 200, "pays": 12 },
     { "id": "sixteen", "label": "Sixteen on Mars", "crew_at_least": 16, "pays": 12 },
     { "id": "alive_300", "label": "Everyone alive at sol 300", "alive_at_sol": 300, "pays": 15 },
-    { "id": "fission", "label": "Start a fission plant", "built": "fission_plant", "count": 1, "pays": 40 }
+    { "id": "steel_2000", "label": "Make 2,000 kg of Mars steel", "made": "steel", "kg": 2000, "place": "smelter", "pays": 20 },
+    { "id": "alive_400", "label": "Everyone alive at sol 400", "alive_at_sol": 400, "pays": 15 },
+    { "id": "twenty", "label": "Twenty on Mars", "crew_at_least": 20, "pays": 15 },
+    { "id": "fission", "label": "Start a fission plant", "built": "fission_plant", "count": 1, "pays": 40 },
+    { "id": "mars_year", "label": "Everyone alive after a whole Mars year", "alive_at_sol": 669, "pays": 30 }
   ],
   "goal_news_sols": { "value": 0.25, "unit": "sol", "status": "lever", "note": "A goal just met is HALE-9's line this long (unless a warning or worse is up); the toast says it once" },
-  "goals_note": "Earth's checklist: sols 0-60 (early loop, Ivo 2026-12-19), then the power ladder's to sol 300 (12-21), in the order the console shows it: the first open goals are the 'next'. A goal is met once and pays once, into the account. No deadlines: a goal is missed only if someone dies (the alive goals). Checks: built (standing buildings of a kind), made (kg a converter made of a resource since sol 0), alive_at_sol (no deaths by that sol), alive_through (an event of events.json over with no deaths), crew_at_least (living colonists). place: the building the goal's hint puts in your hand (a made goal's maker). Pays are levers; the goals up to the steel pay for two or three depot drops (placeholder)",
+  "goals_note": "Earth's checklist: sols 0-60 (early loop, Ivo 2026-12-19), then the power ladder's, thinning out to a whole Mars year (12-21), in the order the console shows it: the first open goals are the 'next'. A goal is met once and pays once, into the account. No deadlines: a goal is missed only if someone dies (the alive goals). Checks: built (standing buildings of a kind), made (kg a converter made of a resource since sol 0), alive_at_sol (no deaths by that sol), alive_through (an event of events.json over with no deaths), crew_at_least (living colonists). place: the building the goal's hint puts in your hand (a made goal's maker). Pays are levers; the goals up to the steel pay for two or three depot drops (placeholder)",
 
   "windows": {
     "lands_sol": [52, 120, 250, 400],
@@ -126,7 +130,7 @@
       "kit:habitat_vault": { "count": 1, "price": 7, "note": "The bermed vault's Earth core (amine plant, fans, controls): the vault itself is Mars-made. About 1.8x the catalogue's 4 (lever)" },
       "kit:passage": { "count": 2, "price": 4, "note": "A 5 m fabric tube, to join rooms before the next window. About 1.8x the catalogue's 2 (lever)" },
       "kit:surface_reactor": { "count": 0, "price": 60, "note": "None at the start: the second ship drops the first one off. 60 against the catalogue's 45, a third more and not the usual 1.8x, because it is the way out of the power wall and the goals after sol 60 pay about that much by sol 150 (lever)" },
-      "kit:fission_plant": { "count": 0, "price": 110, "note": "The core crate. The fourth ship drops the first one off. About 1.6x the catalogue's 70 (lever)" }
+      "kit:fission_plant": { "count": 0, "price": 100, "note": "The core crate. The fourth ship drops the first one off. About 1.4x the catalogue's 70 (lever)" }
     },
     "restock": [
       { "spares_crate": 2, "kit:solar_tile": 3, "kit:battery_bank": 1 },

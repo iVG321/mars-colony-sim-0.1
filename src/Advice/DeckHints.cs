@@ -85,6 +85,8 @@ public static partial class Deck
         DepotSnap? Buyable(IEnumerable<string> items) => e == null ? null
             : items.Select(i => e.Depot.FirstOrDefault(d => d.Item == i)).FirstOrDefault(d => d != null && DepotRefusal(e, d) == null
                 && !(d.Item.StartsWith("kit:", StringComparison.Ordinal) && s.Tech is { } tk && tk.Locks.TryGetValue(d.Item[4..], out var dl) && (!dl.NeedsResearch || dl.Kit)));
+        // at the depot now, or on a ship that gets there within hints.json save_ahead_sols
+        bool InReach(DepotSnap d) => d.Left > 0 || d.NextSol >= 0 && d.NextSol - s.Sol <= h.SaveAheadSols;
         Need Buy(string title, string detail, Tone tone, DepotSnap d, string cell) => new(title, detail, tone, cell, null)
             { Verb = string.Format(Inv, "Buy {0} · {1:0} {2}", d.Label.ToLowerInvariant(), d.Price, e!.Unit), Press = "depot:" + d.Item };
         Need Place(string title, string detail, Tone tone, string kind, string cell) => new(title, detail, tone, cell, null)
@@ -189,6 +191,8 @@ public static partial class Deck
             foreach (var kind in h.UnlockLeads)
             {
                 if (!data.Buildings.TryGetValue(kind, out var ld)) continue;
+                // a kit Earth sends only once researched: no lead while none is at the depot or near it
+                if (data.Tech.KitNeedsResearch(ld) && !(e?.Depot.FirstOrDefault(d => d.Item == "kit:" + kind) is { } ln && InReach(ln))) continue;
                 if (tl.Locks.TryGetValue(kind, out var lk))
                 {
                     var node = tl.Node(lk.Node);
@@ -218,7 +222,7 @@ public static partial class Deck
         DepotSnap? savingFor = e != null && s.Tech is { AllOpen: false } ts
             ? h.LeadBuilds.Where(k => !ts.Locks.ContainsKey(k) && placed.GetValueOrDefault(k) == 0 && !KitWaits(k) && !e.Drops.Any(x => !x.Down && x.Item == "kit:" + k))
                 .Select(k => e.Depot.FirstOrDefault(d => d.Item == "kit:" + k))
-                .FirstOrDefault(d => d != null && (d.Left > 0 ? d.Price > e.MsHeld : d.NextSol >= 0 && d.NextSol - s.Sol <= h.SaveAheadSols))
+                .FirstOrDefault(d => d != null && InReach(d) && (d.Left == 0 || d.Price > e.MsHeld))
             : null;
         bool saving = savingFor != null;
         if (savingFor is { } sf)
