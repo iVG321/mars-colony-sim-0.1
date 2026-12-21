@@ -125,6 +125,7 @@ internal sealed class Model
     public readonly int[] GWear, CWear;                          // the wear part a generator or converter wears with, -1 if none
     public readonly int[] COperate;                              // the operate seat a converter's run waits on, -1 if it runs without crew
     public readonly double[] CHeatShare;                         // share of a converter's power that ends as heat where it stands (data heat_share, default 1)
+    public readonly byte[] CLight; public readonly double[] CLightK; // a crop's light term (Rates.CropLight: 0 none, 1 sunlit, 2 LED fill) and its share of full run per W/m2 of sun
     public readonly double[] GArea, GEff, GDustPerSol, GRatedW, GFadePerYear, GRampS, GLifeYears;
     public readonly double[] GRadius, GHub, GCp, GCutIn, GRated, GCutOut;
 
@@ -260,7 +261,7 @@ internal sealed class Model
         // ---- buildings and parts
         var bId = new List<string>(); var bKind = new List<string>(); var bName = new List<string>();
         var bSite = new List<int>(); var bBand = new List<int>(); var bVol = new List<int>();
-        var gTr = new List<double>(); var gRadW = new List<double>(); var gClean = new List<double>(); var gWear = new List<int>(); var cWear = new List<int>(); var cHeat = new List<double>();
+        var gTr = new List<double>(); var gRadW = new List<double>(); var gClean = new List<double>(); var gWear = new List<int>(); var cWear = new List<int>(); var cHeat = new List<double>(); var cLight = new List<byte>(); var cLightK = new List<double>();
         var vB = new List<int>(); var vS = new List<int>(); var vUA = new List<double>(); var vCap = new List<double>(); var vHeat = new List<double>();
         var vRad = new List<double>(); var vEps = new List<double>(); var vApp = new List<double>(); var vPump = new List<double>();
         var wpB = new List<int>(); var wpName = new List<string>(); var wpKey = new List<string>(); var wpLife = new List<double>(); var wpSp = new List<double>(); var wpRep = new List<double>();
@@ -483,6 +484,8 @@ internal sealed class Model
                             double heatShare = part.Get("heat_share", 1);
                             if (heatShare < 0 || heatShare > 1) throw new DataException($"{def.Id} {part.Name}: heat_share {heatShare} must be between 0 and 1");
                             cHeat.Add(heatShare);
+                            var (lk, lper) = Rates.CropLight(data, part);
+                            cLight.Add(lk); cLightK.Add(lper);
                             break;
                         }
                         case PartType.Generator:
@@ -590,7 +593,7 @@ internal sealed class Model
         }
 
         BId = bId.ToArray(); BKind = bKind.ToArray(); BName = bName.ToArray(); BSite = bSite.ToArray(); BBand = bBand.ToArray(); BVolume = bVol.ToArray();
-        GThermalRatio = gTr.ToArray(); GRadiatorW = gRadW.ToArray(); GCleanS = gClean.ToArray(); GWear = gWear.ToArray(); CWear = cWear.ToArray(); CHeatShare = cHeat.ToArray();
+        GThermalRatio = gTr.ToArray(); GRadiatorW = gRadW.ToArray(); GCleanS = gClean.ToArray(); GWear = gWear.ToArray(); CWear = cWear.ToArray(); CHeatShare = cHeat.ToArray(); CLight = cLight.ToArray(); CLightK = cLightK.ToArray();
         VBuilding = vB.ToArray(); VSite = vS.ToArray(); VUA = vUA.ToArray(); VCap = vCap.ToArray(); VHeaterW = vHeat.ToArray();
         VRadM2 = vRad.ToArray(); VEps = vEps.ToArray(); VApproach = vApp.ToArray(); VPumpW = vPump.ToArray();
         WpBuilding = wpB.ToArray(); WpName = wpName.ToArray(); WpKey = wpKey.ToArray(); WpLifeS = wpLife.ToArray(); WpSparesKg = wpSp.ToArray(); WpRepairS = wpRep.ToArray();

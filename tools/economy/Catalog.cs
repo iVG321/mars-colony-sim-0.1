@@ -148,7 +148,11 @@ public sealed class Catalog
                         var inRes = ins.Where(f => f.Resource != null && f.Resource != "power").Select(f => f.Resource!).ToList();
                         string role = main != null ? "make" : outs.Count == 0 ? "load" : inRes.Count > 0 && inRes.All(r => d.Spine.StoreTargets.TryGetValue(r, out var t) && t.DrainVentsOnly) ? "relief" : "drain";
                         bool operated = op != null && (op.Of == null || op.Of == p.Name);
-                        var cv = new Conv { Name = p.Name ?? b.Name, Role = role, Main = main, Operated = operated, MaxDuty = operated ? dayShare : 1, HeatShare = p.Get("heat_share", 1) };
+                        double duty = operated ? dayShare : 1;
+                        var (lightKind, perSunW) = Rates.CropLight(d, p);
+                        if (lightKind != 0)   // a crop under the sky: the sol's mean light share over the sampled sols (the game's tick holds it to the sun each minute)
+                            duty = sampleSols.SelectMany(sol => hours.Select(h => Rates.LightCap(lightKind, perSunW, Rates.SunW(d, sol, h)))).Average();
+                        var cv = new Conv { Name = p.Name ?? b.Name, Role = role, Main = main, Operated = operated, MaxDuty = duty, HeatShare = p.Get("heat_share", 1) };
                         foreach (var f in ins)
                             if (f.Resource == null) cv.Intake[f.Vent!] = cv.Intake.GetValueOrDefault(f.Vent!) + f.PerSecond * solS;
                             else cv.In[f.Resource] = cv.In.GetValueOrDefault(f.Resource) + (f.Resource == "power" ? f.PerSecond * solS / 3.6e6 : f.PerSecond * solS);
