@@ -224,11 +224,28 @@ public sealed partial class Colony
             {
                 double share = m.WToolsW[w] > 0 ? Share(m.WToolDemand[w]) : 1;
                 double cap = m.WDown[w] ? m.WNeedS[w] : m.WNeedS[w] * MatFrac(w);
+                double was = _bDone[b];
                 _bDone[b] = Math.Min(cap, _bDone[b] + _wWorkers[w] * dt * share);
+                if (m.WSpoilKg[w] > 0 && _bDone[b] > was) Spoil(w, m.WSpoilKg[w] * (_bDone[b] - was) / m.WNeedS[w]);
             }
             if (_bDone[b] >= m.WNeedS[w] - 1e-6 && (m.WDown[w] || MatsIn(w))) (done ??= new List<int>()).Add(b);
         }
         return done;
+    }
+
+    /// <summary>Ground dug at an underground site (habitats, 12-21): the spoil comes in from Mars (the excavation intake, a negative vent) and
+    /// goes to the site's store for it (the regolith heap) as far as it has room; the rest is tipped on the spoil heap beside the site.</summary>
+    void Spoil(int w, double kg)
+    {
+        var m = M;
+        int n = m.WSpoilNet[w];
+        _vented[Array.IndexOf(m.VentLabels, "intake_excavation")] -= kg;
+        double room = 0;
+        if (n >= 0)
+            for (int k = m.NetStoreStart[n]; k < m.NetStoreStart[n + 1]; k++) { int i = m.NetStoreList[k]; room += Math.Max(0, m.SCap[i] - _level[i]); }
+        double put = Math.Min(kg, room);
+        if (put > 0) PutInNetByRoom(n, put);
+        if (kg > put) _vented[Array.IndexOf(m.VentLabels, "spoil")] += kg - put;
     }
 
     /// <summary>A colonist at a site with a load puts it in the site's store for it (what does not fit goes back to its net).</summary>
@@ -384,13 +401,15 @@ public sealed partial class Colony
         for (int v = 0; v < old.VentLabels.Length; v++) vented[Array.IndexOf(m.VentLabels, old.VentLabels[v])] = _vented[v]; // kept first, in order
 
         // the colonists: where they are and where they head, by building id; a building gone sends them home (or to the lock, outside)
+        for (int i = 0; i < _bed.Length; i++) if (_bed[i] >= 0) _bed[i] = bMap[_bed[i]];   // beds follow their home by id (Homes.cs)
         for (int i = 0; i < _alive.Length; i++)
         {
             int site = _home[i];
-            int fallback = _cOut[i] && m.SiteAirlock[site] >= 0 ? m.ABuilding[m.SiteAirlock[site]] : m.SiteHome[site];
+            int home = _bed[i] >= 0 ? _bed[i] : m.SiteHome[site];
+            int fallback = _cOut[i] && m.SiteAirlock[site] >= 0 ? m.ABuilding[m.SiteAirlock[site]] : home;
             _cAt[i] = bMap[_cAt[i]] >= 0 ? bMap[_cAt[i]] : fallback;
             int goal = bMap[_cGoal[i]];
-            if (goal < 0) { _cGoal[i] = m.SiteHome[site]; _cNext[i] = Math.Min(_cNext[i], _time); }
+            if (goal < 0) { _cGoal[i] = home; _cNext[i] = Math.Min(_cNext[i], _time); }
             else _cGoal[i] = goal;
             if (_cMat[i] >= 0)
             {
@@ -439,6 +458,7 @@ public sealed partial class Colony
         foreach (var (site, kg) in lostSpares) PutInNet(m.SiteNet[site, m.ResSpares], kg);
         foreach (var (site, res, kg) in lostLoads) PutInNet(m.SiteNet[site, res], kg); // resource indices are the same in both models (data, not layout)
         Scratch(m);
+        AssignBeds(); // a new home's bunks go to anyone who had none
         _p.Size(m.NetCount, m.DemandCount, m.ConvCount, m.Bands);
         SetLayout(layout);
         _ventLabels = m.VentLabels;

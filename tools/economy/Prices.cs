@@ -14,9 +14,12 @@ public sealed class Prices
     public double BatteryMsPerKwh { get; private set; }
     public List<Row> Rows { get; } = new();
 
+    readonly double _digM3PerH;
+
     public Prices(Catalog c)
     {
         this.c = c;
+        _digM3PerH = c.Data.Crew.Need("dig_m3_per_crew_h");
         foreach (var (r, e) in c.EarthSells) Of[r] = e.MsPerKg;
         for (int round = 0; round < 60; round++) Round(final: false);
         Round(final: true);
@@ -24,7 +27,10 @@ public sealed class Prices
 
     public double P(string r) => Of.TryGetValue(r, out var v) ? v : double.PositiveInfinity;
 
-    public double Capex(Unit u) => (u.Ms ?? u.MsEstimate) + u.Def.Cost.Local.Sum(l => l.Value * Fin(P(l.Key)));
+    /// <summary>What a building costs to stand up: its Earth kit, its Mars materials, and the crew's hours to build it (its digging
+    /// included, at crew.json dig_m3_per_crew_h: habitats, 12-21), at a working hour's keep.</summary>
+    public double Capex(Unit u) => (u.Ms ?? u.MsEstimate) + u.Def.Cost.Local.Sum(l => l.Value * Fin(P(l.Key))) + BuildHours(u) * Fin(HourMs);
+    public double BuildHours(Unit u) => u.Def.Cost.CrewHours + (u.Def.Cost.DigM3 > 0 ? u.Def.Cost.DigM3 / _digM3PerH : 0);
     static double Fin(double v) => double.IsFinite(v) ? v : 0;
 
     /// <summary>Spares a building of this kind wears through a sol with its converters at these duties (kg).</summary>

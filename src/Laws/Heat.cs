@@ -34,4 +34,14 @@ public static class Heat
     /// <summary>What a radiator can shed (W): emissivity sigma A (T^4 - T_sink^4), none when it is not warmer than the sink.</summary>
     public static double RadiatorW(double emissivity, double sigma, double areaM2, double radiatorK, double sinkK)
         => radiatorK <= sinkK ? 0 : emissivity * sigma * areaM2 * (Math.Pow(radiatorK, 4) - Math.Pow(sinkK, 4));
+
+    /// <summary>The thermal skin depth (m) of a periodic surface temperature wave in soil: sqrt(k P / (pi rho c)).</summary>
+    public static double SkinDepthM(double conductivity, double densityKgM3, double specificHeatJkgK, double periodS)
+        => Math.Sqrt(conductivity * periodS / (Math.PI * densityKgM3 * specificHeatJkgK));
+
+    /// <summary>What share of the surface swing reaches a room under coverM of soil: exp(-cover / skin depth). 1 with no cover.</summary>
+    public static double CoverDamping(double coverM, double skinDepthM) => coverM <= 0 || skinDepthM <= 0 ? 1 : Math.Exp(-coverM / skinDepthM);
+
+    /// <summary>The ground a covered room's walls see (K): the year's mean surface temperature plus the damped share of today's swing.</summary>
+    public static double GroundK(double outsideK, double meanK, double damping) => meanK + (outsideK - meanK) * damping;
 }

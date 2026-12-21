@@ -146,11 +146,12 @@ public sealed partial class Colony
         var m = M;
         double dt = m.Dt;
         _outsideK = outsideK;
+        CountBodies();
         var h = m.Spine.Heat;
         for (int v = 0; v < m.VolumeCount; v++)
         {
             double t = _volT[v], cap = m.VCap[v];
-            double free = _volMachW[v] + CrewHeatW(v) - Heat.WallLossW(1, m.VUA[v], t, outsideK);
+            double free = _volMachW[v] + BodiesW(v) - Heat.WallLossW(1, m.VUA[v], t, Heat.GroundK(outsideK, m.GroundMeanK, m.VDamp[v]));
             double To(double target) => cap * (target - t) / dt - free; // heater W that lands exactly on the target this tick
             double ls = Math.Clamp(To(h.LifeSupportFloorK), 0, m.VHeaterW[v]);
             double cf = Math.Max(0, Math.Clamp(To(h.ComfortFloorK), 0, m.VHeaterW[v]) - ls);
@@ -161,13 +162,6 @@ public sealed partial class Colony
     }
 
     double RadPumpAskW(int v) => _volRadCap[v] > 0 ? M.VPumpW[v] * _volRadWant[v] / _volRadCap[v] : 0;
-
-    double CrewHeatW(int v)
-    {
-        var m = M;
-        int s = m.VSite[v];
-        return m.SiteHomeVolume[s] == v ? _siteAlive[s] * m.CrewHeatW : 0;
-    }
 
     /// <summary>The heat each volume got this tick, and its new temperature. The heat ledger takes every term.</summary>
     void ApplyHeat(double dt)
@@ -191,8 +185,8 @@ public sealed partial class Colony
         for (int v = 0; v < V; v++)
         {
             double t = _volT[v];
-            double crew = CrewHeatW(v);
-            double loss = Heat.WallLossW(1, m.VUA[v], t, _outsideK);
+            double crew = BodiesW(v);
+            double loss = Heat.WallLossW(1, m.VUA[v], t, Heat.GroundK(_outsideK, m.GroundMeanK, m.VDamp[v]));
             double rad = m.VDemandPump[v] >= 0 ? Share(m.VDemandPump[v]) * _volRadWant[v] : 0;
             double gain = _volMachW[v] + crew + _volLsW[v] + _volCfW[v];
             _volCrewW[v] = crew; _volLossW[v] = loss; _volRadW[v] = rad;
@@ -235,21 +229,12 @@ public sealed partial class Colony
         else if (_nFood[i] <= 0) why = DeathCause.Hunger;
         else
         {
-            int v = m.SiteHomeVolume[s];
+            int v = WarmVolumeOf(i);
             val = v >= 0 ? _volT[v] : 0;
             why = val > _hotHarmK ? DeathCause.Heat : DeathCause.Cold; line = why == DeathCause.Heat ? _hotHarmK : _coldHarmK;
         }
         _cDiedOf[i] = (byte)why; _cDiedT[i] = t; _cDiedVal[i] = val; _cDiedLine[i] = line;
         _cDiedAt[i] = _cAt[i] >= 0 ? m.BName[_cAt[i]] : "";
-    }
-
-    double WarmthDelta(int site, double dt)
-    {
-        int v = M.SiteHomeVolume[site];
-        if (v < 0) return 0;
-        double t = _volT[v];
-        double past = t < _coldHarmK ? _coldHarmK - t : t > _hotHarmK ? t - _hotHarmK : 0;
-        return past > 0 ? -dt * (past / _tempBandK) / _tempEmptyS : dt / _tempEmptyS;
     }
 
     // =============================================================================================

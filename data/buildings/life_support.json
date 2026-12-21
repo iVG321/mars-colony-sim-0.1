@@ -17,6 +17,7 @@
       { "part": "heat", "wall_u": 0.15, "wall_m2": 215, "heat_capacity_mj_k": 2.2, "heater_kw": 4.2,
         "radiator_m2": 24, "emissivity": 0.9, "loop_approach_k": 3, "pump_kw": 0.25,
         "note": "Walls: an 11 x 5 m footprint holding 180 m3 (3.3 m high), floor, roof and sides 215 m2, under a 10 cm blanket at U 0.15 (old colony_base.wall_u, derived: 0.015 W/(m K) / 0.10 m). Heat capacity: structure at the old workshop's 0.5 MJ/K per 52 m2 of wall (2.07) plus the air (0.12), placeholder. Heater: U x A x 130 K (old heater.design_delta_t: 22 C cabin against a -107 C night) = 4.2 kW. Cabin radiator: the old cabin_radiator fin row (24 m2, emissivity 0.9, coolant 3 K under the cabin, 250 W pump; not sourced), on the base from the start" },
+      { "part": "shield", "shell_g_cm2": 10, "note": "No soil over it: its skin, blanket and fittings, about 10 g/cm2 (old constants radiation.shell_areal, placeholder): 253 mSv a year inside (laws gcr_curve_*), the open ground's or a little over" },
       { "part": "place", "serves": "sleep", "seats": 4, "power_kw": 0.5, "band": "homes" },
 
       { "part": "converter", "name": "CO2 scrubber rack", "law": "fixed",

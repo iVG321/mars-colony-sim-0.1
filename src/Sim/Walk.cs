@@ -58,7 +58,7 @@ public sealed partial class Colony
         _cVia = new double[n * ViaMax * 2]; _cViaN = new byte[n];
         for (int i = 0; i < n; i++)
         {
-            int home = m.SiteHome[_home[i]];
+            int home = HomeOf(i);
             _cAt[i] = _cGoal[i] = home;
             var (x, y) = Spot(i, home, false);
             Stand(i, x, y, 0);
@@ -95,7 +95,7 @@ public sealed partial class Colony
     void Think(int i, double t, double tEnd)
     {
         var m = M;
-        int home = m.SiteHome[_home[i]];
+        int home = HomeOf(i);
         bool cut = false; // an order stopped them mid-leg: they stand short of _cAt
         switch (_cPhase[i])
         {
@@ -506,7 +506,26 @@ public sealed partial class Colony
         if (m.BIndoor[b])
         {
             bool alongX = hx >= hy;
-            if (_cPick[i] == MealPick && b == m.SiteHome[site])
+            int place = m.BPlace[b];
+            if (place >= 0 && m.PSeats[place] > 8)
+            {
+                // a big home (habitats, 12-21): bunks in a grid over its floor, each colonist their own; the table is the galley at one end
+                // (a grid over its first third); by day a picked spot is another bunk's place along the rows
+                int seats = (int)Math.Round(m.PSeats[place]);
+                int k = _bed[i] == b ? _bedSlot[i] : slot;
+                bool meal = _cPick[i] == MealPick && b == HomeOf(i);
+                if (!meal && _cPick[i] >= 0) k += (_cPick[i] + 1) * 7;
+                k = ((k % seats) + seats) % seats;
+                double len = (alongX ? hx : hy) * 2 * 0.85, wid = (alongX ? hy : hx) * 2 * 0.85;
+                double off = 0;
+                if (meal) { off = -len / 3; len /= 3; }
+                int cols = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(seats * len / Math.Max(0.1, wid))));
+                int rows = Math.Max(1, (seats + cols - 1) / cols);
+                double ga = off - len / 2 + len * (k % cols + 0.5) / cols, gc = -wid / 2 + wid * (k / cols % rows + 0.5) / rows;
+                return alongX ? (bx + ga, by + gc) : (bx + gc, by + ga);
+            }
+            if (_cPick[i] < 0 && _bed[i] == b) slot = _bedSlot[i]; // their own bunk in a small home
+            if (_cPick[i] == MealPick && b == HomeOf(i))
             {
                 // the table: a ring of seats a third of the way along the room, one seat each by their slot
                 double ang = slot * 2.39996, r = Math.Min(1.1, Math.Min(hx, hy) * 0.45);
@@ -515,7 +534,7 @@ public sealed partial class Colony
                 return alongX ? (bx + ta + ox2, by + oy2) : (bx + ox2, by + ta + oy2);
             }
             // along the room's long side, two rows: their own bunk at night, the picked spot by day
-            if (_cPick[i] >= 0 && b == m.SiteHome[site]) slot = _cPick[i] + 3;
+            if (_cPick[i] >= 0 && b == HomeOf(i)) slot = _cPick[i] + 3;
             double along = ((slot % 4) - 1.5) * Math.Min(1.5, (alongX ? hx : hy) * 0.4) + (slot >= 4 ? ((slot / 8) % 2 == 0 ? 0.6 : -0.6) : 0);
             double across = ((slot / 4) % 2 - 0.5) * Math.Min(1.0, (alongX ? hy : hx) * 0.4);
             return alongX ? (bx + along, by + across) : (bx + across, by + along);
@@ -562,7 +581,7 @@ public sealed partial class Colony
         if (_cJob[i] == JobEat && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i] && !_cOut[i]) return CrewDoing.Eating;
         if (_cJob[i] == JobRest && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i] && !_cOut[i]) return CrewDoing.Resting;
         if (_cJob[i] == JobGo && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i]) return _cOut[i] ? CrewDoing.Chore : CrewDoing.Indoors;
-        int home = M.SiteHome[_home[i]];
+        int home = HomeOf(i);
         if (_cAt[i] == home && !_cOut[i]) return IsNight(LocalHour) ? CrewDoing.Sleeping : CrewDoing.Indoors;
         return _cOut[i] ? CrewDoing.Chore : CrewDoing.Indoors;
     }

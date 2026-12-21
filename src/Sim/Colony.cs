@@ -91,7 +91,7 @@ public sealed partial class Colony
     [NotSaved] double[] _mInflight = null!;                     // per material: carried towards its site (kg)
     [NotSaved] bool[] _mKitOk = null!;                          // per material: a kit the pad holds whole for this site (Build.cs CountWork)
     [NotSaved] double[] _kitClaim = null!;                      // per net: kit kg older sites claimed this tick
-    [NotSaved] readonly double[] _siteDO2, _siteDWater, _siteDFood, _siteDSleep, _siteDWarm;
+    [NotSaved] readonly double[] _siteDO2, _siteDWater, _siteDFood;
     [NotSaved] double[] _siteO2Pa = Array.Empty<double>(), _siteCo2Pa = Array.Empty<double>(); // this tick's cabin readings, for a death's why
     int _spillVent => Array.IndexOf(M.VentLabels, "spill");
     // ---- numbers from data (rebuilt on load, so a save picks up edited data)
@@ -164,6 +164,7 @@ public sealed partial class Colony
         _sleepFrom = crew.Need("sleep_from_h"); _sleepTo = crew.Need("sleep_to_h");
 
         _genWBy = new double[m.GBuilding.Length]; _levelBefore = new double[m.StoreCount];
+        InitHomes();
         InitWalk(crew);
         InitSurvey();
         InitRhythm(crew);
@@ -174,7 +175,7 @@ public sealed partial class Colony
         InitStorm();
         Scratch(m);
         int S = m.SiteId.Length;
-        _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S]; _siteDSleep = new double[S]; _siteDWarm = new double[S];
+        _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S];
 
         _mass0 = MassInStores() + _builtKg;
         _stored0 = EnergyInStores();
@@ -205,6 +206,7 @@ public sealed partial class Colony
         _mKitOk = new bool[m.MatCount]; _kitClaim = new double[m.NetCount];
         HeatScratch(m);
         IndustryScratch(m);
+        HomesScratch(m);
         _bumpVersion = -1;
     }
 
@@ -248,6 +250,7 @@ public sealed partial class Colony
         _hypoxiaPa = o._hypoxiaPa; _hypoxiaBandPa = o._hypoxiaBandPa; _co2DangerPa = o._co2DangerPa; _co2BandPa = o._co2BandPa; _o2EmptyS = o._o2EmptyS; _waterEmptyS = o._waterEmptyS; _foodEmptyS = o._foodEmptyS;
         _sleepDrainS = o._sleepDrainS; _sleepFillS = o._sleepFillS; _sleepFrom = o._sleepFrom; _sleepTo = o._sleepTo;
         _genWBy = new double[M.GBuilding.Length]; _levelBefore = new double[M.StoreCount];
+        CopyHomes(o);
         CopyWalk(o);
         CopySurvey(o);
         CopyRhythm(o);
@@ -258,7 +261,7 @@ public sealed partial class Colony
         CopyVehicles(o);
         Scratch(M);
         int S = M.SiteId.Length;
-        _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S]; _siteDSleep = new double[S]; _siteDWarm = new double[S];
+        _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S];
         // the last tick's question and answer, so a copy shows (and saves) the same picture
         CopyPlain(o._p, _p); CopyPlain(o._r, _r);
         _cHeld = (byte[])o._cHeld.Clone(); _cHeldNet = (int[])o._cHeldNet.Clone();
@@ -672,6 +675,7 @@ public sealed partial class Colony
         double hour = LocalHour;
         bool night = _sleepFrom > _sleepTo ? hour >= _sleepFrom || hour < _sleepTo : hour >= _sleepFrom && hour < _sleepTo;
         double gasR = m.Data.Law("gas_constant"), tempK = m.Data.Law("cabin_temp");
+        HomesTick(night, dt);
         for (int s = 0; s < S; s++)
         {
             int alive = _siteAlive[s];
@@ -695,13 +699,6 @@ public sealed partial class Colony
             _siteDO2[s] = (bad > 0 ? -bad * bad : 1) * dt / _o2EmptyS;
             _siteDWater[s] = (gW >= 1 - 1e-9 ? 1 : gW - 1) * dt / _waterEmptyS;
             _siteDFood[s] = (gF >= 1 - 1e-9 ? 1 : gF - 1) * dt / _foodEmptyS;
-            if (night)
-            {
-                double bed = Math.Min(1, m.SiteBeds[s] / alive) * PlacePowerShare(s);
-                _siteDSleep[s] = dt * (bed / _sleepFillS - (1 - bed) / _sleepDrainS);
-            }
-            else _siteDSleep[s] = -dt / _sleepDrainS;
-            _siteDWarm[s] = WarmthDelta(s, dt);
         }
         for (int i = 0; i < _alive.Length; i++)
         {
@@ -710,8 +707,8 @@ public sealed partial class Colony
             _nO2[i] = Math.Clamp(_nO2[i] + _siteDO2[s], 0, 1);
             _nWater[i] = Math.Clamp(_nWater[i] + _siteDWater[s], 0, 1);
             _nFood[i] = Math.Clamp(_nFood[i] + _siteDFood[s], 0, 1);
-            _nSleep[i] = Math.Clamp(_nSleep[i] + _siteDSleep[s], 0, 1);
-            _nWarm[i] = Math.Clamp(_nWarm[i] + _siteDWarm[s], 0, 1);
+            _nSleep[i] = Math.Clamp(_nSleep[i] + SleepDelta(i), 0, 1);
+            _nWarm[i] = Math.Clamp(_nWarm[i] + WarmDelta(i), 0, 1);
             if (_nO2[i] <= 0 || _nWater[i] <= 0 || _nFood[i] <= 0 || _nWarm[i] <= 0)
             {
                 _alive[i] = false; _dead++; _siteAlive[s]--; // the body stays where it fell
@@ -719,6 +716,7 @@ public sealed partial class Colony
                 RecordDeath(i, s, _time + dt);
             }
         }
+        DoseTick(dt);
 
         // leaks: each air volume loses its share of its own air
         int leakVent = Array.IndexOf(m.VentLabels, "leak");

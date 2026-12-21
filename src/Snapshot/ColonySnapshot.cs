@@ -50,6 +50,15 @@ public sealed record BuildingSnap(
     public IReadOnlyList<WearSnap> Wear { get; init; } = Array.Empty<WearSnap>();
     /// <summary>A pressurised room: its air volume's heat. Null for anything else.</summary>
     public VolumeSnap? Heat { get; init; }
+    /// <summary>A home (habitats): its bunks and how many colonists have a bed in it. 0 for the rest.</summary>
+    public int Beds { get; init; }
+    public int BedsTaken { get; init; }
+    /// <summary>Radiation: soil over it (m), mass over the crew inside (g/cm2, NaN with no shield part) and the cosmic ray dose inside
+    /// (mSv a year; the open ground's with no shield part), with the open ground's beside it.</summary>
+    public double CoverM { get; init; }
+    public double ShieldGcm2 { get; init; } = double.NaN;
+    public double DoseMsvYr { get; init; }
+    public double OpenDoseMsvYr { get; init; }
     /// <summary>A machine that sheds waste heat (the Kilopower): its radiator. Null for anything else.</summary>
     public RadiatorSnap? Radiator { get; init; }
     /// <summary>A panel: the share of its output dust leaves it (1 clean), and its cleaning job while it wants one.</summary>
@@ -82,7 +91,12 @@ public sealed record JobSnap(bool IsRepair, double SparesHereKg, double SparesNe
 public sealed record VolumeSnap(string BuildingId, string Name, string Site, double TempK, double OutsideK,
     double MachinesW, double CrewW, int Crew, double HeaterLsW, double HeaterLsAskW, double HeaterComfortW, double HeaterComfortAskW, double HeaterRatedW,
     double WallsW, double RadiatorW, double RadiatorWantW, double RadiatorCapW, double UaWPerK, bool CrewHome,
-    double LifeSupportFloorK, double ComfortFloorK, double CoolAboveK);
+    double LifeSupportFloorK, double ComfortFloorK, double CoolAboveK)
+{
+    /// <summary>What its walls lose heat to (K): the outside air on the surface; under soil, the ground near the year's mean (OutsideK
+    /// damped by its cover, habitats).</summary>
+    public double WallsSeeK { get; init; } = double.NaN;
+}
 
 /// <summary>A machine radiator: the waste heat it shed last tick and the most it can (W). Capped: its machine was held under its output by it.</summary>
 public sealed record RadiatorSnap(double ShedW, double CapacityW, bool Capped);
@@ -99,6 +113,12 @@ public sealed record WorkSnap(
     public double Done => NeedS > 0 ? Math.Clamp(DoneS / NeedS, 0, 1) : 1;
     /// <summary>Each thing the site takes in: the Earth kit and the Mars materials. KitKg and KitNeedKg above are their sums.</summary>
     public IReadOnlyList<MaterialSnap> Materials { get; init; } = Array.Empty<MaterialSnap>();
+    /// <summary>An underground site (habitats): ground it moves (m3) and the spoil it leaves over its whole work and so far (kg); 0 for the rest.
+    /// The digging is part of NeedS (DigS of it).</summary>
+    public double DigM3 { get; init; }
+    public double DigS { get; init; }
+    public double SpoilKg { get; init; }
+    public double SpoilDoneKg { get; init; }
 }
 
 /// <summary>One thing a site takes in: here and needed (kg), at its source now (kg; HasSource false when no building at the site stores it),
@@ -150,6 +170,11 @@ public sealed record CrewMemberSnap(
     public double Warm { get; init; } = 1;
     /// <summary>The temperature of their home's air (K), or NaN with no home volume.</summary>
     public double HomeK { get; init; } = double.NaN;
+    /// <summary>Their bunk: in their home (HomeId) or none (a crowded landing: they live in the site's first home with no bed of their own).</summary>
+    public bool HasBed { get; init; } = true;
+    /// <summary>The cosmic ray dose they have taken since they landed (mSv), and the rate where they are now (mSv a year).</summary>
+    public double DoseMsv { get; init; }
+    public double DoseRateMsvYr { get; init; }
     /// <summary>The job they are on was the player's order ("do this now", "go inside and rest"), or one is waiting for their next think.</summary>
     public bool ByYou { get; init; }
     public CrewJob Job { get; init; }

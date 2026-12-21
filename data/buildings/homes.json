@@ -1,35 +1,796 @@
 {
+  "_about": "Habitats (12-21, Ivo's decisions). Headcounts from real numbers, not the old game's 32/64/128 bunks (7.5-9 m3 a bunk: a tent of bunks). NASA's minimum acceptable net habitable volume for long missions is about 25 m3 a person (Whitmire et al. 2015, NASA/TM-2015-218564; NASA-STD-3001 Vol. 2 and the HIDH, NASA/SP-2010-3407, size it by function: sleep, hygiene, galley, leisure). A home here holds sleep, hygiene and common space (work, the farm and the gym are other buildings), so each bunk gets 25 m3 of net habitable volume. Net habitable over pressurised volume: the ISS has 388 m3 habitable of 916 m3 pressurised (0.42, NASA ISS facts); a home is less crammed with racks: 0.6 for the Earth-kit inflatable, rising to 0.75 in the big buried complex whose plant sits in its own rooms (assumption). So a bunk takes 42 m3 (tier 1) down to 33 m3 (tier 4) of pressurised volume. Tier 1 is on the surface (the start's base, the crew quarters and the inflatable from Earth). Tiers 2-4 are underground, made on Mars: a cut-and-cover vault under 2.5 m of soil, then a vault mined 6 m down, then a complex 10 m down. Soil over the crew cuts the cosmic ray dose (laws gcr_curve_*: 232 mSv a year on the open ground, 40 under 2.5 m, 2.9 under 6 m or more) and steadies the heat (the walls see the year's mean ground temperature, Rates.CoverDamping). Overburden pushes back on the cabin's 56.5 kPa: 14 kPa under 2.5 m, 33.5 kPa under 6 m, 55.8 kPa under 10 m (1,500 kg/m3 x 3.721 m/s2 x depth), so the deeper the home the less structure holds its air in, and the cheaper its bunk. Digging is crew time and spoil, not terrain: build_cost dig_m3 at crew.json dig_m3_per_crew_h, spoil_m3 to the regolith heap and the spoil heap. Every home brings its own CO2 removal for its bunks; the buried ones feed O2 from the colony's bottled O2 (the oxygen plants), not their own electrolysers. Passages are tubes of 5 m at most (Ivo: on purpose), on the surface or buried.",
   "crew_quarters": {
     "header": {
       "name": "Crew quarters",
-      "footprint": [11, 5],
-      "clearance": { "all": 2 },
-      "docks": ["w", "e", "n", "s"],
-      "ports": ["power", "air"],
-      "build_cost": { "kit_kg": 3200, "crates": 8, "crew_hours": 30, "crew": 2, "power_kw": 1.0 },
+      "footprint": [
+        11,
+        5
+      ],
+      "clearance": {
+        "all": 2
+      },
+      "docks": [
+        "w",
+        "e",
+        "n",
+        "s"
+      ],
+      "ports": [
+        "power",
+        "air"
+      ],
+      "build_cost": {
+        "kit_kg": 3200,
+        "crates": 8,
+        "crew_hours": 30,
+        "crew": 2,
+        "power_kw": 1.0
+      },
       "build_note": "Kit 3,200 kg: an H1 shell like the base's with four bunks and its own scrubber rack (old devices.json habitat_h1 shell, placeholder mass). 30 crew-hours, placeholder",
       "menu": "habitat",
-      "blurb": "Four bunks, a CO2 scrubber rack and an O2 generator in a docked H1 cylinder: room for four more crew. Docks on both ends, so quarters chain, and has a hatch on each long side for an airlock or a branch. A crew ship lands its people only to built bunks.",
+      "blurb": "Four bunks, a CO2 scrubber rack and an O2 generator in a docked H1 cylinder: room for four more crew (30 m3 each, cramped). Docks on both ends, so quarters chain, and has a hatch on each long side for an airlock or a branch. A crew ship lands its people only to built bunks.",
       "unlock": "start",
       "model": "habitat_h1",
       "source": "Home before people (old scenario cargo_3 habitat_inflatable, 'home before people'). Shell: the H1 cylinder (old habitat_h1 geometry, 11 x 4.6 m), 120 m3 at the base's 0.1% leak a sol. Walls 150 m2 at U 0.15 (the base's 10 cm blanket); heater U x A x 130 K = 2.9 kW; heat capacity at the base's 2.2 MJ/K per 215 m2, placeholder. Scrubber rack = ISS CDRA (1000 W, 4.7 kg CO2 a day, NTRS 20150016500), so the site's CO2 removal grows with its bunks. Cabin systems 4 W/m3 (old habitat_systems)"
     },
     "parts": [
-      { "part": "air_volume", "volume_m3": 120, "leak_per_sol": 0.001 },
-      { "part": "heat", "wall_u": 0.15, "wall_m2": 150, "heat_capacity_mj_k": 1.5, "heater_kw": 2.9,
-        "radiator_m2": 12, "emissivity": 0.9, "loop_approach_k": 3, "pump_kw": 0.15,
-        "note": "As the base's walls and fin row, scaled to 150 m2 (placeholder)" },
-      { "part": "place", "serves": "sleep", "seats": 4, "power_kw": 0.3, "band": "homes" },
-      { "part": "converter", "name": "CO2 scrubber rack", "law": "fixed", "band": "life_support",
-        "in": { "power_kw": 1.0, "co2_kg_d": 4.7 }, "out": { "vent_co2_kg_d": 4.7 } },
-      { "part": "converter", "name": "O2 generator", "law": "electrolysis", "band": "life_support", "o2_kg_d": 3.4, "efficiency": 0.7, "heat_share": 0.3,
-        "note": "The base's generator at half size: twice the draw of its four bunks (placeholder)" },
-      { "part": "converter", "name": "Cabin systems", "law": "fixed", "min_load": 1,
-        "in": { "power_kw": 0.48 }, "out": {} },
-      { "part": "store", "resource": "food", "capacity_kg": 300 },
-      { "part": "wear", "of": "CO2 scrubber rack", "life_run_h": 1000, "spares_kg": 40, "repair_h": 4, "note": "As the base's rack (placeholder)" },
-      { "part": "wear", "of": "O2 generator", "life_run_h": 2000, "spares_kg": 40, "repair_h": 4, "note": "As the base's (placeholder)" },
-      { "part": "wear", "of": "Cabin systems", "life_run_h": 4000, "spares_kg": 40, "repair_h": 2, "note": "As the base's (placeholder)" }
+      {
+        "part": "air_volume",
+        "volume_m3": 120,
+        "leak_per_sol": 0.001
+      },
+      {
+        "part": "heat",
+        "wall_u": 0.15,
+        "wall_m2": 150,
+        "heat_capacity_mj_k": 1.5,
+        "heater_kw": 2.9,
+        "radiator_m2": 12,
+        "emissivity": 0.9,
+        "loop_approach_k": 3,
+        "pump_kw": 0.15,
+        "note": "As the base's walls and fin row, scaled to 150 m2 (placeholder)"
+      },
+      {
+        "part": "shield",
+        "shell_g_cm2": 10,
+        "note": "No soil over it: its aluminium skin, blanket and fittings, about 10 g/cm2 (old constants radiation.shell_areal, placeholder). The cosmic ray dose inside is the open ground's or a little over (laws gcr_curve_*: 253 mSv a year)"
+      },
+      {
+        "part": "place",
+        "serves": "sleep",
+        "seats": 4,
+        "power_kw": 0.3,
+        "band": "homes"
+      },
+      {
+        "part": "converter",
+        "name": "CO2 scrubber rack",
+        "law": "fixed",
+        "band": "life_support",
+        "in": {
+          "power_kw": 1.0,
+          "co2_kg_d": 4.7
+        },
+        "out": {
+          "vent_co2_kg_d": 4.7
+        }
+      },
+      {
+        "part": "converter",
+        "name": "O2 generator",
+        "law": "electrolysis",
+        "band": "life_support",
+        "o2_kg_d": 3.4,
+        "efficiency": 0.7,
+        "heat_share": 0.3,
+        "note": "The base's generator at half size: twice the draw of its four bunks (placeholder)"
+      },
+      {
+        "part": "converter",
+        "name": "Cabin systems",
+        "law": "fixed",
+        "min_load": 1,
+        "in": {
+          "power_kw": 0.48
+        },
+        "out": {}
+      },
+      {
+        "part": "store",
+        "resource": "food",
+        "capacity_kg": 300
+      },
+      {
+        "part": "wear",
+        "of": "CO2 scrubber rack",
+        "life_run_h": 1000,
+        "spares_kg": 40,
+        "repair_h": 4,
+        "note": "As the base's rack (placeholder)"
+      },
+      {
+        "part": "wear",
+        "of": "O2 generator",
+        "life_run_h": 2000,
+        "spares_kg": 40,
+        "repair_h": 4,
+        "note": "As the base's (placeholder)"
+      },
+      {
+        "part": "wear",
+        "of": "Cabin systems",
+        "life_run_h": 4000,
+        "spares_kg": 40,
+        "repair_h": 2,
+        "note": "As the base's (placeholder)"
+      }
+    ]
+  },
+  "habitat_inflatable": {
+    "header": {
+      "name": "Inflatable habitat",
+      "footprint": [
+        9,
+        9
+      ],
+      "clearance": {
+        "all": 2
+      },
+      "docks": [
+        "w",
+        "e",
+        "n",
+        "s"
+      ],
+      "ports": [
+        "power",
+        "air"
+      ],
+      "build_cost": {
+        "kit_kg": 6000,
+        "crates": 12,
+        "crew_hours": 36,
+        "crew": 4,
+        "power_kw": 1.0
+      },
+      "build_note": "Kit 6,000 kg: 24 kg a m3 of shell and fit-out (TransHab was 13.2 t for 340 m3, 39 kg/m3 with its rigid core and water wall; BEAM 1.4 t for 16 m3, 88 kg/m3: a small module carries more wall per m3), folded with its decks and bunks inside (assumption). 36 crew-hours for four to anchor, inflate and fit it (old habitat_inflatable build_time 40 h, placeholder)",
+      "menu": "habitat",
+      "blurb": "Tier 1: six bunks, a galley and a washroom on two decks inside a fabric shell flown from Earth. 42 m3 a person; no shielding beyond its skin.",
+      "unlock": "start",
+      "model": "habitat_inflatable",
+      "source": "Habitat ladder tier 1 (old devices.json habitat_inflatable, rules not taken): a soft shell after NASA TransHab (340 m3 for 6 crew) and Bigelow's B330 (330 m3, 6 crew). Six bunks at 25 m3 of net habitable volume each (Whitmire et al. 2015) over a 0.6 habitable share = 250 m3: a vertical cylinder 7.6 m across, 5.5 m tall, two decks. Walls 222 m2 (side 131, floor and roof 91) at U 0.15 (the base's 10 cm blanket); heater U x A x 130 K = 4.3 kW. Leak 0.07% a sol (old assumption: fewer seams a m3 than the pod). CO2: amine beds for 6 x 1.0 kg/day with 30% margin at the amine scrubber's 76 W per kg/day. O2 generator at the crew's own draw (6 x 0.84 kg/day). Cabin systems 4 W/m3 (old habitat_systems)"
+    },
+    "parts": [
+      {
+        "part": "air_volume",
+        "volume_m3": 250,
+        "leak_per_sol": 0.0007
+      },
+      {
+        "part": "heat",
+        "wall_u": 0.15,
+        "wall_m2": 222,
+        "heat_capacity_mj_k": 5,
+        "heater_kw": 4.3,
+        "radiator_m2": 12,
+        "emissivity": 0.9,
+        "loop_approach_k": 3,
+        "pump_kw": 0.15,
+        "note": "Fabric, foam and fittings (6 t at about 0.8 kJ/(kg K)), placeholder. Radiator as the crew quarters' fin row"
+      },
+      {
+        "part": "shield",
+        "shell_g_cm2": 5,
+        "note": "A fabric and foam shell, about 5 g/cm2 (assumption): 242 mSv a year inside, a little over the open ground's (the thin-cover build-up)"
+      },
+      {
+        "part": "place",
+        "serves": "sleep",
+        "seats": 6,
+        "power_kw": 0.45,
+        "band": "homes"
+      },
+      {
+        "part": "converter",
+        "name": "Amine beds",
+        "law": "fixed",
+        "band": "life_support",
+        "in": {
+          "power_kw": 0.59,
+          "co2_kg_d": 7.8
+        },
+        "out": {
+          "vent_co2_kg_d": 7.8
+        },
+        "note": "6 crew x 1.0 kg/day x 1.3, at the amine scrubber's 0.5 kW for 6.58 kg/day"
+      },
+      {
+        "part": "converter",
+        "name": "O2 generator",
+        "law": "electrolysis",
+        "band": "life_support",
+        "o2_kg_d": 5.04,
+        "efficiency": 0.7,
+        "heat_share": 0.3,
+        "note": "Its six crew's own draw (0.84 kg/day each), as the base's generator"
+      },
+      {
+        "part": "converter",
+        "name": "Cabin systems",
+        "law": "fixed",
+        "min_load": 1,
+        "in": {
+          "power_kw": 1.0
+        },
+        "out": {}
+      },
+      {
+        "part": "store",
+        "resource": "food",
+        "capacity_kg": 400
+      },
+      {
+        "part": "wear",
+        "of": "Amine beds",
+        "life_run_h": 2000,
+        "spares_kg": 40,
+        "repair_h": 4,
+        "note": "Amine beds outlast the CDRA's zeolite (placeholder)"
+      },
+      {
+        "part": "wear",
+        "of": "O2 generator",
+        "life_run_h": 2000,
+        "spares_kg": 40,
+        "repair_h": 4,
+        "note": "As the base's (placeholder)"
+      },
+      {
+        "part": "wear",
+        "of": "Cabin systems",
+        "life_run_h": 4000,
+        "spares_kg": 40,
+        "repair_h": 2,
+        "note": "As the base's (placeholder)"
+      }
+    ]
+  },
+  "habitat_vault": {
+    "header": {
+      "name": "Bermed vault",
+      "footprint": [
+        29,
+        12
+      ],
+      "clearance": {
+        "all": 3
+      },
+      "docks": [
+        "w",
+        "e"
+      ],
+      "ports": [
+        "power",
+        "air"
+      ],
+      "build_cost": {
+        "kit_kg": 400,
+        "crates": 2,
+        "parts_kg": 2500,
+        "bricks_kg": 3000,
+        "polymer_kg": 150,
+        "crew_hours": 70,
+        "crew": 4,
+        "power_kw": 2.0,
+        "dig_m3": 2000,
+        "spoil_m3": 0,
+        "spoil_to": "regolith"
+      },
+      "build_note": "Made on Mars. Earth core 400 kg: the amine plant's beds and valves, fans, the controls (placeholder). 2,500 kg of building parts (the barrel's steel skin, ribs and hatches, the decks: the barrel holds the cabin's 56.5 kPa less the soil's 14 kPa, a hoop stress pr/t that 42.5 kPa x 4 m over 150 MPa puts at 1.1 mm of steel, 2.7 t over its 314 m2 of arch, part of it in the brick facing's ties), 3,000 kg of bricks (arch facing, end walls and portals), 150 kg of polymer (the liner's seals) (placeholders, scaled to the farm hall's 2,500 kg parts and 4,000 kg bricks for a vault of the same size). Digging: 2,000 m3 of ground moved (a 1,000 m3 trench, then the same soil back over the vault as its cover), no spoil left over. 70 crew-hours of fitting on top of the 100 hours of digging.",
+      "menu": "habitat",
+      "blurb": "Tier 2, the first buried home: 24 bunks, galley and washrooms on two decks in a brick-faced steel barrel set in a trench and covered with 2.5 m of soil. 39 m3 a person.",
+      "unlock": "start",
+      "model": "habitat_vault",
+      "source": "Habitat ladder tier 2 (cut and cover; old habitat_hall and habitat_vault ideas, rules not taken). 24 bunks at 25 m3 of net habitable volume over a 0.65 habitable share = 924 m3: a barrel vault 8 m across, 5.5 m to the crown (two decks), 25 m long (928 m3). Walls 663 m2 (arch 314, side walls 75, floor 200, ends 74). Trench dug about 4 m into the ground, the vault set in it, the spoil heaped back over it 2.5 m deep at the crown (Ivo: 2-3 m of overburden). Leak 0.04% a sol: welded and buried, the ISS's own figure (old habitat_vault, assumption)."
+    },
+    "parts": [
+      {
+        "part": "air_volume",
+        "volume_m3": 928,
+        "leak_per_sol": 0.0004
+      },
+      {
+        "part": "heat",
+        "wall_u": 0.15,
+        "wall_m2": 663,
+        "heat_capacity_mj_k": 40,
+        "heater_kw": 2.0,
+        "radiator_m2": 40,
+        "emissivity": 0.9,
+        "loop_approach_k": 3,
+        "pump_kw": 0.4,
+        "note": "Walls 663 m2 behind a 10 cm blanket (U 0.15) under 2.5 m of soil (shield cover_m): U x A = 9.4 W/K, about 0.9 kW to the ground at its year mean (about 202 K, Rates.GroundMeanK). Its crew, beds and plant make many times that, so a buried home sheds heat more than it asks for it: the radiator (on the surface, 40 m2 at 267 W/m2) is sized for its full crew asleep with every machine running; the heater holds it warm empty. Heat capacity: structure and the soil round it, placeholder"
+      },
+      {
+        "part": "shield",
+        "cover_m": 2.5,
+        "shell_g_cm2": 20,
+        "note": "2.5 m of soil at 1,500 kg/m3 (375 g/cm2) plus its liner (20 g/cm2): 40.5 mSv a year inside (laws gcr_curve_*). The same soil pushes 14.0 kPa back on the 56.5 kPa cabin"
+      },
+      {
+        "part": "place",
+        "serves": "sleep",
+        "seats": 24,
+        "power_kw": 0.72,
+        "band": "homes",
+        "note": "Bunk lights, screens and personal kit: 30 W a bunk (assumption; an LED bunk light is 5-10 W, a tablet 10 W), on while its crew sleep or rest"
+      },
+      {
+        "part": "converter",
+        "name": "Amine plant",
+        "law": "fixed",
+        "band": "life_support",
+        "in": {
+          "power_kw": 2.37,
+          "co2_kg_d": 31.2
+        },
+        "out": {
+          "vent_co2_kg_d": 31.2
+        },
+        "note": "24 crew x 1.0 kg/day x 1.3 at 76 W per kg/day (the amine scrubber's ratio)"
+      },
+      {
+        "part": "converter",
+        "name": "O2 feed",
+        "law": "fixed",
+        "band": "life_support",
+        "in": {
+          "o2_bottled_kg_h": 1.09
+        },
+        "out": {
+          "o2_kg_h": 1.09
+        },
+        "note": "The colony's bottled O2 (the oxygen plants' tanks, one net) into this home's air while the cabin is under its O2 target: 24 crew x 0.84 kg/day x 1.3. No electrolyser of its own"
+      },
+      {
+        "part": "converter",
+        "name": "Cabin systems",
+        "law": "fixed",
+        "min_load": 1,
+        "in": {
+          "power_kw": 2.78
+        },
+        "out": {},
+        "note": "Lights, fans and controls at 3.0 W/m3 (old habitat_systems 4 W/m3 for a small module). Homes light by the deck: LEDs at about 150 lm/W give 300 lux for 2 W per m2 of floor, and the bigger the hall the more of its air is open deck under one air handler (a 2-deck hall has about 0.4 m2 of floor a m3), so the larger homes run on less a m3 (assumption, lever)"
+      },
+      {
+        "part": "store",
+        "resource": "food",
+        "capacity_kg": 1000
+      },
+      {
+        "part": "wear",
+        "of": "Amine plant",
+        "life_run_h": 2000,
+        "spares_kg": 40,
+        "repair_h": 4,
+        "note": "Placeholder"
+      },
+      {
+        "part": "wear",
+        "of": "Cabin systems",
+        "life_run_h": 4000,
+        "spares_kg": 40,
+        "repair_h": 2,
+        "note": "Placeholder"
+      }
+    ]
+  },
+  "habitat_gallery": {
+    "header": {
+      "name": "Mined gallery",
+      "footprint": [
+        24,
+        28
+      ],
+      "clearance": {
+        "all": 3
+      },
+      "docks": [
+        "w",
+        "e",
+        "n",
+        "s"
+      ],
+      "ports": [
+        "power",
+        "air"
+      ],
+      "build_cost": {
+        "kit_kg": 600,
+        "crates": 3,
+        "parts_kg": 2500,
+        "bricks_kg": 3000,
+        "polymer_kg": 500,
+        "crew_hours": 120,
+        "crew": 6,
+        "power_kw": 3.0,
+        "dig_m3": 2600,
+        "spoil_m3": 2600,
+        "spoil_to": "regolith"
+      },
+      "build_note": "Made on Mars. Earth core 600 kg (the amine plant's beds and valves, fans, controls). 2,500 kg of building parts (decks, stairs, bunks, hatches), 3,000 kg of bricks (floors and the portal), 500 kg of polymer (the gas-tight liner sprayed on the rock: about 0.3 kg/m2 over 1,580 m2) (placeholders). Digging: 2,600 m3 mined (the galleries, their walls and the ramp), all of it spoil: 3,900 t of regolith for the heap, the rest tipped beside the portal. 120 crew-hours of fitting on top of the 130 hours of digging.",
+      "menu": "habitat",
+      "blurb": "Tier 3: 64 bunks in two galleries mined 6 m under the ground; the rock is the wall and holds half the cabin's pressure. 36 m3 a person. Its spoil fills the regolith heap.",
+      "unlock": "start",
+      "model": "habitat_gallery",
+      "source": "Habitat ladder tier 3 (excavated vault). 64 bunks at 25 m3 of net habitable volume over a 0.7 habitable share = 2,285 m3: two arched galleries 10 m across, 5 m high (two decks), 26 m long, side by side with a 4 m rock pillar between and a ramp down from the surface. The crown is 6 m down: 900 g/cm2 of soil (the cosmic ray dose is the curve's floor) and 33.5 kPa of overburden, 59% of the cabin's 56.5 kPa, so a sprayed polymer liner and brick floors hold the air in, not a steel barrel. Walls 1,580 m2. Leak 0.04% a sol (as the vault)."
+    },
+    "parts": [
+      {
+        "part": "air_volume",
+        "volume_m3": 2285,
+        "leak_per_sol": 0.0004
+      },
+      {
+        "part": "heat",
+        "wall_u": 0.15,
+        "wall_m2": 1580,
+        "heat_capacity_mj_k": 80,
+        "heater_kw": 2.0,
+        "radiator_m2": 110,
+        "emissivity": 0.9,
+        "loop_approach_k": 3,
+        "pump_kw": 1.0,
+        "note": "Walls 1580 m2 behind a 10 cm blanket (U 0.15) under 6 m of soil (shield cover_m): U x A = 9.8 W/K, about 0.9 kW to the ground at its year mean (about 202 K, Rates.GroundMeanK). Its crew, beds and plant make many times that, so a buried home sheds heat more than it asks for it: the radiator (on the surface, 110 m2 at 267 W/m2) is sized for its full crew asleep with every machine running; the heater holds it warm empty. Heat capacity: structure and the soil round it, placeholder"
+      },
+      {
+        "part": "shield",
+        "cover_m": 6,
+        "shell_g_cm2": 10,
+        "note": "6 m of soil at 1,500 kg/m3 (900 g/cm2) plus its liner (10 g/cm2): 2.9 mSv a year inside (laws gcr_curve_*). The same soil pushes 33.5 kPa back on the 56.5 kPa cabin"
+      },
+      {
+        "part": "place",
+        "serves": "sleep",
+        "seats": 64,
+        "power_kw": 1.92,
+        "band": "homes",
+        "note": "Bunk lights, screens and personal kit: 30 W a bunk (assumption; an LED bunk light is 5-10 W, a tablet 10 W), on while its crew sleep or rest"
+      },
+      {
+        "part": "converter",
+        "name": "Amine plant",
+        "law": "fixed",
+        "band": "life_support",
+        "in": {
+          "power_kw": 4.83,
+          "co2_kg_d": 83.2
+        },
+        "out": {
+          "vent_co2_kg_d": 83.2
+        },
+        "note": "64 crew x 1.0 kg/day x 1.3 at 58 W per kg/day (the air plant's ratio)"
+      },
+      {
+        "part": "converter",
+        "name": "O2 feed",
+        "law": "fixed",
+        "band": "life_support",
+        "in": {
+          "o2_bottled_kg_h": 2.91
+        },
+        "out": {
+          "o2_kg_h": 2.91
+        },
+        "note": "The colony's bottled O2 (the oxygen plants' tanks, one net) into this home's air while the cabin is under its O2 target: 64 crew x 0.84 kg/day x 1.3. No electrolyser of its own"
+      },
+      {
+        "part": "converter",
+        "name": "Cabin systems",
+        "law": "fixed",
+        "min_load": 1,
+        "in": {
+          "power_kw": 4.57
+        },
+        "out": {},
+        "note": "Lights, fans and controls at 2.0 W/m3 (old habitat_systems 4 W/m3 for a small module). Homes light by the deck: LEDs at about 150 lm/W give 300 lux for 2 W per m2 of floor, and the bigger the hall the more of its air is open deck under one air handler (a 2-deck hall has about 0.4 m2 of floor a m3), so the larger homes run on less a m3 (assumption, lever)"
+      },
+      {
+        "part": "store",
+        "resource": "food",
+        "capacity_kg": 2500
+      },
+      {
+        "part": "wear",
+        "of": "Amine plant",
+        "life_run_h": 2000,
+        "spares_kg": 40,
+        "repair_h": 4,
+        "note": "Placeholder"
+      },
+      {
+        "part": "wear",
+        "of": "Cabin systems",
+        "life_run_h": 4000,
+        "spares_kg": 40,
+        "repair_h": 2,
+        "note": "Placeholder"
+      }
+    ]
+  },
+  "habitat_complex": {
+    "header": {
+      "name": "Underground complex",
+      "footprint": [
+        36,
+        32
+      ],
+      "clearance": {
+        "all": 3
+      },
+      "docks": [
+        "w",
+        "e",
+        "n",
+        "s"
+      ],
+      "ports": [
+        "power",
+        "air"
+      ],
+      "build_cost": {
+        "kit_kg": 900,
+        "crates": 4,
+        "parts_kg": 4000,
+        "bricks_kg": 4000,
+        "polymer_kg": 700,
+        "crew_hours": 200,
+        "crew": 6,
+        "power_kw": 4.0,
+        "dig_m3": 6000,
+        "spoil_m3": 6000,
+        "spoil_to": "regolith"
+      },
+      "build_note": "Made on Mars. Earth core 900 kg (the amine plant, fans, controls). 4,000 kg of building parts, 4,000 kg of bricks, 700 kg of polymer for the liner (placeholders). Digging: 6,000 m3 mined (the hall, the galleries and the shaft), all of it spoil: 9,000 t of regolith. 200 crew-hours of fitting on top of the 300 hours of digging.",
+      "menu": "habitat",
+      "blurb": "Tier 4: 160 bunks round a common hall 10 m under the ground, where the soil's weight holds the cabin's air in. 33 m3 a person: the cheapest bunk there is, and the best shielded.",
+      "unlock": "start",
+      "model": "habitat_complex",
+      "source": "Habitat ladder tier 4 (a big underground complex). 160 bunks at 25 m3 of net habitable volume over a 0.75 habitable share (its plant in rooms of its own) = 5,330 m3: a common hall with galleries off it, two decks, under a 36 x 32 m patch of ground. The crown is 10 m down: 1,500 g/cm2 of soil and 55.8 kPa of overburden, about the cabin's whole 56.5 kPa, so the liner only keeps the air from seeping into the rock (the depth NASA lava-tube and Mars ice-home studies use for full ballast and shielding). Walls 3,400 m2. Seven of these house 1,000 colonists. Leak 0.04% a sol (as the vault)."
+    },
+    "parts": [
+      {
+        "part": "air_volume",
+        "volume_m3": 5330,
+        "leak_per_sol": 0.0004
+      },
+      {
+        "part": "heat",
+        "wall_u": 0.15,
+        "wall_m2": 3400,
+        "heat_capacity_mj_k": 160,
+        "heater_kw": 4.0,
+        "radiator_m2": 240,
+        "emissivity": 0.9,
+        "loop_approach_k": 3,
+        "pump_kw": 2.0,
+        "note": "Walls 3400 m2 behind a 10 cm blanket (U 0.15) under 10 m of soil (shield cover_m): U x A = 12.9 W/K, about 1.2 kW to the ground at its year mean (about 202 K, Rates.GroundMeanK). Its crew, beds and plant make many times that, so a buried home sheds heat more than it asks for it: the radiator (on the surface, 240 m2 at 267 W/m2) is sized for its full crew asleep with every machine running; the heater holds it warm empty. Heat capacity: structure and the soil round it, placeholder"
+      },
+      {
+        "part": "shield",
+        "cover_m": 10,
+        "shell_g_cm2": 10,
+        "note": "10 m of soil at 1,500 kg/m3 (1500 g/cm2) plus its liner (10 g/cm2): 2.9 mSv a year inside (laws gcr_curve_*). The same soil pushes 55.8 kPa back on the 56.5 kPa cabin"
+      },
+      {
+        "part": "place",
+        "serves": "sleep",
+        "seats": 160,
+        "power_kw": 4.8,
+        "band": "homes",
+        "note": "Bunk lights, screens and personal kit: 30 W a bunk (assumption; an LED bunk light is 5-10 W, a tablet 10 W), on while its crew sleep or rest"
+      },
+      {
+        "part": "converter",
+        "name": "Amine plant",
+        "law": "fixed",
+        "band": "life_support",
+        "in": {
+          "power_kw": 12.06,
+          "co2_kg_d": 208.0
+        },
+        "out": {
+          "vent_co2_kg_d": 208.0
+        },
+        "note": "160 crew x 1.0 kg/day x 1.3 at 58 W per kg/day (the air plant's ratio)"
+      },
+      {
+        "part": "converter",
+        "name": "O2 feed",
+        "law": "fixed",
+        "band": "life_support",
+        "in": {
+          "o2_bottled_kg_h": 7.28
+        },
+        "out": {
+          "o2_kg_h": 7.28
+        },
+        "note": "The colony's bottled O2 (the oxygen plants' tanks, one net) into this home's air while the cabin is under its O2 target: 160 crew x 0.84 kg/day x 1.3. No electrolyser of its own"
+      },
+      {
+        "part": "converter",
+        "name": "Cabin systems",
+        "law": "fixed",
+        "min_load": 1,
+        "in": {
+          "power_kw": 6.4
+        },
+        "out": {},
+        "note": "Lights, fans and controls at 1.2 W/m3 (old habitat_systems 4 W/m3 for a small module). Homes light by the deck: LEDs at about 150 lm/W give 300 lux for 2 W per m2 of floor, and the bigger the hall the more of its air is open deck under one air handler (a 2-deck hall has about 0.4 m2 of floor a m3), so the larger homes run on less a m3 (assumption, lever)"
+      },
+      {
+        "part": "store",
+        "resource": "food",
+        "capacity_kg": 6000
+      },
+      {
+        "part": "wear",
+        "of": "Amine plant",
+        "life_run_h": 2000,
+        "spares_kg": 40,
+        "repair_h": 4,
+        "note": "Placeholder"
+      },
+      {
+        "part": "wear",
+        "of": "Cabin systems",
+        "life_run_h": 4000,
+        "spares_kg": 40,
+        "repair_h": 2,
+        "note": "Placeholder"
+      }
+    ]
+  },
+  "passage": {
+    "header": {
+      "name": "Passage",
+      "footprint": [
+        5,
+        2.4
+      ],
+      "clearance": {
+        "all": 2
+      },
+      "docks": [
+        "w",
+        "e",
+        "n",
+        "s"
+      ],
+      "ports": [
+        "power",
+        "air"
+      ],
+      "build_cost": {
+        "kit_kg": 400,
+        "crates": 2,
+        "crew_hours": 6,
+        "crew": 2,
+        "power_kw": 0.5
+      },
+      "build_note": "Kit 400 kg: a 5 m fabric tube on hoops, its floor, two hatch collars and side collars (old passage 320 kg for 4 m, placeholder). 6 crew-hours",
+      "menu": "habitat",
+      "blurb": "A pressurised tube 5 m long between two rooms on the surface, with a side hatch each way for a branch. Rooms farther apart than one tube need a room between them.",
+      "unlock": "start",
+      "model": "passage",
+      "source": "Passages (Ivo 12-21: tubes 5 m at most, on purpose, so a base stays compact). An inflatable tube 2 m across, 5 m long: 15.7 m3 (pi x 1^2 x 5), walls 38 m2 at the kit modules' transit-grade U 0.3 (old corridor: 5 cm at 0.015 W/(m K)); heater U x A x 130 K = 1.5 kW. Leak 0.1% a sol (old corridor, ISS-derived)"
+    },
+    "parts": [
+      {
+        "part": "air_volume",
+        "volume_m3": 15.7,
+        "leak_per_sol": 0.001
+      },
+      {
+        "part": "heat",
+        "wall_u": 0.3,
+        "wall_m2": 38,
+        "heat_capacity_mj_k": 0.4,
+        "heater_kw": 1.5,
+        "note": "No radiator: nothing in it makes heat but those walking through"
+      },
+      {
+        "part": "shield",
+        "shell_g_cm2": 5,
+        "note": "Fabric and foam, as the inflatable"
+      },
+      {
+        "part": "converter",
+        "name": "Lights and fans",
+        "law": "fixed",
+        "min_load": 1,
+        "in": {
+          "power_kw": 0.06
+        },
+        "out": {},
+        "note": "4 W/m3 (old habitat_systems)"
+      }
+    ]
+  },
+  "passage_buried": {
+    "header": {
+      "name": "Buried passage",
+      "footprint": [
+        5,
+        2.4
+      ],
+      "clearance": {
+        "all": 2
+      },
+      "docks": [
+        "w",
+        "e",
+        "n",
+        "s"
+      ],
+      "ports": [
+        "power",
+        "air"
+      ],
+      "build_cost": {
+        "kit_kg": 0,
+        "crates": 1,
+        "parts_kg": 100,
+        "bricks_kg": 1200,
+        "polymer_kg": 30,
+        "crew_hours": 8,
+        "crew": 2,
+        "power_kw": 0.5,
+        "dig_m3": 120,
+        "spoil_m3": 0,
+        "spoil_to": "regolith"
+      },
+      "build_note": "Made on Mars: a brick culvert 5 m long with a polymer liner and two steel hatch frames (1,200 kg bricks, 30 kg polymer, 100 kg parts, placeholders). Digging: a 60 m3 trench and the same soil back over it, 2.5 m at the crown (120 m3 moved). 8 crew-hours of fitting on top of the 6 hours of digging",
+      "menu": "habitat",
+      "blurb": "A brick tube 5 m long under 2.5 m of soil, between buried homes: the crew walk from home to home shielded. Side hatches for a branch.",
+      "unlock": "start",
+      "model": "passage_buried",
+      "source": "Passages (Ivo 12-21: 5 m at most). A brick culvert 2 m across, 5 m long: 15.7 m3, walls 38 m2 behind a 10 cm blanket under 2.5 m of soil: U x A 0.5 W/K, so its heater is small. Leak 0.04% a sol (as the buried homes). Shielded as the vault: a colonist walking between buried homes takes the vault's dose, not the open ground's"
+    },
+    "parts": [
+      {
+        "part": "air_volume",
+        "volume_m3": 15.7,
+        "leak_per_sol": 0.0004
+      },
+      {
+        "part": "heat",
+        "wall_u": 0.15,
+        "wall_m2": 38,
+        "heat_capacity_mj_k": 2,
+        "heater_kw": 0.3,
+        "note": "Under soil: the ground's steady year-mean, not the night air"
+      },
+      {
+        "part": "shield",
+        "cover_m": 2.5,
+        "shell_g_cm2": 20,
+        "note": "As the bermed vault"
+      },
+      {
+        "part": "converter",
+        "name": "Lights and fans",
+        "law": "fixed",
+        "min_load": 1,
+        "in": {
+          "power_kw": 0.05
+        },
+        "out": {},
+        "note": "3 W/m3, as the buried homes"
+      }
     ]
   }
 }

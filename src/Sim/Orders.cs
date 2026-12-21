@@ -217,7 +217,7 @@ public sealed partial class Colony
     void TakeOrder(int i, double t)
     {
         var m = M;
-        int home = m.SiteHome[_home[i]];
+        int home = HomeOf(i);
         byte kind = _cOrderKind[i];
         int b = _cOrder[i];
         _cOrderKind[i] = OrderNone; _cOrder[i] = -1;
@@ -399,7 +399,7 @@ public sealed partial class Colony
         {
             case OrderDo: return _cOrder[i] >= 0 ? (m.BX[_cOrder[i]], m.BY[_cOrder[i]]) : null;
             case OrderGo: return (_cGoX[i], _cGoY[i]);
-            case OrderRest: { int h = m.SiteHome[_home[i]]; return (m.BX[h], m.BY[h]); }
+            case OrderRest: { int h = HomeOf(i); return (m.BX[h], m.BY[h]); }
             case OrderStop: return null;
         }
         if (_cByYou[i] < 0) return _cOrderFor[i] >= 0 ? (m.BX[_cOrderFor[i]], m.BY[_cOrderFor[i]]) : null;

@@ -531,7 +531,7 @@ public sealed partial class Colony
         Stand(i, _vX[v] + nx * w, _vY[v] + ny * w, t);
         _cOut[i] = true; _cRide[i] = -1;
         _cJob[i] = JobNone; _cFor[i] = -1; _cByYou[i] = -1;
-        _cAt[i] = Anchor(v); _cGoal[i] = M.SiteHome[_home[i]]; _cStay[i] = t;
+        _cAt[i] = Anchor(v); _cGoal[i] = HomeOf(i); _cStay[i] = t;
         _cNext[i] = t;
     }
 
