@@ -1042,7 +1042,7 @@ public partial class GameSession : Node3D
     /// <summary>A deposit found since the last snapshot is said in the toast, once; on the first snapshot the scouting how-to instead.</summary>
     void SayFinds(ColonySnapshot s)
     {
-        if (s.Scout is not { } fog) return;
+        if (s.Scout is not { } fog || _thumbOnly) return;   // a card picture says nothing
         if (_findsSeen == null)
         {
             _findsSeen = fog.Found.Select(f => f.Index).ToHashSet();

@@ -46,11 +46,17 @@ public static class Why
             if (b.Cleaning is { } cl)
                 return string.Format(Inv, "{0} at {1:0}%: dusty, {2}", b.Name, b.Dust * 100, Clean(cl));
             if (b.Parts.Count == 0) return $"{b.Name} running";
-            var idle = b.Parts.Where(p => p.Run <= 0).Select(p => p.Name).ToList();
-            var eased = b.Parts.Where(p => p.Run > 0 && p.Run < 1).Select(p => string.Format(Inv, "{0} {1}%", p.Name, (p.Run * 100).ToString(p.Run < 0.01 ? "0.##" : "0", Inv))).ToList();
-            if (idle.Count == b.Parts.Count) return $"{b.Name} idle: its stores are at target";
-            if (idle.Count == 0 && eased.Count == 0) return $"{b.Name} running";
+            // crops held by the sky (the food ladder) say so, not "at target"
+            var sky = b.Parts.Where(p => p.Held is HeldWhy.Dark or HeldWhy.Sunlit && p.Run < 0.999).ToList();
+            var rest = b.Parts.Where(p => !sky.Contains(p)).ToList();
+            var idle = rest.Where(p => p.Run <= 0).Select(p => p.Name).ToList();
+            var eased = rest.Where(p => p.Run > 0 && p.Run < 1).Select(p => string.Format(Inv, "{0} {1}%", p.Name, (p.Run * 100).ToString(p.Run < 0.01 ? "0.##" : "0", Inv))).ToList();
+            if (sky.Count == 0 && idle.Count == b.Parts.Count) return $"{b.Name} idle: its stores are at target";
+            if (sky.Count == 0 && idle.Count == 0 && eased.Count == 0) return $"{b.Name} running";
             var bits = new List<string>();
+            foreach (var p in sky)
+                bits.Add(p.Held == HeldWhy.Dark ? (p.Run <= 1e-9 ? $"{p.Name} waiting for the sun" : string.Format(Inv, "{0} {1:0}% in the sun through its glass", p.Name, p.Run * 100))
+                    : p.Run <= 1e-9 ? $"{p.Name} off, the sun lights the crop" : string.Format(Inv, "{0} {1:0}%, filling the sun's gap", p.Name, p.Run * 100));
             if (eased.Count > 0) bits.Add("eased to its targets: " + string.Join(", ", eased));
             if (idle.Count > 0) bits.Add("idle at target: " + string.Join(", ", idle));
             return $"{b.Name} running ({string.Join("; ", bits)})";
