@@ -10,14 +10,31 @@ namespace MarsColony.Advice;
 /// </summary>
 public static partial class Deck
 {
-    /// <summary>A row that tells the player to build homes gets the button that does it: the home kind in the hand, unless one is
-    /// already placed (then the row's words are the site's to answer).</summary>
+    /// <summary>A row that tells the player to build homes gets the button that does it: the home kind in the hand, unless
+    /// <see cref="HomeToPlace"/> says there is none to place (then the row's words are the site's or the ship's to answer).</summary>
     static Need HomeButton(Need n, ColonySnapshot s, GameData data)
     {
         string kind = data.Hints.HomeKind;
-        if (kind.Length == 0 || !data.Buildings.TryGetValue(kind, out var d) || s.Buildings.Any(b => b.Kind == kind && b.Work is not { Down: true })) return n;
+        if (kind.Length == 0 || !data.Buildings.TryGetValue(kind, out var d) || !HomeToPlace(s, data)) return n;
         if (s.Tech is { } t && t.Locks.TryGetValue(kind, out var lk)) return n with { Verb = "Tech map: " + LockShort(t, lk), Press = "tech:" + lk.Node };
         return n with { Verb = "Place " + d.Name.ToLowerInvariant(), Press = "place:" + kind };
+    }
+
+    /// <summary>A home worth putting in the hand: none is being raised, and either none stands yet or a kit for one more waits in the
+    /// stores. (Before, one standing home hid the button for good: a kit lay on the pad while a crowded landing killed 12.)</summary>
+    static bool HomeToPlace(ColonySnapshot s, GameData data)
+    {
+        string kind = data.Hints.HomeKind;
+        bool stands = false;
+        foreach (var b in s.Buildings)
+        {
+            if (b.Kind != kind || b.Work is { Down: true }) continue;
+            if (b.Work != null) return false;
+            stands = true;
+        }
+        if (!stands) return true;
+        return data.Buildings.TryGetValue(kind, out var d) && d.KitResource is { } kr && d.Cost.KitKg > 0
+            && Stores(s).TryGetValue(kr, out var x) && x.Level >= d.Cost.KitKg * (1 - 1e-6);
     }
 
     /// <summary>The hints now, most pressing first: a storm the battery will not carry, spares running out, bunks for a crew ship ahead,
@@ -96,7 +113,7 @@ public static partial class Deck
         }
 
         // bunks for a crew ship ahead
-        if (e != null && h.HomeKind.Length > 0 && placed.GetValueOrDefault(h.HomeKind) == 0
+        if (e != null && h.HomeKind.Length > 0 && HomeToPlace(s, data)
             && e.Ships.Where(x => x.State == ShipState.Flying && x.Seats > 0).OrderBy(x => x.LandSol).FirstOrDefault() is { } ship
             && ship.LandSol - s.Sol <= h.BunksLeadSols && e.BunksFree < ship.Seats
             && f?.CrowdedShip != ship.Label)   // a crowded landing ahead for this ship: its row speaks for it (one row, one sol)
