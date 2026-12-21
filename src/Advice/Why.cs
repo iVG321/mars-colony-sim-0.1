@@ -30,6 +30,12 @@ public static class Why
     public static string Line(BuildingSnap b, IReadOnlyList<CutSnap>? cuts, bool heat)
     {
         if (b.Work != null) return $"{b.Name} {(b.Work.Down ? "coming down" : "site")}: {SiteState(b, cuts, null)}";
+        // a home switched off: shut down once nobody lives in it; till then its heat stays on, and the line says what that costs
+        if (b.ShutDown) return $"{b.Name} shut down: switched off by you, nobody in it, no heat and no bunks till it is on again";
+        if (b.Off && b.Beds > 0 && b.Heat is { } oh)
+            return string.Format(Inv, "{0} switched off, but {1} live in it and no bunk is free elsewhere: its heater still draws {2:0.0} kW so nobody freezes", b.Name, b.BedsTaken, (oh.HeaterLsW + oh.HeaterComfortW) / 1000);
+        if (b.Off && b.Heat is { HeaterRatedW: > 0 } rh && rh.HeaterLsW + rh.HeaterComfortW > 1)
+            return string.Format(Inv, "{0} off: switched off by you; its heater still draws {1:0.0} kW to keep the room from freezing", b.Name, (rh.HeaterLsW + rh.HeaterComfortW) / 1000);
         // a room too cold or too hot speaks first: it is the one that harms the crew
         if (heat && b.Heat is { } v && Heat(b, v, cuts) is { } hl) return hl;
         if (b.Wear.FirstOrDefault(w => w.Broken) is { } br)
@@ -133,6 +139,7 @@ public static class Why
                 case HeldWhy.Full: return p.Want <= 1e-9 ? $"off: {StoreName(L, res)} full" : string.Format(Inv, "at {0:0}%: {1} nearly full", p.Run * 100, StoreName(L, res));
                 case HeldWhy.NoStore: return $"off: nowhere to put the {Res(L, res)} (no {StoreName(L, res)})";
                 case HeldWhy.Target: return p.Want <= 1e-9 ? $"idle: {Res(L, res)} at its target" : string.Format(Inv, "eased to {0:0}%: {1} near its target", p.Run * 100, Res(L, res));
+                case HeldWhy.Waits: return $"waiting: the {Res(L, res)} come first, they run low";
                 case HeldWhy.Worn: return string.Format(Inv, "at {0:0}%: worn", p.Run * 100);
                 case HeldWhy.Dark: return p.Want <= 1e-9 ? "waiting: sun (dark)" : string.Format(Inv, "at {0:0}%: the sun through its glass", p.Run * 100);
                 case HeldWhy.Sunlit: return p.Want <= 1e-9 ? "off: the sun lights the crop" : string.Format(Inv, "at {0:0}%: filling the sun's gap", p.Run * 100);

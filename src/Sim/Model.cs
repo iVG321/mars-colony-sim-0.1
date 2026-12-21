@@ -89,6 +89,8 @@ internal sealed class Model
     public readonly double[] NetEffIn, NetEffOut;
     public readonly double[] NetFillKg, NetDrainKg; // NaN = no target
     public readonly bool[] NetDrainVentsOnly; // the drain target holds back only converters with a vent output (spine drain_vents_only)
+    public readonly int[]? NetWaitNet;             // [net] a net whose makers wait while this other one is low (spine waits_for), -1 none; null if none
+    public readonly double[]? NetWaitKg;           // [net] how low (kg)
     public readonly double[]? NetFillBand;          // [net * Bands + band]: a band's own fill target (kg, spine fill_to_frac_by_band), NaN where it keeps NetFillKg; null if none has one
     public readonly double[]? NetFloor;             // [net * Bands + band]: a store's reserve floor by band (spine store_targets reserve_floor), null if none has one
     public readonly int[] NetStoreStart, NetStoreList;
@@ -697,6 +699,11 @@ internal sealed class Model
             NetFillKg[n] = NetDrainKg[n] = double.NaN;
             int r = NetRes[n];
             if (!Spine.StoreTargets.TryGetValue(ResId[r], out var t)) continue;
+            if (t.WaitsFor is { } first && NetOwner[n] < 0 && SiteNet[NetSite[n], R(first)] is var wn and >= 0 && NetStoreStart[wn + 1] > NetStoreStart[wn])
+            {
+                NetWaitNet ??= Enumerable.Repeat(-1, N).ToArray(); NetWaitKg ??= new double[N];
+                NetWaitNet[n] = wn; NetWaitKg[n] = Math.Min(t.WaitsForKg, NetCap[wn]);
+            }
             if (ResKind[r] == ResourceKind.Gas)
             {
                 if (t.FillToKpa is { } f) NetFillKg[n] = Gas.MassKg(f * 1000, NetVolume[n], tempK, ResMolar[r], gasR);

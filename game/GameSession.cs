@@ -181,7 +181,7 @@ public partial class GameSession : Node3D
             return new Rect2((float)(b.X - hx), (float)(b.Y - hy), (float)(2 * hx), (float)(2 * hy));
         }));
         _world.Ground(s.Ground);
-        _scout = new ScoutLayer();
+        _scout = new ScoutLayer { ScannedShare = _data.Hints.SurveyRadarDoneShare };
         AddChild(_scout);
         _scout.Build(_host.World, _world.Terrain, s);
         if (args.ContainsKey("ice")) _scout.SetIceView(true);   // --ice: start on the ice view (shots)
@@ -493,6 +493,7 @@ public partial class GameSession : Node3D
                     _live.Order(new ManifestOrder(id[10..], delta));
                 }
                 else if (id.StartsWith("tech:", StringComparison.Ordinal)) { _hud.Tech.Show(id[5..]); _hudDirty = true; }
+                else if (id.StartsWith("switch:", StringComparison.Ordinal)) { if (s.Buildings.FirstOrDefault(x => x.Id == id[7..]) is { Switchable: true } sb) _live.Order(new SwitchOrder(sb.Id, sb.Off)); _hudDirty = true; }   // HALE-9's row: a home nobody needs shut down, or back on
                 else if (id.StartsWith("lab:", StringComparison.Ordinal)) { _live.Order(new LabOrder(id[4..])); _hudDirty = true; }
                 else if (id.StartsWith("survey:", StringComparison.Ordinal))
                 {
@@ -501,12 +502,12 @@ public partial class GameSession : Node3D
                     string vid = id[7..];
                     var loop = ColonyHost.SurveyLoop(_data, _host.World, s, vid);
                     var sv = s.Vehicles.FirstOrDefault(x => x.Id == vid);
-                    if (loop == null || sv == null) Said?.Invoke("No orbital hint left in reach that is not surveyed yet: draw a route by hand (T on a rover)");
+                    if (loop == null || sv == null) Said?.Invoke(ColonyHost.NoSurveyWords(_data, _host.World, s, vid));
                     else
                     {
                         Select("veh:" + vid);
                         _route = loop;
-                        Said?.Invoke($"{sv.Name}: a survey loop round the nearest orbital hint is drawn · Enter sends it · its radar brings a sample home from every deposit it finds");
+                        Said?.Invoke($"{sv.Name}: a survey loop round the nearest orbital hint is drawn · Enter sends it · it brings a sample home from every hint it scans");
                     }
                 }
                 else if (id.StartsWith("place:", StringComparison.Ordinal) && Deck.Lock(s, id[6..]) is { } lk && s.Tech is { } tm)

@@ -141,6 +141,7 @@ public sealed partial class Colony
             _haulLoadedKg += g;
         }
         HaulWants(tEnd);
+        RetryHome(tEnd);
         PadWants(tEnd);
     }
 
@@ -183,6 +184,7 @@ public sealed partial class Colony
                 }
             _haulTippedKg += moved;
             if (CargoKg(v) > 1e-6 && (moved > 0 || tEnd - _vHaulT[v] < waitS)) return;
+            if (CargoKg(v) <= 1e-6) SamplesFromDigTrip();   // the load's cores (Tech.cs)
             EndHaul(v, tEnd);
         }
     }
@@ -301,9 +303,7 @@ public sealed partial class Colony
             {
                 if (m.DkSite[k] != site) continue;
                 string id = m.BId[m.DkBuilding[k]];
-                bool held = false;
-                for (int u = 0; u < VehicleCount && !held; u++) held = _vAt[u] == id && (_vMode[u] == VDocked || (_vMode[u] == VDriving && _vLHome[u]));
-                free = !held;
+                free = PadFree(id, v);
             }
             if (free) { _vTrip[v] = TripHome; _vWhy[v] = 0; continue; }
             for (int u = 0; u < VehicleCount; u++)

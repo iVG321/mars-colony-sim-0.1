@@ -9,8 +9,10 @@
 
   "samples": {
     "start": { "value": 0, "unit": "1", "status": "placeholder", "source": "old tech_map.samples_start", "note": "Rover samples in hand at the landing" },
-    "per_radar_find": { "value": 1, "unit": "1", "status": "lever", "source": "old tech_map.samples_per_survey_stop (the driver picks up rock at each surveyed site, handed in at the pad)", "note": "Samples a vehicle's ground radar find puts aboard; handed to the lab when the vehicle is back on a pad" },
-    "per_survey_find": { "value": 1, "unit": "1", "status": "lever", "source": "old tech_map.samples_per_dig_trip (cores brought home)", "note": "Samples a colonist's survey on foot brings in with each deposit it finds" }
+    "per_survey_stop": { "value": 1, "unit": "1", "status": "lever", "source": "old tech_map.samples_per_survey_stop", "note": "The driver picks up rock at each orbital hint the radar has been round, ice or no ice, once a hint; handed to the lab when the vehicle is back on a pad" },
+    "per_dig_trip": { "value": 1, "unit": "1", "status": "placeholder", "source": "old tech_map.samples_per_dig_trip", "note": "Cores that come home with each load the hauler tips at the base: with a dig site running, research never runs out of samples" },
+    "per_radar_find": { "value": 1, "unit": "1", "status": "lever", "note": "Samples a vehicle's ground radar find puts aboard (in place of its hint's survey stop, not on top); handed to the lab when the vehicle is back on a pad" },
+    "per_survey_find": { "value": 1, "unit": "1", "status": "lever", "note": "Samples a colonist's survey on foot brings in with each deposit it finds" }
   },
 
   "lab": {

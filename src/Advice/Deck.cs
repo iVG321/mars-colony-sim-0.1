@@ -28,6 +28,8 @@ public sealed record Need(string Title, string Detail, Tone Tone, string Cell, s
     public string? Press { get; init; }
     /// <summary>The full store row: it moves up in its tone, past everything that is not life support (hints.json full_store_under).</summary>
     public bool Lift { get; init; }
+    /// <summary>The deaths ahead: of the loudest rows HALE-9 speaks this one first, button or not.</summary>
+    public bool Doom { get; init; }
 }
 
 /// <summary>One top strip cell: a small-caps label, the amount and its unit, an optional second amount, and the forecast words beside it.</summary>
@@ -220,12 +222,9 @@ public static partial class Deck
         var needs = new List<Need>();
         double hypoxia = data.Crew.Need("hypoxia_kpa"), co2Danger = data.Crew.Need("co2_danger_kpa");
         if (s.Crew.Dead > 0) needs.Add(new Need($"{Plural(s.Crew.Dead, "colonist")} dead", "the why card of each one says where and how", Tone.Critical, "crew", null));
-        // deaths ahead, as loud as they are near; a crowded crew ship that leads to them says so on its own row (with the button that fixes it)
-        // deaths far off (past hints.json alarm_warning_within_sols) are no row: what needs you is what to do now, and a far death with
-        // no button is the forecast's edge (the crew cell's tip still counts them); a crowded ship's row carries its own, with the fix
-        if (f is { DeathsAhead: > 0 } && !CrowdedExplains(f) && Near(f.DeathSols ?? f.HorizonSols, data))
-            needs.Add(new Need($"{Plural(f.DeathsAhead, "death")} {DeathWhen(s, f)}", "the forecast loses them if nothing changes; the crew card's why says where",
-                LeadTone(f.DeathSols ?? f.HorizonSols, data), "crew", null));
+        // deaths ahead: never silent, as loud as they are near, with their real cause (DeckDoom.cs); a crowded crew ship that leads to them says so
+        // on its own row (a ship far out is a plan, not an alarm: Ivo, 2026-12-19)
+        if (f is { DeathsAhead: > 0 } && !CrowdedExplains(f)) needs.Add(DoomNeed(s, f, data));
         var (o2, co2, _, _) = Air(s);
         if (o2 is { } lo && lo < hypoxia) needs.Add(new Need(string.Format(Inv, "Cabin O₂ {0:0.0} kPa", lo), string.Format(Inv, "under the hypoxia line ({0:0} kPa): the crew's O₂ is draining", hypoxia), Tone.Critical, "o2", null));
         if (co2 is { } hi && hi > co2Danger) needs.Add(new Need(string.Format(Inv, "Cabin CO₂ {0:0.0} kPa", hi), string.Format(Inv, "over the danger line ({0:0} kPa)", co2Danger), Tone.Critical, "co2", null));
@@ -239,6 +238,7 @@ public static partial class Deck
             var b = s.Buildings.FirstOrDefault(x => x.Id == v.BuildingId);
             // a site still being raised (or taken down) with nobody living in it is not an alarm: it is not a room yet
             if (b?.Work != null && !v.CrewHome) continue;
+            if (b is { ShutDown: true }) continue; // shut down by the player: it is meant to be cold
             if (tempRows++ >= 4) { tempMore++; continue; }
             string line = b != null ? Why.Heat(b, v, s.Cuts.Where(c => c.BuildingId == b.Id).ToList()) ?? $"{v.Name} {Why.C(v.TempK)}" : $"{v.Name} {Why.C(v.TempK)}";
             int colon = line.IndexOf(": ", StringComparison.Ordinal);
@@ -258,7 +258,7 @@ public static partial class Deck
                     if (brokenRows++ < 4) needs.Add(new Need($"{w.Part}{(w.Part == b.Name ? "" : $" ({b.Name})")} broken", Why.Repair(w), b.Band == "life_support" ? Tone.Critical : Tone.Warning, "spares", b.Id));
                 }
                 else if (w.Worn && w.Repair is { } j && j.SparesHereKg < j.SparesNeedKg - 1e-6 && j.PadSparesKg < j.SparesNeedKg - j.SparesHereKg - 1e-6 && j.Fetching == 0)
-                    if (wornNoSpares++ < 3) needs.Add(new Need($"{w.Part}{(w.Part == b.Name ? "" : $" ({b.Name})")} worn", string.Format(Inv, "{0}; at {1:0}% output, breaks in {2}", Why.Repair(w), w.Output * 100, w.SolsToBreak is { } t ? Sols(t) : "a while"), Tone.Warning, "spares", b.Id));
+                    if (wornNoSpares++ < 3) needs.Add(new Need($"{w.Part}{(w.Part == b.Name ? "" : $" ({b.Name})")} worn", string.Format(Inv, "{0}; at {1:0}% output, breaks in {2}", Why.Repair(w), w.Output * 100, WearLeft(w, "{0:0.0} sols") ?? "a while"), Tone.Warning, "spares", b.Id));
             }
         if (brokenRows > 4) needs.Add(new Need($"{brokenRows - 4} more parts broken", "each building's card says what its repair waits on", Tone.Warning, "spares", null));
         if (s.CleaningsOpen > 0 && s.Buildings.FirstOrDefault(b => b.Cleaning != null) is { } dusty)
@@ -338,19 +338,20 @@ public static partial class Deck
         }
 
         // the crew's own needs, counted, never listed one by one
-        int lowO2 = 0, lowWater = 0, lowFood = 0, lowRest = 0;
+        int lowO2 = 0, lowWater = 0, lowFood = 0, lowRest = 0, floorSleep = 0; double slowest = 1;
         foreach (var c in s.Colonists)
         {
             if (!c.Alive) continue;
             if (c.O2 < 0.5) lowO2++;
             if (c.Water < 0.5) lowWater++;
             if (c.Food < 0.5) lowFood++;
-            if (c.Sleep < 0.25) lowRest++;
+            if (c.WorkSpeed < 1 - 1e-9) { lowRest++; slowest = Math.Min(slowest, c.WorkSpeed); if (!c.HasBed) floorSleep++; }
         }
         if (lowO2 > 0) needs.Add(new Need($"{Plural(lowO2, "colonist")} short of breath", "their O₂ is under half", Tone.Critical, "o2", null));
         if (lowWater > 0) needs.Add(new Need($"{Plural(lowWater, "colonist")} thirsty", "their water is under half", Tone.Warning, "water", null));
         if (lowFood > 0) needs.Add(new Need($"{Plural(lowFood, "colonist")} hungry", "their food is under half", Tone.Warning, "food", null));
-        if (lowRest > 0) needs.Add(new Need($"{Plural(lowRest, "colonist")} exhausted", "their rest is under a quarter: are the beds powered?", Tone.Notice, "crew", null));
+        if (lowRest > 0) needs.Add(new Need($"{Plural(lowRest, "colonist")} tired", string.Format(Inv, "they work at {0:0}% speed: {1}", slowest * 100,
+            floorSleep * 2 > lowRest ? "no bunk to sleep in" : f is { NearShortNights: > 0 } ? $"their bunks lose power on {f.NearShortNights} of the next {f.NearNights} nights" : "they are catching up on sleep"), slowest < 0.8 ? Tone.Warning : Tone.Notice, "crew", null));
         int chilled = s.Colonists.Count(c => c.Alive && c.Warm < 0.75);
         if (chilled > 0) needs.Add(new Need($"{Plural(chilled, "colonist")} {(s.Colonists.Where(c => c.Alive && c.Warm < 0.75).All(c => c.HomeK > hotHarm) ? "overheating" : "chilled")}", "their warmth is under three quarters: their home is past a harm line", Tone.Critical, "temp", null));
 
@@ -373,7 +374,7 @@ public static partial class Deck
         int to = rows.FindIndex(n => n.Tone <= row.Tone);
         if (to < 0) to = rows.Count;
         for (int i = to; i < rows.Count && rows[i].Tone == row.Tone; i++)
-            if (h.FullStoreUnder.Contains(rows[i].Cell) || rows[i].Press == "place:" + h.HomeKind) to = i + 1;
+            if (h.FullStoreUnder.Contains(rows[i].Cell) || rows[i].Press is { } pr && pr.StartsWith("place:", StringComparison.Ordinal) && h.HomeKinds.Contains(pr[6..])) to = i + 1;
         rows.Insert(to, row);
     }
 
@@ -384,7 +385,7 @@ public static partial class Deck
     {
         static string Say(Need n) => n.Detail.Length > 0 ? $"{n.Title}: {n.Detail}" : n.Title;
         // of the loudest rows, the first with a button: HALE-9 speaks for the one the player can act on
-        var top = needs.Count > 0 && needs[0].Tone >= Tone.Warning ? needs.TakeWhile(n => n.Tone == needs[0].Tone).FirstOrDefault(n => n.Press != null && !n.Lift) ?? needs[0]
+        var top = needs.Count > 0 && needs[0].Tone >= Tone.Warning ? needs.TakeWhile(n => n.Tone == needs[0].Tone).FirstOrDefault(n => n.Doom || n.Press != null && !n.Lift) ?? needs[0]
             : needs.Count > 0 ? needs[0] : null;
         if (top != null && top.Tone >= Tone.Warning) return (Say(top), top.Tone, top);
         if (GoalNews(s, data.Earth.GoalNewsSols) is { } met) return (GoalPaid(s, met), Tone.Good, null);
@@ -465,7 +466,7 @@ public static partial class Deck
         var cuts = s.Cuts.Where(c => c.BuildingId == b.Id).ToList();
         string why = Why.Line(b, cuts);
         bool anyBroken = b.Wear.Any(w => w.Broken);
-        var (status, tone) = b.WornOut ? ("broken", Tone.Critical) : anyBroken ? ("part broken", Tone.Critical) : b.Off ? ("switched off", Tone.Notice)
+        var (status, tone) = b.WornOut ? ("broken", Tone.Critical) : anyBroken ? ("part broken", Tone.Critical) : b.ShutDown ? ("shut down", Tone.Notice) : b.Off ? (b.Beds > 0 ? "off, heat stays on" : "switched off", Tone.Notice)
             : b.Heat is { } hv && (hv.TempK < hv.LifeSupportFloorK - 0.5 || hv.TempK > hv.CoolAboveK + 2) ? (hv.TempK < hv.LifeSupportFloorK ? "cold" : "hot", Tone.Warning)
             : cuts.Count > 0 ? (cuts.Any(c => c.GotPerS <= 1e-12) ? "cut" : "cut back", Tone.Warning)
             : b.Parts.Count > 0 && b.Parts.All(p => p.Run <= 0) ? ("idle", Tone.Calm) : ("running", Tone.Good);
@@ -497,10 +498,10 @@ public static partial class Deck
             : new DeckRow("Band", "Life support", Tone.Calm, "Locked on top: no bump"));
         // wear: each worn part's condition, when it breaks at today's run, the spares a repair takes
         foreach (var w in b.Wear.OrderBy(w => w.Condition))
-            state.Add(new DeckRow(w.Part == b.Name ? "Condition" : w.Part, w.Broken ? "broken" : string.Format(Inv, "{0:0}%{1}", w.Condition * 100, w.SolsToBreak is { } t ? string.Format(Inv, " · {0:0} sols", t) : ""),
+            state.Add(new DeckRow(w.Part == b.Name ? "Condition" : w.Part, w.Broken ? "broken" : string.Format(Inv, "{0:0}%{1}", w.Condition * 100, WearLeft(w, " · {0:0} sols") ?? ""),
                 w.Broken ? Tone.Critical : w.Worn ? Tone.Warning : Tone.Calm,
                 string.Format(Inv, "{0}: condition {1:0}%, output {2:0}%. {3}. A repair takes {4:0} kg of spares{5}", w.Part, w.Condition * 100, w.Output * 100,
-                    w.SolsToBreak is { } t2 ? string.Format(Inv, "Breaks in {0:0.0} sols at today's run ({1:0}%)", t2, w.RunShare * 100) : "Not running: it does not wear",
+                    WearLeft(w, "Breaks in {0:0.0} sols at today's run") is { } left ? string.Format(Inv, "{0} ({1:0}%)", left, w.RunShare * 100) : w.RunShare > 0 ? "Barely running now: it hardly wears" : "Not running: it does not wear",
                     w.SparesKg, w.Repair != null ? $"; repair: {Why.Repair(w)}" : "")));
         if (b.Ground is { } gr)
             state.Add(new DeckRow(gr.Name, string.Format(Inv, "{0:0.0} t {1} left", gr.LeftKg / 1000, Why.Res(b.Labels, gr.Yield)),
@@ -535,6 +536,11 @@ public static partial class Deck
         string sub = $"{Cap(b.Kind.Replace('_', ' '))} · {b.Id}";
         return new DeckCard(b.Name, sub, status, tone, why, b.Kind, cols);
     }
+
+    /// <summary>A wear part's sols to its break at the run it has now, in words; null when it stands or barely turns (a clock past any
+    /// colony's life says nothing: an idling lathe read 86954408264700 sols).</summary>
+    public static string? WearLeft(WearSnap w, string words) => w.SolsToBreak is { } t && t <= LongestClockSols ? string.Format(Inv, words, t) : null;
+    const double LongestClockSols = 2000;   // three Mars years: the words' limit, not the sim's
 
     /// <summary>A site (or a building coming down): what it waits on, its kit, its work, who is on it.</summary>
     public static DeckCard Site(ColonySnapshot s, BuildingSnap b)
@@ -590,7 +596,8 @@ public static partial class Deck
             new("O₂", string.Format(Inv, "{0:0}%", c.O2 * 100), T(c.O2)),
             new("Water", string.Format(Inv, "{0:0}%", c.Water * 100), T(c.Water)),
             new("Food", string.Format(Inv, "{0:0}%", c.Food * 100), T(c.Food)),
-            new("Rest", string.Format(Inv, "{0:0}%", c.Sleep * 100), c.Sleep < 0.25 ? Tone.Warning : Tone.Calm),
+            new("Rest", string.Format(Inv, "{0:0}%", c.Sleep * 100), c.WorkSpeed < 0.8 ? Tone.Warning : c.WorkSpeed < 1 - 1e-9 ? Tone.Notice : Tone.Calm,
+                c.WorkSpeed < 1 - 1e-9 ? string.Format(Inv, "Works at {0:0}% speed until rested. A powered bunk brings rest back to 100%, the floor or a dark bunk only part of the way", c.WorkSpeed * 100) : "Rested: works at full speed"),
             new("Warmth", string.Format(Inv, "{0:0}%", c.Warm * 100), T(c.Warm), double.IsNaN(c.HomeK) ? "" : $"Their home's air: {Cdeg(c.HomeK)}"),
         };
         string homeName = s.Buildings.FirstOrDefault(b => b.Id == c.HomeId)?.Name ?? c.HomeId;

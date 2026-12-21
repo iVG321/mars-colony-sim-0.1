@@ -163,7 +163,7 @@ public sealed partial class Hud : CanvasLayer
         string caption = "NOTHING SELECTED · F1 ALL KEYS";
         if (sel.Building is { } b)
         {
-            levers.Add(new DeckKey("up", "Band up", "PgUp", "Move this building one band up: it is served before the band it leaves", sel.CanUp));
+            levers.Add(new DeckKey("up", "Band up", "PgUp", sel.CanUp ? "Move this building one band up: it is served before the band it leaves" : Deck.NoBandUp(b), sel.CanUp));
             levers.Add(new DeckKey("down", "Band down", "PgDn", "Move it one band down: it is served after the others in its old band", sel.CanDown));
             if (b.Work is { Down: false })
                 levers.Add(new DeckKey("remove", "Cancel site", "Del", "Take the site away: its kit, delivered or in the crew's hands, goes back to the cargo pad"));

@@ -333,7 +333,7 @@ public sealed partial class Colony
     /// <summary>Why the site has too few free built bunks for this many more crew, or null (an unbuilt kit counts for nothing).</summary>
     string? NoBunks(int site, int more)
     {
-        int free = Math.Max(0, (int)Math.Round(M.SiteBeds[site]) - _siteAlive[site]);
+        int free = Math.Max(0, BunksOn(site) - _siteAlive[site]);
         return free < more ? $"{free} of {more} bunk{(more == 1 ? "" : "s")} free" : null;
     }
 
@@ -380,7 +380,7 @@ public sealed partial class Colony
         if (crowded)
         {
             _shCrowdS[s] = t;
-            _shCrowdNote[s] = $"{_siteAlive[site] + _shSeats[s]} crew on {(int)Math.Round(M.SiteBeds[site])} bunks";
+            _shCrowdNote[s] = $"{_siteAlive[site] + _shSeats[s]} crew on {BunksOn(site)} bunks";
         }
         _shState[s] = ShipDown; _shDownS[s] = t; _shWhy[s] = "";
         if (_shSeats[s] > 0) AddColonists(_shSeats[s], site, _shX[s], _shY[s], t);
@@ -524,7 +524,7 @@ public sealed partial class Colony
             NextWindow = _window, LaunchSol = LaunchS(_window) / m.SolS, LaunchHeld = LaunchHeldByParked, Note = _earthNote,
             ManifestSeats = ManifestSeats, SeatFor = _seatFor, SeatOk = _seatOk, SeatWhy = _seatWhy,
             ManifestKg = manKg, FleetCargoKg = fleetKg, FleetSeats = fleetSeats,
-            Depot = depot.Lines, Drops = depot.Drops, DepotNote = _dpNote, BunksFree = Math.Max(0, (int)Math.Round(m.SiteBeds[0]) - _siteAlive[0]), DropSols = e.DepotDropS / m.SolS, DescentSols = e.DepotDescentS / m.SolS,
+            Depot = depot.Lines, Drops = depot.Drops, DepotNote = _dpNote, BunksFree = Math.Max(0, BunksOn(0) - _siteAlive[0]), DropSols = e.DepotDropS / m.SolS, DescentSols = e.DepotDescentS / m.SolS,
         };
     }
 }

@@ -33,6 +33,7 @@ public sealed partial class Colony
 
     // ---- scratch
     [NotSaved] int[] _jCrew = Array.Empty<int>(), _jWorkers = Array.Empty<int>(), _jWaiting = Array.Empty<int>();
+    [NotSaved] double[] _jSpeed = Array.Empty<double>(); // per job: the crew at the seat by how fast they work (Rest.cs)
     [NotSaved] double[] _jInflight = Array.Empty<double>(), _siteSparesAsk = Array.Empty<double>();
     [NotSaved] bool _anyJobOpen;
     // ---- numbers from data
@@ -72,7 +73,7 @@ public sealed partial class Colony
     void HeatScratch(Model m)
     {
         int J = m.JobCount;
-        _jCrew = new int[J]; _jWorkers = new int[J]; _jWaiting = new int[J]; _jInflight = new double[J];
+        _jCrew = new int[J]; _jWorkers = new int[J]; _jSpeed = new double[J]; _jWaiting = new int[J]; _jInflight = new double[J];
         _siteSparesAsk = new double[m.SiteId.Length];
     }
 
@@ -151,6 +152,7 @@ public sealed partial class Colony
         for (int v = 0; v < m.VolumeCount; v++)
         {
             double t = _volT[v], cap = m.VCap[v];
+            if (ShutDown(m.VBuilding[v])) { _volLsAsk[v] = _volCfAsk[v] = _volRadWant[v] = _volRadCap[v] = 0; continue; } // shut down: it cools to the outside
             double free = _volMachW[v] + BodiesW(v) - Heat.WallLossW(1, m.VUA[v], t, Heat.GroundK(outsideK, m.GroundMeanK, m.VDamp[v]));
             double To(double target) => cap * (target - t) / dt - free; // heater W that lands exactly on the target this tick
             // an empty room still under the life support floor (a home just built warms up from the ground's cold) warms on the homes band:
@@ -249,7 +251,7 @@ public sealed partial class Colony
         var m = M;
         _anyJobOpen = false;
         for (int j = 0; j < m.JobCount && !_anyJobOpen; j++) if (JobOpen(j)) _anyJobOpen = true;
-        Array.Clear(_jCrew); Array.Clear(_jWorkers); Array.Clear(_jInflight); Array.Clear(_siteSparesAsk);
+        Array.Clear(_jCrew); Array.Clear(_jWorkers); Array.Clear(_jSpeed); Array.Clear(_jInflight); Array.Clear(_siteSparesAsk);
         Array.Fill(_jWaiting, -1);
         bool anyone = false;
         for (int i = 0; i < _alive.Length; i++)
@@ -264,7 +266,7 @@ public sealed partial class Colony
                 if (_cCarry[i] > 0) _jInflight[j] += _cCarry[i];
                 else if (_cPhase[i] == AtPlace && _cOut[i] && _cAt[i] == m.SiteSparesPad[m.JSite[j]]) _jWaiting[j] = i;
             }
-            else if (_cJob[i] == JobRepair && _cPhase[i] == AtPlace && _cAt[i] == b && _cOut[i] == !m.BIndoor[b]) _jWorkers[j]++;
+            else if (_cJob[i] == JobRepair && _cPhase[i] == AtPlace && _cAt[i] == b && _cOut[i] == !m.BIndoor[b]) { _jWorkers[j]++; _jSpeed[j] += WorkSpeed(i); }
         }
         if (!anyone) return;
         for (int j = 0; j < m.JobCount; j++)
@@ -295,7 +297,7 @@ public sealed partial class Colony
         for (int j = 0; j < m.JobCount; j++)
         {
             if (_jWorkers[j] == 0 || !JobOpen(j) || !SparesIn(j)) continue;
-            _jDone[j] += _jWorkers[j] * dt;
+            _jDone[j] += _jSpeed[j] * dt;
             if (_jDone[j] < m.JWorkS[j] - 1e-6) continue;
             _jDone[j] = 0;
             if (m.JWear[j] >= 0)
