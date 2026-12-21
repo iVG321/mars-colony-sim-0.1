@@ -125,12 +125,12 @@
       "build_cost": {
         "kit_kg": 1800,
         "crates": 6,
-        "bricks_kg": 400,
+        "regolith_kg": 400,
         "crew_hours": 30,
         "crew": 2,
         "power_kw": 0.5
       },
-      "build_note": "Kit 1,800 kg: the collector glazing (double polycarbonate, about 10 kg a m2), frame, beds, pumps and fill lights (old devices.json grow_module_large.mass, greenhouse loop 2026-11-28). The walls are 400 kg of Mars bricks laid on site (old: 200 kg; a berm needs more, placeholder). 30 crew-hours, placeholder",
+      "build_note": "Kit 1,800 kg: the collector glazing (double polycarbonate, about 10 kg a m2), frame, beds, pumps and fill lights (old devices.json grow_module_large.mass, greenhouse loop 2026-11-28). The berm is 400 kg of the digger's regolith, bagged and heaped on site (old game: 200 kg of bricks; bagged regolith so a 4-crew start can build it before the brick press runs, play check 12-21; placeholder). 30 crew-hours, placeholder",
       "menu": "food",
       "blurb": "40 m2 of potatoes and wheat in a regolith-shielded vault, lit by the sun through its collector glass. Free food by day; its LEDs fill the night on spare power.",
       "unlock": "start",
@@ -223,12 +223,12 @@
       "build_cost": {
         "kit_kg": 3000,
         "crates": 8,
-        "bricks_kg": 600,
+        "regolith_kg": 600,
         "crew_hours": 50,
         "crew": 3,
         "power_kw": 0.5
       },
-      "build_note": "Kit 3,000 kg: the bay's glass vault, frame, beds, pumps and fill lights (old devices.json grow_bay.mass, greenhouse loop 2026-11-28). The walls are 600 kg of Mars bricks laid on site (old 300, placeholder). 50 crew-hours, placeholder",
+      "build_note": "Kit 3,000 kg: the bay's glass vault, frame, beds, pumps and fill lights (old devices.json grow_bay.mass, greenhouse loop 2026-11-28). The berm is 600 kg of the digger's regolith, bagged on site (old game: 300 kg of bricks; regolith so it comes before the brick press, placeholder). 50 crew-hours, placeholder",
       "menu": "food",
       "blurb": "60 m2 of staple crops (wheat, potato, soy) under a shielded vault with sun collectors: the farm a small colony grows its own food in.",
       "unlock": "start",

@@ -52,3 +52,13 @@ needs_device gating (grow bay needed a running grow module), nutrient store. Eac
 
 ## Look
 Shots in docs/shots/m1-food (Penka, real GPU). Game: `play.bat --scenario dev_food` stands the whole ladder up.
+
+## Play check, headless (12-21)
+
+Ivo asked whether it had been played. A mouse play on Penka was not possible (Godot ignores background clicks), so the check ran headless on the normal 4-crew start.
+
+- Find 1: the normal start could not get a greenhouse at all. No kit on the pad, nothing in the orbital depot, and the next window lands about sol 830. Fix: the depot sells one greenhouse kit (22 MS) and one algae tanks kit (11 MS), levers in data/earth.json.
+- Find 2: even with the kit, the greenhouse waited forever on 400 kg of bricks: 4 crew never staff the brick press. Fix: greenhouse and grow bay berms are bagged regolith from the digger (400 / 600 kg) instead of bricks. The farm hall keeps its bricks (it is the Mars-made late build).
+- Result: start_4crew with the hint-following bot, greenhouse placed at the start, kit bought sol 1.5 (price set to 1 for the run): capsule down sol 4.0, built by sol 5, sunlit beds 43-47% at 13:00, fill lights 29% at 08:00, about 0.28 kg food a sol, 60 sols 0 deaths, ledgers balanced.
+- At the real 22 MS the hint bot never saves up for it (it spends every MS on tiles and spares); a player who skips a couple of drops has it by about sol 10-20.
+- Still seen: the fill lights stop on the research-band water floor in the storm (HALE-9 line), as noted above.
