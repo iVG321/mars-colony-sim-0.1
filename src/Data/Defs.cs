@@ -406,6 +406,9 @@ public sealed class HintsDef
     public IReadOnlyList<string> LeadBuilds { get; init; } = Array.Empty<string>();
     /// <summary>A lead built from Mars materials is offered once this share of them lies ready.</summary>
     public double LeadReadyShare { get; init; }
+    public double HomeSavingSols { get; init; }
+    /// <summary>By gas (o2, co2): the kinds offered when the crew would die of it.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> AirKinds { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
     /// <summary>The survey hint: a radar vehicle at home with at least this much daylight left (h) is offered a loop round the nearest
     /// orbital hint not yet settled, within this share of its reach; a hint is settled when its deposit is found, this share of its circle
     /// is surveyed on foot, or this share is under a radar strip.</summary>

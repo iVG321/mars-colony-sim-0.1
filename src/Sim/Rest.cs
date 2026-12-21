@@ -13,7 +13,7 @@ namespace MarsColony.Sim;
 public sealed partial class Colony
 {
     // ---- state (saved, copied by Clone)
-    [SavedSince(18)] bool[] _cNap = Array.Empty<bool>(); // per colonist: gone to bed tired, whatever the hour, until rested
+    bool[] _cNap = Array.Empty<bool>(); // per colonist: gone to bed tired, whatever the hour, until rested
 
     // ---- numbers from data, and the tick's two factors
     [NotSaved] double _noBunkRest, _tiredLevel, _restedShare, _slowBelow, _slowestWork, _asleepK, _awakeK, _coldLeave, _warmedLevel;

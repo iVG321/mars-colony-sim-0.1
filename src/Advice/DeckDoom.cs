@@ -85,8 +85,28 @@ public static partial class Deck
         int next = e.Ships.Where(x => x.State == ShipState.Parked || (x.State == ShipState.Flying && x.LandSol - s.Sol <= data.Hints.BunksLeadSols)).Sum(x => x.Seats);
         BuildingSnap? best = null; double w = 0;
         foreach (var b in s.Buildings)
-            if (b.Work == null && !b.Off && b.Beds > 0 && data.Hints.HomeKinds.Contains(b.Kind) && e.BunksFree - b.Beds >= next && s.HomeNightW.GetValueOrDefault(b.Kind) is var x && x > w) { best = b; w = x; }
+            if (b.Work == null && !b.Off && b.Beds > 0 && data.Hints.HomeKinds.Contains(b.Kind) && e.BunksFree - b.Beds >= next && AirWithout(s, b, next) && s.HomeNightW.GetValueOrDefault(b.Kind) is var x && x > w) { best = b; w = x; }
         return best;
+    }
+
+    /// <summary>Do the other buildings make the O₂ and scrub the CO₂ of everyone here and of more people to come, with home b shut down (HALE-9's
+    /// check: a home brings its own air plant, and a big buried one leans on the others')? Today's flows, scaled to the heads, against what the
+    /// rest can do flat out. Bottled O₂ counts only from machines that run by themselves, not from the smelter's or the polymer plant's shifts.</summary>
+    static bool AirWithout(ColonySnapshot s, BuildingSnap without, int more)
+    {
+        if (s.Crew.Alive <= 0) return false;
+        double heads = 1.1 * (s.Crew.Alive + more) / s.Crew.Alive, o2Now = 0, co2Now = 0, o2Can = 0, co2Can = 0;
+        foreach (var b in s.Buildings)
+            foreach (var p in b.Parts)
+            {
+                double scrub = p.In.Where(x => x.Item1 == "co2").Sum(x => x.Item2), air = p.Out.Where(x => x.Item1 == "o2").Sum(x => x.Item2);
+                bool feed = p.In.Any(x => x.Item1 == "o2_bottled");
+                o2Now += p.Run * air; co2Now += p.Run * scrub;
+                if (b == without || b.Off || b.Work != null) continue;
+                co2Can += scrub;
+                if (!feed) o2Can += air + (p.Operated ? 0 : p.Out.Where(x => x.Item1 == "o2_bottled").Sum(x => x.Item2));
+            }
+        return o2Can >= o2Now * heads && co2Can >= co2Now * heads;
     }
 
     /// <summary>What the nights would save once a new home of this kind stands: the homes whose people fit in its bunks, dearest first.</summary>
@@ -120,6 +140,8 @@ public static partial class Deck
     static Offer HomeOffer(ColonySnapshot s, ForecastSnapshot? f, GameData data, Dictionary<string, StoreSnap> st, bool livesHang)
     {
         var up = s.Buildings.FirstOrDefault(b => b.Work is { Down: false } && data.Buildings.TryGetValue(b.Kind, out var d) && d.IsHome);
+        // a big home still short of its Mars materials is no answer to people without bunks now: a kit on hand is offered beside it
+        if (up != null && livesHang && up.Work!.Materials.Any(x => !x.IsKit && x.HaveKg + x.CarriedKg + x.SourceKg < x.NeedKg)) up = null;
         if (up != null) return new Offer(null, null, $"{up.Name.ToLowerInvariant()} is being built");
         if (s.Buildings.FirstOrDefault(b => b.Work == null && b.Off && b.Beds > 0 && !SinksBattery(s, f, data, b.Kind)) is { } dark)
             return new Offer("switch:" + dark.Id, "Switch the " + dark.Name.ToLowerInvariant() + " back on", $"the {dark.Name.ToLowerInvariant()} stands shut down with {Plural(dark.Beds, "bunk")}");
@@ -135,6 +157,26 @@ public static partial class Deck
         return livesHang ? home with { Words = $"{home.Words}, but {draws}; {power.Words}" } : new Offer(null, null, $"{draws}; {power.Words}");
     }
 
+    /// <summary>The depot's home kit to put money by for: a crew ship on its way or parked will find too few bunks (what stands, is being raised,
+    /// lies in kits or lands with a ship no later than it), and no drop with one is in the air. Null: nothing to save for.</summary>
+    static DepotSnap? HomeToSaveFor(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st)
+    {
+        if (s.Earth is not { } e) return null;
+        double Beds(string kind) => data.Buildings.TryGetValue(kind, out var d) ? d.Parts.Where(p => p.Serves == "sleep").Sum(p => p.Get("seats", 0)) : 0;
+        double free = e.BunksFree;
+        foreach (var d in e.Drops) if (!d.Down && d.Item.StartsWith("kit:", StringComparison.Ordinal) && data.Hints.HomeKinds.Contains(d.Item[4..])) free += Beds(d.Item[4..]);
+        foreach (var b in s.Buildings) if (b.Work is { Down: false }) free += Beds(b.Kind);
+        foreach (var kind in data.Hints.HomeKinds) if (data.Buildings[kind].Cost.Local.Count == 0) free += KitsWaiting(s, data, st, kind) * Beds(kind);
+        foreach (var ship in e.Ships.Where(x => x.State != ShipState.Down && x.LandSol - s.Sol <= data.Hints.HomeSavingSols).OrderBy(x => x.LandSol))
+        {
+            if (!ship.CargoDown) foreach (var c in ship.Cargo) if (c.Item.StartsWith("kit:", StringComparison.Ordinal) && data.Hints.HomeKinds.Contains(c.Item[4..])) free += c.Count * Beds(c.Item[4..]);
+            free -= ship.Seats;
+            if (free >= 0) continue;
+            return data.Hints.HomeKinds.Where(k => data.Buildings[k].Cost.Local.Count == 0).Select(k => e.Depot.FirstOrDefault(d => d.Item == "kit:" + k && d.Left > 0)).FirstOrDefault(d => d != null);
+        }
+        return null;
+    }
+
     /// <summary>A way to more of a stock: the first depot line that brings it, else words.</summary>
     static Offer StockOffer(ColonySnapshot s, string resource)
     {
@@ -142,6 +184,14 @@ public static partial class Deck
         if (DepotRefusal(e, line) is { } no) return new Offer(null, null, char.ToLowerInvariant(no[0]) + no[1..]);
         return new Offer("depot:" + line.Item, string.Format(Inv, "Buy {0} · {1:0} {2}", line.Label.ToLowerInvariant(), line.Price, e.Unit),
             string.Format(Inv, "a drop from the depot lands in {0:0.0} sols", e.DropSols));
+    }
+
+    /// <summary>More O₂ made or more CO₂ scrubbed: a home of theirs that was switched off, else hints.json air_kinds, as for power.</summary>
+    static Offer AirOffer(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st, string gas)
+    {
+        if (s.Buildings.FirstOrDefault(b => b.Off && b.Work == null && b.Parts.Any(p => (gas == "o2" ? p.Out : p.In).Any(x => x.Item1 == gas))) is { } dark)
+            return new Offer("switch:" + dark.Id, "Switch the " + dark.Name.ToLowerInvariant() + " back on", $"the {dark.Name.ToLowerInvariant()} that is switched off {(gas == "o2" ? "makes O₂" : "scrubs CO₂")}");
+        return (data.Hints.AirKinds.TryGetValue(gas, out var kinds) ? KindOffer(s, data, st, kinds) : null) ?? new Offer(null, null, "");
     }
 
     /// <summary>As loud as a death ahead is near (hints.json doom_*): never nothing.</summary>
@@ -168,6 +218,7 @@ public static partial class Deck
         if (spares) chain.Add($"no spares when the {f.BreakPart?.ToLowerInvariant()} breaks {SolOf(f.BreakSols!.Value)}");
         if ((power || spares) && end.Length > 0) chain.Add($"then {end}");
         var offer = power ? PowerOffer(s, data, st) : spares ? StockOffer(s, "spares")
+            : f.DeathCause is DeathCause.Hypoxia or DeathCause.Co2 ? AirOffer(s, data, st, f.DeathCause == DeathCause.Hypoxia ? "o2" : "co2")
             : f.DeathCause == DeathCause.Hunger ? StockOffer(s, "food") : f.DeathCause == DeathCause.Thirst ? StockOffer(s, "water_clean") : new Offer(null, null, "");
         return offer.On(new Need($"{Plural(f.DeathsAhead, "death")} {DeathWhen(s, f)}{(root.Length > 0 ? ": " + root : "")}",
             string.Join(", ", chain), DoomTone(sols, data), "crew", null)) with { Doom = true };

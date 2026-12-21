@@ -30,7 +30,7 @@ public sealed partial class Colony
     byte _labHeld;                                   // why it ran short last tick: LabHeld (0 ran, 1 nobody at the bench, 2 power, 3 water at its floor)
     int _samples, _samplesUsed;
     double _points;                                  // points experiments paid so far
-    [SavedSince(18)] bool[] _hintDone = Array.Empty<bool>(); // per orbital hint: its survey stop's sample is taken
+    bool[] _hintDone = Array.Empty<bool>(); // per orbital hint: its survey stop's sample is taken
     int[] _vSamples = Array.Empty<int>();            // per vehicle: samples aboard, handed in at a pad
     string _labNote = "";                            // the lab's last word (a job done, refused, cancelled)
     double _labNoteSol = -1;

@@ -46,6 +46,7 @@ public static partial class Deck
         }
 
         var st = Stores(s);
+        var savingHome = HomeToSaveFor(s, data, st);   // bunks for a crew on its way come before the greenhouse and the odds and ends
         var placed = new Dictionary<string, int>(StringComparer.Ordinal);   // standing or raised, per kind
         var raising = new Dictionary<string, int>(StringComparer.Ordinal);  // sites still being raised: their kits are spoken for
         foreach (var b in s.Buildings)
@@ -182,7 +183,7 @@ public static partial class Deck
                         if (have < h.LeadReadyShare * all) continue;
                     }
                     if (KitWaits(kind)) Add(Place($"{ld.Name} is open", "its kit waits on the pad", Tone.Notice, kind, "goals"));
-                    else if (Buyable(new[] { "kit:" + kind }) is { } d) Add(Buy($"{ld.Name} is open", "the orbital depot sells its kit", Tone.Notice, d, "goals"));
+                    else if (savingHome == null && Buyable(new[] { "kit:" + kind }) is { } d) Add(Buy($"{ld.Name} is open", "the orbital depot sells its kit", Tone.Notice, d, "goals"));
                 }
             }
 
@@ -201,7 +202,12 @@ public static partial class Deck
         // a lead the hints build (hints.json lead_builds), open with its kit only at the depot and not affordable yet: save for it, no spend hint
         bool saving = e != null && s.Tech is { AllOpen: false } ts && h.LeadBuilds.Any(k => !ts.Locks.ContainsKey(k) && placed.GetValueOrDefault(k) == 0 && !KitWaits(k)
             && e.Depot.FirstOrDefault(d => d.Item == "kit:" + k) is { Left: > 0 } kd && kd.Price > e.MsHeld);
-        if (e != null && e.MsHeld >= h.SpendFromMs && !saving)
+        if (savingHome != null && DepotRefusal(e!, savingHome) == null)
+            Add(Buy("Bunks for the crew on their way", "too few stand here, and nothing here or in flight adds them", Tone.Notice, savingHome, "crew"));
+        else if (savingHome != null)
+            list.Add(new Need(string.Format(Inv, "Saving for the {0}: {1:0} of {2:0} {3}", savingHome.Label.ToLowerInvariant(), e!.MsHeld, savingHome.Price, e.Unit),
+                "a crew ship on its way will find too few bunks and nothing here or in flight adds them", Tone.Notice, "crew", null));
+        if (e != null && e.MsHeld >= h.SpendFromMs && !saving && savingHome == null)
         {
             // a storm still ahead that a drop beats down: its picks first, and the line says so
             var ahead = s.Storms.FirstOrDefault(x => x.Phase == StormPhase.Warned && s.Sol + e.DropSols < x.StartSol);

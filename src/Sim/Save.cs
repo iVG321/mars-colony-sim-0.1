@@ -12,10 +12,6 @@ public sealed class SaveException(string message) : Exception(message);
 [AttributeUsage(AttributeTargets.Field)]
 public sealed class NotSavedAttribute : Attribute;
 
-/// <summary>A field newer than some save formats still read: a save older than this format has none, and the colony keeps what it starts with.</summary>
-[AttributeUsage(AttributeTargets.Field)]
-public sealed class SavedSinceAttribute(int format) : Attribute { public int Format { get; } = format; }
-
 /// <summary>
 /// Generic saves (ARCHITECTURE.md section 5): the colony's plain arrays, the plan, the colonists and the clock, written by
 /// field name. There is no per-building or per-part save code: a field is saved unless it is [NotSaved]. The model
@@ -27,9 +23,7 @@ public sealed class SavedSinceAttribute(int format) : Attribute { public int For
 public sealed partial class Colony
 {
     /// <summary>Bump this when the file layout or the meaning of a saved field changes. A save of another format is refused with a clear reason.</summary>
-    public const int SaveFormat = 18; // 18: naps; 17: the tech map and the science lab (nodes researched and made here, the lab job, samples, points); 16: homes (each colonist's bunk and bed slot, their cosmic ray dose so far); 15: hauling and digging (cargo aboard, haul stages, dig sites digging map deposits); 14: vehicles (rows, legs planned again from their saved starts, tracks, radar bits, drivers); 13: scouting fog (explored and surveyed bits, deposits found); 12: the map's seed (World layer: terrain drawn again from it); 11: walking routes (corners of a leg); 10: dust storms (drawn starts, the sky now); 9: the orbital depot (stock left, drop capsules); 8: go-here spots, orders that stick, seat assignments, causes of death; 7: meals, crew orders and work priorities (the plan writes the priorities); 2: the layout is state (buildings placed, built, torn down); 3: heat per volume, wear per part, maintenance jobs; 4: plants (operate seats, why a converter held back); 5: Earth (ships, manifest, goals, Mission Support) and a crew that grows; 6: cargo lands on schedule, landing checks, crowded landings
-    /// <summary>The oldest format still read: what came after it has [SavedSince].</summary>
-    public const int OldestFormat = 17;
+    public const int SaveFormat = 18; // 18: rest (naps), survey stops taken, a kit kind more on the pad; 17: the tech map and the science lab (nodes researched and made here, the lab job, samples, points); 16: homes (each colonist's bunk and bed slot, their cosmic ray dose so far); 15: hauling and digging (cargo aboard, haul stages, dig sites digging map deposits); 14: vehicles (rows, legs planned again from their saved starts, tracks, radar bits, drivers); 13: scouting fog (explored and surveyed bits, deposits found); 12: the map's seed (World layer: terrain drawn again from it); 11: walking routes (corners of a leg); 10: dust storms (drawn starts, the sky now); 9: the orbital depot (stock left, drop capsules); 8: go-here spots, orders that stick, seat assignments, causes of death; 7: meals, crew orders and work priorities (the plan writes the priorities); 2: the layout is state (buildings placed, built, torn down); 3: heat per volume, wear per part, maintenance jobs; 4: plants (operate seats, why a converter held back); 5: Earth (ships, manifest, goals, Mission Support) and a crew that grows; 6: cargo lands on schedule, landing checks, crowded landings
     static readonly byte[] Magic = "MCSSAVE1"u8.ToArray();
 
     /// <summary>The colony's layout and the parts its buildings are made of, as counts and a hash: a save fits only the same shape.
@@ -179,8 +173,8 @@ public sealed partial class Colony
         int format = r.ReadInt32();
         if (format > SaveFormat)
             return new SaveInfo { Format = format, Problem = $"Made by a newer version of the game (save format {format}; this game reads format {SaveFormat}). Update the game to load it." };
-        if (format < OldestFormat)
-            return new SaveInfo { Format = format, Problem = $"Made by an older version of the game (save format {format}; this game reads formats {OldestFormat} to {SaveFormat}) and cannot be converted." };
+        if (format < SaveFormat)
+            return new SaveInfo { Format = format, Problem = $"Made by an older version of the game (save format {format}; this game reads format {SaveFormat}) and cannot be converted." };
         return new SaveInfo
         {
             Format = format, Scenario = r.ReadString(), ScenarioName = r.ReadString(), CrewTarget = r.ReadInt32(),
@@ -238,7 +232,7 @@ public sealed partial class Colony
                 throw new SaveException($"Made with other building data (the save: {info.Shape}; data/ now: {c.Shape}): a building's parts changed. Load it with the data it was made with.");
             c.Plan = plan;
             var used = new HashSet<string>(StringComparer.Ordinal);
-            Pour(c, "", saved, used, info.Format);
+            Pour(c, "", saved, used);
             var extra = saved.Keys.Where(k => !used.Contains(k)).ToList();
             if (extra.Count > 0)
                 throw new SaveException($"Made by a different build of the game: it holds {string.Join(", ", extra.Take(4))} that this game does not have (same save format {SaveFormat}).");
@@ -258,13 +252,12 @@ public sealed partial class Colony
         return MemoryMarshal.Cast<byte, T>(bytes).ToArray();
     }
 
-    static void Pour(object owner, string prefix, Dictionary<string, (byte Kind, object Value)> saved, HashSet<string> used, int format)
+    static void Pour(object owner, string prefix, Dictionary<string, (byte Kind, object Value)> saved, HashSet<string> used)
     {
         foreach (var f in SavedFields(owner.GetType()))
         {
             string name = prefix + f.Name;
-            if (IsPlainObject(f.FieldType)) { Pour(f.GetValue(owner)!, name + ".", saved, used, format); continue; }
-            if (f.GetCustomAttribute<SavedSinceAttribute>() is { } since && format < since.Format) continue;
+            if (IsPlainObject(f.FieldType)) { Pour(f.GetValue(owner)!, name + ".", saved, used); continue; }
             if (!saved.TryGetValue(name, out var s))
                 throw new SaveException($"Made by a different build of the game: it has no {name} (same save format {SaveFormat}).");
             used.Add(name);

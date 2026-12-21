@@ -278,7 +278,7 @@
       "build_cost": {
         "kit_kg": 400,
         "crates": 2,
-        "parts_kg": 1100,
+        "parts_kg": 560,
         "bricks_kg": 3000,
         "polymer_kg": 150,
         "crew_hours": 70,
@@ -288,7 +288,7 @@
         "spoil_m3": 0,
         "spoil_to": "regolith"
       },
-      "build_note": "Made on Mars. Earth core 400 kg: the amine plant's beds and valves, fans, the controls (placeholder). 1,100 kg of building parts, 46 kg a bunk as the old game's Mars-steel hall (old habitat_hall: 2,900 kg for 64; was 2,500 here, over a year of the first smelter) (the barrel's steel skin, ribs and hatches, the decks: the barrel holds the cabin's 56.5 kPa less the soil's 14 kPa, a hoop stress pr/t that 42.5 kPa x 4 m over 150 MPa puts at 1.1 mm of steel, 2.7 t over its 314 m2 of arch, part of it in the brick facing's ties), 3,000 kg of bricks (arch facing, end walls and portals), 150 kg of polymer (the liner's seals) (placeholders, scaled to the farm hall's 2,500 kg parts and 4,000 kg bricks for a vault of the same size). Digging: 2,000 m3 of ground moved (a 1,000 m3 trench, then the same soil back over the vault as its cover), no spoil left over. 70 crew-hours of fitting on top of the 100 hours of digging.",
+      "build_note": "Made on Mars. Earth core 400 kg: the amine plant's beds and valves, fans, the controls (placeholder). 560 kg of building parts, 23 kg a bunk as the old game's vault (old habitat_vault: 3,000 kg of steel for 128, the brick arch and the soil carry the rest; it was 2,500 kg here, about 700 sols of the first smelter) (the barrel's steel skin, ribs and hatches, the decks: the barrel holds the cabin's 56.5 kPa less the soil's 14 kPa, a hoop stress pr/t that 42.5 kPa x 4 m over 150 MPa puts at 1.1 mm of steel, 2.7 t over its 314 m2 of arch, part of it in the brick facing's ties), 3,000 kg of bricks (arch facing, end walls and portals), 150 kg of polymer (the liner's seals) (placeholders, scaled to the farm hall's 2,500 kg parts and 4,000 kg bricks for a vault of the same size). Digging: 2,000 m3 of ground moved (a 1,000 m3 trench, then the same soil back over the vault as its cover), no spoil left over. 70 crew-hours of fitting on top of the 100 hours of digging.",
       "menu": "habitat",
       "blurb": "Tier 2, the first buried home: 24 bunks, galley and washrooms on two decks in a brick-faced steel barrel set in a trench and covered with 2.5 m of soil. 39 m3 a person.",
       "unlock": "steel",
