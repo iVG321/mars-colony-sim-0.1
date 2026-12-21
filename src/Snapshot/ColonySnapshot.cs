@@ -286,7 +286,7 @@ public sealed record CrewMemberSnap(
 
 /// <summary>Why a converter wanted less than full: its output store is full (Resource names it), there is no store for its output, a store
 /// is at its target, a part is worn, it is switched off, or there are too few crew at its seat.</summary>
-public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit }
+public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle }
 
 /// <summary>The finite ground patch a building digs (the icy patch): its name, what digging it yields (resource id), and how much of that
 /// is left in it and was there at the start (kg of the yield, at the digger's own yield per kg dug).</summary>
@@ -479,6 +479,8 @@ public sealed class ColonySnapshot
     public IReadOnlyList<StormSnap> Storms { get; init; } = Array.Empty<StormSnap>();
     /// <summary>Every resource's words, in data order (shared, never changes).</summary>
     public IReadOnlyDictionary<string, ResourceLabel> Labels { get; init; } = new Dictionary<string, ResourceLabel>();
+    /// <summary>The tech map and the science lab (null: no tech map in the data).</summary>
+    public TechSnap? Tech { get; init; }
 }
 
 /// <summary>The first time ahead the battery stands at a band's reserve floor and the solver cuts that band's power: the band, when (sols from

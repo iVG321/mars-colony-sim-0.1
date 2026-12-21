@@ -53,6 +53,11 @@ console along the bottom (minimap, HALE-9's line, the selection card or the Colo
 Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a snapshot.
 
 - Speed: the keycaps top left, or Space (pause) and 1-4 (1x, 3x, 6x, 10x). 1x is one 60 s tick per real second.
+- **Tech map** (K, or the LAB chip on HALE-9's line, which shows the lab's job and its time left): the nodes of `data/tech.json`, lit
+  (amber, from Earth), open (teal), researched (green), dark (dim); click a node for its buildings, its research and the Research button;
+  the experiments with Start. Build menu chips the map still holds back are dim with "needs X lit" / "needs X researched"; a click opens
+  the map on that node. The science lab runs one job at a time; experiments burn clean water (never under the floor) and pay points, as
+  Mission Support, when they finish. The dev colonies start with every node open.
 - Camera: WASD pan, Q/E turn, wheel zoom, right-drag tilt, middle-drag pan, Tab next preset; click or drag the minimap to look there. Roofs come off when you zoom in close; R pins them on or off.
 - Click a building or a colonist: the console shows its why line, what it takes in and gives out, its band and parts. Levers: PgUp / PgDn band up / down (one band, Plan order), X switch off / on, M the full why card. Esc clears it. Taking down or switching off a power source (a generator part or a power store) asks first, quoting the forecast without it.
 - **The crew**: each colonist lives a day: bed from 22:00 to 06:00, three meals at the home's table (06:30, 12:00, 18:30, each one a few
@@ -127,6 +132,7 @@ dotnet run -c Release --project src/Runner -- --crew 1000 --sols 2 --every 1 --h
 dotnet run -c Release --project src/Runner -- --sols 3 --trace-sites --place grow_module,16,6 --place solar_tile,-7.5,-12   # sites from the pad, hour by hour
 dotnet run -c Release --project src/Runner -- --build-run --sols 10 --place grow_module,16,6 --place workshop,8,0 --place regolith_digger,30,-25 --place smelter,22,-30   # when each site stands, waits at the pad, how full each plant's seat was by day (reads only the snapshot: the same file runs on main for a before/after)
 dotnet run -c Release --project src/Runner -- --check-build   # placement refusals, sites built, cancel and take-down give the kit back
+dotnet run -c Release --project src/Runner -- --sols 8 --every 1 --place-auto science_lab --lab 1.5,node:land --lab 3,exp:E-1   # the tech map: a lab job at a sol (node:ID researches, exp:ID runs an experiment, "1," cancels); the report's tech: line
 dotnet run -c Release --project src/Runner -- --sols 60 --every 4 --manifest 40,seat,2 --manifest 40,food_pallet,1   # Earth: ships, goals, the manifest and Earth's word on its seats
 ```
 

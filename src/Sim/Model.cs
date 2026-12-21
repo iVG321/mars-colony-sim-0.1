@@ -125,6 +125,10 @@ internal sealed class Model
     public readonly int[] GWear, CWear;                          // the wear part a generator or converter wears with, -1 if none
     public readonly int[] COperate;                              // the operate seat a converter's run waits on, -1 if it runs without crew
     public readonly double[] CHeatShare;                         // share of a converter's power that ends as heat where it stands (data heat_share, default 1)
+    /// <summary>Per converter: its science lab role (Rates.LabRole: 0 none, 1 bench, 2 wet bench, 3 fume hood); the lab job sets its want (Tech.cs).</summary>
+    public readonly byte[] CLab;
+    /// <summary>The science labs on the tech map: each one's bench converter, wet bench and fume hood (-1 if it has none), and its bench seats.</summary>
+    public readonly int[] LabBench, LabDraw, LabBurn, LabSeats;
     public readonly byte[] CLight; public readonly double[] CLightK; // a crop's light term (Rates.CropLight: 0 none, 1 sunlit, 2 LED fill) and its share of full run per W/m2 of sun
     public readonly double[] GArea, GEff, GDustPerSol, GRatedW, GFadePerYear, GRampS, GLifeYears;
     public readonly double[] GRadius, GHub, GCp, GCutIn, GRated, GCutOut;
@@ -274,7 +278,7 @@ internal sealed class Model
         // ---- buildings and parts
         var bId = new List<string>(); var bKind = new List<string>(); var bName = new List<string>();
         var bSite = new List<int>(); var bBand = new List<int>(); var bVol = new List<int>();
-        var gTr = new List<double>(); var gRadW = new List<double>(); var gClean = new List<double>(); var gWear = new List<int>(); var cWear = new List<int>(); var cHeat = new List<double>(); var cLight = new List<byte>(); var cLightK = new List<double>();
+        var gTr = new List<double>(); var gRadW = new List<double>(); var gClean = new List<double>(); var gWear = new List<int>(); var cWear = new List<int>(); var cHeat = new List<double>(); var cLight = new List<byte>(); var cLightK = new List<double>(); var cLab = new List<byte>();
         var vB = new List<int>(); var vS = new List<int>(); var vUA = new List<double>(); var vCap = new List<double>(); var vHeat = new List<double>();
         var vDamp = new List<double>();
         var vRad = new List<double>(); var vEps = new List<double>(); var vApp = new List<double>(); var vPump = new List<double>();
@@ -506,6 +510,8 @@ internal sealed class Model
                             cHeat.Add(heatShare);
                             var (lk, lper) = Rates.CropLight(data, part);
                             cLight.Add(lk); cLightK.Add(lper);
+                            // a lab part counts only on a kind the tech map knows (a dummy stand-in with unlock none runs no lab jobs)
+                            cLab.Add(data.Tech.NodeOf(def.Id) >= 0 ? Rates.LabRole(part.Law) : (byte)0);
                             break;
                         }
                         case PartType.Generator:
@@ -615,7 +621,7 @@ internal sealed class Model
         }
 
         BId = bId.ToArray(); BKind = bKind.ToArray(); BName = bName.ToArray(); BSite = bSite.ToArray(); BBand = bBand.ToArray(); BVolume = bVol.ToArray();
-        GThermalRatio = gTr.ToArray(); GRadiatorW = gRadW.ToArray(); GCleanS = gClean.ToArray(); GWear = gWear.ToArray(); CWear = cWear.ToArray(); CHeatShare = cHeat.ToArray(); CLight = cLight.ToArray(); CLightK = cLightK.ToArray();
+        GThermalRatio = gTr.ToArray(); GRadiatorW = gRadW.ToArray(); GCleanS = gClean.ToArray(); GWear = gWear.ToArray(); CWear = cWear.ToArray(); CHeatShare = cHeat.ToArray(); CLight = cLight.ToArray(); CLightK = cLightK.ToArray(); CLab = cLab.ToArray();
         VBuilding = vB.ToArray(); VSite = vS.ToArray(); VUA = vUA.ToArray(); VCap = vCap.ToArray(); VHeaterW = vHeat.ToArray();
         VDamp = vDamp.ToArray();
         VRadM2 = vRad.ToArray(); VEps = vEps.ToArray(); VApproach = vApp.ToArray(); VPumpW = vPump.ToArray();
@@ -645,6 +651,19 @@ internal sealed class Model
         HsStore = hsS.ToArray(); HsBuilding = hsB.ToArray();
         CInStart = cInS.ToArray(); CInCount = cInC.ToArray(); CInRes = inRes.ToArray(); CInNet = inNet.ToArray(); CInRate = inRate.ToArray();
         COutStart = cOutS.ToArray(); COutCount = cOutC.ToArray(); COutNet = outNet.ToArray(); COutVent = outVent.ToArray(); COutRate = outRate.ToArray();
+        // the science labs: one per building with a bench, its wet bench and fume hood beside it (Tech.cs)
+        {
+            var lb = new List<int>(); var ld = new List<int>(); var lu = new List<int>(); var lseat = new List<int>();
+            for (int c = 0; c < CLab.Length; c++)
+            {
+                if (CLab[c] != 1) continue;
+                int b = CBuilding[c], draw = -1, burn = -1;
+                for (int k = 0; k < CLab.Length; k++)
+                    if (CBuilding[k] == b) { if (CLab[k] == 2) draw = k; else if (CLab[k] == 3) burn = k; }
+                lb.Add(c); ld.Add(draw); lu.Add(burn); lseat.Add(BOperate[b] >= 0 ? OSeats[BOperate[b]] : 1);
+            }
+            LabBench = lb.ToArray(); LabDraw = ld.ToArray(); LabBurn = lu.ToArray(); LabSeats = lseat.ToArray();
+        }
         foreach (var fixedLabel in new[] { "leak", "airlock", "spill", "scrap", "intake_excavation", "spoil" }) Vent(fixedLabel);
         VentLabels = vents.ToArray();
         GBuilding = gB.ToArray(); GNet = gN.ToArray(); GLaw = gL.ToArray(); GArea = gA.ToArray(); GEff = gE.ToArray(); GDustPerSol = gD.ToArray();

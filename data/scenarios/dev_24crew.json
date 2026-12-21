@@ -1,4 +1,6 @@
 {
+  "tech": "open",
+  "tech_note": "Dev colonies start fully unlocked: every tech map node open and researched (data/tech.json)",
   "_about": "Dev check (12-19, the ice job): one site with 24 crew, so the base's single water recycler is the wall the economy view shows at about 22 crew. The 4-crew start's base and airlock, five crew quarters chained off the base's east port, five Kilopowers past their 30 m keep-out to the north, three battery banks. The water chain comes as kits on the pad (ice drill, melter, tank farm, recycler) for --place; the icy patch is south-east. Not a play start: no Earth logic is tuned for it.",
 
   "crew_per_site": 24,

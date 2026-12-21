@@ -19,7 +19,7 @@ static class BuildChecks
     {
         int failed = 0;
         void Check(bool ok, string what) { Console.WriteLine((ok ? "  ok    " : "  FAIL  ") + what); if (!ok) failed++; }
-        var h = ColonyHost.Load(dataDir, scenario);
+        var h = ColonyHost.Load(dataDir, scenario, techOpen: true);   // the build mechanics, not the tech map's gates
         int TicksFor(double sols) => (int)Math.Ceiling(sols * h.SolS / h.TickS);
         double Pad(string kind) => h.Snapshot().Stores.FirstOrDefault(s => s.Resource == "kit_" + kind)?.Level ?? 0;
         BuildingSnap? Find(string id) => h.Snapshot().Buildings.FirstOrDefault(b => b.Id == id);

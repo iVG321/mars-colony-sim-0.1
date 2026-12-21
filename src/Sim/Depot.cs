@@ -41,6 +41,8 @@ public sealed partial class Colony
         if (at < 0) return;
         var line = lines[at];
         var item = _e.Catalogue[line.Item];
+        if (line.Item.StartsWith("kit:", StringComparison.Ordinal) && KindLock(line.Item[4..], placing: false) is { } lk)
+        { _dpNote = $"{item.Label}: waits for the tech map"; return; }
         if (_dpLeft.Length != lines.Count) _dpLeft = Grow(_dpLeft, lines.Count - _dpLeft.Length, 0); // data grew since the save
         if (_dpLeft[at] <= 0) { _dpNote = $"The depot has no {item.Label.ToLowerInvariant()} left"; return; }
         int n = MsNet;

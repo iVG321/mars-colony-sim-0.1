@@ -12,7 +12,7 @@
       "build_note": "Kit 300 kg: the auger head, mast, heated screen and the ice bin (old devices.json ice_drill.mass 300 kg, placeholder). 8 crew-hours (as the regolith digger), placeholder",
       "menu": "water",
       "blurb": "Augers shallow icy ground, warms it and screens out the ice into its bin: 7 kg of ice an hour on 2.4 kW, with someone at the controls. Must stand on the pale icy patch.",
-      "unlock": "start",
+      "unlock": "ice",
       "model": "ice_drill",
       "source": "The old game's ice drill at a quarter of its rig (old devices.json ice_drill, reality check 2): 100 kg/h of icy soil (old 400 kg/h, from RASSOR 2.0's about 2.7 t a day for a 66 kg robot and M-WIP's 68 kg/h of soil for 1.4 kg/h of water at 2%) at 24 Wh per kg dug (old rover.excavation_energy 10 Wh/kg, a lever over RASSOR's 4 Wh/kg for loose regolith, plus warming the soil from about 200 K to near 0 C to free its ice: regolith 0.8 kJ/(kg K), old constants), so 2.4 kW. At 7% (data/ground.json icy_soil ice_share) that is 7 kg/h of ice; 0.34 kWh per kg of water, and with the melter's 0.15 the old 0.49 kWh/kg in all. Real concepts: Honeybee's RedWater coring drill (melts in the borehole, NASA SBIR 2018), the Rodwell (Antarctic: melt a cavity, pump it; a fit for the rich deep ice, not this soil), NASA M-WIP (excavate and heat icy regolith). The dry soil goes back on the ground as tailings (vented, the mass ledger's outside column). Assumption: the screen sorts the freed ice from the warmed soil without melting it (the old game's split). Keeps 15 m from homes: the dust it throws (the digger keeps 20 m)"
     },
@@ -35,7 +35,7 @@
       "build_note": "Kit 150 kg: the melt tank, its heater, the pump and the filter train (old devices.json ice_melter.mass 150 kg, placeholder). 4 crew-hours, placeholder",
       "menu": "water",
       "blurb": "Melts the drill's ice and filters out the grit and perchlorate, day and night: 3.5 kg of clean water an hour (85 kg a sol) on 0.58 kW, no crew. Stops short of full tanks so the recyclers keep room.",
-      "unlock": "start",
+      "unlock": "ice",
       "model": "ice_melter",
       "source": "The old game's ice melter (old devices.json ice_melter.process.energy): each kg of ice warmed from the ground's 200 K to 273.15 K at 2.05 kJ/(kg K) (150 kJ) and melted at 333.55 kJ/kg, 483.5 kJ/kg, with 90% of the power reaching the ice (old efficiency 0.9): 537 kJ/kg, 0.149 kWh/kg, so 0.52 kW at 3.5 kg/h; plus a 60 W filter pump (old tank farm pump_power 60 W) = 0.58 kW. Changed from the old game: its water goes through a sediment and ion-exchange filter to the clean tank, not to the dirty tank for the recycler (old free pass 10 found melting into the dirty tank spilled the crew's own water; here the recyclers stay on the crew's water). The filter keeps 1% of the mass as wet silt and spent resin, vented (assumption; ground ice carries 0.5-1% perchlorate and dust, Phoenix WCL). Old rate 36 kg/h; sized to one drill's day: the drill makes about 100 kg of ice in its 15 working hours, the melter takes 86 kg over the whole sol, so the bin carries the night and the melter never stands waiting on ice (placeholder). All of its power leaves as heat to Mars"
     },
@@ -57,7 +57,7 @@
       "build_note": "Kit 1,000 kg: one ISS-class water recovery stage (urine processor and water processor) in an insulated box with its frost heater. The ISS WRS racks are 2 x 771 kg (Spaceflight Now, STS-126), much of it launch structure; a ground unit about two thirds of that (assumption). 12 crew-hours, placeholder",
       "menu": "water",
       "blurb": "A second water recycler, beside the base's own: 3.4 kg of the crew's dirty water an hour back to 93.5% clean, on 0.74 kW and a frost heater. One for about every 22 crew.",
-      "unlock": "start",
+      "unlock": "life",
       "model": "water_recycler",
       "source": "The base's own recycler stage as a box of its own (old devices.json water_recovery, docs/buildings.md S3: outdoor, insulated, serviced on EVA): ISS WRS 743 W running, 3.4 kg/h, 93.5% back (Carter ICES 2009-01-2352; Space.com 2023), the brine vented (no brine dryer yet). Frost heater 0.3 kW, always on: the old water_recovery's 500 W heater held 283 K on the coldest night with its own 297 W standby inside the box; this one runs only while there is dirty water, so a steady 0.3 kW is the average (assumption). Life support band (water for drinking), as the base's own"
     },
@@ -82,7 +82,7 @@
       "build_note": "Kit 600 kg: two empty tanks, the vault, its insulation, pump and heater (old devices.json water_tank_farm.mass 600 kg, not sourced). 6 crew-hours, placeholder",
       "menu": "water",
       "blurb": "A bermed vault with a 1,000 kg clean tank and a 250 kg dirty tank on the colony's water line, kept above freezing by a small heater. More room as the crew grows.",
-      "unlock": "start",
+      "unlock": "ww",
       "model": "water_tank",
       "source": "The old water tank farm (old devices.json water_tank_farm, docs/buildings.md S6): clean 1,000 kg (1 m3), dirty 250 kg (about 19 days of 4 crew's dirty water), an insulated vault under a regolith berm. Frost heater 0.15 kW always on: the old vault held 278.5 K against the 200 K ground at UA x 78.5 K = 141 W (placeholder). Life support band"
     },
@@ -106,7 +106,7 @@
       "build_note": "Kit 300 kg: the digging robot (RASSOR 2.0 is 66 kg), a 20 m2 roll-out solar mat (60 kg as two solar tiles), a 10 kWh battery (50 kg at 200 Wh/kg) and the spoil bins, ramps and mast (placeholder). 6 crew-hours to set it up on site, no tools power: it is past the cables",
       "menu": "water",
       "blurb": "A digging robot with its own solar mat and battery, out on a found icy regolith deposit. It digs on its own; a hauler (and its driver) brings the dirt home to the soil oven.",
-      "unlock": "start",
+      "unlock": "ice",
       "model": "dig_site",
       "source": "Hauling and digging (vehicles design step 5, Ivo 12-20: near-base icy regolith is dug and the dirt hauled to the base, RASSOR-style). Digger: NASA RASSOR 2.0 (Mueller et al., ASCE Earth & Space 2016, NTRS 20210011366): 250 kg/h dig rate at 4 W per kg/h, 1.0 kW (old devices.json regolith_digger dig_rate, dig_energy), plus 40 W for its cameras, radio and heaters (old hotel_power, not sourced). It stands out in the field, so it has its own grid (own_grid): the mat (old solar tile numbers: 10 m2 at 20%) and the battery feed only it. Ice share: the deposit's own water fraction splits each kg dug between soil_ice and soil_rock (the rates below are a nominal 15%). It digs the deposit down (water / water fraction of soil); the dirt waits in its spoil bins (haul_out) for a hauler. Keeps 25 m from homes (old dig_clear: the dust the drums throw). Stands off the flat build zone on ground up to terrain.slopes.dig_max (IPEx 15 deg), over a deposit the crew have found"
     },
@@ -131,7 +131,7 @@
       "build_note": "Kit 400 kg: a hopper, a heated screw kiln, the ice screen and the tailings conveyor (placeholder, as the old ice drill's warming and screening stage without its auger)",
       "menu": "water",
       "blurb": "Takes the hauled icy soil, warms the ice free into its bin for the melter, and tips the dry rock on a tailings heap (regolith for the smelter and brick press).",
-      "unlock": "start",
+      "unlock": "ice",
       "model": "soil_oven",
       "source": "The warming and screening half of the old ice drill (its 24 Wh per kg dug less the 10 Wh/kg of digging, data/buildings/water.json ice_drill), moved to the base because the hauled soil is dug elsewhere. Rock: regolith warmed from about 200 K to near 0 C at 0.8 kJ/(kg K), 58 kJ/kg, with losses 14 Wh/kg (assumption): 70 kg/h on 1.0 kW. Ice: warmed the same 73 K at 2.05 kJ/(kg K), 150 kJ/kg, 0.042 kWh/kg: 30 kg/h on 1.26 kW. Two converters so a lean or rich load runs each side as far as it goes (100 kg/h of soil at 30% ice). The screen frees the ice without melting it (the old drill's split, assumption). The rock leaves on the tailings heap as plain regolith: Ivo 12-20, about 70% of each load is rock and the tailings pile up at base"
     },

@@ -16,6 +16,7 @@ public static partial class Deck
     {
         string kind = data.Hints.HomeKind;
         if (kind.Length == 0 || !data.Buildings.TryGetValue(kind, out var d) || s.Buildings.Any(b => b.Kind == kind && b.Work is not { Down: true })) return n;
+        if (s.Tech is { } t && t.Locks.TryGetValue(kind, out var lk)) return n with { Verb = "Tech map: " + LockShort(t, lk), Press = "tech:" + lk.Node };
         return n with { Verb = "Place " + d.Name.ToLowerInvariant(), Press = "place:" + kind };
     }
 
@@ -27,7 +28,21 @@ public static partial class Deck
         var h = data.Hints;
         var list = new List<Need>();
         var pressed = new HashSet<string>(StringComparer.Ordinal);
-        void Add(Need n) { if (n.Press != null && pressed.Add(n.Press)) list.Add(n); }
+        void Add(Need n)
+        {
+            // a kind the tech map still locks: the button opens the map at its node instead (Tech.cs, DeckTech.cs)
+            if (n.Press is { } pr && pr.StartsWith("place:", StringComparison.Ordinal) && s.Tech is { } tm && tm.Locks.TryGetValue(pr[6..], out var lk))
+            {
+                // one step down the chain: a dark parent that is open, with a kit of its own on the pad, lights it; else the map on the node
+                // (a parent with one of its kinds already placed lights when that stands: no second one for it)
+                string? step = lk.NeedsResearch ? null : lk.DarkParents.Select(tm.Node).Where(p => p is { Stage: TechStage.Open } && !p.Kinds.Any(k => s.Buildings.Any(b => b.Kind == k.Kind && b.Work is not { Down: true })))
+                    .SelectMany(p => p!.Kinds).Select(k => k.Kind).FirstOrDefault(k => !tm.Locks.ContainsKey(k) && KitWaits(k));
+                n = step != null
+                    ? n with { Verb = $"Place {Name(step).ToLowerInvariant()} (lights {tm.Node(data.Tech.Nodes[data.Tech.NodeOf(step)].Id)?.Label})", Press = "place:" + step }
+                    : n with { Verb = "Tech map: " + LockShort(tm, lk), Press = "tech:" + lk.Node };
+            }
+            if (n.Press != null && pressed.Add(n.Press)) list.Add(n);
+        }
 
         var st = Stores(s);
         var placed = new Dictionary<string, int>(StringComparer.Ordinal);   // standing or raised, per kind
@@ -44,7 +59,8 @@ public static partial class Deck
         bool KitWaits(string kind) => KitsWaiting(kind) > 0;
         string Name(string kind) => data.Buildings.TryGetValue(kind, out var d) ? d.Name : kind;
         DepotSnap? Buyable(IEnumerable<string> items) => e == null ? null
-            : items.Select(i => e.Depot.FirstOrDefault(d => d.Item == i)).FirstOrDefault(d => d != null && DepotRefusal(e, d) == null);
+            : items.Select(i => e.Depot.FirstOrDefault(d => d.Item == i)).FirstOrDefault(d => d != null && DepotRefusal(e, d) == null
+                && !(d.Item.StartsWith("kit:", StringComparison.Ordinal) && s.Tech is { } tk && tk.Locks.TryGetValue(d.Item[4..], out var dl) && !dl.NeedsResearch));
         Need Buy(string title, string detail, Tone tone, DepotSnap d, string cell) => new(title, detail, tone, cell, null)
             { Verb = string.Format(Inv, "Buy {0} · {1:0} {2}", d.Label.ToLowerInvariant(), d.Price, e!.Unit), Press = "depot:" + d.Item };
         Need Place(string title, string detail, Tone tone, string kind, string cell) => new(title, detail, tone, cell, null)

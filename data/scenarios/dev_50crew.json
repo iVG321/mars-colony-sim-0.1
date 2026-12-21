@@ -1,4 +1,6 @@
 {
+  "tech": "open",
+  "tech_note": "Dev colonies start fully unlocked: every tech map node open and researched (data/tech.json)",
   "_about": "Dev check (12-19, the air job): one site with 50 crew, past the walls dev_24crew shows (the habitat O2 generators and CO2 racks have no margin past their bunks; buffer gas is Earth-only). The 4-crew start's base and airlock, twelve crew quarters chained east, nine Kilopowers past their 30 m keep-out, a full-size icy patch. The Mars-made top tiers (oxygen works, gas works, air plant) stand from the start, as if built; the kit tiers come as pad kits for --place. Not a play start: no Earth logic is tuned for it.",
   "crew_per_site": 50,
   "sites": [

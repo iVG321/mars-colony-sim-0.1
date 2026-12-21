@@ -304,6 +304,8 @@ public sealed class ScenarioDef
     /// <summary>How long the colony has been running when the game opens (s): every generator standing at the start is this far into its
     /// life, so a reactor past its ramp gives full power at the first tick. 0: everything just switched on.</summary>
     public double RunningS { get; init; }
+    /// <summary>"tech": "open" in the scenario: every tech map node open and researched from the start (the dev colonies).</summary>
+    public bool TechOpen { get; set; }
 }
 
 /// <summary>Everything loaded from data/.</summary>
@@ -327,6 +329,8 @@ public sealed class GameData
     /// <summary>Vehicle kinds (data/vehicles.json) by id, and the rules they share.</summary>
     public IReadOnlyDictionary<string, VehicleDef> Vehicles { get; init; } = new Dictionary<string, VehicleDef>();
     public VehicleRules? VehicleRules { get; init; }
+    /// <summary>The tech map and the science lab's rules (data/tech.json).</summary>
+    public TechDef Tech { get; init; } = new();
 
     public double Law(string key) => Laws.TryGetValue(key, out var v) ? v : throw new DataException($"laws.json is missing '{key}'");
 
@@ -433,4 +437,58 @@ public static class WorkKind
     public const int Build = 0, Haul = 1, Operate = 2, Repair = 3, Dig = 4, Drive = 5;
     /// <summary>Levels: 0 never, 1 first, 2 normal (the default), 3 last.</summary>
     public const int Never = 0, First = 1, Normal = 2, Last = 3;
+}
+
+/// <summary>A tech map node's research (data/tech.json nodes.&lt;id&gt;.research): bench time at the science lab (s) and the rover samples it
+/// uses up when it starts.</summary>
+public sealed record TechResearchDef(double LabS, int Samples);
+
+/// <summary>One node of the tech map (data/tech.json): a capability, its parents, the kinds that light it (Kinds from the building headers'
+/// unlock, LitBy from the node), its research, and where it sits on the map (Row 1 at the bottom, Slot 0 to 8 across).</summary>
+public sealed class TechNodeDef
+{
+    public required string Id { get; init; }
+    public required string Label { get; init; }
+    public required int Row { get; init; }
+    public required double Slot { get; init; }
+    public required string Chain { get; init; }
+    public required IReadOnlyList<string> Parents { get; init; }
+    public required IReadOnlyList<string> LitBy { get; init; }
+    public required string Words { get; init; }
+    public TechResearchDef? Research { get; init; }
+    /// <summary>The building kinds whose header unlock names this node, in data order.</summary>
+    public IReadOnlyList<string> Kinds { get; set; } = Array.Empty<string>();
+    /// <summary>Nothing builds it and nothing lights it: a node the game does not have yet (old rule: drawn dark, "not in the game yet").</summary>
+    public bool Future => Kinds.Count == 0 && LitBy.Count == 0;
+}
+
+/// <summary>A lab experiment (data/tech.json experiments): bench time (s), clean water it draws over its run and the part of it lost (kg),
+/// points paid once on completion, the kinds or nodes that must stand. Hidden while RequiresKind names a kind not in the data.</summary>
+public sealed record ExperimentDef(string Id, string Label, double LabS, double WaterKg, double LostKg, double Points, IReadOnlyList<string> Requires, bool Hidden);
+
+/// <summary>The tech map and the lab's rules (data/tech.json). Empty (no nodes): nothing is gated.</summary>
+public sealed class TechDef
+{
+    /// <summary>The nodes, every parent before its children.</summary>
+    public IReadOnlyList<TechNodeDef> Nodes { get; init; } = Array.Empty<TechNodeDef>();
+    public IReadOnlyDictionary<string, int> Index { get; init; } = new Dictionary<string, int>();
+    /// <summary>Each building kind's node index, -1 for a kind on no node (unlock "none").</summary>
+    public IReadOnlyDictionary<string, int> KindNode { get; init; } = new Dictionary<string, int>();
+    /// <summary>Build materials made on Mars: a kind that takes any needs its node researched.</summary>
+    public IReadOnlySet<string> MarsMade { get; init; } = new HashSet<string>();
+    public IReadOnlyList<ExperimentDef> Experiments { get; init; } = Array.Empty<ExperimentDef>();
+    public int SamplesStart { get; init; }
+    public int SamplesPerRadarFind { get; init; }
+    public int SamplesPerSurveyFind { get; init; }
+    public double FloorSols { get; init; }
+    public double PointsToMs { get; init; }
+    /// <summary>Dark steps past the lit frontier a locked node still shows; -1 all (the old map, fully visible).</summary>
+    public int FogStepsShown { get; init; } = -1;
+
+    public bool On => Nodes.Count > 0;
+
+    public int NodeOf(string kind) => KindNode.TryGetValue(kind, out var n) ? n : -1;
+
+    /// <summary>The kind is built from Mars-made material, so its node must be researched first.</summary>
+    public bool NeedsResearch(BuildingDef def) => def.Cost.Local.Keys.Any(MarsMade.Contains);
 }

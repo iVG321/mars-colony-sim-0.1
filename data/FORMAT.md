@@ -19,7 +19,7 @@ Each building is a **HEADER** and a list of **PARTS** (ARCHITECTURE.md section 2
       "clearance": 0,
       "ports": ["power"],
       "build_cost": { "crates": 1, "crew_hours": 2 },
-      "unlock": "start",
+      "unlock": "land",
       "model": "solar_tile",
       "source": "where the numbers came from"
     },
@@ -43,7 +43,7 @@ Header fields for placing and building (all optional except `name`, `footprint`,
 | `build_note` | Where the cost and ring numbers came from. |
 | `menu` | Build-menu group (`food`, `power`, ...). No menu: not in the build menu. |
 | `blurb` | One line for the build menu card. |
-| `unlock` | `start` = in the menu from sol 0. |
+| `unlock` | Its tech map node (`data/tech.json` `nodes`): placed and ordered from Earth only while that node is open; built from Mars-made material (tech.json `mars_made`) only once it is researched. `none`: on no node (stand-ins and kinds with no `menu`). A kind in the build menu must name a node. |
 | `sits_on` | A ground kind from `data/ground.json` (`icy_soil`): the whole footprint must stand inside a patch of it, or the ghost goes red ("must stand on shallow icy ground"). |
 | `own_grid` | `true`: the building stands alone in the field. Each of its resources gets a net of its own (its own solar, battery and stores), so it never joins the base's nets and the base never feeds it. Its crew (if any) walk the far-walk grid. |
 | `digs` | A deposit family from `data/world.json` (`icy_regolith`): it must be placed with its centre on a found (surveyed or radar-mapped) deposit of that family, on ground no steeper than `terrain.slopes.dig_max`. A converter input `intake_<family>` digs that deposit, which counts down like a ground patch. |
@@ -128,6 +128,23 @@ A new crop building is data only: a header, a sunlit and/or LED crop part, a kee
   vented (laws.json `mars_air_*`, `air_intake_k`, `co2_sublimation_heat`).
 - In `resources.json`, `runs_out` (words, "buffer gas runs out"), `runs_out_then` (what follows) and `runs_out_cell` (the strip cell
   its row points at) put a forecast clock on that stock at the site holding least of it; Needs you shows it within twice the horizon.
+
+## The tech map: `data/tech.json`
+
+Nodes (`label`, `row` from 1 at the bottom, `slot` across, `chain`, `parents`, `lit_by` kinds, `research` { `lab_hours`, `samples` },
+`words`), ordered parents first on load (a cycle or an unknown parent is refused). A node is **open** when its parents are all lit, **lit**
+when it is open and a kind whose header `unlock` names it (or a `lit_by` kind) stands, **researched** after its lab job, **made on Mars**
+once a kind of it built from `mars_made` material stands. A node with no kinds and no `lit_by` is drawn as "not in the game yet".
+`experiments`: `lab_hours`, `water_kg` (clean water drawn over the run), `water_lost_kg` (burned and vented; the rest goes back to the
+dirty tank), `points` (paid once on completion; `lab.points_to_ms` Mission Support each), `requires` (kinds that must stand or nodes that
+must be lit), `requires_kind` (hidden while that kind is not in the data). Levers: `samples` (start, per radar find, per survey find),
+`lab.floor_sols` (an experiment that would leave the clean water under that many sols of the crew's drinking is refused at its start),
+`fog.dark_steps_shown` (-1 every node shows, the old map; N: a locked node more than N dark steps past the lit frontier is a "?").
+A scenario's `"tech": "open"` starts with every node open and researched (the dev colonies).
+
+The lab's parts are converters with the laws `lab_bench` (the bench: runs while a job runs, crewed through an operate seat `of` it),
+`lab_draw` (clean water to dirty) and `lab_burn` (clean water to a vent); they sit in the research band, under the spine's research
+reserve floor on the clean water. A new node is data only: add it here and name it in the headers' `unlock`.
 
 ## Airlocks (special)
 

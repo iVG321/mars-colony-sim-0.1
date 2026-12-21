@@ -28,10 +28,11 @@ public sealed class ColonyHost
 
     /// <summary>Loads data/ and a scenario. crew > 0 copies the scenario's sites until that many colonists have homes. seed: the map's
     /// (World layer); null takes data/world.json's default_seed, so headless runs and benches repeat. A new game passes a random one.</summary>
-    public static ColonyHost Load(string dataDir, string scenarioPath, int crew = 0, ulong? seed = null)
+    public static ColonyHost Load(string dataDir, string scenarioPath, int crew = 0, ulong? seed = null, bool techOpen = false)
     {
         var data = Loader.Load(dataDir);
         var scen = Loader.LoadScenario(scenarioPath);
+        if (techOpen) scen.TechOpen = true;   // every tech map node open (a check of something else than the map)
         return new ColonyHost(data, scen, Colony.Create(data, scen, crew, seed), Path.GetFileName(scenarioPath), crew);
     }
 

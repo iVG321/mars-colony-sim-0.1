@@ -51,6 +51,7 @@ public sealed partial class Colony
                 double rot = ((Math.Round(p.Rot / 90.0) * 90) % 360 + 360) % 360;
                 var check = Placement.Check(data, p.Kind, p.X, p.Y, rot, layout.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)), null, _sites.Ground);
                 if (!check.Ok || TerrainCheck(data, M.World, p.Kind, p.X, p.Y, rot, DepositKnown) is { Ok: false }) return;
+                if (KindLock(p.Kind) != null) return;   // the tech map: its node not open, or a Mars-made kind not researched (Tech.cs)
                 string id;
                 do id = $"{p.Kind}-{++_placed}"; while (layout.Any(e => e.Id == id));
                 layout.Add(new LayoutEntry(p.Kind, id, _sites.Nearest(p.X, p.Y), p.X, p.Y, rot, LayoutEntry.UnderWay, null));
@@ -277,6 +278,7 @@ public sealed partial class Colony
                 for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) { _builtKg += _mHave[k]; _mHave[k] = 0; }
                 _bDone[b] = 0;
                 layout[at] = layout[at] with { State = LayoutEntry.Standing };
+                TechBuilt(def.Id);
             }
             else
             {

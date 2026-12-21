@@ -283,6 +283,7 @@ public partial class GameSession : Node3D
         _hud.KeyPressed += Press;
         _hud.NeedPicked += id => Select(id);
         _hud.Confirm.Confirmed += ConfirmedPowerLoss;
+        _hud.Tech.Ordered += job => { _live.Order(new LabOrder(job)); _hudDirty = true; };
         _hud.MapPicked += xy => _rig.Focus = new Vector3(xy.X, 0, -xy.Y);
         _rig.Frozen = _frozen;
         if (_thumbOnly) { _hud.Visible = false; _marker.Visible = false; }
@@ -419,6 +420,10 @@ public partial class GameSession : Node3D
             case "roofs": _roofsPinned = true; _buildings.SetCutaway(!_buildings.Cutaway); break;
             case "camera": _rig.NextPreset(); break;   // the old game's Tab: isometric, top-down
             case "fit": Frame("colony"); break;
+            case "tech":
+                if (_hud.Tech.Open) _hud.Tech.Close(); else { StopPlacing(); _hud.Tech.Show(null); }
+                _hudDirty = true;
+                break;
             case "build":
                 _moreOpen = false;
                 if (Tab == "build" && (!Picked || TabOver)) { StopPlacing(); _hud.SetTab("colony"); _tabOverOn = false; _hudDirty = true; }
@@ -486,6 +491,13 @@ public partial class GameSession : Node3D
                     // the Earth tab's catalogue: a click adds a line, a right click (or shift) takes one off
                     int delta = id[9] == '-' || Input.IsKeyPressed(Key.Shift) ? -1 : 1;
                     _live.Order(new ManifestOrder(id[10..], delta));
+                }
+                else if (id.StartsWith("tech:", StringComparison.Ordinal)) { _hud.Tech.Show(id[5..]); _hudDirty = true; }
+                else if (id.StartsWith("place:", StringComparison.Ordinal) && Deck.Lock(s, id[6..]) is { } lk && s.Tech is { } tm)
+                {
+                    // the tech map holds the kind back: say why and open the map on its node
+                    Said?.Invoke(Deck.LockWords(tm, lk, _data));
+                    _hud.Tech.Show(lk.Node); _hudDirty = true;
                 }
                 else if (id.StartsWith("place:", StringComparison.Ordinal)) { _placing = _placing == id[6..] ? null : id[6..]; _placeRot = 0; _ghostPinned = null; if (_placing == null) _ghost.Visible = false; }
                 break;
@@ -825,10 +837,12 @@ public partial class GameSession : Node3D
                 case Key.N: Press("tab:needs"); break;
                 case Key.G: Press("tab:goals"); break;
                 case Key.L: Press("tab:earth"); break;
+                case Key.K: Press("tech"); break;
                 case Key.F1: _hud.ToggleKeys(); break;
                 case Key.F3: _hud.PerfShown = !_hud.PerfShown; break;
                 case Key.Escape:
                     if (_hud.Confirm.Open) { _hud.Confirm.Close(); _askId = null; }
+                    else if (_hud.Tech.Open) { _hud.Tech.Close(); _hudDirty = true; }
                     else if (_route != null) { _route = null; _hudDirty = true; }
                     else if (_placing != null) StopPlacing();
                     else if (_selected != null || _group != null || _moreOpen) { _selected = null; _group = null; _moreOpen = false; _hudDirty = true; }

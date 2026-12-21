@@ -150,6 +150,7 @@ public sealed partial class Colony
         var dk = RoutePlanner.DockOf(m.Data.Buildings[m.BKind[b]], m.BX[b], m.BY[b], m.BRot[b]);
         _vX[v] = dk.Bay.X; _vY[v] = dk.Bay.Y; _vH[v] = dk.Bay.H;
         _vMode[v] = VDocked; _vAt[v] = m.BId[b];
+        SamplesHandedIn(v);   // the samples aboard go to the lab (Tech.cs)
     }
 
     /// <summary>A parking spot for vehicle v when every pad of its site is taken: a row beside the site's first pad's mouth.</summary>
@@ -595,7 +596,7 @@ public sealed partial class Colony
             {
                 Track(x, y);
                 _vTx[v] = x; _vTy[v] = y;
-                if (strip > 0 && sc.Disc(_fogRadar, true, x, y, strip, c => RadarIn(c)) > 0) fog = true;
+                if (strip > 0 && sc.Disc(_fogRadar, true, x, y, strip, c => RadarIn(c, v)) > 0) fog = true;
             }
             int cell = sc.ExploredCell(x, y);
             if (cell != lastCell) { lastCell = cell; if (sc.Disc(_fogSeen, false, x, y, explore) > 0) fog = true; }
@@ -614,7 +615,7 @@ public sealed partial class Colony
     }
 
     /// <summary>A surveyed cell newly under a radar strip: a deposit whose shape shows there is found by radar (a likely find with a tonnage guess).</summary>
-    void RadarIn(int c)
+    void RadarIn(int c, int v)
     {
         var sc = Scout;
         var (x, y) = sc.SurveyedCentre(c);
@@ -625,6 +626,7 @@ public sealed partial class Colony
             if ((d.X - x) * (d.X - x) + (d.Y - y) * (d.Y - y) > d.RadiusM * d.RadiusM) continue;
             if (!sc.DepositInCell(k, c)) continue;
             _depRadar[k] = true; _depRadarSol[k] = _time / M.SolS;
+            SamplesFromRadar(v);   // its samples ride aboard to the pad (Tech.cs)
         }
     }
 
@@ -654,6 +656,7 @@ public sealed partial class Colony
     void VehiclesRelayout()
     {
         WarmDriveMaps();
+        if (_vPath.Length != VehicleCount) Array.Resize(ref _vPath, VehicleCount);   // a loaded colony placing before its first tick (crashed on main too)
         for (int v = 0; v < VehicleCount; v++)
         {
             if (_vMode[v] != VDriving) { _vPath[v] = null; if (v < _vPlan.Length) _vPlan[v] = null; continue; }

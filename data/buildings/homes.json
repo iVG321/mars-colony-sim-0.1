@@ -30,7 +30,7 @@
       "build_note": "Kit 3,200 kg: an H1 shell like the base's with four bunks and its own scrubber rack (old devices.json habitat_h1 shell, placeholder mass). 30 crew-hours, placeholder",
       "menu": "habitat",
       "blurb": "Four bunks, a CO2 scrubber rack and an O2 generator in a docked H1 cylinder: room for four more crew (30 m3 each, cramped). Docks on both ends, so quarters chain, and has a hatch on each long side for an airlock or a branch. A crew ship lands its people only to built bunks.",
-      "unlock": "start",
+      "unlock": "land",
       "model": "habitat_h1",
       "source": "Home before people (old scenario cargo_3 habitat_inflatable, 'home before people'). Shell: the H1 cylinder (old habitat_h1 geometry, 11 x 4.6 m), 120 m3 at the base's 0.1% leak a sol. Walls 150 m2 at U 0.15 (the base's 10 cm blanket); heater U x A x 130 K = 2.9 kW; heat capacity at the base's 2.2 MJ/K per 215 m2, placeholder. Scrubber rack = ISS CDRA (1000 W, 4.7 kg CO2 a day, NTRS 20150016500), so the site's CO2 removal grows with its bunks. Cabin systems 4 W/m3 (old habitat_systems)"
     },
@@ -158,7 +158,7 @@
       "build_note": "Kit 6,000 kg: 24 kg a m3 of shell and fit-out (TransHab was 13.2 t for 340 m3, 39 kg/m3 with its rigid core and water wall; BEAM 1.4 t for 16 m3, 88 kg/m3: a small module carries more wall per m3), folded with its decks and bunks inside (assumption). 36 crew-hours for four to anchor, inflate and fit it (old habitat_inflatable build_time 40 h, placeholder)",
       "menu": "habitat",
       "blurb": "Tier 1: six bunks, a galley and a washroom on two decks inside a fabric shell flown from Earth. 42 m3 a person; no shielding beyond its skin.",
-      "unlock": "start",
+      "unlock": "land",
       "model": "habitat_inflatable",
       "source": "Habitat ladder tier 1 (old devices.json habitat_inflatable, rules not taken): a soft shell after NASA TransHab (340 m3 for 6 crew) and Bigelow's B330 (330 m3, 6 crew). Six bunks at 25 m3 of net habitable volume each (Whitmire et al. 2015) over a 0.6 habitable share = 250 m3: a vertical cylinder 7.6 m across, 5.5 m tall, two decks. Walls 222 m2 (side 131, floor and roof 91) at U 0.15 (the base's 10 cm blanket); heater U x A x 130 K = 4.3 kW. Leak 0.07% a sol (old assumption: fewer seams a m3 than the pod). CO2: amine beds for 6 x 1.0 kg/day with 30% margin at the amine scrubber's 76 W per kg/day. O2 generator at the crew's own draw (6 x 0.84 kg/day). Cabin systems 4 W/m3 (old habitat_systems)"
     },
@@ -291,7 +291,7 @@
       "build_note": "Made on Mars. Earth core 400 kg: the amine plant's beds and valves, fans, the controls (placeholder). 2,500 kg of building parts (the barrel's steel skin, ribs and hatches, the decks: the barrel holds the cabin's 56.5 kPa less the soil's 14 kPa, a hoop stress pr/t that 42.5 kPa x 4 m over 150 MPa puts at 1.1 mm of steel, 2.7 t over its 314 m2 of arch, part of it in the brick facing's ties), 3,000 kg of bricks (arch facing, end walls and portals), 150 kg of polymer (the liner's seals) (placeholders, scaled to the farm hall's 2,500 kg parts and 4,000 kg bricks for a vault of the same size). Digging: 2,000 m3 of ground moved (a 1,000 m3 trench, then the same soil back over the vault as its cover), no spoil left over. 70 crew-hours of fitting on top of the 100 hours of digging.",
       "menu": "habitat",
       "blurb": "Tier 2, the first buried home: 24 bunks, galley and washrooms on two decks in a brick-faced steel barrel set in a trench and covered with 2.5 m of soil. 39 m3 a person.",
-      "unlock": "start",
+      "unlock": "steel",
       "model": "habitat_vault",
       "source": "Habitat ladder tier 2 (cut and cover; old habitat_hall and habitat_vault ideas, rules not taken). 24 bunks at 25 m3 of net habitable volume over a 0.65 habitable share = 924 m3: a barrel vault 8 m across, 5.5 m to the crown (two decks), 25 m long (928 m3). Walls 663 m2 (arch 314, side walls 75, floor 200, ends 74). Trench dug about 4 m into the ground, the vault set in it, the spoil heaped back over it 2.5 m deep at the crown (Ivo: 2-3 m of overburden). Leak 0.04% a sol: welded and buried, the ISS's own figure (old habitat_vault, assumption)."
     },
@@ -424,7 +424,7 @@
       "build_note": "Made on Mars. Earth core 600 kg (the amine plant's beds and valves, fans, controls). 2,500 kg of building parts (decks, stairs, bunks, hatches), 3,000 kg of bricks (floors and the portal), 500 kg of polymer (the gas-tight liner sprayed on the rock: about 0.3 kg/m2 over 1,580 m2) (placeholders). Digging: 2,600 m3 mined (the galleries, their walls and the ramp), all of it spoil: 3,900 t of regolith for the heap, the rest tipped beside the portal. 120 crew-hours of fitting on top of the 130 hours of digging.",
       "menu": "habitat",
       "blurb": "Tier 3: 64 bunks in two galleries mined 6 m under the ground; the rock is the wall and holds half the cabin's pressure. 36 m3 a person. Its spoil fills the regolith heap.",
-      "unlock": "start",
+      "unlock": "ms",
       "model": "habitat_gallery",
       "source": "Habitat ladder tier 3 (excavated vault). 64 bunks at 25 m3 of net habitable volume over a 0.7 habitable share = 2,285 m3: two arched galleries 10 m across, 5 m high (two decks), 26 m long, side by side with a 4 m rock pillar between and a ramp down from the surface. The crown is 6 m down: 900 g/cm2 of soil (the cosmic ray dose is the curve's floor) and 33.5 kPa of overburden, 59% of the cabin's 56.5 kPa, so a sprayed polymer liner and brick floors hold the air in, not a steel barrel. Walls 1,580 m2. Leak 0.04% a sol (as the vault)."
     },
@@ -557,7 +557,7 @@
       "build_note": "Made on Mars. Earth core 900 kg (the amine plant, fans, controls). 4,000 kg of building parts, 4,000 kg of bricks, 700 kg of polymer for the liner (placeholders). Digging: 6,000 m3 mined (the hall, the galleries and the shaft), all of it spoil: 9,000 t of regolith. 200 crew-hours of fitting on top of the 300 hours of digging.",
       "menu": "habitat",
       "blurb": "Tier 4: 160 bunks round a common hall 10 m under the ground, where the soil's weight holds the cabin's air in. 33 m3 a person: the cheapest bunk there is, and the best shielded.",
-      "unlock": "start",
+      "unlock": "ms",
       "model": "habitat_complex",
       "source": "Habitat ladder tier 4 (a big underground complex). 160 bunks at 25 m3 of net habitable volume over a 0.75 habitable share (its plant in rooms of its own) = 5,330 m3: a common hall with galleries off it, two decks, under a 36 x 32 m patch of ground. The crown is 10 m down: 1,500 g/cm2 of soil and 55.8 kPa of overburden, about the cabin's whole 56.5 kPa, so the liner only keeps the air from seeping into the rock (the depth NASA lava-tube and Mars ice-home studies use for full ballast and shielding). Walls 3,400 m2. Seven of these house 1,000 colonists. Leak 0.04% a sol (as the vault)."
     },
@@ -684,7 +684,7 @@
       "build_note": "Kit 400 kg: a 5 m fabric tube on hoops, its floor, two hatch collars and side collars (old passage 320 kg for 4 m, placeholder). 6 crew-hours",
       "menu": "habitat",
       "blurb": "A pressurised tube 5 m long between two rooms on the surface, with a side hatch each way for a branch. Rooms farther apart than one tube need a room between them.",
-      "unlock": "start",
+      "unlock": "land",
       "model": "passage",
       "source": "Passages (Ivo 12-21: tubes 5 m at most, on purpose, so a base stays compact). An inflatable tube 2 m across, 5 m long: 15.7 m3 (pi x 1^2 x 5), walls 38 m2 at the kit modules' transit-grade U 0.3 (old corridor: 5 cm at 0.015 W/(m K)); heater U x A x 130 K = 1.5 kW. Leak 0.1% a sol (old corridor, ISS-derived)"
     },
@@ -756,7 +756,7 @@
       "build_note": "Made on Mars: a brick culvert 5 m long with a polymer liner and two steel hatch frames (1,200 kg bricks, 30 kg polymer, 100 kg parts, placeholders). Digging: a 60 m3 trench and the same soil back over it, 2.5 m at the crown (120 m3 moved). 8 crew-hours of fitting on top of the 6 hours of digging",
       "menu": "habitat",
       "blurb": "A brick tube 5 m long under 2.5 m of soil, between buried homes: the crew walk from home to home shielded. Side hatches for a branch.",
-      "unlock": "start",
+      "unlock": "steel",
       "model": "passage_buried",
       "source": "Passages (Ivo 12-21: 5 m at most). A brick culvert 2 m across, 5 m long: 15.7 m3, walls 38 m2 behind a 10 cm blanket under 2.5 m of soil: U x A 0.5 W/K, so its heater is small. Leak 0.04% a sol (as the buried homes). Shielded as the vault: a colonist walking between buried homes takes the vault's dose, not the open ground's"
     },

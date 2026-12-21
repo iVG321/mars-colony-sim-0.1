@@ -1,0 +1,378 @@
+using MarsColony.Data;
+using MarsColony.Plan;
+using MarsColony.Snapshot;
+
+namespace MarsColony.Sim;
+
+/// <summary>
+/// The tech map and the science lab (data/tech.json, journal docs/journal/tech-map.md; ported from the old game's tech map, rules only).
+/// - A node is open when its parents are all lit, lit when it is open and one of its kinds (or a lit_by kind) stands. Worked out again only
+///   when the layout or the research changes (a key compared on read), never per tick per node, never per colonist.
+/// - A kind is placed (and its kit put on a manifest) only while its node is open; a kind built from Mars-made material also needs the node
+///   researched. The first such kind that stands marks the node made on Mars.
+/// - The lab runs one job for the colony: a node's research (bench time, samples used up at the start) or an experiment (bench time, clean
+///   water through the wet bench and the fume hood, points paid once on completion, Mission Support for them). Nothing here cuts: the job
+///   sets how hard the lab's converters want to run, the solver fills them in the research band (under the water's research floor), and the
+///   job moves as far as the bench ran.
+/// </summary>
+public sealed partial class Colony
+{
+    internal const byte HeldIdle = 10;
+
+    // ---- state (saved, copied by Clone)
+    bool _techAll;                                   // the scenario opened every node (the dev colonies)
+    string[] _tDone = Array.Empty<string>();         // nodes researched, in the order they finished
+    string[] _tMade = Array.Empty<string>();         // nodes made on Mars
+    string[] _xDone = Array.Empty<string>();         // experiments that paid
+    string _labJob = "";                             // "node:<id>", "exp:<id>" or "" (none)
+    double _labDoneS, _labDrawnKg, _labBurnedKg;     // the job's bench seconds done, its water back to the dirty tank and burned so far
+    double _labRate;                                 // bench seconds a second, last tick (the time left reads it)
+    byte _labHeld;                                   // why it ran short last tick: LabHeld (0 ran, 1 nobody at the bench, 2 power, 3 water at its floor)
+    int _samples, _samplesUsed;
+    double _points;                                  // points experiments paid so far
+    int[] _vSamples = Array.Empty<int>();            // per vehicle: samples aboard, handed in at a pad
+    string _labNote = "";                            // the lab's last word (a job done, refused, cancelled)
+    double _labNoteSol = -1;
+
+    // ---- derived from the layout and the research (rebuilt on read when they change)
+    [NotSaved] bool[] _tLit = Array.Empty<bool>(), _tOpen = Array.Empty<bool>(), _tRes = Array.Empty<bool>(), _tMadeB = Array.Empty<bool>();
+    [NotSaved] int[] _tSteps = Array.Empty<int>();   // per node: dark steps past the lit frontier (0 lit or open)
+    [NotSaved] readonly HashSet<string> _tStanding = new(StringComparer.Ordinal);
+    [NotSaved] (int Layout, int Done, int Made) _tKey = (-1, -1, -1);
+    [NotSaved] TechSnap? _techSnap;
+    [NotSaved] (int Layout, int Done, int Made, string Job, int Samples, int XDone) _techSnapKey;
+
+    TechDef Tk => M.Data.Tech;
+
+    void InitTech(bool all)
+    {
+        _techAll = all;
+        _samples = Tk.SamplesStart;
+        if (all) _tDone = Tk.Nodes.Where(n => n.Research != null).Select(n => n.Id).ToArray();
+    }
+
+    void CopyTech(Colony o)
+    {
+        _techAll = o._techAll;
+        _tDone = o._tDone; _tMade = o._tMade; _xDone = o._xDone;   // replaced whole on a change, never written in place
+        _labJob = o._labJob; _labDoneS = o._labDoneS; _labDrawnKg = o._labDrawnKg; _labBurnedKg = o._labBurnedKg; _labRate = o._labRate; _labHeld = o._labHeld;
+        _samples = o._samples; _samplesUsed = o._samplesUsed; _points = o._points;
+        _vSamples = (int[])o._vSamples.Clone();
+        _labNote = o._labNote; _labNoteSol = o._labNoteSol;
+    }
+
+    // =============================================================================================
+    // the map: open, lit, researched
+    // =============================================================================================
+
+    void TechRefresh()
+    {
+        var key = (_layoutVersion, _tDone.Length, _tMade.Length);
+        if (key == _tKey && _tLit.Length == Tk.Nodes.Count) return;
+        _tKey = key;
+        var nodes = Tk.Nodes;
+        int n = nodes.Count;
+        if (_tLit.Length != n) { _tLit = new bool[n]; _tOpen = new bool[n]; _tRes = new bool[n]; _tMadeB = new bool[n]; _tSteps = new int[n]; }
+        _tStanding.Clear();
+        for (int i = 0; i < _lKind.Length; i++) if (_lState[i] == LayoutEntry.Standing) _tStanding.Add(_lKind[i]);
+        Array.Clear(_tRes); Array.Clear(_tMadeB);
+        foreach (var id in _tDone) if (Tk.Index.TryGetValue(id, out int k)) _tRes[k] = true;
+        foreach (var id in _tMade) if (Tk.Index.TryGetValue(id, out int k)) _tMadeB[k] = true;
+        for (int i = 0; i < n; i++)   // parents come first in the data's order
+        {
+            var node = nodes[i];
+            bool open = true;
+            int steps = 0;
+            foreach (var p in node.Parents)
+            {
+                int pi = Tk.Index[p];
+                if (!_tLit[pi]) { open = false; steps = Math.Max(steps, _tSteps[pi] + 1); }
+            }
+            _tOpen[i] = open || _techAll;
+            _tSteps[i] = _tOpen[i] ? 0 : steps;
+            bool stands = false;
+            foreach (var k in node.Kinds) if (_tStanding.Contains(k)) { stands = true; break; }
+            if (!stands) foreach (var k in node.LitBy) if (_tStanding.Contains(k)) { stands = true; break; }
+            _tLit[i] = _tOpen[i] && stands;
+        }
+    }
+
+    /// <summary>Why a kind cannot be placed (or its kit ordered) yet, or null when it can. Research counts only for placing (Earth kits never
+    /// need it).</summary>
+    KindLockSnap? KindLock(string kind, bool placing = true)
+    {
+        if (!Tk.On || _techAll) return null;
+        int at = Tk.NodeOf(kind);
+        if (at < 0) return null;
+        TechRefresh();
+        var node = Tk.Nodes[at];
+        if (!_tOpen[at])
+        {
+            var dark = node.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray();
+            return new KindLockSnap(kind, node.Id, false, dark);
+        }
+        if (placing && !_tRes[at] && M.Data.Buildings.TryGetValue(kind, out var def) && Tk.NeedsResearch(def))
+            return new KindLockSnap(kind, node.Id, true, Array.Empty<string>());
+        return null;
+    }
+
+    /// <summary>A site that stands: built from Mars-made material, it marks its node made on Mars (the box from Earth flipped).</summary>
+    void TechBuilt(string kind)
+    {
+        if (!Tk.On || !M.Data.Buildings.TryGetValue(kind, out var def) || !Tk.NeedsResearch(def)) return;
+        int at = Tk.NodeOf(kind);
+        if (at < 0 || _tMade.Contains(Tk.Nodes[at].Id)) return;
+        _tMade = _tMade.Append(Tk.Nodes[at].Id).ToArray();
+    }
+
+    // =============================================================================================
+    // the lab's job
+    // =============================================================================================
+
+    ExperimentDef? Exp(string id) => Tk.Experiments.FirstOrDefault(e => e.Id == id);
+
+    /// <summary>The clean water an experiment may not take the tanks under: floor_sols of the living crew's drinking, or the spine's research
+    /// reserve floor on the clean water if that is higher (the wet bench cannot draw under it, so a job started there would only wait).</summary>
+    double LabFloorKg
+    {
+        get
+        {
+            var m = M;
+            double crew = Tk.FloorSols * AliveCount * m.CrewWater * m.SolS, spine = 0;
+            int r = Array.IndexOf(m.ResId, "water_clean"), band = m.Spine.BandIndex("research");
+            if (r >= 0 && m.NetFloor != null)
+                for (int n = 0; n < m.NetCount; n++)
+                    if (m.NetRes[n] == r && m.NetFinite[n]) spine += m.NetFloor[n * m.Bands + band] * m.NetCap[n];
+            return Math.Max(crew, spine);
+        }
+    }
+
+    double CleanWaterKg()
+    {
+        var m = M; double sum = 0;
+        int r = Array.IndexOf(m.ResId, "water_clean");
+        if (r < 0) return 0;
+        for (int n = 0; n < m.NetCount; n++) if (m.NetRes[n] == r && m.NetFinite[n]) sum += NetLevelNow(n);
+        return sum;
+    }
+
+    bool RequirementStands(string q)
+    {
+        if (Tk.Index.TryGetValue(q, out int k)) { foreach (var kind in Tk.Nodes[k].Kinds) if (_tStanding.Contains(kind)) return true; return false; }
+        return _tStanding.Contains(q);
+    }
+
+    /// <summary>Why a lab job cannot start now, or LabWhy.Ok.</summary>
+    LabWhy StartWhy(string job, out string[] missing)
+    {
+        missing = Array.Empty<string>();
+        TechRefresh();
+        if (job.StartsWith("node:", StringComparison.Ordinal))
+        {
+            if (!Tk.Index.TryGetValue(job[5..], out int k)) return LabWhy.Unknown;
+            var n = Tk.Nodes[k];
+            if (n.Future) return LabWhy.Future;
+            if (n.Research is not { } r) return LabWhy.NothingToResearch;
+            if (_tRes[k]) return LabWhy.Done;
+            if (!_tOpen[k]) { missing = n.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray(); return LabWhy.Locked; }
+            if (M.LabBench.Length == 0) return LabWhy.NoLab;
+            if (_labJob.Length > 0) return _labJob == job ? LabWhy.Running : LabWhy.Busy;
+            if (_samples < r.Samples) return LabWhy.Samples;
+            return LabWhy.Ok;
+        }
+        if (job.StartsWith("exp:", StringComparison.Ordinal))
+        {
+            if (Exp(job[4..]) is not { } e) return LabWhy.Unknown;
+            if (e.Hidden) return LabWhy.Hidden;
+            if (_xDone.Contains(e.Id)) return LabWhy.Done;
+            missing = e.Requires.Where(q => !RequirementStands(q)).ToArray();
+            if (missing.Length > 0) return LabWhy.Missing;
+            if (M.LabBench.Length == 0) return LabWhy.NoLab;
+            if (_labJob.Length > 0) return _labJob == job ? LabWhy.Running : LabWhy.Busy;
+            if (e.WaterKg > 0 && CleanWaterKg() - e.WaterKg < LabFloorKg) return LabWhy.Floor;
+            return LabWhy.Ok;
+        }
+        return LabWhy.Unknown;
+    }
+
+    string JobLabel(string job) => job.StartsWith("node:", StringComparison.Ordinal) && Tk.Index.TryGetValue(job[5..], out int k) ? Tk.Nodes[k].Label
+        : job.StartsWith("exp:", StringComparison.Ordinal) && Exp(job[4..]) is { } e ? e.Label : job;
+
+    double JobNeedS(string job) => job.StartsWith("node:", StringComparison.Ordinal) && Tk.Index.TryGetValue(job[5..], out int k) ? Tk.Nodes[k].Research?.LabS ?? 0
+        : job.StartsWith("exp:", StringComparison.Ordinal) && Exp(job[4..]) is { } e ? e.LabS : 0;
+
+    void SetLabNote(string text) { _labNote = text; _labNoteSol = _time / M.SolS; }
+
+    /// <summary>The inputs phase: a lab order. Empty job: cancel the running one (its samples stay spent, its water stays used).</summary>
+    void LabOrderTaken(LabOrder o)
+    {
+        if (o.Job.Length == 0)
+        {
+            if (_labJob.Length == 0) return;
+            SetLabNote($"cancelled:{_labJob}");
+            _labJob = ""; _labDoneS = _labDrawnKg = _labBurnedKg = 0;
+            return;
+        }
+        var why = StartWhy(o.Job, out _);
+        if (why != LabWhy.Ok) { SetLabNote($"refused:{o.Job}:{why}"); return; }
+        if (o.Job.StartsWith("node:", StringComparison.Ordinal))
+        {
+            int need = Tk.Nodes[Tk.Index[o.Job[5..]]].Research!.Samples;
+            _samples -= need; _samplesUsed += need;
+        }
+        _labJob = o.Job; _labDoneS = _labDrawnKg = _labBurnedKg = 0;
+        SetLabNote($"started:{o.Job}");
+    }
+
+    /// <summary>The pose: how hard a lab converter wants to run for the job (the term that holds it, or 1 for none). The bench runs while a
+    /// job runs; the wet bench and the fume hood at the experiment's own water rate for the crew at the bench, until its water is drawn.</summary>
+    double LabWant(int c, out byte held)
+    {
+        held = HeldIdle;
+        var m = M;
+        if (_labJob.Length == 0) return 0;
+        if (m.CLab[c] == 1) { held = HeldNone; return 1; }
+        if (!_labJob.StartsWith("exp:", StringComparison.Ordinal) || Exp(_labJob[4..]) is not { } e || e.WaterKg <= 0 || e.LabS <= 0) return 0;
+        int l = m.CLab[c] == 2 ? Array.IndexOf(m.LabDraw, c) : Array.IndexOf(m.LabBurn, c);
+        if (l < 0) return 0;
+        double crew = LabCrewShare(l);
+        if (crew <= 0) { held = HeldCrew; return 0; }
+        double kg = m.CLab[c] == 2 ? e.WaterKg - e.LostKg : e.LostKg;
+        double left = kg - (m.CLab[c] == 2 ? _labDrawnKg : _labBurnedKg);
+        double rate = m.CInRate[m.CInStart[c]];   // its water in, kg/s at full run
+        if (kg <= 0 || left <= 1e-12 || rate <= 0) return 0;
+        double want = crew * kg / e.LabS * m.LabSeats[l] / rate;
+        held = HeldNone;
+        return Math.Min(want, left / (rate * m.Dt));
+    }
+
+    /// <summary>The share of lab l's bench seats with a colonist at them this tick.</summary>
+    double LabCrewShare(int l)
+    {
+        var m = M;
+        int b = m.CBuilding[m.LabBench[l]], o = m.BOperate[b];
+        return o < 0 ? 1 : Math.Min(1, (double)_oAt[o] / m.OSeats[o]);
+    }
+
+    /// <summary>The apply phase, after the converters ran: the job moves as far as the benches ran (power, crew, wear) and the water let it.</summary>
+    void LabApply(double dt)
+    {
+        var m = M;
+        _labRate = 0; _labHeld = 0;
+        if (_labJob.Length == 0 || m.LabBench.Length == 0) return;
+        double doneS = 0;
+        byte held = 1;
+        for (int l = 0; l < m.LabBench.Length; l++)
+        {
+            int cb = m.LabBench[l];
+            double crew = LabCrewShare(l);
+            if (crew <= 0) continue;
+            double share = Math.Min(1, _r.ConvRun[cb] / crew);
+            byte why = share < 1 - 1e-6 ? (byte)2 : (byte)0;
+            foreach (int cw in new[] { m.LabDraw[l], m.LabBurn[l] })
+            {
+                if (cw < 0) continue;
+                double ran = _r.ConvRun[cw] * m.CInRate[m.CInStart[cw]] * dt;
+                if (m.CLab[cw] == 2) _labDrawnKg += ran; else _labBurnedKg += ran;
+                double want = _p.ConvWant[cw];
+                if (want > 1e-12 && _r.ConvRun[cw] / want < share - 1e-6) { share = _r.ConvRun[cw] / want; why = 3; }
+            }
+            held = Math.Min(held, why);
+            doneS += crew * m.LabSeats[l] * share * dt;
+        }
+        _labDoneS += doneS;
+        _labRate = doneS / dt;
+        _labHeld = held;
+        double need = JobNeedS(_labJob);
+        if (need <= 0 || _labDoneS < need) return;
+        string job = _labJob;
+        _labJob = ""; _labDoneS = _labDrawnKg = _labBurnedKg = 0; _labRate = 0;
+        if (job.StartsWith("node:", StringComparison.Ordinal)) _tDone = _tDone.Append(job[5..]).ToArray();
+        else if (Exp(job[4..]) is { } e)
+        {
+            _xDone = _xDone.Append(e.Id).ToArray();
+            _points += e.Points;
+            PayIn(e.Points * Tk.PointsToMs);
+        }
+        SetLabNote($"done:{job}");
+    }
+
+    // =============================================================================================
+    // samples
+    // =============================================================================================
+
+    /// <summary>A deposit a colonist's survey found: they bring its cores in.</summary>
+    void SamplesFromSurvey() { if (Tk.On) _samples += Tk.SamplesPerSurveyFind; }
+
+    /// <summary>A deposit vehicle v's radar found: its samples ride aboard until it is back on a pad.</summary>
+    void SamplesFromRadar(int v)
+    {
+        if (!Tk.On || v < 0) return;
+        if (_vSamples.Length <= v) Array.Resize(ref _vSamples, VehicleCount);
+        _vSamples[v] += Tk.SamplesPerRadarFind;
+    }
+
+    /// <summary>Vehicle v stands on a pad: the samples aboard go to the lab.</summary>
+    void SamplesHandedIn(int v)
+    {
+        if (v < 0 || v >= _vSamples.Length || _vSamples[v] == 0) return;
+        _samples += _vSamples[v]; _vSamples[v] = 0;
+    }
+
+    // =============================================================================================
+    // the picture
+    // =============================================================================================
+
+    TechSnap? TechPicture()
+    {
+        if (!Tk.On) return null;
+        TechRefresh();
+        var key = (_tKey.Layout, _tKey.Done, _tKey.Made, _labJob, _samples, _xDone.Length);
+        List<TechNodeSnap> nodes;
+        Dictionary<string, KindLockSnap> locks;
+        if (_techSnap != null && key == _techSnapKey) { nodes = (List<TechNodeSnap>)_techSnap.Nodes; locks = (Dictionary<string, KindLockSnap>)_techSnap.Locks; }
+        else
+        {
+            nodes = new List<TechNodeSnap>(Tk.Nodes.Count);
+            for (int i = 0; i < Tk.Nodes.Count; i++)
+            {
+                var n = Tk.Nodes[i];
+                var stage = !_tOpen[i] ? TechStage.Locked : _tMadeB[i] ? TechStage.MadeOnMars : _tRes[i] ? TechStage.Researched : _tLit[i] ? TechStage.FromEarth : TechStage.Open;
+                bool fogged = Tk.FogStepsShown >= 0 && _tSteps[i] > Tk.FogStepsShown;
+                var kinds = n.Kinds.Select(k => new TechKindSnap(k, M.Data.Buildings[k].Name, _tStanding.Contains(k), Tk.NeedsResearch(M.Data.Buildings[k]))).ToArray();
+                string job = "node:" + n.Id;
+                var why = n.Research == null ? (n.Future ? LabWhy.Future : LabWhy.NothingToResearch) : StartWhy(job, out var miss);
+                nodes.Add(new TechNodeSnap(n.Id, n.Label, n.Row, n.Slot, n.Chain, n.Parents.ToArray(), n.Words, stage, _tLit[i], fogged, n.Future,
+                    n.Research?.LabS ?? 0, n.Research?.Samples ?? 0, kinds, why)
+                { DarkParents = n.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray() });
+            }
+            locks = new Dictionary<string, KindLockSnap>(StringComparer.Ordinal);
+            foreach (var def in M.Data.Buildings.Values)
+                if (def.Menu != null && KindLock(def.Id) is { } lk) locks[def.Id] = lk;
+        }
+        var exps = new List<ExperimentSnap>(Tk.Experiments.Count);
+        foreach (var e in Tk.Experiments)
+        {
+            if (e.Hidden) continue;   // old rule: hidden from the lab while its plant is not in the data
+            var why = StartWhy("exp:" + e.Id, out var miss);
+            exps.Add(new ExperimentSnap(e.Id, e.Label, e.LabS, e.WaterKg, e.LostKg, e.Points, why, miss));
+        }
+        LabJobSnap? jobSnap = null;
+        if (_labJob.Length > 0)
+        {
+            bool isNode = _labJob.StartsWith("node:", StringComparison.Ordinal);
+            var e = isNode ? null : Exp(_labJob[4..]);
+            jobSnap = new LabJobSnap(_labJob, JobLabel(_labJob), isNode, _labDoneS, JobNeedS(_labJob), _labRate, e?.WaterKg ?? 0, e?.LostKg ?? 0, _labDrawnKg + _labBurnedKg, _labBurnedKg)
+                { Held = (LabHeld)_labHeld };
+        }
+        int aboard = 0; foreach (int s in _vSamples) aboard += s;
+        var snap = new TechSnap
+        {
+            Nodes = nodes, Locks = locks, Experiments = exps, Job = jobSnap, Samples = _samples, SamplesAboard = aboard, SamplesUsed = _samplesUsed, Points = _points,
+            Labs = M.LabBench.Length, FloorKg = LabFloorKg, CleanWaterKg = CleanWaterKg(), Note = _labNote, NoteSol = _labNoteSol, AllOpen = _techAll,
+            PointsToMs = Tk.PointsToMs, FogStepsShown = Tk.FogStepsShown,
+        };
+        _techSnap = snap; _techSnapKey = key;
+        return snap;
+    }
+}
