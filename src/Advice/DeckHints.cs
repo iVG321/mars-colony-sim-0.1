@@ -5,19 +5,36 @@ namespace MarsColony.Advice;
 
 /// <summary>
 /// HALE-9's hints: a few one-line hints fired by the situation, each with a button that does the thing: it puts a building in the
-/// player's hand ("place:KIND") or buys a depot drop ("depot:ITEM"). A hint with nothing doable is never made: that stays a notice.
+/// player's hand ("place:KIND") or buys a depot drop ("depot:ITEM"). A hint with nothing doable is never made (but for the full store row): that stays a notice.
 /// Read from the snapshot, the forecast and data/hints.json only; recomputed per snapshot, a handful of passes over the buildings.
 /// </summary>
 public static partial class Deck
 {
-    /// <summary>A row that tells the player to build homes gets the button that does it: the home kind in the hand, unless one is
-    /// already placed (then the row's words are the site's to answer).</summary>
+    /// <summary>A row that tells the player to build homes gets the button that does it: the home kind in the hand, unless
+    /// <see cref="HomeToPlace"/> says there is none to place (then the row's words are the site's or the ship's to answer).</summary>
     static Need HomeButton(Need n, ColonySnapshot s, GameData data)
     {
         string kind = data.Hints.HomeKind;
-        if (kind.Length == 0 || !data.Buildings.TryGetValue(kind, out var d) || s.Buildings.Any(b => b.Kind == kind && b.Work is not { Down: true })) return n;
+        if (kind.Length == 0 || !data.Buildings.TryGetValue(kind, out var d) || !HomeToPlace(s, data)) return n;
         if (s.Tech is { } t && t.Locks.TryGetValue(kind, out var lk)) return n with { Verb = "Tech map: " + LockShort(t, lk), Press = "tech:" + lk.Node };
         return n with { Verb = "Place " + d.Name.ToLowerInvariant(), Press = "place:" + kind };
+    }
+
+    /// <summary>A home worth putting in the hand: none is being raised, and either none stands yet or a kit for one more waits in the
+    /// stores. (Before, one standing home hid the button for good: a kit lay on the pad while a crowded landing killed 12.)</summary>
+    static bool HomeToPlace(ColonySnapshot s, GameData data)
+    {
+        string kind = data.Hints.HomeKind;
+        bool stands = false;
+        foreach (var b in s.Buildings)
+        {
+            if (b.Kind != kind || b.Work is { Down: true }) continue;
+            if (b.Work != null) return false;
+            stands = true;
+        }
+        if (!stands) return true;
+        return data.Buildings.TryGetValue(kind, out var d) && d.KitResource is { } kr && d.Cost.KitKg > 0
+            && Stores(s).TryGetValue(kr, out var x) && x.Level >= d.Cost.KitKg * (1 - 1e-6);
     }
 
     /// <summary>The hints now, most pressing first: a storm the battery will not carry, spares running out, bunks for a crew ship ahead,
@@ -95,8 +112,42 @@ public static partial class Deck
                 Add(Buy(string.Format(Inv, "Spares out in ~{0:0} sols", so), string.Format(Inv, "at the present wear; a crate ({0:0} kg) lands in {1:0.0} sols", crate.Kg, e.DropSols), Tone.Notice, crate, "spares"));
         }
 
+        // a machine's by-product filling its stores (hints.json full_store): one row from the share on, with the button when there is
+        // something to do and the reason when there is not. Its tone comes from the store's level alone, never from the machine's state
+        // this tick: a full heap lets the furnace run in fits, and a tone that followed it slowed the game at every fit
+        foreach (var (res, kinds) in h.FullStore)
+        {
+            if (!st.TryGetValue(res, out var fs) || fs.Capacity <= 0 || fs.Level < fs.Capacity * h.FullStoreShare) continue;
+            var maker = s.Buildings.FirstOrDefault(b => b.Work == null && !b.Off && b.Parts.Any(p => p.Out.Any(o => o.Resource == res)));
+            if (maker == null) continue;
+            bool full = fs.Level >= fs.Capacity * h.FullStoreFullShare;
+            var words = h.FullStoreWords;
+            string store = Why.StoreName(s.Labels, res);
+            string Say(string key, string kind = "", string what = "") => words[key].Replace("{store}", store).Replace("{maker}", maker.Name.ToLowerInvariant())
+                .Replace("{pct}", (fs.Level / fs.Capacity * 100).ToString("0", Inv)).Replace("{kind}", Name(kind).ToLowerInvariant()).Replace("{what}", what);
+            string title = Cap(Say(full ? "full" : "filling")), then = Say(full ? "full_then" : "filling_then");
+            Tone tone = full ? Tone.Warning : Tone.Notice;
+            string? offer = null, building = null, shortOf = null;
+            foreach (var kind in kinds)
+            {
+                if (!data.Buildings.TryGetValue(kind, out var fd)) continue;
+                if (raising.GetValueOrDefault(kind) > 0) { building = Say("building", kind); continue; }
+                if (fd.Cost.KitKg > 0)
+                {
+                    if (placed.GetValueOrDefault(kind) == 0 && KitWaits(kind)) { offer = kind; break; }
+                }
+                else if (fd.Cost.Local.All(l => st.TryGetValue(l.Key, out var x) && x.Level >= l.Value)) { offer = kind; break; }
+                else shortOf = Say("short", kind, string.Join(", ", fd.Cost.Local.Select(l =>
+                    string.Format(Inv, "{0:0} kg of {1} ({2:0} now)", l.Value, Why.Res(s.Labels, l.Key), st.TryGetValue(l.Key, out var x) ? x.Level : 0))));
+            }
+            if (offer != null)
+                Add(Place(title, $"{then}; {Say(data.Buildings[offer].Cost.KitKg > 0 ? "kit" : "materials")}", tone, offer, "industry") with { Lift = true });
+            else
+                list.Add(new Need(title, (building ?? shortOf) is { } why ? $"{then}; {why}" : then, tone, "industry", null) { Lift = true });
+        }
+
         // bunks for a crew ship ahead
-        if (e != null && h.HomeKind.Length > 0 && placed.GetValueOrDefault(h.HomeKind) == 0
+        if (e != null && h.HomeKind.Length > 0 && HomeToPlace(s, data)
             && e.Ships.Where(x => x.State == ShipState.Flying && x.Seats > 0).OrderBy(x => x.LandSol).FirstOrDefault() is { } ship
             && ship.LandSol - s.Sol <= h.BunksLeadSols && e.BunksFree < ship.Seats
             && f?.CrowdedShip != ship.Label)   // a crowded landing ahead for this ship: its row speaks for it (one row, one sol)

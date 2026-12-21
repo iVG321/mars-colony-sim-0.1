@@ -2,7 +2,7 @@
 
 A Mars colony sim that scales to 1000+ colonists. A clean rebuild of the old game's core.
 
-**Read [ARCHITECTURE.md](ARCHITECTURE.md) first.** It is the constitution: every change follows it.
+**Read [SOUL.md](SOUL.md) first:** what the game should feel like. Then [ARCHITECTURE.md](ARCHITECTURE.md): the constitution, every change follows it.
 
 ## Layout
 

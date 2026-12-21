@@ -373,6 +373,15 @@ public sealed class HintsDef
     public IReadOnlyList<string> DepotPick { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> StormPlace { get; init; } = Array.Empty<string>();
     public string HomeKind { get; init; } = "";
+    /// <summary>By resource: the kinds offered when a machine's by-product fills its stores past FullStoreShare, in order.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> FullStore { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
+    public double FullStoreShare { get; init; } = 0.6;
+    /// <summary>From this share on the store counts as full (a warning).</summary>
+    public double FullStoreFullShare { get; init; } = 0.97;
+    /// <summary>The top strip cells the full store row never sits above in what needs you.</summary>
+    public IReadOnlyList<string> FullStoreUnder { get; init; } = Array.Empty<string>();
+    /// <summary>The full store row's words, by key; {store}, {maker}, {pct}, {kind} and {what} are filled in.</summary>
+    public IReadOnlyDictionary<string, string> FullStoreWords { get; init; } = new Dictionary<string, string>();
     /// <summary>Forecast harms further ahead than this are notices, inside it warnings; inside the critical lead, critical (sols).</summary>
     public double AlarmWarningWithinSols { get; init; } = 20;
     public double AlarmCriticalWithinSols { get; init; } = 5;

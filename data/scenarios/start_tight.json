@@ -1,5 +1,5 @@
 {
-  "_about": "Tight-power start (M1 view brief, 2026-12-15): the 4-crew start on half a power plant, so the solver has to cut. 3 solar tiles instead of 6, the small Kilopower instead of the 6.7 kW one, and the three stand-in loads (a grow room in the food band, a workshop in industry, a lab in research) so the cuts fall by band and the bump and the switch have something to move. Same stores as start_4crew.",
+  "_about": "Tight-power start (M1 view brief, 2026-12-15): the 4-crew start on half a power plant, so the solver has to cut. 3 solar tiles instead of 6, the small Kilopower instead of the 6.7 kW one, and the three stand-in loads (a grow room in the food band, a workshop in industry, a lab in research) so the cuts fall by band and the bump and the switch have something to move. Same stores as start_4crew. The base's east hatch is left free for homes, as there (12-21: the stand-ins stood across it, so no crew quarters fitted, the first ship landed crowded and 8 died).",
 
   "crew_per_site": 4,
 
@@ -8,8 +8,8 @@
       "id": "base",
       "x": 0, "y": 0,
       "ground": [
-        { "id": "ice-near", "kind": "icy_soil", "x": 34, "y": -4, "w": 24, "d": 20,
-          "note": "Shallow icy ground east of the base (data/ground.json icy_soil): where an ice drill may stand. Past the industry plots README places (digger 30,-25) and the scale copies' extras at x 17, inside the flat ground round the base" }
+        { "id": "ice-near", "kind": "icy_soil", "x": 34, "y": 30, "w": 24, "d": 20,
+          "note": "Shallow icy ground north-east of the base (data/ground.json icy_soil), as in start_4crew: where an ice drill may stand, clear of the homes' east line" }
       ],
       "buildings": [
         { "kind": "base_t1", "id": "base", "x": 0, "y": 0, "start": { "water_clean_kg": 600, "water_dirty_kg": 65, "food_kg": 330, "n2_bottled_kg": 30 } },
@@ -21,10 +21,10 @@
         { "kind": "solar_tile", "id": "solar-2", "x": 0.0, "y": -9 },
         { "kind": "solar_tile", "id": "solar-3", "x": 2.5, "y": -9 },
         { "kind": "battery_bank", "id": "battery", "x": 2, "y": 6, "start": { "power_frac": 1.0 } },
-        { "kind": "kilopower_small", "id": "kilopower", "x": 2, "y": 38 },
-        { "kind": "dummy_grow", "id": "grow", "x": 17, "y": -6 },
-        { "kind": "dummy_workshop", "id": "workshop", "x": 17, "y": 1 },
-        { "kind": "dummy_lab", "id": "lab", "x": 17, "y": 8 }
+        { "kind": "kilopower_small", "id": "kilopower", "x": -30, "y": -40 },
+        { "kind": "dummy_grow", "id": "grow", "x": 17, "y": -14 },
+        { "kind": "dummy_workshop", "id": "workshop", "x": 24, "y": -14 },
+        { "kind": "dummy_lab", "id": "lab", "x": 31, "y": -14 }
       ]
     }
   ],

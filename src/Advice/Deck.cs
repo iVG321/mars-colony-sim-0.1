@@ -23,9 +23,11 @@ public sealed record DeckCard(string Title, string Sub, string Status, Tone Stat
 public sealed record Need(string Title, string Detail, Tone Tone, string Cell, string? BuildingId)
 {
     /// <summary>A hint's button: its verb ("Place crew quarters") and the press id it sends ("place:crew_quarters", "depot:spares_crate").
-    /// Only a row with one may be a warning born of a hint; without one it is a notice.</summary>
+    /// Only a row with one may be a warning born of a hint (but for a full store); without one it is a notice.</summary>
     public string? Verb { get; init; }
     public string? Press { get; init; }
+    /// <summary>The full store row: it moves up in its tone, past everything that is not life support (hints.json full_store_under).</summary>
+    public bool Lift { get; init; }
 }
 
 /// <summary>One top strip cell: a small-caps label, the amount and its unit, an optional second amount, and the forecast words beside it.</summary>
@@ -355,7 +357,24 @@ public static partial class Deck
         needs.AddRange(EarthNeeds(s, f, data));
         needs.AddRange(StormNeeds(s, f));
         needs.AddRange(Hints(s, f, data));
-        return needs.OrderByDescending(n => n.Tone).Take(MaxNeeds).ToList();   // a stable sort: same tone keeps its order
+        var sorted = needs.OrderByDescending(n => n.Tone).ToList();   // a stable sort: same tone keeps its order
+        LiftRow(sorted, data.Hints);
+        return sorted.Take(MaxNeeds).ToList();
+    }
+
+    /// <summary>Move the full store row up so the small rows do not hide it: within its tone, to just under the last life support row
+    /// (a cell of hints.json full_store_under, or the home to build), or to the tone's top when there is none. No other row moves.</summary>
+    static void LiftRow(List<Need> rows, HintsDef h)
+    {
+        int from = rows.FindIndex(n => n.Lift);
+        if (from < 0) return;
+        var row = rows[from];
+        rows.RemoveAt(from);
+        int to = rows.FindIndex(n => n.Tone <= row.Tone);
+        if (to < 0) to = rows.Count;
+        for (int i = to; i < rows.Count && rows[i].Tone == row.Tone; i++)
+            if (h.FullStoreUnder.Contains(rows[i].Cell) || rows[i].Press == "place:" + h.HomeKind) to = i + 1;
+        rows.Insert(to, row);
     }
 
     /// <summary>HALE-9's one line: a warning or worse first; then a goal just met; then the most urgent need; else the forecast's
@@ -365,7 +384,7 @@ public static partial class Deck
     {
         static string Say(Need n) => n.Detail.Length > 0 ? $"{n.Title}: {n.Detail}" : n.Title;
         // of the loudest rows, the first with a button: HALE-9 speaks for the one the player can act on
-        var top = needs.Count > 0 && needs[0].Tone >= Tone.Warning ? needs.TakeWhile(n => n.Tone == needs[0].Tone).FirstOrDefault(n => n.Press != null) ?? needs[0]
+        var top = needs.Count > 0 && needs[0].Tone >= Tone.Warning ? needs.TakeWhile(n => n.Tone == needs[0].Tone).FirstOrDefault(n => n.Press != null && !n.Lift) ?? needs[0]
             : needs.Count > 0 ? needs[0] : null;
         if (top != null && top.Tone >= Tone.Warning) return (Say(top), top.Tone, top);
         if (GoalNews(s, data.Earth.GoalNewsSols) is { } met) return (GoalPaid(s, met), Tone.Good, null);
