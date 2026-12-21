@@ -18,6 +18,8 @@ public static class Program
     internal static bool Drive;
     internal static double DriveCheckSol = double.NaN;
     internal static double PaceMs;
+    /// <summary>--save-for: depot lines the hint player saves up for, in order. Until each is bought it buys nothing else off the depot.</summary>
+    internal static readonly List<string> SaveFor = new();
     internal static string? SaveTo;
     internal static ulong? MapSeed;
 
@@ -64,6 +66,7 @@ public static class Program
                 case "--drive-check": DriveCheckSol = double.Parse(args[++i], Inv); Drive = true; break; // at that sol: save, load, run both an hour, compare
                 case "--dig": Dig = true; break; // a player who places a dig site on the first found icy regolith and a soil oven, then watches the hauls (HaulBot.cs)
                 case "--scout": Scouts = int.Parse(args[++i], Inv); break; // N colonists survey the orbital hints on foot by day (ScoutBot.cs)
+                case "--save-for": SaveFor.AddRange(args[++i].Split(',')); followHints = true; break; // item[,item...]: the hint player saves for these depot lines and buys each the moment the account holds its price
                 case "--follow-hints": followHints = true; break; // a player who presses HALE-9's hint buttons: every 6 sim hours, the most pressing hint's button
                 case "--place-auto": // kind[,kind...]: sites placed at the start where Spots.Find puts them (a free dock, else rings round the base)
                     foreach (var k in args[++i].Split(',')) places.Add(new PlaceOrder(k, double.NaN, double.NaN, 0));
@@ -100,10 +103,20 @@ public static class Program
     static void FollowHint(ColonyHost host, HashSet<string> failed)
     {
         var s = host.Snapshot();
+        while (SaveFor.Count > 0 && s.Earth?.Depot.FirstOrDefault(d => d.Item == SaveFor[0]) is not { Left: > 0 }) SaveFor.RemoveAt(0);
+        if (SaveFor.Count > 0 && s.Earth is { } e && e.Depot.First(d => d.Item == SaveFor[0]) is var want && e.MsHeld >= want.Price)
+        {
+            host.Order(new DepotOrder(want.Item));
+            host.ApplyOrders();
+            Console.WriteLine($"  bot sol {s.Sol:0.00}: saved up, buys {want.Label} for {want.Price:0} MS");
+            SaveFor.RemoveAt(0);
+            return;
+        }
         var f = host.Forecast(10);
         foreach (var h in Deck.Hints(s, f, host.Data))
         {
             if (h.Press is not { } press || failed.Contains(press)) continue;
+            if (SaveFor.Count > 0 && press.StartsWith("depot:", StringComparison.Ordinal)) continue;
             if (press.StartsWith("place:", StringComparison.Ordinal))
             {
                 string kind = press[6..];

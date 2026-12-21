@@ -119,3 +119,30 @@ material masses and Earth core prices (earth.json `kit:habitat_*`); `dig_m3` and
   (the forecast shows it).
 - A 90-degree turned big home draws its bunk grid in its own frame, while the crew walk the world grid. Exact only at 0 and 180 degrees.
 - `dev_50crew` dies of thirst at sol 10 on main too (the water recyclers' limit), unrelated to homes.
+
+## Fixes before the merge (12-21, review findings)
+- **The ladder is reachable from the normal start.** The base's only free hatch is its east one (the airlock has the west), and the
+  Kilopower's 30 m keep-out from homes and the battery and solar row covered it. `start_4crew.json` now keeps the east line free: the
+  solar row and the battery stand south (y -12), the Kilopower 50 m south-west (-30, -40), the icy patch north-east (34, 30), out of a
+  vault's reach and its drill's 15 m keep-out. `--place-auto habitat_inflatable,habitat_vault` puts the inflatable on the base (10, 0) and
+  the vault on its far hatch (29, 0); a vault alone docks on the base (20, 0). The depot sells the first rung before the next window
+  (about sol 830): an inflatable kit (43 MS), the vault's Earth core (7 MS) and two passage kits (4 MS), at its 1.8x of the catalogue.
+- **HALE-9: a new home's warm-up froze the lived-in base.** A vault built in a 4-crew colony asked its 6 kW heater in the life support
+  band (it starts at the ground's -70 C), took an equal share of a short battery and left the base at 6 C. An empty room under the life
+  support floor (nobody standing in it, nobody's bed in it) now warms in the homes band; the floor is life support again once anyone is in
+  it or once it is over the floor (HeatWear.PoseHeat, one more count in the colonist pass). Same run after: the base held 15.8 C at worst.
+- **The dev colonies open settled.** Every reactor started cold on a 6 h ramp, so at 08:00 the 1000-crew colony cut 156 life support and
+  homes demands. Scenario `running_h` (24 in dev_200crew and dev_1000crew) starts the generators past their ramp: 0 such cuts in 4 sols.
+- `crew.json bunk_grid_seats` (9) replaces the `> 8` in Walk.Spot.
+- Runner `--save-for item[,item]`: the hint player saves up for those depot lines and buys each as soon as it can.
+
+| run (cloud, Release) | result |
+|---|---|
+| normal start, `--save-for` 4 solar tiles then the inflatable and the vault core, `--place-auto habitat_inflatable,habitat_vault --sols 60` | inflatable bought sol 18.75, standing by sol 25.8; the sol-52 crew sleep in it (4/6); 0 deaths, ledgers balanced; coldest lived-in room 18.2 C. The vault site has its core and waits for Mars bricks |
+| the same start with the industry's output stocked (scratch: 3 t bricks, 3 t parts, 200 kg polymer), vault only | dug and built by sol ~20, 24 C, the sol-52 crew move in (4/24), 0 deaths |
+| `--check-saves 20 --sols 100`, `dev_200crew --check-saves 5 --sols 15`, `--check-build`, `start_tight --sols 60`, `--sols 100`, `dev_200crew --sols 60` | pass, 0 deaths |
+| `dev_1000crew --bench 3000` | 0.373 ms/tick (branch before these fixes 0.431, same box) |
+
+Gap the run shows: the vault's 2.5 t parts, 3 t bricks and 150 kg polymer do not come in 60 sols at 4 crew (78 kg of parts by sol 60,
+no bricks; one polymer plant makes 150 kg in about 125 sols). The vault is a sol 100+ building for a small colony unless the industry
+speeds up. An empty home also costs its full night heat (an inflatable about 3.5 kW at -90 C), so the first rung wants more power first.

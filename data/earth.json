@@ -107,7 +107,10 @@
       "kit:solar_tile":   { "count": 4, "price": 5,  "note": "A tile kit: the cell packs of 0.1 (about 1 kW at noon in clear air)" },
       "kit:battery_bank": { "count": 1, "price": 11, "note": "A second bank: the night, and the storm's dim sols, on stored power" },
       "kit:greenhouse": { "count": 1, "price": 22, "note": "The first sunlit greenhouse (food ladder, 12-21): without it the only food building in reach before the next window (about sol 830) is the pad's grow module. About 1.8x the catalogue's 12. Its berm is 400 kg of the digger's regolith (lever)" },
-      "kit:algae_tanks": { "count": 1, "price": 11, "note": "A small algae skid: about 0.7 kg food a sol for 4 kW. About 1.8x the catalogue's 6 (lever)" }
+      "kit:algae_tanks": { "count": 1, "price": 11, "note": "A small algae skid: about 0.7 kg food a sol for 4 kW. About 1.8x the catalogue's 6 (lever)" },
+      "kit:habitat_inflatable": { "count": 1, "price": 43, "note": "The first rung of the habitat ladder (12-21): six bunks before the next window (about sol 830). About 1.8x the catalogue's 24 (lever)" },
+      "kit:habitat_vault": { "count": 1, "price": 7, "note": "The bermed vault's Earth core (amine plant, fans, controls): the vault itself is Mars-made. About 1.8x the catalogue's 4 (lever)" },
+      "kit:passage": { "count": 2, "price": 4, "note": "A 5 m fabric tube, to join rooms before the next window. About 1.8x the catalogue's 2 (lever)" }
     }
   },
 

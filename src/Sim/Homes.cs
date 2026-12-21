@@ -21,6 +21,7 @@ public sealed partial class Colony
     // ---- scratch: rebuilt each tick from the colonists, never state
     [NotSaved] int[] _placeTaken = Array.Empty<int>();   // per place: beds taken
     [NotSaved] int[] _volBodies = Array.Empty<int>();    // per volume: colonists standing inside it now
+    [NotSaved] int[] _volBeds = Array.Empty<int>();      // per volume: colonists whose bed is in it
     [NotSaved] double[] _placeDSleep = Array.Empty<double>(), _volDWarm = Array.Empty<double>();
     [NotSaved] double _crowdDSleep;
 
@@ -47,7 +48,7 @@ public sealed partial class Colony
 
     void HomesScratch(Model m)
     {
-        _placeTaken = new int[m.PBuilding.Length]; _volBodies = new int[m.VolumeCount];
+        _placeTaken = new int[m.PBuilding.Length]; _volBodies = new int[m.VolumeCount]; _volBeds = new int[m.VolumeCount];
         _placeDSleep = new double[m.PBuilding.Length]; _volDWarm = new double[m.VolumeCount];
     }
 
@@ -110,16 +111,22 @@ public sealed partial class Colony
         return b >= 0 ? M.BStandVolume[b] : -1;
     }
 
-    /// <summary>The colonists standing in each room now (scratch: the heat pose counts them afresh each tick, so a loaded save heats as the
+    /// <summary>Nobody stands in room v and nobody's bed is in it: an empty room (a home just built, still warming up).</summary>
+    bool RoomEmpty(int v) => v < _volBodies.Length && _volBodies[v] == 0 && _volBeds[v] == 0;
+
+    /// <summary>The colonists standing in each room now, and whose beds are in each (scratch: the heat pose counts them afresh each tick, so a loaded save heats as the
     /// run that never saved).</summary>
     void CountBodies()
     {
-        Array.Clear(_volBodies);
+        Array.Clear(_volBodies); Array.Clear(_volBeds);
+        var m = M;
         for (int i = 0; i < _alive.Length; i++)
         {
             if (!_alive[i]) continue;
             int v = VolumeAt(i);
             if (v >= 0) _volBodies[v]++;
+            int p = _bed[i] >= 0 ? m.BPlace[_bed[i]] : -1, bv = p >= 0 ? m.PVolume[p] : -1;
+            if (bv >= 0) _volBeds[bv]++;
         }
     }
 

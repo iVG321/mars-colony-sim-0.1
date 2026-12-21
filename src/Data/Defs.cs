@@ -301,6 +301,9 @@ public sealed class ScenarioDef
     public ScaleDef? Scale { get; init; }
     /// <summary>The vehicles at the start (data/vehicles.json kinds), each on its pad.</summary>
     public IReadOnlyList<ScenarioVehicle> Vehicles { get; init; } = Array.Empty<ScenarioVehicle>();
+    /// <summary>How long the colony has been running when the game opens (s): every generator standing at the start is this far into its
+    /// life, so a reactor past its ramp gives full power at the first tick. 0: everything just switched on.</summary>
+    public double RunningS { get; init; }
 }
 
 /// <summary>Everything loaded from data/.</summary>

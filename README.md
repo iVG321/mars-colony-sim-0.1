@@ -124,7 +124,7 @@ dotnet run -c Release --project src/Runner -- --sols 100              # the 4-cr
 dotnet run -c Release --project src/Runner -- --scenario data/scenarios/start_tight.json --sols 60 --hour 8   # tight start: the cold dawn and its why line
 dotnet run -c Release --project src/Runner -- --crew 1000 --bench 3000  # tick budget: 1000 colonists, ms/tick
 dotnet run -c Release --project src/Runner -- --crew 1000 --sols 2 --every 1 --horizon 2
-dotnet run -c Release --project src/Runner -- --sols 3 --trace-sites --place grow_module,16,6 --place solar_tile,10,-9   # sites from the pad, hour by hour
+dotnet run -c Release --project src/Runner -- --sols 3 --trace-sites --place grow_module,16,6 --place solar_tile,-7.5,-12   # sites from the pad, hour by hour
 dotnet run -c Release --project src/Runner -- --build-run --sols 10 --place grow_module,16,6 --place workshop,8,0 --place regolith_digger,30,-25 --place smelter,22,-30   # when each site stands, waits at the pad, how full each plant's seat was by day (reads only the snapshot: the same file runs on main for a before/after)
 dotnet run -c Release --project src/Runner -- --check-build   # placement refusals, sites built, cancel and take-down give the kit back
 dotnet run -c Release --project src/Runner -- --sols 60 --every 4 --manifest 40,seat,2 --manifest 40,food_pallet,1   # Earth: ships, goals, the manifest and Earth's word on its seats

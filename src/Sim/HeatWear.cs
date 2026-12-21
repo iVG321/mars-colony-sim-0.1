@@ -153,7 +153,9 @@ public sealed partial class Colony
             double t = _volT[v], cap = m.VCap[v];
             double free = _volMachW[v] + BodiesW(v) - Heat.WallLossW(1, m.VUA[v], t, Heat.GroundK(outsideK, m.GroundMeanK, m.VDamp[v]));
             double To(double target) => cap * (target - t) / dt - free; // heater W that lands exactly on the target this tick
-            double ls = Math.Clamp(To(h.LifeSupportFloorK), 0, m.VHeaterW[v]);
+            // an empty room still under the life support floor (a home just built warms up from the ground's cold) warms on the homes band:
+            // its warm-up must not take a lived-in room's life support heat (HALE-9). Once over the floor, or once anyone is in it, the floor is life support
+            double ls = t < h.LifeSupportFloorK && RoomEmpty(v) ? 0 : Math.Clamp(To(h.LifeSupportFloorK), 0, m.VHeaterW[v]);
             double cf = Math.Max(0, Math.Clamp(To(h.ComfortFloorK), 0, m.VHeaterW[v]) - ls);
             double radCap = m.VRadM2[v] > 0 ? Heat.RadiatorW(m.VEps[v], m.Sigma, m.VRadM2[v], t - m.VApproach[v], m.SinkK) : 0;
             _volLsAsk[v] = ls; _volCfAsk[v] = cf; _volRadCap[v] = radCap;

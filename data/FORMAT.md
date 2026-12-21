@@ -68,7 +68,9 @@ its card shows what is left in its main product's terms, and the forecast names 
   series with its walls (`regolith_conductivity`), and its walls see the ground, not the air: the year's mean outside temperature plus the
   outside swing damped by exp(-cover / skin depth) (`regolith_conductivity`, `regolith_bulk_density`, `regolith_specific_heat`, one Mars year).
   `heat_capacity_mj_k` sets how fast the room's own temperature moves. `heater_kw` is the room heater: up to `spine.json heat.life_support_floor_k`
-  it asks in the **life support** band (`band_of.heating`), from there to `comfort_floor_k` in the **homes** band (`comfort_heat`).
+  it asks in the **life support** band (`band_of.heating`), from there to `comfort_floor_k` in the **homes** band (`comfort_heat`). An empty
+  room still under the life support floor (nobody in it, nobody's bed in it: a home just built, warming up from the ground) asks all of
+  it in the homes band, so its warm-up never takes a lived-in room's life support heat.
   `radiator_m2`, `emissivity`, `loop_approach_k` and `pump_kw` are the room's radiator: it sheds heat over `cool_above_k` (Stefan-Boltzmann
   to `radiator_sink_k`), its pump asks in the life support band (`cooling`). Every machine's power lands in its room as heat,
   times the converter's `heat_share` (default 1; an electrolyser keeps `efficiency` as chemistry, so its heat_share is 1 - efficiency),
@@ -89,6 +91,7 @@ its card shows what is left in its main product's terms, and the forecast names 
   A finished repair sets it to new; the spares leave as scrap. Nothing latches: a job is open exactly while the part is worn.
 - On a solar **generator**, `dust_loss_per_sol` takes output; under `wear.clean_below` a cleaning job (`clean_h`, no spares) is posted.
 - A scenario's pad gets spares with `"start": { "spares_kg": N }` on its building.
+- A scenario's `"running_h": N` (default 0) opens the colony as if it had run N hours: every generator standing at the start is that far into its life, so a reactor is past its ramp at the first tick (the dev colonies use it so they open settled).
 
 ## Plants (industry)
 

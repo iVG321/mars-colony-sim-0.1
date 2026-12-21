@@ -145,6 +145,7 @@ public static class Loader
             Vehicles = vehicles,
             Name = Path.GetFileNameWithoutExtension(path),
             CrewPerSite = (int)Num(r, "crew_per_site", 4),
+            RunningS = Num(r, "running_h", 0) * 3600,
             Sites = sites, Links = links, Script = script, Scale = scale,
         };
     }

@@ -36,7 +36,7 @@ public sealed partial class Colony
     ulong _crewRng;
 
     // ---- numbers (from crew.json)
-    [NotSaved] double _walkSpeed, _rethinkS, _insideStayS, _choreShare, _choreS, _tendShare, _loadS;
+    [NotSaved] double _walkSpeed, _rethinkS, _insideStayS, _choreShare, _choreS, _tendShare, _loadS, _bunkGridSeats;
 
     void InitWalk(CrewDef crew)
     {
@@ -47,6 +47,7 @@ public sealed partial class Colony
         _crewRng = (ulong)crew.Need("seed");
         _tendShare = crew.Need("tend_share");
         _loadS = crew.Need("crate_load_min") * 60;
+        _bunkGridSeats = crew.Need("bunk_grid_seats");
         _cPhase = new byte[n]; _cAt = new int[n]; _cGoal = new int[n]; _cOut = new bool[n];
         _cX0 = new double[n]; _cY0 = new double[n]; _cT0 = new double[n]; _cX1 = new double[n]; _cY1 = new double[n]; _cT1 = new double[n];
         _cNext = new double[n]; _cStay = new double[n]; _cTicket = new long[n];
@@ -79,7 +80,7 @@ public sealed partial class Colony
         _lockDone = (long[])o._lockDone.Clone();
         _cVia = (double[])o._cVia.Clone(); _cViaN = (byte[])o._cViaN.Clone();
         _crewRng = o._crewRng;
-        _walkSpeed = o._walkSpeed; _rethinkS = o._rethinkS; _insideStayS = o._insideStayS; _choreShare = o._choreShare; _choreS = o._choreS; _tendShare = o._tendShare; _loadS = o._loadS;
+        _walkSpeed = o._walkSpeed; _rethinkS = o._rethinkS; _insideStayS = o._insideStayS; _choreShare = o._choreShare; _choreS = o._choreS; _tendShare = o._tendShare; _loadS = o._loadS; _bunkGridSeats = o._bunkGridSeats;
     }
 
     /// <summary>The apply phase's last step: every colonist whose think time has come thinks, at that time, in index order.</summary>
@@ -507,7 +508,7 @@ public sealed partial class Colony
         {
             bool alongX = hx >= hy;
             int place = m.BPlace[b];
-            if (place >= 0 && m.PSeats[place] > 8)
+            if (place >= 0 && m.PSeats[place] >= _bunkGridSeats)
             {
                 // a big home (habitats, 12-21): bunks in a grid, each colonist their own; by day a picked spot is another bunk's place
                 int seats = (int)Math.Round(m.PSeats[place]);

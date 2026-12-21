@@ -106,6 +106,7 @@ public sealed partial class Colony
         var problem = Placement.CheckLayout(data, entries.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)).ToList(), sites.Ground);
         if (problem != null) throw new DataException($"{scenario.Name}: the starting layout breaks the clearance rule: {problem}");
         var c = new Colony(new Model(data, sites, entries), sites, entries) { _worldSeed = worldSeed };
+        Array.Fill(c._genAge, scenario.RunningS);   // a colony that has run a while: its reactors are past their ramp
         c.InitVehicles(scenario);
         c.WarmDriveMaps();
         foreach (var line in scenario.Script) c.Plan.Schedule(line);
