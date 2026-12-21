@@ -112,6 +112,27 @@ public static partial class Deck
                 Add(Buy(string.Format(Inv, "Spares out in ~{0:0} sols", so), string.Format(Inv, "at the present wear; a crate ({0:0} kg) lands in {1:0.0} sols", crate.Kg, e.DropSols), Tone.Notice, crate, "spares"));
         }
 
+        // a machine's by-product filling its stores (hints.json full_store): full, the machine stops, and what it makes with it
+        foreach (var (res, kinds) in h.FullStore)
+        {
+            if (!st.TryGetValue(res, out var fs) || fs.Capacity <= 0 || fs.Level < fs.Capacity * h.FullStoreShare) continue;
+            var maker = s.Buildings.FirstOrDefault(b => b.Work == null && !b.Off && b.Parts.Any(p => p.Out.Any(o => o.Resource == res)));
+            if (maker == null) continue;
+            bool full = maker.Parts.Any(p => p.Held == HeldWhy.Full && p.HeldResource == res);
+            foreach (var kind in kinds)
+            {
+                if (!data.Buildings.TryGetValue(kind, out var fd) || raising.GetValueOrDefault(kind) > 0) continue;
+                bool kit = fd.Cost.KitKg > 0;
+                if (kit ? placed.GetValueOrDefault(kind) > 0 || !KitWaits(kind)
+                    : fd.Cost.Local.Any(l => !st.TryGetValue(l.Key, out var x) || x.Level < l.Value)) continue;
+                string store = Why.StoreName(s.Labels, res);
+                Add(Place(full ? $"{maker.Name} stopped: {store} full" : string.Format(Inv, "{0} {1:0}% full", Cap(store), fs.Level / fs.Capacity * 100),
+                    $"{(full ? "it makes nothing until there is room" : $"when full, the {maker.Name.ToLowerInvariant()} stops")}; {(kit ? "the kit waits in the stores" : "the materials are in the stores")}",
+                    full ? Tone.Warning : Tone.Notice, kind, "industry"));
+                break;
+            }
+        }
+
         // bunks for a crew ship ahead
         if (e != null && h.HomeKind.Length > 0 && HomeToPlace(s, data)
             && e.Ships.Where(x => x.State == ShipState.Flying && x.Seats > 0).OrderBy(x => x.LandSol).FirstOrDefault() is { } ship

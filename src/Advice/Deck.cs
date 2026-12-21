@@ -355,7 +355,7 @@ public static partial class Deck
         needs.AddRange(EarthNeeds(s, f, data));
         needs.AddRange(StormNeeds(s, f));
         needs.AddRange(Hints(s, f, data));
-        return needs.OrderByDescending(n => n.Tone).Take(MaxNeeds).ToList();   // a stable sort: same tone keeps its order
+        return needs.OrderByDescending(n => n.Tone).ThenByDescending(n => n.Press != null).Take(MaxNeeds).ToList();   // at one tone the rows with a button first; else a stable sort keeps their order
     }
 
     /// <summary>HALE-9's one line: a warning or worse first; then a goal just met; then the most urgent need; else the forecast's
