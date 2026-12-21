@@ -19,6 +19,8 @@ public sealed partial class Ghost : Node3D
     readonly MeshInstance3D _blocker = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _ports = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly StandardMaterial3D _portMat = Line(new Color(0.45f, 1f, 0.5f, 0.85f));
+    readonly MeshInstance3D _turnPorts = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+    readonly StandardMaterial3D _turnMat = Line(new Color(1f, 0.85f, 0.25f, 0.9f));
     readonly WorldTag _label = new() { Priority = 6 };
     Node3D? _shown;
 
@@ -40,6 +42,7 @@ public sealed partial class Ghost : Node3D
         AddChild(_ring);
         AddChild(_blocker);
         AddChild(_ports);
+        AddChild(_turnPorts);
         AddChild(_label);
         Visible = false;
     }
@@ -92,17 +95,23 @@ public sealed partial class Ghost : Node3D
         _label.Position = new Vector3((float)x, height + 1.5f, (float)-y);
     }
 
-    /// <summary>The free ports a room being placed may dock to (Placement.FreeDocks): a green square on each, so the player sees where it
-    /// can go before pointing there. Empty hides them.</summary>
-    public void Ports(IReadOnlyList<(double X, double Y, double PortX, double PortY)> free)
+    /// <summary>The free hatches a room being placed may dock to (Placement.FreeDocks): a green square where it fits as it is turned now,
+    /// a yellow one where it has to be turned first, so the player sees every place it can go before pointing there.</summary>
+    public void Ports(IReadOnlyList<(double X, double Y)> fits, IReadOnlyList<(double X, double Y)> turns)
     {
-        _ports.Visible = free.Count > 0;
-        if (free.Count == 0) return;
+        Squares(_ports, _portMat, fits);
+        Squares(_turnPorts, _turnMat, turns);
+    }
+
+    static void Squares(MeshInstance3D node, Material mat, IReadOnlyList<(double X, double Y)> at)
+    {
+        node.Visible = at.Count > 0;
+        if (at.Count == 0) return;
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        foreach (var f in free)
+        foreach (var f in at)
         {
-            float px = (float)f.PortX, pz = (float)-f.PortY, h = 0.9f, t = 0.22f;
+            float px = (float)f.X, pz = (float)-f.Y, h = 0.9f, t = 0.22f;
             void Bar(float x0, float z0, float x1, float z1)
             {
                 st.AddVertex(new Vector3(x0, 0, z0)); st.AddVertex(new Vector3(x1, 0, z0)); st.AddVertex(new Vector3(x1, 0, z1));
@@ -111,9 +120,9 @@ public sealed partial class Ghost : Node3D
             Bar(px - h, pz - h, px + h, pz - h + t); Bar(px - h, pz + h - t, px + h, pz + h);
             Bar(px - h, pz - h, px - h + t, pz + h); Bar(px + h - t, pz - h, px + h, pz + h);
         }
-        _ports.Mesh = st.Commit();
-        _ports.MaterialOverride = _portMat;
-        _ports.Position = new Vector3(0, 0.1f, 0);
+        node.Mesh = st.Commit();
+        node.MaterialOverride = mat;
+        node.Position = new Vector3(0, 0.1f, 0);
     }
 
     /// <summary>A rectangle of flat bars on the ground, half extents hx (x) by hy (north), bar width t.</summary>

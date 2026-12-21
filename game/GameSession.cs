@@ -59,7 +59,8 @@ public partial class GameSession : Node3D
     bool _routeDrag;
     Ghost _ghost = null!;
     string? _placing;            // the kind being placed, or null
-    double _placeRot;
+    double _placeRot, _ghostRot;   // the turn the player has; the turn the ghost shows (a hatch may turn it)
+    bool _turnedByHand;
     (double X, double Y)? _ghostPinned;
     Vector2 _mouse = new(-1, -1);   // --ghost: held at a spot instead of the mouse
     PlaceCheck _placeCheck;
@@ -516,7 +517,7 @@ public partial class GameSession : Node3D
                     Said?.Invoke(Deck.LockWords(tm, lk, _data));
                     _hud.Tech.Show(lk.Node); _hudDirty = true;
                 }
-                else if (id.StartsWith("place:", StringComparison.Ordinal)) { _placing = _placing == id[6..] ? null : id[6..]; _placeRot = 0; _ghostPinned = null; if (_placing == null) _ghost.Visible = false; }
+                else if (id.StartsWith("place:", StringComparison.Ordinal)) { _placing = _placing == id[6..] ? null : id[6..]; _placeRot = _ghostRot = 0; _turnedByHand = false; _ghostPinned = null; if (_placing == null) _ghost.Visible = false; }
                 break;
         }
         _hudDirty = true;
@@ -551,31 +552,55 @@ public partial class GameSession : Node3D
             at = (Math.Round(g.X * 2) / 2, Math.Round(-g.Z * 2) / 2);
         }
         var (x, y) = at.Value;
-        // a room's free ports, marked on the ground: recounted only when the layout, the kind or its turn changes
+        // a room's free hatches, marked on the ground: recounted only when the layout, the kind or its turn changes
         if (def.Pressurised && def.Docks.Count > 0)
         {
             var key = (def.Id, _placeRot, s.LayoutVersion);
-            if (_portsKey != key) { _portsKey = key; _freePorts = ColonyHost.FreeDocks(_data, s, def.Id, _placeRot); _ghost.Ports(_freePorts); }
+            if (_portsKey != key) { _portsKey = key; MarkHatches(s, def.Id); }
         }
-        else if (_freePorts.Count > 0) { _freePorts = new(); _portsKey = default; _ghost.Ports(_freePorts); }
-        if (_ghostPinned == null && def.Docks.Count > 0 && ColonyHost.SnapToDock(_data, s, def.Id, x, y, _placeRot, 6.0) is { } snap) (x, y) = snap;
+        else if (_portsKey != default) { _portsKey = default; _fitHatches.Clear(); _turnHatches.Clear(); _ghost.Ports(_fitHatches, _turnHatches); }
+        // near a hatch the room snaps on; if only another turn fits there it turns by itself, until the player turns it with R
+        double rot = _placeRot;
+        if (_ghostPinned == null && def.Docks.Count > 0)
+            for (int quarter = 0; quarter < (_turnedByHand ? 1 : 4); quarter++)
+            {
+                double turn = (_placeRot + 90 * quarter) % 360;
+                if (ColonyHost.SnapToDock(_data, s, def.Id, x, y, turn, 6.0) is not { } snap) continue;
+                (x, y) = snap; rot = turn;
+                break;
+            }
+        _ghostRot = rot;
         _placeAt = (x, y);
-        _placeCheck = ColonyHost.CheckPlace(_data, s, def.Id, x, y, _placeRot, _host.World);
-        string words = _placeCheck.Problem == PlaceProblem.MustDock && def.Pressurised && _freePorts.Count == 0
-            ? "must dock to a port, and no port is free for it turned this way: R turns it"
-            : Why.Placement(_placeCheck, _data);
+        _placeCheck = ColonyHost.CheckPlace(_data, s, def.Id, x, y, rot, _host.World);
+        string words = _placeCheck.Problem != PlaceProblem.MustDock || !def.Pressurised ? Why.Placement(_placeCheck, _data)
+            : _fitHatches.Count > 0 ? "must join the base: move it onto a green square"
+            : _turnHatches.Count > 0 ? (_turnedByHand ? "must join the base: press R until a yellow square turns green" : "must join the base: move it onto a yellow square and it turns to fit")
+            : "no free hatch with room beside it: it has to join the base";
         if (words != _placeWords) { _placeWords = words; _hudDirty = true; }
         var blocker = _placeCheck.BlockerId != null ? s.Buildings.FirstOrDefault(b => b.Id == _placeCheck.BlockerId) : null;
-        _ghost.Show(def, _data, x, y, _placeRot, _placeCheck, words, blocker, _buildings.HeightOfKind(def.Id));
+        _ghost.Show(def, _data, x, y, rot, _placeCheck, words, blocker, _buildings.HeightOfKind(def.Id));
     }
 
     (string, double, int) _portsKey;
-    List<(double X, double Y, double PortX, double PortY)> _freePorts = new();
+    readonly List<(double X, double Y)> _fitHatches = new(), _turnHatches = new();
+
+    void MarkHatches(ColonySnapshot s, string kind)
+    {
+        _fitHatches.Clear(); _turnHatches.Clear();
+        for (int quarter = 0; quarter < 4; quarter++)
+            foreach (var f in ColonyHost.FreeDocks(_data, s, kind, (_placeRot + 90 * quarter) % 360))
+            {
+                var at = (f.PortX, f.PortY);
+                if (quarter == 0) _fitHatches.Add(at);
+                else if (!_fitHatches.Contains(at) && !_turnHatches.Contains(at)) _turnHatches.Add(at);
+            }
+        _ghost.Ports(_fitHatches, _turnHatches);
+    }
 
     void PlaceHere()
     {
         if (_placing == null || !_placeCheck.Ok) { if (_placing != null) Said?.Invoke($"Cannot place it here: {_placeWords}"); return; }
-        _live.Order(new PlaceOrder(_placing, _placeAt.X, _placeAt.Y, _placeRot));
+        _live.Order(new PlaceOrder(_placing, _placeAt.X, _placeAt.Y, _ghostRot));
         if (!Input.IsKeyPressed(Key.Shift)) StopPlacing();
     }
 
@@ -828,7 +853,7 @@ public partial class GameSession : Node3D
                 case Key.Key3: SetSpeed(3); break;
                 case Key.Key4: SetSpeed(4); break;
                 case Key.R:
-                    if (_placing != null) { _placeRot = (_placeRot + 90) % 360; break; }
+                    if (_placing != null) { _placeRot = (_ghostRot + 90) % 360; _turnedByHand = true; break; }
                     Press("roofs"); break;
                 case Key.B: Press("build"); break;
                 case Key.Delete: Press("remove"); break;
