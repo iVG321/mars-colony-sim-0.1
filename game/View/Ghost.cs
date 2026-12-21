@@ -19,11 +19,7 @@ public sealed partial class Ghost : Node3D
     readonly MeshInstance3D _blocker = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _ports = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly StandardMaterial3D _portMat = Line(new Color(0.45f, 1f, 0.5f, 0.85f));
-    readonly Label3D _label = new()
-    {
-        Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0006f, FontSize = 26, OutlineSize = 9,
-        NoDepthTest = true, RenderPriority = 20, OutlineRenderPriority = 19, OutlineModulate = new Color(0, 0, 0, 0.9f),
-    };
+    readonly WorldTag _label = new() { Priority = 6 };
     Node3D? _shown;
 
     static StandardMaterial3D Mat(Color c) => new()

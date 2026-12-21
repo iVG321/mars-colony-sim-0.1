@@ -16,7 +16,7 @@ public sealed partial class VehicleLayer : Node3D
     readonly MeshInstance3D _ring = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _draft = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _plan = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-    readonly Label3D _ringLabel = new() { FontSize = 26, PixelSize = 0.001f, FixedSize = true, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = true, OutlineSize = 8, OutlineModulate = new Color(0, 0, 0, 0.8f) };
+    readonly WorldTag _ringLabel = new() { Priority = 2 };
     int _tracksShown = -1;
     double _tracksAt;
     string? _legFor; DrivePath? _legPath; double[]? _legRoute;
@@ -192,7 +192,7 @@ public sealed partial class VehicleLayer : Node3D
 
     void DrawRing(VehicleSnap? v, bool drawing)
     {
-        if (v == null || v.Moving && !drawing) { _ring.Visible = false; _ringLabel.Visible = false; _ringShown = null; return; }
+        if (v == null || v.Moving && !drawing || Math.Min(v.ReachBatteryM, v.ReachDarkM) < 50) { _ring.Visible = false; _ringLabel.Visible = false; _ringShown = null; return; }
         bool batt = v.ReachBatteryM <= v.ReachDarkM;
         double r = Math.Min(v.ReachBatteryM, v.ReachDarkM);
         double cx = v.Docked ? v.HomeX : v.X, cy = v.Docked ? v.HomeY : v.Y;

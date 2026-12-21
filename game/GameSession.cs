@@ -76,7 +76,7 @@ public partial class GameSession : Node3D
     int _hoverCrew = -1;            // the colonist under the mouse, or -1
     string? _hoverBuilding;         // else the building under the mouse
     const double GridEveryS = 0.1, HoverEveryS = 0.05, LitEveryS = 0.04;
-    Label3D _nameTag = null!;
+    WorldTag _nameTag = null!;
     ColonySnapshot? _shown;
     Rect2 _rect;
     int _speedIndex = 1, _lastRunning = 1;
@@ -225,7 +225,7 @@ public partial class GameSession : Node3D
                 double x0 = Math.Min(lv.X, dr.Min(p => p.X)), x1 = Math.Max(lv.X, dr.Max(p => p.X)), y0 = Math.Min(lv.Y, dr.Min(p => p.Y)), y1 = Math.Max(lv.Y, dr.Max(p => p.Y));
                 fx = (x0 + x1) / 2; fy = (y0 + y1) / 2; size = Math.Max(120, Math.Max(x1 - x0, y1 - y0) * 1.3);
             }
-            _rig.Frame(new Vector3((float)fx, 0, (float)-fy), (float)size, 135, 42);
+            _rig.Frame(new Vector3((float)fx, 0, (float)-fy), (float)size, CameraRig.IsoYawDeg, 42);
         }
         if (args.TryGetValue("look", out var look))
         {
@@ -257,8 +257,9 @@ public partial class GameSession : Node3D
         _intentLabel.AddThemeConstantOverride("outline_size", 6);
         _intentLabel.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.9f));
         boxLayer.AddChild(_intentLabel);
-        _nameTag = SelectionMarks.Tag(new Color(1, 0.92f, 0.6f));
+        _nameTag = SelectionMarks.Tag(new Color(1, 0.92f, 0.6f), 5);
         AddChild(_nameTag);
+        AddChild(new WorldText());
 
         _hud = new Hud();
         _hud.Setup(_data);
@@ -1125,6 +1126,8 @@ public partial class GameSession : Node3D
         CrewMemberSnap? c = _hoverCrew >= 0 && _hoverCrew < s.Colonists.Count && $"crew:{_hoverCrew}" != _selected && !(_group?.Contains(_hoverCrew) ?? false) ? s.Colonists[_hoverCrew] : null;
         BuildingSnap? b = c == null && _hoverBuilding != null && _hoverBuilding != _selected ? s.Buildings.FirstOrDefault(x => x.Id == _hoverBuilding) : null;
         string? tag = c != null ? Deck.HoverTag(s, c) : b != null ? Deck.HoverTag(s, b) : null;
+        // a picked vehicle standing on its pad already has its name there: the pad says nothing more
+        if (b != null && PickedVehicle is { } vid && s.Vehicles.Any(v => v.Id == vid && Math.Abs(v.X - b.X) <= b.HalfX && Math.Abs(v.Y - b.Y) <= b.HalfY)) tag = null;
         _marks.Hover(c, b, b != null ? _buildings.HeightOfKind(b.Kind) : 0, tag, now, _buildings.IndoorFloorY);
     }
 

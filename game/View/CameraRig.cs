@@ -11,10 +11,12 @@ public sealed partial class CameraRig : Node3D
     public float MinDistance = 4f, MaxDistance = 2500f;
     /// <summary>The free lens (start framings, --cam shots, card pictures) and the old game's narrow lens its presets used (V2 Spec 3).</summary>
     public const float FreeFovDeg = 50f, PresetFovDeg = 25f;
-    /// <summary>The old game's views, same order and key (Tab): isometric (atan(1/√2) elevation) first, then straight down. The old game
-    /// drew sim y as +z and looked from yaw 45°; this view draws sim y as -z, so the same corner of the map (sim +x, +y) is yaw 135°.
-    /// At 45° here the camera sat a quarter turn round from the old one.</summary>
-    static readonly (string Name, float PitchDeg, float YawDeg)[] Presets = { ("isometric", 35.264f, 135f), ("top-down", 90f, 0f) };
+    /// <summary>The isometric view looks in from the south-west, so north is away from the player: up in top-down and the minimap, up
+    /// and to the left here. The models face that way too (doors and portholes on the south side). This view draws sim y as -z, and
+    /// yaw 0 looks from the south. Do not copy the old game's yaw: it drew sim y as +z, which mirrors the map.</summary>
+    public const float IsoYawDeg = -45f;
+    /// <summary>The old game's two views, same order and key (Tab): isometric (atan(1/√2) elevation) first, then straight down.</summary>
+    static readonly (string Name, float PitchDeg, float YawDeg)[] Presets = { ("isometric", 35.264f, IsoYawDeg), ("top-down", 90f, 0f) };
     /// <summary>Q and E in the isometric view: a quarter turn a tap, so the view stays square on the map.</summary>
     const float IsoTurnDeg = 90f;
     /// <summary>The preset on screen, or -1 for a free framing (turned, tilted or framed by a shot).</summary>
