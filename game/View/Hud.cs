@@ -37,6 +37,8 @@ public sealed partial class Hud : CanvasLayer
 
     /// <summary>The one confirm card (taking down or switching off a power source).</summary>
     public ConfirmCard Confirm { get; } = new();
+    /// <summary>The tech map (K, or the lab line on HALE-9's bar).</summary>
+    public TechMap Tech { get; } = new();
 
     public override void _Ready()
     {
@@ -104,11 +106,13 @@ public sealed partial class Hud : CanvasLayer
                  + "Click  a building or a colonist        Esc  clear the selection\nPgUp / PgDn  band up / down        X  switch off / on        M  more (the full why card)\n"
                  + "Drag  a box round colonists        Right click  (crew picked) do this now: build a site, carry kit from the pad, run a plant, go there\n"
                  + "I  go inside and rest        F  follow a colonist        J  jobs (work priorities)\n"
-                 + "H  a colonist's home        P  power overlay        O  air overlay        R  roofs on / off\nTab  isometric / top-down        C  colony        N  needs you        G  goals        L  Earth (manifest)        B  build\nF3  measured costs        F1  this list",
+                 + "H  a colonist's home        P  power overlay        O  air overlay        R  roofs on / off\nTab  isometric / top-down        C  colony        N  needs you        G  goals        L  Earth (manifest)        B  build        K  tech map\nF3  measured costs        F1  this list",
         };
         help.AddThemeFontSizeOverride("font_size", 14);
         _keysHelp.AddChild(help);
         root.AddChild(_keysHelp);
+        root.AddChild(Tech);
+        Tech.CloseWanted += () => KeyPressed?.Invoke("tech");
         root.AddChild(Confirm);   // last: over everything
         GetViewport().SizeChanged += PlaceMore;
         _deck.HeightChanged += PlaceMore;
@@ -151,7 +155,8 @@ public sealed partial class Hud : CanvasLayer
         }
         _strip.ShowCells(Deck.Strip(s, f, _data), alarms);
         var (line, tone, from) = Deck.Hale(needs, f, s, _data);
-        _deck.Hale.Show(line, tone, needs.Count, loudest, Deck.GoalsLine(s), from?.Verb, from?.Press);
+        _deck.Hale.Show(line, tone, needs.Count, loudest, Deck.GoalsLine(s), from?.Verb, from?.Press, Deck.LabLine(s));
+        Tech.Refresh(s.Tech, _data);
 
         // the selection, its levers, and the key grid's first row
         var levers = new List<DeckKey?>();
@@ -301,6 +306,12 @@ public sealed partial class Hud : CanvasLayer
                 $"\nClearance {def.Clearance.All:0.#} m" + (def.Clearance.Homes > def.Clearance.All ? $", {def.Clearance.Homes:0} m from homes" : "") +
                 (def.Clearance.Same > def.Clearance.All ? $", {def.Clearance.Same:0} m from another {def.Name.ToLowerInvariant()}" : "");
             string? thumb = def.Model.Length > 0 ? $"res://art/thumbs/{def.Model}.png" : null;
+            // the tech map holds it back: the badge says what it needs, the tip the whole of it (DeckTech.cs)
+            if (s.Tech is { } tm && tm.Locks.TryGetValue(def.Id, out var lk))
+            {
+                chips.Add(new BuildChip(def.Id, def.Name, def.Menu!, thumb, "🔒 " + Deck.LockShort(tm, lk), Tone.Notice, Deck.LockWords(tm, lk, _data) + "\nClick opens the tech map.\n\n" + tip, false, Locked: true));
+                continue;
+            }
             chips.Add(new BuildChip(def.Id, def.Name, def.Menu!, thumb, badge, kits > 0 && shortOf.Count == 0 ? Tone.Good : kits > 0 ? Tone.Notice : Tone.Warning, tip, placing == def.Id));
         }
         return chips;

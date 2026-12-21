@@ -1,0 +1,89 @@
+{
+  "_about": "The tech map (journal docs/journal/tech-map.md). Ported from the old game's tech map (reference: old docs/TECH-MAP.md, old scenario_p0 tech_map, old devices.json science_lab), rules only. An industry map of capability nodes, read bottom up. A node is OPEN when all its parents are lit, and LIT when it is open and one of its kinds (a building whose header unlock names it) or one of its lit_by kinds stands. A kind can be placed, and its kit put on a manifest, only while its node is open. A kind built from Mars-made material (mars_made) also needs its node RESEARCHED at a science lab: the ladder per item is From Earth (a kit) -> Researched -> Made on Mars (the first one built from Mars material marks the node made here). The lab runs one job at a time: a node's research (bench hours, rover samples) or an experiment (bench hours, clean water burned, points paid once on completion; Mission Support pays for the points). New node = data only: add it here and name it in the headers' unlock.",
+
+  "mars_made": {
+    "value": ["parts", "bricks", "polymer"],
+    "status": "lever",
+    "note": "Build materials that are made on Mars by the industry chain: a kind whose build_cost takes any of them needs its node researched (the old rule: the workshop's Mars-made rows waited for research; Earth crates never did). Raw regolith is dug, not made, so a regolith lining or sandbag does not need research"
+  },
+
+  "samples": {
+    "start": { "value": 0, "unit": "1", "status": "placeholder", "source": "old tech_map.samples_start", "note": "Rover samples in hand at the landing" },
+    "per_radar_find": { "value": 1, "unit": "1", "status": "lever", "source": "old tech_map.samples_per_survey_stop (the driver picks up rock at each surveyed site, handed in at the pad)", "note": "Samples a vehicle's ground radar find puts aboard; handed to the lab when the vehicle is back on a pad" },
+    "per_survey_find": { "value": 1, "unit": "1", "status": "lever", "source": "old tech_map.samples_per_dig_trip (cores brought home)", "note": "Samples a colonist's survey on foot brings in with each deposit it finds" }
+  },
+
+  "lab": {
+    "floor_sols": { "value": 20, "unit": "sol", "status": "placeholder", "source": "old devices.json science_lab.floor_sols", "note": "An experiment that burns water is refused at its start if the clean water would then be under this many sols of the living crew's drinking (crew.json water need); the spine's research reserve_floor keeps the tanks from the wet bench while it runs. Experiments never drink the crew (Ivo 10-10)" },
+    "points_to_ms": { "value": 1, "unit": "MS per point", "status": "lever", "source": "old mission_support.per_rp", "note": "Mission Support Earth pays for each point an experiment pays on completion" }
+  },
+
+  "fog": {
+    "dark_steps_shown": { "value": -1, "unit": "1", "status": "lever", "source": "old docs/TECH-MAP.md section 1: the whole map is visible from sol 1 (Factorio-like); a locked node is drawn dim", "note": "How many dark steps past the lit frontier a locked node still shows its name and buildings; past that it is fog (a '?' box). -1: every node shows (the old map). 1: only the next ring past what is lit" }
+  },
+
+  "nodes": {
+    "land": { "label": "Land", "row": 1, "slot": 3.5, "chain": "trunk", "parents": [], "research": { "lab_hours": 6, "samples": 0 },
+      "words": "The pad: the base, the airlock, the first homes from Earth and their passages. Research: the Mars-made airlock" },
+    "life": { "label": "Life support", "row": 2, "slot": 3.5, "chain": "trunk", "parents": ["land"], "lit_by": ["base_t1"], "research": { "lab_hours": 6, "samples": 0 },
+      "words": "CO2 scrubbing and water recycling. The base's own racks light it" },
+    "ice": { "label": "Ice", "row": 3, "slot": 0, "chain": "water", "parents": ["life"], "research": { "lab_hours": 6, "samples": 0 },
+      "words": "The ice drill and melter, the dig site and soil oven, the rover's charging pad" },
+    "atm": { "label": "Atmosphere", "row": 3, "slot": 1.5, "chain": "air", "parents": ["life"], "lit_by": ["oxygen_unit", "oxygen_plant", "polymer_plant"],
+      "words": "Mars air in: anything that takes in the air outside lights it" },
+    "power": { "label": "Power", "row": 3, "slot": 8, "chain": "power", "parents": ["life"], "lit_by": ["kilopower"], "research": { "lab_hours": 4, "samples": 0 },
+      "words": "Cables and the battery" },
+    "ww": { "label": "Waterworks", "row": 4, "slot": 0, "chain": "water", "parents": ["ice"], "lit_by": ["base_t1"], "research": { "lab_hours": 8, "samples": 1 },
+      "words": "Tanks and the water standard. The base's water recycler is the first water loop and lights it" },
+    "o2": { "label": "O2", "row": 4, "slot": 1, "chain": "air", "parents": ["atm"], "lit_by": ["base_t1"], "research": { "lab_hours": 6, "samples": 1 },
+      "words": "Oxygen plants. Research: the Mars-made oxygen works" },
+    "n2": { "label": "N2 buffer gas", "row": 4, "slot": 2, "chain": "air", "parents": ["atm"], "research": { "lab_hours": 6, "samples": 1 },
+      "words": "Buffer gas from Mars air. Research: the Mars-made gas works" },
+    "sol": { "label": "Early solar", "row": 4, "slot": 8, "chain": "power", "parents": ["power"], "research": { "lab_hours": 6, "samples": 1 },
+      "words": "Solar tiles" },
+    "wind": { "label": "Wind", "row": 4, "slot": 7, "chain": "power", "parents": ["power"], "research": { "lab_hours": 6, "samples": 1 },
+      "words": "Big light rotors for thin air: strongest at night and in dust storms, when solar is down" },
+    "lab": { "label": "Science lab", "row": 5, "slot": 7, "chain": "lab", "parents": ["sol"], "research": { "lab_hours": 6, "samples": 0 },
+      "words": "Where Researched happens: one job at a time, a node's research or an experiment" },
+    "ws": { "label": "Workshop", "row": 5, "slot": 4, "chain": "ind", "parents": ["sol", "ww"], "research": { "lab_hours": 4, "samples": 0 },
+      "words": "Spares and building parts from steel" },
+    "reg": { "label": "Regolith", "row": 5, "slot": 3, "chain": "ind", "parents": ["ws"], "research": { "lab_hours": 6, "samples": 1 },
+      "words": "The digger, the brick press and the slag heap. Research: the brick-built slag heap" },
+    "gh": { "label": "Greenhouses", "row": 5, "slot": 6, "chain": "food", "parents": ["ww", "sol", "atm", "ws"], "research": { "lab_hours": 10, "samples": 1 },
+      "words": "Grow racks and greenhouses on thin Mars air. Research: the Mars-made farm hall" },
+    "steel": { "label": "Steel", "row": 6, "slot": 3, "chain": "ind", "parents": ["reg", "ws", "ww", "lab"], "research": { "lab_hours": 12, "samples": 2 },
+      "words": "The regolith smelter: the first metal made here. Research: the bermed vault and buried passages (homes T2)" },
+    "kilo": { "label": "Kilopower", "row": 6, "slot": 8, "chain": "power", "parents": ["lab", "ws", "ww"], "research": { "lab_hours": 8, "samples": 0 },
+      "words": "Fission from Earth: steady power through nights and storms" },
+    "im2": { "label": "Ice mine T2", "row": 6, "slot": 0, "chain": "water", "parents": ["ww", "steel", "lab"],
+      "words": "The pit mine and the water works: not in the game yet" },
+    "poly": { "label": "Polymer plant", "row": 6, "slot": 1, "chain": "air", "parents": ["atm", "ww"], "research": { "lab_hours": 8, "samples": 1 },
+      "words": "Polymer from CO2 and clean water" },
+    "alg": { "label": "Algae + protein", "row": 6, "slot": 6, "chain": "food", "parents": ["gh", "lab"], "research": { "lab_hours": 8, "samples": 1 },
+      "words": "Algae tanks and the gas-fed protein plant" },
+    "rx": { "label": "Reactor 550 kW", "row": 7, "slot": 8, "chain": "power", "parents": ["kilo", "steel", "lab"],
+      "words": "The fission plant: not in the game yet" },
+    "im3": { "label": "Heated ice well", "row": 7, "slot": 0, "chain": "water", "parents": ["im2", "poly"],
+      "words": "The Rodwell and its pipeline: not in the game yet" },
+    "fw": { "label": "Food works", "row": 7, "slot": 6, "chain": "food", "parents": ["alg", "steel"], "research": { "lab_hours": 10, "samples": 2 },
+      "words": "Plant-scale food" },
+    "air": { "label": "Air plant", "row": 7, "slot": 2, "chain": "air", "parents": ["poly", "steel"], "research": { "lab_hours": 10, "samples": 2 },
+      "words": "Plant-scale CO2 scrubbing: Mars parts, bricks and polymer" },
+    "ms": { "label": "Metal shop", "row": 7, "slot": 3, "chain": "ind", "parents": ["steel"], "research": { "lab_hours": 10, "samples": 3 },
+      "words": "Plate and fittings from Mars steel. Research: the shop itself, the mined gallery and the underground complex (homes T3 and T4)" },
+    "fuel": { "label": "Fuel (future)", "row": 8, "slot": 8, "chain": "power", "parents": ["rx", "lab"],
+      "words": "Thorium breeder: not in the game yet" }
+  },
+
+  "experiments": {
+    "_note": "Old devices.json science_lab.experiment (the science-module spec): no names in the old data, so the labels are the ids. Bench hours, clean water drawn, the part of it burned (vented by the fume hood; the rest goes back to the dirty tank), points paid once on completion. requires: kinds that must stand, or nodes (any of its kinds standing: E-4 asks for a grow room of any tier, as the old greenhouse class). requires_kind: hidden from the lab while no building kind of that id exists in data/buildings (E-8 waits for a sintering plant)",
+    "E-1": { "label": "E-1", "lab_hours": 4, "water_kg": 19, "water_lost_kg": 9.5, "points": 6, "requires": [] },
+    "E-2": { "label": "E-2", "lab_hours": 6, "water_kg": 0, "water_lost_kg": 0, "points": 4, "requires": [] },
+    "E-3": { "label": "E-3", "lab_hours": 10, "water_kg": 80, "water_lost_kg": 8, "points": 15, "requires": [] },
+    "E-4": { "label": "E-4", "lab_hours": 8, "water_kg": 50, "water_lost_kg": 25, "points": 12, "requires": ["gh"] },
+    "E-5": { "label": "E-5", "lab_hours": 12, "water_kg": 60, "water_lost_kg": 3, "points": 20, "requires": [] },
+    "E-6": { "label": "E-6", "lab_hours": 8, "water_kg": 0, "water_lost_kg": 0, "points": 10, "requires": [] },
+    "E-7": { "label": "E-7", "lab_hours": 14, "water_kg": 100, "water_lost_kg": 70, "points": 25, "requires": ["kilopower"] },
+    "E-8": { "label": "E-8", "lab_hours": 10, "water_kg": 20, "water_lost_kg": 2, "points": 15, "requires": ["sintering_plant"], "requires_kind": "sintering_plant" }
+  }
+}

@@ -49,6 +49,7 @@ public static partial class Models
                 "digger" => Digger,                // the industry chain (Models.Industry.cs)
                 "smelter" => Smelter,
                 "workshop" => WorkshopRoom,
+                "science_lab" => LabRoom,
                 "metal_shop" => MetalShop,
                 "polymer_plant" => PolymerPlant,
                 "slag_heap" => SlagHeap,

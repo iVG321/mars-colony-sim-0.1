@@ -89,6 +89,12 @@ public static class Program
                     manifest.Add((double.Parse(a[0], Inv), new DepotOrder(a[1])));
                     break;
                 }
+                case "--lab": // sol,job: give the science lab a job at that sol (node:<id> researches a tech map node, exp:<id> runs an experiment, "" cancels)
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new LabOrder(a.Length > 1 ? a[1] : "")));
+                    break;
+                }
                 default: Console.Error.WriteLine($"unknown argument {args[i]}"); return 2;
             }
         }
@@ -124,6 +130,16 @@ public static class Program
                 host.Order(new PlaceOrder(kind, sp.X, sp.Y, sp.Rot));
             }
             else if (press.StartsWith("depot:", StringComparison.Ordinal)) host.Order(new DepotOrder(press[6..]));
+            else if (press.StartsWith("lab:", StringComparison.Ordinal)) host.Order(new LabOrder(press[4..]));
+            else if (press.StartsWith("survey:", StringComparison.Ordinal))
+            {
+                // the route tool with the suggested loop, sent as the player would after a look at the route card
+                string vid = press[7..];
+                if (ColonyHost.SurveyLoop(host.Data, host.World, s, vid) is not { } loop) { Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Verb}: no unsurveyed hint in reach"); continue; }
+                var cost = host.RouteCost(vid, loop);
+                if (!cost.Through || !cost.BeforeDark) { Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Verb}: route card says no ({(cost.Through ? "not back before dark" : "blocked")})"); continue; }
+                host.Order(new VehicleRouteOrder(vid, VehicleRouteOrder.Encode(loop)));
+            }
             else continue;
             host.ApplyOrders();
             Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Title} ({h.Tone}) -> {h.Verb}");
@@ -323,6 +339,12 @@ public static class Program
         string Kg(string r) => st.TryGetValue(r, out var v) ? v.Level.ToString("0.0", Inv) : "-";
         var air = s.Air.FirstOrDefault();
         Console.WriteLine();
+        if (s.Tech is { } tech)
+            Console.WriteLine(string.Format(Inv, "  tech: {0} | samples {1} (+{2} aboard, {3} used) | points {4:0} | lit {5}; open {6}; researched {7}, made here {8} | locked kinds {9} | labs {10}, clean water {11:0} kg (floor {12:0} kg) | lab note {13}",
+                tech.Job is { } j ? $"{j.Label} {j.DoneS / 3600:0.0}/{j.NeedS / 3600:0.0} lab-h at {j.RatePerS:0.00}, water {j.DrawnKg:0.0}/{j.WaterKg:0} kg ({j.BurnedKg:0.0} burned)" : "lab idle",
+                tech.Samples, tech.SamplesAboard, tech.SamplesUsed, tech.Points, string.Join(",", tech.Nodes.Where(n => n.Lit).Select(n => n.Id)), string.Join(",", tech.Nodes.Where(n => n.Stage == TechStage.Open).Select(n => n.Id)),
+                string.Join(",", tech.Nodes.Where(n => n.Stage >= TechStage.Researched).Select(n => n.Id)), string.Join(",", tech.Nodes.Where(n => n.Stage == TechStage.MadeOnMars).Select(n => n.Id)),
+                tech.Locks.Count, tech.Labs, tech.CleanWaterKg, tech.FloorKg, tech.Note));
         Console.WriteLine(string.Format(Inv,
             "sol {0:0.00} {1:00.0}h | crew {2}/{3} | battery {4:0.0}% | gen {5:0.00} kW load {6:0.00} kW | O2 {7:0.00} CO2 {8:0.000} N2 {9:0.00} kPa | water {10} dirty {11} food {12} buffer gas {13} kg",
             s.Sol, s.LocalHour, s.Crew.Alive, s.Crew.Alive + s.Crew.Dead, s.BatteryFrac * 100, s.GenerationW / 1000, s.LoadW / 1000,

@@ -7,7 +7,7 @@
       "docks": ["w", "e"],
       "ports": ["power", "air", "water"],
       "build_cost": { "kit_kg": 3000, "crates": 10, "crew_hours": 40, "crew": 4, "power_kw": 1.0 },
-      "unlock": "start",
+      "unlock": "land",
       "model": "command_hub",
       "model_note": "The colony base's own T1 model (old game asset pass 1, Models.Command.cs: the command hub, tier by footprint). T2 (10 x 8 m) and T3 (14 x 10 m) are the same routine at their footprints; old data scenario_p0 progression.upgrades",
       "source": "Volume and leak from old devices.json habitat_h1 (180 m3; ISS-derived 0.1% a sol). Scrubber rack = ISS CDRA (1000 W, 4.7 kg CO2 a day, NTRS 20150016500). Recycler = ISS WRS stage (743 W running, 3.4 kg/h, 93.5% back; Carter ICES 2009-01-2352, Space.com 2023). O2 generator = old oxygen_generator efficiency 0.7, sized at 6.8 kg/day (twice the 4-crew draw); heat_share 0.3 derived = 1 - efficiency (the rest leaves as chemical energy in the H2 and O2). Cabin systems = old habitat_systems 4 W/m3. Buffer valve 1 kg/h from old buffer_valve. Stores: old scenario stores (water tank 1000 kg placeholder, dirty tank about 10 sols plus bags, buffer gas 120 kg)"
@@ -61,7 +61,7 @@
       "build_note": "Kit 1,200 kg: the 12 m3 shell, the four-port suitport bank, the vestibule pumps and the lock electronics (old devices.json airlock.mass, placeholder). 8 crew-hours, placeholder",
       "menu": "habitat",
       "blurb": "A suitport bank: four crew can suit up and go out (or come in) at once, 5 minutes a cycle, about 20 g of air lost each. Docks on a free hatch of the base or crew quarters (the quarters have side hatches). Build another when crew queue at the door: about one for every 50 crew.",
-      "unlock": "start",
+      "unlock": "land",
       "model": "airlock",
       "source": "old devices.json airlock: 12 m3 room, sealed (leak 0), 100 W standing load; a bank of 4 suitports (airlock.suitports, one per baseline crew: that many cycle at once), 5 min a cycle, 0.15 m3 vestibule pumped to 10 kPa (all placeholders). Reality check (12-19): NASA suitport work (Constellation, MMSEV; Gernhardt, NTRS 20220005714) puts pre-EVA time at under 30 minutes against hours for the ISS, and only the small vestibule is pumped down. The ISS Quest crewlock (about 5.6 m3) uses a 1 to 1.5 kW depress pump for about 45 minutes and still dumps roughly 0.45 kg of air a cycle (NTRS 20080013418; UMD ENAE 697 airlocks lecture); a suitport loses about 0.15 m3 x 10 kPa, some 18 g of cabin air, 25 times less. Prebreathe is left out: the 56.5 kPa, 34% O2 cabin is NASA's exploration atmosphere, chosen to make it short (assumption)"
     },
@@ -89,7 +89,7 @@
       "build_note": "Mars-made, no Earth kit: 600 kg of building parts for the shell, the hatches and the six suitport rings (Mars steel), 60 kg of polymer for the door and suit seals, 1,200 kg of bricks for the footing and a berm over the north side. 30 crew-hours. Placeholders",
       "menu": "habitat",
       "blurb": "The same lock built from Mars steel, polymer seals and a brick berm, with six suitports along both sides: six crew through at once, 5 minutes a cycle. No Earth kit; docks on a free hatch like the kit airlock.",
-      "unlock": "start",
+      "unlock": "land",
       "model": "airlock_mars",
       "source": "As the kit airlock (old devices.json airlock: 12 m3 room, 100 W lock electronics, 0.15 m3 vestibules to 10 kPa, 5 min a cycle), with suitports on both long sides of the 3.2 m vessel: six at about a metre apart (the old bank's four on one side; assumption). A later-colony shell like the old game's Mars-made tiers ('made here, never crated'): the pressure vessel from metal-shop steel, as the oxygen works' frames. Placeholder"
     },

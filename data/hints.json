@@ -11,5 +11,12 @@
   "storm_place": { "value": ["solar_tile", "battery_bank"], "unit": "", "status": "lever", "note": "Kits the storm hint offers to place when one waits on the pad, before the depot" },
   "alarm_warning_within_sols": { "value": 20, "unit": "sol", "status": "lever", "source": "Ivo, 2026-12-19: the sol-0 '8 deaths ahead' alarm for a crew ship 115 sols out was a phantom", "note": "A forecast harm (a death, the air, water, food or the battery running out) further ahead than this is a notice: something to plan for, no slowdown. Inside it, a warning (the game slows to 1x)" },
   "alarm_critical_within_sols": { "value": 5, "unit": "sol", "status": "lever", "source": "Ivo, 2026-12-19", "note": "A forecast harm inside this many sols is critical (red; the game pauses)" },
-  "home_kind": { "value": "crew_quarters", "unit": "", "status": "lever", "note": "The building the bunks hint puts in your hand" }
+  "home_kind": { "value": "crew_quarters", "unit": "", "status": "lever", "note": "The building the bunks hint puts in your hand" },
+
+  "unlock_leads": { "value": ["greenhouse", "habitat_vault"], "unit": "", "status": "lever", "source": "Tech map review 12-21: the greenhouse sat behind the atmosphere processor and every mid-game node behind samples, with nothing telling the player", "note": "Kinds HALE-9 leads you towards through the tech map, in order. While one is locked, its hint steps down the chain: place a dark parent's kit, research its node in the lab, or send a radar vehicle out for the samples the research needs" },
+  "lead_builds": { "value": ["greenhouse"], "unit": "", "status": "lever", "note": "Leads the hint also puts in your hand (its kit on the pad) or buys from the depot once open. The others only lead to the unlock: the vault is mid game (Ivo 12-21)" },
+  "survey_min_daylight_h": { "value": 3, "unit": "h", "status": "lever", "note": "The samples hint offers a survey only to a radar vehicle at home with this much daylight left" },
+  "survey_reach_share": { "value": 0.8, "unit": "1", "status": "lever", "source": "the drive check's loop (Runner DriveBot)", "note": "The suggested loop's hint lies within this share of the vehicle's reach (the lesser of one charge and daylight)" },
+  "survey_done_share": { "value": 0.6, "unit": "1", "status": "lever", "source": "the scout check (Runner ScoutBot)", "note": "An orbital hint whose circle is surveyed on foot to this share is settled: no loop is suggested to it" },
+  "survey_radar_done_share": { "value": 0.05, "unit": "1", "status": "lever", "note": "An orbital hint with this share of its circle under a radar strip is settled (one loop round it covers about this much)" }
 }

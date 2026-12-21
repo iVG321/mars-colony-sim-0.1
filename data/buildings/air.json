@@ -11,7 +11,7 @@
       "build_note": "Kit 500 kg (old devices.json oxygen_plant_b mass: MOXIE's 17.1 kg flight unit for about 6 g/h, scaled by output). 6 crew-hours, placeholder",
       "menu": "air",
       "blurb": "A MOXIE-style hot box that splits Mars CO2 into oxygen: 4.4 kg of O2 a sol (about five crew) on 2.5 kW. The O2 goes to its own tank, then into the cabin through its feed.",
-      "unlock": "start",
+      "unlock": "o2",
       "model": "oxygen_unit",
       "model_note": "Old game's air pass model (reference/old-view/Models.Air.cs OxygenUnitLook): hot box, cabinet, scroll compressor, dust filter, O2 bottle, CO stack",
       "source": "Old devices.json oxygen_plant_b: 2.5/14 kg O2 an hour at 14 kWh/kg (CO2 electrolysis runs 12 to 15 kWh/kg; ruling 2026-10-31). Efficiency 0.35 = the 4.91 kWh/kg chemistry floor (laws co_to_co2_enthalpy) / 14. MOXIE: Hecht et al., Science Advances 2022 (PMC9432831)"
@@ -36,7 +36,7 @@
       "build_note": "Kit 700 kg: the unit's 500 kg and a second stack with its manifold (old oxygen_plant_mk2 mass, not sourced). 8 crew-hours, placeholder",
       "menu": "air",
       "blurb": "Two oxygen stacks in one hot box: 8.8 kg of O2 a sol (about ten crew) on 3.2 kW. A third less power a kg than the oxygen unit.",
-      "unlock": "start",
+      "unlock": "o2",
       "model": "oxygen_unit_twin",
       "model_note": "Old game's air pass model (Models.Air.cs OxygenUnitLook, twin): two hot boxes on a manifold, two compressors, two bottles",
       "source": "Old devices.json oxygen_plant_mk2 (tier staircase 2026-12-13): the stack doubled (MOXIE scales by cells and stacks, Hecht et al. 2022), 0.357 kg/h at 9 kWh/kg: the doubled stack shares one hot box and one compressor and the leaving gas heats the incoming. MOXIE's team puts a scaled plant at about 10 kWh/kg. Efficiency 0.546 = 4.91 / 9 (assumption)"
@@ -60,7 +60,7 @@
       "build_note": "Mars-made, no Earth kit (old oxygen_works: 'made here, never crated', 900 kg): 700 kg of building parts for the stacks' frames, manifolds and the compressor, 60 kg of polymer for seals, 1,500 kg of bricks for the hall's footing and walls. 60 crew-hours. Placeholders",
       "menu": "air",
       "blurb": "A hall of oxygen stacks built from Mars parts and bricks: 62 kg of O2 a sol (about 70 crew) on 17.5 kW. Half the oxygen unit's power a kg.",
-      "unlock": "start",
+      "unlock": "o2",
       "model": "oxygen_works",
       "model_note": "Old game's air pass model (Models.Air.cs OxygenWorksLook): a long stack hall with roof vents and an intake stack",
       "source": "Old devices.json oxygen_works: 2.5 kg/h (Hecht et al., Science Advances 2022: a MOXIE-like system scaled several hundred times makes 2 to 3 kg/h) at 7 kWh/kg (MOXIE PI, NASA 2023: a full-scale version would use about 90% of the power; 70% of the power in the gas as Earth's best high-temperature electrolysers, an assumption). Efficiency 0.70 = 4.91 / 7"
@@ -84,7 +84,7 @@
       "build_note": "Kit 150 kg (old devices.json atmosphere_processor mass, docs/buildings.md 2.2, placeholder). 4 crew-hours, placeholder",
       "menu": "air",
       "blurb": "Compresses Mars air and freezes the CO2 out, keeping the nitrogen and argon: buffer gas made here, 2.6 kg a sol at full run on 1 kW. Runs on spare power.",
-      "unlock": "start",
+      "unlock": "atm",
       "model": "stack_skid",
       "model_note": "Old game's air pass model (Models.Air.cs AtmosphereLook): intake stack, compressor, cold box, gas bottle",
       "source": "Old devices.json atmosphere_processor (thin-air task, Ivo 2026-10-17): 1 kW, three intercooled stages to 350 kPa at isothermal efficiency 0.6, CO2 frozen out at COP 0.75. Law air_separation: 1,157 kJ a kg of air, 3.45% of the air's mass is N2 and Ar (NSSDC), so 9.3 kWh a kg of buffer gas, 0.107 kg/h (the old game had 9.4 kWh/kg, 2.6 kg a sol)"
@@ -110,7 +110,7 @@
       "build_note": "Mars-made, no Earth kit (old gas_works: 'made here, never crated', 1,600 kg): 600 kg of building parts for the compressor train and the separation columns, 40 kg of polymer for seals, 800 kg of bricks for the pallet's footing and the radiator wing's posts. 40 crew-hours. Placeholders",
       "menu": "air",
       "blurb": "A pallet-scale compressor and separator built from Mars parts: 26 kg of buffer gas a sol at full run on 6 kW, 40% less power a kg than the processor. Runs on spare power.",
-      "unlock": "start",
+      "unlock": "n2",
       "model": "gas_works",
       "model_note": "Old game's air pass model (Models.Air.cs GasWorksLook): separation columns, gas spheres, a radiator wing",
       "source": "Old devices.json gas_works (tier staircase 2026-12-13): a pallet compressor at isothermal efficiency 0.75 (Earth's industrial machines reach 0.75 to 0.85) and cold recovered from the CO2 snow, COP 1.5 (an ideal machine would reach about 3). Law air_separation: 5.7 kWh a kg of buffer gas. Sized at 6 kW (the old one was 12 kW, 52 kg a sol, ten times a 300-crew colony's losses); NASA's Mars ISRU studies process air on pallets (NTRS 20230017069)"
@@ -136,7 +136,7 @@
       "build_note": "Kit 250 kg: two solid-amine beds, the blower and the duct to the base's air (placeholder; an ISS CDRA rack is about 200 kg). 4 crew-hours, placeholder",
       "menu": "air",
       "blurb": "Solid-amine beds that dump their CO2 to Mars vacuum, ducted to the base's air: 6.6 kg of CO2 a day (six crew) on 0.5 kW. Each habitat rack does 4.7 kg on 1 kW.",
-      "unlock": "start",
+      "unlock": "life",
       "model": "amine_scrubber",
       "model_note": "Clean placeholder (no old outdoor model: the old amine scrubber was a refit of the base's rack, Models.Cdra.cs): two gold beds, a blower, a duct",
       "source": "Old devices.json co2_scrubber_mk2 (device tiers 2026-12-05): Collins Aerospace's solid-amine unit removes 40% more CO2 than the old one in the same size (collinsaerospace.com, submarine life support), 4.7 x 1.4 = 6.58 kg/day. Power 500 W (tier staircase 2026-12-13, assumption: amine beds let their CO2 go to vacuum, so no bed heaters; Orion and the ISS amine swingbed work this way)"
@@ -157,7 +157,7 @@
       "build_note": "Mars-made, no Earth kit (old air_plant: 'made here, never crated', 700 kg): 500 kg of building parts for the bed towers, blowers and ducts, 80 kg of polymer for the duct liners and seals, 600 kg of bricks for the footing. 40 crew-hours. Placeholders",
       "menu": "air",
       "blurb": "One amine plant for about 60 crew, built from Mars parts: 60 kg of CO2 a day on 3.5 kW, ducted to the base's air. A quarter of the habitat racks' power a kg.",
-      "unlock": "start",
+      "unlock": "air",
       "model": "air_plant",
       "model_note": "Old game's air pass model (Models.Air.cs AirPlantLook): bed towers, the blower house, the stripper column",
       "source": "Old devices.json air_plant (device tiers 2026-12-05): a submarine clears its crew's CO2 in one regenerative amine plant; one for about 60 crew at 1 kg a day each (NASA, NTRS 20050210002), 12.8 CDRAs. 3,500 W = 1.4 kWh a kg of CO2 (tier staircase 2026-12-13, assumption: blowers and valves, the beds emptied to Mars vacuum)"
@@ -178,7 +178,7 @@
       "build_note": "Kit 400 kg: a row of composite cylinders on a skid with their regulator (placeholder). 4 crew-hours, placeholder",
       "menu": "air",
       "blurb": "A row of O2 and buffer gas cylinders: 400 kg of bottled O2 and 300 kg of buffer gas, with the regulators that let them into the cabin as it needs them.",
-      "unlock": "start",
+      "unlock": "atm",
       "model": "gas_tanks",
       "model_note": "Clean placeholder after the old air pass's bottles (Models.Air.cs AirParts.Bottle): a row of cylinders on a skid",
       "source": "Old devices.json gas_tank_farm (the lander's tank section, O2 200 kg, buffer gas cylinders): sizes placeholder. The O2 makers stop at 80% of the colony's O2 tanks, so a tank farm is the colony's O2 bank: about 16 sols of 30 crew"

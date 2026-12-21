@@ -205,7 +205,8 @@ public sealed partial class DeckBody : Control
 }
 
 /// <summary>One kind in the build menu: its picture, name, its group (the header's menu), the kits on the pad as a badge, a hover, lit while placing.</summary>
-public sealed record BuildChip(string Kind, string Name, string Group, string? Thumb, string Badge, Tone BadgeTone, string Tip, bool Lit);
+/// <summary>A build menu chip. Locked: the tech map holds the kind back (drawn dim, its badge says what it needs; a click opens the map).</summary>
+public sealed record BuildChip(string Kind, string Name, string Group, string? Thumb, string Badge, Tone BadgeTone, string Tip, bool Lit, bool Locked = false);
 
 /// <summary>
 /// The Build tab (the old game's build menu, in the console): the kinds grouped by their header's menu, each a chip with its picture, its name
@@ -298,12 +299,12 @@ public sealed partial class BuildGrid : Control
         if (c.Thumb != null && pic > 0)
         {
             if (!_thumbs.TryGetValue(c.Thumb, out var tex)) _thumbs[c.Thumb] = tex = ResourceLoader.Exists(c.Thumb) ? GD.Load<Texture2D>(c.Thumb) : null;
-            if (tex != null) b.DrawTextureRect(tex, new Rect2(6, 3, pic, pic), false);
+            if (tex != null) b.DrawTextureRect(tex, new Rect2(6, 3, pic, pic), false, c.Locked ? new Color(1, 1, 1, 0.3f) : new Color(1, 1, 1));
         }
         float tx = 6 + pic + 7;
         string name = c.Name;
         while (name.Length > 4 && MetalPaint.Width(MetalPaint.Bold, name, 13) > r.Size.X - tx - 6) name = name[..^2] + "…";
-        MetalPaint.Text(b, MetalPaint.Bold, new Vector2(tx, r.Size.Y / 2 - 2), name, 13, c.Lit ? MetalPaint.Teal : MetalPaint.Ink);
+        MetalPaint.Text(b, MetalPaint.Bold, new Vector2(tx, r.Size.Y / 2 - 2), name, 13, c.Lit ? MetalPaint.Teal : c.Locked ? MetalPaint.InkFaint : MetalPaint.Ink);
         string badge = c.Badge;
         int bs = MetalPaint.Width(MetalPaint.Face, badge, 11) > r.Size.X - tx - 6 ? 10 : 11;   // one size down before cutting it
         while (badge.Length > 4 && MetalPaint.Width(MetalPaint.Face, badge, bs) > r.Size.X - tx - 6) badge = badge[..^2] + "…";
@@ -441,7 +442,11 @@ public sealed partial class NeedsList : Control
         int shown = Math.Min(needs.Count, needs.Count > fit ? fit - 1 : fit);
         _shown.Clear();
         float colW = (Size.X - 20) / 2;
-        float rowW = shown <= perCol && needs.Count <= shown ? Size.X : colW;   // one column: rows use the whole width
+        // one column (every row fits down the left, its second lines counted): rows use the whole width; else two columns, or a row
+        // packed into the second column would sit under a full-width row of the first
+        int fullLines = 0;
+        for (int i = 0; i < shown; i++) fullLines += perCol > 1 && !DetailFits(needs[i], Size.X) ? 2 : 1;
+        float rowW = fullLines <= perCol && needs.Count <= shown ? Size.X : colW;
         // greedy packing: a row whose detail does not fit on its line takes a second line (never cut a fix text), then the next column
         int col = 0, used = 0;
         for (int i = 0; i < _rows.Count; i++)

@@ -63,6 +63,9 @@ public sealed record VehicleRouteOrder(string VehicleId, string Route) : Order
 public sealed record VehicleGoOrder(string VehicleId, double X, double Y) : Order;
 /// <summary>The vehicle comes home now (its own pad, else a free one, else it parks beside them).</summary>
 public sealed record VehicleHomeOrder(string VehicleId) : Order;
+/// <summary>The science lab's job (one at a time for the colony): "node:&lt;id&gt;" researches a tech map node, "exp:&lt;id&gt;" runs an experiment,
+/// "" cancels the running job. Refused (the lab's note says why) when it cannot start.</summary>
+public sealed record LabOrder(string Job) : Order;
 /// <summary>Earth's word on booking Seats crew seats: a forecast on a copy of the colony with them here (the host runs it), and its why line.</summary>
 public sealed record SeatVerdictOrder(int Seats, bool Ok, string Why) : Order;
 /// <summary>Earth's word on landing a crew ship now: a forecast on a copy with its crew landed (Host gives it; the ship lands or parks on it).</summary>

@@ -260,7 +260,7 @@ public sealed partial class Colony
             SunElevationDeg = Math.Asin(Math.Clamp(cosZ, -1, 1)) * 180 / Math.PI, SunAzimuthDeg = az, SunlightWm2 = sun,
             BatteryCapacityJ = batCap,
             LayoutVersion = _layoutVersion,
-            Earth = EarthSnapshot(), Storms = StormSnapshot(), Labels = m.Labels,
+            Earth = EarthSnapshot(), Storms = StormSnapshot(), Labels = m.Labels, Tech = TechPicture(),
             Volumes = volumes, OutsideK = _outsideK,
             SparesKg = sparesKg, SparesPerRepairKg = perRepair,
             RepairsOpen = repairsOpen, CleaningsOpen = cleaningsOpen, PartsBroken = broken,

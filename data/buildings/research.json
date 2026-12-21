@@ -1,4 +1,36 @@
 {
+  "science_lab": {
+    "header": {
+      "name": "Science lab",
+      "footprint": [5, 3],
+      "clearance": { "all": 2 },
+      "docks": ["w", "e"],
+      "ports": ["power", "air", "water"],
+      "build_cost": { "kit_kg": 1800, "crates": 6, "crew_hours": 8, "crew": 1, "power_kw": 0.5 },
+      "build_note": "Old devices.json science_lab: a 1,800 kg kit, 8 colonist-hours, one colonist working (old docs/science-module.md)",
+      "menu": "research",
+      "blurb": "A small pressurised lab docked to the base: one bench, a wet bench and a fume hood. It runs one job at a time (a tech map node's research or an experiment) on spare power, and its experiments burn clean water on purpose. K opens the tech map.",
+      "unlock": "lab",
+      "model": "science_lab",
+      "source": "Old devices.json science_lab (the science-module spec, placeholders): a 5 m by 3 m module, 25 m3 usable of 35.3 m3 gross, 67.6 m2 of wall, 0.65 MJ/K, leak 0.1%/sol; 500 W keep-alive, 1,000 W a working bench (one bench; old U-2's second bench is not ported). Its power ends as heat in the room. The wet bench and the fume hood are new parts for the old experiment water: what an experiment draws goes back to the dirty tank through the wet bench, what it loses leaves through the fume hood (vented outside, never into the cabin). Research band, so the solver cuts it first"
+    },
+    "parts": [
+      { "part": "air_volume", "volume_m3": 25, "leak_per_sol": 0.001 },
+      {
+        "part": "heat", "wall_u": 0.15, "wall_m2": 67.6, "heat_capacity_mj_k": 0.65, "heater_kw": 1.3,
+        "radiator_m2": 6, "emissivity": 0.9, "loop_approach_k": 3, "pump_kw": 0.1,
+        "note": "67.6 m2 of wall (old) under the 10 cm blanket of the base and the workshop, U 0.15 (the old lab's 5 cm was U 0.3). Heater U x A x 130 K = 1.3 kW. Radiator: the keep-alive and bench put up to 1.5 kW into the room; 6 m2 sheds about 1.7 kW at 24 C (placeholder, as the workshop's)"
+      },
+      { "part": "converter", "name": "Keep-alive", "law": "fixed", "in": { "power_kw": 0.5 }, "out": {}, "note": "Old keep-alive: the lab's instruments, always on while it stands. Research band: the solver cuts it before anything else" },
+      { "part": "converter", "name": "Bench", "law": "lab_bench", "in": { "power_kw": 1.0 }, "out": {}, "note": "Old bench_power: asked only while a lab job runs and a colonist works the bench. Its run is the job's lab-hours: one an hour at full run" },
+      { "part": "converter", "name": "Wet bench", "law": "lab_draw", "in": { "water_clean_kg_h": 8.0 }, "out": { "water_dirty_kg_h": 8.0 },
+        "note": "The experiment's water that comes back: drawn from the clean tanks and returned to the dirty tank, at the running experiment's own rate (its water less what it loses, over its lab-hours). 8 kg/h covers the old E-3's 7.2 kg a lab-hour" },
+      { "part": "converter", "name": "Fume hood", "law": "lab_burn", "in": { "water_clean_kg_h": 6.0 }, "out": { "vent_lab_kg_h": 6.0 },
+        "note": "The experiment's water that is lost (burned on purpose, Ivo 10-10): vented outside through the hood. 6 kg/h covers the old E-7's 5 kg a lab-hour" },
+      { "part": "work_seat", "serves": "operate", "of": "Bench", "seats": 1, "note": "One colonist at the bench (old: one bench until U-2)" },
+      { "part": "wear", "of": "Bench", "life_run_h": 20000, "spares_kg": 40, "repair_h": 2, "note": "Instruments and pumps. Placeholder" }
+    ]
+  },
   "dummy_lab": {
     "header": {
       "name": "Lab (dummy)",
@@ -6,9 +38,9 @@
       "clearance": 0,
       "ports": ["power"],
       "build_cost": { "crates": 3, "crew_hours": 10 },
-      "unlock": "dummy",
+      "unlock": "none",
       "model": "science_lab",
-      "source": "Scale stand-in. old devices.json science_lab: 500 W keep-alive + 1000 W bench (placeholders). All or nothing"
+      "source": "Scale stand-in. old devices.json science_lab: 500 W keep-alive + 1000 W bench (placeholders). All or nothing. Not on the tech map (unlock none): it lights nothing and runs no lab jobs"
     },
     "parts": [
       { "part": "converter", "name": "Lab benches", "law": "fixed", "min_load": 1, "in": { "power_kw": 1.5 }, "out": {} },

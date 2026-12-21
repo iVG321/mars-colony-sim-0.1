@@ -108,6 +108,7 @@ public sealed partial class Colony
         var c = new Colony(new Model(data, sites, entries), sites, entries) { _worldSeed = worldSeed };
         Array.Fill(c._genAge, scenario.RunningS);   // a colony that has run a while: its reactors are past their ramp
         c.InitVehicles(scenario);
+        c.InitTech(scenario.TechOpen);
         c.WarmDriveMaps();
         foreach (var line in scenario.Script) c.Plan.Schedule(line);
         c.Preview();
@@ -260,6 +261,7 @@ public sealed partial class Colony
         CopyEarth(o);
         CopyStorm(o);
         CopyVehicles(o);
+        CopyTech(o);
         Scratch(M);
         int S = M.SiteId.Length;
         _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S];
@@ -359,6 +361,7 @@ public sealed partial class Colony
             if (o is LandVerdictOrder lv) TakeLandVerdict(lv);
             if (o is CrewOrder or RestOrder or GoOrder or StopOrder) CrewOrderTaken(o);
             if (o is VehicleRouteOrder or VehicleGoOrder or VehicleHomeOrder) VehicleOrderTaken(o);
+            if (o is LabOrder lo) LabOrderTaken(lo);
         }
         PrioritiesFromPlan();
         if (layout != null) Relayout(layout);
@@ -476,6 +479,7 @@ public sealed partial class Colony
             byte held = HeldNone; int heldNet = -1;
             double want = 1;
             if (Stopped(m.CBuilding[c])) { want = 0; held = HeldOff; }
+            else if (m.CLab[c] != 0 && LabWant(c, out byte lh) is var lw && lw < want) { want = lw; held = lh; } // the lab's job (Tech.cs)
             bool finiteOut = false;
             for (int k = 0; k < m.COutCount[c] && want > 0; k++)
             {
@@ -763,6 +767,9 @@ public sealed partial class Colony
                 _vented[lockVent] += lost;
             }
         }
+
+        // the lab's job moves as far as its benches ran (Tech.cs)
+        if (m.LabBench.Length > 0) LabApply(dt);
 
         // works: the kit the solver let the crew at the pad pick up, and the work done at the sites (Build.cs)
         List<int>? finished = m.WorkCount > 0 ? Work(dt) : null;

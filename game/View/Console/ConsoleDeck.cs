@@ -275,6 +275,7 @@ public sealed partial class HaleLine : Control
     readonly Button _needs = new() { FocusMode = FocusModeEnum.None };
     readonly Button _goals = new() { FocusMode = FocusModeEnum.None };
     readonly Button _act = new() { FocusMode = FocusModeEnum.None, Visible = false };   // the hint's button: its verb, pressed as a key
+    readonly Button _lab = new() { FocusMode = FocusModeEnum.None, Visible = false };   // the lab's line: its job and time left; opens the tech map
     string? _actPress;
     Color _dot = MetalPaint.Green;
 
@@ -295,14 +296,21 @@ public sealed partial class HaleLine : Control
         _act.AddThemeColorOverride("font_color", MetalPaint.Teal);
         _act.AddThemeFontSizeOverride("font_size", 13);
         AddChild(_act);
+        _lab.Pressed += () => TabPressed?.Invoke("press:tech");
+        _lab.TooltipText = "The science lab's job and its time left: click for the tech map (K)";
+        _lab.AddThemeFontSizeOverride("font_size", 13);
+        _lab.AddThemeColorOverride("font_color", MetalPaint.Amber);
+        AddChild(_lab);
         _goals.Pressed += () => TabPressed?.Invoke("goals");
         _goals.TooltipText = "Earth's goals (G)";
         AddChild(_goals);
         Resized += Arrange;
     }
 
-    public void Show(string line, Tone tone, int needs, Tone needsTone, string goals, string? verb = null, string? press = null)
+    public void Show(string line, Tone tone, int needs, Tone needsTone, string goals, string? verb = null, string? press = null, string? lab = null)
     {
+        bool labMoved = _lab.Visible != (lab != null) || (lab != null && _lab.Text != lab);
+        if (labMoved) { _lab.Visible = lab != null; _lab.Text = lab ?? ""; }
         string actText = verb != null ? "▸ " + verb : "";
         bool actMoved = _act.Text != actText || _act.Visible != (verb != null);
         _actPress = press;
@@ -314,7 +322,7 @@ public sealed partial class HaleLine : Control
         var dot = MetalPaint.ToneInk(tone, MetalPaint.Green);
         if (dot != _dot) { _dot = dot; QueueRedraw(); }
         string n = needs == 0 ? "Nothing needs you" : needs == 1 ? "1 needs you" : $"{needs} need you";
-        bool moved = _needs.Text != n || _goals.Text != goals || actMoved;
+        bool moved = _needs.Text != n || _goals.Text != goals || actMoved || labMoved;
         _needs.Text = n;
         _needs.AddThemeColorOverride("font_color", needs == 0 ? MetalPaint.InkDim : MetalPaint.ToneInk(needsTone, MetalPaint.InkDim));
         _goals.Text = goals;
@@ -329,7 +337,7 @@ public sealed partial class HaleLine : Control
         _name.Size = new Vector2(nameW, h);
         x += nameW + 16;
         float right = Size.X;
-        foreach (var b in new[] { _goals, _needs, _act })
+        foreach (var b in new[] { _goals, _lab, _needs, _act })
         {
             if (!b.Visible) continue;
             float w = MetalPaint.Width(MetalPaint.Face, b.Text, 13) + 18;

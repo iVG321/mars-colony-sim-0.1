@@ -9,7 +9,7 @@
       "build_note": "Kit 30 kg per 10 m2 tile (old devices.json solar_tile mass, placeholder); 1 crew-hour to carry it out and clip it down (old scenario build.solar_tile build_time, placeholder). Rows of tiles stand half a metre apart",
       "menu": "power",
       "blurb": "10 m2 of cells: about 2 kW at a clear noon, nothing at night. Dust takes 0.2% a sol.",
-      "unlock": "start",
+      "unlock": "sol",
       "model": "solar_tile",
       "source": "old devices.json solar_tile: 10 m2 per tile, 20% cells (Spec 5.2, placeholders); dust from old constants panel_dust.loss_rate (lander and rover dust histories, about 0.2% a sol)"
     },
@@ -30,7 +30,7 @@
       "build_note": "Kit 6,600 kg (old devices.json kilopower mass: NASA Fission Surface Power overview, 40 kWe class); 16 crew-hours to connect it (old scenario build_time, placeholder). Keep-out 30 m from homes (the old start's 30 m clearance; placeholder, a real unshielded unit wants far more or a berm)",
       "menu": "power",
       "blurb": "6.7 kW day and night, for ten years. Keep it 30 m from homes.",
-      "unlock": "start",
+      "unlock": "kilo",
       "model": "kilopower",
       "source": "Kilopower-class fission unit. Rated 6.7 kWe = 1.2 x the 4-crew base's life support peak (5.57 kW: scrubber 1.0, recycler 0.743, O2 generator 2.0, cabin systems 0.72, airlock 0.1 + pump 1.0); placeholder sizing rule from the M1 brief. Fade, ramp and life from old devices.json kilopower (fade placeholder, 6 h ramp placeholder, 10-year life NTRS 20220004670)"
     },
@@ -49,7 +49,7 @@
       "clearance": { "all": 3, "homes": 30 },
       "ports": ["power"],
       "build_cost": { "kit_kg": 3000, "crates": 6, "crew_hours": 12, "crew": 2, "power_kw": 1.0 },
-      "unlock": "start",
+      "unlock": "kilo",
       "model": "kilopower",
       "source": "The tight-power start's reactor. Kilopower designs span 1 to 10 kWe (NASA Kilopower project); 3 kWe is a placeholder pick, a bit over half the 4-crew base's life support peak, so the battery and the bands have to carry the rest. Fade, ramp and life as the big unit"
     },
@@ -70,7 +70,7 @@
       "build_note": "Kit 250 kg (old devices.json battery_bank mass, 200 Wh/kg at pack level); 4 crew-hours (old scenario build_time, placeholder)",
       "menu": "power",
       "blurb": "50 kWh more for the nights. Each band may draw it down to its floor.",
-      "unlock": "start",
+      "unlock": "power",
       "model": "battery_bank",
       "source": "old devices.json battery_bank: 50 kWh usable, 10 kW in and out, 90% round trip, split as sqrt on charge and on discharge (placeholders)"
     },
@@ -86,7 +86,7 @@
       "clearance": 0,
       "ports": ["power"],
       "build_cost": { "kit_kg": 0, "crates": 1, "crew_hours": 1 },
-      "unlock": "start",
+      "unlock": "power",
       "model": "cable",
       "source": "Joins two sites' power nets. Capacity is a placeholder and is not yet a cut reason (M1)"
     },
@@ -105,7 +105,7 @@
       "build_note": "Kit 600 kg and 6 crew-hours (old devices.json wind_turbine mass, old scenario build_time; placeholders). Rings: the 20 m rotor sweeps 10 m from the mast, so 8 m past the 6 m footprint against anything; its wake wants 3 to 5 rotor diameters, so 80 m (4 D) from another turbine and 60 m (3 D) from homes (rotor noise, blade throw). Ring numbers are levers",
       "menu": "power",
       "blurb": "A 20 m rotor on a 20 m mast: about 1 kW on a usual night, a fifth of that at noon. Its wake wants 80 m to the next one.",
-      "unlock": "start",
+      "unlock": "wind",
       "model": "wind_turbine",
       "source": "old devices.json wind_turbine (wind tiers 2026-12-09): 20 m rotor (radius 10 m), hub 20 m, power coefficient 0.35, cut-in 3, rated 16, cut-out 40 m/s hub wind (assumptions); the wind itself is laws.json wind_*"
     },

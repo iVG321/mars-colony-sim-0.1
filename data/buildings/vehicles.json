@@ -9,7 +9,7 @@
       "build_cost": { "kit_kg": 300, "crates": 2, "crew_hours": 6, "crew": 2, "power_kw": 0.5 },
       "build_note": "Old repo rover_charger: 300 kg (a charging post, its cable and a graded mat), placeholder",
       "menu": "power",
-      "unlock": "start",
+      "unlock": "ice",
       "blurb": "A vehicle parks and charges here (life support band, Ivo's spine). Its long footprint is the lane in: nothing may be built on it",
       "model": "charging_pad",
       "source": "Old repo rover_charger (3 kW, 4 x 6 m mat). The footprint carries its own keep-out lane (vehicles design rule 5: pads carry a keep-out lane in data, so placement cannot strand a vehicle): the bay is the far (north before turning) bay_m of it, the rest is the straight run in, long enough for the last arc to line up"

@@ -12,6 +12,13 @@ public static class Rates
 {
     public const double DayS = 86400;
 
+    /// <summary>The science lab's converter laws (data/tech.json, Sim/Tech.cs): the bench (its run is the lab job's bench hours), the wet bench
+    /// (an experiment's water that goes back to the dirty tank) and the fume hood (the water it burns, vented). Their flows are as written.</summary>
+    public const string LabBench = "lab_bench", LabDraw = "lab_draw", LabBurn = "lab_burn";
+
+    /// <summary>A converter's lab role: 0 none, 1 bench, 2 wet bench, 3 fume hood.</summary>
+    public static byte LabRole(string? law) => law switch { LabBench => 1, LabDraw => 2, LabBurn => 3, _ => 0 };
+
     /// <summary>A converter's inputs and outputs per second: as written for a fixed converter, from the electrolysis law for an O2 generator.</summary>
     public static (IReadOnlyList<Flow> In, IReadOnlyList<Flow> Out) ConverterFlows(GameData data, PartDef part)
     {
@@ -49,7 +56,8 @@ public static class Rates
                     new[] { new Flow("n2_bottled", null, gas), new Flow(null, "mars_air_spent", air - gas) });
         }
         if (part.Law == "crop") return CropFlows(data, part);
-        if (part.Law is not (null or "fixed")) throw new DataException($"{part.Name}: unknown converter law '{part.Law}'");
+        // the science lab's parts (Tech.cs): as written at full run; the lab job sets how hard they want to run
+        if (part.Law is not (null or "fixed" or LabBench or LabDraw or LabBurn)) throw new DataException($"{part.Name}: unknown converter law '{part.Law}'");
         return (part.In, part.Out);
     }
 

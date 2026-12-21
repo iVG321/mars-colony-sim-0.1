@@ -82,7 +82,9 @@ public static class Loader
             var (vehicles, vrules) = File.Exists(vehiclesPath) ? LoadVehicles(vehiclesPath, resources, day, sol) : (new Dictionary<string, VehicleDef>(), null);
             if (vehicles.Count > 0 && !buildings.Values.Any(b => b.Special?.Kind == "vehicle_dock"))
                 throw new DataException("vehicles.json has vehicles but no building has a vehicle_dock special (a charging pad to stand on)");
-            return new GameData { Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
+            string techPath = Path.Combine(dataDir, "tech.json");
+            var tech = File.Exists(techPath) ? LoadTech(techPath, buildings, sol) : new TechDef();
+            return new GameData { Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
                 Vehicles = vehicles, VehicleRules = vrules };
         }
         finally { foreach (var d in docs) d.Dispose(); }
@@ -146,7 +148,100 @@ public static class Loader
             Name = Path.GetFileNameWithoutExtension(path),
             CrewPerSite = (int)Num(r, "crew_per_site", 4),
             RunningS = Num(r, "running_h", 0) * 3600,
+            TechOpen = r.TryGetProperty("tech", out var tk) && tk.ValueKind == JsonValueKind.String && tk.GetString() == "open",
             Sites = sites, Links = links, Script = script, Scale = scale,
+        };
+    }
+
+
+    /// <summary>The tech map (data/tech.json): nodes ordered parents first (a cycle is refused), each building kind's node from its header's
+    /// unlock ("none": on no node; a kind in the build menu must name one), the experiments and the lab's levers.</summary>
+    static TechDef LoadTech(string path, IReadOnlyDictionary<string, BuildingDef> buildings, double sol)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var r = doc.RootElement;
+        double V(JsonElement e, string k, double fallback) => e.TryGetProperty(k, out var x) && x.ValueKind == JsonValueKind.Object && x.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.Number
+            ? v.GetDouble() : fallback;
+        string[] List(JsonElement e, string k)
+        {
+            if (!e.TryGetProperty(k, out var x)) return Array.Empty<string>();
+            if (x.ValueKind == JsonValueKind.Object && x.TryGetProperty("value", out var v)) x = v;
+            return x.ValueKind == JsonValueKind.Array ? x.EnumerateArray().Select(a => a.GetString() ?? "").ToArray() : Array.Empty<string>();
+        }
+        var raw = new List<TechNodeDef>();
+        if (r.TryGetProperty("nodes", out var ns))
+            foreach (var n in ns.EnumerateObject())
+            {
+                if (n.Name.StartsWith('_')) continue;
+                var e = n.Value;
+                TechResearchDef? research = null;
+                if (e.TryGetProperty("research", out var re))
+                    research = new TechResearchDef(Num(re, "lab_hours", 0) * 3600, (int)Num(re, "samples", 0));
+                raw.Add(new TechNodeDef
+                {
+                    Id = n.Name, Label = Str(e, "label"), Row = (int)Num(e, "row", 1), Slot = Num(e, "slot", 0), Chain = e.TryGetProperty("chain", out var ch) ? ch.GetString() ?? "" : "",
+                    Parents = List(e, "parents"), LitBy = List(e, "lit_by"), Words = e.TryGetProperty("words", out var w) ? w.GetString() ?? "" : "", Research = research,
+                });
+            }
+        var byId = raw.ToDictionary(n => n.Id, StringComparer.Ordinal);
+        foreach (var n in raw)
+        {
+            foreach (var p in n.Parents) if (!byId.ContainsKey(p)) throw new DataException($"{path}: node {n.Id}: parent '{p}' is not a node");
+            foreach (var k in n.LitBy) if (!buildings.ContainsKey(k)) throw new DataException($"{path}: node {n.Id}: lit_by '{k}' is not a building kind");
+            if (n.Research is { LabS: <= 0 }) throw new DataException($"{path}: node {n.Id}: research needs lab_hours");
+        }
+        // parents first: depth-first, a cycle refused naming a node on it
+        var ordered = new List<TechNodeDef>();
+        var mark = new Dictionary<string, int>(StringComparer.Ordinal);
+        void Visit(TechNodeDef n)
+        {
+            if (mark.TryGetValue(n.Id, out int m)) { if (m == 1) throw new DataException($"{path}: node '{n.Id}' is its own ancestor (a cycle in the parents)"); return; }
+            mark[n.Id] = 1;
+            foreach (var p in n.Parents) Visit(byId[p]);
+            mark[n.Id] = 2;
+            ordered.Add(n);
+        }
+        foreach (var n in raw) Visit(n);
+        var index = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (int i = 0; i < ordered.Count; i++) index[ordered[i].Id] = i;
+        var kindNode = new Dictionary<string, int>(StringComparer.Ordinal);
+        var kinds = ordered.Select(_ => new List<string>()).ToArray();
+        foreach (var b in buildings.Values)
+        {
+            if (b.Unlock == "none") { if (b.Menu != null) throw new DataException($"{b.Id}: unlock 'none', but it is in the build menu: name its tech map node ({path})"); kindNode[b.Id] = -1; continue; }
+            if (!index.TryGetValue(b.Unlock, out int at)) throw new DataException($"{b.Id}: unlock '{b.Unlock}' is not a node of {path} (or 'none' for a kind on no node)");
+            kindNode[b.Id] = at; kinds[at].Add(b.Id);
+        }
+        for (int i = 0; i < ordered.Count; i++) ordered[i].Kinds = kinds[i];
+        var exps = new List<ExperimentDef>();
+        if (r.TryGetProperty("experiments", out var xs))
+            foreach (var x in xs.EnumerateObject())
+            {
+                if (x.Name.StartsWith('_')) continue;
+                var e = x.Value;
+                var req = List(e, "requires");
+                foreach (var q in req)
+                    if (!buildings.ContainsKey(q) && !index.ContainsKey(q) && !(e.TryGetProperty("requires_kind", out var rk0) && rk0.GetString() == q))
+                        throw new DataException($"{path}: experiment {x.Name}: requires '{q}' is neither a building kind nor a node");
+                bool hidden = e.TryGetProperty("requires_kind", out var rk) && !buildings.ContainsKey(rk.GetString() ?? "");
+                double water = Num(e, "water_kg", 0), lost = Num(e, "water_lost_kg", 0);
+                if (lost > water + 1e-9) throw new DataException($"{path}: experiment {x.Name}: water_lost_kg is more than water_kg");
+                exps.Add(new ExperimentDef(x.Name, e.TryGetProperty("label", out var l) ? l.GetString() ?? x.Name : x.Name, Num(e, "lab_hours", 0) * 3600, water, lost,
+                    Num(e, "points", 0), req, hidden));
+            }
+        var samples = r.TryGetProperty("samples", out var sm) ? sm : default;
+        var lab = r.TryGetProperty("lab", out var lb) ? lb : default;
+        var fog = r.TryGetProperty("fog", out var fg) ? fg : default;
+        return new TechDef
+        {
+            Nodes = ordered, Index = index, KindNode = kindNode, Experiments = exps,
+            MarsMade = new HashSet<string>(List(r, "mars_made"), StringComparer.Ordinal),
+            SamplesStart = samples.ValueKind == JsonValueKind.Object ? (int)V(samples, "start", 0) : 0,
+            SamplesPerRadarFind = samples.ValueKind == JsonValueKind.Object ? (int)V(samples, "per_radar_find", 0) : 0,
+            SamplesPerSurveyFind = samples.ValueKind == JsonValueKind.Object ? (int)V(samples, "per_survey_find", 0) : 0,
+            FloorSols = lab.ValueKind == JsonValueKind.Object ? V(lab, "floor_sols", 0) : 0,
+            PointsToMs = lab.ValueKind == JsonValueKind.Object ? V(lab, "points_to_ms", 0) : 0,
+            FogStepsShown = fog.ValueKind == JsonValueKind.Object ? (int)V(fog, "dark_steps_shown", -1) : -1,
         };
     }
 
@@ -407,11 +502,14 @@ public static class Loader
             BunksLeadSols = Val("bunks_lead_sols").GetDouble(), SpendFromMs = Val("spend_from_ms").GetDouble(),
             DepotPickStorm = List("depot_pick_storm"), DepotPick = List("depot_pick"), StormPlace = List("storm_place"), HomeKind = Val("home_kind").GetString()!,
             AlarmWarningWithinSols = Val("alarm_warning_within_sols").GetDouble(), AlarmCriticalWithinSols = Val("alarm_critical_within_sols").GetDouble(),
+            UnlockLeads = List("unlock_leads"), LeadBuilds = List("lead_builds"),
+            SurveyMinDaylightH = Val("survey_min_daylight_h").GetDouble(), SurveyReachShare = Val("survey_reach_share").GetDouble(),
+            SurveyDoneShare = Val("survey_done_share").GetDouble(), SurveyRadarDoneShare = Val("survey_radar_done_share").GetDouble(),
         };
         if (h.AlarmCriticalWithinSols > h.AlarmWarningWithinSols) throw new DataException("hints.json: alarm_critical_within_sols must not exceed alarm_warning_within_sols");
         foreach (var item in h.DepotPickStorm.Concat(h.DepotPick))
             if (!earth.Depot.Any(d => d.Item == item)) throw new DataException($"hints.json: '{item}' is not a line of earth.json depot");
-        foreach (var kind in h.StormPlace.Append(h.HomeKind))
+        foreach (var kind in h.StormPlace.Append(h.HomeKind).Concat(h.UnlockLeads).Concat(h.LeadBuilds))
             if (!buildings.ContainsKey(kind)) throw new DataException($"hints.json: '{kind}' is not a building kind");
         return h;
     }

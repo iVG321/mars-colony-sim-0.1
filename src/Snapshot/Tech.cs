@@ -1,0 +1,69 @@
+namespace MarsColony.Snapshot;
+
+/// <summary>Where a tech map node stands (old rule): its parents not all lit; open with nothing of it standing; lit with its kinds from Earth;
+/// researched (its Mars-made kinds may be built); one of its Mars-made kinds stands (made on Mars).</summary>
+public enum TechStage : byte { Locked, Open, FromEarth, Researched, MadeOnMars }
+
+/// <summary>Why a lab job cannot start (Ok: it can). Running: it is the job the lab runs now. NoGain: the node has no Mars-made kind, so
+/// researching it would only change its label (refused so it never spends scarce samples).</summary>
+public enum LabWhy : byte { Ok, Running, Busy, NoLab, Done, Locked, Samples, Missing, Floor, Hidden, NothingToResearch, Future, Unknown, NoGain }
+
+/// <summary>A building kind on a node: whether one stands, and whether it is built from Mars-made material (so it waits for the research).</summary>
+public sealed record TechKindSnap(string Kind, string Name, bool Standing, bool MarsMade);
+
+/// <summary>One node of the tech map: where it sits (Row 1 at the bottom, Slot 0 to 8 across), its parents, its stage, whether it is lit,
+/// whether the fog hides it (data tech.json fog), its research (bench seconds, samples), its kinds, and whether its research can start.</summary>
+public sealed record TechNodeSnap(string Id, string Label, int Row, double Slot, string Chain, string[] Parents, string Words, TechStage Stage, bool Lit,
+    bool Fogged, bool Future, double ResearchS, int Samples, IReadOnlyList<TechKindSnap> Kinds, LabWhy Research)
+{
+    /// <summary>Its parents not lit yet.</summary>
+    public string[] DarkParents { get; init; } = Array.Empty<string>();
+}
+
+/// <summary>Why a kind cannot be placed yet: its node (by id) is locked behind DarkParents, or open but not researched (NeedsResearch).</summary>
+public sealed record KindLockSnap(string Kind, string Node, bool NeedsResearch, string[] DarkParents);
+
+/// <summary>A lab experiment: bench seconds, clean water drawn over its run and the part burned (kg), points paid on completion, and whether
+/// it can start (Missing: the kinds or nodes it waits for).</summary>
+public sealed record ExperimentSnap(string Id, string Label, double LabS, double WaterKg, double LostKg, double Points, LabWhy Why, string[] Missing);
+
+/// <summary>The lab's running job: "node:id" or "exp:id", its label, bench seconds done and needed, bench seconds a second now (0: paused),
+/// an experiment's water (kg) and loss, the water it has drawn so far and burned so far.</summary>
+public sealed record LabJobSnap(string Job, string Label, bool IsNode, double DoneS, double NeedS, double RatePerS, double WaterKg, double LostKg, double DrawnKg, double BurnedKg)
+{
+    public LabHeld Held { get; init; }
+    /// <summary>Seconds of game time to finish at the bench's rate now; NaN while paused.</summary>
+    public double LeftS => RatePerS > 1e-9 ? Math.Max(0, NeedS - DoneS) / RatePerS : double.NaN;
+}
+
+/// <summary>Why the lab's job ran short last tick: it ran, nobody at the bench, the bench short of power, the water held at its floor.</summary>
+public enum LabHeld : byte { Ran, NoCrew, Power, Water }
+
+/// <summary>The tech map and the science lab.</summary>
+public sealed class TechSnap
+{
+    public required IReadOnlyList<TechNodeSnap> Nodes { get; init; }
+    /// <summary>Every build menu kind that cannot be placed yet, by kind.</summary>
+    public required IReadOnlyDictionary<string, KindLockSnap> Locks { get; init; }
+    public required IReadOnlyList<ExperimentSnap> Experiments { get; init; }
+    public LabJobSnap? Job { get; init; }
+    public int Samples { get; init; }
+    /// <summary>Samples aboard vehicles, handed in when they are back on a pad.</summary>
+    public int SamplesAboard { get; init; }
+    public int SamplesUsed { get; init; }
+    public double Points { get; init; }
+    public double PointsToMs { get; init; }
+    /// <summary>Science labs standing.</summary>
+    public int Labs { get; init; }
+    /// <summary>The clean water an experiment may not take the tanks under, and the clean water now (kg).</summary>
+    public double FloorKg { get; init; }
+    public double CleanWaterKg { get; init; }
+    /// <summary>The lab's last word, coded ("done:node:steel", "refused:exp:E-3:Floor", "started:...", "cancelled:..."), and its sol.</summary>
+    public string Note { get; init; } = "";
+    public double NoteSol { get; init; } = -1;
+    /// <summary>The scenario opened every node (the dev colonies).</summary>
+    public bool AllOpen { get; init; }
+    public int FogStepsShown { get; init; } = -1;
+
+    public TechNodeSnap? Node(string id) { foreach (var n in Nodes) if (n.Id == id) return n; return null; }
+}

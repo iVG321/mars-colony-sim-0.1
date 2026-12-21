@@ -221,6 +221,8 @@ public sealed partial class Colony
     void ManifestLine(ManifestOrder o)
     {
         if (!_e.Catalogue.TryGetValue(o.Item, out var item) || o.Delta == 0) return;
+        // the tech map: a kit is ordered only while its node is open (Tech.cs; Earth kits never wait for research)
+        if (o.Delta > 0 && o.Item.StartsWith("kit:", StringComparison.Ordinal) && KindLock(o.Item[4..], placing: false) != null) return;
         int at = Array.IndexOf(_manItem, o.Item);
         int have = at >= 0 ? _manCount[at] : 0;
         int delta = Math.Max(o.Delta, -have);

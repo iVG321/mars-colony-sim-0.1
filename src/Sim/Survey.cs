@@ -90,6 +90,7 @@ public sealed partial class Colony
             if ((d.X - x) * (d.X - x) + (d.Y - y) * (d.Y - y) > d.RadiusM * d.RadiusM) continue;
             if (!sc.DepositInCell(k, c)) continue;
             _depFound[k] = true; _depFoundSol[k] = _time / M.SolS;
+            if (_time > 0) SamplesFromSurvey();   // the crew bring its cores in (Tech.cs); the start's mapped disc is no find of theirs
         }
     }
 

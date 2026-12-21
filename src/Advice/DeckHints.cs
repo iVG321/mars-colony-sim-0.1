@@ -16,6 +16,7 @@ public static partial class Deck
     {
         string kind = data.Hints.HomeKind;
         if (kind.Length == 0 || !data.Buildings.TryGetValue(kind, out var d) || s.Buildings.Any(b => b.Kind == kind && b.Work is not { Down: true })) return n;
+        if (s.Tech is { } t && t.Locks.TryGetValue(kind, out var lk)) return n with { Verb = "Tech map: " + LockShort(t, lk), Press = "tech:" + lk.Node };
         return n with { Verb = "Place " + d.Name.ToLowerInvariant(), Press = "place:" + kind };
     }
 
@@ -27,7 +28,28 @@ public static partial class Deck
         var h = data.Hints;
         var list = new List<Need>();
         var pressed = new HashSet<string>(StringComparer.Ordinal);
-        void Add(Need n) { if (n.Press != null && pressed.Add(n.Press)) list.Add(n); }
+        void Add(Need n)
+        {
+            // a kind the tech map still locks: the button opens the map at its node instead (Tech.cs, DeckTech.cs)
+            if (n.Press is { } pr && pr.StartsWith("place:", StringComparison.Ordinal) && s.Tech is { } tm && tm.Locks.TryGetValue(pr[6..], out var lk))
+            {
+                // one step down the chain: a dark parent that is open, with a kit of its own on the pad, lights it; else the map on the node
+                // (a parent with one of its kinds already placed lights when that stands: no second one for it)
+                string? step = lk.NeedsResearch ? null : lk.DarkParents.Select(tm.Node).Where(p => p is { Stage: TechStage.Open } && !p.Kinds.Any(k => s.Buildings.Any(b => b.Kind == k.Kind && b.Work is not { Down: true })))
+                    .SelectMany(p => p!.Kinds).Select(k => k.Kind).FirstOrDefault(k => !tm.Locks.ContainsKey(k) && KitWaits(k));
+                // open but not researched: the button starts the research, or fetches the samples it waits for
+                var rn = lk.NeedsResearch ? tm.Node(lk.Node) : null;
+                var rover = rn is { Research: LabWhy.Samples } ? SurveyVehicle(s, data) : null;
+                n = step != null
+                    ? n with { Verb = $"Place {Name(step).ToLowerInvariant()} (lights {tm.Node(data.Tech.Nodes[data.Tech.NodeOf(step)].Id)?.Label})", Press = "place:" + step }
+                    : rn is { Research: LabWhy.Ok }
+                    ? n with { Verb = string.Format(Inv, "Research {0} in the lab ({1}{2})", rn.Label, Hours(rn.ResearchS), rn.Samples > 0 ? $", {Plural(rn.Samples, "sample")}" : ""), Press = "lab:node:" + rn.Id }
+                    : rover != null
+                    ? n with { Verb = $"Send the {rover.Name.ToLowerInvariant()} to survey (samples for {rn!.Label})", Press = "survey:" + rover.Id }
+                    : n with { Verb = "Tech map: " + LockShort(tm, lk), Press = "tech:" + lk.Node };
+            }
+            if (n.Press != null && pressed.Add(n.Press)) list.Add(n);
+        }
 
         var st = Stores(s);
         var placed = new Dictionary<string, int>(StringComparer.Ordinal);   // standing or raised, per kind
@@ -44,7 +66,8 @@ public static partial class Deck
         bool KitWaits(string kind) => KitsWaiting(kind) > 0;
         string Name(string kind) => data.Buildings.TryGetValue(kind, out var d) ? d.Name : kind;
         DepotSnap? Buyable(IEnumerable<string> items) => e == null ? null
-            : items.Select(i => e.Depot.FirstOrDefault(d => d.Item == i)).FirstOrDefault(d => d != null && DepotRefusal(e, d) == null);
+            : items.Select(i => e.Depot.FirstOrDefault(d => d.Item == i)).FirstOrDefault(d => d != null && DepotRefusal(e, d) == null
+                && !(d.Item.StartsWith("kit:", StringComparison.Ordinal) && s.Tech is { } tk && tk.Locks.TryGetValue(d.Item[4..], out var dl) && !dl.NeedsResearch));
         Need Buy(string title, string detail, Tone tone, DepotSnap d, string cell) => new(title, detail, tone, cell, null)
             { Verb = string.Format(Inv, "Buy {0} · {1:0} {2}", d.Label.ToLowerInvariant(), d.Price, e!.Unit), Press = "depot:" + d.Item };
         Need Place(string title, string detail, Tone tone, string kind, string cell) => new(title, detail, tone, cell, null)
@@ -98,6 +121,29 @@ public static partial class Deck
                 break;
             }
 
+        // the tech map leads (hints.json unlock_leads): while a lead is locked, one step down its chain (the Add above turns the place
+        // into the parent's kit, the research or the tech map); research that waits on samples also sends a radar vehicle out for them
+        if (s.Tech is { AllOpen: false } tl)
+            foreach (var kind in h.UnlockLeads)
+            {
+                if (!data.Buildings.TryGetValue(kind, out var ld)) continue;
+                if (tl.Locks.TryGetValue(kind, out var lk))
+                {
+                    var node = tl.Node(lk.Node);
+                    if (node != null && data.Tech.NeedsResearch(ld) && node.Research is not (LabWhy.Done or LabWhy.Running) && tl.Samples + tl.SamplesAboard < node.Samples
+                        && SurveyVehicle(s, data) is { } v)
+                        Add(new Need($"{node.Label}: {tl.Samples} of {Plural(node.Samples, "sample")}",
+                            "a rover's radar brings one home per deposit found", Tone.Notice, "goals", null)
+                            { Verb = $"Send {v.Name.ToLowerInvariant()} to survey", Press = "survey:" + v.Id });
+                    Add(Place($"{ld.Name}: {LockShort(tl, lk)}", "on the tech map (K)", Tone.Notice, kind, "goals"));
+                }
+                else if (h.LeadBuilds.Contains(kind) && placed.GetValueOrDefault(kind) == 0)
+                {
+                    if (KitWaits(kind)) Add(Place($"{ld.Name} is open", "its kit waits on the pad", Tone.Notice, kind, "goals"));
+                    else if (Buyable(new[] { "kit:" + kind }) is { } d) Add(Buy($"{ld.Name} is open", "the orbital depot sells its kit", Tone.Notice, d, "goals"));
+                }
+            }
+
         // a kit a depot drop brought, still on the pad: put it in the hand
         if (e != null)
             foreach (var d in e.Depot)
@@ -105,7 +151,10 @@ public static partial class Deck
                     Add(Place($"{Plural(KitsWaiting(kk), Name(kk).ToLowerInvariant() + " kit")} on the pad", "a depot drop brought it: it does nothing until it is built", Tone.Notice, kk, "power"));
 
         // Mission Support to spend: a depot drop worth having now
-        if (e != null && e.MsHeld >= h.SpendFromMs)
+        // a lead the hints build (hints.json lead_builds), open with its kit only at the depot and not affordable yet: save for it, no spend hint
+        bool saving = e != null && s.Tech is { AllOpen: false } ts && h.LeadBuilds.Any(k => !ts.Locks.ContainsKey(k) && placed.GetValueOrDefault(k) == 0 && !KitWaits(k)
+            && e.Depot.FirstOrDefault(d => d.Item == "kit:" + k) is { Left: > 0 } kd && kd.Price > e.MsHeld);
+        if (e != null && e.MsHeld >= h.SpendFromMs && !saving)
         {
             // a storm still ahead that a drop beats down: its picks first, and the line says so
             var ahead = s.Storms.FirstOrDefault(x => x.Phase == StormPhase.Warned && s.Sol + e.DropSols < x.StartSol);
