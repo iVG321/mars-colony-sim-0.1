@@ -165,6 +165,12 @@ public static class Why
 
     static bool IsHeatPart(string part) => part is "Heater (life support)" or "Heater (comfort)" or "Radiator pump";
 
+    /// <summary>A finished home nobody has moved into, still under the temperature that lets a crew in.</summary>
+    static bool NewHomeCold(BuildingSnap b) => b is { Work: null, Off: false, Beds: > 0, BedsTaken: 0, Heat: { } v } && v.TempK < v.LifeSupportFloorK - 0.5;
+
+    /// <summary>A finished home warming up for its first crew, with the power to get there: progress, not a problem.</summary>
+    public static bool WarmingUp(BuildingSnap b) => NewHomeCold(b) && b.Heat!.WarmInH != null;
+
     /// <summary>A room's temperature as a why line when it is off its setpoints: "T1 base 9 °C: heater cut, battery under life support floor",
     /// "T1 base 31 °C: radiator undersized". Null while it sits between its comfort floor and its cooling line.</summary>
     public static string? Heat(BuildingSnap b, VolumeSnap v, IReadOnlyList<CutSnap>? cuts)
@@ -177,6 +183,14 @@ public static class Why
             // what the heaters got against what they asked: a cut heater says so and why, a full one is too small
             string cold = v.TempK < v.LifeSupportFloorK - slack ? "still cold" : "still cool";
             double got = v.HeaterLsW + v.HeaterComfortW, asked = v.HeaterLsAskW + v.HeaterComfortAskW;
+            if (NewHomeCold(b))
+            {
+                // a home nobody has moved into yet: when it is ready, or that it never will be on this much power
+                var cut = got < asked * 0.999 - 1 ? Cut("Heater (life support)") ?? Cut("Heater (comfort)") : null;
+                string gets = string.Format(Inv, "heater gets {0:0.0} of {1:0.0} kW{2}", got / 1000, asked / 1000, cut != null ? ", " + Reason(b.Labels, cut.Reason, cut.Cause, cut.Band, cut.Resource, cut.LimitResource) : "");
+                return v.WarmInH is { } h ? string.Format(Inv, "{0}: built and warming up, ready for crew in about {1:0} h ({2})", t, Math.Ceiling(h), gets)
+                    : $"{t}: built, but not getting enough power to warm up, {gets}. More power fixes it";
+            }
             if (got < asked * 0.999 - 1)
             {
                 var c = Cut("Heater (life support)") ?? Cut("Heater (comfort)");

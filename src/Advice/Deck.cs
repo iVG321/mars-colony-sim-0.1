@@ -113,7 +113,9 @@ public static partial class Deck
         // every room's own temperature: the coldest in the cell, all of them in its tip (never an average)
         if (s.Volumes.Count > 0)
         {
-            var cold = s.Volumes.MinBy(v => v.TempK)!;
+            // shut down by the player (meant to be cold), or a new home nobody has moved into: neither is the room the crew are cold in
+            var shut = s.Buildings.Where(b => b.ShutDown || (b.Beds > 0 && b.BedsTaken == 0)).Select(b => b.Id).ToHashSet();
+            var cold = s.Volumes.Where(v => !shut.Contains(v.BuildingId)).DefaultIfEmpty(s.Volumes[0]).MinBy(v => v.TempK)!;
             var hot = s.Volumes.MaxBy(v => v.TempK)!;
             string tempAux = f?.TempSols is { } ts ? (ts < 0.05 ? "harm now" : $"harm in {Sols(ts)}") : cold.Name;
             var tip = new List<DeckRow> { new("Outside air", Cdeg(s.OutsideK)) };
@@ -239,6 +241,7 @@ public static partial class Deck
             // a site still being raised (or taken down) with nobody living in it is not an alarm: it is not a room yet
             if (b?.Work != null && !v.CrewHome) continue;
             if (b is { ShutDown: true }) continue; // shut down by the player: it is meant to be cold
+            if (b != null && Why.WarmingUp(b)) continue; // a new home on its way to warm: its card and label say how long
             if (tempRows++ >= 4) { tempMore++; continue; }
             string line = b != null ? Why.Heat(b, v, s.Cuts.Where(c => c.BuildingId == b.Id).ToList()) ?? $"{v.Name} {Why.C(v.TempK)}" : $"{v.Name} {Why.C(v.TempK)}";
             int colon = line.IndexOf(": ", StringComparison.Ordinal);
@@ -467,6 +470,7 @@ public static partial class Deck
         string why = Why.Line(b, cuts);
         bool anyBroken = b.Wear.Any(w => w.Broken);
         var (status, tone) = b.WornOut ? ("broken", Tone.Critical) : anyBroken ? ("part broken", Tone.Critical) : b.ShutDown ? ("shut down", Tone.Notice) : b.Off ? (b.Beds > 0 ? "off, heat stays on" : "switched off", Tone.Notice)
+            : Why.WarmingUp(b) ? ("warming up", Tone.Good)
             : b.Heat is { } hv && (hv.TempK < hv.LifeSupportFloorK - 0.5 || hv.TempK > hv.CoolAboveK + 2) ? (hv.TempK < hv.LifeSupportFloorK ? "cold" : "hot", Tone.Warning)
             : cuts.Count > 0 ? (cuts.Any(c => c.GotPerS <= 1e-12) ? "cut" : "cut back", Tone.Warning)
             : b.Parts.Count > 0 && b.Parts.All(p => p.Run <= 0) ? ("idle", Tone.Calm) : ("running", Tone.Good);
@@ -530,7 +534,7 @@ public static partial class Deck
                 : string.Format(Inv, "{0:0} / {1:0} kg", st.Level, st.Capacity)));
 
         var cols = new List<DeckColumn> { FlowCol("TAKES IN", takes), FlowCol("GIVES OUT", gives) };
-        if (b.Heat is { } v) cols.Add(new DeckColumn("HEAT", HeatRows(v)));
+        if (b.Heat is { } v) cols.Add(new DeckColumn("HEAT", HeatRows(v, Why.WarmingUp(b))));
         cols.Add(new DeckColumn("BAND AND STATE", state));
         if (CrewAt(s, b) is { } who) cols.Insert(0, who);
         string sub = $"{Cap(b.Kind.Replace('_', ' '))} · {b.Id}";
@@ -800,12 +804,12 @@ public static partial class Deck
     }
 
     /// <summary>A room's heat card column: its temperature, where its heat comes from and where it goes (kW).</summary>
-    public static List<DeckRow> HeatRows(VolumeSnap v)
+    public static List<DeckRow> HeatRows(VolumeSnap v, bool warmingUp = false)
     {
         string Kw2(double w) => string.Format(Inv, "{0:0.00} kW", w / 1000);
         var rows = new List<DeckRow>
         {
-            new("Temperature", Cdeg(v.TempK), TempTone(v.TempK, v), HeatTip(v)),
+            new("Temperature", Cdeg(v.TempK), warmingUp ? Tone.Calm : TempTone(v.TempK, v), HeatTip(v)),
         };
         rows.Add(new DeckRow("+ Heater", Kw2(v.HeaterLsW + v.HeaterComfortW), v.HeaterLsW < v.HeaterLsAskW * 0.999 || v.HeaterComfortW < v.HeaterComfortAskW * 0.999 ? Tone.Warning : Tone.Calm,
             string.Format(Inv, "Life support band: {0:0.00} of {1:0.00} kW asked (holds {2}). Homes band: {3:0.00} of {4:0.00} kW asked (holds {5}). Rated {6:0.0} kW",

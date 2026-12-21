@@ -407,6 +407,7 @@ public sealed class HintsDef
     /// <summary>A lead built from Mars materials is offered once this share of them lies ready.</summary>
     public double LeadReadyShare { get; init; }
     public double HomeSavingSols { get; init; }
+    public double AirSpareShare { get; init; }
     /// <summary>By gas (o2, co2): the kinds offered when the crew would die of it.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> AirKinds { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
     /// <summary>The survey hint: a radar vehicle at home with at least this much daylight left (h) is offered a loop round the nearest

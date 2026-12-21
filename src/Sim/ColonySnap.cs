@@ -136,11 +136,11 @@ public sealed partial class Colony
         for (int v = 0; v < m.VolumeCount; v++)
         {
             int b = m.VBuilding[v], site = m.VSite[v];
-            bool home = m.BPlace[b] >= 0 && !RoomEmpty(v);   // somebody lives in it: an empty new home warming up is no one's
+            bool home = v < _volBeds.Length && _volBeds[v] > 0;   // somebody lives in it: an empty new home warming up is no one's
             var vs = new VolumeSnap(m.BId[b], m.BName[b], m.SiteId[site], _volT[v], _outsideK,
                 _volMachW[v], _volCrewW[v], v < _volBodies.Length ? _volBodies[v] : 0, _volLsW[v], _volLsAsk[v], _volCfW[v], _volCfAsk[v], m.VHeaterW[v],
                 _volLossW[v], _volRadW[v], _volRadWant[v], _volRadCap[v], m.VUA[v], home, h.LifeSupportFloorK, h.ComfortFloorK, h.CoolAboveK)
-                { WallsSeeK = Heat.GroundK(_outsideK, m.GroundMeanK, m.VDamp[v]) };
+                { HeatCapJPerK = m.VCap[v], WallsSeeK = Heat.GroundK(_outsideK, m.GroundMeanK, m.VDamp[v]) };
             volumes.Add(vs); volOf[b] = vs;
         }
         var radOf = new RadiatorSnap?[m.BuildingCount];

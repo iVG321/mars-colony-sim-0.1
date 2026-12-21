@@ -82,31 +82,41 @@ public static partial class Deck
     static BuildingSnap? SpareHome(ColonySnapshot s, GameData data)
     {
         if (s.Earth is not { } e) return null;
-        int next = e.Ships.Where(x => x.State == ShipState.Parked || (x.State == ShipState.Flying && x.LandSol - s.Sol <= data.Hints.BunksLeadSols)).Sum(x => x.Seats);
+        int next = e.Ships.Where(x => x.State == ShipState.Parked || (x.State == ShipState.Flying && x.LandSol - s.Sol <= data.Hints.HomeSavingSols)).Sum(x => x.Seats);
         BuildingSnap? best = null; double w = 0;
         foreach (var b in s.Buildings)
-            if (b.Work == null && !b.Off && b.Beds > 0 && data.Hints.HomeKinds.Contains(b.Kind) && e.BunksFree - b.Beds >= next && AirWithout(s, b, next) && s.HomeNightW.GetValueOrDefault(b.Kind) is var x && x > w) { best = b; w = x; }
+            if (b.Work == null && !b.Off && b.Beds > 0 && data.Hints.HomeKinds.Contains(b.Kind) && e.BunksFree - b.Beds >= next && AirWithout(s, data, b, next) && s.HomeNightW.GetValueOrDefault(b.Kind) is var x && x > w) { best = b; w = x; }
         return best;
     }
 
     /// <summary>Do the other buildings make the O₂ and scrub the CO₂ of everyone here and of more people to come, with home b shut down (HALE-9's
-    /// check: a home brings its own air plant, and a big buried one leans on the others')? Today's flows, scaled to the heads, against what the
-    /// rest can do flat out. Bottled O₂ counts only from machines that run by themselves, not from the smelter's or the polymer plant's shifts.</summary>
-    static bool AirWithout(ColonySnapshot s, BuildingSnap without, int more)
+    /// check: a home brings its own air plant, and a big buried one leans on the others')? With hints.json air_spare_share to spare.</summary>
+    static bool AirWithout(ColonySnapshot s, GameData data, BuildingSnap without, int more)
     {
-        if (s.Crew.Alive <= 0) return false;
-        double heads = 1.1 * (s.Crew.Alive + more) / s.Crew.Alive, o2Now = 0, co2Now = 0, o2Can = 0, co2Can = 0;
+        double heads = (s.Crew.Alive + more) * (1 + data.Hints.AirSpareShare);
+        return AirMadeKgS(s, "o2", without) >= AirNeedKgS(data, "o2", heads) && AirMadeKgS(s, "co2", without) >= AirNeedKgS(data, "co2", heads);
+    }
+
+    /// <summary>What so many people breathe in (o2) or out (co2), kg a second (crew.json).</summary>
+    static double AirNeedKgS(GameData data, string gas, double heads) => heads * data.Crew.Need(gas + "_kg_d") / 86400;
+
+    /// <summary>What the machines that stand and are switched on make (o2) or scrub (co2) flat out, kg a second. Bottled O₂ counts only from
+    /// machines that run round the clock by themselves: not from the smelter's or the polymer plant's shifts, nor from crops, which follow the sun.</summary>
+    static double AirMadeKgS(ColonySnapshot s, string gas, BuildingSnap? without = null)
+    {
+        double kgS = 0;
         foreach (var b in s.Buildings)
+        {
+            if (b == without || b.Off || b.Work != null) continue;
             foreach (var p in b.Parts)
             {
-                double scrub = p.In.Where(x => x.Item1 == "co2").Sum(x => x.Item2), air = p.Out.Where(x => x.Item1 == "o2").Sum(x => x.Item2);
-                bool feed = p.In.Any(x => x.Item1 == "o2_bottled");
-                o2Now += p.Run * air; co2Now += p.Run * scrub;
-                if (b == without || b.Off || b.Work != null) continue;
-                co2Can += scrub;
-                if (!feed) o2Can += air + (p.Operated ? 0 : p.Out.Where(x => x.Item1 == "o2_bottled").Sum(x => x.Item2));
+                if (gas == "co2") { foreach (var x in p.In) if (x.Item1 == "co2") kgS += x.Item2; continue; }
+                if (p.In.Any(x => x.Item1 == "o2_bottled")) continue;   // a feed only hands on what is made elsewhere
+                bool roundTheClock = !p.Operated && !p.Out.Any(x => x.Item1 == "food");
+                foreach (var x in p.Out) if (x.Item1 == "o2" || (roundTheClock && x.Item1 == "o2_bottled")) kgS += x.Item2;
             }
-        return o2Can >= o2Now * heads && co2Can >= co2Now * heads;
+        }
+        return kgS;
     }
 
     /// <summary>What the nights would save once a new home of this kind stands: the homes whose people fit in its bunks, dearest first.</summary>
@@ -191,7 +201,8 @@ public static partial class Deck
     {
         if (s.Buildings.FirstOrDefault(b => b.Off && b.Work == null && b.Parts.Any(p => (gas == "o2" ? p.Out : p.In).Any(x => x.Item1 == gas))) is { } dark)
             return new Offer("switch:" + dark.Id, "Switch the " + dark.Name.ToLowerInvariant() + " back on", $"the {dark.Name.ToLowerInvariant()} that is switched off {(gas == "o2" ? "makes O₂" : "scrubs CO₂")}");
-        return (data.Hints.AirKinds.TryGetValue(gas, out var kinds) ? KindOffer(s, data, st, kinds) : null) ?? new Offer(null, null, "");
+        return (data.Hints.AirKinds.TryGetValue(gas, out var kinds) ? KindOffer(s, data, st, kinds) : null)
+            ?? new Offer(null, null, gas == "o2" ? "no O₂ maker is to be had now" : "no CO₂ scrubber is to be had now");
     }
 
     /// <summary>As loud as a death ahead is near (hints.json doom_*): never nothing.</summary>
@@ -212,12 +223,19 @@ public static partial class Deck
             DeathCause.Hypoxia => "the O₂ runs out", DeathCause.Co2 => "CO₂ builds up", DeathCause.Thirst => "the water runs out",
             DeathCause.Hunger => "the food runs out", DeathCause.Cold => "the homes freeze", DeathCause.Heat => "the homes overheat", _ => "",
         };
-        string root = power ? "not enough power" : spares ? "no spares left" : end;
+        // the machines cannot make the air these people breathe even flat out: no power source answers that
+        string? gas = f.DeathCause == DeathCause.Hypoxia ? "o2" : f.DeathCause == DeathCause.Co2 ? "co2" : null;
+        int heads = s.Crew.Alive + (s.Earth?.Ships.Where(x => x.State != ShipState.Down && x.LandSol <= f.StartSol + sols).Sum(x => x.Seats) ?? 0);
+        double need = gas != null ? AirNeedKgS(data, gas, heads) : 0, made = gas != null ? AirMadeKgS(s, gas) : 0;
+        bool air = gas != null && made < need;
+        string root = air ? (gas == "o2" ? "not enough O₂ made" : "not enough CO₂ scrubbed") : power ? "not enough power" : spares ? "no spares left" : end;
         var chain = new List<string>();
+        if (air) chain.Add(string.Format(Inv, "{0} breathe {1} {2:0.0} kg a sol, the machines {3} {4:0.0} flat out", Plural(heads, "colonist"), gas == "o2" ? "in" : "out",
+            need * s.SolS, gas == "o2" ? "make" : "scrub", made * s.SolS));
         if (power) chain.Add($"the battery runs out on {f.ShortNights} of the {f.NightsAhead} nights till then");
         if (spares) chain.Add($"no spares when the {f.BreakPart?.ToLowerInvariant()} breaks {SolOf(f.BreakSols!.Value)}");
-        if ((power || spares) && end.Length > 0) chain.Add($"then {end}");
-        var offer = power ? PowerOffer(s, data, st) : spares ? StockOffer(s, "spares")
+        if ((air || power || spares) && end.Length > 0) chain.Add($"then {end}");
+        var offer = air ? AirOffer(s, data, st, gas!) : power ? PowerOffer(s, data, st) : spares ? StockOffer(s, "spares")
             : f.DeathCause is DeathCause.Hypoxia or DeathCause.Co2 ? AirOffer(s, data, st, f.DeathCause == DeathCause.Hypoxia ? "o2" : "co2")
             : f.DeathCause == DeathCause.Hunger ? StockOffer(s, "food") : f.DeathCause == DeathCause.Thirst ? StockOffer(s, "water_clean") : new Offer(null, null, "");
         return offer.On(new Need($"{Plural(f.DeathsAhead, "death")} {DeathWhen(s, f)}{(root.Length > 0 ? ": " + root : "")}",

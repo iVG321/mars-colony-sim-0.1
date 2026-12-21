@@ -9,6 +9,7 @@ player before sol 300. Rule for the job: look at how the old game solved it firs
 | Homes and power on offer | new | One `HomeOffer` and one `PowerOffer`: they look at the kit on hand, the drop in the air, the depot, the next ship. A home that would sink the nights waits for power, unless people have nowhere to go. Every kind that feeds the power net is found from data |
 | Shut-down homes | old "Shut down room" | Off and empty: no heat, no bunks, no repairs. People move to free bunks. HALE-9 offers it when the nights run short and the other buildings can carry everyone's air |
 | Warmth false alarm | new | Only a room somebody sleeps or stands in can alarm |
+| New quarters read as an alarm | new (Ivo's own game, 12-21) | A finished home on its way to warm says "built and warming up, ready for crew in about 10 h" in green, on its card and label only. If it does not get the power it is a notice that says so. The coldest-room number leaves empty homes out; a lived-in cold room stays critical |
 | Bump on homes | new | Offered only where it moves something, the greyed button says why |
 | Rest | old `needs.sleep`, `schedule.need_net` | `Sim/Rest.cs`. Tired at 30%: to bed whatever the hour. Under 60% rest they work slower, down to 60% speed. Not moved: morale and tired mistakes |
 | Freezing at work | new | Warmth under 60% in a freezing room with a warmer home: they leave for bed |
@@ -30,7 +31,8 @@ night then cuts the homes. They want the bigger reactors first.
 
 ## HALE-9
 - The first version of "shut down crew quarters" ran the air out: the vault makes no O2, it lives off bottled O2 and the quarters'
-  generators. It now asks whether the rest can make the O2 and scrub the CO2 of everyone here and of the next ship.
+  generators. It now asks whether the rest can make the O2 and scrub the CO2 of everyone here and of every ship under 125 sols out. When
+  the air machines are too small for the heads, the doom row names that, not power.
 - Polymer plant: Mars CO2 in, so it no longer takes cabin CO2. Its O2 stays in its own tank, vented over 90%. Water floor for industry unchanged.
 
 ## Saves

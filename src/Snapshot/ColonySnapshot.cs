@@ -92,12 +92,24 @@ public sealed record JobSnap(bool IsRepair, double SparesHereKg, double SparesNe
 /// </summary>
 public sealed record VolumeSnap(string BuildingId, string Name, string Site, double TempK, double OutsideK,
     double MachinesW, double CrewW, int Crew, double HeaterLsW, double HeaterLsAskW, double HeaterComfortW, double HeaterComfortAskW, double HeaterRatedW,
-    double WallsW, double RadiatorW, double RadiatorWantW, double RadiatorCapW, double UaWPerK, bool CrewHome, // CrewHome: somebody's bunk is in it, or somebody stands in it
+    double WallsW, double RadiatorW, double RadiatorWantW, double RadiatorCapW, double UaWPerK, bool CrewHome, // CrewHome: somebody's bunk is in it
     double LifeSupportFloorK, double ComfortFloorK, double CoolAboveK)
 {
     /// <summary>What its walls lose heat to (K): the outside air on the surface; under soil, the ground near the year's mean (OutsideK
     /// damped by its cover, habitats).</summary>
     public double WallsSeeK { get; init; } = double.NaN;
+    /// <summary>What it takes to warm it by a kelvin (J/K).</summary>
+    public double HeatCapJPerK { get; init; }
+    /// <summary>Hours till it is warm enough to move into (the life support floor) at the heat it gets now, or null if it will not get there.</summary>
+    public double? WarmInH
+    {
+        get
+        {
+            double gain = HeaterLsW + HeaterComfortW + MachinesW + CrewW, ends = WallsSeeK + gain / UaWPerK;   // where it settles at this heat
+            if (TempK >= LifeSupportFloorK) return 0;
+            return ends > LifeSupportFloorK ? HeatCapJPerK / UaWPerK * Math.Log((ends - TempK) / (ends - LifeSupportFloorK)) / 3600 : null;
+        }
+    }
 }
 
 /// <summary>A machine radiator: the waste heat it shed last tick and the most it can (W). Capped: its machine was held under its output by it.</summary>
