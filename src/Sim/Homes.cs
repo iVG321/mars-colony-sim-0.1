@@ -85,6 +85,10 @@ public sealed partial class Colony
                 int p = m.SitePlaceList[k];
                 int seats = (int)Math.Round(m.PSeats[p]);
                 if (_placeTaken[p] >= seats) continue;
+                // a home still warming up (a new room starts at the ground's or the air's temperature) takes nobody until its heaters have it
+                // over the life support floor: till then a newcomer sleeps crowded in the site's first home (HALE-9: a move must not chill anyone)
+                int pv = m.PVolume[p];
+                if (pv >= 0 && _volT != null && pv < _volT.Length && _volT[pv] < m.Spine.Heat.LifeSupportFloorK) continue;   // (at the start, before the rooms have temperatures, every home takes)
                 // the lowest bunk nobody in that home holds
                 if (slots == null || slots.Length < seats) slots = new bool[Math.Max(seats, 8)];
                 Array.Clear(slots, 0, seats);

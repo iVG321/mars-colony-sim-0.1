@@ -42,6 +42,9 @@ public sealed partial class BuildingLayer : Node3D
         string? variant = null;
         if (def.Model == "wind_turbine" && def.Parts.FirstOrDefault(p => p.Type == PartType.Generator) is { } g)
             variant = Models.Models.TurbineVariant(g.Get("rotor_radius_m", 10), g.Get("hub_height_m", 20));
+        if (def.Model is "habitat_inflatable" or "habitat_vault" or "habitat_gallery" or "habitat_complex" or "passage" or "passage_buried")
+            variant = Models.Models.HomeVariant(def.Parts.FirstOrDefault(p => p.Type == PartType.Place)?.Get("seats", 0) ?? 0,
+                def.Parts.FirstOrDefault(p => p.Type == PartType.Shield)?.Get("cover_m", 0) ?? 0);   // the habitats: the bunk grid and the section band from data
         return Models.Models.For(def.Model, (float)def.FootprintW, (float)def.FootprintD, HeightOf(def.Model), def.Family == "water" ? ViewStyle.Kit.Water : AccentOf(data.Spine.FamilyBand[def.Family]), variant);
     }
 
@@ -263,6 +266,7 @@ public sealed partial class BuildingLayer : Node3D
         "ice_drill" => 3.9f, "ice_melter" => 1.8f, "water_recycler" => 2.0f, "water_tank" => 1.5f,
         "oxygen_unit" => 2.1f, "oxygen_unit_twin" => 2.5f, "oxygen_works" => 5.0f, "stack_skid" => 2.2f, "gas_works" => 6.5f, "air_plant" => 7.0f,
         "amine_scrubber" => 2.1f, "gas_tanks" => 1.4f,   // old devices.json view.height of each (the air pass)
+        "habitat_inflatable" => 5.6f, "habitat_vault" => 3.0f, "habitat_gallery" or "habitat_complex" => 3.6f, "passage" => 2.2f, "passage_buried" => 2.4f,   // habitats (12-21)
         "greenhouse" or "grow_bay" => 2.8f, "farm_hall" => 4.6f, "algae_tanks" => 2.2f, "protein_plant" => 3.2f, "food_works" => 6.0f,   // the food ladder (old view.height)
         _ => 2.5f,
     };

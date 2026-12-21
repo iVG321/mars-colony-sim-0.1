@@ -496,6 +496,14 @@ public static partial class Deck
             state.Add(new DeckRow($"{c.Part}: {Why.Res(b.Labels, c.Resource)}", $"{Cards.Rate(c.Resource, c.GotPerS)} of {Cards.Rate(c.Resource, c.AskedPerS)}", Tone.Warning, Why.Line(b, new[] { c })));
         foreach (var p in b.Parts)
             if (p.Want > 0 && !cuts.Any(c => c.Part == p.Name)) state.Add(new DeckRow(p.Name, string.Format(Inv, "{0:0}%", p.Run * 100), Tone.Calm, string.Format(Inv, "Running at {0:0}% of rated; wanted {1:0}%", p.Run * 100, p.Want * 100)));
+        if (b.Beds > 0)
+            state.Add(new DeckRow("Bunks", string.Format(Inv, "{0} of {1} taken", b.BedsTaken, b.Beds), b.BedsTaken > b.Beds ? Tone.Warning : Tone.Calm,
+                "Each colonist has a bunk in one home: they sleep there and eat at its galley. A newcomer takes the first free bunk on the site"));
+        if (!double.IsNaN(b.ShieldGcm2))
+            state.Add(new DeckRow("Cosmic rays", string.Format(Inv, "{0:0.#} mSv a year", b.DoseMsvYr), b.DoseMsvYr > b.OpenDoseMsvYr * 0.5 ? Tone.Notice : Tone.Good,
+                b.CoverM > 0
+                    ? string.Format(Inv, "Under {0:0.#} m of soil ({1:0} g/cm² over the crew): {2:0.#} mSv a year inside against {3:0} on the open ground (Curiosity's RAD, Hassler 2014). The career limit is {4:0} mSv (NASA-STD-3001)", b.CoverM, b.ShieldGcm2, b.DoseMsvYr, b.OpenDoseMsvYr, s.DoseLimitMsv)
+                    : string.Format(Inv, "No soil over it: its skin ({0:0} g/cm²) stops little of the cosmic rays, {1:0.#} mSv a year inside against {2:0} on the open ground. The career limit is {3:0} mSv (NASA-STD-3001); under soil a year costs a few", b.ShieldGcm2, b.DoseMsvYr, b.OpenDoseMsvYr, s.DoseLimitMsv)));
         foreach (var st in b.Stores)
             state.Add(new DeckRow(st.Name, st.Resource == "power"
                 ? string.Format(Inv, "{0:0.0} / {1:0} kWh", st.Level / 3.6e6, st.Capacity / 3.6e6)
@@ -532,6 +540,14 @@ public static partial class Deck
             }
         kit.Add(new DeckRow(w.Down ? "Taken down" : "Built", string.Format(Inv, "{0:0}%", Math.Floor(w.Done * 100)), Tone.Calm,
             string.Format(Inv, "{0:0.0} of {1:0.0} crew-hours", w.DoneS / 3600, w.NeedS / 3600)));
+        if (w.DigM3 > 0)
+        {
+            kit.Add(new DeckRow("Digging", string.Format(Inv, "{0:0} of {1:0} m³", w.DigM3 * Math.Min(1, w.DoneS / Math.Max(1, w.DigS)), w.DigM3), Tone.Calm,
+                string.Format(Inv, "{0:0} crew-hours of the work are digging (crew.json dig_m3_per_crew_h); the work goes only as far as the materials in let it", w.DigS / 3600)));
+            if (w.SpoilKg > 0)
+                kit.Add(new DeckRow("Spoil", string.Format(Inv, "{0:0.0} of {1:0.0} t", w.SpoilDoneKg / 1000, w.SpoilKg / 1000), Tone.Calm,
+                    "The dug ground not put back as cover: it goes into the site's regolith heap as the work goes, and what the heap cannot hold is tipped beside the site"));
+        }
         var crew = new List<DeckRow>
         {
             new("At the site", $"{w.Crew} of {w.Seats}", Tone.Calm, "Crew working it now, of the seats it has (its header's build_cost.crew)"),
@@ -558,6 +574,14 @@ public static partial class Deck
             new("Rest", string.Format(Inv, "{0:0}%", c.Sleep * 100), c.Sleep < 0.25 ? Tone.Warning : Tone.Calm),
             new("Warmth", string.Format(Inv, "{0:0}%", c.Warm * 100), T(c.Warm), double.IsNaN(c.HomeK) ? "" : $"Their home's air: {Cdeg(c.HomeK)}"),
         };
+        string homeName = s.Buildings.FirstOrDefault(b => b.Id == c.HomeId)?.Name ?? c.HomeId;
+        if (c.Alive)
+        {
+            needs.Add(new DeckRow("Home", c.HasBed ? homeName : $"{homeName} (no bunk)", c.HasBed ? Tone.Calm : Tone.Notice,
+                c.HasBed ? "Their own bunk: they sleep here and eat at its galley" : "Landed with no free bunk: they sleep crowded in the site's first home until one frees"));
+            needs.Add(new DeckRow("Cosmic rays", string.Format(Inv, "{0:0.0} mSv", c.DoseMsv), c.DoseMsv > s.DoseLimitMsv ? Tone.Warning : Tone.Calm,
+                string.Format(Inv, "Taken since they landed; {0:0.#} mSv a year where they are now. The career limit is {1:0} mSv (NASA-STD-3001)", c.DoseRateMsvYr, s.DoseLimitMsv)));
+        }
         var where = card.Lines.Where(l => !l.StartsWith("O2 ", StringComparison.Ordinal)).Select(l => new DeckRow(l, "")).ToList();
         Tone tone = !c.Alive ? Tone.Critical : card.Why.StartsWith("Low", StringComparison.Ordinal) || card.Why.StartsWith("Stuck", StringComparison.Ordinal) ? Tone.Warning
             : c.ByYou ? Tone.Notice : Tone.Good;
@@ -760,13 +784,17 @@ public static partial class Deck
         rows.Add(new DeckRow("+ Heater", Kw2(v.HeaterLsW + v.HeaterComfortW), v.HeaterLsW < v.HeaterLsAskW * 0.999 || v.HeaterComfortW < v.HeaterComfortAskW * 0.999 ? Tone.Warning : Tone.Calm,
             string.Format(Inv, "Life support band: {0:0.00} of {1:0.00} kW asked (holds {2}). Homes band: {3:0.00} of {4:0.00} kW asked (holds {5}). Rated {6:0.0} kW",
                 v.HeaterLsW / 1000, v.HeaterLsAskW / 1000, Cdeg(v.LifeSupportFloorK), v.HeaterComfortW / 1000, v.HeaterComfortAskW / 1000, Cdeg(v.ComfortFloorK), v.HeaterRatedW / 1000)));
-        rows.Add(new DeckRow("− Walls", Kw2(v.WallsW), Tone.Calm, string.Format(Inv, "U x A = {0:0.0} W/K against the outside air at {1}", v.UaWPerK, Cdeg(v.OutsideK))));
+        bool buried = !double.IsNaN(v.WallsSeeK) && Math.Abs(v.WallsSeeK - v.OutsideK) > 0.5;
+        rows.Add(new DeckRow("− Walls", Kw2(v.WallsW), Tone.Calm, buried
+            ? string.Format(Inv, "U x A = {0:0.0} W/K through its soil, against the ground at {1} (the year's mean, barely moved by the outside air at {2})", v.UaWPerK, Cdeg(v.WallsSeeK), Cdeg(v.OutsideK))
+            : string.Format(Inv, "U x A = {0:0.0} W/K against the outside air at {1}", v.UaWPerK, Cdeg(v.OutsideK))));
         rows.Add(new DeckRow("+ Machines", Kw2(v.MachinesW), Tone.Calm, "The power its parts used, as heat (less what a part keeps as chemistry: data heat_share)"));
         if (v.CrewW > 0) rows.Add(new DeckRow($"+ Crew ({v.Crew})", Kw2(v.CrewW), Tone.Calm, "Body heat, 120 W each (data/crew.json heat_w)"));
         if (v.RadiatorCapW > 0 || v.RadiatorWantW > 0)
             rows.Add(new DeckRow("− Radiator", Kw2(v.RadiatorW), v.RadiatorW < v.RadiatorWantW * 0.999 || (v.RadiatorWantW > 0 && v.RadiatorWantW >= v.RadiatorCapW - 1) ? Tone.Warning : Tone.Calm,
                 string.Format(Inv, "Sheds heat over {0} to the sky: {1:0.00} kW wanted, {2:0.00} kW at most at this temperature (its pump is life support)", Cdeg(v.CoolAboveK), v.RadiatorWantW / 1000, v.RadiatorCapW / 1000)));
         rows.Add(new DeckRow("Outside air", Cdeg(v.OutsideK)));
+        if (buried) rows.Add(new DeckRow("Ground round it", Cdeg(v.WallsSeeK), Tone.Calm, "Under soil the walls see the ground, which holds near the year's mean temperature (the annual swing dies away within a metre or so)"));
         return rows;
     }
 

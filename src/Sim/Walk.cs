@@ -509,16 +509,16 @@ public sealed partial class Colony
             int place = m.BPlace[b];
             if (place >= 0 && m.PSeats[place] > 8)
             {
-                // a big home (habitats, 12-21): bunks in a grid over its floor, each colonist their own; the table is the galley at one end
-                // (a grid over its first third); by day a picked spot is another bunk's place along the rows
+                // a big home (habitats, 12-21): bunks in a grid, each colonist their own; by day a picked spot is another bunk's place
                 int seats = (int)Math.Round(m.PSeats[place]);
                 int k = _bed[i] == b ? _bedSlot[i] : slot;
                 bool meal = _cPick[i] == MealPick && b == HomeOf(i);
                 if (!meal && _cPick[i] >= 0) k += (_cPick[i] + 1) * 7;
                 k = ((k % seats) + seats) % seats;
                 double len = (alongX ? hx : hy) * 2 * 0.85, wid = (alongX ? hy : hx) * 2 * 0.85;
-                double off = 0;
-                if (meal) { off = -len / 3; len /= 3; }
+                // the galley is the first third of the floor (along its length), the bunks the other two thirds (the view draws the same grid)
+                double off = meal ? -len / 3 : len / 6;
+                len = meal ? len / 3 : len * 2 / 3;
                 int cols = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(seats * len / Math.Max(0.1, wid))));
                 int rows = Math.Max(1, (seats + cols - 1) / cols);
                 double ga = off - len / 2 + len * (k % cols + 0.5) / cols, gc = -wid / 2 + wid * (k / cols % rows + 0.5) / rows;

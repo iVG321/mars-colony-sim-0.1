@@ -305,13 +305,13 @@
         "part": "heat",
         "wall_u": 0.15,
         "wall_m2": 663,
-        "heat_capacity_mj_k": 40,
-        "heater_kw": 2.0,
+        "heat_capacity_mj_k": 12,
+        "heater_kw": 6.0,
         "radiator_m2": 40,
         "emissivity": 0.9,
         "loop_approach_k": 3,
         "pump_kw": 0.4,
-        "note": "Walls 663 m2 behind a 10 cm blanket (U 0.15) under 2.5 m of soil (shield cover_m): U x A = 9.4 W/K, about 0.9 kW to the ground at its year mean (about 202 K, Rates.GroundMeanK). Its crew, beds and plant make many times that, so a buried home sheds heat more than it asks for it: the radiator (on the surface, 40 m2 at 267 W/m2) is sized for its full crew asleep with every machine running; the heater holds it warm empty. Heat capacity: structure and the soil round it, placeholder"
+        "note": "Walls 663 m2 behind a 10 cm blanket (U 0.15) under 2.5 m of soil (shield cover_m): U x A = 9.4 W/K, about 0.9 kW to the ground at its year mean (about 202 K, Rates.GroundMeanK). Its crew, beds and plant make many times that, so a buried home sheds heat more than it asks for it: the radiator (on the surface, 40 m2 at 267 W/m2) is sized for its full crew asleep with every machine running; the heater (6 kW) warms a new one from the ground's temperature over its 12 MJ/K in about two sols, and holds it warm empty after. Heat capacity: its decks, liner, fittings and air (assumption; the rock round it would add hundreds of MJ/K over weeks and is left out, a lever)"
       },
       {
         "part": "shield",
@@ -438,13 +438,13 @@
         "part": "heat",
         "wall_u": 0.15,
         "wall_m2": 1580,
-        "heat_capacity_mj_k": 80,
-        "heater_kw": 2.0,
+        "heat_capacity_mj_k": 30,
+        "heater_kw": 15.0,
         "radiator_m2": 110,
         "emissivity": 0.9,
         "loop_approach_k": 3,
         "pump_kw": 1.0,
-        "note": "Walls 1580 m2 behind a 10 cm blanket (U 0.15) under 6 m of soil (shield cover_m): U x A = 9.8 W/K, about 0.9 kW to the ground at its year mean (about 202 K, Rates.GroundMeanK). Its crew, beds and plant make many times that, so a buried home sheds heat more than it asks for it: the radiator (on the surface, 110 m2 at 267 W/m2) is sized for its full crew asleep with every machine running; the heater holds it warm empty. Heat capacity: structure and the soil round it, placeholder"
+        "note": "Walls 1580 m2 behind a 10 cm blanket (U 0.15) under 6 m of soil (shield cover_m): U x A = 9.8 W/K, about 0.9 kW to the ground at its year mean (about 202 K, Rates.GroundMeanK). Its crew, beds and plant make many times that, so a buried home sheds heat more than it asks for it: the radiator (on the surface, 110 m2 at 267 W/m2) is sized for its full crew asleep with every machine running; the heater (15 kW) warms a new one from the ground's temperature over its 30 MJ/K in about two sols, and holds it warm empty after. Heat capacity: its decks, liner, fittings and air (assumption; the rock round it would add hundreds of MJ/K over weeks and is left out, a lever)"
       },
       {
         "part": "shield",
@@ -571,13 +571,13 @@
         "part": "heat",
         "wall_u": 0.15,
         "wall_m2": 3400,
-        "heat_capacity_mj_k": 160,
-        "heater_kw": 4.0,
+        "heat_capacity_mj_k": 60,
+        "heater_kw": 30.0,
         "radiator_m2": 240,
         "emissivity": 0.9,
         "loop_approach_k": 3,
         "pump_kw": 2.0,
-        "note": "Walls 3400 m2 behind a 10 cm blanket (U 0.15) under 10 m of soil (shield cover_m): U x A = 12.9 W/K, about 1.2 kW to the ground at its year mean (about 202 K, Rates.GroundMeanK). Its crew, beds and plant make many times that, so a buried home sheds heat more than it asks for it: the radiator (on the surface, 240 m2 at 267 W/m2) is sized for its full crew asleep with every machine running; the heater holds it warm empty. Heat capacity: structure and the soil round it, placeholder"
+        "note": "Walls 3400 m2 behind a 10 cm blanket (U 0.15) under 10 m of soil (shield cover_m): U x A = 12.9 W/K, about 1.2 kW to the ground at its year mean (about 202 K, Rates.GroundMeanK). Its crew, beds and plant make many times that, so a buried home sheds heat more than it asks for it: the radiator (on the surface, 240 m2 at 267 W/m2) is sized for its full crew asleep with every machine running; the heater (30 kW) warms a new one from the ground's temperature over its 60 MJ/K in about two sols, and holds it warm empty after. Heat capacity: its decks, liner, fittings and air (assumption; the rock round it would add hundreds of MJ/K over weeks and is left out, a lever)"
       },
       {
         "part": "shield",

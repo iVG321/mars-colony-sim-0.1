@@ -98,6 +98,14 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
   anyway, crowded: the forecast shows that ahead as a critical row ("First ship lands crowded sol 112, CO2 over the danger line sol 121").
   Bad air is a slope: past the hypoxia line or the CO2 danger line the crew's O2 need drains, faster the further past. Crew quarters
   (4 bunks, with their own scrubber and O2 generator) are the room the colony builds for them.
+- **Homes** (`data/buildings/homes.json`, journal `docs/journal/habitats.md`): each colonist has a bunk in one home, sleeps and eats
+  there. Tier 1 on the surface (the base, crew quarters, the 6-bunk inflatable from Earth), then Mars-made and buried: the bermed vault
+  (24 bunks under 2.5 m of soil), the mined gallery (64, 6 m down) and the underground complex (160, 10 m down), each bunk cheaper than
+  the tier below. Digging is crew time (`dig_m3`) and its spoil goes to the regolith heap. Soil cuts the cosmic ray dose (232 mSv a year
+  on the surface, 40 under 2.5 m, 3 deeper) and its walls see the ground's steady year-mean, not the night air. Passages are 5 m tubes,
+  on the surface or buried. With roofs off, a buried home shows its deck, bunks and galley inside a band of soil. Its card shows the bunks
+  taken, its cover and dose. A colonist's card shows their home and dose so far. Shots: `docs/shots/m1-habitats`.
+  `dotnet run -c Release --project src/Runner -- --scenario data/scenarios/dev_200crew.json --sols 60` runs 200 crew in the ladder.
 - F3 shows the measured costs (on by default with `--crew`): the sim thread's ms/tick, the view's fps and the console's refresh.
 
 Switches go after the .bat, or after `--` on a Godot command line. Any of `--play`, `--tight`, `--crew N`, `--skip-to SOL` or `--load SLOT`

@@ -426,6 +426,8 @@ public sealed record ScoutSnap(int Version, ulong[] Explored, ulong[] Surveyed, 
 public sealed class ColonySnapshot
 {
     public required long Tick { get; init; }
+    /// <summary>The career dose limit the cards show the crew's dose against (mSv, laws career_dose_limit_msv; habitats).</summary>
+    public double DoseLimitMsv { get; init; } = double.NaN;
     public required double TimeS { get; init; }
     public required double Sol { get; init; }
     public required double LocalHour { get; init; }

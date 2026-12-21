@@ -351,7 +351,7 @@ public sealed partial class Colony
         for (int j = 0; j < old.MatCount; j++)
             if (mMap[j] < 0 && _mHave[j] != 0) throw new LedgerException($"relayout lost {old.MKey[j]} ({_mHave[j]} kg)");
 
-        // heat: a volume keeps its temperature by its building; a new room starts at the outside air's (the heat ledger takes it in)
+        // heat: a volume keeps its temperature by its building; a new room starts at what its walls see, the outside air or the ground (the heat ledger takes it in)
         var volT = new double[m.VolumeCount];
         var vPic = new double[10][];
         for (int k = 0; k < vPic.Length; k++) vPic[k] = new double[m.VolumeCount];
@@ -361,7 +361,7 @@ public sealed partial class Colony
         {
             int ov = bOld.TryGetValue(m.BId[m.VBuilding[v]], out int ob) ? old.BVolume[ob] : -1;
             if (ov >= 0) { volT[v] = _volT[ov]; keptVol[ov] = true; for (int k = 0; k < vPic.Length; k++) vPic[k][v] = vOldPic[k][ov]; }
-            else { volT[v] = _outsideK; _heat0 += m.VCap[v] * volT[v]; }
+            else { volT[v] = Rates.WallsSeeK(_outsideK, m.GroundMeanK, m.VDamp[v]); _heat0 += m.VCap[v] * volT[v]; }   // under soil, the ground's (habitats)
         }
         for (int ov = 0; ov < old.VolumeCount; ov++) if (!keptVol[ov]) _heat0 -= old.VCap[ov] * _volT[ov];
         // wear by its key, jobs by theirs; spares at a job that is gone go back to its site's pad

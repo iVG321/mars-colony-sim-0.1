@@ -189,6 +189,7 @@ internal sealed class Model
     public readonly int[] BPlace;                         // per building: its sleep place, -1 if none (a home)
     /// <summary>Per building: the volume a colonist at it stands in (its own; an airlock's queue, the nearest room; -1 outdoors). Habitats, 12-21.</summary>
     public readonly int[] BStandVolume;
+    public readonly double DoseLimitMsv;                  // laws career_dose_limit_msv (the cards show the crew's dose against it)
     public readonly int[] PVolume;                        // per place: its building's air volume, -1 if none
     public readonly int[] SitePlaceStart, SitePlaceList;  // per site: its homes' places, in layout order
     public readonly double[] WSpoilKg; public readonly int[] WSpoilNet; // per work: spoil it digs up over its whole work (kg) and the net it goes to, -1 if none
@@ -908,6 +909,7 @@ internal sealed class Model
         }
         // radiation: the dose under each building's shield; a building with none is rated as the open ground
         OpenDoseMsvYr = Rates.GcrMsvPerYear(data, double.NaN);
+        DoseLimitMsv = data.Law("career_dose_limit_msv");
         BShieldGcm2 = new double[BId.Length]; BDoseMsvYr = new double[BId.Length];
         for (int b = 0; b < BId.Length; b++)
         {

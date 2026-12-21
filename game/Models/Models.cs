@@ -68,6 +68,9 @@ public static partial class Models
     public static Model For(string model, float w, float d, float h, Color accent, string? variant = null) => model switch
     {
         "habitat_h1" => Habitat(accent, 1),
+        "habitat_inflatable" => KitModel("inflatable", w, d, h, accent, variant),   // the habitat ladder (Models.Homes.cs)
+        "habitat_vault" or "habitat_gallery" or "habitat_complex" => KitModel("buried_home", w, d, h, accent, variant),
+        "passage" or "passage_buried" => KitModel("tube", w, d, h, accent, variant),
         "command_hub" or "grow_module" or "wind_turbine" or "cargo_pad" or "charging_pad" => KitModel(model, w, d, h, accent, variant),
         "digger" or "smelter" or "workshop" or "metal_shop" or "polymer_plant" or "slag_heap" or "press" => KitModel(model, w, d, Math.Max(h, 2.6f), accent, variant),   // Models.Industry.cs
         "ice_drill" or "ice_melter" or "water_recycler" or "water_tank" or "dig_site" or "soil_oven" => KitModel(model, w, d, h, accent, variant),   // Models.Water.cs
