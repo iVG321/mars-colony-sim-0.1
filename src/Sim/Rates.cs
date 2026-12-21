@@ -159,9 +159,43 @@ public static class Rates
     public static double MachineRadiatorW(GameData d, PartDef heat) =>
         Laws.Heat.RadiatorW(heat.Need("emissivity"), d.Law("stefan_boltzmann"), heat.Need("radiator_m2"), heat.Need("loop_k"), d.Law("radiator_sink_k"));
 
-    /// <summary>A room's walls: U x A (W/K) with its regolith cover in series.</summary>
-    public static double WallUA(GameData d, PartDef heat) =>
-        Laws.Heat.CoveredU(heat.Need("wall_u"), heat.Get("cover_m", 0), d.Law("regolith_conductivity")) * heat.Need("wall_m2");
+    /// <summary>A room's walls: U x A (W/K) with its regolith cover in series (the building's shield part's cover_m).</summary>
+    public static double WallUA(GameData d, BuildingDef def, PartDef heat) =>
+        Laws.Heat.CoveredU(heat.Need("wall_u"), CoverM(def), d.Law("regolith_conductivity")) * heat.Need("wall_m2");
+
+    /// <summary>Soil over a building (m): its shield part's cover_m, 0 with none (habitats, 12-21: an underground kind's overburden).</summary>
+    public static double CoverM(BuildingDef def) => def.Parts.FirstOrDefault(p => p.Type == PartType.Shield)?.Get("cover_m", 0) ?? 0;
+
+    /// <summary>Mass over the crew inside (g/cm2): the shield part's soil at laws regolith_bulk_density plus its shell_g_cm2; NaN with no
+    /// shield part (the room is not rated: the open ground's dose).</summary>
+    public static double ShieldGcm2(GameData d, BuildingDef def)
+    {
+        var sh = def.Parts.FirstOrDefault(p => p.Type == PartType.Shield);
+        return sh == null ? double.NaN : Laws.Radiation.ArealGcm2(sh.Get("cover_m", 0), d.Law("regolith_bulk_density"), sh.Get("shell_g_cm2", 0));
+    }
+
+    /// <summary>The galactic cosmic ray dose (mSv a year) under so much cover (g/cm2), laws gcr_curve_*; NaN cover = the open ground.</summary>
+    public static double GcrMsvPerYear(GameData d, double arealGcm2) =>
+        Laws.Radiation.GcrMsvPerYear(double.IsNaN(arealGcm2) ? 0 : arealGcm2, d.LawList("gcr_curve_g_cm2"), d.LawList("gcr_curve_msv_yr"));
+
+    /// <summary>The share of the outside air's swing (sol and season) that reaches walls under coverM of soil: the annual thermal skin depth
+    /// of regolith (laws regolith_conductivity, regolith_bulk_density, regolith_specific_heat over a Mars year).</summary>
+    public static double CoverDamping(GameData d, double coverM) =>
+        Laws.Heat.CoverDamping(coverM, Laws.Heat.SkinDepthM(d.Law("regolith_conductivity"), d.Law("regolith_bulk_density"), d.Law("regolith_specific_heat"),
+            d.Law("sols_per_year") * d.Law("sol_length")));
+
+    /// <summary>The outside air's mean over a year of sols (K): what deep ground settles at. Sampled from the same curve the air follows.</summary>
+    /// <summary>What a room's walls lose heat to (K): the outside air, or under soil the ground (the year's mean plus the outside's swing damped by its cover).</summary>
+    public static double WallsSeeK(double outsideK, double groundMeanK, double damping) => Heat.GroundK(outsideK, groundMeanK, damping);
+
+    public static double GroundMeanK(GameData d)
+    {
+        const int seasons = 36, hours = 24;
+        double sum = 0, solsPerYear = d.Law("sols_per_year");
+        for (int a = 0; a < seasons; a++)
+            for (int h = 0; h < hours; h++) sum += OutsideK(d, solsPerYear * (a + 0.5) / seasons, h + 0.5);
+        return sum / (seasons * hours);
+    }
 
     /// <summary>kg of a cabin gas in a cubic metre at a partial pressure (kPa), at the temperature the gas law reads cabin air at.</summary>
     public static double CabinGasKgPerM3(GameData d, string gas, double kPa) =>

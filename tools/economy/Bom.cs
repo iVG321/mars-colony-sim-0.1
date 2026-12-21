@@ -287,7 +287,7 @@ public sealed class Bom
             {
                 // the heater through the coldest sol: walls out, machines and bodies in
                 double gains = u.Convs.Sum(cv => cv.PowerKwh * Duty(cv) * cv.HeatShare) / h + u.PlaceKwh / h + (u.Bunks > 0 ? Crew * u.Bunks / (double)bunks / k * c.Data.Crew.Need("heat_w") / 1000 : 0);
-                double heat = (AsLanded ? c.StartOutsideK : c.WorstOutsideK).Select(t => Math.Clamp(u.UA * (c.ComfortK - t) / 1000 - gains, 0, u.HeaterMaxKw)).Average();
+                double heat = (AsLanded ? c.StartOutsideK : c.WorstOutsideK).Select(t => Math.Clamp(u.UA * (c.ComfortK - MarsColony.Sim.Rates.WallsSeeK(t, c.GroundMeanK, u.Damp)) / 1000 - gains, 0, u.HeaterMaxKw)).Average();
                 HeaterKw[u.Kind] = heat * k;
                 Add("heating", heat * k);
             }

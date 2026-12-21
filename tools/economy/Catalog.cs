@@ -34,7 +34,7 @@ public sealed class Unit
     public double StorageKwh;
     // homes and rooms
     public int Bunks; public double PlaceKwh;
-    public bool Room; public double UA, HeaterMaxKw, VolumeM3, LeakPerSol;
+    public bool Room; public double UA, HeaterMaxKw, VolumeM3, LeakPerSol, Damp = 1; // Damp: what of the outside's swing its walls see (1 bare, under soil less: habitats)
     public bool Airlock; public double LockPumpKw, LockCycleMin, LockPorts = 1;
     public List<WearDef> Wear { get; } = new();
     public int OperateSeats, TendSeats;
@@ -63,6 +63,7 @@ public sealed class Catalog
     public required double WorstOutsideMeanK, ComfortK;
     public required double[] WorstOutsideK { get; init; }   // the coldest sampled sol, step by step
     public required double[] StartOutsideK { get; init; }   // the first month after landing (the runner check)
+    public required double GroundMeanK { get; init; }       // the year's mean outside, what buried walls see (Rates.GroundMeanK)
     public required Dictionary<string, Unit> Units { get; init; }
     public required Dictionary<string, (double MsPerKg, double Kg, string Label)> EarthSells { get; init; }
     public required HashSet<string> DrainTargets { get; init; }   // spine store_targets with drain_to (cabin CO2, dirty water): what is made must be taken away
@@ -175,7 +176,7 @@ public sealed class Catalog
                         u.Room = true; u.VolumeM3 += p.Need("volume_m3"); u.LeakPerSol = p.Get("leak_per_sol", 0);
                         break;
                     case PartType.Heat when !p.Num.ContainsKey("thermal_ratio"):
-                        u.UA = Rates.WallUA(d, p); u.HeaterMaxKw = p.Need("heater_kw");
+                        u.UA = Rates.WallUA(d, u.Def, p); u.HeaterMaxKw = p.Need("heater_kw"); u.Damp = Rates.CoverDamping(d, Rates.CoverM(u.Def));
                         break;
                     case PartType.Wear:
                         u.Wear.Add(new WearDef(p.Of, p.Need("life_run_h"), p.Get("spares_kg", 0), p.Get("repair_h", 0)));
@@ -196,7 +197,7 @@ public sealed class Catalog
             Data = d, SolS = solS, HoursPerSol = hoursPerSol, DayShare = dayShare, WindowSols = windowSols,
             HorizonSols = windowSols * V("horizon_windows"), CargoPerWindowKg = d.Earth.Ships.Sum(sh => sh.CargoKg), CrewSizes = sizes,
             Body = Rates.CrewBody(d), CabinO2Kg = cabO2, CabinN2Kg = cabN2,
-            CabinKpa = (d.Spine.StoreTargets["o2"].FillToKpa ?? 0) + (d.Spine.StoreTargets["n2"].FillToKpa ?? 0) + (d.Spine.StoreTargets["co2"].DrainToKpa ?? 0), WorstOutsideK = coldest,
+            CabinKpa = (d.Spine.StoreTargets["o2"].FillToKpa ?? 0) + (d.Spine.StoreTargets["n2"].FillToKpa ?? 0) + (d.Spine.StoreTargets["co2"].DrainToKpa ?? 0), WorstOutsideK = coldest, GroundMeanK = Rates.GroundMeanK(d),
             StartOutsideK = hours.Select(h => Enumerable.Range(0, 30).Average(sol => Rates.OutsideK(d, sol, h))).ToArray(), WorstOutsideMeanK = coldestMean,
             ComfortK = d.Spine.Heat.ComfortFloorK, Units = units, EarthSells = sells,
             DrainTargets = d.Spine.StoreTargets.Where(t => t.Value.DrainToKpa != null || t.Value.DrainToKg != null).Select(t => t.Key).ToHashSet(),

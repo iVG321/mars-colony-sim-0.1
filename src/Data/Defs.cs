@@ -76,6 +76,12 @@ public sealed record Clearance(double All, double Homes, double Same)
 public sealed record BuildCost(double KitKg, int Crates, double CrewHours, int Crew, double PowerKw)
 {
     public IReadOnlyDictionary<string, double> Local { get; init; } = new Dictionary<string, double>();
+    /// <summary>Ground dug at the site (m3): crew time at crew.json dig_m3_per_crew_h on top of CrewHours (underground kinds).</summary>
+    public double DigM3 { get; init; }
+    /// <summary>What is left of the dug ground once the cover is back on (m3): it goes to the site's SpoilTo store as the work goes
+    /// (laws regolith_bulk_density), and what that store cannot hold is tipped on the spoil heap beside the site (the "spoil" vent).</summary>
+    public double SpoilM3 { get; init; }
+    public string? SpoilTo { get; init; }
     /// <summary>Everything the site takes in, kit and Mars materials (kg): the mass that stands as the building.</summary>
     public double TotalKg => KitKg + Local.Values.Sum();
 }
@@ -295,6 +301,9 @@ public sealed class ScenarioDef
     public ScaleDef? Scale { get; init; }
     /// <summary>The vehicles at the start (data/vehicles.json kinds), each on its pad.</summary>
     public IReadOnlyList<ScenarioVehicle> Vehicles { get; init; } = Array.Empty<ScenarioVehicle>();
+    /// <summary>How long the colony has been running when the game opens (s): every generator standing at the start is this far into its
+    /// life, so a reactor past its ramp gives full power at the first tick. 0: everything just switched on.</summary>
+    public double RunningS { get; init; }
 }
 
 /// <summary>Everything loaded from data/.</summary>
@@ -320,6 +329,14 @@ public sealed class GameData
     public VehicleRules? VehicleRules { get; init; }
 
     public double Law(string key) => Laws.TryGetValue(key, out var v) ? v : throw new DataException($"laws.json is missing '{key}'");
+
+    /// <summary>A curve in laws.json (a value that is a list of numbers), in order.</summary>
+    public double[] LawList(string key)
+    {
+        var list = new List<double>();
+        while (Laws.TryGetValue($"{key}#{list.Count}", out var v)) list.Add(v);
+        return list.Count > 0 ? list.ToArray() : throw new DataException($"laws.json is missing the list '{key}'");
+    }
 }
 
 public sealed class DataException(string message) : Exception(message);

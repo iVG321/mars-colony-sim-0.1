@@ -134,7 +134,13 @@ internal sealed class Model
     public readonly double[] VUA, VCap, VHeaterW, VRadM2, VEps, VApproach, VPumpW;
     public readonly int[] VDemandLs, VDemandComfort, VDemandPump; // -1 if none
     public int VolumeCount => VBuilding.Length;
-    public readonly int[] SiteHomeVolume;  // the volume the site's crew live in, -1 if none
+    public readonly int[] SiteHomeVolume;  // the volume of the site's first home, -1 if none (the fallback home of a colonist with no bed)
+    public readonly double[] VDamp;        // per volume: the share of the outside air's swing its walls see (1 on the surface, less under cover)
+    public readonly double GroundMeanK;    // the outside air's year mean (K): what deep ground settles at, and what covered walls see
+    // radiation (habitats, 12-21): the cosmic ray dose under each building's shield part, the open ground's for the rest and outdoors
+    public readonly double[] BShieldGcm2;  // per building: mass over the crew inside (g/cm2), NaN with no shield part
+    public readonly double[] BDoseMsvYr;   // per building: the GCR dose inside (mSv a year)
+    public readonly double OpenDoseMsvYr;  // the open ground's (a suited colonist outside)
     public readonly double Sigma, SinkK, CrewHeatW;
 
     // wear parts: each wears one converter (of) or the building's machines; a repair job each
@@ -180,6 +186,13 @@ internal sealed class Model
     public readonly string[] DPart;
     public readonly int[] CrewDemandO2, CrewDemandWater, CrewDemandFood; // per site, -1 if none
     public readonly int[] PlaceDemand, AirlockDemand;
+    public readonly int[] BPlace;                         // per building: its sleep place, -1 if none (a home)
+    /// <summary>Per building: the volume a colonist at it stands in (its own; an airlock's queue, the nearest room; -1 outdoors). Habitats, 12-21.</summary>
+    public readonly int[] BStandVolume;
+    public readonly double DoseLimitMsv;                  // laws career_dose_limit_msv (the cards show the crew's dose against it)
+    public readonly int[] PVolume;                        // per place: its building's air volume, -1 if none
+    public readonly int[] SitePlaceStart, SitePlaceList;  // per site: its homes' places, in layout order
+    public readonly double[] WSpoilKg; public readonly int[] WSpoilNet; // per work: spoil it digs up over its whole work (kg) and the net it goes to, -1 if none
 
     // crew body (per second, per person)
     public readonly double CrewO2, CrewWater, CrewFood, CrewCo2FromFood, CrewMetabolicWater, CrewSolids;
@@ -263,6 +276,7 @@ internal sealed class Model
         var bSite = new List<int>(); var bBand = new List<int>(); var bVol = new List<int>();
         var gTr = new List<double>(); var gRadW = new List<double>(); var gClean = new List<double>(); var gWear = new List<int>(); var cWear = new List<int>(); var cHeat = new List<double>(); var cLight = new List<byte>(); var cLightK = new List<double>();
         var vB = new List<int>(); var vS = new List<int>(); var vUA = new List<double>(); var vCap = new List<double>(); var vHeat = new List<double>();
+        var vDamp = new List<double>();
         var vRad = new List<double>(); var vEps = new List<double>(); var vApp = new List<double>(); var vPump = new List<double>();
         var wpB = new List<int>(); var wpName = new List<string>(); var wpKey = new List<string>(); var wpLife = new List<double>(); var wpSp = new List<double>(); var wpRep = new List<double>();
         double regolithK = data.Law("regolith_conductivity");
@@ -270,6 +284,7 @@ internal sealed class Model
         var bIndoor = new List<bool>(); var bField = new List<bool>(); var bSwitch = new List<bool>(); var bAirlock = new List<int>();
         var bState = new List<byte>(); var bWork = new List<int>(); var bTend = new List<int>();
         var wB = new List<int>(); var wS = new List<int>(); var wSeats = new List<int>(); var wM0 = new List<int>(); var wM1 = new List<int>();
+        var wSpoil = new List<double>(); var wSpoilNet = new List<int>();
         var wNeed = new List<double>(); var wTools = new List<double>(); var wDown = new List<bool>();
         var mW = new List<int>(); var mR = new List<int>(); var mN = new List<int>(); var mCap = new List<double>(); var mCrate = new List<double>(); var mKit = new List<bool>(); var mKey = new List<string>();
         var tB = new List<int>(); var tSeats = new List<int>();
@@ -340,7 +355,12 @@ internal sealed class Model
                         foreach (var (res, kg) in def.Cost.Local.OrderBy(x => x.Key, StringComparer.Ordinal)) Mat(R(res), kg, carry, false);
                     }
                     wM1.Add(mW.Count);
-                    wNeed.Add(Math.Max(Dt, def.Cost.CrewHours * 3600 * (down ? Spine.TeardownShare : 1)));
+                    // digging: the ground moved (dig_m3) at crew.json dig_m3_per_crew_h adds to the crew hours; the spoil left over goes to the
+                    // site's spoil_to net as the work goes (Build.cs Work), only while it is going up
+                    double digH = def.Cost.DigM3 > 0 ? def.Cost.DigM3 / data.Crew.Need("dig_m3_per_crew_h") : 0;
+                    wNeed.Add(Math.Max(Dt, (def.Cost.CrewHours + digH) * 3600 * (down ? Spine.TeardownShare : 1)));
+                    wSpoil.Add(down ? 0 : def.Cost.SpoilM3 * (def.Cost.SpoilM3 > 0 ? data.Law("regolith_bulk_density") : 0));
+                    wSpoilNet.Add(!down && def.Cost.SpoilTo != null ? SiteNet[s, R(def.Cost.SpoilTo)] : -1);
                     wSeats.Add(def.Cost.Crew); wTools.Add(def.Cost.PowerKw * 1000); wDown.Add(down);
                     continue;
                 }
@@ -520,6 +540,8 @@ internal sealed class Model
                             break;
                         case PartType.Conduit:
                             break; // conduits join nets above; a placed conduit building joins nothing new in M1
+                        case PartType.Shield:
+                            break; // read off the definition below (cover over the walls, the dose inside)
                         case PartType.WorkSeat:
                             if (part.Serves == "operate")
                             {
@@ -552,7 +574,7 @@ internal sealed class Model
                     var h = heatPart ?? throw new DataException($"{def.Id}: an air volume needs a heat part (its walls and heater)");
                     bVol[b] = vB.Count;
                     vB.Add(b); vS.Add(s);
-                    vUA.Add(Rates.WallUA(data, h));
+                    vUA.Add(Rates.WallUA(data, def, h)); vDamp.Add(Rates.CoverDamping(data, Rates.CoverM(def)));
                     vCap.Add(h.Need("heat_capacity_mj_k") * 1e6); vHeat.Add(h.Need("heater_kw") * 1000);
                     vRad.Add(h.Get("radiator_m2", 0)); vEps.Add(h.Get("emissivity", 0.9)); vApp.Add(h.Get("loop_approach_k", 0)); vPump.Add(h.Get("pump_kw", 0) * 1000);
                 }
@@ -595,6 +617,7 @@ internal sealed class Model
         BId = bId.ToArray(); BKind = bKind.ToArray(); BName = bName.ToArray(); BSite = bSite.ToArray(); BBand = bBand.ToArray(); BVolume = bVol.ToArray();
         GThermalRatio = gTr.ToArray(); GRadiatorW = gRadW.ToArray(); GCleanS = gClean.ToArray(); GWear = gWear.ToArray(); CWear = cWear.ToArray(); CHeatShare = cHeat.ToArray(); CLight = cLight.ToArray(); CLightK = cLightK.ToArray();
         VBuilding = vB.ToArray(); VSite = vS.ToArray(); VUA = vUA.ToArray(); VCap = vCap.ToArray(); VHeaterW = vHeat.ToArray();
+        VDamp = vDamp.ToArray();
         VRadM2 = vRad.ToArray(); VEps = vEps.ToArray(); VApproach = vApp.ToArray(); VPumpW = vPump.ToArray();
         WpBuilding = wpB.ToArray(); WpName = wpName.ToArray(); WpKey = wpKey.ToArray(); WpLifeS = wpLife.ToArray(); WpSparesKg = wpSp.ToArray(); WpRepairS = wpRep.ToArray();
         CommonRepairKg = WpSparesKg.Length > 0 ? WpSparesKg.GroupBy(x => x).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).First().Key : 0;
@@ -605,6 +628,7 @@ internal sealed class Model
         GRadius = gRad.ToArray(); GHub = gHub.ToArray(); GCp = gCp.ToArray(); GCutIn = gCi.ToArray(); GRated = gRt.ToArray(); GCutOut = gCo.ToArray();
         WBuilding = wB.ToArray(); WSite = wS.ToArray(); WSeats = wSeats.ToArray(); WMatStart = wM0.ToArray(); WMatEnd = wM1.ToArray();
         WNeedS = wNeed.ToArray(); WToolsW = wTools.ToArray(); WDown = wDown.ToArray();
+        WSpoilKg = wSpoil.ToArray(); WSpoilNet = wSpoilNet.ToArray();
         MWork = mW.ToArray(); MRes = mR.ToArray(); MNet = mN.ToArray(); MCap = mCap.ToArray(); MCrate = mCrate.ToArray(); MIsKit = mKit.ToArray(); MKey = mKey.ToArray();
         TBuilding = tB.ToArray(); TSeats = tSeats.ToArray();
         OBuilding = oB.ToArray(); OSeats = oSeats.ToArray(); OWork = oWork.ToArray(); BOperate = bOp.ToArray(); COperate = cOp.ToArray(); OConvStart = oC0.ToArray(); OConvEnd = oC1.ToArray();
@@ -621,7 +645,7 @@ internal sealed class Model
         HsStore = hsS.ToArray(); HsBuilding = hsB.ToArray();
         CInStart = cInS.ToArray(); CInCount = cInC.ToArray(); CInRes = inRes.ToArray(); CInNet = inNet.ToArray(); CInRate = inRate.ToArray();
         COutStart = cOutS.ToArray(); COutCount = cOutC.ToArray(); COutNet = outNet.ToArray(); COutVent = outVent.ToArray(); COutRate = outRate.ToArray();
-        foreach (var fixedLabel in new[] { "leak", "airlock", "spill", "scrap" }) Vent(fixedLabel);
+        foreach (var fixedLabel in new[] { "leak", "airlock", "spill", "scrap", "intake_excavation", "spoil" }) Vent(fixedLabel);
         VentLabels = vents.ToArray();
         GBuilding = gB.ToArray(); GNet = gN.ToArray(); GLaw = gL.ToArray(); GArea = gA.ToArray(); GEff = gE.ToArray(); GDustPerSol = gD.ToArray();
         GRatedW = gW.ToArray(); GFadePerYear = gF.ToArray(); GRampS = gRa.ToArray(); GLifeYears = gLi.ToArray();
@@ -862,6 +886,36 @@ internal sealed class Model
         // maintenance jobs: a repair per wear part, a cleaning per panel that gathers dust
         SiteHomeVolume = new int[S];
         for (int s = 0; s < S; s++) SiteHomeVolume[s] = SiteHome[s] >= 0 ? BVolume[SiteHome[s]] : -1;
+        GroundMeanK = Rates.GroundMeanK(data);
+        // homes: each building's place, each place's volume, the places per site (a colonist's bed is in one of them, Homes.cs)
+        BPlace = Enumerable.Repeat(-1, BId.Length).ToArray();
+        for (int p = 0; p < PBuilding.Length; p++) if (BPlace[PBuilding[p]] < 0) BPlace[PBuilding[p]] = p;
+        PVolume = PBuilding.Select(b => BVolume[b]).ToArray();
+        (SitePlaceStart, SitePlaceList) = PerSite(S, PBuilding.Length, p => PSite[p]);
+        // where a colonist at a building stands, for its air's heat and their warmth: its own room, but an airlock's queue waits in the
+        // nearest room that is no airlock (a lock holds a few at a time; the rest stand at its inner hatch)
+        BStandVolume = new int[BId.Length];
+        for (int b = 0; b < BId.Length; b++)
+        {
+            BStandVolume[b] = BVolume[b];
+            if (BAirlock[b] < 0 || BVolume[b] < 0) continue;
+            double best = double.MaxValue;
+            for (int o = 0; o < BId.Length; o++)
+            {
+                if (o == b || BSite[o] != BSite[b] || BVolume[o] < 0 || BAirlock[o] >= 0) continue;
+                double d = Math.Max(0, Math.Abs(BX[o] - BX[b]) - BHalfX[o] - BHalfX[b]) + Math.Max(0, Math.Abs(BY[o] - BY[b]) - BHalfY[o] - BHalfY[b]);
+                if (d < best) { best = d; BStandVolume[b] = BVolume[o]; }
+            }
+        }
+        // radiation: the dose under each building's shield; a building with none is rated as the open ground
+        OpenDoseMsvYr = Rates.GcrMsvPerYear(data, double.NaN);
+        DoseLimitMsv = data.Law("career_dose_limit_msv");
+        BShieldGcm2 = new double[BId.Length]; BDoseMsvYr = new double[BId.Length];
+        for (int b = 0; b < BId.Length; b++)
+        {
+            BShieldGcm2[b] = Rates.ShieldGcm2(data, data.Buildings[BKind[b]]);
+            BDoseMsvYr[b] = double.IsNaN(BShieldGcm2[b]) ? OpenDoseMsvYr : Rates.GcrMsvPerYear(data, BShieldGcm2[b]);
+        }
         var jB = new List<int>(); var jW = new List<int>(); var jG = new List<int>(); var jSp = new List<double>(); var jWork = new List<double>(); var jKey = new List<string>(); var jBand = new List<int>();
         for (int k = 0; k < WpBuilding.Length; k++)
         {

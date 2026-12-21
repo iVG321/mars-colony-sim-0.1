@@ -18,6 +18,8 @@ public static class Program
     internal static bool Drive;
     internal static double DriveCheckSol = double.NaN;
     internal static double PaceMs;
+    /// <summary>--save-for: depot lines the hint player saves up for, in order. Until each is bought it buys nothing else off the depot.</summary>
+    internal static readonly List<string> SaveFor = new();
     internal static string? SaveTo;
     internal static ulong? MapSeed;
 
@@ -64,6 +66,7 @@ public static class Program
                 case "--drive-check": DriveCheckSol = double.Parse(args[++i], Inv); Drive = true; break; // at that sol: save, load, run both an hour, compare
                 case "--dig": Dig = true; break; // a player who places a dig site on the first found icy regolith and a soil oven, then watches the hauls (HaulBot.cs)
                 case "--scout": Scouts = int.Parse(args[++i], Inv); break; // N colonists survey the orbital hints on foot by day (ScoutBot.cs)
+                case "--save-for": SaveFor.AddRange(args[++i].Split(',')); followHints = true; break; // item[,item...]: the hint player saves for these depot lines and buys each the moment the account holds its price
                 case "--follow-hints": followHints = true; break; // a player who presses HALE-9's hint buttons: every 6 sim hours, the most pressing hint's button
                 case "--place-auto": // kind[,kind...]: sites placed at the start where Spots.Find puts them (a free dock, else rings round the base)
                     foreach (var k in args[++i].Split(',')) places.Add(new PlaceOrder(k, double.NaN, double.NaN, 0));
@@ -100,10 +103,20 @@ public static class Program
     static void FollowHint(ColonyHost host, HashSet<string> failed)
     {
         var s = host.Snapshot();
+        while (SaveFor.Count > 0 && s.Earth?.Depot.FirstOrDefault(d => d.Item == SaveFor[0]) is not { Left: > 0 }) SaveFor.RemoveAt(0);
+        if (SaveFor.Count > 0 && s.Earth is { } e && e.Depot.First(d => d.Item == SaveFor[0]) is var want && e.MsHeld >= want.Price)
+        {
+            host.Order(new DepotOrder(want.Item));
+            host.ApplyOrders();
+            Console.WriteLine($"  bot sol {s.Sol:0.00}: saved up, buys {want.Label} for {want.Price:0} MS");
+            SaveFor.RemoveAt(0);
+            return;
+        }
         var f = host.Forecast(10);
         foreach (var h in Deck.Hints(s, f, host.Data))
         {
             if (h.Press is not { } press || failed.Contains(press)) continue;
+            if (SaveFor.Count > 0 && press.StartsWith("depot:", StringComparison.Ordinal)) continue;
             if (press.StartsWith("place:", StringComparison.Ordinal))
             {
                 string kind = press[6..];
@@ -349,6 +362,22 @@ public static class Program
         Console.WriteLine(string.Format(Inv, "  heat: outside {0:0.0} C | {1} | heat ledger error {2:0.0e0} J of {3:0.0} kWh in",
             s.OutsideK - 273.15, string.Join(" | ", s.Volumes.Take(6).Select(v => string.Format(Inv, "{0} {1:0.0} C (heaters {2:0.00}+{3:0.00} kW, radiator {4:0.00} kW)",
                 v.Name, v.TempK - 273.15, v.HeaterLsW / 1000, v.HeaterComfortW / 1000, v.RadiatorW / 1000))), s.HeatErrorJ, s.HeatInJ / 3.6e6));
+        // homes (habitats): bunks taken per home, its air now, what its walls see, the dose inside; the crew's doses
+        var homes = s.Buildings.Where(b => b.Beds > 0).ToList();
+        if (homes.Count > 0)
+        {
+            var byKind = homes.GroupBy(b => b.Name).Select(g => string.Format(Inv, "{0} x{1}: {2}/{3} bunks, {4:0.0}-{5:0.0} C (walls see {6:0} C), {7:0.#} mSv/yr",
+                g.Key, g.Count(), g.Sum(b => b.BedsTaken), g.Sum(b => b.Beds), g.Min(b => (b.Heat?.TempK ?? double.NaN) - 273.15), g.Max(b => (b.Heat?.TempK ?? double.NaN) - 273.15),
+                g.Average(b => (b.Heat?.WallsSeeK ?? double.NaN) - 273.15), g.First().DoseMsvYr));
+            var alive = s.Colonists.Where(c => c.Alive).ToList();
+            Console.WriteLine(string.Format(Inv, "  homes: {0} | crew without a bunk {1} | dose so far {2:0.0}-{3:0.0} mSv (open ground {4:0} mSv/yr)", string.Join(" | ", byKind),
+                alive.Count(c => !c.HasBed), alive.Select(c => c.DoseMsv).DefaultIfEmpty(0).Min(), alive.Select(c => c.DoseMsv).DefaultIfEmpty(0).Max(), homes[0].OpenDoseMsvYr));
+        }
+        foreach (var g in s.Colonists.Where(c => c.Death != null).GroupBy(c => (c.Death!.Cause, c.Death.Place)).Take(6))
+            Console.WriteLine(string.Format(Inv, "  deaths: {0} of {1} at {2}, first sol {3:0.00}", g.Count(), g.Key.Cause, g.Key.Place, g.Min(c => c.Death!.Sol)));
+        foreach (var w in s.Buildings.Where(b => b.Work is { DigM3: > 0 }))
+            Console.WriteLine(string.Format(Inv, "  dig: {0} {1:0}% ({2:0} of {3:0} m3 dug; spoil {4:0.0} of {5:0.0} t)", w.Name, w.Work!.Done * 100,
+                w.Work.DigM3 * Math.Min(1, w.Work.DoneS / Math.Max(1, w.Work.DigS)), w.Work.DigM3, w.Work.SpoilDoneKg / 1000, w.Work.SpoilKg / 1000));
         Console.WriteLine(string.Format(Inv, "  wear: spares {0:0} kg, repairs open {1}, cleanings open {2}, broken {3}, dustiest panel {5:0.0}% | {4}", s.SparesKg, s.RepairsOpen, s.CleaningsOpen, s.PartsBroken,
             string.Join(", ", s.Buildings.SelectMany(b => b.Wear.Select(w => (b, w))).OrderBy(x => x.w.Condition).Take(4)
                 .Select(x => string.Format(Inv, "{0} {1:0}%{2}", x.w.Part, x.w.Condition * 100, x.w.SolsToBreak is { } t ? string.Format(Inv, " (breaks in {0:0} sols)", t) : ""))),

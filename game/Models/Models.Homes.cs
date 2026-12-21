@@ -1,0 +1,318 @@
+using Godot;
+
+namespace MarsColony.View.Models;
+
+/// <summary>
+/// The habitat ladder's looks (habitats, 12-21): the Earth-kit inflatable (a fabric drum on the surface), the three buried homes (bermed
+/// vault, mined gallery, underground complex) and the 5 m passages. A buried home shows its soil cap with the roofs on (a mound, its hatch
+/// heads, vents and the surface radiators that shed its crew's heat) and, in a cutaway, the deck under it: the bunks in the grid the sim
+/// walks its crew to (Walk.Spot: the galley the first third of the floor, the bunks the rest) and a section band round the rim, as tall as
+/// its cover reads, so the depth of soil over the crew shows. The seat count and cover come from data (BuildingLayer.ModelOf).
+/// </summary>
+public static partial class Models
+{
+    /// <summary>A home's look option from its data: "seats|cover_m".</summary>
+    public static string HomeVariant(double seats, double coverM) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{seats:0}|{coverM:0.##}");
+
+    static (int Seats, float CoverM) HomeOf(string? variant)
+    {
+        var parts = (variant ?? "").Split('|');
+        int seats = parts.Length > 0 && int.TryParse(parts[0], System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : 0;
+        float cover = parts.Length > 1 && float.TryParse(parts[1], System.Globalization.CultureInfo.InvariantCulture, out var c) ? c : 0;
+        return (seats, cover);
+    }
+
+    static readonly Color SoilCap = new(0.55f, 0.36f, 0.24f), SoilDeep = new(0.40f, 0.26f, 0.18f), SoilLight = new(0.64f, 0.45f, 0.31f);
+
+    /// <summary>The cutaway's section band (m): how tall the rim of soil round a buried deck is drawn, by its cover (2.5 m to 10 m).</summary>
+    static float SectionM(float coverM) => Mathf.Clamp(0.6f + coverM * 0.22f, 0.9f, 2.9f);
+
+    /// <summary>The grid of a big home in its own frame (x east, z south): the bunks over the far two thirds of its length, the galley's
+    /// seats over the first third. The same numbers as Walk.Spot (0.85 of each side, cols from the cell's shape), so a sleeper lies on a bed.</summary>
+    static (List<Vector2> Bunks, List<Vector2> Galley, Vector2 BunkCell, bool AlongX) HomeGrid(int seats, float w, float d)
+    {
+        bool alongX = w >= d;
+        float len = (alongX ? w : d) * 0.85f, wid = (alongX ? d : w) * 0.85f;
+        List<Vector2> Grid(float off, float l, out Vector2 cell)
+        {
+            int cols = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(seats * l / Math.Max(0.1f, wid))));
+            int rows = Math.Max(1, (seats + cols - 1) / cols);
+            cell = new Vector2(l / cols, wid / rows);
+            var list = new List<Vector2>(seats);
+            for (int k = 0; k < seats; k++)
+            {
+                float a = off - l / 2 + l * (k % cols + 0.5f) / cols, c = -wid / 2 + wid * (k / cols % rows + 0.5f) / rows;
+                // the sim's +y (north) is the model's -z
+                list.Add(alongX ? new Vector2(a, -c) : new Vector2(c, -a));
+            }
+            return list;
+        }
+        var bunks = Grid(len / 6, len * 2 / 3, out var bunkCell);
+        var galley = Grid(-len / 3, len / 3, out _);
+        return (bunks, galley, bunkCell, alongX);
+    }
+
+    /// <summary>A single bed at a grid point, lying along the longer side of its cell.</summary>
+    static void HomeBed(KitParts p, Vector2 at, Vector2 cell, bool alongX)
+    {
+        var c = ViewStyle.Inside;
+        // the cell's length runs along the home's length: x when alongX, z otherwise
+        float cellX = alongX ? cell.X : cell.Y, cellZ = alongX ? cell.Y : cell.X;
+        bool bedAlongX = cellX >= cellZ;
+        float bl = Mathf.Min(1.9f, Mathf.Max(cellX, cellZ) * 0.82f), bw = Mathf.Min(0.85f, Mathf.Min(cellX, cellZ) * 0.6f);
+        float sx = bedAlongX ? bl : bw, sz = bedAlongX ? bw : bl;
+        float y = KitFloorM;
+        p.Box(sx, 0.3f, sz, at.X, y + 0.15f, at.Y, c.Frame);
+        p.Box(sx - 0.06f, 0.1f, sz - 0.06f, at.X, y + 0.35f, at.Y, c.Mattress);
+        // the blanket over two thirds, the pillow at the head
+        float headOff = (bedAlongX ? sx : sz) * 0.36f;
+        if (bedAlongX)
+        {
+            p.Box(sx * 0.62f, 0.04f, sz - 0.04f, at.X + sx * 0.17f, y + 0.42f, at.Y, c.Blanket);
+            p.Box(0.32f, 0.07f, sz * 0.7f, at.X - headOff, y + 0.44f, at.Y, c.Pillow);
+        }
+        else
+        {
+            p.Box(sx - 0.04f, 0.04f, sz * 0.62f, at.X, y + 0.42f, at.Y + sz * 0.17f, c.Blanket);
+            p.Box(sx * 0.7f, 0.07f, 0.32f, at.X, y + 0.44f, at.Y - headOff, c.Pillow);
+        }
+    }
+
+    /// <summary>The galley: a long table down each row of its seats, benches either side.</summary>
+    static void Galley(KitParts p, List<Vector2> seats, bool alongX)
+    {
+        var c = ViewStyle.Inside;
+        float y = KitFloorM;
+        foreach (var row in seats.GroupBy(s => MathF.Round(alongX ? s.Y : s.X, 2)))
+        {
+            float lo = row.Min(s => alongX ? s.X : s.Y), hi = row.Max(s => alongX ? s.X : s.Y);
+            float len = hi - lo + 1.0f, mid = (hi + lo) / 2, across = row.Key;
+            if (alongX)
+            {
+                p.Box(len, 0.06f, 0.7f, mid, y + 0.74f, across - 0.5f, c.Table);
+                p.Box(len - 0.2f, 0.7f, 0.12f, mid, y + 0.37f, across - 0.5f, c.Frame);
+                p.Box(len, 0.08f, 0.3f, mid, y + 0.45f, across, c.Chair);
+            }
+            else
+            {
+                p.Box(0.7f, 0.06f, len, across - 0.5f, y + 0.74f, mid, c.Table);
+                p.Box(0.12f, 0.7f, len - 0.2f, across - 0.5f, y + 0.37f, mid, c.Frame);
+                p.Box(0.3f, 0.08f, len, across, y + 0.45f, mid, c.Chair);
+            }
+        }
+    }
+
+    /// <summary>The section band round a buried deck (the body: shown with the roofs off too): soil strata with the liner on the inside
+    /// face and the category's colour on the cut top.</summary>
+    static void SectionBand(KitParts p, float w, float d, float coverM, bool sidesOnly = false)
+    {
+        float hgt = SectionM(coverM), t = 0.55f, liner = 0.06f;
+        var keep = p.Layer;
+        p.Layer = KitParts.Layers.Body;
+        void Slab(float sx, float sz, float x, float z, bool alongX)
+        {
+            // three strata: deep at the floor, the cap's colour, a light crust on top
+            p.Box(sx, hgt * 0.45f, sz, x, hgt * 0.225f, z, SoilDeep);
+            p.Box(sx, hgt * 0.4f, sz, x, hgt * 0.65f, z, SoilCap);
+            p.Box(sx, hgt * 0.15f, sz, x, hgt * 0.925f, z, SoilLight);
+            p.Box(alongX ? sx : sz, 0.06f, alongX ? sz : sx, x, hgt + 0.03f, z, p.Accent, alongX ? default : new Vector3(0, 90, 0));
+        }
+        Slab(w, t, 0, -d / 2 + t / 2, true);
+        Slab(w, t, 0, d / 2 - t / 2, true);
+        p.Box(w - 2 * t, hgt - 0.1f, liner, 0, hgt / 2, -d / 2 + t + liner / 2, ViewStyle.HullWhite);
+        p.Box(w - 2 * t, hgt - 0.1f, liner, 0, hgt / 2, d / 2 - t - liner / 2, ViewStyle.HullWhite);
+        if (!sidesOnly)
+        {
+            Slab(t, d - 2 * t, -w / 2 + t / 2, 0, false);
+            Slab(t, d - 2 * t, w / 2 - t / 2, 0, false);
+            p.Box(liner, hgt - 0.1f, d - 2 * t - 2 * liner, -w / 2 + t + liner / 2, hgt / 2, 0, ViewStyle.HullWhite);
+            p.Box(liner, hgt - 0.1f, d - 2 * t - 2 * liner, w / 2 - t - liner / 2, hgt / 2, 0, ViewStyle.HullWhite);
+        }
+        p.Layer = keep;
+    }
+
+    /// <summary>Tier 2 to 4: a buried home. Variant "seats|cover_m".</summary>
+    private static void BuriedHome(KitParts p, float w, float d, float h)
+    {
+        var (seats, cover) = HomeOf(p.Variant);
+        var k = ViewStyle.Kit;
+        // the deck and its furniture (the cutaway)
+        p.Layer = KitParts.Layers.Inside;
+        p.Box(w - 1.1f, KitFloorM, d - 1.1f, 0, KitFloorM / 2, 0, FloorOf(p.Accent));
+        if (seats > 0)
+        {
+            var (bunks, galley, cell, alongX) = HomeGrid(seats, w, d);
+            foreach (var b in bunks) HomeBed(p, b, cell, alongX);
+            Galley(p, galley, alongX);
+            // the galley's counter along the end wall
+            float end = (alongX ? w : d) / 2 - 0.9f;
+            if (alongX) p.Box(0.6f, 0.9f, d * 0.6f, -end, KitFloorM + 0.45f, 0, k.Steel);
+            else p.Box(w * 0.6f, 0.9f, 0.6f, 0, KitFloorM + 0.45f, end, k.Steel);
+        }
+        SectionBand(p, w, d, cover);
+        // the soil cap (the roof): a mound over the barrel for the bermed vault, a low flat cap over the mined homes
+        p.Layer = KitParts.Layers.Roof;
+        bool berm = cover < 4;
+        float capH = berm ? 3.0f : 2.3f;   // over a colonist's head (1.8 m): the deck is drawn at grade
+        if (berm)
+        {
+            float length = Mathf.Max(w, d), span = Mathf.Min(w, d);
+            var turn = w >= d ? Basis.Identity : new Basis(Vector3.Up, Mathf.Pi / 2);
+            var (pts, ns) = SoilMound(span, capH, 20, edge: 2.0f);
+            p.Roof.Add((Extrude(pts, ns, length - 1.2f, 0f), new Transform3D(turn, Vector3.Zero), HullLook.Dull(SoilCap)));
+            // the end slopes: a shorter, lower mound at each end so the barrel's ends are buried too
+            foreach (float e in new[] { -1f, 1f })
+            {
+                var (ep, en) = SoilMound(span, capH * 0.75f, 14, edge: 1.2f);
+                p.Roof.Add((Extrude(ep, en, 0.9f, 0f), new Transform3D(turn, turn * new Vector3(e * (length / 2 - 0.45f), 0, 0)), HullLook.Dull(SoilLight)));
+            }
+            // the portal at the west end, white, proud of the slope
+            p.Box(0.5f, 2.6f, 2.4f, -(w >= d ? w : 0) / 2 + 0.25f, 1.3f, -(w >= d ? 0 : d) / 2, ViewStyle.HullWhite);
+        }
+        else
+        {
+            p.Box(w - 0.2f, capH, d - 0.2f, 0, capH / 2, 0, HullLook.Dull(SoilCap));
+            p.Box(w + 0.4f, capH * 0.6f, d + 0.4f, 0, capH * 0.3f, 0, HullLook.Dull(SoilLight));   // the toe of the cap
+            // the shaft head and the hatch heads (white), vent stacks
+            p.Cyl(1.6f, 1.4f, -w / 4, capH + 0.7f, -d / 4, ViewStyle.HullWhite, seg: 18);
+            p.Cyl(1.7f, 0.12f, -w / 4, capH + 1.45f, -d / 4, p.Accent, seg: 18);
+            foreach (var (x, z) in new[] { (w / 4, d / 4), (-w / 4, d / 4), (w / 4, -d / 4) })
+            {
+                p.Cyl(0.9f, 0.6f, x, capH + 0.3f, z, ViewStyle.HullWhite, seg: 14);
+                p.Cyl(0.95f, 0.08f, x, capH + 0.62f, z, k.Dark, seg: 14);
+            }
+            for (int i = 0; i < 4; i++)
+                p.Cyl(0.22f, 1.6f, -w / 2 + 2f + i * (w - 4f) / 3, capH + 0.8f, d / 2 - 1.6f, k.Steel, seg: 8);
+        }
+        // the surface radiators that shed a buried home's heat (its crew, beds and plant): white panels on stands along the cap
+        int panels = Math.Clamp(seats / 16, 2, 10);
+        float span2 = (w >= d ? w : d) - 4f;
+        for (int i = 0; i < panels; i++)
+        {
+            float a = -span2 / 2 + span2 * (i + 0.5f) / panels;
+            float x = w >= d ? a : (berm ? w / 2 - 1.2f : w / 2 - 2.2f), z = w >= d ? (berm ? d / 2 - 1.2f : d / 2 - 2.8f) : a;
+            float y = berm ? 2.0f : capH + 0.5f;
+            p.Box(w >= d ? 1.6f : 0.08f, 1.0f, w >= d ? 0.08f : 1.6f, x, y + 0.5f, z, k.White, new Vector3(w >= d ? -25 : 0, 0, w >= d ? 0 : 25));
+        }
+        // the category's strip round the toe, so a buried home reads as a home from above
+        p.RoofLit.Add((new BoxMesh { Size = new Vector3(w + 0.5f, 0.14f, 0.3f) }, new Transform3D(Basis.Identity, new Vector3(0, 0.07f, d / 2 + 0.1f)), p.Accent));
+        p.RoofLit.Add((new BoxMesh { Size = new Vector3(w + 0.5f, 0.14f, 0.3f) }, new Transform3D(Basis.Identity, new Vector3(0, 0.07f, -d / 2 - 0.1f)), p.Accent));
+        p.Layer = KitParts.Layers.Body;
+    }
+
+    /// <summary>A soil mound's profile across its span (z, y): a skirt edge high at each side (over a colonist's head, so nobody inside
+    /// shows through the cap), then a flattened half-ellipse up to h.</summary>
+    static (Vector2[] Points, Vector2[] Normals) SoilMound(float span, float h, int steps, float edge = 0f)
+    {
+        float a = span / 2;
+        var pts = new List<Vector2>();
+        var ns = new List<Vector2>();
+        if (edge > 0) { pts.Add(new Vector2(-a, 0)); ns.Add(new Vector2(-1, 0)); }
+        for (int i = 0; i <= steps; i++)
+        {
+            float t = Mathf.Pi * i / steps;
+            float sn = Mathf.Max(0f, Mathf.Sin(t)), z = -a * Mathf.Cos(t), rise = h - edge, y = edge + rise * Mathf.Pow(sn, 0.7f);
+            pts.Add(new Vector2(z, y));
+            ns.Add(new Vector2(z / (a * a), (y - edge) / Mathf.Max(1e-3f, rise * rise) + 1e-4f).Normalized());
+        }
+        if (edge > 0) { pts.Add(new Vector2(a, 0)); ns.Add(new Vector2(1, 0)); }
+        return (pts.ToArray(), ns.ToArray());
+    }
+
+    /// <summary>Tier 1: the Earth-kit inflatable, a fabric drum on two decks. Variant "seats|cover_m".</summary>
+    private static void Inflatable(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        var c = ViewStyle.Inside;
+        float r = Mathf.Min(w, d) / 2 - 0.7f;
+        var (seats, _) = HomeOf(p.Variant);
+        // the deck: a round floor, bunks round the wall, the galley table in the middle
+        p.Layer = KitParts.Layers.Inside;
+        p.Cyl(r - 0.1f, KitFloorM, 0, KitFloorM / 2, 0, FloorOf(p.Accent), seg: 28);
+        int pairs = Math.Max(1, (seats + 1) / 2);
+        for (int i = 0; i < pairs; i++)
+        {
+            float a = Mathf.Pi * 0.25f + Mathf.Tau * i / Math.Max(pairs + 1, 4);
+            var foot = new Vector3(Mathf.Cos(a) * (r - 0.75f), KitFloorM, Mathf.Sin(a) * (r - 0.75f));
+            p.Bunks(foot, -Mathf.RadToDeg(a) + 90f);
+        }
+        p.Cyl(0.7f, 0.06f, -0.6f, KitFloorM + 0.74f, -0.3f, c.Table, seg: 18);
+        p.Cyl(0.08f, 0.72f, -0.6f, KitFloorM + 0.37f, -0.3f, c.Frame, seg: 8);
+        // the core: the stair and the rigid tunnel up to the second deck
+        p.Cyl(0.55f, 1.0f, 1.2f, KitFloorM + 0.5f, 0.8f, k.Steel, seg: 12);
+        // the low wall (body): a ring of fabric panels with the category's band
+        p.Layer = KitParts.Layers.Body;
+        int seg = 20;
+        float t = 0.14f, side = Mathf.Tau * r / seg + 0.02f;
+        for (int i = 0; i < seg; i++)
+        {
+            float a = Mathf.Tau * (i + 0.5f) / seg;
+            float x = Mathf.Cos(a) * r, z = Mathf.Sin(a) * r, yaw = -Mathf.RadToDeg(a) + 90f;
+            p.Box(side, KitWallM, t, x, KitWallM / 2, z, ViewStyle.CrewWall(p.Accent), new Vector3(0, yaw, 0));
+            p.Box(side, KitStripH, t + 0.1f, x, KitStripY, z, p.Accent, new Vector3(0, yaw, 0));
+        }
+        // the shell (the roof): the drum, its hoop straps, a soft crown
+        p.Layer = KitParts.Layers.Roof;
+        float top = Mathf.Max(h, 4.6f);
+        p.Cyl(r + 0.05f, top - KitWallM, 0, KitWallM + (top - KitWallM) / 2, 0, ViewStyle.Hab.Fabric, seg: 32);
+        p.Cyl(r + 0.05f, 0.7f, 0, top + 0.35f, 0, ViewStyle.Hab.Fabric, topR: r * 0.62f, seg: 32);
+        for (int i = 1; i <= 4; i++)
+            p.Cyl(r + 0.09f, 0.08f, 0, KitWallM + (top - KitWallM) * i / 5f, 0, ViewStyle.Hab.Strap, seg: 32);
+        p.Cyl(r * 0.6f, 0.1f, 0, top + 0.72f, 0, p.Accent, seg: 24);
+        // the windows: a row of small ports on the upper deck
+        for (int i = 0; i < 6; i++)
+        {
+            float a = Mathf.Tau * i / 6 + 0.3f;
+            p.Windows.Add((new BoxMesh { Size = new Vector3(0.5f, 0.35f, 0.08f) },
+                new Transform3D(new Basis(Vector3.Up, -a + Mathf.Pi / 2), new Vector3(Mathf.Cos(a) * (r + 0.08f), top - 0.9f, Mathf.Sin(a) * (r + 0.08f))), ViewStyle.Kit.Dark));
+        }
+        // the anchor pads round its foot
+        p.Layer = KitParts.Layers.Body;
+        for (int i = 0; i < 8; i++)
+        {
+            float a = Mathf.Tau * i / 8;
+            p.Box(0.5f, 0.15f, 0.5f, Mathf.Cos(a) * (r + 0.45f), 0.075f, Mathf.Sin(a) * (r + 0.45f), k.Steel);
+        }
+    }
+
+    /// <summary>A 5 m passage: a fabric tube on hoops on the surface, or a brick culvert under a soil berm. Variant "0|cover_m".</summary>
+    private static void Tube(KitParts p, float w, float d, float h)
+    {
+        var (_, cover) = HomeOf(p.Variant);
+        var k = ViewStyle.Kit;
+        float length = Mathf.Max(w, d), span = Mathf.Min(w, d);
+        bool alongX = w >= d;
+        p.Layer = KitParts.Layers.Inside;
+        p.Box(alongX ? length - 0.1f : span - 0.6f, 0.2f, alongX ? span - 0.6f : length - 0.1f, 0, 0.1f, 0, cover > 0 ? k.Brick : FloorOf(p.Accent));   // proud of the terrain's bumps
+        if (cover > 0)
+        {
+            SectionBand(p, alongX ? length : span, alongX ? span : length, cover, sidesOnly: true);
+            p.Layer = KitParts.Layers.Roof;
+            var turn = alongX ? Basis.Identity : new Basis(Vector3.Up, Mathf.Pi / 2);
+            var (pts, ns) = SoilMound(span + 0.6f, 2.4f, 14, edge: 1.9f);
+            p.Roof.Add((Extrude(pts, ns, length, 0f), new Transform3D(turn, Vector3.Zero), HullLook.Dull(SoilCap)));
+            p.RoofLit.Add((new BoxMesh { Size = new Vector3(0.2f, 0.12f, 0.2f) }, new Transform3D(Basis.Identity, new Vector3(0, 2.45f, 0)), p.Accent));
+        }
+        else
+        {
+            // the low walls (body) and the tube over them (roof), hooped every metre and a quarter
+            p.Layer = KitParts.Layers.Body;
+            foreach (float s in new[] { -1f, 1f })
+            {
+                if (alongX) { p.Box(length, 0.9f, 0.1f, 0, 0.45f, s * (span / 2 - 0.35f), ViewStyle.CrewWall(p.Accent)); p.Box(length, 0.3f, 0.16f, 0, 0.6f, s * (span / 2 - 0.35f), p.Accent); }
+                else { p.Box(0.1f, 0.9f, length, s * (span / 2 - 0.35f), 0.45f, 0, ViewStyle.CrewWall(p.Accent)); p.Box(0.16f, 0.3f, length, s * (span / 2 - 0.35f), 0.6f, 0, p.Accent); }
+            }
+            p.Layer = KitParts.Layers.Roof;
+            var rot = alongX ? new Vector3(0, 0, 90) : new Vector3(90, 0, 0);
+            float rr = span / 2 - 0.25f;
+            p.Cyl(rr, length, 0, rr - 0.05f, 0, ViewStyle.Hab.Fabric, rot, seg: 20);
+            int hoops = Math.Max(2, (int)(length / 1.25f));
+            for (int i = 0; i <= hoops; i++)
+            {
+                float a = -length / 2 + 0.1f + (length - 0.2f) * i / hoops;
+                p.Cyl(rr + 0.04f, 0.08f, alongX ? a : 0, rr - 0.05f, alongX ? 0 : a, ViewStyle.Hab.Strap, rot, seg: 20);
+            }
+        }
+        p.Layer = KitParts.Layers.Body;
+    }
+}

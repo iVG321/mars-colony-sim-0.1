@@ -41,8 +41,8 @@ static class BuildChecks
         // build: a grow module and two panels, from the crates
         double growPad = Pad("grow_module");
         h.Order(new PlaceOrder("grow_module", 16, 6, 0));
-        h.Order(new PlaceOrder("solar_tile", 10, -9, 0));
-        h.Order(new PlaceOrder("solar_tile", 12.5, -9, 0));
+        h.Order(new PlaceOrder("solar_tile", -7.5, -12, 0));
+        h.Order(new PlaceOrder("solar_tile", -10, -12, 0));
         h.Step();
         var sites = h.Snapshot().Buildings.Where(b => b.Work != null).ToList();
         Check(sites.Count == 3, $"three sites placed: {string.Join(", ", sites.Select(s => s.Id))}");

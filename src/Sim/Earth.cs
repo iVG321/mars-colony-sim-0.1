@@ -399,6 +399,7 @@ public sealed partial class Colony
         _cJob = Grow(_cJob, k, JobNone); _cFor = Grow(_cFor, k, -1); _cCarry = Grow(_cCarry, k, 0.0); _cTask = Grow(_cTask, k, -1); _cMat = Grow(_cMat, k, -1);
         GrowOrders(k, t);
         _cVia = Grow(_cVia, k * ViaMax * 2, 0.0); _cViaN = Grow(_cViaN, k, (byte)0);
+        GrowHomes(k);
         for (int i = n0; i < n0 + k; i++)
         {
             int home = site;
@@ -410,12 +411,14 @@ public sealed partial class Colony
             for (int j = 0; j < i; j++) if (_home[j] == home) slot++;
             _home[i] = home; _slot[i] = slot; _siteAlive[home]++;
             int pad = m.SitePad[home] >= 0 ? m.SitePad[home] : m.SiteHome[home];
-            _cAt[i] = pad; _cGoal[i] = m.SiteHome[home];
+            _cAt[i] = pad; _cGoal[i] = m.SiteHome[home]; // their own bunk once beds are handed out below
             // a few steps apart at the foot of the lander's stair, then down the stair one by one and the walk to the pad: a real leg,
             // so they are seen crossing the ground (the pad is where every walk outside starts from)
             Stand(i, x + ((i - n0) % 3 - 1) * 1.2, y - _e.RampFootM - (i - n0) / 3 * 1.2, t);
             Leg(i, pad, t + (i - n0) * 2.0);
         }
+        AssignBeds();
+        for (int i = n0; i < n0 + k; i++) _cGoal[i] = HomeOf(i);
     }
 
     void CheckGoals(double t)

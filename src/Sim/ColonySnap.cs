@@ -112,10 +112,11 @@ public sealed partial class Colony
         for (int v = 0; v < m.VolumeCount; v++)
         {
             int b = m.VBuilding[v], site = m.VSite[v];
-            bool home = m.SiteHomeVolume[site] == v;
+            bool home = m.BPlace[b] >= 0;
             var vs = new VolumeSnap(m.BId[b], m.BName[b], m.SiteId[site], _volT[v], _outsideK,
-                _volMachW[v], _volCrewW[v], home ? _siteAlive[site] : 0, _volLsW[v], _volLsAsk[v], _volCfW[v], _volCfAsk[v], m.VHeaterW[v],
-                _volLossW[v], _volRadW[v], _volRadWant[v], _volRadCap[v], m.VUA[v], home, h.LifeSupportFloorK, h.ComfortFloorK, h.CoolAboveK);
+                _volMachW[v], _volCrewW[v], v < _volBodies.Length ? _volBodies[v] : 0, _volLsW[v], _volLsAsk[v], _volCfW[v], _volCfAsk[v], m.VHeaterW[v],
+                _volLossW[v], _volRadW[v], _volRadWant[v], _volRadCap[v], m.VUA[v], home, h.LifeSupportFloorK, h.ComfortFloorK, h.CoolAboveK)
+                { WallsSeeK = Heat.GroundK(_outsideK, m.GroundMeanK, m.VDamp[v]) };
             volumes.Add(vs); volOf[b] = vs;
         }
         var radOf = new RadiatorSnap?[m.BuildingCount];
@@ -150,6 +151,9 @@ public sealed partial class Colony
                 OperateWork = m.BOperate[b] >= 0 ? WorkKind.Names[m.OWork[m.BOperate[b]]] : "operate",
                 Wear = (IReadOnlyList<WearSnap>?)wearBy[b] ?? Array.Empty<WearSnap>(),
                 Heat = volOf[b], Radiator = radOf[b], Dust = dustOf[b], Cleaning = cleanJob[b], Labels = m.Labels,
+                Beds = m.BPlace[b] >= 0 ? (int)Math.Round(m.PSeats[m.BPlace[b]]) : 0,
+                BedsTaken = m.BPlace[b] >= 0 && m.BPlace[b] < _placeTaken.Length ? _placeTaken[m.BPlace[b]] : 0,
+                CoverM = Rates.CoverM(m.Data.Buildings[m.BKind[b]]), ShieldGcm2 = m.BShieldGcm2[b], DoseMsvYr = m.BDoseMsvYr[b], OpenDoseMsvYr = m.OpenDoseMsvYr,
             });
         }
 
@@ -158,13 +162,15 @@ public sealed partial class Colony
         for (int i = 0; i < _alive.Length; i++)
         {
             int a = m.BAirlock[_cAt[i]] >= 0 ? m.BAirlock[_cAt[i]] : m.SiteAirlock[_home[i]]; // the lock they are at or heading to, else the site's first
-            colonists.Add(new CrewMemberSnap(i, _name[i], _alive[i], m.BId[m.SiteHome[_home[i]]], m.BId[_cAt[i]], m.BId[_cGoal[i]], DoingOf(i), _cOut[i],
+            colonists.Add(new CrewMemberSnap(i, _name[i], _alive[i], m.BId[HomeOf(i)], m.BId[_cAt[i]], m.BId[_cGoal[i]], DoingOf(i), _cOut[i],
                 _cX0[i], _cY0[i], _cT0[i], _cX1[i], _cY1[i], _cT1[i], _nO2[i], _nWater[i], _nFood[i], _nSleep[i],
                 a >= 0 ? m.BId[m.ABuilding[a]] : null)
             {
                 Via = _cViaN[i] > 0 && _cPhase[i] == OnLeg ? _cVia.AsSpan(i * ViaMax * 2, 2 * _cViaN[i]).ToArray() : null,
                 CarryKg = _cCarry[i], JobFor = _cFor[i] >= 0 ? m.BId[_cFor[i]] : null, Warm = _nWarm[i],
-                HomeK = m.SiteHomeVolume[_home[i]] >= 0 ? _volT[m.SiteHomeVolume[_home[i]]] : double.NaN,
+                HomeK = m.BVolume[HomeOf(i)] >= 0 ? _volT[m.BVolume[HomeOf(i)]] : double.NaN,
+                HasBed = _bed[i] >= 0, DoseMsv = _doseMsv[i],
+                DoseRateMsvYr = _cOut[i] || _cPhase[i] == Riding || _cAt[i] < 0 ? m.OpenDoseMsvYr : m.BDoseMsvYr[_cAt[i]],
                 ByYou = _cByYou[i] >= 0, Job = (CrewJob)_cJob[i], OrderWaiting = _cOrderKind[i] != OrderNone,
                 NextMealH = NextMealH(i, _time), BedH = _sleepFrom,
                 Priorities = _cPrio.Length >= (i + 1) * W ? new ArraySegment<byte>(_cPrio, i * W, W) : Array.Empty<byte>(),
@@ -243,7 +249,7 @@ public sealed partial class Colony
 
         return new ColonySnapshot
         {
-            Tick = _tick, TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour,
+            Tick = _tick, TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour, DoseLimitMsv = m.DoseLimitMsv,
             Bands = m.Spine.Bands,
             Buildings = buildings, Ground = _sites.Ground, Scout = ScoutPicture(), Vehicles = VehicleSnaps(), Tracks = TracksPicture(), Cuts = cuts, Stores = stores, Air = air,
             Crew = new CrewSnap(alive, _dead, minO2, minW, minF, minS, alive > 0 ? sumS / alive : 0) { MinWarm = minWarm },
@@ -293,7 +299,13 @@ public sealed partial class Colony
         for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) if (_mInflight[k] > 0) inflight = true;
         return new WorkSnap(m.WDown[w], have, need, crate, pad, _bDone[b], m.WNeedS[w],
             _wWorkers[w], m.WSeats[w], haul + (inflight ? CarryingFor(b) : 0), wait, _wBuilders[w], asked, got,
-            m.Spine.Bands[_posed ? _p.DBand[td] : m.DBandBase[td]]) { Materials = mats };
+            m.Spine.Bands[_posed ? _p.DBand[td] : m.DBandBase[td]])
+        {
+            Materials = mats,
+            DigM3 = m.WDown[w] ? 0 : m.Data.Buildings[m.BKind[b]].Cost.DigM3,
+            DigS = m.WDown[w] ? 0 : m.Data.Buildings[m.BKind[b]].Cost.DigM3 / m.Data.Crew.Need("dig_m3_per_crew_h") * 3600,
+            SpoilKg = m.WSpoilKg[w], SpoilDoneKg = m.WNeedS[w] > 0 ? m.WSpoilKg[w] * Math.Min(1, _bDone[b] / m.WNeedS[w]) : 0,
+        };
     }
 
     int CarryingFor(int b)

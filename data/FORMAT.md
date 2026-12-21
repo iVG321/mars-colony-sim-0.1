@@ -39,7 +39,7 @@ Header fields for placing and building (all optional except `name`, `footprint`,
 |---|---|
 | `clearance` | The ring in metres no other footprint may enter, measured edge to edge. A number, or `{ "all": m, "homes": m, "same": m }`: `all` against anything, `homes` against pressurised homes (the base, habitats), `same` against its own kind. Two buildings keep the larger of their two rings. The ghost goes red and names the blocker ("too close to Wind turbine, needs 80 m"). |
 | `docks` | Ports where it may touch another building: `["e", "w"]` (sides of the footprint). Two buildings may touch only where both dock; nowhere else. |
-| `build_cost` | `kit_kg` (the Earth kit's mass, crated on the pad), `crates` (how many crates it comes in), any `<resource>_kg` (a Mars material by its mass resource: `regolith_kg`, `parts_kg`, `bricks_kg`...), `crew_hours` (the work at the site), `crew` (seats at the site), `power_kw` (tools while building). With neither a kit nor a material the kind cannot be built or taken down. |
+| `build_cost` | `kit_kg` (the Earth kit's mass, crated on the pad), `crates` (how many crates it comes in), any `<resource>_kg` (a Mars material by its mass resource: `regolith_kg`, `parts_kg`, `bricks_kg`...), `crew_hours` (the work at the site), `crew` (seats at the site), `power_kw` (tools while building). Underground kinds add `dig_m3` (ground moved: crew time at `crew.json dig_m3_per_crew_h` on top of `crew_hours`), `spoil_m3` (what is left once the cover is back on, at most `dig_m3`) and `spoil_to` (the mass resource it becomes, `regolith`: it goes into the site's stores of it as the work goes, at `laws.json regolith_bulk_density`, and what they cannot hold is tipped on the spoil heap, the `spoil` vent). With neither a kit nor a material the kind cannot be built or taken down. |
 | `build_note` | Where the cost and ring numbers came from. |
 | `menu` | Build-menu group (`food`, `power`, ...). No menu: not in the build menu. |
 | `blurb` | One line for the build menu card. |
@@ -64,13 +64,25 @@ its card shows what is left in its main product's terms, and the forecast names 
 ## Heat and wear parts
 
 - **heat** (one per pressurised room, required with an `air_volume`): `wall_u` (W/m²K) and `wall_m2` lose heat to the outside air
-  (`laws.json` outside_* curve, day and night, summer and winter); `cover_m` of regolith in series cuts it (`regolith_conductivity`).
+  (`laws.json` outside_* curve, day and night, summer and winter). A building whose **shield** part has `cover_m` of soil has that soil in
+  series with its walls (`regolith_conductivity`), and its walls see the ground, not the air: the year's mean outside temperature plus the
+  outside swing damped by exp(-cover / skin depth) (`regolith_conductivity`, `regolith_bulk_density`, `regolith_specific_heat`, one Mars year).
   `heat_capacity_mj_k` sets how fast the room's own temperature moves. `heater_kw` is the room heater: up to `spine.json heat.life_support_floor_k`
-  it asks in the **life support** band (`band_of.heating`), from there to `comfort_floor_k` in the **homes** band (`comfort_heat`).
+  it asks in the **life support** band (`band_of.heating`), from there to `comfort_floor_k` in the **homes** band (`comfort_heat`). An empty
+  room still under the life support floor (nobody in it, nobody's bed in it: a home just built, warming up from the ground) asks all of
+  it in the homes band, so its warm-up never takes a lived-in room's life support heat.
   `radiator_m2`, `emissivity`, `loop_approach_k` and `pump_kw` are the room's radiator: it sheds heat over `cool_above_k` (Stefan-Boltzmann
   to `radiator_sink_k`), its pump asks in the life support band (`cooling`). Every machine's power lands in its room as heat,
   times the converter's `heat_share` (default 1; an electrolyser keeps `efficiency` as chemistry, so its heat_share is 1 - efficiency),
   plus `crew.json heat_w` a body.
+- **shield** (habitats, optional, one per building): `cover_m` (soil over the crew, m) and `shell_g_cm2` (the hull and fittings' own mass).
+  The cosmic ray dose inside is read off `laws.json gcr_curve_g_cm2` / `gcr_curve_msv_yr` (log-interpolated, Curiosity's RAD) at
+  cover x `regolith_bulk_density` / 10 + shell g/cm²; a building with no shield part is the open ground. The cards show it against
+  `career_dose_limit_msv`, and each colonist's dose builds up where they are. The heat part's walls read `cover_m` (above).
+- **Homes**: every building with a `place` that `serves: "sleep"` is a home; its `seats` are its bunks. Each colonist has a bunk in one
+  home on their site (newcomers take the first free one in layout order), sleeps and eats there, and their warmth reads the room they
+  stand in. A home holds its own life support for its bunks (a CO2 converter; an O2 converter or an `o2_bottled` feed): the air is one
+  net per site, so a home short of either runs the site's air down for everyone.
 - On a **generator**, `thermal_ratio` (thermal / electric), `radiator_m2`, `emissivity` and `loop_k` give a machine radiator: the output
   is held to what the radiator can shed (the why line says "radiator undersized"). Waste heat leaves to the sky, not into a room.
 - **wear**: `life_run_h` (hours at full run from new to broken), `spares_kg` (a repair takes them from the site's pad store of `spares`),
@@ -79,6 +91,7 @@ its card shows what is left in its main product's terms, and the forecast names 
   A finished repair sets it to new; the spares leave as scrap. Nothing latches: a job is open exactly while the part is worn.
 - On a solar **generator**, `dust_loss_per_sol` takes output; under `wear.clean_below` a cleaning job (`clean_h`, no spares) is posted.
 - A scenario's pad gets spares with `"start": { "spares_kg": N }` on its building.
+- A scenario's `"running_h": N` (default 0) opens the colony as if it had run N hours: every generator standing at the start is that far into its life, so a reactor is past its ramp at the first tick (the dev colonies use it so they open settled).
 
 ## Plants (industry)
 

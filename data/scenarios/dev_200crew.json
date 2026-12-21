@@ -1,0 +1,610 @@
+{
+  "_about": "Dev check (12-21, habitats): one site with 200 crew in the habitat ladder. The 4-crew start's base and airlock, one crew quarters, then east along one line: a fabric passage to a bermed vault (tier 2, 24 bunks), a buried passage to a mined gallery (tier 3, 64 bunks), a buried passage to the underground complex (tier 4, 160 bunks); the Earth-kit inflatable (tier 1, 6 bunks) docked on the gallery's north hatch. 262 bunks for 200 crew. Four oxygen works feed the buried homes' O2 (they have no electrolysers), ten water recyclers, a reactor field north. All standing from the start, as if built; food on the pads and in the homes. Not a play start: no Earth logic is tuned for it. Runner: --scenario data/scenarios/dev_200crew.json",
+  "running_h": 24,
+  "running_h_note": "Opens as a colony that has run a sol: the reactors are past their 6 h ramp, so the first tick has full power (no start-up power alert). A dev check, not a play start",
+  "crew_per_site": 200,
+  "sites": [
+    {
+      "id": "base",
+      "x": 0,
+      "y": 0,
+      "ground": [
+        {
+          "id": "ice-near",
+          "kind": "icy_soil",
+          "x": 30,
+          "y": -32,
+          "w": 24,
+          "d": 20,
+          "note": "The starts' full-size patch (about 25 t of ice)"
+        }
+      ],
+      "buildings": [
+        {
+          "kind": "base_t1",
+          "id": "base",
+          "x": 0,
+          "y": 0,
+          "start": {
+            "water_clean_kg": 1000,
+            "water_dirty_kg": 65,
+            "food_kg": 500,
+            "n2_bottled_kg": 60
+          }
+        },
+        {
+          "kind": "airlock",
+          "id": "airlock",
+          "x": -7.5,
+          "y": 0
+        },
+        {
+          "kind": "crew_quarters",
+          "id": "q1",
+          "x": 11,
+          "y": 0,
+          "start": {
+            "food_kg": 300
+          }
+        },
+        {
+          "kind": "habitat_inflatable",
+          "id": "inflatable",
+          "x": 67.5,
+          "y": 18.5,
+          "start": {
+            "food_kg": 400
+          }
+        },
+        {
+          "kind": "passage",
+          "id": "tube-1",
+          "x": 19,
+          "y": 0
+        },
+        {
+          "kind": "habitat_vault",
+          "id": "vault",
+          "x": 36,
+          "y": 0,
+          "start": {
+            "food_kg": 1000
+          }
+        },
+        {
+          "kind": "passage_buried",
+          "id": "tunnel-1",
+          "x": 53,
+          "y": 0
+        },
+        {
+          "kind": "habitat_gallery",
+          "id": "gallery",
+          "x": 67.5,
+          "y": 0,
+          "start": {
+            "food_kg": 2500
+          }
+        },
+        {
+          "kind": "passage_buried",
+          "id": "tunnel-2",
+          "x": 82,
+          "y": 0
+        },
+        {
+          "kind": "habitat_complex",
+          "id": "complex",
+          "x": 102.5,
+          "y": 0,
+          "start": {
+            "food_kg": 6000
+          }
+        },
+        {
+          "kind": "cargo_pad",
+          "id": "pad",
+          "x": -16,
+          "y": -8,
+          "start": {
+            "spares_kg": 2000,
+            "food_kg": 3000,
+            "n2_bottled_kg": 300
+          }
+        },
+        {
+          "kind": "cargo_pad",
+          "id": "pad-2",
+          "x": -30,
+          "y": -8,
+          "start": {
+            "spares_kg": 2000,
+            "n2_bottled_kg": 300
+          }
+        },
+        {
+          "kind": "cargo_pad",
+          "id": "pad-3",
+          "x": -44,
+          "y": -8,
+          "start": {
+            "spares_kg": 2000,
+            "food_kg": 3000
+          }
+        },
+        {
+          "kind": "solar_tile",
+          "id": "solar-1",
+          "x": -5.0,
+          "y": -9
+        },
+        {
+          "kind": "solar_tile",
+          "id": "solar-2",
+          "x": -2.5,
+          "y": -9
+        },
+        {
+          "kind": "solar_tile",
+          "id": "solar-3",
+          "x": 0.0,
+          "y": -9
+        },
+        {
+          "kind": "solar_tile",
+          "id": "solar-4",
+          "x": 2.5,
+          "y": -9
+        },
+        {
+          "kind": "solar_tile",
+          "id": "solar-5",
+          "x": 5.0,
+          "y": -9
+        },
+        {
+          "kind": "solar_tile",
+          "id": "solar-6",
+          "x": 7.5,
+          "y": -9
+        },
+        {
+          "kind": "battery_bank",
+          "id": "battery",
+          "x": 2,
+          "y": 8,
+          "start": {
+            "power_frac": 1.0
+          }
+        },
+        {
+          "kind": "battery_bank",
+          "id": "battery-2",
+          "x": 8,
+          "y": 8,
+          "start": {
+            "power_frac": 1.0
+          }
+        },
+        {
+          "kind": "battery_bank",
+          "id": "battery-3",
+          "x": 14,
+          "y": 14,
+          "start": {
+            "power_frac": 1.0
+          }
+        },
+        {
+          "kind": "oxygen_works",
+          "id": "o2-works-1",
+          "x": -30,
+          "y": -34,
+          "start": {
+            "o2_bottled_kg": 200
+          }
+        },
+        {
+          "kind": "oxygen_works",
+          "id": "o2-works-2",
+          "x": -16,
+          "y": -34,
+          "start": {
+            "o2_bottled_kg": 200
+          }
+        },
+        {
+          "kind": "oxygen_works",
+          "id": "o2-works-3",
+          "x": -2,
+          "y": -34,
+          "start": {
+            "o2_bottled_kg": 200
+          }
+        },
+        {
+          "kind": "oxygen_works",
+          "id": "o2-works-4",
+          "x": 12,
+          "y": -34,
+          "start": {
+            "o2_bottled_kg": 200
+          }
+        },
+        {
+          "kind": "gas_works",
+          "id": "gas-works",
+          "x": 30,
+          "y": -34,
+          "start": {
+            "n2_bottled_kg": 300
+          }
+        },
+        {
+          "kind": "gas_tank_farm",
+          "id": "gas-tanks",
+          "x": 42,
+          "y": -34,
+          "start": {
+            "o2_bottled_kg": 400,
+            "n2_bottled_kg": 300
+          }
+        },
+        {
+          "kind": "water_recycler",
+          "id": "recycler-1",
+          "x": -4,
+          "y": -20
+        },
+        {
+          "kind": "water_recycler",
+          "id": "recycler-2",
+          "x": 0,
+          "y": -20
+        },
+        {
+          "kind": "water_recycler",
+          "id": "recycler-3",
+          "x": 4,
+          "y": -20
+        },
+        {
+          "kind": "water_recycler",
+          "id": "recycler-4",
+          "x": 8,
+          "y": -20
+        },
+        {
+          "kind": "water_recycler",
+          "id": "recycler-5",
+          "x": 12,
+          "y": -20
+        },
+        {
+          "kind": "water_recycler",
+          "id": "recycler-6",
+          "x": 16,
+          "y": -20
+        },
+        {
+          "kind": "water_recycler",
+          "id": "recycler-7",
+          "x": 20,
+          "y": -20
+        },
+        {
+          "kind": "water_recycler",
+          "id": "recycler-8",
+          "x": 24,
+          "y": -20
+        },
+        {
+          "kind": "water_recycler",
+          "id": "recycler-9",
+          "x": 28,
+          "y": -20
+        },
+        {
+          "kind": "water_recycler",
+          "id": "recycler-10",
+          "x": 32,
+          "y": -20
+        },
+        {
+          "kind": "water_tank_farm",
+          "id": "tanks-1",
+          "x": 44,
+          "y": -20,
+          "start": {
+            "water_clean_kg": 1000,
+            "water_dirty_kg": 0
+          }
+        },
+        {
+          "kind": "water_tank_farm",
+          "id": "tanks-2",
+          "x": 49,
+          "y": -20,
+          "start": {
+            "water_clean_kg": 1000,
+            "water_dirty_kg": 0
+          }
+        },
+        {
+          "kind": "water_tank_farm",
+          "id": "tanks-3",
+          "x": 54,
+          "y": -20,
+          "start": {
+            "water_clean_kg": 1000,
+            "water_dirty_kg": 0
+          }
+        },
+        {
+          "kind": "water_tank_farm",
+          "id": "tanks-4",
+          "x": 59,
+          "y": -20,
+          "start": {
+            "water_clean_kg": 1000,
+            "water_dirty_kg": 0
+          }
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-0",
+          "x": -40,
+          "y": 60
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-1",
+          "x": -28,
+          "y": 60
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-2",
+          "x": -16,
+          "y": 60
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-3",
+          "x": -4,
+          "y": 60
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-4",
+          "x": 8,
+          "y": 60
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-5",
+          "x": 20,
+          "y": 60
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-6",
+          "x": 32,
+          "y": 60
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-7",
+          "x": 44,
+          "y": 60
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-8",
+          "x": 56,
+          "y": 60
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-9",
+          "x": 68,
+          "y": 60
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-10",
+          "x": 80,
+          "y": 60
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-11",
+          "x": 92,
+          "y": 60
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-12",
+          "x": 104,
+          "y": 60
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-13",
+          "x": 116,
+          "y": 60
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-14",
+          "x": -40,
+          "y": 72
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-15",
+          "x": -28,
+          "y": 72
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-16",
+          "x": -16,
+          "y": 72
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-17",
+          "x": -4,
+          "y": 72
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-18",
+          "x": 8,
+          "y": 72
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-19",
+          "x": 20,
+          "y": 72
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-20",
+          "x": 32,
+          "y": 72
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-21",
+          "x": 44,
+          "y": 72
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-22",
+          "x": 56,
+          "y": 72
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-23",
+          "x": 68,
+          "y": 72
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-24",
+          "x": 80,
+          "y": 72
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-25",
+          "x": 92,
+          "y": 72
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-26",
+          "x": 104,
+          "y": 72
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-27",
+          "x": 116,
+          "y": 72
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-28",
+          "x": -40,
+          "y": 84
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-29",
+          "x": -28,
+          "y": 84
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-30",
+          "x": -16,
+          "y": 84
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-31",
+          "x": -4,
+          "y": 84
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-32",
+          "x": 8,
+          "y": 84
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-33",
+          "x": 20,
+          "y": 84
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-34",
+          "x": 32,
+          "y": 84
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-35",
+          "x": 44,
+          "y": 84
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-36",
+          "x": 56,
+          "y": 84
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-37",
+          "x": 68,
+          "y": 84
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-38",
+          "x": 80,
+          "y": 84
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-39",
+          "x": 92,
+          "y": 84
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-40",
+          "x": 104,
+          "y": 84
+        },
+        {
+          "kind": "kilopower",
+          "id": "kilopower-41",
+          "x": 116,
+          "y": 84
+        }
+      ]
+    }
+  ],
+  "links": [],
+  "script": []
+}

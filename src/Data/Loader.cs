@@ -60,6 +60,9 @@ public static class Loader
                 foreach (var r in b.Cost.Local.Keys)
                     if (!resources.TryGetValue(r, out var rd) || rd.Kind != ResourceKind.Mass || rd.IsKit)
                         throw new DataException($"{b.Id}: build_cost '{r}_kg' is not a material (a mass resource in resources.json)");
+            foreach (var b in buildings.Values)
+                if (b.Cost.SpoilTo is { } sp && (!resources.TryGetValue(sp, out var srd) || srd.Kind != ResourceKind.Mass || srd.IsKit))
+                    throw new DataException($"{b.Id}: build_cost spoil_to '{sp}' is not a mass resource in resources.json");
             var earth = LoadEarth(Path.Combine(dataDir, "earth.json"), resources, buildings, day, sol);
             var ground = LoadGround(Path.Combine(dataDir, "ground.json"));
             foreach (var b in buildings.Values)
@@ -142,6 +145,7 @@ public static class Loader
             Vehicles = vehicles,
             Name = Path.GetFileNameWithoutExtension(path),
             CrewPerSite = (int)Num(r, "crew_per_site", 4),
+            RunningS = Num(r, "running_h", 0) * 3600,
             Sites = sites, Links = links, Script = script, Scale = scale,
         };
     }
@@ -286,7 +290,13 @@ public static class Loader
         foreach (var p in c.EnumerateObject())
             if (p.Name != "kit_kg" && p.Name.EndsWith("_kg", StringComparison.Ordinal) && p.Value.ValueKind == JsonValueKind.Number && p.Value.GetDouble() > 0)
                 local[p.Name[..^3]] = p.Value.GetDouble();
-        return new BuildCost(Num(c, "kit_kg", 0), crates, Num(c, "crew_hours", 0), crew, Num(c, "power_kw", 0)) { Local = local };
+        // digging (underground kinds): dig_m3 of ground moved at the site (crew time at crew.json dig_m3_per_crew_h), spoil_m3 of it left over,
+        // which goes to the site's spoil_to store (the regolith heap) as the work goes, the rest tipped on the spoil heap beside it
+        double dig = Num(c, "dig_m3", 0), spoil = Num(c, "spoil_m3", 0);
+        string? spoilTo = c.TryGetProperty("spoil_to", out var st) ? st.GetString() : null;
+        if (dig < 0 || spoil < 0 || spoil > dig) throw new DataException($"{id}: build_cost dig_m3 {dig} and spoil_m3 {spoil}: spoil is part of what is dug");
+        if (spoil > 0 && spoilTo == null) throw new DataException($"{id}: build_cost spoil_m3 needs spoil_to (the resource the spoil is, e.g. regolith)");
+        return new BuildCost(Num(c, "kit_kg", 0), crates, Num(c, "crew_hours", 0), crew, Num(c, "power_kw", 0)) { Local = local, DigM3 = dig, SpoilM3 = spoil, SpoilTo = spoilTo };
     }
 
     /// <summary>"co2_kg_d": 4.7 -> Flow(co2, 4.7 / 86400 kg/s). "power_kw": 1 -> Flow(power, 1000 W). "vent_brine_kg_h" -> a vent.</summary>
@@ -342,8 +352,16 @@ public static class Loader
         using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
         var d = new Dictionary<string, double>(StringComparer.Ordinal);
         foreach (var p in doc.RootElement.EnumerateObject())
-            if (p.Value.ValueKind == JsonValueKind.Object && p.Value.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.Number)
-                d[p.Name] = v.GetDouble();
+        {
+            if (p.Value.ValueKind != JsonValueKind.Object || !p.Value.TryGetProperty("value", out var v)) continue;
+            if (v.ValueKind == JsonValueKind.Number) d[p.Name] = v.GetDouble();
+            else if (v.ValueKind == JsonValueKind.Array)
+            {
+                // a curve (a list of numbers): kept as key#0, key#1... (GameData.LawList reads it back)
+                int k = 0;
+                foreach (var x in v.EnumerateArray()) if (x.ValueKind == JsonValueKind.Number) d[$"{p.Name}#{k++}"] = x.GetDouble();
+            }
+        }
         return d;
     }
 
