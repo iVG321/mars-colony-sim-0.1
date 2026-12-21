@@ -7,7 +7,7 @@ below is a lever, picked here.
 ## What a player gets
 | | Built from | Gives | Opens |
 |---|---|---|---|
-| Wind turbine (tall) | 300 kg of parts (Mars steel through the workshop's parts bench) | about 3 kW on a usual night, 0.5 kW at noon | Wind researched: 6 lab hours, 1 sample |
+| Tall wind turbine | 300 kg of parts (Mars steel through the workshop's parts bench) | about 3 kW on a usual night, 0.5 kW at noon | Wind researched: 6 lab hours, 1 sample |
 | Surface reactor | a 6.6 t kit, 2 t of regolith for its berm | 40 kW, day and night, 6 h to start | Reactor 40 kW researched: 8 lab hours; then 60 MS at the depot or 45 on a launch |
 | Fission plant | a 7 t core, 1 t of parts, a 90 m3 hole | 0 to 500 kW, by its panels, 24 h to start | Reactor 500 kW researched: 16 lab hours, 2 samples; then 100 MS at the depot or 70 on a launch |
 | Reactor radiator panel | 600 kg of parts | 63 kW more from a fission plant within 40 m; eight for all 500 | the same research |

@@ -509,10 +509,10 @@ public static partial class Deck
         if (b.Cleaning != null || b.Dust < 1)
             state.Add(new DeckRow("Dust", string.Format(Inv, "{0:0}% output", b.Dust * 100), b.Cleaning != null ? Tone.Notice : Tone.Calm, b.Cleaning != null ? Why.Clean(b.Cleaning) : "Cleaned when the dust takes a tenth (spine wear.clean_below)"));
         if (b.Radiator is { PanelsFull: > 0 } pn)
-            state.Add(new DeckRow("Radiator panels", string.Format(Inv, "{0} of {1}: up to {2:0} kW", pn.Panels, pn.PanelsFull, pn.AllowedW / 1000), pn.Panels < pn.PanelsFull ? Tone.Notice : Tone.Calm,
+            state.Add(new DeckRow("Panels", string.Format(Inv, "{0} of {1}: up to {2:0} kW", pn.Panels, pn.PanelsFull, pn.AllowedW / 1000), pn.Panels < pn.PanelsFull ? Tone.Notice : Tone.Calm,
                 "Panels standing within reach of the plant; build more from Mars steel to raise its output"));
         if (b.Radiator is { } rad)
-            state.Add(new DeckRow("Radiator", string.Format(Inv, "{0:0.0} of {1:0.0} kW", rad.ShedW / 1000, rad.CapacityW / 1000), rad.Capped ? Tone.Warning : Tone.Calm,
+            state.Add(new DeckRow(rad.PanelsFull > 0 ? "Heat" : "Radiator", string.Format(Inv, "{0:0.0} of {1:0.0} kW", rad.ShedW / 1000, rad.CapacityW / 1000), rad.Capped ? Tone.Warning : Tone.Calm,
                 rad.PanelsFull > 0 ? string.Format(Inv, "{0} radiator panels shed its waste heat; {1} carry all {2:0} kW. Each one more lets it run harder", rad.Panels, rad.PanelsFull, rad.RatedW / 1000)
                 : rad.Capped ? "Its waste heat is at the radiator's limit: the output is held to what it can shed" : "Waste heat shed to the sky, of what the radiator can shed"));
         foreach (var c in cuts)

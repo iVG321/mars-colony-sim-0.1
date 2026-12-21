@@ -95,7 +95,7 @@ public static class Program
                     manifest.Add((double.Parse(a[0], Inv), new PlaceOrder(a[1], double.NaN, double.NaN, 0)));
                     break;
                 }
-                case "--off": // sol,building id: switch a building off at that sol (a reactor lost: what the colony does without it)
+                case "--off": // sol,building id or kind (its first one standing): switch a building off at that sol (a reactor lost: what the colony does without it)
                 {
                     var a = args[++i].Split(',');
                     manifest.Add((double.Parse(a[0], Inv), new SwitchOrder(a[1], false)));
@@ -256,6 +256,9 @@ public static class Program
                     if (Spots.Find(host.Data, host.Snapshot(), at.Kind) is not { } spot) { Console.WriteLine($"  place {at.Kind}: no spot found"); continue; }
                     due = new PlaceOrder(at.Kind, spot.X, spot.Y, spot.Rot);
                 }
+                // --off names a kind as well: ids of what the bot placed are not known beforehand
+                if (due is SwitchOrder lost && host.Snapshot().Buildings is var all && !all.Any(b => b.Id == lost.BuildingId) && all.FirstOrDefault(b => b.Kind == lost.BuildingId && b.Work == null) is { } first)
+                    due = lost with { BuildingId = first.Id };
                 host.Order(due);
             }
             long stepT0 = Stopwatch.GetTimestamp();

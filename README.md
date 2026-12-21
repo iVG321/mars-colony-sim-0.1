@@ -136,6 +136,7 @@ dotnet run -c Release --project src/Runner -- --sols 3 --trace-sites --place gro
 dotnet run -c Release --project src/Runner -- --build-run --sols 10 --place grow_module,16,6 --place workshop,8,0 --place regolith_digger,30,-25 --place smelter,22,-30   # when each site stands, waits at the pad, how full each plant's seat was by day (reads only the snapshot: the same file runs on main for a before/after)
 dotnet run -c Release --project src/Runner -- --check-build   # placement refusals, sites built, cancel and take-down give the kit back
 dotnet run -c Release --project src/Runner -- --sols 8 --every 1 --place-auto science_lab --lab 1.5,node:land --lab 3,exp:E-1   # the tech map: a lab job at a sol (node:ID researches, exp:ID runs an experiment, "1," cancels); the report's tech: line
+dotnet run -c Release --project src/Runner -- --sols 345 --follow-hints --place-at 251,crew_quarters --off 265,surface_reactor   # a site placed at a sol; a building (id or kind) switched off at a sol: a reactor lost
 dotnet run -c Release --project src/Runner -- --sols 60 --every 4 --manifest 40,seat,2 --manifest 40,food_pallet,1   # Earth: ships, goals, the manifest and Earth's word on its seats
 ```
 

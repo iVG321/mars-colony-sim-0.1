@@ -181,7 +181,7 @@
 
   "wind_turbine_tall": {
     "header": {
-      "name": "Wind turbine (tall)",
+      "name": "Tall wind turbine",
       "footprint": [8, 8],
       "clearance": { "all": 11, "homes": 84, "same": 112 },
       "ports": ["power"],
