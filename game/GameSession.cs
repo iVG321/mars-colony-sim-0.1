@@ -240,7 +240,7 @@ public partial class GameSession : Node3D
             float h = BuildingLayer.HeightOf(thumbDef.Model);
             // the footprint's diagonal, so a long vault fits a square card picture too (the food ladder's vaults ran off the frame)
             float size = Mathf.Max((float)Math.Sqrt(thumbDef.FootprintW * thumbDef.FootprintW + thumbDef.FootprintD * thumbDef.FootprintD), h);
-            _rig.Frame(spot + new Vector3(0, h * 0.45f, 0), size * 1.9f + 3, -35, 30);
+            _rig.Frame(spot + new Vector3(0, h * 0.45f, 0), size * 2.6f + 4, -35, 30);
             _thumbOnly = true;
         }
         _rig.MaxDistance = Mathf.Max(2500f, Mathf.Max(_rect.Size.X, _rect.Size.Y) * 2);
