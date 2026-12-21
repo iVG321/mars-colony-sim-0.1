@@ -5,7 +5,8 @@ using MarsColony.Snapshot;
 namespace MarsColony.Sim;
 
 /// <summary>
-/// The orbital supply depot (data/earth.json depot): a small stock Earth parked in orbit before sol 0, never restocked. Mission Support buys
+/// The orbital supply depot (data/earth.json depot): a small stock Earth parked in orbit before sol 0, topped up by each ship
+/// that comes (DepotRestock). Mission Support buys
 /// one drop capsule of a line at a time (DepotOrder): the price leaves the account at once, the stock falls by one, and the capsule lands on
 /// the cargo pad drop_sols later, its crates into the pad's stores through the colony's mass door (Earth.cs LandItem). No allocator: a buy
 /// is one order, one capsule, one landing time.
@@ -42,8 +43,8 @@ public sealed partial class Colony
         var line = lines[at];
         var item = _e.Catalogue[line.Item];
         if (line.Item.StartsWith("kit:", StringComparison.Ordinal) && KindLock(line.Item[4..], placing: false) is { } lk)
-        { _dpNote = $"{item.Label}: waits for the tech map"; return; }
-        if (_dpLeft.Length != lines.Count) _dpLeft = Grow(_dpLeft, lines.Count - _dpLeft.Length, 0); // data grew since the save
+        { _dpNote = $"{item.Label}: {(lk.NeedsResearch ? "Earth sends it only once it is researched" : "waits for the tech map")}"; return; }
+        DepotFit();
         if (_dpLeft[at] <= 0) { _dpNote = $"The depot has no {item.Label.ToLowerInvariant()} left"; return; }
         int n = MsNet;
         if (n < 0 || NetLevelNow(n) < line.Price - 1e-9) { _dpNote = $"{item.Label}: {line.Price:0} MS, the account holds {(n < 0 ? 0 : NetLevelNow(n)):0}"; return; }
@@ -57,6 +58,25 @@ public sealed partial class Colony
         _drItem = Grow(_drItem, 1, line.Item); _drLandS = Grow(_drLandS, 1, _time + _e.DepotDropS); _drDown = Grow(_drDown, 1, false);
         _drX = Grow(_drX, 1, px - 6 - (k0 % 3) * 2.5); _drY = Grow(_drY, 1, py + 3 + (k0 / 3 % 3) * 2.5);
         _dpNote = $"{item.Label} bought for {line.Price:0} MS: its capsule lands on the pad sol {(_time + _e.DepotDropS) / m.SolS:0.0}";
+    }
+
+    /// <summary>Data grew since the save: the new lines start empty.</summary>
+    void DepotFit() { if (_dpLeft.Length < _e.Depot.Count) _dpLeft = Grow(_dpLeft, _e.Depot.Count - _dpLeft.Length, 0); }
+
+    /// <summary>A ship came by (its place in its window): what it leaves at the depot (earth.json depot.restock).</summary>
+    void DepotRestock(int wave)
+    {
+        DepotFit();
+        for (int k = 0; k < _e.Depot.Count; k++) if (wave < _e.Depot[k].PerShip.Count) _dpLeft[k] += _e.Depot[k].PerShip[wave];
+    }
+
+    /// <summary>The next ship on its way that leaves some of this line at the depot: when (sols) and how many, or (-1, 0).</summary>
+    (double Sol, int Count) DepotNext(DepotLine l)
+    {
+        int best = -1;
+        for (int s = 0; s < _shState.Length; s++)
+            if (_shState[s] != ShipDown && !_shCargoDown[s] && _shWave[s] < l.PerShip.Count && l.PerShip[_shWave[s]] > 0 && (best < 0 || _shLandS[s] < _shLandS[best])) best = s;
+        return best < 0 ? (-1, 0) : (_shLandS[best] / M.SolS, l.PerShip[_shWave[best]]);
     }
 
     /// <summary>The apply phase: capsules whose time has come land their crates on the pad.</summary>
@@ -79,7 +99,8 @@ public sealed partial class Colony
         {
             var l = e.Depot[k];
             var it = e.Catalogue[l.Item];
-            lines.Add(new DepotSnap(l.Item, it.Label, k < _dpLeft.Length ? _dpLeft[k] : l.Count, l.Count, l.Price, it.Kg, it.Resource));
+            var next = DepotNext(l);
+            lines.Add(new DepotSnap(l.Item, it.Label, k < _dpLeft.Length ? _dpLeft[k] : 0, l.Price, it.Kg, it.Resource) { NextSol = next.Sol, NextCount = next.Count });
         }
         var drops = new List<DropSnap>(_drItem.Length);
         for (int k = 0; k < _drItem.Length; k++)

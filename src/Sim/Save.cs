@@ -229,7 +229,7 @@ public sealed partial class Colony
             }
             var c = new Colony(new Model(data, sites, entries, Strings(saved, "_ventLabels")), sites, entries);
             if (c.Shape != info.Shape)
-                throw new SaveException($"Made with other building data (the save: {info.Shape}; data/ now: {c.Shape}): a building's parts changed. Load it with the data it was made with.");
+                throw new SaveException($"This colony was saved before new buildings or materials joined the game, and it cannot be carried over. Start a new one, or load it with the version it was made with (the save: {info.Shape}; the game now: {c.Shape}).");
             c.Plan = plan;
             var used = new HashSet<string>(StringComparer.Ordinal);
             Pour(c, "", saved, used);

@@ -109,21 +109,24 @@ public static partial class Deck
                 string.Format(Inv, "Dropped from the depot: it comes down beside the cargo pad {0}, in {1:0.0} sols, and its crates go on the pad", SolClock(s, d.LandSol), Math.Max(0, d.LandSol - s.Sol))));
         foreach (var d in e.Drops.Where(x => x.Down && s.Sol - x.LandSol < 1).OrderByDescending(x => x.LandSol))
             rows.Add(new DeckRow($"Capsule down: {d.Label}", SolClock(s, d.LandSol), Tone.Calm, "Its crates are on the cargo pad"));
-        int left = e.Depot.Sum(d => d.Left), start = e.Depot.Sum(d => d.Start);
-        rows.Add(new DeckRow("Orbital depot (amber chips)", $"{left} of {start} drops left", left == 0 ? Tone.Notice : Tone.Calm,
-            string.Format(Inv, "Earth parked it in orbit before sol 0. A drop lands on the cargo pad {0:0.0} sols after you buy it. It is never restocked: what it holds is all there is", e.DropSols)));
+        int left = e.Depot.Sum(d => d.Left);
+        double next = e.Depot.Where(d => d.NextSol >= 0).Select(d => d.NextSol).DefaultIfEmpty(-1).Min();
+        rows.Add(new DeckRow("Orbital depot (amber chips)", $"{Plural(left, "drop")} left", left == 0 ? Tone.Notice : Tone.Calm,
+            string.Format(Inv, "Earth parked it in orbit before sol 0. A drop lands on the cargo pad {0:0.0} sols after you buy it. {1}", e.DropSols,
+                next >= 0 ? string.Format(Inv, "Ships top it up as they come: the next sol {0:0}, with {1}", next, string.Join(", ", e.Depot.Where(d => d.NextSol == next).Select(d => $"{d.NextCount} {d.Label.ToLowerInvariant()}"))) : "No ship on its way brings it more")));
         return rows;
 
     }
 
     /// <summary>A depot chip's hover: what one drop carries, its price, how long it takes, what is left.</summary>
     public static string DepotTip(EarthSnap e, DepotSnap d) => string.Format(Inv,
-        "{0}: {1}{2:0} {3} a drop, on the cargo pad {4:0.0} sols after you buy it. The depot holds {5} of {6}; it is never restocked.\nClick buys one now.",
-        d.Label, d.Kg > 0 ? string.Format(Inv, "{0:0} kg, ", d.Kg) : "", d.Price, e.Unit, e.DropSols, d.Left, d.Start);
+        "{0}: {1}{2:0} {3} a drop, on the cargo pad {4:0.0} sols after you buy it. The depot holds {5}{6}.{7}",
+        d.Label, d.Kg > 0 ? string.Format(Inv, "{0:0} kg, ", d.Kg) : "", d.Price, e.Unit, e.DropSols, d.Left,
+        d.NextSol >= 0 ? string.Format(Inv, "; {0} more with the ship of sol {1:0}", d.NextCount, d.NextSol) : "", d.Left > 0 ? "\nClick buys one now." : "");
 
     /// <summary>Why a drop of this line cannot be bought now, or null: the toast says it and nothing is sent.</summary>
     public static string? DepotRefusal(EarthSnap e, DepotSnap d) =>
-        d.Left <= 0 ? $"The depot has no {d.Label.ToLowerInvariant()} left"
+        d.Left <= 0 ? $"The depot has no {d.Label.ToLowerInvariant()} now" + (d.NextSol >= 0 ? string.Format(Inv, "; the ship of sol {0:0} leaves {1}", d.NextSol, d.NextCount) : "")
         : d.Price > e.MsHeld + 1e-9 ? string.Format(Inv, "{0} costs {1:0} {2}; the account holds {3:0}. Goals met pay into it (G)", d.Label, d.Price, e.Unit, e.MsHeld)
         : null;
 

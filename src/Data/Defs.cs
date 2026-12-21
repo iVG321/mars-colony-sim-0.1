@@ -121,6 +121,11 @@ public sealed class BuildingDef
     public required IReadOnlyList<PartDef> Parts { get; init; }
     public SpecialDef? Special { get; init; }
 
+    /// <summary>It must stand within NearM (edge to edge) of a building of this kind, or null for anywhere: a radiator panel by the plant it
+    /// cools (its heat part's serves and reach_m).</summary>
+    public string? NearKind { get; init; }
+    public double NearM { get; init; }
+
     /// <summary>People sleep in it (it has a place that serves sleep).</summary>
     public bool IsHome { get; init; }
     /// <summary>It holds cabin air: it has to dock to another pressurised building, or be the first.</summary>
@@ -369,6 +374,7 @@ public sealed class HintsDef
     public double SparesShortSols { get; init; } = 30;
     public double BunksLeadSols { get; init; } = 40;
     public double SpendFromMs { get; init; } = 5;
+    public double SaveAheadSols { get; init; } = 60;
     public IReadOnlyList<string> DepotPickStorm { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> DepotPick { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> StormPlace { get; init; } = Array.Empty<string>();
@@ -405,8 +411,12 @@ public sealed class EventsDef
     public IReadOnlyList<StormDef> Storms { get; init; } = Array.Empty<StormDef>();
 }
 
-/// <summary>A line of the orbital supply depot (data/earth.json depot): a catalogue item, how many the depot holds at the start, its price in MS.</summary>
-public sealed record DepotLine(string Item, int Count, double Price);
+/// <summary>A line of the orbital supply depot (data/earth.json depot): a catalogue item, how many the depot holds at the start, its price in MS.
+/// PerShip: how many more each ship of a window leaves there, by the ship's place in the window (empty: never restocked).</summary>
+public sealed record DepotLine(string Item, int Count, double Price)
+{
+    public IReadOnlyList<int> PerShip { get; init; } = Array.Empty<int>();
+}
 
 /// <summary>One ship of a window's split fleet: who and what it can carry.</summary>
 public sealed record ShipDef(string Label, int Seats, double CargoKg);
@@ -460,8 +470,8 @@ public static class WorkKind
 }
 
 /// <summary>A tech map node's research (data/tech.json nodes.&lt;id&gt;.research): bench time at the science lab (s) and the rover samples it
-/// uses up when it starts.</summary>
-public sealed record TechResearchDef(double LabS, int Samples);
+/// uses up when it starts. ForKits: Earth sends this node's kits only once it is done (the reactors); without it only Mars-made kinds wait.</summary>
+public sealed record TechResearchDef(double LabS, int Samples, bool ForKits = false);
 
 /// <summary>One node of the tech map (data/tech.json): a capability, its parents, the kinds that light it (Kinds from the building headers'
 /// unlock, LitBy from the node), its research, and where it sits on the map (Row 1 at the bottom, Slot 0 to 8 across).</summary>
@@ -509,6 +519,12 @@ public sealed class TechDef
 
     public int NodeOf(string kind) => KindNode.TryGetValue(kind, out var n) ? n : -1;
 
-    /// <summary>The kind is built from Mars-made material, so its node must be researched first.</summary>
-    public bool NeedsResearch(BuildingDef def) => def.Cost.Local.Keys.Any(MarsMade.Contains);
+    /// <summary>The kind is built from Mars-made material (so its node must be researched first).</summary>
+    public bool MadeOnMars(BuildingDef def) => def.Cost.Local.Keys.Any(MarsMade.Contains);
+
+    /// <summary>Earth sends the kind's kit only once its node is researched (the node's research says for_kits: the reactors).</summary>
+    public bool KitNeedsResearch(BuildingDef def) => def.KitResource != null && NodeOf(def.Id) is var n and >= 0 && Nodes[n].Research is { ForKits: true };
+
+    /// <summary>The kind waits for its node's research before it can be placed.</summary>
+    public bool NeedsResearch(BuildingDef def) => MadeOnMars(def) || KitNeedsResearch(def);
 }

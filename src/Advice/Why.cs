@@ -41,6 +41,11 @@ public static class Why
         {
             if (b.Wear.Where(w => w.Worn).MinBy(w => w.Condition) is { } worn)
                 return string.Format(Inv, "{0} worn: {1:0}% left, output {2:0}%, {3}", worn.Part == b.Name ? b.Name : $"{b.Name} ({worn.Part})", worn.Condition * 100, worn.Output * 100, Repair(worn));
+            if (b.Cools is { } plant) return plant.Length > 0 ? $"{b.Name} running: sheds heat for the {plant.ToLowerInvariant()}" : $"{b.Name} idle: no plant stands in its reach";
+            if (b.Radiator is { Panels: 0, PanelsFull: > 0 } bare)
+                return string.Format(Inv, "{0} held at zero: no radiator panel stands by it, {1} carry its {2:0} kW", b.Name, bare.PanelsFull, bare.RatedW / 1000);
+            if (b.Radiator is { Capped: true, PanelsFull: > 0 } few)
+                return string.Format(Inv, "{0} held to {1:0} of {2:0} kW: {3} of {4} radiator panels stand", b.Name, few.AllowedW / 1000, few.RatedW / 1000, few.Panels, few.PanelsFull);
             if (b.Radiator is { Capped: true } rad)
                 return string.Format(Inv, "{0} held back: radiator undersized (sheds {1:0.0} kW at most)", b.Name, rad.CapacityW / 1000);
             if (b.Cleaning is { } cl)
@@ -266,6 +271,7 @@ public static class Why
             PlaceProblem.Overlap => $"on top of {name}",
             PlaceProblem.Clearance => string.Format(Inv, "too close to {0}, needs {1:0.#} m (has {2:0.#} m)", name, c.NeedM, Math.Max(0, c.GapM)),
             PlaceProblem.Terrain => c.BlockerKind ?? "on rough ground",
+            PlaceProblem.TooFar => string.Format(Inv, "must stand within {0:0.#} m of a {1}", c.NeedM, name.ToLowerInvariant()),
             PlaceProblem.MustDock => "must dock to a port: bring it to a green port mark and it snaps on",
             PlaceProblem.OffGround => $"must stand on {(c.BlockerKind != null && data.Ground.TryGetValue(c.BlockerKind, out var g) ? g.Name.ToLowerInvariant() : "its ground")}: move it inside the marked patch",
             _ => "not a building this game has",

@@ -221,7 +221,7 @@ public sealed partial class Colony
     void ManifestLine(ManifestOrder o)
     {
         if (!_e.Catalogue.TryGetValue(o.Item, out var item) || o.Delta == 0) return;
-        // the tech map: a kit is ordered only while its node is open (Tech.cs; Earth kits never wait for research)
+        // the tech map: a kit is ordered only while its node is open (Tech.cs; an Earth kit waits for research only where tech.json says for_kits)
         if (o.Delta > 0 && o.Item.StartsWith("kit:", StringComparison.Ordinal) && KindLock(o.Item[4..], placing: false) != null) return;
         int at = Array.IndexOf(_manItem, o.Item);
         int have = at >= 0 ? _manCount[at] : 0;
@@ -351,6 +351,7 @@ public sealed partial class Colony
         _shCargoDown[s] = true;
         for (int k = 0; k < _cgShip.Length; k++)
             if (_cgShip[k] == s) LandItem(_cgItem[k], _cgCount[k], site);
+        DepotRestock(_shWave[s]);
     }
 
     /// <summary>A catalogue line comes down on a site's pad: its crates into the pad's own stores first, the site's after; mass in through the
@@ -430,7 +431,8 @@ public sealed partial class Colony
         int alive = 0;
         foreach (bool a in _alive) if (a) alive++;
         double sol = t / m.SolS;
-        for (int g = 0; g < Math.Min(goals.Count, _goalState.Length); g++)
+        if (_goalState.Length < goals.Count) { _goalSol = Grow(_goalSol, goals.Count - _goalSol.Length, 0.0); _goalState = Grow(_goalState, goals.Count - _goalState.Length, GoalOpen); }   // data grew since the save
+        for (int g = 0; g < goals.Count; g++)
         {
             if (_goalState[g] != GoalOpen) continue;
             var d = goals[g];

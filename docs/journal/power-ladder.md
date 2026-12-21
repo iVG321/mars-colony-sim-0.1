@@ -1,0 +1,42 @@
+# The mid game power ladder (12-21)
+
+Why: the sol-300 hand-play died of power. The depot sold out by sol 24, the next launch a player can fill leaves at sol 665, and the only
+reactor in the game was the starter unit, which nobody sold. Ivo's numbers: 40 kW for tier 2, about 500 kW for tier 3. Everything else
+below is a lever, picked here.
+
+## What a player gets
+| | Built from | Gives | Opens |
+|---|---|---|---|
+| Wind turbine (tall) | 300 kg of parts (Mars steel through the workshop's parts bench) | about 3 kW on a usual night, 0.5 kW at noon | Wind researched: 6 lab hours, 1 sample |
+| Surface reactor | a 6.6 t kit, 2 t of regolith for its berm | 40 kW, day and night, 6 h to start | Reactor 40 kW researched: 8 lab hours; then 60 MS at the depot or 45 on a launch |
+| Fission plant | a 7 t core, 1 t of parts, a 90 m3 hole | 0 to 500 kW, by its panels, 24 h to start | Reactor 500 kW researched: 16 lab hours, 2 samples; then 110 MS at the depot or 70 on a launch |
+| Reactor radiator panel | 600 kg of parts | 63 kW more from a fission plant within 40 m; eight for all 500 | the same research |
+
+Numbers come from the old game (`reference/old-data/devices.json`: wind_turbine_mk2, kilopower, fission_plant, reactor_radiator), except the
+turbine's 300 kg (the old 900 kg was a guess for an Earth refit; NASA's Mars turbine study gives about 60 W/kg) and the prices.
+
+## How the reactors are sold
+- **The depot restocks**: each ship of a window leaves a few things there as it passes (`earth.json depot.restock`). Small power and spares with
+  every ship, a surface reactor with the ships of sols 120, 250 and 400, the first fission core with the ship of sol 400.
+- **Research first**: `"for_kits": true` on a tech node's research means Earth sells its kits only once it is researched. Before, an Earth kit never waited.
+- **Paying for it**: Earth's goals stopped at sol 60. Ten more run to sol 300 and past it (250 kg of steel, the tall turbine, everyone alive at
+  100, 150, 200 and 300, twelve and sixteen on Mars, each reactor), 165 MS in all.
+- **Saving**: HALE-9 stops saying "spend it" 70 sols before the reactor reaches the depot and shows how much is saved instead.
+
+## Rules added (both general, both data)
+- A heat part may `serve` another kind (the panels). The plant's cap is the sum of its panels, worked out when the layout changes. Nothing per tick.
+- A panel must stand within its `reach_m` of a plant, or the ghost is red with the reason.
+
+## Safety (HALE-9)
+Reactors keep 50 m from homes, shed their waste heat or are held back, ramp up from cold, and wear. Switching one off, or losing it, drops
+the colony to the starter reactor, the battery and the bands: industry and research stop first, life support last.
+
+RESULTS
+
+## Rough edges
+- Old saves do not load: a new kit is a new resource, and a save fits only the layout of stores it was made with. The load screen says so.
+- A reactor that stops and starts again comes back at full power: the ramp counts from when it was built (as before).
+- The tall turbine shares the small one's model, bigger. The old lattice tower is not ported.
+- Radiator panels do not wear or gather dust. Power past what the colony draws is simply lost.
+- The depot drops a 7 t core in one capsule. A real one would be a cargo lander.
+- `kilopower` moved to the Power node, so the starter unit no longer lights the 40 kW node by itself. The thorium node is still empty.

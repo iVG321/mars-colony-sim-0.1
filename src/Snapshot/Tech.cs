@@ -4,12 +4,13 @@ namespace MarsColony.Snapshot;
 /// researched (its Mars-made kinds may be built); one of its Mars-made kinds stands (made on Mars).</summary>
 public enum TechStage : byte { Locked, Open, FromEarth, Researched, MadeOnMars }
 
-/// <summary>Why a lab job cannot start (Ok: it can). Running: it is the job the lab runs now. NoGain: the node has no Mars-made kind, so
+/// <summary>Why a lab job cannot start (Ok: it can). Running: it is the job the lab runs now. NoGain: the node has no kind that waits for it, so
 /// researching it would only change its label (refused so it never spends scarce samples).</summary>
 public enum LabWhy : byte { Ok, Running, Busy, NoLab, Done, Locked, Samples, Missing, Floor, Hidden, NothingToResearch, Future, Unknown, NoGain }
 
-/// <summary>A building kind on a node: whether one stands, and whether it is built from Mars-made material (so it waits for the research).</summary>
-public sealed record TechKindSnap(string Kind, string Name, bool Standing, bool MarsMade);
+/// <summary>A building kind on a node: whether one stands, and whether it is built from Mars-made material (so it waits for the research).
+/// KitWaits: its Earth kit waits for the research too.</summary>
+public sealed record TechKindSnap(string Kind, string Name, bool Standing, bool MarsMade, bool KitWaits);
 
 /// <summary>One node of the tech map: where it sits (Row 1 at the bottom, Slot 0 to 8 across), its parents, its stage, whether it is lit,
 /// whether the fog hides it (data tech.json fog), its research (bench seconds, samples), its kinds, and whether its research can start.</summary>
@@ -21,7 +22,11 @@ public sealed record TechNodeSnap(string Id, string Label, int Row, double Slot,
 }
 
 /// <summary>Why a kind cannot be placed yet: its node (by id) is locked behind DarkParents, or open but not researched (NeedsResearch).</summary>
-public sealed record KindLockSnap(string Kind, string Node, bool NeedsResearch, string[] DarkParents);
+public sealed record KindLockSnap(string Kind, string Node, bool NeedsResearch, string[] DarkParents)
+{
+    /// <summary>NeedsResearch holds back its Earth kit as well: it cannot be ordered or bought yet either.</summary>
+    public bool Kit { get; init; }
+}
 
 /// <summary>A lab experiment: bench seconds, clean water drawn over its run and the part burned (kg), points paid on completion, and whether
 /// it can start (Missing: the kinds or nodes it waits for).</summary>

@@ -84,7 +84,7 @@ public static partial class Deck
         string Name(string kind) => data.Buildings.TryGetValue(kind, out var d) ? d.Name : kind;
         DepotSnap? Buyable(IEnumerable<string> items) => e == null ? null
             : items.Select(i => e.Depot.FirstOrDefault(d => d.Item == i)).FirstOrDefault(d => d != null && DepotRefusal(e, d) == null
-                && !(d.Item.StartsWith("kit:", StringComparison.Ordinal) && s.Tech is { } tk && tk.Locks.TryGetValue(d.Item[4..], out var dl) && !dl.NeedsResearch));
+                && !(d.Item.StartsWith("kit:", StringComparison.Ordinal) && s.Tech is { } tk && tk.Locks.TryGetValue(d.Item[4..], out var dl) && (!dl.NeedsResearch || dl.Kit)));
         Need Buy(string title, string detail, Tone tone, DepotSnap d, string cell) => new(title, detail, tone, cell, null)
             { Verb = string.Format(Inv, "Buy {0} · {1:0} {2}", d.Label.ToLowerInvariant(), d.Price, e!.Unit), Press = "depot:" + d.Item };
         Need Place(string title, string detail, Tone tone, string kind, string cell) => new(title, detail, tone, cell, null)
@@ -146,6 +146,17 @@ public static partial class Deck
                 list.Add(new Need(title, (building ?? shortOf) is { } why ? $"{then}; {why}" : then, tone, "industry", null) { Lift = true });
         }
 
+        // a plant its radiator panels hold back: with none it makes nothing; with some, one more while the colony is short of power
+        foreach (var b in s.Buildings)
+        {
+            if (b.Radiator is not { PanelsFull: > 0 } rp || rp.Panels >= rp.PanelsFull || b.Off) continue;
+            if (rp.Panels > 0 && !s.Cuts.Any(c => c.Resource == "power")) continue;
+            if (data.Buildings.Values.FirstOrDefault(d => d.NearKind == b.Kind) is not { } panel || raising.GetValueOrDefault(panel.Id) > 0) continue;
+            Add(Place(string.Format(Inv, "{0}: {1} of {2} radiator panels", b.Name, rp.Panels, rp.PanelsFull),
+                string.Format(Inv, "they hold it to {0:0} of {1:0} kW", rp.AllowedW / 1000, rp.RatedW / 1000), rp.Panels == 0 ? Tone.Warning : Tone.Notice, panel.Id, "power"));
+            break;
+        }
+
         // bunks for a crew ship ahead
         if (e != null && h.HomeKind.Length > 0 && HomeToPlace(s, data)
             && e.Ships.Where(x => x.State == ShipState.Flying && x.Seats > 0).OrderBy(x => x.LandSol).FirstOrDefault() is { } ship
@@ -166,7 +177,7 @@ public static partial class Deck
                 var def = data.Earth.Goals.FirstOrDefault(x => x.Id == g.Id);
                 if (def == null || (def.Place ?? def.Built) is not { } kind || placed.GetValueOrDefault(kind) >= (def.Built == kind ? def.Count : 1)) continue;
                 string from = KitWaits(kind) ? (KitsWaiting(kind) > 1 ? $"{KitsWaiting(kind)} kits wait on the pad" : "its kit waits on the pad")
-                    : data.Buildings.TryGetValue(kind, out var bd) && bd.Cost.Local.Count > 0 ? "built from Mars materials" : "";
+                    : data.Buildings.TryGetValue(kind, out var bd) && bd.Cost.Local.Count > 0 && bd.Cost.KitKg <= 0 ? "built from Mars materials" : "";
                 if (from.Length == 0) continue;   // nothing to build it from yet: no verb, no hint
                 Add(Place(string.Format(Inv, "Next goal: {0} (+{1:0} {2})", g.Label, g.Pays, e.Unit), from, Tone.Notice, kind, "goals"));
                 break;
@@ -203,16 +214,25 @@ public static partial class Deck
 
         // Mission Support to spend: a depot drop worth having now
         // a lead the hints build (hints.json lead_builds), open with its kit only at the depot and not affordable yet: save for it, no spend hint
-        bool saving = e != null && s.Tech is { AllOpen: false } ts && h.LeadBuilds.Any(k => !ts.Locks.ContainsKey(k) && placed.GetValueOrDefault(k) == 0 && !KitWaits(k)
-            && e.Depot.FirstOrDefault(d => d.Item == "kit:" + k) is { Left: > 0 } kd && kd.Price > e.MsHeld);
+        // (or a ship brings it there soon, hints.json save_ahead_sols: the reactor's price is most of what the mid game pays)
+        DepotSnap? savingFor = e != null && s.Tech is { AllOpen: false } ts
+            ? h.LeadBuilds.Where(k => !ts.Locks.ContainsKey(k) && placed.GetValueOrDefault(k) == 0 && !KitWaits(k) && !e.Drops.Any(x => !x.Down && x.Item == "kit:" + k))
+                .Select(k => e.Depot.FirstOrDefault(d => d.Item == "kit:" + k))
+                .FirstOrDefault(d => d != null && (d.Left > 0 ? d.Price > e.MsHeld : d.NextSol >= 0 && d.NextSol - s.Sol <= h.SaveAheadSols))
+            : null;
+        bool saving = savingFor != null;
+        if (savingFor is { } sf)
+            Add(new Need(string.Format(Inv, "{0}: {1:0} of {2:0} {3} saved", sf.Label, e!.MsHeld, sf.Price, e.Unit),
+                sf.Left > 0 ? "it waits at the depot; goals met pay for it" : string.Format(Inv, "the ship of sol {0:0} brings it to the depot; goals met pay for it", sf.NextSol), Tone.Notice, "ms", null)
+                { Verb = "See the depot", Press = "tab:earth" });
         if (e != null && e.MsHeld >= h.SpendFromMs && !saving)
         {
             // a storm still ahead that a drop beats down: its picks first, and the line says so
             var ahead = s.Storms.FirstOrDefault(x => x.Phase == StormPhase.Warned && s.Sol + e.DropSols < x.StartSol);
             if (Buyable(ahead != null ? h.DepotPickStorm.Concat(h.DepotPick) : h.DepotPick) is { } d && !pressed.Contains("depot:" + d.Item))
                 Add(Buy(string.Format(Inv, "{0:0} {1} to spend", e.MsHeld, e.Unit),
-                    string.Format(Inv, "{0} from the orbital depot lands {1}{2}; {3} of {4} left", d.Label, SolClock(s, s.Sol + e.DropSols),
-                        ahead != null && h.DepotPickStorm.Contains(d.Item) ? $", before the {ahead.Label.ToLowerInvariant()}" : "", d.Left, d.Start), Tone.Good, d, "ms"));
+                    string.Format(Inv, "{0} from the orbital depot lands {1}{2}; {3} left", d.Label, SolClock(s, s.Sol + e.DropSols),
+                        ahead != null && h.DepotPickStorm.Contains(d.Item) ? $", before the {ahead.Label.ToLowerInvariant()}" : "", d.Left), Tone.Good, d, "ms"));
         }
         return list;
     }

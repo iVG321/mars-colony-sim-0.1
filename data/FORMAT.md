@@ -85,6 +85,9 @@ its card shows what is left in its main product's terms, and the forecast names 
   net per site, so a home short of either runs the site's air down for everyone.
 - On a **generator**, `thermal_ratio` (thermal / electric), `radiator_m2`, `emissivity` and `loop_k` give a machine radiator: the output
   is held to what the radiator can shed (the why line says "radiator undersized"). Waste heat leaves to the sky, not into a room.
+- **heat** with `serves` (a building kind) and `reach_m`: a radiator panel. Each one standing within `reach_m` (edge to edge) of a building of
+  that kind adds what it sheds to that building's own radiator: the nearest that still has heat to lose, else the nearest. It may only be
+  placed within reach of one. Worked out when the layout changes, never per tick. A plant whose `radiator_m2` is 0 runs on panels alone.
 - **wear**: `life_run_h` (hours at full run from new to broken), `spares_kg` (a repair takes them from the site's pad store of `spares`),
   `repair_h` (crew time at the seat), `of` (the converter it wears; none = every machine of the building). Condition falls with the run
   share; under `spine.json wear.worn_below` the output falls toward `worn_output_at_zero` and a repair is posted; at zero it is off.
@@ -131,10 +134,12 @@ A new crop building is data only: a header, a sunlit and/or LED crop part, a kee
 
 ## The tech map: `data/tech.json`
 
-Nodes (`label`, `row` from 1 at the bottom, `slot` across, `chain`, `parents`, `lit_by` kinds, `research` { `lab_hours`, `samples` },
-`words`), ordered parents first on load (a cycle or an unknown parent is refused). A node is **open** when its parents are all lit, **lit**
+Nodes (`label`, `row` from 1 at the bottom, `slot` across, `chain`, `parents`, `lit_by` kinds, `research` { `lab_hours`, `samples`,
+`for_kits` }, `words`), ordered parents first on load (a cycle or an unknown parent is refused). A node is **open** when its parents are all lit, **lit**
 when it is open and a kind whose header `unlock` names it (or a `lit_by` kind) stands, **researched** after its lab job, **made on Mars**
 once a kind of it built from `mars_made` material stands. A node with no kinds and no `lit_by` is drawn as "not in the game yet".
+`for_kits: true` on a node's research: Earth sells and ships that node's kits only once it is researched (the reactors); without it an Earth
+kit never waits for research.
 `experiments`: `lab_hours`, `water_kg` (clean water drawn over the run), `water_lost_kg` (burned and vented; the rest goes back to the
 dirty tank), `points` (paid once on completion; `lab.points_to_ms` Mission Support each), `requires` (kinds that must stand or nodes that
 must be lit), `requires_kind` (hidden while that kind is not in the data). Levers: `samples` (start, per radar find, per survey find),

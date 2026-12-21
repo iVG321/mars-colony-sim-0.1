@@ -125,7 +125,8 @@ public sealed partial class Colony
         for (int g = 0; g < m.GBuilding.Length; g++)
         {
             int b = m.GBuilding[g];
-            if (m.GThermalRatio[g] > 0) radOf[b] = new RadiatorSnap(_genWasteW[g], m.GRadiatorW[g], _genCapped[g]);
+            if (m.GThermalRatio[g] > 0) radOf[b] = new RadiatorSnap(_genWasteW[g], m.GRadiatorW[g], _genCapped[g])
+                { Panels = m.GPanels[g], PanelsFull = m.PanelsFull(g), RatedW = m.GRatedW[g], AllowedW = Math.Min(m.GRatedW[g], m.GRadiatorW[g] / m.GThermalRatio[g]) };
             if (m.GDustPerSol[g] > 0) dustOf[b] = Math.Min(dustOf[b], _dust[g]);
             if (cleanOf[g] >= 0 && JobOpen(cleanOf[g])) cleanJob[b] = JobOf(cleanOf[g]);
         }
@@ -150,7 +151,7 @@ public sealed partial class Colony
                 OperateComing = m.BOperate[b] >= 0 ? _oCrew[m.BOperate[b]] - _oAt[m.BOperate[b]] : 0,
                 OperateWork = m.BOperate[b] >= 0 ? WorkKind.Names[m.OWork[m.BOperate[b]]] : "operate",
                 Wear = (IReadOnlyList<WearSnap>?)wearBy[b] ?? Array.Empty<WearSnap>(),
-                Heat = volOf[b], Radiator = radOf[b], Dust = dustOf[b], Cleaning = cleanJob[b], Labels = m.Labels,
+                Heat = volOf[b], Radiator = radOf[b], Cools = m.IsPanel(b) ? (m.BCools[b] >= 0 ? m.BName[m.BCools[b]] : "") : null, Dust = dustOf[b], Cleaning = cleanJob[b], Labels = m.Labels,
                 Beds = m.BPlace[b] >= 0 ? (int)Math.Round(m.PSeats[m.BPlace[b]]) : 0,
                 BedsTaken = m.BPlace[b] >= 0 && m.BPlace[b] < _placeTaken.Length ? _placeTaken[m.BPlace[b]] : 0,
                 CoverM = Rates.CoverM(m.Data.Buildings[m.BKind[b]]), ShieldGcm2 = m.BShieldGcm2[b], DoseMsvYr = m.BDoseMsvYr[b], OpenDoseMsvYr = m.OpenDoseMsvYr,

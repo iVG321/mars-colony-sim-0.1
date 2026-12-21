@@ -78,6 +78,9 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
   planned path drawn green or red; Enter sends, Backspace takes a point off, Esc cancels). A colonist who does drive work walks out and
   takes the seat. Its ground radar maps a strip either side of its tracks: finds show as "?" with how sure it is until surveyed on foot.
   Right click with it picked: drive there and wait. H: come home. F: follow. Tracks stay as faint ruts.
+- **Power ladder** (journal `docs/journal/power-ladder.md`): the starter Kilopower (6.7 kW), the tall wind turbine (300 kg of parts cut from
+  Mars steel, about 3 kW at night), the 40 kW surface reactor (researched here, bought from the depot or a launch) and the fission plant
+  (a core from Earth, Mars-made piping; 63 kW for each Mars-made radiator panel by it, 500 kW with eight).
 - **Heat and wear**: every pressurised room has its own temperature (walls lose heat to the day-night outside air; machines, crew and the
   heater bring it in; a radiator sheds it). Heat to the life support floor (12 °C) is life support, to 20 °C is homes: on a short night the
   homes band is cut first. Machines wear with run hours; a worn part posts a repair, a colonist fetches spares from the pad and fixes it.
