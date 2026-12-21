@@ -1,5 +1,6 @@
 # The check before a merge (ARCHITECTURE.md section 7): builds the runner, then runs side by side
-#   - the hint-following bot to sol 300 on the normal and the tight start: nobody may die
+#   - the hint-following bot to sol 300 on the normal start: nobody may die
+#   - the same on the tight start, which only pushes the systems (Ivo, 2026-12-21): deaths are reported, a crash or a broken ledger fails
 #   - the build check and the save check
 # Usage: powershell -File tools/gate.ps1 [-Sols 300]      Logs: .gate/   Exit code 1 if anything failed.
 param([int]$Sols = 300)
@@ -27,10 +28,13 @@ try {
     foreach ($r in $runs) {
         $r.P.WaitForExit()
         $ok = $r.P.ExitCode -eq 0
+        # the stress run ended by itself with deaths and nothing worse: a note, not a failure
+        $note = -not $ok -and $r.Name -eq 'hints-tight' -and (Select-String -Quiet '^FAILED: \d+ deaths' "$logs/$($r.Name).txt") -and -not (Get-Item "$logs/$($r.Name).err.txt").Length
+        if ($note) { $ok = $true }
         if (-not $ok) { $bad++ }
         $took = [int]($r.P.ExitTime - $r.P.StartTime).TotalSeconds
-        Write-Host ("{0}  {1} ({2} s)" -f $(if ($ok) { 'ok  ' } else { 'FAIL' }), $r.Name, $took)
-        if (-not $ok) { Get-Content "$logs/$($r.Name).txt", "$logs/$($r.Name).err.txt" | Select-String '^\s+deaths:|FAILED|xception' | ForEach-Object { $_.Line } | Select-Object -Unique | ForEach-Object { Write-Host "      $_" } }
+        Write-Host ("{0}  {1} ({2} s)" -f $(if ($note) { 'note' } elseif ($ok) { 'ok  ' } else { 'FAIL' }), $r.Name, $took)
+        if ($note -or -not $ok) { Get-Content "$logs/$($r.Name).txt", "$logs/$($r.Name).err.txt" | Select-String '^\s+deaths:|FAILED|xception' | ForEach-Object { $_.Line } | Select-Object -Unique | ForEach-Object { Write-Host "      $_" } }
     }
     exit [int]($bad -gt 0)
 }
