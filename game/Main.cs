@@ -51,6 +51,7 @@ public partial class Main : Node3D
             foreach (var p in press.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) _press.Enqueue(p);
         if (_press.TryPeek(out var first) && first.StartsWith("wait:", StringComparison.Ordinal)) _pressAt = 0;   // the script says itself how long to settle
 
+        SoundDesk.Open(this, _dataDir, _args);
         _menu = new MenuScreen { Slots = () => _slots, LastSaveText = LastSaveText };
         AddChild(_menu);
         _menu.NewGamePressed += tight => StartNew(tight, 0, new Dictionary<string, string>(StringComparer.Ordinal) { ["lessons"] = "", ["opening"] = "" }, speed: 1);   // --lessons, --opening for a game started from the command line

@@ -29,6 +29,7 @@ public partial class GameSession : Node3D
     public event Action? RestartWanted, MainMenuWanted;
     readonly DustDevils _devils = new();
     readonly HoleLayer _holes = new();
+    SoundScene? _sound;          // what the colony sounds like from here (null: no sound)
     EndScreen _end = null!;
     bool _endShown;
     /// <summary>A line for the toast ("Slowed to 1x: ...").</summary>
@@ -329,6 +330,7 @@ public partial class GameSession : Node3D
         AddChild(_nameTag);
         AddChild(_labels = new WorldText());
 
+        if (SoundDesk.Current is { } desk) _sound = new SoundScene(desk);
         _hud = new Hud();
         _hud.Setup(_data);
         AddChild(_hud);
@@ -394,6 +396,7 @@ public partial class GameSession : Node3D
 
     public void SetSpeed(int i)
     {
+        if (i != _speedIndex && !_frozen) SoundDesk.Current?.Ui(i == 0 ? "pause" : _speedIndex == 0 ? "run" : "click");
         _speedIndex = i;
         if (i > 0) _lastRunning = i;
         _live.Speed = Ladder[i];
@@ -771,7 +774,8 @@ public partial class GameSession : Node3D
 
     void PlaceHere()
     {
-        if (_placing == null || !_placeCheck.Ok) { if (_placing != null) Said?.Invoke($"Cannot place it here: {_placeWords}"); return; }
+        if (_placing == null || !_placeCheck.Ok) { if (_placing != null) { Said?.Invoke($"Cannot place it here: {_placeWords}"); SoundDesk.Current?.Ui("refuse"); } return; }
+        SoundDesk.Current?.Ui("place");
         _live.Order(new PlaceOrder(_placing, _placeAt.X, _placeAt.Y, _ghostRot));
         if (!Input.IsKeyPressed(Key.Shift)) StopPlacing();
     }
@@ -842,6 +846,7 @@ public partial class GameSession : Node3D
         _siteMarks.Draw(s, _selected != null && _selected.StartsWith("site:", StringComparison.Ordinal) ? _selected[5..] : null);
         PlaceGhost(s);
         PlaceMarker(s, now);
+        _sound?.Hear(s, now, _rig.Focus, _rig.ViewDistance, _rig.Camera.GlobalBasis.X, _world.Storm, _speedIndex, _frozen);
         double wall = Time.GetTicksMsec() / 1000.0;
         if (_hudDirty || wall - _hudAt >= HudEveryS)
         {
@@ -851,7 +856,7 @@ public partial class GameSession : Node3D
             ConfirmWords(s);
             _hud.Refresh(s, _live.Forecast, SelectionOf(s), _overlay, _buildings.Cutaway, CameraGround(), now, _placing, _ghost.Visible ? _placeWords : null, _placeCheck.Ok, _jobsLit, TabOver);
             _hudMs = (Stopwatch.GetTimestamp() - h0) * 1000.0 / Stopwatch.Frequency;
-            if (!_backdrop) AutoSlow(_hud.Needs);
+            if (!_backdrop) { AutoSlow(_hud.Needs); _sound?.Needs(_hud.Needs, _speedIndex > 0); }
             if (_args.ContainsKey("lessons") && _opening is not { Playing: true }) Lessons(s);
         }
         if (_live.LastAutosave is { } auto && auto.Sol != _autosaveSeen)
@@ -1335,9 +1340,10 @@ public partial class GameSession : Node3D
         {
             _findsSeen = fog.Found.Select(f => f.Index).ToHashSet();
             _tellScouting = _findsSeen.Count == 0;
+            _tellFrom = Time.GetTicksMsec() + 3000;   // the first lesson is up by then
             return;
         }
-        if (_tellScouting && !_hud.Lesson.Visible)   // after HALE-9's lessons, not over them
+        if (_tellScouting && !_hud.Lesson.Visible && Time.GetTicksMsec() > _tellFrom)   // after HALE-9's lessons, not over them
         {
             _tellScouting = false;
             Said?.Invoke($"The yellow rings: {_host.World.Scout.Hints.Count} spots that might hold ice. Right-click a colonist onto one and they survey it");
@@ -1348,6 +1354,7 @@ public partial class GameSession : Node3D
     }
     HashSet<int>? _findsSeen;
     bool _tellScouting;
+    ulong _tellFrom;
     long _ordersShown;
 
     /// <summary>The live orders of the picked colonists, drawn: a dashed line from each to where it points, a ring on a "go here" spot.</summary>
@@ -1593,6 +1600,7 @@ public partial class GameSession : Node3D
 
     void Select(string id)
     {
+        if (id != _selected) SoundDesk.Current?.Ui("click", 0.5f);
         _selected = id;
         _group = null;
         _tabOverOn = false;   // a click on a thing opens its card, even when it was the one still picked under a tab
