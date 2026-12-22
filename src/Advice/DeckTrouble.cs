@@ -1,0 +1,162 @@
+using MarsColony.Data;
+using MarsColony.Snapshot;
+
+namespace MarsColony.Advice;
+
+/// <summary>Trouble in the console (12-22): solar flares and hull punctures, in plain words. What is coming, when, and what to do; red only when someone is in
+/// danger. Every number is the snapshot's. (Dust storms: DeckStorm.cs.)</summary>
+public static partial class Deck
+{
+    /// <summary>What is happening, near the top of what needs you.</summary>
+    static IEnumerable<Need> TroubleNeeds(ColonySnapshot s, GameData data) => HoleNeeds(s, data).Concat(FlareNeeds(s, data));
+
+    /// <summary>Getting ready for the next one: quiet notices with a button, under every other hint.</summary>
+    static IEnumerable<Need> TroubleHints(ColonySnapshot s, GameData data)
+    {
+        if (data.Events.Flares is { } d && s.Flare is { } fl && ShelterHint(s, data, fl, d) is { } shelter) yield return shelter;
+        if (KitHint(s, data) is { } kits) yield return kits;
+    }
+
+    // ---- hull punctures -------------------------------------------------------------------------------------------
+
+    static IEnumerable<Need> HoleNeeds(ColonySnapshot s, GameData data)
+    {
+        foreach (var h in s.Holes)
+        {
+            string lost = string.Format(Inv, "{0:0.0} kg of air lost", h.LostKg);
+            switch (h.Phase)
+            {
+                case HolePhase.Open:
+                    yield return new Need($"Hull puncture: {h.Name}", string.Format(Inv, "a {0:0} mm hole, {1:0} kg of air an hour. {2}", h.Mm, h.KgH,
+                        h.Inside > 0 ? $"{Plural(h.Inside, "colonist")} on the way out, then its hatches shut" : "Its hatches are shutting"), h.Inside > 0 ? Tone.Critical : Tone.Warning, "o2", h.BuildingId);
+                    break;
+                case HolePhase.Shut when h.PatcherIndex < 0 && h.Kits <= 0:
+                    var offer = StockOffer(s, "patch_kit");
+                    bool coming = s.Earth?.Drops.Any(d => !d.Down && d.Item == "patch_kits") == true;
+                    yield return new Need($"{h.Name} holed, no patch kit", $"hatches shut, everyone out, {lost}. " + (coming ? "Patch kits are on the way down" : "The workshop makes a kit from half a kilo of polymer" + (offer.Words.Length > 0 ? "; " + offer.Words : "")),
+                        Tone.Warning, "o2", h.BuildingId) { Verb = coming ? null : offer.Verb, Press = coming ? null : offer.Press };
+                    break;
+                case HolePhase.Shut:
+                    yield return new Need($"{h.Name} holed, hatches shut", (h.PatcherIndex < 0 ? "Nobody is free to patch it: send someone"
+                        : h.AtWall ? string.Format(Inv, "{0} is patching it from outside, {1:0}% done", h.Patcher, h.PatchShare * 100)
+                        : h.KitInHand ? $"{h.Patcher} brings the patch kit" : $"{h.Patcher} fetches a patch kit from the pad") + $". {lost}, the rest of the colony is safe", Tone.Warning, "o2", h.BuildingId);
+                    break;
+                case HolePhase.Curing:
+                    yield return new Need($"{h.Name} patched", string.Format(Inv, "the patch cures for {0:0.0} h more, then the air goes back in", h.CureLeftS / 3600), Tone.Notice, "o2", h.BuildingId);
+                    break;
+                default:
+                    yield return new Need($"{h.Name} filling with air", string.Format(Inv, "{0:0} of {1:0} kPa; its hatches open when they match", h.RoomKpa, h.SiteKpa), Tone.Notice, "o2", h.BuildingId);
+                    break;
+            }
+        }
+        if (s.Mended is { } m && s.Sol - m.Sol < NewsSols)
+            yield return new Need($"{m.Name} is open again", string.Format(Inv, "holed, patched and refilled in {0:0.0} h: {1:0.0} kg of air lost, {2:0.0} of it buffer gas", m.Hours, m.LostKg, m.LostN2Kg), Tone.Notice, "o2", null);
+    }
+
+    /// <summary>Patch kits running low, from a little before the first hole can come.</summary>
+    static Need? KitHint(ColonySnapshot s, GameData data)
+    {
+        if (data.Events.Strikes is not { } d || s.PatchKits < 0 || s.PatchKits >= d.WantKits || s.Sol * s.SolS < d.FirstS - KitLeadSols * s.SolS) return null;
+        if (s.Earth?.Drops.Any(x => !x.Down && x.Item == "patch_kits") == true) return null;
+        if (s.PatchKits > 0 && s.Buildings.Any(b => b.Kind == "workshop" && b.Work == null) && s.Stores.Any(x => x.Resource == "polymer" && x.Level > d.KitKg)) return null; // the shop makes more by itself
+        var offer = StockOffer(s, "patch_kit");
+        if (offer.Press == null) return null;
+        return offer.On(new Need(s.PatchKits == 0 ? "No patch kits" : $"{Plural(s.PatchKits, "patch kit")} left", "a micrometeoroid can hole a room; one kit mends one hole, the workshop makes them from polymer", s.PatchKits == 0 ? Tone.Warning : Tone.Notice, "o2", null));
+    }
+
+    const double KitLeadSols = 10; // how long before the first possible hole she speaks of kits (display only)
+
+    static HoleSnap? HoleIn(ColonySnapshot s, string id) => s.Holes.FirstOrDefault(h => h.BuildingId == id);
+
+    // ---- solar flares ---------------------------------------------------------------------------------------------
+
+    static string Msv(double v) => v >= 9.95 ? v.ToString("0", Inv) : v >= 0.995 ? v.ToString("0.0", Inv) : v >= 0.01 ? v.ToString("0.00", Inv) : "under 0.01";
+
+    static string Names(IReadOnlyList<CrewMemberSnap> who) => who.Count <= 3 ? string.Join(", ", who.Select(c => c.Name)) : $"{who[0].Name}, {who[1].Name} and {who.Count - 2} more";
+
+    static IEnumerable<Need> FlareNeeds(ColonySnapshot s, GameData data)
+    {
+        if (data.Events.Flares is not { } d || s.Flare is not { } fl) yield break;
+        var sick = s.Colonists.Where(c => c.Alive && c.Sick).ToList();
+        if (sick.Count > 0)
+            yield return new Need($"{Plural(sick.Count, "colonist")} sick from the flare", $"{Names(sick)}: over {d.SickMsv:0} mSv in one flare, in bed till it passes", Tone.Critical, "crew", null);
+        if (fl.Active)
+        {
+            double minutes = (fl.StartSol - s.Sol) * s.SolS / 60, left = fl.OpenMsv * Math.Clamp((fl.EndSol - s.Sol) / (fl.EndSol - fl.StartSol), 0, 1);
+            var outside = s.Colonists.Where(c => c.Alive && (c.Outside || c.Doing == CrewDoing.Driving)).ToList();
+            var riders = outside.Where(c => c.Doing == CrewDoing.Driving).ToList();
+            var ordered = outside.Where(c => c.HasOrder && c.Doing != CrewDoing.Driving).ToList();
+            int coming = outside.Count - riders.Count - ordered.Count;
+            bool danger = outside.Any(c => c.FlareMsv + left >= d.SickMsv);
+            string kind = fl.Power > 1.5 ? "Big solar flare" : "Solar flare";
+            string title = fl.Phase switch
+            {
+                FlarePhase.Warned => string.Format(Inv, "{0} in {1:0} min", kind, Math.Max(1, minutes)),
+                FlarePhase.Fading => $"{kind} fading, clear {SolClock(s, fl.EndSol)}",
+                _ => string.Format(Inv, "{0}: {1} mSv an hour outside", kind, Msv(fl.NowMsvH)),
+            };
+            string who = coming > 0 ? $"{Plural(coming, "colonist")} on the way in" : outside.Count == 0 ? "everyone is in" : "";
+            string what = $"{SolClock(s, fl.StartSol)} to {SolClock(s, fl.EndSol)}, outside work holds{(who.Length > 0 ? ", " + who : "")}. {FlareCover(s, fl)}";
+            yield return new Need(title, what, danger ? Tone.Critical : fl.Phase == FlarePhase.Warned || outside.Count > 0 ? Tone.Warning : Tone.Notice, "crew", null);
+            if (ordered.Count > 0)
+                yield return new Need($"{Plural(ordered.Count, "colonist")} out in the flare on your order", $"{Names(ordered)}: up to {Msv(ordered.Max(c => c.FlareMsv) + left)} mSv if they stay out to the end",
+                    danger ? Tone.Critical : Tone.Warning, "crew", null) { Verb = "Call them in", Press = "callin:" };
+            foreach (var v in s.Vehicles)
+                if (riders.FirstOrDefault(c => VehicleOf(s, c)?.Id == v.Id) is { } drv)
+                    yield return new Need($"{v.Name} out in the flare", $"{drv.Name} at the wheel, {v.Status}: a rover's cabin stops little of it, up to {Msv(drv.FlareMsv + left)} mSv", danger ? Tone.Critical : Tone.Warning, "crew", null);
+        }
+        else if (s.Sol - fl.EndSol < NewsSols && s.Colonists.Any(c => c.Alive))
+        {
+            var dose = s.Colonists.Where(c => c.Alive).Select(c => c.FlareMsv).ToList();
+            yield return new Need("Solar flare over", string.Format(Inv, "the crew took {0} to {1} mSv; the open ground {2}. A career's limit is {3:0}", Msv(dose.Min()), Msv(dose.Max()), Msv(fl.OpenMsv), data.Law("career_dose_limit_msv")),
+                Tone.Notice, "crew", null);
+        }
+    }
+
+    const double NewsSols = 0.4; // how long the row that sums up an event stays (display only)
+
+    /// <summary>What the crew's rooms let in, in a few words: "Bermed vault lets in 0.1%: about 0.00 mSv inside, 4.9 outside".</summary>
+    static string FlareCover(ColonySnapshot s, FlareSnap fl)
+    {
+        if (fl.Rooms.Count == 0) return "";
+        var best = fl.Rooms.OrderBy(r => r.Share).First();
+        double worst = CoverOf(s, fl, 0).Worst;
+        return string.Format(Inv, "Best cover: {0}, {1:0.#}% gets in. About {2} mSv for those inside, {3} outside", best.Name, best.Share * 100,
+            worst * fl.OpenMsv - best.Share * fl.OpenMsv < 0.05 ? Msv(best.Share * fl.OpenMsv) : $"{Msv(best.Share * fl.OpenMsv)} to {Msv(worst * fl.OpenMsv)}", Msv(fl.OpenMsv));
+    }
+
+    /// <summary>The crew in the colony's rooms, best covered first: how many find a place that lets in no more than `good`, and the share the
+    /// last of them gets.</summary>
+    static (int Well, double Worst) CoverOf(ColonySnapshot s, FlareSnap fl, double good)
+    {
+        int left = s.Crew.Alive, well = 0; double worst = 1;
+        foreach (var r in fl.Rooms.OrderBy(r => r.Share))
+        {
+            int n = Math.Min(left, r.Seats);
+            if (n <= 0) continue;
+            left -= n; worst = r.Share;
+            if (r.Share <= good) well += n;
+        }
+        return (well, worst);
+    }
+
+    /// <summary>After the first flare: a shelter, while some of the crew have only thin walls to sit one out behind (a quiet notice).</summary>
+    static Need? ShelterHint(ColonySnapshot s, GameData data, FlareSnap fl, FlareDef d)
+    {
+        var (well, worst) = CoverOf(s, fl, d.GoodShare);
+        if (well >= s.Crew.Alive || s.Buildings.Any(b => b.Work is { Down: false } && UnderSoil(data, b.Kind))) return null;
+        var st = s.Stores.ToDictionary(x => x.Resource, StringComparer.Ordinal);
+        if (KindOffer(s, data, st, d.ShelterKinds) is not { Press: not null } offer) return null;
+        return offer.On(new Need("Thin walls against the next flare", string.Format(Inv, "{0} of {1} have only a room that lets in {2:0}% of one", s.Crew.Alive - well, s.Crew.Alive, worst * 100), Tone.Notice, "crew", null));
+    }
+
+    /// <summary>A kind of room under soil: the cover that stops a flare.</summary>
+    static bool UnderSoil(GameData data, string kind) => data.Buildings.TryGetValue(kind, out var k) && k.Parts.Any(p => p.Type == PartType.Shield && p.Get("cover_m", 0) > 0);
+
+    /// <summary>The colonists out there on the player's order, for the "Call them in" button.</summary>
+    public static IReadOnlyList<CrewMemberSnap> OutOnOrders(ColonySnapshot s) => s.Colonists.Where(c => c.Alive && c.Outside && c.HasOrder && c.Doing != CrewDoing.Driving).ToList();
+
+    /// <summary>The sun cell's word while a flare is on its way or on; null with none.</summary>
+    static (string Aux, Tone Tone)? FlareAux(ColonySnapshot s) => s.Flare is { Active: true } fl
+        ? (fl.Phase == FlarePhase.Warned ? string.Format(Inv, "flare {0:0} min", Math.Max(1, (fl.StartSol - s.Sol) * s.SolS / 60)) : "flare on", Tone.Warning) : null;
+}

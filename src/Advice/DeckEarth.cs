@@ -19,6 +19,7 @@ public static partial class Deck
         string Progress(GoalSnap g) => g.Unit switch
         {
             "kg" => string.Format(Inv, "{0:0} / {1:0} kg", Math.Min(g.Have, g.Need), g.Need),
+            "sol" when g.Need <= 0 => "none in sight",
             "sol" => string.Format(Inv, "sol {0:0} / {1:0}", g.Have, g.Need),
             "crew" => string.Format(Inv, "{0:0} / {1:0} crew", g.Have, g.Need),
             _ => string.Format(Inv, "{0:0} / {1:0} built", g.Have, g.Need),

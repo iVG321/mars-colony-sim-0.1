@@ -97,7 +97,7 @@ public sealed partial class Colony
     {
         var m = M;
         int home = HomeOf(i);
-        bool cut = false; // an order stopped them mid-leg: they stand short of _cAt
+        bool cut = false; // an order or a flare's warning stopped them mid-leg: they stand short of _cAt
         switch (_cPhase[i])
         {
             case Riding: // aboard a vehicle: it carries them, and lets them off at the end (Vehicles.cs GetOff)
@@ -106,7 +106,7 @@ public sealed partial class Colony
             case OnLeg:
                 if (t < _cT1[i])
                 {
-                    if (_cOrderKind[i] == OrderNone || _cCarry[i] > 0) { _cNext[i] = _cT1[i]; return; }
+                    if (_cOrderKind[i] == OrderNone && !(i < _cCut.Length && _cCut[i]) || _cCarry[i] > 0) { _cNext[i] = _cT1[i]; return; }
                     var (px, py) = PositionAt(i, t);
                     Stand(i, px, py, t);
                     cut = true;
@@ -126,6 +126,7 @@ public sealed partial class Colony
                 break;
             }
         }
+        if (i < _cCut.Length) _cCut[i] = false;
         // a one-off job the player gave them (go there, a turn at a seat) goes on through the night; a standing order (build, haul, fix)
         // stops for bed and goes on in the morning; a load in hand is put down at its site first (not held at the airlock all night)
         bool night = NightFor(i, t);
@@ -160,6 +161,11 @@ public sealed partial class Colony
                 DropTask(i); // none on the pad (or its band was cut): the part waits
             }
         }
+        if (_cJob[i] == JobPatch && _cCarry[i] <= 0 && AtKitPad(i))
+        {
+            if (PatchOf(i) >= 0 && KitLevel(_home[i]) >= m.Data.Events.Strikes!.KitKg - 1e-9) { _cNext[i] = tEnd + m.Dt; return; } // the pickup is next tick's ask
+            _cJob[i] = JobNone; _cFor[i] = -1;
+        }
         // waiting at a site for its kit, the order standing: looked at again (build once the kit is in, or the order's end)
         if (_cJob[i] == JobGo && _cOrderFor[i] >= 0 && _cByYou[i] >= 0 && _cAt[i] == _cFor[i] && _cPhase[i] == AtPlace) { _cJob[i] = JobNone; _cFor[i] = -1; }
         if (_cJob[i] != JobNone && !JobStillOn(i, night)) { if (_cTask[i] >= 0) DropTask(i); else { _cJob[i] = JobNone; _cFor[i] = -1; } }
@@ -183,7 +189,7 @@ public sealed partial class Colony
         {
             // a meal: the table at home, whatever they were on (an ordered job and a load in hand come first)
             // (a standing order waits for the meal and goes on after it; a one-off order comes first)
-            int meal = (_cByYou[i] < 0 || _cOrderFor[i] >= 0) && _cCarry[i] <= 0 && _cJob[i] != JobEat ? MealDue(i, t) : -1;
+            int meal = (_cByYou[i] < 0 || _cOrderFor[i] >= 0) && _cCarry[i] <= 0 && _cJob[i] is not (JobEat or JobShelter or JobPatch) ? MealDue(i, t) : -1;
             if (meal >= 0)
             {
                 _cByYou[i] = -1;
@@ -194,13 +200,14 @@ public sealed partial class Colony
             if (_cByYou[i] >= 0 && _cJob[i] == JobOperate && _cAt[i] == _cFor[i] && t >= _cStay[i]) _cByYou[i] = -1;
             // a standing order of theirs, picked up again after a load, a meal or the night
             if (_cJob[i] == JobNone && _cOrderFor[i] >= 0 && _cCarry[i] <= 0 && ContinueOrder(i, t)) { }
+            if (_flPhase != FlareNone && _cCarry[i] <= 0 && !Ordered(i)) TakeShelter(i, t);
             if (_cJob[i] is JobNone or JobTend or JobOperate && _cCarry[i] <= 0 && _cByYou[i] < 0)
             {
                 // an operator looks again too: a repair or a site may come first, or their plant has run out of work
                 int ownO = _cJob[i] == JobOperate && _cFor[i] >= 0 ? m.BOperate[_cFor[i]] : -1;
                 int seat = SeatOf(i);
                 // the seat the player gave them comes first, whatever the plant waits on and however full it is (the others make room)
-                var (job, f) = seat >= 0 && !_bOff[seat] && m.BSite[seat] == _home[i] ? (JobOperate, seat) : PickJobByPriority(i, ownO);
+                var (job, f) = seat >= 0 && !_bOff[seat] && m.BSite[seat] == _home[i] && !Holed(seat) && (m.BIndoor[seat] || !FlareHold) ? (JobOperate, seat) : PickJobByPriority(i, ownO);
                 if (job == JobOperate && f == seat && f != _cFor[i]) _oCrew[m.BOperate[f]]++;
                 if (job != JobNone)
                 {
@@ -210,7 +217,8 @@ public sealed partial class Colony
                 }
                 else if (ownO >= 0) { _oCrew[ownO]--; _cJob[i] = JobNone; _cFor[i] = -1; _cGoal[i] = home; _cStay[i] = t; }
             }
-            if (_cJob[i] == JobDrive) _cGoal[i] = _cFor[i];
+            if (_cJob[i] is JobDrive or JobShelter) _cGoal[i] = _cFor[i];
+            else if (_cJob[i] == JobPatch) _cGoal[i] = _cCarry[i] > 0 ? _cFor[i] : m.SiteKitPad[_home[i]];
             else if (_cJob[i] == JobOperate || _cJob[i] == JobGo && !(_cSpot[i] && t >= _cStay[i] && _cAt[i] == _cFor[i])) _cGoal[i] = _cFor[i]; // a "go here" ends once its stay at the spot is up
             else if (_cJob[i] is JobEat or JobRest && t < _cStay[i]) _cGoal[i] = home;
             else if (_cJob[i] is JobHaul or JobBuild)
@@ -254,9 +262,10 @@ public sealed partial class Colony
             }
         }
 
+        if (_flPhase != FlareNone && _cCarry[i] <= 0 && !Ordered(i)) TakeShelter(i, t); // nothing to do out there after all: in
         // how to get there: a leg, or the airlock first
         int goal = _cGoal[i];
-        bool goalOut = !m.BIndoor[goal];
+        bool goalOut = !m.BIndoor[goal] || _cJob[i] == JobPatch; // a hole is patched from outside
         if (_cJob[i] == JobDrive && _cAt[i] == goal && _cOut[i] && !cut && _cPhase[i] == AtPlace)
         {
             int v = _cRide[i];
@@ -270,7 +279,7 @@ public sealed partial class Colony
             if (_cJob[i] is JobHaul or JobSpares) { _cNext[i] = tEnd + m.Dt; return; } // at the pad: the pickup is next tick's ask
             if (_cJob[i] is JobEat or JobRest && _cPick[i] >= 0 && double.IsPositiveInfinity(_cStay[i]) && !_cOut[i] && _cPhase[i] == AtPlace
                 && (_cX1[i], _cY1[i]) != Spot(i, goal, false)) { Leg(i, goal, t); return; } // in the room: to the table, or a seat to rest
-            if (double.IsPositiveInfinity(_cStay[i]) && (_cJob[i] is not (JobBuild or JobRepair or JobOperate) || (_cJob[i] == JobOperate && _cByYou[i] >= 0)))
+            if (double.IsPositiveInfinity(_cStay[i]) && (_cJob[i] is not (JobBuild or JobRepair or JobOperate or JobShelter or JobPatch) || (_cJob[i] == JobOperate && _cByYou[i] >= 0)))
                 _cStay[i] = StayFrom(i, t);
             _cNext[i] = _cStay[i] > t ? Math.Min(t + _rethinkS, _cStay[i]) : t + _rethinkS; // look again at the stay's end, or the rethink
             return;
@@ -325,19 +334,21 @@ public sealed partial class Colony
             {
                 case JobBuild: if (w >= 0 && HeldOutside(f, _dBand[m.WToolDemand[w]])) return false; break;
                 case JobHaul: if (_cCarry[i] <= 0 && w >= 0 && (HeldOutside(f, _dBand[m.WToolDemand[w]]) || (_cMat[i] >= 0 && HeldOutside(m.MSource[_cMat[i]], _dBand[m.WToolDemand[w]])))) return false; break;
-                case JobOperate: if (m.BOperate[f] >= 0 && SeatOf(i) != f && HeldOutside(f, PlantBand(m.BOperate[f]))) return false; break;
+                case JobOperate: if (m.BOperate[f] >= 0 && (SeatOf(i) != f || FlareHold) && HeldOutside(f, PlantBand(m.BOperate[f]))) return false; break;
                 case JobSpares: case JobRepair: if (_cTask[i] >= 0 && _cCarry[i] <= 0 && JobHeldOutside(_cTask[i])) return false; break;
             }
         switch (_cJob[i])
         {
             case JobHaul: return w >= 0 && _cMat[i] >= 0 && (_cCarry[i] > 0 || (!night && !m.WDown[w] && m.MSource[_cMat[i]] >= 0));
             case JobBuild: return w >= 0 && !night && CanProgress(w);
-            case JobTend: return m.BTend[f] >= 0 && !night;
+            case JobTend: return m.BTend[f] >= 0 && !night && (m.BIndoor[f] || !FlareHold);
             case JobOperate: return m.BOperate[f] >= 0 && !night;
             case JobSpares: return _cTask[i] >= 0 && (_cCarry[i] > 0 || (!night && JobOpen(_cTask[i])));
             case JobRepair: return _cTask[i] >= 0 && !night && JobOpen(_cTask[i]) && SparesIn(_cTask[i]);
             case JobEat: case JobRest: return !night;
             case JobGo: return true;
+            case JobPatch: return PatchOf(i) >= 0;
+            case JobShelter: return _flPhase != FlareNone;
             case JobDrive: return _cRide[i] >= 0 && _vDriver[_cRide[i]] == i && _vTrip[_cRide[i]] != TripNone && !night && !_outsideHold;
             default: return false;
         }
@@ -428,7 +439,7 @@ public sealed partial class Colony
     internal const int ViaMax = 32;
 
     /// <summary>Bedtime for colonist i at t: at night (or tired out, Rest.cs), with nothing in their hands, unless a one-off order of the player's keeps them up.</summary>
-    bool NightFor(int i, double t) => (_cNap[i] || IsNight(LocalHourAt(t))) && _cCarry[i] <= 0 && (_cByYou[i] < 0 || _cJob[i] == JobRest || _cOrderFor[i] >= 0);
+    bool NightFor(int i, double t) => (_cNap[i] || IsNight(LocalHourAt(t)) || Sick(i)) && _cCarry[i] <= 0 && _cJob[i] is not (JobShelter or JobPatch) && (_cByYou[i] < 0 || _cJob[i] == JobRest || _cOrderFor[i] >= 0);
 
     bool IsNight(double hour) => _sleepFrom > _sleepTo ? hour >= _sleepFrom || hour < _sleepTo : hour >= _sleepFrom && hour < _sleepTo;
 
@@ -450,7 +461,7 @@ public sealed partial class Colony
         int site = m.BSite[to], nv;
         if (_cOut[i])
         {
-            bool spot = (_cSpot[i] && _cJob[i] == JobGo || _cJob[i] == JobDrive) && to == _cFor[i];
+            bool spot = (_cSpot[i] && _cJob[i] == JobGo || _cJob[i] is JobDrive or JobPatch) && to == _cFor[i];
             var (sx, sy) = spot ? (x, y) : Spot(i, to, true, SeedSlot);
             nv = m.Nav.Outside(site, fx, fy, x, y, !spot, sx, sy, via);
         }
@@ -491,6 +502,7 @@ public sealed partial class Colony
         var m = M;
         if (slotAs < 0 && outside && _cSpot[i] && _cJob[i] == JobGo && b == _cFor[i]) return (_cGoX[i], _cGoY[i]); // "go here": the spot itself
         if (slotAs < 0 && outside && _cJob[i] == JobDrive && b == _cFor[i] && _cRide[i] >= 0) return Door(_cRide[i]); // to drive: the vehicle's door
+        if (slotAs < 0 && outside && _cJob[i] == JobPatch && b == _cFor[i] && PatchOf(i) is var hole and >= 0) return (_hoX[hole], _hoY[hole]); // the holed wall
         int slot = slotAs >= 0 ? slotAs : _slot[i];
         double bx = m.BX[b], by = m.BY[b], hx = m.BHalfX[b], hy = m.BHalfY[b];
         int site = m.BSite[b];
@@ -581,6 +593,8 @@ public sealed partial class Colony
         if (_cJob[i] == JobOperate && _cAt[i] == _cFor[i] && _cPhase[i] == AtPlace) return CrewDoing.Operating;
         if (_cJob[i] == JobEat && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i] && !_cOut[i]) return CrewDoing.Eating;
         if (_cJob[i] == JobRest && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i] && !_cOut[i]) return CrewDoing.Resting;
+        if (_cJob[i] == JobPatch && _cPhase[i] == AtPlace && _cCarry[i] > 0) return CrewDoing.Patching;
+        if (_cJob[i] == JobShelter && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i] && !_cOut[i]) return CrewDoing.Sheltering;
         if (_cJob[i] == JobGo && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i]) return _cOut[i] ? CrewDoing.Chore : CrewDoing.Indoors;
         int home = HomeOf(i);
         if (_cAt[i] == home && !_cOut[i]) return _cNap[i] || IsNight(LocalHour) ? CrewDoing.Sleeping : CrewDoing.Indoors;

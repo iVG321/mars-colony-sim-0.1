@@ -88,6 +88,7 @@ internal sealed class NavMap
                 for (int q = p + 1; q < _roomStart[s + 1]; q++)
                 {
                     int a = _roomList[p], b = _roomList[q];
+                    if (m.BShut[a] || m.BShut[b]) continue; // shut off for a hole: no way in or out
                     if (Door(a, b) is not { } d) continue;
                     (_doors[a] ??= new()).Add((a, b, d.X, d.Y));
                     (_doors[b] ??= new()).Add((b, a, d.X, d.Y));
@@ -116,6 +117,17 @@ internal sealed class NavMap
             return ((x0 + x1) / 2, (ya + yb) / 2);
         }
         return null;
+    }
+
+    /// <summary>Is room b the only way between two rooms that open onto it?</summary>
+    public bool Joins(int b)
+    {
+        if (_doors[b] is not { Count: > 1 } ds) return false;
+        var seen = new HashSet<int> { b, ds[0].B };
+        var todo = new Queue<int>(); todo.Enqueue(ds[0].B);
+        while (todo.Count > 0)
+            foreach (var d in _doors[todo.Dequeue()] ?? new()) if (seen.Add(d.B)) todo.Enqueue(d.B);
+        return ds.Any(d => !seen.Contains(d.B));
     }
 
     // ---------------------------------------------------------------- inside

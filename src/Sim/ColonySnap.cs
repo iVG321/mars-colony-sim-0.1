@@ -178,7 +178,7 @@ public sealed partial class Colony
                 Heat = volOf[b], Radiator = radOf[b], Cools = m.IsPanel(b) ? (m.BCools[b] >= 0 ? m.BName[m.BCools[b]] : "") : null, Dust = dustOf[b], Cleaning = cleanJob[b], Labels = m.Labels,
                 Beds = m.BPlace[b] >= 0 ? (int)Math.Round(m.PSeats[m.BPlace[b]]) : 0,
                 BedsTaken = m.BPlace[b] >= 0 && m.BPlace[b] < _placeTaken.Length ? _placeTaken[m.BPlace[b]] : 0,
-                ShutDown = ShutDown(b),
+                Hole = _hoB.Length > 0 && Array.IndexOf(_hoB, b) is var hole and >= 0 ? (HolePhase)_hoPhase[hole] : null, ShutDown = ShutDown(b),
                 CoverM = Rates.CoverM(m.Data.Buildings[m.BKind[b]]), ShieldGcm2 = m.BShieldGcm2[b], DoseMsvYr = m.BDoseMsvYr[b], OpenDoseMsvYr = m.OpenDoseMsvYr,
             });
         }
@@ -196,7 +196,8 @@ public sealed partial class Colony
                 CarryKg = _cCarry[i], JobFor = _cFor[i] >= 0 ? m.BId[_cFor[i]] : null, Warm = _nWarm[i],
                 HomeK = m.BVolume[HomeOf(i)] >= 0 ? _volT[m.BVolume[HomeOf(i)]] : double.NaN,
                 HasBed = _bed[i] >= 0, WorkSpeed = _alive[i] ? WorkSpeed(i) : 0, Napping = _cNap[i] && !IsNight(LocalHour), DoseMsv = _doseMsv[i],
-                DoseRateMsvYr = _cOut[i] || _cPhase[i] == Riding || _cAt[i] < 0 ? m.OpenDoseMsvYr : m.BDoseMsvYr[_cAt[i]],
+                DoseRateMsvYr = _cOut[i] || _cPhase[i] == Riding || _cAt[i] < 0 ? m.OpenDoseMsvYr + FlareMsvYr(_time) : m.BDoseMsvYr[_cAt[i]] + FlareMsvYr(_time) * m.BFlareShare[_cAt[i]],
+                FlareMsv = _cFlare[i], Sick = Sick(i),
                 ByYou = _cByYou[i] >= 0, Job = (CrewJob)_cJob[i], OrderWaiting = _cOrderKind[i] != OrderNone,
                 NextMealH = NextMealH(i, _time), BedH = _sleepFrom,
                 Priorities = _cPrio.Length >= (i + 1) * W ? new ArraySegment<byte>(_cPrio, i * W, W) : Array.Empty<byte>(),
@@ -288,7 +289,7 @@ public sealed partial class Colony
             SunElevationDeg = Math.Asin(Math.Clamp(cosZ, -1, 1)) * 180 / Math.PI, SunAzimuthDeg = az, SunlightWm2 = sun,
             BatteryCapacityJ = batCap,
             LayoutVersion = _layoutVersion,
-            Earth = EarthSnapshot(), Storms = StormSnapshot(), Labels = m.Labels, Tech = TechPicture(),
+            Earth = EarthSnapshot(), Storms = StormSnapshot(), Flare = FlareSnapshot(), Holes = HoleSnapshot(), Mended = MendedSnapshot(), PatchKits = PatchKitCount(), Labels = m.Labels, Tech = TechPicture(),
             Volumes = volumes, OutsideK = _outsideK,
             SparesKg = sparesKg, SparesPerRepairKg = perRepair,
             RepairsOpen = repairsOpen, CleaningsOpen = cleaningsOpen, PartsBroken = broken,

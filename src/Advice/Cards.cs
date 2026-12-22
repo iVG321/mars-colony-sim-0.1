@@ -67,6 +67,7 @@ public static class Cards
             CrewDoing.Dead => $"Dead, by {Name(c.AtId)}",
             CrewDoing.Sleeping => $"Asleep in {Name(c.AtId)}",
             CrewDoing.Indoors => c.Job == CrewJob.Go ? $"At {Name(c.AtId)}, as you said" : $"Off duty in {Name(c.AtId)}",
+            CrewDoing.Chore when c.Job == CrewJob.Patch => $"Fetching a patch kit from the cargo pad for {jobFor} (suited)",
             CrewDoing.Chore => c.ToSpot ? (c.SurveyShare >= 1 ? "Surveyed this spot for ice (suited): back when the stay is up" : c.SurveyShare >= 0 ? $"Surveying for ice here (suited): {c.SurveyShare * 100:0}%" : "At the spot you sent them to (suited)") : c.Job == CrewJob.Go ? $"At {Name(c.AtId)}, as you said (suited)" : $"Checking {Name(c.AtId)} (suited, outside)",
             CrewDoing.Walking => c.ToSpot && c.Outside ? "Walking to the spot you picked (suited)" : $"Walking to {Name(c.AtId)}" + Purpose(c, jobFor) + (c.Outside ? " (suited)" : ""),
             CrewDoing.WaitingLock => $"In the airlock, waiting for a cycle ({(c.Outside ? "coming in" : "going out")})",
@@ -84,6 +85,8 @@ public static class Cards
             CrewDoing.Operating => $"Running {Name(c.AtId)}" + (c.Outside ? " (suited)" : ""),
             CrewDoing.Eating => $"Eating at the table in {Name(c.AtId)}",
             CrewDoing.Resting => $"Resting in {Name(c.AtId)}",
+            CrewDoing.Sheltering => $"Sheltering from the solar flare in {Name(c.AtId)}",
+            CrewDoing.Patching => $"Patching the hole in {Name(c.AtId)} (suited)",
             _ => "",
         };
         var lines = new List<string> { doing };
@@ -121,6 +124,8 @@ public static class Cards
     {
         CrewJob.Eat => " for a meal",
         CrewJob.Rest => " to rest",
+        CrewJob.Patch => $" to patch the hole in {jobFor}",
+        CrewJob.Shelter => " to sit out the solar flare",
         CrewJob.Build => $" to build {jobFor}",
         CrewJob.Operate => $" to run {jobFor}",
         CrewJob.Repair => $" to repair {jobFor}",
@@ -151,12 +156,15 @@ public static class Cards
         if (c.OrderWaiting) return c.CarryKg > 0 ? "Your order is next: after the load in their hands is put down" : "Your order is next";
         return c.Job switch
         {
+            CrewJob.Patch => $"{jobFor} has a hole in its hull: one patch kit from the pad mends it, from outside",
+            CrewJob.Shelter => $"A solar flare: {jobFor} has the best cover with room for them; out again at the all clear",
             CrewJob.Eat => "Meal time: three meals a sol at the home's table",
             CrewJob.Build => $"Colony work: {jobFor} is a site with kit to build{band}",
             CrewJob.Haul => $"Colony work: {jobFor} needs its kit carried from the pad{band}",
             CrewJob.Operate => $"Colony work: {jobFor} runs only with crew at its seat{band}",
             CrewJob.Repair or CrewJob.Spares => $"Colony work: {jobFor} has a worn part or dust{band}",
             CrewJob.Tend => $"A chore: {jobFor}'s racks want tending",
+            _ when c.Sick => "Radiation sickness: in bed till it passes",
             _ => c.Napping && c.Doing == CrewDoing.Sleeping ? "Tired out: in bed until rested, whatever the hour"
                 : c.Doing == CrewDoing.Sleeping ? "Night: in bed until morning"
                 : c.Doing == CrewDoing.Chore ? "A chore: a look round the outside buildings"

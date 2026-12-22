@@ -55,6 +55,8 @@ public sealed record BuildingSnap(
     public int BedsTaken { get; init; }
     /// <summary>A home switched off with nobody in it: no heat, no bunks, no repairs till it is switched on.</summary>
     public bool ShutDown { get; init; }
+    /// <summary>The hole in this room's hull and how far its mending is; null with none.</summary>
+    public HolePhase? Hole { get; init; }
     /// <summary>Radiation: soil over it (m), mass over the crew inside (g/cm2, NaN with no shield part) and the cosmic ray dose inside
     /// (mSv a year; the open ground's with no shield part), with the open ground's beside it.</summary>
     public double CoverM { get; init; }
@@ -160,10 +162,10 @@ public sealed record MaterialSnap(string Resource, string Name, bool IsKit, doub
 public sealed record FlowSnap(string Part, string Resource, double PerS, bool Vent);
 
 /// <summary>The job a colonist is on (what they do it for, whether at it yet or on the way): Go is a player's "go there" with nothing to do there.</summary>
-public enum CrewJob : byte { None, Haul, Build, Tend, Spares, Repair, Operate, Eat, Go, Rest, Drive = 10 }
+public enum CrewJob : byte { None, Haul, Build, Tend, Spares, Repair, Operate, Eat, Go, Rest, Drive = 10, Shelter, Patch }
 
 /// <summary>Why the player's last order to a colonist ended: done, stopped by the player, or why it could not go on.</summary>
-public enum OrderEndWhy : byte { None, Done, Stopped, NoKit, NothingToCarry, PlantIdle, Gone }
+public enum OrderEndWhy : byte { None, Done, Stopped, NoKit, NothingToCarry, PlantIdle, Gone, Holed }
 
 /// <summary>The player's last order to a colonist that has ended: why, the building it was for (and its name, kept if it is gone), when,
 /// and what kind of job it was.</summary>
@@ -176,7 +178,7 @@ public enum DeathCause : byte { None, Hypoxia, Co2, Thirst, Hunger, Cold, Heat }
 /// (Pa for air, K for warmth; 0 for thirst and hunger).</summary>
 public sealed record DeathSnap(DeathCause Cause, double Sol, string Place, double Value, double Line);
 
-public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning, Operating, Eating, Resting, Driving }
+public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning, Operating, Eating, Resting, Driving, Sheltering, Patching }
 
 /// <summary>
 /// One colonist. Where they are: on a leg from (X0, Y0) at T0 to (X1, Y1) at T1 (sim seconds), a straight line,
@@ -202,6 +204,9 @@ public sealed record CrewMemberSnap(
     /// <summary>The cosmic ray dose they have taken since they landed (mSv), and the rate where they are now (mSv a year).</summary>
     public double DoseMsv { get; init; }
     public double DoseRateMsvYr { get; init; }
+    /// <summary>What the last solar flare gave them so far (mSv), and whether it made them sick (in bed till it passes).</summary>
+    public double FlareMsv { get; init; }
+    public bool Sick { get; init; }
     /// <summary>The job they are on was the player's order ("do this now", "go inside and rest"), or one is waiting for their next think.</summary>
     public bool ByYou { get; init; }
     public CrewJob Job { get; init; }
@@ -391,6 +396,43 @@ public sealed record ManifestLineSnap(string Item, string Label, int Count, doub
 public sealed record CatalogueSnap(string Item, string Label, double Price, bool Seat, double Kg);
 /// <summary>Where a dust storm stands: not seen yet, warned (orbiters see it build), rising, at its peak, clearing, over.</summary>
 public enum StormPhase : byte { Unseen, Warned, Rising, Peak, Clearing, Over }
+/// <summary>A hole's way to mended: air going out with the hatches open, the room shut, the patch curing, air bleeding back in.</summary>
+public enum HolePhase : byte { Open, Shut, Curing, Filling }
+
+/// <summary>A hole in a room's hull: its width (mm), when it was struck (sol), the air gone through it and the buffer gas in that (kg), how
+/// fast it goes now (kg an hour), the pressure in the room and in the rooms next to it (kPa).</summary>
+public sealed record HoleSnap(string BuildingId, string Name, HolePhase Phase, double Mm, double StruckSol, double LostKg, double LostN2Kg, double KgH, double RoomKpa, double SiteKpa)
+{
+    /// <summary>People still in the room, before its hatches shut.</summary>
+    public int Inside { get; init; }
+    /// <summary>Where on the ground someone stands to patch it.</summary>
+    public double X { get; init; }
+    public double Y { get; init; }
+    public double PatchShare { get; init; }
+    public int PatcherIndex { get; init; } = -1;
+    public string Patcher { get; init; } = "";
+    public bool KitInHand { get; init; }
+    public bool AtWall { get; init; }
+    public int Kits { get; init; }
+    public double CureLeftS { get; init; }
+}
+
+/// <summary>The last hole mended: the room, when it opened again (sol), the air and buffer gas lost (kg), hours from strike to open.</summary>
+public sealed record MendedSnap(string Name, double Sol, double LostKg, double LostN2Kg, double Hours);
+
+public enum FlarePhase : byte { Warned, Rising, Peak, Fading, Over }
+
+/// <summary>A room to sit a flare out in: the share of the flare that gets in, and the people it has space for.</summary>
+public sealed record ShelterSnap(string BuildingId, string Name, double Share, int Seats);
+
+/// <summary>A solar flare: which one (1 the first), its strength against an ordinary one, its clock (sols), the dose rate on the open ground
+/// now and at its height (mSv an hour) and the whole of it out there (mSv), and the colony's rooms.</summary>
+public sealed record FlareSnap(FlarePhase Phase, int Number, double Power, double WarnSol, double StartSol, double EndSol, double NowMsvH, double PeakMsvH, double OpenMsv,
+    IReadOnlyList<ShelterSnap> Rooms)
+{
+    public bool Active => Phase != FlarePhase.Over;
+}
+
 /// <summary>A dust storm of the event table: its clock in sols (warning, start, peak from and to, end), its peak and present insolation
 /// (the share of clear-sky sunlight that reaches the ground), and whether outside work holds now.</summary>
 public sealed record StormSnap(string Id, string Label, StormPhase Phase, double WarnSol, double StartSol, double PeakSol, double PeakEndSol, double EndSol,
@@ -514,6 +556,12 @@ public sealed class ColonySnapshot
     public EarthSnap? Earth { get; init; }
     /// <summary>The event table's dust storms (data/events.json), each with its clock and the sky now.</summary>
     public IReadOnlyList<StormSnap> Storms { get; init; } = Array.Empty<StormSnap>();
+    /// <summary>The solar flare on its way or on, else the last one that is over; null before the first.</summary>
+    public FlareSnap? Flare { get; init; }
+    /// <summary>Holes in the hull not mended and refilled yet, the last one that was, and the patch kits on the pads (-1: none are kept).</summary>
+    public IReadOnlyList<HoleSnap> Holes { get; init; } = Array.Empty<HoleSnap>();
+    public MendedSnap? Mended { get; init; }
+    public int PatchKits { get; init; } = -1;
     /// <summary>Every resource's words, in data order (shared, never changes).</summary>
     public IReadOnlyDictionary<string, ResourceLabel> Labels { get; init; } = new Dictionary<string, ResourceLabel>();
     /// <summary>The tech map and the science lab (null: no tech map in the data).</summary>

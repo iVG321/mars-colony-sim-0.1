@@ -53,6 +53,16 @@ public static partial class Deck
                 $"no {short1.Name.ToLowerInvariant()} here or in the {short1.SourceName ?? "stores"}";
             return Refuse($"Can't build {b.Name}: {why}");
         }
+        if (HoleIn(s, b.Id) is { } hole)
+            return hole.Phase switch
+            {
+                HolePhase.Open => Refuse($"Can't: {b.Name} is holed and its hatches are shutting"),
+                HolePhase.Shut when hole.KitInHand => Refuse($"Can't: {hole.Patcher} has the patch in hand"),
+                HolePhase.Shut when hole.Kits <= 0 => Refuse($"Can't patch {b.Name}: no patch kit on the pad"),
+                HolePhase.Shut => new OrderIntent(OrderVerb.Fix, $"Patch the hole in {b.Name}", true),
+                HolePhase.Curing => Refuse($"Can't: the patch on {b.Name} is curing"),
+                _ => Refuse($"Can't: {b.Name} is filling with air"),
+            };
         if (b.Kind == "cargo_pad")
         {
             bool any = s.Buildings.Any(x => x.Site == b.Site && x.Work is { Down: false } sw && sw.Materials.Any(m => m.IsKit && m.HaveKg < m.NeedKg - 1e-6 && m.SourceKg > 1e-6 && !m.KitClaimed));

@@ -21,6 +21,10 @@ public static class Radiation
         return curveDose[^1];
     }
 
+    /// <summary>The share of a solar particle event's dose that gets through arealGcm2 of cover (trouble, 12-22): far softer particles than
+    /// cosmic rays, so a thin shell already stops most. Read like the cosmic ray curve: a log scale between points, the last one held.</summary>
+    public static double FlareShare(double arealGcm2, double[] curveAreal, double[] curveShare) => GcrMsvPerYear(arealGcm2, curveAreal, curveShare);
+
     /// <summary>Areal mass (g/cm2) of a cover coverM thick at a bulk density (kg/m3), plus the shell's own (g/cm2).</summary>
     public static double ArealGcm2(double coverM, double bulkDensityKgM3, double shellGcm2) => coverM * bulkDensityKgM3 / 10.0 + shellGcm2;
 }

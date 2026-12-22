@@ -1,5 +1,5 @@
 {
-  "_about": "The event table (early loop, Ivo 2026-12-19). Events are scheduled from data and drawn once at the start from their own SplitMix64 stream (seed below), so the same start gives the same events on every run. An event changes inputs only, never a rule: a dust storm is one global insolation scalar the sim multiplies into sunlight before the solver runs (the solver still does all the cutting), an outside-work hold, and more dust on the panels. The forecast runs the same tick on a copy, so it sees the storm coming. Each storm is { value, unit, status, source, note } per number.",
+  "_about": "The event table (early loop, Ivo 2026-12-19). Events are scheduled from data and drawn from their own SplitMix64 stream (seed below), so the same start gives the same events on every run. An event changes inputs only, never a rule: a dust storm is one global insolation scalar the sim multiplies into sunlight before the solver runs (the solver still does all the cutting), an outside-work hold, and more dust on the panels. The forecast runs the same tick on a copy, so it sees what has been announced coming, and nothing else. Each storm is { value, unit, status, source, note } per number.",
 
   "seed": { "value": 20261219, "unit": "1", "status": "lever", "note": "The events' own random stream (SplitMix64): it draws each storm's start inside its window" },
 
@@ -16,5 +16,55 @@
       "outside_hold_below": { "value": 0.5, "unit": "1", "status": "lever", "note": "While the insolation scalar is under this, outside work holds: no hauling, building, digging, chores or cleaning outdoors. Repairs in the life support band still go out (a CO2 scrubber cannot wait out a storm). The player's own orders still go" },
       "panel_dust_gain": { "value": 8, "unit": "1", "status": "placeholder", "note": "At the peak, panels gather dust this many times faster than their own dust_per_sol, scaled by how deep the storm is: after it, the panels want cleaning. Not sourced" }
     }
-  ]
+  ],
+
+  "dust_storms_repeat": {
+    "_about": "The storms after the first (trouble, 12-22): each is drawn as the one before it clears, with the first storm's warning, ramp, decay and hold rules. The forecast knows of one only once HALE-9 has announced it.",
+    "like": "first_storm",
+    "gap_sols": { "value": [70, 160], "unit": "sol", "status": "lever", "source": "old scenario_p0 events.storm repeat_gap_min, repeat_gap_max", "note": "From the last storm's clear sky to the next one's start, uniform" },
+    "peak_insolation": { "value": [0.11, 0.37], "unit": "1", "status": "derived", "source": "old events.storm: the peak's optical depth 3 to 7. Read onto this file's scalar by a log line through the first storm (optical depth about 5: 0.2) and Opportunity's last days (NASA JPL, June 2018: optical depth 10.8, 22 Wh a sol of about 645 before the storm: 0.034)", "note": "Drawn uniform on the log scale, so uniform in optical depth" },
+    "hold_sols": { "value": [3, 10], "unit": "sol", "status": "placeholder", "source": "old events.storm: the repeats' hold", "note": "At the peak, uniform" }
+  },
+
+  "solar_flares": {
+    "_about": "Solar particle events (trouble, 12-22; old scenario_p0 events.spe). The first is a lesson at half strength, the later ones come an exponential gap after the last all clear. HALE-9 gives an hour's warning; nobody, the forecast included, knows of one before that. The dose outside is the cosmic ray rate times rate_gain; rooms let in the share laws flare_curve_* gives for the mass over them.",
+    "first_sol": { "value": [30, 50], "unit": "sol", "status": "lever", "source": "old events.spe first", "note": "Drawn uniform in this window" },
+    "first_power": { "value": 0.5, "unit": "1", "status": "lever", "source": "old events.spe first", "note": "The first one's strength against an ordinary flare" },
+    "gap_mean_sols": { "value": 150, "unit": "sol", "status": "lever", "source": "old events.spe mean_gap_sols", "note": "Mean of the exponential gap" },
+    "gap_min_sols": { "value": 30, "unit": "sol", "status": "lever", "source": "old events.spe", "note": "Never sooner after the last all clear" },
+    "warn_min": { "value": 60, "unit": "min", "status": "lever", "source": "old events.spe warning_lead", "note": "The first fast protons and the X-ray flash run ahead of the bulk of the particles" },
+    "ramp_min": { "value": 15, "unit": "min", "status": "lever", "source": "old events.spe ramp" },
+    "hold_h": { "value": 6, "unit": "h", "status": "lever", "source": "old events.spe hold" },
+    "decay_h": { "value": 1, "unit": "h", "status": "lever", "source": "old events.spe decay" },
+    "rate_gain": { "value": 30, "unit": "1", "status": "lever", "source": "old events.spe rate_multiplier", "note": "An ordinary flare's height on the open ground, times the 232 mSv a year there: 0.8 mSv an hour, about 5 mSv for the whole event" },
+    "large_power": { "value": 10, "unit": "1", "status": "derived", "source": "old events.spe large_multiplier: NASA TP-2979 (Simonsen, Nealy, Townsend, Wilson 1990), surface doses of 20 to 100 mSv for the great events", "note": "About 53 mSv on the open ground" },
+    "large_chance": { "value": 0.075, "unit": "1", "status": "lever", "source": "old events.spe: one large event in about 2,000 sols over a mean gap of 150", "note": "Per flare after the first" },
+    "shelter_worth_share": { "value": 0.5, "unit": "1", "status": "lever", "note": "People move to another room for a flare only if it lets in at most this share of what their own home does" },
+    "shelter_m3": { "value": 7.2, "unit": "m3", "status": "derived", "source": "old storm_bunker: 28.8 m3 for its crew of 4", "note": "Room a person takes in a shelter for a flare's eight hours" },
+    "shelter_good_share": { "value": 0.1, "unit": "1", "status": "lever", "note": "HALE-9 suggests a shelter while the crew's cover lets in more than this" },
+    "shelter_kinds": { "value": ["storm_bunker"], "unit": "", "status": "lever", "note": "What she suggests, first to be had" },
+    "sick_msv": { "value": 1000, "unit": "mSv", "status": "lever", "source": "old constants radiation.acute_prodrome_mSv", "note": "One flare's dose from which a colonist is sick. The old game's playtest line, not a clinical one; no flare of this table reaches it" },
+    "sick_sols": { "value": 7, "unit": "sol", "status": "lever", "source": "old constants radiation.acute_window_sols", "note": "How long the sick stay in bed" }
+  },
+
+  "hull_strikes": {
+    "_about": "Hull punctures (trouble, 12-22; old scenario_p0 events.strike): a micrometeoroid holes one room. Only rooms with a hatch sensor and no soil over them, never the first home, never a room that is the only way between two others. Nobody knows of one before it comes, the forecast included.",
+    "first_sol": { "value": 60, "unit": "sol", "status": "lever", "source": "old events.strike first_sol", "note": "None before this sol" },
+    "gap_sols": { "value": 120, "unit": "sol", "status": "lever", "source": "old events.strike gap_at_ref_area", "note": "Mean gap with gap_ref_m2 of hull that can be hit; in proportion shorter with more" },
+    "gap_ref_m2": { "value": 100, "unit": "m2", "status": "lever", "source": "old events.strike ref_area 60 m2 (about one module)", "note": "Raised from the old 60, rooms here are bigger. A colony of 12 has 120 to 270 m2 that can be hit (workshop, lab, and quarters that nothing docks beyond): a hole every 45 to 100 sols" },
+    "gap_min_sols": { "value": 8, "unit": "sol", "status": "lever", "source": "old events.strike min_gap", "note": "The mean gap never falls under this, however big the colony" },
+    "gap_spread": { "value": 0.5, "unit": "1", "status": "lever", "source": "old events.strike: each gap even between half and one and a half times the mean" },
+    "min_mm": { "value": 6, "unit": "mm", "status": "placeholder", "source": "old events.strike min_mm" },
+    "max_mm_at_ref": { "value": 12, "unit": "mm", "status": "lever", "source": "old events.strike max_mm_at_ref", "note": "The largest hole at gap_ref_m2 of hull, growing in proportion to it" },
+    "max_mm": { "value": 20, "unit": "mm", "status": "placeholder", "source": "old events.strike max_mm", "note": "The largest at any size" },
+    "hatch_s": { "value": 60, "unit": "s", "status": "placeholder", "note": "From the strike to the hatch sensor's trip. The hatches then wait for the last one out" },
+    "kit": { "value": "patch_kit", "unit": "", "status": "lever", "note": "The resource a patch takes" },
+    "kit_kg": { "value": 0.5, "unit": "kg", "status": "placeholder", "source": "old hull_patch.kit_mass_kg", "note": "Laminate, resin and an applicator" },
+    "patch_h": { "value": 1.5, "unit": "h", "status": "placeholder", "source": "old hull_patch, the patch from outside", "note": "One colonist, suited, at the wall" },
+    "cure_h": { "value": 2, "unit": "h", "status": "placeholder", "source": "old hull_patch.cure_h (there the kit cured before use; here the patch does, on the wall)" },
+    "bleed_mm": { "value": 25, "unit": "mm", "status": "placeholder", "note": "The valve in the hatch that lets air back into a patched room, as a hole of this width: a 120 m3 room in an hour or two" },
+    "bleed_o2_floor_kpa": { "value": 15.5, "unit": "kPa", "status": "lever", "note": "Refilling never takes the rooms people are in under this O2 (hypoxia starts at 13, crew.json)" },
+    "open_share": { "value": 0.97, "unit": "1", "status": "lever", "note": "The hatches open at this share of the next room's pressure" },
+    "want_kits": { "value": 2, "unit": "1", "status": "lever", "source": "old hull_patch.stock_target", "note": "HALE-9 asks for more under this many" }
+  }
 }

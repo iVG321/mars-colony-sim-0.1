@@ -73,7 +73,7 @@ public sealed partial class Colony
                 var def = data.Buildings[layout[at].Kind];
                 if (!CanTakeDown(def)) return;
                 int b = Array.IndexOf(m.BId, d.BuildingId);
-                if (b < 0) return;
+                if (b < 0 || Holed(b)) return;
                 EmptyStores(b);
                 layout[at] = layout[at] with { State = LayoutEntry.ComingDown };
                 return;

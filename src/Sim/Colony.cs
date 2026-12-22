@@ -44,6 +44,7 @@ public sealed partial class Colony
     int[] _lSite = null!;
     double[] _lX = null!, _lY = null!, _lRot = null!;
     byte[] _lState = null!;
+    bool[] _lShut = null!;
     string[] _ventLabels = null!; // the vent ledger's columns: outlive the converters that vent, so a load keeps them in order
     int _placed;           // buildings placed so far, for their ids
     int _layoutVersion;    // counts layout changes, so the view knows to redraw the buildings
@@ -175,6 +176,7 @@ public sealed partial class Colony
         InitHeatWear(tempK);
         InitEarth();
         InitStorm();
+        InitFlare();
         Scratch(m);
         int S = m.SiteId.Length;
         _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S];
@@ -215,18 +217,18 @@ public sealed partial class Colony
     void SetLayout(IReadOnlyList<LayoutEntry> entries)
     {
         int n = entries.Count;
-        _lKind = new string[n]; _lId = new string[n]; _lSite = new int[n]; _lX = new double[n]; _lY = new double[n]; _lRot = new double[n]; _lState = new byte[n];
+        _lKind = new string[n]; _lId = new string[n]; _lSite = new int[n]; _lX = new double[n]; _lY = new double[n]; _lRot = new double[n]; _lState = new byte[n]; _lShut = new bool[n];
         for (int i = 0; i < n; i++)
         {
             var e = entries[i];
-            _lKind[i] = e.Kind; _lId[i] = e.Id; _lSite[i] = e.Site; _lX[i] = e.X; _lY[i] = e.Y; _lRot[i] = e.Rot; _lState[i] = e.State;
+            _lKind[i] = e.Kind; _lId[i] = e.Id; _lSite[i] = e.Site; _lX[i] = e.X; _lY[i] = e.Y; _lRot[i] = e.Rot; _lState[i] = e.State; _lShut[i] = e.Shut;
         }
     }
 
     List<LayoutEntry> Entries()
     {
         var list = new List<LayoutEntry>(_lId.Length + 1);
-        for (int i = 0; i < _lId.Length; i++) list.Add(new LayoutEntry(_lKind[i], _lId[i], _lSite[i], _lX[i], _lY[i], _lRot[i], _lState[i], null));
+        for (int i = 0; i < _lId.Length; i++) list.Add(new LayoutEntry(_lKind[i], _lId[i], _lSite[i], _lX[i], _lY[i], _lRot[i], _lState[i], null) { Shut = _lShut[i] });
         return list;
     }
 
@@ -236,7 +238,7 @@ public sealed partial class Colony
         _sites = o._sites;
         Plan = o.Plan.Clone();
         _tick = o._tick; _time = o._time; _worldSeed = o._worldSeed;
-        _lKind = o._lKind; _lId = o._lId; _lSite = o._lSite; _lX = o._lX; _lY = o._lY; _lRot = o._lRot; _lState = o._lState; // replaced whole on a change, never written in place
+        _lKind = o._lKind; _lId = o._lId; _lSite = o._lSite; _lX = o._lX; _lY = o._lY; _lRot = o._lRot; _lState = o._lState; _lShut = o._lShut; // replaced whole on a change, never written in place
         _placed = o._placed; _layoutVersion = o._layoutVersion; _ventLabels = o._ventLabels;
         _mHave = (double[])o._mHave.Clone(); _bDone = (double[])o._bDone.Clone(); _builtKg = o._builtKg;
         _level = (double[])o._level.Clone();
@@ -260,6 +262,8 @@ public sealed partial class Colony
         CopyHeatWear(o);
         CopyEarth(o);
         CopyStorm(o);
+        CopyFlare(o);
+        CopyHull(o);
         CopyVehicles(o);
         CopyTech(o);
         Scratch(M);
@@ -339,6 +343,8 @@ public sealed partial class Colony
     void Inputs()
     {
         TakeOrders();
+        FlareStep();
+        HullStep();
         Pose();
     }
 
@@ -362,6 +368,7 @@ public sealed partial class Colony
             if (o is CrewOrder or RestOrder or GoOrder or StopOrder) CrewOrderTaken(o);
             if (o is VehicleRouteOrder or VehicleGoOrder or VehicleHomeOrder) VehicleOrderTaken(o);
             if (o is LabOrder lo) LabOrderTaken(lo);
+            if (o is TroubleOrder tr) TroubleOrderTaken(tr);
         }
         PrioritiesFromPlan();
         if (layout != null) Relayout(layout);
@@ -613,6 +620,10 @@ public sealed partial class Colony
                     _p.DFull[d] = _siteSparesAsk[idx];
                     _p.DMin[d] = 0;
                     break;
+                case 12: // a patch kit: for whoever stands at the pad to mend a holed room (Hull.cs)
+                    _p.DFull[d] = PatchAskKg(idx);
+                    _p.DMin[d] = 0;
+                    break;
                 case 11: // a haul pickup's store: the vehicle loading there, as fast as it loads, up to the room in its cargo (Haul.cs)
                     _p.DFull[d] = LoadAskKg(idx, dt);
                     _p.DMin[d] = 0;
@@ -732,6 +743,9 @@ public sealed partial class Colony
             double lost = _level[i] * m.SLeakPerS[i] * dt;
             _level[i] -= lost; _vented[leakVent] += lost;
         }
+
+        // holes in the hull: air out, patches on, air back in (Hull.cs)
+        HullApply(dt);
 
         // airlock (special, fenced): the pump runs on what it was granted; a finished cycle loses the vestibule's gas
         int lockVent = Array.IndexOf(m.VentLabels, "airlock");

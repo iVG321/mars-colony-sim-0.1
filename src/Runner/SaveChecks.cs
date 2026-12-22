@@ -14,7 +14,8 @@ static class SaveChecks
 {
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    public static int Run(string dataDir, string scenario, int crew, double saveAt, double sols, IReadOnlyList<MarsColony.Plan.Order> places)
+    public static int Run(string dataDir, string scenario, int crew, double saveAt, double sols, IReadOnlyList<MarsColony.Plan.Order> places,
+        IReadOnlyList<(double Sol, MarsColony.Plan.Order Order)> troubles)
     {
         int failed = 0;
         void Check(bool ok, string what) { Console.WriteLine((ok ? "  ok    " : "  FAIL  ") + what); if (!ok) failed++; }
@@ -25,7 +26,9 @@ static class SaveChecks
             var a = ColonyHost.Load(dataDir, scenario, crew, Program.MapSeed);
             foreach (var o in places) a.Order(o);
             Console.WriteLine($"{a.Scenario.Name}: {a.CrewCount} colonists, {places.Count} sites placed, save at sol {saveAt}, run to sol {sols}");
+            foreach (var (sol, o) in troubles) { a.Step(TicksTo(a, sol)); a.Order(o); }   // a storm, flare or puncture under way at the save
             a.Step(TicksTo(a, saveAt));
+            if (troubles.Count > 0) { var s0 = a.Snapshot(); Console.WriteLine($"  at the save: {(s0.Flare is { Active: true } fl ? $"flare {fl.Phase}" : "no flare")}, holes: {string.Join(", ", s0.Holes.Select(h => $"{h.Name} {h.Phase}, {(h.PatcherIndex >= 0 ? "someone on it" : "nobody on it")}"))}"); }
             int sites = a.Snapshot().Buildings.Count(x => x.Work != null);
             if (places.Count > 0) Console.WriteLine($"  {sites} sites under way at the save");
             Check(a.StateBytes().AsSpan().SequenceEqual(a.SaveAndReload().StateBytes()), "a save in memory loads back equal");

@@ -94,6 +94,10 @@
         "in": { "power_kw": 1.5, "steel_kg_h": 1.0 }, "out": { "parts_kg_h": 1.0 } },
       { "part": "converter", "name": "Scrap crucible", "law": "fixed", "min_load": 0.4,
         "in": { "power_kw": 1.0, "scrap_kg_h": 1.0 }, "out": { "steel_kg_h": 0.6, "vent_dross_kg_h": 0.4 } },
+      { "part": "converter", "name": "Patch bench", "law": "fixed",
+        "in": { "power_kw": 0.2, "polymer_kg_h": 0.5 }, "out": { "patch_kit_kg_h": 0.5 },
+        "note": "Hull patch kits (trouble, 12-22): one an hour at a seat, half a kilo of polymer each (old hull_patch make_colonist_h, stock_per_kit_kg); a press and an extractor hood, 0.2 kW (placeholder)" },
+      { "part": "sensor", "law": "hatch", "note": "Hears a hole in the wall and shuts the room's hatches once everyone is out (events.json hull_strikes)" },
       { "part": "store", "resource": "steel", "capacity_kg": 300, "note": "Bar stock rack" },
       { "part": "store", "resource": "parts", "capacity_kg": 500, "note": "Finished parts rack: holds what the spine asks for (store_targets parts fill_to_kg), it stopped at 300" },
       { "part": "work_seat", "serves": "operate", "seats": 2 },
@@ -244,7 +248,8 @@
       { "part": "store", "resource": "water_clean", "capacity_kg": 3000, "note": "Water tanks off the landers (placeholder size)" },
       { "part": "store", "resource": "n2_bottled", "capacity_kg": 300, "note": "Buffer gas cylinders off the landers (placeholder size)" },
       { "part": "store", "resource": "mission_support", "capacity": 100000, "note": "The Mission Support account (data/earth.json), kept with the cargo it buys. Not a size: no account runs full" },
-      { "part": "store", "resource": "scrap", "capacity_kg": 2000, "note": "The scrap bin: worn parts out of repairs, swarf from the shops. Placeholder size" }
+      { "part": "store", "resource": "scrap", "capacity_kg": 2000, "note": "The scrap bin: worn parts out of repairs, swarf from the shops. Placeholder size" },
+      { "part": "store", "resource": "patch_kit", "capacity_kg": 10, "note": "A locker of hull patch kits by the crates: twenty of 0.5 kg (placeholder size)" }
     ]
   }
 }

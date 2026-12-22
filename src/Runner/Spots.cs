@@ -7,7 +7,7 @@ namespace MarsColony.Runner;
 
 /// <summary>
 /// Where a headless player puts a site: a free dock port first for a kind that docks (a room on the base), else the first spot on rings
-/// around the base (or its own kind) that passes the same clearance rule the build menu's ghost uses (ColonyHost.CheckPlace). Rings in 2.5 m steps; on each
+/// around the base (or its own kind) that passes the same clearance and ground rules the build menu's ghost uses (ColonyHost.CheckPlace). Rings in 2.5 m steps; on each
 /// ring the spots run from the south round, so a solar tile lands beside the solar row. A tool of the runner, not a rule of the game.
 /// </summary>
 public static class Spots

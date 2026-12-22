@@ -12,7 +12,9 @@ namespace MarsColony.Sim;
 public sealed partial class Colony
 {
     // ---- state (copied by Clone)
-    double[] _stStartS = Array.Empty<double>();   // per storm of the event table: when it starts (drawn at the start)
+    double[] _stStartS = Array.Empty<double>();   // per storm: when it starts (the event table's, drawn at the start; then the repeats, one drawn as the last clears)
+    double[] _stPeak = Array.Empty<double>(), _stHoldS = Array.Empty<double>(); // per repeat, in order: its depth and its time at the peak
+    [NotSaved] StormDef[] _storms = Array.Empty<StormDef>(); // all of them, the repeats as the table's storm they are like with their own numbers
 
     // ---- per tick (the inputs phase sets them; saved with the tick's picture, so a loaded game shows the same sky)
     double _insolation = 1;                        // share of clear-sky sunlight reaching the ground now
@@ -32,7 +34,8 @@ public sealed partial class Colony
 
     void CopyStorm(Colony o)
     {
-        _stStartS = (double[])o._stStartS.Clone();
+        _stStartS = (double[])o._stStartS.Clone(); _stPeak = (double[])o._stPeak.Clone(); _stHoldS = (double[])o._stHoldS.Clone();
+        _storms = o._storms; // replaced whole, never written in place
         _insolation = o._insolation; _outsideHold = o._outsideHold;
     }
 
@@ -46,10 +49,39 @@ public sealed partial class Colony
         return (z >> 11) * (1.0 / 9007199254740992.0);
     }
 
+    /// <summary>Every storm so far: the event table's, then the repeats.</summary>
+    StormDef[] Storms()
+    {
+        if (_storms.Length == _stStartS.Length) return _storms;
+        var ev = M.Data.Events;
+        var list = new StormDef[_stStartS.Length];
+        for (int k = 0; k < list.Length; k++)
+            list[k] = k < ev.Storms.Count ? ev.Storms[k]
+                : (ev.StormRepeat ?? throw new DataException("this colony has a repeat storm: events.json needs dust_storms_repeat")).Like with
+                    { Id = $"storm_{k + 1}", PeakInsolation = _stPeak[k - ev.Storms.Count], HoldS = _stHoldS[k - ev.Storms.Count] };
+        return _storms = list;
+    }
+
+    /// <summary>Another storm after the last, its depth and length from the repeat's ranges: at startS, or (NaN) a drawn gap after the last cleared.</summary>
+    void AddStorm(double startS = double.NaN)
+    {
+        var d = M.Data.Events.StormRepeat!;
+        int n = _stPeak.Length;
+        double last = _stStartS.Length > 0 ? StormEndS(_stStartS.Length - 1) : 0;
+        double gap = Draw(DrawStorm, n, 0), depth = Draw(DrawStorm, n, 1), hold = Draw(DrawStorm, n, 2);
+        if (double.IsNaN(startS)) startS = last + d.GapMinS + (d.GapMaxS - d.GapMinS) * gap;
+        _stPeak = [.. _stPeak, d.PeakMin * Math.Pow(d.PeakMax / d.PeakMin, depth)];
+        _stHoldS = [.. _stHoldS, d.HoldMinS + (d.HoldMaxS - d.HoldMinS) * hold];
+        _stStartS = [.. _stStartS, startS];
+    }
+
+    /// <summary>The storm drawn last is a repeat nobody has been told of yet.</summary>
+    bool StormSecret => _stPeak.Length > 0 && _time < _stStartS[^1] - Storms()[^1].WarnS;
+
     /// <summary>A storm's insolation scalar at a time: 1 outside it, down to its peak share and back, linear legs.</summary>
     double StormInsolation(int k, double t)
     {
-        var d = M.Data.Events.Storms[k];
+        var d = Storms()[k];
         double x = t - _stStartS[k];
         if (x <= 0) return 1;
         if (x < d.RampS) return 1 - (1 - d.PeakInsolation) * x / d.RampS;
@@ -62,31 +94,32 @@ public sealed partial class Colony
 
     double StormEndS(int k)
     {
-        var d = M.Data.Events.Storms[k];
+        var d = Storms()[k];
         return _stStartS[k] + d.RampS + d.HoldS + d.DecayS;
     }
 
     /// <summary>The inputs phase: the sky now (the lowest insolation of any storm on), and whether outside work holds.</summary>
     void PoseStorm()
     {
-        var storms = M.Data.Events.Storms;
+        if (!_sealed && M.Data.Events.StormRepeat != null && (_stStartS.Length == 0 || _time >= StormEndS(_stStartS.Length - 1))) AddStorm();
+        var storms = Storms();
         double ins = 1, holdBelow = 0;
-        for (int k = 0; k < storms.Count && k < _stStartS.Length; k++)
+        for (int k = 0; k < storms.Length; k++)
         {
             double v = StormInsolation(k, _time);
             if (v < ins) ins = v;
             if (v < 1) holdBelow = Math.Max(holdBelow, storms[k].OutsideHoldBelow);
         }
         _insolation = ins;
-        _outsideHold = ins < holdBelow;
+        _outsideHold = ins < holdBelow || FlareHold;
     }
 
     /// <summary>How much faster panels gather dust now: 1 in clear air, up to 1 + the storm's gain at its peak.</summary>
     double StormDustFactor()
     {
-        var storms = M.Data.Events.Storms;
+        var storms = Storms();
         double f = 1;
-        for (int k = 0; k < storms.Count && k < _stStartS.Length; k++)
+        for (int k = 0; k < storms.Length; k++)
         {
             var d = storms[k];
             if (d.PeakInsolation >= 1) continue;
@@ -100,13 +133,13 @@ public sealed partial class Colony
     bool HeldOutside(int b, int band) => _outsideHold && b >= 0 && !M.BIndoor[b] && band > 0;
 
     /// <summary>A maintenance job holds outside: as any outside work, and a panel cleaning in any band (the storm only lays more dust on).</summary>
-    bool JobHeldOutside(int j) => M.JBuilding[j] >= 0 && ShutDown(M.JBuilding[j]) || _outsideHold && (M.JWear[j] < 0 ? M.JBuilding[j] >= 0 && !M.BIndoor[M.JBuilding[j]] : HeldOutside(M.JBuilding[j], M.JBand[j]));
+    bool JobHeldOutside(int j) => M.JBuilding[j] >= 0 && (ShutDown(M.JBuilding[j]) || Holed(M.JBuilding[j])) || _outsideHold && (M.JWear[j] < 0 ? M.JBuilding[j] >= 0 && !M.BIndoor[M.JBuilding[j]] : HeldOutside(M.JBuilding[j], M.JBand[j]));
 
-    /// <summary>For the goals: storm id's end (s), or -1 if the event table has no such storm.</summary>
+    /// <summary>For the goals: storm id's end (s), or -1 if no such storm has been announced yet.</summary>
     double StormEndOf(string id)
     {
-        var storms = M.Data.Events.Storms;
-        for (int k = 0; k < storms.Count && k < _stStartS.Length; k++) if (storms[k].Id == id) return StormEndS(k);
+        var storms = Storms();
+        for (int k = 0; k < storms.Length; k++) if (storms[k].Id == id) return k == storms.Length - 1 && StormSecret ? -1 : StormEndS(k);
         return -1;
     }
 
@@ -117,13 +150,14 @@ public sealed partial class Colony
     /// <summary>The snapshot's storms: each one's clock (warning, start, peak, end) and the sky now.</summary>
     IReadOnlyList<StormSnap> StormSnapshot()
     {
-        var storms = M.Data.Events.Storms;
-        var list = new List<StormSnap>(storms.Count);
+        var storms = Storms();
+        var list = new List<StormSnap>(storms.Length);
         double sol = M.SolS;
-        for (int k = 0; k < storms.Count && k < _stStartS.Length; k++)
+        for (int k = 0; k < storms.Length; k++)
         {
             var d = storms[k];
             double s0 = _stStartS[k];
+            if (k == storms.Length - 1 && StormSecret) continue; // not announced: not in the picture
             double v = StormInsolation(k, _time);
             var phase = _time < s0 - d.WarnS ? StormPhase.Unseen : _time < s0 ? StormPhase.Warned : _time < s0 + d.RampS ? StormPhase.Rising
                 : _time < s0 + d.RampS + d.HoldS ? StormPhase.Peak : _time < StormEndS(k) ? StormPhase.Clearing : StormPhase.Over;

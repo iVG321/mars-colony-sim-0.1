@@ -16,7 +16,8 @@ namespace MarsColony.View;
 /// Main makes one per game (and a frozen one behind the start menu) and frees it when the game ends.
 ///
 /// Switches it reads (after --): --skip-to SOL, --speed 0-4, --select ID (a building id, or crew:N), --order bump:ID:+1 (up) or
-/// -1 (down),off:ID, --cam base|wide|top|colony|block, --roofs on|off, --overlay power|air, --tab colony|needs|goals|build|earth, --manifest ITEM,COUNT;... (bought after --skip-to), --more, --perf on|off,
+/// -1 (down),off:ID, --cam base|wide|top|colony|block, --roofs on|off, --overlay power|air, --tab colony|needs|goals|build|earth, --manifest ITEM,COUNT;... (bought after --skip-to),
+/// --trouble storm|flare|puncture[,SOLS];... (one on its way, after --skip-to or --load), --more, --perf on|off,
 /// --place KIND,X,Y[,ROT];... (sites placed before --skip-to runs), --ghost KIND,X,Y[,ROT] (placing, the ghost held there, not at the mouse),
 /// --look X,Y,DIST (the camera on that spot).
 /// </summary>
@@ -26,6 +27,7 @@ public partial class GameSession : Node3D
     public event Action? MenuWanted;
     /// <summary>The end screen's buttons: start the same start again, or the main menu.</summary>
     public event Action? RestartWanted, MainMenuWanted;
+    readonly HoleLayer _holes = new();
     EndScreen _end = null!;
     bool _endShown;
     /// <summary>A line for the toast ("Slowed to 1x: ...").</summary>
@@ -160,6 +162,13 @@ public partial class GameSession : Node3D
                 var a = line.Split(',');
                 _live.Order(new ManifestOrder(a[0], a.Length > 1 ? int.Parse(a[1], Inv) : 1));
             }
+        // --trouble KIND[,SOLS];...: a storm, flare or puncture, that many sols from now (else at once, a storm and a flare after their warning)
+        if (args.TryGetValue("trouble", out var tr))
+            foreach (var one in tr.Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var a = one.Split(',');
+                _live.Order(new TroubleOrder(a[0], a.Length > 1 ? double.Parse(a[1], Inv) : a[0] == "storm" ? 2.99 : a[0] == "flare" ? 0.04 : 0));
+            }
         _selected = args.TryGetValue("select", out var sel) ? sel : null;
         // --route ID:x,y;x,y...: the route tool open on vehicle ID with those points drawn (for shots of the route card)
         if (args.TryGetValue("route", out var rt) && rt.IndexOf(':') is var colon and > 0)
@@ -180,6 +189,7 @@ public partial class GameSession : Node3D
             return new Rect2((float)(b.X - hx), (float)(b.Y - hy), (float)(2 * hx), (float)(2 * hy));
         }));
         _world.Ground(s.Ground);
+        AddChild(_holes);
         _scout = new ScoutLayer { ScannedShare = _data.Hints.SurveyRadarDoneShare };
         AddChild(_scout);
         _scout.Build(_host.World, _world.Terrain, s);
@@ -495,6 +505,7 @@ public partial class GameSession : Node3D
                 }
                 else if (id.StartsWith("tech:", StringComparison.Ordinal)) { _hud.Tech.Show(id[5..]); _hudDirty = true; }
                 else if (id.StartsWith("switch:", StringComparison.Ordinal)) { if (s.Buildings.FirstOrDefault(x => x.Id == id[7..]) is { Switchable: true } sb) _live.Order(new SwitchOrder(sb.Id, sb.Off)); _hudDirty = true; }   // HALE-9's row: a home nobody needs shut down, or back on
+                else if (id == "callin:") { foreach (var late in Deck.OutOnOrders(s)) _live.Order(new StopOrder(late.Index)); _hudDirty = true; }
                 else if (id.StartsWith("lab:", StringComparison.Ordinal)) { _live.Order(new LabOrder(id[4..])); _hudDirty = true; }
                 else if (id.StartsWith("survey:", StringComparison.Ordinal))
                 {
@@ -616,6 +627,7 @@ public partial class GameSession : Node3D
             if (_buildings.NeedsBuild(s)) { _buildings.Build(s, _data); _buildings.SetCutaway(_buildings.Cutaway); _locks.Build(s, _data); _hudDirty = true; }
             _locks.Apply(s);
             _world.Apply(s);
+            _holes.Apply(s);
             _buildings.Apply(s, _world.Night);
             _buildings.CabinLights(s, _world.Night);
             _buildings.Labels(s, Tags(s));

@@ -109,7 +109,7 @@
           "x": -16,
           "y": -8,
           "start": {
-            "spares_kg": 2000,
+            "spares_kg": 2000, "patch_kit_kg": 5,
             "food_kg": 3000,
             "n2_bottled_kg": 300
           }
@@ -120,7 +120,7 @@
           "x": -30,
           "y": -8,
           "start": {
-            "spares_kg": 2000,
+            "spares_kg": 2000, "patch_kit_kg": 5,
             "n2_bottled_kg": 300
           }
         },
@@ -130,7 +130,7 @@
           "x": -44,
           "y": -8,
           "start": {
-            "spares_kg": 2000,
+            "spares_kg": 2000, "patch_kit_kg": 5,
             "food_kg": 3000
           }
         },

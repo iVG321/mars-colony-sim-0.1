@@ -230,6 +230,7 @@ public static partial class Deck
         var (o2, co2, _, _) = Air(s);
         if (o2 is { } lo && lo < hypoxia) needs.Add(new Need(string.Format(Inv, "Cabin O₂ {0:0.0} kPa", lo), string.Format(Inv, "under the hypoxia line ({0:0} kPa): the crew's O₂ is draining", hypoxia), Tone.Critical, "o2", null));
         if (co2 is { } hi && hi > co2Danger) needs.Add(new Need(string.Format(Inv, "Cabin CO₂ {0:0.0} kPa", hi), string.Format(Inv, "over the danger line ({0:0} kPa)", co2Danger), Tone.Critical, "co2", null));
+        needs.AddRange(TroubleNeeds(s, data));
         // every room past an alarm line, each by its own temperature (a few by name, the rest counted)
         double coldHarm = data.Crew.Need("cold_harm_k"), hotHarm = data.Crew.Need("hot_harm_k"), coldAlarm = data.Crew.Need("cold_alarm_k"), hotAlarm = data.Crew.Need("hot_alarm_k");
         int tempRows = 0, tempMore = 0;
@@ -282,6 +283,7 @@ public static partial class Deck
         {
             if (b.WornOut) { worn++; firstWorn ??= b.Id; continue; }
             if (b.Off) { off++; firstOff ??= b.Id; continue; }
+            if (b.Hole != null) continue; // a holed room has its own row (DeckTrouble.cs)
             if (!cutsBy.TryGetValue(b.Id, out var cuts)) continue;
             if (b.Heat != null) cuts = cuts.Where(c => c.Part is not ("Heater (life support)" or "Heater (comfort)" or "Radiator pump")).ToList(); // a room's heat speaks by its temperature above
             if (cuts.Any(c => c.Reason == CutWhy.InputShort)) cuts = cuts.Where(c => !(c.Reason == CutWhy.InputShort && TopsUpFullCabin(s, data, b, c.Part))).ToList();
@@ -380,6 +382,7 @@ public static partial class Deck
         needs.AddRange(EarthNeeds(s, f, data));
         needs.AddRange(StormNeeds(s, f));
         needs.AddRange(Hints(s, f, data));
+        needs.AddRange(TroubleHints(s, data));
         var sorted = needs.OrderByDescending(n => n.Tone).ToList();   // a stable sort: same tone keeps its order
         LiftRow(sorted, data.Hints);
         return sorted.Take(MaxNeeds).ToList();
@@ -488,7 +491,8 @@ public static partial class Deck
         var cuts = s.Cuts.Where(c => c.BuildingId == b.Id).ToList();
         string why = Why.Line(b, cuts);
         bool anyBroken = b.Wear.Any(w => w.Broken);
-        var (status, tone) = b.WornOut ? ("broken", Tone.Critical) : anyBroken ? ("part broken", Tone.Critical) : b.ShutDown ? ("shut down", Tone.Notice) : b.Off ? (b.Beds > 0 ? "off, heat stays on" : "switched off", Tone.Notice)
+        var (status, tone) = b.Hole is { } hole ? (hole switch { HolePhase.Open => "holed", HolePhase.Shut => "holed, shut", HolePhase.Curing => "patch curing", _ => "refilling" }, hole <= HolePhase.Shut ? Tone.Critical : Tone.Notice)
+            : b.WornOut ? ("broken", Tone.Critical) : anyBroken ? ("part broken", Tone.Critical) : b.ShutDown ? ("shut down", Tone.Notice) : b.Off ? (b.Beds > 0 ? "off, heat stays on" : "switched off", Tone.Notice)
             : Why.WarmingUp(b) ? ("warming up", Tone.Good)
             : b.Heat is { } hv && (hv.TempK < hv.LifeSupportFloorK - 0.5 || hv.TempK > hv.CoolAboveK + 2) ? (hv.TempK < hv.LifeSupportFloorK ? "cold" : "hot", Tone.Warning)
             : cuts.Count > 0 ? (cuts.Any(c => c.GotPerS <= 1e-12) ? "cut" : "cut back", Tone.Warning)
@@ -727,13 +731,14 @@ public static partial class Deck
         OrderEndWhy.NothingToCarry => ("can't: nothing on the pad for a site", Tone.Warning),
         OrderEndWhy.PlantIdle => ("can't: the plant has no work now", Tone.Warning),
         OrderEndWhy.Gone => ("can't: the building is gone", Tone.Warning),
+        OrderEndWhy.Holed => ("can't: a hole in its hull, nobody goes in till it is mended", Tone.Warning),
         _ => ("", Tone.Calm),
     };
 
     static string ShortEnd(OrderEndSnap e) => e.Why switch
     {
         OrderEndWhy.Done => "done", OrderEndWhy.Stopped => "stopped", OrderEndWhy.NoKit => "can't: no kit",
-        OrderEndWhy.NothingToCarry => "can't: pad empty", OrderEndWhy.PlantIdle => "can't: no work", OrderEndWhy.Gone => "can't: gone", _ => "",
+        OrderEndWhy.NothingToCarry => "can't: pad empty", OrderEndWhy.PlantIdle => "can't: no work", OrderEndWhy.Gone => "can't: gone", OrderEndWhy.Holed => "can't: holed", _ => "",
     };
 
     /// <summary>The toast after a Jobs cell click: who, which work, the new level and what it does to them.</summary>
@@ -756,10 +761,10 @@ public static partial class Deck
         : c.Doing == CrewDoing.Hauling && nowS >= c.T1 ? (c.CarryKg <= 0 ? "waiting for a load" : c.AtId == c.JobFor ? "unloading kit" : "loading the cart")
         : c.Doing switch
     {
-        CrewDoing.Sleeping => "asleep", CrewDoing.Chore => c.Job == CrewJob.Go ? "sent out" : "on a chore", CrewDoing.Walking => c.Job == CrewJob.Eat ? "to a meal" : "walking",
+        CrewDoing.Sleeping => "asleep", CrewDoing.Chore => c.Job == CrewJob.Go ? "sent out" : c.Job == CrewJob.Patch ? "fetching a patch kit" : "on a chore", CrewDoing.Walking => c.Job == CrewJob.Eat ? "to a meal" : "walking",
         CrewDoing.WaitingLock => "in the airlock", CrewDoing.Hauling => "hauling kit", CrewDoing.Building => "building", CrewDoing.Tending => "tending",
         CrewDoing.FetchingSpares => "fetching spares", CrewDoing.Repairing => "repairing", CrewDoing.Cleaning => "cleaning panels", CrewDoing.Operating => "running a plant",
-        CrewDoing.Eating => "eating", CrewDoing.Resting => "resting", CrewDoing.Driving => "aboard", _ => c.Job == CrewJob.Go ? "sent there" : "off duty",
+        CrewDoing.Eating => "eating", CrewDoing.Resting => "resting", CrewDoing.Sheltering => "sheltering", CrewDoing.Patching => "patching the hull", CrewDoing.Driving => "aboard", _ => c.Job == CrewJob.Go ? "sent there" : "off duty",
     };
 
     /// <summary>Who works at a building and who is on the way to it (or busy for it elsewhere: at the pad for its kit), by name.</summary>
@@ -827,6 +832,7 @@ public static partial class Deck
     public static string? AirTag(ColonySnapshot s, BuildingSnap b, IReadOnlyDictionary<string, AirSnap> airBySite)
     {
         if (!b.Indoor || !airBySite.TryGetValue(b.Site, out var a) || a.VolumeM3 <= 0) return null;
+        if (b.Hole is not null and not HolePhase.Open && HoleIn(s, b.Id) is { } ho) return string.Format(Inv, "{0}: shut, {1:0} kPa of air", b.Name, ho.RoomKpa);
         return string.Format(Inv, "{0}: {3}  O₂ {1:0.0}  CO₂ {2:0.00} kPa", b.Name, a.O2Kpa, a.Co2Kpa, b.Heat is { } v ? Cdeg(v.TempK) : "");
     }
 

@@ -94,7 +94,10 @@ its card shows what is left in its main product's terms, and the forecast names 
   share; under `spine.json wear.worn_below` the output falls toward `worn_output_at_zero` and a repair is posted; at zero it is off.
   A finished repair sets it to new; the spares leave as scrap. Nothing latches: a job is open exactly while the part is worn.
 - On a solar **generator**, `dust_loss_per_sol` takes output; under `wear.clean_below` a cleaning job (`clean_h`, no spares) is posted.
+- **sensor** with `"law": "hatch"` on a room: a hole in its hull (events.json `hull_strikes`) empties it of people and shuts its hatches, and only
+  rooms with one can be holed. A shut room's air is on nets of its own till it is patched and refilled; its machines stay on the site's.
 - A scenario's pad gets spares with `"start": { "spares_kg": N }` on its building.
+- Hull patch kits: the pad's `patch_kit` store (`"start": { "patch_kit_kg": 2 }` is four). One mends one hole.
 - A scenario's `"running_h": N` (default 0) opens the colony as if it had run N hours: every generator standing at the start is that far into its life, so a reactor is past its ramp at the first tick (the dev colonies use it so they open settled).
 
 ## Plants (industry)

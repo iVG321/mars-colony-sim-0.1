@@ -96,5 +96,7 @@ internal sealed class SitePlan
 /// Start: the scenario's starting stores (only when the colony is made).</summary>
 internal readonly record struct LayoutEntry(string Kind, string Id, int Site, double X, double Y, double Rot, byte State, IReadOnlyDictionary<string, double>? Start)
 {
+    /// <summary>A room shut off for a hole: its air is its own and its hatches are closed (Hull.cs).</summary>
+    public bool Shut { get; init; }
     public const byte Standing = 0, UnderWay = 1, ComingDown = 2;
 }
