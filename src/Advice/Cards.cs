@@ -67,6 +67,7 @@ public static class Cards
             CrewDoing.Dead => $"Dead, by {Name(c.AtId)}",
             CrewDoing.Sleeping => $"Asleep in {Name(c.AtId)}",
             CrewDoing.Indoors => c.Job == CrewJob.Go ? $"At {Name(c.AtId)}, as you said" : $"Off duty in {Name(c.AtId)}",
+            CrewDoing.Chore when c.Job == CrewJob.Patch => $"Fetching a patch kit from the cargo pad for {jobFor} (suited)",
             CrewDoing.Chore => c.ToSpot ? (c.SurveyShare >= 1 ? "Surveyed this spot for ice (suited): back when the stay is up" : c.SurveyShare >= 0 ? $"Surveying for ice here (suited): {c.SurveyShare * 100:0}%" : "At the spot you sent them to (suited)") : c.Job == CrewJob.Go ? $"At {Name(c.AtId)}, as you said (suited)" : $"Checking {Name(c.AtId)} (suited, outside)",
             CrewDoing.Walking => c.ToSpot && c.Outside ? "Walking to the spot you picked (suited)" : $"Walking to {Name(c.AtId)}" + Purpose(c, jobFor) + (c.Outside ? " (suited)" : ""),
             CrewDoing.WaitingLock => $"In the airlock, waiting for a cycle ({(c.Outside ? "coming in" : "going out")})",

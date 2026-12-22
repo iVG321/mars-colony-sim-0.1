@@ -201,8 +201,8 @@ public sealed partial class Colony
 
     double KitLevel(int site) => M.ResPatch >= 0 && M.SiteKitPad[site] >= 0 ? NetLevelNow(M.SiteNet[site, M.ResPatch]) : 0;
 
-    /// <summary>Who patches hole h: the nearest colonist to the pad with free hands, someone awake and on no order of the player's first. -1
-    /// with no kit on the pad or nobody free.</summary>
+    /// <summary>Who patches hole h: the nearest colonist to the pad with free hands, someone awake first. Never one on the player's order or one who never repairs (the
+    /// shut room can wait: HALE-9 asks the player to send someone). -1 with no kit on the pad or nobody free.</summary>
     int FindPatcher(int h, StrikeDef d)
     {
         var m = M;
@@ -211,9 +211,9 @@ public sealed partial class Colony
         int pad = m.SiteKitPad[site], best = -1; double least = double.PositiveInfinity;
         for (int i = 0; i < _alive.Length; i++)
         {
-            if (!_alive[i] || _home[i] != site || _cPhase[i] is Riding or InLock || _cCarry[i] > 0 || _cJob[i] == JobPatch || Sick(i)) continue;
+            if (!_alive[i] || _home[i] != site || _cPhase[i] is Riding or InLock || _cCarry[i] > 0 || _cJob[i] == JobPatch || Sick(i) || Ordered(i) || !Does(i, WorkKind.Repair)) continue;
             var (x, y) = PositionAt(i, _time);
-            double cost = Math.Abs(x - m.BX[pad]) + Math.Abs(y - m.BY[pad]) + (Ordered(i) ? 1e6 : 0) + (NightFor(i, _time) ? 1e3 : 0);
+            double cost = Math.Abs(x - m.BX[pad]) + Math.Abs(y - m.BY[pad]) + (NightFor(i, _time) ? 1e3 : 0);
             if (cost < least) { least = cost; best = i; }
         }
         return best;

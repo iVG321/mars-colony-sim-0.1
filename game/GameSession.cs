@@ -169,7 +169,7 @@ public partial class GameSession : Node3D
             foreach (var one in tr.Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
                 var a = one.Split(',');
-                _live.Order(new TroubleOrder(a[0], a.Length > 1 ? double.Parse(a[1], Inv) : a[0] == "storm" ? 3.1 : a[0] == "flare" ? 0.045 : 0));
+                _live.Order(new TroubleOrder(a[0], a.Length > 1 ? double.Parse(a[1], Inv) : a[0] == "storm" ? 2.99 : a[0] == "flare" ? 0.04 : 0));
             }
         _selected = args.TryGetValue("select", out var sel) ? sel : null;
         // --route ID:x,y;x,y...: the route tool open on vehicle ID with those points drawn (for shots of the route card)

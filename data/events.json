@@ -51,7 +51,7 @@
     "_about": "Hull punctures (trouble, 12-22; old scenario_p0 events.strike): a micrometeoroid holes one room. Only rooms with a hatch sensor and no soil over them, never the first home, never a room that is the only way between two others. Nobody knows of one before it comes, the forecast included.",
     "first_sol": { "value": 60, "unit": "sol", "status": "lever", "source": "old events.strike first_sol", "note": "None before this sol" },
     "gap_sols": { "value": 120, "unit": "sol", "status": "lever", "source": "old events.strike gap_at_ref_area", "note": "Mean gap with gap_ref_m2 of hull that can be hit; in proportion shorter with more" },
-    "gap_ref_m2": { "value": 200, "unit": "m2", "status": "lever", "source": "old events.strike ref_area 60 m2 (about one module)", "note": "Raised from the old 60: rooms here are bigger and a colony of 12 has about 300 m2 of them, which would be a hole every 24 sols" },
+    "gap_ref_m2": { "value": 100, "unit": "m2", "status": "lever", "source": "old events.strike ref_area 60 m2 (about one module)", "note": "Raised from the old 60, rooms here are bigger. A colony of 12 has 120 to 270 m2 that can be hit (workshop, lab, and quarters that nothing docks beyond): a hole every 45 to 100 sols" },
     "gap_min_sols": { "value": 8, "unit": "sol", "status": "lever", "source": "old events.strike min_gap", "note": "The mean gap never falls under this, however big the colony" },
     "gap_spread": { "value": 0.5, "unit": "1", "status": "lever", "source": "old events.strike: each gap even between half and one and a half times the mean" },
     "min_mm": { "value": 6, "unit": "mm", "status": "placeholder", "source": "old events.strike min_mm" },

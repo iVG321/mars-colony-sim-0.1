@@ -183,7 +183,7 @@ public sealed partial class Colony
         for (int k = m.SitePlaceStart[site]; k < m.SitePlaceStart[site + 1]; k++)
         {
             int p = m.SitePlaceList[k];
-            if (Holed(m.PBuilding[p])) continue;
+            // (a home shut for a hole still counts: it is open again in hours, and HALE-9 would buy another house for a ship weeks out)
             if (!SwitchedOff(m.PBuilding[p]) || (p < _placeTaken.Length && _placeTaken[p] > 0)) n += m.PSeats[p];
         }
         return (int)Math.Round(n);
