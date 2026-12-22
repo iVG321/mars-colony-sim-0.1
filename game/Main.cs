@@ -50,6 +50,7 @@ public partial class Main : Node3D
         if (_args.TryGetValue("press", out var press))
             foreach (var p in press.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) _press.Enqueue(p);
 
+        SoundDesk.Open(this, _dataDir, _args);
         _menu = new MenuScreen { Slots = () => _slots, LastSaveText = LastSaveText };
         AddChild(_menu);
         _menu.NewGamePressed += tight => StartNew(tight, 0, new Dictionary<string, string>(StringComparer.Ordinal) { ["lessons"] = "" }, speed: 1);   // --lessons for a game started from the command line

@@ -113,6 +113,7 @@ public sealed partial class MenuScreen : CanvasLayer
             case "load": ShowSlots(save: false); break;
             case "save": ShowSlots(save: true); break;
             case "settings": ShowSettings(); break;
+            case "sound": ShowSound(); break;
             default: ShowMain(); break;
         }
     }
@@ -234,12 +235,7 @@ public sealed partial class MenuScreen : CanvasLayer
             "On: a new warning or critical row in Needs you drops 6x and 10x to 1x");
         lessons = Button("", () => { GameSettings.SetLessons(!GameSettings.Lessons); Refresh(); },
             "On: HALE-9 explains the first things in a new game, one at a time, from the first one again");
-        volume = Button("", () =>
-        {
-            float v = GameSettings.Volume >= 0.999f ? 0 : Mathf.Snapped(GameSettings.Volume + 0.2f, 0.2f);
-            GameSettings.SetVolume(v);
-            Refresh();
-        }, "A placeholder: the game has no sounds yet");
+        volume = Button("", ShowSound, "How loud: the world, HALE-9's signals, the console");
         void Refresh()
         {
             window!.Text = $"Display: {GameSettings.WindowText}";
@@ -247,12 +243,49 @@ public sealed partial class MenuScreen : CanvasLayer
             scale!.Text = $"UI scale: {GameSettings.ScaleText}";
             slow!.Text = $"Auto-slow on warnings: {(GameSettings.AutoSlow ? "on" : "off")}";
             lessons!.Text = $"HALE-9's first lessons: {(GameSettings.Lessons ? "on" : "off")}";
-            volume!.Text = $"Volume: {GameSettings.VolumeText} (no sounds yet)";
+            volume!.Text = $"Sound: {GameSettings.VolumeText}";
         }
         Refresh();
         foreach (var b in new[] { window, size, scale, slow, lessons, volume }) _buttons.AddChild(b);
         _buttons.AddChild(Button("Back", ShowMain));
         Hint("Click a line to change it; it applies now and is kept for the next start");
+    }
+
+    /// <summary>The volumes: a slider each, heard as they move.</summary>
+    void ShowSound()
+    {
+        Clear("Sound", _backdrop.Color.A);
+        _back = ShowSettings;
+        var sliders = new List<HSlider>();
+        void Slider(string name, string tip, float value)
+        {
+            var row = new HBoxContainer { CustomMinimumSize = new Vector2(ButtonW, ButtonH), TooltipText = tip };
+            var label = new Label { Text = name, CustomMinimumSize = new Vector2(ButtonW * 0.42f, 0), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+            var number = new Label { CustomMinimumSize = new Vector2(ButtonW * 0.14f, 0), HorizontalAlignment = HorizontalAlignment.Right, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+            foreach (var l in new[] { label, number }) l.AddThemeFontSizeOverride("font_size", ButtonFont);
+            var bar = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = Math.Round(value * 100), FocusMode = Control.FocusModeEnum.None, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, TooltipText = tip };
+            number.Text = $"{bar.Value:0}%";
+            sliders.Add(bar);
+            bar.ValueChanged += v =>
+            {
+                number.Text = $"{v:0}%";
+                GameSettings.SetVolumes((float)sliders[0].Value / 100, (float)sliders[1].Value / 100, (float)sliders[2].Value / 100, (float)sliders[3].Value / 100);
+            };
+            bar.DragEnded += _ => { GameSettings.SaveSound(); SoundDesk.Current?.Ui(sliders.IndexOf(bar) == 2 ? "clear" : "click"); };      // a taste of it
+            row.AddChild(label); row.AddChild(bar); row.AddChild(number);
+            _buttons.AddChild(row);
+        }
+        Slider("Everything", "All of it together", GameSettings.Volume);
+        Slider("The world", "Wind, machines, airlocks, rovers and boots", GameSettings.WorldVolume);
+        Slider("HALE-9", "Alarms, warnings and good news", GameSettings.SignalVolume);
+        Slider("Console", "Keys and buttons", GameSettings.UiVolume);
+        Button? mute = null;
+        mute = Button("", () => { GameSettings.SetMuted(!GameSettings.Muted); Words(); }, "All sound off, the sliders kept as they are");
+        void Words() => mute!.Text = $"Mute: {(GameSettings.Muted ? "on" : "off")}";
+        Words();
+        _buttons.AddChild(mute);
+        _buttons.AddChild(Button("Back", () => { GameSettings.SaveSound(); ShowSettings(); }));
+        Hint("Outside is quiet and dull: there is hardly any air to carry a sound");
     }
 
     void Clear(string subtitle, float dim)

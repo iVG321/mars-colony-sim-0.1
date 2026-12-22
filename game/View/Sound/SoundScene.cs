@@ -1,0 +1,268 @@
+using System.Diagnostics;
+using MarsColony.Advice;
+using MarsColony.Snapshot;
+
+namespace MarsColony.View;
+
+/// <summary>
+/// What one colony sounds like from where the camera is: reads snapshots, never writes. Every loop is one voice however many buildings make it
+/// (their loudness summed, the near ones counting most), so the cost is one short pass over the buildings a few times a second.
+/// A machine is heard only as far as it runs; a room hums only while it has power; a new line in the log or in Needs you makes its sound once.
+/// </summary>
+public sealed class SoundScene
+{
+    const double EveryS = 0.1;
+
+    readonly SoundDesk _desk;
+    readonly SoundBook _book;
+    readonly float _ear2, _viewShare, _deaf, _closeM, _farM, _walls, _edgeM, _outHz, _outRoomHz, _stormHz, _wallsHz, _roomHz, _paused, _menu, _fast, _fastGap, _bootsM, _strideS;
+    readonly float _full;
+    readonly int _bootsTop, _bootDust, _bootDeck, _lockOut, _lockIn, _spinUp, _spinDown;
+
+    // per building, made again when the layout moves
+    int _layout = int.MinValue, _count;
+    int[] _sound = Array.Empty<int>();         // its loop, or -1
+    ulong[] _powered = Array.Empty<ulong>();   // which of its parts take power
+    float[] _run = Array.Empty<float>();       // how hard it ran when last looked at
+    int[] _cycling = Array.Empty<int>();
+    // per sound, outside then inside: loudness squared, and that times its side
+    readonly float[] _sum, _side;
+
+    ColonySnapshot? _seen;
+    double _at = double.NegativeInfinity, _stepAt;
+    double _logSol = double.NaN;
+    readonly List<(int Crew, float D2)> _near = new();
+    bool _otherFoot;
+
+    readonly Dictionary<string, double> _rows = new(StringComparer.Ordinal);      // a need's key: when it was last on the list (real s)
+    bool _rowsPrimed;
+    int _again;
+    double _againAt = double.PositiveInfinity;
+
+    public SoundScene(SoundDesk desk)
+    {
+        _desk = desk; _book = desk.Book;
+        float M(string k) => _book.Mix(k);
+        _ear2 = M("ear_m") * M("ear_m"); _viewShare = M("view_share"); _deaf = M("deaf_m"); _closeM = M("close_view_m"); _farM = M("far_view_m");
+        _walls = Mathf.DbToLinear(M("walls_db")); _edgeM = M("room_edge_m");
+        _outHz = M("outside_hz"); _outRoomHz = M("outside_in_room_hz"); _stormHz = M("storm_hz"); _wallsHz = M("walls_hz"); _roomHz = M("room_hz");
+        _full = Mathf.DbToLinear(M("world_db")); _paused = _full * Mathf.DbToLinear(M("paused_db")); _menu = _full * Mathf.DbToLinear(M("menu_db")); _fast = Mathf.DbToLinear(M("fast_db")); _fastGap = M("fast_gap");
+        _bootsM = M("boots_view_m"); _bootsTop = (int)M("boots_top_speed"); _strideS = M("stride_s");
+        _bootDust = _book.Of("boot_dust"); _bootDeck = _book.Of("boot_deck"); _lockOut = _book.Of("lock_out"); _lockIn = _book.Of("lock_in"); _spinUp = _book.Of("spin_up"); _spinDown = _book.Of("spin_down");
+        _sum = new float[_book.Sounds.Count * 2]; _side = new float[_sum.Length];
+    }
+
+    /// <summary>Every frame. focus: the spot the camera looks at (scene); view: how far off it stands; right: the camera's right on the ground;
+    /// storm: how deep a dust storm is, 0 to 1; speed: the speed's step (0 paused); menu: under a menu or behind the start screen.</summary>
+    public void Hear(ColonySnapshot s, double now, Vector3 focus, float view, Vector3 right, float storm, int speed, bool menu)
+    {
+        double wall = Time.GetTicksMsec() / 1000.0;
+        bool fresh = !ReferenceEquals(s, _seen);
+        if (wall - _at < EveryS) { if (speed > 0 && !menu) Boots(s, now, focus, view, right, speed, wall); return; }
+        long t0 = Stopwatch.GetTimestamp();
+        _at = wall;
+        bool first = _seen == null;
+        _seen = s;
+        if (s.LayoutVersion != _layout || s.Buildings.Count != _count) { Lay(s); }
+
+        float near = 1 - Mathf.SmoothStep(_closeM, _farM, view);      // 1 in among them, 0 from above
+        float off2 = view * _viewShare * view * _viewShare;
+        float fast = speed > 1 ? Mathf.Pow(_fast, speed - 1) : 1, gap = 1 + _fastGap * Math.Max(0, speed - 1);
+        float walls = Mathf.Lerp(_walls, 1, near);
+        Array.Clear(_sum); Array.Clear(_side);
+        float roomAt = float.MaxValue, roomRun = 0;
+        (int B, float Gain, float Pan) stopped = (-1, 0, 0), started = (-1, 0, 0);
+        double fx = focus.X, fy = -focus.Z;
+        for (int b = 0; b < _count; b++)
+        {
+            var q = s.Buildings[b];
+            float dx = (float)(q.X - fx), dy = (float)(q.Y - fy);
+            float run = _sound[b] >= 0 || q.Indoor ? Running(q, _powered[b]) : 0;
+            float was = _run[b];
+            _run[b] = run;
+            if (dx > _deaf || dx < -_deaf || dy > _deaf || dy < -_deaf) { if (q.Lock is { } far) _cycling[b] = far.Cycling; continue; }
+            if (q.Indoor && q.Work == null)
+            {
+                float ex = Mathf.Max(0, Mathf.Abs(dx) - (float)q.HalfX), ey = Mathf.Max(0, Mathf.Abs(dy) - (float)q.HalfY), e = ex * ex + ey * ey;
+                if (e < roomAt) { roomAt = e; roomRun = run; }
+            }
+            int sound = q.Work is { } work ? (work.Crew > 0 ? _book.Site : -1) : _sound[b];
+            if (q.Work != null) run = 1;
+            if (sound < 0 && q.Lock == null) continue;
+            float g = Loud(dx * dx + dy * dy + off2), pan = Side(dx, dy, right, view);
+            if (q.Indoor) g *= walls;
+            if (sound >= 0)
+            {
+                if (run > 0.02f) Add(sound, q.Indoor, g * Mathf.Sqrt(run), pan);
+                if (!first && q.Work == null)
+                {
+                    if (was > 0.15f && run <= 0.02f && g > stopped.Gain) stopped = (b, g, pan);
+                    if (was <= 0.02f && run > 0.15f && g > started.Gain) started = (b, g, pan);
+                }
+            }
+            if (q.Lock is { } lk)
+            {
+                if (lk.Cycling > _cycling[b] && !first) _desk.Shot(ComingIn(s, q.Id) ? _lockIn : _lockOut, g * fast, pan, true, gap);
+                _cycling[b] = lk.Cycling;
+            }
+        }
+        foreach (var v in s.Vehicles)
+        {
+            if (!v.Moving) continue;
+            var at = v.PoseAt(now);
+            float dx = (float)(at.X - fx), dy = (float)(at.Y - fy);
+            Add(_book.OfVehicle(v.Kind), false, Loud(dx * dx + dy * dy + off2), Side(dx, dy, right, view));
+        }
+        foreach (var h in s.Holes)
+        {
+            if (h.Phase != HolePhase.Open) continue;
+            float dx = (float)(h.X - fx), dy = (float)(h.Y - fy);
+            Add(_book.Hole, true, Loud(dx * dx + dy * dy + off2) * walls, Side(dx, dy, right, view));
+        }
+        if (stopped.B >= 0) _desk.Shot(_spinDown, stopped.Gain * fast, stopped.Pan, s.Buildings[stopped.B].Indoor, gap);
+        if (started.B >= 0) _desk.Shot(_spinUp, started.Gain * fast, started.Pan, s.Buildings[started.B].Indoor, gap);
+
+        // in a room: the wind goes behind the wall and the room's own hum takes over, if it has power
+        float inRoom = near * Mathf.Clamp(1 - Mathf.Sqrt(roomAt) / _edgeM, 0, 1);
+        _desk.Clear();
+        for (int i = 0; i < _sum.Length; i++)
+        {
+            if (_sum[i] <= 0) continue;
+            float g = Mathf.Sqrt(_sum[i]), sat = g / Mathf.Pow(1 + g * g * g * g, 0.25f);      // a hundred fans are louder than one, never a hundred times
+            _desk.Loop(i / 2, i % 2 == 1, sat * fast, _side[i] / _sum[i]);
+        }
+        storm = Mathf.Clamp(storm, 0, 1);
+        _desk.Loop(_book.Wind, false, (1 - 0.7f * storm) * Mathf.Lerp(1, 0.6f, inRoom), 0, bed: true);
+        _desk.Loop(_book.Storm, false, Mathf.Sqrt(storm) * Mathf.Lerp(1, 0.75f, inRoom), 0, bed: true);
+        _desk.Loop(_book.Room, true, inRoom * roomRun, 0, bed: true);
+        _desk.World(menu ? _menu : speed == 0 ? _paused : _full, Mathf.Lerp(Mathf.Lerp(_outHz, _stormHz, storm), _outRoomHz, inRoom), Mathf.Lerp(_wallsHz, _roomHz, near));
+
+        if (fresh) Log(s, fast, gap);
+        if (speed > 0 && !menu) FindWalkers(s, now, focus, view, speed); else _near.Clear();
+        _desk.Spent((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+    }
+
+    /// <summary>The rows of Needs you as they stand (a few times a second): a new warning or alarm is heard once; an alarm left standing comes back
+    /// a couple of times, quieter, then lets the player be.</summary>
+    public void Needs(IReadOnlyList<Need> needs, bool running)
+    {
+        double wall = Time.GetTicksMsec() / 1000.0;
+        Tone worst = Tone.Calm, news = Tone.Calm;
+        foreach (var n in needs)
+        {
+            if (_book.OfNeed(n.Tone) < 0) continue;
+            string key = (n.BuildingId ?? n.Cell) + "|" + n.Tone;
+            if (_rowsPrimed && (!_rows.TryGetValue(key, out double last) || wall - last > _book.QuietS) && n.Tone > news) news = n.Tone;
+            _rows[key] = wall;
+            if (n.Tone > worst) worst = n.Tone;
+        }
+        bool first = !_rowsPrimed;
+        _rowsPrimed = true;
+        if (first) return;      // a loaded game: old troubles are not news
+        if (news > Tone.Calm)
+        {
+            _desk.Shot(_book.OfNeed(news), 1, 0, true);
+            if (news == Tone.Critical) { _again = 0; _againAt = wall + Wait(0); }
+        }
+        if (worst < Tone.Critical) { _againAt = double.PositiveInfinity; return; }
+        if (!running) { if (_againAt < wall + 5) _againAt = wall + 5; return; }      // the clock stands: the player is on it
+        if (wall < _againAt) return;
+        _again++;
+        _desk.Shot(_book.OfNeed(Tone.Critical), Mathf.Pow(_book.AgainGain, _again), 0, true);
+        _againAt = wall + Wait(_again);
+    }
+
+    double Wait(int i) => i < _book.AgainS.Length ? _book.AgainS[i] : double.PositiveInfinity;
+
+    void Lay(ColonySnapshot s)
+    {
+        bool same = s.Buildings.Count == _count;
+        _layout = s.LayoutVersion; _count = s.Buildings.Count;
+        if (!same) { _sound = new int[_count]; _powered = new ulong[_count]; _run = new float[_count]; _cycling = new int[_count]; }
+        for (int b = 0; b < _count; b++)
+        {
+            var q = s.Buildings[b];
+            _sound[b] = _book.OfBuilding(q.Kind);
+            ulong mask = 0;
+            for (int p = 0; p < q.Parts.Count && p < 64; p++)
+                foreach (var (res, _) in q.Parts[p].In) if (res == "power") mask |= 1ul << p;
+            _powered[b] = mask;
+            _run[b] = Running(q, mask);      // a new layout is no news: nothing starts or stops by it
+            _cycling[b] = q.Lock?.Cycling ?? 0;
+        }
+    }
+
+    /// <summary>How hard it runs now, 0 to 1: its busiest part that takes power (a valve makes no noise), or for a power source whether it gives any.</summary>
+    static float Running(BuildingSnap q, ulong powered)
+    {
+        if (powered == 0)
+        {
+            for (int f = 0; f < q.Flows.Count; f++) if (q.Flows[f].PerS > 1 && q.Flows[f].Resource == "power") return 1;
+            return 0;
+        }
+        double run = 0;
+        for (int p = 0; p < q.Parts.Count && p < 64; p++) if ((powered >> p & 1) != 0 && q.Parts[p].Run > run) run = q.Parts[p].Run;
+        return (float)Math.Min(1, run);
+    }
+
+    float Loud(float d2) => d2 >= _deaf * _deaf ? 0 : 1 / Mathf.Sqrt(1 + d2 / _ear2 * (1 + d2 / (_ear2 * 6))) * (1 - d2 / (_deaf * _deaf));
+
+    static float Side(float dx, float dy, Vector3 right, float view) => Mathf.Clamp((dx * right.X - dy * right.Z) / (0.7f * view + 4), -1, 1);
+
+    void Add(int sound, bool inside, float g, float pan)
+    {
+        int i = sound * 2 + (inside ? 1 : 0);
+        _sum[i] += g * g; _side[i] += g * g * pan;
+    }
+
+    /// <summary>The last to reach that lock came from the outside.</summary>
+    static bool ComingIn(ColonySnapshot s, string lockId)
+    {
+        double latest = double.NegativeInfinity; bool outside = false;
+        foreach (var c in s.Colonists)
+            if (c.Doing == CrewDoing.WaitingLock && c.T1 > latest && c.AtId == lockId) { latest = c.T1; outside = c.Outside; }
+        return outside;
+    }
+
+    void Log(ColonySnapshot s, float fast, float gap)
+    {
+        if (s.Log.Count == 0) { if (double.IsNaN(_logSol)) _logSol = s.Sol; return; }
+        double newest = s.Log[^1].Sol;
+        if (double.IsNaN(_logSol)) { _logSol = newest; return; }      // a loaded game's past
+        if (newest <= _logSol) return;
+        for (int i = s.Log.Count - 1; i >= 0 && s.Log[i].Sol > _logSol; i--)
+            if (_book.OfEvent(s.Log[i].Kind) is var e and >= 0) _desk.Shot(e, _book.Sounds[e].Bus == "world" ? fast : 1, 0, true, gap);
+        _logSol = newest;
+    }
+
+    // ---- boots: the two walkers nearest the spot looked at, close up, up to a speed where steps still make sense
+    void FindWalkers(ColonySnapshot s, double now, Vector3 focus, float view, int speed)
+    {
+        _near.Clear();
+        if (view > _bootsM || speed > _bootsTop) return;
+        float reach = view * 0.5f; reach *= reach;
+        for (int i = 0; i < s.Colonists.Count; i++)
+        {
+            var c = s.Colonists[i];
+            if (!c.Alive || now <= c.T0 || now >= c.T1 || (c.X0 == c.X1 && c.Y0 == c.Y1)) continue;
+            var (x, y) = c.At(now);
+            float dx = (float)x - focus.X, dy = (float)y + focus.Z, d2 = dx * dx + dy * dy;
+            if (d2 > reach) continue;
+            if (_near.Count < 2) _near.Add((i, d2));
+            else { int worse = _near[0].D2 > _near[1].D2 ? 0 : 1; if (d2 < _near[worse].D2) _near[worse] = (i, d2); }
+        }
+    }
+
+    void Boots(ColonySnapshot s, double now, Vector3 focus, float view, Vector3 right, int speed, double wall)
+    {
+        if (_near.Count == 0 || wall < _stepAt) return;
+        _otherFoot = !_otherFoot;
+        var c = s.Colonists[Math.Min(_near[_otherFoot && _near.Count > 1 ? 1 : 0].Crew, s.Colonists.Count - 1)];
+        _stepAt = wall + _strideS / _near.Count * (0.92 + 0.16 * Random.Shared.NextDouble()) / (speed > 1 ? 1.25 : 1);
+        if (now >= c.T1) return;      // there
+        var (x, y) = c.At(now);
+        float dx = (float)x - focus.X, dy = (float)y + focus.Z;
+        float g = Loud(dx * dx + dy * dy + view * _viewShare * view * _viewShare) * (0.75f + 0.25f * Random.Shared.NextSingle());
+        _desk.Shot(c.Outside ? _bootDust : _bootDeck, g, Side(dx, dy, right, view), !c.Outside);
+    }
+}
