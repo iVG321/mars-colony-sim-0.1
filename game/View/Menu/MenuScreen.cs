@@ -26,6 +26,9 @@ public sealed partial class MenuScreen : CanvasLayer
     readonly ColorRect _backdrop = new() { MouseFilter = Control.MouseFilterEnum.Stop };
     readonly ConsoleWindow _win = new("MARS COLONY", closes: false, padding: 18);
     readonly Label _subtitle = new(), _hint = new();
+    // the start screen: no window, the words straight on the picture, down its left side
+    readonly Control _title = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+    readonly VBoxContainer _column = new(), _box = new();
     readonly VBoxContainer _buttons = new();
     readonly Label _toast = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     double _toastUntil;
@@ -52,7 +55,7 @@ public sealed partial class MenuScreen : CanvasLayer
         center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _root.AddChild(center);
         center.AddChild(_win);
-        var box = new VBoxContainer();
+        var box = _box;
         box.AddThemeConstantOverride("separation", 8);
         _win.Put(box);
         _subtitle.AddThemeFontSizeOverride("font_size", 15);
@@ -67,6 +70,7 @@ public sealed partial class MenuScreen : CanvasLayer
         _hint.CustomMinimumSize = new Vector2(ButtonW, 0);
         box.AddChild(_hint);
 
+        BuildTitle();
         // the toast ("Saved to Slot 1"): shows with the menu open or closed
         var toastBox = new StyleBoxFlat { BgColor = new Color(0.07f, 0.1f, 0.14f, 0.94f), BorderColor = new Color(0.55f, 0.65f, 0.75f, 0.4f),
             ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 6, ContentMarginBottom = 7 };
@@ -81,6 +85,47 @@ public sealed partial class MenuScreen : CanvasLayer
         _toast.OffsetTop = 70;
         AddChild(_underCards);
         _underCards.AddChild(_toast);
+    }
+
+    void BuildTitle()
+    {
+        _title.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _root.AddChild(_title);
+        var ramp = new Gradient { InterpolationMode = Gradient.InterpolationModeEnum.Cubic, Colors = [new(0.02f, 0.015f, 0.02f, 0.88f), new(0.02f, 0.015f, 0.02f, 0.60f), new(0.02f, 0.015f, 0.02f, 0.18f), new(0.02f, 0.015f, 0.02f, 0)], Offsets = [0, 0.38f, 0.75f, 1] };
+        var shade = new TextureRect { Texture = new GradientTexture2D { Gradient = ramp, Width = 256, Height = 4 }, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = Control.MouseFilterEnum.Ignore };
+        shade.SetAnchorsPreset(Control.LayoutPreset.LeftWide);
+        shade.AnchorRight = 0.8f;
+        _title.AddChild(shade);
+        var margin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        margin.SetAnchorsPreset(Control.LayoutPreset.LeftWide);
+        margin.AddThemeConstantOverride("margin_left", 84);
+        _title.AddChild(margin);
+        _column.Alignment = BoxContainer.AlignmentMode.Center;
+        _column.MouseFilter = Control.MouseFilterEnum.Ignore;
+        _column.AddThemeConstantOverride("separation", 6);
+        margin.AddChild(_column);
+        var name = new Label { Text = "MARS COLONY" };
+        name.AddThemeFontOverride("font", new FontVariation { BaseFont = MetalPaint.Bold, SpacingGlyph = 9 });
+        name.AddThemeFontSizeOverride("font_size", 52);
+        name.AddThemeColorOverride("font_color", new Color(0.97f, 0.93f, 0.88f));
+        _column.AddChild(name);
+        _column.AddChild(new ColorRect { Color = MetalPaint.HazardPaint, CustomMinimumSize = new Vector2(72, 3), SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin });
+        // plain words for buttons: a bar comes up beside the one under the mouse
+        static StyleBoxFlat Row(Color fill, Color bar)
+        {
+            var b = new StyleBoxFlat { BgColor = fill, BorderColor = bar, ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 6, ContentMarginBottom = 7 };
+            b.BorderWidthLeft = 3;
+            return b;
+        }
+        var t = new Theme();
+        t.SetStylebox("normal", "Button", Row(Colors.Transparent, Colors.Transparent));
+        t.SetStylebox("disabled", "Button", Row(Colors.Transparent, Colors.Transparent));
+        t.SetStylebox("hover", "Button", Row(new Color(1, 1, 1, 0.07f), MetalPaint.HazardPaint));
+        t.SetStylebox("pressed", "Button", Row(new Color(1, 1, 1, 0.12f), MetalPaint.HazardPaint));
+        t.SetColor("font_color", "Button", new Color(0.90f, 0.88f, 0.85f));
+        t.SetColor("font_hover_color", "Button", Colors.White);
+        t.SetColor("font_disabled_color", "Button", new Color(0.62f, 0.60f, 0.58f, 0.55f));
+        _column.Theme = t;
     }
 
     public override void _Process(double delta)
@@ -109,6 +154,9 @@ public sealed partial class MenuScreen : CanvasLayer
     public void Open(MenuMode mode, string subtitle)
     {
         Mode = mode;
+        bool start = mode == MenuMode.Start;
+        _title.Visible = start; _win.Visible = !start;
+        if (start && _box.GetParent() != _column) _box.Reparent(_column); else if (!start && _box.GetParent() == _column) { _column.RemoveChild(_box); _win.Put(_box); }
         _subtitleText = subtitle;
         _win.Note = mode == MenuMode.Pause ? "Paused" : "";
         ShowMain();
@@ -150,10 +198,9 @@ public sealed partial class MenuScreen : CanvasLayer
         if (Mode == MenuMode.Start)
         {
             var newest = Slots().Newest();
+            if (newest != null) _buttons.AddChild(Button("Continue", () => ContinuePressed?.Invoke(), $"{newest.Name}: {newest.Detail}"));
             _buttons.AddChild(Button("New game", ShowNewGame, "Normal start or tight power start"));
-            _buttons.AddChild(Button("Continue", () => ContinuePressed?.Invoke(),
-                newest != null ? $"{newest.Name}: {newest.Detail}" : "No save yet", disabled: newest == null));
-            _buttons.AddChild(Button("Load", () => ShowSlots(save: false), "Pick a save to load"));
+            if (newest != null) _buttons.AddChild(Button("Load", () => ShowSlots(save: false), "Pick a save to load"));
             _buttons.AddChild(Button("Settings", ShowSettings, "Window, UI scale, auto-slow, volume"));
             _buttons.AddChild(Button("Quit", () => QuitPressed?.Invoke(), "Quit to the desktop"));
             Hint(newest != null ? $"Continue: {newest.Name}, {newest.Detail}" : "");
@@ -305,7 +352,7 @@ public sealed partial class MenuScreen : CanvasLayer
     {
         foreach (var child in _buttons.GetChildren()) { _buttons.RemoveChild(child); child.QueueFree(); }
         _subtitle.Text = subtitle;
-        _backdrop.Color = new Color(0.02f, 0.03f, 0.05f, dim);
+        _backdrop.Color = new Color(0.02f, 0.03f, 0.05f, Mode == MenuMode.Start ? 0 : dim);   // the start screen has its own shade, down the side the words are on
     }
 
     void Hint(string text) { _hint.Text = text; _hint.Visible = text.Length > 0; }
@@ -325,10 +372,11 @@ public sealed partial class MenuScreen : CanvasLayer
         return false;
     }
 
-    static Button Button(string text, Action pressed, string? tooltip = null, bool disabled = false)
+    Button Button(string text, Action pressed, string? tooltip = null, bool disabled = false)
     {
-        var b = new Button { Text = text, TooltipText = tooltip ?? "", CustomMinimumSize = new Vector2(ButtonW, ButtonH), Disabled = disabled, FocusMode = Control.FocusModeEnum.None };
-        b.AddThemeFontSizeOverride("font_size", ButtonFont);
+        var b = new Button { Text = text, TooltipText = tooltip ?? "", CustomMinimumSize = new Vector2(ButtonW, ButtonH), Disabled = disabled, FocusMode = Control.FocusModeEnum.None,
+            Alignment = Mode == MenuMode.Start ? HorizontalAlignment.Left : HorizontalAlignment.Center };
+        b.AddThemeFontSizeOverride("font_size", Mode == MenuMode.Start ? ButtonFont + 4 : ButtonFont);
         b.Pressed += pressed;
         return b;
     }

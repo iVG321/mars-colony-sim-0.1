@@ -54,9 +54,9 @@ public partial class Main : Node3D
         SoundDesk.Open(this, _dataDir, _args);
         _menu = new MenuScreen { Slots = () => _slots, LastSaveText = LastSaveText };
         AddChild(_menu);
-        _menu.NewGamePressed += tight => StartNew(tight, 0, new Dictionary<string, string>(StringComparer.Ordinal) { ["lessons"] = "" }, speed: 1);   // --lessons for a game started from the command line
-        _menu.ContinuePressed += () => { if (_slots.Newest() is { } n) LoadSlot(n.Slot); };
-        _menu.LoadPressed += LoadSlot;
+        _menu.NewGamePressed += tight => Curtain("Landing", () => StartNew(tight, 0, new Dictionary<string, string>(StringComparer.Ordinal) { ["lessons"] = "", ["opening"] = "" }, speed: 1));   // --lessons, --opening for a game started from the command line
+        _menu.ContinuePressed += () => { if (_slots.Newest() is { } n) Curtain("Loading", () => LoadSlot(n.Slot)); };
+        _menu.LoadPressed += slot => Curtain("Loading", () => LoadSlot(slot));
         _menu.SavePressed += SaveSlot;
         _menu.ResumePressed += Resume;
         _menu.QuitToMenuPressed += ShowStart;
@@ -87,7 +87,7 @@ public partial class Main : Node3D
         var args = new Dictionary<string, string>(StringComparer.Ordinal) { ["cam"] = "menu", ["roofs"] = "on" };
         Replace(new GameSession(host, args, autosavePath: null, speedIndex: 0, backdrop: true) { Frozen = true });
         _inGame = false;
-        _menu.Open(MenuMode.Start, "A hard sci-fi Mars colony sim");
+        _menu.Open(MenuMode.Start, "Four people. One base. No ship home for two years.");
     }
 
     void StartNew(bool tight, int crew, Dictionary<string, string> args, int speed)
@@ -106,6 +106,35 @@ public partial class Main : Node3D
         _inGame = true;
         _menu.Close();
     }
+
+    /// <summary>The picture goes dark, the work that stops the frames for a moment is done behind it, and it comes up again.</summary>
+    async void Curtain(string word, Action work)
+    {
+        if (_curtain != null) return;
+        _curtain = new CanvasLayer { Layer = 90 };
+        AddChild(_curtain);
+        var black = new ColorRect { Color = Colors.Black, Modulate = Colors.Transparent };
+        black.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _curtain.AddChild(black);
+        var label = new Label { Text = word, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        label.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        label.AddThemeFontOverride("font", MetalPaint.Face);
+        label.AddThemeFontSizeOverride("font_size", 20);
+        label.AddThemeColorOverride("font_color", new Color(0.75f, 0.71f, 0.66f));
+        black.AddChild(label);
+        var down = CreateTween();
+        down.TweenProperty(black, "modulate:a", 1f, 0.3);
+        await ToSignal(down, Tween.SignalName.Finished);
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);   // dark on the screen before the long frame
+        work();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        var up = CreateTween();
+        up.TweenProperty(black, "modulate:a", 0f, 0.4);
+        await ToSignal(up, Tween.SignalName.Finished);
+        _curtain.QueueFree();
+        _curtain = null;
+    }
+    CanvasLayer? _curtain;
 
     void Replace(GameSession next)
     {
@@ -317,6 +346,7 @@ public partial class Main : Node3D
             _pressAt = _frames + 1;
             return;
         }
+        if (step == "count") { _session?.CountTriangles(); return; }   // what the triangles belong to, printed
         if (step == "quit") { GetTree().Quit(); return; }
         if (step == "esc")
         {

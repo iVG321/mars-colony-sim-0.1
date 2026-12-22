@@ -324,7 +324,7 @@ public sealed partial class HaleLine : Control
         if (_says != line || ink != _sayInk) { _says = line; _sayInk = ink; _line.TooltipText = MetalPaint.Tip(line); _short = Brief(line); _line.QueueRedraw(); }
         var dot = MetalPaint.ToneInk(tone, MetalPaint.Green);
         if (dot != _dot) { _dot = dot; QueueRedraw(); }
-        string n = needs == 0 ? "Nothing needs you" : needs == 1 ? "1 needs you" : $"{needs} need you";
+        string n = needs == 0 ? "Nothing needs you" : needsTone < Tone.Warning ? $"{needs} to look at" : needs == 1 ? "1 needs you" : $"{needs} need you";
         bool moved = _needs.Text != n || _goals.Text != goals || actMoved || labMoved;
         _needs.Text = n;
         _needs.AddThemeColorOverride("font_color", needs == 0 ? MetalPaint.InkDim : MetalPaint.ToneInk(needsTone, MetalPaint.InkDim));

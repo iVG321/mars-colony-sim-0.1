@@ -43,6 +43,14 @@ public sealed partial class CameraRig : Node3D
         Place();
     }
 
+    /// <summary>A slow camera move (the start menu, the opening shot): placed as told, the lens left alone.</summary>
+    public void Glide(Vector3 focus, float distance, float yawDeg, float pitchDeg)
+    {
+        Focus = focus; Distance = _wantDistance = distance; Yaw = Mathf.DegToRad(yawDeg); Pitch = Mathf.DegToRad(pitchDeg);
+        Preset = -1;
+        Place();
+    }
+
     public void Frame(Vector3 focus, float distance, float yawDeg, float pitchDeg)
     {
         Focus = focus; Distance = _wantDistance = distance; Yaw = Mathf.DegToRad(yawDeg); Pitch = Mathf.DegToRad(pitchDeg);

@@ -22,7 +22,7 @@ public sealed partial class BuildingLayer : Node3D
         public required Model Model;
         public Vector4 Stencil;
         public readonly List<int> Buildings = new();       // snapshot indices
-        public readonly List<(MultiMesh Mesh, MultiMeshInstance3D Node, ModelPart Part)> Parts = new();
+        public readonly List<(SeenMesh Mesh, MultiMeshInstance3D Node, ModelPart Part)> Parts = new();
         public float[] State = Array.Empty<float>();       // per building: r g b, and how far it has risen (1 = standing)
         public bool Dirty = true;
         /// <summary>Stays closed with the roofs off: an airlock is a small sealed vessel and nobody stands in it (LockLayer), so its
@@ -80,11 +80,12 @@ public sealed partial class BuildingLayer : Node3D
             foreach (var part in set.Model.Parts)
             {
                 var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh };
-                mm.InstanceCount = n;
                 var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = Material(part, stencil: part.Layer is PartLayer.Body or PartLayer.Roof ? set.Stencil : Vector4.Zero) };
                 if (part.Layer is PartLayer.Window or PartLayer.Lamp or PartLayer.Floor) node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 AddChild(node);
-                set.Parts.Add((mm, node, part));
+                var seen = new SeenMesh(mm, part.At);
+                seen.Resize(n);
+                set.Parts.Add((seen, node, part));
             }
             WriteBuffers(s, set);
         }
@@ -108,6 +109,12 @@ public sealed partial class BuildingLayer : Node3D
     }
 
     public bool Cutaway => _cutaway;
+
+    /// <summary>Once a frame: only the buildings in view are drawn.</summary>
+    public void See()
+    {
+        foreach (var set in _kinds.Values) foreach (var (mesh, node, _) in set.Parts) if (node.Visible) mesh.See();
+    }
 
     /// <summary>Every vent of the base in the scene, and the snapshot building it belongs to.</summary>
     public readonly List<(Vector3 At, float R, int Building)> Vents = new();
@@ -203,7 +210,7 @@ public sealed partial class BuildingLayer : Node3D
         int n = set.Buildings.Count;
         foreach (var (mm, _, part) in set.Parts)
         {
-            var buf = new float[n * 16];
+            var buf = mm.All;
             for (int k = 0; k < n; k++)
             {
                 float rise = set.State[k * 4 + 3];
@@ -217,7 +224,7 @@ public sealed partial class BuildingLayer : Node3D
                 buf[o + 8] = bs.Column0.Z; buf[o + 9] = bs.Column1.Z; buf[o + 10] = bs.Column2.Z; buf[o + 11] = xf.Origin.Z;
                 buf[o + 12] = set.State[k * 4]; buf[o + 13] = set.State[k * 4 + 1] + 2 * ((k + 1) % 100); buf[o + 14] = set.State[k * 4 + 2]; buf[o + 15] = (float)s.Buildings[set.Buildings[k]].Z;
             }
-            mm.Buffer = buf;
+            mm.Changed();
         }
         set.Dirty = false;
     }
