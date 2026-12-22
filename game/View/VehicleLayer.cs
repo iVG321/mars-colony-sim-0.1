@@ -46,6 +46,8 @@ public sealed partial class VehicleLayer : Node3D
     }
 
     /// <summary>The vehicle under a ground point (sim x, y) at time t, or null.</summary>
+    const float TowGapM = 0.7f, TrailerM = 2.6f;
+
     public static VehicleSnap? At(ColonySnapshot s, double t, double x, double y)
     {
         foreach (var v in s.Vehicles)
@@ -53,7 +55,8 @@ public sealed partial class VehicleLayer : Node3D
             var p = v.PoseAt(t);
             double dx = x - p.X, dy = y - p.Y;
             double along = dx * Math.Cos(p.H) + dy * Math.Sin(p.H), across = -dx * Math.Sin(p.H) + dy * Math.Cos(p.H);
-            if (Math.Abs(along) <= v.LengthM / 2 + 0.8 && Math.Abs(across) <= v.WidthM / 2 + 0.8) return v;
+            double back = v.CargoCapKg > 0 ? TowGapM + TrailerM : 0;   // the trailer is part of it
+            if (along <= v.LengthM / 2 + 0.8 && along >= -(v.LengthM / 2 + back + 0.8) && Math.Abs(across) <= v.WidthM / 2 + 0.8) return v;
         }
         return null;
     }
@@ -127,7 +130,7 @@ public sealed partial class VehicleLayer : Node3D
         if (v.CargoCapKg > 0)
         {
             // a cargo part: a two-wheel tipping trailer on a tow bar behind, its load a heap that grows with the cargo
-            float tl = 2.6f, tw = W * 0.92f, tx = -L / 2 - 0.7f - tl / 2, tY = wheelR * 1.5f;
+            float tl = TrailerM, tw = W * 0.92f, tx = -L / 2 - TowGapM - tl / 2, tY = wheelR * 1.5f;
             root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.9f, 0.08f, 0.1f) }, Position = new Vector3(-L / 2 - 0.35f, deckY - 0.05f, 0), MaterialOverride = dark });
             root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(tl, 0.1f, tw) }, Position = new Vector3(tx, tY, 0), MaterialOverride = chassis });
             foreach (float side in new[] { -1f, 1f })

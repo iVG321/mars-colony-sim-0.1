@@ -387,7 +387,7 @@ public partial class GameSession : Node3D
             case "route":
                 if (sel.Vehicle is { } rv)
                 {
-                    if (_route == null) { _route = new(); Said?.Invoke($"{rv.Name}: click or drag out a survey route from the base · Enter sends it · Backspace takes the last point off · Esc cancels"); }
+                    if (_route == null) { _route = new(); Said?.Invoke($"{rv.Name}: click or drag out a {(rv.Radar > 0 ? "survey route" : "route")} from the base · Enter sends it · Backspace takes the last point off · Esc cancels"); }
                     else SendRoute(rv);
                 }
                 break;
@@ -440,7 +440,8 @@ public partial class GameSession : Node3D
                 }
                 break;
             default:
-                if (id.StartsWith("tab:", StringComparison.Ordinal))
+                if (id.StartsWith("veh:", StringComparison.Ordinal) || id.StartsWith("crew:", StringComparison.Ordinal)) { _group = null; Select(id); }
+                else if (id.StartsWith("tab:", StringComparison.Ordinal))
                 {
                     if (id == "tab:jobs") { var picked = SelectedCrew(s); _jobsLit = picked.Count > 0 ? picked.ToHashSet() : null; }
                     _moreOpen = false; if (id != "tab:build") StopPlacing(); _hud.SetTab(id[4..]); OpenTabOver();
@@ -722,7 +723,7 @@ public partial class GameSession : Node3D
     /// <summary>For click scripts: a console button by its id, as a click on it sends it (place:KIND, tab:jobs, prio:...).</summary>
     public void PressDeck(string id) => Press(id);
 
-    /// <summary>For click scripts: the camera on TARGET (crew:N, building:ID or X,Y), optionally at a distance (",DIST" at the end).</summary>
+    /// <summary>For click scripts: the camera on TARGET (crew:N, veh:ID, building:ID or X,Y), optionally at a distance (",DIST" at the end).</summary>
     public void LookAt(string target)
     {
         float dist = _rig.Distance;
@@ -739,6 +740,8 @@ public partial class GameSession : Node3D
             int i = int.Parse(target[5..], Inv);
             return i < s.Colonists.Count ? CrewLayer.Place(s.Colonists[i], _live.TimeNowS, _buildings.IndoorFloorY).Origin + new Vector3(0, 0.9f, 0) : null;
         }
+        if (target.StartsWith("veh:", StringComparison.Ordinal))
+            return s.Vehicles.FirstOrDefault(x => x.Id == target[4..]) is { } v ? VehicleLayer.WorldOf(v, _live.TimeNowS).Origin + new Vector3(0, 0.9f, 0) : null;
         if (target.StartsWith("building:", StringComparison.Ordinal))
         {
             string id = target[9..];
@@ -978,7 +981,7 @@ public partial class GameSession : Node3D
         else _grid.Query(x0, z0, x1, z1, 3f, _near);
         foreach (int i in _near)
         {
-            if (i >= _grid.Count || !_grid.Alive(i)) continue;
+            if (i >= _grid.Count || !_grid.Alive(i) || _live.Latest.Colonists[i].Doing == CrewDoing.Driving) continue;
             var p = _grid.Position(i) + new Vector3(0, 0.9f, 0);
             if (cam.IsPositionBehind(p)) continue;
             if (rect.HasPoint(cam.UnprojectPosition(p))) into.Add(i);
@@ -1003,7 +1006,7 @@ public partial class GameSession : Node3D
         int best = -1; float bestD = float.MaxValue;
         foreach (int i in _near)
         {
-            if (i >= _grid.Count || !_grid.Alive(i)) continue;
+            if (i >= _grid.Count || !_grid.Alive(i) || _live.Latest.Colonists[i].Doing == CrewDoing.Driving) continue;   // aboard: not drawn, the vehicle takes the click
             if (!_crew.DrawnOutside[i] && !_buildings.Cutaway) continue;
             var p = _grid.Position(i) + new Vector3(0, 0.9f, 0);
             if (cam.IsPositionBehind(p)) continue;
