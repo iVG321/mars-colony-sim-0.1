@@ -39,7 +39,13 @@ public sealed partial class SoundDesk : Node
     bool _log;
     double _logAt, _ms;
     float _world = 1, _worldWant = 1, _outHz = 1500, _outWant = 1500, _inHz = 650, _inWant = 650;
+    float[] _balance = Array.Empty<float>();      // per group: the player's fine balance, linear
+    int _play = -1, _playAt;                      // the group being tried out, and how far along its list
+    double _playNext;
+    Voice? _playLoop;
+    Node? _playShot;
     float _fadeS = 0.6f;
+    float _full, _openHz, _stormHz, _roomHz;
     int _most = 9;
     const int Shots = 10, Flats = 6;
     const float Silent = 0.0012f;         // -58 dB: not worth a player
@@ -68,6 +74,7 @@ public sealed partial class SoundDesk : Node
         _nextAt = new double[Book.Sounds.Count]; _lastFile = new int[Book.Sounds.Count];
         Array.Fill(_lastFile, -1);
         _fadeS = Book.Mix("fade_s"); _most = (int)Book.Mix("voices");
+        _full = Mathf.DbToLinear(Book.Mix("world_db")); _openHz = Book.Mix("outside_hz"); _stormHz = Book.Mix("storm_hz"); _roomHz = Book.Mix("room_hz");
         _worldBus = Bus("World", "Master"); _outBus = Bus("Outside", "World"); _inBus = Bus("Inside", "World");
         _signalBus = Bus("Signals", "Master"); _uiBus = Bus("Interface", "Master");
         AudioServer.AddBusEffect(_outBus, _outCut = new AudioEffectLowPassFilter { CutoffHz = _outHz, Resonance = 0.3f, Db = AudioEffectFilter.FilterDB.Filter12Db });
@@ -77,6 +84,8 @@ public sealed partial class SoundDesk : Node
         if (_recordTo != null) { _record = new AudioEffectRecord { Format = AudioStreamWav.FormatEnum.Format16Bits }; AudioServer.AddBusEffect(0, _record); _record.SetRecordingActive(true); }
         for (int i = 0; i < Shots; i++) { var p = Panned(); AddChild(p); _shots.Add(p); }
         for (int i = 0; i < Flats; i++) { var p = new AudioStreamPlayer(); AddChild(p); _flat.Add(p); }
+        _balance = new float[Book.Groups.Count];
+        GameSettings.BalanceFor(Book.Standard);
         Volumes();
         GetTree().NodeAdded += Hook;      // every button of the console, the cards and the menus clicks, whoever made it
     }
@@ -90,6 +99,9 @@ public sealed partial class SoundDesk : Node
             _record.SetRecordingActive(false);
             GD.Print($"sound recorded: {_recordTo} {wav?.SaveToWav(_recordTo)}");
         }
+        // the mixer lets go of a playing sound only at its next mixes: without that wait Godot reports it as leaked
+        foreach (var n in GetChildren()) { if (n is AudioStreamPlayer3D p) { p.Stop(); p.Stream = null; } else if (n is AudioStreamPlayer q) { q.Stop(); q.Stream = null; } }
+        OS.DelayMsec(60);
         if (ReferenceEquals(Current, this)) Current = null;
     }
 
@@ -106,7 +118,7 @@ public sealed partial class SoundDesk : Node
 
     static AudioStreamPlayer3D Panned() => new()
     {
-        AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.Disabled, AttenuationFilterCutoffHz = 20500, PanningStrength = 1, MaxDb = 0,      // the scene works the loudness out itself
+        AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.Disabled, AttenuationFilterCutoffHz = 20500, PanningStrength = 1, MaxDb = 6,      // the scene works the loudness out itself
     };
 
     void Hook(Node n)
@@ -122,7 +134,38 @@ public sealed partial class SoundDesk : Node
         Set(0, GameSettings.Volume, GameSettings.Muted);
         Set(_signalBus, GameSettings.SignalVolume, false);
         Set(_uiBus, GameSettings.UiVolume, false);
+        for (int i = 0; i < _balance.Length; i++) { float v = GameSettings.BalanceOf(Book.Groups[i].Id) / 100f; _balance[i] = v * v; }
         static void Set(int bus, float v, bool mute) { AudioServer.SetBusVolumeLinear(bus, v * v); AudioServer.SetBusMute(bus, mute || v <= 0.001f); }
+    }
+
+    float Balance(SoundDef d) => d.Group < 0 ? 1 : _balance[d.Group];
+
+    /// <summary>The Sound page is open: the world keeps the level it has in play, though the menu is up, so that what is balanced here holds there.</summary>
+    public bool Balancing { get => _balancing; set { _balancing = value; if (!value) Try(-1); } }
+    bool _balancing;
+
+    /// <summary>The group being tried out, or -1.</summary>
+    public int Trying => _play;
+
+    /// <summary>Lets a group be heard, whether or not it is happening: its list once through. Sounds of the world play on their own, HALE-9's over the colony. -1: stop.</summary>
+    public void Try(int group)
+    {
+        if (_playShot is AudioStreamPlayer3D p) p.Stop(); else (_playShot as AudioStreamPlayer)?.Stop();
+        _playShot = null; _playLoop = null;
+        _play = group; _playAt = 0; _playNext = 0;
+    }
+
+    void TryNext()
+    {
+        double now = Time.GetTicksMsec() / 1000.0;
+        if (now < _playNext) return;
+        var list = Book.Groups[_play].Play;
+        if (_playAt == list.Length) { Try(-1); return; }
+        var (sound, seconds, inside) = list[_playAt++];
+        _playNext = now + seconds;
+        _playLoop = null;
+        if (Book.Sounds[sound].Loop) _playLoop = VoiceOf(sound, inside == true, sound == Book.Wind || sound == Book.Storm || sound == Book.Room);
+        else Fire(sound, 1, 0, inside);
     }
 
     /// <summary>A sound of the interface (or a signal): no place, only its own least gap.</summary>
@@ -132,31 +175,43 @@ public sealed partial class SoundDesk : Node
     /// False when it was too soon, too quiet or every player is busy.</summary>
     public bool Shot(int sound, float gain, float pan, bool? inside, float gapScale = 1)
     {
-        var d = Book.Sounds[sound];
         double now = Time.GetTicksMsec() / 1000.0;
-        if (now < _nextAt[sound] || gain < 0.03f) return false;
+        if (now < _nextAt[sound] || gain < 0.03f || Fire(sound, gain, pan, inside) == null) return false;
+        _nextAt[sound] = now + Book.Sounds[sound].GapS * gapScale;
+        return true;
+    }
+
+    /// <summary>The play itself: the player that took it, or null.</summary>
+    Node? Fire(int sound, float gain, float pan, bool? inside)
+    {
+        var d = Book.Sounds[sound];
+        gain = Mathf.Min(1, gain) * d.Gain * Balance(d);
+        if (gain < Silent) return null;
+        Node player;
         int f = _random.Next(d.Streams.Length);
         if (f == _lastFile[sound] && d.Streams.Length > 1) f = (f + 1) % d.Streams.Length;
-        float pitch = 1 + d.Jitter * (2 * _random.NextSingle() - 1), volume = Mathf.LinearToDb(Mathf.Min(1, gain) * d.Gain);
+        float pitch = 1 + d.Jitter * (2 * _random.NextSingle() - 1), volume = Mathf.LinearToDb(gain);
         if (d.Bus == "world")
         {
             var p = _shots.Find(x => !x.Playing);
-            if (p == null) return false;
+            if (p == null) return null;
             p.Stream = d.Streams[f]; p.PitchScale = pitch; p.VolumeDb = volume; p.Bus = inside switch { true => "Inside", false => "Outside", _ => "World" };
             At(p, pan);
             p.Play();
+            player = p;
         }
         else
         {
             var p = _flat.Find(x => !x.Playing);
-            if (p == null) return false;
+            if (p == null) return null;
             p.Stream = d.Streams[f]; p.PitchScale = pitch; p.VolumeDb = volume; p.Bus = d.Bus == "signals" ? "Signals" : "Interface";
             p.Play();
+            player = p;
         }
-        _nextAt[sound] = now + d.GapS * gapScale;
         _lastFile[sound] = f;
         if (_log) GD.Print($"sound: {d.Id} {volume:0} dB pan {pan:0.0}");
-        return true;
+        if (_play >= 0 && d.Group == _play) _playShot = player;
+        return player;
     }
 
     /// <summary>A metre from the listener, turned to the side it is heard on.</summary>
@@ -173,18 +228,24 @@ public sealed partial class SoundDesk : Node
     /// <summary>A loop at this level from now on. bed: in stereo as it was made, not panned.</summary>
     public void Loop(int sound, bool inside, float gain, float pan, bool bed = false)
     {
+        if (gain < Silent && !_voices.ContainsKey((sound, inside))) return;
+        var v = VoiceOf(sound, inside, bed);
+        v.Want = Mathf.Min(1, gain) * v.Def.Gain; v.WantPan = pan;
+    }
+
+    Voice VoiceOf(int sound, bool inside, bool bed)
+    {
         if (!_voices.TryGetValue((sound, inside), out var v))
         {
-            if (gain < Silent) return;
             var d = Book.Sounds[sound];
             Node p;
             if (bed) p = new AudioStreamPlayer { Stream = d.Streams[0], Bus = inside ? "Inside" : "Outside", VolumeDb = -80 };
             else { var q = Panned(); q.Stream = d.Streams[0]; q.Bus = inside ? "Inside" : "Outside"; q.VolumeDb = -80; p = q; }
             AddChild(p);
-            _voices[(sound, inside)] = v = new Voice { Def = d, Player = p, Pan = pan };
+            _voices[(sound, inside)] = v = new Voice { Def = d, Player = p };
             _order.Add(v);
         }
-        v.Want = Mathf.Min(1, gain) * v.Def.Gain; v.WantPan = pan;
+        return v;
     }
 
     /// <summary>The world as a whole: its level, and where the two filters stand.</summary>
@@ -193,18 +254,23 @@ public sealed partial class SoundDesk : Node
     public override void _Process(double delta)
     {
         long t0 = Stopwatch.GetTimestamp();
+        if (_play >= 0) TryNext();
+        // a sound of the world tried out: alone, with the air as it is out there or in the room
+        bool alone = _play >= 0 && Book.Sounds[Book.Groups[_play].Play[0].Sound].Bus == "world";
+        float worldWant = Balancing ? _full : _worldWant, outWant = alone ? _play == Book.Sounds[Book.Storm].Group ? _stormHz : _openHz : _outWant, inWant = alone ? _roomHz : _inWant;
         float k = 1 - Mathf.Exp(-(float)delta * 3 / _fadeS);
-        if (!Mathf.IsEqualApprox(_world, _worldWant)) _world = Mathf.Lerp(_world, _worldWant, k);
+        if (!Mathf.IsEqualApprox(_world, worldWant)) _world = Mathf.Lerp(_world, worldWant, k);
         AudioServer.SetBusVolumeLinear(_worldBus, _world * GameSettings.WorldVolume * GameSettings.WorldVolume);
-        if (Mathf.Abs(_outHz - _outWant) > 1) _outCut.CutoffHz = _outHz = Mathf.Lerp(_outHz, _outWant, k);
-        if (Mathf.Abs(_inHz - _inWant) > 1) _inCut.CutoffHz = _inHz = Mathf.Lerp(_inHz, _inWant, k);
+        if (Mathf.Abs(_outHz - outWant) > 1) _outCut.CutoffHz = _outHz = Mathf.Lerp(_outHz, outWant, k);
+        if (Mathf.Abs(_inHz - inWant) > 1) _inCut.CutoffHz = _inHz = Mathf.Lerp(_inHz, inWant, k);
         // the loudest few play; the rest would only be mush under them
         if (_order.Count > _most) { _order.Sort(static (a, b) => b.Want.CompareTo(a.Want)); for (int i = _most; i < _order.Count; i++) _order[i].Want = 0; }
         foreach (var v in _order)
         {
-            v.Gain = Mathf.Lerp(v.Gain, v.Want, k);
+            float want = (!alone ? v.Want : v == _playLoop ? v.Def.Gain : 0) * Balance(v.Def);
+            v.Gain = Mathf.Lerp(v.Gain, want, k);
             v.Pan = Mathf.Lerp(v.Pan, v.WantPan, k);
-            bool on = v.Gain > Silent || v.Want > Silent;
+            bool on = v.Gain > Silent || want > Silent;
             v.SilentS = on ? 0 : v.SilentS + (float)delta;
             if (on && !v.On) { v.On = true; Play(v, (float)(_random.NextDouble() * v.Def.Streams[0].GetLength())); }      // each from its own spot, so two loops never march in step
             else if (v.On && v.SilentS > 1) { v.On = false; Stop(v); }

@@ -14,7 +14,11 @@ public sealed class SoundDef
     public float Gain;               // linear, from db
     public bool Loop;
     public float Jitter, GapS, LeadS;
+    public int Group = -1;           // its slider in the fine balance, -1: none
 }
+
+/// <summary>A slider of the fine balance: the sounds it turns up and down, and what its Play button lets you hear (Inside null: anywhere).</summary>
+public sealed record SoundGroup(string Id, string Name, string Tip, (int Sound, float Seconds, bool? Inside)[] Play);
 
 /// <summary>
 /// data/sounds.json read and checked: the sounds, which building, vehicle, log line or need makes which, and the mix's numbers. View only.
@@ -23,6 +27,9 @@ public sealed class SoundDef
 public sealed class SoundBook
 {
     public readonly List<SoundDef> Sounds = new();
+    public readonly List<SoundGroup> Groups = new();
+    /// <summary>Which set of levels the data holds: a balance saved against another one no longer counts.</summary>
+    public int Standard;
     readonly Dictionary<string, int> _index = new(StringComparer.Ordinal), _buildings = new(StringComparer.Ordinal), _vehicles = new(StringComparer.Ordinal);
     readonly Dictionary<string, float> _mix = new(StringComparer.Ordinal);
     readonly int[] _events = new int[Enum.GetValues<LogKind>().Length];
@@ -62,6 +69,20 @@ public sealed class SoundBook
         var beds = root.GetProperty("beds");
         b.Wind = Sound(beds.GetProperty("wind")); b.Storm = Sound(beds.GetProperty("storm")); b.Room = Sound(beds.GetProperty("room"));
         b.Site = Sound(root.GetProperty("site")); b.Hole = Sound(root.GetProperty("hole")); b.Vehicle = Sound(root.GetProperty("vehicle")); b.Ship = Sound(root.GetProperty("ship"));
+        b.Standard = root.GetProperty("standard").GetInt32();
+        foreach (var p in root.GetProperty("groups").EnumerateObject())
+        {
+            foreach (var e in p.Value.GetProperty("sounds").EnumerateArray())
+            {
+                var d = b.Sounds[Sound(e)];
+                if (d.Group >= 0) throw new InvalidDataException($"sounds.json: {d.Id} is in two groups");
+                d.Group = b.Groups.Count;
+            }
+            b.Groups.Add(new SoundGroup(p.Name, p.Value.GetProperty("name").GetString()!, p.Value.GetProperty("tip").GetString()!, p.Value.GetProperty("play").EnumerateArray().Select(e => (Sound(e[0]), e[1].GetSingle(), e[2].GetString() switch
+            {
+                "inside" => (bool?)true, "outside" => false, "anywhere" => null, var w => throw new InvalidDataException($"sounds.json: the group {p.Name} plays '{w}'"),
+            })).ToArray()));
+        }
         foreach (var p in root.GetProperty("buildings").EnumerateObject()) b._buildings[p.Name] = Sound(p.Value);
         foreach (var p in root.GetProperty("vehicles").EnumerateObject()) b._vehicles[p.Name] = Sound(p.Value);
         Array.Fill(b._events, -1); Array.Fill(b._needs, -1);

@@ -86,6 +86,7 @@ public sealed partial class MenuScreen : CanvasLayer
     public override void _Process(double delta)
     {
         if (_toast.Visible && (_toast.GetParent() == this) != IsOpen) PlaceToast();
+        for (int i = 0; i < _plays.Count; i++) if (SoundDesk.Current is { } desk && (_plays[i].Text == "Stop") != (desk.Trying == i)) _plays[i].Text = desk.Trying == i ? "Stop" : "Play";
         if (_toast.Visible && Time.GetTicksMsec() / 1000.0 > _toastUntil) _toast.Visible = false;
     }
 
@@ -115,7 +116,9 @@ public sealed partial class MenuScreen : CanvasLayer
         _root.Visible = true;
     }
 
-    public void Close() => _root.Visible = false;
+    public void Close() { _root.Visible = false; LeaveSound(); }
+
+    void LeaveSound() { _plays.Clear(); if (SoundDesk.Current is { } desk) desk.Balancing = false; }
 
     /// <summary>A screen by name, for the --screen shot switch: main, new, load, save, settings.</summary>
     public void Show(string screen)
@@ -264,46 +267,93 @@ public sealed partial class MenuScreen : CanvasLayer
         Hint("Click a line to change it; it applies now and is kept for the next start");
     }
 
-    /// <summary>The volumes: a slider each, heard as they move.</summary>
+    /// <summary>The volumes on the left, the fine balance (one slider per group of data/sounds.json) on the right; all heard as they move, with the world at the level it has in play.</summary>
     void ShowSound()
     {
-        Clear("Sound", _backdrop.Color.A);
-        _back = ShowSettings;
+        Clear("Sound", Mode == MenuMode.Pause ? 0.3f : 0.45f);      // the colony stays in sight
+        var desk = SoundDesk.Current;
+        if (desk != null) desk.Balancing = true;
+        _back = () => { GameSettings.SaveSound(); ShowSettings(); };
+        var sides = new HBoxContainer();
+        sides.AddThemeConstantOverride("separation", 28);
+        _buttons.AddChild(sides);
+        VBoxContainer Side(int gap) { var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", gap); sides.AddChild(v); return v; }
+        var left = Side(8);
+
         var sliders = new List<HSlider>();
-        void Slider(string name, string tip, float value)
+        void Volume(string name, string tip, float value)
         {
-            var row = new HBoxContainer { CustomMinimumSize = new Vector2(ButtonW, ButtonH), TooltipText = tip };
-            var label = new Label { Text = name, CustomMinimumSize = new Vector2(ButtonW * 0.42f, 0), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
-            var number = new Label { CustomMinimumSize = new Vector2(ButtonW * 0.14f, 0), HorizontalAlignment = HorizontalAlignment.Right, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
-            foreach (var l in new[] { label, number }) l.AddThemeFontSizeOverride("font_size", ButtonFont);
-            var bar = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = Math.Round(value * 100), FocusMode = Control.FocusModeEnum.None, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, TooltipText = tip };
-            number.Text = $"{bar.Value:0}%";
+            var (row, bar) = SliderRow(name, tip, value * 100, 100, ButtonW * 0.42f, 110, ButtonH, ButtonFont);
             sliders.Add(bar);
-            bar.ValueChanged += v =>
-            {
-                number.Text = $"{v:0}%";
-                GameSettings.SetVolumes((float)sliders[0].Value / 100, (float)sliders[1].Value / 100, (float)sliders[2].Value / 100, (float)sliders[3].Value / 100);
-            };
+            bar.ValueChanged += _ => GameSettings.SetVolumes((float)sliders[0].Value / 100, (float)sliders[1].Value / 100, (float)sliders[2].Value / 100, (float)sliders[3].Value / 100);
             bar.DragEnded += _ => { GameSettings.SaveSound(); SoundDesk.Current?.Ui(sliders.IndexOf(bar) == 2 ? "clear" : "click"); };      // a taste of it
-            row.AddChild(label); row.AddChild(bar); row.AddChild(number);
-            _buttons.AddChild(row);
+            left.AddChild(row);
         }
-        Slider("Everything", "All of it together", GameSettings.Volume);
-        Slider("The world", "Wind, machines, airlocks, rovers and boots", GameSettings.WorldVolume);
-        Slider("HALE-9", "Alarms, warnings and good news", GameSettings.SignalVolume);
-        Slider("Console", "Keys and buttons", GameSettings.UiVolume);
+        Volume("Everything", "All of it together", GameSettings.Volume);
+        Volume("The world", "Wind, machines, airlocks, rovers and boots", GameSettings.WorldVolume);
+        Volume("HALE-9", "Alarms, warnings and good news", GameSettings.SignalVolume);
+        Volume("Console", "Keys and buttons", GameSettings.UiVolume);
         Button? mute = null;
         mute = Button("", () => { GameSettings.SetMuted(!GameSettings.Muted); Words(); }, "All sound off, the sliders kept as they are");
         void Words() => mute!.Text = $"Mute: {(GameSettings.Muted ? "on" : "off")}";
         Words();
-        _buttons.AddChild(mute);
-        _buttons.AddChild(Button("Back", () => { GameSettings.SaveSound(); ShowSettings(); }));
-        Hint("Outside is quiet and dull: there is hardly any air to carry a sound");
+        left.AddChild(mute);
+        if (desk != null)
+        {
+            left.AddChild(Button("Copy my values", () =>
+            {
+                DisplayServer.ClipboardSet(GameSettings.SoundLine(desk.Book));
+                GD.Print("copied: " + DisplayServer.ClipboardGet());
+                Toast("Copied. Paste it anywhere to send your balance", 6);
+            }, "All the numbers on this page as one line of text"));
+            left.AddChild(Button("Back to standard", () => { GameSettings.StandardSound(); ShowSound(); }, "Every slider as the game comes"));
+        }
+        left.AddChild(Button("Back", _back));
+
+        if (desk != null)
+        {
+            var right = Side(4);
+            var head = new Label { Text = "Fine balance: 100% is standard" };
+            head.AddThemeFontSizeOverride("font_size", 15);
+            head.AddThemeColorOverride("font_color", InkDim);
+            right.AddChild(head);
+            for (int i = 0; i < desk.Book.Groups.Count; i++)
+            {
+                int group = i;
+                var g = desk.Book.Groups[i];
+                var (row, bar) = SliderRow(g.Name, g.Tip, GameSettings.BalanceOf(g.Id), GameSettings.BalanceMost, 150, 190, 34, 16);
+                bar.ValueChanged += v => GameSettings.SetBalance(g.Id, (int)v);
+                bar.DragEnded += _ => GameSettings.SaveSound();
+                var play = new Button { Text = "Play", TooltipText = "Hear it now, whether or not it is happening", CustomMinimumSize = new Vector2(62, 30), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, FocusMode = Control.FocusModeEnum.None, Name = $"Play_{g.Id}" };
+                play.AddThemeFontSizeOverride("font_size", 15);
+                play.Pressed += () => desk.Try(desk.Trying == group ? -1 : group);
+                row.AddChild(play);
+                _plays.Add(play);
+                right.AddChild(row);
+            }
+        }
+        Hint("What you set here is heard at the level it has in play. Outside is quiet and dull: there is hardly any air to carry a sound");
+    }
+
+    readonly List<Button> _plays = new();      // the Play buttons of the Sound page, by group
+
+    static (HBoxContainer Row, HSlider Bar) SliderRow(string name, string tip, float value, float most, float nameW, float barW, float height, int font)
+    {
+        var row = new HBoxContainer { CustomMinimumSize = new Vector2(ButtonW, height), TooltipText = tip };
+        var label = new Label { Text = name, CustomMinimumSize = new Vector2(nameW, 0), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        var number = new Label { CustomMinimumSize = new Vector2(48, 0), HorizontalAlignment = HorizontalAlignment.Right, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        foreach (var l in new[] { label, number }) l.AddThemeFontSizeOverride("font_size", font);
+        var bar = new HSlider { MinValue = 0, MaxValue = most, Step = 5, Value = Math.Round(value), FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(barW, 0), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, TooltipText = tip };
+        number.Text = $"{bar.Value:0}%";
+        bar.ValueChanged += v => number.Text = $"{v:0}%";
+        row.AddChild(label); row.AddChild(bar); row.AddChild(number);
+        return (row, bar);
     }
 
     void Clear(string subtitle, float dim)
     {
         foreach (var child in _buttons.GetChildren()) { _buttons.RemoveChild(child); child.QueueFree(); }
+        LeaveSound();
         _subtitle.Text = subtitle;
         _backdrop.Color = new Color(0.02f, 0.03f, 0.05f, dim);
     }
@@ -317,11 +367,11 @@ public sealed partial class MenuScreen : CanvasLayer
         GetViewport().SetInputAsHandled();   // the game under the menu hears no keys
     }
 
-    /// <summary>Presses the enabled button whose text starts with these words (the --press click script).</summary>
+    /// <summary>Presses the enabled button whose text (or name) starts with these words (the --press click script).</summary>
     public bool Press(string words)
     {
-        foreach (var child in _buttons.GetChildren())
-            if (child is Button b && !b.Disabled && b.Text.StartsWith(words, StringComparison.Ordinal)) { b.EmitSignal(BaseButton.SignalName.Pressed); return true; }
+        foreach (var child in _buttons.FindChildren("*", "BaseButton", true, false))
+            if (child is Button b && !b.Disabled && (b.Text.StartsWith(words, StringComparison.Ordinal) || b.Name.ToString().StartsWith(words, StringComparison.Ordinal))) { b.EmitSignal(BaseButton.SignalName.Pressed); return true; }
         return false;
     }
 
