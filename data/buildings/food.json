@@ -194,8 +194,11 @@
       },
       {
         "part": "work_seat",
-        "serves": "tend",
-        "seats": 2
+        "serves": "operate",
+        "of": ["Sunlit beds", "Fill lights"],
+        "seats": 2,
+        "empty_run": 0.5,
+        "note": "Sowing, pruning, picking and hunting mould. Untended the crop goes on at half its yield"
       },
       {
         "part": "wear",
@@ -292,8 +295,11 @@
       },
       {
         "part": "work_seat",
-        "serves": "tend",
-        "seats": 4
+        "serves": "operate",
+        "of": ["Sunlit beds", "Fill lights"],
+        "seats": 4,
+        "empty_run": 0.5,
+        "note": "Sowing, pruning, picking and hunting mould. Untended the crop goes on at half its yield"
       },
       {
         "part": "wear",
@@ -392,8 +398,11 @@
       },
       {
         "part": "work_seat",
-        "serves": "tend",
-        "seats": 8
+        "serves": "operate",
+        "of": ["Sunlit beds", "Fill lights"],
+        "seats": 8,
+        "empty_run": 0.5,
+        "note": "Sowing, pruning, picking and hunting mould. Untended the crop goes on at half its yield"
       },
       {
         "part": "wear",
@@ -467,6 +476,14 @@
         "note": "Its O2 tank: the plant's spare O2 is bottled here first, never let into the cabin air (old process.routes.o2 o2_store, Ivo 2026-11-25); the base's O2 feed draws the colony's tanks. About three sols of its O2 (old o2_store 3 kg)"
       },
       {
+        "part": "work_seat",
+        "serves": "operate",
+        "of": ["Spirulina panels"],
+        "seats": 1,
+        "empty_run": 0.5,
+        "note": "Scraping the tubes and filtering the harvest. Alone it goes on at half"
+      },
+      {
         "part": "wear",
         "life_run_h": 20000,
         "spares_kg": 40,
@@ -538,6 +555,14 @@
         "resource": "o2_bottled",
         "capacity_kg": 30,
         "note": "Its O2 tank: the plant's spare O2 is bottled here first, never let into the cabin air (old process.routes.o2 o2_store, Ivo 2026-11-25); the base's O2 feed draws the colony's tanks. About a sol of its O2 (old o2_store 30 kg)"
+      },
+      {
+        "part": "work_seat",
+        "serves": "operate",
+        "of": ["Fermenters and fat line"],
+        "seats": 2,
+        "empty_run": 0.5,
+        "note": "Harvesting the fermenters and drying the cake. Alone it goes on at half"
       },
       {
         "part": "wear",
@@ -617,8 +642,11 @@
       },
       {
         "part": "work_seat",
-        "serves": "tend",
-        "seats": 2
+        "serves": "operate",
+        "of": ["Electrolyser hall and fermenters"],
+        "seats": 6,
+        "empty_run": 0.5,
+        "note": "Harvesting the fermenters, drying, pressing and packing. Alone it goes on at half"
       },
       {
         "part": "wear",

@@ -26,6 +26,7 @@ public sealed partial class Colony
     void IndustryScratch(Model m)
     {
         LeisureScratch(m);
+        StaffScratch(m);
         _oAt = new int[m.OBuilding.Length]; _oCrew = new int[m.OBuilding.Length]; _oSpeed = new double[m.OBuilding.Length];
         _cFree = new double[m.ConvCount];
         _oLab = new bool[m.OBuilding.Length];
@@ -62,6 +63,7 @@ public sealed partial class Colony
     {
         var m = M;
         if (_bOff[m.OBuilding[o]] || Holed(m.OBuilding[o])) return false;
+        if (LookedAfter(o)) return true;
         int band = PlantBand(o);
         for (int c = m.OConvStart[o]; c < m.OConvEnd[o]; c++)
         {
@@ -90,8 +92,10 @@ public sealed partial class Colony
             int o = m.SiteOpList[k];
             int crew = _oCrew[o] - (o == ownO ? 1 : 0);
             if ((mask & 1 << m.OWork[o]) == 0 || crew >= m.OSeats[o] || !PlantReady(o)) continue;
+            if (_oStaff[o] >= 0) continue; // the player set its number: its people are posted to it (Staff.cs)
             int band = PlantBand(o);
             if (HeldOutside(m.OBuilding[o], band)) continue;
+            if (LookedAfter(o) && !CareCalls(o, o == ownO)) band = m.Bands; // well looked after: only for hands with nothing else to do
             double fill = (double)crew / m.OSeats[o];
             if (band > bestBand) continue;
             if (band == bestBand && (fill > bestFill || (fill == bestFill && o != ownO))) continue;
@@ -101,5 +105,5 @@ public sealed partial class Colony
     }
 
     /// <summary>The band a plant's crew work in: its first converter's, after the bump.</summary>
-    int PlantBand(int o) => M.ODemand[o] >= 0 ? _dBand[M.ODemand[o]] : M.ConvBand[M.OConvStart[o]];
+    int PlantBand(int o) => M.ODemand[o] >= 0 ? _dBand[M.ODemand[o]] : M.OConvStart[o] < M.OConvEnd[o] ? M.ConvBand[M.OConvStart[o]] : M.BBand[M.OBuilding[o]];
 }

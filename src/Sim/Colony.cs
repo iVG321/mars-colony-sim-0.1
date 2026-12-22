@@ -271,6 +271,7 @@ public sealed partial class Colony
         CopyHull(o);
         CopyVehicles(o);
         CopyTech(o);
+        CopyStaff(o);
         Scratch(M);
         int S = M.SiteId.Length;
         _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S];
@@ -381,6 +382,7 @@ public sealed partial class Colony
         PrioritiesFromPlan();
         if (layout != null) Relayout(layout);
         SeatsFromPlan();
+        PostsFromPlan();
         _bunksFreeAtInputs = BunksFreeOn(0);
     }
 
@@ -454,6 +456,7 @@ public sealed partial class Colony
                         d0.Law("air_density"), m.GRadius[g], m.GCp[g], m.GCutIn[g], m.GRated[g], m.GCutOut[g]),
             };
             w *= WearFactor(m.GWear[g]);
+            if (m.BOperate[b] is var gs and >= 0) w *= SeatShare(gs); // short of people to run it (Staff.cs)
             if (m.GThermalRatio[g] > 0)
             {
                 // its waste heat has to go somewhere: no more power than its radiator can shed the heat of
@@ -549,8 +552,8 @@ public sealed partial class Colony
             if (seat >= 0)
             {
                 // a plant runs as far as crew sit at its seat
-                double crew = Math.Min(1, _oSpeed[seat] / m.OSeats[seat]);
-                if (crew < want) { want = crew; held = HeldCrew; heldNet = -1; crewHeld = true; }
+                double crew = SeatShare(seat); // a farm or a works goes on without them, slower (Staff.cs)
+                if (crew < want) { want = crew; held = HeldCrew; heldNet = -1; crewHeld = !LookedAfter(seat); }
             }
             if (m.CUse[c] is var use and >= 0 && _uAt[use] / (double)m.USeats[use] is var taken && taken < want) { want = taken; held = HeldUse; heldNet = -1; } // a wash station, a gym: as far as people use it
             double min = m.CMinLoad[c];
@@ -799,6 +802,7 @@ public sealed partial class Colony
 
         // the lab's job moves as far as its benches ran (Tech.cs)
         if (m.LabBench.Length > 0) LabApply(dt);
+        CareApply(dt);
 
         // works: the kit the solver let the crew at the pad pick up, and the work done at the sites (Build.cs)
         List<int>? finished = m.WorkCount > 0 ? Work(dt) : null;

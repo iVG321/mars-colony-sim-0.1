@@ -58,6 +58,7 @@
   "meal_min":          { "value": 30, "unit": "min", "status": "lever", "note": "Time at the table" },
   "meal_spread_min":   { "value": 40, "unit": "min", "status": "lever", "note": "Each colonist's meal times are shifted by up to this much (their own), so a crowd does not all walk in the same minute" },
   "meal_window_h":     { "value": 1.5, "unit": "h", "status": "lever", "note": "A meal missed by more than this (a long job, a lock queue) is skipped, not eaten late" },
+  "lunch_home_m":      { "value": 25, "unit": "m", "status": "lever", "note": "Lunch is eaten at home from a workplace within this distance (street metres); from farther off they take it along and eat it at work. A 60 m walk home and back at walk_speed_m_s takes over half an hour each way with the airlock" },
   "_orders": "The player's word to one colonist: do one job at a building now, or go inside and rest. Then back to their own day",
   "rest_order_h":      { "value": 2.0, "unit": "h", "status": "lever", "note": "How long an ordered rest at home lasts" },
   "order_stint_h":     { "value": 2.0, "unit": "h", "status": "lever", "note": "An ordered turn at a plant's seat lasts this long; then they pick their work as usual (often the same seat)" },

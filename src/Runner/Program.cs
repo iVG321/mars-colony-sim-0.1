@@ -15,7 +15,7 @@ public static class Program
     /// <summary>--seed N or random: the map's seed (World layer). Unset: data/world.json's default_seed, so runs and benches repeat.</summary>
     internal static int Scouts;
     internal static bool Dig;
-    internal static bool Drive;
+    internal static bool Drive, Workers;
     internal static double DriveCheckSol = double.NaN;
     internal static double PaceMs;
     /// <summary>--save-for: depot lines the hint player saves up for, in order. Until each is bought it buys nothing else off the depot.</summary>
@@ -106,6 +106,13 @@ public static class Program
                 {
                     var a = args[++i].Split(',');
                     manifest.Add((double.Parse(a[0], Inv), new SwitchOrder(a[1], false)));
+                    break;
+                }
+                case "--workers": Workers = true; break; // with every report: each workplace's workers by day, its care, the free hands (StaffReport.cs)
+                case "--staff": // sol,building id or kind (its first one standing),count: the player's worker number for it at that sol (-1: auto)
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new StaffOrder(a[1], int.Parse(a[2], Inv))));
                     break;
                 }
                 case "--lab": // sol,job: give the science lab a job at that sol (node:<id> researches a tech map node, exp:<id> runs an experiment, "" cancels)
@@ -274,6 +281,8 @@ public static class Program
                 // --off names a kind as well: ids of what the bot placed are not known beforehand
                 if (due is SwitchOrder lost && host.Snapshot().Buildings is var all && !all.Any(b => b.Id == lost.BuildingId) && all.FirstOrDefault(b => b.Kind == lost.BuildingId && b.Work == null) is { } first)
                     due = lost with { BuildingId = first.Id };
+                if (due is StaffOrder ask && host.Snapshot().Buildings is var some && !some.Any(b => b.Id == ask.BuildingId) && some.FirstOrDefault(b => b.Kind == ask.BuildingId && b.Work == null) is { } works)
+                    due = ask with { BuildingId = works.Id };
                 host.Order(due);
             }
             long stepT0 = Stopwatch.GetTimestamp();
@@ -327,6 +336,7 @@ public static class Program
                         flowSum[key] = flowSum.GetValueOrDefault(key) + f.PerS;
                     }
             }
+            if (Workers && Math.Floor(snapHour) != Math.Floor(lastHour)) StaffReport.Look(tickSnap);
             if (traceSites && Math.Floor(snapHour) != Math.Floor(lastHour))
             {
                 var ts = host.Snapshot();
@@ -344,6 +354,7 @@ public static class Program
                 nextReportSol += printEvery;
                 long f0 = Stopwatch.GetTimestamp();
                 Report(host, horizon, whyAll: false);
+                if (Workers) StaffReport.Say();
                 forecastMs += (Stopwatch.GetTimestamp() - f0) * 1000.0 / Stopwatch.Frequency;
             }
         }

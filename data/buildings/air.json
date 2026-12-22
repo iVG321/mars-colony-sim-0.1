@@ -70,6 +70,7 @@
         "note": "2.5 kg/h = 61.6 kg a sol; 17.5 kW. min_load 0.2: the hall's stacks are kept hot, so under a fifth of its rate it shuts down instead (placeholder)" },
       { "part": "converter", "name": "O2 feed", "law": "fixed", "in": { "o2_bottled_kg_h": 6.0 }, "out": { "o2_kg_h": 6.0 }, "note": "As the oxygen unit's feed, at the hall's size" },
       { "part": "store", "resource": "o2_bottled", "capacity_kg": 200, "note": "Its O2 tanks: about three sols of its output. Placeholder" },
+      { "part": "work_seat", "serves": "operate", "of": "Stack hall", "seats": 4, "empty_run": 0.5, "note": "Swapping stacks, clearing dust filters, watching the bottling. Alone it goes on at half: people breathe it" },
       { "part": "wear", "of": "Stack hall", "life_run_h": 4000, "spares_kg": 80, "repair_h": 8, "note": "Placeholder: stacks are swapped a module at a time" }
     ]
   },
@@ -122,6 +123,7 @@
       { "part": "converter", "name": "Buffer valve", "law": "fixed", "band": "life_support", "in": { "n2_bottled_kg_h": 4.0 }, "out": { "n2_kg_h": 4.0 },
         "note": "As the processor's valve, at the works' size (a 300-crew colony loses about 25 kg of diluent a sol to leaks and airlock cycles)" },
       { "part": "store", "resource": "n2_bottled", "capacity_kg": 300, "note": "Its gas spheres. Placeholder" },
+      { "part": "work_seat", "serves": "operate", "of": "Separation train", "seats": 4, "empty_run": 0.5, "note": "Compressors, dryers and the cold box. Alone it goes on at half" },
       { "part": "wear", "of": "Separation train", "life_run_h": 5000, "spares_kg": 80, "repair_h": 6, "note": "Placeholder" }
     ]
   },
@@ -164,6 +166,7 @@
     },
     "parts": [
       { "part": "converter", "name": "Amine plant", "law": "fixed", "in": { "power_kw": 3.5, "co2_kg_d": 60 }, "out": { "vent_co2_kg_d": 60 } },
+      { "part": "work_seat", "serves": "operate", "of": "Amine plant", "seats": 2, "empty_run": 0.6, "note": "Topping up the amine and changing filters. Alone it goes on at 60%: people breathe behind it" },
       { "part": "wear", "of": "Amine plant", "life_run_h": 4000, "spares_kg": 80, "repair_h": 6, "note": "Placeholder" }
     ]
   },

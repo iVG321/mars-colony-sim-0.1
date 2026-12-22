@@ -63,7 +63,7 @@
       { "part": "store", "resource": "steel", "capacity_kg": 1000, "note": "The steel rack" },
       { "part": "store", "resource": "slag", "capacity_kg": 2000, "note": "The slag heap: full, the furnace waits" },
       { "part": "store", "resource": "o2_bottled", "capacity_kg": 30, "note": "Its O2 tank (old o2_store 30 kg, about four sols of the old smelter's O2)" },
-      { "part": "work_seat", "serves": "operate", "of": "Furnace", "seats": 1, "note": "One colonist feeding the separator and tapping the casts; the furnace runs only while someone is there" },
+      { "part": "work_seat", "serves": "operate", "of": "Furnace", "seats": 2, "note": "One feeds the separator, one taps the casts; the furnace runs only while someone is there" },
       { "part": "wear", "of": "Furnace", "life_run_h": 2000, "spares_kg": 40, "repair_h": 6, "note": "Heating elements and the electrolyser stack: about 160 sols at 12 h a sol. Placeholder" }
     ]
   },
@@ -128,7 +128,7 @@
       { "part": "converter", "name": "Scrap furnace", "law": "fixed", "min_load": 0.4,
         "in": { "power_kw": 2.0, "scrap_kg_h": 2.0 }, "out": { "steel_kg_h": 1.2, "vent_dross_kg_h": 0.8 } },
       { "part": "store", "resource": "parts", "capacity_kg": 1000, "note": "Parts racks" },
-      { "part": "work_seat", "serves": "operate", "seats": 2 },
+      { "part": "work_seat", "serves": "operate", "seats": 4, "note": "Spares line, parts line, the scrap furnace and somebody on the crane" },
       { "part": "wear", "life_run_h": 3000, "spares_kg": 40, "repair_h": 6, "note": "Placeholder" }
     ]
   },
@@ -155,7 +155,7 @@
         "in": { "o2_bottled_kg_h": 0.5 }, "out": { "vent_o2_kg_h": 0.5 } },
       { "part": "store", "resource": "polymer", "capacity_kg": 200, "note": "Pellet store" },
       { "part": "store", "resource": "o2_bottled", "capacity_kg": 10, "note": "Its O2 tank (old o2_store 10 kg)" },
-      { "part": "work_seat", "serves": "operate", "of": "Reactor train", "seats": 1, "note": "One colonist minding the reactors and the extruder" },
+      { "part": "work_seat", "serves": "operate", "of": "Reactor train", "seats": 2, "note": "One minds the reactors, one the extruder" },
       { "part": "wear", "of": "Reactor train", "life_run_h": 2500, "spares_kg": 40, "repair_h": 4, "note": "The electrolyser stack and the catalyst beds. Placeholder" }
     ]
   },
@@ -182,7 +182,7 @@
         "in": { "o2_bottled_kg_h": 5.0 }, "out": { "vent_o2_kg_h": 5.0 } },
       { "part": "store", "resource": "polymer", "capacity_kg": 800, "note": "Pellet silo. Placeholder" },
       { "part": "store", "resource": "o2_bottled", "capacity_kg": 100, "note": "Its O2 tank (old o2_store 100 kg, about a sol of its O2)" },
-      { "part": "work_seat", "serves": "operate", "of": "Reactor train", "seats": 1, "note": "One colonist minding the reactors and the extruder, as the plant" },
+      { "part": "work_seat", "serves": "operate", "of": "Reactor train", "seats": 6, "note": "Two on the reactors, four on the extruders and the stacks of finished sheet" },
       { "part": "wear", "of": "Reactor train", "life_run_h": 2500, "spares_kg": 80, "repair_h": 6, "note": "As the plant's, two spares a change. Placeholder" }
     ]
   },
@@ -206,7 +206,7 @@
         "in": { "power_kw": 2.4, "regolith_kg_h": 0.525, "slag_kg_h": 1.5 },
         "out": { "bricks_kg_h": 2.0, "vent_volatiles_kg_h": 0.025 } },
       { "part": "store", "resource": "bricks", "capacity_kg": 3000, "note": "The brick stack" },
-      { "part": "work_seat", "serves": "operate", "seats": 1, "note": "One colonist at the hopper and the press" },
+      { "part": "work_seat", "serves": "operate", "seats": 2, "note": "One at the hopper, one at the press" },
       { "part": "wear", "life_run_h": 2500, "spares_kg": 40, "repair_h": 4, "note": "Magnetron, press seals and dies in abrasive dust. Placeholder" }
     ]
   },

@@ -47,6 +47,8 @@ public sealed class PartDef
     public string? Work { get; init; }
     /// <summary>A wear part: the name of the part it wears (a converter's name), or null for the building's machines as a whole.</summary>
     public string? Of { get; init; }
+    /// <summary>Every name in "of" when it is a list (a work seat that runs several converters); Of is the first.</summary>
+    public IReadOnlyList<string> OfAll { get; init; } = Array.Empty<string>();
     /// <summary>Plain numbers of the part, by key, as written (units in the key).</summary>
     public required IReadOnlyDictionary<string, double> Num { get; init; }
     public IReadOnlyList<Flow> In { get; init; } = Array.Empty<Flow>();
@@ -179,8 +181,13 @@ public sealed class WearRules
     public required double CleanBelow { get; init; }
 }
 
+/// <summary>Work seats (data/spine.json work). Curve: the crew share's power at a plant unless its seat says its own. Care*: buildings that run on
+/// without crew (empty_run): hours a day a full crew has to be there, how fast care follows (sols), the care auto crew are called at and stay to.</summary>
+public sealed record WorkRules(double Curve, double CareShiftH, double CareFadeSols, double CareCall, double CareStay);
+
 public sealed class Spine
 {
+    public required WorkRules Work { get; init; }
     public required HeatRules Heat { get; init; }
     public required WearRules Wear { get; init; }
     /// <summary>Coming down takes this share of the crew hours that putting it up took.</summary>

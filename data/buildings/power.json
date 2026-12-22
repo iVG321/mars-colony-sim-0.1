@@ -100,6 +100,7 @@
       { "part": "generator", "law": "fission", "rated_kw": 500, "fade_per_year": 0.03, "ramp_h": 24, "life_years": 10 },
       { "part": "heat", "thermal_ratio": 4.83, "radiator_m2": 0, "emissivity": 0.9, "loop_k": 451,
         "note": "No radiator of its own: every reactor radiator panel in reach adds what it sheds (their heat part serves fission_plant). 1,915 kW of waste heat at full power" },
+      { "part": "work_seat", "serves": "operate", "seats": 6, "empty_run": 0.5, "note": "A control room and a pump crew. Short of people it is throttled back, to half with nobody" },
       { "part": "wear", "life_run_h": 87600, "spares_kg": 400, "repair_h": 48, "note": "Brayton engines, pumps and drum drives: ten years of running. Placeholder" }
     ]
   },

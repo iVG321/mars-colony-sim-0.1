@@ -1,0 +1,142 @@
+using MarsColony.Data;
+
+namespace MarsColony.Sim;
+
+/// <summary>
+/// Worker numbers (Manor Lords style): the player says how many work at a building, the colony picks who. The number is the plan's
+/// (StaffOrder); a building without one is on auto and fills as crew come by. Whoever holds a post stays with it: they leave for meals, bed,
+/// a wash, danger and a life support repair, and everybody without one is a free hand. A colonist the player named for the place
+/// (SeatOrder) counts towards its number.
+///
+/// Two sorts of seat. A plant (empty_run 0) runs only while crew stand at it. A looked-after building (empty_run over 0: farms, works that
+/// keep people alive, the fission plant) runs day and night by how well it has been looked after lately (its care, 1 to 0), and never under
+/// its empty_run: a missed lunch costs nothing, a week without anyone costs it up to that share.
+/// </summary>
+public sealed partial class Colony
+{
+    int[] _cPost = Array.Empty<int>();         // per colonist: the building the colony posted them to for its worker number, -1 a free hand
+    double[] _oCare = Array.Empty<double>();   // per operate seat: how well its building has been looked after lately, 1 full to 0 (a plant's stays 1)
+
+    [NotSaved] int[] _oStaff = Array.Empty<int>(); // per operate seat: the player's number, -1 auto
+    [NotSaved] int _postVersion = -1, _postCrew = -1, _postDead = -1;
+    [NotSaved] Model? _postModel;
+    [NotSaved] double _postHour = double.NaN;
+
+    /// <summary>A building that runs on without crew, slower.</summary>
+    bool LookedAfter(int o) => M.OEmptyRun[o] > 0;
+
+    /// <summary>How far operate seat o lets its building run now, 0 to 1.</summary>
+    double SeatShare(int o)
+    {
+        var m = M;
+        if (m.OEmptyRun[o] > 0) return m.OEmptyRun[o] + (1 - m.OEmptyRun[o]) * _oCare[o];
+        double full = Math.Min(1, _oSpeed[o] / m.OSeats[o]);
+        return full is <= 0 or >= 1 || m.OCurve[o] == 1 ? full : Math.Pow(full, m.OCurve[o]);
+    }
+
+    void StaffScratch(Model m)
+    {
+        if (_oCare.Length != m.OBuilding.Length) { _oCare = new double[m.OBuilding.Length]; Array.Fill(_oCare, 1.0); }
+        _oStaff = new int[m.OBuilding.Length];
+        Array.Fill(_oStaff, -1);
+        _postVersion = -1;
+    }
+
+    void CopyStaff(Colony o) { _cPost = (int[])o._cPost.Clone(); _oCare = (double[])o._oCare.Clone(); }
+
+    /// <summary>A new layout: posts and care follow their buildings by id; a building just stood up starts looked after (its builders were there).</summary>
+    (int[] Post, double[] Care) StaffRelayout(Model old, Model m, int[] bMap)
+    {
+        var post = new int[_cPost.Length];
+        for (int i = 0; i < post.Length; i++) post[i] = _cPost[i] >= 0 ? bMap[_cPost[i]] : -1;
+        var care = new double[m.OBuilding.Length];
+        Array.Fill(care, 1.0);
+        for (int o = 0; o < old.OBuilding.Length; o++)
+            if (bMap[old.OBuilding[o]] is var b and >= 0 && m.BOperate[b] is var n and >= 0) care[n] = _oCare[o];
+        return (post, care);
+    }
+
+    /// <summary>The apply phase: care drifts to what the crew at each looked-after building give it. A full crew for shift_h of a day keeps it at 1.</summary>
+    void CareApply(double dt)
+    {
+        var m = M;
+        for (int o = 0; o < m.OBuilding.Length; o++)
+        {
+            if (m.OEmptyRun[o] <= 0) continue;
+            int b = m.OBuilding[o];
+            if (!m.BIndoor[b] && (HeldOutside(b, PlantBand(o)) || FlareHold)) continue; // a storm or a flare keeps everyone in: they button it up first, and it keeps
+            double given = _oSpeed[o] / m.OSeats[o] * m.CareGain;
+            _oCare[o] = Math.Clamp(_oCare[o] + (given - _oCare[o]) * dt / m.CareFadeS, 0, 1);
+        }
+    }
+
+    /// <summary>On auto, crew come to a looked-after building in its own band once its care has slipped, and see it through; the rest of the
+    /// time it only takes hands that have nothing better to do.</summary>
+    bool CareCalls(int o, bool there) => _oCare[o] < (there ? M.CareStay : M.CareCall);
+
+    /// <summary>The building the player's worker number keeps colonist i at, -1 for a free hand.</summary>
+    int PostOf(int i) => i < _cPost.Length ? _cPost[i] : -1;
+
+    bool CanStaff(int i, int o) => _alive[i] && !Child(i) && M.BSite[M.OBuilding[o]] == _home[i] && Does(i, M.OWork[o]) && SeatOf(i) < 0;
+
+    /// <summary>The inputs phase: the plan's worker numbers as posts, looked at again when the plan, the layout or the crew changed and once
+    /// an hour. Whoever has a post keeps it; a gap takes the free hand who lives nearest; short of people, the highest band is filled first.</summary>
+    void PostsFromPlan()
+    {
+        var m = M;
+        int n = _alive.Length;
+        if (_cPost.Length != n) { int had = _cPost.Length; Array.Resize(ref _cPost, n); for (int i = had; i < n; i++) _cPost[i] = -1; }
+        double hour = Math.Floor(LocalHour);
+        if (Plan.Version == _postVersion && ReferenceEquals(_postModel, m) && _postCrew == n && _postDead == _dead && _postHour == hour) return;
+        bool numbers = Plan.Version != _postVersion || !ReferenceEquals(_postModel, m);
+        _postVersion = Plan.Version; _postModel = m; _postCrew = n; _postDead = _dead; _postHour = hour;
+        if (numbers) for (int o = 0; o < _oStaff.Length; o++) _oStaff[o] = Plan.StaffOf(m.BId[m.OBuilding[o]]) is var want and >= 0 ? Math.Min(want, m.OSeats[o]) : -1;
+
+        var have = new int[_oStaff.Length];
+        for (int i = 0; i < n; i++) if (_alive[i] && SeatOf(i) is var s and >= 0) have[m.BOperate[s]]++;
+        for (int i = 0; i < n; i++)
+        {
+            if (_cPost[i] < 0) continue;
+            int o = m.BOperate[_cPost[i]];
+            if (o >= 0 && _oStaff[o] > have[o] && CanStaff(i, o)) { have[o]++; continue; }
+            _cPost[i] = -1;
+            Repick(i);
+        }
+        var order = new List<int>();
+        for (int o = 0; o < _oStaff.Length; o++) if (_oStaff[o] > 0) order.Add(o);
+        if (order.Count == 0) return;
+        order.Sort((a, b) => PlantBand(a) != PlantBand(b) ? PlantBand(a).CompareTo(PlantBand(b)) : a.CompareTo(b));
+        for (int k = 0; k < order.Count; k++)
+        {
+            int o = order[k], b = m.OBuilding[o];
+            while (have[o] < _oStaff[o])
+            {
+                int who = -1; double best = double.PositiveInfinity;
+                for (int i = 0; i < n; i++)
+                {
+                    if (_cPost[i] >= 0 || _cPhase[i] == Riding || !CanStaff(i, o)) continue;
+                    if (_cJob[i] == JobOperate && _cFor[i] == b) { who = i; break; }   // there already
+                    int home = HomeOf(i);   // they walk it for every meal and bed
+                    double dx = m.BX[home] - m.BX[b], dy = m.BY[home] - m.BY[b], d = dx * dx + dy * dy;
+                    if (d < best) { best = d; who = i; }
+                }
+                if (who < 0)
+                    for (int q = order.Count - 1; q > k && who < 0; q--)   // nobody free: from the lowest band that has somebody
+                    {
+                        int from = order[q];
+                        if (PlantBand(from) <= PlantBand(o)) break;
+                        for (int i = 0; i < n && who < 0; i++) if (_cPost[i] == m.OBuilding[from] && CanStaff(i, o)) who = i;
+                        if (who >= 0) have[from]--;
+                    }
+                if (who < 0) break;
+                _cPost[who] = b;
+                have[o]++;
+                if (_cJob[who] != JobOperate || _cFor[who] != b) Repick(who);
+            }
+        }
+    }
+
+    /// <summary>Can colonist i work at b now: it stands on, is whole, and no flare or storm keeps them in (the player's own seat goes out in a storm).</summary>
+    bool PlaceOpenTo(int i, int b, bool named)
+        => !_bOff[b] && M.BSite[b] == _home[i] && !Holed(b) && (M.BIndoor[b] || !FlareHold) && (named || !HeldOutside(b, PlantBand(M.BOperate[b])));
+}
