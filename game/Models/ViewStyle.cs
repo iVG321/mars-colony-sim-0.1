@@ -212,7 +212,7 @@ public static class ViewStyle
     // free pass 12-22: the grade (AgX tone map), the sun on the horizon, and the night's fill
     public const float Exposure = 1.0f, GradeContrast = 1.12f, GradeSaturation = 1.05f;
     public const float LastLightBeam = 0.44f, LastLightShade = 0.40f;   // the sun on the horizon: how much of the beam is left, and how far the sky's fill drops, so lit windows stand out before dark
-    public static readonly Color EmberSun = new(1f, 0.70f, 0.55f), NightFill = new(0.42f, 0.52f, 0.82f);
+    public static readonly Color EmberSun = new(1f, 0.76f, 0.58f), NightFill = new(0.42f, 0.52f, 0.82f);
     public static readonly Color DuskFill = new(0.36f, 0.48f, 0.86f);
     public const float NightAmbientEnergy = 0.09f, DayAmbientEnergy = 0.62f, DuskAmbientBoost = 0.30f;   // world graphics: deeper shade by day (was 0.12, 0.5, 0.25)
     public const float ShadowSplit1 = 0.05f, ShadowSplit2 = 0.12f, ShadowSplit3 = 0.3f;

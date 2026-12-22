@@ -222,7 +222,7 @@ public static partial class Models
             for (int i = 0; i < 3; i++)   // the spoil ring: three terraces
             {
                 float r = HoleR + 2.4f - 0.7f * i;
-                p.Cyl(r, 0.45f, new Vector3(0, 0.225f + 0.45f * i, 0), HullLook.Dull(s.Berm.Darkened(0.04f * i)), 28, top: (r - 0.5f) / r);
+                p.Cyl(r, 0.45f, new Vector3(0, 0.225f + 0.45f * i, 0), HullLook.Earthy(s.Berm.Darkened(0.04f * i)), 28, top: (r - 0.5f) / r);
             }
             p.Cyl(HoleR, 0.12f, new Vector3(0, 1.4f, 0), s.Shield, 28);                // the shield plug
             p.Cyl(1.1f, 0.35f, new Vector3(0, 1.6f, 0), s.Core, 24, top: 0.7f);         // the vessel head and its drives

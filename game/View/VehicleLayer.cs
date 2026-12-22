@@ -115,12 +115,21 @@ public sealed partial class VehicleLayer : Node3D
 
     // ---------------------------------------------------------------- the model
 
+    /// <summary>A rover on its own, for its card picture.</summary>
+    public Node3D Portrait(VehicleSnap v)
+    {
+        var (root, driver, load, tank) = Build(v);
+        driver.Visible = false;
+        RemoveChild(root);
+        return root;
+    }
+
     /// <summary>A rover from its size and abilities: a chassis on six wheels, a battery deck, a seat with a roll bar, a radar mast if it has one.</summary>
     (Node3D, Node3D, Node3D?, Node3D?) Build(VehicleSnap v)
     {
         float L = (float)Math.Max(1.5, v.LengthM), W = (float)Math.Max(1.2, v.WidthM);
         var root = new Node3D { Name = v.Id };
-        var chassis = new StandardMaterial3D { AlbedoColor = new Color(0.82f, 0.80f, 0.76f), Roughness = 0.7f };
+        var chassis = new StandardMaterial3D { AlbedoColor = new Color(0.78f, 0.76f, 0.72f), Roughness = 0.7f };
         var dark = new StandardMaterial3D { AlbedoColor = new Color(0.12f, 0.12f, 0.13f), Roughness = 0.9f };
         var panel = new StandardMaterial3D { AlbedoColor = new Color(0.10f, 0.16f, 0.32f), Roughness = 0.3f, Metallic = 0.4f };
         var accent = new StandardMaterial3D { AlbedoColor = new Color(0.95f, 0.45f, 0.15f), Roughness = 0.6f };
@@ -130,15 +139,39 @@ public sealed partial class VehicleLayer : Node3D
         // the battery deck under a solar skin, the back two thirds
         root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(L * 0.5f, 0.28f, W * 0.7f) }, Position = new Vector3(-L * 0.18f, deckY + 0.25f, 0), MaterialOverride = chassis });
         root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(L * 0.48f, 0.03f, W * 0.66f) }, Position = new Vector3(-L * 0.18f, deckY + 0.41f, 0), MaterialOverride = panel });
-        // six wheels (an axle at each end and the middle)
-        foreach (float fx in new[] { -0.36f, 0f, 0.36f })
-            foreach (float side in new[] { -1f, 1f })
-                root.AddChild(new MeshInstance3D
+        void Part(Mesh mesh, Vector3 at, StandardMaterial3D mat, Vector3 turn = default) =>
+            root.AddChild(new MeshInstance3D { Mesh = mesh, Position = at, RotationDegrees = turn, MaterialOverride = mat });
+        void Block(float x, float y, float z, Vector3 at, StandardMaterial3D mat, Vector3 turn = default) => Part(new BoxMesh { Size = new Vector3(x, y, z) }, at, mat, turn);
+        void Rod(float radius, Vector3 from, Vector3 to, StandardMaterial3D mat)
+        {
+            var d = to - from;
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = d.Length(), RadialSegments = 8 },
+                Transform = new Transform3D(new Basis(new Quaternion(Vector3.Up, d.Normalized())), (from + to) / 2), MaterialOverride = mat,
+            });
+        }
+        var metal = new StandardMaterial3D { AlbedoColor = new Color(0.46f, 0.45f, 0.44f), Roughness = 0.6f, Metallic = 0.3f };
+        // six wheels (an axle at each end and the middle): a drum with cleats, a bare hub, hung on a rocker arm each side under a mudguard
+        foreach (float side in new[] { -1f, 1f })
+        {
+            float wz = side * (W / 2 - 0.11f), hub = side * (W / 2 + 0.01f), arm = side * (W * 0.39f - 0.04f);
+            foreach (float fx in new[] { -0.36f, 0f, 0.36f })
+            {
+                var c = new Vector3(L * fx, wheelR, wz);
+                Part(new CylinderMesh { TopRadius = wheelR - 0.025f, BottomRadius = wheelR - 0.025f, Height = 0.24f, RadialSegments = 20 }, c, dark, new Vector3(90, 0, 0));
+                Part(new CylinderMesh { TopRadius = wheelR * 0.5f, BottomRadius = wheelR * 0.58f, Height = 0.03f, RadialSegments = 12 }, c with { Z = hub }, metal, new Vector3(side * 90, 0, 0));
+                for (int k = 0; k < 12; k++)
                 {
-                    Mesh = new CylinderMesh { TopRadius = wheelR, BottomRadius = wheelR, Height = 0.22f, RadialSegments = 14 },
-                    Position = new Vector3(L * fx, wheelR, side * (W / 2 - 0.11f)),
-                    RotationDegrees = new Vector3(90, 0, 0), MaterialOverride = dark,
-                });
+                    float t = Mathf.Tau * k / 12;
+                    Block(0.045f, 0.05f, 0.25f, c + new Vector3(Mathf.Cos(t), Mathf.Sin(t), 0) * (wheelR - 0.02f), dark, new Vector3(0, 0, Mathf.RadToDeg(t)));
+                }
+                Block(wheelR * 1.5f, 0.03f, 0.3f, new Vector3(c.X, wheelR * 2 + 0.1f, wz), chassis);
+            }
+            Rod(0.045f, new Vector3(-L * 0.36f, wheelR, arm), new Vector3(-L * 0.18f, deckY - 0.02f, arm), metal);
+            Rod(0.045f, new Vector3(-L * 0.18f, deckY - 0.02f, arm), new Vector3(0, wheelR, arm), metal);
+            Rod(0.045f, new Vector3(0.1f, deckY - 0.04f, arm), new Vector3(L * 0.36f, wheelR, arm), metal);
+        }
         // the seat at the front with a roll bar, a stripe along the side; with no seat, a lidar mast and a pair of eyes where the driver would be
         if (!v.HasSeat)
         {
@@ -151,10 +184,27 @@ public sealed partial class VehicleLayer : Node3D
         }
         else
         {
-        root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.5f, 0.45f, 0.5f) }, Position = new Vector3(L * 0.22f, deckY + 0.33f, W * 0.18f), MaterialOverride = dark });
-        root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.08f, 1.0f, W * 0.8f) }, Position = new Vector3(L * 0.06f, deckY + 0.6f, 0), MaterialOverride = accent });
+            // two seats, a console between the driver and the nose, and the roll cage over them
+            foreach (float side in new[] { -1f, 1f })
+            {
+                Block(0.48f, 0.12f, 0.46f, new Vector3(L * 0.2f, deckY + 0.3f, side * W * 0.18f), dark);
+                Block(0.1f, 0.62f, 0.44f, new Vector3(L * 0.2f - 0.26f, deckY + 0.6f, side * W * 0.18f), dark, new Vector3(0, 0, 8));
+                Rod(0.035f, new Vector3(L * 0.07f, deckY + 0.1f, side * W * 0.36f), new Vector3(L * 0.08f, deckY + 1.6f, side * W * 0.31f), accent);
+                Rod(0.03f, new Vector3(L * 0.08f, deckY + 1.6f, side * W * 0.31f), new Vector3(L * 0.33f, deckY + 1.5f, side * W * 0.31f), accent);
+                Rod(0.03f, new Vector3(L * 0.33f, deckY + 1.5f, side * W * 0.31f), new Vector3(L * 0.42f, deckY + 0.1f, side * W * 0.35f), accent);
+            }
+            Rod(0.035f, new Vector3(L * 0.08f, deckY + 1.6f, -W * 0.31f), new Vector3(L * 0.08f, deckY + 1.6f, W * 0.31f), accent);
+            Rod(0.03f, new Vector3(L * 0.33f, deckY + 1.5f, -W * 0.31f), new Vector3(L * 0.33f, deckY + 1.5f, W * 0.31f), accent);
+            Block(0.16f, 0.34f, W * 0.6f, new Vector3(L * 0.39f, deckY + 0.28f, 0), chassis, new Vector3(0, 0, 14));
+            Block(0.02f, 0.2f, 0.3f, new Vector3(L * 0.39f - 0.12f, deckY + 0.36f, W * 0.18f), panel, new Vector3(0, 0, 14));
         }
         root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(L * 0.9f, 0.06f, 0.02f) }, Position = new Vector3(0, deckY + 0.02f, W * 0.39f + 0.01f), MaterialOverride = accent });
+        // the stripe on its other side, a tool case and a jerrican by the deck, and the dish that talks to the base
+        Block(L * 0.9f, 0.06f, 0.02f, new Vector3(0, deckY + 0.02f, -W * 0.39f - 0.01f), accent);
+        Block(0.55f, 0.24f, 0.3f, new Vector3(-L * 0.3f, deckY + 0.54f, W * 0.2f), metal);
+        Block(0.2f, 0.36f, 0.28f, new Vector3(-L * 0.46f - 0.08f, deckY + 0.26f, W * 0.24f), accent);
+        Rod(0.025f, new Vector3(-L * 0.4f, deckY + 0.4f, W * 0.05f), new Vector3(-L * 0.4f, deckY + 0.95f, W * 0.05f), metal);
+        Part(new CylinderMesh { TopRadius = 0.24f, BottomRadius = 0.05f, Height = 0.1f, RadialSegments = 16 }, new Vector3(-L * 0.4f, deckY + 1.0f, W * 0.05f), chassis, new Vector3(38, 0, 20));
         // headlights, a pair low on the nose
         var lens = new StandardMaterial3D { AlbedoColor = new Color(1f, 0.95f, 0.85f), EmissionEnabled = true, Emission = new Color(1f, 0.92f, 0.76f), EmissionEnergyMultiplier = 2.2f };
         foreach (float side in new[] { -1f, 1f })
@@ -235,6 +285,7 @@ public sealed partial class VehicleLayer : Node3D
             tank.AddChild(bladder); tank.AddChild(boxes);
             root.AddChild(tank);
         }
+        BuildingLayer.Weather(root);
         AddChild(root);
         return (root, driver, load, tank);
     }

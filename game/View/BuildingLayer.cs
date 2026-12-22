@@ -184,6 +184,20 @@ public sealed partial class BuildingLayer : Node3D
         return light;
     }
 
+    /// <summary>Where a machine's own lamps stand on the plain (centre and half size, metres); null for a kind with windows, which shines all round.</summary>
+    public (float X, float Z, float Hx, float Hz)? LampsOf(BuildingSnap b)
+    {
+        if (!_kinds.TryGetValue(b.Kind, out var set) || set.Model.Parts.Any(p => p.Layer == PartLayer.Window)) return null;
+        foreach (var p in set.Model.Parts)
+            if (p.Layer == PartLayer.Lamp)
+            {
+                var box = WorldOf(b) * (p.At * p.Mesh.GetAabb());
+                var at = box.GetCenter();
+                return (at.X, at.Z, box.Size.X / 2, box.Size.Z / 2);
+            }
+        return null;
+    }
+
     void WriteBuffers(ColonySnapshot s, KindSet set)
     {
         int n = set.Buildings.Count;
@@ -284,6 +298,16 @@ public sealed partial class BuildingLayer : Node3D
         _ => ViewStyle.Structure,
     };
 
+    /// <summary>Paints a loose node model (a rover, a wreck) with the buildings' own shader: dust, worn edges and grime, so it belongs beside them.</summary>
+    public static void Weather(Node node)
+    {
+        foreach (var child in node.GetChildren()) Weather(child);
+        if (node is not MeshInstance3D { MaterialOverride: StandardMaterial3D { EmissionEnabled: false, Transparency: BaseMaterial3D.TransparencyEnum.Disabled, AlbedoTexture: null } mat } mi || mi.Mesh == null) return;
+        float surface = mat.Roughness >= 0.95f ? Models.HullLook.Soil : mat.Roughness < 0.35f && mat.AlbedoColor.Luminance < 0.3f ? Models.HullLook.Glass : 0.8f;
+        mi.Mesh = Models.MeshMerge.Edged(mi.Mesh);
+        mi.MaterialOverride = Material(new ModelPart(mi.Mesh, Transform3D.Identity, mat.AlbedoColor, PartLayer.Trim, surface), stateful: false);
+    }
+
     /// <param name="stateful">False for models drawn with no building state behind them (crates, ships, hanging suits).</param>
     static ShaderMaterial Material(ModelPart part, bool stateful = true, Vector4 stencil = default)
     {
@@ -307,10 +331,12 @@ public sealed partial class BuildingLayer : Node3D
 
     /// <summary>A shared parts material for a plain colour (the colonists' layer uses it too).</summary>
     /// <summary>One model standing alone at a spot, full height and fully powered (the --thumb switch: card pictures are renders of the real model).</summary>
-    public static Node3D Lone(BuildingDef def, GameData data, Vector3 at)
+    public static Node3D Lone(BuildingDef def, GameData data, Vector3 at) => Lone(ModelOf(def, data), at);
+
+    public static Node3D Lone(Models.Model model, Vector3 at)
     {
         var root = new Node3D { Position = at };
-        foreach (var part in ModelOf(def, data).Parts)
+        foreach (var part in model.Parts)
         {
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh, InstanceCount = 1 };
             mm.SetInstanceTransform(0, part.At);

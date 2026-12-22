@@ -36,6 +36,8 @@ varying vec3 mnrm;
 varying float height;
 varying vec3 wpos;
 varying vec3 wnrm;
+varying vec2 fuv;                    // the place on its face, metres from the middle, and the face's half size (MeshMerge.Faces)
+varying flat vec2 fhalf;
 varying flat float seed;
 varying flat float number;
 
@@ -80,6 +82,8 @@ void vertex() {
         VERTEX.xy = r * VERTEX.xy;
         NORMAL.xy = r * NORMAL.xy;
     }
+    fuv = UV;
+    fhalf = UV2;
     mpos = VERTEX;
     mnrm = NORMAL;
     wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -99,39 +103,85 @@ void fragment() {
 
     if (soil > 0.5) {
         // a bank or a cap of regolith: the plain's own dust piled up, with clods and a loose, uneven top
-        vec2 q = n.y > 0.5 ? wpos.xz : vec2(wpos.x + wpos.z, wpos.y * 1.6);
+        vec2 q = wpos.xz + wpos.y * vec2(0.8, 1.2);   // one mapping over crown and slope, so no line shows between them
         float a = noise(q * 0.35 + 3.0), b = noise(q * 1.7 + 9.0), d = noise(q * 6.5) * (1.0 - smoothstep(0.05, 0.25, mpp));
-        c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(1.42, 0.98, 0.72), 0.35);
+        c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(1.5, 0.86, 0.55), 0.6);
+        c *= vec3(0.98, 0.84, 0.74);
         c *= 0.62 + 0.42 * a + 0.28 * b + 0.22 * d;
-        float clod = smoothstep(0.72, 0.8, noise(q * 3.1 + 40.0)) * (1.0 - smoothstep(0.06, 0.3, mpp));
+        float clod = smoothstep(0.62, 0.9, noise(q * 3.1 + 40.0)) * (1.0 - smoothstep(0.06, 0.3, mpp));
         c *= 1.0 - 0.3 * clod;
         rough = 1.0;
-        float h = 0.16 * b + 0.05 * d + 0.06 * clod;
+        float h = 0.14 * b + 0.05 * d + 0.03 * noise(q * 17.0) * (1.0 - smoothstep(0.01, 0.06, mpp));
         vec3 px = dFdx(VERTEX), py = dFdy(VERTEX);
         vec3 r1 = cross(py, NORMAL), r2 = cross(NORMAL, px);
         float det = dot(px, r1);
         NORMAL = normalize(abs(det) * NORMAL - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
     } else if (detail > 0.5) {
-        // panels: a grid in the model's metres on the face the surface looks at, each sheet a shade of its own, a dark seam with a lit lip
+        // panels: a grid on the face the surface looks at, each sheet a shade of its own, a dark seam with a lit lip. A face whose size is
+        // known takes whole sheets, edge to edge; a leg, a pipe or a blade is too small for any
         vec3 an = abs(mnrm);
         vec2 q = an.y > max(an.x, an.z) ? mpos.xz : an.x > an.z ? mpos.zy : mpos.xy;
-        vec2 g = q / vec2(1.9, 1.15) + vec2(0.0, 0.31);
-        g.x += 0.5 * mod(floor(g.y), 2.0) * step(an.y, 0.7);   // sheets on the walls are staggered like cladding
+        vec2 fsize = abs(fhalf);
+        bool known = fsize.x + fsize.y > 0.0005;
+        bool plain = known && fhalf.y > 0.0;             // a flat face or a cylinder's side, not a bevel or a cap
+        vec2 sheetm = vec2(1.9, 1.15);
+        vec2 g = q / sheetm + vec2(0.0, 0.31);
+        float big = 1.0;
+        if (known) {
+            big = plain ? smoothstep(0.35, 0.6, min(fsize.x, fsize.y)) : 0.0;
+            vec2 count = max(vec2(1.0), round(2.0 * fsize / sheetm));
+            sheetm = 2.0 * fsize / count;
+            g = (fuv + fsize) / max(sheetm, vec2(0.001));
+        } else {
+            g.x += 0.5 * mod(floor(g.y), 2.0) * step(an.y, 0.7);
+        }
         vec2 cell = floor(g), f = abs(fract(g) - 0.5);
-        vec2 edge = (0.5 - f) * vec2(1.9, 1.15);
+        vec2 edge = (0.5 - f) * sheetm;
         float e = min(edge.x, edge.y);
-        float w = max(0.012, 0.7 * mpp);
-        float seam = (1.0 - smoothstep(w * 0.5, w * 1.5, e)) * min(1.0, 0.03 / mpp) * (1.0 - smoothstep(0.08, 0.2, mpp));
+        float w = max(0.014, 0.7 * mpp);
+        float near = 1.0 - smoothstep(0.08, 0.2, mpp);
+        float seam = (1.0 - smoothstep(w * 0.5, w * 1.5, e)) * min(1.0, 0.03 / mpp) * near * big;
         float hard = (1.0 - glass) * (0.35 + 0.65 * metal);
-        float sheet = hash(cell + floor(seed * 91.0));
-        c *= 1.0 + (sheet - 0.5) * 0.11 * hard;
-        c *= 1.0 - 0.5 * seam * hard;
+        float sheet = hash(cell + floor(seed * 91.0) + fsize * 7.0);
+        c *= 1.0 + (sheet - 0.5) * 0.16 * hard * big;
+        c *= 1.0 - 0.55 * seam * hard;
         // rivets beside the seams, close in
         if (mpp < 0.012) {
             vec2 rv = fract(q / 0.16) - 0.5;
-            float dot_ = (1.0 - smoothstep(0.05, 0.09, length(rv))) * step(0.03, e) * (1.0 - step(0.11, e));
+            float dot_ = (1.0 - smoothstep(0.05, 0.09, length(rv))) * step(0.03, e) * (1.0 - step(0.11, e)) * big;
             c *= 1.0 - 0.28 * dot_ * hard;
         }
+        // the face's own edges: a frame bolted round a big one, plates on its corners, the paint worn through to primer and rust along every edge
+        float worn = 0.0;
+        if (known) {
+            vec2 d = mix(vec2(1e3), fsize - abs(fuv), step(vec2(0.0), fhalf));
+            float rim = min(d.x, d.y);
+            float grand = plain ? smoothstep(0.7, 0.95, min(fsize.x, fsize.y)) : 0.0;
+            float px1 = max(0.012, 0.7 * mpp);
+            float frame = 1.0 - smoothstep(0.13, 0.13 + px1, rim);
+            vec2 cr = d - vec2(0.42);
+            float plate = 1.0 - smoothstep(0.0, px1, max(max(cr.x, cr.y), (d.x + d.y) - 0.62));
+            float line = max((1.0 - smoothstep(px1 * 0.4, px1 * 1.4, abs(rim - 0.13))) * (1.0 - plate),
+                             (1.0 - smoothstep(px1 * 0.4, px1 * 1.4, abs(max(max(cr.x, cr.y), (d.x + d.y) - 0.62)))));
+            c = mix(c, c * vec3(0.80, 0.79, 0.78), max(frame, plate) * grand * hard);
+            c *= 1.0 - 0.6 * line * grand * hard * near * min(1.0, 0.03 / mpp);
+            float bolt = 1.0 - smoothstep(0.022, 0.022 + px1, length(d - vec2(0.17)));
+            c = mix(c, vec3(0.10, 0.09, 0.085), 0.8 * bolt * grand * hard * near);
+            // wear: ragged, more of it on a bevel, on the corners and low down
+            float ragged = noise(q * 7.0 + seed * 31.0) * 0.6 + noise(q * 23.0 + seed * 7.0) * 0.4;
+            float reach = fsize.x > 0.01 ? 0.055 : 1.0;   // all of a bevel is edge
+            float at_edge = 1.0 - smoothstep(0.0, reach, rim);
+            worn = smoothstep(0.60, 0.72, ragged * 0.75 + 0.42 * at_edge - 0.16) * step(0.001, at_edge) * near;
+            // rust runs down from the top edge and from the seams
+            float from_top = fuv.y > 0.0 && plain ? d.y : 1e3;
+            float run = smoothstep(0.62, 0.9, noise(vec2(q.x * 9.0 + seed * 50.0, 3.0))) * exp(-from_top * 1.6) * (1.0 - up) * big;
+            c = mix(c, vec3(0.20, 0.085, 0.04), 0.5 * run * hard);
+            c = mix(c, mix(vec3(0.055, 0.045, 0.042), vec3(0.21, 0.085, 0.035), noise(q * 11.0 + 5.0)), 0.85 * worn * hard);
+            rough = mix(rough, 0.85, worn * hard);
+        }
+        // what years of dust do to paint: nothing stays clean white
+        float grime = noise(q * 0.8 + seed * 23.0) * 0.6 + noise(q * 2.9 + seed * 5.0) * 0.4;
+        c *= mix(1.0, 0.66 + 0.32 * grime, hard);
         rough = mix(rough, rough + (sheet - 0.5) * 0.25, hard);
         if (stencil.w > 0.0 && number > 0.5) {
             float ink = 0.0;
@@ -147,7 +197,7 @@ void fragment() {
         }
         // the dust: it lies on what faces up, is thrown against the foot of the walls, and runs down them in streaks
         float broad = noise(wpos.xz * 0.6 + seed * 40.0), fine = noise(q * 3.7 + seed * 17.0);
-        float lie = up * smoothstep(0.35, 0.9, 0.6 * broad + 0.4 * fine) * 0.55 * mix(0.25, 1.0, smoothstep(0.15, 0.6, height));
+        float lie = up * smoothstep(0.35, 0.9, 0.6 * broad + 0.4 * fine) * mix(0.55, 0.3, glass) * mix(0.25, 1.0, smoothstep(0.15, 0.6, height));
         float foot = (1.0 - smoothstep(0.1, 1.3 + 0.8 * broad, height)) * (0.28 + 0.36 * fine);
         float streak = (1.0 - up) * smoothstep(0.62, 0.95, noise(vec2((q.x + seed * 9.0) * 4.5, q.y * 0.35))) * 0.2;
         float dust = clamp(lie + foot + streak, 0.0, 0.8) * mix(1.0, 0.35, glass) * (1.0 - inside);

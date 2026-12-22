@@ -40,10 +40,22 @@ The engine is untouched. One sim addition: the foot map (`src/Sim/Footpaths.cs`,
 
 The foot map's `foot_*` rules in `data/vehicles.json` (prints after 4 walks, a path after 28, a road after 280) and everything in `ViewStyle`.
 
+## Second round: towards the painted pictures
+
+Ivo picked the painted menu pictures as the target for the real models (12-22, 19:49, "Sounds good"). They are kept in `docs/art-target/`.
+
+- `MeshMerge` gives every box and cylinder the place of its edges, and real bevels to anything cabinet sized. `parts.gdshader` uses that for
+  whole panels per wall, bolted frames, paint worn to primer at the edges, rust runs and grime. No textures.
+- Soil caps and banks are soil now (they were smooth brown) and slide out into a bank. Flickering ends on the greenhouses are fixed.
+- The science lab drew as a plain grey box: its model was never plugged in. It is now.
+- Rovers have seats, a roll cage, rocker arms and wheels with cleats; rovers and wrecks share the buildings' paint and dust.
+- Every card picture is taken from the real model with one camera and light: `tools/thumbs.sh GODOT OUT`. Ten painted pictures and two toy ones
+  that nothing used have left the game folder.
+
 ## Checks
 
 - Both starts to sol 300, following the hints: 0 deaths, ledgers balanced. Build check and save check pass.
 - 1000 colonists, simulation: 2.0 ms/tick on this branch, 2.0-2.8 on main, in turn on the same slow cloud machine. No extra cost.
 - The frame rate on a real graphics card is still to be measured.
 
-New switches for pictures: `--no-hud`, `--drive ID:x,y;x,y`, `--look X,Y,DIST,YAW,PITCH,FOV`, and `--speed N` with `--load` and `--shot`.
+New switches for pictures: `--no-hud`, `--then-skip SOL`, `--tick-rate R`, `--drive ID:x,y;x,y`, `--look X,Y,DIST,YAW,PITCH,FOV`, and `--speed N` with `--load` and `--shot`.

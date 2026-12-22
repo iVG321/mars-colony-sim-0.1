@@ -44,6 +44,7 @@ public sealed class BaseSheet
         if (s.LayoutVersion == _layout && light.AsSpan().SequenceEqual(_light)) return;
         _layout = s.LayoutVersion; _light = light;
         var blocks = new Block[s.Buildings.Count];
+        var lamps = new Block[blocks.Length];
         for (int i = 0; i < blocks.Length; i++)
         {
             var b = s.Buildings[i];
@@ -51,13 +52,16 @@ public sealed class BaseSheet
             float h = buildings.HeightOfKind(b.Kind);
             // a pad lies on the ground, a panel stands on legs, a hull sits in the dust
             float shade = !stands || h < 1.45f ? 0f : b.Indoor ? 1f : 0.7f;
-            blocks[i] = new Block((float)b.X, (float)-b.Y, (float)b.HalfX, (float)b.HalfY, shade, light[i], stands);
+            blocks[i] = new Block((float)b.X, (float)-b.Y, (float)b.HalfX, (float)b.HalfY, shade, 0, stands);
+            // a lit hull shines all round; a yard lamp shines from where it stands, not from all of a long pad
+            var lit = buildings.LampsOf(b) is { } l ? blocks[i] with { X = l.X, Z = l.Z, Hx = l.Hx, Hz = l.Hz } : blocks[i];
+            lamps[i] = lit with { Shade = 0, Light = light[i], Yard = false };
         }
         var ice = s.Ground.Select(g => new Block((float)g.X, (float)-g.Y, (float)g.W / 2, (float)g.D / 2, 0, 0, false)).ToArray();
-        _job = Task.Run(() => Bake(blocks, ice));
+        _job = Task.Run(() => Bake(blocks, lamps, ice));
     }
 
-    static (Image, Rect2) Bake(Block[] blocks, Block[] ice)
+    static (Image, Rect2) Bake(Block[] blocks, Block[] lamps, Block[] ice)
     {
         float x0 = float.MaxValue, z0 = float.MaxValue, x1 = float.MinValue, z1 = float.MinValue;
         foreach (var b in blocks.Concat(ice))
@@ -86,8 +90,9 @@ public sealed class BaseSheet
         {
             if (b.Shade > 0) Near(b, 3, (at, m) => shade[at] = Math.Max(shade[at], b.Shade * (m < 0 ? 1 : MathF.Exp(-m / 0.7f))));
             if (b.Yard) Near(b, YardM, (at, m) => yard[at] = Math.Max(yard[at], Mathf.SmoothStep(YardM, 0, m)));
-            if (b.Light > 0) Near(b, LightReachM, (at, m) => { float f = Math.Clamp(1 - Math.Max(m, 0) / LightReachM, 0, 1); light[at] = 1 - (1 - light[at]) * (1 - 0.8f * b.Light * f * f * f); });
         }
+        foreach (var b in lamps)
+            if (b.Light > 0) Near(b, LightReachM, (at, m) => { float f = Math.Clamp(1 - Math.Max(m, 0) / LightReachM, 0, 1); light[at] = 1 - (1 - light[at]) * (1 - 0.8f * b.Light * f * f * f); });
         foreach (var g in ice) Near(g, IceEdgeM, (at, m) => field[at] = Math.Max(field[at], Mathf.SmoothStep(IceEdgeM, -IceEdgeM, m)));
         var px = new byte[w * d * 4];
         for (int k = 0; k < w * d; k++)

@@ -30,7 +30,7 @@ public sealed class Model
         var at = new Transform3D(Basis.FromEuler(rotationDeg * (Mathf.Pi / 180f)), position);
         var layer = window ? PartLayer.Window : roof ? (body ? PartLayer.Roof : PartLayer.RoofTrim) : body ? PartLayer.Body : PartLayer.Trim;
         if (ownGlow != null && !window) layer = PartLayer.Lamp;
-        Parts.Add(new ModelPart(mesh, at, colour, layer, !panel ? 0f : surface >= 0 ? surface : 0.7f, roof));
+        Parts.Add(new ModelPart(MeshMerge.Edged(mesh), at, colour, layer, !panel ? 0f : surface >= 0 ? surface : 0.7f, roof));
     }
 
     internal void AddRoof(Node3D node) => AddNode(node, PartLayer.Roof);
@@ -42,14 +42,14 @@ public sealed class Model
         if (node is MeshInstance3D mi && mi.Mesh != null)
         {
             Color? c = mi.MaterialOverride is StandardMaterial3D sm ? sm.AlbedoColor : null;
-            Parts.Add(new ModelPart(mi.Mesh, mi.Transform, c ?? Colors.White, layer, 0.7f));
+            Parts.Add(new ModelPart(MeshMerge.Edged(mi.Mesh), mi.Transform, c ?? Colors.White, layer, 0.7f));
         }
         node.QueueFree();
     }
 
-    internal void AddCutShell(Mesh mesh, Color colour, Vector3 position) => Parts.Add(new ModelPart(mesh, new Transform3D(Basis.Identity, position), colour, PartLayer.Floor, 0f));
+    internal void AddCutShell(Mesh mesh, Color colour, Vector3 position) => Parts.Add(new ModelPart(MeshMerge.Edged(mesh), new Transform3D(Basis.Identity, position), colour, PartLayer.Floor, 0f));
 
-    internal void AddFloor(Mesh mesh, Color colour, Vector3 position) => Parts.Add(new ModelPart(mesh, new Transform3D(Basis.Identity, position), colour, PartLayer.Floor, 0f));
+    internal void AddFloor(Mesh mesh, Color colour, Vector3 position) => Parts.Add(new ModelPart(MeshMerge.Edged(mesh), new Transform3D(Basis.Identity, position), colour, PartLayer.Floor, 0f));
 
     internal void AddFurniture(IReadOnlyList<(Mesh Mesh, Transform3D At, Color Colour)> parts) =>
         Parts.Add(new ModelPart(MeshMerge.Build(parts), Transform3D.Identity, null, PartLayer.Floor, 0f));
@@ -90,7 +90,7 @@ public static partial class Models
         "oxygen_unit" or "oxygen_unit_twin" or "oxygen_works" or "stack_skid" or "gas_works" or "air_plant" or "amine_scrubber" or "gas_tanks" => AirModel(model, w, d, accent),   // Models.Air.cs
         "greenhouse" or "grow_bay" or "farm_hall" => KitModel("grow_room", w, d, GreenHeight(model), accent, model),   // the food ladder (Models.Food.cs)
         "algae_tanks" or "protein_plant" or "food_works" => FoodSkidModel(model, w, d, accent),
-        "wash_booth" or "gym_room" or "common_room" => KitModel(model, w, d, h, accent, variant),   // rooms people use in their own time (Models.Kit.cs)
+        "wash_booth" or "gym_room" or "common_room" or "science_lab" => KitModel(model, w, d, h, accent, variant),   // rooms people use in their own time (Models.Kit.cs)
         "airlock" => KitModel("suitport_shell", w, d, 3.3f, accent, null, 1),
         "airlock_mars" => KitModel("suitport_shell", w, d, 3.3f, accent, null, 3),   // the Mars-built lock: the vessel's T3 look (brick berm, Mars steel)
         "solar_tile" => SolarModel(w, d),

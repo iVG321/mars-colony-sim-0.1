@@ -231,8 +231,8 @@ public static partial class Models
         float length = Mathf.Max(w, d), span = Mathf.Min(w, d), y0 = KitWallM + 0.08f;
         var turn = w >= d ? Basis.Identity : new Basis(Vector3.Up, Mathf.Pi / 2);
         var (berm, bermN) = BermProfile(span, h);
-        var regolith = HullLook.Dull(k.Brick.Darkened(0.08f));
-        p.Roof.Add((Extrude(berm, bermN, length, 0f), new Transform3D(turn, Vector3.Zero), regolith));
+        var regolith = HullLook.Earthy(k.Brick.Darkened(0.08f));
+        p.Roof.Add((Extrude(berm, bermN, length - 0.12f, 0f), new Transform3D(turn, Vector3.Zero), regolith));
         // the bagged-regolith courses: a faint step every ~1.2 m along the mound, so it reads as built, not a hill
         int courses = Math.Max(2, (int)(length / 1.2f));
         for (int i = 1; i < courses; i++)
@@ -274,7 +274,7 @@ public static partial class Models
         var k = ViewStyle.Kit;
         var v = HallVault(w, d, h);
         var (vault, vaultN) = HallArc(h, v.Radius, -v.Half, v.Half, 24);
-        p.Roof.Add((Extrude(vault, vaultN, v.Length, 0f), new Transform3D(v.Turn, Vector3.Zero), HullLook.Dull(k.Brick.Darkened(0.05f))));
+        p.Roof.Add((Extrude(vault, vaultN, v.Length - 0.12f, 0f), new Transform3D(v.Turn, Vector3.Zero), HullLook.Dull(k.Brick.Darkened(0.05f))));
         var (glaze, glazeN) = HallArc(h, v.Radius, -v.GlazeHalf, v.GlazeHalf, 8);
         int ribs = Math.Max(2, (int)Mathf.Round((v.Length - 0.6f) / 2.4f));
         for (int i = 0; i <= ribs; i++)

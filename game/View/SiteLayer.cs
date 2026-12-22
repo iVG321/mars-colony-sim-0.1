@@ -55,11 +55,10 @@ public sealed partial class SiteLayer : Node3D
         return new Basis(side, up, side.Cross(up));
     }
 
-    (WorldTag, Node3D) Build(ExpeditionSnap p)
+    /// <summary>One site's model under this node (its card picture is taken from it too).</summary>
+    public static void Raise(Node3D body, string model)
     {
-        var body = new Node3D { Name = p.Id, Transform = new Transform3D(Lie(p.X, p.Y), WorldOf(p)) };
-        AddChild(body);
-        switch (p.Model)
+        switch (model)
         {
             case "sky_crane": SkyCrane(body); break;
             case "backshell": Backshell(body); break;
@@ -67,6 +66,14 @@ public sealed partial class SiteLayer : Node3D
             case "meteorite": Meteorite(body); break;
             default: Outcrop(body); break;
         }
+        BuildingLayer.Weather(body);
+    }
+
+    (WorldTag, Node3D) Build(ExpeditionSnap p)
+    {
+        var body = new Node3D { Name = p.Id, Transform = new Transform3D(Lie(p.X, p.Y), WorldOf(p)) };
+        AddChild(body);
+        Raise(body, p.Model);
         var tag = new WorldTag { Priority = 1, Position = WorldOf(p) + new Vector3(0, 5f, 0) };
         AddChild(tag);
         var worker = Worker();

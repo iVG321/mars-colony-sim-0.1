@@ -54,7 +54,6 @@ public sealed partial class CameraRig : Node3D
     /// <summary>Another lens for a framed shot, the same ground width on screen.</summary>
     public void Lens(float fovDeg)
     {
-        Distance = _wantDistance = Distance * Mathf.Tan(Mathf.DegToRad(FreeFovDeg) / 2) / Mathf.Tan(Mathf.DegToRad(fovDeg) / 2);
         SetLens(fovDeg);
         Place();
     }
