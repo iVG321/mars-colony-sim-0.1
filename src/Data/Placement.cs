@@ -40,8 +40,9 @@ public readonly record struct LevelWork(double Z, double SoilM3, int Rocks, doub
 
 /// <summary>
 /// The clearance rule, read from the HEADER only (no per-kind code). Every kind has a clearance ring (Clearance: against anything,
-/// against homes, against its own kind); the gap two footprints need is the larger of their two rings. Dock ports are the one
-/// exception: two buildings whose docks meet may touch there, and that pair is exempt from the rings. A pressurised kind must dock to
+/// against pressurised rooms, against homes, against its own kind); the gap two footprints need is the larger of their two rings. Two
+/// exceptions: buildings whose docks meet may touch there, and that pair is exempt from the rings; panels of one row group turned the same
+/// way keep the row's own gaps (Clearance.Row). A pressurised kind must dock to
 /// a pressurised building (its air joins theirs), unless it is the first room. Footprints never overlap.
 /// Turns are clockwise in degrees, multiples of 90; x east, y north, metres.
 /// </summary>
@@ -170,6 +171,7 @@ public static class Placement
             if (yard.Ok && InYard(od, o.X, o.Y, o.Rot, x, y, hx, hy)) yard = new PlaceCheck(PlaceProblem.InYard, o.Id, o.Kind, YardM(od), 0);
             bool same = o.Kind == kind;
             double need = Math.Max(d.Clearance.Against(od, same), od.Clearance.Against(d, same));
+            if (Row(d, rot, od, o.Rot) is { } row) (need, gap) = InRow(row, Turned(rot), x - o.X, y - o.Y, hx + ohx, hy + ohy);
             if (gap < need - Eps && need - gap > worstShort)
             {
                 worstShort = need - gap;
@@ -216,7 +218,66 @@ public static class Placement
         return best;
     }
 
-    static double Ring(BuildingDef d) => Math.Max(d.Clearance.All, Math.Max(d.Clearance.Homes, d.Clearance.Same));
+    static double Ring(BuildingDef d) => d.Clearance.Largest;
+
+    /// <summary>The gaps two panels keep as neighbours in rows: the wider of the two kinds', or null when they are no such pair.</summary>
+    static RowGap? Row(BuildingDef a, double arot, BuildingDef b, double brot)
+        => a.Clearance.Row is { } p && b.Clearance.Row is { } q && p.Group == q.Group && Turned(arot) == Turned(brot)
+            ? new RowGap(p.Group, Math.Max(p.SideM, q.SideM), Math.Max(p.EndM, q.EndM)) : null;
+
+    /// <summary>The gap a pair in rows needs and has, the way it is nearer to fitting: along the row, or across the path between rows.
+    /// (sx, sy): the sum of their half extents.</summary>
+    static (double Need, double Gap) InRow(RowGap row, bool turned, double dx, double dy, double sx, double sy)
+    {
+        double gx = Math.Abs(dx) - sx, gy = Math.Abs(dy) - sy;
+        var (side, end) = turned ? (gy, gx) : (gx, gy);
+        return row.SideM - side <= row.EndM - end ? (row.SideM, Math.Max(0, side)) : (row.EndM, Math.Max(0, end));
+    }
+
+    /// <summary>Is the point on ground a building of kind d, turned rot, must leave free beside o? What the view tints while placing: the ghost
+    /// fits where its footprint covers none of it.</summary>
+    public static bool KeptClear(GameData data, BuildingDef d, double rot, Footprint o, double px, double py)
+    {
+        if (!data.Buildings.TryGetValue(o.Kind, out var od)) return false;
+        var (hx, hy) = Half(od, o.Rot);
+        double gx = Math.Max(0, Math.Abs(px - o.X) - hx), gy = Math.Max(0, Math.Abs(py - o.Y) - hy);
+        if (Row(d, rot, od, o.Rot) is { } row)
+        {
+            var (side, end) = Turned(rot) ? (gy, gx) : (gx, gy);
+            return side < row.SideM - Eps && end < row.EndM - Eps;
+        }
+        bool same = o.Kind == d.Id;
+        double need = Math.Max(d.Clearance.Against(od, same), od.Clearance.Against(d, same));
+        return gx * gx + gy * gy < (need - Eps) * (need - Eps);
+    }
+
+    /// <summary>Every spot that carries on a row of panels: beside one that stands, or across the path from it, in line with it.</summary>
+    public static IEnumerable<(double X, double Y)> RowSpots(GameData data, string kind, double rot, IEnumerable<Footprint> others)
+    {
+        if (!data.Buildings.TryGetValue(kind, out var d) || d.Clearance.Row == null) yield break;
+        foreach (var o in others)
+        {
+            if (!data.Buildings.TryGetValue(o.Kind, out var od) || Row(d, rot, od, o.Rot) is not { } row) continue;
+            double side = (d.FootprintW + od.FootprintW) / 2 + row.SideM, end = (d.FootprintD + od.FootprintD) / 2 + row.EndM;
+            var (sx, sy) = Turn(side, 0, rot);
+            var (ex, ey) = Turn(0, end, rot);
+            yield return (o.X + sx, o.Y + sy); yield return (o.X - sx, o.Y - sy);
+            yield return (o.X + ex, o.Y + ey); yield return (o.X - ex, o.Y - ey);
+        }
+    }
+
+    /// <summary>The nearest free spot of a row within reach (m), or null.</summary>
+    public static (double X, double Y)? SnapToRow(GameData data, string kind, double x, double y, double rot, IReadOnlyList<Footprint> others, double reach)
+    {
+        (double X, double Y)? best = null;
+        double bestD = reach;
+        foreach (var (cx, cy) in RowSpots(data, kind, rot, others))
+        {
+            double dist = Math.Sqrt((cx - x) * (cx - x) + (cy - y) * (cy - y));
+            if (dist < bestD && Check(data, kind, cx, cy, rot, others).Ok) { bestD = dist; best = (cx, cy); }
+        }
+        return best;
+    }
 
     /// <summary>Every spot where a building of this kind, turned rot, docks to a port of another building and passes the rule: its centre and
     /// the port it joins (world metres). What the ghost marks while a room is being placed.</summary>

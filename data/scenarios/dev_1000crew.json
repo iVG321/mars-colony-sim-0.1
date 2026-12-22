@@ -138,44 +138,44 @@
         {
           "kind": "solar_tile",
           "id": "solar-1",
-          "x": -5.0,
-          "y": -9
+          "x": -5,
+          "y": -12
         },
         {
           "kind": "solar_tile",
           "id": "solar-2",
           "x": -2.5,
-          "y": -9
+          "y": -12
         },
         {
           "kind": "solar_tile",
           "id": "solar-3",
-          "x": 0.0,
-          "y": -9
+          "x": 0,
+          "y": -12
         },
         {
           "kind": "solar_tile",
           "id": "solar-4",
           "x": 2.5,
-          "y": -9
+          "y": -12
         },
         {
           "kind": "solar_tile",
           "id": "solar-5",
-          "x": 5.0,
-          "y": -9
+          "x": 5,
+          "y": -12
         },
         {
           "kind": "solar_tile",
           "id": "solar-6",
           "x": 7.5,
-          "y": -9
+          "y": -12
         },
         {
           "kind": "battery_bank",
           "id": "battery",
           "x": 2,
-          "y": 8,
+          "y": 14,
           "start": {
             "power_frac": 1.0
           }
@@ -184,7 +184,7 @@
           "kind": "battery_bank",
           "id": "battery-2",
           "x": 8,
-          "y": 8,
+          "y": 14,
           "start": {
             "power_frac": 1.0
           }
@@ -277,7 +277,7 @@
           "kind": "oxygen_works",
           "id": "o2-works-1",
           "x": -30,
-          "y": -34,
+          "y": -36,
           "start": {
             "o2_bottled_kg": 200
           }
@@ -286,7 +286,7 @@
           "kind": "oxygen_works",
           "id": "o2-works-2",
           "x": -16,
-          "y": -34,
+          "y": -36,
           "start": {
             "o2_bottled_kg": 200
           }
@@ -295,7 +295,7 @@
           "kind": "oxygen_works",
           "id": "o2-works-3",
           "x": -2,
-          "y": -34,
+          "y": -36,
           "start": {
             "o2_bottled_kg": 200
           }
@@ -304,7 +304,7 @@
           "kind": "oxygen_works",
           "id": "o2-works-4",
           "x": 12,
-          "y": -34,
+          "y": -36,
           "start": {
             "o2_bottled_kg": 200
           }
@@ -313,7 +313,7 @@
           "kind": "oxygen_works",
           "id": "o2-works-5",
           "x": 26,
-          "y": -34,
+          "y": -36,
           "start": {
             "o2_bottled_kg": 200
           }
@@ -322,7 +322,7 @@
           "kind": "oxygen_works",
           "id": "o2-works-6",
           "x": 40,
-          "y": -34,
+          "y": -36,
           "start": {
             "o2_bottled_kg": 200
           }
@@ -331,7 +331,7 @@
           "kind": "oxygen_works",
           "id": "o2-works-7",
           "x": 54,
-          "y": -34,
+          "y": -36,
           "start": {
             "o2_bottled_kg": 200
           }
@@ -340,7 +340,7 @@
           "kind": "oxygen_works",
           "id": "o2-works-8",
           "x": 68,
-          "y": -34,
+          "y": -36,
           "start": {
             "o2_bottled_kg": 200
           }
@@ -349,7 +349,7 @@
           "kind": "oxygen_works",
           "id": "o2-works-9",
           "x": 82,
-          "y": -34,
+          "y": -36,
           "start": {
             "o2_bottled_kg": 200
           }
@@ -358,7 +358,7 @@
           "kind": "oxygen_works",
           "id": "o2-works-10",
           "x": 96,
-          "y": -34,
+          "y": -36,
           "start": {
             "o2_bottled_kg": 200
           }
@@ -367,7 +367,7 @@
           "kind": "oxygen_works",
           "id": "o2-works-11",
           "x": 110,
-          "y": -34,
+          "y": -36,
           "start": {
             "o2_bottled_kg": 200
           }
@@ -376,7 +376,7 @@
           "kind": "oxygen_works",
           "id": "o2-works-12",
           "x": 124,
-          "y": -34,
+          "y": -36,
           "start": {
             "o2_bottled_kg": 200
           }
@@ -385,7 +385,7 @@
           "kind": "oxygen_works",
           "id": "o2-works-13",
           "x": 138,
-          "y": -34,
+          "y": -36,
           "start": {
             "o2_bottled_kg": 200
           }
@@ -394,7 +394,7 @@
           "kind": "oxygen_works",
           "id": "o2-works-14",
           "x": 152,
-          "y": -34,
+          "y": -36,
           "start": {
             "o2_bottled_kg": 200
           }
@@ -403,7 +403,7 @@
           "kind": "oxygen_works",
           "id": "o2-works-15",
           "x": 166,
-          "y": -34,
+          "y": -36,
           "start": {
             "o2_bottled_kg": 200
           }
@@ -412,7 +412,7 @@
           "kind": "oxygen_works",
           "id": "o2-works-16",
           "x": 180,
-          "y": -34,
+          "y": -36,
           "start": {
             "o2_bottled_kg": 200
           }
@@ -421,7 +421,7 @@
           "kind": "gas_works",
           "id": "gas-works-1",
           "x": -30,
-          "y": -48,
+          "y": -52,
           "start": {
             "n2_bottled_kg": 300
           }
@@ -430,7 +430,7 @@
           "kind": "gas_works",
           "id": "gas-works-2",
           "x": -18,
-          "y": -48,
+          "y": -52,
           "start": {
             "n2_bottled_kg": 300
           }
@@ -439,7 +439,7 @@
           "kind": "gas_works",
           "id": "gas-works-3",
           "x": -6,
-          "y": -48,
+          "y": -52,
           "start": {
             "n2_bottled_kg": 300
           }
@@ -448,7 +448,7 @@
           "kind": "gas_tank_farm",
           "id": "gas-tanks-1",
           "x": 10,
-          "y": -48,
+          "y": -52,
           "start": {
             "o2_bottled_kg": 400,
             "n2_bottled_kg": 300
@@ -458,7 +458,7 @@
           "kind": "gas_tank_farm",
           "id": "gas-tanks-2",
           "x": 18,
-          "y": -48,
+          "y": -52,
           "start": {
             "o2_bottled_kg": 400,
             "n2_bottled_kg": 300
@@ -468,7 +468,7 @@
           "kind": "gas_tank_farm",
           "id": "gas-tanks-3",
           "x": 26,
-          "y": -48,
+          "y": -52,
           "start": {
             "o2_bottled_kg": 400,
             "n2_bottled_kg": 300
@@ -478,7 +478,7 @@
           "kind": "gas_tank_farm",
           "id": "gas-tanks-4",
           "x": 34,
-          "y": -48,
+          "y": -52,
           "start": {
             "o2_bottled_kg": 400,
             "n2_bottled_kg": 300
@@ -493,302 +493,302 @@
         {
           "kind": "water_recycler",
           "id": "recycler-2",
-          "x": -64,
+          "x": -65,
           "y": -20
         },
         {
           "kind": "water_recycler",
           "id": "recycler-3",
-          "x": -68,
+          "x": -70,
           "y": -20
         },
         {
           "kind": "water_recycler",
           "id": "recycler-4",
-          "x": -72,
+          "x": -75,
           "y": -20
         },
         {
           "kind": "water_recycler",
           "id": "recycler-5",
-          "x": -76,
-          "y": -20
-        },
-        {
-          "kind": "water_recycler",
-          "id": "recycler-6",
           "x": -80,
           "y": -20
         },
         {
           "kind": "water_recycler",
+          "id": "recycler-6",
+          "x": -85,
+          "y": -20
+        },
+        {
+          "kind": "water_recycler",
           "id": "recycler-7",
-          "x": -84,
+          "x": -90,
           "y": -20
         },
         {
           "kind": "water_recycler",
           "id": "recycler-8",
-          "x": -88,
+          "x": -95,
           "y": -20
         },
         {
           "kind": "water_recycler",
           "id": "recycler-9",
-          "x": -92,
+          "x": -100,
           "y": -20
         },
         {
           "kind": "water_recycler",
           "id": "recycler-10",
-          "x": -96,
+          "x": -105,
           "y": -20
         },
         {
           "kind": "water_recycler",
           "id": "recycler-11",
           "x": -60,
-          "y": -24
+          "y": -25
         },
         {
           "kind": "water_recycler",
           "id": "recycler-12",
-          "x": -64,
-          "y": -24
+          "x": -65,
+          "y": -25
         },
         {
           "kind": "water_recycler",
           "id": "recycler-13",
-          "x": -68,
-          "y": -24
+          "x": -70,
+          "y": -25
         },
         {
           "kind": "water_recycler",
           "id": "recycler-14",
-          "x": -72,
-          "y": -24
+          "x": -75,
+          "y": -25
         },
         {
           "kind": "water_recycler",
           "id": "recycler-15",
-          "x": -76,
-          "y": -24
+          "x": -80,
+          "y": -25
         },
         {
           "kind": "water_recycler",
           "id": "recycler-16",
-          "x": -80,
-          "y": -24
+          "x": -85,
+          "y": -25
         },
         {
           "kind": "water_recycler",
           "id": "recycler-17",
-          "x": -84,
-          "y": -24
+          "x": -90,
+          "y": -25
         },
         {
           "kind": "water_recycler",
           "id": "recycler-18",
-          "x": -88,
-          "y": -24
+          "x": -95,
+          "y": -25
         },
         {
           "kind": "water_recycler",
           "id": "recycler-19",
-          "x": -92,
-          "y": -24
+          "x": -100,
+          "y": -25
         },
         {
           "kind": "water_recycler",
           "id": "recycler-20",
-          "x": -96,
-          "y": -24
+          "x": -105,
+          "y": -25
         },
         {
           "kind": "water_recycler",
           "id": "recycler-21",
           "x": -60,
-          "y": -28
+          "y": -30
         },
         {
           "kind": "water_recycler",
           "id": "recycler-22",
-          "x": -64,
-          "y": -28
+          "x": -65,
+          "y": -30
         },
         {
           "kind": "water_recycler",
           "id": "recycler-23",
-          "x": -68,
-          "y": -28
+          "x": -70,
+          "y": -30
         },
         {
           "kind": "water_recycler",
           "id": "recycler-24",
-          "x": -72,
-          "y": -28
+          "x": -75,
+          "y": -30
         },
         {
           "kind": "water_recycler",
           "id": "recycler-25",
-          "x": -76,
-          "y": -28
+          "x": -80,
+          "y": -30
         },
         {
           "kind": "water_recycler",
           "id": "recycler-26",
-          "x": -80,
-          "y": -28
+          "x": -85,
+          "y": -30
         },
         {
           "kind": "water_recycler",
           "id": "recycler-27",
-          "x": -84,
-          "y": -28
+          "x": -90,
+          "y": -30
         },
         {
           "kind": "water_recycler",
           "id": "recycler-28",
-          "x": -88,
-          "y": -28
+          "x": -95,
+          "y": -30
         },
         {
           "kind": "water_recycler",
           "id": "recycler-29",
-          "x": -92,
-          "y": -28
+          "x": -100,
+          "y": -30
         },
         {
           "kind": "water_recycler",
           "id": "recycler-30",
-          "x": -96,
-          "y": -28
+          "x": -105,
+          "y": -30
         },
         {
           "kind": "water_recycler",
           "id": "recycler-31",
           "x": -60,
-          "y": -32
+          "y": -35
         },
         {
           "kind": "water_recycler",
           "id": "recycler-32",
-          "x": -64,
-          "y": -32
+          "x": -65,
+          "y": -35
         },
         {
           "kind": "water_recycler",
           "id": "recycler-33",
-          "x": -68,
-          "y": -32
+          "x": -70,
+          "y": -35
         },
         {
           "kind": "water_recycler",
           "id": "recycler-34",
-          "x": -72,
-          "y": -32
+          "x": -75,
+          "y": -35
         },
         {
           "kind": "water_recycler",
           "id": "recycler-35",
-          "x": -76,
-          "y": -32
+          "x": -80,
+          "y": -35
         },
         {
           "kind": "water_recycler",
           "id": "recycler-36",
-          "x": -80,
-          "y": -32
+          "x": -85,
+          "y": -35
         },
         {
           "kind": "water_recycler",
           "id": "recycler-37",
-          "x": -84,
-          "y": -32
+          "x": -90,
+          "y": -35
         },
         {
           "kind": "water_recycler",
           "id": "recycler-38",
-          "x": -88,
-          "y": -32
+          "x": -95,
+          "y": -35
         },
         {
           "kind": "water_recycler",
           "id": "recycler-39",
-          "x": -92,
-          "y": -32
+          "x": -100,
+          "y": -35
         },
         {
           "kind": "water_recycler",
           "id": "recycler-40",
-          "x": -96,
-          "y": -32
+          "x": -105,
+          "y": -35
         },
         {
           "kind": "water_recycler",
           "id": "recycler-41",
           "x": -60,
-          "y": -36
+          "y": -40
         },
         {
           "kind": "water_recycler",
           "id": "recycler-42",
-          "x": -64,
-          "y": -36
+          "x": -65,
+          "y": -40
         },
         {
           "kind": "water_recycler",
           "id": "recycler-43",
-          "x": -68,
-          "y": -36
+          "x": -70,
+          "y": -40
         },
         {
           "kind": "water_recycler",
           "id": "recycler-44",
-          "x": -72,
-          "y": -36
+          "x": -75,
+          "y": -40
         },
         {
           "kind": "water_recycler",
           "id": "recycler-45",
-          "x": -76,
-          "y": -36
+          "x": -80,
+          "y": -40
         },
         {
           "kind": "water_recycler",
           "id": "recycler-46",
-          "x": -80,
-          "y": -36
+          "x": -85,
+          "y": -40
         },
         {
           "kind": "water_recycler",
           "id": "recycler-47",
-          "x": -84,
-          "y": -36
+          "x": -90,
+          "y": -40
         },
         {
           "kind": "water_recycler",
           "id": "recycler-48",
-          "x": -88,
-          "y": -36
+          "x": -95,
+          "y": -40
         },
         {
           "kind": "water_recycler",
           "id": "recycler-49",
-          "x": -92,
-          "y": -36
+          "x": -100,
+          "y": -40
         },
         {
           "kind": "water_recycler",
           "id": "recycler-50",
-          "x": -96,
-          "y": -36
+          "x": -105,
+          "y": -40
         },
         {
           "kind": "water_tank_farm",
           "id": "tanks-1",
           "x": -60,
-          "y": -50,
+          "y": -52,
           "start": {
             "water_clean_kg": 1000,
             "water_dirty_kg": 0
@@ -797,8 +797,8 @@
         {
           "kind": "water_tank_farm",
           "id": "tanks-2",
-          "x": -65,
-          "y": -50,
+          "x": -66,
+          "y": -52,
           "start": {
             "water_clean_kg": 1000,
             "water_dirty_kg": 0
@@ -807,8 +807,8 @@
         {
           "kind": "water_tank_farm",
           "id": "tanks-3",
-          "x": -70,
-          "y": -50,
+          "x": -72,
+          "y": -52,
           "start": {
             "water_clean_kg": 1000,
             "water_dirty_kg": 0
@@ -817,8 +817,8 @@
         {
           "kind": "water_tank_farm",
           "id": "tanks-4",
-          "x": -75,
-          "y": -50,
+          "x": -78,
+          "y": -52,
           "start": {
             "water_clean_kg": 1000,
             "water_dirty_kg": 0
@@ -827,8 +827,8 @@
         {
           "kind": "water_tank_farm",
           "id": "tanks-5",
-          "x": -80,
-          "y": -50,
+          "x": -84,
+          "y": -52,
           "start": {
             "water_clean_kg": 1000,
             "water_dirty_kg": 0
@@ -837,8 +837,8 @@
         {
           "kind": "water_tank_farm",
           "id": "tanks-6",
-          "x": -85,
-          "y": -50,
+          "x": -90,
+          "y": -52,
           "start": {
             "water_clean_kg": 1000,
             "water_dirty_kg": 0
@@ -847,8 +847,8 @@
         {
           "kind": "water_tank_farm",
           "id": "tanks-7",
-          "x": -90,
-          "y": -50,
+          "x": -96,
+          "y": -52,
           "start": {
             "water_clean_kg": 1000,
             "water_dirty_kg": 0
@@ -857,8 +857,8 @@
         {
           "kind": "water_tank_farm",
           "id": "tanks-8",
-          "x": -95,
-          "y": -50,
+          "x": -102,
+          "y": -52,
           "start": {
             "water_clean_kg": 1000,
             "water_dirty_kg": 0

@@ -5,7 +5,7 @@
     "header": {
       "name": "Oxygen unit",
       "footprint": [2, 2],
-      "clearance": { "all": 2 },
+      "clearance": { "all": 3, "rooms": 4 },
       "ports": ["power"],
       "build_cost": { "kit_kg": 500, "crates": 2, "crew_hours": 6, "crew": 2, "power_kw": 0.5 },
       "build_note": "Kit 500 kg (old devices.json oxygen_plant_b mass: MOXIE's 17.1 kg flight unit for about 6 g/h, scaled by output). 6 crew-hours, placeholder",
@@ -30,7 +30,7 @@
     "header": {
       "name": "Oxygen plant (double stack)",
       "footprint": [3, 2],
-      "clearance": { "all": 2 },
+      "clearance": { "all": 3, "rooms": 4 },
       "ports": ["power"],
       "build_cost": { "kit_kg": 700, "crates": 3, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
       "build_note": "Kit 700 kg: the unit's 500 kg and a second stack with its manifold (old oxygen_plant_mk2 mass, not sourced). 8 crew-hours, placeholder",
@@ -54,7 +54,7 @@
     "header": {
       "name": "Oxygen works",
       "footprint": [10, 7],
-      "clearance": { "all": 3, "homes": 10 },
+      "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": ["power"],
       "build_cost": { "parts_kg": 700, "bricks_kg": 1500, "polymer_kg": 60, "crew_hours": 60, "crew": 3, "power_kw": 2.0 },
       "build_note": "Mars-made, no Earth kit (old oxygen_works: 'made here, never crated', 900 kg): 700 kg of building parts for the stacks' frames, manifolds and the compressor, 60 kg of polymer for seals, 1,500 kg of bricks for the hall's footing and walls. 60 crew-hours. Placeholders",
@@ -79,7 +79,7 @@
     "header": {
       "name": "Atmosphere processor",
       "footprint": [2, 2],
-      "clearance": { "all": 2 },
+      "clearance": { "all": 3, "rooms": 4 },
       "ports": ["power"],
       "build_cost": { "kit_kg": 150, "crates": 1, "crew_hours": 4, "crew": 2, "power_kw": 0.5 },
       "build_note": "Kit 150 kg (old devices.json atmosphere_processor mass, docs/buildings.md 2.2, placeholder). 4 crew-hours, placeholder",
@@ -107,9 +107,7 @@
           2,
           2
         ],
-        "clearance": {
-          "all": 2
-        },
+        "clearance": { "all": 3, "rooms": 4 },
         "ports": [
           "power"
         ],
@@ -174,7 +172,7 @@
     "header": {
       "name": "Gas works",
       "footprint": [8, 6],
-      "clearance": { "all": 3, "homes": 10 },
+      "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": ["power"],
       "build_cost": { "parts_kg": 600, "bricks_kg": 800, "polymer_kg": 40, "crew_hours": 40, "crew": 3, "power_kw": 1.0 },
       "build_note": "Mars-made, no Earth kit (old gas_works: 'made here, never crated', 1,600 kg): 600 kg of building parts for the compressor train and the separation columns, 40 kg of polymer for seals, 800 kg of bricks for the pallet's footing and the radiator wing's posts. 40 crew-hours. Placeholders",
@@ -201,7 +199,7 @@
     "header": {
       "name": "CO2 scrubber (amine)",
       "footprint": [2, 2],
-      "clearance": { "all": 2 },
+      "clearance": { "all": 3, "rooms": 4 },
       "ports": ["power", "air"],
       "build_cost": { "kit_kg": 250, "crates": 2, "crew_hours": 4, "crew": 2, "power_kw": 0.3 },
       "build_note": "Kit 250 kg: two solid-amine beds, the blower and the duct to the base's air (placeholder; an ISS CDRA rack is about 200 kg). 4 crew-hours, placeholder",
@@ -222,7 +220,7 @@
     "header": {
       "name": "Air plant",
       "footprint": [8, 6],
-      "clearance": { "all": 3, "homes": 6 },
+      "clearance": { "all": 4, "rooms": 8, "homes": 10 },
       "ports": ["power", "air"],
       "build_cost": { "parts_kg": 500, "polymer_kg": 80, "bricks_kg": 600, "crew_hours": 40, "crew": 3, "power_kw": 1.0 },
       "build_note": "Mars-made, no Earth kit (old air_plant: 'made here, never crated', 700 kg): 500 kg of building parts for the bed towers, blowers and ducts, 80 kg of polymer for the duct liners and seals, 600 kg of bricks for the footing. 40 crew-hours. Placeholders",
@@ -244,7 +242,7 @@
     "header": {
       "name": "Gas tank farm",
       "footprint": [4, 3],
-      "clearance": { "all": 2 },
+      "clearance": { "all": 3, "rooms": 6 },
       "ports": ["air"],
       "build_cost": { "kit_kg": 400, "crates": 2, "crew_hours": 4, "crew": 2, "power_kw": 0.3 },
       "build_note": "Kit 400 kg: a row of composite cylinders on a skid with their regulator (placeholder). 4 crew-hours, placeholder",
@@ -271,9 +269,7 @@
         3,
         2
       ],
-      "clearance": {
-        "all": 1.5
-      },
+      "clearance": { "all": 3, "rooms": 4 },
       "ports": [
         "power",
         "water",

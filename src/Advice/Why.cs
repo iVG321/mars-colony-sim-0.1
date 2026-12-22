@@ -347,7 +347,7 @@ public static class Why
         return $"waiting: crew busy ({done})";
     }
 
-    /// <summary>The placement rule's answer as words: "too close to Wind turbine, needs 12 m".</summary>
+    /// <summary>The placement rule's answer as words: "too close to Wind turbine: move it 3 m off (needs 12 m)".</summary>
     public static string Placement(PlaceCheck c, GameData data)
     {
         string name = c.BlockerKind != null && data.Buildings.TryGetValue(c.BlockerKind, out var d) ? d.Name : c.BlockerKind ?? "something";
@@ -355,7 +355,7 @@ public static class Why
         {
             PlaceProblem.None => c.Level.WorkS > 0 ? $"fits here once the ground is levelled: {Levelling(c.Level)}" : "fits here",
             PlaceProblem.Overlap => $"on top of {name}",
-            PlaceProblem.Clearance => string.Format(Inv, "too close to {0}, needs {1:0.#} m (has {2:0.#} m)", name, c.NeedM, Math.Max(0, c.GapM)),
+            PlaceProblem.Clearance => string.Format(Inv, "too close to {0}: move it {2:0.#} m off (needs {1:0.#} m)", name, c.NeedM, Math.Max(0.5, Math.Ceiling((c.NeedM - Math.Max(0, c.GapM)) * 2) / 2)),
             PlaceProblem.Yard => string.Format(Inv, "its open end faces {0}: vehicles need {1:0} m clear there to drive out. Turn it (R) or move it", name, c.NeedM),
             PlaceProblem.InYard => string.Format(Inv, "in the way of {0}: vehicles need {1:0} m clear at its open end", name, c.NeedM),
             PlaceProblem.Terrain => c.BlockerKind ?? "on rough ground",

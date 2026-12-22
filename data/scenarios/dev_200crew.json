@@ -137,44 +137,44 @@
         {
           "kind": "solar_tile",
           "id": "solar-1",
-          "x": -5.0,
-          "y": -9
+          "x": -5,
+          "y": -12
         },
         {
           "kind": "solar_tile",
           "id": "solar-2",
           "x": -2.5,
-          "y": -9
+          "y": -12
         },
         {
           "kind": "solar_tile",
           "id": "solar-3",
-          "x": 0.0,
-          "y": -9
+          "x": 0,
+          "y": -12
         },
         {
           "kind": "solar_tile",
           "id": "solar-4",
           "x": 2.5,
-          "y": -9
+          "y": -12
         },
         {
           "kind": "solar_tile",
           "id": "solar-5",
-          "x": 5.0,
-          "y": -9
+          "x": 5,
+          "y": -12
         },
         {
           "kind": "solar_tile",
           "id": "solar-6",
           "x": 7.5,
-          "y": -9
+          "y": -12
         },
         {
           "kind": "battery_bank",
           "id": "battery",
           "x": 2,
-          "y": 8,
+          "y": 14,
           "start": {
             "power_frac": 1.0
           }
@@ -183,7 +183,7 @@
           "kind": "battery_bank",
           "id": "battery-2",
           "x": 8,
-          "y": 8,
+          "y": 14,
           "start": {
             "power_frac": 1.0
           }
@@ -255,68 +255,68 @@
         {
           "kind": "water_recycler",
           "id": "recycler-1",
-          "x": -4,
-          "y": -20
+          "x": -6,
+          "y": -22
         },
         {
           "kind": "water_recycler",
           "id": "recycler-2",
-          "x": 0,
-          "y": -20
+          "x": -1,
+          "y": -22
         },
         {
           "kind": "water_recycler",
           "id": "recycler-3",
           "x": 4,
-          "y": -20
+          "y": -22
         },
         {
           "kind": "water_recycler",
           "id": "recycler-4",
-          "x": 8,
-          "y": -20
+          "x": 9,
+          "y": -22
         },
         {
           "kind": "water_recycler",
           "id": "recycler-5",
-          "x": 12,
-          "y": -20
+          "x": 14,
+          "y": -22
         },
         {
           "kind": "water_recycler",
           "id": "recycler-6",
-          "x": 16,
-          "y": -20
+          "x": 19,
+          "y": -22
         },
         {
           "kind": "water_recycler",
           "id": "recycler-7",
-          "x": 20,
-          "y": -20
+          "x": 24,
+          "y": -22
         },
         {
           "kind": "water_recycler",
           "id": "recycler-8",
-          "x": 24,
-          "y": -20
+          "x": 29,
+          "y": -22
         },
         {
           "kind": "water_recycler",
           "id": "recycler-9",
-          "x": 28,
-          "y": -20
+          "x": 34,
+          "y": -22
         },
         {
           "kind": "water_recycler",
           "id": "recycler-10",
-          "x": 32,
-          "y": -20
+          "x": 39,
+          "y": -22
         },
         {
           "kind": "water_tank_farm",
           "id": "tanks-1",
-          "x": 44,
-          "y": -20,
+          "x": 45,
+          "y": -22,
           "start": {
             "water_clean_kg": 1000,
             "water_dirty_kg": 0
@@ -325,8 +325,8 @@
         {
           "kind": "water_tank_farm",
           "id": "tanks-2",
-          "x": 49,
-          "y": -20,
+          "x": 51,
+          "y": -22,
           "start": {
             "water_clean_kg": 1000,
             "water_dirty_kg": 0
@@ -335,8 +335,8 @@
         {
           "kind": "water_tank_farm",
           "id": "tanks-3",
-          "x": 54,
-          "y": -20,
+          "x": 57,
+          "y": -22,
           "start": {
             "water_clean_kg": 1000,
             "water_dirty_kg": 0
@@ -345,8 +345,8 @@
         {
           "kind": "water_tank_farm",
           "id": "tanks-4",
-          "x": 59,
-          "y": -20,
+          "x": 63,
+          "y": -22,
           "start": {
             "water_clean_kg": 1000,
             "water_dirty_kg": 0
