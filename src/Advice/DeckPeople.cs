@@ -56,14 +56,11 @@ public static partial class Deck
             + (c.WorkSpeed < 1 - 1e-9 ? "Tired as well: the slower of the two counts, not both. " : "") + "Repairs and life support never slow down for a mood";
         var rows = new List<DeckRow>
         {
-            new(MoodLine(s, c), "", MoodTone(c.Feeling), speed),
-            new("Mood", string.Format(Inv, "{0:0}%{1}", c.Mood * 100, way), MoodTone(c.Feeling), string.Format(Inv, "Heading for {0:0}% as things stand: a mood takes a few sols to follow. ", c.MoodTo * 100) + speed),
-            new("Builds, researches", c.Child ? "when grown" : string.Format(Inv, "{0:0}% speed", c.BuildSpeed * 100), c.BuildSpeed < 0.9 ? Tone.Notice : Tone.Calm, speed),
+            new(MoodName(c.Feeling) + way, string.Format(Inv, "{0:0}%", c.Mood * 100), MoodTone(c.Feeling), string.Format(Inv, "Heading for {0:0}% as things stand: a mood takes a few sols to follow. ", c.MoodTo * 100) + speed) { Bar = Math.Clamp(c.Mood, 0, 1) },
         };
         rows.InsertRange(1, BadDayRows(s, c));
         if (!double.IsNaN(c.DueSol)) rows.Insert(1, new DeckRow("Expecting", "due " + SolClock(s, c.DueSol), Tone.Good, "They work as before. The colony keeps a bunk for the baby from some sols ahead"));
-        foreach (var (label, says) in c.Traits) rows.Add(new DeckRow(label, "", Tone.Calm, says));
-        foreach (var (x, k) in c.Pulls.Select((x, k) => ((double)x, k)).Where(p => Math.Abs(p.Item1) >= SayFrom).OrderByDescending(p => Math.Abs(p.Item1)).Take(5))
+        foreach (var (x, k) in c.Pulls.Select((x, k) => ((double)x, k)).Where(p => Math.Abs(p.Item1) >= SayFrom).OrderByDescending(p => Math.Abs(p.Item1)).Take(4))
             rows.Add(new DeckRow(Cap(x < 0 ? Grumble(s, (MoodTerm)k, c.LandedSol) : Cheer((MoodTerm)k)), string.Format(Inv, "{0}{1:0}", x < 0 ? "−" : "+", Math.Abs(x) * 100), x < 0 ? Tone.Notice : Tone.Calm, "What it adds to where their mood is heading, in points of a hundred"));
         return new DeckColumn("MOOD", rows);
     }

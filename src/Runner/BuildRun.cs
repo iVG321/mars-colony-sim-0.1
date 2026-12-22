@@ -88,7 +88,7 @@ static class BuildRun
             {
                 if (b.OperateSeats <= 0 || b.Work != null || !day) continue;
                 var v = seatTicks.GetValueOrDefault(b.Id);
-                double run = b.Parts.Where(p => p.Operated).Select(p => p.Run).DefaultIfEmpty(0).Max();
+                double run = b.Parts.Where(p => p.Operated).Select(p => p.Run).DefaultIfEmpty(b.Care?.Run ?? 0).Max();
                 seatTicks[b.Id] = (v.Filled + b.Operating, v.Seats + b.OperateSeats, v.Ran + run, v.Ticks + 1);
             }
         }

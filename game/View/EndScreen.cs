@@ -11,15 +11,12 @@ public sealed partial class EndScreen : Control
 {
     public event Action? RestartPressed, MenuPressed;
 
-    readonly Label _title = new();
-    readonly Label _sub = new();
+    readonly ConsoleWindow _win = new("", closes: false, padding: 18) { TitleInk = MetalPaint.Red };
     readonly Label _summary = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     readonly GridContainer _rows = new() { Columns = 4 };
     readonly Button _look = new() { Text = "Look at the colony", FocusMode = FocusModeEnum.None };
-    readonly Button _restart = new() { Text = "Restart (same start)", FocusMode = FocusModeEnum.None };
+    readonly Button _restart = new() { Text = "Start again", FocusMode = FocusModeEnum.None };
     readonly Button _menu = new() { Text = "Main menu", FocusMode = FocusModeEnum.None };
-    readonly StyleBoxFlat _style = new() { BgColor = new Color(0.07f, 0.08f, 0.1f, 0.97f), BorderColor = new Color(0.9f, 0.3f, 0.25f, 0.75f),
-        ContentMarginLeft = 22, ContentMarginRight = 22, ContentMarginTop = 18, ContentMarginBottom = 18 };
 
     public bool Open => Visible;
 
@@ -34,22 +31,10 @@ public sealed partial class EndScreen : Control
         var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(center);
-        var card = new PanelContainer { CustomMinimumSize = new Vector2(820, 0) };
-        _style.SetBorderWidthAll(2);
-        _style.SetCornerRadiusAll(8);
-        _style.ShadowColor = new Color(0, 0, 0, 0.5f);
-        _style.ShadowSize = 22;
-        card.AddThemeStyleboxOverride("panel", _style);
-        center.AddChild(card);
+        center.AddChild(_win);
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 10);
-        card.AddChild(box);
-        _title.AddThemeFontSizeOverride("font_size", 24);
-        _title.AddThemeColorOverride("font_color", MetalPaint.ToneInk(Tone.Critical, MetalPaint.Ink));
-        box.AddChild(_title);
-        _sub.AddThemeFontSizeOverride("font_size", 11);
-        _sub.AddThemeColorOverride("font_color", MetalPaint.InkFaint);
-        box.AddChild(_sub);
+        _win.Put(box);
         _summary.AddThemeFontSizeOverride("font_size", 15);
         _summary.CustomMinimumSize = new Vector2(820, 0);
         box.AddChild(_summary);
@@ -61,6 +46,7 @@ public sealed partial class EndScreen : Control
         _scroll = scroll;
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         row.AddThemeConstantOverride("separation", 10);
+        foreach (var b in new[] { _look, _restart, _menu }) b.CustomMinimumSize = new Vector2(150, 34);
         row.AddChild(_look);
         row.AddChild(_restart);
         row.AddChild(_menu);
@@ -74,8 +60,8 @@ public sealed partial class EndScreen : Control
 
     public void Show(EndCard card)
     {
-        _title.Text = card.Title;
-        _sub.Text = card.Sub;
+        _win.Title = card.Title;
+        _win.Note = card.Sub;
         _summary.Text = card.Summary;
         foreach (var c in _rows.GetChildren()) c.QueueFree();
         foreach (var r in card.Rows.Take(200))

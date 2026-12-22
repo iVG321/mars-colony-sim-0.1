@@ -45,7 +45,7 @@
       "words": "Solar tiles" },
     "wind": { "label": "Wind", "row": 4, "slot": 7, "chain": "power", "parents": ["power"], "research": { "lab_hours": 6, "samples": 1 },
       "words": "Big light rotors for thin air: strongest at night and in dust storms, when solar is down. Research: the tall turbine, all Mars steel" },
-    "lab": { "label": "Science lab", "row": 5, "slot": 7, "chain": "lab", "parents": ["sol"], "research": { "lab_hours": 6, "samples": 0 },
+    "lab": { "label": "Science lab", "row": 5, "slot": 5, "chain": "lab", "parents": ["sol"], "research": { "lab_hours": 6, "samples": 0 },
       "words": "Where Researched happens: one job at a time, a node's research or an experiment" },
     "ws": { "label": "Workshop", "row": 5, "slot": 4, "chain": "ind", "parents": ["sol", "ww"], "research": { "lab_hours": 4, "samples": 0 },
       "words": "Spares and building parts from steel" },

@@ -106,7 +106,7 @@ public sealed partial class TopStrip : Control
     int LabelSize => Compact ? 10 : 11;
     float Pad => Compact ? 7 : 10;
 
-    static string LabelText(Cell c) => c.Alarm >= Tone.Warning ? $"{c.Words.Label} · {(c.Alarm == Tone.Critical ? "ALARM" : "ALERT")}" : c.Words.Label;
+    static string LabelText(Cell c) => c.Alarm >= Tone.Warning ? $"{c.Words.Label} {(c.Alarm == Tone.Critical ? "!!" : "!")}" : c.Words.Label;
 
     /// <summary>The unit a lean cell shows: "of 50 kWh" keeps "kWh", "kg/sol steel" keeps "kg/sol".</summary>
     static string LeanUnit(string unit)
@@ -118,13 +118,16 @@ public sealed partial class TopStrip : Control
 
     static string UnitOf(Cell c) => c.Lean ? LeanUnit(c.Words.Unit) : c.Words.Unit;
 
+    /// <summary>A lit cell does not say "safe": the row that lit it says otherwise.</summary>
+    static bool AuxOn(Cell c) => !c.NoAux && c.Words.Aux.Length > 0 && !(c.Alarm >= Tone.Warning && c.Words.AuxTone == Tone.Good);
+
     float CellWidth(Cell c)
     {
         var w = c.Words;
         string unit = UnitOf(c);
         float x = MetalPaint.Width(MetalPaint.Bold, w.Value, ValueSize) + Gap(unit) + MetalPaint.Width(MetalPaint.Face, unit, UnitSize);
         if (!c.Lean && w.Value2.Length > 0) x += 6 + MetalPaint.Width(MetalPaint.Bold, w.Value2, ValueSize) + Gap(w.Unit2) + MetalPaint.Width(MetalPaint.Face, w.Unit2, UnitSize);
-        if (!c.NoAux && w.Aux.Length > 0) x += 7 + MetalPaint.Width(MetalPaint.Face, w.Aux, UnitSize);
+        if (AuxOn(c)) x += 7 + MetalPaint.Width(MetalPaint.Face, w.Aux, UnitSize);
         return Mathf.Max(x, MetalPaint.Width(MetalPaint.Caps, LabelText(c), LabelSize)) + 2 * Pad;
     }
 
@@ -226,7 +229,7 @@ public sealed partial class TopStrip : Control
             x = MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + 6, baseY), w.Value2, ValueSize, w.Id == "crew" ? MetalPaint.Red : ink);
             x = MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + Gap(w.Unit2), baseY), w.Unit2, UnitSize, MetalPaint.InkDim);
         }
-        if (!c.NoAux && w.Aux.Length > 0) MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + 7, baseY), w.Aux, UnitSize, MetalPaint.ToneInk(w.AuxTone, MetalPaint.InkDim));
+        if (AuxOn(c)) MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + 7, baseY), w.Aux, UnitSize, MetalPaint.ToneInk(w.AuxTone, MetalPaint.InkDim));
     }
 
     // ---- hover ---------------------------------------------------------------------------------------------------------

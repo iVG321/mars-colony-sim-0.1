@@ -97,6 +97,10 @@ internal sealed class Model
     public readonly int[] SiteTendStart, SiteTendList;
 
     // operate seats: plants whose converters run only as far as crew sit at them (a work seat that serves "operate")
+    /// <summary>Per seat: the share its building runs at with nobody at it for long (0: a plant, which stops), and the power its crew share is raised to (under 1: the first ones do the most).</summary>
+    public readonly double[] OEmptyRun, OCurve;
+    /// <summary>How well a building is looked after (spine work): the gain on the crew at it, the time constant (s), and the care auto crew come at and leave at.</summary>
+    public readonly double CareGain, CareFadeS, CareCall, CareStay;
     public readonly int[] OBuilding, OSeats, OWork;   // OWork: the seat's kind of work for the crew's priorities (WorkKind.Operate or WorkKind.Dig)
     public readonly int[] OConvStart, OConvEnd, ODemand; // its building's converters (contiguous), and the first one's first demand (-1: none)
     public readonly int[] SiteOpStart, SiteOpList;
@@ -349,7 +353,7 @@ internal sealed class Model
         var mW = new List<int>(); var mR = new List<int>(); var mN = new List<int>(); var mCap = new List<double>(); var mCrate = new List<double>(); var mKit = new List<bool>(); var mKey = new List<string>();
         var tB = new List<int>(); var tSeats = new List<int>();
         var uB = new List<int>(); var uS = new List<byte>(); var uSeats = new List<int>(); var uStay = new List<double>(); var uBody = new List<double>(); var uC = new List<int>(); var cUse = new List<int>(); var bUse = new List<int>();
-        var oB = new List<int>(); var oSeats = new List<int>(); var oWork = new List<int>(); var bOp = new List<int>(); var cOp = new List<int>(); var oC0 = new List<int>(); var oC1 = new List<int>();
+        var oB = new List<int>(); var oSeats = new List<int>(); var oWork = new List<int>(); var oEmpty = new List<double>(); var oCurve = new List<double>(); var bOp = new List<int>(); var cOp = new List<int>(); var oC0 = new List<int>(); var oC1 = new List<int>();
         var sKey = new List<string>(); var gKey = new List<string>(); var cInVent = new List<int>();
         var gRad = new List<double>(); var gHub = new List<double>(); var gCp = new List<double>(); var gCi = new List<double>(); var gRt = new List<double>(); var gCo = new List<double>();
         var sB = new List<int>(); var sR = new List<int>(); var sN = new List<int>(); var sCap = new List<double>();
@@ -398,7 +402,7 @@ internal sealed class Model
                 bSwitch.Add(standing && (def.Special != null || def.Parts.Any(p => p.Type is PartType.Converter or PartType.Generator or PartType.Place)));
                 bAirlock.Add(standing && def.Special?.Kind == "airlock" ? aB.Count : -1);
                 bTend.Add(-1); bOp.Add(-1); bUse.Add(-1); bDock.Add(-1);
-                string? opOf = null, useOf = null;
+                string? useOf = null; IReadOnlyList<string>? opOf = null;
                 if (!standing)
                 {
                     // a site or a teardown: no parts of its own yet (or any more), only the work: a kit store with a target and a seat
@@ -631,7 +635,10 @@ internal sealed class Model
                             {
                                 // a plant: its converters run as far as crew sit here (seats at it / seats)
                                 if (bOp[b] >= 0) throw new DataException($"{def.Id}: one operate seat part per building");
-                                bOp[b] = oB.Count; opOf = part.Of;
+                                bOp[b] = oB.Count; opOf = part.Of != null ? part.OfAll : null;
+                                double empty = part.Get("empty_run", 0);
+                                if (empty is < 0 or >= 1) throw new DataException($"{def.Id}: empty_run is the share it runs at with nobody there: 0 up to 1");
+                                oEmpty.Add(empty); oCurve.Add(part.Get("curve", data.Spine.Work.Curve));
                                 oB.Add(b); oSeats.Add(Math.Max(1, (int)part.Need("seats")));
                                 int wk = Array.IndexOf(WorkKind.Names, part.Work ?? "operate");
                                 if (wk is not (WorkKind.Operate or WorkKind.Dig)) throw new DataException($"{def.Id}: operate seat work '{part.Work}': operate or dig");
@@ -648,8 +655,8 @@ internal sealed class Model
                 }
                 if (!anyPart) throw new DataException($"{def.Id} has no parts");
                 // the seat runs the converter it names ("of"), or every converter of the building
-                while (cOp.Count < cB.Count) cOp.Add(bOp[b] >= 0 && (opOf == null || cName[cOp.Count] == opOf) ? bOp[b] : -1);
-                if (bOp[b] >= 0 && !cOp.Skip(c0).Any(x => x >= 0)) throw new DataException($"{def.Id}: its operate seat runs '{opOf ?? "its converters"}': no such converter");
+                while (cOp.Count < cB.Count) cOp.Add(bOp[b] >= 0 && (opOf == null || opOf.Contains(cName[cOp.Count])) ? bOp[b] : -1);
+                if (bOp[b] >= 0 && !cOp.Skip(c0).Any(x => x >= 0) && !gB.Contains(b)) throw new DataException($"{def.Id}: its operate seat runs '{(opOf == null ? "its converters" : string.Join(", ", opOf))}': no such converter");
                 if (bOp[b] >= 0) { oC0.Add(c0); oC1.Add(cB.Count); }
                 while (cUse.Count < cB.Count) cUse.Add(bUse[b] >= 0 && cName[cUse.Count] == useOf ? bUse[b] : -1);
                 if (bUse[b] >= 0) uC.Add(cUse.FindIndex(c0, x => x >= 0) is var uc && uc >= 0 ? uc : throw new DataException($"{def.Id}: its place runs '{useOf}': no such converter"));
@@ -741,7 +748,9 @@ internal sealed class Model
         TBuilding = tB.ToArray(); TSeats = tSeats.ToArray();
         UBuilding = uB.ToArray(); UServes = uS.ToArray(); USeats = uSeats.ToArray(); UStayS = uStay.ToArray(); UBodyW = uBody.ToArray(); UConv = uC.ToArray(); CUse = cUse.ToArray(); BUse = bUse.ToArray();
         UVolume = UBuilding.Select(b => bVol[b]).ToArray();
-        OBuilding = oB.ToArray(); OSeats = oSeats.ToArray(); OWork = oWork.ToArray(); BOperate = bOp.ToArray(); COperate = cOp.ToArray(); OConvStart = oC0.ToArray(); OConvEnd = oC1.ToArray();
+        OBuilding = oB.ToArray(); OSeats = oSeats.ToArray(); OEmptyRun = oEmpty.ToArray(); OCurve = oCurve.ToArray();
+        (CareGain, CareFadeS, CareCall, CareStay) = (24 / data.Spine.Work.CareShiftH, data.Spine.Work.CareFadeSols * SolS, data.Spine.Work.CareCall, data.Spine.Work.CareStay);
+        OWork = oWork.ToArray(); BOperate = bOp.ToArray(); COperate = cOp.ToArray(); OConvStart = oC0.ToArray(); OConvEnd = oC1.ToArray();
         SBuilding = sB.ToArray(); SRes = sR.ToArray(); SNet = sN.ToArray(); SCap = sCap.ToArray(); SChargeW = sCh.ToArray();
         SDischargeW = sDis.ToArray(); SVolume = sVol.ToArray(); SLeakPerS = sLeak.ToArray(); SAir = sAir.ToArray();
         CBuilding = cB.ToArray(); CName = cName.ToArray(); CMinLoad = cMin.ToArray();

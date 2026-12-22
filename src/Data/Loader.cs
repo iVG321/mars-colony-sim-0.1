@@ -357,6 +357,8 @@ public static class Loader
             string? resource = p.TryGetProperty("resource", out var rr) ? rr.GetString() : null;
             // a store of "kits" holds every kind's kit (a cargo pad): the model gives it one store per kit
             if (resource != null && !res.ContainsKey(resource) && !(resource is "kits" or "cargo" && type == PartType.Store)) throw new DataException($"{id}: unknown resource '{resource}'");
+            var ofAll = !p.TryGetProperty("of", out var of) ? new List<string>()
+                : of.ValueKind == JsonValueKind.Array ? of.EnumerateArray().Select(x => x.GetString()!).ToList() : new List<string> { of.GetString()! };
             parts.Add(new PartDef
             {
                 Type = type,
@@ -366,7 +368,7 @@ public static class Loader
                 Resource = resource,
                 Serves = p.TryGetProperty("serves", out var sv) ? sv.GetString() : null,
                 Work = p.TryGetProperty("work", out var wk) ? wk.GetString() : null,
-                Of = p.TryGetProperty("of", out var of) ? of.GetString() : null,
+                Of = ofAll.Count > 0 ? ofAll[0] : null, OfAll = ofAll,
                 Num = num,
                 In = p.TryGetProperty("in", out var fi) ? Flows(id, fi, res, day, sol, input: true) : Array.Empty<Flow>(),
                 Out = p.TryGetProperty("out", out var fo) ? Flows(id, fo, res, day, sol, input: false) : Array.Empty<Flow>(),
@@ -508,7 +510,7 @@ public static class Loader
         var h = new HintsDef
         {
             StormBatteryFrac = Val("storm_battery_frac").GetDouble(), SparesShortSols = Val("spares_short_sols").GetDouble(),
-            BunksLeadSols = Val("bunks_lead_sols").GetDouble(), SpendFromMs = Val("spend_from_ms").GetDouble(), SaveAheadSols = Val("save_ahead_sols").GetDouble(),
+            BunksLeadSols = Val("bunks_lead_sols").GetDouble(), SpendFromMs = Val("spend_from_ms").GetDouble(), SaveAheadSols = Val("save_ahead_sols").GetDouble(), SaveOrder = List("save_order"), WashesPerSol = Val("washes_per_sol").GetDouble(),
             DepotPickStorm = List("depot_pick_storm"), DepotPick = List("depot_pick"), StormPlace = List("storm_place"), HomeKinds = List("home_kinds"), PowerKinds = List("power_kinds"),
             NearNightsSols = Val("near_nights_sols").GetDouble(), PowerShortShare = Val("power_short_share").GetDouble(),
             DoomWarningWithinSols = Val("doom_warning_within_sols").GetDouble(), DoomCriticalWithinSols = Val("doom_critical_within_sols").GetDouble(),
@@ -530,6 +532,7 @@ public static class Loader
             SurveyDoneShare = Val("survey_done_share").GetDouble(), SurveyRadarDoneShare = Val("survey_radar_done_share").GetDouble(), GlacierWaterFrac = Val("glacier_water_frac").GetDouble(), GlacierMinCrew = Val("glacier_min_crew").GetDouble(),
         };
         if (h.AlarmCriticalWithinSols > h.AlarmWarningWithinSols) throw new DataException("hints.json: alarm_critical_within_sols must not exceed alarm_warning_within_sols");
+        if (!h.SaveOrder.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(HintsDef.Purposes.OrderBy(x => x, StringComparer.Ordinal))) throw new DataException($"hints.json: save_order must name each of {string.Join(", ", HintsDef.Purposes)} once");
         foreach (var key in new[] { "filling", "full", "filling_then", "full_then", "kit", "materials", "building", "short" })
             if (!h.FullStoreWords.ContainsKey(key)) throw new DataException($"hints.json: full_store_words needs '{key}'");
         foreach (var item in h.DepotPickStorm.Concat(h.DepotPick))
@@ -719,11 +722,13 @@ public static class Loader
         var heat = r.GetProperty("heat");
         var wear = r.GetProperty("wear");
         var fc = r.GetProperty("forecast");
+        var wk = r.GetProperty("work");
         double V(JsonElement e, string k) => e.TryGetProperty(k, out var x) && x.ValueKind == JsonValueKind.Object && x.TryGetProperty("value", out var v) ? v.GetDouble()
             : throw new DataException($"spine.json: missing {{ \"value\" }} for '{k}'");
         return new Spine
         {
             Heat = new HeatRules { LifeSupportFloorK = V(heat, "life_support_floor_k"), ComfortFloorK = V(heat, "comfort_floor_k"), CoolAboveK = V(heat, "cool_above_k") },
+            Work = new WorkRules(V(wk, "curve"), V(wk, "care_shift_h"), V(wk, "care_fade_sols"), V(wk, "care_call"), V(wk, "care_stay")),
             Wear = new WearRules { WornBelow = V(wear, "worn_below"), WornOutputAtZero = V(wear, "worn_output_at_zero"), CleanBelow = V(wear, "clean_below") },
             TeardownShare = r.TryGetProperty("construction", out var con) ? Num(con, "teardown_share", 0.5) : 0.5,
             ConfirmCheckSols = r.TryGetProperty("confirm", out var cf) ? V(cf, "power_source_check_sols") : 2,

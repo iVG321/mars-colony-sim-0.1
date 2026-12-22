@@ -70,7 +70,7 @@ public static partial class Deck
             else rows.Add(new DeckRow("Working it out", "…"));
             cols.Add(new DeckColumn("ROUTE", rows));
         }
-        return new DeckCard(v.Name, v.Kind.Replace('_', ' ') + " · " + v.Id, status, tone, why, "Vehicle", cols);
+        return new DeckCard(v.Name, v.Radar > 0 ? "Looks for ice as it drives" : v.CargoCapKg > 0 ? "Carries loads to the base" : "Vehicle", Sentence(status), tone, why, "Vehicle", cols);
     }
 
     static string Hours(double seconds)

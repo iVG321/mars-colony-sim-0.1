@@ -100,12 +100,11 @@ public sealed partial class WorkGrid : Control
             {
                 int v = row.Levels[w];
                 var cell = new Rect2(x0 + w * cw + 2, y + 1, cw - 4, RowH - 3);
-                var fill = v switch { 1 => new Color(0.12f, 0.34f, 0.30f), 3 => new Color(0.20f, 0.19f, 0.15f), 0 => new Color(0.10f, 0.10f, 0.11f), _ => new Color(0.16f, 0.18f, 0.20f) };
+                var fill = v switch { 1 => new Color(0.12f, 0.34f, 0.30f), 3 => new Color(0.24f, 0.19f, 0.10f), 0 => new Color(0.24f, 0.10f, 0.09f), _ => new Color(1, 1, 1, 0.035f) };
                 DrawRect(cell, fill);
-                DrawRect(cell, new Color(1, 1, 1, 0.10f), false, 1f);
-                string t = Deck.Level(v);
+                string t = Deck.LevelWord(v);
                 float tw = MetalPaint.Width(MetalPaint.Bold, t, 12);
-                MetalPaint.Text(this, MetalPaint.Bold, new Vector2(cell.Position.X + (cell.Size.X - tw) / 2, y + 14), t, 12, v == 1 ? MetalPaint.Teal : v == 0 ? MetalPaint.InkFaint : MetalPaint.Ink);
+                MetalPaint.Text(this, MetalPaint.Bold, new Vector2(cell.Position.X + (cell.Size.X - tw) / 2, y + 14), t, 12, v switch { 1 => MetalPaint.Teal, 3 => MetalPaint.Amber, 0 => MetalPaint.Red, _ => MetalPaint.InkFaint with { A = 0.7f } });
                 if (_flash.TryGetValue((row.Index, w), out var at0))
                 {
                     float a = 1f - Mathf.Clamp((Time.GetTicksMsec() - at0) / (float)FlashMs, 0, 1);

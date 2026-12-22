@@ -256,7 +256,7 @@ public sealed partial class Colony
     {
         var m = M;
         int b = m.CBuilding[m.LabBench[l]], o = m.BOperate[b];
-        return o < 0 ? 1 : Math.Min(1, _oSpeed[o] / m.OSeats[o]);
+        return o < 0 ? 1 : SeatShare(o);
     }
 
     /// <summary>The apply phase, after the converters ran: the job moves as far as the benches ran (power, crew, wear) and the water let it.</summary>

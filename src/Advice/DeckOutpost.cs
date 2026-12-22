@@ -6,17 +6,21 @@ namespace MarsColony.Advice;
 /// <summary>The ice outpost in words: the well's pool, what waits in its tank and when it is fetched, and the rows that need somebody.</summary>
 public static partial class Deck
 {
-    static void PoolRows(ColonySnapshot s, GameData data, BuildingSnap b, PoolSnap p, List<DeckRow> state)
+    /// <summary>The well's own column: is the pool liquid, what it gives and when somebody fetches it. The tank is under HOLDS with the rest.</summary>
+    static List<DeckRow> PoolRows(ColonySnapshot s, GameData data, BuildingSnap b, PoolSnap p)
     {
         bool cooling = p.HeatW < p.LossW;
-        state.Add(new DeckRow("Pool", p.Frozen ? string.Format(Inv, "{0} · {1:0} kWh to go", p.First ? "melting the first" : "frozen", p.ThawKwh)
-                : cooling ? string.Format(Inv, "liquid · freezes in {0:0} h", p.HoldsH) : "liquid, kept warm", p.Frozen && !p.First ? Tone.Warning : cooling && p.HoldsH < 24 ? Tone.Notice : p.Frozen ? Tone.Calm : Tone.Good,
-            string.Format(Inv, "A pool melted in the ice sheet. It loses {0:0.0} kW to the ice round it. Without power it lasts about two sols, then it freezes: no water till {1:0} kWh has melted it again, which it does by itself once there is power", p.LossW / 1000, p.Frozen ? p.ThawKwh : p.ThawKwh / Math.Max(1e-6, 1 - p.HeatFrac))));
-        state.Add(new DeckRow("Gives", string.Format(Inv, "{0:0} kg a sol", p.KgPerSol), Tone.Calm, "Water over the last sol. More power beside it means more water"));
-        state.Add(new DeckRow("Pool depth", string.Format(Inv, "{0:0.0} m · {1:0}% yield", p.DepthM, p.Share * 100), p.Share < 0.6 ? Tone.Notice : Tone.Calm, "The pool sinks as water is taken, and the same power brings up less. A new well starts at the top again"));
         double waits = b.Stores.Where(x => x.Resource == "water_clean").Sum(x => x.Level);
-        state.Add(new DeckRow("Waiting", string.Format(Inv, "{0:0} kg", waits), Tone.Calm, "It counts for the colony only once it is in the base's tanks"));
-        state.Add(new DeckRow("Next pickup", Pickup(s, data, b, waits, p.KgPerSol), Tone.Calm, "A haul rover fetches it when half a trailer waits; a driverless hauler once a track leads here"));
+        return new List<DeckRow>
+        {
+            new("Pool", p.Frozen ? p.First ? "melting" : "frozen" : cooling ? string.Format(Inv, "freezes in {0:0} h", p.HoldsH) : "liquid",
+                p.Frozen && !p.First ? Tone.Warning : cooling && p.HoldsH < 24 ? Tone.Notice : p.Frozen ? Tone.Calm : Tone.Good,
+                (p.Frozen ? string.Format(Inv, "{0:0} kWh still to melt it. ", p.ThawKwh) : "")
+                + string.Format(Inv, "A pool melted in the ice sheet loses {0:0.0} kW to the ice round it. Without power it lasts about two sols, then it freezes: no water till {1:0} kWh has melted it again, which it does by itself once there is power", p.LossW / 1000, p.Frozen ? p.ThawKwh : p.ThawKwh / Math.Max(1e-6, 1 - p.HeatFrac))),
+            new("Water a sol", string.Format(Inv, "{0:0} kg", p.KgPerSol), p.Share < 0.6 ? Tone.Notice : Tone.Calm,
+                string.Format(Inv, "Over the last sol: more power beside it brings more. The pool has sunk {0:0.0} m, so the same power brings up {1:0}% of what it did. A new well starts at the top again", p.DepthM, p.Share * 100)),
+            new("Next pickup", Pickup(s, data, b, waits, p.KgPerSol), Tone.Calm, "A haul rover fetches it when half a trailer waits; a driverless hauler once a track leads here. It counts for the colony only once it is in the base's tanks"),
+        };
     }
 
     /// <summary>When the water in a field building's tank is fetched: a vehicle on it now, what holds one at home, or how long till there is a load.</summary>

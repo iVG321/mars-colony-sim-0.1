@@ -175,6 +175,7 @@
       { "part": "store", "resource": "soil_rock", "capacity_kg": 1200, "note": "The hopper: the rock of what a hauler tips (a load and a bit)" },
       { "part": "store", "resource": "ice", "capacity_kg": 500, "note": "Its ice bin, on the colony's ice line: the melter takes from it as from the drill's" },
       { "part": "store", "resource": "regolith", "capacity_kg": 60000, "note": "The tailings heap: 60 t (40 m3 at 1,500 kg/m3) of dry regolith beside it, on the colony's regolith line (the smelter and brick press take from it). Full, the kiln stops (placeholder)" },
+      { "part": "work_seat", "serves": "operate", "of": ["Ice screen", "Spoil kiln"], "seats": 1, "empty_run": 0.5, "note": "Raking the trays. Alone it goes on at half" },
       { "part": "wear", "life_run_h": 3000, "spares_kg": 40, "repair_h": 3, "note": "Kiln screw and screen in abrasive soil. Placeholder" }
     ]
   }

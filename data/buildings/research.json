@@ -28,7 +28,7 @@
         "note": "The experiment's water that comes back: drawn from the clean tanks and returned to the dirty tank, at the running experiment's own rate (its water less what it loses, over its lab-hours). 8 kg/h covers the old E-3's 7.2 kg a lab-hour" },
       { "part": "converter", "name": "Fume hood", "law": "lab_burn", "in": { "water_clean_kg_h": 6.0 }, "out": { "vent_lab_kg_h": 6.0 },
         "note": "The experiment's water that is lost (burned on purpose, Ivo 10-10): vented outside through the hood. 6 kg/h covers the old E-7's 5 kg a lab-hour" },
-      { "part": "work_seat", "serves": "operate", "of": "Bench", "seats": 1, "note": "One colonist at the bench (old: one bench until U-2)" },
+      { "part": "work_seat", "serves": "operate", "of": "Bench", "seats": 2, "curve": 1, "note": "Two benches: each colonist adds their own bench hours, so two learn twice as fast as one (old: one bench until U-2)" },
       { "part": "wear", "of": "Bench", "life_run_h": 20000, "spares_kg": 40, "repair_h": 2, "note": "Instruments and pumps. Placeholder" }
     ]
   },

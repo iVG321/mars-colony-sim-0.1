@@ -114,10 +114,14 @@ and what follows it: children (`src/Sim/Births.cs`). hints.json `comfort` says w
 ## Plants (industry)
 
 - **work_seat** `"serves": "operate"`: a plant's crew seat, `seats` colonists. Its converters run only with crew at it, in proportion
-  (one of two seats filled: half). `of` names the one converter it runs; none = every converter of the building. A converter it does not
+  (one of two seats filled: 62%, by the curve). `of` names the one converter it runs; none = every converter of the building. A converter it does not
   run (a relief valve) runs on its own. One operate seat part per building. Crew take a plant's seat when its band is the best work
   going and it has its inputs; they leave it at night. `"work": "dig"` files the seat under dig in the crew's work priorities
   (the regolith digger); none = operate.
+  `curve`: the power the crew share is raised to (none = `spine.json` `work.curve`; 1 = straight). `of` may be a list of converters.
+  `empty_run` (0 up to 1) makes it a building that is looked after instead: it never stops, it runs at `empty_run` + (1 - `empty_run`) x its
+  care, which follows the crew at it over `spine.json` `work.care_fade_sols` (src/Sim/Staff.cs). It may sit on a generator's building too.
+  The player's worker number (`StaffOrder` in the plan) says how many are kept at a seat; none = auto.
 - A plant's output store full (`fill_to` reached, or no room) holds it back; with no store for an output at its site it does not run.
   The why line says which: "off: slag heap full", "waiting: crew (0 of 1 at the seat)", "waiting: steel (steel rack empty)",
   "waiting: power, industry band".

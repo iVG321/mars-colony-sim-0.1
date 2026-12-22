@@ -13,7 +13,6 @@ public static partial class Deck
     /// <summary>Getting ready for the next one: quiet notices with a button, under every other hint.</summary>
     static IEnumerable<Need> TroubleHints(ColonySnapshot s, GameData data)
     {
-        if (data.Events.Flares is { } d && s.Flare is { } fl && ShelterHint(s, data, fl, d) is { } shelter) yield return shelter;
         if (KitHint(s, data) is { } kits) yield return kits;
     }
 
@@ -161,13 +160,17 @@ public static partial class Deck
     }
 
     /// <summary>After the first flare: a shelter, while some of the crew have only thin walls to sit one out behind (a quiet notice).</summary>
-    static Need? ShelterHint(ColonySnapshot s, GameData data, FlareSnap fl, FlareDef d)
+    static (Need Row, Want? Save)? ShelterHint(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st)
     {
+        if (data.Events.Flares is not { } d || s.Flare is not { } fl) return null;
         var (well, worst) = CoverOf(s, fl, d.GoodShare);
         if (well >= s.Crew.Alive || s.Buildings.Any(b => b.Work is { Down: false } && UnderSoil(data, b.Kind))) return null;
-        var st = s.Stores.ToDictionary(x => x.Resource, StringComparer.Ordinal);
-        if (KindOffer(s, data, st, d.ShelterKinds) is not { Press: not null } offer) return null;
-        return offer.On(new Need("Thin walls against the next flare", string.Format(Inv, "{0} of {1} have only a room that lets in {2:0}% of one", s.Crew.Alive - well, s.Crew.Alive, worst * 100), Tone.Notice, "crew", null));
+        if (KindOffer(s, data, st, d.ShelterKinds) is not { } offer) return null;
+        var row = offer.On(new Need("Thin walls against the next flare", string.Format(Inv, "{0} of {1} have only a room that lets in {2:0}% of one", s.Crew.Alive - well, s.Crew.Alive, worst * 100), Tone.Notice, "crew", null));
+        if (offer.Press?.StartsWith("place:", StringComparison.Ordinal) == true) return (row, null);
+        // to buy: a line of its own on what the money is for
+        return d.ShelterKinds.Select(k => s.Earth?.Depot.FirstOrDefault(x => x.Item == "kit:" + k && x.Left > 0)).FirstOrDefault(x => x != null) is { } line
+            && !s.Earth!.Drops.Any(x => !x.Down && x.Item == line.Item) ? (row, new Want("shelter", line, s.Sol)) : null;
     }
 
     /// <summary>A kind of room under soil: the cover that stops a flare.</summary>

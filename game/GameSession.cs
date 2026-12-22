@@ -282,7 +282,7 @@ public partial class GameSession : Node3D
         _end.RestartPressed += () => RestartWanted?.Invoke();
         _end.MenuPressed += () => MainMenuWanted?.Invoke();
         _hud.PerfShown = args.TryGetValue("perf", out var perf) ? perf != "off" : host.CrewCount > 50;
-        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "needs" or "power" or "goals" or "build" or "earth") _hud.SetTab(tab);
+        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "needs" or "power" or "goals" or "build" or "earth" or "workers") _hud.SetTab(tab);
         if (args.TryGetValue("ghost", out var gh))
         {
             var a = gh.Split(',');
@@ -481,6 +481,18 @@ public partial class GameSession : Node3D
                         int next = StepLevel(common, step);
                         foreach (var x in who) _live.Order(new PriorityOrder(x.Index, WorkKind.Names[w], next));
                         Said?.Invoke($"{(who.Count == 1 ? who[0].Name : $"{who.Count} colonists")}: {WorkKind.Names[w]} {Deck.Level(next)}; they look again at their work now");
+                        _hudDirty = true;
+                    }
+                }
+                else if (id.StartsWith("staff:", StringComparison.Ordinal))
+                {
+                    // staff:+1:BUILDING, -1, auto: the worker number on a card or in the Workers list
+                    var p = id.Split(':', 3);
+                    if (s.Buildings.FirstOrDefault(x => x.Id == p[2]) is { } place)
+                    {
+                        int count = Deck.StaffStep(place, p[1]);
+                        _live.Order(new StaffOrder(place.Id, count));
+                        Said?.Invoke(Deck.StaffToast(s, place, count));
                         _hudDirty = true;
                     }
                 }
@@ -745,7 +757,7 @@ public partial class GameSession : Node3D
     }
 
     /// <summary>For click scripts: a console button by its id, as a click on it sends it (place:KIND, tab:jobs, prio:...).</summary>
-    public void PressDeck(string id) => Press(id);
+    public void PressDeck(string id) { if (id.StartsWith("select:", StringComparison.Ordinal)) { _group = null; Select(id[7..]); } else Press(id); }
 
     /// <summary>For click scripts: the camera on TARGET (crew:N, veh:ID, building:ID or X,Y), optionally at a distance (",DIST" at the end).</summary>
     public void LookAt(string target)
@@ -784,28 +796,26 @@ public partial class GameSession : Node3D
         return string.Format(Inv, "Sol {0}  {1:00}:{2:00}", sol, Math.Floor(s.LocalHour), Math.Floor(s.LocalHour % 1 * 60));
     }
 
-    /// <summary>The words over the models: with an overlay on, its tag on every building; else the why line of cut or switched-off ones. Small colonies only.</summary>
-    Dictionary<string, string> Tags(ColonySnapshot s)
+    /// <summary>The tags over the models: with an overlay on, its numbers on every building; else a few words where something holds one up. Small colonies only.</summary>
+    Dictionary<string, (string, Tone)> Tags(ColonySnapshot s)
     {
-        var lines = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (s.Buildings.Count > 60) return lines;
+        var tags = new Dictionary<string, (string, Tone)>(StringComparer.Ordinal);
+        if (s.Buildings.Count > 60) return tags;
         if (_overlay == "power")
         {
-            foreach (var b in s.Buildings) lines[b.Id] = Deck.PowerTag(b);
-            return lines;
+            foreach (var b in s.Buildings) tags[b.Id] = (Deck.PowerTag(b), Tone.Calm);
+            return tags;
         }
         if (_overlay == "air")
         {
             var air = s.Air.ToDictionary(a => a.Site, StringComparer.Ordinal);
-            foreach (var b in s.Buildings) if (Deck.AirTag(s, b, air) is { } t) lines[b.Id] = t;
-            return lines;
+            foreach (var b in s.Buildings) if (Deck.AirTag(s, b, air) is { } t) tags[b.Id] = (t, Tone.Calm);
+            return tags;
         }
-        var cutIds = new HashSet<string>(s.Cuts.Select(x => x.BuildingId), StringComparer.Ordinal);
-        foreach (var (b, line) in Why.Lines(s))
-            if (b.Work != null) lines[b.Id] = $"{b.Name}: {Why.Site(b, s)}";
-            else if (b.Off || b.WornOut || cutIds.Contains(b.Id) || b.Wear.Any(w => w.Worn) || b.Cleaning != null || b.Radiator is { Capped: true }
-                || (b.Heat is { } v && Why.Heat(b, v, null) != null)) lines[b.Id] = ShortLabel(b, line);
-        return lines;
+        var cuts = s.Cuts.ToLookup(x => x.BuildingId, StringComparer.Ordinal);
+        foreach (var b in s.Buildings)
+            if (Deck.Tag(b, cuts[b.Id].ToList(), s) is { } tag) tags[b.Id] = tag;
+        return tags;
     }
 
     Selection SelectionOf(ColonySnapshot s)
@@ -896,6 +906,7 @@ public partial class GameSession : Node3D
                 case Key.Backspace: Press("routeundo"); break;
                 case Key.I: Press("rest"); break;
                 case Key.J: Press("tab:jobs"); break;
+                case Key.U: Press("tab:workers"); break;
                 case Key.F: Press("follow"); break;
                 case Key.Tab: Press("camera"); break;
                 case Key.V:
@@ -1444,28 +1455,6 @@ public partial class GameSession : Node3D
                                              (new Vector3(-1, 0, 0), new Vector3(0.06f, 0.04f, 2.04f)), (new Vector3(1, 0, 0), new Vector3(0.06f, 0.04f, 2.04f)) })
             n.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, Position = pos, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         return n;
-    }
-
-    /// <summary>"T1 base: Beds off, battery under homes floor": the why line's part, state and first reason, for a label over
-    /// the model. The part stays in: a building whose bunks dropped is not a building that is off.</summary>
-    static string ShortLabel(BuildingSnap b, string why)
-    {
-        int colon = why.IndexOf(": ", StringComparison.Ordinal);
-        if (colon < 0 || !why.StartsWith(b.Name, StringComparison.Ordinal)) return b.Name;
-        string head = why[b.Name.Length..colon].Trim(), reason = why[(colon + 2)..];
-        int more = 0;
-        if (head.Length == 0)
-        {
-            // a plant's line names its recipes itself ("Spares lathe waiting: steel (steel rack empty); Parts bench ..."): its first, and how many more
-            var recipes = reason.Split("; ");
-            reason = recipes[0]; more = recipes.Length - 1;
-        }
-        int paren = reason.IndexOf(" (", StringComparison.Ordinal);
-        if (paren > 0) reason = reason[..paren];
-        if (head.Length == 0) return $"{b.Name}: {reason}{(more > 0 ? $" (+{more})" : "")}";
-        if (head.StartsWith('(')) head = head[1..].Replace(")", "");   // "(Beds) at 38%" -> "Beds at 38%"
-        if (b.Parts.Count > 1 && !b.Off && !b.WornOut) reason += "; the rest runs";
-        return $"{b.Name}: {head}, {reason}";
     }
 
     static Rect2 Bounds(ColonySnapshot s)

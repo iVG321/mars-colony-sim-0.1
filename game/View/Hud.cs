@@ -18,10 +18,10 @@ public sealed partial class Hud : CanvasLayer
 
     TopStrip _strip = null!;
     ConsoleDeck _deck = null!;
-    PanelContainer _more = null!;
-    Label _moreTitle = null!, _moreWhy = null!;
+    ConsoleWindow _more = null!;
+    Label _moreWhy = null!;
     VBoxContainer _moreLines = null!;
-    PanelContainer _keysHelp = null!;
+    readonly ConsoleWindow _keysHelp = new("KEYS AND MOUSE", closes: true) { Visible = false };
     Label _perf = null!;
     GameData _data = null!;
 
@@ -65,32 +65,17 @@ public sealed partial class Hud : CanvasLayer
         _deck.NeedPressed += id => { if (id.StartsWith("press:", StringComparison.Ordinal)) KeyPressed?.Invoke(id[6..]); else NeedPicked?.Invoke(id); };
         _deck.MapPressed += xy => MapPicked?.Invoke(xy);
 
-        // "More": the full why card, every part and flow, over the world above the console's right side
-        _more = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop, CustomMinimumSize = new Vector2(420, 0) };
-        var style = new StyleBoxFlat { BgColor = new Color(0.06f, 0.07f, 0.09f, 0.95f), ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 10, ContentMarginBottom = 12 };
-        style.SetBorderWidthAll(1);
-        style.BorderColor = MetalPaint.GlassEdge;
-        style.BorderWidthTop = 3;
-        style.SetCornerRadiusAll(3);
-        _more.AddThemeStyleboxOverride("panel", style);
+        // the full details card: every part and flow, over the world above the console's right side
+        _more = new ConsoleWindow("", closes: true, padding: 12) { Visible = false, CloseTip = "Close (M)" };
         _more.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
         _more.GrowHorizontal = Control.GrowDirection.Begin;
         _more.GrowVertical = Control.GrowDirection.Begin;
         root.AddChild(_more);
-        var mv = new VBoxContainer();
+        _more.CloseWanted += () => KeyPressed?.Invoke("more");
+        var mv = new VBoxContainer { CustomMinimumSize = new Vector2(430, 0) };
         mv.AddThemeConstantOverride("separation", 4);
-        _more.AddChild(mv);
-        var head = new HBoxContainer();
-        _moreTitle = new Label();
-        _moreTitle.AddThemeFontOverride("font", MetalPaint.Bold);
-        _moreTitle.AddThemeFontSizeOverride("font_size", 17);
-        _moreTitle.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        head.AddChild(_moreTitle);
-        var close = new Button { Text = "×", FocusMode = Control.FocusModeEnum.None, Flat = true, TooltipText = "Close (M)" };
-        close.Pressed += () => KeyPressed?.Invoke("more");
-        head.AddChild(close);
-        mv.AddChild(head);
-        _moreWhy = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(400, 0) };
+        _more.Put(mv);
+        _moreWhy = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(430, 0) };
         _moreWhy.AddThemeColorOverride("font_color", MetalPaint.Amber);
         mv.AddChild(_moreWhy);
         mv.AddChild(new HSeparator());
@@ -98,18 +83,9 @@ public sealed partial class Hud : CanvasLayer
         _moreLines.AddThemeConstantOverride("separation", 0);
         mv.AddChild(_moreLines);
 
-        _keysHelp = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
-        _keysHelp.AddThemeStyleboxOverride("panel", style);
-        var help = new Label
-        {
-            Text = "KEYS\n\nSpace  pause / run        1-4  speed 1x 3x 6x 10x\nWASD / arrows  pan        Q / E  turn        wheel or + / -  zoom (towards the mouse)        Alt + wheel  tilt\nright-drag  tilt and turn        middle-drag  pan\n\n"
-                 + "Click  a building or a colonist        Esc  clear the selection\nPgUp / PgDn  band up / down        X  switch off / on        M  more (the full why card)\n"
-                 + "Drag  a box round colonists        Right click  (crew picked) do this now: build a site, carry kit from the pad, run a plant, go there\n"
-                 + "I  go inside and rest        F  follow a colonist        J  jobs (work priorities)\n"
-                 + "H  a colonist's home        P  power overlay        O  air overlay        R  roofs on / off\nTab  isometric / top-down        C  colony        N  needs you        G  goals        L  Earth (manifest)        B  build        K  tech map\nF3  measured costs        F1  this list",
-        };
-        help.AddThemeFontSizeOverride("font_size", 14);
-        _keysHelp.AddChild(help);
+        _keysHelp.Put(new KeysCard());
+        _keysHelp.CloseTip = "Close (F1)";
+        _keysHelp.CloseWanted += ToggleKeys;
         root.AddChild(_keysHelp);
         root.AddChild(Tech);
         Tech.CloseWanted += () => KeyPressed?.Invoke("tech");
@@ -163,8 +139,8 @@ public sealed partial class Hud : CanvasLayer
         const string caption = "F1  ALL KEYS";
         if (sel.Building is { } b)
         {
-            levers.Add(new DeckKey("up", "Band up", "PgUp", sel.CanUp ? "Move this building one band up: it is served before the band it leaves" : Deck.NoBandUp(b), sel.CanUp));
-            levers.Add(new DeckKey("down", "Band down", "PgDn", "Move it one band down: it is served after the others in its old band", sel.CanDown));
+            levers.Add(new DeckKey("up", "Priority up", "PgUp", sel.CanUp ? "Power and materials go to it before others of its kind" : Deck.NoBandUp(b), sel.CanUp));
+            levers.Add(new DeckKey("down", "Priority down", "PgDn", "Power and materials go to it after others of its kind", sel.CanDown));
             if (b.Work is { Down: false })
                 levers.Add(new DeckKey("remove", "Cancel site", "Del", "Take the site away: its kit, delivered or in the crew's hands, goes back to the cargo pad"));
             else if (b.Work == null && _data.Buildings.TryGetValue(b.Kind, out var bdef))
@@ -174,7 +150,7 @@ public sealed partial class Hud : CanvasLayer
                 levers.Add(new DeckKey("remove", "Take down", "Del", can ? "The crew take it apart; its kit goes back to the cargo pad, its Mars materials to their stores" : "A room people live or breathe in cannot be taken down", can));
             }
             else levers.Add(null);
-            levers.Add(new DeckKey("more", sel.MoreOpen ? "Less" : "More ▸", "M", "The full why card: every part, flow and store", true, sel.MoreOpen));
+            levers.Add(new DeckKey("more", sel.MoreOpen ? "Close details" : "Full details", "M", "Every part, flow and store, with the numbers", true, sel.MoreOpen));
             string? thumb = _data.Buildings.TryGetValue(b.Kind, out var def) ? Thumb(def.Model) : null;
             if (!tabOver) _deck.Body.ShowSelection(Deck.Building(s, b, _data), thumb, levers, needs.Count, "");
         }
@@ -185,7 +161,7 @@ public sealed partial class Hud : CanvasLayer
             levers.Add(new DeckKey("stop", "Stop order", "X", "Stop the order they are on: they put it down and go back to their own day", c.Alive && c.HasOrder));
             levers.Add(new DeckKey("follow", "Follow", "F", "The camera follows them until you pan (WASD or middle drag)"));
             levers.Add(new DeckKey("tab:jobs", "Jobs", "J", "Their work priorities: build, haul, operate, repair, dig"));
-            levers.Add(new DeckKey("more", sel.MoreOpen ? "Less" : "More ▸", "M", "The full why card", true, sel.MoreOpen));
+            levers.Add(new DeckKey("more", sel.MoreOpen ? "Close details" : "Full details", "M", "Everything about them, with the numbers", true, sel.MoreOpen));
             if (!tabOver) _deck.Body.ShowSelection(Deck.Colonist(s, c), null, levers, needs.Count, "Right click a building, a site or the pad: they do that now.");
         }
         else if (sel.Group is { Count: > 0 } g)
@@ -222,11 +198,15 @@ public sealed partial class Hud : CanvasLayer
         if (sel.None || tabOver) _deck.Body.ShowNothing(needs, Tab == "power" ? Deck.Power(s, f, _data) : Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), chips,
             Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
             chips.FirstOrDefault(c => c.Kind == placing) is { } pc ? new PlacingNow(pc, placeWords ?? "", placeFits) : null,
-            Tab == "jobs" ? JobRows(s, jobsLit) : Array.Empty<JobRow>(), overHint);
+            Tab == "jobs" ? JobRows(s, jobsLit) : Array.Empty<JobRow>(),
+            Tab == "workers" ? Deck.WorkRows(s) : Array.Empty<WorkRow>(), Tab == "workers" ? Deck.HandsLine(s) : ("", Tone.Calm), overHint);
 
         var keys = new List<DeckKey?>(ConsoleDeck.Keys)
         {
-            Short(levers, 0), Short(levers, 1), Short(levers, 2),
+            // with nothing picked the first row opens the tabs' other lists: no blank caps
+            sel.None ? new DeckKey("tab:jobs", "Jobs", "J", "Who does which work first") : Short(levers, 0),
+            sel.None ? new DeckKey("tab:earth", "Earth", "L", "Buy from orbit, and load the next ship") : Short(levers, 1),
+            sel.None ? new DeckKey("tech", "Tech map", "K", "What each building needs first, research and experiments") : Short(levers, 2),
             new DeckKey("power", "Power", "P", "Power overlay: what each building makes or draws", true, overlay == "power"),
             new DeckKey("air", "Air", "O", "Air overlay: each room's O₂ and CO₂", true, overlay == "air"),
             new DeckKey("roofs", "Roofs", "R", "Roofs off to see inside, or on (pins it)", true, roofsOff),
@@ -404,11 +384,11 @@ public sealed partial class Hud : CanvasLayer
         Card? card = !sel.MoreOpen ? null : sel.Building is { } b ? Cards.Building(s, b) : sel.Colonist is { } c ? Cards.Colonist(s, c) : null;
         _more.Visible = card != null;
         if (card == null) return;
-        _moreTitle.Text = card.Title;
+        _more.Title = card.Title;
         _moreWhy.Text = card.Why;
         while (_moreLines.GetChildCount() < card.Lines.Count)
         {
-            var l = new Label();
+            var l = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(430, 0) };
             l.AddThemeFontSizeOverride("font_size", 13);
             _moreLines.AddChild(l);
         }

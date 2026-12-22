@@ -47,6 +47,8 @@ public sealed class PartDef
     public string? Work { get; init; }
     /// <summary>A wear part: the name of the part it wears (a converter's name), or null for the building's machines as a whole.</summary>
     public string? Of { get; init; }
+    /// <summary>Every name in "of" when it is a list (a work seat that runs several converters); Of is the first.</summary>
+    public IReadOnlyList<string> OfAll { get; init; } = Array.Empty<string>();
     /// <summary>Plain numbers of the part, by key, as written (units in the key).</summary>
     public required IReadOnlyDictionary<string, double> Num { get; init; }
     public IReadOnlyList<Flow> In { get; init; } = Array.Empty<Flow>();
@@ -188,8 +190,13 @@ public sealed class WearRules
     public required double CleanBelow { get; init; }
 }
 
+/// <summary>Work seats (data/spine.json work). Curve: the crew share's power at a plant unless its seat says its own. Care*: buildings that run on
+/// without crew (empty_run): hours a day a full crew has to be there, how fast care follows (sols), the care auto crew are called at and stay to.</summary>
+public sealed record WorkRules(double Curve, double CareShiftH, double CareFadeSols, double CareCall, double CareStay);
+
 public sealed class Spine
 {
+    public required WorkRules Work { get; init; }
     public required HeatRules Heat { get; init; }
     public required WearRules Wear { get; init; }
     /// <summary>Coming down takes this share of the crew hours that putting it up took.</summary>
@@ -435,6 +442,13 @@ public sealed class HintsDef
     public double ComfortPerSpot { get; init; } = 10;
     public double ComfortKeepMs { get; init; } = 7;
     public double SaveAheadSols { get; init; } = 60;
+    /// <summary>What Mission Support is for, first things first (Advice/DeckSaving.cs), and where a purpose stands in it.</summary>
+    public IReadOnlyList<string> SaveOrder { get; init; } = Purposes;
+    public int SaveRank(string purpose) { for (int i = 0; i < SaveOrder.Count; i++) if (SaveOrder[i] == purpose) return i; return SaveOrder.Count; }
+    /// <summary>The purposes HALE-9 knows.</summary>
+    public static readonly string[] Purposes = { "air", "water", "power", "food", "bunks", "shelter", "leads", "steel", "comfort", "glacier", "spare" };
+    /// <summary>How often one person washes, a sol, with a wash station here.</summary>
+    public double WashesPerSol { get; init; } = 1;
     public IReadOnlyList<string> DepotPickStorm { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> DepotPick { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> StormPlace { get; init; } = Array.Empty<string>();
@@ -475,7 +489,7 @@ public sealed class HintsDef
     public double MetalMoreSols { get; init; }
     public IReadOnlyList<string> MetalKinds { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> MetalWants { get; init; } = Array.Empty<string>();
-    /// <summary>By gas (o2, co2): the kinds offered when the crew would die of it.</summary>
+    /// <summary>By what the machines must keep pace with the crew on (o2, co2, water_dirty): the kinds offered when they do not.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> AirKinds { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
     /// <summary>By crew store (food, water_clean): the buildings that make it, offered when it runs out ahead, in order.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> StockKinds { get; init; } = new Dictionary<string, IReadOnlyList<string>>();

@@ -52,6 +52,12 @@ public sealed record BuildingSnap(
     public int OperateSeats { get; init; }
     public int Operating { get; init; }
     public int OperateComing { get; init; }
+    /// <summary>The worker number the player set, -1 on auto; and how many of the crew are kept for it (named by the player, or posted by the colony).</summary>
+    public int Staff { get; init; } = -1;
+    public int Staffed { get; init; }
+    /// <summary>A building that runs on without crew, slower: how well it has been looked after lately (1 to 0), the share it runs at for that,
+    /// and the share it never falls under. Null for a plant, which runs only while crew stand at it.</summary>
+    public (double Level, double Run, double Empty)? Care { get; init; }
     /// <summary>The kind of work its seat counts as in the crew's priorities ("operate", or "dig" for a digger).</summary>
     public string OperateWork { get; init; } = "operate";
     /// <summary>Its wear parts, one per worn machine part (a building with no wear part: empty).</summary>
@@ -294,6 +300,8 @@ public sealed record CrewMemberSnap(
     public bool HasOrder => ByYou || OrderWaiting || OrderForId != null || SeatId != null;
     /// <summary>The plant whose seat the player gave them (they work it every day, breaking for meals and bed); null if none.</summary>
     public string? SeatId { get; init; }
+    /// <summary>The building whose worker number keeps them (Staff), picked by the colony; null for a free hand.</summary>
+    public string? PostId { get; init; }
     /// <summary>The corners of their leg between (X0, Y0) and (X1, Y1), as x, y pairs (round buildings outside, through doors inside); null
     /// for a straight leg. The leg's time is its whole length at walking speed.</summary>
     public double[]? Via { get; init; }
