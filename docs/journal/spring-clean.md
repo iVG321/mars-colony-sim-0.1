@@ -33,7 +33,7 @@ How it was found: a scan of the whole solution (view, runner and economy tool in
 
 ## Left alone, and why
 
-- **`RelayoutHomes` is never called** (`Sim/Homes.cs`), nor what it calls in `Flare.cs` and `Hull.cs`. It looks like dead code but it is a missing call: when a building is taken down, the list of rooms with a hole keeps the old building numbers. Take a building down while a room has a hole and the game can crash (`IndexOutOfRangeException` in `Colony.RoomPa`). It happens on main 2c66495 too. Fixing it changes behaviour, so it is a job of its own.
+- **`RelayoutHomes` is never called** (`Sim/Homes.cs`), nor what it calls in `Flare.cs` and `Hull.cs`. It looks like dead code but it is a missing call: when a building is taken down, the list of rooms with a hole keeps the old building numbers. Take a building down while a room has a hole and the game can crash (`IndexOutOfRangeException` in `Colony.RoomPa`). It happens on main 2c66495 too. **Fixed at merge time:** the relayout now remaps holes, closed-up rooms and flare shelters, and `RelayoutHomes` is gone.
 - **Colony's scratch arrays** used in a single method (`_fillRate`, `_drainRate`, `_kitClaim`, `_groundRate`, `_homeHeads`, `_volFree` and a few more). They could be local, but then every tick makes new arrays. None of the scratch fields is unused.
 - **Three checks for `"cargo_pad"` and one for `"workshop"`.** Data has no field that says the same thing. A new field for one building each would be more code, not less.
 - **Saved fields nobody reads** (such as `_labNoteSol`), enum members nobody uses, and the order records: they are part of the save format.

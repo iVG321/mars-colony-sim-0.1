@@ -483,7 +483,9 @@ public sealed partial class Colony
         for (int v = 0; v < old.VentLabels.Length; v++) vented[Array.IndexOf(m.VentLabels, old.VentLabels[v])] = _vented[v]; // kept first, in order
 
         // the colonists: where they are and where they head, by building id; a building gone sends them home (or to the lock, outside)
-        for (int i = 0; i < _bed.Length; i++) if (_bed[i] >= 0) _bed[i] = bMap[_bed[i]];   // beds follow their home by id (Homes.cs)
+        for (int i = 0; i < _bed.Length; i++) if (_bed[i] >= 0) _bed[i] = bMap[_bed[i]];   // beds follow their home by id
+        RelayoutFlare(bMap);   // and so do flare shelters, holes and closed-up rooms
+        RelayoutHull(bMap);
         for (int i = 0; i < _alive.Length; i++)
         {
             int site = _home[i];
