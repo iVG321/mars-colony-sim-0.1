@@ -18,7 +18,7 @@
 
   "regolith_digger": {
     "header": {
-      "name": "Regolith digger",
+      "name": "Regolith digger", "low": true,
       "footprint": [4, 4],
       "clearance": { "all": 3, "homes": 20 },
       "ports": ["power"],
@@ -213,7 +213,7 @@
 
   "slag_heap": {
     "header": {
-      "name": "Slag heap",
+      "name": "Slag heap", "low": true,
       "footprint": [5, 5],
       "clearance": { "all": 2 },
       "ports": [],
@@ -232,7 +232,7 @@
 
   "cargo_pad": {
     "header": {
-      "name": "Cargo pad",
+      "name": "Cargo pad", "low": true,
       "footprint": [6, 6],
       "clearance": { "all": 2 },
       "ports": [],

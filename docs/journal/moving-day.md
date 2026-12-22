@@ -15,7 +15,8 @@ The table was checked against the code on main at `1f9077d`. "Part N" is where i
 | Habitat H1, habitat 8, hall | leaving behind | 0.1 has its own home ladder, agreed with Ivo |
 | Inflatable, vault, storm bunker | in 0.1 | |
 | Passage | in 0.1 | `passage`, `passage_buried` |
-| Corridor, 4-way joint, small hub | moving, part 2 | |
+| Corridor, 4-way joint | in 0.1 | The passage does both: a tube with a hatch on each of its four sides, so it carries on, turns and forks by itself |
+| Small hub | moved, part 2 | As the common room |
 | Airlock, its lock pump, heater, electronics, equaliser, suitport bank | in 0.1 | One airlock special does the cycle; the inner parts were plumbing |
 | Solar tile | in 0.1 | |
 | Regolith panel, solar array block | moving, part 3 | |
@@ -125,3 +126,31 @@ Serves SOUL: "barely survived and a bit proud", "the reward is calm". The moment
 **HALE-9 check.** Air, heat, water: a trip costs what any drive costs (a walk through the airlock, battery). No trip is offered while a storm or a flare is coming or deaths are forecast, or if less than an hour of work fits before the drive home in daylight. "Send a rover" says why not when it cannot.
 
 **Guesses:** every pay in Mission Support; the parts each wreck holds (old levers, never measured); the hours of work; the sols the sites appear.
+
+Checks: gate passed (sol 300, nobody dead, normal and tight start), `--bench 3000` on 1000 crew 0.157-0.163 ms a tick before, 0.151-0.153 after.
+
+---
+
+## Part 2: the shape of the base (22 December)
+
+Serves SOUL: "reward organic layouts, never forbid grids". The moment the player notices: they drag a line past the base and a street appears, and later a second deck rises out of the roof their crew live under.
+
+**Came over**
+- **The street tool** (`src/Host/Street.cs`): with a passage in hand, hold the button and drag. A chain of tubes follows the path from the nearest free hatch, turning out of a tube's side hatch. Each tube is an ordinary order, checked like any other. The words over it say how many kits are on the pad.
+- **Common room** (`common_room`, the old small hub): 5 x 5 m, a table for six, a hatch on every side. Crew short of company go there for an hour in their own time.
+- **Upgrade in place** (building header `upgrades`): the next step is built over the standing building, which runs on meanwhile; finished, it takes its place with its people, stores, bunks and priority. From the card's Upgrade button or the build menu. Used by:
+  - **T2 and T3 base**: a second and a third deck, 8 and 16 bunks. Mars-made parts and polymer, no kit.
+  - **Battery bank (new cells)**: 50 to 100 kWh.
+  - **Atmosphere processor (two trains)**: about 2.5 times the gas for twice the power.
+- **The view from the windows** (`src/Data/Outlook.cs`): packed blocks cost their people some comfort, up to 0.3 of it with no view at all. The home's card shows the share open, the mood says "walls outside every window", and a building being placed warns when it shuts a home in. Buried homes have no windows and pay nothing.
+
+**Changed on the way**
+- The base grows **up**, not out (old T2 10 x 8 m, T3 14 x 10 m). Rooms dock on all four of its hatches; a wider base would have to push them away.
+- Two passages may stand 1.2 m apart (was 2 m), or a street could not turn. Everything else still keeps 2 m from them.
+- New goal from Earth: raise a second deck on the base.
+
+**Stayed behind:** the 4-way joint and the corridor (the passage does both); streets at free angles (buildings here stand in quarter turns); how busy a room is with people walking through (nobody would feel it apart from the view); retiring small units for a plant (Take down gives the kit back already); the old double-stack oxygen plant and amine refit (0.1 has its own rungs).
+
+**HALE-9 check.** An upgrade never stops the building under it. The new deck comes filled with air at the cabin's own pressures from the material that built it, so nobody's air gets thinner; its bigger heater, scrubber and recycler come with it. A common room is one more room to heat (about 1 kW at night) and to breathe in.
+
+**Guesses:** what each deck takes to build, its racks and radiators; prices of the common room and the new cells; the weight of the view (0.3).

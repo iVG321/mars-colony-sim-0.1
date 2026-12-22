@@ -57,6 +57,16 @@ public static class Loader
             var buildings = new Dictionary<string, BuildingDef>(StringComparer.Ordinal);
             foreach (var (id, family, e) in raw) buildings[id] = ParseBuilding(id, family, e, resources, day, sol);
             foreach (var b in buildings.Values)
+            {
+                if (b.Upgrades == null) continue;
+                // the step up takes the old one's place and all it holds: same ground, same hatches, the old stores first and in their order
+                if (!buildings.TryGetValue(b.Upgrades, out var from)) throw new DataException($"{b.Id}: upgrades '{b.Upgrades}', which is no building");
+                static List<string> Holds(BuildingDef d) => d.Parts.Where(p => p.Type is PartType.Store or PartType.AirVolume).Select(p => p.Resource ?? "air").ToList();
+                var (old, now) = (Holds(from), Holds(b));
+                if (b.FootprintW != from.FootprintW || b.FootprintD != from.FootprintD || !b.Docks.SequenceEqual(from.Docks) || old.Count > now.Count || !old.SequenceEqual(now.Take(old.Count)))
+                    throw new DataException($"{b.Id}: an upgrade of {from.Id} keeps its footprint, its docks and its stores in their order");
+            }
+            foreach (var b in buildings.Values)
                 foreach (var r in b.Cost.Local.Keys)
                     if (!resources.TryGetValue(r, out var rd) || rd.Kind != ResourceKind.Mass || rd.IsKit)
                         throw new DataException($"{b.Id}: build_cost '{r}_kg' is not a material (a mass resource in resources.json)");
@@ -291,6 +301,9 @@ public static class Loader
             Digs = h.TryGetProperty("digs", out var dg) ? dg.GetString() : null,
             SplitWater = h.TryGetProperty("deposit_split", out var ds) && ds.TryGetProperty("water", out var dw) ? dw.GetString() : null,
             SplitRest = h.TryGetProperty("deposit_split", out var ds2) && ds2.TryGetProperty("rest", out var dr) ? dr.GetString() : null,
+            Upgrades = h.TryGetProperty("upgrades", out var ug) ? ug.GetString() : null,
+            Street = h.TryGetProperty("street", out var sr) && sr.ValueKind == JsonValueKind.True,
+            Low = h.TryGetProperty("low", out var lw) && lw.ValueKind == JsonValueKind.True,
             NearKind = cools?.Serves, NearM = cools?.Need("reach_m") ?? 0,
             Parts = parts, Special = special,
             IsHome = parts.Any(p => p.Type == PartType.Place && p.Serves == "sleep"),

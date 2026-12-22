@@ -203,5 +203,107 @@
         "note": "Bearings and belts. Placeholder"
       }
     ]
-  }
+  },
+    "common_room": {
+      "header": {
+        "name": "Common room",
+        "footprint": [
+          5,
+          5
+        ],
+        "clearance": {
+          "all": 2
+        },
+        "docks": [
+          "w",
+          "e",
+          "n",
+          "s"
+        ],
+        "ports": [
+          "power",
+          "air"
+        ],
+        "build_cost": {
+          "kit_kg": 900,
+          "crates": 3,
+          "crew_hours": 14,
+          "crew": 2,
+          "power_kw": 0.6
+        },
+        "build_note": "Kit 900 kg: a soft shell on a rigid ring, windows, table and seats (old hub_small 1,500 kg with a hard shell; placeholder)",
+        "menu": "habitat",
+        "blurb": "A square room of windows with a table for six and a hatch on every side. The crew spend an hour here with the others in their own time, and rooms and passages can leave it four ways.",
+        "unlock": "land",
+        "model": "common_room",
+        "source": "Old devices.json hub_small: 5 x 5 m, 62.5 m3, a rec room for the crew's free time, four hatches. Walls 100 m2 under the base's 10 cm blanket, U 0.15 (old 0.3)"
+      },
+      "parts": [
+        {
+          "part": "sensor",
+          "law": "hatch",
+          "note": "Hears a hole in the wall and shuts the room's hatches once everyone is out (events.json hull_strikes)"
+        },
+        {
+          "part": "air_volume",
+          "volume_m3": 62.5,
+          "leak_per_sol": 0.001
+        },
+        {
+          "part": "heat",
+          "wall_u": 0.15,
+          "wall_m2": 100,
+          "heat_capacity_mj_k": 0.96,
+          "heater_kw": 2.0,
+          "radiator_m2": 8,
+          "emissivity": 0.9,
+          "loop_approach_k": 3,
+          "pump_kw": 0.1,
+          "note": "Heater U x A x 130 K. Radiator for six people and the lights (placeholder)"
+        },
+        {
+          "part": "shield",
+          "shell_g_cm2": 5,
+          "note": "Fabric and foam, as the inflatable"
+        },
+        {
+          "part": "place",
+          "serves": "meet",
+          "of": "Table and screens",
+          "seats": 6,
+          "session_h": 1,
+          "note": "Six seats, an hour at a time. Alone in there is no company"
+        },
+        {
+          "part": "converter",
+          "name": "Table and screens",
+          "law": "in_use",
+          "min_load": 0,
+          "in": {
+            "power_kw": 0.4
+          },
+          "out": {},
+          "note": "Lights, screens and a kettle with all six seats taken (placeholder)"
+        },
+        {
+          "part": "converter",
+          "name": "Cabin systems",
+          "law": "fixed",
+          "min_load": 1,
+          "in": {
+            "power_kw": 0.25
+          },
+          "out": {},
+          "note": "4 W/m3 (old habitat_systems)"
+        },
+        {
+          "part": "wear",
+          "of": "Cabin systems",
+          "life_run_h": 4000,
+          "spares_kg": 40,
+          "repair_h": 2,
+          "note": "As the base's (placeholder)"
+        }
+      ]
+    }
 }

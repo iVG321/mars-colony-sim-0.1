@@ -128,6 +128,14 @@ public sealed class BuildingDef
     public string? NearKind { get; init; }
     public double NearM { get; init; }
 
+    /// <summary>Header upgrades: the kind this one is the next step of. It is built over a standing one of that kind, on its very spot, while that
+    /// one runs on; finished, it takes its place, its name and all it holds (Build.cs). Null: an ordinary building.</summary>
+    public string? Upgrades { get; init; }
+    /// <summary>Header street: a drag lays a chain of them (Host/Street.cs).</summary>
+    public bool Street { get; init; }
+    /// <summary>Header low: too low to stand in anybody's view (a panel, a pad, a heap). See Outlook.</summary>
+    public bool Low { get; init; }
+
     /// <summary>People sleep in it (it has a place that serves sleep).</summary>
     public bool IsHome { get; init; }
     /// <summary>It holds cabin air: it has to dock to another pressurised building, or be the first.</summary>

@@ -2,7 +2,7 @@
   "_about": "Vehicle family (vehicles design step 3): where vehicles stand and charge. The vehicles themselves are in data/vehicles.json.",
   "charging_pad": {
     "header": {
-      "name": "Charging pad",
+      "name": "Charging pad", "low": true,
       "footprint": [6, 30],
       "clearance": { "all": 1 },
       "ports": ["power"],

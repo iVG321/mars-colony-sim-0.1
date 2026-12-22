@@ -85,6 +85,9 @@ public static partial class Deck
             double got = v.HeaterLsW + v.HeaterComfortW, ask = v.HeaterLsAskW + v.HeaterComfortAskW;
             if (ask > 1) rows.Add(new DeckRow("Heater", got < ask * 0.999 ? string.Format(Inv, "{0:0.0} of {1:0.0} kW", got / 1000, ask / 1000) : string.Format(Inv, "{0:0.0} kW", got / 1000), got < ask * 0.999 ? Tone.Warning : Tone.Calm, HeatTip(v)));
         }
+        if (!double.IsNaN(b.ViewOpen))
+            rows.Add(new DeckRow("View outside", string.Format(Inv, "{0:0}% open", b.ViewOpen * 100), b.ViewOpen < 0.6 ? Tone.Notice : Tone.Calm,
+                "What its windows look onto. Under 60% open the crew living here feel shut in, and their mood pays a little. Leave gaps between tall buildings, or let rooms branch out") { Bar = b.ViewOpen });
         if (!double.IsNaN(b.ShieldGcm2))
             rows.Add(new DeckRow("Cosmic rays", string.Format(Inv, "{0:0} mSv", b.DoseMsvYr), b.DoseMsvYr > b.OpenDoseMsvYr * 0.5 ? Tone.Notice : Tone.Good,
                 (b.CoverM > 0 ? string.Format(Inv, "A year inside, under {0:0.#} m of soil", b.CoverM) : "A year inside. No soil over it, so little is stopped")

@@ -7,10 +7,11 @@ public readonly record struct Footprint(string Id, string Kind, double X, double
     public double Z { get; init; }
 }
 
-public enum PlaceProblem { None, Overlap, Clearance, MustDock, OffGround, Unknown, Terrain, TooFar }
+public enum PlaceProblem { None, Overlap, Clearance, MustDock, OffGround, Unknown, Terrain, TooFar, NotOver }
 
 /// <summary>What the placement rule says: fine, or the first blocker and the gap it needs (m) against the gap there is.
 /// TooFar: no building of BlockerKind within NeedM of it (a radiator panel away from its plant).
+/// NotOver: an upgrade away from the building it improves (BlockerKind, on its spot; BlockerId when one is being upgraded there already).
 /// OffGround: BlockerKind names the ground kind (data/ground.json) it must stand on. Terrain: the map says no (the World layer's words in
 /// BlockerKind: "on a crater rim", "too steep"); the sim and the host add that check after this one, Data cannot see the map.</summary>
 public readonly record struct PlaceCheck(PlaceProblem Problem, string? BlockerId, string? BlockerKind, double NeedM, double GapM)
@@ -127,6 +128,17 @@ public static class Placement
         IReadOnlyList<GroundPatch>? ground = null)
     {
         if (!data.Buildings.TryGetValue(kind, out var d)) return new PlaceCheck(PlaceProblem.Unknown, null, null, 0, 0);
+        if (d.Upgrades != null)
+        {
+            // an upgrade stands exactly where the building it improves does: that one passed every rule already
+            string? busy = null, under = null;
+            foreach (var o in others)
+            {
+                if (Math.Abs(o.X - x) > 0.01 || Math.Abs(o.Y - y) > 0.01 || o.Id == skipId) continue;
+                if (o.Kind == d.Upgrades && SameTurn(o.Rot, rot)) under = o.Id; else busy = o.Id;
+            }
+            return under != null && busy == null ? PlaceCheck.Fine : new PlaceCheck(PlaceProblem.NotOver, under != null ? busy : null, d.Upgrades, 0, 0);
+        }
         var (hx, hy) = Half(d, rot);
         bool onGround = OnGround(d, x, y, rot, ground);
         bool anyRoom = false, dockedToRoom = false, near = d.NearKind == null;
@@ -165,6 +177,22 @@ public static class Placement
 
     /// <summary>The gap between two standing footprints, edge to edge (m).</summary>
     public static double GapBetween(double x, double y, double hx, double hy, double ox, double oy, double ohx, double ohy) => Gap(x, y, hx, hy, ox, oy, ohx, ohy).Gap;
+
+    static bool SameTurn(double a, double b) => ((int)Math.Round((a - b) / 90.0) & 3) == 0;
+
+    /// <summary>The building of the kind an upgrade improves nearest to (x, y), with nothing on its spot yet, within reach (m); null for none.</summary>
+    public static Footprint? UpgradeSpot(GameData data, string kind, double x, double y, IReadOnlyList<Footprint> others, double reach)
+    {
+        if (!data.Buildings.TryGetValue(kind, out var d) || d.Upgrades == null) return null;
+        Footprint? best = null; double bestD = reach;
+        foreach (var o in others)
+        {
+            if (o.Kind != d.Upgrades) continue;
+            double dist = Math.Sqrt((o.X - x) * (o.X - x) + (o.Y - y) * (o.Y - y));
+            if (dist < bestD && Check(data, kind, o.X, o.Y, o.Rot, others).Ok) { bestD = dist; best = o; }
+        }
+        return best;
+    }
 
     static double Ring(BuildingDef d) => Math.Max(d.Clearance.All, Math.Max(d.Clearance.Homes, d.Clearance.Same));
 
@@ -226,6 +254,7 @@ public static class Placement
             near.Clear();
             for (int j = k - 1; j >= 0 && f.X - all[order[j]].X <= 2 * maxReach; j--) near.Add(all[order[j]]);
             for (int j = k + 1; j < order.Length && all[order[j]].X - f.X <= 2 * maxReach; j++) near.Add(all[order[j]]);
+            if (data.Buildings.TryGetValue(f.Kind, out var fd) && fd.Upgrades != null) continue;   // it stands where the one before it did
             var c = Check(data, f.Kind, f.X, f.Y, f.Rot, near, null, ground);
             // a pressurised building with no pressurised neighbour in reach is a first room: fine
             if (!c.Ok) return $"{f.Id} ({f.Kind}): {c.Problem}" + (c.BlockerId != null ? $" with {c.BlockerId}, needs {c.NeedM:0.##} m, has {c.GapM:0.##} m" : "");

@@ -64,6 +64,9 @@ public static partial class Models
                 "tube" => Tube,
                 "wash_booth" => WashBooth,         // rooms people use in their own time
                 "gym_room" => GymRoom,
+                "common_room" => CommonRoom,
+                "command_hub_2" => CommandHub2,
+                "command_hub_3" => CommandHub3,
                 _ => Press,
             };
             build(p, w, d, h);
@@ -453,6 +456,34 @@ public static partial class Models
         p.Box(0.9f, 0.5f, 0.4f, rx, y + 0.25f, rz, k.Dark.Lightened(0.1f));
         for (int i = 0; i < 3; i++) p.Cyl(0.07f, 0.3f, rx - 0.3f + i * 0.3f, y + 0.56f, rz, k.Steel, new Vector3(0, 0, 90), seg: 8);
         p.Floor = (Vector3.Zero, 0.5f);
+        p.Layer = KitParts.Layers.Body;
+        p.ModuleHull(w, d, h);
+    }
+
+    /// <summary>The common room (old hub_small): a table for six, a sofa corner, a green wall, and windows all round.</summary>
+    private static void CommonRoom(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        var c = ViewStyle.Inside;
+        float y = KitFloorM;
+        p.PortRoom(w, d, FloorOf(p.Accent));
+        p.Layer = KitParts.Layers.Inside;
+        p.Cyl(0.85f, 0.06f, 0, y + 0.74f, 0, c.Chair.Lightened(0.35f), seg: 24);   // the round table
+        p.Cyl(0.12f, 0.72f, 0, y + 0.36f, 0, k.Steel, seg: 10);
+        for (int i = 0; i < 6; i++)
+        {
+            float a = Mathf.Tau * (i + 0.5f) / 6, x = Mathf.Cos(a) * 1.3f, z = Mathf.Sin(a) * 1.3f;
+            p.Cyl(0.22f, 0.45f, x, y + 0.22f, z, c.Chair, seg: 12);
+            p.Station(new Vector3(x, y, z), Mathf.RadToDeg(Mathf.Atan2(-x, -z)));
+        }
+        foreach (float sx in new[] { -1f, 1f })
+            foreach (float sz in new[] { -1f, 1f })
+            {
+                float x = sx * (w / 2 - 0.55f), z = sz * (d / 2 - 0.55f);
+                if (sx * sz > 0) { p.Box(0.6f, 0.4f, 0.6f, x, y + 0.2f, z, k.Dark.Lightened(0.15f)); p.Box(0.5f, 0.55f, 0.5f, x, y + 0.65f, z, new Color(0.28f, 0.52f, 0.22f)); }   // planters
+                else { p.Box(0.8f, 0.42f, 0.8f, x, y + 0.21f, z, c.Chair.Lightened(0.15f)); p.Box(0.1f, 1.1f, 0.7f, x + sx * 0.32f, y + 1.2f, z, c.Screen); }
+            }
+        p.Floor = (new Vector3(0, 0, 0), 0.5f);
         p.Layer = KitParts.Layers.Body;
         p.ModuleHull(w, d, h);
     }

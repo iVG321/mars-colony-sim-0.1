@@ -83,6 +83,28 @@ public sealed class ColonyHost
     public static List<(double X, double Y, double PortX, double PortY)> FreeDocks(GameData data, ColonySnapshot s, string kind, double rot)
         => Placement.FreeDocks(data, kind, rot, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)).ToList());
 
+    /// <summary>The home whose view from its windows a building here would shut in: its name, the share open now and then. Null when it leaves every home open enough.</summary>
+    public static (string Home, double Now, double Then)? ViewTaken(GameData data, ColonySnapshot s, string kind, double x, double y, double rot)
+    {
+        if (!data.Buildings.TryGetValue(kind, out var def) || def.Low || def.Upgrades != null) return null;
+        List<Footprint>? all = null;
+        (string, double, double)? worst = null; double drop = 0.02;
+        double range = data.People.Num("view_range_m") + Math.Max(def.FootprintW, def.FootprintD);
+        for (int i = 0; i < s.Buildings.Count; i++)
+        {
+            var b = s.Buildings[i];
+            if (double.IsNaN(b.ViewOpen) || Math.Abs(b.X - x) > range + b.HalfX || Math.Abs(b.Y - y) > range + b.HalfY) continue;
+            if (all == null) { all = s.Buildings.Select(o => new Footprint(o.Id, o.Kind, o.X, o.Y, o.RotDeg)).ToList(); all.Add(new Footprint("new", kind, x, y, rot)); }
+            double then = Outlook.Open(data, all, i);
+            if (Outlook.ShutIn(data, then) > 0 && b.ViewOpen - then > drop) { drop = b.ViewOpen - then; worst = (b.Name, b.ViewOpen, then); }
+        }
+        return worst;
+    }
+
+    /// <summary>An upgrade snaps onto the nearest building it improves: where that stands and its turn, or null if none is near.</summary>
+    public static (double X, double Y, double Rot)? SnapToUpgrade(GameData data, ColonySnapshot s, string kind, double x, double y, double withinM)
+        => Placement.UpgradeSpot(data, kind, x, y, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)).ToList(), withinM) is { } f ? (f.X, f.Y, f.Rot) : null;
+
     public static (double X, double Y)? SnapToDock(GameData data, ColonySnapshot s, string kind, double x, double y, double rot, double withinM)
         => Placement.SnapToDock(data, kind, x, y, rot, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)).ToList(), withinM);
 

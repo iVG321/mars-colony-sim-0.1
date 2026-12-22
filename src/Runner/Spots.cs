@@ -15,6 +15,7 @@ public static class Spots
     public static (double X, double Y, double Rot)? Find(GameData data, ColonySnapshot s, string kind, WorldMap? world = null)
     {
         if (!data.Buildings.TryGetValue(kind, out var def)) return null;
+        if (def.Upgrades != null) return ColonyHost.SnapToUpgrade(data, s, kind, 0, 0, 1e9);
         if (def.Docks.Count > 0)
             foreach (double rot in new[] { 0.0, 90, 180, 270 })
                 foreach (var (x, y, _, _) in ColonyHost.FreeDocks(data, s, kind, rot))

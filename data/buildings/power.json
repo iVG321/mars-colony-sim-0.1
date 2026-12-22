@@ -1,7 +1,7 @@
 {
   "solar_tile": {
     "header": {
-      "name": "Solar tile",
+      "name": "Solar tile", "low": true,
       "footprint": [2, 5],
       "clearance": { "all": 0.5 },
       "ports": ["power"],
@@ -107,7 +107,7 @@
 
   "reactor_radiator": {
     "header": {
-      "name": "Reactor radiator panel",
+      "name": "Reactor radiator panel", "low": true,
       "footprint": [1, 20],
       "clearance": { "all": 2, "same": 3 },
       "ports": ["power"],
@@ -143,10 +143,49 @@
       { "part": "store", "resource": "power", "capacity_kwh": 50, "charge_kw": 10, "discharge_kw": 10, "round_trip": 0.9 }
     ]
   },
+    "battery_bank_mk2": {
+      "header": {
+        "name": "Battery bank (new cells)",
+        "footprint": [
+          3,
+          2
+        ],
+        "clearance": {
+          "all": 2
+        },
+        "ports": [
+          "power"
+        ],
+        "upgrades": "battery_bank",
+        "build_cost": {
+          "kit_kg": 300,
+          "crates": 2,
+          "crew_hours": 4,
+          "crew": 1,
+          "power_kw": 0.2
+        },
+        "build_note": "Kit 300 kg: new cell trays, slid into the old cabinets (old build.battery_bank.upgrade: 3 MS, 4 h)",
+        "menu": "power",
+        "blurb": "New cells in a bank that stands: 100 kWh where there were 50, on the same ground. Cheaper than a second bank.",
+        "unlock": "kilo",
+        "model": "battery_bank",
+        "source": "Old devices.json battery_bank_mk2: 100 kWh, 20 kW, 300 kg (333 Wh/kg at pack level, solid-state cells; assumption)"
+      },
+      "parts": [
+        {
+          "part": "store",
+          "resource": "power",
+          "capacity_kwh": 100,
+          "charge_kw": 20,
+          "discharge_kw": 20,
+          "round_trip": 0.9
+        }
+      ]
+    },
 
   "power_cable": {
     "header": {
-      "name": "Power cable",
+      "name": "Power cable", "low": true,
       "footprint": [1, 1],
       "clearance": 0,
       "ports": ["power"],

@@ -96,7 +96,7 @@
   },
   "dig_site": {
     "header": {
-      "name": "Dig site",
+      "name": "Dig site", "low": true,
       "footprint": [6, 6],
       "clearance": { "all": 3, "homes": 25 },
       "own_grid": true,

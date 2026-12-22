@@ -4,7 +4,7 @@ using MarsColony.Snapshot;
 namespace MarsColony.Sim;
 
 /// <summary>
-/// Rooms people use in their own time: places that serve wash or exercise (buildings/leisure.json). After a meal, or whenever they are off
+/// Rooms people use in their own time: places that serve wash, exercise or meet (buildings/leisure.json). After a meal, or whenever they are off
 /// duty, someone who wants a wash or a workout and finds a free spot walks there, stays for a session and walks back.
 /// What the use costs is a converter of the building with the law in_use: it runs as far as its spots are taken, so its water, air and power
 /// go through the solver like any plant's, in the homes band. A session does as much good as the converter ran.
@@ -36,6 +36,7 @@ public sealed partial class Colony
     PlaceHold UseHeld(int s, byte serves)
     {
         var m = M; var p = m.Data.People;
+        if (serves == Model.UseMeet) return PlaceHold.None;
         if (serves == Model.UseExercise) return _siteCo2Pa.Length > s && _siteCo2Pa[s] > p.Num("exercise_co2_kpa") * 1000 ? PlaceHold.Air : PlaceHold.None;
         if (NetLevelNow(m.SiteNet[s, m.ResWaterClean]) < p.Num("wash_keep_sols") * m.SolS * _siteAlive[s] * m.CrewWater) return PlaceHold.Water;
         int d = m.SiteNet[s, m.ResWaterDirty];
@@ -59,14 +60,15 @@ public sealed partial class Colony
         var p = m.Data.People;
         int s = _home[i];
         bool wash = _nClean[i] < p.Num("wash_below"), work = _nFit[i] < p.Num("exercise_below") && !Child(i);
-        if (!wash && !work || LifeRepairWaits(s)) return false;
+        bool meet = _nCompany[i] < p.Num("meet_below");
+        if (!wash && !work && !meet || LifeRepairWaits(s)) return false;
         wash = wash && UseHeld(s, Model.UseWash) == PlaceHold.None; work = work && UseHeld(s, Model.UseExercise) == PlaceHold.None;
         double hour = LocalHourAt(t), left = Math.Min(((NextMealH(i, t) - hour) % 24 + 24) % 24, ((_sleepFrom - hour) % 24 + 24) % 24) * m.SolS / 24;
         var (px, py) = PositionAt(i, t);
-        for (int pass = 0; pass < 2; pass++)
+        for (int pass = 0; pass < 3; pass++)
         {
-            byte serves = pass == 0 ? Model.UseExercise : Model.UseWash; // the workout first, the wash after it
-            if (!(serves == Model.UseWash ? wash : work)) continue;
+            byte serves = pass == 0 ? Model.UseExercise : pass == 1 ? Model.UseWash : Model.UseMeet; // the workout first, the wash after it, then the others
+            if (!(pass == 0 ? work : pass == 1 ? wash : meet)) continue;
             int best = -1; double bestD = double.PositiveInfinity;
             for (int u = 0; u < m.UBuilding.Length; u++)
             {
@@ -92,6 +94,11 @@ public sealed partial class Colony
         if (u < 0) return;
         int c = M.UConv[u];
         double got = _p.ConvWant[c] > 0 ? Math.Clamp(_r.ConvRun[c] / _p.ConvWant[c], 0, 1) : 0;
-        if (M.UServes[u] == Model.UseWash) _nClean[i] += (1 - _nClean[i]) * got; else _nFit[i] += (1 - _nFit[i]) * got;
+        switch (M.UServes[u])
+        {
+            case Model.UseWash: _nClean[i] += (1 - _nClean[i]) * got; break;
+            case Model.UseExercise: _nFit[i] += (1 - _nFit[i]) * got; break;
+            default: if (_uAt[u] > 1) _nCompany[i] += (1 - _nCompany[i]) * got; break;   // an evening alone in there is no company
+        }
     }
 }

@@ -46,6 +46,7 @@ internal sealed class Model
     public readonly int[] BCools;  // a radiator panel: the building whose waste heat it sheds (-1: none in reach, or not a panel)
     public readonly int[] GPanels; // per generator: radiator panels standing that shed for it
     public readonly double[] BX, BY, BRot, BHalfX, BHalfY; // centre in world metres; half extents after the turn
+    public readonly double[] BOpen, BShutIn; // a home's view from its windows: the share open (NaN: no windows), and how shut in it feels, 0 to 1 (Outlook.cs)
     public readonly bool[] BIndoor;     // has an air volume: a pressurised room
     public readonly bool[] BSwitchable; // has something a switch turns off (a converter, a generator, a place or a special)
     public readonly bool[] BField;      // an own-grid building out in the field (a dig site): left out of the site's walking grid (walks to it are far walks)
@@ -148,7 +149,7 @@ internal sealed class Model
     public readonly double[] GThermalRatio, GRadiatorW, GCleanS; // waste heat per W out (0: none to shed), what its radiator sheds (W), crew-seconds to clean it (0: none)
     public readonly int[] GWear, CWear;                          // the wear part a generator or converter wears with, -1 if none
     /// <summary>What a place of use is for (UServes).</summary>
-    internal const byte UseWash = 0, UseExercise = 1;
+    internal const byte UseWash = 0, UseExercise = 1, UseMeet = 2;
     /// <summary>Places people use in their own time (Leisure.cs), per place: building, what for, spots, a session (s), the extra body heat of one
     /// using it (W), its volume, the converter its use runs. CUse: per converter, the place whose use runs it, -1 none. BUse: per building.</summary>
     public readonly int[] UBuilding, USeats, UVolume, UConv, CUse, BUse;
@@ -589,17 +590,17 @@ internal sealed class Model
                             else throw new DataException($"{def.Id}: unknown generator law '{part.Law}'");
                             break;
                         }
-                        case PartType.Place when part.Serves is "wash" or "exercise":
+                        case PartType.Place when part.Serves is "wash" or "exercise" or "meet":
                             // a room people use in their own time (Leisure.cs): the converter it names runs as far as its spots are taken
                             if (bUse[b] >= 0) throw new DataException($"{def.Id}: one place of use per building");
                             bUse[b] = uB.Count; useOf = part.Of ?? throw new DataException($"{def.Id}: a place that serves {part.Serves} names the converter its use runs (of)");
-                            uB.Add(b); uS.Add(part.Serves == "wash" ? UseWash : UseExercise); uSeats.Add(Math.Max(1, (int)part.Need("seats")));
+                            uB.Add(b); uS.Add(part.Serves switch { "wash" => UseWash, "meet" => UseMeet, _ => UseExercise }); uSeats.Add(Math.Max(1, (int)part.Need("seats")));
                             uStay.Add(part.Need("session_h") * 3600); uBody.Add(part.Get("body_heat_kw", 0) * 1000);
                             break;
                         case PartType.Place:
                             pB.Add(b); pN.Add(NetOf(ResPower)); pS.Add(s);
                             pSeats.Add(part.Need("seats")); pW.Add(part.Get("power_kw", 0) * 1000); pBand.Add(PartBand(part));
-                            if (part.Serves != "sleep") throw new DataException($"{def.Id}: place serves '{part.Serves}': sleep, wash or exercise");
+                            if (part.Serves != "sleep") throw new DataException($"{def.Id}: place serves '{part.Serves}': sleep, wash, exercise or meet");
                             break;
                         case PartType.Conduit:
                             break; // conduits join nets above; a placed conduit building joins nothing new in M1
@@ -717,6 +718,14 @@ internal sealed class Model
         BX = bX.ToArray(); BY = bY.ToArray(); BRot = bRot.ToArray(); BHalfX = bHx.ToArray(); BHalfY = bHy.ToArray();
         BIndoor = bIndoor.ToArray(); BSwitchable = bSwitch.ToArray(); BAirlock = bAirlock.ToArray();
         BState = bState.ToArray(); BWork = bWork.ToArray(); BTend = bTend.ToArray();
+        BOpen = new double[BId.Length]; BShutIn = new double[BId.Length];
+        var stand = new List<Footprint>(BId.Length);
+        for (int b = 0; b < BId.Length; b++) stand.Add(new Footprint(BId[b], BKind[b], BX[b], BY[b], BRot[b]));
+        for (int b = 0; b < BId.Length; b++)
+        {
+            BOpen[b] = double.NaN;
+            if (BState[b] == LayoutEntry.Standing && Outlook.HasView(data.Buildings[BKind[b]])) { BOpen[b] = Outlook.Open(data, stand, b); BShutIn[b] = Outlook.ShutIn(data, BOpen[b]); }
+        }
         SKey = sKey.ToArray(); GKey = gKey.ToArray(); CInVent = cInVent.ToArray();
         GRadius = gRad.ToArray(); GHub = gHub.ToArray(); GCp = gCp.ToArray(); GCutIn = gCi.ToArray(); GRated = gRt.ToArray(); GCutOut = gCo.ToArray();
         WBuilding = wB.ToArray(); WSite = wS.ToArray(); WSeats = wSeats.ToArray(); WMatStart = wM0.ToArray(); WMatEnd = wM1.ToArray();

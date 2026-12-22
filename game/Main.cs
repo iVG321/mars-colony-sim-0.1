@@ -215,6 +215,20 @@ public partial class Main : Node3D
             GD.Print($"press: {step}");
             return;
         }
+        if (step.StartsWith("drag:", StringComparison.Ordinal) || step == "drop")
+        {
+            // drag:T1>T2>... the left button down at T1 and moved on to the others, still held; drop lets it go there (real input)
+            var path = step == "drop" ? new List<Vector2> { _held } : step[5..].Split('>').Select(t => _session?.ScreenOf(t)).Where(q => q != null).Select(q => q!.Value).ToList();
+            for (int i = 0; i < path.Count; i++)
+            {
+                Input.ParseInputEvent(new InputEventMouseMotion { Position = path[i], GlobalPosition = path[i], ButtonMask = i > 0 || step == "drop" ? MouseButtonMask.Left : 0 });
+                if (i == 0 && step != "drop") Input.ParseInputEvent(new InputEventMouseButton { Position = path[0], GlobalPosition = path[0], ButtonIndex = MouseButton.Left, ButtonMask = MouseButtonMask.Left, Pressed = true });
+                _held = path[i];
+            }
+            if (step == "drop") Input.ParseInputEvent(new InputEventMouseButton { Position = _held, GlobalPosition = _held, ButtonIndex = MouseButton.Left, Pressed = false });
+            GD.Print($"press: {step}");
+            return;
+        }
         if (step.StartsWith("lclick:", StringComparison.Ordinal) || step.StartsWith("rclick:", StringComparison.Ordinal))
         {
             // lclick:TARGET / rclick:TARGET a click on crew:N, building:ID or a ground point X,Y, wherever the camera shows it now (real input)

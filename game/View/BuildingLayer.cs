@@ -102,11 +102,15 @@ public sealed partial class BuildingLayer : Node3D
 
     public bool Cutaway => _cutaway;
 
+    /// <summary>Per upgrade kind: how much of its height the building under it already has.</summary>
+    static readonly Dictionary<string, float> UpFrom = new(StringComparer.Ordinal);
+
     /// <summary>How far a building has risen out of the ground: 1 standing; a site by its work done; a building coming down sinks.</summary>
     static float Rise(BuildingSnap b)
     {
         if (b.Work is not { } w) return 1f;
         if (w.Levelling) return 0f;   // the ground first: stakes mark it (CrateLayer), nothing stands till it is level
+        if (!w.Down && UpFrom.TryGetValue(b.Kind, out float from)) return w.Built <= 0 ? 0 : from + (1 - from) * Mathf.Round((float)w.Built * 50) / 50;   // an upgrade rises out of the roof it is built on
         float done = Mathf.Round((float)(w.Down ? w.Done : w.Built) * 50) / 50;   // quantised: a buffer rewrite every 2%, not every tick
         return Mathf.Max(0.05f, w.Down ? 1 - done : done);
     }
@@ -254,13 +258,14 @@ public sealed partial class BuildingLayer : Node3D
     public void RememberHeights(GameData data)
     {
         foreach (var (id, def) in data.Buildings) _heights[id] = def.Parts.FirstOrDefault(p => p.Type == PartType.Generator && p.Law == "wind") is { } wind ? (float)wind.Get("hub_height_m", 20) + 2 : HeightOf(def.Model);
+        foreach (var (id, def) in data.Buildings) if (def.Upgrades != null && data.Buildings.TryGetValue(def.Upgrades, out var old)) UpFrom[id] = Mathf.Min(1, HeightOf(old.Model) / HeightOf(def.Model));
     }
 
     /// <summary>Model heights (m), from the old view data's heights for these models.</summary>
     public static float HeightOf(string model) => model switch
     {
         "habitat_h1" => 4.9f, "airlock" => 3.3f, "airlock_mars" => 3.3f, "solar_tile" => 2.6f, "battery_bank" => 1.6f, "kilopower" => 3.0f, "surface_reactor" => 14f, "fission_plant" => 4.0f, "reactor_radiator" => 3.0f,
-        "command_hub" => 3.4f, "grow_module" => 2.8f, "wind_turbine" => 22f, "cargo_pad" => 1.2f, "charging_pad" => 1.4f,
+        "command_hub" => 3.4f, "command_hub_2" => 6.7f, "command_hub_3" => 9.8f, "common_room" => 3.0f, "grow_module" => 2.8f, "wind_turbine" => 22f, "cargo_pad" => 1.2f, "charging_pad" => 1.4f,
         "ice_drill" => 3.9f, "ice_melter" => 1.8f, "water_recycler" => 2.0f, "water_tank" => 1.5f,
         "oxygen_unit" => 2.1f, "oxygen_unit_twin" => 2.5f, "oxygen_works" => 5.0f, "stack_skid" => 2.2f, "gas_works" => 6.5f, "air_plant" => 7.0f,
         "amine_scrubber" => 2.1f, "gas_tanks" => 1.4f,   // old devices.json view.height of each (the air pass)
