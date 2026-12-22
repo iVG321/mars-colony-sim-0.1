@@ -31,6 +31,7 @@ public static partial class Models
         if (!AirBodies.TryGetValue((form, w, d), out var mesh)) AirBodies[(form, w, d)] = mesh = BakeAir(form, w, d);
         var m = new Model();
         m.AddKitMesh(mesh, accent, body: true);
+        m.AddKitMesh(YardLamp(w, d), accent, body: false, lamp: true);
         return m;
     }
 
@@ -40,10 +41,33 @@ public static partial class Models
     private static readonly SphereMesh AirBall = new() { Radius = 1f, Height = 2f, RadialSegments = 16, Rings = 8 };
     private static readonly SphereMesh AirDome = new() { Radius = 1f, Height = 1f, RadialSegments = 16, Rings = 4, IsHemisphere = true };
 
+    private static readonly Dictionary<(float, float), ArrayMesh> YardLamps = new();
+
+    /// <summary>The working light of an open-air machine: a flood on its south-west corner and a small red one on the north-east, so a running
+    /// plant reads at night from across the base.</summary>
+    private static ArrayMesh YardLamp(float w, float d)
+    {
+        if (YardLamps.TryGetValue((w, d), out var mesh)) return mesh;
+        float h = Mathf.Clamp(Mathf.Max(w, d) * 0.45f, 1.7f, 3.6f);
+        var p = new AirParts();
+        p.Box(new Vector3(0.26f, 0.1f, 0.18f), new Vector3(-w / 2 + 0.16f, h, d / 2 - 0.14f), ViewStyle.Command.Flood, new Vector3(25, 0, 0));
+        p.Ball(0.055f, new Vector3(w / 2 - 0.14f, h * 0.85f, -d / 2 + 0.14f), ViewStyle.Command.Beacon);
+        return YardLamps[(w, d)] = MeshMerge.Build(p.Parts);
+    }
+
+    /// <summary>The posts that lamp stands on.</summary>
+    private static void YardPosts(AirParts p, float w, float d)
+    {
+        float h = Mathf.Clamp(Mathf.Max(w, d) * 0.45f, 1.7f, 3.6f);
+        p.Cyl(0.03f, h, new Vector3(-w / 2 + 0.16f, h / 2, d / 2 - 0.16f), ViewStyle.AirLook.Dark, 6);
+        p.Cyl(0.022f, h * 0.83f, new Vector3(w / 2 - 0.14f, h * 0.415f, -d / 2 + 0.14f), ViewStyle.AirLook.Dark, 6);
+    }
+
     /// Unit primitives in a parts list: boxes, cylinders and frustums, balls and domes, struts.
     private sealed class AirParts
     {
         public readonly List<(Mesh, Transform3D, Color)> Parts = new();
+        public readonly List<(Vector3 At, float R)> Vents = new();
 
         public void Box(Vector3 size, Vector3 at, Color c, Vector3 rotDeg = default) =>
             Parts.Add((UnitBox, new Transform3D(Basis.FromEuler(rotDeg * (Mathf.Pi / 180f)) * Basis.FromScale(size), at), c));
@@ -85,6 +109,7 @@ public static partial class Models
         {
             var s = ViewStyle.AirLook;
             float h = topY - foot.Y;
+            Vents.Add((new Vector3(foot.X, topY + 0.1f, foot.Z), r));
             Cyl(r, h, foot + new Vector3(0, h / 2, 0), s.Steel, 8);
             Cyl(r + 0.01f, 0.12f, new Vector3(foot.X, topY - 0.25f, foot.Z), band, 8);
             Cyl(r * 2.2f, 0.05f, new Vector3(foot.X, topY + 0.07f, foot.Z), s.Dark, 10, top: 0.2f);
@@ -108,7 +133,10 @@ public static partial class Models
             case AirForm.WaterWorks: WaterWorksLook(p, w, d, ViewStyle.Kit.Water); break;   // Models.Water.cs
             default: AirPlantLook(p, w, d); break;
         }
-        return MeshMerge.Build(p.Parts, groundShade: ViewStyle.WorldTextures);
+        YardPosts(p, w, d);
+        var mesh = MeshMerge.Build(p.Parts, groundShade: ViewStyle.WorldTextures);
+        if (p.Vents.Count > 0) VentsOf[mesh] = p.Vents;
+        return mesh;
     }
 
     private static float HotBox(AirParts p, Vector3 at, float w, float h, float d)

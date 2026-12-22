@@ -107,7 +107,7 @@ public static partial class Deck
             fleet.Add(ShipRow(s, sh));
         return new[]
         {
-            new DeckColumn(string.Format(Inv, "{0:0} {1} TO SPEND · DEPOT AND MANIFEST", e.MsHeld, e.Unit), DepotRows(s, e).Concat(man.Prepend(
+            new DeckColumn(string.Format(Inv, "{0:0} {1} TO SPEND", e.MsHeld, e.Unit), DepotRows(s, e).Concat(man.Prepend(
                 new DeckRow("Next ship", string.Format(Inv, "leaves sol {0:0}", e.LaunchSol), Tone.Calm,
                     "The next launch window: lines on it fly then and land months later on the split fleet"))).ToList()),
             new DeckColumn("THE FLEET", fleet),

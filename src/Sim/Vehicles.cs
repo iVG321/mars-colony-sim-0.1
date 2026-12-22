@@ -128,6 +128,7 @@ public sealed partial class Colony
         _cars = o._cars; _routeMax = o._routeMax;
         CopyHaul(o); CopyRiders(o);
         CopyRoads(o);
+        CopyFeet(o);
     }
 
     // =============================================================================================
@@ -344,6 +345,7 @@ public sealed partial class Colony
         }
         RidersFit();
         GradeRoads(tEnd);
+        FadeFeet(tEnd);
         HaulStep(tEnd);
         for (int v = 0; v < nv; v++)
         {

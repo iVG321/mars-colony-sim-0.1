@@ -147,7 +147,7 @@ public static partial class Models
         for (int i = 0; i < 3; i++)
         {
             float deep = HallBerm - 0.22f * i, hgt = 0.75f * (i + 1);
-            var c = HullLook.Dull(s.Berm.Darkened(0.04f * i));
+            var c = HullLook.Earthy(s.Berm.Darkened(0.04f * i));
             p.Box(new Vector3(hw + 0.4f, 0.75f, deep), new Vector3(hcx + 0.2f, hgt - 0.375f, -d / 2 + deep / 2 + 0.03f), c);
             p.Box(new Vector3(0.4f - 0.1f * i, 0.75f, hd - 0.2f), new Vector3(w / 2 - 0.22f + 0.05f * i, hgt - 0.375f, hcz + 0.1f), c);
         }

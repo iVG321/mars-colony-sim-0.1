@@ -29,6 +29,12 @@ public static class ViewStyle
         (new(0.45f, 0.47f, 0.50f), new(0.52f, 0.60f, 0.70f), new(0.80f, 0.45f, 0.25f), new(0.93f, 0.93f, 0.90f), new(0.86f, 0.84f, 0.78f),
          new(0.20f, 0.52f, 0.55f), new(0.60f, 0.62f, 0.64f), new(0.55f, 0.90f, 1.00f), new(0.85f, 0.85f, 0.88f), new(0.30f, 0.62f, 0.25f));
 
+    /// <summary>The colonists' own colours, one each by who they are: the bands and pack lid of the suit outside, the coverall inside.</summary>
+    public static readonly Color[] SuitBand = [new(0.95f, 0.42f, 0.10f), new(0.10f, 0.50f, 0.72f), new(0.93f, 0.72f, 0.12f), new(0.20f, 0.58f, 0.36f), new(0.80f, 0.16f, 0.16f), new(0.46f, 0.32f, 0.70f), new(0.10f, 0.62f, 0.62f), new(0.86f, 0.40f, 0.58f)];
+    public static readonly Color[] Coverall = [new(0.70f, 0.38f, 0.20f), new(0.22f, 0.36f, 0.52f), new(0.66f, 0.56f, 0.30f), new(0.30f, 0.46f, 0.36f), new(0.56f, 0.26f, 0.24f), new(0.40f, 0.36f, 0.52f), new(0.24f, 0.46f, 0.50f), new(0.52f, 0.54f, 0.56f)];
+    /// <summary>The helmet lamps' and a rover's headlights' light on the ground at night.</summary>
+    public static readonly Color DustPuff = new(0.56f, 0.32f, 0.19f), VapourPuff = new(0.93f, 0.92f, 0.92f), WeldSpark = new(1f, 0.78f, 0.45f);
+    public static readonly Color LampPool = new(1f, 0.90f, 0.74f);
     public static readonly Color[] Skin = [new(0.87f, 0.70f, 0.58f), new(0.60f, 0.43f, 0.32f), new(0.95f, 0.80f, 0.68f), new(0.42f, 0.30f, 0.22f)];
 
     public const float InteriorAcrossM = 150f;   // was 60 m (review 2026-11-16)
@@ -160,14 +166,14 @@ public static class ViewStyle
 
     // Sky and light (M3 Spec 3) [proposal; tune freely]: display choices, not physics.
     public const double FullDaylightWm2 = 450;
-    public const float LowSunFraction = 0.5f, NightLightEnergy = 0.07f, DayLightEnergy = 1.25f;   // slice 2: a brighter night (was 0.16)   // world graphics: a stronger sun, warm for longer (was 0.35, 0.05, 0.8)
+    public const float LowSunFraction = 0.5f, NightLightEnergy = 0.07f, DayLightEnergy = 2.7f;   // slice 2: a brighter night (was 0.16)   // world graphics: a stronger sun, warm for longer (was 0.35, 0.05, 0.8)
     public const double TwilightH = 0.35;
     public const float DuskBlend = 0.3f;
     public static readonly Color DaySun = new(1f, 0.88f, 0.72f);
-    public static readonly Color LowSun = new(1f, 0.66f, 0.42f);
+    public static readonly Color LowSun = new(1f, 0.82f, 0.64f);
     public static readonly Color NightLight = new(0.38f, 0.48f, 0.80f);   // slice 2: a cooler, clearer blue (was 0.30, 0.40, 0.70)
     public const float MinLightElevationDeg = 6f, NightLightElevationDeg = 55f;
-    public const float VisualSunFloorDeg = 14f, VisualSunShare = 0.35f, VisualSunMaxDeg = 26f;
+    public const float VisualSunFloorDeg = 14f, VisualSunShare = 0.5f, VisualSunMaxDeg = 38f;
 
     // Sky (V2 Spec 4) [proposal; tune freely]: butterscotch-pink at the horizon, deeper towards the zenith; dusky
     // brown when the sun is low, with a blue glow around it; ochre and murky in dust; dark at night.
@@ -203,10 +209,14 @@ public static class ViewStyle
     // blue-grey (the sun is orange); four shadow splits keep the contact shadows sharp at the base and let them fade with range; SSAO darkens
     // the joins under the pads and by the walls; a filmic tone map keeps the bright dust from clipping.
     public static readonly Color SkyFill = new(0.72f, 0.64f, 0.64f);   // world graphics: a touch cooler than the sun, so the shade reads against the warm light (was 0.78, 0.64, 0.55)
+    // free pass 12-22: the grade (AgX tone map), the sun on the horizon, and the night's fill
+    public const float Exposure = 1.0f, GradeContrast = 1.12f, GradeSaturation = 1.05f;
+    public const float LastLightBeam = 0.44f, LastLightShade = 0.40f;   // the sun on the horizon: how much of the beam is left, and how far the sky's fill drops, so lit windows stand out before dark
+    public static readonly Color EmberSun = new(1f, 0.76f, 0.58f), NightFill = new(0.42f, 0.52f, 0.82f);
     public static readonly Color DuskFill = new(0.36f, 0.48f, 0.86f);
-    public const float NightAmbientEnergy = 0.09f, DayAmbientEnergy = 0.34f, DuskAmbientBoost = 0.2f;   // world graphics: deeper shade by day (was 0.12, 0.5, 0.25)
+    public const float NightAmbientEnergy = 0.09f, DayAmbientEnergy = 0.62f, DuskAmbientBoost = 0.30f;   // world graphics: deeper shade by day (was 0.12, 0.5, 0.25)
     public const float ShadowSplit1 = 0.05f, ShadowSplit2 = 0.12f, ShadowSplit3 = 0.3f;
-    public const float SsaoRadiusM = 1.5f, SsaoIntensity = 1.5f, TonemapWhite = 1.2f;
+    public const float SsaoRadiusM = 1.8f, SsaoIntensity = 2.2f, TonemapWhite = 1.2f;
     public const float SunAngularDeg = 0.45f, ShadowBlur = 1.0f;   // slice 2: crisper, so the long shadows keep their shape (were 0.9 and 1.4)
 
     // Night lights (look pass) [proposal; tune freely]: lit windows glow warm after dusk, and a porch lamp over each room washes its roof and the
@@ -241,9 +251,9 @@ public static class ViewStyle
     public static readonly Vector3 HullSeamM = new(2.4f, 1.3f, 1.9f);
     public static readonly Color HullBand = new(0.95f, 0.53f, 0.14f);
     public static readonly (Color Navy, Color Radiator, Color Regolith, Color Beacon, Color Flood, Color Ops) Command =
-        (new(0.11f, 0.17f, 0.31f), new(0.90f, 0.91f, 0.90f), new(0.56f, 0.33f, 0.21f), new(1.0f, 0.16f, 0.10f), new(1.0f, 0.93f, 0.78f), new(1.0f, 0.62f, 0.15f));
+        (new(0.11f, 0.17f, 0.31f), new(0.90f, 0.91f, 0.90f), new(0.56f, 0.33f, 0.21f, HullLook.Soil), new(1.0f, 0.16f, 0.10f), new(1.0f, 0.93f, 0.78f), new(1.0f, 0.62f, 0.15f));
     public static readonly (Color Frame, Color Fabric, Color Strap, Color Paving, Color Porch, Color Print) Hab =
-        (new(0.62f, 0.64f, 0.66f), new(0.93f, 0.90f, 0.82f), new(0.74f, 0.70f, 0.62f), new(0.58f, 0.37f, 0.25f), new(1.0f, 0.80f, 0.52f), new(0.47f, 0.36f, 0.30f));
+        (new(0.62f, 0.64f, 0.66f), new(0.93f, 0.90f, 0.82f), new(0.74f, 0.70f, 0.62f), new(0.58f, 0.37f, 0.25f, HullLook.Soil), new(1.0f, 0.80f, 0.52f), new(0.47f, 0.36f, 0.30f));
     public static readonly (Color Band, Color Hatch, Color Hazard, Color Grate, Color Suit, Color Visor, Color[] Light) Lock =
         (new(0.16f, 0.36f, 0.72f), new(0.74f, 0.75f, 0.76f), new(0.95f, 0.75f, 0.12f), new(0.36f, 0.37f, 0.38f), new(0.92f, 0.91f, 0.87f), new(0.78f, 0.58f, 0.18f),
          [new(0.25f, 1.0f, 0.35f), new(1.0f, 0.16f, 0.12f), new(1.0f, 0.62f, 0.12f)]);
@@ -261,7 +271,7 @@ public static class ViewStyle
     public static readonly (Color Shell, Color Seam, Color Fin, Color Unit, Color Hazard, Color HazardDark, Color HighVolt, Color Copper, Color Pad,
         Color Berm, Color Rack, Color Container, Color[] Bar, Color[] Dot) BatteryLook =
         (new(0.91f, 0.91f, 0.88f), new(0.66f, 0.67f, 0.68f), new(0.30f, 0.31f, 0.33f), new(0.56f, 0.57f, 0.59f), new(0.95f, 0.75f, 0.12f),
-         new(0.10f, 0.10f, 0.11f), new(0.96f, 0.44f, 0.08f), new(0.80f, 0.47f, 0.25f), new(0.50f, 0.42f, 0.36f), new(0.56f, 0.39f, 0.28f),
+         new(0.10f, 0.10f, 0.11f), new(0.96f, 0.44f, 0.08f), new(0.80f, 0.47f, 0.25f), new(0.50f, 0.42f, 0.36f), new(0.56f, 0.39f, 0.28f, HullLook.Soil),
          new(0.20f, 0.22f, 0.26f), new(0.86f, 0.86f, 0.83f),
          [new(0.07f, 0.08f, 0.09f), new(1.0f, 0.16f, 0.12f), new(1.0f, 0.62f, 0.12f), new(0.25f, 1.0f, 0.35f)],
          [new(0.25f, 1.0f, 0.35f), new(1.0f, 0.16f, 0.12f)]);
@@ -269,7 +279,7 @@ public static class ViewStyle
         Color Coolant, Color Berm, Color Hazard, Color HazardDark, Color HighVolt, Color[] Lamp) ReactorLook =
         (new(0.50f, 0.42f, 0.36f), new(0.66f, 0.68f, 0.70f), new(0.22f, 0.23f, 0.25f), new(0.30f, 0.31f, 0.33f), new(0.78f, 0.79f, 0.80f),
          new(0.86f, 0.68f, 0.30f), new(0.90f, 0.90f, 0.87f), new(0.94f, 0.94f, 0.92f), new(0.24f, 0.25f, 0.27f), new(0.80f, 0.81f, 0.82f),
-         new(0.56f, 0.39f, 0.28f), new(0.95f, 0.75f, 0.12f), new(0.10f, 0.10f, 0.11f), new(0.96f, 0.44f, 0.08f),
+         new(0.56f, 0.39f, 0.28f, HullLook.Soil), new(0.95f, 0.75f, 0.12f), new(0.10f, 0.10f, 0.11f), new(0.96f, 0.44f, 0.08f),
          [new(1.0f, 0.62f, 0.12f), new(0.55f, 0.85f, 1.0f), new(0.25f, 1.0f, 0.35f), new(1.0f, 0.16f, 0.12f), new(0.08f, 0.08f, 0.09f)]);
     public static readonly float[] SolarDustSteps = [0.96f, 0.88f, 0.75f];
     public static readonly float[] SolarDustTint = [0f, 0.12f, 0.24f, 0.4f];

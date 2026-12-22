@@ -380,7 +380,7 @@ public sealed partial class DeckColumns : Control
             if (i > 0 && !next) DrawLine(new Vector2(x - Gap / 2, 2), new Vector2(x - Gap / 2, Size.Y - 2), new Color(1, 1, 1, 0.09f), 1f);
             if (!next) MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x, 12), MetalPaint.Fit(MetalPaint.Caps, col.Head, 11, LinesOf(strips[i], w) > fit && to - from > fit ? w - 52 : w), 11, MetalPaint.InkFaint);
             if (col.Rows.Count == 0) MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, HeadH + line - 4), "nothing", size, MetalPaint.InkFaint);
-            bool roomy = LinesOf(strips[i], w) <= fit;   // short of height: one line a row, cut, before a row is left out
+            int spare = fit - (to - from);   // lines left over once every row has one: the first rows that need a second get it, the rest are cut to one
             int used = 0, k = from;
             for (; k < to && used < fit; k++)
             {
@@ -402,7 +402,7 @@ public sealed partial class DeckColumns : Control
                 }
                 bool plain = row.Right.Length == 0;
                 var laid = Lay(row, w);
-                if (!roomy && !plain && laid.Count > 1)
+                if (!plain && laid.Count > 1 && (spare -= laid.Count - 1) < 0)
                 {
                     // one line a row: the value whole if it can be, the words cut to what it leaves
                     string value = MetalPaint.Fit(MetalPaint.Bold, row.Right, size, w * 0.7f);

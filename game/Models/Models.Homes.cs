@@ -22,7 +22,7 @@ public static partial class Models
         return (seats, cover);
     }
 
-    static readonly Color SoilCap = new(0.55f, 0.36f, 0.24f), SoilDeep = new(0.40f, 0.26f, 0.18f), SoilLight = new(0.64f, 0.45f, 0.31f);
+    static readonly Color SoilCap = new(0.55f, 0.36f, 0.24f, HullLook.Soil), SoilDeep = new(0.40f, 0.26f, 0.18f, HullLook.Soil), SoilLight = new(0.64f, 0.45f, 0.31f, HullLook.Soil);
 
     /// <summary>The cutaway's section band (m): how tall the rim of soil round a buried deck is drawn, by its cover (2.5 m to 10 m).</summary>
     static float SectionM(float coverM) => Mathf.Clamp(0.6f + coverM * 0.22f, 0.9f, 2.9f);
@@ -112,9 +112,9 @@ public static partial class Models
         void Slab(float sx, float sz, float x, float z, bool alongX)
         {
             // three strata: deep at the floor, the cap's colour, a light crust on top
-            p.Box(sx, hgt * 0.45f, sz, x, hgt * 0.225f, z, SoilDeep);
-            p.Box(sx, hgt * 0.4f, sz, x, hgt * 0.65f, z, SoilCap);
-            p.Box(sx, hgt * 0.15f, sz, x, hgt * 0.925f, z, SoilLight);
+            p.Box(sx, hgt * 0.45f, sz, x, hgt * 0.225f, z, HullLook.Earthy(SoilDeep));
+            p.Box(sx, hgt * 0.4f, sz, x, hgt * 0.65f, z, HullLook.Earthy(SoilCap));
+            p.Box(sx, hgt * 0.15f, sz, x, hgt * 0.925f, z, HullLook.Earthy(SoilLight));
             p.Box(alongX ? sx : sz, 0.06f, alongX ? sz : sx, x, hgt + 0.03f, z, p.Accent, alongX ? default : new Vector3(0, 90, 0));
         }
         Slab(w, t, 0, -d / 2 + t / 2, true);
@@ -159,20 +159,20 @@ public static partial class Models
             float length = Mathf.Max(w, d), span = Mathf.Min(w, d);
             var turn = w >= d ? Basis.Identity : new Basis(Vector3.Up, Mathf.Pi / 2);
             var (pts, ns) = SoilMound(span, capH, 20, edge: 2.0f);
-            p.Roof.Add((Extrude(pts, ns, length - 1.2f, 0f), new Transform3D(turn, Vector3.Zero), HullLook.Dull(SoilCap)));
+            p.Roof.Add((Extrude(pts, ns, length - 1.2f, 0f), new Transform3D(turn, Vector3.Zero), HullLook.Earthy(SoilCap)));
             // the end slopes: a shorter, lower mound at each end so the barrel's ends are buried too
             foreach (float e in new[] { -1f, 1f })
             {
                 var (ep, en) = SoilMound(span, capH * 0.75f, 14, edge: 1.2f);
-                p.Roof.Add((Extrude(ep, en, 0.9f, 0f), new Transform3D(turn, turn * new Vector3(e * (length / 2 - 0.45f), 0, 0)), HullLook.Dull(SoilLight)));
+                p.Roof.Add((Extrude(ep, en, 0.9f, 0f), new Transform3D(turn, turn * new Vector3(e * (length / 2 - 0.3f), 0, 0)), HullLook.Earthy(SoilLight)));
             }
             // the portal at the west end, white, proud of the slope
             p.Box(0.5f, 2.6f, 2.4f, -(w >= d ? w : 0) / 2 + 0.25f, 1.3f, -(w >= d ? 0 : d) / 2, ViewStyle.HullWhite);
         }
         else
         {
-            p.Box(w - 0.2f, capH, d - 0.2f, 0, capH / 2, 0, HullLook.Dull(SoilCap));
-            p.Box(w + 0.4f, capH * 0.6f, d + 0.4f, 0, capH * 0.3f, 0, HullLook.Dull(SoilLight));   // the toe of the cap
+            p.Box(w - 0.2f, capH, d - 0.2f, 0, capH / 2, 0, HullLook.Earthy(SoilCap));
+            p.Box(w + 0.4f, capH * 0.6f, d + 0.4f, 0, capH * 0.3f, 0, HullLook.Earthy(SoilLight));   // the toe of the cap
             // the shaft head and the hatch heads (white), vent stacks
             p.Cyl(1.6f, 1.4f, -w / 4, capH + 0.7f, -d / 4, ViewStyle.HullWhite, seg: 18);
             p.Cyl(1.7f, 0.12f, -w / 4, capH + 1.45f, -d / 4, p.Accent, seg: 18);
@@ -204,10 +204,10 @@ public static partial class Models
     /// shows through the cap), then a flattened half-ellipse up to h.</summary>
     static (Vector2[] Points, Vector2[] Normals) SoilMound(float span, float h, int steps, float edge = 0f)
     {
-        float a = span / 2;
+        float a = span / 2, bank = 0.45f * edge;   // loose soil doesn't stand up straight: it slides out into a bank
         var pts = new List<Vector2>();
         var ns = new List<Vector2>();
-        if (edge > 0) { pts.Add(new Vector2(-a, 0)); ns.Add(new Vector2(-1, 0)); }
+        if (edge > 0) { pts.Add(new Vector2(-a - bank, 0)); ns.Add(new Vector2(-edge, bank).Normalized()); }
         for (int i = 0; i <= steps; i++)
         {
             float t = Mathf.Pi * i / steps;
@@ -215,7 +215,7 @@ public static partial class Models
             pts.Add(new Vector2(z, y));
             ns.Add(new Vector2(z / (a * a), (y - edge) / Mathf.Max(1e-3f, rise * rise) + 1e-4f).Normalized());
         }
-        if (edge > 0) { pts.Add(new Vector2(a, 0)); ns.Add(new Vector2(1, 0)); }
+        if (edge > 0) { pts.Add(new Vector2(a + bank, 0)); ns.Add(new Vector2(edge, bank).Normalized()); }
         return (pts.ToArray(), ns.ToArray());
     }
 
@@ -290,7 +290,7 @@ public static partial class Models
             p.Layer = KitParts.Layers.Roof;
             var turn = alongX ? Basis.Identity : new Basis(Vector3.Up, Mathf.Pi / 2);
             var (pts, ns) = SoilMound(span + 0.6f, 2.4f, 14, edge: 1.9f);
-            p.Roof.Add((Extrude(pts, ns, length, 0f), new Transform3D(turn, Vector3.Zero), HullLook.Dull(SoilCap)));
+            p.Roof.Add((Extrude(pts, ns, length, 0f), new Transform3D(turn, Vector3.Zero), HullLook.Earthy(SoilCap)));
             p.RoofLit.Add((new BoxMesh { Size = new Vector3(0.2f, 0.12f, 0.2f) }, new Transform3D(Basis.Identity, new Vector3(0, 2.45f, 0)), p.Accent));
         }
         else
