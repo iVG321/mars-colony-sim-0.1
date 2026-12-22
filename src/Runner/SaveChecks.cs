@@ -65,7 +65,8 @@ static class SaveChecks
             File.WriteAllText(spinePath, spine);
             string lsPath = Path.Combine(tuned, "buildings", "power.json");
             string ls = File.ReadAllText(lsPath);
-            File.WriteAllText(lsPath, ls.Replace("{ \"part\": \"store\", \"resource\": \"power\", \"capacity_kwh\": 50,", "{ \"part\": \"store\", \"resource\": \"water_clean\", \"capacity_kg\": 10 }, { \"part\": \"store\", \"resource\": \"power\", \"capacity_kwh\": 50,"));
+            // the kilopower unit: it stands in this save and is no rung of an upgrade ladder, whose own rule (Loader) would refuse the data first
+            File.WriteAllText(lsPath, ls.Replace("\"rated_kw\": 6.7, \"fade_per_year\": 0.03, \"ramp_h\": 6, \"life_years\": 10 },", "\"rated_kw\": 6.7, \"fade_per_year\": 0.03, \"ramp_h\": 6, \"life_years\": 10 }, { \"part\": \"store\", \"resource\": \"water_clean\", \"capacity_kg\": 10 },"));
             string? partsErr = null;
             try { ColonyHost.LoadSave(tuned, file); } catch (InvalidDataException e) { partsErr = e.Message; } catch (Exception e) { partsErr = "CRASH " + e.Message; }
             Check(File.ReadAllText(lsPath) != ls && partsErr != null && !partsErr.StartsWith("CRASH", StringComparison.Ordinal), $"refused when a building's parts change: \"{partsErr}\"");

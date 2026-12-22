@@ -61,9 +61,10 @@ internal sealed class Model
     /// <summary>How many panels generator g's rated output takes; 0 for one with no panel kind (it sheds by its own radiator).</summary>
     public int PanelsFull(int g)
     {
+        double one = double.PositiveInfinity;   // the smallest panel is the unit they are counted in
         foreach (var d in Data.Buildings.Values)
-            if (d.NearKind == BKind[GBuilding[g]]) return (int)Math.Ceiling(GRatedW[g] * GThermalRatio[g] / Rates.MachineRadiatorW(Data, d.Parts.First(p => p.Type == PartType.Heat)) - 1e-9);
-        return 0;
+            if (d.NearKind == BKind[GBuilding[g]]) one = Math.Min(one, Rates.MachineRadiatorW(Data, d.Parts.First(p => p.Type == PartType.Heat)));
+        return double.IsInfinity(one) ? 0 : (int)Math.Ceiling(GRatedW[g] * GThermalRatio[g] / one - 1e-9);
     }
 
     // works: sites and teardowns (ARCHITECTURE.md section 2: a site is a temporary store with a target plus a work seat)
@@ -691,6 +692,8 @@ internal sealed class Model
         // nearest. Worked out here, when the layout changes: the tick only reads the sum
         BCools = Enumerable.Repeat(-1, bId.Count).ToArray();
         GPanels = new int[gB.Count];
+        var one = Data.Buildings.Values.Where(d => d.NearKind != null).GroupBy(d => d.NearKind!, StringComparer.Ordinal)
+            .ToDictionary(k => k.Key, k => k.Min(d => Rates.MachineRadiatorW(Data, d.Parts.First(p => p.Type == PartType.Heat))), StringComparer.Ordinal);
         foreach (var (pb, serves, reach, shed) in panels)
         {
             int best = -1; bool bestFull = true; double bestGap = 0;
@@ -705,7 +708,7 @@ internal sealed class Model
                 best = g; bestFull = full; bestGap = gap;
             }
             if (best < 0) continue;
-            gRadW[best] += shed; GPanels[best]++; BCools[pb] = gB[best];
+            gRadW[best] += shed; GPanels[best] += Math.Max(1, (int)Math.Round(shed / one.GetValueOrDefault(serves, shed)));   // a field counts as the panels it stands for BCools[pb] = gB[best];
         }
 
         BId = bId.ToArray(); BKind = bKind.ToArray(); BName = bName.ToArray(); BSite = bSite.ToArray(); BBand = bBand.ToArray(); BVolume = bVol.ToArray();
