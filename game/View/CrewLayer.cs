@@ -65,6 +65,7 @@ public sealed partial class CrewLayer : Node3D
     static bool AtWork(CrewDoing d) => d is CrewDoing.Chore or CrewDoing.Building or CrewDoing.Tending or CrewDoing.Repairing or CrewDoing.Cleaning or CrewDoing.Operating or CrewDoing.Patching or CrewDoing.Eating or CrewDoing.Washing;
 
     public const double StepM = 0.75;
+    const double ElbowM = 0.36;
 
     /// <summary>How tall a newborn is drawn beside a grown-up (people.json), and a sol's length (s). Set by the session.</summary>
     public static float ChildHeight = 1; public static double SolS = 88775;
@@ -81,6 +82,19 @@ public sealed partial class CrewLayer : Node3D
         if (c.Child) basis = basis.Scaled(Vector3.One * (ChildHeight + (1 - ChildHeight) * (float)Math.Clamp((t / SolS - c.BornSol) / (c.GrownSol - c.BornSol), 0, 1)));
         float h = OnLand.At(x, y) + (c.Outside ? 0 : indoorY);
         double span = c.T1 - c.T0;
+        if (!c.Outside && c.Doing is not (CrewDoing.Dead or CrewDoing.Sleeping))
+        {
+            // the sim gives a room a handful of spots, and people share them: each stands a little to their own side of one, so two never
+            // stand inside each other. On the walk between they come back to the middle, for the doors
+            double off = ElbowM;
+            if (span > 0 && t > c.T0 && t < c.T1)
+            {
+                double length = CrewMemberSnap.Length(c.X0, c.Y0, c.X1, c.Y1, c.Via), walked = c.Fraction(t) * length;
+                off *= 1 - Math.Clamp(Math.Min(walked, length - walked), 0, 1);
+            }
+            double side = c.Index * 2.39996;   // the golden angle: neighbours in the list stand well apart
+            x += off * Math.Cos(side); y += off * Math.Sin(side);
+        }
         if (span > 0 && t > c.T0 && t < c.T1 && c.Doing is not (CrewDoing.Dead or CrewDoing.Sleeping))
         {
             // a step every StepM along the leg: the hips drop as the legs part and rise as they pass (the legs are swung by crew.gdshader)
