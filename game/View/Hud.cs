@@ -39,6 +39,8 @@ public sealed partial class Hud : CanvasLayer
     public ConfirmCard Confirm { get; } = new();
     /// <summary>The tech map (K, or the lab line on HALE-9's bar).</summary>
     public TechMap Tech { get; } = new();
+    /// <summary>HALE-9's first lessons (a new game only).</summary>
+    public LessonCard Lesson { get; } = new();
 
     public override void _Ready()
     {
@@ -87,6 +89,7 @@ public sealed partial class Hud : CanvasLayer
         _keysHelp.CloseTip = "Close (F1)";
         _keysHelp.CloseWanted += ToggleKeys;
         root.AddChild(_keysHelp);
+        root.AddChild(Lesson);
         root.AddChild(Tech);
         Tech.CloseWanted += () => KeyPressed?.Invoke("tech");
         root.AddChild(Confirm);   // last: over everything
@@ -187,12 +190,21 @@ public sealed partial class Hud : CanvasLayer
             levers.Add(null); levers.Add(null); levers.Add(null);
             if (!tabOver) _deck.Body.ShowSelection(Deck.Ship(s, ship), Thumb("lander"), levers, needs.Count, "");
         }
+        else if (sel.Site is { } site)
+        {
+            string? no = Deck.SiteRefusal(s, _data, site);
+            levers.Add(new DeckKey("site:" + site.Id, "Send a rover", "", no ?? "A crew member drives there, works the site on foot and brings home what it holds", no == null));
+            levers.Add(site.VehicleId is { } sv ? new DeckKey("veh:" + sv, "The rover", "", "Pick the rover that is on this trip") : null);
+            levers.Add(null);
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Site(s, _data, site), Thumb("site_" + site.Model), levers, needs.Count, no != null && site.State == SiteState.Open ? no : "");
+        }
         // a tab opened over the selection: the tab shows, and its hint says what is still picked
         string? overHint = !tabOver ? null
             : sel.Building is { } ob ? $"{ob.Name} still selected. Click here for its card, Esc clears."
             : sel.Colonist is { } oc ? $"{oc.Name} still selected: right click gives orders. Click here for their card."
             : sel.Group is { Count: > 0 } og ? $"{og.Count} colonists still selected: right click gives orders. Click here for their card."
             : sel.Vehicle is { } ov ? $"{ov.Name} still selected: right click drives it there. Click here for its card."
+            : sel.Site is { } os ? $"{os.Label} still selected. Click here for its card, Esc clears."
             : "The lander still selected. Click here for its card, Esc clears.";
         var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s) : new List<BuildChip>();
         if (sel.None || tabOver) _deck.Body.ShowNothing(needs, Tab == "power" ? Deck.Power(s, f, _data) : Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), chips,
@@ -411,8 +423,10 @@ public readonly record struct Selection(BuildingSnap? Building, CrewMemberSnap? 
 {
     /// <summary>A vehicle, and the survey route being drawn for it (its card's numbers, how many points, whether the tool is on).</summary>
     public VehicleSnap? Vehicle { get; init; }
+    /// <summary>A known site (data/expeditions.json).</summary>
+    public ExpeditionSnap? Site { get; init; }
     public RouteCostSnap? Route { get; init; }
     public int RoutePoints { get; init; }
     public bool Drawing { get; init; }
-    public bool None => Building == null && Colonist == null && Ship == null && Group == null && Vehicle == null;
+    public bool None => Building == null && Colonist == null && Ship == null && Group == null && Vehicle == null && Site == null;
 }

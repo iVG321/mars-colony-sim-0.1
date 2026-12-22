@@ -212,7 +212,7 @@ public sealed partial class MenuScreen : CanvasLayer
         Clear("Settings", Mode == MenuMode.Pause ? 0.62f : 0.6f);
         _back = ShowMain;
         var root = GetTree().Root;
-        Button? window = null, size = null, scale = null, slow = null, volume = null;
+        Button? window = null, size = null, scale = null, slow = null, lessons = null, volume = null;
         window = Button("", () =>
         {
             GameSettings.SetWindow(root, (GameSettings.WindowMode)(((int)GameSettings.Window + 1) % 3));
@@ -232,6 +232,8 @@ public sealed partial class MenuScreen : CanvasLayer
         }, "The size of the console, the strip and the menus");
         slow = Button("", () => { GameSettings.SetAutoSlow(!GameSettings.AutoSlow); Refresh(); },
             "On: a new warning or critical row in Needs you drops 6x and 10x to 1x");
+        lessons = Button("", () => { GameSettings.SetLessons(!GameSettings.Lessons); Refresh(); },
+            "On: HALE-9 explains the first things in a new game, one at a time, from the first one again");
         volume = Button("", () =>
         {
             float v = GameSettings.Volume >= 0.999f ? 0 : Mathf.Snapped(GameSettings.Volume + 0.2f, 0.2f);
@@ -244,10 +246,11 @@ public sealed partial class MenuScreen : CanvasLayer
             size!.Text = $"Window size: {GameSettings.SizeText}";
             scale!.Text = $"UI scale: {GameSettings.ScaleText}";
             slow!.Text = $"Auto-slow on warnings: {(GameSettings.AutoSlow ? "on" : "off")}";
+            lessons!.Text = $"HALE-9's first lessons: {(GameSettings.Lessons ? "on" : "off")}";
             volume!.Text = $"Volume: {GameSettings.VolumeText} (no sounds yet)";
         }
         Refresh();
-        foreach (var b in new[] { window, size, scale, slow, volume }) _buttons.AddChild(b);
+        foreach (var b in new[] { window, size, scale, slow, lessons, volume }) _buttons.AddChild(b);
         _buttons.AddChild(Button("Back", ShowMain));
         Hint("Click a line to change it; it applies now and is kept for the next start");
     }

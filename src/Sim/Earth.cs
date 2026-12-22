@@ -435,6 +435,14 @@ public sealed partial class Colony
         for (int i = n0; i < n0 + k; i++) _cGoal[i] = HomeOf(i);
     }
 
+    /// <summary>A deposit of that family or type is on the map: under a radar strip or surveyed on foot.</summary>
+    bool Found(string family)
+    {
+        for (int k = 0; k < Scout.Deposits.Count; k++)
+            if ((Scout.Deposits[k].Family == family || Scout.Deposits[k].Type == family) && (k < _depFound.Length && _depFound[k] || k < _depRadar.Length && _depRadar[k])) return true;
+        return false;
+    }
+
     void CheckGoals(double t)
     {
         var m = M;
@@ -455,6 +463,9 @@ public sealed partial class Colony
                 met = n >= d.Count;
             }
             else if (d.Made != null) { int r = Array.IndexOf(m.ResId, d.Made); met = r >= 0 && _made[r] >= d.Kg; }
+            else if (d.Found != null) met = Found(d.Found);
+            else if (d.Sites > 0) met = SitesHome() >= d.Sites;
+            else if (d.Born > 0) met = _bornN >= d.Born;
             else if (d.AliveThrough != null)
             {
                 if (_dead > 0) { _goalState[g] = GoalMissed; _goalSol[g] = sol; continue; }
@@ -496,6 +507,9 @@ public sealed partial class Colony
                 have = n; need = d.Count; unit = "";
             }
             else if (d.Made != null) { int r = Array.IndexOf(m.ResId, d.Made); have = r >= 0 ? _made[r] : 0; need = d.Kg; unit = "kg"; }
+            else if (d.Found != null) { have = Found(d.Found) ? 1 : 0; need = 1; unit = "found"; }
+            else if (d.Sites > 0) { have = SitesHome(); need = d.Sites; unit = "site"; }
+            else if (d.Born > 0) { have = _bornN; need = d.Born; unit = "born"; }
             else if (d.AliveThrough != null) { double end = Math.Max(0, Math.Ceiling(EventEndOf(d.AliveThrough) / m.SolS * 10) / 10); have = Math.Min(sol, end); need = end; unit = "sol"; }
             else if (d.AliveAtSol > 0) { have = Math.Min(sol, d.AliveAtSol); need = d.AliveAtSol; unit = "sol"; }
             else { have = alive; need = d.CrewAtLeast; unit = "crew"; }

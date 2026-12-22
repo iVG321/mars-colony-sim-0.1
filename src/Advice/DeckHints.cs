@@ -189,6 +189,13 @@ public static partial class Deck
             {
                 if (g.State != GoalState.Open) continue;
                 var def = data.Earth.Goals.FirstOrDefault(x => x.Id == g.Id);
+                // a deposit to find: a radar vehicle out round the next orbital hint, once the goals before it that build something are met
+                if (def?.Found != null && SurveyVehicle(s, data) is { } sv && !s.Vehicles.Any(v => v.Radar > 0 && v.Trip == VehicleTrip.Survey))
+                {
+                    Add(new Need(string.Format(Inv, "Next goal: {0} (+{1:0} {2})", g.Label, g.Pays, e.Unit), "each orbital hint its radar goes round is ice or not", Tone.Notice, "goals", null)
+                        { Verb = $"Send {sv.Name.ToLowerInvariant()} to survey", Press = "survey:" + sv.Id });
+                    break;
+                }
                 if (def == null || (def.Place ?? def.Built) is not { } kind || placed.GetValueOrDefault(kind) >= (def.Built == kind ? def.Count : 1)) continue;
                 string from = KitWaits(kind) ? (KitsWaiting(kind) > 1 ? $"{KitsWaiting(kind)} kits wait on the pad" : "its kit waits on the pad")
                     : data.Buildings.TryGetValue(kind, out var bd) && bd.Cost.Local.Count > 0 && bd.Cost.KitKg <= 0 ? "built from Mars materials" : "";
@@ -292,6 +299,8 @@ public static partial class Deck
             if (co.Line == null) Add(Place(title, $"a {name} kit waits on the pad", Tone.Notice, co.Kind, "crew"));
             else if (DepotRefusal(e!, co.Line) == null && purse.MayBuy("comfort", co.Line.Price)) Add(Buy(title, $"a {name} would ease it; the depot sells the kit", Tone.Notice, co.Line, "crew"));
         }
+        // a known site a rover could work today (DeckSites.cs)
+        if (SiteOffer(s, f, data) is { } site) Add(site);
         // Mission Support to spend: a depot drop worth having, with what nothing on the list needs
         if (e != null && e.MsHeld >= h.SpendFromMs)
         {

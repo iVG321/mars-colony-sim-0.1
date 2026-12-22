@@ -73,7 +73,7 @@ public sealed partial class VehicleLayer : Node3D
         {
             if (!_bodies.TryGetValue(v.Id, out var b)) { b = Build(v); _bodies[v.Id] = b; }
             b.Body.Transform = WorldOf(v, t);
-            b.Driver.Visible = v.Aboard;
+            b.Driver.Visible = v.Aboard && !s.Sites.Any(x => x.State == SiteState.Working && x.VehicleId == v.Id);
             if (b.Load != null)
             {
                 // the load heaped in the trailer: grows with what it carries

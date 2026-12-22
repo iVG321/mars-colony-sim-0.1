@@ -52,7 +52,7 @@ public partial class Main : Node3D
 
         _menu = new MenuScreen { Slots = () => _slots, LastSaveText = LastSaveText };
         AddChild(_menu);
-        _menu.NewGamePressed += tight => StartNew(tight, 0, new Dictionary<string, string>(StringComparer.Ordinal), speed: 1);
+        _menu.NewGamePressed += tight => StartNew(tight, 0, new Dictionary<string, string>(StringComparer.Ordinal) { ["lessons"] = "" }, speed: 1);   // --lessons for a game started from the command line
         _menu.ContinuePressed += () => { if (_slots.Newest() is { } n) LoadSlot(n.Slot); };
         _menu.LoadPressed += LoadSlot;
         _menu.SavePressed += SaveSlot;

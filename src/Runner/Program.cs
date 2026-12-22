@@ -157,6 +157,12 @@ public static class Program
             }
             else if (press.StartsWith("depot:", StringComparison.Ordinal)) host.Order(new DepotOrder(press[6..]));
             else if (press.StartsWith("switch:", StringComparison.Ordinal)) host.Order(new SwitchOrder(press[7..], s.Buildings.First(b => b.Id == press[7..]).Off));
+            else if (press.StartsWith("site:", StringComparison.Ordinal))
+            {
+                var site = s.Sites.First(x => x.Id == press[5..]);
+                if (Deck.SiteVehicle(s, host.Data, site) is not { } go) continue;
+                host.Order(new VehicleGoOrder(go.Vehicle.Id, site.X, site.Y));
+            }
             else if (press == "callin:") foreach (var c in Deck.OutOnOrders(s)) host.Order(new StopOrder(c.Index));
             else if (press.StartsWith("lab:", StringComparison.Ordinal)) host.Order(new LabOrder(press[4..]));
             else if (press.StartsWith("survey:", StringComparison.Ordinal))

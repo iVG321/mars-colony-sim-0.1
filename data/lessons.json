@@ -1,0 +1,26 @@
+{
+  "_about": "HALE-9's first lessons: one at a time in a new game, each ends when the player has done it, or with Next; Skip all ends them for good (the menu's settings bring them back). Ported from the old game's scenario_p0 tutorial (gameplay-loop section 12), with this game's keys and tabs. View only: no lesson touches the run. done: any of its atoms, split by |. view:building, view:colonist (picked), view:fast (3x or more), view:overlay_power, view:overlay_air, view:tab_needs, view:tab_goals, view:tab_earth; placed:<kind> (a site of it laid out since the start). No done: Next only.",
+  "lessons": [
+    { "id": "welcome", "title": "I'm HALE-9. You're in command", "done": "view:building",
+      "text": "Four people and one base. I watch the numbers and warn you; you give the orders. Every number here is real physics. Click a building: its card says what it uses, what it makes and what holds it up." },
+    { "id": "build", "title": "Four panels before dark", "done": "placed:solar_tile",
+      "text": "The base runs on a small reactor, and tonight it is not enough. Four solar tile kits wait on the cargo pad. Press B, pick the solar tile, click the ground near the base." },
+    { "id": "crew", "title": "Your crew does the work", "done": "view:colonist",
+      "text": "Nothing builds itself: somebody suits up, carries the kit out and puts it together. Click a colonist to see what they are doing. A right click then gives them an order." },
+    { "id": "time", "title": "Let the sol run", "done": "view:fast",
+      "text": "A sol is a Mars day. Space stops the clock, keys 1 to 4 set its speed. When something goes wrong I slow it down for you." },
+    { "id": "needs", "title": "What needs you", "done": "view:tab_needs",
+      "text": "I keep a list of what matters now, the worst first. Press N to open it. The gold button on a row does it: places the kit, buys the drop, sends the rover." },
+    { "id": "air", "title": "The air you can't see", "done": "view:overlay_air",
+      "text": "People breathe oxygen in and CO₂ out, every hour, asleep or not. The top strip shows both, and when each would run out. Press O to see the air in every room." },
+    { "id": "power", "title": "Day and night", "done": "view:overlay_power",
+      "text": "Panels work by day; the battery carries the night. When it runs low I switch things off from the bottom of the list, life support last. Press P to see who makes power and who draws it." },
+    { "id": "goals", "title": "What Earth hopes for", "done": "view:tab_goals",
+      "text": "Earth pays Mission Support for what you manage up here: the first steel, a winter survived, a child born. Press G for its list, and for the places a rover can go." },
+    { "id": "earth", "title": "Help from orbit", "done": "view:tab_earth",
+      "text": "A small depot circles above us. Press L to spend Mission Support there: a capsule lands beside the pad two or three sols later. Ships with people come months apart." },
+    { "id": "watch", "title": "I'll keep watch",
+      "text": "Dust will hide the sun, machines will wear, and there will be a night that is too cold. I will tell you in time. The decisions are yours, commander." }
+  ],
+  "until_sol": { "value": 8, "unit": "sol", "status": "lever", "note": "Lessons wait for nobody past this sol: a game loaded later starts without them" }
+}

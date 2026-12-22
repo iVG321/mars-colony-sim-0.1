@@ -114,6 +114,7 @@ public sealed partial class Colony
         c.InitVehicles(scenario);
         c.DrawTraits(0);   // from the map's seed, set just above
         c.InitTech(scenario.TechOpen);
+        c.InitExpeditions();
         c.WarmDriveMaps();
         foreach (var line in scenario.Script) c.Plan.Schedule(line);
         c.Preview();
@@ -271,6 +272,7 @@ public sealed partial class Colony
         CopyHull(o);
         CopyVehicles(o);
         CopyTech(o);
+        CopyExpeditions(o);
         CopyStaff(o);
         Scratch(M);
         int S = M.SiteId.Length;

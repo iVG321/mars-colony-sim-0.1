@@ -84,7 +84,12 @@ public static class Loader
                 throw new DataException("vehicles.json has vehicles but no building has a vehicle_dock special (a charging pad to stand on)");
             string techPath = Path.Combine(dataDir, "tech.json");
             var tech = File.Exists(techPath) ? LoadTech(techPath, buildings, sol) : new TechDef();
-            return new GameData { Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
+            string sitesPath = Path.Combine(dataDir, "expeditions.json");
+            var sites = File.Exists(sitesPath) ? LoadExpeditions(sitesPath, resources) : new ExpeditionsDef();
+            foreach (var g in earth.Goals)
+                if (g.Sites > sites.Sites.Count) throw new DataException($"earth.json goal {g.Id}: {g.Sites} sites, but expeditions.json has {sites.Sites.Count}");
+            var (lessons, until) = LoadLessons(Path.Combine(dataDir, "lessons.json"), buildings);
+            return new GameData { Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
                 Vehicles = vehicles, VehicleRules = vrules };
         }
         finally { foreach (var d in docs) d.Dispose(); }
@@ -525,6 +530,7 @@ public static class Loader
             UnlockLeads = List("unlock_leads"), LeadBuilds = List("lead_builds"), LeadReadyShare = Val("lead_ready_share").GetDouble(), HomeSavingSols = Val("home_saving_sols").GetDouble(),
             SurveyMinDaylightH = Val("survey_min_daylight_h").GetDouble(), SurveyReachShare = Val("survey_reach_share").GetDouble(),
             SurveyDoneShare = Val("survey_done_share").GetDouble(), SurveyRadarDoneShare = Val("survey_radar_done_share").GetDouble(),
+            SiteFromSol = Val("site_from_sol").GetDouble(), SiteMinWorkH = Val("site_min_work_h").GetDouble(),
         };
         if (h.AlarmCriticalWithinSols > h.AlarmWarningWithinSols) throw new DataException("hints.json: alarm_critical_within_sols must not exceed alarm_warning_within_sols");
         if (!h.SaveOrder.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(HintsDef.Purposes.OrderBy(x => x, StringComparer.Ordinal))) throw new DataException($"hints.json: save_order must name each of {string.Join(", ", HintsDef.Purposes)} once");
@@ -596,6 +602,46 @@ public static class Loader
         return new EventsDef { Seed = (ulong)V(r, "seed"), Storms = storms, StormRepeat = again, Flares = flares, Strikes = strikes };
     }
 
+    static (IReadOnlyList<LessonDef>, double) LoadLessons(string path, Dictionary<string, BuildingDef> buildings)
+    {
+        if (!File.Exists(path)) return (Array.Empty<LessonDef>(), 0);
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var list = new List<LessonDef>();
+        foreach (var e in doc.RootElement.GetProperty("lessons").EnumerateArray())
+        {
+            var done = e.TryGetProperty("done", out var d) ? d.GetString()!.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : Array.Empty<string>();
+            foreach (var a in done)
+                if (!a.StartsWith("view:", StringComparison.Ordinal) && !(a.StartsWith("placed:", StringComparison.Ordinal) && buildings.ContainsKey(a[7..])))
+                    throw new DataException($"lessons.json {Str(e, "id")}: '{a}' is not view:<fact> or placed:<building kind>");
+            list.Add(new LessonDef(Str(e, "id"), Str(e, "title"), Str(e, "text"), done));
+        }
+        return (list, doc.RootElement.GetProperty("until_sol").GetProperty("value").GetDouble());
+    }
+
+    static ExpeditionsDef LoadExpeditions(string path, Dictionary<string, ResourceDef> resources)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var r = doc.RootElement;
+        static double V(JsonElement e, string k, double or) => e.TryGetProperty(k, out var x) ? x.GetProperty("value").GetDouble() : or;
+        var list = new List<ExpeditionDef>();
+        foreach (var p in r.GetProperty("sites").EnumerateObject())
+        {
+            var e = p.Value;
+            var gives = new List<(string, double)>();
+            if (e.TryGetProperty("gives", out var gs))
+                foreach (var g in gs.EnumerateObject())
+                {
+                    if (!resources.TryGetValue(g.Name, out var rd) || rd.Kind != ResourceKind.Mass) throw new DataException($"expeditions.json {p.Name}: gives '{g.Name}' is not a mass resource");
+                    gives.Add((g.Name, g.Value.GetProperty("value").GetDouble()));
+                }
+            double work = V(e, "work_h", 0) * 3600, far = V(e, "distance_m", 0);
+            if (work <= 0 || far <= 0) throw new DataException($"expeditions.json {p.Name}: needs work_h and distance_m over 0");
+            list.Add(new ExpeditionDef(p.Name, Str(e, "label"), Str(e, "words"), V(e, "bearing_deg", 0), far, work, V(e, "pays_ms", 0), (int)V(e, "samples", 0), gives, Str(e, "model")) { FromSol = V(e, "from_sol", 0) });
+        }
+        var ru = r.GetProperty("rules");
+        return new ExpeditionsDef { Sites = list, ReachM = V(ru, "reach_m", 20), StandOffM = V(ru, "stand_off_m", 9), SnapM = V(ru, "snap_m", 30) };
+    }
+
     static EarthDef LoadEarth(string path, Dictionary<string, ResourceDef> resources, Dictionary<string, BuildingDef> buildings, double day, double sol)
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
@@ -612,7 +658,8 @@ public static class Loader
             if (built != null && !buildings.ContainsKey(built)) throw new DataException($"earth.json goal {Str(g, "id")}: no building '{built}'");
             if (made != null && !resources.ContainsKey(made)) throw new DataException($"earth.json goal {Str(g, "id")}: no resource '{made}'");
             goals.Add(new GoalDef(Str(g, "id"), Str(g, "label"), Num(g, "pays", 0), built, (int)Num(g, "count", 1), made, Num(g, "kg", 0), Num(g, "alive_at_sol", 0), (int)Num(g, "crew_at_least", 0))
-                { AliveThrough = g.TryGetProperty("alive_through", out var at) ? at.GetString() : null, Place = g.TryGetProperty("place", out var pl) ? pl.GetString() : null });
+                { AliveThrough = g.TryGetProperty("alive_through", out var at) ? at.GetString() : null, Place = g.TryGetProperty("place", out var pl) ? pl.GetString() : null,
+                  Found = g.TryGetProperty("found", out var fd) ? fd.GetString() : null, Sites = (int)Num(g, "sites", 0), Born = (int)Num(g, "born", 0) });
         }
         var cat = new Dictionary<string, CatalogueItem>(StringComparer.Ordinal);
         var order = new List<string>();

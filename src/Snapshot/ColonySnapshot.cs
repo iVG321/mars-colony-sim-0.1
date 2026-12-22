@@ -602,6 +602,8 @@ public sealed class ColonySnapshot
     /// <summary>The vehicles, and the tracks they left.</summary>
     public IReadOnlyList<VehicleSnap> Vehicles { get; init; } = Array.Empty<VehicleSnap>();
     public TracksSnap? Tracks { get; init; }
+    /// <summary>The known sites round the base a crewed vehicle can be sent to.</summary>
+    public IReadOnlyList<ExpeditionSnap> Sites { get; init; } = Array.Empty<ExpeditionSnap>();
     public required IReadOnlyList<CutSnap> Cuts { get; init; }
     public required IReadOnlyList<StoreSnap> Stores { get; init; }
     public required IReadOnlyList<AirSnap> Air { get; init; }
