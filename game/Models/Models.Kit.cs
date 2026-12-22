@@ -51,6 +51,7 @@ public static partial class Models
                 "workshop" => WorkshopRoom,
                 "science_lab" => LabRoom,
                 "metal_shop" => MetalShop,
+                "supply_works" => SupplyWorks,
                 "polymer_plant" => PolymerPlant,
                 "slag_heap" => SlagHeap,
                 "ice_drill" => IceDrill,           // the water chain (Models.Water.cs)

@@ -40,14 +40,14 @@ The table was checked against the code on main at `1f9077d`. "Part N" is where i
 | Heater, heat exchanger | leaving behind | Every room has its own Heat part |
 | Water recycler, tank farm, ice drill, ice melter, dig site | in 0.1 | |
 | Water recovery unit, water cistern | leaving behind | Two more small recyclers beside the one we have |
-| Water works | moving, part 4 | |
+| Water works | moved, part 4 | |
 | Ice well, its tank, outpost solar, battery, wind, ice store | on the ice outpost branch | |
 | Ice pipeline | moving, part 6 | |
 | Ice mine, mk2, ice bin, spoil heap | moving, part 6 | Only if it is a real choice next to the well |
 | Salad shelf | leaving behind | The starter grow module is that step |
 | Grow module, grow bay, farm hall, algae, protein plant, food works | in 0.1 | Lamps, pumps, coils and feeds were plumbing |
 | Smelter, metal shop, polymer plant and works, brick press, digger, workshop | in 0.1 | |
-| Supply works | moving, part 4 | It made filters and nutrients, which 0.1 does not have. It comes over as the big workshop: see part 4 |
+| Supply works | moved, part 4 | It made filters and nutrients, which 0.1 does not have. It comes over as the big workshop: see part 4 |
 | Sintering plant, algae bioreactor, habitat probe, cistern | leaving behind | Test pieces that never had a job |
 | Science lab, wash station, gym | in 0.1 | |
 | Medbay | leaving behind | Until something can be treated |
@@ -184,3 +184,21 @@ Serves SOUL: "the reward is calm". The moment the player notices: one hall in pl
 `--bench 3000` on 1000 crew: 0.157 ms a tick before, 0.160 after.
 
 **Guesses:** every price, all building hours, how the hall's weight splits between Earth and Mars, the regolith a panel takes, the wind plant's efficiency. The radiator field's pumps draw nothing yet.
+
+---
+
+## Part 4: big colony plants (22 December)
+
+Serves SOUL: "1000 colonists is the top requirement" and "never a spreadsheet": one building to look after in place of twenty-four. The moment the player notices: dirty water stops piling up when a big ship lands, and spares stop being the thing that holds everything up.
+
+**Came over** (data on parts that already existed, plus one new model)
+- **Water works**: cleans what 24 water recyclers would, on about two thirds of their power, and dries the brine too, so 99.4% comes back. Four workers, as the oxygen works.
+- **Supply works**: spares, building parts and patch kits, the output of four metal shops with eight workers in place of sixteen. The old one made filters and nutrients, which 0.1 does not have.
+
+The table turned up no other colony-size plant that 0.1 lacks: oxygen works, gas works, air plant, polymer works, food works and farm hall were here already.
+
+**Where they are opened:** the water works on the tech map's "Ice mine T2", which had nothing to give until now and now has a research price (10 lab hours, 2 samples). The supply works with the metal shop.
+
+**HALE-9 check.** A water works that stands still for want of workers stops cleaning water for everyone. It is on the life support line, so it is staffed first, and running out of clean water shows in the forecast as before. HALE-9 now also offers it when more people are coming than the recyclers can keep up with. It vents about half a kilo of brine an hour at full run, which leaves the water count and is in the ledger.
+
+**Guesses:** how both split between parts, bricks and polymer, their hours, workers, wear, and every rate of the supply works.

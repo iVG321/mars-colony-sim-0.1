@@ -147,5 +147,97 @@
       { "part": "work_seat", "serves": "operate", "of": ["Ice screen", "Spoil kiln"], "seats": 1, "empty_run": 0.5, "note": "Raking the trays. Alone it goes on at half" },
       { "part": "wear", "life_run_h": 3000, "spares_kg": 40, "repair_h": 3, "note": "Kiln screw and screen in abrasive soil. Placeholder" }
     ]
+  },
+
+  "water_works": {
+    "header": {
+      "name": "Water works",
+      "footprint": [
+        8,
+        5
+      ],
+      "clearance": {
+        "all": 3,
+        "homes": 10
+      },
+      "ports": [
+        "power",
+        "water"
+      ],
+      "build_cost": {
+        "kit_kg": 0,
+        "crates": 3,
+        "parts_kg": 1200,
+        "bricks_kg": 1500,
+        "polymer_kg": 60,
+        "crew_hours": 60,
+        "crew": 3,
+        "power_kw": 2.0
+      },
+      "build_note": "Mars-made, no Earth kit (old water_works: 2,700 kg, 'Earth sends no kit'): 1,200 kg of building parts for the distillers, columns, dryers and the clean tank, 60 kg of polymer for seals and bags, 1,500 kg of bricks for the hall. The split and 60 crew-hours are placeholders, as the oxygen works'",
+      "menu": "water",
+      "blurb": "One plant that cleans what 24 water recyclers would, on two thirds of their power, and dries the brine too: 99.4% of the water comes back. Built from Mars parts, bricks and polymer.",
+      "unlock": "im2",
+      "model": "water_works",
+      "source": "old devices.json water_works: 81.6 kg/h, 24 of the 3.4 kg/h recovery units. 93.5% back in the first stage (ISS before its brine processor, NASA via Space.com 2023), then dryers take 90% of the brine's water (ISS Brine Processor Assembly, 80 to 93%, ICES-2026-193, NTRS 20260005926): 0.935 + 0.065 x 0.90 = 99.35%. Power 9 kW for the stills and 3.4 kW for the dryers, about 150 Wh a kg (old tier staircase, derived; Earth's vapour-compression stills run on 7 to 13 Wh a kg)"
+    },
+    "parts": [
+      {
+        "part": "converter",
+        "name": "Distillers and brine dryers",
+        "law": "fixed",
+        "band": "life_support",
+        "min_load": 0.05,
+        "in": {
+          "power_kw": 12.4,
+          "water_dirty_kg_h": 81.6
+        },
+        "out": {
+          "water_clean_kg_h": 81.07,
+          "vent_brine_kg_h": 0.53
+        },
+        "note": "Life support band, as the base's recycler. min_load 0.05: one of its trains at a time (placeholder)"
+      },
+      {
+        "part": "converter",
+        "name": "Controls and frost heater",
+        "law": "fixed",
+        "band": "life_support",
+        "min_load": 1,
+        "in": {
+          "power_kw": 3.1
+        },
+        "out": {},
+        "note": "The hall's walls (43 W/K, old water_works) held at 283 K against a mean outside of about 210 K lose 3.1 kW; the old plant's 1.5 kW of controls and pumps is part of that heat (derived)"
+      },
+      {
+        "part": "store",
+        "resource": "water_dirty",
+        "capacity_kg": 1000,
+        "note": "Its feed and brine tanks, on the colony's dirty water line: half a sol at full run. Placeholder"
+      },
+      {
+        "part": "work_seat",
+        "serves": "operate",
+        "seats": 4,
+        "note": "One on the distillers, one on the filter beds, one on the brine dryers, one on the pumps: as the oxygen works (placeholder)"
+      },
+      {
+        "part": "wear",
+        "of": "Distillers and brine dryers",
+        "life_run_h": 2000,
+        "spares_kg": 120,
+        "repair_h": 8,
+        "note": "Distiller belts, pumps and filter beds, a train at a time. Placeholder"
+      },
+      {
+        "part": "wear",
+        "of": "Controls and frost heater",
+        "life_run_h": 8000,
+        "spares_kg": 40,
+        "repair_h": 1,
+        "note": "Placeholder"
+      }
+    ]
   }
 }

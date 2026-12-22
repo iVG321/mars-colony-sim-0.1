@@ -251,5 +251,111 @@
       { "part": "store", "resource": "scrap", "capacity_kg": 2000, "note": "The scrap bin: worn parts out of repairs, swarf from the shops. Placeholder size" },
       { "part": "store", "resource": "patch_kit", "capacity_kg": 10, "note": "A locker of hull patch kits by the crates: twenty of 0.5 kg (placeholder size)" }
     ]
+  },
+
+  "supply_works": {
+    "header": {
+      "name": "Supply works",
+      "footprint": [
+        10,
+        6
+      ],
+      "clearance": {
+        "all": 3,
+        "homes": 10
+      },
+      "ports": [
+        "power"
+      ],
+      "build_cost": {
+        "kit_kg": 0,
+        "crates": 4,
+        "parts_kg": 1000,
+        "bricks_kg": 1500,
+        "polymer_kg": 80,
+        "crew_hours": 80,
+        "crew": 4,
+        "power_kw": 2.0
+      },
+      "build_note": "Mars-made, no Earth kit: about half of four metal shops' materials and hours for the same output (tier rule 0.4 to 0.7; split and hours are placeholders)",
+      "menu": "industry",
+      "blurb": "The colony's big shop: spares, building parts and patch kits for hundreds of people, the work of four metal shops with half the crew. Eight work it, in suits.",
+      "unlock": "ms",
+      "model": "supply_works",
+      "source": "The old game's supply works (devices.json supply_works) made filters and nutrients, which this game does not have. Here its job is what a big colony runs short of, spares: four times metal_shop's lines at 0.9 of their power per kg (placeholder)"
+    },
+    "parts": [
+      {
+        "part": "converter",
+        "name": "Spares hall",
+        "law": "fixed",
+        "in": {
+          "power_kw": 21.6,
+          "steel_kg_h": 45
+        },
+        "out": {
+          "spares_kg_h": 40,
+          "scrap_kg_h": 5
+        }
+      },
+      {
+        "part": "converter",
+        "name": "Parts hall",
+        "law": "fixed",
+        "in": {
+          "power_kw": 10.8,
+          "steel_kg_h": 7.6,
+          "polymer_kg_h": 0.4
+        },
+        "out": {
+          "parts_kg_h": 8
+        }
+      },
+      {
+        "part": "converter",
+        "name": "Scrap furnace",
+        "law": "fixed",
+        "min_load": 0.2,
+        "in": {
+          "power_kw": 7.2,
+          "scrap_kg_h": 8
+        },
+        "out": {
+          "steel_kg_h": 4.8,
+          "vent_dross_kg_h": 3.2
+        }
+      },
+      {
+        "part": "converter",
+        "name": "Patch line",
+        "law": "fixed",
+        "in": {
+          "power_kw": 0.4,
+          "polymer_kg_h": 1
+        },
+        "out": {
+          "patch_kit_kg_h": 1
+        }
+      },
+      {
+        "part": "store",
+        "resource": "parts",
+        "capacity_kg": 3000,
+        "note": "Parts racks"
+      },
+      {
+        "part": "work_seat",
+        "serves": "operate",
+        "seats": 8,
+        "note": "Twice the metal shop's four for four times its output"
+      },
+      {
+        "part": "wear",
+        "life_run_h": 3000,
+        "spares_kg": 90,
+        "repair_h": 10,
+        "note": "Placeholder"
+      }
+    ]
   }
 }
