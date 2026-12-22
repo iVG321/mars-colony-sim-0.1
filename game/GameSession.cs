@@ -706,6 +706,7 @@ public partial class GameSession : Node3D
                 (x, y) = snap; rot = turn;
                 break;
             }
+        if (_ghostPinned == null && def.Clearance.Row != null && ColonyHost.SnapToRow(_data, s, def.Id, x, y, rot, 2.0) is { } line) (x, y) = line;   // a panel falls into line with a row beside it
         _ghostRot = rot;
         _placeAt = (x, y);
         _placeCheck = ColonyHost.CheckPlace(_data, s, def.Id, x, y, rot, _host.World);
@@ -723,6 +724,7 @@ public partial class GameSession : Node3D
         if (words != _placeWords) { _placeWords = words; _hudDirty = true; }
         var blocker = _placeCheck.BlockerId != null ? s.Buildings.FirstOrDefault(b => b.Id == _placeCheck.BlockerId) : null;
         _ghost.Show(def, _data, x, y, rot, _placeCheck, words, blocker, _buildings.HeightOfKind(def.Id));
+        _ghost.KeptGround(_data, def, x, y, rot, s);
     }
 
     /// <summary>The street the drag so far would lay, planned again when the drag moved on.</summary>

@@ -5,7 +5,7 @@
     "header": {
       "name": "Ice drill",
       "footprint": [3, 3],
-      "clearance": { "all": 3, "homes": 15 },
+      "clearance": { "all": 4, "rooms": 8, "homes": 15 },
       "ports": ["power"],
       "sits_on": "icy_soil",
       "build_cost": { "kit_kg": 300, "crates": 3, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
@@ -29,7 +29,7 @@
     "header": {
       "name": "Ice melter",
       "footprint": [3, 2],
-      "clearance": { "all": 2 },
+      "clearance": { "all": 3, "rooms": 4 },
       "ports": ["power", "water"],
       "build_cost": { "kit_kg": 150, "crates": 2, "crew_hours": 4, "crew": 2, "power_kw": 0.5 },
       "build_note": "Kit 150 kg: the melt tank, its heater, the pump and the filter train (old devices.json ice_melter.mass 150 kg, placeholder). 4 crew-hours, placeholder",
@@ -51,7 +51,7 @@
     "header": {
       "name": "Water recycler",
       "footprint": [2, 2],
-      "clearance": { "all": 2 },
+      "clearance": { "all": 3, "rooms": 4 },
       "ports": ["power", "water"],
       "build_cost": { "kit_kg": 1000, "crates": 5, "crew_hours": 12, "crew": 2, "power_kw": 0.5 },
       "build_note": "Kit 1,000 kg: one ISS-class water recovery stage (urine processor and water processor) in an insulated box with its frost heater. The ISS WRS racks are 2 x 771 kg (Spaceflight Now, STS-126), much of it launch structure; a ground unit about two thirds of that (assumption). 12 crew-hours, placeholder",
@@ -76,7 +76,7 @@
     "header": {
       "name": "Water tank farm",
       "footprint": [3, 2],
-      "clearance": { "all": 2 },
+      "clearance": { "all": 3, "rooms": 4 },
       "ports": ["water"],
       "build_cost": { "kit_kg": 600, "crates": 3, "crew_hours": 6, "crew": 2, "power_kw": 0.5 },
       "build_note": "Kit 600 kg: two empty tanks, the vault, its insulation, pump and heater (old devices.json water_tank_farm.mass 600 kg, not sourced). 6 crew-hours, placeholder",
@@ -98,7 +98,7 @@
     "header": {
       "name": "Dig site", "low": true,
       "footprint": [6, 6],
-      "clearance": { "all": 3, "homes": 25 },
+      "clearance": { "all": 4, "rooms": 12, "homes": 25 },
       "own_grid": true,
       "digs": "icy_regolith",
       "deposit_split": { "water": "soil_ice", "rest": "soil_rock" },
@@ -125,7 +125,7 @@
     "header": {
       "name": "Ice well",
       "footprint": [8, 6],
-      "clearance": { "all": 2, "homes": 25 },
+      "clearance": { "all": 4, "rooms": 12, "homes": 25 },
       "own_grid": true, "power_reach_m": 25,
       "digs": "buried_glacier",
       "build_cost": { "kit_kg": 500, "crates": 5, "crew_hours": 20, "crew": 2, "power_kw": 0 },
@@ -160,9 +160,7 @@
         3,
         3
       ],
-      "clearance": {
-        "all": 1
-      },
+      "clearance": { "all": 2 },
       "build_cost": {
         "steel_kg": 300,
         "parts_kg": 200,
@@ -213,7 +211,7 @@
     "header": {
       "name": "Soil oven",
       "footprint": [4, 3],
-      "clearance": { "all": 2, "homes": 15 },
+      "clearance": { "all": 3, "rooms": 6, "homes": 15 },
       "ports": ["power"],
       "build_cost": { "kit_kg": 400, "crates": 3, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
       "build_note": "Kit 400 kg: a hopper, a heated screw kiln, the ice screen and the tailings conveyor (placeholder, as the old ice drill's warming and screening stage without its auger)",
@@ -244,10 +242,7 @@
         8,
         5
       ],
-      "clearance": {
-        "all": 3,
-        "homes": 10
-      },
+      "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": [
         "power",
         "water"
