@@ -527,7 +527,7 @@ public static class Loader
             AlarmWarningWithinSols = Val("alarm_warning_within_sols").GetDouble(), AlarmCriticalWithinSols = Val("alarm_critical_within_sols").GetDouble(),
             UnlockLeads = List("unlock_leads"), LeadBuilds = List("lead_builds"), LeadReadyShare = Val("lead_ready_share").GetDouble(), HomeSavingSols = Val("home_saving_sols").GetDouble(),
             SurveyMinDaylightH = Val("survey_min_daylight_h").GetDouble(), SurveyReachShare = Val("survey_reach_share").GetDouble(),
-            SurveyDoneShare = Val("survey_done_share").GetDouble(), SurveyRadarDoneShare = Val("survey_radar_done_share").GetDouble(), GlacierWaterFrac = Val("glacier_water_frac").GetDouble(),
+            SurveyDoneShare = Val("survey_done_share").GetDouble(), SurveyRadarDoneShare = Val("survey_radar_done_share").GetDouble(), GlacierWaterFrac = Val("glacier_water_frac").GetDouble(), GlacierMinCrew = Val("glacier_min_crew").GetDouble(),
         };
         if (h.AlarmCriticalWithinSols > h.AlarmWarningWithinSols) throw new DataException("hints.json: alarm_critical_within_sols must not exceed alarm_warning_within_sols");
         foreach (var key in new[] { "filling", "full", "filling_then", "full_then", "kit", "materials", "building", "short" })

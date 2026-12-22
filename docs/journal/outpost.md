@@ -28,7 +28,7 @@ camera goes to the glacier. Place it, put the 14 solar tiles and the battery bes
   themselves. Walkers go up to 15% faster. A road never lets a rover climb past its limit. Unused ground blows over after 10 sols.
 - **Driverless hauler.** 5 t, 3 km/h, no driver, day and night, built from Mars steel after the metal shop. It only follows driven ground. Its card says
   why it stands still: no track yet, charging, no room at the base, or it could not get through.
-- **One hint.** With the base's own ice works standing and clean water under half, HALE-9 points at the nearest found glacier. It uses the savings
+- **One hint.** From 8 people on, with clean water under half, HALE-9 points at the nearest found glacier. It uses the savings
   list: it never offers the kit with money kept for something else.
 
 ## Was it worth it?

@@ -492,6 +492,7 @@ public sealed class HintsDef
     public double SurveyRadarDoneShare { get; init; } = 0.05;
     /// <summary>Clean water worth a drive: with the tanks under this share, a found glacier is named.</summary>
     public double GlacierWaterFrac { get; init; } = 0.5;
+    public double GlacierMinCrew { get; init; } = 8;
 }
 
 /// <summary>The event table (data/events.json).</summary>
