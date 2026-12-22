@@ -258,6 +258,13 @@ public sealed partial class Colony
         PutInNet(n, ms); _msIn += ms;
     }
 
+    int StandingOf(string kind)
+    {
+        int n = 0;
+        for (int b = 0; b < M.BuildingCount; b++) if (M.BKind[b] == kind && M.BState[b] == LayoutEntry.Standing) n++;
+        return n;
+    }
+
     // ---- the tick's step (apply phase, before the walk: crew who land this tick walk this tick)
 
     void EarthStep(double t)
@@ -457,11 +464,7 @@ public sealed partial class Colony
             var d = goals[g];
             bool met;
             if (d.Built != null)
-            {
-                int n = 0;
-                for (int b = 0; b < m.BuildingCount; b++) if (m.BKind[b] == d.Built && m.BState[b] == LayoutEntry.Standing) n++;
-                met = n >= d.Count;
-            }
+                met = StandingOf(d.Built) >= d.Count;
             else if (d.Made != null) { int r = Array.IndexOf(m.ResId, d.Made); met = r >= 0 && _made[r] >= d.Kg; }
             else if (d.Found != null) met = Found(d.Found);
             else if (d.Sites > 0) met = SitesHome() >= d.Sites;
@@ -503,9 +506,7 @@ public sealed partial class Colony
             double have, need; string unit;
             if (d.Built != null)
             {
-                int n = 0;
-                for (int b = 0; b < m.BuildingCount; b++) if (m.BKind[b] == d.Built && m.BState[b] == LayoutEntry.Standing) n++;
-                have = n; need = d.Count; unit = "";
+                have = StandingOf(d.Built); need = d.Count; unit = "";
             }
             else if (d.Made != null) { int r = Array.IndexOf(m.ResId, d.Made); have = r >= 0 ? _made[r] : 0; need = d.Kg; unit = "kg"; }
             else if (d.Found != null) { have = Found(d.Found) ? 1 : 0; need = 1; unit = "found"; }
