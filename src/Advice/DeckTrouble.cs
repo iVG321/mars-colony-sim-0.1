@@ -36,21 +36,41 @@ public static partial class Deck
                     yield return new Need($"{h.Name} holed, no patch kit", $"hatches shut, everyone out, {lost}. " + (coming ? "Patch kits are on the way down" : "The workshop makes a kit from half a kilo of polymer" + (offer.Words.Length > 0 ? "; " + offer.Words : "")),
                         Tone.Warning, "o2", h.BuildingId) { Verb = coming ? null : offer.Verb, Press = coming ? null : offer.Press };
                     break;
+                case HolePhase.Shut when h.FlareHeld:
+                    yield return new Need($"{h.Name} holed, waiting out the flare", $"shut and empty, so nobody goes out to patch it till the all clear{(s.Flare is { } f ? $" {SolClock(s, f.EndSol)}" : "")}. You can still send someone. {lost}, the rest of the colony is safe",
+                        Tone.Notice, "o2", h.BuildingId);
+                    break;
                 case HolePhase.Shut:
                     yield return new Need($"{h.Name} holed, hatches shut", (h.PatcherIndex < 0 ? "Nobody is free to patch it: send someone"
                         : h.AtWall ? string.Format(Inv, "{0} is patching it from outside, {1:0}% done", h.Patcher, h.PatchShare * 100)
                         : h.KitInHand ? $"{h.Patcher} brings the patch kit" : $"{h.Patcher} fetches a patch kit from the pad") + $". {lost}, the rest of the colony is safe", Tone.Warning, "o2", h.BuildingId);
                     break;
                 case HolePhase.Curing:
-                    yield return new Need($"{h.Name} patched", string.Format(Inv, "the patch cures for {0:0.0} h more, then the air goes back in", h.CureLeftS / 3600), Tone.Notice, "o2", h.BuildingId);
+                    yield return new Need($"{h.Name} patched", string.Format(Inv, "the patch cures for {0:0.0} h more, then the air goes back in. {1}", h.CureLeftS / 3600, RefillCost(h)), Tone.Notice, "o2", h.BuildingId);
                     break;
                 default:
-                    yield return new Need($"{h.Name} filling with air", string.Format(Inv, "{0:0} of {1:0} kPa; its hatches open when they match", h.RoomKpa, h.SiteKpa), Tone.Notice, "o2", h.BuildingId);
+                    yield return new Need($"{h.Name} filling with air", string.Format(Inv, "{0:0} of {1:0} kPa{2}. {3}", h.RoomKpa, h.SiteKpa, FillLeft(h), RefillCost(h)), Tone.Notice, "o2", h.BuildingId);
                     break;
             }
         }
         if (s.Mended is { } m && s.Sol - m.Sol < NewsSols)
             yield return new Need($"{m.Name} is open again", string.Format(Inv, "holed, patched and refilled in {0:0.0} h: {1:0.0} kg of air lost, {2:0.0} of it buffer gas", m.Hours, m.LostKg, m.LostN2Kg), Tone.Notice, "o2", null);
+    }
+
+    /// <summary>How long the refill still takes at the rate it goes in now, or what it waits on.</summary>
+    static string FillLeft(HoleSnap h) => h.FillKgH <= 0.01 ? "" : h.RefillKg / h.FillKgH is var left && left < 48 ? string.Format(Inv, ", about {0:0.0} h left", left) : ", slowly";
+
+    /// <summary>What refilling a room costs everyone else, plainly: where its air comes from and how thin theirs gets.</summary>
+    static string RefillCost(HoleSnap h)
+    {
+        double rest = h.RefillKg - h.RefillTankKg;
+        if (h.RefillKg < 0.05) return "";
+        if (rest < 0.05) return string.Format(Inv, "The {0:0} kg it takes comes from the tanks: nobody else's air gets thinner", h.RefillKg);
+        string from = h.RefillTankKg < 0.05 ? string.Format(Inv, "The tanks are empty: the {0:0} kg it takes comes out of the other rooms", h.RefillKg)
+            : string.Format(Inv, "{0:0} kg comes from the tanks, {1:0} kg out of the other rooms", h.RefillTankKg, rest);
+        return from + (h.SiteO2Kpa <= h.FloorO2Kpa + 0.05
+            ? string.Format(Inv, ". Their O2 is down to {0:0.0} kPa, as low as this may take it: it waits for the O2 makers", h.SiteO2Kpa)
+            : string.Format(Inv, ". Their O2 is {0:0.0} kPa and may fall to {1:0.0}: thin, but safe", h.SiteO2Kpa, h.FloorO2Kpa));
     }
 
     /// <summary>Patch kits running low, from a little before the first hole can come.</summary>

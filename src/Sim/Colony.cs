@@ -112,6 +112,7 @@ public sealed partial class Colony
         var c = new Colony(new Model(data, sites, entries), sites, entries) { _worldSeed = worldSeed };
         Array.Fill(c._genAge, scenario.RunningS);   // a colony that has run a while: its reactors are past their ramp
         c.InitVehicles(scenario);
+        c.DrawTraits(0);   // from the map's seed, set just above
         c.InitTech(scenario.TechOpen);
         c.WarmDriveMaps();
         foreach (var line in scenario.Script) c.Plan.Schedule(line);
@@ -179,6 +180,8 @@ public sealed partial class Colony
         InitEarth();
         InitStorm();
         InitFlare();
+        InitPeople();
+        InitBirths();
         Scratch(m);
         int S = m.SiteId.Length;
         _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S];
@@ -369,6 +372,7 @@ public sealed partial class Colony
             if (o is DepotOrder dpo) DepotBuy(dpo);
             if (o is SeatVerdictOrder sv) TakeSeatVerdict(sv);
             if (o is LandVerdictOrder lv) TakeLandVerdict(lv);
+            if (o is BirthVerdictOrder bv) TakeBirthVerdict(bv);
             if (o is CrewOrder or RestOrder or GoOrder or StopOrder) CrewOrderTaken(o);
             if (o is VehicleRouteOrder or VehicleGoOrder or VehicleHomeOrder) VehicleOrderTaken(o);
             if (o is LabOrder lo) LabOrderTaken(lo);
@@ -377,7 +381,7 @@ public sealed partial class Colony
         PrioritiesFromPlan();
         if (layout != null) Relayout(layout);
         SeatsFromPlan();
-        _bunksFreeAtInputs = Math.Max(0, BunksOn(0) - _siteAlive[0]);
+        _bunksFreeAtInputs = BunksFreeOn(0);
     }
 
     /// <summary>The solver's question for this tick, from the state as it stands. Changes nothing but the question (and the generators' W).</summary>
@@ -548,6 +552,7 @@ public sealed partial class Colony
                 double crew = Math.Min(1, _oSpeed[seat] / m.OSeats[seat]);
                 if (crew < want) { want = crew; held = HeldCrew; heldNet = -1; crewHeld = true; }
             }
+            if (m.CUse[c] is var use and >= 0 && _uAt[use] / (double)m.USeats[use] is var taken && taken < want) { want = taken; held = HeldUse; heldNet = -1; } // a wash station, a gym: as far as people use it
             double min = m.CMinLoad[c];
             if (want > 0 && want < min)
             {
@@ -626,6 +631,11 @@ public sealed partial class Colony
                     break;
                 case 12: // a patch kit: for whoever stands at the pad to mend a holed room (Hull.cs)
                     _p.DFull[d] = PatchAskKg(idx);
+                    _p.DMin[d] = 0;
+                    break;
+                case 13: // a patched room's refill, from the tanks (Hull.cs)
+                case 14: // and from the rooms next door
+                    _p.DFull[d] = RefillAskKg(idx, m.DKind[d] == 13, dt);
                     _p.DMin[d] = 0;
                     break;
                 case 11: // a haul pickup's store: the vehicle loading there, as fast as it loads, up to the room in its cargo (Haul.cs)
@@ -809,6 +819,7 @@ public sealed partial class Colony
         // colonists: walk their legs, take the airlock, go to bed (Walk.cs)
         Walk(_time + dt);
         Survey(_time + dt);
+        PeopleStep(_time + dt); // moods, once an hour (People.cs)
 
         _time += dt;
         _tick++;

@@ -100,6 +100,11 @@ public sealed partial class Colony
         else if (o is StopOrder so) { i = so.Colonist; kind = OrderStop; atS = so.AtS; }
         else return;
         if (i < 0 || i >= _alive.Length || !_alive[i]) return;
+        if (Child(i) && kind is OrderDo or OrderGo)
+        {
+            _cEndWhy[i] = (byte)OrderEndWhy.TooYoung; _cEndJob[i] = JobGo; _cEndFor[i] = b; _cEndName[i] = b >= 0 ? m.BName[b] : ""; _cEndT[i] = _time;
+            return;
+        }
         double tEnd = _time + m.Dt;
         if (double.IsNaN(atS)) atS = _orderAtS;   // the order's own moment, else the batch's (TakeOrdersNow)
         if (double.IsNaN(atS) || !_posed)
@@ -138,7 +143,7 @@ public sealed partial class Colony
             bool plain = true;
             for (int w = 0; w < W; w++)
             {
-                int v = any ? Plan.PriorityOf(i, WorkKind.Names[w]) : WorkKind.Normal;
+                int v = Child(i) ? WorkKind.Never : any ? Plan.PriorityOf(i, WorkKind.Names[w]) : WorkKind.Normal;
                 _cPrio[i * W + w] = (byte)v;
                 plain &= v == WorkKind.Normal;
             }
@@ -422,6 +427,7 @@ public sealed partial class Colony
         JobEat => t + _mealS,
         JobRest => Math.Max(t, _cRestTill[i]),
         JobOperate => t + _stintS,
+        JobUse => t + M.UStayS[M.BUse[_cFor[i]]],
         // a "go here" spot outside: long enough to survey it for ice (Survey.cs), however short the chore draw
         _ => _cSpot[i] && _cJob[i] == JobGo && _cOut[i] ? t + Math.Max(_choreS * (0.5 + Next01()), Scout.SurveyTimeS * 1.05) : t + _choreS * (0.5 + Next01()),
     };

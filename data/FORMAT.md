@@ -84,6 +84,9 @@ its card shows what is left in its main product's terms, and the forecast names 
   home on their site (newcomers take the first free one in layout order), sleeps and eats there, and their warmth reads the room they
   stand in. A home holds its own life support for its bunks (a CO2 converter; an O2 converter or an `o2_bottled` feed): the air is one
   net per site, so a home short of either runs the site's air down for everyone.
+- **Rooms people use in their own time**: a `place` that `serves: "wash"` or `"exercise"`, with `seats` (spots), `session_h` and
+  `body_heat_kw` (what a body there gives off over a resting one). `of` names a converter with `"law": "in_use"`: what the use costs with
+  every spot taken, run as far as they are. People go after a meal or off duty when they want one, never while a life support repair waits.
 - On a **generator**, `thermal_ratio` (thermal / electric), `radiator_m2`, `emissivity` and `loop_k` give a machine radiator: the output
   is held to what the radiator can shed (the why line says "radiator undersized"). Waste heat leaves to the sky, not into a room.
 - **heat** with `serves` (a building kind) and `reach_m`: a radiator panel. Each one standing within `reach_m` (edge to edge) of a building of
@@ -95,10 +98,18 @@ its card shows what is left in its main product's terms, and the forecast names 
   A finished repair sets it to new; the spares leave as scrap. Nothing latches: a job is open exactly while the part is worn.
 - On a solar **generator**, `dust_loss_per_sol` takes output; under `wear.clean_below` a cleaning job (`clean_h`, no spares) is posted.
 - **sensor** with `"law": "hatch"` on a room: a hole in its hull (events.json `hull_strikes`) empties it of people and shuts its hatches, and only
-  rooms with one can be holed. A shut room's air is on nets of its own till it is patched and refilled; its machines stay on the site's.
+  rooms with one can be holed. A shut room's air is on nets of its own till it is patched and refilled; its machines stay on the site's. The
+  refill is a demand in the homes band: gas from the tanks first, then the rooms next door down to events.json `refill_o2_floor_kpa`.
 - A scenario's pad gets spares with `"start": { "spares_kg": N }` on its building.
 - Hull patch kits: the pad's `patch_kit` store (`"start": { "patch_kit_kg": 2 }` is four). One mends one hole.
 - A scenario's `"running_h": N` (default 0) opens the colony as if it had run N hours: every generator standing at the start is that far into its life, so a reactor is past its ramp at the first tick (the dev colonies use it so they open settled).
+
+## people.json: who they are and how they feel
+
+Needs settle and moods follow once an hour, in bulk (`src/Sim/People.cs`). `*_low` / `*_high`: what an empty or a full need does to where a
+mood is heading; `*_settle_sols`, `*_fade_sols`: how fast. `traits`: `weights` on the pulls (food, water, rest, comfort, company, clean,
+storm), a standing `mood`, `clash` (never both), `down_only` (weighs only what pulls down), `from_earth` (never on the Mars-born). `births`
+and what follows it: children (`src/Sim/Births.cs`). hints.json `comfort` says what HALE-9 offers for the crew's biggest grumble.
 
 ## Plants (industry)
 

@@ -16,6 +16,9 @@ public static class Rates
     /// (an experiment's water that goes back to the dirty tank) and the fume hood (the water it burns, vented). Their flows are as written.</summary>
     public const string LabBench = "lab_bench", LabDraw = "lab_draw", LabBurn = "lab_burn";
 
+    /// <summary>A converter that runs as far as the spots of the place that names it are taken (Leisure.cs). Its flows are as written, for all of them.</summary>
+    public const string InUse = "in_use";
+
     /// <summary>A converter's lab role: 0 none, 1 bench, 2 wet bench, 3 fume hood.</summary>
     public static byte LabRole(string? law) => law switch { LabBench => 1, LabDraw => 2, LabBurn => 3, _ => 0 };
 
@@ -57,7 +60,7 @@ public static class Rates
         }
         if (part.Law == "crop") return CropFlows(data, part);
         // the science lab's parts (Tech.cs): as written at full run; the lab job sets how hard they want to run
-        if (part.Law is not (null or "fixed" or LabBench or LabDraw or LabBurn)) throw new DataException($"{part.Name}: unknown converter law '{part.Law}'");
+        if (part.Law is not (null or "fixed" or InUse or LabBench or LabDraw or LabBurn)) throw new DataException($"{part.Name}: unknown converter law '{part.Law}'");
         return (part.In, part.Out);
     }
 

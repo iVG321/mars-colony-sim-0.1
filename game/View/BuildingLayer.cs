@@ -265,6 +265,7 @@ public sealed partial class BuildingLayer : Node3D
         "amine_scrubber" => 2.1f, "gas_tanks" => 1.4f,   // old devices.json view.height of each (the air pass)
         "habitat_inflatable" => 5.6f, "habitat_vault" => 3.0f, "habitat_gallery" or "habitat_complex" => 3.6f, "passage" => 2.2f, "passage_buried" => 2.4f,   // habitats (12-21)
         "greenhouse" or "grow_bay" => 2.8f, "farm_hall" => 4.6f, "algae_tanks" => 2.2f, "protein_plant" => 3.2f, "food_works" => 6.0f,   // the food ladder (old view.height)
+        "wash_booth" or "gym_room" => 3.0f,
         _ => 2.5f,
     };
 

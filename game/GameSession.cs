@@ -208,6 +208,7 @@ public partial class GameSession : Node3D
         _locks.Build(s, _data);
         if (args.TryGetValue("roofs", out var roofs)) { _roofsPinned = true; _buildings.SetCutaway(roofs == "off"); }
         _crew = new CrewLayer();
+        CrewLayer.ChildHeight = (float)_data.People.Num("child_height"); CrewLayer.SolS = s.SolS;
         AddChild(_crew);
         _crates = new CrateLayer();
         _crates.Setup(_data);

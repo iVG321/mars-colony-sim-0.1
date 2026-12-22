@@ -10,6 +10,45 @@ namespace MarsColony.Advice;
 /// </summary>
 public static partial class Deck
 {
+    /// <summary>What the account can be kept for, the first that applies first.</summary>
+    enum SaveFor { Nothing, Air, Power, Home, Lead }
+
+    /// <summary>What Mission Support is kept for, in order: air for the heads here and coming; the power source that ends short nights (a home
+    /// would only sink them deeper); bunks for a crew on its way; a lead to build. The first is what the account waits for: nothing after it is
+    /// bought from its money, and comfort comes after them all.</summary>
+    static List<(SaveFor For, DepotSnap Line)> SavingOrder(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st, DepotSnap? air, bool shortNights)
+    {
+        var list = new List<(SaveFor, DepotSnap)>();
+        void Then(SaveFor what, DepotSnap? line) { if (line != null) list.Add((what, line)); }
+        Then(SaveFor.Air, air);
+        if (shortNights) Then(SaveFor.Power, LeadAtDepot(s, data, st, k => data.Buildings[k].IsPowerSource));
+        Then(SaveFor.Home, HomeToSaveFor(s, data, st));
+        Then(SaveFor.Lead, LeadAtDepot(s, data, st, k => true, toSave: true));
+        return list;
+    }
+
+    /// <summary>What would ease the crew's biggest grumble (hints.json comfort): its kit on the pad, else bought with money to spare over what is
+    /// kept for and comfort_keep_ms. Null when nothing the player can do now would.</summary>
+    static Need? Comfort(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st, List<(SaveFor For, DepotSnap Line)> keep, Func<IEnumerable<string>, DepotSnap?> buyable)
+    {
+        if (!data.Hints.Comfort.TryGetValue(s.Crew.MoodCause.ToString().ToLowerInvariant(), out var kinds)) return null;
+        foreach (var kind in kinds)
+        {
+            var def = data.Buildings[kind];
+            double spots = def.Parts.Where(p => p.Type == PartType.Place).Sum(p => p.Get("seats", 0));
+            int have = s.Buildings.Count(b => b.Kind == kind && b.Work is not { Down: true });
+            if (!def.IsHome && have * spots * data.Hints.ComfortPerSpot >= s.Crew.Alive || s.Buildings.Any(b => b.Kind == kind && b.Work != null)) continue;
+            string title = $"On the crew's minds: {ColonyCause(s)}", name = def.Name.ToLowerInvariant();
+            if (KitsWaiting(s, data, st, kind) > 0)
+                return new Need(title, $"a {name} kit waits on the pad", Tone.Notice, "crew", null) { Verb = "Place " + name, Press = "place:" + kind };
+            if (def.IsHome || s.Earth is not { } e || e.Drops.Any(x => !x.Down && x.Item == "kit:" + kind)) continue;
+            if (buyable(new[] { "kit:" + kind }) is { } d && e.MsHeld - d.Price >= data.Hints.ComfortKeepMs + (keep.Count > 0 ? keep[0].Line.Price : 0))
+                return new Need(title, $"a {name} would ease it; the depot sells the kit", Tone.Notice, "crew", null)
+                    { Verb = string.Format(Inv, "Buy {0} · {1:0} {2}", d.Label.ToLowerInvariant(), d.Price, e.Unit), Press = "depot:" + d.Item };
+        }
+        return null;
+    }
+
     /// <summary>The hints now, most pressing first: a storm the battery will not carry, spares running out, bunks for a crew ship ahead,
     /// the next goal's building, Mission Support to spend. Each press appears once.</summary>
     public static IReadOnlyList<Need> Hints(ColonySnapshot s, ForecastSnapshot? f, GameData data)
@@ -46,12 +85,11 @@ public static partial class Deck
         }
 
         var st = Stores(s);
-        // what the account is kept for, in this order: air for the heads here and coming, the power source that ends short nights (a home would
-        // only sink them deeper), bunks for a crew on its way, a lead to build; the greenhouse and the odds and ends after them
         var air = AirAhead(s, data, st);
-        bool airFirst = air?.SaveFor != null;
-        bool powerFirst = !airFirst && shortNights && LeadAtDepot(s, data, st, k => data.Buildings[k].IsPowerSource) != null;
-        var savingHome = airFirst || powerFirst ? null : HomeToSaveFor(s, data, st);
+        var keep = SavingOrder(s, data, st, air?.SaveFor, shortNights);
+        var first = keep.Count > 0 ? keep[0].For : SaveFor.Nothing;
+        bool airFirst = first == SaveFor.Air, powerFirst = first == SaveFor.Power;
+        var savingHome = first == SaveFor.Home ? keep[0].Line : null;
         var placed = new Dictionary<string, int>(StringComparer.Ordinal);   // standing or raised, per kind
         var raising = new Dictionary<string, int>(StringComparer.Ordinal);  // sites still being raised: their kits are spoken for
         foreach (var b in s.Buildings)
@@ -158,6 +196,9 @@ public static partial class Deck
                 $"{Plural(e.BunksFree, "free bunk")}: it parks in orbit until there is room", inSols <= h.BunksLeadSols / 4 ? Tone.Warning : Tone.Notice, "crew", null)));
         }
 
+        // babies: on the way, born, grown up; and one due soon with no bunk
+        foreach (var n in BirthNeeds(s, f, data, st)) Add(n);
+
         // the next goal that is a building: put it in the hand
         if (e != null)
             foreach (var g in e.Goals)
@@ -226,9 +267,9 @@ public static partial class Deck
         // Mission Support to spend: a depot drop worth having now
         // a lead the hints build (hints.json lead_builds), open with its kit only at the depot and not affordable yet: save for it, no spend hint
         // (or a ship brings it there soon, hints.json save_ahead_sols: the reactor's price is most of what the mid game pays)
-        var savingFor = LeadAtDepot(s, data, st, powerFirst ? k => data.Buildings[k].IsPowerSource : k => true, toSave: true);
+        var savingFor = powerFirst ? LeadAtDepot(s, data, st, k => data.Buildings[k].IsPowerSource, toSave: true) : first == SaveFor.Lead ? keep[0].Line : null;
         // an idle lab earns it: each experiment pays Earth's points once (tech.json), the best paid hour first
-        var wanted = air?.SaveFor ?? (savingHome != null && savingHome.Price > e!.MsHeld ? savingHome : savingFor);
+        var wanted = keep.FirstOrDefault(k => k.Line.Price > e!.MsHeld).Line;
         if (wanted != null && e!.MsHeld < wanted.Price && Earns(s) is { } exp)
             Add(new Need(string.Format(Inv, "The lab is idle: {0} pays {1:0} {2}", exp.Label, exp.Points * s.Tech!.PointsToMs, e.Unit),
                 string.Format(Inv, "towards the {0}, {1:0} of {2:0} saved; {3:0} kg of clean water used up", wanted.Label.ToLowerInvariant(), e.MsHeld, wanted.Price, exp.LostKg), Tone.Notice, "ms", null)
@@ -257,6 +298,8 @@ public static partial class Deck
             if (kgS > 0 && wantKg / (kgS * s.SolS) is var sols && sols > h.MetalMoreSols && KindOffer(s, data, st, h.MetalKinds) is { Press: not null } more)
                 Add(more.On(new Need("Building sites wait for steel", string.Format(Inv, "they want {0:0} kg more, {1:0} sols of the {2}s' work round the clock", wantKg, sols, KindWord(data, h.MetalKinds[0])), Tone.Notice, "industry", null)));
         }
+        // comfort, last: somewhere to wash or work out once that is the crew's biggest grumble, from the pad or with money nothing above is kept for
+        if (!shortNights && !airFirst && f is not { DeathsAhead: > 0 } && Comfort(s, data, st, keep, Buyable) is { } comfort) Add(comfort);
         if (e != null && e.MsHeld >= h.SpendFromMs && !saving && savingHome == null)
         {
             // a storm still ahead that a drop beats down: its picks first, and the line says so

@@ -40,12 +40,16 @@ public sealed partial class Colony
     {
         _bed = (int[])o._bed.Clone(); _bedSlot = (int[])o._bedSlot.Clone(); _doseMsv = (double[])o._doseMsv.Clone();
         CopyRest(o);
+        CopyPeople(o);
+        CopyBirths(o);
     }
 
     void GrowHomes(int k)
     {
         _bed = Grow(_bed, k, -1); _bedSlot = Grow(_bedSlot, k, 0); _doseMsv = Grow(_doseMsv, k, 0.0);
         GrowRest(k);
+        GrowPeople(k);
+        GrowBirths(k);
         GrowFlare(k);
     }
 
@@ -206,7 +210,7 @@ public sealed partial class Colony
     }
 
     /// <summary>Crew body heat into a volume (W): the colonists standing in it.</summary>
-    double BodiesW(int v) => v < _volBodies.Length ? _volBodies[v] * M.CrewHeatW : 0;
+    double BodiesW(int v) => v < _volBodies.Length ? _volBodies[v] * M.CrewHeatW + UseHeatW(v) : 0;
 
     /// <summary>The dose each living colonist takes this tick: the building they stand in, or the open ground's.</summary>
     void DoseTick(double dt)

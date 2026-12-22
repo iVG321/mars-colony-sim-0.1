@@ -11,7 +11,7 @@ namespace MarsColony.Sim;
 /// </summary>
 public sealed partial class Colony
 {
-    const ulong DrawStorm = 1, DrawFlare = 2, DrawStrike = 3;
+    const ulong DrawStorm = 1, DrawFlare = 2, DrawStrike = 3, DrawPerson = 4;
 
     [NotSaved] bool _sealed;   // a forecast's copy: no event comes in it that has not been announced
 

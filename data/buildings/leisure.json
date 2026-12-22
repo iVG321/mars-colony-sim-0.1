@@ -1,0 +1,207 @@
+{
+  "_about": "Rooms people use in their own time (Leisure.cs). A place part with serves wash or exercise gives the spots and how long a session is; the converter it names (law in_use) is what the use costs with every spot taken, and runs as far as they are. No medbay: nothing in 0.1 today for it to treat (docs/journal/people.md).",
+  "wash_station": {
+    "header": {
+      "name": "Wash station",
+      "footprint": [
+        3,
+        3
+      ],
+      "clearance": {
+        "all": 2
+      },
+      "docks": [
+        "w",
+        "e",
+        "n",
+        "s"
+      ],
+      "ports": [
+        "power",
+        "air",
+        "water"
+      ],
+      "build_cost": {
+        "kit_kg": 800,
+        "crates": 2,
+        "crew_hours": 10,
+        "crew": 1,
+        "power_kw": 0.5
+      },
+      "build_note": "Kit 800 kg (old wash_station mass, placeholder). 10 crew-hours, placeholder",
+      "menu": "habitat",
+      "blurb": "Two showers. Everyone washes here once a sol or so, half an hour, 2.7 kg of clean water each: it goes to the dirty tank and back through the recycler. Being clean lifts their mood. It gives way when the water runs low.",
+      "unlock": "life",
+      "model": "wash_booth",
+      "source": "Old devices.json wash_station (placeholders): 3 x 3 x 3 m, 27 m3, 54 m2 of wall, 0.5 MJ/K, two spots, half an hour and 5.4 kg/h of clean water a wash, 300 W a spot, cabin systems 4 W/m3. Leak 0.1%/sol as the base"
+    },
+    "parts": [
+      {
+        "part": "sensor",
+        "law": "hatch",
+        "note": "Hears a hole in the wall and shuts the room's hatches once everyone is out (events.json hull_strikes)"
+      },
+      {
+        "part": "air_volume",
+        "volume_m3": 27,
+        "leak_per_sol": 0.001
+      },
+      {
+        "part": "heat",
+        "wall_u": 0.15,
+        "wall_m2": 54,
+        "heat_capacity_mj_k": 0.5,
+        "heater_kw": 1.1,
+        "radiator_m2": 5,
+        "emissivity": 0.9,
+        "loop_approach_k": 3,
+        "pump_kw": 0.08,
+        "note": "54 m2 of wall (old) under 0.1's 10 cm blanket, U 0.15 (old 0.3). Heater U x A x 130 K. Radiator for the showers' 0.6 kW, the washers and the systems (placeholder)"
+      },
+      {
+        "part": "place",
+        "serves": "wash",
+        "of": "Showers",
+        "seats": 2,
+        "session_h": 0.5,
+        "note": "Two spots, half an hour a wash (old cycle)"
+      },
+      {
+        "part": "converter",
+        "name": "Showers",
+        "law": "in_use",
+        "min_load": 0,
+        "in": {
+          "power_kw": 0.6,
+          "water_clean_kg_h": 10.8
+        },
+        "out": {
+          "water_dirty_kg_h": 10.8
+        },
+        "note": "Both spots taken: 300 W and 5.4 kg of clean water an hour each (old), all of it back as dirty water"
+      },
+      {
+        "part": "converter",
+        "name": "Cabin systems",
+        "law": "fixed",
+        "min_load": 1,
+        "in": {
+          "power_kw": 0.108
+        },
+        "out": {}
+      },
+      {
+        "part": "wear",
+        "of": "Showers",
+        "life_run_h": 4000,
+        "spares_kg": 20,
+        "repair_h": 2,
+        "note": "Pumps and heads. Placeholder"
+      }
+    ]
+  },
+  "gym": {
+    "header": {
+      "name": "Gym",
+      "footprint": [
+        4,
+        4
+      ],
+      "clearance": {
+        "all": 2
+      },
+      "docks": [
+        "w",
+        "e",
+        "n",
+        "s"
+      ],
+      "ports": [
+        "power",
+        "air",
+        "water"
+      ],
+      "build_cost": {
+        "kit_kg": 1500,
+        "crates": 3,
+        "crew_hours": 16,
+        "crew": 1,
+        "power_kw": 0.5
+      },
+      "build_note": "Kit 1,500 kg (old gym mass, placeholder). 16 crew-hours, placeholder",
+      "menu": "habitat",
+      "blurb": "Two exercise machines. An hour's workout every other sol or so lifts a mood, and there is company. Whoever works out breathes four times the air: more O2, CO2, heat, water and food.",
+      "unlock": "life",
+      "model": "gym_room",
+      "source": "Old devices.json gym (placeholders): 4 x 4 x 3 m, 48 m3, 80 m2 of wall, 0.8 MJ/K, two spots, 400 W a machine, an hour a session, cabin systems 4 W/m3; constants crew_activity exercise 600 W of body heat, 0.5 kg/h of sweat. Leak 0.1%/sol as the base"
+    },
+    "parts": [
+      {
+        "part": "sensor",
+        "law": "hatch",
+        "note": "Hears a hole in the wall and shuts the room's hatches once everyone is out (events.json hull_strikes)"
+      },
+      {
+        "part": "air_volume",
+        "volume_m3": 48,
+        "leak_per_sol": 0.001
+      },
+      {
+        "part": "heat",
+        "wall_u": 0.15,
+        "wall_m2": 80,
+        "heat_capacity_mj_k": 0.8,
+        "heater_kw": 1.6,
+        "radiator_m2": 9,
+        "emissivity": 0.9,
+        "loop_approach_k": 3,
+        "pump_kw": 0.12,
+        "note": "80 m2 of wall (old) at U 0.15 (old 0.3). Heater U x A x 130 K. Radiator for two machines and two people working out, 2.2 kW (placeholder)"
+      },
+      {
+        "part": "place",
+        "serves": "exercise",
+        "of": "Exercise",
+        "seats": 2,
+        "session_h": 1,
+        "body_heat_kw": 0.48,
+        "note": "Two machines, an hour a session (old block). Body heat: 600 W working out less the 120 W everyone gives off anyway (old crew_activity)"
+      },
+      {
+        "part": "converter",
+        "name": "Exercise",
+        "law": "in_use",
+        "min_load": 0,
+        "in": {
+          "power_kw": 0.8,
+          "o2_kg_h": 0.236,
+          "food_kg_h": 0.22125,
+          "water_clean_kg_h": 1.0
+        },
+        "out": {
+          "co2_kg_h": 0.3245,
+          "water_dirty_kg_h": 1.13275
+        },
+        "note": "Both spots taken. 480 W more than at rest burns 0.111 kg of food an hour each (glucose, 15.6 MJ/kg: C6H12O6 + 6 O2 -> 6 CO2 + 6 H2O, by mass 0.9375 food + 1 O2 -> 1.375 CO2 + 0.5625 water). Sweat 0.5 kg/h each (old), drunk again and back through the dirty tank. Derived"
+      },
+      {
+        "part": "converter",
+        "name": "Cabin systems",
+        "law": "fixed",
+        "min_load": 1,
+        "in": {
+          "power_kw": 0.192
+        },
+        "out": {}
+      },
+      {
+        "part": "wear",
+        "of": "Exercise",
+        "life_run_h": 4000,
+        "spares_kg": 20,
+        "repair_h": 2,
+        "note": "Bearings and belts. Placeholder"
+      }
+    ]
+  }
+}
