@@ -23,7 +23,7 @@ public static class GameSettings
     public static bool AutoSlow { get; private set; } = true;
     public const int SlowAboveIndex = 2, SlowToIndex = 1;   // ladder indices: above 3x, down to 1x (the old game's rule)
     /// <summary>0 to 1: everything, then the world (wind, machines, boots), HALE-9's signals and the console's clicks.</summary>
-    public static float Volume { get; private set; } = 0.8f;
+    public static float Volume { get; private set; } = 1f;
     public static float WorldVolume { get; private set; } = 1f;
     public static float SignalVolume { get; private set; } = 1f;
     public static float UiVolume { get; private set; } = 1f;
@@ -81,7 +81,7 @@ public static class GameSettings
     /// <summary>The levels in the data are another set than the saved balance was made for: it is worked in by now, so it starts from 100 again.</summary>
     public static void BalanceFor(int standard) { if (BalanceStandard != standard) Balance.Clear(); BalanceStandard = standard; }
     /// <summary>Every volume and the whole balance as the game comes.</summary>
-    public static void StandardSound() { Balance.Clear(); Muted = false; SetVolumes(0.8f, 1, 1, 1); Save(); }
+    public static void StandardSound() { Balance.Clear(); Muted = false; SetVolumes(1, 1, 1, 1); Save(); }
     /// <summary>All of it in one line, to send to whoever sets the game's own levels.</summary>
     public static string SoundLine(SoundBook book) => string.Format(Inv, "mars sound v{0}: all {1:0}, world {2:0}, hale9 {3:0}, console {4:0} | ", book.Standard, Volume * 100, WorldVolume * 100, SignalVolume * 100, UiVolume * 100)
         + string.Join(", ", book.Groups.Select(g => $"{g.Id} {BalanceOf(g.Id)}"));
