@@ -43,12 +43,13 @@ public static partial class Deck
             var other = s.Vehicles.FirstOrDefault(x => x.Radar > 0);
             state.Add(new DeckRow("Surveys", other != null ? $"no, take the {other.Name}" : "no, no radar", Tone.Notice, "It has no ground radar, so driving it maps nothing"));
         }
-        bool battLimit = v.ReachBatteryM <= v.ReachDarkM;
+        bool night = v.DrivesAtNight;   // the dark does not stop it
+        bool battLimit = night || v.ReachBatteryM <= v.ReachDarkM;
         var reach = new List<DeckRow>
         {
-            new("Reach", string.Format(Inv, "{0:0.0} km", Math.Min(v.ReachBatteryM, v.ReachDarkM) / 1000), Tone.Calm, battLimit ? "Its battery is the limit (keeping the reserve): the dashed ring" : "Daylight is the limit (back before dark): the dashed ring"),
+            new("Reach", string.Format(Inv, "{0:0.0} km", (night ? v.ReachBatteryM : Math.Min(v.ReachBatteryM, v.ReachDarkM)) / 1000), Tone.Calm, battLimit ? "Its battery is the limit (keeping the reserve): the dashed ring" : "Daylight is the limit (back before dark): the dashed ring"),
             new("On one charge", double.IsInfinity(v.ReachBatteryM) ? "no battery" : string.Format(Inv, "{0:0.0} km out", v.ReachBatteryM / 1000)),
-            new("Before dark", v.ToDarkS > 0 ? string.Format(Inv, "{0:0.0} km out · dark in {1}", v.ReachDarkM / 1000, Hours(v.ToDarkS)) : "dark now", v.ToDarkS > 0 ? Tone.Calm : Tone.Notice),
+            night ? new("At night", "drives on", Tone.Good, "It needs no driver and no daylight") : new("Before dark", v.ToDarkS > 0 ? string.Format(Inv, "{0:0.0} km out · dark in {1}", v.ReachDarkM / 1000, Hours(v.ToDarkS)) : "dark now", v.ToDarkS > 0 ? Tone.Calm : Tone.Notice),
         };
         var cols = new List<DeckColumn> { new("VEHICLE", state), new("REACH", reach) };
         if (route is { } r && routePoints > 0)

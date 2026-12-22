@@ -23,9 +23,9 @@ public static partial class Deck
     static string Pickup(ColonySnapshot s, GameData data, BuildingSnap b, double waits, double kgPerSol)
     {
         if (s.Vehicles.FirstOrDefault(v => v.HaulFrom == b.Id) is { } on)
-            return on.Moving ? string.Format(Inv, "{0} on its way{1}", on.Name, double.IsNaN(on.ArriveS) ? "" : ", there in " + Hours(on.ArriveS - s.TimeS)) : on.Status.Contains("loading", StringComparison.Ordinal) ? $"{on.Name} loads now" : $"{on.Name}: waiting for a driver";
+            return on.Moving ? double.IsNaN(on.ArriveS) || on.ArriveS <= s.TimeS || on.CargoKg > 1 ? "on its way now" : "in " + Hours(on.ArriveS - s.TimeS) : on.Status.Contains("loading", StringComparison.Ordinal) ? "loading now" : "waits for a driver";
         var haulers = s.Vehicles.Where(v => v.CargoCapKg > 0 && data.Vehicles.ContainsKey(v.Kind)).OrderBy(v => v.HasSeat ? 1 : 0).ToList();
-        if (haulers.Count == 0) return "nothing here can fetch it: it takes a haul rover";
+        if (haulers.Count == 0) return "no haul rover here";
         var by = haulers.FirstOrDefault(v => !v.KeepsToTracks || v.Waits?.Contains("no worn track", StringComparison.Ordinal) != true) ?? haulers[0];
         double cap = b.Stores.Where(x => x.Resource == "water_clean").Sum(x => x.Capacity);
         double load = data.Vehicles[by.Kind].Cargo!.Get("haul_trigger", data.VehicleRules!.Need("haul_trigger")) * Math.Min(by.CargoCapKg, cap);

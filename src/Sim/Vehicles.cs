@@ -852,7 +852,7 @@ public sealed partial class Colony
                 Model = def.Model, LengthM = def.FootprintD, WidthM = def.FootprintW, Last = (VehicleWord)_vWhy[v],
                 CargoKg = CargoKg(v), CargoCapKg = CargoCap(v), CargoRes = CargoTop(v) is var ct and >= 0 ? m.ResId[ct] : null,
                 CargoName = CargoTop(v) is var cn and >= 0 ? m.Data.Resources[m.ResId[cn]].Name : null,
-                Waits = HaulWaitWords(v), KeepsToTracks = def.KeepsToTracks,
+                Waits = HaulWaitWords(v), KeepsToTracks = def.KeepsToTracks, DrivesAtNight = def.DrivesAtNight,
                 TrackShare = path != null && Roads() is { } rd2 ? rd2.ShareOn(path, (int)VR.Need("track_stage")) : double.NaN,
                 HaulFrom = _vHaul[v] != HaulNone ? _vHaulFrom[v] : null, HaulTo = _vHaul[v] != HaulNone ? _vHaulTo[v] : null,
             });

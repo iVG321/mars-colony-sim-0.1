@@ -80,6 +80,8 @@ public sealed record VehicleSnap(string Id, string Kind, string Name, string Sit
     public DrivePath? Path { get; init; }
     public double PathStartS { get; init; }
     public double ArriveS { get; init; } = double.NaN;
+    /// <summary>The dark does not stop it (no driver, no need of the sun).</summary>
+    public bool DrivesAtNight { get; init; }
     public double ReachBatteryM { get; init; }
     public double ReachDarkM { get; init; }
     public double ToDarkS { get; init; }

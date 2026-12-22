@@ -108,7 +108,7 @@ public sealed partial class Ghost : Node3D
             _blocker.MaterialOverride = _lineBad;
             _blocker.Position = new Vector3((float)blocker.X, (float)blocker.Z + 0.08f, (float)-blocker.Y);
         }
-        _label.Text = $"{def.Name}\n{words}";
+        _label.Text = $"{def.Name}\n{words.Replace(". ", ".\n").Replace("; no power", ";\nno power")}";
         _label.Modulate = check.Ok ? new Color(0.78f, 1f, 0.78f) : new Color(1f, 0.72f, 0.66f);
         _label.Position = new Vector3((float)x, z + height + 1.5f, (float)-y);
     }

@@ -512,6 +512,7 @@ public static partial class Deck
         var gives = new Dictionary<string, double>(StringComparer.Ordinal);
         foreach (var fl in b.Flows)
         {
+            if (fl.Part == "Loading") continue;   // what a trailer takes away here is no intake: the well's and the drill's pickup rows say it
             string key = fl.Vent ? fl.Resource + "|vent" : fl.Resource;
             var d = fl.PerS < 0 ? takes : gives;
             d[key] = d.GetValueOrDefault(key) + Math.Abs(fl.PerS);
