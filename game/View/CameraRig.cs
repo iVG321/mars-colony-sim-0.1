@@ -30,6 +30,9 @@ public sealed partial class CameraRig : Node3D
     /// <summary>Where the camera follows (world), or null. Panning lets go.</summary>
     public Func<Vector3?>? Follow;
     float _wantDistance = 55f;
+    /// <summary>The ground's height at a scene point (x, z): the focus rides on it, eased, and the lens never goes under it.</summary>
+    public Func<float, float, float>? Ground;
+    float _groundY = float.NaN;
     Vector3 _zoomAt;      // the ground under the mouse when the wheel turned
     bool _zoomToward;
 
@@ -99,7 +102,7 @@ public sealed partial class CameraRig : Node3D
             if (_zoomToward && Follow == null) Focus += (_zoomAt - Focus) * (1 - Distance / before);
         }
         if (Follow?.Invoke() is { } f) Focus = Focus.Lerp(new Vector3(f.X, 0, f.Z), 1 - Mathf.Exp(-6f * dt));
-        Place();
+        Place(dt);
     }
 
     void Pan(Vector2 d)
@@ -153,14 +156,19 @@ public sealed partial class CameraRig : Node3D
         var from = Camera.ProjectRayOrigin(at);
         var dir = Camera.ProjectRayNormal(at);
         _zoomToward = dir.Y < -0.05f && notches > 0;
-        if (_zoomToward) _zoomAt = from + dir * (-from.Y / dir.Y);
+        // on the level plane the camera turns about: the spot under the mouse stays under it whatever the ground does
+        if (_zoomToward) _zoomAt = (from + dir * ((_groundY - from.Y) / dir.Y)) with { Y = 0 };
     }
 
-    void Place()
+    void Place(float dt = 0)
     {
         if (Camera == null) return;
+        float g = Ground?.Invoke(Focus.X, Focus.Z) ?? 0;
+        _groundY = dt <= 0 || float.IsNaN(_groundY) ? g : Mathf.Lerp(_groundY, g, 1 - Mathf.Exp(-5f * dt));
         // a basis from the angles, not a look-at: straight down (90°) has no up vector to look along
         var basis = Basis.FromEuler(new Vector3(-Pitch, Yaw, 0));
-        Camera.Transform = new Transform3D(basis, Focus + basis.Z * Distance);
+        var at = Focus + new Vector3(0, _groundY, 0) + basis.Z * Distance;
+        if (Ground != null) at.Y = Mathf.Max(at.Y, Ground(at.X, at.Z) + 1.5f);
+        Camera.Transform = new Transform3D(basis, at);
     }
 }

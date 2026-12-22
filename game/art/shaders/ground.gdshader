@@ -40,9 +40,14 @@ uniform float storm = 0.0;
 uniform vec3 storm_dust : source_color = vec3(0.78, 0.45, 0.26);
 uniform vec2 storm_wind = vec2(9.0, 4.0);
 
+// the plan view (12-22): while a building is being placed, contours every half metre, amber on ground that slopes, red where it is too steep
+// or rocky to build on (COLOR.a = 0, from the same rules as the sim's check)
+uniform float plan_on = 0.0;
+
 varying vec3 world_pos;
 varying vec2 pattern;
 varying float skirt;
+varying float graded;   // ground levelled for a building: 1 on its pad, less on its banks
 
 // hashes without sin(): sin() of kilometre coordinates loses its precision and repeats in stripes
 float hash(vec2 p) {
@@ -135,6 +140,7 @@ void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     pattern = UV2;
     skirt = UV.x;   // the skirt past the map's edge (AddSkirt); 0 on the terrain itself
+    graded = UV.y;
 }
 
 void fragment() {
@@ -230,11 +236,24 @@ void fragment() {
         }
     }
 
+    // ground levelled for a building (12-22): cut, filled and rolled, so its stones are pressed in, it is a shade browner than the bright dust,
+    // and the blade's passes show as faint lines close in; the banks round it are the same soil lying loose
+    float pad = 0.0;
+    if (graded > 0.01) {
+        float fg = graded + (noise(p * 1.7 + 19.0) - 0.5) * 0.25;
+        pad = smoothstep(0.55, 0.8, fg);
+        float loose = smoothstep(0.1, 0.4, fg) * (1.0 - pad);
+        vec3 rolled = mix(vec3(tex_gain * 0.42) * ground_ref * ground_ref * vec3(1.9, 1.75, 1.7), c, 0.45);
+        float pass = sin(p.y * 9.0 + 0.6 * noise(p * 0.8)) * (1.0 - smoothstep(0.03, 0.14, mpx));
+        c = mix(c, rolled * (0.96 + 0.05 * pass + 0.08 * noise(p * 0.7)), 0.85 * pad);
+        c = mix(c, c * vec3(0.8, 0.74, 0.72), 0.8 * loose);
+    }
+
     // patterned ground (polygon troughs over ground ice): wobbly, soft, broken troughs with a little mound in each polygon, never a paving of
     // straight lines. The patch's edge is frayed by noise so it melts into the plain instead of stopping on a circle
     float trough = 0.0, poly_w = 0.0;
     vec2 poly = vec2(1.0, 0.5);
-    float flat_wear = 1.0 - max(road, 0.6 * track);
+    float flat_wear = 1.0 - max(max(road, 0.6 * track), 0.9 * pad);
     if (pattern.x > 0.01) {
         vec2 q = p / pattern.y;
         q += (vec2(noise(q * 1.3 + 5.0), noise(q * 1.3 + 9.0)) - 0.5) * 0.45 + (vec2(noise(q * 4.7), noise(q * 4.7 + 3.0)) - 0.5) * 0.1;
@@ -326,6 +345,23 @@ void fragment() {
         ice_glow = ramp * a * ice_full * 0.5;   // lit by the orange sky alone the blue ramp reads as pink
     }
 
+    vec3 plan_glow = vec3(0.0);
+    if (plan_on > 0.01) {
+        float deg = degrees(acos(clamp(normalize(up0).y, 0.0, 1.0)));
+        float no = smoothstep(0.5, 0.8, 1.0 - clamp(COLOR.a, 0.0, 1.0));
+        vec3 tint = mix(vec3(0.95, 0.7, 0.2), vec3(0.85, 0.08, 0.05), no);
+        float a = max(0.28 * smoothstep(5.0, 14.0, deg), 0.5 * no) * plan_on;
+        c = mix(c, tint, a);
+        // contours: thin every half metre, stronger every two, gone where they would crowd into a smear
+        float hh = (world_pos.y + 0.25) * 2.0, fw = clamp(fwidth(hh), 0.0, 4.0);
+        float thin = fw < 1e-5 ? 0.0 : (1.0 - smoothstep(0.6, 1.6, min(abs(fract(hh - 0.5) - 0.5) / fw, 9.0))) * (1.0 - smoothstep(0.12, 0.35, fw));
+        float hb = hh * 0.25, fb = fw * 0.25;
+        float thick = fw < 1e-5 ? 0.0 : (1.0 - smoothstep(0.9, 2.2, min(abs(fract(hb - 0.5) - 0.5) / fb, 9.0))) * (1.0 - smoothstep(0.12, 0.35, fb));
+        float line = max(0.3 * thin, 0.6 * thick) * plan_on;
+        c = mix(c, vec3(1.0, 0.93, 0.8), line);
+        plan_glow = 0.08 * tint * a + 0.08 * vec3(1.0, 0.93, 0.8) * line;
+    }
+
     // bump from h (surface gradient): no tangents needed, NORMAL is in view space
     vec3 dpdx = dFdx(VERTEX), dpdy = dFdy(VERTEX);
     vec3 r1 = cross(dpdy, NORMAL), r2 = cross(NORMAL, dpdx);
@@ -334,7 +370,7 @@ void fragment() {
     NORMAL = normalize(abs(det) * NORMAL - grad);
     c = mix(c, haze_colour, smoothstep(0.0, 1.0, skirt));
     ALBEDO = c;
-    EMISSION = ice_glow;   // the Ice overlay reads at night too
+    EMISSION = ice_glow + plan_glow;   // the Ice overlay reads at night too
     ROUGHNESS = mix(mix(0.97, 0.86, road), 0.7, frost_cover);
     SPECULAR = 0.2;
 }

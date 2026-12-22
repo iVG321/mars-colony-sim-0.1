@@ -26,6 +26,10 @@ public static class Spots
         var same = by ?? s.Buildings.FirstOrDefault(b => b.Kind == kind);
         var home = s.Buildings.FirstOrDefault(b => b.Indoor);
         double cx = same?.X ?? home?.X ?? 0, cy = same?.Y ?? home?.Y ?? 0;
+        // level ground first; if none is near, the spot with the least levelling seen
+        const double littleS = 2 * 3600;
+        (double X, double Y, double Rot)? least = null;
+        double leastS = double.MaxValue;
         for (double r = same != null ? 2.5 : 15; r <= 120; r += 2.5)
         {
             int n = Math.Max(8, (int)(2 * Math.PI * r / 2.5));
@@ -33,9 +37,12 @@ public static class Spots
             {
                 double a = -Math.PI / 2 + 2 * Math.PI * k / n;
                 double x = Math.Round((cx + r * Math.Cos(a)) * 2) / 2, y = Math.Round((cy + r * Math.Sin(a)) * 2) / 2;
-                if (ColonyHost.CheckPlace(data, s, kind, x, y, 0, world).Ok) return (x, y, 0);
+                var c = ColonyHost.CheckPlace(data, s, kind, x, y, 0, world);
+                if (!c.Ok) continue;
+                if (c.Level.WorkS <= littleS) return (x, y, 0);
+                if (c.Level.WorkS < leastS) (leastS, least) = (c.Level.WorkS, (x, y, 0));
             }
         }
-        return null;
+        return least;
     }
 }

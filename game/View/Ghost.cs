@@ -1,11 +1,14 @@
 using MarsColony.Data;
 using MarsColony.Snapshot;
+using MarsColony.World;
 
 namespace MarsColony.View;
 
 /// <summary>
 /// The building being placed: its real model, see-through green where it fits and red where it does not, its footprint and its clearance ring
 /// drawn on the ground, the blocker outlined in red, and the placement rule's words over it ("too close to Wind turbine, needs 80 m"). The
+/// On a slope it stands at the level its ground will be made to, and the ground it needs shows what that takes: amber where soil comes off, blue
+/// where it goes on, deeper colour for more (a room that docks takes its neighbour's floor level, so it may be all one or the other). The
 /// words and the colour come from the same check the sim runs on the order (Placement.Check through the Host); the ghost decides nothing.
 /// </summary>
 public sealed partial class Ghost : Node3D
@@ -21,6 +24,9 @@ public sealed partial class Ghost : Node3D
     readonly StandardMaterial3D _portMat = Line(new Color(0.45f, 1f, 0.5f, 0.85f));
     readonly MeshInstance3D _turnPorts = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly StandardMaterial3D _turnMat = Line(new Color(1f, 0.85f, 0.25f, 0.9f));
+    readonly MeshInstance3D _soil = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Soil() };
+    (double X, double Y, double Hx, double Hy, double Z, Land? Land) _soilKey;
+    (double X, double Y, double Hx, double Hy, bool Ok, Land? Land) _footKey, _ringKey;
     readonly WorldTag _label = new() { Priority = 6 };
     Node3D? _shown;
 
@@ -36,8 +42,15 @@ public sealed partial class Ghost : Node3D
         NoDepthTest = true, RenderPriority = 6, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
     };
 
+    static StandardMaterial3D Soil() => new()
+    {
+        AlbedoColor = Colors.White, VertexColorUseAsAlbedo = true, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        CullMode = BaseMaterial3D.CullModeEnum.Disabled, RenderPriority = 4,
+    };
+
     public override void _Ready()
     {
+        AddChild(_soil);
         AddChild(_foot);
         AddChild(_ring);
         AddChild(_blocker);
@@ -65,34 +78,39 @@ public sealed partial class Ghost : Node3D
             _shown = node;
         }
         node.Visible = true;
+        var (hx, hy) = Placement.Half(def, rot);
+        // refused ground has no level: the ghost stands on the middle of it
+        float z = check.Ok ? (float)check.Level.Z : OnLand.At(x, y);
         var mat = check.Ok ? _okMat : _badMat;
         foreach (var child in node.GetChildren())
             if (child is MeshInstance3D mi && mi.MaterialOverride != mat) mi.MaterialOverride = mat;
-        node.Transform = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(-(float)rot)), new Vector3((float)x, 0.02f, (float)-y));
+        node.Transform = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(-(float)rot)), new Vector3((float)x, z + 0.02f, (float)-y));
 
-        var (hx, hy) = Placement.Half(def, rot);
-        _foot.Mesh = Outline((float)hx, (float)hy, 0.12f);
+        var footKey = (x, y, hx, hy, check.Ok, OnLand.Now);
+        if (footKey != _footKey) { _footKey = footKey; _foot.Mesh = OnLand.Frame(x, y, hx, hy, 0.12f); }
         _foot.MaterialOverride = check.Ok ? _lineOk : _lineBad;
-        _foot.Position = new Vector3((float)x, 0.06f, (float)-y);
+        var soilKey = (x, y, hx, hy, (double)z, OnLand.Now);
+        _soil.Visible = check.Ok && check.Level.WorkS > 0;
+        if (_soil.Visible && soilKey != _soilKey) { _soilKey = soilKey; _soil.Mesh = CutAndFill(x, y, hx, hy, z); }
         // the ring that matters: against the blocker, the gap it needs; else the kind's ring against anything
         double ring = check.Problem == PlaceProblem.Clearance ? check.NeedM : def.Clearance.All;
         _ring.Visible = ring > 0.05;
         if (_ring.Visible)
         {
-            _ring.Mesh = Outline((float)(hx + ring), (float)(hy + ring), 0.08f);
+            var ringKey = (x, y, hx + ring, hy + ring, true, OnLand.Now);
+            if (ringKey != _ringKey) { _ringKey = ringKey; _ring.Mesh = OnLand.Frame(x, y, hx + ring, hy + ring, 0.08f); }
             _ring.MaterialOverride = _ringMat;
-            _ring.Position = new Vector3((float)x, 0.05f, (float)-y);
         }
         _blocker.Visible = blocker != null;
         if (blocker != null)
         {
             _blocker.Mesh = Outline((float)blocker.HalfX + 0.3f, (float)blocker.HalfY + 0.3f, 0.18f);
             _blocker.MaterialOverride = _lineBad;
-            _blocker.Position = new Vector3((float)blocker.X, 0.08f, (float)-blocker.Y);
+            _blocker.Position = new Vector3((float)blocker.X, (float)blocker.Z + 0.08f, (float)-blocker.Y);
         }
         _label.Text = $"{def.Name}\n{words}";
         _label.Modulate = check.Ok ? new Color(0.78f, 1f, 0.78f) : new Color(1f, 0.72f, 0.66f);
-        _label.Position = new Vector3((float)x, height + 1.5f, (float)-y);
+        _label.Position = new Vector3((float)x, z + height + 1.5f, (float)-y);
     }
 
     /// <summary>The free hatches a room being placed may dock to (Placement.FreeDocks): a green square where it fits as it is turned now,
@@ -111,11 +129,11 @@ public sealed partial class Ghost : Node3D
         st.Begin(Mesh.PrimitiveType.Triangles);
         foreach (var f in at)
         {
-            float px = (float)f.X, pz = (float)-f.Y, h = 0.9f, t = 0.22f;
+            float px = (float)f.X, pz = (float)-f.Y, h = 0.9f, t = 0.22f, y = OnLand.At(f.X, f.Y);
             void Bar(float x0, float z0, float x1, float z1)
             {
-                st.AddVertex(new Vector3(x0, 0, z0)); st.AddVertex(new Vector3(x1, 0, z0)); st.AddVertex(new Vector3(x1, 0, z1));
-                st.AddVertex(new Vector3(x0, 0, z0)); st.AddVertex(new Vector3(x1, 0, z1)); st.AddVertex(new Vector3(x0, 0, z1));
+                st.AddVertex(new Vector3(x0, y, z0)); st.AddVertex(new Vector3(x1, y, z0)); st.AddVertex(new Vector3(x1, y, z1));
+                st.AddVertex(new Vector3(x0, y, z0)); st.AddVertex(new Vector3(x1, y, z1)); st.AddVertex(new Vector3(x0, y, z1));
             }
             Bar(px - h, pz - h, px + h, pz - h + t); Bar(px - h, pz + h - t, px + h, pz + h);
             Bar(px - h, pz - h, px - h + t, pz + h); Bar(px + h - t, pz - h, px + h, pz + h);
@@ -123,6 +141,32 @@ public sealed partial class Ghost : Node3D
         node.Mesh = st.Commit();
         node.MaterialOverride = mat;
         node.Position = new Vector3(0, 0.1f, 0);
+    }
+
+    static readonly Color CutColour = new(1f, 0.62f, 0.15f), FillColour = new(0.25f, 0.6f, 1f);
+
+    /// <summary>The ground a building needs, metre by metre: amber to come off, blue to go on (none within a few centimetres of level).</summary>
+    static ArrayMesh? CutAndFill(double x, double y, double hx, double hy, double z)
+    {
+        double w = hx + 1.5, h = hy + 1.5;   // with the shoulder kept flat round it
+        int nx = Math.Clamp((int)Math.Round(2 * w), 2, 60), ny = Math.Clamp((int)Math.Round(2 * h), 2, 60);
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        bool any = false;
+        for (int j = 0; j < ny; j++)
+            for (int i = 0; i < nx; i++)
+            {
+                double x0 = x - w + 2 * w * i / nx, x1 = x - w + 2 * w * (i + 0.86) / nx, y0 = y - h + 2 * h * j / ny, y1 = y - h + 2 * h * (j + 0.86) / ny;
+                double over = OnLand.At((x0 + x1) / 2, (y0 + y1) / 2) - z;
+                if (Math.Abs(over) < 0.06) continue;
+                st.SetColor((over > 0 ? CutColour : FillColour) with { A = (float)Math.Min(0.85, 0.25 + 0.5 * Math.Abs(over)) });
+                Vector3 On(double px, double py) => new((float)px, OnLand.At(px, py) + 0.1f, (float)-py);
+                Vector3 a = On(x0, y0), b = On(x1, y0), c = On(x1, y1), d = On(x0, y1);
+                st.AddVertex(a); st.AddVertex(b); st.AddVertex(c);
+                st.AddVertex(a); st.AddVertex(c); st.AddVertex(d);
+                any = true;
+            }
+        return any ? st.Commit() : null;
     }
 
     /// <summary>A rectangle of flat bars on the ground, half extents hx (x) by hy (north), bar width t.</summary>

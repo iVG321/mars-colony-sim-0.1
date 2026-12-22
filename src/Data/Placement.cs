@@ -1,19 +1,36 @@
 namespace MarsColony.Data;
 
 /// <summary>A building on the ground, for the placement rule: where it stands and what it is.</summary>
-public readonly record struct Footprint(string Id, string Kind, double X, double Y, double Rot);
+public readonly record struct Footprint(string Id, string Kind, double X, double Y, double Rot)
+{
+    /// <summary>The level it stands at (m): its pad's.</summary>
+    public double Z { get; init; }
+}
 
 public enum PlaceProblem { None, Overlap, Clearance, MustDock, OffGround, Unknown, Terrain, TooFar }
 
 /// <summary>What the placement rule says: fine, or the first blocker and the gap it needs (m) against the gap there is.
 /// TooFar: no building of BlockerKind within NeedM of it (a radiator panel away from its plant).
 /// OffGround: BlockerKind names the ground kind (data/ground.json) it must stand on. Terrain: the map says no (the World layer's words in
-/// BlockerKind: "on a crater rim", "off the flat build ground"); the sim and the host add that check after this one, Data cannot see the map.</summary>
+/// BlockerKind: "on a crater rim", "too steep"); the sim and the host add that check after this one, Data cannot see the map.</summary>
 public readonly record struct PlaceCheck(PlaceProblem Problem, string? BlockerId, string? BlockerKind, double NeedM, double GapM)
 {
     public bool Ok => Problem == PlaceProblem.None;
+    /// <summary>What the ground costs here (the World layer's answer, with the terrain check): its level and the crew's work to make it flat.</summary>
+    public LevelWork Level { get; init; }
     public static readonly PlaceCheck Fine = new(PlaceProblem.None, null, null, 0, 0);
 }
+
+/// <summary>Ground levelled for a building: its footprint (sim metres) and the height it stands at (m).</summary>
+public readonly record struct LevelPad(double X0, double Y0, double X1, double Y1, double Z)
+{
+    /// <summary>How much of the levelling is done, for a view that shows it happen (the sim counts a pad whole from the order).</summary>
+    public double Share { get; init; } = 1;
+}
+
+/// <summary>The ground a building needs levelled: the height it will stand at (m), the soil to move (m3), the rocks to clear and the crew's
+/// time for both (s). All 0 on the flat.</summary>
+public readonly record struct LevelWork(double Z, double SoilM3, int Rocks, double WorkS);
 
 /// <summary>
 /// The clearance rule, read from the HEADER only (no per-kind code). Every kind has a clearance ring (Clearance: against anything,
@@ -74,6 +91,16 @@ public static class Placement
             foreach (var q in Docks(b, bx, by, brot))
                 if (Math.Abs(p.X - q.X) < DockTouch && Math.Abs(p.Y - q.Y) < DockTouch && p.Nx * q.Nx + p.Ny * q.Ny < -0.5) return true;
         return false;
+    }
+
+    /// <summary>The buildings a kind standing at (x, y, rot) docks to: their hatches meet, so their floors must be on one level.</summary>
+    public static IEnumerable<Footprint> DockedTo(GameData data, string kind, double x, double y, double rot, IEnumerable<Footprint> others)
+    {
+        if (!data.Buildings.TryGetValue(kind, out var d) || d.Docks.Count == 0) yield break;
+        double reach = Math.Max(d.FootprintW, d.FootprintD);
+        foreach (var o in others)
+            if (data.Buildings.TryGetValue(o.Kind, out var od) && od.Docks.Count > 0 && Math.Abs(o.X - x) + Math.Abs(o.Y - y) <= 2 * (reach + Math.Max(od.FootprintW, od.FootprintD))
+                && Docked(d, x, y, rot, od, o.X, o.Y, o.Rot)) yield return o;
     }
 
     /// <summary>Does the footprint lie wholly inside one patch of its sits_on ground kind? (True for a kind that may stand anywhere.)</summary>

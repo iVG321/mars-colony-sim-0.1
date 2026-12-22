@@ -45,6 +45,8 @@ public sealed partial class Colony
     double[] _lX = null!, _lY = null!, _lRot = null!;
     byte[] _lState = null!;
     bool[] _lShut = null!;
+    double[] _lZ = null!, _lLevelS = null!;   // the level each building stands at (m) and the crew's work to level its ground (s)
+    double[] _oldPads = Array.Empty<double>(); // ground levelled for buildings since taken down (x0, y0, x1, y1, z each): it stays levelled
     string[] _ventLabels = null!; // the vent ledger's columns: outlive the converters that vent, so a load keeps them in order
     int _placed;           // buildings placed so far, for their ids
     int _layoutVersion;    // counts layout changes, so the view knows to redraw the buildings
@@ -217,18 +219,18 @@ public sealed partial class Colony
     void SetLayout(IReadOnlyList<LayoutEntry> entries)
     {
         int n = entries.Count;
-        _lKind = new string[n]; _lId = new string[n]; _lSite = new int[n]; _lX = new double[n]; _lY = new double[n]; _lRot = new double[n]; _lState = new byte[n]; _lShut = new bool[n];
+        _lKind = new string[n]; _lId = new string[n]; _lSite = new int[n]; _lX = new double[n]; _lY = new double[n]; _lRot = new double[n]; _lState = new byte[n]; _lShut = new bool[n]; _lZ = new double[n]; _lLevelS = new double[n];
         for (int i = 0; i < n; i++)
         {
             var e = entries[i];
-            _lKind[i] = e.Kind; _lId[i] = e.Id; _lSite[i] = e.Site; _lX[i] = e.X; _lY[i] = e.Y; _lRot[i] = e.Rot; _lState[i] = e.State; _lShut[i] = e.Shut;
+            _lKind[i] = e.Kind; _lId[i] = e.Id; _lSite[i] = e.Site; _lX[i] = e.X; _lY[i] = e.Y; _lRot[i] = e.Rot; _lState[i] = e.State; _lShut[i] = e.Shut; _lZ[i] = e.Z; _lLevelS[i] = e.LevelS;
         }
     }
 
     List<LayoutEntry> Entries()
     {
         var list = new List<LayoutEntry>(_lId.Length + 1);
-        for (int i = 0; i < _lId.Length; i++) list.Add(new LayoutEntry(_lKind[i], _lId[i], _lSite[i], _lX[i], _lY[i], _lRot[i], _lState[i], null) { Shut = _lShut[i] });
+        for (int i = 0; i < _lId.Length; i++) list.Add(new LayoutEntry(_lKind[i], _lId[i], _lSite[i], _lX[i], _lY[i], _lRot[i], _lState[i], null) { Shut = _lShut[i], Z = _lZ[i], LevelS = _lLevelS[i] });
         return list;
     }
 
@@ -238,7 +240,7 @@ public sealed partial class Colony
         _sites = o._sites;
         Plan = o.Plan.Clone();
         _tick = o._tick; _time = o._time; _worldSeed = o._worldSeed;
-        _lKind = o._lKind; _lId = o._lId; _lSite = o._lSite; _lX = o._lX; _lY = o._lY; _lRot = o._lRot; _lState = o._lState; _lShut = o._lShut; // replaced whole on a change, never written in place
+        _lKind = o._lKind; _lId = o._lId; _lSite = o._lSite; _lX = o._lX; _lY = o._lY; _lRot = o._lRot; _lState = o._lState; _lShut = o._lShut; _lZ = o._lZ; _lLevelS = o._lLevelS; _oldPads = o._oldPads; // replaced whole on a change, never written in place
         _placed = o._placed; _layoutVersion = o._layoutVersion; _ventLabels = o._ventLabels;
         _mHave = (double[])o._mHave.Clone(); _bDone = (double[])o._bDone.Clone(); _builtKg = o._builtKg;
         _level = (double[])o._level.Clone();
@@ -314,6 +316,8 @@ public sealed partial class Colony
 
     /// <summary>The map this colony stands on (World layer): baked once from the seed, shared by every copy, never changed.</summary>
     public MarsColony.World.WorldMap World => _sites.World;
+    /// <summary>The ground as the colony has levelled it (World/Land.cs): made with the layout, shared by every copy, never changed.</summary>
+    public MarsColony.World.Land Land => M.Land;
     public ulong WorldSeed => _worldSeed;
 
     /// <summary>A full copy of the state sharing the immutable model: what the forecast runs ahead on.</summary>

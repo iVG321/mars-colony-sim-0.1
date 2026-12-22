@@ -469,10 +469,25 @@ public sealed partial class Colony
         _cViaN[i] = (byte)nv;
         double dist = CrewMemberSnap.Length(fx, fy, x, y, via[..(2 * nv)]);
         _cX0[i] = fx; _cY0[i] = fy; _cT0[i] = t;
-        _cX1[i] = x; _cY1[i] = y; _cT1[i] = t + dist / _walkSpeed;
+        _cX1[i] = x; _cY1[i] = y; _cT1[i] = t + dist / _walkSpeed * (_cOut[i] ? Uphill(fx, fy, x, y, via[..(2 * nv)], dist) : 1);
         _cAt[i] = to;
         _cPhase[i] = OnLeg;
         _cNext[i] = _cT1[i];
+    }
+
+    /// <summary>How much longer an outside walk takes for the slopes on it (Tobler, World/Land.cs): 1 on the flat zone, a few reads each few metres off it.</summary>
+    double Uphill(double x0, double y0, double x1, double y1, ReadOnlySpan<double> via, double dist)
+    {
+        if (dist <= 0) return 1;
+        var land = M.Land;
+        double sum = 0, ax = x0, ay = y0;
+        for (int k = 0; k <= via.Length / 2; k++)
+        {
+            var (bx, by) = k < via.Length / 2 ? (via[2 * k], via[2 * k + 1]) : (x1, y1);
+            sum += Math.Sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) * land.WalkStretch(ax, ay, bx, by);
+            (ax, ay) = (bx, by);
+        }
+        return sum / dist;
     }
 
     /// <summary>The slot whose spot at a building is its middle one (spread 0 by an outdoor building and by a lock's outer door): every

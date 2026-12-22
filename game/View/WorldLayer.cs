@@ -22,11 +22,11 @@ public sealed partial class WorldLayer : Node3D
     /// <summary>The map's ground (World layer, drawn by <see cref="TerrainLayer"/>): the sim's own heights, rocks and craters.</summary>
     public TerrainLayer Terrain { get; private set; } = null!;
 
-    public void Build(MarsColony.World.WorldMap map, IEnumerable<Rect2> footprints)
+    public void Build(MarsColony.World.WorldMap map, MarsColony.World.Land land, IEnumerable<Rect2> footprints)
     {
         Terrain = new TerrainLayer();
         AddChild(Terrain);
-        Terrain.Build(map, footprints);
+        Terrain.Build(map, land, footprints);
         _sky = new ProceduralSkyMaterial
         {
             SkyTopColor = ViewStyle.DaySkyZenith, SkyHorizonColor = ViewStyle.DaySkyHorizon,

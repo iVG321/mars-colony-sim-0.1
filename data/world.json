@@ -30,10 +30,16 @@
       "note": "The baked grid's cell: height, ground kind and slope per cell. 4 km at 2 m is 4 M cells, about 28 MB"
     },
     "flat_margin": {
+      "value": 40,
+      "unit": "m",
+      "status": "lever",
+      "note": "The flat start zone is the box round every site's starting buildings and ground patches grown by this much: nothing is generated on it and its height is 0; past it the land fades in over terrain.zone_margin. Vehicles design step 4 (levelled pads) brought it in from 150 m: the start itself stays flat, and the base meets slopes as it grows. Lever: bigger is a gentler start"
+    },
+    "base_reach": {
       "value": 150,
       "unit": "m",
       "status": "lever",
-      "note": "Vehicles design step 1 (Ivo 2026-12-20: keep the start build zone flat, no pads yet): the flat build zone is the box round every site's buildings and ground patches grown by this much. Nothing is generated on it and its height is 0; past it the land fades in over terrain.zone_margin. Building outside it waits for levelled pads (design step 4)"
+      "note": "A building stands within this of another one at the base, edge to edge: cables and pipes have to reach it. The base grows outward as it is built; only a building on its own power (a dig site) stands farther out"
     },
     "default_seed": {
       "value": 20261220,
@@ -463,20 +469,13 @@
       }
     },
     "slopes": {
-      "_about": "Terrain slice 3 (2026-12-10): what the slope does (SimGround.cs). Heights are baked once per run onto the walking grid; nothing per tick reads the terrain.",
+      "_about": "Terrain slice 3 (2026-12-10): what the slope does (World/Land.cs). Levelled ground is worked out when the layout changes; nothing per tick reads the terrain. Rovers keep their own limits (vehicles.json max_slope_deg).",
       "walk_max": {
         "value": 30,
         "unit": "deg",
         "status": "sourced",
         "source": "Angle of repose of dry loose regolith ~30-35 deg (Mars dune slip faces and MER/Phoenix soil tests)",
         "note": "Steeper cells block walking: no loose slope steeper stands still"
-      },
-      "rover_max": {
-        "value": 20,
-        "unit": "deg",
-        "status": "lever",
-        "source": "Curiosity and Perseverance drive plans keep under ~20-25 deg for traction and tilt",
-        "note": "Steeper cells block the rover and driverless units"
       },
       "build_max": {
         "value": 15,
@@ -490,27 +489,79 @@
         "unit": "deg",
         "status": "sourced",
         "source": "Schuler et al., ISRU Pilot Excavator (IPEx) TRL 5 Design Overview, ASCEND 2024 (ntrs.nasa.gov/citations/20240008162): mobility designed for slopes up to 15 deg (old devices.json regolith_digger.dig_max_slope)",
-        "note": "Hauling and digging (vehicles design step 5): a dig site (a building whose header says digs) may stand off the flat build zone, with no levelled pad, where no cell under it is steeper than this and nothing blocks it (rocks, rims, pits). Lever: raise it to let dig sites onto rougher deposits"
+        "note": "Hauling and digging (vehicles design step 5): a dig site (a building whose header says digs) may stand out in the field where no cell under it is steeper than this; its ground is levelled like any building's. Lever: raise it to let dig sites onto rougher deposits"
       },
       "pad_max_relief": {
         "value": 2.5,
         "unit": "m",
         "status": "lever",
-        "note": "No building where its footprint's high and low corners are farther apart: a deeper cut needs a retaining wall the game does not have"
+        "source": "old scenario_p0.json terrain.slopes",
+        "note": "No building where the high and low side of its ground are farther apart (one that docks: where its ground is farther than this from the floor it joins): a deeper cut needs a retaining wall the game does not have"
       },
       "level_rate": {
         "value": 0.75,
         "unit": "m3/h",
         "status": "placeholder",
-        "source": "Hand excavation of loose soil ~1-1.5 m3 per labourer-hour on Earth; slower in a suit",
-        "note": "Cut moved per builder-hour to level a pad (cut and fill balance on the pad: the pad sits at the footprint's mean height). Added to the site's build time"
+        "source": "Hand excavation of loose soil ~1-1.5 m3 per labourer-hour on Earth; slower in a suit (old scenario_p0.json terrain.slopes)",
+        "note": "Soil moved per crew-hour to level a building's ground, added to the site's work. The pad sits at its ground's mean height, so what is cut fills the low side; a room that docks has to meet its neighbour's floor, so there the bigger of cut and fill counts. Lever: a grader or a dozer blade on a rover would raise it"
+      },
+      "rock_rate": {
+        "value": 0.5,
+        "unit": "m3/h",
+        "status": "placeholder",
+        "source": "Drill-and-wedge splitting of hard rock by hand: a few tenths to 1 m3 per worker-hour on Earth",
+        "note": "Rock broken up and dragged off a building's ground per crew-hour. A 1 m boulder is half an hour, a 2 m one five hours"
+      },
+      "clear_max": {
+        "value": 2.5,
+        "unit": "m",
+        "status": "lever",
+        "note": "Boulders up to this wide are cleared off a building's ground; a bigger one refuses the spot. The loose ones are 2.5 m at most (boulders.loose_max_diameter); the big ones lie round fresh craters"
+      },
+      "rubble_rock": {
+        "value": 0.5,
+        "unit": "m3",
+        "status": "assumption",
+        "source": "Golombek and Rapp 1997 (rock size counts): mostly half-metre blocks, now and then a 2-3 m one",
+        "note": "Rock to clear per 2 m cell of talus or rock field"
+      },
+      "bank": {
+        "value": 30,
+        "unit": "deg",
+        "status": "sourced",
+        "source": "Angle of repose of dry loose regolith ~30-35 deg (see walk_max)",
+        "note": "How steep the banks round levelled ground stand: the cut's face above it, the fill's below"
+      },
+      "shoulder": {
+        "value": 1.5,
+        "unit": "m",
+        "status": "assumption",
+        "note": "Flat ground kept round a building's footprint, for boots and cables"
+      },
+      "terrace_step": {
+        "value": 0.5,
+        "unit": "m",
+        "status": "lever",
+        "note": "A building whose own level would be within this of a neighbour's takes the neighbour's, so a row of tiles makes one terrace, not a staircase"
+      },
+      "terrace_gap": {
+        "value": 4,
+        "unit": "m",
+        "status": "lever",
+        "note": "How near that neighbour has to be, edge to edge"
+      },
+      "hatch_step": {
+        "value": 0.05,
+        "unit": "m",
+        "status": "assumption",
+        "note": "Two docked rooms' floors may differ by this at most: a room between two rooms on different levels fits neither"
       },
       "walk_climb": {
         "value": 3.5,
         "unit": "1",
         "status": "sourced",
         "source": "Tobler 1993 hiking function v = 6 exp(-3.5 |s + 0.05|) km/h; used for planetary EVA traverses (Acta Astronautica 2024, UCL)",
-        "note": "A walker's speed falls as exp(-this x uphill gradient), and a route's step costs as much more"
+        "note": "A walker's speed falls as exp(-this x uphill gradient). It times the walk; the way itself is picked by distance"
       },
       "walk_descent": {
         "value": 0.1,
@@ -518,12 +569,6 @@
         "status": "derived",
         "source": "Tobler 1993",
         "note": "Down a gradient steeper than this walkers slow too (Tobler's peak lies near -0.05)"
-      },
-      "rover_down_min": {
-        "value": 0.3,
-        "unit": "1",
-        "status": "assumption",
-        "note": "Downhill the rover's drive effort falls with the grade's pull (grade over rolling resistance) but never below this share of the flat effort (braking, no regeneration)"
       }
     },
     "ground": {

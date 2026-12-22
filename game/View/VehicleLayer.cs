@@ -36,13 +36,19 @@ public sealed partial class VehicleLayer : Node3D
         AddChild(_leg); AddChild(_ring); AddChild(_draft); AddChild(_plan); AddChild(_ringLabel);
     }
 
-    static float Ground(double x, double y) => CrewLayer.GroundAt?.Invoke(x, y) ?? 0f;
+    static float Ground(double x, double y) => OnLand.At(x, y);
 
     /// <summary>Where vehicle v stands at time t, in the world (Godot: sim y is -z; its nose along local +x).</summary>
     public static Transform3D WorldOf(VehicleSnap v, double t)
     {
         var p = v.PoseAt(t);
-        return new Transform3D(new Basis(Vector3.Up, (float)p.H), new Vector3((float)p.X, Ground(p.X, p.Y), (float)-p.Y));
+        var basis = new Basis(Vector3.Up, (float)p.H);
+        // on a slope it leans with the ground under its wheels
+        double c = Math.Cos(p.H), n = Math.Sin(p.H), l = v.LengthM * 0.36, w = v.WidthM * 0.5;
+        float fore = Ground(p.X + c * l, p.Y + n * l), aft = Ground(p.X - c * l, p.Y - n * l), left = Ground(p.X - n * w, p.Y + c * w), right = Ground(p.X + n * w, p.Y - c * w);
+        if (fore != aft || left != right)
+            basis *= new Basis(Vector3.Back, Mathf.Atan2(fore - aft, (float)(2 * l))) * new Basis(Vector3.Right, Mathf.Atan2(left - right, (float)(2 * w)));
+        return new Transform3D(basis, new Vector3((float)p.X, (fore + aft + left + right) / 4, (float)-p.Y));
     }
 
     /// <summary>The vehicle under a ground point (sim x, y) at time t, or null.</summary>

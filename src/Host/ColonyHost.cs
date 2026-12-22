@@ -58,11 +58,26 @@ public sealed class ColonyHost
     /// <summary>The same check against a snapshot (the view's ghost: it holds a snapshot, not the colony), then the map's word on the ground.</summary>
     public static PlaceCheck CheckPlace(GameData data, ColonySnapshot s, string kind, double x, double y, double rot, WorldMap? world = null)
     {
-        var c = Placement.Check(data, kind, x, y, rot, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)), null, s.Ground);
+        var stand = s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg) { Z = b.Z }).ToList();
+        var c = Placement.Check(data, kind, x, y, rot, stand, null, s.Ground);
         if (!c.Ok || world == null) return c;
         var found = s.Scout?.Found;
-        return Colony.TerrainCheck(data, world, kind, x, y, rot, found == null ? null : k => found.Any(f => f.Index == k));
+        return Colony.TerrainCheck(data, LandOf(s, world), kind, x, y, rot, stand, found == null ? null : k => found.Any(f => f.Index == k));
     }
+
+    /// <summary>The ground as a snapshot's colony has levelled it (World/Land.cs), kept while the layout stays the same.</summary>
+    public static Land LandOf(ColonySnapshot s, WorldMap world)
+    {
+        lock (_landGate)
+        {
+            if (_land is { } l && l.Map == world && _landVersion == s.LayoutVersion) return l;
+            _landVersion = s.LayoutVersion;
+            return _land = new Land(world, s.OldPads.Concat(s.Buildings.Select(b => new LevelPad(b.X - b.HalfX, b.Y - b.HalfY, b.X + b.HalfX, b.Y + b.HalfY, b.Z))));
+        }
+    }
+    static readonly object _landGate = new();
+    static Land? _land;
+    static int _landVersion;
 
     /// <summary>A ghost near a port snaps onto it (an airlock onto the base): the centre and turn that dock it, or null if none is near.</summary>
     public static List<(double X, double Y, double PortX, double PortY)> FreeDocks(GameData data, ColonySnapshot s, string kind, double rot)
@@ -141,10 +156,10 @@ public sealed class ColonyHost
             {
                 var before = _routeMaps.Values.FirstOrDefault(m => m.MaxSlopeDeg == slope);
                 if (_routeMaps.Count > 4) _routeMaps.Clear();
-                _routeMaps[key] = map = Colony.DriveMapFor(data, world, s, slope, before);
+                _routeMaps[key] = map = Colony.DriveMapFor(data, LandOf(s, world), s, slope, before);
             }
         }
-        return Colony.RouteCost(data, world, s, vehicleId, points, map);
+        return Colony.RouteCost(data, LandOf(s, world), s, vehicleId, points, map);
     }
     static readonly Dictionary<(int, double), DriveMap> _routeMaps = new();
     static WorldMap? _routeMapsWorld;

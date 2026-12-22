@@ -163,7 +163,7 @@ public sealed partial class Colony
                 bump, run[b], minCond[b], machines[b] > 0 && machinesDead[b] == machines[b], power[b],
                 (IReadOnlyList<PartRunSnap>?)parts[b] ?? Array.Empty<PartRunSnap>())
             {
-                X = m.BX[b], Y = m.BY[b], RotDeg = m.BRot[b], HalfX = m.BHalfX[b], HalfY = m.BHalfY[b], Indoor = m.BIndoor[b], Ground = groundOf[b],
+                X = m.BX[b], Y = m.BY[b], Z = m.BZ[b], RotDeg = m.BRot[b], HalfX = m.BHalfX[b], HalfY = m.BHalfY[b], Indoor = m.BIndoor[b], Ground = groundOf[b],
                 Lock = m.BAirlock[b] is int la and >= 0 ? new LockSnap(m.APorts[la], Math.Min(_lockQueue[la], m.APorts[la]), Math.Max(0, _lockQueue[la] - m.APorts[la]), _lockDone[la], m.ACycleS[la], _lockWaitS[la]) : null,
                 Off = Plan.IsOff(m.BId[b]), Switchable = m.BSwitchable[b], BumpedBand = bumped,
                 Flows = (IReadOnlyList<FlowSnap>?)flows[b] ?? Array.Empty<FlowSnap>(),
@@ -280,7 +280,7 @@ public sealed partial class Colony
             HomeNightW = homeNightW, NightH = nightH,
             Tick = _tick, TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour, DoseLimitMsv = m.DoseLimitMsv,
             Bands = m.Spine.Bands,
-            Buildings = buildings, Ground = _sites.Ground, Scout = ScoutPicture(), Vehicles = VehicleSnaps(), Tracks = TracksPicture(), Cuts = cuts, Stores = stores, Air = air,
+            Buildings = buildings, Ground = _sites.Ground, OldPads = _oldPads.Length == 0 ? Array.Empty<LevelPad>() : _oldPads.Chunk(5).Select(p => new LevelPad(p[0], p[1], p[2], p[3], p[4])).ToArray(), Scout = ScoutPicture(), Vehicles = VehicleSnaps(), Tracks = TracksPicture(), Cuts = cuts, Stores = stores, Air = air,
             Crew = new CrewSnap(alive, _dead, minO2, minW, minF, minS, alive > 0 ? sumS / alive : 0) { MinWarm = minWarm },
             Ledger = ledger,
             BatteryFrac = BatteryFrac(),
@@ -333,6 +333,7 @@ public sealed partial class Colony
             Materials = mats,
             DigM3 = m.WDown[w] ? 0 : m.Data.Buildings[m.BKind[b]].Cost.DigM3,
             DigS = m.WDown[w] ? 0 : m.Data.Buildings[m.BKind[b]].Cost.DigM3 / m.Data.Crew.Need("dig_m3_per_crew_h") * 3600,
+            LevelS = m.WDown[w] ? 0 : m.BLevelS[b],
             SpoilKg = m.WSpoilKg[w], SpoilDoneKg = m.WNeedS[w] > 0 ? m.WSpoilKg[w] * Math.Min(1, _bDone[b] / m.WNeedS[w]) : 0,
         };
     }

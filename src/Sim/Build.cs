@@ -18,22 +18,45 @@ public sealed partial class Colony
 
     // ---- orders ------------------------------------------------------------------------------------------------------------------
 
-    /// <summary>The map's word on a building's box (World layer): fine on the flat build zone, else the reason (rocks, slope, no pads yet).
-    /// A dig site (header digs) stands out in the field instead: over a deposit of its family that the crew have found (found(k): surveyed or
-    /// radar found), on ground no steeper than terrain.slopes.dig_max.</summary>
-    public static PlaceCheck TerrainCheck(GameData data, MarsColony.World.WorldMap world, string kind, double x, double y, double rot, Func<int, bool>? found = null)
+    /// <summary>The ground's word on a building's box (World layer): what levelling it costs, or why it cannot stand here (rocks, slope, too far
+    /// from the base). A dig site (header digs) stands out in the field instead: over a deposit of its family that the crew have found
+    /// (found(k): surveyed or radar found). Every other building stands within world.base_reach of one that is there.</summary>
+    public static PlaceCheck TerrainCheck(GameData data, MarsColony.World.Land land, string kind, double x, double y, double rot, IReadOnlyList<Footprint> others, Func<int, bool>? found = null)
     {
         if (!data.Buildings.TryGetValue(kind, out var d)) return PlaceCheck.Fine;
+        static PlaceCheck No(string why) => new(PlaceProblem.Terrain, null, why, 0, 0);
+        var rules = land.Map.Slopes;
         var (hx, hy) = Placement.Half(d, rot);
         if (d.Digs != null)
         {
             string family = d.Digs.Replace('_', ' ');
-            int k = world.Scout.DepositAt(x, y, family);
+            int k = land.Map.Scout.DepositAt(x, y, family);
             if (k < 0 || found == null || !found(k))
-                return new PlaceCheck(PlaceProblem.Terrain, null, k < 0 ? $"not over {family}: a dig site stands on a found deposit" : $"this {family} is not found yet: survey it or drive the radar over it", 0, 0);
-            return world.DigProblem(x - hx, y - hy, x + hx, y + hy) is { } dwhy ? new PlaceCheck(PlaceProblem.Terrain, null, dwhy, 0, 0) : PlaceCheck.Fine;
+                return No(k < 0 ? $"not over {family}: a dig site stands on a found deposit" : $"this {family} is not found yet: survey it or drive the radar over it");
         }
-        return world.BuildProblem(x - hx, y - hy, x + hx, y + hy) is { } why ? new PlaceCheck(PlaceProblem.Terrain, null, why, 0, 0) : PlaceCheck.Fine;
+        else if (!d.OwnGrid && !land.Map.OnFlat(x, y))
+        {
+            double nearest = double.MaxValue;
+            foreach (var o in others)
+            {
+                if (!data.Buildings.TryGetValue(o.Kind, out var od) || od.OwnGrid) continue;
+                var (ox, oy) = Placement.Half(od, o.Rot);
+                nearest = Math.Min(nearest, Placement.GapBetween(x, y, hx, hy, o.X, o.Y, ox, oy));
+                if (nearest <= rules.BaseReachM) break;
+            }
+            if (nearest > rules.BaseReachM && nearest < double.MaxValue)
+                return No(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"too far out: {nearest:0} m from the nearest building, cables and pipes reach {rules.BaseReachM:0} m"));
+        }
+        // rooms that dock share one floor
+        double? join = null;
+        foreach (var o in Placement.DockedTo(data, kind, x, y, rot, others))
+        {
+            if (join is { } z && Math.Abs(z - o.Z) > rules.HatchStepM)
+                return No(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"its hatches do not line up: the rooms it joins stand {Math.Abs(z - o.Z):0.0} m apart in height"));
+            join ??= o.Z;
+        }
+        var (work, why) = land.PadFor(x - hx, y - hy, x + hx, y + hy, join, d.Digs != null ? rules.DigMaxDeg : rules.BuildMaxDeg);
+        return why != null ? No(why) : PlaceCheck.Fine with { Level = work };
     }
 
     /// <summary>Deposit k is on the player's map: surveyed on foot or found by a rover's radar.</summary>
@@ -49,12 +72,16 @@ public sealed partial class Colony
             {
                 if (!data.Buildings.TryGetValue(p.Kind, out var def) || def.Menu == null || !def.Buildable) return;
                 double rot = ((Math.Round(p.Rot / 90.0) * 90) % 360 + 360) % 360;
-                var check = Placement.Check(data, p.Kind, p.X, p.Y, rot, layout.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)), null, _sites.Ground);
-                if (!check.Ok || TerrainCheck(data, M.World, p.Kind, p.X, p.Y, rot, DepositKnown) is { Ok: false }) return;
+                var stand = layout.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot) { Z = e.Z }).ToList();
+                var check = Placement.Check(data, p.Kind, p.X, p.Y, rot, stand, null, _sites.Ground);
+                if (!check.Ok) return;
+                // the ground as it is with every order of this tick taken so far (two tiles placed at once make one terrace)
+                var ground = TerrainCheck(data, LandOf(layout), p.Kind, p.X, p.Y, rot, stand, DepositKnown);
+                if (!ground.Ok) return;
                 if (KindLock(p.Kind) != null) return;   // the tech map: its node not open, or a Mars-made kind not researched (Tech.cs)
                 string id;
                 do id = $"{p.Kind}-{++_placed}"; while (layout.Any(e => e.Id == id));
-                layout.Add(new LayoutEntry(p.Kind, id, _sites.Nearest(p.X, p.Y), p.X, p.Y, rot, LayoutEntry.UnderWay, null));
+                layout.Add(new LayoutEntry(p.Kind, id, _sites.Nearest(p.X, p.Y), p.X, p.Y, rot, LayoutEntry.UnderWay, null) { Z = ground.Level.Z, LevelS = ground.Level.WorkS });
                 return;
             }
             case CancelOrder c:
@@ -80,6 +107,8 @@ public sealed partial class Colony
             }
         }
     }
+
+    MarsColony.World.Land LandOf(IReadOnlyList<LayoutEntry> layout) => Model.LandOf(M.Data, M.World, layout, _oldPads);
 
     /// <summary>Only what came as a kit comes down, and never a room people live or breathe in.</summary>
     public static bool CanTakeDown(BuildingDef def) => def.CanTakeDown;
@@ -177,7 +206,14 @@ public sealed partial class Colony
         int b = M.WBuilding[w];
         double need = M.WNeedS[w];
         if (M.WDown[w]) return _bDone[b] < need;
-        return _bDone[b] < need * MatFrac(w) - 1e-9;
+        return _bDone[b] < WorkCap(w) - 1e-9;
+    }
+
+    /// <summary>How far the work may go now (s): the levelling, which needs no materials, then as much of the rest as they let it.</summary>
+    double WorkCap(int w)
+    {
+        double level = Math.Min(M.WNeedS[w], M.BLevelS[M.WBuilding[w]]);
+        return level + (M.WNeedS[w] - level) * MatFrac(w);
     }
 
     /// <summary>How far a site's materials let the work go: the least delivered share of any of them.</summary>
@@ -224,7 +260,7 @@ public sealed partial class Colony
             if (_wWorkers[w] > 0 && CanProgress(w))
             {
                 double share = m.WToolsW[w] > 0 ? Share(m.WToolDemand[w]) : 1;
-                double cap = m.WDown[w] ? m.WNeedS[w] : m.WNeedS[w] * MatFrac(w);
+                double cap = m.WDown[w] ? m.WNeedS[w] : WorkCap(w);
                 double was = _bDone[b];
                 _bDone[b] = Math.Min(cap, _bDone[b] + _wSpeed[w] * dt * share);
                 if (m.WSpoilKg[w] > 0 && _bDone[b] > was) Spoil(w, m.WSpoilKg[w] * (_bDone[b] - was) / m.WNeedS[w]);
@@ -288,6 +324,7 @@ public sealed partial class Colony
                 int s = m.BSite[b];
                 if (def.KitResource != null) PutInNet(m.SiteNet[s, Array.IndexOf(m.ResId, def.KitResource)], def.Cost.KitKg);
                 foreach (var (res, kg) in def.Cost.Local) PutInNet(m.SiteNet[s, Array.IndexOf(m.ResId, res)], kg);
+                if (layout[at].LevelS > 0) { var p = layout[at].Pad(m.Data); _oldPads = [.. _oldPads, p.X0, p.Y0, p.X1, p.Y1, p.Z]; }   // its ground stays levelled
                 layout.RemoveAt(at);
             }
         }
@@ -302,7 +339,7 @@ public sealed partial class Colony
     void Relayout(List<LayoutEntry> layout)
     {
         var old = M;
-        var m = new Model(old.Data, _sites, layout, old.VentLabels);
+        var m = new Model(old.Data, _sites, layout, old.VentLabels, _oldPads);
         m.NavFrom(old);
 
         var sOld = Index(old.SKey);

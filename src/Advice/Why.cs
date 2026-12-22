@@ -256,21 +256,22 @@ public static class Why
     static string SiteState(BuildingSnap b, IReadOnlyList<CutSnap>? cuts, ColonySnapshot? s)
     {
         var w = b.Work!;
-        string pct = string.Format(Inv, "{0:0}%", Math.Floor(w.Done * 100));
-        string done = w.Down ? $"{pct} taken down" : $"{pct} built";   // a building coming down is not "0% built"
+        string pct = string.Format(Inv, "{0:0}%", Math.Floor((w.Down ? w.Done : w.Built) * 100));
+        string done = w.Levelling ? string.Format(Inv, "ground {0:0}% level", Math.Floor(100 * w.Level)) : w.Down ? $"{pct} taken down" : $"{pct} built";   // a building coming down is not "0% built"
         var tools = cuts?.FirstOrDefault(c => c.Part == "Tools" && c.GotPerS < c.AskedPerS * 0.999);
         var kit = cuts?.FirstOrDefault(c => c.Part == "Kit" && c.GotPerS < c.AskedPerS * 0.999);
         bool asleep = s != null && s.Crew.Alive > 0 && s.Colonists.Count(c => c.Alive && c.Doing == CrewDoing.Sleeping) * 2 > s.Crew.Alive;
         if (w.Crew > 0)
         {
             if (tools != null) return $"waiting: power, {Band(tools.Band)} band ({done})";
+            if (w.Levelling) return string.Format(Inv, "its ground is being levelled, {0:0}%", Math.Floor(100 * w.Level));
             return w.Down ? $"being taken down, {pct}" : $"being built, {pct}";
         }
         // the material furthest behind is the wall: the work goes only as far as it lets it
         MaterialSnap? wall = null;
         foreach (var mt in w.Materials)
             if (mt.NeedKg > 0 && (wall == null || mt.HaveKg / mt.NeedKg < wall.HaveKg / wall.NeedKg)) wall = mt;
-        bool kitWall = !w.Down && wall != null && w.Done >= wall.HaveKg / wall.NeedKg - 1e-6;
+        bool kitWall = !w.Down && !w.Levelling && wall != null && w.Built >= wall.HaveKg / wall.NeedKg - 1e-6;
         if (kitWall)
         {
             string what = wall!.IsKit ? "kit" : wall.Name.ToLowerInvariant();
@@ -296,7 +297,7 @@ public static class Why
         string name = c.BlockerKind != null && data.Buildings.TryGetValue(c.BlockerKind, out var d) ? d.Name : c.BlockerKind ?? "something";
         return c.Problem switch
         {
-            PlaceProblem.None => "fits here",
+            PlaceProblem.None => c.Level.WorkS > 0 ? $"fits here once the ground is levelled: {Levelling(c.Level)}" : "fits here",
             PlaceProblem.Overlap => $"on top of {name}",
             PlaceProblem.Clearance => string.Format(Inv, "too close to {0}, needs {1:0.#} m (has {2:0.#} m)", name, c.NeedM, Math.Max(0, c.GapM)),
             PlaceProblem.Terrain => c.BlockerKind ?? "on rough ground",
@@ -305,6 +306,16 @@ public static class Why
             PlaceProblem.OffGround => $"must stand on {(c.BlockerKind != null && data.Ground.TryGetValue(c.BlockerKind, out var g) ? g.Name.ToLowerInvariant() : "its ground")}: move it inside the marked patch",
             _ => "not a building this game has",
         };
+    }
+
+    /// <summary>What levelling a spot takes: "12 m³ to move, 2 rocks to clear, 5 crew-hours".</summary>
+    public static string Levelling(LevelWork l)
+    {
+        var parts = new List<string>();
+        if (l.SoilM3 > 0) parts.Add(string.Format(Inv, l.SoilM3 < 10 ? "{0:0.0} m³ to move" : "{0:0} m³ to move", l.SoilM3));
+        if (l.Rocks > 0) parts.Add(l.Rocks == 1 ? "1 rock to clear" : $"{l.Rocks} rocks to clear");
+        parts.Add(string.Format(Inv, l.WorkS < 36000 ? "{0:0.0} more crew-hours" : "{0:0} more crew-hours", l.WorkS / 3600));
+        return string.Join(", ", parts);
     }
 
     static string Reason(IReadOnlyDictionary<string, ResourceLabel> L, CutWhy reason, CutWhy cause, string band, string resource, string? limit) => reason switch

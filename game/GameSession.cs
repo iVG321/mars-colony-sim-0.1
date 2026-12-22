@@ -183,7 +183,9 @@ public partial class GameSession : Node3D
         _rect = Bounds(s);
         _world = new WorldLayer();
         AddChild(_world);
-        _world.Build(_host.World, s.Buildings.Select(b =>
+        OnLand.Clear();
+        OnLand.Take(s, _host.World);
+        _world.Build(_host.World, OnLand.Now!, s.Buildings.Select(b =>
         {
             var (hx, hy) = _data.Buildings.TryGetValue(b.Kind, out var bd) ? Placement.Half(bd, b.RotDeg) : (1.0, 1.0);
             return new Rect2((float)(b.X - hx), (float)(b.Y - hy), (float)(2 * hx), (float)(2 * hy));
@@ -194,8 +196,6 @@ public partial class GameSession : Node3D
         AddChild(_scout);
         _scout.Build(_host.World, _world.Terrain, s);
         if (args.ContainsKey("ice")) _scout.SetIceView(true);   // --ice: start on the ice view (shots)
-        var map = _host.World;
-        CrewLayer.GroundAt = (x, y) => map.OnFlat(x, y) ? 0f : (float)map.HeightAt(x, y);   // out on the map, they walk on its ground
         _buildings = new BuildingLayer();
         AddChild(_buildings);
         _buildings.RememberHeights(_data);
@@ -218,7 +218,7 @@ public partial class GameSession : Node3D
         AddChild(_vehicles);
         _ghost = new Ghost();
         AddChild(_ghost);
-        _rig = new CameraRig();
+        _rig = new CameraRig { Ground = (x, z) => OnLand.At(x, -z) };
         AddChild(_rig);
         string cam = args.TryGetValue("cam", out var cm) ? cm : "base";
         Frame(cam);
@@ -244,7 +244,7 @@ public partial class GameSession : Node3D
         if (args.TryGetValue("thumb", out var thumbKind) && _data.Buildings.TryGetValue(thumbKind, out var thumbDef))
         {
             // a card picture: the model alone on open ground well away from the base, no labels, no console
-            var spot = new Vector3(_rect.End.X + 60, 0, -(_rect.Position.Y - 60));
+            var spot = new Vector3(_rect.End.X + 25, 0, -(_rect.Position.Y - 25))   /* on the flat zone */;
             AddChild(BuildingLayer.Lone(thumbDef, _data, spot));
             float h = BuildingLayer.HeightOf(thumbDef.Model);
             // the footprint's diagonal, so a long vault fits a square card picture too (the food ladder's vaults ran off the frame)
@@ -549,17 +549,14 @@ public partial class GameSession : Node3D
     /// <summary>The ghost at the mouse (or its pinned spot): snapped to a half-metre grid, or onto a port if one is near; checked by the same rule the sim runs.</summary>
     void PlaceGhost(ColonySnapshot s)
     {
+        _world.Terrain.SetPlan(_placing != null);
         if (_placing == null || !_data.Buildings.TryGetValue(_placing, out var def)) { _ghost.Visible = false; return; }
         (double X, double Y)? at = _ghostPinned;
         if (at == null)
         {
             var mouse = _mouse;
             if (mouse.Y > _hud.DeckTopY || mouse.Y < _hud.StripBottomY) { _ghost.Visible = false; return; }
-            var cam = _rig.Camera;
-            var from = cam.ProjectRayOrigin(mouse);
-            var dir = cam.ProjectRayNormal(mouse);
-            if (dir.Y > -1e-3f) { _ghost.Visible = false; return; }
-            var g = from + dir * (-from.Y / dir.Y);
+            if (OnLand.Hit(_rig.Camera, mouse) is not { } g) { _ghost.Visible = false; return; }
             at = (Math.Round(g.X * 2) / 2, Math.Round(-g.Z * 2) / 2);
         }
         var (x, y) = at.Value;
@@ -624,6 +621,7 @@ public partial class GameSession : Node3D
         if (!ReferenceEquals(s, _shown))
         {
             _shown = s;
+            if (OnLand.Take(s, _host.World) is { } shaped) _world.Terrain.Reshape(OnLand.Now!, shaped);
             if (_buildings.NeedsBuild(s)) { _buildings.Build(s, _data); _buildings.SetCutaway(_buildings.Cutaway); _locks.Build(s, _data); _hudDirty = true; }
             _locks.Apply(s);
             _world.Apply(s);
@@ -757,10 +755,10 @@ public partial class GameSession : Node3D
         {
             string id = target[9..];
             var b = s.Buildings.FirstOrDefault(x => x.Id == id || (id.EndsWith('*') && x.Id.StartsWith(id[..^1], StringComparison.Ordinal)));
-            return b == null ? null : new Vector3((float)b.X, 0, (float)-b.Y);
+            return b == null ? null : new Vector3((float)b.X, (float)b.Z, (float)-b.Y);
         }
         var xy = target.Split(',');
-        return xy.Length == 2 ? new Vector3(float.Parse(xy[0], Inv), 0, -float.Parse(xy[1], Inv)) : null;
+        return xy.Length == 2 && float.Parse(xy[0], Inv) is var gx && float.Parse(xy[1], Inv) is var gy ? new Vector3(gx, OnLand.At(gx, gy), -gy) : null;
     }
 
     /// <summary>"Sol 12  06:00", for the pause menu.</summary>
@@ -982,10 +980,7 @@ public partial class GameSession : Node3D
         bool all = false;
         foreach (var corner in new[] { rect.Position, new Vector2(rect.End.X, rect.Position.Y), rect.End, new Vector2(rect.Position.X, rect.End.Y) })
         {
-            var from = cam.ProjectRayOrigin(corner);
-            var dir = cam.ProjectRayNormal(corner);
-            if (dir.Y > -1e-3f) { all = true; break; }   // over the horizon: look at everyone
-            var g = from + dir * (-from.Y / dir.Y);
+            if (OnLand.Hit(cam, corner) is not { } g) { all = true; break; }   // over the horizon: look at everyone
             x0 = Mathf.Min(x0, g.X); x1 = Mathf.Max(x1, g.X); z0 = Mathf.Min(z0, g.Z); z1 = Mathf.Max(z1, g.Z);
         }
         if (all) { _near.Clear(); for (int i = 0; i < _grid.Count; i++) _near.Add(i); }
@@ -1005,14 +1000,10 @@ public partial class GameSession : Node3D
     int CrewAt(Vector2 screen)
     {
         var cam = _rig.Camera;
-        var from = cam.ProjectRayOrigin(screen);
-        var dir = cam.ProjectRayNormal(screen);
-        if (dir.Y > -1e-3f) return -1;
-        var g = from + dir * (-from.Y / dir.Y);
+        if (OnLand.Hit(cam, screen) is not { } g) return -1;
         // the ground cells as far as PickPx reaches on screen (a far camera: many metres), never less than 4 m
         float reach = 4f;
-        var dir2 = cam.ProjectRayNormal(screen + new Vector2(PickPx, PickPx));
-        if (dir2.Y < -1e-3f) { var from2 = cam.ProjectRayOrigin(screen + new Vector2(PickPx, PickPx)); reach = Mathf.Clamp((from2 + dir2 * (-from2.Y / dir2.Y)).DistanceTo(g) + 2f, 4f, 60f); }
+        if (OnLand.Hit(cam, screen + new Vector2(PickPx, PickPx)) is { } off) reach = Mathf.Clamp(off.DistanceTo(g) + 2f, 4f, 60f);
         _grid.Query(g.X, g.Z, g.X, g.Z, reach, _near);
         int best = -1; float bestD = float.MaxValue;
         foreach (int i in _near)
@@ -1068,12 +1059,7 @@ public partial class GameSession : Node3D
     /// <summary>The ground point (sim x, y) under a screen point, or null above the horizon.</summary>
     (double X, double Y)? GroundAt(Vector2 screen)
     {
-        var cam = _rig.Camera;
-        var from = cam.ProjectRayOrigin(screen);
-        var dir = cam.ProjectRayNormal(screen);
-        if (dir.Y > -1e-4f) return null;
-        var g = from + dir * (-from.Y / dir.Y);
-        return (g.X, -g.Z);
+        return OnLand.Hit(_rig.Camera, screen) is { } g ? (g.X, -g.Z) : null;
     }
 
     /// <summary>An order that ended since the last snapshot is said in the toast: done for the picked colonists, any refusal for anyone
@@ -1139,21 +1125,22 @@ public partial class GameSession : Node3D
             if (c.OrderAt is not { } at) continue;
             var p = CrewLayer.Place(c, now, floorY).Origin;
             // the way they will walk: round the buildings on the leg they are on (its corners still ahead), then on to the order's point
-            float y = (c.Outside ? 0 : floorY) + 0.1f;
-            var from = new Vector3(p.X, y, p.Z);
+            float up = (c.Outside ? 0 : floorY) + 0.1f;
+            Vector3 On(double x, double y) => new((float)x, OnLand.At(x, y) + up, (float)-y);
+            var from = On(p.X, -p.Z);
             if (c.Via is { } via && now < c.T1)
             {
                 for (int k = c.NextCorner(now); k < via.Length / 2; k++)
                 {
-                    var corner = new Vector3((float)via[2 * k], y, (float)-via[2 * k + 1]);
+                    var corner = On(via[2 * k], via[2 * k + 1]);
                     _orderLines.Add((from, corner));
                     from = corner;
                 }
-                var end = new Vector3((float)c.X1, y, (float)-c.Y1);
+                var end = On(c.X1, c.Y1);
                 _orderLines.Add((from, end));
                 from = end;
             }
-            _orderLines.Add((from, new Vector3((float)at.X, 0.1f, (float)-at.Y)));
+            _orderLines.Add((from, On(at.X, at.Y)));
             if (c.ToSpot) _spotCrew.Add(i);
         }
         _marks.Orders(_orderLines, s.Colonists, _spotCrew, now, floorY);
@@ -1332,13 +1319,7 @@ public partial class GameSession : Node3D
     /// <summary>The building whose footprint (a little margin round it) holds the ground point under the mouse; the smallest if several.</summary>
     BuildingSnap? BuildingAt(Vector2 screen, ColonySnapshot s)
     {
-        var cam = _rig.Camera;
-        var from = cam.ProjectRayOrigin(screen);
-        var dir = cam.ProjectRayNormal(screen);
-        if (Mathf.Abs(dir.Y) < 1e-4f) return null;
-        float tHit = -from.Y / dir.Y;
-        if (tHit <= 0) return null;
-        var g = from + dir * tHit;
+        if (OnLand.Hit(_rig.Camera, screen) is not { } g) return null;
         double x = g.X, y = -g.Z;
         BuildingSnap? hit = null;
         foreach (var b in s.Buildings)
@@ -1348,9 +1329,6 @@ public partial class GameSession : Node3D
 
     void Pick(Vector2 screen)
     {
-        var cam = _rig.Camera;
-        var from = cam.ProjectRayOrigin(screen);
-        var dir = cam.ProjectRayNormal(screen);
         var s = _live.Latest;
         // colonists first: the nearest one on screen to the click (CrewAt: through the ground grid)
         int best = CrewAt(screen);
@@ -1366,22 +1344,11 @@ public partial class GameSession : Node3D
             return;
         }
         if (best >= 0) { _group = null; Select($"crew:{best}"); return; }
-        if (Mathf.Abs(dir.Y) > 1e-4f && -from.Y / dir.Y > 0)
-        {
-            // a lander: where the ray meets the ground, within its legs
-            var gp = from + dir * (-from.Y / dir.Y);
-            if (VehicleLayer.At(s, _live.TimeNowS, gp.X, -gp.Z) is { } veh) { Select($"veh:{veh.Id}"); return; }
-            if (ShipLayer.At(s, gp.X, -gp.Z) is { } ship) { Select($"ship:{ship.Index}"); return; }
-        }
-        if (Mathf.Abs(dir.Y) < 1e-4f) return;
-        // buildings: where the ray meets the ground, the smallest footprint that holds it (with a little margin)
-        float tHit = -from.Y / dir.Y;
-        if (tHit <= 0) return;
-        var g = from + dir * tHit;
-        double x = g.X, y = -g.Z;
-        BuildingSnap? hit = null;
-        foreach (var b in s.Buildings)
-            if (Math.Abs(x - b.X) <= b.HalfX + 0.6 && Math.Abs(y - b.Y) <= b.HalfY + 0.6 && (hit == null || b.HalfX * b.HalfY < hit.HalfX * hit.HalfY)) hit = b;
+        if (OnLand.Hit(_rig.Camera, screen) is not { } g) return;
+        // a vehicle, a lander (within its legs), then the building there
+        if (VehicleLayer.At(s, _live.TimeNowS, g.X, -g.Z) is { } veh) { Select($"veh:{veh.Id}"); return; }
+        if (ShipLayer.At(s, g.X, -g.Z) is { } ship) { Select($"ship:{ship.Index}"); return; }
+        var hit = BuildingAt(screen, s);
         _group = null;
         if (hit != null) Select(hit.Id);
         else { _selected = null; _moreOpen = false; _hudDirty = true; }
@@ -1447,7 +1414,7 @@ public partial class GameSession : Node3D
             int i = int.Parse(_selected[5..], Inv);
             if (s.Earth?.Ships.FirstOrDefault(x => x.Index == i) is not { } sh || !(sh.State == ShipState.Down || sh.CargoDown)) return;
             _marker.Visible = true;
-            _marker.Transform = new Transform3D(Basis.FromScale(new Vector3(5.5f, 1, 5.5f)), new Vector3((float)sh.X, 0.05f, (float)-sh.Y));
+            _marker.Transform = new Transform3D(Basis.FromScale(new Vector3(5.5f, 1, 5.5f)), new Vector3((float)sh.X, OnLand.At(sh.X, sh.Y) + 0.05f, (float)-sh.Y));
             return;
         }
         _marks.Building(s.Buildings.FirstOrDefault(x => x.Id == _selected));
