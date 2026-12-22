@@ -20,17 +20,16 @@ public static partial class Models
 
     private static readonly Dictionary<(ReactorForm, float, float), ReactorSet> ReactorSets = new();
 
-    public static ReactorSet Reactor(float w, float d)
+    public static ReactorSet Reactor(float w, float d, ReactorForm form = ReactorForm.Kilopower)
     {
-        var form = ReactorForm.Kilopower;
         if (!ReactorSets.TryGetValue((form, w, d), out var set)) ReactorSets[(form, w, d)] = set = new ReactorSet { Form = form, W = w, D = d };
         return set;
     }
 
-    private static Model ReactorModel(float w, float d)
+    private static Model ReactorModel(float w, float d, ReactorForm form, bool berm = false, bool bigRadiator = false)
     {
         var m = new Model();
-        m.AddKitMesh(Reactor(w, d).Body(false, false), ViewStyle.PowerAmber, body: true);
+        m.AddKitMesh(Reactor(w, d, form).Body(berm, bigRadiator), ViewStyle.PowerAmber, body: true);
         return m;
     }
 

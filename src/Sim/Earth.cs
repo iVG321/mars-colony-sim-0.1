@@ -221,7 +221,7 @@ public sealed partial class Colony
     void ManifestLine(ManifestOrder o)
     {
         if (!_e.Catalogue.TryGetValue(o.Item, out var item) || o.Delta == 0) return;
-        // the tech map: a kit is ordered only while its node is open (Tech.cs; Earth kits never wait for research)
+        // the tech map: a kit is ordered only while its node is open (Tech.cs; an Earth kit waits for research only where tech.json says for_kits)
         if (o.Delta > 0 && o.Item.StartsWith("kit:", StringComparison.Ordinal) && KindLock(o.Item[4..], placing: false) != null) return;
         int at = Array.IndexOf(_manItem, o.Item);
         int have = at >= 0 ? _manCount[at] : 0;
@@ -333,7 +333,7 @@ public sealed partial class Colony
     /// <summary>Why the site has too few free built bunks for this many more crew, or null (an unbuilt kit counts for nothing).</summary>
     string? NoBunks(int site, int more)
     {
-        int free = Math.Max(0, (int)Math.Round(M.SiteBeds[site]) - _siteAlive[site]);
+        int free = Math.Max(0, BunksOn(site) - _siteAlive[site]);
         return free < more ? $"{free} of {more} bunk{(more == 1 ? "" : "s")} free" : null;
     }
 
@@ -351,6 +351,7 @@ public sealed partial class Colony
         _shCargoDown[s] = true;
         for (int k = 0; k < _cgShip.Length; k++)
             if (_cgShip[k] == s) LandItem(_cgItem[k], _cgCount[k], site);
+        DepotRestock(_shWave[s]);
     }
 
     /// <summary>A catalogue line comes down on a site's pad: its crates into the pad's own stores first, the site's after; mass in through the
@@ -380,7 +381,7 @@ public sealed partial class Colony
         if (crowded)
         {
             _shCrowdS[s] = t;
-            _shCrowdNote[s] = $"{_siteAlive[site] + _shSeats[s]} crew on {(int)Math.Round(M.SiteBeds[site])} bunks";
+            _shCrowdNote[s] = $"{_siteAlive[site] + _shSeats[s]} crew on {BunksOn(site)} bunks";
         }
         _shState[s] = ShipDown; _shDownS[s] = t; _shWhy[s] = "";
         if (_shSeats[s] > 0) AddColonists(_shSeats[s], site, _shX[s], _shY[s], t);
@@ -430,7 +431,8 @@ public sealed partial class Colony
         int alive = 0;
         foreach (bool a in _alive) if (a) alive++;
         double sol = t / m.SolS;
-        for (int g = 0; g < Math.Min(goals.Count, _goalState.Length); g++)
+        if (_goalState.Length < goals.Count) { _goalSol = Grow(_goalSol, goals.Count - _goalSol.Length, 0.0); _goalState = Grow(_goalState, goals.Count - _goalState.Length, GoalOpen); }   // data grew since the save
+        for (int g = 0; g < goals.Count; g++)
         {
             if (_goalState[g] != GoalOpen) continue;
             var d = goals[g];
@@ -524,7 +526,7 @@ public sealed partial class Colony
             NextWindow = _window, LaunchSol = LaunchS(_window) / m.SolS, LaunchHeld = LaunchHeldByParked, Note = _earthNote,
             ManifestSeats = ManifestSeats, SeatFor = _seatFor, SeatOk = _seatOk, SeatWhy = _seatWhy,
             ManifestKg = manKg, FleetCargoKg = fleetKg, FleetSeats = fleetSeats,
-            Depot = depot.Lines, Drops = depot.Drops, DepotNote = _dpNote, BunksFree = Math.Max(0, (int)Math.Round(m.SiteBeds[0]) - _siteAlive[0]), DropSols = e.DepotDropS / m.SolS, DescentSols = e.DepotDescentS / m.SolS,
+            Depot = depot.Lines, Drops = depot.Drops, DepotNote = _dpNote, BunksFree = Math.Max(0, BunksOn(0) - _siteAlive[0]), DropSols = e.DepotDropS / m.SolS, DescentSols = e.DepotDescentS / m.SolS,
         };
     }
 }

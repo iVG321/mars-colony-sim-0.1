@@ -3,9 +3,10 @@ namespace MarsColony.Data;
 /// <summary>A building on the ground, for the placement rule: where it stands and what it is.</summary>
 public readonly record struct Footprint(string Id, string Kind, double X, double Y, double Rot);
 
-public enum PlaceProblem { None, Overlap, Clearance, MustDock, OffGround, Unknown, Terrain }
+public enum PlaceProblem { None, Overlap, Clearance, MustDock, OffGround, Unknown, Terrain, TooFar }
 
 /// <summary>What the placement rule says: fine, or the first blocker and the gap it needs (m) against the gap there is.
+/// TooFar: no building of BlockerKind within NeedM of it (a radiator panel away from its plant).
 /// OffGround: BlockerKind names the ground kind (data/ground.json) it must stand on. Terrain: the map says no (the World layer's words in
 /// BlockerKind: "on a crater rim", "off the flat build ground"); the sim and the host add that check after this one, Data cannot see the map.</summary>
 public readonly record struct PlaceCheck(PlaceProblem Problem, string? BlockerId, string? BlockerKind, double NeedM, double GapM)
@@ -101,7 +102,7 @@ public static class Placement
         if (!data.Buildings.TryGetValue(kind, out var d)) return new PlaceCheck(PlaceProblem.Unknown, null, null, 0, 0);
         var (hx, hy) = Half(d, rot);
         bool onGround = OnGround(d, x, y, rot, ground);
-        bool anyRoom = false, dockedToRoom = false;
+        bool anyRoom = false, dockedToRoom = false, near = d.NearKind == null;
         PlaceCheck worst = PlaceCheck.Fine;
         double worstShort = 0;
         foreach (var o in others)
@@ -109,6 +110,7 @@ public static class Placement
             if (o.Id == skipId || !data.Buildings.TryGetValue(o.Kind, out var od)) continue;
             if (od.Pressurised) anyRoom = true;
             var (ohx, ohy) = Half(od, o.Rot);
+            if (!near && o.Kind == d.NearKind && Gap(x, y, hx, hy, o.X, o.Y, ohx, ohy).Gap <= d.NearM + Eps) near = true;
             // a quick reject: far beyond the largest ring either could have
             double reach = hx + ohx + hy + ohy + Math.Max(Ring(d), Ring(od));
             if (Math.Abs(x - o.X) > reach || Math.Abs(y - o.Y) > reach) continue;
@@ -130,8 +132,12 @@ public static class Placement
         if (!onGround) return new PlaceCheck(PlaceProblem.OffGround, null, d.SitsOn, 0, 0);
         // a room that is not docked is wrong first of all: say so before any ring (a ring away from a port is no help to the player)
         if (d.Pressurised && anyRoom && !dockedToRoom) return new PlaceCheck(PlaceProblem.MustDock, null, null, 0, 0);
+        if (!near) return new PlaceCheck(PlaceProblem.TooFar, null, d.NearKind, d.NearM, 0);
         return worst;
     }
+
+    /// <summary>The gap between two standing footprints, edge to edge (m).</summary>
+    public static double GapBetween(double x, double y, double hx, double hy, double ox, double oy, double ohx, double ohy) => Gap(x, y, hx, hy, ox, oy, ohx, ohy).Gap;
 
     static double Ring(BuildingDef d) => Math.Max(d.Clearance.All, Math.Max(d.Clearance.Homes, d.Clearance.Same));
 
@@ -184,7 +190,7 @@ public static class Placement
     {
         double maxReach = 0;
         foreach (var f in all)
-            if (data.Buildings.TryGetValue(f.Kind, out var d)) maxReach = Math.Max(maxReach, Math.Max(d.FootprintW, d.FootprintD) + Ring(d));
+            if (data.Buildings.TryGetValue(f.Kind, out var d)) maxReach = Math.Max(maxReach, Math.Max(d.FootprintW, d.FootprintD) + Math.Max(Ring(d), d.NearM));
         var order = Enumerable.Range(0, all.Count).OrderBy(i => all[i].X).ToArray();
         var near = new List<Footprint>();
         for (int k = 0; k < order.Length; k++)

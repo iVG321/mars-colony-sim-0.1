@@ -175,7 +175,7 @@ public sealed class Catalog
                     case PartType.AirVolume:
                         u.Room = true; u.VolumeM3 += p.Need("volume_m3"); u.LeakPerSol = p.Get("leak_per_sol", 0);
                         break;
-                    case PartType.Heat when !p.Num.ContainsKey("thermal_ratio"):
+                    case PartType.Heat when !p.Num.ContainsKey("thermal_ratio") && p.Serves == null:
                         u.UA = Rates.WallUA(d, u.Def, p); u.HeaterMaxKw = p.Need("heater_kw"); u.Damp = Rates.CoverDamping(d, Rates.CoverM(u.Def));
                         break;
                     case PartType.Wear:

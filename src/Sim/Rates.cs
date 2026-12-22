@@ -157,6 +157,8 @@ public static class Rates
         var heat = def.Parts.FirstOrDefault(p => p.Type == PartType.Heat && p.Num.ContainsKey("thermal_ratio"));
         if (heat != null && !def.Parts.Any(p => p.Type == PartType.AirVolume))
         {
+            // a plant cooled by panels that stand beside it (a heat part that serves its kind) counts as having all of them
+            if (d.Buildings.Values.Any(o => o.NearKind == def.Id)) return w;
             double most = MachineRadiatorW(d, heat) / (heat.Need("thermal_ratio") - 1);
             w = Math.Min(w, most);
         }

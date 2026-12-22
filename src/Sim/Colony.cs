@@ -86,6 +86,7 @@ public sealed partial class Colony
     double[] _groundDug = Array.Empty<double>(); // per ground patch: soil dug out of it so far (kg); the patch holds M.GroundCapKg // a converter's band with its building's bump, refreshed when bumps change
     [NotSaved] bool[] _bOff = null!;          // per building: switched off in the plan
     [NotSaved] double[] _netLevel = null!, _fillRate = null!, _drainRate = null!;
+    [NotSaved] double[] _wSpeed = null!; // per work: the crew at the seat by how fast they work (Rest.cs)
     [NotSaved] int[] _wWorkers = null!, _wBuilders = null!;     // per work, this tick: at the seat, at or heading for the seat
     [NotSaved] int[] _mHaulers = null!, _mWaiting = null!;      // per material, this tick: walking to its source for it, waiting at the source
     [NotSaved] double[] _mInflight = null!;                     // per material: carried towards its site (kg)
@@ -96,7 +97,7 @@ public sealed partial class Colony
     int _spillVent => Array.IndexOf(M.VentLabels, "spill");
     // ---- numbers from data (rebuilt on load, so a save picks up edited data)
     [NotSaved] double[] _dustStep = null!;
-    [NotSaved] readonly double _hypoxiaPa, _hypoxiaBandPa, _co2DangerPa, _co2BandPa, _o2EmptyS, _waterEmptyS, _foodEmptyS, _sleepDrainS, _sleepFillS, _sleepFrom, _sleepTo;
+    [NotSaved] readonly double _hypoxiaPa, _hypoxiaBandPa, _co2DangerPa, _co2BandPa, _o2EmptyS, _waterEmptyS, _foodEmptyS, _sleepFrom, _sleepTo;
 
     public static Colony Create(GameData data, ScenarioDef scenario, int crewTarget = 0, ulong? seed = null)
     {
@@ -162,7 +163,6 @@ public sealed partial class Colony
         _hypoxiaPa = crew.Need("hypoxia_kpa") * 1000; _o2EmptyS = crew.Need("o2_empty_s");
         _hypoxiaBandPa = crew.Need("hypoxia_band_kpa") * 1000; _co2DangerPa = crew.Need("co2_danger_kpa") * 1000; _co2BandPa = crew.Need("co2_band_kpa") * 1000;
         _waterEmptyS = crew.Need("water_empty_s"); _foodEmptyS = crew.Need("food_empty_s");
-        _sleepDrainS = crew.Need("sleep_drain_s"); _sleepFillS = crew.Need("sleep_fill_s");
         _sleepFrom = crew.Need("sleep_from_h"); _sleepTo = crew.Need("sleep_to_h");
 
         _genWBy = new double[m.GBuilding.Length]; _levelBefore = new double[m.StoreCount];
@@ -203,7 +203,7 @@ public sealed partial class Colony
         _bOff = new bool[m.BuildingCount];
         _netLevel = new double[m.NetCount]; _fillRate = new double[m.NetCount]; _drainRate = new double[m.NetCount];
         _dustStep = m.GDustPerSol.Select(d => Math.Pow(1 - d, m.Dt / m.SolS)).ToArray();
-        _wWorkers = new int[m.WorkCount]; _wBuilders = new int[m.WorkCount];
+        _wSpeed = new double[m.WorkCount]; _wWorkers = new int[m.WorkCount]; _wBuilders = new int[m.WorkCount];
         _mHaulers = new int[m.MatCount]; _mWaiting = new int[m.MatCount]; _mInflight = new double[m.MatCount];
         _mKitOk = new bool[m.MatCount]; _kitClaim = new double[m.NetCount];
         HeatScratch(m);
@@ -250,7 +250,7 @@ public sealed partial class Colony
         _eCurtailed = o._eCurtailed; _stored0 = o._stored0; _energyRounding = o._energyRounding;
         _vented = (double[])o._vented.Clone(); _groundDug = (double[])o._groundDug.Clone();
         _hypoxiaPa = o._hypoxiaPa; _hypoxiaBandPa = o._hypoxiaBandPa; _co2DangerPa = o._co2DangerPa; _co2BandPa = o._co2BandPa; _o2EmptyS = o._o2EmptyS; _waterEmptyS = o._waterEmptyS; _foodEmptyS = o._foodEmptyS;
-        _sleepDrainS = o._sleepDrainS; _sleepFillS = o._sleepFillS; _sleepFrom = o._sleepFrom; _sleepTo = o._sleepTo;
+        _sleepFrom = o._sleepFrom; _sleepTo = o._sleepTo;
         _genWBy = new double[M.GBuilding.Length]; _levelBefore = new double[M.StoreCount];
         CopyHomes(o);
         CopyWalk(o);
@@ -366,7 +366,7 @@ public sealed partial class Colony
         PrioritiesFromPlan();
         if (layout != null) Relayout(layout);
         SeatsFromPlan();
-        _bunksFreeAtInputs = Math.Max(0, (int)Math.Round(m.SiteBeds[0]) - _siteAlive[0]);
+        _bunksFreeAtInputs = Math.Max(0, BunksOn(0) - _siteAlive[0]);
     }
 
     /// <summary>The solver's question for this tick, from the state as it stands. Changes nothing but the question (and the generators' W).</summary>
@@ -486,6 +486,7 @@ public sealed partial class Colony
                 int o = m.COutStart[c] + k, n = m.COutNet[o];
                 if (n < 0) continue;
                 if (m.NetStoreStart[n + 1] == m.NetStoreStart[n]) { want = 0; held = HeldNoStore; heldNet = n; break; } // nowhere to put it: it does not run
+                if (m.NetWaitNet != null && m.NetWaitNet[n] is var wn and >= 0 && _netLevel[wn] < m.NetWaitKg![n]) { want = 0; held = HeldWaits; heldNet = wn; break; } // that one first (spares before parts)
                 double room = double.PositiveInfinity, full = double.PositiveInfinity;
                 if (!double.IsNaN(m.NetFillKg[n])) room = m.NetFillKg[n] - _netLevel[n];
                 if (m.NetFillBand != null && m.NetFillBand[n * m.Bands + _cBand[c]] is var fb && !double.IsNaN(fb)) room = Math.Min(room, fb - _netLevel[n]);
@@ -533,7 +534,7 @@ public sealed partial class Colony
             if (seat >= 0)
             {
                 // a plant runs as far as crew sit at its seat
-                double crew = Math.Min(1, (double)_oAt[seat] / m.OSeats[seat]);
+                double crew = Math.Min(1, _oSpeed[seat] / m.OSeats[seat]);
                 if (crew < want) { want = crew; held = HeldCrew; heldNet = -1; crewHeld = true; }
             }
             double min = m.CMinLoad[c];
@@ -680,7 +681,7 @@ public sealed partial class Colony
         double hour = LocalHour;
         bool night = _sleepFrom > _sleepTo ? hour >= _sleepFrom || hour < _sleepTo : hour >= _sleepFrom && hour < _sleepTo;
         double gasR = m.Data.Law("gas_constant"), tempK = m.Data.Law("cabin_temp");
-        HomesTick(night, dt);
+        HomesTick(dt);
         for (int s = 0; s < S; s++)
         {
             int alive = _siteAlive[s];
@@ -712,7 +713,7 @@ public sealed partial class Colony
             _nO2[i] = Math.Clamp(_nO2[i] + _siteDO2[s], 0, 1);
             _nWater[i] = Math.Clamp(_nWater[i] + _siteDWater[s], 0, 1);
             _nFood[i] = Math.Clamp(_nFood[i] + _siteDFood[s], 0, 1);
-            _nSleep[i] = Math.Clamp(_nSleep[i] + SleepDelta(i), 0, 1);
+            RestTick(i, night);
             _nWarm[i] = Math.Clamp(_nWarm[i] + WarmDelta(i), 0, 1);
             if (_nO2[i] <= 0 || _nWater[i] <= 0 || _nFood[i] <= 0 || _nWarm[i] <= 0)
             {

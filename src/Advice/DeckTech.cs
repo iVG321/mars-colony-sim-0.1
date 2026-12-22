@@ -24,6 +24,8 @@ public static partial class Deck
     public static string LockWords(TechSnap t, KindLockSnap lk, GameData data)
     {
         string name = KindName(data, lk.Kind);
+        if (lk.NeedsResearch && lk.Kit)
+            return $"Earth sends a {name.ToLowerInvariant()} only once {NodeLabel(t, lk.Node)} is researched in the science lab (K)";
         if (lk.NeedsResearch)
             return $"{name} is built from Mars-made material: research {NodeLabel(t, lk.Node)} in the science lab first (K)";
         var dark = lk.DarkParents.Select(p => t.Node(p)).Where(n => n != null).ToList();
@@ -79,8 +81,8 @@ public static partial class Deck
         LabWhy.NoLab => "build a science lab first",
         LabWhy.Done => "done",
         LabWhy.Locked => $"dark: light {string.Join(" and ", missing.Select(p => NodeLabel(t, p)))} first",
-        LabWhy.Samples => $"not enough samples ({t.Samples} on hand{(t.SamplesAboard > 0 ? $", {t.SamplesAboard} aboard" : "")}): a rover's radar brings one home from every deposit it finds (pick the scout rover, T draws a survey route), and a survey on foot from every deposit it finds",
-        LabWhy.NoGain => "nothing to gain: none of its buildings is made from Mars material yet, so research would only change its label (and spend its samples)",
+        LabWhy.Samples => $"not enough samples ({t.Samples} on hand{(t.SamplesAboard > 0 ? $", {t.SamplesAboard} aboard" : "")}): a rover's radar brings one home from every orbital hint it scans (pick the scout rover, T draws a survey route), and every load the hauler tips from a dig site brings one",
+        LabWhy.NoGain => "nothing to gain: none of its buildings waits for it, so research would only change its label (and spend its samples)",
         LabWhy.Missing => $"needs {string.Join(" and ", missing.Select(q => t.Node(q) is { } n ? n.Label + " lit" : KindName(data, q) + " standing"))}",
         LabWhy.Floor => string.Format(Inv, "would take the clean water under the floor ({0:0} kg, {1:0} kg now): it never drinks the crew", t.FloorKg, t.CleanWaterKg),
         LabWhy.Hidden => "not in the game yet",

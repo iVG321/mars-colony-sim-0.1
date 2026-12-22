@@ -20,7 +20,9 @@ public static class Spots
                     if (ColonyHost.CheckPlace(data, s, kind, x, y, rot).Ok) return (x, y, rot);
         // beside its own kind if one stands (a solar tile joins the row); else rings that keep 15 m off the base, so the ring of dock
         // ports round the rooms stays free for the rooms to come
-        var same = s.Buildings.FirstOrDefault(b => b.Kind == kind);
+        // a kind that stands by another (a radiator panel by its plant): round that one
+        var by = def.NearKind != null ? s.Buildings.FirstOrDefault(b => b.Kind == def.NearKind) : null;
+        var same = by ?? s.Buildings.FirstOrDefault(b => b.Kind == kind);
         var home = s.Buildings.FirstOrDefault(b => b.Indoor);
         double cx = same?.X ?? home?.X ?? 0, cy = same?.Y ?? home?.Y ?? 0;
         for (double r = same != null ? 2.5 : 15; r <= 120; r += 2.5)

@@ -89,6 +89,18 @@ public static class Program
                     manifest.Add((double.Parse(a[0], Inv), new DepotOrder(a[1])));
                     break;
                 }
+                case "--place-at": // sol,kind: at that sol a site where Spots.Find puts it (a second home the hints did not ask for)
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new PlaceOrder(a[1], double.NaN, double.NaN, 0)));
+                    break;
+                }
+                case "--off": // sol,building id or kind (its first one standing): switch a building off at that sol (a reactor lost: what the colony does without it)
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new SwitchOrder(a[1], false)));
+                    break;
+                }
                 case "--lab": // sol,job: give the science lab a job at that sol (node:<id> researches a tech map node, exp:<id> runs an experiment, "" cancels)
                 {
                     var a = args[++i].Split(',');
@@ -119,7 +131,7 @@ public static class Program
             return;
         }
         var f = host.Forecast(10);
-        foreach (var h in Deck.Hints(s, f, host.Data))
+        foreach (var h in Deck.Needs(s, f, host.Data))   // every row the player sees, its button and all
         {
             if (h.Press is not { } press || failed.Contains(press)) continue;
             if (SaveFor.Count > 0 && press.StartsWith("depot:", StringComparison.Ordinal)) continue;
@@ -130,12 +142,13 @@ public static class Program
                 host.Order(new PlaceOrder(kind, sp.X, sp.Y, sp.Rot));
             }
             else if (press.StartsWith("depot:", StringComparison.Ordinal)) host.Order(new DepotOrder(press[6..]));
+            else if (press.StartsWith("switch:", StringComparison.Ordinal)) host.Order(new SwitchOrder(press[7..], s.Buildings.First(b => b.Id == press[7..]).Off));
             else if (press.StartsWith("lab:", StringComparison.Ordinal)) host.Order(new LabOrder(press[4..]));
             else if (press.StartsWith("survey:", StringComparison.Ordinal))
             {
                 // the route tool with the suggested loop, sent as the player would after a look at the route card
                 string vid = press[7..];
-                if (ColonyHost.SurveyLoop(host.Data, host.World, s, vid) is not { } loop) { Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Verb}: no unsurveyed hint in reach"); continue; }
+                if (ColonyHost.SurveyLoop(host.Data, host.World, s, vid) is not { } loop) { Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Verb}: {ColonyHost.NoSurveyWords(host.Data, host.World, s, vid)}"); continue; }
                 var cost = host.RouteCost(vid, loop);
                 if (!cost.Through || !cost.BeforeDark) { Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Verb}: route card says no ({(cost.Through ? "not back before dark" : "blocked")})"); continue; }
                 host.Order(new VehicleRouteOrder(vid, VehicleRouteOrder.Encode(loop)));
@@ -156,6 +169,8 @@ public static class Program
         var needs = Deck.Needs(s, f, host.Data);
         var (line, tone, _) = Deck.Hale(needs, f, s, host.Data);
         Console.WriteLine($"  needs sol {s.Sol:0.00}: HALE-9 ({tone}) {line}");
+        if (f.DeathsAhead > 0) Console.WriteLine(string.Format(Inv, "    doom: {0} by sol {1:0} of {2}; short nights {3}/{4}; crowded {5} at {6:0}; break {7} no spares {8} at {9:0}", f.DeathsAhead, f.StartSol + f.DeathSols, f.DeathCause,
+            f.ShortNights, f.NightsAhead, f.CrowdedShip ?? "-", f.StartSol + (f.CrowdedSols ?? 0), f.BreakPart ?? "-", f.BreakNoSpares, f.StartSol + (f.BreakSols ?? 0)));
         foreach (var n in needs)
             Console.WriteLine($"    [{n.Tone}] {n.Title} | {n.Detail}{(n.Verb != null ? $"  -> {n.Verb}" : "")}");
     }
@@ -238,7 +253,16 @@ public static class Program
             while (nextLine < manifest.Count && host.TimeS / host.SolS >= manifest[nextLine].Sol)
             {
                 Console.WriteLine($"  sol {host.TimeS / host.SolS:0.0}: {manifest[nextLine].Order}");
-                host.Order(manifest[nextLine++].Order);
+                var due = manifest[nextLine++].Order;
+                if (due is PlaceOrder { X: double.NaN } at)
+                {
+                    if (Spots.Find(host.Data, host.Snapshot(), at.Kind) is not { } spot) { Console.WriteLine($"  place {at.Kind}: no spot found"); continue; }
+                    due = new PlaceOrder(at.Kind, spot.X, spot.Y, spot.Rot);
+                }
+                // --off names a kind as well: ids of what the bot placed are not known beforehand
+                if (due is SwitchOrder lost && host.Snapshot().Buildings is var all && !all.Any(b => b.Id == lost.BuildingId) && all.FirstOrDefault(b => b.Kind == lost.BuildingId && b.Work == null) is { } first)
+                    due = lost with { BuildingId = first.Id };
+                host.Order(due);
             }
             long stepT0 = Stopwatch.GetTimestamp();
             host.Step(); // the scenario's script is a standing order in the plan
@@ -372,7 +396,7 @@ public static class Program
                 e.Manifest.Count == 0 ? "empty" : string.Join(", ", e.Manifest.Select(l => $"{l.Count} {l.Label}")),
                 e.SeatFor >= 0 ? $"seats {e.SeatFor}: {(e.SeatOk ? "booked" : "held")} {e.SeatWhy}" : ""));
             if (e.Depot.Count > 0)
-                Console.WriteLine(string.Format(Inv, "  depot: {0} | drops {1} | {2}", string.Join(", ", e.Depot.Select(d => $"{d.Left}/{d.Start} {d.Label} {d.Price:0}")),
+                Console.WriteLine(string.Format(Inv, "  depot: {0} | drops {1} | {2}", string.Join(", ", e.Depot.Select(d => $"{d.Left} {d.Label} {d.Price:0}")),
                     e.Drops.Count == 0 ? "none" : string.Join(", ", e.Drops.Select(d => $"{d.Label} {(d.Down ? "down" : "lands")} sol {d.LandSol:0.0}")), e.DepotNote));
             foreach (var sh in e.Ships.Where(x => x.State != ShipState.Down || x.LandSol > s.Sol - 10))
                 Console.WriteLine(string.Format(Inv, "  ship: {0} (window {1}) {2}, {3} seats, {4}{5}", sh.Label, sh.Window,

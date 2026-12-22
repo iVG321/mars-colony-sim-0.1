@@ -176,7 +176,7 @@ public static class Loader
                 var e = n.Value;
                 TechResearchDef? research = null;
                 if (e.TryGetProperty("research", out var re))
-                    research = new TechResearchDef(Num(re, "lab_hours", 0) * 3600, (int)Num(re, "samples", 0));
+                    research = new TechResearchDef(Num(re, "lab_hours", 0) * 3600, (int)Num(re, "samples", 0), re.TryGetProperty("for_kits", out var fk) && fk.ValueKind == JsonValueKind.True);
                 raw.Add(new TechNodeDef
                 {
                     Id = n.Name, Label = Str(e, "label"), Row = (int)Num(e, "row", 1), Slot = Num(e, "slot", 0), Chain = e.TryGetProperty("chain", out var ch) ? ch.GetString() ?? "" : "",
@@ -239,6 +239,8 @@ public static class Loader
             SamplesStart = samples.ValueKind == JsonValueKind.Object ? (int)V(samples, "start", 0) : 0,
             SamplesPerRadarFind = samples.ValueKind == JsonValueKind.Object ? (int)V(samples, "per_radar_find", 0) : 0,
             SamplesPerSurveyFind = samples.ValueKind == JsonValueKind.Object ? (int)V(samples, "per_survey_find", 0) : 0,
+            SamplesPerSurveyStop = samples.ValueKind == JsonValueKind.Object ? (int)V(samples, "per_survey_stop", 0) : 0,
+            SamplesPerDigTrip = samples.ValueKind == JsonValueKind.Object ? (int)V(samples, "per_dig_trip", 0) : 0,
             FloorSols = lab.ValueKind == JsonValueKind.Object ? V(lab, "floor_sols", 0) : 0,
             PointsToMs = lab.ValueKind == JsonValueKind.Object ? V(lab, "points_to_ms", 0) : 0,
             FogStepsShown = fog.ValueKind == JsonValueKind.Object ? (int)V(fog, "dark_steps_shown", -1) : -1,
@@ -265,6 +267,7 @@ public static class Loader
                 if (face.Length != 1 || "nesw".IndexOf(face[0]) < 0) throw new DataException($"{id}: dock '{face}' is not a face (n, e, s, w)");
                 docks.Add(face[0]);
             }
+        var cools = parts.FirstOrDefault(p => p.Type == PartType.Heat && p.Serves != null);   // a radiator that serves another kind: it stands within reach of one
         return new BuildingDef
         {
             Id = id, Family = family,
@@ -283,6 +286,7 @@ public static class Loader
             Digs = h.TryGetProperty("digs", out var dg) ? dg.GetString() : null,
             SplitWater = h.TryGetProperty("deposit_split", out var ds) && ds.TryGetProperty("water", out var dw) ? dw.GetString() : null,
             SplitRest = h.TryGetProperty("deposit_split", out var ds2) && ds2.TryGetProperty("rest", out var dr) ? dr.GetString() : null,
+            NearKind = cools?.Serves, NearM = cools?.Need("reach_m") ?? 0,
             Parts = parts, Special = special,
             IsHome = parts.Any(p => p.Type == PartType.Place && p.Serves == "sleep"),
             Pressurised = parts.Any(p => p.Type == PartType.AirVolume),
@@ -499,14 +503,18 @@ public static class Loader
         var h = new HintsDef
         {
             StormBatteryFrac = Val("storm_battery_frac").GetDouble(), SparesShortSols = Val("spares_short_sols").GetDouble(),
-            BunksLeadSols = Val("bunks_lead_sols").GetDouble(), SpendFromMs = Val("spend_from_ms").GetDouble(),
-            DepotPickStorm = List("depot_pick_storm"), DepotPick = List("depot_pick"), StormPlace = List("storm_place"), HomeKind = Val("home_kind").GetString()!,
+            BunksLeadSols = Val("bunks_lead_sols").GetDouble(), SpendFromMs = Val("spend_from_ms").GetDouble(), SaveAheadSols = Val("save_ahead_sols").GetDouble(),
+            DepotPickStorm = List("depot_pick_storm"), DepotPick = List("depot_pick"), StormPlace = List("storm_place"), HomeKinds = List("home_kinds"), PowerKinds = List("power_kinds"),
+            NearNightsSols = Val("near_nights_sols").GetDouble(), PowerShortShare = Val("power_short_share").GetDouble(),
+            DoomWarningWithinSols = Val("doom_warning_within_sols").GetDouble(), DoomCriticalWithinSols = Val("doom_critical_within_sols").GetDouble(),
+            AirSpareShare = Val("air_spare_share").GetDouble(),
+            AirKinds = Val("air_kinds").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
             FullStore = Val("full_store").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
             FullStoreShare = Val("full_store_share").GetDouble(), FullStoreFullShare = Val("full_store_full_share").GetDouble(),
             FullStoreUnder = List("full_store_under"),
             FullStoreWords = Val("full_store_words").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal),
             AlarmWarningWithinSols = Val("alarm_warning_within_sols").GetDouble(), AlarmCriticalWithinSols = Val("alarm_critical_within_sols").GetDouble(),
-            UnlockLeads = List("unlock_leads"), LeadBuilds = List("lead_builds"),
+            UnlockLeads = List("unlock_leads"), LeadBuilds = List("lead_builds"), LeadReadyShare = Val("lead_ready_share").GetDouble(), HomeSavingSols = Val("home_saving_sols").GetDouble(),
             SurveyMinDaylightH = Val("survey_min_daylight_h").GetDouble(), SurveyReachShare = Val("survey_reach_share").GetDouble(),
             SurveyDoneShare = Val("survey_done_share").GetDouble(), SurveyRadarDoneShare = Val("survey_radar_done_share").GetDouble(),
         };
@@ -515,7 +523,7 @@ public static class Loader
             if (!h.FullStoreWords.ContainsKey(key)) throw new DataException($"hints.json: full_store_words needs '{key}'");
         foreach (var item in h.DepotPickStorm.Concat(h.DepotPick))
             if (!earth.Depot.Any(d => d.Item == item)) throw new DataException($"hints.json: '{item}' is not a line of earth.json depot");
-        foreach (var kind in h.StormPlace.Append(h.HomeKind).Concat(h.UnlockLeads).Concat(h.LeadBuilds).Concat(h.FullStore.Values.SelectMany(x => x)))
+        foreach (var kind in h.StormPlace.Concat(h.HomeKinds).Concat(h.PowerKinds).Concat(h.UnlockLeads).Concat(h.LeadBuilds).Concat(h.FullStore.Values.SelectMany(x => x)))
             if (!buildings.ContainsKey(kind)) throw new DataException($"hints.json: '{kind}' is not a building kind");
         return h;
     }
@@ -605,6 +613,14 @@ public static class Loader
         {
             dropS = V(dp, "drop_sols") * sol;
             descentS = V(dp, "descent_min") * 60;
+            // what each ship of a window leaves at the depot, in the order of lands_sol
+            var restock = new List<Dictionary<string, int>>();
+            if (dp.TryGetProperty("restock", out var rs))
+                foreach (var ship in rs.EnumerateArray())
+                    restock.Add(ship.EnumerateObject().Where(l => !l.Name.StartsWith('_')).ToDictionary(l => l.Name, l => l.Value.GetInt32(), StringComparer.Ordinal));
+            foreach (var l in restock.SelectMany(x => x))
+                if (l.Value < 0 || !dp.GetProperty("stock").TryGetProperty(l.Key, out _)) throw new DataException($"earth.json depot restock: '{l.Key}' is not a line of its stock (or a count under 0)");
+            if (restock.Count > lands.Length) throw new DataException("earth.json depot restock: more entries than a window has ships (windows.lands_sol)");
             foreach (var l in dp.GetProperty("stock").EnumerateObject())
             {
                 if (l.Name.StartsWith('_')) continue;
@@ -612,7 +628,7 @@ public static class Loader
                 int count = (int)Num(l.Value, "count", -1);
                 double price = Num(l.Value, "price", -1);
                 if (count < 0 || price < 0) throw new DataException($"earth.json depot {l.Name}: needs a count and a price");
-                depot.Add(new DepotLine(l.Name, count, price));
+                depot.Add(new DepotLine(l.Name, count, price) { PerShip = restock.Select(x => x.GetValueOrDefault(l.Name)).ToArray() });
             }
         }
         return new EarthDef
@@ -638,8 +654,10 @@ public static class Loader
         foreach (var t in r.GetProperty("store_targets").EnumerateObject())
         {
             if (t.Value.ValueKind != JsonValueKind.Object) continue;
+            var wf = t.Value.TryGetProperty("waits_for", out var wfe) && wfe.ValueKind == JsonValueKind.Object ? wfe : (JsonElement?)null;
             targets[t.Name] = new StoreTarget
             {
+                WaitsFor = wf is { } w0 ? Str(w0, "resource") : null, WaitsForKg = wf is { } w1 ? Num(w1, "kg", 0) : 0,
                 FillToKpa = Opt(t.Value, "fill_to_kpa"), DrainToKpa = Opt(t.Value, "drain_to_kpa"),
                 FillToFrac = Opt(t.Value, "fill_to_frac"), DrainToKg = Opt(t.Value, "drain_to_kg"),
                 DrainToFrac = Opt(t.Value, "drain_to_frac"), FillToKg = Opt(t.Value, "fill_to_kg"),

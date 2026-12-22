@@ -40,7 +40,12 @@ public sealed class ColonyHost
     public WorldMap World => _colony.World;
     public ulong WorldSeed => _colony.WorldSeed;
 
-    public void Order(Order order) => _colony.Plan.Give(order);
+    /// <summary>A player's order into the plan. A bump that would move nothing (homes stand right under life support, which is locked on top) is not taken.</summary>
+    public void Order(Order order)
+    {
+        if (order is BumpOrder b && (order = b with { Delta = _colony.BumpStep(b.BuildingId, b.Delta) }) is BumpOrder { Delta: 0 }) return;
+        _colony.Plan.Give(order);
+    }
 
     /// <summary>Applies the orders given so far without stepping (paused: a placed site shows at once; the run is the same as taking them next tick).
     /// atS: the sim time the player gave them at, between this tick and the next (the view's clock): a colonist's order is taken then, their
@@ -102,6 +107,22 @@ public sealed class ColonyHost
         var h = data.Hints;
         var found = new HashSet<int>(fog.Found.Select(f => f.Index));
         return world.Scout.SurveyLoop(fog.Surveyed, fog.Radar, found, v.X, v.Y, Math.Min(v.ReachBatteryM, v.ReachDarkM) * h.SurveyReachShare, h.SurveyDoneShare, h.SurveyRadarDoneShare);
+    }
+
+    /// <summary>Why no survey loop is on offer: what is left out there and what else brings samples, so the words agree with the map's hints.</summary>
+    public static string NoSurveyWords(GameData data, WorldMap world, ColonySnapshot s, string vehicleId)
+    {
+        if (s.Vehicles.FirstOrDefault(x => x.Id == vehicleId) is not { } v || s.Scout is not { } fog) return "No survey map yet";
+        var h = data.Hints;
+        var found = new HashSet<int>(fog.Found.Select(f => f.Index));
+        double? Nearest(double reachM) => world.Scout.SurveyLoop(fog.Surveyed, fog.Radar, found, v.X, v.Y, reachM, h.SurveyDoneShare, h.SurveyRadarDoneShare) is { } l
+            ? Math.Sqrt((l[0].X - v.X) * (l[0].X - v.X) + (l[0].Y - v.Y) * (l[0].Y - v.Y)) : null;
+        if (Nearest(v.ReachBatteryM * h.SurveyReachShare) is { } today)
+            return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"The next orbital hint is {today / 1000:0.0} km out: too far to be back before dark. Send the {v.Name.ToLowerInvariant()} in the morning");
+        const string Dig = "a dig site's loads bring samples home too";
+        return Nearest(double.MaxValue) is { } far
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Every orbital hint within a charge's drive is scanned; the next is {far / 1000:0.0} km out. Draw a route by hand (T), or build a dig site: {Dig}")
+            : $"Every orbital hint on the map is scanned: {Dig}";
     }
 
     /// <summary>The route card from any thread (the view's, while the player drags): a pure function of a snapshot, the map and data. The

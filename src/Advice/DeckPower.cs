@@ -117,6 +117,11 @@ public static partial class Deck
         return cols;
     }
 
+    /// <summary>Why Band up is greyed out on a building's card.</summary>
+    public static string NoBandUp(BuildingSnap b) => b.BumpedBand == null ? "Life support is locked on top: nothing goes above it"
+        : b.Bump < 0 ? "Already moved one band up: that is as far as a building goes"
+        : $"{Cap(Why.Band(b.BumpedBand))} already come right after life support, and life support is locked on top. To leave more for this one, move something else a band down, switch it off, or build more power";
+
     /// <summary>"▲" bumped up a band, "▼" down, nothing in its own band.</summary>
     static string BumpMark(BuildingSnap b) => b.Bump < 0 ? "  ▲" : b.Bump > 0 ? "  ▼" : "";
 

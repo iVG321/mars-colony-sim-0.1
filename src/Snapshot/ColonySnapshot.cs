@@ -53,6 +53,8 @@ public sealed record BuildingSnap(
     /// <summary>A home (habitats): its bunks and how many colonists have a bed in it. 0 for the rest.</summary>
     public int Beds { get; init; }
     public int BedsTaken { get; init; }
+    /// <summary>A home switched off with nobody in it: no heat, no bunks, no repairs till it is switched on.</summary>
+    public bool ShutDown { get; init; }
     /// <summary>Radiation: soil over it (m), mass over the crew inside (g/cm2, NaN with no shield part) and the cosmic ray dose inside
     /// (mSv a year; the open ground's with no shield part), with the open ground's beside it.</summary>
     public double CoverM { get; init; }
@@ -61,6 +63,8 @@ public sealed record BuildingSnap(
     public double OpenDoseMsvYr { get; init; }
     /// <summary>A machine that sheds waste heat (the Kilopower): its radiator. Null for anything else.</summary>
     public RadiatorSnap? Radiator { get; init; }
+    /// <summary>A radiator panel: the building it sheds heat for ("" when no plant stands in reach); null for anything else.</summary>
+    public string? Cools { get; init; }
     /// <summary>A panel: the share of its output dust leaves it (1 clean), and its cleaning job while it wants one.</summary>
     public double Dust { get; init; } = 1;
     public JobSnap? Cleaning { get; init; }
@@ -90,16 +94,36 @@ public sealed record JobSnap(bool IsRepair, double SparesHereKg, double SparesNe
 /// </summary>
 public sealed record VolumeSnap(string BuildingId, string Name, string Site, double TempK, double OutsideK,
     double MachinesW, double CrewW, int Crew, double HeaterLsW, double HeaterLsAskW, double HeaterComfortW, double HeaterComfortAskW, double HeaterRatedW,
-    double WallsW, double RadiatorW, double RadiatorWantW, double RadiatorCapW, double UaWPerK, bool CrewHome,
+    double WallsW, double RadiatorW, double RadiatorWantW, double RadiatorCapW, double UaWPerK, bool CrewHome, // CrewHome: somebody's bunk is in it
     double LifeSupportFloorK, double ComfortFloorK, double CoolAboveK)
 {
     /// <summary>What its walls lose heat to (K): the outside air on the surface; under soil, the ground near the year's mean (OutsideK
     /// damped by its cover, habitats).</summary>
     public double WallsSeeK { get; init; } = double.NaN;
+    /// <summary>What it takes to warm it by a kelvin (J/K).</summary>
+    public double HeatCapJPerK { get; init; }
+    /// <summary>Hours till it is warm enough to move into (the life support floor) at the heat it gets now, or null if it will not get there.</summary>
+    public double? WarmInH
+    {
+        get
+        {
+            double gain = HeaterLsW + HeaterComfortW + MachinesW + CrewW, ends = WallsSeeK + gain / UaWPerK;   // where it settles at this heat
+            if (TempK >= LifeSupportFloorK) return 0;
+            return ends > LifeSupportFloorK ? HeatCapJPerK / UaWPerK * Math.Log((ends - TempK) / (ends - LifeSupportFloorK)) / 3600 : null;
+        }
+    }
 }
 
-/// <summary>A machine radiator: the waste heat it shed last tick and the most it can (W). Capped: its machine was held under its output by it.</summary>
-public sealed record RadiatorSnap(double ShedW, double CapacityW, bool Capped);
+/// <summary>A machine radiator: the waste heat it shed last tick and the most it can (W). Capped: its machine was held under its output by it.
+/// A plant cooled by panels: how many stand for it and how many its rated output takes (PanelsFull 0: a radiator of its own), and the
+/// electric output its rating gives and the panels allow (W).</summary>
+public sealed record RadiatorSnap(double ShedW, double CapacityW, bool Capped)
+{
+    public int Panels { get; init; }
+    public int PanelsFull { get; init; }
+    public double RatedW { get; init; }
+    public double AllowedW { get; init; }
+}
 
 /// <summary>
 /// The work on a site (or a building coming down). Kit: its store, filled crate by crate from the pad. DoneS/NeedS: crew-seconds of
@@ -172,6 +196,9 @@ public sealed record CrewMemberSnap(
     public double HomeK { get; init; } = double.NaN;
     /// <summary>Their bunk: in their home (HomeId) or none (a crowded landing: they live in the site's first home with no bed of their own).</summary>
     public bool HasBed { get; init; } = true;
+    /// <summary>How fast they work on the rest they have (1 rested), and whether they went to bed tired out by day.</summary>
+    public double WorkSpeed { get; init; } = 1;
+    public bool Napping { get; init; }
     /// <summary>The cosmic ray dose they have taken since they landed (mSv), and the rate where they are now (mSv a year).</summary>
     public double DoseMsv { get; init; }
     public double DoseRateMsvYr { get; init; }
@@ -285,8 +312,8 @@ public sealed record CrewMemberSnap(
 }
 
 /// <summary>Why a converter wanted less than full: its output store is full (Resource names it), there is no store for its output, a store
-/// is at its target, a part is worn, it is switched off, or there are too few crew at its seat.</summary>
-public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle }
+/// is at its target, a part is worn, it is switched off, there are too few crew at its seat, or another resource (Resource names it) is made first.</summary>
+public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle, Waits }
 
 /// <summary>The finite ground patch a building digs (the icy patch): its name, what digging it yields (resource id), and how much of that
 /// is left in it and was there at the start (kg of the yield, at the digger's own yield per kg dug).</summary>
@@ -368,8 +395,13 @@ public enum StormPhase : byte { Unseen, Warned, Rising, Peak, Clearing, Over }
 /// (the share of clear-sky sunlight that reaches the ground), and whether outside work holds now.</summary>
 public sealed record StormSnap(string Id, string Label, StormPhase Phase, double WarnSol, double StartSol, double PeakSol, double PeakEndSol, double EndSol,
     double PeakInsolation, double Insolation, bool OutsideHold);
-/// <summary>A line of the orbital supply depot: what is left of what it started with, the price of one drop, what one drop carries.</summary>
-public sealed record DepotSnap(string Item, string Label, int Left, int Start, double Price, double Kg, string? Resource);
+/// <summary>A line of the orbital supply depot: what is left, the price of one drop, what one drop carries, and the next ship that
+/// leaves more of it there (its sol, how many; -1 when none on its way does).</summary>
+public sealed record DepotSnap(string Item, string Label, int Left, double Price, double Kg, string? Resource)
+{
+    public double NextSol { get; init; } = -1;
+    public int NextCount { get; init; }
+}
 /// <summary>A drop capsule bought off the depot: its line, when it lands (or landed) and where, beside the cargo pad.</summary>
 public sealed record DropSnap(string Item, string Label, double LandSol, bool Down, double X, double Y);
 
@@ -461,8 +493,13 @@ public sealed class ColonySnapshot
     public IReadOnlyList<VolumeSnap> Volumes { get; init; } = Array.Empty<VolumeSnap>();
     /// <summary>The outside air now (K).</summary>
     public double OutsideK { get; init; }
-    /// <summary>Spare parts on every pad (kg), and what one repair takes most often (kg), to count repairs left.</summary>
     public double SolS { get; init; }   // a sol (s): for per-sol rates in the view
+    /// <summary>By home kind: what one more of it draws through a night, empty (W): its heat through the walls at the comfort floor against the
+    /// night's mean cold. What the home hints weigh against the battery's spare.</summary>
+    public IReadOnlyDictionary<string, double> HomeNightW { get; init; } = new Dictionary<string, double>();
+    /// <summary>How long the sun is down (h): what a battery has to carry.</summary>
+    public double NightH { get; init; }
+    /// <summary>Spare parts on every pad (kg), and what one repair takes most often (kg), to count repairs left.</summary>
     public double SparesKg { get; init; }
     public double SparesPerRepairKg { get; init; }
     /// <summary>Open maintenance jobs: worn parts waiting for repair, dusty panels waiting for cleaning; and broken parts.</summary>
@@ -525,6 +562,18 @@ public sealed class ForecastSnapshot
     public required int DeathsAhead { get; init; }
     /// <summary>When the first of them dies (sols from the forecast's start), null when nobody does.</summary>
     public double? DeathSols { get; init; }
+    /// <summary>What most of the deaths ahead die of (None when nobody does).</summary>
+    public DeathCause DeathCause { get; init; }
+    /// <summary>The nights up to the first death ahead (or the whole run when nobody dies), and how many of them ran short: the battery at the
+    /// homes floor or under it, so homes (or life support itself) were cut. The share says whether power is the root of it.</summary>
+    public int NightsAhead { get; init; } = 1;
+    public int ShortNights { get; init; }
+    /// <summary>The same over the next few nights (hints.json near_nights_sols), and the lowest the battery falls in them: what is spare now.</summary>
+    public int NearNights { get; init; } = 1;
+    public int NearShortNights { get; init; }
+    public double NearMinBatteryFrac { get; init; } = 1;
+    /// <summary>The mean power the bands under the homes (industry, research) get over the same time (W): what the homes could take from them.</summary>
+    public double NearLowBandsW { get; init; }
     /// <summary>When a home's air first passes a harm line (cold or heat), and what.</summary>
     public double? TempSols { get; init; }
     public string? TempWhat { get; init; }

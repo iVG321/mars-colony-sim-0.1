@@ -17,7 +17,7 @@ namespace MarsColony.Sim;
 /// </summary>
 public sealed partial class Colony
 {
-    internal const byte HeldIdle = 10;
+    internal const byte HeldIdle = 10, HeldWaits = 11;
 
     // ---- state (saved, copied by Clone)
     bool _techAll;                                   // the scenario opened every node (the dev colonies)
@@ -30,6 +30,7 @@ public sealed partial class Colony
     byte _labHeld;                                   // why it ran short last tick: LabHeld (0 ran, 1 nobody at the bench, 2 power, 3 water at its floor)
     int _samples, _samplesUsed;
     double _points;                                  // points experiments paid so far
+    bool[] _hintDone = Array.Empty<bool>(); // per orbital hint: its survey stop's sample is taken
     int[] _vSamples = Array.Empty<int>();            // per vehicle: samples aboard, handed in at a pad
     string _labNote = "";                            // the lab's last word (a job done, refused, cancelled)
     double _labNoteSol = -1;
@@ -57,7 +58,7 @@ public sealed partial class Colony
         _tDone = o._tDone; _tMade = o._tMade; _xDone = o._xDone;   // replaced whole on a change, never written in place
         _labJob = o._labJob; _labDoneS = o._labDoneS; _labDrawnKg = o._labDrawnKg; _labBurnedKg = o._labBurnedKg; _labRate = o._labRate; _labHeld = o._labHeld;
         _samples = o._samples; _samplesUsed = o._samplesUsed; _points = o._points;
-        _vSamples = (int[])o._vSamples.Clone();
+        _vSamples = (int[])o._vSamples.Clone(); _hintDone = (bool[])o._hintDone.Clone();
         _labNote = o._labNote; _labNoteSol = o._labNoteSol;
     }
 
@@ -97,8 +98,8 @@ public sealed partial class Colony
         }
     }
 
-    /// <summary>Why a kind cannot be placed (or its kit ordered) yet, or null when it can. Research counts only for placing (Earth kits never
-    /// need it).</summary>
+    /// <summary>Why a kind cannot be placed (or its kit ordered) yet, or null when it can. Research counts for placing a
+    /// Mars-made kind; an Earth kit waits for it only on a node whose research says for_kits (then placing and ordering both).</summary>
     KindLockSnap? KindLock(string kind, bool placing = true)
     {
         if (!Tk.On || _techAll) return null;
@@ -111,15 +112,15 @@ public sealed partial class Colony
             var dark = node.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray();
             return new KindLockSnap(kind, node.Id, false, dark);
         }
-        if (placing && !_tRes[at] && M.Data.Buildings.TryGetValue(kind, out var def) && Tk.NeedsResearch(def))
-            return new KindLockSnap(kind, node.Id, true, Array.Empty<string>());
+        if (!_tRes[at] && M.Data.Buildings.TryGetValue(kind, out var def) && Tk.KitNeedsResearch(def) is var kit && (kit || placing && Tk.MadeOnMars(def)))
+            return new KindLockSnap(kind, node.Id, true, Array.Empty<string>()) { Kit = kit };
         return null;
     }
 
     /// <summary>A site that stands: built from Mars-made material, it marks its node made on Mars (the box from Earth flipped).</summary>
     void TechBuilt(string kind)
     {
-        if (!Tk.On || !M.Data.Buildings.TryGetValue(kind, out var def) || !Tk.NeedsResearch(def)) return;
+        if (!Tk.On || !M.Data.Buildings.TryGetValue(kind, out var def) || !Tk.MadeOnMars(def)) return;
         int at = Tk.NodeOf(kind);
         if (at < 0 || _tMade.Contains(Tk.Nodes[at].Id)) return;
         _tMade = _tMade.Append(Tk.Nodes[at].Id).ToArray();
@@ -162,8 +163,8 @@ public sealed partial class Colony
         return _tStanding.Contains(q);
     }
 
-    /// <summary>Whether a node has a kind built from Mars-made material (the only thing its research changes).</summary>
-    bool HasMarsMade(TechNodeDef n) { foreach (var kind in n.Kinds) if (Tk.NeedsResearch(M.Data.Buildings[kind])) return true; return false; }
+    /// <summary>Whether a node has a kind that waits for its research (Mars-made, or an Earth kit it opens): all its research changes.</summary>
+    bool ResearchGains(TechNodeDef n) { foreach (var kind in n.Kinds) if (Tk.NeedsResearch(M.Data.Buildings[kind])) return true; return false; }
 
     /// <summary>Why a lab job cannot start now, or LabWhy.Ok.</summary>
     LabWhy StartWhy(string job, out string[] missing)
@@ -177,7 +178,7 @@ public sealed partial class Colony
             if (n.Future) return LabWhy.Future;
             if (n.Research is not { } r) return LabWhy.NothingToResearch;
             if (_tRes[k]) return LabWhy.Done;
-            if (!HasMarsMade(n)) return LabWhy.NoGain;   // research only matters for Mars-made kinds: never spend samples on a label
+            if (!ResearchGains(n)) return LabWhy.NoGain;   // research only matters for Mars-made kinds: never spend samples on a label
             if (!_tOpen[k]) { missing = n.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray(); return LabWhy.Locked; }
             if (M.LabBench.Length == 0) return LabWhy.NoLab;
             if (_labJob.Length > 0) return _labJob == job ? LabWhy.Running : LabWhy.Busy;
@@ -250,12 +251,12 @@ public sealed partial class Colony
         return Math.Min(want, left / (rate * m.Dt));
     }
 
-    /// <summary>The share of lab l's bench seats with a colonist at them this tick.</summary>
+    /// <summary>The share of lab l's bench seats with a colonist at them this tick, by how fast they work.</summary>
     double LabCrewShare(int l)
     {
         var m = M;
         int b = m.CBuilding[m.LabBench[l]], o = m.BOperate[b];
-        return o < 0 ? 1 : Math.Min(1, (double)_oAt[o] / m.OSeats[o]);
+        return o < 0 ? 1 : Math.Min(1, _oSpeed[o] / m.OSeats[o]);
     }
 
     /// <summary>The apply phase, after the converters ran: the job moves as far as the benches ran (power, crew, wear) and the water let it.</summary>
@@ -308,12 +309,41 @@ public sealed partial class Colony
     /// <summary>A deposit a colonist's survey found: they bring its cores in.</summary>
     void SamplesFromSurvey() { if (Tk.On) _samples += Tk.SamplesPerSurveyFind; }
 
-    /// <summary>A deposit vehicle v's radar found: its samples ride aboard until it is back on a pad.</summary>
-    void SamplesFromRadar(int v)
+    /// <summary>Deposit k, found by vehicle v's radar: its samples ride aboard until it is back on a pad. They are its hint's too.</summary>
+    void SamplesFromRadar(int v, int k)
     {
         if (!Tk.On || v < 0) return;
+        Aboard(v, Tk.SamplesPerRadarFind);
+        var hints = Scout.Hints;
+        if (_hintDone.Length < hints.Count) Array.Resize(ref _hintDone, hints.Count);
+        for (int h = 0; h < hints.Count; h++) if (hints[h].DepositIndex == k) _hintDone[h] = true;
+    }
+
+    /// <summary>The driver picks up rock at every orbital hint the radar has been round (hints.json survey_radar_done_share of its circle),
+    /// ice or no ice, once a hint: the old game's survey stop.</summary>
+    void SamplesFromStop(int v, double x, double y)
+    {
+        if (!Tk.On || Tk.SamplesPerSurveyStop <= 0) return;
+        var sc = Scout;
+        var hints = sc.Hints;
+        if (_hintDone.Length < hints.Count) Array.Resize(ref _hintDone, hints.Count);
+        for (int h = 0; h < hints.Count; h++)
+        {
+            var q = hints[h];
+            if (_hintDone[h] || (q.X - x) * (q.X - x) + (q.Y - y) * (q.Y - y) > q.RadiusM * q.RadiusM) continue;
+            if (sc.HintSurveyed(_fogRadar, q) < M.Data.Hints.SurveyRadarDoneShare) continue;
+            _hintDone[h] = true;
+            Aboard(v, Tk.SamplesPerSurveyStop);
+        }
+    }
+
+    /// <summary>A load of dug ground tipped at the base brings its cores to the lab (the old game's dig trip).</summary>
+    void SamplesFromDigTrip() { if (Tk.On) _samples += Tk.SamplesPerDigTrip; }
+
+    void Aboard(int v, int n)
+    {
         if (_vSamples.Length <= v) Array.Resize(ref _vSamples, VehicleCount);
-        _vSamples[v] += Tk.SamplesPerRadarFind;
+        _vSamples[v] += n;
     }
 
     /// <summary>Vehicle v stands on a pad: the samples aboard go to the lab.</summary>
@@ -343,7 +373,7 @@ public sealed partial class Colony
                 var n = Tk.Nodes[i];
                 var stage = !_tOpen[i] ? TechStage.Locked : _tMadeB[i] ? TechStage.MadeOnMars : _tRes[i] ? TechStage.Researched : _tLit[i] ? TechStage.FromEarth : TechStage.Open;
                 bool fogged = Tk.FogStepsShown >= 0 && _tSteps[i] > Tk.FogStepsShown;
-                var kinds = n.Kinds.Select(k => new TechKindSnap(k, M.Data.Buildings[k].Name, _tStanding.Contains(k), Tk.NeedsResearch(M.Data.Buildings[k]))).ToArray();
+                var kinds = n.Kinds.Select(k => new TechKindSnap(k, M.Data.Buildings[k].Name, _tStanding.Contains(k), Tk.MadeOnMars(M.Data.Buildings[k]), Tk.KitNeedsResearch(M.Data.Buildings[k]))).ToArray();
                 string job = "node:" + n.Id;
                 var why = n.Research == null ? (n.Future ? LabWhy.Future : LabWhy.NothingToResearch) : StartWhy(job, out var miss);
                 nodes.Add(new TechNodeSnap(n.Id, n.Label, n.Row, n.Slot, n.Chain, n.Parents.ToArray(), n.Words, stage, _tLit[i], fogged, n.Future,
