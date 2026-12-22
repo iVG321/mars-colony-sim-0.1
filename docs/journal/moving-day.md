@@ -42,8 +42,8 @@ The table was checked against the code on main at `1f9077d`. "Part N" is where i
 | Water recovery unit, water cistern | leaving behind | Two more small recyclers beside the one we have |
 | Water works | moved, part 4 | |
 | Ice well, its tank, outpost solar, battery, wind, ice store | on the ice outpost branch | |
-| Ice pipeline | moving, part 6 | |
-| Ice mine, mk2, ice bin, spoil heap | moving, part 6 | Only if it is a real choice next to the well |
+| Ice pipeline | in 0.1, part 6 | Water pipeline: a pump house beside an ice well |
+| Ice mine, mk2, ice bin, spoil heap | leaving behind | Not a real choice next to the well: the dig site, haul rover and soil oven already are the open pit (part 6) |
 | Salad shelf | leaving behind | The starter grow module is that step |
 | Grow module, grow bay, farm hall, algae, protein plant, food works | in 0.1 | Lamps, pumps, coils and feeds were plumbing |
 | Smelter, metal shop, polymer plant and works, brick press, digger, workshop | in 0.1 | |
@@ -61,8 +61,8 @@ The table was checked against the code on main at `1f9077d`. "Part N" is where i
 |---|---|---|
 | Survey rover, crew rover (2 seats), charger | in 0.1 | Scout rover, haul rover, charging pad |
 | Hauler | on the ice outpost branch | Driverless |
-| Crew rover with 4 seats and blade | moving, part 6 | |
-| Pressurised rover | moving, part 6 | |
+| Crew rover with 4 seats and blade | in 0.1, part 6 | |
+| Pressurised rover | in 0.1, part 6 | Its cabin has no air of its own: options in part 6 |
 | Rover drill and its tanks | leaving behind | The dig site and the well fetch ice |
 | Regolith digger | in 0.1 | A building |
 | Cargo capsule | in 0.1 | The depot's drop |
@@ -254,3 +254,36 @@ Serves SOUL: "barely survived and a bit proud". The moment the player notices: t
 **HALE-9 check.** The wheel is an O2 generator like the base's: it stops at the cabin's O2 target, uses 1.2 kg of clean water a sol at full run and sends its hydrogen outside. No hint offers it. The log, the lists and the dust devils change nothing in the colony.
 
 **Guesses:** the wheel's size, price and kit; how often dust devils come.
+
+**1000 colonists** (dev_1000crew, 3000 ticks, ms a tick, two runs each): 0.158 / 0.161 before part 5, 0.156 / 0.183 after it, 0.163 / 0.175 after part 7 and the outpost merge.
+
+## Part 6: vehicles and far ice (22 December)
+
+Serves SOUL: "pressure is physical", "the reward is calm". The moment the player notices: four people climb onto one rover for the wreck, and later the water comes home by itself.
+
+**Came over**
+- **Riders** (`Riders.cs`): a vehicle with more than one seat takes people along when there is work at the other end: a known site, or an outpost too far to walk to. Everyone aboard works there. At most half the people of a base go in one vehicle, and the driver waits an hour at most.
+- **Crew rover**: four seats, a trailer for a tonne, and the blade. A kit from Earth (24 MS) with its own charging pad.
+- **The blade**: whenever a building site has two hours or more of levelling to do, the idle rover goes there, levels it as fast as twelve people, and goes straight on to the next site. Seen in play: 7.4 hours of levelling gone in under one hour, five sites in one outing.
+- **Pressurised rover**: four seats behind glass, ground radar, 8 km/h, and it drives after dark. Built from Mars steel. Its driver still comes home to bed.
+- **Water pipeline**: a pump house beside an ice well, on the well's own power. What the well makes arrives in the base's tanks. Its cost grows with the distance: 1.3 t of steel a km.
+
+**Different from the old game**
+- The old pipe took 4 kg of steel a metre and warmed it all day. In 0.1 a well makes 10 kg/h, so that warming would have cost as much as the drilling. The pipe is now a standard thin 1 inch one (derived), warmed only while it carries, and drained in between (assumption).
+- The old blade was a mode the player switched. Here it needs no orders.
+
+**Stayed behind: the open-pit ice mine.** The dig site, the haul rover and the soil oven already are the open pit. A bigger one would do the well's job with more driving. If Ivo wants it: a bigger dig site as an upgrade of the present one, for soil and steel rather than for ice.
+
+**For Ivo: a real cabin in the pressurised rover.** Now the cabin is a look, its heat and its night driving. A flare still sends it home, and its people still count as outside for radiation. Its own air would be an air volume that moves, and ARCHITECTURE.md ties air volumes to buildings. Options: (a) leave it so; (b) one number in data for how much radiation the cabin stops; (c) a moving air volume, which needs a change to ARCHITECTURE.md.
+
+**HALE-9 check.** Riders breathe from their suits, which the vehicle tops up as it does the driver's; a trip still starts only when battery and daylight allow it. The pipeline takes nothing from the base and adds water to it. When the well makes little, the pump house says how many kg/h come home, not a warning. When the outpost is short of power, the well's own pool heater comes first. No hint offers any of the four yet; they are on the tech map and in the build menu.
+
+**Rough**
+- The pipe's steel leaves the stock at the base; nobody is seen carrying it. A pipe over 1 km needs a storage yard, because one steel rack holds 1 t.
+- One picture stands for all rovers on their cards.
+
+**Guesses:** the blade's twelve people and 6 kW, both pads' costs, the 24 MS, the pressurised rover's power draw and towing, the pump house's materials.
+
+**1000 colonists:** 0.163 / 0.160 ms a tick.
+
+**See it:** scenario `dev_outpost.json`. Both rovers stand on their pads. Place an ice well on the ice, a pump house beside it, and send the crew rover to the wreck.

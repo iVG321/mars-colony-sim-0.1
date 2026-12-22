@@ -132,7 +132,7 @@ public sealed partial class Colony
         SetLayout(entries);
         _ventLabels = m.VentLabels;
         _mHave = new double[m.MatCount]; _bDone = new double[m.BuildingCount];
-        foreach (var e in entries) if (e.State == LayoutEntry.Standing) _builtKg += m.Data.Buildings[e.Kind].Cost.TotalKg;
+        foreach (var e in entries) if (e.State == LayoutEntry.Standing) _builtKg += m.Data.Buildings[e.Kind].Cost.At(Model.PipeKm(m.Data.Buildings[e.Kind], e.X, e.Y, m.SiteX[e.Site], m.SiteY[e.Site])).TotalKg;
         _level = new double[m.StoreCount];
         _dust = Enumerable.Repeat(1.0, m.GBuilding.Length).ToArray();
         _genAge = new double[m.GBuilding.Length];

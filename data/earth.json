@@ -117,6 +117,7 @@
     "kit:habitat_complex": { "price": 9, "note": "The Earth core only: the complex itself is mined and lined on Mars" },
     "kit:storm_bunker":    { "price": 10, "note": "Trouble (12-22): the pod and its fit-out; the mound is Mars soil. Placeholder" },
     "kit:wash_station":    { "price": 5, "note": "Two showers (People, 12-22). Placeholder" },
+    "kit:crew_rover_pad":  { "price": 24, "note": "Moving day: 2.8 t with four seats and a blade. Placeholder, by mass and use against the ice well's 10" },
     "kit:hamster_wheel":   { "price": 3, "note": "Moving day: dearer a head than an oxygen unit, and it drinks water. Lever" },
     "kit:gym":             { "price": 7, "note": "Two exercise machines and their room (People, 12-22). Placeholder" },
     "kit:common_room":     { "price": 5, "note": "Moving day (12-22): a soft room and its table. Placeholder" },

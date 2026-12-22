@@ -34,6 +34,10 @@ public sealed record BuildingSnap(
     public bool Off { get; init; }
     /// <summary>It runs on its own panels and battery, off the colony's grid (a dig site, an ice well): slow or still in the dark is its day.</summary>
     public bool OwnGrid { get; init; }
+    /// <summary>A pump house: its pipe's length (km, 0 for anything else) and where it ends at the base.</summary>
+    public double PipeKm { get; init; }
+    public double PipeX { get; init; }
+    public double PipeY { get; init; }
     /// <summary>The field building whose grid it feeds (its id): a panel or a battery out at an ice well. Null for the rest.</summary>
     public string? FieldOf { get; init; }
     public bool Switchable { get; init; }

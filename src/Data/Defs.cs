@@ -86,6 +86,10 @@ public sealed record BuildCost(double KitKg, int Crates, double CrewHours, int C
     /// (laws regolith_bulk_density), and what that store cannot hold is tipped on the spoil heap beside the site (the "spoil" vent).</summary>
     public double SpoilM3 { get; init; }
     public string? SpoilTo { get; init; }
+    /// <summary>Mars materials for each km from the site it serves (a pipe), on top of Local (build_cost per_km).</summary>
+    public IReadOnlyDictionary<string, double> PerKm { get; init; } = new Dictionary<string, double>();
+    /// <summary>The cost of one that stands this far (km) from its site.</summary>
+    public BuildCost At(double km) => PerKm.Count == 0 ? this : this with { Local = Local.Keys.Union(PerKm.Keys).ToDictionary(r => r, r => Local.GetValueOrDefault(r) + PerKm.GetValueOrDefault(r) * km, StringComparer.Ordinal), PerKm = new Dictionary<string, double>() };
     /// <summary>Everything the site takes in, kit and Mars materials (kg): the mass that stands as the building.</summary>
     public double TotalKg => KitKg + Local.Values.Sum();
 }
@@ -119,7 +123,7 @@ public sealed class BuildingDef
     /// that near it out in the field feed its grid. 0: it takes none.</summary>
     public double PowerReachM { get; init; }
     /// <summary>It only makes or keeps power, so it can stand out in the field on another building's own grid.</summary>
-    public bool FitsFieldGrid => IsPowerSource && !OwnGrid && !Pressurised && Special == null && Parts.All(p => p.Type is PartType.Generator or PartType.Wear || p.Type == PartType.Store && p.Resource == "power");
+    public bool FitsFieldGrid => PipesHome || IsPowerSource && !OwnGrid && !Pressurised && Special == null && Parts.All(p => p.Type is PartType.Generator or PartType.Wear || p.Type == PartType.Store && p.Resource == "power");
     /// <summary>Header digs: the deposit family (World layer, "icy regolith") it must stand over, found by the crew or a radar; null for none.
     /// It may stand off the flat build zone on gentle ground (world.json terrain.slopes.dig_max), and its intake digs that deposit down.</summary>
     public string? Digs { get; init; }
@@ -153,6 +157,8 @@ public sealed class BuildingDef
     public string? KitResource => Cost.KitKg > 0 ? "kit_" + Id : null;
     /// <summary>It can be built (and taken down): it has an Earth kit, Mars materials, or both.</summary>
     public bool Buildable => Cost.KitKg > 0 || Cost.Local.Count > 0;
+    /// <summary>What it takes from an own-grid building it stands by it sends home to its site (a converter with to_site): a pipe.</summary>
+    public bool PipesHome => Parts.Any(p => p.Get("to_site", 0) > 0);
     /// <summary>The crew can take it apart: built from a kit or materials, and no room people live or breathe in.</summary>
     public bool CanTakeDown => Buildable && !Pressurised && !IsHome;
     /// <summary>It takes power to run: a machine, a heater or a powered seat.</summary>
@@ -330,6 +336,12 @@ public sealed class VehicleDef
     public PartDef? Battery => Parts.FirstOrDefault(p => p.Type == PartType.Store && p.Resource == "power");
     /// <summary>The driver's seat: a work seat that serves drive, or null (driverless).</summary>
     public PartDef? Seat => Parts.FirstOrDefault(p => p.Type == PartType.WorkSeat && p.Serves == "drive");
+    /// <summary>How many ride in it, the driver counted.</summary>
+    public int Seats => (int)(Seat?.Get("seats", 1) ?? 0);
+    /// <summary>A blade that levels a building site's ground: a work seat that serves level (people: how many it is worth; draw_kw), or null.</summary>
+    public PartDef? Blade => Parts.FirstOrDefault(p => p.Type == PartType.WorkSeat && p.Serves == "level");
+    /// <summary>Its people sit in a closed cabin (drive part cabin): a look, and words on its card.</summary>
+    public bool HasCabin => Drive.Get("cabin", 0) > 0;
     /// <summary>It needs no daylight on its own hauls (drive part at_night).</summary>
     public bool DrivesAtNight => Drive.Get("at_night", 0) > 0;
     /// <summary>Its drive says needs_track: on its own hauls it goes only where wheels have worn a track (a driverless hauler).</summary>

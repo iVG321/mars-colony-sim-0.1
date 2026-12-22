@@ -500,7 +500,7 @@ public static partial class Deck
 
     /// <summary>The vehicle colonist c sits in now, or null.</summary>
     public static VehicleSnap? VehicleOf(ColonySnapshot s, CrewMemberSnap c)
-        => c.Doing == CrewDoing.Driving ? s.Vehicles.FirstOrDefault(v => v.Aboard && v.DriverIndex == c.Index) : null;
+        => c.Doing == CrewDoing.Driving ? s.Vehicles.FirstOrDefault(v => v.Aboard && (v.DriverIndex == c.Index || Array.IndexOf(v.Riders, c.Index) >= 0)) : null;
 
     /// <summary>The small tag over the thing under the mouse: who or what it is, and in a few words what it is doing.</summary>
     public static string HoverTag(ColonySnapshot s, CrewMemberSnap c) => $"{c.Name} · {Status(c, s.TimeS)}";

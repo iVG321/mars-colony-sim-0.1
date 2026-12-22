@@ -33,6 +33,7 @@ public static partial class Deck
         // the cause, not the knock-on: a cut on the building's own net before "short of an input"
         CutSnap? main = null;
         if (cuts != null) foreach (var c in cuts) if (main == null || main.Reason == CutWhy.InputShort && c.Reason != CutWhy.InputShort) main = c;
+        if (main is { Resource: "water_clean" } wet && b.PipeKm > 0) return (Why.PipeWords(wet), Tone.Calm);   // it carries what its well makes
         if (main != null)
         {
             string res = main.Reason == CutWhy.InputShort ? main.LimitResource ?? main.Resource : main.Resource;

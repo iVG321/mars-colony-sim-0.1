@@ -114,6 +114,7 @@ public static partial class Deck
     {
         var rows = new List<DeckRow>();
         // what it is short of, once per thing
+        if (b.PipeKm > 0 && cuts.FirstOrDefault(c => c.Resource == "water_clean") is { } wet) { rows.Add(new DeckRow("Water", Why.PipeWords(wet), Tone.Calm, "It carries whatever its well makes, and rests in between")); cuts = cuts.Where(c => c.Resource != "water_clean").ToList(); }
         foreach (var g in cuts.Where(c => c.Reason != CutWhy.InputShort && c.AskedPerS > 0).GroupBy(c => c.Resource))
             rows.Add(new DeckRow($"Short of {Why.Res(b.Labels, g.Key)}", string.Format(Inv, "gets {0:0}%", g.Sum(c => c.GotPerS) / g.Sum(c => c.AskedPerS) * 100), Tone.Warning,
                 string.Join("\n", g.Select(c => $"{c.Part}: {Flow(c.Resource, c.GotPerS)} of {Flow(c.Resource, c.AskedPerS)}"))));

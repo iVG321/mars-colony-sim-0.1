@@ -373,7 +373,7 @@ public sealed partial class Colony
             case JobGo: return true;
             case JobPatch: return PatchOf(i) >= 0;
             case JobShelter: return _flPhase != FlareNone;
-            case JobDrive: return _cRide[i] >= 0 && _vDriver[_cRide[i]] == i && _vTrip[_cRide[i]] != TripNone && !night && !_outsideHold;
+            case JobDrive: return _cRide[i] >= 0 && (_vDriver[_cRide[i]] == i || IsMate(_cRide[i], i)) && _vTrip[_cRide[i]] != TripNone && !night && !_outsideHold;
             default: return false;
         }
     }
@@ -416,7 +416,8 @@ public sealed partial class Colony
         // a vehicle with a trip the player gave it and nobody to drive it (Vehicles.cs): the driver's seat, like a plant's
         if ((mask & 1 << WorkKind.Drive) != 0 && i < _cRide.Length && !IsNight(LocalHour) && VehicleWanting(i) is var veh and >= 0)
         {
-            _vDriver[veh] = i; _cRide[i] = veh;
+            if (_vDriver[veh] < 0) _vDriver[veh] = i; else _vMate[veh * MateMax + MateSeat(veh)] = i;
+            _cRide[i] = veh;
             return (JobDrive, Anchor(veh));
         }
         if (s0 == s1) return PickOperate(i, site, ownO, int.MaxValue, mask);

@@ -4,6 +4,10 @@
   "rules": {
     "min_turn_radius_m":     { "value": 16, "unit": "m", "status": "lever", "source": "Ivo's ruling 2026-10-20 (the number is his, not a source)", "note": "No vehicle kind may turn tighter: the loader refuses a drive part whose turn_radius_m is under this. Pad approaches end on an arc lined up with the pad; a three-point turn (reversing) is the fallback; no pivots" },
     "gameplay_slowdown":     { "value": 6, "unit": "1", "status": "lever", "source": "old rover.gameplay_slowdown (Ivo, the one deliberate exception to the physics)", "note": "Vehicles move this many times slower than their real speed, so a trip reads at 1x (60 game s a real s) the way the crew's game-pace walking does. Energy per metre does not change; time does" },
+    "ride_share":            { "value": 0.5, "unit": "1", "status": "lever", "note": "Moving day: at most this share of the people at a base go off in one vehicle, the driver counted" },
+    "ride_wait_h":           { "value": 1, "unit": "h", "status": "lever", "note": "The driver waits this long at most for riders on their way" },
+    "ride_gather_h":         { "value": 0.25, "unit": "h", "status": "lever", "note": "With a seat free and work ahead, the driver waits this long for somebody to come along" },
+    "blade_min_h":           { "value": 2, "unit": "h", "status": "lever", "note": "A blade goes to a building site only if the ground there still wants this many hours of one person's levelling" },
     "coarse_cell_m":         { "value": 8, "unit": "m", "status": "lever", "source": "vehicles design 6 (12-20): coarse drive grid", "note": "The shared corridor grid: one distance field per destination on cells this big (4 km map = 500 x 500). Picks the way round crater rims, scarps and boulder fields; the fine look-ahead weaves round single rocks inside it" },
     "coarse_block_share":    { "value": 0.15, "unit": "1", "status": "lever", "note": "A coarse cell is closed when more than this share of its fine 2 m cells is blocked for the vehicle (rocks, rims, pits, outcrops, too steep). Lower: wider berths round boulder fields" },
     "step_m":                { "value": 1.0, "unit": "m", "status": "lever", "note": "The route is driven in steps this long when it is planned (once per leg, never per tick): heading turns at most step/turn_radius each step" },
@@ -104,6 +108,123 @@
           "note": "needs_track: on its own hauls it goes only where a compacted track leads (rules.track_stage). at_night: it sees by lidar and waits for no daylight (lever). aux_kw: old hotel_power" },
         { "part": "store", "resource": "power", "capacity_kwh": 100, "charge_kw": 3, "discharge_kw": 15, "round_trip": 0.9, "note": "Old battery_capacity, charge_limit and battery_discharge_limit" },
         { "part": "store", "resource": "cargo", "capacity_kg": 5000, "load_kg_h": 1000, "unload_kg_h": 4000, "haul_trigger": 0.2, "note": "Old cargo_capacity and load_rate; it tips a bin, or drains a tank, faster (placeholder). haul_trigger: it costs nobody's day, so it goes for a fifth of a bin (lever; a driven rover waits for half a trailer)" }
+      ]
+    },
+    "crew_rover": {
+      "header": {
+        "name": "Crew rover",
+        "model": "crew_rover",
+        "footprint": [
+          2.8,
+          4.5
+        ],
+        "blurb": "Four seats on an open deck and a blade on the nose. It levels building ground far faster than people do, and takes a whole crew out to work",
+        "source": "Old devices.json crew_rover (Ivo 2026-12-11: four seats and the regolith plow): a Chariot-style open deck, 1,500 kg, 80 kWh, 5 km/h, a tonne in its bed, 400 W of avionics. All its numbers are the old placeholders"
+      },
+      "parts": [
+        {
+          "part": "drive",
+          "speed_m_s": 1.39,
+          "reverse_speed_m_s": 0.7,
+          "turn_radius_m": 16,
+          "max_slope_deg": 18,
+          "mass_kg": 1500,
+          "rolling_resistance": 0.15,
+          "drive_efficiency": 0.7,
+          "aux_kw": 0.4,
+          "look_ahead_m": 16,
+          "half_width_m": 1.5
+        },
+        {
+          "part": "store",
+          "resource": "power",
+          "capacity_kwh": 80,
+          "charge_kw": 3,
+          "discharge_kw": 15,
+          "round_trip": 0.9
+        },
+        {
+          "part": "work_seat",
+          "serves": "drive",
+          "seats": 4,
+          "work": "drive",
+          "note": "The driver and three riders. Riders come along when the trip is work: a known site, or an outpost too far to walk to"
+        },
+        {
+          "part": "work_seat",
+          "serves": "level",
+          "people": 12,
+          "draw_kw": 6,
+          "note": "The blade: worth twelve people with shovels (lever; a small dozer moves tens of m3 an hour). 6 kW at the blade while it works (placeholder)"
+        },
+        {
+          "part": "store",
+          "resource": "cargo",
+          "capacity_kg": 1000,
+          "load_kg_h": 1000,
+          "unload_kg_h": 2000,
+          "trailer_kg": 250,
+          "note": "Old payload: a tonne beside its crew"
+        }
+      ]
+    },
+    "pressurised_rover": {
+      "header": {
+        "name": "Pressurised rover",
+        "model": "pressurised_rover",
+        "footprint": [
+          2.8,
+          5.2
+        ],
+        "blurb": "A heated cabin for four on big wheels, welded from Mars steel. Faster, twice the reach, ground radar, and the dark does not stop it",
+        "source": "Old devices.json pressurised_rover (after NASA's Space Exploration Vehicle concept): 3 t, 120 kWh, 8 km/h, four seats, radar as the scout rover's, avionics 400 W. All placeholders"
+      },
+      "parts": [
+        {
+          "part": "drive",
+          "speed_m_s": 2.22,
+          "reverse_speed_m_s": 1.1,
+          "turn_radius_m": 18,
+          "max_slope_deg": 20,
+          "mass_kg": 3000,
+          "rolling_resistance": 0.15,
+          "drive_efficiency": 0.7,
+          "aux_kw": 1.8,
+          "look_ahead_m": 16,
+          "half_width_m": 1.5,
+          "at_night": 1,
+          "cabin": 1,
+          "note": "aux_kw: 400 W of avionics, 250 W of scrubber, and about 1.2 kW of cabin heat once four people and the machines give the rest (old hull_ua 40 W/K, derived). at_night: lights, and nobody sits in the cold; its driver still goes home to bed"
+        },
+        {
+          "part": "store",
+          "resource": "power",
+          "capacity_kwh": 120,
+          "charge_kw": 3,
+          "discharge_kw": 15,
+          "round_trip": 0.9
+        },
+        {
+          "part": "work_seat",
+          "serves": "drive",
+          "seats": 4,
+          "work": "drive"
+        },
+        {
+          "part": "sensor",
+          "law": "ground_radar",
+          "strip_m": 30,
+          "note": "As the scout rover's"
+        },
+        {
+          "part": "store",
+          "resource": "cargo",
+          "capacity_kg": 1000,
+          "load_kg_h": 1000,
+          "unload_kg_h": 2000,
+          "trailer_kg": 250,
+          "note": "It tows the same trailer (placeholder)"
+        }
       ]
     },
     "utility_buggy": {

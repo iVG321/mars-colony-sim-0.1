@@ -89,6 +89,20 @@ public static partial class Models
         p.Box(0.3f, 0.5f, 0.3f, w / 2 - 1.1f, 1.3f, 0, k.Dark);
     }
 
+    /// <summary>The water pipeline's pump house: a low insulated hut, its motor on the roof, and the pipe going into the ground.</summary>
+    private static void PumpHouse(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        p.Box(w - 0.1f, 0.1f, d - 0.1f, 0, 0.05f, 0, k.Dark);
+        p.Box(1.7f, 1.3f, 1.5f, -0.3f, 0.75f, -0.3f, k.Pale);
+        p.Box(1.8f, 0.12f, 1.6f, -0.3f, 1.44f, -0.3f, p.Accent);
+        p.Cyl(0.28f, 0.5f, -0.6f, 1.72f, -0.3f, k.Steel, seg: 14);
+        p.Box(0.5f, 0.9f, 0.05f, -0.3f, 0.6f, 0.47f, k.Cabinet);
+        p.Cyl(0.13f, 1.0f, 1.0f, 0.6f, -0.3f, k.Pale, new Vector3(0, 0, 90), seg: 12);
+        p.Cyl(0.13f, 0.62f, 1.2f, 0.32f, -0.3f, k.Pale, seg: 12);
+        p.Cyl(0.2f, 0.08f, 1.2f, 0.62f, -0.3f, p.Accent, seg: 14);
+    }
+
     /// <summary>HAL's humble hamster wheel: a wheel of rungs between two trestles, a belt to a small electrolyser, a water bottle on a hook.</summary>
     private static void HamsterWheel(KitParts p, float w, float d, float h)
     {

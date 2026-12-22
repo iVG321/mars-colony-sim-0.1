@@ -53,6 +53,7 @@ public static partial class Models
                 "metal_shop" => MetalShop,
                 "supply_works" => SupplyWorks,
                 "storage_yard" => StorageYard,
+                "ice_pipeline" => PumpHouse,
                 "hamster_wheel" => HamsterWheel,
                 "polymer_plant" => PolymerPlant,
                 "slag_heap" => SlagHeap,

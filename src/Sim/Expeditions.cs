@@ -106,7 +106,7 @@ public sealed partial class Colony
     {
         int k = SiteAt(v);
         if (k < 0) return false;
-        _exWorkS[k] += dt;
+        _exWorkS[k] += dt * (1 + MatesAboard(v));   // everyone who came along
         if (_exWorkS[k] < Ex.Sites[k].WorkS) return false;
         _exAboard[k] = _vId[v];
         return true;
