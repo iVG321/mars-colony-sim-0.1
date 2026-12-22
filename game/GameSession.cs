@@ -27,6 +27,7 @@ public partial class GameSession : Node3D
     public event Action? MenuWanted;
     /// <summary>The end screen's buttons: start the same start again, or the main menu.</summary>
     public event Action? RestartWanted, MainMenuWanted;
+    readonly DustDevils _devils = new();
     readonly HoleLayer _holes = new();
     EndScreen _end = null!;
     bool _endShown;
@@ -188,6 +189,8 @@ public partial class GameSession : Node3D
         AddChild(_world);
         OnLand.Clear();
         OnLand.Take(s, _host.World);
+        AddChild(_devils);
+        _devils.Build(_host.World);
         _world.Build(_host.World, OnLand.Now!, s.Buildings.Select(b =>
         {
             var (hx, hy) = _data.Buildings.TryGetValue(b.Kind, out var bd) ? Placement.Half(bd, b.RotDeg) : (1.0, 1.0);
@@ -285,7 +288,7 @@ public partial class GameSession : Node3D
         _end.RestartPressed += () => RestartWanted?.Invoke();
         _end.MenuPressed += () => MainMenuWanted?.Invoke();
         _hud.PerfShown = args.TryGetValue("perf", out var perf) ? perf != "off" : host.CrewCount > 50;
-        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "needs" or "power" or "goals" or "build" or "earth" or "workers") _hud.SetTab(tab);
+        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "needs" or "power" or "goals" or "build" or "earth" or "workers" or "jobs" or "log") _hud.SetTab(tab);
         if (args.TryGetValue("ghost", out var gh))
         {
             var a = gh.Split(',');
@@ -730,6 +733,7 @@ public partial class GameSession : Node3D
         // the first snapshot that shows an order just given: the card's words now, the same frame (not up to HudEveryS later)
         if (ordersIn != _ordersShown) { _ordersShown = ordersIn; _hudDirty = true; }
         _world.Haze(_rig.ViewDistance);
+        _devils.Show(now, s.SolS, s.LocalHour + (now - s.TimeS) / s.SolS * 24, _world.Storm, _world.Night);
         if (s.Scout is { } fog) _scout.Apply(fog, delta);
         // roofs come off when the camera is close (to see the crew inside), until R pins them
         if (!_roofsPinned && (_rig.ViewDistance < RoofsOffBelowM) != _buildings.Cutaway) _buildings.SetCutaway(_rig.ViewDistance < RoofsOffBelowM);
@@ -991,6 +995,7 @@ public partial class GameSession : Node3D
                 case Key.I: Press("rest"); break;
                 case Key.J: Press("tab:jobs"); break;
                 case Key.U: Press("tab:workers"); break;
+                case Key.Y: Press("tab:log"); break;
                 case Key.F: Press("follow"); break;
                 case Key.Tab: Press("camera"); break;
                 case Key.V:

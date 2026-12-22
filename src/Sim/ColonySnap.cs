@@ -292,7 +292,7 @@ public sealed partial class Colony
         return new ColonySnapshot
         {
             HomeNightW = homeNightW, NightH = nightH,
-            WaterStandard = Plan.StandardOf("water"), FoodStandard = Plan.StandardOf("food"), Tick = _tick, TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour, DoseLimitMsv = m.DoseLimitMsv,
+            Log = LogSnapshot(), LastStorm = StormReportSnapshot(), WaterStandard = Plan.StandardOf("water"), FoodStandard = Plan.StandardOf("food"), Tick = _tick, TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour, DoseLimitMsv = m.DoseLimitMsv,
             Bands = m.Spine.Bands,
             Buildings = buildings, Ground = _sites.Ground, OldPads = _oldPads.Length == 0 ? Array.Empty<LevelPad>() : _oldPads.Chunk(5).Select(p => new LevelPad(p[0], p[1], p[2], p[3], p[4])).ToArray(), Scout = ScoutPicture(), Vehicles = VehicleSnaps(), Sites = ExpeditionSnaps(), Tracks = TracksPicture(), Cuts = cuts, Stores = stores, Air = air,
             Crew = new CrewSnap(alive, _dead, minO2, minW, minF, minS, alive > 0 ? sumS / alive : 0) { MinWarm = minWarm, Mood = _moodMean, Feeling = WordOf(_moodMean), LowMoods = _moodLow, MoodCause = (MoodTerm)_moodCause, MoodCauseN = _moodCauseN, BadDays = _badDays, BirthHold = BirthHeldBy(out string birthWhy), BirthWhy = birthWhy, Children = Enumerable.Range(0, _alive.Length).Count(i => _alive[i] && Child(i)),

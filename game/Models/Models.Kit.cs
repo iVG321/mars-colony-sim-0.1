@@ -53,6 +53,7 @@ public static partial class Models
                 "metal_shop" => MetalShop,
                 "supply_works" => SupplyWorks,
                 "storage_yard" => StorageYard,
+                "hamster_wheel" => HamsterWheel,
                 "polymer_plant" => PolymerPlant,
                 "slag_heap" => SlagHeap,
                 "ice_drill" => IceDrill,           // the water chain (Models.Water.cs)

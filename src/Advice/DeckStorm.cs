@@ -63,4 +63,43 @@ public static partial class Deck
             f is { StormSeen: true } ? (f.StormMinBatteryFrac >= 0.995 ? "battery full" : string.Format(Inv, "lowest {0:0}%", f.StormMinBatteryFrac * 100)) : "",
             Tone.Notice, "Through the storm: " + StormOutlook(s, f))
         : null;
+
+    const double ReportSols = 3;   // how long the report stands on the Colony tab after the sky clears (old events aftermath)
+
+    /// <summary>The Colony tab's last column round a storm: what is ready before it, or what it cost for a few sols after. Null: no storm near.</summary>
+    static DeckColumn? StormColumn(ColonySnapshot s, ForecastSnapshot? f) => StormNow(s) is { Phase: StormPhase.Warned } st ? StormReady(s, f, st)
+        : StormNow(s) == null && s.LastStorm is { } r && s.Sol - r.ToSol < ReportSols ? StormReport(r) : null;
+
+    static DeckColumn StormReady(ColonySnapshot s, ForecastSnapshot? f, StormSnap st)
+    {
+        DeckRow Row(string name, bool ready, string now, string tip) => new(name, ready ? "ready" : now, ready ? Tone.Good : Tone.Notice, tip);
+        var rows = new List<DeckRow>
+        {
+            Row("Battery full", s.BatteryFrac >= 0.95, string.Format(Inv, "{0:0}%", s.BatteryFrac * 100), "The panels make little in a storm: what the battery holds carries the nights. Switch off what can wait"),
+            Row("Panels clean", s.CleaningsOpen == 0, $"{s.CleaningsOpen} dusty", "Nobody cleans panels in a storm, and it lays more dust on them"),
+        };
+        int out1 = s.Vehicles.Count(v => v.Trip is not (VehicleTrip.None or VehicleTrip.Park));
+        if (s.Vehicles.Count > 0) rows.Add(Row("Rovers home", out1 == 0, $"{out1} out", "Outside work stops when the storm is thick"));
+        int broken = s.Buildings.Count(b => b.Work == null && !b.Indoor && b.Wear.Any(w => w.Broken));
+        rows.Add(Row("Outside repairs", broken == 0, $"{broken} open", "Nobody repairs outside in a storm, unless lives depend on it"));
+        if (f is { StormSeen: true }) rows.Add(Row("Forecast", f.StormDeaths == 0 && f.StormFloorBands.Count == 0, string.Format(Inv, "battery to {0:0}%", f.StormMinBatteryFrac * 100), StormOutlook(s, f)));
+        return new DeckColumn($"READY FOR THE STORM? SOL {SolDay(s, st.StartSol)}", rows);
+    }
+
+    static DeckColumn StormReport(StormReportSnap r)
+    {
+        var rows = new List<DeckRow>
+        {
+            new("Battery at its lowest", string.Format(Inv, "{0:0}%", r.BatteryLowest * 100), r.BatteryLowest < 0.2 ? Tone.Warning : Tone.Good, string.Format(Inv, "{0:0}% as it began, {1:0}% as it cleared", r.BatteryBefore * 100, r.BatteryAfter * 100)),
+        };
+        if (r.Deaths > 0) rows.Insert(0, new DeckRow("Died in it", r.Deaths.ToString(Inv), Tone.Critical));
+        foreach (var x in r.Stores)
+        {
+            double by = x.After - x.Before;
+            if (Math.Abs(by) < 0.5) continue;
+            string name = x.Resource switch { "o2_bottled" => "O₂ in tanks", "water_clean" => "Clean water", "n2_bottled" => "Buffer gas", "food" => "Food", _ => "Spare parts" };
+            rows.Add(new DeckRow(name, (by > 0 ? "+" : "−") + Mass(Math.Abs(by)), Tone.Calm, $"{Mass(x.Before)} as it began, {Mass(x.After)} as it cleared"));
+        }
+        return new DeckColumn(string.Format(Inv, "THE STORM: {0:0.0} SOLS", r.ToSol - r.FromSol), rows);
+    }
 }

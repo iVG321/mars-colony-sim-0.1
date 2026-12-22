@@ -110,6 +110,8 @@ public sealed partial class Colony
             if (v < ins) ins = v;
             if (v < 1) holdBelow = Math.Max(holdBelow, storms[k].OutsideHoldBelow);
         }
+        if (ins < 1 != _insolation < 1) Note(ins < 1 ? LogKind.StormOn : LogKind.StormOver);
+        StormReportStep(_insolation < 1, ins < 1);
         _insolation = ins;
         _outsideHold = ins < holdBelow || FlareHold;
     }

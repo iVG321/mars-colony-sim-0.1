@@ -1,3 +1,4 @@
+using MarsColony.Snapshot;
 using MarsColony.Data;
 using MarsColony.Laws;
 using MarsColony.Plan;
@@ -175,6 +176,7 @@ public sealed partial class Colony
         InitWalk(crew);
         InitSurvey();
         InitRhythm(crew);
+        Note(LogKind.Founded, "", _alive.Length);
         InitOrders(crew);
         HeatNumbers(crew);
         InitHeatWear(tempK);
@@ -267,7 +269,7 @@ public sealed partial class Colony
         CopyOrders(o);
         CopyHeatWear(o);
         CopyEarth(o);
-        CopyStorm(o);
+        CopyStorm(o); CopyStormReport(o); CopyLog(o);
         CopyFlare(o);
         CopyHull(o);
         CopyRooms(o);

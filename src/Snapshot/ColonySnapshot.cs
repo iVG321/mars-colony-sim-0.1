@@ -222,6 +222,17 @@ public enum OrderEndWhy : byte { None, Done, Stopped, NoKit, NothingToCarry, Pla
 public sealed record OrderEndSnap(OrderEndWhy Why, string? BuildingId, string BuildingName, double Sol, CrewJob Job);
 
 /// <summary>What a colonist died of: the need that ran out, and for air and warmth which side of the line.</summary>
+/// <summary>What a colonist died of: the need that ran out, and for air and warmth which side of the line.</summary>
+/// <summary>What a line of the colony's log is about (the words are Advice/DeckLog.cs).</summary>
+public enum LogKind : byte { Founded, Landed, Cargo, Death, Birth, Built, Goal, Researched, Experiment, Hole, Mended, StormOn, StormOver, FlareWarned, FlareOver, Broke }
+
+/// <summary>One line of the colony's log: when (sols), what, whose or which (a name; empty if none), and its number (crew landed, a DeathCause).</summary>
+public sealed record LogSnap(double Sol, LogKind Kind, string What, int N);
+
+/// <summary>What the last dust storm cost: from and to (sols), the battery's share before, at its lowest and after, a few stores before and after, and who died in it.</summary>
+public sealed record StormReportSnap(double FromSol, double ToSol, double BatteryBefore, double BatteryLowest, double BatteryAfter, IReadOnlyList<StormStoreSnap> Stores, int Deaths);
+public sealed record StormStoreSnap(string Resource, double Before, double After);
+
 public enum DeathCause : byte { None, Hypoxia, Co2, Thirst, Hunger, Cold, Heat }
 
 /// <summary>A colonist's death: what of, when (sol), where (the building's name), the reading at the time and the harm line it crossed
@@ -602,6 +613,10 @@ public sealed record ScoutSnap(int Version, ulong[] Explored, ulong[] Surveyed, 
 public sealed class ColonySnapshot
 {
     public required long Tick { get; init; }
+    /// <summary>What happened to this colony, oldest first.</summary>
+    public IReadOnlyList<LogSnap> Log { get; init; } = Array.Empty<LogSnap>();
+    /// <summary>The last storm that has cleared (null: none yet).</summary>
+    public StormReportSnap? LastStorm { get; init; }
     /// <summary>How generously the colony lives: washing and meals, 0 sparing, 1 normal, 2 generous.</summary>
     public int WaterStandard { get; init; } = 1;
     public int FoodStandard { get; init; } = 1;

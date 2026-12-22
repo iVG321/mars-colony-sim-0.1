@@ -318,6 +318,7 @@ public sealed partial class Colony
                 _bDone[b] = 0;
                 layout[at] = layout[at] with { State = LayoutEntry.Standing };
                 TechBuilt(def.Id);
+                Note(LogKind.Built, def.Name);
                 if (def.Upgrades != null)
                 {
                     // the step up takes the old one's place: its id, so everything kept by id carries over (stores, people, bunks, switches, workers)

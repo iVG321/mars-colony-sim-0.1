@@ -1,0 +1,43 @@
+using MarsColony.Snapshot;
+
+namespace MarsColony.Sim;
+
+/// <summary>
+/// The colony's log (moving day, 12-22; the old game's event log): what happened and when, so the player can look back at how they got here.
+/// Written only where a thing happens, never per tick; nothing in the sim reads it. The oldest line goes when it is full. A forecast's copy
+/// writes nothing.
+/// </summary>
+public sealed partial class Colony
+{
+    const int LogMost = 300;   // lines kept (a buffer size)
+
+    // ---- state (saved; replaced whole on a new line, so a copy shares them)
+    double[] _logT = Array.Empty<double>();
+    byte[] _logKind = Array.Empty<byte>();
+    string[] _logWhat = Array.Empty<string>();
+    int[] _logN = Array.Empty<int>();
+
+    [NotSaved] LogSnap[] _logSnap = Array.Empty<LogSnap>();
+    [NotSaved] double[]? _logSnapOf;
+
+    void CopyLog(Colony o) { _logT = o._logT; _logKind = o._logKind; _logWhat = o._logWhat; _logN = o._logN; }
+
+    void Note(LogKind kind, string what = "", int n = 0, double at = double.NaN)
+    {
+        if (_sealed) return;
+        int from = _logT.Length >= LogMost ? 1 : 0;
+        _logT = [.. _logT.AsSpan(from), double.IsNaN(at) ? _time : at];
+        _logKind = [.. _logKind.AsSpan(from), (byte)kind];
+        _logWhat = [.. _logWhat.AsSpan(from), what];
+        _logN = [.. _logN.AsSpan(from), n];
+    }
+
+    IReadOnlyList<LogSnap> LogSnapshot()
+    {
+        if (ReferenceEquals(_logSnapOf, _logT)) return _logSnap;
+        var list = new LogSnap[_logT.Length];
+        for (int k = 0; k < list.Length; k++) list[k] = new LogSnap(_logT[k] / M.SolS, (LogKind)_logKind[k], _logWhat[k], _logN[k]);
+        _logSnapOf = _logT;
+        return _logSnap = list;
+    }
+}

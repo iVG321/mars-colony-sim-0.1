@@ -52,8 +52,8 @@ The table was checked against the code on main at `1f9077d`. "Part N" is where i
 | Science lab, wash station, gym | in 0.1 | |
 | Medbay | leaving behind | Until something can be treated |
 | Regolith wall | in 0.1 | Homes are bermed or buried here |
-| Comms mast | moving, part 7 | |
-| HAL's humble hamster wheel | moving, part 7 | |
+| Comms mast | leaving behind | It drew 300 W and did nothing. A building without a job is clutter; see part 7 for what it could do |
+| HAL's humble hamster wheel | moved, part 7 | |
 
 ## The table: vehicles
 
@@ -91,7 +91,7 @@ The table was checked against the code on main at `1f9077d`. "Part N" is where i
 | Random breakdowns, failure cards | leaving behind | Wear does that job |
 | Leaks and punctures, patch kits, Whipple panels | in 0.1, but the panels leaving behind | Holes and patches are in (Hull); panels need holes to be a daily worry first |
 | Dust storms, repeat storms, flares | in 0.1 | |
-| Storm preparation list and report | moving, part 7 | |
+| Storm preparation list and report | moved, part 7 | The last column of the Colony tab round a storm |
 | Storm's daylight pick | leaving behind | The Power tab's order does it |
 | Rehearsal | in 0.1 | The forecast |
 | Power groups and roles | in 0.1 | Bands and bumps |
@@ -101,8 +101,8 @@ The table was checked against the code on main at `1f9077d`. "Part N" is where i
 | Tier rule | in use | Every rung this job adds is priced by it |
 | Early survival, drama, detectors, networks, RNG offsets | leaving behind | Old engine |
 | Dev colony | in 0.1 | Scenarios |
-| Colony log | moving, part 7 | Not on Ivo's list: what happened, by sol. Made on 12-22, waits for a part it fits |
-| Dust devils | moving, part 7 | Not on Ivo's list either: a small thing with charm |
+| Colony log | moved, part 7 | Not on Ivo's list: what happened, by sol. Made on 12-22, waits for a part it fits |
+| Dust devils | moved, part 7 | Not on Ivo's list either: a small thing with charm |
 
 ---
 
@@ -232,3 +232,25 @@ Closing a home with four people in it: all four had a bunk elsewhere within a qu
 **Still rough:** food kept in a closed home stays in the colony's count and can still be eaten, as if somebody had carried it out.
 
 **Guesses:** the pump's power and time, how much mood the meals move, how often they wash at each step, what the yard holds.
+
+---
+
+## Part 7: small stuff with charm (22 December, before part 6: the outpost was not on main yet)
+
+Serves SOUL: "barely survived and a bit proud". The moment the player notices: the sky clears, and the console says how low the battery got.
+
+**Came over**
+- **Colony log** (`Log.cs`, `DeckLog.cs`; key Y): who landed, was born and died, what was built, learned and paid for, every storm, flare, hole and breakdown, by sol. The last 300 lines.
+- **Storm list and storm report** (`StormReport.cs`, `DeckStorm.cs`): from HALE-9's warning the Colony tab's last column says what is ready: battery, panels, rovers, outside repairs, the forecast. For three sols after the sky clears it says what the storm cost. The report also stays in the Log.
+- **HAL's humble hamster wheel**: clean water in, oxygen out, enough for one colonist and a quarter, 3 MS.
+- **Dust devils** on the plains on clear afternoons, up to six a sol. A look only: they touch nothing.
+
+**Different from the old game**
+- The wheel made 0.4 kg of O2 an hour from a 9 kg kit. That would beat every oxygen plant in the game, so it is a ninth of that, in a 40 kg kit.
+- The storm list only reads what is there. The old one also changed what the machines did.
+
+**Stayed behind: the comms mast.** In the old game it did nothing. Options, if Ivo wants one: a longer flare warning, a farther reach for rovers, or a small Mission Support income. Each is a new rule, not a move.
+
+**HALE-9 check.** The wheel is an O2 generator like the base's: it stops at the cabin's O2 target, uses 1.2 kg of clean water a sol at full run and sends its hydrogen outside. No hint offers it. The log, the lists and the dust devils change nothing in the colony.
+
+**Guesses:** the wheel's size, price and kit; how often dust devils come.

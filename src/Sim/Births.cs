@@ -117,6 +117,7 @@ public sealed partial class Colony
         int slot = 0;
         for (int j = 0; j < i; j++) if (_home[j] == site) slot++;
         _slot[i] = slot; _siteAlive[site]++;
+        Note(LogKind.Birth, _name[i], 0, t);
         _bornS[i] = t; _birthFirst = _bornN == 0; _bornN++; _birthJoyS = t;
         _cOut[i] = false; _cAt[i] = _cGoal[i] = home;
         AssignBeds();

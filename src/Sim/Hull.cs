@@ -91,6 +91,7 @@ public sealed partial class Colony
                     layout ??= Entries(); layout[b] = layout[b] with { Shut = false };
                     if (_hoFirstS < 0) _hoFirstS = _time;
                     _hoLastName = M.BName[b]; _hoLastS = _time; _hoLastKg = _hoLostKg[h]; _hoLastN2 = _hoLostN2[h]; _hoLastTook = _time - _hoAtS[h];
+                    Note(LogKind.Mended, M.BName[b]);
                     RemoveHole(h);
                     break;
             }
@@ -133,6 +134,7 @@ public sealed partial class Colony
         _hoPhase = [.. _hoPhase, HoleBare]; _hoT = [.. _hoT, _time]; _hoAtS = [.. _hoAtS, _time]; _hoLostKg = [.. _hoLostKg, 0]; _hoLostN2 = [.. _hoLostN2, 0];
         _hoDone = [.. _hoDone, 0]; _hoBy = [.. _hoBy, -1];
         _skFor = null;
+        Note(LogKind.Hole, m.BName[b]);
         Evacuate(b);
     }
 

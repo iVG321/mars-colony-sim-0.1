@@ -285,7 +285,8 @@ public static partial class Deck
         var cols = new List<DeckColumn> { new("CREW", crew), Standards(s), new("POWER", power), new("STORES", stores) };
         if (plants.Count > 0) cols.Add(new DeckColumn("MARS-MADE", plants));
         var closed = s.Buildings.Where(b => b.Room is { Stage: not RoomStage.InUse }).Select(b => b.Name).ToHashSet(StringComparer.Ordinal);
-        if (s.Volumes.Count > 0)
+        if (StormColumn(s, f) is { } storm) cols.Add(storm);
+        else if (s.Volumes.Count > 0)
             cols.Add(new DeckColumn("COLDEST ROOMS", s.Volumes.Where(v => !closed.Contains(v.Name)).OrderBy(v => v.TempK).Take(3).Select(v => new DeckRow(v.Name, string.Format(Inv, "{0:0} °C", v.TempK - 273.15), TempTone(v.TempK, null), HeatTip(v)))
                 .Append(new DeckRow("Outside", string.Format(Inv, "{0:0} °C", s.OutsideK - 273.15))).ToList()));
         return cols;

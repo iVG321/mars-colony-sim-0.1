@@ -133,7 +133,11 @@ public sealed partial class Colony
             if (k >= 0 && _genWBy[g] > 0) _wearRun[k] = 1;
         }
         for (int k = 0; k < m.WearCount; k++)
-            if (_wearRun[k] > 0) _wear[k] = Math.Max(0, _wear[k] - _wearRun[k] * dt / m.WpLifeS[k]);
+        {
+            if (_wearRun[k] <= 0 || _wear[k] <= 0) continue;
+            _wear[k] = Math.Max(0, _wear[k] - _wearRun[k] * dt / m.WpLifeS[k]);
+            if (_wear[k] <= 0) Note(LogKind.Broke, m.BName[m.WpBuilding[k]]);
+        }
     }
 
     // =============================================================================================
@@ -240,6 +244,7 @@ public sealed partial class Colony
         }
         _cDiedOf[i] = (byte)why; _cDiedT[i] = t; _cDiedVal[i] = val; _cDiedLine[i] = line;
         _cDiedAt[i] = _cAt[i] >= 0 ? m.BName[_cAt[i]] : "";
+        Note(LogKind.Death, _name[i], (int)why, t);
     }
 
     // =============================================================================================

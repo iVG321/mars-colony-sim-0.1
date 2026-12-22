@@ -262,5 +262,56 @@
       { "part": "store", "resource": "n2_bottled", "capacity_kg": 300 },
       { "part": "wear", "of": "O2 feed", "life_run_h": 8000, "spares_kg": 40, "repair_h": 1, "note": "Placeholder" }
     ]
+  },
+
+  "hamster_wheel": {
+    "header": {
+      "name": "HAL's humble hamster wheel",
+      "footprint": [
+        3,
+        2
+      ],
+      "clearance": {
+        "all": 1.5
+      },
+      "ports": [
+        "power",
+        "water",
+        "air"
+      ],
+      "build_cost": {
+        "kit_kg": 40,
+        "crates": 1,
+        "crew_hours": 2,
+        "crew": 1,
+        "power_kw": 0.2
+      },
+      "build_note": "Kit 40 kg: a small electrolyser, a pipe, and the wheel (the old 9 kg was a joke; placeholder). 2 crew-hours, placeholder",
+      "menu": "air",
+      "blurb": "Clean water in, oxygen out: enough for one colonist and a bit, on less power than a kettle. HALE-9 will not say who HAL was. There is no hamster. The wheel turns anyway.",
+      "unlock": "o2",
+      "model": "hamster_wheel",
+      "source": "Old devices.json hal_humble_hamster_wheel: a water electrolyser of 0.4 kg of O2 an hour on 2.5 kW. Here a ninth of that, so an oxygen unit stays the better buy for a crew"
+    },
+    "parts": [
+      {
+        "part": "converter",
+        "name": "Hamster wheel",
+        "law": "electrolysis",
+        "band": "homes",
+        "o2_kg_d": 1.04,
+        "efficiency": 0.7,
+        "heat_share": 0.3,
+        "note": "1.04 kg a day: one colonist and a quarter at 0.84. Water split as in the base's O2 generator, the hydrogen goes outside. Size is a lever"
+      },
+      {
+        "part": "wear",
+        "of": "Hamster wheel",
+        "life_run_h": 6000,
+        "spares_kg": 5,
+        "repair_h": 1,
+        "note": "The cell and the wheel's bearing. Placeholder"
+      }
+    ]
   }
 }
