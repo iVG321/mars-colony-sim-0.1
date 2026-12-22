@@ -129,7 +129,7 @@
     "header": {
       "name": "Battery bank",
       "footprint": [3, 2],
-      "clearance": { "all": 3, "rooms": 6 },
+      "clearance": { "all": 3, "rooms": 6, "row": { "group": "battery", "side": 3, "end": 3 } },
       "ports": ["power"],
       "build_cost": { "kit_kg": 250, "crates": 2, "crew_hours": 4, "crew": 1, "power_kw": 0.2 },
       "build_note": "Kit 250 kg (old devices.json battery_bank mass, 200 Wh/kg at pack level); 4 crew-hours (old scenario build_time, placeholder)",
@@ -150,7 +150,7 @@
           3,
           2
         ],
-        "clearance": { "all": 3, "rooms": 6 },
+        "clearance": { "all": 3, "rooms": 6, "row": { "group": "battery", "side": 3, "end": 3 } },
         "ports": [
           "power"
         ],

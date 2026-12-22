@@ -9,7 +9,7 @@ SOUL line: "Watch the base grow and your design hum." The player notices it the 
 
 - The rule was there, but its numbers were tiny (panels 0.5 m, nearly everything else 2 m). `clearance` in the data now also knows `rooms` (any
   pressurised room it does not dock to) and `row` (panels). The numbers and why: `data/FORMAT.md`, "How far apart".
-- Panels stand in rows: 0.5 m to the side, 3 m between rows. The ghost falls into line with a row within 2 m; further off it is free, so a field
+- Panels stand in rows: 0.5 m to the side, 3 m between rows (battery banks and slag heaps line up too, 3 m apart). The ghost falls into line with a row within 2 m; further off it is free, so a field
   need not be a grid.
 - While placing, the ground the neighbours keep free is tinted. A refusal says how far to move: "too close to Simple airlock: move it 4 m off (needs 6 m)".
 - The starts' solar row and battery moved south, so a room still fits on the base's south hatch. The dev colonies moved to fit too.

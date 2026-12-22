@@ -215,7 +215,7 @@
     "header": {
       "name": "Slag heap", "low": true,
       "footprint": [5, 5],
-      "clearance": { "all": 3, "rooms": 6 },
+      "clearance": { "all": 3, "rooms": 6, "row": { "group": "heap", "side": 3, "end": 3 } },
       "ports": [],
       "build_cost": { "bricks_kg": 400, "crew_hours": 6, "crew": 2 },
       "build_note": "Mars-made only: a brick retaining wall around a levelled patch, 400 kg of bricks (placeholder). Nothing comes from Earth",
