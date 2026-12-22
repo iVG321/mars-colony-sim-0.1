@@ -29,6 +29,9 @@ public sealed partial class MenuScreen : CanvasLayer
     readonly VBoxContainer _buttons = new();
     readonly Label _toast = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     double _toastUntil;
+    // in play a toast lies over the world but under the console and its cards (a lesson, the keys, a confirm); with the menu open it moves to the
+    // foot of the screen, clear of the menu's window
+    readonly CanvasLayer _underCards = new() { Layer = 0 };
     string _subtitleText = "";
     Action? _back;   // what Esc does on the screen shown
 
@@ -76,11 +79,13 @@ public sealed partial class MenuScreen : CanvasLayer
         _toast.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
         _toast.GrowHorizontal = Control.GrowDirection.Both;
         _toast.OffsetTop = 70;
-        AddChild(_toast);
+        AddChild(_underCards);
+        _underCards.AddChild(_toast);
     }
 
     public override void _Process(double delta)
     {
+        if (_toast.Visible && (_toast.GetParent() == this) != IsOpen) PlaceToast();
         if (_toast.Visible && Time.GetTicksMsec() / 1000.0 > _toastUntil) _toast.Visible = false;
     }
 
@@ -88,9 +93,17 @@ public sealed partial class MenuScreen : CanvasLayer
     {
         _toast.Text = text;
         _toast.Visible = true;
+        PlaceToast();
+        _toastUntil = Time.GetTicksMsec() / 1000.0 + seconds;
+    }
+
+    void PlaceToast()
+    {
+        if ((_toast.GetParent() == this) != IsOpen) _toast.Reparent(IsOpen ? this : _underCards);
+        _toast.SetAnchorsAndOffsetsPreset(IsOpen ? Control.LayoutPreset.CenterBottom : Control.LayoutPreset.CenterTop);
         _toast.ResetSize();
         _toast.OffsetLeft = -_toast.Size.X / 2; _toast.OffsetRight = _toast.Size.X / 2;
-        _toastUntil = Time.GetTicksMsec() / 1000.0 + seconds;
+        if (IsOpen) { _toast.OffsetTop = -56; _toast.OffsetBottom = -56 + _toast.Size.Y; } else { _toast.OffsetTop = 70; _toast.OffsetBottom = 70 + _toast.Size.Y; }
     }
 
     public void Open(MenuMode mode, string subtitle)

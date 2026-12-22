@@ -41,6 +41,7 @@ public static partial class Models
         p.Cyl(0.97f, 0.14f, fx, 0.78f + 1.4f, -0.3f, p.Accent, seg: 20);
         p.Cyl(0.55f, 0.3f, fx, 2.93f, -0.3f, k.Dark, seg: 16);
         p.Cyl(0.16f, 1.4f, fx + 0.5f, 3.4f, -0.6f, k.Dark, seg: 10);   // the stack
+        p.Vent(fx + 0.5f, 4.15f, -0.6f, 0.16f);
         p.LampBox(0.5f, 0.25f, 0.06f, fx, 1.1f, -0.3f + 0.97f, IndHot);   // the tap hole's glow
         // the hydrogen loop: two tanks along the north edge
         foreach (float x in new[] { 0.4f, 1.5f })
@@ -109,6 +110,7 @@ public static partial class Models
         var k = ViewStyle.Kit;
         const float r = 0.95f, cy = 1.15f, cx = -0.35f;
         p.Box(w - 0.2f, 0.08f, d - 0.3f, 0, 0.04f, 0, k.Dark);
+        int wheel = p.Parts.Count;
         const int n = 20;
         for (int i = 0; i < n; i++)
         {
@@ -117,6 +119,7 @@ public static partial class Models
             p.Box(0.04f, 0.09f, 0.72f, x, y, 0, k.Pale, new Vector3(0, 0, deg));   // the rungs
             if (i % 5 == 0) p.Box(r, 0.05f, 0.05f, cx + r / 2 * Mathf.Cos(a), cy + r / 2 * Mathf.Sin(a), 0.36f, k.Steel, new Vector3(0, 0, deg));   // four spokes
         }
+        p.MakeRotor(wheel, new Vector3(cx, cy, 0), 0.18f);   // a walking pace: turns while the machine runs
         p.Cyl(0.06f, 1.1f, cx, cy, 0, k.Steel, new Vector3(90, 0, 0), seg: 10);
         foreach (float z in new[] { -0.5f, 0.5f }) foreach (float s in new[] { -1f, 1f }) p.Box(0.08f, 1.24f, 0.08f, cx + s * 0.28f, 0.6f, z, k.Steel, new Vector3(0, 0, s * 26));   // the trestles
         p.Box(0.65f, 0.8f, 0.8f, w / 2 - 0.5f, 0.48f, 0, k.Cabinet);
@@ -175,6 +178,7 @@ public static partial class Models
             p.Cyl(0.67f, 0.1f, x, 1.15f, -0.9f, p.Accent, seg: 16);
             p.LampBox(0.36f, 0.05f, 0.36f, x, 1.38f, -0.9f, IndHot);
             p.Cyl(0.16f, 2.9f, x, 2.9f, -z0 + 0.35f, k.Dark, seg: 10);   // its stack, up past the roof
+            p.Vent(x, 4.4f, -z0 + 0.35f, 0.16f);
         }
         for (int i = 0; i < 3; i++)   // the mills
         {

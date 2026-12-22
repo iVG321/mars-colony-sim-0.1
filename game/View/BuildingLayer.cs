@@ -14,12 +14,13 @@ namespace MarsColony.View;
 public sealed partial class BuildingLayer : Node3D
 {
     static Shader? _shader;
-    static readonly Dictionary<(Color?, PartLayer, float), ShaderMaterial> Materials = new();
+    static readonly Dictionary<(Color?, PartLayer, float, float, bool, Vector4), ShaderMaterial> Materials = new();
 
     sealed class KindSet
     {
         public required string Kind;
         public required Model Model;
+        public Vector4 Stencil;
         public readonly List<int> Buildings = new();       // snapshot indices
         public readonly List<(MultiMesh Mesh, MultiMeshInstance3D Node, ModelPart Part)> Parts = new();
         public float[] State = Array.Empty<float>();       // per building: r g b, and how far it has risen (1 = standing)
@@ -29,6 +30,7 @@ public sealed partial class BuildingLayer : Node3D
         public bool Sealed;
     }
 
+    readonly HashSet<string> _awake = new(StringComparer.Ordinal);
     readonly Dictionary<string, KindSet> _kinds = new(StringComparer.Ordinal);
     readonly List<WorldTag> _labels = new();
     bool _cutaway = true;
@@ -54,8 +56,6 @@ public sealed partial class BuildingLayer : Node3D
         foreach (var set in _kinds.Values)
             foreach (var (_, node, _) in set.Parts) node.QueueFree();
         _kinds.Clear();
-        foreach (var (light, _) in _cabins) light.QueueFree();
-        _cabins.Clear();
         _layout = s.LayoutVersion;
         for (int i = 0; i < s.Buildings.Count; i++)
         {
@@ -64,7 +64,10 @@ public sealed partial class BuildingLayer : Node3D
             {
                 var def = data.Buildings[b.Kind];
                 var model = ModelOf(def, data);
-                _kinds[b.Kind] = set = new KindSet { Kind = b.Kind, Model = model, Sealed = def.Special?.Kind == "airlock" };
+                float wall = HeightOf(def.Model);
+                // a pressurised hull carries its number: 1 is the first of its kind that was built
+                var stencil = def.Pressurised && def.Special == null ? new Vector4((float)def.FootprintW / 2, (float)def.FootprintD / 2, Mathf.Min(wall * 0.45f, 1.5f), Mathf.Min(0.8f, wall * 0.26f)) : Vector4.Zero;
+                _kinds[b.Kind] = set = new KindSet { Kind = b.Kind, Model = model, Stencil = stencil, Sealed = def.Special?.Kind == "airlock" };
                 if (def.IsHome && model.FloorY > 0) IndoorFloorY = model.FloorY;
             }
             set.Buildings.Add(i);
@@ -78,13 +81,17 @@ public sealed partial class BuildingLayer : Node3D
             {
                 var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh };
                 mm.InstanceCount = n;
-                var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = Material(part) };
+                var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = Material(part, stencil: part.Layer is PartLayer.Body or PartLayer.Roof ? set.Stencil : Vector4.Zero) };
                 if (part.Layer is PartLayer.Window or PartLayer.Lamp or PartLayer.Floor) node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 AddChild(node);
                 set.Parts.Add((mm, node, part));
             }
             WriteBuffers(s, set);
         }
+        Vents.Clear();
+        foreach (var set in _kinds.Values)
+            foreach (int i in set.Buildings)
+                foreach (var (at, r) in set.Model.Vents) Vents.Add((WorldOf(s.Buildings[i]) * at, r, i));
         SetCutaway(_cutaway);
     }
 
@@ -102,6 +109,9 @@ public sealed partial class BuildingLayer : Node3D
 
     public bool Cutaway => _cutaway;
 
+    /// <summary>Every vent of the base in the scene, and the snapshot building it belongs to.</summary>
+    public readonly List<(Vector3 At, float R, int Building)> Vents = new();
+
     /// <summary>Per upgrade kind: how much of its height the building under it already has.</summary>
     static readonly Dictionary<string, float> UpFrom = new(StringComparer.Ordinal);
 
@@ -118,8 +128,12 @@ public sealed partial class BuildingLayer : Node3D
     public bool NeedsBuild(ColonySnapshot s) => s.LayoutVersion != _layout;
 
     /// <summary>Per snapshot: the state of each building, written only where it changed.</summary>
-    public void Apply(ColonySnapshot s, float night)
+    public void Apply(ColonySnapshot s)
     {
+        // who is awake in which building: a room with people in it is lit, one where everybody sleeps burns a night light
+        _awake.Clear();
+        foreach (var c in s.Colonists)
+            if (c.Alive && !c.Outside && c.Doing != CrewDoing.Sleeping && c.AtId != null) _awake.Add(c.AtId);
         // the tint follows how much of the building's power went missing, not its worst part:
         // a base whose bunks dropped but whose life support runs is lightly marked, not drawn as dead
         var missingW = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -129,7 +143,6 @@ public sealed partial class BuildingLayer : Node3D
             anyCut.Add(c.BuildingId);
             if (c.Resource == "power") missingW[c.BuildingId] = missingW.GetValueOrDefault(c.BuildingId) + Math.Max(0, c.AskedPerS - c.GotPerS);
         }
-        float nightQ = Mathf.Round(night * 20) / 20;
         foreach (var set in _kinds.Values)
         {
             for (int k = 0; k < set.Buildings.Count; k++)
@@ -145,7 +158,8 @@ public sealed partial class BuildingLayer : Node3D
                     cut = Mathf.Round(cut * 20) / 20; // quantised, so small swings do not rewrite the buffers
                 }
                 bool powered = !stopped && b.PowerW > 1;
-                float r = nightQ * (powered ? 1f : stopped ? 0f : 0.15f);
+                // its lights: none without power, a third while nobody is up inside, all of them with people about (the shader dims them by day)
+                float r = stopped ? 0f : !powered ? 0.12f : !b.Indoor || _awake.Contains(b.Id) ? 1f : 0.32f;
                 int o = k * 4;
                 float rise = Rise(b);
                 if (set.State[o] != r || set.State[o + 1] != g || set.State[o + 2] != cut || set.State[o + 3] != rise)
@@ -156,6 +170,32 @@ public sealed partial class BuildingLayer : Node3D
             }
             if (set.Dirty) WriteBuffers(s, set);
         }
+    }
+
+    /// <summary>Per building of the snapshot the layer was built from: how brightly its lights fall on the ground round it (0 to 1).</summary>
+    public float[] GroundLight(ColonySnapshot s)
+    {
+        var light = new float[s.Buildings.Count];
+        foreach (var set in _kinds.Values)
+        {
+            float shines = set.Model.Parts.Any(p => p.Layer == PartLayer.Window) ? 1f : set.Model.Parts.Any(p => p.Layer == PartLayer.Lamp) ? 0.6f : 0f;
+            if (shines > 0) for (int k = 0; k < set.Buildings.Count; k++) if (set.Buildings[k] < light.Length) light[set.Buildings[k]] = shines * set.State[k * 4];
+        }
+        return light;
+    }
+
+    /// <summary>Where a machine's own lamps stand on the plain (centre and half size, metres); null for a kind with windows, which shines all round.</summary>
+    public (float X, float Z, float Hx, float Hz)? LampsOf(BuildingSnap b)
+    {
+        if (!_kinds.TryGetValue(b.Kind, out var set) || set.Model.Parts.Any(p => p.Layer == PartLayer.Window)) return null;
+        foreach (var p in set.Model.Parts)
+            if (p.Layer == PartLayer.Lamp)
+            {
+                var box = WorldOf(b) * (p.At * p.Mesh.GetAabb());
+                var at = box.GetCenter();
+                return (at.X, at.Z, box.Size.X / 2, box.Size.Z / 2);
+            }
+        return null;
     }
 
     void WriteBuffers(ColonySnapshot s, KindSet set)
@@ -175,7 +215,7 @@ public sealed partial class BuildingLayer : Node3D
                 buf[o + 0] = bs.Column0.X; buf[o + 1] = bs.Column1.X; buf[o + 2] = bs.Column2.X; buf[o + 3] = xf.Origin.X;
                 buf[o + 4] = bs.Column0.Y; buf[o + 5] = bs.Column1.Y; buf[o + 6] = bs.Column2.Y; buf[o + 7] = xf.Origin.Y;
                 buf[o + 8] = bs.Column0.Z; buf[o + 9] = bs.Column1.Z; buf[o + 10] = bs.Column2.Z; buf[o + 11] = xf.Origin.Z;
-                buf[o + 12] = set.State[k * 4]; buf[o + 13] = set.State[k * 4 + 1]; buf[o + 14] = set.State[k * 4 + 2]; buf[o + 15] = 0;
+                buf[o + 12] = set.State[k * 4]; buf[o + 13] = set.State[k * 4 + 1] + 2 * ((k + 1) % 100); buf[o + 14] = set.State[k * 4 + 2]; buf[o + 15] = (float)s.Buildings[set.Buildings[k]].Z;
             }
             mm.Buffer = buf;
         }
@@ -185,33 +225,6 @@ public sealed partial class BuildingLayer : Node3D
     /// <summary>A building's place in the scene: sim x east, y north -> Godot x, -z; turned about up.</summary>
     public static Transform3D WorldOf(BuildingSnap b) =>
         new(new Basis(Vector3.Up, Mathf.DegToRad(-(float)b.RotDeg)), new Vector3((float)b.X, (float)b.Z, (float)-b.Y));
-
-    readonly List<(OmniLight3D Light, int Index)> _cabins = new();
-
-    /// <summary>A warm light in each pressurised room while it has power at night, so the base reads as lived in (small colonies only).</summary>
-    public void CabinLights(ColonySnapshot s, float night)
-    {
-        if (_cabins.Count == 0 && s.Buildings.Count <= 60)
-            for (int i = 0; i < s.Buildings.Count; i++)
-            {
-                var b = s.Buildings[i];
-                if (!b.Indoor || b.Work != null) continue;
-                var light = new OmniLight3D
-                {
-                    LightColor = ViewStyle.CabinLight, OmniRange = Mathf.Max((float)b.HalfX, (float)b.HalfY) + 4f, OmniAttenuation = 1.2f,
-                    ShadowEnabled = false, Position = new Vector3((float)b.X, (float)b.Z + 3.2f, (float)-b.Y),
-                };
-                AddChild(light);
-                _cabins.Add((light, i));
-            }
-        foreach (var (light, i) in _cabins)
-        {
-            var b = s.Buildings[i];
-            bool powered = !b.Off && !b.WornOut && b.PowerW > 1;
-            light.LightEnergy = night * (powered ? 2.2f : 0.15f);
-            light.Visible = night > 0.02f;
-        }
-    }
 
     /// <summary>Short tags over buildings something holds up, while the colony is small enough to read them.</summary>
     public void Labels(ColonySnapshot s, IReadOnlyDictionary<string, (string Text, MarsColony.Advice.Tone Tone)> tags)
@@ -285,9 +298,27 @@ public sealed partial class BuildingLayer : Node3D
         _ => ViewStyle.Structure,
     };
 
-    static ShaderMaterial Material(ModelPart part)
+    /// <summary>Paints a loose node model (a rover, a wreck) with the buildings' own shader: dust, worn edges and grime, so it belongs beside
+    /// them. The plain parts under each node become one mesh: a rover is some 140 parts, and each would be drawn again for every shadow.</summary>
+    public static void Weather(Node node)
     {
-        var key = (part.Colour, part.Layer, part.Surface);
+        var parts = new List<(Mesh, Transform3D, Color)>();
+        foreach (var child in node.GetChildren())
+        {
+            Weather(child);
+            if (child is not MeshInstance3D { Visible: true, Mesh: { } mesh, MaterialOverride: StandardMaterial3D { EmissionEnabled: false, Transparency: BaseMaterial3D.TransparencyEnum.Disabled, AlbedoTexture: null } mat } mi || mi.GetChildCount() > 0) continue;
+            float surface = mat.Roughness >= 0.95f ? Models.HullLook.Soil : mat.Roughness < 0.35f && mat.AlbedoColor.Luminance < 0.3f ? Models.HullLook.Glass : 0.8f;
+            parts.Add((mesh, mi.Transform, mat.AlbedoColor with { A = surface }));
+            node.RemoveChild(mi);
+            mi.Free();
+        }
+        if (parts.Count > 0) node.AddChild(new MeshInstance3D { Mesh = Models.MeshMerge.Build(parts), MaterialOverride = VertexMaterial() });
+    }
+
+    /// <param name="stateful">False for models drawn with no building state behind them (crates, ships, hanging suits).</param>
+    static ShaderMaterial Material(ModelPart part, bool stateful = true, Vector4 stencil = default)
+    {
+        var key = (part.Colour, part.Layer, part.Surface, part.Spin, stateful, stencil);
         if (Materials.TryGetValue(key, out var m)) return m;
         _shader ??= GD.Load<Shader>("res://art/shaders/parts.gdshader");
         m = new ShaderMaterial { Shader = _shader };
@@ -297,16 +328,22 @@ public sealed partial class BuildingLayer : Node3D
         m.SetShaderParameter("window", part.Layer == PartLayer.Window ? 1f : 0f);
         m.SetShaderParameter("lamp", part.Layer == PartLayer.Lamp ? 1f : 0f);
         m.SetShaderParameter("body", part.Layer is PartLayer.Body or PartLayer.Roof ? 1f : 0f);
+        m.SetShaderParameter("inside", part.Layer == PartLayer.Floor ? 1f : 0f);
+        m.SetShaderParameter("stateful", stateful ? 1f : 0f);
+        m.SetShaderParameter("spin", part.Spin);
+        m.SetShaderParameter("stencil", stencil);
         Materials[key] = m;
         return m;
     }
 
     /// <summary>A shared parts material for a plain colour (the colonists' layer uses it too).</summary>
     /// <summary>One model standing alone at a spot, full height and fully powered (the --thumb switch: card pictures are renders of the real model).</summary>
-    public static Node3D Lone(BuildingDef def, GameData data, Vector3 at)
+    public static Node3D Lone(BuildingDef def, GameData data, Vector3 at) => Lone(ModelOf(def, data), at);
+
+    public static Node3D Lone(Models.Model model, Vector3 at)
     {
         var root = new Node3D { Position = at };
-        foreach (var part in ModelOf(def, data).Parts)
+        foreach (var part in model.Parts)
         {
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh, InstanceCount = 1 };
             mm.SetInstanceTransform(0, part.At);
@@ -317,7 +354,7 @@ public sealed partial class BuildingLayer : Node3D
     }
 
     /// <summary>The shared material for one model part (other layers draw models too: the landers).</summary>
-    public static ShaderMaterial PartMaterial(ModelPart part) => Material(part);
+    public static ShaderMaterial PartMaterial(ModelPart part) => Material(part, stateful: false);
 
-    public static ShaderMaterial VertexMaterial() => Material(new ModelPart(new BoxMesh(), Transform3D.Identity, null, PartLayer.Trim, 0f));
+    public static ShaderMaterial VertexMaterial() => Material(new ModelPart(new BoxMesh(), Transform3D.Identity, null, PartLayer.Trim, 0f), stateful: false);
 }

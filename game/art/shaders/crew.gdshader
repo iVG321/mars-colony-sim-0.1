@@ -1,0 +1,74 @@
+// The colonists (free pass 12-22): one figure mesh per part for everybody, its limbs swung here by where on the figure a vertex is, so 1000
+// people walking cost what 1000 standing do. The instance's colour is the person's own (suit bands, coverall, skin); its custom data:
+// r the walk's phase (radians, pi a step), g how much they walk (0 to 1), b at work (0 to 1), a their own number (0 to 1).
+shader_type spatial;
+
+global uniform float night;
+global uniform float clock;
+
+uniform float hip = 0.9;        // the figure's joints (m)
+uniform float shoulder = 1.33;
+uniform float arm_x = 0.22;     // further out than this and above the thigh is an arm
+uniform float person = 1.0;     // 1: this part takes the person's colour
+uniform float helmet = 0.0;     // 1: the suit: its two helmet lamps burn at night
+uniform float visor = 0.0;      // 1: the visor
+uniform vec3 dust_colour : source_color = vec3(0.70, 0.46, 0.31);
+
+varying vec3 vcol;
+varying vec3 mpos;
+varying float lamp;
+
+vec3 to_linear(vec3 c) {
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+}
+void turn(inout vec3 p, inout vec3 n, vec2 at, float a) {   // about the x axis through (y, z) = at
+    float c = cos(a), s = sin(a);
+    vec2 q = p.yz - at;
+    p.yz = at + vec2(c * q.x - s * q.y, s * q.x + c * q.y);
+    n.yz = vec2(c * n.y - s * n.z, s * n.y + c * n.z);
+}
+
+void vertex() {
+    float phase = INSTANCE_CUSTOM.r, walk = INSTANCE_CUSTOM.g, work = INSTANCE_CUSTOM.b, who = INSTANCE_CUSTOM.a;
+    vec3 v = VERTEX, n = NORMAL;
+    mpos = v;
+    lamp = helmet * step(1.655, v.y) * step(0.105, abs(v.x)) * step(v.y, 1.705);
+    float side = v.x < 0.0 ? -1.0 : 1.0;
+    float arm = smoothstep(arm_x - 0.03, arm_x + 0.01, abs(v.x)) * step(hip - 0.22, v.y) * step(-0.14, v.z) * step(v.y, shoulder + 0.13);
+    float leg = step(v.y, hip) * (1.0 - step(0.5, arm));
+    float t = clock * (4.6 + 1.4 * who) + who * 40.0;
+    if (leg > 0.5) {
+        // the thigh swings from the hip; the shin folds as the leg comes forward
+        float swing = sin(phase) * side, knee = max(0.0, cos(phase) * side);
+        float fold = smoothstep(0.56, 0.44, v.y);
+        turn(v, n, vec2(0.5, 0.0), 0.85 * knee * walk * fold);
+        turn(v, n, vec2(hip, 0.0), -0.42 * swing * walk);
+    } else if (arm > 0.01) {
+        float elbow = smoothstep(shoulder - 0.2, shoulder - 0.32, v.y);
+        float swing = -sin(phase) * side * walk;
+        // at work both hands are up in front, one busier than the other
+        float busy = work * (0.10 * sin(t + side * 1.3) + 0.07 * sin(t * 2.3 + side));
+        turn(v, n, vec2(shoulder - 0.26, 0.03), -(0.25 * walk + 1.0 * work + 1.2 * busy) * elbow * arm);
+        turn(v, n, vec2(shoulder, 0.0), -(0.45 * swing + 0.62 * work + busy) * arm);
+    }
+    // a lean into the job, a slow breath when they stand
+    float upper = smoothstep(hip - 0.02, hip + 0.1, mpos.y) * (1.0 - leg);
+    float lean = (0.16 + 0.05 * sin(t * 0.37)) * work + 0.05 * walk + 0.012 * sin(clock * 1.1 + who * 50.0) * (1.0 - walk);
+    turn(v, n, vec2(hip, 0.0), lean * upper);
+    VERTEX = v;
+    NORMAL = n;
+    // COLOR arrives as the mesh's colour times the instance's; a part that is not the person's own is drawn with a white instance colour
+    vcol = to_linear(COLOR.rgb);
+}
+
+void fragment() {
+    vec3 c = vcol;
+    // the plain's dust: boots and shins, less further up
+    float dust = helmet * (1.0 - smoothstep(0.05, 0.75, mpos.y)) * 0.7;
+    c = mix(c, dust_colour * 0.8, dust);
+    ALBEDO = mix(c, vec3(0.24, 0.13, 0.03), visor);
+    ROUGHNESS = mix(0.75, 0.12, visor);
+    METALLIC = 0.75 * visor;
+    EMISSION = vec3(1.0, 0.93, 0.8) * lamp * 9.0 * night + vec3(1.0, 0.72, 0.42) * visor * 0.22 * night
+        + c * vec3(1.0, 0.84, 0.64) * (1.0 - helmet) * (1.0 - visor) * night * 1.1;   // indoors: the room's lights are on them
+}

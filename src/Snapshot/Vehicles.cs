@@ -151,6 +151,10 @@ public sealed record ExpeditionSnap(string Id, string Label, string Words, doubl
     public double KnownSol { get; init; }
 }
 
+/// <summary>Ground trodden by boots round the base (Sim/Footpaths.cs): from its north-west corner (X0, Y1), a byte a cell of CellM, W by D, rows going
+/// south: 85 a level (1 prints, 2 a path, 3 a road), smooth between. Never changed once made; a new one about once an hour.</summary>
+public sealed record FootSnap(int Version, double X0, double Y1, double CellM, int W, int D, byte[] Level);
+
 /// <summary>
 /// Ground worn by wheels, as graded last (Sim/Roads.cs): a stage per wear cell (0 loose, 1 wheel prints, 2 a compacted track, 3 a road) and
 /// the highest stage in each cell of the coarse driving grid. Never changed once made (a new one each time the grading changes a cell), so the

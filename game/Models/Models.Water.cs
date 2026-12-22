@@ -59,6 +59,7 @@ public static partial class Models
         p.Cyl(0.5f, 0.35f, dx, 0.18f, dz, k.Dark, seg: 18);
         p.Cyl(0.42f, 0.04f, dx, 0.37f, dz, WaterHeat, seg: 18);
         p.Lamp(0.08f, dx, top + 0.2f, dz, WaterHeat);
+        p.Vent(dx, 0.5f, dz, 0.12f);   // the warm hole breathes
         // the hose reel and the pump skid beside it, the power cabinet the cables come in at
         foreach (float z in new[] { -0.4f, 0.4f }) p.Cyl(0.8f, 0.05f, dx - 2.1f, 0.95f, dz + z, WaterReel, new Vector3(90, 0, 0), seg: 24);
         p.Cyl(0.6f, 0.75f, dx - 2.1f, 0.95f, dz, WaterTubing, new Vector3(90, 0, 0), seg: 24);
@@ -87,6 +88,7 @@ public static partial class Models
         p.Cyl(0.5f, 0.45f, tx, deck + 1.33f, 0, k.Steel, topR: 0.2f, seg: 16, rotDeg: new Vector3(180, 0, 0));   // the hopper, mouth up
         p.Cyl(0.46f, 0.04f, tx, deck + 1.56f, 0, WaterIce, seg: 16);   // ice in its mouth
         p.Cyl(0.06f, 0.7f, tx + 0.45f, deck + 1.55f, -0.35f, k.Dark, seg: 8);   // the steam vent
+        p.Vent(tx + 0.45f, deck + 1.95f, -0.35f, 0.08f);
         p.LampBox(0.3f, 0.05f, 0.04f, tx, deck + 0.4f, 0.71f, WaterHeat);   // the heater's window
         // the filter train: two columns and the clean outlet pipe
         foreach (float x in new[] { 0.35f, 0.8f })
@@ -181,6 +183,7 @@ public static partial class Models
         p.Cyl(0.45f, 1.9f, 0.1f, deck + 0.75f, 0, WaterQuilt, new Vector3(0, 0, 90), seg: 18);
         p.Cyl(0.47f, 0.18f, 0.1f, deck + 0.75f, 0, p.Accent, new Vector3(0, 0, 90), seg: 18);
         p.LampBox(0.5f, 0.05f, 0.12f, 0.1f, deck + 1.22f, 0, WaterHeat);
+        p.Vent(0.5f, deck + 1.25f, 0, 0.09f);
         foreach (float sx in new[] { -0.6f, 0.8f }) p.Box(0.12f, 0.5f, 0.7f, sx, deck + 0.25f, 0, k.Dark);
         // the ice bin on the north side, pale ice heaped
         p.Box(0.8f, 0.5f, 0.6f, 0.4f, deck + 0.25f, -d / 2 + 0.4f, k.Steel);

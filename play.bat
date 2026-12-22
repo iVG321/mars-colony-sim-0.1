@@ -20,8 +20,12 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-if not exist "game\.godot\imported" (
-  echo First run: importing textures...
-  "%GODOT:.exe=_console.exe%" --headless --path game --import
+rem Godot needs new pictures imported before the game can show them (else they are black boxes): on the first run, and whenever a picture,
+rem font or shader in game\ is newer than the last import (after a git pull)
+powershell -NoProfile -Command "$m='game\.godot\imported.stamp'; if (-not (Test-Path 'game\.godot\imported') -or -not (Test-Path $m)) { exit 1 }; $t=(Get-Item $m).LastWriteTimeUtc; if (Get-ChildItem game\art -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -ne '.import' -and $_.LastWriteTimeUtc -gt $t } | Select-Object -First 1) { exit 1 }; exit 0"
+if errorlevel 1 (
+  echo Importing new pictures, a few seconds...
+  "%GODOT:.exe=_console.exe%" --headless --path game --import >nul 2>&1
+  echo imported> "game\.godot\imported.stamp"
 )
 start "" "%GODOT%" --path game --maximized -- %*

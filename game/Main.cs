@@ -49,6 +49,7 @@ public partial class Main : Node3D
         _slots = new SaveSlots(_args.TryGetValue("saves", out var dir) ? dir : ProjectSettings.GlobalizePath("user://saves"));
         if (_args.TryGetValue("press", out var press))
             foreach (var p in press.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) _press.Enqueue(p);
+        if (_press.TryPeek(out var first) && first.StartsWith("wait:", StringComparison.Ordinal)) _pressAt = 0;   // the script says itself how long to settle
 
         _menu = new MenuScreen { Slots = () => _slots, LastSaveText = LastSaveText };
         AddChild(_menu);
@@ -149,7 +150,7 @@ public partial class Main : Node3D
             _menu.ShowMessage($"{SaveSlots.NameOf(slot)} cannot be loaded", e.Message);
             return;
         }
-        Play(host, _args, speed: 0);   // the command line's view switches (--look, --shot) apply to a loaded game too
+        Play(host, _args, speed: _shot != null && _args.TryGetValue("speed", out var sp) ? Math.Clamp(int.Parse(sp, Inv), 0, 4) : 0);   // the command line's view switches (--look, --shot, --speed for a shot) apply to a loaded game too
         _menu.Toast($"Loaded {SaveSlots.NameOf(slot)}: {_slots.Line(slot).Detail}. Space to run", 5);
     }
 
@@ -303,6 +304,7 @@ public partial class Main : Node3D
             GD.Print($"press: {step}");
             return;
         }
+        if (step.StartsWith("thumb:", StringComparison.Ordinal)) { _session?.ShowThumb(step[6..]); _pressAt = _frames + 5; return; }   // thumb:KIND the next card picture (started with --thumb KIND)
         if (step.StartsWith("look:", StringComparison.Ordinal)) { _session?.LookAt(step[5..]); GD.Print($"press: {step}"); return; }   // look:TARGET[,DIST] the camera on it
         if (step.StartsWith("shot:", StringComparison.Ordinal))  // shot:NAME a screenshot into the --shots folder, the run goes on
         {
@@ -311,6 +313,7 @@ public partial class Main : Node3D
             string file = Path.Combine(dir, step[5..] + ".png");
             GetViewport().GetTexture().GetImage().SavePng(file);
             GD.Print($"shot saved: {file}  |  {_session?.ClockText()}  |  {_session?.PerfLine()}");
+            _pressAt = _frames + 1;
             return;
         }
         if (step == "quit") { GetTree().Quit(); return; }

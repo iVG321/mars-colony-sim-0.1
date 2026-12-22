@@ -1,0 +1,72 @@
+# Free pass, part 1: the picture (12-22)
+
+Ivo: "it need massive amounts of polish pretty much everywhere, including the graphics", "everything is jagged right now and almost no lights on
+buildings at night ... I want something that feels alive", and on the old game's footprints: "it gave the colony soul".
+
+SOUL lines it serves: "a bit proud of my little base" and "The reward is calm. Watch the base grow and your design hum."
+
+The engine is untouched. One sim addition: the foot map (`src/Sim/Footpaths.cs`, save format 29), a picture that changes no rule.
+
+## What the player notices, and when
+
+| When | What |
+|---|---|
+| The first second | Smooth edges (4x MSAA), the old game's sky back (butterscotch day, blue sunset, stars and both moons), rust ground with pale dust and dark sand in it |
+| The first walk outside | People walk instead of sliding, each in their own colours, and leave boot prints, left and right |
+| The first evening | The light goes gold, then rooms light up as people come home and go dim when they sleep. Beacons blink. Helmet lamps cross the yard |
+| The first building site | Sparks where someone welds. A finished plant lets off gas while it runs and stops when it stops. The hamster wheel turns while it runs |
+| Sol 2 to 5 | The yard round the base is scuffed; a line shows where they always walk |
+| Sol 20 and on | That line is a path. Later it is a road |
+
+## How it is done, so it stays cheap
+
+- **Lights are not lights.** Windows, lit rooms, floodlit walls and lamps are emission in one shader (`parts.gdshader`), driven by each building's
+  own state: `r` is power and whether anyone awake is inside. The light on the ground is one texture for the whole base (`BaseSheet`), baked on a
+  worker when a room changes. The old real lights per room (small colonies only) are gone. The cost does not grow with the base.
+- **Detail without meshes.** Panel seams, rivets, dust, streaks, earth banks and the stencilled numbers come from the model's own metres in the
+  shader. No model gained a triangle. It fades by pixel size before it can shimmer.
+- **People** are still one mesh per part for everyone; `crew.gdshader` swings the limbs.
+- **Boot prints** are a ring of 6,000, view only. What lasts is the sim's 1 m foot map, which takes over as they fade.
+- **Dust, vapour, sparks** (`FxLayer`) are one pool of 900, only near where the camera looks. They stand still on pause.
+
+## Fixed on the way
+
+- A loaded, paused game showed the whole plain as worn road until time ran: the wear map was switched on before it had arrived.
+- `play.bat` imports pictures whenever one is newer than the last import, not only on the first run (the black boxes after a pull).
+- Toasts lie under HALE-9's lesson, the keys window and the confirm card; with the menu open they sit at the foot of the screen.
+- Goal names wrap where there is height for it instead of being cut. The timing text over 50 colonists is gone (F3 shows it).
+
+## Numbers that are my picks
+
+The foot map's `foot_*` rules in `data/vehicles.json` (prints after 4 walks, a path after 28, a road after 280) and everything in `ViewStyle`.
+
+## Second round: towards the painted pictures
+
+Ivo picked the painted menu pictures as the target for the real models (12-22, 19:49, "Sounds good"). They are kept in `docs/art-target/`.
+
+- `MeshMerge` gives every box and cylinder the place of its edges, and real bevels to anything cabinet sized. `parts.gdshader` uses that for
+  whole panels per wall, bolted frames, paint worn to primer at the edges, rust runs and grime. No textures.
+- Soil caps and banks are soil now (they were smooth brown) and slide out into a bank. Flickering ends on the greenhouses are fixed.
+- The science lab drew as a plain grey box: its model was never plugged in. It is now.
+- Rovers have seats, a roll cage, rocker arms and wheels with cleats; rovers and wrecks share the buildings' paint and dust.
+- Every card picture is taken from the real model with one camera and light: `tools/thumbs.sh GODOT OUT`. Ten painted pictures and two toy ones
+  that nothing used have left the game folder.
+
+## Checks
+
+- Both starts to sol 300, following the hints: 0 deaths, ledgers balanced. Build check and save check pass.
+- 1000 colonists, simulation: 2.0 ms/tick on this branch, 2.0-2.8 on main, in turn on the same slow cloud machine. No extra cost.
+- On Penka (RX 6800, about 1080p) before the third round: 340 fps against main's 454 on a normal colony, 43 against 50 with 1000 crew.
+
+New switches for pictures: `--no-hud`, `--then-skip SOL`, `--tick-rate R`, `--drive ID:x,y;x,y`, `--look X,Y,DIST,YAW,PITCH,FOV`, and `--speed N` with `--load` and `--shot`.
+
+## Third round: what the graphics card showed
+
+- Rovers were some 140 loose parts each, every one drawn again for each shadow. `BuildingLayer.Weather` bakes the plain parts of a loose model
+  into one mesh.
+- All 1000 colonists were drawn whole, wherever they were. `CrewLayer` now writes only who can be seen: not under a roof, not a pixel or two
+  far off. 8.9 to 4.4 million triangles in the 1000 crew view, same picture. The bevels were never the cost (0.3 %).
+- `PerfLine` prints draws and triangles, so this can be checked without the card.
+- Heads: the indoor figure's head lay on the floor at its feet (its mesh was centred on nothing). It sits on the collar now.
+- Weather stays outdoors: no rust or grime on floors and furniture. Port hatches have a steel collar, a pale door and a porthole.
+- Each vehicle has its own card picture, and a pad that comes with a vehicle shows the vehicle.

@@ -89,6 +89,49 @@ public partial class GameSession : Node3D
     ColonySnapshot? _shown;
     Rect2 _rect;
     int _speedIndex = 1, _lastRunning = 1;
+    Node3D? _thumb;
+
+    /// <summary>A card picture: one kind's model (or "lander") alone on open ground well away from the base, no labels, no console. All the
+    /// pictures come from here (tools/thumbs.sh), so a card shows what stands on the plain.</summary>
+    public bool ShowThumb(string kind)
+    {
+        var spot = new Vector3(_rect.End.X + 38, 0, -(_rect.Position.Y - 38));   // on the flat zone
+        Node3D node;
+        var a = kind.Split(',');   // KIND[,X,Z,SIZE[,UP]]: one corner of a wide one (a pad's charger, not its long lane)
+        if (_data.Buildings.TryGetValue(kind = a[0], out var def)) node = BuildingLayer.Lone(def, _data, spot);
+        else if (kind == "lander") node = BuildingLayer.Lone(Models.Models.Lander(), spot);
+        else if (_data.Vehicles.TryGetValue(kind, out var rover)) { node = _vehicles.Portrait(rover); node.Transform = new Transform3D(new Basis(Vector3.Up, 0.5f + Mathf.Pi), spot); }
+        else if (kind.StartsWith("site_", StringComparison.Ordinal)) SiteLayer.Raise(node = new Node3D { Position = spot }, kind[5..]);
+        else return false;
+        _thumb?.QueueFree();
+        AddChild(_thumb = node);
+        // framed by what is really there: a mast or a long vault fills the square as well as a hut does
+        var box = new Aabb();
+        void Take(Node n, Transform3D to)
+        {
+            if (n is Node3D { Visible: false }) return;
+            if (n is Node3D at && n != node) to *= at.Transform;
+            Aabb? b = n is MeshInstance3D { Mesh: { } mesh } ? to * mesh.GetAabb() : n is MultiMeshInstance3D { Multimesh: { } many } ? to * (many.GetInstanceTransform(0) * many.Mesh.GetAabb()) : null;
+            if (b is { } got) box = box.Size == Vector3.Zero ? got : box.Merge(got);
+            foreach (var c in n.GetChildren()) Take(c, to);
+        }
+        Take(node, new Transform3D(node.Basis, Vector3.Zero));
+        if (a.Length > 3) { float r = float.Parse(a[3], Inv); box = new Aabb(new Vector3(float.Parse(a[1], Inv) - r, a.Length > 4 ? float.Parse(a[4], Inv) : 0, float.Parse(a[2], Inv) - r), new Vector3(2 * r, r, 2 * r)); }
+        const float yaw = -35, pitch = 30;
+        var look = Basis.FromEuler(new Vector3(Mathf.DegToRad(-pitch), Mathf.DegToRad(yaw), 0));
+        float half = 0;
+        for (int i = 0; i < 8; i++)
+        {
+            var p = look.Inverse() * (box.GetEndpoint(i) - box.GetCenter());
+            half = Mathf.Max(half, Mathf.Max(Mathf.Abs(p.X), Mathf.Abs(p.Y)) + 0.35f * p.Z);
+        }
+        _rig.Lens(CameraRig.FreeFovDeg);
+        _rig.Frame(spot + box.GetCenter(), Mathf.Max(half * 0.92f / Mathf.Tan(Mathf.DegToRad(CameraRig.FreeFovDeg) / 2), 1), yaw, pitch);
+        _rig.Lens(ThumbLensDeg);
+        return true;
+    }
+    const float ThumbLensDeg = 26;
+
     bool _thumbOnly;   // --thumb KIND: the console hidden, one model framed for a card picture
     string? _selected;           // building id, or "crew:N"
     List<int>? _group;           // a box of colonists (two or more); _selected is null then
@@ -114,6 +157,11 @@ public partial class GameSession : Node3D
     bool _hudDirty = true;
     HashSet<string>? _warned;   // the warning and critical rows already seen, for auto-slow
     bool _frozen;
+    static readonly Dictionary<string, (string Text, MarsColony.Advice.Tone Tone)> NoTags = new();
+    BaseSheet? _base;
+    readonly FxLayer _fx = new();
+    double _clock;              // view seconds, for the shaders
+    const double ClockWrapS = 10000;
     double _autosaveSeen = -1;
     double _viewMs, _frameMsAvg, _hudMs;
     Vector2 _pressAt;
@@ -143,7 +191,8 @@ public partial class GameSession : Node3D
         var args = _args;
         var host = _host;
         _data = host.Data;
-        _live = new LiveColony(host, TicksPerSecondAt1x, autosavePath: _autosavePath);
+        // --tick-rate R: ticks a second at 1x, for pictures on a slow machine: things move and raise dust, the light stays where it was
+        _live = new LiveColony(host, args.TryGetValue("tick-rate", out var tr1) ? double.Parse(tr1, Inv) : TicksPerSecondAt1x, autosavePath: _autosavePath);
         if (args.TryGetValue("place", out var places))
             foreach (var pl in places.Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
@@ -161,6 +210,11 @@ public partial class GameSession : Node3D
                 else if (p[0] == "off") _live.Order(new SwitchOrder(p[1], false));
                 else if (p[0] == "eva") _live.Order(new EvaOrder(p[1]));
             }
+        // --drive ID:x,y;x,y|...: vehicles sent out on those routes (for shots of a rover under way)
+        if (args.TryGetValue("drive", out var drives))
+            foreach (var one in drives.Split('|', StringSplitOptions.RemoveEmptyEntries))
+                if (one.IndexOf(':') is var at and > 0) host.Order(new VehicleRouteOrder(one[..at], one[(at + 1)..]));
+        if (args.TryGetValue("then-skip", out var later)) _live.SkipTo(double.Parse(later, Inv));   // on again, so the driver is aboard and under way
         // --manifest ITEM,COUNT;...: lines bought after --skip-to (Mission Support is earned by then), as the Earth tab's clicks would
         if (args.TryGetValue("manifest", out var man))
             foreach (var line in man.Split(';', StringSplitOptions.RemoveEmptyEntries))
@@ -187,7 +241,7 @@ public partial class GameSession : Node3D
 
         var s = _live.Latest;
         _rect = Bounds(s);
-        _world = new WorldLayer();
+        _world = new WorldLayer { LatitudeDeg = (float)_data.Law("latitude") };
         AddChild(_world);
         OnLand.Clear();
         OnLand.Take(s, _host.World);
@@ -225,6 +279,7 @@ public partial class GameSession : Node3D
         AddChild(_ships);
         _vehicles = new VehicleLayer();
         AddChild(_vehicles);
+        AddChild(_fx);
         AddChild(_pipes);
         AddChild(_siteMarks);
         _ghost = new Ghost();
@@ -250,19 +305,10 @@ public partial class GameSession : Node3D
         if (args.TryGetValue("look", out var look))
         {
             var l = look.Split(',').Select(v => float.Parse(v, Inv)).ToArray();
-            _rig.Frame(new Vector3(l[0], 0, -l[1]), l.Length > 2 ? l[2] : 60, -30, 38);
+            _rig.Frame(new Vector3(l[0], 0, -l[1]), l.Length > 2 ? l[2] : 60, l.Length > 3 ? l[3] : -30, l.Length > 4 ? l[4] : 38);   // X,Y,DIST[,YAW,PITCH]
+            if (l.Length > 5) _rig.Lens(l[5]);
         }
-        if (args.TryGetValue("thumb", out var thumbKind) && _data.Buildings.TryGetValue(thumbKind, out var thumbDef))
-        {
-            // a card picture: the model alone on open ground well away from the base, no labels, no console
-            var spot = new Vector3(_rect.End.X + 25, 0, -(_rect.Position.Y - 25))   /* on the flat zone */;
-            AddChild(BuildingLayer.Lone(thumbDef, _data, spot));
-            float h = BuildingLayer.HeightOf(thumbDef.Model);
-            // the footprint's diagonal, so a long vault fits a square card picture too (the food ladder's vaults ran off the frame)
-            float size = Mathf.Max((float)Math.Sqrt(thumbDef.FootprintW * thumbDef.FootprintW + thumbDef.FootprintD * thumbDef.FootprintD), h);
-            _rig.Frame(spot + new Vector3(0, h * 0.45f, 0), size * 2.6f + 4, -35, 30);
-            _thumbOnly = true;
-        }
+        if (args.TryGetValue("thumb", out var thumbKind)) _thumbOnly = ShowThumb(thumbKind);
         _rig.MaxDistance = Mathf.Max(2500f, Mathf.Max(_rect.Size.X, _rect.Size.Y) * 2);
         _marker = Marker(new Color(1f, 0.85f, 0.3f));
         AddChild(_marker);
@@ -290,7 +336,7 @@ public partial class GameSession : Node3D
         endLayer.AddChild(_end);
         _end.RestartPressed += () => RestartWanted?.Invoke();
         _end.MenuPressed += () => MainMenuWanted?.Invoke();
-        _hud.PerfShown = args.TryGetValue("perf", out var perf) ? perf != "off" : host.CrewCount > 50;
+        _hud.PerfShown = args.TryGetValue("perf", out var perf) && perf != "off";   // F3 shows it in play
         if (args.TryGetValue("tab", out var tab) && tab is "colony" or "needs" or "power" or "goals" or "build" or "earth" or "workers" or "jobs" or "log") _hud.SetTab(tab);
         if (args.TryGetValue("ghost", out var gh))
         {
@@ -307,7 +353,7 @@ public partial class GameSession : Node3D
         _hud.Tech.Ordered += job => { _live.Order(new LabOrder(job)); _hudDirty = true; };
         _hud.MapPicked += xy => _rig.Focus = new Vector3(xy.X, 0, -xy.Y);
         _rig.Frozen = _frozen;
-        if (_thumbOnly) { _hud.Visible = false; _marker.Visible = false; }
+        if (_thumbOnly || args.ContainsKey("no-hud")) { _hud.Visible = false; _marker.Visible = false; }   // --no-hud: the picture alone
         if (_backdrop)
         {
             _hud.Visible = false;
@@ -616,6 +662,7 @@ public partial class GameSession : Node3D
     void PlaceGhost(ColonySnapshot s)
     {
         _world.Terrain.SetPlan(_placing != null);
+        _world.FieldEdges = _placing != null;
         if (_placing == null || !_data.Buildings.TryGetValue(_placing, out var def)) { _ghost.Visible = false; return; }
         (double X, double Y)? at = _ghostPinned;
         if (at == null)
@@ -735,10 +782,8 @@ public partial class GameSession : Node3D
             _world.Apply(s);
             _pipes.Apply(s);
             _holes.Apply(s);
-            (_wear ??= new WearLayer(_world.Terrain)).Apply(s.Roads);
-            _buildings.Apply(s, _world.Night);
-            _buildings.CabinLights(s, _world.Night);
-            _buildings.Labels(s, Tags(s));
+            _buildings.Apply(s);
+            _buildings.Labels(s, _args.ContainsKey("no-hud") ? NoTags : Tags(s));
             _hud.Clock(s);
             SayOrderEnds(s);
             SayGoalsMet(s);
@@ -749,11 +794,20 @@ public partial class GameSession : Node3D
         // the first snapshot that shows an order just given: the card's words now, the same frame (not up to HudEveryS later)
         if (ordersIn != _ordersShown) { _ordersShown = ordersIn; _hudDirty = true; }
         _world.Haze(_rig.ViewDistance);
+        // the clock the moving parts run on (rotors, beacons): quicker with the game's speed but never a blur, and still while it is paused
+        if (!_frozen || _backdrop) _clock = (_clock + delta * (_backdrop ? 1 : Math.Min(_live.Speed, 3))) % ClockWrapS;
+        RenderingServer.GlobalShaderParameterSet("clock", (float)_clock);
+        _world.ShadowReach(_rig.ViewDistance);
         _devils.Show(now, s.SolS, s.LocalHour + (now - s.TimeS) / s.SolS * 24, _world.Storm, _world.Night);
         if (s.Scout is { } fog) _scout.Apply(fog, delta);
+        // every frame, not only with a new snapshot: a sheet baked on a worker must land while the game is paused too
+        (_wear ??= new WearLayer(_world.Terrain)).Apply(s.Roads);
+        _wear.Feet(s.Feet);
+        (_base ??= new BaseSheet(_world.Terrain)).Apply(s, _buildings);
         // roofs come off when the camera is close (to see the crew inside), until R pins them
         if (!_roofsPinned && (_rig.ViewDistance < RoofsOffBelowM) != _buildings.Cutaway) _buildings.SetCutaway(_rig.ViewDistance < RoofsOffBelowM);
-        _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY);
+        _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night, _buildings.Cutaway);
+        _fx.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _buildings, _crew, _rig.Focus, _rig.ViewDistance);
         if (_args.ContainsKey("walk-probe")) WalkProbe(s, now);
         double wallNow = Time.GetTicksMsec() / 1000.0;
         if (wallNow - _gridAt >= GridEveryS) { _gridAt = wallNow; _grid.Rebuild(_crew.Drawn, _crew.DrawnAlive, s.Colonists.Count); }
@@ -835,8 +889,9 @@ public partial class GameSession : Node3D
         Said?.Invoke($"Slowed to {Ladder[GameSettings.SlowToIndex]:0}x: {fresh.Title}");
     }
 
-    public string PerfLine() => string.Format(Inv, "sim {0:0.000} ms/tick, {1:0.0} ticks/s, snapshot {2:0.00} ms, busy {3:0.0} ms/s; view {4:0} fps, frame {5:0.0} ms, view work {6:0.00} ms, console refresh {7:0.00} ms",
-        _live.MsPerTick, _live.TicksPerSecond, _live.MsPerSnapshot, _live.BusyMsPerSecond, Engine.GetFramesPerSecond(), _frameMsAvg, _viewMs, _hudMs);
+    public string PerfLine() => string.Format(Inv, "sim {0:0.000} ms/tick, {1:0.0} ticks/s, snapshot {2:0.00} ms, busy {3:0.0} ms/s; view {4:0} fps, frame {5:0.0} ms, view work {6:0.00} ms, console refresh {7:0.00} ms, {8} draws, {9} triangles",
+        _live.MsPerTick, _live.TicksPerSecond, _live.MsPerSnapshot, _live.BusyMsPerSecond, Engine.GetFramesPerSecond(), _frameMsAvg, _viewMs, _hudMs,
+        RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame), RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame));
 
     /// <summary>For click scripts: where TARGET is on screen now (crew:N, building:ID, or a ground point X,Y), or null if off screen.</summary>
     public Vector2? ScreenOf(string target)
