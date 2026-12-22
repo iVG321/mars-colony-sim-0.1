@@ -133,6 +133,28 @@ public sealed partial class TerrainLayer : Node3D
         t.Step("everything on, last");
     }
 
+    /// <summary>For --frame-times why: what puts the near ground in its slow or its fast state.</summary>
+    public void WhyKnobs(FrameTimes t)
+    {
+        void Near(Action<MeshInstance3D> a) { foreach (var c in _chunks) if (c.Lod0 != null) a(c.Lod0); }
+        void Middle(Action<MeshInstance3D> a) { foreach (var c in _chunks) if (c.Lod0 != null) a(c.Lod1!); }
+        var plain = new StandardMaterial3D { AlbedoColor = ViewStyle.Ground, Roughness = 1 };
+        var view = GetViewport();
+        t.Step("the same again");
+        t.Step("half the pixels", () => view.Scaling3DScale = 0.7f, () => view.Scaling3DScale = 1);
+        t.Step("middle level instead", () => { Near(n => n.Visible = false); Middle(n => n.VisibilityRangeBegin = 0); }, () => { Near(n => n.Visible = true); Middle(n => n.VisibilityRangeBegin = ViewStyle.TerrainLodRangeM[0]); });
+        t.Step("no ground pictures", () => _material.SetShaderParameter("tex_on", 0f), () => _material.SetShaderParameter("tex_on", 1f));
+        t.Step("the same again");
+        t.Step("material given again", () => Near(n => { n.MaterialOverride = null; n.MaterialOverride = _material; }));
+        t.Step("the same again");
+        t.Step("plain colour", () => Near(n => n.MaterialOverride = plain), () => Near(n => n.MaterialOverride = _material));
+        t.Step("back from plain");
+        t.Step("the same again");
+        t.Step("half the pixels", () => view.Scaling3DScale = 0.7f, () => view.Scaling3DScale = 1);
+        t.Step("middle level instead", () => { Near(n => n.Visible = false); Middle(n => n.VisibilityRangeBegin = 0); }, () => { Near(n => n.Visible = true); Middle(n => n.VisibilityRangeBegin = ViewStyle.TerrainLodRangeM[0]); });
+        t.Step("everything on, last");
+    }
+
     static void Regolith(ShaderMaterial m)
     {
         m.SetShaderParameter("tex_dusty", GD.Load<Texture2D>("res://art/world/ground_regolith_dusty_02.jpg"));

@@ -65,6 +65,10 @@ public sealed partial class FrameTimes : Node
             _steps[_step].Name, _n / _sumS, _sumS * 1000 / _n, _worst * 1000, _process / _n, _cpu / _n, _setup / _n, _gpu / _n,
             RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame), (GC.GetTotalAllocatedBytes() - _alloc) / 1024.0 / _n, GC.CollectionCount(0) - _sweeps, RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6));
         if (_step == 0) GD.Print("    game code, ms a frame: " + string.Join(", ", Parts.OrderByDescending(p => p.Value).Select(p => string.Format(inv, "{0} {1:0.00}", p.Key, p.Value / _n))));
+        GD.Print(string.Format(inv, "    shader programs built so far: {0} for drawing, {1} fitted, {2} for meshes, {3} for surfaces; video memory {4:0} MB",
+            RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsDraw), RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsSpecialization),
+            RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsMesh), RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsSurface),
+            RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1e6));
         _steps[_step].On();
         Next();
     }
