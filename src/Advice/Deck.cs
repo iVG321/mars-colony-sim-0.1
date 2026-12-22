@@ -557,7 +557,7 @@ public static partial class Deck
         if (c.Doing == CrewDoing.Sleeping) return "asleep";
         if (c.ByYou || c.OrderForId != null) return "your order first";
         if (c.Job == CrewJob.Haul && c.CarryKg > 0) return "putting a load down";
-        return "back at their next look";
+        return "coming";
     }
 
     static string OrderName(OrderEndSnap e)

@@ -174,7 +174,7 @@ public sealed partial class Colony
                 OperateSeats = m.BOperate[b] >= 0 ? m.OSeats[m.BOperate[b]] : 0,
                 Operating = m.BOperate[b] >= 0 ? _oAt[m.BOperate[b]] : 0,
                 OperateComing = m.BOperate[b] >= 0 ? _oCrew[m.BOperate[b]] - _oAt[m.BOperate[b]] : 0,
-                Staff = m.BOperate[b] >= 0 ? _oStaff[m.BOperate[b]] : -1, Staffed = kept[b],
+                Staff = m.BOperate[b] >= 0 ? Math.Min(Plan.StaffOf(m.BId[b]), m.OSeats[m.BOperate[b]]) : -1, Staffed = kept[b],
                 Care = m.BOperate[b] is var co and >= 0 && LookedAfter(co) ? (_oCare[co], SeatShare(co), m.OEmptyRun[co]) : null,
                 OperateWork = m.BOperate[b] >= 0 ? WorkKind.Names[m.OWork[m.BOperate[b]]] : "operate",
                 Wear = (IReadOnlyList<WearSnap>?)wearBy[b] ?? Array.Empty<WearSnap>(),
