@@ -116,6 +116,7 @@ public sealed partial class Colony
         for (int k = 0; k < c._depFound.Length; k++) if (scenario.Found.Contains(c.Scout.Deposits[k].Family)) { c._depFound[k] = true; c._depFoundSol[k] = 0; }
         c.DrawTraits(0);   // from the map's seed, set just above
         c.InitTech(scenario.TechOpen);
+        c.InitExpeditions();
         c.WarmDriveMaps();
         foreach (var line in scenario.Script) c.Plan.Schedule(line);
         c.Preview();
@@ -275,6 +276,7 @@ public sealed partial class Colony
         CopyHull(o);
         CopyVehicles(o);
         CopyTech(o);
+        CopyExpeditions(o);
         CopyStaff(o);
         Scratch(M);
         int S = M.SiteId.Length;

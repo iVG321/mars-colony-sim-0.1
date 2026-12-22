@@ -351,6 +351,7 @@ public static class Why
             PlaceProblem.InYard => string.Format(Inv, "in the way of {0}: vehicles need {1:0} m clear at its open end", name, c.NeedM),
             PlaceProblem.Terrain => c.BlockerKind ?? "on rough ground",
             PlaceProblem.TooFar => string.Format(Inv, "must stand within {0:0.#} m of a {1}", c.NeedM, name.ToLowerInvariant()),
+            PlaceProblem.NotOver => c.BlockerId != null ? "it is being upgraded already" : $"goes on top of a {(c.BlockerKind is { } uk && data.Buildings.TryGetValue(uk, out var ud) ? ud.Name : "building")}: point at one that stands",
             PlaceProblem.MustDock => "must join the base: move it next to a free hatch and it snaps on",
             PlaceProblem.OffGround => $"must stand on {(c.BlockerKind != null && data.Ground.TryGetValue(c.BlockerKind, out var g) ? g.Name.ToLowerInvariant() : "its ground")}: move it inside the marked patch",
             _ => "not a building this game has",

@@ -27,17 +27,16 @@ public static partial class Models
 
     private static readonly Dictionary<(BatteryForm, float, float), BatterySet> BatterySets = new();
 
-    public static BatterySet Battery(float w, float d)
+    public static BatterySet Battery(float w, float d, BatteryForm form = BatteryForm.Bank)
     {
-        var form = BatteryForm.Bank;
         if (!BatterySets.TryGetValue((form, w, d), out var set)) BatterySets[(form, w, d)] = set = new BatterySet { Form = form, W = w, D = d };
         return set;
     }
 
-    private static Model BatteryModel(float w, float d)
+    private static Model BatteryModel(float w, float d, BatteryForm form = BatteryForm.Bank)
     {
         var m = new Model();
-        m.AddKitMesh(Battery(w, d).Body, ViewStyle.PowerAmber, body: true);
+        m.AddKitMesh(Battery(w, d, form).Body, ViewStyle.PowerAmber, body: true);
         return m;
     }
 

@@ -21,6 +21,9 @@ public static partial class Deck
             "kg" => string.Format(Inv, "{0:0} / {1:0} kg", Math.Min(g.Have, g.Need), g.Need),
             "sol" when g.Need <= 0 => "none in sight",
             "sol" => string.Format(Inv, "sol {0:0} / {1:0}", g.Have, g.Need),
+            "found" => g.Have > 0 ? "found" : "not found yet",
+            "site" => string.Format(Inv, "{0:0} / {1:0} sites", g.Have, g.Need),
+            "born" => string.Format(Inv, "{0:0} / {1:0} born", g.Have, g.Need),
             "crew" => string.Format(Inv, "{0:0} / {1:0} crew", g.Have, g.Need),
             _ => string.Format(Inv, "{0:0} / {1:0} built", g.Have, g.Need),
         };
@@ -48,12 +51,14 @@ public static partial class Deck
             new("Next ship leaves", string.Format(Inv, "in {0:0} sols", Math.Max(0, e.LaunchSol - s.Sol)),
                 e.LaunchHeld ? Tone.Warning : Tone.Calm, e.LaunchHeld ? "A ship waits in orbit: Earth launches nothing at this window" : "What you put on it in the Earth tab (L) goes with it"),
         };
-        return new[]
+        var cols = new List<DeckColumn>
         {
-            new DeckColumn("NEXT GOALS", open),
-            new DeckColumn($"MET: {met} OF {e.Goals.Count}", done),
-            new DeckColumn("MISSION SUPPORT", account),
+            new("NEXT GOALS", open),
+            new($"MET: {met} OF {e.Goals.Count}", done),
+            new("MISSION SUPPORT", account),
         };
+        if (Places(s) is { } places) cols.Insert(1, places);
+        return cols;
     }
 
     /// <summary>How many open goals the checklist marks as next.</summary>

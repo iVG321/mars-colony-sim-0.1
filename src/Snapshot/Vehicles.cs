@@ -127,6 +127,22 @@ public sealed record RouteCostSnap(bool Ok, double LengthM, double DurationS, do
 /// <summary>The faint tracks every vehicle left: points (x, y) every rules.track_spacing_m, oldest first. Version grows with every point.</summary>
 public sealed record TracksSnap(int Version, double[] Points);
 
+/// <summary>Where a known site stands: not begun or left half done, a vehicle on its way, its driver at work, what came of it aboard, brought home.</summary>
+public enum SiteState : byte { Open, OnTheWay, Working, Aboard, Home }
+
+/// <summary>A known site (data/expeditions.json): where it lies (sim metres), the suited work done of what it takes (s), and what it brings.</summary>
+public sealed record ExpeditionSnap(string Id, string Label, string Words, double X, double Y, SiteState State, double DoneS, double WorkS, double HomeSol)
+{
+    /// <summary>The vehicle on its way there, there, or carrying it home.</summary>
+    public string? VehicleId { get; init; }
+    public int Samples { get; init; }
+    public double Pays { get; init; }
+    public IReadOnlyList<(string Resource, double Kg)> Gives { get; init; } = Array.Empty<(string, double)>();
+    public string Model { get; init; } = "";
+    /// <summary>The sol Earth's orbiter showed it (0: known from the start).</summary>
+    public double KnownSol { get; init; }
+}
+
 /// <summary>
 /// Ground worn by wheels, as graded last (Sim/Roads.cs): a stage per wear cell (0 loose, 1 wheel prints, 2 a compacted track, 3 a road) and
 /// the highest stage in each cell of the coarse driving grid. Never changed once made (a new one each time the grading changes a cell), so the

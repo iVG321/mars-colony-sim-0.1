@@ -721,14 +721,12 @@
   },
   "passage": {
     "header": {
-      "name": "Passage",
+      "name": "Passage", "street": true,
       "footprint": [
         5,
         2.4
       ],
-      "clearance": {
-        "all": 2
-      },
+      "clearance": { "all": 1.2 }, "clearance_note": "A walkway between two tubes: a street turns out of a tube's side hatch, 1.3 m past the one before. Everything else keeps its own 2 m from them (12-22)",
       "docks": [
         "w",
         "e",
@@ -787,14 +785,12 @@
   },
   "passage_buried": {
     "header": {
-      "name": "Buried passage",
+      "name": "Buried passage", "street": true,
       "footprint": [
         5,
         2.4
       ],
-      "clearance": {
-        "all": 2
-      },
+      "clearance": { "all": 1.2 }, "clearance_note": "A walkway between two tubes: a street turns out of a tube's side hatch, 1.3 m past the one before. Everything else keeps its own 2 m from them (12-22)",
       "docks": [
         "w",
         "e",

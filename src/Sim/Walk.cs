@@ -635,7 +635,7 @@ public sealed partial class Colony
         if (_cJob[i] == JobEat && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i] && !_cOut[i]) return CrewDoing.Eating;
         if (_cJob[i] == JobRest && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i] && !_cOut[i]) return CrewDoing.Resting;
         if (_cJob[i] == JobPatch && _cPhase[i] == AtPlace && _cCarry[i] > 0) return CrewDoing.Patching;
-        if (_cJob[i] == JobUse && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i] && !_cOut[i]) return M.UServes[M.BUse[_cFor[i]]] == Model.UseWash ? CrewDoing.Washing : CrewDoing.Exercising;
+        if (_cJob[i] == JobUse && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i] && !_cOut[i]) return M.UServes[M.BUse[_cFor[i]]] switch { Model.UseWash => CrewDoing.Washing, Model.UseMeet => CrewDoing.Meeting, _ => CrewDoing.Exercising };
         if (_cJob[i] == JobShelter && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i] && !_cOut[i]) return CrewDoing.Sheltering;
         if (_cJob[i] == JobGo && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i]) return _cOut[i] ? CrewDoing.Chore : CrewDoing.Indoors;
         int home = HomeOf(i);

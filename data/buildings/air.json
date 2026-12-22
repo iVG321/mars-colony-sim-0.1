@@ -100,6 +100,75 @@
       { "part": "wear", "of": "Compressor and cold box", "life_run_h": 4000, "spares_kg": 40, "repair_h": 3, "note": "Compressor valves and the cold head. Placeholder" }
     ]
   },
+    "atmosphere_processor_mk2": {
+      "header": {
+        "name": "Atmosphere processor (two trains)",
+        "footprint": [
+          2,
+          2
+        ],
+        "clearance": {
+          "all": 2
+        },
+        "ports": [
+          "power"
+        ],
+        "build_cost": {
+          "crew_hours": 8,
+          "crew": 2,
+          "power_kw": 0.5,
+          "steel_kg": 60,
+          "polymer_kg": 5
+        },
+        "build_note": "60 kg of steel and 5 kg of polymer, 8 crew-hours (old build.atmosphere_processor.upgrade)",
+        "menu": "air",
+        "blurb": "A second compressor train on a processor that stands: about two and a half times the buffer gas for twice the power. Needs steel, no kit.",
+        "unlock": "n2",
+        "model": "stack_skid",
+        "source": "Old devices.json atmosphere_processor_mk2: 2 kW, isothermal efficiency 0.65, CO2 frozen out at COP 1.0 (assumptions: the second train shares its cold)",
+        "upgrades": "atmosphere_processor"
+      },
+      "parts": [
+        {
+          "part": "converter",
+          "name": "Compressor and cold box",
+          "law": "air_separation",
+          "band": "research",
+          "power_kw": 2.0,
+          "compressor_efficiency": 0.65,
+          "separation_cop": 1.0,
+          "delivery_kpa": 350,
+          "note": "Spare power only, as the one-train processor"
+        },
+        {
+          "part": "converter",
+          "name": "Buffer valve",
+          "law": "fixed",
+          "band": "life_support",
+          "in": {
+            "n2_bottled_kg_h": 0.5
+          },
+          "out": {
+            "n2_kg_h": 0.5
+          },
+          "note": "Its own valve into the cabin air, as the base's (old buffer_valve): only while the cabin is under its diluent target (spine store_targets n2), so the base's 1 kg/h valve is not the colony's only door for buffer gas. No power"
+        },
+        {
+          "part": "store",
+          "resource": "n2_bottled",
+          "capacity_kg": 30,
+          "note": "One buffer gas cylinder on the skid (old buffer_gas_cylinder 30 kg)"
+        },
+        {
+          "part": "wear",
+          "of": "Compressor and cold box",
+          "life_run_h": 4000,
+          "spares_kg": 40,
+          "repair_h": 3,
+          "note": "Compressor valves and the cold head. Placeholder"
+        }
+      ]
+    },
 
   "gas_works": {
     "header": {

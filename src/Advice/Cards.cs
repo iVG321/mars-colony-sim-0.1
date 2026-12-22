@@ -88,6 +88,7 @@ public static class Cards
             CrewDoing.Sheltering => $"Sheltering from the solar flare in {Name(c.AtId)}",
             CrewDoing.Washing => $"Having a wash in {Name(c.AtId)}",
             CrewDoing.Exercising => $"Working out in {Name(c.AtId)}",
+            CrewDoing.Meeting => $"With the others in {Name(c.AtId)}",
             CrewDoing.Patching => $"Patching the hole in {Name(c.AtId)} (suited)",
             _ => "",
         };
@@ -163,6 +164,7 @@ public static class Cards
         {
             CrewJob.Patch => $"{jobFor} has a hole in its hull: one patch kit from the pad mends it, from outside",
             CrewJob.Shelter => $"A solar flare: {jobFor} has the best cover with room for them; out again at the all clear",
+            CrewJob.Use when c.Doing == CrewDoing.Meeting || byId.TryGetValue(c.JobFor ?? "", out var mb) && mb.UseKind == PlaceUse.Meet => $"Their own time: an hour with the others in {jobFor}",
             CrewJob.Use => c.Doing == CrewDoing.Exercising || c.Doing != CrewDoing.Washing && byId.TryGetValue(c.JobFor ?? "", out var ub) && ub.UseKind == PlaceUse.Exercise
                 ? $"Their own time: a workout in {jobFor}; it burns more air, food and water" : $"Their own time: a wash in {jobFor}, once a sol or so",
             CrewJob.Eat => "Meal time: three meals a sol at the home's table",

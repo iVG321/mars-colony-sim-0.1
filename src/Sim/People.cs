@@ -160,7 +160,7 @@ public sealed partial class Colony
 
         double content = p.Num("content"), meet = 1 - Math.Exp(-dt / (p.Num("company_meet_h") * 3600)), fade = K("company_fade_sols"), comfortK = K("comfort_settle_sols"), cleanK = K("clean_settle_sols"), moodK = K("mood_settle_sols"), fitK = K("exercise_fade_sols"), fitPull = p.Num("exercise_high");
         double birth = BirthJoy(t);
-        double noBunk = p.Num("no_bunk"), crowded = p.Num("crowded"), roomy = p.Num("roomy_m3"), tight = p.Num("crowded_m3"), coldHome = p.Num("cold_home"), coldK = p.Num("cold_home_k");
+        double noBunk = p.Num("no_bunk"), crowded = p.Num("crowded"), roomy = p.Num("roomy_m3"), tight = p.Num("crowded_m3"), coldHome = p.Num("cold_home"), coldK = p.Num("cold_home_k"), shutIn = p.Num("shut_in");
         double wipes = p.Num("clean_wipes"), dry = p.Num("clean_dry"), danger = p.Num("danger"), dangerAt = p.Num("danger_level"), feverPull = p.Num("storm_fever") * _fever, freshPull = p.Num("fresh_food");
         var span = new (double Low, double High)[] { Span("food"), Span("water"), Span("rest"), Span("comfort"), Span("company"), Span("clean") };
         (double, double) Span(string need) => (p.Num(need + "_low"), p.Num(need + "_high"));
@@ -181,19 +181,20 @@ public sealed partial class Colony
             double less1 = _bed[i] < 0 ? noBunk : 0;
             double m3 = m.BVolumeM3[home] / Math.Max(1, _homeHeads[home]), less2 = crowded * Math.Clamp((roomy - m3) / (roomy - tight), 0, 1);
             double homeK = m.BVolume[home] is var hv && hv >= 0 ? _volT[hv] : coldK, less3 = coldHome * Math.Clamp((coldK - homeK) / (coldK - _coldHarmK), 0, 1);
-            _nComfort[i] += (Math.Max(0, 1 - less1 - less2 - less3) - _nComfort[i]) * comfortK;
+            double less4 = shutIn * m.BShutIn[home];   // the view from its windows (Data/Outlook.cs)
+            _nComfort[i] += (Math.Max(0, 1 - less1 - less2 - less3 - less4) - _nComfort[i]) * comfortK;
             _nFit[i] -= _nFit[i] * fitK;
             // cleanness: wipes at the bunk; a wash at a wash station lifts it when they have one (Leisure.cs)
             double cleanTo = _nWater[i] < content ? dry : wipes;
             _nClean[i] += (cleanTo - _nClean[i]) * cleanK;
 
             void Set(MoodTerm term, double x) { pulls[at + (int)term] = (float)x; }
-            double comfort = Felt(i, 3, Pull(3, _nComfort[i])), less = less1 + less2 + less3;
+            double comfort = Felt(i, 3, Pull(3, _nComfort[i])), less = less1 + less2 + less3 + less4;
             Set(MoodTerm.Food, Felt(i, 0, Pull(0, _nFood[i])));
             Set(MoodTerm.Water, Felt(i, 1, Pull(1, _nWater[i])));
             Set(MoodTerm.Rest, Felt(i, 2, Pull(2, _nSleep[i])));
             if (comfort >= 0 || less <= 0) Set(MoodTerm.Comfort, comfort);
-            else { Set(MoodTerm.NoBunk, comfort * less1 / less); Set(MoodTerm.Crowded, comfort * less2 / less); Set(MoodTerm.ColdHome, comfort * less3 / less); }
+            else { Set(MoodTerm.NoBunk, comfort * less1 / less); Set(MoodTerm.Crowded, comfort * less2 / less); Set(MoodTerm.ColdHome, comfort * less3 / less); Set(MoodTerm.ShutIn, comfort * less4 / less); }
             Set(MoodTerm.Company, Felt(i, 4, Pull(4, _nCompany[i])));
             Set(MoodTerm.Clean, Felt(i, 5, Pull(5, _nClean[i])));
             if (fresh[_home[i]] && _nFood[i] >= content) Set(MoodTerm.FreshFood, Felt(i, 0, freshPull));

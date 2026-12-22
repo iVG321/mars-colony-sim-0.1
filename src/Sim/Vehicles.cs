@@ -295,7 +295,7 @@ public sealed partial class Colony
                 break;
             }
             case VehicleGoOrder g:
-                _vRoute[v * max * 2] = g.X; _vRoute[v * max * 2 + 1] = g.Y; _vRouteN[v] = 1; _vTrip[v] = TripGo; _vWhy[v] = 0;
+                (_vRoute[v * max * 2], _vRoute[v * max * 2 + 1]) = SiteOrSpot(v, g.X, g.Y); _vRouteN[v] = 1; _vTrip[v] = TripGo; _vWhy[v] = 0;
                 break;
             case VehicleHomeOrder:
                 if (_vMode[v] is VDocked || (_vMode[v] == VParked && _vTrip[v] == TripNone && NearHome(v))) { _vTrip[v] = TripNone; return; }
@@ -357,6 +357,8 @@ public sealed partial class Colony
                 case VOut:
                     // loading, tipping or working out there on a haul (Haul.cs, FieldWork.cs)
                     if (_vTrip[v] == TripHaul && _vHaul[v] is HaulLoad or HaulTip or HaulPack or HaulUnload or HaulSite) { if (_vAboard[v] || driverless) HaulWork(v, tEnd); break; }
+                    // a known site worked out: home with what came of it (Expeditions.cs)
+                    if (WorkSite(v, m.Dt)) { _vTrip[v] = TripHome; _vWhy[v] = 0; StartLeg(v, _time); break; }
                     // waiting out on the map with its driver: home at their bedtime, or on to a new trip
                     if (_vTrip[v] != TripNone && (_vAboard[v] || driverless)) StartLeg(v, _time);
                     else if (_vAboard[v] && IsNight(LocalHourAt(tEnd))) { _vTrip[v] = TripHome; StartLeg(v, _time); }
@@ -640,6 +642,7 @@ public sealed partial class Colony
             else { _vMode[v] = VParked; _vAt[v] = ""; }
             if (_vWhy[v] == 0) _vWhy[v] = 3;
             _vTrip[v] = TripNone; _vRouteN[v] = 0;
+            SitesBroughtHome(v);
             GetOff(v, tEnd);
             return;
         }
@@ -737,7 +740,7 @@ public sealed partial class Colony
             int cell = sc.ExploredCell(x, y);
             if (cell != lastCell) { lastCell = cell; if (sc.Disc(_fogSeen, false, x, y, explore) > 0) fog = true; }
         }
-        if (fog) { _fogVersion++; if (strip > 0) SamplesFromStop(v, now.X, now.Y); }
+        if (fog) { _fogVersion++; if (strip > 0) { SettleHints(v, now.X, now.Y); SamplesFromStop(v, now.X, now.Y); } }
     }
 
     void Track(double x, double y)
@@ -761,8 +764,27 @@ public sealed partial class Colony
             var d = sc.Deposits[k];
             if ((d.X - x) * (d.X - x) + (d.Y - y) * (d.Y - y) > d.RadiusM * d.RadiusM) continue;
             if (!sc.DepositInCell(k, c)) continue;
-            _depRadar[k] = true; _depRadarSol[k] = _time / M.SolS;
-            SamplesFromRadar(v, k);   // its samples ride aboard to the pad (Tech.cs)
+            RadarFound(k, v);
+        }
+    }
+
+    void RadarFound(int k, int v)
+    {
+        _depRadar[k] = true; _depRadarSol[k] = _time / M.SolS;
+        SamplesFromRadar(v, k);   // its samples ride aboard to the pad (Tech.cs)
+    }
+
+    /// <summary>A hint the radar has been round is settled, ice or no ice: a deposit whose edge the strip itself just missed is found too
+    /// (the great sheet once stayed unfound with every hint on the map scanned, and HALE-9 had nowhere left to send the rover).</summary>
+    void SettleHints(int v, double x, double y)
+    {
+        var hints = Scout.Hints;
+        for (int h = 0; h < hints.Count; h++)
+        {
+            var q = hints[h];
+            int k = q.DepositIndex;
+            if (k < 0 || k >= _depRadar.Length || _depRadar[k] || _depFound[k] || (q.X - x) * (q.X - x) + (q.Y - y) * (q.Y - y) > q.RadiusM * q.RadiusM) continue;
+            if (Scout.HintSurveyed(_fogRadar, q) >= M.Data.Hints.SurveyRadarDoneShare) RadarFound(k, v);
         }
     }
 
@@ -872,6 +894,7 @@ public sealed partial class Colony
             VDriving when _vLHome[v] && !_vLPoints[v] => _vWhy[v] == 1 ? "heading home: battery low" : _vWhy[v] == 2 ? "heading home: could not get through" : _vWhy[v] == 4 ? "heading home: solar flare" : "heading home",
             VDriving when _vLHome[v] => "on a survey route",
             VDriving => "driving to a spot",
+            VOut when SiteAt(v) is var x and >= 0 => $"{who} is at work at the {Ex.Sites[x].Label.ToLowerInvariant()}",
             VOut => dr >= 0 ? $"waiting out here with {who}" : "parked out on the map",
             _ when _vTrip[v] != TripNone && def.Seat != null => dr >= 0 ? $"waiting for {who} to climb in" : _outsideHold ? FlareHold ? "waiting: outside work held for the solar flare" : "waiting: outside work held for the storm" : "waiting for a driver",
             VDocked => _vCharge[v] >= BatteryJ(def) - 1 ? "on its pad, charged" : "on its pad, charging",

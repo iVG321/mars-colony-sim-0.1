@@ -617,7 +617,7 @@ public static partial class Deck
         CrewDoing.Sleeping => "asleep", CrewDoing.Chore => c.Job == CrewJob.Go ? "sent out" : c.Job == CrewJob.Patch ? "fetching a patch kit" : "on a chore", CrewDoing.Walking => c.Job == CrewJob.Eat ? "to a meal" : "walking",
         CrewDoing.WaitingLock => "in the airlock", CrewDoing.Hauling => "hauling kit", CrewDoing.Building => "building", CrewDoing.Tending => "tending",
         CrewDoing.FetchingSpares => "fetching spares", CrewDoing.Repairing => "repairing", CrewDoing.Cleaning => "cleaning panels", CrewDoing.Operating => "running a plant",
-        CrewDoing.Eating => "eating", CrewDoing.Resting => "resting", CrewDoing.Sheltering => "sheltering", CrewDoing.Patching => "patching the hull", CrewDoing.Washing => "washing", CrewDoing.Exercising => "working out", CrewDoing.Driving => "aboard", _ => c.Job == CrewJob.Go ? "sent there" : !double.IsNaN(c.BadDayEndS) ? "having a bad day" : "off duty",
+        CrewDoing.Eating => "eating", CrewDoing.Resting => "resting", CrewDoing.Sheltering => "sheltering", CrewDoing.Patching => "patching the hull", CrewDoing.Washing => "washing", CrewDoing.Meeting => "with the others", CrewDoing.Exercising => "working out", CrewDoing.Driving => "aboard", _ => c.Job == CrewJob.Go ? "sent there" : !double.IsNaN(c.BadDayEndS) ? "having a bad day" : "off duty",
     };
 
     /// <summary>Several colonists picked at once (a box): each one's name and state, and what they share.</summary>

@@ -29,6 +29,7 @@ public sealed partial class Ghost : Node3D
     (double X, double Y, double Hx, double Hy, bool Ok, Land? Land) _footKey, _ringKey;
     readonly WorldTag _label = new() { Priority = 6 };
     Node3D? _shown;
+    readonly MultiMeshInstance3D _street = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
 
     static StandardMaterial3D Mat(Color c) => new()
     {
@@ -57,6 +58,7 @@ public sealed partial class Ghost : Node3D
         AddChild(_ports);
         AddChild(_turnPorts);
         AddChild(_label);
+        AddChild(_street);
         Visible = false;
     }
 
@@ -64,6 +66,7 @@ public sealed partial class Ghost : Node3D
     public void Show(BuildingDef def, GameData data, double x, double y, double rot, PlaceCheck check, string words, BuildingSnap? blocker, float height)
     {
         Visible = true;
+        _street.Visible = false;
         if (!_models.TryGetValue(def.Id, out var node))
         {
             node = new Node3D();
@@ -89,6 +92,7 @@ public sealed partial class Ghost : Node3D
         var footKey = (x, y, hx, hy, check.Ok, OnLand.Now);
         if (footKey != _footKey) { _footKey = footKey; _foot.Mesh = OnLand.Frame(x, y, hx, hy, 0.12f); }
         _foot.MaterialOverride = check.Ok ? _lineOk : _lineBad;
+        _foot.Visible = true;
         var soilKey = (x, y, hx, hy, (double)z, OnLand.Now);
         _soil.Visible = check.Ok && check.Level.WorkS > 0;
         if (_soil.Visible && soilKey != _soilKey) { _soilKey = soilKey; _soil.Mesh = CutAndFill(x, y, hx, hy, z); }
@@ -111,6 +115,24 @@ public sealed partial class Ghost : Node3D
         _label.Text = $"{def.Name}\n{words.Replace(". ", ".\n").Replace("; no power", ";\nno power")}";
         _label.Modulate = check.Ok ? new Color(0.78f, 1f, 0.78f) : new Color(1f, 0.72f, 0.66f);
         _label.Position = new Vector3((float)x, z + height + 1.5f, (float)-y);
+    }
+
+    /// <summary>A street being dragged: every passage it would lay, and its words over the far end.</summary>
+    public void ShowStreet(BuildingDef def, IReadOnlyList<(double X, double Y, double Rot)> pieces, bool ok, string words, double endX, double endY, float height)
+    {
+        Visible = true;
+        if (_shown != null) _shown.Visible = false;
+        _foot.Visible = _ring.Visible = _blocker.Visible = _soil.Visible = false;
+        _street.Multimesh ??= new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
+        _street.Multimesh.Mesh ??= new BoxMesh { Size = new Vector3((float)def.FootprintW - 0.15f, height, (float)def.FootprintD) };
+        _street.Multimesh.InstanceCount = pieces.Count;
+        for (int i = 0; i < pieces.Count; i++)
+            _street.Multimesh.SetInstanceTransform(i, new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(-(float)pieces[i].Rot)), new Vector3((float)pieces[i].X, OnLand.At(pieces[i].X, pieces[i].Y) + height / 2, (float)-pieces[i].Y)));
+        _street.MaterialOverride = ok ? _okMat : _badMat;
+        _street.Visible = pieces.Count > 0;
+        _label.Text = $"{def.Name}\n{words}";
+        _label.Modulate = ok ? new Color(0.78f, 1f, 0.78f) : new Color(1f, 0.72f, 0.66f);
+        _label.Position = new Vector3((float)endX, OnLand.At(endX, endY) + height + 1.5f, (float)-endY);
     }
 
     /// <summary>The free hatches a room being placed may dock to (Placement.FreeDocks): a green square where it fits as it is turned now,

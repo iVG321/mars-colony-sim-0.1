@@ -20,9 +20,8 @@ public static partial class Models
 
     private static readonly Dictionary<(SolarForm, float, float), SolarSet> SolarSets = new();
 
-    public static SolarSet Solar(float w, float d)
+    public static SolarSet Solar(float w, float d, SolarForm form = SolarForm.Earth)
     {
-        var form = SolarForm.Earth;
         if (!SolarSets.TryGetValue((form, w, d), out var set)) SolarSets[(form, w, d)] = set = new SolarSet { Form = form, W = w, D = d };
         return set;
     }
@@ -35,10 +34,10 @@ public static partial class Models
         return level;
     }
 
-    private static Model SolarModel(float w, float d)
+    private static Model SolarModel(float w, float d, SolarForm form = SolarForm.Earth)
     {
         var m = new Model();
-        m.AddKitMesh(Solar(w, d).Body(0), ViewStyle.SolarBlue, body: true);
+        m.AddKitMesh(Solar(w, d, form).Body(0), ViewStyle.SolarBlue, body: true);
         return m;
     }
 

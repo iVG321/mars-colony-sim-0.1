@@ -11,16 +11,21 @@ public static partial class Models
 {
     private static int BaseTier(float w, float d) => w * d >= 120f ? 3 : w * d >= 70f ? 2 : 1;
 
-    private static void CommandHub(KitParts p, float w, float d, float h)
+    /// <summary>The base with a second and a third deck on the same ground (12-22): the tier comes with the look, not from the footprint.</summary>
+    private static void CommandHub2(KitParts p, float w, float d, float h) => CommandHub(p, w, d, h, 2);
+    private static void CommandHub3(KitParts p, float w, float d, float h) => CommandHub(p, w, d, h, 3);
+    private static void CommandHub(KitParts p, float w, float d, float h) => CommandHub(p, w, d, h, BaseTier(w, d));
+
+    private static void CommandHub(KitParts p, float w, float d, float h, int tier)
     {
-        int tier = BaseTier(w, d);
+        bool tall = tier > BaseTier(w, d);
         HubInterior(p, w, d);
         p.Layer = KitParts.Layers.Inside;
-        if (tier >= 2) p.OpsConsoles(w, d, tier);
+        if (tier >= 2 && !tall) p.OpsConsoles(w, d, tier);
         RecyclerRacksLook(p, w, d);   // the base's water recycler and brine tray (asset pass 10, Models.Water.cs)
         CdraRackLook(p, w, d);   // the base's CO2 scrubber, an ISS CDRA-style rack (night lighting pass, Models.Cdra.cs)
         p.Layer = KitParts.Layers.Body;
-        if (tier >= 2) p.RegolithBerm(w, d, rows: tier);
+        if (tier >= 2 && !tall) p.RegolithBerm(w, d, rows: tier);
         p.CommandHull(w, d, h, tier);
     }
 
@@ -66,6 +71,18 @@ public static partial class Models
                 if (Mathf.Abs(z) > 0.55f)
                 foreach (float s in new[] { -1f, 1f })
                     Windows.Add((new BoxMesh { Size = new Vector3(0.04f, 0.3f, 0.5f) }, T(s * (endX + 0.025f), bandY, z, default), k.Dark));
+
+            // the decks under the top one, each with a band and its own row of windows
+            for (int deck = 1; bandY - deck * 3.1f > y0 + 0.8f; deck++)
+            {
+                float y = bandY - deck * 3.1f;
+                foreach (float s in new[] { -1f, 1f })
+                {
+                    Box(run, 0.12f, 0.06f, 0, y + 0.55f, s * sideZ, ViewStyle.HullBand);
+                    for (float x = -run / 2 + 0.4f; x <= run / 2 - 0.35f; x += pitch * 2)
+                        if (Mathf.Abs(x) > 0.9f) Windows.Add((new BoxMesh { Size = new Vector3(0.5f, 0.42f, 0.05f) }, T(x, y, s * (sideZ + 0.02f), default), k.Dark));
+                }
+            }
 
             // the roof: the flat top between the fillets, so the kit stands on it
             float roofY = top, west = -length / 2, east = length / 2, north = -across / 2, south = across / 2;

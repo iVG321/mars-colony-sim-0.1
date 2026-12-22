@@ -25,6 +25,8 @@ public sealed partial class Colony
     {
         if (!data.Buildings.TryGetValue(kind, out var d)) return PlaceCheck.Fine;
         static PlaceCheck No(string why) => new(PlaceProblem.Terrain, null, why, 0, 0);
+        if (d.Upgrades != null)   // on ground levelled long ago
+            return PlaceCheck.Fine with { Level = new LevelWork(others.FirstOrDefault(o => o.Kind == d.Upgrades && Math.Abs(o.X - x) < 0.01 && Math.Abs(o.Y - y) < 0.01).Z, 0, 0, 0) };
         var rules = land.Map.Slopes;
         var (hx, hy) = Placement.Half(d, rot);
         string? field = null;
@@ -102,6 +104,7 @@ public sealed partial class Colony
             {
                 int at = layout.FindIndex(e => e.Id == d.BuildingId && e.State == LayoutEntry.Standing);
                 if (at < 0) return;
+                if (layout.Any(e => e.State == LayoutEntry.UnderWay && data.Buildings[e.Kind].Upgrades == layout[at].Kind && Math.Abs(e.X - layout[at].X) < 0.01 && Math.Abs(e.Y - layout[at].Y) < 0.01)) return;   // being upgraded: cancel that first
                 var def = data.Buildings[layout[at].Kind];
                 if (!CanTakeDown(def)) return;
                 int b = Array.IndexOf(m.BId, d.BuildingId);
@@ -329,17 +332,27 @@ public sealed partial class Colony
                 _bDone[b] = 0;
                 layout[at] = layout[at] with { State = LayoutEntry.Standing };
                 TechBuilt(def.Id);
+                if (def.Upgrades != null)
+                {
+                    // the step up takes the old one's place: its id, so everything kept by id carries over (stores, people, bunks, switches, workers)
+                    int was = layout.FindIndex(e => e.Kind == def.Upgrades && Math.Abs(e.X - layout[at].X) < 0.01 && Math.Abs(e.Y - layout[at].Y) < 0.01);
+                    if (was >= 0) { layout[at] = layout[at] with { Id = layout[was].Id, Shut = layout[was].Shut, LevelS = layout[was].LevelS }; layout.RemoveAt(was); }
+                }
                 if (def.Special?.Brings is { } vk) (brings ??= new()).Add((m.BId[b], vk));
             }
             else
             {
                 if (BroughtBy(b) is var gone and >= 0) RemoveVehicle(gone);
-                // down: the kit back on the pad, the Mars materials back to their stores (what does not fit spills)
-                _builtKg -= def.Cost.TotalKg;
+                // down: the kit back on the pad, the Mars materials back to their stores (what does not fit spills); an upgraded
+                // one gives back what it was built over too
                 _bDone[b] = 0;
                 int s = m.BSite[b];
-                if (def.KitResource != null) PutInNet(m.SiteNet[s, Array.IndexOf(m.ResId, def.KitResource)], def.Cost.KitKg);
-                foreach (var (res, kg) in def.Cost.Local) PutInNet(m.SiteNet[s, Array.IndexOf(m.ResId, res)], kg);
+                for (var d = def; d != null; d = d.Upgrades != null ? m.Data.Buildings[d.Upgrades] : null)
+                {
+                    _builtKg -= d.Cost.TotalKg;
+                    if (d.KitResource != null) PutInNet(m.SiteNet[s, Array.IndexOf(m.ResId, d.KitResource)], d.Cost.KitKg);
+                    foreach (var (res, kg) in d.Cost.Local) PutInNet(m.SiteNet[s, Array.IndexOf(m.ResId, res)], kg);
+                }
                 if (layout[at].LevelS > 0) { var p = layout[at].Pad(m.Data); _oldPads = [.. _oldPads, p.X0, p.Y0, p.X1, p.Y1, p.Z]; }   // its ground stays levelled
                 layout.RemoveAt(at);
             }
@@ -383,6 +396,14 @@ public sealed partial class Colony
             level[i] = fill; _builtKg -= fill;
         }
 
+        // an upgraded room is bigger than it was: the new part comes filled from its own cylinders, at the old part's pressures
+        for (int i = 0; i < m.StoreCount; i++)
+        {
+            if (!m.SAir[i] || !sOld.TryGetValue(m.SKey[i], out int j) || m.SVolume[i] <= old.SVolume[j] * (1 + 1e-9) || old.SVolume[j] <= 0) continue;
+            double more = Math.Min(level[i] * (m.SVolume[i] / old.SVolume[j] - 1), _builtKg);
+            level[i] += more; _builtKg -= more;
+        }
+
         // a battery built during play stands up holding the charge it shipped with: energy that came with the kit, so the energy
         // ledger's starting store grows by it (an empty bank joined to the net dropped the battery's share under the industry floor)
         for (int i = 0; i < m.StoreCount; i++)
@@ -416,7 +437,7 @@ public sealed partial class Colony
         for (int v = 0; v < m.VolumeCount; v++)
         {
             int ov = bOld.TryGetValue(m.BId[m.VBuilding[v]], out int ob) ? old.BVolume[ob] : -1;
-            if (ov >= 0) { volT[v] = _volT[ov]; keptVol[ov] = true; for (int k = 0; k < vPic.Length; k++) vPic[k][v] = vOldPic[k][ov]; }
+            if (ov >= 0) { volT[v] = _volT[ov]; _heat0 += (m.VCap[v] - old.VCap[ov]) * volT[v]; keptVol[ov] = true; for (int k = 0; k < vPic.Length; k++) vPic[k][v] = vOldPic[k][ov]; }
             else { volT[v] = Rates.WallsSeeK(_outsideK, m.GroundMeanK, m.VDamp[v]); _heat0 += m.VCap[v] * volT[v]; }   // under soil, the ground's (habitats)
         }
         for (int ov = 0; ov < old.VolumeCount; ov++) if (!keptVol[ov]) _heat0 -= old.VCap[ov] * _volT[ov];

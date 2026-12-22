@@ -21,7 +21,7 @@ public static partial class Deck
     static string Grumble(ColonySnapshot s, MoodTerm t, double landed = 0) => t switch
     {
         MoodTerm.Food => "hungry", MoodTerm.Water => "thirsty", MoodTerm.Rest => "short of sleep", MoodTerm.NoBunk => "no bunk of their own", MoodTerm.Crowded or MoodTerm.Comfort => "a cramped home",
-        MoodTerm.ColdHome => "a cold home", MoodTerm.Company => "nobody to talk to", MoodTerm.Clean => "nothing but wipes to wash with",
+        MoodTerm.ColdHome => "a cold home", MoodTerm.ShutIn => "walls outside every window", MoodTerm.Company => "nobody to talk to", MoodTerm.Clean => "nothing but wipes to wash with",
         MoodTerm.Storm => "shut in by the dust storm", MoodTerm.Danger => "afraid: the air or the cold is getting to them", MoodTerm.Nature => "misses Earth",
         MoodTerm.Grief => s.Colonists.Where(c => c.Death != null && c.Death.Sol >= landed).MaxBy(c => c.Death!.Sol) is { } lost ? $"grieving for {lost.Name}" : "grieving",
         _ => "",

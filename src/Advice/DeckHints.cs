@@ -178,7 +178,11 @@ public static partial class Deck
         {
             if (b.Radiator is not { PanelsFull: > 0 } rp || rp.Panels >= rp.PanelsFull || b.Off) continue;
             if (rp.Panels > 0 && !s.Cuts.Any(c => c.Resource == "power")) continue;
-            if (data.Buildings.Values.FirstOrDefault(d => d.NearKind == b.Kind) is not { } panel || raising.GetValueOrDefault(panel.Id) > 0) continue;
+            // the biggest whose work is still wanted and whose materials are in: a field in place of four panels
+            var kinds = data.Buildings.Values.Where(d => d.NearKind == b.Kind).OrderBy(Area).ToList();
+            if (kinds.Count == 0 || kinds.Any(d => raising.GetValueOrDefault(d.Id) > 0)) continue;
+            var panel = kinds.LastOrDefault(d => Area(d) <= (rp.PanelsFull - rp.Panels) * Area(kinds[0]) + 1 && d.Cost.Local.All(l => st.TryGetValue(l.Key, out var x) && x.Level >= l.Value)) ?? kinds[0];
+            static double Area(BuildingDef d) => d.Parts.First(p => p.Type == PartType.Heat).Get("radiator_m2", 0);
             Add(Place(string.Format(Inv, "{0}: {1} of {2} radiator panels", b.Name, rp.Panels, rp.PanelsFull),
                 string.Format(Inv, "they hold it to {0:0} of {1:0} kW", rp.AllowedW / 1000, rp.RatedW / 1000), rp.Panels == 0 ? Tone.Warning : Tone.Notice, panel.Id, "power"));
             break;
@@ -207,11 +211,27 @@ public static partial class Deck
             {
                 if (g.State != GoalState.Open) continue;
                 var def = data.Earth.Goals.FirstOrDefault(x => x.Id == g.Id);
+                // a deposit to find: a radar vehicle out round the next orbital hint, once the goals before it that build something are met
+                if (def?.Found != null && SurveyVehicle(s, data) is { } sv && !s.Vehicles.Any(v => v.Radar > 0 && v.Trip == VehicleTrip.Survey))
+                {
+                    Add(new Need(string.Format(Inv, "Next goal: {0} (+{1:0} {2})", g.Label, g.Pays, e.Unit), "each orbital hint its radar goes round is ice or not", Tone.Notice, "goals", null)
+                        { Verb = $"Send {sv.Name.ToLowerInvariant()} to survey", Press = "survey:" + sv.Id });
+                    break;
+                }
                 if (def == null || (def.Place ?? def.Built) is not { } kind || placed.GetValueOrDefault(kind) >= (def.Built == kind ? def.Count : 1)) continue;
                 string from = KitWaits(kind) ? (KitsWaiting(kind) > 1 ? $"{KitsWaiting(kind)} kits wait on the pad" : "its kit waits on the pad")
                     : data.Buildings.TryGetValue(kind, out var bd) && bd.Cost.Local.Count > 0 && bd.Cost.KitKg <= 0 ? "built from Mars materials" : "";
                 if (data.Buildings.TryGetValue(kind, out var gd) && gd.IsHome && SinksBattery(s, f, data, kind)) continue;   // a home the nights cannot pay for waits
                 if (from.Length == 0) continue;   // nothing to build it from yet: no verb, no hint
+                if (gd != null && gd.Cost.Local.Count > 0)   // nothing here makes one of its materials: a site would hold the others for good. The maker's kit first, if one waits
+                {
+                    if (NoMaker(s, data, st, gd) is { } lacks)
+                    {
+                        if (data.Buildings.Keys.FirstOrDefault(k => Makes(data.Buildings[k], lacks) && KitWaits(k)) is not { } maker) continue;
+                        Add(Place(string.Format(Inv, "Next goal: {0} (+{1:0} {2})", g.Label, g.Pays, e.Unit), $"nothing makes {Why.Res(s.Labels, lacks)} yet; a {KindWord(data, maker)} kit waits on the pad", Tone.Notice, maker, "goals"));
+                        break;
+                    }
+                }
                 Add(Place(string.Format(Inv, "Next goal: {0} (+{1:0} {2})", g.Label, g.Pays, e.Unit), from, Tone.Notice, kind, "goals"));
                 break;
             }
@@ -310,6 +330,8 @@ public static partial class Deck
             if (co.Line == null) Add(Place(title, $"a {name} kit waits on the pad", Tone.Notice, co.Kind, "crew"));
             else if (DepotRefusal(e!, co.Line) == null && purse.MayBuy("comfort", co.Line.Price)) Add(Buy(title, $"a {name} would ease it; the depot sells the kit", Tone.Notice, co.Line, "crew"));
         }
+        // a known site a rover could work today (DeckSites.cs)
+        if (SiteOffer(s, f, data) is { } site) Add(site);
         // a glacier the crew have found, once water is worth the drive: the well, from the pad or the depot
         if (glacier is { } ic && !shortNights && air?.Save == null && f is not { DeathsAhead: > 0 })
         {

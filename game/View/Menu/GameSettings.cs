@@ -23,6 +23,9 @@ public static class GameSettings
     public static bool AutoSlow { get; private set; } = true;
     public const int SlowAboveIndex = 2, SlowToIndex = 1;   // ladder indices: above 3x, down to 1x (the old game's rule)
     public static float Volume { get; private set; } = 0.8f;
+    /// <summary>HALE-9's first lessons: on, and those already learnt.</summary>
+    public static bool Lessons { get; private set; } = true;
+    public static HashSet<string> LessonsLearnt { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Reads the file; window and size only when the command line did not set them (a --resolution shot keeps its size).</summary>
     public static void Load(Window root, bool keepWindow)
@@ -35,6 +38,8 @@ public static class GameSettings
             UiScale = (float)(double)cfg.GetValue("display", "ui_scale", (double)UiScale);
             AutoSlow = (bool)cfg.GetValue("game", "auto_slow", AutoSlow);
             Volume = (float)(double)cfg.GetValue("audio", "volume", (double)Volume);
+            Lessons = (bool)cfg.GetValue("game", "lessons", Lessons);
+            foreach (var id in ((string)cfg.GetValue("game", "lessons_learnt", "")).Split(',', StringSplitOptions.RemoveEmptyEntries)) LessonsLearnt.Add(id);
         }
         if (!keepWindow) ApplyWindow(root);
         ApplyScale(root);
@@ -46,6 +51,9 @@ public static class GameSettings
     /// <summary>The --ui-scale switch: this run only, not written to the file.</summary>
     public static void SetUiScaleForRun(Window root, float scale) { UiScale = scale; ApplyScale(root); }
     public static void SetAutoSlow(bool on) { AutoSlow = on; Save(); }
+    /// <summary>On: from the first one again.</summary>
+    public static void SetLessons(bool on) { Lessons = on; LessonsLearnt.Clear(); Save(); }
+    public static void Learnt(string id) { LessonsLearnt.Add(id); Save(); }
     public static void SetVolume(float v) { Volume = Math.Clamp(v, 0, 1); Save(); }
 
     public static string WindowText => Window switch { WindowMode.Windowed => "Window", WindowMode.Maximized => "Maximized window", _ => "Fullscreen" };
@@ -93,6 +101,8 @@ public static class GameSettings
         cfg.SetValue("display", "size", Size);
         cfg.SetValue("display", "ui_scale", (double)UiScale);
         cfg.SetValue("game", "auto_slow", AutoSlow);
+        cfg.SetValue("game", "lessons", Lessons);
+        cfg.SetValue("game", "lessons_learnt", string.Join(',', LessonsLearnt));
         cfg.SetValue("audio", "volume", (double)Volume);
         if (cfg.Save(FilePath) != Error.Ok) GD.PushWarning($"Mars Colony: could not save {FilePath}");
     }

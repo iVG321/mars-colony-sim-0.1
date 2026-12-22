@@ -1,14 +1,14 @@
 {
   "solar_tile": {
     "header": {
-      "name": "Solar tile",
+      "name": "Solar tile", "low": true,
       "footprint": [2, 5],
       "clearance": { "all": 0.5 },
       "ports": ["power"],
       "build_cost": { "kit_kg": 30, "crates": 1, "crew_hours": 1, "crew": 1, "power_kw": 0 },
       "build_note": "Kit 30 kg per 10 m2 tile (old devices.json solar_tile mass, placeholder); 1 crew-hour to carry it out and clip it down (old scenario build.solar_tile build_time, placeholder). Rows of tiles stand half a metre apart",
       "menu": "power",
-      "blurb": "10 m2 of cells: about 2 kW at a clear noon, nothing at night. Dust takes 0.2% a sol.",
+      "blurb": "10 m2 of cells: up to about 1 kW at a clear noon, nothing at night. Dust takes 0.2% a sol.",
       "unlock": "sol",
       "model": "solar_tile",
       "source": "old devices.json solar_tile: 10 m2 per tile, 20% cells (Spec 5.2, placeholders); dust from old constants panel_dust.loss_rate (lander and rover dust histories, about 0.2% a sol)"
@@ -107,7 +107,7 @@
 
   "reactor_radiator": {
     "header": {
-      "name": "Reactor radiator panel",
+      "name": "Reactor radiator panel", "low": true,
       "footprint": [1, 20],
       "clearance": { "all": 2, "same": 3 },
       "ports": ["power"],
@@ -143,10 +143,49 @@
       { "part": "store", "resource": "power", "capacity_kwh": 50, "charge_kw": 10, "discharge_kw": 10, "round_trip": 0.9 }
     ]
   },
+    "battery_bank_mk2": {
+      "header": {
+        "name": "Battery bank (new cells)",
+        "footprint": [
+          3,
+          2
+        ],
+        "clearance": {
+          "all": 2
+        },
+        "ports": [
+          "power"
+        ],
+        "upgrades": "battery_bank",
+        "build_cost": {
+          "kit_kg": 300,
+          "crates": 2,
+          "crew_hours": 4,
+          "crew": 1,
+          "power_kw": 0.2
+        },
+        "build_note": "Kit 300 kg: new cell trays, slid into the old cabinets (old build.battery_bank.upgrade: 3 MS, 4 h)",
+        "menu": "power",
+        "blurb": "New cells in a bank that stands: 100 kWh where there were 50, on the same ground. Cheaper than a second bank.",
+        "unlock": "kilo",
+        "model": "battery_bank",
+        "source": "Old devices.json battery_bank_mk2: 100 kWh, 20 kW, 300 kg (333 Wh/kg at pack level, solid-state cells; assumption)"
+      },
+      "parts": [
+        {
+          "part": "store",
+          "resource": "power",
+          "capacity_kwh": 100,
+          "charge_kw": 20,
+          "discharge_kw": 20,
+          "round_trip": 0.9
+        }
+      ]
+    },
 
   "power_cable": {
     "header": {
-      "name": "Power cable",
+      "name": "Power cable", "low": true,
       "footprint": [1, 1],
       "clearance": 0,
       "ports": ["power"],
@@ -197,6 +236,242 @@
     "parts": [
       { "part": "generator", "law": "wind", "rotor_radius_m": 14, "hub_height_m": 30, "power_coefficient": 0.4, "cut_in_m_s": 3, "rated_m_s": 16, "cut_out_m_s": 40 },
       { "part": "wear", "life_run_h": 40000, "spares_kg": 80, "repair_h": 8, "note": "Bearings and the generator, as the small one. Placeholder" }
+    ]
+  },
+
+  "regolith_panel": {
+    "header": {
+      "name": "Regolith solar panel",
+      "low": true,
+      "footprint": [
+        2,
+        5
+      ],
+      "clearance": {
+        "all": 0.5
+      },
+      "ports": [
+        "power"
+      ],
+      "build_cost": {
+        "kit_kg": 6,
+        "crates": 1,
+        "regolith_kg": 150,
+        "crew_hours": 3,
+        "crew": 1,
+        "power_kw": 0
+      },
+      "build_note": "A 6 kg cell pack from Earth; the digger's regolith makes the rest: a 4 mm glass cover (100 kg) and a sintered frame (50 kg). 3 crew-hours (old scenario_p0 kinds.regolith_panel, assumptions; melt losses not counted)",
+      "menu": "power",
+      "blurb": "10 m2 of Earth cells under glass and a frame cast from the digger's regolith: three quarters of a solar tile's power. The cell pack weighs a fifth of a tile.",
+      "unlock": "reg",
+      "model": "regolith_panel",
+      "source": "old devices.json regolith_panel: the solar tile's cells behind glass that passes 0.75 of the light"
+    },
+    "parts": [
+      {
+        "part": "generator",
+        "law": "solar",
+        "area_m2": 10,
+        "cell_efficiency": 0.15,
+        "dust_loss_per_sol": 0.002,
+        "clean_h": 0.25,
+        "clean_note": "0.15 = 20% cells x 0.75 through the glass. Cleaning as the tile's (placeholder)"
+      },
+      {
+        "part": "wear",
+        "life_run_h": 60000,
+        "spares_kg": 20,
+        "repair_h": 2,
+        "note": "As the tile, at half the spares: the frame and glass are mended from regolith. Placeholder"
+      }
+    ]
+  },
+
+  "solar_array": {
+    "header": {
+      "name": "Solar array block",
+      "footprint": [
+        26,
+        22
+      ],
+      "clearance": {
+        "all": 1.5
+      },
+      "ports": [
+        "power"
+      ],
+      "build_cost": {
+        "kit_kg": 90,
+        "crates": 2,
+        "parts_kg": 100,
+        "regolith_kg": 5000,
+        "crew_hours": 40,
+        "crew": 3,
+        "power_kw": 0.5
+      },
+      "build_note": "Earth sends 15 packs of film cells at 6 kg; the frame wire and posts are 100 kg of Mars-made parts, the cover glass is cast from 5,000 kg of the digger's regolith (old devices.json solar_array.mass and its build costs, placeholders). 40 crew-hours, placeholder",
+      "menu": "power",
+      "blurb": "500 m2 of film cells under Mars glass: about 37 tiles' power at noon as one building, wiped down in 1.5 hours. Wants level ground 26 by 22 m.",
+      "unlock": "steel",
+      "model": "solar_array",
+      "source": "old devices.json solar_array: 500 m2, half NASA's 1,000 m2 Compact Telescoping Surface Array (NTRS 20190000437), ten rows on one frame with a cleaning carriage (old docs in reference/old-docs/research, 2026-12-06-solar-array-research.md)",
+      "low": true
+    },
+    "parts": [
+      {
+        "part": "generator",
+        "law": "solar",
+        "area_m2": 500,
+        "cell_efficiency": 0.15,
+        "dust_loss_per_sol": 0.002,
+        "clean_h": 1.5,
+        "clean_note": "0.15 = 20% cells behind regolith glass that passes 0.75 of the light (old regolith_panel cover). Cleaning: one suited colonist runs the carriage down the rows (old solar_array.clean_time_h, placeholder)"
+      },
+      {
+        "part": "wear",
+        "life_run_h": 60000,
+        "spares_kg": 80,
+        "repair_h": 6,
+        "note": "Cells, strings and the inverter cabinet: about ten years of daylight, as the tile. Placeholder"
+      }
+    ]
+  },
+
+  "wind_plant": {
+    "header": {
+      "name": "Wind plant",
+      "footprint": [
+        10,
+        10
+      ],
+      "clearance": {
+        "all": 18,
+        "homes": 132,
+        "same": 176
+      },
+      "ports": [
+        "power"
+      ],
+      "build_cost": {
+        "kit_kg": 0,
+        "crates": 2,
+        "parts_kg": 470,
+        "polymer_kg": 45,
+        "crew_hours": 28,
+        "crew": 4,
+        "power_kw": 1.0
+      },
+      "build_note": "Mars-made, no Earth kit: 470 kg of building parts (the old plant's 350 kg of steel and three 40 kg spares) and 45 kg of polymer for the blade skins. 28 crew-hours, placeholder: under the tall turbine's per kW (tier rule). Rings as the tall turbine's: 18 m past the footprint clears the 22 m blades, 4 rotor diameters to the next plant, 3 to homes",
+      "menu": "power",
+      "blurb": "A 44 m rotor on a 50 m mast, all Mars steel and polymer: about three tall turbines' power, most of it at night and in dust storms. Wants a lot of open ground.",
+      "unlock": "wind",
+      "model": "wind_turbine",
+      "source": "old devices.json wind_plant (wind tiers 2026-12-09, tier staircase 2026-12-13): rotor radius 22 m, a third larger than the E33 modelled by Hartwick et al. 2023; hub 50 m as they read the wind; power coefficient 0.42, rated wind 18 m/s, about 30 kW (all assumptions); the wind itself is laws.json wind_*"
+    },
+    "parts": [
+      {
+        "part": "generator",
+        "law": "wind",
+        "rotor_radius_m": 22,
+        "hub_height_m": 50,
+        "power_coefficient": 0.42,
+        "cut_in_m_s": 3,
+        "rated_m_s": 18,
+        "cut_out_m_s": 40
+      },
+      {
+        "part": "wear",
+        "life_run_h": 40000,
+        "spares_kg": 120,
+        "repair_h": 12,
+        "note": "Bearings and the generator, as the smaller ones. Placeholder"
+      }
+    ]
+  },
+
+  "battery_hall": {
+    "header": {
+      "name": "Battery hall",
+      "footprint": [
+        8,
+        4
+      ],
+      "clearance": {
+        "all": 3,
+        "homes": 10
+      },
+      "ports": [
+        "power"
+      ],
+      "build_cost": {
+        "kit_kg": 7000,
+        "crates": 8,
+        "parts_kg": 800,
+        "crew_hours": 30,
+        "crew": 3,
+        "power_kw": 1.0
+      },
+      "build_note": "The cells are Earth's: one container, 7,000 kg, about 6 t of LFP cells at about 160 Wh/kg and their racks (old devices.json battery_hall.mass, placeholder). The hall is 800 kg of parts cut from Mars steel (the old kit's 800 kg of steel). 30 crew-hours, placeholder. Homes ring: a lever, not a fire study",
+      "menu": "power",
+      "blurb": "1,000 kWh in one hall, the store of twenty battery banks: cells from Earth, walls and roof from Mars steel. Charges and gives at up to 200 kW.",
+      "unlock": "steel",
+      "model": "battery_hall",
+      "source": "old devices.json battery_hall: 1 MWh, derated from the 5 to 6.3 MWh a 20 ft container holds on Earth (Hithium, Powin, 2024-2025) because it is heated, spaced and flown (assumption). 200 kW in and out is the bank's own 0.2 C (assumption). It opened with base level 3 there, which is Steel on this map (journal tech-map.md)"
+    },
+    "parts": [
+      {
+        "part": "store",
+        "resource": "power",
+        "capacity_kwh": 1000,
+        "charge_kw": 200,
+        "discharge_kw": 200,
+        "round_trip": 0.9,
+        "note": "Round trip as the bank's (placeholder)"
+      }
+    ]
+  },
+
+  "radiator_field": {
+    "header": {
+      "name": "Radiator field",
+      "low": true,
+      "footprint": [
+        20,
+        10
+      ],
+      "clearance": {
+        "all": 2,
+        "same": 3
+      },
+      "ports": [
+        "power"
+      ],
+      "build_cost": {
+        "kit_kg": 0,
+        "crates": 2,
+        "parts_kg": 1400,
+        "crew_hours": 18,
+        "crew": 3,
+        "power_kw": 1.0
+      },
+      "build_note": "Four panels' work on one coolant main: 1,400 kg against 2,400 for four panels, 18 crew-hours against 32 (tier rule 0.4 to 0.7; placeholder)",
+      "menu": "power",
+      "blurb": "Three long rows of heat pipes on one pump house, the work of four radiator panels for little more than half the steel. A fission plant within 40 m runs 250 kW harder.",
+      "unlock": "rx",
+      "model": "radiator_field",
+      "source": "old devices.json radiator_field: footprint and look. There it cooled the cabin; rooms here carry their own radiators, so it serves the fission plant. Area: four reactor_radiator panels"
+    },
+    "parts": [
+      {
+        "part": "heat",
+        "serves": "fission_plant",
+        "reach_m": 40,
+        "radiator_m2": 480,
+        "emissivity": 0.9,
+        "loop_k": 451,
+        "note": "4 x 120 m2, sheds 965 kW to the 210 K sky. The pumps' draw is not counted (placeholder)"
+      }
     ]
   }
 }

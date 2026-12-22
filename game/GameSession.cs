@@ -53,6 +53,7 @@ public partial class GameSession : Node3D
     CrateLayer _crates = null!;
     ShipLayer _ships = null!;
     VehicleLayer _vehicles = null!;
+    readonly SiteLayer _siteMarks = new();
     WearLayer? _wear;
     // a survey route being drawn for the picked vehicle: its points (a new list on every change), and the route card's answer for it
     List<(double X, double Y)>? _route;
@@ -62,6 +63,8 @@ public partial class GameSession : Node3D
     bool _routeDrag;
     Ghost _ghost = null!;
     string? _placing;            // the kind being placed, or null
+    List<(double X, double Y)>? _street;   // a passage in hand and the button held: the path dragged so far (Host/Street.cs)
+    StreetPlan? _streetPlan;
     double _placeRot, _ghostRot;   // the turn the player has; the turn the ghost shows (a hatch may turn it)
     bool _turnedByHand;
     (double X, double Y)? _ghostPinned;
@@ -218,6 +221,7 @@ public partial class GameSession : Node3D
         AddChild(_ships);
         _vehicles = new VehicleLayer();
         AddChild(_vehicles);
+        AddChild(_siteMarks);
         _ghost = new Ghost();
         AddChild(_ghost);
         _rig = new CameraRig { Ground = (x, z) => OnLand.At(x, -z) };
@@ -293,7 +297,7 @@ public partial class GameSession : Node3D
         }
         _hud.SpeedPicked += i => SetSpeed(i);
         _hud.KeyPressed += Press;
-        _hud.NeedPicked += id => Select(id);
+        _hud.NeedPicked += id => { Select(id); if (id.StartsWith("site:", StringComparison.Ordinal)) LookAt(id); };   // a site is far off: the camera goes there
         _hud.Confirm.Confirmed += ConfirmedPowerLoss;
         _hud.Tech.Ordered += job => { _live.Order(new LabOrder(job)); _hudDirty = true; };
         _hud.MapPicked += xy => _rig.Focus = new Vector3(xy.X, 0, -xy.Y);
@@ -519,6 +523,28 @@ public partial class GameSession : Node3D
                 }
                 else if (id.StartsWith("tech:", StringComparison.Ordinal)) { _hud.Tech.Show(id[5..]); _hudDirty = true; }
                 else if (id.StartsWith("switch:", StringComparison.Ordinal)) { if (s.Buildings.FirstOrDefault(x => x.Id == id[7..]) is { Switchable: true } sb) _live.Order(new SwitchOrder(sb.Id, sb.Off)); _hudDirty = true; }   // HALE-9's row: a home nobody needs shut down, or back on
+                else if (id.StartsWith("upgrade:", StringComparison.Ordinal))
+                {
+                    if (s.Buildings.FirstOrDefault(x => x.Id == id[8..]) is { } old && Deck.Upgrade(s, _data, old) is { } up)
+                    {
+                        if (up.No == null) _live.Order(new PlaceOrder(up.To.Id, old.X, old.Y, old.RotDeg));
+                        Said?.Invoke(up.No ?? $"{up.To.Name} laid out over the {old.Name}: {up.Cost}");
+                    }
+                }
+                else if (id.StartsWith("site:", StringComparison.Ordinal))
+                {
+                    // HALE-9's offer or the site's own card: the ordinary "drive there", to the site
+                    if (s.Sites.FirstOrDefault(x => x.Id == id[5..]) is { } known)
+                    {
+                        if (Deck.SiteVehicle(s, _data, known) is { } go)
+                        {
+                            _live.Order(new VehicleGoOrder(go.Vehicle.Id, known.X, known.Y));
+                            Said?.Invoke($"{go.Vehicle.Name}: off to the {known.Label.ToLowerInvariant()} · a driver walks out first");
+                        }
+                        else Said?.Invoke(Deck.SiteRefusal(s, _data, known) ?? known.Label);
+                        Select("site:" + known.Id);
+                    }
+                }
                 else if (id == "callin:") { foreach (var late in Deck.OutOnOrders(s)) _live.Order(new StopOrder(late.Index)); _hudDirty = true; }
                 else if (id.StartsWith("lab:", StringComparison.Ordinal)) { _live.Order(new LabOrder(id[4..])); _hudDirty = true; }
                 else if (id.StartsWith("survey:", StringComparison.Ordinal))
@@ -564,7 +590,7 @@ public partial class GameSession : Node3D
 
     void StopPlacing()
     {
-        _placing = null;
+        _placing = null; _street = null; _streetPlan = null;
         _ghostPinned = null;
         _ghost.Visible = false;
         _hudDirty = true;
@@ -584,6 +610,7 @@ public partial class GameSession : Node3D
             at = (Math.Round(g.X * 2) / 2, Math.Round(-g.Z * 2) / 2);
         }
         var (x, y) = at.Value;
+        if (_street != null) { StreetTo(s, def, x, y); return; }
         // a room's free hatches, marked on the ground: recounted only when the layout, the kind or its turn changes
         if (def.Pressurised && def.Docks.Count > 0)
         {
@@ -593,6 +620,7 @@ public partial class GameSession : Node3D
         else if (_portsKey != default) { _portsKey = default; _fitHatches.Clear(); _turnHatches.Clear(); _ghost.Ports(_fitHatches, _turnHatches); }
         // near a hatch the room snaps on; if only another turn fits there it turns by itself, until the player turns it with R
         double rot = _placeRot;
+        if (def.Upgrades != null && ColonyHost.SnapToUpgrade(_data, s, def.Id, x, y, 12) is { } over) (x, y, rot) = over;   // an upgrade goes onto the building it improves
         if (_ghostPinned == null && def.Docks.Count > 0)
             for (int quarter = 0; quarter < (_turnedByHand ? 1 : 4); quarter++)
             {
@@ -608,12 +636,50 @@ public partial class GameSession : Node3D
             : _fitHatches.Count > 0 ? "must join the base: move it onto a green square"
             : _turnHatches.Count > 0 ? (_turnedByHand ? "must join the base: press R until a yellow square turns green" : "must join the base: move it onto a yellow square and it turns to fit")
             : "no free hatch with room beside it: it has to join the base";
+        if (_placeCheck.Ok)
+        {
+            var spot = (def.Id, x, y, rot, s.LayoutVersion);
+            if (_viewSpot != spot) { _viewSpot = spot; _viewWords = ColonyHost.ViewTaken(_data, s, def.Id, x, y, rot) is { } v ? string.Format(Inv, "\nshuts in the {0}: its windows go from {1:0}% open to {2:0}%", v.Home, v.Now * 100, v.Then * 100) : ""; }
+            words += _viewWords;
+        }
         if (Why.FarPlace(def, x, y, _placeCheck, s, _data) is { Length: > 0 } far) words += ". " + far;
         if (words != _placeWords) { _placeWords = words; _hudDirty = true; }
         var blocker = _placeCheck.BlockerId != null ? s.Buildings.FirstOrDefault(b => b.Id == _placeCheck.BlockerId) : null;
         _ghost.Show(def, _data, x, y, rot, _placeCheck, words, blocker, _buildings.HeightOfKind(def.Id));
     }
 
+    /// <summary>The street the drag so far would lay, planned again when the drag moved on.</summary>
+    void StreetTo(ColonySnapshot s, BuildingDef def, double x, double y)
+    {
+        var path = _street!;
+        if (path.Count == 0 || Math.Abs(path[^1].X - x) + Math.Abs(path[^1].Y - y) >= 1 || _streetPlan == null)
+        {
+            path.Add((x, y));
+            _streetPlan = Street.Plan(_data, s, _host.World, def.Id, path);
+        }
+        var plan = _streetPlan;
+        int n = plan.Pieces.Count;
+        double kits = def.KitResource is { } kit && def.Cost.KitKg > 0 ? s.Buildings.SelectMany(b => b.Stores).Where(t => t.Resource == kit).Sum(t => t.Level) / def.Cost.KitKg : -1;
+        string words = n == 0 ? plan.Stop : string.Format(Inv, "{0} {1}, {2:0} m", n, n == 1 ? "tube" : "tubes", plan.Metres)
+            + (kits >= 0 && kits + 0.01 < n ? string.Format(Inv, "; {0:0} on the pad, the rest wait for kits", Math.Floor(kits + 0.01)) : "") + (plan.Stop.Length > 0 ? "\n" + plan.Stop : "");
+        if (words != _placeWords) { _placeWords = words; _hudDirty = true; }
+        var end = n > 0 ? (plan.Pieces[^1].X, plan.Pieces[^1].Y) : (x, y);
+        _ghost.ShowStreet(def, plan.Pieces, n > 0, words, end.Item1, end.Item2, _buildings.HeightOfKind(def.Id));
+    }
+
+    void LayStreet()
+    {
+        var plan = _streetPlan;
+        _street = null; _streetPlan = null;
+        if (_placing == null || plan == null) return;
+        if (plan.Pieces.Count == 0) { Said?.Invoke($"No street here: {plan.Stop}"); return; }
+        foreach (var p in plan.Pieces) _live.Order(new PlaceOrder(_placing, p.X, p.Y, p.Rot));
+        Said?.Invoke(string.Format(Inv, "A street of {0} laid out, {1:0} m", plan.Pieces.Count == 1 ? "one tube" : plan.Pieces.Count + " tubes", plan.Metres));
+        if (!Input.IsKeyPressed(Key.Shift)) StopPlacing();
+    }
+
+    (string, double, double, double, int) _viewSpot;
+    string _viewWords = "";
     (string, double, int) _portsKey;
     readonly List<(double X, double Y)> _fitHatches = new(), _turnHatches = new();
 
@@ -684,6 +750,7 @@ public partial class GameSession : Node3D
         _ships.DrawDrops(s, now);
         RouteCard(s);
         _vehicles.Draw(s, now, PickedVehicle, _route, _routeCost);
+        _siteMarks.Draw(s, _selected != null && _selected.StartsWith("site:", StringComparison.Ordinal) ? _selected[5..] : null);
         PlaceGhost(s);
         PlaceMarker(s, now);
         double wall = Time.GetTicksMsec() / 1000.0;
@@ -696,6 +763,7 @@ public partial class GameSession : Node3D
             _hud.Refresh(s, _live.Forecast, SelectionOf(s), _overlay, _buildings.Cutaway, CameraGround(), now, _placing, _ghost.Visible ? _placeWords : null, _placeCheck.Ok, _jobsLit, TabOver);
             _hudMs = (Stopwatch.GetTimestamp() - h0) * 1000.0 / Stopwatch.Frequency;
             if (!_backdrop) AutoSlow(_hud.Needs);
+            if (_args.ContainsKey("lessons")) Lessons(s);
         }
         if (_live.LastAutosave is { } auto && auto.Sol != _autosaveSeen)
         {
@@ -717,6 +785,17 @@ public partial class GameSession : Node3D
                 _live.MsPerTick, _live.TicksPerSecond, _live.MsPerSnapshot, _live.BusyMsPerSecond, simPerFrame, _live.ForecastSeconds, _live.Forecast?.HorizonSols ?? 0,
                 fps, _frameMsAvg, _viewMs, _hudMs, s.Colonists.Count, s.Buildings.Count));
         }
+    }
+
+    /// <summary>What HALE-9's lessons wait for is read off the screen's own state.</summary>
+    void Lessons(ColonySnapshot s)
+    {
+        var l = _hud.Lesson;
+        if (_selected != null) l.Saw(_selected.StartsWith("crew:", StringComparison.Ordinal) ? "colonist" : _selected.Contains(':') ? "other" : "building");
+        if (_speedIndex >= 2) l.Saw("fast");
+        if (_overlay != null) l.Saw("overlay_" + _overlay);
+        if (!Picked || TabOver) l.Saw("tab_" + Tab);
+        l.Refresh(s, _data, _hud.StripBottomY);
     }
 
     /// <summary>Auto-slow (a setting, on by default, the old game's rule): a warning or critical row in Needs you that was not
@@ -778,6 +857,8 @@ public partial class GameSession : Node3D
         }
         if (target.StartsWith("veh:", StringComparison.Ordinal))
             return s.Vehicles.FirstOrDefault(x => x.Id == target[4..]) is { } v ? VehicleLayer.WorldOf(v, _live.TimeNowS).Origin + new Vector3(0, 0.9f, 0) : null;
+        if (target.StartsWith("site:", StringComparison.Ordinal))
+            return s.Sites.FirstOrDefault(x => x.Id == target[5..]) is { } site ? SiteLayer.WorldOf(site) : null;
         if (target.StartsWith("building:", StringComparison.Ordinal))
         {
             string id = target[9..];
@@ -836,6 +917,11 @@ public partial class GameSession : Node3D
             int i = int.Parse(_selected[5..], Inv);
             var sh = s.Earth?.Ships.FirstOrDefault(x => x.Index == i);
             return sh != null ? new Selection(null, null, false, false, null, false, sh) : default;
+        }
+        if (_selected.StartsWith("site:", StringComparison.Ordinal))
+        {
+            var x = s.Sites.FirstOrDefault(x => x.Id == _selected[5..]);
+            return x != null ? new Selection(null, null, false, false, null, false) { Site = x } : default;
         }
         if (_selected.StartsWith("veh:", StringComparison.Ordinal))
         {
@@ -938,6 +1024,9 @@ public partial class GameSession : Node3D
             else if (rc.Position.DistanceTo(_rPressAt) < 6 && _placing == null) OrderAt(rc.Position);
         }
         if (_route != null && PickedVehicle != null && RouteMouse(e)) return;
+        if (e is InputEventMouseMotion sm && (sm.ButtonMask & MouseButtonMask.Left) != 0 && _placing != null && _street == null && _data.Buildings.TryGetValue(_placing, out var sd) && sd.Street
+            && sm.Position.DistanceTo(_pressAt) >= 8 && _pressAt.Y > _hud.StripBottomY && _pressAt.Y < _hud.DeckTopY && OnLand.Hit(_rig.Camera, _pressAt) is { } s0)
+            { _street = new() { (s0.X, -s0.Z) }; _streetPlan = null; }
         if (e is InputEventMouseMotion mm && (mm.ButtonMask & MouseButtonMask.Left) != 0 && _placing == null)
         {
             // a left drag over the world: a box round colonists
@@ -947,6 +1036,7 @@ public partial class GameSession : Node3D
         if (e is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left)
         {
             if (mb.Pressed) { _pressAt = mb.Position; _boxing = false; }
+            else if (_street != null) LayStreet();
             else if (_boxing) { _boxing = false; _box.Hide(); BoxSelect(_pressAt, mb.Position); }
             else if (mb.Position.DistanceTo(_pressAt) < 6)
             {
@@ -1373,6 +1463,7 @@ public partial class GameSession : Node3D
         if (OnLand.Hit(_rig.Camera, screen) is not { } g) return;
         // a vehicle, a lander (within its legs), then the building there
         if (VehicleLayer.At(s, _live.TimeNowS, g.X, -g.Z) is { } veh) { Select($"veh:{veh.Id}"); return; }
+        if (SiteLayer.At(s, g.X, -g.Z) is { } known) { Select($"site:{known.Id}"); return; }
         if (ShipLayer.At(s, g.X, -g.Z) is { } ship) { Select($"ship:{ship.Index}"); return; }
         var hit = BuildingAt(screen, s);
         _group = null;
@@ -1432,6 +1523,14 @@ public partial class GameSession : Node3D
             _nameTag.Visible = true;
             _nameTag.Text = veh.Name;
             _nameTag.Position = at.Origin + new Vector3(0, 3f, 0);
+            return;
+        }
+        if (_selected.StartsWith("site:", StringComparison.Ordinal))
+        {
+            _marks.Building(null);
+            if (s.Sites.FirstOrDefault(x => x.Id == _selected[5..]) is not { } known) return;
+            _marker.Visible = true;
+            _marker.Transform = new Transform3D(SiteLayer.Lie(known.X, known.Y) * Basis.FromScale(new Vector3(5.5f, 1, 5.5f)), SiteLayer.WorldOf(known) + new Vector3(0, 0.3f, 0));
             return;
         }
         if (_selected.StartsWith("ship:", StringComparison.Ordinal))

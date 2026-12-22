@@ -52,7 +52,7 @@ public partial class Main : Node3D
 
         _menu = new MenuScreen { Slots = () => _slots, LastSaveText = LastSaveText };
         AddChild(_menu);
-        _menu.NewGamePressed += tight => StartNew(tight, 0, new Dictionary<string, string>(StringComparer.Ordinal), speed: 1);
+        _menu.NewGamePressed += tight => StartNew(tight, 0, new Dictionary<string, string>(StringComparer.Ordinal) { ["lessons"] = "" }, speed: 1);   // --lessons for a game started from the command line
         _menu.ContinuePressed += () => { if (_slots.Newest() is { } n) LoadSlot(n.Slot); };
         _menu.LoadPressed += LoadSlot;
         _menu.SavePressed += SaveSlot;
@@ -212,6 +212,20 @@ public partial class Main : Node3D
             var xy = step[5..].Split(',');
             var at = new Vector2(float.Parse(xy[0], Inv), float.Parse(xy[1], Inv));
             Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+            GD.Print($"press: {step}");
+            return;
+        }
+        if (step.StartsWith("drag:", StringComparison.Ordinal) || step == "drop")
+        {
+            // drag:T1>T2>... the left button down at T1 and moved on to the others, still held; drop lets it go there (real input)
+            var path = step == "drop" ? new List<Vector2> { _held } : step[5..].Split('>').Select(t => _session?.ScreenOf(t)).Where(q => q != null).Select(q => q!.Value).ToList();
+            for (int i = 0; i < path.Count; i++)
+            {
+                Input.ParseInputEvent(new InputEventMouseMotion { Position = path[i], GlobalPosition = path[i], ButtonMask = i > 0 || step == "drop" ? MouseButtonMask.Left : 0 });
+                if (i == 0 && step != "drop") Input.ParseInputEvent(new InputEventMouseButton { Position = path[0], GlobalPosition = path[0], ButtonIndex = MouseButton.Left, ButtonMask = MouseButtonMask.Left, Pressed = true });
+                _held = path[i];
+            }
+            if (step == "drop") Input.ParseInputEvent(new InputEventMouseButton { Position = _held, GlobalPosition = _held, ButtonIndex = MouseButton.Left, Pressed = false });
             GD.Print($"press: {step}");
             return;
         }

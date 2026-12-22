@@ -1,0 +1,62 @@
+{
+  "_about": "Known sites round the base, seen from orbit: a crewed vehicle drives to one like to any spot, its driver works it on foot, and what they recover counts when the vehicle is home. Work may be split over trips; each site is worked once. Rules and words from the old game's scenario_p0 expeditions (free pass 7); the trip is an ordinary 'drive there'. A site lies at a bearing (degrees clockwise from north) and a distance from the first charging pad. from_sol: when Earth's orbiter shows it. If no way leads there it moves round to the nearest bearing that has one.",
+
+  "rules": {
+    "reach_m":     { "value": 20, "unit": "m", "status": "lever", "note": "A vehicle standing this near has its driver at work on the site" },
+    "stand_off_m": { "value": 9, "unit": "m", "status": "lever", "note": "It stops this far short of the middle, so it does not park on the wreck" },
+    "snap_m":      { "value": 30, "unit": "m", "status": "lever", "note": "A right click this near a site means the site" }
+  },
+
+  "sites": {
+    "sky_crane": {
+      "label": "Sky crane wreck", "model": "sky_crane",
+      "from_sol":    { "value": 0, "unit": "sol", "status": "lever", "note": "Known from the landing. Spread out so there is a new place to go through the first half year" },
+      "words": "The stage that set the base down flew off and crashed here. Its valves, wiring and sensors make spare parts.",
+      "bearing_deg": { "value": 35, "unit": "deg", "status": "placeholder" },
+      "distance_m":  { "value": 700, "unit": "m", "status": "placeholder", "source": "Curiosity's (2012) and Perseverance's (2021) sky cranes crashed about 650 m from the rovers they set down (HiRISE)" },
+      "work_h":      { "value": 3, "unit": "h", "status": "placeholder", "note": "Suited work to strip the parts. Not sourced" },
+      "gives": { "spares": { "value": 80, "unit": "kg", "status": "derived", "source": "old expeditions.sky_crane: 2 spares of 40 kg (old repair_spare)" } }
+    },
+    "backshell": {
+      "label": "Backshell and parachute", "model": "backshell",
+      "from_sol":    { "value": 60, "unit": "sol", "status": "lever", "note": "The same. Spread out so there is a new place to go through the first half year" },
+      "words": "The aeroshell's back half and its parachute came down here. Aluminium skin and parachute cloth make hull patch kits.",
+      "bearing_deg": { "value": 300, "unit": "deg", "status": "placeholder" },
+      "distance_m":  { "value": 950, "unit": "m", "status": "placeholder", "source": "Perseverance's backshell and 21.5 m parachute landed about 1.2 km from the rover (HiRISE 2021, Ingenuity 2022)" },
+      "work_h":      { "value": 3, "unit": "h", "status": "placeholder", "note": "Suited work to cut panels and cloth. Not sourced" },
+      "gives": { "patch_kit": { "value": 1, "unit": "kg", "status": "derived", "source": "old expeditions.backshell: 2 patch kits, 0.5 kg each (events.json hull_strikes.kit_kg)" } }
+    },
+    "heat_shield": {
+      "label": "Heat shield", "model": "heat_shield",
+      "from_sol":    { "value": 30, "unit": "sol", "status": "lever", "note": "Earth's orbiter passes over and finds it. Spread out so there is a new place to go through the first half year" },
+      "words": "The heat shield hit the ground here. Its honeycomb gives a patch kit, its fittings a repair's worth of spares.",
+      "bearing_deg": { "value": 200, "unit": "deg", "status": "placeholder" },
+      "distance_m":  { "value": 1250, "unit": "m", "status": "placeholder", "source": "Opportunity drove to its own heat shield, about 750 m from the lander (2004-2005)" },
+      "work_h":      { "value": 2, "unit": "h", "status": "placeholder", "note": "Not sourced" },
+      "gives": {
+        "spares":    { "value": 40, "unit": "kg", "status": "derived", "source": "old expeditions.heat_shield: 1 spare of 40 kg" },
+        "patch_kit": { "value": 0.5, "unit": "kg", "status": "derived", "source": "old expeditions.heat_shield: 1 patch kit" }
+      }
+    },
+    "meteorite": {
+      "label": "Iron meteorite", "model": "meteorite",
+      "from_sol":    { "value": 100, "unit": "sol", "status": "lever", "note": "The same. Spread out so there is a new place to go through the first half year" },
+      "words": "A dark iron-nickel meteorite. Cut samples are worth Mission Support to Earth's scientists, and research to the lab.",
+      "bearing_deg": { "value": 130, "unit": "deg", "status": "placeholder" },
+      "distance_m":  { "value": 850, "unit": "m", "status": "placeholder", "source": "Opportunity (Heat Shield Rock 2005, Block Island 2009) and Curiosity (Lebanon 2014, Cacao 2023) found iron meteorites" },
+      "work_h":      { "value": 2, "unit": "h", "status": "placeholder", "note": "Suited work to image and cut samples. Not sourced" },
+      "samples":     { "value": 3, "unit": "1", "status": "placeholder", "source": "old expeditions.meteorite.samples" },
+      "pays_ms":     { "value": 6, "unit": "MS", "status": "lever", "note": "Old: 2 MS and 8 research points; a point is 1 MS here, so between the two" }
+    },
+    "outcrop": {
+      "label": "Layered outcrop", "model": "outcrop",
+      "from_sol":    { "value": 150, "unit": "sol", "status": "lever", "note": "The same: the best one last. Spread out so there is a new place to go through the first half year" },
+      "words": "Layers laid down in old water: the best science within reach. Earth pays well for the cores. A full day's work.",
+      "bearing_deg": { "value": 80, "unit": "deg", "status": "placeholder" },
+      "distance_m":  { "value": 1400, "unit": "m", "status": "placeholder", "source": "Curiosity's Murray formation at Gale crater: lake sediments it drilled from 2014" },
+      "work_h":      { "value": 6, "unit": "h", "status": "placeholder", "note": "Suited work to log and core the layers. Not sourced" },
+      "samples":     { "value": 4, "unit": "1", "status": "placeholder", "source": "old expeditions.outcrop.samples" },
+      "pays_ms":     { "value": 12, "unit": "MS", "status": "lever", "note": "Old: 4 MS and 15 research points; twice the meteorite for three times the work" }
+    }
+  }
+}

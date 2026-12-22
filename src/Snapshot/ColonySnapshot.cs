@@ -78,6 +78,8 @@ public sealed record BuildingSnap(
     public HolePhase? Hole { get; init; }
     /// <summary>Radiation: soil over it (m), mass over the crew inside (g/cm2, NaN with no shield part) and the cosmic ray dose inside
     /// (mSv a year; the open ground's with no shield part), with the open ground's beside it.</summary>
+    /// <summary>A home's view from its windows: the share of it open (NaN: no windows, or not a home).</summary>
+    public double ViewOpen { get; init; } = double.NaN;
     public double CoverM { get; init; }
     public double ShieldGcm2 { get; init; } = double.NaN;
     public double DoseMsvYr { get; init; }
@@ -191,10 +193,10 @@ public sealed record MaterialSnap(string Resource, string Name, bool IsKit, doub
 public sealed record FlowSnap(string Part, string Resource, double PerS, bool Vent);
 
 /// <summary>What pulls a colonist's mood up or down. Comfort only lifts; what lacks of it is told apart: no bunk, a crowded home, a cold one.</summary>
-public enum MoodTerm : byte { Food, Water, Rest, Comfort, NoBunk, Crowded, ColdHome, Company, Clean, FreshFood, Storm, Grief, Danger, Goal, Nature, Exercise, Birth, Count }
+public enum MoodTerm : byte { Food, Water, Rest, Comfort, NoBunk, Crowded, ColdHome, Company, Clean, FreshFood, Storm, Grief, Danger, Goal, Nature, Exercise, Birth, ShutIn, Count }
 
 /// <summary>What a room people use in their own time is for.</summary>
-public enum PlaceUse : byte { None, Wash, Exercise }
+public enum PlaceUse : byte { None, Wash, Exercise, Meet }
 
 /// <summary>Why nobody uses such a room now: clean water runs low, the dirty tank is full, the air is stale.</summary>
 public enum PlaceHold : byte { None, Water, Dirty, Air }
@@ -222,7 +224,7 @@ public enum DeathCause : byte { None, Hypoxia, Co2, Thirst, Hunger, Cold, Heat }
 /// (Pa for air, K for warmth; 0 for thirst and hunger).</summary>
 public sealed record DeathSnap(DeathCause Cause, double Sol, string Place, double Value, double Line);
 
-public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning, Operating, Eating, Resting, Driving, Sheltering, Patching, Washing, Exercising }
+public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning, Operating, Eating, Resting, Driving, Sheltering, Patching, Washing, Exercising, Meeting }
 
 /// <summary>
 /// One colonist. Where they are: on a leg from (X0, Y0) at T0 to (X1, Y1) at T1 (sim seconds), a straight line,
@@ -618,6 +620,8 @@ public sealed class ColonySnapshot
     /// <summary>The vehicles, and the tracks they left.</summary>
     public IReadOnlyList<VehicleSnap> Vehicles { get; init; } = Array.Empty<VehicleSnap>();
     public TracksSnap? Tracks { get; init; }
+    /// <summary>The known sites round the base a crewed vehicle can be sent to.</summary>
+    public IReadOnlyList<ExpeditionSnap> Sites { get; init; } = Array.Empty<ExpeditionSnap>();
     /// <summary>Ground worn by wheels as graded last (null: none yet).</summary>
     public RoadsSnap? Roads { get; init; }
     public required IReadOnlyList<CutSnap> Cuts { get; init; }

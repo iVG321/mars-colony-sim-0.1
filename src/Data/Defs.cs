@@ -137,6 +137,14 @@ public sealed class BuildingDef
     public string? NearKind { get; init; }
     public double NearM { get; init; }
 
+    /// <summary>Header upgrades: the kind this one is the next step of. It is built over a standing one of that kind, on its very spot, while that
+    /// one runs on; finished, it takes its place, its name and all it holds (Build.cs). Null: an ordinary building.</summary>
+    public string? Upgrades { get; init; }
+    /// <summary>Header street: a drag lays a chain of them (Host/Street.cs).</summary>
+    public bool Street { get; init; }
+    /// <summary>Header low: too low to stand in anybody's view (a panel, a pad, a heap). See Outlook.</summary>
+    public bool Low { get; init; }
+
     /// <summary>People sleep in it (it has a place that serves sleep).</summary>
     public bool IsHome { get; init; }
     /// <summary>It holds cabin air: it has to dock to another pressurised building, or be the first.</summary>
@@ -385,6 +393,11 @@ public sealed class GameData
     public required PeopleDef People { get; init; }
     public required IReadOnlyDictionary<string, BuildingDef> Buildings { get; init; }
     public required EarthDef Earth { get; init; }
+    /// <summary>The known sites round the base (data/expeditions.json).</summary>
+    public ExpeditionsDef Expeditions { get; init; } = new();
+    /// <summary>HALE-9's first lessons, in order (data/lessons.json), and the sol they stop at.</summary>
+    public IReadOnlyList<LessonDef> Lessons { get; init; } = Array.Empty<LessonDef>();
+    public double LessonsUntilSol { get; init; }
     /// <summary>The event table (data/events.json): scheduled from data, drawn once at the start from the events' own stream.</summary>
     public EventsDef Events { get; init; } = new();
     /// <summary>HALE-9's hint levers (data/hints.json): when a hint fires and what its button offers. Advice reads them; the sim never does.</summary>
@@ -420,6 +433,35 @@ public sealed record GoalDef(string Id, string Label, double Pays, string? Built
     public string? AliveThrough { get; init; }
     /// <summary>place: the building HALE-9's hint for this goal puts in the hand (a made goal's maker); a built goal's own kind if unset.</summary>
     public string? Place { get; init; }
+    /// <summary>found: a deposit family or type ("buried glacier", "ice sheet"): met when a radar or a survey has found one.</summary>
+    public string? Found { get; init; }
+    /// <summary>sites: this many of the known sites (data/expeditions.json) worked and brought home.</summary>
+    public int Sites { get; init; }
+    /// <summary>born: this many children born on Mars.</summary>
+    public int Born { get; init; }
+}
+
+/// <summary>A known site a crewed vehicle can be sent to (data/expeditions.json): where it lies from the pad, the suited work there (s), and what comes home.</summary>
+public sealed record ExpeditionDef(string Id, string Label, string Words, double BearingDeg, double DistanceM, double WorkS, double Pays, int Samples,
+    IReadOnlyList<(string Resource, double Kg)> Gives, string Model)
+{
+    /// <summary>Earth's orbiter shows it from this sol on.</summary>
+    public double FromSol { get; init; }
+}
+
+/// <summary>One of HALE-9's first lessons: what it says, and what ends it (any of the atoms; none: Next only).</summary>
+public sealed record LessonDef(string Id, string Title, string Text, IReadOnlyList<string> Done);
+
+/// <summary>The known sites and their rules. Empty: none.</summary>
+public sealed class ExpeditionsDef
+{
+    public IReadOnlyList<ExpeditionDef> Sites { get; init; } = Array.Empty<ExpeditionDef>();
+    /// <summary>A vehicle standing this near a site has its driver at work there (m).</summary>
+    public double ReachM { get; init; } = 20;
+    /// <summary>It stops this far short of the site's middle (m).</summary>
+    public double StandOffM { get; init; } = 9;
+    /// <summary>A "drive there" this near a site means the site (m).</summary>
+    public double SnapM { get; init; } = 30;
 }
 
 /// <summary>A line Mission Support buys: a crew seat, or kg of a resource (a kit is its building's kit_kg of kit_&lt;kind&gt;).</summary>
@@ -504,6 +546,9 @@ public sealed class HintsDef
     public double SurveyReachShare { get; init; } = 0.8;
     public double SurveyDoneShare { get; init; } = 0.6;
     public double SurveyRadarDoneShare { get; init; } = 0.05;
+    /// <summary>The known sites (expeditions.json) are offered from this sol, to a rover that gets this much work done there in the day.</summary>
+    public double SiteFromSol { get; init; } = 6;
+    public double SiteMinWorkH { get; init; } = 1;
     /// <summary>Clean water worth a drive: with the tanks under this share, a found glacier is named.</summary>
     public double GlacierWaterFrac { get; init; } = 0.5;
     public double GlacierMinCrew { get; init; } = 8;

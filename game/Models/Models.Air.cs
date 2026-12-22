@@ -8,7 +8,7 @@ namespace MarsColony.View.Models;
 /// new here: the amine scrubber's outdoor box and the gas tank farm's cylinder row.</summary>
 public static partial class Models
 {
-    public enum AirForm { Oxygen, OxygenDouble, OxygenWorks, Atmosphere, GasWorks, AirPlant, Amine, Tanks }
+    public enum AirForm { Oxygen, OxygenDouble, OxygenWorks, Atmosphere, GasWorks, AirPlant, Amine, Tanks, WaterWorks }
 
     private static readonly Dictionary<(AirForm, float, float), ArrayMesh> AirBodies = new();
 
@@ -21,6 +21,7 @@ public static partial class Models
         "gas_works" => AirForm.GasWorks,
         "amine_scrubber" => AirForm.Amine,
         "gas_tanks" => AirForm.Tanks,
+        "water_works" => AirForm.WaterWorks,
         _ => AirForm.AirPlant,
     };
 
@@ -104,6 +105,7 @@ public static partial class Models
             case AirForm.Amine: AmineBoxLook(p, w, d); break;
             case AirForm.Tanks: GasTanksLook(p, w, d); break;
             case AirForm.GasWorks: GasWorksLook(p, w, d); break;
+            case AirForm.WaterWorks: WaterWorksLook(p, w, d, ViewStyle.Kit.Water); break;   // Models.Water.cs
             default: AirPlantLook(p, w, d); break;
         }
         return MeshMerge.Build(p.Parts, groundShade: ViewStyle.WorldTextures);

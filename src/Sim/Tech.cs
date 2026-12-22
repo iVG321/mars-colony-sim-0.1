@@ -75,7 +75,10 @@ public sealed partial class Colony
         int n = nodes.Count;
         if (_tLit.Length != n) { _tLit = new bool[n]; _tOpen = new bool[n]; _tRes = new bool[n]; _tMadeB = new bool[n]; _tSteps = new int[n]; }
         _tStanding.Clear();
-        for (int i = 0; i < _lKind.Length; i++) if (_lState[i] == LayoutEntry.Standing) _tStanding.Add(_lKind[i]);
+        // a step up counts as what it was built over: an upgraded base still lights what the base lit
+        for (int i = 0; i < _lKind.Length; i++)
+            if (_lState[i] == LayoutEntry.Standing)
+                for (string? k = _lKind[i]; k != null && _tStanding.Add(k);) k = M.Data.Buildings.TryGetValue(k, out var d) ? d.Upgrades : null;
         Array.Clear(_tRes); Array.Clear(_tMadeB);
         foreach (var id in _tDone) if (Tk.Index.TryGetValue(id, out int k)) _tRes[k] = true;
         foreach (var id in _tMade) if (Tk.Index.TryGetValue(id, out int k)) _tMadeB[k] = true;

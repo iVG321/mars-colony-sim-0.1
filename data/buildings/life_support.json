@@ -49,6 +49,414 @@
       { "part": "wear", "of": "Buffer valve", "life_run_h": 2000, "spares_kg": 40, "repair_h": 1, "note": "Placeholder" }
     ]
   },
+    "base_t2": {
+      "header": {
+        "name": "T2 base",
+        "footprint": [
+          11,
+          5
+        ],
+        "clearance": {
+          "all": 2
+        },
+        "docks": [
+          "w",
+          "e",
+          "n",
+          "s"
+        ],
+        "ports": [
+          "power",
+          "air",
+          "water"
+        ],
+        "build_cost": {
+          "crew_hours": 60,
+          "crew": 4,
+          "power_kw": 1.0,
+          "parts_kg": 420,
+          "polymer_kg": 120
+        },
+        "unlock": "ws",
+        "model": "command_hub_2",
+        "source": "Old scenario_p0 progression.upgrades (base T2 10 x 8 m, T3 14 x 10 m). Here the base grows up, not out: rooms dock on all four of its hatches, and a wider base would have to push them away. A deck is 180 m3 like the first. Racks: the T1 base's, more of them on one blower and one frame, so each takes less power (placeholder)",
+        "upgrades": "base_t1",
+        "menu": "habitat",
+        "blurb": "A second deck on the base, built while the crew live under it: four more bunks, and twice the air, water, stores and scrubbing. Needs no kit from Earth.",
+        "build_note": "Made on Mars, no kit: 420 kg of building parts (deck, frame, a pressure ring) and 120 kg of polymer (liner, seals, foam). The base runs on while they build. Placeholder"
+      },
+      "parts": [
+        {
+          "part": "air_volume",
+          "volume_m3": 360,
+          "leak_per_sol": 0.001
+        },
+        {
+          "part": "heat",
+          "wall_u": 0.15,
+          "wall_m2": 321,
+          "heat_capacity_mj_k": 3.3,
+          "heater_kw": 6.3,
+          "radiator_m2": 38,
+          "emissivity": 0.9,
+          "loop_approach_k": 3,
+          "pump_kw": 0.4,
+          "note": "The T1 base with its walls grown a deck higher (3.3 m a deck round an 11 x 5 m footprint, roof and floor the same), U 0.15; heater U x A x 130 K; radiator with the machines it carries (placeholder)"
+        },
+        {
+          "part": "shield",
+          "shell_g_cm2": 10,
+          "note": "No soil over it: its skin, blanket and fittings, about 10 g/cm2 (old constants radiation.shell_areal, placeholder): 253 mSv a year inside (laws gcr_curve_*), the open ground's or a little over"
+        },
+        {
+          "part": "place",
+          "serves": "sleep",
+          "seats": 8,
+          "power_kw": 1.0,
+          "band": "homes"
+        },
+        {
+          "part": "converter",
+          "name": "CO2 scrubber rack",
+          "law": "fixed",
+          "in": {
+            "power_kw": 1.7,
+            "co2_kg_d": 9.4
+          },
+          "out": {
+            "vent_co2_kg_d": 9.4
+          }
+        },
+        {
+          "part": "converter",
+          "name": "Water recycler",
+          "law": "fixed",
+          "in": {
+            "power_kw": 1.25,
+            "water_dirty_kg_h": 6.8
+          },
+          "out": {
+            "water_clean_kg_h": 6.358,
+            "vent_brine_kg_h": 0.442
+          }
+        },
+        {
+          "part": "converter",
+          "name": "O2 generator",
+          "law": "electrolysis",
+          "o2_kg_d": 13.6,
+          "efficiency": 0.7,
+          "heat_share": 0.3
+        },
+        {
+          "part": "converter",
+          "name": "Buffer valve",
+          "law": "fixed",
+          "in": {
+            "n2_bottled_kg_h": 2.0
+          },
+          "out": {
+            "n2_kg_h": 2.0
+          }
+        },
+        {
+          "part": "converter",
+          "name": "O2 feed",
+          "law": "fixed",
+          "band": "life_support",
+          "in": {
+            "o2_bottled_kg_h": 2.0
+          },
+          "out": {
+            "o2_kg_h": 2.0
+          }
+        },
+        {
+          "part": "converter",
+          "name": "Cabin systems",
+          "law": "fixed",
+          "min_load": 1,
+          "in": {
+            "power_kw": 1.44
+          },
+          "out": {}
+        },
+        {
+          "part": "store",
+          "resource": "water_clean",
+          "capacity_kg": 2000
+        },
+        {
+          "part": "store",
+          "resource": "water_dirty",
+          "capacity_kg": 800
+        },
+        {
+          "part": "store",
+          "resource": "food",
+          "capacity_kg": 1000
+        },
+        {
+          "part": "store",
+          "resource": "n2_bottled",
+          "capacity_kg": 240
+        },
+        {
+          "part": "store",
+          "resource": "o2_bottled",
+          "capacity_kg": 80
+        },
+        {
+          "part": "store",
+          "resource": "waste",
+          "capacity_kg": 1000
+        },
+        {
+          "part": "wear",
+          "of": "CO2 scrubber rack",
+          "life_run_h": 1000,
+          "spares_kg": 40,
+          "repair_h": 4,
+          "note": "Placeholder: about 40 sols of running to failure at the 4-crew load (85%). ISS CDRA beds and valves needed unplanned work every few months. One spare (old repair_spare: 40 kg, assumed), 4 h (old events.failure.repair_time)"
+        },
+        {
+          "part": "wear",
+          "of": "Water recycler",
+          "life_run_h": 400,
+          "spares_kg": 40,
+          "repair_h": 4,
+          "note": "Placeholder: it runs about 4 h a sol at the 4-crew load, so about 90 sols to failure. ISS UPA distillation assemblies were swapped every year or two"
+        },
+        {
+          "part": "wear",
+          "of": "O2 generator",
+          "life_run_h": 2000,
+          "spares_kg": 40,
+          "repair_h": 4,
+          "note": "Placeholder: about 160 sols at half load"
+        },
+        {
+          "part": "wear",
+          "of": "Cabin systems",
+          "life_run_h": 4000,
+          "spares_kg": 40,
+          "repair_h": 2,
+          "note": "Fans and pumps, always on: about 160 sols. Placeholder"
+        },
+        {
+          "part": "wear",
+          "of": "Buffer valve",
+          "life_run_h": 2000,
+          "spares_kg": 40,
+          "repair_h": 1,
+          "note": "Placeholder"
+        }
+      ]
+    },
+    "base_t3": {
+      "header": {
+        "name": "T3 base",
+        "footprint": [
+          11,
+          5
+        ],
+        "clearance": {
+          "all": 2
+        },
+        "docks": [
+          "w",
+          "e",
+          "n",
+          "s"
+        ],
+        "ports": [
+          "power",
+          "air",
+          "water"
+        ],
+        "build_cost": {
+          "crew_hours": 90,
+          "crew": 4,
+          "power_kw": 1.0,
+          "parts_kg": 560,
+          "polymer_kg": 150
+        },
+        "unlock": "ms",
+        "model": "command_hub_3",
+        "source": "Old scenario_p0 progression.upgrades (base T2 10 x 8 m, T3 14 x 10 m). Here the base grows up, not out: rooms dock on all four of its hatches, and a wider base would have to push them away. A deck is 180 m3 like the first. Racks: the T1 base's, more of them on one blower and one frame, so each takes less power (placeholder)",
+        "upgrades": "base_t2",
+        "menu": "habitat",
+        "blurb": "A third deck: sixteen bunks in all, the control room and a mess on top. Scrubs and recycles for sixteen on fewer watts a head.",
+        "build_note": "Made on Mars, no kit: 560 kg of building parts (deck, frame, a pressure ring) and 150 kg of polymer (liner, seals, foam). The base runs on while they build. Placeholder"
+      },
+      "parts": [
+        {
+          "part": "air_volume",
+          "volume_m3": 540,
+          "leak_per_sol": 0.001
+        },
+        {
+          "part": "heat",
+          "wall_u": 0.15,
+          "wall_m2": 426,
+          "heat_capacity_mj_k": 4.4,
+          "heater_kw": 8.3,
+          "radiator_m2": 60,
+          "emissivity": 0.9,
+          "loop_approach_k": 3,
+          "pump_kw": 0.6,
+          "note": "The T1 base with its walls grown a deck higher (3.3 m a deck round an 11 x 5 m footprint, roof and floor the same), U 0.15; heater U x A x 130 K; radiator with the machines it carries (placeholder)"
+        },
+        {
+          "part": "shield",
+          "shell_g_cm2": 10,
+          "note": "No soil over it: its skin, blanket and fittings, about 10 g/cm2 (old constants radiation.shell_areal, placeholder): 253 mSv a year inside (laws gcr_curve_*), the open ground's or a little over"
+        },
+        {
+          "part": "place",
+          "serves": "sleep",
+          "seats": 16,
+          "power_kw": 2.0,
+          "band": "homes"
+        },
+        {
+          "part": "converter",
+          "name": "CO2 scrubber rack",
+          "law": "fixed",
+          "in": {
+            "power_kw": 3.0,
+            "co2_kg_d": 18.8
+          },
+          "out": {
+            "vent_co2_kg_d": 18.8
+          }
+        },
+        {
+          "part": "converter",
+          "name": "Water recycler",
+          "law": "fixed",
+          "in": {
+            "power_kw": 2.2,
+            "water_dirty_kg_h": 13.6
+          },
+          "out": {
+            "water_clean_kg_h": 12.716,
+            "vent_brine_kg_h": 0.884
+          }
+        },
+        {
+          "part": "converter",
+          "name": "O2 generator",
+          "law": "electrolysis",
+          "o2_kg_d": 27.2,
+          "efficiency": 0.7,
+          "heat_share": 0.3
+        },
+        {
+          "part": "converter",
+          "name": "Buffer valve",
+          "law": "fixed",
+          "in": {
+            "n2_bottled_kg_h": 3.0
+          },
+          "out": {
+            "n2_kg_h": 3.0
+          }
+        },
+        {
+          "part": "converter",
+          "name": "O2 feed",
+          "law": "fixed",
+          "band": "life_support",
+          "in": {
+            "o2_bottled_kg_h": 3.0
+          },
+          "out": {
+            "o2_kg_h": 3.0
+          }
+        },
+        {
+          "part": "converter",
+          "name": "Cabin systems",
+          "law": "fixed",
+          "min_load": 1,
+          "in": {
+            "power_kw": 2.16
+          },
+          "out": {}
+        },
+        {
+          "part": "store",
+          "resource": "water_clean",
+          "capacity_kg": 3000
+        },
+        {
+          "part": "store",
+          "resource": "water_dirty",
+          "capacity_kg": 1200
+        },
+        {
+          "part": "store",
+          "resource": "food",
+          "capacity_kg": 1500
+        },
+        {
+          "part": "store",
+          "resource": "n2_bottled",
+          "capacity_kg": 360
+        },
+        {
+          "part": "store",
+          "resource": "o2_bottled",
+          "capacity_kg": 120
+        },
+        {
+          "part": "store",
+          "resource": "waste",
+          "capacity_kg": 1500
+        },
+        {
+          "part": "wear",
+          "of": "CO2 scrubber rack",
+          "life_run_h": 1000,
+          "spares_kg": 40,
+          "repair_h": 4,
+          "note": "Placeholder: about 40 sols of running to failure at the 4-crew load (85%). ISS CDRA beds and valves needed unplanned work every few months. One spare (old repair_spare: 40 kg, assumed), 4 h (old events.failure.repair_time)"
+        },
+        {
+          "part": "wear",
+          "of": "Water recycler",
+          "life_run_h": 400,
+          "spares_kg": 40,
+          "repair_h": 4,
+          "note": "Placeholder: it runs about 4 h a sol at the 4-crew load, so about 90 sols to failure. ISS UPA distillation assemblies were swapped every year or two"
+        },
+        {
+          "part": "wear",
+          "of": "O2 generator",
+          "life_run_h": 2000,
+          "spares_kg": 40,
+          "repair_h": 4,
+          "note": "Placeholder: about 160 sols at half load"
+        },
+        {
+          "part": "wear",
+          "of": "Cabin systems",
+          "life_run_h": 4000,
+          "spares_kg": 40,
+          "repair_h": 2,
+          "note": "Fans and pumps, always on: about 160 sols. Placeholder"
+        },
+        {
+          "part": "wear",
+          "of": "Buffer valve",
+          "life_run_h": 2000,
+          "spares_kg": 40,
+          "repair_h": 1,
+          "note": "Placeholder"
+        }
+      ]
+    },
 
   "airlock": {
     "header": {
