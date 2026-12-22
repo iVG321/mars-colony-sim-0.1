@@ -223,40 +223,34 @@ public static class Placement
     public static List<(double X, double Y, double PortX, double PortY)> FreeDocks(GameData data, string kind, double rot, IReadOnlyList<Footprint> others)
     {
         var list = new List<(double, double, double, double)>();
-        if (!data.Buildings.TryGetValue(kind, out var d) || d.Docks.Count == 0) return list;
+        foreach (var at in DockSpots(data, kind, rot, others))
+            if (Check(data, kind, at.X, at.Y, rot, others).Ok) list.Add(at);
+        return list;
+    }
+
+    /// <summary>Every spot where one of the kind's docks meets one of another building's face to face, whatever else is in the way.</summary>
+    static IEnumerable<(double X, double Y, double PortX, double PortY)> DockSpots(GameData data, string kind, double rot, IEnumerable<Footprint> others)
+    {
+        if (!data.Buildings.TryGetValue(kind, out var d) || d.Docks.Count == 0) yield break;
         foreach (var o in others)
         {
             if (!data.Buildings.TryGetValue(o.Kind, out var od) || od.Docks.Count == 0) continue;
             foreach (var q in Docks(od, o.X, o.Y, o.Rot))
                 foreach (var p in Docks(d, 0, 0, rot))
-                {
-                    if (p.Nx * q.Nx + p.Ny * q.Ny > -0.5) continue;
-                    double cx = q.X - p.X, cy = q.Y - p.Y;
-                    if (Check(data, kind, cx, cy, rot, others).Ok) list.Add((cx, cy, q.X, q.Y));
-                }
+                    if (!(p.Nx * q.Nx + p.Ny * q.Ny > -0.5)) yield return (q.X - p.X, q.Y - p.Y, q.X, q.Y);
         }
-        return list;
     }
 
     /// <summary>The nearest spot within reach (m) where one of the kind's docks meets a free dock of another building, or null. Near is by the
     /// port or by the spot's centre, whichever is closer: a player points at the port, or where the room would stand.</summary>
     public static (double X, double Y)? SnapToDock(GameData data, string kind, double x, double y, double rot, IReadOnlyList<Footprint> others, double reach)
     {
-        if (!data.Buildings.TryGetValue(kind, out var d) || d.Docks.Count == 0) return null;
         (double X, double Y)? best = null;
         double bestD = reach;
-        foreach (var o in others)
+        foreach (var (cx, cy, qx, qy) in DockSpots(data, kind, rot, others.Where(o => !(Math.Abs(o.X - x) > reach + 40 || Math.Abs(o.Y - y) > reach + 40))))
         {
-            if (!data.Buildings.TryGetValue(o.Kind, out var od) || od.Docks.Count == 0) continue;
-            if (Math.Abs(o.X - x) > reach + 40 || Math.Abs(o.Y - y) > reach + 40) continue;
-            foreach (var q in Docks(od, o.X, o.Y, o.Rot))
-                foreach (var p in Docks(d, 0, 0, rot))
-                {
-                    if (p.Nx * q.Nx + p.Ny * q.Ny > -0.5) continue; // faces must look at each other
-                    double cx = q.X - p.X, cy = q.Y - p.Y;
-                    double dist = Math.Min(Math.Sqrt((cx - x) * (cx - x) + (cy - y) * (cy - y)), Math.Sqrt((q.X - x) * (q.X - x) + (q.Y - y) * (q.Y - y)));
-                    if (dist < bestD && Check(data, kind, cx, cy, rot, others).Ok) { bestD = dist; best = (cx, cy); }
-                }
+            double dist = Math.Min(Math.Sqrt((cx - x) * (cx - x) + (cy - y) * (cy - y)), Math.Sqrt((qx - x) * (qx - x) + (qy - y) * (qy - y)));
+            if (dist < bestD && Check(data, kind, cx, cy, rot, others).Ok) { bestD = dist; best = (cx, cy); }
         }
         return best;
     }
