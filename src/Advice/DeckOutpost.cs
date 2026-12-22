@@ -14,11 +14,10 @@ public static partial class Deck
         return new List<DeckRow>
         {
             new("Pool", p.Frozen ? p.First ? "melting" : "frozen" : cooling ? string.Format(Inv, "freezes in {0:0} h", p.HoldsH) : "liquid",
-                p.Frozen && !p.First ? Tone.Warning : cooling && p.HoldsH < 24 ? Tone.Notice : p.Frozen ? Tone.Calm : Tone.Good,
+                p.Frozen && !p.First ? Tone.Warning : cooling && p.HoldsH < 24 || p.Share < 0.6 ? Tone.Notice : p.Frozen ? Tone.Calm : Tone.Good,
                 (p.Frozen ? string.Format(Inv, "{0:0} kWh still to melt it. ", p.ThawKwh) : "")
+                + string.Format(Inv, "It gave {0:0} kg over the last sol; more power beside it brings more. It has sunk {1:0.0} m, so the same power brings up {2:0}% of what it did. ", p.KgPerSol, p.DepthM, p.Share * 100)
                 + string.Format(Inv, "A pool melted in the ice sheet loses {0:0.0} kW to the ice round it. Without power it lasts about two sols, then it freezes: no water till {1:0} kWh has melted it again, which it does by itself once there is power", p.LossW / 1000, p.Frozen ? p.ThawKwh : p.ThawKwh / Math.Max(1e-6, 1 - p.HeatFrac))),
-            new("Water a sol", string.Format(Inv, "{0:0} kg", p.KgPerSol), p.Share < 0.6 ? Tone.Notice : Tone.Calm,
-                string.Format(Inv, "Over the last sol: more power beside it brings more. The pool has sunk {0:0.0} m, so the same power brings up {1:0}% of what it did. A new well starts at the top again", p.DepthM, p.Share * 100)),
             new("Next pickup", Pickup(s, data, b, waits, p.KgPerSol), Tone.Calm, "A haul rover fetches it when half a trailer waits; a driverless hauler once a track leads here. It counts for the colony only once it is in the base's tanks"),
         };
     }
@@ -34,7 +33,7 @@ public static partial class Deck
         double cap = b.Stores.Where(x => x.Resource == "water_clean").Sum(x => x.Capacity);
         double load = data.Vehicles[by.Kind].Cargo!.Get("haul_trigger", data.VehicleRules!.Need("haul_trigger")) * Math.Min(by.CargoCapKg, cap);
         if (waits >= load) return by.Waits ?? (by.Trip != VehicleTrip.None ? $"when the {by.Name.ToLowerInvariant()} is back" : "in the morning");
-        return b.Pool is { Frozen: true } || kgPerSol < load / 60 ? string.Format(Inv, "when {0:0} kg waits", load) : string.Format(Inv, "in ~{0:0.0} sols, when {1:0} kg waits", (load - waits) / kgPerSol, load);
+        return b.Pool is { Frozen: true } || kgPerSol < load / 60 ? string.Format(Inv, "when {0:0} kg waits", load) : string.Format(Inv, "in ~{0:0.0} sols", (load - waits) / kgPerSol);
     }
 
     /// <summary>Ice wells that want somebody: no power beside one, a pool about to freeze, one that did.</summary>

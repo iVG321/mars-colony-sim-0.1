@@ -132,7 +132,7 @@ public static partial class Deck
         if (b.Cleaning != null || b.Dust < 0.995)
             rows.Add(new DeckRow("Clear of dust", string.Format(Inv, "{0:0}%", b.Dust * 100), b.Cleaning != null ? Tone.Notice : Tone.Calm, b.Cleaning != null ? Sentence(Why.Clean(b.Cleaning)) : "The crew wipe it when a tenth of its output is gone") { Bar = Math.Clamp(b.Dust, 0, 1) });
         if (b.Ground is { } gr)
-            rows.Add(new DeckRow(b.Pool != null ? "Ice left" : "Left in the ground", Mass(gr.LeftKg), gr.LeftKg <= 0 ? Tone.Warning : gr.LeftKg < gr.CapKg * 0.2 ? Tone.Notice : Tone.Calm,
+            rows.Add(new DeckRow(b.Pool != null ? "Ice left" : "Left in the ground", b.Pool != null ? string.Format(Inv, "{0:#,0} t", gr.LeftKg / 1000) : Mass(gr.LeftKg), gr.LeftKg <= 0 ? Tone.Warning : gr.LeftKg < gr.CapKg * 0.2 ? Tone.Notice : Tone.Calm,
                 $"{gr.Name} held {Mass(gr.CapKg)} of {Why.Res(b.Labels, gr.Yield)} at the start; every digger on it shares what is left") { Bar = gr.CapKg > 0 ? Math.Clamp(gr.LeftKg / gr.CapKg, 0, 1) : null });
         if (b.Radiator is { } rad)
         {

@@ -87,3 +87,8 @@ Wear costs nothing per person and tick: a walk is booked once, when it sets off.
   build the well: its kit is offered only when nothing is being saved for. All outpost runs above start from `dev_outpost`, with the kits on the pad.
 - With one well the road covers part of the route by sol 75 and thins again once the tanks are full.
 - The driverless hauler is drawn as the rover with a trailer, not as its own model.
+
+## Brought up to main (12-22, after PR 19, 20 and the worker numbers)
+- Save format 26.
+- The glacier hint is on HALE-9's savings list: `glacier` in `save_order` (data/hints.json), after comfort and before spare money, and it keeps `comfort_keep_ms` back as before.
+- The ice well's card has a POOL column in the new card style. The well and the hauler pad have no work seat, so no worker number: they run by themselves, like the melter.
