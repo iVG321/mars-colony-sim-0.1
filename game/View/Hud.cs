@@ -156,7 +156,7 @@ public sealed partial class Hud : CanvasLayer
             levers.Add(new DeckKey("more", sel.MoreOpen ? "Close details" : "Full details", "M", "Every part, flow and store, with the numbers", true, sel.MoreOpen));
             if (Deck.Upgrade(s, _data, b) is { } up)
                 levers.Add(new DeckKey("upgrade:" + b.Id, "Upgrade", "", up.No != null ? $"To {up.To.Name}: {up.Cost}. {up.No}" : $"{up.To.Name}: {up.To.Blurb} Takes {up.Cost}. It runs on while they build", up.No == null));
-            string? thumb = _data.Buildings.TryGetValue(b.Kind, out var def) ? Thumb(def.Model) : null;
+            string? thumb = _data.Buildings.TryGetValue(b.Kind, out var def) ? Thumb(def) : null;
             if (!tabOver) _deck.Body.ShowSelection(Deck.Building(s, b, _data), thumb, levers, needs.Count, "");
         }
         else if (sel.Colonist is { } c)
@@ -184,7 +184,7 @@ public sealed partial class Hud : CanvasLayer
             levers.Add(sel.Drawing ? new DeckKey("routecancel", "Cancel", "Esc", "Stop drawing; nothing is sent") : new DeckKey("home", "Come home", "H", "Drive home now (its own pad, else a free one)", !veh.Docked));
             levers.Add(new DeckKey("follow", "Follow", "F", "The camera follows it until you pan"));
             levers.Add(sel.Drawing ? new DeckKey("routeundo", "Undo point", "⌫", "Take the last point off", sel.RoutePoints > 0) : null);
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Vehicle(s, veh, sel.Route, sel.RoutePoints), Thumb("rover"), levers, needs.Count,
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Vehicle(s, veh, sel.Route, sel.RoutePoints), Thumb(veh.Model), levers, needs.Count,
                 sel.Drawing ? "Click or drag to add points. Enter sends it, Esc cancels." : "Right click the ground: it drives there.");
         }
         else if (sel.Ship is { } ship)
@@ -331,11 +331,13 @@ public sealed partial class Hud : CanvasLayer
                 badge = needsKit ? kits == 1 ? "1 kit ready" : $"{kits} kits ready" : "Materials ready";
                 says = needsKit ? "Ready. The crew carry the kit over from the cargo pad." : "Ready. Everything it needs is in store.";
             }
-            chips.Add(new BuildChip(def.Id, def.Name, def.Menu, Thumb(def.Model), state, badge, says, def.Blurb, rows));
+            chips.Add(new BuildChip(def.Id, def.Name, def.Menu, Thumb(def), state, badge, says, def.Blurb, rows));
         }
         return chips;
     }
 
+    /// <summary>A pad that comes with a vehicle shows the vehicle.</summary>
+    string? Thumb(BuildingDef def) => Thumb(def.Special?.Brings is { } v && _data.Vehicles.TryGetValue(v, out var brings) ? brings.Model : def.Model);
     static string? Thumb(string model) => model.Length > 0 ? $"res://art/thumbs/{model}.png" : null;
 
     /// <summary>A lever as a keycap: the same id and key, a word short enough for the cap.</summary>

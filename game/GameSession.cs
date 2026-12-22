@@ -97,10 +97,10 @@ public partial class GameSession : Node3D
     {
         var spot = new Vector3(_rect.End.X + 38, 0, -(_rect.Position.Y - 38));   // on the flat zone
         Node3D node;
-        var a = kind.Split(',');   // KIND[,X,Z,SIZE]: one corner of a wide one (a pad's charger, not its long lane)
+        var a = kind.Split(',');   // KIND[,X,Z,SIZE[,UP]]: one corner of a wide one (a pad's charger, not its long lane)
         if (_data.Buildings.TryGetValue(kind = a[0], out var def)) node = BuildingLayer.Lone(def, _data, spot);
         else if (kind == "lander") node = BuildingLayer.Lone(Models.Models.Lander(), spot);
-        else if (kind == "rover" && _live.Latest.Vehicles.FirstOrDefault() is { } rover) { node = _vehicles.Portrait(rover); node.Transform = new Transform3D(new Basis(Vector3.Up, 0.5f), spot); }
+        else if (_data.Vehicles.TryGetValue(kind, out var rover)) { node = _vehicles.Portrait(rover); node.Transform = new Transform3D(new Basis(Vector3.Up, 0.5f + Mathf.Pi), spot); }
         else if (kind.StartsWith("site_", StringComparison.Ordinal)) SiteLayer.Raise(node = new Node3D { Position = spot }, kind[5..]);
         else return false;
         _thumb?.QueueFree();
@@ -116,7 +116,7 @@ public partial class GameSession : Node3D
             foreach (var c in n.GetChildren()) Take(c, to);
         }
         Take(node, new Transform3D(node.Basis, Vector3.Zero));
-        if (a.Length > 3) { float r = float.Parse(a[3], Inv); box = new Aabb(new Vector3(float.Parse(a[1], Inv) - r, 0, float.Parse(a[2], Inv) - r), new Vector3(2 * r, r, 2 * r)); }
+        if (a.Length > 3) { float r = float.Parse(a[3], Inv); box = new Aabb(new Vector3(float.Parse(a[1], Inv) - r, a.Length > 4 ? float.Parse(a[4], Inv) : 0, float.Parse(a[2], Inv) - r), new Vector3(2 * r, r, 2 * r)); }
         const float yaw = -35, pitch = 30;
         var look = Basis.FromEuler(new Vector3(Mathf.DegToRad(-pitch), Mathf.DegToRad(yaw), 0));
         float half = 0;
@@ -806,7 +806,7 @@ public partial class GameSession : Node3D
         (_base ??= new BaseSheet(_world.Terrain)).Apply(s, _buildings);
         // roofs come off when the camera is close (to see the crew inside), until R pins them
         if (!_roofsPinned && (_rig.ViewDistance < RoofsOffBelowM) != _buildings.Cutaway) _buildings.SetCutaway(_rig.ViewDistance < RoofsOffBelowM);
-        _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night);
+        _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night, _buildings.Cutaway);
         _fx.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _buildings, _crew, _rig.Focus, _rig.ViewDistance);
         if (_args.ContainsKey("walk-probe")) WalkProbe(s, now);
         double wallNow = Time.GetTicksMsec() / 1000.0;
@@ -889,8 +889,9 @@ public partial class GameSession : Node3D
         Said?.Invoke($"Slowed to {Ladder[GameSettings.SlowToIndex]:0}x: {fresh.Title}");
     }
 
-    public string PerfLine() => string.Format(Inv, "sim {0:0.000} ms/tick, {1:0.0} ticks/s, snapshot {2:0.00} ms, busy {3:0.0} ms/s; view {4:0} fps, frame {5:0.0} ms, view work {6:0.00} ms, console refresh {7:0.00} ms",
-        _live.MsPerTick, _live.TicksPerSecond, _live.MsPerSnapshot, _live.BusyMsPerSecond, Engine.GetFramesPerSecond(), _frameMsAvg, _viewMs, _hudMs);
+    public string PerfLine() => string.Format(Inv, "sim {0:0.000} ms/tick, {1:0.0} ticks/s, snapshot {2:0.00} ms, busy {3:0.0} ms/s; view {4:0} fps, frame {5:0.0} ms, view work {6:0.00} ms, console refresh {7:0.00} ms, {8} draws, {9} triangles",
+        _live.MsPerTick, _live.TicksPerSecond, _live.MsPerSnapshot, _live.BusyMsPerSecond, Engine.GetFramesPerSecond(), _frameMsAvg, _viewMs, _hudMs,
+        RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame), RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame));
 
     /// <summary>For click scripts: where TARGET is on screen now (crew:N, building:ID, or a ground point X,Y), or null if off screen.</summary>
     public Vector2? ScreenOf(string target)

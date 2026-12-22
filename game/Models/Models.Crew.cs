@@ -153,8 +153,9 @@ public static partial class Models
 
     private static void Head(CrewParts p)
     {
-        p.Ball(1f, Vector3.Zero, Colors.White, squash: new Vector3(0.1f, 0.12f, 0.11f), rings: 4, segs: 9);
-        p.Ball(1f, new Vector3(0, 0.035f, -0.012f), Hair.Darkened(0.2f), squash: new Vector3(0.105f, 0.1f, 0.11f), rings: 4, segs: 9);   // hair cap
-        p.Cyl(0.045f, 0.08f, new Vector3(0, -0.13f, 0), Colors.White, seg: 6);   // neck
+        const float up = 1.64f;   // on the collar of a standing figure: the shader swings by height, and the head shares its frame
+        p.Ball(1f, new Vector3(0, up, 0), Colors.White, squash: new Vector3(0.1f, 0.12f, 0.11f), rings: 5, segs: 12);
+        p.Ball(1f, new Vector3(0, up + 0.035f, -0.018f), Hair.Darkened(0.2f), squash: new Vector3(0.107f, 0.1f, 0.11f), rings: 5, segs: 12);   // hair cap
+        p.Cyl(0.045f, 0.08f, new Vector3(0, up - 0.13f, 0), Colors.White, seg: 8);   // neck
     }
 }

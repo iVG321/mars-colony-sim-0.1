@@ -6,7 +6,7 @@ namespace MarsColony.View;
 /// <summary>
 /// The colonists, with the old game's crew figures: suited outside, in clothes inside, lying down asleep or dead.
 /// Each frame places every colonist on their leg at the view's sim time (no stepping), written to one MultiMesh buffer
-/// per figure part: the same cost for 4 or 1000.
+/// per figure part: the same cost for 4 or 1000. Only who can be seen is written: a figure left out costs no triangles in any shadow either.
 /// </summary>
 public sealed partial class CrewLayer : Node3D
 {
@@ -14,6 +14,8 @@ public sealed partial class CrewLayer : Node3D
 
     readonly List<(MultiMesh Mesh, bool Suit, Wear Colour)> _parts = new();
     float[][] _bufs = Array.Empty<float[]>();
+    Color[][] _own = Array.Empty<Color[]>();   // by part and colonist: their colours; alpha their own number, 0 to 1
+    int[] _used = Array.Empty<int>();
     int _count;
     const int Stride = 20;   // a transform, a colour, the custom data (crew.gdshader)
 
@@ -42,7 +44,11 @@ public sealed partial class CrewLayer : Node3D
             mat.SetShaderParameter("helmet", suit && !visor ? 1f : 0f);
             mat.SetShaderParameter("visor", visor ? 1f : 0f);
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = mesh };
-            AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat });
+            AddChild(new MultiMeshInstance3D
+            {
+                Multimesh = mm, MaterialOverride = mat,
+                CastShadow = visor || colour == Wear.Band ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,   // they lie on the suit: its shadow is theirs
+            });
             _parts.Add((mm, suit, colour));
         }
         Add(Models.Models.CrewSuit, true, Wear.Plain);
@@ -146,7 +152,7 @@ public sealed partial class CrewLayer : Node3D
 
     static int Mix(int i) => (int)((uint)(i * 2654435761u) >> 8);   // so neighbours in the list do not run through the colours in order
 
-    public void Draw(IReadOnlyList<CrewMemberSnap> crew, double t, float indoorY, Vector3 focus, float viewM, float night)
+    public void Draw(IReadOnlyList<CrewMemberSnap> crew, double t, float indoorY, Vector3 focus, float viewM, float night, bool roofsOff)
     {
         int n = crew.Count;
         bool drawnBefore = n == _count;
@@ -154,24 +160,23 @@ public sealed partial class CrewLayer : Node3D
         if (n != _count)
         {
             _count = n;
-            _bufs = new float[_parts.Count][];
-            for (int p = 0; p < _parts.Count; p++) { _parts[p].Mesh.InstanceCount = n; _bufs[p] = new float[n * Stride]; }
+            _bufs = new float[_parts.Count][]; _own = new Color[_parts.Count][]; _used = new int[_parts.Count];
+            for (int p = 0; p < _parts.Count; p++) { _parts[p].Mesh.InstanceCount = n; _bufs[p] = new float[n * Stride]; _own[p] = new Color[n]; }
             Drawn = new Vector3[n]; DrawnAlive = new bool[n]; DrawnOutside = new bool[n];
             for (int i = 0; i < n; i++)
                 for (int p = 0; p < _parts.Count; p++)
                 {
-                    int m = Mix(crew[i].Index), o = i * Stride + 12;
+                    int m = Mix(crew[i].Index);
                     var c = _parts[p].Colour switch
                     {
                         Wear.Band => ViewStyle.SuitBand[m % ViewStyle.SuitBand.Length], Wear.Coverall => ViewStyle.Coverall[m % ViewStyle.Coverall.Length],
                         Wear.Skin => ViewStyle.Skin[m / 11 % ViewStyle.Skin.Length], _ => Colors.White,
                     };
-                    var buf = _bufs[p];
-                    buf[o] = c.R; buf[o + 1] = c.G; buf[o + 2] = c.B; buf[o + 3] = 1;
-                    buf[o + 7] = m % 997 / 997f;
+                    _own[p][i] = c with { A = m % 997 / 997f };
                 }
         }
-        var hidden = new Transform3D(Basis.FromScale(Vector3.Zero), new Vector3(0, -100, 0));
+        Array.Clear(_used);
+        float seen = Mathf.Max(200, viewM * 3);   // further off than this a figure is a pixel or two
         int pools = 0;
         float reach = Mathf.Max(60, viewM * 2);   // what the screen can show, about
         Prints.BeginFrame(focus, viewM);
@@ -186,16 +191,21 @@ public sealed partial class CrewLayer : Node3D
             var (phase, walking) = Gait(c, t);
             float work = !walking && AtWork(c.Doing) ? 1 : 0, walk = walking ? 1 : 0;
             if (!walking && c.Doing == CrewDoing.Exercising) { walk = 1; phase = (float)(Time.GetTicksMsec() / 1000.0 * 7 % (2 * Math.PI)); }   // on the treadmill
-            for (int p = 0; p < _parts.Count; p++)
+            if (!inCycle && (c.Outside || roofsOff) && xf.Origin.DistanceSquaredTo(focus) < seen * seen)
             {
-                var use = !inCycle && _parts[p].Suit == c.Outside ? xf : hidden;
-                var b = use.Basis;
-                var buf = _bufs[p];
-                int o = i * Stride;
-                buf[o + 0] = b.Column0.X; buf[o + 1] = b.Column1.X; buf[o + 2] = b.Column2.X; buf[o + 3] = use.Origin.X;
-                buf[o + 4] = b.Column0.Y; buf[o + 5] = b.Column1.Y; buf[o + 6] = b.Column2.Y; buf[o + 7] = use.Origin.Y;
-                buf[o + 8] = b.Column0.Z; buf[o + 9] = b.Column1.Z; buf[o + 10] = b.Column2.Z; buf[o + 11] = use.Origin.Z;
-                buf[o + 16] = phase; buf[o + 17] = walk; buf[o + 18] = work;
+                var b = xf.Basis;
+                for (int p = 0; p < _parts.Count; p++)
+                {
+                    if (_parts[p].Suit != c.Outside) continue;
+                    var buf = _bufs[p];
+                    var own = _own[p][i];
+                    int o = _used[p]++ * Stride;
+                    buf[o + 0] = b.Column0.X; buf[o + 1] = b.Column1.X; buf[o + 2] = b.Column2.X; buf[o + 3] = xf.Origin.X;
+                    buf[o + 4] = b.Column0.Y; buf[o + 5] = b.Column1.Y; buf[o + 6] = b.Column2.Y; buf[o + 7] = xf.Origin.Y;
+                    buf[o + 8] = b.Column0.Z; buf[o + 9] = b.Column1.Z; buf[o + 10] = b.Column2.Z; buf[o + 11] = xf.Origin.Z;
+                    buf[o + 12] = own.R; buf[o + 13] = own.G; buf[o + 14] = own.B; buf[o + 15] = 1;
+                    buf[o + 16] = phase; buf[o + 17] = walk; buf[o + 18] = work; buf[o + 19] = own.A;
+                }
             }
             if (!c.Outside || !c.Alive || inCycle) continue;
             if (walking) Prints.Walk(c, WalkTime(c, t));
@@ -210,7 +220,7 @@ public sealed partial class CrewLayer : Node3D
                 _pools.SetInstanceColor(pools++, ViewStyle.LampPool with { A = 0.9f });
             }
         }
-        for (int p = 0; p < _parts.Count; p++) _parts[p].Mesh.Buffer = _bufs[p];
+        for (int p = 0; p < _parts.Count; p++) { _parts[p].Mesh.Buffer = _bufs[p]; _parts[p].Mesh.VisibleInstanceCount = _used[p]; }
         _pools.VisibleInstanceCount = pools;
         _poolNode.Visible = pools > 0;
         Prints.EndFrame();

@@ -142,6 +142,7 @@ void fragment() {
         float near = 1.0 - smoothstep(0.08, 0.2, mpp);
         float seam = (1.0 - smoothstep(w * 0.5, w * 1.5, e)) * min(1.0, 0.03 / mpp) * near * big;
         float hard = (1.0 - glass) * (0.35 + 0.65 * metal);
+        float weather = hard * (1.0 - inside);           // the outdoors gets at the hull, never at the furniture
         float sheet = hash(cell + floor(seed * 91.0) + fsize * 7.0);
         c *= 1.0 + (sheet - 0.5) * 0.16 * hard * big;
         c *= 1.0 - 0.55 * seam * hard;
@@ -175,13 +176,13 @@ void fragment() {
             // rust runs down from the top edge and from the seams
             float from_top = fuv.y > 0.0 && plain ? d.y : 1e3;
             float run = smoothstep(0.62, 0.9, noise(vec2(q.x * 9.0 + seed * 50.0, 3.0))) * exp(-from_top * 1.6) * (1.0 - up) * big;
-            c = mix(c, vec3(0.20, 0.085, 0.04), 0.5 * run * hard);
-            c = mix(c, mix(vec3(0.055, 0.045, 0.042), vec3(0.21, 0.085, 0.035), noise(q * 11.0 + 5.0)), 0.85 * worn * hard);
-            rough = mix(rough, 0.85, worn * hard);
+            c = mix(c, vec3(0.20, 0.085, 0.04), 0.5 * run * weather);
+            c = mix(c, mix(vec3(0.055, 0.045, 0.042), vec3(0.21, 0.085, 0.035), noise(q * 11.0 + 5.0)), 0.85 * worn * weather);
+            rough = mix(rough, 0.85, worn * weather);
         }
         // what years of dust do to paint: nothing stays clean white
         float grime = noise(q * 0.8 + seed * 23.0) * 0.6 + noise(q * 2.9 + seed * 5.0) * 0.4;
-        c *= mix(1.0, 0.66 + 0.32 * grime, hard);
+        c *= mix(1.0, 0.66 + 0.32 * grime, weather);
         rough = mix(rough, rough + (sheet - 0.5) * 0.25, hard);
         if (stencil.w > 0.0 && number > 0.5) {
             float ink = 0.0;

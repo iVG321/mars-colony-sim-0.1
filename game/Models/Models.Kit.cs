@@ -245,8 +245,17 @@ public static partial class Models
             var keep = Layer;
             Layer = Layers.Roof;
             float outward = Mathf.Sign(across) * (t / 2 + 0.15f);
-            if (alongX) Cyl(0.55f, 0.3f, 0, KitTubeM, across + outward, k.Dark, new Vector3(90, 0, 0), seg: 16);
-            else Cyl(0.55f, 0.3f, across + outward, KitTubeM, 0, k.Dark, new Vector3(0, 0, 90), seg: 16);
+            // a steel collar, the pale door in it and its porthole
+            void Round(float r, float thick, float y, Color c)
+            {
+                if (alongX) Cyl(r, thick, 0, y, across + outward, c, new Vector3(90, 0, 0), seg: 20);
+                else Cyl(r, thick, across + outward, y, 0, c, new Vector3(0, 0, 90), seg: 20);
+            }
+            Round(0.55f, 0.3f, KitTubeM, k.Steel);
+            Round(0.47f, 0.31f, KitTubeM, k.Dark);
+            Round(0.43f, 0.33f, KitTubeM, k.Pale);
+            Round(0.21f, 0.345f, KitTubeM, k.Steel);
+            Round(0.155f, 0.36f, KitTubeM, ViewStyle.KitWindowGlass);
             Layer = keep;
 
             void Piece(float l, float h, float thick, float a, float y, Color c)

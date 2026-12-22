@@ -1,3 +1,4 @@
+using MarsColony.Data;
 using MarsColony.Snapshot;
 
 namespace MarsColony.View;
@@ -116,8 +117,13 @@ public sealed partial class VehicleLayer : Node3D
     // ---------------------------------------------------------------- the model
 
     /// <summary>A rover on its own, for its card picture.</summary>
-    public Node3D Portrait(VehicleSnap v)
+    public Node3D Portrait(VehicleDef def)
     {
+        var v = new VehicleSnap(def.Id, def.Id, def.Name, "", 0, 0, 0, "", 0, 0)
+        {
+            HasSeat = def.Seat != null, Seats = def.Seats, Blade = def.Blade != null, Cabin = def.HasCabin, Radar = def.Sensor("ground_radar")?.Get("strip_m", 0) ?? 0,
+            LengthM = def.FootprintD, WidthM = def.FootprintW, CargoCapKg = def.Cargo?.Get("capacity_kg", 0) ?? 0,
+        };
         var (root, driver, load, tank) = Build(v);
         driver.Visible = false;
         RemoveChild(root);

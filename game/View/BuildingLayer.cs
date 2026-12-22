@@ -298,14 +298,21 @@ public sealed partial class BuildingLayer : Node3D
         _ => ViewStyle.Structure,
     };
 
-    /// <summary>Paints a loose node model (a rover, a wreck) with the buildings' own shader: dust, worn edges and grime, so it belongs beside them.</summary>
+    /// <summary>Paints a loose node model (a rover, a wreck) with the buildings' own shader: dust, worn edges and grime, so it belongs beside
+    /// them. The plain parts under each node become one mesh: a rover is some 140 parts, and each would be drawn again for every shadow.</summary>
     public static void Weather(Node node)
     {
-        foreach (var child in node.GetChildren()) Weather(child);
-        if (node is not MeshInstance3D { MaterialOverride: StandardMaterial3D { EmissionEnabled: false, Transparency: BaseMaterial3D.TransparencyEnum.Disabled, AlbedoTexture: null } mat } mi || mi.Mesh == null) return;
-        float surface = mat.Roughness >= 0.95f ? Models.HullLook.Soil : mat.Roughness < 0.35f && mat.AlbedoColor.Luminance < 0.3f ? Models.HullLook.Glass : 0.8f;
-        mi.Mesh = Models.MeshMerge.Edged(mi.Mesh);
-        mi.MaterialOverride = Material(new ModelPart(mi.Mesh, Transform3D.Identity, mat.AlbedoColor, PartLayer.Trim, surface), stateful: false);
+        var parts = new List<(Mesh, Transform3D, Color)>();
+        foreach (var child in node.GetChildren())
+        {
+            Weather(child);
+            if (child is not MeshInstance3D { Visible: true, Mesh: { } mesh, MaterialOverride: StandardMaterial3D { EmissionEnabled: false, Transparency: BaseMaterial3D.TransparencyEnum.Disabled, AlbedoTexture: null } mat } mi || mi.GetChildCount() > 0) continue;
+            float surface = mat.Roughness >= 0.95f ? Models.HullLook.Soil : mat.Roughness < 0.35f && mat.AlbedoColor.Luminance < 0.3f ? Models.HullLook.Glass : 0.8f;
+            parts.Add((mesh, mi.Transform, mat.AlbedoColor with { A = surface }));
+            node.RemoveChild(mi);
+            mi.Free();
+        }
+        if (parts.Count > 0) node.AddChild(new MeshInstance3D { Mesh = Models.MeshMerge.Build(parts), MaterialOverride = VertexMaterial() });
     }
 
     /// <param name="stateful">False for models drawn with no building state behind them (crates, ships, hanging suits).</param>
