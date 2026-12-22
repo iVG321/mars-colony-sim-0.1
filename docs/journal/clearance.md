@@ -36,3 +36,6 @@ SOUL line: "Watch the base grow and your design hum." The colony now reads as th
 - Cables run on the ground from each power source to the nearest thing already wired and on to a room. Drawn only: nobody builds them, nothing cuts them.
 - All starts moved to match. The bot builds the yard outwards, so it does not box the base in.
 - No save format change. A power source that stood close in an old save stays there.
+- The landing row moved west of the power yard, and a ship skips a landing spot with something built on it. (Ships stood among the panels, and one on
+  top of a Kilopower.)
+- 1,000 crew: about 2.2 to 2.5 ms a tick against 1.9 before. The copies stand 140 m apart instead of 90, so the map and the walks are bigger.
