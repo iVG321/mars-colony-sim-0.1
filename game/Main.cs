@@ -53,7 +53,7 @@ public partial class Main : Node3D
 
         _menu = new MenuScreen { Slots = () => _slots, LastSaveText = LastSaveText };
         AddChild(_menu);
-        _menu.NewGamePressed += tight => StartNew(tight, 0, new Dictionary<string, string>(StringComparer.Ordinal) { ["lessons"] = "" }, speed: 1);   // --lessons for a game started from the command line
+        _menu.NewGamePressed += tight => StartNew(tight, 0, new Dictionary<string, string>(StringComparer.Ordinal) { ["lessons"] = "", ["opening"] = "" }, speed: 1);   // --lessons, --opening for a game started from the command line
         _menu.ContinuePressed += () => { if (_slots.Newest() is { } n) LoadSlot(n.Slot); };
         _menu.LoadPressed += LoadSlot;
         _menu.SavePressed += SaveSlot;
@@ -86,7 +86,7 @@ public partial class Main : Node3D
         var args = new Dictionary<string, string>(StringComparer.Ordinal) { ["cam"] = "menu", ["roofs"] = "on" };
         Replace(new GameSession(host, args, autosavePath: null, speedIndex: 0, backdrop: true) { Frozen = true });
         _inGame = false;
-        _menu.Open(MenuMode.Start, "A hard sci-fi Mars colony sim");
+        _menu.Open(MenuMode.Start, "Four people. One base. No ship home for two years.");
     }
 
     void StartNew(bool tight, int crew, Dictionary<string, string> args, int speed)

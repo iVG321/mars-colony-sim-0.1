@@ -235,7 +235,11 @@ public static partial class Deck
             var tone = LeadTone(lead, data);
             if (flying && ship!.LandSol - s.Sol <= data.Hints.BunksLeadSols / 4 && tone < Tone.Warning) tone = Tone.Warning;
             if (parked && (ship!.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning) is var pt && pt > tone) tone = pt;
-            yield return HomeOffer(s, f, data, st, livesHang: true).On(new Need($"{f.CrowdedShip} {when}{(worst.Length > 0 ? ": " + worst : "")}",
+            // far enough out it is a plan, not an alarm: who comes, when, what they need (the crew tip in the strip still counts the deaths)
+            bool plan = flying && tone < Tone.Warning;
+            yield return HomeOffer(s, f, data, st, livesHang: true).On(plan
+                ? new Need(string.Format(Inv, "{0} brings {1} people on sol {2:0}", f.CrowdedShip, ship!.Seats, ship.LandSol), "they need beds and air by then, and there is time to build both", tone, "crew", null)
+                : new Need($"{f.CrowdedShip} {when}{(worst.Length > 0 ? ": " + worst : "")}",
                 $"{detail}{f.CrowdedNote}: they need bunks and air before then",
                 tone, "crew", e.Ships.FirstOrDefault(x => x.State == ShipState.Parked && x.Label == f.CrowdedShip) is { } p ? $"ship:{p.Index}" : null));
         }

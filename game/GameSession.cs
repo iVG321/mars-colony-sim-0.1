@@ -43,6 +43,8 @@ public partial class GameSession : Node3D
     readonly Dictionary<string, string> _args;
     readonly string? _autosavePath;
     readonly bool _backdrop;
+    WorldText _labels = null!;
+    Opening? _opening;           // the first shot of a new colony
     LiveColony _live = null!;
     FrameWatchdog? _watchdog;
     GameData _data = null!;
@@ -241,7 +243,7 @@ public partial class GameSession : Node3D
 
         var s = _live.Latest;
         _rect = Bounds(s);
-        _world = new WorldLayer { LatitudeDeg = (float)_data.Law("latitude") };
+        _world = new WorldLayer { LatitudeDeg = (float)_data.Law("latitude"), Posed = _backdrop ? MenuSun : null };
         AddChild(_world);
         OnLand.Clear();
         OnLand.Take(s, _host.World);
@@ -325,7 +327,7 @@ public partial class GameSession : Node3D
         boxLayer.AddChild(_intentLabel);
         _nameTag = SelectionMarks.Tag(new Color(1, 0.92f, 0.6f), 5);
         AddChild(_nameTag);
-        AddChild(new WorldText());
+        AddChild(_labels = new WorldText());
 
         _hud = new Hud();
         _hud.Setup(_data);
@@ -354,9 +356,10 @@ public partial class GameSession : Node3D
         _hud.MapPicked += xy => _rig.Focus = new Vector3(xy.X, 0, -xy.Y);
         _rig.Frozen = _frozen;
         if (_thumbOnly || args.ContainsKey("no-hud")) { _hud.Visible = false; _marker.Visible = false; }   // --no-hud: the picture alone
+        if (args.ContainsKey("opening")) AddChild(_opening = new Opening(_rig, _hud, s.Colonists.Select(c => c.Name).ToArray()));
         if (_backdrop)
         {
-            _hud.Visible = false;
+            _hud.Visible = _scout.Visible = _siteMarks.Visible = _labels.Visible = false;   // the picture alone
             _speedIndex = 0;
         }
         SetSpeed(_speedIndex);
@@ -373,12 +376,18 @@ public partial class GameSession : Node3D
         }
     }
 
+    // the start menu's picture: the base right of the words, low and close at dusk, the camera drifting slowly round it
+    static readonly Vector3 MenuFocus = new(-8, 0, 8);
+    const float MenuYawDeg = 42, MenuPitchDeg = 7, MenuSwingDeg = 6;
+    float _menuDistance;
+    static readonly (float, float) MenuSun = (1.6f, 266f);
+
     void Frame(string cam)
     {
         if (cam == "wide") _rig.Frame(new Vector3(3, 0, -6), 75, -28, 40);
         else if (cam == "colony") _rig.Frame(new Vector3(_rect.GetCenter().X, 0, -_rect.GetCenter().Y), Mathf.Max(_rect.Size.X, _rect.Size.Y) * 0.75f + 80, -20, 50);
         else if (cam == "block") _rig.Frame(new Vector3(60, 0, -60), 210, -25, 38);
-        else if (cam == "menu") _rig.Frame(new Vector3(36, 0, 12), 80, -28, 32);   // the start menu: the base left of the menu card
+        else if (cam == "menu") { _rig.Frame(MenuFocus, 33, MenuYawDeg, MenuPitchDeg); _rig.Lens(CameraRig.PresetFovDeg); _menuDistance = _rig.Distance; }
         else if (cam == "top") _rig.Frame(new Vector3(2, 0, -10), 95, 0, 80);
         else _rig.Frame(new Vector3(-3, 0, 1), 46, -32, 36);   // the base, its lock and the cargo pad: where the crew walk
     }
@@ -793,6 +802,12 @@ public partial class GameSession : Node3D
         }
         // the first snapshot that shows an order just given: the card's words now, the same frame (not up to HudEveryS later)
         if (ordersIn != _ordersShown) { _ordersShown = ordersIn; _hudDirty = true; }
+        if (_backdrop && _menuDistance > 0) _rig.Glide(MenuFocus, _menuDistance, MenuYawDeg + MenuSwingDeg * Mathf.Sin((float)_clock * 0.035f), MenuPitchDeg);
+        if (_opening is { Playing: true })
+        {
+            _opening.Move(delta);
+            _scout.Visible = _siteMarks.Visible = _labels.Visible = !_opening.Playing;   // no rings or names in the first shot
+        }
         _world.Haze(_rig.ViewDistance);
         // the clock the moving parts run on (rotors, beacons): quicker with the game's speed but never a blur, and still while it is paused
         if (!_frozen || _backdrop) _clock = (_clock + delta * (_backdrop ? 1 : Math.Min(_live.Speed, 3))) % ClockWrapS;
@@ -837,7 +852,7 @@ public partial class GameSession : Node3D
             _hud.Refresh(s, _live.Forecast, SelectionOf(s), _overlay, _buildings.Cutaway, CameraGround(), now, _placing, _ghost.Visible ? _placeWords : null, _placeCheck.Ok, _jobsLit, TabOver);
             _hudMs = (Stopwatch.GetTimestamp() - h0) * 1000.0 / Stopwatch.Frequency;
             if (!_backdrop) AutoSlow(_hud.Needs);
-            if (_args.ContainsKey("lessons")) Lessons(s);
+            if (_args.ContainsKey("lessons") && _opening is not { Playing: true }) Lessons(s);
         }
         if (_live.LastAutosave is { } auto && auto.Sol != _autosaveSeen)
         {
@@ -1314,19 +1329,25 @@ public partial class GameSession : Node3D
     /// <summary>A deposit found since the last snapshot is said in the toast, once; on the first snapshot the scouting how-to instead.</summary>
     void SayFinds(ColonySnapshot s)
     {
+        if (_opening is { Playing: true }) return;   // it waits for the first shot to end
         if (s.Scout is not { } fog || _thumbOnly) return;   // a card picture says nothing
         if (_findsSeen == null)
         {
             _findsSeen = fog.Found.Select(f => f.Index).ToHashSet();
-            if (_findsSeen.Count == 0)
-                Said?.Invoke($"Orbit marked {_host.World.Scout.Hints.Count} spots that might hold ice. Right-click a colonist onto a ring: they walk out and survey for an hour. V shows what they've mapped");
+            _tellScouting = _findsSeen.Count == 0;
             return;
+        }
+        if (_tellScouting && !_hud.Lesson.Visible)   // after HALE-9's lessons, not over them
+        {
+            _tellScouting = false;
+            Said?.Invoke($"The yellow rings: {_host.World.Scout.Hints.Count} spots that might hold ice. Right-click a colonist onto one and they survey it");
         }
         foreach (var f in fog.Found)
             if (_findsSeen.Add(f.Index))
                 Said?.Invoke($"Ice found: {f.Family}, {f.WaterFraction * 100:0}% ice {f.DepthM:0.#} m down, about {f.WaterKg / 1000:#,0} t of water");
     }
     HashSet<int>? _findsSeen;
+    bool _tellScouting;
     long _ordersShown;
 
     /// <summary>The live orders of the picked colonists, drawn: a dashed line from each to where it points, a ring on a "go here" spot.</summary>
