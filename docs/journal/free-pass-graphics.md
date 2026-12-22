@@ -79,3 +79,13 @@ MultiMesh whole, so with one base in view all 250 were drawn, once more for each
 
 `SeenMesh` sends only the copies the camera can see, or whose shadow it can. Buildings, airlock suits and colonists use it. 32.2 to 7.1 million
 triangles in the `play-1000.bat` view, the same picture.
+
+## The first ten minutes
+
+- Title screen: no window in the middle. The start base at dusk on the right, the name and plain words on the left. Continue comes first when
+  there is a save; without one, Continue and Load are not shown. The pause menu keeps its window.
+- A new colony opens with an 11 second shot (`Opening.cs`): low over the plain, down and round to the playing view, three lines of text. The clock
+  runs under it, any key or click ends it. Map rings, names and the console wait for it. `--play --opening` shows it.
+- HALE-9 opened every game with "First ship arrives sol 52, no bunks: 8 deaths by sol 117". While that is only a plan it now says who comes, when,
+  and what they need. It turns back into the loud line at the same point as before; the strip's crew tip counts the deaths all along.
+- "5 need you" reads "5 to look at" while nothing in the list is a warning. The scouting tip waits for HALE-9's lessons to end.

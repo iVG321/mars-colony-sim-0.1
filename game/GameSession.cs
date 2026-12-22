@@ -379,7 +379,7 @@ public partial class GameSession : Node3D
     }
 
     // the start menu's picture: the base right of the words, low and close at dusk, the camera drifting slowly round it
-    static readonly Vector3 MenuFocus = new(-8, 0, 8);
+    static readonly Vector3 MenuFocus = new(-10.9f, 0, 5.2f);
     const float MenuYawDeg = 42, MenuPitchDeg = 7, MenuSwingDeg = 6;
     float _menuDistance;
     static readonly (float, float) MenuSun = (1.6f, 266f);

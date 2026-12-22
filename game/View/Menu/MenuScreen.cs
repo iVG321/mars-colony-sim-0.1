@@ -106,7 +106,7 @@ public sealed partial class MenuScreen : CanvasLayer
         margin.AddChild(_column);
         var name = new Label { Text = "MARS COLONY" };
         name.AddThemeFontOverride("font", new FontVariation { BaseFont = MetalPaint.Bold, SpacingGlyph = 9 });
-        name.AddThemeFontSizeOverride("font_size", 58);
+        name.AddThemeFontSizeOverride("font_size", 52);
         name.AddThemeColorOverride("font_color", new Color(0.97f, 0.93f, 0.88f));
         _column.AddChild(name);
         _column.AddChild(new ColorRect { Color = MetalPaint.HazardPaint, CustomMinimumSize = new Vector2(72, 3), SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin });
