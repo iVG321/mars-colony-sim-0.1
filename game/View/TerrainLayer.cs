@@ -24,7 +24,7 @@ public sealed partial class TerrainLayer : Node3D
         public int I, J;
         public Vector3 Centre;
         public MeshInstance3D? Lod0, Lod1, Lod2;
-        public MultiMeshInstance3D? Pebbles;
+        public MultiMeshInstance3D? Pebbles, Grit;
         public bool Requested, Stale, Shaping;
         public int Gen;
         public Rock[] Rocks = Array.Empty<Rock>();
@@ -33,7 +33,7 @@ public sealed partial class TerrainLayer : Node3D
 
     sealed record MeshData(Vector3[] Vertices, Vector3[] Normals, Color[] Colours, Vector2[] Uv, Vector2[] Uv2, int[] Indices);
     /// <summary>A chunk's meshes from a worker: the near level when the camera is close, the others and the rocks when its ground changed.</summary>
-    sealed record Built(Chunk Chunk, MeshData? Near, MeshData? Mid, MeshData? Far, (Transform3D, Color)[]? Pebbles, (Transform3D, Color)[]? Rocks, int Gen);
+    sealed record Built(Chunk Chunk, MeshData? Near, MeshData? Mid, MeshData? Far, (Transform3D, Color)[]? Pebbles, (Transform3D, Color)[]? Grit, (Transform3D, Color)[]? Rocks, int Gen);
     /// <summary>A rock: its place in its chunk, how far it stands off the ground, and when it goes as its ground is levelled (0 to 1).</summary>
     readonly record struct Rock(Transform3D At, Color Colour, float Up, float Goes);
 
@@ -44,7 +44,7 @@ public sealed partial class TerrainLayer : Node3D
     int _chunksX, _chunksY;
     ShaderMaterial _material = null!, _skirtMaterial = null!, _ringMaterial = null!;
     StandardMaterial3D _rockMaterial = null!;
-    Mesh _pebbleMesh = null!;
+    readonly Mesh[] _pebbleMeshes = new Mesh[4], _rockMeshes = new Mesh[4];   // each chunk takes one of the four: turned, tilted and stretched, no two stones on it look alike
     List<Rect2> _keepClear = new();   // map metres: building footprints, no pebbles on them
     readonly ConcurrentQueue<Built> _done = new();
     int _inFlight;
@@ -75,7 +75,8 @@ public sealed partial class TerrainLayer : Node3D
         _ringMaterial = new ShaderMaterial { Shader = new Shader { Code = RingShader } };
         _ringMaterial.SetShaderParameter("haze_colour", ViewStyle.DaySkyHorizon);
         _rockMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1f };
-        _pebbleMesh = new SphereMesh { Radius = 1, Height = 2, RadialSegments = 6, Rings = 3 };
+        for (int i = 0; i < _pebbleMeshes.Length; i++) _pebbleMeshes[i] = Stones.Make(ViewStyle.PebbleSeed + (ulong)i, 1f, 0, 3);
+        for (int i = 0; i < _rockMeshes.Length; i++) _rockMeshes[i] = Stones.Make(ViewStyle.PebbleSeed ^ (ulong)(i + 1), 0.5f, 1, 7);
 
         _chunksX = (int)Math.Ceiling(map.WidthM / ViewStyle.TerrainChunkM);
         _chunksY = (int)Math.Ceiling(map.DepthM / ViewStyle.TerrainChunkM);
@@ -117,7 +118,7 @@ public sealed partial class TerrainLayer : Node3D
         }
         t.Hide("no ground", this);
         Each("no pebbles", c => c.Pebbles, n => n.Visible = false, n => n.Visible = true);
-        Each("pebbles to 200 m", c => c.Pebbles, n => n.VisibilityRangeEnd = 200, n => n.VisibilityRangeEnd = ViewStyle.PebbleRangeM);
+        Each("no grit", c => c.Grit, n => n.Visible = false, n => n.Visible = true);
         Each("no rocks", c => c.RockNode, n => n.Visible = false, n => n.Visible = true);
         Each("rocks: no shadow", c => c.RockNode, n => n.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, n => n.CastShadow = GeometryInstance3D.ShadowCastingSetting.On);
         Meshes("no ground mesh", n => n.Visible = false, n => n.Visible = true);
@@ -247,11 +248,12 @@ public sealed partial class TerrainLayer : Node3D
         Task.Run(() =>
         {
             bool pads = HasPads(land, c.I, c.J);
+            var (pebbles, grit) = near ? Pebbles(land, c) : (null, null);
             _done.Enqueue(new Built(c,
                 near ? ChunkMesh(land, c.I, c.J, pads ? ViewStyle.TerrainPadCells[0] : ViewStyle.TerrainLodCells[0]) : null,
                 ground ? ChunkMesh(land, c.I, c.J, pads ? ViewStyle.TerrainPadCells[1] : ViewStyle.TerrainLodCells[1]) : null,
                 ground ? ChunkMesh(land, c.I, c.J, ViewStyle.TerrainLodCells[2]) : null,
-                near ? Pebbles(land, c) : null, ground ? RocksOn(land, c) : null, gen));
+                pebbles, grit, ground ? RocksOn(land, c) : null, gen));
             Interlocked.Decrement(ref _inFlight);
         });
     }
@@ -272,20 +274,24 @@ public sealed partial class TerrainLayer : Node3D
         if (r.Near == null || r.Pebbles == null || !c.Requested) return;
         c.Lod0?.QueueFree();
         c.Pebbles?.QueueFree();
+        c.Grit?.QueueFree();
         c.Lod0 = AddMesh(c, r.Near, 0, ViewStyle.TerrainLodRangeM[0]);
         c.Lod1!.VisibilityRangeBegin = ViewStyle.TerrainLodRangeM[0];
-        c.Pebbles = MultiMeshOf(_pebbleMesh, r.Pebbles, new Vector3(c.I * ViewStyle.TerrainChunkM, 0, c.J * ViewStyle.TerrainChunkM), ViewStyle.PebbleRangeM);
-        AddChild(c.Pebbles);
+        var shape = _pebbleMeshes[(3 * c.I + c.J) % _pebbleMeshes.Length];
+        var at = new Vector3(c.I * ViewStyle.TerrainChunkM, 0, c.J * ViewStyle.TerrainChunkM);
+        AddChild(c.Pebbles = MultiMeshOf(shape, r.Pebbles, at, ViewStyle.PebbleRangeM));
+        AddChild(c.Grit = MultiMeshOf(shape, r.Grit!, at, ViewStyle.GritRangeM));
     }
 
     void Drop(Chunk c)
     {
         c.Lod0?.QueueFree();
         c.Pebbles?.QueueFree();
+        c.Grit?.QueueFree();
         c.Gen++;
         if (c.Shaping) c.Stale = true;   // a rebuild on its way is dropped with the near level: it runs again
         c.Lod0 = null;
-        c.Pebbles = null;
+        c.Pebbles = c.Grit = null;
         c.Requested = false;
         c.Lod1!.VisibilityRangeBegin = 0;
     }
@@ -396,25 +402,50 @@ public sealed partial class TerrainLayer : Node3D
         return c;
     }
 
-    (Transform3D, Color)[] Pebbles(Land land, Chunk c)
+    /// <summary>
+    /// A chunk's loose stones, the few that show from afar and the many that only show close in. They lie as they do on the real plains: mostly
+    /// small with a heavy tail, in drifts with bare dust between, and a skirt of broken bits round every bigger rock.
+    /// </summary>
+    ((Transform3D, Color)[] Pebbles, (Transform3D, Color)[] Grit) Pebbles(Land land, Chunk c)
     {
         var rng = new SplitMix64(ViewStyle.PebbleSeed + (ulong)(c.J * _chunksX + c.I));
         float size = ViewStyle.TerrainChunkM;
         double x0 = c.I * (double)size, y0 = c.J * (double)size;
-        var list = new List<(Transform3D, Color)>(ViewStyle.PebblesPerChunk);
-        for (int p = 0; p < ViewStyle.PebblesPerChunk; p++)
+        var drifts = new (float X, float Z, float R)[ViewStyle.PebbleDrifts];
+        for (int i = 0; i < drifts.Length; i++)
+            drifts[i] = ((float)rng.Uniform(0, size), (float)rng.Uniform(0, size), (float)rng.Uniform(2, 14));
+        var pebbles = new List<(Transform3D, Color)>();
+        var grit = new List<(Transform3D, Color)>(ViewStyle.PebblesPerChunk);
+
+        void Add(float x, float z, float r)
         {
-            float x = (float)rng.Uniform(0, size), z = (float)rng.Uniform(0, size);
-            float r = (float)rng.Uniform(ViewStyle.PebbleMinM, ViewStyle.PebbleMaxM);
-            float stretch = (float)rng.Uniform(0.6, 1.0), yaw = (float)rng.Uniform(0, Mathf.Tau), shade = (float)rng.Uniform(0, 0.25);
+            float stretch = (float)rng.Uniform(0.6, 1.0), tall = (float)rng.Uniform(0.5, 0.85), yaw = (float)rng.Uniform(0, Mathf.Tau);
+            var colour = (rng.Uniform(0, 1) < ViewStyle.PebbleDarkShare ? ViewStyle.PebbleDark : ViewStyle.Pebble).Lightened((float)rng.Uniform(0, 0.18));
+            if (x < 0 || z < 0 || x >= size || z >= size) return;
             var at = new Vector2((float)(x0 + x), (float)(y0 + z));
-            if (_keepClear.Any(a => a.Grow(r).HasPoint(at))) continue;
-            if (land.LevelledShare(_map.SimX(at.X), _map.SimY(at.Y)) > 0.5) continue;
-            float y = land.HeightAtMap(at.X, at.Y);
-            var basis = new Basis(Vector3.Up, yaw).Scaled(new Vector3(r, r * 0.45f, r * stretch));
-            list.Add((new Transform3D(basis, new Vector3(x, y + 0.1f * r, z)), ViewStyle.Pebble.Lightened(shade)));
+            if (_keepClear.Any(a => a.Grow(r).HasPoint(at))) return;
+            if (land.LevelledShare(_map.SimX(at.X), _map.SimY(at.Y)) > 0.5) return;
+            var basis = new Basis(Vector3.Up, yaw) * Basis.FromScale(new Vector3(r, r * tall, r * stretch));
+            (r > ViewStyle.PebbleGritM ? pebbles : grit).Add((new Transform3D(basis, new Vector3(x, land.HeightAtMap(at.X, at.Y) + 0.15f * r, z)), colour));
         }
-        return list.ToArray();
+        // two draws averaged lean towards the middle: a drift thins out to its edge
+        float Off(float r) => r * (float)(rng.Uniform(-1, 1) + rng.Uniform(-1, 1)) / 2;
+        float Size() => ViewStyle.PebbleMinM + (ViewStyle.PebbleMaxM - ViewStyle.PebbleMinM) * Mathf.Pow((float)rng.Uniform(0, 1), 3);
+
+        for (int p = 0; p < ViewStyle.PebblesPerChunk; p++)
+            if (p % 5 < 2) Add((float)rng.Uniform(0, size), (float)rng.Uniform(0, size), Size());
+            else
+            {
+                var d = drifts[p % drifts.Length];
+                Add(d.X + Off(d.R), d.Z + Off(d.R), Size());
+            }
+        foreach (var rock in c.Rocks)
+        {
+            float d = rock.At.Basis.X.Length();
+            for (int n = d < 0.6f ? 0 : Math.Min(9, (int)(3 * d)); n > 0; n--)
+                Add(rock.At.Origin.X + Off(1.8f * d), rock.At.Origin.Z + Off(1.8f * d), 0.7f * Size() + 0.04f * d);
+        }
+        return (pebbles.ToArray(), grit.ToArray());
     }
 
     int AddBoulders()
@@ -498,11 +529,10 @@ public sealed partial class TerrainLayer : Node3D
         c.RockNode?.QueueFree();
         c.RockNode = null;
         if (rocks.Length == 0) return;
-        c.RockNode = MultiMeshOf(_rockMesh, rocks, new Vector3(c.I * ViewStyle.TerrainChunkM, 0, c.J * ViewStyle.TerrainChunkM), ViewStyle.BoulderRangeM);
+        c.RockNode = MultiMeshOf(_rockMeshes[(c.I + 3 * c.J) % _rockMeshes.Length], rocks, new Vector3(c.I * ViewStyle.TerrainChunkM, 0, c.J * ViewStyle.TerrainChunkM), ViewStyle.BoulderRangeM);
         c.RockNode.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
         AddChild(c.RockNode);
     }
-    readonly Mesh _rockMesh = new SphereMesh { Radius = 0.5f, Height = 1f, RadialSegments = 5, Rings = 3 };
 
     sealed class GroundMesh
     {

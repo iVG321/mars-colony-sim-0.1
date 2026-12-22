@@ -92,10 +92,11 @@ public static class ViewStyle
 
     public const float LanderFadeAlpha = 0.25f;
 
-    public const int PebblesPerChunk = 6000;
-    public const float PebbleMinM = 0.08f, PebbleMaxM = 0.28f;
+    public const int PebblesPerChunk = 6000, PebbleDrifts = 70;
+    public const float PebbleMinM = 0.06f, PebbleMaxM = 0.42f, PebbleGritM = 0.14f, PebbleDarkShare = 0.35f;   // radii; under PebbleGritM a stone is a pixel or less at the default zoom
     public const ulong PebbleSeed = 0x9E3779B97F4A7C15;
-    public static readonly Color Pebble = new(0.36f, 0.19f, 0.11f);
+    public static readonly Color Pebble = new(0.46f, 0.31f, 0.22f), PebbleDark = new(0.30f, 0.23f, 0.20f);   // under dust, and swept clean
+    public static readonly Color StoneSide = new(0.64f, 0.58f, 0.57f);   // times the stone's colour: its sides, where no dust lies
 
     public static readonly Color IcyGround = new(0.74f, 0.80f, 0.86f, 0.38f), IcyGroundRim = new(0.62f, 0.80f, 0.95f), IcyFleck = new(0.90f, 0.94f, 0.98f);   // shallow icy ground: frost-pale over the ochre, a blue rim so the drill's patch reads from far
     public static readonly Color Ground = new(0.54f, 0.34f, 0.23f); // Mars ochre, from the sketches (look pass: a touch less saturated, towards butterscotch)
@@ -107,7 +108,7 @@ public static class ViewStyle
     public static readonly float[] TerrainLodRangeM = [650f, 4500f]; // the ~8 m level covers the map at full zoom-out
     public static readonly int[] TerrainPadCells = [250, 125];     // near and middle level of a chunk with levelled ground on it: 1 m and 2 m, so a pad's edges and banks hold
     public static readonly Color TerrainLevelled = new(0.47f, 0.31f, 0.22f);    // ground cut and filled: darker fines from under the bright dust
-    public const float PebbleRangeM = 650f, BoulderRangeM = 1400f;
+    public const float PebbleRangeM = 650f, GritRangeM = 400f, BoulderRangeM = 1400f;
     public const float TerrainBoxHalfHeightM = 80f;
     public const float TerrainSkirtM = 400f;
     public const float TerrainRingM = 4 * TerrainSkirtM;
@@ -127,13 +128,13 @@ public static class ViewStyle
     // shader pass 2, a storm on the ground: dust streams over the plain at about the near-surface storm wind (Viking landers measured gusts of
     // 25-30 m/s in the 1977 storms; a look only, the streaks drift at a fraction of it so they read as motion at every zoom)
     public static readonly Vector2 StormWindMps = new(9f, 4f);
-    public static readonly Color Boulder = new(0.33f, 0.25f, 0.21f);
+    public static readonly Color Boulder = new(0.44f, 0.32f, 0.25f);
     // terrain slice 1 (2026-12-08), after HiRISE colour browse images: bright transverse ripples, ejecta a shade off the plain either way,
     // outcrop rock greyer and darker than the dust
     public static readonly Color TerrainRipple = new(0.72f, 0.52f, 0.36f);
     public static readonly Color TerrainEjectaLight = new(0.66f, 0.46f, 0.33f);
     public static readonly Color TerrainEjectaDark = new(0.38f, 0.26f, 0.20f);
-    public static readonly Color OutcropRock = new(0.30f, 0.24f, 0.21f);
+    public static readonly Color OutcropRock = new(0.40f, 0.30f, 0.25f);
     public const double GhostGroundMarginM = 6;   // the ghost shows the blocked ground this far round its footprint
 
     public static readonly Color GridEdge = new(0.95f, 0.75f, 0.50f);
