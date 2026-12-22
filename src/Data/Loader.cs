@@ -84,7 +84,7 @@ public static class Loader
                 throw new DataException("vehicles.json has vehicles but no building has a vehicle_dock special (a charging pad to stand on)");
             string techPath = Path.Combine(dataDir, "tech.json");
             var tech = File.Exists(techPath) ? LoadTech(techPath, buildings, sol) : new TechDef();
-            return new GameData { Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
+            return new GameData { Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
                 Vehicles = vehicles, VehicleRules = vrules };
         }
         finally { foreach (var d in docs) d.Dispose(); }
@@ -745,6 +745,29 @@ public static class Loader
             FirstNames = r.GetProperty("first_names").EnumerateArray().Select(x => x.GetString()!).ToArray(),
             LastNames = r.GetProperty("last_names").EnumerateArray().Select(x => x.GetString()!).ToArray(),
         };
+    }
+
+    static PeopleDef LoadPeople(string path)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var r = doc.RootElement;
+        var num = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var p in r.EnumerateObject())
+            if (p.Value.ValueKind == JsonValueKind.Object && p.Value.TryGetProperty("value", out var v)) num[p.Name] = v.GetDouble();
+        var traits = new List<TraitDef>();
+        foreach (var t in r.GetProperty("traits").EnumerateObject())
+        {
+            var w = Enumerable.Repeat(1.0, PeopleDef.WeightCount).ToArray();
+            if (t.Value.TryGetProperty("weights", out var ws))
+                foreach (var x in ws.EnumerateObject())
+                    w[Array.IndexOf(PeopleDef.Weighs, x.Name) is var k and >= 0 ? k : throw new DataException($"people.json: trait '{t.Name}' weighs '{x.Name}': one of {string.Join(", ", PeopleDef.Weighs)}")] = x.Value.GetDouble();
+            traits.Add(new TraitDef(t.Name, Str(t.Value, "label"), Str(t.Value, "says"), Num(t.Value, "mood", 0), w, t.Value.TryGetProperty("down_only", out var dn) && dn.GetBoolean(),
+                t.Value.TryGetProperty("clash", out var cl) ? cl.EnumerateArray().Select(x => x.GetString()!).ToList() : Array.Empty<string>()));
+        }
+        foreach (var t in traits)
+            foreach (var c in t.Clash) if (!traits.Any(x => x.Id == c)) throw new DataException($"people.json: trait '{t.Id}' clashes with '{c}', which is not there");
+        if (traits.Count is 0 or > 200) throw new DataException("people.json: 1 to 200 traits");
+        return new PeopleDef { Values = num, Traits = traits };
     }
 
     static Dictionary<string, string> Strings(JsonElement e)

@@ -40,12 +40,14 @@ public sealed partial class Colony
     {
         _bed = (int[])o._bed.Clone(); _bedSlot = (int[])o._bedSlot.Clone(); _doseMsv = (double[])o._doseMsv.Clone();
         CopyRest(o);
+        CopyPeople(o);
     }
 
     void GrowHomes(int k)
     {
         _bed = Grow(_bed, k, -1); _bedSlot = Grow(_bedSlot, k, 0); _doseMsv = Grow(_doseMsv, k, 0.0);
         GrowRest(k);
+        GrowPeople(k);
         GrowFlare(k);
     }
 

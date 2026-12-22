@@ -178,7 +178,7 @@ public sealed partial class Colony
                 Heat = volOf[b], Radiator = radOf[b], Cools = m.IsPanel(b) ? (m.BCools[b] >= 0 ? m.BName[m.BCools[b]] : "") : null, Dust = dustOf[b], Cleaning = cleanJob[b], Labels = m.Labels,
                 Beds = m.BPlace[b] >= 0 ? (int)Math.Round(m.PSeats[m.BPlace[b]]) : 0,
                 BedsTaken = m.BPlace[b] >= 0 && m.BPlace[b] < _placeTaken.Length ? _placeTaken[m.BPlace[b]] : 0,
-                Hole = _hoB.Length > 0 && Array.IndexOf(_hoB, b) is var hole and >= 0 ? (HolePhase)_hoPhase[hole] : null, ShutDown = ShutDown(b),
+                Hole = _hoB.Length > 0 && Array.IndexOf(_hoB, b) is var hole and >= 0 ? (_hoPhase[hole] != HoleBare ? (HolePhase)_hoPhase[hole] : m.BShut[b] ? HolePhase.Shut : HolePhase.Open) : null, ShutDown = ShutDown(b),
                 CoverM = Rates.CoverM(m.Data.Buildings[m.BKind[b]]), ShieldGcm2 = m.BShieldGcm2[b], DoseMsvYr = m.BDoseMsvYr[b], OpenDoseMsvYr = m.OpenDoseMsvYr,
             });
         }
@@ -198,6 +198,9 @@ public sealed partial class Colony
                 HasBed = _bed[i] >= 0, WorkSpeed = _alive[i] ? WorkSpeed(i) : 0, Napping = _cNap[i] && !IsNight(LocalHour), DoseMsv = _doseMsv[i],
                 DoseRateMsvYr = _cOut[i] || _cPhase[i] == Riding || _cAt[i] < 0 ? m.OpenDoseMsvYr + FlareMsvYr(_time) : m.BDoseMsvYr[_cAt[i]] + FlareMsvYr(_time) * m.BFlareShare[_cAt[i]],
                 FlareMsv = _cFlare[i], Sick = Sick(i),
+                Mood = _mood[i], MoodTo = MoodTo(i), Feeling = WordOf(_mood[i]), Pulls = new ArraySegment<float>(_moodPull, i * MoodTerms, MoodTerms),
+                Company = _nCompany[i], Comfort = _nComfort[i], Clean = _nClean[i], BuildSpeed = _alive[i] ? SpiritSpeed(i) : 0,
+                Traits = m.Data.People.Of(_trait[2 * i], _trait[2 * i + 1]),
                 ByYou = _cByYou[i] >= 0, Job = (CrewJob)_cJob[i], OrderWaiting = _cOrderKind[i] != OrderNone,
                 NextMealH = NextMealH(i, _time), BedH = _sleepFrom,
                 Priorities = _cPrio.Length >= (i + 1) * W ? new ArraySegment<byte>(_cPrio, i * W, W) : Array.Empty<byte>(),
@@ -281,7 +284,7 @@ public sealed partial class Colony
             Tick = _tick, TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour, DoseLimitMsv = m.DoseLimitMsv,
             Bands = m.Spine.Bands,
             Buildings = buildings, Ground = _sites.Ground, Scout = ScoutPicture(), Vehicles = VehicleSnaps(), Tracks = TracksPicture(), Cuts = cuts, Stores = stores, Air = air,
-            Crew = new CrewSnap(alive, _dead, minO2, minW, minF, minS, alive > 0 ? sumS / alive : 0) { MinWarm = minWarm },
+            Crew = new CrewSnap(alive, _dead, minO2, minW, minF, minS, alive > 0 ? sumS / alive : 0) { MinWarm = minWarm, Mood = _moodMean, Feeling = WordOf(_moodMean), LowMoods = _moodLow, MoodCause = (MoodTerm)_moodCause, MoodCauseN = _moodCauseN },
             Ledger = ledger,
             BatteryFrac = BatteryFrac(),
             GenerationW = _genW, LoadW = _loadW,

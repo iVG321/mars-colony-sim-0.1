@@ -400,6 +400,15 @@ public static class Program
         foreach (var b in s.Buildings.Where(b => b.Lock != null))
             Console.WriteLine(string.Format(Inv, "  lock {0}: {1} ports, {2} cycles done, waited {3:0.0} crew-hours for a free port ({4:0.0} min a cycle on average){5}", b.Id, b.Lock!.Ports, b.Lock.Done,
                 b.Lock.WaitedS / 3600, b.Lock.Done > 0 ? b.Lock.WaitedS / 60 / b.Lock.Done : 0, b.Heat is { } v ? string.Format(Inv, ", room {0:0.0} C", v.TempK - 273.15) : ""));
+        Console.WriteLine(string.Format(Inv, "  mood: mean {0:0.00} ({1}), {2:0.00} to {3:0.00}, {4} low; most on their minds: {5} ({6}); company {7:0.00} comfort {8:0.00} clean {9:0.00}", s.Crew.Mood, s.Crew.Feeling,
+            s.Colonists.Where(c => c.Alive).Select(c => c.Mood).DefaultIfEmpty(0).Min(), s.Colonists.Where(c => c.Alive).Select(c => c.Mood).DefaultIfEmpty(0).Max(), s.Crew.LowMoods, s.Crew.MoodCause, s.Crew.MoodCauseN,
+            s.Colonists.Where(c => c.Alive).Select(c => c.Company).DefaultIfEmpty(0).Average(), s.Colonists.Where(c => c.Alive).Select(c => c.Comfort).DefaultIfEmpty(0).Average(), s.Colonists.Where(c => c.Alive).Select(c => c.Clean).DefaultIfEmpty(0).Average()));
+        if (whyAll)
+            foreach (var g in s.Colonists.Where(c => c.Alive).SelectMany(c => c.Traits.Select(t => (t.Label, c.Mood, c.MoodTo))).GroupBy(x => x.Label).OrderBy(g => g.Key, StringComparer.Ordinal))
+                Console.WriteLine(string.Format(Inv, "    {0}: {1} people, mood {2:0.00}, heading for {3:0.00}", g.Key, g.Count(), g.Average(x => x.Mood), g.Average(x => x.MoodTo)));
+        if (whyAll)
+            foreach (var c in s.Colonists.Where(c => c.Alive).OrderBy(c => c.Mood).Take(4))
+                Console.WriteLine($"    {c.Name} ({string.Join(", ", c.Traits.Select(t => t.Label))}): {Deck.MoodLine(s, c)}");
         Console.WriteLine("  crew doing: " + string.Join(", ", s.Colonists.Where(c => c.Doing != CrewDoing.Dead).GroupBy(c => c.Doing).OrderByDescending(g => g.Count()).Select(g => $"{g.Count()} {g.Key}")));
         if (s.Earth is { } e)
         {

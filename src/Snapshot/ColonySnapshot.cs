@@ -161,6 +161,12 @@ public sealed record MaterialSnap(string Resource, string Name, bool IsKit, doub
 /// <summary>One flow of a building last tick. Vent: it left the colony under that label.</summary>
 public sealed record FlowSnap(string Part, string Resource, double PerS, bool Vent);
 
+/// <summary>What pulls a colonist's mood up or down. Comfort only lifts; what lacks of it is told apart: no bunk, a crowded home, a cold one.</summary>
+public enum MoodTerm : byte { Food, Water, Rest, Comfort, NoBunk, Crowded, ColdHome, Company, Clean, FreshFood, Storm, Grief, Danger, Goal, Nature, Count }
+
+/// <summary>A mood in a word.</summary>
+public enum MoodWord : byte { FedUp, Low, GettingBy, Content, Happy }
+
 /// <summary>The job a colonist is on (what they do it for, whether at it yet or on the way): Go is a player's "go there" with nothing to do there.</summary>
 public enum CrewJob : byte { None, Haul, Build, Tend, Spares, Repair, Operate, Eat, Go, Rest, Drive = 10, Shelter, Patch }
 
@@ -201,6 +207,19 @@ public sealed record CrewMemberSnap(
     /// <summary>How fast they work on the rest they have (1 rested), and whether they went to bed tired out by day.</summary>
     public double WorkSpeed { get; init; } = 1;
     public bool Napping { get; init; }
+    /// <summary>How they feel (0 to 1), where that is heading, the word for it, and what pulls it: one number per MoodTerm.</summary>
+    public double Mood { get; init; } = 0.5;
+    public double MoodTo { get; init; } = 0.5;
+    public MoodWord Feeling { get; init; } = MoodWord.GettingBy;
+    public IReadOnlyList<float> Pulls { get; init; } = Array.Empty<float>();
+    /// <summary>Company, comfort and cleanness (0 to 1), the needs beside food, water and rest.</summary>
+    public double Company { get; init; } = 1;
+    public double Comfort { get; init; } = 1;
+    public double Clean { get; init; } = 1;
+    /// <summary>How fast they build and research: their mood on top of their rest.</summary>
+    public double BuildSpeed { get; init; } = 1;
+    /// <summary>Who they are: one or two traits, each its name and what it means.</summary>
+    public IReadOnlyList<(string Label, string Says)> Traits { get; init; } = Array.Empty<(string, string)>();
     /// <summary>The cosmic ray dose they have taken since they landed (mSv), and the rate where they are now (mSv a year).</summary>
     public double DoseMsv { get; init; }
     public double DoseRateMsvYr { get; init; }
@@ -356,6 +375,13 @@ public sealed record CrewSnap(int Alive, int Dead, double MinO2, double MinWater
 {
     /// <summary>The lowest warmth (1 fine, 0 dead of cold or heat).</summary>
     public double MinWarm { get; init; } = 1;
+    /// <summary>The colony's mood as of the last hour: the mean, its word, how many are low or fed up, and what pulls everyone down most
+    /// (MoodTerm.Count: nothing worth a word) with how many feel it.</summary>
+    public double Mood { get; init; } = 0.5;
+    public MoodWord Feeling { get; init; } = MoodWord.GettingBy;
+    public int LowMoods { get; init; }
+    public MoodTerm MoodCause { get; init; } = MoodTerm.Count;
+    public int MoodCauseN { get; init; }
 }
 
 /// <summary>The ledgers. Mass: what the colony held at the start, holds now, let out (vents, leaks, spills), took in from Mars through

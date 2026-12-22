@@ -110,6 +110,7 @@ public sealed partial class Colony
         var c = new Colony(new Model(data, sites, entries), sites, entries) { _worldSeed = worldSeed };
         Array.Fill(c._genAge, scenario.RunningS);   // a colony that has run a while: its reactors are past their ramp
         c.InitVehicles(scenario);
+        c.DrawTraits(0);   // from the map's seed, set just above
         c.InitTech(scenario.TechOpen);
         c.WarmDriveMaps();
         foreach (var line in scenario.Script) c.Plan.Schedule(line);
@@ -177,6 +178,7 @@ public sealed partial class Colony
         InitEarth();
         InitStorm();
         InitFlare();
+        InitPeople();
         Scratch(m);
         int S = m.SiteId.Length;
         _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S];
@@ -810,6 +812,7 @@ public sealed partial class Colony
         // colonists: walk their legs, take the airlock, go to bed (Walk.cs)
         Walk(_time + dt);
         Survey(_time + dt);
+        PeopleStep(_time + dt); // moods, once an hour (People.cs)
 
         _time += dt;
         _tick++;

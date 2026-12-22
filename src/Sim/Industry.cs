@@ -20,12 +20,15 @@ public sealed partial class Colony
     // ---- scratch
     [NotSaved] int[] _oAt = Array.Empty<int>(), _oCrew = Array.Empty<int>(); // per operate seat, this tick: crew at it, crew at it or on the way
     [NotSaved] double[] _oSpeed = Array.Empty<double>(); // per operate seat: the crew at it by how fast they work (Rest.cs)
+    [NotSaved] bool[] _oLab = Array.Empty<bool>(); // per operate seat: a lab bench, where mood counts too (People.cs)
     [NotSaved] double[] _cFree = Array.Empty<double>();                    // per converter: its want before the crew at its seat (0 = nothing to do)
 
     void IndustryScratch(Model m)
     {
         _oAt = new int[m.OBuilding.Length]; _oCrew = new int[m.OBuilding.Length]; _oSpeed = new double[m.OBuilding.Length];
         _cFree = new double[m.ConvCount];
+        _oLab = new bool[m.OBuilding.Length];
+        foreach (int c in m.LabBench) if (m.BOperate[m.CBuilding[c]] is var o && o >= 0) _oLab[o] = true;
         if (_cHeld.Length != m.ConvCount) { _cHeld = new byte[m.ConvCount]; _cHeldNet = new int[m.ConvCount]; Array.Fill(_cHeldNet, -1); }
     }
 
@@ -42,7 +45,7 @@ public sealed partial class Colony
             int o = f >= 0 ? m.BOperate[f] : -1;
             if (o < 0) continue;
             _oCrew[o]++;
-            if (_cPhase[i] == AtPlace && _cAt[i] == f && _cOut[i] == !m.BIndoor[f]) { _oAt[o]++; _oSpeed[o] += WorkSpeed(i); }
+            if (_cPhase[i] == AtPlace && _cAt[i] == f && _cOut[i] == !m.BIndoor[f]) { _oAt[o]++; _oSpeed[o] += _oLab[o] ? SpiritSpeed(i) : WorkSpeed(i); }
         }
     }
 

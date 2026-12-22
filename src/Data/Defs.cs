@@ -222,6 +222,30 @@ public sealed class CrewDef
     public double Need(string key) => Num.TryGetValue(key, out var v) ? v : throw new DataException($"crew.json is missing '{key}'");
 }
 
+/// <summary>Who the colonists are and how they feel (data/people.json): its numbers, and the traits a person can have.</summary>
+public sealed class PeopleDef
+{
+    /// <summary>What a trait can weigh, in this order (a trait's Weights).</summary>
+    public static readonly string[] Weighs = { "food", "water", "rest", "comfort", "company", "clean", "storm" };
+    public static int WeightCount => Weighs.Length;
+    public required IReadOnlyDictionary<string, double> Values { get; init; }
+    public required IReadOnlyList<TraitDef> Traits { get; init; }
+    public double Num(string key) => Values.TryGetValue(key, out var v) ? v : throw new DataException($"people.json is missing '{key}'");
+
+    IReadOnlyList<(string, string)>[]? _pairs;
+    /// <summary>Two trait numbers (index + 1, 0 none) as the card reads them; every pair is made once.</summary>
+    public IReadOnlyList<(string Label, string Says)> Of(int a, int b)
+    {
+        int n = Traits.Count + 1;
+        var pairs = _pairs ??= Enumerable.Range(0, n * n).Select(k => (IReadOnlyList<(string, string)>)new[] { k / n, k % n }.Where(x => x > 0).Select(x => (Traits[x - 1].Label, Traits[x - 1].Says)).ToArray()).ToArray();
+        return pairs[a * n + b];
+    }
+}
+
+/// <summary>A trait: its name, what it means, a standing shift of the mood, how much each pull counts (PeopleDef.Weighs order; DownOnly: only what pulls them down) and which traits
+/// it never goes with.</summary>
+public sealed record TraitDef(string Id, string Label, string Says, double Mood, double[] Weights, bool DownOnly, IReadOnlyList<string> Clash);
+
 public sealed class PlacedBuilding
 {
     public required string Kind { get; init; }
@@ -334,6 +358,7 @@ public sealed class GameData
     public required IReadOnlyDictionary<string, ResourceDef> Resources { get; init; }
     public required IReadOnlyDictionary<string, double> Laws { get; init; }
     public required CrewDef Crew { get; init; }
+    public required PeopleDef People { get; init; }
     public required IReadOnlyDictionary<string, BuildingDef> Buildings { get; init; }
     public required EarthDef Earth { get; init; }
     /// <summary>The event table (data/events.json): scheduled from data, drawn once at the start from the events' own stream.</summary>

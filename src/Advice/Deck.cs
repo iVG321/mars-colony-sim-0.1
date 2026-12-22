@@ -183,6 +183,7 @@ public static partial class Deck
                 new DeckRow("Alive", crew.Alive.ToString(Inv)),
                 new DeckRow("Dead", crew.Dead.ToString(Inv), crew.Dead > 0 ? Tone.Critical : Tone.Calm),
                 new DeckRow("Lowest O₂ / water / food", string.Format(Inv, "{0:0}% / {1:0}% / {2:0}%", crew.MinO2 * 100, crew.MinWater * 100, crew.MinFood * 100)),
+                ColonyMoodRow(s),
                 new DeckRow("Rest: lowest, mean", string.Format(Inv, "{0:0}%, {1:0}%", crew.MinSleep * 100, crew.MeanSleep * 100)),
                 new DeckRow("Deaths in the forecast", f == null ? "running…" : f.DeathsAhead > 0 ? $"{f.DeathsAhead}, the first {DeathWhen(s, f)}" : "0",
                     f?.DeathsAhead > 0 ? LeadTone(f.DeathSols ?? f.HorizonSols, data) : Tone.Calm),
@@ -379,6 +380,7 @@ public static partial class Deck
         int chilled = s.Colonists.Count(c => c.Alive && c.Warm < 0.75);
         if (chilled > 0) needs.Add(new Need($"{Plural(chilled, "colonist")} {(s.Colonists.Where(c => c.Alive && c.Warm < 0.75).All(c => c.HomeK > hotHarm) ? "overheating" : "chilled")}", "their warmth is under three quarters: their home is past a harm line", Tone.Critical, "temp", null));
 
+        needs.AddRange(MoodNeeds(s, data));
         needs.AddRange(EarthNeeds(s, f, data));
         needs.AddRange(StormNeeds(s, f));
         needs.AddRange(Hints(s, f, data));
@@ -452,6 +454,7 @@ public static partial class Deck
             new("Outside now", s.Colonists.Count(c => c.Alive && c.Outside).ToString(Inv)),
             new("Rest (mean)", string.Format(Inv, "{0:0}%", s.Crew.MeanSleep * 100)),
         };
+        if (s.Crew.Alive > 0) crew.Insert(0, ColonyMoodRow(s));
         // the air column carries the heat: every room's own temperature, coldest first (a few by name)
         air.Add(new DeckRow("Outside air", Cdeg(s.OutsideK)));
         foreach (var v in s.Volumes.OrderBy(v => v.TempK).Take(4))
@@ -633,6 +636,9 @@ public static partial class Deck
             new("Food", string.Format(Inv, "{0:0}%", c.Food * 100), T(c.Food)),
             new("Rest", string.Format(Inv, "{0:0}%", c.Sleep * 100), c.WorkSpeed < 0.8 ? Tone.Warning : c.WorkSpeed < 1 - 1e-9 ? Tone.Notice : Tone.Calm,
                 c.WorkSpeed < 1 - 1e-9 ? string.Format(Inv, "Works at {0:0}% speed until rested. A powered bunk brings rest back to 100%, the floor or a dark bunk only part of the way", c.WorkSpeed * 100) : "Rested: works at full speed"),
+            new("Company", string.Format(Inv, "{0:0}%", c.Company * 100), Tone.Calm, "Comes back at meals and in free time with others in the room, fades alone. Low, it weighs on their mood and harms nobody"),
+            new("Comfort", string.Format(Inv, "{0:0}%", c.Comfort * 100), Tone.Calm, "A bunk of their own, room to live in, a warm home"),
+            new("Clean", string.Format(Inv, "{0:0}%", c.Clean * 100), Tone.Calm, "Wet wipes at the bunk keep it at half; somewhere to wash does the rest"),
             new("Warmth", string.Format(Inv, "{0:0}%", c.Warm * 100), T(c.Warm), double.IsNaN(c.HomeK) ? "" : $"Their home's air: {Cdeg(c.HomeK)}"),
         };
         string homeName = s.Buildings.FirstOrDefault(b => b.Id == c.HomeId)?.Name ?? c.HomeId;
@@ -650,9 +656,12 @@ public static partial class Deck
         for (int w = 0; w < WorkKind.Names.Length; w++)
             work.Add(new DeckRow(Cap(WorkKind.Names[w]), Level(c.Priorities.Count > w ? c.Priorities[w] : WorkKind.Normal), Tone.Calm,
                 "Their priority for this work: 1 first, 2 normal, 3 last, – never. Set it in the Jobs tab (J)"));
-        var cols = new List<DeckColumn> { new("DOING", where), new("NEEDS", needs), new("WORK", work) };
+        var cols = new List<DeckColumn> { new("DOING", where) };
+        if (c.Alive) cols.Add(MoodColumn(s, c));
+        cols.Add(new("NEEDS", needs)); cols.Add(new("WORK", work));
         if (OrderRows(s, c) is { Count: > 0 } order) cols.Insert(0, new DeckColumn("YOUR ORDER", order));
-        return new DeckCard(c.Name, c.Outside ? "Colonist · outside, suited" : "Colonist", Status(c, s.TimeS), tone, card.Why, "crew", cols);
+        string who = c.Traits.Count > 0 ? string.Join(", ", c.Traits.Select(t => t.Label)) : "Colonist";
+        return new DeckCard(c.Name, c.Outside ? who + " · outside, suited" : who, Status(c, s.TimeS), tone, card.Why, "crew", cols);
     }
 
     /// <summary>The small tag over the thing under the mouse: who or what it is, and in a few words what it is doing.</summary>
