@@ -764,12 +764,12 @@ public static class Loader
                 foreach (var x in ws.EnumerateObject())
                     w[Array.IndexOf(PeopleDef.Weighs, x.Name) is var k and >= 0 ? k : throw new DataException($"people.json: trait '{t.Name}' weighs '{x.Name}': one of {string.Join(", ", PeopleDef.Weighs)}")] = x.Value.GetDouble();
             traits.Add(new TraitDef(t.Name, Str(t.Value, "label"), Str(t.Value, "says"), Num(t.Value, "mood", 0), w, t.Value.TryGetProperty("down_only", out var dn) && dn.GetBoolean(),
-                t.Value.TryGetProperty("clash", out var cl) ? cl.EnumerateArray().Select(x => x.GetString()!).ToList() : Array.Empty<string>()));
+                t.Value.TryGetProperty("clash", out var cl) ? cl.EnumerateArray().Select(x => x.GetString()!).ToList() : Array.Empty<string>(), t.Value.TryGetProperty("from_earth", out var fe) && fe.GetBoolean()));
         }
         foreach (var t in traits)
             foreach (var c in t.Clash) if (!traits.Any(x => x.Id == c)) throw new DataException($"people.json: trait '{t.Id}' clashes with '{c}', which is not there");
         if (traits.Count is 0 or > 200) throw new DataException("people.json: 1 to 200 traits");
-        return new PeopleDef { Values = num, Traits = traits };
+        return new PeopleDef { Values = num, Traits = traits, BornNames = r.GetProperty("born_names").EnumerateArray().Select(x => x.GetString()!).ToList() };
     }
 
     static Dictionary<string, string> Strings(JsonElement e)

@@ -400,6 +400,9 @@ public static class Program
         foreach (var b in s.Buildings.Where(b => b.Lock != null))
             Console.WriteLine(string.Format(Inv, "  lock {0}: {1} ports, {2} cycles done, waited {3:0.0} crew-hours for a free port ({4:0.0} min a cycle on average){5}", b.Id, b.Lock!.Ports, b.Lock.Done,
                 b.Lock.WaitedS / 3600, b.Lock.Done > 0 ? b.Lock.WaitedS / 60 / b.Lock.Done : 0, b.Heat is { } v ? string.Format(Inv, ", room {0:0.0} C", v.TempK - 273.15) : ""));
+        if (s.Crew.BirthHold is not (BirthHold.Off or BirthHold.None)) Console.WriteLine($"  babies: {s.Crew.BirthHold} {s.Crew.BirthWhy}");
+        if (s.Crew.Children > 0 || s.Colonists.Any(c => c.Alive && !double.IsNaN(c.DueSol)))
+            Console.WriteLine($"  children: {s.Crew.Children} of {s.Crew.Alive}; expecting: {string.Join(", ", s.Colonists.Where(c => c.Alive && !double.IsNaN(c.DueSol)).Select(c => $"{c.Name} sol {c.DueSol:0}"))}; Mars-born: {string.Join(", ", s.Colonists.Where(c => !double.IsNaN(c.BornSol)).Select(c => $"{c.Name} sol {c.BornSol:0} {(c.Alive ? Deck.Status(c, s.TimeS) : "dead")}"))}");
         Console.WriteLine(string.Format(Inv, "  mood: mean {0:0.00} ({1}), {2:0.00} to {3:0.00}, {4} low; most on their minds: {5} ({6}); company {7:0.00} comfort {8:0.00} clean {9:0.00}; {10} bad days so far, {11} on now", s.Crew.Mood, s.Crew.Feeling,
             s.Colonists.Where(c => c.Alive).Select(c => c.Mood).DefaultIfEmpty(0).Min(), s.Colonists.Where(c => c.Alive).Select(c => c.Mood).DefaultIfEmpty(0).Max(), s.Crew.LowMoods, s.Crew.MoodCause, s.Crew.MoodCauseN,
             s.Colonists.Where(c => c.Alive).Select(c => c.Company).DefaultIfEmpty(0).Average(), s.Colonists.Where(c => c.Alive).Select(c => c.Comfort).DefaultIfEmpty(0).Average(), s.Colonists.Where(c => c.Alive).Select(c => c.Clean).DefaultIfEmpty(0).Average(), s.Crew.BadDays, s.Colonists.Count(c => c.Alive && !double.IsNaN(c.BadDayEndS))));

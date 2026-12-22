@@ -196,6 +196,9 @@ public static partial class Deck
                 $"{Plural(e.BunksFree, "free bunk")}: it parks in orbit until there is room", inSols <= h.BunksLeadSols / 4 ? Tone.Warning : Tone.Notice, "crew", null)));
         }
 
+        // babies: on the way, born, grown up; and one due soon with no bunk
+        foreach (var n in BirthNeeds(s, f, data, st)) Add(n);
+
         // the next goal that is a building: put it in the hand
         if (e != null)
             foreach (var g in e.Goals)

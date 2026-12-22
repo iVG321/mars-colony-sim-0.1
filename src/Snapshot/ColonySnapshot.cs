@@ -167,13 +167,16 @@ public sealed record MaterialSnap(string Resource, string Name, bool IsKit, doub
 public sealed record FlowSnap(string Part, string Resource, double PerS, bool Vent);
 
 /// <summary>What pulls a colonist's mood up or down. Comfort only lifts; what lacks of it is told apart: no bunk, a crowded home, a cold one.</summary>
-public enum MoodTerm : byte { Food, Water, Rest, Comfort, NoBunk, Crowded, ColdHome, Company, Clean, FreshFood, Storm, Grief, Danger, Goal, Nature, Exercise, Count }
+public enum MoodTerm : byte { Food, Water, Rest, Comfort, NoBunk, Crowded, ColdHome, Company, Clean, FreshFood, Storm, Grief, Danger, Goal, Nature, Exercise, Birth, Count }
 
 /// <summary>What a room people use in their own time is for.</summary>
 public enum PlaceUse : byte { None, Wash, Exercise }
 
 /// <summary>Why nobody uses such a room now: clean water runs low, the dirty tank is full, the air is stale.</summary>
 public enum PlaceHold : byte { None, Water, Dirty, Air }
+
+/// <summary>Why nobody has a child now: the crew are not content, too many are young, no bunk to spare, a forecast with one more ran out of something.</summary>
+public enum BirthHold : byte { None, Off, Mood, Share, Bunk, Room }
 
 /// <summary>A mood in a word.</summary>
 public enum MoodWord : byte { FedUp, Low, GettingBy, Content, Happy }
@@ -182,7 +185,7 @@ public enum MoodWord : byte { FedUp, Low, GettingBy, Content, Happy }
 public enum CrewJob : byte { None, Haul, Build, Tend, Spares, Repair, Operate, Eat, Go, Rest, Drive = 10, Shelter, Patch, Use }
 
 /// <summary>Why the player's last order to a colonist ended: done, stopped by the player, or why it could not go on.</summary>
-public enum OrderEndWhy : byte { None, Done, Stopped, NoKit, NothingToCarry, PlantIdle, Gone, Holed }
+public enum OrderEndWhy : byte { None, Done, Stopped, NoKit, NothingToCarry, PlantIdle, Gone, Holed, TooYoung }
 
 /// <summary>The player's last order to a colonist that has ended: why, the building it was for (and its name, kept if it is gone), when,
 /// and what kind of job it was.</summary>
@@ -225,6 +228,12 @@ public sealed record CrewMemberSnap(
     public IReadOnlyList<float> Pulls { get; init; } = Array.Empty<float>();
     /// <summary>The sol they landed.</summary>
     public double LandedSol { get; init; }
+    /// <summary>Born on Mars: the sol, and the sol they are grown and start to work; NaN for who came from Earth. DueSol: the baby they expect; NaN none.</summary>
+    public double BornSol { get; init; } = double.NaN;
+    public double GrownSol { get; init; } = double.NaN;
+    public double DueSol { get; init; } = double.NaN;
+    /// <summary>Still a child: no work, no orders to work.</summary>
+    public bool Child { get; init; }
     /// <summary>A bad day: when it ends (sim s), NaN if they have none. BadDayInSols: fed up, and this long until one comes; NaN if none is coming.</summary>
     public double BadDayEndS { get; init; } = double.NaN;
     public double BadDayInSols { get; init; } = double.NaN;
@@ -400,6 +409,12 @@ public sealed record CrewSnap(int Alive, int Dead, double MinO2, double MinWater
     public int MoodCauseN { get; init; }
     /// <summary>Bad days had in this colony so far.</summary>
     public int BadDays { get; init; }
+    /// <summary>Of those alive, how many are too young to work; and how many babies due soon have no bunk to come to.</summary>
+    public int Children { get; init; }
+    public int BabyBunksShort { get; init; }
+    /// <summary>What keeps anyone from having a child now, and the forecast's word if it was that (Room).</summary>
+    public BirthHold BirthHold { get; init; }
+    public string BirthWhy { get; init; } = "";
 }
 
 /// <summary>The ledgers. Mass: what the colony held at the start, holds now, let out (vents, leaks, spills), took in from Mars through

@@ -179,6 +179,7 @@ public sealed partial class Colony
         InitStorm();
         InitFlare();
         InitPeople();
+        InitBirths();
         Scratch(m);
         int S = m.SiteId.Length;
         _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S];
@@ -367,6 +368,7 @@ public sealed partial class Colony
             if (o is DepotOrder dpo) DepotBuy(dpo);
             if (o is SeatVerdictOrder sv) TakeSeatVerdict(sv);
             if (o is LandVerdictOrder lv) TakeLandVerdict(lv);
+            if (o is BirthVerdictOrder bv) TakeBirthVerdict(bv);
             if (o is CrewOrder or RestOrder or GoOrder or StopOrder) CrewOrderTaken(o);
             if (o is VehicleRouteOrder or VehicleGoOrder or VehicleHomeOrder) VehicleOrderTaken(o);
             if (o is LabOrder lo) LabOrderTaken(lo);
@@ -375,7 +377,7 @@ public sealed partial class Colony
         PrioritiesFromPlan();
         if (layout != null) Relayout(layout);
         SeatsFromPlan();
-        _bunksFreeAtInputs = Math.Max(0, BunksOn(0) - _siteAlive[0]);
+        _bunksFreeAtInputs = BunksFreeOn(0);
     }
 
     /// <summary>The solver's question for this tick, from the state as it stands. Changes nothing but the question (and the generators' W).</summary>

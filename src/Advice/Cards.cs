@@ -158,6 +158,7 @@ public static class Cards
         if (c.ByYou) return OrderLine(c, jobFor);
         if (!double.IsNaN(c.BadDayEndS) && c.Job is CrewJob.None or CrewJob.Use or CrewJob.Eat)
             return $"Having a bad day ({Deck.MoodReasons(s, c, 2)}): off work until {Deck.SolClock(s, c.BadDayEndS / s.SolS)}. Life support repairs and your orders still come first";
+        if (c.Child && c.Job is CrewJob.None) return string.Format(System.Globalization.CultureInfo.InvariantCulture, "A child: they eat, sleep and play indoors, and join the work sol {0:0}", c.GrownSol);
         if (c.OrderWaiting) return c.CarryKg > 0 ? "Your order is next: after the load in their hands is put down" : "Your order is next";
         return c.Job switch
         {

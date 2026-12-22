@@ -24,6 +24,7 @@ public static partial class Deck
     {
         var alive = crew.Where(c => c.Alive).ToList();
         if (alive.Count == 0) return NoIntent;
+        if (alive.All(c => c.Child)) return Refuse(alive.Count == 1 ? $"{alive[0].Name} is a child: too young to work or go out" : "Children: too young to work or go out");
         string who = alive.Count == 1 ? "" : $" ({alive.Count})";
         var home = s.Buildings.FirstOrDefault(x => x.Id == alive[0].HomeId);
         if (b == null)

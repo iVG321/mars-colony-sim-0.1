@@ -58,7 +58,7 @@ public sealed partial class Colony
         if (m.UBuilding.Length == 0 || FlareHold || _cNap[i] || Sick(i)) return false;
         var p = m.Data.People;
         int s = _home[i];
-        bool wash = _nClean[i] < p.Num("wash_below"), work = _nFit[i] < p.Num("exercise_below");
+        bool wash = _nClean[i] < p.Num("wash_below"), work = _nFit[i] < p.Num("exercise_below") && !Child(i);
         if (!wash && !work || LifeRepairWaits(s)) return false;
         wash = wash && UseHeld(s, Model.UseWash) == PlaceHold.None; work = work && UseHeld(s, Model.UseExercise) == PlaceHold.None;
         double hour = LocalHourAt(t), left = Math.Min(((NextMealH(i, t) - hour) % 24 + 24) % 24, ((_sleepFrom - hour) % 24 + 24) % 24) * m.SolS / 24;

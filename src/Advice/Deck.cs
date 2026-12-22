@@ -180,7 +180,7 @@ public static partial class Deck
         cells.Add(new StripCell("crew", "CREW", crew.Alive.ToString(Inv), crew.Dead > 0 ? "alive" : "", crew.Dead > 0 ? crew.Dead.ToString(Inv) : "", crew.Dead > 0 ? "dead" : "",
             crewAux, f == null ? Tone.Calm : deathNear ? LeadTone(deathAt, data) : Tone.Good, new[]
             {
-                new DeckRow("Alive", crew.Alive.ToString(Inv)),
+                new DeckRow("Alive", AliveWords(crew)),
                 new DeckRow("Dead", crew.Dead.ToString(Inv), crew.Dead > 0 ? Tone.Critical : Tone.Calm),
                 new DeckRow("Lowest O₂ / water / food", string.Format(Inv, "{0:0}% / {1:0}% / {2:0}%", crew.MinO2 * 100, crew.MinWater * 100, crew.MinFood * 100)),
                 ColonyMoodRow(s),
@@ -448,13 +448,16 @@ public static partial class Deck
             if (st.TryGetValue(l.Id, out var x)) stores.Add(new DeckRow(x.Name, string.Format(Inv, "{0:0} / {1:0} kg", x.Level, x.Capacity)));
         var crew = new List<DeckRow>
         {
-            new("Alive", s.Crew.Alive.ToString(Inv)),
+            new("Alive", AliveWords(s.Crew)),
             new("Dead", s.Crew.Dead.ToString(Inv), s.Crew.Dead > 0 ? Tone.Critical : Tone.Calm),
             new("Asleep now", s.Colonists.Count(c => c.Doing == CrewDoing.Sleeping).ToString(Inv)),
             new("Outside now", s.Colonists.Count(c => c.Alive && c.Outside).ToString(Inv)),
             new("Rest (mean)", string.Format(Inv, "{0:0}%", s.Crew.MeanSleep * 100)),
         };
-        if (s.Crew.Alive > 0) crew.Insert(0, ColonyMoodRow(s));
+        if (s.Crew.Alive > 0) crew.Insert(0, ColonyMoodRow(s) is var mr && mr.Right.Contains(':') ? mr with { Left = "Mood: " + mr.Right, Right = "" } : mr); // a long line wraps only with nothing beside it
+        if (s.Colonists.Where(c => c.Alive && !double.IsNaN(c.DueSol)).ToList() is { Count: > 0 } due)
+            crew.Insert(2, new DeckRow("Babies on the way", string.Format(Inv, "{0}, sol {1:0}", due.Count, due.Min(c => c.DueSol)), Tone.Good, string.Join(", ", due.OrderBy(c => c.DueSol).Take(6).Select(c => $"{c.Name} sol {c.DueSol:0}"))));
+        else if (BabyRow(s) is { } babies) crew.Add(babies);
         // the air column carries the heat: every room's own temperature, coldest first (a few by name)
         air.Add(new DeckRow("Outside air", Cdeg(s.OutsideK)));
         foreach (var v in s.Volumes.OrderBy(v => v.TempK).Take(4))
@@ -654,13 +657,14 @@ public static partial class Deck
             : c.ByYou || !double.IsNaN(c.BadDayEndS) ? Tone.Notice : Tone.Good;
         var work = new List<DeckRow>();
         for (int w = 0; w < WorkKind.Names.Length; w++)
-            work.Add(new DeckRow(Cap(WorkKind.Names[w]), Level(c.Priorities.Count > w ? c.Priorities[w] : WorkKind.Normal), Tone.Calm,
-                "Their priority for this work: 1 first, 2 normal, 3 last, – never. Set it in the Jobs tab (J)"));
+            work.Add(new DeckRow(Cap(WorkKind.Names[w]), c.Child ? "–" : Level(c.Priorities.Count > w ? c.Priorities[w] : WorkKind.Normal), Tone.Calm,
+                c.Child ? string.Format(Inv, "A child does no work; grown sol {0:0}", c.GrownSol) : "Their priority for this work: 1 first, 2 normal, 3 last, – never. Set it in the Jobs tab (J)"));
         var cols = new List<DeckColumn> { new("DOING", where) };
         if (c.Alive) cols.Add(MoodColumn(s, c));
         cols.Add(new("NEEDS", needs)); cols.Add(new("WORK", work));
         if (OrderRows(s, c) is { Count: > 0 } order) cols.Insert(0, new DeckColumn("YOUR ORDER", order));
         string who = c.Traits.Count > 0 ? string.Join(", ", c.Traits.Select(t => t.Label)) : "Colonist";
+        if (c.Child) who = string.Format(Inv, "Child, {0} old · {1}", Sols(s.Sol - c.BornSol), who); else if (!double.IsNaN(c.BornSol)) who = "Mars-born · " + who;
         return new DeckCard(c.Name, c.Outside ? who + " · outside, suited" : who, Status(c, s.TimeS), tone, card.Why, "crew", cols);
     }
 
@@ -740,6 +744,7 @@ public static partial class Deck
         OrderEndWhy.NothingToCarry => ("can't: nothing on the pad for a site", Tone.Warning),
         OrderEndWhy.PlantIdle => ("can't: the plant has no work now", Tone.Warning),
         OrderEndWhy.Gone => ("can't: the building is gone", Tone.Warning),
+        OrderEndWhy.TooYoung => ("can't: a child, too young to work", Tone.Warning),
         OrderEndWhy.Holed => ("can't: a hole in its hull, nobody goes in till it is mended", Tone.Warning),
         _ => ("", Tone.Calm),
     };
@@ -747,7 +752,7 @@ public static partial class Deck
     static string ShortEnd(OrderEndSnap e) => e.Why switch
     {
         OrderEndWhy.Done => "done", OrderEndWhy.Stopped => "stopped", OrderEndWhy.NoKit => "can't: no kit",
-        OrderEndWhy.NothingToCarry => "can't: pad empty", OrderEndWhy.PlantIdle => "can't: no work", OrderEndWhy.Gone => "can't: gone", OrderEndWhy.Holed => "can't: holed", _ => "",
+        OrderEndWhy.NothingToCarry => "can't: pad empty", OrderEndWhy.PlantIdle => "can't: no work", OrderEndWhy.Gone => "can't: gone", OrderEndWhy.Holed => "can't: holed", OrderEndWhy.TooYoung => "can't: too young", _ => "",
     };
 
     /// <summary>The toast after a Jobs cell click: who, which work, the new level and what it does to them.</summary>

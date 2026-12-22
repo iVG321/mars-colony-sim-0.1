@@ -31,7 +31,7 @@ public static partial class Deck
     static string Cheer(MoodTerm t) => t switch
     {
         MoodTerm.Food => "well fed", MoodTerm.Water => "water to spare", MoodTerm.Rest => "well rested", MoodTerm.Comfort => "a comfortable home", MoodTerm.Company => "good company", MoodTerm.Clean => "clean",
-        MoodTerm.FreshFood => "fresh food", MoodTerm.Goal => "a goal met", MoodTerm.Exercise => "a good workout", MoodTerm.Nature => "a sunny nature", _ => "",
+        MoodTerm.FreshFood => "fresh food", MoodTerm.Goal => "a goal met", MoodTerm.Exercise => "a good workout", MoodTerm.Nature => "a sunny nature", MoodTerm.Birth => "a baby born", _ => "",
     };
 
     /// <summary>The top reasons for a mood, the way it leans first: a low one names what is wrong, a good one what is right.</summary>
@@ -58,9 +58,10 @@ public static partial class Deck
         {
             new(MoodLine(s, c), "", MoodTone(c.Feeling), speed),
             new("Mood", string.Format(Inv, "{0:0}%{1}", c.Mood * 100, way), MoodTone(c.Feeling), string.Format(Inv, "Heading for {0:0}% as things stand: a mood takes a few sols to follow. ", c.MoodTo * 100) + speed),
-            new("Builds, researches", string.Format(Inv, "{0:0}% speed", c.BuildSpeed * 100), c.BuildSpeed < 0.9 ? Tone.Notice : Tone.Calm, speed),
+            new("Builds, researches", c.Child ? "when grown" : string.Format(Inv, "{0:0}% speed", c.BuildSpeed * 100), c.BuildSpeed < 0.9 ? Tone.Notice : Tone.Calm, speed),
         };
         rows.InsertRange(1, BadDayRows(s, c));
+        if (!double.IsNaN(c.DueSol)) rows.Insert(1, new DeckRow("Expecting", "due " + SolClock(s, c.DueSol), Tone.Good, "They work as before. The colony keeps a bunk for the baby from some sols ahead"));
         foreach (var (label, says) in c.Traits) rows.Add(new DeckRow(label, "", Tone.Calm, says));
         foreach (var (x, k) in c.Pulls.Select((x, k) => ((double)x, k)).Where(p => Math.Abs(p.Item1) >= SayFrom).OrderByDescending(p => Math.Abs(p.Item1)).Take(5))
             rows.Add(new DeckRow(Cap(x < 0 ? Grumble(s, (MoodTerm)k, c.LandedSol) : Cheer((MoodTerm)k)), string.Format(Inv, "{0}{1:0}", x < 0 ? "−" : "+", Math.Abs(x) * 100), x < 0 ? Tone.Notice : Tone.Calm, "What it adds to where their mood is heading, in points of a hundred"));
@@ -82,6 +83,32 @@ public static partial class Deck
             yield return new DeckRow("A bad day", "until " + SolClock(s, c.BadDayEndS / s.SolS), Tone.Notice, "They downed tools and went home. They eat, sleep and see people, and go back to work a little better for it. Life support repairs and your orders still come first");
         else if (!double.IsNaN(c.BadDayInSols))
             yield return new DeckRow("A bad day is coming", c.BadDayInSols < 0.1 ? "any hour" : $"in {Sols(c.BadDayInSols)}", Tone.Notice, "Fed up too long, they will down tools for a sol. What lifts their mood back over the line stops it");
+    }
+
+    static string AliveWords(CrewSnap c) => c.Alive.ToString(Inv) + (c.Children > 0 ? $" ({c.Children} {(c.Children == 1 ? "child" : "children")})" : "");
+
+    /// <summary>Whether anyone would have a child now, and what is missing if not.</summary>
+    static DeckRow? BabyRow(ColonySnapshot s) => s.Crew.Alive == 0 || s.Crew.BirthHold == BirthHold.Off ? null : new DeckRow("Babies", s.Crew.BirthHold switch
+        {
+            BirthHold.Mood => "when the crew are happier", BirthHold.Share => "enough children for now", BirthHold.Bunk => "when a bunk is spare", BirthHold.Room => "not yet", _ => "there is room for one",
+        }, Tone.Calm, "A couple may have a child while the crew are content, a bunk is spare (crew ships on the way have theirs kept) and the air, food and water would carry one more. " + (s.Crew.BirthWhy.Length > 0 ? Cap(s.Crew.BirthWhy) + ". " : "") + "A child eats, drinks and breathes, and starts to work when grown");
+
+    /// <summary>Babies, in what needs you: somebody expecting, a birth, a child grown up (a few sols each), and a baby due soon with no bunk to come to.</summary>
+    static IEnumerable<Need> BirthNeeds(ColonySnapshot s, ForecastSnapshot? f, GameData data, Dictionary<string, StoreSnap> st)
+    {
+        double say = data.People.Num("birth_say_sols"), ahead = data.People.Num("gestation_days") * 86400 / s.SolS;
+        if (s.Crew.BabyBunksShort > 0 && s.Colonists.Where(c => c.Alive && !double.IsNaN(c.DueSol)).MinBy(c => c.DueSol) is { } next)
+            yield return HomeOffer(s, f, data, st, livesHang: false).On(new Need(string.Format(Inv, "{0} expects a baby sol {1:0}", next.Name, next.DueSol),
+                "no free bunk for it: born without one, it lives crowded and low", Tone.Notice, "crew", null));
+        foreach (var c in s.Colonists.Where(c => c.Alive))
+        {
+            if (!double.IsNaN(c.DueSol) && s.Sol - (c.DueSol - ahead) <= say)
+                yield return new Need($"{c.Name} is expecting", string.Format(Inv, "a baby due sol {0:0}: one more to house, feed and breathe for", c.DueSol), Tone.Good, "crew", null);
+            else if (!double.IsNaN(c.BornSol) && s.Sol - c.BornSol <= say)
+                yield return new Need($"{c.Name} was born", string.Format(Inv, "a child of Mars. They eat, drink and breathe like the rest, and join the work sol {0:0}", c.GrownSol), Tone.Good, "crew", null);
+            else if (!double.IsNaN(c.GrownSol) && !c.Child && s.Sol - c.GrownSol <= say)
+                yield return new Need($"{c.Name} has grown up", "they work with the rest from now on", Tone.Good, "crew", null);
+        }
     }
 
     /// <summary>The colony's mood in what needs you, a notice at most: a bad day on or coming, by name and why; else once a good share of the crew

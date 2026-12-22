@@ -338,7 +338,7 @@ public sealed partial class Colony
     /// <summary>Why the site has too few free built bunks for this many more crew, or null (an unbuilt kit counts for nothing).</summary>
     string? NoBunks(int site, int more)
     {
-        int free = Math.Max(0, BunksOn(site) - _siteAlive[site]);
+        int free = BunksFreeOn(site);
         return free < more ? $"{free} of {more} bunk{(more == 1 ? "" : "s")} free" : null;
     }
 
@@ -392,13 +392,9 @@ public sealed partial class Colony
         if (_shSeats[s] > 0) AddColonists(_shSeats[s], site, _shX[s], _shY[s], t);
     }
 
-    /// <summary>New crew off a lander: permanent people from this moment (ARCHITECTURE section 6), born where they step down, outside and
-    /// suited, who walk to their home's airlock. Homes: free built bunks first; a ship forced down on empty supplies crowds the base.</summary>
-    void AddColonists(int k, int site, double x, double y, double t)
+    /// <summary>Room for k more colonists in every column (a landing, a birth).</summary>
+    void GrowCrew(int k, int site, double t)
     {
-        var m = M;
-        var crew = m.Data.Crew;
-        int n0 = _alive.Length;
         _name = Grow(_name, k, ""); _home = Grow(_home, k, site); _slot = Grow(_slot, k, 0); _alive = Grow(_alive, k, true);
         _nO2 = Grow(_nO2, k, 1.0); _nWater = Grow(_nWater, k, 1.0); _nFood = Grow(_nFood, k, 1.0); _nSleep = Grow(_nSleep, k, 1.0); _nWarm = Grow(_nWarm, k, 1.0);
         _cPhase = Grow(_cPhase, k, AtPlace); _cAt = Grow(_cAt, k, 0); _cGoal = Grow(_cGoal, k, 0); _cOut = Grow(_cOut, k, true);
@@ -408,6 +404,16 @@ public sealed partial class Colony
         GrowOrders(k, t);
         _cVia = Grow(_cVia, k * ViaMax * 2, 0.0); _cViaN = Grow(_cViaN, k, (byte)0);
         GrowHomes(k);
+    }
+
+    /// <summary>New crew off a lander: permanent people from this moment (ARCHITECTURE section 6), born where they step down, outside and
+    /// suited, who walk to their home's airlock. Homes: free built bunks first; a ship forced down on empty supplies crowds the base.</summary>
+    void AddColonists(int k, int site, double x, double y, double t)
+    {
+        var m = M;
+        var crew = m.Data.Crew;
+        int n0 = _alive.Length;
+        GrowCrew(k, site, t);
         for (int i = n0; i < n0 + k; i++)
         {
             int home = site;
@@ -531,7 +537,7 @@ public sealed partial class Colony
             NextWindow = _window, LaunchSol = LaunchS(_window) / m.SolS, LaunchHeld = LaunchHeldByParked, Note = _earthNote,
             ManifestSeats = ManifestSeats, SeatFor = _seatFor, SeatOk = _seatOk, SeatWhy = _seatWhy,
             ManifestKg = manKg, FleetCargoKg = fleetKg, FleetSeats = fleetSeats,
-            Depot = depot.Lines, Drops = depot.Drops, DepotNote = _dpNote, BunksFree = Math.Max(0, BunksOn(0) - _siteAlive[0]), DropSols = e.DepotDropS / m.SolS, DescentSols = e.DepotDescentS / m.SolS,
+            Depot = depot.Lines, Drops = depot.Drops, DepotNote = _dpNote, BunksFree = BunksFreeOn(0), DropSols = e.DepotDropS / m.SolS, DescentSols = e.DepotDescentS / m.SolS,
         };
     }
 }

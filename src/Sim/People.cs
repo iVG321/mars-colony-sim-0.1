@@ -83,10 +83,12 @@ public sealed partial class Colony
         if (T == 0) return;
         for (int i = from; i < _mood.Length; i++)
         {
+            bool mars = _bornS.Length > i && _bornS[i] >= 0;
             int a = Math.Min(T - 1, (int)(Draw(DrawPerson, i, 0) * T));
-            _trait[2 * i] = (byte)(a + 1);
+            if (mars && p.Traits[a].FromEarth) a = (a + 1) % T; // nobody born here misses Earth
+            _trait[2 * i] = (byte)(a + 1); _trait[2 * i + 1] = 0;
             if (Draw(DrawPerson, i, 1) >= p.Num("two_traits_share")) continue;
-            var others = Enumerable.Range(0, T).Where(b => b != a && !p.Traits[a].Clash.Contains(p.Traits[b].Id) && !p.Traits[b].Clash.Contains(p.Traits[a].Id)).ToArray();
+            var others = Enumerable.Range(0, T).Where(b => b != a && !(mars && p.Traits[b].FromEarth) && !p.Traits[a].Clash.Contains(p.Traits[b].Id) && !p.Traits[b].Clash.Contains(p.Traits[a].Id)).ToArray();
             if (others.Length > 0) _trait[2 * i + 1] = (byte)(others[Math.Min(others.Length - 1, (int)(Draw(DrawPerson, i, 2) * others.Length))] + 1);
         }
     }
@@ -117,6 +119,7 @@ public sealed partial class Colony
         long hour = (long)Math.Floor(t / 3600);
         if (hour == _moodHour) return;
         _moodHour = hour;
+        BirthsStep(t, 3600);
         var m = M; var p = m.Data.People;
         int n = _alive.Length, V = m.VolumeCount;
         if (n == 0) return;
@@ -156,6 +159,7 @@ public sealed partial class Colony
         }
 
         double content = p.Num("content"), meet = 1 - Math.Exp(-dt / (p.Num("company_meet_h") * 3600)), fade = K("company_fade_sols"), comfortK = K("comfort_settle_sols"), cleanK = K("clean_settle_sols"), moodK = K("mood_settle_sols"), fitK = K("exercise_fade_sols"), fitPull = p.Num("exercise_high");
+        double birth = BirthJoy(t);
         double noBunk = p.Num("no_bunk"), crowded = p.Num("crowded"), roomy = p.Num("roomy_m3"), tight = p.Num("crowded_m3"), coldHome = p.Num("cold_home"), coldK = p.Num("cold_home_k");
         double wipes = p.Num("clean_wipes"), dry = p.Num("clean_dry"), danger = p.Num("danger"), dangerAt = p.Num("danger_level"), feverPull = p.Num("storm_fever") * _fever, freshPull = p.Num("fresh_food");
         var span = new (double Low, double High)[] { Span("food"), Span("water"), Span("rest"), Span("comfort"), Span("company"), Span("clean") };
@@ -198,6 +202,7 @@ public sealed partial class Colony
             Set(MoodTerm.Grief, grief);
             Set(MoodTerm.Exercise, fitPull * _nFit[i]);
             Set(MoodTerm.Goal, joy);
+            Set(MoodTerm.Birth, birth);
             if (_nO2[i] < dangerAt || _nWarm[i] < dangerAt) Set(MoodTerm.Danger, danger);
             double nature = 0;
             for (int k = 0; k < 2; k++) if (_trait[2 * i + k] is var tr && tr > 0) nature += p.Traits[tr - 1].Mood;
@@ -235,7 +240,7 @@ public sealed partial class Colony
         int on = 0, most = Math.Max(1, (int)(p.Num("bad_day_most_share") * alive));
         for (int i = 0; i < _mood.Length; i++)
         {
-            if (!_alive[i]) { _badTill[i] = 0; continue; }
+            if (!_alive[i] || Child(i)) { _badTill[i] = _lowS[i] = 0; continue; } // a child has no tools to down
             if (BadDay(i) && t >= _badTill[i])
             {
                 _badTill[i] = 0; _badRest[i] = t + p.Num("bad_day_rest_sols") * M.SolS; _lowS[i] = 0;

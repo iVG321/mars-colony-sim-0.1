@@ -230,6 +230,8 @@ public sealed class PeopleDef
     public static int WeightCount => Weighs.Length;
     public required IReadOnlyDictionary<string, double> Values { get; init; }
     public required IReadOnlyList<TraitDef> Traits { get; init; }
+    /// <summary>First names for the Mars-born, in order.</summary>
+    public required IReadOnlyList<string> BornNames { get; init; }
     public double Num(string key) => Values.TryGetValue(key, out var v) ? v : throw new DataException($"people.json is missing '{key}'");
 
     IReadOnlyList<(string, string)>[]? _pairs;
@@ -244,7 +246,7 @@ public sealed class PeopleDef
 
 /// <summary>A trait: its name, what it means, a standing shift of the mood, how much each pull counts (PeopleDef.Weighs order; DownOnly: only what pulls them down) and which traits
 /// it never goes with.</summary>
-public sealed record TraitDef(string Id, string Label, string Says, double Mood, double[] Weights, bool DownOnly, IReadOnlyList<string> Clash);
+public sealed record TraitDef(string Id, string Label, string Says, double Mood, double[] Weights, bool DownOnly, IReadOnlyList<string> Clash, bool FromEarth = false);
 
 public sealed class PlacedBuilding
 {
