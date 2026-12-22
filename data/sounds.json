@@ -1,0 +1,90 @@
+{
+  "_about": "What the game sounds like (view only: nothing here touches a run). The files are in game/sound, made by tools/sound/make_sounds.py. Mars air is thin, so everything outside is muffled and quiet; a warm hum is what a powered room gives you. A machine is heard only while it runs, so a stopped one goes quiet and a blackout takes the hum away. Buildings of a sound share one voice (the nearest count most), so 1000 colonists cost what 4 do. All levels in dB.",
+
+  "mix": {
+    "_about": "ear_m: a sound this far from the spot the camera looks at is half as loud in power; the camera's own distance counts as view_share of it. deaf_m: nothing past this. close_view_m / far_view_m: the camera distance at which you are fully in among the machines, and the one from which walls stand between you and them. walls_db: what a wall takes off a machine indoors. room_edge_m: how far outside a room its hum still reaches.",
+    "ear_m": 22, "view_share": 0.55, "deaf_m": 170, "close_view_m": 26, "far_view_m": 68, "walls_db": -11, "room_edge_m": 5,
+    "_filters": "Cut-off of the low-pass on the outside, with the camera in the open, in a room, and in a full storm; and on the inside through walls and in the room.",
+    "outside_hz": 1500, "outside_in_room_hz": 380, "storm_hz": 2800, "walls_hz": 650, "room_hz": 11000,
+    "_time": "world_db: the whole world against the signals and the console. paused_db: the world while the clock stands. fast_db: machines and events per step of speed over 1x. fast_gap: how much longer the least gap between repeats gets per step.",
+    "world_db": 3, "paused_db": -15, "menu_db": -9, "fast_db": -1.5, "fast_gap": 0.6,
+    "fade_s": 0.6, "voices": 9, "boots_view_m": 42, "boots_top_speed": 2, "stride_s": 0.4
+  },
+
+  "beds": { "wind": "wind", "storm": "storm", "room": "room" },
+
+  "_sounds": "files: one is drawn each time, never the last one again. bus: world, signals or interface. db: its level. loop: runs on. jitter: how far the pitch wanders per play. gap_s: the least time between two plays. lead_s: how long before the moment it belongs to it starts (a ship is heard coming down).",
+  "sounds": {
+    "wind":       { "files": ["wind.ogg"], "bus": "world", "db": -9, "loop": true },
+    "storm":      { "files": ["storm.ogg"], "bus": "world", "db": -3.5, "loop": true },
+    "room":       { "files": ["room.wav"], "bus": "world", "db": -5, "loop": true },
+
+    "fan":        { "files": ["fan.ogg"], "bus": "world", "db": -9, "loop": true },
+    "pump":       { "files": ["pump.ogg"], "bus": "world", "db": -6, "loop": true },
+    "compressor": { "files": ["compressor.ogg"], "bus": "world", "db": -5, "loop": true },
+    "reactor":    { "files": ["reactor.wav"], "bus": "world", "db": -6, "loop": true },
+    "furnace":    { "files": ["furnace.ogg"], "bus": "world", "db": -4, "loop": true },
+    "drill":      { "files": ["drill.ogg"], "bus": "world", "db": -5, "loop": true },
+    "rotor":      { "files": ["rotor.ogg"], "bus": "world", "db": -5, "loop": true },
+    "grow":       { "files": ["grow.ogg"], "bus": "world", "db": -4, "loop": true },
+    "workshop":   { "files": ["workshop.ogg"], "bus": "world", "db": -7, "loop": true },
+    "tools":      { "files": ["tools.ogg"], "bus": "world", "db": -5, "loop": true },
+    "rover":      { "files": ["rover.ogg"], "bus": "world", "db": -5, "loop": true },
+    "leak":       { "files": ["leak.ogg"], "bus": "world", "db": -4, "loop": true },
+
+    "lock_out":   { "files": ["lock_out_1.ogg", "lock_out_2.ogg"], "bus": "world", "db": -4, "jitter": 0.04, "gap_s": 2.5 },
+    "lock_in":    { "files": ["lock_in_1.ogg", "lock_in_2.ogg"], "bus": "world", "db": -5, "jitter": 0.04, "gap_s": 2.5 },
+    "boot_dust":  { "files": ["boot_dust_1.ogg", "boot_dust_2.ogg", "boot_dust_3.ogg", "boot_dust_4.ogg", "boot_dust_5.ogg"], "bus": "world", "db": -5, "jitter": 0.08 },
+    "boot_deck":  { "files": ["boot_deck_1.ogg", "boot_deck_2.ogg", "boot_deck_3.ogg", "boot_deck_4.ogg", "boot_deck_5.ogg"], "bus": "world", "db": -10, "jitter": 0.08 },
+    "spin_down":  { "files": ["spin_down.ogg"], "bus": "world", "db": -3, "jitter": 0.06, "gap_s": 5 },
+    "spin_up":    { "files": ["spin_up.ogg"], "bus": "world", "db": -6, "jitter": 0.06, "gap_s": 5 },
+    "built":      { "files": ["built.ogg"], "bus": "world", "db": -6, "jitter": 0.02, "gap_s": 4 },
+    "broke":      { "files": ["broke.ogg"], "bus": "world", "db": -5, "jitter": 0.05, "gap_s": 6 },
+    "puncture":   { "files": ["puncture.ogg"], "bus": "world", "db": -1, "gap_s": 3 },
+    "landing":    { "files": ["landing.ogg"], "bus": "world", "db": -12, "gap_s": 15, "lead_s": 6.05 },
+    "drop":       { "files": ["drop.ogg"], "bus": "world", "db": -4, "gap_s": 4 },
+
+    "alarm":      { "files": ["alarm.ogg"], "bus": "signals", "db": -4, "gap_s": 8 },
+    "warning":    { "files": ["warning.ogg"], "bus": "signals", "db": -4, "gap_s": 30 },
+    "clear":      { "files": ["clear.ogg"], "bus": "signals", "db": -4, "gap_s": 5 },
+    "goal":       { "files": ["goal.ogg"], "bus": "signals", "db": -3, "gap_s": 5 },
+    "birth":      { "files": ["birth.ogg"], "bus": "signals", "db": -3, "gap_s": 5 },
+    "death":      { "files": ["death.ogg"], "bus": "signals", "db": -3, "gap_s": 5 },
+
+    "click":      { "files": ["click_1.ogg", "click_2.ogg", "click_3.ogg", "click_4.ogg"], "bus": "interface", "db": -8, "jitter": 0.04, "gap_s": 0.04 },
+    "place":      { "files": ["place.ogg"], "bus": "interface", "db": -6, "jitter": 0.05, "gap_s": 0.05 },
+    "refuse":     { "files": ["refuse.ogg"], "bus": "interface", "db": -8, "gap_s": 0.2 },
+    "pause":      { "files": ["pause.ogg"], "bus": "interface", "db": -7, "gap_s": 0.1 },
+    "run":        { "files": ["run.ogg"], "bus": "interface", "db": -7, "gap_s": 0.1 }
+  },
+
+  "_buildings": "The loop each building kind makes while it runs (a building left out makes none: a panel, a battery, a tank). A site with crew at work on it makes 'site'; a hole in a hull makes 'hole'; every vehicle under way makes 'vehicle' unless its kind is named in vehicles.",
+  "buildings": {
+    "base_t1": "fan", "base_t2": "fan", "base_t3": "fan",
+    "crew_quarters": "fan", "habitat_inflatable": "fan", "habitat_vault": "fan", "habitat_gallery": "fan", "habitat_complex": "fan",
+    "wash_station": "pump", "gym": "fan", "common_room": "fan", "science_lab": "fan",
+    "oxygen_unit": "compressor", "oxygen_plant": "compressor", "oxygen_works": "compressor", "atmosphere_processor": "compressor", "atmosphere_processor_mk2": "compressor", "gas_works": "compressor",
+    "amine_scrubber": "fan", "air_plant": "fan", "hamster_wheel": "rotor",
+    "grow_module": "grow", "greenhouse": "grow", "grow_bay": "grow", "farm_hall": "grow", "algae_tanks": "grow", "protein_plant": "pump", "food_works": "pump",
+    "regolith_digger": "drill", "ice_drill": "drill", "dig_site": "drill",
+    "smelter": "furnace", "brick_press": "furnace", "soil_oven": "furnace",
+    "workshop": "workshop", "metal_shop": "workshop", "supply_works": "workshop", "polymer_plant": "compressor", "polymer_works": "compressor",
+    "ice_melter": "pump", "ice_well": "pump", "ice_pipeline": "pump", "water_recycler": "pump", "water_works": "pump",
+    "kilopower": "reactor", "kilopower_small": "reactor", "surface_reactor": "reactor", "fission_plant": "reactor",
+    "wind_turbine": "rotor", "wind_turbine_tall": "rotor", "wind_plant": "rotor"
+  },
+  "site": "tools",
+  "hole": "leak",
+  "vehicle": "rover",
+  "vehicles": {},
+  "ship": "landing",
+
+  "_events": "Ships make their own sound (ship). One sound per line of the colony's log (Snapshot LogKind). A kind left out is silent: a storm has its own bed, a flare its warning.",
+  "events": {
+    "Cargo": "drop", "Built": "built", "Broke": "broke", "Hole": "puncture",
+    "Death": "death", "Birth": "birth", "Goal": "goal", "Researched": "clear", "Mended": "clear", "StormOver": "clear", "FlareOver": "clear"
+  },
+
+  "_needs": "A new row in Needs you, by its tone. again_s: an alarm nobody has dealt with sounds again after these waits (real seconds, clock running), each quieter by again_db, then leaves you alone. quiet_s: a row that goes and comes back inside this time is not news.",
+  "needs": { "Critical": "alarm", "Warning": "warning", "again_s": [45, 120], "again_db": -5, "quiet_s": 120 }
+}

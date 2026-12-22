@@ -4,7 +4,7 @@ namespace MarsColony.View;
 
 /// <summary>
 /// The player's settings (view only), kept in user://settings.cfg and applied at start: the window, the UI scale,
-/// auto-slow on warnings and the volume (a placeholder until the game has sounds).
+/// auto-slow on warnings and the volumes.
 /// </summary>
 public static class GameSettings
 {
@@ -22,7 +22,12 @@ public static class GameSettings
     /// <summary>On: a new warning or critical row in Needs you drops the speed to SlowTo when it runs faster than SlowAbove.</summary>
     public static bool AutoSlow { get; private set; } = true;
     public const int SlowAboveIndex = 2, SlowToIndex = 1;   // ladder indices: above 3x, down to 1x (the old game's rule)
+    /// <summary>0 to 1: everything, then the world (wind, machines, boots), HALE-9's signals and the console's clicks.</summary>
     public static float Volume { get; private set; } = 0.8f;
+    public static float WorldVolume { get; private set; } = 1f;
+    public static float SignalVolume { get; private set; } = 1f;
+    public static float UiVolume { get; private set; } = 1f;
+    public static bool Muted { get; private set; }
     /// <summary>HALE-9's first lessons: on, and those already learnt.</summary>
     public static bool Lessons { get; private set; } = true;
     public static HashSet<string> LessonsLearnt { get; } = new(StringComparer.Ordinal);
@@ -38,6 +43,10 @@ public static class GameSettings
             UiScale = (float)(double)cfg.GetValue("display", "ui_scale", (double)UiScale);
             AutoSlow = (bool)cfg.GetValue("game", "auto_slow", AutoSlow);
             Volume = (float)(double)cfg.GetValue("audio", "volume", (double)Volume);
+            WorldVolume = (float)(double)cfg.GetValue("audio", "world", (double)WorldVolume);
+            SignalVolume = (float)(double)cfg.GetValue("audio", "signals", (double)SignalVolume);
+            UiVolume = (float)(double)cfg.GetValue("audio", "interface", (double)UiVolume);
+            Muted = (bool)cfg.GetValue("audio", "muted", Muted);
             Lessons = (bool)cfg.GetValue("game", "lessons", Lessons);
             foreach (var id in ((string)cfg.GetValue("game", "lessons_learnt", "")).Split(',', StringSplitOptions.RemoveEmptyEntries)) LessonsLearnt.Add(id);
         }
@@ -54,12 +63,19 @@ public static class GameSettings
     /// <summary>On: from the first one again.</summary>
     public static void SetLessons(bool on) { Lessons = on; LessonsLearnt.Clear(); Save(); }
     public static void Learnt(string id) { LessonsLearnt.Add(id); Save(); }
-    public static void SetVolume(float v) { Volume = Math.Clamp(v, 0, 1); Save(); }
+    /// <summary>A volume slider moved: heard at once, written with SaveSound when it is let go.</summary>
+    public static void SetVolumes(float all, float world, float signals, float ui)
+    {
+        (Volume, WorldVolume, SignalVolume, UiVolume) = (Math.Clamp(all, 0, 1), Math.Clamp(world, 0, 1), Math.Clamp(signals, 0, 1), Math.Clamp(ui, 0, 1));
+        SoundDesk.Current?.Volumes();
+    }
+    public static void SaveSound() => Save();
+    public static void SetMuted(bool on) { Muted = on; SoundDesk.Current?.Volumes(); Save(); }
 
     public static string WindowText => Window switch { WindowMode.Windowed => "Window", WindowMode.Maximized => "Maximized window", _ => "Fullscreen" };
     public static string SizeText => $"{Size.X} × {Size.Y}";
     public static string ScaleText => string.Format(Inv, "{0:0}%", UiScale * 100);
-    public static string VolumeText => string.Format(Inv, "{0:0}%", Volume * 100);
+    public static string VolumeText => Muted ? "off" : string.Format(Inv, "{0:0}%", Volume * 100);
 
     /// <summary>Run inside the Godot editor's Game tab: the editor owns the window's size and place (under its game bar).
     /// Maximizing or sizing it from here would push the window under that bar and cut off the bottom of the console.</summary>
@@ -104,6 +120,10 @@ public static class GameSettings
         cfg.SetValue("game", "lessons", Lessons);
         cfg.SetValue("game", "lessons_learnt", string.Join(',', LessonsLearnt));
         cfg.SetValue("audio", "volume", (double)Volume);
+        cfg.SetValue("audio", "world", (double)WorldVolume);
+        cfg.SetValue("audio", "signals", (double)SignalVolume);
+        cfg.SetValue("audio", "interface", (double)UiVolume);
+        cfg.SetValue("audio", "muted", Muted);
         if (cfg.Save(FilePath) != Error.Ok) GD.PushWarning($"Mars Colony: could not save {FilePath}");
     }
 }
