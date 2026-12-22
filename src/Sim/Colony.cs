@@ -86,9 +86,9 @@ public sealed partial class Colony
     [NotSaved] int _bumpVersion = -1;
     // scratch sized by the model, made by Scratch() in every constructor and on a relayout
     [NotSaved] int[] _dBand = null!;
-    [NotSaved] int[] _cBand = null!;
+    [NotSaved] int[] _cBand = null!;          // a converter's band with its building's bump, refreshed when bumps change
     [NotSaved] double[] _groundRate = Array.Empty<double>(); // per ground patch, this tick: kg/s its diggers would take at full run
-    double[] _groundDug = Array.Empty<double>(); // per ground patch: soil dug out of it so far (kg); the patch holds M.GroundCapKg // a converter's band with its building's bump, refreshed when bumps change
+    double[] _groundDug = Array.Empty<double>(); // per ground patch: soil dug out of it so far (kg); the patch holds M.GroundCapKg
     [NotSaved] bool[] _bOff = null!;          // per building: switched off in the plan
     [NotSaved] double[] _netLevel = null!, _fillRate = null!, _drainRate = null!;
     [NotSaved] double[] _wSpeed = null!; // per work: the crew at the seat by how fast they work (Rest.cs)
@@ -97,12 +97,12 @@ public sealed partial class Colony
     [NotSaved] double[] _mInflight = null!;                     // per material: carried towards its site (kg)
     [NotSaved] bool[] _mKitOk = null!;                          // per material: a kit the pad holds whole for this site (Build.cs CountWork)
     [NotSaved] double[] _kitClaim = null!;                      // per net: kit kg older sites claimed this tick
-    [NotSaved] readonly double[] _siteDO2, _siteDWater, _siteDFood;
+    [NotSaved] double[] _siteDO2 = null!, _siteDWater = null!, _siteDFood = null!;   // per site, this tick: what its people's air, water and food needs move by
     [NotSaved] double[] _siteO2Pa = Array.Empty<double>(), _siteCo2Pa = Array.Empty<double>(); // this tick's cabin readings, for a death's why
     int _spillVent => Array.IndexOf(M.VentLabels, "spill");
     // ---- numbers from data (rebuilt on load, so a save picks up edited data)
     [NotSaved] double[] _dustStep = null!;
-    [NotSaved] readonly double _hypoxiaPa, _hypoxiaBandPa, _co2DangerPa, _co2BandPa, _o2EmptyS, _waterEmptyS, _foodEmptyS, _sleepFrom, _sleepTo;
+    [NotSaved] double _hypoxiaPa, _hypoxiaBandPa, _co2DangerPa, _co2BandPa, _o2EmptyS, _waterEmptyS, _foodEmptyS, _sleepFrom, _sleepTo;
 
     public static Colony Create(GameData data, ScenarioDef scenario, int crewTarget = 0, ulong? seed = null)
     {
@@ -168,10 +168,7 @@ public sealed partial class Colony
             _home[i] = site; _slot[i] = _siteAlive[site]; _siteAlive[site]++;
             _alive[i] = true; _nO2[i] = _nWater[i] = _nFood[i] = _nSleep[i] = 1.0;
         }
-        _hypoxiaPa = crew.Need("hypoxia_kpa") * 1000; _o2EmptyS = crew.Need("o2_empty_s");
-        _hypoxiaBandPa = crew.Need("hypoxia_band_kpa") * 1000; _co2DangerPa = crew.Need("co2_danger_kpa") * 1000; _co2BandPa = crew.Need("co2_band_kpa") * 1000;
-        _waterEmptyS = crew.Need("water_empty_s"); _foodEmptyS = crew.Need("food_empty_s");
-        _sleepFrom = crew.Need("sleep_from_h"); _sleepTo = crew.Need("sleep_to_h");
+        NeedNumbers(crew);
 
         _genWBy = new double[m.GBuilding.Length]; _levelBefore = new double[m.StoreCount];
         InitHomes();
@@ -189,15 +186,20 @@ public sealed partial class Colony
         InitPeople();
         InitBirths();
         Scratch(m);
-        int S = m.SiteId.Length;
-        _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S];
 
         _mass0 = MassInStores() + _builtKg;
         _stored0 = EnergyInStores();
         _p.Size(m.NetCount, m.DemandCount, m.ConvCount, m.Bands);
     }
 
-    /// <summary>Per-tick scratch sized by the model (made again on a relayout).</summary>
+    void NeedNumbers(CrewDef crew)
+    {
+        _hypoxiaPa = crew.Need("hypoxia_kpa") * 1000; _o2EmptyS = crew.Need("o2_empty_s");
+        _hypoxiaBandPa = crew.Need("hypoxia_band_kpa") * 1000; _co2DangerPa = crew.Need("co2_danger_kpa") * 1000; _co2BandPa = crew.Need("co2_band_kpa") * 1000;
+        _waterEmptyS = crew.Need("water_empty_s"); _foodEmptyS = crew.Need("food_empty_s");
+        _sleepFrom = crew.Need("sleep_from_h"); _sleepTo = crew.Need("sleep_to_h");
+    }
+
     /// <summary>A net's drain target holds converter c back: always, or (spine drain_vents_only) only when c vents something out of the colony.</summary>
     bool DrainHolds(int c, int net)
     {
@@ -207,6 +209,7 @@ public sealed partial class Colony
         return false;
     }
 
+    /// <summary>Per-tick scratch sized by the model (made again on a relayout).</summary>
     void Scratch(Model m)
     {
         _dBand = new int[m.DemandCount];
@@ -219,6 +222,7 @@ public sealed partial class Colony
         _wSpeed = new double[m.WorkCount]; _wWorkers = new int[m.WorkCount]; _wBuilders = new int[m.WorkCount];
         _mHaulers = new int[m.MatCount]; _mWaiting = new int[m.MatCount]; _mInflight = new double[m.MatCount];
         _mKitOk = new bool[m.MatCount]; _kitClaim = new double[m.NetCount];
+        _siteDO2 = new double[m.SiteId.Length]; _siteDWater = new double[m.SiteId.Length]; _siteDFood = new double[m.SiteId.Length];
         HeatScratch(m);
         IndustryScratch(m);
         HomesScratch(m);
@@ -263,8 +267,7 @@ public sealed partial class Colony
         _mass0 = o._mass0; _massRounding = o._massRounding; _eGen = o._eGen; _eUsed = o._eUsed; _eLoss = o._eLoss;
         _eCurtailed = o._eCurtailed; _stored0 = o._stored0; _energyRounding = o._energyRounding;
         _vented = (double[])o._vented.Clone(); _groundDug = (double[])o._groundDug.Clone();
-        _hypoxiaPa = o._hypoxiaPa; _hypoxiaBandPa = o._hypoxiaBandPa; _co2DangerPa = o._co2DangerPa; _co2BandPa = o._co2BandPa; _o2EmptyS = o._o2EmptyS; _waterEmptyS = o._waterEmptyS; _foodEmptyS = o._foodEmptyS;
-        _sleepFrom = o._sleepFrom; _sleepTo = o._sleepTo;
+        NeedNumbers(M.Data.Crew);
         _genWBy = new double[M.GBuilding.Length]; _levelBefore = new double[M.StoreCount];
         CopyHomes(o);
         CopyWalk(o);
@@ -282,8 +285,6 @@ public sealed partial class Colony
         CopyExpeditions(o);
         CopyStaff(o);
         Scratch(M);
-        int S = M.SiteId.Length;
-        _siteDO2 = new double[S]; _siteDWater = new double[S]; _siteDFood = new double[S];
         // the last tick's question and answer, so a copy shows (and saves) the same picture
         CopyPlain(o._p, _p); CopyPlain(o._r, _r);
         _cHeld = (byte[])o._cHeld.Clone(); _cHeldNet = (int[])o._cHeldNet.Clone();
