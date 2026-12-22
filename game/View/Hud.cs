@@ -157,7 +157,7 @@ public sealed partial class Hud : CanvasLayer
             if (Deck.Upgrade(s, _data, b) is { } up)
                 levers.Add(new DeckKey("upgrade:" + b.Id, "Upgrade", "", up.No != null ? $"To {up.To.Name}: {up.Cost}. {up.No}" : $"{up.To.Name}: {up.To.Blurb} Takes {up.Cost}. It runs on while they build", up.No == null));
             string? thumb = _data.Buildings.TryGetValue(b.Kind, out var def) ? Thumb(def.Model) : null;
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Building(s, b), thumb, levers, needs.Count, "");
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Building(s, b, _data), thumb, levers, needs.Count, "");
         }
         else if (sel.Colonist is { } c)
         {

@@ -54,6 +54,7 @@ public partial class GameSession : Node3D
     ShipLayer _ships = null!;
     VehicleLayer _vehicles = null!;
     readonly SiteLayer _siteMarks = new();
+    WearLayer? _wear;
     // a survey route being drawn for the picked vehicle: its points (a new list on every change), and the route card's answer for it
     List<(double X, double Y)>? _route;
     RouteCostSnap? _routeCost;
@@ -567,10 +568,20 @@ public partial class GameSession : Node3D
                     Said?.Invoke(Deck.LockWords(tm, lk, _data));
                     _hud.Tech.Show(lk.Node); _hudDirty = true;
                 }
-                else if (id.StartsWith("place:", StringComparison.Ordinal)) { _placing = _placing == id[6..] ? null : id[6..]; _placeRot = _ghostRot = 0; _turnedByHand = false; _ghostPinned = null; if (_placing == null) _ghost.Visible = false; }
+                else if (id.StartsWith("place:", StringComparison.Ordinal)) { _placing = _placing == id[6..] ? null : id[6..]; _placeRot = _ghostRot = 0; _turnedByHand = false; _ghostPinned = null; if (_placing == null) _ghost.Visible = false; ShowWhereItGoes(s); }
                 break;
         }
         _hudDirty = true;
+    }
+
+    /// <summary>A building that stands on a deposit out on the map (an ice well): the camera goes to the biggest one found, unless it is in view already.</summary>
+    void ShowWhereItGoes(ColonySnapshot s)
+    {
+        if (_placing == null || !_data.Buildings.TryGetValue(_placing, out var def) || def.DigsFamily is not { } family) return;
+        if (s.Scout?.Found.Where(f => f.Family == family).OrderByDescending(f => f.WaterKg).FirstOrDefault() is not { } spot) return;
+        var at = new Vector3((float)spot.X, 0, (float)-spot.Y);
+        if (_rig.Focus.DistanceTo(at) < spot.RadiusM + 40) return;
+        _rig.Focus = at; _rig.ZoomTo(Mathf.Max(90f, (float)spot.RadiusM));
     }
 
     string Tab => _hud.Tab;
@@ -631,6 +642,7 @@ public partial class GameSession : Node3D
             if (_viewSpot != spot) { _viewSpot = spot; _viewWords = ColonyHost.ViewTaken(_data, s, def.Id, x, y, rot) is { } v ? string.Format(Inv, "\nshuts in the {0}: its windows go from {1:0}% open to {2:0}%", v.Home, v.Now * 100, v.Then * 100) : ""; }
             words += _viewWords;
         }
+        if (Why.FarPlace(def, x, y, _placeCheck, s, _data) is { Length: > 0 } far) words += ". " + far;
         if (words != _placeWords) { _placeWords = words; _hudDirty = true; }
         var blocker = _placeCheck.BlockerId != null ? s.Buildings.FirstOrDefault(b => b.Id == _placeCheck.BlockerId) : null;
         _ghost.Show(def, _data, x, y, rot, _placeCheck, words, blocker, _buildings.HeightOfKind(def.Id));
@@ -706,6 +718,7 @@ public partial class GameSession : Node3D
             _locks.Apply(s);
             _world.Apply(s);
             _holes.Apply(s);
+            (_wear ??= new WearLayer(_world.Terrain)).Apply(s.Roads);
             _buildings.Apply(s, _world.Night);
             _buildings.CabinLights(s, _world.Night);
             _buildings.Labels(s, Tags(s));

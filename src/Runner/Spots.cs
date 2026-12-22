@@ -38,10 +38,13 @@ public static class Spots
             {
                 double a = -Math.PI / 2 + 2 * Math.PI * k / n;
                 double x = Math.Round((cx + r * Math.Cos(a)) * 2) / 2, y = Math.Round((cy + r * Math.Sin(a)) * 2) / 2;
+                double rot = 0;
                 var c = ColonyHost.CheckPlace(data, s, kind, x, y, 0, world);
+                // a vehicle pad whose open end faces a building: turned about, as the ghost's words tell the player
+                if (c.Problem is PlaceProblem.Yard) c = ColonyHost.CheckPlace(data, s, kind, x, y, rot = 180, world);
                 if (!c.Ok) continue;
-                if (c.Level.WorkS <= littleS) return (x, y, 0);
-                if (c.Level.WorkS < leastS) (leastS, least) = (c.Level.WorkS, (x, y, 0));
+                if (c.Level.WorkS <= littleS) return (x, y, rot);
+                if (c.Level.WorkS < leastS) (leastS, least) = (c.Level.WorkS, (x, y, rot));
             }
         }
         return least;

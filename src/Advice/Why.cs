@@ -103,6 +103,10 @@ public static class Why
         if (main.Reason is CutWhy.Short or CutWhy.InputShort && (main.Reason == CutWhy.InputShort ? main.LimitResource ?? main.Resource : main.Resource) != "power"
             && b.Parts.FirstOrDefault(p => p.Name == main.Part) is { } part && PartState(b, part, cuts) is { } waits)
             return $"{(main.Part == b.Name || b.Parts.Count == 1 ? b.Name : $"{b.Name} ({main.Part})")} {waits}";
+        if (b.OwnGrid && main.Resource == "power" && b.Pool is { Frozen: true } ice)
+            return $"{b.Name} {(ice.First ? "waiting: its first pool is still melting" : "off: the pool froze")}, it needs power beside it";
+        if (b.OwnGrid && main.Resource == "power" && main.Reason is (CutWhy.BatteryFloor or CutWhy.Short or CutWhy.StoreRate))
+            return $"{who} {state}: its battery is down to its reserve, it goes with the power beside it";
         return $"{who} {state}: {Reason(b.Labels, main.Reason, main.Cause, main.Band, main.Resource, main.LimitResource)}";
     }
 
@@ -186,6 +190,7 @@ public static class Why
                 case HeldWhy.Worn: return string.Format(Inv, "at {0:0}%: worn", p.Run * 100);
                 case HeldWhy.Dark: return p.Want <= 1e-9 ? "waiting: sun (dark)" : string.Format(Inv, "at {0:0}%: the sun through its glass", p.Run * 100);
                 case HeldWhy.Sunlit: return p.Want <= 1e-9 ? "off: the sun lights the crop" : string.Format(Inv, "at {0:0}%: filling the sun's gap", p.Run * 100);
+                case HeldWhy.Frozen: return b.Pool is { First: true } ? "waiting: its first pool is still melting" : "off: the pool froze";
                 case HeldWhy.DugOut: return p.Want <= 1e-9 ? $"off: {b.Ground?.Name.ToLowerInvariant() ?? "its ground"} dug out" : string.Format(Inv, "at {0:0}%: the last of the {1}", p.Run * 100, b.Ground?.Name.ToLowerInvariant() ?? "ground");
             }
         }
@@ -283,6 +288,16 @@ public static class Why
     public static string Site(BuildingSnap b, ColonySnapshot s)
         => SiteState(b, s.Cuts.Where(c => c.BuildingId == b.Id).ToList(), s);
 
+    /// <summary>A site nobody can walk to (WorkSnap.Ride): the rover on its way there, or why none is.</summary>
+    static string FarSite(BuildingSnap b, ColonySnapshot s, string done)
+    {
+        if (s.Vehicles.FirstOrDefault(v => v.HaulTo == b.Id) is { } on) return $"{on.Name.ToLowerInvariant()} on the job: {on.Status.Replace("field work: ", "", StringComparison.Ordinal)} ({done})";
+        var drivers = s.Vehicles.Where(v => v.HasSeat && v.CargoCapKg > 0).ToList();
+        if (drivers.Count == 0) return $"waiting: too far to walk, and no rover with a seat and a trailer to take the kit out ({done})";
+        if (drivers.FirstOrDefault(v => v.Waits != null) is { } w) return $"waiting: too far to walk; {w.Waits} ({done})";
+        return $"waiting: too far to walk, a driver takes the kit out by rover in the morning ({done})";
+    }
+
     static string SiteState(BuildingSnap b, IReadOnlyList<CutSnap>? cuts, ColonySnapshot? s)
     {
         var w = b.Work!;
@@ -297,6 +312,8 @@ public static class Why
             if (w.Levelling) return string.Format(Inv, "its ground is being levelled, {0:0}%", Math.Floor(100 * w.Level));
             return w.Down ? $"being taken down, {pct}" : $"being built, {pct}";
         }
+        if (w.Ride && s != null) return FarSite(b, s, done);
+        if (w.Down && w.Done >= 1 && s?.Vehicles.FirstOrDefault(v => v.HomePad == b.Id) is { } its) return $"waiting for its {its.Name.ToLowerInvariant()} to come home: it goes back in the crate";
         // the material furthest behind is the wall: the work goes only as far as it lets it
         MaterialSnap? wall = null;
         foreach (var mt in w.Materials)
@@ -330,6 +347,8 @@ public static class Why
             PlaceProblem.None => c.Level.WorkS > 0 ? $"fits here once the ground is levelled: {Levelling(c.Level)}" : "fits here",
             PlaceProblem.Overlap => $"on top of {name}",
             PlaceProblem.Clearance => string.Format(Inv, "too close to {0}, needs {1:0.#} m (has {2:0.#} m)", name, c.NeedM, Math.Max(0, c.GapM)),
+            PlaceProblem.Yard => string.Format(Inv, "its open end faces {0}: vehicles need {1:0} m clear there to drive out. Turn it (R) or move it", name, c.NeedM),
+            PlaceProblem.InYard => string.Format(Inv, "in the way of {0}: vehicles need {1:0} m clear at its open end", name, c.NeedM),
             PlaceProblem.Terrain => c.BlockerKind ?? "on rough ground",
             PlaceProblem.TooFar => string.Format(Inv, "must stand within {0:0.#} m of a {1}", c.NeedM, name.ToLowerInvariant()),
             PlaceProblem.NotOver => c.BlockerId != null ? "it is being upgraded already" : $"goes on top of a {(c.BlockerKind is { } uk && data.Buildings.TryGetValue(uk, out var ud) ? ud.Name : "building")}: point at one that stands",
@@ -337,6 +356,24 @@ public static class Why
             PlaceProblem.OffGround => $"must stand on {(c.BlockerKind != null && data.Ground.TryGetValue(c.BlockerKind, out var g) ? g.Name.ToLowerInvariant() : "its ground")}: move it inside the marked patch",
             _ => "not a building this game has",
         };
+    }
+
+    /// <summary>What a building out in the field asks of the crew before it is placed: how far it is, who can get there and how (rules.ride_beyond_m),
+    /// and what it still wants beside it. Empty for a spot on the base.</summary>
+    public static string FarPlace(BuildingDef def, double x, double y, PlaceCheck c, ColonySnapshot s, GameData data)
+    {
+        if (!c.Ok || !def.OwnGrid && c.Field == null || data.VehicleRules is not { } vr) return "";
+        var home = s.Buildings.Where(b => b.Indoor).OrderBy(b => (b.X - x) * (b.X - x) + (b.Y - y) * (b.Y - y)).FirstOrDefault();
+        if (home == null) return "";
+        double d = Math.Sqrt((home.X - x) * (home.X - x) + (home.Y - y) * (home.Y - y));
+        var words = new List<string>();
+        if (d <= vr.Need("ride_beyond_m")) words.Add(string.Format(Inv, "{0:0} m out: the crew walk there", d));
+        else if (s.Vehicles.FirstOrDefault(v => v.HasSeat && v.CargoCapKg > 0) is { } v)
+            words.Add(string.Format(Inv, "{0:0.0} km out, too far to walk: a driver takes it out on the {1}, home before dark", d / 1000, v.Name.ToLowerInvariant()));
+        else words.Add(string.Format(Inv, "{0:0.0} km out, too far to walk, and no rover here has a trailer: nobody can build it", d / 1000));
+        if (c.Field is { } f && s.Buildings.FirstOrDefault(b => b.Id == f) is { } host) words.Add($"feeds the {host.Name.ToLowerInvariant()}");
+        else if (def.PowerReachM > 0) words.Add(string.Format(Inv, "no power of its own: put panels, a battery or a reactor within {0:0} m of it", def.PowerReachM));
+        return string.Join("; ", words);
     }
 
     /// <summary>What levelling a spot takes: "12 m³ to move, 2 rocks to clear, 5 crew-hours".</summary>

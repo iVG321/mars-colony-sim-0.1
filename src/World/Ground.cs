@@ -70,7 +70,8 @@ public sealed record GroundParams(
             show.Select((row, i) => (kinds[i], row[0], row[1])).ToArray(), N("showcase_avoid_cos", "1"))
         {
             IceCrater = s.Has(t + "ice_crater.diameter_min") ? new IceCraterParams(N("ice_crater.diameter_min", "m"), N("ice_crater.diameter_max", "m"),
-                N("ice_crater.distance_min", "m"), N("ice_crater.distance_max", "m")) : null,
+                N("ice_crater.distance_min", "m"), N("ice_crater.distance_max", "m"))
+            { RampWidthM = s.Has(t + "ice_crater.ramp_width") ? N("ice_crater.ramp_width", "m") : 0, RampFrom = s.Has(t + "ice_crater.ramp_from") ? N("ice_crater.ramp_from", "1") : 0 } : null,
             FreshDepthRatio = s.Has(t + "craters.fresh_depth_ratio") ? N("craters.fresh_depth_ratio", "1") : 0,
             OldDepthRatio = s.Has(t + "craters.old_depth_ratio") ? N("craters.old_depth_ratio", "1") : 0,
             OldFloorPower = s.Has(t + "craters.old_floor_power") ? N("craters.old_floor_power", "1") : 2,
@@ -91,7 +92,13 @@ public sealed record GroundParams(
 }
 
 /// The guaranteed small crater of the ice map: its diameter and its distance from the base hub, each a range.
-public sealed record IceCraterParams(double DiameterMinM, double DiameterMaxM, double DistanceMinM, double DistanceMaxM);
+public sealed record IceCraterParams(double DiameterMinM, double DiameterMaxM, double DistanceMinM, double DistanceMaxM)
+{
+    /// How wide the slumped ramps through its rim are (m), and from what share of the radius they climb at one even slope (0: the plain gaps
+    /// every crater has, too narrow and steep for a rover with a trailer).
+    public double RampWidthM { get; init; }
+    public double RampFrom { get; init; }
+}
 
 /// A crater on the flat (slice 1): an oval rim band that blocks building and walking, with gaps a rover can pass, and a floor
 /// that is open ground (a pit, under <see cref="GroundParams.PitMaxDiameterM"/>, is blocked whole).
@@ -99,6 +106,8 @@ public sealed record GroundCrater(double X, double Y, double DiameterM, bool Fre
     (double X, double Y)[] Gaps, double GapCos, ulong Noise, bool Sandy, double TintSign)
 {
     public double RadiusM => DiameterM / 2;
+    /// Its gaps are slumped ramps that climb from this share of the radius to the crest at one even slope (0: plain gaps).
+    public double RampFrom { get; init; }
 }
 
 public sealed record GroundBoulder(double X, double Y, double DiameterM);
@@ -202,6 +211,7 @@ public sealed class Ground
                     if (!Free(x, y, extent) || craters.Any(c => Near(c.X, c.Y, x, y, c.RadiusM * p.RimOuter * 1.6 + extent))
                         || outcrops.Any(o => Near(o.X, o.Y, x, y, o.RadiusM * 1.6 + extent))) continue;
                     IceCrater = NewCrater(irng, x, y, d, fresh: false, sandy: false);
+                    if (ic.RampWidthM > 0) IceCrater = IceCrater with { GapCos = GapCosOf(ic.RampWidthM, d), RampFrom = ic.RampFrom };
                     craters.Add(IceCrater);
                 }
             }
@@ -374,9 +384,16 @@ public sealed class Ground
         int gaps = fresh ? p.GapsMin : p.GapsMin + (int)Math.Floor(rng.Uniform(0, p.GapsMax - p.GapsMin + 1));
         var gapDirs = Enumerable.Range(0, gaps).Select(_ => Direction(rng)).ToArray();
         // half the gap's angle from its width at the rim's middle radius; cos by its series (no trig in the generator)
-        double half = p.GapWidthM / 2 / (d / 2 * (p.RimInner + p.RimOuter) / 2);
-        double h2 = half * half, cos = half >= Math.PI ? -1 : 1 - h2 / 2 + h2 * h2 / 24 - h2 * h2 * h2 / 720;
+        double cos = GapCosOf(p.GapWidthM, d);
         return new GroundCrater(x, y, d, fresh, pit, ax, ay, stretch, gapDirs, cos, rng.NextU64(), sandy, rng.Uniform(0, 1) < 0.5 ? -1 : 1);
+    }
+
+    /// The cosine of half a gap's angle, for a gap this wide at the rim's middle radius (by its series: no trig in the generator).
+    private double GapCosOf(double widthM, double d)
+    {
+        double half = widthM / 2 / (d / 2 * (Params.RimInner + Params.RimOuter) / 2);
+        double h2 = half * half;
+        return half >= Math.PI ? -1 : 1 - h2 / 2 + h2 * h2 / 24 - h2 * h2 * h2 / 720;
     }
 
     private GroundSand NewSand(SplitMix64 rng, double x, double y, double length)
@@ -537,11 +554,17 @@ public sealed class Ground
             if (c.Sandy && rho < p.SandyFloorRadii) h += RippleAt(x, y, c.Noise, 1 - Smooth(p.SandyFloorRadii * 0.7, p.SandyFloorRadii, rho));
             if (rho >= p.RimOuter) continue;
             double crest = 0.96, top = (c.Fresh ? p.FreshRimHeightRatio : p.RimHeightRatio) * c.DiameterM;
-            double gap = 1.0;
+            double gap = 1.0, ramp = 0;
             foreach (var g in c.Gaps)
             {
                 double cos = ux * g.X + uy * g.Y;
-                if (cos > c.GapCos - 0.02) gap = Math.Min(gap, 0.25);
+                if (c.RampFrom > 0)
+                {
+                    // a slumped ramp: full inside the gap, its sides falling away to the wall over as much again
+                    double w = Smooth(1 - 4 * (1 - c.GapCos), c.GapCos, cos);
+                    ramp = Math.Max(ramp, w); gap = Math.Min(gap, 1 - 0.75 * w);
+                }
+                else if (cos > c.GapCos - 0.02) gap = Math.Min(gap, 0.25);
             }
             double depthRatio = c.Fresh ? p.FreshDepthRatio : p.OldDepthRatio;
             if (depthRatio > 0 && rho < crest)
@@ -550,6 +573,7 @@ public sealed class Ground
                 // (filled in) and its walls steeper near the top; the rim's gaps are ramps down into the bowl
                 double floor = Math.Max(0, depthRatio * c.DiameterM - top), u = rho / crest, u2 = u * u;
                 double shape = c.Fresh ? u2 : Math.Pow(u2, p.OldFloorPower / 2);
+                if (ramp > 0) shape += (Math.Max(0, (u - c.RampFrom) / (1 - c.RampFrom)) - shape) * ramp;   // one even slope from the floor to the crest
                 h += -floor + (top * gap + floor) * shape;
                 continue;
             }

@@ -29,24 +29,29 @@ public sealed partial class Colony
             return PlaceCheck.Fine with { Level = new LevelWork(others.FirstOrDefault(o => o.Kind == d.Upgrades && Math.Abs(o.X - x) < 0.01 && Math.Abs(o.Y - y) < 0.01).Z, 0, 0, 0) };
         var rules = land.Map.Slopes;
         var (hx, hy) = Placement.Half(d, rot);
+        string? field = null;
         if (d.Digs != null)
         {
-            string family = d.Digs.Replace('_', ' ');
+            string family = d.DigsFamily!;
             int k = land.Map.Scout.DepositAt(x, y, family);
             if (k < 0 || found == null || !found(k))
-                return No(k < 0 ? $"not over {family}: a dig site stands on a found deposit" : $"this {family} is not found yet: survey it or drive the radar over it");
+                return No(k < 0 ? $"not over {family}: {(char.ToLowerInvariant(d.Name[0]) is 'a' or 'e' or 'i' or 'o' or 'u' ? "an" : "a")} {d.Name.ToLowerInvariant()} stands on a found deposit" : $"this {family} is not found yet: survey it or drive the radar over it");
         }
         else if (!d.OwnGrid && !land.Map.OnFlat(x, y))
         {
-            double nearest = double.MaxValue;
+            double nearest = double.MaxValue, hostGap = double.MaxValue;
             foreach (var o in others)
             {
-                if (!data.Buildings.TryGetValue(o.Kind, out var od) || od.OwnGrid) continue;
+                if (!data.Buildings.TryGetValue(o.Kind, out var od) || o.Field != null || od.OwnGrid && !(od.PowerReachM > 0 && d.FitsFieldGrid)) continue;
                 var (ox, oy) = Placement.Half(od, o.Rot);
-                nearest = Math.Min(nearest, Placement.GapBetween(x, y, hx, hy, o.X, o.Y, ox, oy));
+                double gap = Placement.GapBetween(x, y, hx, hy, o.X, o.Y, ox, oy);
+                if (od.OwnGrid) { if (gap <= od.PowerReachM && gap < hostGap) (field, hostGap) = (o.Id, gap); continue; }
+                nearest = Math.Min(nearest, gap);
                 if (nearest <= rules.BaseReachM) break;
             }
-            if (nearest > rules.BaseReachM && nearest < double.MaxValue)
+            // out of the base's reach a power kind feeds the field building it stands by (an ice well's own grid)
+            if (nearest <= rules.BaseReachM) field = null;
+            else if (field == null && nearest < double.MaxValue)
                 return No(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"too far out: {nearest:0} m from the nearest building, cables and pipes reach {rules.BaseReachM:0} m"));
         }
         // rooms that dock share one floor
@@ -58,7 +63,7 @@ public sealed partial class Colony
             join ??= o.Z;
         }
         var (work, why) = land.PadFor(x - hx, y - hy, x + hx, y + hy, join, d.Digs != null ? rules.DigMaxDeg : rules.BuildMaxDeg);
-        return why != null ? No(why) : PlaceCheck.Fine with { Level = work };
+        return why != null ? No(why) : PlaceCheck.Fine with { Level = work, Field = field };
     }
 
     /// <summary>Deposit k is on the player's map: surveyed on foot or found by a rover's radar.</summary>
@@ -74,7 +79,7 @@ public sealed partial class Colony
             {
                 if (!data.Buildings.TryGetValue(p.Kind, out var def) || def.Menu == null || !def.Buildable) return;
                 double rot = ((Math.Round(p.Rot / 90.0) * 90) % 360 + 360) % 360;
-                var stand = layout.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot) { Z = e.Z }).ToList();
+                var stand = layout.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot) { Z = e.Z, Field = e.Field.Length > 0 ? e.Field : null }).ToList();
                 var check = Placement.Check(data, p.Kind, p.X, p.Y, rot, stand, null, _sites.Ground);
                 if (!check.Ok) return;
                 // the ground as it is with every order of this tick taken so far (two tiles placed at once make one terrace)
@@ -83,7 +88,7 @@ public sealed partial class Colony
                 if (KindLock(p.Kind) != null) return;   // the tech map: its node not open, or a Mars-made kind not researched (Tech.cs)
                 string id;
                 do id = $"{p.Kind}-{++_placed}"; while (layout.Any(e => e.Id == id));
-                layout.Add(new LayoutEntry(p.Kind, id, _sites.Nearest(p.X, p.Y), p.X, p.Y, rot, LayoutEntry.UnderWay, null) { Z = ground.Level.Z, LevelS = ground.Level.WorkS });
+                layout.Add(new LayoutEntry(p.Kind, id, _sites.Nearest(p.X, p.Y), p.X, p.Y, rot, LayoutEntry.UnderWay, null) { Z = ground.Level.Z, LevelS = ground.Level.WorkS, Field = ground.Field ?? "" });
                 return;
             }
             case CancelOrder c:
@@ -183,6 +188,7 @@ public sealed partial class Colony
                 else _mHaulers[k]++;
             }
         }
+        CountFieldWork();   // drivers at far sites, kits on trailers (FieldWork.cs)
         // a kit is one thing: it goes whole to one site, the oldest first. A site hauls its kit only while the pad holds all it still
         // needs past what older sites of the same kit claimed (two sites placed on one kit once split it 3,100 + 100 kg and both stalled)
         Array.Clear(_kitClaim);
@@ -245,6 +251,13 @@ public sealed partial class Colony
     List<int>? Work(double dt)
     {
         var m = M;
+        // a kit for a far site goes into the trailer at the pad (nobody walks there: the whole grant is the vehicle's)
+        for (int k = 0; k < m.MatCount; k++)
+        {
+            int fb = m.WBuilding[m.MWork[k]];
+            if (m.BRide[fb] && _mWaiting[k] == 0 && _r.Grant[m.MPickup[k]] is var g and > 0)
+            { int fv = m.MSource[k] >= 0 ? PackerFor(fb, m.MSource[k]) : -1; if (fv >= 0) PackIn(fv, m.MRes[k], g); else PutInNet(m.MNet[k], g); }
+        }
         bool anyPickup = false;
         for (int k = 0; k < m.MatCount && !anyPickup; k++) if (_r.Grant[m.MPickup[k]] > 0) anyPickup = true;
         if (anyPickup)
@@ -268,7 +281,7 @@ public sealed partial class Colony
                 _bDone[b] = Math.Min(cap, _bDone[b] + _wSpeed[w] * dt * share);
                 if (m.WSpoilKg[w] > 0 && _bDone[b] > was) Spoil(w, m.WSpoilKg[w] * (_bDone[b] - was) / m.WNeedS[w]);
             }
-            if (_bDone[b] >= m.WNeedS[w] - 1e-6 && (m.WDown[w] || MatsIn(w))) (done ??= new List<int>()).Add(b);
+            if (_bDone[b] >= m.WNeedS[w] - 1e-6 && (m.WDown[w] ? !(BroughtBy(b) is var bv and >= 0 && !HomeToPack(bv)) : MatsIn(w))) (done ??= new List<int>()).Add(b);
         }
         return done;
     }
@@ -306,6 +319,7 @@ public sealed partial class Colony
     {
         var m = M;
         var layout = Entries();
+        List<(string Id, string Kind)>? brings = null;   // pads that come with a vehicle
         foreach (int b in finished)
         {
             int at = layout.FindIndex(e => e.Id == m.BId[b]);
@@ -324,20 +338,27 @@ public sealed partial class Colony
                     int was = layout.FindIndex(e => e.Kind == def.Upgrades && Math.Abs(e.X - layout[at].X) < 0.01 && Math.Abs(e.Y - layout[at].Y) < 0.01);
                     if (was >= 0) { layout[at] = layout[at] with { Id = layout[was].Id, Shut = layout[was].Shut, LevelS = layout[was].LevelS }; layout.RemoveAt(was); }
                 }
+                if (def.Special?.Brings is { } vk) (brings ??= new()).Add((m.BId[b], vk));
             }
             else
             {
-                // down: the kit back on the pad, the Mars materials back to their stores (what does not fit spills)
-                _builtKg -= def.Cost.TotalKg;
+                if (BroughtBy(b) is var gone and >= 0) RemoveVehicle(gone);
+                // down: the kit back on the pad, the Mars materials back to their stores (what does not fit spills); an upgraded
+                // one gives back what it was built over too
                 _bDone[b] = 0;
                 int s = m.BSite[b];
-                if (def.KitResource != null) PutInNet(m.SiteNet[s, Array.IndexOf(m.ResId, def.KitResource)], def.Cost.KitKg);
-                foreach (var (res, kg) in def.Cost.Local) PutInNet(m.SiteNet[s, Array.IndexOf(m.ResId, res)], kg);
+                for (var d = def; d != null; d = d.Upgrades != null ? m.Data.Buildings[d.Upgrades] : null)
+                {
+                    _builtKg -= d.Cost.TotalKg;
+                    if (d.KitResource != null) PutInNet(m.SiteNet[s, Array.IndexOf(m.ResId, d.KitResource)], d.Cost.KitKg);
+                    foreach (var (res, kg) in d.Cost.Local) PutInNet(m.SiteNet[s, Array.IndexOf(m.ResId, res)], kg);
+                }
                 if (layout[at].LevelS > 0) { var p = layout[at].Pad(m.Data); _oldPads = [.. _oldPads, p.X0, p.Y0, p.X1, p.Y1, p.Z]; }   // its ground stays levelled
                 layout.RemoveAt(at);
             }
         }
         Relayout(layout);
+        if (brings != null) foreach (var (id, vk) in brings) AddVehicle(vk, Array.IndexOf(M.BId, id));
     }
 
     // ---- relayout ----------------------------------------------------------------------------------------------------------------
@@ -434,6 +455,7 @@ public sealed partial class Colony
         var lostLoads = new List<(int Site, int Res, double Kg)>();
         for (int j = 0; j < old.JobCount; j++) if (jMap[j] < 0 && _jSpares[j] > 0) lostSpares.Add((old.JSite[j], _jSpares[j]));
 
+        RelayoutPools(old, m);
         var gOld = Index(old.GKey);
         var dust = new double[m.GBuilding.Length]; var age = new double[m.GBuilding.Length]; var genW = new double[m.GBuilding.Length];
         var waste = new double[m.GBuilding.Length]; var capped = new bool[m.GBuilding.Length];

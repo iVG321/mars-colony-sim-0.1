@@ -21,7 +21,7 @@ public static partial class Deck
 
     static string Mass(double kg) => kg >= 10000 ? string.Format(Inv, "{0:0.0} t", kg / 1000) : string.Format(Inv, "{0:0} kg", kg);
 
-    public static DeckCard Building(ColonySnapshot s, BuildingSnap b)
+    public static DeckCard Building(ColonySnapshot s, BuildingSnap b, GameData? data = null)
     {
         if (b.Work != null) return Site(s, b);
         var cuts = s.Cuts.Where(c => c.BuildingId == b.Id).ToList();
@@ -38,6 +38,7 @@ public static partial class Deck
         if (WorkersAt(s, b) is { } who) cols.Add(who);
         if (FlowColumn("USES IN A DAY", b, -1) is { } uses) cols.Add(uses);
         if (FlowColumn("MAKES IN A DAY", b, +1) is { } makes) cols.Add(makes);
+        if (b.Pool is { } pool && data != null) cols.Add(new DeckColumn("POOL", PoolRows(s, data, b, pool)));
         if (HoldRows(b) is { Count: > 0 } holds) cols.Add(new DeckColumn("HOLDS", holds));
         var state = RoomRows(s, b);
         state.AddRange(StateRows(b, cuts));
@@ -59,7 +60,7 @@ public static partial class Deck
     {
         const int most = 5;
         var rows = new List<DeckRow>();
-        foreach (var g in b.Flows.Where(x => !x.Vent && x.PerS * sign > 0).GroupBy(x => x.Resource).OrderByDescending(g => g.Key == "power").ThenByDescending(g => Math.Abs(g.Sum(x => x.PerS))))
+        foreach (var g in b.Flows.Where(x => !x.Vent && x.PerS * sign > 0 && x.Part != "Loading").GroupBy(x => x.Resource).OrderByDescending(g => g.Key == "power").ThenByDescending(g => Math.Abs(g.Sum(x => x.PerS))))
         {
             string tip = string.Join("\n", g.Select(x => $"{x.Part}: {Flow(g.Key, Math.Abs(x.PerS))}"));
             if (sign > 0 && g.Key != "power" && b.Labels.TryGetValue(g.Key, out var lab) && lab.Store.Length > 0) tip += $"\nGoes into the {lab.Store}";
@@ -134,7 +135,7 @@ public static partial class Deck
         if (b.Cleaning != null || b.Dust < 0.995)
             rows.Add(new DeckRow("Clear of dust", string.Format(Inv, "{0:0}%", b.Dust * 100), b.Cleaning != null ? Tone.Notice : Tone.Calm, b.Cleaning != null ? Sentence(Why.Clean(b.Cleaning)) : "The crew wipe it when a tenth of its output is gone") { Bar = Math.Clamp(b.Dust, 0, 1) });
         if (b.Ground is { } gr)
-            rows.Add(new DeckRow($"Left in the ground", Mass(gr.LeftKg), gr.LeftKg <= 0 ? Tone.Warning : gr.LeftKg < gr.CapKg * 0.2 ? Tone.Notice : Tone.Calm,
+            rows.Add(new DeckRow(b.Pool != null ? "Ice left" : "Left in the ground", b.Pool != null ? string.Format(Inv, "{0:#,0} t", gr.LeftKg / 1000) : Mass(gr.LeftKg), gr.LeftKg <= 0 ? Tone.Warning : gr.LeftKg < gr.CapKg * 0.2 ? Tone.Notice : Tone.Calm,
                 $"{gr.Name} held {Mass(gr.CapKg)} of {Why.Res(b.Labels, gr.Yield)} at the start; every digger on it shares what is left") { Bar = gr.CapKg > 0 ? Math.Clamp(gr.LeftKg / gr.CapKg, 0, 1) : null });
         if (b.Radiator is { } rad)
         {

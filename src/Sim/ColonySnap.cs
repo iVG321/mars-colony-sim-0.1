@@ -63,8 +63,8 @@ public sealed partial class Colony
         {
             int b = m.CBuilding[c];
             var ins = new List<(string, double)>(m.CInCount[c]); var outs = new List<(string, double)>(m.COutCount[c]);
-            for (int k = 0; k < m.CInCount[c]; k++) { int i = m.CInStart[c] + k; ins.Add((m.CInRes[i] >= 0 ? m.ResId[m.CInRes[i]] : m.VentLabels[m.CInVent[i]], m.CInRate[i])); }
-            for (int k = 0; k < m.COutCount[c]; k++) { int o = m.COutStart[c] + k; outs.Add((m.COutNet[o] >= 0 ? m.ResId[m.NetRes[m.COutNet[o]]] : "vent_" + m.VentLabels[m.COutVent[o]], m.COutRate[o])); }
+            for (int k = 0; k < m.CInCount[c]; k++) { int i = m.CInStart[c] + k; ins.Add((m.CInRes[i] >= 0 ? m.ResId[m.CInRes[i]] : m.VentLabels[m.CInVent[i]], m.CInRate[i] * (m.CInRes[i] >= 0 ? 1 : Yield(c)))); }
+            for (int k = 0; k < m.COutCount[c]; k++) { int o = m.COutStart[c] + k; outs.Add((m.COutNet[o] >= 0 ? m.ResId[m.NetRes[m.COutNet[o]]] : "vent_" + m.VentLabels[m.COutVent[o]], m.COutRate[o] * Yield(c))); }
             (parts[b] ??= new List<PartRunSnap>()).Add(new PartRunSnap(m.CName[c], _posed ? _r.ConvRun[c] : 0, _posed ? _p.ConvWant[c] : 0)
             {
                 Held = _posed ? (HeldWhy)_cHeld[c] : HeldWhy.None,
@@ -164,9 +164,9 @@ public sealed partial class Colony
                 bump, run[b], minCond[b], machines[b] > 0 && machinesDead[b] == machines[b], power[b],
                 (IReadOnlyList<PartRunSnap>?)parts[b] ?? Array.Empty<PartRunSnap>())
             {
-                X = m.BX[b], Y = m.BY[b], Z = m.BZ[b], RotDeg = m.BRot[b], HalfX = m.BHalfX[b], HalfY = m.BHalfY[b], Indoor = m.BIndoor[b], Ground = groundOf[b],
+                X = m.BX[b], Y = m.BY[b], Z = m.BZ[b], RotDeg = m.BRot[b], HalfX = m.BHalfX[b], HalfY = m.BHalfY[b], Indoor = m.BIndoor[b], Ground = groundOf[b], Pool = Array.IndexOf(m.PlBuilding, b) is var pl and >= 0 ? PoolOf(pl) : null,
                 Lock = m.BAirlock[b] is int la and >= 0 ? new LockSnap(m.APorts[la], Math.Min(_lockQueue[la], m.APorts[la]), Math.Max(0, _lockQueue[la] - m.APorts[la]), _lockDone[la], m.ACycleS[la], _lockWaitS[la]) : null,
-                Off = Plan.IsOff(m.BId[b]), Switchable = m.BSwitchable[b], BumpedBand = bumped,
+                Off = Plan.IsOff(m.BId[b]), Switchable = m.BSwitchable[b], OwnGrid = m.BField[b], FieldOf = m.BFieldOf[b].Length > 0 ? m.BFieldOf[b] : null, BumpedBand = bumped,
                 Flows = (IReadOnlyList<FlowSnap>?)flows[b] ?? Array.Empty<FlowSnap>(),
                 Stores = (IReadOnlyList<StoreSnap>?)own[b] ?? Array.Empty<StoreSnap>(),
                 Work = m.BWork[b] >= 0 ? WorkOf(m.BWork[b]) : null,
@@ -228,7 +228,7 @@ public sealed partial class Colony
         double az = Solar.AzimuthDeg(d0.Law("latitude"), ls, d0.Law("obliquity"), LocalHour);
         double sun = Rates.SunW(d0, solsNow, LocalHour) * _insolation;   // under a dust storm's scalar, as the generators see it
         double batCap = 0;
-        for (int i = 0; i < m.StoreCount; i++) if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) batCap += m.SCap[i];
+        for (int i = 0; i < m.StoreCount; i++) if (m.ResKind[m.SRes[i]] == ResourceKind.Energy && m.NetOwner[m.SNet[i]] < 0) batCap += m.SCap[i];   // the base's own, as BatteryFrac
 
         var cuts = new List<CutSnap>();
         for (int k = 0; _posed && k < _r.CutCount; k++)
@@ -243,7 +243,13 @@ public sealed partial class Colony
         {
             double level = 0, cap = 0; bool any = false;
             for (int i = 0; i < m.StoreCount; i++)
-                if (m.SRes[i] == r) { level += _level[i]; if (!m.SAir[i]) cap += m.SCap[i]; any = true; }
+            {
+                if (m.SRes[i] != r) continue;
+                any = true;
+                // a field building's own tank or battery is not the colony's: its water counts once it is hauled into the base
+                if (m.NetOwner[m.SNet[i]] >= 0) continue;
+                level += _level[i]; if (!m.SAir[i]) cap += m.SCap[i];
+            }
             if (any) stores.Add(new StoreSnap(m.ResId[r], m.Data.Resources[m.ResId[r]].Name, level, cap));
         }
 
@@ -293,7 +299,7 @@ public sealed partial class Colony
             HomeNightW = homeNightW, NightH = nightH,
             Tick = _tick, TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour, DoseLimitMsv = m.DoseLimitMsv,
             Bands = m.Spine.Bands,
-            Buildings = buildings, Ground = _sites.Ground, OldPads = _oldPads.Length == 0 ? Array.Empty<LevelPad>() : _oldPads.Chunk(5).Select(p => new LevelPad(p[0], p[1], p[2], p[3], p[4])).ToArray(), Scout = ScoutPicture(), Vehicles = VehicleSnaps(), Sites = ExpeditionSnaps(), Tracks = TracksPicture(), Cuts = cuts, Stores = stores, Air = air,
+            Buildings = buildings, Ground = _sites.Ground, OldPads = _oldPads.Length == 0 ? Array.Empty<LevelPad>() : _oldPads.Chunk(5).Select(p => new LevelPad(p[0], p[1], p[2], p[3], p[4])).ToArray(), Scout = ScoutPicture(), Vehicles = VehicleSnaps(), Sites = ExpeditionSnaps(), Roads = Roads(), Tracks = TracksPicture(), Cuts = cuts, Stores = stores, Air = air,
             Crew = new CrewSnap(alive, _dead, minO2, minW, minF, minS, alive > 0 ? sumS / alive : 0) { MinWarm = minWarm, Mood = _moodMean, Feeling = WordOf(_moodMean), LowMoods = _moodLow, MoodCause = (MoodTerm)_moodCause, MoodCauseN = _moodCauseN, BadDays = _badDays, BirthHold = BirthHeldBy(out string birthWhy), BirthWhy = birthWhy, Children = Enumerable.Range(0, _alive.Length).Count(i => _alive[i] && Child(i)),
                 BabyBunksShort = Math.Max(0, _siteAlive[0] + DueWithin(0, m.Data.People.Num("birth_bunk_hold_sols") * m.SolS) - BunksOn(0)) },
             Ledger = ledger,
@@ -344,7 +350,7 @@ public sealed partial class Colony
             _wWorkers[w], m.WSeats[w], haul + (inflight ? CarryingFor(b) : 0), wait, _wBuilders[w], asked, got,
             m.Spine.Bands[_posed ? _p.DBand[td] : m.DBandBase[td]])
         {
-            Materials = mats,
+            Materials = mats, Ride = m.BRide[b],
             DigM3 = m.WDown[w] ? 0 : m.Data.Buildings[m.BKind[b]].Cost.DigM3,
             DigS = m.WDown[w] ? 0 : m.Data.Buildings[m.BKind[b]].Cost.DigM3 / m.Data.Crew.Need("dig_m3_per_crew_h") * 3600,
             LevelS = m.WDown[w] ? 0 : m.BLevelS[b],
@@ -380,7 +386,7 @@ public sealed partial class Colony
             for (int k = 0; k < m.COutCount[c]; k++)
             {
                 int o = m.COutStart[c] + k, n = m.COutNet[o];
-                Add(m.CBuilding[c], m.CName[c], n < 0 ? m.VentLabels[m.COutVent[o]] : m.ResId[m.NetRes[n]], run * m.COutRate[o], n < 0);
+                Add(m.CBuilding[c], m.CName[c], n < 0 ? m.VentLabels[m.COutVent[o]] : m.ResId[m.NetRes[n]], run * m.COutRate[o] * Yield(c), n < 0);
             }
         }
         for (int s = 0; s < m.SiteId.Length; s++)
@@ -409,7 +415,7 @@ public sealed partial class Colony
     {
         double level = 0, cap = 0;
         for (int i = 0; i < M.StoreCount; i++)
-            if (M.ResKind[M.SRes[i]] == ResourceKind.Energy) { level += _level[i]; cap += M.SCap[i]; }
+            if (M.ResKind[M.SRes[i]] == ResourceKind.Energy && M.NetOwner[M.SNet[i]] < 0) { level += _level[i]; cap += M.SCap[i]; }
         return cap > 0 ? level / cap : 0;
     }
 

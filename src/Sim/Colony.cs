@@ -45,6 +45,7 @@ public sealed partial class Colony
     double[] _lX = null!, _lY = null!, _lRot = null!;
     byte[] _lState = null!;
     bool[] _lShut = null!;
+    string[] _lField = null!;   // the field building whose own grid it is wired to ("" on the base's nets)
     double[] _lZ = null!, _lLevelS = null!;   // the level each building stands at (m) and the crew's work to level its ground (s)
     double[] _oldPads = Array.Empty<double>(); // ground levelled for buildings since taken down (x0, y0, x1, y1, z each): it stays levelled
     string[] _ventLabels = null!; // the vent ledger's columns: outlive the converters that vent, so a load keeps them in order
@@ -112,6 +113,7 @@ public sealed partial class Colony
         var c = new Colony(new Model(data, sites, entries), sites, entries) { _worldSeed = worldSeed };
         Array.Fill(c._genAge, scenario.RunningS);   // a colony that has run a while: its reactors are past their ramp
         c.InitVehicles(scenario);
+        for (int k = 0; k < c._depFound.Length; k++) if (scenario.Found.Contains(c.Scout.Deposits[k].Family)) { c._depFound[k] = true; c._depFoundSol[k] = 0; }
         c.DrawTraits(0);   // from the map's seed, set just above
         c.InitTech(scenario.TechOpen);
         c.InitExpeditions();
@@ -172,6 +174,7 @@ public sealed partial class Colony
 
         _genWBy = new double[m.GBuilding.Length]; _levelBefore = new double[m.StoreCount];
         InitHomes();
+        InitPools();
         InitWalk(crew);
         InitSurvey();
         InitRhythm(crew);
@@ -223,18 +226,18 @@ public sealed partial class Colony
     void SetLayout(IReadOnlyList<LayoutEntry> entries)
     {
         int n = entries.Count;
-        _lKind = new string[n]; _lId = new string[n]; _lSite = new int[n]; _lX = new double[n]; _lY = new double[n]; _lRot = new double[n]; _lState = new byte[n]; _lShut = new bool[n]; _lZ = new double[n]; _lLevelS = new double[n];
+        _lKind = new string[n]; _lId = new string[n]; _lSite = new int[n]; _lX = new double[n]; _lY = new double[n]; _lRot = new double[n]; _lState = new byte[n]; _lShut = new bool[n]; _lZ = new double[n]; _lLevelS = new double[n]; _lField = new string[n];
         for (int i = 0; i < n; i++)
         {
             var e = entries[i];
-            _lKind[i] = e.Kind; _lId[i] = e.Id; _lSite[i] = e.Site; _lX[i] = e.X; _lY[i] = e.Y; _lRot[i] = e.Rot; _lState[i] = e.State; _lShut[i] = e.Shut; _lZ[i] = e.Z; _lLevelS[i] = e.LevelS;
+            _lKind[i] = e.Kind; _lId[i] = e.Id; _lSite[i] = e.Site; _lX[i] = e.X; _lY[i] = e.Y; _lRot[i] = e.Rot; _lState[i] = e.State; _lShut[i] = e.Shut; _lZ[i] = e.Z; _lLevelS[i] = e.LevelS; _lField[i] = e.Field;
         }
     }
 
     List<LayoutEntry> Entries()
     {
         var list = new List<LayoutEntry>(_lId.Length + 1);
-        for (int i = 0; i < _lId.Length; i++) list.Add(new LayoutEntry(_lKind[i], _lId[i], _lSite[i], _lX[i], _lY[i], _lRot[i], _lState[i], null) { Shut = _lShut[i], Z = _lZ[i], LevelS = _lLevelS[i] });
+        for (int i = 0; i < _lId.Length; i++) list.Add(new LayoutEntry(_lKind[i], _lId[i], _lSite[i], _lX[i], _lY[i], _lRot[i], _lState[i], null) { Shut = _lShut[i], Z = _lZ[i], LevelS = _lLevelS[i], Field = _lField[i] });
         return list;
     }
 
@@ -244,10 +247,11 @@ public sealed partial class Colony
         _sites = o._sites;
         Plan = o.Plan.Clone();
         _tick = o._tick; _time = o._time; _worldSeed = o._worldSeed;
-        _lKind = o._lKind; _lId = o._lId; _lSite = o._lSite; _lX = o._lX; _lY = o._lY; _lRot = o._lRot; _lState = o._lState; _lShut = o._lShut; _lZ = o._lZ; _lLevelS = o._lLevelS; _oldPads = o._oldPads; // replaced whole on a change, never written in place
+        _lKind = o._lKind; _lId = o._lId; _lSite = o._lSite; _lX = o._lX; _lY = o._lY; _lRot = o._lRot; _lState = o._lState; _lShut = o._lShut; _lZ = o._lZ; _lLevelS = o._lLevelS; _lField = o._lField; _oldPads = o._oldPads; // replaced whole on a change, never written in place
         _placed = o._placed; _layoutVersion = o._layoutVersion; _ventLabels = o._ventLabels;
         _mHave = (double[])o._mHave.Clone(); _bDone = (double[])o._bDone.Clone(); _builtKg = o._builtKg;
         _level = (double[])o._level.Clone();
+        CopyPools(o);
         _dust = (double[])o._dust.Clone(); _genAge = (double[])o._genAge.Clone();
         _lockQueue = (int[])o._lockQueue.Clone(); _lockProgress = (double[])o._lockProgress.Clone(); _lockWaitS = (double[])o._lockWaitS.Clone();
         _name = (string[])o._name.Clone(); _home = (int[])o._home.Clone(); _slot = (int[])o._slot.Clone();
@@ -468,7 +472,7 @@ public sealed partial class Colony
             }
             _p.Free[m.GNet[g]] += w * dt;
             _genWBy[g] = w;
-            _genW += w;
+            if (m.NetOwner[m.GNet[g]] < 0) _genW += w;   // the base's own: an outpost's panels light nothing here
         }
 
         // converter wants, from store targets (old keep lines) and room
@@ -538,6 +542,7 @@ public sealed partial class Colony
                 double w = left / (_groundRate[gp] * dt);
                 if (w < want) { want = w; held = HeldDugOut; heldNet = -1; }
             }
+            if (m.CPool[c] >= 0 && want > 0 && PoolWant(c, dt) is var pool && pool < want) { want = pool; held = m.CKeeps[c] ? HeldTarget : HeldFrozen; heldNet = -1; }
             if (m.CLight[c] != 0 && want > 0)
             {
                 // a crop under the sky (the food ladder): sunlit racks grow as far as the sun through the glazing reaches their PPFD,
@@ -615,7 +620,7 @@ public sealed partial class Colony
                     _p.DMin[d] = 0;
                     break;
                 case 5: // a site's material: what the crew waiting at its source can carry, up to the room in its store
-                    _p.DFull[d] = _mWaiting[idx] > 0 ? Math.Min(_mWaiting[idx] * m.MCrate[idx], MatRoom(idx)) : 0;
+                    _p.DFull[d] = _mWaiting[idx] > 0 ? Math.Min(_mWaiting[idx] * m.MCrate[idx], MatRoom(idx)) : PackAskKg(idx, dt);   // or what a rover packs there for a far site (FieldWork.cs)
                     _p.DMin[d] = 0;
                     break;
                 case 6: // a volume's heater up to the life support floor: no switch reaches it, only the solver
@@ -681,7 +686,7 @@ public sealed partial class Colony
                 _eUsed += used;
                 _eLoss += toStore * (1 - _p.EffIn[n]) + fromStore * (1 / _p.EffOut[n] - 1);
                 _eCurtailed += _r.Curtailed[n];
-                _loadW += used / dt;
+                if (m.NetOwner[n] < 0) _loadW += used / dt;
             }
         }
 
@@ -690,6 +695,7 @@ public sealed partial class Colony
         {
             double run = _r.ConvRun[c];
             if (run <= 0) continue;
+            if (m.CPool[c] >= 0) run *= Yield(c);   // an ice well's pool has sunk: less water for the same power (Pool.cs)
             for (int k = 0; k < m.COutCount[c]; k++)
             {
                 int o = m.COutStart[c] + k;
@@ -705,6 +711,8 @@ public sealed partial class Colony
             }
             if (m.CGround[c] >= 0) _groundDug[m.CGround[c]] += run * m.CGroundRate[c] * dt;
         }
+
+        if (m.PlConv.Length > 0) PoolStep(dt);
 
         // bodies: what each site's crew got, and what leaves them
         int S = m.SiteId.Length;

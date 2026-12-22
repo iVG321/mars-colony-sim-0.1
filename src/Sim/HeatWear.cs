@@ -268,6 +268,8 @@ public sealed partial class Colony
             }
             else if (_cJob[i] == JobRepair && _cPhase[i] == AtPlace && _cAt[i] == b && _cOut[i] == !m.BIndoor[b]) { _jWorkers[j]++; _jSpeed[j] += WorkSpeed(i); }
         }
+        if (m.RideList.Length > 0 || VehicleCount > 0 && m.HsStore.Length > 0) CountFieldJobs();
+        if (m.RideList.Length > 0) for (int s = 0; s < m.SiteId.Length; s++) { if (_packAsk.Length != m.SiteId.Length) { _packAsk = new double[m.SiteId.Length]; _packBy = new int[m.SiteId.Length]; } _siteSparesAsk[s] += _packAsk[s] = PackSparesAsk(s, m.Dt, out _packBy[s]); }
         if (!anyone) return;
         for (int j = 0; j < m.JobCount; j++)
             if (_jWaiting[j] >= 0) _siteSparesAsk[m.JSite[j]] += SparesShort(j);
@@ -283,6 +285,7 @@ public sealed partial class Colony
             int d = m.SiteSparesDemand[s];
             if (d < 0 || _r.Grant[d] <= 0 || _p.DFull[d] <= 0) continue;
             double share = _r.Grant[d] / _p.DFull[d];
+            if (s < _packAsk.Length && _packAsk[s] > 0) { PackIn(_packBy[s], m.ResSpares, _packAsk[s] * share); _packAsk[s] = 0; }
             for (int k = m.SiteJobStart[s]; k < m.SiteJobStart[s + 1]; k++)
             {
                 int j = m.SiteJobList[k], i = _jWaiting[j];

@@ -202,3 +202,20 @@ The table turned up no other colony-size plant that 0.1 lacks: oxygen works, gas
 **HALE-9 check.** A water works that stands still for want of workers stops cleaning water for everyone. It is on the life support line, so it is staffed first, and running out of clean water shows in the forecast as before. HALE-9 now also offers it when more people are coming than the recyclers can keep up with. It vents about half a kilo of brine an hour at full run, which leaves the water count and is in the ledger.
 
 **Guesses:** how both split between parts, bricks and polymer, their hours, workers, wear, and every rate of the supply works.
+
+---
+
+## Review of parts 1-4 (22 December, on top of the ice outpost)
+
+Merged with main at `e157bf0` (save format 27). The conflicts are resolved as in `ee0785f`.
+
+**Fixed in review**
+- **Upgrading the base locked most of the tech map.** Three nodes are lit by the T1 base; once a T2 base stood in its place only "land" stayed lit (55 kinds locked). An upgraded building now counts as everything it was built over (`Sim/Tech.cs`).
+- **Taking down an upgraded unit** gave back the upgrade only and lost the first kit. It now returns both (`Sim/Build.cs`).
+
+**Seen, not changed**
+- Hint bot to sol 400: 32 of 39 goals on the normal start, 30 on the tight one, nobody dead.
+- The ice sheet goal is met about sol 6-7 and all five sites by sol 150, so neither fills the late game.
+- "The first child born on Mars" did not happen on either run by sol 400.
+
+**For the later parts:** parts 1-4 are on main as format 27, so parts 5-7 need format 28.
