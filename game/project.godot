@@ -22,3 +22,19 @@ window/size/viewport_height=900
 [dotnet]
 
 project/assembly_name="MarsColony.View"
+
+[rendering]
+
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/use_debanding=true
+textures/default_filters/anisotropic_filtering_level=3
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+environment/ssao/quality=2
+
+[shader_globals]
+
+night={
+"type": "float",
+"value": 0.0
+}

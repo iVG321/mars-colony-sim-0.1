@@ -196,6 +196,18 @@ void fragment() {
     float low = smoothstep(1.5, -6.0, world_pos.y), crest = smoothstep(3.0, 10.0, world_pos.y);
     c *= mix(vec3(1.0), vec3(1.07, 1.05, 1.02), low * 0.6) * (1.0 - 0.08 * crest);
 
+    // free pass 12-22: the textures' orange is nearly pure, so it went flat at noon, blood red in the evening and black under a blue night. Real
+    // regolith is a dull rust: pull it towards its own grey, then give the plain a slow drift between pale butterscotch dust, rust and dark
+    // basalt sand, tens to hundreds of metres across, so no zoom level is one colour
+    {
+        float glum = dot(c, vec3(0.3, 0.55, 0.15));
+        c = mix(c, vec3(glum) * vec3(1.42, 0.98, 0.72), 0.42);
+        float mac = 0.55 * noise(w * 0.0065 + 81.0) + 0.3 * noise(w * 0.021 + 7.0) + 0.15 * noise(p * 0.08 + 19.0);
+        c = mix(c, vec3(glum) * vec3(1.62, 1.22, 0.92) * 1.12, 0.6 * smoothstep(0.55, 0.75, mac));
+        c = mix(c, vec3(glum) * vec3(1.05, 0.82, 0.72) * 0.72, 0.65 * smoothstep(0.46, 0.26, mac));
+        c = (c - glum) + glum * mix(1.0, smoothstep(0.02, 0.42, glum) * 1.5 + 0.3, 0.35);
+    }
+
     // the worn ground (terrain slice 2; path polish 2026-12-09). The soft level is read bicubic through a slow meander and a small wobble, so a
     // path is a smooth band a few metres wide with a soft dusty edge. Scuffing takes the bright dust off: the more traffic, the darker the ground
     // (rover tracks read dark from orbit), a track flattens it, a road packs it greyer and pushes the loose dust into pale windrows at its edges

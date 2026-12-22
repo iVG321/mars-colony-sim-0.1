@@ -185,7 +185,7 @@ public partial class GameSession : Node3D
 
         var s = _live.Latest;
         _rect = Bounds(s);
-        _world = new WorldLayer();
+        _world = new WorldLayer { LatitudeDeg = (float)_data.Law("latitude") };
         AddChild(_world);
         OnLand.Clear();
         OnLand.Take(s, _host.World);
@@ -732,6 +732,7 @@ public partial class GameSession : Node3D
         // the first snapshot that shows an order just given: the card's words now, the same frame (not up to HudEveryS later)
         if (ordersIn != _ordersShown) { _ordersShown = ordersIn; _hudDirty = true; }
         _world.Haze(_rig.ViewDistance);
+        _world.ShadowReach(_rig.ViewDistance);
         if (s.Scout is { } fog) _scout.Apply(fog, delta);
         // roofs come off when the camera is close (to see the crew inside), until R pins them
         if (!_roofsPinned && (_rig.ViewDistance < RoofsOffBelowM) != _buildings.Cutaway) _buildings.SetCutaway(_rig.ViewDistance < RoofsOffBelowM);

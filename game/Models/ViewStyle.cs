@@ -160,14 +160,14 @@ public static class ViewStyle
 
     // Sky and light (M3 Spec 3) [proposal; tune freely]: display choices, not physics.
     public const double FullDaylightWm2 = 450;
-    public const float LowSunFraction = 0.5f, NightLightEnergy = 0.07f, DayLightEnergy = 1.25f;   // slice 2: a brighter night (was 0.16)   // world graphics: a stronger sun, warm for longer (was 0.35, 0.05, 0.8)
+    public const float LowSunFraction = 0.5f, NightLightEnergy = 0.07f, DayLightEnergy = 2.7f;   // slice 2: a brighter night (was 0.16)   // world graphics: a stronger sun, warm for longer (was 0.35, 0.05, 0.8)
     public const double TwilightH = 0.35;
     public const float DuskBlend = 0.3f;
     public static readonly Color DaySun = new(1f, 0.88f, 0.72f);
-    public static readonly Color LowSun = new(1f, 0.66f, 0.42f);
+    public static readonly Color LowSun = new(1f, 0.76f, 0.54f);
     public static readonly Color NightLight = new(0.38f, 0.48f, 0.80f);   // slice 2: a cooler, clearer blue (was 0.30, 0.40, 0.70)
     public const float MinLightElevationDeg = 6f, NightLightElevationDeg = 55f;
-    public const float VisualSunFloorDeg = 14f, VisualSunShare = 0.35f, VisualSunMaxDeg = 26f;
+    public const float VisualSunFloorDeg = 14f, VisualSunShare = 0.5f, VisualSunMaxDeg = 38f;
 
     // Sky (V2 Spec 4) [proposal; tune freely]: butterscotch-pink at the horizon, deeper towards the zenith; dusky
     // brown when the sun is low, with a blue glow around it; ochre and murky in dust; dark at night.
@@ -203,10 +203,13 @@ public static class ViewStyle
     // blue-grey (the sun is orange); four shadow splits keep the contact shadows sharp at the base and let them fade with range; SSAO darkens
     // the joins under the pads and by the walls; a filmic tone map keeps the bright dust from clipping.
     public static readonly Color SkyFill = new(0.72f, 0.64f, 0.64f);   // world graphics: a touch cooler than the sun, so the shade reads against the warm light (was 0.78, 0.64, 0.55)
+    // free pass 12-22: the grade (AgX tone map), the sun on the horizon, and the night's fill
+    public const float Exposure = 1.0f, GradeContrast = 1.12f, GradeSaturation = 1.05f;
+    public static readonly Color EmberSun = new(1f, 0.60f, 0.40f), NightFill = new(0.42f, 0.52f, 0.82f);
     public static readonly Color DuskFill = new(0.36f, 0.48f, 0.86f);
-    public const float NightAmbientEnergy = 0.09f, DayAmbientEnergy = 0.34f, DuskAmbientBoost = 0.2f;   // world graphics: deeper shade by day (was 0.12, 0.5, 0.25)
+    public const float NightAmbientEnergy = 0.09f, DayAmbientEnergy = 0.62f, DuskAmbientBoost = 0.12f;   // world graphics: deeper shade by day (was 0.12, 0.5, 0.25)
     public const float ShadowSplit1 = 0.05f, ShadowSplit2 = 0.12f, ShadowSplit3 = 0.3f;
-    public const float SsaoRadiusM = 1.5f, SsaoIntensity = 1.5f, TonemapWhite = 1.2f;
+    public const float SsaoRadiusM = 1.8f, SsaoIntensity = 2.2f, TonemapWhite = 1.2f;
     public const float SunAngularDeg = 0.45f, ShadowBlur = 1.0f;   // slice 2: crisper, so the long shadows keep their shape (were 0.9 and 1.4)
 
     // Night lights (look pass) [proposal; tune freely]: lit windows glow warm after dusk, and a porch lamp over each room washes its roof and the

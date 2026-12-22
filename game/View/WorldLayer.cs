@@ -11,10 +11,13 @@ public sealed partial class WorldLayer : Node3D
 {
     DirectionalLight3D _sun = null!;
     WorldEnvironment _env = null!;
-    ProceduralSkyMaterial _sky = null!;
+    ShaderMaterial _sky = null!;
 
     // a readable night (the old game's 0.07 / 0.09 read as black on this plain): a blue sky light, still clearly night
-    const float NightSun = 0.3f, NightAmbient = 0.6f;
+    const float NightSun = 0.7f, NightAmbient = 0.75f;
+
+    /// <summary>The site's latitude (laws.json), for where the stars turn and the moons pass.</summary>
+    public float LatitudeDeg = 45f;
 
     /// <summary>0 by day, 1 at night: for lit windows.</summary>
     public float Night { get; private set; }
@@ -27,29 +30,34 @@ public sealed partial class WorldLayer : Node3D
         Terrain = new TerrainLayer();
         AddChild(Terrain);
         Terrain.Build(map, land, footprints);
-        _sky = new ProceduralSkyMaterial
-        {
-            SkyTopColor = ViewStyle.DaySkyZenith, SkyHorizonColor = ViewStyle.DaySkyHorizon,
-            GroundBottomColor = ViewStyle.Ground.Darkened(0.5f), GroundHorizonColor = ViewStyle.DaySkyHorizon,
-            SunAngleMax = 8f, SunCurve = 0.08f,
-        };
+        _sky = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/sky.gdshader") };
+        foreach (var (name, colour) in new[] { ("day_horizon", ViewStyle.DaySkyHorizon), ("day_zenith", ViewStyle.DaySkyZenith), ("dusk_horizon", ViewStyle.DuskSkyHorizon),
+            ("dusk_zenith", ViewStyle.DuskSkyZenith), ("storm_horizon", ViewStyle.StormSkyHorizon), ("storm_zenith", ViewStyle.StormSkyZenith), ("night_horizon", ViewStyle.NightSkyHorizon),
+            ("night_zenith", ViewStyle.NightSkyZenith), ("glow_colour", ViewStyle.SunsetGlow), ("sun_colour", ViewStyle.SunDisc), ("moon_colour", ViewStyle.MoonColour) })
+            _sky.SetShaderParameter(name, colour);
+        _sky.SetShaderParameter("sun_radius", Mathf.DegToRad(ViewStyle.SunDiscDeg / 2));
         var env = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
-            Sky = new Sky { SkyMaterial = _sky },
-            AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-            AmbientLightEnergy = ViewStyle.DayAmbientEnergy,
-            TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapWhite = ViewStyle.TonemapWhite,
-            SsaoEnabled = true, SsaoRadius = ViewStyle.SsaoRadiusM, SsaoIntensity = ViewStyle.SsaoIntensity,
-            FogEnabled = true, FogLightColor = ViewStyle.DaySkyHorizon, FogDensity = 0.0012f, FogSkyAffect = 0.2f,
-            GlowEnabled = true, GlowIntensity = 0.6f, GlowBloom = 0.05f,
+            // the sky is what glass and metal reflect: a small map, spread over frames as the light moves
+            Sky = new Sky { SkyMaterial = _sky, RadianceSize = Sky.RadianceSizeEnum.Size64, ProcessMode = Sky.ProcessModeEnum.Incremental },
+            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            AmbientLightColor = ViewStyle.SkyFill, AmbientLightEnergy = ViewStyle.DayAmbientEnergy,
+            ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
+            // AgX rolls the bright dust off like film does, instead of clipping it to flat orange
+            TonemapMode = Godot.Environment.ToneMapper.Agx, TonemapExposure = ViewStyle.Exposure,
+            AdjustmentEnabled = true, AdjustmentContrast = ViewStyle.GradeContrast, AdjustmentSaturation = ViewStyle.GradeSaturation,
+            SsaoEnabled = true, SsaoRadius = ViewStyle.SsaoRadiusM, SsaoIntensity = ViewStyle.SsaoIntensity, SsaoLightAffect = 0.15f,
+            FogEnabled = true, FogLightColor = ViewStyle.DaySkyHorizon, FogDensity = 0.0012f, FogSkyAffect = 0f,
+            GlowEnabled = true, GlowIntensity = 0.5f, GlowBloom = 0.02f, GlowHdrThreshold = 1.1f,
         };
         _env = new WorldEnvironment { Environment = env };
         AddChild(_env);
         _sun = new DirectionalLight3D
         {
             ShadowEnabled = true, LightColor = ViewStyle.DaySun, LightEnergy = ViewStyle.DayLightEnergy,
-            DirectionalShadowMaxDistance = 400f, LightAngularDistance = ViewStyle.SunAngularDeg, ShadowBlur = ViewStyle.ShadowBlur,
+            DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits, DirectionalShadowSplit1 = 0.08f, DirectionalShadowSplit2 = 0.2f, DirectionalShadowSplit3 = 0.45f,
+            DirectionalShadowMaxDistance = 400f, DirectionalShadowBlendSplits = true, LightAngularDistance = ViewStyle.SunAngularDeg, ShadowBlur = ViewStyle.ShadowBlur,
             ShadowOpacity = ViewStyle.ShadowOpacity,
         };
         AddChild(_sun);
@@ -60,36 +68,78 @@ public sealed partial class WorldLayer : Node3D
 
     float _dust;   // a dust storm's depth now: 0 clear, 1 no sun at all (1 - the snapshot's insolation scalar); a look only
 
-    /// <summary>The sun from the snapshot; colours by its height (a look only).</summary>
+    /// <summary>The shadows reach as far as the camera sees and no further, so close in they stay sharp.</summary>
+    public void ShadowReach(float cameraDistanceM) => _sun.DirectionalShadowMaxDistance = Mathf.Clamp(cameraDistanceM * 2.6f, 60f, 1500f);
+
+    static Vector3 Direction(float elevationDeg, float azimuthRad)
+    {
+        float el = Mathf.DegToRad(elevationDeg);
+        return new Vector3(Mathf.Sin(azimuthRad) * Mathf.Cos(el), Mathf.Sin(el), -Mathf.Cos(azimuthRad) * Mathf.Cos(el));
+    }
+
+    /// <summary>The sun from the snapshot; colours by its height (a look only). The light comes from a lower sun than the real one (the old
+    /// game's rule, for the art target's long shadows): a floor plus a share of the real height, and what a low sun loses on flat ground the
+    /// light makes up for part of the way, as an eye or a camera would, so an evening is golden and not black.</summary>
     public void Apply(ColonySnapshot s)
     {
         float el = (float)s.SunElevationDeg, az = Mathf.DegToRad((float)s.SunAzimuthDeg);
-        float day = Mathf.SmoothStep(-6f, 8f, el);          // 0 night .. 1 day
-        float low = 1f - Mathf.SmoothStep(5f, 30f, el);      // warm low sun
-        Night = 1f - Mathf.SmoothStep(-4f, 6f, el);
-        // the light: the sun by day; by night a faint blue sky light from high up so the base still reads
-        float lightEl = Mathf.DegToRad(day > 0.02f ? Mathf.Max(el, ViewStyle.MinLightElevationDeg) : ViewStyle.NightLightElevationDeg);
-        float lightAz = day > 0.02f ? az : Mathf.DegToRad(200f);
-        var toSun = new Vector3(Mathf.Sin(lightAz) * Mathf.Cos(lightEl), Mathf.Sin(lightEl), -Mathf.Cos(lightAz) * Mathf.Cos(lightEl));
-        _sun.LookAtFromPosition(toSun * 100f, Vector3.Zero, Mathf.Abs(toSun.Y) > 0.99f ? Vector3.Forward : Vector3.Up);
-        _sun.LightColor = ViewStyle.NightLight.Lerp(ViewStyle.DaySun.Lerp(ViewStyle.LowSun, low * ViewStyle.LowSunFraction), day);
-        _sun.LightEnergy = Mathf.Lerp(NightSun, ViewStyle.DayLightEnergy, day);
-        // a dust storm: the beam fades into a brown glow, the sky and the haze go the colour of the dust
+        float day = Mathf.SmoothStep(-7f, 5f, el);           // 0 night .. 1 day
+        float low = 1f - Mathf.SmoothStep(4f, 26f, el);      // warm low sun
+        float deep = 1f - Mathf.SmoothStep(-1f, 9f, el);     // the last light: the sun on the horizon
+        Night = 1f - Mathf.SmoothStep(-5f, 7f, el);
+        RenderingServer.GlobalShaderParameterSet("night", Night);
         float ins = 1f;
         foreach (var st in s.Storms) ins = Mathf.Min(ins, (float)st.Insolation);
         _dust = 1f - ins;
         Terrain.SetStorm(_dust);
-        _sun.LightEnergy *= Mathf.Lerp(1f, 0.25f, _dust);
-        _sun.LightColor = _sun.LightColor.Lerp(ViewStyle.StormHaze, 0.6f * _dust);
+
+        // the light: the sun by day; by night a faint blue sky light from high up so the base still reads
+        float sunEl = Mathf.Min(ViewStyle.VisualSunFloorDeg + ViewStyle.VisualSunShare * Mathf.Max(el, -4f), ViewStyle.VisualSunMaxDeg);
+        bool byDay = day > 0.12f;
+        var toLight = byDay ? Direction(sunEl, az) : Direction(ViewStyle.NightLightElevationDeg, Mathf.DegToRad(200f));
+        _sun.LookAtFromPosition(toLight * 100f, Vector3.Zero, Vector3.Up);
+        // the beam: the same light on the plain at noon and at five in the afternoon, a little less when the sun sits on the horizon
+        float beam = ViewStyle.DayLightEnergy * Mathf.Lerp(1f, 0.62f, deep);
+        float swap = byDay ? Mathf.SmoothStep(0.12f, 0.45f, day) : 1f - Mathf.SmoothStep(0.02f, 0.12f, day);   // the sun fades out before the night light comes up elsewhere
+        _sun.LightColor = byDay ? ViewStyle.DaySun.Lerp(ViewStyle.LowSun, low).Lerp(ViewStyle.EmberSun, deep * 0.7f).Lerp(ViewStyle.StormHaze, 0.6f * _dust) : ViewStyle.NightLight;
+        _sun.LightEnergy = (byDay ? beam : NightSun) * swap * Mathf.Lerp(1f, 0.25f, _dust);
+        _sun.ShadowOpacity = ViewStyle.ShadowOpacity * (1f - ViewStyle.StormShadowFade * _dust);   // dust makes the light diffuse
+
+        // the fill: the dusty sky by day, blue round a low sun (Mars's sunsets are), a clear dim blue at night
         var e = _env.Environment;
-        e.AmbientLightEnergy = Mathf.Lerp(NightAmbient, ViewStyle.DayAmbientEnergy, day) + ViewStyle.DuskAmbientBoost * low * day;
-        var horizon = new Color(0.1f, 0.09f, 0.14f).Lerp(ViewStyle.DuskSkyHorizon.Lerp(ViewStyle.DaySkyHorizon, 1 - low), day);
-        var zenith = ViewStyle.NightSkyZenith.Lerp(ViewStyle.DuskSkyZenith.Lerp(ViewStyle.DaySkyZenith, 1 - low), day);
-        horizon = horizon.Lerp(ViewStyle.StormHaze * Mathf.Lerp(0.15f, 0.8f, day), 0.85f * _dust);
-        zenith = zenith.Lerp(ViewStyle.StormHaze * Mathf.Lerp(0.1f, 0.6f, day), 0.8f * _dust);
-        _sky.SkyHorizonColor = horizon; _sky.SkyTopColor = zenith; _sky.GroundHorizonColor = horizon;
-        _sky.GroundBottomColor = ViewStyle.Ground.Darkened(0.5f) * Mathf.Lerp(0.1f, 1f, day);
-        e.FogLightColor = horizon;
+        var dayFill = ViewStyle.SkyFill.Lerp(ViewStyle.DuskFill, 0.8f * low).Lerp(ViewStyle.StormHaze, ViewStyle.StormAmbientTint * _dust);
+        e.AmbientLightColor = ViewStyle.NightFill.Lerp(dayFill, day);
+        e.AmbientLightEnergy = Mathf.Lerp(NightAmbient, ViewStyle.DayAmbientEnergy + ViewStyle.DuskAmbientBoost * low, day);
+
+        var toSun = Direction(el, az);
+        float airMass = 1f / Mathf.Max(Mathf.Sin(Mathf.DegToRad(Mathf.Max(el, 0f))), 0.04f);
+        _sky.SetShaderParameter("sun_dir", toSun);
+        _sky.SetShaderParameter("sun_visible", el > -1 ? Mathf.Exp(-(0.3f + 3f * _dust) * airMass * 0.25f) : 0f);
+        _sky.SetShaderParameter("lit", day);
+        _sky.SetShaderParameter("low", low);
+        _sky.SetShaderParameter("storm", _dust);
+        // the stars turn about the pole once a sidereal day; Phobos and Deimos on their real orbits
+        float lat = Mathf.DegToRad(LatitudeDeg);
+        var pole = new Vector3(0, Mathf.Sin(lat), -Mathf.Cos(lat));
+        _sky.SetShaderParameter("star_turn", new Basis(pole, (float)(Math.Tau * (s.TimeS / ViewStyle.MarsSiderealDayS % 1.0))));
+        var (phobos, pr) = Moon(lat, ViewStyle.PhobosOrbitKm, ViewStyle.PhobosPeriodS, ViewStyle.PhobosDiameterKm, ViewStyle.PhobosPhaseRad, s.TimeS);
+        var (deimos, dr) = Moon(lat, ViewStyle.DeimosOrbitKm, ViewStyle.DeimosPeriodS, ViewStyle.DeimosDiameterKm, ViewStyle.DeimosPhaseRad, s.TimeS);
+        _sky.SetShaderParameter("phobos_dir", phobos); _sky.SetShaderParameter("phobos_radius", Mathf.Max(pr, Mathf.DegToRad(ViewStyle.MoonMinDeg)));
+        _sky.SetShaderParameter("deimos_dir", deimos); _sky.SetShaderParameter("deimos_radius", Mathf.Max(dr, Mathf.DegToRad(ViewStyle.MoonMinDeg)));
+
+        // the haze takes the horizon's colour, so the far ground melts into the sky
+        var dayHorizon = ViewStyle.DaySkyHorizon.Lerp(ViewStyle.DuskSkyHorizon, low).Lerp(ViewStyle.StormSkyHorizon, _dust);
+        e.FogLightColor = ViewStyle.NightSkyHorizon.Lerp(dayHorizon, day);
+        e.FogSkyAffect = ViewStyle.HazeSkyAffectStorm * _dust;
+    }
+
+    /// <summary>A moon seen from the site: its direction and its radius on the sky (rad). Circular equatorial orbits (old SkyView).</summary>
+    static (Vector3, float) Moon(float latRad, double orbitKm, double periodS, double diameterKm, double phaseRad, double timeS)
+    {
+        double theta = phaseRad + (Math.Tau / periodS - Math.Tau / ViewStyle.MarsSiderealDayS) * timeS, r = ViewStyle.MarsRadiusKm;
+        double x = orbitKm * Math.Cos(theta) - r * Math.Cos(latRad), y = orbitKm * Math.Sin(theta), z = -r * Math.Sin(latRad);
+        double up = x * Math.Cos(latRad) + z * Math.Sin(latRad), north = -x * Math.Sin(latRad) + z * Math.Cos(latRad), dist = Math.Sqrt(x * x + y * y + z * z);
+        return (new Vector3((float)(y / dist), (float)(up / dist), (float)(-north / dist)), (float)Math.Atan(diameterKm / 2 / dist));
     }
 
     /// <summary>The map's ground patches (shallow icy ground): a frosty pale sheet on the ground with a darker rim and a scatter of ice
