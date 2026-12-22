@@ -4,12 +4,12 @@ using System.Globalization;
 namespace MarsColony.View;
 
 /// <summary>
-/// Where a frame goes (--frame-times): the game's own code, Godot's render thread and the graphics card, measured apart, first with everything
+/// Where a frame goes (--frame-times, or --frame-times ground for the ground's own parts): the game's own code, Godot's render thread and the graphics card, measured apart, first with everything
 /// on and then with one thing off at a time. What the frame gets cheaper by is what that thing costs. Prints one table and quits.
 /// </summary>
 public sealed partial class FrameTimes : Node
 {
-    const double WarmS = 6, SettleS = 1.0, MeasureS = 3;
+    const double WarmS = 10, SettleS = 1.5, MeasureS = 3;
 
     readonly List<(string Name, Action Off, Action On)> _steps = new();
     int _step = -1;
@@ -61,9 +61,9 @@ public sealed partial class FrameTimes : Node
         _setup += RenderingServer.GetFrameSetupTimeCpu();
         if (_t < SettleS + MeasureS) return;
         var inv = CultureInfo.InvariantCulture;
-        GD.Print(string.Format(inv, "{0,-22} {1,6:0} fps {2,7:0.00} ms (worst {3,5:0.0})  process {4,6:0.00}  render cpu {5,6:0.00} + setup {6,5:0.00}  card {7,6:0.00}  {8,5:0} draws  {9,6:0} KB made a frame, {10} memory sweeps",
+        GD.Print(string.Format(inv, "{0,-22} {1,6:0} fps {2,7:0.00} ms (worst {3,5:0.0})  process {4,6:0.00}  render cpu {5,6:0.00} + setup {6,5:0.00}  card {7,6:0.00}  {8,5:0} draws {11,5:0.0}M triangles  {9,6:0} KB made a frame, {10} memory sweeps",
             _steps[_step].Name, _n / _sumS, _sumS * 1000 / _n, _worst * 1000, _process / _n, _cpu / _n, _setup / _n, _gpu / _n,
-            RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame), (GC.GetTotalAllocatedBytes() - _alloc) / 1024.0 / _n, GC.CollectionCount(0) - _sweeps));
+            RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame), (GC.GetTotalAllocatedBytes() - _alloc) / 1024.0 / _n, GC.CollectionCount(0) - _sweeps, RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6));
         if (_step == 0) GD.Print("    game code, ms a frame: " + string.Join(", ", Parts.OrderByDescending(p => p.Value).Select(p => string.Format(inv, "{0} {1:0.00}", p.Key, p.Value / _n))));
         _steps[_step].On();
         Next();

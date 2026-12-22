@@ -901,6 +901,7 @@ public partial class GameSession : Node3D
         var t = new FrameTimes();
         var view = GetViewport();
         t.Step("everything on");
+        if (_args["frame-times"] == "ground") { _world.Terrain.Knobs(t); AddChild(t); return; }
         t.Step("no console", () => _hud.Visible = false, () => _hud.Visible = true);
         t.Step("no names", () => _labels.Visible = false, () => _labels.Visible = true);
         t.Hide("no crew", _crew);

@@ -102,6 +102,37 @@ public sealed partial class TerrainLayer : Node3D
         GD.Print($"terrain: seed {map.Seed}, {_chunks.Length} chunks, {rocks} rocks, built in {(Time.GetTicksUsec() - startUsec) / 1000} ms (sim bake {map.BakeMs:0} ms)");
     }
 
+    /// <summary>For --frame-times ground: the ground's parts, one off at a time.</summary>
+    public void Knobs(FrameTimes t)
+    {
+        void Each(string name, Func<Chunk, GeometryInstance3D?> part, Action<GeometryInstance3D> off, Action<GeometryInstance3D> on)
+        {
+            void Do(Action<GeometryInstance3D> a) { foreach (var c in _chunks) if (part(c) is { } n) a(n); }
+            t.Step(name, () => Do(off), () => Do(on));
+        }
+        void Meshes(string name, Action<GeometryInstance3D> off, Action<GeometryInstance3D> on)
+        {
+            void Do(Action<GeometryInstance3D> a) { foreach (var c in _chunks) foreach (var n in new[] { c.Lod0, c.Lod1, c.Lod2 }) if (n != null) a(n); }
+            t.Step(name, () => Do(off), () => Do(on));
+        }
+        t.Hide("no ground", this);
+        Each("no pebbles", c => c.Pebbles, n => n.Visible = false, n => n.Visible = true);
+        Each("pebbles to 200 m", c => c.Pebbles, n => n.VisibilityRangeEnd = 200, n => n.VisibilityRangeEnd = ViewStyle.PebbleRangeM);
+        Each("no rocks", c => c.RockNode, n => n.Visible = false, n => n.Visible = true);
+        Each("rocks: no shadow", c => c.RockNode, n => n.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, n => n.CastShadow = GeometryInstance3D.ShadowCastingSetting.On);
+        Meshes("no ground mesh", n => n.Visible = false, n => n.Visible = true);
+        Meshes("ground: no shadow", n => n.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, n => n.CastShadow = GeometryInstance3D.ShadowCastingSetting.On);
+        var plain = new StandardMaterial3D { AlbedoColor = ViewStyle.Ground, Roughness = 1 };
+        Meshes("ground: plain colour", n => n.MaterialOverride = plain, n => n.MaterialOverride = _material);
+        Each("ground: middle level", c => c.Lod0, n => n.Visible = false, n => n.Visible = true);   // with the next line, the middle level alone
+        foreach (var (name, uniform, off) in new[] { ("ground: no wheel tracks", "wear_on", (Variant)0f), ("ground: no footprints", "zone_size", new Vector2(1e-4f, 1e-4f)), ("ground: no yards", "base_size", new Vector2(1e-4f, 1e-4f)) })
+        {
+            Variant was = default;
+            t.Step(name, () => { was = _material.GetShaderParameter(uniform); _material.SetShaderParameter(uniform, off); }, () => _material.SetShaderParameter(uniform, was));
+        }
+        t.Step("everything on, last");
+    }
+
     static void Regolith(ShaderMaterial m)
     {
         m.SetShaderParameter("tex_dusty", GD.Load<Texture2D>("res://art/world/ground_regolith_dusty_02.jpg"));
