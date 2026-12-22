@@ -174,8 +174,6 @@ public sealed class ColonyPlan
     /// <summary>The seats the player assigned: colonist index to the plant's building id.</summary>
     public IReadOnlyDictionary<int, string> Seats => _seat;
 
-    public string? SeatOf(int colonist) => _seat.TryGetValue(colonist, out var id) ? id : null;
-
     /// <summary>The worker number the player set for a building, -1 for auto.</summary>
     public int StaffOf(string buildingId) => _staff.TryGetValue(buildingId, out var n) ? n : -1;
 

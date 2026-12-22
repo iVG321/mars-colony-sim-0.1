@@ -59,17 +59,6 @@ public sealed partial class Colony
         _placeRest = new double[m.PBuilding.Length]; _volDWarm = new double[m.VolumeCount];
     }
 
-    /// <summary>A relayout: beds follow their building by id; a home gone (never, homes stand for good) frees its beds.</summary>
-    void RelayoutHomes(int[] bMap)
-    {
-        for (int i = 0; i < _bed.Length; i++)
-            if (_bed[i] >= 0) _bed[i] = bMap[_bed[i]];
-        RelayoutFlare(bMap);
-        RelayoutHull(bMap);
-        HomesScratch(M);
-        AssignBeds();
-    }
-
     /// <summary>Every living colonist without a bed takes the first free bunk at their site, homes in layout order. Beds are never taken
     /// away from someone who has one, so a new home fills with the crew who had none (or the next landing) and nobody moves house, but for a home
     /// the player switched off: its crew move to free bunks elsewhere on the site, and once it is empty it is shut down (the old game's rule).

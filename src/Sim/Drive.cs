@@ -381,18 +381,17 @@ public static class RoutePlanner
     sealed class Builder
     {
         public readonly List<double> X = new(), Y = new(), H = new(), T = new(), E = new();
-        public readonly List<bool> Rev = new();
         public double Len;
         readonly Car _c; readonly Land _w;
         public readonly RoadsSnap? Roads;
-        public Builder(Car c, Land w, Pose p, RoadsSnap? roads) { _c = c; _w = w; Roads = roads; X.Add(p.X); Y.Add(p.Y); H.Add(p.H); T.Add(0); E.Add(0); Rev.Add(false); }
+        public Builder(Car c, Land w, Pose p, RoadsSnap? roads) { _c = c; _w = w; Roads = roads; X.Add(p.X); Y.Add(p.Y); H.Add(p.H); T.Add(0); E.Add(0); }
         public Pose Last => new(X[^1], Y[^1], H[^1]);
         /// <summary>Forgets the route past point i (the circling before a shunt).</summary>
         public void CutTo(int i)
         {
             for (int k = X.Count - 1; k > i; k--) Len -= Dist(X[k], Y[k], X[k - 1], Y[k - 1]);
             int n = X.Count - i - 1;
-            X.RemoveRange(i + 1, n); Y.RemoveRange(i + 1, n); H.RemoveRange(i + 1, n); T.RemoveRange(i + 1, n); E.RemoveRange(i + 1, n); Rev.RemoveRange(i + 1, n);
+            X.RemoveRange(i + 1, n); Y.RemoveRange(i + 1, n); H.RemoveRange(i + 1, n); T.RemoveRange(i + 1, n); E.RemoveRange(i + 1, n);
         }
         public void Add(double x, double y, double h, bool rev)
         {
@@ -400,7 +399,7 @@ public static class RoutePlanner
             double dh = _w.HeightAt(x, y) - _w.HeightAt(X[^1], Y[^1]);
             int stage = Roads?.StageAt(x, y) ?? 0;
             double v = rev ? _c.ReverseSpeed : _c.SpeedOn(stage);
-            X.Add(x); Y.Add(y); H.Add(h); Rev.Add(rev);
+            X.Add(x); Y.Add(y); H.Add(h);
             T.Add(T[^1] + ds / v); E.Add(E[^1] + _c.StepJ(ds, dh, v, stage)); Len += ds;
         }
     }
@@ -446,7 +445,7 @@ public static class RoutePlanner
         }
         return new DrivePath
         {
-            X = b.X.ToArray(), Y = b.Y.ToArray(), H = b.H.ToArray(), T = b.T.ToArray(), E = b.E.ToArray(), Rev = b.Rev.ToArray(),
+            X = b.X.ToArray(), Y = b.Y.ToArray(), H = b.H.ToArray(), T = b.T.ToArray(), E = b.E.ToArray(),
             Reached = reached, Through = through, Docks = docks, Length = b.Len,
         };
     }

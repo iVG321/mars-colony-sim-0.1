@@ -6,18 +6,6 @@ namespace MarsColony.World;
 /// the layout and the view (+z south).
 public sealed record WorldParams(double WidthM, double DepthM, double ZoneXM, double ZoneYM, double ZoneWidthM, double ZoneDepthM)
 {
-    public static WorldParams FromData(DataSet scenario)
-    {
-        var p = new WorldParams(
-            scenario.Number("world.width", "m"), scenario.Number("world.depth", "m"),
-            scenario.Number("world.build_zone_origin.x", "m"), scenario.Number("world.build_zone_origin.y", "m"),
-            scenario.Number("layout.grid.width", "m"), scenario.Number("layout.grid.depth", "m"));
-        if (!(p.WidthM > 0 && p.DepthM > 0)) throw new DataException($"{scenario.File}: the world must have a size.");
-        if (p.ZoneXM < 0 || p.ZoneYM < 0 || p.ZoneXM + p.ZoneWidthM > p.WidthM || p.ZoneYM + p.ZoneDepthM > p.DepthM)
-            throw new DataException($"{scenario.File}: the build zone (layout.grid at world.build_zone_origin) must lie inside the map.");
-        return p;
-    }
-
     public double ZoneX1M => ZoneXM + ZoneWidthM;
     public double ZoneY1M => ZoneYM + ZoneDepthM;
 
@@ -75,21 +63,10 @@ public sealed record TerrainParams(
     }
 }
 
-/// A terrain feature: its kind, position (world m) and size (m: diameter, length or radius).
-public interface ITerrainFeature
-{
-    string Kind { get; }
-    double X { get; }
-    double Y { get; }
-    double SizeM { get; }
-}
-
 /// A simple crater (V2 Spec 2): a parabolic bowl whose floor lies <see cref="DepthM"/> below the rim crest, the rim
 /// <see cref="RimM"/> above the surrounding ground, and ejecta thinning as (r/R)^-3 out to <see cref="EjectaRadii"/>.
-public sealed record Crater(double X, double Y, double DiameterM, double DepthM, double RimM, double EjectaRadii) : ITerrainFeature
+public sealed record Crater(double X, double Y, double DiameterM, double DepthM, double RimM, double EjectaRadii)
 {
-    public string Kind => "crater";
-    public double SizeM => DiameterM;
     public double RadiusM => DiameterM / 2;
     public double ExtentM => RadiusM * EjectaRadii;
 
@@ -104,47 +81,28 @@ public sealed record Crater(double X, double Y, double DiameterM, double DepthM,
 }
 
 /// A rocky ridge along a segment: highest in the middle, falling to 0 at its ends and its half-width.
-public sealed record Ridge(double X0, double Y0, double X1, double Y1, double HalfWidthM, double HeightM) : ITerrainFeature
+public sealed record Ridge(double X0, double Y0, double X1, double Y1, double HalfWidthM, double HeightM)
 {
-    public string Kind => "ridge";
-    public double X => (X0 + X1) / 2;
-    public double Y => (Y0 + Y1) / 2;
     public double LengthM => Math.Sqrt((X1 - X0) * (X1 - X0) + (Y1 - Y0) * (Y1 - Y0));
-    public double SizeM => LengthM;
 }
 
 /// A field of parallel dunes, crests across the wind, a gentle windward side and a steep lee face.
-public sealed record DuneField(double X, double Y, double RadiusM, double WavelengthM, double HeightM, double WindX, double WindY, double StossShare) : ITerrainFeature
-{
-    public string Kind => "dunes";
-    public double SizeM => RadiusM;
-}
+public sealed record DuneField(double X, double Y, double RadiusM, double WavelengthM, double HeightM, double WindX, double WindY, double StossShare);
 
 /// A patch of polygonal patterned ground (flat; drawn as cracks; a hint of ground ice).
-public sealed record PatternedGround(double X, double Y, double RadiusM, double CellM) : ITerrainFeature
-{
-    public string Kind => "patterned_ground";
-    public double SizeM => RadiusM;
-}
+public sealed record PatternedGround(double X, double Y, double RadiusM, double CellM);
 
 /// One boulder (it lies on the ground; it does not change the height field).
-public sealed record Boulder(double X, double Y, double DiameterM) : ITerrainFeature
-{
-    public string Kind => "boulder";
-    public double SizeM => DiameterM;
-}
+public sealed record Boulder(double X, double Y, double DiameterM);
 
 /// What the ground is at a point, as weights from 0 to 1 (V2 Spec 5: colour by feature): crater floor, crater rim,
 /// ridge rock, dune sand and patterned ground (with that patch's polygon cell size).
 public readonly record struct TerrainSurface(double CraterFloor, double CraterRim, double Rock, double Dune, double Patterned, double PatternCellM, double Ejecta = 0, double Ripple = 0);
 
-/// What the obstacle layer (terrain slice 1, <see cref="Ground"/>) is drawn from: its numbers, its own seed, the ground kept clear for the
-/// start, and where the showcase goes (round the base, away from the lander).
-public sealed record GroundSetup(GroundParams Params, ulong Seed, IReadOnlyList<GroundKeep> Keep, (double X, double Y)? Anchor, (double X, double Y)? AvoidToward)
+/// What the obstacle layer (terrain slice 1, <see cref="Ground"/>) is drawn from: its numbers, its own seed, and the base the showcase
+/// goes round.
+public sealed record GroundSetup(GroundParams Params, ulong Seed, (double X, double Y) Anchor)
 {
-    /// The map's own pieces: an obstacle under one (with its margin) is taken off after the draw, so nothing else moves.
-    public IReadOnlyList<GroundKeep> Pieces { get; init; } = [];
-
     /// Terrain slice 3: the land's relief (scenario <c>terrain.relief</c>) and its own seed, or null for the flat land of before.
     public ReliefParams? Relief { get; init; }
     public ulong ReliefSeed { get; init; }
@@ -170,15 +128,13 @@ public sealed class Terrain
     public IReadOnlyList<PatternedGround> PatternedGround { get; }
     public IReadOnlyList<Boulder> Boulders { get; }
 
-    public IReadOnlyList<ITerrainFeature> Features { get; }
-
     /// The obstacles on the ground (terrain slice 1): craters, boulders, outcrops and ripples that block building and paths.
     public Ground Ground { get; }
 
     /// The land's relief (terrain slice 3): the rolling plain, the scarps and the rubble, or null on the flat land of before.
     public Relief? Relief { get; }
 
-    public Terrain(WorldParams world, TerrainParams p, ulong seed, GroundSetup? ground = null)
+    public Terrain(WorldParams world, TerrainParams p, ulong seed, GroundSetup g)
     {
         World = world;
         Params = p;
@@ -193,7 +149,6 @@ public sealed class Terrain
         DuneFields = MakeDunes(rng);
         PatternedGround = MakePatterned(rng);
         Boulders = MakeBoulders(rng);
-        Features = [.. Craters, .. Ridges, .. DuneFields, .. PatternedGround, .. Boulders];
 
         _bucketsX = (int)Math.Ceiling(world.WidthM / BucketM);
         _bucketsY = (int)Math.Ceiling(world.DepthM / BucketM);
@@ -209,10 +164,9 @@ public sealed class Terrain
         _buckets = buckets.Select(b => b.ToArray()).ToArray();
         _ridgeBoxes = Ridges.Select(r => (Math.Min(r.X0, r.X1) - r.HalfWidthM, Math.Min(r.Y0, r.Y1) - r.HalfWidthM,
             Math.Max(r.X0, r.X1) + r.HalfWidthM, Math.Max(r.Y0, r.Y1) + r.HalfWidthM)).ToArray();
-        var g = ground ?? new GroundSetup(GroundParams.Off, 0, [], null, null);
-        Ground = new Ground(world, g.Params, g.Seed, g.Keep, g.Anchor, g.AvoidToward, p.WindX, p.WindY, Busy, g.Pieces);
+        Ground = new Ground(world, g.Params, g.Seed, g.Anchor, p.WindX, p.WindY, Busy);
         if (g.Relief is { } rp)
-            Relief = new Relief(rp, g.ReliefSeed, g.Anchor, [.. g.Keep, .. g.Pieces], world,
+            Relief = new Relief(rp, g.ReliefSeed, g.Anchor, world,
                 Craters.Select(c => (c.X, c.Y, c.RadiusM)).Concat(Ground.Craters.Select(c => (c.X, c.Y, c.DiameterM / 2))));
     }
 
@@ -273,9 +227,6 @@ public sealed class Terrain
         });
         return (heights, rubble);
     }
-
-    public static Terrain FromData(DataSet scenario, ulong seed) =>
-        new(WorldParams.FromData(scenario), TerrainParams.FromData(scenario), seed);
 
     // ---- height -------------------------------------------------------------------------------------------------
 
@@ -404,7 +355,7 @@ public sealed class Terrain
         return new TerrainSurface(Math.Max(floor, gs.Floor), Math.Max(rim, gs.Rim), Math.Max(rock, gs.Rock), dune, patterned, cell, gs.Ejecta, gs.Sand);
     }
 
-    private static double Smooth(double a, double b, double v)
+    internal static double Smooth(double a, double b, double v)
     {
         double t = Math.Clamp((v - a) / (b - a), 0, 1);
         return t * t * (3 - 2 * t);
@@ -536,9 +487,9 @@ public sealed class Terrain
 
     private static int Count(SplitMix64 rng, TerrainRange r) => (int)Math.Floor(rng.Uniform(r.Min, r.Max + 1));
 
-    private static double Draw(SplitMix64 rng, TerrainRange r) => rng.Uniform(r.Min, r.Max);
+    internal static double Draw(SplitMix64 rng, TerrainRange r) => rng.Uniform(r.Min, r.Max);
 
-    private static (double X, double Y) Direction(SplitMix64 rng)
+    internal static (double X, double Y) Direction(SplitMix64 rng)
     {
         while (true)
         {

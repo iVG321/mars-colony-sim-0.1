@@ -74,7 +74,7 @@ public static class Why
             var sky = b.Parts.Where(p => p.Held is HeldWhy.Dark or HeldWhy.Sunlit && p.Run < 0.999).ToList();
             var rest = b.Parts.Where(p => !sky.Contains(p)).ToList();
             // short of people (Sim/Staff.cs): the crew's share is what holds it, not a full tank
-            var hands = b.Care is { } cw ? rest.Where(p => p.Held == HeldWhy.Crew && p.Run > 0).ToList() : new List<PartRunSnap>();
+            var hands = b.Care != null ? rest.Where(p => p.Held == HeldWhy.Crew && p.Run > 0).ToList() : new List<PartRunSnap>();
             rest.RemoveAll(hands.Contains);
             var idle = rest.Where(p => p.Run <= 0).Select(p => p.Name).ToList();
             var eased = rest.Where(p => p.Run > 0 && p.Run < 1).Select(p => string.Format(Inv, "{0} {1}%", p.Name, (p.Run * 100).ToString(p.Run < 0.01 ? "0.##" : "0", Inv))).ToList();
@@ -314,7 +314,6 @@ public static class Why
         string pct = string.Format(Inv, "{0:0}%", Math.Floor((w.Down ? w.Done : w.Built) * 100));
         string done = w.Levelling ? string.Format(Inv, "ground {0:0}% level", Math.Floor(100 * w.Level)) : w.Down ? $"{pct} taken down" : $"{pct} built";   // a building coming down is not "0% built"
         var tools = cuts?.FirstOrDefault(c => c.Part == "Tools" && c.GotPerS < c.AskedPerS * 0.999);
-        var kit = cuts?.FirstOrDefault(c => c.Part == "Kit" && c.GotPerS < c.AskedPerS * 0.999);
         bool asleep = s != null && s.Crew.Alive > 0 && s.Colonists.Count(c => c.Alive && c.Doing == CrewDoing.Sleeping) * 2 > s.Crew.Alive;
         if (w.Crew > 0)
         {

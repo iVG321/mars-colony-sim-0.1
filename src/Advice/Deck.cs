@@ -720,7 +720,6 @@ public static partial class Deck
     /// <summary>A strip cell's resources, in data order: the first is its number, the next its second.</summary>
     static List<ResourceLabel> InCell(ColonySnapshot s, string cell) => s.Labels.Values.Where(l => l.Cell == cell).OrderBy(l => l.Order).ToList();
     static string NameOf(List<ResourceLabel> cell, int i) => i < cell.Count ? cell[i].Name : "";
-    static string WordOf(List<ResourceLabel> cell, int i) => i < cell.Count ? cell[i].Word : "";
     static string Up(List<ResourceLabel> cell, int i, string none) => i < cell.Count ? cell[i].Name.ToUpperInvariant() : none;
 
     static string Name(ColonySnapshot s, string id) => s.Buildings.FirstOrDefault(b => b.Id == id)?.Name ?? id;

@@ -119,7 +119,7 @@ public sealed partial class Colony
         long hour = (long)Math.Floor(t / 3600);
         if (hour == _moodHour) return;
         _moodHour = hour;
-        BirthsStep(t, 3600);
+        BirthsStep(t);
         var m = M; var p = m.Data.People;
         int n = _alive.Length, V = m.VolumeCount;
         if (n == 0) return;

@@ -82,7 +82,7 @@ public sealed partial class Colony
                 if (!data.Buildings.TryGetValue(p.Kind, out var def) || def.Menu == null || !def.Buildable) return;
                 double rot = ((Math.Round(p.Rot / 90.0) * 90) % 360 + 360) % 360;
                 var stand = layout.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot) { Z = e.Z, Field = e.Field.Length > 0 ? e.Field : null }).ToList();
-                var check = Placement.Check(data, p.Kind, p.X, p.Y, rot, stand, null, _sites.Ground);
+                var check = Placement.Check(data, p.Kind, p.X, p.Y, rot, stand, _sites.Ground);
                 if (!check.Ok) return;
                 // the ground as it is with every order of this tick taken so far (two tiles placed at once make one terrace)
                 var ground = TerrainCheck(data, LandOf(layout), p.Kind, p.X, p.Y, rot, stand, DepositKnown);
@@ -483,7 +483,9 @@ public sealed partial class Colony
         for (int v = 0; v < old.VentLabels.Length; v++) vented[Array.IndexOf(m.VentLabels, old.VentLabels[v])] = _vented[v]; // kept first, in order
 
         // the colonists: where they are and where they head, by building id; a building gone sends them home (or to the lock, outside)
-        for (int i = 0; i < _bed.Length; i++) if (_bed[i] >= 0) _bed[i] = bMap[_bed[i]];   // beds follow their home by id (Homes.cs)
+        for (int i = 0; i < _bed.Length; i++) if (_bed[i] >= 0) _bed[i] = bMap[_bed[i]];   // beds follow their home by id
+        RelayoutFlare(bMap);   // and so do flare shelters, holes and closed-up rooms
+        RelayoutHull(bMap);
         for (int i = 0; i < _alive.Length; i++)
         {
             int site = _home[i];

@@ -59,7 +59,7 @@ public sealed class ColonyHost
     public static PlaceCheck CheckPlace(GameData data, ColonySnapshot s, string kind, double x, double y, double rot, WorldMap? world = null)
     {
         var stand = s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg) { Z = b.Z, Field = b.FieldOf }).ToList();
-        var c = Placement.Check(data, kind, x, y, rot, stand, null, s.Ground);
+        var c = Placement.Check(data, kind, x, y, rot, stand, s.Ground);
         if (!c.Ok || world == null) return c;
         var found = s.Scout?.Found;
         return Colony.TerrainCheck(data, LandOf(s, world), kind, x, y, rot, stand, found == null ? null : k => found.Any(f => f.Index == k));

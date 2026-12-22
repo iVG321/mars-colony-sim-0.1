@@ -107,7 +107,7 @@ public sealed class OutpostBot
         _tiles = _banks = 0;
     }
 
-    public void Sol(ColonyHost host, ColonySnapshot s)
+    public void Sol(ColonySnapshot s)
     {
         var w = s.Buildings.FirstOrDefault(b => b.Kind == "ice_well");
         if (w is { Work: null } && double.IsNaN(_stood)) { _stood = s.Sol; Console.WriteLine($"  sol {s.Sol:0.0}: THE WELL STANDS"); }

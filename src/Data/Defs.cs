@@ -110,7 +110,6 @@ public sealed class BuildingDef
     public required string Family { get; init; }
     /// <summary>Header: for placing, building and drawing. The solver never reads it.</summary>
     public required string Name { get; init; }
-    public required string Source { get; init; }
     /// <summary>Header: footprint in metres (width along x, depth along y before turning) and the 3D model's name.</summary>
     public double FootprintW { get; init; } = 1;
     public double FootprintD { get; init; } = 1;
@@ -312,7 +311,6 @@ public sealed class SiteDef
 /// <summary>A kind of ground (data/ground.json): what it is called and its numbers (ice share of the dug soil...), as written.</summary>
 public sealed class GroundDef
 {
-    public required string Id { get; init; }
     public required string Name { get; init; }
     public required IReadOnlyDictionary<string, double> Num { get; init; }
 }
@@ -332,9 +330,7 @@ public sealed class VehicleDef
 {
     public required string Id { get; init; }
     public required string Name { get; init; }
-    public required string Source { get; init; }
     public string Model { get; init; } = "";
-    public string Blurb { get; init; } = "";
     /// <summary>Header: footprint in metres (width across, length along its heading).</summary>
     public double FootprintW { get; init; } = 2;
     public double FootprintD { get; init; } = 4;
@@ -488,7 +484,7 @@ public sealed class ExpeditionsDef
 }
 
 /// <summary>A line Mission Support buys: a crew seat, or kg of a resource (a kit is its building's kit_kg of kit_&lt;kind&gt;).</summary>
-public sealed record CatalogueItem(string Id, string Label, double Price, bool Seat, string? Resource, double Kg);
+public sealed record CatalogueItem(string Label, double Price, bool Seat, string? Resource, double Kg);
 
 /// <summary>A dust storm from the event table: its start is drawn uniform in [StartMinS, StartMaxS]; then it ramps, holds and decays.
 /// Insolation is the share of clear-sky sunlight that reaches the ground (the one scalar the sim multiplies into sunlight). SI: seconds.</summary>
