@@ -15,7 +15,7 @@
 
   "_sounds": "files: one is drawn each time, never the last one again. bus: world, signals or interface. db: its level. loop: runs on. jitter: how far the pitch wanders per play. gap_s: the least time between two plays. lead_s: how long before the moment it belongs to it starts (a ship is heard coming down).",
   "sounds": {
-    "wind":       { "files": ["wind.ogg"], "bus": "world", "db": -9, "loop": true },
+    "wind":       { "files": ["wind.ogg"], "bus": "world", "db": -12, "loop": true },
     "storm":      { "files": ["storm.ogg"], "bus": "world", "db": -3.5, "loop": true },
     "room":       { "files": ["room.wav"], "bus": "world", "db": -5, "loop": true },
 
@@ -56,6 +56,23 @@
     "refuse":     { "files": ["refuse.ogg"], "bus": "interface", "db": -8, "gap_s": 0.2 },
     "pause":      { "files": ["pause.ogg"], "bus": "interface", "db": -7, "gap_s": 0.1 },
     "run":        { "files": ["run.ogg"], "bus": "interface", "db": -7, "gap_s": 0.1 }
+  },
+
+  "_groups": "The sliders of Settings > Sound > Fine balance, in this order. name and tip: what the slider says. sounds: what it turns up and down (a sound belongs to one group at most). play: what its Play button lets you hear, each with the seconds until the next and where it sounds (inside, outside or anywhere). A slider at v % adds 40 x log10(v / 100) dB to the db of its sounds: 50 % is -12 dB, 150 % is +7 dB. standard: raise it by one whenever a player's balance has been worked into the db values above, or their saved sliders would count twice.",
+  "standard": 1,
+  "groups": {
+    "wind":     { "name": "Calm wind", "tip": "The wind on a day without a storm", "sounds": ["wind"], "play": [["wind", 30, "outside"]] },
+    "storm":    { "name": "Dust storm", "tip": "The wind and the dust of a full storm", "sounds": ["storm"], "play": [["storm", 30, "outside"]] },
+    "room":     { "name": "Room hum", "tip": "The hum of a powered room, with the camera close", "sounds": ["room"], "play": [["room", 30, "inside"]] },
+    "machines": { "name": "Machines", "tip": "Fans, pumps, compressors, reactors, drills, workshops, and their starting and stopping", "sounds": ["fan", "pump", "compressor", "reactor", "furnace", "drill", "rotor", "grow", "workshop", "tools", "spin_down", "spin_up"],
+                  "play": [["fan", 4, "inside"], ["pump", 4, "inside"], ["compressor", 4, "inside"], ["reactor", 4, "outside"], ["drill", 4, "outside"], ["workshop", 4, "inside"], ["spin_down", 3, "inside"]] },
+    "rovers":   { "name": "Rovers", "tip": "Rovers and other vehicles under way", "sounds": ["rover"], "play": [["rover", 30, "outside"]] },
+    "ships":    { "name": "Ships landing", "tip": "A lander coming down, and its cargo set on the ground", "sounds": ["landing", "drop"], "play": [["landing", 10, "anywhere"], ["drop", 2, "anywhere"]] },
+    "crew":     { "name": "Boots and airlocks", "tip": "Steps outside and on deck, and air going in and out of the locks", "sounds": ["boot_dust", "boot_deck", "lock_out", "lock_in"],
+                  "play": [["boot_dust", 0.45, "outside"], ["boot_dust", 0.45, "outside"], ["boot_dust", 0.45, "outside"], ["boot_dust", 1, "outside"], ["lock_in", 3.4, "inside"], ["boot_deck", 0.45, "inside"], ["boot_deck", 0.45, "inside"], ["boot_deck", 0.45, "inside"], ["boot_deck", 1, "inside"], ["lock_out", 3.4, "inside"]] },
+    "works":    { "name": "Built and broken", "tip": "A building finished, a breakdown, a hole in a hull and its leak", "sounds": ["built", "broke", "puncture", "leak"], "play": [["built", 2.5, "anywhere"], ["broke", 2.5, "anywhere"], ["puncture", 2.5, "anywhere"], ["leak", 4, "inside"]] },
+    "news":     { "name": "HALE-9: news", "tip": "Goals, all clear, births and deaths (the glass bowl)", "sounds": ["goal", "clear", "birth", "death"], "play": [["goal", 4.5, "anywhere"], ["clear", 3, "anywhere"], ["birth", 5, "anywhere"], ["death", 7, "anywhere"]] },
+    "warnings": { "name": "HALE-9: warnings", "tip": "Warnings and alarms (the plucked metal)", "sounds": ["warning", "alarm"], "play": [["warning", 3.5, "anywhere"], ["alarm", 4, "anywhere"]] }
   },
 
   "_buildings": "The loop each building kind makes while it runs (a building left out makes none: a panel, a battery, a tank). A site with crew at work on it makes 'site'; a hole in a hull makes 'hole'; every vehicle under way makes 'vehicle' unless its kind is named in vehicles.",

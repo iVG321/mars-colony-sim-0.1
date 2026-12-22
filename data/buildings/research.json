@@ -3,7 +3,7 @@
     "header": {
       "name": "Science lab",
       "footprint": [5, 3],
-      "clearance": { "all": 2 },
+      "clearance": { "all": 3 },
       "docks": ["w", "e", "n", "s"],
       "ports": ["power", "air", "water"],
       "build_cost": { "kit_kg": 1800, "crates": 6, "crew_hours": 8, "crew": 1, "power_kw": 0.5 },

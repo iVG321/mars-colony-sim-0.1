@@ -20,7 +20,7 @@
     "header": {
       "name": "Regolith digger", "low": true,
       "footprint": [4, 4],
-      "clearance": { "all": 3, "homes": 20 },
+      "clearance": { "all": 4, "rooms": 12, "homes": 20 },
       "ports": ["power"],
       "build_cost": { "kit_kg": 400, "crates": 4, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
       "build_note": "Kit: a mast, the drag bucket, its winch and cable and a short conveyor, 400 kg in four crates (placeholder; RASSOR 2.0 alone is 66 kg). 8 crew-hours, placeholders",
@@ -43,7 +43,7 @@
     "header": {
       "name": "Regolith smelter",
       "footprint": [6, 4],
-      "clearance": { "all": 3, "homes": 10 },
+      "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": ["power"],
       "build_cost": { "kit_kg": 1500, "crates": 8, "regolith_kg": 1500, "crew_hours": 30, "crew": 2, "power_kw": 1.0 },
       "build_note": "Kit: the Earth core, 1,500 kg: the hydrogen loop's electrolyser stack, the furnace's heating elements, the magnetic separator and the controller (old devices.json regolith_smelter mass 3,000 kg, half of it the refractory lining sintered from regolith on site). The lining is that other half: 1,500 kg of regolith from the digger's heap, carried over and rammed in, so the digger comes first. 30 crew-hours (old workshop row: 30 h). Placeholders",
@@ -72,7 +72,7 @@
     "header": {
       "name": "Workshop",
       "footprint": [4, 3],
-      "clearance": { "all": 2 },
+      "clearance": { "all": 3 },
       "docks": ["w", "e", "n", "s"],
       "ports": ["power", "air"],
       "build_cost": { "kit_kg": 1500, "crates": 6, "crew_hours": 24, "crew": 2, "power_kw": 1.0 },
@@ -109,7 +109,7 @@
     "header": {
       "name": "Metal shop",
       "footprint": [5, 3],
-      "clearance": { "all": 3, "homes": 10 },
+      "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": ["power"],
       "build_cost": { "kit_kg": 300, "crates": 3, "parts_kg": 150, "bricks_kg": 600, "crew_hours": 40, "crew": 2, "power_kw": 1.0 },
       "build_note": "Kit 300 kg: the Earth core (the induction furnace's power supply, the arc head's controller, the mill's spindle and drives). The rest is Mars-made: 150 kg of building parts from the workshop's parts bench for the frame, beds and hood (balance 50, 12-19: was 300 kg, the old Mars iron 300; at the first smelter's pace that put the metal shop past sol 150, so the frame is lighter, placeholder), and 600 kg of bricks for the furnace bed and floor (old metal_shop Mars cost: iron 300 + sintered regolith 300; bricks double for the floor, placeholder). 40 crew-hours, placeholder",
@@ -137,7 +137,7 @@
     "header": {
       "name": "Polymer plant",
       "footprint": [3, 3],
-      "clearance": { "all": 2 },
+      "clearance": { "all": 3, "rooms": 6 },
       "ports": ["power", "water"],
       "build_cost": { "kit_kg": 600, "crates": 3, "crew_hours": 12, "crew": 2, "power_kw": 0.5 },
       "build_note": "Kit 600 kg: the electrolyser stack, two small catalytic reactors, the compressor and the extruder on a skid (old devices.json polymer_plant mass). 12 crew-hours, placeholder",
@@ -164,7 +164,7 @@
     "header": {
       "name": "Polymer works",
       "footprint": [6, 5],
-      "clearance": { "all": 3 },
+      "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": ["power", "water"],
       "build_cost": { "kit_kg": 320, "crates": 2, "parts_kg": 400, "regolith_kg": 5000, "polymer_kg": 20, "crew_hours": 80, "crew": 2, "power_kw": 4.0 },
       "build_note": "The old works' own recipe (old devices.json polymer_works: 8 spares of 40 kg as the Earth core, 5,000 kg of regolith for the sintered footings, 20 kg of polymer, 80 h at 4 kW), plus 400 kg of building parts for the skid and columns (placeholder: the old one had none)",
@@ -191,7 +191,7 @@
     "header": {
       "name": "Brick press",
       "footprint": [4, 3],
-      "clearance": { "all": 3, "homes": 10 },
+      "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": ["power"],
       "build_cost": { "kit_kg": 600, "crates": 3, "crew_hours": 12, "crew": 2, "power_kw": 0.5 },
       "build_note": "Kit 600 kg: hopper, microwave furnace and block press (old devices.json brick_press mass, not sourced). 12 crew-hours, placeholder",
@@ -215,7 +215,7 @@
     "header": {
       "name": "Slag heap", "low": true,
       "footprint": [5, 5],
-      "clearance": { "all": 2 },
+      "clearance": { "all": 3, "rooms": 6, "row": { "group": "heap", "side": 3, "end": 3 } },
       "ports": [],
       "build_cost": { "bricks_kg": 400, "crew_hours": 6, "crew": 2 },
       "build_note": "Mars-made only: a brick retaining wall around a levelled patch, 400 kg of bricks (placeholder). Nothing comes from Earth",
@@ -234,7 +234,7 @@
     "header": {
       "name": "Cargo pad", "low": true,
       "footprint": [6, 6],
-      "clearance": { "all": 2 },
+      "clearance": { "all": 3, "rooms": 3 },
       "ports": [],
       "build_cost": { "kit_kg": 0, "crates": 1, "crew_hours": 0 },
       "unlock": "land",
@@ -260,10 +260,7 @@
         10,
         6
       ],
-      "clearance": {
-        "all": 3,
-        "homes": 10
-      },
+      "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": [
         "power"
       ],
@@ -367,9 +364,7 @@
         6,
         4
       ],
-      "clearance": {
-        "all": 1.5
-      },
+      "clearance": { "all": 3, "rooms": 3 },
       "ports": [],
       "build_cost": {
         "kit_kg": 0,

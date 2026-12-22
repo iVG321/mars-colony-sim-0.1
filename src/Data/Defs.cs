@@ -67,12 +67,22 @@ public sealed class SpecialDef
     public string? Brings { get; init; }
 }
 
-/// <summary>Header: the ring (m) no other footprint may enter. All: against anything; Homes: against a building people sleep in;
-/// Same: against another of the same kind (a rotor's wake). The gap two buildings need is the larger of their rings.</summary>
+/// <summary>Header: the ring (m) no other footprint may enter. All: against anything; Rooms: against any pressurised room it does not dock to
+/// (the strip people and a rover pass along its wall); Homes: against a building people sleep in; Same: against another of the same kind
+/// (a rotor's wake). The gap two buildings need is the larger of their rings.</summary>
 public sealed record Clearance(double All, double Homes, double Same)
 {
-    public double Against(BuildingDef other, bool sameKind) => Math.Max(All, Math.Max(other.IsHome ? Homes : 0, sameKind ? Same : 0));
+    public double Rooms { get; init; }
+    /// <summary>Panels that stand in rows: what two of one group turned the same way keep between them, in place of the rings.</summary>
+    public RowGap? Row { get; init; }
+    public double Largest => Math.Max(Math.Max(All, Rooms), Math.Max(Homes, Same));
+    public double Against(BuildingDef other, bool sameKind)
+        => Math.Max(Math.Max(All, other.Pressurised ? Rooms : 0), Math.Max(other.IsHome ? Homes : 0, sameKind ? Same : 0));
 }
+
+/// <summary>Header clearance.row: two kinds of one group, turned the same way, stand SideM apart along the row (their widths) or EndM apart
+/// between rows (their depths, the cleaning path).</summary>
+public sealed record RowGap(string Group, double SideM, double EndM);
 
 /// <summary>Header: what building it takes. KitKg: the Earth kit's mass (it arrives in Crates crates on the cargo pad, one carry each);
 /// Local: Mars materials by resource (kg), carried from the store that holds them (steel from the steel rack, bricks from the stack);

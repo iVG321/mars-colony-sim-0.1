@@ -3,7 +3,7 @@
     "header": {
       "name": "T1 base",
       "footprint": [11, 5],
-      "clearance": { "all": 2 },
+      "clearance": { "all": 3 },
       "docks": ["w", "e", "n", "s"],
       "ports": ["power", "air", "water"],
       "build_cost": { "kit_kg": 3000, "crates": 10, "crew_hours": 40, "crew": 4, "power_kw": 1.0 },
@@ -56,9 +56,7 @@
           11,
           5
         ],
-        "clearance": {
-          "all": 2
-        },
+        "clearance": { "all": 3 },
         "docks": [
           "w",
           "e",
@@ -260,9 +258,7 @@
           11,
           5
         ],
-        "clearance": {
-          "all": 2
-        },
+        "clearance": { "all": 3 },
         "docks": [
           "w",
           "e",
@@ -462,7 +458,7 @@
     "header": {
       "name": "Simple airlock",
       "footprint": [4, 3],
-      "clearance": { "all": 2 },
+      "clearance": { "all": 3 },
       "docks": ["e"],
       "ports": ["power", "air"],
       "build_cost": { "kit_kg": 1200, "crates": 4, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
@@ -490,7 +486,7 @@
     "header": {
       "name": "Mars-built airlock",
       "footprint": [4, 3],
-      "clearance": { "all": 2 },
+      "clearance": { "all": 3 },
       "docks": ["e"],
       "ports": ["power", "air"],
       "build_cost": { "parts_kg": 600, "polymer_kg": 60, "bricks_kg": 1200, "crew_hours": 30, "crew": 3, "power_kw": 1.0 },

@@ -188,7 +188,8 @@ public sealed class Catalog
             u.MsEstimate = u.Ms ?? b.Cost.KitKg * msPerKitKg;
             u.Orderable = u.Ms != null || (b.Cost.KitKg <= 0 && b.Cost.Local.Count > 0);
             double ring = Math.Max(b.Clearance.All, b.Clearance.Same);   // a field of them keeps its own-kind ring
-            u.AreaM2 = (b.FootprintW + ring) * (b.FootprintD + ring);
+            var row = b.Clearance.Row;   // panels in rows: their own two gaps
+            u.AreaM2 = (b.FootprintW + (row?.SideM ?? ring)) * (b.FootprintD + (row?.EndM ?? ring));
             units[b.Id] = u;
         }
 

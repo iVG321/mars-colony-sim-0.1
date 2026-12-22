@@ -395,13 +395,17 @@ public static class Loader
         return parts;
     }
 
-    /// <summary>"clearance": 2 (against anything), or { "all": 2, "homes": 30, "same": 80 }.</summary>
+    /// <summary>"clearance": 2 (against anything), or { "all": 2, "rooms": 4, "homes": 30, "same": 80, "row": { "group": "solar", "side": 0.5, "end": 3 } }.</summary>
     static Clearance ParseClearance(string id, JsonElement h)
     {
         if (!h.TryGetProperty("clearance", out var c)) return new Clearance(0, 0, 0);
         if (c.ValueKind == JsonValueKind.Number) return new Clearance(c.GetDouble(), 0, 0);
-        if (c.ValueKind != JsonValueKind.Object) throw new DataException($"{id}: clearance is a number or {{ all, homes, same }}");
-        return new Clearance(Num(c, "all", 0), Num(c, "homes", 0), Num(c, "same", 0));
+        if (c.ValueKind != JsonValueKind.Object) throw new DataException($"{id}: clearance is a number or {{ all, rooms, homes, same, row }}");
+        RowGap? row = null;
+        if (c.TryGetProperty("row", out var r))
+            row = new RowGap(r.TryGetProperty("group", out var g) && g.GetString() is { Length: > 0 } name ? name : throw new DataException($"{id}: clearance row needs a group"),
+                Num(r, "side", 0), Num(r, "end", 0));
+        return new Clearance(Num(c, "all", 0), Num(c, "homes", 0), Num(c, "same", 0)) { Rooms = Num(c, "rooms", 0), Row = row };
     }
 
     static BuildCost ParseCost(string id, JsonElement h)
