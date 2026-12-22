@@ -96,7 +96,7 @@ public static class Loader
                 if (b.Special?.Brings is { } br && (b.Special.Kind != "vehicle_dock" || !vehicles.ContainsKey(br)))
                     throw new DataException($"{b.Id}: brings '{br}': only a vehicle_dock brings a vehicle, and one of data/vehicles.json");
             string techPath = Path.Combine(dataDir, "tech.json");
-            var tech = File.Exists(techPath) ? LoadTech(techPath, buildings, sol) : new TechDef();
+            var tech = File.Exists(techPath) ? LoadTech(techPath, buildings) : new TechDef();
             string sitesPath = Path.Combine(dataDir, "expeditions.json");
             var sites = File.Exists(sitesPath) ? LoadExpeditions(sitesPath, resources) : new ExpeditionsDef();
             foreach (var g in earth.Goals)
@@ -175,7 +175,7 @@ public static class Loader
 
     /// <summary>The tech map (data/tech.json): nodes ordered parents first (a cycle is refused), each building kind's node from its header's
     /// unlock ("none": on no node; a kind in the build menu must name one), the experiments and the lab's levers.</summary>
-    static TechDef LoadTech(string path, IReadOnlyDictionary<string, BuildingDef> buildings, double sol)
+    static TechDef LoadTech(string path, IReadOnlyDictionary<string, BuildingDef> buildings)
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
         var r = doc.RootElement;
@@ -293,7 +293,6 @@ public static class Loader
             Name = Str(h, "name"),
             FootprintW = fw, FootprintD = fd,
             Model = h.TryGetProperty("model", out var md) ? md.GetString() ?? "" : "",
-            Source = h.TryGetProperty("source", out var src) ? src.GetString() ?? "" : "",
             Clearance = ParseClearance(id, h),
             Docks = docks,
             Cost = ParseCost(id, h),
@@ -337,8 +336,7 @@ public static class Loader
             if (h.TryGetProperty("footprint", out var fp) && fp.ValueKind == JsonValueKind.Array && fp.GetArrayLength() == 2) { fw = fp[0].GetDouble(); fd = fp[1].GetDouble(); }
             var def = new VehicleDef
             {
-                Id = k.Name, Name = Str(h, "name"), Source = h.TryGetProperty("source", out var src) ? src.GetString() ?? "" : "",
-                Model = h.TryGetProperty("model", out var md) ? md.GetString() ?? "" : "", Blurb = h.TryGetProperty("blurb", out var bl) ? bl.GetString() ?? "" : "",
+                Id = k.Name, Name = Str(h, "name"), Model = h.TryGetProperty("model", out var md) ? md.GetString() ?? "" : "",
                 FootprintW = fw, FootprintD = fd, Parts = parts,
             };
             if (!parts.Any(p => p.Type == PartType.Drive)) throw new DataException($"vehicle {k.Name}: needs a drive part");
@@ -470,7 +468,7 @@ public static class Loader
             foreach (var f in p.Value.EnumerateObject())
                 if (f.Value.ValueKind == JsonValueKind.Number) num[f.Name] = f.Value.GetDouble();
                 else if (f.Value.ValueKind == JsonValueKind.Object && f.Value.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.Number) num[f.Name] = v.GetDouble();
-            d[p.Name] = new GroundDef { Id = p.Name, Name = Str(p.Value, "name"), Num = num };
+            d[p.Name] = new GroundDef { Name = Str(p.Value, "name"), Num = num };
         }
         return d;
     }
@@ -695,14 +693,14 @@ public static class Loader
             {
                 string kind = c.Name[4..];
                 if (!buildings.TryGetValue(kind, out var bd) || bd.KitResource == null) throw new DataException($"earth.json catalogue {c.Name}: no building with a kit '{kind}'");
-                cat[c.Name] = new CatalogueItem(c.Name, bd.Name + " kit", price, false, bd.KitResource, bd.Cost.KitKg);
+                cat[c.Name] = new CatalogueItem(bd.Name + " kit", price, false, bd.KitResource, bd.Cost.KitKg);
             }
-            else if (Num(c.Value, "seat", 0) > 0) cat[c.Name] = new CatalogueItem(c.Name, Str(c.Value, "label"), price, true, null, 0);
+            else if (Num(c.Value, "seat", 0) > 0) cat[c.Name] = new CatalogueItem(Str(c.Value, "label"), price, true, null, 0);
             else
             {
                 string res = Str(c.Value, "resource");
                 if (!resources.TryGetValue(res, out var rd) || rd.Kind != ResourceKind.Mass) throw new DataException($"earth.json catalogue {c.Name}: '{res}' is not a mass resource");
-                cat[c.Name] = new CatalogueItem(c.Name, Str(c.Value, "label"), price, false, res, Num(c.Value, "kg", 0));
+                cat[c.Name] = new CatalogueItem(Str(c.Value, "label"), price, false, res, Num(c.Value, "kg", 0));
             }
             order.Add(c.Name);
         }
@@ -813,12 +811,9 @@ public static class Loader
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
         var r = doc.RootElement;
-        var num = new Dictionary<string, double>(StringComparer.Ordinal);
-        foreach (var p in r.EnumerateObject())
-            if (p.Value.ValueKind == JsonValueKind.Object && p.Value.TryGetProperty("value", out var v)) num[p.Name] = v.GetDouble();
         return new CrewDef
         {
-            Num = num,
+            Num = Valued(r),
             FirstNames = r.GetProperty("first_names").EnumerateArray().Select(x => x.GetString()!).ToArray(),
             LastNames = r.GetProperty("last_names").EnumerateArray().Select(x => x.GetString()!).ToArray(),
         };
@@ -828,9 +823,6 @@ public static class Loader
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
         var r = doc.RootElement;
-        var num = new Dictionary<string, double>(StringComparer.Ordinal);
-        foreach (var p in r.EnumerateObject())
-            if (p.Value.ValueKind == JsonValueKind.Object && p.Value.TryGetProperty("value", out var v)) num[p.Name] = v.GetDouble();
         var traits = new List<TraitDef>();
         foreach (var t in r.GetProperty("traits").EnumerateObject())
         {
@@ -844,7 +836,7 @@ public static class Loader
         foreach (var t in traits)
             foreach (var c in t.Clash) if (!traits.Any(x => x.Id == c)) throw new DataException($"people.json: trait '{t.Id}' clashes with '{c}', which is not there");
         if (traits.Count is 0 or > 200) throw new DataException("people.json: 1 to 200 traits");
-        return new PeopleDef { Values = num, Traits = traits, BornNames = r.GetProperty("born_names").EnumerateArray().Select(x => x.GetString()!).ToList() };
+        return new PeopleDef { Values = Valued(r), Traits = traits, BornNames = r.GetProperty("born_names").EnumerateArray().Select(x => x.GetString()!).ToList() };
     }
 
     static Dictionary<string, string> Strings(JsonElement e)
@@ -852,6 +844,14 @@ public static class Loader
         var d = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var p in e.EnumerateObject())
             if (p.Name != "note" && p.Value.ValueKind == JsonValueKind.String) d[p.Name] = p.Value.GetString()!;
+        return d;
+    }
+
+    static Dictionary<string, double> Valued(JsonElement e)
+    {
+        var d = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var p in e.EnumerateObject())
+            if (p.Value.ValueKind == JsonValueKind.Object && p.Value.TryGetProperty("value", out var v)) d[p.Name] = v.GetDouble();
         return d;
     }
 
@@ -866,6 +866,4 @@ public static class Loader
     static string Str(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : throw new DataException($"missing string '{k}'");
     static double Num(JsonElement e, string k, double fallback) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : fallback;
     static double? Opt(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
-
-    public static string Fmt(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
 }

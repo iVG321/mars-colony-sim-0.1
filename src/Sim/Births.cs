@@ -52,12 +52,12 @@ public sealed partial class Colony
     void TakeBirthVerdict(BirthVerdictOrder v) { _birthAsk = false; _birthVerAt = _time; _birthVerOk = v.Ok; _birthVerWhy = v.Why; }
 
     /// <summary>Once an hour, with the moods: births that are due, children who are grown; once a sol, who is expecting from now on.</summary>
-    void BirthsStep(double t, double dt)
+    void BirthsStep(double t)
     {
         var m = M; var p = m.Data.People;
         for (int i = 0, n = _alive.Length; i < n; i++)
         {
-            if (_bornS[i] >= 0 && t >= _bornS[i] + ChildhoodS && t < _bornS[i] + ChildhoodS + dt) _prioVersion = -1; // grown: the work is theirs to pick
+            if (_bornS[i] >= 0 && t >= _bornS[i] + ChildhoodS && t < _bornS[i] + ChildhoodS + 3600) _prioVersion = -1; // grown: the work is theirs to pick
             if (_dueS[i] <= 0) continue;
             if (!_alive[i]) { _dueS[i] = 0; continue; }
             if (t >= _dueS[i]) { _dueS[i] = 0; Born(i, t); }
