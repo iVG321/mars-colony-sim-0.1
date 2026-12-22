@@ -386,7 +386,7 @@ public partial class GameSession : Node3D
     const float MenuYawDeg = 42, MenuPitchDeg = 7, MenuSwingDeg = 6;
     float _menuDistance;
     static readonly (float, float) MenuSun = (1.6f, 266f);
-    static readonly (Vector3, float, float, float) OpeningFrom = (new Vector3(-3, 0, -2), 34, 42, 5);   // near the title's picture, the base in the middle
+    static readonly (Vector3, float, float, float) OpeningFrom = (new Vector3(-3, 0, -2), 34, 58, 5);   // near the title's picture, the base in the middle
 
     void Frame(string cam)
     {
