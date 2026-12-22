@@ -598,6 +598,7 @@ public partial class GameSession : Node3D
         for (int quarter = 0; quarter < 4; quarter++)
             foreach (var f in ColonyHost.FreeDocks(_data, s, kind, (_placeRot + 90 * quarter) % 360))
             {
+                if (!ColonyHost.CheckPlace(_data, s, kind, f.X, f.Y, (_placeRot + 90 * quarter) % 360, _host.World).Ok) continue;   // too steep at the base's level
                 var at = (f.PortX, f.PortY);
                 if (quarter == 0) _fitHatches.Add(at);
                 else if (!_fitHatches.Contains(at) && !_turnHatches.Contains(at)) _turnHatches.Add(at);

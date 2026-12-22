@@ -183,8 +183,10 @@ public sealed partial class VehicleLayer : Node3D
             for (int side = -1; side <= 1; side += 2)
             {
                 double ox = -Math.Sin(h) * side * 0.9, oy = Math.Cos(h) * side * 0.9;
-                var basis = new Basis(Vector3.Up, h + Mathf.Pi / 2) * Basis.FromScale(new Vector3(1, 1, joined ? (float)(len / 4.2) : 0f));
-                _tracks.SetInstanceTransform(k++, new Transform3D(basis, new Vector3((float)(mx + ox), Ground(mx + ox, my + oy) + 0.04f, (float)-(my + oy))));
+                float mid = Ground(mx + ox, my + oy), g0 = Ground(x0 + ox, y0 + oy), g1 = Ground(x1 + ox, y1 + oy);
+                float pitch = joined ? Mathf.Atan2(g1 - g0, (float)len) : 0f;   // the mark lies along the slope, or it dives under it
+                var basis = new Basis(Vector3.Up, h + Mathf.Pi / 2) * new Basis(Vector3.Right, -pitch) * Basis.FromScale(new Vector3(1, 1, joined ? (float)(len / 4.2) : 0f));
+                _tracks.SetInstanceTransform(k++, new Transform3D(basis, new Vector3((float)(mx + ox), Mathf.Max(mid, (g0 + g1) / 2) + 0.05f, (float)-(my + oy))));
             }
         }
     }
