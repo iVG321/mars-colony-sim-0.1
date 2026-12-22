@@ -7,9 +7,10 @@ global uniform float night;
 
 void fragment() {
     vec2 p = vec2((UV.x - 0.5) * 2.0, 1.0 - UV.y);                 // across -1..1, along 0..1 from the lamp
-    float wide = 0.16 + 0.84 * smoothstep(0.0, 0.75, p.y);
-    float across = 1.0 - smoothstep(0.15, 1.0, abs(p.x) / wide);
-    float along = smoothstep(0.0, 0.22, p.y) * (1.0 - smoothstep(0.35, 1.0, p.y));
-    ALBEDO = COLOR.rgb * vec3(0.50, 0.38, 0.28);                    // off rust ground
+    float wide = 0.14 + 0.86 * p.y;
+    float off = p.x / wide;
+    float across = exp(-3.2 * off * off) * (1.0 - smoothstep(0.7, 1.0, abs(p.x)));
+    float along = smoothstep(0.0, 0.10, p.y) * exp(-2.4 * p.y) * (1.0 - smoothstep(0.45, 1.0, p.y));   // brightest close by, fades out: no edge
+    ALBEDO = COLOR.rgb * vec3(0.62, 0.37, 0.23);                    // off rust ground
     ALPHA = across * along * COLOR.a * night;
 }
