@@ -82,6 +82,9 @@ public static class Loader
             var (vehicles, vrules) = File.Exists(vehiclesPath) ? LoadVehicles(vehiclesPath, resources, day, sol) : (new Dictionary<string, VehicleDef>(), null);
             if (vehicles.Count > 0 && !buildings.Values.Any(b => b.Special?.Kind == "vehicle_dock"))
                 throw new DataException("vehicles.json has vehicles but no building has a vehicle_dock special (a charging pad to stand on)");
+            foreach (var b in buildings.Values)
+                if (b.Special?.Brings is { } br && (b.Special.Kind != "vehicle_dock" || !vehicles.ContainsKey(br)))
+                    throw new DataException($"{b.Id}: brings '{br}': only a vehicle_dock brings a vehicle, and one of data/vehicles.json");
             string techPath = Path.Combine(dataDir, "tech.json");
             var tech = File.Exists(techPath) ? LoadTech(techPath, buildings, sol) : new TechDef();
             return new GameData { Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
@@ -148,6 +151,7 @@ public static class Loader
             Name = Path.GetFileNameWithoutExtension(path),
             CrewPerSite = (int)Num(r, "crew_per_site", 4),
             RunningS = Num(r, "running_h", 0) * 3600,
+            Found = r.TryGetProperty("found", out var fnd) ? fnd.EnumerateArray().Select(x => x.GetString()!).ToArray() : Array.Empty<string>(),
             TechOpen = r.TryGetProperty("tech", out var tk) && tk.ValueKind == JsonValueKind.String && tk.GetString() == "open",
             Sites = sites, Links = links, Script = script, Scale = scale,
         };
@@ -255,7 +259,7 @@ public static class Loader
         var parts = ParseParts(id, e.GetProperty("parts"), res, day, sol);
         SpecialDef? special = null;
         if (e.TryGetProperty("special", out var sp))
-            special = new SpecialDef { Kind = Str(sp, "kind"), Num = Numbers(sp) };
+            special = new SpecialDef { Kind = Str(sp, "kind"), Num = Numbers(sp), Brings = sp.TryGetProperty("brings", out var br) ? br.GetString() : null };
         double fw = 1, fd = 1;
         if (h.TryGetProperty("footprint", out var fp) && fp.ValueKind == JsonValueKind.Array && fp.GetArrayLength() == 2)
         { fw = fp[0].GetDouble(); fd = fp[1].GetDouble(); }
@@ -283,6 +287,7 @@ public static class Loader
             Blurb = h.TryGetProperty("blurb", out var bl) ? bl.GetString() ?? "" : "",
             SitsOn = h.TryGetProperty("sits_on", out var so) ? so.GetString() : null,
             OwnGrid = h.TryGetProperty("own_grid", out var og) && og.ValueKind == JsonValueKind.True,
+            PowerReachM = h.TryGetProperty("power_reach_m", out var prm) ? prm.GetDouble() : 0,
             Digs = h.TryGetProperty("digs", out var dg) ? dg.GetString() : null,
             SplitWater = h.TryGetProperty("deposit_split", out var ds) && ds.TryGetProperty("water", out var dw) ? dw.GetString() : null,
             SplitRest = h.TryGetProperty("deposit_split", out var ds2) && ds2.TryGetProperty("rest", out var dr) ? dr.GetString() : null,
@@ -524,7 +529,7 @@ public static class Loader
             AlarmWarningWithinSols = Val("alarm_warning_within_sols").GetDouble(), AlarmCriticalWithinSols = Val("alarm_critical_within_sols").GetDouble(),
             UnlockLeads = List("unlock_leads"), LeadBuilds = List("lead_builds"), LeadReadyShare = Val("lead_ready_share").GetDouble(), HomeSavingSols = Val("home_saving_sols").GetDouble(),
             SurveyMinDaylightH = Val("survey_min_daylight_h").GetDouble(), SurveyReachShare = Val("survey_reach_share").GetDouble(),
-            SurveyDoneShare = Val("survey_done_share").GetDouble(), SurveyRadarDoneShare = Val("survey_radar_done_share").GetDouble(),
+            SurveyDoneShare = Val("survey_done_share").GetDouble(), SurveyRadarDoneShare = Val("survey_radar_done_share").GetDouble(), GlacierWaterFrac = Val("glacier_water_frac").GetDouble(), GlacierMinCrew = Val("glacier_min_crew").GetDouble(),
         };
         if (h.AlarmCriticalWithinSols > h.AlarmWarningWithinSols) throw new DataException("hints.json: alarm_critical_within_sols must not exceed alarm_warning_within_sols");
         if (!h.SaveOrder.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(HintsDef.Purposes.OrderBy(x => x, StringComparer.Ordinal))) throw new DataException($"hints.json: save_order must name each of {string.Join(", ", HintsDef.Purposes)} once");

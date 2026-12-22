@@ -238,6 +238,7 @@ public static partial class Deck
         if (o2 is { } lo && lo < hypoxia) needs.Add(new Need(string.Format(Inv, "Cabin O₂ {0:0.0} kPa", lo), string.Format(Inv, "under the hypoxia line ({0:0} kPa): the crew's O₂ is draining", hypoxia), Tone.Critical, "o2", null));
         if (co2 is { } hi && hi > co2Danger) needs.Add(new Need(string.Format(Inv, "Cabin CO₂ {0:0.0} kPa", hi), string.Format(Inv, "over the danger line ({0:0} kPa)", co2Danger), Tone.Critical, "co2", null));
         needs.AddRange(TroubleNeeds(s, data));
+        PoolNeeds(s, needs);
         // every room past an alarm line, each by its own temperature (a few by name, the rest counted)
         double coldHarm = data.Crew.Need("cold_harm_k"), hotHarm = data.Crew.Need("hot_harm_k"), coldAlarm = data.Crew.Need("cold_alarm_k"), hotAlarm = data.Crew.Need("hot_alarm_k");
         int tempRows = 0, tempMore = 0;
@@ -294,6 +295,8 @@ public static partial class Deck
             if (!cutsBy.TryGetValue(b.Id, out var cuts)) continue;
             if (b.Heat != null) cuts = cuts.Where(c => c.Part is not ("Heater (life support)" or "Heater (comfort)" or "Radiator pump")).ToList(); // a room's heat speaks by its temperature above
             if (cuts.Any(c => c.Reason == CutWhy.InputShort)) cuts = cuts.Where(c => !(c.Reason == CutWhy.InputShort && TopsUpFullCabin(s, data, b, c.Part))).ToList();
+            // a field building on its own panels slows with the sun every evening: its label and card say so, it needs nobody
+            if (b.OwnGrid) cuts = cuts.Where(c => c.Resource != "power").ToList();
             if (cuts.Count == 0) continue;
             var main = cuts[0];
             foreach (var c in cuts) if (main.Reason == CutWhy.InputShort && c.Reason != CutWhy.InputShort) main = c;

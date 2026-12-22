@@ -11,7 +11,7 @@ namespace MarsColony.Sim;
 public sealed partial class Colony
 {
     /// <summary>Why a converter wanted less than full this tick (the term that held it lowest).</summary>
-    internal const byte HeldNone = 0, HeldOff = 1, HeldNoStore = 2, HeldFull = 3, HeldTarget = 4, HeldWorn = 5, HeldCrew = 6, HeldDugOut = 7, HeldDark = 8, HeldSunlit = 9, HeldUse = 12;
+    internal const byte HeldNone = 0, HeldOff = 1, HeldNoStore = 2, HeldFull = 3, HeldTarget = 4, HeldWorn = 5, HeldCrew = 6, HeldDugOut = 7, HeldDark = 8, HeldSunlit = 9, HeldUse = 12, HeldFrozen = 13;
 
     // ---- the last tick's picture (saved with the question and answer)
     byte[] _cHeld = Array.Empty<byte>();   // per converter: HeldNone..HeldSunlit

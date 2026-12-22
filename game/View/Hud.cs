@@ -152,7 +152,7 @@ public sealed partial class Hud : CanvasLayer
             else levers.Add(null);
             levers.Add(new DeckKey("more", sel.MoreOpen ? "Close details" : "Full details", "M", "Every part, flow and store, with the numbers", true, sel.MoreOpen));
             string? thumb = _data.Buildings.TryGetValue(b.Kind, out var def) ? Thumb(def.Model) : null;
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Building(s, b), thumb, levers, needs.Count, "");
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Building(s, b, _data), thumb, levers, needs.Count, "");
         }
         else if (sel.Colonist is { } c)
         {

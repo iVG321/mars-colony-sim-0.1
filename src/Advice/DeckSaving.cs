@@ -29,13 +29,13 @@ public static partial class Deck
         public Want? Unpaid => wants.FirstOrDefault(w => w.BySol <= s.Sol && w.Line is { } l && l.Price > s.Earth!.MsHeld);
 
         /// <summary>May this much go to that purpose now? Yes when all that stands above it in save_order can still be paid by its sol, out of what is
-        /// left and what Earth pays for certain till then (the goals for staying alive and for the crew on their way). Comfort leaves hints.json comfort_keep_ms on top.</summary>
+        /// left and what Earth pays for certain till then (the goals for staying alive and for the crew on their way). Comfort and the glacier's well leave hints.json comfort_keep_ms on top.</summary>
         public bool MayBuy(string purpose, double price)
         {
             if (s.Earth is not { } e) return false;
             int rank = data.Hints.SaveRank(purpose);
             var above = wants.Where(w => w.Line != null && data.Hints.SaveRank(w.For) < rank).ToList();
-            double left = e.MsHeld - price - (purpose == "comfort" ? data.Hints.ComfortKeepMs : 0);
+            double left = e.MsHeld - price - (purpose is "comfort" or "glacier" ? data.Hints.ComfortKeepMs : 0);
             return left > -1e-9 && above.All(w => left + SureIncome(s, data, w.BySol) - above.Where(x => x.BySol <= w.BySol).Sum(x => x.Line!.Price) > -1e-9);
         }
     }

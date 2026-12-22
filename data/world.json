@@ -1060,7 +1060,9 @@
           "unit": "m",
           "status": "lever",
           "note": "Farthest: the rover reaches 1,500 m from its pad (rover.manual_range_m)"
-        }
+        },
+        "ramp_width": { "value": 34, "unit": "m", "status": "lever", "note": "Ice outpost (12-22): its rim gaps are slumped ramps this wide. With the plain 12 m gaps (rim gap_width) no vehicle got into the crater on 11 of 12 maps: the 8 m driving grid lost them, and the bowl under them climbed at 17-19 deg" },
+        "ramp_from": { "value": 0.4, "unit": "1", "status": "lever", "source": "Old crater walls slump and fill with wind-blown sand (Forsberg-Taylor et al. 2004, JGR 109, E05002: crater degradation by infill and mass wasting)", "note": "The ramps climb at one even slope from this share of the radius to the crest, about 9-10 deg for this crater: under the haul rover's 15 deg" }
       }
     }
   },

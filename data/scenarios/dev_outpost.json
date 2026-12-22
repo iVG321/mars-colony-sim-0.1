@@ -1,0 +1,59 @@
+{
+  "tech": "open",
+  "tech_note": "Dev colonies start fully unlocked: every tech map node open and researched (data/tech.json)",
+  "found": ["buried glacier"],
+  "found_note": "Deposit families the crew have mapped before sol 0 (a dev look: the ice sheet is found, so the well can be placed on the first morning)",
+  "_about": "Dev look (12-22, ice outpost): the 24-crew dev base with an ice well, fourteen solar tiles and a battery as kits on the pad, Mars steel in stock for a driverless hauler, one haul rover with its own pad, and the map's buried ice sheet already found, 1 to 1.3 km out. Place the well on the sheet (the blue deposit in the small crater): a driver takes the kit out and builds it, then hauls the water; once the way is worn into a track, build the driverless hauler's pad. Not a play start.",
+
+  "crew_per_site": 24,
+
+  "sites": [
+    {
+      "id": "base",
+      "x": 0, "y": 0,
+      "ground": [
+        { "id": "ice-near", "kind": "icy_soil", "x": 30, "y": -32, "w": 10, "d": 8, "note": "Dev only: a small patch (about 4 t of ice)" }
+      ],
+      "buildings": [
+        { "kind": "base_t1", "id": "base", "x": 0, "y": 0, "start": { "water_clean_kg": 1000, "water_dirty_kg": 65, "food_kg": 500, "n2_bottled_kg": 60 } },
+        { "kind": "airlock", "id": "airlock", "x": -7.5, "y": 0 },
+        { "kind": "crew_quarters", "id": "q1", "x": 11, "y": 0, "start": { "food_kg": 300 } },
+        { "kind": "crew_quarters", "id": "q2", "x": 22, "y": 0, "start": { "food_kg": 300 } },
+        { "kind": "crew_quarters", "id": "q3", "x": 33, "y": 0, "start": { "food_kg": 300 } },
+        { "kind": "crew_quarters", "id": "q4", "x": 44, "y": 0, "start": { "food_kg": 300 } },
+        { "kind": "crew_quarters", "id": "q5", "x": 55, "y": 0, "start": { "food_kg": 300 } },
+        { "kind": "cargo_pad", "id": "pad", "x": -16, "y": -8, "start": { "spares_kg": 2000, "patch_kit_kg": 5, "food_kg": 3000, "n2_bottled_kg": 300 },
+          "kits": { "ice_drill": 1, "ice_melter": 1, "water_tank_farm": 1, "water_recycler": 1, "oxygen_unit": 2, "oxygen_plant": 2, "atmosphere_processor": 2, "amine_scrubber": 3, "gas_tank_farm": 1, "airlock": 1, "dig_site": 1, "soil_oven": 1, "ice_well": 1, "solar_tile": 14, "battery_bank": 1 } },
+        { "kind": "cargo_pad", "id": "pad-2", "x": -30, "y": -8, "start": { "spares_kg": 2000, "patch_kit_kg": 5, "n2_bottled_kg": 300 }, "start_note": "Dev only: a second pad of spares and buffer gas so 24+ crew outlive the spares wall (no workshop chain here) and the run reaches the ice patch running out" },
+        { "kind": "charging_pad", "id": "rover-pad-1", "x": -40, "y": 18, "rot": 180 },
+        { "kind": "charging_pad", "id": "rover-pad-2", "x": -30, "y": 18, "rot": 180 },
+        { "kind": "solar_tile", "id": "solar-1", "x": -5.0, "y": -9 },
+        { "kind": "solar_tile", "id": "solar-2", "x": -2.5, "y": -9 },
+        { "kind": "solar_tile", "id": "solar-3", "x": 0.0, "y": -9 },
+        { "kind": "solar_tile", "id": "solar-4", "x": 2.5, "y": -9 },
+        { "kind": "solar_tile", "id": "solar-5", "x": 5.0, "y": -9 },
+        { "kind": "solar_tile", "id": "solar-6", "x": 7.5, "y": -9 },
+        { "kind": "battery_bank", "id": "battery", "x": 2, "y": 6, "start": { "power_frac": 1.0 } },
+        { "kind": "battery_bank", "id": "battery-2", "x": 8, "y": 6, "start": { "power_frac": 1.0 } },
+        { "kind": "battery_bank", "id": "battery-3", "x": 14, "y": 6, "start": { "power_frac": 1.0 } },
+        { "kind": "smelter", "id": "smelter", "x": -45, "y": -20, "start": { "steel_kg": 1000 } },
+        { "kind": "smelter", "id": "smelter-2", "x": -58, "y": -20, "start": { "steel_kg": 1000 }, "start_note": "Dev only: Mars steel and parts in stock, so the driverless hauler can be built on the first sols" },
+        { "kind": "metal_shop", "id": "metal-shop", "x": -45, "y": -40, "start": { "parts_kg": 600 } },
+        { "kind": "kilopower", "id": "kilopower", "x": -20, "y": 45 },
+        { "kind": "kilopower", "id": "kilopower-2", "x": -8, "y": 45 },
+        { "kind": "kilopower", "id": "kilopower-3", "x": 4, "y": 45 },
+        { "kind": "kilopower", "id": "kilopower-4", "x": 16, "y": 45 },
+        { "kind": "kilopower", "id": "kilopower-5", "x": 28, "y": 45 }
+      ]
+    }
+  ],
+
+  "vehicles": [
+    { "kind": "scout_rover", "id": "rover-1", "pad": "rover-pad-1" },
+    { "kind": "haul_rover", "id": "hauler-1", "pad": "rover-pad-2" }
+  ],
+  "vehicles_note": "Vehicles at the start (data/vehicles.json kinds), each on its pad (a building with a vehicle_dock special); more vehicles than pads park beside the first pad",
+
+  "links": [],
+  "script": []
+}

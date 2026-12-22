@@ -28,8 +28,14 @@ public sealed record BuildingSnap(
     public LockSnap? Lock { get; init; }
     /// <summary>The finite ground patch it digs, or null.</summary>
     public GroundSnap? Ground { get; init; }
+    /// <summary>An ice well's pool, or null.</summary>
+    public PoolSnap? Pool { get; init; }
     /// <summary>Switched off in the plan (the player's intent, not a cut).</summary>
     public bool Off { get; init; }
+    /// <summary>It runs on its own panels and battery, off the colony's grid (a dig site, an ice well): slow or still in the dark is its day.</summary>
+    public bool OwnGrid { get; init; }
+    /// <summary>The field building whose grid it feeds (its id): a panel or a battery out at an ice well. Null for the rest.</summary>
+    public string? FieldOf { get; init; }
     public bool Switchable { get; init; }
     /// <summary>The band its bumpable parts sit in after the bump, or null if all of it is life support (locked on top).</summary>
     public string? BumpedBand { get; init; }
@@ -155,6 +161,8 @@ public sealed record WorkSnap(
     /// <summary>An underground site (habitats): ground it moves (m3) and the spoil it leaves over its whole work and so far (kg); 0 for the rest.
     /// The digging is part of NeedS (DigS of it).</summary>
     public double DigM3 { get; init; }
+    /// <summary>Too far from the base to walk to (rules.ride_beyond_m): a driver takes a vehicle with a trailer, its kit and themselves out to it.</summary>
+    public bool Ride { get; init; }
     public double DigS { get; init; }
     public double SpoilKg { get; init; }
     public double SpoilDoneKg { get; init; }
@@ -380,7 +388,7 @@ public sealed record CrewMemberSnap(
 
 /// <summary>Why a converter wanted less than full: its output store is full (Resource names it), there is no store for its output, a store
 /// is at its target, a part is worn, it is switched off, there are too few crew at its seat, or another resource (Resource names it) is made first.</summary>
-public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle, Waits, Use }
+public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle, Waits, Use, Frozen }
 
 /// <summary>The finite ground patch a building digs (the icy patch): its name, what digging it yields (resource id), and how much of that
 /// is left in it and was there at the start (kg of the yield, at the digger's own yield per kg dug).</summary>
@@ -390,6 +398,14 @@ public sealed record StockOutSnap(string Resource, string What, string Then, str
 
 /// <summary>An airlock's suitport bank: ports, cycles running and waiting behind them, cycles done since the start, one cycle's length (s), colonist-seconds waited for a free port since the start.</summary>
 public sealed record LockSnap(int Ports, int Cycling, int Waiting, long Done, double CycleS, double WaitedS);
+
+/// <summary>An ice well's pool: how much of its heat it has, whether it is frozen (First: it was never melted yet), how deep it has sunk (m) and what
+/// share of its full water a kilowatt brings up there; how long it stays liquid with no heat (h), what melting it through takes (kWh), the heat going in now and lost (W).</summary>
+public sealed record PoolSnap(double HeatFrac, bool Frozen, bool First, double DepthM, double Share, double HoldsH, double ThawKwh, double HeatW, double LossW)
+{
+    /// <summary>Water it gives, averaged over about a sol.</summary>
+    public double KgPerSol { get; init; }
+}
 
 public sealed record GroundSnap(string Name, string Yield, double LeftKg, double CapKg);
 
@@ -602,6 +618,8 @@ public sealed class ColonySnapshot
     /// <summary>The vehicles, and the tracks they left.</summary>
     public IReadOnlyList<VehicleSnap> Vehicles { get; init; } = Array.Empty<VehicleSnap>();
     public TracksSnap? Tracks { get; init; }
+    /// <summary>Ground worn by wheels as graded last (null: none yet).</summary>
+    public RoadsSnap? Roads { get; init; }
     public required IReadOnlyList<CutSnap> Cuts { get; init; }
     public required IReadOnlyList<StoreSnap> Stores { get; init; }
     public required IReadOnlyList<AirSnap> Air { get; init; }

@@ -48,6 +48,16 @@ internal sealed class Model
     public readonly double[] BX, BY, BRot, BHalfX, BHalfY; // centre in world metres; half extents after the turn
     public readonly bool[] BIndoor;     // has an air volume: a pressurised room
     public readonly bool[] BSwitchable; // has something a switch turns off (a converter, a generator, a place or a special)
+    /// <summary>A field building past rules.ride_beyond_m from its site's home: nobody walks there, a driver takes a vehicle with a trailer (Sim/FieldWork.cs).</summary>
+    public readonly bool[] BRide;
+    public readonly int[] RideList;
+    // ice wells (Pool.cs): per pool its building, heat it holds liquid (J), loss (W), water per metre it sinks (kg), the depth that halves its yield;
+    // the pool a converter works on (-1), whether it is the one that keeps it warm, and the converters that have one
+    public readonly int[] PlBuilding, PlConv, CPool;
+    public readonly double[] PlFullJ, PlLossW, PlKgPerM, PlScaleM;
+    public readonly bool[] CKeeps;
+    public readonly string[] BFieldOf; // the field building whose own grid it is wired to, by id ("" for none)
+    public readonly int[] BLead;       // the building a trip to it drives to: the field building it is wired to, else itself
     public readonly bool[] BField;      // an own-grid building out in the field (a dig site): left out of the site's walking grid (walks to it are far walks)
     public readonly int[] BAirlock;     // airlock index, -1 if not an airlock
     public readonly byte[] BState;      // LayoutEntry.Standing, UnderWay (a site) or ComingDown
@@ -299,13 +309,15 @@ internal sealed class Model
         // a room shut off for a hole (Hull.cs): the air in it is on nets of its own; its machines, cables and pipes stay on the site's
         var shutNet = new Dictionary<(int Entry, int Res), int>();
         // own-grid buildings (a dig site out in the field): their parts get nets of their own, one per resource they touch, never the site's
-        var ownNet = new Dictionary<(int Entry, int Res), int>();
+        // (panels and batteries wired to one share its nets: the group is the field building's id)
+        var ownNet = new Dictionary<(string Group, int Res), int>();
+        static string GroupOf(LayoutEntry e) => e.Field.Length > 0 ? e.Field : e.Id;
         var netOwner = new List<int>();
         for (int n = 0; n < netRes.Count; n++) netOwner.Add(-1);
         for (int e = 0; e < layout.Count; e++)
         {
             var pe = layout[e];
-            if (pe.State != LayoutEntry.Standing || !data.Buildings.TryGetValue(pe.Kind, out var od) || !od.OwnGrid) continue;
+            if (pe.State != LayoutEntry.Standing || !data.Buildings.TryGetValue(pe.Kind, out var od) || !od.OwnGrid && pe.Field.Length == 0) continue;
             var touched = new SortedSet<int>();
             foreach (var part in od.Parts)
             {
@@ -314,7 +326,7 @@ internal sealed class Model
                 if (part.Type == PartType.Converter)
                     foreach (var f in part.In.Concat(part.Out)) if (f.Resource != null) touched.Add(R(f.Resource));
             }
-            foreach (int r in touched) { ownNet[(e, r)] = netRes.Count; netRes.Add(r); netSite.Add(pe.Site); netOwner.Add(e); }
+            foreach (int r in touched) if (!ownNet.ContainsKey((GroupOf(pe), r))) { ownNet[(GroupOf(pe), r)] = netRes.Count; netRes.Add(r); netSite.Add(pe.Site); netOwner.Add(e); }
         }
         for (int e = 0; e < layout.Count; e++)
             if (layout[e].Shut)
@@ -333,7 +345,7 @@ internal sealed class Model
         double regolithK = data.Law("regolith_conductivity");
         var panels = new List<(int B, string Serves, double Reach, double ShedW)>();
         var bX = new List<double>(); var bY = new List<double>(); var bRot = new List<double>(); var bHx = new List<double>(); var bHy = new List<double>();
-        var bIndoor = new List<bool>(); var bField = new List<bool>(); var bSwitch = new List<bool>(); var bAirlock = new List<int>();
+        var bIndoor = new List<bool>(); var bField = new List<bool>(); var bFieldOf = new List<string>(); var bSwitch = new List<bool>(); var bAirlock = new List<int>();
         var bState = new List<byte>(); var bWork = new List<int>(); var bTend = new List<int>();
         var wB = new List<int>(); var wS = new List<int>(); var wSeats = new List<int>(); var wM0 = new List<int>(); var wM1 = new List<int>();
         var wSpoil = new List<double>(); var wSpoilNet = new List<int>();
@@ -366,6 +378,8 @@ internal sealed class Model
 
         int construction = Spine.BandIndex(Spine.BandOf.TryGetValue("construction", out var bc) ? bc : "industry");
         var hsS = new List<int>(); var hsB = new List<int>();
+        var plB = new List<int>(); var plJ = new List<double>(); var plW = new List<double>(); var plM = new List<double>(); var plS = new List<double>();
+        var cPool = new List<int>(); var cKeeps = new List<bool>();
         int groundN = plan.Ground.Length;
         for (int entry = 0; entry < layout.Count; entry++)
         {
@@ -374,9 +388,9 @@ internal sealed class Model
                 int s = pb.Site;
                 var def = data.Buildings.TryGetValue(pb.Kind, out var dd) ? dd : throw new DataException($"unknown building kind '{pb.Kind}'");
                 int b = bId.Count;
-                bool own = def.OwnGrid && pb.State == LayoutEntry.Standing;
-                int NetOf(int r) => own ? ownNet[(entry, r)] : SiteNet[s, r];
-                bField.Add(def.OwnGrid);
+                bool field = def.OwnGrid || pb.Field.Length > 0, own = field && pb.State == LayoutEntry.Standing;
+                int NetOf(int r) => own ? ownNet[(GroupOf(pb), r)] : SiteNet[s, r];
+                bField.Add(field); bFieldOf.Add(pb.Field);
                 int famBand = Spine.BandIndex(Spine.FamilyBand[def.Family]);
                 bool standing = pb.State == LayoutEntry.Standing;
                 bId.Add(pb.Id); bKind.Add(def.Id); bName.Add(def.Name); bSite.Add(s); bBand.Add(standing ? famBand : construction);
@@ -421,6 +435,13 @@ internal sealed class Model
                 bWork.Add(-1);
                 int storeOrdinal = 0, genOrdinal = 0;
                 int c0 = cB.Count, g0 = gB.Count;
+                if (def.Special is { Kind: "melt_pool" } mp)
+                {
+                    int dep = def.Digs != null ? plan.World.Scout.DepositAt(pb.X, pb.Y, def.DigsFamily!) : -1;
+                    double ice = dep >= 0 ? plan.World.Scout.Deposits[dep].WaterFraction : 1;
+                    plB.Add(b); plJ.Add(mp.Need("pool_kg") * data.Law("ice_latent_heat")); plW.Add(mp.Need("loss_kw") * 1000);
+                    plM.Add(mp.Need("pool_area_m2") * data.Law("ice_density") * ice); plS.Add(mp.Need("depth_scale_m"));
+                }
                 PartDef? heatPart = null; bool hasVolume = false;
                 var wearParts = new List<PartDef>();
                 int PartBand(PartDef p) => p.Band != null ? Spine.BandIndex(p.Band) : famBand;
@@ -513,7 +534,7 @@ internal sealed class Model
                             {
                                 // a dig site: its intake digs the deposit under it (a patch index past the ground patches), and the deposit's own
                                 // water fraction splits what it digs between its water and rest outputs (the data's rates are the nominal grade)
-                                int dep = plan.World.Scout.DepositAt(pb.X, pb.Y, def.Digs.Replace('_', ' '));
+                                int dep = plan.World.Scout.DepositAt(pb.X, pb.Y, def.DigsFamily!);
                                 under = dep >= 0 ? groundN + dep : -1;
                                 intakeOf = "intake_" + def.Digs;
                                 if (dep >= 0 && def.SplitWater != null && def.SplitRest != null && part.Out.Any(f => f.Resource == def.SplitWater))
@@ -523,6 +544,7 @@ internal sealed class Model
                                 }
                             }
                             cGround.Add(-1); cGroundRate.Add(0);
+                            cPool.Add(def.Special?.Kind == "melt_pool" ? plB.Count - 1 : -1); cKeeps.Add(part.Get("keeps", 0) > 0);
                             cMin.Add(part.Get("min_load", Spine.MinLoadDefault));
                             var (ins, outs) = Rates.ConverterFlows(data, part);
                             double massIn = 0, massOut = 0;
@@ -677,7 +699,7 @@ internal sealed class Model
                     bDock[b] = dkB.Count;
                     dkB.Add(b); dkS.Add(s); dkW.Add(dk.Need("charge_kw") * 1000); dkBay.Add(dk.Need("bay_m"));
                 }
-                else if (def.Special is { } sp)
+                else if (def.Special is { Kind: not "melt_pool" } sp)
                 {
                     if (sp.Kind != "airlock") throw new DataException($"{def.Id}: unknown special '{sp.Kind}'");
                     aB.Add(b); aN.Add(SiteNet[s, ResPower]); aS.Add(s);
@@ -733,12 +755,15 @@ internal sealed class Model
         SDischargeW = sDis.ToArray(); SVolume = sVol.ToArray(); SLeakPerS = sLeak.ToArray(); SAir = sAir.ToArray();
         CBuilding = cB.ToArray(); CName = cName.ToArray(); CMinLoad = cMin.ToArray();
         CGround = cGround.ToArray(); CGroundRate = cGroundRate.ToArray();
-        // the finite ground: the scenario's patches, then the map's icy regolith deposits (soil = its water / its water fraction), dug by dig sites
+        // the finite ground: the scenario's patches, then the map's deposits: icy regolith counts in soil (its water / its water fraction), dug by
+        // dig sites; a buried glacier in ice, melted by an ice well (its dust stays down the hole)
         GroundCapKg = plan.Ground.Select(g => data.Ground.TryGetValue(g.Kind, out var gd) && gd.Num.TryGetValue("depth_m", out var dep) && gd.Num.TryGetValue("soil_density_kg_m3", out var rho)
             ? g.W * g.D * dep * rho : double.PositiveInfinity)
-            .Concat(plan.World.Scout.Deposits.Select(d => d.Family == MarsColony.World.Scouting.IcyRegolith && d.WaterFraction > 0 ? d.WaterKg / d.WaterFraction : double.PositiveInfinity)).ToArray();
+            .Concat(plan.World.Scout.Deposits.Select(d => d.Family == MarsColony.World.Scouting.IcyRegolith && d.WaterFraction > 0 ? d.WaterKg / d.WaterFraction : d.Family == MarsColony.World.Scouting.BuriedGlacier ? d.WaterKg : double.PositiveInfinity)).ToArray();
         GroundPatchCount = plan.Ground.Length;
-        BField = bField.ToArray();
+        PlBuilding = plB.ToArray(); PlFullJ = plJ.ToArray(); PlLossW = plW.ToArray(); PlKgPerM = plM.ToArray(); PlScaleM = plS.ToArray();
+        CPool = cPool.ToArray(); CKeeps = cKeeps.ToArray(); PlConv = Enumerable.Range(0, CPool.Length).Where(c => CPool[c] >= 0).ToArray();
+        BField = bField.ToArray(); BFieldOf = bFieldOf.ToArray();
         HsStore = hsS.ToArray(); HsBuilding = hsB.ToArray();
         CInStart = cInS.ToArray(); CInCount = cInC.ToArray(); CInRes = inRes.ToArray(); CInNet = inNet.ToArray(); CInRate = inRate.ToArray();
         COutStart = cOutS.ToArray(); COutCount = cOutC.ToArray(); COutNet = outNet.ToArray(); COutVent = outVent.ToArray(); COutRate = outRate.ToArray();
@@ -810,7 +835,8 @@ internal sealed class Model
                     NetFillBand ??= Enumerable.Repeat(double.NaN, N * Bands).ToArray();
                     for (int b = 0; b < Bands; b++) NetFillBand[n * Bands + b] = fb[b] * NetCap[n];
                 }
-                if (t.ReserveFloor is { } rf) { NetFloor ??= new double[N * Bands]; for (int b = 0; b < Bands; b++) NetFloor[n * Bands + b] = rf[b]; }
+                if (t.ReserveFloor is { } rf && NetOwner[n] < 0) {   // a field building's own tank keeps no reserve: nobody drinks there
+                     NetFloor ??= new double[N * Bands]; for (int b = 0; b < Bands; b++) NetFloor[n * Bands + b] = rf[b]; }
             }
         }
 
@@ -992,7 +1018,21 @@ internal sealed class Model
             if (alongX) { AOutX[a] = dx >= 0 ? 1 : -1; AOutY[a] = 0; } else { AOutX[a] = 0; AOutY[a] = dy >= 0 ? 1 : -1; }
         }
         var outCount = new int[S + 1];
-        bool Chore(int b) => !BIndoor[b] && BAirlock[b] < 0 && BState[b] == LayoutEntry.Standing;
+        double ride = data.VehicleRules?.Need("ride_beyond_m") ?? double.PositiveInfinity;
+        BRide = new bool[BId.Length];
+        for (int b = 0; b < BId.Length; b++)
+        {
+            int h = SiteHome[BSite[b]];
+            double hx = h >= 0 ? BX[h] : SiteX[BSite[b]], hy = h >= 0 ? BY[h] : SiteY[BSite[b]];
+            BRide[b] = BField[b] && (BX[b] - hx) * (BX[b] - hx) + (BY[b] - hy) * (BY[b] - hy) > ride * ride;
+        }
+        BLead = new int[BId.Length];
+        var at = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (int b = 0; b < BId.Length; b++) if (BField[b]) at[BId[b]] = b;
+        for (int b = 0; b < BId.Length; b++) BLead[b] = BFieldOf[b].Length > 0 && at.TryGetValue(BFieldOf[b], out int lead) ? lead : b;
+        for (int b = 0; b < BId.Length; b++) if (BLead[b] != b) BRide[b] = BRide[BLead[b]];   // one outpost, one way to get there
+        RideList = Enumerable.Range(0, BId.Length).Where(b => BRide[b]).ToArray();
+        bool Chore(int b) => !BRide[b] && !BIndoor[b] && BAirlock[b] < 0 && BState[b] == LayoutEntry.Standing;
         for (int b = 0; b < BId.Length; b++) if (Chore(b)) outCount[BSite[b] + 1]++;
         for (int s = 0; s < S; s++) outCount[s + 1] += outCount[s];
         SiteOutStart = (int[])outCount.Clone();

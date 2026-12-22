@@ -63,6 +63,8 @@ public sealed class SpecialDef
     public required string Kind { get; init; }
     public required IReadOnlyDictionary<string, double> Num { get; init; }
     public double Need(string key) => Num.TryGetValue(key, out var v) ? v : throw new DataException($"special {Kind} is missing '{key}'");
+    /// <summary>A vehicle_dock that comes with a vehicle of this kind (data/vehicles.json): it stands on the pad when the pad is built, and goes with it.</summary>
+    public string? Brings { get; init; }
 }
 
 /// <summary>Header: the ring (m) no other footprint may enter. All: against anything; Homes: against a building people sleep in;
@@ -113,6 +115,11 @@ public sealed class BuildingDef
     /// <summary>Header own_grid: its parts are on nets of its own (its solar mat, battery and piles), never on the site's: a field building out on
     /// the map, past any cable. What it makes leaves only by a vehicle's haul (a store part with haul_out).</summary>
     public bool OwnGrid { get; init; }
+    /// <summary>Header power_reach_m: how far (m, edge to edge) an own-grid building's cables reach: panels, a battery, a turbine or a reactor placed
+    /// that near it out in the field feed its grid. 0: it takes none.</summary>
+    public double PowerReachM { get; init; }
+    /// <summary>It only makes or keeps power, so it can stand out in the field on another building's own grid.</summary>
+    public bool FitsFieldGrid => IsPowerSource && !OwnGrid && !Pressurised && Special == null && Parts.All(p => p.Type is PartType.Generator or PartType.Wear || p.Type == PartType.Store && p.Resource == "power");
     /// <summary>Header digs: the deposit family (World layer, "icy regolith") it must stand over, found by the crew or a radar; null for none.
     /// It may stand off the flat build zone on gentle ground (world.json terrain.slopes.dig_max), and its intake digs that deposit down.</summary>
     public string? Digs { get; init; }
@@ -120,6 +127,8 @@ public sealed class BuildingDef
     /// data's rates are the nominal grade, the model re-splits their sum per deposit.</summary>
     public string? SplitWater { get; init; }
     public string? SplitRest { get; init; }
+    /// <summary>The deposit family it digs as the World layer names it ("buried glacier"), or null.</summary>
+    public string? DigsFamily => Digs?.Replace('_', ' ');
     public required IReadOnlyList<PartDef> Parts { get; init; }
     public SpecialDef? Special { get; init; }
 
@@ -313,6 +322,10 @@ public sealed class VehicleDef
     public PartDef? Battery => Parts.FirstOrDefault(p => p.Type == PartType.Store && p.Resource == "power");
     /// <summary>The driver's seat: a work seat that serves drive, or null (driverless).</summary>
     public PartDef? Seat => Parts.FirstOrDefault(p => p.Type == PartType.WorkSeat && p.Serves == "drive");
+    /// <summary>It needs no daylight on its own hauls (drive part at_night).</summary>
+    public bool DrivesAtNight => Drive.Get("at_night", 0) > 0;
+    /// <summary>Its drive says needs_track: on its own hauls it goes only where wheels have worn a track (a driverless hauler).</summary>
+    public bool KeepsToTracks => Drive.Get("needs_track", 0) > 0;
     /// <summary>A sensor part by its law (ground_radar...), or null.</summary>
     public PartDef? Sensor(string law) => Parts.FirstOrDefault(p => p.Type == PartType.Sensor && p.Law == law);
     /// <summary>Its cargo (a trailer or a bed): a store of "cargo", or null. It carries what a haul pickup's haul_out stores hold, up to capacity_kg.</summary>
@@ -356,6 +369,8 @@ public sealed class ScenarioDef
     /// <summary>How long the colony has been running when the game opens (s): every generator standing at the start is this far into its
     /// life, so a reactor past its ramp gives full power at the first tick. 0: everything just switched on.</summary>
     public double RunningS { get; init; }
+    /// <summary>"found" in the scenario: deposit families mapped before sol 0 (the dev looks).</summary>
+    public IReadOnlyList<string> Found { get; init; } = Array.Empty<string>();
     /// <summary>"tech": "open" in the scenario: every tech map node open and researched from the start (the dev colonies).</summary>
     public bool TechOpen { get; set; }
 }
@@ -431,7 +446,7 @@ public sealed class HintsDef
     public IReadOnlyList<string> SaveOrder { get; init; } = Purposes;
     public int SaveRank(string purpose) { for (int i = 0; i < SaveOrder.Count; i++) if (SaveOrder[i] == purpose) return i; return SaveOrder.Count; }
     /// <summary>The purposes HALE-9 knows.</summary>
-    public static readonly string[] Purposes = { "air", "water", "power", "food", "bunks", "shelter", "leads", "steel", "comfort", "spare" };
+    public static readonly string[] Purposes = { "air", "water", "power", "food", "bunks", "shelter", "leads", "steel", "comfort", "glacier", "spare" };
     /// <summary>How often one person washes, a sol, with a wash station here.</summary>
     public double WashesPerSol { get; init; } = 1;
     public IReadOnlyList<string> DepotPickStorm { get; init; } = Array.Empty<string>();
@@ -489,6 +504,9 @@ public sealed class HintsDef
     public double SurveyReachShare { get; init; } = 0.8;
     public double SurveyDoneShare { get; init; } = 0.6;
     public double SurveyRadarDoneShare { get; init; } = 0.05;
+    /// <summary>Clean water worth a drive: with the tanks under this share, a found glacier is named.</summary>
+    public double GlacierWaterFrac { get; init; } = 0.5;
+    public double GlacierMinCrew { get; init; } = 8;
 }
 
 /// <summary>The event table (data/events.json).</summary>

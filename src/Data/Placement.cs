@@ -5,12 +5,15 @@ public readonly record struct Footprint(string Id, string Kind, double X, double
 {
     /// <summary>The level it stands at (m): its pad's.</summary>
     public double Z { get; init; }
+    /// <summary>The field building whose own grid it is wired to (its id), or null on the base's nets.</summary>
+    public string? Field { get; init; }
 }
 
-public enum PlaceProblem { None, Overlap, Clearance, MustDock, OffGround, Unknown, Terrain, TooFar }
+public enum PlaceProblem { None, Overlap, Clearance, MustDock, OffGround, Unknown, Terrain, TooFar, Yard, InYard }
 
 /// <summary>What the placement rule says: fine, or the first blocker and the gap it needs (m) against the gap there is.
 /// TooFar: no building of BlockerKind within NeedM of it (a radiator panel away from its plant).
+/// Yard: a vehicle pad's mouth opens onto BlockerId, nearer than the room it needs to drive out (NeedM). InYard: it would stand there itself.
 /// OffGround: BlockerKind names the ground kind (data/ground.json) it must stand on. Terrain: the map says no (the World layer's words in
 /// BlockerKind: "on a crater rim", "too steep"); the sim and the host add that check after this one, Data cannot see the map.</summary>
 public readonly record struct PlaceCheck(PlaceProblem Problem, string? BlockerId, string? BlockerKind, double NeedM, double GapM)
@@ -18,6 +21,8 @@ public readonly record struct PlaceCheck(PlaceProblem Problem, string? BlockerId
     public bool Ok => Problem == PlaceProblem.None;
     /// <summary>What the ground costs here (the World layer's answer, with the terrain check): its level and the crew's work to make it flat.</summary>
     public LevelWork Level { get; init; }
+    /// <summary>The field building whose own grid it would join here (its id), or null (with the terrain check).</summary>
+    public string? Field { get; init; }
     public static readonly PlaceCheck Fine = new(PlaceProblem.None, null, null, 0, 0);
 }
 
@@ -130,7 +135,7 @@ public static class Placement
         var (hx, hy) = Half(d, rot);
         bool onGround = OnGround(d, x, y, rot, ground);
         bool anyRoom = false, dockedToRoom = false, near = d.NearKind == null;
-        PlaceCheck worst = PlaceCheck.Fine;
+        PlaceCheck worst = PlaceCheck.Fine, yard = PlaceCheck.Fine;
         double worstShort = 0;
         foreach (var o in others)
         {
@@ -139,7 +144,7 @@ public static class Placement
             var (ohx, ohy) = Half(od, o.Rot);
             if (!near && o.Kind == d.NearKind && Gap(x, y, hx, hy, o.X, o.Y, ohx, ohy).Gap <= d.NearM + Eps) near = true;
             // a quick reject: far beyond the largest ring either could have
-            double reach = hx + ohx + hy + ohy + Math.Max(Ring(d), Ring(od));
+            double reach = hx + ohx + hy + ohy + Math.Max(Math.Max(Ring(d), Ring(od)), Math.Max(YardM(d), YardM(od)));
             if (Math.Abs(x - o.X) > reach || Math.Abs(y - o.Y) > reach) continue;
             var (gap, overlap) = Gap(x, y, hx, hy, o.X, o.Y, ohx, ohy);
             if (overlap) return new PlaceCheck(PlaceProblem.Overlap, o.Id, o.Kind, 0, 0);
@@ -148,6 +153,9 @@ public static class Placement
                 if (d.Pressurised && od.Pressurised) dockedToRoom = true;
                 continue;
             }
+            // vehicles back out of a pad's mouth and turn there: neither may close the other's yard
+            if (yard.Ok && InYard(d, x, y, rot, o.X, o.Y, ohx, ohy)) yard = new PlaceCheck(PlaceProblem.Yard, o.Id, o.Kind, YardM(d), 0);
+            if (yard.Ok && InYard(od, o.X, o.Y, o.Rot, x, y, hx, hy)) yard = new PlaceCheck(PlaceProblem.InYard, o.Id, o.Kind, YardM(od), 0);
             bool same = o.Kind == kind;
             double need = Math.Max(d.Clearance.Against(od, same), od.Clearance.Against(d, same));
             if (gap < need - Eps && need - gap > worstShort)
@@ -160,7 +168,21 @@ public static class Placement
         // a room that is not docked is wrong first of all: say so before any ring (a ring away from a port is no help to the player)
         if (d.Pressurised && anyRoom && !dockedToRoom) return new PlaceCheck(PlaceProblem.MustDock, null, null, 0, 0);
         if (!near) return new PlaceCheck(PlaceProblem.TooFar, null, d.NearKind, d.NearM, 0);
-        return worst;
+        return worst.Ok ? yard : worst;
+    }
+
+    /// <summary>The clear ground a vehicle pad needs in front of its mouth (its special's yard_m), 0 for anything else.</summary>
+    static double YardM(BuildingDef d) => d.Special is { Kind: "vehicle_dock" } sp ? sp.Num.GetValueOrDefault("yard_m") : 0;
+
+    /// <summary>Does the footprint at (ox, oy) reach into the yard of a pad of kind d standing at (x, y, rot)? Its mouth is the south edge
+    /// before the turn; the yard is as wide as the pad.</summary>
+    static bool InYard(BuildingDef d, double x, double y, double rot, double ox, double oy, double ohx, double ohy)
+    {
+        double yard = YardM(d);
+        if (yard <= 0) return false;
+        var (cx, cy) = Turn(0, -(d.FootprintD + yard) / 2, rot);
+        var (hx, hy) = Turned(rot) ? (yard / 2, d.FootprintW / 2) : (d.FootprintW / 2, yard / 2);
+        return Gap(x + cx, y + cy, hx, hy, ox, oy, ohx, ohy).Overlap;
     }
 
     /// <summary>The gap between two standing footprints, edge to edge (m).</summary>
@@ -227,8 +249,9 @@ public static class Placement
             for (int j = k - 1; j >= 0 && f.X - all[order[j]].X <= 2 * maxReach; j--) near.Add(all[order[j]]);
             for (int j = k + 1; j < order.Length && all[order[j]].X - f.X <= 2 * maxReach; j++) near.Add(all[order[j]]);
             var c = Check(data, f.Kind, f.X, f.Y, f.Rot, near, null, ground);
-            // a pressurised building with no pressurised neighbour in reach is a first room: fine
-            if (!c.Ok) return $"{f.Id} ({f.Kind}): {c.Problem}" + (c.BlockerId != null ? $" with {c.BlockerId}, needs {c.NeedM:0.##} m, has {c.GapM:0.##} m" : "");
+            // a pressurised building with no pressurised neighbour in reach is a first room: fine. A pad with a tight yard may stand from the
+            // start (the scale copies): the yard is asked of what the player places
+            if (!c.Ok && c.Problem is not (PlaceProblem.Yard or PlaceProblem.InYard)) return $"{f.Id} ({f.Kind}): {c.Problem}" + (c.BlockerId != null ? $" with {c.BlockerId}, needs {c.NeedM:0.##} m, has {c.GapM:0.##} m" : "");
         }
         return null;
     }

@@ -58,7 +58,7 @@ public sealed class ColonyHost
     /// <summary>The same check against a snapshot (the view's ghost: it holds a snapshot, not the colony), then the map's word on the ground.</summary>
     public static PlaceCheck CheckPlace(GameData data, ColonySnapshot s, string kind, double x, double y, double rot, WorldMap? world = null)
     {
-        var stand = s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg) { Z = b.Z }).ToList();
+        var stand = s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg) { Z = b.Z, Field = b.FieldOf }).ToList();
         var c = Placement.Check(data, kind, x, y, rot, stand, null, s.Ground);
         if (!c.Ok || world == null) return c;
         var found = s.Scout?.Found;

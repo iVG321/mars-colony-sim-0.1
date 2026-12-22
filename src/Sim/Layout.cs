@@ -101,6 +101,9 @@ internal readonly record struct LayoutEntry(string Kind, string Id, int Site, do
     /// <summary>The height its ground is levelled to (m), and the crew's work to level it (s, part of its site's work); set when it is placed (World/Land.cs).</summary>
     public double Z { get; init; }
     public double LevelS { get; init; }
+    /// <summary>The field building (an ice well) whose own grid it is wired to, by id; empty for all that stands on the base's nets.</summary>
+    public string Field { get => _field ?? ""; init => _field = value; }
+    readonly string? _field;
     public LevelPad Pad(GameData data)
     {
         var (hx, hy) = Placement.Half(data.Buildings[Kind], Rot);

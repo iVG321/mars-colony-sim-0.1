@@ -28,6 +28,22 @@ public static partial class Deck
         return null;
     }
 
+    /// <summary>A found glacier and no well on it, while the clean water runs low (hints.json glacier_water_frac) and a rover here can carry the kit out.
+    /// Line: the depot's well, which the savings list then holds the money for; null: the kit is here, or the tech map still locks it.</summary>
+    static (BuildingDef Well, string Title, DepotSnap? Line)? Glacier(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st)
+    {
+        if (data.Buildings.Values.FirstOrDefault(d => d.Digs == "buried_glacier") is not { } well || s.Buildings.Any(b => b.Kind == well.Id && b.Work is not { Down: true })) return null;
+        if (!st.TryGetValue("water_clean", out var w) || w.Capacity <= 0 || w.Level >= w.Capacity * data.Hints.GlacierWaterFrac) return null;
+        if (!s.Vehicles.Any(v => v.HasSeat && v.CargoCapKg > 0)) return null;
+        if (s.Crew.Alive < data.Hints.GlacierMinCrew) return null;   // the first crew have a base to stand up
+        var home = s.Buildings.FirstOrDefault(b => b.Indoor);
+        if (home == null || s.Scout?.Found.Where(x => x.Family == well.DigsFamily).OrderBy(x => (x.X - home.X) * (x.X - home.X) + (x.Y - home.Y) * (x.Y - home.Y)).FirstOrDefault() is not { } ice) return null;
+        string title = string.Format(Inv, "Water at {0:0}%, and a glacier {1:0.0} km out", w.Level / w.Capacity * 100, Math.Sqrt((ice.X - home.X) * (ice.X - home.X) + (ice.Y - home.Y) * (ice.Y - home.Y)) / 1000);
+        if (KitsWaiting(s, data, st, well.Id) > 0 || s.Tech?.Locks.ContainsKey(well.Id) == true) return (well, title, null);
+        if (s.Earth is { } e && !e.Drops.Any(x => !x.Down && x.Item == "kit:" + well.Id) && e.Depot.FirstOrDefault(d => d.Item == "kit:" + well.Id && d.Left > 0) is { } line) return (well, title, line);
+        return null;
+    }
+
     /// <summary>The hints now, most pressing first: a storm the battery will not carry, spares running out, bunks for a crew ship ahead,
     /// the next goal's building, Mission Support to spend. Each press appears once.</summary>
     public static IReadOnlyList<Need> Hints(ColonySnapshot s, ForecastSnapshot? f, GameData data)
@@ -70,7 +86,9 @@ public static partial class Deck
         var water = ahead.FirstOrDefault(x => x.Key == Dirty).At;
         var comfort = Comfort(s, data, st);
         var shelter = ShelterHint(s, data, st);
-        var purse = SavingFor(s, f, data, st, new[] { air?.Save, water?.Save, shelter?.Save, comfort is { Line: { } cl } ? new Want("comfort", cl, s.Sol) : null }, shortNights);
+        var glacier = Glacier(s, data, st);
+        var purse = SavingFor(s, f, data, st, new[] { air?.Save, water?.Save, shelter?.Save, comfort is { Line: { } cl } ? new Want("comfort", cl, s.Sol) : null,
+            !shortNights && glacier is { Line: { } gl } ? new Want("glacier", gl, s.Sol) : null }, shortNights);
         var placed = new Dictionary<string, int>(StringComparer.Ordinal);   // standing or raised, per kind
         var raising = new Dictionary<string, int>(StringComparer.Ordinal);  // sites still being raised: their kits are spoken for
         foreach (var b in s.Buildings)
@@ -291,6 +309,13 @@ public static partial class Deck
             string title = $"On the crew's minds: {ColonyCause(s)}", name = KindWord(data, co.Kind);
             if (co.Line == null) Add(Place(title, $"a {name} kit waits on the pad", Tone.Notice, co.Kind, "crew"));
             else if (DepotRefusal(e!, co.Line) == null && purse.MayBuy("comfort", co.Line.Price)) Add(Buy(title, $"a {name} would ease it; the depot sells the kit", Tone.Notice, co.Line, "crew"));
+        }
+        // a glacier the crew have found, once water is worth the drive: the well, from the pad or the depot
+        if (glacier is { } ic && !shortNights && air?.Save == null && f is not { DeathsAhead: > 0 })
+        {
+            string name = ic.Well.Name.ToLowerInvariant();
+            if (ic.Line == null) Add(Place(ic.Title, $"an {name} on it, with panels beside it, gives water for as long as anyone lives here", Tone.Notice, ic.Well.Id, "water"));
+            else if (DepotRefusal(e!, ic.Line) == null && purse.MayBuy("glacier", ic.Line.Price)) Add(Buy(ic.Title, $"the depot sells an {name}; it wants panels beside it too", Tone.Notice, ic.Line, "water"));
         }
         // Mission Support to spend: a depot drop worth having, with what nothing on the list needs
         if (e != null && e.MsHeld >= h.SpendFromMs)
