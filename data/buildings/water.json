@@ -121,6 +121,32 @@
     ]
   },
 
+  "ice_well": {
+    "header": {
+      "name": "Ice well",
+      "footprint": [14, 12],
+      "clearance": { "all": 3, "homes": 25 },
+      "own_grid": true,
+      "digs": "buried_glacier",
+      "build_cost": { "kit_kg": 1000, "crates": 10, "crew_hours": 24, "crew": 2, "power_kw": 0 },
+      "build_note": "Kit 1,000 kg, one trailer load: a 140 m2 roll-out solar mat (420 kg, as fourteen solar tiles), a 40 kWh battery (200 kg at 200 Wh/kg), the derrick, hot drill string, down-hole heater and pump (200 kg) and an insulated 2 t bladder tank with its trace heating (180 kg). Splits are placeholders. 24 crew-hours: melt the hole down to the ice, lower the pump, roll out the mats (placeholder). No tools power: it is past the cables",
+      "menu": "water",
+      "blurb": "Melts a pool deep in the buried ice sheet and pumps it up, on its own solar mats: about 120 kg of clean water a sol. Too far to walk: a driver brings the kit on the haul rover, and rovers bring the water home.",
+      "unlock": "im3",
+      "model": "ice_well",
+      "source": "A Rodwell, as at Amundsen-Scott South Pole station and Camp Century: a hot drill melts down into clean ice, a heated pool grows there and is pumped (Hoffman, Andrews and Watts, Mars Rodwell studies, NASA/TM-2016-219288 and AIAA 2017). Energy 0.63 kWh per kg of water (old game's ice well, from NTRS 20170002074): warming ice from about 200 K (0.12 kWh/kg) and melting it (0.093) is a third of it, the rest warms the ice round the pool. The ice sheet's own water is clean enough after the well's filters; its dust settles at the bottom of the pool, so only ice leaves the ground. Mid-latitude sheets of 80-170 m under metres of cover: Stuurman et al. 2016 (Utopia), Dundas et al. 2018, Morgan et al. 2021. Simplified: a real pool must be kept warm all night or it freezes; here the battery and tank ride the night and no pool is lost"
+    },
+    "parts": [
+      { "part": "converter", "name": "Down-hole heater and pump", "law": "fixed",
+        "in": { "power_kw": 6.3, "intake_buried_glacier_kg_h": 10 }, "out": { "water_clean_kg_h": 10 },
+        "note": "0.63 kWh per kg at up to 10 kg/h: the mats' whole sol, spread by the battery" },
+      { "part": "generator", "law": "solar", "area_m2": 140, "cell_efficiency": 0.2, "dust_loss_per_sol": 0.002, "clean_h": 3.5, "note": "Fourteen solar tiles' worth of mat. A driver wipes it while the trailer fills, or comes out for it: 0.25 h a tile, as at the base" },
+      { "part": "store", "resource": "power", "capacity_kwh": 40, "charge_kw": 14, "discharge_kw": 7, "round_trip": 0.9, "note": "Carries the heater from the bright hours into the night (placeholder)" },
+      { "part": "store", "resource": "water_clean", "capacity_kg": 2000, "haul_out": 1, "note": "The insulated tank: two trailer loads. Rovers load from here; full, the well waits" },
+      { "part": "wear", "of": "Down-hole heater and pump", "life_run_h": 8000, "spares_kg": 40, "repair_h": 3, "note": "About 500 sols of its run hours. A driver brings the spares. Placeholder" }
+    ]
+  },
+
   "soil_oven": {
     "header": {
       "name": "Soil oven",

@@ -93,6 +93,14 @@ public sealed record VehicleSnap(string Id, string Kind, string Name, string Sit
     /// <summary>Its cargo (a trailer's load, kg) and what it holds at most; 0 and 0 without a cargo part.</summary>
     public double CargoKg { get; init; }
     public double CargoCapKg { get; init; }
+    /// <summary>What most of the load is (resource id and name), or null when empty.</summary>
+    public string? CargoRes { get; init; }
+    public string? CargoName { get; init; }
+    /// <summary>Why it is not out on a haul or a field job though something out there waits for it, or null.</summary>
+    public string? Waits { get; init; }
+    public bool KeepsToTracks { get; init; }
+    /// <summary>The share of the leg it drives that runs on a compacted track or a road (NaN: not driving, or no worn ground yet).</summary>
+    public double TrackShare { get; init; } = double.NaN;
     /// <summary>On a haul: the building it loads at and the one it tips at (ids), else null.</summary>
     public string? HaulFrom { get; init; }
     public string? HaulTo { get; init; }
@@ -107,8 +115,50 @@ public sealed record RouteCostSnap(bool Ok, double LengthM, double DurationS, do
 {
     public double ToDarkS { get; init; }
     public double BackSol { get; init; }
+    /// <summary>The share of it on a compacted track or a road.</summary>
+    public double TrackShare { get; init; }
     public static readonly RouteCostSnap None = new(false, 0, 0, 1, true, true, true, 0, null);
 }
 
 /// <summary>The faint tracks every vehicle left: points (x, y) every rules.track_spacing_m, oldest first. Version grows with every point.</summary>
 public sealed record TracksSnap(int Version, double[] Points);
+
+/// <summary>
+/// Ground worn by wheels, as graded last (Sim/Roads.cs): a stage per wear cell (0 loose, 1 wheel prints, 2 a compacted track, 3 a road) and
+/// the highest stage in each cell of the coarse driving grid. Never changed once made (a new one each time the grading changes a cell), so the
+/// planner, the route card and the view share it.
+/// </summary>
+public sealed class RoadsSnap
+{
+    public required int Version { get; init; }
+    public required double X0 { get; init; }
+    public required double Y1 { get; init; }
+    public required double CellM { get; init; }
+    public required int W { get; init; }
+    public required int D { get; init; }
+    public required byte[] Stage { get; init; }
+    public required double CoarseM { get; init; }
+    public required int CW { get; init; }
+    public required int CD { get; init; }
+    public required byte[] Coarse { get; init; }
+    /// <summary>Metres of ground at each stage or over it, along the wheels (cells times their size), for the cards: [1] prints, [2] track, [3] road.</summary>
+    public required double[] LengthM { get; init; }
+
+    public int StageAt(double x, double y)
+    {
+        int i = (int)Math.Floor((x - X0) / CellM), j = (int)Math.Floor((Y1 - y) / CellM);
+        return i < 0 || j < 0 || i >= W || j >= D ? 0 : Stage[i + j * W];
+    }
+
+    /// <summary>The share of a path's length on ground of this stage or better.</summary>
+    public double ShareOn(DrivePath p, int stage)
+    {
+        double on = 0, all = 0;
+        for (int k = 1; k < p.Count; k++)
+        {
+            double d = Math.Sqrt((p.X[k] - p.X[k - 1]) * (p.X[k] - p.X[k - 1]) + (p.Y[k] - p.Y[k - 1]) * (p.Y[k] - p.Y[k - 1]));
+            all += d; if (StageAt(p.X[k], p.Y[k]) >= stage) on += d;
+        }
+        return all > 0 ? on / all : 0;
+    }
+}

@@ -594,6 +594,8 @@ public sealed class ColonySnapshot
     /// <summary>The vehicles, and the tracks they left.</summary>
     public IReadOnlyList<VehicleSnap> Vehicles { get; init; } = Array.Empty<VehicleSnap>();
     public TracksSnap? Tracks { get; init; }
+    /// <summary>Ground worn by wheels as graded last (null: none yet).</summary>
+    public RoadsSnap? Roads { get; init; }
     public required IReadOnlyList<CutSnap> Cuts { get; init; }
     public required IReadOnlyList<StoreSnap> Stores { get; init; }
     public required IReadOnlyList<AirSnap> Air { get; init; }

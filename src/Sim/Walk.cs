@@ -382,7 +382,7 @@ public sealed partial class Colony
             for (int k = m.SiteJobStart[site]; k < m.SiteJobStart[site + 1]; k++)
             {
                 int j = m.SiteJobList[k];
-                if (m.JBand[j] >= bestBand || _jCrew[j] > 0 || !JobOpen(j) || JobHeldOutside(j)) continue;
+                if (m.JBand[j] >= bestBand || _jCrew[j] > 0 || !JobOpen(j) || JobHeldOutside(j) || m.BRide[m.JBuilding[j]]) continue;   // too far to walk: a driver's (FieldWork.cs)
                 bool fetch = SparesShort(j) > KitEps;
                 if (fetch && (padSpares <= KitEps || HeldOutside(m.SiteSparesPad[site], m.JBand[j]))) continue;
                 bestJ = j; bestBand = m.JBand[j]; jobKind = fetch ? JobSpares : JobRepair;
@@ -390,7 +390,7 @@ public sealed partial class Colony
             if (bestJ >= 0)
             {
                 bool workBeats = false;
-                for (int k = s0; k < s1 && !workBeats && (doBuild || doHaul); k++) workBeats = _dBand[m.WToolDemand[m.SiteWorkList[k]]] < bestBand;
+                for (int k = s0; k < s1 && !workBeats && (doBuild || doHaul); k++) workBeats = !m.BRide[m.WBuilding[m.SiteWorkList[k]]] && _dBand[m.WToolDemand[m.SiteWorkList[k]]] < bestBand;
                 if (!workBeats)
                 {
                     _jCrew[bestJ]++;
@@ -411,7 +411,7 @@ public sealed partial class Colony
         {
             int w = m.SiteWorkList[k];
             int band = _dBand[m.WToolDemand[w]];
-            if (band >= bestBand || HeldOutside(m.WBuilding[w], band)) continue;
+            if (band >= bestBand || HeldOutside(m.WBuilding[w], band) || m.BRide[m.WBuilding[w]]) continue;
             if (doBuild && CanProgress(w) && _wBuilders[w] < m.WSeats[w]) { bestJob = JobBuild; bestW = w; bestBand = band; continue; }
             if (m.WDown[w] || !doHaul) continue;
             // a load of the material furthest behind that its source has and its store has room for (a full cart, or the last of it)

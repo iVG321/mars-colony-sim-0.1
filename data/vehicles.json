@@ -28,12 +28,30 @@
     "route_max_points":      { "value": 96, "unit": "1", "status": "lever", "note": "Points a drawn route may have (about 1.9 km of line at 20 m)" },
     "stuck_m":               { "value": 60, "unit": "m", "status": "lever", "note": "A planned leg that drives this far without getting on along its corridor counts as stuck: the cells ahead are shut for that leg and it takes its own way round" },
     "stuck_replans":         { "value": 12, "unit": "1", "status": "lever", "note": "How many times one stretch of a leg may get stuck and go round before the vehicle gives up on that point (then the next point, or home)" },
+    "shunt_ahead_m":         { "value": 40, "unit": "m", "status": "lever", "note": "Stuck with the corridor open (a ramp mouth beside a wall), a vehicle shunts back and forth till it is lined up on its corridor this far ahead (half as far again, then twice as far, if that spot is blocked)" },
+    "shunt_states":          { "value": 60000, "unit": "1", "status": "lever", "source": "Hybrid A*: Dolgov, Thrun, Montemerlo and Diebel 2010, Int J Robotics Research 29", "note": "Places and headings the shunting search looks at before it gives up; it runs off the sim's thread, once per stuck spot" },
     "building_clear_m":      { "value": 1.5, "unit": "m", "status": "assumption", "source": "placeholder: a driver's margin off a wall", "note": "How far a vehicle's planned path keeps off any building that is not a pad (added to the vehicle's own half width)" },
     "park_spacing_m":        { "value": 9, "unit": "m", "status": "lever", "note": "A vehicle home with every pad taken parks in a row beside the first pad, this far apart; a parked one low on charge asks for a pad (swap_below_frac)" },
     "haul_trigger":          { "value": 0.5, "unit": "1", "status": "lever", "source": "old rover.haul_trigger and hauler.haul_trigger 0.5", "note": "Hauling (vehicles step 5): a haul goes when a pickup (a store part marked haul_out, a dig site's spoil bins) holds this share of a load (or of the pickup, if that is smaller), and the base has room for this share of it" },
     "haul_spot_m":           { "value": 6, "unit": "m", "status": "lever", "note": "A hauler stops this far off the footprint of the building it loads at or tips into, on the side facing home" },
     "haul_wait_h":           { "value": 2, "unit": "h", "status": "lever", "note": "Longest a hauler waits at a pickup for a pile that stopped growing, or at the drop for room, before it goes on with what it has" },
     "swap_below_frac":       { "value": 0.9, "unit": "1", "status": "lever", "note": "A vehicle parked at home (every pad was taken) under this charge asks for a pad: a free pad, or a full idle vehicle drives off a pad to make room. Each move takes a driver" },
+    "haul_fill_frac":        { "value": 0.9, "unit": "1", "status": "lever", "source": "as spine.json's food band fill target for clean water", "note": "A hauler tips only up to this share of the base's room for a resource: the last tenth is kept for the base's own machines (a water recycler with nowhere to put its water stops)" },
+    "ride_beyond_m":         { "value": 800, "unit": "m", "status": "lever", "note": "Field work: past this from the base's home nobody walks to a field building (at walk_speed 0.06 m/s it is 3.7 h one way); a driver takes a rover with a trailer, brings the kit or the spares and works there till it is time to drive home" },
+    "field_work_min_h":      { "value": 1, "unit": "h", "status": "lever", "note": "A field work trip starts only if at least this much working time is left out there before the drive home in daylight" },
+    "wear_cell_m":           { "value": 4, "unit": "m", "status": "lever", "note": "Worn ground: the grid wheels wear, half a coarse driving cell" },
+    "wear_prints_t":         { "value": 3, "unit": "t", "status": "lever", "source": "old scenario_p0.json wear.stages (25, 250, 2500 foot passes, a rover pass worth 10)", "note": "Tonnes driven over a cell before it counts as wheel prints: about one loaded round trip" },
+    "wear_track_t":          { "value": 12, "unit": "t", "status": "lever", "source": "Multi-pass effect: most of a loose soil's compaction comes in the first few passes in the same rut (Wong, Theory of Ground Vehicles)", "note": "Tonnes before it is a compacted track, which a driverless hauler can follow: the trips that build the well and three or four water hauls. The old game's 25 rover passes took till sol 50 and more here" },
+    "wear_road_t":           { "value": 120, "unit": "t", "status": "lever", "source": "old wear.stages", "note": "Tonnes before it is a road: about 35 round trips. The old game's 250 passes took most of a year here" },
+    "wear_cap":              { "value": 1.5, "unit": "1", "status": "lever", "note": "A cell gathers at most this many times a road's tonnes, so a road nobody drives fades in reasonable time" },
+    "wear_grade_h":          { "value": 3, "unit": "local h", "status": "lever", "note": "The hour each night the worn ground is graded: the planner uses the last grading all day (legs stay a function of saved state)" },
+    "wear_fade_grace_sols":  { "value": 10, "unit": "sol", "status": "lever", "source": "old wear.fade_grace", "note": "Ground not driven for this many sols starts to fade" },
+    "wear_fade_per_sol":     { "value": 0.977, "unit": "1", "status": "lever", "source": "Geissler et al. 2010, JGR 115, E00F11 (wind erased the Mars rovers' tracks within months to a Mars year); the number is the old wear.fade_per_sol", "note": "What an unused cell keeps each sol past the grace: half gone in about 30 sols" },
+    "road_gain":             { "value": 0.6, "unit": "1", "status": "placeholder", "source": "Terramechanics (Bekker; Wong): rolling resistance on loose soil is several times that on compacted ground. Old wear.rover_road_bonus", "note": "On a road a vehicle covers this much more ground per second and per joule of rolling; a third of it per stage below" },
+    "track_stage":           { "value": 2, "unit": "1", "status": "lever", "note": "The stage a driverless hauler needs under its wheels: 1 prints, 2 compacted track, 3 road" },
+    "track_gap_m":           { "value": 24, "unit": "m", "status": "lever", "note": "A break in the track up to this long is driven across; a longer one ends it" },
+    "track_yard_m":          { "value": 80, "unit": "m", "status": "lever", "note": "Round the base wheels fan out and nothing wears deep: the track may begin this far from the hauler's pad" },
+    "offtrack_cost":         { "value": 5, "unit": "1", "status": "lever", "note": "For a driverless hauler's planner a metre off the track counts as this many on it, so it stays on it round a bend" },
     "swap_full_frac":        { "value": 0.98, "unit": "1", "status": "lever", "note": "A vehicle on a pad gives its pad up to a low parked one only when charged past this" }
   },
 
@@ -59,16 +77,31 @@
         "name": "Haul rover",
         "model": "haul_rover",
         "footprint": [2.4, 4.4],
-        "blurb": "An open two-seat rover towing a 1 t tipping trailer. A colonist drives it out to a dig site and brings the dirt home",
+        "blurb": "An open two-seat rover towing a 1 t trailer. A colonist drives it out to a dig site or an ice well and brings the load home, or takes a kit out to a far site and builds there",
         "source": "Hauling and digging (vehicles step 5, Ivo 12-20: hauling starts crewed, a person drives a rover with a trailer). Old repo numbers: rover payload 1,000 kg (Ivo 2026-11-15, the icy-regolith bed), speed 5 km/h on regolith, rolling resistance 0.15, drive efficiency 0.7, round trip 0.9; hauler load_rate 1,000 kg/h from a conveyor (here the robot tips its bins into the trailer). Battery 30 kWh and the trailer's 250 kg are placeholders (the old crewed rover carried 50 kWh)"
       },
       "parts": [
         { "part": "drive", "speed_m_s": 1.39, "reverse_speed_m_s": 0.4, "turn_radius_m": 18, "max_slope_deg": 15, "mass_kg": 1000, "rolling_resistance": 0.15, "drive_efficiency": 0.7, "aux_kw": 0.1, "look_ahead_m": 16, "half_width_m": 1.3,
           "note": "max_slope 15 deg towing a loaded trailer (IPEx's slope, as the dig sites). Turn radius 18 m with the trailer (placeholder, over the 16 m rule)" },
         { "part": "store", "resource": "power", "capacity_kwh": 30, "charge_kw": 3, "discharge_kw": 10, "round_trip": 0.9, "note": "Placeholder" },
-        { "part": "work_seat", "serves": "drive", "seats": 1, "work": "drive", "note": "The driver: every haul costs a colonist's time (Ivo). Driverless haulers are a later unlock (step 8)" },
+        { "part": "work_seat", "serves": "drive", "seats": 1, "work": "drive", "note": "The driver: every haul costs a colonist's time (Ivo). The driverless hauler is a later unlock" },
         { "part": "store", "resource": "cargo", "capacity_kg": 1000, "trailer_kg": 250, "load_kg_h": 1000, "unload_kg_h": 2000,
           "note": "The trailer: what a pickup's haul_out stores hold, up to 1 t (old rover payload). Its own mass and the load are added to the drive's when a leg is planned. Tipping is twice as quick as loading (placeholder)" }
+      ]
+    },
+    "auto_hauler": {
+      "header": {
+        "name": "Driverless hauler",
+        "model": "auto_hauler",
+        "footprint": [2.4, 4.4],
+        "blurb": "No seat, no driver. It fetches loads by itself along a worn track, slower than a person drives",
+        "source": "The haul rover's frame without its seats and screens (vehicles design step 8). Speed 1.0 m/s real: under the driven 1.39 (placeholder; Perseverance's AutoNav makes about 0.03 m/s on unknown ground, mine haul trucks 10 m/s on graded roads: a taught track lies between). Battery 40 kWh, placeholder"
+      },
+      "parts": [
+        { "part": "drive", "speed_m_s": 1.0, "reverse_speed_m_s": 0.4, "turn_radius_m": 18, "max_slope_deg": 15, "mass_kg": 900, "rolling_resistance": 0.15, "drive_efficiency": 0.7, "aux_kw": 0.25, "look_ahead_m": 16, "half_width_m": 1.3, "needs_track": 1,
+          "note": "needs_track: on its own hauls it goes only where a compacted track leads (rules.track_stage). aux_kw: lidar, cameras and the computer (placeholder)" },
+        { "part": "store", "resource": "power", "capacity_kwh": 40, "charge_kw": 3, "discharge_kw": 10, "round_trip": 0.9, "note": "Placeholder" },
+        { "part": "store", "resource": "cargo", "capacity_kg": 1000, "trailer_kg": 250, "load_kg_h": 1000, "unload_kg_h": 2000, "note": "The haul rover's trailer" }
       ]
     },
     "utility_buggy": {

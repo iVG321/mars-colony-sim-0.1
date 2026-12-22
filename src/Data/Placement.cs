@@ -7,10 +7,11 @@ public readonly record struct Footprint(string Id, string Kind, double X, double
     public double Z { get; init; }
 }
 
-public enum PlaceProblem { None, Overlap, Clearance, MustDock, OffGround, Unknown, Terrain, TooFar }
+public enum PlaceProblem { None, Overlap, Clearance, MustDock, OffGround, Unknown, Terrain, TooFar, Yard, InYard }
 
 /// <summary>What the placement rule says: fine, or the first blocker and the gap it needs (m) against the gap there is.
 /// TooFar: no building of BlockerKind within NeedM of it (a radiator panel away from its plant).
+/// Yard: a vehicle pad's mouth opens onto BlockerId, nearer than the room it needs to drive out (NeedM). InYard: it would stand there itself.
 /// OffGround: BlockerKind names the ground kind (data/ground.json) it must stand on. Terrain: the map says no (the World layer's words in
 /// BlockerKind: "on a crater rim", "too steep"); the sim and the host add that check after this one, Data cannot see the map.</summary>
 public readonly record struct PlaceCheck(PlaceProblem Problem, string? BlockerId, string? BlockerKind, double NeedM, double GapM)
@@ -139,7 +140,7 @@ public static class Placement
             var (ohx, ohy) = Half(od, o.Rot);
             if (!near && o.Kind == d.NearKind && Gap(x, y, hx, hy, o.X, o.Y, ohx, ohy).Gap <= d.NearM + Eps) near = true;
             // a quick reject: far beyond the largest ring either could have
-            double reach = hx + ohx + hy + ohy + Math.Max(Ring(d), Ring(od));
+            double reach = hx + ohx + hy + ohy + Math.Max(Math.Max(Ring(d), Ring(od)), Math.Max(YardM(d), YardM(od)));
             if (Math.Abs(x - o.X) > reach || Math.Abs(y - o.Y) > reach) continue;
             var (gap, overlap) = Gap(x, y, hx, hy, o.X, o.Y, ohx, ohy);
             if (overlap) return new PlaceCheck(PlaceProblem.Overlap, o.Id, o.Kind, 0, 0);
@@ -148,6 +149,9 @@ public static class Placement
                 if (d.Pressurised && od.Pressurised) dockedToRoom = true;
                 continue;
             }
+            // vehicles back out of a pad's mouth and turn there: neither may close the other's yard
+            if (InYard(d, x, y, rot, o.X, o.Y, ohx, ohy)) return new PlaceCheck(PlaceProblem.Yard, o.Id, o.Kind, YardM(d), 0);
+            if (InYard(od, o.X, o.Y, o.Rot, x, y, hx, hy)) return new PlaceCheck(PlaceProblem.InYard, o.Id, o.Kind, YardM(od), 0);
             bool same = o.Kind == kind;
             double need = Math.Max(d.Clearance.Against(od, same), od.Clearance.Against(d, same));
             if (gap < need - Eps && need - gap > worstShort)
@@ -161,6 +165,20 @@ public static class Placement
         if (d.Pressurised && anyRoom && !dockedToRoom) return new PlaceCheck(PlaceProblem.MustDock, null, null, 0, 0);
         if (!near) return new PlaceCheck(PlaceProblem.TooFar, null, d.NearKind, d.NearM, 0);
         return worst;
+    }
+
+    /// <summary>The clear ground a vehicle pad needs in front of its mouth (its special's yard_m), 0 for anything else.</summary>
+    static double YardM(BuildingDef d) => d.Special is { Kind: "vehicle_dock" } sp ? sp.Num.GetValueOrDefault("yard_m") : 0;
+
+    /// <summary>Does the footprint at (ox, oy) reach into the yard of a pad of kind d standing at (x, y, rot)? Its mouth is the south edge
+    /// before the turn; the yard is as wide as the pad.</summary>
+    static bool InYard(BuildingDef d, double x, double y, double rot, double ox, double oy, double ohx, double ohy)
+    {
+        double yard = YardM(d);
+        if (yard <= 0) return false;
+        var (cx, cy) = Turn(0, -(d.FootprintD + yard) / 2, rot);
+        var (hx, hy) = Turned(rot) ? (yard / 2, d.FootprintW / 2) : (d.FootprintW / 2, yard / 2);
+        return Gap(x + cx, y + cy, hx, hy, ox, oy, ohx, ohy).Overlap;
     }
 
     /// <summary>The gap between two standing footprints, edge to edge (m).</summary>

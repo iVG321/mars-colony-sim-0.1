@@ -305,6 +305,8 @@ public static class Why
             PlaceProblem.None => c.Level.WorkS > 0 ? $"fits here once the ground is levelled: {Levelling(c.Level)}" : "fits here",
             PlaceProblem.Overlap => $"on top of {name}",
             PlaceProblem.Clearance => string.Format(Inv, "too close to {0}, needs {1:0.#} m (has {2:0.#} m)", name, c.NeedM, Math.Max(0, c.GapM)),
+            PlaceProblem.Yard => string.Format(Inv, "its open end faces {0}: vehicles need {1:0} m clear there to drive out. Turn it (R) or move it", name, c.NeedM),
+            PlaceProblem.InYard => string.Format(Inv, "in the way of {0}: vehicles need {1:0} m clear at its open end", name, c.NeedM),
             PlaceProblem.Terrain => c.BlockerKind ?? "on rough ground",
             PlaceProblem.TooFar => string.Format(Inv, "must stand within {0:0.#} m of a {1}", c.NeedM, name.ToLowerInvariant()),
             PlaceProblem.MustDock => "must join the base: move it next to a free hatch and it snaps on",

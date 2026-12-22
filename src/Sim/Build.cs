@@ -29,10 +29,10 @@ public sealed partial class Colony
         var (hx, hy) = Placement.Half(d, rot);
         if (d.Digs != null)
         {
-            string family = d.Digs.Replace('_', ' ');
+            string family = d.DigsFamily!;
             int k = land.Map.Scout.DepositAt(x, y, family);
             if (k < 0 || found == null || !found(k))
-                return No(k < 0 ? $"not over {family}: a dig site stands on a found deposit" : $"this {family} is not found yet: survey it or drive the radar over it");
+                return No(k < 0 ? $"not over {family}: {(char.ToLowerInvariant(d.Name[0]) is 'a' or 'e' or 'i' or 'o' or 'u' ? "an" : "a")} {d.Name.ToLowerInvariant()} stands on a found deposit" : $"this {family} is not found yet: survey it or drive the radar over it");
         }
         else if (!d.OwnGrid && !land.Map.OnFlat(x, y))
         {
@@ -180,6 +180,7 @@ public sealed partial class Colony
                 else _mHaulers[k]++;
             }
         }
+        CountFieldWork();   // drivers at far sites, kits on trailers (FieldWork.cs)
         // a kit is one thing: it goes whole to one site, the oldest first. A site hauls its kit only while the pad holds all it still
         // needs past what older sites of the same kit claimed (two sites placed on one kit once split it 3,100 + 100 kg and both stalled)
         Array.Clear(_kitClaim);
@@ -242,6 +243,13 @@ public sealed partial class Colony
     List<int>? Work(double dt)
     {
         var m = M;
+        // a kit for a far site goes into the trailer at the pad (nobody walks there: the whole grant is the vehicle's)
+        for (int k = 0; k < m.MatCount; k++)
+        {
+            int fb = m.WBuilding[m.MWork[k]];
+            if (m.BRide[fb] && _mWaiting[k] == 0 && _r.Grant[m.MPickup[k]] is var g and > 0)
+            { int fv = m.MSource[k] >= 0 ? PackerFor(fb, m.MSource[k]) : -1; if (fv >= 0) PackIn(fv, m.MRes[k], g); else PutInNet(m.MNet[k], g); }
+        }
         bool anyPickup = false;
         for (int k = 0; k < m.MatCount && !anyPickup; k++) if (_r.Grant[m.MPickup[k]] > 0) anyPickup = true;
         if (anyPickup)
@@ -265,7 +273,7 @@ public sealed partial class Colony
                 _bDone[b] = Math.Min(cap, _bDone[b] + _wSpeed[w] * dt * share);
                 if (m.WSpoilKg[w] > 0 && _bDone[b] > was) Spoil(w, m.WSpoilKg[w] * (_bDone[b] - was) / m.WNeedS[w]);
             }
-            if (_bDone[b] >= m.WNeedS[w] - 1e-6 && (m.WDown[w] || MatsIn(w))) (done ??= new List<int>()).Add(b);
+            if (_bDone[b] >= m.WNeedS[w] - 1e-6 && (m.WDown[w] ? !(BroughtBy(b) is var bv and >= 0 && !IdleAtHome(bv)) : MatsIn(w))) (done ??= new List<int>()).Add(b);
         }
         return done;
     }
@@ -303,6 +311,7 @@ public sealed partial class Colony
     {
         var m = M;
         var layout = Entries();
+        List<(string Id, string Kind)>? brings = null;   // pads that come with a vehicle
         foreach (int b in finished)
         {
             int at = layout.FindIndex(e => e.Id == m.BId[b]);
@@ -315,9 +324,11 @@ public sealed partial class Colony
                 _bDone[b] = 0;
                 layout[at] = layout[at] with { State = LayoutEntry.Standing };
                 TechBuilt(def.Id);
+                if (def.Special?.Brings is { } vk) (brings ??= new()).Add((m.BId[b], vk));
             }
             else
             {
+                if (BroughtBy(b) is var gone and >= 0) RemoveVehicle(gone);
                 // down: the kit back on the pad, the Mars materials back to their stores (what does not fit spills)
                 _builtKg -= def.Cost.TotalKg;
                 _bDone[b] = 0;
@@ -329,6 +340,7 @@ public sealed partial class Colony
             }
         }
         Relayout(layout);
+        if (brings != null) foreach (var (id, vk) in brings) AddVehicle(vk, Array.IndexOf(M.BId, id));
     }
 
     // ---- relayout ----------------------------------------------------------------------------------------------------------------

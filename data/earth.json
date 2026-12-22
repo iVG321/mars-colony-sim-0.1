@@ -126,6 +126,8 @@
     "kit:ice_melter":      { "price": 4 },
     "kit:water_recycler":  { "price": 12 },
     "kit:water_tank_farm": { "price": 4 },
+    "kit:ice_well":        { "price": 14, "note": "Ice outpost (12-22): 1 t, mostly solar mats and a heater string. Placeholder, by mass against the ice drill. Ordered only once its node is researched" },
+    "kit:auto_hauler_pad": { "price": 18, "note": "A driverless hauler and its pad, 1.45 t. Placeholder. Ordered only once its node is researched" },
     "kit:oxygen_unit":     { "price": 12, "note": "Old catalogue's oxygen_plant, 12 MS" },
     "kit:amine_scrubber":  { "price": 10, "note": "Old catalogue's co2_scrubber, 10 MS" }
   },
@@ -155,6 +157,8 @@
       "kit:protein_plant": { "count": 0, "price": 36, "note": "Food for about nineteen on 19 kW, once a reactor stands: the third ship drops the first one off. About 1.8x the catalogue's 20 (lever)" },
       "kit:ice_drill": { "count": 1, "price": 11, "note": "Water from the icy patch, for a colony that landed without a drill or wants a second. About 1.8x the catalogue's 6 (lever)" },
       "kit:ice_melter": { "count": 1, "price": 7, "note": "The drill's other half. About 1.8x the catalogue's 4 (lever)" },
+      "kit:ice_well": { "count": 1, "price": 25, "note": "Deep ice before the next window (about sol 830). About 1.8x the catalogue's 14 (lever)" },
+      "kit:auto_hauler_pad": { "count": 1, "price": 32, "note": "One driver's days back. About 1.8x the catalogue's 18 (lever)" },
       "kit:smelter": { "count": 0, "price": 32, "note": "A second smelter: the first ship leaves none, the second one. About 1.8x the catalogue's 18 (lever). The old game built its smelters on Mars; here the kit is the Earth core" }
     },
     "restock": [

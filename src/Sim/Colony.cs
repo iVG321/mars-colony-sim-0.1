@@ -112,6 +112,7 @@ public sealed partial class Colony
         var c = new Colony(new Model(data, sites, entries), sites, entries) { _worldSeed = worldSeed };
         Array.Fill(c._genAge, scenario.RunningS);   // a colony that has run a while: its reactors are past their ramp
         c.InitVehicles(scenario);
+        for (int k = 0; k < c._depFound.Length; k++) if (scenario.Found.Contains(c.Scout.Deposits[k].Family)) { c._depFound[k] = true; c._depFoundSol[k] = 0; }
         c.DrawTraits(0);   // from the map's seed, set just above
         c.InitTech(scenario.TechOpen);
         c.WarmDriveMaps();
@@ -610,7 +611,7 @@ public sealed partial class Colony
                     _p.DMin[d] = 0;
                     break;
                 case 5: // a site's material: what the crew waiting at its source can carry, up to the room in its store
-                    _p.DFull[d] = _mWaiting[idx] > 0 ? Math.Min(_mWaiting[idx] * m.MCrate[idx], MatRoom(idx)) : 0;
+                    _p.DFull[d] = _mWaiting[idx] > 0 ? Math.Min(_mWaiting[idx] * m.MCrate[idx], MatRoom(idx)) : PackAskKg(idx, dt);   // or what a rover packs there for a far site (FieldWork.cs)
                     _p.DMin[d] = 0;
                     break;
                 case 6: // a volume's heater up to the life support floor: no switch reaches it, only the solver
