@@ -29,6 +29,8 @@ public sealed partial class Ghost : Node3D
     (double X, double Y, double Hx, double Hy, bool Ok, Land? Land) _footKey, _ringKey;
     readonly MeshInstance3D _kept = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Kept() };
     (string Kind, double Rot, int Cx, int Cy, int Layout, Land? Land) _keptKey;
+    readonly MeshInstance3D _perimeter = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Line(new Color(1f, 0.78f, 0.15f, 0.9f)) };
+    (string, (double, double, double), int, Land?) _perimeterKey;
     readonly WorldTag _label = new() { Priority = 6 };
     Node3D? _shown;
     readonly MultiMeshInstance3D _street = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
@@ -60,6 +62,7 @@ public sealed partial class Ghost : Node3D
     public override void _Ready()
     {
         AddChild(_kept);
+        AddChild(_perimeter);
         AddChild(_soil);
         AddChild(_foot);
         AddChild(_ring);
@@ -126,6 +129,43 @@ public sealed partial class Ghost : Node3D
         _label.Position = new Vector3((float)x, z + height + 1.5f, (float)-y);
     }
 
+    /// <summary>A kind that keeps every room this far off gets its perimeter drawn (a reactor), not only its tint.</summary>
+    const double PerimeterFromM = 60;
+
+    /// <summary>The perimeters rooms must stay out of: round the ghost while it is a reactor, round every reactor that stands while it is a room.</summary>
+    public void Perimeters(GameData data, BuildingDef def, double x, double y, double rot, ColonySnapshot s)
+    {
+        var key = (def.Id, def.Pressurised ? (0, 0, 0) : (x, y, rot), s.LayoutVersion, OnLand.Now);
+        if (key == _perimeterKey) return;
+        _perimeterKey = key;
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        bool any = false;
+        void Line(double cx, double cy, double hx, double hy, double ring)
+        {
+            // dashes a metre and a half long, a stretch of the line each
+            foreach (var (px, py, nx, ny) in PowerLines.Round(cx, cy, hx, hy, ring, 3))
+            {
+                Vector3 On(double u, double v) { double ax = px - ny * u + nx * v, ay = py + nx * u + ny * v; return new((float)ax, OnLand.At(ax, ay) + 0.12f, (float)-ay); }
+                Vector3 a = On(-0.75, 0), b = On(0.75, 0), c = On(0.75, 0.3), d = On(-0.75, 0.3);
+                st.AddVertex(a); st.AddVertex(b); st.AddVertex(c);
+                st.AddVertex(a); st.AddVertex(c); st.AddVertex(d);
+                any = true;
+            }
+        }
+        if (def.Pressurised)
+        {
+            foreach (var b in s.Buildings)
+                if (data.Buildings[b.Kind].Clearance.Rooms is >= PerimeterFromM and var ring) Line(b.X, b.Y, b.HalfX, b.HalfY, ring);
+        }
+        else if (def.Clearance.Rooms >= PerimeterFromM)
+        {
+            var (hx, hy) = Placement.Half(def, rot);
+            Line(x, y, hx, hy, def.Clearance.Rooms);
+        }
+        _perimeter.Mesh = any ? st.Commit() : null;
+    }
+
     const double KeptReachM = 26, KeptStepM = 6, KeptCellM = 0.25;
 
     /// <summary>The ground round the ghost that the buildings near it keep free of this kind (Placement.KeptClear), tinted: it fits wherever its
@@ -133,6 +173,7 @@ public sealed partial class Ghost : Node3D
     public void KeptGround(GameData data, BuildingDef def, double x, double y, double rot, ColonySnapshot s)
     {
         // a room goes onto a hatch (its squares) and an upgrade onto its building: neither looks for free ground
+        _perimeter.Visible = true;
         _kept.Visible = !def.Pressurised && def.Upgrades == null;
         if (!_kept.Visible) return;
         int kx = (int)Math.Round(x / KeptStepM), ky = (int)Math.Round(y / KeptStepM);
@@ -179,7 +220,7 @@ public sealed partial class Ghost : Node3D
     {
         Visible = true;
         if (_shown != null) _shown.Visible = false;
-        _foot.Visible = _ring.Visible = _blocker.Visible = _soil.Visible = _kept.Visible = false;
+        _foot.Visible = _ring.Visible = _blocker.Visible = _soil.Visible = _kept.Visible = _perimeter.Visible = false;
         _street.Multimesh ??= new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
         _street.Multimesh.Mesh ??= new BoxMesh { Size = new Vector3((float)def.FootprintW - 0.15f, height, (float)def.FootprintD) };
         _street.Multimesh.InstanceCount = pieces.Count;

@@ -222,7 +222,8 @@ public static class Placement
 
     /// <summary>The gaps two panels keep as neighbours in rows: the wider of the two kinds', or null when they are no such pair.</summary>
     static RowGap? Row(BuildingDef a, double arot, BuildingDef b, double brot)
-        => a.Clearance.Row is { } p && b.Clearance.Row is { } q && p.Group == q.Group && Turned(arot) == Turned(brot)
+        => a.Clearance.Row is { } p && b.Clearance.Row is { } q && p.Group == q.Group
+            && (Turned(arot) == Turned(brot) || Math.Max(p.SideM, q.SideM) == Math.Max(p.EndM, q.EndM))
             ? new RowGap(p.Group, Math.Max(p.SideM, q.SideM), Math.Max(p.EndM, q.EndM)) : null;
 
     /// <summary>The gap a pair in rows needs and has, the way it is nearer to fitting: along the row, or across the path between rows.

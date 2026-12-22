@@ -58,6 +58,7 @@ public partial class GameSession : Node3D
     ShipLayer _ships = null!;
     VehicleLayer _vehicles = null!;
     readonly PipeLayer _pipes = new();
+    readonly PowerLines _power = new();
     readonly SiteLayer _siteMarks = new();
     WearLayer? _wear;
     // a survey route being drawn for the picked vehicle: its points (a new list on every change), and the route card's answer for it
@@ -284,6 +285,7 @@ public partial class GameSession : Node3D
         AddChild(_vehicles);
         AddChild(_fx);
         AddChild(_pipes);
+        AddChild(_power);
         AddChild(_siteMarks);
         _ghost = new Ghost();
         AddChild(_ghost);
@@ -725,6 +727,7 @@ public partial class GameSession : Node3D
         var blocker = _placeCheck.BlockerId != null ? s.Buildings.FirstOrDefault(b => b.Id == _placeCheck.BlockerId) : null;
         _ghost.Show(def, _data, x, y, rot, _placeCheck, words, blocker, _buildings.HeightOfKind(def.Id));
         _ghost.KeptGround(_data, def, x, y, rot, s);
+        _ghost.Perimeters(_data, def, x, y, rot, s);
     }
 
     /// <summary>The street the drag so far would lay, planned again when the drag moved on.</summary>
@@ -799,6 +802,7 @@ public partial class GameSession : Node3D
             _locks.Apply(s);
             _world.Apply(s);
             _pipes.Apply(s);
+            _power.Apply(s, _data);
             _holes.Apply(s);
             _buildings.Apply(s);
             _buildings.Labels(s, _args.ContainsKey("no-hud") ? NoTags : Tags(s));

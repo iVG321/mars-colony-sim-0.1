@@ -18,11 +18,11 @@
           "kits_note": "The landing cargo, crated on the pad: four solar tiles, a battery bank, three wind turbines, crew quarters, the grow module (food runs out about sol 130 without it), the lab, the steel chain and the dig chain (old scenario build.*.kits: 4 tiles, 1 bank, 1 grow module, 2 turbines)" },
         { "kind": "charging_pad", "id": "rover-pad", "x": -20, "y": 26, "rot": 180 },
         { "kind": "charging_pad", "id": "hauler-pad", "x": -30, "y": 26, "rot": 180, "note": "The hauler's own pad: on one shared pad it took the scout's spot while the scout was out, and the scout came home to nowhere to stop" },
-        { "kind": "solar_tile", "id": "solar-1", "x": -2.5, "y": -15 },
-        { "kind": "solar_tile", "id": "solar-2", "x": 0.0, "y": -15 },
-        { "kind": "solar_tile", "id": "solar-3", "x": 2.5, "y": -15 },
-        { "kind": "battery_bank", "id": "battery", "x": 12, "y": -15, "start": { "power_frac": 1.0 } },
-        { "kind": "kilopower_small", "id": "kilopower", "x": -30, "y": -40 }
+        { "kind": "solar_tile", "id": "solar-1", "x": -2.5, "y": -39 },
+        { "kind": "solar_tile", "id": "solar-2", "x": 0, "y": -39 },
+        { "kind": "solar_tile", "id": "solar-3", "x": 2.5, "y": -39 },
+        { "kind": "battery_bank", "id": "battery", "x": 12, "y": -39, "start": { "power_frac": 1.0 } },
+        { "kind": "kilopower_small", "id": "kilopower", "x": -70, "y": -70 }
       ]
     }
   ],

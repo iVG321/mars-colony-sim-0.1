@@ -1,5 +1,5 @@
 {
-  "_about": "The 4-crew start. One site: the T1 base, a simple airlock, 6 solar tiles, a battery bank and a Kilopower. Start levels are kg (or a share of capacity for the battery). The cabin air starts at the spine's store targets. x, y: a building's centre in metres from the site's origin (x east, y north); rot: its turn in degrees. The airlock docks on the base's west port; the base's east hatch is left free for the homes to come (12-21: an inflatable or a bermed vault docks there, and the ladder grows east along it), so the solar row and the battery stand south, the Kilopower 50 m south-west (its 30 m keep-out clear of the east line and of homes on the inflatable's north and south hatches), and the icy patch north-east, out of the vault's way; the cargo pad with the landing kits by the airlock's outer door. The layout passes its own clearance rule (data/buildings headers).",
+  "_about": "The 4-crew start. One site: the T1 base, a simple airlock, 6 solar tiles, a battery bank and a Kilopower. Start levels are kg (or a share of capacity for the battery). The cabin air starts at the spine's store targets. x, y: a building's centre in metres from the site's origin (x east, y north); rot: its turn in degrees. The airlock docks on the base's west port; the base's east hatch is left free for the homes to come (12-21: an inflatable or a bermed vault docks there, and the ladder grows east along it), so the power yard (solar row, battery) stands 34 m south with room for a home between, the Kilopower alone 95 m south-west (80 m from any room), and the icy patch north-east, out of the vault's way; the cargo pad with the landing kits by the airlock's outer door. The layout passes its own clearance rule (data/buildings headers).",
 
   "crew_per_site": 4,
 
@@ -19,14 +19,14 @@
           "kits_note": "The landing cargo, crated on the pad: four solar tiles, a battery bank, the grow module (food runs out about sol 130 without it) and a wind turbine (old scenario build.*.kits: 4 tiles, 1 bank, 1 grow module, 2 turbines). The industry chain's Earth cores: the regolith digger, the smelter (its lining is 1,500 kg of the digger's regolith), the workshop, the polymer plant, the brick press, and the metal shop's core (it also takes 300 kg of building parts from the workshop and 600 kg of bricks). A slag heap is all bricks, no kit. The water chain (12-19): an ice drill and an ice melter for the icy patch east of the base, a water tank farm and a second water recycler, so water can grow with the crew before Earth's next window. A second airlock kit (12-19): Earth does not sell one yet, and it lets the player dock a lock on the far end of the quarters as the crew grows" },
         { "kind": "charging_pad", "id": "rover-pad", "x": -20, "y": 26, "rot": 180 },
         { "kind": "charging_pad", "id": "hauler-pad", "x": -30, "y": 26, "rot": 180, "note": "The hauler's own pad: on one shared pad it took the scout's spot while the scout was out, and the scout came home to nowhere to stop" },
-        { "kind": "solar_tile", "id": "solar-1", "x": -5.0, "y": -15 },
-        { "kind": "solar_tile", "id": "solar-2", "x": -2.5, "y": -15 },
-        { "kind": "solar_tile", "id": "solar-3", "x": 0.0, "y": -15 },
-        { "kind": "solar_tile", "id": "solar-4", "x": 2.5, "y": -15 },
-        { "kind": "solar_tile", "id": "solar-5", "x": 5.0, "y": -15 },
-        { "kind": "solar_tile", "id": "solar-6", "x": 7.5, "y": -15 },
-        { "kind": "battery_bank", "id": "battery", "x": 14, "y": -15, "start": { "power_frac": 1.0 } },
-        { "kind": "kilopower", "id": "kilopower", "x": -30, "y": -40 }
+        { "kind": "solar_tile", "id": "solar-1", "x": -5, "y": -39 },
+        { "kind": "solar_tile", "id": "solar-2", "x": -2.5, "y": -39 },
+        { "kind": "solar_tile", "id": "solar-3", "x": 0, "y": -39 },
+        { "kind": "solar_tile", "id": "solar-4", "x": 2.5, "y": -39 },
+        { "kind": "solar_tile", "id": "solar-5", "x": 5, "y": -39 },
+        { "kind": "solar_tile", "id": "solar-6", "x": 7.5, "y": -39 },
+        { "kind": "battery_bank", "id": "battery", "x": 14, "y": -39, "start": { "power_frac": 1.0 } },
+        { "kind": "kilopower", "id": "kilopower", "x": -70, "y": -70 }
       ]
     }
   ],
@@ -47,7 +47,7 @@
     "note": "Runner --crew N: the site is copied until N colonists have homes; each copy gets these extra buildings and joins the first copy's power net by a cable",
     "extra_per_site": ["dummy_lab", "dummy_workshop", "dummy_grow"],
     "link": "power_cable",
-    "spacing_m": 90,
+    "spacing_m": 140,
     "extra_at": [[17, -6], [17, 1], [17, 8]]
   }
 }

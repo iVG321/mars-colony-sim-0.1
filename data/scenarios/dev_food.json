@@ -83,43 +83,43 @@
           "kind": "solar_tile",
           "id": "solar-1",
           "x": -5,
-          "y": -12
+          "y": 27
         },
         {
           "kind": "solar_tile",
           "id": "solar-2",
           "x": -2.5,
-          "y": -12
+          "y": 27
         },
         {
           "kind": "solar_tile",
           "id": "solar-3",
           "x": 0,
-          "y": -12
+          "y": 27
         },
         {
           "kind": "solar_tile",
           "id": "solar-4",
           "x": 2.5,
-          "y": -12
+          "y": 27
         },
         {
           "kind": "solar_tile",
           "id": "solar-5",
           "x": 5,
-          "y": -12
+          "y": 27
         },
         {
           "kind": "solar_tile",
           "id": "solar-6",
           "x": 7.5,
-          "y": -12
+          "y": 27
         },
         {
           "kind": "battery_bank",
           "id": "battery",
-          "x": 2,
-          "y": 10,
+          "x": 14,
+          "y": 27,
           "start": {
             "power_frac": 1.0
           }
@@ -128,7 +128,7 @@
           "kind": "kilopower",
           "id": "kilopower",
           "x": 2,
-          "y": 38
+          "y": 95
         },
         {
           "kind": "grow_module",
@@ -176,19 +176,19 @@
           "kind": "kilopower",
           "id": "kilopower-2",
           "x": 60,
-          "y": 60
+          "y": 95
         },
         {
           "kind": "kilopower",
           "id": "kilopower-3",
-          "x": -80,
+          "x": -95,
           "y": 40
         },
         {
           "kind": "kilopower",
           "id": "kilopower-4",
-          "x": 80,
-          "y": -40
+          "x": 85,
+          "y": -50
         }
       ]
     }

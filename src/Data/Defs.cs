@@ -81,7 +81,7 @@ public sealed record Clearance(double All, double Homes, double Same)
 }
 
 /// <summary>Header clearance.row: two kinds of one group, turned the same way, stand SideM apart along the row (their widths) or EndM apart
-/// between rows (their depths, the cleaning path).</summary>
+/// between rows (their depths, the cleaning path). Where the two are the same the turn does not matter.</summary>
 public sealed record RowGap(string Group, double SideM, double EndM);
 
 /// <summary>Header: what building it takes. KitKg: the Earth kit's mass (it arrives in Crates crates on the cargo pad, one carry each);

@@ -139,43 +139,43 @@
           "kind": "solar_tile",
           "id": "solar-1",
           "x": -5,
-          "y": -12
+          "y": 31
         },
         {
           "kind": "solar_tile",
           "id": "solar-2",
           "x": -2.5,
-          "y": -12
+          "y": 31
         },
         {
           "kind": "solar_tile",
           "id": "solar-3",
           "x": 0,
-          "y": -12
+          "y": 31
         },
         {
           "kind": "solar_tile",
           "id": "solar-4",
           "x": 2.5,
-          "y": -12
+          "y": 31
         },
         {
           "kind": "solar_tile",
           "id": "solar-5",
           "x": 5,
-          "y": -12
+          "y": 31
         },
         {
           "kind": "solar_tile",
           "id": "solar-6",
           "x": 7.5,
-          "y": -12
+          "y": 31
         },
         {
           "kind": "battery_bank",
           "id": "battery",
-          "x": 2,
-          "y": 14,
+          "x": 14,
+          "y": 31,
           "start": {
             "power_frac": 1.0
           }
@@ -183,8 +183,8 @@
         {
           "kind": "battery_bank",
           "id": "battery-2",
-          "x": 8,
-          "y": 14,
+          "x": 20,
+          "y": 31,
           "start": {
             "power_frac": 1.0
           }
@@ -192,8 +192,8 @@
         {
           "kind": "battery_bank",
           "id": "battery-3",
-          "x": 14,
-          "y": 14,
+          "x": 26,
+          "y": 31,
           "start": {
             "power_frac": 1.0
           }
@@ -868,169 +868,169 @@
           "kind": "kilopower",
           "id": "kilopower-0",
           "x": -40,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-1",
           "x": -28,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-2",
           "x": -16,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-3",
           "x": -4,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-4",
           "x": 8,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-5",
           "x": 20,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-6",
           "x": 32,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-7",
           "x": 44,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-8",
           "x": 56,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-9",
           "x": 68,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "fission_plant",
           "id": "fission-0",
           "x": 60,
-          "y": 110
+          "y": 160
         },
         {
           "kind": "reactor_radiator",
           "id": "radiator-0-0",
           "x": 50.5,
-          "y": 110
+          "y": 160
         },
         {
           "kind": "reactor_radiator",
           "id": "radiator-0-1",
           "x": 69.5,
-          "y": 110
+          "y": 160
         },
         {
           "kind": "reactor_radiator",
           "id": "radiator-0-2",
           "x": 46.5,
-          "y": 110
+          "y": 160
         },
         {
           "kind": "reactor_radiator",
           "id": "radiator-0-3",
           "x": 73.5,
-          "y": 110
+          "y": 160
         },
         {
           "kind": "reactor_radiator",
           "id": "radiator-0-4",
           "x": 42.5,
-          "y": 110
+          "y": 160
         },
         {
           "kind": "reactor_radiator",
           "id": "radiator-0-5",
           "x": 77.5,
-          "y": 110
+          "y": 160
         },
         {
           "kind": "reactor_radiator",
           "id": "radiator-0-6",
           "x": 38.5,
-          "y": 110
+          "y": 160
         },
         {
           "kind": "reactor_radiator",
           "id": "radiator-0-7",
           "x": 81.5,
-          "y": 110
+          "y": 160
         },
         {
           "kind": "fission_plant",
           "id": "fission-1",
           "x": 160,
-          "y": 110
+          "y": 160
         },
         {
           "kind": "reactor_radiator",
           "id": "radiator-1-0",
           "x": 150.5,
-          "y": 110
+          "y": 160
         },
         {
           "kind": "reactor_radiator",
           "id": "radiator-1-1",
           "x": 169.5,
-          "y": 110
+          "y": 160
         },
         {
           "kind": "reactor_radiator",
           "id": "radiator-1-2",
           "x": 146.5,
-          "y": 110
+          "y": 160
         },
         {
           "kind": "reactor_radiator",
           "id": "radiator-1-3",
           "x": 173.5,
-          "y": 110
+          "y": 160
         },
         {
           "kind": "reactor_radiator",
           "id": "radiator-1-4",
           "x": 142.5,
-          "y": 110
+          "y": 160
         },
         {
           "kind": "reactor_radiator",
           "id": "radiator-1-5",
           "x": 177.5,
-          "y": 110
+          "y": 160
         },
         {
           "kind": "reactor_radiator",
           "id": "radiator-1-6",
           "x": 138.5,
-          "y": 110
+          "y": 160
         },
         {
           "kind": "reactor_radiator",
           "id": "radiator-1-7",
           "x": 181.5,
-          "y": 110
+          "y": 160
         },
         {
           "kind": "airlock",
