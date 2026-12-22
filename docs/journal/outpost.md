@@ -49,8 +49,8 @@ fade. It pays for a colony that is growing.
 ## Checked
 | | |
 |---|---|
-| tools/gate.ps1 | GATE |
-| Hint-following seeds 2, 3 and 5 to sol 400 | SEEDS |
+| tools/gate.ps1 | passes: normal and tight start to sol 300, nobody dead; build and save checks ok |
+| Hint-following seeds 2, 3 and 5 to sol 400 | nobody dead |
 | A flare and a storm timed on top of the building trips, 3 maps | nobody outside when a flare hit, nobody dead |
 | Rover battery drained to 3% while driving out, and while loading | it trickles home the same day, driver fine |
 | Power beside the well switched off for 3 sols | freezes after 2, back within half a sol of power |
@@ -83,5 +83,7 @@ Wear costs nothing per person and tick: a walk is booked once, when it sets off.
 
 ## Left open
 - **The pipeline is not built.** I left it out: the four parts before it took the time.
+- **No outpost has been played from a normal start.** The hint shows around sol 58 to 67 and leads to the research, but no hint-following run went on to
+  build the well: its kit is offered only when nothing is being saved for. All outpost runs above start from `dev_outpost`, with the kits on the pad.
 - With one well the road covers part of the route by sol 75 and thins again once the tanks are full.
 - The driverless hauler is drawn as the rover with a trailer, not as its own model.
