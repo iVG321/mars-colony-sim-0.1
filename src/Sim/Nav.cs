@@ -266,24 +266,10 @@ internal sealed class NavMap
         g.W = (int)Math.Ceiling((maxX - minX + 2 * _margin) / _cell);
         g.H = (int)Math.Ceiling((maxY - minY + 2 * _margin) / _cell);
         g.Blocked = new bool[g.W * g.H];
-        double x1 = g.X0 + g.W * _cell, y1 = g.Y0 + g.H * _cell;
-        var box = new List<double>();
-        // every footprint in the box (a neighbour site's too), grown by a body's clearance: a cell is blocked when its centre is inside
-        for (int b = 0; b < m.BuildingCount; b++)
-        {
-            double hx = m.BHalfX[b] + _body, hy = m.BHalfY[b] + _body;
-            if (m.BX[b] + hx < g.X0 || m.BX[b] - hx > x1 || m.BY[b] + hy < g.Y0 || m.BY[b] - hy > y1) continue;
-            double px = m.BHalfX[b] + _pass, py = m.BHalfY[b] + _pass;
-            box.Add(m.BX[b] - px); box.Add(m.BX[b] + px); box.Add(m.BY[b] - py); box.Add(m.BY[b] + py);
-            int cx0 = Math.Max(0, (int)Math.Ceiling((m.BX[b] - hx - g.X0) / _cell - 0.5)), cx1 = Math.Min(g.W - 1, (int)Math.Floor((m.BX[b] + hx - g.X0) / _cell - 0.5));
-            int cy0 = Math.Max(0, (int)Math.Ceiling((m.BY[b] - hy - g.Y0) / _cell - 0.5)), cy1 = Math.Min(g.H - 1, (int)Math.Floor((m.BY[b] + hy - g.Y0) / _cell - 0.5));
-            for (int y = cy0; y <= cy1; y++)
-                for (int x = cx0; x <= cx1; x++) g.Blocked[x + y * g.W] = true;
-        }
-        g.Box = box.ToArray();
+        Stamp(g);
         // the map's own blocked ground under the box: a rock or a rim is a footprint like any other
         var world = m.World;
-        if (!(g.X0 >= world.Flat.X0 && x1 <= world.Flat.X1 && g.Y0 >= world.Flat.Y0 && y1 <= world.Flat.Y1))
+        if (!(g.X0 >= world.Flat.X0 && g.X0 + g.W * _cell <= world.Flat.X1 && g.Y0 >= world.Flat.Y0 && g.Y0 + g.H * _cell <= world.Flat.Y1))
         {
             var rough = new bool[g.W * g.H];
             bool any = false;
@@ -296,6 +282,27 @@ internal sealed class NavMap
         if (_inherit[site] is { } was && was.W == g.W && was.H == g.H && was.X0 == g.X0 && was.Y0 == g.Y0 && was.Box.AsSpan().SequenceEqual(g.Box)) g = was;
         _inherit[site] = null;
         return _grid[site] = g;
+    }
+
+    /// <summary>Blocks the cells under every building's footprint and keeps the footprints for the line of sight.</summary>
+    void Stamp(Grid g)
+    {
+        var m = _m;
+        double cell = g.Cell, x1 = g.X0 + g.W * cell, y1 = g.Y0 + g.H * cell;
+        var box = new List<double>();
+        // every footprint in the box (a neighbour site's too), grown by a body's clearance: a cell is blocked when its centre is inside
+        for (int b = 0; b < m.BuildingCount; b++)
+        {
+            double hx = m.BHalfX[b] + _body, hy = m.BHalfY[b] + _body;
+            if (m.BX[b] + hx < g.X0 || m.BX[b] - hx > x1 || m.BY[b] + hy < g.Y0 || m.BY[b] - hy > y1) continue;
+            double px = m.BHalfX[b] + _pass, py = m.BHalfY[b] + _pass;
+            box.Add(m.BX[b] - px); box.Add(m.BX[b] + px); box.Add(m.BY[b] - py); box.Add(m.BY[b] + py);
+            int cx0 = Math.Max(0, (int)Math.Ceiling((m.BX[b] - hx - g.X0) / cell - 0.5)), cx1 = Math.Min(g.W - 1, (int)Math.Floor((m.BX[b] + hx - g.X0) / cell - 0.5));
+            int cy0 = Math.Max(0, (int)Math.Ceiling((m.BY[b] - hy - g.Y0) / cell - 0.5)), cy1 = Math.Min(g.H - 1, (int)Math.Floor((m.BY[b] + hy - g.Y0) / cell - 0.5));
+            for (int y = cy0; y <= cy1; y++)
+                for (int x = cx0; x <= cx1; x++) g.Blocked[x + y * g.W] = true;
+        }
+        g.Box = box.ToArray();
     }
 
     static bool OnGrid(Grid g, double x, double y) => x >= g.X0 && y >= g.Y0 && x < g.X0 + g.W * g.Cell && y < g.Y0 + g.H * g.Cell;
@@ -311,20 +318,7 @@ internal sealed class NavMap
         g.X0 = Math.Floor((Math.Min(x0, x1) - _farMargin) / cell) * cell; g.Y0 = Math.Floor((Math.Min(y0, y1) - _farMargin) / cell) * cell;
         g.W = (int)Math.Ceiling((Math.Max(x0, x1) + _farMargin - g.X0) / cell); g.H = (int)Math.Ceiling((Math.Max(y0, y1) + _farMargin - g.Y0) / cell);
         g.Blocked = new bool[g.W * g.H];
-        double gx1 = g.X0 + g.W * cell, gy1 = g.Y0 + g.H * cell;
-        var box = new List<double>();
-        for (int b = 0; b < m.BuildingCount; b++)
-        {
-            double hx = m.BHalfX[b] + _body, hy = m.BHalfY[b] + _body;
-            if (m.BX[b] + hx < g.X0 || m.BX[b] - hx > gx1 || m.BY[b] + hy < g.Y0 || m.BY[b] - hy > gy1) continue;
-            double px = m.BHalfX[b] + _pass, py = m.BHalfY[b] + _pass;
-            box.Add(m.BX[b] - px); box.Add(m.BX[b] + px); box.Add(m.BY[b] - py); box.Add(m.BY[b] + py);
-            int cx0 = Math.Max(0, (int)Math.Ceiling((m.BX[b] - hx - g.X0) / cell - 0.5)), cx1 = Math.Min(g.W - 1, (int)Math.Floor((m.BX[b] + hx - g.X0) / cell - 0.5));
-            int cy0 = Math.Max(0, (int)Math.Ceiling((m.BY[b] - hy - g.Y0) / cell - 0.5)), cy1 = Math.Min(g.H - 1, (int)Math.Floor((m.BY[b] + hy - g.Y0) / cell - 0.5));
-            for (int y = cy0; y <= cy1; y++)
-                for (int x = cx0; x <= cx1; x++) g.Blocked[x + y * g.W] = true;
-        }
-        g.Box = box.ToArray();
+        Stamp(g);
         var rough = new bool[g.W * g.H];
         for (int y = 0; y < g.H; y++)
             for (int x = 0; x < g.W; x++)
