@@ -96,10 +96,10 @@ public static class Program
                     manifest.Add((a[0] == "storm" ? Math.Max(0, due - 3.1) : a[0] == "flare" ? Math.Max(0, due - 0.1) : due, new TroubleOrder(a[0], a[0] == "storm" ? Math.Min(due, 3.1) : a[0] == "flare" ? Math.Min(due, 0.1) : 0)));
                     break;
                 }
-                case "--place-at": // sol,kind: at that sol a site where Spots.Find puts it (a second home the hints did not ask for)
+                case "--place-at": // sol,kind[,x,y[,rot]]: at that sol a site there, or where Spots.Find puts it (a second home the hints did not ask for)
                 {
                     var a = args[++i].Split(',');
-                    manifest.Add((double.Parse(a[0], Inv), new PlaceOrder(a[1], double.NaN, double.NaN, 0)));
+                    manifest.Add((double.Parse(a[0], Inv), new PlaceOrder(a[1], a.Length > 3 ? double.Parse(a[2], Inv) : double.NaN, a.Length > 3 ? double.Parse(a[3], Inv) : double.NaN, a.Length > 4 ? double.Parse(a[4], Inv) : 0)));
                     break;
                 }
                 case "--off": // sol,building id or kind (its first one standing): switch a building off at that sol (a reactor lost: what the colony does without it)
@@ -439,7 +439,7 @@ public static class Program
             Console.WriteLine(string.Format(Inv, "  deaths: {0} of {1} at {2}, first sol {3:0.00}", g.Count(), g.Key.Cause, g.Key.Place, g.Min(c => c.Death!.Sol)));
         foreach (var w in s.Buildings.Where(b => b.Work is { DigM3: > 0 }))
             Console.WriteLine(string.Format(Inv, "  dig: {0} {1:0}% ({2:0} of {3:0} m3 dug; spoil {4:0.0} of {5:0.0} t)", w.Name, w.Work!.Done * 100,
-                w.Work.DigM3 * Math.Min(1, w.Work.DoneS / Math.Max(1, w.Work.DigS)), w.Work.DigM3, w.Work.SpoilDoneKg / 1000, w.Work.SpoilKg / 1000));
+                w.Work.DigM3 * Math.Clamp((w.Work.DoneS - w.Work.LevelS) / Math.Max(1, w.Work.DigS), 0, 1), w.Work.DigM3, w.Work.SpoilDoneKg / 1000, w.Work.SpoilKg / 1000));
         Console.WriteLine(string.Format(Inv, "  wear: spares {0:0} kg, repairs open {1}, cleanings open {2}, broken {3}, dustiest panel {5:0.0}% | {4}", s.SparesKg, s.RepairsOpen, s.CleaningsOpen, s.PartsBroken,
             string.Join(", ", s.Buildings.SelectMany(b => b.Wear.Select(w => (b, w))).OrderBy(x => x.w.Condition).Take(4)
                 .Select(x => string.Format(Inv, "{0} {1:0}%{2}", x.w.Part, x.w.Condition * 100, x.w.SolsToBreak is { } t ? string.Format(Inv, " (breaks in {0:0} sols)", t) : ""))),

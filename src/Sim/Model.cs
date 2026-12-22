@@ -29,6 +29,13 @@ internal sealed class Model
     public readonly string[] SiteId;
     /// <summary>The map (World layer), the site plan's: Nav reads its blocked cells.</summary>
     public readonly MarsColony.World.WorldMap World;
+    /// <summary>The map with this layout's levelled ground on it (World/Land.cs); each building's level and levelling work (s).</summary>
+    public readonly MarsColony.World.Land Land;
+    public readonly double[] BZ, BLevelS;
+
+    /// <summary>The ground of a layout: every building's pad, and the pads of those since taken down (x0, y0, x1, y1, z each).</summary>
+    internal static MarsColony.World.Land LandOf(GameData data, MarsColony.World.WorldMap world, IReadOnlyList<LayoutEntry> layout, double[] oldPads)
+        => new(world, oldPads.Chunk(5).Select(p => new LevelPad(p[0], p[1], p[2], p[3], p[4])).Concat(layout.Select(e => e.Pad(data))));
     public readonly double[] SiteX, SiteY;
     public readonly int[,] SiteNet; // [site, resource] -> net, -1 if none
 
@@ -223,7 +230,7 @@ internal sealed class Model
     public readonly double CrewO2, CrewWater, CrewFood, CrewCo2FromFood, CrewMetabolicWater, CrewSolids;
 
     /// <param name="keepVents">The vent labels of the model this one replaces, kept first and in order: the ledger's columns outlive the converters.</param>
-    public Model(GameData data, SitePlan plan, IReadOnlyList<LayoutEntry> layout, IReadOnlyList<string>? keepVents = null)
+    public Model(GameData data, SitePlan plan, IReadOnlyList<LayoutEntry> layout, IReadOnlyList<string>? keepVents = null, double[]? oldPads = null)
     {
         Data = data; Spine = data.Spine; Bands = Spine.Bands.Length; Sites = plan;
         Dt = data.Law("tick"); SolS = data.Law("sol_length"); DayS = data.Law("earth_day"); YearS = data.Law("earth_year");
@@ -247,6 +254,8 @@ internal sealed class Model
         int S = plan.Id.Length;
 
         SiteId = plan.Id; SiteX = plan.X; SiteY = plan.Y; World = plan.World;
+        Land = LandOf(data, World, layout, oldPads ?? Array.Empty<double>());
+        BZ = layout.Select(e => e.Z).ToArray(); BLevelS = layout.Select(e => e.LevelS).ToArray();
 
         // ---- join sites per resource through conduits (union-find)
         int nr = ResId.Length;
@@ -389,7 +398,8 @@ internal sealed class Model
                     // digging: the ground moved (dig_m3) at crew.json dig_m3_per_crew_h adds to the crew hours; the spoil left over goes to the
                     // site's spoil_to net as the work goes (Build.cs Work), only while it is going up
                     double digH = def.Cost.DigM3 > 0 ? def.Cost.DigM3 / data.Crew.Need("dig_m3_per_crew_h") : 0;
-                    wNeed.Add(Math.Max(Dt, (def.Cost.CrewHours + digH) * 3600 * (down ? Spine.TeardownShare : 1)));
+                    // levelling the ground it stands on (World/Land.cs) comes on top, only while it is going up
+                    wNeed.Add(Math.Max(Dt, (def.Cost.CrewHours + digH) * 3600 * (down ? Spine.TeardownShare : 1) + (down ? 0 : pb.LevelS)));
                     wSpoil.Add(down ? 0 : def.Cost.SpoilM3 * (def.Cost.SpoilM3 > 0 ? data.Law("regolith_bulk_density") : 0));
                     wSpoilNet.Add(!down && def.Cost.SpoilTo != null ? SiteNet[s, R(def.Cost.SpoilTo)] : -1);
                     wSeats.Add(def.Cost.Crew); wTools.Add(def.Cost.PowerKw * 1000); wDown.Add(down);
@@ -1061,7 +1071,7 @@ internal sealed class Model
             var boxes = new List<(double, double, double, double)>();
             for (int b = 0; b < BuildingCount; b++)
                 if (BDock[b] < 0) boxes.Add((BX[b] - BHalfX[b], BY[b] - BHalfY[b], BX[b] + BHalfX[b], BY[b] + BHalfY[b]));
-            return _drive[maxSlopeDeg] = new DriveMap(World, Data.VehicleRules!, maxSlopeDeg, boxes, DriveGrow(Data), before);
+            return _drive[maxSlopeDeg] = new DriveMap(Land, Data.VehicleRules!, maxSlopeDeg, boxes, DriveGrow(Data), before);
         }
     }
     readonly object _driveGate = new();

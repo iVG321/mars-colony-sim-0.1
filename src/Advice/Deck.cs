@@ -594,11 +594,14 @@ public static partial class Deck
                     kit.Add(new DeckRow(mt.IsKit ? "On the pad" : $"In the {Why.StoreName(b.Labels, mt.Resource)}", mt.HasSource ? string.Format(Inv, "{0:0} kg", mt.SourceKg) : "none here",
                         mt.SourceKg <= 0 ? Tone.Warning : Tone.Calm, mt.IsKit ? "This kind's kit still on the cargo pad" : $"{mt.Name} at this site the crew can carry over"));
             }
-        kit.Add(new DeckRow(w.Down ? "Taken down" : "Built", string.Format(Inv, "{0:0}%", Math.Floor(w.Done * 100)), Tone.Calm,
-            string.Format(Inv, "{0:0.0} of {1:0.0} crew-hours", w.DoneS / 3600, w.NeedS / 3600)));
+        kit.Add(new DeckRow(w.Down ? "Taken down" : "Built", string.Format(Inv, "{0:0}%", Math.Floor((w.Down ? w.Done : w.Built) * 100)), Tone.Calm,
+            string.Format(Inv, "{0:0.0} of {1:0.0} crew-hours", Math.Max(0, w.DoneS - w.LevelS) / 3600, (w.NeedS - w.LevelS) / 3600)));
+        if (w.LevelS > 0)
+            kit.Add(new DeckRow("Levelling", string.Format(Inv, "{0:0}%", Math.Floor(100 * w.Level)), Tone.Calm,
+                string.Format(Inv, "{0:0.0} of {1:0.0} crew-hours: the ground is cut and filled to one level and its rocks are cleared before anything stands on it. It needs no materials, so it can go on while the kit is still coming", Math.Min(w.DoneS, w.LevelS) / 3600, w.LevelS / 3600)));
         if (w.DigM3 > 0)
         {
-            kit.Add(new DeckRow("Digging", string.Format(Inv, "{0:0} of {1:0} m³", w.DigM3 * Math.Min(1, w.DoneS / Math.Max(1, w.DigS)), w.DigM3), Tone.Calm,
+            kit.Add(new DeckRow("Digging", string.Format(Inv, "{0:0} of {1:0} m³", w.DigM3 * Math.Clamp((w.DoneS - w.LevelS) / Math.Max(1, w.DigS), 0, 1), w.DigM3), Tone.Calm,
                 string.Format(Inv, "{0:0} crew-hours of the work are digging (crew.json dig_m3_per_crew_h); the work goes only as far as the materials in let it", w.DigS / 3600)));
             if (w.SpoilKg > 0)
                 kit.Add(new DeckRow("Spoil", string.Format(Inv, "{0:0.0} of {1:0.0} t", w.SpoilDoneKg / 1000, w.SpoilKg / 1000), Tone.Calm,
@@ -659,7 +662,7 @@ public static partial class Deck
     public static string HoverTag(ColonySnapshot s, CrewMemberSnap c) => $"{c.Name} · {Status(c, s.TimeS)}";
 
     public static string HoverTag(ColonySnapshot s, BuildingSnap b) => b.Work is { } w
-        ? string.Format(Inv, "{0} · {1} {2:0}%", b.Name, w.Down ? "coming down" : "site", Math.Floor(w.Done * 100))
+        ? string.Format(Inv, "{0} · {1} {2:0}%", b.Name, w.Down ? "coming down" : w.Levelling ? "levelling" : "site", Math.Floor((w.Down ? w.Done : w.Levelling ? w.Level : w.Built) * 100))
         : b.Off ? $"{b.Name} · switched off" : b.Name;
 
     /// <summary>The colonist's order from the player: what it is and that it is live (Stop order puts it down).</summary>

@@ -17,7 +17,7 @@ public sealed partial class SelectionMarks : Node3D
     readonly MeshInstance3D _hoverBand = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
     readonly MeshInstance3D _hoverRing = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
     readonly WorldTag _hoverTag = Tag(new Color(0.92f, 0.96f, 1f), 4);
-    (string Id, double X, double Y, double Hx, double Hy) _bandKey, _hoverKey;
+    (string Id, double X, double Y, double Hx, double Hy, MarsColony.World.Land? Land) _bandKey, _hoverKey;
 
     public static readonly Color HoverTint = new(0.8f, 0.92f, 1f);
 
@@ -71,7 +71,7 @@ public sealed partial class SelectionMarks : Node3D
             {
                 if (i < 0 || i >= crew.Count || !crew[i].Alive) continue;
                 var p = CrewLayer.Place(crew[i], t, indoorY).Origin;
-                Put(n++, p.X, (crew[i].Outside ? 0 : indoorY) + RingY, p.Z, 1f);
+                Put(n++, p.X, OnLand.At(p.X, -p.Z) + (crew[i].Outside ? 0 : indoorY) + RingY, p.Z, 1f);
             }
             if (n == 0) Put(0, 0, -100, 0, 0);
             _mm.Buffer = _buf;
@@ -86,7 +86,7 @@ public sealed partial class SelectionMarks : Node3D
             if (_buf.Length != count * 12) { _buf = new float[count * 12]; _mm.InstanceCount = count; }
             n = 0;
             foreach (int i in who)
-                if (crew[i].OrderAt is { } at) Put(n++, (float)at.X, 0.06f, (float)-at.Y, 0.7f);
+                if (crew[i].OrderAt is { } at) Put(n++, (float)at.X, OnLand.At(at.X, at.Y) + 0.06f, (float)-at.Y, 0.7f);
             if (n == 0) Put(0, 0, -100, 0, 0);
             _mm.Buffer = _buf;
         }
@@ -123,15 +123,15 @@ public sealed partial class SelectionMarks : Node3D
         if (c != null)
         {
             var p = CrewLayer.Place(c, t, indoorY).Origin;
-            _hoverRing.Position = new Vector3(p.X, (c.Outside ? 0 : indoorY) + RingY + 0.01f, p.Z);
+            _hoverRing.Position = new Vector3(p.X, OnLand.At(p.X, -p.Z) + (c.Outside ? 0 : indoorY) + RingY + 0.01f, p.Z);
             _hoverTag.Position = p + new Vector3(0, 2.0f, 0);
         }
         _hoverBand.Visible = b != null;
         if (b != null)
         {
-            var key = (b.Id, b.X, b.Y, b.HalfX, b.HalfY);
-            if (key != _hoverKey) { _hoverKey = key; _hoverBand.Mesh = Band(b.X, b.Y, b.HalfX, b.HalfY, 0.3, 0.22, 0.07f); }
-            _hoverTag.Position = new Vector3((float)b.X, Mathf.Max(2.5f, buildingHeight + 1.2f), (float)-b.Y);
+            var key = (b.Id, b.X, b.Y, b.HalfX, b.HalfY, OnLand.Now);
+            if (key != _hoverKey) { _hoverKey = key; _hoverBand.Mesh = OnLand.Frame(b.X, b.Y, b.HalfX + 0.3, b.HalfY + 0.3, 0.22f, 0.07f); }
+            _hoverTag.Position = new Vector3((float)b.X, (float)b.Z + Mathf.Max(2.5f, buildingHeight + 1.2f), (float)-b.Y);
         }
         _hoverTag.Visible = tag != null && (c != null || b != null);
         if (tag != null && _hoverTag.Text != tag) _hoverTag.Text = tag;
@@ -164,7 +164,7 @@ public sealed partial class SelectionMarks : Node3D
     {
         var mat = Flat(ok ? OrderGreen : Refused, 1f);
         var node = new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.86f, OuterRadius = 1f, Rings = 32, RingSegments = 4 }, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        node.Position = new Vector3((float)x, 0.12f, (float)-y);
+        node.Position = new Vector3((float)x, OnLand.At(x, y) + 0.12f, (float)-y);
         AddChild(node);
         _pings.Add((node, mat, Time.GetTicksMsec() / 1000.0, radius));
         Animate();
@@ -219,30 +219,8 @@ public sealed partial class SelectionMarks : Node3D
     public void Building(BuildingSnap? b)
     {
         if (b == null) { _band.Visible = false; _bandKey = default; return; }
-        var key = (b.Id, b.X, b.Y, b.HalfX, b.HalfY);
-        if (key != _bandKey) { _bandKey = key; _band.Mesh = Band(b.X, b.Y, b.HalfX, b.HalfY, 0.35, 0.45, 0.06f); }
+        var key = (b.Id, b.X, b.Y, b.HalfX, b.HalfY, OnLand.Now);
+        if (key != _bandKey) { _bandKey = key; _band.Mesh = OnLand.Frame(b.X, b.Y, b.HalfX + 0.35, b.HalfY + 0.35, 0.45f, 0.06f); }
         _band.Visible = true;
-    }
-
-    /// <summary>A flat rectangular band on the ground round (x, y) with half sizes hx, hy: inset metres out from the footprint, width wide.</summary>
-    public static ArrayMesh Band(double x, double y, double hx, double hy, double inset, double width, float lift)
-    {
-        float ix = (float)(hx + inset), iy = (float)(hy + inset), ox = ix + (float)width, oy = iy + (float)width;
-        float cx = (float)x, cz = (float)-y;
-        Vector3 V(float dx, float dy) => new(cx + dx, lift, cz - dy);
-        var o = new[] { V(-ox, -oy), V(ox, -oy), V(ox, oy), V(-ox, oy) };
-        var i = new[] { V(-ix, -iy), V(ix, -iy), V(ix, iy), V(-ix, iy) };
-        var verts = new List<Vector3>(24);
-        for (int k = 0; k < 4; k++)
-        {
-            int n = (k + 1) % 4;
-            verts.AddRange(new[] { o[k], o[n], i[n], o[k], i[n], i[k] });
-        }
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = verts.ToArray();
-        var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        return mesh;
     }
 }

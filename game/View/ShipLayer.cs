@@ -60,7 +60,7 @@ public sealed partial class ShipLayer : Node3D
             var (body, chute) = _capsules[k++];
             body.Visible = true;
             float h = toGo > 0 ? (float)(600 * toGo / Math.Max(1e-9, e.DescentSols)) : 0;
-            body.Position = new Vector3((float)d.X, h, (float)-d.Y);
+            body.Position = new Vector3((float)d.X, OnLand.At(d.X, d.Y) + h, (float)-d.Y);
             chute.Visible = toGo > 0;
         }
         for (int i = k; i < _capsules.Count; i++) _capsules[i].Body.Visible = false;
@@ -86,7 +86,7 @@ public sealed partial class ShipLayer : Node3D
         }
     }
 
-    public static Transform3D WorldOf(ShipSnap sh) => new(Basis.Identity, new Vector3((float)sh.X, 0, (float)-sh.Y));
+    public static Transform3D WorldOf(ShipSnap sh) => new(Basis.Identity, new Vector3((float)sh.X, OnLand.At(sh.X, sh.Y), (float)-sh.Y));
 
     /// <summary>The lander under a ground point (sim x, y), or null: its pads span about 5 m from its centre.</summary>
     public static ShipSnap? At(ColonySnapshot s, double x, double y)

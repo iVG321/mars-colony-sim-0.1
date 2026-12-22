@@ -87,6 +87,10 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
   No spares: it keeps wearing and breaks, and the forecast says when. Panels dust up and get cleaned. The strip shows the coldest room and
   the spares; a room's card has a HEAT column, a building's card its parts' condition and sols to break.
 - **Build**: B opens the Build tab (kinds by group, with how many kits are on the pad). Pick one: its ghost follows the mouse on a 0.5 m grid, green where it fits, red with the reason ("too close to T1 base, needs 60 m"); R turns it, a click places a site, Shift+click keeps placing, right-click or Esc stops. Docking kinds (rooms, the airlock) snap to a port within 6 m of the port or of the spot; while a room is being placed every free port that would take it has a green mark, and an undocked room says "must dock" before any ring. Crew carry the crates from the cargo pad, then work the site; it rises as it is built. Select a site: its why line says what it waits on; Cancel site returns the kit. Select a finished building: Take down (Delete) puts its kit back on the pad. The base and pressurised rooms cannot be taken down.
+- **Slopes** (journal `docs/journal/slopes.md`): flat ground ends about 40 m round the base. While you place something the ground shows contour
+  lines, amber where it slopes and red where nothing can stand. The ghost stands at the level it will get, shows what is dug off (amber) and
+  filled in (blue), and says what that costs in crew-hours; too steep is refused with the reason. The crew stake the ground out, clear its
+  rocks and level it, before the kit is there if need be. Rooms that dock share one floor, so a row of them running into a hill gets dear fast.
 - **Industry**: dirt in, spares out. The pad carries the Earth cores of the chain. Regolith digger (dirt to its heap) → regolith smelter
   (steel, slag to its heap, O2 to its own tank, vented; its lining is 1.5 t of the digger's regolith) → workshop (docks to the base: spares
   and building parts from steel, worn parts back to steel at 60%). The brick press works the slag heap down into bricks; a slag heap is all

@@ -778,12 +778,12 @@ public sealed partial class Colony
     }
 
     /// <summary>For the view's route card (any thread: a pure function of the snapshot's buildings, the map and data): what a drawn route would cost.</summary>
-    public static RouteCostSnap RouteCost(GameData data, MarsColony.World.WorldMap world, ColonySnapshot s, string vehicleId, IReadOnlyList<(double X, double Y)> points, DriveMap? map = null)
+    public static RouteCostSnap RouteCost(GameData data, MarsColony.World.Land land, ColonySnapshot s, string vehicleId, IReadOnlyList<(double X, double Y)> points, DriveMap? map = null)
     {
         var vs = s.Vehicles.FirstOrDefault(x => x.Id == vehicleId);
         if (vs == null || !data.Vehicles.TryGetValue(vs.Kind, out var def) || data.VehicleRules is not { } rules) return RouteCostSnap.None;
         var car = new RoutePlanner.Car(def, rules, data.Law("mars_gravity"));
-        map ??= DriveMapFor(data, world, s, def.Drive.Need("max_slope_deg"));
+        map ??= DriveMapFor(data, land, s, def.Drive.Need("max_slope_deg"));
         double rev = 0;
         var padB = vs.Docked && vs.PadId != null ? s.Buildings.FirstOrDefault(b => b.Id == vs.PadId) : null;
         if (padB != null && data.Buildings.TryGetValue(padB.Kind, out var pd0)) rev = pd0.FootprintD - (pd0.Special?.Need("bay_m") ?? 0) / 2 + car.R * 0.25;
@@ -802,7 +802,7 @@ public sealed partial class Colony
     }
 
     /// <summary>The driving map for a snapshot's buildings (the view's route card): the same rule the sim's model uses.</summary>
-    public static DriveMap DriveMapFor(GameData data, MarsColony.World.WorldMap world, ColonySnapshot s, double maxSlopeDeg, DriveMap? before = null)
+    public static DriveMap DriveMapFor(GameData data, MarsColony.World.Land land, ColonySnapshot s, double maxSlopeDeg, DriveMap? before = null)
     {
         var boxes = new List<(double, double, double, double)>();
         foreach (var b in s.Buildings)
@@ -810,6 +810,6 @@ public sealed partial class Colony
             if (data.Buildings.TryGetValue(b.Kind, out var d) && d.Special?.Kind == "vehicle_dock") continue;
             boxes.Add((b.X - b.HalfX, b.Y - b.HalfY, b.X + b.HalfX, b.Y + b.HalfY));
         }
-        return new DriveMap(world, data.VehicleRules!, maxSlopeDeg, boxes, Model.DriveGrow(data), before);
+        return new DriveMap(land, data.VehicleRules!, maxSlopeDeg, boxes, Model.DriveGrow(data), before);
     }
 }

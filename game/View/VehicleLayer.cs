@@ -36,13 +36,19 @@ public sealed partial class VehicleLayer : Node3D
         AddChild(_leg); AddChild(_ring); AddChild(_draft); AddChild(_plan); AddChild(_ringLabel);
     }
 
-    static float Ground(double x, double y) => CrewLayer.GroundAt?.Invoke(x, y) ?? 0f;
+    static float Ground(double x, double y) => OnLand.At(x, y);
 
     /// <summary>Where vehicle v stands at time t, in the world (Godot: sim y is -z; its nose along local +x).</summary>
     public static Transform3D WorldOf(VehicleSnap v, double t)
     {
         var p = v.PoseAt(t);
-        return new Transform3D(new Basis(Vector3.Up, (float)p.H), new Vector3((float)p.X, Ground(p.X, p.Y), (float)-p.Y));
+        var basis = new Basis(Vector3.Up, (float)p.H);
+        // on a slope it leans with the ground under its wheels
+        double c = Math.Cos(p.H), n = Math.Sin(p.H), l = v.LengthM * 0.36, w = v.WidthM * 0.5;
+        float fore = Ground(p.X + c * l, p.Y + n * l), aft = Ground(p.X - c * l, p.Y - n * l), left = Ground(p.X - n * w, p.Y + c * w), right = Ground(p.X + n * w, p.Y - c * w);
+        if (fore != aft || left != right)
+            basis *= new Basis(Vector3.Back, Mathf.Atan2(fore - aft, (float)(2 * l))) * new Basis(Vector3.Right, Mathf.Atan2(left - right, (float)(2 * w)));
+        return new Transform3D(basis, new Vector3((float)p.X, (fore + aft + left + right) / 4, (float)-p.Y));
     }
 
     /// <summary>The vehicle under a ground point (sim x, y) at time t, or null.</summary>
@@ -177,8 +183,10 @@ public sealed partial class VehicleLayer : Node3D
             for (int side = -1; side <= 1; side += 2)
             {
                 double ox = -Math.Sin(h) * side * 0.9, oy = Math.Cos(h) * side * 0.9;
-                var basis = new Basis(Vector3.Up, h + Mathf.Pi / 2) * Basis.FromScale(new Vector3(1, 1, joined ? (float)(len / 4.2) : 0f));
-                _tracks.SetInstanceTransform(k++, new Transform3D(basis, new Vector3((float)(mx + ox), Ground(mx + ox, my + oy) + 0.04f, (float)-(my + oy))));
+                float mid = Ground(mx + ox, my + oy), g0 = Ground(x0 + ox, y0 + oy), g1 = Ground(x1 + ox, y1 + oy);
+                float pitch = joined ? Mathf.Atan2(g1 - g0, (float)len) : 0f;   // the mark lies along the slope, or it dives under it
+                var basis = new Basis(Vector3.Up, h + Mathf.Pi / 2) * new Basis(Vector3.Right, -pitch) * Basis.FromScale(new Vector3(1, 1, joined ? (float)(len / 4.2) : 0f));
+                _tracks.SetInstanceTransform(k++, new Transform3D(basis, new Vector3((float)(mx + ox), Mathf.Max(mid, (g0 + g1) / 2) + 0.05f, (float)-(my + oy))));
             }
         }
     }

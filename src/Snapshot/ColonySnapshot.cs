@@ -18,6 +18,8 @@ public sealed record BuildingSnap(
     /// <summary>Centre in world metres (x east, y north), turn in degrees, half extents after the turn.</summary>
     public double X { get; init; }
     public double Y { get; init; }
+    /// <summary>The level its ground was made to (m): 0 on the flat build zone.</summary>
+    public double Z { get; init; }
     public double RotDeg { get; init; }
     public double HalfX { get; init; }
     public double HalfY { get; init; }
@@ -145,6 +147,14 @@ public sealed record WorkSnap(
     public double DigS { get; init; }
     public double SpoilKg { get; init; }
     public double SpoilDoneKg { get; init; }
+    /// <summary>Levelling the ground it stands on, the first of its work (s, part of NeedS); 0 on flat ground.</summary>
+    public double LevelS { get; init; }
+    /// <summary>The levelling is under way (nothing stands yet; it needs no materials).</summary>
+    public bool Levelling => !Down && DoneS < LevelS - 1e-6;
+    /// <summary>How far the levelling is, 0 to 1 (1 with none to do).</summary>
+    public double Level => LevelS > 0 ? Math.Clamp(DoneS / LevelS, 0, 1) : 1;
+    /// <summary>How far the building itself is, 0 to 1: the work past the levelling, which the materials let go only as far as they are in.</summary>
+    public double Built => NeedS > LevelS ? Math.Clamp((DoneS - LevelS) / (NeedS - LevelS), 0, 1) : Done;
 }
 
 /// <summary>One thing a site takes in: here and needed (kg), at its source now (kg; HasSource false when no building at the site stores it),
@@ -508,6 +518,8 @@ public sealed class ColonySnapshot
     public required string[] Bands { get; init; }
     public required IReadOnlyList<BuildingSnap> Buildings { get; init; }
     /// <summary>The map's ground patches (icy fields) in world metres: drawn under the buildings, and the ground the placement rule reads.</summary>
+    /// <summary>Ground levelled for buildings since taken down: it stays level.</summary>
+    public IReadOnlyList<MarsColony.Data.LevelPad> OldPads { get; init; } = Array.Empty<MarsColony.Data.LevelPad>();
     public IReadOnlyList<MarsColony.Data.GroundPatch> Ground { get; init; } = Array.Empty<MarsColony.Data.GroundPatch>();
     /// <summary>The scouting fog and the deposits found.</summary>
     public ScoutSnap? Scout { get; init; }

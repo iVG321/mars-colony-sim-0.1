@@ -30,6 +30,30 @@ public sealed partial class CrateLayer : Node3D
     {
         _mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Models.Models.Crate() };
         AddChild(new MultiMeshInstance3D { Multimesh = _mm, MaterialOverride = BuildingLayer.VertexMaterial() });
+        // surveyor's stakes round ground being levelled: a thin pale post, an orange flag at its top
+        _posts = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new BoxMesh { Size = new Vector3(0.07f, 1.2f, 0.07f) } };
+        _flags = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new BoxMesh { Size = new Vector3(0.34f, 0.22f, 0.03f) } };
+        AddChild(new MultiMeshInstance3D { Multimesh = _posts, MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.85f, 0.83f, 0.78f), Roughness = 0.8f } });
+        AddChild(new MultiMeshInstance3D { Multimesh = _flags, MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(1f, 0.42f, 0.1f), Roughness = 0.7f } });
+    }
+
+    MultiMesh _posts = null!, _flags = null!;
+    readonly List<Vector3> _stakes = new();
+
+    /// <summary>Stakes along the edge of a site's levelled ground, about every 3 m, on the ground as it is now.</summary>
+    void Stake(BuildingSnap b)
+    {
+        double hx = b.HalfX + 0.9, hy = b.HalfY + 0.9;
+        void Side(double x0, double y0, double x1, double y1)
+        {
+            int n = Math.Max(1, (int)Math.Round((Math.Abs(x1 - x0) + Math.Abs(y1 - y0)) / 3));
+            for (int k = 0; k < n; k++)
+            {
+                double x = b.X + x0 + (x1 - x0) * k / n, y = b.Y + y0 + (y1 - y0) * k / n;
+                _stakes.Add(new Vector3((float)x, OnLand.At(x, y), (float)-y));
+            }
+        }
+        Side(-hx, -hy, hx, -hy); Side(hx, -hy, hx, hy); Side(hx, hy, -hx, hy); Side(-hx, hy, -hx, -hy);
     }
 
     double CrateKg(string kind) => _data.Buildings.TryGetValue(kind, out var d) && d.Cost.KitKg > 0
@@ -38,14 +62,16 @@ public sealed partial class CrateLayer : Node3D
     public void Draw(ColonySnapshot s, double now, float indoorY)
     {
         _at.Clear();
+        _stakes.Clear();
         if (s.Buildings.Count <= 400)   // a big colony's pads are a blur from the camera that sees them all; the carried crates still show
             foreach (var b in s.Buildings)
             {
                 var world = BuildingLayer.WorldOf(b);
                 if (b.Work is { Down: false } w)
                 {
+                    if (w.Levelling) Stake(b);
                     // the kit set down along the site's south side, used up as the work goes in
-                    double left = Math.Max(0, w.KitKg - w.Done * w.KitNeedKg);
+                    double left = Math.Max(0, w.KitKg - w.Built * w.KitNeedKg);
                     int n = (int)Math.Ceiling(left / Math.Max(1, w.CrateKg) - 1e-6);
                     Row(world, b, n, alongSouth: true);
                     continue;
@@ -68,6 +94,12 @@ public sealed partial class CrateLayer : Node3D
         }
         if (_mm.InstanceCount != _at.Count) _mm.InstanceCount = _at.Count;
         for (int i = 0; i < _at.Count; i++) _mm.SetInstanceTransform(i, _at[i]);
+        if (_posts.InstanceCount != _stakes.Count) _posts.InstanceCount = _flags.InstanceCount = _stakes.Count;
+        for (int i = 0; i < _stakes.Count; i++)
+        {
+            _posts.SetInstanceTransform(i, new Transform3D(Basis.Identity, _stakes[i] + new Vector3(0, 0.6f, 0)));
+            _flags.SetInstanceTransform(i, new Transform3D(new Basis(Vector3.Up, 0.5f + 0.35f * (i % 3)), _stakes[i] + new Vector3(0.12f, 1.08f, 0.05f)));
+        }
     }
 
     /// <summary>Crates on a pad: rows across its footprint, two high when it fills.</summary>
@@ -96,7 +128,7 @@ public sealed partial class CrateLayer : Node3D
             int layer = k / (per * 2), cell = k % (per * 2), r = cell / per, col = cell % per;
             float x = (float)(-(per - 1) * Pitch / 2 + col * Pitch);
             float z = (float)(b.HalfY + 0.7 + r * Pitch);
-            _at.Add(new Transform3D(Basis.Identity, new Vector3((float)b.X + x, layer * 0.76f, (float)-b.Y + z)));
+            _at.Add(new Transform3D(Basis.Identity, new Vector3((float)b.X + x, OnLand.At(b.X + x, b.Y - z) + layer * 0.76f, (float)-b.Y + z)));
         }
     }
 }

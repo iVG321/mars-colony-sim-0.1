@@ -114,7 +114,7 @@ public sealed partial class LockLayer : Node3D
             // the outer end, away from the room: a ring per port across it at chest height, a suit on each, the pad on the ground before it
             var outW = new Vector3((float)L.OutX, 0, (float)-L.OutY);         // the way out, in the scene
             var acrossW = Vector3.Up.Cross(outW);
-            var faceW = new Vector3((float)b.X, 0, (float)-b.Y) + outW * (float)(L.Reach + 0.1);
+            var faceW = new Vector3((float)b.X, (float)b.Z, (float)-b.Y) + outW * (float)(L.Reach + 0.1);
             int n = Math.Clamp(ls.Ports, 1, MaxShownPorts);
             L.Drawn = n;
             float half = Mathf.Max(0.3f, (float)L.Across - 0.4f), step = n > 1 ? Mathf.Min(0.7f, 2 * half / (n - 1)) : 0;

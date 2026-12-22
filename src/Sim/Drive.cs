@@ -18,6 +18,7 @@ namespace MarsColony.Sim;
 public sealed class DriveMap
 {
     public WorldMap World { get; }
+    public Land Land { get; }
     public double MaxSlopeDeg { get; }
     public double Coarse { get; }
     public int CW { get; }
@@ -32,9 +33,10 @@ public sealed class DriveMap
     readonly object _gate = new();
     readonly LinkedList<(int Cell, float[] Dist)> _fields = new();
 
-    public DriveMap(WorldMap world, VehicleRules rules, double maxSlopeDeg, IReadOnlyList<(double X0, double Y0, double X1, double Y1)> buildings, double grow, DriveMap? before = null)
+    public DriveMap(Land land, VehicleRules rules, double maxSlopeDeg, IReadOnlyList<(double X0, double Y0, double X1, double Y1)> buildings, double grow, DriveMap? before = null)
     {
-        World = world; MaxSlopeDeg = maxSlopeDeg;
+        var world = land.Map;
+        Land = land; World = world; MaxSlopeDeg = maxSlopeDeg;
         Coarse = rules.Need("coarse_cell_m");
         _blockShare = rules.Need("coarse_block_share");
         _fieldCache = Math.Max(1, (int)rules.Need("field_cache"));
@@ -56,6 +58,15 @@ public sealed class DriveMap
         _coarseTerrain = before != null && before.World == world && before.MaxSlopeDeg == maxSlopeDeg && before.Coarse == Coarse && before._blockShare == _blockShare
             ? before._coarseTerrain : TerrainGrid();
         _coarse = (bool[])_coarseTerrain.Clone();
+        // the coarse cells the colony has levelled ground on are looked at again: a charging pad out on rocky ground can be driven onto
+        foreach (var p in land.Pads)
+        {
+            var (i0, j0) = CoarseIJ(p.X0, p.Y1);
+            var (i1, j1) = CoarseIJ(p.X1, p.Y0);
+            for (int j = Math.Max(0, j0); j <= Math.Min(CD - 1, j1); j++)
+                for (int i = Math.Max(0, i0); i <= Math.Min(CW - 1, i1); i++)
+                    if (_coarse[i + j * CW]) _coarse[i + j * CW] = CoarseShut(i, j, land);
+        }
         for (int k = 0; k < buildings.Count; k++)
         {
             var (i0, j0) = CoarseIJ(_box[4 * k], _box[4 * k + 3]);
@@ -74,26 +85,29 @@ public sealed class DriveMap
 
     bool[] TerrainGrid()
     {
-        var w = World;
-        int per = Math.Max(1, (int)Math.Round(Coarse / w.CellM));
         var grid = new bool[CW * CD];
-        byte slopeQ = (byte)Math.Clamp(Math.Round(MaxSlopeDeg * 4), 0, 255);
         Parallel.For(0, CD, j =>
         {
-            for (int i = 0; i < CW; i++)
-            {
-                int blocked = 0, n = 0;
-                for (int fj = j * per; fj < Math.Min(w.D, (j + 1) * per); fj++)
-                    for (int fi = i * per; fi < Math.Min(w.W, (i + 1) * per); fi++)
-                    {
-                        int c = fi + fj * w.W;
-                        n++;
-                        if (w.Kind[c] >= (byte)GroundKind.Boulder || w.Slope[c] > slopeQ) blocked++;
-                    }
-                grid[i + j * CW] = n == 0 || blocked > _blockShare * n;
-            }
+            for (int i = 0; i < CW; i++) grid[i + j * CW] = CoarseShut(i, j, null);
         });
         return grid;
+    }
+
+    /// <summary>Is too much of a coarse cell's ground blocked for the vehicle (levelled ground counts as clear, when land is given)?</summary>
+    bool CoarseShut(int i, int j, Land? land)
+    {
+        var w = World;
+        int per = Math.Max(1, (int)Math.Round(Coarse / w.CellM));
+        byte slopeQ = (byte)Math.Clamp(Math.Round(MaxSlopeDeg * 4), 0, 255);
+        int blocked = 0, n = 0;
+        for (int fj = j * per; fj < Math.Min(w.D, (j + 1) * per); fj++)
+            for (int fi = i * per; fi < Math.Min(w.W, (i + 1) * per); fi++)
+            {
+                int c = fi + fj * w.W;
+                n++;
+                if ((w.Kind[c] >= (byte)GroundKind.Boulder || w.Slope[c] > slopeQ) && (land == null || !land.Levelled(w.X0 + (fi + 0.5) * w.CellM, w.Y1 - (fj + 0.5) * w.CellM))) blocked++;
+            }
+        return n == 0 || blocked > _blockShare * n;
     }
 
     public (int I, int J) CoarseIJ(double x, double y) => ((int)Math.Floor((x - World.X0) / Coarse), (int)Math.Floor((World.Y1 - y) / Coarse));
@@ -106,7 +120,7 @@ public sealed class DriveMap
     {
         int c = World.CellAt(x, y);
         if (c < 0) return true;
-        if (World.Kind[c] >= (byte)GroundKind.Boulder || World.Slope[c] > MaxSlopeDeg * 4) return true;
+        if ((World.Kind[c] >= (byte)GroundKind.Boulder || World.Slope[c] > MaxSlopeDeg * 4) && !Land.Levelled(x, y)) return true;
         return (_bldg[c >> 6] >> (c & 63) & 1) != 0;   // in a building's box (rastered on the same cells, a cell's worth coarser than the box)
     }
 
@@ -347,8 +361,8 @@ public static class RoutePlanner
         public readonly List<double> X = new(), Y = new(), H = new(), T = new(), E = new();
         public readonly List<bool> Rev = new();
         public double Len;
-        readonly Car _c; readonly WorldMap _w;
-        public Builder(Car c, WorldMap w, Pose p) { _c = c; _w = w; X.Add(p.X); Y.Add(p.Y); H.Add(p.H); T.Add(0); E.Add(0); Rev.Add(false); }
+        readonly Car _c; readonly Land _w;
+        public Builder(Car c, Land w, Pose p) { _c = c; _w = w; X.Add(p.X); Y.Add(p.Y); H.Add(p.H); T.Add(0); E.Add(0); Rev.Add(false); }
         public Pose Last => new(X[^1], Y[^1], H[^1]);
         public void Add(double x, double y, double h, bool rev)
         {
@@ -364,7 +378,7 @@ public static class RoutePlanner
     /// onto the dock if one is given, else stopping at the last point.</summary>
     public static DrivePath Plan(DriveMap map, Car car, Pose start, double reverseFirst, IReadOnlyList<(double X, double Y)> points, DockTarget? dock)
     {
-        var b = new Builder(car, map.World, start);
+        var b = new Builder(car, map.Land, start);
         // off the bay: straight back down the lane (the pad and its lane are clear by data: nothing may be built on them)
         if (reverseFirst > 0)
         {

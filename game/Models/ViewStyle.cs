@@ -99,6 +99,8 @@ public static class ViewStyle
     public const float TerrainChunkM = 250f;
     public static readonly int[] TerrainLodCells = [125, 64, 8];   // terrain slice 3: the middle level at ~4 m, so a scarp does not jump at the LOD seam
     public static readonly float[] TerrainLodRangeM = [650f, 4500f]; // the ~8 m level covers the map at full zoom-out
+    public static readonly int[] TerrainPadCells = [250, 125];     // near and middle level of a chunk with levelled ground on it: 1 m and 2 m, so a pad's edges and banks hold
+    public static readonly Color TerrainLevelled = new(0.47f, 0.31f, 0.22f);    // ground cut and filled: darker fines from under the bright dust
     public const float PebbleRangeM = 650f, BoulderRangeM = 1400f;
     public const float TerrainBoxHalfHeightM = 80f;
     public const float TerrainSkirtM = 400f;

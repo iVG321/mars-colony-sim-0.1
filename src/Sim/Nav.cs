@@ -14,7 +14,7 @@ namespace MarsColony.Sim;
 ///
 /// Quarried from the old game's Pathfinder (8-way steps, no corner cutting, footprints grown by a body's clearance, nearest free cell,
 /// corners kept by line of sight), not its shape: no per-colonist A*, no statics, no wear. The map (World layer) blocks its cells too:
-/// boulders, rims, pits, outcrops and ground steeper than the walk limit (terrain.slopes.walk_max), read once when a site's grid is made;
+/// boulders, rims, pits, outcrops and ground steeper than the walk limit (terrain.slopes.walk_max), read once when a site's grid is made (levelled ground is clear);
 /// on the flat build zone it blocks nothing, so a start costs what it did. A walk with an end off the site's grid (a survey spot out on
 /// the map) gets a grid of its own on the map's 2 m cells, made for that walk and dropped (FarGrid).
 /// The fields are filled lazily under one lock: a field is a pure function of the layout, so who asks first never changes an answer.
@@ -290,7 +290,7 @@ internal sealed class NavMap
             bool any = false;
             for (int y = 0; y < g.H; y++)
                 for (int x = 0; x < g.W; x++)
-                    if (world.WalkBlocked(g.X0 + (x + 0.5) * _cell, g.Y0 + (y + 0.5) * _cell)) { rough[x + y * g.W] = true; g.Blocked[x + y * g.W] = true; any = true; }
+                    if (m.Land.WalkBlocked(g.X0 + (x + 0.5) * _cell, g.Y0 + (y + 0.5) * _cell)) { rough[x + y * g.W] = true; g.Blocked[x + y * g.W] = true; any = true; }
             if (any) g.Rough = rough;
         }
         // the same footprints as on the map before: its grid, fields and all (a building placed elsewhere costs this site nothing)
@@ -329,7 +329,7 @@ internal sealed class NavMap
         var rough = new bool[g.W * g.H];
         for (int y = 0; y < g.H; y++)
             for (int x = 0; x < g.W; x++)
-                if (world.WalkBlocked(g.X0 + (x + 0.5) * cell, g.Y0 + (y + 0.5) * cell)) { rough[x + y * g.W] = true; g.Blocked[x + y * g.W] = true; }
+                if (m.Land.WalkBlocked(g.X0 + (x + 0.5) * cell, g.Y0 + (y + 0.5) * cell)) { rough[x + y * g.W] = true; g.Blocked[x + y * g.W] = true; }
         g.Rough = rough;
         FarGridsMade++;
         return g;

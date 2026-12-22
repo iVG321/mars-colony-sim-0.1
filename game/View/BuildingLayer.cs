@@ -106,7 +106,8 @@ public sealed partial class BuildingLayer : Node3D
     static float Rise(BuildingSnap b)
     {
         if (b.Work is not { } w) return 1f;
-        float done = Mathf.Round((float)w.Done * 50) / 50;   // quantised: a buffer rewrite every 2%, not every tick
+        if (w.Levelling) return 0f;   // the ground first: stakes mark it (CrateLayer), nothing stands till it is level
+        float done = Mathf.Round((float)(w.Down ? w.Done : w.Built) * 50) / 50;   // quantised: a buffer rewrite every 2%, not every tick
         return Mathf.Max(0.05f, w.Down ? 1 - done : done);
     }
 
@@ -163,7 +164,7 @@ public sealed partial class BuildingLayer : Node3D
             {
                 float rise = set.State[k * 4 + 3];
                 var world = WorldOf(s.Buildings[set.Buildings[k]]);
-                if (rise < 1f) world = world * new Transform3D(Basis.FromScale(new Vector3(1, rise, 1)), Vector3.Zero);
+                if (rise < 1f) world = world * new Transform3D(Basis.FromScale(rise <= 0 ? Vector3.Zero : new Vector3(1, rise, 1)), Vector3.Zero);
                 var xf = world * part.At;
                 int o = k * 16;
                 var bs = xf.Basis;
@@ -179,7 +180,7 @@ public sealed partial class BuildingLayer : Node3D
 
     /// <summary>A building's place in the scene: sim x east, y north -> Godot x, -z; turned about up.</summary>
     public static Transform3D WorldOf(BuildingSnap b) =>
-        new(new Basis(Vector3.Up, Mathf.DegToRad(-(float)b.RotDeg)), new Vector3((float)b.X, 0, (float)-b.Y));
+        new(new Basis(Vector3.Up, Mathf.DegToRad(-(float)b.RotDeg)), new Vector3((float)b.X, (float)b.Z, (float)-b.Y));
 
     readonly List<(OmniLight3D Light, int Index)> _cabins = new();
 
@@ -194,7 +195,7 @@ public sealed partial class BuildingLayer : Node3D
                 var light = new OmniLight3D
                 {
                     LightColor = ViewStyle.CabinLight, OmniRange = Mathf.Max((float)b.HalfX, (float)b.HalfY) + 4f, OmniAttenuation = 1.2f,
-                    ShadowEnabled = false, Position = new Vector3((float)b.X, 3.2f, (float)-b.Y),
+                    ShadowEnabled = false, Position = new Vector3((float)b.X, (float)b.Z + 3.2f, (float)-b.Y),
                 };
                 AddChild(light);
                 _cabins.Add((light, i));
@@ -225,7 +226,7 @@ public sealed partial class BuildingLayer : Node3D
                 var lab = _labels[i++];
                 lab.Text = text;
                 var def = Mathf.Max((float)b.HalfX, (float)b.HalfY);
-                lab.Position = new Vector3((float)b.X, HeightOfKind(b.Kind) + 1.2f + def * 0.05f, (float)-b.Y);
+                lab.Position = new Vector3((float)b.X, (float)b.Z + HeightOfKind(b.Kind) + 1.2f + def * 0.05f, (float)-b.Y);
                 lab.Visible = true;
             }
         for (; i < _labels.Count; i++) _labels[i].Visible = false;

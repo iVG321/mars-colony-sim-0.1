@@ -98,5 +98,13 @@ internal readonly record struct LayoutEntry(string Kind, string Id, int Site, do
 {
     /// <summary>A room shut off for a hole: its air is its own and its hatches are closed (Hull.cs).</summary>
     public bool Shut { get; init; }
+    /// <summary>The height its ground is levelled to (m), and the crew's work to level it (s, part of its site's work); set when it is placed (World/Land.cs).</summary>
+    public double Z { get; init; }
+    public double LevelS { get; init; }
+    public LevelPad Pad(GameData data)
+    {
+        var (hx, hy) = Placement.Half(data.Buildings[Kind], Rot);
+        return new LevelPad(X - hx, Y - hy, X + hx, Y + hy, Z);
+    }
     public const byte Standing = 0, UnderWay = 1, ComingDown = 2;
 }

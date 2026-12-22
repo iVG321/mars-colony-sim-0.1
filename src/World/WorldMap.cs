@@ -10,7 +10,8 @@ public readonly record struct SiteBox(double X0, double Y0, double X1, double Y1
 /// <summary>
 /// The map of one game (World layer): the old game's generators (<see cref="Terrain"/> with its <see cref="Ground"/> obstacles and its
 /// <see cref="Relief"/>) drawn from the seed, then baked once onto a grid of <see cref="CellM"/> cells: the height, the ground kind and
-/// the slope of every cell. Nothing changes after the bake and nothing is saved but the seed; the sim and the view read the arrays.
+/// the slope of every cell. Nothing changes after the bake and nothing is saved but the seed; the sim and the view read the arrays. The pads
+/// the colony levels lie over it (<see cref="Land"/>).
 ///
 /// Frames: the sim's metres (x east, y north, the first site's origin at 0,0) and the generators' map frame (x east, y south from the
 /// map's north-west corner): <c>mx = x - <see cref="X0"/></c>, <c>my = <see cref="Y1"/> - y</c>. Cell (i, j) covers map metres
@@ -43,10 +44,8 @@ public sealed class WorldMap
     public SiteBox Flat { get; }
 
     public double WalkMaxDeg { get; }
-    public double RoverMaxDeg { get; }
-    public double BuildMaxDeg { get; }
-    /// <summary>The steepest ground a dig site may stand on out in the field (terrain.slopes.dig_max): no levelled pad, the robot works the slope.</summary>
-    public double DigMaxDeg { get; }
+    /// <summary>What slopes do to buildings and walkers (terrain.slopes).</summary>
+    public SlopeRules Slopes { get; }
     public double BakeMs { get; private set; }
     /// <summary>The hidden deposits, the orbital hints and the fog grids' geometry (Scouting.cs).</summary>
     public Scouting Scout { get; private set; } = null!;
@@ -57,10 +56,10 @@ public sealed class WorldMap
     public static ulong DefaultSeed(DataSet d) => d.Get("world.default_seed").UInt64();
 
     WorldMap(ulong seed, Terrain terrain, double x0, double y1, double cell, int w, int d, float[] h, byte[] k, byte[] s, bool[] rubble, SiteBox flat,
-        double walk, double rover, double build, double dig, double ms)
+        double walk, SlopeRules slopes, double ms)
     {
         (Seed, Terrain, X0, Y1, CellM, W, D, Height, Kind, Slope, Rubble, Flat) = (seed, terrain, x0, y1, cell, w, d, h, k, s, rubble, flat);
-        (WalkMaxDeg, RoverMaxDeg, BuildMaxDeg, DigMaxDeg, BakeMs) = (walk, rover, build, dig, ms);
+        (WalkMaxDeg, Slopes, BakeMs) = (walk, slopes, ms);
     }
 
     /// <summary>Draws and bakes the map for a seed round the colony's sites (each a box in sim metres; the first holds the base).</summary>
@@ -91,6 +90,13 @@ public sealed class WorldMap
         // heights and rubble (the old bake, parallel and per cell, so the threads never change a result); then the flat zone pressed flat
         var (h, rubble) = terrain.Bake(w, dd, cell);
         var kind = terrain.Ground.Rasterize(w, dd, cell);
+        // the flat zone lies at the height of the land round it, so that land goes both up and down from it and the base does not sit in a
+        // bowl or on a table: every height is counted from the mean along the zone's fading edge
+        double edgeSum = 0; long edgeN = 0;
+        for (int j = Math.Max(0, (int)((y1 - fy1 - tp.ZoneMarginM) / cell)); j < Math.Min(dd, (int)((y1 - fy0 + tp.ZoneMarginM) / cell)); j++)
+            for (int i = Math.Max(0, (int)((fx0 - x0 - tp.ZoneMarginM) / cell)); i < Math.Min(w, (int)((fx1 - x0 + tp.ZoneMarginM) / cell)); i++)
+                if (terrain.ZoneWeight((i + 0.5) * cell, (j + 0.5) * cell) is > 0.5 and < 1) { edgeSum += h[i + j * w]; edgeN++; }
+        double level = edgeN > 0 ? edgeSum / edgeN : 0;
         Parallel.For(0, dd, j =>
         {
             for (int i = 0; i < w; i++)
@@ -98,7 +104,7 @@ public sealed class WorldMap
                 int c = i + j * w;
                 double mx = (i + 0.5) * cell, my = (j + 0.5) * cell;
                 double zw = terrain.ZoneWeight(mx, my);
-                h[c] = (float)(h[c] * zw);
+                h[c] = (float)((h[c] - level) * zw);
                 if (zw < 1) rubble[c] = false;   // no rubble where the flat zone fades out
                 if (zw <= 0) { kind[c] = (byte)GroundKind.Open; continue; }
                 if (rubble[c] && kind[c] < (byte)GroundKind.Boulder) kind[c] = (byte)GroundKind.Boulder;   // talus and rock fields block as boulders do
@@ -117,7 +123,7 @@ public sealed class WorldMap
             }
         });
         var map = new WorldMap(seed, terrain, x0, y1, cell, w, dd, h, kind, slope, rubble, new SiteBox(fx0, fy0, fx1, fy1),
-            d.Number("terrain.slopes.walk_max", "deg"), d.Number("terrain.slopes.rover_max", "deg"), d.Number("terrain.slopes.build_max", "deg"), d.Number("terrain.slopes.dig_max", "deg"), 0);
+            d.Number("terrain.slopes.walk_max", "deg"), SlopeRules.From(d), 0);
         // the hidden deposits and orbital hints (step 2), from the same seed and the terrain just drawn
         map.Scout = new Scouting(d, map, terrain, (first.X0 + first.X1) / 2, (first.Y0 + first.Y1) / 2, seed);
         map.BakeMs = sw.Elapsed.TotalMilliseconds;
@@ -166,43 +172,46 @@ public sealed class WorldMap
     /// <summary>The same at a sim point (off the map: blocked, nobody walks off the edge).</summary>
     public bool WalkBlocked(double x, double y) => CellAt(x, y) is var c and >= 0 ? WalkBlockedCell(c) : true;
 
-    /// <summary>Why a building's box (sim metres) can't stand here, or null. Step 1 of the vehicles design: building stays on the flat
-    /// zone until levelled pads come (design step 4), so the words say so; on the flat zone nothing is generated, so nothing else can be in the way.</summary>
-    public string? BuildProblem(double x0, double y0, double x1, double y1)
+    // ---- rocks to clear (Land.PadFor): the generators' boulders by where they lie, indexed on first use
+
+    const double RockBucketM = 32;
+    Dictionary<(int, int), List<(double X, double Y, double D)>>? _rocks;
+
+    /// <summary>The boulders whose middle lies in a box of sim metres grown by the biggest one's half: (x, y, diameter).</summary>
+    public IEnumerable<(double X, double Y, double D)> RocksIn(double x0, double y0, double x1, double y1)
     {
-        if (x0 >= Flat.X0 && x1 <= Flat.X1 && y0 >= Flat.Y0 && y1 <= Flat.Y1) return null;
-        var worst = GroundKind.Open;
-        double steep = 0;
-        for (double y = y0 + CellM / 2; y < y1; y += CellM)
-            for (double x = x0 + CellM / 2; x < x1; x += CellM)
+        var rocks = LazyInitializer.EnsureInitialized(ref _rocks, () =>
+        {
+            var by = new Dictionary<(int, int), List<(double X, double Y, double D)>>();
+            foreach (var b in Terrain.Ground.Boulders.Select(b => (b.X, b.Y, b.DiameterM)).Concat(Terrain.Boulders.Select(b => (b.X, b.Y, b.DiameterM))))
             {
-                var k = KindAt(x, y);
-                if (k > worst) worst = k;
-                steep = Math.Max(steep, SlopeDegAt(x, y));
+                double x = SimX(b.X), y = SimY(b.Y);
+                var key = ((int)Math.Floor(x / RockBucketM), (int)Math.Floor(y / RockBucketM));
+                if (!by.TryGetValue(key, out var l)) by[key] = l = new();
+                l.Add((x, y, b.DiameterM));
             }
-        if (worst >= GroundKind.Rock) return Ground.Reason(worst);
-        if (steep > BuildMaxDeg) return string.Create(CultureInfo.InvariantCulture, $"too steep: the ground slopes {steep:0} deg");
-        return "off the flat build ground: levelled pads come later";
+            return by;
+        });
+        const double grow = 4;   // m: half the biggest boulder a crater throws
+        for (int j = (int)Math.Floor((y0 - grow) / RockBucketM); j <= (int)Math.Floor((y1 + grow) / RockBucketM); j++)
+            for (int i = (int)Math.Floor((x0 - grow) / RockBucketM); i <= (int)Math.Floor((x1 + grow) / RockBucketM); i++)
+            {
+                if (!rocks.TryGetValue((i, j), out var l)) continue;
+                foreach (var r in l)
+                    if (r.X + r.D / 2 > x0 && r.X - r.D / 2 < x1 && r.Y + r.D / 2 > y0 && r.Y - r.D / 2 < y1) yield return r;
+            }
     }
 
-    /// <summary>Why a dig site's box (sim metres) can't stand here, or null: out in the field it needs no pad, only ground clear of rocks, rims
-    /// and pits and no steeper than <see cref="DigMaxDeg"/> (vehicles design: a minimal rule for dig sites; levelled pads stay for step 4).</summary>
-    public string? DigProblem(double x0, double y0, double x1, double y1)
+    /// <summary>Rubble cells (talus, rock fields) with their middle in a box of sim metres, not yet levelled.</summary>
+    public int RubbleCells(double x0, double y0, double x1, double y1, Land land)
     {
-        if (x0 >= Flat.X0 && x1 <= Flat.X1 && y0 >= Flat.Y0 && y1 <= Flat.Y1) return null;
-        var worst = GroundKind.Open;
-        double steep = 0;
-        for (double y = y0 + CellM / 2; y < y1; y += CellM)
-            for (double x = x0 + CellM / 2; x < x1; x += CellM)
-            {
-                if (CellAt(x, y) < 0) return "off the map";
-                var k = KindAt(x, y);
-                if (k > worst) worst = k;
-                steep = Math.Max(steep, SlopeDegAt(x, y));
-            }
-        if (worst >= GroundKind.Rock) return Ground.Reason(worst);
-        if (steep > DigMaxDeg) return string.Create(CultureInfo.InvariantCulture, $"too steep to dig: the ground slopes {steep:0} deg (a dig site works up to {DigMaxDeg:0})");
-        return null;
+        int n = 0;
+        int i0 = Math.Max(0, (int)Math.Floor((x0 - X0) / CellM)), i1 = Math.Min(W - 1, (int)Math.Floor((x1 - X0) / CellM));
+        int j0 = Math.Max(0, (int)Math.Floor((Y1 - y1) / CellM)), j1 = Math.Min(D - 1, (int)Math.Floor((Y1 - y0) / CellM));
+        for (int j = j0; j <= j1; j++)
+            for (int i = i0; i <= i1; i++)
+                if (Rubble[i + j * W] && !land.Levelled(X0 + (i + 0.5) * CellM, Y1 - (j + 0.5) * CellM)) n++;
+        return n;
     }
 
     /// <summary>Counts for the bench line: boulders, blocked cells (walk), steep cells.</summary>

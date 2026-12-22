@@ -38,7 +38,7 @@ public sealed partial class HoleLayer : Node3D
         // out of the wall, square to it: the snapshot gives the spot a step off the wall where someone stands to patch it
         double dx = h.X - b.X, dy = h.Y - b.Y;
         var dir = Math.Abs(dx) > Math.Abs(dy) ? new Vector3(Math.Sign(dx), 0, 0) : new Vector3(0, 0, -Math.Sign(dy));
-        var at = new Vector3((float)h.X, HoleHeight, -(float)h.Y) - dir * 0.7f;
+        var at = new Vector3((float)h.X, (float)b.Z + HoleHeight, -(float)h.Y) - dir * 0.7f;
         var puff = new StandardMaterial3D
         {
             AlbedoColor = new Color(0.92f, 0.96f, 1f, 0.3f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
