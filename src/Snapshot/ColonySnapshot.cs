@@ -374,15 +374,7 @@ public sealed record CrewMemberSnap(
     {
         int n = via.Length / 2;
         if (n == 0) return (x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, x1 - x0, y1 - y0);
-        double total = 0, px = x0, py = y0;
-        for (int k = 0; k <= n; k++)
-        {
-            double qx = k < n ? via[2 * k] : x1, qy = k < n ? via[2 * k + 1] : y1;
-            total += Math.Sqrt((qx - px) * (qx - px) + (qy - py) * (qy - py));
-            (px, py) = (qx, qy);
-        }
-        double left = f * total;
-        px = x0; py = y0;
+        double left = f * Length(x0, y0, x1, y1, via), px = x0, py = y0;
         for (int k = 0; k <= n; k++)
         {
             double qx = k < n ? via[2 * k] : x1, qy = k < n ? via[2 * k + 1] : y1;
