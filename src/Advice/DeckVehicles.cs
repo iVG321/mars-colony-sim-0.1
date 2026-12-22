@@ -11,7 +11,7 @@ public static partial class Deck
     {
         var tone = v.Status.Contains("could not", StringComparison.Ordinal) || v.Status.Contains("battery low", StringComparison.Ordinal) ? Tone.Warning
             : v.Moving ? Tone.Good : v.Status.StartsWith("waiting", StringComparison.Ordinal) ? Tone.Notice : Tone.Calm;
-        string status = v.Moving ? "driving" : v.Docked ? "on its pad" : v.Trip != VehicleTrip.None ? "trip waiting" : "parked";
+        string status = v.Moving ? "driving" : v.Docked ? "on its pad" : v.HaulTo != null && !v.Status.Contains("waiting", StringComparison.Ordinal) ? "working" : v.Trip != VehicleTrip.None ? "trip waiting" : "parked";
         string why = Capital(v.Status) + (v.Moving && !double.IsNaN(v.ArriveS) ? string.Format(Inv, "; there in {0}", Hours(v.ArriveS - s.TimeS)) : "")
             + (v.Last == VehicleWord.TurnedBackBattery && !v.Moving ? "; it turned back last time to keep its battery reserve" : "")
             + (v.Last == VehicleWord.Blocked && !v.Moving ? "; it could not get through last time" : "");
@@ -24,12 +24,20 @@ public static partial class Deck
         if (v.CargoCapKg > 0)
         {
             string to = v.HaulTo != null ? s.Buildings.FirstOrDefault(b => b.Id == v.HaulTo)?.Name ?? v.HaulTo : null!;
-            state.Add(new DeckRow("Trailer", string.Format(Inv, "{0:0} of {1:0} kg", v.CargoKg, v.CargoCapKg), Tone.Calm,
-                "Hauls a dig site's spoil to the soil oven when a bin holds half a load and the base has room. Each haul takes a driver's day time"));
+            state.Add(new DeckRow("Trailer", string.Format(Inv, "{0:0} of {1:0} kg", v.CargoKg, v.CargoCapKg) + (v.CargoName != null ? " · " + v.CargoName.ToLowerInvariant() : ""), Tone.Calm,
+                v.HasSeat ? "Fetches water from an ice well and spoil from a dig site when half a load waits there and the base has room, and takes kits and spares out to sites too far to walk. Each trip takes a driver's day time"
+                    : "Fetches water from an ice well and spoil from a dig site by itself, when half a load waits there and the base has room"));
             if (v.HaulFrom != null || v.HaulTo != null)
                 state.Add(new DeckRow("Haul", (v.HaulFrom != null ? (s.Buildings.FirstOrDefault(b => b.Id == v.HaulFrom)?.Name ?? v.HaulFrom) + " → " : "→ ") + (to ?? "base")));
         }
-        if (v.Radar > 0) state.Add(new DeckRow("Surveys", string.Format(Inv, "ice, {0:0} m each side", v.Radar), Tone.Good, "Its ground radar maps ice as it drives: just drive it over the ground. A find is likely, not sure, until a colonist surveys it on foot"));
+        if (v.Waits != null) state.Add(new DeckRow("Not out", v.Waits, Tone.Notice, "Something out there waits for it, and this is what holds it"));
+        if (v.KeepsToTracks)
+            state.Add(new DeckRow("Follows tracks", !double.IsNaN(v.TrackShare) ? string.Format(Inv, "{0:0}% of this leg", v.TrackShare * 100) : s.Roads is { } rd && rd.LengthM[2] > 0 ? string.Format(Inv, "{0:0.0} km worn", rd.LengthM[2] / 1000) : "none worn yet",
+                s.Roads is { } rw && rw.LengthM[2] > 0 ? Tone.Good : Tone.Notice, "It goes only where wheels have worn the ground into a track. Rovers with a driver wear one by going the same way; a track nobody uses blows over again"));
+        else if (!double.IsNaN(v.TrackShare) && v.TrackShare > 0.01)
+            state.Add(new DeckRow("On a track", string.Format(Inv, "{0:0}% of this leg", v.TrackShare * 100), Tone.Good, "Worn ground rolls easier: faster, and less battery a metre"));
+        if (v.KeepsToTracks) { }   // it takes no survey routes: no row about radar
+        else if (v.Radar > 0) state.Add(new DeckRow("Surveys", string.Format(Inv, "ice, {0:0} m each side", v.Radar), Tone.Good, "Its ground radar maps ice as it drives: just drive it over the ground. A find is likely, not sure, until a colonist surveys it on foot"));
         else
         {
             var other = s.Vehicles.FirstOrDefault(x => x.Radar > 0);
@@ -55,6 +63,7 @@ public static partial class Deck
                 rows.Add(new DeckRow("Time", Hours(r.DurationS)));
                 rows.Add(new DeckRow("Battery left", string.Format(Inv, "{0:0}%", r.BatteryLeftFrac * 100), r.KeepsReserve ? Tone.Good : Tone.Critical, r.KeepsReserve ? "Keeps its reserve" : "Under its reserve: it would turn back early"));
                 rows.Add(new DeckRow(r.BeforeDark ? "Back by dark" : "NOT back by dark", r.BeforeDark ? Hours(r.ToDarkS - r.DurationS) + " spare" : Hours(r.DurationS - r.ToDarkS) + " late", r.BeforeDark ? Tone.Good : Tone.Critical, "Crew drive by day; after dark the driver heads home"));
+                if (r.TrackShare > 0.01) rows.Add(new DeckRow("On worn ground", string.Format(Inv, "{0:0}%", r.TrackShare * 100), Tone.Good, "The share of the way on a compacted track or a road: faster and cheaper there"));
                 if (!r.Through) rows.Add(new DeckRow("Gets through", "no", Tone.Critical, "It cannot find a way: draw round the rocks"));
             }
             else rows.Add(new DeckRow("Working it out", "…"));

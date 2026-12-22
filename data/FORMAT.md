@@ -47,7 +47,7 @@ Header fields for placing and building (all optional except `name`, `footprint`,
 | `unlock` | Its tech map node (`data/tech.json` `nodes`): placed and ordered from Earth only while that node is open; built from Mars-made material (tech.json `mars_made`) only once it is researched. `none`: on no node (stand-ins and kinds with no `menu`). A kind in the build menu must name a node. |
 | `sits_on` | A ground kind from `data/ground.json` (`icy_soil`): the whole footprint must stand inside a patch of it, or the ghost goes red ("must stand on shallow icy ground"). |
 | `own_grid` | `true`: the building stands alone in the field. Each of its resources gets a net of its own (its own solar, battery and stores), so it never joins the base's nets and the base never feeds it. Its crew (if any) walk the far-walk grid. |
-| `digs` | A deposit family from `data/world.json` (`icy_regolith`): it must be placed with its centre on a found (surveyed or radar-mapped) deposit of that family, on ground no steeper than `terrain.slopes.dig_max`. A converter input `intake_<family>` digs that deposit, which counts down like a ground patch. |
+| `digs` | A deposit family from `data/world.json` (`icy_regolith`, `buried_glacier`: a converter with `intake_buried_glacier_kg_h` takes ice from it): it must be placed with its centre on a found (surveyed or radar-mapped) deposit of that family, on ground no steeper than `terrain.slopes.dig_max`. A converter input `intake_<family>` digs that deposit, which counts down like a ground patch. |
 | `deposit_split` | `{ "water": "<resource>", "rest": "<resource>" }`: a digging converter's outputs are re-split by the deposit's own ice fraction, so a 5% patch makes 5% `water` and 95% `rest` whatever the data's nominal numbers say. |
 
 A placed building is a **site**: it stands in the layout as under way, with a store for its kit and one for each Mars material, and work seats. Each store is filled in the construction band from where that resource is kept at the site (the pad for a kit; for a material a standing building that stores it, outdoors first), one cart load a trip and never a walk for less than a load (or what is still missing); the work goes only as far as the scarcest of them lets it. Crew carry the kit from the pad (`crew.json` `carry_kg` a trip, `crate_load_min` to load), then work the seats; tools draw `power_kw` in the construction band. Taking down is `spine.json` `construction.teardown_share` of the build work and puts the kit back on the pad. Pressurised kinds and homes cannot be taken down. In a scenario, a building with a kits store (the cargo pad) may carry `"kits": { "<kind>": count }`: that many kits of each kind, crated on it at sol 0.
@@ -199,6 +199,10 @@ A pad is any building whose `special` is `{ "kind": "vehicle_dock", "charge_kw",
 and the straight lane in (nothing may be built on it). It charges the vehicle on its bay through an ordinary demand in
 `spine.band_of.rover_charging`. A scenario's `"vehicles": [{ "kind", "id", "pad", "site"? }]` puts vehicles on pads at the start (more
 vehicles than pads park in a row beside the first pad). A new vehicle kind is a new entry in `kinds` and nothing else.
+- `"yard_m"` on the special: clear ground in front of the bay's open end; nothing may be placed there, and the pad may not face a wall.
+- `"brings": "<vehicle kind>"` on the special: the vehicle comes in the pad's kit. It stands on the pad when the pad is built and goes back in
+  the crate when the pad is taken down (the teardown waits for it to come home).
+- `rules.shunt_ahead_m`, `shunt_states`: a planned leg that gets stuck with its corridor open shunts back and forth onto it (hybrid A*).
 
 ### Hauling (vehicles design step 5)
 - A vehicle part `{ "kind": "store", "resource": "cargo", "capacity_kg", "load_kg_h", "unload_kg_h", "trailer_kg"? }` makes it a hauler:
@@ -211,4 +215,19 @@ vehicles than pads park in a row beside the first pad). A new vehicle kind is a 
   It stops `haul_spot_m` beside a building on the side facing home. A hauler still carrying `haul_trigger` of a load goes straight to a drop.
 - Pad swap: a vehicle parked off-pad below `swap_below_frac` charge takes a pad whose vehicle is idle and at least `swap_full_frac` charged;
   that one parks. One swap a site at a time.
+- One kind of load at a time (water, or soil, or a kit). Tipping stops at `rules.haul_fill_frac` of the base's room, so the recycler keeps some.
+
+### Field work: sites too far to walk (ice outpost)
+An `own_grid` building more than `rules.ride_beyond_m` from the base's home is reached by vehicle only. A driver takes a rover with a cargo
+part: loads what the site still needs at the pad (kit, building materials, spares), drives out, unloads, and works there (levels, builds, wipes
+panels, repairs, takes down) until it is time to be home before dark. A trip needs `field_work_min_h` of working time left out there. While a
+trailer fills from a pickup the driver does the jobs waiting there. Orders the player gives by hand still send people on foot.
+
+### Worn ground (ice outpost)
+Wheels wear the ground on a `wear_cell_m` grid, in tonnes driven over a cell. Once a sol, at `wear_grade_h`, cells are graded: prints
+(`wear_prints_t`), a compacted track (`wear_track_t`), a road (`wear_road_t`). Each grade gives a third of `road_gain` more speed and range, and
+the planner prefers it. Cells unused for `wear_fade_grace_sols` lose their wear by `wear_fade_per_sol` a sol. Saved.
+A drive part with `"needs_track": 1` hauls by itself only where ground of `track_stage` leads from its pad to the pickup, with no gap over
+`track_gap_m` (the first `track_yard_m` from the pad are free), and keeps to it (`offtrack_cost`). It has no `work_seat`, drives on through a
+flare, stops for a dust storm, and picks hauls before the driven ones.
 - Cargo aboard is in the mass ledger; loaded minus tipped must equal what rides in trailers every tick.

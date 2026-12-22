@@ -10,7 +10,7 @@ namespace MarsColony.View;
 /// </summary>
 public sealed partial class VehicleLayer : Node3D
 {
-    readonly Dictionary<string, (Node3D Body, Node3D Driver, Node3D? Load)> _bodies = new(StringComparer.Ordinal);
+    readonly Dictionary<string, (Node3D Body, Node3D Driver, Node3D? Load, Node3D? Tank)> _bodies = new(StringComparer.Ordinal);
     readonly MultiMesh _tracks = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new PlaneMesh { Size = new Vector2(0.45f, 4.2f) }, InstanceCount = 0 };
     readonly MeshInstance3D _leg = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _ring = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
@@ -31,7 +31,7 @@ public sealed partial class VehicleLayer : Node3D
         AddChild(new MultiMeshInstance3D
         {
             Multimesh = _tracks, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = TrackColour, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = TrackColour, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 1f },
         });
         AddChild(_leg); AddChild(_ring); AddChild(_draft); AddChild(_plan); AddChild(_ringLabel);
     }
@@ -78,7 +78,13 @@ public sealed partial class VehicleLayer : Node3D
             {
                 // the load heaped in the trailer: grows with what it carries
                 float f = v.CargoCapKg > 0 ? (float)Math.Clamp(v.CargoKg / v.CargoCapKg, 0, 1) : 0;
-                b.Load.Visible = f > 0.01f;
+                bool water = v.CargoRes is "water_clean" or "water_dirty", crates = v.CargoRes != null && (v.CargoRes.StartsWith("kit:", StringComparison.Ordinal) || v.CargoRes == "spares");
+                b.Load.Visible = f > 0.01f && !water && !crates;
+                if (b.Tank != null)
+                {
+                    b.Tank.Visible = f > 0.01f && (water || crates);
+                    ((Node3D)b.Tank.GetChild(0)).Visible = water; ((Node3D)b.Tank.GetChild(1)).Visible = crates;
+                }
                 b.Load.Scale = new Vector3(1, Math.Max(0.05f, f), 1);
             }
         }
@@ -92,7 +98,7 @@ public sealed partial class VehicleLayer : Node3D
     // ---------------------------------------------------------------- the model
 
     /// <summary>A rover from its size and abilities: a chassis on six wheels, a battery deck, a seat with a roll bar, a radar mast if it has one.</summary>
-    (Node3D, Node3D, Node3D?) Build(VehicleSnap v)
+    (Node3D, Node3D, Node3D?, Node3D?) Build(VehicleSnap v)
     {
         float L = (float)Math.Max(1.5, v.LengthM), W = (float)Math.Max(1.2, v.WidthM);
         var root = new Node3D { Name = v.Id };
@@ -115,9 +121,21 @@ public sealed partial class VehicleLayer : Node3D
                     Position = new Vector3(L * fx, wheelR, side * (W / 2 - 0.11f)),
                     RotationDegrees = new Vector3(90, 0, 0), MaterialOverride = dark,
                 });
-        // the seat at the front with a roll bar, a stripe along the side
+        // the seat at the front with a roll bar, a stripe along the side; with no seat, a lidar mast and a pair of eyes where the driver would be
+        if (!v.HasSeat)
+        {
+            root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.5f, 0.35f, W * 0.6f) }, Position = new Vector3(L * 0.26f, deckY + 0.28f, 0), MaterialOverride = dark });
+            root.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.06f, Height = 0.9f }, Position = new Vector3(L * 0.2f, deckY + 0.85f, 0), MaterialOverride = chassis });
+            root.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.17f, BottomRadius = 0.17f, Height = 0.16f, RadialSegments = 16 }, Position = new Vector3(L * 0.2f, deckY + 1.38f, 0), MaterialOverride = accent });
+            var eye = new StandardMaterial3D { AlbedoColor = new Color(0.5f, 0.85f, 1f), EmissionEnabled = true, Emission = new Color(0.5f, 0.85f, 1f), EmissionEnergyMultiplier = 1.5f };
+            foreach (float side in new[] { -1f, 1f })
+                root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.05f, 0.09f, 0.22f) }, Position = new Vector3(L * 0.26f + 0.26f, deckY + 0.32f, side * W * 0.2f), MaterialOverride = eye });
+        }
+        else
+        {
         root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.5f, 0.45f, 0.5f) }, Position = new Vector3(L * 0.22f, deckY + 0.33f, W * 0.18f), MaterialOverride = dark });
         root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.08f, 1.0f, W * 0.8f) }, Position = new Vector3(L * 0.06f, deckY + 0.6f, 0), MaterialOverride = accent });
+        }
         root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(L * 0.9f, 0.06f, 0.02f) }, Position = new Vector3(0, deckY + 0.02f, W * 0.39f + 0.01f), MaterialOverride = accent });
         if (v.Radar > 0)
         {
@@ -132,7 +150,7 @@ public sealed partial class VehicleLayer : Node3D
         driver.AddChild(new MeshInstance3D { Mesh = new CapsuleMesh { Radius = 0.2f, Height = 0.8f }, Position = new Vector3(L * 0.2f, deckY + 0.85f, W * 0.18f), MaterialOverride = suit });
         driver.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.17f, Height = 0.34f }, Position = new Vector3(L * 0.2f, deckY + 1.35f, W * 0.18f), MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.85f, 0.6f, 0.2f), Metallic = 0.7f, Roughness = 0.2f } });
         root.AddChild(driver);
-        Node3D? load = null;
+        Node3D? load = null, tank = null;
         if (v.CargoCapKg > 0)
         {
             // a cargo part: a two-wheel tipping trailer on a tow bar behind, its load a heap that grows with the cargo
@@ -156,9 +174,22 @@ public sealed partial class VehicleLayer : Node3D
             load.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.9f, Height = 0.35f, RadialSegments = 12 }, Position = new Vector3(0, 0.62f, 0), MaterialOverride = soil });
             load.Visible = false;
             root.AddChild(load);
+            // or a white bladder tank for water, or strapped crates for a kit going out to a site
+            tank = new Node3D { Position = new Vector3(tx, tY + 0.05f, 0), Visible = false };
+            var bladder = new Node3D(); var boxes = new Node3D();
+            var white = new StandardMaterial3D { AlbedoColor = new Color(0.86f, 0.89f, 0.92f), Roughness = 0.5f };
+            var blue = new StandardMaterial3D { AlbedoColor = new Color(0.26f, 0.52f, 0.86f), Roughness = 0.5f };
+            bladder.AddChild(new MeshInstance3D { Mesh = new CapsuleMesh { Radius = tw * 0.36f, Height = tl - 0.25f }, Position = new Vector3(0, tw * 0.36f, 0), RotationDegrees = new Vector3(0, 0, 90), MaterialOverride = white });
+            foreach (float at in new[] { -0.5f, 0.5f })
+                bladder.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = tw * 0.37f, BottomRadius = tw * 0.37f, Height = 0.12f }, Position = new Vector3(at, tw * 0.36f, 0), RotationDegrees = new Vector3(0, 0, 90), MaterialOverride = blue });
+            foreach (float at in new[] { -0.72f, 0.28f })
+                boxes.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.9f, at < 0 ? 0.75f : 0.6f, tw * 0.75f) }, Position = new Vector3(at, 0.4f, 0), MaterialOverride = white });
+            boxes.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.12f, 0.8f, tw * 0.77f) }, Position = new Vector3(-0.72f, 0.4f, 0), MaterialOverride = accent });
+            tank.AddChild(bladder); tank.AddChild(boxes);
+            root.AddChild(tank);
         }
         AddChild(root);
-        return (root, driver, load);
+        return (root, driver, load, tank);
     }
 
     // ---------------------------------------------------------------- tracks

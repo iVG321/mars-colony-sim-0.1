@@ -53,6 +53,7 @@ public partial class GameSession : Node3D
     CrateLayer _crates = null!;
     ShipLayer _ships = null!;
     VehicleLayer _vehicles = null!;
+    WearLayer? _wear;
     // a survey route being drawn for the picked vehicle: its points (a new list on every change), and the route card's answer for it
     List<(double X, double Y)>? _route;
     RouteCostSnap? _routeCost;
@@ -628,6 +629,7 @@ public partial class GameSession : Node3D
             _locks.Apply(s);
             _world.Apply(s);
             _holes.Apply(s);
+            (_wear ??= new WearLayer(_world.Terrain)).Apply(s.Roads);
             _buildings.Apply(s, _world.Night);
             _buildings.CabinLights(s, _world.Night);
             _buildings.Labels(s, Tags(s));

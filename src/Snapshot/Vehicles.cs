@@ -84,6 +84,8 @@ public sealed record VehicleSnap(string Id, string Kind, string Name, string Sit
     public double ReachDarkM { get; init; }
     public double ToDarkS { get; init; }
     public double OdometerM { get; init; }
+    /// <summary>The pad it belongs to (a building's id).</summary>
+    public string HomePad { get; init; } = "";
     public double HomeX { get; init; }
     public double HomeY { get; init; }
     public string Model { get; init; } = "";

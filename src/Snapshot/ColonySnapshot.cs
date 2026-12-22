@@ -30,6 +30,8 @@ public sealed record BuildingSnap(
     public GroundSnap? Ground { get; init; }
     /// <summary>Switched off in the plan (the player's intent, not a cut).</summary>
     public bool Off { get; init; }
+    /// <summary>It runs on its own panels and battery, off the colony's grid (a dig site, an ice well): slow or still in the dark is its day.</summary>
+    public bool OwnGrid { get; init; }
     public bool Switchable { get; init; }
     /// <summary>The band its bumpable parts sit in after the bump, or null if all of it is life support (locked on top).</summary>
     public string? BumpedBand { get; init; }
@@ -149,6 +151,8 @@ public sealed record WorkSnap(
     /// <summary>An underground site (habitats): ground it moves (m3) and the spoil it leaves over its whole work and so far (kg); 0 for the rest.
     /// The digging is part of NeedS (DigS of it).</summary>
     public double DigM3 { get; init; }
+    /// <summary>Too far from the base to walk to (rules.ride_beyond_m): a driver takes a vehicle with a trailer, its kit and themselves out to it.</summary>
+    public bool Ride { get; init; }
     public double DigS { get; init; }
     public double SpoilKg { get; init; }
     public double SpoilDoneKg { get; init; }

@@ -288,6 +288,8 @@ public static partial class Deck
             if (!cutsBy.TryGetValue(b.Id, out var cuts)) continue;
             if (b.Heat != null) cuts = cuts.Where(c => c.Part is not ("Heater (life support)" or "Heater (comfort)" or "Radiator pump")).ToList(); // a room's heat speaks by its temperature above
             if (cuts.Any(c => c.Reason == CutWhy.InputShort)) cuts = cuts.Where(c => !(c.Reason == CutWhy.InputShort && TopsUpFullCabin(s, data, b, c.Part))).ToList();
+            // a field building on its own panels slows with the sun every evening: its label and card say so, it needs nobody
+            if (b.OwnGrid) cuts = cuts.Where(c => c.Resource != "power").ToList();
             if (cuts.Count == 0) continue;
             var main = cuts[0];
             foreach (var c in cuts) if (main.Reason == CutWhy.InputShort && c.Reason != CutWhy.InputShort) main = c;

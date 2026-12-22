@@ -97,6 +97,8 @@ public static class Why
         if (main.Reason is CutWhy.Short or CutWhy.InputShort && (main.Reason == CutWhy.InputShort ? main.LimitResource ?? main.Resource : main.Resource) != "power"
             && b.Parts.FirstOrDefault(p => p.Name == main.Part) is { } part && PartState(b, part, cuts) is { } waits)
             return $"{(main.Part == b.Name || b.Parts.Count == 1 ? b.Name : $"{b.Name} ({main.Part})")} {waits}";
+        if (b.OwnGrid && main.Resource == "power" && main.Reason is (CutWhy.BatteryFloor or CutWhy.Short or CutWhy.StoreRate))
+            return $"{who} {state}: its battery is down to its reserve, it goes with the sun on its own panels";
         return $"{who} {state}: {Reason(b.Labels, main.Reason, main.Cause, main.Band, main.Resource, main.LimitResource)}";
     }
 
@@ -258,6 +260,16 @@ public static class Why
     public static string Site(BuildingSnap b, ColonySnapshot s)
         => SiteState(b, s.Cuts.Where(c => c.BuildingId == b.Id).ToList(), s);
 
+    /// <summary>A site nobody can walk to (WorkSnap.Ride): the rover on its way there, or why none is.</summary>
+    static string FarSite(BuildingSnap b, ColonySnapshot s, string done)
+    {
+        if (s.Vehicles.FirstOrDefault(v => v.HaulTo == b.Id) is { } on) return $"{on.Name.ToLowerInvariant()} on the job: {on.Status.Replace("field work: ", "", StringComparison.Ordinal)} ({done})";
+        var drivers = s.Vehicles.Where(v => v.HasSeat && v.CargoCapKg > 0).ToList();
+        if (drivers.Count == 0) return $"waiting: too far to walk, and no rover with a seat and a trailer to take the kit out ({done})";
+        if (drivers.FirstOrDefault(v => v.Waits != null) is { } w) return $"waiting: too far to walk; {w.Waits} ({done})";
+        return $"waiting: too far to walk, a driver takes the kit out by rover in the morning ({done})";
+    }
+
     static string SiteState(BuildingSnap b, IReadOnlyList<CutSnap>? cuts, ColonySnapshot? s)
     {
         var w = b.Work!;
@@ -272,6 +284,8 @@ public static class Why
             if (w.Levelling) return string.Format(Inv, "its ground is being levelled, {0:0}%", Math.Floor(100 * w.Level));
             return w.Down ? $"being taken down, {pct}" : $"being built, {pct}";
         }
+        if (w.Ride && s != null) return FarSite(b, s, done);
+        if (w.Down && w.Done >= 1 && s?.Vehicles.FirstOrDefault(v => v.HomePad == b.Id) is { } its) return $"waiting for its {its.Name.ToLowerInvariant()} to come home: it goes back in the crate";
         // the material furthest behind is the wall: the work goes only as far as it lets it
         MaterialSnap? wall = null;
         foreach (var mt in w.Materials)

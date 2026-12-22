@@ -273,7 +273,7 @@ public sealed partial class Colony
                 _bDone[b] = Math.Min(cap, _bDone[b] + _wSpeed[w] * dt * share);
                 if (m.WSpoilKg[w] > 0 && _bDone[b] > was) Spoil(w, m.WSpoilKg[w] * (_bDone[b] - was) / m.WNeedS[w]);
             }
-            if (_bDone[b] >= m.WNeedS[w] - 1e-6 && (m.WDown[w] ? !(BroughtBy(b) is var bv and >= 0 && !IdleAtHome(bv)) : MatsIn(w))) (done ??= new List<int>()).Add(b);
+            if (_bDone[b] >= m.WNeedS[w] - 1e-6 && (m.WDown[w] ? !(BroughtBy(b) is var bv and >= 0 && !HomeToPack(bv)) : MatsIn(w))) (done ??= new List<int>()).Add(b);
         }
         return done;
     }

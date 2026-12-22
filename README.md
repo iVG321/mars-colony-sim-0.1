@@ -78,6 +78,11 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
   planned path drawn green or red; Enter sends, Backspace takes a point off, Esc cancels). A colonist who does drive work walks out and
   takes the seat. Its ground radar maps a strip either side of its tracks: finds show as "?" with how sure it is until surveyed on foot.
   Right click with it picked: drive there and wait. H: come home. F: follow. Tracks stay as faint ruts.
+- **Ice outpost** (journal `docs/journal/outpost.md`): the buried ice sheet lies 1 to 1.7 km out. Once the scout has found it and the lab has
+  researched the well (tech map, Heated ice well), place an ice well on it. It is too far to walk: a driver takes the kit out on the haul rover,
+  builds it over a few sols, and from then on fetches its water, about 120 kg a sol. Wheels wear the way into a track, which is faster to drive. Then the driverless hauler (its own pad)
+  can follow it and gives the driver their days back. Quick look: `play.bat --scenario dev_outpost`. Headless:
+  `dotnet run -c Release --project src/Runner -- --scenario data/scenarios/dev_outpost.json --sols 40 --outpost`.
 - **Power ladder** (journal `docs/journal/power-ladder.md`): the starter Kilopower (6.7 kW), the tall wind turbine (300 kg of parts cut from
   Mars steel, about 3 kW at night), the 40 kW surface reactor (researched here, bought from the depot or a launch) and the fission plant
   (a core from Earth, Mars-made piping; 63 kW for each Mars-made radiator panel by it, 500 kW with eight).

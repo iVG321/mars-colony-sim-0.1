@@ -185,6 +185,14 @@ public sealed partial class Colony
         return -1;
     }
 
+    /// <summary>Its pad is coming down: is vehicle v home, to go back in the crate with it? One standing out on the map with nothing to do is called in.</summary>
+    bool HomeToPack(int v)
+    {
+        if (IdleAtHome(v)) return true;
+        if (_vMode[v] == VOut && _vHaul[v] == HaulNone && _vTrip[v] != TripHome && (_vAboard[v] || KindOf(v).Seat == null)) { _vTrip[v] = TripHome; _vRouteN[v] = 0; _vWhy[v] = 0; StartLeg(v, _time); }
+        return false;
+    }
+
     /// <summary>Its pad is taken down: the vehicle goes back in the kit. What it carries goes to the base's stores (spilled if they are full), its charge is lost.</summary>
     void RemoveVehicle(int v)
     {
@@ -300,8 +308,11 @@ public sealed partial class Colony
 
     bool NearHome(int v)
     {
-        int b = Array.IndexOf(M.BId, _vHome[v]);
-        return b >= 0 && Math.Abs(_vX[v] - M.BX[b]) + Math.Abs(_vY[v] - M.BY[b]) < 80;
+        bool By(int b) => Math.Abs(_vX[v] - M.BX[b]) + Math.Abs(_vY[v] - M.BY[b]) < 80;
+        if (Array.IndexOf(M.BId, _vHome[v]) is var own and >= 0 && By(own)) return true;
+        // every pad taken: it parks by the first of its site's, which may be across the base from its own
+        for (int k = 0; k < M.DkBuilding.Length; k++) if (M.DkSite[k] == _vSite[v] && By(M.DkBuilding[k])) return true;
+        return false;
     }
 
     // =============================================================================================
@@ -837,7 +848,7 @@ public sealed partial class Colony
                 Route = route, Trip = (VehicleTrip)_vTrip[v], Moving = _vMode[v] == VDriving, Docked = _vMode[v] == VDocked, PadId = _vAt[v].Length > 0 ? _vAt[v] : null,
                 Path = path, PathStartS = _vLt[v], ArriveS = path != null ? _vLt[v] + path.Duration : double.NaN,
                 ReachBatteryM = battReach, ReachDarkM = darkReach, ToDarkS = toDarkS, OdometerM = _vOdo[v],
-                HomeX = home >= 0 ? m.BX[home] : _vX[v], HomeY = home >= 0 ? m.BY[home] : _vY[v],
+                HomePad = _vHome[v], HomeX = home >= 0 ? m.BX[home] : _vX[v], HomeY = home >= 0 ? m.BY[home] : _vY[v],
                 Model = def.Model, LengthM = def.FootprintD, WidthM = def.FootprintW, Last = (VehicleWord)_vWhy[v],
                 CargoKg = CargoKg(v), CargoCapKg = CargoCap(v), CargoRes = CargoTop(v) is var ct and >= 0 ? m.ResId[ct] : null,
                 CargoName = CargoTop(v) is var cn and >= 0 ? m.Data.Resources[m.ResId[cn]].Name : null,
