@@ -56,6 +56,17 @@ Ivo picked the painted menu pictures as the target for the real models (12-22, 1
 
 - Both starts to sol 300, following the hints: 0 deaths, ledgers balanced. Build check and save check pass.
 - 1000 colonists, simulation: 2.0 ms/tick on this branch, 2.0-2.8 on main, in turn on the same slow cloud machine. No extra cost.
-- The frame rate on a real graphics card is still to be measured.
+- On Penka (RX 6800, about 1080p) before the third round: 340 fps against main's 454 on a normal colony, 43 against 50 with 1000 crew.
 
 New switches for pictures: `--no-hud`, `--then-skip SOL`, `--tick-rate R`, `--drive ID:x,y;x,y`, `--look X,Y,DIST,YAW,PITCH,FOV`, and `--speed N` with `--load` and `--shot`.
+
+## Third round: what the graphics card showed
+
+- Rovers were some 140 loose parts each, every one drawn again for each shadow. `BuildingLayer.Weather` bakes the plain parts of a loose model
+  into one mesh.
+- All 1000 colonists were drawn whole, wherever they were. `CrewLayer` now writes only who can be seen: not under a roof, not a pixel or two
+  far off. 8.9 to 4.4 million triangles in the 1000 crew view, same picture. The bevels were never the cost (0.3 %).
+- `PerfLine` prints draws and triangles, so this can be checked without the card.
+- Heads: the indoor figure's head lay on the floor at its feet (its mesh was centred on nothing). It sits on the collar now.
+- Weather stays outdoors: no rust or grime on floors and furniture. Port hatches have a steel collar, a pale door and a porthole.
+- Each vehicle has its own card picture, and a pad that comes with a vehicle shows the vehicle.
