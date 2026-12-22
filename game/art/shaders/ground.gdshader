@@ -330,7 +330,7 @@ void fragment() {
     if (near > 0.0) {
         vec2 stone = gravel(p);
         c = mix(c, c * mix(0.62, 1.05, stone.y) * vec3(0.95, 0.93, 0.95), stone.x * near);
-        h += (0.035 * stone.x + 0.004 * noise(p * 22.0)) * near;
+        h += (0.012 * stone.x + 0.004 * noise(p * 22.0)) * near;
     }
     // the morning frost: thin water ice in the cold traps first (polygon troughs, crater floors, pole-facing slopes, the lee of every pebble),
     // then a patchy rime over the open plain at its fullest; never a white sheet, and the ground's own colour shows through it

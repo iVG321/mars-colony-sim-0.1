@@ -402,6 +402,7 @@ public partial class GameSession : Node3D
         _speedIndex = i;
         if (i > 0) _lastRunning = i;
         _live.Speed = Ladder[i];
+        if (i > 0) CrewLayer.SetSpeed((int)Ladder[i]);
         _hud?.Speed(i);
     }
 
