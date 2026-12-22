@@ -23,8 +23,7 @@ public sealed partial class Colony
 
     void CopyFeet(Colony o)
     {
-        // a copy is trimmed to what is used: a forecast makes one and never writes it
-        _ftCell = o._ftCell.AsSpan(0, o._ftN).ToArray(); _ftWalks = o._ftWalks.AsSpan(0, o._ftN).ToArray(); _ftUsed = o._ftUsed.AsSpan(0, o._ftN).ToArray();
+        _ftCell = (int[])o._ftCell.Clone(); _ftWalks = (float[])o._ftWalks.Clone(); _ftUsed = (float[])o._ftUsed.Clone();
         _ftN = o._ftN; _ftVersion = o._ftVersion; _ftShownH = o._ftShownH;
         _feet = o._feet;   // never changed once made: shared
     }

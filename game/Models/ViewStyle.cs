@@ -33,7 +33,7 @@ public static class ViewStyle
     public static readonly Color[] SuitBand = [new(0.95f, 0.42f, 0.10f), new(0.10f, 0.50f, 0.72f), new(0.93f, 0.72f, 0.12f), new(0.20f, 0.58f, 0.36f), new(0.80f, 0.16f, 0.16f), new(0.46f, 0.32f, 0.70f), new(0.10f, 0.62f, 0.62f), new(0.86f, 0.40f, 0.58f)];
     public static readonly Color[] Coverall = [new(0.70f, 0.38f, 0.20f), new(0.22f, 0.36f, 0.52f), new(0.66f, 0.56f, 0.30f), new(0.30f, 0.46f, 0.36f), new(0.56f, 0.26f, 0.24f), new(0.40f, 0.36f, 0.52f), new(0.24f, 0.46f, 0.50f), new(0.52f, 0.54f, 0.56f)];
     /// <summary>The helmet lamps' and a rover's headlights' light on the ground at night.</summary>
-    public static readonly Color DustPuff = new(0.80f, 0.52f, 0.34f), VapourPuff = new(0.93f, 0.92f, 0.92f), WeldSpark = new(1f, 0.78f, 0.45f);
+    public static readonly Color DustPuff = new(0.56f, 0.32f, 0.19f), VapourPuff = new(0.93f, 0.92f, 0.92f), WeldSpark = new(1f, 0.78f, 0.45f);
     public static readonly Color LampPool = new(1f, 0.90f, 0.74f);
     public static readonly Color[] Skin = [new(0.87f, 0.70f, 0.58f), new(0.60f, 0.43f, 0.32f), new(0.95f, 0.80f, 0.68f), new(0.42f, 0.30f, 0.22f)];
 
@@ -211,6 +211,7 @@ public static class ViewStyle
     public static readonly Color SkyFill = new(0.72f, 0.64f, 0.64f);   // world graphics: a touch cooler than the sun, so the shade reads against the warm light (was 0.78, 0.64, 0.55)
     // free pass 12-22: the grade (AgX tone map), the sun on the horizon, and the night's fill
     public const float Exposure = 1.0f, GradeContrast = 1.12f, GradeSaturation = 1.05f;
+    public const float LastLightBeam = 0.44f, LastLightShade = 0.40f;   // the sun on the horizon: how much of the beam is left, and how far the sky's fill drops, so lit windows stand out before dark
     public static readonly Color EmberSun = new(1f, 0.70f, 0.55f), NightFill = new(0.42f, 0.52f, 0.82f);
     public static readonly Color DuskFill = new(0.36f, 0.48f, 0.86f);
     public const float NightAmbientEnergy = 0.09f, DayAmbientEnergy = 0.62f, DuskAmbientBoost = 0.30f;   // world graphics: deeper shade by day (was 0.12, 0.5, 0.25)

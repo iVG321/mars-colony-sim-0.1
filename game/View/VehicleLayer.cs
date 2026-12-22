@@ -11,7 +11,7 @@ namespace MarsColony.View;
 public sealed partial class VehicleLayer : Node3D
 {
     readonly Dictionary<string, (Node3D Body, Node3D Driver, Node3D? Load, Node3D? Tank)> _bodies = new(StringComparer.Ordinal);
-    readonly MultiMesh _tracks = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new PlaneMesh { Size = new Vector2(0.45f, 4.2f) }, InstanceCount = 0 };
+    readonly MultiMesh _tracks = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new PlaneMesh { Size = new Vector2(0.38f, 4.2f) }, InstanceCount = 0 };
     readonly MeshInstance3D _leg = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _ring = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _draft = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
@@ -25,7 +25,7 @@ public sealed partial class VehicleLayer : Node3D
     (string Id, double R, bool Batt, double X, double Y)? _ringShown;
     object? _draftShown, _planShown;
 
-    static readonly Color TrackColour = new(0.16f, 0.10f, 0.07f, 0.45f), LegColour = new(1f, 1f, 1f, 0.55f), BattRing = new(0.45f, 0.85f, 1f, 0.8f), DarkRing = new(1f, 0.72f, 0.25f, 0.85f);
+    static readonly Color LegColour = new(1f, 1f, 1f, 0.55f), BattRing = new(0.45f, 0.85f, 1f, 0.8f), DarkRing = new(1f, 0.72f, 0.25f, 0.85f);
     static readonly Color DraftColour = new(1f, 0.85f, 0.3f, 0.95f), PlanGood = new(0.55f, 1f, 0.6f, 0.8f), PlanBad = new(1f, 0.35f, 0.3f, 0.85f);
 
     public override void _Ready()
@@ -33,7 +33,7 @@ public sealed partial class VehicleLayer : Node3D
         AddChild(new MultiMeshInstance3D
         {
             Multimesh = _tracks, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = TrackColour, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 1f },
+            MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/track.gdshader") },
         });
         AddChild(new MultiMeshInstance3D { Multimesh = _beams, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/pool.gdshader") } });
         AddChild(_leg); AddChild(_ring); AddChild(_draft); AddChild(_plan); AddChild(_ringLabel);

@@ -110,6 +110,7 @@ public static partial class Models
         var k = ViewStyle.Kit;
         const float r = 0.95f, cy = 1.15f, cx = -0.35f;
         p.Box(w - 0.2f, 0.08f, d - 0.3f, 0, 0.04f, 0, k.Dark);
+        int wheel = p.Parts.Count;
         const int n = 20;
         for (int i = 0; i < n; i++)
         {
@@ -118,6 +119,7 @@ public static partial class Models
             p.Box(0.04f, 0.09f, 0.72f, x, y, 0, k.Pale, new Vector3(0, 0, deg));   // the rungs
             if (i % 5 == 0) p.Box(r, 0.05f, 0.05f, cx + r / 2 * Mathf.Cos(a), cy + r / 2 * Mathf.Sin(a), 0.36f, k.Steel, new Vector3(0, 0, deg));   // four spokes
         }
+        p.MakeRotor(wheel, new Vector3(cx, cy, 0), 0.18f);   // a walking pace: turns while the machine runs
         p.Cyl(0.06f, 1.1f, cx, cy, 0, k.Steel, new Vector3(90, 0, 0), seg: 10);
         foreach (float z in new[] { -0.5f, 0.5f }) foreach (float s in new[] { -1f, 1f }) p.Box(0.08f, 1.24f, 0.08f, cx + s * 0.28f, 0.6f, z, k.Steel, new Vector3(0, 0, s * 26));   // the trestles
         p.Box(0.65f, 0.8f, 0.8f, w / 2 - 0.5f, 0.48f, 0, k.Cabinet);

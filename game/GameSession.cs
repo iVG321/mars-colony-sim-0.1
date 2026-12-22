@@ -114,6 +114,7 @@ public partial class GameSession : Node3D
     bool _hudDirty = true;
     HashSet<string>? _warned;   // the warning and critical rows already seen, for auto-slow
     bool _frozen;
+    static readonly Dictionary<string, (string Text, MarsColony.Advice.Tone Tone)> NoTags = new();
     BaseSheet? _base;
     readonly FxLayer _fx = new();
     double _clock;              // view seconds, for the shaders
@@ -165,6 +166,10 @@ public partial class GameSession : Node3D
                 else if (p[0] == "off") _live.Order(new SwitchOrder(p[1], false));
                 else if (p[0] == "eva") _live.Order(new EvaOrder(p[1]));
             }
+        // --drive ID:x,y;x,y|...: vehicles sent out on those routes (for shots of a rover under way)
+        if (args.TryGetValue("drive", out var drives))
+            foreach (var one in drives.Split('|', StringSplitOptions.RemoveEmptyEntries))
+                if (one.IndexOf(':') is var at and > 0) _live.Order(new VehicleRouteOrder(one[..at], one[(at + 1)..]));
         // --manifest ITEM,COUNT;...: lines bought after --skip-to (Mission Support is earned by then), as the Earth tab's clicks would
         if (args.TryGetValue("manifest", out var man))
             foreach (var line in man.Split(';', StringSplitOptions.RemoveEmptyEntries))
@@ -255,7 +260,8 @@ public partial class GameSession : Node3D
         if (args.TryGetValue("look", out var look))
         {
             var l = look.Split(',').Select(v => float.Parse(v, Inv)).ToArray();
-            _rig.Frame(new Vector3(l[0], 0, -l[1]), l.Length > 2 ? l[2] : 60, -30, 38);
+            _rig.Frame(new Vector3(l[0], 0, -l[1]), l.Length > 2 ? l[2] : 60, l.Length > 3 ? l[3] : -30, l.Length > 4 ? l[4] : 38);   // X,Y,DIST[,YAW,PITCH]
+            if (l.Length > 5) _rig.Lens(l[5]);
         }
         if (args.TryGetValue("thumb", out var thumbKind) && _data.Buildings.TryGetValue(thumbKind, out var thumbDef))
         {
@@ -312,7 +318,7 @@ public partial class GameSession : Node3D
         _hud.Tech.Ordered += job => { _live.Order(new LabOrder(job)); _hudDirty = true; };
         _hud.MapPicked += xy => _rig.Focus = new Vector3(xy.X, 0, -xy.Y);
         _rig.Frozen = _frozen;
-        if (_thumbOnly) { _hud.Visible = false; _marker.Visible = false; }
+        if (_thumbOnly || args.ContainsKey("no-hud")) { _hud.Visible = false; _marker.Visible = false; }   // --no-hud: the picture alone
         if (_backdrop)
         {
             _hud.Visible = false;
@@ -742,7 +748,7 @@ public partial class GameSession : Node3D
             _pipes.Apply(s);
             _holes.Apply(s);
             _buildings.Apply(s);
-            _buildings.Labels(s, Tags(s));
+            _buildings.Labels(s, _args.ContainsKey("no-hud") ? NoTags : Tags(s));
             _hud.Clock(s);
             SayOrderEnds(s);
             SayGoalsMet(s);

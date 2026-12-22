@@ -89,10 +89,10 @@ public sealed partial class WorldLayer : Node3D
         float low = 1f - Mathf.SmoothStep(4f, 26f, el);      // warm low sun
         float deep = 1f - Mathf.SmoothStep(-1f, 9f, el);     // the last light: the sun on the horizon
         Night = 1f - Mathf.SmoothStep(-5f, 7f, el);
-        RenderingServer.GlobalShaderParameterSet("night", Night);
         float ins = 1f;
         foreach (var st in s.Storms) ins = Mathf.Min(ins, (float)st.Insolation);
         _dust = 1f - ins;
+        RenderingServer.GlobalShaderParameterSet("night", Mathf.Max(1f - Mathf.SmoothStep(-4f, 13f, el), 0.55f * Mathf.SmoothStep(0.25f, 0.7f, _dust)));   // the lamps: on before the sun is down, and in the dark of a dust storm
         Terrain.SetStorm(_dust);
 
         // the light: the sun by day; by night a faint blue sky light from high up so the base still reads
@@ -103,9 +103,9 @@ public sealed partial class WorldLayer : Node3D
         // the beam: the same light on the plain at noon and at five in the afternoon, a little less when the sun sits on the horizon
         // (light skims flat ground when it comes in low, so the lamp burns stronger for it: the plain keeps its brightness, the walls turn gold)
         float skim = Mathf.Pow(Mathf.Sin(Mathf.DegToRad(ViewStyle.VisualSunMaxDeg)) / Mathf.Sin(Mathf.DegToRad(Mathf.Max(sunEl, 6f))), 0.6f);
-        float beam = ViewStyle.DayLightEnergy * skim * Mathf.Lerp(1f, 0.62f, deep);
-        float swap = byDay ? Mathf.SmoothStep(0.12f, 0.45f, day) : 1f - Mathf.SmoothStep(0.02f, 0.12f, day);   // the sun fades out before the night light comes up elsewhere
-        _sun.LightColor = byDay ? ViewStyle.DaySun.Lerp(ViewStyle.LowSun, low).Lerp(ViewStyle.EmberSun, deep * 0.55f).Lerp(ViewStyle.StormHaze, 0.6f * _dust) : ViewStyle.NightLight;
+        float beam = ViewStyle.DayLightEnergy * skim * Mathf.Lerp(1f, ViewStyle.LastLightBeam, deep);
+        float swap = byDay ? Mathf.SmoothStep(0.12f, 0.6f, day) : 1f - Mathf.SmoothStep(0.02f, 0.12f, day);   // the sun fades out before the night light comes up elsewhere
+        _sun.LightColor = byDay ? ViewStyle.DaySun.Lerp(ViewStyle.LowSun, low).Lerp(ViewStyle.EmberSun, deep * 0.5f).Lerp(ViewStyle.StormHaze, 0.6f * _dust) : ViewStyle.NightLight;
         _sun.LightEnergy = (byDay ? beam : NightSun) * swap * Mathf.Lerp(1f, 0.25f, _dust);
         _sun.ShadowOpacity = ViewStyle.ShadowOpacity * (1f - ViewStyle.StormShadowFade * _dust);   // dust makes the light diffuse
 
@@ -113,7 +113,7 @@ public sealed partial class WorldLayer : Node3D
         var e = _env.Environment;
         var dayFill = ViewStyle.SkyFill.Lerp(ViewStyle.DuskFill, 0.9f * low).Lerp(ViewStyle.StormHaze, ViewStyle.StormAmbientTint * _dust);
         e.AmbientLightColor = ViewStyle.NightFill.Lerp(dayFill, day);
-        e.AmbientLightEnergy = Mathf.Lerp(NightAmbient, ViewStyle.DayAmbientEnergy + ViewStyle.DuskAmbientBoost * low, day);
+        e.AmbientLightEnergy = Mathf.Lerp(NightAmbient, ViewStyle.DayAmbientEnergy + ViewStyle.DuskAmbientBoost * low - ViewStyle.LastLightShade * deep, day);
 
         var toSun = Direction(el, az);
         float airMass = 1f / Mathf.Max(Mathf.Sin(Mathf.DegToRad(Mathf.Max(el, 0f))), 0.04f);

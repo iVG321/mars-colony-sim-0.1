@@ -149,7 +149,7 @@ public partial class Main : Node3D
             _menu.ShowMessage($"{SaveSlots.NameOf(slot)} cannot be loaded", e.Message);
             return;
         }
-        Play(host, _args, speed: 0);   // the command line's view switches (--look, --shot) apply to a loaded game too
+        Play(host, _args, speed: _shot != null && _args.TryGetValue("speed", out var sp) ? Math.Clamp(int.Parse(sp, Inv), 0, 4) : 0);   // the command line's view switches (--look, --shot, --speed for a shot) apply to a loaded game too
         _menu.Toast($"Loaded {SaveSlots.NameOf(slot)}: {_slots.Line(slot).Detail}. Space to run", 5);
     }
 

@@ -51,6 +51,14 @@ public sealed partial class CameraRig : Node3D
         Place();
     }
 
+    /// <summary>Another lens for a framed shot, the same ground width on screen.</summary>
+    public void Lens(float fovDeg)
+    {
+        Distance = _wantDistance = Distance * Mathf.Tan(Mathf.DegToRad(FreeFovDeg) / 2) / Mathf.Tan(Mathf.DegToRad(fovDeg) / 2);
+        SetLens(fovDeg);
+        Place();
+    }
+
     /// <summary>The distance the free lens would need for the same ground width on screen: roofs, haze and labels go by this, so the
     /// narrow preset lens (which stands further back) takes the roofs off at the same zoom as the free one.</summary>
     public float ViewDistance => Camera == null ? Distance : Distance * Mathf.Tan(Mathf.DegToRad(Camera.Fov) / 2) / Mathf.Tan(Mathf.DegToRad(FreeFovDeg) / 2);

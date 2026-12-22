@@ -14,7 +14,7 @@ public sealed partial class FxLayer : Node3D
 
     struct Puff { public Vector3 At, Go; public float Age, Life, Size, Grow, Thick, Seed, Turn; public What Kind; }
 
-    const int MostPuffs = 700, Stride = 20;
+    const int MostPuffs = 900, Stride = 20;
     const float NearM = 110, HideBeyondM = 190;
 
     readonly Puff[] _puffs = new Puff[MostPuffs];
@@ -59,8 +59,8 @@ public sealed partial class FxLayer : Node3D
                 var xf = VehicleLayer.WorldOf(v, t);
                 if (!_wheels.TryGetValue(v.Id, out var was) || was.DistanceSquaredTo(xf.Origin) > 900) { _wheels[v.Id] = xf.Origin; continue; }
                 float went = was.DistanceTo(xf.Origin);
-                if (went < 0.55f || xf.Origin.DistanceSquaredTo(focus) > reach2) { if (went >= 0.55f) _wheels[v.Id] = xf.Origin; continue; }
-                int n = Math.Min(6, (int)(went / 0.55f));
+                if (went < 1.3f || xf.Origin.DistanceSquaredTo(focus) > reach2) { if (went >= 1.3f) _wheels[v.Id] = xf.Origin; continue; }
+                int n = Math.Min(6, (int)(went / 1.3f));
                 for (int k = 0; k < n; k++)
                     foreach (float side in new[] { -1f, 1f })
                     {
