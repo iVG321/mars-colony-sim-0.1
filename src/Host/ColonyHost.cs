@@ -108,6 +108,10 @@ public sealed class ColonyHost
     public static (double X, double Y)? SnapToDock(GameData data, ColonySnapshot s, string kind, double x, double y, double rot, double withinM)
         => Placement.SnapToDock(data, kind, x, y, rot, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)).ToList(), withinM);
 
+    /// <summary>A panel near a row falls into line with it: the next spot of the row, or null if none is near.</summary>
+    public static (double X, double Y)? SnapToRow(GameData data, ColonySnapshot s, string kind, double x, double y, double rot, double withinM)
+        => Placement.SnapToRow(data, kind, x, y, rot, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)).ToList(), withinM);
+
     public void Step(int ticks = 1)
     {
         for (int i = 0; i < ticks; i++)

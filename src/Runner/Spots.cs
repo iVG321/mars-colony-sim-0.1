@@ -14,12 +14,18 @@ public static class Spots
 {
     public static (double X, double Y, double Rot)? Find(GameData data, ColonySnapshot s, string kind, WorldMap? world = null)
     {
+        const double littleS = 2 * 3600;   // levelling that is no bother
         if (!data.Buildings.TryGetValue(kind, out var def)) return null;
         if (def.Upgrades != null) return ColonyHost.SnapToUpgrade(data, s, kind, 0, 0, 1e9);
         if (def.Docks.Count > 0)
             foreach (double rot in new[] { 0.0, 90, 180, 270 })
                 foreach (var (x, y, _, _) in ColonyHost.FreeDocks(data, s, kind, rot))
                     if (ColonyHost.CheckPlace(data, s, kind, x, y, rot, world).Ok) return (x, y, rot);
+        // a panel carries on the rows that stand: the free spot nearest the first of them, so a field grows as a block
+        if (def.Clearance.Row != null && s.Buildings.FirstOrDefault(b => data.Buildings[b.Kind].Clearance.Row?.Group == def.Clearance.Row.Group) is { } first)
+            foreach (var (x, y) in Placement.RowSpots(data, kind, first.RotDeg, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)))
+                .OrderBy(p => (p.X - first.X) * (p.X - first.X) + (p.Y - first.Y) * (p.Y - first.Y)))
+                if (ColonyHost.CheckPlace(data, s, kind, x, y, first.RotDeg, world) is { Ok: true, Level.WorkS: <= littleS }) return (x, y, first.RotDeg);
         // beside its own kind if one stands (a solar tile joins the row); else rings that keep 15 m off the base, so the ring of dock
         // ports round the rooms stays free for the rooms to come
         // a kind that stands by another (a radiator panel by its plant): round that one
@@ -28,7 +34,6 @@ public static class Spots
         var home = s.Buildings.FirstOrDefault(b => b.Indoor);
         double cx = same?.X ?? home?.X ?? 0, cy = same?.Y ?? home?.Y ?? 0;
         // level ground first; if none is near, the spot with the least levelling seen
-        const double littleS = 2 * 3600;
         (double X, double Y, double Rot)? least = null;
         double leastS = double.MaxValue;
         for (double r = same != null ? 2.5 : 15; r <= 120; r += 2.5)

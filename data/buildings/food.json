@@ -43,9 +43,7 @@
         8,
         4
       ],
-      "clearance": {
-        "all": 2
-      },
+      "clearance": { "all": 4, "rooms": 4 },
       "ports": [
         "power",
         "water"
@@ -115,9 +113,7 @@
         8,
         5
       ],
-      "clearance": {
-        "all": 2
-      },
+      "clearance": { "all": 4, "rooms": 4 },
       "ports": [
         "power",
         "water"
@@ -216,9 +212,7 @@
         8,
         9
       ],
-      "clearance": {
-        "all": 2
-      },
+      "clearance": { "all": 4, "rooms": 4 },
       "ports": [
         "power",
         "water"
@@ -317,9 +311,7 @@
         24,
         20
       ],
-      "clearance": {
-        "all": 3
-      },
+      "clearance": { "all": 5, "rooms": 5 },
       "ports": [
         "power",
         "water"
@@ -420,9 +412,7 @@
         4,
         3
       ],
-      "clearance": {
-        "all": 2
-      },
+      "clearance": { "all": 3, "rooms": 4 },
       "ports": [
         "power",
         "water"
@@ -499,10 +489,7 @@
         6,
         4
       ],
-      "clearance": {
-        "all": 3,
-        "homes": 8
-      },
+      "clearance": { "all": 4, "rooms": 6, "homes": 10 },
       "ports": [
         "power",
         "water"
@@ -580,10 +567,7 @@
         16,
         12
       ],
-      "clearance": {
-        "all": 4,
-        "homes": 12
-      },
+      "clearance": { "all": 5, "rooms": 8, "homes": 15 },
       "ports": [
         "power",
         "water"

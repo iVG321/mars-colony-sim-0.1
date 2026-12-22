@@ -82,44 +82,44 @@
         {
           "kind": "solar_tile",
           "id": "solar-1",
-          "x": -5.0,
-          "y": -9
+          "x": -5,
+          "y": -12
         },
         {
           "kind": "solar_tile",
           "id": "solar-2",
           "x": -2.5,
-          "y": -9
+          "y": -12
         },
         {
           "kind": "solar_tile",
           "id": "solar-3",
-          "x": 0.0,
-          "y": -9
+          "x": 0,
+          "y": -12
         },
         {
           "kind": "solar_tile",
           "id": "solar-4",
           "x": 2.5,
-          "y": -9
+          "y": -12
         },
         {
           "kind": "solar_tile",
           "id": "solar-5",
-          "x": 5.0,
-          "y": -9
+          "x": 5,
+          "y": -12
         },
         {
           "kind": "solar_tile",
           "id": "solar-6",
           "x": 7.5,
-          "y": -9
+          "y": -12
         },
         {
           "kind": "battery_bank",
           "id": "battery",
           "x": 2,
-          "y": 6,
+          "y": 10,
           "start": {
             "power_frac": 1.0
           }

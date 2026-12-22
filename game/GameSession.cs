@@ -692,6 +692,7 @@ public partial class GameSession : Node3D
                 (x, y) = snap; rot = turn;
                 break;
             }
+        if (_ghostPinned == null && def.Clearance.Row != null && ColonyHost.SnapToRow(_data, s, def.Id, x, y, rot, 2.0) is { } line) (x, y) = line;   // a panel falls into line with a row beside it
         _ghostRot = rot;
         _placeAt = (x, y);
         _placeCheck = ColonyHost.CheckPlace(_data, s, def.Id, x, y, rot, _host.World);

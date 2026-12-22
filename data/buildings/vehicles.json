@@ -5,7 +5,7 @@
     "header": {
       "name": "Driverless hauler",
       "footprint": [6, 30],
-      "clearance": { "all": 1 },
+      "clearance": { "all": 3, "rooms": 4 },
       "ports": ["power"],
       "build_cost": { "steel_kg": 1500, "parts_kg": 500, "spares_kg": 80, "crew_hours": 40, "crew": 2, "power_kw": 1.0 },
       "build_note": "Built on Mars: 2 t of Mars steel (1,500 kg plate for the frame, bin and pad, 500 kg of parts) and two spares for its Earth core, the drive motors and the battery controller (old hauler_kit: 2,000 kg steel, 2 spares). 40 crew-hours: old 24 h to bolt it together and some of the 60 h in the shop, the rest is in the parts (placeholder)",
@@ -25,7 +25,7 @@
     "header": {
       "name": "Charging pad", "low": true,
       "footprint": [6, 30],
-      "clearance": { "all": 1 },
+      "clearance": { "all": 3, "rooms": 4 },
       "ports": ["power"],
       "build_cost": { "kit_kg": 300, "crates": 2, "crew_hours": 6, "crew": 2, "power_kw": 0.5 },
       "build_note": "Old repo rover_charger: 300 kg (a charging post, its cable and a graded mat), placeholder",
@@ -49,9 +49,7 @@
         6,
         30
       ],
-      "clearance": {
-        "all": 1
-      },
+      "clearance": { "all": 3, "rooms": 4 },
       "ports": [
         "power"
       ],
@@ -94,9 +92,7 @@
         6,
         30
       ],
-      "clearance": {
-        "all": 1
-      },
+      "clearance": { "all": 3, "rooms": 4 },
       "ports": [
         "power"
       ],

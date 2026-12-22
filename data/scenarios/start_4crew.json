@@ -25,7 +25,7 @@
         { "kind": "solar_tile", "id": "solar-4", "x": 2.5, "y": -12 },
         { "kind": "solar_tile", "id": "solar-5", "x": 5.0, "y": -12 },
         { "kind": "solar_tile", "id": "solar-6", "x": 7.5, "y": -12 },
-        { "kind": "battery_bank", "id": "battery", "x": 12, "y": -12, "start": { "power_frac": 1.0 } },
+        { "kind": "battery_bank", "id": "battery", "x": 14, "y": -12, "start": { "power_frac": 1.0 } },
         { "kind": "kilopower", "id": "kilopower", "x": -30, "y": -40 }
       ]
     }
