@@ -1,0 +1,285 @@
+using MarsColony.Data;
+using MarsColony.Snapshot;
+
+namespace MarsColony.Advice;
+
+/// <summary>
+/// The selection cards and the Colony tab. A card answers three questions at a glance: is it all right, what does it do, who is on it. A
+/// number that only matters now and then sits in a hover; the full card (M) has them all.
+/// </summary>
+public static partial class Deck
+{
+    /// <summary>Where a building stands in the queue for power and materials: "Priority: industry, moved up".</summary>
+    static string PriorityWords(string? band, int bump) => $"Priority: {(band == null ? "life support, always first" : Why.Band(band))}" + (bump < 0 ? ", moved up" : bump > 0 ? ", moved down" : "");
+
+    /// <summary>A flow as a player reads it: "3.2 kW", or what a day of it comes to: "12 kg".</summary>
+    static string Flow(string res, double perS)
+    {
+        double v = res == "power" ? perS / 1000 : perS * 86400;
+        return v.ToString(v >= 100 || res != "power" && v >= 10 ? "0" : v >= 1 ? "0.0" : "0.00", Inv) + (res == "power" ? " kW" : " kg");
+    }
+
+    static string Mass(double kg) => kg >= 10000 ? string.Format(Inv, "{0:0.0} t", kg / 1000) : string.Format(Inv, "{0:0} kg", kg);
+
+    public static DeckCard Building(ColonySnapshot s, BuildingSnap b)
+    {
+        if (b.Work != null) return Site(s, b);
+        var cuts = s.Cuts.Where(c => c.BuildingId == b.Id).ToList();
+        string why = Why.PlantShort(b, cuts) ?? Why.Line(b, cuts);
+        bool lone = b.Name.Length > 0 && why.StartsWith(b.Name, StringComparison.Ordinal);   // the name stands right beside the line: say it once
+        if (lone) why = Sentence(why[b.Name.Length..].TrimStart(' ', ':'));
+        if (cuts.Count == 0 && why.StartsWith("Running (", StringComparison.Ordinal)) why = "Running. Each machine takes only what is needed right now.";   // each one's share is in the hover below
+        var (status, tone) = BuildingState(b, cuts);
+        // the lab's bench makes nothing by itself: with no job set it has nothing to do
+        if (s.Tech is { Job: null } && tone == Tone.Good && b.OperateSeats > 0 && b.Parts.Any(p => p.Operated && p.Out.Count == 0) && b.Parts.All(p => !p.Operated || p.Out.Count == 0))
+            (status, tone, why) = ("Idle", Tone.Notice, "No job set. Pick research or an experiment on the tech map (K).");
+
+        var cols = new List<DeckColumn>();
+        if (WorkersAt(s, b) is { } who) cols.Add(who);
+        if (FlowColumn("USES IN A DAY", b, -1) is { } uses) cols.Add(uses);
+        if (FlowColumn("MAKES IN A DAY", b, +1) is { } makes) cols.Add(makes);
+        if (HoldRows(b) is { Count: > 0 } holds) cols.Add(new DeckColumn("HOLDS", holds));
+        var state = RoomRows(s, b);
+        state.AddRange(StateRows(b, cuts));
+        if (state.Count > 0) cols.Add(new DeckColumn("CONDITION", state));
+        return new DeckCard(b.Name, PriorityWords(b.BumpedBand, b.Bump), status, tone, why, b.Kind, cols);
+    }
+
+    static (string, Tone) BuildingState(BuildingSnap b, List<CutSnap> cuts)
+        => b.Hole is { } hole ? (hole switch { HolePhase.Open => "Hull holed", HolePhase.Shut => "Holed, shut", HolePhase.Curing => "Patch curing", _ => "Filling with air" }, hole <= HolePhase.Shut ? Tone.Critical : Tone.Notice)
+            : b.WornOut ? ("Broken", Tone.Critical) : b.Wear.Any(w => w.Broken) ? ("Part broken", Tone.Critical)
+            : b.ShutDown ? ("Shut down", Tone.Notice) : b.Off ? (b.Beds > 0 ? "Off, heat stays on" : "Switched off", Tone.Notice)
+            : Why.WarmingUp(b) ? ("Warming up", Tone.Good)
+            : b.Heat is { } hv && (hv.TempK < hv.LifeSupportFloorK - 0.5 || hv.TempK > hv.CoolAboveK + 2) ? (hv.TempK < hv.LifeSupportFloorK ? "Cold" : "Hot", Tone.Warning)
+            : cuts.Count > 0 ? (cuts.Any(c => c.GotPerS <= 1e-12) && b.Parts.All(p => p.Run <= 0) ? "Stopped" : "Running short", Tone.Warning)
+            : b.Parts.Count > 0 && b.Parts.All(p => p.Run <= 0) ? ("Idle", Tone.Calm) : ("Running", Tone.Good);
+
+    /// <summary>What goes in (sign -1) or comes out (+1), summed per resource, power first; gas let out to Mars goes in the hover. Null when nothing does.</summary>
+    static DeckColumn? FlowColumn(string head, BuildingSnap b, int sign)
+    {
+        const int most = 5;
+        var rows = new List<DeckRow>();
+        foreach (var g in b.Flows.Where(x => !x.Vent && x.PerS * sign > 0).GroupBy(x => x.Resource).OrderByDescending(g => g.Key == "power").ThenByDescending(g => Math.Abs(g.Sum(x => x.PerS))))
+        {
+            string tip = string.Join("\n", g.Select(x => $"{x.Part}: {Flow(g.Key, Math.Abs(x.PerS))}"));
+            if (sign > 0 && g.Key != "power" && b.Labels.TryGetValue(g.Key, out var lab) && lab.Store.Length > 0) tip += $"\nGoes into the {lab.Store}";
+            rows.Add(new DeckRow(Cap(Why.Res(b.Labels, g.Key)), Flow(g.Key, Math.Abs(g.Sum(x => x.PerS))), Tone.Calm, tip));
+        }
+        if (rows.Count > most)
+        {
+            var rest = rows.Skip(most - 1).ToList();
+            rows = rows.Take(most - 1).Append(new DeckRow($"{rest.Count} more", "", Tone.Calm, string.Join("\n", rest.Select(r => $"{r.Left}: {r.Right}")))).ToList();
+        }
+        return rows.Count == 0 ? null : new DeckColumn(head, rows);
+    }
+
+    static List<DeckRow> RoomRows(ColonySnapshot s, BuildingSnap b)
+    {
+        var rows = new List<DeckRow>();
+        if (b.Beds > 0)
+            rows.Add(new DeckRow("Bunks taken", string.Format(Inv, "{0} of {1}", b.BedsTaken, b.Beds), b.BedsTaken > b.Beds ? Tone.Warning : Tone.Calm,
+                "Each colonist has a bunk in one home: they sleep there and eat at its galley. A newcomer takes the first free bunk") { Bar = b.BedsTaken / (double)b.Beds });
+        if (b.Heat is { } v)
+        {
+            rows.Add(new DeckRow("Temperature", string.Format(Inv, "{0:0} °C", v.TempK - 273.15), Why.WarmingUp(b) ? Tone.Calm : TempTone(v.TempK, v), HeatTip(v)));
+            double got = v.HeaterLsW + v.HeaterComfortW, ask = v.HeaterLsAskW + v.HeaterComfortAskW;
+            if (ask > 1) rows.Add(new DeckRow("Heater", got < ask * 0.999 ? string.Format(Inv, "{0:0.0} of {1:0.0} kW", got / 1000, ask / 1000) : string.Format(Inv, "{0:0.0} kW", got / 1000), got < ask * 0.999 ? Tone.Warning : Tone.Calm, HeatTip(v)));
+        }
+        if (!double.IsNaN(b.ShieldGcm2))
+            rows.Add(new DeckRow("Cosmic rays", string.Format(Inv, "{0:0} mSv", b.DoseMsvYr), b.DoseMsvYr > b.OpenDoseMsvYr * 0.5 ? Tone.Notice : Tone.Good,
+                (b.CoverM > 0 ? string.Format(Inv, "A year inside, under {0:0.#} m of soil", b.CoverM) : "A year inside. No soil over it, so little is stopped")
+                + string.Format(Inv, ". On the open ground it is {0:0} mSv a year (Curiosity measured it). The career limit is {1:0} mSv", b.OpenDoseMsvYr, s.DoseLimitMsv)));
+        return rows;
+    }
+
+    /// <summary>What it holds, the fullest first. Empty shelves are counted in one line: a cargo pad has one for every kit Earth sells.</summary>
+    static List<DeckRow> HoldRows(BuildingSnap b)
+    {
+        string Amount(StoreSnap st) => st.Resource == "power" ? string.Format(Inv, "{0:0} of {1:0} kWh", st.Level / 3.6e6, st.Capacity / 3.6e6)
+            : st.Capacity >= 10000 ? $"{Mass(st.Level)} of {Mass(st.Capacity)}" : string.Format(Inv, "{0:0} of {1:0} kg", st.Level, st.Capacity);
+        var rows = new List<DeckRow>();
+        bool pad = b.Stores.Count > 8;
+        foreach (var st in b.Stores.Where(x => !pad || x.Level >= 0.5).OrderByDescending(x => pad ? x.Level : 0))
+            rows.Add(new DeckRow(st.Name, st.Resource == "power" ? string.Format(Inv, "{0:0} kWh", st.Level / 3.6e6) : Mass(st.Level), Tone.Calm, $"{st.Name}: {Amount(st)}") { Bar = pad || st.Capacity <= 0 ? null : Math.Clamp(st.Level / st.Capacity, 0, 1) });
+        if (pad && rows.Count == 0) rows.Add(new DeckRow("Empty: the next ship fills it", ""));
+        return rows;
+    }
+
+    static List<DeckRow> StateRows(BuildingSnap b, List<CutSnap> cuts)
+    {
+        var rows = new List<DeckRow>();
+        // what it is short of, once per thing
+        foreach (var g in cuts.Where(c => c.Reason != CutWhy.InputShort && c.AskedPerS > 0).GroupBy(c => c.Resource))
+            rows.Add(new DeckRow($"Short of {Why.Res(b.Labels, g.Key)}", string.Format(Inv, "gets {0:0}%", g.Sum(c => c.GotPerS) / g.Sum(c => c.AskedPerS) * 100), Tone.Warning,
+                string.Join("\n", g.Select(c => $"{c.Part}: {Flow(c.Resource, c.GotPerS)} of {Flow(c.Resource, c.AskedPerS)}"))));
+        if (!b.Off && b.Parts.Count > 0)
+        {
+            // its machines: one line when there is one, the hover lists them all
+            string all = string.Join("\n", b.Parts.Select(p => string.Format(Inv, "{0}: {1:0}%", p.Name, p.Run * 100)));
+            var on = b.Parts.Where(p => p.Run > 0).ToList();
+            rows.Add(b.Parts.Count == 1 ? new DeckRow("Working at", string.Format(Inv, "{0:0}%", b.Parts[0].Run * 100), Tone.Calm, all) { Bar = Math.Clamp(b.Parts[0].Run, 0, 1) }
+                : new DeckRow("Machines on", $"{on.Count} of {b.Parts.Count}", Tone.Calm, all));
+        }
+        if (b.Wear.Count > 0)
+        {
+            var w = b.Wear.MinBy(x => x.Condition)!;
+            string tip = string.Join("\n", b.Wear.OrderBy(x => x.Condition).Select(x => string.Format(Inv, "{0}: {1}{2}", x.Part, x.Broken ? "broken" : string.Format(Inv, "{0:0}%", x.Condition * 100),
+                x.Repair != null ? ", " + Why.Repair(x) : WearLeft(x, ", breaks in {0:0} sols") ?? "")));
+            rows.Add(new DeckRow(b.Wear.Count > 1 ? "Most worn part" : "Condition", w.Broken ? "broken" : string.Format(Inv, "{0:0}%", w.Condition * 100), w.Broken ? Tone.Critical : w.Worn ? Tone.Warning : Tone.Calm, tip) { Bar = Math.Clamp(w.Condition, 0, 1) });
+            if (w.Repair != null) rows.Add(new DeckRow(Sentence(Why.Repair(w)), "", Tone.Notice));
+        }
+        if (b.Cleaning != null || b.Dust < 0.995)
+            rows.Add(new DeckRow("Clear of dust", string.Format(Inv, "{0:0}%", b.Dust * 100), b.Cleaning != null ? Tone.Notice : Tone.Calm, b.Cleaning != null ? Sentence(Why.Clean(b.Cleaning)) : "The crew wipe it when a tenth of its output is gone") { Bar = Math.Clamp(b.Dust, 0, 1) });
+        if (b.Ground is { } gr)
+            rows.Add(new DeckRow($"Left in the ground", Mass(gr.LeftKg), gr.LeftKg <= 0 ? Tone.Warning : gr.LeftKg < gr.CapKg * 0.2 ? Tone.Notice : Tone.Calm,
+                $"{gr.Name} held {Mass(gr.CapKg)} of {Why.Res(b.Labels, gr.Yield)} at the start; every digger on it shares what is left") { Bar = gr.CapKg > 0 ? Math.Clamp(gr.LeftKg / gr.CapKg, 0, 1) : null });
+        if (b.Radiator is { } rad)
+        {
+            if (rad.PanelsFull > 0)
+                rows.Add(new DeckRow("Radiator panels", $"{rad.Panels} of {rad.PanelsFull}", rad.Panels < rad.PanelsFull ? Tone.Notice : Tone.Calm,
+                    string.Format(Inv, "They let it run up to {0:0} of {1:0} kW. Each one more, close by, lets it run harder", rad.AllowedW / 1000, rad.RatedW / 1000)) { Bar = Math.Clamp(rad.Panels / (double)rad.PanelsFull, 0, 1) });
+            else if (rad.Capped) rows.Add(new DeckRow("Held back by its heat", string.Format(Inv, "{0:0.0} kW", rad.CapacityW / 1000), Tone.Warning, "Its radiator can shed no more, so the output is held to that"));
+        }
+        return rows;
+    }
+
+    /// <summary>Who works at a building, and who is on the way to it (or busy for it elsewhere: at the pad for its kit), by name.</summary>
+    public static DeckColumn? WorkersAt(ColonySnapshot s, BuildingSnap b)
+    {
+        var here = new List<DeckRow>();
+        var coming = new List<DeckRow>();
+        foreach (var c in s.Colonists)
+        {
+            if (!c.Alive || c.JobFor != b.Id && c.SeatId != b.Id) continue;
+            bool forIt = c.JobFor == b.Id && c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest);
+            if (!forIt && c.SeatId != b.Id) continue;
+            bool at = forIt && c.AtId == b.Id && c.Doing != CrewDoing.Walking;
+            string what = !forIt ? SeatState(c, b) : at && c.Doing == CrewDoing.Operating ? "working" : forIt && !at && c.Doing == CrewDoing.Walking ? "on the way" : Status(c, s.TimeS);
+            (at ? here : coming).Add(new DeckRow(c.Name, what, c.HasOrder ? Tone.Notice : Tone.Calm, c.SeatId == b.Id ? "You gave them this place: they come back to it after meals and sleep" : Cards.Colonist(s, c).Why, "crew:" + c.Index));
+        }
+        var rows = new List<DeckRow>();
+        if (b.OperateSeats > 0)
+            rows.Add(new DeckRow("At work", string.Format(Inv, "{0} of {1}", b.Operating, b.OperateSeats), b.Operating == 0 ? Tone.Notice : b.Operating < b.OperateSeats ? Tone.Calm : Tone.Good,
+                "Crew come by themselves when there is work here. To give somebody a fixed place, pick them and right click this building") { Bar = Math.Clamp(b.Operating / (double)b.OperateSeats, 0, 1) });
+        else if (here.Count == 0 && coming.Count == 0) return null;
+        const int most = 5;
+        var all = here.Concat(coming).ToList();
+        rows.AddRange(all.Take(all.Count > most ? most - 1 : most));
+        if (all.Count > most) rows.Add(new DeckRow($"{all.Count - most + 1} more", "", Tone.Calm, string.Join("\n", all.Skip(most - 1).Select(r => $"{r.Left}: {r.Right}"))));
+        return new DeckColumn("WORKERS", rows);
+    }
+
+    public static DeckCard Colonist(ColonySnapshot s, CrewMemberSnap c)
+    {
+        var card = Cards.Colonist(s, c);   // the why line and where they are come from the one card
+        Tone T(double v) => v < 0.25 ? Tone.Critical : v < 0.5 ? Tone.Warning : Tone.Calm;
+        DeckRow Need(string name, double v, Tone tone, string tip = "") => new(name, string.Format(Inv, "{0:0}%", v * 100), tone, tip) { Bar = Math.Clamp(v, 0, 1) };
+        var body = new List<DeckRow>
+        {
+            Need("Air", c.O2, T(c.O2)), Need("Water", c.Water, T(c.Water)), Need("Food", c.Food, T(c.Food)),
+            Need("Rest", c.Sleep, c.WorkSpeed < 0.8 ? Tone.Warning : c.WorkSpeed < 1 - 1e-9 ? Tone.Notice : Tone.Calm, c.WorkSpeed < 1 - 1e-9 ? string.Format(Inv, "Works at {0:0}% speed until rested", c.WorkSpeed * 100) : "Rested: works at full speed"),
+            Need("Warmth", c.Warm, T(c.Warm), double.IsNaN(c.HomeK) ? "" : $"Their home's air: {Cdeg(c.HomeK)}"),
+        };
+        var life = new List<DeckRow>
+        {
+            Need("Company", c.Company, Tone.Calm, "Comes back at meals and in free time with others. Low, it weighs on their mood and harms nobody"),
+            Need("Comfort", c.Comfort, Tone.Calm, "A bunk of their own, room to live in, a warm home"),
+            Need("Clean", c.Clean, Tone.Calm, "Wet wipes keep it at half; somewhere to wash does the rest"),
+        };
+        if (c.Alive)
+        {
+            string home = s.Buildings.FirstOrDefault(b => b.Id == c.HomeId)?.Name ?? c.HomeId;
+            life.Add(new DeckRow("Home", c.HasBed ? home : "no bunk", c.HasBed ? Tone.Calm : Tone.Notice, c.HasBed ? "Their own bunk: they sleep here and eat at its galley" : $"No free bunk when they landed: they sleep crowded in {home} until one frees"));
+            life.Add(new DeckRow("Cosmic rays", string.Format(Inv, "{0:0} mSv", c.DoseMsv), c.DoseMsv > s.DoseLimitMsv ? Tone.Warning : Tone.Calm,
+                string.Format(Inv, "Since they landed. {0:0.#} mSv a year where they are now; the career limit is {1:0} mSv", c.DoseRateMsvYr, s.DoseLimitMsv)));
+        }
+        Tone tone = !c.Alive ? Tone.Critical : card.Why.StartsWith("Low", StringComparison.Ordinal) || card.Why.StartsWith("Stuck", StringComparison.Ordinal) ? Tone.Warning
+            : c.ByYou || !double.IsNaN(c.BadDayEndS) ? Tone.Notice : Tone.Good;
+
+        // now and next: what they do, then the clock of their day
+        var now = new List<DeckRow>();
+        foreach (var line in card.Lines)
+        {
+            if (line.StartsWith("O2 ", StringComparison.Ordinal) || line.StartsWith("Home: ", StringComparison.Ordinal)) continue;
+            if (!line.StartsWith("Next: ", StringComparison.Ordinal)) { now.Add(new DeckRow(line, "")); continue; }
+            foreach (var bit in line[6..].Split(" · "))
+                now.Add(bit.IndexOf(" at ", StringComparison.Ordinal) is var k && k > 0 && bit.Length == k + 9 ? new DeckRow(Cap(bit[..k]), bit[(k + 4)..]) : new DeckRow("Then " + bit, ""));
+        }
+        var work = new List<DeckRow>();
+        for (int w = 0; w < WorkKind.Names.Length && !c.Child; w++)
+        {
+            int level = c.Priorities.Count > w ? c.Priorities[w] : WorkKind.Normal;
+            work.Add(new DeckRow(Cap(WorkKind.Names[w]), LevelWord(level), level == WorkKind.Never ? Tone.Notice : level == 1 ? Tone.Good : Tone.Calm, "How soon they take this work. Set it in the Jobs tab (J)"));
+        }
+        var cols = new List<DeckColumn>();
+        if (OrderRows(s, c) is { Count: > 0 } order) cols.Add(new DeckColumn("YOUR ORDER", order));
+        cols.Add(new("NOW AND NEXT", now));
+        cols.Add(new("BODY", body));
+        if (c.Alive) { cols.Add(MoodColumn(s, c)); cols.Add(new("LIFE", life)); }
+        if (work.Count > 0) cols.Add(new("WORK", work));
+        string who = c.Traits.Count > 0 ? string.Join(", ", c.Traits.Select(t => t.Label)) : "Colonist";
+        if (c.Child) who = string.Format(Inv, "Child, {0} old · {1}", Sols(s.Sol - c.BornSol), who); else if (!double.IsNaN(c.BornSol)) who = "Mars-born · " + who;
+        return new DeckCard(c.Name, c.Outside ? who + " · in a suit outside" : who, Sentence(Status(c, s.TimeS)), tone, card.Why, "crew", cols);
+    }
+
+    /// <summary>A work level as a word: a bare 2 says nothing to somebody who has not read the key.</summary>
+    public static string LevelWord(int level) => level switch { WorkKind.Never => "never", 1 => "first", 3 => "last", _ => "normal" };
+
+    // ---- the Colony tab -------------------------------------------------------------------------------------------
+
+    /// <summary>The colony at a glance: people first, then what the strip above does not say (each store's fill, the plants' racks).</summary>
+    public static IReadOnlyList<DeckColumn> Colony(ColonySnapshot s, ForecastSnapshot? f)
+    {
+        var st = Stores(s);
+        int working = 0, asleep = 0, outside = 0;
+        foreach (var c in s.Colonists)
+        {
+            if (!c.Alive) continue;
+            if (c.Doing == CrewDoing.Sleeping) asleep++;
+            else if (c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest or CrewJob.Go or CrewJob.Use)) working++;
+            if (c.Outside) outside++;
+        }
+        var crew = new List<DeckRow>
+        {
+            new("Working", $"{working} of {s.Crew.Alive}", Tone.Calm, $"{asleep} asleep, the rest eat, rest or have time off"),
+            new("Outside in suits", outside.ToString(Inv)),
+        };
+        if (s.Crew.Alive > 0)
+        {
+            var mood = ColonyMoodRow(s);
+            crew.Insert(0, new DeckRow("Mood", MoodName(s.Crew.Feeling), mood.Tone, mood.Right + ". " + mood.Tip) { Bar = Math.Clamp(s.Crew.Mood, 0, 1) });
+            if (ColonyCause(s) is { Length: > 0 } cause) crew.Insert(1, new DeckRow("On their minds: " + cause, "", Tone.Calm, mood.Tip));
+        }
+        if (s.Crew.Dead > 0) crew.Add(new DeckRow("Dead", s.Crew.Dead.ToString(Inv), Tone.Critical));
+        if (s.Colonists.Where(c => c.Alive && !double.IsNaN(c.DueSol)).ToList() is { Count: > 0 } due)
+            crew.Add(new DeckRow("Babies on the way", string.Format(Inv, "{0}, sol {1:0}", due.Count, due.Min(c => c.DueSol)), Tone.Good, string.Join(", ", due.OrderBy(c => c.DueSol).Take(6).Select(c => $"{c.Name} sol {c.DueSol:0}"))));
+        else if (BabyRow(s) is { } babies && crew.Count < 4) crew.Add(babies);
+
+        var power = new List<DeckRow>
+        {
+            new("Battery", string.Format(Inv, "{0:0}%", s.BatteryFrac * 100), Tone.Calm, string.Format(Inv, "{0:0.0} of {1:0.0} kWh", s.BatteryFrac * s.BatteryCapacityJ / 3.6e6, s.BatteryCapacityJ / 3.6e6)) { Bar = Math.Clamp(s.BatteryFrac, 0, 1) },
+            new("Made", Kw1(s.GenerationW)),
+            new("Used", Kw1(s.LoadW)),
+        };
+        int shortOf = s.Cuts.Where(c => c.Resource == "power").Select(c => c.BuildingId).Distinct().Count();
+        power.Add(shortOf > 0 ? new DeckRow("Short of power", Plural(shortOf, "building"), Tone.Warning, "The Power tab says which, and why") : new DeckRow("Everything has power", "", Tone.Good));
+
+        DeckRow Store(StoreSnap x, string tip = "") => new(x.Name, Mass(x.Level), x.Level >= x.Capacity * 0.995 && x.Capacity > 0 && tip.Length > 0 ? Tone.Notice : Tone.Calm,
+            $"{x.Name}: {Mass(x.Level)} of {Mass(x.Capacity)}" + (tip.Length > 0 ? ". " + tip : "")) { Bar = x.Capacity > 0 ? Math.Clamp(x.Level / x.Capacity, 0, 1) : null };
+        var stores = new List<DeckRow>();
+        foreach (var l in s.Labels.Values.Where(l => l.Cell is "water" or "food" or "stores").OrderBy(l => l.Cell == "stores").ThenBy(l => l.Order))   // what the crew eat and drink first
+            if (st.TryGetValue(l.Id, out var x) && x.Capacity > 0) stores.Add(Store(x));
+        var plants = new List<DeckRow>();
+        foreach (var l in s.Labels.Values.Where(l => l.Tip.Length > 0))
+            if (st.TryGetValue(l.Id, out var x) && x.Capacity > 0) plants.Add(Store(x, l.Tip));
+
+        var cols = new List<DeckColumn> { new("CREW", crew), new("POWER", power), new("STORES", stores) };
+        if (plants.Count > 0) cols.Add(new DeckColumn("MARS-MADE", plants));
+        if (s.Volumes.Count > 0)
+            cols.Add(new DeckColumn("COLDEST ROOMS", s.Volumes.OrderBy(v => v.TempK).Take(3).Select(v => new DeckRow(v.Name, string.Format(Inv, "{0:0} °C", v.TempK - 273.15), TempTone(v.TempK, null), HeatTip(v)))
+                .Append(new DeckRow("Outside", string.Format(Inv, "{0:0} °C", s.OutsideK - 273.15))).ToList()));
+        return cols;
+    }
+
+    static string Kw1(double w) => string.Format(Inv, "{0:0.0} kW", w / 1000);
+}

@@ -74,14 +74,14 @@ public static class Why
                 return b.Using > 0 ? $"{b.Name}: {b.Using} of {b.UseSpots} spots taken"
                     : b.UseHeld != PlaceHold.None ? $"{b.Name} is kept empty: " + (b.UseHeld switch { PlaceHold.Water => "clean water is low, drinking comes first", PlaceHold.Dirty => "the recycler is behind, the dirty tank is over half full", _ => "the air is stale, a workout would make it worse" })
                     : $"{b.Name} is free: the crew come in their own time, after a meal or off duty";
-            if (sky.Count == 0 && idle.Count == b.Parts.Count) return $"{b.Name} idle: its stores are at target";
+            if (sky.Count == 0 && idle.Count == b.Parts.Count) return $"{b.Name} idle: its tanks are full enough";
             if (sky.Count == 0 && idle.Count == 0 && eased.Count == 0) return $"{b.Name} running";
             var bits = new List<string>();
             foreach (var p in sky)
                 bits.Add(p.Held == HeldWhy.Dark ? (p.Run <= 1e-9 ? $"{p.Name} waiting for the sun" : string.Format(Inv, "{0} {1:0}% in the sun through its glass", p.Name, p.Run * 100))
                     : p.Run <= 1e-9 ? $"{p.Name} off, the sun lights the crop" : string.Format(Inv, "{0} {1:0}%, filling the sun's gap", p.Name, p.Run * 100));
-            if (eased.Count > 0) bits.Add("eased to its targets: " + string.Join(", ", eased));
-            if (idle.Count > 0) bits.Add("idle at target: " + string.Join(", ", idle));
+            if (eased.Count > 0) bits.Add("slowed down, its tanks are nearly full: " + string.Join(", ", eased));
+            if (idle.Count > 0) bits.Add("not needed now: " + string.Join(", ", idle));
             return $"{b.Name} running ({string.Join("; ", bits)})";
         }
         cuts = machineCuts;
@@ -124,6 +124,25 @@ public static class Why
         return $"{b.Name}: {string.Join("; ", running.Select(x => $"{x.Part.Name} running, {Makes(b.Labels, x.Part)}").Concat(states.Where(x => x.State != null).Select(x => $"{x.Part.Name} {x.State}")))}";
     }
 
+    /// <summary>A plant of several recipes, said short: "Scrap crucible running. Waiting for steel: Spares lathe, Parts bench." Null for any other line.</summary>
+    public static string? PlantShort(BuildingSnap b, IReadOnlyList<CutSnap>? cuts)
+    {
+        if (b.OperateSeats <= 0 || b.Off || b.WornOut) return null;
+        var states = b.Parts.Where(p => p.Operated).Select(p => (p.Name, State: PartState(b, p, cuts))).ToList();
+        if (states.Count < 2) return null;
+        static string Short(string st) => st.IndexOf(" (", StringComparison.Ordinal) is var k && k > 0 ? st[..k] : st;
+        var said = new List<string>();
+        var on = states.Where(x => x.State == null).Select(x => x.Name).ToList();
+        if (on.Count > 0) said.Add($"{string.Join(", ", on)} running.");
+        foreach (var g in states.Where(x => x.State != null).GroupBy(x => Short(x.State!)))
+        {
+            if (g.Key.StartsWith("idle", StringComparison.Ordinal)) continue;   // it has made enough: nothing to say
+            string why = g.Key.StartsWith("waiting: ", StringComparison.Ordinal) ? "Waiting for " + g.Key[9..] : Deck.Sentence(g.Key).Replace(": ", ", ");
+            said.Add(states.Count == g.Count() ? why + "." : $"{why}: {string.Join(", ", g.Select(x => x.Name))}.");
+        }
+        return said.Count > 0 ? string.Join(" ", said) : "It has made enough for now.";
+    }
+
     /// <summary>What one recipe of a plant waits on, or null while it runs as hard as it wants.</summary>
     static string? PartState(BuildingSnap b, PartRunSnap p, IReadOnlyList<CutSnap>? cuts)
     {
@@ -137,10 +156,10 @@ public static class Why
             if (res == "power")
             {
                 var why = main.Reason == CutWhy.InputShort ? main.Cause : main.Reason == CutWhy.MinLoad ? main.Cause : main.Reason;
-                return why == CutWhy.BatteryFloor ? $"waiting: power (battery under the {Band(main.Band)} floor)" : $"waiting: power, {Band(main.Band)} band";
+                return why == CutWhy.BatteryFloor ? $"waiting: power (the battery is low, so {Band(main.Band)} waits)" : "waiting: power";
             }
             var cause = main.Reason is CutWhy.InputShort or CutWhy.MinLoad ? main.Cause : main.Reason;
-            if (cause == CutWhy.BatteryFloor) return $"waiting: {Res(L, res)} (kept for life support: under the {Band(main.Band)} floor)";
+            if (cause == CutWhy.BatteryFloor) return $"waiting: {Res(L, res)} (what is left is kept for life support)";
             return $"waiting: {Res(L, res)} ({StoreName(L, res)} empty)";
         }
         if (p.Want <= 1e-9 || p.Run < p.Want * 0.999 || p.Want < 0.999)
@@ -152,11 +171,11 @@ public static class Why
                 case HeldWhy.Use: return p.Want <= 1e-9 ? "free: nobody is using it now" : string.Format(Inv, "at {0:0}%: some of its spots are free", p.Run * 100);
                 case HeldWhy.Crew:
                     if (b.OperateComing > 0 && p.Want <= 1e-9) return "waiting: crew on the way";
-                    return p.Want <= 1e-9 ? $"waiting: crew ({b.Operating} of {b.OperateSeats} at the seat{(b.OperateSeats == 1 ? "" : "s")})"
-                        : string.Format(Inv, "at {0:0}%: crew ({1} of {2} at the seats)", p.Run * 100, b.Operating, b.OperateSeats);
+                    return p.Want <= 1e-9 ? $"waiting: crew (nobody is working here)"
+                        : string.Format(Inv, "at {0:0}%: {1} of {2} workers here", p.Run * 100, b.Operating, b.OperateSeats);
                 case HeldWhy.Full: return p.Want <= 1e-9 ? $"off: {StoreName(L, res)} full" : string.Format(Inv, "at {0:0}%: {1} nearly full", p.Run * 100, StoreName(L, res));
                 case HeldWhy.NoStore: return $"off: nowhere to put the {Res(L, res)} (no {StoreName(L, res)})";
-                case HeldWhy.Target: return p.Want <= 1e-9 ? $"idle: {Res(L, res)} at its target" : string.Format(Inv, "eased to {0:0}%: {1} near its target", p.Run * 100, Res(L, res));
+                case HeldWhy.Target: return p.Want <= 1e-9 ? $"idle: enough {Res(L, res)} for now" : string.Format(Inv, "at {0:0}%: nearly enough {1}", p.Run * 100, Res(L, res));
                 case HeldWhy.Waits: return $"waiting: the {Res(L, res)} come first, they run low";
                 case HeldWhy.Worn: return string.Format(Inv, "at {0:0}%: worn", p.Run * 100);
                 case HeldWhy.Dark: return p.Want <= 1e-9 ? "waiting: sun (dark)" : string.Format(Inv, "at {0:0}%: the sun through its glass", p.Run * 100);
@@ -213,7 +232,7 @@ public static class Why
             {
                 var c = Cut("Heater (life support)") ?? Cut("Heater (comfort)");
                 string why = c != null ? Reason(b.Labels, c.Reason, c.Cause, c.Band, c.Resource, c.LimitResource)
-                    : v.HeaterLsW < v.HeaterLsAskW * 0.999 - 1 ? "not enough power for the life support band" : "not enough power for the homes band";
+                    : v.HeaterLsW < v.HeaterLsAskW * 0.999 - 1 ? "not enough power" : "not enough power left for homes";
                 return string.Format(Inv, "{0}: heater {1:0.0} of {2:0.0} kW, power cut: {3}", t, got / 1000, asked / 1000, why);
             }
             // a heater at full power is "too small" only while the room still loses more than it gains; a cold room that gains is warming up
@@ -268,7 +287,7 @@ public static class Why
         bool asleep = s != null && s.Crew.Alive > 0 && s.Colonists.Count(c => c.Alive && c.Doing == CrewDoing.Sleeping) * 2 > s.Crew.Alive;
         if (w.Crew > 0)
         {
-            if (tools != null) return $"waiting: power, {Band(tools.Band)} band ({done})";
+            if (tools != null) return $"waiting: power ({done})";
             if (w.Levelling) return string.Format(Inv, "its ground is being levelled, {0:0}%", Math.Floor(100 * w.Level));
             return w.Down ? $"being taken down, {pct}" : $"being built, {pct}";
         }
@@ -283,7 +302,7 @@ public static class Why
             // the work goes only as far as the kit here lets it: say both, so 1400 of 2500 kg is not read as the progress
             string here = string.Format(Inv, "{0:0} of {1:0} kg here, {2} built", wall.HaveKg, wall.NeedKg, pct);
             var cut = cuts?.FirstOrDefault(c => c.Part == (wall.IsKit ? "Kit" : wall.Name) && c.GotPerS < c.AskedPerS * 0.999);
-            if (cut != null) return $"waiting: {what}, {Band(cut.Band)} band ({here})";
+            if (cut != null) return $"waiting: {what} ({here})";
             if (wall.Haulers + wall.Waiting > 0 || wall.CarriedKg > 0) return $"crew carrying the {what} ({here})";
             if (!wall.HasSource) return $"waiting: {what} (no {StoreName(b.Labels, wall.Resource)} at this site; {here})";
             if (wall.KitClaimed) return $"waiting: kit (the one on the pad goes to an older site first; {here})";
@@ -325,10 +344,10 @@ public static class Why
 
     static string Reason(IReadOnlyDictionary<string, ResourceLabel> L, CutWhy reason, CutWhy cause, string band, string resource, string? limit) => reason switch
     {
-        CutWhy.BatteryFloor => resource == "power" ? $"battery under {Band(band)} floor" : $"{Res(L, resource)} under the {Band(band)} floor (kept for life support)",
-        CutWhy.Short => $"not enough {Res(L, resource)} for the {Band(band)} band",
+        CutWhy.BatteryFloor => resource == "power" ? $"the battery is low, so {Band(band)} waits" : $"the {Res(L, resource)} left is kept for life support",
+        CutWhy.Short => $"not enough {Res(L, resource)}",
         CutWhy.StoreRate => "battery can't discharge any faster",
-        CutWhy.MinLoad => $"{Reason(L, cause, CutWhy.None, band, resource, null)} (its share was under its minimum load)",
+        CutWhy.MinLoad => $"{Reason(L, cause, CutWhy.None, band, resource, null)} (too little to start it)",
         CutWhy.InputShort => $"short of {Res(L, limit ?? resource)}" + (cause is CutWhy.None or CutWhy.InputShort ? "" : $" ({Reason(L, cause, CutWhy.None, band, limit ?? resource, null)})"),
         _ => "cut",
     };

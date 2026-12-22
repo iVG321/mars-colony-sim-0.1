@@ -169,8 +169,8 @@ public sealed partial class DeckBody : Control
             "goals" => "What Earth pays for. Each goal pays once.",
             "earth" => "Click buys. On the next launch, right click takes one off.",
             "build" => placing != null ? "" : "Click one, then click the ground. The crew do the rest.",
-            "power" => "Who gets power first, left to right. Click a building to move it.",
-            "jobs" => "1 first, 2 normal, 3 last, – never. Click changes it; a column's head changes everyone.",
+            "power" => "When power runs short, the left goes first. Click a building to move it.",
+            "jobs" => "Click a word to change it. Click a heading to change everyone.",
             _ => "Hover the numbers up top for more.",
         });
         float w = Size.X, tabTop = (Small ? 21 : 23) + 6;
@@ -246,7 +246,7 @@ public sealed partial class DeckColumns : Control
     const float Gap = 18, HeadH = 17;
     const int MostWrap = 3;
     int FontSize => Small ? 13 : 14;
-    float Line => Small ? 17 : 19;
+    float Line => Small ? 18 : 20;
 
     public override void _GuiInput(InputEvent e)
     {
@@ -346,6 +346,12 @@ public sealed partial class DeckColumns : Control
                 var wordInk = plain ? ink : MetalPaint.InkDim.Lerp(ink, row.Tone == Tone.Calm ? 0.25f : 0.6f);
                 for (int l = 0; l < lines; l++) MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y - 4 + l * line), words[l], size, wordInk);
                 if (!plain) MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + w - MetalPaint.Width(MetalPaint.Bold, row.Right, size), y - 4), row.Right, size, ink);
+                if (row.Bar is { } bar)
+                {
+                    float by = y + (lines - 1) * line - 1.5f;
+                    DrawRect(new Rect2(x, by, w, 2.5f), new Color(1, 1, 1, 0.10f));
+                    DrawRect(new Rect2(x, by, w * (float)Math.Clamp(bar, 0, 1), 2.5f), (row.Tone == Tone.Calm ? MetalPaint.Teal : ink) with { A = 0.75f });
+                }
                 var r = new Rect2(x, y - line, w, line * lines);
                 if (row.Tip.Length > 0 || lines < words.Count || words[^1].EndsWith('…')) _tips.Add((r, row.Tip.Length > 0 ? row.Tip : row.Left));
                 if (row.Pick != null) _picks.Add((r, row.Pick));

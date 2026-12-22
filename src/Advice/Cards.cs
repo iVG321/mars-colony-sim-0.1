@@ -140,7 +140,6 @@ public static class Cards
     /// <summary>Why they do what they do: the player's order, the colony's work, the clock (bed, a meal), or nothing to do.</summary>
     static string Reason(ColonySnapshot s, CrewMemberSnap c, Dictionary<string, BuildingSnap> byId, string jobFor)
     {
-        string band = c.JobFor != null && byId.TryGetValue(c.JobFor, out var jb) && jb.BumpedBand is { } bb ? $", {Why.Band(bb)} band" : "";
         // standing at the pad with empty hands: what the load waits on (the queue, an older site, an empty pad, the band)
         if (c.Doing == CrewDoing.Hauling && c.CarryKg <= 0 && AtSource(s, c) && c.JobFor != null && byId.TryGetValue(c.JobFor, out var site) && site.Work is { } w)
         {
@@ -167,16 +166,16 @@ public static class Cards
             CrewJob.Use => c.Doing == CrewDoing.Exercising || c.Doing != CrewDoing.Washing && byId.TryGetValue(c.JobFor ?? "", out var ub) && ub.UseKind == PlaceUse.Exercise
                 ? $"Their own time: a workout in {jobFor}; it burns more air, food and water" : $"Their own time: a wash in {jobFor}, once a sol or so",
             CrewJob.Eat => "Meal time: three meals a sol at the home's table",
-            CrewJob.Build => $"Colony work: {jobFor} is a site with kit to build{band}",
-            CrewJob.Haul => $"Colony work: {jobFor} needs its kit carried from the pad{band}",
-            CrewJob.Operate => $"Colony work: {jobFor} runs only with crew at its seat{band}",
-            CrewJob.Repair or CrewJob.Spares => $"Colony work: {jobFor} has a worn part or dust{band}",
+            CrewJob.Build => $"Colony work: {jobFor} is a site with kit to build",
+            CrewJob.Haul => $"Colony work: {jobFor} needs its kit carried from the pad",
+            CrewJob.Operate => $"Colony work: {jobFor} runs only with crew at its seat",
+            CrewJob.Repair or CrewJob.Spares => $"Colony work: {jobFor} has a worn part or dust",
             CrewJob.Tend => $"A chore: {jobFor}'s racks want tending",
             _ when c.Sick => "Radiation sickness: in bed till it passes",
             _ => c.Napping && c.Doing == CrewDoing.Sleeping ? "Tired out: in bed until rested, whatever the hour"
                 : c.Doing == CrewDoing.Sleeping ? "Night: in bed until morning"
                 : c.Doing == CrewDoing.Chore ? "A chore: a look round the outside buildings"
-                : "Off duty: no colony work for them now (place a site, or give an order)",
+                : "Nothing to do right now. Place a building, or give them an order",
         };
     }
 
@@ -211,7 +210,7 @@ public static class Cards
         bool Can(int w) => c.Priorities.Count <= w || c.Priorities[w] != 0;
         var work = s.Buildings.Where(b => b.Site == site && b.Work is { Down: false } w && b.Id != c.JobFor && ((Can(0) && w.Crew < w.Seats) || (Can(1) && w.KitKg < w.KitNeedKg)))
             .OrderBy(b => Array.IndexOf(s.Bands, b.BumpedBand ?? b.Band)).FirstOrDefault();
-        if (work != null) parts.Add($"{work.Name} site{(work.BumpedBand is { } bb ? $" ({Why.Band(bb)} band)" : "")}");
+        if (work != null) parts.Add($"{work.Name} site");
         if (!double.IsNaN(c.NextMealH)) parts.Add($"{MealName(c.NextMealH)} at {Clock(c.NextMealH)}");
         if (!double.IsNaN(c.BedH)) parts.Add($"bed at {Clock(c.BedH)}");
         return string.Join(" · ", parts);
