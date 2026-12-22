@@ -5,8 +5,8 @@ using MarsColony.World;
 namespace MarsColony.View;
 
 /// <summary>
-/// The building being placed: its real model, see-through green where it fits and red where it does not, its footprint and its clearance ring
-/// drawn on the ground, the blocker outlined in red, and the placement rule's words over it ("too close to Wind turbine: move it 5 m off (needs 80 m)"). The
+/// The building being placed: its real model, see-through green where it fits and red where it does not, its footprint and the ground
+/// its neighbours keep free of it drawn on the ground, the blocker outlined in red, and the placement rule's words over it ("too close to Wind turbine: move it 5 m off (needs 80 m)"). The
 /// On a slope it stands at the level its ground will be made to, and the ground it needs shows what that takes: amber where soil comes off, blue
 /// where it goes on, deeper colour for more (a room that docks takes its neighbour's floor level, so it may be all one or the other). The
 /// words and the colour come from the same check the sim runs on the order (Placement.Check through the Host); the ghost decides nothing.
@@ -105,8 +105,8 @@ public sealed partial class Ghost : Node3D
         var soilKey = (x, y, hx, hy, (double)z, OnLand.Now);
         _soil.Visible = check.Ok && check.Level.WorkS > 0;
         if (_soil.Visible && soilKey != _soilKey) { _soilKey = soilKey; _soil.Mesh = CutAndFill(x, y, hx, hy, z); }
-        // against the blocker, the gap it needs; the tint (KeptGround) says the rest
-        double ring = check.Problem == PlaceProblem.Clearance ? check.NeedM : def.Pressurised ? def.Clearance.All : 0;
+        // a room's own ring; for the rest the tint (KeptGround) shows the ground they need
+        double ring = !def.Pressurised ? 0 : check.Problem == PlaceProblem.Clearance ? check.NeedM : def.Clearance.All;
         _ring.Visible = ring > 0.05;
         if (_ring.Visible)
         {
@@ -126,7 +126,7 @@ public sealed partial class Ghost : Node3D
         _label.Position = new Vector3((float)x, z + height + 1.5f, (float)-y);
     }
 
-    const double KeptReachM = 26, KeptStepM = 6, KeptCellM = 0.5;
+    const double KeptReachM = 26, KeptStepM = 6, KeptCellM = 0.25;
 
     /// <summary>The ground round the ghost that the buildings near it keep free of this kind (Placement.KeptClear), tinted: it fits wherever its
     /// footprint stays off the tint. Made again only when the kind, its turn or the layout changes, or the ghost has moved a few metres on.</summary>
@@ -144,17 +144,21 @@ public sealed partial class Ghost : Node3D
         var tint = new bool[n * n];
         foreach (var b in s.Buildings)
         {
-            double far = KeptReachM + Math.Max(b.HalfX, b.HalfY) + Math.Max(def.Clearance.Largest, data.Buildings[b.Kind].Clearance.Largest);
-            if (Math.Abs(b.X - x) > far + KeptStepM || Math.Abs(b.Y - y) > far + KeptStepM) continue;
+            // only the cells its ring can reach
+            double ring = Math.Max(def.Clearance.Largest, data.Buildings[b.Kind].Clearance.Largest);
+            int Cell(double at, double from) => (int)Math.Clamp(Math.Floor((at - from) / KeptCellM), -1, n);
+            int i0 = Math.Max(0, Cell(b.X - b.HalfX - ring, x0)), i1 = Math.Min(n - 1, Cell(b.X + b.HalfX + ring, x0));
+            int j0 = Math.Max(0, Cell(b.Y - b.HalfY - ring, y0)), j1 = Math.Min(n - 1, Cell(b.Y + b.HalfY + ring, y0));
             var o = new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg);
-            for (int k = 0; k < tint.Length; k++)
-                if (!tint[k]) tint[k] = Placement.KeptClear(data, def, rot, o, x0 + (k % n + 0.5) * KeptCellM, y0 + (k / n + 0.5) * KeptCellM);
+            for (int j = j0; j <= j1; j++)
+                for (int i = i0; i <= i1; i++)
+                    if (!tint[j * n + i]) tint[j * n + i] = Placement.KeptClear(data, def, rot, o, x0 + (i + 0.5) * KeptCellM, y0 + (j + 0.5) * KeptCellM);
         }
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         bool any = false;
         Vector3 On(double px, double py) => new((float)px, OnLand.At(px, py) + 0.05f, (float)-py);
-        const int Longest = 8;   // cells in one strip, short enough to lie on a slope
+        const int Longest = 16;   // cells in one strip, short enough to lie on a slope
         for (int j = 0; j < n; j++)
             for (int i = 0; i < n; i++)
             {
