@@ -287,8 +287,8 @@ public partial class GameSession : Node3D
         AddChild(_siteMarks);
         _ghost = new Ghost();
         AddChild(_ghost);
-        _rig = new CameraRig { Ground = (x, z) => OnLand.At(x, -z) };
-        AddChild(_rig);
+        _rig = new CameraRig { ProcessPriority = -1, Ground = (x, z) => OnLand.At(x, -z) };
+        AddChild(_rig);   // it moves before this node's own frame, so what is drawn is picked for where the camera is now
         string cam = args.TryGetValue("cam", out var cm) ? cm : "base";
         Frame(cam);
         // a normal start: the old game's isometric view on the base (its default since 2026-10-07); --preset top looks straight down
@@ -358,7 +358,7 @@ public partial class GameSession : Node3D
         _hud.MapPicked += xy => _rig.Focus = new Vector3(xy.X, 0, -xy.Y);
         _rig.Frozen = _frozen;
         if (_thumbOnly || args.ContainsKey("no-hud")) { _hud.Visible = false; _marker.Visible = false; }   // --no-hud: the picture alone
-        if (args.ContainsKey("opening")) AddChild(_opening = new Opening(_rig, _hud, s.Colonists.Select(c => c.Name).ToArray()));
+        if (args.ContainsKey("opening")) AddChild(_opening = new Opening(_rig, _hud, _world, OpeningFrom, s.Colonists.Select(c => c.Name).ToArray()));
         if (_backdrop)
         {
             _hud.Visible = _scout.Visible = _siteMarks.Visible = _labels.Visible = false;   // the picture alone
@@ -383,6 +383,7 @@ public partial class GameSession : Node3D
     const float MenuYawDeg = 42, MenuPitchDeg = 7, MenuSwingDeg = 6;
     float _menuDistance;
     static readonly (float, float) MenuSun = (1.6f, 266f);
+    static readonly (Vector3, float, float, float) OpeningFrom = (new Vector3(-3, 0, -2), 34, 42, 5);   // near the title's picture, the base in the middle
 
     void Frame(string cam)
     {
@@ -809,7 +810,8 @@ public partial class GameSession : Node3D
         if (_backdrop && _menuDistance > 0) _rig.Glide(MenuFocus, _menuDistance, MenuYawDeg + MenuSwingDeg * Mathf.Sin((float)_clock * 0.035f), MenuPitchDeg);
         if (_opening is { Playing: true })
         {
-            _opening.Move(delta);
+            _opening.Move(delta, (float)s.SunElevationDeg, (float)s.SunAzimuthDeg);
+            _world.Apply(s);   // its sun climbs every frame, not once a tick
             _scout.Visible = _siteMarks.Visible = _labels.Visible = !_opening.Playing;   // no rings or names in the first shot
         }
         _world.Haze(_rig.ViewDistance);
@@ -824,7 +826,8 @@ public partial class GameSession : Node3D
         _wear.Feet(s.Feet);
         (_base ??= new BaseSheet(_world.Terrain)).Apply(s, _buildings);
         // roofs come off when the camera is close (to see the crew inside), until R pins them
-        if (!_roofsPinned && (_rig.ViewDistance < RoofsOffBelowM) != _buildings.Cutaway) _buildings.SetCutaway(_rig.ViewDistance < RoofsOffBelowM);
+        bool roofsOff = _rig.ViewDistance < RoofsOffBelowM && _opening is not { RoofsOn: true };
+        if (!_roofsPinned && roofsOff != _buildings.Cutaway) _buildings.SetCutaway(roofsOff);
         SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
         _buildings.See(); _locks.See();
         _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night, _buildings.Cutaway);
