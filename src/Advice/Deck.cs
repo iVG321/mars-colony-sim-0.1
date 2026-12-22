@@ -541,7 +541,7 @@ public static partial class Deck
                     w.SparesKg, w.Repair != null ? $"; repair: {Why.Repair(w)}" : "")));
         if (b.Pool is { } pool && data != null) PoolRows(s, data, b, pool, state);
         if (b.Ground is { } gr)
-            state.Add(new DeckRow(gr.Name, string.Format(Inv, "{0:0.0} t {1} left", gr.LeftKg / 1000, Why.Res(b.Labels, gr.Yield)),
+            state.Add(new DeckRow(b.Pool != null ? "Ice left" : gr.Name, b.Pool != null ? string.Format(Inv, "{0:#,0} t", gr.LeftKg / 1000) : string.Format(Inv, "{0:0.0} t {1} left", gr.LeftKg / 1000, Why.Res(b.Labels, gr.Yield)),
                 gr.LeftKg <= 0 ? Tone.Warning : gr.LeftKg < gr.CapKg * 0.2 ? Tone.Notice : Tone.Calm,
                 string.Format(Inv, "The patch it digs held {0:0.0} t of {1} at the start; every digger on it shares what is left. Dug out, the drill stops", gr.CapKg / 1000, Why.Res(b.Labels, gr.Yield))));
         if (b.Cleaning != null || b.Dust < 1)
