@@ -18,3 +18,21 @@ SOUL line: "Watch the base grow and your design hum." The player notices it the 
 - Every model was measured against its footprint. The soil oven's heap lay 1.2 m outside; it is on the skid now. Left as they are: turbine
   blades (overhead), soil banks (up to 1.2 m), the lab's outdoor instruments (1.1 m), hatches that reach into the room they dock to.
 - No save format change. The rule is asked only of what is placed new: a building that stood too close stays.
+
+# Power away from the homes (2026-12-22, later)
+
+Ivo: "the battery, solar and kilopower seem a bit too close to the base? We should really try to emphasize the safety perimeter that a real mars
+colony would keep. Maybe slightly closer for gameplay purposes, but not right beside the habs".
+
+SOUL line: "Watch the base grow and your design hum." The colony now reads as three places: homes, a power yard, and a reactor out on its own.
+
+## What changed
+
+- Panels and batteries keep 20 m from any room. Reactors keep 80 m (Kilopower), 100 m (40 kW) and 120 m (500 kW) from rooms, and 20 m from
+  everything but their own radiators and other reactors. The numbers are picks by eye, not Ivo's.
+- NASA baselines put a surface reactor about 1 km from the crew (Mars DRA 5.0, NTRS 20220004670), so that it needs less shield. 80 m is about
+  a twelfth of that. The build card says so.
+- Warning posts stand round each reactor. A dashed line shows its perimeter while placing it, or while placing a room near one.
+- Cables run on the ground from each power source to the nearest thing already wired and on to a room. Drawn only: nobody builds them, nothing cuts them.
+- All starts moved to match. The bot builds the yard outwards, so it does not box the base in.
+- No save format change. A power source that stood close in an old save stays there.
