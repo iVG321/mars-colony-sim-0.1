@@ -34,16 +34,9 @@ public sealed partial class CrewLayer : Node3D
 
     public override void _Ready()
     {
-        var shader = GD.Load<Shader>("res://art/shaders/crew.gdshader");
         void Add(Mesh mesh, bool suit, Wear colour, bool visor = false)
         {
-            var mat = new ShaderMaterial { Shader = shader };
-            mat.SetShaderParameter("lope", suit ? 1f : 0f);
-            mat.SetShaderParameter("hip", suit ? 0.9f : 0.82f);
-            mat.SetShaderParameter("shoulder", suit ? 1.33f : 1.4f);
-            mat.SetShaderParameter("arm_x", suit ? 0.23f : 0.19f);
-            mat.SetShaderParameter("helmet", suit && !visor ? 1f : 0f);
-            mat.SetShaderParameter("visor", visor ? 1f : 0f);
+            var mat = Figure(suit, visor);
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = mesh };
             AddChild(new MultiMeshInstance3D
             {
@@ -60,6 +53,22 @@ public sealed partial class CrewLayer : Node3D
         _poolNode = new MultiMeshInstance3D { Multimesh = _pools, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/pool.gdshader") } };
         AddChild(_poolNode);
         AddChild(Prints);
+    }
+
+    /// <summary>In the custom data's place for work: a suit with nobody in it (crew.gdshader); up to -1, where somebody stands in it stock still.</summary>
+    public const float Empty = -2;
+
+    /// <summary>The figure's material: a suit or what they wear indoors, or a suit's visor.</summary>
+    public static ShaderMaterial Figure(bool suit, bool visor)
+    {
+        var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/crew.gdshader") };
+        mat.SetShaderParameter("lope", suit ? 1f : 0f);
+        mat.SetShaderParameter("hip", suit ? 0.9f : 0.82f);
+        mat.SetShaderParameter("shoulder", suit ? 1.33f : 1.4f);
+        mat.SetShaderParameter("arm_x", suit ? 0.23f : 0.19f);
+        mat.SetShaderParameter("helmet", suit && !visor ? 1f : 0f);
+        mat.SetShaderParameter("visor", visor ? 1f : 0f);
+        return mat;
     }
 
     /// <summary>Hands busy where they stand.</summary>
@@ -84,6 +93,7 @@ public sealed partial class CrewLayer : Node3D
     /// floor of the room, which stands on its own levelled ground.</summary>
     public static Transform3D Place(CrewMemberSnap c, double t, float indoorY)
     {
+        if (LockLayer.Current?.Suited(c, t, out var suited, out _, out _, out _) == true) return suited;
         t = WalkTime(c, t);
         var (x, y) = LockLayer.Current is { } locks ? locks.At(c, t) : c.At(t);   // off the airlock's shell (LockLayer)
         var (dx, dy) = c.Heading(t); // the stretch of the leg they are on: they turn at each corner
@@ -120,8 +130,14 @@ public sealed partial class CrewLayer : Node3D
             basis = basis * new Basis(Vector3.Right, -Mathf.Pi / 2);
             h += c.Doing == CrewDoing.Sleeping ? 0.55f : 0.12f;
         }
-        return new Transform3D(basis, new Vector3((float)x, h, (float)-y));
+        var at = new Vector3((float)x, h, (float)-y);
+        if ((uint)c.Index < (uint)s_slide.Length) at += s_slide[c.Index];
+        return new Transform3D(basis, at);
     }
+    // off a suitport they stand on the pad before their own ring, the sim's walk starts from its middle: they ease over to it (scene metres)
+    static Vector3[] s_slide = Array.Empty<Vector3>();
+    bool[] _onRing = Array.Empty<bool>();
+    const float SlideS = 0.35f;
 
     // ---- how they stand and turn, kept from frame to frame (by Index): the way they face, and how far they are into walking or working
     static float[] s_yaw = Array.Empty<float>();
@@ -133,6 +149,7 @@ public sealed partial class CrewLayer : Node3D
     {
         if (s_yaw.Length != crew.Count || _walk.Length != crew.Count)
         {
+            s_slide = new Vector3[crew.Count]; _onRing = new bool[crew.Count];
             s_yaw = new float[crew.Count]; _walk = new float[crew.Count]; _work = new float[crew.Count];
             Array.Fill(s_yaw, float.NaN);
         }
@@ -235,10 +252,27 @@ public sealed partial class CrewLayer : Node3D
         for (int i = 0; i < n; i++)
         {
             var c = crew[i];
-            var xf = Place(c, t, indoorY);
-            bool inCycle = LockLayer.Current?.Hidden(c) == true || c.Doing == CrewDoing.Driving;   // in a running suitport cycle (in the suit or the vestibule) or aboard a vehicle: not drawn
-            Drawn[i] = xf.Origin; DrawnAlive[i] = c.Alive; DrawnOutside[i] = c.Outside;
-            var (phase, walking) = Gait(c, t);
+            bool onRing = false; float awake = 1, phase = 0; bool walking = false;
+            Transform3D xf;
+            if (LockLayer.Current is { } locks && locks.Suited(c, t, out xf, out phase, out walking, out awake))
+            {
+                onRing = true;
+                if ((uint)c.Index < (uint)s_yaw.Length) s_yaw[c.Index] = Mathf.Atan2(xf.Basis.Z.X, xf.Basis.Z.Z);
+            }
+            else
+            {
+                if ((uint)c.Index < (uint)s_slide.Length)
+                {
+                    ref var slide = ref s_slide[c.Index];
+                    slide *= Mathf.Exp(-dt / SlideS);
+                    if (_onRing[c.Index]) { slide = Vector3.Zero; if (c.Outside && drawnBefore) { slide = Drawn[i] - Place(c, t, indoorY).Origin; slide.Y = 0; if (slide.Length() > 3) slide = Vector3.Zero; } }
+                }
+                xf = Place(c, t, indoorY);
+                (phase, walking) = Gait(c, t);
+            }
+            if ((uint)c.Index < (uint)_onRing.Length) _onRing[c.Index] = onRing;
+            bool outside = c.Outside || onRing, inCycle = !onRing && (LockLayer.Current?.Hidden(c) == true || c.Doing == CrewDoing.Driving);   // aboard a vehicle: not drawn
+            Drawn[i] = xf.Origin; DrawnAlive[i] = c.Alive; DrawnOutside[i] = outside;
             float work = 0, walk = walking ? 1 : 0;
             if ((uint)c.Index < (uint)_walk.Length)
             {
@@ -246,13 +280,14 @@ public sealed partial class CrewLayer : Node3D
                 work = _work[c.Index] = Mathf.MoveToward(_work[c.Index], !walking && AtWork(c.Doing) ? 1 : 0, dt / EaseS);
             }
             if (c.Doing is CrewDoing.Sleeping or CrewDoing.Dead) { walk = 0; work = -1; }   // still
+            if (onRing && !walking) { walk = 0; work = awake < 1 ? Empty + awake : 0; }
             if (!walking && c.Doing == CrewDoing.Exercising) { walk = 1; phase = (float)(Time.GetTicksMsec() / 1000.0 * 7 % (2 * Math.PI)); }   // on the treadmill
-            if (!inCycle && (c.Outside || roofsOff) && SeenMesh.Sees(xf.Origin, 1, 1.8f))
+            if (!inCycle && (outside || roofsOff) && SeenMesh.Sees(xf.Origin, 1, 1.8f))
             {
                 var b = xf.Basis;
                 for (int p = 0; p < _parts.Count; p++)
                 {
-                    if (_parts[p].Suit != c.Outside) continue;
+                    if (_parts[p].Suit != outside) continue;
                     var buf = _bufs[p];
                     var own = _own[p][i];
                     int o = _used[p]++ * Stride;
@@ -263,7 +298,7 @@ public sealed partial class CrewLayer : Node3D
                     buf[o + 16] = phase; buf[o + 17] = walk; buf[o + 18] = work; buf[o + 19] = own.A;
                 }
             }
-            if (!c.Outside || !c.Alive || inCycle) continue;
+            if (!c.Outside || !c.Alive || inCycle || onRing) continue;
             if (walking) Prints.Walk(c, WalkTime(c, t));
             if (dark && pools < MostPools && xf.Origin.DistanceSquaredTo(focus) < reach * reach)
             {

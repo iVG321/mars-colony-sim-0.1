@@ -7,10 +7,11 @@ namespace MarsColony.View;
 /// <summary>
 /// How the suitport airlocks read (Ivo 12-19: "crew clip into the lock and it looks like a bathtub"). View only: the sim's lock is untouched.
 /// <list type="bullet">
-/// <item>An empty suit hangs on each FREE suitport ring on the outer hull (ports minus cycles running), its back docked to the ring.</item>
+/// <item>A suit hangs on each suitport ring on the outer hull, its back docked to the ring, grey and slack with nobody in it.</item>
+/// <item>Going out (Ivo 12-22: "the game doesn't really show you this"): the suit takes its wearer's colour, its lamps come on, it unclips and
+/// steps down to the pad, and the ring stays empty while they are out. Coming in is the same backwards. All of it on the sim's cycle time.</item>
 /// <item>A small grate pad on the ground in front of the suit wall: the suited crew step off it and wait on it to come in.</item>
 /// <item>Crew waiting to go out queue inside the room the lock docks on, behind its hatch, never in the lock's shell.</item>
-/// <item>A colonist whose cycle is running is not drawn: they are in the suit (going out) or in the cabin's vestibule (coming in).</item>
 /// </list>
 /// Cost: the queue is sorted once per snapshot into reused lists; per frame each colonist does a lookup and a few multiplies, no allocations.
 /// </summary>
@@ -30,13 +31,17 @@ public sealed partial class LockLayer : Node3D
         public double PadNx, PadNy;    // the pad's step away from the hull (the way out)
         public int Ports, PortStart, Drawn, BIndex;   // BIndex: its place in the snapshot's buildings (fixed until the layout moves)   // ports, the first of its suits, how many rings the model has for them
         public int Cycling = -1;
+        public double CycleS;
+        public bool[] Suit = Array.Empty<bool>();   // per ring: a suit hangs there
+        public int[] Taken = Array.Empty<int>();    // per ring: the colonist climbing into it or out of it (-1 none)
         public readonly List<int> Queue = new();
     }
 
-    readonly List<Lock> _locks = new();
+    List<Lock> _locks = new();
     readonly Dictionary<string, int> _byId = new(StringComparer.Ordinal);
     readonly List<SeenMesh> _suitParts = new();
     Transform3D[] _portSuit = Array.Empty<Transform3D>();
+    bool?[] _hangs = Array.Empty<bool?>();   // as written into the meshes; null: not yet
     readonly SeenMesh _pads, _rings;
     // the locks by ground cell (CellM): a spot looks only at the locks whose zone reaches its cell, so 250 locks cost as little as 1
     readonly Dictionary<long, List<int>> _cells = new();
@@ -58,10 +63,10 @@ public sealed partial class LockLayer : Node3D
     public LockLayer()
     {
         var mat = BuildingLayer.VertexMaterial();
-        foreach (var mesh in new Mesh[] { Models.Models.CrewSuit, Models.Models.CrewSuitTrim, Models.Models.CrewVisor })
+        foreach (var (mesh, visor) in new[] { (Models.Models.CrewSuit, false), (Models.Models.CrewSuitTrim, false), (Models.Models.CrewVisor, true) })
         {
-            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh };
-            AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat });
+            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh };
+            AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = CrewLayer.Figure(suit: true, visor) });
             _suitParts.Add(new SeenMesh(mm, Transform3D.Identity));
         }
         var lk = ViewStyle.Lock;
@@ -91,7 +96,8 @@ public sealed partial class LockLayer : Node3D
     /// <summary>On a layout change: where each lock, its ports, its suits and its pad are.</summary>
     public void Build(ColonySnapshot s, GameData data)
     {
-        _locks.Clear(); _byId.Clear();
+        var before = _locks;
+        _locks = new(); _byId.Clear();
         var suits = new List<Transform3D>();
         var pads = new List<Transform3D>();
         var rings = new List<Transform3D>();
@@ -121,6 +127,14 @@ public sealed partial class LockLayer : Node3D
             var faceW = new Vector3((float)b.X, (float)b.Z, (float)-b.Y) + outW * (float)(L.Reach + 0.1);
             int n = Math.Clamp(ls.Ports, 1, MaxShownPorts);
             L.Drawn = n;
+            L.CycleS = ls.CycleS;
+            if (before.Find(o => o.Id == b.Id && o.Drawn == n) is { } was) { L.Suit = was.Suit; L.Taken = was.Taken; }
+            else
+            {
+                int out_ = s.Colonists.Count(c => c.Alive && c.Outside && c.AirlockId == b.Id);
+                L.Suit = Enumerable.Range(0, n).Select(k => k < n - out_).ToArray();
+                L.Taken = Enumerable.Repeat(-1, n).ToArray();
+            }
             float half = Mathf.Max(0.3f, (float)L.Across - 0.4f), step = n > 1 ? Mathf.Min(0.7f, 2 * half / (n - 1)) : 0;
             var suitBasis = new Basis(Vector3.Up.Cross(outW), Vector3.Up, outW);   // a figure faces +z: out, its back to the hull
             for (int k = 0; k < n; k++)
@@ -149,6 +163,7 @@ public sealed partial class LockLayer : Node3D
         }
         _portSuit = suits.ToArray();
         foreach (var part in _suitParts) part.Resize(_portSuit.Length);
+        _hangs = new bool?[_portSuit.Length];
         Fill(_pads, pads);
         Fill(_rings, rings);
         _for = null;
@@ -160,15 +175,17 @@ public sealed partial class LockLayer : Node3D
     {
         if (ReferenceEquals(s, _for)) return;
         _for = s;
-        bool suitsMoved = false;
         foreach (var L in _locks)
-        {
-            if (L.BIndex >= s.Buildings.Count || s.Buildings[L.BIndex].Lock is not { } ls) continue;
-            if (L.Cycling != ls.Cycling) { L.Cycling = ls.Cycling; suitsMoved = true; }
-        }
-        if (suitsMoved) WriteSuits();
+            if (L.BIndex < s.Buildings.Count && s.Buildings[L.BIndex].Lock is { } ls) L.Cycling = ls.Cycling;
         int n = s.Colonists.Count;
-        if (_rank.Length != n) { _rank = new int[n]; _lockOf = new int[n]; _t1 = new double[n]; _ends = new double[n * 8]; }
+        if (_rank.Length != n)
+        {
+            int old = _rank.Length;
+            _rank = new int[n]; _lockOf = new int[n]; _t1 = new double[n]; _ends = new double[n * 8];
+            Array.Resize(ref _trips, n);
+            for (int i = old; i < n; i++) _trips[i] = new Trip(-1, -1, 0, false, s.Colonists[i].Outside);
+            foreach (var L in _locks) for (int k = 0; k < L.Drawn; k++) if (L.Taken[k] >= n) L.Taken[k] = -1;
+        }
         foreach (var L in _locks) L.Queue.Clear();
         for (int i = 0; i < n; i++)
         {
@@ -194,21 +211,99 @@ public sealed partial class LockLayer : Node3D
                 _rank[i] = k < cycling ? -2 : s.Colonists[i].Outside ? outQ++ : inQ++;
             }
         }
+        for (int i = 0; i < n; i++) Follow(i, s.Colonists[i], s.TimeS);
+        WriteSuits();
+    }
+
+    // ---- a trip through a suitport. Per colonist: the lock and ring they use, when it began, which way; and which side they were on last
+    readonly record struct Trip(int Lock, int Ring, double FromS, bool Out, bool WasOutside);
+    Trip[] _trips = Array.Empty<Trip>();
+
+    /// <summary>Per snapshot: colonist i takes a ring when their cycle starts, and leaves it as they found it, less or plus a suit.</summary>
+    void Follow(int i, CrewMemberSnap c, double now)
+    {
+        var trip = _trips[i];
+        bool cycling = _rank[i] == -2 && _lockOf[i] >= 0;
+        if (trip.Ring >= 0 && (!cycling || trip.Lock != _lockOf[i] || trip.Lock >= _locks.Count))   // done
+        {
+            if (trip.Lock < _locks.Count && _locks[trip.Lock] is var L && trip.Ring < L.Drawn && L.Taken[trip.Ring] == i)
+            {
+                L.Taken[trip.Ring] = -1;
+                L.Suit[trip.Ring] = !c.Outside;
+            }
+            trip = trip with { Ring = -1, WasOutside = c.Outside };
+        }
+        else if (!cycling && trip.WasOutside != c.Outside && c.AirlockId != null && _byId.TryGetValue(c.AirlockId, out int at))
+        {
+            // the game ran so fast that the cycle fell between two snapshots: the suit is gone, or back, all the same
+            int k = FreeRing(_locks[at], withSuit: c.Outside, i);
+            if (k >= 0) _locks[at].Suit[k] = !c.Outside;
+        }
+        if (cycling && trip.Ring < 0)
+        {
+            var L = _locks[_lockOf[i]];
+            int k = FreeRing(L, withSuit: !c.Outside, i);
+            if (k < 0) k = FreeRing(L, withSuit: c.Outside, i);   // no ring as they would like it: a suit handed through from inside, or a spare moved over
+            if (k >= 0) { L.Taken[k] = i; trip = new Trip(_lockOf[i], k, now, !c.Outside, c.Outside); }
+        }
+        _trips[i] = trip with { WasOutside = c.Outside };
+    }
+
+    static int FreeRing(Lock L, bool withSuit, int i)
+    {
+        for (int k = 0; k < L.Drawn; k++)
+        {
+            int r = (k + i) % L.Drawn;
+            if (L.Taken[r] < 0 && L.Suit[r] == withSuit) return r;
+        }
+        return -1;
+    }
+
+    // the trip as shares of its cycle: they climb in through the back and the suit wakes, a moment to check it over, then off the ring and down
+    // to the pad. Coming in runs the same way backwards: a turn, back up to the ring, and out through the pack
+    const double WakeFrom = 0.10, WakeTo = 0.40, StepFrom = 0.60;
+
+    /// <summary>Colonist c in a running cycle at time t: where their suit is, its walk's phase, and how awake it is (0 hangs empty, 1 somebody is in it).</summary>
+    public bool Suited(CrewMemberSnap c, double t, out Transform3D at, out float phase, out bool walking, out float awake)
+    {
+        at = Transform3D.Identity; phase = 0; walking = false; awake = 1;
+        if (!Hidden(c) || c.Index >= _trips.Length || _trips[c.Index] is not { Ring: >= 0 } trip || trip.Lock >= _locks.Count) return false;
+        var L = _locks[trip.Lock];
+        if (trip.Ring >= L.Drawn) return false;
+        double u = L.CycleS > 0 ? Math.Clamp((t - trip.FromS) / L.CycleS, 0, 1) : 1;
+        if (!trip.Out) u = 1 - u;
+        awake = (float)Math.Clamp((u - WakeFrom) / (WakeTo - WakeFrom), 0, 1);
+        var hung = _portSuit[L.PortStart + trip.Ring];
+        float off = (float)Math.Clamp((u - StepFrom) / (1 - StepFrom), 0, 1);
+        walking = off > 0 && off < 1;
+        phase = off * 2 * Mathf.Pi;   // two steps; coming in they back up, and the legs run backwards with them
+        var pad = hung.Origin + hung.Basis.Z * (float)(PadOutM + PadDeepM / 2 - 0.12);
+        if (!trip.Out && c.Index * 8 + 3 < _ends.Length) pad = new Vector3((float)_ends[c.Index * 8 + 2], 0, (float)-_ends[c.Index * 8 + 3]);   // from where they stood
+        pad.Y = OnLand.At(pad.X, -pad.Z) + 0.06f;
+        var p = hung.Origin.Lerp(pad, off);
+        p.Y = Mathf.Lerp(hung.Origin.Y, pad.Y, Mathf.SmoothStep(0, 0.5f, off));   // down first, then away
+        at = new Transform3D(hung.Basis, p);
+        return true;
     }
 
     void WriteSuits()
     {
         var gone = new Transform3D(Basis.FromScale(Vector3.Zero), new Vector3(0, -100, 0));
         foreach (var L in _locks)
-        {
-            int free = Math.Max(0, L.Ports - Math.Max(0, L.Cycling));
             for (int k = 0; k < L.Drawn; k++)
             {
-                var xf = k < free ? _portSuit[L.PortStart + k] : gone;
-                for (int p = 0; p < _suitParts.Count; p++) Write(_suitParts[p].All, L.PortStart + k, xf);
+                bool hangs = L.Suit[k] && L.Taken[k] < 0;   // a taken one is drawn with the crew
+                int at = L.PortStart + k;
+                if (_hangs[at] == hangs) continue;
+                _hangs[at] = hangs;
+                foreach (var part in _suitParts)
+                {
+                    Write(part.All, at, hangs ? _portSuit[at] : gone, 16);
+                    part.All[at * 16 + 14] = CrewLayer.Empty;
+                    part.All[at * 16 + 15] = at * 0.618f % 1;
+                    part.Changed();
+                }
             }
-        }
-        foreach (var part in _suitParts) part.Changed();
     }
 
     /// <summary>Once a frame: only the locks in view are drawn.</summary>
@@ -227,15 +322,15 @@ public sealed partial class LockLayer : Node3D
         mesh.Changed();
     }
 
-    static void Write(float[] buf, int i, Transform3D xf)
+    static void Write(float[] buf, int i, Transform3D xf, int stride = 12)
     {
-        var b = xf.Basis; int o = i * 12;
+        var b = xf.Basis; int o = i * stride;
         buf[o + 0] = b.Column0.X; buf[o + 1] = b.Column1.X; buf[o + 2] = b.Column2.X; buf[o + 3] = xf.Origin.X;
         buf[o + 4] = b.Column0.Y; buf[o + 5] = b.Column1.Y; buf[o + 6] = b.Column2.Y; buf[o + 7] = xf.Origin.Y;
         buf[o + 8] = b.Column0.Z; buf[o + 9] = b.Column1.Z; buf[o + 10] = b.Column2.Z; buf[o + 11] = xf.Origin.Z;
     }
 
-    /// <summary>Colonist c (index into the newest snapshot) is in a running cycle: not drawn.</summary>
+    /// <summary>Colonist c (index into the newest snapshot) is in a running cycle: in the suit on its ring (<see cref="Suited"/>).</summary>
     public bool Hidden(CrewMemberSnap c) => c.Index < _rank.Length && _rank[c.Index] == -2 && _lockOf[c.Index] >= 0;
 
     /// <summary>Where colonist c is drawn at sim time t (sim metres): queued in the cabin or on the pad, a leg's ends moved off the lock's

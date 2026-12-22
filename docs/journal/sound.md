@@ -24,4 +24,6 @@ He also asked for a balance he can set himself and send ("so I can feel the bala
 
 **One by one (12-22, late):** he went through the sounds with the Play buttons and sent his balance; it is the game's own now (`standard` 2, everything at 100%). Rover: "It doesn't really sound like a vehicle", because it was one flat loop. Of four versions he took the heavy one with softer gravel. It now follows the vehicle's speed: it starts low and slow, pulls away, and comes to rest (`slow_pitch`, `swing_s`, `full_m_s`). For a sound he does not like: a few clearly different ones in one file, he picks by ear.
 
-**Open:** the building site ("more like a phone vibration than a tool"), four versions are with him. No music. A hole in the first base cannot happen, so its hiss is only heard once there are other rooms.
+The building site was "more like a phone vibration than a tool", and the next try "as if heard through a tube": a few clean resonances always sound like a pipe, and the outside low-pass at 1500 Hz took what was left. With dozens of uneven partials and a higher cut-off (`open`) "the drill is now a proper drill but the rest I couldn't make out", so the site is the drill alone, in uneven bursts.
+
+**Open:** hammers, ratchets and dropped bolts for the building site need real recordings (CC0). Freesound, Kenney and OpenGameArt refuse automated downloads, so Ivo has to fetch them. No music. A hole in the first base cannot happen, so its hiss is only heard once there are other rooms.

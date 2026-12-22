@@ -29,6 +29,7 @@ public static partial class Deck
         bool lone = b.Name.Length > 0 && why.StartsWith(b.Name, StringComparison.Ordinal);   // the name stands right beside the line: say it once
         if (lone) why = Sentence(why[b.Name.Length..].TrimStart(' ', ':'));
         if (cuts.Count == 0 && why.StartsWith("Running (", StringComparison.Ordinal)) why = "Running. Each machine takes only what is needed right now.";   // each one's share is in the hover below
+        if (b.Lock != null && cuts.Count == 0 && why == "Running") why = "Running. The crew climb into the suits from indoors, so the dust stays out and the air stays in.";
         var (status, tone) = BuildingState(b, cuts);
         // the lab's bench makes nothing by itself: with no job set it has nothing to do
         if (s.Tech is { Job: null } && tone == Tone.Good && b.OperateSeats > 0 && b.Parts.Any(p => p.Operated && p.Out.Count == 0) && b.Parts.All(p => !p.Operated || p.Out.Count == 0))
@@ -42,6 +43,13 @@ public static partial class Deck
         if (FlowColumn("USES IN A DAY", b, -1) is { } uses) cols.Add(uses);
         if (FlowColumn("MAKES IN A DAY", b, +1) is { } makes) cols.Add(makes);
         if (b.Pool is { } pool && data != null) cols.Add(new DeckColumn("POOL", PoolRows(s, data, b, pool)));
+        if (b.Lock is { } lk)
+            cols.Add(new DeckColumn("SUITPORTS", new List<DeckRow>
+            {
+                new("In use", $"{lk.Cycling} of {lk.Ports}", Tone.Calm),
+                new("Waiting", $"{lk.Waiting}", Tone.Calm),
+                new("One trip through", string.Format(Inv, "{0:0} min", lk.CycleS / 60), Tone.Calm),
+            }));
         if (HoldRows(b) is { Count: > 0 } holds) cols.Add(new DeckColumn("HOLDS", holds));
         var state = RoomRows(s, b);
         state.AddRange(StateRows(b, cuts));

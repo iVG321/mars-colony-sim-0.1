@@ -470,7 +470,11 @@ public sealed record ExpeditionDef(string Id, string Label, string Words, double
 }
 
 /// <summary>One of HALE-9's first lessons: what it says, and what ends it (any of the atoms; none: Next only).</summary>
-public sealed record LessonDef(string Id, string Title, string Text, IReadOnlyList<string> Done);
+public sealed record LessonDef(string Id, string Title, string Text, IReadOnlyList<string> Done)
+{
+    /// <summary>The moment it waits for ("suitport"), told once whenever that comes; null: one of the row of first lessons.</summary>
+    public string? When { get; init; }
+}
 
 /// <summary>The known sites and their rules. Empty: none.</summary>
 public sealed class ExpeditionsDef
