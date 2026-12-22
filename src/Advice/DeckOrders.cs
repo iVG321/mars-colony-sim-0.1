@@ -54,6 +54,7 @@ public static partial class Deck
                 $"no {short1.Name.ToLowerInvariant()} here or in the {short1.SourceName ?? "stores"}";
             return Refuse($"Can't build {b.Name}: {why}");
         }
+        if (b.Room is { Stage: not RoomStage.InUse } room) return Refuse($"Can't: {b.Name} is {RoomWord(room.Stage).ToLowerInvariant()}, nobody goes in");
         if (HoleIn(s, b.Id) is { } hole)
             return hole.Phase switch
             {

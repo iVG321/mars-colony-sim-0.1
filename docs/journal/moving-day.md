@@ -78,14 +78,14 @@ The table was checked against the code on main at `1f9077d`. "Part N" is where i
 | Tech map, science lab, uplinks | in 0.1 | Uplinks are the lab's research |
 | Resupply, launch windows, depot, crew waves | in 0.1 | |
 | Crews (five) | leaving behind | Worker numbers replace them |
-| Schedule groups | moving, part 5 | As shifts, on the worker numbers |
+| Schedule groups | moved, part 5 | As a night shift, on the worker numbers |
 | Needs, morale, births, traits | in 0.1 | People |
 | Outlook (the view, busy rooms) | moved, part 2 | The view only |
 | Street tool | moved, part 2 | |
 | Terrain shelter from radiation | leaving behind | Whole-crew doses here come from flares and homes; a rim that hides 5% of the sky would be a number nobody can feel |
-| Mothball | moving, part 5 | |
-| Stockpiles | moving, part 5 | |
-| Water standard, food standard | moving, part 5 | |
+| Mothball | moved, part 5 | "Close up" on a room's card |
+| Stockpiles | moved, part 5 | The storage yard |
+| Water standard, food standard | moved, part 5 | |
 | Hunger, diet | in 0.1 | |
 | Suit tanks and packs, EVA O2 | leaving behind | 0.1 has walks outside with the outside hold; suit gas per person is plumbing at 1000 crew |
 | Random breakdowns, failure cards | leaving behind | Wear does that job |
@@ -202,3 +202,33 @@ The table turned up no other colony-size plant that 0.1 lacks: oxygen works, gas
 **HALE-9 check.** A water works that stands still for want of workers stops cleaning water for everyone. It is on the life support line, so it is staffed first, and running out of clean water shows in the forecast as before. HALE-9 now also offers it when more people are coming than the recyclers can keep up with. It vents about half a kilo of brine an hour at full run, which leaves the water count and is in the ledger.
 
 **Guesses:** how both split between parts, bricks and polymer, their hours, workers, wear, and every rate of the supply works.
+
+---
+
+## Part 5: running a crowd (22 December)
+
+Serves SOUL: "never a spreadsheet" and "reward the player with calm". The moment the player notices: the shop's lights are on at three in the morning, and an empty home stops eating power.
+
+**Came over**
+- **Night shift** (`Staff.cs`, `Rhythm.cs`): one On/Off button on the card of any plant that stands still without people. As many again as its worker number work it at night, up at 18:00 and to bed at 10:00, with their own breakfast, lunch and dinner. The colony picks who. Nobody sets hours for single colonists.
+- **Close up a room** (`Mothball.cs`): everyone moves out, a pump puts its O2 and buffer gas back in the tanks, the hatches shut, and it goes cold and draws nothing. Opening it fills and warms it first, then people go back in. For homes, the gym, the wash station and the common room.
+- **Storage yard**: racks for steel, parts, bricks, polymer and spares, put where the player wants them.
+- **How they live**: two small rows on the Colony tab. Wash seldom, daily or often; meals small, full or big.
+
+**Different from the old game**
+- Two shifts of 16 waking hours cover the whole day between them, so there is no evening shift.
+- Farms, works that keep people alive and the reactor have no night button: they run day and night already, by how well they are looked after.
+- The old washing standard was kilos of water a head. Here it is how often people go for a wash, which needs a wash station.
+- Small meals cost mood, not health.
+
+**HALE-9 check.** A room cannot be closed while somebody who sleeps there would find no bunk elsewhere, while it is the first home, or while people walk through it to get somewhere; the button says why. Its O2 and buffer gas are kept, not lost. With full gas tanks the rest of the air stays in the room, and the card says so. Closing a home also stops its air machines, which the forecast sees like any other change. Eating less also means less CO2 and less waste water, from the same food figure, so the books balance.
+
+**Measured** (40 crew, 4 sols, every book balanced): crew quarters closed in about 5 hours and drew nothing after that; opened again in about 13 hours, most of it warming up from -64 C; three people at the metal shop at every hour outside the two shared meal times.
+
+Closing a home with four people in it: all four had a bunk elsewhere within a quarter of an hour, and a run saved halfway through closing and opening goes on exactly like the unsaved one. Eight sols on each meal size: 0.48, 0.64 and 0.74 kg of food a head a sol, mood 0.57, 0.64 and 0.70.
+
+**Speed**, 1000 crew, `--bench 3000`: 0.158 and 0.161 ms a tick before (part 4), 0.156 and 0.183 after; the last one was a noisy run.
+
+**Still rough:** food kept in a closed home stays in the colony's count and can still be eaten, as if somebody had carried it out.
+
+**Guesses:** the pump's power and time, how much mood the meals move, how often they wash at each step, what the yard holds.

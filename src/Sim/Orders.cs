@@ -78,7 +78,7 @@ public sealed partial class Colony
         _cOrderFor = Grow(_cOrderFor, k, -1); _cOrderJob = Grow(_cOrderJob, k, (byte)0); _cEndWhy = Grow(_cEndWhy, k, (byte)0); _cEndJob = Grow(_cEndJob, k, (byte)0);
         _cEndFor = Grow(_cEndFor, k, -1); _cEndName = Grow(_cEndName, k, ""); _cEndT = Grow(_cEndT, k, 0.0);
         _cDiedOf = Grow(_cDiedOf, k, (byte)0); _cDiedT = Grow(_cDiedT, k, 0.0); _cDiedVal = Grow(_cDiedVal, k, 0.0); _cDiedLine = Grow(_cDiedLine, k, 0.0); _cDiedAt = Grow(_cDiedAt, k, "");
-        _cMeal = Grow(_cMeal, k, 0);
+        _cMeal = Grow(_cMeal, k, 0); _cNight = Grow(_cNight, k, false);
         _cRide = Grow(_cRide, k, -1);
         for (int i = _cMeal.Length - k; i < _cMeal.Length; i++) _cMeal[i] = LastMealBefore(i, t); // a landing crew eats from their next meal on
         _prioVersion = -1;
@@ -281,7 +281,7 @@ public sealed partial class Colony
         {
             // a holed room: they patch it, or the order ends and says why
             if (OrderPatch(i, b)) return;
-            EndOrder(i, b, OrderEndWhy.Holed, JobGo);
+            EndOrder(i, b, StoredAt(b) >= 0 ? OrderEndWhy.ClosedUp : OrderEndWhy.Holed, JobGo);
             _cGoal[i] = home; _cStay[i] = t;
             return;
         }

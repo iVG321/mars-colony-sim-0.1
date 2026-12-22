@@ -152,6 +152,7 @@ public sealed partial class Colony
         for (int v = 0; v < m.VolumeCount; v++)
         {
             double t = _volT[v], cap = m.VCap[v];
+            if (_moB.Length > 0 && PumpedOut(m.VBuilding[v])) { _volLsAsk[v] = _volRadWant[v] = _volRadCap[v] = 0; _volCfAsk[v] = PumpAskW(m.VBuilding[v]); continue; } // closed up: only its pump draws, then nothing (Mothball.cs)
             if (ShutDown(m.VBuilding[v])) { _volLsAsk[v] = _volCfAsk[v] = _volRadWant[v] = _volRadCap[v] = 0; continue; } // shut down: it cools to the outside
             double free = _volMachW[v] + BodiesW(v) - Heat.WallLossW(1, m.VUA[v], t, Heat.GroundK(outsideK, m.GroundMeanK, m.VDamp[v]));
             double To(double target) => cap * (target - t) / dt - free; // heater W that lands exactly on the target this tick

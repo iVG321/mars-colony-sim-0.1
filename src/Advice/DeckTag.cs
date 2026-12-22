@@ -24,6 +24,7 @@ public static partial class Deck
             return ($"{done}, waiting for {(what.StartsWith("crew", StringComparison.Ordinal) ? "crew" : what)}", Tone.Notice);
         }
         if (b.Hole != null) return ("Hull holed", Tone.Critical);
+        if (b.Room is { Stage: not RoomStage.InUse } room) return (RoomWord(room.Stage), Tone.Calm);
         if (b.Off) return ("Switched off", Tone.Notice);
         if (b.WornOut) return ("Broken", Tone.Critical);
         if (b.Heat is { } v && Why.Heat(b, v, null) != null)

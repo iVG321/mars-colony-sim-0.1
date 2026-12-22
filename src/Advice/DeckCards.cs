@@ -48,6 +48,7 @@ public static partial class Deck
     static (string, Tone) BuildingState(BuildingSnap b, List<CutSnap> cuts)
         => b.Hole is { } hole ? (hole switch { HolePhase.Open => "Hull holed", HolePhase.Shut => "Holed, shut", HolePhase.Curing => "Patch curing", _ => "Filling with air" }, hole <= HolePhase.Shut ? Tone.Critical : Tone.Notice)
             : b.WornOut ? ("Broken", Tone.Critical) : b.Wear.Any(w => w.Broken) ? ("Part broken", Tone.Critical)
+            : b.Room is { Stage: not RoomStage.InUse } room ? (RoomWord(room.Stage), Tone.Notice)
             : b.ShutDown ? ("Shut down", Tone.Notice) : b.Off ? (b.Beds > 0 ? "Off, heat stays on" : "Switched off", Tone.Notice)
             : Why.WarmingUp(b) ? ("Warming up", Tone.Good)
             : b.Heat is { } hv && (hv.TempK < hv.LifeSupportFloorK - 0.5 || hv.TempK > hv.CoolAboveK + 2) ? (hv.TempK < hv.LifeSupportFloorK ? "Cold" : "Hot", Tone.Warning)
@@ -167,6 +168,7 @@ public static partial class Deck
         {
             rows.Add(new DeckRow("Number", "", Tone.Calm, "How many work here. The colony picks who, and they stay. To name somebody yourself, pick them and right click this building") { Keys = StaffKeys(b) });
             if (CareRow(b) is { } care) rows.Add(care);
+            if (NightRow(b) is { } late) rows.Add(late);
         }
         else if (here.Count == 0 && coming.Count == 0) return null;
         const int most = 5;
@@ -280,10 +282,11 @@ public static partial class Deck
         foreach (var l in s.Labels.Values.Where(l => l.Tip.Length > 0))
             if (st.TryGetValue(l.Id, out var x) && x.Capacity > 0) plants.Add(Store(x, l.Tip));
 
-        var cols = new List<DeckColumn> { new("CREW", crew), new("POWER", power), new("STORES", stores) };
+        var cols = new List<DeckColumn> { new("CREW", crew), Standards(s), new("POWER", power), new("STORES", stores) };
         if (plants.Count > 0) cols.Add(new DeckColumn("MARS-MADE", plants));
+        var closed = s.Buildings.Where(b => b.Room is { Stage: not RoomStage.InUse }).Select(b => b.Name).ToHashSet(StringComparer.Ordinal);
         if (s.Volumes.Count > 0)
-            cols.Add(new DeckColumn("COLDEST ROOMS", s.Volumes.OrderBy(v => v.TempK).Take(3).Select(v => new DeckRow(v.Name, string.Format(Inv, "{0:0} °C", v.TempK - 273.15), TempTone(v.TempK, null), HeatTip(v)))
+            cols.Add(new DeckColumn("COLDEST ROOMS", s.Volumes.Where(v => !closed.Contains(v.Name)).OrderBy(v => v.TempK).Take(3).Select(v => new DeckRow(v.Name, string.Format(Inv, "{0:0} °C", v.TempK - 273.15), TempTone(v.TempK, null), HeatTip(v)))
                 .Append(new DeckRow("Outside", string.Format(Inv, "{0:0} °C", s.OutsideK - 273.15))).ToList()));
         return cols;
     }

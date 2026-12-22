@@ -274,7 +274,7 @@ public sealed partial class Colony
                     if (WorkSite(v, m.Dt)) { _vTrip[v] = TripHome; _vWhy[v] = 0; StartLeg(v, _time); break; }
                     // waiting out on the map with its driver: home at their bedtime, or on to a new trip
                     if (_vTrip[v] != TripNone && (_vAboard[v] || driverless)) StartLeg(v, _time);
-                    else if (_vAboard[v] && IsNight(LocalHourAt(tEnd))) { _vTrip[v] = TripHome; StartLeg(v, _time); }
+                    else if (_vAboard[v] && (IsNight(LocalHourAt(tEnd)) || _vDriver[v] >= 0 && OwnNight(_vDriver[v], tEnd))) { _vTrip[v] = TripHome; StartLeg(v, _time); }
                     break;
                 default:
                     if (_vTrip[v] != TripNone && (_vAboard[v] || driverless)) StartLeg(v, _time);

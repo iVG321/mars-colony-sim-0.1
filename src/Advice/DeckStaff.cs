@@ -60,7 +60,7 @@ public static partial class Deck
             if (b.Off) (state, tone) = ("Switched off", Tone.Notice);
             else if (b.Staff > b.Staffed) (state, tone) = (string.Format(Inv, "{0} short: {1}", b.Staff - b.Staffed, free == 0 ? "no free hands left" : "nobody free does this work"), Tone.Warning);
             else if (b.Care is { } care) (state, tone) = (string.Format(Inv, "Looked after {0:0}%, runs at {1:0}%", care.Level * 100, care.Run * 100), care.Level < 0.4 ? Tone.Warning : care.Level < 0.7 ? Tone.Notice : Tone.Calm);
-            rows.Add(new WorkRow(b.Id, name, StaffKeys(b), string.Format(Inv, "{0} at work", b.Operating), state, tone, b.Care?.Level, line));
+            rows.Add(new WorkRow(b.Id, name, StaffKeys(b), string.Format(Inv, "{0} at work", b.Operating) + (b.NightStaff > 0 ? string.Format(Inv, ", {0} on nights", b.NightStaffed) : ""), state, tone, b.Care?.Level, line));
         }
         return rows.OrderBy(r => r.Name, StringComparer.Ordinal).ToList();
     }

@@ -270,6 +270,7 @@ public sealed partial class Colony
         CopyStorm(o);
         CopyFlare(o);
         CopyHull(o);
+        CopyRooms(o);
         CopyVehicles(o);
         CopyTech(o);
         CopyExpeditions(o);
@@ -355,6 +356,7 @@ public sealed partial class Colony
         TakeOrders();
         FlareStep();
         HullStep();
+        RoomsStep();
         Pose();
     }
 
@@ -396,7 +398,7 @@ public sealed partial class Colony
         if (Plan.Version != _bumpVersion)
         {
             _bumpVersion = Plan.Version;
-            for (int b = 0; b < m.BuildingCount; b++) _bOff[b] = Plan.IsOff(m.BId[b]);
+            for (int b = 0; b < m.BuildingCount; b++) _bOff[b] = Plan.IsOff(m.BId[b]) || StoredAt(b) is var k and >= 0 && !_moOpen[k];
             int top = m.Bands - 1;
             for (int d = 0; d < m.DemandCount; d++)
             {
@@ -601,7 +603,7 @@ public sealed partial class Colony
                 case 2: // crew of a site
                 {
                     int n = _siteAlive[idx];
-                    double rate = d == m.CrewDemandO2[idx] ? m.CrewO2 : d == m.CrewDemandWater[idx] ? m.CrewWater : m.CrewFood;
+                    double rate = d == m.CrewDemandO2[idx] ? m.CrewO2 : d == m.CrewDemandWater[idx] ? m.CrewWater : m.CrewFood * Portion;
                     _p.DFull[d] = n * rate * dt;
                     _p.DMin[d] = 0;
                     break;
@@ -708,8 +710,8 @@ public sealed partial class Colony
 
         // bodies: what each site's crew got, and what leaves them
         int S = m.SiteId.Length;
-        double hour = LocalHour;
-        bool night = _sleepFrom > _sleepTo ? hour >= _sleepFrom || hour < _sleepTo : hour >= _sleepFrom && hour < _sleepTo;
+        bool night = IsNight(LocalHour), nightShift = IsNight((LocalHour - _nightShiftH + 24.0) % 24.0);   // bedtime now, for each shift
+        double eats = Portion;
         double gasR = m.Data.Law("gas_constant"), tempK = m.Data.Law("cabin_temp");
         HomesTick(dt);
         for (int s = 0; s < S; s++)
@@ -717,9 +719,9 @@ public sealed partial class Colony
             int alive = _siteAlive[s];
             if (alive == 0 || m.CrewDemandO2[s] < 0) continue;
             double gO2 = Share(m.CrewDemandO2[s]), gW = Share(m.CrewDemandWater[s]), gF = Share(m.CrewDemandFood[s]);
-            double co2 = alive * dt * (gO2 * m.CrewO2 + gF * m.CrewCo2FromFood);
-            double dirty = alive * dt * (gW * m.CrewWater + gF * m.CrewMetabolicWater);
-            double solids = alive * dt * gF * m.CrewSolids;
+            double co2 = alive * dt * (gO2 * m.CrewO2 + gF * eats * m.CrewCo2FromFood);
+            double dirty = alive * dt * (gW * m.CrewWater + gF * eats * m.CrewMetabolicWater);
+            double solids = alive * dt * gF * eats * m.CrewSolids;
             PutInNet(m.SiteNet[s, m.ResCo2], co2);
             PutInNet(m.SiteNet[s, m.ResWaterDirty], dirty);
             PutInNet(m.SiteNet[s, m.ResWaste], solids);
@@ -743,7 +745,7 @@ public sealed partial class Colony
             _nO2[i] = Math.Clamp(_nO2[i] + _siteDO2[s], 0, 1);
             _nWater[i] = Math.Clamp(_nWater[i] + _siteDWater[s], 0, 1);
             _nFood[i] = Math.Clamp(_nFood[i] + _siteDFood[s], 0, 1);
-            RestTick(i, night);
+            RestTick(i, _cNight[i] ? nightShift : night);
             _nWarm[i] = Math.Clamp(_nWarm[i] + WarmDelta(i), 0, 1);
             if (_nO2[i] <= 0 || _nWater[i] <= 0 || _nFood[i] <= 0 || _nWarm[i] <= 0)
             {
@@ -765,6 +767,7 @@ public sealed partial class Colony
 
         // holes in the hull: air out, patches on, air back in (Hull.cs)
         HullApply(dt);
+        RoomsApply(dt);
 
         // airlock (special, fenced): the pump runs on what it was granted; a finished cycle loses the vestibule's gas
         int lockVent = Array.IndexOf(m.VentLabels, "airlock");

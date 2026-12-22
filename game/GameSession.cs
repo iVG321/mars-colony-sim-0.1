@@ -385,9 +385,10 @@ public partial class GameSession : Node3D
             case "up": if (b != null && sel.CanUp) _live.Order(new BumpOrder(b.Id, -1)); break;
             case "down": if (b != null && sel.CanDown) _live.Order(new BumpOrder(b.Id, +1)); break;
             case "switch":
-                if (b != null && b.Switchable)
+                if (b != null && (b.Switchable || Deck.RoomLever(b) != null))
                 {
-                    if (!b.Off && IsPowerSource(b)) AskPowerLoss(b, takeDown: false);
+                    if (Deck.RoomLever(b) is { } rl) { Said?.Invoke(Deck.RoomToast(b)); if (rl.Can) _live.Order(new StoreRoomOrder(b.Id, b.Room!.Stage is RoomStage.InUse or RoomStage.Opening)); }
+                    else if (!b.Off && IsPowerSource(b)) AskPowerLoss(b, takeDown: false);
                     else _live.Order(new SwitchOrder(b.Id, b.Off));
                 }
                 break;
@@ -498,6 +499,16 @@ public partial class GameSession : Node3D
                         Said?.Invoke(Deck.StaffToast(s, place, count));
                         _hudDirty = true;
                     }
+                }
+                else if (id.StartsWith("night:", StringComparison.Ordinal))
+                {
+                    if (s.Buildings.FirstOrDefault(x => x.Id == id[6..]) is { } plant) { _live.Order(new NightOrder(plant.Id, plant.NightStaff == 0)); Said?.Invoke(Deck.NightToast(s, plant, plant.NightStaff == 0)); _hudDirty = true; }
+                }
+                else if (id.StartsWith("std:", StringComparison.Ordinal))
+                {
+                    var p = id.Split(':');
+                    int level = Math.Clamp((p[1] == "water" ? s.WaterStandard : s.FoodStandard) + int.Parse(p[2], Inv), 0, 2);
+                    _live.Order(new StandardOrder(p[1], level)); Said?.Invoke(Deck.StandardToast(p[1], level)); _hudDirty = true;
                 }
                 else if (id.StartsWith("pick:", StringComparison.Ordinal)) { Select(id[5..]); }
                 else if (id.StartsWith("manifest:+depot:", StringComparison.Ordinal) || id.StartsWith("depot:", StringComparison.Ordinal))

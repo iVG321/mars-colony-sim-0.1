@@ -38,6 +38,7 @@ public static class Why
                 HolePhase.Curing => " patched: the patch cures before it takes pressure",
                 _ => " filling with air again, from the tanks first: it opens when the pressures match",
             };
+        if (Deck.RoomLine(b) is { } room) return room;
         // a home switched off: shut down once nobody lives in it; till then its heat stays on, and the line says what that costs
         if (b.ShutDown) return $"{b.Name} shut down: switched off by you, nobody in it, no heat and no bunks till it is on again";
         if (b.Off && b.Beds > 0 && b.Heat is { } oh)

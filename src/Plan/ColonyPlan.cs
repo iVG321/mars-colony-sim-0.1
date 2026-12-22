@@ -44,6 +44,12 @@ public sealed record SeatOrder(int Colonist, string BuildingId) : Order;
 /// <summary>How many work at a building: Count, or -1 for auto (crew come by themselves). The colony picks who; anyone the player named for it
 /// (SeatOrder) counts, and under their number the last named are let go.</summary>
 public sealed record StaffOrder(string BuildingId, int Count) : Order;
+/// <summary>A night shift at a plant: as many again as its worker number (on auto: a full crew) work it while the others sleep.</summary>
+public sealed record NightOrder(string BuildingId, bool On) : Order;
+/// <summary>Close a room up (everyone out, air back in the tanks, cold) or open it again.</summary>
+public sealed record StoreRoomOrder(string BuildingId, bool Close) : Order;
+/// <summary>How generously the colony lives: What is "water" or "food", Level 0 sparing, 1 normal, 2 generous.</summary>
+public sealed record StandardOrder(string What, int Level) : Order;
 /// <summary>A drawn survey route for a vehicle: it drives the points in order (a colonist who does "drive" work takes its seat first), its
 /// radar mapping a strip either side, then comes home to a pad. Route = the points as "x,y;x,y;..." metres (orders hold plain values only).</summary>
 public sealed record VehicleRouteOrder(string VehicleId, string Route) : Order
@@ -91,6 +97,8 @@ public sealed class ColonyPlan
     readonly Dictionary<(int Colonist, string Work), int> _prio = new();
     readonly SortedDictionary<int, string> _seat = new();
     readonly SortedDictionary<string, int> _staff = new(StringComparer.Ordinal);
+    readonly SortedSet<string> _night = new(StringComparer.Ordinal), _stored = new(StringComparer.Ordinal);
+    readonly SortedDictionary<string, int> _standard = new(StringComparer.Ordinal);
     readonly List<Order> _pending = new();
     readonly List<Standing> _standing = new();
     readonly int _maxBump;
@@ -149,6 +157,16 @@ public sealed class ColonyPlan
             foreach (int c in _seat.Where(k => k.Value == sf.BuildingId).Select(k => k.Key).Skip(sf.Count).ToList()) { _seat.Remove(c); Version++; }
             return;
         }
+        if (order is NightOrder ni) { if (ni.On ? _night.Add(ni.BuildingId) : _night.Remove(ni.BuildingId)) Version++; return; }
+        if (order is StoreRoomOrder ro) { if (ro.Close ? _stored.Add(ro.BuildingId) : _stored.Remove(ro.BuildingId)) Version++; return; }
+        if (order is StandardOrder sd)
+        {
+            int level = Math.Clamp(sd.Level, 0, 2);
+            if (StandardOf(sd.What) == level) return;
+            if (level == 1) _standard.Remove(sd.What); else _standard[sd.What] = level;
+            Version++;
+            return;
+        }
         if (order is StopOrder st && _seat.Remove(st.Colonist)) Version++;
         _pending.Add(order);
     }
@@ -160,6 +178,12 @@ public sealed class ColonyPlan
 
     /// <summary>The worker number the player set for a building, -1 for auto.</summary>
     public int StaffOf(string buildingId) => _staff.TryGetValue(buildingId, out var n) ? n : -1;
+
+    public bool NightAt(string buildingId) => _night.Contains(buildingId);
+    public bool IsStored(string buildingId) => _stored.Contains(buildingId);
+    public IReadOnlyCollection<string> StoredRooms => _stored;
+    /// <summary>The colony's standard for "water" or "food": 0 sparing, 1 normal, 2 generous.</summary>
+    public int StandardOf(string what) => _standard.TryGetValue(what, out var v) ? v : 1;
 
     /// <summary>A standing order: "eva" through Target every EverySols, the first at sol EverySols.</summary>
     public void Schedule(ScriptLine line)
@@ -200,6 +224,8 @@ public sealed class ColonyPlan
         foreach (var kv in _prio) c._prio[kv.Key] = kv.Value;
         foreach (var kv in _seat) c._seat[kv.Key] = kv.Value;
         foreach (var kv in _staff) c._staff[kv.Key] = kv.Value;
+        c._night.UnionWith(_night); c._stored.UnionWith(_stored);
+        foreach (var kv in _standard) c._standard[kv.Key] = kv.Value;
         c._pending.AddRange(_pending);
         foreach (var s in _standing) c._standing.Add(new Standing(s.Order, s.Target, s.EverySols, s.NextSol));
         return c;
@@ -224,6 +250,9 @@ public sealed class ColonyPlan
         foreach (var kv in _seat) { w.Write(kv.Key); w.Write(kv.Value); }
         w.Write(_staff.Count);
         foreach (var kv in _staff) { w.Write(kv.Key); w.Write(kv.Value); }
+        foreach (var set in new[] { _night, _stored }) { w.Write(set.Count); foreach (var id in set) w.Write(id); }
+        w.Write(_standard.Count);
+        foreach (var kv in _standard) { w.Write(kv.Key); w.Write(kv.Value); }
     }
 
     public static ColonyPlan Read(BinaryReader r, Spine spine)
@@ -236,6 +265,8 @@ public sealed class ColonyPlan
         for (int i = r.ReadInt32(); i > 0; i--) p._standing.Add(new Standing(r.ReadString(), r.ReadString(), r.ReadDouble(), r.ReadDouble()));
         for (int i = r.ReadInt32(); i > 0; i--) { int c = r.ReadInt32(); p._seat[c] = r.ReadString(); }
         for (int i = r.ReadInt32(); i > 0; i--) p._staff[r.ReadString()] = r.ReadInt32();
+        foreach (var set in new[] { p._night, p._stored }) for (int i = r.ReadInt32(); i > 0; i--) set.Add(r.ReadString());
+        for (int i = r.ReadInt32(); i > 0; i--) p._standard[r.ReadString()] = r.ReadInt32();
         return p;
     }
 

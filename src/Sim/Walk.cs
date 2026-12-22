@@ -463,7 +463,7 @@ public sealed partial class Colony
     internal const int ViaMax = 32;
 
     /// <summary>Bedtime for colonist i at t: at night (or tired out, Rest.cs), with nothing in their hands, unless a one-off order of the player's keeps them up.</summary>
-    bool NightFor(int i, double t) => (_cNap[i] || IsNight(LocalHourAt(t)) || Sick(i)) && _cCarry[i] <= 0 && _cJob[i] is not (JobShelter or JobPatch) && (_cByYou[i] < 0 || _cJob[i] == JobRest || _cOrderFor[i] >= 0);
+    bool NightFor(int i, double t) => (_cNap[i] || OwnNight(i, t) || Sick(i)) && _cCarry[i] <= 0 && _cJob[i] is not (JobShelter or JobPatch) && (_cByYou[i] < 0 || _cJob[i] == JobRest || _cOrderFor[i] >= 0);
 
     bool IsNight(double hour) => _sleepFrom > _sleepTo ? hour >= _sleepFrom || hour < _sleepTo : hour >= _sleepFrom && hour < _sleepTo;
 
@@ -639,7 +639,7 @@ public sealed partial class Colony
         if (_cJob[i] == JobShelter && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i] && !_cOut[i]) return CrewDoing.Sheltering;
         if (_cJob[i] == JobGo && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i]) return _cOut[i] ? CrewDoing.Chore : CrewDoing.Indoors;
         int home = HomeOf(i);
-        if (_cAt[i] == home && !_cOut[i]) return _cNap[i] || IsNight(LocalHour) ? CrewDoing.Sleeping : CrewDoing.Indoors;
+        if (_cAt[i] == home && !_cOut[i]) return _cNap[i] || OwnNight(i, _time) ? CrewDoing.Sleeping : CrewDoing.Indoors;
         return _cOut[i] ? CrewDoing.Chore : CrewDoing.Indoors;
     }
 }
