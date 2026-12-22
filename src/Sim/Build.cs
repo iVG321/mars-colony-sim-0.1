@@ -27,6 +27,7 @@ public sealed partial class Colony
         static PlaceCheck No(string why) => new(PlaceProblem.Terrain, null, why, 0, 0);
         var rules = land.Map.Slopes;
         var (hx, hy) = Placement.Half(d, rot);
+        string? field = null;
         if (d.Digs != null)
         {
             string family = d.DigsFamily!;
@@ -36,15 +37,19 @@ public sealed partial class Colony
         }
         else if (!d.OwnGrid && !land.Map.OnFlat(x, y))
         {
-            double nearest = double.MaxValue;
+            double nearest = double.MaxValue, hostGap = double.MaxValue;
             foreach (var o in others)
             {
-                if (!data.Buildings.TryGetValue(o.Kind, out var od) || od.OwnGrid) continue;
+                if (!data.Buildings.TryGetValue(o.Kind, out var od) || o.Field != null || od.OwnGrid && !(od.PowerReachM > 0 && d.FitsFieldGrid)) continue;
                 var (ox, oy) = Placement.Half(od, o.Rot);
-                nearest = Math.Min(nearest, Placement.GapBetween(x, y, hx, hy, o.X, o.Y, ox, oy));
+                double gap = Placement.GapBetween(x, y, hx, hy, o.X, o.Y, ox, oy);
+                if (od.OwnGrid) { if (gap <= od.PowerReachM && gap < hostGap) (field, hostGap) = (o.Id, gap); continue; }
+                nearest = Math.Min(nearest, gap);
                 if (nearest <= rules.BaseReachM) break;
             }
-            if (nearest > rules.BaseReachM && nearest < double.MaxValue)
+            // out of the base's reach a power kind feeds the field building it stands by (an ice well's own grid)
+            if (nearest <= rules.BaseReachM) field = null;
+            else if (field == null && nearest < double.MaxValue)
                 return No(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"too far out: {nearest:0} m from the nearest building, cables and pipes reach {rules.BaseReachM:0} m"));
         }
         // rooms that dock share one floor
@@ -56,7 +61,7 @@ public sealed partial class Colony
             join ??= o.Z;
         }
         var (work, why) = land.PadFor(x - hx, y - hy, x + hx, y + hy, join, d.Digs != null ? rules.DigMaxDeg : rules.BuildMaxDeg);
-        return why != null ? No(why) : PlaceCheck.Fine with { Level = work };
+        return why != null ? No(why) : PlaceCheck.Fine with { Level = work, Field = field };
     }
 
     /// <summary>Deposit k is on the player's map: surveyed on foot or found by a rover's radar.</summary>
@@ -72,7 +77,7 @@ public sealed partial class Colony
             {
                 if (!data.Buildings.TryGetValue(p.Kind, out var def) || def.Menu == null || !def.Buildable) return;
                 double rot = ((Math.Round(p.Rot / 90.0) * 90) % 360 + 360) % 360;
-                var stand = layout.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot) { Z = e.Z }).ToList();
+                var stand = layout.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot) { Z = e.Z, Field = e.Field.Length > 0 ? e.Field : null }).ToList();
                 var check = Placement.Check(data, p.Kind, p.X, p.Y, rot, stand, null, _sites.Ground);
                 if (!check.Ok) return;
                 // the ground as it is with every order of this tick taken so far (two tiles placed at once make one terrace)
@@ -81,7 +86,7 @@ public sealed partial class Colony
                 if (KindLock(p.Kind) != null) return;   // the tech map: its node not open, or a Mars-made kind not researched (Tech.cs)
                 string id;
                 do id = $"{p.Kind}-{++_placed}"; while (layout.Any(e => e.Id == id));
-                layout.Add(new LayoutEntry(p.Kind, id, _sites.Nearest(p.X, p.Y), p.X, p.Y, rot, LayoutEntry.UnderWay, null) { Z = ground.Level.Z, LevelS = ground.Level.WorkS });
+                layout.Add(new LayoutEntry(p.Kind, id, _sites.Nearest(p.X, p.Y), p.X, p.Y, rot, LayoutEntry.UnderWay, null) { Z = ground.Level.Z, LevelS = ground.Level.WorkS, Field = ground.Field ?? "" });
                 return;
             }
             case CancelOrder c:
@@ -429,6 +434,7 @@ public sealed partial class Colony
         var lostLoads = new List<(int Site, int Res, double Kg)>();
         for (int j = 0; j < old.JobCount; j++) if (jMap[j] < 0 && _jSpares[j] > 0) lostSpares.Add((old.JSite[j], _jSpares[j]));
 
+        RelayoutPools(old, m);
         var gOld = Index(old.GKey);
         var dust = new double[m.GBuilding.Length]; var age = new double[m.GBuilding.Length]; var genW = new double[m.GBuilding.Length];
         var waste = new double[m.GBuilding.Length]; var capped = new bool[m.GBuilding.Length];

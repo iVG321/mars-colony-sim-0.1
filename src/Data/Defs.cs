@@ -113,6 +113,11 @@ public sealed class BuildingDef
     /// <summary>Header own_grid: its parts are on nets of its own (its solar mat, battery and piles), never on the site's: a field building out on
     /// the map, past any cable. What it makes leaves only by a vehicle's haul (a store part with haul_out).</summary>
     public bool OwnGrid { get; init; }
+    /// <summary>Header power_reach_m: how far (m, edge to edge) an own-grid building's cables reach: panels, a battery, a turbine or a reactor placed
+    /// that near it out in the field feed its grid. 0: it takes none.</summary>
+    public double PowerReachM { get; init; }
+    /// <summary>It only makes or keeps power, so it can stand out in the field on another building's own grid.</summary>
+    public bool FitsFieldGrid => IsPowerSource && !OwnGrid && !Pressurised && Special == null && Parts.All(p => p.Type is PartType.Generator or PartType.Wear || p.Type == PartType.Store && p.Resource == "power");
     /// <summary>Header digs: the deposit family (World layer, "icy regolith") it must stand over, found by the crew or a radar; null for none.
     /// It may stand off the flat build zone on gentle ground (world.json terrain.slopes.dig_max), and its intake digs that deposit down.</summary>
     public string? Digs { get; init; }
@@ -310,6 +315,8 @@ public sealed class VehicleDef
     public PartDef? Battery => Parts.FirstOrDefault(p => p.Type == PartType.Store && p.Resource == "power");
     /// <summary>The driver's seat: a work seat that serves drive, or null (driverless).</summary>
     public PartDef? Seat => Parts.FirstOrDefault(p => p.Type == PartType.WorkSeat && p.Serves == "drive");
+    /// <summary>It needs no daylight on its own hauls (drive part at_night).</summary>
+    public bool DrivesAtNight => Drive.Get("at_night", 0) > 0;
     /// <summary>Its drive says needs_track: on its own hauls it goes only where wheels have worn a track (a driverless hauler).</summary>
     public bool KeepsToTracks => Drive.Get("needs_track", 0) > 0;
     /// <summary>A sensor part by its law (ground_radar...), or null.</summary>

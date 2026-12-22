@@ -40,6 +40,7 @@ public sealed partial class Colony
     {
         _vCargo = (double[])o._vCargo.Clone(); _vHaul = (byte[])o._vHaul.Clone();
         _vHaulFrom = (string[])o._vHaulFrom.Clone(); _vHaulTo = (string[])o._vHaulTo.Clone(); _vHaulT = (double[])o._vHaulT.Clone();
+        _packAsk = (double[])o._packAsk.Clone(); _packBy = (int[])o._packBy.Clone();
         _haulLoadedKg = o._haulLoadedKg; _haulTippedKg = o._haulTippedKg;
     }
 
@@ -211,8 +212,7 @@ public sealed partial class Colony
         // a flare's hold is for people: a driverless vehicle drives on through it; a dust storm holds them all
         bool crewHeld = _outsideHold;
         if (crewHeld && !(FlareHold && !StormHold)) return;
-        double hour = LocalHourAt(tEnd);
-        if (IsNight(hour)) return;
+        bool night = IsNight(LocalHourAt(tEnd));
         int nr = m.ResId.Length;
         double toDarkS = ToDarkS(tEnd);
         for (int turn = 0; turn < 2 * VehicleCount; turn++)
@@ -220,12 +220,12 @@ public sealed partial class Colony
             // the driverless ones pick first: a load they can fetch is a day a driver keeps
             int v = turn % VehicleCount;
             var def = KindOf(v);
-            if (def.Seat == null != turn < VehicleCount) continue;
+            if (def.Seat == null != turn < VehicleCount || night && !def.DrivesAtNight) continue;
             if (def.Cargo is not { } cargo || !IdleAtHome(v) || LateBlocked(v, tEnd) || crewHeld && def.Seat != null) continue;
             if (def.Seat == null && (Array.IndexOf(m.BId, _vHome[v]) is var pad && (pad < 0 || m.BDock[pad] < 0 || Stopped(pad)))) continue;   // its pad is coming down, or switched off
             double cap = cargo.Need("capacity_kg");
             double room = Math.Max(0, cap - CargoKg(v));
-            double trigger = VR.Need("haul_trigger");
+            double trigger = cargo.Get("haul_trigger", VR.Need("haul_trigger"));
             if (CargoKg(v) >= trigger * cap || CargoKg(v) > 1 && !TopsUp(v))
             {
                 // a load still aboard (a haul that could not finish, a kit its site no longer wants): straight to where it fits. A smaller rest
@@ -248,7 +248,8 @@ public sealed partial class Colony
                 if (def.KeepsToTracks && !TrackLeads(v, b)) { if (_vWait.Length <= v || _vWait[v] == WaitNone) Waits(v, WaitTrack, b); continue; }
                 bool taken = false;
                 for (int u = 0; u < VehicleCount && !taken; u++) taken = u != v && _vTrip[u] == TripHaul && _vHaulFrom[u] == m.BId[b];
-                if (taken) continue;
+                // a driver leaves it to a driverless hauler that can fetch it: that is a day at home
+                if (taken || def.Seat != null && DriverlessServes(b)) continue;
                 best = b; bestPile = pile;
             }
             if (best < 0) continue;
@@ -267,11 +268,24 @@ public sealed partial class Colony
             double needJ = d * (empty.FlatJPerM + full.FlatJPerM) / eta;
             double timeS = 2 * d / empty.Speed + load / cargo.Need("load_kg_h") * 3600 + load / cargo.Need("unload_kg_h") * 3600;
             if (def.Battery != null && _vCharge[v] - VR.Need("reserve_frac") * BatteryJ(def) < needJ) { Waits(v, WaitCharge, best); continue; }
-            if (timeS > toDarkS) { Waits(v, WaitDark, best); continue; }
+            if (timeS > toDarkS && !def.DrivesAtNight) { Waits(v, WaitDark, best); continue; }
             if (_vWait.Length > v) _vWait[v] = WaitNone;
             _vTrip[v] = TripHaul; _vHaul[v] = HaulOut; _vHaulFrom[v] = m.BId[best]; _vHaulTo[v] = m.BId[to]; _vHaulT[v] = tEnd; _vWhy[v] = 0;
             if (def.Seat == null) StartLeg(v, tEnd);
         }
+    }
+
+    /// <summary>A driverless hauler of the site can fetch from pickup b: its pad is on, its last trip got through, and a track leads there.</summary>
+    bool DriverlessServes(int b)
+    {
+        for (int u = 0; u < VehicleCount; u++)
+        {
+            var def = KindOf(u);
+            if (def.Seat != null || def.Cargo == null || _vSite[u] != M.BSite[b] || _vWhy[u] == 2) continue;
+            if (Array.IndexOf(M.BId, _vHome[u]) is var pad && (pad < 0 || M.BDock[pad] < 0 || Stopped(pad))) continue;
+            if (!def.KeepsToTracks || TrackLeads(u, b)) return true;
+        }
+        return false;
     }
 
     /// <summary>Room on a base net for what a vehicle tips: up to rules.haul_fill_frac of it. The rest is kept for the base's own machines (the

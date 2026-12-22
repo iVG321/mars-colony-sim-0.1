@@ -56,6 +56,8 @@
   "mars_air_n2_frac": { "value": 0.0259, "unit": "1", "status": "sourced", "source": "NASA NSSDC Mars fact sheet: N2 2.59%" },
   "mars_air_ar_frac": { "value": 0.0194, "unit": "1", "status": "sourced", "source": "NASA NSSDC Mars fact sheet: Ar 1.94%", "note": "The 0.4% left (O2, CO, trace) is counted with the CO2 in the mean molar mass, so the mole fractions sum to 1: the CO2 share is 1 - N2 - Ar for the law" },
   "mars_air_pressure_pa": { "value": 636, "unit": "Pa", "status": "sourced", "source": "NASA NSSDC Mars fact sheet: 6.36 mb mean surface pressure (old constants environment.surface_pressure)" },
+  "ice_latent_heat": { "value": 333550, "unit": "J/kg", "status": "sourced", "source": "Water ice at 0 C, 333.55 kJ/kg (CRC Handbook; old constants water_ice.latent_heat_fusion)" },
+  "ice_density": { "value": 917, "unit": "kg/m3", "status": "sourced", "source": "Water ice Ih at 0 C, 917 kg/m3 (CRC Handbook)" },
   "air_intake_k": { "value": 210, "unit": "K", "status": "placeholder", "source": "old devices.json atmosphere_processor radiator_sink: the intake air and the intercoolers sit near the night sky's 210 K", "note": "One temperature for the whole sol; no seasons in the law yet" },
   "co2_sublimation_heat": { "value": 571000, "unit": "J/kg", "status": "sourced", "source": "CO2 enthalpy of sublimation 25.2 kJ/mol at 195 K (NIST WebBook) / 0.044 kg/mol = 571 kJ/kg (old atmosphere_processor separation_latent_heat)" },
 

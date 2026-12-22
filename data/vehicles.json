@@ -93,15 +93,15 @@
       "header": {
         "name": "Driverless hauler",
         "model": "auto_hauler",
-        "footprint": [2.4, 4.4],
-        "blurb": "No seat, no driver. It fetches loads by itself along a worn track, slower than a person drives",
-        "source": "The haul rover's frame without its seats and screens (vehicles design step 8). Speed 1.0 m/s real: under the driven 1.39 (placeholder; Perseverance's AutoNav makes about 0.03 m/s on unknown ground, mine haul trucks 10 m/s on graded roads: a taught track lies between). Battery 40 kWh, placeholder"
+        "footprint": [2.8, 5.2],
+        "blurb": "A slow steel tractor with a 5 t bin and nobody aboard. It fetches loads day and night, along a worn track only",
+        "source": "The old game's hauler (reference/old-data/devices.json hauler): 2.5 t, 3 km/h, 100 kWh, 5 t, welded from Mars steel round an Earth core. All its numbers are the old placeholders, not sourced"
       },
       "parts": [
-        { "part": "drive", "speed_m_s": 1.0, "reverse_speed_m_s": 0.4, "turn_radius_m": 18, "max_slope_deg": 15, "mass_kg": 900, "rolling_resistance": 0.15, "drive_efficiency": 0.7, "aux_kw": 0.25, "look_ahead_m": 16, "half_width_m": 1.3, "needs_track": 1,
-          "note": "needs_track: on its own hauls it goes only where a compacted track leads (rules.track_stage). aux_kw: lidar, cameras and the computer (placeholder)" },
-        { "part": "store", "resource": "power", "capacity_kwh": 40, "charge_kw": 3, "discharge_kw": 10, "round_trip": 0.9, "note": "Placeholder" },
-        { "part": "store", "resource": "cargo", "capacity_kg": 1000, "trailer_kg": 250, "load_kg_h": 1000, "unload_kg_h": 2000, "note": "The haul rover's trailer" }
+        { "part": "drive", "speed_m_s": 0.833, "reverse_speed_m_s": 0.4, "turn_radius_m": 18, "max_slope_deg": 15, "mass_kg": 2500, "rolling_resistance": 0.15, "drive_efficiency": 0.7, "aux_kw": 0.2, "look_ahead_m": 16, "half_width_m": 1.5, "needs_track": 1, "at_night": 1,
+          "note": "needs_track: on its own hauls it goes only where a compacted track leads (rules.track_stage). at_night: it sees by lidar and waits for no daylight (lever). aux_kw: old hotel_power" },
+        { "part": "store", "resource": "power", "capacity_kwh": 100, "charge_kw": 3, "discharge_kw": 15, "round_trip": 0.9, "note": "Old battery_capacity, charge_limit and battery_discharge_limit" },
+        { "part": "store", "resource": "cargo", "capacity_kg": 5000, "load_kg_h": 1000, "unload_kg_h": 4000, "haul_trigger": 0.2, "note": "Old cargo_capacity and load_rate; it tips a bin, or drains a tank, faster (placeholder). haul_trigger: it costs nobody's day, so it goes for a fifth of a bin (lever; a driven rover waits for half a trailer)" }
       ]
     },
     "utility_buggy": {

@@ -63,8 +63,8 @@ public sealed partial class Colony
         {
             int b = m.CBuilding[c];
             var ins = new List<(string, double)>(m.CInCount[c]); var outs = new List<(string, double)>(m.COutCount[c]);
-            for (int k = 0; k < m.CInCount[c]; k++) { int i = m.CInStart[c] + k; ins.Add((m.CInRes[i] >= 0 ? m.ResId[m.CInRes[i]] : m.VentLabels[m.CInVent[i]], m.CInRate[i])); }
-            for (int k = 0; k < m.COutCount[c]; k++) { int o = m.COutStart[c] + k; outs.Add((m.COutNet[o] >= 0 ? m.ResId[m.NetRes[m.COutNet[o]]] : "vent_" + m.VentLabels[m.COutVent[o]], m.COutRate[o])); }
+            for (int k = 0; k < m.CInCount[c]; k++) { int i = m.CInStart[c] + k; ins.Add((m.CInRes[i] >= 0 ? m.ResId[m.CInRes[i]] : m.VentLabels[m.CInVent[i]], m.CInRate[i] * (m.CInRes[i] >= 0 ? 1 : Yield(c)))); }
+            for (int k = 0; k < m.COutCount[c]; k++) { int o = m.COutStart[c] + k; outs.Add((m.COutNet[o] >= 0 ? m.ResId[m.NetRes[m.COutNet[o]]] : "vent_" + m.VentLabels[m.COutVent[o]], m.COutRate[o] * Yield(c))); }
             (parts[b] ??= new List<PartRunSnap>()).Add(new PartRunSnap(m.CName[c], _posed ? _r.ConvRun[c] : 0, _posed ? _p.ConvWant[c] : 0)
             {
                 Held = _posed ? (HeldWhy)_cHeld[c] : HeldWhy.None,
@@ -163,9 +163,9 @@ public sealed partial class Colony
                 bump, run[b], minCond[b], machines[b] > 0 && machinesDead[b] == machines[b], power[b],
                 (IReadOnlyList<PartRunSnap>?)parts[b] ?? Array.Empty<PartRunSnap>())
             {
-                X = m.BX[b], Y = m.BY[b], Z = m.BZ[b], RotDeg = m.BRot[b], HalfX = m.BHalfX[b], HalfY = m.BHalfY[b], Indoor = m.BIndoor[b], Ground = groundOf[b],
+                X = m.BX[b], Y = m.BY[b], Z = m.BZ[b], RotDeg = m.BRot[b], HalfX = m.BHalfX[b], HalfY = m.BHalfY[b], Indoor = m.BIndoor[b], Ground = groundOf[b], Pool = Array.IndexOf(m.PlBuilding, b) is var pl and >= 0 ? PoolOf(pl) : null,
                 Lock = m.BAirlock[b] is int la and >= 0 ? new LockSnap(m.APorts[la], Math.Min(_lockQueue[la], m.APorts[la]), Math.Max(0, _lockQueue[la] - m.APorts[la]), _lockDone[la], m.ACycleS[la], _lockWaitS[la]) : null,
-                Off = Plan.IsOff(m.BId[b]), Switchable = m.BSwitchable[b], OwnGrid = m.BField[b], BumpedBand = bumped,
+                Off = Plan.IsOff(m.BId[b]), Switchable = m.BSwitchable[b], OwnGrid = m.BField[b], FieldOf = m.BFieldOf[b].Length > 0 ? m.BFieldOf[b] : null, BumpedBand = bumped,
                 Flows = (IReadOnlyList<FlowSnap>?)flows[b] ?? Array.Empty<FlowSnap>(),
                 Stores = (IReadOnlyList<StoreSnap>?)own[b] ?? Array.Empty<StoreSnap>(),
                 Work = m.BWork[b] >= 0 ? WorkOf(m.BWork[b]) : null,
@@ -376,7 +376,7 @@ public sealed partial class Colony
             for (int k = 0; k < m.COutCount[c]; k++)
             {
                 int o = m.COutStart[c] + k, n = m.COutNet[o];
-                Add(m.CBuilding[c], m.CName[c], n < 0 ? m.VentLabels[m.COutVent[o]] : m.ResId[m.NetRes[n]], run * m.COutRate[o], n < 0);
+                Add(m.CBuilding[c], m.CName[c], n < 0 ? m.VentLabels[m.COutVent[o]] : m.ResId[m.NetRes[n]], run * m.COutRate[o] * Yield(c), n < 0);
             }
         }
         for (int s = 0; s < m.SiteId.Length; s++)

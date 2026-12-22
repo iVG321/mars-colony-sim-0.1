@@ -48,19 +48,8 @@ public static partial class Models
     private static void IceWell(KitParts p, float w, float d, float h)
     {
         var k = ViewStyle.Kit;
-        // the mats: two rows of seven, 1.86 x 5 m each, a hand off the ground, a walkway between the rows
-        for (int i = 0; i < 7; i++)
-            foreach (float s in new[] { -1f, 1f })
-            {
-                float x = -w / 2 + (i + 0.5f) * w / 7, z = s * (d / 2 - 2.0f);
-                if (s > 0 && i is 2 or 3 or 4 && s > 0) continue;   // the derrick stands in the front row's gap
-                p.Box(w / 7 - 0.14f, 0.04f, 3.8f, x, 0.12f, z, WellMat);
-                p.Box(w / 7 - 0.10f, 0.05f, 0.08f, x, 0.13f, z - 1.9f, k.Steel);
-                p.Box(w / 7 - 0.10f, 0.05f, 0.08f, x, 0.13f, z + 1.9f, k.Steel);
-                p.Box(0.02f, 0.05f, 3.8f, x, 0.13f, z, WaterGauge);
-            }
-        // the derrick: four legs to a crown over the collar, the hot string and its lamp
-        float dx = 1.0f, dz = d / 2 - 2.6f, top = 5.0f;
+        // the derrick at the back corner: four legs to a crown over the collar, the hot string and its lamp
+        float dx = w / 2 - 1.6f, dz = -d / 2 + 1.6f, top = 5.0f;
         foreach (float sx in new[] { -1f, 1f })
             foreach (float sz in new[] { -1f, 1f })
                 p.Box(0.12f, top, 0.12f, dx + sx * 0.62f, top / 2, dz + sz * 0.62f, k.Steel, new Vector3(-sz * 6f, 0, sx * 6f));
@@ -70,24 +59,22 @@ public static partial class Models
         p.Cyl(0.5f, 0.35f, dx, 0.18f, dz, k.Dark, seg: 18);
         p.Cyl(0.42f, 0.04f, dx, 0.37f, dz, WaterHeat, seg: 18);
         p.Lamp(0.08f, dx, top + 0.2f, dz, WaterHeat);
-        // the hose reel beside it
-        foreach (float z in new[] { -0.4f, 0.4f }) p.Cyl(0.8f, 0.05f, dx - 1.9f, 0.95f, dz + z, WaterReel, new Vector3(90, 0, 0), seg: 24);
-        p.Cyl(0.6f, 0.75f, dx - 1.9f, 0.95f, dz, WaterTubing, new Vector3(90, 0, 0), seg: 24);
-        // the tank along the walkway, quilted, its blue band and the filling arm
-        p.Cyl(0.75f, 4.0f, -2.6f, 0.95f, 0, WaterQuilt, new Vector3(0, 0, 90), seg: 24);
-        p.Cyl(0.77f, 0.25f, -2.6f, 0.95f, 0, WaterBlue, new Vector3(0, 0, 90), seg: 24);
-        foreach (float s in new[] { -1f, 1f }) p.Box(0.25f, 0.4f, 1.3f, -2.6f + s * 1.4f, 0.2f, 0, k.Dark);
-        p.Box(0.09f, 2.3f, 0.09f, -4.9f, 1.15f, 0, k.Steel);
-        p.Box(1.5f, 0.09f, 0.09f, -5.6f, 2.25f, 0, p.Accent);
-        p.Cyl(0.05f, 0.8f, -6.3f, 1.85f, 0, WaterTubing, seg: 8);
-        // the battery box and the pump skid
-        p.Box(1.3f, 0.9f, 0.9f, 3.4f, 0.5f, 0, k.Pale);
-        p.Box(1.32f, 0.12f, 0.92f, 3.4f, 0.8f, 0, p.Accent);
-        p.Box(1.0f, 0.6f, 0.8f, 1.4f, 0.35f, 0, k.Steel);
-        p.Cyl(0.06f, 2.2f, 0.2f, 0.5f, 0, WaterBlue, new Vector3(0, 0, 90), seg: 8);
+        // the hose reel and the pump skid beside it, the power cabinet the cables come in at
+        foreach (float z in new[] { -0.4f, 0.4f }) p.Cyl(0.8f, 0.05f, dx - 2.1f, 0.95f, dz + z, WaterReel, new Vector3(90, 0, 0), seg: 24);
+        p.Cyl(0.6f, 0.75f, dx - 2.1f, 0.95f, dz, WaterTubing, new Vector3(90, 0, 0), seg: 24);
+        p.Box(1.2f, 0.7f, 0.9f, dx - 4.0f, 0.4f, dz, k.Steel);
+        p.Cyl(0.06f, 1.8f, dx - 4.0f, 0.5f, dz + 1.2f, WaterBlue, new Vector3(90, 0, 0), seg: 8);
+        p.Box(0.8f, 1.3f, 0.6f, -w / 2 + 0.6f, 0.65f, dz, k.Pale);
+        p.Box(0.82f, 0.12f, 0.62f, -w / 2 + 0.6f, 1.1f, dz, p.Accent);
+        // the 5 t tank along the front, quilted, its blue bands and the filling arm
+        float tz = d / 2 - 1.4f;
+        p.Cyl(1.05f, 5.2f, -0.6f, 1.3f, tz, WaterQuilt, new Vector3(0, 0, 90), seg: 28);
+        foreach (float x in new[] { -2.2f, 1.0f }) p.Cyl(1.07f, 0.22f, x, 1.3f, tz, WaterBlue, new Vector3(0, 0, 90), seg: 28);
+        foreach (float s in new[] { -1f, 1f }) p.Box(0.3f, 0.5f, 1.8f, -0.6f + s * 1.8f, 0.25f, tz, k.Dark);
+        p.Box(0.09f, 2.6f, 0.09f, w / 2 - 1.1f, 1.3f, tz, k.Steel);
+        p.Box(0.09f, 0.09f, 1.5f, w / 2 - 1.1f, 2.55f, tz + 0.5f, p.Accent);
+        p.Cyl(0.05f, 0.9f, w / 2 - 1.1f, 2.1f, tz + 1.2f, WaterTubing, seg: 8);
     }
-
-    static readonly Color WellMat = new(0.09f, 0.13f, 0.27f);
 
     /// <summary>The ice melter (3 x 2 m): a hopper over a round insulated melt tank with its steam vent, the filter columns and the clean outlet.</summary>
     private static void IceMelter(KitParts p, float w, float d, float h)

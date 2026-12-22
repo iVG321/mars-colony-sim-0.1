@@ -10,6 +10,9 @@ namespace MarsColony.Sim;
 /// day for the rest. It is a haul with other stages (Haul.cs): the packing comes off the pad's net through the solver (the site's own material
 /// demand, the pad's spares demand), the work is the site's ordinary work, a repair or a panel cleaning the ordinary job.
 ///
+/// An outpost is one stop: a well and the panels and batteries wired to it (Model.BLead) are packed for, unloaded at and worked on in one trip,
+/// the first that wants something first.
+///
 /// A driver who waits while a trailer fills at a field building looks after it meanwhile: wipes its panels, fits spares that are there. A
 /// driverless hauler does not, so an outpost still sees a person now and then.
 /// Cost: the far buildings (a handful) for each idle vehicle, by day; nothing per colonist.
@@ -18,6 +21,10 @@ public sealed partial class Colony
 {
     const byte HaulSite = 5, HaulPackOut = 6, HaulPack = 7, HaulKitOut = 8, HaulUnload = 9;
     const byte WaitNone = 0, WaitTrack = 1, WaitDark = 2, WaitCharge = 3, WaitRoom = 4, WaitTrailer = 5, WaitBlocked = 6;
+
+    // the spares a trailer at each site's pad asked for this tick, and whose: what is granted goes to the same one
+    double[] _packAsk = Array.Empty<double>();
+    int[] _packBy = Array.Empty<int>();
 
     // why an idle vehicle leaves something waiting out there (worked out each tick it looks, for its card)
     [NotSaved] byte[] _vWait = Array.Empty<byte>();
@@ -34,22 +41,46 @@ public sealed partial class Colony
         return _vHaul[v] == HaulSite ? Array.IndexOf(M.BId, _vHaulTo[v]) : _vHaul[v] == HaulLoad ? Array.IndexOf(M.BId, _vHaulFrom[v]) : -1;
     }
 
-    /// <summary>The work counts (Build.cs CountWork): a driver at a site is a builder at its seat, and a kit on a trailer is on its way.</summary>
+    /// <summary>Is building b part of the outpost that trip target to stands for?</summary>
+    bool SameStop(int b, int to) => to >= 0 && M.BLead[b] == M.BLead[to];
+
+    /// <summary>The work counts (Build.cs CountWork): a driver at an outpost is a builder at the first of its sites that can go on, and what is on a
+    /// trailer is on its way to the sites that lack it, in order.</summary>
     void CountFieldWork()
     {
         var m = M; int nr = m.ResId.Length;
         for (int v = 0; v < VehicleCount; v++)
         {
             if (!FieldStage(_vHaul[v])) continue;
-            int b = Array.IndexOf(m.BId, _vHaulTo[v]);
-            int w = b >= 0 ? m.BWork[b] : -1;
-            if (w < 0) continue;
-            for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) _mInflight[k] += _vCargo[v * nr + m.MRes[k]];
-            if (DriverWorksAt(v) == b) { _wBuilders[w]++; _wWorkers[w]++; _wSpeed[w] += SpiritSpeed(_vDriver[v]); }
+            int to = Array.IndexOf(m.BId, _vHaulTo[v]);
+            if (to < 0) continue;
+            bool there = DriverWorksAt(v) >= 0, seated = false;
+            FillPack(v);
+            foreach (int b in m.RideList)
+            {
+                int w = m.BWork[b];
+                if (w < 0 || !SameStop(b, to)) continue;
+                if (!m.WDown[w])
+                    for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++)
+                    { double x = Math.Min(_packLeft[m.MRes[k]], MatRoom(k)); _mInflight[k] += x; _packLeft[m.MRes[k]] -= x; }
+                if (!there || seated || !CanProgress(w)) continue;
+                _wBuilders[w]++; _wWorkers[w]++; _wSpeed[w] += SpiritSpeed(_vDriver[v]);
+                seated = true;
+            }
         }
     }
 
-    /// <summary>The job counts (HeatWear.cs CountJobs): the driver takes the first job there that has its spares; spares aboard are on their way.</summary>
+    [NotSaved] double[] _packLeft = Array.Empty<double>();   // scratch: what a trailer holds that no site has been given yet, by resource
+
+    void FillPack(int v)
+    {
+        int nr = M.ResId.Length;
+        if (_packLeft.Length != nr) _packLeft = new double[nr];
+        Array.Copy(_vCargo, v * nr, _packLeft, 0, nr);
+    }
+
+    /// <summary>The job counts (HeatWear.cs CountJobs): the driver takes the first job there that has its spares, once no site there needs hands;
+    /// spares aboard are on their way.</summary>
     void CountFieldJobs()
     {
         var m = M; int nr = m.ResId.Length;
@@ -58,24 +89,32 @@ public sealed partial class Colony
             int at = DriverWorksAt(v), to = FieldStage(_vHaul[v]) ? Array.IndexOf(m.BId, _vHaulTo[v]) : -1;
             if (at < 0 && to < 0) continue;
             double spares = to >= 0 ? _vCargo[v * nr + m.ResSpares] : 0;
-            bool busy = at >= 0 && m.BWork[at] >= 0;
+            bool busy = at >= 0 && SiteWaits(at);
             int site = _vSite[v];
             for (int k = m.SiteJobStart[site]; k < m.SiteJobStart[site + 1]; k++)
             {
                 int j = m.SiteJobList[k], b = m.JBuilding[j];
-                if (b == to && spares > 0) { double x = Math.Min(spares, SparesShort(j)); _jInflight[j] += x; spares -= x; }
-                if (b != at || busy || !JobOpen(j) || !SparesIn(j)) continue;
+                if (b < 0 || !m.BRide[b] || !SameStop(b, at >= 0 ? at : to)) continue;
+                if (to >= 0 && spares > 0) { double x = Math.Min(spares, SparesShort(j)); _jInflight[j] += x; spares -= x; }
+                if (at < 0 || busy || !JobOpen(j) || !SparesIn(j)) continue;
                 _jCrew[j]++; _jWorkers[j]++; _jSpeed[j] += WorkSpeed(_vDriver[v]);
                 busy = true;
             }
         }
     }
 
-    /// <summary>The vehicle packing at building pad for a far building, or -1.</summary>
+    /// <summary>A site at the outpost of building b wants hands and has what it needs to go on.</summary>
+    bool SiteWaits(int b)
+    {
+        foreach (int r in M.RideList) if (SameStop(r, b) && M.BWork[r] >= 0 && CanProgress(M.BWork[r])) return true;
+        return false;
+    }
+
+    /// <summary>The vehicle packing at building pad for the outpost far building b is part of, or -1.</summary>
     int PackerFor(int b, int pad)
     {
         for (int v = 0; v < VehicleCount; v++)
-            if (_vHaul[v] == HaulPack && _vMode[v] == VOut && HasDriver(v) && _vHaulTo[v] == M.BId[b] && _vHaulFrom[v] == M.BId[pad]) return v;
+            if (_vHaul[v] == HaulPack && _vMode[v] == VOut && HasDriver(v) && _vHaulFrom[v] == M.BId[pad] && SameStop(b, Array.IndexOf(M.BId, _vHaulTo[v]))) return v;
         return -1;
     }
 
@@ -91,7 +130,8 @@ public sealed partial class Colony
         var m = M; int b = m.WBuilding[m.MWork[k]];
         if (!m.BRide[b] || m.MSource[k] < 0 || (m.MIsKit[k] && !_mKitOk[k])) return 0;
         int v = PackerFor(b, m.MSource[k]);
-        return v < 0 ? 0 : Math.Min(PackRoomKg(v, dt), MatRoom(k));
+        // one thing at a time goes up the ramp: the first the outpost lacks
+        return v < 0 || NextPack(v, b, out int pad) != k || pad != m.MSource[k] ? 0 : Math.Min(PackRoomKg(v, dt), MatRoom(k));
     }
 
     /// <summary>What a vehicle packing spares at a site's pad asks for this tick (demand kind 9), and which vehicle.</summary>
@@ -103,7 +143,7 @@ public sealed partial class Colony
         {
             if (_vHaul[v] != HaulPack || _vMode[v] != VOut || _vSite[v] != site || !HasDriver(v) || _vHaulFrom[v] != m.BId[m.SiteSparesPad[site]]) continue;
             int b = Array.IndexOf(m.BId, _vHaulTo[v]);
-            double want = b >= 0 ? SparesWanted(b) : 0;
+            double want = b >= 0 && NextPack(v, b, out _) < 0 ? SparesWanted(b) : 0;
             if (want <= KitEps) continue;
             packer = v;
             return Math.Min(want, PackRoomKg(v, dt));
@@ -111,11 +151,12 @@ public sealed partial class Colony
         return 0;
     }
 
-    /// <summary>Spares the open repairs at building b still want, past what is there and on its way.</summary>
+    /// <summary>Spares the open repairs at the outpost of building b still want, past what is there and on its way.</summary>
     double SparesWanted(int b)
     {
         var m = M; double s = 0; int site = m.BSite[b];
-        for (int k = m.SiteJobStart[site]; k < m.SiteJobStart[site + 1]; k++) { int j = m.SiteJobList[k]; if (m.JBuilding[j] == b && JobOpen(j)) s += SparesShort(j); }
+        for (int k = m.SiteJobStart[site]; k < m.SiteJobStart[site + 1]; k++)
+        { int j = m.SiteJobList[k]; if (m.JBuilding[j] is var jb and >= 0 && m.BRide[jb] && SameStop(jb, b) && JobOpen(j)) s += SparesShort(j); }
         return s;
     }
 
@@ -126,42 +167,58 @@ public sealed partial class Colony
         _vCargo[v * M.ResId.Length + res] += kg; _haulLoadedKg += kg;
     }
 
-    /// <summary>Is there work a person could do at far building b now with what is there?</summary>
+    /// <summary>Is there work a person could do at the outpost of far building b now with what is there?</summary>
     bool WorkThere(int b)
     {
-        var m = M; int w = m.BWork[b];
-        if (w >= 0) return CanProgress(w);
-        int site = m.BSite[b];
-        for (int k = m.SiteJobStart[site]; k < m.SiteJobStart[site + 1]; k++) { int j = m.SiteJobList[k]; if (m.JBuilding[j] == b && JobOpen(j) && SparesIn(j)) return true; }
+        var m = M; int site = m.BSite[b];
+        if (!m.BRide[b]) { int w = m.BWork[b]; if (w >= 0) return CanProgress(w); }
+        else if (SiteWaits(b)) return true;
+        for (int k = m.SiteJobStart[site]; k < m.SiteJobStart[site + 1]; k++)
+        { int j = m.SiteJobList[k]; if (m.JBuilding[j] is var jb and >= 0 && (jb == b || m.BRide[jb] && SameStop(jb, b)) && JobOpen(j) && SparesIn(j)) return true; }
         return false;
     }
 
-    /// <summary>Where vehicle v would pack for far building b: the store of the first thing it lacks that is not aboard already and can be had
-    /// there; -1 for nothing to pack.</summary>
-    int PackAt(int v, int b)
+    /// <summary>The first material the outpost of far building b lacks, past what vehicle v has aboard for it, that can be had: its index and
+    /// the store it is packed at; -1 when no site there lacks any.</summary>
+    int NextPack(int v, int b, out int pad)
     {
-        var m = M; int nr = m.ResId.Length, w = m.BWork[b];
-        bool counted = FieldStage(_vHaul[v]);   // on its way for this building already: what is aboard is in the counts (CountFieldWork)
-        double Aboard(int r) => counted ? 0 : _vCargo[v * nr + r];
-        if (w >= 0)
+        var m = M; pad = -1;
+        bool counted = FieldStage(_vHaul[v]);   // on its way there already: what is aboard is in the counts (CountFieldWork)
+        FillPack(v);
+        foreach (int r in m.RideList)
         {
-            if (m.WDown[w]) return -1;
+            int w = m.BWork[r];
+            if (w < 0 || m.WDown[w] || !SameStop(r, b)) continue;
             for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++)
-                if (MatRoom(k) - Aboard(m.MRes[k]) > KitEps && m.MSource[k] >= 0 && (!m.MIsKit[k] || _mKitOk[k]) && NetLevelNow(m.MNet[k]) > KitEps) return m.MSource[k];
-            return -1;
+            {
+                double room = MatRoom(k), have = counted ? 0 : Math.Min(_packLeft[m.MRes[k]], room);
+                _packLeft[m.MRes[k]] -= have;
+                if (room - have > KitEps && m.MSource[k] >= 0 && (!m.MIsKit[k] || _mKitOk[k]) && NetLevelNow(m.MNet[k]) > KitEps) { pad = m.MSource[k]; return k; }
+            }
         }
-        int pad = m.SiteSparesPad[m.BSite[b]];
-        return pad >= 0 && SparesWanted(b) - Aboard(m.ResSpares) > KitEps && NetLevelNow(m.SiteNet[m.BSite[b], m.ResSpares]) > KitEps ? pad : -1;
+        return -1;
     }
 
-    /// <summary>Does vehicle v carry something far building b lacks?</summary>
+    /// <summary>Where vehicle v would pack for the outpost of far building b: the store of the first thing it lacks that is not aboard already and
+    /// can be had there; -1 for nothing to pack.</summary>
+    int PackAt(int v, int b)
+    {
+        var m = M;
+        if (NextPack(v, b, out int at) >= 0) return at;
+        double aboard = FieldStage(_vHaul[v]) ? 0 : _vCargo[v * m.ResId.Length + m.ResSpares];
+        int pad = m.SiteSparesPad[m.BSite[b]];
+        return pad >= 0 && SparesWanted(b) - aboard > KitEps && NetLevelNow(m.SiteNet[m.BSite[b], m.ResSpares]) > KitEps ? pad : -1;
+    }
+
+    /// <summary>Does vehicle v carry something the outpost of far building b lacks?</summary>
     bool AboardFor(int v, int b)
     {
-        var m = M; int nr = m.ResId.Length, w = m.BWork[b];
-        if (w >= 0)
+        var m = M; int nr = m.ResId.Length;
+        foreach (int r in m.RideList)
         {
-            if (!m.WDown[w]) for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) if (_vCargo[v * nr + m.MRes[k]] > KitEps && MatRoom(k) > KitEps) return true;
-            return false;
+            int w = m.BWork[r];
+            if (w < 0 || m.WDown[w] || !SameStop(r, b)) continue;
+            for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) if (_vCargo[v * nr + m.MRes[k]] > KitEps && MatRoom(k) > KitEps) return true;
         }
         return _vCargo[v * nr + m.ResSpares] > KitEps && SparesWanted(b) > KitEps;
     }
@@ -183,15 +240,17 @@ public sealed partial class Colony
                 if (m.BSite[b] != _vSite[v] || Stopped(b)) continue;
                 bool site = m.BWork[b] >= 0;
                 if (best >= 0 && (bestSite || !site)) continue;
+                if (best >= 0 && SameStop(b, best)) continue;
                 bool taken = false;
-                for (int u = 0; u < VehicleCount && !taken; u++) taken = u != v && FieldStage(_vHaul[u]) && _vHaulTo[u] == m.BId[b];
-                if (taken) continue;
+                for (int u = 0; u < VehicleCount && !taken; u++) taken = u != v && FieldStage(_vHaul[u]) && SameStop(b, Array.IndexOf(m.BId, _vHaulTo[u]));
                 // a trailer with another kind of load in it is emptied first (HaulWants)
                 int pack = CargoKg(v) > 1 && !AboardFor(v, b) ? -1 : PackAt(v, b);
+                if (taken && pack < 0) continue;   // a second rover goes only with more to bring
                 if (pack < 0 && !AboardFor(v, b) && !(WorkThere(b) && CargoKg(v) <= 1)) continue;
                 (best, bestPack, bestSite) = (b, pack, site);
             }
             if (best < 0) continue;
+            best = m.BLead[best];
             var (sx, sy) = HaulSpot(v, best);
             double d = HomeM(v, sx, sy);
             var car = CarFor(v);
@@ -213,7 +272,6 @@ public sealed partial class Colony
         var cargo = KindOf(v).Cargo!;
         int b = Array.IndexOf(m.BId, _vHaulTo[v]);
         if (b < 0) { EndHaul(v, tEnd); return; }
-        int w = m.BWork[b];
         double waitS = VR.Need("haul_wait_h") * 3600;
         switch (_vHaul[v])
         {
@@ -229,7 +287,10 @@ public sealed partial class Colony
             case HaulUnload:
             {
                 double left = cargo.Need("unload_kg_h") / 3600 * m.Dt, moved = 0;
-                if (w >= 0 && !m.WDown[w])
+                foreach (int t in m.RideList)
+                {
+                    int w = m.BWork[t];
+                    if (w < 0 || m.WDown[w] || !SameStop(t, b)) continue;
                     for (int k = m.WMatStart[w]; k < m.WMatEnd[w] && left > 0; k++)
                     {
                         int r = v * nr + m.MRes[k];
@@ -237,15 +298,15 @@ public sealed partial class Colony
                         if (put <= 0) continue;
                         _vCargo[r] -= put; _mHave[k] += put; moved += put; left -= put;
                     }
-                else if (w < 0)
-                    for (int k = m.SiteJobStart[m.BSite[b]]; k < m.SiteJobStart[m.BSite[b] + 1] && left > 0; k++)
-                    {
-                        int j = m.SiteJobList[k], r = v * nr + m.ResSpares;
-                        if (m.JBuilding[j] != b || !JobOpen(j)) continue;
-                        double put = Math.Min(Math.Min(_vCargo[r], left), Math.Max(0, m.JSparesKg[j] - _jSpares[j]));
-                        if (put <= 0) continue;
-                        _vCargo[r] -= put; _jSpares[j] += put; moved += put; left -= put;
-                    }
+                }
+                for (int k = m.SiteJobStart[m.BSite[b]]; k < m.SiteJobStart[m.BSite[b] + 1] && left > 0; k++)
+                {
+                    int j = m.SiteJobList[k], r = v * nr + m.ResSpares;
+                    if (m.JBuilding[j] is not (var jb and >= 0) || !m.BRide[jb] || !SameStop(jb, b) || !JobOpen(j)) continue;
+                    double put = Math.Min(Math.Min(_vCargo[r], left), Math.Max(0, m.JSparesKg[j] - _jSpares[j]));
+                    if (put <= 0) continue;
+                    _vCargo[r] -= put; _jSpares[j] += put; moved += put; left -= put;
+                }
                 _haulTippedKg += moved;
                 if (moved > 1e-9) return;
                 _vHaul[v] = HaulSite; _vHaulT[v] = tEnd;

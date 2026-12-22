@@ -8,8 +8,8 @@ using MarsColony.World;
 namespace MarsColony.Runner;
 
 /// <summary>
-/// A player who opens the ice outpost (--outpost): places an ice well on the first found glacier the haul rover can get to, leaves the colony
-/// alone while a driver builds it and hauls the water, and builds the driverless hauler's pad on the first morning. Prints every change of a
+/// A player who opens the ice outpost (--outpost): places an ice well on the first found glacier the haul rover can get to and every solar tile and
+/// battery kit on the pad beside it, leaves the colony alone while a driver builds them and hauls the water, and builds the driverless hauler's pad on the first morning. Prints every change of a
 /// hauler's words, a line a sol, and checks a save at each stage (load back equal and run on equal). A way to watch the chain, not a test.
 /// </summary>
 public sealed class OutpostBot
@@ -45,7 +45,8 @@ public sealed class OutpostBot
             host.Order(new PlaceOrder("auto_hauler_pad", sp.X, sp.Y, sp.Rot)); _pad = true;
             Console.WriteLine(string.Format(Inv, "  sol {0:0.00}: driverless hauler's pad placed at {1:0},{2:0}", s.Sol, sp.X, sp.Y));
         }
-        if (_well || s.Scout is not { } fog) return;
+        if (_well) { Power(host, s); return; }
+        if (s.Scout is not { } fog) return;
         var sc = host.World.Scout;
         foreach (var f in fog.Found.Where(f => f.Family == Scouting.BuriedGlacier).OrderByDescending(f => sc.Deposits[f.Index].WaterKg))
             for (double r = 0; r <= f.RadiusM && !_well; r += 8)
@@ -60,13 +61,40 @@ public sealed class OutpostBot
                 }
     }
 
+    int _tiles = -1, _banks;
+
+    /// <summary>The kits on the pad when the well is placed go beside it: batteries first, then rows of tiles.</summary>
+    void Power(ColonyHost host, ColonySnapshot s)
+    {
+        if (_tiles == 0 && _banks == 0 || s.Buildings.FirstOrDefault(b => b.Kind == "ice_well") is not { } w) return;
+        if (_tiles < 0)
+        {
+            int Kits(string kind) => (int)Math.Round(s.Stores.Where(x => x.Resource == "kit_" + kind).Sum(x => x.Level) / host.Data.Buildings[kind].Cost.KitKg);
+            _tiles = Kits("solar_tile"); _banks = Kits("battery_bank");
+            Console.WriteLine($"  beside the well: {_tiles} solar tiles, {_banks} batteries");
+        }
+        for (double y = -22; y <= 22; y += 1)
+            for (double x = -22; x <= 22; x += 1)
+            {
+                string? kind = _banks > 0 ? "battery_bank" : _tiles > 0 ? "solar_tile" : null;
+                if (kind == null) return;
+                var c = host.CheckPlace(kind, w.X + x, w.Y + y, 0);
+                if (!c.Ok || c.Field != w.Id) continue;
+                host.Order(new PlaceOrder(kind, w.X + x, w.Y + y, 0)); host.ApplyOrders();
+                if (_banks > 0) _banks--; else _tiles--;
+            }
+        _tiles = _banks = 0;
+    }
+
     public void Sol(ColonyHost host, ColonySnapshot s)
     {
         var w = s.Buildings.FirstOrDefault(b => b.Kind == "ice_well");
         if (w is { Work: null } && double.IsNaN(_stood)) { _stood = s.Sol; Console.WriteLine($"  sol {s.Sol:0.0}: THE WELL STANDS"); }
+        var field = s.Buildings.Where(b => w != null && b.FieldOf == w.Id).ToList();
         string site = w == null ? "no well" : w.Work is { } k ? string.Format(Inv, "well site {0:0}/{1:0} kg, {2:0.0}/{3:0.0} h", k.KitKg, k.KitNeedKg, k.DoneS / 3600, k.NeedS / 3600)
-            : string.Format(Inv, "well tank {0:0} kg, battery {1:0}%, dust {2:0}%", w.Stores?.Where(x => x.Resource == "water_clean").Sum(x => x.Level) ?? 0,
-                100 * (w.Stores?.Where(x => x.Resource == "power").Sum(x => x.Level / x.Capacity) ?? 0), w.Dust * 100);
+            : string.Format(Inv, "well tank {0:0} kg, battery {1:0}%, pool {3:0}% {4}{5:0.0} m down, {6} of its power built, dust {2:0}%", w.Stores?.Where(x => x.Resource == "water_clean").Sum(x => x.Level) ?? 0,
+                100 * (field.SelectMany(b => b.Stores).Where(x => x.Resource == "power").Sum(x => x.Level / x.Capacity)), (field.Count > 0 ? field.Min(b => b.Dust) : 1) * 100,
+                w.Pool!.HeatFrac * 100, w.Pool.Frozen ? "FROZEN " : "", w.Pool.DepthM, $"{field.Count(b => b.Work == null)}/{field.Count}");
         double tank = s.Stores.Where(x => x.Resource == "water_clean").Sum(x => x.Level);
         var len = s.Roads?.LengthM ?? new double[4];
         Console.WriteLine(string.Format(Inv, "  outpost sol {0:0}: {1} | base clean water {2:0} kg | prints {3:0} m, track {4:0} m, road {5:0} m | loads {6} | alive {7}", s.Sol, site, tank, len[1], len[2], len[3],

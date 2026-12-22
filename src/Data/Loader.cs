@@ -287,6 +287,7 @@ public static class Loader
             Blurb = h.TryGetProperty("blurb", out var bl) ? bl.GetString() ?? "" : "",
             SitsOn = h.TryGetProperty("sits_on", out var so) ? so.GetString() : null,
             OwnGrid = h.TryGetProperty("own_grid", out var og) && og.ValueKind == JsonValueKind.True,
+            PowerReachM = h.TryGetProperty("power_reach_m", out var prm) ? prm.GetDouble() : 0,
             Digs = h.TryGetProperty("digs", out var dg) ? dg.GetString() : null,
             SplitWater = h.TryGetProperty("deposit_split", out var ds) && ds.TryGetProperty("water", out var dw) ? dw.GetString() : null,
             SplitRest = h.TryGetProperty("deposit_split", out var ds2) && ds2.TryGetProperty("rest", out var dr) ? dr.GetString() : null,

@@ -5,6 +5,8 @@ public readonly record struct Footprint(string Id, string Kind, double X, double
 {
     /// <summary>The level it stands at (m): its pad's.</summary>
     public double Z { get; init; }
+    /// <summary>The field building whose own grid it is wired to (its id), or null on the base's nets.</summary>
+    public string? Field { get; init; }
 }
 
 public enum PlaceProblem { None, Overlap, Clearance, MustDock, OffGround, Unknown, Terrain, TooFar, Yard, InYard }
@@ -19,6 +21,8 @@ public readonly record struct PlaceCheck(PlaceProblem Problem, string? BlockerId
     public bool Ok => Problem == PlaceProblem.None;
     /// <summary>What the ground costs here (the World layer's answer, with the terrain check): its level and the crew's work to make it flat.</summary>
     public LevelWork Level { get; init; }
+    /// <summary>The field building whose own grid it would join here (its id), or null (with the terrain check).</summary>
+    public string? Field { get; init; }
     public static readonly PlaceCheck Fine = new(PlaceProblem.None, null, null, 0, 0);
 }
 
