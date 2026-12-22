@@ -1,7 +1,7 @@
 // The model parts (M1 view): one material per part of a kind, drawn as a MultiMesh (BuildingLayer, CrewLayer).
 // Colour: the part's own colour, or its mesh's vertex colours (sRGB; alpha = surface: 0 matte, 0.25 soil, 0.5 glass, 1 painted metal).
 // The instance's custom data carries the building's state: r its lights (power, and people awake inside), g the body's brightness (off, worn),
-// b warms it toward the cut colour (a part of it got less than it asked), a the level its ground was made to (m).
+// (plus twice its number among its kind, stencilled on its hull), b warms it toward the cut colour (a part of it got less than it asked), a the level its ground was made to (m).
 // Free pass 12-22: panel seams, dust, streaks and soil are worked out here from the model's own metres, so every building gets them for no
 // mesh and no texture; the night's light (windows, lit rooms, the glow up the walls) is emission, so 1000 colonists' homes cost no lights.
 shader_type spatial;
@@ -21,9 +21,10 @@ uniform float spin = 0.0;            // turns a second about the part's own z ax
 uniform vec3 glow_colour : source_color = vec3(1.0, 0.74, 0.44);
 uniform float glow_energy = 5.0;
 uniform float body = 0.0;            // 1: tints with the building's state
+uniform vec4 stencil = vec4(0.0);    // a hull's number: half its width, half its depth, its wall's middle height, the wall number's height (0: none)
 uniform float detail = 1.0;          // panel seams and dust
 uniform vec3 cut_colour : source_color = vec3(1.0, 0.45, 0.15);
-uniform vec3 dust_colour : source_color = vec3(0.70, 0.46, 0.31);
+uniform vec3 dust_colour : source_color = vec3(0.66, 0.47, 0.36);
 
 varying vec3 tint;
 varying float vsurface;
@@ -36,6 +37,7 @@ varying float height;
 varying vec3 wpos;
 varying vec3 wnrm;
 varying flat float seed;
+varying flat float number;
 
 vec3 to_linear(vec3 c) {
     return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
@@ -51,12 +53,26 @@ float noise(vec2 p) {
     return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 
+// a 3 by 5 stencil digit, bit 0 its top left; q runs 0..1 right and down
+const int DIGITS[10] = int[10](31599, 29850, 29671, 31207, 18925, 31183, 31695, 18727, 31727, 31215);
+float digit(vec2 q, int n) {
+    if (q.x < 0.0 || q.y < 0.0 || q.x >= 1.0 || q.y >= 1.0) return 0.0;
+    ivec2 c = ivec2(q * vec2(3.0, 5.0));
+    return float((DIGITS[n] >> (c.x + 3 * c.y)) & 1);
+}
+float two_digits(vec2 q, float n) {   // q: 0..1 over both, right and down
+    int v = int(n + 0.5) % 100;
+    return max(digit(vec2(q.x / 0.44, q.y), v / 10), digit(vec2((q.x - 0.56) / 0.44, q.y), v % 10));
+}
+
 void vertex() {
+    number = floor(INSTANCE_CUSTOM.g * 0.5) * stateful;
+    float bright = INSTANCE_CUSTOM.g - 2.0 * number;
     lit = mix(1.0, INSTANCE_CUSTOM.r, stateful);
-    running = mix(1.0, step(0.9, INSTANCE_CUSTOM.g), stateful);
+    running = mix(1.0, step(0.9, bright), stateful);
     vcol = vertex_colour > 0.5 ? to_linear(COLOR.rgb) : base_colour.rgb;
     vsurface = vertex_colour > 0.5 ? COLOR.a : surface;
-    tint = body > 0.5 ? mix(vec3(INSTANCE_CUSTOM.g), cut_colour * INSTANCE_CUSTOM.g, INSTANCE_CUSTOM.b) : vec3(1.0);
+    tint = body > 0.5 ? mix(vec3(bright), cut_colour * bright, INSTANCE_CUSTOM.b) : vec3(1.0);
     seed = hash(floor(MODEL_MATRIX[3].xz * 3.0));
     if (spin != 0.0) {
         float a = (clock * spin * running + seed) * TAU;
@@ -117,11 +133,23 @@ void fragment() {
             c *= 1.0 - 0.28 * dot_ * hard;
         }
         rough = mix(rough, rough + (sheet - 0.5) * 0.25, hard);
+        if (stencil.w > 0.0 && number > 0.5) {
+            float ink = 0.0;
+            if (mnrm.y > 0.75) {          // big on the roof, read from the south
+                float hh = min(1.7, stencil.y * 0.7);
+                ink = two_digits((mpos.xz - vec2(-stencil.x * 0.62, stencil.y * 0.12 - hh * 0.5)) / vec2(hh * 0.95, hh), number);
+            } else if (abs(mnrm.z) > 0.8 && height > 0.3) {   // and on both long walls
+                float sx = mnrm.z > 0.0 ? mpos.x : -mpos.x;
+                ink = two_digits(vec2(sx - stencil.x * 0.42, stencil.z + stencil.w * 0.5 - mpos.y) / vec2(stencil.w * 0.95, stencil.w), number);
+            }
+            ink *= 0.55 + 0.45 * smoothstep(0.25, 0.5, noise(q * 5.0 + 60.0));   // worn paint
+            c = mix(c, vec3(0.035, 0.045, 0.06), 0.82 * ink);
+        }
         // the dust: it lies on what faces up, is thrown against the foot of the walls, and runs down them in streaks
         float broad = noise(wpos.xz * 0.6 + seed * 40.0), fine = noise(q * 3.7 + seed * 17.0);
-        float lie = up * smoothstep(0.35, 0.9, 0.6 * broad + 0.4 * fine) * 0.55;
-        float foot = (1.0 - smoothstep(0.1, 1.3 + 0.8 * broad, height)) * (0.35 + 0.4 * fine);
-        float streak = (1.0 - up) * smoothstep(0.62, 0.95, noise(vec2((q.x + seed * 9.0) * 4.5, q.y * 0.35))) * 0.28;
+        float lie = up * smoothstep(0.35, 0.9, 0.6 * broad + 0.4 * fine) * 0.55 * mix(0.25, 1.0, smoothstep(0.15, 0.6, height));
+        float foot = (1.0 - smoothstep(0.1, 1.3 + 0.8 * broad, height)) * (0.28 + 0.36 * fine);
+        float streak = (1.0 - up) * smoothstep(0.62, 0.95, noise(vec2((q.x + seed * 9.0) * 4.5, q.y * 0.35))) * 0.2;
         float dust = clamp(lie + foot + streak, 0.0, 0.8) * mix(1.0, 0.35, glass) * (1.0 - inside);
         c = mix(c, dust_colour * (0.55 + 0.6 * dot(c, vec3(0.33))), dust);
         rough = mix(rough, 0.95, dust);

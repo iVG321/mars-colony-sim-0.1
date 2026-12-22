@@ -230,7 +230,7 @@ void fragment() {
         bool in_zone = zuv.x >= 0.0 && zuv.y >= 0.0 && zuv.x <= 1.0 && zuv.y <= 1.0;
         vec2 muv = (wq - map_origin) / map_size;
         float wheels = wear_on > 0.5 ? texture(wear_map, muv).g * 3.0 : 0.0, feet = in_zone ? texture(wear_zone, zuv).g * 3.0 : 0.0;
-        float yard = base.b * 1.35;   // round the buildings the ground was never left alone: crates dragged, legs levelled, boots
+        float yard = base.b * 1.15;   // round the buildings the ground was never left alone: crates dragged, legs levelled, boots
         float nearby = max(max(wheels, feet), yard);
         if (nearby > 0.01) {
             float lvl = yard;
@@ -239,18 +239,22 @@ void fragment() {
             float wn = 0.6 * noise(p * 0.8 + 3.0) + 0.4 * noise(p * 2.7);
             float s = lvl + (wn - 0.5) * 0.45;
             // scuffed: a broad, soft darkening wherever feet and wheels went, the bright dust kicked off; a little browner, not black
-            float scuff = smoothstep(0.55, 2.4, s);
-            c *= mix(vec3(1.0), vec3(0.80, 0.755, 0.735), scuff);
+            float scuff = smoothstep(0.25, 1.9, s);
+            c *= mix(vec3(1.0), vec3(0.70, 0.655, 0.64), scuff);
             // prints: scattered dark boot and wheel marks over the faint stage, gone once the ground is trodden flat
             float prints = smoothstep(0.1, 0.8, s) * (1.0 - smoothstep(1.2, 1.8, s));
             // one mark at a random spot in some of the 0.22 m cells (a thresholded value noise peaked on its lattice: the marks stood in rows)
             vec2 pc = p * 4.6, pi = floor(pc);
-            float mark = step(1.0 - 0.45 * prints, hash(pi + 11.0)) * (1.0 - smoothstep(0.12, 0.3, length(fract(pc) - 0.2 - 0.6 * hash2(pi + 5.0))));
+            // each a boot long and half as wide, turned its own way
+            vec2 mq = fract(pc) - 0.3 - 0.4 * hash2(pi + 5.0);
+            float ma = hash(pi + 23.0) * 3.14159;
+            mq = vec2(cos(ma) * mq.x + sin(ma) * mq.y, (cos(ma) * mq.y - sin(ma) * mq.x) * 2.3);
+            float mark = step(1.0 - 0.6 * prints, hash(pi + 11.0)) * (1.0 - smoothstep(0.18, 0.34, length(mq)));
             float speck = mark * prints * (1.0 - smoothstep(0.08, 0.5, mpx));
-            c *= 1.0 - 0.34 * speck;
+            c *= 1.0 - 0.42 * speck;
             // compacted track: trodden flat and darker still
             track = smoothstep(1.15, 1.45, s);
-            c = mix(c, c * vec3(0.80, 0.76, 0.76), track);
+            c = mix(c, c * vec3(0.76, 0.72, 0.72), track);
             // road: a smooth, packed, greyer surface, its grain pressed flat (less contrast)
             road = smoothstep(2.2, 2.45, s);
             float lum = dot(c, vec3(0.3, 0.55, 0.15));

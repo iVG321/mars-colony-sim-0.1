@@ -290,7 +290,7 @@ public partial class GameSession : Node3D
         endLayer.AddChild(_end);
         _end.RestartPressed += () => RestartWanted?.Invoke();
         _end.MenuPressed += () => MainMenuWanted?.Invoke();
-        _hud.PerfShown = args.TryGetValue("perf", out var perf) ? perf != "off" : host.CrewCount > 50;
+        _hud.PerfShown = args.TryGetValue("perf", out var perf) && perf != "off";   // F3 shows it in play
         if (args.TryGetValue("tab", out var tab) && tab is "colony" or "needs" or "power" or "goals" or "build" or "earth" or "workers") _hud.SetTab(tab);
         if (args.TryGetValue("ghost", out var gh))
         {
@@ -724,7 +724,6 @@ public partial class GameSession : Node3D
             _locks.Apply(s);
             _world.Apply(s);
             _holes.Apply(s);
-            (_wear ??= new WearLayer(_world.Terrain)).Apply(s.Roads);
             _buildings.Apply(s);
             _buildings.Labels(s, Tags(s));
             _hud.Clock(s);
@@ -742,7 +741,9 @@ public partial class GameSession : Node3D
         RenderingServer.GlobalShaderParameterSet("clock", (float)_clock);
         _world.ShadowReach(_rig.ViewDistance);
         if (s.Scout is { } fog) _scout.Apply(fog, delta);
-        (_wear ??= new WearLayer(_world.Terrain)).Feet(s.Feet);
+        // every frame, not only with a new snapshot: a sheet baked on a worker must land while the game is paused too
+        (_wear ??= new WearLayer(_world.Terrain)).Apply(s.Roads);
+        _wear.Feet(s.Feet);
         (_base ??= new BaseSheet(_world.Terrain)).Apply(s, _buildings);
         // roofs come off when the camera is close (to see the crew inside), until R pins them
         if (!_roofsPinned && (_rig.ViewDistance < RoofsOffBelowM) != _buildings.Cutaway) _buildings.SetCutaway(_rig.ViewDistance < RoofsOffBelowM);

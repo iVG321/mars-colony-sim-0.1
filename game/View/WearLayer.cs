@@ -79,6 +79,7 @@ public sealed class WearLayer
             _shown = version;
             if (_texture == null || _texture.GetWidth() != image.GetWidth()) _texture = ImageTexture.CreateFromImage(image); else _texture.Update(image);
             _terrain.Material.SetShaderParameter("wear_map", _texture);
+            _terrain.Material.SetShaderParameter("wear_on", 1f);   // only now: with no map yet the whole plain read as road
         }
         Settled = _job == null && (r?.Version ?? -1) == _shown;
         if (r == null)
@@ -91,7 +92,6 @@ public sealed class WearLayer
         var m = _terrain.Material;
         m.SetShaderParameter("map_origin", new Vector2((float)r.X0, (float)-r.Y1));
         m.SetShaderParameter("map_size", new Vector2((float)(r.W * r.CellM), (float)(r.D * r.CellM)));
-        m.SetShaderParameter("wear_on", 1f);
         _job = Task.Run(() => (r.Version, Pack(r)));
     }
 

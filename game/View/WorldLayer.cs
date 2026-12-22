@@ -103,13 +103,13 @@ public sealed partial class WorldLayer : Node3D
         float skim = Mathf.Pow(Mathf.Sin(Mathf.DegToRad(ViewStyle.VisualSunMaxDeg)) / Mathf.Sin(Mathf.DegToRad(Mathf.Max(sunEl, 6f))), 0.6f);
         float beam = ViewStyle.DayLightEnergy * skim * Mathf.Lerp(1f, 0.62f, deep);
         float swap = byDay ? Mathf.SmoothStep(0.12f, 0.45f, day) : 1f - Mathf.SmoothStep(0.02f, 0.12f, day);   // the sun fades out before the night light comes up elsewhere
-        _sun.LightColor = byDay ? ViewStyle.DaySun.Lerp(ViewStyle.LowSun, low).Lerp(ViewStyle.EmberSun, deep * 0.7f).Lerp(ViewStyle.StormHaze, 0.6f * _dust) : ViewStyle.NightLight;
+        _sun.LightColor = byDay ? ViewStyle.DaySun.Lerp(ViewStyle.LowSun, low).Lerp(ViewStyle.EmberSun, deep * 0.55f).Lerp(ViewStyle.StormHaze, 0.6f * _dust) : ViewStyle.NightLight;
         _sun.LightEnergy = (byDay ? beam : NightSun) * swap * Mathf.Lerp(1f, 0.25f, _dust);
         _sun.ShadowOpacity = ViewStyle.ShadowOpacity * (1f - ViewStyle.StormShadowFade * _dust);   // dust makes the light diffuse
 
         // the fill: the dusty sky by day, blue round a low sun (Mars's sunsets are), a clear dim blue at night
         var e = _env.Environment;
-        var dayFill = ViewStyle.SkyFill.Lerp(ViewStyle.DuskFill, 0.8f * low).Lerp(ViewStyle.StormHaze, ViewStyle.StormAmbientTint * _dust);
+        var dayFill = ViewStyle.SkyFill.Lerp(ViewStyle.DuskFill, 0.9f * low).Lerp(ViewStyle.StormHaze, ViewStyle.StormAmbientTint * _dust);
         e.AmbientLightColor = ViewStyle.NightFill.Lerp(dayFill, day);
         e.AmbientLightEnergy = Mathf.Lerp(NightAmbient, ViewStyle.DayAmbientEnergy + ViewStyle.DuskAmbientBoost * low, day);
 

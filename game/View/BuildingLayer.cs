@@ -14,12 +14,13 @@ namespace MarsColony.View;
 public sealed partial class BuildingLayer : Node3D
 {
     static Shader? _shader;
-    static readonly Dictionary<(Color?, PartLayer, float, float, bool), ShaderMaterial> Materials = new();
+    static readonly Dictionary<(Color?, PartLayer, float, float, bool, Vector4), ShaderMaterial> Materials = new();
 
     sealed class KindSet
     {
         public required string Kind;
         public required Model Model;
+        public Vector4 Stencil;
         public readonly List<int> Buildings = new();       // snapshot indices
         public readonly List<(MultiMesh Mesh, MultiMeshInstance3D Node, ModelPart Part)> Parts = new();
         public float[] State = Array.Empty<float>();       // per building: r g b, and how far it has risen (1 = standing)
@@ -63,7 +64,10 @@ public sealed partial class BuildingLayer : Node3D
             {
                 var def = data.Buildings[b.Kind];
                 var model = ModelOf(def, data);
-                _kinds[b.Kind] = set = new KindSet { Kind = b.Kind, Model = model, Sealed = def.Special?.Kind == "airlock" };
+                float wall = HeightOf(def.Model);
+                // a pressurised hull carries its number: 1 is the first of its kind that was built
+                var stencil = def.Pressurised && def.Special == null ? new Vector4((float)def.FootprintW / 2, (float)def.FootprintD / 2, Mathf.Min(wall * 0.45f, 1.5f), Mathf.Min(0.8f, wall * 0.26f)) : Vector4.Zero;
+                _kinds[b.Kind] = set = new KindSet { Kind = b.Kind, Model = model, Stencil = stencil, Sealed = def.Special?.Kind == "airlock" };
                 if (def.IsHome && model.FloorY > 0) IndoorFloorY = model.FloorY;
             }
             set.Buildings.Add(i);
@@ -77,7 +81,7 @@ public sealed partial class BuildingLayer : Node3D
             {
                 var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh };
                 mm.InstanceCount = n;
-                var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = Material(part) };
+                var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = Material(part, stencil: part.Layer is PartLayer.Body or PartLayer.Roof ? set.Stencil : Vector4.Zero) };
                 if (part.Layer is PartLayer.Window or PartLayer.Lamp or PartLayer.Floor) node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 AddChild(node);
                 set.Parts.Add((mm, node, part));
@@ -197,7 +201,7 @@ public sealed partial class BuildingLayer : Node3D
                 buf[o + 0] = bs.Column0.X; buf[o + 1] = bs.Column1.X; buf[o + 2] = bs.Column2.X; buf[o + 3] = xf.Origin.X;
                 buf[o + 4] = bs.Column0.Y; buf[o + 5] = bs.Column1.Y; buf[o + 6] = bs.Column2.Y; buf[o + 7] = xf.Origin.Y;
                 buf[o + 8] = bs.Column0.Z; buf[o + 9] = bs.Column1.Z; buf[o + 10] = bs.Column2.Z; buf[o + 11] = xf.Origin.Z;
-                buf[o + 12] = set.State[k * 4]; buf[o + 13] = set.State[k * 4 + 1]; buf[o + 14] = set.State[k * 4 + 2]; buf[o + 15] = (float)s.Buildings[set.Buildings[k]].Z;
+                buf[o + 12] = set.State[k * 4]; buf[o + 13] = set.State[k * 4 + 1] + 2 * ((k + 1) % 100); buf[o + 14] = set.State[k * 4 + 2]; buf[o + 15] = (float)s.Buildings[set.Buildings[k]].Z;
             }
             mm.Buffer = buf;
         }
@@ -281,9 +285,9 @@ public sealed partial class BuildingLayer : Node3D
     };
 
     /// <param name="stateful">False for models drawn with no building state behind them (crates, ships, hanging suits).</param>
-    static ShaderMaterial Material(ModelPart part, bool stateful = true)
+    static ShaderMaterial Material(ModelPart part, bool stateful = true, Vector4 stencil = default)
     {
-        var key = (part.Colour, part.Layer, part.Surface, part.Spin, stateful);
+        var key = (part.Colour, part.Layer, part.Surface, part.Spin, stateful, stencil);
         if (Materials.TryGetValue(key, out var m)) return m;
         _shader ??= GD.Load<Shader>("res://art/shaders/parts.gdshader");
         m = new ShaderMaterial { Shader = _shader };
@@ -296,6 +300,7 @@ public sealed partial class BuildingLayer : Node3D
         m.SetShaderParameter("inside", part.Layer == PartLayer.Floor ? 1f : 0f);
         m.SetShaderParameter("stateful", stateful ? 1f : 0f);
         m.SetShaderParameter("spin", part.Spin);
+        m.SetShaderParameter("stencil", stencil);
         Materials[key] = m;
         return m;
     }
