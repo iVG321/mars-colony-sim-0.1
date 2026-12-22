@@ -70,6 +70,8 @@ public sealed record LabOrder(string Job) : Order;
 public sealed record SeatVerdictOrder(int Seats, bool Ok, string Why) : Order;
 /// <summary>Earth's word on landing a crew ship now: a forecast on a copy with its crew landed (Host gives it; the ship lands or parks on it).</summary>
 public sealed record LandVerdictOrder(int Ship, bool Ok, string Why) : Order;
+/// <summary>Whether the colony could keep one more child: a forecast on a copy with them, and every baby on the way, in it (Host gives it).</summary>
+public sealed record BirthVerdictOrder(bool Ok, string Why) : Order;
 
 /// <summary>A tool of the runner and the dev start, not a move of the player's: the next event of Kind ("storm", "flare", "puncture") comes
 /// InSols from now, with its own numbers and its own warning (cut short if InSols is under it).</summary>

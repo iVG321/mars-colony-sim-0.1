@@ -180,9 +180,10 @@ public static partial class Deck
         cells.Add(new StripCell("crew", "CREW", crew.Alive.ToString(Inv), crew.Dead > 0 ? "alive" : "", crew.Dead > 0 ? crew.Dead.ToString(Inv) : "", crew.Dead > 0 ? "dead" : "",
             crewAux, f == null ? Tone.Calm : deathNear ? LeadTone(deathAt, data) : Tone.Good, new[]
             {
-                new DeckRow("Alive", crew.Alive.ToString(Inv)),
+                new DeckRow("Alive", AliveWords(crew)),
                 new DeckRow("Dead", crew.Dead.ToString(Inv), crew.Dead > 0 ? Tone.Critical : Tone.Calm),
                 new DeckRow("Lowest O₂ / water / food", string.Format(Inv, "{0:0}% / {1:0}% / {2:0}%", crew.MinO2 * 100, crew.MinWater * 100, crew.MinFood * 100)),
+                ColonyMoodRow(s),
                 new DeckRow("Rest: lowest, mean", string.Format(Inv, "{0:0}%, {1:0}%", crew.MinSleep * 100, crew.MeanSleep * 100)),
                 new DeckRow("Deaths in the forecast", f == null ? "running…" : f.DeathsAhead > 0 ? $"{f.DeathsAhead}, the first {DeathWhen(s, f)}" : "0",
                     f?.DeathsAhead > 0 ? LeadTone(f.DeathSols ?? f.HorizonSols, data) : Tone.Calm),
@@ -379,6 +380,7 @@ public static partial class Deck
         int chilled = s.Colonists.Count(c => c.Alive && c.Warm < 0.75);
         if (chilled > 0) needs.Add(new Need($"{Plural(chilled, "colonist")} {(s.Colonists.Where(c => c.Alive && c.Warm < 0.75).All(c => c.HomeK > hotHarm) ? "overheating" : "chilled")}", "their warmth is under three quarters: their home is past a harm line", Tone.Critical, "temp", null));
 
+        needs.AddRange(MoodNeeds(s, data));
         needs.AddRange(EarthNeeds(s, f, data));
         needs.AddRange(StormNeeds(s, f));
         needs.AddRange(Hints(s, f, data));
@@ -446,12 +448,16 @@ public static partial class Deck
             if (st.TryGetValue(l.Id, out var x)) stores.Add(new DeckRow(x.Name, string.Format(Inv, "{0:0} / {1:0} kg", x.Level, x.Capacity)));
         var crew = new List<DeckRow>
         {
-            new("Alive", s.Crew.Alive.ToString(Inv)),
+            new("Alive", AliveWords(s.Crew)),
             new("Dead", s.Crew.Dead.ToString(Inv), s.Crew.Dead > 0 ? Tone.Critical : Tone.Calm),
             new("Asleep now", s.Colonists.Count(c => c.Doing == CrewDoing.Sleeping).ToString(Inv)),
             new("Outside now", s.Colonists.Count(c => c.Alive && c.Outside).ToString(Inv)),
             new("Rest (mean)", string.Format(Inv, "{0:0}%", s.Crew.MeanSleep * 100)),
         };
+        if (s.Crew.Alive > 0) crew.Insert(0, ColonyMoodRow(s) is var mr && mr.Right.Contains(':') ? mr with { Left = "Mood: " + mr.Right, Right = "" } : mr); // a long line wraps only with nothing beside it
+        if (s.Colonists.Where(c => c.Alive && !double.IsNaN(c.DueSol)).ToList() is { Count: > 0 } due)
+            crew.Insert(2, new DeckRow("Babies on the way", string.Format(Inv, "{0}, sol {1:0}", due.Count, due.Min(c => c.DueSol)), Tone.Good, string.Join(", ", due.OrderBy(c => c.DueSol).Take(6).Select(c => $"{c.Name} sol {c.DueSol:0}"))));
+        else if (BabyRow(s) is { } babies) crew.Add(babies);
         // the air column carries the heat: every room's own temperature, coldest first (a few by name)
         air.Add(new DeckRow("Outside air", Cdeg(s.OutsideK)));
         foreach (var v in s.Volumes.OrderBy(v => v.TempK).Take(4))
@@ -636,6 +642,9 @@ public static partial class Deck
             new("Food", string.Format(Inv, "{0:0}%", c.Food * 100), T(c.Food)),
             new("Rest", string.Format(Inv, "{0:0}%", c.Sleep * 100), c.WorkSpeed < 0.8 ? Tone.Warning : c.WorkSpeed < 1 - 1e-9 ? Tone.Notice : Tone.Calm,
                 c.WorkSpeed < 1 - 1e-9 ? string.Format(Inv, "Works at {0:0}% speed until rested. A powered bunk brings rest back to 100%, the floor or a dark bunk only part of the way", c.WorkSpeed * 100) : "Rested: works at full speed"),
+            new("Company", string.Format(Inv, "{0:0}%", c.Company * 100), Tone.Calm, "Comes back at meals and in free time with others in the room, fades alone. Low, it weighs on their mood and harms nobody"),
+            new("Comfort", string.Format(Inv, "{0:0}%", c.Comfort * 100), Tone.Calm, "A bunk of their own, room to live in, a warm home"),
+            new("Clean", string.Format(Inv, "{0:0}%", c.Clean * 100), Tone.Calm, "Wet wipes at the bunk keep it at half; somewhere to wash does the rest"),
             new("Warmth", string.Format(Inv, "{0:0}%", c.Warm * 100), T(c.Warm), double.IsNaN(c.HomeK) ? "" : $"Their home's air: {Cdeg(c.HomeK)}"),
         };
         string homeName = s.Buildings.FirstOrDefault(b => b.Id == c.HomeId)?.Name ?? c.HomeId;
@@ -648,14 +657,18 @@ public static partial class Deck
         }
         var where = card.Lines.Where(l => !l.StartsWith("O2 ", StringComparison.Ordinal)).Select(l => new DeckRow(l, "")).ToList();
         Tone tone = !c.Alive ? Tone.Critical : card.Why.StartsWith("Low", StringComparison.Ordinal) || card.Why.StartsWith("Stuck", StringComparison.Ordinal) ? Tone.Warning
-            : c.ByYou ? Tone.Notice : Tone.Good;
+            : c.ByYou || !double.IsNaN(c.BadDayEndS) ? Tone.Notice : Tone.Good;
         var work = new List<DeckRow>();
         for (int w = 0; w < WorkKind.Names.Length; w++)
-            work.Add(new DeckRow(Cap(WorkKind.Names[w]), Level(c.Priorities.Count > w ? c.Priorities[w] : WorkKind.Normal), Tone.Calm,
-                "Their priority for this work: 1 first, 2 normal, 3 last, – never. Set it in the Jobs tab (J)"));
-        var cols = new List<DeckColumn> { new("DOING", where), new("NEEDS", needs), new("WORK", work) };
+            work.Add(new DeckRow(Cap(WorkKind.Names[w]), c.Child ? "–" : Level(c.Priorities.Count > w ? c.Priorities[w] : WorkKind.Normal), Tone.Calm,
+                c.Child ? string.Format(Inv, "A child does no work; grown sol {0:0}", c.GrownSol) : "Their priority for this work: 1 first, 2 normal, 3 last, – never. Set it in the Jobs tab (J)"));
+        var cols = new List<DeckColumn> { new("DOING", where) };
+        if (c.Alive) cols.Add(MoodColumn(s, c));
+        cols.Add(new("NEEDS", needs)); cols.Add(new("WORK", work));
         if (OrderRows(s, c) is { Count: > 0 } order) cols.Insert(0, new DeckColumn("YOUR ORDER", order));
-        return new DeckCard(c.Name, c.Outside ? "Colonist · outside, suited" : "Colonist", Status(c, s.TimeS), tone, card.Why, "crew", cols);
+        string who = c.Traits.Count > 0 ? string.Join(", ", c.Traits.Select(t => t.Label)) : "Colonist";
+        if (c.Child) who = string.Format(Inv, "Child, {0} old · {1}", Sols(s.Sol - c.BornSol), who); else if (!double.IsNaN(c.BornSol)) who = "Mars-born · " + who;
+        return new DeckCard(c.Name, c.Outside ? who + " · outside, suited" : who, Status(c, s.TimeS), tone, card.Why, "crew", cols);
     }
 
     /// <summary>The small tag over the thing under the mouse: who or what it is, and in a few words what it is doing.</summary>
@@ -734,6 +747,7 @@ public static partial class Deck
         OrderEndWhy.NothingToCarry => ("can't: nothing on the pad for a site", Tone.Warning),
         OrderEndWhy.PlantIdle => ("can't: the plant has no work now", Tone.Warning),
         OrderEndWhy.Gone => ("can't: the building is gone", Tone.Warning),
+        OrderEndWhy.TooYoung => ("can't: a child, too young to work", Tone.Warning),
         OrderEndWhy.Holed => ("can't: a hole in its hull, nobody goes in till it is mended", Tone.Warning),
         _ => ("", Tone.Calm),
     };
@@ -741,7 +755,7 @@ public static partial class Deck
     static string ShortEnd(OrderEndSnap e) => e.Why switch
     {
         OrderEndWhy.Done => "done", OrderEndWhy.Stopped => "stopped", OrderEndWhy.NoKit => "can't: no kit",
-        OrderEndWhy.NothingToCarry => "can't: pad empty", OrderEndWhy.PlantIdle => "can't: no work", OrderEndWhy.Gone => "can't: gone", OrderEndWhy.Holed => "can't: holed", _ => "",
+        OrderEndWhy.NothingToCarry => "can't: pad empty", OrderEndWhy.PlantIdle => "can't: no work", OrderEndWhy.Gone => "can't: gone", OrderEndWhy.Holed => "can't: holed", OrderEndWhy.TooYoung => "can't: too young", _ => "",
     };
 
     /// <summary>The toast after a Jobs cell click: who, which work, the new level and what it does to them.</summary>
@@ -767,7 +781,7 @@ public static partial class Deck
         CrewDoing.Sleeping => "asleep", CrewDoing.Chore => c.Job == CrewJob.Go ? "sent out" : c.Job == CrewJob.Patch ? "fetching a patch kit" : "on a chore", CrewDoing.Walking => c.Job == CrewJob.Eat ? "to a meal" : "walking",
         CrewDoing.WaitingLock => "in the airlock", CrewDoing.Hauling => "hauling kit", CrewDoing.Building => "building", CrewDoing.Tending => "tending",
         CrewDoing.FetchingSpares => "fetching spares", CrewDoing.Repairing => "repairing", CrewDoing.Cleaning => "cleaning panels", CrewDoing.Operating => "running a plant",
-        CrewDoing.Eating => "eating", CrewDoing.Resting => "resting", CrewDoing.Sheltering => "sheltering", CrewDoing.Patching => "patching the hull", CrewDoing.Driving => "aboard", _ => c.Job == CrewJob.Go ? "sent there" : "off duty",
+        CrewDoing.Eating => "eating", CrewDoing.Resting => "resting", CrewDoing.Sheltering => "sheltering", CrewDoing.Patching => "patching the hull", CrewDoing.Washing => "washing", CrewDoing.Exercising => "working out", CrewDoing.Driving => "aboard", _ => c.Job == CrewJob.Go ? "sent there" : !double.IsNaN(c.BadDayEndS) ? "having a bad day" : "off duty",
     };
 
     /// <summary>Who works at a building and who is on the way to it (or busy for it elsewhere: at the pad for its kit), by name.</summary>
@@ -812,7 +826,7 @@ public static partial class Deck
         var rows = crew.Take(per * 3).Select(c => new DeckRow(c.Name, Status(c, s.TimeS) + OrderMark(c), c.HasOrder ? Tone.Notice : Tone.Calm, Cards.Colonist(s, c).Why)).ToList();
         for (int k = 0; k < rows.Count && cols.Count < 3; k += per) cols.Add(new DeckColumn(k == 0 ? "CREW" : "", rows.Skip(k).Take(per).ToList()));
         if (crew.Count > per * 3) cols[^1] = cols[^1] with { Rows = cols[^1].Rows.Append(new DeckRow($"+{crew.Count - per * 3} more", "")).ToList() };
-        int working = crew.Count(c => c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest or CrewJob.Go));
+        int working = crew.Count(c => c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest or CrewJob.Go or CrewJob.Use));
         string why = $"{crew.Count} colonists: {working} on colony work, {crew.Count(c => c.Doing == CrewDoing.Sleeping)} asleep, {crew.Count(c => c.HasOrder)} on your orders. Right click a building, site or the pad: they all go";
         return new DeckCard($"{crew.Count} colonists", "Selected", "group", Tone.Calm, why, "crew", cols);
     }

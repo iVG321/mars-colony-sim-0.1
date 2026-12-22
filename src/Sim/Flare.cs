@@ -102,6 +102,7 @@ public sealed partial class Colony
         Array.Clear(_cFlare);
         _flSickTillS = 0;
         AssignShelters();
+        PatchersIn(_flStartS[^1]);
         if (_cCut.Length != _alive.Length) _cCut = new bool[_alive.Length];
         for (int i = 0; i < _alive.Length; i++)
         {
@@ -167,7 +168,7 @@ public sealed partial class Colony
     void TakeShelter(int i, double t)
     {
         var m = M;
-        if (_cJob[i] == JobPatch) return; // the hole first: the air is everyone's
+        if (_cJob[i] == JobPatch) return; // at the wall, done before it is here (Hull.cs PatchersIn)
         int s = _cShelter[i];
         if (s >= 0 && _cJob[i] != JobShelter)
         {

@@ -10,21 +10,23 @@ namespace MarsColony.Sim;
 /// trips: everyone in it leaves, and once nobody is inside its hatches shut. A shut room is a fact of the layout (LayoutEntry.Shut): the
 /// model compiled from it gives the room's three gases nets of their own and no doors, so the hole can only empty that room. Its machines
 /// stay on the colony's ducts, cables and pipes: a holed home does not take its scrubber away from the people who left it.
-/// One colonist takes a patch kit from the pad and patches the hole from outside, day or night; the patch cures; air bleeds in from the
-/// next room, never taking its O2 under a safe floor; at nearly equal pressure the hatches open and people go back.
+/// One colonist takes a patch kit from the pad and patches the hole from outside, day or night (not through a solar flare, unless the player
+/// says so: the shut room is empty and can wait); the patch cures. The refill is a demand like any other: the room asks the O2 and buffer gas
+/// tanks for its air, and the rooms next door for what they lack, never taking their O2 under a safe floor; the solver grants it. At nearly
+/// equal pressure the hatches open and people go back. Whether a room is shut is kept once, in the layout.
 /// Per tick: one clock for the next strike, and work only while a hole is open.
 /// </summary>
 public sealed partial class Colony
 {
     const byte JobPatch = 12;
-    const byte HoleOpen = 0, HoleShut = 1, HoleCuring = 2, HoleFilling = 3;
+    const byte HoleBare = 0, HoleCuring = 2, HoleFilling = 3;   // not patched yet (open or shut: the layout says), patch curing, air going back in
 
     // ---- state (copied by Clone). Per hole:
     int[] _hoB = Array.Empty<int>();              // the building it is in
     double[] _hoMm = Array.Empty<double>();       // its width
     double[] _hoX = Array.Empty<double>(), _hoY = Array.Empty<double>(); // where someone stands outside to patch it
     byte[] _hoPhase = Array.Empty<byte>();
-    double[] _hoT = Array.Empty<double>();        // when this phase began
+    double[] _hoT = Array.Empty<double>();        // when the patch went on
     double[] _hoAtS = Array.Empty<double>();      // when it was struck
     double[] _hoLostKg = Array.Empty<double>(), _hoLostN2 = Array.Empty<double>(); // air gone through it, and the buffer gas in that
     double[] _hoDone = Array.Empty<double>();     // crew-seconds of patching done
@@ -55,6 +57,9 @@ public sealed partial class Colony
     /// <summary>Building b has a hole that is not mended and refilled yet: nobody goes in.</summary>
     bool Holed(int b) => _hoB.Length > 0 && b >= 0 && Array.IndexOf(_hoB, b) >= 0;
 
+    /// <summary>Hole h's room is shut and wants a patch.</summary>
+    bool WantsPatch(int h) => _hoPhase[h] == HoleBare && M.BShut[_hoB[h]];
+
     // =============================================================================================
     // inputs: the next strike, the hatches, who patches
     // =============================================================================================
@@ -76,12 +81,11 @@ public sealed partial class Colony
             int b = _hoB[h];
             switch (_hoPhase[h])
             {
-                case HoleOpen when _time - _hoAtS[h] >= d.TripS && !AnyoneIn(b):
+                case HoleBare when !M.BShut[b] && _time - _hoAtS[h] >= d.TripS && !AnyoneIn(b):
                     layout ??= Entries(); layout[b] = layout[b] with { Shut = true };
-                    _hoPhase[h] = HoleShut; _hoT[h] = _time;
                     break;
                 case HoleCuring when _time - _hoT[h] >= d.CureS:
-                    _hoPhase[h] = HoleFilling; _hoT[h] = _time;
+                    _hoPhase[h] = HoleFilling;
                     break;
                 case HoleFilling when RoomPa(b) >= d.OpenShare * SitePa(M.BSite[b]):
                     layout ??= Entries(); layout[b] = layout[b] with { Shut = false };
@@ -94,7 +98,7 @@ public sealed partial class Colony
         if (layout != null) Relayout(layout);
         for (int h = 0; h < _hoB.Length; h++)
         {
-            if (_hoPhase[h] != HoleShut) continue;
+            if (!WantsPatch(h)) continue;
             int i = _hoBy[h];
             if (i >= 0 && (!_alive[i] || _cJob[i] != JobPatch || _cFor[i] != _hoB[h])) _hoBy[h] = i = -1; // an order or worse took them off it
             if (i < 0 && FindPatcher(h, d) is var who and >= 0) SendToPatch(who, h);
@@ -126,7 +130,7 @@ public sealed partial class Colony
         double most = Math.Clamp(d.MaxMmAtRef * _skM2 / d.RefM2, d.MaxMmAtRef, d.MaxMm);
         var (x, y) = PatchSpot(b, (int)(Draw(DrawStrike, n, 3) * 4));
         _hoB = [.. _hoB, b]; _hoMm = [.. _hoMm, d.MinMm + (most - d.MinMm) * Draw(DrawStrike, n, 2)]; _hoX = [.. _hoX, x]; _hoY = [.. _hoY, y];
-        _hoPhase = [.. _hoPhase, HoleOpen]; _hoT = [.. _hoT, _time]; _hoAtS = [.. _hoAtS, _time]; _hoLostKg = [.. _hoLostKg, 0]; _hoLostN2 = [.. _hoLostN2, 0];
+        _hoPhase = [.. _hoPhase, HoleBare]; _hoT = [.. _hoT, _time]; _hoAtS = [.. _hoAtS, _time]; _hoLostKg = [.. _hoLostKg, 0]; _hoLostN2 = [.. _hoLostN2, 0];
         _hoDone = [.. _hoDone, 0]; _hoBy = [.. _hoBy, -1];
         _skFor = null;
         Evacuate(b);
@@ -202,12 +206,12 @@ public sealed partial class Colony
     double KitLevel(int site) => M.ResPatch >= 0 && M.SiteKitPad[site] >= 0 ? NetLevelNow(M.SiteNet[site, M.ResPatch]) : 0;
 
     /// <summary>Who patches hole h: the nearest colonist to the pad with free hands, someone awake first. Never one on the player's order or one who never repairs (the
-    /// shut room can wait: HALE-9 asks the player to send someone). -1 with no kit on the pad or nobody free.</summary>
+    /// shut room can wait: HALE-9 asks the player to send someone), and nobody during a solar flare. -1 with no kit on the pad or nobody free.</summary>
     int FindPatcher(int h, StrikeDef d)
     {
         var m = M;
         int site = m.BSite[_hoB[h]];
-        if (KitLevel(site) < d.KitKg - 1e-9) return -1;
+        if (FlareHold || KitLevel(site) < d.KitKg - 1e-9) return -1;
         int pad = m.SiteKitPad[site], best = -1; double least = double.PositiveInfinity;
         for (int i = 0; i < _alive.Length; i++)
         {
@@ -241,10 +245,27 @@ public sealed partial class Colony
     bool OrderPatch(int i, int b)
     {
         int h = Array.IndexOf(_hoB, b);
-        if (h < 0 || _hoPhase[h] != HoleShut || M.Data.Events.Strikes is not { } d || KitLevel(M.BSite[b]) < d.KitKg - 1e-9 || _hoBy[h] >= 0 && _cCarry[_hoBy[h]] > 0) return false;
+        if (h < 0 || !WantsPatch(h) || M.Data.Events.Strikes is not { } d || KitLevel(M.BSite[b]) < d.KitKg - 1e-9 || _hoBy[h] >= 0 && _cCarry[_hoBy[h]] > 0) return false;
         if (_hoBy[h] >= 0) { int o = _hoBy[h]; _cJob[o] = JobNone; _cFor[o] = -1; _cGoal[o] = HomeOf(o); _cStay[o] = _time; }
         TakePatch(i, h);
+        _cByYou[i] = b; // theirs through a flare too
         return true;
+    }
+
+    /// <summary>A flare is on its way: whoever is off to a hole on their own puts the kit back and comes in, unless they are at the wall and done
+    /// before it is here. The player's order stands.</summary>
+    void PatchersIn(double startS)
+    {
+        if (_hoB.Length == 0 || M.Data.Events.Strikes is not { } d) return;
+        for (int h = 0; h < _hoB.Length; h++)
+        {
+            int i = _hoBy[h];
+            if (i < 0 || Ordered(i)) continue;
+            if (_cCarry[i] > 0 && _cPhase[i] == AtPlace && _cAt[i] == _hoB[h] && _cOut[i] && _time + (d.WorkS - _hoDone[h]) / WorkSpeed(i) <= startS) continue;
+            if (_cCarry[i] > 0) { PutInNet(M.SiteNet[_home[i], M.ResPatch], _cCarry[i]); _cCarry[i] = 0; }
+            _hoBy[h] = -1;
+            _cJob[i] = JobNone; _cFor[i] = -1; _cGoal[i] = HomeOf(i); _cStay[i] = _time;
+        }
     }
 
     /// <summary>Kits asked for at a site's pad this tick (kg): one for each patcher standing there.</summary>
@@ -279,7 +300,7 @@ public sealed partial class Colony
 
     double HoleKgS(int h)
     {
-        if (_hoPhase[h] > HoleShut) return 0;
+        if (_hoPhase[h] != HoleBare) return 0;
         var L = M.Data; int b = _hoB[h];
         return Leak.OrificeKgS(L.Law("leak_discharge"), Leak.HoleM2(_hoMm[h]), RoomPa(b), L.Law("mars_air_pressure_pa"), L.Law("cabin_temp"), AirMolar(M.BAirStore[b]), L.Law("air_gamma"), L.Law("gas_constant"));
     }
@@ -308,31 +329,71 @@ public sealed partial class Colony
             // the kit into the hands of whoever waits at the pad (what the solver granted), then the patch at the wall
             int dk = m.SiteKitDemand[site];
             if (AtKitPad(who) && dk >= 0 && _p.DFull[dk] > 0 && _r.Grant[dk] >= _p.DFull[dk] - 1e-9) { _cCarry[who] = d.KitKg; _cNext[who] = _time + dt; }
-            else if (_hoPhase[h] == HoleShut && who >= 0 && _cJob[who] == JobPatch && _cCarry[who] > 0 && _cPhase[who] == AtPlace && _cOut[who] && _cAt[who] == b)
+            else if (WantsPatch(h) && who >= 0 && _cJob[who] == JobPatch && _cCarry[who] > 0 && _cPhase[who] == AtPlace && _cOut[who] && _cAt[who] == b)
             {
                 _hoDone[h] += WorkSpeed(who) * dt;
                 if (_hoDone[h] >= d.WorkS - 1e-6)
                 {
                     _builtKg += _cCarry[who]; _cCarry[who] = 0;   // the kit is part of the wall now
+                    if (_cByYou[who] >= 0) EndOrder(who, b, OrderEndWhy.Done, JobPatch);
                     _cJob[who] = JobNone; _cFor[who] = -1; _cGoal[who] = HomeOf(who); _cStay[who] = _time; _cNext[who] = _time + dt;
                     _hoBy[h] = -1; _hoPhase[h] = HoleCuring; _hoT[h] = _time + dt;
                 }
             }
-            if (_hoPhase[h] != HoleFilling) continue;
-            // the bleed valve in the hatch: air from the next room, as long as that keeps its O2 over the safe floor
-            int o2 = m.SiteNet[site, m.ResO2];
-            double floor = Gas.MassKg(d.BleedFloorPa, m.NetVolume[o2], L.Law("cabin_temp"), m.ResMolar[m.ResO2], L.Law("gas_constant")), have = NetLevelNow(o2);
-            if (have <= floor) continue;
-            double siteKg = have + NetLevelNow(m.SiteNet[site, m.ResN2]) + NetLevelNow(m.SiteNet[site, m.ResCo2]);
-            double siteMol = have / m.ResMolar[m.ResO2] + NetLevelNow(m.SiteNet[site, m.ResN2]) / m.ResMolar[m.ResN2] + NetLevelNow(m.SiteNet[site, m.ResCo2]) / m.ResMolar[m.ResCo2];
-            double into = dt * Leak.OrificeKgS(L.Law("leak_discharge"), Leak.HoleM2(d.BleedMm), SitePa(site), RoomPa(b), L.Law("cabin_temp"), siteKg / siteMol, L.Law("air_gamma"), L.Law("gas_constant"));
-            double share = Math.Min(into / siteKg, 1 - floor / have);
-            for (int k = 0; k < 3; k++)
-            {
-                int from = m.SiteNet[site, m.SRes[i0 + k]], to = m.SNet[i0 + k]; double g = NetLevelNow(from) * share;
-                TakeFromNet(from, g); PutInNet(to, g);
-            }
         }
+        // the refill: what the tanks and the rooms next door gave this tick goes in
+        for (int k = 0; k < m.RfBuilding.Length; k++)
+        {
+            double got = _r.Grant[m.RfTankDemand[k]] + _r.Grant[m.RfCabinDemand[k]];
+            if (got > 0) PutInNet(m.SNet[m.RfStore[k]], got);
+        }
+    }
+
+    bool Filling(int b) => Array.IndexOf(_hoB, b) is var h and >= 0 && _hoPhase[h] == HoleFilling;
+
+    /// <summary>The gas kg that brings net `room` to net `site`'s pressure of gas res, and what it lacks of it now.</summary>
+    (double Full, double Lacks) RefillKg(int k)
+    {
+        var m = M;
+        int r = m.SRes[m.RfStore[k]], room = m.SNet[m.RfStore[k]], site = m.SiteNet[m.BSite[m.RfBuilding[k]], r];
+        double full = NetLevelNow(site) * m.NetVolume[room] / m.NetVolume[site];
+        return (full, Math.Max(0, full - NetLevelNow(room)));
+    }
+
+    /// <summary>What refill k asks this tick (kg): the valve's flow, up to what the room lacks. The tanks give what they hold; the rooms next door
+    /// the rest, their O2 no lower than the floor.</summary>
+    double RefillAskKg(int k, bool tank, double dt)
+    {
+        var m = M;
+        if (!Filling(m.RfBuilding[k]) || m.Data.Events.Strikes is not { } d) return 0;
+        var (full, lacks) = RefillKg(k);
+        double want = Math.Min(lacks, full * dt / d.RefillS), have = Math.Min(want, NetLevelNow(m.DNet[m.RfTankDemand[k]]));
+        if (tank) return have;
+        int cabin = m.DNet[m.RfCabinDemand[k]];
+        double spare = m.NetRes[cabin] != m.ResO2 ? double.PositiveInfinity
+            : NetLevelNow(cabin) - Gas.MassKg(d.RefillFloorPa, m.NetVolume[cabin], m.Data.Law("cabin_temp"), m.ResMolar[m.ResO2], m.Data.Law("gas_constant"));
+        return Math.Clamp(want - have, 0, Math.Max(0, spare));
+    }
+
+    /// <summary>The air shut room b still lacks (kg), and how much of it the tanks hold now.</summary>
+    (double Need, double Tank) RefillPicture(int b)
+    {
+        double need = 0, tank = 0;
+        for (int k = 0; k < M.RfBuilding.Length; k++)
+        {
+            if (M.RfBuilding[k] != b) continue;
+            double lacks = RefillKg(k).Lacks;
+            need += lacks; tank += Math.Min(lacks, NetLevelNow(M.DNet[M.RfTankDemand[k]]));
+        }
+        return (need, tank);
+    }
+
+    /// <summary>The air that went into room b last tick (kg/s).</summary>
+    double FillKgS(int b)
+    {
+        double got = 0;
+        for (int k = 0; k < M.RfBuilding.Length; k++) if (M.RfBuilding[k] == b) got += _r.Grant[M.RfTankDemand[k]] + _r.Grant[M.RfCabinDemand[k]];
+        return got / M.Dt;
     }
 
     /// <summary>The snapshot's holes, and the news of the last one mended.</summary>
@@ -343,9 +404,12 @@ public sealed partial class Colony
         for (int h = 0; h < _hoB.Length; h++)
         {
             int b = _hoB[h], who = _hoBy[h];
-            list.Add(new HoleSnap(m.BId[b], m.BName[b], (HolePhase)_hoPhase[h], _hoMm[h], _hoAtS[h] / m.SolS, _hoLostKg[h], _hoLostN2[h], HoleKgS(h) * 3600, RoomPa(b) / 1000, SitePa(m.BSite[b]) / 1000)
+            var (need, tank) = RefillPicture(b);
+            list.Add(new HoleSnap(m.BId[b], m.BName[b], _hoPhase[h] != HoleBare ? (HolePhase)_hoPhase[h] : m.BShut[b] ? HolePhase.Shut : HolePhase.Open, _hoMm[h], _hoAtS[h] / m.SolS, _hoLostKg[h], _hoLostN2[h], HoleKgS(h) * 3600, RoomPa(b) / 1000, SitePa(m.BSite[b]) / 1000)
             {
-                Inside = _hoPhase[h] == HoleOpen ? InsideCount(b) : 0, X = _hoX[h], Y = _hoY[h], PatchShare = Math.Min(1, _hoDone[h] / d.WorkS), PatcherIndex = who, Patcher = who >= 0 ? _name[who] : "",
+                RefillKg = need, RefillTankKg = tank, FillKgH = FillKgS(b) * 3600, SiteO2Kpa = NetPa(m.SiteNet[m.BSite[b], m.ResO2], m.ResO2) / 1000, FloorO2Kpa = d.RefillFloorPa / 1000,
+                FlareHeld = FlareHold && WantsPatch(h) && who < 0,
+                Inside = !m.BShut[b] ? InsideCount(b) : 0, X = _hoX[h], Y = _hoY[h], PatchShare = Math.Min(1, _hoDone[h] / d.WorkS), PatcherIndex = who, Patcher = who >= 0 ? _name[who] : "",
                 KitInHand = who >= 0 && _cCarry[who] > 0, AtWall = who >= 0 && _cCarry[who] > 0 && _cPhase[who] == AtPlace && _cAt[who] == b, Kits = (int)Math.Floor(KitLevel(m.BSite[b]) / d.KitKg + 1e-6),
                 CureLeftS = _hoPhase[h] == HoleCuring ? Math.Max(0, d.CureS - (_time - _hoT[h])) : 0,
             });

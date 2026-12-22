@@ -222,6 +222,32 @@ public sealed class CrewDef
     public double Need(string key) => Num.TryGetValue(key, out var v) ? v : throw new DataException($"crew.json is missing '{key}'");
 }
 
+/// <summary>Who the colonists are and how they feel (data/people.json): its numbers, and the traits a person can have.</summary>
+public sealed class PeopleDef
+{
+    /// <summary>What a trait can weigh, in this order (a trait's Weights).</summary>
+    public static readonly string[] Weighs = { "food", "water", "rest", "comfort", "company", "clean", "storm" };
+    public static int WeightCount => Weighs.Length;
+    public required IReadOnlyDictionary<string, double> Values { get; init; }
+    public required IReadOnlyList<TraitDef> Traits { get; init; }
+    /// <summary>First names for the Mars-born, in order.</summary>
+    public required IReadOnlyList<string> BornNames { get; init; }
+    public double Num(string key) => Values.TryGetValue(key, out var v) ? v : throw new DataException($"people.json is missing '{key}'");
+
+    IReadOnlyList<(string, string)>[]? _pairs;
+    /// <summary>Two trait numbers (index + 1, 0 none) as the card reads them; every pair is made once.</summary>
+    public IReadOnlyList<(string Label, string Says)> Of(int a, int b)
+    {
+        int n = Traits.Count + 1;
+        var pairs = _pairs ??= Enumerable.Range(0, n * n).Select(k => (IReadOnlyList<(string, string)>)new[] { k / n, k % n }.Where(x => x > 0).Select(x => (Traits[x - 1].Label, Traits[x - 1].Says)).ToArray()).ToArray();
+        return pairs[a * n + b];
+    }
+}
+
+/// <summary>A trait: its name, what it means, a standing shift of the mood, how much each pull counts (PeopleDef.Weighs order; DownOnly: only what pulls them down) and which traits
+/// it never goes with.</summary>
+public sealed record TraitDef(string Id, string Label, string Says, double Mood, double[] Weights, bool DownOnly, IReadOnlyList<string> Clash, bool FromEarth = false);
+
 public sealed class PlacedBuilding
 {
     public required string Kind { get; init; }
@@ -334,6 +360,7 @@ public sealed class GameData
     public required IReadOnlyDictionary<string, ResourceDef> Resources { get; init; }
     public required IReadOnlyDictionary<string, double> Laws { get; init; }
     public required CrewDef Crew { get; init; }
+    public required PeopleDef People { get; init; }
     public required IReadOnlyDictionary<string, BuildingDef> Buildings { get; init; }
     public required EarthDef Earth { get; init; }
     /// <summary>The event table (data/events.json): scheduled from data, drawn once at the start from the events' own stream.</summary>
@@ -388,6 +415,10 @@ public sealed class HintsDef
     public double SparesShortSols { get; init; } = 30;
     public double BunksLeadSols { get; init; } = 40;
     public double SpendFromMs { get; init; } = 5;
+    /// <summary>By what is on the crew's minds (a MoodTerm, lower case): the kinds that ease it. People per spot, and the money left alone.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> Comfort { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
+    public double ComfortPerSpot { get; init; } = 10;
+    public double ComfortKeepMs { get; init; } = 7;
     public double SaveAheadSols { get; init; } = 60;
     public IReadOnlyList<string> DepotPickStorm { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> DepotPick { get; init; } = Array.Empty<string>();
@@ -492,10 +523,10 @@ public sealed record StrikeDef(double FirstS, double GapS, double RefM2, double 
     public double KitKg { get; init; }
     public double WorkS { get; init; }
     public double CureS { get; init; }
-    /// <summary>The bleed valve that refills a patched room, the O2 it never takes the next room under, and the share of that room's pressure
-    /// at which the hatches open.</summary>
-    public double BleedMm { get; init; }
-    public double BleedFloorPa { get; init; }
+    /// <summary>How long an empty room takes to fill at the valve's full flow, the O2 the refill never takes the rooms people are in under, and
+    /// the share of their pressure at which the hatches open.</summary>
+    public double RefillS { get; init; }
+    public double RefillFloorPa { get; init; }
     public double OpenShare { get; init; }
     /// <summary>HALE-9 asks for more kits under this many.</summary>
     public int WantKits { get; init; }

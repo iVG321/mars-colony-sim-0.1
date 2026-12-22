@@ -104,6 +104,12 @@ public sealed class ColonyHost
                 var (ok, why) = Forecaster.PrepareLanding(_colony, ship, Data.Earth.LandingCheckSols, Data.Crew.Need("co2_danger_kpa"), Data.Earth.CheckCrewSols)();
                 _colony.Plan.Give(new LandVerdictOrder(ship, ok, why));
             }
+            // a couple would have a child: the same check, on a copy with it and every baby on the way landed now
+            if (_colony.BirthVerdictDue)
+            {
+                var (ok, why) = Forecaster.PrepareBirth(_colony, Data.People.Num("birth_check_sols"), Data.Crew.Need("co2_danger_kpa"), Data.Earth.CheckCrewSols)();
+                _colony.Plan.Give(new BirthVerdictOrder(ok, why));
+            }
             _colony.Step();
         }
     }

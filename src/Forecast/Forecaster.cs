@@ -39,6 +39,13 @@ public static class Forecaster
     public static Func<(bool Ok, string Why)> PrepareLanding(Colony colony, int ship, double horizonSols, double co2DangerKpa, double crewSolsCap = 0)
         => PrepareRoom(colony, colony.ShipSeats(ship), c => c.LandShipForCheck(ship), horizonSols, co2DangerKpa, crewSolsCap, "waits", "lands");
 
+    /// <summary>Whether the colony could keep one more child: the same check, with every baby already on the way landed too.</summary>
+    public static Func<(bool Ok, string Why)> PrepareBirth(Colony colony, double horizonSols, double co2DangerKpa, double crewSolsCap = 0)
+    {
+        int heads = colony.BirthHeads;
+        return PrepareRoom(colony, 1, c => c.LandSeatsForCheck(heads), horizonSols, co2DangerKpa, crewSolsCap, "no baby now", "room for a baby");
+    }
+
     /// <summary>The one room check: bunks, then the copy. Its horizon shrinks so crew x sols stays under the cap (a big colony's check
     /// stays cheap).</summary>
     static Func<(bool Ok, string Why)> PrepareRoom(Colony colony, int more, Action<Colony> land, double horizonSols, double co2DangerKpa, double crewSolsCap,

@@ -62,6 +62,8 @@ public static partial class Models
                 "inflatable" => Inflatable,        // the habitat ladder (Models.Homes.cs)
                 "buried_home" => BuriedHome,
                 "tube" => Tube,
+                "wash_booth" => WashBooth,         // rooms people use in their own time
+                "gym_room" => GymRoom,
                 _ => Press,
             };
             build(p, w, d, h);

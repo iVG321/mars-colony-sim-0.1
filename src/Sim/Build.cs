@@ -169,7 +169,7 @@ public sealed partial class Colony
             if (_cJob[i] == JobBuild)
             {
                 _wBuilders[w]++;
-                if (_cPhase[i] == AtPlace && _cAt[i] == f && _cOut[i]) { _wWorkers[w]++; _wSpeed[w] += WorkSpeed(i); }
+                if (_cPhase[i] == AtPlace && _cAt[i] == f && _cOut[i]) { _wWorkers[w]++; _wSpeed[w] += SpiritSpeed(i); }
             }
             else if (_cJob[i] == JobHaul)
             {

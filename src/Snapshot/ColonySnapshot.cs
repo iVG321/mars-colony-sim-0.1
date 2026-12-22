@@ -54,6 +54,11 @@ public sealed record BuildingSnap(
     public VolumeSnap? Heat { get; init; }
     /// <summary>A home (habitats): its bunks and how many colonists have a bed in it. 0 for the rest.</summary>
     public int Beds { get; init; }
+    /// <summary>A room people use in their own time (a wash station, a gym): what for, its spots and how many are taken now.</summary>
+    public PlaceUse UseKind { get; init; }
+    public int UseSpots { get; init; }
+    public int Using { get; init; }
+    public PlaceHold UseHeld { get; init; }
     public int BedsTaken { get; init; }
     /// <summary>A home switched off with nobody in it: no heat, no bunks, no repairs till it is switched on.</summary>
     public bool ShutDown { get; init; }
@@ -171,11 +176,26 @@ public sealed record MaterialSnap(string Resource, string Name, bool IsKit, doub
 /// <summary>One flow of a building last tick. Vent: it left the colony under that label.</summary>
 public sealed record FlowSnap(string Part, string Resource, double PerS, bool Vent);
 
+/// <summary>What pulls a colonist's mood up or down. Comfort only lifts; what lacks of it is told apart: no bunk, a crowded home, a cold one.</summary>
+public enum MoodTerm : byte { Food, Water, Rest, Comfort, NoBunk, Crowded, ColdHome, Company, Clean, FreshFood, Storm, Grief, Danger, Goal, Nature, Exercise, Birth, Count }
+
+/// <summary>What a room people use in their own time is for.</summary>
+public enum PlaceUse : byte { None, Wash, Exercise }
+
+/// <summary>Why nobody uses such a room now: clean water runs low, the dirty tank is full, the air is stale.</summary>
+public enum PlaceHold : byte { None, Water, Dirty, Air }
+
+/// <summary>Why nobody has a child now: the crew are not content, too many are young, no bunk to spare, a forecast with one more ran out of something.</summary>
+public enum BirthHold : byte { None, Off, Mood, Share, Bunk, Room }
+
+/// <summary>A mood in a word.</summary>
+public enum MoodWord : byte { FedUp, Low, GettingBy, Content, Happy }
+
 /// <summary>The job a colonist is on (what they do it for, whether at it yet or on the way): Go is a player's "go there" with nothing to do there.</summary>
-public enum CrewJob : byte { None, Haul, Build, Tend, Spares, Repair, Operate, Eat, Go, Rest, Drive = 10, Shelter, Patch }
+public enum CrewJob : byte { None, Haul, Build, Tend, Spares, Repair, Operate, Eat, Go, Rest, Drive = 10, Shelter, Patch, Use }
 
 /// <summary>Why the player's last order to a colonist ended: done, stopped by the player, or why it could not go on.</summary>
-public enum OrderEndWhy : byte { None, Done, Stopped, NoKit, NothingToCarry, PlantIdle, Gone, Holed }
+public enum OrderEndWhy : byte { None, Done, Stopped, NoKit, NothingToCarry, PlantIdle, Gone, Holed, TooYoung }
 
 /// <summary>The player's last order to a colonist that has ended: why, the building it was for (and its name, kept if it is gone), when,
 /// and what kind of job it was.</summary>
@@ -188,7 +208,7 @@ public enum DeathCause : byte { None, Hypoxia, Co2, Thirst, Hunger, Cold, Heat }
 /// (Pa for air, K for warmth; 0 for thirst and hunger).</summary>
 public sealed record DeathSnap(DeathCause Cause, double Sol, string Place, double Value, double Line);
 
-public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning, Operating, Eating, Resting, Driving, Sheltering, Patching }
+public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning, Operating, Eating, Resting, Driving, Sheltering, Patching, Washing, Exercising }
 
 /// <summary>
 /// One colonist. Where they are: on a leg from (X0, Y0) at T0 to (X1, Y1) at T1 (sim seconds), a straight line,
@@ -211,6 +231,30 @@ public sealed record CrewMemberSnap(
     /// <summary>How fast they work on the rest they have (1 rested), and whether they went to bed tired out by day.</summary>
     public double WorkSpeed { get; init; } = 1;
     public bool Napping { get; init; }
+    /// <summary>How they feel (0 to 1), where that is heading, the word for it, and what pulls it: one number per MoodTerm.</summary>
+    public double Mood { get; init; } = 0.5;
+    public double MoodTo { get; init; } = 0.5;
+    public MoodWord Feeling { get; init; } = MoodWord.GettingBy;
+    public IReadOnlyList<float> Pulls { get; init; } = Array.Empty<float>();
+    /// <summary>The sol they landed.</summary>
+    public double LandedSol { get; init; }
+    /// <summary>Born on Mars: the sol, and the sol they are grown and start to work; NaN for who came from Earth. DueSol: the baby they expect; NaN none.</summary>
+    public double BornSol { get; init; } = double.NaN;
+    public double GrownSol { get; init; } = double.NaN;
+    public double DueSol { get; init; } = double.NaN;
+    /// <summary>Still a child: no work, no orders to work.</summary>
+    public bool Child { get; init; }
+    /// <summary>A bad day: when it ends (sim s), NaN if they have none. BadDayInSols: fed up, and this long until one comes; NaN if none is coming.</summary>
+    public double BadDayEndS { get; init; } = double.NaN;
+    public double BadDayInSols { get; init; } = double.NaN;
+    /// <summary>Company, comfort and cleanness (0 to 1), the needs beside food, water and rest.</summary>
+    public double Company { get; init; } = 1;
+    public double Comfort { get; init; } = 1;
+    public double Clean { get; init; } = 1;
+    /// <summary>How fast they build and research: their mood on top of their rest.</summary>
+    public double BuildSpeed { get; init; } = 1;
+    /// <summary>Who they are: one or two traits, each its name and what it means.</summary>
+    public IReadOnlyList<(string Label, string Says)> Traits { get; init; } = Array.Empty<(string, string)>();
     /// <summary>The cosmic ray dose they have taken since they landed (mSv), and the rate where they are now (mSv a year).</summary>
     public double DoseMsv { get; init; }
     public double DoseRateMsvYr { get; init; }
@@ -328,7 +372,7 @@ public sealed record CrewMemberSnap(
 
 /// <summary>Why a converter wanted less than full: its output store is full (Resource names it), there is no store for its output, a store
 /// is at its target, a part is worn, it is switched off, there are too few crew at its seat, or another resource (Resource names it) is made first.</summary>
-public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle, Waits }
+public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle, Waits, Use }
 
 /// <summary>The finite ground patch a building digs (the icy patch): its name, what digging it yields (resource id), and how much of that
 /// is left in it and was there at the start (kg of the yield, at the digger's own yield per kg dug).</summary>
@@ -366,6 +410,21 @@ public sealed record CrewSnap(int Alive, int Dead, double MinO2, double MinWater
 {
     /// <summary>The lowest warmth (1 fine, 0 dead of cold or heat).</summary>
     public double MinWarm { get; init; } = 1;
+    /// <summary>The colony's mood as of the last hour: the mean, its word, how many are low or fed up, and what pulls everyone down most
+    /// (MoodTerm.Count: nothing worth a word) with how many feel it.</summary>
+    public double Mood { get; init; } = 0.5;
+    public MoodWord Feeling { get; init; } = MoodWord.GettingBy;
+    public int LowMoods { get; init; }
+    public MoodTerm MoodCause { get; init; } = MoodTerm.Count;
+    public int MoodCauseN { get; init; }
+    /// <summary>Bad days had in this colony so far.</summary>
+    public int BadDays { get; init; }
+    /// <summary>Of those alive, how many are too young to work; and how many babies due soon have no bunk to come to.</summary>
+    public int Children { get; init; }
+    public int BabyBunksShort { get; init; }
+    /// <summary>What keeps anyone from having a child now, and the forecast's word if it was that (Room).</summary>
+    public BirthHold BirthHold { get; init; }
+    public string BirthWhy { get; init; } = "";
 }
 
 /// <summary>The ledgers. Mass: what the colony held at the start, holds now, let out (vents, leaks, spills), took in from Mars through
@@ -425,6 +484,15 @@ public sealed record HoleSnap(string BuildingId, string Name, HolePhase Phase, d
     public bool AtWall { get; init; }
     public int Kits { get; init; }
     public double CureLeftS { get; init; }
+    /// <summary>The shut room's refill: the air it still lacks (kg), how much of that the tanks hold, how fast it goes in now (kg an hour), and the
+    /// O2 in the rooms people are in with the floor the refill never takes them under (kPa).</summary>
+    public double RefillKg { get; init; }
+    public double RefillTankKg { get; init; }
+    public double FillKgH { get; init; }
+    public double SiteO2Kpa { get; init; }
+    public double FloorO2Kpa { get; init; }
+    /// <summary>Nobody goes out to it till the solar flare is over (the player can still send someone).</summary>
+    public bool FlareHeld { get; init; }
 }
 
 /// <summary>The last hole mended: the room, when it opened again (sol), the air and buffer gas lost (kg), hours from strike to open.</summary>

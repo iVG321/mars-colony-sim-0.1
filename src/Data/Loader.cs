@@ -84,7 +84,7 @@ public static class Loader
                 throw new DataException("vehicles.json has vehicles but no building has a vehicle_dock special (a charging pad to stand on)");
             string techPath = Path.Combine(dataDir, "tech.json");
             var tech = File.Exists(techPath) ? LoadTech(techPath, buildings, sol) : new TechDef();
-            return new GameData { Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
+            return new GameData { Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
                 Vehicles = vehicles, VehicleRules = vrules };
         }
         finally { foreach (var d in docs) d.Dispose(); }
@@ -513,6 +513,8 @@ public static class Loader
             StockKinds = Val("stock_kinds").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
             StockLeadSols = Val("stock_lead_sols").GetDouble(),
             CabinTopShare = Val("cabin_top_share").GetDouble(),
+            Comfort = Val("comfort").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).Select(k => buildings.ContainsKey(k) ? k : throw new DataException($"hints.json comfort: no kind '{k}'")).ToList(), StringComparer.Ordinal),
+            ComfortPerSpot = Val("comfort_per_spot").GetDouble(), ComfortKeepMs = Val("comfort_keep_ms").GetDouble(),
             FullStore = Val("full_store").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
             FullStoreShare = Val("full_store_share").GetDouble(), FullStoreFullShare = Val("full_store_full_share").GetDouble(),
             FullStoreUnder = List("full_store_under"),
@@ -583,9 +585,9 @@ public static class Loader
             strikes = new StrikeDef(V(hs, "first_sol") * sol, V(hs, "gap_sols") * sol, V(hs, "gap_ref_m2"), V(hs, "gap_min_sols") * sol, V(hs, "gap_spread"), V(hs, "min_mm"), V(hs, "max_mm_at_ref"), V(hs, "max_mm"))
             {
                 TripS = V(hs, "hatch_s"), KitResource = Val(hs, "kit").GetString()!, KitKg = V(hs, "kit_kg"), WorkS = V(hs, "patch_h") * 3600, CureS = V(hs, "cure_h") * 3600,
-                BleedMm = V(hs, "bleed_mm"), BleedFloorPa = V(hs, "bleed_o2_floor_kpa") * 1000, OpenShare = V(hs, "open_share"), WantKits = (int)V(hs, "want_kits"),
+                RefillS = V(hs, "refill_h") * 3600, RefillFloorPa = V(hs, "refill_o2_floor_kpa") * 1000, OpenShare = V(hs, "open_share"), WantKits = (int)V(hs, "want_kits"),
             };
-            if (strikes.GapSpread is < 0 or >= 1 || strikes.RefM2 <= 0 || strikes.KitKg <= 0 || strikes.OpenShare is <= 0 or >= 1 || strikes.MaxMmAtRef < strikes.MinMm)
+            if (strikes.GapSpread is < 0 or >= 1 || strikes.RefM2 <= 0 || strikes.KitKg <= 0 || strikes.RefillS <= 0 || strikes.OpenShare is <= 0 or >= 1 || strikes.MaxMmAtRef < strikes.MinMm)
                 throw new DataException("events.json hull_strikes: gap_spread and open_share lie in 0-1, gap_ref_m2 and kit_kg are over 0, max_mm_at_ref is at least min_mm");
         }
         return new EventsDef { Seed = (ulong)V(r, "seed"), Storms = storms, StormRepeat = again, Flares = flares, Strikes = strikes };
@@ -745,6 +747,29 @@ public static class Loader
             FirstNames = r.GetProperty("first_names").EnumerateArray().Select(x => x.GetString()!).ToArray(),
             LastNames = r.GetProperty("last_names").EnumerateArray().Select(x => x.GetString()!).ToArray(),
         };
+    }
+
+    static PeopleDef LoadPeople(string path)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var r = doc.RootElement;
+        var num = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var p in r.EnumerateObject())
+            if (p.Value.ValueKind == JsonValueKind.Object && p.Value.TryGetProperty("value", out var v)) num[p.Name] = v.GetDouble();
+        var traits = new List<TraitDef>();
+        foreach (var t in r.GetProperty("traits").EnumerateObject())
+        {
+            var w = Enumerable.Repeat(1.0, PeopleDef.WeightCount).ToArray();
+            if (t.Value.TryGetProperty("weights", out var ws))
+                foreach (var x in ws.EnumerateObject())
+                    w[Array.IndexOf(PeopleDef.Weighs, x.Name) is var k and >= 0 ? k : throw new DataException($"people.json: trait '{t.Name}' weighs '{x.Name}': one of {string.Join(", ", PeopleDef.Weighs)}")] = x.Value.GetDouble();
+            traits.Add(new TraitDef(t.Name, Str(t.Value, "label"), Str(t.Value, "says"), Num(t.Value, "mood", 0), w, t.Value.TryGetProperty("down_only", out var dn) && dn.GetBoolean(),
+                t.Value.TryGetProperty("clash", out var cl) ? cl.EnumerateArray().Select(x => x.GetString()!).ToList() : Array.Empty<string>(), t.Value.TryGetProperty("from_earth", out var fe) && fe.GetBoolean()));
+        }
+        foreach (var t in traits)
+            foreach (var c in t.Clash) if (!traits.Any(x => x.Id == c)) throw new DataException($"people.json: trait '{t.Id}' clashes with '{c}', which is not there");
+        if (traits.Count is 0 or > 200) throw new DataException("people.json: 1 to 200 traits");
+        return new PeopleDef { Values = num, Traits = traits, BornNames = r.GetProperty("born_names").EnumerateArray().Select(x => x.GetString()!).ToList() };
     }
 
     static Dictionary<string, string> Strings(JsonElement e)

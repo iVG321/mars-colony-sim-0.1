@@ -62,8 +62,8 @@
     "kit_kg": { "value": 0.5, "unit": "kg", "status": "placeholder", "source": "old hull_patch.kit_mass_kg", "note": "Laminate, resin and an applicator" },
     "patch_h": { "value": 1.5, "unit": "h", "status": "placeholder", "source": "old hull_patch, the patch from outside", "note": "One colonist, suited, at the wall" },
     "cure_h": { "value": 2, "unit": "h", "status": "placeholder", "source": "old hull_patch.cure_h (there the kit cured before use; here the patch does, on the wall)" },
-    "bleed_mm": { "value": 25, "unit": "mm", "status": "placeholder", "note": "The valve in the hatch that lets air back into a patched room, as a hole of this width: a 120 m3 room in an hour or two" },
-    "bleed_o2_floor_kpa": { "value": 15.5, "unit": "kPa", "status": "lever", "note": "Refilling never takes the rooms people are in under this O2 (hypoxia starts at 13, crew.json)" },
+    "refill_h": { "value": 5, "unit": "h", "status": "placeholder", "note": "How long a patched room takes from empty to the pressure next door, at the refill valve's full flow. The gas comes from the O2 and buffer gas tanks first; what they lack comes out of the rooms people are in" },
+    "refill_o2_floor_kpa": { "value": 17.5, "unit": "kPa", "status": "lever", "note": "The refill never takes the rooms people are in under this O2 (they are held at 19.2; hypoxia starts at 13, crew.json): from there on it waits for the O2 makers. The old valve went down to 15.5" },
     "open_share": { "value": 0.97, "unit": "1", "status": "lever", "note": "The hatches open at this share of the next room's pressure" },
     "want_kits": { "value": 2, "unit": "1", "status": "lever", "source": "old hull_patch.stock_target", "note": "HALE-9 asks for more under this many" }
   }
