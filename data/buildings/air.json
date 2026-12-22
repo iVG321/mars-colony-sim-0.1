@@ -54,7 +54,7 @@
     "header": {
       "name": "Oxygen works",
       "footprint": [10, 7],
-      "clearance": { "all": 4, "rooms": 8, "homes": 15 },
+      "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": ["power"],
       "build_cost": { "parts_kg": 700, "bricks_kg": 1500, "polymer_kg": 60, "crew_hours": 60, "crew": 3, "power_kw": 2.0 },
       "build_note": "Mars-made, no Earth kit (old oxygen_works: 'made here, never crated', 900 kg): 700 kg of building parts for the stacks' frames, manifolds and the compressor, 60 kg of polymer for seals, 1,500 kg of bricks for the hall's footing and walls. 60 crew-hours. Placeholders",
@@ -172,7 +172,7 @@
     "header": {
       "name": "Gas works",
       "footprint": [8, 6],
-      "clearance": { "all": 4, "rooms": 8, "homes": 15 },
+      "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": ["power"],
       "build_cost": { "parts_kg": 600, "bricks_kg": 800, "polymer_kg": 40, "crew_hours": 40, "crew": 3, "power_kw": 1.0 },
       "build_note": "Mars-made, no Earth kit (old gas_works: 'made here, never crated', 1,600 kg): 600 kg of building parts for the compressor train and the separation columns, 40 kg of polymer for seals, 800 kg of bricks for the pallet's footing and the radiator wing's posts. 40 crew-hours. Placeholders",

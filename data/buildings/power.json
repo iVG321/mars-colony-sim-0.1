@@ -6,7 +6,7 @@
       "clearance": { "all": 4, "rooms": 6, "row": { "group": "solar", "side": 0.5, "end": 3 } },
       "ports": ["power"],
       "build_cost": { "kit_kg": 30, "crates": 1, "crew_hours": 1, "crew": 1, "power_kw": 0 },
-      "build_note": "Kit 30 kg per 10 m2 tile (old devices.json solar_tile mass, placeholder); 1 crew-hour to carry it out and clip it down (old scenario build.solar_tile build_time, placeholder). Rows of tiles stand half a metre apart",
+      "build_note": "Kit 30 kg per 10 m2 tile (old devices.json solar_tile mass, placeholder); 1 crew-hour to carry it out and clip it down (old scenario build.solar_tile build_time, placeholder). Tiles stand half a metre apart in a row, rows 3 m apart to walk between and clean them (lever)",
       "menu": "power",
       "blurb": "10 m2 of cells: up to about 1 kW at a clear noon, nothing at night. Dust takes 0.2% a sol.",
       "unlock": "sol",
@@ -387,7 +387,7 @@
         8,
         4
       ],
-      "clearance": { "all": 4, "rooms": 10, "homes": 15 },
+      "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": [
         "power"
       ],

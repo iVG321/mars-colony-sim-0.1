@@ -26,7 +26,7 @@ public static class Spots
             foreach (var (x, y) in Placement.RowSpots(data, kind, first.RotDeg, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)))
                 .OrderBy(p => (p.X - first.X) * (p.X - first.X) + (p.Y - first.Y) * (p.Y - first.Y)))
                 if (ColonyHost.CheckPlace(data, s, kind, x, y, first.RotDeg, world) is { Ok: true, Level.WorkS: <= littleS }) return (x, y, first.RotDeg);
-        // beside its own kind if one stands (a solar tile joins the row); else rings that keep 15 m off the base, so the ring of dock
+        // beside its own kind if one stands (a solar tile joins the row); else rings that keep well off the base, so the ring of dock
         // ports round the rooms stays free for the rooms to come
         // a kind that stands by another (a radiator panel by its plant): round that one
         var by = def.NearKind != null ? s.Buildings.FirstOrDefault(b => b.Kind == def.NearKind) : null;
@@ -36,7 +36,9 @@ public static class Spots
         // level ground first; if none is near, the spot with the least levelling seen
         (double X, double Y, double Rot)? least = null;
         double leastS = double.MaxValue;
-        for (double r = same != null ? 2.5 : 15; r <= 120; r += 2.5)
+        // a plant that keeps its distance from homes stands that much further out, so the next room still finds a port
+        double from = 12.5 + Math.Max(2.5, Math.Min(20, Math.Max(def.Clearance.Rooms, def.Clearance.Homes)));
+        for (double r = same != null ? 2.5 : from; r <= 120; r += 2.5)
         {
             int n = Math.Max(8, (int)(2 * Math.PI * r / 2.5));
             for (int k = 0; k < n; k++)

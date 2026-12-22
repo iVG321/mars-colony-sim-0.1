@@ -43,7 +43,7 @@
     "header": {
       "name": "Regolith smelter",
       "footprint": [6, 4],
-      "clearance": { "all": 4, "rooms": 10, "homes": 15 },
+      "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": ["power"],
       "build_cost": { "kit_kg": 1500, "crates": 8, "regolith_kg": 1500, "crew_hours": 30, "crew": 2, "power_kw": 1.0 },
       "build_note": "Kit: the Earth core, 1,500 kg: the hydrogen loop's electrolyser stack, the furnace's heating elements, the magnetic separator and the controller (old devices.json regolith_smelter mass 3,000 kg, half of it the refractory lining sintered from regolith on site). The lining is that other half: 1,500 kg of regolith from the digger's heap, carried over and rammed in, so the digger comes first. 30 crew-hours (old workshop row: 30 h). Placeholders",
@@ -109,7 +109,7 @@
     "header": {
       "name": "Metal shop",
       "footprint": [5, 3],
-      "clearance": { "all": 4, "rooms": 10, "homes": 15 },
+      "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": ["power"],
       "build_cost": { "kit_kg": 300, "crates": 3, "parts_kg": 150, "bricks_kg": 600, "crew_hours": 40, "crew": 2, "power_kw": 1.0 },
       "build_note": "Kit 300 kg: the Earth core (the induction furnace's power supply, the arc head's controller, the mill's spindle and drives). The rest is Mars-made: 150 kg of building parts from the workshop's parts bench for the frame, beds and hood (balance 50, 12-19: was 300 kg, the old Mars iron 300; at the first smelter's pace that put the metal shop past sol 150, so the frame is lighter, placeholder), and 600 kg of bricks for the furnace bed and floor (old metal_shop Mars cost: iron 300 + sintered regolith 300; bricks double for the floor, placeholder). 40 crew-hours, placeholder",
@@ -191,7 +191,7 @@
     "header": {
       "name": "Brick press",
       "footprint": [4, 3],
-      "clearance": { "all": 4, "rooms": 10, "homes": 15 },
+      "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": ["power"],
       "build_cost": { "kit_kg": 600, "crates": 3, "crew_hours": 12, "crew": 2, "power_kw": 0.5 },
       "build_note": "Kit 600 kg: hopper, microwave furnace and block press (old devices.json brick_press mass, not sourced). 12 crew-hours, placeholder",
@@ -260,7 +260,7 @@
         10,
         6
       ],
-      "clearance": { "all": 4, "rooms": 8, "homes": 15 },
+      "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": [
         "power"
       ],

@@ -168,7 +168,7 @@ public static partial class Models
     }
 
     /// <summary>The soil oven (4 x 3 m): a hopper the hauler tips into, a heated kiln drum, the ice screen into a small ice bin, and the conveyor
-    /// that drops the dry rock on the tailings heap off the east end.</summary>
+    /// that drops the dry rock on the tailings heap at the east end.</summary>
     private static void SoilOven(KitParts p, float w, float d, float h)
     {
         var k = ViewStyle.Kit;
@@ -188,9 +188,9 @@ public static partial class Models
         // the ice bin on the north side, pale ice heaped
         p.Box(0.8f, 0.5f, 0.6f, 0.4f, deck + 0.25f, -d / 2 + 0.4f, k.Steel);
         p.Cyl(0.05f, 0.22f, 0.4f, deck + 0.6f, -d / 2 + 0.4f, WaterIce, topR: 0.34f, seg: 10, rotDeg: new Vector3(180, 0, 0));
-        // the tailings conveyor out of the east end, and the heap beyond the skid's edge
-        p.Box(1.2f, 0.08f, 0.35f, w / 2 - 0.3f, deck + 0.75f, d * 0.2f, k.Dark, new Vector3(0, 0, -20));
-        p.Cyl(0.1f, 0.9f, w / 2 + 0.1f, 0.45f, d * 0.25f, WaterSpoil, topR: 1.1f, seg: 14, rotDeg: new Vector3(180, 0, 0));
+        // the tailings conveyor off the drum's end, and the heap in the skid's south-east corner
+        p.Box(0.8f, 0.08f, 0.3f, w / 2 - 0.75f, deck + 0.75f, d * 0.2f, k.Dark, new Vector3(0, 0, -20));
+        p.Cyl(0.1f, 0.7f, w / 2 - 0.65f, 0.35f, d / 2 - 0.65f, WaterSpoil, topR: 0.62f, seg: 14, rotDeg: new Vector3(180, 0, 0));
     }
 
     // ---- the water works (moving day, 12-22): the old game's own model, copied across with the air pass's parts list ---------------------------

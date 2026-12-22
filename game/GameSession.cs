@@ -710,6 +710,7 @@ public partial class GameSession : Node3D
         if (words != _placeWords) { _placeWords = words; _hudDirty = true; }
         var blocker = _placeCheck.BlockerId != null ? s.Buildings.FirstOrDefault(b => b.Id == _placeCheck.BlockerId) : null;
         _ghost.Show(def, _data, x, y, rot, _placeCheck, words, blocker, _buildings.HeightOfKind(def.Id));
+        _ghost.KeptGround(_data, def, x, y, rot, s);
     }
 
     /// <summary>The street the drag so far would lay, planned again when the drag moved on.</summary>

@@ -6,7 +6,7 @@ namespace MarsColony.View;
 
 /// <summary>
 /// The building being placed: its real model, see-through green where it fits and red where it does not, its footprint and its clearance ring
-/// drawn on the ground, the blocker outlined in red, and the placement rule's words over it ("too close to Wind turbine, needs 80 m"). The
+/// drawn on the ground, the blocker outlined in red, and the placement rule's words over it ("too close to Wind turbine: move it 5 m off (needs 80 m)"). The
 /// On a slope it stands at the level its ground will be made to, and the ground it needs shows what that takes: amber where soil comes off, blue
 /// where it goes on, deeper colour for more (a room that docks takes its neighbour's floor level, so it may be all one or the other). The
 /// words and the colour come from the same check the sim runs on the order (Placement.Check through the Host); the ghost decides nothing.
@@ -27,6 +27,8 @@ public sealed partial class Ghost : Node3D
     readonly MeshInstance3D _soil = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Soil() };
     (double X, double Y, double Hx, double Hy, double Z, Land? Land) _soilKey;
     (double X, double Y, double Hx, double Hy, bool Ok, Land? Land) _footKey, _ringKey;
+    readonly MeshInstance3D _kept = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Kept() };
+    (string Kind, double Rot, int Cx, int Cy, int Layout, Land? Land) _keptKey;
     readonly WorldTag _label = new() { Priority = 6 };
     Node3D? _shown;
     readonly MultiMeshInstance3D _street = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
@@ -43,6 +45,12 @@ public sealed partial class Ghost : Node3D
         NoDepthTest = true, RenderPriority = 6, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
     };
 
+    static StandardMaterial3D Kept() => new()
+    {
+        AlbedoColor = new Color(1f, 0.42f, 0.25f, 0.2f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        CullMode = BaseMaterial3D.CullModeEnum.Disabled, RenderPriority = 3,
+    };
+
     static StandardMaterial3D Soil() => new()
     {
         AlbedoColor = Colors.White, VertexColorUseAsAlbedo = true, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
@@ -51,6 +59,7 @@ public sealed partial class Ghost : Node3D
 
     public override void _Ready()
     {
+        AddChild(_kept);
         AddChild(_soil);
         AddChild(_foot);
         AddChild(_ring);
@@ -96,8 +105,8 @@ public sealed partial class Ghost : Node3D
         var soilKey = (x, y, hx, hy, (double)z, OnLand.Now);
         _soil.Visible = check.Ok && check.Level.WorkS > 0;
         if (_soil.Visible && soilKey != _soilKey) { _soilKey = soilKey; _soil.Mesh = CutAndFill(x, y, hx, hy, z); }
-        // the ring that matters: against the blocker, the gap it needs; else the kind's ring against anything
-        double ring = check.Problem == PlaceProblem.Clearance ? check.NeedM : def.Clearance.All;
+        // against the blocker, the gap it needs; the tint (KeptGround) says the rest
+        double ring = check.Problem == PlaceProblem.Clearance ? check.NeedM : def.Pressurised ? def.Clearance.All : 0;
         _ring.Visible = ring > 0.05;
         if (_ring.Visible)
         {
@@ -112,9 +121,53 @@ public sealed partial class Ghost : Node3D
             _blocker.MaterialOverride = _lineBad;
             _blocker.Position = new Vector3((float)blocker.X, (float)blocker.Z + 0.08f, (float)-blocker.Y);
         }
-        _label.Text = $"{def.Name}\n{words.Replace(". ", ".\n").Replace("; no power", ";\nno power")}";
+        _label.Text = $"{def.Name}\n{words.Replace(". ", ".\n").Replace(": move it", ":\nmove it").Replace("; no power", ";\nno power")}";
         _label.Modulate = check.Ok ? new Color(0.78f, 1f, 0.78f) : new Color(1f, 0.72f, 0.66f);
         _label.Position = new Vector3((float)x, z + height + 1.5f, (float)-y);
+    }
+
+    const double KeptReachM = 26, KeptStepM = 6, KeptCellM = 0.5;
+
+    /// <summary>The ground round the ghost that the buildings near it keep free of this kind (Placement.KeptClear), tinted: it fits wherever its
+    /// footprint stays off the tint. Made again only when the kind, its turn or the layout changes, or the ghost has moved a few metres on.</summary>
+    public void KeptGround(GameData data, BuildingDef def, double x, double y, double rot, ColonySnapshot s)
+    {
+        // a room goes onto a hatch (its squares) and an upgrade onto its building: neither looks for free ground
+        _kept.Visible = !def.Pressurised && def.Upgrades == null;
+        if (!_kept.Visible) return;
+        int kx = (int)Math.Round(x / KeptStepM), ky = (int)Math.Round(y / KeptStepM);
+        var key = (def.Id, rot, kx, ky, s.LayoutVersion, OnLand.Now);
+        if (key == _keptKey) return;
+        _keptKey = key;
+        double x0 = kx * KeptStepM - KeptReachM, y0 = ky * KeptStepM - KeptReachM;
+        int n = (int)(2 * KeptReachM / KeptCellM);
+        var tint = new bool[n * n];
+        foreach (var b in s.Buildings)
+        {
+            double far = KeptReachM + Math.Max(b.HalfX, b.HalfY) + Math.Max(def.Clearance.Largest, data.Buildings[b.Kind].Clearance.Largest);
+            if (Math.Abs(b.X - x) > far + KeptStepM || Math.Abs(b.Y - y) > far + KeptStepM) continue;
+            var o = new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg);
+            for (int k = 0; k < tint.Length; k++)
+                if (!tint[k]) tint[k] = Placement.KeptClear(data, def, rot, o, x0 + (k % n + 0.5) * KeptCellM, y0 + (k / n + 0.5) * KeptCellM);
+        }
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        bool any = false;
+        Vector3 On(double px, double py) => new((float)px, OnLand.At(px, py) + 0.05f, (float)-py);
+        const int Longest = 8;   // cells in one strip, short enough to lie on a slope
+        for (int j = 0; j < n; j++)
+            for (int i = 0; i < n; i++)
+            {
+                if (!tint[j * n + i]) continue;
+                int from = i;
+                while (i + 1 < n && i + 1 - from < Longest && tint[j * n + i + 1]) i++;
+                double ax = x0 + from * KeptCellM, bx = x0 + (i + 1) * KeptCellM, ay = y0 + j * KeptCellM, by = ay + KeptCellM;
+                Vector3 a = On(ax, ay), b = On(bx, ay), c = On(bx, by), d = On(ax, by);
+                st.AddVertex(a); st.AddVertex(b); st.AddVertex(c);
+                st.AddVertex(a); st.AddVertex(c); st.AddVertex(d);
+                any = true;
+            }
+        _kept.Mesh = any ? st.Commit() : null;
     }
 
     /// <summary>A street being dragged: every passage it would lay, and its words over the far end.</summary>
@@ -122,7 +175,7 @@ public sealed partial class Ghost : Node3D
     {
         Visible = true;
         if (_shown != null) _shown.Visible = false;
-        _foot.Visible = _ring.Visible = _blocker.Visible = _soil.Visible = false;
+        _foot.Visible = _ring.Visible = _blocker.Visible = _soil.Visible = _kept.Visible = false;
         _street.Multimesh ??= new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
         _street.Multimesh.Mesh ??= new BoxMesh { Size = new Vector3((float)def.FootprintW - 0.15f, height, (float)def.FootprintD) };
         _street.Multimesh.InstanceCount = pieces.Count;

@@ -567,7 +567,7 @@
         16,
         12
       ],
-      "clearance": { "all": 5, "rooms": 8, "homes": 15 },
+      "clearance": { "all": 5, "rooms": 8, "homes": 12 },
       "ports": [
         "power",
         "water"

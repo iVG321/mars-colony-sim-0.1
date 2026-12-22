@@ -234,6 +234,23 @@ public static class Placement
         return row.SideM - side <= row.EndM - end ? (row.SideM, Math.Max(0, side)) : (row.EndM, Math.Max(0, end));
     }
 
+    /// <summary>Is the point on ground a building of kind d, turned rot, must leave free beside o? What the view tints while placing: the ghost
+    /// fits where its footprint covers none of it.</summary>
+    public static bool KeptClear(GameData data, BuildingDef d, double rot, Footprint o, double px, double py)
+    {
+        if (!data.Buildings.TryGetValue(o.Kind, out var od)) return false;
+        var (hx, hy) = Half(od, o.Rot);
+        double gx = Math.Max(0, Math.Abs(px - o.X) - hx), gy = Math.Max(0, Math.Abs(py - o.Y) - hy);
+        if (Row(d, rot, od, o.Rot) is { } row)
+        {
+            var (side, end) = Turned(rot) ? (gy, gx) : (gx, gy);
+            return side < row.SideM - Eps && end < row.EndM - Eps;
+        }
+        bool same = o.Kind == d.Id;
+        double need = Math.Max(d.Clearance.Against(od, same), od.Clearance.Against(d, same));
+        return gx * gx + gy * gy < (need - Eps) * (need - Eps);
+    }
+
     /// <summary>Every spot that carries on a row of panels: beside one that stands, or across the path from it, in line with it.</summary>
     public static IEnumerable<(double X, double Y)> RowSpots(GameData data, string kind, double rot, IEnumerable<Footprint> others)
     {
