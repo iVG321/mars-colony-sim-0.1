@@ -49,7 +49,7 @@ public sealed partial class Colony
     void CountFieldWork()
     {
         CountBlades();
-        var m = M; int nr = m.ResId.Length;
+        var m = M;
         for (int v = 0; v < VehicleCount; v++)
         {
             if (!FieldStage(_vHaul[v])) continue;

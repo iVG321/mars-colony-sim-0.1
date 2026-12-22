@@ -310,7 +310,7 @@ public sealed partial class Colony
     void HullApply(double dt)
     {
         if (_hoB.Length == 0 && _moB.Length == 0 || M.Data.Events.Strikes is not { } d) return;
-        var m = M; var L = m.Data;
+        var m = M;
         int vent = Array.IndexOf(m.VentLabels, "puncture");
         for (int h = 0; h < _hoB.Length; h++)
         {

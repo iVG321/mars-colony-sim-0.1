@@ -329,7 +329,7 @@ public sealed partial class Colony
 
     /// <summary>A standing order, picked up again (after a load was put down, a meal, a night): the next step of the job at its building,
     /// or its end, with why (built, nothing left to carry, no kit, fixed).</summary>
-    bool ContinueOrder(int i, double t)
+    bool ContinueOrder(int i)
     {
         var m = M;
         int b = _cOrderFor[i];

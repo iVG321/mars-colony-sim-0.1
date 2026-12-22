@@ -64,7 +64,7 @@ public sealed class HaulBot
         }
     }
 
-    public void Sol(ColonyHost host, ColonySnapshot s)
+    public void Sol(ColonySnapshot s)
     {
         string Store(string kind, string res)
         {

@@ -34,7 +34,7 @@ public static class Street
         PlaceCheck Try((double X, double Y, double Rot) p, out Footprint f)
         {
             f = new Footprint($"street-{pieces.Count}", kind, p.X, p.Y, p.Rot);
-            var c = Placement.Check(data, kind, p.X, p.Y, p.Rot, stand, null, s.Ground);
+            var c = Placement.Check(data, kind, p.X, p.Y, p.Rot, stand, s.Ground);
             if (c.Ok && world != null) c = Sim.Colony.TerrainCheck(data, ColonyHost.LandOf(s, world), kind, p.X, p.Y, p.Rot, stand);
             if (c.Ok) f = f with { Z = c.Level.Z };
             return c;

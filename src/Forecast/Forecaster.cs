@@ -9,9 +9,6 @@ namespace MarsColony.Forecast;
 /// </summary>
 public static class Forecaster
 {
-    public static ForecastSnapshot Run(Colony colony, double horizonSols, double co2DangerKpa)
-        => Prepare(colony, horizonSols, co2DangerKpa)();
-
     /// <summary>Copies the colony now; the returned job runs the copy ahead and may run on any thread (the copy shares nothing that changes).
     /// With crew seats on the next window's manifest it runs a second copy with them landed now: Earth's word on booking them.</summary>
     public static Func<ForecastSnapshot> Prepare(Colony colony, double horizonSols, double co2DangerKpa, double seatHorizonSols = 0, double crewSolsCap = 0)
@@ -78,11 +75,7 @@ public static class Forecaster
     {
         var copy = colony.CloneAhead();
         copy.SwitchOffForCheck(buildingId);
-        return () =>
-        {
-            var f = RunCopy(copy, horizonSols, co2DangerKpa);
-            return f.WithWithout(buildingId);
-        };
+        return () => RunCopy(copy, horizonSols, co2DangerKpa);
     }
 
     static ForecastSnapshot RunCopy(Colony copy, double horizonSols, double co2DangerKpa)
@@ -209,7 +202,7 @@ public static class Forecaster
             double? outAt = stock0[k] <= 1e-6 ? 0 : stockOutAt[k] ?? (rate > 1e-9 ? horizonSols + end / rate : null);
             if (outAt is not { } o || o > 2 * horizonSols) continue;
             var rd = stocks[k].Def;
-            stockOuts.Add(new StockOutSnap(rd.Id, rd.RunsOut, rd.RunsOutThen, rd.RunsOutCell.Length > 0 ? rd.RunsOutCell : rd.Cell, o, o <= horizonSols, stock0[k]));
+            stockOuts.Add(new StockOutSnap(rd.RunsOut, rd.RunsOutThen, rd.RunsOutCell.Length > 0 ? rd.RunsOutCell : rd.Cell, o, o <= horizonSols, stock0[k]));
         }
         stockOuts.Sort((a, b) => a.Sols.CompareTo(b.Sols));
         var hits = new List<FloorHitSnap>();

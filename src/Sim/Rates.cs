@@ -220,7 +220,7 @@ public static class Rates
         Gas.MassKg(kPa * 1000, 1, d.Law("cabin_temp"), d.Resources[gas].MolarMass, d.Law("gas_constant"));
 
     /// <summary>One colonist's body per second: what goes in and what comes out, balanced by mass (crew.json).</summary>
-    public sealed record Body(double O2, double Water, double Food, double Co2, double DirtyWater, double Solids, double HeatW);
+    public sealed record Body(double O2, double Water, double Food, double Co2, double DirtyWater, double Solids);
 
     public static Body CrewBody(GameData d)
     {
@@ -229,6 +229,6 @@ public static class Rates
         double co2FromFood = (c.Need("co2_kg_d") - c.Need("o2_kg_d")) / DayS, metabolic = c.Need("metabolic_water_kg_d") / DayS;
         double solids = food - co2FromFood - metabolic;
         if (co2FromFood < 0 || solids < 0) throw new DataException("crew.json: the food split goes negative (co2 - o2 + metabolic water > food)");
-        return new Body(o2, water, food, o2 + co2FromFood, water + metabolic, solids, c.Need("heat_w"));
+        return new Body(o2, water, food, o2 + co2FromFood, water + metabolic, solids);
     }
 }

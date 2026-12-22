@@ -22,8 +22,6 @@ public sealed class DataSet
         Walk(doc.RootElement, "");
     }
 
-    public static DataSet Load(string path) => new(Path.GetFileName(path), System.IO.File.ReadAllText(path));
-
     void Walk(JsonElement e, string prefix)
     {
         foreach (var p in e.EnumerateObject())

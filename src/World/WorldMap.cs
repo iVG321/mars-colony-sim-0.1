@@ -77,10 +77,9 @@ public sealed class WorldMap
         double x0 = Math.Floor(((fx0 + fx1) / 2 - wm / 2) / cell) * cell, y1 = Math.Ceiling(((fy0 + fy1) / 2 + dm / 2) / cell) * cell;
         var world = new WorldParams(wm, dm, fx0 - x0, y1 - fy1, fx1 - fx0, fy1 - fy0);
         var tp = TerrainParams.FromData(d);
-        var gp = d.Has("terrain.ground.enabled") ? GroundParams.FromData(d) : GroundParams.Off;
         var first = sites[0];
-        (double X, double Y) anchor = ((first.X0 + first.X1) / 2 - x0, y1 - (first.Y0 + first.Y1) / 2);
-        var setup = new GroundSetup(gp, seed + d.Get("rng_offsets.ground").UInt64(), [], anchor, null)
+        var anchor = ((first.X0 + first.X1) / 2 - x0, y1 - (first.Y0 + first.Y1) / 2);
+        var setup = new GroundSetup(GroundParams.FromData(d), seed + d.Get("rng_offsets.ground").UInt64(), anchor)
         {
             Relief = ReliefParams.FromData(d),
             ReliefSeed = seed + d.Get("rng_offsets.relief").UInt64(),

@@ -11,7 +11,6 @@ public sealed class DrivePath
     public required double[] H { get; init; }
     public required double[] T { get; init; }
     public required double[] E { get; init; }
-    public required bool[] Rev { get; init; }
     /// <summary>Route points reached along it (a survey route's points), and whether it ends where it was asked to (false: it could not get through).</summary>
     public int Reached { get; init; }
     public bool Through { get; init; }
@@ -48,8 +47,6 @@ public sealed class DrivePath
         if (k >= E.Length - 1) return E.Length > 0 ? E[^1] : 0;
         return E[k] + (E[k + 1] - E[k]) * f;
     }
-
-    public static readonly DrivePath Empty = new() { X = [], Y = [], H = [], T = [], E = [], Rev = [], Through = true };
 }
 
 /// <summary>A vehicle's trip: none, a drawn survey route (then home), a spot (right click: drive there and wait), home.</summary>
@@ -64,7 +61,7 @@ public enum VehicleWord : byte { None, TurnedBackBattery, Blocked, Done, TurnedB
 /// seconds): the view places it at any moment between snapshots with Path.PoseAt(now - PathStartS). Reach: how far out (and back, keeping the
 /// reserve) its charge takes it, and how far out and back before dark from now (m); the route card's ring is the smaller.
 /// </summary>
-public sealed record VehicleSnap(string Id, string Kind, string Name, string Site, double X, double Y, double Heading, string Status, double ChargeJ, double CapacityJ)
+public sealed record VehicleSnap(string Id, string Kind, string Name, double X, double Y, double Heading, string Status, double ChargeJ, double CapacityJ)
 {
     public int DriverIndex { get; init; } = -1;
     public string? DriverName { get; init; }
@@ -126,7 +123,6 @@ public sealed record VehicleSnap(string Id, string Kind, string Name, string Sit
 public sealed record RouteCostSnap(bool Ok, double LengthM, double DurationS, double BatteryLeftFrac, bool KeepsReserve, bool BeforeDark, bool Through, int Reached, DrivePath? Path)
 {
     public double ToDarkS { get; init; }
-    public double BackSol { get; init; }
     /// <summary>The share of it on a compacted track or a road.</summary>
     public double TrackShare { get; init; }
     public static readonly RouteCostSnap None = new(false, 0, 0, 1, true, true, true, 0, null);
@@ -147,8 +143,6 @@ public sealed record ExpeditionSnap(string Id, string Label, string Words, doubl
     public double Pays { get; init; }
     public IReadOnlyList<(string Resource, double Kg)> Gives { get; init; } = Array.Empty<(string, double)>();
     public string Model { get; init; } = "";
-    /// <summary>The sol Earth's orbiter showed it (0: known from the start).</summary>
-    public double KnownSol { get; init; }
 }
 
 /// <summary>Ground trodden by boots round the base (Sim/Footpaths.cs): from its north-west corner (X0, Y1), a byte a cell of CellM, W by D, rows going
