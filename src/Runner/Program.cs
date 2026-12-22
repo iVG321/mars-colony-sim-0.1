@@ -59,7 +59,7 @@ public static class Program
                 case "--check-build": return BuildChecks.Run(dataDir, scenario);
                 case "--build-run": buildRun = true; break; // the --place sites tick by tick: when each stands, pad waits, plant seats (BuildRun.cs)
                 case "--trace-sites": traceSites = true; break; // every sim hour while a site stands: kit, work, crew, the why
-                case "--needs-at": needsAt.AddRange(args[++i].Split(',').Select(x => double.Parse(x, Inv))); break; // sol[,sol...]: HALE-9's line and what needs you, on the game's 150-sol forecast
+                case "--needs-at": needsAt.AddRange(args[++i].Split(',').Select(x => double.Parse(x, Inv))); break; // sol[,sol...]: HALE-9's line and what needs you, on the game's own forecast (spine.json forecast)
                 case "--save-to": SaveTo = args[++i]; break; // write the colony to this file at the run's end (the game loads it with --saves DIR --load NAME)
                 case "--pace-ms": PaceMs = double.Parse(args[++i], Inv); break; // after the drive bot sends routes, run 2 h of ticks at this wall pace (100 = 10x) and report the worst tick
                 case "--drive": Drive = true; break; // vehicles get a survey route every morning (DriveBot.cs)
@@ -138,7 +138,7 @@ public static class Program
             if (press.StartsWith("place:", StringComparison.Ordinal))
             {
                 string kind = press[6..];
-                if (Spots.Find(host.Data, s, kind) is not { } sp) { failed.Add(press); Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Title} -> {h.Verb}: no spot found"); continue; }
+                if (Spots.Find(host.Data, s, kind, host.World) is not { } sp) { failed.Add(press); Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Title} -> {h.Verb}: no spot found"); continue; }
                 host.Order(new PlaceOrder(kind, sp.X, sp.Y, sp.Rot));
             }
             else if (press.StartsWith("depot:", StringComparison.Ordinal)) host.Order(new DepotOrder(press[6..]));
@@ -161,11 +161,13 @@ public static class Program
     }
 
     /// <summary>What the player reads at this moment: HALE-9's line and every row of what needs you, with its tone and button, on the
-    /// game's own 150-sol forecast.</summary>
+    /// game's own forecast, as far as it looks at this size (spine.json forecast).</summary>
     static void PrintNeeds(ColonyHost host)
     {
         var s = host.Snapshot();
-        var f = host.Forecast(150);
+        long f0 = Stopwatch.GetTimestamp();
+        var f = host.Forecast(host.Data.Spine.ForecastSols(s.Crew.Alive));
+        Console.WriteLine(string.Format(Inv, "  forecast: {0:0} sols ahead for {1} crew in {2:0.0} s", f.HorizonSols, s.Crew.Alive, Stopwatch.GetElapsedTime(f0).TotalSeconds));
         var needs = Deck.Needs(s, f, host.Data);
         var (line, tone, _) = Deck.Hale(needs, f, s, host.Data);
         Console.WriteLine($"  needs sol {s.Sol:0.00}: HALE-9 ({tone}) {line}");
@@ -229,7 +231,7 @@ public static class Program
             var o = (PlaceOrder)o0;
             if (double.IsNaN(o.X))
             {
-                var spot = Spots.Find(host.Data, host.Snapshot(), o.Kind);
+                var spot = Spots.Find(host.Data, host.Snapshot(), o.Kind, host.World);
                 if (spot is not { } sp) { Console.WriteLine($"place {o.Kind}: no spot found"); continue; }
                 o = new PlaceOrder(o.Kind, sp.X, sp.Y, sp.Rot);
             }
@@ -256,7 +258,7 @@ public static class Program
                 var due = manifest[nextLine++].Order;
                 if (due is PlaceOrder { X: double.NaN } at)
                 {
-                    if (Spots.Find(host.Data, host.Snapshot(), at.Kind) is not { } spot) { Console.WriteLine($"  place {at.Kind}: no spot found"); continue; }
+                    if (Spots.Find(host.Data, host.Snapshot(), at.Kind, host.World) is not { } spot) { Console.WriteLine($"  place {at.Kind}: no spot found"); continue; }
                     due = new PlaceOrder(at.Kind, spot.X, spot.Y, spot.Rot);
                 }
                 // --off names a kind as well: ids of what the bot placed are not known beforehand

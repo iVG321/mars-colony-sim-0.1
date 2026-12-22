@@ -17,7 +17,7 @@ public sealed class LiveColony : IDisposable
     readonly ColonyHost _host;
     readonly ConcurrentQueue<Order> _orders = new();
     readonly Thread _thread;
-    readonly double _horizonSols, _forecastEveryS;
+    readonly double _forecastEveryS;
     volatile bool _running = true;
     volatile Published _latest;
     volatile ForecastSnapshot? _forecast;
@@ -43,11 +43,10 @@ public sealed class LiveColony : IDisposable
     public double TicksPerSecondAt1x { get; }
     public ColonyHost Host => _host;
 
-    public LiveColony(ColonyHost host, double ticksPerSecondAt1x, double horizonSols, double forecastEveryHours = 1, string? autosavePath = null)
+    public LiveColony(ColonyHost host, double ticksPerSecondAt1x, double forecastEveryHours = 1, string? autosavePath = null)
     {
         _host = host;
         TicksPerSecondAt1x = ticksPerSecondAt1x;
-        _horizonSols = horizonSols;
         _forecastEveryS = forecastEveryHours * 3600;
         _autosavePath = autosavePath;
         _autosaveSol = SolNow;
@@ -119,6 +118,7 @@ public sealed class LiveColony : IDisposable
     {
         long last = Stopwatch.GetTimestamp();
         double owed = 0, lastForecastAt = double.NegativeInfinity;
+        long lastForecastStamp = 0;
         double busyAcc = 0, ticksAcc = 0, windowS = 0;
         bool forecastWanted = true;
         while (_running)
@@ -161,10 +161,11 @@ public sealed class LiveColony : IDisposable
             ticksAcc += steps; windowS += realS;
             if (windowS >= 1) { BusyMsPerSecond = busyAcc / windowS; TicksPerSecond = ticksAcc / windowS; busyAcc = ticksAcc = windowS = 0; }
 
-            if (!_forecastBusy && (forecastWanted || _host.TimeS - lastForecastAt >= _forecastEveryS))
+            if (!_forecastBusy && (forecastWanted || _host.TimeS - lastForecastAt >= _forecastEveryS
+                && Stopwatch.GetElapsedTime(lastForecastStamp).TotalSeconds >= ForecastSeconds / _host.Data.Spine.ForecastBusyShare))
             {
-                forecastWanted = false; lastForecastAt = _host.TimeS; _forecastBusy = true;
-                var job = _host.PrepareForecast(_horizonSols);
+                forecastWanted = false; lastForecastAt = _host.TimeS; lastForecastStamp = Stopwatch.GetTimestamp(); _forecastBusy = true;
+                var job = _host.PrepareForecast(_host.Data.Spine.ForecastSols(_latest.Snap.Crew.Alive));
                 Task.Run(() =>
                 {
                     var f0 = Stopwatch.GetTimestamp();

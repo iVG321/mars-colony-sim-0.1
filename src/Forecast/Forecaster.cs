@@ -88,7 +88,7 @@ public static class Forecaster
         int floorSeen = 0;
         long ticks = (long)Math.Ceiling(horizonSols * sol / copy.TickS);
         int dead0 = copy.Dead;
-        double hypoxia = copy.HypoxiaKpa;
+        double hypoxia = copy.HypoxiaKpa, outDays = copy.OutDays;   // a store a trickle keeps just above nothing is out all the same
         double? air = null, water = null, food = null, battery = null, temp = null, brk = null, death = null;
         string? airWhat = null, airCell = null, tempWhat = null, brkPart = null, brkId = null;
         bool brkNoSpares = false;
@@ -129,8 +129,8 @@ public static class Forecaster
             }
             if (air == null && p.MinO2Kpa < hypoxia) { air = sols; airWhat = "O2 under the hypoxia line"; airCell = "o2"; }
             if (air == null && p.MaxCo2Kpa > co2DangerKpa) { air = sols; airWhat = "CO2 over the danger line"; airCell = "co2"; }
-            if (water == null && p.MinCleanWaterKg <= 0) water = sols;
-            if (food == null && p.MinFoodKg <= 0) food = sols;
+            if (water == null && p.MinCleanWaterKg <= copy.CrewDaysKg("water_kg_d", outDays)) water = sols;
+            if (food == null && p.MinFoodKg <= copy.CrewDaysKg("food_kg_d", outDays)) food = sols;
             if (battery == null && p.MinBatteryFrac <= 1e-9) battery = sols;
             minBat = Math.Min(minBat, p.MinBatteryFrac);
             if (sols <= nearSols) { lowJ += copy.PowerUnderBand(homeBand) * copy.TickS; lowS += copy.TickS; }
@@ -208,6 +208,7 @@ public static class Forecaster
         var hits = new List<FloorHitSnap>();
         for (int b = 0; b < floorAt.Length; b++)
             if (floorAt[b] is { } at) hits.Add(new FloorHitSnap(bandNames[b], at, floorCut[b]!));
+        var pEnd = copy.Probe();
         return new ForecastSnapshot
         {
             StormSeen = stormSeen, StormMinBatteryFrac = stMinBat, StormMinBatterySols = stMinBatAt, StormMinO2Kpa = stMinO2, StormMaxCo2Kpa = stMaxCo2,
@@ -217,7 +218,8 @@ public static class Forecaster
             StartSol = start / sol, BreakThenSols = then, BreakThenWhat = thenWhat,
             CrowdedShip = crowd?.Ship, CrowdedSols = crowdAt, CrowdedNote = crowd?.Note, CrowdedThenSols = crowdThen, CrowdedThenWhat = crowdThenWhat,
             HorizonSols = horizonSols,
-            AirSols = air, AirWhat = airWhat, AirCell = airCell, WaterSols = water, FoodSols = food, BatteryEmptySols = battery,
+            AirSols = air, AirWhat = airWhat, AirCell = airCell, WaterSols = water, FoodSols = food,
+            WaterEndKg = pEnd.MinCleanWaterKg, WaterFallKgSol = (p0.MinCleanWaterKg - pEnd.MinCleanWaterKg) / horizonSols, FoodEndKg = pEnd.MinFoodKg, FoodFallKgSol = (p0.MinFoodKg - pEnd.MinFoodKg) / horizonSols, BatteryEmptySols = battery,
             BatteryMinFrac = minBat, DeathCause = copy.Dead > dead0 ? copy.MainDeathCause(start) : DeathCause.None, NightsAhead = nights, ShortNights = shortNights,
             NearNights = near, NearLowBandsW = lowS > 0 ? lowJ / lowS : 0, NearShortNights = shortNight.Take(near).Count(x => x), NearMinBatteryFrac = nightMin.Take(near).Min(), DeathsAhead = copy.Dead - dead0, DeathSols = death,
             TempSols = temp, TempWhat = tempWhat, MinHomeK = minK, MaxHomeK = maxK,

@@ -284,6 +284,7 @@ public static partial class Deck
             if (b.Off) { off++; firstOff ??= b.Id; continue; }
             if (!cutsBy.TryGetValue(b.Id, out var cuts)) continue;
             if (b.Heat != null) cuts = cuts.Where(c => c.Part is not ("Heater (life support)" or "Heater (comfort)" or "Radiator pump")).ToList(); // a room's heat speaks by its temperature above
+            if (cuts.Any(c => c.Reason == CutWhy.InputShort)) cuts = cuts.Where(c => !(c.Reason == CutWhy.InputShort && TopsUpFullCabin(s, data, b, c.Part))).ToList();
             if (cuts.Count == 0) continue;
             var main = cuts[0];
             foreach (var c in cuts) if (main.Reason == CutWhy.InputShort && c.Reason != CutWhy.InputShort) main = c;
@@ -314,8 +315,26 @@ public static partial class Deck
             bool OnShipRow(double sols) => f.CrowdedThenSols is { } ct && Math.Abs(ct - sols) < 1e-9;
             bool Show(double sols) => Near(sols, data) && !OnShipRow(sols);
             if (f.AirSols is { } a && Show(a)) needs.Add(new Need($"Air runs out in {Sols(a)}", f.AirWhat ?? "", Clock(a), f.AirCell ?? "o2", null));
-            if (f.WaterSols is { } w && Show(w)) needs.Add(new Need($"{NameOf(InCell(s, "water"), 0)} runs dry in {Sols(w)}", "the forecast's store hits zero", Clock(w), "water", null));
-            if (f.FoodSols is { } fd && Show(fd)) needs.Add(new Need($"{NameOf(InCell(s, "food"), 0)} runs out in {Sols(fd)}", "the forecast's store hits zero", Clock(fd), "food", null));
+            // food and water: said with what answers it as far ahead as the forecast sees (a plant takes tens of sols to pay for, bring and raise);
+            // deaths of it ahead carry the button on their own row. A short forecast (a big colony's) is carried on at its own rate, ships' cargo counted
+            void Supply(double? at, double endKg, double fall, string cell, string res, string verb, DeathCause of)
+            {
+                bool carried = at == null;
+                if (carried && fall > 1e-9)
+                {
+                    double x = f.HorizonSols + endKg / fall;
+                    foreach (var sh in s.Earth?.Ships.Where(z => z.State != ShipState.Down && !z.CargoDown).OrderBy(z => z.LandSol) ?? Enumerable.Empty<ShipSnap>())
+                        if (sh.LandSol - f.StartSol is var land && land > f.HorizonSols && land <= x) x += sh.Cargo.Where(c => c.Resource == res).Sum(c => c.Kg) / fall;
+                    if (x <= data.Hints.StockLeadSols) at = x;
+                }
+                if (at is not { } sols || OnShipRow(sols)) return;
+                var offer = f.DeathCause == of ? new Offer(null, null, "") : SupplyOffer(s, data, Stores(s), res);
+                if (offer.Press != null || !carried && Near(sols, data))
+                    needs.Add(offer.On(new Need($"{NameOf(InCell(s, cell), 0)} {verb} in {(carried ? "about " : "")}{Sols(sols)}",
+                        string.Format(Inv, "sol {0}{1}", SolDay(s, f.StartSol + sols), carried ? " at the present rate" : ""), Clock(sols), cell, null)));
+            }
+            Supply(f.WaterSols, f.WaterEndKg, f.WaterFallKgSol, "water", "water_clean", "runs dry", DeathCause.Thirst);
+            Supply(f.FoodSols, f.FoodEndKg, f.FoodFallKgSol, "food", "food", "runs out", DeathCause.Hunger);
             if (f.BatteryEmptySols is { } be && Near(be, data)) needs.Add(new Need($"Battery empty in {Sols(be)}", "everything above the life support floor gets cut first", Clock(be), "battery", null));
             needs.AddRange(FloorNeeds(s, f));
             // a dug patch running out: loud inside the forecast, a quiet heads-up within twice its length (carried on at this rate)
@@ -871,6 +890,14 @@ public static partial class Deck
             if (co2 == null || a.Co2Kpa > co2) co2 = a.Co2Kpa;
         }
         return (o2, co2, total, rooms);
+    }
+
+    /// <summary>A part that only feeds cabin gases (a regulator from the bottles) while every room holds them near their target: idle or empty, it is no harm.</summary>
+    static bool TopsUpFullCabin(ColonySnapshot s, GameData data, BuildingSnap b, string part)
+    {
+        var p = b.Parts.FirstOrDefault(x => x.Name == part);
+        return p != null && p.Out.Count > 0 && p.Out.All(o => data.Spine.StoreTargets.TryGetValue(o.Item1, out var t) && t.FillToKpa is { } kpa
+            && s.Air.All(a => a.VolumeM3 <= 0 || (o.Item1 == "o2" ? a.O2Kpa : o.Item1 == "n2" ? a.N2Kpa : 0) >= kpa * data.Hints.CabinTopShare));
     }
 
     static string Reason(IReadOnlyDictionary<string, ResourceLabel> L, CutWhy why, string band, string res) => why switch

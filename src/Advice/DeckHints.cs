@@ -46,7 +46,12 @@ public static partial class Deck
         }
 
         var st = Stores(s);
-        var savingHome = HomeToSaveFor(s, data, st);   // bunks for a crew on its way come before the greenhouse and the odds and ends
+        // what the account is kept for, in this order: air for the heads here and coming, the power source that ends short nights (a home would
+        // only sink them deeper), bunks for a crew on its way, a lead to build; the greenhouse and the odds and ends after them
+        var air = AirAhead(s, data, st);
+        bool airFirst = air?.SaveFor != null;
+        bool powerFirst = !airFirst && shortNights && LeadAtDepot(s, data, st, k => data.Buildings[k].IsPowerSource) != null;
+        var savingHome = airFirst || powerFirst ? null : HomeToSaveFor(s, data, st);
         var placed = new Dictionary<string, int>(StringComparer.Ordinal);   // standing or raised, per kind
         var raising = new Dictionary<string, int>(StringComparer.Ordinal);  // sites still being raised: their kits are spoken for
         foreach (var b in s.Buildings)
@@ -81,6 +86,9 @@ public static partial class Deck
             else if (e != null && s.Sol + e.DropSols < storm.StartSol && Buyable(h.DepotPickStorm) is { } d)   // only a drop that beats the storm down
                 Add(Buy(title, why + $"a drop lands {SolClock(s, s.Sol + e.DropSols)}, before the storm", tone, d, "battery"));
         }
+
+        // more people than the air machines carry, here or on their way
+        if (air is { } aa) { if (aa.Row.Press != null) Add(aa.Row); else list.Add(aa.Row); }
 
         // spares: a repair waits on them now, or the forecast runs them out soon
         if (e != null && e.Depot.FirstOrDefault(d => d.Item == "spares_crate") is { } crate && DepotRefusal(e, crate) == null)
@@ -172,7 +180,9 @@ public static partial class Deck
             {
                 if (!data.Buildings.TryGetValue(kind, out var ld)) continue;
                 // a kit Earth sends only once researched: no lead while none is at the depot or near it
-                if (data.Tech.KitNeedsResearch(ld) && !(e?.Depot.FirstOrDefault(d => d.Item == "kit:" + kind) is { } ln && InReach(ln))) continue;
+                var line = e?.Depot.FirstOrDefault(d => d.Item == "kit:" + kind);
+                if (data.Tech.KitNeedsResearch(ld) && !(line != null && InReach(line))) continue;
+                if (line is { Left: 0, NextSol: >= 0 } && !InReach(line) && !KitWaits(kind)) continue;   // a ship far off brings the first: later
                 if (tl.Locks.TryGetValue(kind, out var lk))
                 {
                     var node = tl.Node(lk.Node);
@@ -198,7 +208,7 @@ public static partial class Deck
                         if (have < h.LeadReadyShare * all) continue;
                     }
                     if (KitWaits(kind)) Add(Place($"{ld.Name} is open", "its kit waits on the pad", Tone.Notice, kind, "goals"));
-                    else if (savingHome == null && Buyable(new[] { "kit:" + kind }) is { } d) Add(Buy($"{ld.Name} is open", "the orbital depot sells its kit", Tone.Notice, d, "goals"));
+                    else if (savingHome == null && !airFirst && !(powerFirst && !ld.IsPowerSource) && Buyable(new[] { "kit:" + kind }) is { } d) Add(Buy($"{ld.Name} is open", "the orbital depot sells its kit", Tone.Notice, d, "goals"));
                 }
             }
 
@@ -216,21 +226,37 @@ public static partial class Deck
         // Mission Support to spend: a depot drop worth having now
         // a lead the hints build (hints.json lead_builds), open with its kit only at the depot and not affordable yet: save for it, no spend hint
         // (or a ship brings it there soon, hints.json save_ahead_sols: the reactor's price is most of what the mid game pays)
-        DepotSnap? savingFor = e != null && s.Tech is { AllOpen: false } ts
-            ? h.LeadBuilds.Where(k => !ts.Locks.ContainsKey(k) && placed.GetValueOrDefault(k) == 0 && !KitWaits(k) && !e.Drops.Any(x => !x.Down && x.Item == "kit:" + k))
-                .Select(k => e.Depot.FirstOrDefault(d => d.Item == "kit:" + k))
-                .FirstOrDefault(d => d != null && InReach(d) && (d.Left == 0 || d.Price > e.MsHeld))
-            : null;
-        bool saving = savingFor != null;
+        var savingFor = LeadAtDepot(s, data, st, powerFirst ? k => data.Buildings[k].IsPowerSource : k => true, toSave: true);
+        // an idle lab earns it: each experiment pays Earth's points once (tech.json), the best paid hour first
+        var wanted = air?.SaveFor ?? (savingHome != null && savingHome.Price > e!.MsHeld ? savingHome : savingFor);
+        if (wanted != null && e!.MsHeld < wanted.Price && Earns(s) is { } exp)
+            Add(new Need(string.Format(Inv, "The lab is idle: {0} pays {1:0} {2}", exp.Label, exp.Points * s.Tech!.PointsToMs, e.Unit),
+                string.Format(Inv, "towards the {0}, {1:0} of {2:0} saved; {3:0} kg of clean water used up", wanted.Label.ToLowerInvariant(), e.MsHeld, wanted.Price, exp.LostKg), Tone.Notice, "ms", null)
+                { Verb = EarnVerb(exp), Press = "lab:exp:" + exp.Id });
+        bool saving = savingFor != null || airFirst;
         if (savingHome != null && DepotRefusal(e!, savingHome) == null)
             Add(Buy("Bunks for the crew on their way", "too few stand here, and nothing here or in flight adds them", Tone.Notice, savingHome, "crew"));
         else if (savingHome != null)
             list.Add(new Need(string.Format(Inv, "Saving for the {0}: {1:0} of {2:0} {3}", savingHome.Label.ToLowerInvariant(), e!.MsHeld, savingHome.Price, e.Unit),
                 "a crew ship on its way will find too few bunks and nothing here or in flight adds them", Tone.Notice, "crew", null));
         else if (savingFor is { } sf)
-            Add(new Need(string.Format(Inv, "{0}: {1:0} of {2:0} {3} saved", sf.Label, e!.MsHeld, sf.Price, e.Unit),
-                sf.Left > 0 ? "it waits at the depot; goals met pay for it" : string.Format(Inv, "the ship of sol {0:0} brings it to the depot; goals met pay for it", sf.NextSol), Tone.Notice, "ms", null)
+            Add(new Need(string.Format(Inv, e!.MsHeld >= sf.Price ? "{0}: {2:0} {3} ready" : "{0}: {1:0} of {2:0} {3} saved", sf.Label, e.MsHeld, sf.Price, e.Unit),
+                e.MsHeld >= sf.Price && sf.Left <= 0 ? string.Format(Inv, "the ship of sol {0:0} brings it to the depot: keep the money for it", sf.NextSol)
+                : sf.Left > 0 ? "it waits at the depot; goals met pay for it" : string.Format(Inv, "the ship of sol {0:0} brings it to the depot; goals met pay for it", sf.NextSol), Tone.Notice, "ms", null)
                 { Verb = "See the depot", Press = "tab:earth" });
+        // the sites want more steel than the smelters make in a long while: one more smelter
+        if (!saving && savingHome == null && !shortNights && h.MetalKinds.Any(k => placed.GetValueOrDefault(k) > 0) && !h.MetalKinds.Any(k => raising.GetValueOrDefault(k) > 0))
+        {
+            double wantKg = 0, kgS = 0;
+            foreach (var b in s.Buildings)
+            {
+                if (b.Work is { Down: false } w) foreach (var x in w.Materials) if (h.MetalWants.Contains(x.Resource)) wantKg += Math.Max(0, x.NeedKg - x.HaveKg - x.CarriedKg);
+                if (b.Work == null && !b.Off && h.MetalKinds.Contains(b.Kind)) foreach (var p in b.Parts) foreach (var o in p.Out) if (h.MetalWants.Contains(o.Item1)) kgS += o.Item2;
+            }
+            foreach (var res in h.MetalWants) if (st.TryGetValue(res, out var x)) wantKg -= x.Level;
+            if (kgS > 0 && wantKg / (kgS * s.SolS) is var sols && sols > h.MetalMoreSols && KindOffer(s, data, st, h.MetalKinds) is { Press: not null } more)
+                Add(more.On(new Need("Building sites wait for steel", string.Format(Inv, "they want {0:0} kg more, {1:0} sols of the {2}s' work round the clock", wantKg, sols, KindWord(data, h.MetalKinds[0])), Tone.Notice, "industry", null)));
+        }
         if (e != null && e.MsHeld >= h.SpendFromMs && !saving && savingHome == null)
         {
             // a storm still ahead that a drop beats down: its picks first, and the line says so
