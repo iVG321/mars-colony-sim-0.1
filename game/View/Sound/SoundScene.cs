@@ -12,6 +12,7 @@ namespace MarsColony.View;
 public sealed class SoundScene
 {
     const double EveryS = 0.1;
+    const float TreadFrom = 8, TreadMost = 24;
 
     readonly SoundDesk _desk;
     readonly SoundBook _book;
@@ -33,6 +34,7 @@ public sealed class SoundScene
     double _logSol = double.NaN;
     readonly List<(int Crew, float D2)> _near = new();
     bool _otherFoot;
+    float _tread;              // steps heard lately: a long walk sinks into the background
 
     readonly Dictionary<string, double> _rows = new(StringComparer.Ordinal);      // a need's key: when it was last on the list (real s)
     bool _rowsPrimed;
@@ -255,14 +257,16 @@ public sealed class SoundScene
 
     void Boots(ColonySnapshot s, double now, Vector3 focus, float view, Vector3 right, int speed, double wall)
     {
-        if (_near.Count == 0 || wall < _stepAt) return;
+        if (wall < _stepAt) return;
+        if (_near.Count == 0) { _tread = Mathf.Max(0, _tread - 1); _stepAt = wall + _strideS; return; }
+        _tread = Mathf.Min(_tread + 1, TreadMost);
         _otherFoot = !_otherFoot;
         var c = s.Colonists[Math.Min(_near[_otherFoot && _near.Count > 1 ? 1 : 0].Crew, s.Colonists.Count - 1)];
         _stepAt = wall + _strideS / _near.Count * (0.92 + 0.16 * Random.Shared.NextDouble()) / (speed > 1 ? 1.25 : 1);
         if (now >= c.T1) return;      // there
         var (x, y) = c.At(now);
         float dx = (float)x - focus.X, dy = (float)y + focus.Z;
-        float g = Loud(dx * dx + dy * dy + view * _viewShare * view * _viewShare) * (0.75f + 0.25f * Random.Shared.NextSingle());
+        float g = Loud(dx * dx + dy * dy + view * _viewShare * view * _viewShare) * (0.75f + 0.25f * Random.Shared.NextSingle()) * (1 - 0.6f * Mathf.SmoothStep(TreadFrom, TreadMost, _tread));
         _desk.Shot(c.Outside ? _bootDust : _bootDeck, g, Side(dx, dy, right, view), !c.Outside);
     }
 }

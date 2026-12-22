@@ -226,7 +226,6 @@ public partial class GameSession : Node3D
         AddChild(_ships);
         _vehicles = new VehicleLayer();
         AddChild(_vehicles);
-        if (SoundDesk.Current is { } desk) _sound = new SoundScene(desk);
         AddChild(_pipes);
         AddChild(_siteMarks);
         _ghost = new Ghost();
@@ -283,6 +282,7 @@ public partial class GameSession : Node3D
         AddChild(_nameTag);
         AddChild(new WorldText());
 
+        if (SoundDesk.Current is { } desk) _sound = new SoundScene(desk);
         _hud = new Hud();
         _hud.Setup(_data);
         AddChild(_hud);
