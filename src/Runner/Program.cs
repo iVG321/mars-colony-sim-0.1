@@ -138,7 +138,7 @@ public static class Program
             if (press.StartsWith("place:", StringComparison.Ordinal))
             {
                 string kind = press[6..];
-                if (Spots.Find(host.Data, s, kind) is not { } sp) { failed.Add(press); Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Title} -> {h.Verb}: no spot found"); continue; }
+                if (Spots.Find(host.Data, s, kind, host.World) is not { } sp) { failed.Add(press); Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Title} -> {h.Verb}: no spot found"); continue; }
                 host.Order(new PlaceOrder(kind, sp.X, sp.Y, sp.Rot));
             }
             else if (press.StartsWith("depot:", StringComparison.Ordinal)) host.Order(new DepotOrder(press[6..]));
@@ -231,7 +231,7 @@ public static class Program
             var o = (PlaceOrder)o0;
             if (double.IsNaN(o.X))
             {
-                var spot = Spots.Find(host.Data, host.Snapshot(), o.Kind);
+                var spot = Spots.Find(host.Data, host.Snapshot(), o.Kind, host.World);
                 if (spot is not { } sp) { Console.WriteLine($"place {o.Kind}: no spot found"); continue; }
                 o = new PlaceOrder(o.Kind, sp.X, sp.Y, sp.Rot);
             }
@@ -258,7 +258,7 @@ public static class Program
                 var due = manifest[nextLine++].Order;
                 if (due is PlaceOrder { X: double.NaN } at)
                 {
-                    if (Spots.Find(host.Data, host.Snapshot(), at.Kind) is not { } spot) { Console.WriteLine($"  place {at.Kind}: no spot found"); continue; }
+                    if (Spots.Find(host.Data, host.Snapshot(), at.Kind, host.World) is not { } spot) { Console.WriteLine($"  place {at.Kind}: no spot found"); continue; }
                     due = new PlaceOrder(at.Kind, spot.X, spot.Y, spot.Rot);
                 }
                 // --off names a kind as well: ids of what the bot placed are not known beforehand

@@ -180,7 +180,9 @@ public static partial class Deck
             {
                 if (!data.Buildings.TryGetValue(kind, out var ld)) continue;
                 // a kit Earth sends only once researched: no lead while none is at the depot or near it
-                if (data.Tech.KitNeedsResearch(ld) && !(e?.Depot.FirstOrDefault(d => d.Item == "kit:" + kind) is { } ln && InReach(ln))) continue;
+                var line = e?.Depot.FirstOrDefault(d => d.Item == "kit:" + kind);
+                if (data.Tech.KitNeedsResearch(ld) && !(line != null && InReach(line))) continue;
+                if (line is { Left: 0, NextSol: >= 0 } && !InReach(line) && !KitWaits(kind)) continue;   // a ship far off brings the first: later
                 if (tl.Locks.TryGetValue(kind, out var lk))
                 {
                     var node = tl.Node(lk.Node);
@@ -227,11 +229,10 @@ public static partial class Deck
         var savingFor = LeadAtDepot(s, data, st, powerFirst ? k => data.Buildings[k].IsPowerSource : k => true, toSave: true);
         // an idle lab earns it: each experiment pays Earth's points once (tech.json), the best paid hour first
         var wanted = air?.SaveFor ?? (savingHome != null && savingHome.Price > e!.MsHeld ? savingHome : savingFor);
-        if (wanted != null && e!.MsHeld < wanted.Price && s.Tech is { PointsToMs: > 0 } lab
-            && lab.Experiments.Where(x => x.Why == LabWhy.Ok).OrderByDescending(x => x.Points / Math.Max(1, x.LabS)).FirstOrDefault() is { } exp)
-            Add(new Need(string.Format(Inv, "The lab is idle: {0} pays {1:0} {2}", exp.Label, exp.Points * lab.PointsToMs, e.Unit),
-                string.Format(Inv, "towards the {0}, {1:0} of {2:0} saved; {3} of clean water used up", wanted.Label.ToLowerInvariant(), e.MsHeld, wanted.Price, string.Format(Inv, "{0:0} kg", exp.LostKg)), Tone.Notice, "ms", null)
-                { Verb = string.Format(Inv, "Run {0} in the lab ({1})", exp.Label, Hours(exp.LabS)), Press = "lab:exp:" + exp.Id });
+        if (wanted != null && e!.MsHeld < wanted.Price && Earns(s) is { } exp)
+            Add(new Need(string.Format(Inv, "The lab is idle: {0} pays {1:0} {2}", exp.Label, exp.Points * s.Tech!.PointsToMs, e.Unit),
+                string.Format(Inv, "towards the {0}, {1:0} of {2:0} saved; {3:0} kg of clean water used up", wanted.Label.ToLowerInvariant(), e.MsHeld, wanted.Price, exp.LostKg), Tone.Notice, "ms", null)
+                { Verb = EarnVerb(exp), Press = "lab:exp:" + exp.Id });
         bool saving = savingFor != null || airFirst;
         if (savingHome != null && DepotRefusal(e!, savingHome) == null)
             Add(Buy("Bunks for the crew on their way", "too few stand here, and nothing here or in flight adds them", Tone.Notice, savingHome, "crew"));
@@ -239,8 +240,9 @@ public static partial class Deck
             list.Add(new Need(string.Format(Inv, "Saving for the {0}: {1:0} of {2:0} {3}", savingHome.Label.ToLowerInvariant(), e!.MsHeld, savingHome.Price, e.Unit),
                 "a crew ship on its way will find too few bunks and nothing here or in flight adds them", Tone.Notice, "crew", null));
         else if (savingFor is { } sf)
-            Add(new Need(string.Format(Inv, "{0}: {1:0} of {2:0} {3} saved", sf.Label, e!.MsHeld, sf.Price, e.Unit),
-                sf.Left > 0 ? "it waits at the depot; goals met pay for it" : string.Format(Inv, "the ship of sol {0:0} brings it to the depot; goals met pay for it", sf.NextSol), Tone.Notice, "ms", null)
+            Add(new Need(string.Format(Inv, e!.MsHeld >= sf.Price ? "{0}: {2:0} {3} ready" : "{0}: {1:0} of {2:0} {3} saved", sf.Label, e.MsHeld, sf.Price, e.Unit),
+                e.MsHeld >= sf.Price && sf.Left <= 0 ? string.Format(Inv, "the ship of sol {0:0} brings it to the depot: keep the money for it", sf.NextSol)
+                : sf.Left > 0 ? "it waits at the depot; goals met pay for it" : string.Format(Inv, "the ship of sol {0:0} brings it to the depot; goals met pay for it", sf.NextSol), Tone.Notice, "ms", null)
                 { Verb = "See the depot", Press = "tab:earth" });
         // the sites want more steel than the smelters make in a long while: one more smelter
         if (!saving && savingHome == null && !shortNights && h.MetalKinds.Any(k => placed.GetValueOrDefault(k) > 0) && !h.MetalKinds.Any(k => raising.GetValueOrDefault(k) > 0))

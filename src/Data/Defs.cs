@@ -192,6 +192,8 @@ public sealed class Spine
     public double ForecastMinSols { get; init; }
     public double ForecastCrewSols { get; init; }
     public double ForecastBusyShare { get; init; }
+    /// <summary>The forecast calls the food or the clean water out under this many days of everyone's need.</summary>
+    public double ForecastOutDays { get; init; }
     /// <summary>How far a forecast of so many people looks (whole sols).</summary>
     public double ForecastSols(int crew) => Math.Clamp(Math.Floor(ForecastCrewSols / Math.Max(1, crew)), ForecastMinSols, ForecastMaxSols);
     public required string[] Bands { get; init; }
@@ -429,6 +431,12 @@ public sealed class HintsDef
     public IReadOnlyList<string> MetalWants { get; init; } = Array.Empty<string>();
     /// <summary>By gas (o2, co2): the kinds offered when the crew would die of it.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> AirKinds { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
+    /// <summary>By crew store (food, water_clean): the buildings that make it, offered when it runs out ahead, in order.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> StockKinds { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
+    /// <summary>A food or water store that runs out within this many sols at the forecast's own rate is said, even past the forecast's end.</summary>
+    public double StockLeadSols { get; init; }
+    /// <summary>A feed into the cabin that finds its bottle empty is no harm while the cabin holds this share of the gas's target (spine fill_to_kpa).</summary>
+    public double CabinTopShare { get; init; }
     /// <summary>The survey hint: a radar vehicle at home with at least this much daylight left (h) is offered a loop round the nearest
     /// orbital hint not yet settled, within this share of its reach; a hint is settled when its deposit is found, this share of its circle
     /// is surveyed on foot, or this share is under a radar strip.</summary>

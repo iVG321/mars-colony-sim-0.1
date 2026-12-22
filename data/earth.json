@@ -73,8 +73,8 @@
       "note": "Founding wave 2, sol 52 (old crew_2 at sol 52): four more crew, their food and water, a second crew quarters for the wave after, and the power the new rooms draw" },
     { "seats": 4, "cargo": { "food_pallet": 3, "water_tank": 4, "spares_crate": 3, "kit:grow_module": 1, "kit:solar_tile": 4 },
       "note": "Founding wave 3, sol 120 (old wave_2)" },
-    { "seats": 4, "cargo": { "food_pallet": 3, "water_tank": 6, "spares_crate": 3, "kit:crew_quarters": 1, "kit:battery_bank": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1 },
-      "note": "Founding wave 4, sol 250 (old wave_3). The oxygen unit and the scrubber are for wave 5, which brings no quarters with their own racks (old wave_3 cargo: a crew never lands to air that cannot carry it, so its machines fly a ship ahead)" },
+    { "seats": 4, "cargo": { "food_pallet": 3, "water_tank": 6, "spares_crate": 3, "kit:crew_quarters": 1, "kit:battery_bank": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:ice_drill": 1, "kit:ice_melter": 1 },
+      "note": "Founding wave 4, sol 250 (old wave_3). The ice drill and melter: sixteen to twenty people lose 13 to 16 kg of water a sol, no ship lands between sol 400 and about 830, and the tight start has none of its own. The oxygen unit and the scrubber are for wave 5, which brings no quarters with their own racks (old wave_3 cargo: a crew never lands to air that cannot carry it, so its machines fly a ship ahead)" },
     { "seats": 4, "cargo": { "food_pallet": 4, "water_tank": 6, "spares_crate": 4, "buffer_gas": 2 },
       "note": "Founding wave 5, sol 400 (old wave_4)" }
   ],
@@ -136,13 +136,16 @@
       "kit:fission_plant": { "count": 0, "price": 100, "note": "The core crate. The fourth ship drops the first one off. About 1.4x the catalogue's 70 (lever)" },
       "kit:oxygen_unit": { "count": 1, "price": 20, "note": "Air for five more, before the next window. About 1.8x the catalogue's 12 (lever)" },
       "kit:amine_scrubber": { "count": 1, "price": 16, "note": "CO2 for six or seven more. About 1.8x the catalogue's 10 (lever)" },
+      "kit:protein_plant": { "count": 0, "price": 36, "note": "Food for about nineteen on 19 kW, once a reactor stands: the third ship drops the first one off. About 1.8x the catalogue's 20 (lever)" },
+      "kit:ice_drill": { "count": 1, "price": 11, "note": "Water from the icy patch, for a colony that landed without a drill or wants a second. About 1.8x the catalogue's 6 (lever)" },
+      "kit:ice_melter": { "count": 1, "price": 7, "note": "The drill's other half. About 1.8x the catalogue's 4 (lever)" },
       "kit:smelter": { "count": 0, "price": 32, "note": "A second smelter: the first ship leaves none, the second one. About 1.8x the catalogue's 18 (lever). The old game built its smelters on Mars; here the kit is the Earth core" }
     },
     "restock": [
-      { "spares_crate": 2, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:amine_scrubber": 1 },
-      { "spares_crate": 2, "buffer_gas": 1, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 },
-      { "spares_crate": 2, "buffer_gas": 1, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1 },
-      { "spares_crate": 2, "buffer_gas": 1, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:fission_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 }
+      { "spares_crate": 2, "food_pallet": 1, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:amine_scrubber": 1 },
+      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 1, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 },
+      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 1, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1 },
+      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 1, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:fission_plant": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 }
     ],
     "restock_note": "One entry per ship of a window, in the order of windows.lands_sol: what that ship leaves at the depot as it passes, the sol its cargo lands. The founding window's come at sols 52, 120, 250 and 400; a later window's ship that carries nothing for the colony does not fly and leaves nothing. Lines of stock only. Counts are levers"
   },

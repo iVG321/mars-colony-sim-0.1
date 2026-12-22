@@ -38,7 +38,7 @@ public sealed class HaulBot
         }
         if (!_placedOven)
         {
-            if (Spots.Find(host.Data, s, "soil_oven") is { } sp)
+            if (Spots.Find(host.Data, s, "soil_oven", host.World) is { } sp)
             {
                 host.Order(new PlaceOrder("soil_oven", sp.X, sp.Y, sp.Rot)); _placedOven = true;
                 Console.WriteLine(string.Format(Inv, "  sol {0:0.00}: soil oven placed at {1:0},{2:0}", s.Sol, sp.X, sp.Y));

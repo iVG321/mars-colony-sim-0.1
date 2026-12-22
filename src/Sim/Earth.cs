@@ -204,6 +204,11 @@ public sealed partial class Colony
         AddColonists(seats, 0, x, y, _time);
     }
 
+    /// <summary>What everyone alive needs of something (crew.json, kg a day a head) in so many days, kg.</summary>
+    public double CrewDaysKg(string need, double days) => AliveCount * M.Data.Crew.Need(need) * days;
+    /// <summary>A crew store with less than this many days of need in it counts as out (spine forecast.out_days).</summary>
+    public double OutDays => M.Spine.ForecastOutDays;
+
     public int AliveCount { get { int n = 0; foreach (bool a in _alive) if (a) n++; return n; } }
 
     bool LaunchHeldByParked

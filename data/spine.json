@@ -66,7 +66,8 @@
     "max_sols": { "value": 150, "unit": "sol", "status": "lever", "note": "The start's food runs out near sol 130, and the forecast must see it coming from sol 0" },
     "crew_sols": { "value": 7500, "unit": "crew sol", "status": "lever", "note": "50 crew x 150 sols. Before 12-22 a colony over 50 at its load saw 2 sols, whatever its size, and one that grew past 50 kept 150" },
     "min_sols": { "value": 2, "unit": "sol", "status": "lever", "note": "Never shorter: the night after next" },
-    "busy_share": { "value": 0.3, "unit": "1", "status": "lever", "note": "The most of one core the routine runs take: after a run that took T seconds the next waits until T / share has passed since it began. An order asks for a new one at once" }
+    "busy_share": { "value": 0.3, "unit": "1", "status": "lever", "note": "The most of one core the routine runs take: after a run that took T seconds the next waits until T / share has passed since it began. An order asks for a new one at once" },
+    "out_days": { "value": 0.5, "unit": "day", "status": "lever", "source": "Playtest 12-22: the food card said 0 kg (> 150 sols), because one greenhouse kept the store a few grams above nothing", "note": "Food and clean water count as out under this many days of everyone's need, not only at nothing" }
   },
 
   "confirm": {

@@ -556,6 +556,11 @@ public sealed class ForecastSnapshot
     /// <summary>The strip cell the air clock belongs to ("o2" or "co2"): what tripped it, so no view guesses from the words.</summary>
     public string? AirCell { get; init; }
     public double? WaterSols { get; init; }
+    /// <summary>The clean water and the food left at the end of the run (kg), and what each lost a sol through it (under 0: it grew).</summary>
+    public double WaterEndKg { get; init; }
+    public double WaterFallKgSol { get; init; }
+    public double FoodEndKg { get; init; }
+    public double FoodFallKgSol { get; init; }
     public double? FoodSols { get; init; }
     public double? BatteryEmptySols { get; init; }
     public required double BatteryMinFrac { get; init; }
