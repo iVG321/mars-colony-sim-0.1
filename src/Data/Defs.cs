@@ -432,9 +432,52 @@ public sealed class EventsDef
     public IReadOnlyList<StormDef> Storms { get; init; } = Array.Empty<StormDef>();
     /// <summary>The storms after the table's last one, drawn one at a time; null: none come.</summary>
     public StormRepeatDef? StormRepeat { get; init; }
+    /// <summary>Solar flares; null: none come.</summary>
+    public FlareDef? Flares { get; init; }
+    /// <summary>Hull punctures; null: none come.</summary>
+    public StrikeDef? Strikes { get; init; }
     /// <summary>Is id a storm that comes: one of the table's, or a repeat ("storm_2" is the colony's second)?</summary>
+    public bool HasEvent(string id) => HasStorm(id) || Flares != null && id == "flare_1" || Strikes != null && id == "puncture_1";
     public bool HasStorm(string id) => Storms.Any(x => x.Id == id)
         || StormRepeat != null && id.StartsWith("storm_", StringComparison.Ordinal) && int.TryParse(id.AsSpan(6), out int n) && n > Storms.Count;
+}
+
+/// <summary>Solar flares (events.json solar_flares), drawn one at a time. The first comes in [FirstMinS, FirstMaxS] at FirstPower; each later one
+/// an exponential gap (GapMeanS, at least GapMinS) after the last all clear, at 1, or by LargeChance at LargePower. The open ground's cosmic ray
+/// rate times RateGain is an ordinary one's height. SI: seconds, mSv, m3.</summary>
+public sealed record FlareDef(double FirstMinS, double FirstMaxS, double FirstPower, double GapMeanS, double GapMinS, double WarnS, double RampS, double HoldS, double DecayS,
+    double RateGain, double LargePower, double LargeChance)
+{
+    /// <summary>A room is a colonist's shelter only if it lets in under this share of what their home does.</summary>
+    public double WorthShare { get; init; }
+    /// <summary>Room a person takes in a shelter (m3).</summary>
+    public double RoomM3 { get; init; }
+    /// <summary>One flare's dose from which a colonist is sick, and how long they stay in bed.</summary>
+    public double SickMsv { get; init; }
+    public double SickS { get; init; }
+    /// <summary>HALE-9 suggests a shelter while the crew's cover lets in more than this share; the kinds it offers, in order.</summary>
+    public double GoodShare { get; init; }
+    public IReadOnlyList<string> ShelterKinds { get; init; } = Array.Empty<string>();
+}
+
+/// <summary>Hull punctures (events.json hull_strikes): from FirstS on, a mean gap of GapS for RefM2 of hull that can be hit, shorter in proportion
+/// to more of it, never under GapMinS; each gap is even within GapSpread of the mean. Holes MinMm to MaxMmAtRef wide, up to MaxMm as the hull
+/// grows. SI: seconds, m2, kg, Pa; holes in mm.</summary>
+public sealed record StrikeDef(double FirstS, double GapS, double RefM2, double GapMinS, double GapSpread, double MinMm, double MaxMmAtRef, double MaxMm)
+{
+    /// <summary>The hatch sensor's time from the strike to the hatches closing, once nobody is inside.</summary>
+    public double TripS { get; init; }
+    public string KitResource { get; init; } = "";
+    public double KitKg { get; init; }
+    public double WorkS { get; init; }
+    public double CureS { get; init; }
+    /// <summary>The bleed valve that refills a patched room, the O2 it never takes the next room under, and the share of that room's pressure
+    /// at which the hatches open.</summary>
+    public double BleedMm { get; init; }
+    public double BleedFloorPa { get; init; }
+    public double OpenShare { get; init; }
+    /// <summary>HALE-9 asks for more kits under this many.</summary>
+    public int WantKits { get; init; }
 }
 
 /// <summary>Storms that keep coming: each like the table's storm Like, but its gap after the last one cleared, its depth and its time at the

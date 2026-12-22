@@ -50,7 +50,7 @@ public sealed partial class Colony
     bool[] _vLPoints = Array.Empty<bool>();        // it drives the route's points first
     double[] _vLPx = Array.Empty<double>(), _vLPy = Array.Empty<double>(); // a parking spot (when home has no free pad)
     double[] _vOdo = Array.Empty<double>();        // metres driven
-    byte[] _vWhy = Array.Empty<byte>();            // the last word on a trip: 0 none, 1 turned back for the battery, 2 could not get through, 3 done
+    byte[] _vWhy = Array.Empty<byte>();            // the last word on a trip: 0 none, 1 turned back for the battery, 2 could not get through, 3 done, 4 turned back for a solar flare
     int[] _cRide = Array.Empty<int>();             // per colonist: the vehicle they drive (on their way to it or aboard), -1
     double _vEIn, _vEOut, _vELoss, _vE0;           // the vehicles' energy ledger: charged in, driven out, lost; their charge at the start
     // tracks: a point every track_spacing_m of every leg driven, oldest overwritten past track_max_points
@@ -767,11 +767,11 @@ public sealed partial class Colony
         return _vMode[v] switch
         {
             VDriving when _time < _vLt[v] => "planning the route",
-            VDriving when _vLHome[v] && !_vLPoints[v] => _vWhy[v] == 1 ? "heading home: battery low" : _vWhy[v] == 2 ? "heading home: could not get through" : "heading home",
+            VDriving when _vLHome[v] && !_vLPoints[v] => _vWhy[v] == 1 ? "heading home: battery low" : _vWhy[v] == 2 ? "heading home: could not get through" : _vWhy[v] == 4 ? "heading home: solar flare" : "heading home",
             VDriving when _vLHome[v] => "on a survey route",
             VDriving => "driving to a spot",
             VOut => dr >= 0 ? $"waiting out here with {who}" : "parked out on the map",
-            _ when _vTrip[v] != TripNone && def.Seat != null => dr >= 0 ? $"waiting for {who} to climb in" : _outsideHold ? "waiting: outside work held for the storm" : "waiting for a driver",
+            _ when _vTrip[v] != TripNone && def.Seat != null => dr >= 0 ? $"waiting for {who} to climb in" : _outsideHold ? FlareHold ? "waiting: outside work held for the solar flare" : "waiting: outside work held for the storm" : "waiting for a driver",
             VDocked => _vCharge[v] >= BatteryJ(def) - 1 ? "on its pad, charged" : "on its pad, charging",
             _ => _vWhy[v] == 2 ? "stopped: could not get through" : "parked: every pad taken",
         };

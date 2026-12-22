@@ -35,6 +35,7 @@
       "source": "Home before people (old scenario cargo_3 habitat_inflatable, 'home before people'). Shell: the H1 cylinder (old habitat_h1 geometry, 11 x 4.6 m), 120 m3 at the base's 0.1% leak a sol. Walls 150 m2 at U 0.15 (the base's 10 cm blanket); heater U x A x 130 K = 2.9 kW; heat capacity at the base's 2.2 MJ/K per 215 m2, placeholder. Scrubber rack = ISS CDRA (1000 W, 4.7 kg CO2 a day, NTRS 20150016500), so the site's CO2 removal grows with its bunks. Cabin systems 4 W/m3 (old habitat_systems)"
     },
     "parts": [
+      { "part": "sensor", "law": "hatch", "note": "Hears a hole in the wall and shuts the room's hatches once everyone is out (events.json hull_strikes)" },
       {
         "part": "air_volume",
         "volume_m3": 120,
@@ -163,6 +164,7 @@
       "source": "Habitat ladder tier 1 (old devices.json habitat_inflatable, rules not taken): a soft shell after NASA TransHab (340 m3 for 6 crew) and Bigelow's B330 (330 m3, 6 crew). Six bunks at 25 m3 of net habitable volume each (Whitmire et al. 2015) over a 0.6 habitable share = 250 m3: a vertical cylinder 7.6 m across, 5.5 m tall, two decks. Walls 222 m2 (side 131, floor and roof 91) at U 0.15 (the base's 10 cm blanket); heater U x A x 130 K = 4.3 kW. Leak 0.07% a sol (old assumption: fewer seams a m3 than the pod). CO2: amine beds for 6 x 1.0 kg/day with 30% margin at the amine scrubber's 76 W per kg/day. O2 generator at the crew's own draw (6 x 0.84 kg/day). Cabin systems 4 W/m3 (old habitat_systems)"
     },
     "parts": [
+      { "part": "sensor", "law": "hatch", "note": "Hears a hole in the wall and shuts the room's hatches once everyone is out (events.json hull_strikes)" },
       {
         "part": "air_volume",
         "volume_m3": 250,
@@ -254,6 +256,69 @@
         "spares_kg": 40,
         "repair_h": 2,
         "note": "As the base's (placeholder)"
+      }
+    ]
+  },
+  "storm_bunker": {
+    "header": {
+      "name": "Radiation shelter",
+      "footprint": [
+        8,
+        8
+      ],
+      "clearance": {
+        "all": 2
+      },
+      "docks": [
+        "w",
+        "e",
+        "n",
+        "s"
+      ],
+      "ports": [
+        "power",
+        "air"
+      ],
+      "build_cost": {
+        "kit_kg": 6600,
+        "crates": 12,
+        "crew_hours": 24,
+        "crew": 4,
+        "power_kw": 1.0,
+        "dig_m3": 29,
+        "spoil_m3": 0,
+        "spoil_to": "regolith"
+      },
+      "build_note": "Kit 6,600 kg, the pod and its fit-out (old devices.json storm_bunker mass, placeholder). The mound is 43.5 t of soil heaped over it, 29 m3 at 1,500 kg/m3, moved on the spot. 24 crew-hours to set and seal the pod (placeholder)",
+      "menu": "habitat",
+      "blurb": "Four places to sit out a solar flare: a small pod under half a metre of soil. A twenty-fifth of a flare gets in, against a third in the base. No bunks.",
+      "unlock": "land",
+      "model": "habitat_vault",
+      "source": "Old devices.json storm_bunker, shown there as Radiation shelter: a 4.0 x 3.0 x 2.4 m pod (28.8 m3, 57.6 m2 of walls, U 0.15) under a 0.5 m mound at 1,500 kg/m3 on 8 x 8 m of ground, for four. Its own sealed air loop is left out: it docks to the colony's air like every room"
+    },
+    "parts": [
+      {
+        "part": "air_volume",
+        "volume_m3": 28.8,
+        "leak_per_sol": 0
+      },
+      {
+        "part": "heat",
+        "wall_u": 0.15,
+        "wall_m2": 57.6,
+        "heat_capacity_mj_k": 0.4,
+        "heater_kw": 0.8,
+        "radiator_m2": 4,
+        "emissivity": 0.9,
+        "loop_approach_k": 3,
+        "pump_kw": 0.05,
+        "note": "Old wall area, blanket and heat capacity (0.4 MJ/K, placeholder). Under its mound it loses about 0.4 kW; the heater doubles that to warm a new one. Radiator: four people's heat with a margin (placeholder)"
+      },
+      {
+        "part": "shield",
+        "cover_m": 0.5,
+        "shell_g_cm2": 10,
+        "note": "0.5 m of soil at 1,500 kg/m3 (75 g/cm2) and the pod's own shell (old shell_areal 10 g/cm2, placeholder): 4% of a solar flare gets in (laws flare_curve_*)"
       }
     ]
   },

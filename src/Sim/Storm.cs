@@ -111,7 +111,7 @@ public sealed partial class Colony
             if (v < 1) holdBelow = Math.Max(holdBelow, storms[k].OutsideHoldBelow);
         }
         _insolation = ins;
-        _outsideHold = ins < holdBelow;
+        _outsideHold = ins < holdBelow || FlareHold;
     }
 
     /// <summary>How much faster panels gather dust now: 1 in clear air, up to 1 + the storm's gain at its peak.</summary>
@@ -133,7 +133,7 @@ public sealed partial class Colony
     bool HeldOutside(int b, int band) => _outsideHold && b >= 0 && !M.BIndoor[b] && band > 0;
 
     /// <summary>A maintenance job holds outside: as any outside work, and a panel cleaning in any band (the storm only lays more dust on).</summary>
-    bool JobHeldOutside(int j) => M.JBuilding[j] >= 0 && ShutDown(M.JBuilding[j]) || _outsideHold && (M.JWear[j] < 0 ? M.JBuilding[j] >= 0 && !M.BIndoor[M.JBuilding[j]] : HeldOutside(M.JBuilding[j], M.JBand[j]));
+    bool JobHeldOutside(int j) => M.JBuilding[j] >= 0 && (ShutDown(M.JBuilding[j]) || Holed(M.JBuilding[j])) || _outsideHold && (M.JWear[j] < 0 ? M.JBuilding[j] >= 0 && !M.BIndoor[M.JBuilding[j]] : HeldOutside(M.JBuilding[j], M.JBand[j]));
 
     /// <summary>For the goals: storm id's end (s), or -1 if no such storm has been announced yet.</summary>
     double StormEndOf(string id)

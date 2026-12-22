@@ -156,6 +156,14 @@ internal sealed class Model
     public readonly double GroundMeanK;    // the outside air's year mean (K): what deep ground settles at, and what covered walls see
     // radiation (habitats, 12-21): the cosmic ray dose under each building's shield part, the open ground's for the rest and outdoors
     public readonly double[] BShieldGcm2;  // per building: mass over the crew inside (g/cm2), NaN with no shield part
+    public readonly bool[] BHatch;        // per building: a room with a hatch sensor of its own (it can be shut off for a hole)
+    public readonly bool[] BShut;         // per building: shut off now
+    public readonly double[] BHullM2, BCoverM; // per building: a room's walls (m2) and the soil over it (m)
+    public readonly int[] BAirStore;      // per building: its room's first air store (O2, then N2 and CO2), -1 with no room
+    public readonly int ResPatch;         // the patch kit resource (events.json hull_strikes), -1 with none
+    public readonly int[] SiteKitPad, SiteKitDemand; // per site: the building that holds the patch kits, and the ask of whoever fetches one
+    public readonly double[] BFlareShare; // per building: the share of a solar flare's dose that gets in (1 in the open)
+    public readonly double[] BVolumeM3;   // per building: the room's air (m3), 0 outdoors
     public readonly double[] BDoseMsvYr;   // per building: the GCR dose inside (mSv a year)
     public readonly double OpenDoseMsvYr;  // the open ground's (a suited colonist outside)
     public readonly double Sigma, SinkK, CrewHeatW;
@@ -267,6 +275,8 @@ internal sealed class Model
                 if (!rootNet.TryGetValue((r, root), out int n)) { n = netRes.Count; rootNet[(r, root)] = n; netRes.Add(r); netSite.Add(root); }
                 SiteNet[s, r] = n;
             }
+        // a room shut off for a hole (Hull.cs): the air in it is on nets of its own; its machines, cables and pipes stay on the site's
+        var shutNet = new Dictionary<(int Entry, int Res), int>();
         // own-grid buildings (a dig site out in the field): their parts get nets of their own, one per resource they touch, never the site's
         var ownNet = new Dictionary<(int Entry, int Res), int>();
         var netOwner = new List<int>();
@@ -285,6 +295,9 @@ internal sealed class Model
             }
             foreach (int r in touched) { ownNet[(e, r)] = netRes.Count; netRes.Add(r); netSite.Add(pe.Site); netOwner.Add(e); }
         }
+        for (int e = 0; e < layout.Count; e++)
+            if (layout[e].Shut)
+                foreach (int r in new[] { ResO2, ResN2, ResCo2 }) { shutNet[(e, r)] = netRes.Count; netRes.Add(r); netSite.Add(layout[e].Site); netOwner.Add(e); }
         NetRes = netRes.ToArray(); NetSite = netSite.ToArray(); NetOwner = netOwner.ToArray();
         int N = NetRes.Length;
 
@@ -461,7 +474,7 @@ internal sealed class Model
                             {
                                 int si = sN.Count;
                                 sKey.Add($"{pb.Id}#{storeOrdinal++}");
-                                sB.Add(b); sR.Add(r); sN.Add(SiteNet[s, r]); sCap.Add(double.PositiveInfinity);
+                                sB.Add(b); sR.Add(r); sN.Add(pb.Shut ? shutNet[(entry, r)] : SiteNet[s, r]); sCap.Add(double.PositiveInfinity);
                                 sCh.Add(double.PositiveInfinity); sDis.Add(double.PositiveInfinity); sVol.Add(vol); sLeak.Add(leak); sAir.Add(true);
                             }
                             break;
@@ -562,6 +575,9 @@ internal sealed class Model
                             break; // conduits join nets above; a placed conduit building joins nothing new in M1
                         case PartType.Shield:
                             break; // read off the definition below (cover over the walls, the dose inside)
+                        case PartType.Sensor:
+                            if (part.Law != "hatch") throw new DataException($"{def.Id}: a building's sensor is a 'hatch' (a room's leak trip), not '{part.Law}'");
+                            break; // read off the definition below (BHatch)
                         case PartType.WorkSeat:
                             if (part.Serves == "operate")
                             {
@@ -700,7 +716,7 @@ internal sealed class Model
             }
             LabBench = lb.ToArray(); LabDraw = ld.ToArray(); LabBurn = lu.ToArray(); LabSeats = lseat.ToArray();
         }
-        foreach (var fixedLabel in new[] { "leak", "airlock", "spill", "scrap", "intake_excavation", "spoil" }) Vent(fixedLabel);
+        foreach (var fixedLabel in new[] { "leak", "airlock", "spill", "scrap", "intake_excavation", "spoil", "puncture" }) Vent(fixedLabel);
         VentLabels = vents.ToArray();
         GBuilding = gB.ToArray(); GNet = gN.ToArray(); GLaw = gL.ToArray(); GArea = gA.ToArray(); GEff = gE.ToArray(); GDustPerSol = gD.ToArray();
         GRatedW = gW.ToArray(); GFadePerYear = gF.ToArray(); GRampS = gRa.ToArray(); GLifeYears = gLi.ToArray();
@@ -828,6 +844,16 @@ internal sealed class Model
         {
             if (pad0[s] < 0) continue;
             SiteSparesDemand[s] = dNet.Count; dNet.Add(SiteNet[s, ResSpares]); dConv.Add(-1); dOwner.Add(pad0[s]); dBand.Add(bSpares); dKind.Add(9); dIdx.Add(s); dPart.Add("Spares");
+        }
+        // patch kits: whoever is sent to mend a holed room asks the pad for one, in the breathing band
+        ResPatch = data.Events.Strikes is { } strikes ? R(strikes.KitResource) : -1;
+        SiteKitPad = Enumerable.Repeat(-1, S).ToArray(); SiteKitDemand = Enumerable.Repeat(-1, S).ToArray();
+        for (int i = 0; i < SRes.Length; i++)
+            if (SRes[i] == ResPatch && !BIndoor[SBuilding[i]] && SiteKitPad[BSite[SBuilding[i]]] < 0) SiteKitPad[BSite[SBuilding[i]]] = SBuilding[i];
+        for (int s = 0; s < S; s++)
+        {
+            if (SiteKitPad[s] < 0) continue;
+            SiteKitDemand[s] = dNet.Count; dNet.Add(SiteNet[s, ResPatch]); dConv.Add(-1); dOwner.Add(SiteKitPad[s]); dBand.Add(ls); dKind.Add(12); dIdx.Add(s); dPart.Add("Patch kit");
         }
         // each dock's charging: the vehicle on its bay asks the site's power net for its charge, in band_of.rover_charging (spine: life support)
         int bCharge = Spine.BandIndex(Spine.BandOf.TryGetValue("rover_charging", out var brc) ? brc : "life_support");
@@ -970,11 +996,20 @@ internal sealed class Model
         // radiation: the dose under each building's shield; a building with none is rated as the open ground
         OpenDoseMsvYr = Rates.GcrMsvPerYear(data, double.NaN);
         DoseLimitMsv = data.Law("career_dose_limit_msv");
-        BShieldGcm2 = new double[BId.Length]; BDoseMsvYr = new double[BId.Length];
+        BShieldGcm2 = new double[BId.Length]; BDoseMsvYr = new double[BId.Length]; BFlareShare = new double[BId.Length]; BVolumeM3 = new double[BId.Length];
+        BHatch = new bool[BId.Length]; BShut = new bool[BId.Length]; BHullM2 = new double[BId.Length]; BCoverM = new double[BId.Length];
+        BAirStore = Enumerable.Repeat(-1, BId.Length).ToArray();
+        for (int i = SRes.Length - 1; i >= 0; i--) if (SAir[i]) BAirStore[SBuilding[i]] = i;
         for (int b = 0; b < BId.Length; b++)
         {
             BShieldGcm2[b] = Rates.ShieldGcm2(data, data.Buildings[BKind[b]]);
             BDoseMsvYr[b] = double.IsNaN(BShieldGcm2[b]) ? OpenDoseMsvYr : Rates.GcrMsvPerYear(data, BShieldGcm2[b]);
+            BVolumeM3[b] = data.Buildings[BKind[b]].Parts.Where(p => p.Type == PartType.AirVolume).Sum(p => p.Get("volume_m3", 0));
+            BHatch[b] = data.Buildings[BKind[b]].Parts.Any(p => p.Type == PartType.Sensor && p.Law == "hatch");
+            BShut[b] = layout[b].Shut;
+            BHullM2[b] = BVolume[b] >= 0 ? data.Buildings[BKind[b]].Parts.Where(p => p.Type == PartType.Heat).Sum(p => p.Get("wall_m2", 0)) : 0;
+            BCoverM[b] = Rates.CoverM(data.Buildings[BKind[b]]);
+            BFlareShare[b] = BIndoor[b] ? Rates.FlareShare(data, BShieldGcm2[b]) : 1;
         }
         var jB = new List<int>(); var jW = new List<int>(); var jG = new List<int>(); var jSp = new List<double>(); var jWork = new List<double>(); var jKey = new List<string>(); var jBand = new List<int>();
         for (int k = 0; k < WpBuilding.Length; k++)

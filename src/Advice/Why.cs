@@ -30,6 +30,14 @@ public static class Why
     public static string Line(BuildingSnap b, IReadOnlyList<CutSnap>? cuts, bool heat)
     {
         if (b.Work != null) return $"{b.Name} {(b.Work.Down ? "coming down" : "site")}: {SiteState(b, cuts, null)}";
+        if (b.Hole is { } hole)
+            return b.Name + hole switch
+            {
+                HolePhase.Open => " holed: air goes out to Mars; everyone leaves, then its hatches shut",
+                HolePhase.Shut => " holed and shut: its hatches keep the rest of the colony's air in; it is patched from outside",
+                HolePhase.Curing => " patched: the patch cures before it takes pressure",
+                _ => " filling with air from the next room: it opens when the pressures match",
+            };
         // a home switched off: shut down once nobody lives in it; till then its heat stays on, and the line says what that costs
         if (b.ShutDown) return $"{b.Name} shut down: switched off by you, nobody in it, no heat and no bunks till it is on again";
         if (b.Off && b.Beds > 0 && b.Heat is { } oh)
@@ -236,7 +244,7 @@ public static class Why
 
     public static string Clean(JobSnap j)
         => j.Working > 0 ? string.Format(Inv, "being cleaned, {0:0}%", Math.Floor(j.Done * 100)) : j.Crew > 0 ? "crew on the way to clean it"
-            : j.StormHeld ? "cleaning holds until the dust storm eases" : "cleaning waits for crew";
+            : j.StormHeld ? "cleaning holds until outside work goes on" : "cleaning waits for crew";
 
     /// <summary>A temperature in Celsius: "21 °C".</summary>
     public static string C(double k) => string.Format(Inv, "{0:0} °C", k - 273.15);

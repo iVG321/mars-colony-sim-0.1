@@ -30,8 +30,12 @@ public sealed partial class Colony
     {
         var c = new Colony(this) { _sealed = true };
         if (c.StormSecret) { c._stStartS = c._stStartS[..^1]; c._stPeak = c._stPeak[..^1]; c._stHoldS = c._stHoldS[..^1]; }
+        if (M.Data.Events.Flares != null && c.FlareSecret) { c._flStartS = c._flStartS[..^1]; c._flPower = c._flPower[..^1]; }
         return c;
     }
+
+    /// <summary>For the goals: when event id is over (s), or -1 while nobody has been told of it (or its hole is not mended yet).</summary>
+    double EventEndOf(string id) => id == "puncture_1" ? _hoFirstS : id == "flare_1" ? (_flStartS.Length > 1 || _flStartS.Length == 1 && !FlareSecret ? FlareEndS(0) : -1) : StormEndOf(id);
 
     void TroubleOrderTaken(TroubleOrder o)
     {
@@ -40,6 +44,11 @@ public sealed partial class Colony
         {
             case "storm" when M.Data.Events.StormRepeat != null:
                 if (StormSecret) _stStartS = [.. _stStartS[..^1], at]; else AddStorm(at);
+                break;
+            case "puncture" when M.Data.Events.Strikes is { } sd: Strike(sd); break;
+            case "flare" when M.Data.Events.Flares != null:
+                if (_flPhase != FlareNone) break; // one at a time
+                if (FlareSecret) _flStartS = [.. _flStartS[..^1], at]; else AddFlare(at);
                 break;
         }
     }

@@ -46,6 +46,7 @@ public sealed partial class Colony
     {
         _bed = Grow(_bed, k, -1); _bedSlot = Grow(_bedSlot, k, 0); _doseMsv = Grow(_doseMsv, k, 0.0);
         GrowRest(k);
+        GrowFlare(k);
     }
 
     void HomesScratch(Model m)
@@ -59,6 +60,8 @@ public sealed partial class Colony
     {
         for (int i = 0; i < _bed.Length; i++)
             if (_bed[i] >= 0) _bed[i] = bMap[_bed[i]];
+        RelayoutFlare(bMap);
+        RelayoutHull(bMap);
         HomesScratch(M);
         AssignBeds();
     }
@@ -76,7 +79,7 @@ public sealed partial class Colony
         {
             if (!_alive[i]) { _bed[i] = -1; continue; }
             int p = _bed[i] >= 0 ? m.BPlace[_bed[i]] : -1;
-            if (p >= 0 && m.PSite[p] == _home[i] && !(SwitchedOff(m.PBuilding[p]) && BunkElsewhere(_home[i]))) _placeTaken[p]++; else { _bed[i] = -1; anyWithout = true; }
+            if (p >= 0 && m.PSite[p] == _home[i] && !Holed(m.PBuilding[p]) && !(SwitchedOff(m.PBuilding[p]) && BunkElsewhere(_home[i]))) _placeTaken[p]++; else { _bed[i] = -1; anyWithout = true; }
         }
         if (!anyWithout) return;
         bool[]? slots = null;
@@ -88,7 +91,7 @@ public sealed partial class Colony
             {
                 int p = m.SitePlaceList[k];
                 int seats = (int)Math.Round(m.PSeats[p]);
-                if (_placeTaken[p] >= seats || SwitchedOff(m.PBuilding[p])) continue;
+                if (_placeTaken[p] >= seats || SwitchedOff(m.PBuilding[p]) || Holed(m.PBuilding[p])) continue;
                 // a home still warming up (a new room starts at the ground's or the air's temperature) takes nobody until its heaters have it
                 // over the life support floor: till then a newcomer sleeps crowded in the site's first home (HALE-9: a move must not chill anyone)
                 int pv = m.PVolume[p];
@@ -161,7 +164,7 @@ public sealed partial class Colony
         for (int k = m.SitePlaceStart[site]; k < m.SitePlaceStart[site + 1]; k++)
         {
             int p = m.SitePlaceList[k], v = m.PVolume[p];
-            if (SwitchedOff(m.PBuilding[p]) || (v >= 0 && _volT != null && v < _volT.Length && _volT[v] < m.Spine.Heat.LifeSupportFloorK)) continue;
+            if (SwitchedOff(m.PBuilding[p]) || Holed(m.PBuilding[p]) || (v >= 0 && _volT != null && v < _volT.Length && _volT[v] < m.Spine.Heat.LifeSupportFloorK)) continue;
             free += (int)Math.Round(m.PSeats[p]);
             for (int i = 0; i < _alive.Length; i++) if (_alive[i] && _bed[i] == m.PBuilding[p]) free--;
         }
@@ -180,6 +183,7 @@ public sealed partial class Colony
         for (int k = m.SitePlaceStart[site]; k < m.SitePlaceStart[site + 1]; k++)
         {
             int p = m.SitePlaceList[k];
+            if (Holed(m.PBuilding[p])) continue;
             if (!SwitchedOff(m.PBuilding[p]) || (p < _placeTaken.Length && _placeTaken[p] > 0)) n += m.PSeats[p];
         }
         return (int)Math.Round(n);
@@ -209,11 +213,14 @@ public sealed partial class Colony
     {
         var m = M;
         double perS = 1.0 / m.Data.Law("earth_year"), open = m.OpenDoseMsvYr * perS * dt;
+        double flare = _flPhase == FlareOn ? FlareMsvYr(_time + dt / 2) * perS * dt : 0;   // a solar flare on top (Flare.cs)
         for (int i = 0; i < _alive.Length; i++)
         {
             if (!_alive[i]) continue;
             int b = _cAt[i];
-            _doseMsv[i] += _cOut[i] || _cPhase[i] == Riding || b < 0 ? open : m.BDoseMsvYr[b] * perS * dt;
+            bool bare = _cOut[i] || _cPhase[i] == Riding || b < 0;
+            _doseMsv[i] += bare ? open : m.BDoseMsvYr[b] * perS * dt;
+            if (flare > 0) { double f = bare ? flare : flare * m.BFlareShare[b]; _doseMsv[i] += f; _cFlare[i] += f; }
         }
     }
 }

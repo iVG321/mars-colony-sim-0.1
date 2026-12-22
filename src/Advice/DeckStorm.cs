@@ -43,7 +43,7 @@ public static partial class Deck
     }
 
     /// <summary>The sun cell's small word during a storm or its warning.</summary>
-    static (string Aux, Tone Tone) StormAux(ColonySnapshot s) => StormNow(s) is { } st
+    static (string Aux, Tone Tone) StormAux(ColonySnapshot s) => FlareAux(s) is { } fa ? fa : StormNow(s) is { } st
         ? (st.Phase == StormPhase.Warned ? $"storm sol {SolDay(s, st.StartSol)}" : string.Format(Inv, "storm {0:0}%", st.Insolation * 100), Tone.Notice)
         : ("", Tone.Calm);
 

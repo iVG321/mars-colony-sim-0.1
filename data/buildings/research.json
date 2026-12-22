@@ -15,6 +15,7 @@
       "source": "Old devices.json science_lab (the science-module spec, placeholders): a 5 m by 3 m module, 25 m3 usable of 35.3 m3 gross, 67.6 m2 of wall, 0.65 MJ/K, leak 0.1%/sol; 500 W keep-alive, 1,000 W a working bench (one bench; old U-2's second bench is not ported). Its power ends as heat in the room. The wet bench and the fume hood are new parts for the old experiment water: what an experiment draws goes back to the dirty tank through the wet bench, what it loses leaves through the fume hood (vented outside, never into the cabin). Research band, so the solver cuts it first"
     },
     "parts": [
+      { "part": "sensor", "law": "hatch", "note": "Hears a hole in the wall and shuts the room's hatches once everyone is out (events.json hull_strikes)" },
       { "part": "air_volume", "volume_m3": 25, "leak_per_sol": 0.001 },
       {
         "part": "heat", "wall_u": 0.15, "wall_m2": 67.6, "heat_capacity_mj_k": 0.65, "heater_kw": 1.3,

@@ -70,7 +70,7 @@ public static class Loader
             string eventsPath = Path.Combine(dataDir, "events.json");
             var events = File.Exists(eventsPath) ? LoadEvents(eventsPath, sol) : new EventsDef();
             foreach (var g in earth.Goals)
-                if (g.AliveThrough != null && !events.HasStorm(g.AliveThrough))
+                if (g.AliveThrough != null && !events.HasEvent(g.AliveThrough))
                     throw new DataException($"earth.json goal {g.Id}: alive_through '{g.AliveThrough}' is not an event of events.json");
             foreach (var g in earth.Goals)
                 if (g.Place != null && !buildings.ContainsKey(g.Place)) throw new DataException($"earth.json goal {g.Id}: place '{g.Place}' is not a building kind");
@@ -561,7 +561,30 @@ public static class Loader
             if (p0 <= 0 || p1 > 1 || g0 * sol < like.WarnS) throw new DataException("events.json dust_storms_repeat: peak_insolation is over 0 and up to 1, and gap_sols leaves room for the warning");
             again = new StormRepeatDef(like, g0 * sol, g1 * sol, p0, p1, h0 * sol, h1 * sol);
         }
-        return new EventsDef { Seed = (ulong)V(r, "seed"), Storms = storms, StormRepeat = again };
+        FlareDef? flares = null;
+        if (r.TryGetProperty("solar_flares", out var fl))
+        {
+            var (f0, f1) = Range(fl, "first_sol");
+            flares = new FlareDef(f0 * sol, f1 * sol, V(fl, "first_power"), V(fl, "gap_mean_sols") * sol, V(fl, "gap_min_sols") * sol, V(fl, "warn_min") * 60, V(fl, "ramp_min") * 60,
+                V(fl, "hold_h") * 3600, V(fl, "decay_h") * 3600, V(fl, "rate_gain"), V(fl, "large_power"), V(fl, "large_chance"))
+            {
+                WorthShare = V(fl, "shelter_worth_share"), RoomM3 = V(fl, "shelter_m3"), SickMsv = V(fl, "sick_msv"), SickS = V(fl, "sick_sols") * sol,
+                GoodShare = V(fl, "shelter_good_share"), ShelterKinds = Val(fl, "shelter_kinds").EnumerateArray().Select(x => x.GetString()!).ToList(),
+            };
+            if (flares.GapMinS < flares.WarnS || flares.RoomM3 <= 0) throw new DataException("events.json solar_flares: gap_min_sols must leave room for the warning, and shelter_m3 is over 0");
+        }
+        StrikeDef? strikes = null;
+        if (r.TryGetProperty("hull_strikes", out var hs))
+        {
+            strikes = new StrikeDef(V(hs, "first_sol") * sol, V(hs, "gap_sols") * sol, V(hs, "gap_ref_m2"), V(hs, "gap_min_sols") * sol, V(hs, "gap_spread"), V(hs, "min_mm"), V(hs, "max_mm_at_ref"), V(hs, "max_mm"))
+            {
+                TripS = V(hs, "hatch_s"), KitResource = Val(hs, "kit").GetString()!, KitKg = V(hs, "kit_kg"), WorkS = V(hs, "patch_h") * 3600, CureS = V(hs, "cure_h") * 3600,
+                BleedMm = V(hs, "bleed_mm"), BleedFloorPa = V(hs, "bleed_o2_floor_kpa") * 1000, OpenShare = V(hs, "open_share"), WantKits = (int)V(hs, "want_kits"),
+            };
+            if (strikes.GapSpread is < 0 or >= 1 || strikes.RefM2 <= 0 || strikes.KitKg <= 0 || strikes.OpenShare is <= 0 or >= 1 || strikes.MaxMmAtRef < strikes.MinMm)
+                throw new DataException("events.json hull_strikes: gap_spread and open_share lie in 0-1, gap_ref_m2 and kit_kg are over 0, max_mm_at_ref is at least min_mm");
+        }
+        return new EventsDef { Seed = (ulong)V(r, "seed"), Storms = storms, StormRepeat = again, Flares = flares, Strikes = strikes };
     }
 
     static EarthDef LoadEarth(string path, Dictionary<string, ResourceDef> resources, Dictionary<string, BuildingDef> buildings, double day, double sol)

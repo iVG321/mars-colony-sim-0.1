@@ -50,7 +50,7 @@ public sealed partial class Colony
     bool PlantReady(int o)
     {
         var m = M;
-        if (_bOff[m.OBuilding[o]]) return false;
+        if (_bOff[m.OBuilding[o]] || Holed(m.OBuilding[o])) return false;
         int band = PlantBand(o);
         for (int c = m.OConvStart[o]; c < m.OConvEnd[o]; c++)
         {

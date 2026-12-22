@@ -45,7 +45,7 @@
           "x": -16,
           "y": -8,
           "start": {
-            "spares_kg": 160
+            "spares_kg": 160, "patch_kit_kg": 5
           },
           "start_note": "Four spare parts (old start stores.spares 3, cargo_2 brought 4; 40 kg each, assumed)",
           "kits": {

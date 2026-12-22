@@ -188,6 +188,11 @@ public static class Rates
     public static double GcrMsvPerYear(GameData d, double arealGcm2) =>
         Laws.Radiation.GcrMsvPerYear(double.IsNaN(arealGcm2) ? 0 : arealGcm2, d.LawList("gcr_curve_g_cm2"), d.LawList("gcr_curve_msv_yr"));
 
+    /// <summary>The share of a solar flare's dose that gets into a room under so much cover (g/cm2), laws flare_curve_*; NaN cover (a room
+    /// with no shield part) counts its bare shell, room_shell_g_cm2.</summary>
+    public static double FlareShare(GameData d, double arealGcm2) =>
+        Laws.Radiation.FlareShare(double.IsNaN(arealGcm2) ? d.Law("room_shell_g_cm2") : arealGcm2, d.LawList("flare_curve_g_cm2"), d.LawList("flare_curve_share"));
+
     /// <summary>The share of the outside air's swing (sol and season) that reaches walls under coverM of soil: the annual thermal skin depth
     /// of regolith (laws regolith_conductivity, regolith_bulk_density, regolith_specific_heat over a Mars year).</summary>
     public static double CoverDamping(GameData d, double coverM) =>

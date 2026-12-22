@@ -56,7 +56,7 @@ public sealed class DrivePath
 public enum VehicleTrip : byte { None, Survey, Go, Home, Haul, Park }
 
 /// <summary>The last word on a vehicle's trip.</summary>
-public enum VehicleWord : byte { None, TurnedBackBattery, Blocked, Done }
+public enum VehicleWord : byte { None, TurnedBackBattery, Blocked, Done, TurnedBackFlare }
 
 /// <summary>
 /// One vehicle (vehicles step 3): a building on wheels. Where it stands and which way it points (sim metres, radians from east, CCW), its

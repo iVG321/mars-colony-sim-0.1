@@ -118,7 +118,7 @@ public static class Program
             }
         }
         if (buildRun) return BuildRun.Run(dataDir, scenario, sols, places);
-        if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols, places);
+        if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols, places, manifest.Where(x => x.Order is TroubleOrder && x.Sol < at).OrderBy(x => x.Sol).ToList());
         if (saveBench) return SaveChecks.Bench(dataDir, scenario, crew);
         return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites, manifest, flowsFrom, followHints, needsAt);
     }
@@ -150,6 +150,7 @@ public static class Program
             }
             else if (press.StartsWith("depot:", StringComparison.Ordinal)) host.Order(new DepotOrder(press[6..]));
             else if (press.StartsWith("switch:", StringComparison.Ordinal)) host.Order(new SwitchOrder(press[7..], s.Buildings.First(b => b.Id == press[7..]).Off));
+            else if (press == "callin:") foreach (var c in Deck.OutOnOrders(s)) host.Order(new StopOrder(c.Index));
             else if (press.StartsWith("lab:", StringComparison.Ordinal)) host.Order(new LabOrder(press[4..]));
             else if (press.StartsWith("survey:", StringComparison.Ordinal))
             {
@@ -223,6 +224,8 @@ public static class Program
         needsAt = needsAt?.OrderBy(x => x).ToList() ?? new List<double>();
         int lastBotSlot = -1;
         var stormCheck = new StormCheck();   // HALE-9's storm check: the worst inside every storm (StormCheck.cs)
+        var flareCheck = new FlareCheck();   // what each solar flare cost
+        var hullCheck = new HullCheck();     // and each hull puncture
         var scoutBot = Scouts > 0 ? new ScoutBot(Scouts) : null;
         var driveBot = Drive ? new DriveBot() : null;
         var haulBot = Dig ? new HaulBot() : null;
@@ -279,7 +282,11 @@ public static class Program
             var tickSnap = host.Snapshot();
             var snapHour = tickSnap.LocalHour;
             if (Math.Floor(snapHour) != Math.Floor(lastHour) || t == total - 1)
+            {
                 stormCheck.Sample(tickSnap, t == total - 1);   // the tick's own snapshot: a second one an hour cost 0.25 ms/tick at 1000 crew
+                flareCheck.Sample(tickSnap, t == total - 1);
+            }
+            hullCheck.Sample(tickSnap, t == total - 1);
             if (scoutBot != null && Math.Floor(snapHour) != Math.Floor(lastHour))
             {
                 scoutBot.Hour(host, tickSnap);

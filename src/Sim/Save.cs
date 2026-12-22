@@ -217,15 +217,15 @@ public sealed partial class Colony
             sites.Bake(data, BitConverter.ToUInt64(seedBytes), startEntries);
             string[] kinds = Strings(saved, "_lKind"), ids = Strings(saved, "_lId");
             int[] site = Numbers<int>(saved, "_lSite"); double[] x = Numbers<double>(saved, "_lX"), y = Numbers<double>(saved, "_lY"), rot = Numbers<double>(saved, "_lRot");
-            byte[] state = Numbers<byte>(saved, "_lState");
-            if (new[] { ids.Length, site.Length, x.Length, y.Length, rot.Length, state.Length }.Any(l => l != kinds.Length))
+            byte[] state = Numbers<byte>(saved, "_lState"); bool[] shut = Numbers<bool>(saved, "_lShut");
+            if (new[] { ids.Length, site.Length, x.Length, y.Length, rot.Length, state.Length, shut.Length }.Any(l => l != kinds.Length))
                 throw new SaveException("The file is damaged (its layout does not add up).");
             var entries = new List<LayoutEntry>(kinds.Length);
             for (int i = 0; i < kinds.Length; i++)
             {
                 if (!data.Buildings.ContainsKey(kinds[i])) throw new SaveException($"Made with a building this game does not have ({kinds[i]}).");
                 if (site[i] < 0 || site[i] >= sites.Id.Length) throw new SaveException("The file is damaged (a building on a site that is not there).");
-                entries.Add(new LayoutEntry(kinds[i], ids[i], site[i], x[i], y[i], rot[i], state[i], null));
+                entries.Add(new LayoutEntry(kinds[i], ids[i], site[i], x[i], y[i], rot[i], state[i], null) { Shut = shut[i] });
             }
             var c = new Colony(new Model(data, sites, entries, Strings(saved, "_ventLabels")), sites, entries);
             if (c.Shape != info.Shape)

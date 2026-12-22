@@ -1,0 +1,196 @@
+using MarsColony.Data;
+using MarsColony.Snapshot;
+
+namespace MarsColony.Sim;
+
+/// <summary>
+/// Solar flares (trouble, 12-22): a burst of solar particles over the colony, drawn one at a time from the event table (data/events.json
+/// solar_flares). At its warning everyone out on their own business drops it and comes in, rovers with someone aboard turn for home, and
+/// outside work holds as in a dust storm till the all clear. The player's orders still go. Where the colony has a clearly better covered
+/// room than the one a colonist is in, they sit it out there.
+/// The dose is honest: the open ground's rate times the share the mass over them lets in (laws flare_curve_*). It is added in the dose
+/// pass that runs anyway (Homes.cs); who shelters where is worked out once, at the warning. Nothing else is per colonist.
+/// </summary>
+public sealed partial class Colony
+{
+    const byte JobShelter = 11;
+    const byte FlareNone = 0, FlareWarned = 1, FlareOn = 2;
+
+    // ---- state (copied by Clone)
+    double[] _flStartS = Array.Empty<double>();   // per flare so far: when it reaches Mars; the last may be one nobody knows of yet
+    double[] _flPower = Array.Empty<double>();    // and its strength against an ordinary one (1)
+    byte _flPhase;                                // none, warned (on its way) or on, as the last tick's inputs saw it
+    int[] _cShelter = Array.Empty<int>();         // per colonist: the room they sit this flare out in, -1 where they live
+    double[] _cFlare = Array.Empty<double>();     // per colonist: dose from the last flare (mSv)
+    double _flSickTillS;                          // while someone is over the sickness line: until when (0: nobody)
+
+    [NotSaved] bool[] _cCut = Array.Empty<bool>();     // stop where they walk and think now (the warning)
+
+    void InitFlare()
+    {
+        int n = _alive.Length;
+        _cShelter = Enumerable.Repeat(-1, n).ToArray(); _cFlare = new double[n];
+    }
+
+    void CopyFlare(Colony o)
+    {
+        _flStartS = o._flStartS; _flPower = o._flPower; // replaced whole, never written in place
+        _flPhase = o._flPhase; _flSickTillS = o._flSickTillS;
+        _cShelter = (int[])o._cShelter.Clone(); _cFlare = (double[])o._cFlare.Clone();
+    }
+
+    void GrowFlare(int k) { _cShelter = Grow(_cShelter, k, -1); _cFlare = Grow(_cFlare, k, 0.0); }
+
+    void RelayoutFlare(int[] bMap)
+    {
+        for (int i = 0; i < _cShelter.Length; i++) if (_cShelter[i] >= 0) _cShelter[i] = bMap[_cShelter[i]];
+    }
+
+    double FlareEndS(int k) { var d = M.Data.Events.Flares!; return _flStartS[k] + d.RampS + d.HoldS + d.DecayS; }
+
+    /// <summary>The flare drawn last is one nobody has been told of yet.</summary>
+    bool FlareSecret => _flStartS.Length > 0 && _time < _flStartS[^1] - M.Data.Events.Flares!.WarnS;
+
+    /// <summary>A flare is warned or on: outside work holds.</summary>
+    bool FlareHold => _flPhase != FlareNone;
+
+    /// <summary>The next flare: at startS, or (NaN) a drawn gap after the last one's all clear.</summary>
+    void AddFlare(double startS = double.NaN)
+    {
+        var d = M.Data.Events.Flares!;
+        int n = _flStartS.Length;
+        double gap = Draw(DrawFlare, n, 0), big = Draw(DrawFlare, n, 1);
+        if (double.IsNaN(startS))
+            startS = n == 0 ? d.FirstMinS + (d.FirstMaxS - d.FirstMinS) * gap : FlareEndS(n - 1) + Math.Max(d.GapMinS, -d.GapMeanS * Math.Log(1 - gap));
+        _flStartS = [.. _flStartS, startS];
+        _flPower = [.. _flPower, n == 0 ? d.FirstPower : big < d.LargeChance ? d.LargePower : 1];
+    }
+
+    /// <summary>How far up a flare is at time t: 0 before and after it, 1 at its height.</summary>
+    double FlareShape(int k, double t)
+    {
+        var d = M.Data.Events.Flares!;
+        double x = t - _flStartS[k];
+        if (x <= 0) return 0;
+        if (x < d.RampS) return x / d.RampS;
+        x -= d.RampS + d.HoldS;
+        return x <= 0 ? 1 : x < d.DecayS ? 1 - x / d.DecayS : 0;
+    }
+
+    /// <summary>The flare's own dose rate on the open ground at time t, in mSv a year (0 with none).</summary>
+    double FlareMsvYr(double t) => _flStartS.Length == 0 ? 0 : M.OpenDoseMsvYr * M.Data.Events.Flares!.RateGain * _flPower[^1] * FlareShape(_flStartS.Length - 1, t);
+
+    /// <summary>The inputs phase, before the question is posed: draws the next flare once the last is over, and at the warning and the all
+    /// clear does the one pass over the colony each needs.</summary>
+    void FlareStep()
+    {
+        if (M.Data.Events.Flares is not { } d) return;
+        if (!_sealed && (_flStartS.Length == 0 || _time >= FlareEndS(_flStartS.Length - 1))) AddFlare();
+        if (_flStartS.Length == 0) return;
+        int k = _flStartS.Length - 1;
+        byte now = _time < _flStartS[k] - d.WarnS || _time >= FlareEndS(k) ? FlareNone : _time < _flStartS[k] ? FlareWarned : FlareOn;
+        byte was = _flPhase;
+        _flPhase = now;
+        if (was == FlareNone && now != FlareNone) FlareWarning();
+        else if (was != FlareNone && now == FlareNone) FlareClear(d);
+        if (_flSickTillS > 0 && _time >= _flSickTillS) { _flSickTillS = 0; Array.Clear(_cFlare); }
+    }
+
+    void FlareWarning()
+    {
+        var m = M;
+        Array.Clear(_cFlare);
+        _flSickTillS = 0;
+        AssignShelters();
+        if (_cCut.Length != _alive.Length) _cCut = new bool[_alive.Length];
+        for (int i = 0; i < _alive.Length; i++)
+        {
+            if (!_alive[i] || _cPhase[i] == Riding || Ordered(i)) continue;
+            // out, or on the way out: in now (a load in hand is put down first; the lock's cycle runs its course)
+            if ((_cOut[i] || !m.BIndoor[_cGoal[i]]) && _cPhase[i] != InLock) { _cCut[i] = true; _cNext[i] = Math.Min(_cNext[i], _time); }
+        }
+        for (int v = 0; v < VehicleCount; v++)
+        {
+            if (!_vAboard[v] || _vDriver[v] < 0 || _vMode[v] is not (VDriving or VOut)) continue;
+            _vHaul[v] = HaulNone; _vHaulFrom[v] = ""; _vHaulTo[v] = "";
+            _vTrip[v] = TripHome; _vRouteN[v] = 0; _vWhy[v] = 4;
+            StartLeg(v, _time);
+        }
+    }
+
+    void FlareClear(FlareDef d)
+    {
+        for (int i = 0; i < _alive.Length; i++)
+            if (_alive[i] && _cFlare[i] >= d.SickMsv) { _flSickTillS = _time + d.SickS; break; }
+        Array.Fill(_cShelter, -1); // they find out at their next look round
+    }
+
+    /// <summary>On an order of the player's, or one is waiting for them.</summary>
+    bool Ordered(int i) => _cByYou[i] >= 0 || _cOrderFor[i] >= 0 || _cOrderKind[i] != OrderNone;
+
+    /// <summary>Radiation sickness: over the line from the last flare, and in bed till it passes.</summary>
+    bool Sick(int i) => _flSickTillS > 0 && _cFlare[i] >= M.Data.Events.Flares!.SickMsv;
+
+    /// <summary>A room people can sit a flare out in: standing, with air, nobody's lock, not shut.</summary>
+    bool CanShelterIn(int b) => M.BIndoor[b] && M.BVolume[b] >= 0 && M.BAirlock[b] < 0 && M.BWork[b] < 0 && !_bOff[b] && !Holed(b);
+
+    /// <summary>People room b has space for through a flare, by its volume.</summary>
+    int ShelterSeats(int b) => (int)(M.BVolumeM3[b] / M.Data.Events.Flares!.RoomM3);
+
+    /// <summary>Who sits the flare out where: the best covered rooms of each site fill first, with whoever lives there, then the rest. A
+    /// colonist whose own home lets in little more than the room they would get stays home.</summary>
+    void AssignShelters()
+    {
+        var m = M;
+        double worth = m.Data.Events.Flares!.WorthShare;
+        Array.Fill(_cShelter, -1);
+        var rooms = Enumerable.Range(0, m.BuildingCount).Where(CanShelterIn).OrderBy(b => m.BFlareShare[b]).ThenBy(b => b).ToArray();
+        var free = new int[m.BuildingCount];
+        foreach (int b in rooms) free[b] = ShelterSeats(b);
+        for (int i = 0; i < _alive.Length; i++) if (_alive[i]) { int h = HomeOf(i); if (free[h] > 0) free[h]--; }   // everyone's own home has their place
+        for (int site = 0; site < m.SiteId.Length; site++)
+        {
+            int at = 0;
+            for (int i = 0; i < _alive.Length; i++)
+            {
+                if (!_alive[i] || _home[i] != site) continue;
+                while (at < rooms.Length && (m.BSite[rooms[at]] != site || free[rooms[at]] <= 0)) at++;
+                if (at == rooms.Length) break;
+                if (m.BFlareShare[rooms[at]] > m.BFlareShare[HomeOf(i)] * worth) continue;
+                _cShelter[i] = rooms[at]; free[rooms[at]]--;
+            }
+        }
+    }
+
+    /// <summary>Colonist i, awake with empty hands and no order, during a flare: to their shelter if they have a better one than home, else in.
+    /// True if they changed what they do.</summary>
+    void TakeShelter(int i, double t)
+    {
+        var m = M;
+        if (_cJob[i] == JobPatch) return; // the hole first: the air is everyone's
+        int s = _cShelter[i];
+        if (s >= 0 && _cJob[i] != JobShelter)
+        {
+            if (_cTask[i] >= 0) DropTask(i);
+            else if (_cJob[i] == JobOperate && _cFor[i] >= 0 && m.BOperate[_cFor[i]] >= 0) _oCrew[m.BOperate[_cFor[i]]]--;
+            _cJob[i] = JobShelter; _cFor[i] = s; _cMat[i] = -1; _cPick[i] = -1; _cGoal[i] = s; _cStay[i] = double.PositiveInfinity;
+        }
+        else if (s < 0 && _cJob[i] == JobNone && !m.BIndoor[_cGoal[i]]) { _cGoal[i] = HomeOf(i); _cStay[i] = t; }
+    }
+
+    /// <summary>The snapshot's flare: the one warned or on, else the last one that is over; null before the first.</summary>
+    FlareSnap? FlareSnapshot()
+    {
+        if (M.Data.Events.Flares is not { } d) return null;
+        int k = _flStartS.Length - 1;
+        if (k >= 0 && FlareSecret) k--;
+        if (k < 0) return null;
+        double sol = M.SolS, s0 = _flStartS[k], perH = 3600 / M.Data.Law("earth_year"), peak = M.OpenDoseMsvYr * d.RateGain * _flPower[k];
+        var phase = _time < s0 ? FlarePhase.Warned : _time < s0 + d.RampS ? FlarePhase.Rising : _time < s0 + d.RampS + d.HoldS ? FlarePhase.Peak
+            : _time < FlareEndS(k) ? FlarePhase.Fading : FlarePhase.Over;
+        var rooms = new List<ShelterSnap>();
+        for (int b = 0; b < M.BuildingCount; b++) if (CanShelterIn(b)) rooms.Add(new ShelterSnap(M.BId[b], M.BName[b], M.BFlareShare[b], ShelterSeats(b)));
+        return new FlareSnap(phase, k + 1, _flPower[k], (s0 - d.WarnS) / sol, s0 / sol, FlareEndS(k) / sol, peak * FlareShape(k, _time) * perH, peak * perH,
+            peak * perH / 3600 * (d.HoldS + (d.RampS + d.DecayS) / 2), rooms);
+    }
+}

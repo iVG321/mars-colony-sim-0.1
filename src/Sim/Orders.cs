@@ -272,6 +272,14 @@ public sealed partial class Colony
             _cPick[i] = (int)(Next01() * IndoorSpots);
             return;
         }
+        if (Holed(b))
+        {
+            // a holed room: they patch it, or the order ends and says why
+            if (OrderPatch(i, b)) return;
+            EndOrder(i, b, OrderEndWhy.Holed, JobGo);
+            _cGoal[i] = home; _cStay[i] = t;
+            return;
+        }
         var (job, f) = JobAt(i, b);
         if (job == JobGo && KitComing(b))
         {
@@ -380,7 +388,7 @@ public sealed partial class Colony
         int pick = -1; double pickFrac = double.MaxValue;
         for (int q = m.WMatStart[w]; q < m.WMatEnd[w]; q++)
         {
-            if (m.MSource[q] < 0 || (from >= 0 && m.MSource[q] != from) || (m.MIsKit[q] && !_mKitOk[q])) continue;
+            if (m.MSource[q] < 0 || Holed(m.MSource[q]) || (from >= 0 && m.MSource[q] != from) || (m.MIsKit[q] && !_mKitOk[q])) continue;
             double crate = m.MCrate[q], going = (_mHaulers[q] + _mWaiting[q]) * crate;
             double load = Math.Min(crate, MatRoom(q) - going);
             if (load <= KitEps || NetLevelNow(m.MNet[q]) < going + load - KitEps) continue;
