@@ -1,43 +1,150 @@
 // The model parts (M1 view): one material per part of a kind, drawn as a MultiMesh (BuildingLayer, CrewLayer).
-// Colour: the part's own colour, or its mesh's vertex colours (sRGB; alpha = surface: 0 matte, 0.5 glass, 1 metal).
-// The instance's custom data carries the building's state: r lights the windows, g is the body's brightness (off, worn),
-// b warms it toward the cut colour (a part of it got less than it asked).
+// Colour: the part's own colour, or its mesh's vertex colours (sRGB; alpha = surface: 0 matte, 0.25 soil, 0.5 glass, 1 painted metal).
+// The instance's custom data carries the building's state: r its lights (power, and people awake inside), g the body's brightness (off, worn),
+// b warms it toward the cut colour (a part of it got less than it asked), a the level its ground was made to (m).
+// Free pass 12-22: panel seams, dust, streaks and soil are worked out here from the model's own metres, so every building gets them for no
+// mesh and no texture; the night's light (windows, lit rooms, the glow up the walls) is emission, so 1000 colonists' homes cost no lights.
 shader_type spatial;
 render_mode cull_back;
+
+global uniform float night;          // 0 by day, 1 at night (WorldLayer)
+global uniform float clock;          // seconds of view time; stands still while the game is paused (GameSession)
 
 uniform vec4 base_colour : source_color = vec4(1.0);
 uniform float vertex_colour = 0.0;   // 1: take the mesh's vertex colours
 uniform float surface = 0.7;         // for a part without vertex colours
 uniform float window = 0.0;          // 1: a window, lit by the instance's custom.r
-uniform float lamp = 0.0;            // 1: always lit
-uniform vec3 glow_colour : source_color = vec3(1.0, 0.78, 0.5);
-uniform float glow_energy = 2.2;
+uniform float lamp = 0.0;            // 1: a lamp in its own colour, on while the building runs
+uniform float inside = 0.0;          // 1: a floor or furniture: lit by the room's own lights at night
+uniform float stateful = 1.0;        // 0: drawn with no custom data (crates, ships): always on
+uniform float spin = 0.0;            // turns a second about the part's own z axis while the building runs (a rotor)
+uniform vec3 glow_colour : source_color = vec3(1.0, 0.74, 0.44);
+uniform float glow_energy = 5.0;
 uniform float body = 0.0;            // 1: tints with the building's state
+uniform float detail = 1.0;          // panel seams and dust
 uniform vec3 cut_colour : source_color = vec3(1.0, 0.45, 0.15);
+uniform vec3 dust_colour : source_color = vec3(0.70, 0.46, 0.31);
 
 varying vec3 tint;
 varying float vsurface;
 varying vec3 vcol;
 varying float lit;
+varying float running;
+varying vec3 mpos;
+varying vec3 mnrm;
+varying float height;
+varying vec3 wpos;
+varying vec3 wnrm;
+varying flat float seed;
 
 vec3 to_linear(vec3 c) {
     return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
 }
+float hash(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
 
 void vertex() {
-    lit = INSTANCE_CUSTOM.r;
+    lit = mix(1.0, INSTANCE_CUSTOM.r, stateful);
+    running = mix(1.0, step(0.9, INSTANCE_CUSTOM.g), stateful);
     vcol = vertex_colour > 0.5 ? to_linear(COLOR.rgb) : base_colour.rgb;
     vsurface = vertex_colour > 0.5 ? COLOR.a : surface;
     tint = body > 0.5 ? mix(vec3(INSTANCE_CUSTOM.g), cut_colour * INSTANCE_CUSTOM.g, INSTANCE_CUSTOM.b) : vec3(1.0);
+    seed = hash(floor(MODEL_MATRIX[3].xz * 3.0));
+    if (spin != 0.0) {
+        float a = (clock * spin * running + seed) * TAU;
+        mat2 r = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));
+        VERTEX.xy = r * VERTEX.xy;
+        NORMAL.xy = r * NORMAL.xy;
+    }
+    mpos = VERTEX;
+    mnrm = NORMAL;
+    wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+    height = wpos.y - mix(0.0, INSTANCE_CUSTOM.a, stateful);
 }
 
 void fragment() {
-    vec3 c = vcol * tint;
-    ALBEDO = c;
-    float glass = 1.0 - abs(vsurface - 0.5) * 2.0;     // 1 at 0.5
+    vec3 c = vcol;
+    float glass = clamp(1.0 - abs(vsurface - 0.5) * 6.0, 0.0, 1.0);     // 1 at 0.5
+    float soil = clamp(1.0 - abs(vsurface - 0.25) * 12.0, 0.0, 1.0);    // 1 at 0.25
     float metal = smoothstep(0.6, 1.0, vsurface);
-    ROUGHNESS = mix(mix(0.92, 0.5, metal), 0.18, glass);
-    METALLIC = mix(0.0, 0.35, metal) + 0.15 * glass;
+    float rough = mix(mix(0.92, 0.5, metal), 0.14, glass);
+    vec3 n = normalize(wnrm);
+    float up = clamp(n.y, 0.0, 1.0);
+    float mpp = length(fwidth(wpos));   // metres a pixel: the fine detail fades before it can shimmer
+
+    if (soil > 0.5) {
+        // a bank or a cap of regolith: the plain's own dust piled up, with clods and a loose, uneven top
+        vec2 q = n.y > 0.5 ? wpos.xz : vec2(wpos.x + wpos.z, wpos.y * 1.6);
+        float a = noise(q * 0.35 + 3.0), b = noise(q * 1.7 + 9.0), d = noise(q * 6.5) * (1.0 - smoothstep(0.05, 0.25, mpp));
+        c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(1.42, 0.98, 0.72), 0.35);
+        c *= 0.62 + 0.42 * a + 0.28 * b + 0.22 * d;
+        float clod = smoothstep(0.72, 0.8, noise(q * 3.1 + 40.0)) * (1.0 - smoothstep(0.06, 0.3, mpp));
+        c *= 1.0 - 0.3 * clod;
+        rough = 1.0;
+        float h = 0.16 * b + 0.05 * d + 0.06 * clod;
+        vec3 px = dFdx(VERTEX), py = dFdy(VERTEX);
+        vec3 r1 = cross(py, NORMAL), r2 = cross(NORMAL, px);
+        float det = dot(px, r1);
+        NORMAL = normalize(abs(det) * NORMAL - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
+    } else if (detail > 0.5) {
+        // panels: a grid in the model's metres on the face the surface looks at, each sheet a shade of its own, a dark seam with a lit lip
+        vec3 an = abs(mnrm);
+        vec2 q = an.y > max(an.x, an.z) ? mpos.xz : an.x > an.z ? mpos.zy : mpos.xy;
+        vec2 g = q / vec2(1.9, 1.15) + vec2(0.0, 0.31);
+        g.x += 0.5 * mod(floor(g.y), 2.0) * step(an.y, 0.7);   // sheets on the walls are staggered like cladding
+        vec2 cell = floor(g), f = abs(fract(g) - 0.5);
+        vec2 edge = (0.5 - f) * vec2(1.9, 1.15);
+        float e = min(edge.x, edge.y);
+        float w = max(0.012, 0.7 * mpp);
+        float seam = (1.0 - smoothstep(w * 0.5, w * 1.5, e)) * min(1.0, 0.03 / mpp) * (1.0 - smoothstep(0.08, 0.2, mpp));
+        float hard = (1.0 - glass) * (0.35 + 0.65 * metal);
+        float sheet = hash(cell + floor(seed * 91.0));
+        c *= 1.0 + (sheet - 0.5) * 0.11 * hard;
+        c *= 1.0 - 0.5 * seam * hard;
+        // rivets beside the seams, close in
+        if (mpp < 0.012) {
+            vec2 rv = fract(q / 0.16) - 0.5;
+            float dot_ = (1.0 - smoothstep(0.05, 0.09, length(rv))) * step(0.03, e) * (1.0 - step(0.11, e));
+            c *= 1.0 - 0.28 * dot_ * hard;
+        }
+        rough = mix(rough, rough + (sheet - 0.5) * 0.25, hard);
+        // the dust: it lies on what faces up, is thrown against the foot of the walls, and runs down them in streaks
+        float broad = noise(wpos.xz * 0.6 + seed * 40.0), fine = noise(q * 3.7 + seed * 17.0);
+        float lie = up * smoothstep(0.35, 0.9, 0.6 * broad + 0.4 * fine) * 0.55;
+        float foot = (1.0 - smoothstep(0.1, 1.3 + 0.8 * broad, height)) * (0.35 + 0.4 * fine);
+        float streak = (1.0 - up) * smoothstep(0.62, 0.95, noise(vec2((q.x + seed * 9.0) * 4.5, q.y * 0.35))) * 0.28;
+        float dust = clamp(lie + foot + streak, 0.0, 0.8) * mix(1.0, 0.35, glass) * (1.0 - inside);
+        c = mix(c, dust_colour * (0.55 + 0.6 * dot(c, vec3(0.33))), dust);
+        rough = mix(rough, 0.95, dust);
+    }
+
+    c *= tint;
+    ALBEDO = c;
+    ROUGHNESS = clamp(rough, 0.05, 1.0);
+    METALLIC = mix(0.0, 0.25, metal) * (1.0 - soil) + 0.15 * glass;
     SPECULAR = 0.5;
-    EMISSION = glow_colour * glow_energy * (window * lit + lamp);
+
+    // ---- the light it makes
+    vec3 warm = glow_colour;
+    float on = lit * night;
+    vec3 glow = warm * glow_energy * window * on * (0.75 + 0.5 * hash(floor(mpos.xz * 1.3) + seed));   // no two windows quite the same
+    // a lamp shines in its own colour: a red beacon flashes, an amber one pulses, the rest burn steady
+    float red = step(0.6, vcol.r) * step(vcol.g, 0.25), amber = step(0.6, vcol.r) * step(0.2, vcol.g) * step(vcol.g, 0.55) * step(vcol.b, 0.2);
+    float t = clock + seed * 7.0;
+    float beat = mix(1.0, 0.08 + 1.4 * smoothstep(0.86, 0.9, fract(t * 0.55)), red);
+    beat = mix(beat, 0.45 + 0.55 * sin(t * 2.2), amber);
+    glow += vcol * lamp * running * beat * mix(1.6, 7.0, night);
+    // a room lit from its ceiling, seen with the roof off; and floodlit walls, brightest at the foot where the lamps stand
+    glow += c * vec3(1.0, 0.84, 0.64) * inside * on * 2.6;
+    glow += c * warm * (1.0 - inside) * (1.0 - window) * on * (1.0 - 0.75 * up) * (0.2 + 0.85 * exp(-max(height - 0.3, 0.0) * 0.55));
+    EMISSION = glow;
 }

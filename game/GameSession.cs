@@ -112,6 +112,10 @@ public partial class GameSession : Node3D
     bool _hudDirty = true;
     HashSet<string>? _warned;   // the warning and critical rows already seen, for auto-slow
     bool _frozen;
+    BaseSheet? _base;
+    readonly FxLayer _fx = new();
+    double _clock;              // view seconds, for the shaders
+    const double ClockWrapS = 10000;
     double _autosaveSeen = -1;
     double _viewMs, _frameMsAvg, _hudMs;
     Vector2 _pressAt;
@@ -221,6 +225,7 @@ public partial class GameSession : Node3D
         AddChild(_ships);
         _vehicles = new VehicleLayer();
         AddChild(_vehicles);
+        AddChild(_fx);
         AddChild(_siteMarks);
         _ghost = new Ghost();
         AddChild(_ghost);
@@ -600,6 +605,7 @@ public partial class GameSession : Node3D
     void PlaceGhost(ColonySnapshot s)
     {
         _world.Terrain.SetPlan(_placing != null);
+        _world.FieldEdges = _placing != null;
         if (_placing == null || !_data.Buildings.TryGetValue(_placing, out var def)) { _ghost.Visible = false; return; }
         (double X, double Y)? at = _ghostPinned;
         if (at == null)
@@ -719,8 +725,7 @@ public partial class GameSession : Node3D
             _world.Apply(s);
             _holes.Apply(s);
             (_wear ??= new WearLayer(_world.Terrain)).Apply(s.Roads);
-            _buildings.Apply(s, _world.Night);
-            _buildings.CabinLights(s, _world.Night);
+            _buildings.Apply(s);
             _buildings.Labels(s, Tags(s));
             _hud.Clock(s);
             SayOrderEnds(s);
@@ -732,11 +737,17 @@ public partial class GameSession : Node3D
         // the first snapshot that shows an order just given: the card's words now, the same frame (not up to HudEveryS later)
         if (ordersIn != _ordersShown) { _ordersShown = ordersIn; _hudDirty = true; }
         _world.Haze(_rig.ViewDistance);
+        // the clock the moving parts run on (rotors, beacons): quicker with the game's speed but never a blur, and still while it is paused
+        if (!_frozen || _backdrop) _clock = (_clock + delta * (_backdrop ? 1 : Math.Min(_live.Speed, 3))) % ClockWrapS;
+        RenderingServer.GlobalShaderParameterSet("clock", (float)_clock);
         _world.ShadowReach(_rig.ViewDistance);
         if (s.Scout is { } fog) _scout.Apply(fog, delta);
+        (_wear ??= new WearLayer(_world.Terrain)).Feet(s.Feet);
+        (_base ??= new BaseSheet(_world.Terrain)).Apply(s, _buildings);
         // roofs come off when the camera is close (to see the crew inside), until R pins them
         if (!_roofsPinned && (_rig.ViewDistance < RoofsOffBelowM) != _buildings.Cutaway) _buildings.SetCutaway(_rig.ViewDistance < RoofsOffBelowM);
-        _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY);
+        _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night);
+        _fx.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _buildings, _crew, _rig.Focus, _rig.ViewDistance);
         if (_args.ContainsKey("walk-probe")) WalkProbe(s, now);
         double wallNow = Time.GetTicksMsec() / 1000.0;
         if (wallNow - _gridAt >= GridEveryS) { _gridAt = wallNow; _grid.Rebuild(_crew.Drawn, _crew.DrawnAlive, s.Colonists.Count); }

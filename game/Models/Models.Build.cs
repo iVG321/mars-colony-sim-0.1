@@ -11,7 +11,7 @@ public static partial class Models
         FoodLed = new(0.92f, 0.30f, 0.78f);
     private static readonly Color OutBlade = new(0.93f, 0.93f, 0.91f), OutOrange = new(0.95f, 0.53f, 0.14f);
     private static readonly Color CgWhite = new(0.88f, 0.87f, 0.84f), CgRib = new(0.78f, 0.77f, 0.74f), CgFrame = new(0.3f, 0.31f, 0.33f),
-        CgOrange = new(0.93f, 0.48f, 0.14f), CgLabel = new(0.95f, 0.95f, 0.93f), PadDeck = new(0.52f, 0.47f, 0.42f), PadPaint = new(0.95f, 0.80f, 0.25f);
+        CgOrange = new(0.93f, 0.48f, 0.14f), CgLabel = new(0.95f, 0.95f, 0.93f), PadDeck = new(0.47f, 0.41f, 0.36f), PadPaint = new(0.95f, 0.80f, 0.25f);
 
     // ---- the grow module ------------------------------------------------------------------------------------------------------------------
 
@@ -91,8 +91,9 @@ public static partial class Models
         p.Box(0.36f * n, 0.34f * n, 0.9f * n, 0, hubY, -0.05f * n, s.Shell);
         p.Cyl(0.46f * n, 0.32f * n, 0, hubY, 0.36f * n, s.Shell, new Vector3(90, 0, 0), seg: 24);
         p.Cyl(0.47f * n, 0.05f * n, 0, hubY, 0.36f * n, OutOrange, new Vector3(90, 0, 0), seg: 24);
-        // the rotor: three blades and the spinner, standing still in the model (a turning rotor is a later view pass)
+        // the rotor: three blades and the spinner, turning while the turbine runs
         float hubZ = 0.6f * n;
+        int rotor = p.Parts.Count;
         p.Ball(0.3f * n, 0, hubY, hubZ, OutBlade);
         for (int i = 0; i < 3; i++)
         {
@@ -102,6 +103,7 @@ public static partial class Models
             p.Box(0.5f * n * 0.8f, r, 0.08f * n, mid.X, mid.Y, mid.Z, OutBlade, new Vector3(0, 8, -a));
             p.Box(0.08f, r * 0.08f, 0.09f * n, mid.X + dir.X * r * 0.44f, mid.Y + dir.Y * r * 0.44f, mid.Z, OutOrange, new Vector3(0, 0, -a));   // the tip mark
         }
+        p.MakeRotor(rotor, new Vector3(0, hubY, hubZ), 5f / r);   // about 30 turns a minute for a 10 m blade, quicker for a small one
         // the converter cabinet at the foot, and the cable to it
         float cx = w / 2 - 0.75f;
         p.Strut(new Vector3(0.12f, 0.25f, 0.1f), new Vector3(cx - 0.3f, 0.2f, 0.25f), 0.03f, s.Dark);
@@ -139,7 +141,7 @@ public static partial class Models
     {
         var k = ViewStyle.Kit;
         float bay = Math.Min(8f, d * 0.3f), bayZ = -d / 2 + bay / 2;
-        p.Box(w * 0.92f, 0.03f, d - bay, 0, 0.015f, bay / 2, new Color(0.47f, 0.42f, 0.37f));
+// the lane itself is the ground, scuffed flat by the wheels (BaseSheet)
         for (float z = -d / 2 + bay + 1f; z < d / 2 - 1f; z += 3f)
             foreach (float s in new[] { -1f, 1f })
                 p.Box(0.12f, 0.02f, 1.5f, s * (w / 2 - 0.3f), 0.04f, z, PadPaint);

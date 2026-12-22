@@ -16,6 +16,8 @@ public sealed partial class VehicleLayer : Node3D
     readonly MeshInstance3D _ring = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _draft = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _plan = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+    // the headlights' light on the ground at night, a quad a moving vehicle (art/shaders/pool.gdshader)
+    readonly MultiMesh _beams = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new PlaneMesh { Size = new Vector2(9f, 17f), SubdivideDepth = 7, CenterOffset = new Vector3(0, 0, -8.5f) } };
     readonly WorldTag _ringLabel = new() { Priority = 2 };
     int _tracksShown = -1;
     double _tracksAt;
@@ -33,6 +35,7 @@ public sealed partial class VehicleLayer : Node3D
             Multimesh = _tracks, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             MaterialOverride = new StandardMaterial3D { AlbedoColor = TrackColour, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 1f },
         });
+        AddChild(new MultiMeshInstance3D { Multimesh = _beams, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/pool.gdshader") } });
         AddChild(_leg); AddChild(_ring); AddChild(_draft); AddChild(_plan); AddChild(_ringLabel);
     }
 
@@ -88,6 +91,20 @@ public sealed partial class VehicleLayer : Node3D
                 b.Load.Scale = new Vector3(1, Math.Max(0.05f, f), 1);
             }
         }
+        if (_beams.InstanceCount < s.Vehicles.Count) _beams.InstanceCount = s.Vehicles.Count;
+        int beams = 0;
+        foreach (var v in s.Vehicles)
+        {
+            if (!v.Moving && !v.Aboard) continue;
+            var at = _bodies[v.Id].Body.Transform;
+            var fwd = at.Basis.X.Normalized();
+            var from = at.Origin + fwd * (float)(v.LengthM / 2); from.Y = Ground(from.X, -from.Z);
+            var to = from + fwd * 16; to.Y = Ground(to.X, -to.Z);
+            var back = (from - to).Normalized(); var side = Vector3.Up.Cross(back).Normalized();
+            _beams.SetInstanceTransform(beams, new Transform3D(new Basis(side, back.Cross(side), back), from + new Vector3(0, 0.12f, 0)));
+            _beams.SetInstanceColor(beams++, Models.ViewStyle.LampPool with { A = 1.6f });
+        }
+        _beams.VisibleInstanceCount = beams;
         DrawTracks(s);
         var sel = picked != null ? s.Vehicles.FirstOrDefault(v => v.Id == picked) : null;
         DrawLeg(sel);
@@ -137,6 +154,10 @@ public sealed partial class VehicleLayer : Node3D
         root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.08f, 1.0f, W * 0.8f) }, Position = new Vector3(L * 0.06f, deckY + 0.6f, 0), MaterialOverride = accent });
         }
         root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(L * 0.9f, 0.06f, 0.02f) }, Position = new Vector3(0, deckY + 0.02f, W * 0.39f + 0.01f), MaterialOverride = accent });
+        // headlights, a pair low on the nose
+        var lens = new StandardMaterial3D { AlbedoColor = new Color(1f, 0.95f, 0.85f), EmissionEnabled = true, Emission = new Color(1f, 0.92f, 0.76f), EmissionEnergyMultiplier = 2.2f };
+        foreach (float side in new[] { -1f, 1f })
+            root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.05f, 0.11f, 0.2f) }, Position = new Vector3(L * 0.46f + 0.03f, deckY + 0.03f, side * W * 0.28f), MaterialOverride = lens });
         if (v.Radar > 0)
         {
             // a ground radar at the back, low over the ground, on a short mast (RIMFAX sits under Perseverance's rear)

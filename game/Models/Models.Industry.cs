@@ -41,6 +41,7 @@ public static partial class Models
         p.Cyl(0.97f, 0.14f, fx, 0.78f + 1.4f, -0.3f, p.Accent, seg: 20);
         p.Cyl(0.55f, 0.3f, fx, 2.93f, -0.3f, k.Dark, seg: 16);
         p.Cyl(0.16f, 1.4f, fx + 0.5f, 3.4f, -0.6f, k.Dark, seg: 10);   // the stack
+        p.Vent(fx + 0.5f, 4.15f, -0.6f, 0.16f);
         p.LampBox(0.5f, 0.25f, 0.06f, fx, 1.1f, -0.3f + 0.97f, IndHot);   // the tap hole's glow
         // the hydrogen loop: two tanks along the north edge
         foreach (float x in new[] { 0.4f, 1.5f })
@@ -118,6 +119,7 @@ public static partial class Models
             p.Cyl(0.67f, 0.1f, x, 1.15f, -0.9f, p.Accent, seg: 16);
             p.LampBox(0.36f, 0.05f, 0.36f, x, 1.38f, -0.9f, IndHot);
             p.Cyl(0.16f, 2.9f, x, 2.9f, -z0 + 0.35f, k.Dark, seg: 10);   // its stack, up past the roof
+            p.Vent(x, 4.4f, -z0 + 0.35f, 0.16f);
         }
         for (int i = 0; i < 3; i++)   // the mills
         {

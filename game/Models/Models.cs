@@ -6,7 +6,11 @@ public enum PartLayer { Body, Trim, Roof, RoofTrim, Floor, Window, Lamp }
 
 /// <summary>One part of a model: a mesh at a place in the model's frame. Colour null = the mesh carries its own vertex colours
 /// (alpha = surface: 0 matte, 0.5 glass, 1 metal).</summary>
-public sealed record ModelPart(Mesh Mesh, Transform3D At, Color? Colour, PartLayer Layer, float Surface, bool InRoof = false);
+public sealed record ModelPart(Mesh Mesh, Transform3D At, Color? Colour, PartLayer Layer, float Surface, bool InRoof = false)
+{
+    /// <summary>Turns a second about the part's own z axis while the building runs (a rotor); 0 stands still.</summary>
+    public float Spin { get; init; }
+}
 
 /// <summary>
 /// A model as a list of parts (rewritten from the old game's Model node for M1): nothing here is a scene node, so the
@@ -17,6 +21,8 @@ public sealed class Model
 {
     public readonly List<ModelPart> Parts = new();
     public float FloorY { get; private set; }
+    /// <summary>Where it lets off gas while it runs (stack tops, model frame, their bore in metres): FxLayer draws the plume.</summary>
+    public readonly List<(Vector3 At, float R)> Vents = new();
 
     internal void Add(Mesh mesh, Color colour, Vector3 position, Vector3 rotationDeg = default, bool body = false, bool roof = false, bool window = false,
         (Color Colour, float Energy)? ownGlow = null, bool panel = true, float surface = -1f)
@@ -50,9 +56,13 @@ public sealed class Model
 
     internal void AddKitMesh(Mesh mesh, Color accent, bool body, bool roof = false, bool floor = false, bool window = false, bool lamp = false)
     {
+        if (Models.VentsOf.TryGetValue(mesh, out var vents)) Vents.AddRange(vents);
         var layer = lamp ? PartLayer.Lamp : window ? PartLayer.Window : floor ? PartLayer.Floor : roof ? (body ? PartLayer.Roof : PartLayer.RoofTrim) : body ? PartLayer.Body : PartLayer.Trim;
         Parts.Add(new ModelPart(mesh, Transform3D.Identity, null, layer, 0f, roof));
     }
+
+    internal void AddRotor(Mesh mesh, Vector3 hub, float turnsPerS) =>
+        Parts.Add(new ModelPart(mesh, new Transform3D(Basis.Identity, hub), null, PartLayer.Trim, 0f) { Spin = turnsPerS });
 
     internal void Interior(float floorY, Vector3 floorCentre, float ringM, bool cabinLight = true) => FloorY = floorY;
 
@@ -64,6 +74,9 @@ public sealed class Model
 /// <summary>The old game's procedural models, at true scale (1 unit = 1 m), for the M1 start's buildings.</summary>
 public static partial class Models
 {
+    /// <summary>The vents of a baked body, kept beside its shared mesh.</summary>
+    internal static readonly Dictionary<Mesh, List<(Vector3 At, float R)>> VentsOf = new();
+
     /// <summary>The model for a building header's model name and footprint (metres), or a plain box for one with no art yet.</summary>
     public static Model For(string model, float w, float d, float h, Color accent, string? variant = null) => model switch
     {

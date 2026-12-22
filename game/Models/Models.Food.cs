@@ -310,6 +310,7 @@ public static partial class Models
         if (!FoodBodies.TryGetValue((form, w, d, accent), out var mesh)) FoodBodies[(form, w, d, accent)] = mesh = BakeFood(form, w, d, accent);
         var m = new Model();
         m.AddKitMesh(mesh, accent, body: true);
+        m.AddKitMesh(YardLamp(w, d), accent, body: false, lamp: true);
         return m;
     }
 
@@ -322,7 +323,10 @@ public static partial class Models
             case FoodForm.Protein: ProteinLook(p, w, d, accent); foreach (var f in ProteinFermenters(w, d, 0.2f)) SightGlass(p, f.Foot, f.R, f.H); break;
             default: FoodWorksLook(p, w, d, accent); foreach (var f in WorksFermenters(w, d, 0.23f)) SightGlass(p, f.Foot, f.R, f.H); break;
         }
-        return MeshMerge.Build(p.Parts, groundShade: ViewStyle.WorldTextures);
+        YardPosts(p, w, d);
+        var mesh = MeshMerge.Build(p.Parts, groundShade: ViewStyle.WorldTextures);
+        if (p.Vents.Count > 0) VentsOf[mesh] = p.Vents;
+        return mesh;
     }
 
     /// <summary>A tall window up a fermenter's south face: the broth inside (old BakeFoodLamp, its making colour).</summary>

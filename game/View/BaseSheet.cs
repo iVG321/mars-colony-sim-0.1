@@ -1,0 +1,99 @@
+using MarsColony.Snapshot;
+
+namespace MarsColony.View;
+
+/// <summary>
+/// What the base does to the ground it stands on (free pass 12-22), as one small texture the ground shader reads: the shade under and against the
+/// buildings (they sit in the dust instead of floating on it), the yard scuffed about them, how far their lights reach at night, and the ice
+/// fields' ragged shape. Drawn on a worker when the layout or a building's lights change; no lamp is a real light, so a base for 1000 has as
+/// many lit windows as it likes for the price of one texture.
+/// </summary>
+public sealed class BaseSheet
+{
+    const float MarginM = 22, LightReachM = 11, YardM = 4.5f, IceEdgeM = 5;
+    const int MostTexels = 1024;
+
+    readonly TerrainLayer _terrain;
+    int _layout = -1;
+    float[] _light = Array.Empty<float>();
+    ImageTexture? _texture;
+    Task<(Image Image, Rect2 Area)>? _job;
+    double _at = double.NegativeInfinity;
+
+    public BaseSheet(TerrainLayer terrain) => _terrain = terrain;
+
+    readonly record struct Block(float X, float Z, float Hx, float Hz, float Shade, float Light, bool Yard);
+
+    public void Apply(ColonySnapshot s, BuildingLayer buildings)
+    {
+        if (_job is { IsCompleted: true } done)
+        {
+            _job = null;
+            var (image, area) = done.Result;
+            if (_texture == null || _texture.GetWidth() != image.GetWidth() || _texture.GetHeight() != image.GetHeight()) _texture = ImageTexture.CreateFromImage(image); else _texture.Update(image);
+            var m = _terrain.Material;
+            m.SetShaderParameter("base_map", _texture);
+            m.SetShaderParameter("base_origin", area.Position);
+            m.SetShaderParameter("base_size", area.Size);
+        }
+        if (_job != null) return;
+        double now = Time.GetTicksMsec() / 1000.0;
+        if (s.LayoutVersion == _layout && now - _at < 0.7) return;   // rooms light up and go dark as people come and go: once in a while is enough
+        _at = now;
+        var light = buildings.GroundLight(s);
+        if (s.LayoutVersion == _layout && light.AsSpan().SequenceEqual(_light)) return;
+        _layout = s.LayoutVersion; _light = light;
+        var blocks = new Block[s.Buildings.Count];
+        for (int i = 0; i < blocks.Length; i++)
+        {
+            var b = s.Buildings[i];
+            bool stands = b.Work is not { Levelling: true };
+            float h = buildings.HeightOfKind(b.Kind);
+            // a pad lies on the ground, a panel stands on legs, a hull sits in the dust
+            float shade = !stands || h < 1.45f ? 0f : b.Indoor ? 1f : 0.7f;
+            blocks[i] = new Block((float)b.X, (float)-b.Y, (float)b.HalfX, (float)b.HalfY, shade, light[i], stands);
+        }
+        var ice = s.Ground.Select(g => new Block((float)g.X, (float)-g.Y, (float)g.W / 2, (float)g.D / 2, 0, 0, false)).ToArray();
+        _job = Task.Run(() => Bake(blocks, ice));
+    }
+
+    static (Image, Rect2) Bake(Block[] blocks, Block[] ice)
+    {
+        float x0 = float.MaxValue, z0 = float.MaxValue, x1 = float.MinValue, z1 = float.MinValue;
+        foreach (var b in blocks.Concat(ice))
+        {
+            x0 = Math.Min(x0, b.X - b.Hx); x1 = Math.Max(x1, b.X + b.Hx); z0 = Math.Min(z0, b.Z - b.Hz); z1 = Math.Max(z1, b.Z + b.Hz);
+        }
+        if (x1 < x0) return (Image.CreateEmpty(1, 1, false, Image.Format.Rgba8), new Rect2(0, 0, 1e-4f, 1e-4f));
+        x0 -= MarginM; z0 -= MarginM; x1 += MarginM; z1 += MarginM;
+        float cell = Math.Max(0.4f, Math.Max(x1 - x0, z1 - z0) / MostTexels);
+        int w = Math.Max(1, (int)Math.Ceiling((x1 - x0) / cell)), d = Math.Max(1, (int)Math.Ceiling((z1 - z0) / cell));
+        var shade = new float[w * d]; var light = new float[w * d]; var yard = new float[w * d]; var field = new float[w * d];
+
+        void Near(in Block b, float reach, Action<int, float> each)
+        {
+            int i0 = Math.Max(0, (int)((b.X - b.Hx - reach - x0) / cell)), i1 = Math.Min(w - 1, (int)((b.X + b.Hx + reach - x0) / cell));
+            int j0 = Math.Max(0, (int)((b.Z - b.Hz - reach - z0) / cell)), j1 = Math.Min(d - 1, (int)((b.Z + b.Hz + reach - z0) / cell));
+            for (int j = j0; j <= j1; j++)
+                for (int i = i0; i <= i1; i++)
+                {
+                    float qx = Math.Abs(x0 + (i + 0.5f) * cell - b.X) - b.Hx, qz = Math.Abs(z0 + (j + 0.5f) * cell - b.Z) - b.Hz;
+                    float ox = Math.Max(qx, 0), oz = Math.Max(qz, 0);
+                    each(i + j * w, MathF.Sqrt(ox * ox + oz * oz) + Math.Min(Math.Max(qx, qz), 0));   // metres from its edge, less than 0 under it
+                }
+        }
+        foreach (var b in blocks)
+        {
+            if (b.Shade > 0) Near(b, 3, (at, m) => shade[at] = Math.Max(shade[at], b.Shade * (m < 0 ? 1 : MathF.Exp(-m / 0.7f))));
+            if (b.Yard) Near(b, YardM, (at, m) => yard[at] = Math.Max(yard[at], Mathf.SmoothStep(YardM, 0, m)));
+            if (b.Light > 0) Near(b, LightReachM, (at, m) => { float f = Math.Clamp(1 - Math.Max(m, 0) / LightReachM, 0, 1); light[at] = 1 - (1 - light[at]) * (1 - 0.8f * b.Light * f * f * f); });
+        }
+        foreach (var g in ice) Near(g, IceEdgeM, (at, m) => field[at] = Math.Max(field[at], Mathf.SmoothStep(IceEdgeM, -IceEdgeM, m)));
+        var px = new byte[w * d * 4];
+        for (int k = 0; k < w * d; k++)
+        {
+            px[4 * k] = (byte)(shade[k] * 255); px[4 * k + 1] = (byte)(light[k] * 255); px[4 * k + 2] = (byte)(yard[k] * 255); px[4 * k + 3] = (byte)(field[k] * 255);
+        }
+        return (Image.CreateFromData(w, d, false, Image.Format.Rgba8, px), new Rect2(x0, z0, w * cell, d * cell));
+    }
+}

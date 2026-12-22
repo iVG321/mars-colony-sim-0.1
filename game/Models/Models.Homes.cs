@@ -22,7 +22,7 @@ public static partial class Models
         return (seats, cover);
     }
 
-    static readonly Color SoilCap = new(0.55f, 0.36f, 0.24f), SoilDeep = new(0.40f, 0.26f, 0.18f), SoilLight = new(0.64f, 0.45f, 0.31f);
+    static readonly Color SoilCap = new(0.55f, 0.36f, 0.24f, HullLook.Soil), SoilDeep = new(0.40f, 0.26f, 0.18f, HullLook.Soil), SoilLight = new(0.64f, 0.45f, 0.31f, HullLook.Soil);
 
     /// <summary>The cutaway's section band (m): how tall the rim of soil round a buried deck is drawn, by its cover (2.5 m to 10 m).</summary>
     static float SectionM(float coverM) => Mathf.Clamp(0.6f + coverM * 0.22f, 0.9f, 2.9f);

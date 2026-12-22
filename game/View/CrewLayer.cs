@@ -1,4 +1,5 @@
 using MarsColony.Snapshot;
+using MarsColony.View.Models;
 
 namespace MarsColony.View;
 
@@ -9,9 +10,20 @@ namespace MarsColony.View;
 /// </summary>
 public sealed partial class CrewLayer : Node3D
 {
-    readonly List<(MultiMesh Mesh, bool Suit)> _parts = new();
+    enum Wear { Plain, Band, Coverall, Skin }   // whose colour a part takes
+
+    readonly List<(MultiMesh Mesh, bool Suit, Wear Colour)> _parts = new();
     float[][] _bufs = Array.Empty<float[]>();
     int _count;
+    const int Stride = 20;   // a transform, a colour, the custom data (crew.gdshader)
+
+    // the helmet lamps' light on the ground at night: a quad each, for the nearest few hundred people
+    readonly MultiMesh _pools = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new PlaneMesh { Size = new Vector2(3.4f, 5.2f), CenterOffset = new Vector3(0, 0, -2.6f) } };
+    MultiMeshInstance3D _poolNode = null!;
+    const int MostPools = 400;
+
+    /// <summary>The boot prints the walkers leave.</summary>
+    public readonly PrintLayer Prints = new();
 
     /// <summary>Where each colonist was drawn this frame (their feet), and whether they are alive: for hover, picks and the box.</summary>
     public Vector3[] Drawn { get; private set; } = Array.Empty<Vector3>();
@@ -20,21 +32,33 @@ public sealed partial class CrewLayer : Node3D
 
     public override void _Ready()
     {
-        var mat = BuildingLayer.VertexMaterial();
-        void Add(Mesh mesh, bool suit)
+        var shader = GD.Load<Shader>("res://art/shaders/crew.gdshader");
+        void Add(Mesh mesh, bool suit, Wear colour, bool visor = false)
         {
-            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh };
+            var mat = new ShaderMaterial { Shader = shader };
+            mat.SetShaderParameter("hip", suit ? 0.9f : 0.82f);
+            mat.SetShaderParameter("shoulder", suit ? 1.33f : 1.4f);
+            mat.SetShaderParameter("arm_x", suit ? 0.23f : 0.19f);
+            mat.SetShaderParameter("helmet", suit && !visor ? 1f : 0f);
+            mat.SetShaderParameter("visor", visor ? 1f : 0f);
+            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = mesh };
             AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat });
-            _parts.Add((mm, suit));
+            _parts.Add((mm, suit, colour));
         }
-        Add(Models.Models.CrewSuit, true);
-        Add(Models.Models.CrewSuitTrim, true);
-        Add(Models.Models.CrewVisor, true);
-        Add(Models.Models.CrewClothesStanding, false);
-        Add(Models.Models.CrewHead, false);
+        Add(Models.Models.CrewSuit, true, Wear.Plain);
+        Add(Models.Models.CrewSuitTrim, true, Wear.Band);
+        Add(Models.Models.CrewVisor, true, Wear.Plain, visor: true);
+        Add(Models.Models.CrewClothesStanding, false, Wear.Coverall);
+        Add(Models.Models.CrewHead, false, Wear.Skin);
+        _poolNode = new MultiMeshInstance3D { Multimesh = _pools, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/pool.gdshader") } };
+        AddChild(_poolNode);
+        AddChild(Prints);
     }
 
-    const double StepM = 0.75;
+    /// <summary>Hands busy where they stand.</summary>
+    static bool AtWork(CrewDoing d) => d is CrewDoing.Chore or CrewDoing.Building or CrewDoing.Tending or CrewDoing.Repairing or CrewDoing.Cleaning or CrewDoing.Operating or CrewDoing.Patching or CrewDoing.Eating or CrewDoing.Washing;
+
+    public const double StepM = 0.75;
 
     /// <summary>How tall a newborn is drawn beside a grown-up (people.json), and a sol's length (s). Set by the session.</summary>
     public static float ChildHeight = 1; public static double SolS = 88775;
@@ -53,11 +77,11 @@ public sealed partial class CrewLayer : Node3D
         double span = c.T1 - c.T0;
         if (span > 0 && t > c.T0 && t < c.T1 && c.Doing is not (CrewDoing.Dead or CrewDoing.Sleeping))
         {
-            // a step every StepM along the leg: a bob and a sway, so a walk reads as a walk and not a slide
+            // a step every StepM along the leg: the hips drop as the legs part and rise as they pass (the legs are swung by crew.gdshader)
             double walked = c.Fraction(t) * CrewMemberSnap.Length(c.X0, c.Y0, c.X1, c.Y1, c.Via);
             float phase = (float)(walked / StepM * Math.PI);
-            h += 0.06f * Mathf.Abs(Mathf.Sin(phase));
-            basis = basis * new Basis(Vector3.Forward, 0.07f * Mathf.Sin(phase));
+            h -= 0.07f * Mathf.Sin(phase) * Mathf.Sin(phase);
+            basis = basis * new Basis(Vector3.Forward, 0.045f * Mathf.Cos(phase));
         }
         if (c.Doing is CrewDoing.Sleeping or CrewDoing.Dead)
         {
@@ -111,7 +135,18 @@ public sealed partial class CrewLayer : Node3D
         }
     }
 
-    public void Draw(IReadOnlyList<CrewMemberSnap> crew, double t, float indoorY)
+    /// <summary>How far along their walk they are at time t, in steps' phase (pi a step), and whether they are walking.</summary>
+    static (float Phase, bool Walking) Gait(CrewMemberSnap c, double t)
+    {
+        t = WalkTime(c, t);
+        if (c.T1 <= c.T0 || t <= c.T0 || t >= c.T1 || c.Doing is CrewDoing.Dead or CrewDoing.Sleeping) return (0, false);
+        double walked = c.Fraction(t) * CrewMemberSnap.Length(c.X0, c.Y0, c.X1, c.Y1, c.Via);
+        return ((float)(walked / StepM * Math.PI % (2 * Math.PI)), true);
+    }
+
+    static int Mix(int i) => (int)((uint)(i * 2654435761u) >> 8);   // so neighbours in the list do not run through the colours in order
+
+    public void Draw(IReadOnlyList<CrewMemberSnap> crew, double t, float indoorY, Vector3 focus, float viewM, float night)
     {
         int n = crew.Count;
         bool drawnBefore = n == _count;
@@ -120,27 +155,64 @@ public sealed partial class CrewLayer : Node3D
         {
             _count = n;
             _bufs = new float[_parts.Count][];
-            for (int p = 0; p < _parts.Count; p++) { _parts[p].Mesh.InstanceCount = n; _bufs[p] = new float[n * 12]; }
+            for (int p = 0; p < _parts.Count; p++) { _parts[p].Mesh.InstanceCount = n; _bufs[p] = new float[n * Stride]; }
             Drawn = new Vector3[n]; DrawnAlive = new bool[n]; DrawnOutside = new bool[n];
+            for (int i = 0; i < n; i++)
+                for (int p = 0; p < _parts.Count; p++)
+                {
+                    int m = Mix(crew[i].Index), o = i * Stride + 12;
+                    var c = _parts[p].Colour switch
+                    {
+                        Wear.Band => ViewStyle.SuitBand[m % ViewStyle.SuitBand.Length], Wear.Coverall => ViewStyle.Coverall[m % ViewStyle.Coverall.Length],
+                        Wear.Skin => ViewStyle.Skin[m / 11 % ViewStyle.Skin.Length], _ => Colors.White,
+                    };
+                    var buf = _bufs[p];
+                    buf[o] = c.R; buf[o + 1] = c.G; buf[o + 2] = c.B; buf[o + 3] = 1;
+                    buf[o + 7] = m % 997 / 997f;
+                }
         }
         var hidden = new Transform3D(Basis.FromScale(Vector3.Zero), new Vector3(0, -100, 0));
+        int pools = 0;
+        float reach = Mathf.Max(60, viewM * 2);   // what the screen can show, about
+        Prints.BeginFrame(focus, viewM);
+        bool dark = night > 0.02f;
+        if (dark && _pools.InstanceCount == 0) _pools.InstanceCount = MostPools;
         for (int i = 0; i < n; i++)
         {
             var c = crew[i];
             var xf = Place(c, t, indoorY);
             bool inCycle = LockLayer.Current?.Hidden(c) == true || c.Doing == CrewDoing.Driving;   // in a running suitport cycle (in the suit or the vestibule) or aboard a vehicle: not drawn
             Drawn[i] = xf.Origin; DrawnAlive[i] = c.Alive; DrawnOutside[i] = c.Outside;
+            var (phase, walking) = Gait(c, t);
+            float work = !walking && AtWork(c.Doing) ? 1 : 0, walk = walking ? 1 : 0;
+            if (!walking && c.Doing == CrewDoing.Exercising) { walk = 1; phase = (float)(Time.GetTicksMsec() / 1000.0 * 7 % (2 * Math.PI)); }   // on the treadmill
             for (int p = 0; p < _parts.Count; p++)
             {
                 var use = !inCycle && _parts[p].Suit == c.Outside ? xf : hidden;
                 var b = use.Basis;
                 var buf = _bufs[p];
-                int o = i * 12;
+                int o = i * Stride;
                 buf[o + 0] = b.Column0.X; buf[o + 1] = b.Column1.X; buf[o + 2] = b.Column2.X; buf[o + 3] = use.Origin.X;
                 buf[o + 4] = b.Column0.Y; buf[o + 5] = b.Column1.Y; buf[o + 6] = b.Column2.Y; buf[o + 7] = use.Origin.Y;
                 buf[o + 8] = b.Column0.Z; buf[o + 9] = b.Column1.Z; buf[o + 10] = b.Column2.Z; buf[o + 11] = use.Origin.Z;
+                buf[o + 16] = phase; buf[o + 17] = walk; buf[o + 18] = work;
+            }
+            if (!c.Outside || !c.Alive || inCycle) continue;
+            if (walking) Prints.Walk(c, WalkTime(c, t));
+            if (dark && pools < MostPools && xf.Origin.DistanceSquaredTo(focus) < reach * reach)
+            {
+                var fwd = xf.Basis.Z.Normalized(); fwd.Y = 0;
+                var from = xf.Origin + fwd * 0.3f; from.Y = OnLand.At(from.X, -from.Z);
+                var to = from + fwd * 5f; to.Y = OnLand.At(to.X, -to.Z);
+                var back = (from - to).Normalized();   // the quad's -z runs away from the lamp
+                var side = Vector3.Up.Cross(back).Normalized();
+                _pools.SetInstanceTransform(pools, new Transform3D(new Basis(side, back.Cross(side), back), from + new Vector3(0, 0.06f, 0)));
+                _pools.SetInstanceColor(pools++, ViewStyle.LampPool with { A = 0.9f });
             }
         }
         for (int p = 0; p < _parts.Count; p++) _parts[p].Mesh.Buffer = _bufs[p];
+        _pools.VisibleInstanceCount = pools;
+        _poolNode.Visible = pools > 0;
+        Prints.EndFrame();
     }
 }

@@ -29,6 +29,12 @@ public static class ViewStyle
         (new(0.45f, 0.47f, 0.50f), new(0.52f, 0.60f, 0.70f), new(0.80f, 0.45f, 0.25f), new(0.93f, 0.93f, 0.90f), new(0.86f, 0.84f, 0.78f),
          new(0.20f, 0.52f, 0.55f), new(0.60f, 0.62f, 0.64f), new(0.55f, 0.90f, 1.00f), new(0.85f, 0.85f, 0.88f), new(0.30f, 0.62f, 0.25f));
 
+    /// <summary>The colonists' own colours, one each by who they are: the bands and pack lid of the suit outside, the coverall inside.</summary>
+    public static readonly Color[] SuitBand = [new(0.95f, 0.42f, 0.10f), new(0.10f, 0.50f, 0.72f), new(0.93f, 0.72f, 0.12f), new(0.20f, 0.58f, 0.36f), new(0.80f, 0.16f, 0.16f), new(0.46f, 0.32f, 0.70f), new(0.10f, 0.62f, 0.62f), new(0.86f, 0.40f, 0.58f)];
+    public static readonly Color[] Coverall = [new(0.70f, 0.38f, 0.20f), new(0.22f, 0.36f, 0.52f), new(0.66f, 0.56f, 0.30f), new(0.30f, 0.46f, 0.36f), new(0.56f, 0.26f, 0.24f), new(0.40f, 0.36f, 0.52f), new(0.24f, 0.46f, 0.50f), new(0.52f, 0.54f, 0.56f)];
+    /// <summary>The helmet lamps' and a rover's headlights' light on the ground at night.</summary>
+    public static readonly Color DustPuff = new(0.80f, 0.52f, 0.34f), VapourPuff = new(0.93f, 0.92f, 0.92f), WeldSpark = new(1f, 0.78f, 0.45f);
+    public static readonly Color LampPool = new(1f, 0.90f, 0.74f);
     public static readonly Color[] Skin = [new(0.87f, 0.70f, 0.58f), new(0.60f, 0.43f, 0.32f), new(0.95f, 0.80f, 0.68f), new(0.42f, 0.30f, 0.22f)];
 
     public const float InteriorAcrossM = 150f;   // was 60 m (review 2026-11-16)
@@ -244,9 +250,9 @@ public static class ViewStyle
     public static readonly Vector3 HullSeamM = new(2.4f, 1.3f, 1.9f);
     public static readonly Color HullBand = new(0.95f, 0.53f, 0.14f);
     public static readonly (Color Navy, Color Radiator, Color Regolith, Color Beacon, Color Flood, Color Ops) Command =
-        (new(0.11f, 0.17f, 0.31f), new(0.90f, 0.91f, 0.90f), new(0.56f, 0.33f, 0.21f), new(1.0f, 0.16f, 0.10f), new(1.0f, 0.93f, 0.78f), new(1.0f, 0.62f, 0.15f));
+        (new(0.11f, 0.17f, 0.31f), new(0.90f, 0.91f, 0.90f), new(0.56f, 0.33f, 0.21f, HullLook.Soil), new(1.0f, 0.16f, 0.10f), new(1.0f, 0.93f, 0.78f), new(1.0f, 0.62f, 0.15f));
     public static readonly (Color Frame, Color Fabric, Color Strap, Color Paving, Color Porch, Color Print) Hab =
-        (new(0.62f, 0.64f, 0.66f), new(0.93f, 0.90f, 0.82f), new(0.74f, 0.70f, 0.62f), new(0.58f, 0.37f, 0.25f), new(1.0f, 0.80f, 0.52f), new(0.47f, 0.36f, 0.30f));
+        (new(0.62f, 0.64f, 0.66f), new(0.93f, 0.90f, 0.82f), new(0.74f, 0.70f, 0.62f), new(0.58f, 0.37f, 0.25f, HullLook.Soil), new(1.0f, 0.80f, 0.52f), new(0.47f, 0.36f, 0.30f));
     public static readonly (Color Band, Color Hatch, Color Hazard, Color Grate, Color Suit, Color Visor, Color[] Light) Lock =
         (new(0.16f, 0.36f, 0.72f), new(0.74f, 0.75f, 0.76f), new(0.95f, 0.75f, 0.12f), new(0.36f, 0.37f, 0.38f), new(0.92f, 0.91f, 0.87f), new(0.78f, 0.58f, 0.18f),
          [new(0.25f, 1.0f, 0.35f), new(1.0f, 0.16f, 0.12f), new(1.0f, 0.62f, 0.12f)]);
@@ -264,7 +270,7 @@ public static class ViewStyle
     public static readonly (Color Shell, Color Seam, Color Fin, Color Unit, Color Hazard, Color HazardDark, Color HighVolt, Color Copper, Color Pad,
         Color Berm, Color Rack, Color Container, Color[] Bar, Color[] Dot) BatteryLook =
         (new(0.91f, 0.91f, 0.88f), new(0.66f, 0.67f, 0.68f), new(0.30f, 0.31f, 0.33f), new(0.56f, 0.57f, 0.59f), new(0.95f, 0.75f, 0.12f),
-         new(0.10f, 0.10f, 0.11f), new(0.96f, 0.44f, 0.08f), new(0.80f, 0.47f, 0.25f), new(0.50f, 0.42f, 0.36f), new(0.56f, 0.39f, 0.28f),
+         new(0.10f, 0.10f, 0.11f), new(0.96f, 0.44f, 0.08f), new(0.80f, 0.47f, 0.25f), new(0.50f, 0.42f, 0.36f), new(0.56f, 0.39f, 0.28f, HullLook.Soil),
          new(0.20f, 0.22f, 0.26f), new(0.86f, 0.86f, 0.83f),
          [new(0.07f, 0.08f, 0.09f), new(1.0f, 0.16f, 0.12f), new(1.0f, 0.62f, 0.12f), new(0.25f, 1.0f, 0.35f)],
          [new(0.25f, 1.0f, 0.35f), new(1.0f, 0.16f, 0.12f)]);
@@ -272,7 +278,7 @@ public static class ViewStyle
         Color Coolant, Color Berm, Color Hazard, Color HazardDark, Color HighVolt, Color[] Lamp) ReactorLook =
         (new(0.50f, 0.42f, 0.36f), new(0.66f, 0.68f, 0.70f), new(0.22f, 0.23f, 0.25f), new(0.30f, 0.31f, 0.33f), new(0.78f, 0.79f, 0.80f),
          new(0.86f, 0.68f, 0.30f), new(0.90f, 0.90f, 0.87f), new(0.94f, 0.94f, 0.92f), new(0.24f, 0.25f, 0.27f), new(0.80f, 0.81f, 0.82f),
-         new(0.56f, 0.39f, 0.28f), new(0.95f, 0.75f, 0.12f), new(0.10f, 0.10f, 0.11f), new(0.96f, 0.44f, 0.08f),
+         new(0.56f, 0.39f, 0.28f, HullLook.Soil), new(0.95f, 0.75f, 0.12f), new(0.10f, 0.10f, 0.11f), new(0.96f, 0.44f, 0.08f),
          [new(1.0f, 0.62f, 0.12f), new(0.55f, 0.85f, 1.0f), new(0.25f, 1.0f, 0.35f), new(1.0f, 0.16f, 0.12f), new(0.08f, 0.08f, 0.09f)]);
     public static readonly float[] SolarDustSteps = [0.96f, 0.88f, 0.75f];
     public static readonly float[] SolarDustTint = [0f, 0.12f, 0.24f, 0.4f];

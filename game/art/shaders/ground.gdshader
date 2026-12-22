@@ -20,7 +20,8 @@ uniform float tex_on = 1.0;       // 0: the old untextured look
 // the worn ground: R = the wear level / 3 (0 bare, 1/3 prints, 2/3 compacted track, 1 road), G = the highest level a few cells round,
 // B = the soft level (widened a cell and blurred by WearView), read bicubic so a path's edge is a smooth curve, never the grid's staircase
 uniform sampler2D wear_zone : filter_linear, repeat_disable;   // the build zone, one texel per walking cell (the sim's wear, WearView)
-uniform vec2 zone_size = vec2(1000.0);                         // the zone in metres; world x/z are the zone's metres
+uniform vec2 zone_origin = vec2(0.0);                          // its north-west corner in the scene
+uniform vec2 zone_size = vec2(0.0001);                         // the zone in metres (FootSnap: where the crew walk, 1 m texels)
 uniform sampler2D wear_map : filter_linear, repeat_disable;    // the whole map, 4 m texels (the same wear, coarser, for the roads past the zone)
 uniform vec2 map_origin = vec2(-1500.0);                       // the map's corner in zone metres
 uniform vec2 map_size = vec2(4000.0);
@@ -32,6 +33,13 @@ uniform vec2 ice_origin = vec2(-1500.0);
 uniform vec2 ice_size = vec2(4000.0);
 uniform float ice_on = 0.0;
 uniform float ice_full = 0.0;
+// what the base does to its ground (free pass 12-22, BaseSheet), read past its edge as nothing: r the shade under and against the buildings, g their
+// lights' reach at night, b the yard scuffed about them, a an ice field (0.5 at its edge)
+uniform sampler2D base_map : filter_linear, repeat_disable, hint_default_black;
+uniform vec2 base_origin = vec2(0.0);
+uniform vec2 base_size = vec2(0.0001);
+uniform vec3 base_light : source_color = vec3(1.0, 0.86, 0.66);
+global uniform float night;
 // the morning frost (shader pass 2): 0 to 1 from the outside air's temperature (TerrainView.SetFrost), a look only
 uniform float frost = 0.0;
 uniform vec3 frost_colour : source_color = vec3(0.86, 0.86, 0.9);
@@ -201,7 +209,7 @@ void fragment() {
     // basalt sand, tens to hundreds of metres across, so no zoom level is one colour
     {
         float glum = dot(c, vec3(0.3, 0.55, 0.15));
-        c = mix(c, vec3(glum) * vec3(1.42, 0.98, 0.72), 0.42);
+        c = mix(c, vec3(glum) * vec3(1.40, 1.0, 0.76), 0.56);
         float mac = 0.55 * noise(w * 0.0065 + 81.0) + 0.3 * noise(w * 0.021 + 7.0) + 0.15 * noise(p * 0.08 + 19.0);
         c = mix(c, vec3(glum) * vec3(1.62, 1.22, 0.92) * 1.12, 0.6 * smoothstep(0.55, 0.75, mac));
         c = mix(c, vec3(glum) * vec3(1.05, 0.82, 0.72) * 0.72, 0.65 * smoothstep(0.46, 0.26, mac));
@@ -212,31 +220,37 @@ void fragment() {
     // path is a smooth band a few metres wide with a soft dusty edge. Scuffing takes the bright dust off: the more traffic, the darker the ground
     // (rover tracks read dark from orbit), a track flattens it, a road packs it greyer and pushes the loose dust into pale windrows at its edges
     float road = 0.0, track = 0.0, berm = 0.0, frost_cover = 0.0;
-    if (wear_on > 0.5) {
+    vec2 buv = (p - base_origin) / base_size;
+    vec4 base = buv.x > 0.0 && buv.y > 0.0 && buv.x < 1.0 && buv.y < 1.0 ? texture(base_map, buv) : vec4(0.0);
+    {
         vec2 wq = p + (vec2(noise(p * 0.045 + 1.0), noise(p * 0.045 + 6.1)) - 0.5) * 2.6
                     + (vec2(noise(p * 0.21), noise(p * 0.21 + 7.3)) - 0.5) * 0.9;
-        vec2 zuv = wq / zone_size;
+        vec2 fq = p + (vec2(noise(p * 0.31 + 2.0), noise(p * 0.31 + 8.3)) - 0.5) * 1.1;   // feet keep closer to their line than wheels
+        vec2 zuv = (fq - zone_origin) / zone_size;
         bool in_zone = zuv.x >= 0.0 && zuv.y >= 0.0 && zuv.x <= 1.0 && zuv.y <= 1.0;
         vec2 muv = (wq - map_origin) / map_size;
-        float nearby = (in_zone ? texture(wear_zone, zuv).g : texture(wear_map, muv).g) * 3.0;
+        float wheels = wear_on > 0.5 ? texture(wear_map, muv).g * 3.0 : 0.0, feet = in_zone ? texture(wear_zone, zuv).g * 3.0 : 0.0;
+        float yard = base.b * 1.35;   // round the buildings the ground was never left alone: crates dragged, legs levelled, boots
+        float nearby = max(max(wheels, feet), yard);
         if (nearby > 0.01) {
-            vec4 wl = in_zone ? texture_bicubic(wear_zone, zuv) : texture_bicubic(wear_map, muv);
-            float lvl = wl.b * 3.0;
+            float lvl = yard;
+            if (wheels > 0.01) lvl = max(lvl, texture_bicubic(wear_map, muv).b * 3.0);
+            if (feet > 0.01) lvl = max(lvl, texture_bicubic(wear_zone, zuv).b * 3.0);
             float wn = 0.6 * noise(p * 0.8 + 3.0) + 0.4 * noise(p * 2.7);
             float s = lvl + (wn - 0.5) * 0.45;
             // scuffed: a broad, soft darkening wherever feet and wheels went, the bright dust kicked off; a little browner, not black
             float scuff = smoothstep(0.55, 2.4, s);
-            c *= mix(vec3(1.0), vec3(0.9, 0.87, 0.86), scuff);
+            c *= mix(vec3(1.0), vec3(0.80, 0.755, 0.735), scuff);
             // prints: scattered dark boot and wheel marks over the faint stage, gone once the ground is trodden flat
             float prints = smoothstep(0.1, 0.8, s) * (1.0 - smoothstep(1.2, 1.8, s));
             // one mark at a random spot in some of the 0.22 m cells (a thresholded value noise peaked on its lattice: the marks stood in rows)
             vec2 pc = p * 4.6, pi = floor(pc);
             float mark = step(1.0 - 0.45 * prints, hash(pi + 11.0)) * (1.0 - smoothstep(0.12, 0.3, length(fract(pc) - 0.2 - 0.6 * hash2(pi + 5.0))));
             float speck = mark * prints * (1.0 - smoothstep(0.08, 0.5, mpx));
-            c *= 1.0 - 0.2 * speck;
+            c *= 1.0 - 0.34 * speck;
             // compacted track: trodden flat and darker still
             track = smoothstep(1.15, 1.45, s);
-            c = mix(c, c * vec3(0.84, 0.8, 0.8), track);
+            c = mix(c, c * vec3(0.80, 0.76, 0.76), track);
             // road: a smooth, packed, greyer surface, its grain pressed flat (less contrast)
             road = smoothstep(2.2, 2.45, s);
             float lum = dot(c, vec3(0.3, 0.55, 0.15));
@@ -374,6 +388,21 @@ void fragment() {
         plan_glow = 0.08 * tint * a + 0.08 * vec3(1.0, 0.93, 0.8) * line;
     }
 
+    // ice at the surface: a ragged field of frost and bare blue ice, thickest in its middle
+    if (base.a > 0.02) {
+        float fray = 0.5 * noise(p * 0.35 + 3.0) + 0.3 * noise(p * 1.1 + 7.0) + 0.2 * noise(p * 3.7);
+        float ice = smoothstep(0.36, 0.62, base.a * 1.15 - 0.55 * fray + 0.14);
+        float bare = smoothstep(0.5, 0.72, noise(p * 0.22 + 41.0) + 0.25 * (noise(p * 1.9) - 0.5)) * ice;
+        float crack = 1.0 - smoothstep(0.02, 0.09, cell_edge(p * 0.38).x);
+        vec3 rime = vec3(0.78, 0.80, 0.84) * (0.62 + 0.42 * noise(p * 1.6 + 5.0) + 0.16 * noise(p * 6.0) * (1.0 - smoothstep(0.05, 0.25, mpx)));
+        vec3 deep_ice = mix(vec3(0.30, 0.44, 0.55), vec3(0.62, 0.75, 0.82), crack);
+        c = mix(c, mix(rime, deep_ice, bare), ice * mix(0.72, 0.9, bare));
+        frost_cover = max(frost_cover, ice * mix(0.5, 1.4, bare));
+        h += 0.05 * ice * noise(p * 2.1) * (1.0 - smoothstep(0.1, 0.4, mpx));
+    }
+    // against a building the ground is in its shade
+    c *= 1.0 - 0.55 * base.r;
+
     // bump from h (surface gradient): no tangents needed, NORMAL is in view space
     vec3 dpdx = dFdx(VERTEX), dpdy = dFdy(VERTEX);
     vec3 r1 = cross(dpdy, NORMAL), r2 = cross(NORMAL, dpdx);
@@ -382,7 +411,7 @@ void fragment() {
     NORMAL = normalize(abs(det) * NORMAL - grad);
     c = mix(c, haze_colour, smoothstep(0.0, 1.0, skirt));
     ALBEDO = c;
-    EMISSION = ice_glow + plan_glow;   // the Ice overlay reads at night too
+    EMISSION = ice_glow + plan_glow + mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))), 0.55) * base_light * base.g * night * 2.9;   // the Ice overlay reads at night too
     ROUGHNESS = mix(mix(0.97, 0.86, road), 0.7, frost_cover);
     SPECULAR = 0.2;
 }

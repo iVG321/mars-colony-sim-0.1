@@ -19,7 +19,8 @@ public static partial class Models
     private sealed class KitBake
     {
         public required ArrayMesh Body;
-        public ArrayMesh? Accent, Inside, Roof, RoofAccent, Windows, Lamps;
+        public ArrayMesh? Accent, Inside, Roof, RoofAccent, Windows, Lamps, Rotor;
+        public Vector3 Hub; public float TurnsPerS;
         public required List<(IndoorSpot Spot, Vector3 At, float YawDeg)> Places;
         public (Vector3 Centre, float RingM)? Floor;
         public float FloorY = KitFloorM;   // the crew's floor height (the airlock's is up in its vessel)
@@ -79,8 +80,10 @@ public static partial class Models
                 RoofAccent = p.RoofLit.Count > 0 ? MeshMerge.Build(p.RoofLit) : null,
                 Windows = p.Windows.Count > 0 ? MeshMerge.Build(p.Windows) : null,
                 Lamps = p.Lamps.Count > 0 ? MeshMerge.Build(p.Lamps) : null,
+                Rotor = p.Rotor.Count > 0 ? MeshMerge.Build(p.Rotor) : null, Hub = p.Hub, TurnsPerS = p.TurnsPerS,
                 Places = p.Places, Floor = p.Floor, FloorY = p.FloorY,
             };
+            if (p.Vents.Count > 0) VentsOf[baked.Body] = p.Vents;
             KitMeshes[key] = baked;
         }
         var m = new Model();
@@ -91,6 +94,7 @@ public static partial class Models
         if (baked.RoofAccent is { } roofAccent) m.AddKitMesh(roofAccent, accent, body: false, roof: true);   // the roof's accent border: keeps its colour, goes with the roof
         if (baked.Windows is { } windows) m.AddKitMesh(windows, accent, body: false, roof: true, window: true);   // the hull's windows: one shared glass material, lit at night
         if (baked.Lamps is { } lamps) m.AddKitMesh(lamps, accent, body: false, roof: true, lamp: true);   // beacons and floodlights: one shared unshaded material, always lit
+        if (baked.Rotor is { } rotor) m.AddRotor(rotor, baked.Hub, baked.TurnsPerS);   // turns while the building runs (parts.gdshader)
         // the rooms: the crew's bunks, chairs and stations, and the free floor they stand on (no cabin light: a light per room is too dear at scale)
         foreach (var (spot, at, yaw) in baked.Places)
             switch (spot)
@@ -119,6 +123,20 @@ public static partial class Models
 
         public void LampBox(float sx, float sy, float sz, float x, float y, float z, Color c, Vector3 rotDeg = default) =>
             Lamps.Add((new BoxMesh { Size = new Vector3(sx, sy, sz) }, T(x, y, z, rotDeg), c));
+
+        public readonly List<(Mesh, Transform3D, Color)> Rotor = new();   // what turns about the hub's z axis while the building runs
+        public Vector3 Hub; public float TurnsPerS;
+        public readonly List<(Vector3 At, float R)> Vents = new();   // stack tops
+
+        public void Vent(float x, float y, float z, float r) => Vents.Add((new Vector3(x, y, z), r));
+
+        /// <summary>The body parts added since index from become the rotor on this hub.</summary>
+        public void MakeRotor(int from, Vector3 hub, float turnsPerS)
+        {
+            for (int i = from; i < Parts.Count; i++) Rotor.Add((Parts[i].Item1, Parts[i].Item2.Translated(-hub), Parts[i].Item3));
+            Parts.RemoveRange(from, Parts.Count - from);
+            (Hub, TurnsPerS) = (hub, turnsPerS);
+        }
 
         public readonly List<(Mesh, Transform3D, Color)> Parts = new();   // the body: tints with state
         public readonly List<(Mesh, Transform3D, Color)> Lit = new();     // the parts in the exact accent colour: trim, so they keep it

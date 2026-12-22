@@ -96,6 +96,7 @@ public sealed partial class Colony
     double Trodden(double x0, double y0, double x1, double y1, ReadOnlySpan<double> via, double dist)
     {
         if (dist <= 0 || M.Data.VehicleRules == null) return 1;
+        WalkedOver(x0, y0, x1, y1, via);
         var w = M.World; var r = Roads();
         double cell = VR.Need("wear_cell_m"), foot = VR.Need("wear_foot_t"), gain = VR.Need("walk_road_gain") / 3;
         int gw = (int)Math.Ceiling(w.WidthM / cell), gd = (int)Math.Ceiling(w.DepthM / cell), last = -1;

@@ -99,7 +99,9 @@ public sealed partial class WorldLayer : Node3D
         var toLight = byDay ? Direction(sunEl, az) : Direction(ViewStyle.NightLightElevationDeg, Mathf.DegToRad(200f));
         _sun.LookAtFromPosition(toLight * 100f, Vector3.Zero, Vector3.Up);
         // the beam: the same light on the plain at noon and at five in the afternoon, a little less when the sun sits on the horizon
-        float beam = ViewStyle.DayLightEnergy * Mathf.Lerp(1f, 0.62f, deep);
+        // (light skims flat ground when it comes in low, so the lamp burns stronger for it: the plain keeps its brightness, the walls turn gold)
+        float skim = Mathf.Pow(Mathf.Sin(Mathf.DegToRad(ViewStyle.VisualSunMaxDeg)) / Mathf.Sin(Mathf.DegToRad(Mathf.Max(sunEl, 6f))), 0.6f);
+        float beam = ViewStyle.DayLightEnergy * skim * Mathf.Lerp(1f, 0.62f, deep);
         float swap = byDay ? Mathf.SmoothStep(0.12f, 0.45f, day) : 1f - Mathf.SmoothStep(0.02f, 0.12f, day);   // the sun fades out before the night light comes up elsewhere
         _sun.LightColor = byDay ? ViewStyle.DaySun.Lerp(ViewStyle.LowSun, low).Lerp(ViewStyle.EmberSun, deep * 0.7f).Lerp(ViewStyle.StormHaze, 0.6f * _dust) : ViewStyle.NightLight;
         _sun.LightEnergy = (byDay ? beam : NightSun) * swap * Mathf.Lerp(1f, 0.25f, _dust);
@@ -144,29 +146,32 @@ public sealed partial class WorldLayer : Node3D
 
     /// <summary>The map's ground patches (shallow icy ground): a frosty pale sheet on the ground with a darker rim and a scatter of ice
     /// flecks, so the player sees where an ice drill may stand. Drawn once: the patches never change during a run.</summary>
+    readonly Node3D _rims = new() { Visible = false };
+
+    /// <summary>The ice fields' straight edges, for placing what must stand on one; the ground itself shows only the ice (BaseSheet).</summary>
+    public bool FieldEdges { set => _rims.Visible = value; }
+
     public void Ground(IReadOnlyList<MarsColony.Data.GroundPatch> patches)
     {
         if (patches.Count == 0) return;
-        var sheet = new StandardMaterial3D { AlbedoColor = ViewStyle.IcyGround, Roughness = 0.75f, Transparency = BaseMaterial3D.TransparencyEnum.Alpha };
+        AddChild(_rims);
         var rim = new StandardMaterial3D { AlbedoColor = ViewStyle.IcyGroundRim, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
         var fleck = new StandardMaterial3D { AlbedoColor = ViewStyle.IcyFleck, Roughness = 0.35f };
         var rng = new RandomNumberGenerator { Seed = 21 };
         foreach (var g in patches)
         {
             float w = (float)g.W, d = (float)g.D, x = (float)g.X, z = -(float)g.Y;
-            AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(w, d) }, MaterialOverride = sheet, Position = new Vector3(x, 0.025f, z),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             const float t = 0.35f;   // the rim: four thin strips just inside the edge
             foreach (var (sx, sz, ox, oz) in new[] { (w, t, 0f, d / 2 - t / 2), (w, t, 0f, -d / 2 + t / 2), (t, d, w / 2 - t / 2, 0f), (t, d, -w / 2 + t / 2, 0f) })
-                AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(sx, sz) }, MaterialOverride = rim, Position = new Vector3(x + ox, 0.03f, z + oz),
+                _rims.AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(sx, sz) }, MaterialOverride = rim, Position = new Vector3(x + ox, 0.03f, z + oz),
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             // ice flecks: low pale lumps, about one per 3 m2, merged into one mesh
             var parts = new List<(Mesh, Transform3D, Color)>();
             var lump = new SphereMesh { Radius = 0.5f, Height = 0.3f, RadialSegments = 6, Rings = 3 };
-            int n = (int)(w * d / 3);
+            int n = (int)(w * d / 7);
             for (int i = 0; i < n; i++)
             {
-                float px = x + rng.RandfRange(-w / 2 + 0.6f, w / 2 - 0.6f), pz = z + rng.RandfRange(-d / 2 + 0.6f, d / 2 - 0.6f), r = rng.RandfRange(0.2f, 0.6f);
+                float px = x + rng.RandfRange(-w / 2 + 2f, w / 2 - 2f), pz = z + rng.RandfRange(-d / 2 + 2f, d / 2 - 2f), r = rng.RandfRange(0.12f, 0.5f);
                 parts.Add((lump, new Transform3D(Basis.FromScale(new Vector3(r, r * 0.4f, r * rng.RandfRange(0.6f, 1.2f))), new Vector3(px, 0.02f, pz)), ViewStyle.IcyFleck));
             }
             if (parts.Count > 0) AddChild(new MeshInstance3D { Mesh = MeshMerge.Build(parts), MaterialOverride = fleck, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
