@@ -10,8 +10,9 @@ public sealed record CutSnap(
 
 public sealed record BuildingSnap(
     string Id, string Kind, string Name, string Site, string Band, int Bump,
-    /// <summary>WornOut: every machine it has is broken, so it does nothing (a single broken part is in Wear).</summary>
-    bool WornOut, double PowerW,
+    /// <summary>Least run share of its converters (1 = all running fully), or 1 with none.
+    /// WornOut: every machine it has is broken, so it does nothing (a single broken part is in Wear).</summary>
+    double Run, bool WornOut, double PowerW,
     IReadOnlyList<PartRunSnap> Parts)
 {
     /// <summary>Centre in world metres (x east, y north), turn in degrees, half extents after the turn.</summary>
@@ -451,6 +452,8 @@ public sealed record AirSnap(string Site, double O2Kpa, double Co2Kpa, double N2
 
 public sealed record CrewSnap(int Alive, int Dead, double MinO2, double MinWater, double MinFood, double MinSleep, double MeanSleep)
 {
+    /// <summary>The lowest warmth (1 fine, 0 dead of cold or heat).</summary>
+    public double MinWarm { get; init; } = 1;
     /// <summary>The colony's mood as of the last hour: the mean, its word, how many are low or fed up, and what pulls everyone down most
     /// (MoodTerm.Count: nothing worth a word) with how many feel it.</summary>
     public double Mood { get; init; } = 0.5;

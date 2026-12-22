@@ -50,6 +50,9 @@ public sealed partial class Colony
         double dt = m.Dt;
         double gasR = m.Data.Law("gas_constant"), tempK = m.Data.Law("cabin_temp");
 
+        var run = Enumerable.Repeat(1.0, m.BuildingCount).ToArray();
+        for (int c = 0; c < m.ConvCount; c++)
+            if (_posed) run[m.CBuilding[c]] = Math.Min(run[m.CBuilding[c]], _r.ConvRun[c]);
         var power = new double[m.BuildingCount];
         if (_posed)
             for (int d = 0; d < m.DemandCount; d++)
@@ -155,7 +158,7 @@ public sealed partial class Colony
             int bump = BumpNow(bumpBase, b);   // what it moves, not what was asked
             string? bumped = bumpBase[b] < 0 ? null : m.Spine.Bands[Math.Clamp(bumpBase[b] + bump, 1, m.Bands - 1)];
             buildings.Add(new BuildingSnap(m.BId[b], m.BKind[b], m.BName[b], m.SiteId[m.BSite[b]], m.Spine.Bands[m.BBand[b]],
-                bump, machines[b] > 0 && machinesDead[b] == machines[b], power[b],
+                bump, run[b], machines[b] > 0 && machinesDead[b] == machines[b], power[b],
                 (IReadOnlyList<PartRunSnap>?)parts[b] ?? Array.Empty<PartRunSnap>())
             {
                 X = m.BX[b], Y = m.BY[b], Z = m.BZ[b], RotDeg = m.BRot[b], HalfX = m.BHalfX[b], HalfY = m.BHalfY[b], Indoor = m.BIndoor[b], Ground = groundOf[b], Pool = Array.IndexOf(m.PlBuilding, b) is var pl and >= 0 ? PoolOf(pl) : null,
@@ -258,11 +261,12 @@ public sealed partial class Colony
                 m.NetVolume[no2]));
         }
 
-        double minO2 = 1, minW = 1, minF = 1, minS = 1, sumS = 0; int alive = 0;
+        double minO2 = 1, minW = 1, minF = 1, minS = 1, sumS = 0, minWarm = 1; int alive = 0;
         for (int i = 0; i < _alive.Length; i++)
         {
             if (!_alive[i]) continue;
             alive++;
+            minWarm = Math.Min(minWarm, _nWarm[i]);
             minO2 = Math.Min(minO2, _nO2[i]); minW = Math.Min(minW, _nWater[i]); minF = Math.Min(minF, _nFood[i]);
             minS = Math.Min(minS, _nSleep[i]); sumS += _nSleep[i];
         }
@@ -288,7 +292,7 @@ public sealed partial class Colony
             Log = LogSnapshot(), LastStorm = StormReportSnapshot(), WaterStandard = Plan.StandardOf("water"), FoodStandard = Plan.StandardOf("food"), TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour, DoseLimitMsv = m.DoseLimitMsv,
             Bands = m.Spine.Bands,
             Buildings = buildings, Ground = _sites.Ground, OldPads = _oldPads.Length == 0 ? Array.Empty<LevelPad>() : _oldPads.Chunk(5).Select(p => new LevelPad(p[0], p[1], p[2], p[3], p[4])).ToArray(), Scout = ScoutPicture(), Vehicles = VehicleSnaps(), Sites = ExpeditionSnaps(), Roads = Roads(), Tracks = TracksPicture(), Cuts = cuts, Stores = stores, Air = air,
-            Crew = new CrewSnap(alive, _dead, minO2, minW, minF, minS, alive > 0 ? sumS / alive : 0) { Mood = _moodMean, Feeling = WordOf(_moodMean), LowMoods = _moodLow, MoodCause = (MoodTerm)_moodCause, MoodCauseN = _moodCauseN, BadDays = _badDays, BirthHold = BirthHeldBy(out string birthWhy), BirthWhy = birthWhy, Children = Enumerable.Range(0, _alive.Length).Count(i => _alive[i] && Child(i)),
+            Crew = new CrewSnap(alive, _dead, minO2, minW, minF, minS, alive > 0 ? sumS / alive : 0) { MinWarm = minWarm, Mood = _moodMean, Feeling = WordOf(_moodMean), LowMoods = _moodLow, MoodCause = (MoodTerm)_moodCause, MoodCauseN = _moodCauseN, BadDays = _badDays, BirthHold = BirthHeldBy(out string birthWhy), BirthWhy = birthWhy, Children = Enumerable.Range(0, _alive.Length).Count(i => _alive[i] && Child(i)),
                 BabyBunksShort = Math.Max(0, _siteAlive[0] + DueWithin(0, m.Data.People.Num("birth_bunk_hold_sols") * m.SolS) - BunksOn(0)) },
             Ledger = ledger,
             BatteryFrac = BatteryFrac(),
