@@ -31,7 +31,17 @@ turbine's 300 kg (the old 900 kg was a guess for an Earth refit; NASA's Mars tur
 Reactors keep 50 m from homes, shed their waste heat or are held back, ramp up from cold, and wear. Switching one off, or losing it, drops
 the colony to the starter reactor, the battery and the bands: industry and research stop first, life support last.
 
-RESULTS
+Found on the way: crew kept working in a room that had gone cold until it killed them (the tight start's lab, once a goal sent people to
+research there). Nobody now takes or keeps a seat of their own accord where the air is past the harm line; the player's order still sends them.
+
+## Results (headless, HALE-9's hints followed)
+- Normal start: tall turbine running sol 73, reactor bought sol 150 and running sol 154, battery full from then on.
+- With crew quarters placed at sol 251, 16 of 16 alive past sol 440. Without them everyone is lost at sol 332: the third ship's crew land with
+  no bunks and the CO2 climbs. That is the bunks hint, fixed in its own job, not power.
+- The reactor lost at sol 265 with 16 crew: nobody dead 80 sols later, rooms at 12 to 13 C, battery down to about 20% and 9% at the end.
+- Fission: core bought sol 400 (only if the lab experiments are run, else 28 of 100 MS), plant standing sol 450. On one smelter its eight panels
+  take hundreds of sols. Three panels give 189 kW, eight give 500.
+- 1000 crew on two fission plants, 16 panels and 10 starter units: about 0.5 ms a tick (0.77 before, with 150 small units).
 
 ## Rough edges
 - Old saves do not load: a new kit is a new resource, and a save fits only the layout of stores it was made with. The load screen says so.

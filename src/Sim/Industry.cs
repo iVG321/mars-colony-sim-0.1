@@ -45,6 +45,10 @@ public sealed partial class Colony
         }
     }
 
+    /// <summary>The air in building b is past the cold or hot harm line: nobody takes a seat there on their own, and who has one gets up
+    /// (sitting there drains their warmth until they die). The player's own order still sends them in.</summary>
+    bool RoomHarms(int b) => M.BVolume[b] is >= 0 and var v && (_volT[v] < _coldHarmK || _volT[v] > _hotHarmK);
+
     /// <summary>A plant has work for its crew: one of its converters wants to run (before the crew) and has something in every input.</summary>
     bool PlantReady(int o)
     {
@@ -77,7 +81,7 @@ public sealed partial class Colony
         {
             int o = m.SiteOpList[k];
             int crew = _oCrew[o] - (o == ownO ? 1 : 0);
-            if ((mask & 1 << m.OWork[o]) == 0 || crew >= m.OSeats[o] || !PlantReady(o)) continue;
+            if ((mask & 1 << m.OWork[o]) == 0 || crew >= m.OSeats[o] || !PlantReady(o) || RoomHarms(m.OBuilding[o])) continue;
             int band = PlantBand(o);
             if (HeldOutside(m.OBuilding[o], band)) continue;
             double fill = (double)crew / m.OSeats[o];
