@@ -811,12 +811,9 @@ public static class Loader
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
         var r = doc.RootElement;
-        var num = new Dictionary<string, double>(StringComparer.Ordinal);
-        foreach (var p in r.EnumerateObject())
-            if (p.Value.ValueKind == JsonValueKind.Object && p.Value.TryGetProperty("value", out var v)) num[p.Name] = v.GetDouble();
         return new CrewDef
         {
-            Num = num,
+            Num = Valued(r),
             FirstNames = r.GetProperty("first_names").EnumerateArray().Select(x => x.GetString()!).ToArray(),
             LastNames = r.GetProperty("last_names").EnumerateArray().Select(x => x.GetString()!).ToArray(),
         };
@@ -826,9 +823,6 @@ public static class Loader
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
         var r = doc.RootElement;
-        var num = new Dictionary<string, double>(StringComparer.Ordinal);
-        foreach (var p in r.EnumerateObject())
-            if (p.Value.ValueKind == JsonValueKind.Object && p.Value.TryGetProperty("value", out var v)) num[p.Name] = v.GetDouble();
         var traits = new List<TraitDef>();
         foreach (var t in r.GetProperty("traits").EnumerateObject())
         {
@@ -842,7 +836,7 @@ public static class Loader
         foreach (var t in traits)
             foreach (var c in t.Clash) if (!traits.Any(x => x.Id == c)) throw new DataException($"people.json: trait '{t.Id}' clashes with '{c}', which is not there");
         if (traits.Count is 0 or > 200) throw new DataException("people.json: 1 to 200 traits");
-        return new PeopleDef { Values = num, Traits = traits, BornNames = r.GetProperty("born_names").EnumerateArray().Select(x => x.GetString()!).ToList() };
+        return new PeopleDef { Values = Valued(r), Traits = traits, BornNames = r.GetProperty("born_names").EnumerateArray().Select(x => x.GetString()!).ToList() };
     }
 
     static Dictionary<string, string> Strings(JsonElement e)
@@ -850,6 +844,14 @@ public static class Loader
         var d = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var p in e.EnumerateObject())
             if (p.Name != "note" && p.Value.ValueKind == JsonValueKind.String) d[p.Name] = p.Value.GetString()!;
+        return d;
+    }
+
+    static Dictionary<string, double> Valued(JsonElement e)
+    {
+        var d = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var p in e.EnumerateObject())
+            if (p.Value.ValueKind == JsonValueKind.Object && p.Value.TryGetProperty("value", out var v)) d[p.Name] = v.GetDouble();
         return d;
     }
 
