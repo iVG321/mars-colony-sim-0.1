@@ -126,7 +126,8 @@ public sealed partial class Colony
         const double dt = 3600;
         double sol = m.SolS;
         double K(string key) => 1 - Math.Exp(-dt / (p.Num(key) * sol));
-        bool night = IsNight(LocalHourAt(t));
+        bool nightDay = IsNight(LocalHourAt(t)), nightLate = IsNight((LocalHourAt(t) - _nightShiftH + 24.0) % 24.0);   // bedtime, for each shift
+        double ration = p.Num(Plan.StandardOf("food") switch { 0 => "ration_sparing", 2 => "ration_generous", _ => "ration_normal" });
 
         // the colony's own: storm fever, the last deaths and goals, fresh food per site
         double feverS = p.Num("storm_fever_sols") * sol;
@@ -155,7 +156,7 @@ public sealed partial class Colony
         {
             if (!_alive[i]) continue;
             _homeHeads[HomeOf(i)]++;
-            if (FreeNow(i, night) && VolumeAt(i) is var v && v >= 0) _volFree[v]++;
+            if (FreeNow(i, _cNight[i] ? nightLate : nightDay) && VolumeAt(i) is var v && v >= 0) _volFree[v]++;
         }
 
         double content = p.Num("content"), meet = 1 - Math.Exp(-dt / (p.Num("company_meet_h") * 3600)), fade = K("company_fade_sols"), comfortK = K("comfort_settle_sols"), cleanK = K("clean_settle_sols"), moodK = K("mood_settle_sols"), fitK = K("exercise_fade_sols"), fitPull = p.Num("exercise_high");
@@ -175,7 +176,7 @@ public sealed partial class Colony
             if (!_alive[i]) continue;
             int home = HomeOf(i), at = i * MoodTerms;
             // company: free time in a room with someone else who has some
-            bool meets = FreeNow(i, night) && VolumeAt(i) is var v && v >= 0 && _volFree[v] > 1;
+            bool meets = FreeNow(i, _cNight[i] ? nightLate : nightDay) && VolumeAt(i) is var v && v >= 0 && _volFree[v] > 1;
             _nCompany[i] += meets ? (1 - _nCompany[i]) * meet : -_nCompany[i] * fade;
             // comfort: a bunk of their own, room to live in, a home that is warm
             double less1 = _bed[i] < 0 ? noBunk : 0;
@@ -191,6 +192,7 @@ public sealed partial class Colony
             void Set(MoodTerm term, double x) { pulls[at + (int)term] = (float)x; }
             double comfort = Felt(i, 3, Pull(3, _nComfort[i])), less = less1 + less2 + less3 + less4;
             Set(MoodTerm.Food, Felt(i, 0, Pull(0, _nFood[i])));
+            if (ration != 0) Set(MoodTerm.Ration, Felt(i, 0, ration));
             Set(MoodTerm.Water, Felt(i, 1, Pull(1, _nWater[i])));
             Set(MoodTerm.Rest, Felt(i, 2, Pull(2, _nSleep[i])));
             if (comfort >= 0 || less <= 0) Set(MoodTerm.Comfort, comfort);
@@ -221,7 +223,7 @@ public sealed partial class Colony
             if (_mood[i] < lowAt) _moodLow++;
         }
         _moodPull = pulls;
-        BadDays(t, dt, night, alive);
+        BadDays(t, dt, alive);
         _moodMean = alive > 0 ? total / alive : 0;
         // the biggest thing on everyone's mind: what pulls the colony down most, if it is worth a word
         int worst = 0;
@@ -234,7 +236,7 @@ public sealed partial class Colony
     bool BadDay(int i) => _badTill[i] > 0;
 
     /// <summary>Who has been fed up too long downs tools for a sol; who has had their day off goes back, a little better for it.</summary>
-    void BadDays(double t, double dt, bool night, int alive)
+    void BadDays(double t, double dt, int alive)
     {
         var p = M.Data.People;
         double below = p.Num("bad_day_below"), after = p.Num("bad_day_after_sols") * M.SolS, len = p.Num("bad_day_sols") * M.SolS;
@@ -250,7 +252,6 @@ public sealed partial class Colony
             if (BadDay(i)) { on++; continue; }
             _lowS[i] = _mood[i] < below ? _lowS[i] + dt : 0;
         }
-        if (night) return; // it starts in the morning
         for (int i = 0; i < _mood.Length && on < most; i++)
         {
             if (!_alive[i] || BadDay(i) || _lowS[i] < after || t < _badRest[i] || _cCarry[i] > 0 || Ordered(i) || _cJob[i] is JobPatch or JobShelter or JobDrive) continue;

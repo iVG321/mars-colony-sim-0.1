@@ -70,6 +70,12 @@ public sealed record VehicleSnap(string Id, string Kind, string Name, string Sit
     public string? DriverName { get; init; }
     public bool Aboard { get; init; }
     public bool HasSeat { get; init; }
+    /// <summary>Seats, the driver's counted; who rides along now; whether it levels ground, and whether they sit in a closed cabin.</summary>
+    public int Seats { get; init; }
+    public int[] Riders { get; init; } = Array.Empty<int>();
+    public string[] RiderNames { get; init; } = Array.Empty<string>();
+    public bool Blade { get; init; }
+    public bool Cabin { get; init; }
     /// <summary>Its ground radar's strip either side of its tracks (m), 0 without one.</summary>
     public double Radar { get; init; }
     public double[] Route { get; init; } = Array.Empty<double>();

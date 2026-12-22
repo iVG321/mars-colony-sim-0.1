@@ -357,5 +357,62 @@
         "note": "Placeholder"
       }
     ]
+  },
+
+  "storage_yard": {
+    "header": {
+      "name": "Storage yard",
+      "low": true,
+      "footprint": [
+        6,
+        4
+      ],
+      "clearance": {
+        "all": 1.5
+      },
+      "ports": [],
+      "build_cost": {
+        "kit_kg": 0,
+        "crates": 2,
+        "parts_kg": 60,
+        "crew_hours": 6,
+        "crew": 2,
+        "power_kw": 0.2
+      },
+      "build_note": "Levelled ground, low steel racks and a tarpaulin: 60 kg of parts, 6 crew-hours (placeholders)",
+      "menu": "industry",
+      "blurb": "Racks in the open for steel, building parts, bricks, polymer and spares. Put it beside what makes them or beside where you build: the crew carry less far, and full racks no longer stop a plant.",
+      "unlock": "ws",
+      "model": "storage_yard",
+      "source": "The old game's stockpiles (SimStockpiles.cs): a place the player chose for Mars-made goods"
+    },
+    "parts": [
+      {
+        "part": "store",
+        "resource": "steel",
+        "capacity_kg": 2000
+      },
+      {
+        "part": "store",
+        "resource": "parts",
+        "capacity_kg": 1000
+      },
+      {
+        "part": "store",
+        "resource": "bricks",
+        "capacity_kg": 6000
+      },
+      {
+        "part": "store",
+        "resource": "polymer",
+        "capacity_kg": 500
+      },
+      {
+        "part": "store",
+        "resource": "spares",
+        "capacity_kg": 400,
+        "note": "All capacities are placeholders"
+      }
+    ]
   }
 }

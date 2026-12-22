@@ -19,6 +19,7 @@ public static partial class Deck
         {
             new("Battery", string.Format(Inv, "{0:0}% · {1:0.0} kWh", v.ChargeFrac * 100, v.ChargeJ / 3.6e6), v.ChargeFrac < 0.3 ? Tone.Warning : Tone.Calm, "Charges on a pad (the pad's charger is a demand in the life support band)"),
             new("Driver", v.DriverName ?? (v.HasSeat ? "none" : "drives itself"), Tone.Calm, "A colonist who does drive work takes the seat when it has a trip, like a plant seat"),
+            new("Seats", v.Seats > 1 ? v.RiderNames.Length > 0 ? "with " + string.Join(", ", v.RiderNames) : $"{v.Seats}" : v.HasSeat ? "1" : "none", Tone.Calm, v.Seats > 1 ? "Up to three more come along when there is work at the other end, and all of them work there. Never more than half the people here" : "Only the driver rides in it"),
             new("Driven", string.Format(Inv, "{0:0.0} km", v.OdometerM / 1000)),
         };
         if (v.CargoCapKg > 0)
@@ -30,6 +31,7 @@ public static partial class Deck
             if (v.HaulFrom != null || v.HaulTo != null)
                 state.Add(new DeckRow("Haul", (v.HaulFrom != null ? (s.Buildings.FirstOrDefault(b => b.Id == v.HaulFrom)?.Name ?? v.HaulFrom) + " → " : "→ ") + (to ?? "base")));
         }
+        if (v.Blade) state.Add(new DeckRow("Blade", v.Status.StartsWith("levelling", StringComparison.Ordinal) ? "at work" : "ready", Tone.Good, "It goes to a new building's site by itself and levels the ground, as fast as twelve people"));
         if (v.Waits != null) state.Add(new DeckRow("Not out", v.Waits, Tone.Notice, "Something out there waits for it, and this is what holds it"));
         if (v.KeepsToTracks)
             state.Add(new DeckRow("Follows tracks", !double.IsNaN(v.TrackShare) ? string.Format(Inv, "{0:0}% of this leg", v.TrackShare * 100) : s.Roads is { } rd && rd.LengthM[2] > 0 ? string.Format(Inv, "{0:0.0} km worn", rd.LengthM[2] / 1000) : "none worn yet",

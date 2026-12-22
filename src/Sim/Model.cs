@@ -421,7 +421,7 @@ internal sealed class Model
                     if (!down)
                     {
                         if (def.KitResource != null) Mat(R(def.KitResource), def.Cost.KitKg, Math.Min(def.Cost.KitKg / Math.Max(1, def.Cost.Crates), carry), true);
-                        foreach (var (res, kg) in def.Cost.Local.OrderBy(x => x.Key, StringComparer.Ordinal)) Mat(R(res), kg, carry, false);
+                        foreach (var (res, kg) in def.Cost.At(PipeKm(def, pb.X, pb.Y, SiteX[s], SiteY[s])).Local.OrderBy(x => x.Key, StringComparer.Ordinal)) Mat(R(res), kg, carry, false);
                     }
                     wM1.Add(mW.Count);
                     // digging: the ground moved (dig_m3) at crew.json dig_m3_per_crew_h adds to the crew hours; the spoil left over goes to the
@@ -549,6 +549,9 @@ internal sealed class Model
                             cPool.Add(def.Special?.Kind == "melt_pool" ? plB.Count - 1 : -1); cKeeps.Add(part.Get("keeps", 0) > 0);
                             cMin.Add(part.Get("min_load", Spine.MinLoadDefault));
                             var (ins, outs) = Rates.ConverterFlows(data, part);
+                            // a pipe: warming it draws more the longer it is, and what comes out of it comes out at the site
+                            bool toSite = part.Get("to_site", 0) > 0;
+                            if (part.Get("power_kw_per_km", 0) is var perKm and > 0) { double more = perKm * 1000 * PipeKm(def, pb.X, pb.Y, SiteX[s], SiteY[s]); ins = ins.Select(f => f.Resource == "power" ? f with { PerSecond = f.PerSecond + more } : f).ToList(); }
                             double massIn = 0, massOut = 0;
                             cInS.Add(inRes.Count);
                             foreach (var f in ins)
@@ -572,7 +575,7 @@ internal sealed class Model
                                 if (ResKind[r] == ResourceKind.Energy) throw new DataException($"{def.Id}: power out of a converter is not in M1");
                                 double rate = f.PerSecond;
                                 if (split is { } sp) rate = f.Resource == def.SplitWater ? sp.Total * sp.Frac : f.Resource == def.SplitRest ? sp.Total * (1 - sp.Frac) : rate;
-                                outNet.Add(NetOf(r)); outVent.Add(-1); outRate.Add(rate); massOut += rate;
+                                outNet.Add(toSite ? SiteNet[s, r] : NetOf(r)); outVent.Add(-1); outRate.Add(rate); massOut += rate;
                             }
                             cOutC.Add(outNet.Count - cOutS[c]);
                             if (Math.Abs(massIn - massOut) > 1e-12 * Math.Max(1e-9, massIn))
@@ -1169,6 +1172,10 @@ internal sealed class Model
         }
     }
     readonly object _driveGate = new();
+    /// <summary>A pipe's length (km): from where its pump house stands to its site's landing spot. 0 for anything else.</summary>
+    public static double PipeKm(BuildingDef def, double x, double y, double siteX, double siteY)
+        => def.PipesHome ? Math.Sqrt((x - siteX) * (x - siteX) + (y - siteY) * (y - siteY)) / 1000 : 0;
+
     /// <summary>How far a vehicle keeps off a building's footprint (rules.building_clear_m).</summary>
     public static double DriveGrow(GameData data) => data.VehicleRules?.Need("building_clear_m") ?? 0;
 

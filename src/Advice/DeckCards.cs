@@ -49,6 +49,7 @@ public static partial class Deck
     static (string, Tone) BuildingState(BuildingSnap b, List<CutSnap> cuts)
         => b.Hole is { } hole ? (hole switch { HolePhase.Open => "Hull holed", HolePhase.Shut => "Holed, shut", HolePhase.Curing => "Patch curing", _ => "Filling with air" }, hole <= HolePhase.Shut ? Tone.Critical : Tone.Notice)
             : b.WornOut ? ("Broken", Tone.Critical) : b.Wear.Any(w => w.Broken) ? ("Part broken", Tone.Critical)
+            : b.Room is { Stage: not RoomStage.InUse } room ? (RoomWord(room.Stage), Tone.Notice)
             : b.ShutDown ? ("Shut down", Tone.Notice) : b.Off ? (b.Beds > 0 ? "Off, heat stays on" : "Switched off", Tone.Notice)
             : Why.WarmingUp(b) ? ("Warming up", Tone.Good)
             : b.Heat is { } hv && (hv.TempK < hv.LifeSupportFloorK - 0.5 || hv.TempK > hv.CoolAboveK + 2) ? (hv.TempK < hv.LifeSupportFloorK ? "Cold" : "Hot", Tone.Warning)
@@ -113,6 +114,7 @@ public static partial class Deck
     {
         var rows = new List<DeckRow>();
         // what it is short of, once per thing
+        if (b.PipeKm > 0 && cuts.FirstOrDefault(c => c.Resource == "water_clean") is { } wet) { rows.Add(new DeckRow("Water", Why.PipeWords(wet), Tone.Calm, "It carries whatever its well makes, and rests in between")); cuts = cuts.Where(c => c.Resource != "water_clean").ToList(); }
         foreach (var g in cuts.Where(c => c.Reason != CutWhy.InputShort && c.AskedPerS > 0).GroupBy(c => c.Resource))
             rows.Add(new DeckRow($"Short of {Why.Res(b.Labels, g.Key)}", string.Format(Inv, "gets {0:0}%", g.Sum(c => c.GotPerS) / g.Sum(c => c.AskedPerS) * 100), Tone.Warning,
                 string.Join("\n", g.Select(c => $"{c.Part}: {Flow(c.Resource, c.GotPerS)} of {Flow(c.Resource, c.AskedPerS)}"))));
@@ -168,6 +170,7 @@ public static partial class Deck
         {
             rows.Add(new DeckRow("Number", "", Tone.Calm, "How many work here. The colony picks who, and they stay. To name somebody yourself, pick them and right click this building") { Keys = StaffKeys(b) });
             if (CareRow(b) is { } care) rows.Add(care);
+            if (NightRow(b) is { } late) rows.Add(late);
         }
         else if (here.Count == 0 && coming.Count == 0) return null;
         const int most = 5;
@@ -281,10 +284,12 @@ public static partial class Deck
         foreach (var l in s.Labels.Values.Where(l => l.Tip.Length > 0))
             if (st.TryGetValue(l.Id, out var x) && x.Capacity > 0) plants.Add(Store(x, l.Tip));
 
-        var cols = new List<DeckColumn> { new("CREW", crew), new("POWER", power), new("STORES", stores) };
+        var cols = new List<DeckColumn> { new("CREW", crew), Standards(s), new("POWER", power), new("STORES", stores) };
         if (plants.Count > 0) cols.Add(new DeckColumn("MARS-MADE", plants));
-        if (s.Volumes.Count > 0)
-            cols.Add(new DeckColumn("COLDEST ROOMS", s.Volumes.OrderBy(v => v.TempK).Take(3).Select(v => new DeckRow(v.Name, string.Format(Inv, "{0:0} °C", v.TempK - 273.15), TempTone(v.TempK, null), HeatTip(v)))
+        var closed = s.Buildings.Where(b => b.Room is { Stage: not RoomStage.InUse }).Select(b => b.Name).ToHashSet(StringComparer.Ordinal);
+        if (StormColumn(s, f) is { } storm) cols.Add(storm);
+        else if (s.Volumes.Count > 0)
+            cols.Add(new DeckColumn("COLDEST ROOMS", s.Volumes.Where(v => !closed.Contains(v.Name)).OrderBy(v => v.TempK).Take(3).Select(v => new DeckRow(v.Name, string.Format(Inv, "{0:0} °C", v.TempK - 273.15), TempTone(v.TempK, null), HeatTip(v)))
                 .Append(new DeckRow("Outside", string.Format(Inv, "{0:0} °C", s.OutsideK - 273.15))).ToList()));
         return cols;
     }

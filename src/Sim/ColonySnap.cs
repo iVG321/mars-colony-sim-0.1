@@ -95,7 +95,8 @@ public sealed partial class Colony
         // the band a bump moves: the first part of the building outside life support (nothing bumps into or out of it)
         var bumpBase = BumpBase();
         var tenders = new int[m.BuildingCount]; var kept = new int[m.BuildingCount];
-        for (int i = 0; i < _alive.Length; i++) if (_alive[i] && (SeatOf(i) is var named and >= 0 ? named : PostOf(i)) is var kb and >= 0) kept[kb]++;
+        var keptNight = new int[m.BuildingCount];
+        for (int i = 0; i < _alive.Length; i++) if (_alive[i] && (SeatOf(i) is var named and >= 0 ? named : PostOf(i)) is var kb and >= 0) (_cNight[i] ? keptNight : kept)[kb]++;
         for (int i = 0; i < _alive.Length; i++)
             if (_alive[i] && _cJob[i] == JobTend && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i]) tenders[_cFor[i]]++;
         if (m.WorkCount > 0) CountWork(); // the counts as they stand now (the step's own were taken before the colonists moved)
@@ -166,7 +167,7 @@ public sealed partial class Colony
             {
                 X = m.BX[b], Y = m.BY[b], Z = m.BZ[b], RotDeg = m.BRot[b], HalfX = m.BHalfX[b], HalfY = m.BHalfY[b], Indoor = m.BIndoor[b], Ground = groundOf[b], Pool = Array.IndexOf(m.PlBuilding, b) is var pl and >= 0 ? PoolOf(pl) : null,
                 Lock = m.BAirlock[b] is int la and >= 0 ? new LockSnap(m.APorts[la], Math.Min(_lockQueue[la], m.APorts[la]), Math.Max(0, _lockQueue[la] - m.APorts[la]), _lockDone[la], m.ACycleS[la], _lockWaitS[la]) : null,
-                Off = Plan.IsOff(m.BId[b]), Switchable = m.BSwitchable[b], OwnGrid = m.BField[b], FieldOf = m.BFieldOf[b].Length > 0 ? m.BFieldOf[b] : null, BumpedBand = bumped,
+                Off = Plan.IsOff(m.BId[b]), Switchable = m.BSwitchable[b], OwnGrid = m.BField[b], PipeKm = m.BField[b] ? Model.PipeKm(m.Data.Buildings[m.BKind[b]], m.BX[b], m.BY[b], m.SiteX[m.BSite[b]], m.SiteY[m.BSite[b]]) : 0, PipeX = m.SiteX[m.BSite[b]], PipeY = m.SiteY[m.BSite[b]], FieldOf = m.BFieldOf[b].Length > 0 ? m.BFieldOf[b] : null, BumpedBand = bumped,
                 Flows = (IReadOnlyList<FlowSnap>?)flows[b] ?? Array.Empty<FlowSnap>(),
                 Stores = (IReadOnlyList<StoreSnap>?)own[b] ?? Array.Empty<StoreSnap>(),
                 Work = m.BWork[b] >= 0 ? WorkOf(m.BWork[b]) : null,
@@ -174,7 +175,7 @@ public sealed partial class Colony
                 OperateSeats = m.BOperate[b] >= 0 ? m.OSeats[m.BOperate[b]] : 0,
                 Operating = m.BOperate[b] >= 0 ? _oAt[m.BOperate[b]] : 0,
                 OperateComing = m.BOperate[b] >= 0 ? _oCrew[m.BOperate[b]] - _oAt[m.BOperate[b]] : 0,
-                Staff = m.BOperate[b] >= 0 ? Math.Min(Plan.StaffOf(m.BId[b]), m.OSeats[m.BOperate[b]]) : -1, Staffed = kept[b],
+                Staff = m.BOperate[b] >= 0 ? Math.Min(Plan.StaffOf(m.BId[b]), m.OSeats[m.BOperate[b]]) : -1, Staffed = kept[b], NightStaff = m.BOperate[b] is var ns and >= 0 && _oNight[ns] > 0 ? _oNight[ns] : 0, NightStaffed = keptNight[b], Room = StoredSnap(b),
                 Care = m.BOperate[b] is var co and >= 0 && LookedAfter(co) ? (_oCare[co], SeatShare(co), m.OEmptyRun[co]) : null,
                 OperateWork = m.BOperate[b] >= 0 ? WorkKind.Names[m.OWork[m.BOperate[b]]] : "operate",
                 Wear = (IReadOnlyList<WearSnap>?)wearBy[b] ?? Array.Empty<WearSnap>(),
@@ -183,7 +184,7 @@ public sealed partial class Colony
                 ViewOpen = m.BOpen[b],
                 Beds = m.BPlace[b] >= 0 ? (int)Math.Round(m.PSeats[m.BPlace[b]]) : 0,
                 BedsTaken = m.BPlace[b] >= 0 && m.BPlace[b] < _placeTaken.Length ? _placeTaken[m.BPlace[b]] : 0,
-                Hole = _hoB.Length > 0 && Array.IndexOf(_hoB, b) is var hole and >= 0 ? (_hoPhase[hole] != HoleBare ? (HolePhase)_hoPhase[hole] : m.BShut[b] ? HolePhase.Shut : HolePhase.Open) : null, ShutDown = ShutDown(b),
+                Hole = _hoB.Length > 0 && Array.IndexOf(_hoB, b) is var hole and >= 0 ? (_hoPhase[hole] != HoleBare ? (HolePhase)_hoPhase[hole] : m.BShut[b] ? HolePhase.Shut : HolePhase.Open) : null, ShutDown = ShutDown(b) || StoredAt(b) >= 0,
                 CoverM = Rates.CoverM(m.Data.Buildings[m.BKind[b]]), ShieldGcm2 = m.BShieldGcm2[b], DoseMsvYr = m.BDoseMsvYr[b], OpenDoseMsvYr = m.OpenDoseMsvYr,
             });
         }
@@ -200,7 +201,7 @@ public sealed partial class Colony
                 Via = _cViaN[i] > 0 && _cPhase[i] == OnLeg ? _cVia.AsSpan(i * ViaMax * 2, 2 * _cViaN[i]).ToArray() : null,
                 CarryKg = _cCarry[i], JobFor = _cFor[i] >= 0 ? m.BId[_cFor[i]] : null, Warm = _nWarm[i],
                 HomeK = m.BVolume[HomeOf(i)] >= 0 ? _volT[m.BVolume[HomeOf(i)]] : double.NaN,
-                HasBed = _bed[i] >= 0, WorkSpeed = _alive[i] ? WorkSpeed(i) : 0, Napping = _cNap[i] && !IsNight(LocalHour), DoseMsv = _doseMsv[i],
+                HasBed = _bed[i] >= 0, WorkSpeed = _alive[i] ? WorkSpeed(i) : 0, Napping = _cNap[i] && !OwnNight(i, _time), ShiftH = _cNight[i] ? _nightShiftH : 0, DoseMsv = _doseMsv[i],
                 DoseRateMsvYr = _cOut[i] || _cPhase[i] == Riding || _cAt[i] < 0 ? m.OpenDoseMsvYr + FlareMsvYr(_time) : m.BDoseMsvYr[_cAt[i]] + FlareMsvYr(_time) * m.BFlareShare[_cAt[i]],
                 FlareMsv = _cFlare[i], Sick = Sick(i),
                 Mood = _mood[i], MoodTo = MoodTo(i), Feeling = WordOf(_mood[i]), Pulls = new ArraySegment<float>(_moodPull, i * MoodTerms, MoodTerms),
@@ -212,7 +213,7 @@ public sealed partial class Colony
                 Company = _nCompany[i], Comfort = _nComfort[i], Clean = _nClean[i], BuildSpeed = _alive[i] ? SpiritSpeed(i) : 0,
                 Traits = m.Data.People.Of(_trait[2 * i], _trait[2 * i + 1]),
                 ByYou = _cByYou[i] >= 0, Job = (CrewJob)_cJob[i], OrderWaiting = _cOrderKind[i] != OrderNone,
-                NextMealH = NextMealH(i, _time), BedH = _sleepFrom,
+                NextMealH = LocalOf(i, NextMealH(i, _time)), BedH = LocalOf(i, _sleepFrom),
                 Priorities = _cPrio.Length >= (i + 1) * W ? new ArraySegment<byte>(_cPrio, i * W, W) : Array.Empty<byte>(),
                 OrderAt = OrderPoint(i), ToSpot = _cSpot[i] && _cJob[i] == JobGo, SurveyShare = SurveyShare(i, _time),
                 OrderForId = _cOrderFor[i] >= 0 ? m.BId[_cOrderFor[i]] : null,
@@ -297,7 +298,7 @@ public sealed partial class Colony
         return new ColonySnapshot
         {
             HomeNightW = homeNightW, NightH = nightH,
-            Tick = _tick, TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour, DoseLimitMsv = m.DoseLimitMsv,
+            Log = LogSnapshot(), LastStorm = StormReportSnapshot(), WaterStandard = Plan.StandardOf("water"), FoodStandard = Plan.StandardOf("food"), Tick = _tick, TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour, DoseLimitMsv = m.DoseLimitMsv,
             Bands = m.Spine.Bands,
             Buildings = buildings, Ground = _sites.Ground, OldPads = _oldPads.Length == 0 ? Array.Empty<LevelPad>() : _oldPads.Chunk(5).Select(p => new LevelPad(p[0], p[1], p[2], p[3], p[4])).ToArray(), Scout = ScoutPicture(), Vehicles = VehicleSnaps(), Sites = ExpeditionSnaps(), Roads = Roads(), Tracks = TracksPicture(), Cuts = cuts, Stores = stores, Air = air,
             Crew = new CrewSnap(alive, _dead, minO2, minW, minF, minS, alive > 0 ? sumS / alive : 0) { MinWarm = minWarm, Mood = _moodMean, Feeling = WordOf(_moodMean), LowMoods = _moodLow, MoodCause = (MoodTerm)_moodCause, MoodCauseN = _moodCauseN, BadDays = _badDays, BirthHold = BirthHeldBy(out string birthWhy), BirthWhy = birthWhy, Children = Enumerable.Range(0, _alive.Length).Count(i => _alive[i] && Child(i)),
@@ -395,7 +396,7 @@ public sealed partial class Colony
             if (alive == 0 || m.CrewDemandO2[s] < 0) continue;
             int owner = m.DOwner[m.CrewDemandO2[s]];
             double gO2 = Share(m.CrewDemandO2[s]), gW = Share(m.CrewDemandWater[s]), gF = Share(m.CrewDemandFood[s]);
-            Add(owner, "Bodies", "co2", alive * (gO2 * m.CrewO2 + gF * m.CrewCo2FromFood));
+            Add(owner, "Bodies", "co2", alive * (gO2 * m.CrewO2 + gF * Portion * m.CrewCo2FromFood));
             Add(owner, "Bodies", "water_dirty", alive * (gW * m.CrewWater + gF * m.CrewMetabolicWater));
             Add(owner, "Bodies", "waste", alive * gF * m.CrewSolids);
         }

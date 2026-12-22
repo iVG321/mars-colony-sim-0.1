@@ -37,14 +37,14 @@ public sealed partial class DeckBody : Control
     string _tab = "colony";
     bool _nothing = true;
     bool _hintGold;
-    static readonly string[] TabIds = { "colony", "needs", "power", "goals", "earth", "build", "workers", "jobs" };
+    static readonly string[] TabIds = { "colony", "needs", "power", "goals", "earth", "build", "workers", "jobs", "log" };
 
     public string Tab => _tab;
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Pass;
-        foreach (var (id, label) in new[] { ("colony", "Colony"), ("needs", "Needs you"), ("power", "Power"), ("goals", "Goals"), ("earth", "Earth"), ("build", "Build"), ("workers", "Workers"), ("jobs", "Jobs") })
+        foreach (var (id, label) in new[] { ("colony", "Colony"), ("needs", "Needs you"), ("power", "Power"), ("goals", "Goals"), ("earth", "Earth"), ("build", "Build"), ("workers", "Workers"), ("jobs", "Jobs"), ("log", "Log") })
         {
             var b = new Button { Text = label, ToggleMode = true, FocusMode = FocusModeEnum.None };
             string tab = id;
@@ -178,6 +178,7 @@ public sealed partial class DeckBody : Control
             "build" => placing != null ? "" : "Click one, then click the ground. The crew do the rest.",
             "power" => "When power runs short, the left goes first. Click a building to move it.",
             "workers" => "Set how many work where. The colony picks who, and they stay.",
+            "log" => "What happened here, newest first.",
             "jobs" => "Click a word to change it. Click a heading to change everyone.",
             _ => "Hover the numbers up top for more.",
         });
@@ -196,7 +197,7 @@ public sealed partial class DeckBody : Control
             "jobs" => _jobs.WantFor(jobs.Count),
             "workers" => _staff.WantFor(work.Count),
             "goals" => _columns.WantFor(goals, w),
-            "power" => _columns.WantFor(colony, w),
+            "power" or "log" => _columns.WantFor(colony, w),
             _ => Small ? _columns.WantFor(new[] { new DeckColumn("", Enumerable.Repeat(new DeckRow("x", "0"), 4).ToList()) }, w) : 0,   // a small window: four rows of the colony, not three
         };
         want = want <= 0 ? 0 : Math.Min(want, room) + tabTop;

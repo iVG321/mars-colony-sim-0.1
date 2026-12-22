@@ -295,10 +295,11 @@ public sealed partial class Colony
         if (need <= 0 || _labDoneS < need) return;
         string job = _labJob;
         _labJob = ""; _labDoneS = _labDrawnKg = _labBurnedKg = 0; _labRate = 0;
-        if (job.StartsWith("node:", StringComparison.Ordinal)) _tDone = _tDone.Append(job[5..]).ToArray();
+        if (job.StartsWith("node:", StringComparison.Ordinal)) { _tDone = _tDone.Append(job[5..]).ToArray(); Note(LogKind.Researched, Tk.Index.TryGetValue(job[5..], out int at) ? Tk.Nodes[at].Label : job[5..]); }
         else if (Exp(job[4..]) is { } e)
         {
             _xDone = _xDone.Append(e.Id).ToArray();
+            Note(LogKind.Experiment, e.Label);
             _points += e.Points;
             PayIn(e.Points * Tk.PointsToMs);
         }

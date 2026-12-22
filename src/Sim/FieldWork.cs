@@ -48,6 +48,7 @@ public sealed partial class Colony
     /// trailer is on its way to the sites that lack it, in order.</summary>
     void CountFieldWork()
     {
+        CountBlades();
         var m = M; int nr = m.ResId.Length;
         for (int v = 0; v < VehicleCount; v++)
         {
@@ -64,7 +65,7 @@ public sealed partial class Colony
                     for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++)
                     { double x = Math.Min(_packLeft[m.MRes[k]], MatRoom(k)); _mInflight[k] += x; _packLeft[m.MRes[k]] -= x; }
                 if (!there || seated || !CanProgress(w)) continue;
-                _wBuilders[w]++; _wWorkers[w]++; _wSpeed[w] += SpiritSpeed(_vDriver[v]);
+                for (int h = HandsOf(v) - 1; h >= 0; h--) { _wBuilders[w]++; _wWorkers[w]++; _wSpeed[w] += SpiritSpeed(_hands[h]); }
                 seated = true;
             }
         }
@@ -89,6 +90,7 @@ public sealed partial class Colony
             int at = DriverWorksAt(v), to = FieldStage(_vHaul[v]) ? Array.IndexOf(m.BId, _vHaulTo[v]) : -1;
             if (at < 0 && to < 0) continue;
             double spares = to >= 0 ? _vCargo[v * nr + m.ResSpares] : 0;
+            int hands = at >= 0 ? HandsOf(v) : 0;   // each takes a job
             bool busy = at >= 0 && SiteWaits(at);
             int site = _vSite[v];
             for (int k = m.SiteJobStart[site]; k < m.SiteJobStart[site + 1]; k++)
@@ -97,8 +99,8 @@ public sealed partial class Colony
                 if (b < 0 || !m.BRide[b] || !SameStop(b, at >= 0 ? at : to)) continue;
                 if (to >= 0 && spares > 0) { double x = Math.Min(spares, SparesShort(j)); _jInflight[j] += x; spares -= x; }
                 if (at < 0 || busy || !JobOpen(j) || !SparesIn(j)) continue;
-                _jCrew[j]++; _jWorkers[j]++; _jSpeed[j] += WorkSpeed(_vDriver[v]);
-                busy = true;
+                _jCrew[j]++; _jWorkers[j]++; _jSpeed[j] += WorkSpeed(_hands[--hands]);
+                busy = hands == 0;
             }
         }
     }
@@ -323,7 +325,7 @@ public sealed partial class Colony
     bool HomeTime(int v, double tEnd)
     {
         double driveS = HomeM(v, _vX[v], _vY[v]) / CarFor(v).Speed;
-        return ToDarkS(tEnd) <= driveS || IsNight(LocalHourAt(tEnd + driveS));
+        return !KindOf(v).DrivesAtNight && ToDarkS(tEnd) <= driveS || IsNight(LocalHourAt(tEnd + driveS));
     }
 
     /// <summary>Daylight left (s), less the margin the route card keeps too.</summary>

@@ -37,6 +37,7 @@ public sealed partial class Colony
             if (k < 0 || found == null || !found(k))
                 return No(k < 0 ? $"not over {family}: {(char.ToLowerInvariant(d.Name[0]) is 'a' or 'e' or 'i' or 'o' or 'u' ? "an" : "a")} {d.Name.ToLowerInvariant()} stands on a found deposit" : $"this {family} is not found yet: survey it or drive the radar over it");
         }
+        else if (d.PipesHome && land.Map.OnFlat(x, y)) return No("no use here: it stands by an ice well and brings its water home");
         else if (!d.OwnGrid && !land.Map.OnFlat(x, y))
         {
             double nearest = double.MaxValue, hostGap = double.MaxValue;
@@ -51,7 +52,8 @@ public sealed partial class Colony
             }
             // out of the base's reach a power kind feeds the field building it stands by (an ice well's own grid)
             if (nearest <= rules.BaseReachM) field = null;
-            else if (field == null && nearest < double.MaxValue)
+            if (field == null && d.PipesHome) return No("it stands by an ice well, within reach of its cables, and brings its water home");
+            if (field == null && nearest > rules.BaseReachM && nearest < double.MaxValue)
                 return No(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"too far out: {nearest:0} m from the nearest building, cables and pipes reach {rules.BaseReachM:0} m"));
         }
         // rooms that dock share one floor
@@ -332,6 +334,7 @@ public sealed partial class Colony
                 _bDone[b] = 0;
                 layout[at] = layout[at] with { State = LayoutEntry.Standing };
                 TechBuilt(def.Id);
+                Note(LogKind.Built, def.Name);
                 if (def.Upgrades != null)
                 {
                     // the step up takes the old one's place: its id, so everything kept by id carries over (stores, people, bunks, switches, workers)
@@ -349,9 +352,10 @@ public sealed partial class Colony
                 int s = m.BSite[b];
                 for (var d = def; d != null; d = d.Upgrades != null ? m.Data.Buildings[d.Upgrades] : null)
                 {
-                    _builtKg -= d.Cost.TotalKg;
+                    var cost = d.Cost.At(Model.PipeKm(d, m.BX[b], m.BY[b], m.SiteX[m.BSite[b]], m.SiteY[m.BSite[b]]));
+                    _builtKg -= cost.TotalKg;
                     if (d.KitResource != null) PutInNet(m.SiteNet[s, Array.IndexOf(m.ResId, d.KitResource)], d.Cost.KitKg);
-                    foreach (var (res, kg) in d.Cost.Local) PutInNet(m.SiteNet[s, Array.IndexOf(m.ResId, res)], kg);
+                    foreach (var (res, kg) in cost.Local) PutInNet(m.SiteNet[s, Array.IndexOf(m.ResId, res)], kg);
                 }
                 if (layout[at].LevelS > 0) { var p = layout[at].Pad(m.Data); _oldPads = [.. _oldPads, p.X0, p.Y0, p.X1, p.Y1, p.Z]; }   // its ground stays levelled
                 layout.RemoveAt(at);

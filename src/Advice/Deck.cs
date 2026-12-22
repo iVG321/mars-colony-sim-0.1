@@ -500,7 +500,7 @@ public static partial class Deck
 
     /// <summary>The vehicle colonist c sits in now, or null.</summary>
     public static VehicleSnap? VehicleOf(ColonySnapshot s, CrewMemberSnap c)
-        => c.Doing == CrewDoing.Driving ? s.Vehicles.FirstOrDefault(v => v.Aboard && v.DriverIndex == c.Index) : null;
+        => c.Doing == CrewDoing.Driving ? s.Vehicles.FirstOrDefault(v => v.Aboard && (v.DriverIndex == c.Index || Array.IndexOf(v.Riders, c.Index) >= 0)) : null;
 
     /// <summary>The small tag over the thing under the mouse: who or what it is, and in a few words what it is doing.</summary>
     public static string HoverTag(ColonySnapshot s, CrewMemberSnap c) => $"{c.Name} · {Status(c, s.TimeS)}";
@@ -584,6 +584,7 @@ public static partial class Deck
         OrderEndWhy.PlantIdle => ("can't: the plant has no work now", Tone.Warning),
         OrderEndWhy.Gone => ("can't: the building is gone", Tone.Warning),
         OrderEndWhy.TooYoung => ("can't: a child, too young to work", Tone.Warning),
+        OrderEndWhy.ClosedUp => ("can't: the room is closed up", Tone.Warning),
         OrderEndWhy.Holed => ("can't: a hole in its hull, nobody goes in till it is mended", Tone.Warning),
         _ => ("", Tone.Calm),
     };
@@ -591,7 +592,7 @@ public static partial class Deck
     static string ShortEnd(OrderEndSnap e) => e.Why switch
     {
         OrderEndWhy.Done => "done", OrderEndWhy.Stopped => "stopped", OrderEndWhy.NoKit => "can't: no kit",
-        OrderEndWhy.NothingToCarry => "can't: pad empty", OrderEndWhy.PlantIdle => "can't: no work", OrderEndWhy.Gone => "can't: gone", OrderEndWhy.Holed => "can't: holed", OrderEndWhy.TooYoung => "can't: too young", _ => "",
+        OrderEndWhy.NothingToCarry => "can't: pad empty", OrderEndWhy.PlantIdle => "can't: no work", OrderEndWhy.Gone => "can't: gone", OrderEndWhy.Holed => "can't: holed", OrderEndWhy.ClosedUp => "can't: closed up", OrderEndWhy.TooYoung => "can't: too young", _ => "",
     };
 
     /// <summary>The toast after a Jobs cell click: who, which work, the new level and what it does to them.</summary>
