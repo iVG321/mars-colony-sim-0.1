@@ -16,7 +16,7 @@ SR = 44100
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "game", "sound"))
 D1, A1, D2, A2, D3, A3, D4, FS4, A4, D5, FS5, A5, D6 = 36.71, 55.0, 73.42, 110.0, 146.83, 220.0, 293.66, 369.99, 440.0, 587.33, 739.99, 880.0, 1174.66
 SOUNDS = {}
-WAV = {"room": 2, "reactor": 2}      # pure tones show the tiny step Ogg leaves at a loop's ends: these stay WAV, at half the rate
+WAV = {"room": 2, "reactor": 2, "rover": 2}      # pure tones show the tiny step Ogg leaves at a loop's ends: these stay WAV, at half the rate
 rng = np.random.default_rng(1)
 
 
@@ -290,15 +290,28 @@ def _():
     return x
 
 
-@sound("rover", rms_db=-23, loop=True)
+@sound("rover", rms_db=-19, loop=True)
 def _():
-    n = 9 * SR
-    x = 0.42 * ring_tone(n, A3, 0.7, 2.2, 0.5) + 0.22 * ring_tone(n, 2 * A3, 0.6, 4.4, 0.5) + 0.10 * ring_tone(n, 3 * A3, 0.5, 6, 0.5)
-    lugs = 0.65 + 0.35 * np.sin(2 * np.pi * 99 * np.arange(n) / n)
-    grit = np.zeros(n)
-    k = rng.integers(0, n, 7000); grit[k] = rng.standard_normal(7000) * rng.random(7000) ** 2
-    grit = ring_filter(grit, band(180, 1500, -0.3)); grit /= np.std(grit)
-    return x + 0.55 * grit * lugs * drift(n, 1.2, 0.25) + 0.45 * ring_noise(n, band(40, 160, -0.5))
+    """Heavy (Ivo, 12-22: "2. is good but the gravel sounds tinny and harsh"): big soft wheels press sand and small stones down, the suspension
+    thumps, a low motor under it. No stone rings and none starts sharply. The game slows it down and speeds it up with the rover (slow_pitch)."""
+    n = 13 * SR
+    def stones(count, lo, hi, s, power):      # each a dull crunch with a rounded start
+        x = np.zeros(n)
+        for _ in range(count):
+            m = int(s * rng.uniform(0.7, 1.5) * SR); u = np.arange(m) / m; a = 0.16 * rng.uniform(0.7, 1.3)
+            f = np.exp(rng.uniform(np.log(lo), np.log(hi)))
+            put(x, noise(m, band(f * 0.6, f * 1.5, -0.4)) * np.where(u < a, np.sin(np.pi / 2 * u / a) ** 2, np.cos(np.pi / 2 * (u - a) / (1 - a)) ** 2.5) * rng.random() ** power, rng.random() * 13)
+        return x / np.std(x)
+    ground = stones(60 * 13, 85, 560, 0.075, 2.4) + 0.7 * stones(14 * 13, 70, 310, 0.135, 1.5) + 0.45 * ring_noise(n, band(70, 390, -0.6)) * drift(n, 3, 0.3)
+    x = 1.1 * ring_filter(ground, lambda f: 1 / np.sqrt(1 + (f / 950) ** 4)) + 0.45 * ring_noise(n, band(45, 150, -0.6))
+    x += 0.42 * sum(ring_tone(n, 62 * k, a * 1.05, 0.5 * k, 1.5) for k, a in ((1, 1), (2, 0.8), (3, 0.5), (4, 0.35), (6, 0.2)))
+    def thump(at, f, g):
+        m = int(0.6 * SR); t = np.arange(m) / SR
+        put(x, g * (np.sin(2 * np.pi * (f * t + f * 0.018 * (1 - np.exp(-t / 0.03)))) * decay(m, 0.09, 0.008) + 0.35 * noise(m, band(90, 340, -0.5)) * decay(m, 0.04, 0.004)), at)
+    for i in range(13):      # the front axle over a stone, then the rear one
+        at, f, g = i + rng.uniform(0, 0.6), rng.uniform(46, 60), 3.0 * rng.uniform(0.5, 1)
+        thump(at, f, g); thump(at + 0.13, 0.93 * f, 0.6 * g)
+    return x
 
 
 @sound("leak", rms_db=-22, loop=True)

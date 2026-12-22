@@ -11,13 +11,13 @@ namespace MarsColony.View;
 /// </summary>
 public sealed class SoundScene
 {
-    const double EveryS = 0.1;
+    const double EveryS = 0.1, PaceS = 5;      // PaceS: a vehicle's speed is the way it made in these last seconds of the colony's clock
     const float TreadFrom = 8, TreadMost = 24;
 
     readonly SoundDesk _desk;
     readonly SoundBook _book;
     readonly float _ear2, _viewShare, _deaf, _closeM, _farM, _walls, _edgeM, _outHz, _outRoomHz, _stormHz, _wallsHz, _roomHz, _paused, _menu, _fast, _fastGap, _bootsM, _strideS;
-    readonly float _full;
+    readonly float _full, _fullMs;
     readonly int _bootsTop, _bootDust, _bootDeck, _lockOut, _lockIn, _spinUp, _spinDown;
 
     // per building, made again when the layout moves
@@ -27,7 +27,7 @@ public sealed class SoundScene
     float[] _run = Array.Empty<float>();       // how hard it ran when last looked at
     int[] _cycling = Array.Empty<int>();
     // per sound, outside then inside: loudness squared, and that times its side
-    readonly float[] _sum, _side;
+    readonly float[] _sum, _side, _pace;
 
     ColonySnapshot? _seen;
     double _then = double.PositiveInfinity, _thenAt;      // the colony's clock and the wall's when last looked at
@@ -52,7 +52,7 @@ public sealed class SoundScene
         _full = Mathf.DbToLinear(M("world_db")); _paused = _full * Mathf.DbToLinear(M("paused_db")); _menu = _full * Mathf.DbToLinear(M("menu_db")); _fast = Mathf.DbToLinear(M("fast_db")); _fastGap = M("fast_gap");
         _bootsM = M("boots_view_m"); _bootsTop = (int)M("boots_top_speed"); _strideS = M("stride_s");
         _bootDust = _book.Of("boot_dust"); _bootDeck = _book.Of("boot_deck"); _lockOut = _book.Of("lock_out"); _lockIn = _book.Of("lock_in"); _spinUp = _book.Of("spin_up"); _spinDown = _book.Of("spin_down");
-        _sum = new float[_book.Sounds.Count * 2]; _side = new float[_sum.Length];
+        _sum = new float[_book.Sounds.Count * 2]; _side = new float[_sum.Length]; _pace = new float[_sum.Length]; _fullMs = M("full_m_s");
     }
 
     /// <summary>Every frame. focus: the spot the camera looks at (scene); view: how far off it stands; right: the camera's right on the ground;
@@ -72,7 +72,7 @@ public sealed class SoundScene
         float off2 = view * _viewShare * view * _viewShare;
         float fast = speed > 1 ? Mathf.Pow(_fast, speed - 1) : 1, gap = 1 + _fastGap * Math.Max(0, speed - 1);
         float walls = Mathf.Lerp(_walls, 1, near);
-        Array.Clear(_sum); Array.Clear(_side);
+        Array.Clear(_sum); Array.Clear(_side); Array.Clear(_pace);
         float roomAt = float.MaxValue, roomRun = 0;
         (int B, float Gain, float Pan) stopped = (-1, 0, 0), started = (-1, 0, 0);
         double fx = focus.X, fy = -focus.Z;
@@ -114,7 +114,11 @@ public sealed class SoundScene
             if (!v.Moving) continue;
             var at = v.PoseAt(now);
             float dx = (float)(at.X - fx), dy = (float)(at.Y - fy);
-            Add(_book.OfVehicle(v.Kind), false, Loud(dx * dx + dy * dy + off2), Side(dx, dy, right, view));
+            int sound = _book.OfVehicle(v.Kind);
+            float g = Loud(dx * dx + dy * dy + off2);
+            Add(sound, false, g, Side(dx, dy, right, view));
+            var before = v.PoseAt(now - PaceS);
+            _pace[sound * 2] += g * g * Mathf.Min(1, (float)Math.Sqrt((at.X - before.X) * (at.X - before.X) + (at.Y - before.Y) * (at.Y - before.Y)) / (float)PaceS / _fullMs);
         }
         foreach (var h in s.Holes)
         {
@@ -140,7 +144,7 @@ public sealed class SoundScene
         {
             if (_sum[i] <= 0) continue;
             float g = Mathf.Sqrt(_sum[i]), sat = g / Mathf.Pow(1 + g * g * g * g, 0.25f);      // a hundred fans are louder than one, never a hundred times
-            _desk.Loop(i / 2, i % 2 == 1, sat * fast, _side[i] / _sum[i]);
+            _desk.Loop(i / 2, i % 2 == 1, sat * fast, _side[i] / _sum[i], pace: _pace[i] / _sum[i]);
         }
         storm = Mathf.Clamp(storm, 0, 1);
         _desk.Loop(_book.Wind, false, (1 - 0.7f * storm) * Mathf.Lerp(1, 0.6f, inRoom), 0, bed: true);
