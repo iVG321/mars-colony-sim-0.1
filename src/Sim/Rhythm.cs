@@ -16,7 +16,10 @@ public sealed partial class Colony
     // ---- state (copied by Clone)
     int[] _cMeal = Array.Empty<int>();   // the last meal they sat down to: local day x 3 + meal, -1 none yet
 
+    bool[] _cNight = Array.Empty<bool>();   // on the night shift: their whole day runs shift_night_h later
+
     // ---- numbers (from crew.json)
+    [NotSaved] double _nightShiftH;
     [NotSaved] double[] _mealH = Array.Empty<double>();
     [NotSaved] double _mealS, _mealSpreadH, _mealWindowH, _lunchHomeM;
 
@@ -27,6 +30,8 @@ public sealed partial class Colony
         _mealSpreadH = crew.Need("meal_spread_min") / 60;
         _mealWindowH = crew.Need("meal_window_h");
         _lunchHomeM = crew.Need("lunch_home_m");
+        _nightShiftH = crew.Need("shift_night_h");
+        _cNight = new bool[_alive.Length];
         // the start counts as after any meal already past today: nobody walks to breakfast at 08:00 on landing day
         _cMeal = new int[_alive.Length];
         for (int i = 0; i < _cMeal.Length; i++) _cMeal[i] = LastMealBefore(i, 0);
@@ -34,19 +39,39 @@ public sealed partial class Colony
 
     void CopyRhythm(Colony o)
     {
-        _cMeal = (int[])o._cMeal.Clone();
+        _cMeal = (int[])o._cMeal.Clone(); _cNight = (bool[])o._cNight.Clone(); _nightShiftH = o._nightShiftH;
         _mealH = o._mealH; _mealS = o._mealS; _mealSpreadH = o._mealSpreadH; _mealWindowH = o._mealWindowH; _lunchHomeM = o._lunchHomeM;
     }
 
     /// <summary>Colonist i's own shift on every meal time (h): spread over meal_spread_min, by their index.</summary>
     double MealShiftH(int i) => (i * 7 % 11) / 10.0 * _mealSpreadH;
 
-    double LocalDayAt(double t) => Math.Floor((M.Data.Law("start_hour") + t / M.SolS * 24.0) / 24.0);
+    /// <summary>Colonist i's own clock at t: the local one, moved back for the night shift, so bed and meals read the same numbers for everyone.</summary>
+    (double Day, double Hour) OwnClock(int i, double t)
+    {
+        double h = M.Data.Law("start_hour") + t / M.SolS * 24.0 - (_cNight[i] ? _nightShiftH : 0), day = Math.Floor(h / 24.0);
+        return (day, h - 24.0 * day);
+    }
+
+    /// <summary>It is bedtime by colonist i's own clock.</summary>
+    bool OwnNight(int i, double t) => IsNight(OwnClock(i, t).Hour);
+
+    /// <summary>An hour of colonist i's own clock as the local hour the player reads.</summary>
+    double LocalOf(int i, double ownHour) => (ownHour + (_cNight[i] ? _nightShiftH : 0)) % 24.0;
+
+    /// <summary>Onto the night shift or off it: they start the other hours now, with no meal owed from the old ones.</summary>
+    void SetShift(int i, bool night)
+    {
+        if (_cNight[i] == night) return;
+        _cNight[i] = night;
+        _cMeal[i] = LastMealBefore(i, _time);
+        if (_alive[i] && _cPhase[i] == AtPlace) _cNext[i] = Math.Min(_cNext[i], _time);
+    }
 
     /// <summary>The key of the latest meal whose time has come at t (local day x 3 + meal), -1 before the first.</summary>
     int LastMealBefore(int i, double t)
     {
-        double day = LocalDayAt(t), hour = LocalHourAt(t);
+        var (day, hour) = OwnClock(i, t);
         for (int k = _mealH.Length - 1; k >= 0; k--)
             if (hour >= _mealH[k] + MealShiftH(i)) return (int)day * 3 + k;
         return (int)day * 3 - 1;
@@ -57,7 +82,7 @@ public sealed partial class Colony
     {
         int key = LastMealBefore(i, t);
         if (key < 0 || key <= _cMeal[i]) return -1;
-        double hour = LocalHourAt(t);
+        double hour = OwnClock(i, t).Hour;
         int k = ((key % 3) + 3) % 3;
         return hour < _mealH[k] + MealShiftH(i) + _mealWindowH ? key : -1;
     }
@@ -70,10 +95,10 @@ public sealed partial class Colony
         return Math.Abs(M.BX[home] - M.BX[b]) + Math.Abs(M.BY[home] - M.BY[b]) > _lunchHomeM;
     }
 
-    /// <summary>The local hour of their next meal after t (for the card's "next" line).</summary>
+    /// <summary>The hour of their next meal after t, by their own clock (for the card's "next" line).</summary>
     double NextMealH(int i, double t)
     {
-        double hour = LocalHourAt(t);
+        double hour = OwnClock(i, t).Hour;
         foreach (var h in _mealH)
             if (h + MealShiftH(i) > hour) return h + MealShiftH(i);
         return _mealH[0] + MealShiftH(i);

@@ -91,8 +91,8 @@ public sealed partial class Colony
         byte now = _time < _flStartS[k] - d.WarnS || _time >= FlareEndS(k) ? FlareNone : _time < _flStartS[k] ? FlareWarned : FlareOn;
         byte was = _flPhase;
         _flPhase = now;
-        if (was == FlareNone && now != FlareNone) FlareWarning();
-        else if (was != FlareNone && now == FlareNone) FlareClear(d);
+        if (was == FlareNone && now != FlareNone) { Note(LogKind.FlareWarned); FlareWarning(); }
+        else if (was != FlareNone && now == FlareNone) { Note(LogKind.FlareOver); FlareClear(d); }
         if (_flSickTillS > 0 && _time >= _flSickTillS) { _flSickTillS = 0; Array.Clear(_cFlare); }
     }
 

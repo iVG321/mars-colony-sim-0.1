@@ -143,6 +143,7 @@ public sealed partial class Colony
         }
         ClearWaits();
         FieldWants(tEnd);
+        BladeWants(tEnd);
         HaulWants(tEnd);
         RetryHome(tEnd);
         PadWants(tEnd);
@@ -153,6 +154,7 @@ public sealed partial class Colony
     {
         var m = M;
         int nr = m.ResId.Length;
+        if (_vHaul[v] == HaulBlade) { BladeStep(v, tEnd); return; }
         if (FieldStage(_vHaul[v])) { FieldStep(v, tEnd); return; }
         var cargo = KindOf(v).Cargo!;
         double waitS = VR.Need("haul_wait_h") * 3600;
@@ -410,6 +412,9 @@ public sealed partial class Colony
             HaulPack => $"field work: loading for the {toName} ({kg:0} kg aboard)",
             HaulKitOut => kg > 1 ? $"field work: bringing {kg:0} kg to the {toName}" : $"field work: driving out to the {toName}",
             HaulUnload => $"field work: unloading at the {toName} ({kg:0} kg left)",
+            HaulBladeOut when _vMode[v] != VDriving => _vDriver[v] >= 0 ? $"to level ground: waiting for {_name[_vDriver[v]]} to climb in" : "to level ground: waiting for a driver",
+            HaulBladeOut => $"driving over to level the ground for the {toName}",
+            HaulBlade => $"levelling the ground for the {toName}",
             HaulSite => to >= 0 && m.BWork[to] >= 0 ? $"field work: {_name[_vDriver[v]]} works on the {toName}" : $"field work: {_name[_vDriver[v]]} looks after the {toName}",
             _ => null,
         };

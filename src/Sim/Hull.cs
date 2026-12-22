@@ -52,10 +52,10 @@ public sealed partial class Colony
         _skFor = o._skFor; _skRooms = o._skRooms; _skM2 = o._skM2; // replaced whole
     }
 
-    void RelayoutHull(int[] bMap) { for (int h = 0; h < _hoB.Length; h++) _hoB[h] = bMap[_hoB[h]]; }   // a holed room is never taken down
+    void RelayoutHull(int[] bMap) { for (int h = 0; h < _hoB.Length; h++) _hoB[h] = bMap[_hoB[h]]; for (int k = 0; k < _moB.Length; k++) _moB[k] = bMap[_moB[k]]; }   // a holed room is never taken down
 
-    /// <summary>Building b has a hole that is not mended and refilled yet: nobody goes in.</summary>
-    bool Holed(int b) => _hoB.Length > 0 && b >= 0 && Array.IndexOf(_hoB, b) >= 0;
+    /// <summary>Building b has a hole that is not mended and refilled yet, or is closed up (Mothball.cs): nobody goes in.</summary>
+    bool Holed(int b) => _hoB.Length > 0 && b >= 0 && Array.IndexOf(_hoB, b) >= 0 || _moB.Length > 0 && b >= 0 && Array.IndexOf(_moB, b) >= 0;
 
     /// <summary>Hole h's room is shut and wants a patch.</summary>
     bool WantsPatch(int h) => _hoPhase[h] == HoleBare && M.BShut[_hoB[h]];
@@ -91,6 +91,7 @@ public sealed partial class Colony
                     layout ??= Entries(); layout[b] = layout[b] with { Shut = false };
                     if (_hoFirstS < 0) _hoFirstS = _time;
                     _hoLastName = M.BName[b]; _hoLastS = _time; _hoLastKg = _hoLostKg[h]; _hoLastN2 = _hoLostN2[h]; _hoLastTook = _time - _hoAtS[h];
+                    Note(LogKind.Mended, M.BName[b]);
                     RemoveHole(h);
                     break;
             }
@@ -133,6 +134,7 @@ public sealed partial class Colony
         _hoPhase = [.. _hoPhase, HoleBare]; _hoT = [.. _hoT, _time]; _hoAtS = [.. _hoAtS, _time]; _hoLostKg = [.. _hoLostKg, 0]; _hoLostN2 = [.. _hoLostN2, 0];
         _hoDone = [.. _hoDone, 0]; _hoBy = [.. _hoBy, -1];
         _skFor = null;
+        Note(LogKind.Hole, m.BName[b]);
         Evacuate(b);
     }
 
@@ -179,7 +181,7 @@ public sealed partial class Colony
 
     /// <summary>The alarm in room b: beds in it are given up, everyone in it or bound for it puts down what they are on and goes home, wherever
     /// that is now. An order into it ends, and says why.</summary>
-    void Evacuate(int b)
+    void Evacuate(int b, OrderEndWhy why = OrderEndWhy.Holed)
     {
         AssignBeds();
         if (_cCut.Length != _alive.Length) _cCut = new bool[_alive.Length];
@@ -190,7 +192,7 @@ public sealed partial class Colony
             bool waits = _cOrderKind[i] != OrderNone && _cOrder[i] == b;
             if (waits || _cOrderFor[i] == b || _cByYou[i] >= 0 && _cFor[i] == b)
             {
-                EndOrder(i, b, OrderEndWhy.Holed, waits ? JobGo : _cJob[i]);
+                EndOrder(i, b, why, waits ? JobGo : _cJob[i]);
                 _cByYou[i] = -1;
                 if (waits) { _cOrder[i] = -1; _cOrderKind[i] = OrderNone; }
             }
@@ -307,7 +309,7 @@ public sealed partial class Colony
 
     void HullApply(double dt)
     {
-        if (_hoB.Length == 0 || M.Data.Events.Strikes is not { } d) return;
+        if (_hoB.Length == 0 && _moB.Length == 0 || M.Data.Events.Strikes is not { } d) return;
         var m = M; var L = m.Data;
         int vent = Array.IndexOf(m.VentLabels, "puncture");
         for (int h = 0; h < _hoB.Length; h++)
@@ -349,7 +351,7 @@ public sealed partial class Colony
         }
     }
 
-    bool Filling(int b) => Array.IndexOf(_hoB, b) is var h and >= 0 && _hoPhase[h] == HoleFilling;
+    bool Filling(int b) => Array.IndexOf(_hoB, b) is var h and >= 0 && _hoPhase[h] == HoleFilling || StoredAt(b) is var k and >= 0 && _moOpen[k];
 
     /// <summary>The gas kg that brings net `room` to net `site`'s pressure of gas res, and what it lacks of it now.</summary>
     (double Full, double Lacks) RefillKg(int k)

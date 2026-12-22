@@ -3,7 +3,7 @@
   "tech_note": "Dev colonies start fully unlocked: every tech map node open and researched (data/tech.json)",
   "found": ["buried glacier"],
   "found_note": "Deposit families the crew have mapped before sol 0 (a dev look: the ice sheet is found, so the well can be placed on the first morning)",
-  "_about": "Dev look (12-22, ice outpost): the 24-crew dev base with an ice well, fourteen solar tiles and a battery as kits on the pad, Mars steel in stock for a driverless hauler, one haul rover with its own pad, and the map's buried ice sheet already found, 1 to 1.3 km out. Place the well on the sheet (the blue deposit in the small crater): a driver takes the kit out and builds it, then hauls the water; once the way is worn into a track, build the driverless hauler's pad. Not a play start.",
+  "_about": "Dev look (12-22, ice outpost): the 24-crew dev base with an ice well, fourteen solar tiles and a battery as kits on the pad, Mars steel in stock for a driverless hauler, one haul rover with its own pad, and the map's buried ice sheet already found, 1 to 1.3 km out. Place the well on the sheet (the blue deposit in the small crater): a driver takes the kit out and builds it, then hauls the water; once the way is worn into a track, build the driverless hauler's pad. A crew rover (four seats and a blade) and a pressurised rover stand on their pads, and the steel in stock is enough for a water pipeline beside the well. Not a play start.",
 
   "crew_per_site": 24,
 
@@ -27,6 +27,8 @@
         { "kind": "cargo_pad", "id": "pad-2", "x": -30, "y": -8, "start": { "spares_kg": 2000, "patch_kit_kg": 5, "n2_bottled_kg": 300 }, "start_note": "Dev only: a second pad of spares and buffer gas so 24+ crew outlive the spares wall (no workshop chain here) and the run reaches the ice patch running out" },
         { "kind": "charging_pad", "id": "rover-pad-1", "x": -40, "y": 18, "rot": 180 },
         { "kind": "charging_pad", "id": "rover-pad-2", "x": -30, "y": 18, "rot": 180 },
+        { "kind": "charging_pad", "id": "rover-pad-3", "x": -20, "y": 18, "rot": 180 },
+        { "kind": "charging_pad", "id": "rover-pad-4", "x": -50, "y": 18, "rot": 180 },
         { "kind": "solar_tile", "id": "solar-1", "x": -5.0, "y": -9 },
         { "kind": "solar_tile", "id": "solar-2", "x": -2.5, "y": -9 },
         { "kind": "solar_tile", "id": "solar-3", "x": 0.0, "y": -9 },
@@ -50,7 +52,7 @@
 
   "vehicles": [
     { "kind": "scout_rover", "id": "rover-1", "pad": "rover-pad-1" },
-    { "kind": "haul_rover", "id": "hauler-1", "pad": "rover-pad-2" }
+    { "kind": "haul_rover", "id": "hauler-1", "pad": "rover-pad-2" }, { "kind": "crew_rover", "id": "crew-1", "pad": "rover-pad-3" }, { "kind": "pressurised_rover", "id": "cabin-1", "pad": "rover-pad-4" }
   ],
   "vehicles_note": "Vehicles at the start (data/vehicles.json kinds), each on its pad (a building with a vehicle_dock special); more vehicles than pads park beside the first pad",
 

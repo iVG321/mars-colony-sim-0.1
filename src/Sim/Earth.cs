@@ -356,6 +356,7 @@ public sealed partial class Colony
         _shCargoDown[s] = true;
         for (int k = 0; k < _cgShip.Length; k++)
             if (_cgShip[k] == s) LandItem(_cgItem[k], _cgCount[k], site);
+        if (Array.IndexOf(_cgShip, s) >= 0) Note(LogKind.Cargo);
         DepotRestock(_shWave[s]);
     }
 
@@ -389,6 +390,7 @@ public sealed partial class Colony
             _shCrowdNote[s] = $"{_siteAlive[site] + _shSeats[s]} crew on {BunksOn(site)} bunks";
         }
         _shState[s] = ShipDown; _shDownS[s] = t; _shWhy[s] = "";
+        if (_shSeats[s] > 0) Note(LogKind.Landed, "", _shSeats[s]);
         if (_shSeats[s] > 0) AddColonists(_shSeats[s], site, _shX[s], _shY[s], t);
     }
 
@@ -480,6 +482,7 @@ public sealed partial class Colony
             else met = d.CrewAtLeast > 0 && alive >= d.CrewAtLeast;
             if (!met) continue;
             _goalState[g] = GoalMet; _goalSol[g] = sol;
+            Note(LogKind.Goal, d.Label, (int)d.Pays);
             PayIn(d.Pays); // into the account: the ledger's earned column
         }
     }

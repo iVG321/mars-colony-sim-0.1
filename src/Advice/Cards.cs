@@ -213,8 +213,8 @@ public static class Cards
         var work = s.Buildings.Where(b => b.Site == site && b.Work is { Down: false } w && b.Id != c.JobFor && ((Can(0) && w.Crew < w.Seats) || (Can(1) && w.KitKg < w.KitNeedKg)))
             .OrderBy(b => Array.IndexOf(s.Bands, b.BumpedBand ?? b.Band)).FirstOrDefault();
         if (work != null) parts.Add($"{work.Name} site");
-        if (!double.IsNaN(c.NextMealH)) parts.Add($"{MealName(c.NextMealH)} at {Clock(c.NextMealH)}");
-        if (!double.IsNaN(c.BedH)) parts.Add($"bed at {Clock(c.BedH)}");
+        if (!double.IsNaN(c.NextMealH)) parts.Add($"{MealName((c.NextMealH - c.ShiftH + 24) % 24)} at {Clock(c.NextMealH)}");
+        if (!double.IsNaN(c.BedH)) parts.Add($"bed at {Clock(c.BedH)}{(c.ShiftH > 0 ? " (night shift)" : "")}");
         return string.Join(" · ", parts);
     }
 

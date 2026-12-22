@@ -1,0 +1,55 @@
+using MarsColony.Snapshot;
+
+namespace MarsColony.Advice;
+
+/// <summary>The Log tab: what happened to this colony, newest first, in three columns: its people, what it built and learned, its trouble.</summary>
+public static partial class Deck
+{
+    const int LogRows = 14;   // a column's lines: what the tallest console shows
+
+    public static IReadOnlyList<DeckColumn> Log(ColonySnapshot s) => new[]
+    {
+        LogColumn(s, "PEOPLE AND SHIPS", "Nobody has come or gone yet", LogKind.Founded, LogKind.Landed, LogKind.Cargo, LogKind.Birth, LogKind.Death),
+        LogColumn(s, "BUILT AND LEARNED", "Nothing built yet", LogKind.Built, LogKind.Goal, LogKind.Researched, LogKind.Experiment),
+        LogColumn(s, "TROUBLE", "None so far", LogKind.StormOn, LogKind.StormOver, LogKind.FlareWarned, LogKind.FlareOver, LogKind.Hole, LogKind.Mended, LogKind.Broke),
+    }.Concat(s.LastStorm is { } storm ? new[] { StormReport(storm) } : Array.Empty<DeckColumn>()).ToList();
+
+    static DeckColumn LogColumn(ColonySnapshot s, string head, string none, params LogKind[] kinds)
+    {
+        var rows = new List<DeckRow>();
+        for (int k = s.Log.Count - 1; k >= 0 && rows.Count < LogRows; k--)
+        {
+            var e = s.Log[k];
+            if (Array.IndexOf(kinds, e.Kind) < 0) continue;
+            int day = SolDay(s, e.Sol), same = 1;
+            // the same thing again on the same sol: one line with a count
+            if (e.Kind is LogKind.Built or LogKind.Broke)
+                while (k > 0 && s.Log[k - 1] is var p && p.Kind == e.Kind && p.What == e.What && SolDay(s, p.Sol) == day) { same++; k--; }
+            var (words, tone) = LogWords(e);
+            rows.Add(new DeckRow(same > 1 ? $"{words} ×{same}" : words, $"sol {day}", tone));
+        }
+        if (rows.Count == 0) rows.Add(new DeckRow(none, ""));
+        return new DeckColumn(head, rows);
+    }
+
+    static (string Words, Tone Tone) LogWords(LogSnap e) => e.Kind switch
+    {
+        LogKind.Founded => ($"The first {e.N} landed", Tone.Good),
+        LogKind.Landed => (e.N == 1 ? "One colonist landed" : $"{e.N} colonists landed", Tone.Good),
+        LogKind.Cargo => ("A cargo ship landed", Tone.Calm),
+        LogKind.Birth => ($"{e.What} was born", Tone.Good),
+        LogKind.Death => ($"{e.What} died: {CauseShort((DeathCause)e.N)}", Tone.Critical),
+        LogKind.Built => ($"{e.What} built", Tone.Calm),
+        LogKind.Goal => ($"Goal met: {e.What}", Tone.Good),
+        LogKind.Researched => ($"Researched: {e.What}", Tone.Notice),
+        LogKind.Experiment => ($"Experiment done: {e.What}", Tone.Notice),
+        LogKind.StormOn => ("Dust storm began", Tone.Warning),
+        LogKind.StormOver => ("The sky cleared", Tone.Calm),
+        LogKind.FlareWarned => ("Solar flare warning", Tone.Warning),
+        LogKind.FlareOver => ("Solar flare over", Tone.Calm),
+        LogKind.Hole => ($"{e.What} holed by a meteoroid", Tone.Critical),
+        LogKind.Mended => ($"{e.What} mended", Tone.Calm),
+        LogKind.Broke => ($"{e.What} broke down", Tone.Warning),
+        _ => ("", Tone.Calm),
+    };
+}

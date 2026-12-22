@@ -37,14 +37,14 @@ public sealed partial class DeckBody : Control
     string _tab = "colony";
     bool _nothing = true;
     bool _hintGold;
-    static readonly string[] TabIds = { "colony", "needs", "power", "goals", "earth", "build", "workers", "jobs" };
+    static readonly string[] TabIds = { "colony", "needs", "power", "goals", "earth", "build", "workers", "jobs", "log" };
 
     public string Tab => _tab;
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Pass;
-        foreach (var (id, label) in new[] { ("colony", "Colony"), ("needs", "Needs you"), ("power", "Power"), ("goals", "Goals"), ("earth", "Earth"), ("build", "Build"), ("workers", "Workers"), ("jobs", "Jobs") })
+        foreach (var (id, label) in new[] { ("colony", "Colony"), ("needs", "Needs you"), ("power", "Power"), ("goals", "Goals"), ("earth", "Earth"), ("build", "Build"), ("workers", "Workers"), ("jobs", "Jobs"), ("log", "Log") })
         {
             var b = new Button { Text = label, ToggleMode = true, FocusMode = FocusModeEnum.None };
             string tab = id;
@@ -178,6 +178,7 @@ public sealed partial class DeckBody : Control
             "build" => placing != null ? "" : "Click one, then click the ground. The crew do the rest.",
             "power" => "When power runs short, the left goes first. Click a building to move it.",
             "workers" => "Set how many work where. The colony picks who, and they stay.",
+            "log" => "What happened here, newest first.",
             "jobs" => "Click a word to change it. Click a heading to change everyone.",
             _ => "Hover the numbers up top for more.",
         });
@@ -196,7 +197,7 @@ public sealed partial class DeckBody : Control
             "jobs" => _jobs.WantFor(jobs.Count),
             "workers" => _staff.WantFor(work.Count),
             "goals" => _columns.WantFor(goals, w),
-            "power" => _columns.WantFor(colony, w),
+            "power" or "log" => _columns.WantFor(colony, w),
             _ => Small ? _columns.WantFor(new[] { new DeckColumn("", Enumerable.Repeat(new DeckRow("x", "0"), 4).ToList()) }, w) : 0,   // a small window: four rows of the colony, not three
         };
         want = want <= 0 ? 0 : Math.Min(want, room) + tabTop;
@@ -312,7 +313,10 @@ public sealed partial class DeckColumns : Control
         return lines;
     }
 
-    int LinesOf(DeckRow row, float w) => w < 40 ? 1 : Lay(row, w).Count;
+    int LinesOf(DeckRow row, float w) => w < 40 ? 1 : row.Keys != null ? NamedAbove(row, w) ? 2 : 1 : Lay(row, w).Count;
+
+    /// <summary>A keyed row with a name and no room for it beside its keys: the name takes the line above them.</summary>
+    static bool NamedAbove(DeckRow row, float w) => row.Keys != null && row.Left.Length > 0 && w - RowKeys.Width - 6 <= 40;
 
     int LinesOf(Strip st, float w)
     {
@@ -385,8 +389,11 @@ public sealed partial class DeckColumns : Control
                 var ink = MetalPaint.ToneInk(row.Tone, MetalPaint.Ink);
                 if (row.Keys != null)
                 {
-                    // the worker number: its keys, the words left of them where there is width
+                    // a row with keys: the words left of them where there is width, else on the line above
                     float left = w - RowKeys.Width - 6;
+                    bool above = NamedAbove(row, w);
+                    if (above && used + 2 > fit) break;   // never keys without their name
+                    if (above) { MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y - 4), MetalPaint.Fit(MetalPaint.Face, row.Left, size, w), size, MetalPaint.InkDim); used++; y += line; }
                     if (left > 40) MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y - 4), MetalPaint.Fit(MetalPaint.Face, row.Left, size, left), size, MetalPaint.InkDim);
                     RowKeys.Draw(this, row.Keys, left > 40 ? x + w : x + RowKeys.Width, y - line + 1, line - 1, _mouse, _keys);
                     if (row.Tip.Length > 0) _tips.Add((new Rect2(x, y - line, w, line), row.Tip));
