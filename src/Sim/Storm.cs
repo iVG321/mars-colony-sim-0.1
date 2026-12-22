@@ -165,7 +165,7 @@ public sealed partial class Colony
             double v = StormInsolation(k, _time);
             var phase = _time < s0 - d.WarnS ? StormPhase.Unseen : _time < s0 ? StormPhase.Warned : _time < s0 + d.RampS ? StormPhase.Rising
                 : _time < s0 + d.RampS + d.HoldS ? StormPhase.Peak : _time < StormEndS(k) ? StormPhase.Clearing : StormPhase.Over;
-            list.Add(new StormSnap(d.Id, d.Label, phase, (s0 - d.WarnS) / sol, s0 / sol, (s0 + d.RampS) / sol, (s0 + d.RampS + d.HoldS) / sol, StormEndS(k) / sol,
+            list.Add(new StormSnap(d.Label, phase, (s0 - d.WarnS) / sol, s0 / sol, (s0 + d.RampS) / sol, (s0 + d.RampS + d.HoldS) / sol, StormEndS(k) / sol,
                 d.PeakInsolation, v, v < d.OutsideHoldBelow && v < 1));
         }
         return list;

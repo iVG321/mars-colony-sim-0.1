@@ -5,14 +5,13 @@ public enum CutWhy { None, Short, BatteryFloor, StoreRate, MinLoad, InputShort }
 
 /// <summary>One cut this tick. Rates are per second (W or kg/s).</summary>
 public sealed record CutSnap(
-    string BuildingId, string BuildingName, string Part, string Resource, string Band,
+    string BuildingId, string Part, string Resource, string Band,
     double AskedPerS, double GotPerS, CutWhy Reason, CutWhy Cause, string? LimitResource);
 
 public sealed record BuildingSnap(
     string Id, string Kind, string Name, string Site, string Band, int Bump,
-    /// <summary>Least run share of its converters (1 = all running fully), or 1 with none. Condition: its most worn part's (1 with no wear part).
-    /// WornOut: every machine it has is broken, so it does nothing (a single broken part is in Wear).</summary>
-    double Run, double Condition, bool WornOut, double PowerW,
+    /// <summary>WornOut: every machine it has is broken, so it does nothing (a single broken part is in Wear).</summary>
+    bool WornOut, double PowerW,
     IReadOnlyList<PartRunSnap> Parts)
 {
     /// <summary>Centre in world metres (x east, y north), turn in degrees, half extents after the turn.</summary>
@@ -49,9 +48,8 @@ public sealed record BuildingSnap(
     public IReadOnlyList<StoreSnap> Stores { get; init; } = Array.Empty<StoreSnap>();
     /// <summary>Set while it is a site or coming down: the work on it. Null for a standing building.</summary>
     public WorkSnap? Work { get; init; }
-    /// <summary>A standing building with a work seat (the grow module): seats, and the crew at them now.</summary>
+    /// <summary>A standing building with a work seat (the grow module): its seats.</summary>
     public int TendSeats { get; init; }
-    public int Tending { get; init; }
     /// <summary>A plant (an operate seat): seats, crew at them now, and crew on their way. Its converters run as far as the seats are filled.</summary>
     public int OperateSeats { get; init; }
     public int Operating { get; init; }
@@ -67,8 +65,6 @@ public sealed record BuildingSnap(
     /// <summary>A building that runs on without crew, slower: how well it has been looked after lately (1 to 0), the share it runs at for that,
     /// and the share it never falls under. Null for a plant, which runs only while crew stand at it.</summary>
     public (double Level, double Run, double Empty)? Care { get; init; }
-    /// <summary>The kind of work its seat counts as in the crew's priorities ("operate", or "dig" for a digger).</summary>
-    public string OperateWork { get; init; } = "operate";
     /// <summary>Its wear parts, one per worn machine part (a building with no wear part: empty).</summary>
     public IReadOnlyList<WearSnap> Wear { get; init; } = Array.Empty<WearSnap>();
     /// <summary>A pressurised room: its air volume's heat. Null for anything else.</summary>
@@ -106,14 +102,14 @@ public sealed record BuildingSnap(
 
 /// <summary>
 /// One wear part: Part is the converter it wears (or the building's name for all its machines). Condition 1 new to 0 broken; Output the
-/// share it still gives; Worn under the spine's worn_below (a repair is posted); RunShare how hard it ran last tick; SolsToBreak at that
-/// run (null while it stands idle); SparesKg a repair takes. Repair: its job while it is worn.
+/// share it still gives; Worn under the spine's worn_below (a repair is posted); SolsToBreak at the run of the
+/// last tick (null while it stands idle); SparesKg a repair takes. Repair: its job while it is worn.
 /// </summary>
-public sealed record WearSnap(string Part, double Condition, double Output, bool Worn, bool Broken, double RunShare, double? SolsToBreak, double SparesKg, JobSnap? Repair);
+public sealed record WearSnap(string Part, double Condition, double Output, bool Worn, bool Broken, double? SolsToBreak, double SparesKg, JobSnap? Repair);
 
 /// <summary>A maintenance job (a repair or a cleaning): spares at it and needed (kg), on the site's pad now, work done and needed
 /// (crew-seconds), crew on it (walking, fetching or at the seat) and at the seat now.</summary>
-public sealed record JobSnap(bool IsRepair, double SparesHereKg, double SparesNeedKg, double PadSparesKg, double DoneS, double NeedS, int Crew, int Working, int Fetching)
+public sealed record JobSnap(double SparesHereKg, double SparesNeedKg, double PadSparesKg, double DoneS, double NeedS, int Crew, int Working, int Fetching)
 {
     public double Done => NeedS > 0 ? Math.Clamp(DoneS / NeedS, 0, 1) : 1;
     /// <summary>Outside work holds for a dust storm and this job is outdoors: nobody goes out to it until the storm eases.</summary>
@@ -163,7 +159,7 @@ public sealed record RadiatorSnap(double ShedW, double CapacityW, bool Capped)
 /// to the pad or back with a crate; Waiting: at the pad for a crate. Tools: asked and got (W), in Band.
 /// </summary>
 public sealed record WorkSnap(
-    bool Down, double KitKg, double KitNeedKg, double CrateKg, double PadKitKg, double DoneS, double NeedS,
+    bool Down, double KitKg, double KitNeedKg, double CrateKg, double DoneS, double NeedS,
     int Crew, int Seats, int Haulers, int Waiting, int Builders, double ToolsAskedW, double ToolsGotW, string Band)
 {
     public double Done => NeedS > 0 ? Math.Clamp(DoneS / NeedS, 0, 1) : 1;
@@ -229,9 +225,9 @@ public enum CrewJob : byte { None, Haul, Build, Tend, Spares, Repair, Operate, E
 /// <summary>Why the player's last order to a colonist ended: done, stopped by the player, or why it could not go on.</summary>
 public enum OrderEndWhy : byte { None, Done, Stopped, NoKit, NothingToCarry, PlantIdle, Gone, Holed, TooYoung, ClosedUp }
 
-/// <summary>The player's last order to a colonist that has ended: why, the building it was for (and its name, kept if it is gone), when,
+/// <summary>The player's last order to a colonist that has ended: why, the name of the building it was for, when,
 /// and what kind of job it was.</summary>
-public sealed record OrderEndSnap(OrderEndWhy Why, string? BuildingId, string BuildingName, double Sol, CrewJob Job);
+public sealed record OrderEndSnap(OrderEndWhy Why, string BuildingName, double Sol, CrewJob Job);
 
 /// <summary>What a colonist died of: the need that ran out, and for air and warmth which side of the line.</summary>
 /// <summary>What a colonist died of: the need that ran out, and for air and warmth which side of the line.</summary>
@@ -425,7 +421,7 @@ public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOu
 /// is left in it and was there at the start (kg of the yield, at the digger's own yield per kg dug).</summary>
 /// <summary>A clocked stock running out: its words (resources.json runs_out, runs_out_then), in how many sols, whether inside the forecast
 /// run (else the run's trend carried on), and its kg now.</summary>
-public sealed record StockOutSnap(string Resource, string What, string Then, string Cell, double Sols, bool InHorizon, double NowKg);
+public sealed record StockOutSnap(string What, string Then, string Cell, double Sols, bool InHorizon, double NowKg);
 
 /// <summary>An airlock's suitport bank: ports, cycles running and waiting behind them, cycles done since the start, one cycle's length (s), colonist-seconds waited for a free port since the start.</summary>
 public sealed record LockSnap(int Ports, int Cycling, int Waiting, long Done, double CycleS, double WaitedS);
@@ -456,15 +452,13 @@ public sealed record PartRunSnap(string Name, double Run, double Want)
 public sealed record StoreSnap(string Resource, string Name, double Level, double Capacity);
 
 /// <summary>A resource as the player reads it (data/resources.json): its name ("Clean water"), the word mid-sentence ("clean water"),
-/// what its store is called ("clean water tank"), its unit, and its hover in the Mars chain ("" when it is not in it).</summary>
-public sealed record ResourceLabel(string Id, string Name, string Word, string Store, string Unit, string Tip, string Cell = "", int Order = 0);
+/// what its store is called ("clean water tank"), and its hover in the Mars chain ("" when it is not in it).</summary>
+public sealed record ResourceLabel(string Id, string Name, string Word, string Store, string Tip, string Cell = "", int Order = 0);
 
 public sealed record AirSnap(string Site, double O2Kpa, double Co2Kpa, double N2Kpa, double VolumeM3);
 
 public sealed record CrewSnap(int Alive, int Dead, double MinO2, double MinWater, double MinFood, double MinSleep, double MeanSleep)
 {
-    /// <summary>The lowest warmth (1 fine, 0 dead of cold or heat).</summary>
-    public double MinWarm { get; init; } = 1;
     /// <summary>The colony's mood as of the last hour: the mean, its word, how many are low or fed up, and what pulls everyone down most
     /// (MoodTerm.Count: nothing worth a word) with how many feel it.</summary>
     public double Mood { get; init; } = 0.5;
@@ -482,15 +476,12 @@ public sealed record CrewSnap(int Alive, int Dead, double MinO2, double MinWater
     public string BirthWhy { get; init; } = "";
 }
 
-/// <summary>The ledgers. Mass: what the colony held at the start, holds now, let out (vents, leaks, spills), took in from Mars through
+/// <summary>The ledgers. Mass: what the colony let out (vents, leaks, spills), took in from Mars through
 /// intakes (dug regolith, Mars CO2) and had land from Earth. Mission Support: earned (goals, refunds), spent (manifest lines), held.</summary>
 public sealed record LedgerSnap(
-    double MassStartKg, double MassNowKg, double MassVentedKg, double MassErrorKg,
-    double EnergyGeneratedJ, double EnergyUsedJ, double EnergyLossJ, double EnergyStoredDeltaJ, double EnergyErrorJ,
-    double EnergyCurtailedJ, IReadOnlyDictionary<string, double> VentedByLabel)
+    double MassVentedKg, double MassErrorKg, double EnergyGeneratedJ, double EnergyErrorJ)
 {
     public double MassTakenInKg { get; init; }
-    public IReadOnlyDictionary<string, double> TakenInByLabel { get; init; } = new Dictionary<string, double>();
     public double MassLandedKg { get; init; }
     public double MsEarned { get; init; }
     public double MsSpent { get; init; }
@@ -506,7 +497,7 @@ public sealed record GoalSnap(string Id, string Label, double Pays, GoalState St
 public sealed record CargoLineSnap(string Item, string Label, int Count, double Kg, string? Resource);
 /// <summary>A ship of a launch window: flying (lands at LandSol), parked in orbit (since ParkedSol, its crew on supplies for SuppliesLeftSols more,
 /// and why it waits), or down at (X, Y).</summary>
-public sealed record ShipSnap(int Index, string Label, int Window, int Wave, ShipState State, double LandSol, double ParkedSol, double SuppliesLeftSols,
+public sealed record ShipSnap(int Index, string Label, int Window, ShipState State, double LandSol, double ParkedSol, double SuppliesLeftSols,
     int Seats, IReadOnlyList<CargoLineSnap> Cargo, double X, double Y, string Why)
 {
     /// <summary>Its cargo is down (on schedule, even while its crew wait in orbit): the lander stands at X, Y.</summary>
@@ -556,11 +547,11 @@ public sealed record MendedSnap(string Name, double Sol, double LostKg, double L
 public enum FlarePhase : byte { Warned, Rising, Peak, Fading, Over }
 
 /// <summary>A room to sit a flare out in: the share of the flare that gets in, and the people it has space for.</summary>
-public sealed record ShelterSnap(string BuildingId, string Name, double Share, int Seats);
+public sealed record ShelterSnap(string Name, double Share, int Seats);
 
 /// <summary>A solar flare: which one (1 the first), its strength against an ordinary one, its clock (sols), the dose rate on the open ground
-/// now and at its height (mSv an hour) and the whole of it out there (mSv), and the colony's rooms.</summary>
-public sealed record FlareSnap(FlarePhase Phase, int Number, double Power, double WarnSol, double StartSol, double EndSol, double NowMsvH, double PeakMsvH, double OpenMsv,
+/// now (mSv an hour) and the whole of it out there (mSv), and the colony's rooms.</summary>
+public sealed record FlareSnap(FlarePhase Phase, int Number, double Power, double StartSol, double EndSol, double NowMsvH, double OpenMsv,
     IReadOnlyList<ShelterSnap> Rooms)
 {
     public bool Active => Phase != FlarePhase.Over;
@@ -568,7 +559,7 @@ public sealed record FlareSnap(FlarePhase Phase, int Number, double Power, doubl
 
 /// <summary>A dust storm of the event table: its clock in sols (warning, start, peak from and to, end), its peak and present insolation
 /// (the share of clear-sky sunlight that reaches the ground), and whether outside work holds now.</summary>
-public sealed record StormSnap(string Id, string Label, StormPhase Phase, double WarnSol, double StartSol, double PeakSol, double PeakEndSol, double EndSol,
+public sealed record StormSnap(string Label, StormPhase Phase, double WarnSol, double StartSol, double PeakSol, double PeakEndSol, double EndSol,
     double PeakInsolation, double Insolation, bool OutsideHold);
 /// <summary>A line of the orbital supply depot: what is left, the price of one drop, what one drop carries, and the next ship that
 /// leaves more of it there (its sol, how many; -1 when none on its way does).</summary>
@@ -599,9 +590,6 @@ public sealed class EarthSnap
     public required int SeatFor { get; init; }
     public required bool SeatOk { get; init; }
     public required string SeatWhy { get; init; }
-    public double ManifestKg { get; init; }
-    public double FleetCargoKg { get; init; }
-    public int FleetSeats { get; init; }
     /// <summary>The orbital supply depot and the drop capsules bought off it; the last buy's words; a drop's time from buy to pad (sols) and
     /// how long before touchdown a capsule shows in the sky (sols).</summary>
     public IReadOnlyList<DepotSnap> Depot { get; init; } = Array.Empty<DepotSnap>();
@@ -614,8 +602,8 @@ public sealed class EarthSnap
 }
 
 /// <summary>A water deposit the crew have found by surveying: its family ("icy regolith" or "buried glacier"), middle and bounding radius
-/// (world metres), the water share of the material, the cover over it, the water it holds and when it was found.</summary>
-public sealed record FoundDepositSnap(int Index, string Family, double X, double Y, double RadiusM, double WaterFraction, double DepthM, double WaterKg, double Sol)
+/// (world metres), the water share of the material, the cover over it, and the water it holds.</summary>
+public sealed record FoundDepositSnap(int Index, string Family, double X, double Y, double RadiusM, double WaterFraction, double DepthM, double WaterKg)
 {
     /// <summary>Found by a vehicle's ground radar, not surveyed on foot: Confidence sure (rules.radar_confidence), WaterKg a guess.</summary>
     public bool ByRadar { get; init; }
@@ -632,7 +620,6 @@ public sealed record ScoutSnap(int Version, ulong[] Explored, ulong[] Surveyed, 
 
 public sealed class ColonySnapshot
 {
-    public required long Tick { get; init; }
     /// <summary>What happened to this colony, oldest first.</summary>
     public IReadOnlyList<LogSnap> Log { get; init; } = Array.Empty<LogSnap>();
     /// <summary>The last storm that has cleared (null: none yet).</summary>
@@ -694,9 +681,8 @@ public sealed class ColonySnapshot
     public int RepairsOpen { get; init; }
     public int CleaningsOpen { get; init; }
     public int PartsBroken { get; init; }
-    /// <summary>The heat ledger: what the volumes held at the start, what came in, what went out, and the error (J).</summary>
+    /// <summary>The heat ledger: what came in and the error (J).</summary>
     public double HeatInJ { get; init; }
-    public double HeatOutJ { get; init; }
     public double HeatErrorJ { get; init; }
     /// <summary>Earth: Mission Support, goals, ships and the manifest.</summary>
     public EarthSnap? Earth { get; init; }
@@ -735,8 +721,6 @@ public sealed class ForecastSnapshot
     public IReadOnlyList<FloorHitSnap> FloorHits { get; init; } = Array.Empty<FloorHitSnap>();
     /// <summary>The local hour the forecast started at, to name a clock by the time of day ("02:10").</summary>
     public double StartLocalHour { get; init; }
-    /// <summary>A what-if run: the building switched off in the copy (null for the colony as it stands).</summary>
-    public string? Without { get; private set; }
     /// <summary>A crew ship that lands crowded ahead (its supplies out, no room): its name, in how many sols, how crowded ("12 crew on 8
     /// bunks"), and the first harm clock at or after it.</summary>
     public string? CrowdedShip { get; init; }
@@ -815,13 +799,6 @@ public sealed class ForecastSnapshot
     /// <summary>The lowest and highest home temperature ahead (K).</summary>
     public double MinHomeK { get; init; } = double.NaN;
     public double MaxHomeK { get; init; } = double.NaN;
-
-    public ForecastSnapshot WithWithout(string buildingId)
-    {
-        var c = (ForecastSnapshot)MemberwiseClone();
-        c.Without = buildingId;
-        return c;
-    }
 
     public ForecastSnapshot WithSeats(int seats, bool ok, string why)
     {

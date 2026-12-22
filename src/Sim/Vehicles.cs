@@ -875,7 +875,7 @@ public sealed partial class Colony
             double darkReach = Math.Max(0, toDarkS - VR.Need("dark_margin_h") / 24 * m.SolS) * car.Speed / 2;
             int dr = _vDriver[v];
             int home = Array.IndexOf(m.BId, _vHome[v]);
-            list.Add(new VehicleSnap(_vId[v], _vKind[v], def.Name, m.SiteId[_vSite[v]], _vX[v], _vY[v], _vH[v], VehicleStatus(v), _vCharge[v], cap)
+            list.Add(new VehicleSnap(_vId[v], _vKind[v], def.Name, _vX[v], _vY[v], _vH[v], VehicleStatus(v), _vCharge[v], cap)
             {
                 DriverIndex = dr, DriverName = dr >= 0 ? _name[dr] : null, Aboard = _vAboard[v], HasSeat = def.Seat != null, Seats = def.Seats, Blade = def.Blade != null, Cabin = def.HasCabin, CabinFlareShare = def.HasCabin ? Rates.FlareShare(m.Data, def.CabinGcm2) : 1,
                 Riders = Enumerable.Range(0, MateMax).Select(q => MateAboard(v, q)).Where(i => i >= 0).ToArray(), RiderNames = Enumerable.Range(0, MateMax).Select(q => MateAboard(v, q)).Where(i => i >= 0).Select(i => _name[i]).ToArray(),
@@ -884,7 +884,7 @@ public sealed partial class Colony
                 Path = path, PathStartS = _vLt[v], ArriveS = path != null ? _vLt[v] + path.Duration : double.NaN,
                 ReachBatteryM = battReach, ReachDarkM = darkReach, ToDarkS = toDarkS, OdometerM = _vOdo[v],
                 HomePad = _vHome[v], HomeX = home >= 0 ? m.BX[home] : _vX[v], HomeY = home >= 0 ? m.BY[home] : _vY[v],
-                Model = def.Model, LengthM = def.FootprintD, WidthM = def.FootprintW, Last = (VehicleWord)_vWhy[v],
+                LengthM = def.FootprintD, WidthM = def.FootprintW, Last = (VehicleWord)_vWhy[v],
                 CargoKg = CargoKg(v), CargoCapKg = CargoCap(v), CargoRes = CargoTop(v) is var ct and >= 0 ? m.ResId[ct] : null,
                 CargoName = CargoTop(v) is var cn and >= 0 ? m.Data.Resources[m.ResId[cn]].Name : null,
                 Waits = HaulWaitWords(v), KeepsToTracks = def.KeepsToTracks, DrivesAtNight = def.DrivesAtNight,
@@ -936,7 +936,7 @@ public sealed partial class Colony
         double margin = rules.Need("dark_margin_h") / 24 * s.SolS;
         return new RouteCostSnap(true, path.Length, path.Duration, vs.CapacityJ > 0 ? left / vs.CapacityJ : 1, left >= reserve || vs.CapacityJ <= 0,
             path.Duration <= vs.ToDarkS - margin, path.Through, path.Reached, path)
-        { ToDarkS = vs.ToDarkS, BackSol = (s.TimeS + path.Duration) / s.SolS, TrackShare = s.Roads?.ShareOn(path, (int)rules.Need("track_stage")) ?? 0 };
+        { ToDarkS = vs.ToDarkS, TrackShare = s.Roads?.ShareOn(path, (int)rules.Need("track_stage")) ?? 0 };
     }
 
     /// <summary>The driving map for a snapshot's buildings (the view's route card): the same rule the sim's model uses.</summary>

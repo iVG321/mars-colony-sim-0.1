@@ -78,11 +78,7 @@ public static class Forecaster
     {
         var copy = colony.CloneAhead();
         copy.SwitchOffForCheck(buildingId);
-        return () =>
-        {
-            var f = RunCopy(copy, horizonSols, co2DangerKpa);
-            return f.WithWithout(buildingId);
-        };
+        return () => RunCopy(copy, horizonSols, co2DangerKpa);
     }
 
     static ForecastSnapshot RunCopy(Colony copy, double horizonSols, double co2DangerKpa)
@@ -209,7 +205,7 @@ public static class Forecaster
             double? outAt = stock0[k] <= 1e-6 ? 0 : stockOutAt[k] ?? (rate > 1e-9 ? horizonSols + end / rate : null);
             if (outAt is not { } o || o > 2 * horizonSols) continue;
             var rd = stocks[k].Def;
-            stockOuts.Add(new StockOutSnap(rd.Id, rd.RunsOut, rd.RunsOutThen, rd.RunsOutCell.Length > 0 ? rd.RunsOutCell : rd.Cell, o, o <= horizonSols, stock0[k]));
+            stockOuts.Add(new StockOutSnap(rd.RunsOut, rd.RunsOutThen, rd.RunsOutCell.Length > 0 ? rd.RunsOutCell : rd.Cell, o, o <= horizonSols, stock0[k]));
         }
         stockOuts.Sort((a, b) => a.Sols.CompareTo(b.Sols));
         var hits = new List<FloorHitSnap>();

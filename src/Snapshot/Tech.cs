@@ -33,8 +33,8 @@ public sealed record KindLockSnap(string Kind, string Node, bool NeedsResearch, 
 public sealed record ExperimentSnap(string Id, string Label, double LabS, double WaterKg, double LostKg, double Points, LabWhy Why, string[] Missing);
 
 /// <summary>The lab's running job: "node:id" or "exp:id", its label, bench seconds done and needed, bench seconds a second now (0: paused),
-/// an experiment's water (kg) and loss, the water it has drawn so far and burned so far.</summary>
-public sealed record LabJobSnap(string Job, string Label, bool IsNode, double DoneS, double NeedS, double RatePerS, double WaterKg, double LostKg, double DrawnKg, double BurnedKg)
+/// an experiment's water (kg), the water it has drawn so far and burned so far.</summary>
+public sealed record LabJobSnap(string Job, string Label, bool IsNode, double DoneS, double NeedS, double RatePerS, double WaterKg, double DrawnKg, double BurnedKg)
 {
     public LabHeld Held { get; init; }
     /// <summary>Seconds of game time to finish at the bench's rate now; NaN while paused.</summary>
@@ -63,12 +63,10 @@ public sealed class TechSnap
     /// <summary>The clean water an experiment may not take the tanks under, and the clean water now (kg).</summary>
     public double FloorKg { get; init; }
     public double CleanWaterKg { get; init; }
-    /// <summary>The lab's last word, coded ("done:node:steel", "refused:exp:E-3:Floor", "started:...", "cancelled:..."), and its sol.</summary>
+    /// <summary>The lab's last word, coded ("done:node:steel", "refused:exp:E-3:Floor", "started:...", "cancelled:...").</summary>
     public string Note { get; init; } = "";
-    public double NoteSol { get; init; } = -1;
     /// <summary>The scenario opened every node (the dev colonies).</summary>
     public bool AllOpen { get; init; }
-    public int FogStepsShown { get; init; } = -1;
 
     public TechNodeSnap? Node(string id) { foreach (var n in Nodes) if (n.Id == id) return n; return null; }
 }

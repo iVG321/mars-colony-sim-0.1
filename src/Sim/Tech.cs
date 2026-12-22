@@ -400,15 +400,15 @@ public sealed partial class Colony
         {
             bool isNode = _labJob.StartsWith("node:", StringComparison.Ordinal);
             var e = isNode ? null : Exp(_labJob[4..]);
-            jobSnap = new LabJobSnap(_labJob, JobLabel(_labJob), isNode, _labDoneS, JobNeedS(_labJob), _labRate, e?.WaterKg ?? 0, e?.LostKg ?? 0, _labDrawnKg + _labBurnedKg, _labBurnedKg)
+            jobSnap = new LabJobSnap(_labJob, JobLabel(_labJob), isNode, _labDoneS, JobNeedS(_labJob), _labRate, e?.WaterKg ?? 0, _labDrawnKg + _labBurnedKg, _labBurnedKg)
                 { Held = (LabHeld)_labHeld };
         }
         int aboard = 0; foreach (int s in _vSamples) aboard += s;
         var snap = new TechSnap
         {
             Nodes = nodes, Locks = locks, Experiments = exps, Job = jobSnap, Samples = _samples, SamplesAboard = aboard, SamplesUsed = _samplesUsed, Points = _points,
-            Labs = M.LabBench.Length, FloorKg = LabFloorKg, CleanWaterKg = CleanWaterKg(), Note = _labNote, NoteSol = _labNoteSol, AllOpen = _techAll,
-            PointsToMs = Tk.PointsToMs, FogStepsShown = Tk.FogStepsShown,
+            Labs = M.LabBench.Length, FloorKg = LabFloorKg, CleanWaterKg = CleanWaterKg(), Note = _labNote, AllOpen = _techAll,
+            PointsToMs = Tk.PointsToMs,
         };
         _techSnap = snap; _techSnapKey = key;
         return snap;

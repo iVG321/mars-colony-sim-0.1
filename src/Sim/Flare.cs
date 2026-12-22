@@ -190,8 +190,8 @@ public sealed partial class Colony
         var phase = _time < s0 ? FlarePhase.Warned : _time < s0 + d.RampS ? FlarePhase.Rising : _time < s0 + d.RampS + d.HoldS ? FlarePhase.Peak
             : _time < FlareEndS(k) ? FlarePhase.Fading : FlarePhase.Over;
         var rooms = new List<ShelterSnap>();
-        for (int b = 0; b < M.BuildingCount; b++) if (CanShelterIn(b)) rooms.Add(new ShelterSnap(M.BId[b], M.BName[b], M.BFlareShare[b], ShelterSeats(b)));
-        return new FlareSnap(phase, k + 1, _flPower[k], (s0 - d.WarnS) / sol, s0 / sol, FlareEndS(k) / sol, peak * FlareShape(k, _time) * perH, peak * perH,
+        for (int b = 0; b < M.BuildingCount; b++) if (CanShelterIn(b)) rooms.Add(new ShelterSnap(M.BName[b], M.BFlareShare[b], ShelterSeats(b)));
+        return new FlareSnap(phase, k + 1, _flPower[k], s0 / sol, FlareEndS(k) / sol, peak * FlareShape(k, _time) * perH,
             peak * perH / 3600 * (d.HoldS + (d.RampS + d.DecayS) / 2), rooms);
     }
 }

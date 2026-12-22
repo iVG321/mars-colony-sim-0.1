@@ -169,7 +169,7 @@ public static partial class Deck
         double Need(double n) => AirNeedKgS(data, gas, n) + n * washKgS;
         var ships = s.Earth?.Ships.Where(x => x.State != ShipState.Down && x.Seats > 0 && x.LandSol - s.Sol <= h.AirLeadSols).OrderBy(x => x.LandSol).ToList() ?? new List<ShipSnap>();
         // a baby due this soon breathes like a crew ship of one, with nothing aboard
-        ships.AddRange(s.Colonists.Where(c => c.Alive && c.DueSol - s.Sol <= h.AirLeadSols).Select(c => new ShipSnap(-1, c.Name, 0, 0, ShipState.Flying, c.DueSol, -1, 0, 1, Array.Empty<CargoLineSnap>(), 0, 0, "")));
+        ships.AddRange(s.Colonists.Where(c => c.Alive && c.DueSol - s.Sol <= h.AirLeadSols).Select(c => new ShipSnap(-1, c.Name, 0, ShipState.Flying, c.DueSol, -1, 0, 1, Array.Empty<CargoLineSnap>(), 0, 0, "")));
         ships.Sort((a, b) => a.LandSol.CompareTo(b.LandSol));
         double made = AirMadeKgS(s, gas), coming = 0;
         string raising = "";
