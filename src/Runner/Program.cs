@@ -505,7 +505,7 @@ public static class Program
             if (b.Work is { } w)
                 Console.WriteLine(string.Format(Inv, "  site: {0} ({1}) kit {2:0}/{3:0} kg, work {4:0}%, at seat {5}/{6}, haulers {7}, at pad {8}, tools {9:0}/{10:0} W | {11}",
                     b.Name, b.Id, w.KitKg, w.KitNeedKg, w.Done * 100, w.Crew, w.Seats, w.Haulers, w.Waiting, w.ToolsGotW, w.ToolsAskedW, Why.Site(b, s)));
-        foreach (var (b, line) in Why.Lines(s))
+        foreach (var (_, line) in Why.Lines(s))
         {
             if (!whyAll && line.EndsWith(" running", StringComparison.Ordinal)) continue;
             if (!whyAll && ++shown > 12) { Console.WriteLine("  ..."); break; }

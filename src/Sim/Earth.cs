@@ -134,8 +134,7 @@ public sealed partial class Colony
     /// <summary>When window w launches: its first ship's fast transfer before that ship lands. The manifest closes then.</summary>
     public double LaunchS(int w) => WindowStartS(w) + _e.LandsSol[0] * M.SolS - _e.CrewTransitS;
 
-    /// <summary>The next window to launch and when; the seats on its manifest.</summary>
-    public int NextWindow => _window;
+    /// <summary>The seats on the next window's manifest.</summary>
     public int ManifestSeats
     {
         get
@@ -263,7 +262,6 @@ public sealed partial class Colony
 
     void EarthStep(double t)
     {
-        var m = M;
         // launch: the window's ships leave with the manifest, seats only on Earth's yes
         if (t >= LaunchS(_window)) Launch();
         // landings: a ship whose time has come lands, or parks while there is no room for its crew; parked ones look again each hour

@@ -397,7 +397,6 @@ public sealed partial class Colony
     void StartLeg(int v, double t)
     {
         var m = M;
-        var def = KindOf(v);
         var car = CarOf(v);
         int max = RouteMax;
         // where it starts: on a bay it backs straight out down the lane first

@@ -13,7 +13,6 @@ internal sealed class SitePlan
     public required double[] X, Y;
     public required List<LinkDef> Links;
     public required int CrewCount;
-    public required int Copies;
     /// <summary>Ground patches (icy fields) in world metres: every copy of a site brings its own.</summary>
     public required GroundPatch[] Ground;
     /// <summary>The map (World layer), drawn from the colony's seed round the scenario's sites: set once by <see cref="Bake"/>, never changed.
@@ -73,7 +72,7 @@ internal sealed class SitePlan
         var plan = new SitePlan
         {
             Id = ids.ToArray(), X = xs.ToArray(), Y = ys.ToArray(), Links = links,
-            CrewCount = crewTarget > 0 ? crewTarget : scen.CrewPerSite * scen.Sites.Count, Copies = copies,
+            CrewCount = crewTarget > 0 ? crewTarget : scen.CrewPerSite * scen.Sites.Count,
             Ground = ground.ToArray(),
         };
         return (plan, entries);

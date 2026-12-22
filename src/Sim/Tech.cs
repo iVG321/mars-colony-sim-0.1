@@ -379,7 +379,7 @@ public sealed partial class Colony
                 bool fogged = Tk.FogStepsShown >= 0 && _tSteps[i] > Tk.FogStepsShown;
                 var kinds = n.Kinds.Select(k => new TechKindSnap(k, M.Data.Buildings[k].Name, _tStanding.Contains(k), Tk.MadeOnMars(M.Data.Buildings[k]), Tk.KitNeedsResearch(M.Data.Buildings[k]))).ToArray();
                 string job = "node:" + n.Id;
-                var why = n.Research == null ? (n.Future ? LabWhy.Future : LabWhy.NothingToResearch) : StartWhy(job, out var miss);
+                var why = n.Research == null ? (n.Future ? LabWhy.Future : LabWhy.NothingToResearch) : StartWhy(job, out _);
                 nodes.Add(new TechNodeSnap(n.Id, n.Label, n.Row, n.Slot, n.Chain, n.Parents.ToArray(), n.Words, stage, _tLit[i], fogged, n.Future,
                     n.Research?.LabS ?? 0, n.Research?.Samples ?? 0, kinds, why)
                 { DarkParents = n.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray() });

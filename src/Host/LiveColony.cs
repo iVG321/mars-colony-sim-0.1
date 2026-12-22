@@ -37,11 +37,10 @@ public sealed class LiveColony : IDisposable
     /// change of speed republishes without setting it back to the tick's start (that set-back drew every walking colonist up to a tick's
     /// walk backwards for a moment, then forwards again when the tick landed: the hop on a right-click).</summary>
     sealed record Published(ColonySnapshot Snap, long Stamp, double Speed, long Orders = 0, double Phase = 0);
-    long _ordersSent, _ordersApplied;
+    long _ordersApplied;
 
     /// <summary>Ticks per real second at 1x.</summary>
     public double TicksPerSecondAt1x { get; }
-    public ColonyHost Host => _host;
 
     public LiveColony(ColonyHost host, double ticksPerSecondAt1x, double forecastEveryHours = 1, string? autosavePath = null)
     {
@@ -79,11 +78,9 @@ public sealed class LiveColony : IDisposable
 
     public void Start() => _thread.Start();
 
-    public void Order(Order order) { Interlocked.Increment(ref _ordersSent); _orders.Enqueue(order); _wake.Set(); }
+    public void Order(Order order) { _orders.Enqueue(order); _wake.Set(); }
 
-    /// <summary>Orders handed in so far, and how many of them the newest snapshot already shows: a view that waits for the second to
-    /// reach the first redraws its words the moment the order shows, not on its next routine refresh.</summary>
-    public long OrdersSent => Interlocked.Read(ref _ordersSent);
+    /// <summary>How many of the orders handed in the newest snapshot already shows: a view that watches it redraws its words the moment the order shows, not on its next routine refresh.</summary>
     public long OrdersInLatest => _latest.Orders;
 
     /// <summary>0 = paused; 1, 3, 6, 10 = the speed ladder.</summary>

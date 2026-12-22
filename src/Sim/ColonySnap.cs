@@ -450,7 +450,7 @@ public sealed partial class Colony
                 ref readonly var cut = ref _r.Cuts[i];
                 if (m.NetRes[cut.Net] == m.ResPower && m.NetOwner[cut.Net] < 0 && (cut.Reason == CutReason.BatteryFloor || cut.Cause == CutReason.BatteryFloor)) floorBands |= 1 << cut.Band;
             }
-        return new Probe(minO2, maxCo2, minWater, minFood, minBat == double.MaxValue ? 0 : minBat, _dead, minK, maxK, broken)
+        return new Probe(minO2, maxCo2, minWater, minFood, minBat == double.MaxValue ? 0 : minBat, minK, maxK, broken)
             { SparesKg = spares, RepairKg = m.CommonRepairKg, FloorBands = floorBands };
     }
 

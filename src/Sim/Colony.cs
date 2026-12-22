@@ -9,7 +9,7 @@ namespace MarsColony.Sim;
 public sealed class LedgerException(string message) : Exception(message);
 
 /// <summary>What a forecast watches, read from the state after a tick.</summary>
-public readonly record struct Probe(double MinO2Kpa, double MaxCo2Kpa, double MinCleanWaterKg, double MinFoodKg, double MinBatteryFrac, int Dead,
+public readonly record struct Probe(double MinO2Kpa, double MaxCo2Kpa, double MinCleanWaterKg, double MinFoodKg, double MinBatteryFrac,
     double MinHomeK, double MaxHomeK, int Broken)
 {
     /// <summary>Spares in all the colony's stores (kg), and what the commonest repair takes (kg): under that, the next such repair waits.</summary>
@@ -329,8 +329,6 @@ public sealed partial class Colony
 
     /// <summary>The map this colony stands on (World layer): baked once from the seed, shared by every copy, never changed.</summary>
     public MarsColony.World.WorldMap World => _sites.World;
-    /// <summary>The ground as the colony has levelled it (World/Land.cs): made with the layout, shared by every copy, never changed.</summary>
-    public MarsColony.World.Land Land => M.Land;
     public ulong WorldSeed => _worldSeed;
 
     /// <summary>A full copy of the state sharing the immutable model: what the forecast runs ahead on.</summary>
@@ -908,8 +906,6 @@ public sealed partial class Colony
     double LocalHourAt(double t) => (M.Data.Law("start_hour") + t / M.SolS * 24.0) % 24.0;
 
     double Share(int d) => _p.DFull[d] > 0 ? _r.Grant[d] / _p.DFull[d] : 1;
-
-    double PlacePowerShare(int site) => M.SitePlaceDemand[site] >= 0 ? Share(M.SitePlaceDemand[site]) : 0;
 
     double NetLevelNow(int n)
     {

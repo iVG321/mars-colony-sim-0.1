@@ -149,7 +149,6 @@ public sealed partial class Colony
 
     /// <summary>For the forecast: a storm darkens the sky now.</summary>
     public bool StormOn => _insolation < 1;
-    public double Insolation => _insolation;
 
     /// <summary>The snapshot's storms: each one's clock (warning, start, peak, end) and the sky now.</summary>
     IReadOnlyList<StormSnap> StormSnapshot()

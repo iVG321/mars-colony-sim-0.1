@@ -9,9 +9,6 @@ namespace MarsColony.Forecast;
 /// </summary>
 public static class Forecaster
 {
-    public static ForecastSnapshot Run(Colony colony, double horizonSols, double co2DangerKpa)
-        => Prepare(colony, horizonSols, co2DangerKpa)();
-
     /// <summary>Copies the colony now; the returned job runs the copy ahead and may run on any thread (the copy shares nothing that changes).
     /// With crew seats on the next window's manifest it runs a second copy with them landed now: Earth's word on booking them.</summary>
     public static Func<ForecastSnapshot> Prepare(Colony colony, double horizonSols, double co2DangerKpa, double seatHorizonSols = 0, double crewSolsCap = 0)

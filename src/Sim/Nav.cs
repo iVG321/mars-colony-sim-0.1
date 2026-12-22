@@ -64,7 +64,6 @@ internal sealed class NavMap
         public readonly Dictionary<int, ushort[]> Fields = new();
     }
 
-    public int FieldsMade { get; private set; }
 
     internal NavMap(Model m, NavMap? old)
     {
@@ -331,16 +330,12 @@ internal sealed class NavMap
             for (int x = 0; x < g.W; x++)
                 if (m.Land.WalkBlocked(g.X0 + (x + 0.5) * cell, g.Y0 + (y + 0.5) * cell)) { rough[x + y * g.W] = true; g.Blocked[x + y * g.W] = true; }
         g.Rough = rough;
-        FarGridsMade++;
         return g;
     }
-
-    public int FarGridsMade { get; private set; }
 
     /// <summary>Distances (tenths of a cell step, 8-way, no corner cutting) from every free cell to the cell nearest (sx, sy).</summary>
     ushort[] MakeField(Grid g, double sx, double sy, ushort[]? into)
     {
-        FieldsMade++;
         int n = g.W * g.H;
         var d = into ?? new ushort[n];
         Array.Fill(d, Far, 0, n);
