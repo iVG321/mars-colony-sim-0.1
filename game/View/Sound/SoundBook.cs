@@ -13,7 +13,7 @@ public sealed class SoundDef
     public required AudioStream[] Streams;
     public float Gain;               // linear, from db
     public bool Loop;
-    public float Jitter, GapS;
+    public float Jitter, GapS, LeadS;
 }
 
 /// <summary>
@@ -27,7 +27,7 @@ public sealed class SoundBook
     readonly Dictionary<string, float> _mix = new(StringComparer.Ordinal);
     readonly int[] _events = new int[Enum.GetValues<LogKind>().Length];
     readonly int[] _needs = new int[Enum.GetValues<Tone>().Length];
-    public int Wind, Storm, Room, Site, Hole, Vehicle;
+    public int Wind, Storm, Room, Site, Hole, Vehicle, Ship;
     public float[] AgainS = Array.Empty<float>();
     public float AgainGain, QuietS;
 
@@ -54,14 +54,14 @@ public sealed class SoundBook
             b._index[p.Name] = b.Sounds.Count;
             b.Sounds.Add(new SoundDef
             {
-                Id = p.Name, Bus = bus, Loop = loop, Gain = Mathf.DbToLinear(Num(e, "db", 0)), Jitter = Num(e, "jitter", 0), GapS = Num(e, "gap_s", 0),
+                Id = p.Name, Bus = bus, Loop = loop, Gain = Mathf.DbToLinear(Num(e, "db", 0)), Jitter = Num(e, "jitter", 0), GapS = Num(e, "gap_s", 0), LeadS = Num(e, "lead_s", 0),
                 Streams = e.GetProperty("files").EnumerateArray().Select(f => Stream(Path.Combine(soundDir, f.GetString()!), loop)).ToArray(),
             });
         }
         int Sound(JsonElement e) => b.Of(e.GetString()!) is var i and >= 0 ? i : throw new InvalidDataException($"sounds.json: there is no sound '{e.GetString()}'");
         var beds = root.GetProperty("beds");
         b.Wind = Sound(beds.GetProperty("wind")); b.Storm = Sound(beds.GetProperty("storm")); b.Room = Sound(beds.GetProperty("room"));
-        b.Site = Sound(root.GetProperty("site")); b.Hole = Sound(root.GetProperty("hole")); b.Vehicle = Sound(root.GetProperty("vehicle"));
+        b.Site = Sound(root.GetProperty("site")); b.Hole = Sound(root.GetProperty("hole")); b.Vehicle = Sound(root.GetProperty("vehicle")); b.Ship = Sound(root.GetProperty("ship"));
         foreach (var p in root.GetProperty("buildings").EnumerateObject()) b._buildings[p.Name] = Sound(p.Value);
         foreach (var p in root.GetProperty("vehicles").EnumerateObject()) b._vehicles[p.Name] = Sound(p.Value);
         Array.Fill(b._events, -1); Array.Fill(b._needs, -1);

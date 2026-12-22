@@ -144,21 +144,25 @@ def _():
     return stereo(ear(0), ear(1), ear(2), 0.75)
 
 
-@sound("storm", rms_db=-20, loop=True)
+@sound("storm", rms_db=-23, loop=True)
 def _():
-    n = 26 * SR
-    gust = drift(n, 0.28, 0.42)
+    """Mellow: a broad soft wind, a hiss of dust drifting by now and then, nothing that hits (Ivo, 12-22)."""
+    n = 30 * SR
+    slow = drift(n, 0.14, 0.22)
     def ear():
-        x = 1.0 * ring_noise(n, band(40, 420, -0.6)) * drift(n, 0.35, 0.35)
-        for f0, q in ((230, 6), (375, 8), (560, 9)):
-            x += 0.28 * ring_noise(n, peak(f0, q)) * drift(n, 0.25, 0.8)
-        # sand: thousands of grains against a hull, thick in the gusts
-        g = np.zeros(n)
-        k = rng.integers(0, n, 9000)
-        g[k] = rng.standard_normal(9000) * (rng.random(9000) ** 3)
-        sand = ring_filter(g, band(1500, 5200, 0))
-        return x + 0.55 * sand / np.std(sand) * gust ** 1.5 * 0.5 + 0.3 * ring_noise(n, band(700, 3000, -0.6)) * gust
-    return stereo(ear(), ear(), ear(), 0.8) * gust[:, None]
+        x = 0.60 * ring_noise(n, band(130, 520, -0.5)) + 0.35 * ring_noise(n, band(420, 1500, -0.7))
+        for f0, q in ((330, 9), (440, 11), (587, 13)):
+            x += 0.13 * ring_noise(n, peak(f0, q)) * drift(n, 0.12, 0.8)
+        return x * slow
+    dust = np.zeros((n, 2))
+    for i in range(6):      # each hiss swells and goes over some seconds, passing from one side to the other
+        m = int(rng.uniform(3.0, 5.0) * SR); u = np.arange(m) / m
+        h = noise(m, band(1500, 4200, -0.5)) * np.sin(np.pi * u) ** 2 * rng.uniform(0.5, 1.0)
+        side = u if i % 2 else 1 - u
+        at = i * 5 + rng.uniform(0, 1.5)
+        for ch, g in ((0, np.sqrt(1 - 0.8 * side)), (1, np.sqrt(0.2 + 0.8 * side))):
+            y = np.zeros(n); put(y, h * g, at); dust[:, ch] += y
+    return stereo(ear(), ear(), ear(), 0.8) + 1.0 * dust
 
 
 @sound("room", rms_db=-27, loop=True)
@@ -394,15 +398,27 @@ def _():
     return room(fade(x, 0, 0.2), 0.4, 0.2)
 
 
-@sound("landing", -5)
+TOUCHDOWN = 6.05      # s into the landing its legs touch: lead_s in data/sounds.json
+
+
+@sound("landing", -3)
 def _():
-    t = T(7.0); n = len(t)
-    e = np.minimum(1, (t / 2.6)) ** 1.8 * (1 / (1 + np.exp((t - 4.0) / 0.10)))
-    x = e * (noise(n, band(35, 320, -0.7)) * (1 + 0.25 * noise(n, band(9, 22))) + 0.18 * noise(n, band(400, 1800, -0.6)))
-    add(x, plate(62, 1.4, 8, 0.25, 1.4), 4.12, 1.6)                      # down on its legs
-    d = np.clip((t - 3.4) / 0.5, 0, 1) * np.exp(-np.maximum(0, t - 4.0) / 0.9)
-    x += 0.22 * d * noise(n, band(700, 3200, -0.5))                       # the dust it threw comes back down
-    return room(fade(x, 0.02, 0.6), 0.6, 0.12, 80, 1200)
+    """The roar Ivo heard as a lander's engine (it was the first storm, 12-22): it comes down, cuts, and the ship stands."""
+    t = T(9.0); n = len(t)
+    burn = np.clip(t / 3.6, 0.0, 1) ** 1.5 * (1 / (1 + np.exp((t - 5.9) / 0.09)))
+    shake = drift(n, 1.2, 0.28)
+    def ear():
+        x = ring_noise(n, band(40, 420, -0.6)) * drift(n, 0.9, 0.3)
+        for f0, q in ((230, 6), (375, 8), (560, 9)): x += 0.28 * ring_noise(n, peak(f0, q)) * drift(n, 0.8, 0.6)
+        g = np.zeros(n)
+        k = rng.integers(0, n, 3400); g[k] = rng.standard_normal(3400) * rng.random(3400) ** 3
+        spit = ring_filter(g, band(1500, 5200, 0))
+        return x + 0.28 * spit / np.std(spit) * shake + 0.3 * ring_noise(n, band(700, 3000, -0.6)) * shake
+    x = stereo(ear(), ear(), ear(), 0.6) * (burn * shake)[:, None]
+    legs = np.zeros(n); add(legs, plate(62, 1.4, 8, 0.25, 1.4), TOUCHDOWN, 1.1); add(legs, plate(71, 1.0, 8, 0.15, 1.4), TOUCHDOWN + 0.27, 0.45)
+    dust = 0.16 * np.clip((t - 5.6) / 0.5, 0, 1) * np.exp(-np.maximum(0, t - 6.2) / 1.0) * noise(n, band(700, 3200, -0.5))
+    x = np.stack([ring_filter(np.pad(e, (0, SR)), lambda f: 1 / np.sqrt(1 + (f / 3200) ** 4))[:n] for e in (x + (legs + dust)[:, None]).T], 1)
+    return fade(2.2 * np.tanh(x / 2.2), 0.02, 0.6)
 
 
 @sound("drop", -7)
@@ -413,26 +429,46 @@ def _():
     return room(x, 0.4, 0.12, 80, 1200)
 
 
-# ---- HALE-9's signals: soft struck tones, one family
+# ---- HALE-9's signals: one soft voice, open fifths and a ninth over D (far off and a little lonely, never sour)
+VOICE = "tine"      # tine, glass or breath: three to choose from, the two Ivo does not pick go
+
+
 def bell(f, dur, ring, bite=0.6):
+    """One note. bite: 0 all warmth, 1 enough edge to be heard over a storm."""
     t = T(dur)
-    m = bite * np.exp(-t / (0.18 * ring + 0.03))
-    x = np.sin(2 * np.pi * f * t + m * 1.6 * np.sin(2 * np.pi * 2 * f * t) + 0.5 * m * np.sin(2 * np.pi * 3.01 * f * t)) + 0.25 * np.exp(-t / (ring * 0.4)) * np.sin(2 * np.pi * 2.003 * f * t)
-    return fade(x * np.exp(-t / ring) * np.minimum(1, t / 0.004), 0, min(0.05, dur / 4))
+    w = 2 * np.pi * f * t
+    if VOICE == "glass":      # a felt mallet on a glass bowl: two bowls hardly apart, so it shimmers
+        x = np.sin(w) + 0.6 * np.sin(w * 1.0025 + 1) + 0.22 * bite * np.sin(2 * w) * np.exp(-t / (0.5 * ring)) + 0.10 * bite * np.sin(3 * w) * np.exp(-t / (0.25 * ring))
+        rise, fall = 0.022, np.exp(-t / ring)
+    elif VOICE == "breath":      # a clay flute: air first, then the note, leaning a little into its pitch
+        lean = 2 * np.pi * np.cumsum(f * (1 - 0.018 * np.exp(-t / 0.05)) + 0.004 * f * np.sin(2 * np.pi * 4.6 * t) * np.clip(t / 0.4, 0, 1)) / SR
+        x = np.sin(lean) + (0.10 + 0.16 * bite) * np.sin(2 * lean) + 0.10 * bite * np.sin(3 * lean) + 0.10 * noise(len(t), peak(f, 5)) + 0.03 * noise(len(t), band(1200, 4000, -0.5)) * np.exp(-t / 0.12)
+        rise, fall = 0.05, np.clip((1.5 * ring - t) / ring, 0, 1) ** 1.6
+    else:      # a plucked steel tine over a wooden box: warm body, a short glint on top
+        x = np.sin(w) + 0.30 * np.sin(w * 0.5) * np.exp(-t / (0.7 * ring)) + (0.10 + 0.20 * bite) * np.sin(2 * w) * np.exp(-t / (0.45 * ring)) + 0.10 * (0.3 + bite) * np.sin(5.4 * w) * np.exp(-t / 0.035)
+        rise, fall = 0.007, np.exp(-t / ring)
+    return fade(x * fall * np.sin(np.pi / 2 * np.minimum(1, t / rise)) ** 2, 0, min(0.08, dur / 4))
 
 
-def tune(notes, dur, wet=0.22, size=0.5):
+def tune(notes, dur, wet=0.2, size=0.9, echo=0.28, echo_s=0.33):
+    """Notes as (at, pitch, ring, bite, loudness), an echo off the far hills and a soft room round it."""
     x = np.zeros(int(dur * SR))
-    for at, f, ring, bite, g in notes: add(x, bell(f, min(dur - at, ring * 5), ring, bite), at, g)
-    return room(x, size, wet, 300, 4000)
+    for at, f, ring, bite, g in notes:
+        y = bell(f, min(dur - at, ring * 5), ring, bite)
+        add(x, y, at, g)
+        soft = np.fft.irfft(np.fft.rfft(y) * (1 / np.sqrt(1 + (np.fft.rfftfreq(len(y), 1 / SR) / 900) ** 4)), len(y))
+        for k in (1, 2): add(x, soft, at + k * echo_s, g * echo ** k)
+    return room(fade(x, 0, 0.3), size, wet, 250, 2600)
 
 
-sound("alarm", -5)(lambda: tune([(a + b, f, 0.16, 1.3, 1.0) for a in (0, 0.78) for b, f in ((0, A4), (0.17, D5), (0.34, A4))], 1.9, 0.14, 0.3))
-sound("warning", -8)(lambda: tune([(0, D5, 0.32, 0.6, 1.0), (0.24, A4, 0.45, 0.6, 0.9)], 1.7))
-sound("goal", -8)(lambda: tune([(0, D4, 0.6, 0.4, 0.8), (0.14, A4, 0.6, 0.4, 0.8), (0.28, D5, 0.7, 0.4, 0.8), (0.42, FS5, 1.1, 0.35, 0.75)], 3.0, 0.3, 0.8))
-sound("birth", -9)(lambda: tune([(0, FS5, 0.6, 0.25, 0.6), (0.3, A5, 0.6, 0.25, 0.6), (0.6, D6, 0.9, 0.2, 0.5), (1.2, A5, 1.2, 0.2, 0.5)], 3.6, 0.35, 0.9))
-sound("death", -7)(lambda: tune([(0, D3, 1.6, 0.8, 1.0), (0.02, A2, 1.9, 0.4, 0.8), (1.5, D3 * 0.8909, 2.2, 0.6, 0.8)], 6.0, 0.35, 1.4))
-sound("clear", -10)(lambda: tune([(0, A4, 0.5, 0.35, 0.7), (0.2, D5, 0.9, 0.3, 0.8)], 2.2, 0.28, 0.7))
+E4, B4, E5 = 329.63, 493.88, 659.26
+# trouble steps down, good news climbs, an emergency rocks between two notes until you look
+sound("warning", -10)(lambda: tune([(0, A4, 0.55, 0.35, 0.9), (0.26, E4, 0.60, 0.3, 0.85), (0.52, FS4, 0.9, 0.25, 0.75)], 2.4))
+sound("alarm", -6)(lambda: tune([(a + b, f, 0.34, 0.9, g) for a in (0, 1.0) for b, f, g in ((0, D5, 1.0), (0.2, A4, 0.9), (0.4, D5, 1.0), (0.6, A4, 0.9))], 2.9, 0.14, 0.5, 0.15))
+sound("goal", -9)(lambda: tune([(0, D4, 0.7, 0.3, 0.8), (0.22, A4, 0.7, 0.3, 0.8), (0.44, B4, 0.7, 0.25, 0.75), (0.66, E5, 0.8, 0.2, 0.7), (1.0, D5, 1.5, 0.2, 0.75)], 4.0))
+sound("clear", -11)(lambda: tune([(0, E4, 0.6, 0.25, 0.7), (0.24, A4, 1.1, 0.2, 0.8)], 2.4))
+sound("birth", -10)(lambda: tune([(0, A4, 0.8, 0.15, 0.7), (0.36, D5, 0.8, 0.12, 0.65), (0.72, FS5, 0.9, 0.1, 0.55), (1.3, E5, 0.9, 0.1, 0.55), (1.66, D5, 1.6, 0.1, 0.65)], 4.8, 0.3, 1.2))
+sound("death", -8)(lambda: tune([(0, D4, 1.2, 0.2, 0.8), (0.9, A3, 1.4, 0.2, 0.9), (1.8, D3 * 1.1225, 1.4, 0.2, 0.9), (2.7, D3, 2.2, 0.15, 1.0)], 7.0, 0.35, 1.5))
 
 
 # ---- the console: real keys on a metal desk

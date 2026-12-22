@@ -126,11 +126,11 @@ public sealed partial class SoundDesk : Node
     }
 
     /// <summary>A sound of the interface (or a signal): no place, only its own least gap.</summary>
-    public void Ui(string id, float gain = 1) { if (Book.Of(id) is var i and >= 0) Shot(i, gain, 0, true); }
+    public void Ui(string id, float gain = 1) { if (Book.Of(id) is var i and >= 0) Shot(i, gain, 0, null); }
 
-    /// <summary>One play of a sound. pan: -1 left to 1 right. inside: through the Inside bus. gapScale: its least gap stretched (fast time).
+    /// <summary>One play of a sound. pan: -1 left to 1 right. inside: through the walls' bus or the open air's; null: neither, it is heard anywhere. gapScale: its least gap stretched (fast time).
     /// False when it was too soon, too quiet or every player is busy.</summary>
-    public bool Shot(int sound, float gain, float pan, bool inside, float gapScale = 1)
+    public bool Shot(int sound, float gain, float pan, bool? inside, float gapScale = 1)
     {
         var d = Book.Sounds[sound];
         double now = Time.GetTicksMsec() / 1000.0;
@@ -142,7 +142,7 @@ public sealed partial class SoundDesk : Node
         {
             var p = _shots.Find(x => !x.Playing);
             if (p == null) return false;
-            p.Stream = d.Streams[f]; p.PitchScale = pitch; p.VolumeDb = volume; p.Bus = inside ? "Inside" : "Outside";
+            p.Stream = d.Streams[f]; p.PitchScale = pitch; p.VolumeDb = volume; p.Bus = inside switch { true => "Inside", false => "Outside", _ => "World" };
             At(p, pan);
             p.Play();
         }

@@ -30,6 +30,7 @@ public sealed class SoundScene
     readonly float[] _sum, _side;
 
     ColonySnapshot? _seen;
+    double _then = double.PositiveInfinity, _thenAt;      // the colony's clock and the wall's when last looked at
     double _at = double.NegativeInfinity, _stepAt;
     double _logSol = double.NaN;
     readonly List<(int Crew, float D2)> _near = new();
@@ -121,6 +122,14 @@ public sealed class SoundScene
             float dx = (float)(h.X - fx), dy = (float)(h.Y - fy);
             Add(_book.Hole, true, Loud(dx * dx + dy * dy + off2) * walls, Side(dx, dy, right, view));
         }
+        // a ship is heard before it stands: the sound starts so that its legs touch when the ship does, at any speed
+        if (speed > 0 && !menu && now > _then && s.Earth is { } earth && wall - _thenAt < 1)
+        {
+            double rate = (now - _then) / (wall - _thenAt), lead = _book.Sounds[_book.Ship].LeadS * rate;
+            foreach (var ship in earth.Ships)
+                if (!ship.CargoDown && ship.LandSol * s.SolS - now is var left and > 0 && left <= lead && left > lead - 0.5 * rate) _desk.Shot(_book.Ship, 1, 0, null);
+        }
+        _then = now; _thenAt = wall;
         if (stopped.B >= 0) _desk.Shot(_spinDown, stopped.Gain * fast, stopped.Pan, s.Buildings[stopped.B].Indoor, gap);
         if (started.B >= 0) _desk.Shot(_spinUp, started.Gain * fast, started.Pan, s.Buildings[started.B].Indoor, gap);
 
@@ -163,14 +172,14 @@ public sealed class SoundScene
         if (first) return;      // a loaded game: old troubles are not news
         if (news > Tone.Calm)
         {
-            _desk.Shot(_book.OfNeed(news), 1, 0, true);
+            _desk.Shot(_book.OfNeed(news), 1, 0, null);
             if (news == Tone.Critical) { _again = 0; _againAt = wall + Wait(0); }
         }
         if (worst < Tone.Critical) { _againAt = double.PositiveInfinity; return; }
         if (!running) { if (_againAt < wall + 5) _againAt = wall + 5; return; }      // the clock stands: the player is on it
         if (wall < _againAt) return;
         _again++;
-        _desk.Shot(_book.OfNeed(Tone.Critical), Mathf.Pow(_book.AgainGain, _again), 0, true);
+        _desk.Shot(_book.OfNeed(Tone.Critical), Mathf.Pow(_book.AgainGain, _again), 0, null);
         _againAt = wall + Wait(_again);
     }
 
@@ -233,7 +242,7 @@ public sealed class SoundScene
         if (double.IsNaN(_logSol)) { _logSol = newest; return; }      // a loaded game's past
         if (newest <= _logSol) return;
         for (int i = s.Log.Count - 1; i >= 0 && s.Log[i].Sol > _logSol; i--)
-            if (_book.OfEvent(s.Log[i].Kind) is var e and >= 0) _desk.Shot(e, _book.Sounds[e].Bus == "world" ? fast : 1, 0, true, gap);
+            if (_book.OfEvent(s.Log[i].Kind) is var e and >= 0) _desk.Shot(e, _book.Sounds[e].Bus == "world" ? fast : 1, 0, null, gap);
         _logSol = newest;
     }
 
