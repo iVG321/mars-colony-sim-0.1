@@ -20,3 +20,20 @@ How it was found: a scan of the whole solution (view, runner and economy tool in
 | 8 | Small repeats: the sol clock, a leg's length, the count of standing buildings for a goal, boarding a vehicle, the cell at a pad's lane, the random number step, reading a file's numbers | written twice | 40 |
 | 9 | Placement: finding the spots where two hatches meet, for the marks and for the snap | written twice | 5 |
 | 10 | Colony's scratch: arrays and numbers from data set by hand in both constructors, past `Scratch()` | scratch fields | 5 |
+
+## What came of it
+
+`src/` went from 25,839 to 25,501 lines (World 2,721 → 2,501, Sim 12,559 → 12,508, Snapshot 1,122 → 1,085, Data 1,968 → 1,954, the rest a few lines each). Item 6 saves almost no lines; it takes arguments away that did nothing.
+
+**World carried most of it.** That layer came over from the old game with its map tools and start layout. The other layers were written for 0.1 and hold little that is unused.
+
+**Check a branch that is not merged yet before calling something unread.** `BuildingSnap.Run` had no reader on main, but the graphics branch lights buildings by it. It went out and came back in. `CrewSnap.MinWarm` also came back: nobody reads it, but taking it out clashes with a line that branch changes.
+
+## Left alone, and why
+
+- **`RelayoutHomes` is never called** (`Sim/Homes.cs`), nor what it calls in `Flare.cs` and `Hull.cs`. It looks like dead code but it is a missing call: when a building is taken down, the list of rooms with a hole keeps the old building numbers. Take a building down while a room has a hole and the game can crash (`IndexOutOfRangeException` in `Colony.RoomPa`). It happens on main 2c66495 too. Fixing it changes behaviour, so it is a job of its own.
+- **Colony's scratch arrays** used in a single method (`_fillRate`, `_drainRate`, `_kitClaim`, `_groundRate`, `_homeHeads`, `_volFree` and a few more). They could be local, but then every tick makes new arrays. None of the scratch fields is unused.
+- **Three checks for `"cargo_pad"` and one for `"workshop"`.** Data has no field that says the same thing. A new field for one building each would be more code, not less.
+- **Saved fields nobody reads** (such as `_labNoteSol`), enum members nobody uses, and the order records: they are part of the save format.
+- **Driving forward and in reverse** (`Drive.cs`) look alike. One method for both needs a six-argument function passed in, which is harder to read.
+- **Keys in `data/` nothing reads**, since this job was `src/` only. In `world.json`: `terrain.ground.keep` (5 numbers), `terrain.ground.showcase_avoid_cos`, `deposits.field_cell`. In `vehicles.json`: `model` and `blurb`. Unread before this job too: `icy_soil.ice_share` in `ground.json`, `co_molar_mass` and `mars_air_co2_frac` in `laws.json`.
