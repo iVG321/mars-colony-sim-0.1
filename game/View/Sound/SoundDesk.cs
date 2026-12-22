@@ -31,8 +31,8 @@ public sealed partial class SoundDesk : Node
     readonly Random _random = new();      // look and feel only: nothing in the run hears it
     double[] _nextAt = Array.Empty<double>();
     int[] _lastFile = Array.Empty<int>();
-    int _worldBus, _outBus, _inBus, _signalBus, _uiBus;
-    AudioEffectLowPassFilter _outCut = null!, _inCut = null!;
+    int _worldBus, _outBus, _openBus, _inBus, _signalBus, _uiBus;
+    AudioEffectLowPassFilter _outCut = null!, _openCut = null!, _inCut = null!;
     AudioEffectReverb _inRoom = null!;
     AudioEffectRecord? _record;
     string? _recordTo;
@@ -45,7 +45,8 @@ public sealed partial class SoundDesk : Node
     Voice? _playLoop;
     Node? _playShot;
     float _fadeS = 0.6f;
-    float _full, _openHz, _stormHz, _roomHz;
+    static string Outside(SoundDef d) => d.Open ? "Outside open" : "Outside";
+    float _openTimes, _full, _openHz, _stormHz, _roomHz;
     int _most = 9;
     const int Shots = 10, Flats = 6;
     const float Silent = 0.0012f;         // -58 dB: not worth a player
@@ -75,9 +76,10 @@ public sealed partial class SoundDesk : Node
         Array.Fill(_lastFile, -1);
         _fadeS = Book.Mix("fade_s"); _most = (int)Book.Mix("voices");
         _full = Mathf.DbToLinear(Book.Mix("world_db")); _openHz = Book.Mix("outside_hz"); _stormHz = Book.Mix("storm_hz"); _roomHz = Book.Mix("room_hz");
-        _worldBus = Bus("World", "Master"); _outBus = Bus("Outside", "World"); _inBus = Bus("Inside", "World");
+        _worldBus = Bus("World", "Master"); _outBus = Bus("Outside", "World"); _openBus = Bus("Outside open", "World"); _openTimes = Book.Mix("open_times"); _inBus = Bus("Inside", "World");
         _signalBus = Bus("Signals", "Master"); _uiBus = Bus("Interface", "Master");
         AudioServer.AddBusEffect(_outBus, _outCut = new AudioEffectLowPassFilter { CutoffHz = _outHz, Resonance = 0.3f, Db = AudioEffectFilter.FilterDB.Filter12Db });
+        AudioServer.AddBusEffect(_openBus, _openCut = new AudioEffectLowPassFilter { CutoffHz = _outHz * _openTimes, Resonance = 0.3f, Db = AudioEffectFilter.FilterDB.Filter12Db });
         AudioServer.AddBusEffect(_inBus, _inCut = new AudioEffectLowPassFilter { CutoffHz = _inHz, Resonance = 0.3f, Db = AudioEffectFilter.FilterDB.Filter12Db });
         AudioServer.AddBusEffect(_inBus, _inRoom = new AudioEffectReverb { RoomSize = 0.25f, Damping = 0.7f, Spread = 0.6f, Wet = 0.07f, Dry = 0.95f, Hipass = 0.2f });
         AudioServer.AddBusEffect(0, new AudioEffectHardLimiter { CeilingDb = -1f });
@@ -195,7 +197,7 @@ public sealed partial class SoundDesk : Node
         {
             var p = _shots.Find(x => !x.Playing);
             if (p == null) return null;
-            p.Stream = d.Streams[f]; p.PitchScale = pitch; p.VolumeDb = volume; p.Bus = inside switch { true => "Inside", false => "Outside", _ => "World" };
+            p.Stream = d.Streams[f]; p.PitchScale = pitch; p.VolumeDb = volume; p.Bus = inside switch { true => "Inside", false => Outside(d), _ => "World" };
             At(p, pan);
             p.Play();
             player = p;
@@ -240,8 +242,8 @@ public sealed partial class SoundDesk : Node
         {
             var d = Book.Sounds[sound];
             Node p;
-            if (bed) p = new AudioStreamPlayer { Stream = d.Streams[0], Bus = inside ? "Inside" : "Outside", VolumeDb = -80 };
-            else { var q = Panned(); q.Stream = d.Streams[0]; q.Bus = inside ? "Inside" : "Outside"; q.VolumeDb = -80; p = q; }
+            if (bed) p = new AudioStreamPlayer { Stream = d.Streams[0], Bus = inside ? "Inside" : Outside(d), VolumeDb = -80 };
+            else { var q = Panned(); q.Stream = d.Streams[0]; q.Bus = inside ? "Inside" : Outside(d); q.VolumeDb = -80; p = q; }
             AddChild(p);
             _voices[(sound, inside)] = v = new Voice { Def = d, Player = p };
             _order.Add(v);
@@ -262,7 +264,7 @@ public sealed partial class SoundDesk : Node
         float k = 1 - Mathf.Exp(-(float)delta * 3 / _fadeS);
         if (!Mathf.IsEqualApprox(_world, worldWant)) _world = Mathf.Lerp(_world, worldWant, k);
         AudioServer.SetBusVolumeLinear(_worldBus, _world * GameSettings.WorldVolume * GameSettings.WorldVolume);
-        if (Mathf.Abs(_outHz - outWant) > 1) _outCut.CutoffHz = _outHz = Mathf.Lerp(_outHz, outWant, k);
+        if (Mathf.Abs(_outHz - outWant) > 1) { _outCut.CutoffHz = _outHz = Mathf.Lerp(_outHz, outWant, k); _openCut.CutoffHz = _outHz * _openTimes; }
         if (Mathf.Abs(_inHz - inWant) > 1) _inCut.CutoffHz = _inHz = Mathf.Lerp(_inHz, inWant, k);
         // the loudest few play; the rest would only be mush under them
         if (_order.Count > _most) { _order.Sort(static (a, b) => b.Want.CompareTo(a.Want)); for (int i = _most; i < _order.Count; i++) _order[i].Want = 0; }
