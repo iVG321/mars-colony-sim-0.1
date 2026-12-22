@@ -13,7 +13,7 @@ public sealed partial class PrintLayer : Node3D
     const int MostPrints = 6000, PerFrame = 240, MostStepsBehind = 12;
     const float NearM = 200, HideBeyondM = 130, HalfStanceM = 0.12f;
 
-    readonly MultiMesh _mm = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new PlaneMesh { Size = new Vector2(0.19f, 0.36f) } };
+    readonly MultiMesh _mm = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new PlaneMesh { Size = new Vector2(0.23f, 0.42f) } };
     MultiMeshInstance3D _node = null!;
     Vector3 _focus;
     int _next, _made, _thisFrame;
@@ -32,7 +32,7 @@ public sealed partial class PrintLayer : Node3D
     {
         double len = CrewMemberSnap.Length(c.X0, c.Y0, c.X1, c.Y1, c.Via);
         if (len <= 0) return;
-        int step = (int)Math.Floor(c.Fraction(t) * len / CrewLayer.StepM - 0.5);   // the last foot down: a print half a step in, then one a step
+        int steps = CrewLayer.Steps(c), step = (int)Math.Floor(c.Fraction(t) * steps);   // the last foot down, counted from where they set off
         if (step < 0) { _last[c.Index] = (c.T0, -1); return; }
         int from = _last.TryGetValue(c.Index, out var was) && was.T0 == c.T0 ? was.Step + 1 : step;
         if (from > step) return;
@@ -40,13 +40,14 @@ public sealed partial class PrintLayer : Node3D
         from = Math.Max(from, step - MostStepsBehind);
         for (int k = from; k <= step && _thisFrame < PerFrame; k++)
         {
-            double at = c.T0 + (k + 0.5) * CrewLayer.StepM / len * (c.T1 - c.T0);
+            double at = c.T0 + (double)k / steps * (c.T1 - c.T0);
             var (x, y) = LockLayer.Current is { } locks ? locks.At(c, at) : c.At(at);
             var (dx, dy) = c.Heading(at);
             double d = Math.Sqrt(dx * dx + dy * dy);
             if (d < 1e-6) continue;
             dx /= d; dy /= d;
-            double side = k % 2 == 0 ? HalfStanceM : -HalfStanceM;
+            // the even steps land on the right foot (crew.gdshader)
+            double side = k % 2 == 0 ? -HalfStanceM : HalfStanceM;
             x += -dy * side; y += dx * side;
             if (_focus.DistanceSquaredTo(new Vector3((float)x, _focus.Y, (float)-y)) > NearM * NearM) continue;
             Stamp(x, y, dx, dy);
