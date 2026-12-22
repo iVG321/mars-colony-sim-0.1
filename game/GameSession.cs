@@ -806,6 +806,8 @@ public partial class GameSession : Node3D
         (_base ??= new BaseSheet(_world.Terrain)).Apply(s, _buildings);
         // roofs come off when the camera is close (to see the crew inside), until R pins them
         if (!_roofsPinned && (_rig.ViewDistance < RoofsOffBelowM) != _buildings.Cutaway) _buildings.SetCutaway(_rig.ViewDistance < RoofsOffBelowM);
+        SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
+        _buildings.See(); _locks.See();
         _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night, _buildings.Cutaway);
         _fx.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _buildings, _crew, _rig.Focus, _rig.ViewDistance);
         if (_args.ContainsKey("walk-probe")) WalkProbe(s, now);
@@ -889,9 +891,32 @@ public partial class GameSession : Node3D
         Said?.Invoke($"Slowed to {Ladder[GameSettings.SlowToIndex]:0}x: {fresh.Title}");
     }
 
-    public string PerfLine() => string.Format(Inv, "sim {0:0.000} ms/tick, {1:0.0} ticks/s, snapshot {2:0.00} ms, busy {3:0.0} ms/s; view {4:0} fps, frame {5:0.0} ms, view work {6:0.00} ms, console refresh {7:0.00} ms, {8} draws, {9} triangles",
+    int Triangles(Viewport.RenderInfoType pass) => GetViewport().GetRenderInfo(pass, Viewport.RenderInfo.PrimitivesInFrame);
+
+    /// <summary>The count: press step: which meshes the triangles belong to, the biggest first (one pass each: shadows draw them again).</summary>
+    public void CountTriangles()
+    {
+        var rows = new List<(long Tris, string What)>();
+        void Take(Node n, string path)
+        {
+            if (n is Node3D { Visible: false }) return;
+            string shadow = n is GeometryInstance3D { CastShadow: not GeometryInstance3D.ShadowCastingSetting.Off } ? "shadow" : "no shadow";
+            if (n is MultiMeshInstance3D { Multimesh: { Mesh: { } many } mm })
+            {
+                long count = mm.VisibleInstanceCount >= 0 ? mm.VisibleInstanceCount : mm.InstanceCount, each = many.GetFaces().Length / 3;
+                rows.Add((count * each, $"{path} {count} x {each}, {shadow}"));
+            }
+            else if (n is MeshInstance3D { Mesh: { } one }) rows.Add((one.GetFaces().Length / 3, $"{path} {shadow}"));
+            foreach (var c in n.GetChildren()) Take(c, n is Node3D and not GeometryInstance3D && n.GetParent() is GameSession or Node3D ? n.GetType().Name + "/" + c.Name : path);
+        }
+        Take(this, "");
+        GD.Print($"count: {rows.Sum(r => r.Tris)} triangles in {rows.Count} meshes; drawn {Triangles(Viewport.RenderInfoType.Visible)} seen, {Triangles(Viewport.RenderInfoType.Shadow)} in shadows");
+        foreach (var (tris, what) in rows.OrderByDescending(r => r.Tris).Take(30)) GD.Print($"count: {tris} {what}");
+    }
+
+    public string PerfLine() => string.Format(Inv, "sim {0:0.000} ms/tick, {1:0.0} ticks/s, snapshot {2:0.00} ms, busy {3:0.0} ms/s; view {4:0} fps, frame {5:0.0} ms, view work {6:0.00} ms, console refresh {7:0.00} ms, {8} draws, {9} triangles seen, {10} in shadows",
         _live.MsPerTick, _live.TicksPerSecond, _live.MsPerSnapshot, _live.BusyMsPerSecond, Engine.GetFramesPerSecond(), _frameMsAvg, _viewMs, _hudMs,
-        RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame), RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame));
+        RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame), Triangles(Viewport.RenderInfoType.Visible), Triangles(Viewport.RenderInfoType.Shadow));
 
     /// <summary>For click scripts: where TARGET is on screen now (crew:N, building:ID, or a ground point X,Y), or null if off screen.</summary>
     public Vector2? ScreenOf(string target)

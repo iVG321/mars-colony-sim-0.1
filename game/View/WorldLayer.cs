@@ -70,6 +70,9 @@ public sealed partial class WorldLayer : Node3D
 
     float _dust;   // a dust storm's depth now: 0 clear, 1 no sun at all (1 - the snapshot's insolation scalar); a look only
 
+    /// <summary>How far a metre of height throws its shadow now (m), at most eight.</summary>
+    public float ShadowPerM => _sun.GlobalBasis.Z is var up && up.Y > 0.02f ? Mathf.Min(8, new Vector2(up.X, up.Z).Length() / up.Y) : 8;
+
     /// <summary>The shadows reach as far as the camera sees and no further, so close in they stay sharp.</summary>
     public void ShadowReach(float cameraDistanceM) => _sun.DirectionalShadowMaxDistance = Mathf.Clamp(cameraDistanceM * 2.6f, 60f, 1500f);
 

@@ -316,6 +316,7 @@ public partial class Main : Node3D
             _pressAt = _frames + 1;
             return;
         }
+        if (step == "count") { _session?.CountTriangles(); return; }   // what the triangles belong to, printed
         if (step == "quit") { GetTree().Quit(); return; }
         if (step == "esc")
         {

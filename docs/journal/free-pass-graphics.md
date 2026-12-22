@@ -70,3 +70,12 @@ New switches for pictures: `--no-hud`, `--then-skip SOL`, `--tick-rate R`, `--dr
 - Heads: the indoor figure's head lay on the floor at its feet (its mesh was centred on nothing). It sits on the collar now.
 - Weather stays outdoors: no rust or grime on floors and furniture. Port hatches have a steel collar, a pale door and a porthole.
 - Each vehicle has its own card picture, and a pad that comes with a vehicle shows the vehicle.
+
+## Fourth round: 1000 colonists again
+
+Penka still measured 42 fps with 1000 colonists. Counted this time before touching anything (`--press "wait:4;count"` lists what the triangles
+belong to): 11.4 million seen and 20.8 million in shadows, nearly all of it buildings and the suits hanging on the airlocks. Godot culls a
+MultiMesh whole, so with one base in view all 250 were drawn, once more for each of the four shadow maps.
+
+`SeenMesh` sends only the copies the camera can see, or whose shadow it can. Buildings, airlock suits and colonists use it. 32.2 to 7.1 million
+triangles in the `play-1000.bat` view, the same picture.
