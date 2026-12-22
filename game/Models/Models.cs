@@ -242,7 +242,6 @@ public static partial class Models
 
     private static void HabitatInside(Model m, float floorY)
     {
-        var c = ViewStyle.Inside;
         var parts = new List<(Mesh, Transform3D, Color)>();
         foreach (float z in new[] { 1.55f, -1.55f })
         {
@@ -251,8 +250,7 @@ public static partial class Models
             m.AddBunk(foot + new Vector3(0, BunkLowM, 0), 90f);
             m.AddBunk(foot + new Vector3(0, BunkHighM, 0), 90f);
         }
-        parts.Add((new BoxMesh { Size = new Vector3(1.4f, 0.05f, 0.8f) }, At(0.2f, floorY + 0.74f, 0), c.Table));
-        parts.Add((new BoxMesh { Size = new Vector3(0.12f, 0.7f, 0.12f) }, At(0.2f, floorY + 0.36f, 0), c.Frame));
+        LongTable(new Fit(parts, new Vector3(0.2f, floorY, 0), 0), 1.4f, 0.8f, 1);
         foreach (float z in new[] { 0.75f, -0.75f })
             foreach (float x in new[] { -0.2f, 0.6f })
             {
@@ -261,12 +259,9 @@ public static partial class Models
                 Chair(parts, seat, face);
                 m.AddChair(seat, face);
             }
-        // the galley: a counter with a water dispenser on the north wall
-        parts.Add((new BoxMesh { Size = new Vector3(2.0f, 0.9f, 0.6f) }, At(-2.3f, floorY + 0.45f, -1.75f), c.Desk));
-        parts.Add((new CylinderMesh { TopRadius = 0.15f, BottomRadius = 0.15f, Height = 0.5f }, At(-1.6f, floorY + 1.15f, -1.8f), c.Screen.Darkened(0.3f)));
-        // a work desk with a screen on the south wall
-        parts.Add((new BoxMesh { Size = new Vector3(1.4f, 0.05f, 0.6f) }, At(-2.3f, floorY + 0.74f, 1.75f), c.Desk));
-        parts.Add((new BoxMesh { Size = new Vector3(0.7f, 0.45f, 0.05f) }, At(-2.3f, floorY + 1.05f, 1.98f), c.Screen));
+        // the galley on the north wall, a work desk on the south one
+        GalleyRun(new Fit(parts, new Vector3(-2.3f, floorY, -2.05f), 0), 2.0f);
+        WorkDesk(new Fit(parts, new Vector3(-2.3f, floorY, 2.05f), 180), 1.4f);
         m.AddFurniture(parts);
         m.Interior(floorY, new Vector3(-2.2f, floorY, 0), 0.7f);
     }
@@ -274,46 +269,6 @@ public static partial class Models
     private const float BunkLowM = 0.45f, BunkHighM = 1.45f;
 
     private static Transform3D At(float x, float y, float z) => new(Basis.Identity, new Vector3(x, y, z));
-
-    private static void DoubleBunk(List<(Mesh, Transform3D, Color)> parts, Vector3 foot, float yawDeg)
-    {
-        var c = ViewStyle.Inside;
-        var frame = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(yawDeg)), foot);
-        foreach (float level in new[] { BunkLowM, BunkHighM })
-        {
-            parts.Add((new BoxMesh { Size = new Vector3(0.92f, 0.08f, 2.0f) }, frame * At(0, level - 0.16f, 0), c.Frame));
-            parts.Add((new BoxMesh { Size = new Vector3(0.84f, 0.12f, 1.92f) }, frame * At(0, level - 0.06f, 0), c.Mattress));
-            parts.Add((new BoxMesh { Size = new Vector3(0.86f, 0.03f, 1.1f) }, frame * At(0, level + 0.005f, -0.35f), c.Blanket));
-            parts.Add((new BoxMesh { Size = new Vector3(0.6f, 0.08f, 0.32f) }, frame * At(0, level + 0.04f, 0.74f), c.Pillow));
-        }
-        foreach (float x in new[] { -0.44f, 0.44f })
-            foreach (float z in new[] { -0.98f, 0.98f })
-                parts.Add((new CylinderMesh { TopRadius = 0.035f, BottomRadius = 0.035f, Height = BunkHighM + 0.25f, RadialSegments = 6 }, frame * At(x, (BunkHighM + 0.25f) / 2, z), c.Frame));
-    }
-
-    private static void Chair(List<(Mesh, Transform3D, Color)> parts, Vector3 seat, float yawDeg)
-    {
-        var c = ViewStyle.Inside;
-        var frame = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(yawDeg)), seat);
-        parts.Add((new BoxMesh { Size = new Vector3(0.46f, 0.06f, 0.46f) }, frame * At(0, 0.44f, 0), c.Chair));
-        parts.Add((new BoxMesh { Size = new Vector3(0.46f, 0.5f, 0.06f) }, frame * At(0, 0.72f, -0.22f), c.Chair));
-        parts.Add((new CylinderMesh { TopRadius = 0.04f, BottomRadius = 0.06f, Height = 0.42f, RadialSegments = 8 }, frame * At(0, 0.21f, 0), c.Frame));
-    }
-
-    private static void Stool(List<(Mesh, Transform3D, Color)> parts, Vector3 seat)
-    {
-        var c = ViewStyle.Inside;
-        parts.Add((new CylinderMesh { TopRadius = 0.2f, BottomRadius = 0.2f, Height = 0.06f, RadialSegments = 12 }, At(seat.X, seat.Y + 0.44f, seat.Z), c.Chair));
-        parts.Add((new CylinderMesh { TopRadius = 0.04f, BottomRadius = 0.08f, Height = 0.42f, RadialSegments = 8 }, At(seat.X, seat.Y + 0.21f, seat.Z), c.Frame));
-    }
-
-    private static void RoundTable(List<(Mesh, Transform3D, Color)> parts, Vector3 at, float radiusM)
-    {
-        var c = ViewStyle.Inside;
-        parts.Add((new CylinderMesh { TopRadius = radiusM, BottomRadius = radiusM, Height = 0.05f, RadialSegments = 24 }, At(at.X, at.Y + 0.74f, at.Z), c.Table));
-        parts.Add((new CylinderMesh { TopRadius = 0.08f, BottomRadius = 0.25f, Height = 0.72f, RadialSegments = 12 }, At(at.X, at.Y + 0.36f, at.Z), c.Frame));
-    }
-
 
     private static void ShellStrip(Model m, Color accent, float r, float axisY, float along, float length, bool alongX)
     {

@@ -4,15 +4,16 @@ using MarsColony.View.Models;
 namespace MarsColony.View;
 
 /// <summary>
-/// The colonists, with the old game's crew figures: suited outside, in clothes inside, lying down asleep or dead.
+/// The colonists: suited outside, in clothes inside, lying down asleep or dead.
 /// Each frame places every colonist on their leg at the view's sim time (no stepping), written to one MultiMesh buffer
 /// per figure part: the same cost for 4 or 1000. Only who can be seen is written: a figure left out costs no triangles in any shadow either.
 /// </summary>
 public sealed partial class CrewLayer : Node3D
 {
-    enum Wear { Plain, Band, Coverall, Skin }   // whose colour a part takes
+    enum Role { Near, Far, Shade }
+    const float NearPx = 26;   // a person this tall on the screen or more is drawn in full (pixels)
 
-    readonly List<(MultiMesh Mesh, bool Suit, Wear Colour)> _parts = new();
+    readonly List<(MultiMesh Mesh, bool Suit, Role Role)> _parts = new();
     float[][] _bufs = Array.Empty<float[]>();
     Color[][] _own = Array.Empty<Color[]>();   // by part and colonist: their colours; alpha their own number, 0 to 1
     int[] _used = Array.Empty<int>();
@@ -34,22 +35,18 @@ public sealed partial class CrewLayer : Node3D
 
     public override void _Ready()
     {
-        void Add(Mesh mesh, bool suit, Wear colour, bool visor = false)
-        {
-            var mat = Figure(suit, visor);
-            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = mesh };
-            AddChild(new MultiMeshInstance3D
+        // each figure three times over: close to the camera in full, further off in few triangles, and that one again as the close one's shadow
+        foreach (bool suit in new[] { true, false })
+            foreach (var role in new[] { Role.Near, Role.Far, Role.Shade })
             {
-                Multimesh = mm, MaterialOverride = mat,
-                CastShadow = visor || colour == Wear.Band ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,   // they lie on the suit: its shadow is theirs
-            });
-            _parts.Add((mm, suit, colour));
-        }
-        Add(Models.Models.CrewSuit, true, Wear.Plain);
-        Add(Models.Models.CrewSuitTrim, true, Wear.Band);
-        Add(Models.Models.CrewVisor, true, Wear.Plain, visor: true);
-        Add(Models.Models.CrewClothesStanding, false, Wear.Coverall);
-        Add(Models.Models.CrewHead, false, Wear.Skin);
+                var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = Models.Models.CrewFigure(suit, detail: role == Role.Near) };
+                AddChild(new MultiMeshInstance3D
+                {
+                    Multimesh = mm, MaterialOverride = Figure(suit, role == Role.Near),
+                    CastShadow = role switch { Role.Near => GeometryInstance3D.ShadowCastingSetting.Off, Role.Far => GeometryInstance3D.ShadowCastingSetting.On, _ => GeometryInstance3D.ShadowCastingSetting.ShadowsOnly },
+                });
+                _parts.Add((mm, suit, role));
+            }
         _poolNode = new MultiMeshInstance3D { Multimesh = _pools, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/pool.gdshader") } };
         AddChild(_poolNode);
         AddChild(Prints);
@@ -58,16 +55,20 @@ public sealed partial class CrewLayer : Node3D
     /// <summary>In the custom data's place for work: a suit with nobody in it (crew.gdshader); up to -1, where somebody stands in it stock still.</summary>
     public const float Empty = -2;
 
-    /// <summary>The figure's material: a suit or what they wear indoors, or a suit's visor.</summary>
-    public static ShaderMaterial Figure(bool suit, bool visor)
+    /// <summary>The figure's material: a suit, or what they wear indoors.</summary>
+    public static ShaderMaterial Figure(bool suit, bool detail)
     {
+        static Vector3[] Rgb(Color[] all) => all.Select(c => new Vector3(c.R, c.G, c.B)).ToArray();
         var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/crew.gdshader") };
-        mat.SetShaderParameter("lope", suit ? 1f : 0f);
+        mat.SetShaderParameter("suit", suit ? 1f : 0f);
+        mat.SetShaderParameter("far", detail ? 0f : 1f);
         mat.SetShaderParameter("hip", suit ? 0.9f : 0.82f);
         mat.SetShaderParameter("shoulder", suit ? 1.33f : 1.4f);
-        mat.SetShaderParameter("arm_x", suit ? 0.23f : 0.19f);
-        mat.SetShaderParameter("helmet", suit && !visor ? 1f : 0f);
-        mat.SetShaderParameter("visor", visor ? 1f : 0f);
+        mat.SetShaderParameter("skins", ViewStyle.Skin.Length);
+        mat.SetShaderParameter("hairs", ViewStyle.Hair.Length);
+        mat.SetShaderParameter("hair_styles", (float)Models.Models.HairStyles);
+        mat.SetShaderParameter("skin_colour", Rgb(ViewStyle.Skin));
+        mat.SetShaderParameter("hair_colour", Rgb(ViewStyle.Hair));
         return mat;
     }
 
@@ -235,11 +236,7 @@ public sealed partial class CrewLayer : Node3D
                 for (int p = 0; p < _parts.Count; p++)
                 {
                     int m = Mix(crew[i].Index);
-                    var c = _parts[p].Colour switch
-                    {
-                        Wear.Band => ViewStyle.SuitBand[m % ViewStyle.SuitBand.Length], Wear.Coverall => ViewStyle.Coverall[m % ViewStyle.Coverall.Length],
-                        Wear.Skin => ViewStyle.Skin[m / 11 % ViewStyle.Skin.Length], _ => Colors.White,
-                    };
+                    var c = _parts[p].Suit ? ViewStyle.SuitBand[m % ViewStyle.SuitBand.Length] : ViewStyle.Coverall[m % ViewStyle.Coverall.Length];
                     _own[p][i] = c with { A = m % 997 / 997f };
                 }
         }
@@ -247,6 +244,11 @@ public sealed partial class CrewLayer : Node3D
         int pools = 0;
         float reach = Mathf.Max(60, viewM * 2);   // what the screen can show, about
         Prints.BeginFrame(focus, viewM);
+        // how far off a person is still tall enough on the screen to be drawn in full
+        var eye = GetViewport().GetCamera3D();
+        float px = eye == null ? 0 : GetViewport().GetVisibleRect().Size.Y * GetViewport().Scaling3DScale;
+        float nearM = eye == null ? 0 : 1.8f * px / (2 * Mathf.Tan(Mathf.DegToRad(eye.Fov) / 2) * NearPx);
+        var eyeAt = eye?.GlobalPosition ?? focus;
         bool dark = night > 0.02f;
         if (dark && _pools.InstanceCount == 0) _pools.InstanceCount = MostPools;
         for (int i = 0; i < n; i++)
@@ -285,9 +287,10 @@ public sealed partial class CrewLayer : Node3D
             if (!inCycle && (outside || roofsOff) && SeenMesh.Sees(xf.Origin, 1, 1.8f))
             {
                 var b = xf.Basis;
+                bool near = xf.Origin.DistanceSquaredTo(eyeAt) < nearM * nearM;
                 for (int p = 0; p < _parts.Count; p++)
                 {
-                    if (_parts[p].Suit != outside) continue;
+                    if (_parts[p].Suit != outside || _parts[p].Role == Role.Far == near) continue;
                     var buf = _bufs[p];
                     var own = _own[p][i];
                     int o = _used[p]++ * Stride;

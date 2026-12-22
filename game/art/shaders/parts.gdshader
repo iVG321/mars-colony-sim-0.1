@@ -1,5 +1,5 @@
 // The model parts (M1 view): one material per part of a kind, drawn as a MultiMesh (BuildingLayer, CrewLayer).
-// Colour: the part's own colour, or its mesh's vertex colours (sRGB; alpha = surface: 0 matte, 0.25 soil, 0.5 glass, 1 painted metal).
+// Colour: the part's own colour, or its mesh's vertex colours (sRGB; alpha = surface: 0 matte, 0.12 a screen, 0.25 soil, 0.5 glass, 1 painted metal).
 // The instance's custom data carries the building's state: r its lights (power, and people awake inside), g the body's brightness (off, worn),
 // (plus twice its number among its kind, stencilled on its hull), b warms it toward the cut colour (a part of it got less than it asked), a the level its ground was made to (m).
 // Free pass 12-22: panel seams, dust, streaks and soil are worked out here from the model's own metres, so every building gets them for no
@@ -91,6 +91,45 @@ void vertex() {
     height = wpos.y - mix(0.0, INSTANCE_CUSTOM.a, stateful);
 }
 
+// what a display shows: a header, then a graph, a row of bars, a plan or a table, by the screen's own number. p: the place on it, metres from
+// the middle, h: its half size, w: a pixel
+vec3 screen(vec2 p, vec2 h, float own, float w) {
+    vec2 q = p + h;                       // from the lower left corner
+    vec3 bg = vec3(0.010, 0.030, 0.040), cyan = vec3(0.10, 0.62, 0.72), amber = vec3(0.95, 0.42, 0.07), dim = vec3(0.03, 0.13, 0.16);
+    float fine = 1.0 - smoothstep(0.006, 0.018, w);
+    vec3 c = bg;
+    float top = 2.0 * h.y - q.y;
+    float what = floor(fract(own * 7.13) * 4.0), t = floor(clock * 1.5);
+    vec2 grid = abs(fract(q / 0.05) - 0.5) * 0.05;
+    if (what < 2.5) c = mix(c, dim, (1.0 - smoothstep(0.0, max(w, 0.0015), 0.025 - max(grid.x, grid.y))) * 0.6 * fine);
+    if (what < 0.5) {                     // a graph crawling along
+        float y = 2.0 * h.y * (0.30 + 0.34 * noise(vec2(q.x * 16.0 + clock * 0.12, own * 40.0)));
+        c = mix(c, cyan * 0.22, step(q.y, y));
+        c = mix(c, cyan * 1.3, 1.0 - smoothstep(0.003, 0.003 + w, abs(q.y - y)));
+        float y2 = 2.0 * h.y * (0.18 + 0.2 * noise(vec2(q.x * 9.0 + clock * 0.12, own * 90.0)));
+        c = mix(c, amber, 1.0 - smoothstep(0.002, 0.002 + w, abs(q.y - y2)));
+    } else if (what < 1.5) {              // bars
+        float n = floor(q.x / 0.035);
+        float y = 2.0 * h.y * (0.12 + 0.62 * hash(vec2(n, floor(own * 99.0))) + 0.03 * hash(vec2(n, t)));
+        float bar = step(abs(fract(q.x / 0.035) - 0.5), 0.33) * step(q.y, y) * step(0.015, q.y);
+        c = mix(c, hash(vec2(n, own)) > 0.8 ? amber : cyan, bar * 0.85);
+    } else if (what < 2.5) {              // the base's plan, one room blinking
+        vec2 r = abs(fract(q / vec2(0.13, 0.10) + 0.2) - 0.5) - vec2(0.36, 0.32);
+        vec2 id = floor(q / vec2(0.13, 0.10) + 0.2);
+        float there = step(0.4, hash(id + own * 31.0)), rim = max(r.x, r.y);
+        c = mix(c, cyan * 0.18, there * step(rim, 0.0));
+        c = mix(c, hash(id + own * 7.0) > 0.86 ? amber * (0.4 + 0.6 * step(0.5, fract(clock * 0.7))) : cyan, there * step(abs(rim + 0.02), 0.022));
+    } else {                              // lines of text
+        vec2 l = vec2(q.x / 0.011, q.y / 0.026);
+        float len = 0.35 + 0.6 * hash(vec2(floor(l.y), floor(own * 50.0)));
+        float word = step(0.28, hash(vec2(floor(l.x), floor(l.y) + own * 60.0))) * step(0.3, fract(l.y)) * step(fract(l.y), 0.8) * step(q.x, 2.0 * h.x * len) * step(0.012, q.x);
+        c = mix(c, hash(vec2(floor(l.y), own)) > 0.85 ? amber : cyan * 0.8, word * mix(0.45, 0.9, fine));
+    }
+    c = mix(c, cyan * 0.30, step(top, 0.026));
+    c = mix(c, vec3(0.7, 0.9, 0.95), step(top, 0.018) * step(0.009, top) * step(q.x, 0.4 * h.x + 0.02) * step(0.01, q.x));
+    return c;
+}
+
 void fragment() {
     vec3 c = vcol;
     float glass = clamp(1.0 - abs(vsurface - 0.5) * 6.0, 0.0, 1.0);     // 1 at 0.5
@@ -101,7 +140,14 @@ void fragment() {
     float up = clamp(n.y, 0.0, 1.0);
     float mpp = length(fwidth(wpos));   // metres a pixel: the fine detail fades before it can shimmer
 
-    if (soil > 0.5) {
+    bool display = abs(vsurface - 0.12) < 0.03;
+    if (display) {
+        // only the face of it is glass: the edges stay dark
+        bool face = min(abs(fhalf.x), abs(fhalf.y)) > 0.012;
+        vec3 mn = abs(mnrm);
+        c = face ? screen(fuv, abs(fhalf), floor(fract(vcol.r * 91.7 + seed) * 64.0) / 64.0, mpp) : vec3(0.01);
+        rough = 0.25;
+    } else if (soil > 0.5) {
         // a bank or a cap of regolith: the plain's own dust piled up, with clods and a loose, uneven top
         vec2 q = wpos.xz + wpos.y * vec2(0.8, 1.2);   // one mapping over crown and slope, so no line shows between them
         float a = noise(q * 0.35 + 3.0), b = noise(q * 1.7 + 9.0), d = noise(q * 6.5) * (1.0 - smoothstep(0.05, 0.25, mpp));
@@ -173,6 +219,7 @@ void fragment() {
             float reach = fsize.x > 0.01 ? 0.055 : 1.0;   // all of a bevel is edge
             float at_edge = 1.0 - smoothstep(0.0, reach, rim);
             worn = smoothstep(0.60, 0.72, ragged * 0.75 + 0.42 * at_edge - 0.16) * step(0.001, at_edge) * near;
+            if (plain) worn *= smoothstep(0.10, 0.45, min(fsize.x, fsize.y));   // on a rail or a kerb it would be all there is
             // rust runs down from the top edge and from the seams
             float from_top = fuv.y > 0.0 && plain ? d.y : 1e3;
             float run = smoothstep(0.62, 0.9, noise(vec2(q.x * 9.0 + seed * 50.0, 3.0))) * exp(-from_top * 1.6) * (1.0 - up) * big;
@@ -206,7 +253,7 @@ void fragment() {
         rough = mix(rough, 0.95, dust);
     }
 
-    c *= tint;
+    if (!display) c *= tint;
     ALBEDO = c;
     ROUGHNESS = clamp(rough, 0.05, 1.0);
     METALLIC = mix(0.0, 0.25, metal) * (1.0 - soil) + 0.15 * glass;
@@ -225,5 +272,6 @@ void fragment() {
     // a room lit from its ceiling, seen with the roof off; and floodlit walls, brightest at the foot where the lamps stand
     glow += c * vec3(1.0, 0.84, 0.64) * inside * on * 2.6;
     glow += c * warm * (1.0 - inside) * (1.0 - window) * on * (1.0 - 0.75 * up) * (0.2 + 0.85 * exp(-max(height - 0.3, 0.0) * 0.55));
+    if (display) glow = c * mix(1.0, 1.7, night) * step(0.05, lit);
     EMISSION = glow;
 }

@@ -55,50 +55,27 @@ public static partial class Models
     /// <summary>A single bed at a grid point, lying along the longer side of its cell.</summary>
     static void HomeBed(KitParts p, Vector2 at, Vector2 cell, bool alongX)
     {
-        var c = ViewStyle.Inside;
         // the cell's length runs along the home's length: x when alongX, z otherwise
         float cellX = alongX ? cell.X : cell.Y, cellZ = alongX ? cell.Y : cell.X;
         bool bedAlongX = cellX >= cellZ;
         float bl = Mathf.Min(1.9f, Mathf.Max(cellX, cellZ) * 0.82f), bw = Mathf.Min(0.85f, Mathf.Min(cellX, cellZ) * 0.6f);
-        float sx = bedAlongX ? bl : bw, sz = bedAlongX ? bw : bl;
-        float y = KitFloorM;
-        p.Box(sx, 0.3f, sz, at.X, y + 0.15f, at.Y, c.Frame);
-        p.Box(sx - 0.06f, 0.1f, sz - 0.06f, at.X, y + 0.35f, at.Y, c.Mattress);
-        // the blanket over two thirds, the pillow at the head
-        float headOff = (bedAlongX ? sx : sz) * 0.36f;
-        if (bedAlongX)
-        {
-            p.Box(sx * 0.62f, 0.04f, sz - 0.04f, at.X + sx * 0.17f, y + 0.42f, at.Y, c.Blanket);
-            p.Box(0.32f, 0.07f, sz * 0.7f, at.X - headOff, y + 0.44f, at.Y, c.Pillow);
-        }
-        else
-        {
-            p.Box(sx - 0.04f, 0.04f, sz * 0.62f, at.X, y + 0.42f, at.Y + sz * 0.17f, c.Blanket);
-            p.Box(sx * 0.7f, 0.07f, 0.32f, at.X, y + 0.44f, at.Y - headOff, c.Pillow);
-        }
+        var f = new Fit(p.Inside, new Vector3(at.X, KitFloorM, at.Y), bedAlongX ? -90 : 180);
+        f.Box(bw - 0.06f, 0.22f, bl - 0.06f, 0, 0.12f, 0, FitDark);
+        MadeBed(f, bw, bl, 0.42f, (int)Mathf.Round(at.X * 3 + at.Y * 7));
+        f.Box(bw, 0.42f, 0.03f, 0, 0.36f, bl / 2 + 0.01f, FitShell);   // the head board
     }
 
     /// <summary>The galley: a long table down each row of its seats, benches either side.</summary>
     static void Galley(KitParts p, List<Vector2> seats, bool alongX)
     {
-        var c = ViewStyle.Inside;
         float y = KitFloorM;
         foreach (var row in seats.GroupBy(s => MathF.Round(alongX ? s.Y : s.X, 2)))
         {
             float lo = row.Min(s => alongX ? s.X : s.Y), hi = row.Max(s => alongX ? s.X : s.Y);
             float len = hi - lo + 1.0f, mid = (hi + lo) / 2, across = row.Key;
-            if (alongX)
-            {
-                p.Box(len, 0.06f, 0.7f, mid, y + 0.74f, across - 0.5f, c.Table);
-                p.Box(len - 0.2f, 0.7f, 0.12f, mid, y + 0.37f, across - 0.5f, c.Frame);
-                p.Box(len, 0.08f, 0.3f, mid, y + 0.45f, across, c.Chair);
-            }
-            else
-            {
-                p.Box(0.7f, 0.06f, len, across - 0.5f, y + 0.74f, mid, c.Table);
-                p.Box(0.12f, 0.7f, len - 0.2f, across - 0.5f, y + 0.37f, mid, c.Frame);
-                p.Box(0.3f, 0.08f, len, across, y + 0.45f, mid, c.Chair);
-            }
+            float yaw = alongX ? 0 : 90;
+            LongTable(new Fit(p.Inside, alongX ? new Vector3(mid, y, across - 0.5f) : new Vector3(across - 0.5f, y, mid), yaw), len, 0.7f, (int)Mathf.Round(across * 3));
+            Bench(new Fit(p.Inside, alongX ? new Vector3(mid, y, across) : new Vector3(across, y, mid), yaw), len);
         }
     }
 

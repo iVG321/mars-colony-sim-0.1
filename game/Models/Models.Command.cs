@@ -271,7 +271,7 @@ public static partial class Models
         p.Box(CdraW, CdraH, 0.04f, r.X, r.Y + CdraH / 2, r.Z + CdraD / 2 - 0.02f, WaterRack);
         foreach (float f in new[] { -1f, 1f }) p.Box(0.05f, CdraH, CdraD, r.X + f * (CdraW / 2 - 0.025f), r.Y + CdraH / 2, r.Z, WaterRack.Darkened(0.08f));
         p.Box(CdraW, 0.08f, CdraD, r.X, r.Y + 0.04f, r.Z, k.Dark);
-        p.Box(CdraW + 0.02f, 0.06f, CdraD + 0.02f, r.X, r.Y + CdraH - 0.03f, r.Z, p.Accent);
+        p.Box(CdraW + 0.02f, 0.06f, CdraD + 0.02f, r.X, r.Y + CdraH - 0.015f, r.Z, p.Accent);
         // the four beds standing in two pairs: desiccant (silver) outside, CO2 sorbent (gold heater foil) inside
         float bedY = r.Y + 0.15f + 0.45f, bedZ = r.Z - 0.04f;
         foreach (var (x, gold) in new[] { (-0.36f, false), (-0.13f, true), (0.13f, true), (0.36f, false) })
@@ -311,7 +311,7 @@ public static partial class Models
         {
             p.Box(RackD, RackH, RackW, r.X, r.Y + RackH / 2, r.Z, WaterRack);
             for (int i = 1; i < 4; i++) p.Box(RackD + 0.01f, 0.025f, RackW - 0.08f, r.X, r.Y + RackH * i / 4, r.Z, k.Dark.Lightened(0.2f));   // the drawers' seams
-            p.Box(RackD + 0.02f, 0.08f, RackW + 0.02f, r.X, r.Y + RackH - 0.04f, r.Z, p.Accent);
+            p.Box(RackD + 0.02f, 0.08f, RackW + 0.02f, r.X, r.Y + RackH - 0.025f, r.Z, p.Accent);
         }
         // WRS 1: the multifiltration beds behind a window; WRS 2: the distiller drum lying in its upper bay
         p.Box(0.02f, 0.5f, 0.6f, north.X + RackD / 2 + 0.005f, north.Y + 1.15f, north.Z, k.Glass.Darkened(0.4f));
