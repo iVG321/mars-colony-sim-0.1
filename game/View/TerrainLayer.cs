@@ -434,13 +434,13 @@ public sealed partial class TerrainLayer : Node3D
 
         void Add(float x, float z, float r)
         {
-            float stretch = (float)rng.Uniform(0.6, 1.0), tall = (float)rng.Uniform(0.5, 0.85), yaw = (float)rng.Uniform(0, Mathf.Tau);
+            float stretch = (float)rng.Uniform(0.6, 1.0), tall = (float)rng.Uniform(0.4, 0.75), lean = (float)rng.Uniform(-0.4, 0.4), yaw = (float)rng.Uniform(0, Mathf.Tau);
             var colour = (rng.Uniform(0, 1) < ViewStyle.PebbleDarkShare ? ViewStyle.PebbleDark : ViewStyle.Pebble).Lightened((float)rng.Uniform(0, 0.18));
             if (x < 0 || z < 0 || x >= size || z >= size) return;
             var at = new Vector2((float)(x0 + x), (float)(y0 + z));
             if (_keepClear.Any(a => a.Grow(r).HasPoint(at))) return;
             if (land.LevelledShare(_map.SimX(at.X), _map.SimY(at.Y)) > 0.5) return;
-            var basis = new Basis(Vector3.Up, yaw) * Basis.FromScale(new Vector3(r, r * tall, r * stretch));
+            var basis = new Basis(Vector3.Up, yaw) * new Basis(Vector3.Right, lean) * Basis.FromScale(new Vector3(r, r * tall, r * stretch));
             (r > ViewStyle.PebbleGritM ? pebbles : grit).Add((new Transform3D(basis, new Vector3(x, land.HeightAtMap(at.X, at.Y) + 0.15f * r, z)), colour));
         }
         // two draws averaged lean towards the middle: a drift thins out to its edge
