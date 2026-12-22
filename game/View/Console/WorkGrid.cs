@@ -48,6 +48,8 @@ public sealed partial class WorkGrid : Control
         QueueRedraw();
     }
 
+    public float WantFor(int rows) => HeadH + rows * RowH + 2;
+
     int RowsShown() => Math.Max(1, (int)((Size.Y - HeadH) / RowH));
 
     float NameW => Mathf.Clamp(Size.X * 0.22f, 130, 200);
@@ -81,10 +83,10 @@ public sealed partial class WorkGrid : Control
     public override void _Draw()
     {
         float x0 = NameW + StatusW, cw = CellW;
-        MetalPaint.Text(this, MetalPaint.Caps, new Vector2(4, 12), $"COLONIST ({_rows.Count})", 9, MetalPaint.InkFaint);
-        MetalPaint.Text(this, MetalPaint.Caps, new Vector2(NameW, 12), "DOING", 9, MetalPaint.InkFaint);
+        MetalPaint.Text(this, MetalPaint.Caps, new Vector2(4, 12), $"COLONIST ({_rows.Count})", 11, MetalPaint.InkFaint);
+        MetalPaint.Text(this, MetalPaint.Caps, new Vector2(NameW, 12), "DOING", 11, MetalPaint.InkFaint);
         for (int w = 0; w < WorkKind.Names.Length; w++)
-            MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x0 + w * cw + 6, 12), WorkKind.Names[w].ToUpperInvariant(), 9, MetalPaint.InkDim);
+            MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x0 + w * cw + 6, 12), WorkKind.Names[w].ToUpperInvariant(), 11, MetalPaint.InkDim);
         int n = Math.Min(RowsShown(), _rows.Count - _scroll);
         for (int k = 0; k < n; k++)
         {

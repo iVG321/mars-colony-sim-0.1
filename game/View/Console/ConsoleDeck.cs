@@ -75,7 +75,7 @@ public sealed partial class ConsoleDeck : Control
             _rightShoulder.AddChild(k);
         }
         _caption.AddThemeFontOverride("font", MetalPaint.Caps);
-        _caption.AddThemeFontSizeOverride("font_size", 8);
+        _caption.AddThemeFontSizeOverride("font_size", 10);
         _caption.AddThemeColorOverride("font_color", MetalPaint.InkFaint);
         _rightShoulder.AddChild(_caption);
         GetViewport().SizeChanged += Relayout;
@@ -92,10 +92,11 @@ public sealed partial class ConsoleDeck : Control
         _laidFor = view;
         Rise = view.Y < 800 ? 10 : 14;
         bool small = view.X < 1500;
-        float haleH = small ? 24 : 27;
-        // the shoulders keep the deck's own height; the centre plate rises to show all of a selection's card (to 42% of the window)
-        float baseH = HeightFor(view);
-        DeckH = Mathf.Max(baseH, Mathf.Min(Mathf.Round(view.Y * 0.42f), _body.WantH + 14 + haleH + 6 + 9));
+        float haleH = small ? 32 : 36;   // two lines: HALE-9's sentence is never cut in the middle of its point
+        // the shoulders keep the deck's own height; the centre plate rises to show all of a card or a tab (to 42% of the window, 45% of a small one)
+        float baseH = HeightFor(view), chrome = 14 + haleH + 6 + 9, most = Mathf.Round(view.Y * (small ? 0.45f : 0.42f));
+        _body.MaxH = most - chrome;
+        DeckH = Mathf.Max(baseH + 9, Mathf.Min(most, _body.WantH + chrome));
         float shoulderH = baseH + Rise;
         float keyH = Mathf.Floor((shoulderH - 26 - 2 * 4) / 3f);
         float keyW = Mathf.Floor(keyH * (small ? 1.22f : 1.3f));
@@ -119,7 +120,7 @@ public sealed partial class ConsoleDeck : Control
             _keys[i].Size = new Vector2(keyW, keyH);
         }
         _caption.Position = new Vector2(8, shoulderH - 14);
-        _caption.Size = new Vector2(_rightW - 20, 12);
+        _caption.Size = new Vector2(_rightW - 30, 12);
         float cx = _leftW + 6, cw = view.X - _leftW - _rightW - 12;
         _hale.Position = new Vector2(cx + 10, 14);
         _hale.Size = new Vector2(cw - 20, haleH);
@@ -271,7 +272,9 @@ public sealed partial class HaleLine : Control
     public event Action<string>? TabPressed;
 
     readonly Label _name = new() { Text = "HALE-9", VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore };
-    readonly Label _line = new() { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Stop };
+    readonly Control _line = new() { MouseFilter = MouseFilterEnum.Stop };   // the sentence, on one line or two, whole in its hover
+    string _says = "";
+    Color _sayInk = MetalPaint.Ink;
     readonly Button _needs = new() { FocusMode = FocusModeEnum.None };
     readonly Button _goals = new() { FocusMode = FocusModeEnum.None };
     readonly Button _act = new() { FocusMode = FocusModeEnum.None, Visible = false };   // the hint's button: its verb, pressed as a key
@@ -287,7 +290,7 @@ public sealed partial class HaleLine : Control
         _name.AddThemeFontSizeOverride("font_size", 15);
         _name.AddThemeColorOverride("font_color", MetalPaint.Teal);
         AddChild(_name);
-        _line.AddThemeFontSizeOverride("font_size", 14);
+        _line.Draw += DrawLineText;
         AddChild(_line);
         _needs.Pressed += () => TabPressed?.Invoke("needs");
         _needs.TooltipText = "What needs you, most urgent first (N)";
@@ -317,8 +320,8 @@ public sealed partial class HaleLine : Control
         _act.Visible = verb != null && press != null;
         _act.Text = actText;
         _act.TooltipText = verb ?? "";
-        if (_line.Text != line) { _line.Text = line; _line.TooltipText = line; }
-        _line.AddThemeColorOverride("font_color", tone <= Tone.Good ? MetalPaint.InkDim : MetalPaint.Ink);
+        var ink = tone <= Tone.Good ? MetalPaint.InkDim : MetalPaint.Ink;
+        if (_says != line || ink != _sayInk) { _says = line; _sayInk = ink; _line.TooltipText = MetalPaint.Tip(line); _line.QueueRedraw(); }
         var dot = MetalPaint.ToneInk(tone, MetalPaint.Green);
         if (dot != _dot) { _dot = dot; QueueRedraw(); }
         string n = needs == 0 ? "Nothing needs you" : needs == 1 ? "1 needs you" : $"{needs} need you";
@@ -342,13 +345,23 @@ public sealed partial class HaleLine : Control
             if (!b.Visible) continue;
             float w = MetalPaint.Width(MetalPaint.Face, b.Text, 13) + 18;
             right -= w;
-            b.Position = new Vector2(right, 2);
-            b.Size = new Vector2(w, h - 4);
+            b.Position = new Vector2(right, (h - 24) / 2);
+            b.Size = new Vector2(w, 24);
             right -= 6;
         }
         _line.Position = new Vector2(x, 0);
         _line.Size = new Vector2(Mathf.Max(0, right - x - 8), h);
+        _line.QueueRedraw();
         QueueRedraw();
+    }
+
+    void DrawLineText()
+    {
+        float w = _line.Size.X, h = _line.Size.Y;
+        int one = MetalPaint.FitSize(MetalPaint.Face, _says, 15, 14, w);
+        if (MetalPaint.Width(MetalPaint.Face, _says, one) <= w) { MetalPaint.Text(_line, MetalPaint.Face, new Vector2(0, h / 2 + one * 0.36f), _says, one, _sayInk); return; }
+        float y = h / 2 - 3;
+        foreach (var l in MetalPaint.Wrap(MetalPaint.Face, _says, 13, w, 2)) { MetalPaint.Text(_line, MetalPaint.Face, new Vector2(0, y), l, 13, _sayInk); y += 15; }
     }
 
     public override void _Draw()

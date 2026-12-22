@@ -102,8 +102,8 @@ public sealed partial class TopStrip : Control
     // ---- layout and drawing -----------------------------------------------------------------------------------------
 
     int ValueSize => Compact ? 17 : 20;
-    int UnitSize => Compact ? 11 : 13;
-    int LabelSize => Compact ? 9 : 10;
+    int UnitSize => Compact ? 12 : 13;
+    int LabelSize => Compact ? 10 : 11;
     float Pad => Compact ? 7 : 10;
 
     static string LabelText(Cell c) => c.Alarm >= Tone.Warning ? $"{c.Words.Label} · {(c.Alarm == Tone.Critical ? "ALARM" : "ALERT")}" : c.Words.Label;
