@@ -29,7 +29,7 @@ public static partial class Deck
             .Select(g => string.Format(EndInv, "{0} {1}", g.Count(), CauseShort(g.Key)));
         string first = dead.FirstOrDefault(c => c.Death != null) is { } f ? $" First to go: {f.Name}, {When(s, f.Death!.Sol)}." : "";
         string summary = string.Format(EndInv, "{0} of {0} colonists dead by sol {1}: {2}.{3}", dead.Count, lastDay, string.Join(", ", counts), first);
-        return new EndCard(string.Format(EndInv, "HALE-9: crew lost on sol {0}", lastDay), "THE RUN IS OVER · WHO DIED, OF WHAT, WHEN", summary, rows);
+        return new EndCard(string.Format(EndInv, "EVERYONE IS DEAD, SOL {0}", lastDay), "The run is over", summary, rows);
     }
 
     /// <summary>"sol 12 · 03:10": the sol and the local time of a moment in the past (the clock runs at the colony's local hour).</summary>
@@ -41,14 +41,14 @@ public static partial class Deck
 
     static string CauseShort(DeathCause c) => c switch
     {
-        DeathCause.Hypoxia => "hypoxia", DeathCause.Co2 => "CO₂ poisoning", DeathCause.Thirst => "thirst", DeathCause.Hunger => "starvation",
+        DeathCause.Hypoxia => "no oxygen", DeathCause.Co2 => "CO₂ poisoning", DeathCause.Thirst => "thirst", DeathCause.Hunger => "starvation",
         DeathCause.Cold => "cold", DeathCause.Heat => "heat", _ => "unknown",
     };
 
     /// <summary>What killed them in a line, with the reading against its line.</summary>
     public static string Cause(DeathSnap d) => d.Cause switch
     {
-        DeathCause.Hypoxia => string.Format(EndInv, "Hypoxia: cabin O₂ at {0:0.0} kPa, under the {1:0.0} kPa line", d.Value / 1000, d.Line / 1000),
+        DeathCause.Hypoxia => string.Format(EndInv, "No oxygen: cabin O₂ at {0:0.0} kPa, under the {1:0.0} kPa line", d.Value / 1000, d.Line / 1000),
         DeathCause.Co2 => string.Format(EndInv, "CO₂ poisoning: cabin CO₂ at {0:0.00} kPa, over the {1:0.00} kPa line", d.Value / 1000, d.Line / 1000),
         DeathCause.Thirst => "Thirst: no clean water reached them for days",
         DeathCause.Hunger => "Starvation: no food reached them for days",

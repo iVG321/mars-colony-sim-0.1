@@ -9,7 +9,7 @@ public static partial class Deck
 {
     /// <summary>HALE-9's right corner: goals met and the Mission Support account.</summary>
     public static string GoalsLine(ColonySnapshot s) => s.Earth is { } e
-        ? string.Format(Inv, "Goals {0}/{1} · {2:0} {3}", e.Goals.Count(g => g.State == GoalState.Met), e.Goals.Count, e.MsHeld, e.Unit)
+        ? string.Format(Inv, "Goals {0} of {1} · {2:0} {3}", e.Goals.Count(g => g.State == GoalState.Met), e.Goals.Count, e.MsHeld, e.Unit)
         : "Goals · none";
 
     /// <summary>The Goals tab: the open goals with how far along each is and what it pays, the met ones, and the account.</summary>
@@ -24,26 +24,34 @@ public static partial class Deck
             "crew" => string.Format(Inv, "{0:0} / {1:0} crew", g.Have, g.Need),
             _ => string.Format(Inv, "{0:0} / {1:0} built", g.Have, g.Need),
         };
-        // Earth's checklist in its own order: the first open ones are what is next
-        var open = e.Goals.Where(g => g.State == GoalState.Open)
-            .Select((g, k) => new DeckRow($"{(k < NextGoals ? "▸ " : "")}{g.Label} · {g.Pays:0} {e.Unit}", Progress(g), k < NextGoals ? Tone.Good : Tone.Calm,
-                $"{g.Label}: {Progress(g)}. Earth pays {g.Pays:0} {e.Unit} once, into the Mission Support account on the cargo pad. No deadline: only a death misses an alive goal")).ToList();
-        var done = e.Goals.Where(g => g.State != GoalState.Open).OrderByDescending(g => g.Sol)
+        // Earth's checklist in its own order: the first open ones are what is next, the far ones are a count
+        const int shown = 12;
+        double Done(GoalSnap g) => g.Need > 0 ? Math.Clamp(g.Have / g.Need, 0, 1) : 0;
+        var openGoals = e.Goals.Where(g => g.State == GoalState.Open).ToList();
+        var open = openGoals.Take(shown).Select((g, k) => new DeckRow(g.Label, string.Format(Inv, "+{0:0} {1}", g.Pays, e.Unit), k < NextGoals ? Tone.Good : Tone.Calm,
+                $"{g.Label}: {Progress(g)}. Earth pays {g.Pays:0} {e.Unit} once. No deadline: only a death misses an alive goal") { Bar = Done(g) }).ToList();
+        if (openGoals.Count > shown) open.Add(new DeckRow($"{openGoals.Count - shown} more after these", "", Tone.Calm, string.Join("\n", openGoals.Skip(shown).Select(g => $"{g.Label}: +{g.Pays:0} {e.Unit}"))));
+        var closed = e.Goals.Where(g => g.State != GoalState.Open).OrderByDescending(g => g.Sol).ToList();
+        int met = closed.Count(g => g.State == GoalState.Met);
+        const int lately = 4;
+        var done = closed.Take(lately)
             .Select(g => g.State == GoalState.Met
-                ? new DeckRow(g.Label, $"+{g.Pays:0} {e.Unit}", Tone.Good, string.Format(Inv, "Met sol {0:0}: Earth paid {1:0} {2}", g.Sol, g.Pays, e.Unit))
+                ? new DeckRow(g.Label, $"+{g.Pays:0} {e.Unit}", Tone.Calm, string.Format(Inv, "Met sol {0:0}: Earth paid {1:0} {2}", g.Sol, g.Pays, e.Unit))
                 : new DeckRow(g.Label, "missed", Tone.Notice, string.Format(Inv, "Missed sol {0:0}: someone died before it", g.Sol))).ToList();
+        if (closed.Count > lately) done.Add(new DeckRow($"and {closed.Count - lately} before", "", Tone.Calm, string.Join("\n", closed.Skip(lately).Take(20).Select(g => g.Label))));
+        if (done.Count == 0) done.Add(new DeckRow("None yet", ""));
         var account = new List<DeckRow>
         {
-            new("Held", string.Format(Inv, "{0:0} {1}", e.MsHeld, e.Unit), Tone.Calm, "Mission Support: Earth's goodwill as a budget. Goals pay into it, the manifest spends it"),
+            new("To spend", string.Format(Inv, "{0:0} {1}", e.MsHeld, e.Unit), Tone.Calm, "Mission Support: Earth's goodwill as money. Goals pay it in, the Earth tab spends it"),
             new("Earned", string.Format(Inv, "{0:0} {1}", s.Ledger.MsEarned, e.Unit)),
-            new("Spent on manifests", string.Format(Inv, "{0:0} {1}", s.Ledger.MsSpent, e.Unit)),
-            new($"Window {e.NextWindow} launches", string.Format(Inv, "sol {0:0} (in {1:0})", e.LaunchSol, Math.Max(0, e.LaunchSol - s.Sol)),
-                e.LaunchHeld ? Tone.Warning : Tone.Calm, e.LaunchHeld ? "A ship waits in orbit: Earth launches nothing at this window" : "The manifest closes then; spend Mission Support on it in the Earth tab (E)"),
+            new("Spent", string.Format(Inv, "{0:0} {1}", s.Ledger.MsSpent, e.Unit)),
+            new("Next ship leaves", string.Format(Inv, "in {0:0} sols", Math.Max(0, e.LaunchSol - s.Sol)),
+                e.LaunchHeld ? Tone.Warning : Tone.Calm, e.LaunchHeld ? "A ship waits in orbit: Earth launches nothing at this window" : "What you put on it in the Earth tab (L) goes with it"),
         };
         return new[]
         {
-            new DeckColumn($"EARTH'S GOALS · {open.Count} OPEN", open),
-            new DeckColumn($"MET · {done.Count(r => r.Tone == Tone.Good)}", done),
+            new DeckColumn("NEXT GOALS", open),
+            new DeckColumn($"MET: {met} OF {e.Goals.Count}", done),
             new DeckColumn("MISSION SUPPORT", account),
         };
     }
@@ -85,7 +93,7 @@ public static partial class Deck
             man.Insert(0, new DeckRow(Cap(why), "", ok == false ? Tone.Warning : ok == true ? Tone.Good : Tone.Calm,
                 "Earth books a seat only if the colony could house and feed them now: built bunks, O₂ and CO₂ rated for everyone, and a forecast with them here that runs out of nothing"));
         }
-        if (e.Manifest.Count == 0) man.Add(new DeckRow("Empty: click the catalogue to add a line", "", Tone.Calm));
+        if (e.Manifest.Count == 0) man.Add(new DeckRow("Nothing on it yet: click to add", "", Tone.Calm));
         if (e.Note.Length > 0) man.Add(new DeckRow(e.Note, "", Tone.Calm, e.Note));
         var fleet = new List<DeckRow>();
         foreach (var sh in e.Ships.Where(x => x.State != ShipState.Down).OrderBy(x => x.LandSol))
@@ -95,7 +103,7 @@ public static partial class Deck
         return new[]
         {
             new DeckColumn(string.Format(Inv, "{0:0} {1} TO SPEND · DEPOT AND MANIFEST", e.MsHeld, e.Unit), DepotRows(s, e).Concat(man.Prepend(
-                new DeckRow(string.Format(Inv, "Manifest, window {0}", e.NextWindow), string.Format(Inv, "launches sol {0:0}", e.LaunchSol), Tone.Calm,
+                new DeckRow("Next ship", string.Format(Inv, "leaves sol {0:0}", e.LaunchSol), Tone.Calm,
                     "The next launch window: lines on it fly then and land months later on the split fleet"))).ToList()),
             new DeckColumn("THE FLEET", fleet),
         };
@@ -112,7 +120,7 @@ public static partial class Deck
             rows.Add(new DeckRow($"Capsule down: {d.Label}", SolClock(s, d.LandSol), Tone.Calm, "Its crates are on the cargo pad"));
         int left = e.Depot.Sum(d => d.Left);
         double next = e.Depot.Where(d => d.NextSol >= 0).Select(d => d.NextSol).DefaultIfEmpty(-1).Min();
-        rows.Add(new DeckRow("Orbital depot (amber chips)", $"{Plural(left, "drop")} left", left == 0 ? Tone.Notice : Tone.Calm,
+        rows.Add(new DeckRow("Orbital depot", $"{Plural(left, "drop")} left", left == 0 ? Tone.Notice : Tone.Calm,
             string.Format(Inv, "Earth parked it in orbit before sol 0. A drop lands on the cargo pad {0:0.0} sols after you buy it. {1}", e.DropSols,
                 next >= 0 ? string.Format(Inv, "Ships top it up as they come: the next sol {0:0}, with {1}", next, string.Join(", ", e.Depot.Where(d => d.NextSol == next).Select(d => $"{d.NextCount} {d.Label.ToLowerInvariant()}"))) : "No ship on its way brings it more")));
         return rows;
@@ -141,10 +149,10 @@ public static partial class Deck
         string what = string.Join(", ", (sh.Seats > 0 ? new[] { $"{sh.Seats} crew" } : Array.Empty<string>()).Concat(sh.Cargo.Select(c => $"{c.Count} {c.Label}")));
         return sh.State switch
         {
-            ShipState.Parked => new DeckRow($"{sh.Label} (window {sh.Window}): parked in orbit", string.Format(Inv, "{0:0} sols left", sh.SuppliesLeftSols), sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning,
+            ShipState.Parked => new DeckRow($"{sh.Label}: waits in orbit", string.Format(Inv, "{0:0} sols left", sh.SuppliesLeftSols), sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning,
                 $"Waits: {sh.Why}. Aboard: {what}"),
-            ShipState.Flying => new DeckRow($"{sh.Label} (window {sh.Window})", string.Format(Inv, "arrives sol {0:0}", sh.LandSol), Tone.Calm, $"Aboard: {what}"),
-            _ => new DeckRow($"{sh.Label} (window {sh.Window}): down", string.Format(Inv, "sol {0:0}", sh.LandSol), Tone.Calm, $"Brought: {what}"),
+            ShipState.Flying => new DeckRow($"{sh.Label}", string.Format(Inv, "arrives sol {0:0}", sh.LandSol), Tone.Calm, $"Aboard: {what}"),
+            _ => new DeckRow($"{sh.Label}: landed", string.Format(Inv, "sol {0:0}", sh.LandSol), Tone.Calm, $"Brought: {what}"),
         };
     }
 

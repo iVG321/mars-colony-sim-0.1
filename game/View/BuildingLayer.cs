@@ -209,22 +209,23 @@ public sealed partial class BuildingLayer : Node3D
         }
     }
 
-    /// <summary>Plain labels over cut or switched-off buildings, while the colony is small enough to read them.</summary>
-    public void Labels(ColonySnapshot s, IReadOnlyDictionary<string, string> lines)
+    /// <summary>Short tags over buildings something holds up, while the colony is small enough to read them.</summary>
+    public void Labels(ColonySnapshot s, IReadOnlyDictionary<string, (string Text, MarsColony.Advice.Tone Tone)> tags)
     {
         int i = 0;
         if (s.Buildings.Count <= 60)
             foreach (var b in s.Buildings)
             {
-                if (!lines.TryGetValue(b.Id, out var text)) continue;
+                if (!tags.TryGetValue(b.Id, out var tag)) continue;
                 if (i >= _labels.Count)
                 {
-                    var l = new WorldTag { Modulate = new Color(1f, 0.82f, 0.55f), Priority = 3 };
+                    var l = new WorldTag { Priority = 3, Stem = true };
                     AddChild(l);
                     _labels.Add(l);
                 }
                 var lab = _labels[i++];
-                lab.Text = text;
+                lab.Text = tag.Text;
+                lab.Modulate = MetalPaint.ToneInk(tag.Tone, MetalPaint.Ink);
                 var def = Mathf.Max((float)b.HalfX, (float)b.HalfY);
                 lab.Position = new Vector3((float)b.X, (float)b.Z + HeightOfKind(b.Kind) + 1.2f + def * 0.05f, (float)-b.Y);
                 lab.Visible = true;

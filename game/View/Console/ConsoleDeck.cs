@@ -273,7 +273,7 @@ public sealed partial class HaleLine : Control
 
     readonly Label _name = new() { Text = "HALE-9", VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore };
     readonly Control _line = new() { MouseFilter = MouseFilterEnum.Stop };   // the sentence, on one line or two, whole in its hover
-    string _says = "";
+    string _says = "", _short = "";
     Color _sayInk = MetalPaint.Ink;
     readonly Button _needs = new() { FocusMode = FocusModeEnum.None };
     readonly Button _goals = new() { FocusMode = FocusModeEnum.None };
@@ -321,7 +321,7 @@ public sealed partial class HaleLine : Control
         _act.Text = actText;
         _act.TooltipText = verb ?? "";
         var ink = tone <= Tone.Good ? MetalPaint.InkDim : MetalPaint.Ink;
-        if (_says != line || ink != _sayInk) { _says = line; _sayInk = ink; _line.TooltipText = MetalPaint.Tip(line); _line.QueueRedraw(); }
+        if (_says != line || ink != _sayInk) { _says = line; _sayInk = ink; _line.TooltipText = MetalPaint.Tip(line); _short = Brief(line); _line.QueueRedraw(); }
         var dot = MetalPaint.ToneInk(tone, MetalPaint.Green);
         if (dot != _dot) { _dot = dot; QueueRedraw(); }
         string n = needs == 0 ? "Nothing needs you" : needs == 1 ? "1 needs you" : $"{needs} need you";
@@ -355,13 +355,21 @@ public sealed partial class HaleLine : Control
         QueueRedraw();
     }
 
+    /// <summary>What the bar says of a long message: its sentences up to the first aside. The whole of it is in the hover and in Needs you.</summary>
+    static string Brief(string line)
+    {
+        int cut = line.IndexOf("; ", StringComparison.Ordinal);
+        return cut > 0 ? line[..cut] + "." : line;
+    }
+
     void DrawLineText()
     {
         float w = _line.Size.X, h = _line.Size.Y;
-        int one = MetalPaint.FitSize(MetalPaint.Face, _says, 15, 14, w);
-        if (MetalPaint.Width(MetalPaint.Face, _says, one) <= w) { MetalPaint.Text(_line, MetalPaint.Face, new Vector2(0, h / 2 + one * 0.36f), _says, one, _sayInk); return; }
-        float y = h / 2 - 3;
-        foreach (var l in MetalPaint.Wrap(MetalPaint.Face, _says, 13, w, 2)) { MetalPaint.Text(_line, MetalPaint.Face, new Vector2(0, y), l, 13, _sayInk); y += 15; }
+        int one = MetalPaint.FitSize(MetalPaint.Face, _short, 15, 14, w);
+        if (MetalPaint.Width(MetalPaint.Face, _short, one) <= w) { MetalPaint.Text(_line, MetalPaint.Face, new Vector2(0, h / 2 + one * 0.36f), _short, one, _sayInk); return; }
+        var lines = MetalPaint.Wrap(MetalPaint.Face, _short, 13, w, 2);
+        float y = lines.Count == 1 ? h / 2 + 5 : h / 2 - 3;
+        foreach (var l in lines) { MetalPaint.Text(_line, MetalPaint.Face, new Vector2(0, y), l, 13, _sayInk); y += 15; }
     }
 
     public override void _Draw()

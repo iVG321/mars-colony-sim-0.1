@@ -62,7 +62,7 @@ public static partial class Deck
 
     // ---- the Power tab --------------------------------------------------------------------------------------------
 
-    /// <summary>One column per band, top first: its battery floor, the forecast's first hit of it and whom that cuts, then the buildings that
+    /// <summary>One column per band, top first: how much battery it leaves, the forecast's first hit of it and whom that cuts, then the buildings that
     /// draw power in it (cut ones first). A row with a building opens its card, where Band up / Band down move it one band.</summary>
     public static IReadOnlyList<DeckColumn> Power(ColonySnapshot s, ForecastSnapshot? f, GameData data)
     {
@@ -72,35 +72,33 @@ public static partial class Deck
             if (c.Resource == "power" && !cutPower.ContainsKey(c.BuildingId)) cutPower[c.BuildingId] = c;
         var byId = new Dictionary<string, BuildingSnap>(StringComparer.Ordinal);
         foreach (var b in s.Buildings) byId[b.Id] = b;
+        double most = Math.Max(1, s.Buildings.Max(b => b.PowerW));   // the bars are against the hungriest building
         var cols = new List<DeckColumn>();
         for (int i = 0; i < s.Bands.Length; i++)
         {
             string band = s.Bands[i];
             double floor = i < data.Spine.ReserveFloor.Length ? data.Spine.ReserveFloor[i] : 0;
-            var rows = new List<DeckRow>
-            {
-                new("Battery floor", string.Format(Inv, "{0:0}%  {1:0} kWh", floor * 100, floor * capKwh),
-                    s.BatteryFrac <= floor + 1e-3 && floor > 0 ? Tone.Warning : Tone.Calm,
-                    string.Format(Inv, "{0} may draw the battery down to {1:0}% and no further (spine.json battery.reserve_floor). Now at {2:0}%.",
-                        Why.Band(band), floor * 100, s.BatteryFrac * 100)),
-            };
-            if (i == 0 && StormPowerRow(s, f) is { } stormRow) rows.Insert(0, stormRow);
+            var rows = new List<DeckRow>();
+            if (i == 0 && StormPowerRow(s, f) is { } stormRow) rows.Add(stormRow);
+            // how much of the battery it leaves alone, and when that will next leave it dark
+            rows.Add(floor > 0 ? new DeckRow("Stops with the battery at", string.Format(Inv, "{0:0}%", floor * 100), s.BatteryFrac <= floor + 1e-3 ? Tone.Warning : Tone.Calm,
+                    string.Format(Inv, "The last {0:0} kWh are kept for what matters more. The battery holds {1:0}% now", floor * capKwh, s.BatteryFrac * 100))
+                : new DeckRow("Uses the battery to the end", "", Tone.Calm, "Nothing is kept back from it"));
             var hit = f?.FloorHits.FirstOrDefault(x => x.Band == band);
             var shown = new HashSet<string>(StringComparer.Ordinal);
-            if (f == null) rows.Add(new DeckRow("Floor ahead", "forecast running"));
+            if (f == null) rows.Add(new DeckRow("Looking ahead…", ""));
             else if (hit == null)
             {
                 if (i == 0 && f.BatteryEmptySols is { } be) rows.Add(new DeckRow("Battery empty", ClockAt(s, f, be), Tone.Critical, "Life support may empty the battery; then it is short"));
-                else rows.Add(new DeckRow("Floor ahead", $"not in {f.HorizonSols:0} sols", Tone.Good, "The forecast never brings the battery down to this band's floor"));
+                else rows.Add(new DeckRow(string.Format(Inv, "No cuts in {0:0} sols", f.HorizonSols), "", Tone.Good, "The forecast has enough power for all of these"));
             }
             else
             {
                 double h = HoursFromNow(s, f, hit.Sols);
-                rows.Add(new DeckRow(h <= 0.25 ? "At its floor" : "Floor ahead", h <= 0.25 ? "now" : ClockAt(s, f, hit.Sols), BandTone(band),
-                    $"The forecast's battery reaches this band's floor then and the solver cuts: {Names(s, hit.Cut, 8)}"));
+                rows.Add(new DeckRow("Next cut", h <= 0.25 ? "now" : ClockAt(s, f, hit.Sols), BandTone(band), $"The battery is too low for these then. Dark: {Names(s, hit.Cut, 8)}"));
                 foreach (var id in hit.Cut)
                     if (shown.Count < 40 && shown.Add(id) && byId.TryGetValue(id, out var hb))
-                        rows.Add(new DeckRow(hb.Name + BumpMark(hb), cutPower.ContainsKey(id) ? "cut now" : "cut " + (h <= 0.25 ? "now" : ClockAt(s, f, hit.Sols)),
+                        rows.Add(new DeckRow(hb.Name + BumpMark(hb), cutPower.ContainsKey(id) ? "dark now" : "dark " + (h <= 0.25 ? "now" : ClockAt(s, f, hit.Sols)),
                             BandTone(band), CutTip(s, hb, cutPower), hb.Id));
             }
             // the buildings drawing in this band (where a bump left them), cut ones first, then by draw
@@ -109,18 +107,18 @@ public static partial class Deck
             {
                 if (!shown.Add(b.Id)) continue;
                 bool cut = cutPower.ContainsKey(b.Id);
-                rows.Add(new DeckRow(b.Name + BumpMark(b), b.Off ? "off" : cut ? "cut now" : Kw(b.PowerW), b.Off ? Tone.Notice : cut ? BandTone(band) : Tone.Calm,
-                    CutTip(s, b, cutPower), b.Id));
+                rows.Add(new DeckRow(b.Name + BumpMark(b), b.Off ? "off" : cut ? "short" : Kw1(b.PowerW), b.Off ? Tone.Notice : cut ? BandTone(band) : Tone.Calm,
+                    CutTip(s, b, cutPower), b.Id) { Bar = b.PowerW > 1 ? Math.Clamp(b.PowerW / most, 0, 1) : null });
             }
-            cols.Add(new DeckColumn(string.Format(Inv, "{0} · floor {1:0}%", Why.Band(band).ToUpperInvariant(), floor * 100), rows));
+            cols.Add(new DeckColumn($"{i + 1}. {Why.Band(band).ToUpperInvariant()}", rows));
         }
         return cols;
     }
 
     /// <summary>Why Band up is greyed out on a building's card.</summary>
     public static string NoBandUp(BuildingSnap b) => b.BumpedBand == null ? "Life support is locked on top: nothing goes above it"
-        : b.Bump < 0 ? "Already moved one band up: that is as far as a building goes"
-        : $"{Cap(Why.Band(b.BumpedBand))} already come right after life support, and life support is locked on top. To leave more for this one, move something else a band down, switch it off, or build more power";
+        : b.Bump < 0 ? "Already moved up: that is as far as a building goes"
+        : $"{Cap(Why.Band(b.BumpedBand))} already come right after life support, and life support is locked on top. To leave more for this one, move something else down, switch it off, or build more power";
 
     /// <summary>"▲" bumped up a band, "▼" down, nothing in its own band.</summary>
     static string BumpMark(BuildingSnap b) => b.Bump < 0 ? "  ▲" : b.Bump > 0 ? "  ▼" : "";
@@ -129,10 +127,10 @@ public static partial class Deck
     {
         string where = b.Bump == 0 ? $"In {Why.Band(b.BumpedBand ?? b.Band)}" : $"Bumped {(b.Bump < 0 ? "up" : "down")} to {Why.Band(b.BumpedBand ?? b.Band)}";
         string now = b.Off ? "switched off by you" : cutPower.TryGetValue(b.Id, out var c)
-            ? string.Format(Inv, "cut now: got {0:0.00} of {1:0.00} kW ({2})", c.GotPerS / 1000, c.AskedPerS / 1000, Reason(s.Labels, c.Reason == CutWhy.MinLoad || c.Reason == CutWhy.InputShort ? c.Cause : c.Reason, c.Band, "power"))
+            ? string.Format(Inv, "short now: gets {0:0.00} of {1:0.00} kW ({2})", c.GotPerS / 1000, c.AskedPerS / 1000, Reason(s.Labels, c.Reason == CutWhy.MinLoad || c.Reason == CutWhy.InputShort ? c.Cause : c.Reason, c.Band, "power"))
             : string.Format(Inv, "drawing {0:0.00} kW", b.PowerW / 1000);
         string lifeSupport = b.Band == "life_support" && b.BumpedBand != null ? "; its life support parts stay on top" : "";
-        return $"{where}{lifeSupport}: {now}. Click for its card: Band up / Band down (PgUp / PgDn) move it one band.";
+        return $"{where}{lifeSupport}: {now}. Click for its card: Priority up and down (PgUp, PgDn) move it.";
     }
 
     // ---- the confirm before a power source goes -------------------------------------------------------------------

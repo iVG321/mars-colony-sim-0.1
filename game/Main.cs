@@ -280,6 +280,7 @@ public partial class Main : Node3D
             return;
         }
         if (step.StartsWith("deck:", StringComparison.Ordinal)) { _session?.PressDeck(step[5..]); GD.Print($"press: {step}"); return; }   // deck:ID a console button by its id (place:KIND, tab:jobs...)
+        if (step.StartsWith("select:", StringComparison.Ordinal)) { _session?.PressDeck(step); GD.Print($"press: {step}"); return; }   // select:ID a building, crew:N or veh:ID picked, wherever it stands
         if (step.StartsWith("key:", StringComparison.Ordinal))   // key:B a key press through the real input
         {
             var key = OS.FindKeycodeFromString(step[4..]);
