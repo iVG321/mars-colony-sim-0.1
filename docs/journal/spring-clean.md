@@ -39,3 +39,7 @@ How it was found: a scan of the whole solution (view, runner and economy tool in
 - **Saved fields nobody reads** (such as `_labNoteSol`), enum members nobody uses, and the order records: they are part of the save format.
 - **Driving forward and in reverse** (`Drive.cs`) look alike. One method for both needs a six-argument function passed in, which is harder to read.
 - **Keys in `data/` nothing reads**, since this job was `src/` only. In `world.json`: `terrain.ground.keep` (5 numbers), `terrain.ground.showcase_avoid_cos`, `deposits.field_cell`. In `vehicles.json`: `model` and `blurb`. Unread before this job too: `icy_soil.ice_share` in `ground.json`, `co_molar_mass` and `mars_air_co2_frac` in `laws.json`.
+
+## At merge time
+
+Main had moved on to the new graphics, whose view reads `VehicleDef.Id`, `VehicleDef.Model` and `VehicleSnap.Model`, so those three stayed (the game did not build without them). The runner-only check did not see this: build the game too before calling something unread.
