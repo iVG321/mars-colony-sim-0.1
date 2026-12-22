@@ -302,3 +302,18 @@ Merged with main at `e157bf0` (save format 27). The conflicts are resolved as in
 - "The first child born on Mars" did not happen on either run by sol 400.
 
 **For the later parts:** parts 1-4 are on main as format 27, so parts 5-7 need format 28.
+
+## Review of parts 5-7 (22 December, on top of the reviewed 1-4)
+
+Save format 28. Merged on Ivo's "Yes merge if clean".
+
+**Fixed in review**
+- **Closing a room** could leave people without a bunk after a save and a load: the refused order was only tried again after a load, against uncounted bunks (`Sim/Mothball.cs`).
+- **The night shift key and the living standard rows had no name** in a narrow column: the name now takes the line above the keys (`View/Console/DeckBody.cs`).
+- **"Water runs dry" / "food runs out"** measured one home site's store against the whole crew's need. The probe now reads each site per head (`Sim/ColonySnap.cs`).
+- **A pipeline site waiting for steel said "too far to walk"**: a far site with nothing left to take out now names what is short (`Advice/Why.cs`).
+
+**The pressurised rover's cabin** (option b above; the reviewing session's pick, Ivo can change it): `cabin_g_cm2` 1, a rover pressure vessel as Wilson and Anderson take it (NASA, NTRS 20060046504; read from a search summary, the site was not reachable). 88% of a flare's dose gets in while it drives. Cosmic rays are unchanged.
+
+**Seen, not changed**
+- A 1 km pipe is about 1.8 t of steel with its 200 kg of parts. One fully staffed smelter makes about 10 kg a sol, so it takes about 180 sols of one, or 60 of three.

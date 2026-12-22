@@ -877,7 +877,7 @@ public sealed partial class Colony
             int home = Array.IndexOf(m.BId, _vHome[v]);
             list.Add(new VehicleSnap(_vId[v], _vKind[v], def.Name, m.SiteId[_vSite[v]], _vX[v], _vY[v], _vH[v], VehicleStatus(v), _vCharge[v], cap)
             {
-                DriverIndex = dr, DriverName = dr >= 0 ? _name[dr] : null, Aboard = _vAboard[v], HasSeat = def.Seat != null, Seats = def.Seats, Blade = def.Blade != null, Cabin = def.HasCabin,
+                DriverIndex = dr, DriverName = dr >= 0 ? _name[dr] : null, Aboard = _vAboard[v], HasSeat = def.Seat != null, Seats = def.Seats, Blade = def.Blade != null, Cabin = def.HasCabin, CabinFlareShare = def.HasCabin ? Rates.FlareShare(m.Data, def.CabinGcm2) : 1,
                 Riders = Enumerable.Range(0, MateMax).Select(q => MateAboard(v, q)).Where(i => i >= 0).ToArray(), RiderNames = Enumerable.Range(0, MateMax).Select(q => MateAboard(v, q)).Where(i => i >= 0).Select(i => _name[i]).ToArray(),
                 Radar = def.Sensor("ground_radar") is { } rd ? rd.Need("strip_m") : 0,
                 Route = route, Trip = (VehicleTrip)_vTrip[v], Moving = _vMode[v] == VDriving, Docked = _vMode[v] == VDocked, PadId = _vAt[v].Length > 0 ? _vAt[v] : null,

@@ -202,7 +202,7 @@ public sealed partial class Colony
                 CarryKg = _cCarry[i], JobFor = _cFor[i] >= 0 ? m.BId[_cFor[i]] : null, Warm = _nWarm[i],
                 HomeK = m.BVolume[HomeOf(i)] >= 0 ? _volT[m.BVolume[HomeOf(i)]] : double.NaN,
                 HasBed = _bed[i] >= 0, WorkSpeed = _alive[i] ? WorkSpeed(i) : 0, Napping = _cNap[i] && !OwnNight(i, _time), ShiftH = _cNight[i] ? _nightShiftH : 0, DoseMsv = _doseMsv[i],
-                DoseRateMsvYr = _cOut[i] || _cPhase[i] == Riding || _cAt[i] < 0 ? m.OpenDoseMsvYr + FlareMsvYr(_time) : m.BDoseMsvYr[_cAt[i]] + FlareMsvYr(_time) * m.BFlareShare[_cAt[i]],
+                DoseRateMsvYr = _cOut[i] || _cPhase[i] == Riding || _cAt[i] < 0 ? m.OpenDoseMsvYr + FlareMsvYr(_time) * FlareShareOn(i) : m.BDoseMsvYr[_cAt[i]] + FlareMsvYr(_time) * FlareShareOn(i),
                 FlareMsv = _cFlare[i], Sick = Sick(i),
                 Mood = _mood[i], MoodTo = MoodTo(i), Feeling = WordOf(_mood[i]), Pulls = new ArraySegment<float>(_moodPull, i * MoodTerms, MoodTerms),
                 LandedSol = _hereS[i] / m.SolS,
@@ -426,14 +426,19 @@ public sealed partial class Colony
         var m = M;
         double gasR = m.Data.Law("gas_constant"), tempK = m.Data.Law("cabin_temp");
         double minO2 = double.MaxValue, maxCo2 = 0, minWater = double.MaxValue, minFood = double.MaxValue;
+        int alive = AliveCount;
         for (int s = 0; s < m.SiteId.Length; s++)
         {
             if (m.SiteHome[s] < 0) continue;
             int no2 = m.SiteNet[s, m.ResO2], nco2 = m.SiteNet[s, m.ResCo2];
             minO2 = Math.Min(minO2, Gas.PressurePa(NetLevelNow(no2), m.NetVolume[no2], tempK, m.ResMolar[m.ResO2], gasR) / 1000);
             maxCo2 = Math.Max(maxCo2, Gas.PressurePa(NetLevelNow(nco2), m.NetVolume[nco2], tempK, m.ResMolar[m.ResCo2], gasR) / 1000);
-            minWater = Math.Min(minWater, NetLevelNow(m.SiteNet[s, m.ResWaterClean]));
-            minFood = Math.Min(minFood, NetLevelNow(m.SiteNet[s, m.ResFood]));
+            // a site's store feeds its own crew only: read it as what the whole colony would hold if everyone had as much a head,
+            // so one small site is never measured against all the crew's need (one home site: its store, as it is)
+            if (_siteAlive[s] == 0 && alive > 0) continue;
+            double whole = alive > 0 ? (double)alive / _siteAlive[s] : 1;
+            minWater = Math.Min(minWater, NetLevelNow(m.SiteNet[s, m.ResWaterClean]) * whole);
+            minFood = Math.Min(minFood, NetLevelNow(m.SiteNet[s, m.ResFood]) * whole);
         }
         double minBat = double.MaxValue;
         for (int n = 0; n < m.NetCount; n++)

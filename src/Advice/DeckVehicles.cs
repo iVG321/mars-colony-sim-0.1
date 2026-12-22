@@ -45,6 +45,7 @@ public static partial class Deck
             var other = s.Vehicles.FirstOrDefault(x => x.Radar > 0);
             state.Add(new DeckRow("Surveys", other != null ? $"no, take the {other.Name}" : "no, no radar", Tone.Notice, "It has no ground radar, so driving it maps nothing"));
         }
+        if (v.Cabin) state.Add(new DeckRow("In a flare", string.Format(Inv, "{0:0}% gets in", v.CabinFlareShare * 100), Tone.Calm, "The share of a solar flare's dose that reaches the people inside while it drives. The hull is thin: it still heads home"));
         bool night = v.DrivesAtNight;   // the dark does not stop it
         bool battLimit = night || v.ReachBatteryM <= v.ReachDarkM;
         var reach = new List<DeckRow>

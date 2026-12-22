@@ -168,7 +168,7 @@ public static partial class Deck
         var rows = new List<DeckRow>();
         if (b.OperateSeats > 0)
         {
-            rows.Add(new DeckRow("Number", "", Tone.Calm, "How many work here. The colony picks who, and they stay. To name somebody yourself, pick them and right click this building") { Keys = StaffKeys(b) });
+            rows.Add(new DeckRow("", "", Tone.Calm, "How many work here. The colony picks who, and they stay. To name somebody yourself, pick them and right click this building") { Keys = StaffKeys(b) });
             if (CareRow(b) is { } care) rows.Add(care);
             if (NightRow(b) is { } late) rows.Add(late);
         }

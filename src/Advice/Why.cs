@@ -299,6 +299,11 @@ public static class Why
         if (s.Vehicles.FirstOrDefault(v => v.HaulTo == b.Id) is { } on) return $"{on.Name.ToLowerInvariant()} on the job: {on.Status.Replace("field work: ", "", StringComparison.Ordinal)} ({done})";
         var drivers = s.Vehicles.Where(v => v.HasSeat && v.CargoCapKg > 0).ToList();
         if (drivers.Count == 0) return $"waiting: too far to walk, and no rover with a seat and a trailer to take the kit out ({done})";
+        // the work has used what is out there and the base has nothing more of it: say what is short, not how far it is
+        var mats = b.Work!.Materials.Where(x => x.NeedKg > 0).ToList();
+        var lacking = mats.Where(x => x.NeedKg - x.HaveKg - x.CarriedKg > 1e-6).ToList();
+        if (!b.Work.Down && lacking.Count > 0 && lacking.All(x => x.SourceKg < 1e-6) && b.Work.Built >= mats.Min(x => x.HaveKg / x.NeedKg) - 1e-6)
+            return $"waiting: short of {string.Join(" and ", lacking.Select(x => string.Format(Inv, "{0} ({1:0} of {2:0} kg there)", x.IsKit ? "kit" : x.Name.ToLowerInvariant(), x.HaveKg, x.NeedKg)))}, none in store to take out ({done})";
         if (drivers.FirstOrDefault(v => v.Waits != null) is { } w) return $"waiting: too far to walk; {w.Waits} ({done})";
         return $"waiting: too far to walk, a driver takes the kit out by rover in the morning ({done})";
     }

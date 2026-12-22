@@ -212,6 +212,14 @@ public sealed partial class Colony
     /// <summary>Crew body heat into a volume (W): the colonists standing in it.</summary>
     double BodiesW(int v) => v < _volBodies.Length ? _volBodies[v] * M.CrewHeatW + UseHeatW(v) : 0;
 
+    /// <summary>The share of a flare's dose that reaches a colonist where they are: the room's, a driving rover cabin's, else all of it.</summary>
+    double FlareShareOn(int i)
+    {
+        if (_cPhase[i] == Riding)
+            return _cRide[i] >= 0 && _vMode[_cRide[i]] == VDriving && KindOf(_cRide[i]) is { HasCabin: true } k ? Rates.FlareShare(M.Data, k.CabinGcm2) : 1;
+        return _cOut[i] || _cAt[i] < 0 ? 1 : M.BFlareShare[_cAt[i]];
+    }
+
     /// <summary>The dose each living colonist takes this tick: the building they stand in, or the open ground's.</summary>
     void DoseTick(double dt)
     {
@@ -224,7 +232,7 @@ public sealed partial class Colony
             int b = _cAt[i];
             bool bare = _cOut[i] || _cPhase[i] == Riding || b < 0;
             _doseMsv[i] += bare ? open : m.BDoseMsvYr[b] * perS * dt;
-            if (flare > 0) { double f = bare ? flare : flare * m.BFlareShare[b]; _doseMsv[i] += f; _cFlare[i] += f; }
+            if (flare > 0) { double f = flare * FlareShareOn(i); _doseMsv[i] += f; _cFlare[i] += f; }
         }
     }
 }

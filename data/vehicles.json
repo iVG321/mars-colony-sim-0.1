@@ -193,8 +193,8 @@
           "look_ahead_m": 16,
           "half_width_m": 1.5,
           "at_night": 1,
-          "cabin": 1,
-          "note": "aux_kw: 400 W of avionics, 250 W of scrubber, and about 1.2 kW of cabin heat once four people and the machines give the rest (old hull_ua 40 W/K, derived). at_night: lights, and nobody sits in the cold; its driver still goes home to bed"
+          "cabin_g_cm2": 1,
+          "note": "aux_kw: 400 W of avionics, 250 W of scrubber, and about 1.2 kW of cabin heat once four people and the machines give the rest (old hull_ua 40 W/K, derived). at_night: lights, and nobody sits in the cold; its driver still goes home to bed. cabin_g_cm2: the pressure hull over the people, 1 g/cm2 as a rover pressure vessel is taken in Wilson and Anderson (NASA), Spacesuit Radiation Shield Design Methods, NTRS 20060046504. It cuts a flare's dose by laws flare_curve_* while driving; on cosmic rays a wall this thin does next to nothing, so those stay the open ground's"
         },
         {
           "part": "store",

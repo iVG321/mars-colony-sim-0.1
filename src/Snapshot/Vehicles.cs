@@ -76,6 +76,8 @@ public sealed record VehicleSnap(string Id, string Kind, string Name, string Sit
     public string[] RiderNames { get; init; } = Array.Empty<string>();
     public bool Blade { get; init; }
     public bool Cabin { get; init; }
+    /// <summary>The share of a flare's dose that reaches the people in the cabin while it drives (1 with no cabin).</summary>
+    public double CabinFlareShare { get; init; } = 1;
     /// <summary>Its ground radar's strip either side of its tracks (m), 0 without one.</summary>
     public double Radar { get; init; }
     public double[] Route { get; init; } = Array.Empty<double>();

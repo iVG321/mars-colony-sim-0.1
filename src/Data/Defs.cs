@@ -341,7 +341,8 @@ public sealed class VehicleDef
     /// <summary>A blade that levels a building site's ground: a work seat that serves level (people: how many it is worth; draw_kw), or null.</summary>
     public PartDef? Blade => Parts.FirstOrDefault(p => p.Type == PartType.WorkSeat && p.Serves == "level");
     /// <summary>Its people sit in a closed cabin (drive part cabin): a look, and words on its card.</summary>
-    public bool HasCabin => Drive.Get("cabin", 0) > 0;
+    public double CabinGcm2 => Drive.Get("cabin_g_cm2", 0);
+    public bool HasCabin => CabinGcm2 > 0;
     /// <summary>It needs no daylight on its own hauls (drive part at_night).</summary>
     public bool DrivesAtNight => Drive.Get("at_night", 0) > 0;
     /// <summary>Its drive says needs_track: on its own hauls it goes only where wheels have worn a track (a driverless hauler).</summary>
