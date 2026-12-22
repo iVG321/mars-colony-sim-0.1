@@ -5,7 +5,7 @@ namespace MarsColony.World;
 /// The relief's numbers (scenario <c>terrain.relief</c>, terrain slice 3): a self-affine height field with a Hurst exponent and amplitude from
 /// MOLA and HiRISE DEM slope statistics, a calmer landing site, and eroded mantle scarps with rubble at their feet.
 public sealed record ReliefParams(
-    bool Enabled, double Hurst, double TopWavelengthM, int Octaves, double TopAmplitudeM, double RidgedShare,
+    double Hurst, double TopWavelengthM, int Octaves, double TopAmplitudeM, double RidgedShare,
     double CalmRadiusM, double CalmShare,
     double ScarpWavelengthM, double ScarpCoverage, TerrainRange ScarpHeightM, double ScarpFaceM, double ScarpWarpM, double ScarpClearM,
     double TalusBandM, double TalusShare, double RockFieldShare, double RockFieldWavelengthM)
@@ -15,7 +15,7 @@ public sealed record ReliefParams(
         const string t = "terrain.relief.";
         if (!s.Has(t + "enabled") || !s.Get(t + "enabled").Bool()) return null;
         double N(string path, string unit) => s.Number(t + path, unit);
-        var p = new ReliefParams(true, N("hurst", "1"), N("top_wavelength", "m"), s.Get(t + "octaves").Int32(), N("top_amplitude", "m"), N("ridged_share", "1"),
+        var p = new ReliefParams(N("hurst", "1"), N("top_wavelength", "m"), s.Get(t + "octaves").Int32(), N("top_amplitude", "m"), N("ridged_share", "1"),
             N("calm_radius", "m"), N("calm_share", "1"),
             N("scarps.wavelength", "m"), N("scarps.coverage", "1"), TerrainRange.From(s, t + "scarps.height", "m"), N("scarps.face", "m"),
             N("scarps.warp", "m"), N("scarps.clear", "m"),
@@ -45,7 +45,6 @@ public sealed class Relief
     private readonly double[] _amp, _freq;
     private readonly double _anchorX, _anchorY;
 
-    public ReliefParams Params => _p;
 
     private const double ClearCellM = 8;
     private readonly float[] _keepDist;     // the distance to the flat build zone at each 8 m cell's corner
@@ -174,14 +173,7 @@ public sealed class Relief
 
     /// Rubble at a point (terrain slice 3, Ivo 2026-12-10: "rocks and debris of impassable terrain here and there"): talus in a patchy band at
     /// the foot of a scarp's face, and rock fields where a slow noise peaks. Both block walking, building and the rover.
-    public bool Rubble(double x, double y)
-    {
-        if (Clear(x, y) <= 0.5) return false;
-        Scarp(x, y, out double side);
-        return RubbleAt(x, y, side);
-    }
-
-    /// <see cref="Rubble"/> with the scarp field's side already known (the bake interpolates it from a coarser grid).
+    /// <paramref name="side"/> is the scarp field's side there (the bake interpolates it from a coarser grid).
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public bool RubbleAt(double x, double y, double side)
     {
@@ -200,19 +192,6 @@ public sealed class Relief
             if (n > 1 - _p.RockFieldShare) return true;
         }
         return false;
-    }
-
-    /// How much rubble lies near a point, 0 to 1 (the view strews rocks by it; 1 inside a blocked patch, fading 6 m out).
-    public double RubbleDensity(double x, double y)
-    {
-        if (Rubble(x, y)) return 1;
-        double d = 0;
-        for (int k = 0; k < 4; k++)
-        {
-            double ox = k switch { 0 => 4, 1 => -4, _ => 0 }, oy = k switch { 2 => 4, 3 => -4, _ => 0 };
-            if (Rubble(x + ox, y + oy)) d = 0.45;
-        }
-        return d;
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]

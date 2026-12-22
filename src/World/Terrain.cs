@@ -6,18 +6,6 @@ namespace MarsColony.World;
 /// the layout and the view (+z south).
 public sealed record WorldParams(double WidthM, double DepthM, double ZoneXM, double ZoneYM, double ZoneWidthM, double ZoneDepthM)
 {
-    public static WorldParams FromData(DataSet scenario)
-    {
-        var p = new WorldParams(
-            scenario.Number("world.width", "m"), scenario.Number("world.depth", "m"),
-            scenario.Number("world.build_zone_origin.x", "m"), scenario.Number("world.build_zone_origin.y", "m"),
-            scenario.Number("layout.grid.width", "m"), scenario.Number("layout.grid.depth", "m"));
-        if (!(p.WidthM > 0 && p.DepthM > 0)) throw new DataException($"{scenario.File}: the world must have a size.");
-        if (p.ZoneXM < 0 || p.ZoneYM < 0 || p.ZoneXM + p.ZoneWidthM > p.WidthM || p.ZoneYM + p.ZoneDepthM > p.DepthM)
-            throw new DataException($"{scenario.File}: the build zone (layout.grid at world.build_zone_origin) must lie inside the map.");
-        return p;
-    }
-
     public double ZoneX1M => ZoneXM + ZoneWidthM;
     public double ZoneY1M => ZoneYM + ZoneDepthM;
 
@@ -75,21 +63,10 @@ public sealed record TerrainParams(
     }
 }
 
-/// A terrain feature: its kind, position (world m) and size (m: diameter, length or radius).
-public interface ITerrainFeature
-{
-    string Kind { get; }
-    double X { get; }
-    double Y { get; }
-    double SizeM { get; }
-}
-
 /// A simple crater (V2 Spec 2): a parabolic bowl whose floor lies <see cref="DepthM"/> below the rim crest, the rim
 /// <see cref="RimM"/> above the surrounding ground, and ejecta thinning as (r/R)^-3 out to <see cref="EjectaRadii"/>.
-public sealed record Crater(double X, double Y, double DiameterM, double DepthM, double RimM, double EjectaRadii) : ITerrainFeature
+public sealed record Crater(double X, double Y, double DiameterM, double DepthM, double RimM, double EjectaRadii)
 {
-    public string Kind => "crater";
-    public double SizeM => DiameterM;
     public double RadiusM => DiameterM / 2;
     public double ExtentM => RadiusM * EjectaRadii;
 
@@ -104,35 +81,19 @@ public sealed record Crater(double X, double Y, double DiameterM, double DepthM,
 }
 
 /// A rocky ridge along a segment: highest in the middle, falling to 0 at its ends and its half-width.
-public sealed record Ridge(double X0, double Y0, double X1, double Y1, double HalfWidthM, double HeightM) : ITerrainFeature
+public sealed record Ridge(double X0, double Y0, double X1, double Y1, double HalfWidthM, double HeightM)
 {
-    public string Kind => "ridge";
-    public double X => (X0 + X1) / 2;
-    public double Y => (Y0 + Y1) / 2;
     public double LengthM => Math.Sqrt((X1 - X0) * (X1 - X0) + (Y1 - Y0) * (Y1 - Y0));
-    public double SizeM => LengthM;
 }
 
 /// A field of parallel dunes, crests across the wind, a gentle windward side and a steep lee face.
-public sealed record DuneField(double X, double Y, double RadiusM, double WavelengthM, double HeightM, double WindX, double WindY, double StossShare) : ITerrainFeature
-{
-    public string Kind => "dunes";
-    public double SizeM => RadiusM;
-}
+public sealed record DuneField(double X, double Y, double RadiusM, double WavelengthM, double HeightM, double WindX, double WindY, double StossShare);
 
 /// A patch of polygonal patterned ground (flat; drawn as cracks; a hint of ground ice).
-public sealed record PatternedGround(double X, double Y, double RadiusM, double CellM) : ITerrainFeature
-{
-    public string Kind => "patterned_ground";
-    public double SizeM => RadiusM;
-}
+public sealed record PatternedGround(double X, double Y, double RadiusM, double CellM);
 
 /// One boulder (it lies on the ground; it does not change the height field).
-public sealed record Boulder(double X, double Y, double DiameterM) : ITerrainFeature
-{
-    public string Kind => "boulder";
-    public double SizeM => DiameterM;
-}
+public sealed record Boulder(double X, double Y, double DiameterM);
 
 /// What the ground is at a point, as weights from 0 to 1 (V2 Spec 5: colour by feature): crater floor, crater rim,
 /// ridge rock, dune sand and patterned ground (with that patch's polygon cell size).
@@ -167,8 +128,6 @@ public sealed class Terrain
     public IReadOnlyList<PatternedGround> PatternedGround { get; }
     public IReadOnlyList<Boulder> Boulders { get; }
 
-    public IReadOnlyList<ITerrainFeature> Features { get; }
-
     /// The obstacles on the ground (terrain slice 1): craters, boulders, outcrops and ripples that block building and paths.
     public Ground Ground { get; }
 
@@ -190,7 +149,6 @@ public sealed class Terrain
         DuneFields = MakeDunes(rng);
         PatternedGround = MakePatterned(rng);
         Boulders = MakeBoulders(rng);
-        Features = [.. Craters, .. Ridges, .. DuneFields, .. PatternedGround, .. Boulders];
 
         _bucketsX = (int)Math.Ceiling(world.WidthM / BucketM);
         _bucketsY = (int)Math.Ceiling(world.DepthM / BucketM);

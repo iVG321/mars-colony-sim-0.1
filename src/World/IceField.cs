@@ -4,14 +4,14 @@ namespace MarsColony.World;
 
 /// The ground ice field's numbers (scenario <c>deposits.field_*</c>; sources in the data and docs/reviews/2026-12-10-ice-map-research.md).
 public sealed record IceFieldParams(
-    double CellM, double SoilMin, double SoilMax, double PatchWavelengthM, double WarpM, double Coverage,
+    double SoilMin, double SoilMax, double PatchWavelengthM, double WarpM, double Coverage,
     double RegionalWavelengthM, double RegionalShare, double FloorGain, double PoleGain, double PoleSlope, double RockCut,
     double LayerM, double SoilDensity, double IceDensity)
 {
     public static IceFieldParams FromData(DataSet s)
     {
         double N(string k, string unit) => s.Number("deposits.field_" + k, unit);
-        return new IceFieldParams(N("cell", "m"), N("soil_min", "1"), N("soil_max", "1"), N("patch_wavelength", "m"), N("warp", "m"), N("coverage", "1"),
+        return new IceFieldParams(N("soil_min", "1"), N("soil_max", "1"), N("patch_wavelength", "m"), N("warp", "m"), N("coverage", "1"),
             N("regional_wavelength", "m"), N("regional_share", "1"), N("floor_gain", "1"), N("pole_gain", "1"), N("pole_slope", "1"), N("rock_cut", "1"),
             s.Number("deposits.field_layer", "m"), N("soil_density", "kg/m3"), s.Number("deposits.sheet_ice_density", "kg/m3"));
     }
