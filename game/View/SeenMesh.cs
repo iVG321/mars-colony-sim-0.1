@@ -1,0 +1,85 @@
+namespace MarsColony.View;
+
+/// <summary>
+/// Many copies of one mesh, of which only those the camera can see (or whose shadow it can) go to the graphics card. Godot culls a MultiMesh
+/// whole: with 250 bases on the plain, one in view had all 250 drawn, and again for every shadow. The packed list is only written when
+/// it changes, so a small colony costs nothing here.
+/// </summary>
+public sealed class SeenMesh
+{
+    // where the camera looks, once a frame for all of them
+    static Plane[] s_planes = Array.Empty<Plane>();
+    static Transform3D s_at;
+    static float s_fov, s_shadowPerM;
+    static int s_version;
+    const float MarginM = 4;   // the camera moves on after this is asked
+
+    /// <summary>Once a frame, before any See: the camera, and how far a metre of height throws its shadow.</summary>
+    public static void Look(Camera3D camera, float shadowPerM)
+    {
+        shadowPerM = Mathf.Ceil(shadowPerM * 2) / 2;   // in steps, so a moving sun does not rewrite the lists every frame
+        if (camera.GlobalTransform == s_at && camera.Fov == s_fov && shadowPerM == s_shadowPerM) return;
+        s_at = camera.GlobalTransform; s_fov = camera.Fov; s_shadowPerM = shadowPerM;
+        s_planes = camera.GetFrustum().ToArray();
+        s_version++;
+    }
+
+    /// <summary>Can the camera see something this big here, or its shadow?</summary>
+    public static bool Sees(Vector3 at, float radius, float height)
+    {
+        float r = radius + height * s_shadowPerM + MarginM;
+        foreach (var p in s_planes) if (p.DistanceTo(at) > r) return false;
+        return true;
+    }
+
+    readonly MultiMesh _mesh;
+    readonly int _stride;   // floats a copy: 12 for the place, 4 more with custom data
+    readonly float _radius, _height;
+    float[] _packed = Array.Empty<float>();
+    int[] _shown = Array.Empty<int>();
+    int _count = -1, _seenAt = -1;
+    bool _dirty;
+
+    /// <summary>Every copy's floats, as MultiMesh.Buffer has them. Write here, then Changed().</summary>
+    public float[] All { get; private set; } = Array.Empty<float>();
+
+    /// <param name="part">How the mesh sits in what is placed (its size counts, not where).</param>
+    public SeenMesh(MultiMesh mesh, Transform3D part)
+    {
+        _mesh = mesh;
+        _stride = mesh.UseCustomData ? 16 : 12;
+        var box = new Transform3D(part.Basis, Vector3.Zero) * mesh.Mesh.GetAabb();
+        for (int i = 0; i < 8; i++) _radius = Mathf.Max(_radius, box.GetEndpoint(i).Length());
+        _height = Mathf.Max(0, box.End.Y);
+    }
+
+    public void Resize(int copies)
+    {
+        if (_mesh.InstanceCount != copies) _mesh.InstanceCount = copies;
+        All = new float[copies * _stride]; _packed = new float[copies * _stride]; _shown = new int[copies];
+        _count = -1; _dirty = true;
+    }
+
+    public void Changed() => _dirty = true;
+
+    /// <summary>Once a frame: packs the copies in view, when what is in view or a copy itself has changed.</summary>
+    public void See()
+    {
+        if (!_dirty && _seenAt == s_version) return;
+        _seenAt = s_version;
+        int n = 0;
+        bool same = !_dirty;
+        for (int i = 0; i < _shown.Length; i++)
+        {
+            int o = i * _stride;
+            if (!Sees(new Vector3(All[o + 3], All[o + 7], All[o + 11]), _radius, _height)) continue;
+            if (same && (n >= _count || _shown[n] != i)) same = false;
+            _shown[n++] = i;
+        }
+        if (same && n == _count) return;
+        _count = n; _dirty = false;
+        for (int k = 0; k < n; k++) Array.Copy(All, _shown[k] * _stride, _packed, k * _stride, _stride);
+        if (_packed.Length > 0) _mesh.Buffer = _packed;
+        _mesh.VisibleInstanceCount = n;
+    }
+}

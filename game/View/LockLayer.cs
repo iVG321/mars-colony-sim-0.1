@@ -35,10 +35,9 @@ public sealed partial class LockLayer : Node3D
 
     readonly List<Lock> _locks = new();
     readonly Dictionary<string, int> _byId = new(StringComparer.Ordinal);
-    readonly List<(MultiMesh Mesh, float[] Buf)> _suitParts = new();
+    readonly List<SeenMesh> _suitParts = new();
     Transform3D[] _portSuit = Array.Empty<Transform3D>();
-    readonly MultiMesh _padMesh = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
-    readonly MultiMesh _ringMesh = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
+    readonly SeenMesh _pads, _rings;
     // the locks by ground cell (CellM): a spot looks only at the locks whose zone reaches its cell, so 250 locks cost as little as 1
     readonly Dictionary<long, List<int>> _cells = new();
     const double CellM = 16;
@@ -63,24 +62,29 @@ public sealed partial class LockLayer : Node3D
         {
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh };
             AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat });
-            _suitParts.Add((mm, Array.Empty<float>()));
+            _suitParts.Add(new SeenMesh(mm, Transform3D.Identity));
         }
         var lk = ViewStyle.Lock;
         var k = ViewStyle.Kit;
         // one pad and one ring, built once in their own frames (pad: x across, z out; ring: facing +z), drawn as instances
-        _padMesh.Mesh = MeshMerge.Build(new List<(Mesh, Transform3D, Color)>
+        var padMesh = MeshMerge.Build(new List<(Mesh, Transform3D, Color)>
         {
             (new BoxMesh { Size = new Vector3(PadW, 0.06f, (float)PadDeepM) }, new Transform3D(Basis.Identity, new Vector3(0, 0.03f, 0)), lk.Grate),
             (new BoxMesh { Size = new Vector3(PadW, 0.05f, 0.08f) }, new Transform3D(Basis.Identity, new Vector3(0, 0.035f, (float)(PadDeepM / 2))), lk.Hazard),
         });
         var axisZ = new Basis(Vector3.Right, Mathf.Pi / 2);   // a cylinder's axis is y: lay it along z
-        _ringMesh.Mesh = MeshMerge.Build(new List<(Mesh, Transform3D, Color)>
+        var ringMesh = MeshMerge.Build(new List<(Mesh, Transform3D, Color)>
         {
             (new CylinderMesh { TopRadius = 0.3f, BottomRadius = 0.3f, Height = 0.08f, RadialSegments = 16, Rings = 1 }, new Transform3D(axisZ, Vector3.Zero), k.Dark.Lightened(0.1f)),
             (new CylinderMesh { TopRadius = 0.22f, BottomRadius = 0.22f, Height = 0.06f, RadialSegments = 16, Rings = 1 }, new Transform3D(axisZ, new Vector3(0, 0, 0.03f)), k.Steel),
         });
-        AddChild(new MultiMeshInstance3D { Multimesh = _padMesh, MaterialOverride = mat });
-        AddChild(new MultiMeshInstance3D { Multimesh = _ringMesh, MaterialOverride = mat });
+        SeenMesh Many(Mesh mesh)
+        {
+            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh };
+            AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat });
+            return new SeenMesh(mm, Transform3D.Identity);
+        }
+        _pads = Many(padMesh); _rings = Many(ringMesh);
         _byArrival = (a, b) => _t1[a] != _t1[b] ? _t1[a].CompareTo(_t1[b]) : a.CompareTo(b);
     }
 
@@ -144,13 +148,9 @@ public sealed partial class LockLayer : Node3D
             _locks.Add(L);
         }
         _portSuit = suits.ToArray();
-        for (int p = 0; p < _suitParts.Count; p++)
-        {
-            _suitParts[p].Mesh.InstanceCount = _portSuit.Length;
-            _suitParts[p] = (_suitParts[p].Mesh, new float[_portSuit.Length * 12]);
-        }
-        Fill(_padMesh, pads);
-        Fill(_ringMesh, rings);
+        foreach (var part in _suitParts) part.Resize(_portSuit.Length);
+        Fill(_pads, pads);
+        Fill(_rings, rings);
         _for = null;
         Apply(s);
     }
@@ -205,21 +205,26 @@ public sealed partial class LockLayer : Node3D
             for (int k = 0; k < L.Drawn; k++)
             {
                 var xf = k < free ? _portSuit[L.PortStart + k] : gone;
-                for (int p = 0; p < _suitParts.Count; p++) Write(_suitParts[p].Buf, L.PortStart + k, xf);
+                for (int p = 0; p < _suitParts.Count; p++) Write(_suitParts[p].All, L.PortStart + k, xf);
             }
         }
-        foreach (var (mesh, buf) in _suitParts) mesh.Buffer = buf;
+        foreach (var part in _suitParts) part.Changed();
+    }
+
+    /// <summary>Once a frame: only the locks in view are drawn.</summary>
+    public void See()
+    {
+        foreach (var part in _suitParts) part.See();
+        _pads.See(); _rings.See();
     }
 
     static long Key(long cx, long cy) => (cx << 32) ^ (cy & 0xffffffffL);
 
-    static void Fill(MultiMesh mm, List<Transform3D> xfs)
+    static void Fill(SeenMesh mesh, List<Transform3D> xfs)
     {
-        mm.InstanceCount = xfs.Count;
-        if (xfs.Count == 0) return;
-        var buf = new float[xfs.Count * 12];
-        for (int i = 0; i < xfs.Count; i++) Write(buf, i, xfs[i]);
-        mm.Buffer = buf;
+        mesh.Resize(xfs.Count);
+        for (int i = 0; i < xfs.Count; i++) Write(mesh.All, i, xfs[i]);
+        mesh.Changed();
     }
 
     static void Write(float[] buf, int i, Transform3D xf)

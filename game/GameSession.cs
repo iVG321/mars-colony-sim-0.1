@@ -44,6 +44,8 @@ public partial class GameSession : Node3D
     readonly Dictionary<string, string> _args;
     readonly string? _autosavePath;
     readonly bool _backdrop;
+    WorldText _labels = null!;
+    Opening? _opening;           // the first shot of a new colony
     LiveColony _live = null!;
     FrameWatchdog? _watchdog;
     GameData _data = null!;
@@ -242,7 +244,7 @@ public partial class GameSession : Node3D
 
         var s = _live.Latest;
         _rect = Bounds(s);
-        _world = new WorldLayer { LatitudeDeg = (float)_data.Law("latitude") };
+        _world = new WorldLayer { LatitudeDeg = (float)_data.Law("latitude"), Posed = _backdrop ? MenuSun : null };
         AddChild(_world);
         OnLand.Clear();
         OnLand.Take(s, _host.World);
@@ -285,8 +287,8 @@ public partial class GameSession : Node3D
         AddChild(_siteMarks);
         _ghost = new Ghost();
         AddChild(_ghost);
-        _rig = new CameraRig { Ground = (x, z) => OnLand.At(x, -z) };
-        AddChild(_rig);
+        _rig = new CameraRig { ProcessPriority = -1, Ground = (x, z) => OnLand.At(x, -z) };
+        AddChild(_rig);   // it moves before this node's own frame, so what is drawn is picked for where the camera is now
         string cam = args.TryGetValue("cam", out var cm) ? cm : "base";
         Frame(cam);
         // a normal start: the old game's isometric view on the base (its default since 2026-10-07); --preset top looks straight down
@@ -326,7 +328,7 @@ public partial class GameSession : Node3D
         boxLayer.AddChild(_intentLabel);
         _nameTag = SelectionMarks.Tag(new Color(1, 0.92f, 0.6f), 5);
         AddChild(_nameTag);
-        AddChild(new WorldText());
+        AddChild(_labels = new WorldText());
 
         if (SoundDesk.Current is { } desk) _sound = new SoundScene(desk);
         _hud = new Hud();
@@ -356,9 +358,11 @@ public partial class GameSession : Node3D
         _hud.MapPicked += xy => _rig.Focus = new Vector3(xy.X, 0, -xy.Y);
         _rig.Frozen = _frozen;
         if (_thumbOnly || args.ContainsKey("no-hud")) { _hud.Visible = false; _marker.Visible = false; }   // --no-hud: the picture alone
+        if (args.ContainsKey("frame-times")) TimeFrames();
+        if (args.ContainsKey("opening")) AddChild(_opening = new Opening(_rig, _hud, _world, OpeningFrom, s.Colonists.Select(c => c.Name).ToArray()));
         if (_backdrop)
         {
-            _hud.Visible = false;
+            _hud.Visible = _scout.Visible = _siteMarks.Visible = _labels.Visible = false;   // the picture alone
             _speedIndex = 0;
         }
         SetSpeed(_speedIndex);
@@ -375,12 +379,19 @@ public partial class GameSession : Node3D
         }
     }
 
+    // the start menu's picture: the base right of the words, low and close at dusk, the camera drifting slowly round it
+    static readonly Vector3 MenuFocus = new(-10.9f, 0, 5.2f);
+    const float MenuYawDeg = 42, MenuPitchDeg = 7, MenuSwingDeg = 6;
+    float _menuDistance;
+    static readonly (float, float) MenuSun = (1.6f, 266f);
+    static readonly (Vector3, float, float, float) OpeningFrom = (new Vector3(-3, 0, -2), 34, 42, 5);   // near the title's picture, the base in the middle
+
     void Frame(string cam)
     {
         if (cam == "wide") _rig.Frame(new Vector3(3, 0, -6), 75, -28, 40);
         else if (cam == "colony") _rig.Frame(new Vector3(_rect.GetCenter().X, 0, -_rect.GetCenter().Y), Mathf.Max(_rect.Size.X, _rect.Size.Y) * 0.75f + 80, -20, 50);
         else if (cam == "block") _rig.Frame(new Vector3(60, 0, -60), 210, -25, 38);
-        else if (cam == "menu") _rig.Frame(new Vector3(36, 0, 12), 80, -28, 32);   // the start menu: the base left of the menu card
+        else if (cam == "menu") { _rig.Frame(MenuFocus, 33, MenuYawDeg, MenuPitchDeg); _rig.Lens(CameraRig.PresetFovDeg); _menuDistance = _rig.Distance; }
         else if (cam == "top") _rig.Frame(new Vector3(2, 0, -10), 95, 0, 80);
         else _rig.Frame(new Vector3(-3, 0, 1), 46, -32, 36);   // the base, its lock and the cargo pad: where the crew walk
     }
@@ -775,6 +786,7 @@ public partial class GameSession : Node3D
     {
         long t0 = Stopwatch.GetTimestamp();
         _watchdog?.Beat("view update");
+        FrameTimes.Start();
         long ordersIn = _live.OrdersInLatest;   // read before the snapshot: the snapshot is then at least this new
         var (s, now) = _live.Now;   // the snapshot and its clock read together: one frame never pairs one snapshot's walks with another's time
         if (!ReferenceEquals(s, _shown))
@@ -795,8 +807,16 @@ public partial class GameSession : Node3D
             // the colony is gone: the end screen, once, with the clock stopped (Look at the colony closes it; the bodies stay)
             if (!_endShown && !Frozen && Deck.ColonyLost(s)) { _endShown = true; SetSpeed(0); _end.Show(Deck.End(s)); }
         }
+        FrameTimes.Mark("new snapshot");
         // the first snapshot that shows an order just given: the card's words now, the same frame (not up to HudEveryS later)
         if (ordersIn != _ordersShown) { _ordersShown = ordersIn; _hudDirty = true; }
+        if (_backdrop && _menuDistance > 0) _rig.Glide(MenuFocus, _menuDistance, MenuYawDeg + MenuSwingDeg * Mathf.Sin((float)_clock * 0.035f), MenuPitchDeg);
+        if (_opening is { Playing: true })
+        {
+            _opening.Move(delta, (float)s.SunElevationDeg, (float)s.SunAzimuthDeg);
+            _world.Apply(s);   // its sun climbs every frame, not once a tick
+            _scout.Visible = _siteMarks.Visible = _labels.Visible = !_opening.Playing;   // no rings or names in the first shot
+        }
         _world.Haze(_rig.ViewDistance);
         // the clock the moving parts run on (rotors, beacons): quicker with the game's speed but never a blur, and still while it is paused
         if (!_frozen || _backdrop) _clock = (_clock + delta * (_backdrop ? 1 : Math.Min(_live.Speed, 3))) % ClockWrapS;
@@ -808,10 +828,17 @@ public partial class GameSession : Node3D
         (_wear ??= new WearLayer(_world.Terrain)).Apply(s.Roads);
         _wear.Feet(s.Feet);
         (_base ??= new BaseSheet(_world.Terrain)).Apply(s, _buildings);
+        FrameTimes.Mark("tracks and ground");
         // roofs come off when the camera is close (to see the crew inside), until R pins them
-        if (!_roofsPinned && (_rig.ViewDistance < RoofsOffBelowM) != _buildings.Cutaway) _buildings.SetCutaway(_rig.ViewDistance < RoofsOffBelowM);
+        bool roofsOff = _rig.ViewDistance < RoofsOffBelowM && _opening is not { RoofsOn: true };
+        if (!_roofsPinned && roofsOff != _buildings.Cutaway) _buildings.SetCutaway(roofsOff);
+        SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
+        _buildings.See(); _locks.See();
+        FrameTimes.Mark("what is in view");
         _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night, _buildings.Cutaway);
+        FrameTimes.Mark("crew");
         _fx.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _buildings, _crew, _rig.Focus, _rig.ViewDistance);
+        FrameTimes.Mark("dust and steam");
         if (_args.ContainsKey("walk-probe")) WalkProbe(s, now);
         double wallNow = Time.GetTicksMsec() / 1000.0;
         if (wallNow - _gridAt >= GridEveryS) { _gridAt = wallNow; _grid.Rebuild(_crew.Drawn, _crew.DrawnAlive, s.Colonists.Count); }
@@ -821,6 +848,7 @@ public partial class GameSession : Node3D
         ShowOrders(s, now);
         if (_boxing && wallNow - _litAt >= LitEveryS) { _litAt = wallNow; CrewInBox(_pressAt, _boxEnd, _boxLit); }
         _marks.Lit(s.Colonists, _boxing ? _boxLit : NoCrew, now, _buildings.IndoorFloorY);
+        FrameTimes.Mark("hover and marks");
         _crates.Draw(s, now, _buildings.IndoorFloorY);
         _ships.Draw(s);
         _ships.DrawDrops(s, now);
@@ -829,7 +857,9 @@ public partial class GameSession : Node3D
         _siteMarks.Draw(s, _selected != null && _selected.StartsWith("site:", StringComparison.Ordinal) ? _selected[5..] : null);
         PlaceGhost(s);
         PlaceMarker(s, now);
+        FrameTimes.Mark("crates, ships, rovers");
         _sound?.Hear(s, now, _rig.Focus, _rig.ViewDistance, _rig.Camera.GlobalBasis.X, _world.Storm, _speedIndex, _frozen);
+        FrameTimes.Mark("sound");
         double wall = Time.GetTicksMsec() / 1000.0;
         if (_hudDirty || wall - _hudAt >= HudEveryS)
         {
@@ -840,8 +870,9 @@ public partial class GameSession : Node3D
             _hud.Refresh(s, _live.Forecast, SelectionOf(s), _overlay, _buildings.Cutaway, CameraGround(), now, _placing, _ghost.Visible ? _placeWords : null, _placeCheck.Ok, _jobsLit, TabOver);
             _hudMs = (Stopwatch.GetTimestamp() - h0) * 1000.0 / Stopwatch.Frequency;
             if (!_backdrop) { AutoSlow(_hud.Needs); _sound?.Needs(_hud.Needs, _speedIndex > 0); }
-            if (_args.ContainsKey("lessons")) Lessons(s);
+            if (_args.ContainsKey("lessons") && _opening is not { Playing: true }) Lessons(s);
         }
+        FrameTimes.Mark("console");
         if (_live.LastAutosave is { } auto && auto.Sol != _autosaveSeen)
         {
             _autosaveSeen = auto.Sol;
@@ -862,6 +893,31 @@ public partial class GameSession : Node3D
                 _live.MsPerTick, _live.TicksPerSecond, _live.MsPerSnapshot, _live.BusyMsPerSecond, simPerFrame, _live.ForecastSeconds, _live.Forecast?.HorizonSols ?? 0,
                 fps, _frameMsAvg, _viewMs, _hudMs, s.Colonists.Count, s.Buildings.Count));
         }
+    }
+
+    /// <summary>--frame-times: the frame with everything on, then without one thing at a time.</summary>
+    void TimeFrames()
+    {
+        var t = new FrameTimes();
+        var view = GetViewport();
+        t.Step("everything on");
+        t.Step("no console", () => _hud.Visible = false, () => _hud.Visible = true);
+        t.Step("no names", () => _labels.Visible = false, () => _labels.Visible = true);
+        t.Hide("no crew", _crew);
+        t.Hide("no buildings", _buildings);
+        t.Hide("no airlock parts", _locks);
+        t.Hide("no pipes", _pipes);
+        t.Hide("no dust and steam", _fx);
+        t.Hide("no crates", _crates);
+        t.Hide("no rovers", _vehicles);
+        t.Step("everything on again");
+        _world.Knobs(t);
+        t.Step("no edge smoothing", () => view.Msaa3D = Viewport.Msaa.Disabled, () => view.Msaa3D = Viewport.Msaa.Msaa4X);
+        t.Step("half the pixels", () => view.Scaling3DScale = 0.7f, () => view.Scaling3DScale = 1);
+        t.Step("time stopped", () => SetSpeed(0), () => SetSpeed(1));
+        t.Step("10x", () => SetSpeed(4), () => SetSpeed(1));
+        t.Step("everything on, last");
+        AddChild(t);
     }
 
     /// <summary>What HALE-9's lessons wait for is read off the screen's own state.</summary>
@@ -894,9 +950,32 @@ public partial class GameSession : Node3D
         Said?.Invoke($"Slowed to {Ladder[GameSettings.SlowToIndex]:0}x: {fresh.Title}");
     }
 
-    public string PerfLine() => string.Format(Inv, "sim {0:0.000} ms/tick, {1:0.0} ticks/s, snapshot {2:0.00} ms, busy {3:0.0} ms/s; view {4:0} fps, frame {5:0.0} ms, view work {6:0.00} ms, console refresh {7:0.00} ms, {8} draws, {9} triangles",
+    int Triangles(Viewport.RenderInfoType pass) => GetViewport().GetRenderInfo(pass, Viewport.RenderInfo.PrimitivesInFrame);
+
+    /// <summary>The count: press step: which meshes the triangles belong to, the biggest first (one pass each: shadows draw them again).</summary>
+    public void CountTriangles()
+    {
+        var rows = new List<(long Tris, string What)>();
+        void Take(Node n, string path)
+        {
+            if (n is Node3D { Visible: false }) return;
+            string shadow = n is GeometryInstance3D { CastShadow: not GeometryInstance3D.ShadowCastingSetting.Off } ? "shadow" : "no shadow";
+            if (n is MultiMeshInstance3D { Multimesh: { Mesh: { } many } mm })
+            {
+                long count = mm.VisibleInstanceCount >= 0 ? mm.VisibleInstanceCount : mm.InstanceCount, each = many.GetFaces().Length / 3;
+                rows.Add((count * each, $"{path} {count} x {each}, {shadow}"));
+            }
+            else if (n is MeshInstance3D { Mesh: { } one }) rows.Add((one.GetFaces().Length / 3, $"{path} {shadow}"));
+            foreach (var c in n.GetChildren()) Take(c, n is Node3D and not GeometryInstance3D && n.GetParent() is GameSession or Node3D ? n.GetType().Name + "/" + c.Name : path);
+        }
+        Take(this, "");
+        GD.Print($"count: {rows.Sum(r => r.Tris)} triangles in {rows.Count} meshes; drawn {Triangles(Viewport.RenderInfoType.Visible)} seen, {Triangles(Viewport.RenderInfoType.Shadow)} in shadows");
+        foreach (var (tris, what) in rows.OrderByDescending(r => r.Tris).Take(30)) GD.Print($"count: {tris} {what}");
+    }
+
+    public string PerfLine() => string.Format(Inv, "sim {0:0.000} ms/tick, {1:0.0} ticks/s, snapshot {2:0.00} ms, busy {3:0.0} ms/s; view {4:0} fps, frame {5:0.0} ms, view work {6:0.00} ms, console refresh {7:0.00} ms, {8} draws, {9} triangles seen, {10} in shadows",
         _live.MsPerTick, _live.TicksPerSecond, _live.MsPerSnapshot, _live.BusyMsPerSecond, Engine.GetFramesPerSecond(), _frameMsAvg, _viewMs, _hudMs,
-        RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame), RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame));
+        RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame), Triangles(Viewport.RenderInfoType.Visible), Triangles(Viewport.RenderInfoType.Shadow));
 
     /// <summary>For click scripts: where TARGET is on screen now (crew:N, building:ID, or a ground point X,Y), or null if off screen.</summary>
     public Vector2? ScreenOf(string target)
@@ -1294,19 +1373,27 @@ public partial class GameSession : Node3D
     /// <summary>A deposit found since the last snapshot is said in the toast, once; on the first snapshot the scouting how-to instead.</summary>
     void SayFinds(ColonySnapshot s)
     {
+        if (_opening is { Playing: true }) return;   // it waits for the first shot to end
         if (s.Scout is not { } fog || _thumbOnly) return;   // a card picture says nothing
         if (_findsSeen == null)
         {
             _findsSeen = fog.Found.Select(f => f.Index).ToHashSet();
-            if (_findsSeen.Count == 0)
-                Said?.Invoke($"Orbit marked {_host.World.Scout.Hints.Count} spots that might hold ice. Right-click a colonist onto a ring: they walk out and survey for an hour. V shows what they've mapped");
+            _tellScouting = _findsSeen.Count == 0;
+            _tellFrom = Time.GetTicksMsec() + 3000;   // the first lesson is up by then
             return;
+        }
+        if (_tellScouting && !_hud.Lesson.Visible && Time.GetTicksMsec() > _tellFrom)   // after HALE-9's lessons, not over them
+        {
+            _tellScouting = false;
+            Said?.Invoke($"The yellow rings: {_host.World.Scout.Hints.Count} spots that might hold ice. Right-click a colonist onto one and they survey it");
         }
         foreach (var f in fog.Found)
             if (_findsSeen.Add(f.Index))
                 Said?.Invoke($"Ice found: {f.Family}, {f.WaterFraction * 100:0}% ice {f.DepthM:0.#} m down, about {f.WaterKg / 1000:#,0} t of water");
     }
     HashSet<int>? _findsSeen;
+    bool _tellScouting;
+    ulong _tellFrom;
     long _ordersShown;
 
     /// <summary>The live orders of the picked colonists, drawn: a dashed line from each to where it points, a ring on a "go here" spot.</summary>

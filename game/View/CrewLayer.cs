@@ -176,7 +176,6 @@ public sealed partial class CrewLayer : Node3D
                 }
         }
         Array.Clear(_used);
-        float seen = Mathf.Max(200, viewM * 3);   // further off than this a figure is a pixel or two
         int pools = 0;
         float reach = Mathf.Max(60, viewM * 2);   // what the screen can show, about
         Prints.BeginFrame(focus, viewM);
@@ -191,7 +190,7 @@ public sealed partial class CrewLayer : Node3D
             var (phase, walking) = Gait(c, t);
             float work = !walking && AtWork(c.Doing) ? 1 : 0, walk = walking ? 1 : 0;
             if (!walking && c.Doing == CrewDoing.Exercising) { walk = 1; phase = (float)(Time.GetTicksMsec() / 1000.0 * 7 % (2 * Math.PI)); }   // on the treadmill
-            if (!inCycle && (c.Outside || roofsOff) && xf.Origin.DistanceSquaredTo(focus) < seen * seen)
+            if (!inCycle && (c.Outside || roofsOff) && SeenMesh.Sees(xf.Origin, 1, 1.8f))
             {
                 var b = xf.Basis;
                 for (int p = 0; p < _parts.Count; p++)
