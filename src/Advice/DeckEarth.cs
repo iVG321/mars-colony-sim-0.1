@@ -90,6 +90,7 @@ public static partial class Deck
         foreach (var l in e.Manifest)
             man.Add(new DeckRow($"{l.Count} × {l.Label}", string.Format(Inv, "{0:0} {1}", l.Count * l.Price, e.Unit), Tone.Calm,
                 l.Seat ? "Crew seats: permanent colonists, born at the lander, who walk to the base" : string.Format(Inv, "{0:0} kg, crated on the pad when its ship lands", l.Count * l.Kg)));
+        if (CutOff(s) is { } cut) man.Insert(0, new DeckRow(cut, "", Tone.Warning, cut));
         if (e.ManifestSeats > 0)
         {
             // Earth's word, the forecast's newest (the launch takes a fresh one)
@@ -111,7 +112,7 @@ public static partial class Deck
                 new DeckRow("Next ship", string.Format(Inv, "leaves sol {0:0}", e.LaunchSol), Tone.Calm,
                     "The next launch window: lines on it fly then and land months later on the split fleet"))).ToList()),
             new DeckColumn("THE FLEET", fleet),
-        };
+        }.Concat(s.Link is { } lk ? new[] { new DeckColumn("LINK TO EARTH", LinkRows(s, lk)) } : Array.Empty<DeckColumn>()).ToArray();
     }
 
     /// <summary>The depot column: the capsules on their way (when each lands), the ones just down, what the depot still holds, the last buy's words.</summary>
@@ -140,7 +141,8 @@ public static partial class Deck
 
     /// <summary>Why a drop of this line cannot be bought now, or null: the toast says it and nothing is sent.</summary>
     public static string? DepotRefusal(EarthSnap e, DepotSnap d) =>
-        d.Left <= 0 ? $"The depot has no {d.Label.ToLowerInvariant()} now" + (d.NextSol >= 0 ? string.Format(Inv, "; the ship of sol {0:0} leaves {1}", d.NextSol, d.NextCount) : "")
+        e.CutOff ? "Earth cannot hear an order now"
+        : d.Left <= 0 ? $"The depot has no {d.Label.ToLowerInvariant()} now" + (d.NextSol >= 0 ? string.Format(Inv, "; the ship of sol {0:0} leaves {1}", d.NextSol, d.NextCount) : "")
         : d.Price > e.MsHeld + 1e-9 ? string.Format(Inv, "{0} costs {1:0} {2}; the account holds {3:0}. Goals met pay into it (G)", d.Label, d.Price, e.Unit, e.MsHeld)
         : null;
 

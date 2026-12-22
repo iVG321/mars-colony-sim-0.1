@@ -19,6 +19,12 @@ public static class Rates
     /// <summary>A converter that runs as far as the spots of the place that names it are taken (Leisure.cs). Its flows are as written, for all of them.</summary>
     public const string InUse = "in_use";
 
+    /// <summary>A dish to Earth (Comms.cs): its receiver, always on, and its transmitter, by radio or by laser. Their flows are as written.</summary>
+    public const string Receiver = "receiver", Radio = "radio", Laser = "laser";
+
+    /// <summary>A converter's part in a dish: 0 none, 1 receiver, 2 transmitter.</summary>
+    public static byte LinkRole(string? law) => law switch { Receiver => 1, Radio or Laser => 2, _ => 0 };
+
     /// <summary>A converter's lab role: 0 none, 1 bench, 2 wet bench, 3 fume hood.</summary>
     public static byte LabRole(string? law) => law switch { LabBench => 1, LabDraw => 2, LabBurn => 3, _ => 0 };
 
@@ -60,7 +66,7 @@ public static class Rates
         }
         if (part.Law == "crop") return CropFlows(data, part);
         // the science lab's parts (Tech.cs): as written at full run; the lab job sets how hard they want to run
-        if (part.Law is not (null or "fixed" or InUse or LabBench or LabDraw or LabBurn)) throw new DataException($"{part.Name}: unknown converter law '{part.Law}'");
+        if (part.Law is not (null or "fixed" or InUse or LabBench or LabDraw or LabBurn or Receiver or Radio or Laser)) throw new DataException($"{part.Name}: unknown converter law '{part.Law}'");
         return (part.In, part.Out);
     }
 

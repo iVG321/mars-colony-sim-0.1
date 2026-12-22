@@ -230,7 +230,7 @@ public sealed partial class Colony
     void FieldWants(double tEnd)
     {
         var m = M;
-        if (m.RideList.Length == 0 || _outsideHold || IsNight(LocalHourAt(tEnd))) return;
+        if (m.RideList.Length == 0 || _tripsHold || IsNight(LocalHourAt(tEnd))) return;
         double toDarkS = ToDarkS(tEnd);
         for (int v = 0; v < VehicleCount; v++)
         {

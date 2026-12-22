@@ -224,7 +224,7 @@ public sealed partial class Colony
 
     void ManifestLine(ManifestOrder o)
     {
-        if (!_e.Catalogue.TryGetValue(o.Item, out var item) || o.Delta == 0) return;
+        if (!_e.Catalogue.TryGetValue(o.Item, out var item) || o.Delta == 0 || LinkDown) return;   // nobody hears an order while the line is down (Comms.cs)
         // the tech map: a kit is ordered only while its node is open (Tech.cs; an Earth kit waits for research only where tech.json says for_kits)
         if (o.Delta > 0 && o.Item.StartsWith("kit:", StringComparison.Ordinal) && KindLock(o.Item[4..], placing: false) != null) return;
         int at = Array.IndexOf(_manItem, o.Item);
@@ -545,7 +545,7 @@ public sealed partial class Colony
         var cat = e.CatalogueOrder.Select(id => { var it = e.Catalogue[id]; return new CatalogueSnap(id, it.Label, it.Price, it.Seat, it.Kg); }).ToList();
         return new EarthSnap
         {
-            Unit = m.Data.Resources[e.MsResource].Unit, MsHeld = MsNow(), Goals = goals, Ships = ships, Manifest = manifest, Catalogue = cat,
+            Unit = m.Data.Resources[e.MsResource].Unit, MsHeld = MsNow(), CutOff = LinkDown, Goals = goals, Ships = ships, Manifest = manifest, Catalogue = cat,
             NextWindow = _window, LaunchSol = LaunchS(_window) / m.SolS, LaunchHeld = LaunchHeldByParked, Note = _earthNote,
             ManifestSeats = ManifestSeats, SeatFor = _seatFor, SeatOk = _seatOk, SeatWhy = _seatWhy,
             Depot = depot.Lines, Drops = depot.Drops, DepotNote = _dpNote, BunksFree = BunksFreeOn(0), DropSols = e.DepotDropS / m.SolS, DescentSols = e.DepotDescentS / m.SolS,

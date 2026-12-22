@@ -225,8 +225,8 @@ public sealed partial class Colony
     {
         var m = M;
         // a flare's hold is for people: a driverless vehicle drives on through it; a dust storm holds them all
-        bool crewHeld = _outsideHold;
-        if (crewHeld && !(FlareHold && !StormHold)) return;
+        bool crewHeld = _tripsHold;
+        if (StormHold) return;
         bool night = IsNight(LocalHourAt(tEnd));
         int nr = m.ResId.Length;
         Pickups();

@@ -85,6 +85,7 @@ public static partial class Deck
         LabWhy.NoGain => "nothing to research here: its buildings are already open to you",
         LabWhy.Missing => $"needs {string.Join(" and ", missing.Select(q => t.Node(q) is { } n ? n.Label : KindName(data, q) + " standing"))}",
         LabWhy.Floor => string.Format(Inv, "not enough spare clean water: the lab always leaves {0:0} kg for the crew ({1:0} kg now)", t.FloorKg, t.CleanWaterKg),
+        LabWhy.Sending => "its last result is still on its way to Earth",
         LabWhy.Hidden => "not in the game yet",
         LabWhy.NothingToResearch => "nothing to research: build one of its buildings",
         LabWhy.Future => "not in the game yet",
