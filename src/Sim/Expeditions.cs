@@ -142,7 +142,7 @@ public sealed partial class Colony
                 if (_exAboard[k] == _vId[v] || SiteAt(v) == k || SiteOpen(k) && _vTrip[v] == TripGo && _vRouteN[v] > 0 && Away(k, _vRoute[v * RouteMax * 2], _vRoute[v * RouteMax * 2 + 1]) <= Ex.ReachM) at = v;
             var st = _exHomeSol[k] >= 0 ? SiteState.Home : _exAboard[k].Length > 0 ? SiteState.Aboard : at < 0 ? SiteState.Open : SiteAt(at) == k ? SiteState.Working : SiteState.OnTheWay;
             list.Add(new ExpeditionSnap(d.Id, d.Label, d.Words, _exX[k], _exY[k], st, Math.Min(_exWorkS[k], d.WorkS), d.WorkS, _exHomeSol[k])
-            { VehicleId = at >= 0 ? _vId[at] : null, Samples = d.Samples, Pays = d.Pays, Gives = d.Gives, Model = d.Model, KnownSol = d.FromSol });
+            { VehicleId = at >= 0 ? _vId[at] : null, Samples = d.Samples, Pays = d.Pays, Gives = d.Gives, Model = d.Model });
         }
         return list;
     }

@@ -119,7 +119,7 @@ public sealed partial class VehicleLayer : Node3D
     /// <summary>A rover on its own, for its card picture.</summary>
     public Node3D Portrait(VehicleDef def)
     {
-        var v = new VehicleSnap(def.Id, def.Id, def.Name, "", 0, 0, 0, "", 0, 0)
+        var v = new VehicleSnap(def.Id, def.Id, def.Name, 0, 0, 0, "", 0, 0)
         {
             HasSeat = def.Seat != null, Seats = def.Seats, Blade = def.Blade != null, Cabin = def.HasCabin, Radar = def.Sensor("ground_radar")?.Get("strip_m", 0) ?? 0,
             LengthM = def.FootprintD, WidthM = def.FootprintW, CargoCapKg = def.Cargo?.Get("capacity_kg", 0) ?? 0,

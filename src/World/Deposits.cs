@@ -1,4 +1,5 @@
 using MarsColony.Data;
+using static MarsColony.World.Terrain;
 
 namespace MarsColony.World;
 
@@ -7,12 +8,6 @@ namespace MarsColony.World;
 /// and the water it held at the start. Its outline is not a circle: <see cref="DepositMap.Shape"/> warps it with its own noise.
 public sealed record WaterDeposit(int Id, double X, double Y, double RadiusM, string Type, double WaterFraction, double DepthM, double WaterKg)
 {
-    /// An ice sheet's thickness below its cover, or a buried-ice lens's thickness (m); 0 for icy soil.
-    public double ThicknessM { get; init; }
-
-    /// An ice sheet whose centre is on a crater floor (the crater cut through its cover).
-    public bool InCrater { get; init; }
-
     /// The shape's noise seed, its core radius (m), how far its outline is pushed about (share of the core) and how holey it is (0: solid).
     public ulong ShapeSeed { get; init; }
     public double CoreM { get; init; }
@@ -63,8 +58,6 @@ public sealed class DepositMap
 {
     public const string IcySoil = "icy soil", GlacierIce = "buried ice", IceSheet = "ice sheet";
 
-    public static readonly string[] Kinds = [IcySoil, GlacierIce, IceSheet];
-
     public IReadOnlyList<WaterDeposit> Deposits => _deposits;
 
     private readonly List<WaterDeposit> _deposits = [];
@@ -72,25 +65,17 @@ public sealed class DepositMap
     public double SiteX { get; }
     public double SiteY { get; }
 
-    public int ScoutedCount { get; }
-
-    /// The index of the first scouted deposit: the drawn ones come before, the ice sheet after.
-    public int ScoutedFirst { get; }
-
-    public int SheetCount { get; private set; }
-
     /// The ground ice field the deposits sit in (shallow icy soil everywhere, patchy).
     public IceField Field { get; }
 
-    private readonly double _turn;
     private readonly WorldParams _world;
     private readonly DepositParams _p;
     private readonly List<(double X, double Y, int? Deposit)> _hintDraws = [];
     private readonly SplitMix64 _hintRng;
 
-    public DepositMap(WorldParams world, DepositParams p, double siteX, double siteY, ulong seed, ulong scoutedSeed, double turnRad, IceField field)
+    public DepositMap(WorldParams world, DepositParams p, double siteX, double siteY, ulong seed, ulong scoutedSeed, IceField field)
     {
-        (SiteX, SiteY, _turn, _world, _p, Field) = (siteX, siteY, turnRad, world, p, field);
+        (SiteX, SiteY, _world, _p, Field) = (siteX, siteY, world, p, field);
         var rng = new SplitMix64(seed);
         _hintRng = new SplitMix64(seed ^ 0x4817_7A5EUL);
         // icy soil patches: the shallow ice table's richer spots (Phoenix: ice 5-18 cm down, its depth varying tenfold trench to trench)
@@ -110,22 +95,20 @@ public sealed class DepositMap
             var (x, y) = Pick(rng, p.DenseDistanceMinM, p.DenseDistanceMaxM, core, 14, (x, y) => field.ColdTrapAt(x, y) + 0.3 * rng.Uniform(0, 1) + 1.5 * Spread(x, y));
             double fraction = rng.Uniform(p.DenseFractionMin, p.DenseFractionMax), depth = rng.Uniform(p.DenseDepthMinM, p.DenseDepthMaxM);
             double thick = rng.Uniform(p.DenseThicknessMinM, p.DenseThicknessMaxM);
-            var shape = new WaterDeposit(0, x, y, Bound(core, 0.45), GlacierIce, fraction, depth, 0) { ThicknessM = thick, ShapeSeed = rng.NextU64(), CoreM = core, Warp = 0.45 };
+            var shape = new WaterDeposit(0, x, y, Bound(core, 0.45), GlacierIce, fraction, depth, 0) { ShapeSeed = rng.NextU64(), CoreM = core, Warp = 0.45 };
             AddDrawn(shape with { WaterKg = Integral(shape) * thick * field.Params.IceDensity * fraction }, true);
         }
         // the scouted patch near the landing site: the site was picked for it from orbit (SWIM was made to choose landing sites by their ice)
         var scouted = new SplitMix64(scoutedSeed);
-        ScoutedFirst = _deposits.Count;
         for (int k = 0; k < p.ScoutedCount; k++)
         {
             double core = p.SoilCoreMinM;
             var (x, y) = Pick(scouted, p.ScoutedMinM, p.ScoutedMaxM, core, 6, (x, y) => field.SoilAt(x, y));
             AddDrawn(Soil(x, y, core, p.SoilFractionMin, p.SoilDepthMinM, scouted.NextU64()), false);
         }
-        ScoutedCount = p.ScoutedCount;
         for (int i = 0; i < p.FalseHints; i++)
         {
-            var (x, y, _) = RingPoint(_hintRng, p.DenseDistanceMinM, p.SoilDistanceMaxM);
+            var (x, y) = RingPoint(_hintRng, p.DenseDistanceMinM, p.SoilDistanceMaxM);
             _hintDraws.Add((x, y, null));
         }
         NumberHints();
@@ -153,14 +136,13 @@ public sealed class DepositMap
         _deposits.Add(d);
         if (!hinted) return;
         double hr = _p.HintErrorM * Math.Sqrt(_hintRng.Uniform(0, 1)), ha = _hintRng.Uniform(0, 2 * Math.PI);
-        _hintDraws.Add((Clamp(d.X + hr * Math.Cos(ha + _turn), _world.WidthM), Clamp(d.Y + hr * Math.Sin(ha + _turn), _world.DepthM), d.Id));
+        _hintDraws.Add((Clamp(d.X + hr * Math.Cos(ha), _world.WidthM), Clamp(d.Y + hr * Math.Sin(ha), _world.DepthM), d.Id));
     }
 
-    // hints are numbered by position, so their order says nothing about which are real (in the site's own frame when it is turned)
+    // hints are numbered by position, so their order says nothing about which are real
     private void NumberHints()
     {
-        var ordered = _turn == 0 ? _hintDraws.OrderBy(h => h.X).ThenBy(h => h.Y)
-            : _hintDraws.OrderBy(h => (h.X - SiteX) * Math.Cos(_turn) + (h.Y - SiteY) * Math.Sin(_turn)).ThenBy(h => (h.Y - SiteY) * Math.Cos(_turn) - (h.X - SiteX) * Math.Sin(_turn));
+        var ordered = _hintDraws.OrderBy(h => h.X).ThenBy(h => h.Y);
         Hints = ordered.Select((h, k) => new OrbitalHint(k + 1, h.X, h.Y, _p.HintRadiusM, h.Deposit)).ToList();
     }
 
@@ -174,31 +156,29 @@ public sealed class DepositMap
         double bestScore = double.MinValue;
         for (int t = 0; t < tries * 4 && (best == null || t < tries); t++)
         {
-            var (x, y, _) = RingPoint(rng, minM, maxM);
+            var (x, y) = RingPoint(rng, minM, maxM);
             if (DistanceFromSite(x, y) < _p.ClearOfBaseM + core || !Field.OpenAt(x, y)) continue;
             if (_deposits.Any(d => Math.Sqrt((d.X - x) * (d.X - x) + (d.Y - y) * (d.Y - y)) < d.CoreM * 1.6 + core * 1.6 + 20)) continue;
             double s = score(x, y);
             if (s > bestScore) (best, bestScore) = ((x, y), s);
         }
         if (best is { } b) return b;
-        var (fx, fy, _) = RingPoint(rng, minM, maxM);
-        return (fx, fy);
+        return RingPoint(rng, minM, maxM);
     }
 
     public double DistanceFromSite(double x, double y) => Math.Sqrt((x - SiteX) * (x - SiteX) + (y - SiteY) * (y - SiteY));
 
-    private (double X, double Y, double R) RingPoint(SplitMix64 rng, double minM, double maxM)
+    private (double X, double Y) RingPoint(SplitMix64 rng, double minM, double maxM)
     {
-        double x = 0, y = 0, r = 0;
+        double x = 0, y = 0;
         for (int tries = 0; tries < 64; tries++)
         {
-            r = rng.Uniform(minM, maxM);
-            double a = rng.Uniform(0, 2 * Math.PI) + _turn;
+            double r = rng.Uniform(minM, maxM);
+            double a = rng.Uniform(0, 2 * Math.PI);
             (x, y) = (SiteX + r * Math.Cos(a), SiteY + r * Math.Sin(a));
-            if (x >= 0 && y >= 0 && x <= _world.WidthM && y <= _world.DepthM) return (x, y, r);
+            if (x >= 0 && y >= 0 && x <= _world.WidthM && y <= _world.DepthM) return (x, y);
         }
-        (x, y) = (Clamp(x, _world.WidthM), Clamp(y, _world.DepthM));
-        return (x, y, DistanceFromSite(x, y));
+        return (Clamp(x, _world.WidthM), Clamp(y, _world.DepthM));
     }
 
     private static double Clamp(double v, double max) => Math.Clamp(v, 0, max);
@@ -254,46 +234,8 @@ public sealed class DepositMap
         return (best, id);
     }
 
-    /// The whole map rasterized once (the view's heatmap and the cursor's readout): per cell the water fraction and the deposit's id (0: none).
-    public (float[] Fraction, byte[] Deposit, int Cols, int Rows, double CellM) Raster()
-    {
-        if (_raster is { } r) return r;
-        double cell = Field.Params.CellM;
-        int cols = (int)Math.Ceiling(_world.WidthM / cell), rows = (int)Math.Ceiling(_world.DepthM / cell);
-        var frac = new float[cols * rows];
-        var dep = new byte[cols * rows];
-        Parallel.For(0, rows, j =>
-        {
-            for (int i = 0; i < cols; i++) frac[j * cols + i] = (float)Field.SoilAt((i + 0.5) * cell, (j + 0.5) * cell);
-        });
-        foreach (var d in _deposits)
-        {
-            int i0 = Math.Max(0, (int)((d.X - d.RadiusM) / cell)), i1 = Math.Min(cols - 1, (int)((d.X + d.RadiusM) / cell));
-            int j0 = Math.Max(0, (int)((d.Y - d.RadiusM) / cell)), j1 = Math.Min(rows - 1, (int)((d.Y + d.RadiusM) / cell));
-            for (int j = j0; j <= j1; j++)
-                for (int i = i0; i <= i1; i++)
-                {
-                    double v = Shape(d, (i + 0.5) * cell, (j + 0.5) * cell);
-                    if (v <= 0.02) continue;
-                    int k = j * cols + i;
-                    float f = (float)Inside(d, frac[k], v);
-                    if (dep[k] == 0 || f > frac[k]) { frac[k] = Math.Max(frac[k], f); dep[k] = (byte)Math.Min(255, d.Id); }
-                }
-        }
-        _raster = (frac, dep, cols, rows, cell);
-        return _raster.Value;
-    }
-
-    private (float[], byte[], int, int, double)? _raster;
-
     /// The fraction inside a deposit: from the soil around it up to the deposit's own at its heart (a soft edge a third of the way in).
     private static double Inside(WaterDeposit d, double soil, double v) => soil + (Math.Max(soil, d.WaterFraction) - soil) * Smooth(0.02, 0.35, v);
-
-    private static double Smooth(double a, double b, double v)
-    {
-        double t = Math.Clamp((v - a) / (b - a), 0, 1);
-        return t * t * (3 - 2 * t);
-    }
 
     /// The rich buried ice sheet (ice mine 2026-12-08; ice map 2026-12-10: exactly one): on the guaranteed small crater's floor when the ground has
     /// one, else on a wide enough crater floor in the ring, else on the open plain. It holds centuries of water (it never runs out in play). Hidden
@@ -311,7 +253,6 @@ public sealed class DepositMap
                 && c.X > 0 && c.Y > 0 && c.X < world.WidthM && c.Y < world.DepthM && used.All(u => Math.Sqrt((u.X - c.X) * (u.X - c.X) + (u.Y - c.Y) * (u.Y - c.Y)) > 2 * p.RadiusMaxM)).ToList();
             if (i == 0 && iceCrater is { } ic) near = [ic];
             double x, y, core;
-            bool inCrater = near.Count > 0;
             double pick = rng.Uniform(0, 1), size = rng.Uniform(0, 1);
             if (near.Count > 0)
             {
@@ -320,20 +261,18 @@ public sealed class DepositMap
             }
             else
             {
-                (x, y, _) = RingPoint(rng, p.DistanceMinM, p.DistanceMaxM);
+                (x, y) = RingPoint(rng, p.DistanceMinM, p.DistanceMaxM);
                 core = p.RadiusMinM + (p.RadiusMaxM - p.RadiusMinM) * size;
             }
             double fraction = rng.Uniform(p.FractionMinM, p.FractionMax), depth = rng.Uniform(p.CoverMinM, p.CoverMaxM), thick = rng.Uniform(p.ThicknessMinM, p.ThicknessMaxM);
             double water = Math.PI * core * core * thick * p.IceDensity * fraction;
             var d = new WaterDeposit(_deposits.Count + 1, x, y, Bound(core, 0.12), IceSheet, fraction, depth, water)
-                { ThicknessM = thick, InCrater = inCrater, ShapeSeed = rng.NextU64(), CoreM = core, Warp = 0.12 };
+                { ShapeSeed = rng.NextU64(), CoreM = core, Warp = 0.12 };
             _deposits.Add(d);
             double hr = _p.HintErrorM * Math.Sqrt(_hintRng.Uniform(0, 1)), ha = _hintRng.Uniform(0, 2 * Math.PI);
             _hintDraws.Add((Clamp(x + hr * Math.Cos(ha), world.WidthM), Clamp(y + hr * Math.Sin(ha), world.DepthM), d.Id));
             used.Add((x, y));
         }
-        SheetCount = count;
-        _raster = null;
         NumberHints();
     }
 }

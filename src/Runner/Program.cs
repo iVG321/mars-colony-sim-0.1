@@ -315,12 +315,12 @@ public static class Program
             if (outpostBot != null && Math.Floor(snapHour) != Math.Floor(lastHour))
             {
                 outpostBot.Hour(host, tickSnap);
-                if (Math.Floor(tickSnap.Sol) != haulSol) { haulSol = Math.Floor(tickSnap.Sol); outpostBot.Sol(host, tickSnap); }
+                if (Math.Floor(tickSnap.Sol) != haulSol) { haulSol = Math.Floor(tickSnap.Sol); outpostBot.Sol(tickSnap); }
             }
             if (haulBot != null && Math.Floor(snapHour) != Math.Floor(lastHour))
             {
                 haulBot.Hour(host, tickSnap);
-                if (Math.Floor(tickSnap.Sol) != haulSol) { haulSol = Math.Floor(tickSnap.Sol); haulBot.Sol(host, tickSnap); }
+                if (Math.Floor(tickSnap.Sol) != haulSol) { haulSol = Math.Floor(tickSnap.Sol); haulBot.Sol(tickSnap); }
             }
             if (!double.IsNaN(DriveCheckSol) && host.TimeS / host.SolS >= DriveCheckSol) { DriveCheckSol = double.NaN; driveOk = DriveBot.Check(host); }
             int botSlot = (int)Math.Floor(host.TimeS / host.SolS * 4);
@@ -505,7 +505,7 @@ public static class Program
             if (b.Work is { } w)
                 Console.WriteLine(string.Format(Inv, "  site: {0} ({1}) kit {2:0}/{3:0} kg, work {4:0}%, at seat {5}/{6}, haulers {7}, at pad {8}, tools {9:0}/{10:0} W | {11}",
                     b.Name, b.Id, w.KitKg, w.KitNeedKg, w.Done * 100, w.Crew, w.Seats, w.Haulers, w.Waiting, w.ToolsGotW, w.ToolsAskedW, Why.Site(b, s)));
-        foreach (var (b, line) in Why.Lines(s))
+        foreach (var (_, line) in Why.Lines(s))
         {
             if (!whyAll && line.EndsWith(" running", StringComparison.Ordinal)) continue;
             if (!whyAll && ++shown > 12) { Console.WriteLine("  ..."); break; }
