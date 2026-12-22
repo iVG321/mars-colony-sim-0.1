@@ -181,6 +181,7 @@ public sealed partial class Hud : CanvasLayer
         }
         else if (sel.Colonist is { } c)
         {
+            if (Deck.VehicleOf(s, c) is { } ride) levers.Add(new DeckKey("veh:" + ride.Id, ride.Name, "", $"They are aboard the {ride.Name}: pick the vehicle, to drive it or send it on a route"));
             levers.Add(new DeckKey("rest", "Go inside", "I", "Go inside and rest: they put down their job and rest at home for a while, then back to their day", c.Alive));
             levers.Add(new DeckKey("stop", "Stop order", "X", "Stop the order they are on: they put it down and go back to their own day", c.Alive && c.HasOrder));
             levers.Add(new DeckKey("follow", "Follow", "F", "The camera follows them until you pan (WASD or middle drag)"));
@@ -201,12 +202,12 @@ public sealed partial class Hud : CanvasLayer
         else if (sel.Vehicle is { } veh)
         {
             levers.Add(new DeckKey("route", sel.Drawing ? (sel.RoutePoints > 0 ? "Send route" : "Drawing…") : "Draw route", sel.Drawing ? "Enter" : "T",
-                sel.Drawing ? "Send the route you drew: a crew member who does drive work takes the seat and drives it, then home to a pad" : "Draw a survey route out from the base: click or drag points; the card shows the cost as you go", !sel.Drawing || sel.RoutePoints > 0));
+                sel.Drawing ? "Send the route you drew: a crew member who does drive work takes the seat and drives it, then home to a pad" : (veh.Radar > 0 ? "Draw a survey route out from the base: its radar maps ice along the way." : "Draw a route for it to drive (no radar: it maps nothing).") + " Click or drag points; the card shows the cost as you go", !sel.Drawing || sel.RoutePoints > 0));
             levers.Add(sel.Drawing ? new DeckKey("routecancel", "Cancel", "Esc", "Stop drawing; nothing is sent") : new DeckKey("home", "Come home", "H", "Drive home now (its own pad, else a free one)", !veh.Docked));
             levers.Add(new DeckKey("follow", "Follow", "F", "The camera follows it until you pan"));
             levers.Add(sel.Drawing ? new DeckKey("routeundo", "Undo point", "⌫", "Take the last point off", sel.RoutePoints > 0) : null);
             if (!tabOver) _deck.Body.ShowSelection(Deck.Vehicle(s, veh, sel.Route, sel.RoutePoints), null, levers, needs.Count);
-            caption = sel.Drawing ? "DRAWING A SURVEY ROUTE · CLICK OR DRAG POINTS · ENTER SENDS · ESC CANCELS" : "VEHICLE SELECTED · T DRAW A ROUTE · RIGHT CLICK: DRIVE THERE";
+            caption = sel.Drawing ? (veh.Radar > 0 ? "DRAWING A SURVEY ROUTE" : "DRAWING A ROUTE") + " · CLICK OR DRAG POINTS · ENTER SENDS · ESC CANCELS" : "VEHICLE SELECTED · T DRAW A ROUTE · RIGHT CLICK: DRIVE THERE";
         }
         else if (sel.Ship is { } ship)
         {

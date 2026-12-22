@@ -29,7 +29,12 @@ public static partial class Deck
             if (v.HaulFrom != null || v.HaulTo != null)
                 state.Add(new DeckRow("Haul", (v.HaulFrom != null ? (s.Buildings.FirstOrDefault(b => b.Id == v.HaulFrom)?.Name ?? v.HaulFrom) + " → " : "→ ") + (to ?? "base")));
         }
-        if (v.Radar > 0) state.Add(new DeckRow("Ground radar", string.Format(Inv, "{0:0} m strip each side", v.Radar), Tone.Calm, "Maps the ground for ice either side of its tracks: a find is likely, not sure, until a colonist surveys it on foot"));
+        if (v.Radar > 0) state.Add(new DeckRow("Surveys", string.Format(Inv, "ice, {0:0} m each side", v.Radar), Tone.Good, "Its ground radar maps ice as it drives: just drive it over the ground. A find is likely, not sure, until a colonist surveys it on foot"));
+        else
+        {
+            var other = s.Vehicles.FirstOrDefault(x => x.Radar > 0);
+            state.Add(new DeckRow("Surveys", other != null ? $"no, take the {other.Name}" : "no, no radar", Tone.Notice, "It has no ground radar, so driving it maps nothing"));
+        }
         bool battLimit = v.ReachBatteryM <= v.ReachDarkM;
         var reach = new List<DeckRow>
         {

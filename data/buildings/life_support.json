@@ -4,7 +4,7 @@
       "name": "T1 base",
       "footprint": [11, 5],
       "clearance": { "all": 2 },
-      "docks": ["w", "e"],
+      "docks": ["w", "e", "n", "s"],
       "ports": ["power", "air", "water"],
       "build_cost": { "kit_kg": 3000, "crates": 10, "crew_hours": 40, "crew": 4, "power_kw": 1.0 },
       "unlock": "land",
