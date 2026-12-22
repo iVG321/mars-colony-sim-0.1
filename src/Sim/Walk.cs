@@ -612,14 +612,7 @@ public sealed partial class Colony
     }
 
     /// <summary>SplitMix64: the colonists' own stream.</summary>
-    double Next01()
-    {
-        ulong z = _crewRng += 0x9E3779B97F4A7C15UL;
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
-        z ^= z >> 31;
-        return (z >> 11) * (1.0 / 9007199254740992.0);
-    }
+    double Next01() => Next01(ref _crewRng);
 
     CrewDoing DoingOf(int i)
     {
