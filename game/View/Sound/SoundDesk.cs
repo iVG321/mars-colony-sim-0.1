@@ -20,7 +20,7 @@ public sealed partial class SoundDesk : Node
     {
         public required SoundDef Def;
         public required Node Player;      // 3D for a machine (panned), plain for a bed
-        public float Gain, Want, Pan, WantPan, SilentS;
+        public float Gain, Want, Pan, WantPan, SilentS, Pace, WantPace = 1;
         public bool On;
     }
 
@@ -226,11 +226,12 @@ public sealed partial class SoundDesk : Node
     public void Clear() { foreach (var v in _order) v.Want = 0; }
 
     /// <summary>A loop at this level from now on. bed: in stereo as it was made, not panned.</summary>
-    public void Loop(int sound, bool inside, float gain, float pan, bool bed = false)
+    /// pace: how fast it goes, 0 to 1 of full speed, for a sound with a slow_pitch.
+    public void Loop(int sound, bool inside, float gain, float pan, bool bed = false, float pace = 1)
     {
         if (gain < Silent && !_voices.ContainsKey((sound, inside))) return;
         var v = VoiceOf(sound, inside, bed);
-        v.Want = Mathf.Min(1, gain) * v.Def.Gain; v.WantPan = pan;
+        v.Want = Mathf.Min(1, gain) * v.Def.Gain; v.WantPan = pan; v.WantPace = pace;
     }
 
     Voice VoiceOf(int sound, bool inside, bool bed)
@@ -268,7 +269,15 @@ public sealed partial class SoundDesk : Node
         foreach (var v in _order)
         {
             float want = (!alone ? v.Want : v == _playLoop ? v.Def.Gain : 0) * Balance(v.Def);
-            v.Gain = Mathf.Lerp(v.Gain, want, k);
+            float kv = k;
+            if (v.Def.SwingS > 0)
+            {
+                kv = 1 - Mathf.Exp(-(float)delta * 3 / v.Def.SwingS);
+                v.Pace = Mathf.Lerp(v.Pace, want <= Silent ? 0 : alone ? 1 : v.WantPace, kv);
+                float pitch = Mathf.Lerp(v.Def.SlowPitch, 1, v.Pace);
+                if (v.Player is AudioStreamPlayer3D q) q.PitchScale = pitch;
+            }
+            v.Gain = Mathf.Lerp(v.Gain, want, kv);
             v.Pan = Mathf.Lerp(v.Pan, v.WantPan, k);
             bool on = v.Gain > Silent || want > Silent;
             v.SilentS = on ? 0 : v.SilentS + (float)delta;
@@ -285,7 +294,7 @@ public sealed partial class SoundDesk : Node
             _logAt = Time.GetTicksMsec() / 1000.0 + 1;
             GD.Print(string.Format(CultureInfo.InvariantCulture, "sound: {0:0.000} ms, world {1:0.00}, outside {2:0} Hz, inside {3:0} Hz, master {4:0.0} dB | {5}", _ms, _world, _outHz, _inHz,
                 AudioServer.GetBusPeakVolumeLeftDb(0, 0), string.Join("  ", _voices.Where(x => x.Value.On).OrderByDescending(x => x.Value.Gain)
-                    .Select(x => string.Format(CultureInfo.InvariantCulture, "{0}{1} {2:0}", x.Value.Def.Id, x.Key.Inside ? "(in)" : "", Mathf.LinearToDb(x.Value.Gain))))));
+                    .Select(x => string.Format(CultureInfo.InvariantCulture, "{0}{1} {2:0}{3}", x.Value.Def.Id, x.Key.Inside ? "(in)" : "", Mathf.LinearToDb(x.Value.Gain), x.Value.Def.SwingS > 0 ? $" at {x.Value.Pace * 100:0}%" : "")))));
         }
     }
     double _scene;
