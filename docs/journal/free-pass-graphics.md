@@ -91,3 +91,20 @@ triangles in the `play-1000.bat` view, the same picture.
   and what they need. It turns back into the loud line at the same point as before; the strip's crew tip counts the deaths all along.
 - "5 need you" reads "5 to look at" while nothing in the list is a warning. The scouting tip waits for HALE-9's lessons to end.
 - `CameraRig` moves before `GameSession` draws (`ProcessPriority`), so `SeenMesh` picks for where the camera is, not where it was a frame ago.
+
+## The ground (PR 31)
+
+- `ground_regolith_sparse_03.jpg` had one big boulder painted flat into it: a dark blob every 7 m, the "faint repeat pattern". The rocky picture had
+  grey ghosts of the same stones. All four are cleaned, have no broad light and dark of their own, and repeat only every 7 m instead of 3.5.
+- Loose stones and rocks are cut blocks with hard edges, dust on top and bare rock on the sides (`Stones.cs`), where they were smooth balls. They
+  lie in drifts, mostly small with a few big, and with broken bits round every bigger rock.
+- Wind ripples in the thick sand (`ground.gdshader`), never on trodden ground.
+- Lighter to draw: a pebble is about 15 triangles, was 48; the smallest stop at 400 m; rocks under 0.9 m use the pebble's shape; the metre squares of
+  levelled ground stop at 450 m. A wide lens brings all of that nearer (`TerrainLayer.Ranges`).
+
+## 1000 colonists: a fast and a slow spell
+
+Penka runs the 1000 crew view at 46 to 50 fps, then at 100 to 150 for a while with nothing changed. So a single row of `--frame-times` proves
+nothing: `why` pointed at the ground material, and the next run took it back. `--frame-times fair` goes round a short list eight times and gives the
+middle of each; with `--gpu-profile` before the `--` it lists every pass of the card, also those Godot's own print leaves out (its passes added up to
+13 ms of a 20 ms frame). Not solved yet.

@@ -64,7 +64,7 @@ public partial class Main : Node3D
 
         string screen = _args.TryGetValue("screen", out var scr) ? scr : "";
         bool direct = screen.StartsWith("pause", StringComparison.Ordinal)
-            || (screen.Length == 0 && new[] { "play", "tight", "crew", "skip-to", "load", "scenario" }.Any(_args.ContainsKey))
+            || (screen.Length == 0 && new[] { "play", "tight", "crew", "skip-to", "load", "scenario", "frame-times" }.Any(_args.ContainsKey))
             || (screen.Length == 0 && _shot != null && !_args.ContainsKey("press"));   // a plain --shot is of the game; with --press it starts at the menu
         if (_args.TryGetValue("load", out var slot)) LoadSlot(slot);
         else if (direct) StartNew(_args.ContainsKey("tight"), _args.TryGetValue("crew", out var c) ? int.Parse(c, Inv) : 0, _args,

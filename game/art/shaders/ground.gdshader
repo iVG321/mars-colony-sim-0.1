@@ -307,11 +307,23 @@ void fragment() {
         c = mix(c, c * mix(vec3(0.74, 0.7, 0.68), crack_colour / max(ground_ref, vec3(0.05)), 0.3), trough * poly_w * 0.85);
     }
 
+    // wind ripples in the coarse sand: low crests a few metres apart, bending and forking, their tops pale with dust (Curiosity's Rocknest and
+    // the bright ripples on every orbital picture of a plain). Only where the sand lies thick, and never on trodden ground
+    float ripples = 0.0;
+    float sandy = smoothstep(0.25, 0.8, sand) * flat_wear * (1.0 - smoothstep(0.35, 1.0, mpx)) * (1.0 - smoothstep(0.02, 0.08, slope));
+    if (sandy > 0.01) {
+        float along = dot(w, vec2(0.36, 0.93)), across = dot(w, vec2(0.93, -0.36));
+        float phase = across * 1.75 + 5.0 * noise(vec2(along * 0.045, across * 0.09)) + 1.6 * noise(p * 0.23 + 3.0);
+        ripples = pow(0.5 + 0.5 * sin(phase), 1.7) * sandy * (0.35 + 0.65 * smoothstep(0.25, 0.6, noise(p * 0.16 + 9.0)));
+        c *= mix(vec3(1.0), vec3(1.30, 1.22, 1.12), ripples) * (1.0 - 0.10 * sandy);
+    }
+
     // relief the mesh is too coarse for (metres): ripples, then grit and gravel close in, each fading by the pixel's size
     float flat_road = flat_wear;   // a track is trodden flat, a road graded smooth
     float ripple = (1.0 - smoothstep(0.08, 0.3, mpx)) * flat_road;
     float h = 0.05 * noise(p * 0.9 + 2.0) * ripple;
     h += 0.03 * tex_lum * tex_on * (1.0 - smoothstep(0.015, 0.12, mpx)) * flat_road;   // the texture's stones stand up a little close in
+    h += 0.09 * ripples;
     h += 0.06 * berm * (0.6 + 0.4 * noise(p * 2.3)) * (1.0 - smoothstep(0.1, 0.5, mpx));   // the windrows stand up along the road
     h += (0.04 * smoothstep(0.0, 0.4, poly.x) - 0.05 * trough) * poly_w * (1.0 - smoothstep(0.1, 0.5, mpx));   // polygons mound, troughs sag
     float near = (1.0 - smoothstep(0.012, 0.045, mpx)) * flat_road;

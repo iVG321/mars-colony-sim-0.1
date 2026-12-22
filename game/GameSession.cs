@@ -900,9 +900,20 @@ public partial class GameSession : Node3D
     /// <summary>--frame-times: the frame with everything on, then without one thing at a time.</summary>
     void TimeFrames()
     {
-        var t = new FrameTimes();
+        string mode = _args["frame-times"];
+        var t = new FrameTimes { Rounds = mode == "fair" ? 8 : 1 };
         var view = GetViewport();
         t.Step("everything on");
+        if (mode == "fair")
+        {
+            t.Step("time stopped", () => SetSpeed(0), () => SetSpeed(1));
+            t.Step("60 a second at most", () => Engine.MaxFps = 60, () => Engine.MaxFps = 0);
+            _world.Terrain.FairKnobs(t);
+            t.Step("half the pixels", () => view.Scaling3DScale = 0.7f, () => view.Scaling3DScale = 1);
+            AddChild(t);
+            return;
+        }
+        if (mode == "ground") { _world.Terrain.Knobs(t); AddChild(t); return; }
         t.Step("no console", () => _hud.Visible = false, () => _hud.Visible = true);
         t.Step("no names", () => _labels.Visible = false, () => _labels.Visible = true);
         t.Hide("no crew", _crew);
