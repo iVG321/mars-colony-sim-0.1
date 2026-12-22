@@ -187,6 +187,13 @@ public sealed class Spine
     public double TeardownShare { get; init; } = 0.5;
     /// <summary>How far ahead (sols) the what-if runs before a power source is taken down or switched off (spine confirm).</summary>
     public double ConfirmCheckSols { get; init; } = 2;
+    /// <summary>The live forecast: how far it looks at most and at least (sols), the crew x sols one run may cost, and the most of one core its routine runs take.</summary>
+    public double ForecastMaxSols { get; init; }
+    public double ForecastMinSols { get; init; }
+    public double ForecastCrewSols { get; init; }
+    public double ForecastBusyShare { get; init; }
+    /// <summary>How far a forecast of so many people looks (whole sols).</summary>
+    public double ForecastSols(int crew) => Math.Clamp(Math.Floor(ForecastCrewSols / Math.Max(1, crew)), ForecastMinSols, ForecastMaxSols);
     public required string[] Bands { get; init; }
     public required int BumpBands { get; init; }
     /// <summary>Battery reserve floor per band index, as a share of capacity.</summary>
@@ -414,6 +421,12 @@ public sealed class HintsDef
     public double LeadReadyShare { get; init; }
     public double HomeSavingSols { get; init; }
     public double AirSpareShare { get; init; }
+    /// <summary>How far ahead (sols) a crew ship's heads are counted against the air machines.</summary>
+    public double AirLeadSols { get; init; }
+    /// <summary>One more metal maker is offered when the sites want more of these materials than the ones standing make in this many sols.</summary>
+    public double MetalMoreSols { get; init; }
+    public IReadOnlyList<string> MetalKinds { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<string> MetalWants { get; init; } = Array.Empty<string>();
     /// <summary>By gas (o2, co2): the kinds offered when the crew would die of it.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> AirKinds { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
     /// <summary>The survey hint: a radar vehicle at home with at least this much daylight left (h) is offered a loop round the nearest

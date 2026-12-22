@@ -67,14 +67,39 @@ public static partial class Deck
     static Offer PowerOffer(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st)
     {
         var h = data.Hints;
+        var big = LeadAtDepot(s, data, st, k => data.Buildings[k].IsPowerSource);
         var rest = data.Buildings.Values.Where(d => d.IsPowerSource && d.Buildable && !d.OwnGrid && !d.Pressurised && !h.PowerKinds.Contains(d.Id))
             .OrderByDescending(d => d.Cost.KitKg).ThenBy(d => d.Id, StringComparer.Ordinal).Select(d => d.Id);
         var kinds = h.PowerKinds.Concat(rest).ToList();
         if (!kinds.Any(k => CanRaise(s, data, st, k)) && SpareHome(s, data) is { } spare)   // before paying for more: a home nobody needs
             return new Offer("switch:" + spare.Id, "Shut down " + spare.Name.ToLowerInvariant(),
                 string.Format(Inv, "everyone in the {0} fits in the bunks elsewhere: shut down it saves up to {1:0.0} kW a night", spare.Name.ToLowerInvariant(), s.HomeNightW.GetValueOrDefault(spare.Kind) / 1000));
+        // a reactor HALE-9 leads to is at the depot or near it: the money is for that, not for one more tile that does not carry the night
+        if (big != null && s.Earth is { } e && !kinds.Any(k => CanRaise(s, data, st, k) || e.Drops.Any(x => !x.Down && x.Item == "kit:" + k)))
+            return DepotRefusal(e, big) == null && s.Tech?.Locks.ContainsKey(big.Item[4..]) != true
+                ? new Offer("depot:" + big.Item, string.Format(Inv, "Buy {0} · {1:0} {2}", big.Label.ToLowerInvariant(), big.Price, e.Unit),
+                    string.Format(Inv, "the depot sells one, {0:0.0} sols to the pad", e.DropSols))
+                : new Offer(null, null, string.Format(Inv, "saving for the {0}: {1:0} of {2:0} {3}", big.Label.ToLowerInvariant(), e.MsHeld, big.Price, e.Unit));
         return KindOffer(s, data, st, kinds)
             ?? new Offer(null, null, "no power source is to be had now: switch a building off or bump it down on its card");
+    }
+
+    /// <summary>The first lead HALE-9 builds (hints.json lead_builds) of those asked for that is open on the tech map (or waits only for its research), not
+    /// placed, with no kit here or in the air, and whose kit lies at the depot or comes with a ship within save_ahead_sols; toSave: only one that
+    /// cannot be bought yet. Null: none.</summary>
+    static DepotSnap? LeadAtDepot(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st, Func<string, bool> of, bool toSave = false)
+    {
+        if (s.Earth is not { } e || s.Tech is not { AllOpen: false } t) return null;
+        foreach (var k in data.Hints.LeadBuilds)
+        {
+            bool locked = t.Locks.TryGetValue(k, out var lk);
+            if (!of(k) || locked && lk is not { NeedsResearch: true, Kit: true } || s.Buildings.Any(b => b.Kind == k && b.Work is not { Down: true }) || KitsWaiting(s, data, st, k) > 0) continue;
+            string item = "kit:" + k;
+            if (e.Drops.Any(x => !x.Down && x.Item == item)) continue;
+            if (e.Depot.FirstOrDefault(d => d.Item == item) is { } d && (d.Left > 0 || d.NextSol >= 0 && d.NextSol - s.Sol <= data.Hints.SaveAheadSols)
+                && !(toSave && !locked && d.Left > 0 && d.Price <= e.MsHeld)) return d;
+        }
+        return null;
     }
 
     /// <summary>The home that costs most to heat of those whose people all fit in free bunks elsewhere, with room left for the next crew ship;
@@ -105,18 +130,87 @@ public static partial class Deck
     static double AirMadeKgS(ColonySnapshot s, string gas, BuildingSnap? without = null)
     {
         double kgS = 0;
-        foreach (var b in s.Buildings)
+        foreach (var b in s.Buildings) if (b != without && !b.Off && b.Work == null) kgS += AirOf(b, gas);
+        return kgS;
+    }
+
+    /// <summary>One building's share of it.</summary>
+    static double AirOf(BuildingSnap b, string gas)
+    {
+        double kgS = 0;
+        foreach (var p in b.Parts)
         {
-            if (b == without || b.Off || b.Work != null) continue;
-            foreach (var p in b.Parts)
-            {
-                if (gas == "co2") { foreach (var x in p.In) if (x.Item1 == "co2") kgS += x.Item2; continue; }
-                if (p.In.Any(x => x.Item1 == "o2_bottled")) continue;   // a feed only hands on what is made elsewhere
-                bool roundTheClock = !p.Operated && !p.Out.Any(x => x.Item1 == "food");
-                foreach (var x in p.Out) if (x.Item1 == "o2" || (roundTheClock && x.Item1 == "o2_bottled")) kgS += x.Item2;
-            }
+            if (gas == "co2") { foreach (var x in p.In) if (x.Item1 == "co2") kgS += x.Item2; continue; }
+            if (p.In.Any(x => x.Item1 == "o2_bottled")) continue;   // a feed only hands on what is made elsewhere
+            bool roundTheClock = !p.Operated && !p.Out.Any(x => x.Item1 == "food");
+            foreach (var x in p.Out) if (x.Item1 == "o2" || (roundTheClock && x.Item1 == "o2_bottled")) kgS += x.Item2;
         }
         return kgS;
+    }
+
+    /// <summary>The same, of a kind not built yet (a home's kit), from its data.</summary>
+    static double AirOf(BuildingDef d, string gas)
+    {
+        double kgS = 0;
+        foreach (var p in d.Parts)
+        {
+            if (p.Type != PartType.Converter) continue;
+            if (gas == "co2") { foreach (var x in p.In) if (x.Resource == "co2") kgS += x.PerSecond; }
+            else kgS += p.Get("o2_kg_d", 0) / 86400 + p.Get("o2_kg_h", 0) / 3600;
+        }
+        return kgS;
+    }
+
+    /// <summary>The air ahead, by the machines and the heads alone, no forecast: does what stands make the O₂ and scrub the CO₂ of everyone here and of
+    /// each crew ship within hints.json air_lead_sols, with air_spare_share to spare? The first gas and sol it does not, with the offer that
+    /// answers it and, when that is money not there yet, the depot line to save for. Air slips over tens of sols while the tanks and rooms hold
+    /// it: a forecast sees that late, and the short one of a big colony never. A home in crates counts for the ships behind it: nobody lands before
+    /// their bunks stand, and its racks come with them. Null: enough.</summary>
+    static (Need Row, DepotSnap? SaveFor)? AirAhead(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st)
+    {
+        if (s.Crew.Alive == 0) return null;
+        var h = data.Hints;
+        var ships = s.Earth?.Ships.Where(x => x.State != ShipState.Down && x.Seats > 0 && x.LandSol - s.Sol <= h.AirLeadSols).OrderBy(x => x.LandSol).ToList() ?? new List<ShipSnap>();
+        (Need, DepotSnap?)? best = null; double bestIn = double.PositiveInfinity;
+        foreach (var gas in h.AirKinds.Keys)
+        {
+            double made = AirMadeKgS(s, gas), coming = 0;
+            string raising = "";
+            foreach (var b in s.Buildings) if (b.Work is { Down: false } && AirOf(b, gas) is > 0 and var w) { coming += w; raising = b.Name.ToLowerInvariant(); }
+            int heads = s.Crew.Alive; double inSols = 0;
+            bool Short(double m, int n) => m < AirNeedKgS(data, gas, n * (1 + h.AirSpareShare));
+            if (!Short(made + coming, heads))
+            {
+                foreach (var kind in h.HomeKinds)
+                    if (data.Buildings[kind] is { Cost.Local.Count: 0 } hd)
+                        coming += AirOf(hd, gas) * (KitsWaiting(s, data, st, kind) + (s.Earth?.Drops.Count(x => !x.Down && x.Item == "kit:" + kind) ?? 0));
+                int k = 0;
+                for (; k < ships.Count; k++)
+                {
+                    heads += ships[k].Seats;
+                    if (!ships[k].CargoDown) foreach (var c in ships[k].Cargo) if (h.HomeKinds.FirstOrDefault(x => c.Item == "kit:" + x) is { } hk) coming += AirOf(data.Buildings[hk], gas) * c.Count;
+                    if (Short(made + coming, heads)) break;
+                }
+                if (k == ships.Count) continue;
+                inSols = Math.Max(0, ships[k].LandSol - s.Sol);
+            }
+            if (inSols >= bestIn) continue;
+            bestIn = inSols;
+            double need = AirNeedKgS(data, gas, heads);
+            bool really = made + coming < need;   // past what they can do flat out, not just into the margin
+            string word = gas == "o2" ? "O₂" : "CO₂";
+            var offer = AirOffer(s, data, st, gas);
+            var tone = really && inSols <= h.AirLeadSols / 4 ? Tone.Warning : Tone.Notice;
+            var row = offer.On(new Need(string.Format(Inv, "{0} {1} for {2} crew{3}", word, gas == "o2" ? (really ? "short" : "just enough") : (really ? "scrubbing short" : "scrubbing just enough"),
+                    heads, inSols > 0 ? string.Format(Inv, " from sol {0}", SolDay(s, s.Sol + inSols)) : ""),
+                string.Format(Inv, "they breathe {0} {1:0.0} kg a sol, the machines {2} {3:0.0} flat out{4}", gas == "o2" ? "in" : "out", need * s.SolS, gas == "o2" ? "make" : "scrub",
+                    (made + coming) * s.SolS, raising.Length > 0 ? $" with the {raising} being built" : ""), tone, gas, null));
+            // nothing to press because the account is short: the line to put money by for
+            var save = offer.Press == null && s.Earth is { } e && !e.Drops.Any(x => !x.Down && h.AirKinds[gas].Any(k => x.Item == "kit:" + k))
+                ? h.AirKinds[gas].Select(k => e.Depot.FirstOrDefault(d => d.Item == "kit:" + k && d.Left > 0)).FirstOrDefault(d => d != null && d.Price > e.MsHeld) : null;
+            best = (row, save);
+        }
+        return best;
     }
 
     /// <summary>What the nights would save once a new home of this kind stands: the homes whose people fit in its bunks, dearest first.</summary>

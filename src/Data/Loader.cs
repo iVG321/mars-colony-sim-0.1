@@ -507,7 +507,8 @@ public static class Loader
             DepotPickStorm = List("depot_pick_storm"), DepotPick = List("depot_pick"), StormPlace = List("storm_place"), HomeKinds = List("home_kinds"), PowerKinds = List("power_kinds"),
             NearNightsSols = Val("near_nights_sols").GetDouble(), PowerShortShare = Val("power_short_share").GetDouble(),
             DoomWarningWithinSols = Val("doom_warning_within_sols").GetDouble(), DoomCriticalWithinSols = Val("doom_critical_within_sols").GetDouble(),
-            AirSpareShare = Val("air_spare_share").GetDouble(),
+            AirSpareShare = Val("air_spare_share").GetDouble(), AirLeadSols = Val("air_lead_sols").GetDouble(),
+            MetalMoreSols = Val("metal_more_sols").GetDouble(), MetalKinds = List("metal_kinds"), MetalWants = List("metal_wants"),
             AirKinds = Val("air_kinds").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
             FullStore = Val("full_store").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
             FullStoreShare = Val("full_store_share").GetDouble(), FullStoreFullShare = Val("full_store_full_share").GetDouble(),
@@ -523,7 +524,7 @@ public static class Loader
             if (!h.FullStoreWords.ContainsKey(key)) throw new DataException($"hints.json: full_store_words needs '{key}'");
         foreach (var item in h.DepotPickStorm.Concat(h.DepotPick))
             if (!earth.Depot.Any(d => d.Item == item)) throw new DataException($"hints.json: '{item}' is not a line of earth.json depot");
-        foreach (var kind in h.StormPlace.Concat(h.HomeKinds).Concat(h.PowerKinds).Concat(h.UnlockLeads).Concat(h.LeadBuilds).Concat(h.FullStore.Values.SelectMany(x => x)))
+        foreach (var kind in h.StormPlace.Concat(h.HomeKinds).Concat(h.PowerKinds).Concat(h.UnlockLeads).Concat(h.LeadBuilds).Concat(h.MetalKinds).Concat(h.AirKinds.Values.SelectMany(x => x)).Concat(h.FullStore.Values.SelectMany(x => x)))
             if (!buildings.ContainsKey(kind)) throw new DataException($"hints.json: '{kind}' is not a building kind");
         return h;
     }
@@ -670,6 +671,7 @@ public static class Loader
         }
         var heat = r.GetProperty("heat");
         var wear = r.GetProperty("wear");
+        var fc = r.GetProperty("forecast");
         double V(JsonElement e, string k) => e.TryGetProperty(k, out var x) && x.ValueKind == JsonValueKind.Object && x.TryGetProperty("value", out var v) ? v.GetDouble()
             : throw new DataException($"spine.json: missing {{ \"value\" }} for '{k}'");
         return new Spine
@@ -678,6 +680,7 @@ public static class Loader
             Wear = new WearRules { WornBelow = V(wear, "worn_below"), WornOutputAtZero = V(wear, "worn_output_at_zero"), CleanBelow = V(wear, "clean_below") },
             TeardownShare = r.TryGetProperty("construction", out var con) ? Num(con, "teardown_share", 0.5) : 0.5,
             ConfirmCheckSols = r.TryGetProperty("confirm", out var cf) ? V(cf, "power_source_check_sols") : 2,
+            ForecastMaxSols = V(fc, "max_sols"), ForecastMinSols = V(fc, "min_sols"), ForecastCrewSols = V(fc, "crew_sols"), ForecastBusyShare = Math.Clamp(V(fc, "busy_share"), 0.01, 1),
             Bands = bands,
             BumpBands = (int)r.GetProperty("bump").GetProperty("bands").GetDouble(),
             ReserveFloor = floors,

@@ -102,7 +102,7 @@ public partial class GameSession : Node3D
     readonly Dictionary<int, double> _orderEndSeen = new();   // per colonist: the end time of their last order already said
     string? _overlay;            // power, air
     bool _moreOpen;
-    double _horizon, _hudAt = double.NegativeInfinity;
+    double _hudAt = double.NegativeInfinity;
     bool _hudDirty = true;
     HashSet<string>? _warned;   // the warning and critical rows already seen, for auto-slow
     bool _frozen;
@@ -135,9 +135,7 @@ public partial class GameSession : Node3D
         var args = _args;
         var host = _host;
         _data = host.Data;
-        // a small colony looks far ahead: the starting food runs out near sol 130, and the forecast must see it coming from sol 0
-        _horizon = host.CrewCount > 50 ? 2 : 150;
-        _live = new LiveColony(host, TicksPerSecondAt1x, _horizon, autosavePath: _autosavePath);
+        _live = new LiveColony(host, TicksPerSecondAt1x, autosavePath: _autosavePath);
         if (args.TryGetValue("place", out var places))
             foreach (var pl in places.Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
@@ -679,7 +677,7 @@ public partial class GameSession : Node3D
             _hud.Perf(string.Format(Inv,
                 "Sim thread: {0:0.000} ms/tick, {1:0.0} ticks/s, snapshot {2:0.00} ms, busy {3:0.0} ms/s = {4:0.00} ms per frame   forecast {5:0.0} s for {6:0} sols\n" +
                 "View: {7:0} fps, frame {8:0.0} ms, view work {9:0.00} ms (console refresh {10:0.00} ms, 4 a second)   {11} colonists, {12} buildings",
-                _live.MsPerTick, _live.TicksPerSecond, _live.MsPerSnapshot, _live.BusyMsPerSecond, simPerFrame, _live.ForecastSeconds, _horizon,
+                _live.MsPerTick, _live.TicksPerSecond, _live.MsPerSnapshot, _live.BusyMsPerSecond, simPerFrame, _live.ForecastSeconds, _live.Forecast?.HorizonSols ?? 0,
                 fps, _frameMsAvg, _viewMs, _hudMs, s.Colonists.Count, s.Buildings.Count));
         }
     }

@@ -61,6 +61,14 @@
     "clean_below": { "value": 0.94, "unit": "1", "status": "lever", "source": "old scenario crews.clean_below was 0.9; raised so the first cleaning comes near sol 30 at 0.2 %/sol dust", "note": "A solar panel whose dust leaves less than this share of its output posts a cleaning job (crew time, no spares)" }
   },
 
+  "forecast": {
+    "note": "How far the live game's forecast looks: the same tick run ahead on a copy, on a pool thread. Its cost is crew x sols, so the look shrinks as the colony grows (worked out again at every run, never fixed at the start): 50 crew see 150 sols, 200 see 37, 1000 see 7. What takes longer than that to kill a big colony is told by heads against machines, not by a run ahead (hints.json air_lead_sols, bunks_lead_sols)",
+    "max_sols": { "value": 150, "unit": "sol", "status": "lever", "note": "The start's food runs out near sol 130, and the forecast must see it coming from sol 0" },
+    "crew_sols": { "value": 7500, "unit": "crew sol", "status": "lever", "note": "50 crew x 150 sols. Before 12-22 a colony over 50 at its load saw 2 sols, whatever its size, and one that grew past 50 kept 150" },
+    "min_sols": { "value": 2, "unit": "sol", "status": "lever", "note": "Never shorter: the night after next" },
+    "busy_share": { "value": 0.3, "unit": "1", "status": "lever", "note": "The most of one core the routine runs take: after a run that took T seconds the next waits until T / share has passed since it began. An order asks for a new one at once" }
+  },
+
   "confirm": {
     "note": "Taking down or switching off a power source (a generator part or a power store, from its PARTS) asks first, quoting a what-if forecast: the colony without it, run ahead this far with the same tick",
     "power_source_check_sols": { "value": 2, "unit": "sol", "status": "lever", "note": "Long enough to see the night after; short, so a 1000-colonist check stays quick" }
