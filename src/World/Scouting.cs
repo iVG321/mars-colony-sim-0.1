@@ -200,11 +200,13 @@ public sealed class Scouting
             bd = d; best = h;
         }
         if (best is not { } hint) return null;
+        bool again = radar.Length > 0 && HintSurveyed(radar, hint) > 0;
         var pts = new List<(double X, double Y)>(3);
         for (int k = 0; k < 3; k++)
         {
-            double a = Math.Atan2(vy - hint.Y, vx - hint.X) + Math.PI * (0.5 + k * 0.5);
-            pts.Add((hint.X + Math.Cos(a) * hint.RadiusM * 0.6, hint.Y + Math.Sin(a) * hint.RadiusM * 0.6));
+            // ground a strip already covers partly: a tighter loop the other way round, or it would drive the same tracks again
+            double a = Math.Atan2(vy - hint.Y, vx - hint.X) + Math.PI * (0.5 + k * 0.5) * (again ? -1 : 1), r = again ? 0.35 : 0.6;
+            pts.Add((hint.X + Math.Cos(a) * hint.RadiusM * r, hint.Y + Math.Sin(a) * hint.RadiusM * r));
         }
         return pts;
     }

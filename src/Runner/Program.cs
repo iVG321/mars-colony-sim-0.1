@@ -131,7 +131,7 @@ public static class Program
             return;
         }
         var f = host.Forecast(10);
-        foreach (var h in Deck.Hints(s, f, host.Data))
+        foreach (var h in Deck.Needs(s, f, host.Data))   // every row the player sees, its button and all
         {
             if (h.Press is not { } press || failed.Contains(press)) continue;
             if (SaveFor.Count > 0 && press.StartsWith("depot:", StringComparison.Ordinal)) continue;
@@ -142,12 +142,13 @@ public static class Program
                 host.Order(new PlaceOrder(kind, sp.X, sp.Y, sp.Rot));
             }
             else if (press.StartsWith("depot:", StringComparison.Ordinal)) host.Order(new DepotOrder(press[6..]));
+            else if (press.StartsWith("switch:", StringComparison.Ordinal)) host.Order(new SwitchOrder(press[7..], s.Buildings.First(b => b.Id == press[7..]).Off));
             else if (press.StartsWith("lab:", StringComparison.Ordinal)) host.Order(new LabOrder(press[4..]));
             else if (press.StartsWith("survey:", StringComparison.Ordinal))
             {
                 // the route tool with the suggested loop, sent as the player would after a look at the route card
                 string vid = press[7..];
-                if (ColonyHost.SurveyLoop(host.Data, host.World, s, vid) is not { } loop) { Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Verb}: no unsurveyed hint in reach"); continue; }
+                if (ColonyHost.SurveyLoop(host.Data, host.World, s, vid) is not { } loop) { Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Verb}: {ColonyHost.NoSurveyWords(host.Data, host.World, s, vid)}"); continue; }
                 var cost = host.RouteCost(vid, loop);
                 if (!cost.Through || !cost.BeforeDark) { Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Verb}: route card says no ({(cost.Through ? "not back before dark" : "blocked")})"); continue; }
                 host.Order(new VehicleRouteOrder(vid, VehicleRouteOrder.Encode(loop)));
@@ -168,6 +169,8 @@ public static class Program
         var needs = Deck.Needs(s, f, host.Data);
         var (line, tone, _) = Deck.Hale(needs, f, s, host.Data);
         Console.WriteLine($"  needs sol {s.Sol:0.00}: HALE-9 ({tone}) {line}");
+        if (f.DeathsAhead > 0) Console.WriteLine(string.Format(Inv, "    doom: {0} by sol {1:0} of {2}; short nights {3}/{4}; crowded {5} at {6:0}; break {7} no spares {8} at {9:0}", f.DeathsAhead, f.StartSol + f.DeathSols, f.DeathCause,
+            f.ShortNights, f.NightsAhead, f.CrowdedShip ?? "-", f.StartSol + (f.CrowdedSols ?? 0), f.BreakPart ?? "-", f.BreakNoSpares, f.StartSol + (f.BreakSols ?? 0)));
         foreach (var n in needs)
             Console.WriteLine($"    [{n.Tone}] {n.Title} | {n.Detail}{(n.Verb != null ? $"  -> {n.Verb}" : "")}");
     }

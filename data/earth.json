@@ -107,6 +107,7 @@
     "kit:smelter":         { "price": 18 },
     "kit:workshop":        { "price": 14 },
     "kit:polymer_plant":   { "price": 10 },
+    "kit:polymer_works":   { "price": 9, "note": "The Earth core only: the works itself is Mars-made" },
     "kit:brick_press":     { "price": 8 },
     "kit:metal_shop":      { "price": 10 },
     "kit:ice_drill":       { "price": 6, "note": "Water chain (12-19), as the regolith digger's kin" },

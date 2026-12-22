@@ -171,6 +171,25 @@ public sealed partial class Colony
         return (dk.MouthX - hx * 6 + sx * side, dk.MouthY - hy * 6 + sy * side, dk.Bay.H);
     }
 
+    /// <summary>The parking spot vehicle v can drive to: its own in the row, else the next along it, else the open ground nearest to it
+    /// (buildings may have closed the row since the start).</summary>
+    (double X, double Y) OpenParkSpot(int v)
+    {
+        var m = M;
+        var (x0, y0, h) = ParkSpot(v, _vSite[v]);
+        var map = m.Drive(KindOf(v).Drive.Need("max_slope_deg"));
+        double gap = VR.Need("park_spacing_m"), ax = -Math.Sin(h) * gap, ay = Math.Cos(h) * gap;
+        for (int k = 0; k < 8; k++)
+        {
+            double x = x0 + ax * k, y = y0 + ay * k;
+            if (!map.CoarseOpen(map.CoarseCell(x, y))) continue;
+            bool held = false;
+            for (int u = 0; u < VehicleCount && !held; u++) held = u != v && _vMode[u] != VDriving && Math.Abs(_vX[u] - x) + Math.Abs(_vY[u] - y) < gap * 0.8;
+            if (!held) return (x, y);
+        }
+        return map.NearestOpen(x0, y0) is var o and >= 0 ? map.CoarseCentre(o) : (x0, y0);
+    }
+
     // =============================================================================================
     // orders (inputs phase)
     // =============================================================================================
@@ -311,10 +330,34 @@ public sealed partial class Colony
         _vLx[v] = _vX[v]; _vLy[v] = _vY[v]; _vLh[v] = _vH[v]; _vLt[v] = t + PlanWaitS; _vLRev[v] = rev; _vLDone[v] = 0;
         _vLPoints[v] = points; _vLHome[v] = home;
         if (home) PickHome(v);
-        if (_vTrip[v] == TripPark) { _vAt[v] = ""; var (px, py, _) = ParkSpot(v, _vSite[v]); _vLPx[v] = px; _vLPy[v] = py; }
+        if (_vTrip[v] == TripPark) { _vAt[v] = ""; var (px, py) = OpenParkSpot(v); _vLPx[v] = px; _vLPy[v] = py; }
         PlanAsync(v);
         if (_vMode[v] == VDocked) _vAt[v] = home ? _vAt[v] : "";
         _vMode[v] = VDriving;
+    }
+
+    /// <summary>May vehicle v take this pad: nothing stands on it or heads for it, and no vehicle that calls it home is out on a trip and
+    /// coming back to it (where two share a home, the first of them has the say).</summary>
+    bool PadFree(string id, int v)
+    {
+        for (int u = 0; u < VehicleCount; u++)
+        {
+            if (u == v) continue;
+            if (_vAt[u] == id && (_vMode[u] == VDocked || (_vMode[u] == VDriving && _vLHome[u]))) return false;
+            bool outNow = _vMode[u] == VOut || (_vMode[u] == VDriving && _vTrip[u] != TripPark);
+            if (outNow && _vHome[u] == id && (_vHome[v] != id || u < v)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>A vehicle that could not get through to a pad and stopped where it was tries once more at first light, if its pad is free
+    /// (it used to stand there for good).</summary>
+    void RetryHome(double tEnd)
+    {
+        if (_outsideHold || IsNight(LocalHourAt(tEnd)) || !IsNight(LocalHourAt(tEnd - M.Dt))) return;
+        for (int v = 0; v < VehicleCount; v++)
+            if (_vMode[v] == VParked && _vTrip[v] == TripNone && _vWhy[v] == 2 && _vAt[v].Length == 0 && _vDriver[v] < 0 && Array.IndexOf(M.BId, _vHome[v]) >= 0 && PadFree(_vHome[v], v))
+            { _vTrip[v] = TripHome; _vRouteN[v] = 0; }
     }
 
     /// <summary>Where vehicle v goes home to: its own pad if no other vehicle stands on it or heads for it, else any free pad of its site,
@@ -322,7 +365,7 @@ public sealed partial class Colony
     void PickHome(int v)
     {
         var m = M;
-        bool Free(string id) { for (int u = 0; u < VehicleCount; u++) if (u != v && _vAt[u] == id && (_vMode[u] == VDocked || (_vMode[u] == VDriving && _vLHome[u]))) return false; return true; }
+        bool Free(string id) => PadFree(id, v);
         int own = Array.IndexOf(m.BId, _vHome[v]);
         string pick = "";
         if (own >= 0 && m.BDock[own] >= 0 && Free(_vHome[v])) pick = _vHome[v];
@@ -330,7 +373,7 @@ public sealed partial class Colony
             for (int k = 0; k < m.DkBuilding.Length && pick.Length == 0; k++)
                 if (m.DkSite[k] == _vSite[v] && Free(m.BId[m.DkBuilding[k]])) pick = m.BId[m.DkBuilding[k]];
         _vAt[v] = pick;
-        if (pick.Length == 0) { var (px, py, _) = ParkSpot(v, _vSite[v]); _vLPx[v] = px; _vLPy[v] = py; }
+        if (pick.Length == 0) { var (px, py) = OpenParkSpot(v); _vLPx[v] = px; _vLPy[v] = py; }
     }
 
     /// <summary>Starts planning vehicle v's leg on a worker thread from its leg's numbers as they stand now; the first tick that drives it
@@ -601,7 +644,7 @@ public sealed partial class Colony
             int cell = sc.ExploredCell(x, y);
             if (cell != lastCell) { lastCell = cell; if (sc.Disc(_fogSeen, false, x, y, explore) > 0) fog = true; }
         }
-        if (fog) _fogVersion++;
+        if (fog) { _fogVersion++; if (strip > 0) SamplesFromStop(v, now.X, now.Y); }
     }
 
     void Track(double x, double y)
@@ -626,7 +669,7 @@ public sealed partial class Colony
             if ((d.X - x) * (d.X - x) + (d.Y - y) * (d.Y - y) > d.RadiusM * d.RadiusM) continue;
             if (!sc.DepositInCell(k, c)) continue;
             _depRadar[k] = true; _depRadarSol[k] = _time / M.SolS;
-            SamplesFromRadar(v);   // its samples ride aboard to the pad (Tech.cs)
+            SamplesFromRadar(v, k);   // its samples ride aboard to the pad (Tech.cs)
         }
     }
 

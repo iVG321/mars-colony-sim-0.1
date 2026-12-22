@@ -19,11 +19,12 @@ public sealed partial class Colony
 
     // ---- scratch
     [NotSaved] int[] _oAt = Array.Empty<int>(), _oCrew = Array.Empty<int>(); // per operate seat, this tick: crew at it, crew at it or on the way
+    [NotSaved] double[] _oSpeed = Array.Empty<double>(); // per operate seat: the crew at it by how fast they work (Rest.cs)
     [NotSaved] double[] _cFree = Array.Empty<double>();                    // per converter: its want before the crew at its seat (0 = nothing to do)
 
     void IndustryScratch(Model m)
     {
-        _oAt = new int[m.OBuilding.Length]; _oCrew = new int[m.OBuilding.Length];
+        _oAt = new int[m.OBuilding.Length]; _oCrew = new int[m.OBuilding.Length]; _oSpeed = new double[m.OBuilding.Length];
         _cFree = new double[m.ConvCount];
         if (_cHeld.Length != m.ConvCount) { _cHeld = new byte[m.ConvCount]; _cHeldNet = new int[m.ConvCount]; Array.Fill(_cHeldNet, -1); }
     }
@@ -33,7 +34,7 @@ public sealed partial class Colony
     {
         var m = M;
         if (m.OBuilding.Length == 0) return;
-        Array.Clear(_oAt); Array.Clear(_oCrew);
+        Array.Clear(_oAt); Array.Clear(_oCrew); Array.Clear(_oSpeed);
         for (int i = 0; i < _alive.Length; i++)
         {
             if (!_alive[i] || _cJob[i] != JobOperate) continue;
@@ -41,13 +42,9 @@ public sealed partial class Colony
             int o = f >= 0 ? m.BOperate[f] : -1;
             if (o < 0) continue;
             _oCrew[o]++;
-            if (_cPhase[i] == AtPlace && _cAt[i] == f && _cOut[i] == !m.BIndoor[f]) _oAt[o]++;
+            if (_cPhase[i] == AtPlace && _cAt[i] == f && _cOut[i] == !m.BIndoor[f]) { _oAt[o]++; _oSpeed[o] += WorkSpeed(i); }
         }
     }
-
-    /// <summary>The air in building b is past the cold or hot harm line: nobody takes a seat there on their own, and who has one gets up
-    /// (sitting there drains their warmth until they die). The player's own order still sends them in.</summary>
-    bool RoomHarms(int b) => M.BVolume[b] is >= 0 and var v && (_volT[v] < _coldHarmK || _volT[v] > _hotHarmK);
 
     /// <summary>A plant has work for its crew: one of its converters wants to run (before the crew) and has something in every input.</summary>
     bool PlantReady(int o)
@@ -81,7 +78,7 @@ public sealed partial class Colony
         {
             int o = m.SiteOpList[k];
             int crew = _oCrew[o] - (o == ownO ? 1 : 0);
-            if ((mask & 1 << m.OWork[o]) == 0 || crew >= m.OSeats[o] || !PlantReady(o) || RoomHarms(m.OBuilding[o])) continue;
+            if ((mask & 1 << m.OWork[o]) == 0 || crew >= m.OSeats[o] || !PlantReady(o)) continue;
             int band = PlantBand(o);
             if (HeldOutside(m.OBuilding[o], band)) continue;
             double fill = (double)crew / m.OSeats[o];

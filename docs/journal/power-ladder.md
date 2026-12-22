@@ -31,9 +31,6 @@ turbine's 300 kg (the old 900 kg was a guess for an Earth refit; NASA's Mars tur
 Reactors keep 50 m from homes, shed their waste heat or are held back, ramp up from cold, and wear. Switching one off, or losing it, drops
 the colony to the starter reactor, the battery and the bands: industry and research stop first, life support last.
 
-Found on the way: crew kept working in a room that had gone cold until it killed them (the tight start's lab, once a goal sent people to
-research there). Nobody now takes or keeps a seat of their own accord where the air is past the harm line; the player's order still sends them.
-
 ## Results (headless, HALE-9's hints followed)
 - Normal start: tall turbine running sol 73, reactor bought sol 150 and running sol 154, battery full from then on.
 - With crew quarters placed at sol 251, 16 of 16 alive past sol 440. Without them everyone is lost at sol 332: the third ship's crew land with

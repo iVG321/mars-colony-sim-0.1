@@ -16,17 +16,13 @@ public sealed partial class SelectionMarks : Node3D
     readonly MeshInstance3D _band = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
     readonly MeshInstance3D _hoverBand = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
     readonly MeshInstance3D _hoverRing = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
-    readonly Label3D _hoverTag = Tag(new Color(0.92f, 0.96f, 1f));
+    readonly WorldTag _hoverTag = Tag(new Color(0.92f, 0.96f, 1f), 4);
     (string Id, double X, double Y, double Hx, double Hy) _bandKey, _hoverKey;
 
     public static readonly Color HoverTint = new(0.8f, 0.92f, 1f);
 
-    /// <summary>A name tag that keeps one size on screen at any zoom, drawn over the models.</summary>
-    public static Label3D Tag(Color c) => new()
-    {
-        Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0011f, FontSize = 22, OutlineSize = 7,
-        NoDepthTest = true, Visible = false, Modulate = c, OutlineModulate = new Color(0, 0, 0, 0.85f), RenderPriority = 10, OutlineRenderPriority = 9,
-    };
+    /// <summary>A name tag over the thing under the mouse or the selection.</summary>
+    public static WorldTag Tag(Color c, int priority) => new() { Visible = false, Modulate = c, Priority = priority };
 
     public override void _Ready()
     {

@@ -10,33 +10,6 @@ namespace MarsColony.Advice;
 /// </summary>
 public static partial class Deck
 {
-    /// <summary>A row that tells the player to build homes gets the button that does it: the home kind in the hand, unless
-    /// <see cref="HomeToPlace"/> says there is none to place (then the row's words are the site's or the ship's to answer).</summary>
-    static Need HomeButton(Need n, ColonySnapshot s, GameData data)
-    {
-        string kind = data.Hints.HomeKind;
-        if (kind.Length == 0 || !data.Buildings.TryGetValue(kind, out var d) || !HomeToPlace(s, data)) return n;
-        if (s.Tech is { } t && t.Locks.TryGetValue(kind, out var lk)) return n with { Verb = "Tech map: " + LockShort(t, lk), Press = "tech:" + lk.Node };
-        return n with { Verb = "Place " + d.Name.ToLowerInvariant(), Press = "place:" + kind };
-    }
-
-    /// <summary>A home worth putting in the hand: none is being raised, and either none stands yet or a kit for one more waits in the
-    /// stores. (Before, one standing home hid the button for good: a kit lay on the pad while a crowded landing killed 12.)</summary>
-    static bool HomeToPlace(ColonySnapshot s, GameData data)
-    {
-        string kind = data.Hints.HomeKind;
-        bool stands = false;
-        foreach (var b in s.Buildings)
-        {
-            if (b.Kind != kind || b.Work is { Down: true }) continue;
-            if (b.Work != null) return false;
-            stands = true;
-        }
-        if (!stands) return true;
-        return data.Buildings.TryGetValue(kind, out var d) && d.KitResource is { } kr && d.Cost.KitKg > 0
-            && Stores(s).TryGetValue(kr, out var x) && x.Level >= d.Cost.KitKg * (1 - 1e-6);
-    }
-
     /// <summary>The hints now, most pressing first: a storm the battery will not carry, spares running out, bunks for a crew ship ahead,
     /// the next goal's building, Mission Support to spend. Each press appears once.</summary>
     public static IReadOnlyList<Need> Hints(ColonySnapshot s, ForecastSnapshot? f, GameData data)
@@ -45,6 +18,7 @@ public static partial class Deck
         var h = data.Hints;
         var list = new List<Need>();
         var pressed = new HashSet<string>(StringComparer.Ordinal);
+        bool shortNights = NightsShort(f, data);
         void Add(Need n)
         {
             // a kind the tech map still locks: the button opens the map at its node instead (Tech.cs, DeckTech.cs)
@@ -65,10 +39,14 @@ public static partial class Deck
                     ? n with { Verb = $"Send the {rover.Name.ToLowerInvariant()} to survey (samples for {rn!.Label})", Press = "survey:" + rover.Id }
                     : n with { Verb = "Tech map: " + LockShort(tm, lk), Press = "tech:" + lk.Node };
             }
+            // the nights run short already: a goal's or a lead's building that draws power waits until there is more of it
+            if (shortNights && n.Cell == "goals" && n.Press is { } gp && gp.StartsWith("place:", StringComparison.Ordinal) && data.Buildings.TryGetValue(gp[6..], out var gb)
+                && !gb.IsHome && !gb.IsPowerSource && gb.DrawsPower) return;
             if (n.Press != null && pressed.Add(n.Press)) list.Add(n);
         }
 
         var st = Stores(s);
+        var savingHome = HomeToSaveFor(s, data, st);   // bunks for a crew on its way come before the greenhouse and the odds and ends
         var placed = new Dictionary<string, int>(StringComparer.Ordinal);   // standing or raised, per kind
         var raising = new Dictionary<string, int>(StringComparer.Ordinal);  // sites still being raised: their kits are spoken for
         foreach (var b in s.Buildings)
@@ -77,10 +55,9 @@ public static partial class Deck
             placed[b.Kind] = placed.GetValueOrDefault(b.Kind) + 1;
             if (b.Work != null) raising[b.Kind] = raising.GetValueOrDefault(b.Kind) + 1;
         }
-        // kits on hand nobody has placed yet: what is in the stores (pad and sites) less one per site still being raised
-        int KitsWaiting(string kind) => data.Buildings.TryGetValue(kind, out var d) && d.KitResource is { } kr && st.TryGetValue(kr, out var x) && d.Cost.KitKg > 0
-            ? Math.Max(0, (int)Math.Floor(x.Level / d.Cost.KitKg + 1e-6) - raising.GetValueOrDefault(kind)) : 0;
+        int KitsWaiting(string kind) => Deck.KitsWaiting(s, data, st, kind);
         bool KitWaits(string kind) => KitsWaiting(kind) > 0;
+        bool Makes(string kind, string res) => data.Buildings.TryGetValue(kind, out var d) && d.Parts.Any(p => p.Type == PartType.Converter && p.Out.Any(q => q.Resource == res));
         string Name(string kind) => data.Buildings.TryGetValue(kind, out var d) ? d.Name : kind;
         DepotSnap? Buyable(IEnumerable<string> items) => e == null ? null
             : items.Select(i => e.Depot.FirstOrDefault(d => d.Item == i)).FirstOrDefault(d => d != null && DepotRefusal(e, d) == null
@@ -159,16 +136,18 @@ public static partial class Deck
             break;
         }
 
+        // nights the battery cannot carry: more power, from the pad first, else the depot (nothing to press: the doom row and the battery's say it)
+        if (shortNights && PowerOffer(s, data, st) is { Press: not null } po)
+            Add(po.On(new Need("The nights run short of power", string.Format(Inv, "the battery hits the homes floor on {0} of the next {1} nights", f!.NearShortNights, f.NearNights), Tone.Warning, "battery", null)));
+
         // bunks for a crew ship ahead
-        if (e != null && h.HomeKind.Length > 0 && HomeToPlace(s, data)
-            && e.Ships.Where(x => x.State == ShipState.Flying && x.Seats > 0).OrderBy(x => x.LandSol).FirstOrDefault() is { } ship
+        if (e != null && e.Ships.Where(x => x.State == ShipState.Flying && x.Seats > 0).OrderBy(x => x.LandSol).FirstOrDefault() is { } ship
             && ship.LandSol - s.Sol <= h.BunksLeadSols && e.BunksFree < ship.Seats
             && f?.CrowdedShip != ship.Label)   // a crowded landing ahead for this ship: its row speaks for it (one row, one sol)
         {
             double inSols = ship.LandSol - s.Sol;
-            Add(Place(string.Format(Inv, "{0} lands {1} crew sol {2:0}", ship.Label, ship.Seats, ship.LandSol),
-                $"{Plural(e.BunksFree, "free bunk")}: it parks in orbit until there is room{(KitWaits(h.HomeKind) ? $"; the {Name(h.HomeKind).ToLowerInvariant()} kit waits on the pad" : "")}",
-                inSols <= h.BunksLeadSols / 4 ? Tone.Warning : Tone.Notice, h.HomeKind, "crew"));
+            Add(HomeOffer(s, f, data, st, livesHang: true).On(new Need(string.Format(Inv, "{0} lands {1} crew sol {2:0}", ship.Label, ship.Seats, ship.LandSol),
+                $"{Plural(e.BunksFree, "free bunk")}: it parks in orbit until there is room", inSols <= h.BunksLeadSols / 4 ? Tone.Warning : Tone.Notice, "crew", null)));
         }
 
         // the next goal that is a building: put it in the hand
@@ -180,6 +159,7 @@ public static partial class Deck
                 if (def == null || (def.Place ?? def.Built) is not { } kind || placed.GetValueOrDefault(kind) >= (def.Built == kind ? def.Count : 1)) continue;
                 string from = KitWaits(kind) ? (KitsWaiting(kind) > 1 ? $"{KitsWaiting(kind)} kits wait on the pad" : "its kit waits on the pad")
                     : data.Buildings.TryGetValue(kind, out var bd) && bd.Cost.Local.Count > 0 && bd.Cost.KitKg <= 0 ? "built from Mars materials" : "";
+                if (data.Buildings.TryGetValue(kind, out var gd) && gd.IsHome && SinksBattery(s, f, data, kind)) continue;   // a home the nights cannot pay for waits
                 if (from.Length == 0) continue;   // nothing to build it from yet: no verb, no hint
                 Add(Place(string.Format(Inv, "Next goal: {0} (+{1:0} {2})", g.Label, g.Pays, e.Unit), from, Tone.Notice, kind, "goals"));
                 break;
@@ -199,22 +179,39 @@ public static partial class Deck
                     if (node != null && data.Tech.NeedsResearch(ld) && node.Research is not (LabWhy.Done or LabWhy.Running) && tl.Samples + tl.SamplesAboard < node.Samples
                         && SurveyVehicle(s, data) is { } v)
                         Add(new Need($"{node.Label}: {tl.Samples} of {Plural(node.Samples, "sample")}",
-                            "a rover's radar brings one home per deposit found", Tone.Notice, "goals", null)
+                            "a rover brings one home per hint it scans, a hauler one per dig load", Tone.Notice, "goals", null)
                             { Verb = $"Send {v.Name.ToLowerInvariant()} to survey", Press = "survey:" + v.Id });
                     Add(Place($"{ld.Name}: {LockShort(tl, lk)}", "on the tech map (K)", Tone.Notice, kind, "goals"));
                 }
                 else if (h.LeadBuilds.Contains(kind) && placed.GetValueOrDefault(kind) == 0)
                 {
+                    // one built from Mars materials: what is missing and nothing makes yet first, then the site once a good part of it lies ready
+                    // (hints.json lead_ready_share: a site takes the rest as it is made)
+                    if (ld.Cost.Local.Count > 0)
+                    {
+                        if (ld.IsHome && SinksBattery(s, f, data, kind)) continue;
+                        var maker = ld.Cost.Local.Where(l => (st.TryGetValue(l.Key, out var x) ? x.Level : 0) < l.Value && !placed.Keys.Any(k => Makes(k, l.Key)))
+                            .Select(l => (Res: l.Key, Kg: l.Value, Kind: data.Buildings.Keys.FirstOrDefault(k => Makes(k, l.Key) && KitWaits(k)))).FirstOrDefault(x => x.Kind != null);
+                        if (maker.Kind != null)
+                            Add(Place($"{ld.Name}: nothing makes {Why.Res(s.Labels, maker.Res)} yet", string.Format(Inv, "it takes {0:0} kg; a {1} kit waits on the pad", maker.Kg, KindWord(data, maker.Kind)), Tone.Notice, maker.Kind, "goals"));
+                        double all = ld.Cost.Local.Sum(l => l.Value), have = ld.Cost.Local.Sum(l => Math.Min(l.Value, st.TryGetValue(l.Key, out var x) ? x.Level : 0));
+                        if (have < h.LeadReadyShare * all) continue;
+                    }
                     if (KitWaits(kind)) Add(Place($"{ld.Name} is open", "its kit waits on the pad", Tone.Notice, kind, "goals"));
-                    else if (Buyable(new[] { "kit:" + kind }) is { } d) Add(Buy($"{ld.Name} is open", "the orbital depot sells its kit", Tone.Notice, d, "goals"));
+                    else if (savingHome == null && Buyable(new[] { "kit:" + kind }) is { } d) Add(Buy($"{ld.Name} is open", "the orbital depot sells its kit", Tone.Notice, d, "goals"));
                 }
             }
 
         // a kit a depot drop brought, still on the pad: put it in the hand
         if (e != null)
             foreach (var d in e.Depot)
-                if (d.Item.StartsWith("kit:", StringComparison.Ordinal) && d.Item[4..] is var kk && KitWaits(kk) && e.Drops.Any(x => x.Down && x.Item == d.Item))
+                if (d.Item.StartsWith("kit:", StringComparison.Ordinal) && d.Item[4..] is var kk && KitWaits(kk) && e.Drops.Any(x => x.Down && x.Item == d.Item)
+                    && !(data.Buildings[kk].IsHome && SinksBattery(s, f, data, kk)))   // a home the nights cannot pay for waits
                     Add(Place($"{Plural(KitsWaiting(kk), Name(kk).ToLowerInvariant() + " kit")} on the pad", "a depot drop brought it: it does nothing until it is built", Tone.Notice, kk, "power"));
+
+        // a power source's kit lying idle while the battery cuts anyone at night: free power
+        if (!shortNights && f is { FloorHits.Count: > 0 } && PowerOffer(s, data, st) is { Press: { } pp } idle && pp.StartsWith("place:", StringComparison.Ordinal))
+            Add(new Need($"{Cap(Name(pp[6..]).ToLowerInvariant())} kit on the pad", $"the battery cuts {Why.Band(f.FloorHits[^1].Band)} at night: it does nothing until it is built", Tone.Notice, "power", null) { Press = pp, Verb = idle.Verb });
 
         // Mission Support to spend: a depot drop worth having now
         // a lead the hints build (hints.json lead_builds), open with its kit only at the depot and not affordable yet: save for it, no spend hint
@@ -225,11 +222,16 @@ public static partial class Deck
                 .FirstOrDefault(d => d != null && InReach(d) && (d.Left == 0 || d.Price > e.MsHeld))
             : null;
         bool saving = savingFor != null;
-        if (savingFor is { } sf)
+        if (savingHome != null && DepotRefusal(e!, savingHome) == null)
+            Add(Buy("Bunks for the crew on their way", "too few stand here, and nothing here or in flight adds them", Tone.Notice, savingHome, "crew"));
+        else if (savingHome != null)
+            list.Add(new Need(string.Format(Inv, "Saving for the {0}: {1:0} of {2:0} {3}", savingHome.Label.ToLowerInvariant(), e!.MsHeld, savingHome.Price, e.Unit),
+                "a crew ship on its way will find too few bunks and nothing here or in flight adds them", Tone.Notice, "crew", null));
+        else if (savingFor is { } sf)
             Add(new Need(string.Format(Inv, "{0}: {1:0} of {2:0} {3} saved", sf.Label, e!.MsHeld, sf.Price, e.Unit),
                 sf.Left > 0 ? "it waits at the depot; goals met pay for it" : string.Format(Inv, "the ship of sol {0:0} brings it to the depot; goals met pay for it", sf.NextSol), Tone.Notice, "ms", null)
                 { Verb = "See the depot", Press = "tab:earth" });
-        if (e != null && e.MsHeld >= h.SpendFromMs && !saving)
+        if (e != null && e.MsHeld >= h.SpendFromMs && !saving && savingHome == null)
         {
             // a storm still ahead that a drop beats down: its picks first, and the line says so
             var ahead = s.Storms.FirstOrDefault(x => x.Phase == StormPhase.Warned && s.Sol + e.DropSols < x.StartSol);

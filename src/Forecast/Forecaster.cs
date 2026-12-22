@@ -80,6 +80,7 @@ public static class Forecaster
 
     static ForecastSnapshot RunCopy(Colony copy, double horizonSols, double co2DangerKpa)
     {
+        double nearSols = copy.NearNightsSols;
         double start = copy.TimeS, sol = copy.SolS, startHour = copy.LocalHour;
         var bandNames = copy.BandNames;
         var floorAt = new double?[bandNames.Count];
@@ -103,6 +104,12 @@ public static class Forecaster
         var brokenAtStart = p0.Broken > 0 ? new HashSet<(string, string)>(copy.BrokenNow().Select(x => (x.Part, x.BuildingId))) : new HashSet<(string, string)>();
         double cold = copy.ColdHarmK, hot = copy.HotHarmK;
         // through a dust storm: its worst moments (the same probe, read only while the copy's sky is dark)
+        // the nights: per sol ahead, whether the battery floor cut the homes band or life support in it, and the lowest battery (what a death ahead is
+        // really about: a colony that cannot pay for its nights dies of whatever gives out first)
+        int soles = (int)Math.Ceiling(horizonSols) + 1, homeBand = copy.HomesBand;
+        var shortNight = new bool[soles]; var nightMin = new double[soles]; Array.Fill(nightMin, 1.0);
+        double lowJ = 0, lowS = 0;   // the energy the bands under the homes take in the near nights and days (what a home could take from them)
+        int darkMask = (1 << (homeBand + 1)) - 1;
         bool stormSeen = false; double stMinBat = 1, stMinBatAt = 0, stMinO2 = double.NaN, stMaxCo2 = double.NaN, stMinK = double.NaN; int stFloor = 0, stDead = 0;
         for (long t = 0; t < ticks; t++)
         {
@@ -126,6 +133,10 @@ public static class Forecaster
             if (food == null && p.MinFoodKg <= 0) food = sols;
             if (battery == null && p.MinBatteryFrac <= 1e-9) battery = sols;
             minBat = Math.Min(minBat, p.MinBatteryFrac);
+            if (sols <= nearSols) { lowJ += copy.PowerUnderBand(homeBand) * copy.TickS; lowS += copy.TickS; }
+            int solAt = Math.Min(soles - 1, (int)sols);
+            nightMin[solAt] = Math.Min(nightMin[solAt], p.MinBatteryFrac);
+            if ((p.FloorBands & darkMask) != 0 || p.MinBatteryFrac <= 1e-9) shortNight[solAt] = true;
             if ((p.FloorBands & ~floorSeen) != 0)
                 for (int b = 0; b < floorAt.Length; b++)
                     if ((p.FloorBands & (1 << b)) != 0 && (floorSeen & (1 << b)) == 0)
@@ -154,6 +165,10 @@ public static class Forecaster
             }
             // runs the whole horizon: the spares trend wants its end
         }
+        // the first death: what most of them die of, the nights up to it that ran short, a life support part broken with no spares before it
+        int nights = Math.Max(1, (int)Math.Ceiling(Math.Min(horizonSols, death ?? horizonSols)));
+        int shortNights = shortNight.Take(nights).Count(x => x);
+        int near = Math.Min(soles, Math.Max(1, (int)Math.Ceiling(Math.Min(nearSols, horizonSols))));
         // a break carried through: the first harm clock that falls at or after it (what the broken part leads to)
         var harms = new[] { (air, airWhat), (water, "clean water runs dry"), (food, "food runs out"), (temp, tempWhat), (death, "first death") };
         (double?, string?) After(double from)
@@ -203,7 +218,8 @@ public static class Forecaster
             CrowdedShip = crowd?.Ship, CrowdedSols = crowdAt, CrowdedNote = crowd?.Note, CrowdedThenSols = crowdThen, CrowdedThenWhat = crowdThenWhat,
             HorizonSols = horizonSols,
             AirSols = air, AirWhat = airWhat, AirCell = airCell, WaterSols = water, FoodSols = food, BatteryEmptySols = battery,
-            BatteryMinFrac = minBat, DeathsAhead = copy.Dead - dead0, DeathSols = death,
+            BatteryMinFrac = minBat, DeathCause = copy.Dead > dead0 ? copy.MainDeathCause(start) : DeathCause.None, NightsAhead = nights, ShortNights = shortNights,
+            NearNights = near, NearLowBandsW = lowS > 0 ? lowJ / lowS : 0, NearShortNights = shortNight.Take(near).Count(x => x), NearMinBatteryFrac = nightMin.Take(near).Min(), DeathsAhead = copy.Dead - dead0, DeathSols = death,
             TempSols = temp, TempWhat = tempWhat, MinHomeK = minK, MaxHomeK = maxK,
             BreakSols = brk, BreakPart = brkPart, BreakBuildingId = brkId, BreakNoSpares = brkNoSpares,
             SparesOutSols = spares ?? (p0.RepairKg > 0 && p0.SparesKg < p0.RepairKg ? 0 : null),

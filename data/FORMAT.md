@@ -4,7 +4,8 @@ New data starts here, in the new shape. Old numbers and NASA sources are in `ref
 
 ## spine.json
 
-The solver's rules: band order, battery floors, `min_load` default, bump size, store targets. See the file's own notes.
+The solver's rules: band order, battery floors, `min_load` default, bump size, store targets. A store target's `waits_for` { `resource`, `kg` }: makers of this resource stand still while the site holds
+under that much of the other one (parts wait for spares). See the file's own notes.
 
 ## Buildings: one file per family, `data/buildings/<family>.json`
 
@@ -142,7 +143,7 @@ once a kind of it built from `mars_made` material stands. A node with no kinds a
 kit never waits for research.
 `experiments`: `lab_hours`, `water_kg` (clean water drawn over the run), `water_lost_kg` (burned and vented; the rest goes back to the
 dirty tank), `points` (paid once on completion; `lab.points_to_ms` Mission Support each), `requires` (kinds that must stand or nodes that
-must be lit), `requires_kind` (hidden while that kind is not in the data). Levers: `samples` (start, per radar find, per survey find),
+must be lit), `requires_kind` (hidden while that kind is not in the data). Levers: `samples` (start, per radar find, per survey find, per survey stop, per dig trip),
 `lab.floor_sols` (an experiment that would leave the clean water under that many sols of the crew's drinking is refused at its start),
 `fog.dark_steps_shown` (-1 every node shows, the old map; N: a locked node more than N dark steps past the lit frontier is a "?").
 A scenario's `"tech": "open"` starts with every node open and researched (the dev colonies).

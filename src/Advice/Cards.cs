@@ -45,7 +45,7 @@ public static class Cards
             lines.Add(string.Format(Inv, "Radiator: sheds {0:0.0} of {1:0.0} kW of waste heat{2}", rad.ShedW / 1000, rad.CapacityW / 1000, rad.Capped ? " (at its limit: the output is held to it)" : ""));
         foreach (var w in b.Wear)
             lines.Add(string.Format(Inv, "{0}: condition {1:0}%, output {2:0}%, {3}; a repair takes {4:0} kg of spares{5}", w.Part, w.Condition * 100, w.Output * 100,
-                w.Broken ? "broken" : w.SolsToBreak is { } t ? string.Format(Inv, "breaks in {0:0.0} sols at today's run", t) : "idle, not wearing",
+                w.Broken ? "broken" : Deck.WearLeft(w, "breaks in {0:0.0} sols at today's run") ?? "idle, not wearing",
                 w.SparesKg, w.Repair != null ? $" ({Why.Repair(w)})" : ""));
         if (b.Lock is { } lk)
             lines.Add(string.Format(Inv, "Suitports: {0} of {1} cycling, {2} waiting behind them, {3:0} min a cycle; {4} cycles since landing", lk.Cycling, lk.Ports, lk.Waiting, lk.CycleS / 60, lk.Done));
@@ -63,6 +63,7 @@ public static class Cards
         string jobFor = Name(c.JobFor ?? c.GoalId);
         string doing = c.Doing switch
         {
+            CrewDoing.Driving => Deck.VehicleOf(s, c) is { } ride ? $"Aboard the {ride.Name} (suited): pick it to give it orders" : "Aboard a vehicle (suited)",
             CrewDoing.Dead => $"Dead, by {Name(c.AtId)}",
             CrewDoing.Sleeping => $"Asleep in {Name(c.AtId)}",
             CrewDoing.Indoors => c.Job == CrewJob.Go ? $"At {Name(c.AtId)}, as you said" : $"Off duty in {Name(c.AtId)}",
@@ -145,6 +146,7 @@ public static class Cards
                 : "their turn at the crates";
             return (c.ByYou ? "Ordered by you, waiting: " : "Waiting at the pad: ") + wait;
         }
+        if (c.Doing == CrewDoing.Driving) return Deck.VehicleOf(s, c) is { } ride ? $"At the wheel of the {ride.Name}: pick it to drive it or send it on a route" : "Aboard a vehicle";
         if (c.ByYou) return OrderLine(c, jobFor);
         if (c.OrderWaiting) return c.CarryKg > 0 ? "Your order is next: after the load in their hands is put down" : "Your order is next";
         return c.Job switch
@@ -155,7 +157,8 @@ public static class Cards
             CrewJob.Operate => $"Colony work: {jobFor} runs only with crew at its seat{band}",
             CrewJob.Repair or CrewJob.Spares => $"Colony work: {jobFor} has a worn part or dust{band}",
             CrewJob.Tend => $"A chore: {jobFor}'s racks want tending",
-            _ => c.Doing == CrewDoing.Sleeping ? "Night: in bed until morning"
+            _ => c.Napping && c.Doing == CrewDoing.Sleeping ? "Tired out: in bed until rested, whatever the hour"
+                : c.Doing == CrewDoing.Sleeping ? "Night: in bed until morning"
                 : c.Doing == CrewDoing.Chore ? "A chore: a look round the outside buildings"
                 : "Off duty: no colony work for them now (place a site, or give an order)",
         };

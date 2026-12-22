@@ -136,6 +136,8 @@ public sealed class BuildingDef
     public bool Buildable => Cost.KitKg > 0 || Cost.Local.Count > 0;
     /// <summary>The crew can take it apart: built from a kit or materials, and no room people live or breathe in.</summary>
     public bool CanTakeDown => Buildable && !Pressurised && !IsHome;
+    /// <summary>It takes power to run: a machine, a heater or a powered seat.</summary>
+    public bool DrawsPower => Parts.Any(p => p.In.Any(f => f.Resource == "power") || p.Get("heater_kw", 0) > 0 || p.Get("power_kw", 0) > 0);
     /// <summary>It feeds the power net: a generator part, or a store of power (a battery). Taking it down or switching it off asks first.</summary>
     public bool IsPowerSource => Parts.Any(p => p.Type == PartType.Generator || (p.Type == PartType.Store && p.Resource == "power"));
 }
@@ -150,6 +152,9 @@ public sealed class StoreTarget
     /// <summary>Fill target per band index (share of the net's capacity), NaN where the band keeps fill_to: makers in a lower band stop
     /// short, so the life support makers (the water recycler) always have room. Null if none.</summary>
     public double[]? FillToFracByBand;
+    /// <summary>Makers of this resource wait while the site holds under WaitsForKg of that one (parts wait for spares: the steel goes to the lathe first). Null if they never wait.</summary>
+    public string? WaitsFor;
+    public double WaitsForKg;
 }
 
 /// <summary>spine.json heat: the setpoints every air volume is held to, and the bands that pay for them.</summary>
@@ -378,7 +383,17 @@ public sealed class HintsDef
     public IReadOnlyList<string> DepotPickStorm { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> DepotPick { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> StormPlace { get; init; } = Array.Empty<string>();
-    public string HomeKind { get; init; } = "";
+    /// <summary>The homes HALE-9 offers for bunks, in order: the first with its kit (and materials) here, then the first the depot sells.</summary>
+    public IReadOnlyList<string> HomeKinds { get; init; } = Array.Empty<string>();
+    /// <summary>The power sources HALE-9 offers first when the nights run short; any other power source with its kit here (or at the depot) comes after them.</summary>
+    public IReadOnlyList<string> PowerKinds { get; init; } = Array.Empty<string>();
+    /// <summary>The nights ahead that count as near, and the share of nights with the homes cut that makes power the cause (of a death ahead, or
+    /// of not building a home now).</summary>
+    public double NearNightsSols { get; init; } = 10;
+    public double PowerShortShare { get; init; } = 0.5;
+    /// <summary>A death ahead nobody lands into (no crowded ship): a warning inside this many sols, a notice past it, never silent; critical inside its own lead.</summary>
+    public double DoomWarningWithinSols { get; init; } = 60;
+    public double DoomCriticalWithinSols { get; init; } = 10;
     /// <summary>By resource: the kinds offered when a machine's by-product fills its stores past FullStoreShare, in order.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> FullStore { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
     public double FullStoreShare { get; init; } = 0.6;
@@ -395,6 +410,12 @@ public sealed class HintsDef
     /// (place the parent's kit, research the node, fetch samples). LeadBuilds: those it also puts in the hand (or buys) once open.</summary>
     public IReadOnlyList<string> UnlockLeads { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> LeadBuilds { get; init; } = Array.Empty<string>();
+    /// <summary>A lead built from Mars materials is offered once this share of them lies ready.</summary>
+    public double LeadReadyShare { get; init; }
+    public double HomeSavingSols { get; init; }
+    public double AirSpareShare { get; init; }
+    /// <summary>By gas (o2, co2): the kinds offered when the crew would die of it.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> AirKinds { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
     /// <summary>The survey hint: a radar vehicle at home with at least this much daylight left (h) is offered a loop round the nearest
     /// orbital hint not yet settled, within this share of its reach; a hint is settled when its deposit is found, this share of its circle
     /// is surveyed on foot, or this share is under a radar strip.</summary>
@@ -510,6 +531,8 @@ public sealed class TechDef
     public int SamplesStart { get; init; }
     public int SamplesPerRadarFind { get; init; }
     public int SamplesPerSurveyFind { get; init; }
+    public int SamplesPerSurveyStop { get; init; }
+    public int SamplesPerDigTrip { get; init; }
     public double FloorSols { get; init; }
     public double PointsToMs { get; init; }
     /// <summary>Dark steps past the lit frontier a locked node still shows; -1 all (the old map, fully visible).</summary>

@@ -30,7 +30,7 @@ public sealed partial class BuildingLayer : Node3D
     }
 
     readonly Dictionary<string, KindSet> _kinds = new(StringComparer.Ordinal);
-    readonly List<Label3D> _labels = new();
+    readonly List<WorldTag> _labels = new();
     bool _cutaway = true;
     int _layout = -1;
 
@@ -218,11 +218,7 @@ public sealed partial class BuildingLayer : Node3D
                 if (!lines.TryGetValue(b.Id, out var text)) continue;
                 if (i >= _labels.Count)
                 {
-                    var l = new Label3D
-                    {
-                        Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 22, PixelSize = 0.0005f, OutlineSize = 7,
-                        Modulate = new Color(1f, 0.82f, 0.55f), OutlineModulate = new Color(0, 0, 0, 0.85f), NoDepthTest = true, FixedSize = true,
-                    };
+                    var l = new WorldTag { Modulate = new Color(1f, 0.82f, 0.55f), Priority = 3 };
                     AddChild(l);
                     _labels.Add(l);
                 }

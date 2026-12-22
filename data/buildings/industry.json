@@ -73,7 +73,7 @@
       "name": "Workshop",
       "footprint": [4, 3],
       "clearance": { "all": 2 },
-      "docks": ["w", "e"],
+      "docks": ["w", "e", "n", "s"],
       "ports": ["power", "air"],
       "build_cost": { "kit_kg": 1500, "crates": 6, "crew_hours": 24, "crew": 2, "power_kw": 1.0 },
       "build_note": "Kit 1,500 kg: the old workshop's 1,200 kg pressure shell and its 300 kg fit-out (docs/buildings.md 2.4). 24 crew-hours, placeholder",
@@ -95,7 +95,7 @@
       { "part": "converter", "name": "Scrap crucible", "law": "fixed", "min_load": 0.4,
         "in": { "power_kw": 1.0, "scrap_kg_h": 1.0 }, "out": { "steel_kg_h": 0.6, "vent_dross_kg_h": 0.4 } },
       { "part": "store", "resource": "steel", "capacity_kg": 300, "note": "Bar stock rack" },
-      { "part": "store", "resource": "parts", "capacity_kg": 300, "note": "Finished parts rack" },
+      { "part": "store", "resource": "parts", "capacity_kg": 500, "note": "Finished parts rack: holds what the spine asks for (store_targets parts fill_to_kg), it stopped at 300" },
       { "part": "work_seat", "serves": "operate", "seats": 2 },
       { "part": "wear", "life_run_h": 3000, "spares_kg": 40, "repair_h": 4, "note": "Spindles, bearings and the crucible's coil: about 250 sols at 12 h a sol. Placeholder" }
     ]
@@ -134,25 +134,52 @@
       "name": "Polymer plant",
       "footprint": [3, 3],
       "clearance": { "all": 2 },
-      "ports": ["power", "air", "water"],
+      "ports": ["power", "water"],
       "build_cost": { "kit_kg": 600, "crates": 3, "crew_hours": 12, "crew": 2, "power_kw": 0.5 },
       "build_note": "Kit 600 kg: the electrolyser stack, two small catalytic reactors, the compressor and the extruder on a skid (old devices.json polymer_plant mass). 12 crew-hours, placeholder",
       "menu": "industry",
-      "blurb": "Turns the crew's breathed-out CO2 and clean water into polyethylene for seals and liners, through electrolysis, methanol and ethylene: 0.05 kg/h on 1.85 kW. Its O2 goes to its own tank.",
+      "blurb": "Turns Mars air and clean water into polyethylene for seals and liners, through electrolysis, methanol and ethylene: 0.1 kg/h on 3.7 kW, its oxygen in its own tank.",
       "unlock": "poly",
       "model": "polymer_plant",
-      "source": "Half the old polymer plant (old devices.json polymer_plant: 0.1 kg/h of polymer, 3.7 kW, efficiency 0.35). CO2 + H2O(l) -> (CH2) + 1.5 O2: per kg of polymer 3.137 kg of CO2 (one mol per mol of CH2, 0.044009 kg/mol), 1.284 kg of water (0.018015 kg/mol) and 3.422 kg of O2 (1.5 mol, 0.031998 kg/mol); mass in = mass out. The CO2 comes from the cabin air through a duct from the air loop, so the plant takes the crew's CO2 beside the scrubber, never under the spine's CO2 drain target; the old plant took Mars air. Its O2 goes to its own 10 kg tank (old o2_store), vented over 90% by its relief valve: never the cabin (Ivo 2026-11-25)"
+      "source": "The old polymer plant at its own rate (old devices.json polymer_plant: 0.1 kg/h of polymer, 3.7 kW, efficiency 0.35; 0.1 had it at half that until 12-21). CO2 + H2O(l) -> (CH2) + 1.5 O2 stores 650.9 kJ per mol of CH2, 46.4 MJ/kg. Per kg of polymer: 3.13745 kg CO2, 1.28431 kg water, 3.42176 kg O2. The CO2 comes from the outdoor air through its own intake, as the old plant's route: it used to share the cabin's with the scrubbers, which left it 5% of a day's work"
     },
     "parts": [
       { "part": "converter", "name": "Reactor train", "law": "fixed",
-        "in": { "power_kw": 1.85, "co2_kg_h": 0.1568725, "water_clean_kg_h": 0.0642155 },
-        "out": { "polymer_kg_h": 0.05, "o2_bottled_kg_h": 0.171088 } },
+        "in": { "power_kw": 3.7, "intake_mars_co2_kg_h": 0.313745, "water_clean_kg_h": 0.128431 },
+        "out": { "polymer_kg_h": 0.1, "o2_bottled_kg_h": 0.342176 } },
       { "part": "converter", "name": "O2 relief valve", "law": "fixed",
         "in": { "o2_bottled_kg_h": 0.5 }, "out": { "vent_o2_kg_h": 0.5 } },
       { "part": "store", "resource": "polymer", "capacity_kg": 200, "note": "Pellet store" },
       { "part": "store", "resource": "o2_bottled", "capacity_kg": 10, "note": "Its O2 tank (old o2_store 10 kg)" },
       { "part": "work_seat", "serves": "operate", "of": "Reactor train", "seats": 1, "note": "One colonist minding the reactors and the extruder" },
       { "part": "wear", "of": "Reactor train", "life_run_h": 2500, "spares_kg": 40, "repair_h": 4, "note": "The electrolyser stack and the catalyst beds. Placeholder" }
+    ]
+  },
+
+  "polymer_works": {
+    "header": {
+      "name": "Polymer works",
+      "footprint": [6, 5],
+      "clearance": { "all": 3 },
+      "ports": ["power", "water"],
+      "build_cost": { "kit_kg": 320, "crates": 2, "parts_kg": 400, "regolith_kg": 5000, "polymer_kg": 20, "crew_hours": 80, "crew": 2, "power_kw": 4.0 },
+      "build_note": "The old works' own recipe (old devices.json polymer_works: 8 spares of 40 kg as the Earth core, 5,000 kg of regolith for the sintered footings, 20 kg of polymer, 80 h at 4 kW), plus 400 kg of building parts for the skid and columns (placeholder: the old one had none)",
+      "menu": "industry",
+      "blurb": "Ten polymer plants in one: 1 kg/h of polyethylene from Mars air and clean water. It wants 31 kW, so it waits for a bigger reactor.",
+      "unlock": "poly",
+      "model": "polymer_plant",
+      "source": "Old devices.json polymer_works, tier 2 of the plant: 1.0 kg/h at efficiency 0.42 (46.4 MJ/kg / 0.42 = 110.5 MJ/kg = 30.7 kW). Per kg: 3.13745 kg CO2 from the outdoor air, 1.28431 kg water, 3.42176 kg O2 made"
+    },
+    "parts": [
+      { "part": "converter", "name": "Reactor train", "law": "fixed",
+        "in": { "power_kw": 30.7, "intake_mars_co2_kg_h": 3.13745, "water_clean_kg_h": 1.28431 },
+        "out": { "polymer_kg_h": 1.0, "o2_bottled_kg_h": 3.42176 } },
+      { "part": "converter", "name": "O2 relief valve", "law": "fixed",
+        "in": { "o2_bottled_kg_h": 5.0 }, "out": { "vent_o2_kg_h": 5.0 } },
+      { "part": "store", "resource": "polymer", "capacity_kg": 800, "note": "Pellet silo. Placeholder" },
+      { "part": "store", "resource": "o2_bottled", "capacity_kg": 100, "note": "Its O2 tank (old o2_store 100 kg, about a sol of its O2)" },
+      { "part": "work_seat", "serves": "operate", "of": "Reactor train", "seats": 1, "note": "One colonist minding the reactors and the extruder, as the plant" },
+      { "part": "wear", "of": "Reactor train", "life_run_h": 2500, "spares_kg": 80, "repair_h": 6, "note": "As the plant's, two spares a change. Placeholder" }
     ]
   },
 

@@ -39,9 +39,10 @@ public sealed partial class ScoutLayer : Node3D
     bool _iceFull;
 
     // hints and finds: a ring and a label each
-    readonly List<(HintSpot Hint, MeshInstance3D Ring, Label3D Label, StandardMaterial3D Mat)> _hints = new();
-    readonly Dictionary<int, Label3D> _finds = new();
+    readonly List<(HintSpot Hint, MeshInstance3D Ring, WorldTag Label, StandardMaterial3D Mat)> _hints = new();
+    readonly Dictionary<int, WorldTag> _finds = new();
     Node3D _marks = null!;
+    ulong[] _radar = System.Array.Empty<ulong>();   // the radar strips alone
 
     public bool IceView => _iceFull;
 
@@ -93,6 +94,7 @@ public sealed partial class ScoutLayer : Node3D
         if (fog.Version != _version && fog.Radar.Length == fog.Surveyed.Length)
         {
             // a vehicle's radar strip counts as mapped for the ice view and the hints (its finds say how sure they are)
+            _radar = fog.Radar;
             var merged = (ulong[])fog.Surveyed.Clone();
             for (int w = 0; w < merged.Length; w++) merged[w] |= fog.Radar[w];
             fog = fog with { Surveyed = merged };
@@ -205,15 +207,13 @@ public sealed partial class ScoutLayer : Node3D
         };
         var ring = new MeshInstance3D { Mesh = RingMesh(h.X, h.Y, h.RadiusM, 3f), MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         _marks.AddChild(ring);
-        var label = new Label3D
-        {
-            Text = Odds(h), FontSize = 32, PixelSize = 0.001f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = true,
-            FixedSize = true, Modulate = HintColour, OutlineSize = 8, OutlineModulate = new Color(0, 0, 0, 0.8f),
-            Position = Local(h.X, h.Y, 6f),
-        };
+        var label = new WorldTag { Text = Odds(h), Modulate = HintColour, Position = Local(h.X, h.Y, 6f) };
         _marks.AddChild(label);
         _hints.Add((h, ring, label, mat));
     }
+
+    /// <summary>hints.json survey_radar_done_share: a hint this far under a radar strip is settled.</summary>
+    public double ScannedShare { get; init; } = 1;
 
     static string Odds(HintSpot h) => $"ice? {h.Odds * 100:0}%";
 
@@ -232,7 +232,11 @@ public sealed partial class ScoutLayer : Node3D
             {
                 label.Text = $"dry ({mapped * 100:0}% mapped)"; label.Modulate = DryColour; mat.AlbedoColor = DryColour with { A = 0.45f };
             }
-            else label.Text = mapped >= 0.05 ? $"{Odds(h)} · {mapped * 100:0}% mapped" : Odds(h);
+            else if (_radar.Length > 0 && _sc.HintSurveyed(_radar, h) >= ScannedShare)   // its survey loop is done (HALE-9 offers no more to it): the ring says so instead of still asking
+            {
+                label.Text = $"scanned: no ice under the strip\n{mapped * 100:0}% mapped"; label.Modulate = DryColour; mat.AlbedoColor = DryColour with { A = 0.45f };
+            }
+            else label.Text = mapped >= 0.02 ? $"{Odds(h)} · {mapped * 100:0}% mapped" : Odds(h);
         }
         foreach (var f in fog.Found)
         {
@@ -240,12 +244,7 @@ public sealed partial class ScoutLayer : Node3D
                 ? $"{Capital(f.Family)}?\nradar: {f.Confidence * 100:0}% sure\n~{f.WaterKg / 1000:#,0} t water (a guess)\nsurvey on foot to be sure"
                 : $"{Capital(f.Family)}\n{f.WaterFraction * 100:0}% ice, {f.DepthM:0.#} m down\n~{f.WaterKg / 1000:#,0} t water";
             if (_finds.TryGetValue(f.Index, out var had)) { had.Text = text; continue; }   // a radar find surveyed on foot: the sure words
-            var label = new Label3D
-            {
-                Text = text,
-                FontSize = 28, PixelSize = 0.001f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = true, FixedSize = true,
-                Modulate = FoundColour, OutlineSize = 8, OutlineModulate = new Color(0, 0, 0, 0.8f), Position = Local(f.X, f.Y, 10f),
-            };
+            var label = new WorldTag { Text = text, Modulate = FoundColour, Priority = 1, Position = Local(f.X, f.Y, 10f) };
             _marks.AddChild(label);
             _finds[f.Index] = label;
             var mat = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = FoundColour with { A = 0.7f }, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, CullMode = BaseMaterial3D.CullModeEnum.Disabled };

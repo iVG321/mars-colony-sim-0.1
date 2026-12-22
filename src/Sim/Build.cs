@@ -130,7 +130,7 @@ public sealed partial class Colony
     void CountWork()
     {
         var m = M;
-        Array.Clear(_wWorkers); Array.Clear(_wBuilders); Array.Clear(_mHaulers); Array.Clear(_mWaiting); Array.Clear(_mInflight);
+        Array.Clear(_wWorkers); Array.Clear(_wSpeed); Array.Clear(_wBuilders); Array.Clear(_mHaulers); Array.Clear(_mWaiting); Array.Clear(_mInflight);
         for (int i = 0; i < _alive.Length; i++)
         {
             int f = _cFor[i];
@@ -140,7 +140,7 @@ public sealed partial class Colony
             if (_cJob[i] == JobBuild)
             {
                 _wBuilders[w]++;
-                if (_cPhase[i] == AtPlace && _cAt[i] == f && _cOut[i]) _wWorkers[w]++;
+                if (_cPhase[i] == AtPlace && _cAt[i] == f && _cOut[i]) { _wWorkers[w]++; _wSpeed[w] += WorkSpeed(i); }
             }
             else if (_cJob[i] == JobHaul)
             {
@@ -226,7 +226,7 @@ public sealed partial class Colony
                 double share = m.WToolsW[w] > 0 ? Share(m.WToolDemand[w]) : 1;
                 double cap = m.WDown[w] ? m.WNeedS[w] : m.WNeedS[w] * MatFrac(w);
                 double was = _bDone[b];
-                _bDone[b] = Math.Min(cap, _bDone[b] + _wWorkers[w] * dt * share);
+                _bDone[b] = Math.Min(cap, _bDone[b] + _wSpeed[w] * dt * share);
                 if (m.WSpoilKg[w] > 0 && _bDone[b] > was) Spoil(w, m.WSpoilKg[w] * (_bDone[b] - was) / m.WNeedS[w]);
             }
             if (_bDone[b] >= m.WNeedS[w] - 1e-6 && (m.WDown[w] || MatsIn(w))) (done ??= new List<int>()).Add(b);
