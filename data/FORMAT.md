@@ -9,7 +9,7 @@ under that much of the other one (parts wait for spares). See the file's own not
 
 ## sounds.json
 
-What the game sounds like (view only): the mix, each sound's files, level and least gap, and which building, vehicle, log line or need plays which. A new building is silent until it has a line under `buildings`. The files are in `game/sound` (see its SOURCES.md).
+What the game sounds like (view only): the mix, each sound's files, level and least gap, and which building, vehicle, log line or need plays which. A new building is silent until it has a line under `buildings`. `groups` are the sliders of Settings > Sound > Fine balance. The files are in `game/sound` (see its SOURCES.md).
 
 ## Buildings: one file per family, `data/buildings/<family>.json`
 

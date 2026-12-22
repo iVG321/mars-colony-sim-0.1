@@ -268,7 +268,7 @@ def _():
     at = 8.2
     for k in (3, 2, 4):
         for _ in range(k):
-            put(x, (1.0 + 0.5 * rng.random()) * plate(rng.uniform(395, 430), 0.4, 9, 0.09), at); at += rng.uniform(0.30, 0.42)
+            put(x, (1.0 + 0.5 * rng.random()) * plate(rng.uniform(395, 430), 0.4, 6, 0.09, 1.5), at); at += rng.uniform(0.30, 0.42)
         at += rng.uniform(0.9, 1.4)
     return x
 
@@ -278,7 +278,7 @@ def _():
     n = 15 * SR
     x = 0.02 * ring_noise(n, band(100, 500, -0.6))
     def ratchet(at, k):
-        for i in range(k): put(x, (0.5 + 0.3 * rng.random()) * plate(1050, 0.08, 6, 0.014), at + i * 0.052)
+        for i in range(k): put(x, (0.5 + 0.3 * rng.random()) * plate(700, 0.08, 5, 0.014, 1.4), at + i * 0.052)
     def driver(at, s):
         m = int(s * SR); t = np.arange(m) / SR
         f = 185 * (1 - np.exp(-t / 0.09)) + 40
@@ -304,7 +304,7 @@ def _():
 @sound("leak", rms_db=-22, loop=True)
 def _():
     n = 7 * SR
-    return (ring_noise(n, band(900, 6500, -0.1)) + 0.7 * ring_noise(n, peak(1750, 9)) + 0.4 * ring_noise(n, peak(2900, 14))) * drift(n, 6, 0.12)
+    return (ring_noise(n, band(700, 3800, -0.3)) + 0.5 * ring_noise(n, peak(1150, 7))) * drift(n, 6, 0.12)
 
 
 # ---- things that happen
@@ -374,14 +374,14 @@ sound("spin_up", -10)(lambda: spin(False))
 def _():
     x = np.zeros(int(1.3 * SR))
     add(x, plate(130, 0.9, 10, 0.16), 0, 1.0); add(x, plate(131, 0.9, 10, 0.14), 0.23, 0.8)
-    for i, f in enumerate((D4, A4)): add(x, bell(f, 0.9, 0.5, 0.3), 0.42 + 0.13 * i, 0.38)
+    for i, f in enumerate((D4, A4)): add(x, glass(f, 0.9, 0.5, 0.3), 0.42 + 0.13 * i, 0.38)
     return room(x, 0.4, 0.2)
 
 
-@sound("broke", -6)
+@sound("broke", -9)
 def _():
     x = np.zeros(int(1.6 * SR))
-    add(x, plate(205, 0.9, 10, 0.2, 0.7), 0, 1.0); add(x, plate(515, 0.5, 9, 0.09, 0.6), 0.11, 0.5); add(x, plate(390, 0.5, 9, 0.08, 0.6), 0.29, 0.35)
+    add(x, plate(190, 0.9, 8, 0.2, 1.2), 0, 1.0); add(x, plate(330, 0.5, 6, 0.09, 1.2), 0.11, 0.5); add(x, plate(270, 0.5, 6, 0.08, 1.2), 0.29, 0.35)
     n = int(1.1 * SR); t = np.arange(n) / SR
     f = 150 * np.exp(-t / 0.55) + 18
     add(x, np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * 0.14 * np.exp(-t / 0.4) + 0.2 * noise(n, band(90, 600, -0.5)) * np.exp(-t / 0.35), 0.04, fade(np.ones(n), 0, 0.5))
@@ -394,7 +394,7 @@ def _():
     m = int(0.03 * SR)
     add(x, noise(m, band(200, 9000, -0.2)) * decay(m, 0.005, 0.0004), 0, 0.5)
     add(x, plate(95, 1.0, 10, 0.22, 0.8), 0.002, 0.9)
-    x += 0.35 * noise(n, band(900, 6500, -0.1)) * np.clip((t - 0.03) / 0.03, 0, 1) * np.exp(-t / 0.75)
+    x += 0.35 * noise(n, band(700, 3800, -0.3)) * np.clip((t - 0.03) / 0.03, 0, 1) * np.exp(-t / 0.75)
     return room(fade(x, 0, 0.2), 0.4, 0.2)
 
 
@@ -429,28 +429,24 @@ def _():
     return room(x, 0.4, 0.12, 80, 1200)
 
 
-# ---- HALE-9's signals: one soft voice, open fifths and a ninth over D (far off and a little lonely, never sour)
-VOICE = "tine"      # tine, glass or breath: three to choose from, the two Ivo does not pick go
+# ---- HALE-9's signals: open fifths and a ninth over D (far off and a little lonely, never sour)
+# Two voices (Ivo, 12-22: "1 or 2"): glass for news and calm notices, a plucked tine for trouble. Neither has partials over the third.
+def fall(x, t, ring, rise): return fade(x * np.exp(-t / ring) * np.sin(np.pi / 2 * np.minimum(1, t / rise)) ** 2, 0, min(0.08, len(t) / SR / 4))
 
 
-def bell(f, dur, ring, bite=0.6):
-    """One note. bite: 0 all warmth, 1 enough edge to be heard over a storm."""
-    t = T(dur)
-    w = 2 * np.pi * f * t
-    if VOICE == "glass":      # a felt mallet on a glass bowl: two bowls hardly apart, so it shimmers
-        x = np.sin(w) + 0.6 * np.sin(w * 1.0025 + 1) + 0.22 * bite * np.sin(2 * w) * np.exp(-t / (0.5 * ring)) + 0.10 * bite * np.sin(3 * w) * np.exp(-t / (0.25 * ring))
-        rise, fall = 0.022, np.exp(-t / ring)
-    elif VOICE == "breath":      # a clay flute: air first, then the note, leaning a little into its pitch
-        lean = 2 * np.pi * np.cumsum(f * (1 - 0.018 * np.exp(-t / 0.05)) + 0.004 * f * np.sin(2 * np.pi * 4.6 * t) * np.clip(t / 0.4, 0, 1)) / SR
-        x = np.sin(lean) + (0.10 + 0.16 * bite) * np.sin(2 * lean) + 0.10 * bite * np.sin(3 * lean) + 0.10 * noise(len(t), peak(f, 5)) + 0.03 * noise(len(t), band(1200, 4000, -0.5)) * np.exp(-t / 0.12)
-        rise, fall = 0.05, np.clip((1.5 * ring - t) / ring, 0, 1) ** 1.6
-    else:      # a plucked steel tine over a wooden box: warm body, a short glint on top
-        x = np.sin(w) + 0.30 * np.sin(w * 0.5) * np.exp(-t / (0.7 * ring)) + (0.10 + 0.20 * bite) * np.sin(2 * w) * np.exp(-t / (0.45 * ring)) + 0.10 * (0.3 + bite) * np.sin(5.4 * w) * np.exp(-t / 0.035)
-        rise, fall = 0.007, np.exp(-t / ring)
-    return fade(x * fall * np.sin(np.pi / 2 * np.minimum(1, t / rise)) ** 2, 0, min(0.08, dur / 4))
+def glass(f, dur, ring, bite=0.6):
+    """A felt mallet on a glass bowl: two bowls hardly apart, so it shimmers. bite: 0 all warmth, 1 enough edge to be heard over a storm."""
+    t = T(dur); w = 2 * np.pi * f * t
+    return fall(np.sin(w) + 0.6 * np.sin(w * 1.0025 + 1) + 0.22 * bite * np.sin(2 * w) * np.exp(-t / (0.5 * ring)) + 0.10 * bite * np.sin(3 * w) * np.exp(-t / (0.25 * ring)), t, ring, 0.022)
 
 
-def tune(notes, dur, wet=0.2, size=0.9, echo=0.28, echo_s=0.33):
+def tine(f, dur, ring, bite=0.6):
+    """A plucked steel tine over a wooden box: warm body, a short soft pluck on top."""
+    t = T(dur); w = 2 * np.pi * f * t
+    return fall(np.sin(w) + 0.30 * np.sin(w * 0.5) * np.exp(-t / (0.7 * ring)) + (0.10 + 0.20 * bite) * np.sin(2 * w) * np.exp(-t / (0.45 * ring)) + 0.07 * (0.3 + bite) * np.sin(3 * w) * np.exp(-t / 0.05), t, ring, 0.007)
+
+
+def tune(bell, notes, dur, wet=0.2, size=0.9, echo=0.28, echo_s=0.33):
     """Notes as (at, pitch, ring, bite, loudness), an echo off the far hills and a soft room round it."""
     x = np.zeros(int(dur * SR))
     for at, f, ring, bite, g in notes:
@@ -463,24 +459,24 @@ def tune(notes, dur, wet=0.2, size=0.9, echo=0.28, echo_s=0.33):
 
 E4, B4, E5 = 329.63, 493.88, 659.26
 # trouble steps down, good news climbs, an emergency rocks between two notes until you look
-sound("warning", -10)(lambda: tune([(0, A4, 0.55, 0.35, 0.9), (0.26, E4, 0.60, 0.3, 0.85), (0.52, FS4, 0.9, 0.25, 0.75)], 2.4))
-sound("alarm", -6)(lambda: tune([(a + b, f, 0.34, 0.9, g) for a in (0, 1.0) for b, f, g in ((0, D5, 1.0), (0.2, A4, 0.9), (0.4, D5, 1.0), (0.6, A4, 0.9))], 2.9, 0.14, 0.5, 0.15))
-sound("goal", -9)(lambda: tune([(0, D4, 0.7, 0.3, 0.8), (0.22, A4, 0.7, 0.3, 0.8), (0.44, B4, 0.7, 0.25, 0.75), (0.66, E5, 0.8, 0.2, 0.7), (1.0, D5, 1.5, 0.2, 0.75)], 4.0))
-sound("clear", -11)(lambda: tune([(0, E4, 0.6, 0.25, 0.7), (0.24, A4, 1.1, 0.2, 0.8)], 2.4))
-sound("birth", -10)(lambda: tune([(0, A4, 0.8, 0.15, 0.7), (0.36, D5, 0.8, 0.12, 0.65), (0.72, FS5, 0.9, 0.1, 0.55), (1.3, E5, 0.9, 0.1, 0.55), (1.66, D5, 1.6, 0.1, 0.65)], 4.8, 0.3, 1.2))
-sound("death", -8)(lambda: tune([(0, D4, 1.2, 0.2, 0.8), (0.9, A3, 1.4, 0.2, 0.9), (1.8, D3 * 1.1225, 1.4, 0.2, 0.9), (2.7, D3, 2.2, 0.15, 1.0)], 7.0, 0.35, 1.5))
+sound("warning", -10)(lambda: tune(tine, [(0, A4, 0.55, 0.35, 0.9), (0.26, E4, 0.60, 0.3, 0.85), (0.52, FS4, 0.9, 0.25, 0.75)], 2.4))
+sound("alarm", -6)(lambda: tune(tine, [(a + b, f, 0.34, 0.9, g) for a in (0, 1.0) for b, f, g in ((0, D5, 1.0), (0.2, A4, 0.9), (0.4, D5, 1.0), (0.6, A4, 0.9))], 2.9, 0.14, 0.5, 0.15))
+sound("goal", -9)(lambda: tune(glass, [(0, D4, 0.7, 0.3, 0.8), (0.22, A4, 0.7, 0.3, 0.8), (0.44, B4, 0.7, 0.25, 0.75), (0.66, E5, 0.8, 0.2, 0.7), (1.0, D5, 1.5, 0.2, 0.75)], 4.0))
+sound("clear", -12)(lambda: tune(glass, [(0, E4, 0.6, 0.25, 0.7), (0.24, A4, 1.1, 0.2, 0.8)], 2.4))
+sound("birth", -10)(lambda: tune(glass, [(0, A4, 0.8, 0.15, 0.7), (0.36, D5, 0.8, 0.12, 0.65), (0.72, FS5, 0.9, 0.1, 0.55), (1.3, E5, 0.9, 0.1, 0.55), (1.66, D5, 1.6, 0.1, 0.65)], 4.8, 0.3, 1.2))
+sound("death", -10)(lambda: tune(glass, [(0, D4, 1.2, 0.2, 0.8), (0.9, A3, 1.4, 0.2, 0.9), (1.8, D3 * 1.1225, 1.4, 0.2, 0.9), (2.7, D3, 2.2, 0.15, 1.0)], 7.0, 0.35, 1.5))
 
 
 # ---- the console: real keys on a metal desk
 def key(f, body, dur=0.09):
     n = int(dur * SR)
-    x = 0.5 * noise(n, band(1200, 6000, -0.3)) * decay(n, 0.0028, 0.0003)
+    x = 0.5 * noise(n, band(900, 3200, -0.4)) * decay(n, 0.0028, 0.0003)
     x += 0.45 * strike([f, f * 1.7, f * 2.9], [0.011, 0.007, 0.004], [1, 0.6, 0.35], dur, 0.0003) + 0.9 * body * strike([172, 246], [0.014, 0.010], [1, 0.5], dur, 0.001)
     return x
 
 
 def click():
-    x = np.zeros(int(0.14 * SR)); f = rng.uniform(1500, 1750)
+    x = np.zeros(int(0.14 * SR)); f = rng.uniform(900, 1050)
     add(x, key(f, 1.0), 0); add(x, key(f * 1.25, 0.3, 0.06), 0.052 + 0.01 * rng.random(), 0.28)      # down, and up again
     return fade(x, 0.0003, 0.02)
 
@@ -499,14 +495,14 @@ def _():
 @sound("refuse", -11)
 def _():
     x = np.zeros(int(0.4 * SR))
-    for at, f in ((0, 196.0), (0.13, 174.6)): add(x, bell(f, 0.2, 0.05, 1.0), at, 1.0); add(x, key(700, 1.0), at, 0.35)
+    for at, f in ((0, 196.0), (0.13, 174.6)): add(x, tine(f, 0.2, 0.05, 1.0), at, 1.0); add(x, key(700, 1.0), at, 0.35)
     return fade(x, 0.0005, 0.05)
 
 
 def lever(up):
     x = np.zeros(int(0.6 * SR))
     add(x, key(780, 1.5), 0, 1.0); add(x, plate(300, 0.25, 7, 0.03), 0.045, 0.35)
-    for at, f in ((0.05, A3 if up else D4), (0.13, D4 if up else A3)): add(x, bell(f, 0.4, 0.13, 0.25), at, 0.3)
+    for at, f in ((0.05, A3 if up else D4), (0.13, D4 if up else A3)): add(x, glass(f, 0.4, 0.13, 0.25), at, 0.3)
     return fade(x, 0.0005, 0.08)
 
 

@@ -28,6 +28,11 @@ public static class GameSettings
     public static float SignalVolume { get; private set; } = 1f;
     public static float UiVolume { get; private set; } = 1f;
     public static bool Muted { get; private set; }
+    /// <summary>The fine balance in %, by the group's id in data/sounds.json; a group that is not here stands at 100. BalanceStandard: the levels it was set against.</summary>
+    static readonly SortedDictionary<string, int> Balance = new(StringComparer.Ordinal);
+    static int BalanceStandard;
+    public const int BalanceMost = 150;
+    public static int BalanceOf(string group) => Balance.GetValueOrDefault(group, 100);
     /// <summary>HALE-9's first lessons: on, and those already learnt.</summary>
     public static bool Lessons { get; private set; } = true;
     public static HashSet<string> LessonsLearnt { get; } = new(StringComparer.Ordinal);
@@ -47,6 +52,8 @@ public static class GameSettings
             SignalVolume = (float)(double)cfg.GetValue("audio", "signals", (double)SignalVolume);
             UiVolume = (float)(double)cfg.GetValue("audio", "interface", (double)UiVolume);
             Muted = (bool)cfg.GetValue("audio", "muted", Muted);
+            BalanceStandard = (int)cfg.GetValue("balance", "standard", 0);
+            if (cfg.HasSection("balance")) foreach (var id in cfg.GetSectionKeys("balance")) if (id != "standard") Balance[id] = Math.Clamp((int)cfg.GetValue("balance", id, 100), 0, BalanceMost);
             Lessons = (bool)cfg.GetValue("game", "lessons", Lessons);
             foreach (var id in ((string)cfg.GetValue("game", "lessons_learnt", "")).Split(',', StringSplitOptions.RemoveEmptyEntries)) LessonsLearnt.Add(id);
         }
@@ -69,6 +76,15 @@ public static class GameSettings
         (Volume, WorldVolume, SignalVolume, UiVolume) = (Math.Clamp(all, 0, 1), Math.Clamp(world, 0, 1), Math.Clamp(signals, 0, 1), Math.Clamp(ui, 0, 1));
         SoundDesk.Current?.Volumes();
     }
+    /// <summary>A slider of the fine balance moved: heard at once, written with SaveSound.</summary>
+    public static void SetBalance(string group, int percent) { Balance[group] = Math.Clamp(percent, 0, BalanceMost); SoundDesk.Current?.Volumes(); }
+    /// <summary>The levels in the data are another set than the saved balance was made for: it is worked in by now, so it starts from 100 again.</summary>
+    public static void BalanceFor(int standard) { if (BalanceStandard != standard) Balance.Clear(); BalanceStandard = standard; }
+    /// <summary>Every volume and the whole balance as the game comes.</summary>
+    public static void StandardSound() { Balance.Clear(); Muted = false; SetVolumes(0.8f, 1, 1, 1); Save(); }
+    /// <summary>All of it in one line, to send to whoever sets the game's own levels.</summary>
+    public static string SoundLine(SoundBook book) => string.Format(Inv, "mars sound v{0}: all {1:0}, world {2:0}, hale9 {3:0}, console {4:0} | ", book.Standard, Volume * 100, WorldVolume * 100, SignalVolume * 100, UiVolume * 100)
+        + string.Join(", ", book.Groups.Select(g => $"{g.Id} {BalanceOf(g.Id)}"));
     public static void SaveSound() => Save();
     public static void SetMuted(bool on) { Muted = on; SoundDesk.Current?.Volumes(); Save(); }
 
@@ -124,6 +140,8 @@ public static class GameSettings
         cfg.SetValue("audio", "signals", (double)SignalVolume);
         cfg.SetValue("audio", "interface", (double)UiVolume);
         cfg.SetValue("audio", "muted", Muted);
+        cfg.SetValue("balance", "standard", BalanceStandard);
+        foreach (var (id, v) in Balance) cfg.SetValue("balance", id, v);
         if (cfg.Save(FilePath) != Error.Ok) GD.PushWarning($"Mars Colony: could not save {FilePath}");
     }
 }
