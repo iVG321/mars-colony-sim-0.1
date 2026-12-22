@@ -315,12 +315,12 @@ public static class Program
             if (outpostBot != null && Math.Floor(snapHour) != Math.Floor(lastHour))
             {
                 outpostBot.Hour(host, tickSnap);
-                if (Math.Floor(tickSnap.Sol) != haulSol) { haulSol = Math.Floor(tickSnap.Sol); outpostBot.Sol(host, tickSnap); }
+                if (Math.Floor(tickSnap.Sol) != haulSol) { haulSol = Math.Floor(tickSnap.Sol); outpostBot.Sol(tickSnap); }
             }
             if (haulBot != null && Math.Floor(snapHour) != Math.Floor(lastHour))
             {
                 haulBot.Hour(host, tickSnap);
-                if (Math.Floor(tickSnap.Sol) != haulSol) { haulSol = Math.Floor(tickSnap.Sol); haulBot.Sol(host, tickSnap); }
+                if (Math.Floor(tickSnap.Sol) != haulSol) { haulSol = Math.Floor(tickSnap.Sol); haulBot.Sol(tickSnap); }
             }
             if (!double.IsNaN(DriveCheckSol) && host.TimeS / host.SolS >= DriveCheckSol) { DriveCheckSol = double.NaN; driveOk = DriveBot.Check(host); }
             int botSlot = (int)Math.Floor(host.TimeS / host.SolS * 4);

@@ -102,9 +102,9 @@ public static partial class Deck
         if (e.Note.Length > 0) man.Add(new DeckRow(e.Note, "", Tone.Calm, e.Note));
         var fleet = new List<DeckRow>();
         foreach (var sh in e.Ships.Where(x => x.State != ShipState.Down).OrderBy(x => x.LandSol))
-            fleet.Add(ShipRow(s, sh));
+            fleet.Add(ShipRow(sh));
         foreach (var sh in e.Ships.Where(x => x.State == ShipState.Down).OrderByDescending(x => x.LandSol).Take(2))
-            fleet.Add(ShipRow(s, sh));
+            fleet.Add(ShipRow(sh));
         return new[]
         {
             new DeckColumn(string.Format(Inv, "{0:0} {1} TO SPEND · DEPOT AND MANIFEST", e.MsHeld, e.Unit), DepotRows(s, e).Concat(man.Prepend(
@@ -149,7 +149,7 @@ public static partial class Deck
         "Drop bought: {0} for {1:0} {2}. Its capsule lands by the cargo pad {3}", d.Label, d.Price, e.Unit, SolClock(s, s.Sol + e.DropSols));
 
 
-    static DeckRow ShipRow(ColonySnapshot s, ShipSnap sh)
+    static DeckRow ShipRow(ShipSnap sh)
     {
         string what = string.Join(", ", (sh.Seats > 0 ? new[] { $"{sh.Seats} crew" } : Array.Empty<string>()).Concat(sh.Cargo.Select(c => $"{c.Count} {c.Label}")));
         return sh.State switch

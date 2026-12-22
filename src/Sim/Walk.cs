@@ -200,7 +200,7 @@ public sealed partial class Colony
             // an ordered stint at a plant ends after its stay; then they pick again like anyone
             if (_cByYou[i] >= 0 && _cJob[i] == JobOperate && _cAt[i] == _cFor[i] && t >= _cStay[i]) _cByYou[i] = -1;
             // a standing order of theirs, picked up again after a load, a meal or the night
-            if (_cJob[i] == JobNone && _cOrderFor[i] >= 0 && _cCarry[i] <= 0 && ContinueOrder(i, t)) { }
+            if (_cJob[i] == JobNone && _cOrderFor[i] >= 0 && _cCarry[i] <= 0 && ContinueOrder(i)) { }
             if (_flPhase != FlareNone && _cCarry[i] <= 0 && !Ordered(i)) TakeShelter(i, t);
             if (BadDay(i) && _cJob[i] == JobNone && !Ordered(i))
             {
@@ -420,7 +420,7 @@ public sealed partial class Colony
             _cRide[i] = veh;
             return (JobDrive, Anchor(veh));
         }
-        if (s0 == s1) return PickOperate(i, site, ownO, int.MaxValue, mask);
+        if (s0 == s1) return PickOperate(site, ownO, int.MaxValue, mask);
         for (int k = s0; k < s1; k++)
         {
             int w = m.SiteWorkList[k];
@@ -436,17 +436,17 @@ public sealed partial class Colony
         if (bestJob == JobNone || m.SiteOpStart[site + 1] > m.SiteOpStart[site])
         {
             // a plant's seat, in a band above the best site work (a site wins a tie: building first)
-            var op = PickOperate(i, site, ownO, bestJob == JobNone ? int.MaxValue : bestBand - 1, mask);
+            var op = PickOperate(site, ownO, bestJob == JobNone ? int.MaxValue : bestBand - 1, mask);
             if (op.Job != JobNone || bestJob == JobNone) return op;
         }
         if (bestJob == JobBuild) _wBuilders[bestW]++; else { _mHaulers[bestMat]++; _cMat[i] = bestMat; }
         return (bestJob, m.WBuilding[bestW]);
     }
 
-    (byte Job, int For) PickOperate(int i, int site, int ownO, int bandAtMost, int mask)
+    (byte Job, int For) PickOperate(int site, int ownO, int bandAtMost, int mask)
     {
         if (M.SiteOpStart[site + 1] == M.SiteOpStart[site] || (mask & (1 << WorkKind.Operate | 1 << WorkKind.Dig)) == 0) return (JobNone, -1);
-        int o = PickPlant(i, site, ownO, bandAtMost, mask);
+        int o = PickPlant(site, ownO, bandAtMost, mask);
         if (o < 0) return (JobNone, -1);
         if (o != ownO) _oCrew[o]++;
         return (JobOperate, M.OBuilding[o]);

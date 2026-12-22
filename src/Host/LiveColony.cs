@@ -17,7 +17,7 @@ public sealed class LiveColony : IDisposable
     readonly ColonyHost _host;
     readonly ConcurrentQueue<Order> _orders = new();
     readonly Thread _thread;
-    readonly double _forecastEveryS;
+    const double ForecastEveryS = 3600;
     volatile bool _running = true;
     volatile Published _latest;
     volatile ForecastSnapshot? _forecast;
@@ -42,11 +42,10 @@ public sealed class LiveColony : IDisposable
     /// <summary>Ticks per real second at 1x.</summary>
     public double TicksPerSecondAt1x { get; }
 
-    public LiveColony(ColonyHost host, double ticksPerSecondAt1x, double forecastEveryHours = 1, string? autosavePath = null)
+    public LiveColony(ColonyHost host, double ticksPerSecondAt1x, string? autosavePath = null)
     {
         _host = host;
         TicksPerSecondAt1x = ticksPerSecondAt1x;
-        _forecastEveryS = forecastEveryHours * 3600;
         _autosavePath = autosavePath;
         _autosaveSol = SolNow;
         _latest = new Published(host.Snapshot(), Stopwatch.GetTimestamp(), 0);
@@ -80,7 +79,8 @@ public sealed class LiveColony : IDisposable
 
     public void Order(Order order) { _orders.Enqueue(order); _wake.Set(); }
 
-    /// <summary>How many of the orders handed in the newest snapshot already shows: a view that watches it redraws its words the moment the order shows, not on its next routine refresh.</summary>
+    /// <summary>How many of the orders handed in the newest snapshot already shows: a view that watches it redraws its words the moment
+    /// the order shows, not on its next routine refresh.</summary>
     public long OrdersInLatest => _latest.Orders;
 
     /// <summary>0 = paused; 1, 3, 6, 10 = the speed ladder.</summary>
@@ -158,7 +158,7 @@ public sealed class LiveColony : IDisposable
             ticksAcc += steps; windowS += realS;
             if (windowS >= 1) { BusyMsPerSecond = busyAcc / windowS; TicksPerSecond = ticksAcc / windowS; busyAcc = ticksAcc = windowS = 0; }
 
-            if (!_forecastBusy && (forecastWanted || _host.TimeS - lastForecastAt >= _forecastEveryS
+            if (!_forecastBusy && (forecastWanted || _host.TimeS - lastForecastAt >= ForecastEveryS
                 && Stopwatch.GetElapsedTime(lastForecastStamp).TotalSeconds >= ForecastSeconds / _host.Data.Spine.ForecastBusyShare))
             {
                 forecastWanted = false; lastForecastAt = _host.TimeS; lastForecastStamp = Stopwatch.GetTimestamp(); _forecastBusy = true;

@@ -82,7 +82,7 @@ public sealed partial class Colony
                 if (!data.Buildings.TryGetValue(p.Kind, out var def) || def.Menu == null || !def.Buildable) return;
                 double rot = ((Math.Round(p.Rot / 90.0) * 90) % 360 + 360) % 360;
                 var stand = layout.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot) { Z = e.Z, Field = e.Field.Length > 0 ? e.Field : null }).ToList();
-                var check = Placement.Check(data, p.Kind, p.X, p.Y, rot, stand, null, _sites.Ground);
+                var check = Placement.Check(data, p.Kind, p.X, p.Y, rot, stand, _sites.Ground);
                 if (!check.Ok) return;
                 // the ground as it is with every order of this tick taken so far (two tiles placed at once make one terrace)
                 var ground = TerrainCheck(data, LandOf(layout), p.Kind, p.X, p.Y, rot, stand, DepositKnown);

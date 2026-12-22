@@ -96,7 +96,7 @@ public static class Loader
                 if (b.Special?.Brings is { } br && (b.Special.Kind != "vehicle_dock" || !vehicles.ContainsKey(br)))
                     throw new DataException($"{b.Id}: brings '{br}': only a vehicle_dock brings a vehicle, and one of data/vehicles.json");
             string techPath = Path.Combine(dataDir, "tech.json");
-            var tech = File.Exists(techPath) ? LoadTech(techPath, buildings, sol) : new TechDef();
+            var tech = File.Exists(techPath) ? LoadTech(techPath, buildings) : new TechDef();
             string sitesPath = Path.Combine(dataDir, "expeditions.json");
             var sites = File.Exists(sitesPath) ? LoadExpeditions(sitesPath, resources) : new ExpeditionsDef();
             foreach (var g in earth.Goals)
@@ -175,7 +175,7 @@ public static class Loader
 
     /// <summary>The tech map (data/tech.json): nodes ordered parents first (a cycle is refused), each building kind's node from its header's
     /// unlock ("none": on no node; a kind in the build menu must name one), the experiments and the lab's levers.</summary>
-    static TechDef LoadTech(string path, IReadOnlyDictionary<string, BuildingDef> buildings, double sol)
+    static TechDef LoadTech(string path, IReadOnlyDictionary<string, BuildingDef> buildings)
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
         var r = doc.RootElement;

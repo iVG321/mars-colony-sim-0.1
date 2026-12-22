@@ -129,7 +129,7 @@ public static class Placement
 
     /// <summary>May a building of this kind stand at (x, y, rot) among the others, on this ground? The first blocker by the largest shortfall.
     /// A kind with sits_on off its ground is refused first after an overlap: no ring matters until it stands on the right ground.</summary>
-    public static PlaceCheck Check(GameData data, string kind, double x, double y, double rot, IEnumerable<Footprint> others, string? skipId = null,
+    public static PlaceCheck Check(GameData data, string kind, double x, double y, double rot, IEnumerable<Footprint> others,
         IReadOnlyList<GroundPatch>? ground = null)
     {
         if (!data.Buildings.TryGetValue(kind, out var d)) return new PlaceCheck(PlaceProblem.Unknown, null, null, 0, 0);
@@ -139,7 +139,7 @@ public static class Placement
             string? busy = null, under = null;
             foreach (var o in others)
             {
-                if (Math.Abs(o.X - x) > 0.01 || Math.Abs(o.Y - y) > 0.01 || o.Id == skipId) continue;
+                if (Math.Abs(o.X - x) > 0.01 || Math.Abs(o.Y - y) > 0.01) continue;
                 if (o.Kind == d.Upgrades && SameTurn(o.Rot, rot)) under = o.Id; else busy = o.Id;
             }
             return under != null && busy == null ? PlaceCheck.Fine : new PlaceCheck(PlaceProblem.NotOver, under != null ? busy : null, d.Upgrades, 0, 0);
@@ -151,7 +151,7 @@ public static class Placement
         double worstShort = 0;
         foreach (var o in others)
         {
-            if (o.Id == skipId || !data.Buildings.TryGetValue(o.Kind, out var od)) continue;
+            if (!data.Buildings.TryGetValue(o.Kind, out var od)) continue;
             if (od.Pressurised) anyRoom = true;
             var (ohx, ohy) = Half(od, o.Rot);
             if (!near && o.Kind == d.NearKind && Gap(x, y, hx, hy, o.X, o.Y, ohx, ohy).Gap <= d.NearM + Eps) near = true;
@@ -277,7 +277,7 @@ public static class Placement
             for (int j = k - 1; j >= 0 && f.X - all[order[j]].X <= 2 * maxReach; j--) near.Add(all[order[j]]);
             for (int j = k + 1; j < order.Length && all[order[j]].X - f.X <= 2 * maxReach; j++) near.Add(all[order[j]]);
             if (data.Buildings.TryGetValue(f.Kind, out var fd) && fd.Upgrades != null) continue;   // it stands where the one before it did
-            var c = Check(data, f.Kind, f.X, f.Y, f.Rot, near, null, ground);
+            var c = Check(data, f.Kind, f.X, f.Y, f.Rot, near, ground);
             // a pressurised building with no pressurised neighbour in reach is a first room: fine. A pad with a tight yard may stand from the
             // start (the scale copies): the yard is asked of what the player places
             if (!c.Ok && c.Problem is not (PlaceProblem.Yard or PlaceProblem.InYard)) return $"{f.Id} ({f.Kind}): {c.Problem}" + (c.BlockerId != null ? $" with {c.BlockerId}, needs {c.NeedM:0.##} m, has {c.GapM:0.##} m" : "");
