@@ -30,7 +30,7 @@ public static partial class Deck
         double cap = b.Stores.Where(x => x.Resource == "water_clean").Sum(x => x.Capacity);
         double load = data.Vehicles[by.Kind].Cargo!.Get("haul_trigger", data.VehicleRules!.Need("haul_trigger")) * Math.Min(by.CargoCapKg, cap);
         if (waits >= load) return by.Waits ?? (by.Trip != VehicleTrip.None ? $"when the {by.Name.ToLowerInvariant()} is back" : "in the morning");
-        return kgPerSol < 1 ? string.Format(Inv, "when {0:0} kg waits", load) : string.Format(Inv, "in ~{0:0.0} sols, when {1:0} kg waits", (load - waits) / kgPerSol, load);
+        return b.Pool is { Frozen: true } || kgPerSol < load / 60 ? string.Format(Inv, "when {0:0} kg waits", load) : string.Format(Inv, "in ~{0:0.0} sols, when {1:0} kg waits", (load - waits) / kgPerSol, load);
     }
 
     /// <summary>Ice wells that want somebody: no power beside one, a pool about to freeze, one that did.</summary>

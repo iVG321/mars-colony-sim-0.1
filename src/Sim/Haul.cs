@@ -204,6 +204,19 @@ public sealed partial class Colony
         StartLeg(v, tEnd);
     }
 
+    // the pickups of this layout, each once, and what each holds when full
+    [NotSaved] Model? _puFor;
+    [NotSaved] int[] _puB = Array.Empty<int>();
+    [NotSaved] double[] _puCap = Array.Empty<double>();
+
+    void Pickups()
+    {
+        if (ReferenceEquals(_puFor, M)) return;
+        var m = M; _puFor = m;
+        _puB = m.HsBuilding.Distinct().ToArray();
+        _puCap = _puB.Select(b => { double c = 0; for (int k = 0; k < m.HsStore.Length; k++) if (m.HsBuilding[k] == b) c += m.SCap[m.HsStore[k]]; return c; }).ToArray();
+    }
+
     /// <summary>Hauls: each idle cargo vehicle at home, by day, with charge and daylight for the trip, takes the fullest pickup nobody else is
     /// on that holds rules.haul_trigger of its load, if the site has room for the load.</summary>
     void HaulWants(double tEnd)
@@ -214,7 +227,8 @@ public sealed partial class Colony
         if (crewHeld && !(FlareHold && !StormHold)) return;
         bool night = IsNight(LocalHourAt(tEnd));
         int nr = m.ResId.Length;
-        double toDarkS = ToDarkS(tEnd);
+        Pickups();
+        double toDarkS = double.NaN;
         for (int turn = 0; turn < 2 * VehicleCount; turn++)
         {
             // the driverless ones pick first: a load they can fetch is a day a driver keeps
@@ -237,13 +251,11 @@ public sealed partial class Colony
                 continue;
             }
             int best = -1; double bestPile = 0;
-            for (int h = 0; h < m.HsStore.Length; h++)
+            for (int h = 0; h < _puB.Length; h++)
             {
-                int b = m.HsBuilding[h];
-                if (b == best || m.BSite[b] != _vSite[v] || Stopped(b)) continue;
-                double pile = PileKg(b);
-                double pileCap = 0;
-                for (int k = 0; k < m.HsStore.Length; k++) if (m.HsBuilding[k] == b) pileCap += m.SCap[m.HsStore[k]];
+                int b = _puB[h];
+                if (m.BSite[b] != _vSite[v] || Stopped(b)) continue;
+                double pile = PileKg(b), pileCap = _puCap[h];
                 if (pile < trigger * Math.Min(room, pileCap) || pile <= bestPile || !SameLoad(v, b)) continue;
                 if (def.KeepsToTracks && !TrackLeads(v, b)) { if (_vWait.Length <= v || _vWait[v] == WaitNone) Waits(v, WaitTrack, b); continue; }
                 bool taken = false;
@@ -268,6 +280,7 @@ public sealed partial class Colony
             double needJ = d * (empty.FlatJPerM + full.FlatJPerM) / eta;
             double timeS = 2 * d / empty.Speed + load / cargo.Need("load_kg_h") * 3600 + load / cargo.Need("unload_kg_h") * 3600;
             if (def.Battery != null && _vCharge[v] - VR.Need("reserve_frac") * BatteryJ(def) < needJ) { Waits(v, WaitCharge, best); continue; }
+            if (double.IsNaN(toDarkS)) toDarkS = ToDarkS(tEnd);
             if (timeS > toDarkS && !def.DrivesAtNight) { Waits(v, WaitDark, best); continue; }
             if (_vWait.Length > v) _vWait[v] = WaitNone;
             _vTrip[v] = TripHaul; _vHaul[v] = HaulOut; _vHaulFrom[v] = m.BId[best]; _vHaulTo[v] = m.BId[to]; _vHaulT[v] = tEnd; _vWhy[v] = 0;
