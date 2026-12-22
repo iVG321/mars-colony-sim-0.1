@@ -52,7 +52,12 @@ public sealed partial class Colony
         _skFor = o._skFor; _skRooms = o._skRooms; _skM2 = o._skM2; // replaced whole
     }
 
-    void RelayoutHull(int[] bMap) { for (int h = 0; h < _hoB.Length; h++) _hoB[h] = bMap[_hoB[h]]; for (int k = 0; k < _moB.Length; k++) _moB[k] = bMap[_moB[k]]; }   // a holed room is never taken down
+    /// <summary>A relayout: holes and closed rooms (Mothball.cs) follow their building. A room with air in it is never taken down, so it is always there.</summary>
+    void RelayoutHull(int[] bMap)
+    {
+        for (int h = 0; h < _hoB.Length; h++) _hoB[h] = bMap[_hoB[h]];
+        for (int k = 0; k < _moB.Length; k++) _moB[k] = bMap[_moB[k]];
+    }
 
     /// <summary>Building b has a hole that is not mended and refilled yet, or is closed up (Mothball.cs): nobody goes in.</summary>
     bool Holed(int b) => _hoB.Length > 0 && b >= 0 && Array.IndexOf(_hoB, b) >= 0 || _moB.Length > 0 && b >= 0 && Array.IndexOf(_moB, b) >= 0;
