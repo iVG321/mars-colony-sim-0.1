@@ -355,7 +355,7 @@ public sealed class Terrain
         return new TerrainSurface(Math.Max(floor, gs.Floor), Math.Max(rim, gs.Rim), Math.Max(rock, gs.Rock), dune, patterned, cell, gs.Ejecta, gs.Sand);
     }
 
-    private static double Smooth(double a, double b, double v)
+    internal static double Smooth(double a, double b, double v)
     {
         double t = Math.Clamp((v - a) / (b - a), 0, 1);
         return t * t * (3 - 2 * t);
@@ -487,9 +487,9 @@ public sealed class Terrain
 
     private static int Count(SplitMix64 rng, TerrainRange r) => (int)Math.Floor(rng.Uniform(r.Min, r.Max + 1));
 
-    private static double Draw(SplitMix64 rng, TerrainRange r) => rng.Uniform(r.Min, r.Max);
+    internal static double Draw(SplitMix64 rng, TerrainRange r) => rng.Uniform(r.Min, r.Max);
 
-    private static (double X, double Y) Direction(SplitMix64 rng)
+    internal static (double X, double Y) Direction(SplitMix64 rng)
     {
         while (true)
         {

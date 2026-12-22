@@ -1,4 +1,5 @@
 using MarsColony.Data;
+using static MarsColony.World.Terrain;
 
 namespace MarsColony.World;
 
@@ -235,12 +236,6 @@ public sealed class DepositMap
 
     /// The fraction inside a deposit: from the soil around it up to the deposit's own at its heart (a soft edge a third of the way in).
     private static double Inside(WaterDeposit d, double soil, double v) => soil + (Math.Max(soil, d.WaterFraction) - soil) * Smooth(0.02, 0.35, v);
-
-    private static double Smooth(double a, double b, double v)
-    {
-        double t = Math.Clamp((v - a) / (b - a), 0, 1);
-        return t * t * (3 - 2 * t);
-    }
 
     /// The rich buried ice sheet (ice mine 2026-12-08; ice map 2026-12-10: exactly one): on the guaranteed small crater's floor when the ground has
     /// one, else on a wide enough crater floor in the ring, else on the open plain. It holds centuries of water (it never runs out in play). Hidden

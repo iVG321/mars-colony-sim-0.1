@@ -1,4 +1,5 @@
 using MarsColony.Data;
+using static MarsColony.World.Terrain;
 
 namespace MarsColony.World;
 
@@ -192,12 +193,5 @@ public sealed class Relief
             if (n > 1 - _p.RockFieldShare) return true;
         }
         return false;
-    }
-
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
-    private static double Smooth(double a, double b, double v)
-    {
-        double t = Math.Clamp((v - a) / (b - a), 0, 1);
-        return t * t * (3 - 2 * t);
     }
 }

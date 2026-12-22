@@ -1,4 +1,5 @@
 using MarsColony.Data;
+using static MarsColony.World.Terrain;
 
 namespace MarsColony.World;
 
@@ -40,12 +41,6 @@ public sealed class IceField
             f *= 2.03;
         }
         return sum / norm;
-    }
-
-    private static double Smooth(double a, double b, double v)
-    {
-        double t = Math.Clamp((v - a) / (b - a), 0, 1);
-        return t * t * (3 - 2 * t);
     }
 
     /// The shallow icy soil's water fraction at a point (world metres).

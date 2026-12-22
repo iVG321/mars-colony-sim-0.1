@@ -1,4 +1,5 @@
 using MarsColony.Data;
+using static MarsColony.World.Terrain;
 
 namespace MarsColony.World;
 
@@ -596,23 +597,6 @@ public sealed class Ground
             }
         }
         return (floor, rim, ejecta, rock, sandW, poly, cell);
-    }
-
-    private static double Smooth(double a, double b, double v)
-    {
-        double t = Math.Clamp((v - a) / (b - a), 0, 1);
-        return t * t * (3 - 2 * t);
-    }
-
-    private static double Draw(SplitMix64 rng, TerrainRange r) => rng.Uniform(r.Min, r.Max);
-
-    private static (double X, double Y) Direction(SplitMix64 rng)
-    {
-        while (true)
-        {
-            double x = rng.Uniform(-1, 1), y = rng.Uniform(-1, 1), n2 = x * x + y * y;
-            if (n2 > 0.01 && n2 <= 1) { double n = Math.Sqrt(n2); return (x / n, y / n); }
-        }
     }
 
     public static string Reason(GroundKind k) => k switch
