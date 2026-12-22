@@ -651,7 +651,7 @@ public static partial class Deck
         }
         var where = card.Lines.Where(l => !l.StartsWith("O2 ", StringComparison.Ordinal)).Select(l => new DeckRow(l, "")).ToList();
         Tone tone = !c.Alive ? Tone.Critical : card.Why.StartsWith("Low", StringComparison.Ordinal) || card.Why.StartsWith("Stuck", StringComparison.Ordinal) ? Tone.Warning
-            : c.ByYou ? Tone.Notice : Tone.Good;
+            : c.ByYou || !double.IsNaN(c.BadDayEndS) ? Tone.Notice : Tone.Good;
         var work = new List<DeckRow>();
         for (int w = 0; w < WorkKind.Names.Length; w++)
             work.Add(new DeckRow(Cap(WorkKind.Names[w]), Level(c.Priorities.Count > w ? c.Priorities[w] : WorkKind.Normal), Tone.Calm,

@@ -77,7 +77,9 @@ public sealed partial class Colony
             }
             if (best < 0) continue;
             _uCrew[best]++;
-            _cJob[i] = JobUse; _cFor[i] = _cGoal[i] = m.UBuilding[best]; _cPick[i] = -1; _cStay[i] = double.PositiveInfinity;
+            int spot = 0; // the first spot nobody holds: where they stand in the room
+            for (int k = 0; k < _cJob.Length; k++) if (k != i && _alive[k] && _cJob[k] == JobUse && _cFor[k] == m.UBuilding[best] && _cPick[k] == spot) { spot++; k = -1; }
+            _cJob[i] = JobUse; _cFor[i] = _cGoal[i] = m.UBuilding[best]; _cPick[i] = spot; _cStay[i] = double.PositiveInfinity;
             return true;
         }
         return false;

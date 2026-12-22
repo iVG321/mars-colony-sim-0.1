@@ -529,6 +529,8 @@ public sealed partial class Colony
         }
         if (m.BIndoor[b])
         {
+            if (_cJob[i] == JobUse && b == _cFor[i] && _cPick[i] >= 0 && m.BUse[b] is var use and >= 0) // washing, working out: the room's own spots, in a row
+                return (bx + hx * 0.55 * (m.USeats[use] > 1 ? 2.0 * _cPick[i] / (m.USeats[use] - 1) - 1 : 0), by + hy * 0.5);
             bool alongX = hx >= hy;
             int place = m.BPlace[b];
             if (place >= 0 && m.PSeats[place] >= _bunkGridSeats)

@@ -407,8 +407,8 @@ public static class Program
             foreach (var g in s.Colonists.Where(c => c.Alive).SelectMany(c => c.Traits.Select(t => (t.Label, c.Mood, c.MoodTo))).GroupBy(x => x.Label).OrderBy(g => g.Key, StringComparer.Ordinal))
                 Console.WriteLine(string.Format(Inv, "    {0}: {1} people, mood {2:0.00}, heading for {3:0.00}", g.Key, g.Count(), g.Average(x => x.Mood), g.Average(x => x.MoodTo)));
         if (whyAll)
-            foreach (var c in s.Colonists.Where(c => c.Alive).OrderBy(c => c.Mood).Take(4))
-                Console.WriteLine($"    {c.Name} ({string.Join(", ", c.Traits.Select(t => t.Label))}): {Deck.MoodLine(s, c)}");
+            foreach (var c in s.Colonists.Where(c => c.Alive).OrderBy(c => c.Mood).Where((c, k) => k < 4 || k == s.Crew.Alive - 1 || c.Job == CrewJob.Use || !double.IsNaN(c.BadDayEndS)))
+                Console.WriteLine($"    #{c.Index} {c.Name}, {Deck.Status(c, s.TimeS)} ({string.Join(", ", c.Traits.Select(t => t.Label))}): {Deck.MoodLine(s, c)}");
         Console.WriteLine("  crew doing: " + string.Join(", ", s.Colonists.Where(c => c.Doing != CrewDoing.Dead).GroupBy(c => c.Doing).OrderByDescending(g => g.Count()).Select(g => $"{g.Count()} {g.Key}")));
         if (s.Earth is { } e)
         {
