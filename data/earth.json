@@ -155,12 +155,13 @@
       "kit:protein_plant": { "count": 0, "price": 36, "note": "Food for about nineteen on 19 kW, once a reactor stands: the third ship drops the first one off. About 1.8x the catalogue's 20 (lever)" },
       "kit:ice_drill": { "count": 1, "price": 11, "note": "Water from the icy patch, for a colony that landed without a drill or wants a second. About 1.8x the catalogue's 6 (lever)" },
       "kit:ice_melter": { "count": 1, "price": 7, "note": "The drill's other half. About 1.8x the catalogue's 4 (lever)" },
-      "kit:smelter": { "count": 0, "price": 32, "note": "A second smelter: the first ship leaves none, the second one. About 1.8x the catalogue's 18 (lever). The old game built its smelters on Mars; here the kit is the Earth core" }
+      "kit:smelter": { "count": 0, "price": 32, "note": "A second smelter: the first ship leaves none, the second one. About 1.8x the catalogue's 18 (lever). The old game built its smelters on Mars; here the kit is the Earth core" },
+      "kit:water_recycler": { "count": 1, "price": 22, "note": "A second water recycler (12-22): the tight start has none, and with a wash station the base's own falls behind at about 12 people. About 1.8x the catalogue's 12 (lever)" }
     },
     "restock": [
       { "spares_crate": 2, "food_pallet": 1, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:amine_scrubber": 1 },
       { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 1, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:wash_station": 1, "kit:gym": 1, "kit:surface_reactor": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 },
-      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 1, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1 },
+      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 1, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:water_recycler": 1 },
       { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 1, "kit:battery_bank": 1, "kit:wash_station": 1, "kit:gym": 1, "kit:surface_reactor": 1, "kit:fission_plant": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 }
     ],
     "restock_note": "One entry per ship of a window, in the order of windows.lands_sol: what that ship leaves at the depot as it passes, the sol its cargo lands. The founding window's come at sols 52, 120, 250 and 400; a later window's ship that carries nothing for the colony does not fly and leaves nothing. Lines of stock only. Counts are levers"

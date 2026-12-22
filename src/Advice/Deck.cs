@@ -325,24 +325,17 @@ public static partial class Deck
             if (f.AirSols is { } a && Show(a)) needs.Add(new Need($"Air runs out in {Sols(a)}", f.AirWhat ?? "", Clock(a), f.AirCell ?? "o2", null));
             // food and water: said with what answers it as far ahead as the forecast sees (a plant takes tens of sols to pay for, bring and raise);
             // deaths of it ahead carry the button on their own row. A short forecast (a big colony's) is carried on at its own rate, ships' cargo counted
-            void Supply(double? at, double endKg, double fall, string cell, string res, string verb, DeathCause of)
+            void Supply(string cell, string res, string verb, DeathCause of)
             {
-                bool carried = at == null;
-                if (carried && fall > 1e-9)
-                {
-                    double x = f.HorizonSols + endKg / fall;
-                    foreach (var sh in s.Earth?.Ships.Where(z => z.State != ShipState.Down && !z.CargoDown).OrderBy(z => z.LandSol) ?? Enumerable.Empty<ShipSnap>())
-                        if (sh.LandSol - f.StartSol is var land && land > f.HorizonSols && land <= x) x += sh.Cargo.Where(c => c.Resource == res).Sum(c => c.Kg) / fall;
-                    if (x <= data.Hints.StockLeadSols) at = x;
-                }
+                var (at, carried) = StockOutSols(s, f, data, res);
                 if (at is not { } sols || OnShipRow(sols)) return;
-                var offer = f.DeathCause == of ? new Offer(null, null, "") : SupplyOffer(s, data, Stores(s), res);
+                var offer = f.DeathCause == of ? new Offer(null, null, "") : SupplyOffer(s, f, data, Stores(s), res);
                 if (offer.Press != null || !carried && Near(sols, data))
                     needs.Add(offer.On(new Need($"{NameOf(InCell(s, cell), 0)} {verb} in {(carried ? "about " : "")}{Sols(sols)}",
                         string.Format(Inv, "sol {0}{1}", SolDay(s, f.StartSol + sols), carried ? " at the present rate" : ""), Clock(sols), cell, null)));
             }
-            Supply(f.WaterSols, f.WaterEndKg, f.WaterFallKgSol, "water", "water_clean", "runs dry", DeathCause.Thirst);
-            Supply(f.FoodSols, f.FoodEndKg, f.FoodFallKgSol, "food", "food", "runs out", DeathCause.Hunger);
+            Supply("water", "water_clean", "runs dry", DeathCause.Thirst);
+            Supply("food", "food", "runs out", DeathCause.Hunger);
             if (f.BatteryEmptySols is { } be && Near(be, data)) needs.Add(new Need($"Battery empty in {Sols(be)}", "everything but life support goes dark first", Clock(be), "battery", null));
             needs.AddRange(FloorNeeds(s, f));
             // a dug patch running out: loud inside the forecast, a quiet heads-up within twice its length (carried on at this rate)

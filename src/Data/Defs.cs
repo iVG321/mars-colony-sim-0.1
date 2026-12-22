@@ -420,6 +420,13 @@ public sealed class HintsDef
     public double ComfortPerSpot { get; init; } = 10;
     public double ComfortKeepMs { get; init; } = 7;
     public double SaveAheadSols { get; init; } = 60;
+    /// <summary>What Mission Support is for, first things first (Advice/DeckSaving.cs), and where a purpose stands in it.</summary>
+    public IReadOnlyList<string> SaveOrder { get; init; } = Purposes;
+    public int SaveRank(string purpose) { for (int i = 0; i < SaveOrder.Count; i++) if (SaveOrder[i] == purpose) return i; return SaveOrder.Count; }
+    /// <summary>The purposes HALE-9 knows.</summary>
+    public static readonly string[] Purposes = { "air", "water", "power", "food", "bunks", "shelter", "leads", "steel", "comfort", "spare" };
+    /// <summary>How often one person washes, a sol, with a wash station here.</summary>
+    public double WashesPerSol { get; init; } = 1;
     public IReadOnlyList<string> DepotPickStorm { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> DepotPick { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> StormPlace { get; init; } = Array.Empty<string>();
@@ -460,7 +467,7 @@ public sealed class HintsDef
     public double MetalMoreSols { get; init; }
     public IReadOnlyList<string> MetalKinds { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> MetalWants { get; init; } = Array.Empty<string>();
-    /// <summary>By gas (o2, co2): the kinds offered when the crew would die of it.</summary>
+    /// <summary>By what the machines must keep pace with the crew on (o2, co2, water_dirty): the kinds offered when they do not.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> AirKinds { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
     /// <summary>By crew store (food, water_clean): the buildings that make it, offered when it runs out ahead, in order.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> StockKinds { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
