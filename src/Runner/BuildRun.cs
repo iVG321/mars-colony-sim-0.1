@@ -43,7 +43,7 @@ static class BuildRun
         {
             h.Step();
             var s = h.Snapshot();
-            foreach (var (id, name) in sites)
+            foreach (var (id, _) in sites)
             {
                 if (standing.ContainsKey(id)) continue;
                 var b = s.Buildings.FirstOrDefault(x => x.Id == id);

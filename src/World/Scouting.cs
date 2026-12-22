@@ -2,14 +2,14 @@ using MarsColony.Data;
 
 namespace MarsColony.World;
 
-/// <summary>One orbital hint as the player sees it, in sim metres (x east, y north): a fuzzy circle, its signal strength (0 weak to 3
-/// strong) and the honest odds that ice lies under it. DepositIndex is the deposit under it (an index into <see cref="Scouting.Deposits"/>),
+/// <summary>One orbital hint as the player sees it, in sim metres (x east, y north): a fuzzy circle and the honest odds
+/// that ice lies under it. DepositIndex is the deposit under it (an index into <see cref="Scouting.Deposits"/>),
 /// or -1 for a false hint; the view never shows it until the ground is surveyed.</summary>
-public sealed record HintSpot(int Id, double X, double Y, double RadiusM, int Signal, double Odds, int DepositIndex);
+public sealed record HintSpot(int Id, double X, double Y, double RadiusM, double Odds, int DepositIndex);
 
 /// <summary>One hidden water deposit in sim metres: its family as the design names it ("icy regolith" near, dug and hauled; "buried
 /// glacier" far, a drill outpost later), the old generator's type, and the old record (map frame) for its shape.</summary>
-public sealed record DepositSpot(int Index, double X, double Y, double RadiusM, string Family, string Type, double WaterFraction, double DepthM,
+public sealed record DepositSpot(double X, double Y, double RadiusM, string Family, string Type, double WaterFraction, double DepthM,
     double WaterKg, WaterDeposit Shape);
 
 /// <summary>
@@ -58,7 +58,7 @@ public sealed class Scouting
         ulong dSeed = seed + d.Get("rng_offsets.deposits").UInt64();
         var field = new IceField(IceFieldParams.FromData(d), dSeed * 0x9E3779B97F4A7C15UL, terrain);
         var p = DepositParams.FromData(d);
-        Map = new DepositMap(terrain.World, p, w.MapX(hubX), w.MapY(hubY), dSeed, seed + d.Get("rng_offsets.scouted").UInt64(), 0, field);
+        Map = new DepositMap(terrain.World, p, w.MapX(hubX), w.MapY(hubY), dSeed, seed + d.Get("rng_offsets.scouted").UInt64(), field);
         double floorShare = d.Number("deposits.sheet_floor_share", "1");
         var ice = terrain.Ground.IceCrater;
         var craters = terrain.Ground.Craters.Where(c => !c.Pit).Select(c => (c.X, c.Y, c.RadiusM * floorShare)).ToList();
@@ -67,7 +67,7 @@ public sealed class Scouting
 
         var deps = new List<DepositSpot>();
         foreach (var dep in Map.Deposits)
-            deps.Add(new DepositSpot(deps.Count, w.SimX(dep.X), w.SimY(dep.Y), dep.RadiusM, dep.Type == DepositMap.IcySoil ? IcyRegolith : BuriedGlacier,
+            deps.Add(new DepositSpot(w.SimX(dep.X), w.SimY(dep.Y), dep.RadiusM, dep.Type == DepositMap.IcySoil ? IcyRegolith : BuriedGlacier,
                 dep.Type, dep.WaterFraction, dep.DepthM, dep.WaterKg, dep));
         Deposits = deps;
 
@@ -90,7 +90,7 @@ public sealed class Scouting
             int b = weights.Length - 1;
             for (int k = 0; k < weights.Length; k++) { acc += weights[k]; if (u < acc) { b = k; break; } }
             int di = h.DepositId is int id ? deps.FindIndex(x => x.Shape.Id == id) : -1;
-            hints.Add(new HintSpot(h.Id, w.SimX(h.X), w.SimY(h.Y), h.RadiusM, b, SignalOdds[b], di));
+            hints.Add(new HintSpot(h.Id, w.SimX(h.X), w.SimY(h.Y), h.RadiusM, SignalOdds[b], di));
         }
         Hints = hints;
     }

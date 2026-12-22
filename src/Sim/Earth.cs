@@ -134,8 +134,7 @@ public sealed partial class Colony
     /// <summary>When window w launches: its first ship's fast transfer before that ship lands. The manifest closes then.</summary>
     public double LaunchS(int w) => WindowStartS(w) + _e.LandsSol[0] * M.SolS - _e.CrewTransitS;
 
-    /// <summary>The next window to launch and when; the seats on its manifest.</summary>
-    public int NextWindow => _window;
+    /// <summary>The seats on the next window's manifest.</summary>
     public int ManifestSeats
     {
         get
@@ -259,11 +258,17 @@ public sealed partial class Colony
         PutInNet(n, ms); _msIn += ms;
     }
 
+    int StandingOf(string kind)
+    {
+        int n = 0;
+        for (int b = 0; b < M.BuildingCount; b++) if (M.BKind[b] == kind && M.BState[b] == LayoutEntry.Standing) n++;
+        return n;
+    }
+
     // ---- the tick's step (apply phase, before the walk: crew who land this tick walk this tick)
 
     void EarthStep(double t)
     {
-        var m = M;
         // launch: the window's ships leave with the manifest, seats only on Earth's yes
         if (t >= LaunchS(_window)) Launch();
         // landings: a ship whose time has come lands, or parks while there is no room for its crew; parked ones look again each hour
@@ -459,11 +464,7 @@ public sealed partial class Colony
             var d = goals[g];
             bool met;
             if (d.Built != null)
-            {
-                int n = 0;
-                for (int b = 0; b < m.BuildingCount; b++) if (m.BKind[b] == d.Built && m.BState[b] == LayoutEntry.Standing) n++;
-                met = n >= d.Count;
-            }
+                met = StandingOf(d.Built) >= d.Count;
             else if (d.Made != null) { int r = Array.IndexOf(m.ResId, d.Made); met = r >= 0 && _made[r] >= d.Kg; }
             else if (d.Found != null) met = Found(d.Found);
             else if (d.Sites > 0) met = SitesHome() >= d.Sites;
@@ -505,9 +506,7 @@ public sealed partial class Colony
             double have, need; string unit;
             if (d.Built != null)
             {
-                int n = 0;
-                for (int b = 0; b < m.BuildingCount; b++) if (m.BKind[b] == d.Built && m.BState[b] == LayoutEntry.Standing) n++;
-                have = n; need = d.Count; unit = "";
+                have = StandingOf(d.Built); need = d.Count; unit = "";
             }
             else if (d.Made != null) { int r = Array.IndexOf(m.ResId, d.Made); have = r >= 0 ? _made[r] : 0; need = d.Kg; unit = "kg"; }
             else if (d.Found != null) { have = Found(d.Found) ? 1 : 0; need = 1; unit = "found"; }
@@ -519,7 +518,6 @@ public sealed partial class Colony
             goals.Add(new GoalSnap(d.Id, d.Label, d.Pays, st, when, have, need, unit));
         }
         var ships = new List<ShipSnap>(_shState.Length);
-        double fleetKg = 0; int fleetSeats = 0;
         for (int s = 0; s < _shState.Length; s++)
         {
             var cargo = new List<CargoLineSnap>();
@@ -532,19 +530,16 @@ public sealed partial class Colony
             bool empty = _shState[s] == ShipDown && _shDownS[s] < 0; // a ship that never flew (nothing aboard)
             if (empty) continue;
             var state = (ShipState)_shState[s];
-            if (state != ShipState.Down) { if (!_shCargoDown[s]) fleetKg += cargo.Sum(c => c.Kg); fleetSeats += _shSeats[s]; }
             double left = state == ShipState.Parked ? Math.Max(0, (e.OrbitSuppliesS - (_time - _shParkS[s])) / m.SolS) : 0;
-            ships.Add(new ShipSnap(s, e.Ships[_shWave[s]].Label, _shWindow[s], _shWave[s], state, _shLandS[s] / m.SolS,
+            ships.Add(new ShipSnap(s, e.Ships[_shWave[s]].Label, _shWindow[s], state, _shLandS[s] / m.SolS,
                 _shParkS[s] >= 0 ? _shParkS[s] / m.SolS : -1, left, _shSeats[s], cargo, _shX[s], _shY[s], _shWhy[s])
             { CargoDown = _shCargoDown[s], CrowdedSol = _shCrowdS[s] >= 0 ? _shCrowdS[s] / m.SolS : -1, LandWord = _shVerAt[s] >= 0 ? _shVerWhy[s] : "" });
         }
         var manifest = new List<ManifestLineSnap>(_manItem.Length);
-        double manKg = 0;
         for (int i = 0; i < _manItem.Length; i++)
         {
             var it = e.Catalogue[_manItem[i]];
             manifest.Add(new ManifestLineSnap(_manItem[i], it.Label, _manCount[i], it.Price, it.Seat, it.Kg));
-            manKg += it.Kg * _manCount[i];
         }
         var depot = DepotSnapshot();
         var cat = e.CatalogueOrder.Select(id => { var it = e.Catalogue[id]; return new CatalogueSnap(id, it.Label, it.Price, it.Seat, it.Kg); }).ToList();
@@ -553,7 +548,6 @@ public sealed partial class Colony
             Unit = m.Data.Resources[e.MsResource].Unit, MsHeld = MsNow(), Goals = goals, Ships = ships, Manifest = manifest, Catalogue = cat,
             NextWindow = _window, LaunchSol = LaunchS(_window) / m.SolS, LaunchHeld = LaunchHeldByParked, Note = _earthNote,
             ManifestSeats = ManifestSeats, SeatFor = _seatFor, SeatOk = _seatOk, SeatWhy = _seatWhy,
-            ManifestKg = manKg, FleetCargoKg = fleetKg, FleetSeats = fleetSeats,
             Depot = depot.Lines, Drops = depot.Drops, DepotNote = _dpNote, BunksFree = BunksFreeOn(0), DropSols = e.DepotDropS / m.SolS, DescentSols = e.DepotDescentS / m.SolS,
         };
     }

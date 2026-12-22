@@ -8,7 +8,7 @@ namespace MarsColony.Advice;
 public static partial class Deck
 {
     /// <summary>What is happening, near the top of what needs you.</summary>
-    static IEnumerable<Need> TroubleNeeds(ColonySnapshot s, GameData data) => HoleNeeds(s, data).Concat(FlareNeeds(s, data));
+    static IEnumerable<Need> TroubleNeeds(ColonySnapshot s, GameData data) => HoleNeeds(s).Concat(FlareNeeds(s, data));
 
     /// <summary>Getting ready for the next one: quiet notices with a button, under every other hint.</summary>
     static IEnumerable<Need> TroubleHints(ColonySnapshot s, GameData data)
@@ -18,7 +18,7 @@ public static partial class Deck
 
     // ---- hull punctures -------------------------------------------------------------------------------------------
 
-    static IEnumerable<Need> HoleNeeds(ColonySnapshot s, GameData data)
+    static IEnumerable<Need> HoleNeeds(ColonySnapshot s)
     {
         foreach (var h in s.Holes)
         {

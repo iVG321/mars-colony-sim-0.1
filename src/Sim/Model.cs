@@ -179,7 +179,7 @@ internal sealed class Model
     // air volumes' heat (Heat part on a pressurised building): one per volume
     public readonly int[] VBuilding, VSite;
     public readonly double[] VUA, VCap, VHeaterW, VRadM2, VEps, VApproach, VPumpW;
-    public readonly int[] VDemandLs, VDemandComfort, VDemandPump; // -1 if none
+    public readonly int[] VDemandComfort, VDemandPump; // -1 if none
     public int VolumeCount => VBuilding.Length;
     public readonly int[] SiteHomeVolume;  // the volume of the site's first home, -1 if none (the fallback home of a colonist with no bed)
     public readonly double[] VDamp;        // per volume: the share of the outside air's swing its walls see (1 on the surface, less under cover)
@@ -231,7 +231,7 @@ internal sealed class Model
 
     // vehicle docks (special vehicle_dock, the charging pad): where a vehicle stands and charges; its draw is a demand in band_of.rover_charging
     public readonly int[] DkBuilding, DkSite, DkDemand;
-    public readonly double[] DkChargeW, DkBayM;
+    public readonly double[] DkChargeW;
     public readonly int[] BDock;                       // per building: its dock index, -1 if none
 
     // demand template: converter inputs first (contiguous per converter), then places, crew, airlocks
@@ -270,7 +270,7 @@ internal sealed class Model
         int order = 0;
         foreach (var rd in data.Resources.Values)
             labels[rd.Id] = new ResourceLabel(rd.Id, rd.Name, rd.Name.Length > 1 && char.IsLower(rd.Name[1]) ? char.ToLowerInvariant(rd.Name[0]) + rd.Name[1..] : rd.Name,
-                rd.Store, rd.Unit, rd.Tip, rd.Cell, order++);
+                rd.Store, rd.Tip, rd.Cell, order++);
         Labels = labels;
         Sigma = data.Law("stefan_boltzmann"); SinkK = data.Law("radiator_sink_k"); CrewHeatW = data.Crew.Need("heat_w");
 
@@ -344,7 +344,6 @@ internal sealed class Model
         var vDamp = new List<double>();
         var vRad = new List<double>(); var vEps = new List<double>(); var vApp = new List<double>(); var vPump = new List<double>();
         var wpB = new List<int>(); var wpName = new List<string>(); var wpKey = new List<string>(); var wpLife = new List<double>(); var wpSp = new List<double>(); var wpRep = new List<double>();
-        double regolithK = data.Law("regolith_conductivity");
         var panels = new List<(int B, string Serves, double Reach, double ShedW)>();
         var bX = new List<double>(); var bY = new List<double>(); var bRot = new List<double>(); var bHx = new List<double>(); var bHy = new List<double>();
         var bIndoor = new List<bool>(); var bField = new List<bool>(); var bFieldOf = new List<string>(); var bSwitch = new List<bool>(); var bAirlock = new List<int>();
@@ -370,7 +369,7 @@ internal sealed class Model
         var gA = new List<double>(); var gE = new List<double>(); var gD = new List<double>(); var gW = new List<double>(); var gF = new List<double>(); var gRa = new List<double>(); var gLi = new List<double>();
         var pB = new List<int>(); var pN = new List<int>(); var pS = new List<int>(); var pSeats = new List<double>(); var pW = new List<double>(); var pBand = new List<int>();
         var aB = new List<int>(); var aN = new List<int>(); var aS = new List<int>(); var aW = new List<double>(); var aC = new List<double>(); var aV = new List<double>(); var aP = new List<double>(); var aPorts = new List<int>();
-        var dkB = new List<int>(); var dkS = new List<int>(); var dkW = new List<double>(); var dkBay = new List<double>();
+        var dkB = new List<int>(); var dkS = new List<int>(); var dkW = new List<double>();
         var bDock = new List<int>();
         var startLevels = new List<(int store, double kg)>();
         StartStore = new List<(int, double)>();
@@ -518,7 +517,6 @@ internal sealed class Model
                             double leak = part.Get("leak_per_sol", 0) / SolS;
                             foreach (int r in new[] { ResO2, ResN2, ResCo2 })
                             {
-                                int si = sN.Count;
                                 sKey.Add($"{pb.Id}#{storeOrdinal++}");
                                 sB.Add(b); sR.Add(r); sN.Add(pb.Shut ? shutNet[(entry, r)] : SiteNet[s, r]); sCap.Add(double.PositiveInfinity);
                                 sCh.Add(double.PositiveInfinity); sDis.Add(double.PositiveInfinity); sVol.Add(vol); sLeak.Add(leak); sAir.Add(true);
@@ -702,7 +700,7 @@ internal sealed class Model
                 if (def.Special is { Kind: "vehicle_dock" } dk)
                 {
                     bDock[b] = dkB.Count;
-                    dkB.Add(b); dkS.Add(s); dkW.Add(dk.Need("charge_kw") * 1000); dkBay.Add(dk.Need("bay_m"));
+                    dkB.Add(b); dkS.Add(s); dkW.Add(dk.Need("charge_kw") * 1000);
                 }
                 else if (def.Special is { Kind: not "melt_pool" } sp)
                 {
@@ -801,7 +799,7 @@ internal sealed class Model
         GRatedW = gW.ToArray(); GFadePerYear = gF.ToArray(); GRampS = gRa.ToArray(); GLifeYears = gLi.ToArray();
         PBuilding = pB.ToArray(); PNet = pN.ToArray(); PSite = pS.ToArray(); PSeats = pSeats.ToArray(); PPowerW = pW.ToArray(); PBand = pBand.ToArray();
         ABuilding = aB.ToArray(); APowerNet = aN.ToArray(); ASite = aS.ToArray(); APumpW = aW.ToArray(); ACycleS = aC.ToArray(); AVestibuleM3 = aV.ToArray(); APumpDownPa = aP.ToArray();
-        DkBuilding = dkB.ToArray(); DkSite = dkS.ToArray(); DkChargeW = dkW.ToArray(); DkBayM = dkBay.ToArray(); BDock = bDock.ToArray();
+        DkBuilding = dkB.ToArray(); DkSite = dkS.ToArray(); DkChargeW = dkW.ToArray(); BDock = bDock.ToArray();
         APorts = aPorts.ToArray(); APortStart = new int[APorts.Length + 1];
         for (int a = 0; a < APorts.Length; a++) APortStart[a + 1] = APortStart[a] + APorts[a];
         StartStore.AddRange(startLevels);
@@ -903,11 +901,11 @@ internal sealed class Model
         int bComfort = Spine.BandIndex(Spine.BandOf.TryGetValue("comfort_heat", out var bcf) ? bcf : "homes");
         int bCool = Spine.BandIndex(Spine.BandOf.TryGetValue("cooling", out var bcl) ? bcl : "life_support");
         int V = VBuilding.Length;
-        VDemandLs = new int[V]; VDemandComfort = new int[V]; VDemandPump = new int[V];
+        VDemandComfort = new int[V]; VDemandPump = new int[V];
         for (int v = 0; v < V; v++)
         {
             int b = VBuilding[v], net = SiteNet[VSite[v], ResPower];
-            VDemandLs[v] = dNet.Count; dNet.Add(net); dConv.Add(-1); dOwner.Add(b); dBand.Add(bHeat); dKind.Add(6); dIdx.Add(v); dPart.Add("Heater (life support)");
+            dNet.Add(net); dConv.Add(-1); dOwner.Add(b); dBand.Add(bHeat); dKind.Add(6); dIdx.Add(v); dPart.Add("Heater (life support)");
             VDemandComfort[v] = dNet.Count; dNet.Add(net); dConv.Add(-1); dOwner.Add(b); dBand.Add(bComfort); dKind.Add(7); dIdx.Add(v); dPart.Add("Heater (comfort)");
             VDemandPump[v] = -1;
             if (VRadM2[v] <= 0) continue;
@@ -999,11 +997,8 @@ internal sealed class Model
         // homes per site, for colonists
         SiteHome = new int[S];
         for (int s = 0; s < S; s++) SiteHome[s] = homeOf(s);
-        SitePlaceDemand = Enumerable.Repeat(-1, S).ToArray();
-        for (int p = PBuilding.Length - 1; p >= 0; p--) SitePlaceDemand[PSite[p]] = PlaceDemand[p];
         SiteBeds = new double[S];
         for (int p = 0; p < PBuilding.Length; p++) SiteBeds[PSite[p]] += PSeats[p];
-        Copies = plan.Copies;
         CrewCount = plan.CrewCount;
 
         // where colonists can go: each site's airlock and its outdoor buildings (no air volume, not an airlock)
@@ -1187,7 +1182,5 @@ internal sealed class Model
     public readonly List<(int store, double kg)> StartStore;
     public readonly int[] SiteHome;
     public readonly double[] SiteBeds;
-    public readonly int[] SitePlaceDemand;
-    public readonly int Copies;
     public readonly int CrewCount;
 }
