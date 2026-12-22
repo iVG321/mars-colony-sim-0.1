@@ -148,7 +148,7 @@ public sealed partial class Hud : CanvasLayer
                 levers.Add(new DeckKey("remove", "Cancel site", "Del", "Take the site away: its kit, delivered or in the crew's hands, goes back to the cargo pad"));
             else if (b.Work == null && _data.Buildings.TryGetValue(b.Kind, out var bdef))
             {
-                levers.Add(sel.SwitchedOn is { } on ? new DeckKey("switch", on ? "Switch off" : "Switch on", "X", on ? "Switch it off: its parts stop asking" : "Switch it back on") : null);
+                levers.Add(Deck.RoomLever(b) is { } rl ? new DeckKey("switch", rl.Label, "X", rl.Tip, rl.Can) : sel.SwitchedOn is { } on ? new DeckKey("switch", on ? "Switch off" : "Switch on", "X", on ? "Switch it off: its parts stop asking" : "Switch it back on") : null);
                 bool can = bdef.CanTakeDown;
                 levers.Add(new DeckKey("remove", "Take down", "Del", can ? "The crew take it apart; its kit goes back to the cargo pad, its Mars materials to their stores" : "A room people live or breathe in cannot be taken down", can));
             }
@@ -209,7 +209,7 @@ public sealed partial class Hud : CanvasLayer
             : sel.Site is { } os ? $"{os.Label} still selected. Click here for its card, Esc clears."
             : "The lander still selected. Click here for its card, Esc clears.";
         var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s) : new List<BuildChip>();
-        if (sel.None || tabOver) _deck.Body.ShowNothing(needs, Tab == "power" ? Deck.Power(s, f, _data) : Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), chips,
+        if (sel.None || tabOver) _deck.Body.ShowNothing(needs, Tab == "power" ? Deck.Power(s, f, _data) : Tab == "log" ? Deck.Log(s) : Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), chips,
             Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
             chips.FirstOrDefault(c => c.Kind == placing) is { } pc ? new PlacingNow(pc, placeWords ?? "", placeFits) : null,
             Tab == "jobs" ? JobRows(s, jobsLit) : Array.Empty<JobRow>(),
@@ -342,7 +342,7 @@ public sealed partial class Hud : CanvasLayer
     static DeckKey? Short(List<DeckKey?> levers, int i)
     {
         if (i >= levers.Count || levers[i] is not { } k) return null;
-        string label = k.Id switch { "up" => "Up", "down" => "Down", "switch" => k.Label == "Switch off" ? "Off" : "On", "route" when k.Label is "Draw route" or "Send route" => k.Label[..4] == "Send" ? "Send" : "Route", "home" => "Home", "remove" => k.Label == "Cancel site" ? "Cancel" : "Take down", _ => k.Label };
+        string label = k.Id switch { "up" => "Up", "down" => "Down", "switch" => k.Label switch { "Switch off" => "Off", "Close up" => "Close", "Open up" => "Open", _ => "On" }, "route" when k.Label is "Draw route" or "Send route" => k.Label[..4] == "Send" ? "Send" : "Route", "home" => "Home", "remove" => k.Label == "Cancel site" ? "Cancel" : "Take down", _ => k.Label };
         return k with { Label = label };
     }
 

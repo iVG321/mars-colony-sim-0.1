@@ -90,6 +90,63 @@ public static partial class Models
         p.Box(0.3f, 0.5f, 0.3f, w / 2 - 1.1f, 1.3f, 0, k.Dark);
     }
 
+    /// <summary>The water pipeline's pump house: a low insulated hut, its motor on the roof, and the pipe going into the ground.</summary>
+    private static void PumpHouse(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        p.Box(w - 0.1f, 0.1f, d - 0.1f, 0, 0.05f, 0, k.Dark);
+        p.Box(1.7f, 1.3f, 1.5f, -0.3f, 0.75f, -0.3f, k.Pale);
+        p.Box(1.8f, 0.12f, 1.6f, -0.3f, 1.44f, -0.3f, p.Accent);
+        p.Cyl(0.28f, 0.5f, -0.6f, 1.72f, -0.3f, k.Steel, seg: 14);
+        p.Box(0.5f, 0.9f, 0.05f, -0.3f, 0.6f, 0.47f, k.Cabinet);
+        p.Cyl(0.13f, 1.0f, 1.0f, 0.6f, -0.3f, k.Pale, new Vector3(0, 0, 90), seg: 12);
+        p.Cyl(0.13f, 0.62f, 1.2f, 0.32f, -0.3f, k.Pale, seg: 12);
+        p.Cyl(0.2f, 0.08f, 1.2f, 0.62f, -0.3f, p.Accent, seg: 14);
+    }
+
+    /// <summary>HAL's humble hamster wheel: a wheel of rungs between two trestles, a belt to a small electrolyser, a water bottle on a hook.</summary>
+    private static void HamsterWheel(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        const float r = 0.95f, cy = 1.15f, cx = -0.35f;
+        p.Box(w - 0.2f, 0.08f, d - 0.3f, 0, 0.04f, 0, k.Dark);
+        const int n = 20;
+        for (int i = 0; i < n; i++)
+        {
+            float a = Mathf.Tau * i / n, x = cx + r * Mathf.Cos(a), y = cy + r * Mathf.Sin(a), deg = Mathf.RadToDeg(a);
+            foreach (float z in new[] { -0.36f, 0.36f }) p.Box(0.07f, Mathf.Tau * r / n * 1.04f, 0.06f, x, y, z, p.Accent, new Vector3(0, 0, deg));   // the two rims
+            p.Box(0.04f, 0.09f, 0.72f, x, y, 0, k.Pale, new Vector3(0, 0, deg));   // the rungs
+            if (i % 5 == 0) p.Box(r, 0.05f, 0.05f, cx + r / 2 * Mathf.Cos(a), cy + r / 2 * Mathf.Sin(a), 0.36f, k.Steel, new Vector3(0, 0, deg));   // four spokes
+        }
+        p.Cyl(0.06f, 1.1f, cx, cy, 0, k.Steel, new Vector3(90, 0, 0), seg: 10);
+        foreach (float z in new[] { -0.5f, 0.5f }) foreach (float s in new[] { -1f, 1f }) p.Box(0.08f, 1.24f, 0.08f, cx + s * 0.28f, 0.6f, z, k.Steel, new Vector3(0, 0, s * 26));   // the trestles
+        p.Box(0.65f, 0.8f, 0.8f, w / 2 - 0.5f, 0.48f, 0, k.Cabinet);
+        p.Box(0.5f, 0.08f, 0.6f, w / 2 - 0.5f, 0.92f, 0, p.Accent);
+        p.Cyl(0.13f, 0.5f, w / 2 - 0.35f, 1.2f, -0.2f, k.Pale, seg: 12);   // the water bottle
+        p.Cyl(0.09f, 0.6f, w / 2 - 0.62f, 1.25f, 0.2f, k.Steel, seg: 12);   // the O2 bottle
+    }
+
+    /// <summary>The storage yard: two low steel racks with crates and plate, a brick stack, and drums under a tarpaulin, on levelled ground.</summary>
+    private static void StorageYard(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        var s = ViewStyle.Shop;
+        p.Box(w - 0.1f, 0.06f, d - 0.1f, 0, 0.03f, 0, k.Dark);
+        foreach (float z in new[] { -d / 2 + 0.6f, 0.1f })   // the racks
+        {
+            foreach (float x in new[] { -w / 2 + 0.3f, -0.4f, w / 2 - 1.9f }) foreach (float dz in new[] { -0.4f, 0.4f }) p.Box(0.08f, 1.6f, 0.08f, x, 0.8f, z + dz, s.MarsSteel);
+            foreach (float y in new[] { 0.35f, 1.05f }) p.Box(w - 2.1f, 0.06f, 0.9f, -0.8f, y, z, s.MarsSteel);
+            for (int i = 0; i < 4; i++)
+            {
+                p.Box(0.7f, 0.45f, 0.7f, -w / 2 + 0.75f + i * 0.9f, 0.62f, z, i % 2 == 0 ? k.Pale : k.Cabinet);
+                if (i != 2) p.Box(0.65f, 0.35f, 0.7f, -w / 2 + 0.75f + i * 0.9f, 1.26f, z, i % 2 == 0 ? k.Steel : p.Accent);
+            }
+        }
+        for (int y = 0; y < 3; y++) p.Box(1.2f - y * 0.1f, 0.28f, 1.3f - y * 0.1f, w / 2 - 0.85f, 0.2f + y * 0.28f, -d / 2 + 0.9f, IndBrick);   // the bricks
+        for (int i = 0; i < 3; i++) p.Cyl(0.28f, 0.8f, w / 2 - 1.2f + (i % 2) * 0.62f, 0.46f, 0.35f + i * 0.5f, i == 1 ? k.Steel : k.Pale, seg: 14);   // the drums
+        for (int i = 0; i < 3; i++) p.Box(w - 2.3f, 0.07f, 0.22f, -0.8f, 0.12f + i * 0.08f, d / 2 - 0.45f, s.MarsSteel.Lightened(0.08f * i));   // plate, laid flat
+    }
+
     /// <summary>The supply works: a long shed of Mars steel under a saw-tooth roof, open on its south side; two furnaces and a row of mills on a
     /// brick floor under the gantry, and the racks of finished spares at the east end.</summary>
     private static void SupplyWorks(KitParts p, float w, float d, float h)

@@ -347,6 +347,8 @@ public static class Loader
             if (def.Drive.Need("turn_radius_m") < minTurn) throw new DataException($"vehicle {k.Name}: turn_radius_m {def.Drive.Need("turn_radius_m")} is under the rules' min_turn_radius_m {minTurn} (Ivo's ruling: never tighter)");
             if (def.Battery is { } bat) { bat.Need("capacity_kwh"); bat.Need("charge_kw"); bat.Need("round_trip"); }
             if (def.Sensor("ground_radar") is { } rad) rad.Need("strip_m");
+            if (def.Seats > 4) throw new DataException($"vehicle {k.Name}: {def.Seats} seats, a vehicle holds 4 at most");
+            if (def.Blade is { } bl2) { bl2.Need("people"); bl2.Need("draw_kw"); if (def.Battery == null) throw new DataException($"vehicle {k.Name}: a blade needs a battery"); }
             if (def.Cargo is { } cargo) { cargo.Need("capacity_kg"); cargo.Need("load_kg_h"); cargo.Need("unload_kg_h"); cargo.Get("trailer_kg", 0); }
             if (def.Seat is { } seat && seat.Work != null && Array.IndexOf(WorkKind.Names, seat.Work) < 0) throw new DataException($"vehicle {k.Name}: seat work '{seat.Work}' is not a kind of work");
             kinds[k.Name] = def;
@@ -416,11 +418,13 @@ public static class Loader
                 local[p.Name[..^3]] = p.Value.GetDouble();
         // digging (underground kinds): dig_m3 of ground moved at the site (crew time at crew.json dig_m3_per_crew_h), spoil_m3 of it left over,
         // which goes to the site's spoil_to store (the regolith heap) as the work goes, the rest tipped on the spoil heap beside it
+        var perKm = new Dictionary<string, double>(StringComparer.Ordinal);
+        if (c.TryGetProperty("per_km", out var pk)) foreach (var p in pk.EnumerateObject()) if (p.Name.EndsWith("_kg", StringComparison.Ordinal)) perKm[p.Name[..^3]] = p.Value.GetDouble();
         double dig = Num(c, "dig_m3", 0), spoil = Num(c, "spoil_m3", 0);
         string? spoilTo = c.TryGetProperty("spoil_to", out var st) ? st.GetString() : null;
         if (dig < 0 || spoil < 0 || spoil > dig) throw new DataException($"{id}: build_cost dig_m3 {dig} and spoil_m3 {spoil}: spoil is part of what is dug");
         if (spoil > 0 && spoilTo == null) throw new DataException($"{id}: build_cost spoil_m3 needs spoil_to (the resource the spoil is, e.g. regolith)");
-        return new BuildCost(Num(c, "kit_kg", 0), crates, Num(c, "crew_hours", 0), crew, Num(c, "power_kw", 0)) { Local = local, DigM3 = dig, SpoilM3 = spoil, SpoilTo = spoilTo };
+        return new BuildCost(Num(c, "kit_kg", 0), crates, Num(c, "crew_hours", 0), crew, Num(c, "power_kw", 0)) { Local = local, PerKm = perKm, DigM3 = dig, SpoilM3 = spoil, SpoilTo = spoilTo };
     }
 
     /// <summary>"co2_kg_d": 4.7 -> Flow(co2, 4.7 / 86400 kg/s). "power_kw": 1 -> Flow(power, 1000 W). "vent_brine_kg_h" -> a vent.</summary>

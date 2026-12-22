@@ -39,5 +39,97 @@
       { "part": "conduit", "resource": "power", "note": "The charging cable from the colony's power net to the vehicle on the bay" }
     ],
     "special": { "kind": "vehicle_dock", "charge_kw": 3, "bay_m": 8, "yard_m": 20, "note": "yard_m: clear ground at the open end, for a vehicle to back out and turn (lever, a turning circle and a bit). charge_kw: most the post gives (the vehicle's own charge_kw may be less). Its draw is the spine's band_of.rover_charging (life support). bay_m: the bay at the north end (before the turn) where the vehicle stands, nose in" }
+  },
+
+  "crew_rover_pad": {
+    "header": {
+      "name": "Crew rover",
+      "low": true,
+      "footprint": [
+        6,
+        30
+      ],
+      "clearance": {
+        "all": 1
+      },
+      "ports": [
+        "power"
+      ],
+      "build_cost": {
+        "kit_kg": 2800,
+        "crates": 14,
+        "crew_hours": 20,
+        "crew": 4,
+        "power_kw": 0.5
+      },
+      "build_note": "Kit 2,800 kg: the rover, its blade and bed crated (old crew_rover_kit 2,500 kg) and its charging pad (300 kg). 20 crew-hours, placeholder",
+      "menu": "power",
+      "unlock": "ice",
+      "blurb": "Four seats and a blade, with the pad it charges on. It levels the ground for new buildings, and takes up to four people to far work",
+      "model": "charging_pad",
+      "source": "Old crew_rover_kit; the pad as charging_pad"
+    },
+    "parts": [
+      {
+        "part": "conduit",
+        "resource": "power",
+        "note": "The charging cable"
+      }
+    ],
+    "special": {
+      "kind": "vehicle_dock",
+      "brings": "crew_rover",
+      "charge_kw": 3,
+      "bay_m": 8,
+      "yard_m": 20,
+      "note": "As the driverless hauler's pad: the rover comes in the kit and goes back in the crate with it"
+    }
+  },
+
+  "pressurised_rover_pad": {
+    "header": {
+      "name": "Pressurised rover",
+      "low": true,
+      "footprint": [
+        6,
+        30
+      ],
+      "clearance": {
+        "all": 1
+      },
+      "ports": [
+        "power"
+      ],
+      "build_cost": {
+        "steel_kg": 2200,
+        "parts_kg": 900,
+        "polymer_kg": 100,
+        "spares_kg": 100,
+        "crew_hours": 60,
+        "crew": 4,
+        "power_kw": 1.0
+      },
+      "build_note": "Built on Mars: hull and chassis from Mars steel, seals and seats from polymer, spares for its Earth core (old pressurised_rover_kit: 3 t; the split is a placeholder). 60 crew-hours, placeholder",
+      "menu": "power",
+      "unlock": "ms",
+      "blurb": "A heated cabin for four and the pad it charges on. Twice the reach of the scout rover, with the same ground radar, and it drives in the dark",
+      "model": "charging_pad",
+      "source": "Old pressurised_rover_kit; the pad as charging_pad"
+    },
+    "parts": [
+      {
+        "part": "conduit",
+        "resource": "power",
+        "note": "The charging cable"
+      }
+    ],
+    "special": {
+      "kind": "vehicle_dock",
+      "brings": "pressurised_rover",
+      "charge_kw": 3,
+      "bay_m": 8,
+      "yard_m": 20,
+      "note": "As the driverless hauler's pad: the rover comes in the kit and goes back in the crate with it"
+    }
   }
 }

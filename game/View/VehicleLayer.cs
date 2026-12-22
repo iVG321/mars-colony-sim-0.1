@@ -77,6 +77,7 @@ public sealed partial class VehicleLayer : Node3D
             if (!_bodies.TryGetValue(v.Id, out var b)) { b = Build(v); _bodies[v.Id] = b; }
             b.Body.Transform = WorldOf(v, t);
             b.Driver.Visible = v.Aboard && !s.Sites.Any(x => x.State == SiteState.Working && x.VehicleId == v.Id);
+            for (int q = 1; q < v.Seats && !v.Cabin; q++) if (b.Body.GetNodeOrNull<Node3D>($"rider{q}") is { } r) r.Visible = b.Driver.Visible && q <= v.Riders.Length;
             if (b.Load != null)
             {
                 // the load heaped in the trailer: grows with what it carries
@@ -170,6 +171,31 @@ public sealed partial class VehicleLayer : Node3D
         var suit = new StandardMaterial3D { AlbedoColor = new Color(0.93f, 0.92f, 0.88f), Roughness = 0.6f };
         driver.AddChild(new MeshInstance3D { Mesh = new CapsuleMesh { Radius = 0.2f, Height = 0.8f }, Position = new Vector3(L * 0.2f, deckY + 0.85f, W * 0.18f), MaterialOverride = suit });
         driver.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.17f, Height = 0.34f }, Position = new Vector3(L * 0.2f, deckY + 1.35f, W * 0.18f), MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.85f, 0.6f, 0.2f), Metallic = 0.7f, Roughness = 0.2f } });
+        if (v.Blade)
+        {
+            // the blade across the nose on two arms
+            var steel = new StandardMaterial3D { AlbedoColor = new Color(0.55f, 0.53f, 0.50f), Roughness = 0.4f, Metallic = 0.5f };
+            root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.12f, 0.7f, W * 1.12f) }, Position = new Vector3(L * 0.5f + 0.45f, 0.42f, 0), RotationDegrees = new Vector3(0, 0, 12), MaterialOverride = steel });
+            foreach (float side in new[] { -1f, 1f })
+                root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(1.0f, 0.1f, 0.12f) }, Position = new Vector3(L * 0.5f, 0.45f, side * W * 0.28f), MaterialOverride = accent });
+        }
+        if (v.Cabin)
+        {
+            // a closed cabin over the front two thirds: a pale hull with a dark window band
+            var glass = new StandardMaterial3D { AlbedoColor = new Color(0.10f, 0.16f, 0.20f), Roughness = 0.1f, Metallic = 0.3f };
+            root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(L * 0.72f, 1.5f, W * 0.8f) }, Position = new Vector3(L * 0.1f, deckY + 0.86f, 0), MaterialOverride = suit });
+            root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(L * 0.5f, 0.5f, W * 0.83f) }, Position = new Vector3(L * 0.22f, deckY + 1.15f, 0), MaterialOverride = glass });
+            root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.6f, W * 0.66f) }, Position = new Vector3(L * 0.46f + 0.02f, deckY + 1.12f, 0), MaterialOverride = glass });
+            root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(L * 0.74f, 0.08f, W * 0.84f) }, Position = new Vector3(L * 0.1f, deckY + 1.64f, 0), MaterialOverride = accent });
+        }
+        // riders: as many suited figures behind the driver as are aboard
+        for (int q = 1; q < v.Seats && !v.Cabin; q++)
+        {
+            var rider = new Node3D { Name = $"rider{q}", Visible = false, Position = new Vector3(q >= 2 ? -L * 0.26f : 0, 0, q % 2 == 1 ? -W * 0.36f : 0) };
+            rider.AddChild(new MeshInstance3D { Mesh = new CapsuleMesh { Radius = 0.2f, Height = 0.8f }, Position = new Vector3(L * 0.2f, deckY + 0.85f, W * 0.18f), MaterialOverride = suit });
+            rider.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.17f, Height = 0.34f }, Position = new Vector3(L * 0.2f, deckY + 1.35f, W * 0.18f), MaterialOverride = accent });
+            root.AddChild(rider);
+        }
         root.AddChild(driver);
         Node3D? load = null, tank = null;
         if (v.CargoCapKg > 0)

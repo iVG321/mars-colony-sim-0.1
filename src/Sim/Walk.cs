@@ -373,7 +373,7 @@ public sealed partial class Colony
             case JobGo: return true;
             case JobPatch: return PatchOf(i) >= 0;
             case JobShelter: return _flPhase != FlareNone;
-            case JobDrive: return _cRide[i] >= 0 && _vDriver[_cRide[i]] == i && _vTrip[_cRide[i]] != TripNone && !night && !_outsideHold;
+            case JobDrive: return _cRide[i] >= 0 && (_vDriver[_cRide[i]] == i || IsMate(_cRide[i], i)) && _vTrip[_cRide[i]] != TripNone && !night && !_outsideHold;
             default: return false;
         }
     }
@@ -416,7 +416,8 @@ public sealed partial class Colony
         // a vehicle with a trip the player gave it and nobody to drive it (Vehicles.cs): the driver's seat, like a plant's
         if ((mask & 1 << WorkKind.Drive) != 0 && i < _cRide.Length && !IsNight(LocalHour) && VehicleWanting(i) is var veh and >= 0)
         {
-            _vDriver[veh] = i; _cRide[i] = veh;
+            if (_vDriver[veh] < 0) _vDriver[veh] = i; else _vMate[veh * MateMax + MateSeat(veh)] = i;
+            _cRide[i] = veh;
             return (JobDrive, Anchor(veh));
         }
         if (s0 == s1) return PickOperate(i, site, ownO, int.MaxValue, mask);
@@ -463,7 +464,7 @@ public sealed partial class Colony
     internal const int ViaMax = 32;
 
     /// <summary>Bedtime for colonist i at t: at night (or tired out, Rest.cs), with nothing in their hands, unless a one-off order of the player's keeps them up.</summary>
-    bool NightFor(int i, double t) => (_cNap[i] || IsNight(LocalHourAt(t)) || Sick(i)) && _cCarry[i] <= 0 && _cJob[i] is not (JobShelter or JobPatch) && (_cByYou[i] < 0 || _cJob[i] == JobRest || _cOrderFor[i] >= 0);
+    bool NightFor(int i, double t) => (_cNap[i] || OwnNight(i, t) || Sick(i)) && _cCarry[i] <= 0 && _cJob[i] is not (JobShelter or JobPatch) && (_cByYou[i] < 0 || _cJob[i] == JobRest || _cOrderFor[i] >= 0);
 
     bool IsNight(double hour) => _sleepFrom > _sleepTo ? hour >= _sleepFrom || hour < _sleepTo : hour >= _sleepFrom && hour < _sleepTo;
 
@@ -639,7 +640,7 @@ public sealed partial class Colony
         if (_cJob[i] == JobShelter && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i] && !_cOut[i]) return CrewDoing.Sheltering;
         if (_cJob[i] == JobGo && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i]) return _cOut[i] ? CrewDoing.Chore : CrewDoing.Indoors;
         int home = HomeOf(i);
-        if (_cAt[i] == home && !_cOut[i]) return _cNap[i] || IsNight(LocalHour) ? CrewDoing.Sleeping : CrewDoing.Indoors;
+        if (_cAt[i] == home && !_cOut[i]) return _cNap[i] || OwnNight(i, _time) ? CrewDoing.Sleeping : CrewDoing.Indoors;
         return _cOut[i] ? CrewDoing.Chore : CrewDoing.Indoors;
     }
 }

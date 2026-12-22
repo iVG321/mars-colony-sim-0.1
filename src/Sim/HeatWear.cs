@@ -133,7 +133,11 @@ public sealed partial class Colony
             if (k >= 0 && _genWBy[g] > 0) _wearRun[k] = 1;
         }
         for (int k = 0; k < m.WearCount; k++)
-            if (_wearRun[k] > 0) _wear[k] = Math.Max(0, _wear[k] - _wearRun[k] * dt / m.WpLifeS[k]);
+        {
+            if (_wearRun[k] <= 0 || _wear[k] <= 0) continue;
+            _wear[k] = Math.Max(0, _wear[k] - _wearRun[k] * dt / m.WpLifeS[k]);
+            if (_wear[k] <= 0) Note(LogKind.Broke, m.BName[m.WpBuilding[k]]);
+        }
     }
 
     // =============================================================================================
@@ -152,6 +156,7 @@ public sealed partial class Colony
         for (int v = 0; v < m.VolumeCount; v++)
         {
             double t = _volT[v], cap = m.VCap[v];
+            if (_moB.Length > 0 && PumpedOut(m.VBuilding[v])) { _volLsAsk[v] = _volRadWant[v] = _volRadCap[v] = 0; _volCfAsk[v] = PumpAskW(m.VBuilding[v]); continue; } // closed up: only its pump draws, then nothing (Mothball.cs)
             if (ShutDown(m.VBuilding[v])) { _volLsAsk[v] = _volCfAsk[v] = _volRadWant[v] = _volRadCap[v] = 0; continue; } // shut down: it cools to the outside
             double free = _volMachW[v] + BodiesW(v) - Heat.WallLossW(1, m.VUA[v], t, Heat.GroundK(outsideK, m.GroundMeanK, m.VDamp[v]));
             double To(double target) => cap * (target - t) / dt - free; // heater W that lands exactly on the target this tick
@@ -239,6 +244,7 @@ public sealed partial class Colony
         }
         _cDiedOf[i] = (byte)why; _cDiedT[i] = t; _cDiedVal[i] = val; _cDiedLine[i] = line;
         _cDiedAt[i] = _cAt[i] >= 0 ? m.BName[_cAt[i]] : "";
+        Note(LogKind.Death, _name[i], (int)why, t);
     }
 
     // =============================================================================================

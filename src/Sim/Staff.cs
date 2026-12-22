@@ -18,6 +18,7 @@ public sealed partial class Colony
     double[] _oCare = Array.Empty<double>();   // per operate seat: how well its building has been looked after lately, 1 full to 0 (a plant's stays 1)
 
     [NotSaved] int[] _oStaff = Array.Empty<int>(); // per operate seat: the player's number, -1 auto
+    [NotSaved] int[] _oNight = Array.Empty<int>(); // and how many again on the night shift, 0 none
     [NotSaved] int _postVersion = -1, _postCrew = -1, _postDead = -1;
     [NotSaved] Model? _postModel;
     [NotSaved] double _postHour = double.NaN;
@@ -39,6 +40,7 @@ public sealed partial class Colony
         if (_oCare.Length != m.OBuilding.Length) { _oCare = new double[m.OBuilding.Length]; Array.Fill(_oCare, 1.0); }
         _oStaff = new int[m.OBuilding.Length];
         Array.Fill(_oStaff, -1);
+        _oNight = new int[m.OBuilding.Length];
         _postVersion = -1;
     }
 
@@ -74,6 +76,9 @@ public sealed partial class Colony
     /// time it only takes hands that have nothing better to do.</summary>
     bool CareCalls(int o, bool there) => _oCare[o] < (there ? M.CareStay : M.CareCall);
 
+    /// <summary>How much the crew eat of a full ration, by the food standard.</summary>
+    double Portion => Plan.StandardOf("food") switch { 0 => M.Data.People.Num("portion_sparing"), 2 => M.Data.People.Num("portion_generous"), _ => 1 };
+
     /// <summary>The building the player's worker number keeps colonist i at, -1 for a free hand.</summary>
     int PostOf(int i) => i < _cPost.Length ? _cPost[i] : -1;
 
@@ -90,46 +95,57 @@ public sealed partial class Colony
         if (Plan.Version == _postVersion && ReferenceEquals(_postModel, m) && _postCrew == n && _postDead == _dead && _postHour == hour) return;
         bool numbers = Plan.Version != _postVersion || !ReferenceEquals(_postModel, m);
         _postVersion = Plan.Version; _postModel = m; _postCrew = n; _postDead = _dead; _postHour = hour;
-        if (numbers) for (int o = 0; o < _oStaff.Length; o++) _oStaff[o] = Plan.StaffOf(m.BId[m.OBuilding[o]]) is var want and >= 0 ? Math.Min(want, m.OSeats[o]) : -1;
+        if (numbers)
+            for (int o = 0; o < _oStaff.Length; o++)
+            {
+                string id = m.BId[m.OBuilding[o]];
+                _oStaff[o] = Plan.StaffOf(id) is var want and >= 0 ? Math.Min(want, m.OSeats[o]) : -1;
+                _oNight[o] = Plan.NightAt(id) && !LookedAfter(o) ? _oStaff[o] >= 0 ? _oStaff[o] : m.OSeats[o] : 0;
+            }
 
-        var have = new int[_oStaff.Length];
-        for (int i = 0; i < n; i++) if (_alive[i] && SeatOf(i) is var s and >= 0) have[m.BOperate[s]]++;
+        int[] day = new int[_oStaff.Length], late = new int[_oStaff.Length];   // who is kept there, by shift
+        for (int i = 0; i < n; i++) if (_alive[i] && SeatOf(i) is var s and >= 0) day[m.BOperate[s]]++;
         for (int i = 0; i < n; i++)
         {
-            if (_cPost[i] < 0) continue;
+            if (_cPost[i] < 0) { SetShift(i, false); continue; }
             int o = m.BOperate[_cPost[i]];
-            if (o >= 0 && _oStaff[o] > have[o] && CanStaff(i, o)) { have[o]++; continue; }
+            if (o >= 0 && (_cNight[i] ? _oNight[o] > late[o] : _oStaff[o] > day[o]) && CanStaff(i, o)) { (_cNight[i] ? late : day)[o]++; continue; }
             _cPost[i] = -1;
+            SetShift(i, false);
             Repick(i);
         }
-        var order = new List<int>();
-        for (int o = 0; o < _oStaff.Length; o++) if (_oStaff[o] > 0) order.Add(o);
+        var order = new List<(int O, bool Late)>();
+        for (int o = 0; o < _oStaff.Length; o++) { if (_oStaff[o] > 0) order.Add((o, false)); if (_oNight[o] > 0) order.Add((o, true)); }
         if (order.Count == 0) return;
-        order.Sort((a, b) => PlantBand(a) != PlantBand(b) ? PlantBand(a).CompareTo(PlantBand(b)) : a.CompareTo(b));
+        // short of people, the highest band first, and everybody's day before anybody's night
+        order.Sort((a, b) => a.Late != b.Late ? a.Late.CompareTo(b.Late) : PlantBand(a.O) != PlantBand(b.O) ? PlantBand(a.O).CompareTo(PlantBand(b.O)) : a.O.CompareTo(b.O));
         for (int k = 0; k < order.Count; k++)
         {
-            int o = order[k], b = m.OBuilding[o];
-            while (have[o] < _oStaff[o])
+            var (o, night) = order[k];
+            int b = m.OBuilding[o];
+            var have = night ? late : day;
+            while (have[o] < (night ? _oNight[o] : _oStaff[o]))
             {
                 int who = -1; double best = double.PositiveInfinity;
                 for (int i = 0; i < n; i++)
                 {
                     if (_cPost[i] >= 0 || _cPhase[i] == Riding || !CanStaff(i, o)) continue;
-                    if (_cJob[i] == JobOperate && _cFor[i] == b) { who = i; break; }   // there already
+                    if (!night && _cJob[i] == JobOperate && _cFor[i] == b) { who = i; break; }   // there already
                     int home = HomeOf(i);   // they walk it for every meal and bed
                     double dx = m.BX[home] - m.BX[b], dy = m.BY[home] - m.BY[b], d = dx * dx + dy * dy;
                     if (d < best) { best = d; who = i; }
                 }
                 if (who < 0)
-                    for (int q = order.Count - 1; q > k && who < 0; q--)   // nobody free: from the lowest band that has somebody
+                    for (int q = order.Count - 1; q > k && who < 0; q--)   // nobody free: from a night shift, then from the lowest band that has somebody
                     {
-                        int from = order[q];
-                        if (PlantBand(from) <= PlantBand(o)) break;
-                        for (int i = 0; i < n && who < 0; i++) if (_cPost[i] == m.OBuilding[from] && CanStaff(i, o)) who = i;
-                        if (who >= 0) have[from]--;
+                        var (from, lateToo) = order[q];
+                        if (lateToo == night && PlantBand(from) <= PlantBand(o)) break;
+                        for (int i = 0; i < n && who < 0; i++) if (_cPost[i] == m.OBuilding[from] && _cNight[i] == lateToo && CanStaff(i, o)) who = i;
+                        if (who >= 0) (lateToo ? late : day)[from]--;
                     }
                 if (who < 0) break;
                 _cPost[who] = b;
+                SetShift(who, night);
                 have[o]++;
                 if (_cJob[who] != JobOperate || _cFor[who] != b) Repick(who);
             }

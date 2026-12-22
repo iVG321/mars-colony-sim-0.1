@@ -126,7 +126,7 @@ public sealed partial class Colony
         _vPath = (DrivePath?[])o._vPath.Clone();   // paths are immutable: shared
         _vPlan = (Task<DrivePath>?[])o._vPlan.Clone();   // and so is a plan under way (its answer is the same for both)
         _cars = o._cars; _routeMax = o._routeMax;
-        CopyHaul(o);
+        CopyHaul(o); CopyRiders(o);
         CopyRoads(o);
         CopyFeet(o);
     }
@@ -159,6 +159,7 @@ public sealed partial class Colony
         _vTx = Rows(_vTx, keep, add, 1, 0.0); _vTy = Rows(_vTy, keep, add, 1, 0.0); _vRdCell = Rows(_vRdCell, keep, add, 1, -1);
         _vCargo = Rows(_vCargo, keep, add, nr, 0.0); _vHaul = Rows(_vHaul, keep, add, 1, HaulNone); _vHaulFrom = Rows(_vHaulFrom, keep, add, 1, ""); _vHaulTo = Rows(_vHaulTo, keep, add, 1, "");
         _vHaulT = Rows(_vHaulT, keep, add, 1, 0.0); _vSamples = Rows(_vSamples, keep, add, 1, 0);
+        RidersFit(); _vMate = Rows(_vMate, keep, add, MateMax, -1); _vBoardS = Rows(_vBoardS, keep, add, 1, 0.0);
         _vPath = Rows(_vPath, keep, add, 1, null); _vPlan = Rows(_vPlan, keep, add, 1, null);
         for (int i = 0; i < _cRide.Length; i++) if (_cRide[i] >= 0) _cRide[i] = keep.IndexOf(_cRide[i]);
         if (_trackXY.Length == 0) _trackXY = new double[(int)VR.Need("track_max_points") * 2];
@@ -208,6 +209,7 @@ public sealed partial class Colony
             if (kg > put) _vented[_spillVent] += kg - put;
             _haulTippedKg += kg; _vCargo[v * nr + r] = 0;
         }
+        SitesBroughtHome(v); // what a known site gave is unloaded first (Expeditions.cs)
         _vELoss += _vCharge[v]; _vCharge[v] = 0;
         var keep = Enumerable.Range(0, VehicleCount).Where(u => u != v).ToList();
         VehicleRows(keep, 0);
@@ -341,11 +343,13 @@ public sealed partial class Colony
             double put = Math.Min(g * eta, room);
             _vCharge[v] += put; _vEIn += g; _vELoss += g - put;
         }
+        RidersFit();
         GradeRoads(tEnd);
         FadeFeet(tEnd);
         HaulStep(tEnd);
         for (int v = 0; v < nv; v++)
         {
+            RidersCheck(v);
             // a driver who went off to something else (a meal, bed, a player's order) frees the seat; one aboard stays
             int dr = _vDriver[v];
             if (dr >= 0 && !_vAboard[v] && (!_alive[dr] || _cJob[dr] != JobDrive || _cRide[dr] != v)) _vDriver[v] = -1;
@@ -358,15 +362,15 @@ public sealed partial class Colony
                     break;
                 case VOut:
                     // loading, tipping or working out there on a haul (Haul.cs, FieldWork.cs)
-                    if (_vTrip[v] == TripHaul && _vHaul[v] is HaulLoad or HaulTip or HaulPack or HaulUnload or HaulSite) { if (_vAboard[v] || driverless) HaulWork(v, tEnd); break; }
+                    if (_vTrip[v] == TripHaul && _vHaul[v] is HaulLoad or HaulTip or HaulPack or HaulUnload or HaulSite or HaulBlade) { if (_vAboard[v] || driverless) HaulWork(v, tEnd); break; }
                     // a known site worked out: home with what came of it (Expeditions.cs)
                     if (WorkSite(v, m.Dt)) { _vTrip[v] = TripHome; _vWhy[v] = 0; StartLeg(v, _time); break; }
                     // waiting out on the map with its driver: home at their bedtime, or on to a new trip
                     if (_vTrip[v] != TripNone && (_vAboard[v] || driverless)) StartLeg(v, _time);
-                    else if (_vAboard[v] && IsNight(LocalHourAt(tEnd))) { _vTrip[v] = TripHome; StartLeg(v, _time); }
+                    else if (_vAboard[v] && (IsNight(LocalHourAt(tEnd)) || _vDriver[v] >= 0 && OwnNight(_vDriver[v], tEnd))) { _vTrip[v] = TripHome; StartLeg(v, _time); }
                     break;
                 default:
-                    if (_vTrip[v] != TripNone && (_vAboard[v] || driverless)) StartLeg(v, _time);
+                    if (_vTrip[v] != TripNone && (_vAboard[v] || driverless) && !WaitsForRiders(v, tEnd)) StartLeg(v, _time);
                     break;
             }
         }
@@ -405,7 +409,7 @@ public sealed partial class Colony
             var pd = m.Data.Buildings[m.BKind[pb]];
             rev = pd.FootprintD - (pd.Special?.Need("bay_m") ?? 0) / 2 + car.R * 0.25;
         }
-        if (_vTrip[v] == TripHaul && _vHaul[v] is not (HaulOut or HaulDrop or HaulPackOut or HaulKitOut)) { _vHaul[v] = HaulNone; _vTrip[v] = TripHome; }
+        if (_vTrip[v] == TripHaul && _vHaul[v] is not (HaulOut or HaulDrop or HaulPackOut or HaulKitOut or HaulBladeOut)) { _vHaul[v] = HaulNone; _vTrip[v] = TripHome; }
         if (_vTrip[v] == TripHaul)
         {
             // a haul's leg: to the pickup (or the pad a kit is on), or to the building it tips into (or the site), stopping beside it
@@ -575,6 +579,7 @@ public sealed partial class Colony
         _vX[v] = pose.X; _vY[v] = pose.Y; _vH[v] = pose.H;
         _vLDone[v] = to;
         if (_vAboard[v] && _vDriver[v] is var dr and >= 0) { _cX0[dr] = _cX1[dr] = pose.X; _cY0[dr] = _cY1[dr] = pose.Y; _cT0[dr] = _cT1[dr] = tEnd; }
+        MatesMove(v, pose, tEnd);
         if (to >= path.Duration)
         {
             EndLeg(v, path, tEnd);
@@ -652,7 +657,7 @@ public sealed partial class Colony
         if (_vTrip[v] == TripHaul)
         {
             _vMode[v] = VOut; _vHaulT[v] = tEnd;
-            _vHaul[v] = _vHaul[v] switch { HaulOut => HaulLoad, HaulPackOut => HaulPack, HaulKitOut => HaulUnload, _ => HaulTip };
+            _vHaul[v] = _vHaul[v] switch { HaulOut => HaulLoad, HaulPackOut => HaulPack, HaulKitOut => HaulUnload, HaulBladeOut => HaulBlade, _ => HaulTip };
             return;
         }
         // a spot: it waits there with its driver
@@ -662,14 +667,20 @@ public sealed partial class Colony
     /// <summary>The driver gets off where the vehicle stands, outside, and goes back to their own day (in through the lock).</summary>
     void GetOff(int v, double t)
     {
+        MatesOff(v, t);
         int i = _vDriver[v];
         _vDriver[v] = -1;
         if (i < 0 || !_vAboard[v]) { _vAboard[v] = false; return; }
         _vAboard[v] = false;
-        if (!_alive[i]) return;
-        double nx = -Math.Sin(_vH[v]), ny = Math.Cos(_vH[v]);
-        double w = KindOf(v).FootprintW / 2 + 0.8;
-        Stand(i, _vX[v] + nx * w, _vY[v] + ny * w, t);
+        if (_alive[i]) OffAt(i, v, t, 0);
+    }
+
+    /// <summary>Colonist i stands beside vehicle v, place paces back from the driver's door, and is their own again.</summary>
+    void OffAt(int i, int v, double t, int place)
+    {
+        double hx = Math.Cos(_vH[v]), hy = Math.Sin(_vH[v]);
+        double w = KindOf(v).FootprintW / 2 + 0.8, back = place * 0.9;
+        Stand(i, _vX[v] - hy * w - hx * back, _vY[v] + hx * w - hy * back, t);
         _cOut[i] = true; _cRide[i] = -1;
         _cJob[i] = JobNone; _cFor[i] = -1; _cByYou[i] = -1;
         _cAt[i] = Anchor(v); _cGoal[i] = HomeOf(i); _cStay[i] = t;
@@ -699,7 +710,8 @@ public sealed partial class Colony
     /// <summary>Colonist i at vehicle v's door: aboard; the vehicle starts its trip next tick.</summary>
     void Board(int i, int v, double t)
     {
-        _vAboard[v] = true; _vDriver[v] = i;
+        if (_vDriver[v] != i && IsMate(v, i)) { BoardMate(i, v, t); return; }
+        _vAboard[v] = true; _vDriver[v] = i; if (v < _vBoardS.Length) _vBoardS[v] = t;
         _cPhase[i] = Riding; _cOut[i] = true;
         _cViaN[i] = 0;
         _cX0[i] = _cX1[i] = _vX[v]; _cY0[i] = _cY1[i] = _vY[v]; _cT0[i] = _cT1[i] = t;
@@ -712,7 +724,7 @@ public sealed partial class Colony
         int best = -1; double bd = double.MaxValue;
         for (int v = 0; v < VehicleCount; v++)
         {
-            if (_vSite[v] != _home[i] || _vTrip[v] == TripNone || _vDriver[v] >= 0 || _vMode[v] == VDriving || KindOf(v).Seat == null) continue;
+            if (_vSite[v] != _home[i] || _vTrip[v] == TripNone || _vDriver[v] >= 0 && MateSeat(v) < 0 || _vMode[v] == VDriving || KindOf(v).Seat == null) continue;
             if (_outsideHold) continue;   // a dust storm's outside hold: nobody goes out to drive
             double d = Math.Abs(_vX[v] - _cX1[i]) + Math.Abs(_vY[v] - _cY1[i]);
             if (d < bd) { bd = d; best = v; }
@@ -867,7 +879,8 @@ public sealed partial class Colony
             int home = Array.IndexOf(m.BId, _vHome[v]);
             list.Add(new VehicleSnap(_vId[v], _vKind[v], def.Name, m.SiteId[_vSite[v]], _vX[v], _vY[v], _vH[v], VehicleStatus(v), _vCharge[v], cap)
             {
-                DriverIndex = dr, DriverName = dr >= 0 ? _name[dr] : null, Aboard = _vAboard[v], HasSeat = def.Seat != null,
+                DriverIndex = dr, DriverName = dr >= 0 ? _name[dr] : null, Aboard = _vAboard[v], HasSeat = def.Seat != null, Seats = def.Seats, Blade = def.Blade != null, Cabin = def.HasCabin, CabinFlareShare = def.HasCabin ? Rates.FlareShare(m.Data, def.CabinGcm2) : 1,
+                Riders = Enumerable.Range(0, MateMax).Select(q => MateAboard(v, q)).Where(i => i >= 0).ToArray(), RiderNames = Enumerable.Range(0, MateMax).Select(q => MateAboard(v, q)).Where(i => i >= 0).Select(i => _name[i]).ToArray(),
                 Radar = def.Sensor("ground_radar") is { } rd ? rd.Need("strip_m") : 0,
                 Route = route, Trip = (VehicleTrip)_vTrip[v], Moving = _vMode[v] == VDriving, Docked = _vMode[v] == VDocked, PadId = _vAt[v].Length > 0 ? _vAt[v] : null,
                 Path = path, PathStartS = _vLt[v], ArriveS = path != null ? _vLt[v] + path.Duration : double.NaN,

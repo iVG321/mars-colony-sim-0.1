@@ -27,6 +27,7 @@ public partial class GameSession : Node3D
     public event Action? MenuWanted;
     /// <summary>The end screen's buttons: start the same start again, or the main menu.</summary>
     public event Action? RestartWanted, MainMenuWanted;
+    readonly DustDevils _devils = new();
     readonly HoleLayer _holes = new();
     EndScreen _end = null!;
     bool _endShown;
@@ -53,6 +54,7 @@ public partial class GameSession : Node3D
     CrateLayer _crates = null!;
     ShipLayer _ships = null!;
     VehicleLayer _vehicles = null!;
+    readonly PipeLayer _pipes = new();
     readonly SiteLayer _siteMarks = new();
     WearLayer? _wear;
     // a survey route being drawn for the picked vehicle: its points (a new list on every change), and the route card's answer for it
@@ -193,6 +195,8 @@ public partial class GameSession : Node3D
         AddChild(_world);
         OnLand.Clear();
         OnLand.Take(s, _host.World);
+        AddChild(_devils);
+        _devils.Build(_host.World);
         _world.Build(_host.World, OnLand.Now!, s.Buildings.Select(b =>
         {
             var (hx, hy) = _data.Buildings.TryGetValue(b.Kind, out var bd) ? Placement.Half(bd, b.RotDeg) : (1.0, 1.0);
@@ -226,6 +230,7 @@ public partial class GameSession : Node3D
         _vehicles = new VehicleLayer();
         AddChild(_vehicles);
         AddChild(_fx);
+        AddChild(_pipes);
         AddChild(_siteMarks);
         _ghost = new Ghost();
         AddChild(_ghost);
@@ -291,7 +296,7 @@ public partial class GameSession : Node3D
         _end.RestartPressed += () => RestartWanted?.Invoke();
         _end.MenuPressed += () => MainMenuWanted?.Invoke();
         _hud.PerfShown = args.TryGetValue("perf", out var perf) && perf != "off";   // F3 shows it in play
-        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "needs" or "power" or "goals" or "build" or "earth" or "workers") _hud.SetTab(tab);
+        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "needs" or "power" or "goals" or "build" or "earth" or "workers" or "jobs" or "log") _hud.SetTab(tab);
         if (args.TryGetValue("ghost", out var gh))
         {
             var a = gh.Split(',');
@@ -391,9 +396,10 @@ public partial class GameSession : Node3D
             case "up": if (b != null && sel.CanUp) _live.Order(new BumpOrder(b.Id, -1)); break;
             case "down": if (b != null && sel.CanDown) _live.Order(new BumpOrder(b.Id, +1)); break;
             case "switch":
-                if (b != null && b.Switchable)
+                if (b != null && (b.Switchable || Deck.RoomLever(b) != null))
                 {
-                    if (!b.Off && IsPowerSource(b)) AskPowerLoss(b, takeDown: false);
+                    if (Deck.RoomLever(b) is { } rl) { Said?.Invoke(Deck.RoomToast(b)); if (rl.Can) _live.Order(new StoreRoomOrder(b.Id, b.Room!.Stage is RoomStage.InUse or RoomStage.Opening)); }
+                    else if (!b.Off && IsPowerSource(b)) AskPowerLoss(b, takeDown: false);
                     else _live.Order(new SwitchOrder(b.Id, b.Off));
                 }
                 break;
@@ -504,6 +510,16 @@ public partial class GameSession : Node3D
                         Said?.Invoke(Deck.StaffToast(s, place, count));
                         _hudDirty = true;
                     }
+                }
+                else if (id.StartsWith("night:", StringComparison.Ordinal))
+                {
+                    if (s.Buildings.FirstOrDefault(x => x.Id == id[6..]) is { } plant) { _live.Order(new NightOrder(plant.Id, plant.NightStaff == 0)); Said?.Invoke(Deck.NightToast(s, plant, plant.NightStaff == 0)); _hudDirty = true; }
+                }
+                else if (id.StartsWith("std:", StringComparison.Ordinal))
+                {
+                    var p = id.Split(':');
+                    int level = Math.Clamp((p[1] == "water" ? s.WaterStandard : s.FoodStandard) + int.Parse(p[2], Inv), 0, 2);
+                    _live.Order(new StandardOrder(p[1], level)); Said?.Invoke(Deck.StandardToast(p[1], level)); _hudDirty = true;
                 }
                 else if (id.StartsWith("pick:", StringComparison.Ordinal)) { Select(id[5..]); }
                 else if (id.StartsWith("manifest:+depot:", StringComparison.Ordinal) || id.StartsWith("depot:", StringComparison.Ordinal))
@@ -723,6 +739,7 @@ public partial class GameSession : Node3D
             if (_buildings.NeedsBuild(s)) { _buildings.Build(s, _data); _buildings.SetCutaway(_buildings.Cutaway); _locks.Build(s, _data); _hudDirty = true; }
             _locks.Apply(s);
             _world.Apply(s);
+            _pipes.Apply(s);
             _holes.Apply(s);
             _buildings.Apply(s);
             _buildings.Labels(s, Tags(s));
@@ -740,6 +757,7 @@ public partial class GameSession : Node3D
         if (!_frozen || _backdrop) _clock = (_clock + delta * (_backdrop ? 1 : Math.Min(_live.Speed, 3))) % ClockWrapS;
         RenderingServer.GlobalShaderParameterSet("clock", (float)_clock);
         _world.ShadowReach(_rig.ViewDistance);
+        _devils.Show(now, s.SolS, s.LocalHour + (now - s.TimeS) / s.SolS * 24, _world.Storm, _world.Night);
         if (s.Scout is { } fog) _scout.Apply(fog, delta);
         // every frame, not only with a new snapshot: a sheet baked on a worker must land while the game is paused too
         (_wear ??= new WearLayer(_world.Terrain)).Apply(s.Roads);
@@ -1006,6 +1024,7 @@ public partial class GameSession : Node3D
                 case Key.I: Press("rest"); break;
                 case Key.J: Press("tab:jobs"); break;
                 case Key.U: Press("tab:workers"); break;
+                case Key.Y: Press("tab:log"); break;
                 case Key.F: Press("follow"); break;
                 case Key.Tab: Press("camera"); break;
                 case Key.V:

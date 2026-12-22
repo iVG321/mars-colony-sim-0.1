@@ -21,6 +21,8 @@ public sealed partial class WorldLayer : Node3D
 
     /// <summary>0 by day, 1 at night: for lit windows.</summary>
     public float Night { get; private set; }
+    /// <summary>How deep a dust storm is now: 0 clear.</summary>
+    public float Storm => _dust;
 
     /// <summary>The map's ground (World layer, drawn by <see cref="TerrainLayer"/>): the sim's own heights, rocks and craters.</summary>
     public TerrainLayer Terrain { get; private set; } = null!;

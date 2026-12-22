@@ -24,12 +24,16 @@ public static class Why
         return lines;
     }
 
+    /// <summary>What a pipe is doing when its well makes less than it could carry: that is its ordinary day.</summary>
+    public static string PipeWords(CutSnap c) => c.GotPerS * 3600 >= 0.5 ? string.Format(Inv, "{0:0} kg/h coming home", c.GotPerS * 3600) : "waiting for the well";
+
     public static string Line(BuildingSnap b, IReadOnlyList<CutSnap>? cuts) => Line(b, cuts, heat: true);
 
     /// <summary>The why line; heat: false leaves a room's temperature out (when a list already shows it on its own row).</summary>
     public static string Line(BuildingSnap b, IReadOnlyList<CutSnap>? cuts, bool heat)
     {
         if (b.Work != null) return $"{b.Name} {(b.Work.Down ? "coming down" : "site")}: {SiteState(b, cuts, null)}";
+        if (b.PipeKm > 0 && !b.Off && cuts is { Count: > 0 } && cuts.All(c => c.Resource == "water_clean")) return $"{b.Name}: {PipeWords(cuts[0])}";
         if (b.Hole is { } hole)
             return b.Name + hole switch
             {
@@ -38,6 +42,7 @@ public static class Why
                 HolePhase.Curing => " patched: the patch cures before it takes pressure",
                 _ => " filling with air again, from the tanks first: it opens when the pressures match",
             };
+        if (Deck.RoomLine(b) is { } room) return room;
         // a home switched off: shut down once nobody lives in it; till then its heat stays on, and the line says what that costs
         if (b.ShutDown) return $"{b.Name} shut down: switched off by you, nobody in it, no heat and no bunks till it is on again";
         if (b.Off && b.Beds > 0 && b.Heat is { } oh)
@@ -294,6 +299,11 @@ public static class Why
         if (s.Vehicles.FirstOrDefault(v => v.HaulTo == b.Id) is { } on) return $"{on.Name.ToLowerInvariant()} on the job: {on.Status.Replace("field work: ", "", StringComparison.Ordinal)} ({done})";
         var drivers = s.Vehicles.Where(v => v.HasSeat && v.CargoCapKg > 0).ToList();
         if (drivers.Count == 0) return $"waiting: too far to walk, and no rover with a seat and a trailer to take the kit out ({done})";
+        // the work has used what is out there and the base has nothing more of it: say what is short, not how far it is
+        var mats = b.Work!.Materials.Where(x => x.NeedKg > 0).ToList();
+        var lacking = mats.Where(x => x.NeedKg - x.HaveKg - x.CarriedKg > 1e-6).ToList();
+        if (!b.Work.Down && lacking.Count > 0 && lacking.All(x => x.SourceKg < 1e-6) && b.Work.Built >= mats.Min(x => x.HaveKg / x.NeedKg) - 1e-6)
+            return $"waiting: short of {string.Join(" and ", lacking.Select(x => string.Format(Inv, "{0} ({1:0} of {2:0} kg there)", x.IsKit ? "kit" : x.Name.ToLowerInvariant(), x.HaveKg, x.NeedKg)))}, none in store to take out ({done})";
         if (drivers.FirstOrDefault(v => v.Waits != null) is { } w) return $"waiting: too far to walk; {w.Waits} ({done})";
         return $"waiting: too far to walk, a driver takes the kit out by rover in the morning ({done})";
     }
@@ -371,6 +381,8 @@ public static class Why
         else if (s.Vehicles.FirstOrDefault(v => v.HasSeat && v.CargoCapKg > 0) is { } v)
             words.Add(string.Format(Inv, "{0:0.0} km out, too far to walk: a driver takes it out on the {1}, home before dark", d / 1000, v.Name.ToLowerInvariant()));
         else words.Add(string.Format(Inv, "{0:0.0} km out, too far to walk, and no rover here has a trailer: nobody can build it", d / 1000));
+        if (def.PipesHome && s.Buildings.FirstOrDefault(b => b.Indoor) != null)
+            words.Add(string.Format(Inv, "{0:0.0} km of pipe takes {1:0.0} t of steel, and {2:0.0} kW while it carries water", d / 1000, def.Cost.PerKm.GetValueOrDefault("steel") * d / 1e6, def.Parts.Sum(p => p.Get("power_kw_per_km", 0)) * d / 1000));
         if (c.Field is { } f && s.Buildings.FirstOrDefault(b => b.Id == f) is { } host) words.Add($"feeds the {host.Name.ToLowerInvariant()}");
         else if (def.PowerReachM > 0) words.Add(string.Format(Inv, "no power of its own: put panels, a battery or a reactor within {0:0} m of it", def.PowerReachM));
         return string.Join("; ", words);
