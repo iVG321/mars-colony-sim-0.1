@@ -29,6 +29,8 @@ How it was found: a scan of the whole solution (view, runner and economy tool in
 
 **Check a branch that is not merged yet before calling something unread.** `BuildingSnap.Run` had no reader on main, but the graphics branch lights buildings by it. It went out and came back in. `CrewSnap.MinWarm` also came back: nobody reads it, but taking it out clashes with a line that branch changes.
 
+**Check.** 15 headless games on the old and the new build, both starts to sol 300 on seed 7 among them: the logs match line for line apart from timings, and the saves match byte for byte apart from the save time. `tools/gate.ps1` passes, with nobody dead on either start. 1000 crew: 7.46 ms a tick against 7.50 before (medians of six runs each), so the same. 0.1 has no test project; the runner's build and save checks stand in for a core suite.
+
 ## Left alone, and why
 
 - **`RelayoutHomes` is never called** (`Sim/Homes.cs`), nor what it calls in `Flare.cs` and `Hull.cs`. It looks like dead code but it is a missing call: when a building is taken down, the list of rooms with a hole keeps the old building numbers. Take a building down while a room has a hole and the game can crash (`IndexOutOfRangeException` in `Colony.RoomPa`). It happens on main 2c66495 too. Fixing it changes behaviour, so it is a job of its own.
