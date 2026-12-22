@@ -375,6 +375,7 @@ public static class Program
             Console.WriteLine($"drive bot: {driveBot.Trips} routes sent, {driveBot.Finds} radar finds, tracks {(end.Tracks?.Points.Length ?? 0) / 2} points");
             foreach (var v in end.Vehicles) Console.WriteLine(string.Format(Inv, "  {0} ({1}): {2}, battery {3:0}%, odometer {4:0.0} km", v.Id, v.Kind, v.Status, v.ChargeFrac * 100, v.OdometerM / 1000));
         }
+        outpostBot?.Total(end.Sol);
         if (outpostBot != null) Console.WriteLine($"outpost bot: saves {(outpostBot.SavesOk ? "load back equal" : "FAILED")}");
         if (haulBot != null) Console.WriteLine($"haul bot: {haulBot.Hauls} loads tipped; mid-haul saves {(haulBot.SavesOk ? "load back equal" : "FAILED")}");
         return end.Crew.Dead == 0 && driveOk && (haulBot?.SavesOk ?? true) && (outpostBot?.SavesOk ?? true) ? 0 : 1;

@@ -24,8 +24,29 @@ public sealed class OutpostBot
 
     static readonly string[] Stages = { "field work: loading", "field work: bringing", "field work: unloading", "works on", "haul: loading", "haul: bringing" };
 
+    // what it costs and brings, sampled once an hour: driver hours building and looking after it, driver hours hauling, water tipped at home, power it used
+    double _buildH, _haulH, _homeKg, _drivenKg, _kwh;
+    readonly Dictionary<string, double> _held = new();
+
+    void Count(ColonySnapshot s)
+    {
+        foreach (var v in s.Vehicles.Where(v => v.CargoCapKg > 0))
+        {
+            if (v.DriverName != null) { if (v.Status.StartsWith("field work", StringComparison.Ordinal)) _buildH++; else if (v.Trip != VehicleTrip.None) _haulH++; }
+            double kg = v.CargoRes == "water_clean" ? v.CargoKg : 0, was = _held.GetValueOrDefault(v.Id);
+            if (kg < was) { _homeKg += was - kg; if (v.HasSeat) _drivenKg += was - kg; }
+            _held[v.Id] = kg;
+        }
+        if (s.Buildings.FirstOrDefault(b => b.Kind == "ice_well") is { } w) _kwh += w.Flows.Where(f => f.Resource == "power" && f.PerS < 0).Sum(f => -f.PerS) / 1000;
+    }
+
+    public void Total(double sol)
+        => Console.WriteLine(string.Format(Inv, "outpost total to sol {0:0}: {1:0} kg of water home ({2:0} kg by the driverless hauler), {3:0} driver-hours building and tending, {4:0} hauling, {5:0} kWh from its own panels ({6:0.00} kWh a kg home)",
+            sol, _homeKg, _homeKg - _drivenKg, _buildH, _haulH, _kwh, _homeKg > 0 ? _kwh / _homeKg : 0));
+
     public void Hour(ColonyHost host, ColonySnapshot s)
     {
+        Count(s);
         foreach (var v in s.Vehicles.Where(v => v.CargoCapKg > 0))
         {
             string words = v.Status + (v.Waits != null ? " | " + v.Waits : "");

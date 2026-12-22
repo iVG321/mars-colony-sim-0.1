@@ -97,8 +97,10 @@ public static class Why
         if (main.Reason is CutWhy.Short or CutWhy.InputShort && (main.Reason == CutWhy.InputShort ? main.LimitResource ?? main.Resource : main.Resource) != "power"
             && b.Parts.FirstOrDefault(p => p.Name == main.Part) is { } part && PartState(b, part, cuts) is { } waits)
             return $"{(main.Part == b.Name || b.Parts.Count == 1 ? b.Name : $"{b.Name} ({main.Part})")} {waits}";
+        if (b.OwnGrid && main.Resource == "power" && b.Pool is { Frozen: true } ice)
+            return $"{b.Name} {(ice.First ? "waiting: its first pool is still melting" : "off: the pool froze")}, it needs power beside it";
         if (b.OwnGrid && main.Resource == "power" && main.Reason is (CutWhy.BatteryFloor or CutWhy.Short or CutWhy.StoreRate))
-            return $"{who} {state}: its battery is down to its reserve, it goes with the sun on its own panels";
+            return $"{who} {state}: its battery is down to its reserve, it goes with the power beside it";
         return $"{who} {state}: {Reason(b.Labels, main.Reason, main.Cause, main.Band, main.Resource, main.LimitResource)}";
     }
 
@@ -163,6 +165,7 @@ public static class Why
                 case HeldWhy.Worn: return string.Format(Inv, "at {0:0}%: worn", p.Run * 100);
                 case HeldWhy.Dark: return p.Want <= 1e-9 ? "waiting: sun (dark)" : string.Format(Inv, "at {0:0}%: the sun through its glass", p.Run * 100);
                 case HeldWhy.Sunlit: return p.Want <= 1e-9 ? "off: the sun lights the crop" : string.Format(Inv, "at {0:0}%: filling the sun's gap", p.Run * 100);
+                case HeldWhy.Frozen: return b.Pool is { First: true } ? "waiting: its first pool is still melting" : "off: the pool froze";
                 case HeldWhy.DugOut: return p.Want <= 1e-9 ? $"off: {b.Ground?.Name.ToLowerInvariant() ?? "its ground"} dug out" : string.Format(Inv, "at {0:0}%: the last of the {1}", p.Run * 100, b.Ground?.Name.ToLowerInvariant() ?? "ground");
             }
         }
@@ -327,6 +330,24 @@ public static class Why
             PlaceProblem.OffGround => $"must stand on {(c.BlockerKind != null && data.Ground.TryGetValue(c.BlockerKind, out var g) ? g.Name.ToLowerInvariant() : "its ground")}: move it inside the marked patch",
             _ => "not a building this game has",
         };
+    }
+
+    /// <summary>What a building out in the field asks of the crew before it is placed: how far it is, who can get there and how (rules.ride_beyond_m),
+    /// and what it still wants beside it. Empty for a spot on the base.</summary>
+    public static string FarPlace(BuildingDef def, double x, double y, PlaceCheck c, ColonySnapshot s, GameData data)
+    {
+        if (!c.Ok || !def.OwnGrid && c.Field == null || data.VehicleRules is not { } vr) return "";
+        var home = s.Buildings.Where(b => b.Indoor).OrderBy(b => (b.X - x) * (b.X - x) + (b.Y - y) * (b.Y - y)).FirstOrDefault();
+        if (home == null) return "";
+        double d = Math.Sqrt((home.X - x) * (home.X - x) + (home.Y - y) * (home.Y - y));
+        var words = new List<string>();
+        if (d <= vr.Need("ride_beyond_m")) words.Add(string.Format(Inv, "{0:0} m out: the crew walk there", d));
+        else if (s.Vehicles.FirstOrDefault(v => v.HasSeat && v.CargoCapKg > 0) is { } v)
+            words.Add(string.Format(Inv, "{0:0.0} km out, too far to walk: a driver takes it out on the {1}, home before dark", d / 1000, v.Name.ToLowerInvariant()));
+        else words.Add(string.Format(Inv, "{0:0.0} km out, too far to walk, and no rover here has a trailer: nobody can build it", d / 1000));
+        if (c.Field is { } f && s.Buildings.FirstOrDefault(b => b.Id == f) is { } host) words.Add($"feeds the {host.Name.ToLowerInvariant()}");
+        else if (def.PowerReachM > 0) words.Add(string.Format(Inv, "no power of its own: put panels, a battery or a reactor within {0:0} m of it", def.PowerReachM));
+        return string.Join("; ", words);
     }
 
     /// <summary>What levelling a spot takes: "12 m³ to move, 2 rocks to clear, 5 crew-hours".</summary>

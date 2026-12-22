@@ -49,6 +49,24 @@ public static partial class Deck
         return null;
     }
 
+    /// <summary>A found glacier and no well on it, while the clean water runs low (hints.json glacier_water_frac) and a rover here can carry the kit out.</summary>
+    static Need? Glacier(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st, List<(SaveFor For, DepotSnap Line)> keep, Dictionary<string, int> placed, Func<IEnumerable<string>, DepotSnap?> buyable)
+    {
+        if (data.Buildings.Values.FirstOrDefault(d => d.Digs == "buried_glacier") is not { } well || placed.GetValueOrDefault(well.Id) > 0) return null;
+        if (!st.TryGetValue("water_clean", out var w) || w.Capacity <= 0 || w.Level >= w.Capacity * data.Hints.GlacierWaterFrac) return null;
+        if (!s.Vehicles.Any(v => v.HasSeat && v.CargoCapKg > 0)) return null;
+        var home = s.Buildings.FirstOrDefault(b => b.Indoor);
+        if (home == null || s.Scout?.Found.Where(x => x.Family == well.DigsFamily).OrderBy(x => (x.X - home.X) * (x.X - home.X) + (x.Y - home.Y) * (x.Y - home.Y)).FirstOrDefault() is not { } ice) return null;
+        string title = string.Format(Inv, "Water at {0:0}%, and a glacier {1:0.0} km out", w.Level / w.Capacity * 100, Math.Sqrt((ice.X - home.X) * (ice.X - home.X) + (ice.Y - home.Y) * (ice.Y - home.Y)) / 1000);
+        string name = well.Name.ToLowerInvariant();
+        bool locked = s.Tech is { } t && t.Locks.ContainsKey(well.Id);
+        if (KitsWaiting(s, data, st, well.Id) > 0 || locked)
+            return new Need(title, $"an {name} on it, with panels beside it, gives water for as long as anyone lives here", Tone.Notice, "water", null) { Verb = "Place " + name, Press = "place:" + well.Id };
+        if (keep.Count == 0 && s.Earth is { } e && !e.Drops.Any(x => !x.Down && x.Item == "kit:" + well.Id) && buyable(new[] { "kit:" + well.Id }) is { } d && e.MsHeld - d.Price >= data.Hints.ComfortKeepMs)
+            return new Need(title, $"the depot sells an {name}; it wants panels beside it too", Tone.Notice, "water", null) { Verb = string.Format(Inv, "Buy {0} · {1:0} {2}", d.Label.ToLowerInvariant(), d.Price, e.Unit), Press = "depot:" + d.Item };
+        return null;
+    }
+
     /// <summary>The hints now, most pressing first: a storm the battery will not carry, spares running out, bunks for a crew ship ahead,
     /// the next goal's building, Mission Support to spend. Each press appears once.</summary>
     public static IReadOnlyList<Need> Hints(ColonySnapshot s, ForecastSnapshot? f, GameData data)
@@ -300,6 +318,8 @@ public static partial class Deck
         }
         // comfort, last: somewhere to wash or work out once that is the crew's biggest grumble, from the pad or with money nothing above is kept for
         if (!shortNights && !airFirst && f is not { DeathsAhead: > 0 } && Comfort(s, data, st, keep, Buyable) is { } comfort) Add(comfort);
+        // a glacier the crew have found, once water is worth the drive: the well, from the pad, or with money nothing above is kept for
+        if (!shortNights && !airFirst && f is not { DeathsAhead: > 0 } && Glacier(s, data, st, keep, placed, Buyable) is { } far) Add(far);
         if (e != null && e.MsHeld >= h.SpendFromMs && !saving && savingHome == null)
         {
             // a storm still ahead that a drop beats down: its picks first, and the line says so

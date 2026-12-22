@@ -480,7 +480,7 @@ public sealed partial class Colony
         _cViaN[i] = (byte)nv;
         double dist = CrewMemberSnap.Length(fx, fy, x, y, via[..(2 * nv)]);
         _cX0[i] = fx; _cY0[i] = fy; _cT0[i] = t;
-        _cX1[i] = x; _cY1[i] = y; _cT1[i] = t + dist / _walkSpeed * (_cOut[i] ? Uphill(fx, fy, x, y, via[..(2 * nv)], dist) : 1);
+        _cX1[i] = x; _cY1[i] = y; _cT1[i] = t + dist / _walkSpeed * (_cOut[i] ? Uphill(fx, fy, x, y, via[..(2 * nv)], dist) * Trodden(fx, fy, x, y, via[..(2 * nv)], dist) : 1);
         _cAt[i] = to;
         _cPhase[i] = OnLeg;
         _cNext[i] = _cT1[i];

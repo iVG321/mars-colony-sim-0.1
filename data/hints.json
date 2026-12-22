@@ -43,5 +43,6 @@
   "survey_min_daylight_h": { "value": 3, "unit": "h", "status": "lever", "note": "The samples hint offers a survey only to a radar vehicle at home with this much daylight left" },
   "survey_reach_share": { "value": 0.8, "unit": "1", "status": "lever", "source": "the drive check's loop (Runner DriveBot)", "note": "The suggested loop's hint lies within this share of the vehicle's reach (the lesser of one charge and daylight)" },
   "survey_done_share": { "value": 0.6, "unit": "1", "status": "lever", "source": "the scout check (Runner ScoutBot)", "note": "An orbital hint whose circle is surveyed on foot to this share is settled: no loop is suggested to it" },
-  "survey_radar_done_share": { "value": 0.05, "unit": "1", "status": "lever", "note": "An orbital hint with this share of its circle under a radar strip is settled (one loop round it covers about this much)" }
+  "survey_radar_done_share": { "value": 0.05, "unit": "1", "status": "lever", "note": "An orbital hint with this share of its circle under a radar strip is settled (one loop round it covers about this much)" },
+  "glacier_water_frac": { "value": 0.5, "unit": "1", "status": "lever", "note": "HALE-9 points at a found glacier once the clean water tanks are under this share (ice outpost). It never buys the well from money the savings list keeps for something else" }
 }

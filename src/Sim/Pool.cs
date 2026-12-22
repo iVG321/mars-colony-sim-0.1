@@ -16,25 +16,26 @@ public sealed partial class Colony
     double[] _plHeatJ = Array.Empty<double>();  // heat above freezing solid (J)
     double[] _plTakenKg = Array.Empty<double>(); // water taken up so far
     bool[] _plIce = Array.Empty<bool>();        // frozen (or not melted yet)
+    double[] _plRate = Array.Empty<double>();   // water it gives, averaged over about a sol (kg/s): when the next load is ready
 
     void InitPools()
     {
         int n = M.PlBuilding.Length;
-        _plHeatJ = new double[n]; _plTakenKg = new double[n]; _plIce = new bool[n];
+        _plHeatJ = new double[n]; _plTakenKg = new double[n]; _plIce = new bool[n]; _plRate = new double[n];
         Array.Fill(_plIce, true);
     }
 
-    void CopyPools(Colony o) { _plHeatJ = (double[])o._plHeatJ.Clone(); _plTakenKg = (double[])o._plTakenKg.Clone(); _plIce = (bool[])o._plIce.Clone(); }
+    void CopyPools(Colony o) { _plHeatJ = (double[])o._plHeatJ.Clone(); _plTakenKg = (double[])o._plTakenKg.Clone(); _plIce = (bool[])o._plIce.Clone(); _plRate = (double[])o._plRate.Clone(); }
 
     void RelayoutPools(Model old, Model m)
     {
-        double[] heat = _plHeatJ, taken = _plTakenKg; bool[] ice = _plIce;
+        double[] heat = _plHeatJ, taken = _plTakenKg, rate = _plRate; bool[] ice = _plIce;
         int n = m.PlBuilding.Length;
-        _plHeatJ = new double[n]; _plTakenKg = new double[n]; _plIce = new bool[n];
+        _plHeatJ = new double[n]; _plTakenKg = new double[n]; _plIce = new bool[n]; _plRate = new double[n];
         for (int p = 0; p < n; p++)
         {
             int q = Array.FindIndex(old.PlBuilding, b => old.BId[b] == m.BId[m.PlBuilding[p]]);
-            if (q >= 0) (_plHeatJ[p], _plTakenKg[p], _plIce[p]) = (heat[q], taken[q], ice[q]); else _plIce[p] = true;
+            if (q >= 0) (_plHeatJ[p], _plTakenKg[p], _plIce[p], _plRate[p]) = (heat[q], taken[q], ice[q], rate[q]); else _plIce[p] = true;
         }
     }
 
@@ -56,12 +57,13 @@ public sealed partial class Colony
     void PoolStep(double dt)
     {
         var m = M;
-        for (int p = 0; p < m.PlBuilding.Length; p++) _plHeatJ[p] -= m.PlLossW[p] * dt;
+        for (int p = 0; p < m.PlBuilding.Length; p++) { _plHeatJ[p] -= m.PlLossW[p] * dt; _plRate[p] *= 1 - dt / m.SolS; }
         for (int k = 0; k < m.PlConv.Length; k++)
         {
             int c = m.PlConv[k], p = m.CPool[c];
             if (m.CKeeps[c]) _plHeatJ[p] += _r.ConvRun[c] * m.CInRate[m.CInStart[c]] * dt;
-            else for (int o = m.COutStart[c]; o < m.COutStart[c] + m.COutCount[c]; o++) _plTakenKg[p] += _r.ConvRun[c] * m.COutRate[o] * dt * Yield(c);
+            else for (int o = m.COutStart[c]; o < m.COutStart[c] + m.COutCount[c]; o++)
+            { double kg = _r.ConvRun[c] * m.COutRate[o] * dt * Yield(c); _plTakenKg[p] += kg; _plRate[p] += kg / m.SolS; }
         }
         for (int p = 0; p < m.PlBuilding.Length; p++)
         {
@@ -76,6 +78,6 @@ public sealed partial class Colony
         double keep = 0;
         foreach (int c in M.PlConv) if (M.CPool[c] == p && M.CKeeps[c] && _posed) keep = _r.ConvRun[c] * M.CInRate[M.CInStart[c]];
         return new PoolSnap(_plHeatJ[p] / M.PlFullJ[p], _plIce[p], _plTakenKg[p] <= 0, PoolDepthM(p), 1 / (1 + PoolDepthM(p) / M.PlScaleM[p]),
-            _plHeatJ[p] / M.PlLossW[p] / 3600, (M.PlFullJ[p] - _plHeatJ[p]) / 3.6e6, keep, M.PlLossW[p]);
+            _plHeatJ[p] / M.PlLossW[p] / 3600, (M.PlFullJ[p] - _plHeatJ[p]) / 3.6e6, keep, M.PlLossW[p]) { KgPerSol = _plRate[p] * M.SolS };
     }
 }

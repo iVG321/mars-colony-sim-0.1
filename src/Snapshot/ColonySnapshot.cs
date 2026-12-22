@@ -393,7 +393,11 @@ public sealed record LockSnap(int Ports, int Cycling, int Waiting, long Done, do
 
 /// <summary>An ice well's pool: how much of its heat it has, whether it is frozen (First: it was never melted yet), how deep it has sunk (m) and what
 /// share of its full water a kilowatt brings up there; how long it stays liquid with no heat (h), what melting it through takes (kWh), the heat going in now and lost (W).</summary>
-public sealed record PoolSnap(double HeatFrac, bool Frozen, bool First, double DepthM, double Share, double HoldsH, double ThawKwh, double HeatW, double LossW);
+public sealed record PoolSnap(double HeatFrac, bool Frozen, bool First, double DepthM, double Share, double HoldsH, double ThawKwh, double HeatW, double LossW)
+{
+    /// <summary>Water it gives, averaged over about a sol.</summary>
+    public double KgPerSol { get; init; }
+}
 
 public sealed record GroundSnap(string Name, string Yield, double LeftKg, double CapKg);
 

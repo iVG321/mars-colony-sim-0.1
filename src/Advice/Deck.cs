@@ -232,6 +232,7 @@ public static partial class Deck
         if (o2 is { } lo && lo < hypoxia) needs.Add(new Need(string.Format(Inv, "Cabin O₂ {0:0.0} kPa", lo), string.Format(Inv, "under the hypoxia line ({0:0} kPa): the crew's O₂ is draining", hypoxia), Tone.Critical, "o2", null));
         if (co2 is { } hi && hi > co2Danger) needs.Add(new Need(string.Format(Inv, "Cabin CO₂ {0:0.0} kPa", hi), string.Format(Inv, "over the danger line ({0:0} kPa)", co2Danger), Tone.Critical, "co2", null));
         needs.AddRange(TroubleNeeds(s, data));
+        PoolNeeds(s, needs);
         // every room past an alarm line, each by its own temperature (a few by name, the rest counted)
         double coldHarm = data.Crew.Need("cold_harm_k"), hotHarm = data.Crew.Need("hot_harm_k"), coldAlarm = data.Crew.Need("cold_alarm_k"), hotAlarm = data.Crew.Need("hot_alarm_k");
         int tempRows = 0, tempMore = 0;
@@ -493,7 +494,7 @@ public static partial class Deck
 
     // ---- the selection card ---------------------------------------------------------------------------------------
 
-    public static DeckCard Building(ColonySnapshot s, BuildingSnap b)
+    public static DeckCard Building(ColonySnapshot s, BuildingSnap b, GameData? data = null)
     {
         if (b.Work != null) return Site(s, b);
         var cuts = s.Cuts.Where(c => c.BuildingId == b.Id).ToList();
@@ -538,6 +539,7 @@ public static partial class Deck
                 string.Format(Inv, "{0}: condition {1:0}%, output {2:0}%. {3}. A repair takes {4:0} kg of spares{5}", w.Part, w.Condition * 100, w.Output * 100,
                     WearLeft(w, "Breaks in {0:0.0} sols at today's run") is { } left ? string.Format(Inv, "{0} ({1:0}%)", left, w.RunShare * 100) : w.RunShare > 0 ? "Barely running now: it hardly wears" : "Not running: it does not wear",
                     w.SparesKg, w.Repair != null ? $"; repair: {Why.Repair(w)}" : "")));
+        if (b.Pool is { } pool && data != null) PoolRows(s, data, b, pool, state);
         if (b.Ground is { } gr)
             state.Add(new DeckRow(gr.Name, string.Format(Inv, "{0:0.0} t {1} left", gr.LeftKg / 1000, Why.Res(b.Labels, gr.Yield)),
                 gr.LeftKg <= 0 ? Tone.Warning : gr.LeftKg < gr.CapKg * 0.2 ? Tone.Notice : Tone.Calm,
