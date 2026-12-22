@@ -196,6 +196,7 @@ public static partial class Deck
     static IEnumerable<Need> EarthNeeds(ColonySnapshot s, ForecastSnapshot? f, GameData data)
     {
         if (s.Earth is not { } e) yield break;
+        var st = Stores(s);
         // a crowded landing ahead is never silent: when, how crowded, what it leads to, and the fix
         if (f?.CrowdedSols is { } cs)
         {
@@ -217,13 +218,13 @@ public static partial class Deck
             var tone = LeadTone(lead, data);
             if (flying && ship!.LandSol - s.Sol <= data.Hints.BunksLeadSols / 4 && tone < Tone.Warning) tone = Tone.Warning;
             if (parked && (ship!.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning) is var pt && pt > tone) tone = pt;
-            yield return HomeButton(new Need($"{f.CrowdedShip} {when}{(worst.Length > 0 ? ": " + worst : "")}",
-                $"{detail}{f.CrowdedNote}. Build crew quarters (bunks, a CO2 scrubber rack, an O2 generator) before then",
-                tone, "crew", e.Ships.FirstOrDefault(x => x.State == ShipState.Parked && x.Label == f.CrowdedShip) is { } p ? $"ship:{p.Index}" : null), s, data);
+            yield return HomeOffer(s, f, data, st, livesHang: true).On(new Need($"{f.CrowdedShip} {when}{(worst.Length > 0 ? ": " + worst : "")}",
+                $"{detail}{f.CrowdedNote}: they need bunks and air before then",
+                tone, "crew", e.Ships.FirstOrDefault(x => x.State == ShipState.Parked && x.Label == f.CrowdedShip) is { } p ? $"ship:{p.Index}" : null));
         }
         foreach (var sh in e.Ships.Where(x => x.State == ShipState.Parked && x.Label != f?.CrowdedShip))   // the crowded row speaks for its own ship
-            yield return HomeButton(new Need(string.Format(Inv, "{0} parked in orbit, {1:0} sols of supplies", sh.Label, sh.SuppliesLeftSols),
-                $"{sh.Why}; {sh.Seats} crew wait, no launch next window", sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning, "crew", $"ship:{sh.Index}"), s, data);
+            yield return HomeOffer(s, f, data, st, livesHang: true).On(new Need(string.Format(Inv, "{0} parked in orbit, {1:0} sols of supplies", sh.Label, sh.SuppliesLeftSols),
+                $"{sh.Why}; {sh.Seats} crew wait, no launch next window", sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning, "crew", $"ship:{sh.Index}"));
         if (e.ManifestSeats > 0 && f?.SeatsFor == e.ManifestSeats && !f.SeatsOk)
             yield return new Need($"{Plural(e.ManifestSeats, "seat")} held by Earth", f.SeatsWhy, Tone.Notice, "crew", null);
     }

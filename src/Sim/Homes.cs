@@ -22,8 +22,7 @@ public sealed partial class Colony
     [NotSaved] int[] _placeTaken = Array.Empty<int>();   // per place: beds taken
     [NotSaved] int[] _volBodies = Array.Empty<int>();    // per volume: colonists standing inside it now
     [NotSaved] int[] _volBeds = Array.Empty<int>();      // per volume: colonists whose bed is in it
-    [NotSaved] double[] _placeDSleep = Array.Empty<double>(), _volDWarm = Array.Empty<double>();
-    [NotSaved] double _crowdDSleep;
+    [NotSaved] double[] _volDWarm = Array.Empty<double>();
 
     /// <summary>The building colonist i lives in: their bed's home, or the site's first home with no bed.</summary>
     int HomeOf(int i) => _bed[i] >= 0 ? _bed[i] : M.SiteHome[_home[i]];
@@ -32,6 +31,7 @@ public sealed partial class Colony
     {
         int n = _alive.Length;
         _bed = Enumerable.Repeat(-1, n).ToArray(); _bedSlot = new int[n]; _doseMsv = new double[n];
+        InitRest();
         HomesScratch(M);
         AssignBeds();
     }
@@ -39,17 +39,19 @@ public sealed partial class Colony
     void CopyHomes(Colony o)
     {
         _bed = (int[])o._bed.Clone(); _bedSlot = (int[])o._bedSlot.Clone(); _doseMsv = (double[])o._doseMsv.Clone();
+        CopyRest(o);
     }
 
     void GrowHomes(int k)
     {
         _bed = Grow(_bed, k, -1); _bedSlot = Grow(_bedSlot, k, 0); _doseMsv = Grow(_doseMsv, k, 0.0);
+        GrowRest(k);
     }
 
     void HomesScratch(Model m)
     {
         _placeTaken = new int[m.PBuilding.Length]; _volBodies = new int[m.VolumeCount]; _volBeds = new int[m.VolumeCount];
-        _placeDSleep = new double[m.PBuilding.Length]; _volDWarm = new double[m.VolumeCount];
+        _placeRest = new double[m.PBuilding.Length]; _volDWarm = new double[m.VolumeCount];
     }
 
     /// <summary>A relayout: beds follow their building by id; a home gone (never, homes stand for good) frees its beds.</summary>
@@ -62,7 +64,8 @@ public sealed partial class Colony
     }
 
     /// <summary>Every living colonist without a bed takes the first free bunk at their site, homes in layout order. Beds are never taken
-    /// away from someone who has one, so a new home fills with the crew who had none (or the next landing) and nobody moves house.
+    /// away from someone who has one, so a new home fills with the crew who had none (or the next landing) and nobody moves house, but for a home
+    /// the player switched off: its crew move to free bunks elsewhere on the site, and once it is empty it is shut down (the old game's rule).
     /// Cheap: a count per home, then one pass over the colonists; it changes nothing when everyone has a bed.</summary>
     void AssignBeds()
     {
@@ -73,7 +76,7 @@ public sealed partial class Colony
         {
             if (!_alive[i]) { _bed[i] = -1; continue; }
             int p = _bed[i] >= 0 ? m.BPlace[_bed[i]] : -1;
-            if (p >= 0 && m.PSite[p] == _home[i]) _placeTaken[p]++; else { _bed[i] = -1; anyWithout = true; }
+            if (p >= 0 && m.PSite[p] == _home[i] && !(SwitchedOff(m.PBuilding[p]) && BunkElsewhere(_home[i]))) _placeTaken[p]++; else { _bed[i] = -1; anyWithout = true; }
         }
         if (!anyWithout) return;
         bool[]? slots = null;
@@ -85,7 +88,7 @@ public sealed partial class Colony
             {
                 int p = m.SitePlaceList[k];
                 int seats = (int)Math.Round(m.PSeats[p]);
-                if (_placeTaken[p] >= seats) continue;
+                if (_placeTaken[p] >= seats || SwitchedOff(m.PBuilding[p])) continue;
                 // a home still warming up (a new room starts at the ground's or the air's temperature) takes nobody until its heaters have it
                 // over the life support floor: till then a newcomer sleeps crowded in the site's first home (HALE-9: a move must not chill anyone)
                 int pv = m.PVolume[p];
@@ -130,20 +133,14 @@ public sealed partial class Colony
         }
     }
 
-    /// <summary>The apply phase's homes step, before the needs: beds for anyone without one, bodies per room, and what a night in each home
-    /// and an hour in each room does to sleep and warmth.</summary>
-    void HomesTick(bool night, double dt)
+    /// <summary>The apply phase's homes step, before the needs: beds for anyone without one, bodies per room, and what a bunk in each home
+    /// and an hour in each room does to rest and warmth.</summary>
+    void HomesTick(double dt)
     {
         var m = M;
         AssignBeds();
         CountBodies();
-        // sleep: a home's bunks (its share of them if more sleep there than it has, crowded or not) times the power its beds got
-        for (int p = 0; p < m.PBuilding.Length; p++)
-        {
-            double bed = (_placeTaken[p] > 0 ? Math.Min(1, m.PSeats[p] / _placeTaken[p]) : 1) * Share(m.PlaceDemand[p]);
-            _placeDSleep[p] = night ? dt * (bed / _sleepFillS - (1 - bed) / _sleepDrainS) : -dt / _sleepDrainS;
-        }
-        _crowdDSleep = -dt / _sleepDrainS; // no bunk: the floor of the first home, no rest
+        PlacesRest(); // sleep: what each home's bunks restore (Rest.cs)
         // warmth: each room's air past the cold or hot harm line drains it, inside them it recovers
         for (int v = 0; v < m.VolumeCount; v++)
         {
@@ -153,12 +150,39 @@ public sealed partial class Colony
         }
     }
 
-    /// <summary>Colonist i's sleep change this tick: their own home's night.</summary>
-    double SleepDelta(int i)
+    /// <summary>The player's switch as this tick reads it (none is off before the first).</summary>
+    bool SwitchedOff(int b) => _bOff != null && b < _bOff.Length && _bOff[b];
+
+    /// <summary>A bunk is free at the site in a home that is on and warm enough to take someone.</summary>
+    bool BunkElsewhere(int site)
     {
-        int b = _bed[i];
-        int p = b >= 0 ? M.BPlace[b] : -1;
-        return p >= 0 ? _placeDSleep[p] : _crowdDSleep;
+        var m = M;
+        int free = 0;
+        for (int k = m.SitePlaceStart[site]; k < m.SitePlaceStart[site + 1]; k++)
+        {
+            int p = m.SitePlaceList[k], v = m.PVolume[p];
+            if (SwitchedOff(m.PBuilding[p]) || (v >= 0 && _volT != null && v < _volT.Length && _volT[v] < m.Spine.Heat.LifeSupportFloorK)) continue;
+            free += (int)Math.Round(m.PSeats[p]);
+            for (int i = 0; i < _alive.Length; i++) if (_alive[i] && _bed[i] == m.PBuilding[p]) free--;
+        }
+        return free > 0;
+    }
+
+    /// <summary>A home switched off with nobody's bunk in it and nobody inside: shut down. No heat, no repairs, no bunks to land a crew on. (One
+    /// somebody still lives in keeps its heat: a switch must not freeze anyone, HALE-9.) The site's first home never is: it takes whoever has no bunk.</summary>
+    bool ShutDown(int b) => SwitchedOff(b) && M.BPlace[b] >= 0 && M.BVolume[b] is var v && v >= 0 && RoomEmpty(v) && M.SiteHome[M.BSite[b]] != b;
+
+    /// <summary>The bunks at a site a crew could sleep in: those of its homes that are switched on.</summary>
+    int BunksOn(int site)
+    {
+        var m = M;
+        double n = 0;
+        for (int k = m.SitePlaceStart[site]; k < m.SitePlaceStart[site + 1]; k++)
+        {
+            int p = m.SitePlaceList[k];
+            if (!SwitchedOff(m.PBuilding[p]) || (p < _placeTaken.Length && _placeTaken[p] > 0)) n += m.PSeats[p];
+        }
+        return (int)Math.Round(n);
     }
 
     /// <summary>Colonist i's warmth change this tick: the room they stand in, or their home's when outside (the suit keeps them, the night

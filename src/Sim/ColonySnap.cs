@@ -17,6 +17,32 @@ public sealed partial class Colony
         _ => CutWhy.None,
     };
 
+    /// <summary>Per building, the band a bump moves it from: its machines' lowest (a workshop is industry, whatever band warms its room), or -1 when
+    /// all of it is life support, locked on top.</summary>
+    int[] BumpBase()
+    {
+        var m = M;
+        var at = Enumerable.Repeat(-1, m.BuildingCount).ToArray();
+        for (int d = 0; d < m.DemandCount; d++)
+            if (m.DBandBase[d] != 0 && m.DKind[d] != 2 && m.DBandBase[d] > at[m.DOwner[d]]) at[m.DOwner[d]] = m.DBandBase[d];
+        return at;
+    }
+
+    /// <summary>The bands a building really stands off its own by the player's bump: held under life support and at the bottom band.</summary>
+    int BumpNow(int[] bumpBase, int b) => bumpBase[b] < 0 ? 0 : Math.Clamp(bumpBase[b] + Plan.BumpOf(M.BId[b]), 1, M.Bands - 1) - bumpBase[b];
+
+    /// <summary>What a bump order by so much comes to for the plan: 0 when the building has nowhere to go that way (homes stand right under life
+    /// support), else the step from where it really stands.</summary>
+    public int BumpStep(string buildingId, int delta)
+    {
+        int b = Array.IndexOf(M.BId, buildingId);
+        if (b < 0) return delta;
+        var at = BumpBase();
+        if (at[b] < 0) return 0;
+        int now = BumpNow(at, b), next = Math.Clamp(at[b] + now + delta, 1, M.Bands - 1) - at[b];
+        return next == now ? 0 : next - Plan.BumpOf(buildingId);
+    }
+
     /// <summary>A read-only picture of the last tick. Built on request only (allocates).</summary>
     public ColonySnapshot Snapshot()
     {
@@ -67,9 +93,7 @@ public sealed partial class Colony
             (own[m.SBuilding[i]] ??= new List<StoreSnap>()).Add(new StoreSnap(r, m.Data.Resources[r].Name, _level[i], m.SCap[i]));
         }
         // the band a bump moves: the first part of the building outside life support (nothing bumps into or out of it)
-        var bumpBase = Enumerable.Repeat(-1, m.BuildingCount).ToArray();
-        for (int d = 0; d < m.DemandCount; d++)
-            if (m.DBandBase[d] != 0 && m.DKind[d] != 2 && bumpBase[m.DOwner[d]] < 0) bumpBase[m.DOwner[d]] = m.DBandBase[d];
+        var bumpBase = BumpBase();
         var tenders = new int[m.BuildingCount];
         for (int i = 0; i < _alive.Length; i++)
             if (_alive[i] && _cJob[i] == JobTend && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i]) tenders[_cFor[i]]++;
@@ -112,11 +136,11 @@ public sealed partial class Colony
         for (int v = 0; v < m.VolumeCount; v++)
         {
             int b = m.VBuilding[v], site = m.VSite[v];
-            bool home = m.BPlace[b] >= 0;
+            bool home = v < _volBeds.Length && _volBeds[v] > 0;   // somebody lives in it: an empty new home warming up is no one's
             var vs = new VolumeSnap(m.BId[b], m.BName[b], m.SiteId[site], _volT[v], _outsideK,
                 _volMachW[v], _volCrewW[v], v < _volBodies.Length ? _volBodies[v] : 0, _volLsW[v], _volLsAsk[v], _volCfW[v], _volCfAsk[v], m.VHeaterW[v],
                 _volLossW[v], _volRadW[v], _volRadWant[v], _volRadCap[v], m.VUA[v], home, h.LifeSupportFloorK, h.ComfortFloorK, h.CoolAboveK)
-                { WallsSeeK = Heat.GroundK(_outsideK, m.GroundMeanK, m.VDamp[v]) };
+                { HeatCapJPerK = m.VCap[v], WallsSeeK = Heat.GroundK(_outsideK, m.GroundMeanK, m.VDamp[v]) };
             volumes.Add(vs); volOf[b] = vs;
         }
         var radOf = new RadiatorSnap?[m.BuildingCount];
@@ -132,7 +156,7 @@ public sealed partial class Colony
         var buildings = new List<BuildingSnap>(m.BuildingCount);
         for (int b = 0; b < m.BuildingCount; b++)
         {
-            int bump = Plan.BumpOf(m.BId[b]);
+            int bump = BumpNow(bumpBase, b);   // what it moves, not what was asked
             string? bumped = bumpBase[b] < 0 ? null : m.Spine.Bands[Math.Clamp(bumpBase[b] + bump, 1, m.Bands - 1)];
             buildings.Add(new BuildingSnap(m.BId[b], m.BKind[b], m.BName[b], m.SiteId[m.BSite[b]], m.Spine.Bands[m.BBand[b]],
                 bump, run[b], minCond[b], machines[b] > 0 && machinesDead[b] == machines[b], power[b],
@@ -153,6 +177,7 @@ public sealed partial class Colony
                 Heat = volOf[b], Radiator = radOf[b], Dust = dustOf[b], Cleaning = cleanJob[b], Labels = m.Labels,
                 Beds = m.BPlace[b] >= 0 ? (int)Math.Round(m.PSeats[m.BPlace[b]]) : 0,
                 BedsTaken = m.BPlace[b] >= 0 && m.BPlace[b] < _placeTaken.Length ? _placeTaken[m.BPlace[b]] : 0,
+                ShutDown = ShutDown(b),
                 CoverM = Rates.CoverM(m.Data.Buildings[m.BKind[b]]), ShieldGcm2 = m.BShieldGcm2[b], DoseMsvYr = m.BDoseMsvYr[b], OpenDoseMsvYr = m.OpenDoseMsvYr,
             });
         }
@@ -169,7 +194,7 @@ public sealed partial class Colony
                 Via = _cViaN[i] > 0 && _cPhase[i] == OnLeg ? _cVia.AsSpan(i * ViaMax * 2, 2 * _cViaN[i]).ToArray() : null,
                 CarryKg = _cCarry[i], JobFor = _cFor[i] >= 0 ? m.BId[_cFor[i]] : null, Warm = _nWarm[i],
                 HomeK = m.BVolume[HomeOf(i)] >= 0 ? _volT[m.BVolume[HomeOf(i)]] : double.NaN,
-                HasBed = _bed[i] >= 0, DoseMsv = _doseMsv[i],
+                HasBed = _bed[i] >= 0, WorkSpeed = _alive[i] ? WorkSpeed(i) : 0, Napping = _cNap[i] && !IsNight(LocalHour), DoseMsv = _doseMsv[i],
                 DoseRateMsvYr = _cOut[i] || _cPhase[i] == Riding || _cAt[i] < 0 ? m.OpenDoseMsvYr : m.BDoseMsvYr[_cAt[i]],
                 ByYou = _cByYou[i] >= 0, Job = (CrewJob)_cJob[i], OrderWaiting = _cOrderKind[i] != OrderNone,
                 NextMealH = NextMealH(i, _time), BedH = _sleepFrom,
@@ -247,8 +272,10 @@ public sealed partial class Colony
             MsEarned = _msIn, MsSpent = _msOut, MsHeld = MsNow(), MsError = MsError(),
         };
 
+        var (homeNightW, nightH) = HomeNights();
         return new ColonySnapshot
         {
+            HomeNightW = homeNightW, NightH = nightH,
             Tick = _tick, TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour, DoseLimitMsv = m.DoseLimitMsv,
             Bands = m.Spine.Bands,
             Buildings = buildings, Ground = _sites.Ground, Scout = ScoutPicture(), Vehicles = VehicleSnaps(), Tracks = TracksPicture(), Cuts = cuts, Stores = stores, Air = air,
@@ -430,6 +457,51 @@ public sealed partial class Colony
 
     /// <summary>The spine's band names, top first.</summary>
     public IReadOnlyList<string> BandNames => M.Spine.Bands;
+
+    /// <summary>The homes band's index: a night whose battery floor cuts it (or a band above it) ran short.</summary>
+    public int HomesBand => M.Spine.BandIndex("homes");
+
+    /// <summary>The power the solver gave the bands under one this tick (W), for the forecast's near nights.</summary>
+    public double PowerUnderBand(int band)
+    {
+        var m = M; double j = 0;
+        for (int d = 0; d < m.DemandCount; d++)
+            if (_dBand[d] > band && m.NetRes[m.DNet[d]] == m.ResPower && m.NetOwner[m.DNet[d]] < 0) j += _r.Grant[d];
+        return j / m.Dt;
+    }
+
+    /// <summary>How many nights ahead count as near (hints.json near_nights_sols), for the forecast.</summary>
+    public double NearNightsSols => M.Data.Hints.NearNightsSols;
+
+    /// <summary>What most of the colonists who died after a moment died of. For the forecast's end.</summary>
+    public DeathCause MainDeathCause(double afterS)
+    {
+        Span<int> n = stackalloc int[Enum.GetValues<DeathCause>().Length];
+        for (int i = 0; i < _cDiedOf.Length; i++) if (_cDiedOf[i] != 0 && _cDiedT[i] > afterS) n[_cDiedOf[i]]++;
+        int best = 0;
+        for (int k = 1; k < n.Length; k++) if (n[k] > n[best]) best = k;
+        return (DeathCause)best;
+    }
+
+    /// <summary>What one more empty home of each kind draws through a night (W): its walls at the comfort floor against the mean cold of the
+    /// hours without sun, and how many hours those are.</summary>
+    (Dictionary<string, double> W, double NightH) HomeNights()
+    {
+        var m = M; var d = m.Data;
+        double sols = _time / m.SolS, ls = Rates.Ls(d, sols), cold = 0; int dark = 0;
+        for (int h = 0; h < 24; h++)
+        {
+            if (Solar.CosZenith(d.Law("latitude"), ls, d.Law("obliquity"), h + 0.5) > 0) continue;
+            cold += Rates.OutsideK(d, sols, h + 0.5); dark++;
+        }
+        var w = new Dictionary<string, double>(StringComparer.Ordinal);
+        if (dark == 0) return (w, 0);
+        cold /= dark;
+        foreach (var def in m.Data.Buildings.Values)
+            if (def.IsHome && def.Parts.FirstOrDefault(p => p.Type == PartType.Heat) is { } heat)
+                w[def.Id] = Math.Max(0, Rates.WallUA(d, def, heat) * (m.Spine.Heat.ComfortFloorK - Rates.WallsSeeK(cold, m.GroundMeanK, Rates.CoverDamping(d, Rates.CoverM(def)))));
+        return (w, dark);
+    }
 
     /// <summary>For a what-if forecast on a copy only: switch a building off (as the player's Switch off), to see what its loss leads to.</summary>
     public void SwitchOffForCheck(string buildingId) => Plan.Give(new MarsColony.Plan.SwitchOrder(buildingId, false));

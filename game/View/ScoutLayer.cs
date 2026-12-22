@@ -42,6 +42,7 @@ public sealed partial class ScoutLayer : Node3D
     readonly List<(HintSpot Hint, MeshInstance3D Ring, WorldTag Label, StandardMaterial3D Mat)> _hints = new();
     readonly Dictionary<int, WorldTag> _finds = new();
     Node3D _marks = null!;
+    ulong[] _radar = System.Array.Empty<ulong>();   // the radar strips alone
 
     public bool IceView => _iceFull;
 
@@ -93,6 +94,7 @@ public sealed partial class ScoutLayer : Node3D
         if (fog.Version != _version && fog.Radar.Length == fog.Surveyed.Length)
         {
             // a vehicle's radar strip counts as mapped for the ice view and the hints (its finds say how sure they are)
+            _radar = fog.Radar;
             var merged = (ulong[])fog.Surveyed.Clone();
             for (int w = 0; w < merged.Length; w++) merged[w] |= fog.Radar[w];
             fog = fog with { Surveyed = merged };
@@ -210,6 +212,9 @@ public sealed partial class ScoutLayer : Node3D
         _hints.Add((h, ring, label, mat));
     }
 
+    /// <summary>hints.json survey_radar_done_share: a hint this far under a radar strip is settled.</summary>
+    public double ScannedShare { get; init; } = 1;
+
     static string Odds(HintSpot h) => $"ice? {h.Odds * 100:0}%";
 
     void UpdateMarks(ScoutSnap fog)
@@ -227,7 +232,11 @@ public sealed partial class ScoutLayer : Node3D
             {
                 label.Text = $"dry ({mapped * 100:0}% mapped)"; label.Modulate = DryColour; mat.AlbedoColor = DryColour with { A = 0.45f };
             }
-            else label.Text = mapped >= 0.05 ? $"{Odds(h)} · {mapped * 100:0}% mapped" : Odds(h);
+            else if (_radar.Length > 0 && _sc.HintSurveyed(_radar, h) >= ScannedShare)   // its survey loop is done (HALE-9 offers no more to it): the ring says so instead of still asking
+            {
+                label.Text = $"scanned: no ice under the strip\n{mapped * 100:0}% mapped"; label.Modulate = DryColour; mat.AlbedoColor = DryColour with { A = 0.45f };
+            }
+            else label.Text = mapped >= 0.02 ? $"{Odds(h)} · {mapped * 100:0}% mapped" : Odds(h);
         }
         foreach (var f in fog.Found)
         {

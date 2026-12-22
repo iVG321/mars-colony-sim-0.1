@@ -17,7 +17,7 @@ namespace MarsColony.Sim;
 /// </summary>
 public sealed partial class Colony
 {
-    internal const byte HeldIdle = 10;
+    internal const byte HeldIdle = 10, HeldWaits = 11;
 
     // ---- state (saved, copied by Clone)
     bool _techAll;                                   // the scenario opened every node (the dev colonies)
@@ -30,6 +30,7 @@ public sealed partial class Colony
     byte _labHeld;                                   // why it ran short last tick: LabHeld (0 ran, 1 nobody at the bench, 2 power, 3 water at its floor)
     int _samples, _samplesUsed;
     double _points;                                  // points experiments paid so far
+    bool[] _hintDone = Array.Empty<bool>(); // per orbital hint: its survey stop's sample is taken
     int[] _vSamples = Array.Empty<int>();            // per vehicle: samples aboard, handed in at a pad
     string _labNote = "";                            // the lab's last word (a job done, refused, cancelled)
     double _labNoteSol = -1;
@@ -57,7 +58,7 @@ public sealed partial class Colony
         _tDone = o._tDone; _tMade = o._tMade; _xDone = o._xDone;   // replaced whole on a change, never written in place
         _labJob = o._labJob; _labDoneS = o._labDoneS; _labDrawnKg = o._labDrawnKg; _labBurnedKg = o._labBurnedKg; _labRate = o._labRate; _labHeld = o._labHeld;
         _samples = o._samples; _samplesUsed = o._samplesUsed; _points = o._points;
-        _vSamples = (int[])o._vSamples.Clone();
+        _vSamples = (int[])o._vSamples.Clone(); _hintDone = (bool[])o._hintDone.Clone();
         _labNote = o._labNote; _labNoteSol = o._labNoteSol;
     }
 
@@ -250,12 +251,12 @@ public sealed partial class Colony
         return Math.Min(want, left / (rate * m.Dt));
     }
 
-    /// <summary>The share of lab l's bench seats with a colonist at them this tick.</summary>
+    /// <summary>The share of lab l's bench seats with a colonist at them this tick, by how fast they work.</summary>
     double LabCrewShare(int l)
     {
         var m = M;
         int b = m.CBuilding[m.LabBench[l]], o = m.BOperate[b];
-        return o < 0 ? 1 : Math.Min(1, (double)_oAt[o] / m.OSeats[o]);
+        return o < 0 ? 1 : Math.Min(1, _oSpeed[o] / m.OSeats[o]);
     }
 
     /// <summary>The apply phase, after the converters ran: the job moves as far as the benches ran (power, crew, wear) and the water let it.</summary>
@@ -308,12 +309,41 @@ public sealed partial class Colony
     /// <summary>A deposit a colonist's survey found: they bring its cores in.</summary>
     void SamplesFromSurvey() { if (Tk.On) _samples += Tk.SamplesPerSurveyFind; }
 
-    /// <summary>A deposit vehicle v's radar found: its samples ride aboard until it is back on a pad.</summary>
-    void SamplesFromRadar(int v)
+    /// <summary>Deposit k, found by vehicle v's radar: its samples ride aboard until it is back on a pad. They are its hint's too.</summary>
+    void SamplesFromRadar(int v, int k)
     {
         if (!Tk.On || v < 0) return;
+        Aboard(v, Tk.SamplesPerRadarFind);
+        var hints = Scout.Hints;
+        if (_hintDone.Length < hints.Count) Array.Resize(ref _hintDone, hints.Count);
+        for (int h = 0; h < hints.Count; h++) if (hints[h].DepositIndex == k) _hintDone[h] = true;
+    }
+
+    /// <summary>The driver picks up rock at every orbital hint the radar has been round (hints.json survey_radar_done_share of its circle),
+    /// ice or no ice, once a hint: the old game's survey stop.</summary>
+    void SamplesFromStop(int v, double x, double y)
+    {
+        if (!Tk.On || Tk.SamplesPerSurveyStop <= 0) return;
+        var sc = Scout;
+        var hints = sc.Hints;
+        if (_hintDone.Length < hints.Count) Array.Resize(ref _hintDone, hints.Count);
+        for (int h = 0; h < hints.Count; h++)
+        {
+            var q = hints[h];
+            if (_hintDone[h] || (q.X - x) * (q.X - x) + (q.Y - y) * (q.Y - y) > q.RadiusM * q.RadiusM) continue;
+            if (sc.HintSurveyed(_fogRadar, q) < M.Data.Hints.SurveyRadarDoneShare) continue;
+            _hintDone[h] = true;
+            Aboard(v, Tk.SamplesPerSurveyStop);
+        }
+    }
+
+    /// <summary>A load of dug ground tipped at the base brings its cores to the lab (the old game's dig trip).</summary>
+    void SamplesFromDigTrip() { if (Tk.On) _samples += Tk.SamplesPerDigTrip; }
+
+    void Aboard(int v, int n)
+    {
         if (_vSamples.Length <= v) Array.Resize(ref _vSamples, VehicleCount);
-        _vSamples[v] += Tk.SamplesPerRadarFind;
+        _vSamples[v] += n;
     }
 
     /// <summary>Vehicle v stands on a pad: the samples aboard go to the lab.</summary>
