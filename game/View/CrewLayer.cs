@@ -38,6 +38,7 @@ public sealed partial class CrewLayer : Node3D
         void Add(Mesh mesh, bool suit, Wear colour, bool visor = false)
         {
             var mat = new ShaderMaterial { Shader = shader };
+            mat.SetShaderParameter("lope", suit ? 1f : 0f);
             mat.SetShaderParameter("hip", suit ? 0.9f : 0.82f);
             mat.SetShaderParameter("shoulder", suit ? 1.33f : 1.4f);
             mat.SetShaderParameter("arm_x", suit ? 0.23f : 0.19f);
@@ -62,9 +63,19 @@ public sealed partial class CrewLayer : Node3D
     }
 
     /// <summary>Hands busy where they stand.</summary>
-    static bool AtWork(CrewDoing d) => d is CrewDoing.Chore or CrewDoing.Building or CrewDoing.Tending or CrewDoing.Repairing or CrewDoing.Cleaning or CrewDoing.Operating or CrewDoing.Patching or CrewDoing.Eating or CrewDoing.Washing;
+    static bool AtWork(CrewDoing d) => d is CrewDoing.Building or CrewDoing.Tending or CrewDoing.Repairing or CrewDoing.Cleaning or CrewDoing.Operating or CrewDoing.Patching or CrewDoing.Eating or CrewDoing.Washing;
 
-    public const double StepM = 0.75;
+    /// <summary>A step's length (m): outside the long floating lope of a third of a gravity, shorter and flatter under a roof. At 1x they cross
+    /// 3.6 m of screen a second (crew.json walk_speed_m_s), so that is a little over two steps a second out there.</summary>
+    const double LopeM = 1.6, IndoorStepM = 1.15;
+    const float LopeRiseM = 0.15f, IndoorRiseM = 0.04f;
+    /// <summary>At the faster speeds the legs draw one step for every 3, 5 or 9 taken, so they never blur. Odd, so each foot still lands on its own side.</summary>
+    static int s_stride = 1;
+    public static void SetSpeed(int times) => s_stride = Math.Max(1, times - (times + 1) % 2);
+
+    /// <summary>How many steps the walk c is on takes: whole ones, so they set off and stop with their feet together.</summary>
+    public static int Steps(CrewMemberSnap c, int stride = 1) =>
+        Math.Max(1, (int)Math.Round(CrewMemberSnap.Length(c.X0, c.Y0, c.X1, c.Y1, c.Via) / ((c.Outside ? LopeM : IndoorStepM) * stride)));
     const double ElbowM = 0.36;
 
     /// <summary>How tall a newborn is drawn beside a grown-up (people.json), and a sol's length (s). Set by the session.</summary>
@@ -76,9 +87,10 @@ public sealed partial class CrewLayer : Node3D
         t = WalkTime(c, t);
         var (x, y) = LockLayer.Current is { } locks ? locks.At(c, t) : c.At(t);   // off the airlock's shell (LockLayer)
         var (dx, dy) = c.Heading(t); // the stretch of the leg they are on: they turn at each corner
-        float yaw = dx * dx + dy * dy > 1e-6 ? Mathf.Atan2((float)dx, (float)-dy) : (c.Index * 1.7f) % Mathf.Tau;
-        // a figure faces +z in its own frame; the leg runs (dx, -dy) in the scene
-        var basis = new Basis(Vector3.Up, yaw + Mathf.Pi);
+        float yaw = (uint)c.Index < (uint)s_yaw.Length && !float.IsNaN(s_yaw[c.Index]) ? s_yaw[c.Index]
+            : dx * dx + dy * dy > 1e-6 ? Mathf.Atan2((float)dx, (float)-dy) : (c.Index * 1.7f) % Mathf.Tau;
+        // a figure faces +z in its own frame (visor, hands, helmet lamps; the pack is behind), and the leg runs (dx, -dy) in the scene
+        var basis = new Basis(Vector3.Up, yaw);
         if (c.Child) basis = basis.Scaled(Vector3.One * (ChildHeight + (1 - ChildHeight) * (float)Math.Clamp((t / SolS - c.BornSol) / (c.GrownSol - c.BornSol), 0, 1)));
         float h = OnLand.At(x, y) + (c.Outside ? 0 : indoorY);
         double span = c.T1 - c.T0;
@@ -97,11 +109,11 @@ public sealed partial class CrewLayer : Node3D
         }
         if (span > 0 && t > c.T0 && t < c.T1 && c.Doing is not (CrewDoing.Dead or CrewDoing.Sleeping))
         {
-            // a step every StepM along the leg: the hips drop as the legs part and rise as they pass (the legs are swung by crew.gdshader)
-            double walked = c.Fraction(t) * CrewMemberSnap.Length(c.X0, c.Y0, c.X1, c.Y1, c.Via);
-            float phase = (float)(walked / StepM * Math.PI);
-            h -= 0.07f * Mathf.Sin(phase) * Mathf.Sin(phase);
-            basis = basis * new Basis(Vector3.Forward, 0.045f * Mathf.Cos(phase));
+            // they push off as the legs pass, float with the legs apart and land on the other foot (the legs are swung by crew.gdshader)
+            double steps = c.Fraction(t) * Steps(c, s_stride);
+            float air = (float)(steps - Math.Floor(steps));
+            h += 4 * air * (1 - air) * (c.Outside ? LopeRiseM : IndoorRiseM);
+            basis = basis * new Basis(Vector3.Forward, 0.03f * Mathf.Sin((float)(steps * Math.PI % (2 * Math.PI))));
         }
         if (c.Doing is CrewDoing.Sleeping or CrewDoing.Dead)
         {
@@ -109,6 +121,30 @@ public sealed partial class CrewLayer : Node3D
             h += c.Doing == CrewDoing.Sleeping ? 0.55f : 0.12f;
         }
         return new Transform3D(basis, new Vector3((float)x, h, (float)-y));
+    }
+
+    // ---- how they stand and turn, kept from frame to frame (by Index): the way they face, and how far they are into walking or working
+    static float[] s_yaw = Array.Empty<float>();
+    float[] _walk = Array.Empty<float>(), _work = Array.Empty<float>();
+    const float TurnRadS = 9, EaseS = 0.15f;
+
+    /// <summary>Once a frame, before drawing: walkers turn into their walk, and whoever has arrived keeps facing the way they came.</summary>
+    void Turn(IReadOnlyList<CrewMemberSnap> crew, double t, float dt)
+    {
+        if (s_yaw.Length != crew.Count || _walk.Length != crew.Count)
+        {
+            s_yaw = new float[crew.Count]; _walk = new float[crew.Count]; _work = new float[crew.Count];
+            Array.Fill(s_yaw, float.NaN);
+        }
+        foreach (var c in crew)
+        {
+            if ((uint)c.Index >= (uint)s_yaw.Length) continue;
+            ref float yaw = ref s_yaw[c.Index];
+            var (dx, dy) = c.Heading(WalkTime(c, t));
+            if (dx * dx + dy * dy <= 1e-6) { if (float.IsNaN(yaw)) yaw = (c.Index * 1.7f) % Mathf.Tau; continue; }
+            float to = Mathf.Atan2((float)dx, (float)-dy);
+            yaw = float.IsNaN(yaw) ? to : Mathf.RotateToward(yaw, to, TurnRadS * dt);
+        }
     }
 
     // ---- catching up a walk the view learnt of late
@@ -160,8 +196,7 @@ public sealed partial class CrewLayer : Node3D
     {
         t = WalkTime(c, t);
         if (c.T1 <= c.T0 || t <= c.T0 || t >= c.T1 || c.Doing is CrewDoing.Dead or CrewDoing.Sleeping) return (0, false);
-        double walked = c.Fraction(t) * CrewMemberSnap.Length(c.X0, c.Y0, c.X1, c.Y1, c.Via);
-        return ((float)(walked / StepM * Math.PI % (2 * Math.PI)), true);
+        return ((float)(c.Fraction(t) * Steps(c, s_stride) * Math.PI % (2 * Math.PI)), true);
     }
 
     static int Mix(int i) => (int)((uint)(i * 2654435761u) >> 8);   // so neighbours in the list do not run through the colours in order
@@ -171,6 +206,8 @@ public sealed partial class CrewLayer : Node3D
         int n = crew.Count;
         bool drawnBefore = n == _count;
         SeeWalks(crew, t, drawnBefore);
+        float dt = (float)Math.Min(0.1, GetProcessDeltaTime());
+        Turn(crew, t, dt);
         if (n != _count)
         {
             _count = n;
@@ -202,7 +239,13 @@ public sealed partial class CrewLayer : Node3D
             bool inCycle = LockLayer.Current?.Hidden(c) == true || c.Doing == CrewDoing.Driving;   // in a running suitport cycle (in the suit or the vestibule) or aboard a vehicle: not drawn
             Drawn[i] = xf.Origin; DrawnAlive[i] = c.Alive; DrawnOutside[i] = c.Outside;
             var (phase, walking) = Gait(c, t);
-            float work = !walking && AtWork(c.Doing) ? 1 : 0, walk = walking ? 1 : 0;
+            float work = 0, walk = walking ? 1 : 0;
+            if ((uint)c.Index < (uint)_walk.Length)
+            {
+                walk = _walk[c.Index] = Mathf.MoveToward(_walk[c.Index], walk, dt / EaseS);
+                work = _work[c.Index] = Mathf.MoveToward(_work[c.Index], !walking && AtWork(c.Doing) ? 1 : 0, dt / EaseS);
+            }
+            if (c.Doing is CrewDoing.Sleeping or CrewDoing.Dead) { walk = 0; work = -1; }   // still
             if (!walking && c.Doing == CrewDoing.Exercising) { walk = 1; phase = (float)(Time.GetTicksMsec() / 1000.0 * 7 % (2 * Math.PI)); }   // on the treadmill
             if (!inCycle && (c.Outside || roofsOff) && SeenMesh.Sees(xf.Origin, 1, 1.8f))
             {

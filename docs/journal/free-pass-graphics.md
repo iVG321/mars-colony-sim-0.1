@@ -108,3 +108,13 @@ Penka runs the 1000 crew view at 46 to 50 fps, then at 100 to 150 for a while wi
 nothing: `why` pointed at the ground material, and the next run took it back. `--frame-times fair` goes round a short list eight times and gives the
 middle of each; with `--gpu-profile` before the `--` it lists every pass of the card, also those Godot's own print leaves out (its passes added up to
 13 ms of a 20 ms frame). Not solved yet.
+
+## Bugs from Ivo's play, 12-22 evening: how colonists walk and wait
+
+- They walked backwards: `CrewLayer.Place` turned every figure half round. The visor, hands, helmet lamps, carried crates and weld sparks all sit
+  on the figure's +z, so now they lead.
+- Steps are 1.6 m outside and 1.15 m indoors (were 0.75), with a float between: a little over two a second at 1x. At 3x, 6x and 10x the legs draw one
+  step for every 3, 5 or 9. How fast they really move is unchanged. Every walk is a whole number of steps, and a print lies under the foot that made it.
+- They keep facing the way they came (it was a fixed angle per person), turn over a moment, and only wave their hands at real work. Waiting is
+  looking round, shifting weight, and now and then reading the wrist, each in their own time (`crew.gdshader`).
+- The green target ring goes once they stand on it. Boot prints are filled soles, not outlines. The painted gravel has no more black crescents.

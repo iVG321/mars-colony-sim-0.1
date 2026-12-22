@@ -81,15 +81,18 @@ public sealed partial class SelectionMarks : Node3D
         public void SetAt(IReadOnlyList<int> who, IReadOnlyList<CrewMemberSnap> crew)
         {
             int n = 0;
-            foreach (int i in who) if (crew[i].OrderAt != null) n++;
+            foreach (int i in who) if (Going(crew[i])) n++;
             int count = Math.Max(n, 1);
             if (_buf.Length != count * 12) { _buf = new float[count * 12]; _mm.InstanceCount = count; }
             n = 0;
             foreach (int i in who)
-                if (crew[i].OrderAt is { } at) Put(n++, (float)at.X, OnLand.At(at.X, at.Y) + 0.06f, (float)-at.Y, 0.7f);
+                if (Going(crew[i]) && crew[i].OrderAt is { } at) Put(n++, (float)at.X, OnLand.At(at.X, at.Y) + 0.06f, (float)-at.Y, 0.7f);
             if (n == 0) Put(0, 0, -100, 0, 0);
             _mm.Buffer = _buf;
         }
+
+        // once they stand on it their own ring says so
+        static bool Going(CrewMemberSnap c) => c.OrderAt != null && !(c.ToSpot && c.Doing is CrewDoing.Chore or CrewDoing.Indoors);
 
         void Put(int k, float x, float y, float z, float scale)
         {
