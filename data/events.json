@@ -16,5 +16,13 @@
       "outside_hold_below": { "value": 0.5, "unit": "1", "status": "lever", "note": "While the insolation scalar is under this, outside work holds: no hauling, building, digging, chores or cleaning outdoors. Repairs in the life support band still go out (a CO2 scrubber cannot wait out a storm). The player's own orders still go" },
       "panel_dust_gain": { "value": 8, "unit": "1", "status": "placeholder", "note": "At the peak, panels gather dust this many times faster than their own dust_per_sol, scaled by how deep the storm is: after it, the panels want cleaning. Not sourced" }
     }
-  ]
+  ],
+
+  "dust_storms_repeat": {
+    "_about": "The storms after the first (trouble, 12-22): each is drawn as the one before it clears, with the first storm's warning, ramp, decay and hold rules. The forecast knows of one only once HALE-9 has announced it.",
+    "like": "first_storm",
+    "gap_sols": { "value": [70, 160], "unit": "sol", "status": "lever", "source": "old scenario_p0 events.storm repeat_gap_min, repeat_gap_max", "note": "From the last storm's clear sky to the next one's start, uniform" },
+    "peak_insolation": { "value": [0.11, 0.37], "unit": "1", "status": "derived", "source": "old events.storm: the peak's optical depth 3 to 7. Read onto this file's scalar by a log line through the first storm (optical depth about 5: 0.2) and Opportunity's last days (NASA JPL, June 2018: optical depth 10.8, 22 Wh a sol of about 645 before the storm: 0.034)", "note": "Drawn uniform on the log scale, so uniform in optical depth" },
+    "hold_sols": { "value": [3, 10], "unit": "sol", "status": "placeholder", "source": "old events.storm: the repeats' hold", "note": "At the peak, uniform" }
+  }
 }

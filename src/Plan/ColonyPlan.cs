@@ -71,6 +71,10 @@ public sealed record SeatVerdictOrder(int Seats, bool Ok, string Why) : Order;
 /// <summary>Earth's word on landing a crew ship now: a forecast on a copy with its crew landed (Host gives it; the ship lands or parks on it).</summary>
 public sealed record LandVerdictOrder(int Ship, bool Ok, string Why) : Order;
 
+/// <summary>A tool of the runner and the dev start, not a move of the player's: the next event of Kind ("storm", "flare", "puncture") comes
+/// InSols from now, with its own numbers and its own warning (cut short if InSols is under it).</summary>
+public sealed record TroubleOrder(string Kind, double InSols) : Order;
+
 /// <summary>
 /// The player's intent: standing bumps and switches, orders not yet taken by the sim, and standing orders on a timer
 /// (the scenario's script: an EVA every few sols). Nothing else lives here.

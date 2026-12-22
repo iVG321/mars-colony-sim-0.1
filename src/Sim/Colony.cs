@@ -362,6 +362,7 @@ public sealed partial class Colony
             if (o is CrewOrder or RestOrder or GoOrder or StopOrder) CrewOrderTaken(o);
             if (o is VehicleRouteOrder or VehicleGoOrder or VehicleHomeOrder) VehicleOrderTaken(o);
             if (o is LabOrder lo) LabOrderTaken(lo);
+            if (o is TroubleOrder tr) TroubleOrderTaken(tr);
         }
         PrioritiesFromPlan();
         if (layout != null) Relayout(layout);

@@ -70,7 +70,7 @@ public static class Loader
             string eventsPath = Path.Combine(dataDir, "events.json");
             var events = File.Exists(eventsPath) ? LoadEvents(eventsPath, sol) : new EventsDef();
             foreach (var g in earth.Goals)
-                if (g.AliveThrough != null && !events.Storms.Any(x => x.Id == g.AliveThrough))
+                if (g.AliveThrough != null && !events.HasStorm(g.AliveThrough))
                     throw new DataException($"earth.json goal {g.Id}: alive_through '{g.AliveThrough}' is not an event of events.json");
             foreach (var g in earth.Goals)
                 if (g.Place != null && !buildings.ContainsKey(g.Place)) throw new DataException($"earth.json goal {g.Id}: place '{g.Place}' is not a building kind");
@@ -547,7 +547,21 @@ public static class Loader
                 storms.Add(new StormDef(Str(e, "id"), Str(e, "label"), a, b, V(e, "warn_sols") * sol, V(e, "ramp_sols") * sol, V(e, "hold_sols") * sol, V(e, "decay_sols") * sol,
                     peak, V(e, "outside_hold_below"), V(e, "panel_dust_gain")));
             }
-        return new EventsDef { Seed = (ulong)V(r, "seed"), Storms = storms };
+        (double Lo, double Hi) Range(JsonElement e, string k)
+        {
+            var w = Val(e, k);
+            if (w.ValueKind != JsonValueKind.Array || w.GetArrayLength() != 2 || w[1].GetDouble() < w[0].GetDouble()) throw new DataException($"events.json: '{k}' is [least, most]");
+            return (w[0].GetDouble(), w[1].GetDouble());
+        }
+        StormRepeatDef? again = null;
+        if (r.TryGetProperty("dust_storms_repeat", out var rp))
+        {
+            var like = storms.FirstOrDefault(s => s.Id == Str(rp, "like")) ?? throw new DataException($"events.json dust_storms_repeat: no storm '{Str(rp, "like")}' in dust_storms");
+            var (g0, g1) = Range(rp, "gap_sols"); var (p0, p1) = Range(rp, "peak_insolation"); var (h0, h1) = Range(rp, "hold_sols");
+            if (p0 <= 0 || p1 > 1 || g0 * sol < like.WarnS) throw new DataException("events.json dust_storms_repeat: peak_insolation is over 0 and up to 1, and gap_sols leaves room for the warning");
+            again = new StormRepeatDef(like, g0 * sol, g1 * sol, p0, p1, h0 * sol, h1 * sol);
+        }
+        return new EventsDef { Seed = (ulong)V(r, "seed"), Storms = storms, StormRepeat = again };
     }
 
     static EarthDef LoadEarth(string path, Dictionary<string, ResourceDef> resources, Dictionary<string, BuildingDef> buildings, double day, double sol)

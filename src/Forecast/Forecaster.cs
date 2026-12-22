@@ -16,7 +16,7 @@ public static class Forecaster
     /// With crew seats on the next window's manifest it runs a second copy with them landed now: Earth's word on booking them.</summary>
     public static Func<ForecastSnapshot> Prepare(Colony colony, double horizonSols, double co2DangerKpa, double seatHorizonSols = 0, double crewSolsCap = 0)
     {
-        var copy = colony.Clone();
+        var copy = colony.CloneAhead();
         int seats = seatHorizonSols > 0 ? colony.ManifestSeats : 0;
         var seatJob = seats > 0 ? PrepareSeats(colony, seats, seatHorizonSols, co2DangerKpa, crewSolsCap) : null;
         return () =>
@@ -46,7 +46,7 @@ public static class Forecaster
     {
         string? room = colony.SeatRoom(more);
         if (room != null) { string w = $"{no}: {room}"; return () => (false, w); }
-        var copy = colony.Clone();
+        var copy = colony.CloneAhead();
         land(copy);
         if (crewSolsCap > 0) horizonSols = Math.Min(horizonSols, crewSolsCap / Math.Max(1, copy.AliveCount));
         return () =>
@@ -69,7 +69,7 @@ public static class Forecaster
     /// same tick. The confirm before the player does it quotes this.</summary>
     public static Func<ForecastSnapshot> PrepareWithout(Colony colony, string buildingId, double horizonSols, double co2DangerKpa)
     {
-        var copy = colony.Clone();
+        var copy = colony.CloneAhead();
         copy.SwitchOffForCheck(buildingId);
         return () =>
         {

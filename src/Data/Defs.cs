@@ -430,7 +430,16 @@ public sealed class EventsDef
 {
     public ulong Seed { get; init; }
     public IReadOnlyList<StormDef> Storms { get; init; } = Array.Empty<StormDef>();
+    /// <summary>The storms after the table's last one, drawn one at a time; null: none come.</summary>
+    public StormRepeatDef? StormRepeat { get; init; }
+    /// <summary>Is id a storm that comes: one of the table's, or a repeat ("storm_2" is the colony's second)?</summary>
+    public bool HasStorm(string id) => Storms.Any(x => x.Id == id)
+        || StormRepeat != null && id.StartsWith("storm_", StringComparison.Ordinal) && int.TryParse(id.AsSpan(6), out int n) && n > Storms.Count;
 }
+
+/// <summary>Storms that keep coming: each like the table's storm Like, but its gap after the last one cleared, its depth and its time at the
+/// peak drawn from these ranges (uniform; the depth on a log scale, as optical depth is). SI: seconds.</summary>
+public sealed record StormRepeatDef(StormDef Like, double GapMinS, double GapMaxS, double PeakMin, double PeakMax, double HoldMinS, double HoldMaxS);
 
 /// <summary>A line of the orbital supply depot (data/earth.json depot): a catalogue item, how many the depot holds at the start, its price in MS.
 /// PerShip: how many more each ship of a window leaves there, by the ship's place in the window (empty: never restocked).</summary>

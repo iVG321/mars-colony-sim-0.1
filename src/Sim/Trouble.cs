@@ -1,0 +1,46 @@
+using MarsColony.Plan;
+
+namespace MarsColony.Sim;
+
+/// <summary>
+/// What the three kinds of trouble share (Storm.cs, Flare.cs, Hull.cs): their random numbers and what a forecast may know.
+/// One seed (events.json seed, stirred with the map's) feeds them all, and each kind reads its own substream by the event's number, so how
+/// much hull the player builds never moves a storm: the same seed gives the same storms and flares whatever is built.
+/// A forecast runs the same tick on a copy, and a copy knows only what HALE-9 has announced: CloneAhead drops a drawn event nobody has
+/// been warned of and draws no more, so no forecast row can spoil one.
+/// </summary>
+public sealed partial class Colony
+{
+    const ulong DrawStorm = 1, DrawFlare = 2, DrawStrike = 3;
+
+    [NotSaved] bool _sealed;   // a forecast's copy: no event comes in it that has not been announced
+
+    /// <summary>Number k of event n of a kind: uniform in [0, 1), the same whenever it is asked.</summary>
+    double Draw(ulong kind, int n, ulong k)
+    {
+        ulong s = _worldSeed ^ kind << 56;
+        Next01(ref s);
+        s ^= M.Data.Events.Seed + (ulong)n * 0xD1342543DE82EF95UL + k * 0xAF251AF3B0F025B5UL;
+        Next01(ref s);
+        return Next01(ref s);
+    }
+
+    /// <summary>A copy to run ahead: what the forecast may see. Storms of the event table stay (the first one is part of the start's plan).</summary>
+    public Colony CloneAhead()
+    {
+        var c = new Colony(this) { _sealed = true };
+        if (c.StormSecret) { c._stStartS = c._stStartS[..^1]; c._stPeak = c._stPeak[..^1]; c._stHoldS = c._stHoldS[..^1]; }
+        return c;
+    }
+
+    void TroubleOrderTaken(TroubleOrder o)
+    {
+        double at = _time + Math.Max(0, o.InSols) * M.SolS;
+        switch (o.Kind)
+        {
+            case "storm" when M.Data.Events.StormRepeat != null:
+                if (StormSecret) _stStartS = [.. _stStartS[..^1], at]; else AddStorm(at);
+                break;
+        }
+    }
+}
