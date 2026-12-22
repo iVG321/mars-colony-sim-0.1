@@ -31,7 +31,14 @@ turbine's 300 kg (the old 900 kg was a guess for an Earth refit; NASA's Mars tur
 Reactors keep 50 m from homes, shed their waste heat or are held back, ramp up from cold, and wear. Switching one off, or losing it, drops
 the colony to the starter reactor, the battery and the bands: industry and research stop first, life support last.
 
-## Results (headless, HALE-9's hints followed)
+## Results with PR 11 and PR 12 in (headless, HALE-9's hints followed)
+- Normal start to sol 440: 20 of 20 alive, nobody dead, battery full. Turbine sol 74, reactor sol 204 (Mission Support goes to bunks first now).
+  O2 slips from about sol 400 with 20 crew (13.7 kPa at 440); HALE-9 asks for a second oxygen unit at sol 438, which is late.
+- Tight start to sol 365: 16 of 16 past sol 350, then all 16 die of CO2 with the battery empty. It researched the reactor but spent its Mission
+  Support on tiles, batteries and spares and never held the 60.
+- 1000 crew: 0.46 ms a tick.
+
+## Results before those two
 - Normal start: tall turbine running sol 73, reactor bought sol 150 and running sol 154, battery full from then on.
 - With crew quarters placed at sol 251, 16 of 16 alive past sol 440. Without them everyone is lost at sol 332: the third ship's crew land with
   no bunks and the CO2 climbs. That is the bunks hint, fixed in its own job, not power.
