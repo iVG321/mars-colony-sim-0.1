@@ -98,8 +98,8 @@ public sealed partial class Colony
         }
     }
 
-    /// <summary>Why a kind cannot be placed (or its kit ordered) yet, or null when it can. Research counts only for placing (Earth kits never
-    /// need it).</summary>
+    /// <summary>Why a kind cannot be placed (or its kit ordered) yet, or null when it can. Research counts for placing a
+    /// Mars-made kind; an Earth kit waits for it only on a node whose research says for_kits (then placing and ordering both).</summary>
     KindLockSnap? KindLock(string kind, bool placing = true)
     {
         if (!Tk.On || _techAll) return null;
@@ -112,15 +112,15 @@ public sealed partial class Colony
             var dark = node.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray();
             return new KindLockSnap(kind, node.Id, false, dark);
         }
-        if (placing && !_tRes[at] && M.Data.Buildings.TryGetValue(kind, out var def) && Tk.NeedsResearch(def))
-            return new KindLockSnap(kind, node.Id, true, Array.Empty<string>());
+        if (!_tRes[at] && M.Data.Buildings.TryGetValue(kind, out var def) && Tk.KitNeedsResearch(def) is var kit && (kit || placing && Tk.MadeOnMars(def)))
+            return new KindLockSnap(kind, node.Id, true, Array.Empty<string>()) { Kit = kit };
         return null;
     }
 
     /// <summary>A site that stands: built from Mars-made material, it marks its node made on Mars (the box from Earth flipped).</summary>
     void TechBuilt(string kind)
     {
-        if (!Tk.On || !M.Data.Buildings.TryGetValue(kind, out var def) || !Tk.NeedsResearch(def)) return;
+        if (!Tk.On || !M.Data.Buildings.TryGetValue(kind, out var def) || !Tk.MadeOnMars(def)) return;
         int at = Tk.NodeOf(kind);
         if (at < 0 || _tMade.Contains(Tk.Nodes[at].Id)) return;
         _tMade = _tMade.Append(Tk.Nodes[at].Id).ToArray();
@@ -163,8 +163,8 @@ public sealed partial class Colony
         return _tStanding.Contains(q);
     }
 
-    /// <summary>Whether a node has a kind built from Mars-made material (the only thing its research changes).</summary>
-    bool HasMarsMade(TechNodeDef n) { foreach (var kind in n.Kinds) if (Tk.NeedsResearch(M.Data.Buildings[kind])) return true; return false; }
+    /// <summary>Whether a node has a kind that waits for its research (Mars-made, or an Earth kit it opens): all its research changes.</summary>
+    bool ResearchGains(TechNodeDef n) { foreach (var kind in n.Kinds) if (Tk.NeedsResearch(M.Data.Buildings[kind])) return true; return false; }
 
     /// <summary>Why a lab job cannot start now, or LabWhy.Ok.</summary>
     LabWhy StartWhy(string job, out string[] missing)
@@ -178,7 +178,7 @@ public sealed partial class Colony
             if (n.Future) return LabWhy.Future;
             if (n.Research is not { } r) return LabWhy.NothingToResearch;
             if (_tRes[k]) return LabWhy.Done;
-            if (!HasMarsMade(n)) return LabWhy.NoGain;   // research only matters for Mars-made kinds: never spend samples on a label
+            if (!ResearchGains(n)) return LabWhy.NoGain;   // research only matters for Mars-made kinds: never spend samples on a label
             if (!_tOpen[k]) { missing = n.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray(); return LabWhy.Locked; }
             if (M.LabBench.Length == 0) return LabWhy.NoLab;
             if (_labJob.Length > 0) return _labJob == job ? LabWhy.Running : LabWhy.Busy;
@@ -373,7 +373,7 @@ public sealed partial class Colony
                 var n = Tk.Nodes[i];
                 var stage = !_tOpen[i] ? TechStage.Locked : _tMadeB[i] ? TechStage.MadeOnMars : _tRes[i] ? TechStage.Researched : _tLit[i] ? TechStage.FromEarth : TechStage.Open;
                 bool fogged = Tk.FogStepsShown >= 0 && _tSteps[i] > Tk.FogStepsShown;
-                var kinds = n.Kinds.Select(k => new TechKindSnap(k, M.Data.Buildings[k].Name, _tStanding.Contains(k), Tk.NeedsResearch(M.Data.Buildings[k]))).ToArray();
+                var kinds = n.Kinds.Select(k => new TechKindSnap(k, M.Data.Buildings[k].Name, _tStanding.Contains(k), Tk.MadeOnMars(M.Data.Buildings[k]), Tk.KitNeedsResearch(M.Data.Buildings[k]))).ToArray();
                 string job = "node:" + n.Id;
                 var why = n.Research == null ? (n.Future ? LabWhy.Future : LabWhy.NothingToResearch) : StartWhy(job, out var miss);
                 nodes.Add(new TechNodeSnap(n.Id, n.Label, n.Row, n.Slot, n.Chain, n.Parents.ToArray(), n.Words, stage, _tLit[i], fogged, n.Future,

@@ -63,6 +63,8 @@ public sealed record BuildingSnap(
     public double OpenDoseMsvYr { get; init; }
     /// <summary>A machine that sheds waste heat (the Kilopower): its radiator. Null for anything else.</summary>
     public RadiatorSnap? Radiator { get; init; }
+    /// <summary>A radiator panel: the building it sheds heat for ("" when no plant stands in reach); null for anything else.</summary>
+    public string? Cools { get; init; }
     /// <summary>A panel: the share of its output dust leaves it (1 clean), and its cleaning job while it wants one.</summary>
     public double Dust { get; init; } = 1;
     public JobSnap? Cleaning { get; init; }
@@ -112,8 +114,16 @@ public sealed record VolumeSnap(string BuildingId, string Name, string Site, dou
     }
 }
 
-/// <summary>A machine radiator: the waste heat it shed last tick and the most it can (W). Capped: its machine was held under its output by it.</summary>
-public sealed record RadiatorSnap(double ShedW, double CapacityW, bool Capped);
+/// <summary>A machine radiator: the waste heat it shed last tick and the most it can (W). Capped: its machine was held under its output by it.
+/// A plant cooled by panels: how many stand for it and how many its rated output takes (PanelsFull 0: a radiator of its own), and the
+/// electric output its rating gives and the panels allow (W).</summary>
+public sealed record RadiatorSnap(double ShedW, double CapacityW, bool Capped)
+{
+    public int Panels { get; init; }
+    public int PanelsFull { get; init; }
+    public double RatedW { get; init; }
+    public double AllowedW { get; init; }
+}
 
 /// <summary>
 /// The work on a site (or a building coming down). Kit: its store, filled crate by crate from the pad. DoneS/NeedS: crew-seconds of
@@ -385,8 +395,13 @@ public enum StormPhase : byte { Unseen, Warned, Rising, Peak, Clearing, Over }
 /// (the share of clear-sky sunlight that reaches the ground), and whether outside work holds now.</summary>
 public sealed record StormSnap(string Id, string Label, StormPhase Phase, double WarnSol, double StartSol, double PeakSol, double PeakEndSol, double EndSol,
     double PeakInsolation, double Insolation, bool OutsideHold);
-/// <summary>A line of the orbital supply depot: what is left of what it started with, the price of one drop, what one drop carries.</summary>
-public sealed record DepotSnap(string Item, string Label, int Left, int Start, double Price, double Kg, string? Resource);
+/// <summary>A line of the orbital supply depot: what is left, the price of one drop, what one drop carries, and the next ship that
+/// leaves more of it there (its sol, how many; -1 when none on its way does).</summary>
+public sealed record DepotSnap(string Item, string Label, int Left, double Price, double Kg, string? Resource)
+{
+    public double NextSol { get; init; } = -1;
+    public int NextCount { get; init; }
+}
 /// <summary>A drop capsule bought off the depot: its line, when it lands (or landed) and where, beside the cargo pad.</summary>
 public sealed record DropSnap(string Item, string Label, double LandSol, bool Down, double X, double Y);
 

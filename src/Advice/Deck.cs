@@ -513,9 +513,13 @@ public static partial class Deck
                 string.Format(Inv, "The patch it digs held {0:0.0} t of {1} at the start; every digger on it shares what is left. Dug out, the drill stops", gr.CapKg / 1000, Why.Res(b.Labels, gr.Yield))));
         if (b.Cleaning != null || b.Dust < 1)
             state.Add(new DeckRow("Dust", string.Format(Inv, "{0:0}% output", b.Dust * 100), b.Cleaning != null ? Tone.Notice : Tone.Calm, b.Cleaning != null ? Why.Clean(b.Cleaning) : "Cleaned when the dust takes a tenth (spine wear.clean_below)"));
+        if (b.Radiator is { PanelsFull: > 0 } pn)
+            state.Add(new DeckRow("Panels", string.Format(Inv, "{0} of {1}: up to {2:0} kW", pn.Panels, pn.PanelsFull, pn.AllowedW / 1000), pn.Panels < pn.PanelsFull ? Tone.Notice : Tone.Calm,
+                "Panels standing within reach of the plant; build more from Mars steel to raise its output"));
         if (b.Radiator is { } rad)
-            state.Add(new DeckRow("Radiator", string.Format(Inv, "{0:0.0} of {1:0.0} kW", rad.ShedW / 1000, rad.CapacityW / 1000), rad.Capped ? Tone.Warning : Tone.Calm,
-                rad.Capped ? "Its waste heat is at the radiator's limit: the output is held to what it can shed" : "Waste heat shed to the sky, of what the radiator can shed"));
+            state.Add(new DeckRow(rad.PanelsFull > 0 ? "Heat" : "Radiator", string.Format(Inv, "{0:0.0} of {1:0.0} kW", rad.ShedW / 1000, rad.CapacityW / 1000), rad.Capped ? Tone.Warning : Tone.Calm,
+                rad.PanelsFull > 0 ? string.Format(Inv, "{0} radiator panels shed its waste heat; {1} carry all {2:0} kW. Each one more lets it run harder", rad.Panels, rad.PanelsFull, rad.RatedW / 1000)
+                : rad.Capped ? "Its waste heat is at the radiator's limit: the output is held to what it can shed" : "Waste heat shed to the sky, of what the radiator can shed"));
         foreach (var c in cuts)
             state.Add(new DeckRow($"{c.Part}: {Why.Res(b.Labels, c.Resource)}", $"{Cards.Rate(c.Resource, c.GotPerS)} of {Cards.Rate(c.Resource, c.AskedPerS)}", Tone.Warning, Why.Line(b, new[] { c })));
         foreach (var p in b.Parts)

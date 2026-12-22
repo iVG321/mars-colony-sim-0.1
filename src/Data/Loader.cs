@@ -176,7 +176,7 @@ public static class Loader
                 var e = n.Value;
                 TechResearchDef? research = null;
                 if (e.TryGetProperty("research", out var re))
-                    research = new TechResearchDef(Num(re, "lab_hours", 0) * 3600, (int)Num(re, "samples", 0));
+                    research = new TechResearchDef(Num(re, "lab_hours", 0) * 3600, (int)Num(re, "samples", 0), re.TryGetProperty("for_kits", out var fk) && fk.ValueKind == JsonValueKind.True);
                 raw.Add(new TechNodeDef
                 {
                     Id = n.Name, Label = Str(e, "label"), Row = (int)Num(e, "row", 1), Slot = Num(e, "slot", 0), Chain = e.TryGetProperty("chain", out var ch) ? ch.GetString() ?? "" : "",
@@ -267,6 +267,7 @@ public static class Loader
                 if (face.Length != 1 || "nesw".IndexOf(face[0]) < 0) throw new DataException($"{id}: dock '{face}' is not a face (n, e, s, w)");
                 docks.Add(face[0]);
             }
+        var cools = parts.FirstOrDefault(p => p.Type == PartType.Heat && p.Serves != null);   // a radiator that serves another kind: it stands within reach of one
         return new BuildingDef
         {
             Id = id, Family = family,
@@ -285,6 +286,7 @@ public static class Loader
             Digs = h.TryGetProperty("digs", out var dg) ? dg.GetString() : null,
             SplitWater = h.TryGetProperty("deposit_split", out var ds) && ds.TryGetProperty("water", out var dw) ? dw.GetString() : null,
             SplitRest = h.TryGetProperty("deposit_split", out var ds2) && ds2.TryGetProperty("rest", out var dr) ? dr.GetString() : null,
+            NearKind = cools?.Serves, NearM = cools?.Need("reach_m") ?? 0,
             Parts = parts, Special = special,
             IsHome = parts.Any(p => p.Type == PartType.Place && p.Serves == "sleep"),
             Pressurised = parts.Any(p => p.Type == PartType.AirVolume),
@@ -501,7 +503,7 @@ public static class Loader
         var h = new HintsDef
         {
             StormBatteryFrac = Val("storm_battery_frac").GetDouble(), SparesShortSols = Val("spares_short_sols").GetDouble(),
-            BunksLeadSols = Val("bunks_lead_sols").GetDouble(), SpendFromMs = Val("spend_from_ms").GetDouble(),
+            BunksLeadSols = Val("bunks_lead_sols").GetDouble(), SpendFromMs = Val("spend_from_ms").GetDouble(), SaveAheadSols = Val("save_ahead_sols").GetDouble(),
             DepotPickStorm = List("depot_pick_storm"), DepotPick = List("depot_pick"), StormPlace = List("storm_place"), HomeKinds = List("home_kinds"), PowerKinds = List("power_kinds"),
             NearNightsSols = Val("near_nights_sols").GetDouble(), PowerShortShare = Val("power_short_share").GetDouble(),
             DoomWarningWithinSols = Val("doom_warning_within_sols").GetDouble(), DoomCriticalWithinSols = Val("doom_critical_within_sols").GetDouble(),
@@ -611,6 +613,14 @@ public static class Loader
         {
             dropS = V(dp, "drop_sols") * sol;
             descentS = V(dp, "descent_min") * 60;
+            // what each ship of a window leaves at the depot, in the order of lands_sol
+            var restock = new List<Dictionary<string, int>>();
+            if (dp.TryGetProperty("restock", out var rs))
+                foreach (var ship in rs.EnumerateArray())
+                    restock.Add(ship.EnumerateObject().Where(l => !l.Name.StartsWith('_')).ToDictionary(l => l.Name, l => l.Value.GetInt32(), StringComparer.Ordinal));
+            foreach (var l in restock.SelectMany(x => x))
+                if (l.Value < 0 || !dp.GetProperty("stock").TryGetProperty(l.Key, out _)) throw new DataException($"earth.json depot restock: '{l.Key}' is not a line of its stock (or a count under 0)");
+            if (restock.Count > lands.Length) throw new DataException("earth.json depot restock: more entries than a window has ships (windows.lands_sol)");
             foreach (var l in dp.GetProperty("stock").EnumerateObject())
             {
                 if (l.Name.StartsWith('_')) continue;
@@ -618,7 +628,7 @@ public static class Loader
                 int count = (int)Num(l.Value, "count", -1);
                 double price = Num(l.Value, "price", -1);
                 if (count < 0 || price < 0) throw new DataException($"earth.json depot {l.Name}: needs a count and a price");
-                depot.Add(new DepotLine(l.Name, count, price));
+                depot.Add(new DepotLine(l.Name, count, price) { PerShip = restock.Select(x => x.GetValueOrDefault(l.Name)).ToArray() });
             }
         }
         return new EarthDef

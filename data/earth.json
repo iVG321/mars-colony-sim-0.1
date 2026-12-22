@@ -23,10 +23,26 @@
     { "id": "mars_spares", "label": "Make 40 kg of spares on Mars", "made": "spares", "kg": 40, "place": "workshop", "pays": 15,
       "note": "One repair's worth from Mars steel" },
     { "id": "eight", "label": "Eight on Mars", "crew_at_least": 8, "pays": 10 },
-    { "id": "alive_60", "label": "Everyone alive at sol 60", "alive_at_sol": 60, "pays": 12 }
+    { "id": "alive_60", "label": "Everyone alive at sol 60", "alive_at_sol": 60, "pays": 12 },
+    { "id": "steel_250", "label": "Make 250 kg of Mars steel", "made": "steel", "kg": 250, "place": "smelter", "pays": 12,
+      "note": "The power ladder's goals start here (12-21): sols 60-300 paid nothing before, so nobody could buy the reactor that keeps them alive" },
+    { "id": "tall_turbine", "label": "Raise a tall wind turbine from Mars steel", "built": "wind_turbine_tall", "count": 1, "pays": 18 },
+    { "id": "alive_100", "label": "Everyone alive at sol 100", "alive_at_sol": 100, "pays": 12 },
+    { "id": "twelve", "label": "Twelve on Mars", "crew_at_least": 12, "pays": 12 },
+    { "id": "reactor_40", "label": "Start a 40 kW surface reactor", "built": "surface_reactor", "count": 1, "pays": 20,
+      "note": "The depot has one from the sol-120 ship. The goals above pay for most of it, this one pays a third back" },
+    { "id": "alive_150", "label": "Everyone alive at sol 150", "alive_at_sol": 150, "pays": 12 },
+    { "id": "alive_200", "label": "Everyone alive at sol 200", "alive_at_sol": 200, "pays": 12 },
+    { "id": "sixteen", "label": "Sixteen on Mars", "crew_at_least": 16, "pays": 12 },
+    { "id": "alive_300", "label": "Everyone alive at sol 300", "alive_at_sol": 300, "pays": 15 },
+    { "id": "steel_2000", "label": "Make 2,000 kg of Mars steel", "made": "steel", "kg": 2000, "place": "smelter", "pays": 20 },
+    { "id": "alive_400", "label": "Everyone alive at sol 400", "alive_at_sol": 400, "pays": 15 },
+    { "id": "twenty", "label": "Twenty on Mars", "crew_at_least": 20, "pays": 15 },
+    { "id": "fission", "label": "Start a fission plant", "built": "fission_plant", "count": 1, "pays": 40 },
+    { "id": "mars_year", "label": "Everyone alive after a whole Mars year", "alive_at_sol": 669, "pays": 30 }
   ],
   "goal_news_sols": { "value": 0.25, "unit": "sol", "status": "lever", "note": "A goal just met is HALE-9's line this long (unless a warning or worse is up); the toast says it once" },
-  "goals_note": "Earth's checklist for sols 0-60 (early loop, Ivo 2026-12-19), in the order the console shows it: the first open goals are the 'next'. A goal is met once and pays once, into the account. No deadlines: a goal is missed only if someone dies (the alive goals). Checks: built (standing buildings of a kind), made (kg a converter made of a resource since sol 0), alive_at_sol (no deaths by that sol), alive_through (an event of events.json over with no deaths), crew_at_least (living colonists). place: the building the goal's hint puts in your hand (a made goal's maker). Pays are levers; the goals up to the steel pay for two or three depot drops (placeholder)",
+  "goals_note": "Earth's checklist: sols 0-60 (early loop, Ivo 2026-12-19), then the power ladder's, thinning out to a whole Mars year (12-21), in the order the console shows it: the first open goals are the 'next'. A goal is met once and pays once, into the account. No deadlines: a goal is missed only if someone dies (the alive goals). Checks: built (standing buildings of a kind), made (kg a converter made of a resource since sol 0), alive_at_sol (no deaths by that sol), alive_through (an event of events.json over with no deaths), crew_at_least (living colonists). place: the building the goal's hint puts in your hand (a made goal's maker). Pays are levers; the goals up to the steel pay for two or three depot drops (placeholder)",
 
   "windows": {
     "lands_sol": [52, 120, 250, 400],
@@ -85,6 +101,8 @@
     "kit:solar_tile":      { "price": 3 },
     "kit:battery_bank":    { "price": 6 },
     "kit:wind_turbine":    { "price": 6 },
+    "kit:surface_reactor": { "price": 45, "note": "Old catalogue's 45 for the same 40 kW unit. Ordered only once its node is researched (tech.json for_kits)" },
+    "kit:fission_plant":   { "price": 70, "note": "Old catalogue's 70: the core crate only, the piping and panels are Mars-made" },
     "kit:regolith_digger": { "price": 8 },
     "kit:smelter":         { "price": 18 },
     "kit:workshop":        { "price": 14 },
@@ -98,7 +116,7 @@
     "kit:water_tank_farm": { "price": 4 }
   },
   "depot": {
-    "_about": "The orbital supply depot (early loop, Ivo 2026-12-19): Earth parked a small depot in Mars orbit before the founding crew landed. Mission Support buys a drop capsule off it at any time, not only at a launch window; the capsule comes down on the cargo pad as crates. What the depot holds at the start is all there is: it is never restocked, so its stock is a clock you can see run down. No express ship from Earth (unphysical, ruled out). Lines are catalogue items (their label, resource and kg); count and price are the depot's own. Prices are about 1.8x the launch manifest's: the goods cost what Earth asks, the capsule and the stock waiting in orbit cost the rest. Checked with economy-view.bat (2026-12-19): a Mars-made spare costs 0.013 MS/kg once a lathe runs, Earth's 0.10 MS/kg, the depot's 0.175: the depot is for now, the lathe for later. The first goals pay about 30 MS by sol 10, so two or three drops: a choice, not a shopping list (levers, Ivo tunes)",
+    "_about": "The orbital supply depot (early loop, Ivo 2026-12-19): Earth parked a small depot in Mars orbit before the founding crew landed. Mission Support buys a drop capsule off it at any time, not only at a launch window; the capsule comes down on the cargo pad as crates. Its stock is a clock you can see run down; each ship from Earth tops it up on its way in (restock, 12-21: without it the depot was empty by sol 24 and nothing could buy power until sol 830). No express ship from Earth (unphysical, ruled out). Lines are catalogue items (their label, resource and kg); count and price are the depot's own. Prices are about 1.8x the launch manifest's: the goods cost what Earth asks, the capsule and the stock waiting in orbit cost the rest. Checked with economy-view.bat (2026-12-19): a Mars-made spare costs 0.013 MS/kg once a lathe runs, Earth's 0.10 MS/kg, the depot's 0.175: the depot is for now, the lathe for later. The first goals pay about 30 MS by sol 10, so two or three drops: a choice, not a shopping list (levers, Ivo tunes)",
     "drop_sols": { "value": 2.5, "unit": "sol", "status": "assumption", "note": "From the buy to the crates on the pad: the depot waits for its orbit to pass over the site, deorbits a capsule, entry, parachute and retro-rockets. Order of a few orbits of phasing; not sourced" },
     "descent_min": { "value": 30, "unit": "min", "status": "placeholder", "note": "For the view: how long before touchdown the capsule shows in the sky, falling under its parachute (30 game minutes = 30 s at 1x)" },
     "stock": {
@@ -111,8 +129,17 @@
       "kit:algae_tanks": { "count": 1, "price": 11, "note": "A small algae skid: about 0.7 kg food a sol for 4 kW. About 1.8x the catalogue's 6 (lever)" },
       "kit:habitat_inflatable": { "count": 1, "price": 43, "note": "The first rung of the habitat ladder (12-21): six bunks before the next window (about sol 830). About 1.8x the catalogue's 24 (lever)" },
       "kit:habitat_vault": { "count": 1, "price": 7, "note": "The bermed vault's Earth core (amine plant, fans, controls): the vault itself is Mars-made. About 1.8x the catalogue's 4 (lever)" },
-      "kit:passage": { "count": 2, "price": 4, "note": "A 5 m fabric tube, to join rooms before the next window. About 1.8x the catalogue's 2 (lever)" }
-    }
+      "kit:passage": { "count": 2, "price": 4, "note": "A 5 m fabric tube, to join rooms before the next window. About 1.8x the catalogue's 2 (lever)" },
+      "kit:surface_reactor": { "count": 0, "price": 60, "note": "None at the start: the second ship drops the first one off. 60 against the catalogue's 45, a third more and not the usual 1.8x, because it is the way out of the power wall and the goals after sol 60 pay about that much by sol 150 (lever)" },
+      "kit:fission_plant": { "count": 0, "price": 100, "note": "The core crate. The fourth ship drops the first one off. About 1.4x the catalogue's 70 (lever)" }
+    },
+    "restock": [
+      { "spares_crate": 2, "kit:solar_tile": 3, "kit:battery_bank": 1 },
+      { "spares_crate": 2, "buffer_gas": 1, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:surface_reactor": 1 },
+      { "spares_crate": 2, "buffer_gas": 1, "kit:battery_bank": 1, "kit:surface_reactor": 1 },
+      { "spares_crate": 2, "buffer_gas": 1, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:fission_plant": 1 }
+    ],
+    "restock_note": "One entry per ship of a window, in the order of windows.lands_sol: what that ship leaves at the depot as it passes, the sol its cargo lands. The founding window's come at sols 52, 120, 250 and 400; a later window's ship that carries nothing for the colony does not fly and leaves nothing. Lines of stock only. Counts are levers"
   },
 
   "catalogue_note": "What Mission Support buys. A kit line is one whole kit of that kind (its header's kit_kg), crated on the pad when its ship lands. Prices are MS (placeholders, Ivo tunes)"

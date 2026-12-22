@@ -4,7 +4,7 @@
   "mars_made": {
     "value": ["parts", "bricks", "polymer"],
     "status": "lever",
-    "note": "Build materials that are made on Mars by the industry chain: a kind whose build_cost takes any of them needs its node researched (the old rule: the workshop's Mars-made rows waited for research; Earth crates never did). Raw regolith is dug, not made, so a regolith lining or sandbag does not need research"
+    "note": "Build materials that are made on Mars by the industry chain: a kind whose build_cost takes any of them needs its node researched (the old rule: the workshop's Mars-made rows waited for research; Earth crates never did, unless the node's research says for_kits: Earth sends that node's kits only once it is researched). Raw regolith is dug, not made, so a regolith lining or sandbag does not need research"
   },
 
   "samples": {
@@ -34,7 +34,7 @@
     "atm": { "label": "Atmosphere", "row": 3, "slot": 1.5, "chain": "air", "parents": ["life"], "lit_by": ["oxygen_unit", "oxygen_plant", "polymer_plant"],
       "words": "Mars air in: anything that takes in the air outside lights it" },
     "power": { "label": "Power", "row": 3, "slot": 8, "chain": "power", "parents": ["life"], "lit_by": ["kilopower"], "research": { "lab_hours": 4, "samples": 0 },
-      "words": "Cables and the battery" },
+      "words": "The starter reactor, cables and the battery" },
     "ww": { "label": "Waterworks", "row": 4, "slot": 0, "chain": "water", "parents": ["ice"], "lit_by": ["base_t1"], "research": { "lab_hours": 8, "samples": 1 },
       "words": "Tanks and the water standard. The base's water recycler is the first water loop and lights it" },
     "o2": { "label": "O2", "row": 4, "slot": 1, "chain": "air", "parents": ["atm"], "lit_by": ["base_t1"], "research": { "lab_hours": 6, "samples": 1 },
@@ -44,7 +44,7 @@
     "sol": { "label": "Early solar", "row": 4, "slot": 8, "chain": "power", "parents": ["power"], "research": { "lab_hours": 6, "samples": 1 },
       "words": "Solar tiles" },
     "wind": { "label": "Wind", "row": 4, "slot": 7, "chain": "power", "parents": ["power"], "research": { "lab_hours": 6, "samples": 1 },
-      "words": "Big light rotors for thin air: strongest at night and in dust storms, when solar is down" },
+      "words": "Big light rotors for thin air: strongest at night and in dust storms, when solar is down. Research: the tall turbine, all Mars steel" },
     "lab": { "label": "Science lab", "row": 5, "slot": 7, "chain": "lab", "parents": ["sol"], "research": { "lab_hours": 6, "samples": 0 },
       "words": "Where Researched happens: one job at a time, a node's research or an experiment" },
     "ws": { "label": "Workshop", "row": 5, "slot": 4, "chain": "ind", "parents": ["sol", "ww"], "research": { "lab_hours": 4, "samples": 0 },
@@ -55,16 +55,16 @@
       "words": "Grow racks and greenhouses on thin Mars air. Research: the Mars-made farm hall" },
     "steel": { "label": "Steel", "row": 6, "slot": 3, "chain": "ind", "parents": ["reg", "ws", "ww", "lab"], "research": { "lab_hours": 12, "samples": 2 },
       "words": "The regolith smelter: the first metal made here. Research: the bermed vault and buried passages (homes T2)" },
-    "kilo": { "label": "Kilopower", "row": 6, "slot": 8, "chain": "power", "parents": ["lab", "ws", "ww"], "research": { "lab_hours": 8, "samples": 0 },
-      "words": "Fission from Earth: steady power through nights and storms" },
+    "kilo": { "label": "Reactor 40 kW", "row": 6, "slot": 8, "chain": "power", "parents": ["lab", "ws", "ww"], "research": { "lab_hours": 8, "samples": 0, "for_kits": true },
+      "words": "The surface reactor: 40 kW through nights and storms. Research: the site survey and the handling plan Earth asks for before it sends one" },
     "im2": { "label": "Ice mine T2", "row": 6, "slot": 0, "chain": "water", "parents": ["ww", "steel", "lab"],
       "words": "The pit mine and the water works: not in the game yet" },
     "poly": { "label": "Polymer plant", "row": 6, "slot": 1, "chain": "air", "parents": ["atm", "ww"], "research": { "lab_hours": 8, "samples": 1 },
       "words": "Polymer from CO2 and clean water" },
     "alg": { "label": "Algae + protein", "row": 6, "slot": 6, "chain": "food", "parents": ["gh", "lab"], "research": { "lab_hours": 8, "samples": 1 },
       "words": "Algae tanks and the gas-fed protein plant" },
-    "rx": { "label": "Reactor 550 kW", "row": 7, "slot": 8, "chain": "power", "parents": ["kilo", "steel", "lab"],
-      "words": "The fission plant: not in the game yet" },
+    "rx": { "label": "Reactor 500 kW", "row": 7, "slot": 8, "chain": "power", "parents": ["kilo", "steel", "lab"], "research": { "lab_hours": 16, "samples": 2, "for_kits": true },
+      "words": "The fission plant: a core from Earth, piping and radiator panels from Mars steel. Its panels set how hard it runs" },
     "im3": { "label": "Heated ice well", "row": 7, "slot": 0, "chain": "water", "parents": ["im2", "poly"],
       "words": "The Rodwell and its pipeline: not in the game yet" },
     "fw": { "label": "Food works", "row": 7, "slot": 6, "chain": "food", "parents": ["alg", "steel"], "research": { "lab_hours": 10, "samples": 2 },

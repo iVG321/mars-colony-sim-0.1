@@ -89,6 +89,18 @@ public static class Program
                     manifest.Add((double.Parse(a[0], Inv), new DepotOrder(a[1])));
                     break;
                 }
+                case "--place-at": // sol,kind: at that sol a site where Spots.Find puts it (a second home the hints did not ask for)
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new PlaceOrder(a[1], double.NaN, double.NaN, 0)));
+                    break;
+                }
+                case "--off": // sol,building id or kind (its first one standing): switch a building off at that sol (a reactor lost: what the colony does without it)
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new SwitchOrder(a[1], false)));
+                    break;
+                }
                 case "--lab": // sol,job: give the science lab a job at that sol (node:<id> researches a tech map node, exp:<id> runs an experiment, "" cancels)
                 {
                     var a = args[++i].Split(',');
@@ -241,7 +253,16 @@ public static class Program
             while (nextLine < manifest.Count && host.TimeS / host.SolS >= manifest[nextLine].Sol)
             {
                 Console.WriteLine($"  sol {host.TimeS / host.SolS:0.0}: {manifest[nextLine].Order}");
-                host.Order(manifest[nextLine++].Order);
+                var due = manifest[nextLine++].Order;
+                if (due is PlaceOrder { X: double.NaN } at)
+                {
+                    if (Spots.Find(host.Data, host.Snapshot(), at.Kind) is not { } spot) { Console.WriteLine($"  place {at.Kind}: no spot found"); continue; }
+                    due = new PlaceOrder(at.Kind, spot.X, spot.Y, spot.Rot);
+                }
+                // --off names a kind as well: ids of what the bot placed are not known beforehand
+                if (due is SwitchOrder lost && host.Snapshot().Buildings is var all && !all.Any(b => b.Id == lost.BuildingId) && all.FirstOrDefault(b => b.Kind == lost.BuildingId && b.Work == null) is { } first)
+                    due = lost with { BuildingId = first.Id };
+                host.Order(due);
             }
             long stepT0 = Stopwatch.GetTimestamp();
             host.Step(); // the scenario's script is a standing order in the plan
@@ -375,7 +396,7 @@ public static class Program
                 e.Manifest.Count == 0 ? "empty" : string.Join(", ", e.Manifest.Select(l => $"{l.Count} {l.Label}")),
                 e.SeatFor >= 0 ? $"seats {e.SeatFor}: {(e.SeatOk ? "booked" : "held")} {e.SeatWhy}" : ""));
             if (e.Depot.Count > 0)
-                Console.WriteLine(string.Format(Inv, "  depot: {0} | drops {1} | {2}", string.Join(", ", e.Depot.Select(d => $"{d.Left}/{d.Start} {d.Label} {d.Price:0}")),
+                Console.WriteLine(string.Format(Inv, "  depot: {0} | drops {1} | {2}", string.Join(", ", e.Depot.Select(d => $"{d.Left} {d.Label} {d.Price:0}")),
                     e.Drops.Count == 0 ? "none" : string.Join(", ", e.Drops.Select(d => $"{d.Label} {(d.Down ? "down" : "lands")} sol {d.LandSol:0.0}")), e.DepotNote));
             foreach (var sh in e.Ships.Where(x => x.State != ShipState.Down || x.LandSol > s.Sol - 10))
                 Console.WriteLine(string.Format(Inv, "  ship: {0} (window {1}) {2}, {3} seats, {4}{5}", sh.Label, sh.Window,

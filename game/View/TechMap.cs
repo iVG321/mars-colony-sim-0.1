@@ -153,7 +153,7 @@ public sealed partial class TechMap : Control
                 if (n.Words.Length > 0) _side.AddChild(Line(n.Words, MetalPaint.InkDim, 13));
                 if (n.DarkParents.Length > 0) _side.AddChild(Line("Dark until lit: " + string.Join(", ", n.DarkParents.Select(p => t.Node(p)?.Label ?? p)), MetalPaint.Amber, 13));
                 foreach (var k in n.Kinds)
-                    _side.AddChild(Line($"{(k.Standing ? "■" : "□")} {k.Name}{(k.MarsMade ? " · made on Mars: needs the research" : " · from Earth")}", k.Standing ? MetalPaint.Green : MetalPaint.InkDim, 13));
+                    _side.AddChild(Line($"{(k.Standing ? "■" : "□")} {k.Name}{(k.MarsMade && !k.KitWaits ? " · made on Mars: needs the research" : k.KitWaits ? " · from Earth: needs the research" : " · from Earth")}", k.Standing ? MetalPaint.Green : MetalPaint.InkDim, 13));
                 if (n.ResearchS > 0)
                 {
                     string cost = $"Research: {H(n.ResearchS)} at the bench" + (n.Samples > 0 ? $", {n.Samples} sample{(n.Samples == 1 ? "" : "s")}" : "");

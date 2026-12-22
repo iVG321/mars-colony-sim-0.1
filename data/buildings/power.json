@@ -30,7 +30,7 @@
       "build_note": "Kit 6,600 kg (old devices.json kilopower mass: NASA Fission Surface Power overview, 40 kWe class); 16 crew-hours to connect it (old scenario build_time, placeholder). Keep-out 30 m from homes (the old start's 30 m clearance; placeholder, a real unshielded unit wants far more or a berm)",
       "menu": "power",
       "blurb": "6.7 kW day and night, for ten years. Keep it 30 m from homes.",
-      "unlock": "kilo",
+      "unlock": "power",
       "model": "kilopower",
       "source": "Kilopower-class fission unit. Rated 6.7 kWe = 1.2 x the 4-crew base's life support peak (5.57 kW: scrubber 1.0, recycler 0.743, O2 generator 2.0, cabin systems 0.72, airlock 0.1 + pump 1.0); placeholder sizing rule from the M1 brief. Fade, ramp and life from old devices.json kilopower (fade placeholder, 6 h ramp placeholder, 10-year life NTRS 20220004670)"
     },
@@ -49,7 +49,7 @@
       "clearance": { "all": 3, "homes": 30 },
       "ports": ["power"],
       "build_cost": { "kit_kg": 3000, "crates": 6, "crew_hours": 12, "crew": 2, "power_kw": 1.0 },
-      "unlock": "kilo",
+      "unlock": "power",
       "model": "kilopower",
       "source": "The tight-power start's reactor. Kilopower designs span 1 to 10 kWe (NASA Kilopower project); 3 kWe is a placeholder pick, a bit over half the 4-crew base's life support peak, so the battery and the bands have to carry the rest. Fade, ramp and life as the big unit"
     },
@@ -57,6 +57,70 @@
       { "part": "generator", "law": "fission", "rated_kw": 3.0, "fade_per_year": 0.03, "ramp_h": 6, "life_years": 10 },
       { "part": "heat", "thermal_ratio": 4.33, "radiator_m2": 11, "emissivity": 0.9, "loop_k": 390, "note": "As the big unit: 10 kW of waste heat at 3 kWe, 11 m2 sheds 11.9 kW" },
       { "part": "wear", "life_run_h": 87600, "spares_kg": 120, "repair_h": 16, "note": "As the big unit" }
+    ]
+  },
+
+  "surface_reactor": {
+    "header": {
+      "name": "Surface reactor",
+      "footprint": [8, 8],
+      "clearance": { "all": 3, "homes": 50 },
+      "ports": ["power"],
+      "build_cost": { "kit_kg": 6600, "crates": 8, "regolith_kg": 2000, "crew_hours": 30, "crew": 2, "power_kw": 1.0 },
+      "build_note": "Kit 6,600 kg (old devices.json kilopower mass: NASA Fission Surface Power overview, 40 kWe class). 2,000 kg of the digger's regolith banks a berm round the core end (placeholder). 30 crew-hours: the old 16 to connect it plus the berm (placeholder). Keep-out 50 m from homes: farther than the small unit's 30 m for six times the power, behind a berm (lever, not a dose sum)",
+      "menu": "power",
+      "blurb": "40 kW day and night, for ten years, six starter reactors in one. Researched here, bought from Earth. Six hours to start; keep it 50 m from homes.",
+      "unlock": "kilo",
+      "model": "surface_reactor",
+      "source": "NASA Fission Surface Power: a 40 kWe class unit, ten years without refuelling (old devices.json kilopower, Ivo's tier 2). Fade and ramp as the small unit"
+    },
+    "parts": [
+      { "part": "generator", "law": "fission", "rated_kw": 40, "fade_per_year": 0.03, "ramp_h": 6, "life_years": 10 },
+      { "part": "heat", "thermal_ratio": 4.33, "radiator_m2": 125, "emissivity": 0.9, "loop_k": 390,
+        "note": "As the small unit's: 133 kW of waste heat at 40 kWe. 125 m2 at 390 K sheds about 135 kW to the 210 K sky, so a clean unit is never held back" },
+      { "part": "wear", "life_run_h": 87600, "spares_kg": 160, "repair_h": 24, "note": "Pumps, Stirling convertors and controls: ten years of running. Four spares, placeholder" }
+    ]
+  },
+
+  "fission_plant": {
+    "header": {
+      "name": "Fission plant",
+      "footprint": [12, 12],
+      "clearance": { "all": 3, "homes": 50 },
+      "ports": ["power"],
+      "build_cost": { "kit_kg": 7000, "crates": 10, "parts_kg": 1000, "crew_hours": 60, "crew": 4, "power_kw": 2.0, "dig_m3": 90, "spoil_m3": 0 },
+      "build_note": "The core crate is Earth's: 7,000 kg of reactor, drums, engines, power conditioning and first fill (old devices.json fission_plant, after NASA's 1992 crew-built 550 kWe lunar plant, NTRS 19920022864). The piping is 1,000 kg of parts cut from Mars steel. The reactor goes down a hole; the 90 m3 dug is banked round the head as the berm, so none is spoil (hole and hours placeholders)",
+      "menu": "power",
+      "blurb": "Up to 500 kW day and night, as far as its radiator panels carry it: 63 kW a panel, eight for all of it. A core from Earth, piping and panels from Mars steel. A sol to start.",
+      "unlock": "rx",
+      "model": "fission_plant",
+      "source": "old devices.json fission_plant and its design doc (tier 3 reactor, 2026-12-03): 500 kWe, thermal 4.83 x electric (NTRS 19920022864's Brayton cycle), 24 h ramp, output capped by the panels that stand"
+    },
+    "parts": [
+      { "part": "generator", "law": "fission", "rated_kw": 500, "fade_per_year": 0.03, "ramp_h": 24, "life_years": 10 },
+      { "part": "heat", "thermal_ratio": 4.83, "radiator_m2": 0, "emissivity": 0.9, "loop_k": 451,
+        "note": "No radiator of its own: every reactor radiator panel in reach adds what it sheds (their heat part serves fission_plant). 1,915 kW of waste heat at full power" },
+      { "part": "wear", "life_run_h": 87600, "spares_kg": 400, "repair_h": 48, "note": "Brayton engines, pumps and drum drives: ten years of running. Placeholder" }
+    ]
+  },
+
+  "reactor_radiator": {
+    "header": {
+      "name": "Reactor radiator panel",
+      "footprint": [1, 20],
+      "clearance": { "all": 2, "same": 3 },
+      "ports": ["power"],
+      "build_cost": { "kit_kg": 0, "crates": 1, "parts_kg": 600, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
+      "build_note": "600 kg of parts cut from Mars steel: 5 kg per m2 of radiating area, 0.5 mm fins on 2 cm heat pipes (old devices.json reactor_radiator, arithmetic, no source). 8 crew-hours (placeholder)",
+      "menu": "power",
+      "blurb": "A 20 m wall of steel heat pipes. Each one lets a fission plant within 40 m run 63 kW harder. Built from Mars steel.",
+      "unlock": "rx",
+      "model": "reactor_radiator",
+      "source": "old devices.json reactor_radiator: 20 x 3 m, both faces, 120 m2 at the plant's 451 K loop"
+    },
+    "parts": [
+      { "part": "heat", "serves": "fission_plant", "reach_m": 40, "radiator_m2": 120, "emissivity": 0.9, "loop_k": 451,
+        "note": "Sheds 241 kW to the 210 K sky for the nearest fission plant with heat still to lose. It must stand within reach_m of one, edge to edge (the coolant run; placeholder)" }
     ]
   },
 
@@ -112,6 +176,26 @@
     "parts": [
       { "part": "generator", "law": "wind", "rotor_radius_m": 10, "hub_height_m": 20, "power_coefficient": 0.35, "cut_in_m_s": 3, "rated_m_s": 16, "cut_out_m_s": 40 },
       { "part": "wear", "life_run_h": 40000, "spares_kg": 80, "repair_h": 6, "note": "Bearings and the generator: about five years of turning. Placeholder" }
+    ]
+  },
+
+  "wind_turbine_tall": {
+    "header": {
+      "name": "Tall wind turbine",
+      "footprint": [8, 8],
+      "clearance": { "all": 11, "homes": 84, "same": 112 },
+      "ports": ["power"],
+      "build_cost": { "kit_kg": 0, "crates": 1, "parts_kg": 300, "crew_hours": 16, "crew": 3, "power_kw": 0.5 },
+      "build_note": "300 kg of parts cut from Mars steel: lattice tower, blade spars, hub. The old refit was 900 kg on Earth's kit; a wind turbine sized for Mars air alone wants about 60 W/kg (Lichter and Viterna, NASA), so 300 kg for this one is still heavy (assumption). Rings as the small turbine's: 11 m past the footprint clears the 14 m blades, 4 rotor diameters to the next turbine, 3 to homes",
+      "menu": "power",
+      "blurb": "A 28 m rotor on a 30 m tower, all Mars steel: about 3 kW on a usual night, half a kilowatt at noon. No kit from Earth.",
+      "unlock": "wind",
+      "model": "wind_turbine",
+      "source": "old devices.json wind_turbine_mk2 (wind tiers 2026-12-09): rotor radius 14 m, hub 30 m, power coefficient 0.4 (assumptions); the wind itself is laws.json wind_*"
+    },
+    "parts": [
+      { "part": "generator", "law": "wind", "rotor_radius_m": 14, "hub_height_m": 30, "power_coefficient": 0.4, "cut_in_m_s": 3, "rated_m_s": 16, "cut_out_m_s": 40 },
+      { "part": "wear", "life_run_h": 40000, "spares_kg": 80, "repair_h": 8, "note": "Bearings and the generator, as the small one. Placeholder" }
     ]
   }
 }

@@ -36,6 +36,8 @@ internal sealed class Model
     public readonly string[] BId, BKind, BName;
     public readonly int[] BSite, BBand;
     public readonly int[] BVolume;      // its air volume's heat index, -1 if none
+    public readonly int[] BCools;  // a radiator panel: the building whose waste heat it sheds (-1: none in reach, or not a panel)
+    public readonly int[] GPanels; // per generator: radiator panels standing that shed for it
     public readonly double[] BX, BY, BRot, BHalfX, BHalfY; // centre in world metres; half extents after the turn
     public readonly bool[] BIndoor;     // has an air volume: a pressurised room
     public readonly bool[] BSwitchable; // has something a switch turns off (a converter, a generator, a place or a special)
@@ -46,6 +48,15 @@ internal sealed class Model
     public readonly int[] BTend;        // its tend seat (a standing building with a work seat), -1 if none
     public readonly int[] BOperate;     // its operate seat (a plant run by crew at it), -1 if none
     public int BuildingCount => BId.Length;
+    /// <summary>A standing radiator panel (a heat part that serves another kind).</summary>
+    public bool IsPanel(int b) => BState[b] == LayoutEntry.Standing && Data.Buildings[BKind[b]].NearKind != null;
+    /// <summary>How many panels generator g's rated output takes; 0 for one with no panel kind (it sheds by its own radiator).</summary>
+    public int PanelsFull(int g)
+    {
+        foreach (var d in Data.Buildings.Values)
+            if (d.NearKind == BKind[GBuilding[g]]) return (int)Math.Ceiling(GRatedW[g] * GThermalRatio[g] / Rates.MachineRadiatorW(Data, d.Parts.First(p => p.Type == PartType.Heat)) - 1e-9);
+        return 0;
+    }
 
     // works: sites and teardowns (ARCHITECTURE.md section 2: a site is a temporary store with a target plus a work seat)
     public readonly int[] WBuilding, WSite, WSeats, WToolDemand;
@@ -286,6 +297,7 @@ internal sealed class Model
         var vRad = new List<double>(); var vEps = new List<double>(); var vApp = new List<double>(); var vPump = new List<double>();
         var wpB = new List<int>(); var wpName = new List<string>(); var wpKey = new List<string>(); var wpLife = new List<double>(); var wpSp = new List<double>(); var wpRep = new List<double>();
         double regolithK = data.Law("regolith_conductivity");
+        var panels = new List<(int B, string Serves, double Reach, double ShedW)>();
         var bX = new List<double>(); var bY = new List<double>(); var bRot = new List<double>(); var bHx = new List<double>(); var bHy = new List<double>();
         var bIndoor = new List<bool>(); var bField = new List<bool>(); var bSwitch = new List<bool>(); var bAirlock = new List<int>();
         var bState = new List<byte>(); var bWork = new List<int>(); var bTend = new List<int>();
@@ -586,6 +598,7 @@ internal sealed class Model
                     vCap.Add(h.Need("heat_capacity_mj_k") * 1e6); vHeat.Add(h.Need("heater_kw") * 1000);
                     vRad.Add(h.Get("radiator_m2", 0)); vEps.Add(h.Get("emissivity", 0.9)); vApp.Add(h.Get("loop_approach_k", 0)); vPump.Add(h.Get("pump_kw", 0) * 1000);
                 }
+                else if (heatPart is { Serves: { } serves } panel) panels.Add((b, serves, panel.Need("reach_m"), Rates.MachineRadiatorW(data, panel)));   // sheds for the plant it stands by (below)
                 else if (heatPart is { } h)
                 {
                     double ratio = h.Need("thermal_ratio");
@@ -620,6 +633,27 @@ internal sealed class Model
                     aW.Add(sp.Need("pump_kw") * 1000); aPorts.Add(Math.Max(1, (int)Math.Round(sp.Need("suitports")))); aC.Add(sp.Need("cycle_min") * 60); aV.Add(sp.Need("vestibule_m3")); aP.Add(sp.Need("pump_down_kpa") * 1000);
                 }
             }
+        }
+
+        // radiator panels: each sheds for one machine of the kind it serves within reach, the nearest that still has heat to lose, else the
+        // nearest. Worked out here, when the layout changes: the tick only reads the sum
+        BCools = Enumerable.Repeat(-1, bId.Count).ToArray();
+        GPanels = new int[gB.Count];
+        foreach (var (pb, serves, reach, shed) in panels)
+        {
+            int best = -1; bool bestFull = true; double bestGap = 0;
+            for (int g = 0; g < gB.Count; g++)
+            {
+                int o = gB[g];
+                if (bKind[o] != serves || bSite[o] != bSite[pb] || gTr[g] <= 0) continue;
+                double gap = Placement.GapBetween(bX[pb], bY[pb], bHx[pb], bHy[pb], bX[o], bY[o], bHx[o], bHy[o]);
+                if (gap > reach + 1e-6) continue;
+                bool full = gRadW[g] >= gW[g] * gTr[g];
+                if (best >= 0 && (full, gap).CompareTo((bestFull, bestGap)) >= 0) continue;
+                best = g; bestFull = full; bestGap = gap;
+            }
+            if (best < 0) continue;
+            gRadW[best] += shed; GPanels[best]++; BCools[pb] = gB[best];
         }
 
         BId = bId.ToArray(); BKind = bKind.ToArray(); BName = bName.ToArray(); BSite = bSite.ToArray(); BBand = bBand.ToArray(); BVolume = bVol.ToArray();
