@@ -150,17 +150,21 @@ public static partial class Deck
         var coming = new List<DeckRow>();
         foreach (var c in s.Colonists)
         {
-            if (!c.Alive || c.JobFor != b.Id && c.SeatId != b.Id) continue;
+            bool kept = c.SeatId == b.Id || c.PostId == b.Id;
+            if (!c.Alive || c.JobFor != b.Id && !kept) continue;
             bool forIt = c.JobFor == b.Id && c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest);
-            if (!forIt && c.SeatId != b.Id) continue;
+            if (!forIt && !kept) continue;
             bool at = forIt && c.AtId == b.Id && c.Doing != CrewDoing.Walking;
             string what = !forIt ? SeatState(c, b) : at && c.Doing == CrewDoing.Operating ? "working" : forIt && !at && c.Doing == CrewDoing.Walking ? "on the way" : Status(c, s.TimeS);
-            (at ? here : coming).Add(new DeckRow(c.Name, what, c.HasOrder ? Tone.Notice : Tone.Calm, c.SeatId == b.Id ? "You gave them this place: they come back to it after meals and sleep" : Cards.Colonist(s, c).Why, "crew:" + c.Index));
+            (at ? here : coming).Add(new DeckRow(c.Name, what, c.HasOrder ? Tone.Notice : Tone.Calm, c.SeatId == b.Id ? "You gave them this place: they come back to it after meals and sleep"
+                : c.PostId == b.Id ? "Picked for your worker number: they come back to it after meals and sleep" : Cards.Colonist(s, c).Why, "crew:" + c.Index));
         }
         var rows = new List<DeckRow>();
         if (b.OperateSeats > 0)
-            rows.Add(new DeckRow("At work", string.Format(Inv, "{0} of {1}", b.Operating, b.OperateSeats), b.Operating == 0 ? Tone.Notice : b.Operating < b.OperateSeats ? Tone.Calm : Tone.Good,
-                "Crew come by themselves when there is work here. To give somebody a fixed place, pick them and right click this building") { Bar = Math.Clamp(b.Operating / (double)b.OperateSeats, 0, 1) });
+        {
+            rows.Add(new DeckRow("Number", "", Tone.Calm, "How many work here. The colony picks who, and they stay. To name somebody yourself, pick them and right click this building") { Keys = StaffKeys(b) });
+            if (CareRow(b) is { } care) rows.Add(care);
+        }
         else if (here.Count == 0 && coming.Count == 0) return null;
         const int most = 5;
         var all = here.Concat(coming).ToList();

@@ -49,7 +49,7 @@ public static class Why
         if (b.Wear.FirstOrDefault(w => w.Broken) is { } br)
             return b.WornOut ? $"{b.Name} off: broken, {Repair(br)}" : $"{b.Name} ({br.Part}) off: broken, {Repair(br)}";
         if (b.Off) return $"{b.Name} off: switched off by you";
-        if (b.OperateSeats > 0) return Plant(b, cuts);
+        if (b.OperateSeats > 0 && b.Care == null) return Plant(b, cuts);
         var machineCuts = cuts?.Where(c => !IsHeatPart(c.Part) || b.Heat == null).ToList();
         if (machineCuts == null || machineCuts.Count == 0)
         {
@@ -64,22 +64,28 @@ public static class Why
                 return string.Format(Inv, "{0} held back: radiator undersized (sheds {1:0.0} kW at most)", b.Name, rad.CapacityW / 1000);
             if (b.Cleaning is { } cl)
                 return string.Format(Inv, "{0} at {1:0}%: dusty, {2}", b.Name, b.Dust * 100, Clean(cl));
-            if (b.Parts.Count == 0) return $"{b.Name} running";
+            if (b.Parts.Count == 0) return b.Care is { Run: < 0.97 } c0 ? string.Format(Inv, "{0} throttled to {1:0}%: too few workers", b.Name, c0.Run * 100) : $"{b.Name} running";
             // crops held by the sky (the food ladder) say so, not "at target"
             var sky = b.Parts.Where(p => p.Held is HeldWhy.Dark or HeldWhy.Sunlit && p.Run < 0.999).ToList();
             var rest = b.Parts.Where(p => !sky.Contains(p)).ToList();
+            // short of people (Sim/Staff.cs): the crew's share is what holds it, not a full tank
+            var hands = b.Care is { } cw ? rest.Where(p => p.Held == HeldWhy.Crew && p.Run > 0).ToList() : new List<PartRunSnap>();
+            rest.RemoveAll(hands.Contains);
             var idle = rest.Where(p => p.Run <= 0).Select(p => p.Name).ToList();
             var eased = rest.Where(p => p.Run > 0 && p.Run < 1).Select(p => string.Format(Inv, "{0} {1}%", p.Name, (p.Run * 100).ToString(p.Run < 0.01 ? "0.##" : "0", Inv))).ToList();
             if (b.UseSpots > 0 && (b.Using == 0 && b.UseHeld != PlaceHold.None || b.Parts.All(p => p.Held is HeldWhy.Use or HeldWhy.None && p.Run >= p.Want * 0.999)))
                 return b.Using > 0 ? $"{b.Name}: {b.Using} of {b.UseSpots} spots taken"
                     : b.UseHeld != PlaceHold.None ? $"{b.Name} is kept empty: " + (b.UseHeld switch { PlaceHold.Water => "clean water is low, drinking comes first", PlaceHold.Dirty => "the recycler is behind, the dirty tank is over half full", _ => "the air is stale, a workout would make it worse" })
                     : $"{b.Name} is free: the crew come in their own time, after a meal or off duty";
+            string? few1 = b.Care is { Run: < 0.97 } c1 && (hands.Count > 0 || b.Parts.Count == 0) ? string.Format(Inv, "slowed to {0:0}% by too few workers", c1.Run * 100) : null;
+            if (few1 != null && sky.Count == 0) return $"{b.Name} {few1}";
             if (sky.Count == 0 && idle.Count == b.Parts.Count) return $"{b.Name} idle: its tanks are full enough";
             if (sky.Count == 0 && idle.Count == 0 && eased.Count == 0) return $"{b.Name} running";
             var bits = new List<string>();
             foreach (var p in sky)
                 bits.Add(p.Held == HeldWhy.Dark ? (p.Run <= 1e-9 ? $"{p.Name} waiting for the sun" : string.Format(Inv, "{0} {1:0}% in the sun through its glass", p.Name, p.Run * 100))
                     : p.Run <= 1e-9 ? $"{p.Name} off, the sun lights the crop" : string.Format(Inv, "{0} {1:0}%, filling the sun's gap", p.Name, p.Run * 100));
+            if (few1 != null) bits.Add(few1);
             if (eased.Count > 0) bits.Add("slowed down, its tanks are nearly full: " + string.Join(", ", eased));
             if (idle.Count > 0) bits.Add("not needed now: " + string.Join(", ", idle));
             return $"{b.Name} running ({string.Join("; ", bits)})";
@@ -127,7 +133,7 @@ public static class Why
     /// <summary>A plant of several recipes, said short: "Scrap crucible running. Waiting for steel: Spares lathe, Parts bench." Null for any other line.</summary>
     public static string? PlantShort(BuildingSnap b, IReadOnlyList<CutSnap>? cuts)
     {
-        if (b.OperateSeats <= 0 || b.Off || b.WornOut) return null;
+        if (b.OperateSeats <= 0 || b.Care != null || b.Off || b.WornOut) return null;
         var states = b.Parts.Where(p => p.Operated).Select(p => (p.Name, State: PartState(b, p, cuts))).ToList();
         if (states.Count < 2) return null;
         static string Short(string st) => st.IndexOf(" (", StringComparison.Ordinal) is var k && k > 0 ? st[..k] : st;

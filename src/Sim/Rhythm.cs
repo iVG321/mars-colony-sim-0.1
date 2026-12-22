@@ -18,7 +18,7 @@ public sealed partial class Colony
 
     // ---- numbers (from crew.json)
     [NotSaved] double[] _mealH = Array.Empty<double>();
-    [NotSaved] double _mealS, _mealSpreadH, _mealWindowH;
+    [NotSaved] double _mealS, _mealSpreadH, _mealWindowH, _lunchHomeM;
 
     void InitRhythm(CrewDef crew)
     {
@@ -26,6 +26,7 @@ public sealed partial class Colony
         _mealS = crew.Need("meal_min") * 60;
         _mealSpreadH = crew.Need("meal_spread_min") / 60;
         _mealWindowH = crew.Need("meal_window_h");
+        _lunchHomeM = crew.Need("lunch_home_m");
         // the start counts as after any meal already past today: nobody walks to breakfast at 08:00 on landing day
         _cMeal = new int[_alive.Length];
         for (int i = 0; i < _cMeal.Length; i++) _cMeal[i] = LastMealBefore(i, 0);
@@ -34,7 +35,7 @@ public sealed partial class Colony
     void CopyRhythm(Colony o)
     {
         _cMeal = (int[])o._cMeal.Clone();
-        _mealH = o._mealH; _mealS = o._mealS; _mealSpreadH = o._mealSpreadH; _mealWindowH = o._mealWindowH;
+        _mealH = o._mealH; _mealS = o._mealS; _mealSpreadH = o._mealSpreadH; _mealWindowH = o._mealWindowH; _lunchHomeM = o._lunchHomeM;
     }
 
     /// <summary>Colonist i's own shift on every meal time (h): spread over meal_spread_min, by their index.</summary>
@@ -59,6 +60,14 @@ public sealed partial class Colony
         double hour = LocalHourAt(t);
         int k = ((key % 3) + 3) % 3;
         return hour < _mealH[k] + MealShiftH(i) + _mealWindowH ? key : -1;
+    }
+
+    /// <summary>The midday meal comes along to a workplace this far from home: they eat it there and work on (at game pace a walk home for it took half the afternoon).</summary>
+    bool LunchAtWork(int i, int key)
+    {
+        if (key % 3 != 1 || _cJob[i] != JobOperate || _cPhase[i] != AtPlace || _cAt[i] != _cFor[i]) return false;
+        int home = HomeOf(i), b = _cFor[i];
+        return Math.Abs(M.BX[home] - M.BX[b]) + Math.Abs(M.BY[home] - M.BY[b]) > _lunchHomeM;
     }
 
     /// <summary>The local hour of their next meal after t (for the card's "next" line).</summary>

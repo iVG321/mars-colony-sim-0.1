@@ -62,6 +62,15 @@
     "clean_below": { "value": 0.94, "unit": "1", "status": "lever", "source": "old scenario crews.clean_below was 0.9; raised so the first cleaning comes near sol 30 at 0.2 %/sol dust", "note": "A solar panel whose dust leaves less than this share of its output posts a cleaning job (crew time, no spares)" }
   },
 
+  "work": {
+    "note": "Worker numbers. A plant (a work_seat with no empty_run) runs only while crew stand at it: (crew / seats) to the power curve. A building with an empty_run is looked after instead: its care follows the crew at it over care_fade_sols, and it runs at empty_run + (1 - empty_run) x care, day and night, so it slows without people and never stops",
+    "curve": { "value": 0.7, "unit": "1", "status": "lever", "note": "Under 1 the first worker does the most: one of two gives 62%, half of six 62%. A seat may set its own (\"curve\"). Not sourced" },
+    "care_shift_h": { "value": 7, "unit": "h", "status": "lever", "note": "A full crew at a building this many hours a day keeps its care at 1. Measured with 200 crew: a full crew is there 7 of the 16 h they are up, less meals, walks, airlocks and washes" },
+    "care_fade_sols": { "value": 2, "unit": "sol", "status": "lever", "note": "The time constant care follows the crew with: a night or a storm hardly shows, a week without anyone does" },
+    "care_call": { "value": 0.7, "unit": "1", "status": "lever", "note": "On auto, crew come at the building's own priority once care is under this; over it they come only with nothing else to do" },
+    "care_stay": { "value": 0.95, "unit": "1", "status": "lever", "note": "And those who came stay until care is back to this" }
+  },
+
   "forecast": {
     "note": "How far the live game's forecast looks: the same tick run ahead on a copy, on a pool thread. Its cost is crew x sols, so the look shrinks as the colony grows (worked out again at every run, never fixed at the start): 50 crew see 150 sols, 200 see 37, 1000 see 7. What takes longer than that to kill a big colony is told by heads against machines, not by a run ahead (hints.json air_lead_sols, bunks_lead_sols)",
     "max_sols": { "value": 150, "unit": "sol", "status": "lever", "note": "The start's food runs out near sol 130, and the forecast must see it coming from sol 0" },

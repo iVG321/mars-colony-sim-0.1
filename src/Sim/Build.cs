@@ -484,7 +484,9 @@ public sealed partial class Colony
             }
         }
 
+        var (post, care) = StaffRelayout(old, m, bMap);
         M = m;
+        _cPost = post; _oCare = care;
         _level = level; _levelBefore = before;
         _mHave = have; _bDone = done;
         _dust = dust; _genAge = age; _genWBy = genW; _genWasteW = waste; _genCapped = capped;

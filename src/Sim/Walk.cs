@@ -190,6 +190,7 @@ public sealed partial class Colony
             // a meal: the table at home, whatever they were on (an ordered job and a load in hand come first)
             // (a standing order waits for the meal and goes on after it; a one-off order comes first)
             int meal = (_cByYou[i] < 0 || _cOrderFor[i] >= 0) && _cCarry[i] <= 0 && _cJob[i] is not (JobEat or JobShelter or JobPatch) ? MealDue(i, t) : -1;
+            if (meal >= 0 && LunchAtWork(i, meal)) { _cMeal[i] = meal; meal = -1; }
             if (meal >= 0)
             {
                 _cByYou[i] = -1;
@@ -210,17 +211,29 @@ public sealed partial class Colony
             {
                 // an operator looks again too: a repair or a site may come first, or their plant has run out of work
                 int ownO = _cJob[i] == JobOperate && _cFor[i] >= 0 ? m.BOperate[_cFor[i]] : -1;
+                // the seat the player gave them, or the post their worker number keeps them at (Staff.cs), comes first, whatever the plant waits
+                // on and however full it is (the others make room); only a life support repair takes them off it
                 int seat = SeatOf(i);
-                // the seat the player gave them comes first, whatever the plant waits on and however full it is (the others make room)
-                var (job, f) = seat >= 0 && !_bOff[seat] && m.BSite[seat] == _home[i] && !Holed(seat) && (m.BIndoor[seat] || !FlareHold) ? (JobOperate, seat) : PickJobByPriority(i, ownO);
-                if (job == JobOperate && f == seat && f != _cFor[i]) _oCrew[m.BOperate[f]]++;
-                if (job != JobNone)
+                bool named = seat >= 0;
+                if (!named) seat = PostOf(i);
+                bool keep = seat >= 0 && PlaceOpenTo(i, seat, named);
+                // a wash or a workout when one is due: a post would never leave them the time else
+                if ((keep || ownO >= 0 && LookedAfter(ownO)) && GoUse(i, t)) { if (ownO >= 0) _oCrew[ownO]--; }
+                else
                 {
-                    if (ownO >= 0 && !(job == JobOperate && f == _cFor[i])) _oCrew[ownO]--;
-                    if (!(job == JobOperate && f == _cFor[i])) { _cPick[i] = -1; _cStay[i] = double.PositiveInfinity; }
-                    _cJob[i] = job; _cFor[i] = f;
+                    (byte Job, int For) pick = (JobNone, -1);
+                    if (keep && LifeRepairWaits(_home[i]) && Does(i, WorkKind.Repair)) pick = PickJob(i, -1, 1 << WorkKind.Repair);
+                    if (pick.Job == JobNone) pick = keep ? (JobOperate, seat) : PickJobByPriority(i, ownO);
+                    var (job, f) = pick;
+                    if (job == JobOperate && keep && f != _cFor[i]) _oCrew[m.BOperate[f]]++;
+                    if (job != JobNone)
+                    {
+                        if (ownO >= 0 && !(job == JobOperate && f == _cFor[i])) _oCrew[ownO]--;
+                        if (!(job == JobOperate && f == _cFor[i])) { _cPick[i] = -1; _cStay[i] = double.PositiveInfinity; }
+                        _cJob[i] = job; _cFor[i] = f;
+                    }
+                    else if (ownO >= 0) { _oCrew[ownO]--; _cJob[i] = JobNone; _cFor[i] = -1; _cGoal[i] = home; _cStay[i] = t; }
                 }
-                else if (ownO >= 0) { _oCrew[ownO]--; _cJob[i] = JobNone; _cFor[i] = -1; _cGoal[i] = home; _cStay[i] = t; }
             }
             if (_cJob[i] is JobDrive or JobShelter) _cGoal[i] = _cFor[i];
             else if (_cJob[i] == JobPatch) _cGoal[i] = _cCarry[i] > 0 ? _cFor[i] : m.SiteKitPad[_home[i]];

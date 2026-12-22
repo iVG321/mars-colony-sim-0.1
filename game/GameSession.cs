@@ -281,7 +281,7 @@ public partial class GameSession : Node3D
         _end.RestartPressed += () => RestartWanted?.Invoke();
         _end.MenuPressed += () => MainMenuWanted?.Invoke();
         _hud.PerfShown = args.TryGetValue("perf", out var perf) ? perf != "off" : host.CrewCount > 50;
-        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "needs" or "power" or "goals" or "build" or "earth") _hud.SetTab(tab);
+        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "needs" or "power" or "goals" or "build" or "earth" or "workers") _hud.SetTab(tab);
         if (args.TryGetValue("ghost", out var gh))
         {
             var a = gh.Split(',');
@@ -480,6 +480,18 @@ public partial class GameSession : Node3D
                         int next = StepLevel(common, step);
                         foreach (var x in who) _live.Order(new PriorityOrder(x.Index, WorkKind.Names[w], next));
                         Said?.Invoke($"{(who.Count == 1 ? who[0].Name : $"{who.Count} colonists")}: {WorkKind.Names[w]} {Deck.Level(next)}; they look again at their work now");
+                        _hudDirty = true;
+                    }
+                }
+                else if (id.StartsWith("staff:", StringComparison.Ordinal))
+                {
+                    // staff:+1:BUILDING, -1, auto: the worker number on a card or in the Workers list
+                    var p = id.Split(':', 3);
+                    if (s.Buildings.FirstOrDefault(x => x.Id == p[2]) is { } place)
+                    {
+                        int count = Deck.StaffStep(place, p[1]);
+                        _live.Order(new StaffOrder(place.Id, count));
+                        Said?.Invoke(Deck.StaffToast(s, place, count));
                         _hudDirty = true;
                     }
                 }
@@ -881,6 +893,7 @@ public partial class GameSession : Node3D
                 case Key.Backspace: Press("routeundo"); break;
                 case Key.I: Press("rest"); break;
                 case Key.J: Press("tab:jobs"); break;
+                case Key.U: Press("tab:workers"); break;
                 case Key.F: Press("follow"); break;
                 case Key.Tab: Press("camera"); break;
                 case Key.V:

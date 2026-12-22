@@ -41,6 +41,9 @@ public sealed record StopOrder(int Colonist, double AtS = double.NaN) : Order;
 /// <summary>The player gives a colonist a plant's seat to keep (they work it every day, breaking for meals and bed); "" takes it away.
 /// It stands in the plan until changed; a Stop order ends it too.</summary>
 public sealed record SeatOrder(int Colonist, string BuildingId) : Order;
+/// <summary>How many work at a building: Count, or -1 for auto (crew come by themselves). The colony picks who; anyone the player named for it
+/// (SeatOrder) counts, and under their number the last named are let go.</summary>
+public sealed record StaffOrder(string BuildingId, int Count) : Order;
 /// <summary>A drawn survey route for a vehicle: it drives the points in order (a colonist who does "drive" work takes its seat first), its
 /// radar mapping a strip either side, then comes home to a pad. Route = the points as "x,y;x,y;..." metres (orders hold plain values only).</summary>
 public sealed record VehicleRouteOrder(string VehicleId, string Route) : Order
@@ -87,6 +90,7 @@ public sealed class ColonyPlan
     readonly HashSet<string> _off = new(StringComparer.Ordinal);
     readonly Dictionary<(int Colonist, string Work), int> _prio = new();
     readonly SortedDictionary<int, string> _seat = new();
+    readonly SortedDictionary<string, int> _staff = new(StringComparer.Ordinal);
     readonly List<Order> _pending = new();
     readonly List<Standing> _standing = new();
     readonly int _maxBump;
@@ -130,7 +134,19 @@ public sealed class ColonyPlan
         if (order is SeatOrder so)
         {
             if (so.BuildingId.Length == 0) { if (_seat.Remove(so.Colonist)) Version++; }
-            else if (!(_seat.TryGetValue(so.Colonist, out var was) && was == so.BuildingId)) { _seat[so.Colonist] = so.BuildingId; Version++; }
+            else if (!(_seat.TryGetValue(so.Colonist, out var was) && was == so.BuildingId)) 
+            {
+                _seat[so.Colonist] = so.BuildingId; Version++;
+                // named past the building's worker number: the number goes up with them
+                if (_staff.TryGetValue(so.BuildingId, out var count) && _seat.Values.Count(b => b == so.BuildingId) is var named && named > count) _staff[so.BuildingId] = named;
+            }
+            return;
+        }
+        if (order is StaffOrder sf)
+        {
+            if (sf.Count < 0) { if (_staff.Remove(sf.BuildingId)) Version++; return; }
+            if (!_staff.TryGetValue(sf.BuildingId, out var had) || had != sf.Count) { _staff[sf.BuildingId] = sf.Count; Version++; }
+            foreach (int c in _seat.Where(k => k.Value == sf.BuildingId).Select(k => k.Key).Skip(sf.Count).ToList()) { _seat.Remove(c); Version++; }
             return;
         }
         if (order is StopOrder st && _seat.Remove(st.Colonist)) Version++;
@@ -141,6 +157,9 @@ public sealed class ColonyPlan
     public IReadOnlyDictionary<int, string> Seats => _seat;
 
     public string? SeatOf(int colonist) => _seat.TryGetValue(colonist, out var id) ? id : null;
+
+    /// <summary>The worker number the player set for a building, -1 for auto.</summary>
+    public int StaffOf(string buildingId) => _staff.TryGetValue(buildingId, out var n) ? n : -1;
 
     /// <summary>A standing order: "eva" through Target every EverySols, the first at sol EverySols.</summary>
     public void Schedule(ScriptLine line)
@@ -180,6 +199,7 @@ public sealed class ColonyPlan
         c._off.UnionWith(_off);
         foreach (var kv in _prio) c._prio[kv.Key] = kv.Value;
         foreach (var kv in _seat) c._seat[kv.Key] = kv.Value;
+        foreach (var kv in _staff) c._staff[kv.Key] = kv.Value;
         c._pending.AddRange(_pending);
         foreach (var s in _standing) c._standing.Add(new Standing(s.Order, s.Target, s.EverySols, s.NextSol));
         return c;
@@ -202,6 +222,8 @@ public sealed class ColonyPlan
         foreach (var s in _standing) { w.Write(s.Order); w.Write(s.Target); w.Write(s.EverySols); w.Write(s.NextSol); }
         w.Write(_seat.Count);
         foreach (var kv in _seat) { w.Write(kv.Key); w.Write(kv.Value); }
+        w.Write(_staff.Count);
+        foreach (var kv in _staff) { w.Write(kv.Key); w.Write(kv.Value); }
     }
 
     public static ColonyPlan Read(BinaryReader r, Spine spine)
@@ -213,6 +235,7 @@ public sealed class ColonyPlan
         for (int i = r.ReadInt32(); i > 0; i--) p._pending.Add(ReadOrder(r));
         for (int i = r.ReadInt32(); i > 0; i--) p._standing.Add(new Standing(r.ReadString(), r.ReadString(), r.ReadDouble(), r.ReadDouble()));
         for (int i = r.ReadInt32(); i > 0; i--) { int c = r.ReadInt32(); p._seat[c] = r.ReadString(); }
+        for (int i = r.ReadInt32(); i > 0; i--) p._staff[r.ReadString()] = r.ReadInt32();
         return p;
     }
 

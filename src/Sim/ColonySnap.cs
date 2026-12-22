@@ -69,7 +69,7 @@ public sealed partial class Colony
             {
                 Held = _posed ? (HeldWhy)_cHeld[c] : HeldWhy.None,
                 HeldResource = _posed && _cHeldNet[c] >= 0 ? m.ResId[m.NetRes[_cHeldNet[c]]] : null,
-                In = ins, Out = outs, Operated = m.COperate[c] >= 0,
+                In = ins, Out = outs, Operated = m.COperate[c] is var cop and >= 0 && !LookedAfter(cop),
             });
         }
         var groundOf = new GroundSnap?[m.BuildingCount];
@@ -94,7 +94,8 @@ public sealed partial class Colony
         }
         // the band a bump moves: the first part of the building outside life support (nothing bumps into or out of it)
         var bumpBase = BumpBase();
-        var tenders = new int[m.BuildingCount];
+        var tenders = new int[m.BuildingCount]; var kept = new int[m.BuildingCount];
+        for (int i = 0; i < _alive.Length; i++) if (_alive[i] && (SeatOf(i) is var named and >= 0 ? named : PostOf(i)) is var kb and >= 0) kept[kb]++;
         for (int i = 0; i < _alive.Length; i++)
             if (_alive[i] && _cJob[i] == JobTend && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i]) tenders[_cFor[i]]++;
         if (m.WorkCount > 0) CountWork(); // the counts as they stand now (the step's own were taken before the colonists moved)
@@ -173,6 +174,8 @@ public sealed partial class Colony
                 OperateSeats = m.BOperate[b] >= 0 ? m.OSeats[m.BOperate[b]] : 0,
                 Operating = m.BOperate[b] >= 0 ? _oAt[m.BOperate[b]] : 0,
                 OperateComing = m.BOperate[b] >= 0 ? _oCrew[m.BOperate[b]] - _oAt[m.BOperate[b]] : 0,
+                Staff = m.BOperate[b] >= 0 ? Math.Min(Plan.StaffOf(m.BId[b]), m.OSeats[m.BOperate[b]]) : -1, Staffed = kept[b],
+                Care = m.BOperate[b] is var co and >= 0 && LookedAfter(co) ? (_oCare[co], SeatShare(co), m.OEmptyRun[co]) : null,
                 OperateWork = m.BOperate[b] >= 0 ? WorkKind.Names[m.OWork[m.BOperate[b]]] : "operate",
                 Wear = (IReadOnlyList<WearSnap>?)wearBy[b] ?? Array.Empty<WearSnap>(),
                 Heat = volOf[b], Radiator = radOf[b], Cools = m.IsPanel(b) ? (m.BCools[b] >= 0 ? m.BName[m.BCools[b]] : "") : null, Dust = dustOf[b], Cleaning = cleanJob[b], Labels = m.Labels,
@@ -212,7 +215,7 @@ public sealed partial class Colony
                 Priorities = _cPrio.Length >= (i + 1) * W ? new ArraySegment<byte>(_cPrio, i * W, W) : Array.Empty<byte>(),
                 OrderAt = OrderPoint(i), ToSpot = _cSpot[i] && _cJob[i] == JobGo, SurveyShare = SurveyShare(i, _time),
                 OrderForId = _cOrderFor[i] >= 0 ? m.BId[_cOrderFor[i]] : null,
-                SeatId = SeatOf(i) is var st and >= 0 ? m.BId[st] : null,
+                SeatId = SeatOf(i) is var st and >= 0 ? m.BId[st] : null, PostId = SeatOf(i) < 0 && PostOf(i) is var po and >= 0 ? m.BId[po] : null,
                 Death = _cDiedOf[i] == 0 ? null : new DeathSnap((DeathCause)_cDiedOf[i], _cDiedT[i] / m.SolS, _cDiedAt[i], _cDiedVal[i], _cDiedLine[i]),
                 LastOrder = _cEndWhy[i] == 0 ? null : new OrderEndSnap((OrderEndWhy)_cEndWhy[i], _cEndFor[i] >= 0 ? m.BId[_cEndFor[i]] : null, _cEndName[i], _cEndT[i] / m.SolS, (CrewJob)_cEndJob[i]),
             });

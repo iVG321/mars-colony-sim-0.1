@@ -12,6 +12,8 @@ public sealed record DeckRow(string Left, string Right, Tone Tone = Tone.Calm, s
 {
     /// <summary>How full it is, 0 to 1: drawn as a thin bar under the line. Null: no bar.</summary>
     public double? Bar { get; init; }
+    /// <summary>Small keys at the row's right end, in place of its number (the worker number: − 3 of 8 + Auto). Null: none.</summary>
+    public IReadOnlyList<RowKey>? Keys { get; init; }
 }
 
 /// <summary>One column of the console's centre card: a small-caps head and its lines.</summary>
@@ -529,6 +531,11 @@ public static partial class Deck
             rows.Add(new DeckRow($"Seat at {name}", SeatState(c, seat), Tone.Notice,
                 $"Given by you: they work {name}'s seat every day, whatever else there is to do; they break for meals, bed and air. X or Stop order takes it away"));
         }
+        else if (c.PostId != null)
+        {
+            var post = s.Buildings.FirstOrDefault(b => b.Id == c.PostId);
+            rows.Add(new DeckRow($"Works at {post?.Name ?? c.PostId}", SeatState(c, post), Tone.Calm, "The colony picked them for the worker number you set there. They stay with it, but for meals, bed, a wash, danger and life support repairs", c.PostId));
+        }
         if (!c.HasOrder && c.LastOrder is { } last && s.Sol - last.Sol < 1)
         {
             var (words, tone) = EndWords(last);
@@ -550,7 +557,7 @@ public static partial class Deck
         if (c.Doing == CrewDoing.Sleeping) return "asleep";
         if (c.ByYou || c.OrderForId != null) return "your order first";
         if (c.Job == CrewJob.Haul && c.CarryKg > 0) return "putting a load down";
-        return "back at their next look";
+        return "coming";
     }
 
     static string OrderName(OrderEndSnap e)

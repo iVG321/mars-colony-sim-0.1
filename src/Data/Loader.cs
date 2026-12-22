@@ -352,6 +352,8 @@ public static class Loader
             string? resource = p.TryGetProperty("resource", out var rr) ? rr.GetString() : null;
             // a store of "kits" holds every kind's kit (a cargo pad): the model gives it one store per kit
             if (resource != null && !res.ContainsKey(resource) && !(resource is "kits" or "cargo" && type == PartType.Store)) throw new DataException($"{id}: unknown resource '{resource}'");
+            var ofAll = !p.TryGetProperty("of", out var of) ? new List<string>()
+                : of.ValueKind == JsonValueKind.Array ? of.EnumerateArray().Select(x => x.GetString()!).ToList() : new List<string> { of.GetString()! };
             parts.Add(new PartDef
             {
                 Type = type,
@@ -361,7 +363,7 @@ public static class Loader
                 Resource = resource,
                 Serves = p.TryGetProperty("serves", out var sv) ? sv.GetString() : null,
                 Work = p.TryGetProperty("work", out var wk) ? wk.GetString() : null,
-                Of = p.TryGetProperty("of", out var of) ? of.GetString() : null,
+                Of = ofAll.Count > 0 ? ofAll[0] : null, OfAll = ofAll,
                 Num = num,
                 In = p.TryGetProperty("in", out var fi) ? Flows(id, fi, res, day, sol, input: true) : Array.Empty<Flow>(),
                 Out = p.TryGetProperty("out", out var fo) ? Flows(id, fo, res, day, sol, input: false) : Array.Empty<Flow>(),
@@ -715,11 +717,13 @@ public static class Loader
         var heat = r.GetProperty("heat");
         var wear = r.GetProperty("wear");
         var fc = r.GetProperty("forecast");
+        var wk = r.GetProperty("work");
         double V(JsonElement e, string k) => e.TryGetProperty(k, out var x) && x.ValueKind == JsonValueKind.Object && x.TryGetProperty("value", out var v) ? v.GetDouble()
             : throw new DataException($"spine.json: missing {{ \"value\" }} for '{k}'");
         return new Spine
         {
             Heat = new HeatRules { LifeSupportFloorK = V(heat, "life_support_floor_k"), ComfortFloorK = V(heat, "comfort_floor_k"), CoolAboveK = V(heat, "cool_above_k") },
+            Work = new WorkRules(V(wk, "curve"), V(wk, "care_shift_h"), V(wk, "care_fade_sols"), V(wk, "care_call"), V(wk, "care_stay")),
             Wear = new WearRules { WornBelow = V(wear, "worn_below"), WornOutputAtZero = V(wear, "worn_output_at_zero"), CleanBelow = V(wear, "clean_below") },
             TeardownShare = r.TryGetProperty("construction", out var con) ? Num(con, "teardown_share", 0.5) : 0.5,
             ConfirmCheckSols = r.TryGetProperty("confirm", out var cf) ? V(cf, "power_source_check_sols") : 2,
