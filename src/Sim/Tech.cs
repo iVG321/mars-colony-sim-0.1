@@ -153,7 +153,7 @@ public sealed partial class Colony
         var m = M; double sum = 0;
         int r = Array.IndexOf(m.ResId, "water_clean");
         if (r < 0) return 0;
-        for (int n = 0; n < m.NetCount; n++) if (m.NetRes[n] == r && m.NetFinite[n]) sum += NetLevelNow(n);
+        for (int n = 0; n < m.NetCount; n++) if (m.NetRes[n] == r && m.NetFinite[n] && m.NetOwner[n] < 0) sum += NetLevelNow(n);
         return sum;
     }
 

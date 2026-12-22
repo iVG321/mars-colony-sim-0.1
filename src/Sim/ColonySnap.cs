@@ -224,7 +224,7 @@ public sealed partial class Colony
         double az = Solar.AzimuthDeg(d0.Law("latitude"), ls, d0.Law("obliquity"), LocalHour);
         double sun = Rates.SunW(d0, solsNow, LocalHour) * _insolation;   // under a dust storm's scalar, as the generators see it
         double batCap = 0;
-        for (int i = 0; i < m.StoreCount; i++) if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) batCap += m.SCap[i];
+        for (int i = 0; i < m.StoreCount; i++) if (m.ResKind[m.SRes[i]] == ResourceKind.Energy && m.NetOwner[m.SNet[i]] < 0) batCap += m.SCap[i];   // the base's own, as BatteryFrac
 
         var cuts = new List<CutSnap>();
         for (int k = 0; _posed && k < _r.CutCount; k++)
@@ -239,7 +239,13 @@ public sealed partial class Colony
         {
             double level = 0, cap = 0; bool any = false;
             for (int i = 0; i < m.StoreCount; i++)
-                if (m.SRes[i] == r) { level += _level[i]; if (!m.SAir[i]) cap += m.SCap[i]; any = true; }
+            {
+                if (m.SRes[i] != r) continue;
+                any = true;
+                // a field building's own tank or battery is not the colony's: its water counts once it is hauled into the base
+                if (m.NetOwner[m.SNet[i]] >= 0) continue;
+                level += _level[i]; if (!m.SAir[i]) cap += m.SCap[i];
+            }
             if (any) stores.Add(new StoreSnap(m.ResId[r], m.Data.Resources[m.ResId[r]].Name, level, cap));
         }
 
@@ -405,7 +411,7 @@ public sealed partial class Colony
     {
         double level = 0, cap = 0;
         for (int i = 0; i < M.StoreCount; i++)
-            if (M.ResKind[M.SRes[i]] == ResourceKind.Energy) { level += _level[i]; cap += M.SCap[i]; }
+            if (M.ResKind[M.SRes[i]] == ResourceKind.Energy && M.NetOwner[M.SNet[i]] < 0) { level += _level[i]; cap += M.SCap[i]; }
         return cap > 0 ? level / cap : 0;
     }
 
