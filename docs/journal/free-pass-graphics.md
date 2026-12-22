@@ -118,3 +118,16 @@ middle of each; with `--gpu-profile` before the `--` it lists every pass of the 
 - They keep facing the way they came (it was a fixed angle per person), turn over a moment, and only wave their hands at real work. Waiting is
   looking round, shifting weight, and now and then reading the wrist, each in their own time (`crew.gdshader`).
 - The green target ring goes once they stand on it. Boot prints are filled soles, not outlines. The painted gravel has no more black crescents.
+
+## Suitports you can follow
+
+Ivo, 12-22: "Oh i love the suit port definitely! It's just that the game doesn't really show you this."
+
+- A cycle is now something to watch (`LockLayer.Suited`, on the sim's own cycle time): the suit takes its wearer's colour, the lamps come on, it
+  unclips, steps down to the pad, and leaves its ring bare until they are back. Coming in is the same backwards. The sim's lock is untouched. When
+  the game runs so fast that a whole cycle falls between two snapshots, the ring is only filled or emptied.
+- A suit with nobody in it: grey bands, dark visor, no lamps, head down, arms and knees slack (`limp` in `crew.gdshader`).
+- The landing, steps and rails are gone from the side door, because nobody uses it. It is a red emergency hatch with its ladder folded away.
+- HALE-9 explains it once, when somebody first climbs into a suit. `lessons.json` has a `when` for lessons that wait for their moment instead of
+  standing in the row of first lessons. It is one more word in `Loader.cs` and `Deck.Now` for each new moment.
+- The airlock's card has a line on it, and how many ports are in use, who waits and how long a trip through takes.

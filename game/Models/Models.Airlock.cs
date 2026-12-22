@@ -159,47 +159,25 @@ public static partial class Models
                 Windows.Add((new BoxMesh { Size = new Vector3(0.06f, 0.9f, 0.18f) }, T(sx1 + 0.005f, 1.45f, (hz1 + sz1) / 2, default), k.Dark));
                 HatchFace((sx0 + sx1) / 2, sz1, 0.28f);
             }
-            float face = tier >= 3 ? 1.98f : hz1, sill = tier >= 3 ? 0.28f : 0.78f, hx = tier >= 3 ? (0.62f + 1.95f) / 2 : HatchX;
-            // the landing and the steps down to the ground, toward the camera; stringers either side, a yellow rail on the east
-            int steps = Math.Max(1, (int)Mathf.Round(sill / 0.26f));
-            float landD = tier >= 3 ? 0.35f : 0.4f;
-            Box(1.0f, 0.05f, landD, hx, sill - 0.03f, face + landD / 2, lk.Grate);
-            for (int i = 1; i < steps; i++)
-            {
-                float y = sill - 0.03f - i * sill / steps;
-                Box(0.9f, 0.05f, 0.28f, hx, y, face + landD + (i - 0.5f) * 0.28f, lk.Grate);
-            }
-            float run = landD + (steps - 1) * 0.28f;
-            foreach (float s in new[] { -1f, 1f })
-            {
-                Box(0.05f, 0.1f, Mathf.Sqrt(run * run + sill * sill), hx + s * 0.5f, sill / 2 - 0.03f, face + run / 2, k.Dark.Lightened(0.1f), new Vector3(Mathf.RadToDeg(Mathf.Atan2(sill, run)), 0, 0));
-                if (steps > 1) Box(0.04f, 0.04f, Mathf.Sqrt(run * run + sill * sill), hx + s * 0.52f, sill / 2 + 0.85f, face + run / 2, lk.Hazard, new Vector3(Mathf.RadToDeg(Mathf.Atan2(sill, run)), 0, 0));
-                if (steps > 1) Box(0.04f, 0.9f, 0.04f, hx + s * 0.52f, 0.45f + 0.02f, face + run - 0.05f, lk.Hazard);
-            }
             if (tier < 2) return;
-            // T2 on: the steel dust porch over the landing (tier 2), the brush and the air-shower bar, the rack of spare suits along the equipment lock
-            if (tier == 2)
-            {
-                const float px0 = 0.62f, px1 = 1.95f, pz1 = 2.05f, ph = 2.75f;
-                foreach (float x in new[] { px0, px1 })
-                    Box(0.08f, ph, 0.08f, x, ph / 2, pz1, k.Steel);
-                for (int i = 0; i < 6; i++)   // the corrugated canopy, falling to the camera
-                    Box((px1 - px0) / 6 - 0.02f, 0.05f, pz1 - hz1 + 0.25f, px0 + (px1 - px0) * (i + 0.5f) / 6, ph + 0.05f + (i % 2) * 0.03f, (hz1 + pz1) / 2 + 0.05f, i % 2 == 0 ? k.Steel : k.Steel.Darkened(0.12f), new Vector3(-6, 0, 0));
-                Box(px1 - px0 + 0.1f, 0.12f, 0.1f, (px0 + px1) / 2, ph - 0.04f, pz1, lk.Band);   // the porch's blue fascia
-                // the air-shower bar on the porch's west post: a vertical pipe with nozzles, and the brush on its hose by the east post
-                Cyl(0.04f, 2.0f, px0 + 0.08f, 1.3f, pz1 - 0.35f, k.Steel, seg: 6);
-                for (int i = 0; i < 4; i++) Box(0.08f, 0.05f, 0.05f, px0 + 0.14f, 0.7f + i * 0.4f, pz1 - 0.35f, k.Dark);
-                Box(0.1f, 0.34f, 0.1f, px1 - 0.1f, 1.25f, pz1 - 0.2f, lk.Hazard);
-                Box(0.16f, 0.12f, 0.06f, px1 - 0.1f, 1.02f, pz1 - 0.2f, k.Dark);
-            }
-            // the suit rack outside the equipment lock (dusty suits stay outside, T2 on): a frame, two suits hanging on it facing the camera
+            // T2 on: a rack of oxygen bottles for the suits along the equipment lock
             const float rz = 1.55f;
             Box(1.45f, 0.06f, 0.06f, -1.0f, 2.05f, rz, k.Steel);
             foreach (float x in new[] { -1.7f, -0.3f }) Box(0.06f, 2.05f, 0.06f, x, 1.025f, rz, k.Steel);
             foreach (float x in new[] { -1.7f, -0.3f }) Box(0.3f, 0.04f, 0.3f, x, 0.02f, rz, k.Dark);
-            foreach (float x in new[] { -1.32f, -0.68f }) Suit(new Vector3(x, 0.12f, rz + 0.1f), 0f, helmetOn: true);
+            Box(1.45f, 0.06f, 0.2f, -1.0f, 0.35f, rz, k.Steel);
+            for (int i = 0; i < 5; i++)
+            {
+                float x = -1.5f + i * 0.25f;
+                Cyl(0.095f, 1.15f, x, 0.95f, rz, i % 2 == 0 ? k.White : k.White.Darkened(0.08f), seg: 10);
+                Cyl(0.1f, 0.1f, x, 1.38f, rz, lk.Band, seg: 10);
+                Cyl(0.03f, 0.12f, x, 1.58f, rz, k.Dark, seg: 6);
+            }
+            Box(1.45f, 0.05f, 0.05f, -1.0f, 1.1f, rz + 0.11f, lk.Hazard);   // the strap
         }
 
+        /// <summary>The emergency hatch: red, striped, with a fold-down ladder and no steps, so nobody takes it for the way in and out (Ivo
+        /// 12-22). Everybody goes through the suitports; this is for a stretcher, or the day the ports are gone.</summary>
         private void HatchFace(float x, float z, float sill)
         {
             var k = ViewStyle.Kit;
@@ -207,15 +185,24 @@ public static partial class Models
             const float fw = 0.9f, fh = 1.45f;
             float yc = sill + fh / 2;
             Box(fw + 0.16f, fh + 0.16f, 0.06f, x, yc, z + 0.03f, k.Dark.Lightened(0.1f));
-            Box(fw - 0.12f, fh - 0.12f, 0.05f, x, yc, z + 0.06f, lk.Hatch);
+            Box(fw - 0.12f, fh - 0.12f, 0.05f, x, yc, z + 0.06f, lk.Exit);
             foreach (float s in new[] { -1f, 1f })
             {
                 Box(0.05f, fh - 0.2f, 0.03f, x + s * (fw / 2 - 0.02f), yc, z + 0.075f, lk.Hazard);   // hazard edges
-                Box(0.045f, Mathf.Sqrt((fw - 0.3f) * (fw - 0.3f) + (fh - 0.4f) * (fh - 0.4f)) - 0.1f, 0.025f, x, yc, z + 0.09f, lk.Hatch.Darkened(0.15f),
+                Box(0.045f, Mathf.Sqrt((fw - 0.3f) * (fw - 0.3f) + (fh - 0.4f) * (fh - 0.4f)) - 0.1f, 0.025f, x, yc, z + 0.09f, lk.Exit.Darkened(0.2f),
                     new Vector3(0, 0, s * Mathf.RadToDeg(Mathf.Atan2(fw - 0.3f, fh - 0.4f))));   // the X brace (concept art 08)
                 // handrails: yellow, on standoffs either side of the frame
                 Box(0.045f, 1.05f, 0.045f, x + s * (fw / 2 + 0.2f), yc + 0.05f, z + 0.14f, lk.Hazard);
                 foreach (float dy in new[] { -0.42f, 0.52f }) Box(0.04f, 0.04f, 0.12f, x + s * (fw / 2 + 0.2f), yc + dy, z + 0.08f, k.Dark);
+            }
+            // black and yellow over the top and under the sill, and the ladder folded up beneath
+            for (int i = 0; i < 9; i++)
+                foreach (float y in new[] { yc + fh / 2 + 0.03f, yc - fh / 2 - 0.03f })
+                    Box((fw + 0.1f) / 9, 0.09f, 0.03f, x + (i - 4) * (fw + 0.1f) / 9, y, z + 0.075f, i % 2 == 0 ? lk.Hazard : k.Dark);
+            if (sill > 0.5f)
+            {
+                foreach (float s in new[] { -1f, 1f }) Box(0.04f, 0.46f, 0.04f, x + s * 0.22f, sill - 0.3f, z + 0.05f, k.Steel);
+                for (int i = 0; i < 3; i++) Box(0.44f, 0.035f, 0.035f, x, sill - 0.14f - i * 0.16f, z + 0.05f, k.Steel);
             }
             Cyl(0.13f, 0.05f, x, yc, z + 0.11f, k.Steel, new Vector3(90, 0, 0), seg: 12);   // the hand wheel
             Box(0.06f, 0.24f, 0.04f, x, yc, z + 0.13f, k.Steel);

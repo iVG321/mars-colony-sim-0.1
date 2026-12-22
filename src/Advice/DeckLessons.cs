@@ -15,11 +15,26 @@ public static partial class Deck
         return false;
     }
 
-    /// <summary>The first lesson not learnt yet, or null when there is none, or the colony is past its first days.</summary>
-    public static (LessonDef Lesson, int Number)? Lesson(ColonySnapshot s, GameData data, IReadOnlySet<string> learnt)
+    /// <summary>The lesson to show: the one whose moment has come (or that is up already, by id), else the first of the row not learnt yet. Null
+    /// when there is none, or the colony is past its first days. Number: its place in the row, 0 outside it.</summary>
+    public static (LessonDef Lesson, int Number)? Lesson(ColonySnapshot s, GameData data, IReadOnlySet<string> learnt, string? up)
     {
+        foreach (var l in data.Lessons)
+            if (l.When != null && !learnt.Contains(l.Id) && (l.Id == up || Now(l.When, s))) return (l, 0);
         if (s.Sol > data.LessonsUntilSol) return null;
-        for (int k = 0; k < data.Lessons.Count; k++) if (!learnt.Contains(data.Lessons[k].Id)) return (data.Lessons[k], k + 1);
+        int n = 0;
+        foreach (var l in data.Lessons)
+        {
+            if (l.When != null) continue;
+            n++;
+            if (!learnt.Contains(l.Id)) return (l, n);
+        }
         return null;
     }
+
+    static bool Now(string moment, ColonySnapshot s) => moment switch
+    {
+        "suitport" => s.Buildings.Any(b => b.Lock is { Cycling: > 0 }) && s.Colonists.Any(c => c.Doing == CrewDoing.WaitingLock && !c.Outside),
+        _ => false,
+    };
 }

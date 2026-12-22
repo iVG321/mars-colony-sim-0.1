@@ -56,7 +56,7 @@ public sealed partial class LessonCard : Control
         double now = Time.GetTicksMsec() / 1000.0;
         _before ??= s.Buildings.GroupBy(b => b.Kind).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         if (_doneAt >= 0 && now - _doneAt > DoneShowS && _id != null) Learn(_id);
-        if (!GameSettings.Lessons || Deck.Lesson(s, data, GameSettings.LessonsLearnt) is not { } up) { Visible = false; return; }
+        if (!GameSettings.Lessons || Deck.Lesson(s, data, GameSettings.LessonsLearnt, Visible ? _id : null) is not { } up) { Visible = false; return; }
         var (l, n) = up;
         Visible = true;
         if (l.Id != _id)
@@ -64,8 +64,10 @@ public sealed partial class LessonCard : Control
             _id = l.Id; _doneAt = -1; _seen.Clear();
             _before = s.Buildings.GroupBy(b => b.Kind).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
             _head.Text = l.Title; _body.Text = l.Text;
-            _win.Note = $"{n} of {data.Lessons.Count}";
-            _next.Text = n == data.Lessons.Count ? "Good" : "Next";
+            int row = data.Lessons.Count(d => d.When == null);
+            _win.Note = n > 0 ? $"{n} of {row}" : "";
+            _next.Text = n == 0 || n == row ? "Good" : "Next";
+            _skip.Visible = n > 0;
         }
         if (_doneAt < 0 && Deck.LessonDone(l, s, _seen, _before)) { _doneAt = now; _next.Text = "Done"; }
         _win.Size = _win.GetCombinedMinimumSize();
