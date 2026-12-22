@@ -547,11 +547,12 @@ public sealed partial class Colony
             int b = Array.IndexOf(m.BId, home);
             if (b < 0) return (map, -1);
             var dk = RoutePlanner.DockOf(m.Data.Buildings[m.BKind[b]], m.BX[b], m.BY[b], m.BRot[b]);
-            int goal = map.CoarseCell(dk.MouthX, dk.MouthY);
-            if (!map.CoarseOpen(goal)) goal = map.NearestOpen(dk.MouthX, dk.MouthY);
-            return (map, goal);
+            return (map, MouthCell(map, dk));
         };
     }
+
+    /// <summary>The coarse cell a pad's lane opens on, or the open one nearest to it.</summary>
+    static int MouthCell(DriveMap map, DockTarget dk) => map.CoarseCell(dk.MouthX, dk.MouthY) is var c && map.CoarseOpen(c) ? c : map.NearestOpen(dk.MouthX, dk.MouthY);
 
     /// <summary>One tick of a moving vehicle: along its leg to tEnd, its battery, radar, explored fog and tracks; the leg's end.</summary>
     void DriveOn(int v, double tEnd)
@@ -618,9 +619,7 @@ public sealed partial class Colony
         int b = Array.IndexOf(m.BId, _vHome[v]);
         if (b < 0) return 0;
         var dk = RoutePlanner.DockOf(m.Data.Buildings[m.BKind[b]], m.BX[b], m.BY[b], m.BRot[b]);
-        int goal = map.CoarseCell(dk.MouthX, dk.MouthY);
-        if (!map.CoarseOpen(goal)) goal = map.NearestOpen(dk.MouthX, dk.MouthY);
-        var f = map.Field(goal);
+        var f = map.Field(MouthCell(map, dk));
         int c = map.CoarseCell(x, y);
         double dist = c >= 0 && !float.IsPositiveInfinity(f[c]) ? f[c] : Math.Sqrt((x - dk.MouthX) * (x - dk.MouthX) + (y - dk.MouthY) * (y - dk.MouthY));
         return dist * VR.Need("home_detour") + m.Data.Buildings[m.BKind[b]].FootprintD;
@@ -709,10 +708,7 @@ public sealed partial class Colony
     {
         if (_vDriver[v] != i && IsMate(v, i)) { BoardMate(i, v, t); return; }
         _vAboard[v] = true; _vDriver[v] = i; if (v < _vBoardS.Length) _vBoardS[v] = t;
-        _cPhase[i] = Riding; _cOut[i] = true;
-        _cViaN[i] = 0;
-        _cX0[i] = _cX1[i] = _vX[v]; _cY0[i] = _cY1[i] = _vY[v]; _cT0[i] = _cT1[i] = t;
-        _cNext[i] = double.PositiveInfinity;
+        BoardMate(i, v, t);
     }
 
     /// <summary>A vehicle of colonist i's site with a trip waiting and nobody to drive it, nearest first; -1 if none.</summary>
