@@ -27,8 +27,8 @@ public sealed record ReliefParams(
     }
 }
 
-/// The land's own relief (terrain slice 3, 2026-12-10): the rolling plain every feature sits on. A pure function of the seed and the keep-clear
-/// list, so nothing is saved and nothing reads it per tick (the sim bakes its walking-cell heights once, SimGround).
+/// The land's own relief (terrain slice 3, 2026-12-10): the rolling plain every feature sits on. A pure function of the seed and the
+/// build zone, so nothing is saved and nothing reads it per tick (the sim bakes its walking-cell heights once, SimGround).
 ///
 /// - The plain is fractional Brownian motion (value noise octaves, each half the last's wavelength and 2^-H its amplitude), so the slope falls
 ///   with the baseline as L^(H-1), the self-affine law MOLA and HiRISE DEMs show for the plains (H ~0.7-0.9). A share of the middle octaves is
@@ -44,22 +44,17 @@ public sealed class Relief
     private readonly ulong _seed;
     private readonly double[] _amp, _freq;
     private readonly double _anchorX, _anchorY;
-    private readonly bool _anchored;
-    private readonly IReadOnlyList<GroundKeep> _keep;
-    private readonly bool _keepAny;
 
     public ReliefParams Params => _p;
 
     private const double ClearCellM = 8;
-    private readonly float[] _keepDist;
-    private readonly float[] _craterFree;   // 1 on the plain, 0 in and on a crater: the scarps fade out there (same 8 m grid)   // the distance to the nearest kept ground at each 8 m cell's corner, so Clear costs no loop over the pieces
+    private readonly float[] _keepDist;     // the distance to the flat build zone at each 8 m cell's corner
+    private readonly float[] _craterFree;   // 1 on the plain, 0 in and on a crater: the scarps fade out there (same 8 m grid)
     private readonly int _cw, _cd;
 
-    public Relief(ReliefParams p, ulong seed, (double X, double Y)? anchor, IReadOnlyList<GroundKeep> keep, WorldParams world,
-        IEnumerable<(double X, double Y, double RadiusM)>? craters = null)
+    public Relief(ReliefParams p, ulong seed, (double X, double Y) anchor, WorldParams world, IEnumerable<(double X, double Y, double RadiusM)> craters)
     {
-        (_p, _seed, _keep) = (p, seed, keep);
-        _keepAny = keep.Count > 0 || world.ZoneWidthM > 0;
+        (_p, _seed) = (p, seed);
         _cw = (int)Math.Ceiling(world.WidthM / ClearCellM) + 1;
         _cd = (int)Math.Ceiling(world.DepthM / ClearCellM) + 1;
         var dist = new float[_cw * _cd];
@@ -68,19 +63,14 @@ public sealed class Relief
         Parallel.For(0, _cd, j =>
         {
             for (int i = 0; i < cw; i++)
-            {
-                double x = i * ClearCellM, y = j * ClearCellM, m = far;
-                foreach (var k in keep) m = Math.Min(m, k.Distance(x, y));
-                if (world.ZoneWidthM > 0) m = Math.Min(m, world.DistanceToZone(x, y));   // 0.1: the flat build zone is kept ground too
-                dist[i + j * cw] = (float)m;
-            }
+                dist[i + j * cw] = (float)Math.Min(far, world.DistanceToZone(i * ClearCellM, j * ClearCellM));
         });
         _keepDist = dist;
         // the craters overprint the scarps: no step, talus or rock field runs through a crater or across its rim (a step cut through a bowl
         // drew a saw-tooth notch). 1 out on the plain, 0 within the rim, rising over the ejecta
         var free = new float[_cw * _cd];
         Array.Fill(free, 1f);
-        foreach (var (cx, cy, r) in craters ?? [])
+        foreach (var (cx, cy, r) in craters)
         {
             if (r < 2 * ClearCellM) continue;   // a small crater sits on the step as it is; only the big bowls cut it
             double reach = 1.7 * r + 30;
@@ -95,7 +85,7 @@ public sealed class Relief
                 }
         }
         _craterFree = free;
-        (_anchored, _anchorX, _anchorY) = anchor is var (ax, ay) ? (true, ax, ay) : (false, 0, 0);
+        (_anchorX, _anchorY) = anchor;
         _amp = new double[p.Octaves];
         _freq = new double[p.Octaves];
         double a = p.TopAmplitudeM, f = 1 / p.TopWavelengthM, step = Math.Pow(2, -p.Hurst);
@@ -130,7 +120,7 @@ public sealed class Relief
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public double Calm(double x, double y)
     {
-        if (!_anchored || _p.CalmRadiusM <= 0) return 1;
+        if (_p.CalmRadiusM <= 0) return 1;
         double dx = x - _anchorX, dy = y - _anchorY, d = Math.Sqrt(dx * dx + dy * dy);
         return _p.CalmShare + (1 - _p.CalmShare) * Smooth(0, _p.CalmRadiusM, d);
     }
@@ -168,7 +158,7 @@ public sealed class Relief
 
     /// 1 away from the kept ground, falling to 0 within <see cref="ReliefParams.ScarpClearM"/> of it: no scarp face or rubble on the start.
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
-    private double Clear(double x, double y) => _keepAny ? Smooth(0, _p.ScarpClearM, Grid(_keepDist, x, y)) : 1;
+    private double Clear(double x, double y) => Smooth(0, _p.ScarpClearM, Grid(_keepDist, x, y));
 
     /// A value of one of the 8 m grids at a point, bilinear.
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]

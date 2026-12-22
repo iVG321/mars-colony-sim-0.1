@@ -24,10 +24,10 @@ public sealed record IceFieldParams(
 public sealed class IceField
 {
     public IceFieldParams Params { get; }
-    private readonly Terrain? _terrain;
+    private readonly Terrain _terrain;
     private readonly ulong _seed;
 
-    public IceField(IceFieldParams p, ulong seed, Terrain? terrain) => (Params, _seed, _terrain) = (p, seed, terrain);
+    public IceField(IceFieldParams p, ulong seed, Terrain terrain) => (Params, _seed, _terrain) = (p, seed, terrain);
 
     private double Fbm(ulong seed, double x, double y, int octaves)
     {
@@ -69,22 +69,20 @@ public sealed class IceField
     public double ColdTrapAt(double x, double y) => 1.5 * Floor(x, y) + Pole(x, y) - 2 * Rock(x, y) + 10 * SoilAt(x, y);
 
     /// Open, diggable ground at a point (no rim, pit, outcrop or big boulder).
-    public bool OpenAt(double x, double y) => _terrain is not { } t || t.Ground.KindAt(x, y) < GroundKind.Boulder;
+    public bool OpenAt(double x, double y) => _terrain.Ground.KindAt(x, y) < GroundKind.Boulder;
 
-    private double Floor(double x, double y) => _terrain is { } t ? t.Ground.SurfaceAt(x, y).Floor : 0;
+    private double Floor(double x, double y) => _terrain.Ground.SurfaceAt(x, y).Floor;
 
     private double Rock(double x, double y)
     {
-        if (_terrain is not { } t) return 0;
-        var s = t.Ground.SurfaceAt(x, y);
+        var s = _terrain.Ground.SurfaceAt(x, y);
         return Math.Max(s.Rock, 0.7 * s.Rim);
     }
 
     /// A pole-facing slope (northern mid-latitudes: north faces away from the sun; y runs south, so the ground rises southward), 0 to 1.
     private double Pole(double x, double y)
     {
-        if (_terrain is not { } t) return 0;
-        double rise = (t.Height(x, y + 4) - t.Height(x, y - 4)) / 8;
+        double rise = (_terrain.Height(x, y + 4) - _terrain.Height(x, y - 4)) / 8;
         return Smooth(0, Params.PoleSlope, rise);
     }
 }

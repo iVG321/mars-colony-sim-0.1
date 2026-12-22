@@ -138,13 +138,10 @@ public sealed record Boulder(double X, double Y, double DiameterM) : ITerrainFea
 /// ridge rock, dune sand and patterned ground (with that patch's polygon cell size).
 public readonly record struct TerrainSurface(double CraterFloor, double CraterRim, double Rock, double Dune, double Patterned, double PatternCellM, double Ejecta = 0, double Ripple = 0);
 
-/// What the obstacle layer (terrain slice 1, <see cref="Ground"/>) is drawn from: its numbers, its own seed, the ground kept clear for the
-/// start, and where the showcase goes (round the base, away from the lander).
-public sealed record GroundSetup(GroundParams Params, ulong Seed, IReadOnlyList<GroundKeep> Keep, (double X, double Y)? Anchor, (double X, double Y)? AvoidToward)
+/// What the obstacle layer (terrain slice 1, <see cref="Ground"/>) is drawn from: its numbers, its own seed, and the base the showcase
+/// goes round.
+public sealed record GroundSetup(GroundParams Params, ulong Seed, (double X, double Y) Anchor)
 {
-    /// The map's own pieces: an obstacle under one (with its margin) is taken off after the draw, so nothing else moves.
-    public IReadOnlyList<GroundKeep> Pieces { get; init; } = [];
-
     /// Terrain slice 3: the land's relief (scenario <c>terrain.relief</c>) and its own seed, or null for the flat land of before.
     public ReliefParams? Relief { get; init; }
     public ulong ReliefSeed { get; init; }
@@ -178,7 +175,7 @@ public sealed class Terrain
     /// The land's relief (terrain slice 3): the rolling plain, the scarps and the rubble, or null on the flat land of before.
     public Relief? Relief { get; }
 
-    public Terrain(WorldParams world, TerrainParams p, ulong seed, GroundSetup? ground = null)
+    public Terrain(WorldParams world, TerrainParams p, ulong seed, GroundSetup g)
     {
         World = world;
         Params = p;
@@ -209,10 +206,9 @@ public sealed class Terrain
         _buckets = buckets.Select(b => b.ToArray()).ToArray();
         _ridgeBoxes = Ridges.Select(r => (Math.Min(r.X0, r.X1) - r.HalfWidthM, Math.Min(r.Y0, r.Y1) - r.HalfWidthM,
             Math.Max(r.X0, r.X1) + r.HalfWidthM, Math.Max(r.Y0, r.Y1) + r.HalfWidthM)).ToArray();
-        var g = ground ?? new GroundSetup(GroundParams.Off, 0, [], null, null);
-        Ground = new Ground(world, g.Params, g.Seed, g.Keep, g.Anchor, g.AvoidToward, p.WindX, p.WindY, Busy, g.Pieces);
+        Ground = new Ground(world, g.Params, g.Seed, g.Anchor, p.WindX, p.WindY, Busy);
         if (g.Relief is { } rp)
-            Relief = new Relief(rp, g.ReliefSeed, g.Anchor, [.. g.Keep, .. g.Pieces], world,
+            Relief = new Relief(rp, g.ReliefSeed, g.Anchor, world,
                 Craters.Select(c => (c.X, c.Y, c.RadiusM)).Concat(Ground.Craters.Select(c => (c.X, c.Y, c.DiameterM / 2))));
     }
 
@@ -273,9 +269,6 @@ public sealed class Terrain
         });
         return (heights, rubble);
     }
-
-    public static Terrain FromData(DataSet scenario, ulong seed) =>
-        new(WorldParams.FromData(scenario), TerrainParams.FromData(scenario), seed);
 
     // ---- height -------------------------------------------------------------------------------------------------
 

@@ -6,20 +6,6 @@ namespace MarsColony.World;
 /// only Open takes a building.
 public enum GroundKind : byte { Open = 0, Sand = 1, Rock = 2, Boulder = 3, Rim = 4, Pit = 5, Outcrop = 6 }
 
-/// A keep-clear capsule: no obstacle within R of the segment (a circle when the ends meet), world metres.
-public readonly record struct GroundKeep(double X0, double Y0, double X1, double Y1, double R)
-{
-    public static GroundKeep Circle(double x, double y, double r) => new(x, y, x, y, r);
-
-    public double Distance(double x, double y)
-    {
-        double ex = X1 - X0, ey = Y1 - Y0, len2 = ex * ex + ey * ey;
-        double s = len2 == 0 ? 0 : Math.Clamp(((x - X0) * ex + (y - Y0) * ey) / len2, 0, 1);
-        double dx = x - (X0 + s * ex), dy = y - (Y0 + s * ey);
-        return Math.Sqrt(dx * dx + dy * dy) - R;
-    }
-}
-
 /// The obstacle generator's numbers (scenario <c>terrain.ground</c>), read from data with their sources.
 public sealed record GroundParams(
     bool Enabled, double[] CraterDiametersM, double[] CraterPerM2, double PitMaxDiameterM, double RimInner, double RimOuter, double RimWobble,
@@ -32,8 +18,7 @@ public sealed record GroundParams(
     double SandPerM2, TerrainRange SandLengthM, TerrainRange SandWidthM, double SandWavelengthM, double SandHeightM,
     double PolygonPerM2, TerrainRange PolygonRadiusM, TerrainRange PolygonCellM,
     double RimHeightRatio, double FreshRimHeightRatio, double PitDepthRatio,
-    double StartClearM, double LanderClearM, double PieceMarginM, double CorridorHalfWidthM, double DepositClearM,
-    (string Kind, double SizeM, double DistanceM)[] Showcase, double ShowcaseAvoidCos)
+    (string Kind, double SizeM, double DistanceM)[] Showcase)
 {
     /// Ice map (2026-12-10): the guaranteed small crater for the rich ice deposit (<c>terrain.ground.ice_crater</c>), or null.
     public IceCraterParams? IceCrater { get; init; }
@@ -66,8 +51,7 @@ public sealed record GroundParams(
             N("sand.per_area", "1/m2"), R("sand.length", "m"), R("sand.width", "m"), N("sand.wavelength", "m"), N("sand.height", "m"),
             N("polygons.per_area", "1/m2"), R("polygons.radius", "m"), R("polygons.cell", "m"),
             N("craters.rim_height_ratio", "1"), N("craters.fresh_rim_height_ratio", "1"), N("craters.pit_depth_ratio", "1"),
-            N("keep.start_clear", "m"), N("keep.lander_clear", "m"), N("keep.piece_margin", "m"), N("keep.corridor_half_width", "m"), N("keep.deposit_clear", "m"),
-            show.Select((row, i) => (kinds[i], row[0], row[1])).ToArray(), N("showcase_avoid_cos", "1"))
+            show.Select((row, i) => (kinds[i], row[0], row[1])).ToArray())
         {
             IceCrater = s.Has(t + "ice_crater.diameter_min") ? new IceCraterParams(N("ice_crater.diameter_min", "m"), N("ice_crater.diameter_max", "m"),
                 N("ice_crater.distance_min", "m"), N("ice_crater.distance_max", "m"))
@@ -85,10 +69,6 @@ public sealed record GroundParams(
         if (p.GapsMin < 1 || p.GapsMax < p.GapsMin) throw new DataException($"{s.File}: terrain.ground.craters: every rim needs a gap (gaps_min >= 1).");
         return p;
     }
-
-    public static GroundParams Off => new(false, [1, 2], [0, 0], 0, 0.5, 1.1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0,
-        0, 1, 0, 0, 0, 0, 1, 1, 0, 1, 0, new(1, 1), new(1, 1), 0, new(1, 1), new(1, 1), 0, 0, new(1, 1), new(1, 1), 1, 0, 0, new(1, 1), new(1, 1),
-        0, 0, 0, 0, 0, 0, 0, 0, [], 0);
 }
 
 /// The guaranteed small crater of the ice map: its diameter and its distance from the base hub, each a range.
@@ -123,7 +103,7 @@ public sealed record GroundGhost(double X, double Y, double RadiusM);
 
 /// The ground's obstacles (terrain slice 1, after HiRISE ESP_060706_2195, ESP_060707_2160, ESP_070377_2050, PSP_010624_2045): craters from a
 /// cumulative size table, boulder halos round the fresh ones, boulder blotches on ghost rings, loose boulders, rock outcrops, ripple patches and
-/// polygon patches. Drawn from the seed only (plus the keep-clear list), so a save holds the seed, never the cells.
+/// polygon patches. Drawn from the seed only, so a save holds the seed, never the cells.
 public sealed class Ground
 {
     private const double BucketM = 50;
@@ -145,8 +125,7 @@ public sealed class Ground
     /// guaranteed crater), or null when the data asks for none or no spot was free.
     public GroundCrater? IceCrater { get; }
 
-    public Ground(WorldParams world, GroundParams p, ulong seed, IReadOnlyList<GroundKeep> keep, (double X, double Y)? anchor, (double X, double Y)? avoidToward,
-        double windX, double windY, Func<double, double, double, bool> busy, IReadOnlyList<GroundKeep>? pieces = null)
+    public Ground(WorldParams world, GroundParams p, ulong seed, (double X, double Y) anchor, double windX, double windY, Func<double, double, double, bool> busy)
     {
         (World, Params) = (world, p);
         double wl = Math.Sqrt(windX * windX + windY * windY);
@@ -160,54 +139,44 @@ public sealed class Ground
         if (p.Enabled)
         {
             var rng = new SplitMix64(seed);
-            // 0.1: nothing on the flat build zone round the sites (WorldParams' zone), as nothing on the keep list
-            bool Kept(double x, double y, double r) => (world.ZoneWidthM > 0 && world.DistanceToZone(x, y) < r) || keep.Any(k => k.Distance(x, y) < r);
+            // nothing on the flat build zone round the sites (WorldParams' zone)
+            bool Kept(double x, double y, double r) => world.DistanceToZone(x, y) < r;
             bool Free(double x, double y, double r) => x - r > 0 && y - r > 0 && x + r < world.WidthM && y + r < world.DepthM && !Kept(x, y, r) && !busy(x, y, r);
 
-            // the showcase near the start, so the player sees the land at once: each at its distance from the base, on a bearing away from the lander
-            if (anchor is var (ax, ay))
-                foreach (var (kind, size, dist) in p.Showcase)
-                    for (int tries = 0; tries < 40; tries++)
+            // the showcase near the start, so the player sees the land at once: each at its distance from the base
+            var (ax, ay) = anchor;
+            foreach (var (kind, size, dist) in p.Showcase)
+                for (int tries = 0; tries < 40; tries++)
+                {
+                    var (ux, uy) = Direction(rng);
+                    double x = ax + ux * dist, y = ay + uy * dist;
+                    double extent = kind switch { "crater_fresh" => size / 2 * p.HaloOuterRadii, "crater_sandy" or "crater" => size / 2 * p.RimOuter, _ => size };
+                    if (!Free(x, y, extent) || craters.Any(c => Near(c.X, c.Y, x, y, c.RadiusM * p.RimOuter * 1.6 + extent))
+                        || outcrops.Any(o => Near(o.X, o.Y, x, y, o.RadiusM * 1.6 + extent)) || ghosts.Any(g => Near(g.X, g.Y, x, y, g.RadiusM * 1.3 + extent))
+                        || sand.Any(s => Near(s.X, s.Y, x, y, s.HalfLengthM + extent))) continue;
+                    switch (kind)
                     {
-                        var (ux, uy) = Direction(rng);
-                        if (avoidToward is var (tx, ty))
-                        {
-                            double lx = tx - ax, ly = ty - ay, ll = Math.Sqrt(lx * lx + ly * ly);
-                            if (ll > 0 && (ux * lx + uy * ly) / ll > p.ShowcaseAvoidCos) continue;
-                        }
-                        double x = ax + ux * dist, y = ay + uy * dist;
-                        double extent = kind switch { "crater_fresh" => size / 2 * p.HaloOuterRadii, "crater_sandy" or "crater" => size / 2 * p.RimOuter, _ => size };
-                        if (!Free(x, y, extent) || craters.Any(c => Near(c.X, c.Y, x, y, c.RadiusM * p.RimOuter * 1.6 + extent))
-                            || outcrops.Any(o => Near(o.X, o.Y, x, y, o.RadiusM * 1.6 + extent)) || ghosts.Any(g => Near(g.X, g.Y, x, y, g.RadiusM * 1.3 + extent))
-                            || sand.Any(s => Near(s.X, s.Y, x, y, s.HalfLengthM + extent))) continue;
-                        switch (kind)
-                        {
-                            case "crater_fresh": craters.Add(NewCrater(rng, x, y, size, fresh: true, sandy: false)); break;
-                            case "crater_sandy": craters.Add(NewCrater(rng, x, y, size, fresh: false, sandy: true)); break;
-                            case "crater": craters.Add(NewCrater(rng, x, y, size, fresh: false, sandy: false)); break;
-                            case "outcrop": outcrops.Add(new GroundOutcrop(x, y, size, Draw(rng, p.OutcropHeightM), rng.NextU64())); break;
-                            case "blotch": ghosts.Add(new GroundGhost(x, y, size)); break;
-                            case "sand": sand.Add(NewSand(rng, x, y, size)); break;
-                            default: throw new DataException($"terrain.ground.showcase: no feature kind '{kind}'.");
-                        }
-                        break;
+                        case "crater_fresh": craters.Add(NewCrater(rng, x, y, size, fresh: true, sandy: false)); break;
+                        case "crater_sandy": craters.Add(NewCrater(rng, x, y, size, fresh: false, sandy: true)); break;
+                        case "crater": craters.Add(NewCrater(rng, x, y, size, fresh: false, sandy: false)); break;
+                        case "outcrop": outcrops.Add(new GroundOutcrop(x, y, size, Draw(rng, p.OutcropHeightM), rng.NextU64())); break;
+                        case "blotch": ghosts.Add(new GroundGhost(x, y, size)); break;
+                        case "sand": sand.Add(NewSand(rng, x, y, size)); break;
+                        default: throw new DataException($"terrain.ground.showcase: no feature kind '{kind}'.");
                     }
+                    break;
+                }
 
             // ice map: the guaranteed small crater for the rich ice deposit, from its own stream (the other draws are as before), placed first so the
-            // random craters keep clear of it; on a bearing away from the lander like the showcase
-            if (anchor is var (iax, iay) && p.IceCrater is { } ic)
+            // random craters keep clear of it
+            if (p.IceCrater is { } ic)
             {
                 var irng = new SplitMix64(seed ^ 0x1CE_C4A7E4UL);
                 for (int tries = 0; tries < 60 && IceCrater == null; tries++)
                 {
                     var (ux, uy) = Direction(irng);
                     double d = irng.Uniform(ic.DiameterMinM, ic.DiameterMaxM), dist = irng.Uniform(ic.DistanceMinM, ic.DistanceMaxM);
-                    if (avoidToward is var (tx, ty))
-                    {
-                        double lx = tx - iax, ly = ty - iay, ll = Math.Sqrt(lx * lx + ly * ly);
-                        if (ll > 0 && (ux * lx + uy * ly) / ll > p.ShowcaseAvoidCos) continue;
-                    }
-                    double x = iax + ux * dist, y = iay + uy * dist, extent = d / 2 * p.RimOuter * (1 + p.StretchMax) + 10;
+                    double x = ax + ux * dist, y = ay + uy * dist, extent = d / 2 * p.RimOuter * (1 + p.StretchMax) + 10;
                     if (!Free(x, y, extent) || craters.Any(c => Near(c.X, c.Y, x, y, c.RadiusM * p.RimOuter * 1.6 + extent))
                         || outcrops.Any(o => Near(o.X, o.Y, x, y, o.RadiusM * 1.6 + extent))) continue;
                     IceCrater = NewCrater(irng, x, y, d, fresh: false, sandy: false);
@@ -340,16 +309,6 @@ public sealed class Ground
                 Boulder(x, y, Size(p.LooseMaxM));
             }
         }
-        // the map's pieces take their ground after the draw: what stands under one goes, nothing else moves
-        if (pieces is { Count: > 0 })
-        {
-            bool Under(double x, double y, double r) => pieces.Any(k => k.Distance(x, y) < r);
-            craters.RemoveAll(c => Under(c.X, c.Y, CraterExtent(c)));
-            if (IceCrater != null && !craters.Contains(IceCrater)) IceCrater = null;
-            outcrops.RemoveAll(o => Under(o.X, o.Y, o.RadiusM * 1.45));
-            sand.RemoveAll(s => Under(s.X, s.Y, s.HalfLengthM * 1.3));
-            boulders.RemoveAll(b => Under(b.X, b.Y, b.DiameterM / 2));
-        }
         Craters = craters;
         Boulders = boulders;
         Outcrops = outcrops;
@@ -366,12 +325,6 @@ public sealed class Ground
     }
 
     private double CraterExtent(GroundCrater c) => c.RadiusM * Params.RimOuter * c.Stretch * (1 + Params.RimWobble);
-
-    /// True when a keep-clear capsule would take an obstacle off (a crater, outcrop or ripple patch; boulders go one by one): the dev colony
-    /// skips such a spot, so the colony's rows break round the land.
-    public bool Conflicts(GroundKeep k) =>
-        Craters.Any(c => k.Distance(c.X, c.Y) < CraterExtent(c)) || Outcrops.Any(o => k.Distance(o.X, o.Y) < o.RadiusM * 1.45)
-        || Sand.Any(s => k.Distance(s.X, s.Y) < s.HalfLengthM * 1.3);
 
     private static bool Near(double ax, double ay, double bx, double by, double r) => (ax - bx) * (ax - bx) + (ay - by) * (ay - by) < r * r;
 
