@@ -7,6 +7,10 @@ New data starts here, in the new shape. Old numbers and NASA sources are in `ref
 The solver's rules: band order, battery floors, `min_load` default, bump size, store targets. A store target's `waits_for` { `resource`, `kg` }: makers of this resource stand still while the site holds
 under that much of the other one (parts wait for spares). See the file's own notes.
 
+## sounds.json
+
+What the game sounds like (view only): the mix, each sound's files, level and least gap, and which building, vehicle, log line or need plays which. A new building is silent until it has a line under `buildings`. The files are in `game/sound` (see its SOURCES.md).
+
 ## Buildings: one file per family, `data/buildings/<family>.json`
 
 Each building is a **HEADER** and a list of **PARTS** (ARCHITECTURE.md section 2).

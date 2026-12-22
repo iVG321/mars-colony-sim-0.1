@@ -16,7 +16,7 @@
   "_sounds": "files: one is drawn each time, never the last one again. bus: world, signals or interface. db: its level. loop: runs on. jitter: how far the pitch wanders per play. gap_s: the least time between two plays.",
   "sounds": {
     "wind":       { "files": ["wind.ogg"], "bus": "world", "db": -9, "loop": true },
-    "storm":      { "files": ["storm.ogg"], "bus": "world", "db": -6, "loop": true },
+    "storm":      { "files": ["storm.ogg"], "bus": "world", "db": -3.5, "loop": true },
     "room":       { "files": ["room.wav"], "bus": "world", "db": -5, "loop": true },
 
     "fan":        { "files": ["fan.ogg"], "bus": "world", "db": -9, "loop": true },
