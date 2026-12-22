@@ -658,7 +658,7 @@ public partial class GameSession : Node3D
             _hudDirty = false;
             _hudAt = wall;
             ConfirmWords(s);
-            _hud.Refresh(s, _live.Forecast, SelectionOf(s), _overlay, _buildings.Cutaway, CameraGround(), now, _placing, _placeWords, _jobsLit, TabOver);
+            _hud.Refresh(s, _live.Forecast, SelectionOf(s), _overlay, _buildings.Cutaway, CameraGround(), now, _placing, _ghost.Visible ? _placeWords : null, _placeCheck.Ok, _jobsLit, TabOver);
             _hudMs = (Stopwatch.GetTimestamp() - h0) * 1000.0 / Stopwatch.Frequency;
             if (!_backdrop) AutoSlow(_hud.Needs);
         }

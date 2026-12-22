@@ -13,7 +13,7 @@ public static class MetalPaint
     public static readonly Color HazardPaint = new(0.86f, 0.50f, 0.13f);
     public static readonly Color Ink = new(0.90f, 0.92f, 0.94f);
     public static readonly Color InkDim = new(0.62f, 0.66f, 0.70f);
-    public static readonly Color InkFaint = new(0.48f, 0.52f, 0.56f);
+    public static readonly Color InkFaint = new(0.55f, 0.59f, 0.63f);
     public static readonly Color Amber = new(0.98f, 0.72f, 0.25f);
     public static readonly Color Red = new(0.95f, 0.30f, 0.26f);
     public static readonly Color Teal = new(0.42f, 0.86f, 0.86f);
@@ -240,6 +240,79 @@ public static class MetalPaint
         if (text.Length == 0) return baseline.X;
         ci.DrawString(font, baseline, text, HorizontalAlignment.Left, -1, size, colour);
         return baseline.X + Width(font, text, size);
+    }
+
+    /// The text cut to a width with "…" (whole when it fits).
+    public static string Fit(Font font, string text, int size, float width)
+    {
+        if (Width(font, text, size) <= width) return text;
+        while (text.Length > 1 && Width(font, text + "…", size) > width) text = text[..^1];
+        return text.TrimEnd() + "…";
+    }
+
+    /// The largest size from <paramref name="size"/> down to <paramref name="least"/> at which the text fits the width.
+    public static int FitSize(Font font, string text, int size, int least, float width)
+    {
+        while (size > least && Width(font, text, size) > width) size--;
+        return size;
+    }
+
+    private static readonly Dictionary<(Font, string, int, int, int), List<string>> _wraps = new();
+
+    /// The text on at most <paramref name="maxLines"/> lines of a width, broken at spaces; the last ends in "…" when more was left. Kept: the
+    /// console asks for the same few lines several times a second.
+    public static IReadOnlyList<string> Wrap(Font font, string text, int size, float width, int maxLines)
+    {
+        var key = (font, text, size, (int)width, maxLines);
+        if (_wraps.TryGetValue(key, out var lines)) return lines;
+        if (_wraps.Count > 600) _wraps.Clear();
+        lines = new List<string>();
+        string rest = text;
+        while (rest.Length > 0 && lines.Count < maxLines)
+        {
+            if (lines.Count == maxLines - 1 || Width(font, rest, size) <= width) { lines.Add(Fit(font, rest, size, width)); break; }
+            int cut = 0;
+            for (int sp = rest.IndexOf(' '); sp > 0 && Width(font, rest[..sp], size) <= width; sp = rest.IndexOf(' ', sp + 1)) cut = sp;
+            if (cut == 0) { lines.Add(Fit(font, rest, size, width)); break; }   // one word wider than the line
+            lines.Add(rest[..cut]);
+            rest = rest[(cut + 1)..];
+        }
+        return _wraps[key] = lines;
+    }
+
+    /// Words for a hover, broken into lines of about 80 letters: Godot's own hover runs a sentence right across the screen.
+    public static string Tip(string text)
+    {
+        if (text.Length <= 90) return text;
+        var sb = new System.Text.StringBuilder(text.Length + 8);
+        int line = 0;
+        foreach (var word in text.Split(' '))
+        {
+            if (line > 0 && line + word.Length > 80) { sb.Append('\n'); line = 0; }
+            else if (line > 0) { sb.Append(' '); line++; }
+            sb.Append(word);
+            int nl = word.LastIndexOf('\n');
+            line = nl >= 0 ? word.Length - nl - 1 : line + word.Length;
+        }
+        return sb.ToString();
+    }
+
+    /// A key's face, the same on every card, group button and list line: a dark plate with a lit top edge and a shadow under it; teal when on.
+    public static void Key(CanvasItem ci, Rect2 r, bool on, bool hover, bool dim = false)
+    {
+        ci.DrawRect(r, new Color(0.02f, 0.025f, 0.03f));
+        var top = new Rect2(r.Position + new Vector2(1, on ? 2 : 1), r.Size - new Vector2(2, on ? 3 : 4));
+        var face = on ? new Color(0.10f, 0.24f, 0.26f) : hover ? new Color(0.22f, 0.245f, 0.27f) : dim ? new Color(0.095f, 0.105f, 0.12f) : new Color(0.145f, 0.16f, 0.18f);
+        ci.DrawRect(top, face);
+        ci.DrawLine(top.Position, new Vector2(top.End.X, top.Position.Y), new Color(1, 1, 1, on ? 0.05f : dim ? 0.07f : 0.16f), 1f);
+        ci.DrawRect(new Rect2(top.Position.X, top.End.Y - 1, top.Size.X, 1), new Color(0, 0, 0, 0.35f));
+    }
+
+    /// A small padlock, drawn (an emoji comes out in the system's own colours).
+    public static void Padlock(CanvasItem ci, Vector2 c, Color ink)
+    {
+        ci.DrawArc(c + new Vector2(0, -1), 2.6f, Mathf.Pi, Mathf.Tau, 8, ink, 1.4f);
+        ci.DrawRect(new Rect2(c.X - 4, c.Y - 1, 8, 6), ink);
     }
 
     /// A theme for the console's own buttons and labels: the console's type, flat dark keys with a light rim.

@@ -143,7 +143,7 @@ public sealed partial class Hud : CanvasLayer
 
     /// <summary>Everything from one snapshot and the newest forecast: the strip, HALE-9, the body, the keys, the minimap and the More card.</summary>
     public void Refresh(ColonySnapshot s, ForecastSnapshot? f, Selection sel, string? overlay, bool roofsOff, Vector2[] cameraGround, double timeNowS,
-        string? placing = null, string? placeWords = null, IReadOnlySet<int>? jobsLit = null, bool tabOver = false)
+        string? placing = null, string? placeWords = null, bool placeFits = false, IReadOnlySet<int>? jobsLit = null, bool tabOver = false)
     {
         var needs = Needs = Deck.Needs(s, f, _data);
         var alarms = new Dictionary<string, Tone>(StringComparer.Ordinal);
@@ -160,7 +160,7 @@ public sealed partial class Hud : CanvasLayer
 
         // the selection, its levers, and the key grid's first row
         var levers = new List<DeckKey?>();
-        string caption = "NOTHING SELECTED · F1 ALL KEYS";
+        const string caption = "F1  ALL KEYS";
         if (sel.Building is { } b)
         {
             levers.Add(new DeckKey("up", "Band up", "PgUp", sel.CanUp ? "Move this building one band up: it is served before the band it leaves" : Deck.NoBandUp(b), sel.CanUp));
@@ -175,9 +175,8 @@ public sealed partial class Hud : CanvasLayer
             }
             else levers.Add(null);
             levers.Add(new DeckKey("more", sel.MoreOpen ? "Less" : "More ▸", "M", "The full why card: every part, flow and store", true, sel.MoreOpen));
-            string? thumb = _data.Buildings.TryGetValue(b.Kind, out var def) && def.Model.Length > 0 ? $"res://art/thumbs/{def.Model}.png" : null;
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Building(s, b), thumb, levers, needs.Count);
-            caption = "BUILDING SELECTED · F1 ALL KEYS";
+            string? thumb = _data.Buildings.TryGetValue(b.Kind, out var def) ? Thumb(def.Model) : null;
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Building(s, b), thumb, levers, needs.Count, "");
         }
         else if (sel.Colonist is { } c)
         {
@@ -187,8 +186,7 @@ public sealed partial class Hud : CanvasLayer
             levers.Add(new DeckKey("follow", "Follow", "F", "The camera follows them until you pan (WASD or middle drag)"));
             levers.Add(new DeckKey("tab:jobs", "Jobs", "J", "Their work priorities: build, haul, operate, repair, dig"));
             levers.Add(new DeckKey("more", sel.MoreOpen ? "Less" : "More ▸", "M", "The full why card", true, sel.MoreOpen));
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Colonist(s, c), null, levers, needs.Count);
-            caption = "COLONIST SELECTED · RIGHT CLICK A BUILDING, SITE OR THE PAD: DO THIS NOW";
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Colonist(s, c), null, levers, needs.Count, "Right click a building, a site or the pad: they do that now.");
         }
         else if (sel.Group is { Count: > 0 } g)
         {
@@ -196,8 +194,7 @@ public sealed partial class Hud : CanvasLayer
             levers.Add(new DeckKey("stop", "Stop orders", "X", "Stop the orders they are on: back to their own day", g.Any(c => c.Alive && c.HasOrder)));
             levers.Add(new DeckKey("tab:jobs", "Jobs", "J", "Their work priorities"));
             levers.Add(null);
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Group(s, g), null, levers, needs.Count);
-            caption = $"{g.Count} COLONISTS SELECTED · RIGHT CLICK A BUILDING, SITE OR THE PAD: THEY ALL GO";
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Group(s, g), null, levers, needs.Count, "Right click a building, a site or the pad: they all go.");
         }
         else if (sel.Vehicle is { } veh)
         {
@@ -206,26 +203,25 @@ public sealed partial class Hud : CanvasLayer
             levers.Add(sel.Drawing ? new DeckKey("routecancel", "Cancel", "Esc", "Stop drawing; nothing is sent") : new DeckKey("home", "Come home", "H", "Drive home now (its own pad, else a free one)", !veh.Docked));
             levers.Add(new DeckKey("follow", "Follow", "F", "The camera follows it until you pan"));
             levers.Add(sel.Drawing ? new DeckKey("routeundo", "Undo point", "⌫", "Take the last point off", sel.RoutePoints > 0) : null);
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Vehicle(s, veh, sel.Route, sel.RoutePoints), null, levers, needs.Count);
-            caption = sel.Drawing ? (veh.Radar > 0 ? "DRAWING A SURVEY ROUTE" : "DRAWING A ROUTE") + " · CLICK OR DRAG POINTS · ENTER SENDS · ESC CANCELS" : "VEHICLE SELECTED · T DRAW A ROUTE · RIGHT CLICK: DRIVE THERE";
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Vehicle(s, veh, sel.Route, sel.RoutePoints), Thumb("rover"), levers, needs.Count,
+                sel.Drawing ? "Click or drag to add points. Enter sends it, Esc cancels." : "Right click the ground: it drives there.");
         }
         else if (sel.Ship is { } ship)
         {
             levers.Add(null); levers.Add(null); levers.Add(null);
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Ship(s, ship), null, levers, needs.Count);
-            caption = "LANDER SELECTED · F1 ALL KEYS";
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Ship(s, ship), Thumb("lander"), levers, needs.Count, "");
         }
         // a tab opened over the selection: the tab shows, and its hint says what is still picked
         string? overHint = !tabOver ? null
-            : sel.Building is { } ob ? $"{ob.Name} still selected · click it or this line for its card · Esc clears"
-            : sel.Colonist is { } oc ? $"{oc.Name} still selected · right click gives them orders · click them or this line for their card · Esc clears"
-            : sel.Group is { Count: > 0 } og ? $"{og.Count} colonists still selected · right click gives them orders · click this line for their card · Esc clears"
-            : sel.Vehicle is { } ov ? $"{ov.Name} still selected · right click drives it there · click this line for its card · Esc clears"
-            : "The lander still selected · click this line for its card · Esc clears";
-        if (sel.None || tabOver) _deck.Body.ShowNothing(needs, Tab == "power" ? Deck.Power(s, f, _data) : Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), Tab == "build" ? BuildChips(s, placing) : Array.Empty<BuildChip>(),
+            : sel.Building is { } ob ? $"{ob.Name} still selected. Click here for its card, Esc clears."
+            : sel.Colonist is { } oc ? $"{oc.Name} still selected: right click gives orders. Click here for their card."
+            : sel.Group is { Count: > 0 } og ? $"{og.Count} colonists still selected: right click gives orders. Click here for their card."
+            : sel.Vehicle is { } ov ? $"{ov.Name} still selected: right click drives it there. Click here for its card."
+            : "The lander still selected. Click here for its card, Esc clears.";
+        var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s) : new List<BuildChip>();
+        if (sel.None || tabOver) _deck.Body.ShowNothing(needs, Tab == "power" ? Deck.Power(s, f, _data) : Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), chips,
             Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
-            placing != null && _data.Buildings.TryGetValue(placing, out var pd)
-                ? $"PLACING {pd.Name.ToUpperInvariant()} · {(placeWords ?? "").ToUpperInvariant()} · CLICK PLACES · R TURNS · SHIFT KEEPS PLACING · RIGHT CLICK STOPS" : null,
+            chips.FirstOrDefault(c => c.Kind == placing) is { } pc ? new PlacingNow(pc, placeWords ?? "", placeFits) : null,
             Tab == "jobs" ? JobRows(s, jobsLit) : Array.Empty<JobRow>(), overHint);
 
         var keys = new List<DeckKey?>(ConsoleDeck.Keys)
@@ -278,51 +274,81 @@ public sealed partial class Hud : CanvasLayer
         return chips;
     }
 
-    /// <summary>The build menu's chips: every kind with a menu in its header, with the kits on the pad.</summary>
-    List<BuildChip> BuildChips(ColonySnapshot s, string? placing)
+    /// <summary>The build menu's cards: every kind with a menu in its header, in the data's order (the ladder of each group), with what it takes
+    /// against what is here and, where it cannot go up now, the reason and the way out.</summary>
+    List<BuildChip> BuildChips(ColonySnapshot s)
     {
-        var onPad = new Dictionary<string, double>(StringComparer.Ordinal);
         var held = new Dictionary<string, double>(StringComparer.Ordinal); // every resource in the colony's stores
-        foreach (var st in s.Stores)
-        {
-            if (st.Resource.StartsWith("kit_", StringComparison.Ordinal)) onPad[st.Resource[4..]] = st.Level;
-            held[st.Resource] = held.GetValueOrDefault(st.Resource) + st.Level;
-        }
+        foreach (var st in s.Stores) held[st.Resource] = held.GetValueOrDefault(st.Resource) + st.Level;
         var chips = new List<BuildChip>();
-        foreach (var def in _data.Buildings.Values.Where(d => d.Menu != null && d.Buildable).OrderBy(d => d.Menu, StringComparer.Ordinal).ThenBy(d => d.Name, StringComparer.Ordinal))
+        foreach (var def in _data.Buildings.Values)
         {
-            double kg = onPad.GetValueOrDefault(def.Id);
-            int kits = def.Cost.KitKg > 0 ? (int)Math.Floor(kg / def.Cost.KitKg + 1e-9) : 1;
-            // Mars materials short in the stores now (the site waits for the rest as it is made)
-            var shortOf = def.Cost.Local.Where(x => held.GetValueOrDefault(x.Key) < x.Value - 1e-6)
-                .Select(x => $"{held.GetValueOrDefault(x.Key):0}/{x.Value:0} kg {_data.Resources[x.Key].Name.ToLowerInvariant()}").ToList();
-            string badge = def.Cost.KitKg <= 0 ? (shortOf.Count == 0 ? "materials in store" : shortOf[0])
-                : kits > 0 ? (kits == 1 ? "1 kit on the pad" : $"{kits} kits on the pad") : kg > 0 ? $"{kg:0} kg on the pad" : "no kit on the pad";
-            // kit here, Mars material short: the material is the news, and both do not fit on the chip
-            if (kits > 0 && def.Cost.KitKg > 0 && shortOf.Count > 0) badge = shortOf[0];
-            string cost = string.Join(" + ", (def.Cost.KitKg > 0 ? new[] { $"kit {def.Cost.KitKg:0} kg in {def.Cost.Crates} crates" } : Array.Empty<string>())
-                .Concat(def.Cost.Local.Select(x => $"{x.Value:0} kg {_data.Resources[x.Key].Name.ToLowerInvariant()}")));
-            string tip = $"{def.Name}: {def.Blurb}\n{char.ToUpperInvariant(cost[0])}{cost[1..]} · {def.Cost.CrewHours:0.#} crew-hours, {def.Cost.Crew} at a time" +
-                (def.Cost.PowerKw > 0 ? $" · tools {def.Cost.PowerKw:0.#} kW each" : "") +
-                $"\nClearance {def.Clearance.All:0.#} m" + (def.Clearance.Homes > def.Clearance.All ? $", {def.Clearance.Homes:0} m from homes" : "") +
-                (def.Clearance.Same > def.Clearance.All ? $", {def.Clearance.Same:0} m from another {def.Name.ToLowerInvariant()}" : "");
-            string? thumb = def.Model.Length > 0 ? $"res://art/thumbs/{def.Model}.png" : null;
-            // the tech map holds it back: the badge says what it needs, the tip the whole of it (DeckTech.cs)
+            if (def.Menu == null || !def.Buildable) continue;
+            var cost = def.Cost;
+            bool needsKit = cost.KitKg > 0;
+            double kg = held.GetValueOrDefault("kit_" + def.Id);
+            int kits = needsKit ? (int)Math.Floor(kg / cost.KitKg + 1e-9) : 0;
+            var rows = new List<DeckRow>(5);
+            if (needsKit) rows.Add(new DeckRow("Kit from Earth", kits > 0 ? $"{kits} on the pad" : kg > 0 ? $"part of one, {kg:0} of {cost.KitKg:0} kg" : "none here", kits > 0 ? Tone.Good : Tone.Warning));
+            string? shortBadge = null;
+            var missing = new List<string>();
+            foreach (var (res, need) in cost.Local)
+            {
+                double have = held.GetValueOrDefault(res);
+                bool ok = have >= need - 1e-6;
+                string name = _data.Resources[res].Name;
+                rows.Add(new DeckRow(name, ok ? $"{need:0} kg, in store" : $"{have:0} of {need:0} kg", ok ? Tone.Good : Tone.Warning));
+                if (ok) continue;
+                missing.Add(name.ToLowerInvariant());
+                shortBadge ??= $"{have:0}/{need:0} kg {name.ToLowerInvariant()}";
+            }
+            rows.Add(new DeckRow("Work", $"{cost.CrewHours:0.#} h, up to {cost.Crew} crew" + (cost.PowerKw > 0 ? $", {cost.PowerKw:0.#} kW tools" : "")));
+            var ring = def.Clearance;
+            string apart = ring.Homes > ring.All ? $", {ring.Homes:0} m from homes" : ring.Same > ring.All ? $", {ring.Same:0} m from another" : ring.All > 0 ? $", {ring.All:0.#} m clear" : "";
+            rows.Add(new DeckRow("Ground", $"{def.FootprintW:0.#} × {def.FootprintD:0.#} m{apart}"));
+
+            BuildState state; string badge, says;
             if (s.Tech is { } tm && tm.Locks.TryGetValue(def.Id, out var lk))
             {
-                chips.Add(new BuildChip(def.Id, def.Name, def.Menu!, thumb, "🔒 " + Deck.LockShort(tm, lk), Tone.Notice, Deck.LockWords(tm, lk, _data) + "\nClick opens the tech map.\n\n" + tip, false, Locked: true));
-                continue;
+                // the tech map holds it back: a click opens the map there
+                state = BuildState.Locked;
+                var first = (lk.NeedsResearch ? new[] { lk.Node } : lk.DarkParents).Select(id => tm.Node(id)?.Label ?? id).ToList();
+                badge = lk.NeedsResearch ? $"Research {first[0]}" : $"Needs {first.FirstOrDefault()}" + (first.Count > 1 ? $" +{first.Count - 1}" : "");
+                says = (lk.NeedsResearch ? $"Research {first[0]} in the science lab first." : $"Needs {string.Join(" and ", first)} on the tech map first.") + " Click to see it there.";
             }
-            chips.Add(new BuildChip(def.Id, def.Name, def.Menu!, thumb, badge, kits > 0 && shortOf.Count == 0 ? Tone.Good : kits > 0 ? Tone.Notice : Tone.Warning, tip, placing == def.Id));
+            else if (needsKit && kits == 0)
+            {
+                state = BuildState.NoKit;
+                var depot = s.Earth?.Depot.FirstOrDefault(d => d.Item == "kit:" + def.Id && d.Left > 0);
+                var line = s.Earth?.Catalogue.FirstOrDefault(c => c.Item == "kit:" + def.Id);
+                badge = depot != null ? $"Buy a kit, {depot.Price:0} {s.Earth!.Unit}" : "No kit here";
+                says = depot != null ? $"No kit here. The orbital depot sells one for {depot.Price:0} {s.Earth!.Unit} (Earth tab)."
+                    : line != null ? $"No kit here. Earth can send one on the next launch for {line.Price:0} {s.Earth!.Unit} (Earth tab)." : "No kit here, and Earth does not sell one now.";
+            }
+            else if (missing.Count > 0)
+            {
+                state = BuildState.Short;
+                badge = shortBadge!;
+                says = $"Short of {string.Join(" and ", missing)}. You can place it: the site waits for the rest.";
+            }
+            else
+            {
+                state = BuildState.Ready;
+                badge = needsKit ? kits == 1 ? "1 kit ready" : $"{kits} kits ready" : "Materials ready";
+                says = needsKit ? "Ready. The crew carry the kit over from the cargo pad." : "Ready. Everything it needs is in store.";
+            }
+            chips.Add(new BuildChip(def.Id, def.Name, def.Menu, Thumb(def.Model), state, badge, says, def.Blurb, rows));
         }
         return chips;
     }
+
+    static string? Thumb(string model) => model.Length > 0 ? $"res://art/thumbs/{model}.png" : null;
 
     /// <summary>A lever as a keycap: the same id and key, a word short enough for the cap.</summary>
     static DeckKey? Short(List<DeckKey?> levers, int i)
     {
         if (i >= levers.Count || levers[i] is not { } k) return null;
-        string label = k.Id switch { "up" => "Up", "down" => "Down", "switch" => k.Label == "Switch off" ? "Off" : "On", "remove" => k.Label == "Cancel site" ? "Cancel" : "Take down", _ => k.Label };
+        string label = k.Id switch { "up" => "Up", "down" => "Down", "switch" => k.Label == "Switch off" ? "Off" : "On", "route" when k.Label is "Draw route" or "Send route" => k.Label[..4] == "Send" ? "Send" : "Route", "home" => "Home", "remove" => k.Label == "Cancel site" ? "Cancel" : "Take down", _ => k.Label };
         return k with { Label = label };
     }
 
