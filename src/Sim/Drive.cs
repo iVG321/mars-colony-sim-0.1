@@ -492,6 +492,13 @@ public static class RoutePlanner
             for (int k = seg + 1; k < gxs.Count - 1; k++) left += Dist(gxs[k], gys[k], gxs[k + 1], gys[k + 1]);
             if (left < best - 1) { best = left; sinceBest = 0; reverses = 0; }   // getting on: the three-point turns start counting again
             if (sinceBest > car.StuckM) return (false, p);
+            // too close and off to the side: the goal is inside a full-lock circle, so driving on only rings it. Back straight until the
+            // nose can swing onto it (the old game reversed as a normal move here); blocked behind, it drives on and loops round
+            if (seg == gxs.Count - 2 && InsideTurn(p, gx, gy, car.R, arrive))
+            {
+                var (rx, ry, rh) = Advance(p.X, p.Y, p.H, 0, -car.Step);
+                if (!BodyBlocked(map, rx, ry, rh, car.HalfW)) { b.Add(rx, ry, rh, true); sinceBest += car.Step; kPrev = 0; continue; }
+            }
             var (tx, ty) = PursuitPoint(gxs, gys, seg, p.X, p.Y, car.Pursuit);
             double want = Math.Atan2(ty - p.Y, tx - p.X);
             int bestJ = -1; double bestScore = double.MaxValue;
@@ -541,6 +548,15 @@ public static class RoutePlanner
         return (false, null);
     }
 
+
+    /// <summary>Can no forward arc from p come within arrive of (x, y) without first going round? True when the point lies deep inside the
+    /// full-lock circle on its side (centre r to the left or right, nearer it than r - arrive).</summary>
+    static bool InsideTurn(Pose p, double x, double y, double r, double arrive)
+    {
+        double dx = x - p.X, dy = y - p.Y;
+        double ahead = dx * Math.Cos(p.H) + dy * Math.Sin(p.H), side = Math.Abs(dy * Math.Cos(p.H) - dx * Math.Sin(p.H));
+        return ahead * ahead + (side - r) * (side - r) < (r - arrive) * (r - arrive);
+    }
 
     static double Dist(double ax, double ay, double bx, double by) => Math.Sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by));
 
