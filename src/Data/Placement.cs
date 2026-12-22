@@ -131,7 +131,7 @@ public static class Placement
         var (hx, hy) = Half(d, rot);
         bool onGround = OnGround(d, x, y, rot, ground);
         bool anyRoom = false, dockedToRoom = false, near = d.NearKind == null;
-        PlaceCheck worst = PlaceCheck.Fine;
+        PlaceCheck worst = PlaceCheck.Fine, yard = PlaceCheck.Fine;
         double worstShort = 0;
         foreach (var o in others)
         {
@@ -150,8 +150,8 @@ public static class Placement
                 continue;
             }
             // vehicles back out of a pad's mouth and turn there: neither may close the other's yard
-            if (InYard(d, x, y, rot, o.X, o.Y, ohx, ohy)) return new PlaceCheck(PlaceProblem.Yard, o.Id, o.Kind, YardM(d), 0);
-            if (InYard(od, o.X, o.Y, o.Rot, x, y, hx, hy)) return new PlaceCheck(PlaceProblem.InYard, o.Id, o.Kind, YardM(od), 0);
+            if (yard.Ok && InYard(d, x, y, rot, o.X, o.Y, ohx, ohy)) yard = new PlaceCheck(PlaceProblem.Yard, o.Id, o.Kind, YardM(d), 0);
+            if (yard.Ok && InYard(od, o.X, o.Y, o.Rot, x, y, hx, hy)) yard = new PlaceCheck(PlaceProblem.InYard, o.Id, o.Kind, YardM(od), 0);
             bool same = o.Kind == kind;
             double need = Math.Max(d.Clearance.Against(od, same), od.Clearance.Against(d, same));
             if (gap < need - Eps && need - gap > worstShort)
@@ -164,7 +164,7 @@ public static class Placement
         // a room that is not docked is wrong first of all: say so before any ring (a ring away from a port is no help to the player)
         if (d.Pressurised && anyRoom && !dockedToRoom) return new PlaceCheck(PlaceProblem.MustDock, null, null, 0, 0);
         if (!near) return new PlaceCheck(PlaceProblem.TooFar, null, d.NearKind, d.NearM, 0);
-        return worst;
+        return worst.Ok ? yard : worst;
     }
 
     /// <summary>The clear ground a vehicle pad needs in front of its mouth (its special's yard_m), 0 for anything else.</summary>
@@ -245,8 +245,9 @@ public static class Placement
             for (int j = k - 1; j >= 0 && f.X - all[order[j]].X <= 2 * maxReach; j--) near.Add(all[order[j]]);
             for (int j = k + 1; j < order.Length && all[order[j]].X - f.X <= 2 * maxReach; j++) near.Add(all[order[j]]);
             var c = Check(data, f.Kind, f.X, f.Y, f.Rot, near, null, ground);
-            // a pressurised building with no pressurised neighbour in reach is a first room: fine
-            if (!c.Ok) return $"{f.Id} ({f.Kind}): {c.Problem}" + (c.BlockerId != null ? $" with {c.BlockerId}, needs {c.NeedM:0.##} m, has {c.GapM:0.##} m" : "");
+            // a pressurised building with no pressurised neighbour in reach is a first room: fine. A pad with a tight yard may stand from the
+            // start (the scale copies): the yard is asked of what the player places
+            if (!c.Ok && c.Problem is not (PlaceProblem.Yard or PlaceProblem.InYard)) return $"{f.Id} ({f.Kind}): {c.Problem}" + (c.BlockerId != null ? $" with {c.BlockerId}, needs {c.NeedM:0.##} m, has {c.GapM:0.##} m" : "");
         }
         return null;
     }
