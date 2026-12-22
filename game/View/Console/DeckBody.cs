@@ -299,11 +299,21 @@ public sealed partial class DeckColumns : Control
     /// <summary>One drawn column: a stretch of a column's rows; Next: it carries on the one before.</summary>
     readonly record struct Strip(DeckColumn Col, int From, int To, bool Next);
 
-    /// <summary>The words of a row on their lines: a row of plain words up to three, the words beside a number up to two.</summary>
-    IReadOnlyList<string> Words(DeckRow row, float w) => row.Right.Length == 0 ? MetalPaint.Wrap(MetalPaint.Face, row.Left, FontSize, w, MostWrap)
-        : MetalPaint.Wrap(MetalPaint.Face, row.Left, FontSize, Math.Max(30, w - MetalPaint.Width(MetalPaint.Bold, row.Right, FontSize) - 10), 2);
+    /// <summary>A row on its lines, what stands at the left and at the right of each: plain words up to three lines; the words beside a
+    /// number up to two; and where the value leaves no room for the words' longest one (a sentence, a narrow column), the words on a line of
+    /// their own and the value under them.</summary>
+    List<(string Left, string Right)> Lay(DeckRow row, float w)
+    {
+        if (row.Right.Length == 0) return MetalPaint.Wrap(MetalPaint.Face, row.Left, FontSize, w, MostWrap).Select(l => (l, "")).ToList();
+        float room = w - MetalPaint.Width(MetalPaint.Bold, row.Right, FontSize) - 10;
+        if (row.Left.Split(' ').All(word => MetalPaint.Width(MetalPaint.Face, word, FontSize) <= room))
+            return MetalPaint.Wrap(MetalPaint.Face, row.Left, FontSize, room, 2).Select((l, i) => (l, i == 0 ? row.Right : "")).ToList();
+        var lines = new List<(string, string)> { (MetalPaint.Fit(MetalPaint.Face, row.Left, FontSize, w), "") };
+        lines.AddRange(MetalPaint.Wrap(MetalPaint.Bold, row.Right, FontSize, w, MostWrap).Select(r => ("", r)));
+        return lines;
+    }
 
-    int LinesOf(DeckRow row, float w) => w < 40 ? 1 : Words(row, w).Count;
+    int LinesOf(DeckRow row, float w) => w < 40 ? 1 : Lay(row, w).Count;
 
     int LinesOf(Strip st, float w)
     {
@@ -385,12 +395,23 @@ public sealed partial class DeckColumns : Control
                     continue;
                 }
                 bool plain = row.Right.Length == 0;
-                var words = Words(row, w);
-                if (!roomy && !plain && words.Count > 1) words = new[] { MetalPaint.Fit(MetalPaint.Face, row.Left, size, w - MetalPaint.Width(MetalPaint.Bold, row.Right, size) - 10) };
-                int lines = Math.Min(words.Count, fit - used);
+                var laid = Lay(row, w);
+                if (!roomy && !plain && laid.Count > 1)
+                {
+                    // one line a row: the value whole if it can be, the words cut to what it leaves
+                    string value = MetalPaint.Fit(MetalPaint.Bold, row.Right, size, w * 0.7f);
+                    laid = new() { (MetalPaint.Fit(MetalPaint.Face, row.Left, size, w - MetalPaint.Width(MetalPaint.Bold, value, size) - 10), value) };
+                }
+                int lines = Math.Min(laid.Count, fit - used);
                 var wordInk = plain ? ink : MetalPaint.InkDim.Lerp(ink, row.Tone == Tone.Calm ? 0.25f : 0.6f);
-                for (int l = 0; l < lines; l++) MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y - 4 + l * line), words[l], size, wordInk);
-                if (!plain) MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + w - MetalPaint.Width(MetalPaint.Bold, row.Right, size), y - 4), row.Right, size, ink);
+                bool cut = lines < laid.Count;
+                for (int l = 0; l < lines; l++)
+                {
+                    var (left, right) = laid[l];
+                    cut |= left.EndsWith('…') || right.EndsWith('…');
+                    if (left.Length > 0) MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y - 4 + l * line), left, size, wordInk);
+                    if (right.Length > 0) MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + w - MetalPaint.Width(MetalPaint.Bold, right, size), y - 4 + l * line), right, size, ink);
+                }
                 if (row.Bar is { } bar)
                 {
                     float by = y + (lines - 1) * line - 1.5f;
@@ -398,7 +419,8 @@ public sealed partial class DeckColumns : Control
                     DrawRect(new Rect2(x, by, w * (float)Math.Clamp(bar, 0, 1), 2.5f), (row.Tone == Tone.Calm ? MetalPaint.Teal : ink) with { A = 0.75f });
                 }
                 var r = new Rect2(x, y - line, w, line * lines);
-                if (row.Tip.Length > 0 || lines < words.Count || words[^1].EndsWith('…')) _tips.Add((r, row.Tip.Length > 0 ? row.Tip : row.Left));
+                string whole = plain ? row.Left : $"{row.Left}: {row.Right}";
+                if (row.Tip.Length > 0 || cut) _tips.Add((r, !cut ? row.Tip : row.Tip.Length > 0 ? $"{whole}\n{row.Tip}" : whole));
                 if (row.Pick != null) _picks.Add((r, row.Pick));
                 used += lines;
             }

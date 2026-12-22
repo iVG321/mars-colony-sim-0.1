@@ -18,6 +18,7 @@ public sealed partial class Colony
 
     // ---- per tick (the inputs phase sets them; saved with the tick's picture, so a loaded game shows the same sky)
     double _insolation = 1;                        // share of clear-sky sunlight reaching the ground now
+    [NotSaved] bool StormHold;                     // the dust's part of it (a driverless vehicle drives on through a flare)
     bool _outsideHold;                             // outside work holds now
 
     void InitStorm()
@@ -113,7 +114,8 @@ public sealed partial class Colony
         if (ins < 1 != _insolation < 1) Note(ins < 1 ? LogKind.StormOn : LogKind.StormOver);
         StormReportStep(_insolation < 1, ins < 1);
         _insolation = ins;
-        _outsideHold = ins < holdBelow || FlareHold;
+        StormHold = ins < holdBelow;
+        _outsideHold = StormHold || FlareHold;
     }
 
     /// <summary>How much faster panels gather dust now: 1 in clear air, up to 1 + the storm's gain at its peak.</summary>

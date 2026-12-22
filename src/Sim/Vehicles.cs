@@ -127,6 +127,90 @@ public sealed partial class Colony
         _vPlan = (Task<DrivePath>?[])o._vPlan.Clone();   // and so is a plan under way (its answer is the same for both)
         _cars = o._cars; _routeMax = o._routeMax;
         CopyHaul(o);
+        CopyRoads(o);
+    }
+
+    // =============================================================================================
+    // vehicles that come and go with their pad (a vehicle_dock special that brings one: the driverless hauler's)
+    // =============================================================================================
+
+    /// <summary>Keeps the rows in <paramref name="keep"/> (in that order) of a per-vehicle array of <paramref name="per"/> entries each, and adds
+    /// <paramref name="add"/> rows of <paramref name="fill"/>.</summary>
+    static T[] Rows<T>(T[] a, List<int> keep, int add, int per, T fill)
+    {
+        var b = new T[(keep.Count + add) * per];
+        for (int k = 0; k < keep.Count; k++) for (int q = 0; q < per; q++) b[k * per + q] = keep[k] * per + q < a.Length ? a[keep[k] * per + q] : fill;
+        for (int q = keep.Count * per; q < b.Length; q++) b[q] = fill;
+        return b;
+    }
+
+    void VehicleRows(List<int> keep, int add)
+    {
+        int max = _routeMax > 0 ? _routeMax : _routeMax = (int)VR.Need("route_max_points"), nr = M.ResId.Length;
+        _vKind = Rows(_vKind, keep, add, 1, ""); _vId = Rows(_vId, keep, add, 1, ""); _vHome = Rows(_vHome, keep, add, 1, ""); _vAt = Rows(_vAt, keep, add, 1, "");
+        _vSite = Rows(_vSite, keep, add, 1, 0); _vCharge = Rows(_vCharge, keep, add, 1, 0.0); _vMode = Rows(_vMode, keep, add, 1, VParked); _vTrip = Rows(_vTrip, keep, add, 1, TripNone);
+        _vDriver = Rows(_vDriver, keep, add, 1, -1); _vAboard = Rows(_vAboard, keep, add, 1, false);
+        _vX = Rows(_vX, keep, add, 1, 0.0); _vY = Rows(_vY, keep, add, 1, 0.0); _vH = Rows(_vH, keep, add, 1, 0.0);
+        _vRoute = Rows(_vRoute, keep, add, max * 2, 0.0); _vRouteN = Rows(_vRouteN, keep, add, 1, 0);
+        _vLx = Rows(_vLx, keep, add, 1, 0.0); _vLy = Rows(_vLy, keep, add, 1, 0.0); _vLh = Rows(_vLh, keep, add, 1, 0.0); _vLt = Rows(_vLt, keep, add, 1, 0.0);
+        _vLRev = Rows(_vLRev, keep, add, 1, 0.0); _vLDone = Rows(_vLDone, keep, add, 1, 0.0); _vLHome = Rows(_vLHome, keep, add, 1, false); _vLPoints = Rows(_vLPoints, keep, add, 1, false);
+        _vLPx = Rows(_vLPx, keep, add, 1, 0.0); _vLPy = Rows(_vLPy, keep, add, 1, 0.0); _vOdo = Rows(_vOdo, keep, add, 1, 0.0); _vWhy = Rows(_vWhy, keep, add, 1, (byte)0);
+        _vTx = Rows(_vTx, keep, add, 1, 0.0); _vTy = Rows(_vTy, keep, add, 1, 0.0); _vRdCell = Rows(_vRdCell, keep, add, 1, -1);
+        _vCargo = Rows(_vCargo, keep, add, nr, 0.0); _vHaul = Rows(_vHaul, keep, add, 1, HaulNone); _vHaulFrom = Rows(_vHaulFrom, keep, add, 1, ""); _vHaulTo = Rows(_vHaulTo, keep, add, 1, "");
+        _vHaulT = Rows(_vHaulT, keep, add, 1, 0.0); _vSamples = Rows(_vSamples, keep, add, 1, 0);
+        _vPath = Rows(_vPath, keep, add, 1, null); _vPlan = Rows(_vPlan, keep, add, 1, null);
+        for (int i = 0; i < _cRide.Length; i++) if (_cRide[i] >= 0) _cRide[i] = keep.IndexOf(_cRide[i]);
+        if (_trackXY.Length == 0) _trackXY = new double[(int)VR.Need("track_max_points") * 2];
+    }
+
+    /// <summary>A pad that brings a vehicle stands: the vehicle is on it, charged. Its mass is the kit's (the ledger counts it in the building).</summary>
+    void AddVehicle(string kind, int pad)
+    {
+        var m = M;
+        int v = VehicleCount, n = 1;
+        while (Array.IndexOf(_vId, $"{kind}-{n}") >= 0) n++;
+        VehicleRows(Enumerable.Range(0, v).ToList(), 1);
+        _vKind[v] = kind; _vId[v] = $"{kind}-{n}"; _vHome[v] = m.BId[pad]; _vSite[v] = m.BSite[pad];
+        _vCharge[v] = BatteryJ(m.Data.Vehicles[kind]); _vE0 += _vCharge[v];
+        Dock(v, pad);
+        _vTx[v] = _vX[v]; _vTy[v] = _vY[v];
+        WarmDriveMaps();
+    }
+
+    /// <summary>The vehicle that came with pad b (its home, of the kind the pad brings), or -1.</summary>
+    int BroughtBy(int b)
+    {
+        if (M.Data.Buildings[M.BKind[b]].Special?.Brings is not { } kind) return -1;
+        for (int v = 0; v < VehicleCount; v++) if (_vKind[v] == kind && _vHome[v] == M.BId[b]) return v;
+        return -1;
+    }
+
+    /// <summary>Its pad is coming down: is vehicle v home, to go back in the crate with it? One standing out on the map with nothing to do is called in.</summary>
+    bool HomeToPack(int v)
+    {
+        if (IdleAtHome(v)) return true;
+        if (_vMode[v] == VOut && _vHaul[v] == HaulNone && _vTrip[v] != TripHome && (_vAboard[v] || KindOf(v).Seat == null)) { _vTrip[v] = TripHome; _vRouteN[v] = 0; _vWhy[v] = 0; StartLeg(v, _time); }
+        return false;
+    }
+
+    /// <summary>Its pad is taken down: the vehicle goes back in the kit. What it carries goes to the base's stores (spilled if they are full), its charge is lost.</summary>
+    void RemoveVehicle(int v)
+    {
+        var m = M; int nr = m.ResId.Length;
+        for (int r = 0; r < nr; r++)
+        {
+            double kg = _vCargo[v * nr + r];
+            if (kg <= 0) continue;
+            int n = m.SiteNet[_vSite[v], r];
+            double put = Math.Min(kg, m.NetFinite[n] ? Math.Max(0, m.NetCap[n] - NetLevelNow(n)) : 0);
+            if (put > 0) PutInNetByRoom(n, put);
+            if (kg > put) _vented[_spillVent] += kg - put;
+            _haulTippedKg += kg; _vCargo[v * nr + r] = 0;
+        }
+        SitesBroughtHome(v); // what a known site gave is unloaded first (Expeditions.cs)
+        _vELoss += _vCharge[v]; _vCharge[v] = 0;
+        var keep = Enumerable.Range(0, VehicleCount).Where(u => u != v).ToList();
+        VehicleRows(keep, 0);
     }
 
     int VehicleCount => _vKind.Length;
@@ -225,8 +309,11 @@ public sealed partial class Colony
 
     bool NearHome(int v)
     {
-        int b = Array.IndexOf(M.BId, _vHome[v]);
-        return b >= 0 && Math.Abs(_vX[v] - M.BX[b]) + Math.Abs(_vY[v] - M.BY[b]) < 80;
+        bool By(int b) => Math.Abs(_vX[v] - M.BX[b]) + Math.Abs(_vY[v] - M.BY[b]) < 80;
+        if (Array.IndexOf(M.BId, _vHome[v]) is var own and >= 0 && By(own)) return true;
+        // every pad taken: it parks by the first of its site's, which may be across the base from its own
+        for (int k = 0; k < M.DkBuilding.Length; k++) if (M.DkSite[k] == _vSite[v] && By(M.DkBuilding[k])) return true;
+        return false;
     }
 
     // =============================================================================================
@@ -254,6 +341,7 @@ public sealed partial class Colony
             double put = Math.Min(g * eta, room);
             _vCharge[v] += put; _vEIn += g; _vELoss += g - put;
         }
+        GradeRoads(tEnd);
         HaulStep(tEnd);
         for (int v = 0; v < nv; v++)
         {
@@ -268,8 +356,8 @@ public sealed partial class Colony
                     DriveOn(v, tEnd);
                     break;
                 case VOut:
-                    // loading or tipping on a haul (Haul.cs)
-                    if (_vTrip[v] == TripHaul && _vHaul[v] is HaulLoad or HaulTip) { if (_vAboard[v] || driverless) HaulWork(v, tEnd); break; }
+                    // loading, tipping or working out there on a haul (Haul.cs, FieldWork.cs)
+                    if (_vTrip[v] == TripHaul && _vHaul[v] is HaulLoad or HaulTip or HaulPack or HaulUnload or HaulSite) { if (_vAboard[v] || driverless) HaulWork(v, tEnd); break; }
                     // a known site worked out: home with what came of it (Expeditions.cs)
                     if (WorkSite(v, m.Dt)) { _vTrip[v] = TripHome; _vWhy[v] = 0; StartLeg(v, _time); break; }
                     // waiting out on the map with its driver: home at their bedtime, or on to a new trip
@@ -316,11 +404,11 @@ public sealed partial class Colony
             var pd = m.Data.Buildings[m.BKind[pb]];
             rev = pd.FootprintD - (pd.Special?.Need("bay_m") ?? 0) / 2 + car.R * 0.25;
         }
-        if (_vTrip[v] == TripHaul && _vHaul[v] is not (HaulOut or HaulDrop)) { _vHaul[v] = HaulNone; _vTrip[v] = TripHome; }
+        if (_vTrip[v] == TripHaul && _vHaul[v] is not (HaulOut or HaulDrop or HaulPackOut or HaulKitOut)) { _vHaul[v] = HaulNone; _vTrip[v] = TripHome; }
         if (_vTrip[v] == TripHaul)
         {
-            // a haul's leg: to the pickup, or to the building it tips into, stopping beside it
-            int hb = Array.IndexOf(m.BId, _vHaul[v] == HaulOut ? _vHaulFrom[v] : _vHaulTo[v]);
+            // a haul's leg: to the pickup (or the pad a kit is on), or to the building it tips into (or the site), stopping beside it
+            int hb = Array.IndexOf(m.BId, _vHaul[v] is HaulOut or HaulPackOut ? _vHaulFrom[v] : _vHaulTo[v]);
             if (hb < 0) { _vHaul[v] = HaulNone; _vTrip[v] = TripHome; }
             else { var (sx, sy) = HaulSpot(v, hb); _vRoute[v * max * 2] = sx; _vRoute[v * max * 2 + 1] = sy; _vRouteN[v] = 1; }
         }
@@ -424,7 +512,8 @@ public sealed partial class Colony
         double slope = KindOf(v).Drive.Need("max_slope_deg");
         var start = new Pose(_vLx[v], _vLy[v], _vLh[v]);
         double rev = _vLRev[v];
-        return () => RoutePlanner.Plan(m.Drive(slope), car, start, rev, pts, dock);
+        var roads = Roads();
+        return () => RoutePlanner.Plan(m.Drive(slope), car, start, rev, pts, dock, roads);
     }
 
     DrivePath PathOf(int v)
@@ -514,8 +603,11 @@ public sealed partial class Colony
         return _vCharge[v] - reserve >= HomeJ(v, _vX[v], _vY[v]);
     }
 
-    /// <summary>Battery energy (J) to drive home from (x, y): the home pad's shared field, times rules.home_detour, at the flat rate.</summary>
-    double HomeJ(int v, double x, double y)
+    /// <summary>Battery energy (J) to drive home from (x, y), at the flat rate on loose ground.</summary>
+    double HomeJ(int v, double x, double y) => HomeM(v, x, y) * CarFor(v).FlatJPerM / Eta(KindOf(v));
+
+    /// <summary>The drive home from (x, y) in metres: the home pad's shared field, times rules.home_detour. On loose ground: what a road saves is margin.</summary>
+    double HomeM(int v, double x, double y)
     {
         var m = M;
         var def = KindOf(v);
@@ -528,7 +620,7 @@ public sealed partial class Colony
         var f = map.Field(goal);
         int c = map.CoarseCell(x, y);
         double dist = c >= 0 && !float.IsPositiveInfinity(f[c]) ? f[c] : Math.Sqrt((x - dk.MouthX) * (x - dk.MouthX) + (y - dk.MouthY) * (y - dk.MouthY));
-        return (dist * VR.Need("home_detour") + m.Data.Buildings[m.BKind[b]].FootprintD) * CarFor(v).FlatJPerM / Eta(def);
+        return dist * VR.Need("home_detour") + m.Data.Buildings[m.BKind[b]].FootprintD;
     }
 
     void EndLeg(int v, DrivePath path, double tEnd)
@@ -558,7 +650,8 @@ public sealed partial class Colony
         // a haul: it loads or tips here (Haul.cs)
         if (_vTrip[v] == TripHaul)
         {
-            _vMode[v] = VOut; _vHaul[v] = _vHaul[v] == HaulOut ? HaulLoad : HaulTip; _vHaulT[v] = tEnd;
+            _vMode[v] = VOut; _vHaulT[v] = tEnd;
+            _vHaul[v] = _vHaul[v] switch { HaulOut => HaulLoad, HaulPackOut => HaulPack, HaulKitOut => HaulUnload, _ => HaulTip };
             return;
         }
         // a spot: it waits there with its driver
@@ -638,6 +731,7 @@ public sealed partial class Colony
         for (int k = k0; k <= Math.Min(k1 + 1, p.Count - 1); k++)
         {
             double x = k <= k1 ? p.X[k] : now.X, y = k <= k1 ? p.Y[k] : now.Y;
+            Wear(v, x, y);
             if ((x - _vTx[v]) * (x - _vTx[v]) + (y - _vTy[v]) * (y - _vTy[v]) >= spacing * spacing)
             {
                 Track(x, y);
@@ -721,6 +815,12 @@ public sealed partial class Colony
     void VehiclesRelayout()
     {
         WarmDriveMaps();
+        ReplanLegs();
+    }
+
+    /// <summary>Every leg under way planned again from where its vehicle is now: the layout changed, or the worn ground was graded.</summary>
+    void ReplanLegs()
+    {
         if (_vPath.Length != VehicleCount) Array.Resize(ref _vPath, VehicleCount);   // a loaded colony placing before its first tick (crashed on main too)
         for (int v = 0; v < VehicleCount; v++)
         {
@@ -771,9 +871,12 @@ public sealed partial class Colony
                 Route = route, Trip = (VehicleTrip)_vTrip[v], Moving = _vMode[v] == VDriving, Docked = _vMode[v] == VDocked, PadId = _vAt[v].Length > 0 ? _vAt[v] : null,
                 Path = path, PathStartS = _vLt[v], ArriveS = path != null ? _vLt[v] + path.Duration : double.NaN,
                 ReachBatteryM = battReach, ReachDarkM = darkReach, ToDarkS = toDarkS, OdometerM = _vOdo[v],
-                HomeX = home >= 0 ? m.BX[home] : _vX[v], HomeY = home >= 0 ? m.BY[home] : _vY[v],
+                HomePad = _vHome[v], HomeX = home >= 0 ? m.BX[home] : _vX[v], HomeY = home >= 0 ? m.BY[home] : _vY[v],
                 Model = def.Model, LengthM = def.FootprintD, WidthM = def.FootprintW, Last = (VehicleWord)_vWhy[v],
-                CargoKg = CargoKg(v), CargoCapKg = CargoCap(v),
+                CargoKg = CargoKg(v), CargoCapKg = CargoCap(v), CargoRes = CargoTop(v) is var ct and >= 0 ? m.ResId[ct] : null,
+                CargoName = CargoTop(v) is var cn and >= 0 ? m.Data.Resources[m.ResId[cn]].Name : null,
+                Waits = HaulWaitWords(v), KeepsToTracks = def.KeepsToTracks, DrivesAtNight = def.DrivesAtNight,
+                TrackShare = path != null && Roads() is { } rd2 ? rd2.ShareOn(path, (int)VR.Need("track_stage")) : double.NaN,
                 HaulFrom = _vHaul[v] != HaulNone ? _vHaulFrom[v] : null, HaulTo = _vHaul[v] != HaulNone ? _vHaulTo[v] : null,
             });
         }
@@ -813,7 +916,7 @@ public sealed partial class Colony
         var home = s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var bd) && bd.Special?.Kind == "vehicle_dock" && b.Id == (vs.PadId ?? "")) ??
                    s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var bd) && bd.Special?.Kind == "vehicle_dock");
         DockTarget? dock = home != null ? RoutePlanner.DockOf(data.Buildings[home.Kind], home.X, home.Y, home.RotDeg) : null;
-        var path = RoutePlanner.Plan(map, car, new Pose(vs.X, vs.Y, vs.Heading), rev, points, dock);
+        var path = RoutePlanner.Plan(map, car, new Pose(vs.X, vs.Y, vs.Heading), rev, points, dock, s.Roads);
         double eta = def.Battery is { } b2 ? Math.Sqrt(b2.Need("round_trip")) : 1;
         double used = path.Energy / eta;
         double left = vs.ChargeJ - used;
@@ -821,7 +924,7 @@ public sealed partial class Colony
         double margin = rules.Need("dark_margin_h") / 24 * s.SolS;
         return new RouteCostSnap(true, path.Length, path.Duration, vs.CapacityJ > 0 ? left / vs.CapacityJ : 1, left >= reserve || vs.CapacityJ <= 0,
             path.Duration <= vs.ToDarkS - margin, path.Through, path.Reached, path)
-        { ToDarkS = vs.ToDarkS, BackSol = (s.TimeS + path.Duration) / s.SolS };
+        { ToDarkS = vs.ToDarkS, BackSol = (s.TimeS + path.Duration) / s.SolS, TrackShare = s.Roads?.ShareOn(path, (int)rules.Need("track_stage")) ?? 0 };
     }
 
     /// <summary>The driving map for a snapshot's buildings (the view's route card): the same rule the sim's model uses.</summary>

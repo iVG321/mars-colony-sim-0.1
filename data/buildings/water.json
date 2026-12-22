@@ -121,6 +121,37 @@
     ]
   },
 
+  "ice_well": {
+    "header": {
+      "name": "Ice well",
+      "footprint": [8, 6],
+      "clearance": { "all": 2, "homes": 25 },
+      "own_grid": true, "power_reach_m": 25,
+      "digs": "buried_glacier",
+      "build_cost": { "kit_kg": 500, "crates": 5, "crew_hours": 20, "crew": 2, "power_kw": 0 },
+      "build_note": "Kit 500 kg: the derrick (80 kg), hot drill string, down-hole heaters and pump (200 kg), an insulated 5 t bladder tank with its trace heating (220 kg). Splits are placeholders; the old well weighed 3 t of Mars steel for ten times the flow. 20 crew-hours: melt the hole down to the ice, lower the pump (the old 40 h was for that bigger one). No tools power: it is past the cables. power_reach_m: how far its own cables run to the panels, batteries or reactor beside it (lever)",
+      "menu": "water",
+      "blurb": "Melts a pool deep in the buried ice sheet and pumps it up. It has no power of its own: place panels, a battery or a reactor beside it. Water comes home by rover",
+      "unlock": "im3",
+      "model": "ice_well",
+      "source": "A Rodwell, as at Amundsen-Scott South Pole station and Camp Century: a hot drill melts down into clean ice, a heated pool grows there and is pumped (Hoffman, Andrews and Watts, Mars Rodwell studies, NASA/TM-2016-219288 and AIAA 2017). 0.63 kWh per kg of water (old ice_well, from NTRS 20170002074): warming ice from about 200 K (0.12 kWh/kg) and melting it (0.093) is a third of it, the rest warms the ice round the pool. The sheet's own water is clean enough after the well's filters; its dust settles in the pool, so only ice leaves the ground. Sheets of 80-170 m under metres of cover: Stuurman et al. 2016 (Utopia), Dundas et al. 2018, Morgan et al. 2021"
+    },
+    "parts": [
+      { "part": "converter", "name": "Pool heater", "law": "fixed", "keeps": 1, "band": "homes",
+        "in": { "power_kw": 5 }, "out": {},
+        "note": "keeps: it puts back the heat the pool loses, before the pump gets any power, and melts the pool through again after it froze. Its band is homes so a battery keeps its last share for it" },
+      { "part": "converter", "name": "Drill heater and pump", "law": "fixed",
+        "in": { "power_kw": 6.3, "intake_buried_glacier_kg_h": 10 }, "out": { "water_clean_kg_h": 10 },
+        "note": "0.63 kWh per kg at up to 10 kg/h, as far as the power beside it reaches. A tenth of the old well's 100 kg/h and 63 kW (lever: one 6.7 kW reactor runs it round the clock, fourteen solar tiles and a battery about half of that; a bigger colony places more wells)" },
+      { "part": "store", "resource": "water_clean", "capacity_kg": 5000, "haul_out": 1,
+        "note": "The insulated tank: five trailers, or one load of the driverless hauler (placeholder). Rovers load from here; full, the well waits and keeps its pool warm" },
+      { "part": "wear", "of": "Drill heater and pump", "life_run_h": 8000, "spares_kg": 40, "repair_h": 3,
+        "note": "About 500 sols of its run hours. A driver brings the spares. Placeholder" }
+    ],
+    "special": { "kind": "melt_pool", "pool_kg": 300, "loss_kw": 0.5, "pool_area_m2": 12, "depth_scale_m": 60,
+      "note": "The water it keeps liquid (placeholder): losing 0.5 kW to the ice round it (placeholder), 300 kg freeze solid in 56 h (300 kg x 333.55 kJ/kg / 0.5 kW), so a night does no harm and two sols without power do. pool_area_m2: a pool about 4 m across, so 1 t of water sinks it 0.1 m (placeholder). depth_scale_m: at this depth the same power brings up half (old deposits.sheet_depth_scale)" }
+  },
+
   "soil_oven": {
     "header": {
       "name": "Soil oven",

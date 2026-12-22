@@ -1,5 +1,26 @@
 {
   "_about": "Vehicle family (vehicles design step 3): where vehicles stand and charge. The vehicles themselves are in data/vehicles.json.",
+
+  "auto_hauler_pad": {
+    "header": {
+      "name": "Driverless hauler",
+      "footprint": [6, 30],
+      "clearance": { "all": 1 },
+      "ports": ["power"],
+      "build_cost": { "steel_kg": 1500, "parts_kg": 500, "spares_kg": 80, "crew_hours": 40, "crew": 2, "power_kw": 1.0 },
+      "build_note": "Built on Mars: 2 t of Mars steel (1,500 kg plate for the frame, bin and pad, 500 kg of parts) and two spares for its Earth core, the drive motors and the battery controller (old hauler_kit: 2,000 kg steel, 2 spares). 40 crew-hours: old 24 h to bolt it together and some of the 60 h in the shop, the rest is in the parts (placeholder)",
+      "menu": "power",
+      "unlock": "auto",
+      "blurb": "A 5 t hauler with no seat, welded from Mars steel, and the pad it charges on. It fetches loads by itself, day and night, but only along a worn track: drive the way with a rover first",
+      "model": "charging_pad",
+      "source": "Vehicles design step 8 (Ivo 12-20: driverless haulers are a later unlock). It repeats a taught route, as mine haul trucks do on mapped haul roads (Komatsu and Caterpillar autonomous haulage, since 2008) and as visual teach and repeat showed for rovers (Furgale and Barfoot 2010, J Field Robotics 27)"
+    },
+    "parts": [
+      { "part": "conduit", "resource": "power", "note": "The charging cable from the colony's power net to the vehicle on the bay" }
+    ],
+    "special": { "kind": "vehicle_dock", "brings": "auto_hauler", "charge_kw": 3, "bay_m": 8, "yard_m": 20, "note": "yard_m: clear ground at the open end, for a vehicle to back out and turn (lever, a turning circle and a bit). brings: the vehicle (data/vehicles.json) that comes in the kit; it stands on the pad when the pad is built and goes back in the crate with it" }
+  },
+
   "charging_pad": {
     "header": {
       "name": "Charging pad", "low": true,
@@ -17,6 +38,6 @@
     "parts": [
       { "part": "conduit", "resource": "power", "note": "The charging cable from the colony's power net to the vehicle on the bay" }
     ],
-    "special": { "kind": "vehicle_dock", "charge_kw": 3, "bay_m": 8, "note": "charge_kw: most the post gives (the vehicle's own charge_kw may be less). Its draw is the spine's band_of.rover_charging (life support). bay_m: the bay at the north end (before the turn) where the vehicle stands, nose in" }
+    "special": { "kind": "vehicle_dock", "charge_kw": 3, "bay_m": 8, "yard_m": 20, "note": "yard_m: clear ground at the open end, for a vehicle to back out and turn (lever, a turning circle and a bit). charge_kw: most the post gives (the vehicle's own charge_kw may be less). Its draw is the spine's band_of.rover_charging (life support). bay_m: the bay at the north end (before the turn) where the vehicle stands, nose in" }
   }
 }

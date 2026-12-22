@@ -362,7 +362,7 @@ public sealed partial class Colony
         // a source of site materials (the cargo pad's kits, a store): the oldest site that wants a load from it
         for (int ww = 0; ww < m.WorkCount; ww++)
         {
-            if (m.WDown[ww]) continue;
+            if (m.WDown[ww] || m.BRide[m.WBuilding[ww]]) continue;
             int q = HaulPick(ww, b);
             if (q < 0) continue;
             _mHaulers[q]++; _cMat[i] = q;

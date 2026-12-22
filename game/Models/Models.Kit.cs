@@ -62,6 +62,7 @@ public static partial class Models
                 "water_tank" => WaterTankFarm,
                 "dig_site" => DigSite,             // hauling and digging (Models.Water.cs)
                 "soil_oven" => SoilOven,
+                "ice_well" => IceWell,
                 "inflatable" => Inflatable,        // the habitat ladder (Models.Homes.cs)
                 "buried_home" => BuriedHome,
                 "tube" => Tube,

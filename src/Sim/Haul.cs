@@ -40,6 +40,7 @@ public sealed partial class Colony
     {
         _vCargo = (double[])o._vCargo.Clone(); _vHaul = (byte[])o._vHaul.Clone();
         _vHaulFrom = (string[])o._vHaulFrom.Clone(); _vHaulTo = (string[])o._vHaulTo.Clone(); _vHaulT = (double[])o._vHaulT.Clone();
+        _packAsk = (double[])o._packAsk.Clone(); _packBy = (int[])o._packBy.Clone();
         _haulLoadedKg = o._haulLoadedKg; _haulTippedKg = o._haulTippedKg;
     }
 
@@ -140,6 +141,8 @@ public sealed partial class Colony
             _vCargo[v * nr + m.SRes[m.HsStore[h]]] += g;
             _haulLoadedKg += g;
         }
+        ClearWaits();
+        FieldWants(tEnd);
         HaulWants(tEnd);
         RetryHome(tEnd);
         PadWants(tEnd);
@@ -150,14 +153,18 @@ public sealed partial class Colony
     {
         var m = M;
         int nr = m.ResId.Length;
+        if (FieldStage(_vHaul[v])) { FieldStep(v, tEnd); return; }
         var cargo = KindOf(v).Cargo!;
         double waitS = VR.Need("haul_wait_h") * 3600;
         if (_vHaul[v] == HaulLoad)
         {
             int b = Array.IndexOf(m.BId, _vHaulFrom[v]);
             bool full = CargoKg(v) >= cargo.Need("capacity_kg") - 1e-6;
-            bool empty = b < 0 || PileKg(b) <= 1e-6;
+            // empty: under half a tick's loading (a machine that still runs adds a little every tick)
+            bool empty = b < 0 || PileKg(b) <= Math.Max(1e-6, cargo.Need("load_kg_h") / 3600 * m.Dt / 2);
             if (!full && !empty && tEnd - _vHaulT[v] < waitS) return;
+            // the driver finishes what they are at out here (a panel to wipe) if the day allows
+            if (b >= 0 && HasDriver(v) && WorkThere(b) && !HomeTime(v, tEnd)) return;
             if (CargoKg(v) <= 1e-6) { EndHaul(v, tEnd); return; }
             _vHaul[v] = HaulDrop; _vHaulT[v] = tEnd;
             int to = Array.IndexOf(m.BId, _vHaulTo[v]);
@@ -176,15 +183,15 @@ public sealed partial class Colony
                     double have = _vCargo[v * nr + r];
                     if (have <= 0) continue;
                     int n = m.SiteNet[_vSite[v], r];
-                    double room = m.NetFinite[n] ? Math.Max(0, m.NetCap[n] - NetLevelNow(n)) : 0;
-                    double put = Math.Min(Math.Min(have, amount * have / held), room);
+                    double put = Math.Min(Math.Min(have, amount * have / held), TipRoom(n));
                     if (put <= 0) continue;
                     PutInNetByRoom(n, put);
                     _vCargo[v * nr + r] -= put; moved += put;
                 }
             _haulTippedKg += moved;
             if (CargoKg(v) > 1e-6 && (moved > 0 || tEnd - _vHaulT[v] < waitS)) return;
-            if (CargoKg(v) <= 1e-6) SamplesFromDigTrip();   // the load's cores (Tech.cs)
+            // a load of dug ground brings its cores (Tech.cs); a tank of water has none
+            if (CargoKg(v) <= 1e-6 && Array.IndexOf(m.BId, _vHaulFrom[v]) is var dug and >= 0 && m.Data.Buildings[m.BKind[dug]].SplitWater != null) SamplesFromDigTrip();
             EndHaul(v, tEnd);
         }
     }
@@ -197,46 +204,64 @@ public sealed partial class Colony
         StartLeg(v, tEnd);
     }
 
+    // the pickups of this layout, each once, and what each holds when full
+    [NotSaved] Model? _puFor;
+    [NotSaved] int[] _puB = Array.Empty<int>();
+    [NotSaved] double[] _puCap = Array.Empty<double>();
+
+    void Pickups()
+    {
+        if (ReferenceEquals(_puFor, M)) return;
+        var m = M; _puFor = m;
+        _puB = m.HsBuilding.Distinct().ToArray();
+        _puCap = _puB.Select(b => { double c = 0; for (int k = 0; k < m.HsStore.Length; k++) if (m.HsBuilding[k] == b) c += m.SCap[m.HsStore[k]]; return c; }).ToArray();
+    }
+
     /// <summary>Hauls: each idle cargo vehicle at home, by day, with charge and daylight for the trip, takes the fullest pickup nobody else is
     /// on that holds rules.haul_trigger of its load, if the site has room for the load.</summary>
     void HaulWants(double tEnd)
     {
         var m = M;
-        if (m.HsStore.Length == 0 || _outsideHold) return;
-        double hour = LocalHourAt(tEnd);
-        if (IsNight(hour)) return;
+        // a flare's hold is for people: a driverless vehicle drives on through it; a dust storm holds them all
+        bool crewHeld = _outsideHold;
+        if (crewHeld && !(FlareHold && !StormHold)) return;
+        bool night = IsNight(LocalHourAt(tEnd));
         int nr = m.ResId.Length;
-        double sols = tEnd / m.SolS;
-        double toDarkS = Rates.HoursToDark(m.Data, sols, hour, VR.Need("dark_sun_deg")) / 24 * m.SolS - VR.Need("dark_margin_h") / 24 * m.SolS;
-        for (int v = 0; v < VehicleCount; v++)
+        Pickups();
+        double toDarkS = double.NaN;
+        for (int turn = 0; turn < 2 * VehicleCount; turn++)
         {
+            // the driverless ones pick first: a load they can fetch is a day a driver keeps
+            int v = turn % VehicleCount;
             var def = KindOf(v);
-            if (def.Cargo is not { } cargo || _vTrip[v] != TripNone || _vDriver[v] >= 0) continue;
-            if (!(_vMode[v] == VDocked || (_vMode[v] == VParked && NearHome(v)))) continue;
+            if (def.Seat == null != turn < VehicleCount || night && !def.DrivesAtNight) continue;
+            if (def.Cargo is not { } cargo || !IdleAtHome(v) || LateBlocked(v, tEnd) || crewHeld && def.Seat != null) continue;
+            if (def.Seat == null && (Array.IndexOf(m.BId, _vHome[v]) is var pad && (pad < 0 || m.BDock[pad] < 0 || Stopped(pad)))) continue;   // its pad is coming down, or switched off
             double cap = cargo.Need("capacity_kg");
             double room = Math.Max(0, cap - CargoKg(v));
-            double trigger = VR.Need("haul_trigger");
-            if (CargoKg(v) >= trigger * cap)
+            double trigger = cargo.Get("haul_trigger", VR.Need("haul_trigger"));
+            if (CargoKg(v) >= trigger * cap || CargoKg(v) > 1 && !TopsUp(v))
             {
-                // a load still aboard (a haul that could not finish): straight to where it fits
+                // a load still aboard (a haul that could not finish, a kit its site no longer wants): straight to where it fits. A smaller rest
+                // rides along only if something out there tops it up: one kind of load in the trailer at a time
                 int drop = DropFor(v, r => _vCargo[v * nr + r] > 0, out double free);
-                if (drop < 0 || free < trigger * CargoKg(v)) continue;
+                if (drop < 0 || free < trigger * CargoKg(v)) { Waits(v, WaitTrailer, 0); continue; }
                 _vTrip[v] = TripHaul; _vHaul[v] = HaulDrop; _vHaulFrom[v] = ""; _vHaulTo[v] = m.BId[drop]; _vHaulT[v] = tEnd; _vWhy[v] = 0;
                 if (def.Seat == null) StartLeg(v, tEnd);
                 continue;
             }
             int best = -1; double bestPile = 0;
-            for (int h = 0; h < m.HsStore.Length; h++)
+            for (int h = 0; h < _puB.Length; h++)
             {
-                int b = m.HsBuilding[h];
-                if (b == best || m.BSite[b] != _vSite[v] || Stopped(b)) continue;
-                double pile = PileKg(b);
-                double pileCap = 0;
-                for (int k = 0; k < m.HsStore.Length; k++) if (m.HsBuilding[k] == b) pileCap += m.SCap[m.HsStore[k]];
-                if (pile < trigger * Math.Min(room, pileCap) || pile <= bestPile) continue;
+                int b = _puB[h];
+                if (m.BSite[b] != _vSite[v] || Stopped(b)) continue;
+                double pile = PileKg(b), pileCap = _puCap[h];
+                if (pile < trigger * Math.Min(room, pileCap) || pile <= bestPile || !SameLoad(v, b)) continue;
+                if (def.KeepsToTracks && !TrackLeads(v, b)) { if (_vWait.Length <= v || _vWait[v] == WaitNone) Waits(v, WaitTrack, b); continue; }
                 bool taken = false;
                 for (int u = 0; u < VehicleCount && !taken; u++) taken = u != v && _vTrip[u] == TripHaul && _vHaulFrom[u] == m.BId[b];
-                if (taken) continue;
+                // a driver leaves it to a driverless hauler that can fetch it: that is a day at home
+                if (taken || def.Seat != null && DriverlessServes(b)) continue;
                 best = b; bestPile = pile;
             }
             if (best < 0) continue;
@@ -244,21 +269,70 @@ public sealed partial class Colony
             var pileRes = new HashSet<int>();
             for (int h = 0; h < m.HsStore.Length; h++) if (m.HsBuilding[h] == best) pileRes.Add(m.SRes[m.HsStore[h]]);
             int to = DropFor(v, r => pileRes.Contains(r), out double netRoom);
-            if (to < 0 || netRoom < trigger * load) continue;
-            // the trip's cost, out empty and back loaded: the straight line times the weave, both ways; daylight and battery for it
+            if (to < 0 || netRoom < trigger * load) { Waits(v, WaitRoom, best); continue; }
+            // the trip's cost, out empty and back loaded: the straight line times the weave (a far site: the way round the rims), both ways; daylight and battery for it
             var (sx, sy) = HaulSpot(v, best);
-            double d = Math.Sqrt((sx - _vX[v]) * (sx - _vX[v]) + (sy - _vY[v]) * (sy - _vY[v])) * VR.Need("home_detour");
+            double d = m.BRide[best] ? HomeM(v, sx, sy) : Math.Sqrt((sx - _vX[v]) * (sx - _vX[v]) + (sy - _vY[v]) * (sy - _vY[v])) * VR.Need("home_detour");
             var empty = CarFor(v);
             double trailer = cargo.Get("trailer_kg", 0);
             var full = new RoutePlanner.Car(def, VR, m.Data.Law("mars_gravity"), trailer + load);
             double eta = Eta(def);
             double needJ = d * (empty.FlatJPerM + full.FlatJPerM) / eta;
             double timeS = 2 * d / empty.Speed + load / cargo.Need("load_kg_h") * 3600 + load / cargo.Need("unload_kg_h") * 3600;
-            if (def.Battery != null && _vCharge[v] - VR.Need("reserve_frac") * BatteryJ(def) < needJ) continue;
-            if (timeS > toDarkS) continue;
+            if (def.Battery != null && _vCharge[v] - VR.Need("reserve_frac") * BatteryJ(def) < needJ) { Waits(v, WaitCharge, best); continue; }
+            if (double.IsNaN(toDarkS)) toDarkS = ToDarkS(tEnd);
+            if (timeS > toDarkS && !def.DrivesAtNight) { Waits(v, WaitDark, best); continue; }
+            if (_vWait.Length > v) _vWait[v] = WaitNone;
             _vTrip[v] = TripHaul; _vHaul[v] = HaulOut; _vHaulFrom[v] = m.BId[best]; _vHaulTo[v] = m.BId[to]; _vHaulT[v] = tEnd; _vWhy[v] = 0;
             if (def.Seat == null) StartLeg(v, tEnd);
         }
+    }
+
+    /// <summary>A driverless hauler of the site can fetch from pickup b: its pad is on, its last trip got through, and a track leads there.</summary>
+    bool DriverlessServes(int b)
+    {
+        for (int u = 0; u < VehicleCount; u++)
+        {
+            var def = KindOf(u);
+            if (def.Seat != null || def.Cargo == null || _vSite[u] != M.BSite[b] || _vWhy[u] == 2) continue;
+            if (Array.IndexOf(M.BId, _vHome[u]) is var pad && (pad < 0 || M.BDock[pad] < 0 || Stopped(pad))) continue;
+            if (!def.KeepsToTracks || TrackLeads(u, b)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Room on a base net for what a vehicle tips: up to rules.haul_fill_frac of it. The rest is kept for the base's own machines (the
+    /// water recycler has to have somewhere to put what it cleans).</summary>
+    double TipRoom(int n) => M.NetFinite[n] ? Math.Max(0, M.NetCap[n] * VR.Need("haul_fill_frac") - NetLevelNow(n)) : 0;
+
+    /// <summary>Does pickup b hold what vehicle v already carries (or is the trailer empty)? Dirt and drinking water never share it.</summary>
+    bool SameLoad(int v, int b)
+    {
+        if (CargoKg(v) <= 1) return true;
+        int nr = M.ResId.Length;
+        for (int r = 0; r < nr; r++)
+        {
+            if (_vCargo[v * nr + r] <= 1e-6) continue;
+            bool held = false;
+            for (int h = 0; h < M.HsStore.Length && !held; h++) held = M.HsBuilding[h] == b && M.SRes[M.HsStore[h]] == r;
+            if (!held) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Is there a pickup of vehicle v's site that would top up what it carries?</summary>
+    bool TopsUp(int v)
+    {
+        for (int h = 0; h < M.HsStore.Length; h++) if (M.BSite[M.HsBuilding[h]] == _vSite[v] && SameLoad(v, M.HsBuilding[h])) return true;
+        return false;
+    }
+
+    /// <summary>The resource most of vehicle v's load is, or -1 when it is empty.</summary>
+    int CargoTop(int v)
+    {
+        int nr = M.ResId.Length, top = -1; double most = 1e-6;
+        for (int r = 0; r < nr; r++) if (_vCargo[v * nr + r] > most) { most = _vCargo[v * nr + r]; top = r; }
+        return top;
     }
 
     /// <summary>Where vehicle v tips a load of the resources that pass <paramref name="carries"/>: the standing building of its site (not out in the
@@ -271,7 +345,7 @@ public sealed partial class Colony
         {
             if (!carries(r)) continue;
             int n = m.SiteNet[_vSite[v], r];
-            if (m.NetFinite[n]) netRoom += Math.Max(0, m.NetCap[n] - NetLevelNow(n));
+            netRoom += TipRoom(n);
             for (int k = m.NetStoreStart[n]; k < m.NetStoreStart[n + 1]; k++)
             {
                 int j = m.NetStoreList[k], b = m.SBuilding[j];
@@ -331,6 +405,12 @@ public sealed partial class Colony
             HaulLoad => $"haul: loading at the {fromName} ({kg:0} kg aboard)",
             HaulDrop => $"haul: bringing {kg:0} kg to the {toName}",
             HaulTip => $"haul: tipping into the {toName} ({kg:0} kg left)",
+            HaulPackOut or HaulKitOut when _vMode[v] != VDriving => _vDriver[v] >= 0 ? $"field work: waiting for {_name[_vDriver[v]]} to climb in" : "field work: waiting for a driver",
+            HaulPackOut => $"field work: fetching what the {toName} needs",
+            HaulPack => $"field work: loading for the {toName} ({kg:0} kg aboard)",
+            HaulKitOut => kg > 1 ? $"field work: bringing {kg:0} kg to the {toName}" : $"field work: driving out to the {toName}",
+            HaulUnload => $"field work: unloading at the {toName} ({kg:0} kg left)",
+            HaulSite => to >= 0 && m.BWork[to] >= 0 ? $"field work: {_name[_vDriver[v]]} works on the {toName}" : $"field work: {_name[_vDriver[v]]} looks after the {toName}",
             _ => null,
         };
     }
