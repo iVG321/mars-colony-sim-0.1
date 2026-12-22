@@ -48,7 +48,10 @@ public static class Cards
                 w.Broken ? "broken" : Deck.WearLeft(w, "breaks in {0:0.0} sols at today's run") ?? "idle, not wearing",
                 w.SparesKg, w.Repair != null ? $" ({Why.Repair(w)})" : ""));
         if (b.Lock is { } lk)
+        {
+            lines.Add("The crew climb into the suits from indoors, through the pack: the dust stays out and the air stays in");
             lines.Add(string.Format(Inv, "Suitports: {0} of {1} cycling, {2} waiting behind them, {3:0} min a cycle; {4} cycles since landing", lk.Cycling, lk.Ports, lk.Waiting, lk.CycleS / 60, lk.Done));
+        }
         if (b.Ground is { } gr)
             lines.Add(string.Format(Inv, "{0}: {1:0.0} of {2:0.0} t {3} left in the patch", gr.Name, gr.LeftKg / 1000, gr.CapKg / 1000, Why.Res(b.Labels, gr.Yield)));
         if (b.Cleaning != null || b.Dust < 1)

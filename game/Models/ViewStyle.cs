@@ -256,8 +256,8 @@ public static class ViewStyle
         (new(0.11f, 0.17f, 0.31f), new(0.90f, 0.91f, 0.90f), new(0.56f, 0.33f, 0.21f, HullLook.Soil), new(1.0f, 0.16f, 0.10f), new(1.0f, 0.93f, 0.78f), new(1.0f, 0.62f, 0.15f));
     public static readonly (Color Frame, Color Fabric, Color Strap, Color Paving, Color Porch, Color Print) Hab =
         (new(0.62f, 0.64f, 0.66f), new(0.93f, 0.90f, 0.82f), new(0.74f, 0.70f, 0.62f), new(0.58f, 0.37f, 0.25f, HullLook.Soil), new(1.0f, 0.80f, 0.52f), new(0.47f, 0.36f, 0.30f));
-    public static readonly (Color Band, Color Hatch, Color Hazard, Color Grate, Color Suit, Color Visor, Color[] Light) Lock =
-        (new(0.16f, 0.36f, 0.72f), new(0.74f, 0.75f, 0.76f), new(0.95f, 0.75f, 0.12f), new(0.36f, 0.37f, 0.38f), new(0.92f, 0.91f, 0.87f), new(0.78f, 0.58f, 0.18f),
+    public static readonly (Color Band, Color Hatch, Color Hazard, Color Grate, Color Suit, Color Visor, Color Exit, Color[] Light) Lock =
+        (new(0.16f, 0.36f, 0.72f), new(0.74f, 0.75f, 0.76f), new(0.95f, 0.75f, 0.12f), new(0.36f, 0.37f, 0.38f), new(0.92f, 0.91f, 0.87f), new(0.78f, 0.58f, 0.18f), new(0.66f, 0.17f, 0.11f),
          [new(0.25f, 1.0f, 0.35f), new(1.0f, 0.16f, 0.12f), new(1.0f, 0.62f, 0.12f)]);
     public static readonly (Color Hull, Color Slat, Color Crane, Color MarsSteel, Color Crate, Color[] Bottles, Color Weld, Color[] Light) Shop =
         (new(0.67f, 0.66f, 0.63f), new(0.60f, 0.62f, 0.64f), new(0.96f, 0.72f, 0.10f), new(0.34f, 0.31f, 0.29f), new(0.86f, 0.85f, 0.80f),

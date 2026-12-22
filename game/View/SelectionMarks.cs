@@ -133,7 +133,7 @@ public sealed partial class SelectionMarks : Node3D
         if (b != null)
         {
             var key = (b.Id, b.X, b.Y, b.HalfX, b.HalfY, OnLand.Now);
-            if (key != _hoverKey) { _hoverKey = key; _hoverBand.Mesh = OnLand.Frame(b.X, b.Y, b.HalfX + 0.3, b.HalfY + 0.3, 0.22f, 0.07f); }
+            if (key != _hoverKey) { _hoverKey = key; _hoverBand.Mesh = OnLand.Frame(b.X, b.Y, b.HalfX + 0.3, b.HalfY + 0.3, 0.22f, 0.11f); }
             _hoverTag.Position = new Vector3((float)b.X, (float)b.Z + Mathf.Max(2.5f, buildingHeight + 1.2f), (float)-b.Y);
         }
         _hoverTag.Visible = tag != null && (c != null || b != null);
@@ -223,7 +223,7 @@ public sealed partial class SelectionMarks : Node3D
     {
         if (b == null) { _band.Visible = false; _bandKey = default; return; }
         var key = (b.Id, b.X, b.Y, b.HalfX, b.HalfY, OnLand.Now);
-        if (key != _bandKey) { _bandKey = key; _band.Mesh = OnLand.Frame(b.X, b.Y, b.HalfX + 0.35, b.HalfY + 0.35, 0.45f, 0.06f); }
+        if (key != _bandKey) { _bandKey = key; _band.Mesh = OnLand.Frame(b.X, b.Y, b.HalfX + 0.35, b.HalfY + 0.35, 0.45f, 0.1f); }
         _band.Visible = true;
     }
 }

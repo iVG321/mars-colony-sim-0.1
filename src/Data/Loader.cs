@@ -638,7 +638,9 @@ public static class Loader
             foreach (var a in done)
                 if (!a.StartsWith("view:", StringComparison.Ordinal) && !(a.StartsWith("placed:", StringComparison.Ordinal) && buildings.ContainsKey(a[7..])))
                     throw new DataException($"lessons.json {Str(e, "id")}: '{a}' is not view:<fact> or placed:<building kind>");
-            list.Add(new LessonDef(Str(e, "id"), Str(e, "title"), Str(e, "text"), done));
+            string? when = e.TryGetProperty("when", out var w) ? w.GetString() : null;
+            if (when is not (null or "suitport")) throw new DataException($"lessons.json {Str(e, "id")}: when '{when}' is not a moment the game knows (suitport)");
+            list.Add(new LessonDef(Str(e, "id"), Str(e, "title"), Str(e, "text"), done) { When = when });
         }
         return (list, doc.RootElement.GetProperty("until_sol").GetProperty("value").GetDouble());
     }
