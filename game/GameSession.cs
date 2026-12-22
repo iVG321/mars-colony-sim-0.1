@@ -358,6 +358,7 @@ public partial class GameSession : Node3D
         _hud.MapPicked += xy => _rig.Focus = new Vector3(xy.X, 0, -xy.Y);
         _rig.Frozen = _frozen;
         if (_thumbOnly || args.ContainsKey("no-hud")) { _hud.Visible = false; _marker.Visible = false; }   // --no-hud: the picture alone
+        if (args.ContainsKey("frame-times")) TimeFrames();
         if (args.ContainsKey("opening")) AddChild(_opening = new Opening(_rig, _hud, _world, OpeningFrom, s.Colonists.Select(c => c.Name).ToArray()));
         if (_backdrop)
         {
@@ -785,6 +786,7 @@ public partial class GameSession : Node3D
     {
         long t0 = Stopwatch.GetTimestamp();
         _watchdog?.Beat("view update");
+        FrameTimes.Start();
         long ordersIn = _live.OrdersInLatest;   // read before the snapshot: the snapshot is then at least this new
         var (s, now) = _live.Now;   // the snapshot and its clock read together: one frame never pairs one snapshot's walks with another's time
         if (!ReferenceEquals(s, _shown))
@@ -805,6 +807,7 @@ public partial class GameSession : Node3D
             // the colony is gone: the end screen, once, with the clock stopped (Look at the colony closes it; the bodies stay)
             if (!_endShown && !Frozen && Deck.ColonyLost(s)) { _endShown = true; SetSpeed(0); _end.Show(Deck.End(s)); }
         }
+        FrameTimes.Mark("new snapshot");
         // the first snapshot that shows an order just given: the card's words now, the same frame (not up to HudEveryS later)
         if (ordersIn != _ordersShown) { _ordersShown = ordersIn; _hudDirty = true; }
         if (_backdrop && _menuDistance > 0) _rig.Glide(MenuFocus, _menuDistance, MenuYawDeg + MenuSwingDeg * Mathf.Sin((float)_clock * 0.035f), MenuPitchDeg);
@@ -825,13 +828,17 @@ public partial class GameSession : Node3D
         (_wear ??= new WearLayer(_world.Terrain)).Apply(s.Roads);
         _wear.Feet(s.Feet);
         (_base ??= new BaseSheet(_world.Terrain)).Apply(s, _buildings);
+        FrameTimes.Mark("tracks and ground");
         // roofs come off when the camera is close (to see the crew inside), until R pins them
         bool roofsOff = _rig.ViewDistance < RoofsOffBelowM && _opening is not { RoofsOn: true };
         if (!_roofsPinned && roofsOff != _buildings.Cutaway) _buildings.SetCutaway(roofsOff);
         SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
         _buildings.See(); _locks.See();
+        FrameTimes.Mark("what is in view");
         _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night, _buildings.Cutaway);
+        FrameTimes.Mark("crew");
         _fx.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _buildings, _crew, _rig.Focus, _rig.ViewDistance);
+        FrameTimes.Mark("dust and steam");
         if (_args.ContainsKey("walk-probe")) WalkProbe(s, now);
         double wallNow = Time.GetTicksMsec() / 1000.0;
         if (wallNow - _gridAt >= GridEveryS) { _gridAt = wallNow; _grid.Rebuild(_crew.Drawn, _crew.DrawnAlive, s.Colonists.Count); }
@@ -841,6 +848,7 @@ public partial class GameSession : Node3D
         ShowOrders(s, now);
         if (_boxing && wallNow - _litAt >= LitEveryS) { _litAt = wallNow; CrewInBox(_pressAt, _boxEnd, _boxLit); }
         _marks.Lit(s.Colonists, _boxing ? _boxLit : NoCrew, now, _buildings.IndoorFloorY);
+        FrameTimes.Mark("hover and marks");
         _crates.Draw(s, now, _buildings.IndoorFloorY);
         _ships.Draw(s);
         _ships.DrawDrops(s, now);
@@ -849,7 +857,9 @@ public partial class GameSession : Node3D
         _siteMarks.Draw(s, _selected != null && _selected.StartsWith("site:", StringComparison.Ordinal) ? _selected[5..] : null);
         PlaceGhost(s);
         PlaceMarker(s, now);
+        FrameTimes.Mark("crates, ships, rovers");
         _sound?.Hear(s, now, _rig.Focus, _rig.ViewDistance, _rig.Camera.GlobalBasis.X, _world.Storm, _speedIndex, _frozen);
+        FrameTimes.Mark("sound");
         double wall = Time.GetTicksMsec() / 1000.0;
         if (_hudDirty || wall - _hudAt >= HudEveryS)
         {
@@ -862,6 +872,7 @@ public partial class GameSession : Node3D
             if (!_backdrop) { AutoSlow(_hud.Needs); _sound?.Needs(_hud.Needs, _speedIndex > 0); }
             if (_args.ContainsKey("lessons") && _opening is not { Playing: true }) Lessons(s);
         }
+        FrameTimes.Mark("console");
         if (_live.LastAutosave is { } auto && auto.Sol != _autosaveSeen)
         {
             _autosaveSeen = auto.Sol;
@@ -882,6 +893,31 @@ public partial class GameSession : Node3D
                 _live.MsPerTick, _live.TicksPerSecond, _live.MsPerSnapshot, _live.BusyMsPerSecond, simPerFrame, _live.ForecastSeconds, _live.Forecast?.HorizonSols ?? 0,
                 fps, _frameMsAvg, _viewMs, _hudMs, s.Colonists.Count, s.Buildings.Count));
         }
+    }
+
+    /// <summary>--frame-times: the frame with everything on, then without one thing at a time.</summary>
+    void TimeFrames()
+    {
+        var t = new FrameTimes();
+        var view = GetViewport();
+        t.Step("everything on");
+        t.Step("no console", () => _hud.Visible = false, () => _hud.Visible = true);
+        t.Step("no names", () => _labels.Visible = false, () => _labels.Visible = true);
+        t.Hide("no crew", _crew);
+        t.Hide("no buildings", _buildings);
+        t.Hide("no airlock parts", _locks);
+        t.Hide("no pipes", _pipes);
+        t.Hide("no dust and steam", _fx);
+        t.Hide("no crates", _crates);
+        t.Hide("no rovers", _vehicles);
+        t.Step("everything on again");
+        _world.Knobs(t);
+        t.Step("no edge smoothing", () => view.Msaa3D = Viewport.Msaa.Disabled, () => view.Msaa3D = Viewport.Msaa.Msaa4X);
+        t.Step("half the pixels", () => view.Scaling3DScale = 0.7f, () => view.Scaling3DScale = 1);
+        t.Step("time stopped", () => SetSpeed(0), () => SetSpeed(1));
+        t.Step("10x", () => SetSpeed(4), () => SetSpeed(1));
+        t.Step("everything on, last");
+        AddChild(t);
     }
 
     /// <summary>What HALE-9's lessons wait for is read off the screen's own state.</summary>

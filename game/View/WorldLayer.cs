@@ -70,6 +70,16 @@ public sealed partial class WorldLayer : Node3D
 
     float _dust;   // a dust storm's depth now: 0 clear, 1 no sun at all (1 - the snapshot's insolation scalar); a look only
 
+    /// <summary>For --frame-times: what the light and the ground cost.</summary>
+    public void Knobs(FrameTimes t)
+    {
+        var env = _env.Environment;
+        t.Step("no shadows", () => _sun.ShadowEnabled = false, () => _sun.ShadowEnabled = true);
+        t.Step("no corner shade", () => env.SsaoEnabled = false, () => env.SsaoEnabled = true);
+        t.Step("no glow", () => env.GlowEnabled = false, () => env.GlowEnabled = true);
+        t.Hide("no ground", Terrain);
+    }
+
     /// <summary>The sun held in one place for the picture behind the start menu, whatever the time.</summary>
     public (float ElDeg, float AzDeg)? Posed;
 
