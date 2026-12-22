@@ -73,7 +73,7 @@
       "name": "Workshop",
       "footprint": [4, 3],
       "clearance": { "all": 2 },
-      "docks": ["w", "e"],
+      "docks": ["w", "e", "n", "s"],
       "ports": ["power", "air"],
       "build_cost": { "kit_kg": 1500, "crates": 6, "crew_hours": 24, "crew": 2, "power_kw": 1.0 },
       "build_note": "Kit 1,500 kg: the old workshop's 1,200 kg pressure shell and its 300 kg fit-out (docs/buildings.md 2.4). 24 crew-hours, placeholder",

@@ -63,6 +63,7 @@ public static class Cards
         string jobFor = Name(c.JobFor ?? c.GoalId);
         string doing = c.Doing switch
         {
+            CrewDoing.Driving => Deck.VehicleOf(s, c) is { } ride ? $"Aboard the {ride.Name} (suited): pick it to give it orders" : "Aboard a vehicle (suited)",
             CrewDoing.Dead => $"Dead, by {Name(c.AtId)}",
             CrewDoing.Sleeping => $"Asleep in {Name(c.AtId)}",
             CrewDoing.Indoors => c.Job == CrewJob.Go ? $"At {Name(c.AtId)}, as you said" : $"Off duty in {Name(c.AtId)}",
@@ -145,6 +146,7 @@ public static class Cards
                 : "their turn at the crates";
             return (c.ByYou ? "Ordered by you, waiting: " : "Waiting at the pad: ") + wait;
         }
+        if (c.Doing == CrewDoing.Driving) return Deck.VehicleOf(s, c) is { } ride ? $"At the wheel of the {ride.Name}: pick it to drive it or send it on a route" : "Aboard a vehicle";
         if (c.ByYou) return OrderLine(c, jobFor);
         if (c.OrderWaiting) return c.CarryKg > 0 ? "Your order is next: after the load in their hands is put down" : "Your order is next";
         return c.Job switch

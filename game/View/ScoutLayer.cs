@@ -39,8 +39,8 @@ public sealed partial class ScoutLayer : Node3D
     bool _iceFull;
 
     // hints and finds: a ring and a label each
-    readonly List<(HintSpot Hint, MeshInstance3D Ring, Label3D Label, StandardMaterial3D Mat)> _hints = new();
-    readonly Dictionary<int, Label3D> _finds = new();
+    readonly List<(HintSpot Hint, MeshInstance3D Ring, WorldTag Label, StandardMaterial3D Mat)> _hints = new();
+    readonly Dictionary<int, WorldTag> _finds = new();
     Node3D _marks = null!;
     ulong[] _radar = System.Array.Empty<ulong>();   // the radar strips alone
 
@@ -207,12 +207,7 @@ public sealed partial class ScoutLayer : Node3D
         };
         var ring = new MeshInstance3D { Mesh = RingMesh(h.X, h.Y, h.RadiusM, 3f), MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         _marks.AddChild(ring);
-        var label = new Label3D
-        {
-            Text = Odds(h), FontSize = 32, PixelSize = 0.001f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = true,
-            FixedSize = true, Modulate = HintColour, OutlineSize = 8, OutlineModulate = new Color(0, 0, 0, 0.8f),
-            Position = Local(h.X, h.Y, 6f),
-        };
+        var label = new WorldTag { Text = Odds(h), Modulate = HintColour, Position = Local(h.X, h.Y, 6f) };
         _marks.AddChild(label);
         _hints.Add((h, ring, label, mat));
     }
@@ -249,12 +244,7 @@ public sealed partial class ScoutLayer : Node3D
                 ? $"{Capital(f.Family)}?\nradar: {f.Confidence * 100:0}% sure\n~{f.WaterKg / 1000:#,0} t water (a guess)\nsurvey on foot to be sure"
                 : $"{Capital(f.Family)}\n{f.WaterFraction * 100:0}% ice, {f.DepthM:0.#} m down\n~{f.WaterKg / 1000:#,0} t water";
             if (_finds.TryGetValue(f.Index, out var had)) { had.Text = text; continue; }   // a radar find surveyed on foot: the sure words
-            var label = new Label3D
-            {
-                Text = text,
-                FontSize = 28, PixelSize = 0.001f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = true, FixedSize = true,
-                Modulate = FoundColour, OutlineSize = 8, OutlineModulate = new Color(0, 0, 0, 0.8f), Position = Local(f.X, f.Y, 10f),
-            };
+            var label = new WorldTag { Text = text, Modulate = FoundColour, Priority = 1, Position = Local(f.X, f.Y, 10f) };
             _marks.AddChild(label);
             _finds[f.Index] = label;
             var mat = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = FoundColour with { A = 0.7f }, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, CullMode = BaseMaterial3D.CullModeEnum.Disabled };

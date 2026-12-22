@@ -591,6 +591,10 @@ public static partial class Deck
         return new DeckCard(b.Name, sub, status, tone, why, b.Kind, siteCols);
     }
 
+    /// <summary>The vehicle colonist c sits in now, or null.</summary>
+    public static VehicleSnap? VehicleOf(ColonySnapshot s, CrewMemberSnap c)
+        => c.Doing == CrewDoing.Driving ? s.Vehicles.FirstOrDefault(v => v.Aboard && v.DriverIndex == c.Index) : null;
+
     public static DeckCard Colonist(ColonySnapshot s, CrewMemberSnap c)
     {
         var card = Cards.Colonist(s, c);   // the why line and where they are come from the one card
@@ -732,7 +736,7 @@ public static partial class Deck
         CrewDoing.Sleeping => "asleep", CrewDoing.Chore => c.Job == CrewJob.Go ? "sent out" : "on a chore", CrewDoing.Walking => c.Job == CrewJob.Eat ? "to a meal" : "walking",
         CrewDoing.WaitingLock => "in the airlock", CrewDoing.Hauling => "hauling kit", CrewDoing.Building => "building", CrewDoing.Tending => "tending",
         CrewDoing.FetchingSpares => "fetching spares", CrewDoing.Repairing => "repairing", CrewDoing.Cleaning => "cleaning panels", CrewDoing.Operating => "running a plant",
-        CrewDoing.Eating => "eating", CrewDoing.Resting => "resting", _ => c.Job == CrewJob.Go ? "sent there" : "off duty",
+        CrewDoing.Eating => "eating", CrewDoing.Resting => "resting", CrewDoing.Driving => "aboard", _ => c.Job == CrewJob.Go ? "sent there" : "off duty",
     };
 
     /// <summary>Who works at a building and who is on the way to it (or busy for it elsewhere: at the pad for its kit), by name.</summary>
