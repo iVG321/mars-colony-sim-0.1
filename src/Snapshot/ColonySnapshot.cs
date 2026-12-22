@@ -415,6 +415,15 @@ public sealed record HoleSnap(string BuildingId, string Name, HolePhase Phase, d
     public bool AtWall { get; init; }
     public int Kits { get; init; }
     public double CureLeftS { get; init; }
+    /// <summary>The shut room's refill: the air it still lacks (kg), how much of that the tanks hold, how fast it goes in now (kg an hour), and the
+    /// O2 in the rooms people are in with the floor the refill never takes them under (kPa).</summary>
+    public double RefillKg { get; init; }
+    public double RefillTankKg { get; init; }
+    public double FillKgH { get; init; }
+    public double SiteO2Kpa { get; init; }
+    public double FloorO2Kpa { get; init; }
+    /// <summary>Nobody goes out to it till the solar flare is over (the player can still send someone).</summary>
+    public bool FlareHeld { get; init; }
 }
 
 /// <summary>The last hole mended: the room, when it opened again (sol), the air and buffer gas lost (kg), hours from strike to open.</summary>

@@ -36,7 +36,7 @@ public static class Why
                 HolePhase.Open => " holed: air goes out to Mars; everyone leaves, then its hatches shut",
                 HolePhase.Shut => " holed and shut: its hatches keep the rest of the colony's air in; it is patched from outside",
                 HolePhase.Curing => " patched: the patch cures before it takes pressure",
-                _ => " filling with air from the next room: it opens when the pressures match",
+                _ => " filling with air again, from the tanks first: it opens when the pressures match",
             };
         // a home switched off: shut down once nobody lives in it; till then its heat stays on, and the line says what that costs
         if (b.ShutDown) return $"{b.Name} shut down: switched off by you, nobody in it, no heat and no bunks till it is on again";

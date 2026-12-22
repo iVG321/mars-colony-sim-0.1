@@ -190,6 +190,7 @@ public static class Cards
         CrewJob.Operate => $"Ordered by you: a turn at {jobFor}'s seat",
         CrewJob.Repair or CrewJob.Spares => $"Ordered by you: fix {jobFor}",
         CrewJob.Tend => $"Ordered by you: tend {jobFor}",
+        CrewJob.Patch => $"Ordered by you: patch the hole in {jobFor}",
         _ => "Ordered by you",
     };
 

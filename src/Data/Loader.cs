@@ -583,9 +583,9 @@ public static class Loader
             strikes = new StrikeDef(V(hs, "first_sol") * sol, V(hs, "gap_sols") * sol, V(hs, "gap_ref_m2"), V(hs, "gap_min_sols") * sol, V(hs, "gap_spread"), V(hs, "min_mm"), V(hs, "max_mm_at_ref"), V(hs, "max_mm"))
             {
                 TripS = V(hs, "hatch_s"), KitResource = Val(hs, "kit").GetString()!, KitKg = V(hs, "kit_kg"), WorkS = V(hs, "patch_h") * 3600, CureS = V(hs, "cure_h") * 3600,
-                BleedMm = V(hs, "bleed_mm"), BleedFloorPa = V(hs, "bleed_o2_floor_kpa") * 1000, OpenShare = V(hs, "open_share"), WantKits = (int)V(hs, "want_kits"),
+                RefillS = V(hs, "refill_h") * 3600, RefillFloorPa = V(hs, "refill_o2_floor_kpa") * 1000, OpenShare = V(hs, "open_share"), WantKits = (int)V(hs, "want_kits"),
             };
-            if (strikes.GapSpread is < 0 or >= 1 || strikes.RefM2 <= 0 || strikes.KitKg <= 0 || strikes.OpenShare is <= 0 or >= 1 || strikes.MaxMmAtRef < strikes.MinMm)
+            if (strikes.GapSpread is < 0 or >= 1 || strikes.RefM2 <= 0 || strikes.KitKg <= 0 || strikes.RefillS <= 0 || strikes.OpenShare is <= 0 or >= 1 || strikes.MaxMmAtRef < strikes.MinMm)
                 throw new DataException("events.json hull_strikes: gap_spread and open_share lie in 0-1, gap_ref_m2 and kit_kg are over 0, max_mm_at_ref is at least min_mm");
         }
         return new EventsDef { Seed = (ulong)V(r, "seed"), Storms = storms, StormRepeat = again, Flares = flares, Strikes = strikes };

@@ -59,7 +59,7 @@ public static partial class Deck
                 HolePhase.Open => Refuse($"Can't: {b.Name} is holed and its hatches are shutting"),
                 HolePhase.Shut when hole.KitInHand => Refuse($"Can't: {hole.Patcher} has the patch in hand"),
                 HolePhase.Shut when hole.Kits <= 0 => Refuse($"Can't patch {b.Name}: no patch kit on the pad"),
-                HolePhase.Shut => new OrderIntent(OrderVerb.Fix, $"Patch the hole in {b.Name}", true),
+                HolePhase.Shut => new OrderIntent(OrderVerb.Fix, $"Patch the hole in {b.Name}" + (hole.FlareHeld && s.Flare is { } fl ? $": out in the solar flare, up to {Msv(fl.OpenMsv)} mSv, and the room can wait" : ""), true),
                 HolePhase.Curing => Refuse($"Can't: the patch on {b.Name} is curing"),
                 _ => Refuse($"Can't: {b.Name} is filling with air"),
             };

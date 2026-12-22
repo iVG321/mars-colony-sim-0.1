@@ -492,10 +492,10 @@ public sealed record StrikeDef(double FirstS, double GapS, double RefM2, double 
     public double KitKg { get; init; }
     public double WorkS { get; init; }
     public double CureS { get; init; }
-    /// <summary>The bleed valve that refills a patched room, the O2 it never takes the next room under, and the share of that room's pressure
-    /// at which the hatches open.</summary>
-    public double BleedMm { get; init; }
-    public double BleedFloorPa { get; init; }
+    /// <summary>How long an empty room takes to fill at the valve's full flow, the O2 the refill never takes the rooms people are in under, and
+    /// the share of their pressure at which the hatches open.</summary>
+    public double RefillS { get; init; }
+    public double RefillFloorPa { get; init; }
     public double OpenShare { get; init; }
     /// <summary>HALE-9 asks for more kits under this many.</summary>
     public int WantKits { get; init; }

@@ -624,6 +624,11 @@ public sealed partial class Colony
                     _p.DFull[d] = PatchAskKg(idx);
                     _p.DMin[d] = 0;
                     break;
+                case 13: // a patched room's refill, from the tanks (Hull.cs)
+                case 14: // and from the rooms next door
+                    _p.DFull[d] = RefillAskKg(idx, m.DKind[d] == 13, dt);
+                    _p.DMin[d] = 0;
+                    break;
                 case 11: // a haul pickup's store: the vehicle loading there, as fast as it loads, up to the room in its cargo (Haul.cs)
                     _p.DFull[d] = LoadAskKg(idx, dt);
                     _p.DMin[d] = 0;

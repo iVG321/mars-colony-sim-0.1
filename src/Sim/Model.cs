@@ -160,6 +160,7 @@ internal sealed class Model
     public readonly bool[] BShut;         // per building: shut off now
     public readonly double[] BHullM2, BCoverM; // per building: a room's walls (m2) and the soil over it (m)
     public readonly int[] BAirStore;      // per building: its room's first air store (O2, then N2 and CO2), -1 with no room
+    public readonly int[] RfBuilding, RfStore, RfTankDemand, RfCabinDemand; // per gas (O2, buffer gas) of each shut room: the room, its air store, and what its refill asks of the tanks and of the rooms next door (Hull.cs)
     public readonly int ResPatch;         // the patch kit resource (events.json hull_strikes), -1 with none
     public readonly int[] SiteKitPad, SiteKitDemand; // per site: the building that holds the patch kits, and the ask of whoever fetches one
     public readonly double[] BFlareShare; // per building: the share of a solar flare's dose that gets in (1 in the open)
@@ -855,6 +856,19 @@ internal sealed class Model
             if (SiteKitPad[s] < 0) continue;
             SiteKitDemand[s] = dNet.Count; dNet.Add(SiteNet[s, ResPatch]); dConv.Add(-1); dOwner.Add(SiteKitPad[s]); dBand.Add(ls); dKind.Add(12); dIdx.Add(s); dPart.Add("Patch kit");
         }
+        // a shut room's refill, once its hole is patched (Hull.cs): its O2 and buffer gas from the tanks, then from the rooms next door, in the homes band (after breathing)
+        int bRefill = Spine.BandIndex("homes");
+        var rfB = new List<int>(); var rfS = new List<int>(); var rfT = new List<int>(); var rfC = new List<int>();
+        for (int i = 0; i < SRes.Length; i++)
+        {
+            int b = SBuilding[i];
+            if (!SAir[i] || !layout[b].Shut || SRes[i] != ResO2 && SRes[i] != ResN2) continue;
+            int k = rfB.Count;
+            rfB.Add(b); rfS.Add(i);
+            rfT.Add(dNet.Count); dNet.Add(SiteNet[BSite[b], R(SRes[i] == ResO2 ? "o2_bottled" : "n2_bottled")]); dConv.Add(-1); dOwner.Add(b); dBand.Add(bRefill); dKind.Add(13); dIdx.Add(k); dPart.Add("Refill");
+            rfC.Add(dNet.Count); dNet.Add(SiteNet[BSite[b], SRes[i]]); dConv.Add(-1); dOwner.Add(b); dBand.Add(bRefill); dKind.Add(14); dIdx.Add(k); dPart.Add("Refill");
+        }
+        RfBuilding = rfB.ToArray(); RfStore = rfS.ToArray(); RfTankDemand = rfT.ToArray(); RfCabinDemand = rfC.ToArray();
         // each dock's charging: the vehicle on its bay asks the site's power net for its charge, in band_of.rover_charging (spine: life support)
         int bCharge = Spine.BandIndex(Spine.BandOf.TryGetValue("rover_charging", out var brc) ? brc : "life_support");
         DkDemand = new int[DkBuilding.Length];
