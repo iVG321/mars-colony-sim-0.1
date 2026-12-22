@@ -223,11 +223,17 @@ part: loads what the site still needs at the pad (kit, building materials, spare
 panels, repairs, takes down) until it is time to be home before dark. A trip needs `field_work_min_h` of working time left out there. While a
 trailer fills from a pickup the driver does the jobs waiting there. Orders the player gives by hand still send people on foot.
 
+A header `"power_reach_m"` on an `own_grid` building lets power kinds (sources, batteries) stand within that distance of it, out of the base's reach: they
+join its grid, not the base's, and do not extend where the base may build. The layout keeps which building each feeds (`Field`).
+The special `{ "kind": "melt_pool", "pool_kg", "loss_kw", "pool_area_m2", "depth_scale_m" }` gives a building a pool melted in ice: it loses `loss_kw`, freezes when its
+melt heat is gone, and starts frozen. A part with `"keeps": 1` heats it; the other parts run only while it is liquid, and give
+1 / (1 + depth / `depth_scale_m`) of their rate as it sinks.
+
 ### Worn ground (ice outpost)
-Wheels wear the ground on a `wear_cell_m` grid, in tonnes driven over a cell. Once a sol, at `wear_grade_h`, cells are graded: prints
+Wheels and boots (`wear_foot_t` a walk, booked once when it sets off; walkers up to `walk_road_gain` faster) wear the ground on a `wear_cell_m` grid, in tonnes driven over a cell. Once a sol, at `wear_grade_h`, cells are graded: prints
 (`wear_prints_t`), a compacted track (`wear_track_t`), a road (`wear_road_t`). Each grade gives a third of `road_gain` more speed and range, and
 the planner prefers it. Cells unused for `wear_fade_grace_sols` lose their wear by `wear_fade_per_sol` a sol. Saved.
 A drive part with `"needs_track": 1` hauls by itself only where ground of `track_stage` leads from its pad to the pickup, with no gap over
 `track_gap_m` (the first `track_yard_m` from the pad are free), and keeps to it (`offtrack_cost`). It has no `work_seat`, drives on through a
-flare, stops for a dust storm, and picks hauls before the driven ones.
+flare, stops for a dust storm, and picks hauls before the driven ones. `"at_night": 1` keeps it driving in the dark; a cargo part's own `"haul_trigger"` overrides the rule.
 - Cargo aboard is in the mass ledger; loaded minus tipped must equal what rides in trailers every tick.

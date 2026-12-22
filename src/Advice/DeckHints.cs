@@ -55,6 +55,8 @@ public static partial class Deck
         if (data.Buildings.Values.FirstOrDefault(d => d.Digs == "buried_glacier") is not { } well || placed.GetValueOrDefault(well.Id) > 0) return null;
         if (!st.TryGetValue("water_clean", out var w) || w.Capacity <= 0 || w.Level >= w.Capacity * data.Hints.GlacierWaterFrac) return null;
         if (!s.Vehicles.Any(v => v.HasSeat && v.CargoCapKg > 0)) return null;
+        // the ice by the base first: nobody is sent out while its own ice works (hints.json stock_kinds) do not stand
+        if (data.Hints.StockKinds.TryGetValue("water_clean", out var near) && !near.All(k => placed.GetValueOrDefault(k) > 0)) return null;
         var home = s.Buildings.FirstOrDefault(b => b.Indoor);
         if (home == null || s.Scout?.Found.Where(x => x.Family == well.DigsFamily).OrderBy(x => (x.X - home.X) * (x.X - home.X) + (x.Y - home.Y) * (x.Y - home.Y)).FirstOrDefault() is not { } ice) return null;
         string title = string.Format(Inv, "Water at {0:0}%, and a glacier {1:0.0} km out", w.Level / w.Capacity * 100, Math.Sqrt((ice.X - home.X) * (ice.X - home.X) + (ice.Y - home.Y) * (ice.Y - home.Y)) / 1000);

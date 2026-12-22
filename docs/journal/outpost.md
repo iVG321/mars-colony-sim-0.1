@@ -1,64 +1,87 @@
 # Ice outpost and roads (12-22)
 
-The far ice well, water hauling, worn tracks and the driverless hauler. Serves SOUL.md's "The reward is calm": a job that takes a driver's
-days at first ends as a machine going back and forth on a road the colony wore itself.
+A reason to leave the base: find a glacier, build a small outpost on it, bring the water home, and watch the route turn into a road. Serves
+SOUL.md's "The reward is calm": a job that takes a driver's days at first ends as a machine going back and forth on a road the colony wore itself.
 
-**The moment you notice it:** the first time the tank trailer comes home with nobody in the seat.
+**The moment you notice it:** the first time the tank comes home with nobody in the seat.
 
 ## See it quickly
-`play.bat --scenario dev_outpost`: 24 crew, the ice sheet already found, both kits on the pad. Place the ice well (Build, water) inside the blue
-deposit, about 1.1 km out, then run at 10x. Not a play start.
+`play.bat --scenario dev_outpost`: 24 crew, the glacier already found, the kits on the pad, Mars steel for the hauler. Build > Water > Ice well: the
+camera goes to the glacier. Place it, put the 14 solar tiles and the battery beside it, build the driverless hauler's pad at the base, run at 10x.
 
-![The site: the driver brought the kit](outpost/1-site.jpg)
-![Being built](outpost/2-building.jpg)
-![The well](outpost/3-well.jpg)
-![The way, worn into a track](outpost/4-track.jpg)
-![The driverless hauler with a tank of water](outpost/5-driverless.jpg)
+![Before the click: how far, who takes it, what it needs](outpost/1-before-the-click.jpg)
+![The well at work, its panels beside it](outpost/2-the-well.jpg)
+![Water being loaded](outpost/3-loading.jpg)
+![The route, worn into a road](outpost/4-the-road.jpg)
+![The driverless hauler on it](outpost/5-driverless.jpg)
 
 ## What it does
-- **Ice well.** Stands on the buried ice sheet. Its own solar mats and battery melt a pool deep in the ice and pump about 120 kg of clean water a
-  sol into its tank. Research it on the tech map (10 lab hours, 2 samples), then the kit comes from Earth or the depot.
-- **Field work.** Nobody walks 1.2 km in a suit. A driver loads the kit on the haul rover's trailer, drives out, builds, and is home before
-  dark; the next morning they go again. The well stands after 4 to 5 sols. The same trips wipe its panels, bring spares and take it down.
-- **Hauling.** When the tank holds half a load, a rover fetches it. It leaves the last tenth of the base's tanks free, so the recycler never stops.
-- **Worn ground.** Every pass packs the ground: wheel prints, then a track, then a road. Worn ground is faster and takes less battery, so
-  the next trip takes the same line. Ground nobody drives for 10 sols starts to blow over.
-- **Driverless hauler.** Comes with its own pad. It only goes where a track leads, so a driver has to wear one first; its card says so while it
-  waits. It then takes hauls before the driven rovers do. It drives on through a flare and stops for a dust storm.
+- **Ice well.** Melts a pool in the ice sheet and pumps the water into its own 5 t tank. It has no power of its own: ordinary solar tiles, batteries,
+  a turbine or a small reactor within 25 m join its grid. With 14 tiles it gives about 90 to 120 kg a sol. The pool sinks as water is taken, and the
+  same power brings up less (98% after 1 m).
+- **When its power fails** the pool cools. After about two sols it freezes and the well stops. It melts again by itself once power is back (28 kWh). The
+  card counts the hours down, and a row in Needs you says it a day ahead.
+- **Too far to walk.** The ghost says so before the click. A driver takes everything out on the haul rover, builds, wipes the panels, fits spares,
+  and is home before dark. The well stands after 3 to 4 sols, all its power after 7 to 12.
+- **Water home.** An ordinary haul job. The well's card says how much waits and when the next pickup is.
+- **Tracks and roads.** Wheels and boots pack the ground: prints, a track, a road. A road is faster and takes less battery, so rovers take it by
+  themselves. Walkers go up to 15% faster. A road never lets a rover climb past its limit. Unused ground blows over after 10 sols.
+- **Driverless hauler.** 5 t, 3 km/h, no driver, day and night, built from Mars steel after the metal shop. It only follows driven ground. Its card says
+  why it stands still: no track yet, charging, no room at the base, or it could not get through.
+- **One hint.** With the base's own ice works standing and clean water under half, HALE-9 points at the nearest found glacier. It uses the savings
+  list: it never offers the kit with money kept for something else.
 
-## Fixed on the way
-- **No vehicle could reach the ice sheet** on 11 of 12 maps: the gaps in its crater's rim were too narrow and too steep. The gaps are now ramps. The
-  rest of each map is unchanged.
-- **Rovers got stuck at the foot of those ramps** (40 of 422 legs over 40 maps). A stuck vehicle now shunts back and forth until it is lined up:
-  0 of 1,072 legs over 100 maps.
-- **A vehicle pad could be placed with its open end against a wall.** The ghost now says so and asks you to turn it. This also holds for charging pads,
-  and for buildings placed in front of one.
-- Wheel marks glowed at night.
+## Was it worth it?
+Two maps to sol 150, 24 crew:
+
+| | Map 1 | Map 2 |
+|---|---|---|
+| Water home | 7.7 t | 7.1 t |
+| of it by the driverless hauler | 6.5 t | 5.5 t |
+| Driver hours, building and tending | 119 | 83 |
+| Driver hours, hauling | 49 | 41 |
+| Power, all from its own panels | 1.24 kWh a kg | 1.33 kWh a kg |
+
+About 45 to 57 kg of water per crew hour. The ice drill at the base gives about 7 kg of ice per hour at its controls. The well takes over twice the power
+per kg, but none of it from the base. **For 24 crew it is more than they need:** the tanks were full around sol 125, hauling stopped and the road began to
+fade. It pays for a colony that is growing.
 
 ## Checked
 | | |
 |---|---|
-| Outpost, 4 maps, 70 sols | well up sol 4 to 5; the driverless hauler's first load home between sols 29 and 38; nobody dead |
+| tools/gate.ps1 | GATE |
+| Hint-following seeds 2, 3 and 5 to sol 400 | SEEDS |
+| A flare and a storm timed on top of the building trips, 3 maps | nobody outside when a flare hit, nobody dead |
+| Rover battery drained to 3% while driving out, and while loading | it trickles home the same day, driver fine |
+| Power beside the well switched off for 3 sols | freezes after 2, back within half a sol of power |
 | Saves in the middle of each kind of trip | load back equal, and still equal an hour on |
-| A dust storm and a flare during it | fine |
-| Taking down the pad and the well mid-trip | fine, after fixing a pad that never finished |
-| Dig site chain | works as on main |
-| 1000 crew | 0.906 ms a tick, main 0.888 |
-GATE_ROWS
+| dev_1000crew, bench | 0.20 ms a tick; main 0.19 |
+| the same with five haulers and two pads | 0.21 ms a tick; main 0.20 |
+| 1000 crew with the outpost, 30 sols | nobody dead |
+
+Wear costs nothing per person and tick: a walk is booked once, when it sets off.
 
 ## HALE-9's check
-| | Pressure, O2 | CO2 | Temperature | Water | How you find out |
-|---|---|---|---|---|---|
-| Ice well | - | - | - | about +120 kg a sol, and life support never waits for it | its card and label; slowing at dusk is normal and raises no row |
-| Field trips | suits, as any outside work | - | - | - | the site's line: who is on the way, or why nobody is |
-| Driverless hauler | - | - | - | - | "Not out" on its card, with the reason |
+| | Pressure, O2, CO2, temperature | Water | How you find out |
+|---|---|---|---|
+| Ice well | none: no room, not on the base's grid | a bonus; far water counts only once it is in the base's tanks | its card, its label, Needs you before it freezes |
+| Trips | suits as in any outside work; the cab carries the driver | - | the ghost before the click, the site's line after it |
+| Storm, flare, empty battery | nobody sets off in either; a flat rover trickles home | - | the storm and flare rows, the rover's card |
+| Driverless hauler | none | tips to 90% of the tanks, so the recycler never stops | the reason on its card |
 
-## Where the numbers come from
-Sourced: the energy to melt and pump (0.63 kWh a kg, from the old game's well), the sheet's depth and thickness, fading tracks (Mars rover tracks
-seen from orbit). **Guesses:** the kits' masses and prices (14 and 18 MS on a ship, 25 and 32 at the depot), the crew-hours, the hauler's speed,
-the tonnes that make a track or a road, and how much faster a road is.
+## From the old game, new, and guesses
+- **Old game:** 0.63 kWh a kg, less as the pool sinks; the hauler (5 t, 3 km/h, 100 kWh, 2.5 t of steel and parts); the order prints, track, road, their fading
+  and speed-ups; the ground shader that draws them. The well is a tenth of the old one's 100 kg/h.
+- **New:** a well on ordinary power kinds, the freezing pool, one trip that serves the whole outpost.
+- **Guesses:** kit masses, crew hours and prices (10 MS on a ship, 18 at the depot), the pool's size and heat loss, how fast the yield falls, and the
+  tonnes that make a road. The old game's 250 rover passes would have taken most of a year here, so a road now takes about ten round trips.
+
+## Fixed on the way
+- No vehicle could reach the glacier on 11 of 12 maps: the gaps in its crater's rim were too narrow and steep. They are ramps now.
+- Rovers got stuck at the foot of those ramps. A stuck vehicle now shunts until it is lined up (0 of 1,072 legs stuck over 100 maps).
+- A vehicle pad could be placed with its open end against a wall. The ghost now asks you to turn it.
 
 ## Left open
-- One well more than covers 24 crew: the base's tanks were full by about sol 70, the hauling stopped and the track began to fade. It is meant for bigger colonies.
-- A road takes about 40 round trips, so on this route you will rarely see one with a single well.
-- HALE-9 does not suggest the well. A new hint that spends Mission Support can starve a colony much later, so I left that for you to decide.
+- **The pipeline is not built.** I left it out: the four parts before it took the time.
+- With one well the road covers part of the route by sol 75 and thins again once the tanks are full.
+- The driverless hauler is drawn as the rover with a trailer, not as its own model.
