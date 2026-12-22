@@ -52,6 +52,11 @@ public sealed record BuildingSnap(
     public VolumeSnap? Heat { get; init; }
     /// <summary>A home (habitats): its bunks and how many colonists have a bed in it. 0 for the rest.</summary>
     public int Beds { get; init; }
+    /// <summary>A room people use in their own time (a wash station, a gym): what for, its spots and how many are taken now.</summary>
+    public PlaceUse UseKind { get; init; }
+    public int UseSpots { get; init; }
+    public int Using { get; init; }
+    public PlaceHold UseHeld { get; init; }
     public int BedsTaken { get; init; }
     /// <summary>A home switched off with nobody in it: no heat, no bunks, no repairs till it is switched on.</summary>
     public bool ShutDown { get; init; }
@@ -162,13 +167,19 @@ public sealed record MaterialSnap(string Resource, string Name, bool IsKit, doub
 public sealed record FlowSnap(string Part, string Resource, double PerS, bool Vent);
 
 /// <summary>What pulls a colonist's mood up or down. Comfort only lifts; what lacks of it is told apart: no bunk, a crowded home, a cold one.</summary>
-public enum MoodTerm : byte { Food, Water, Rest, Comfort, NoBunk, Crowded, ColdHome, Company, Clean, FreshFood, Storm, Grief, Danger, Goal, Nature, Count }
+public enum MoodTerm : byte { Food, Water, Rest, Comfort, NoBunk, Crowded, ColdHome, Company, Clean, FreshFood, Storm, Grief, Danger, Goal, Nature, Exercise, Count }
+
+/// <summary>What a room people use in their own time is for.</summary>
+public enum PlaceUse : byte { None, Wash, Exercise }
+
+/// <summary>Why nobody uses such a room now: clean water runs low, the dirty tank is full, the air is stale.</summary>
+public enum PlaceHold : byte { None, Water, Dirty, Air }
 
 /// <summary>A mood in a word.</summary>
 public enum MoodWord : byte { FedUp, Low, GettingBy, Content, Happy }
 
 /// <summary>The job a colonist is on (what they do it for, whether at it yet or on the way): Go is a player's "go there" with nothing to do there.</summary>
-public enum CrewJob : byte { None, Haul, Build, Tend, Spares, Repair, Operate, Eat, Go, Rest, Drive = 10, Shelter, Patch }
+public enum CrewJob : byte { None, Haul, Build, Tend, Spares, Repair, Operate, Eat, Go, Rest, Drive = 10, Shelter, Patch, Use }
 
 /// <summary>Why the player's last order to a colonist ended: done, stopped by the player, or why it could not go on.</summary>
 public enum OrderEndWhy : byte { None, Done, Stopped, NoKit, NothingToCarry, PlantIdle, Gone, Holed }
@@ -184,7 +195,7 @@ public enum DeathCause : byte { None, Hypoxia, Co2, Thirst, Hunger, Cold, Heat }
 /// (Pa for air, K for warmth; 0 for thirst and hunger).</summary>
 public sealed record DeathSnap(DeathCause Cause, double Sol, string Place, double Value, double Line);
 
-public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning, Operating, Eating, Resting, Driving, Sheltering, Patching }
+public enum CrewDoing : byte { Sleeping, Indoors, Chore, Walking, WaitingLock, Dead, Hauling, Building, Tending, FetchingSpares, Repairing, Cleaning, Operating, Eating, Resting, Driving, Sheltering, Patching, Washing, Exercising }
 
 /// <summary>
 /// One colonist. Where they are: on a leg from (X0, Y0) at T0 to (X1, Y1) at T1 (sim seconds), a straight line,
@@ -212,6 +223,11 @@ public sealed record CrewMemberSnap(
     public double MoodTo { get; init; } = 0.5;
     public MoodWord Feeling { get; init; } = MoodWord.GettingBy;
     public IReadOnlyList<float> Pulls { get; init; } = Array.Empty<float>();
+    /// <summary>The sol they landed.</summary>
+    public double LandedSol { get; init; }
+    /// <summary>A bad day: when it ends (sim s), NaN if they have none. BadDayInSols: fed up, and this long until one comes; NaN if none is coming.</summary>
+    public double BadDayEndS { get; init; } = double.NaN;
+    public double BadDayInSols { get; init; } = double.NaN;
     /// <summary>Company, comfort and cleanness (0 to 1), the needs beside food, water and rest.</summary>
     public double Company { get; init; } = 1;
     public double Comfort { get; init; } = 1;
@@ -337,7 +353,7 @@ public sealed record CrewMemberSnap(
 
 /// <summary>Why a converter wanted less than full: its output store is full (Resource names it), there is no store for its output, a store
 /// is at its target, a part is worn, it is switched off, there are too few crew at its seat, or another resource (Resource names it) is made first.</summary>
-public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle, Waits }
+public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle, Waits, Use }
 
 /// <summary>The finite ground patch a building digs (the icy patch): its name, what digging it yields (resource id), and how much of that
 /// is left in it and was there at the start (kg of the yield, at the digger's own yield per kg dug).</summary>
@@ -382,6 +398,8 @@ public sealed record CrewSnap(int Alive, int Dead, double MinO2, double MinWater
     public int LowMoods { get; init; }
     public MoodTerm MoodCause { get; init; } = MoodTerm.Count;
     public int MoodCauseN { get; init; }
+    /// <summary>Bad days had in this colony so far.</summary>
+    public int BadDays { get; init; }
 }
 
 /// <summary>The ledgers. Mass: what the colony held at the start, holds now, let out (vents, leaks, spills), took in from Mars through

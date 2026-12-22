@@ -136,6 +136,13 @@ internal sealed class Model
     public readonly int[] GBuilding, GNet, GLaw; // 0 solar, 1 fission, 2 wind
     public readonly double[] GThermalRatio, GRadiatorW, GCleanS; // waste heat per W out (0: none to shed), what its radiator sheds (W), crew-seconds to clean it (0: none)
     public readonly int[] GWear, CWear;                          // the wear part a generator or converter wears with, -1 if none
+    /// <summary>What a place of use is for (UServes).</summary>
+    internal const byte UseWash = 0, UseExercise = 1;
+    /// <summary>Places people use in their own time (Leisure.cs), per place: building, what for, spots, a session (s), the extra body heat of one
+    /// using it (W), its volume, the converter its use runs. CUse: per converter, the place whose use runs it, -1 none. BUse: per building.</summary>
+    public readonly int[] UBuilding, USeats, UVolume, UConv, CUse, BUse;
+    public readonly byte[] UServes;
+    public readonly double[] UStayS, UBodyW;
     public readonly int[] COperate;                              // the operate seat a converter's run waits on, -1 if it runs without crew
     public readonly double[] CHeatShare;                         // share of a converter's power that ends as heat where it stands (data heat_share, default 1)
     /// <summary>Per converter: its science lab role (Rates.LabRole: 0 none, 1 bench, 2 wet bench, 3 fume hood); the lab job sets its want (Tech.cs).</summary>
@@ -320,6 +327,7 @@ internal sealed class Model
         var wNeed = new List<double>(); var wTools = new List<double>(); var wDown = new List<bool>();
         var mW = new List<int>(); var mR = new List<int>(); var mN = new List<int>(); var mCap = new List<double>(); var mCrate = new List<double>(); var mKit = new List<bool>(); var mKey = new List<string>();
         var tB = new List<int>(); var tSeats = new List<int>();
+        var uB = new List<int>(); var uS = new List<byte>(); var uSeats = new List<int>(); var uStay = new List<double>(); var uBody = new List<double>(); var uC = new List<int>(); var cUse = new List<int>(); var bUse = new List<int>();
         var oB = new List<int>(); var oSeats = new List<int>(); var oWork = new List<int>(); var bOp = new List<int>(); var cOp = new List<int>(); var oC0 = new List<int>(); var oC1 = new List<int>();
         var sKey = new List<string>(); var gKey = new List<string>(); var cInVent = new List<int>();
         var gRad = new List<double>(); var gHub = new List<double>(); var gCp = new List<double>(); var gCi = new List<double>(); var gRt = new List<double>(); var gCo = new List<double>();
@@ -366,8 +374,8 @@ internal sealed class Model
                 bIndoor.Add(standing && def.Pressurised);
                 bSwitch.Add(standing && (def.Special != null || def.Parts.Any(p => p.Type is PartType.Converter or PartType.Generator or PartType.Place)));
                 bAirlock.Add(standing && def.Special?.Kind == "airlock" ? aB.Count : -1);
-                bTend.Add(-1); bOp.Add(-1); bDock.Add(-1);
-                string? opOf = null;
+                bTend.Add(-1); bOp.Add(-1); bUse.Add(-1); bDock.Add(-1);
+                string? opOf = null, useOf = null;
                 if (!standing)
                 {
                     // a site or a teardown: no parts of its own yet (or any more), only the work: a kit store with a target and a seat
@@ -567,10 +575,17 @@ internal sealed class Model
                             else throw new DataException($"{def.Id}: unknown generator law '{part.Law}'");
                             break;
                         }
+                        case PartType.Place when part.Serves is "wash" or "exercise":
+                            // a room people use in their own time (Leisure.cs): the converter it names runs as far as its spots are taken
+                            if (bUse[b] >= 0) throw new DataException($"{def.Id}: one place of use per building");
+                            bUse[b] = uB.Count; useOf = part.Of ?? throw new DataException($"{def.Id}: a place that serves {part.Serves} names the converter its use runs (of)");
+                            uB.Add(b); uS.Add(part.Serves == "wash" ? UseWash : UseExercise); uSeats.Add(Math.Max(1, (int)part.Need("seats")));
+                            uStay.Add(part.Need("session_h") * 3600); uBody.Add(part.Get("body_heat_kw", 0) * 1000);
+                            break;
                         case PartType.Place:
                             pB.Add(b); pN.Add(NetOf(ResPower)); pS.Add(s);
                             pSeats.Add(part.Need("seats")); pW.Add(part.Get("power_kw", 0) * 1000); pBand.Add(PartBand(part));
-                            if (part.Serves != "sleep") throw new DataException($"{def.Id}: place serves '{part.Serves}': only sleep is in M1");
+                            if (part.Serves != "sleep") throw new DataException($"{def.Id}: place serves '{part.Serves}': sleep, wash or exercise");
                             break;
                         case PartType.Conduit:
                             break; // conduits join nets above; a placed conduit building joins nothing new in M1
@@ -604,6 +619,8 @@ internal sealed class Model
                 while (cOp.Count < cB.Count) cOp.Add(bOp[b] >= 0 && (opOf == null || cName[cOp.Count] == opOf) ? bOp[b] : -1);
                 if (bOp[b] >= 0 && !cOp.Skip(c0).Any(x => x >= 0)) throw new DataException($"{def.Id}: its operate seat runs '{opOf ?? "its converters"}': no such converter");
                 if (bOp[b] >= 0) { oC0.Add(c0); oC1.Add(cB.Count); }
+                while (cUse.Count < cB.Count) cUse.Add(bUse[b] >= 0 && cName[cUse.Count] == useOf ? bUse[b] : -1);
+                if (bUse[b] >= 0) uC.Add(cUse.FindIndex(c0, x => x >= 0) is var uc && uc >= 0 ? uc : throw new DataException($"{def.Id}: its place runs '{useOf}': no such converter"));
                 // heat: an air volume's walls, heater and radiator, or the radiator a machine sheds its waste heat by
                 bVol.Add(-1);
                 if (hasVolume)
@@ -690,6 +707,8 @@ internal sealed class Model
         WSpoilKg = wSpoil.ToArray(); WSpoilNet = wSpoilNet.ToArray();
         MWork = mW.ToArray(); MRes = mR.ToArray(); MNet = mN.ToArray(); MCap = mCap.ToArray(); MCrate = mCrate.ToArray(); MIsKit = mKit.ToArray(); MKey = mKey.ToArray();
         TBuilding = tB.ToArray(); TSeats = tSeats.ToArray();
+        UBuilding = uB.ToArray(); UServes = uS.ToArray(); USeats = uSeats.ToArray(); UStayS = uStay.ToArray(); UBodyW = uBody.ToArray(); UConv = uC.ToArray(); CUse = cUse.ToArray(); BUse = bUse.ToArray();
+        UVolume = UBuilding.Select(b => bVol[b]).ToArray();
         OBuilding = oB.ToArray(); OSeats = oSeats.ToArray(); OWork = oWork.ToArray(); BOperate = bOp.ToArray(); COperate = cOp.ToArray(); OConvStart = oC0.ToArray(); OConvEnd = oC1.ToArray();
         SBuilding = sB.ToArray(); SRes = sR.ToArray(); SNet = sN.ToArray(); SCap = sCap.ToArray(); SChargeW = sCh.ToArray();
         SDischargeW = sDis.ToArray(); SVolume = sVol.ToArray(); SLeakPerS = sLeak.ToArray(); SAir = sAir.ToArray();

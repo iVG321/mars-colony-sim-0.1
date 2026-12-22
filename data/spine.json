@@ -20,6 +20,7 @@
     "power": "life_support",
     "life_support": "life_support",
     "homes": "homes",
+    "leisure": "homes",
     "food": "food",
     "industry": "industry",
     "research": "research",

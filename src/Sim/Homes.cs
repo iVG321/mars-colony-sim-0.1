@@ -208,7 +208,7 @@ public sealed partial class Colony
     }
 
     /// <summary>Crew body heat into a volume (W): the colonists standing in it.</summary>
-    double BodiesW(int v) => v < _volBodies.Length ? _volBodies[v] * M.CrewHeatW : 0;
+    double BodiesW(int v) => v < _volBodies.Length ? _volBodies[v] * M.CrewHeatW + UseHeatW(v) : 0;
 
     /// <summary>The dose each living colonist takes this tick: the building they stand in, or the open ground's.</summary>
     void DoseTick(double dt)

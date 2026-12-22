@@ -413,6 +413,10 @@ public sealed class HintsDef
     public double SparesShortSols { get; init; } = 30;
     public double BunksLeadSols { get; init; } = 40;
     public double SpendFromMs { get; init; } = 5;
+    /// <summary>By what is on the crew's minds (a MoodTerm, lower case): the kinds that ease it. People per spot, and the money left alone.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> Comfort { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
+    public double ComfortPerSpot { get; init; } = 10;
+    public double ComfortKeepMs { get; init; } = 7;
     public double SaveAheadSols { get; init; } = 60;
     public IReadOnlyList<string> DepotPickStorm { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> DepotPick { get; init; } = Array.Empty<string>();

@@ -3,7 +3,7 @@
 
   "mood_start":        { "value": 0.5, "unit": "1", "status": "placeholder", "source": "old morale.start" },
   "mood_neutral":      { "value": 0.5, "unit": "1", "status": "placeholder", "source": "old morale.neutral", "note": "Mood with every need at `content` and nothing on their mind; work runs at its plain speed here" },
-  "mood_settle_sols":  { "value": 8, "unit": "sol", "status": "placeholder", "source": "old morale.settle_time", "note": "The time constant the mood moves with: a bad week shows, a bad hour does not" },
+  "mood_settle_sols":  { "value": 5, "unit": "sol", "status": "placeholder", "source": "old morale.settle_time was 8", "note": "At 8 the survivors of a crew that lost eight of twelve were getting by within days. The time constant the mood moves with: a bad week shows, a bad hour does not" },
   "content":           { "value": 0.6, "unit": "1", "status": "placeholder", "source": "old needs.content", "note": "Where a need neither lifts nor lowers the mood" },
   "work_speed_low":    { "value": 0.6, "unit": "1", "status": "placeholder", "source": "old morale.work_speed_low", "note": "How fast someone at mood 0 builds and researches; a straight line up to 1 at mood_neutral. Tired as well: the slower of the two counts, never both (crew.json work_slow_below)" },
   "work_speed_high":   { "value": 1.2, "unit": "1", "status": "placeholder", "source": "old morale.work_speed_high", "note": "And at mood 1, on a building site. A lab bench never runs faster than its own pace" },
@@ -35,10 +35,19 @@
   "clean_dry":         { "value": 0.35, "unit": "1", "status": "placeholder", "source": "old needs.hygiene.no_supplies_level", "note": "And with no water to spare: under thirst_level of water" },
   "clean_settle_sols": { "value": 1, "unit": "sol", "status": "placeholder", "source": "old needs.hygiene.settle" },
 
+  "wash_below":        { "value": 0.75, "unit": "1", "status": "lever", "note": "Somebody this clean or less goes for a wash when they have the time: about once a sol" },
+  "wash_keep_sols":    { "value": 5, "unit": "sol", "status": "lever", "note": "Nobody washes while the clean tank holds less than this many sols of everyone's drinking (old: washing was held back at the clean-water floor)" },
+  "wash_dirty_share":  { "value": 0.5, "unit": "1", "status": "lever", "note": "Nor while the dirty tank is fuller than this: the recycler is behind, and a wash would only move drinking water into it" },
+  "exercise_below":    { "value": 0.5, "unit": "1", "status": "lever", "note": "And goes for a workout once the last one has faded to this: about every other sol" },
+  "exercise_co2_kpa":  { "value": 0.8, "unit": "kPa", "status": "lever", "note": "Nobody works out while the cabin's CO2 is over this: well under crew.json co2_danger_kpa" },
+  "exercise_high":     { "value": 0.08, "unit": "1", "status": "placeholder", "note": "What a workout adds right after it. Going without costs nothing: 0.1 has no wasting bones. Not in the old game, where exercise was a duty" },
+  "exercise_fade_sols": { "value": 3, "unit": "sol", "status": "placeholder", "note": "The time constant it fades with" },
+
   "fresh_food":        { "value": 0.1, "unit": "1", "status": "placeholder", "source": "old morale.fresh_food", "note": "While a farm at their site makes food: something green on the plate" },
   "storm_fever":       { "value": -0.1, "unit": "1", "status": "placeholder", "source": "old morale.storm_fever", "note": "Shut in by a dust storm, in full after storm_fever_sols of it; it goes twice as fast once the sky is clear" },
   "storm_fever_sols":  { "value": 6, "unit": "sol", "status": "placeholder", "source": "old morale.storm_fever_time" },
   "grief":             { "value": -0.3, "unit": "1", "status": "placeholder", "source": "old morale.grief", "note": "Right after a death; it fades in a straight line over grief_sols" },
+  "grief_most":        { "value": -0.55, "unit": "1", "status": "placeholder", "note": "Deaths close together add up, to this at most. Not in the old game" },
   "grief_sols":        { "value": 15, "unit": "sol", "status": "placeholder", "source": "old morale.grief_time" },
   "grief_circle":      { "value": 12, "unit": "people", "status": "placeholder", "note": "In a colony of up to this many everyone knew them. In a bigger one a death weighs this share of it for each. Not in the old game" },
   "danger":            { "value": -0.3, "unit": "1", "status": "placeholder", "source": "old morale.in_danger", "note": "While their own air or warmth is draining (under danger_level)" },
@@ -52,6 +61,13 @@
   "low":               { "value": 0.3, "unit": "1", "status": "lever", "source": "old needs.ladder.slow 0.35", "note": "From here up, low; under it, fed up" },
   "say_from":          { "value": 0.015, "unit": "1", "status": "lever", "note": "A pull smaller than this is not worth a word on the card" },
   "colony_low_share":  { "value": 0.25, "unit": "1", "status": "lever", "note": "HALE-9 speaks of the colony's mood once this share of the crew is low or fed up" },
+
+  "bad_day_below":     { "value": 0.3, "unit": "1", "status": "placeholder", "source": "old needs.ladder.bad_day was 0.22", "note": "Under this mood (the card says Fed up) a bad day is coming. The same line as `low`, so the word on the card is the warning" },
+  "bad_day_after_sols": { "value": 2, "unit": "sol", "status": "lever", "note": "Only after this long under it without a break: time to read the card and do something. Not in the old game" },
+  "bad_day_sols":      { "value": 1, "unit": "sol", "status": "lever", "source": "old needs.ladder.bad_day_length" },
+  "bad_day_rest_sols": { "value": 4, "unit": "sol", "status": "lever", "source": "old needs.ladder.bad_day_cooldown", "note": "After one, the soonest the same person can have another" },
+  "bad_day_lift":      { "value": 0.12, "unit": "1", "status": "placeholder", "source": "old needs.ladder.bad_day_lift", "note": "A day off does them good: their mood rises by this when it ends" },
+  "bad_day_most_share": { "value": 0.25, "unit": "1", "status": "lever", "note": "No more than this share of the crew has one at a time (one person at least): the others hold on until someone is back. Not in the old game" },
 
   "two_traits_share":  { "value": 0.5, "unit": "1", "status": "lever", "source": "old needs.two_traits_share", "note": "The share of people with two traits; the rest have one" },
   "_traits": "weights: how much each pull counts for them, 1 being the usual: food (hunger and fresh food), water, rest, comfort, company, clean, storm. mood: a standing shift. down_only: the weights count for what pulls them down, not for what lifts them. clash: never both in one person",

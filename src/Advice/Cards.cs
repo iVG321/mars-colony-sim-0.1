@@ -86,6 +86,8 @@ public static class Cards
             CrewDoing.Eating => $"Eating at the table in {Name(c.AtId)}",
             CrewDoing.Resting => $"Resting in {Name(c.AtId)}",
             CrewDoing.Sheltering => $"Sheltering from the solar flare in {Name(c.AtId)}",
+            CrewDoing.Washing => $"Having a wash in {Name(c.AtId)}",
+            CrewDoing.Exercising => $"Working out in {Name(c.AtId)}",
             CrewDoing.Patching => $"Patching the hole in {Name(c.AtId)} (suited)",
             _ => "",
         };
@@ -124,6 +126,7 @@ public static class Cards
     {
         CrewJob.Eat => " for a meal",
         CrewJob.Rest => " to rest",
+        CrewJob.Use => " in their own time",
         CrewJob.Patch => $" to patch the hole in {jobFor}",
         CrewJob.Shelter => " to sit out the solar flare",
         CrewJob.Build => $" to build {jobFor}",
@@ -153,11 +156,15 @@ public static class Cards
         }
         if (c.Doing == CrewDoing.Driving) return Deck.VehicleOf(s, c) is { } ride ? $"At the wheel of the {ride.Name}: pick it to drive it or send it on a route" : "Aboard a vehicle";
         if (c.ByYou) return OrderLine(c, jobFor);
+        if (!double.IsNaN(c.BadDayEndS) && c.Job is CrewJob.None or CrewJob.Use or CrewJob.Eat)
+            return $"Having a bad day ({Deck.MoodReasons(s, c, 2)}): off work until {Deck.SolClock(s, c.BadDayEndS / s.SolS)}. Life support repairs and your orders still come first";
         if (c.OrderWaiting) return c.CarryKg > 0 ? "Your order is next: after the load in their hands is put down" : "Your order is next";
         return c.Job switch
         {
             CrewJob.Patch => $"{jobFor} has a hole in its hull: one patch kit from the pad mends it, from outside",
             CrewJob.Shelter => $"A solar flare: {jobFor} has the best cover with room for them; out again at the all clear",
+            CrewJob.Use => c.Doing == CrewDoing.Exercising || c.Doing != CrewDoing.Washing && byId.TryGetValue(c.JobFor ?? "", out var ub) && ub.UseKind == PlaceUse.Exercise
+                ? $"Their own time: a workout in {jobFor}; it burns more air, food and water" : $"Their own time: a wash in {jobFor}, once a sol or so",
             CrewJob.Eat => "Meal time: three meals a sol at the home's table",
             CrewJob.Build => $"Colony work: {jobFor} is a site with kit to build{band}",
             CrewJob.Haul => $"Colony work: {jobFor} needs its kit carried from the pad{band}",

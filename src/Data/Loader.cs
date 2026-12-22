@@ -513,6 +513,8 @@ public static class Loader
             StockKinds = Val("stock_kinds").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
             StockLeadSols = Val("stock_lead_sols").GetDouble(),
             CabinTopShare = Val("cabin_top_share").GetDouble(),
+            Comfort = Val("comfort").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).Select(k => buildings.ContainsKey(k) ? k : throw new DataException($"hints.json comfort: no kind '{k}'")).ToList(), StringComparer.Ordinal),
+            ComfortPerSpot = Val("comfort_per_spot").GetDouble(), ComfortKeepMs = Val("comfort_keep_ms").GetDouble(),
             FullStore = Val("full_store").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
             FullStoreShare = Val("full_store_share").GetDouble(), FullStoreFullShare = Val("full_store_full_share").GetDouble(),
             FullStoreUnder = List("full_store_under"),

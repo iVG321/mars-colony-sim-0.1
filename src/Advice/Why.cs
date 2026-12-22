@@ -70,6 +70,10 @@ public static class Why
             var rest = b.Parts.Where(p => !sky.Contains(p)).ToList();
             var idle = rest.Where(p => p.Run <= 0).Select(p => p.Name).ToList();
             var eased = rest.Where(p => p.Run > 0 && p.Run < 1).Select(p => string.Format(Inv, "{0} {1}%", p.Name, (p.Run * 100).ToString(p.Run < 0.01 ? "0.##" : "0", Inv))).ToList();
+            if (b.UseSpots > 0 && (b.Using == 0 && b.UseHeld != PlaceHold.None || b.Parts.All(p => p.Held is HeldWhy.Use or HeldWhy.None && p.Run >= p.Want * 0.999)))
+                return b.Using > 0 ? $"{b.Name}: {b.Using} of {b.UseSpots} spots taken"
+                    : b.UseHeld != PlaceHold.None ? $"{b.Name} is kept empty: " + (b.UseHeld switch { PlaceHold.Water => "clean water is low, drinking comes first", PlaceHold.Dirty => "the recycler is behind, the dirty tank is over half full", _ => "the air is stale, a workout would make it worse" })
+                    : $"{b.Name} is free: the crew come in their own time, after a meal or off duty";
             if (sky.Count == 0 && idle.Count == b.Parts.Count) return $"{b.Name} idle: its stores are at target";
             if (sky.Count == 0 && idle.Count == 0 && eased.Count == 0) return $"{b.Name} running";
             var bits = new List<string>();
@@ -145,6 +149,7 @@ public static class Why
             switch (p.Held)
             {
                 case HeldWhy.Off: return "off: switched off by you";
+                case HeldWhy.Use: return p.Want <= 1e-9 ? "free: nobody is using it now" : string.Format(Inv, "at {0:0}%: some of its spots are free", p.Run * 100);
                 case HeldWhy.Crew:
                     if (b.OperateComing > 0 && p.Want <= 1e-9) return "waiting: crew on the way";
                     return p.Want <= 1e-9 ? $"waiting: crew ({b.Operating} of {b.OperateSeats} at the seat{(b.OperateSeats == 1 ? "" : "s")})"

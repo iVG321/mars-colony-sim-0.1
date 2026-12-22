@@ -546,6 +546,7 @@ public sealed partial class Colony
                 double crew = Math.Min(1, _oSpeed[seat] / m.OSeats[seat]);
                 if (crew < want) { want = crew; held = HeldCrew; heldNet = -1; crewHeld = true; }
             }
+            if (m.CUse[c] is var use and >= 0 && _uAt[use] / (double)m.USeats[use] is var taken && taken < want) { want = taken; held = HeldUse; heldNet = -1; } // a wash station, a gym: as far as people use it
             double min = m.CMinLoad[c];
             if (want > 0 && want < min)
             {

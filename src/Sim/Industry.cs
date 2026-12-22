@@ -11,7 +11,7 @@ namespace MarsColony.Sim;
 public sealed partial class Colony
 {
     /// <summary>Why a converter wanted less than full this tick (the term that held it lowest).</summary>
-    internal const byte HeldNone = 0, HeldOff = 1, HeldNoStore = 2, HeldFull = 3, HeldTarget = 4, HeldWorn = 5, HeldCrew = 6, HeldDugOut = 7, HeldDark = 8, HeldSunlit = 9;
+    internal const byte HeldNone = 0, HeldOff = 1, HeldNoStore = 2, HeldFull = 3, HeldTarget = 4, HeldWorn = 5, HeldCrew = 6, HeldDugOut = 7, HeldDark = 8, HeldSunlit = 9, HeldUse = 12;
 
     // ---- the last tick's picture (saved with the question and answer)
     byte[] _cHeld = Array.Empty<byte>();   // per converter: HeldNone..HeldSunlit
@@ -25,6 +25,7 @@ public sealed partial class Colony
 
     void IndustryScratch(Model m)
     {
+        LeisureScratch(m);
         _oAt = new int[m.OBuilding.Length]; _oCrew = new int[m.OBuilding.Length]; _oSpeed = new double[m.OBuilding.Length];
         _cFree = new double[m.ConvCount];
         _oLab = new bool[m.OBuilding.Length];
@@ -36,12 +37,19 @@ public sealed partial class Colony
     void CountOperators()
     {
         var m = M;
-        if (m.OBuilding.Length == 0) return;
-        Array.Clear(_oAt); Array.Clear(_oCrew); Array.Clear(_oSpeed);
+        if (m.OBuilding.Length == 0 && m.UBuilding.Length == 0) return;
+        Array.Clear(_oAt); Array.Clear(_oCrew); Array.Clear(_oSpeed); Array.Clear(_uAt); Array.Clear(_uCrew);
         for (int i = 0; i < _alive.Length; i++)
         {
-            if (!_alive[i] || _cJob[i] != JobOperate) continue;
+            if (!_alive[i] || _cJob[i] is not (JobOperate or JobUse)) continue;
             int f = _cFor[i];
+            if (_cJob[i] == JobUse)
+            {
+                if (f < 0 || m.BUse[f] is not (var u and >= 0)) continue;
+                _uCrew[u]++;
+                if (_cPhase[i] == AtPlace && _cAt[i] == f && !_cOut[i]) _uAt[u]++;
+                continue;
+            }
             int o = f >= 0 ? m.BOperate[f] : -1;
             if (o < 0) continue;
             _oCrew[o]++;

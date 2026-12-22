@@ -100,6 +100,8 @@
     "kit:habitat_gallery": { "price": 6, "note": "The Earth core only: the gallery itself is mined and lined on Mars" },
     "kit:habitat_complex": { "price": 9, "note": "The Earth core only: the complex itself is mined and lined on Mars" },
     "kit:storm_bunker":    { "price": 10, "note": "Trouble (12-22): the pod and its fit-out; the mound is Mars soil. Placeholder" },
+    "kit:wash_station":    { "price": 5, "note": "Two showers (People, 12-22). Placeholder" },
+    "kit:gym":             { "price": 7, "note": "Two exercise machines and their room (People, 12-22). Placeholder" },
     "kit:passage":         { "price": 2, "note": "A 5 m fabric tube" },
     "kit:grow_module":     { "price": 15 },
     "kit:greenhouse":      { "price": 12, "note": "Food ladder (12-21): placeholder prices, by kit mass and what it saves Earth in food pallets" },
@@ -143,6 +145,8 @@
       "kit:habitat_inflatable": { "count": 1, "price": 43, "note": "The first rung of the habitat ladder (12-21): six bunks before the next window (about sol 830). About 1.8x the catalogue's 24 (lever)" },
       "kit:habitat_vault": { "count": 1, "price": 7, "note": "The bermed vault's Earth core (amine plant, fans, controls): the vault itself is Mars-made. About 1.8x the catalogue's 4 (lever)" },
       "kit:storm_bunker": { "count": 1, "price": 15, "note": "The radiation shelter: four places for a solar flare before anything stands under soil. A little under what the first flare's goal pays (lever)" },
+      "kit:wash_station": { "count": 1, "price": 9, "note": "Two showers: somewhere to wash before the next window. About 1.8x the catalogue's 5 (lever)" },
+      "kit:gym": { "count": 1, "price": 13, "note": "Two exercise machines and their room. About 1.8x the catalogue's 7 (lever)" },
       "kit:passage": { "count": 2, "price": 4, "note": "A 5 m fabric tube, to join rooms before the next window. About 1.8x the catalogue's 2 (lever)" },
       "kit:surface_reactor": { "count": 0, "price": 60, "note": "None at the start: the second ship drops the first one off. 60 against the catalogue's 45, a third more and not the usual 1.8x, because it is the way out of the power wall and the goals after sol 60 pay about that much by sol 150 (lever)" },
       "kit:fission_plant": { "count": 0, "price": 100, "note": "The core crate. The fourth ship drops the first one off. About 1.4x the catalogue's 70 (lever)" },
@@ -155,9 +159,9 @@
     },
     "restock": [
       { "spares_crate": 2, "food_pallet": 1, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:amine_scrubber": 1 },
-      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 1, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 },
+      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 1, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:wash_station": 1, "kit:gym": 1, "kit:surface_reactor": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 },
       { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 1, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1 },
-      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 1, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:fission_plant": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 }
+      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 1, "kit:battery_bank": 1, "kit:wash_station": 1, "kit:gym": 1, "kit:surface_reactor": 1, "kit:fission_plant": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 }
     ],
     "restock_note": "One entry per ship of a window, in the order of windows.lands_sol: what that ship leaves at the depot as it passes, the sol its cargo lands. The founding window's come at sols 52, 120, 250 and 400; a later window's ship that carries nothing for the colony does not fly and leaves nothing. Lines of stock only. Counts are levers"
   },
