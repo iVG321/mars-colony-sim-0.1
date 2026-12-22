@@ -25,3 +25,22 @@ without bunks round sol 460 and 20 bad days followed. It gave no early warning, 
 | Depot | One water recycler, 22 MS (1.8 times the catalogue's 12), one more with the sol-250 ship. My pick, a lever |
 
 A new need is a word in `save_order` and a line in `SavingFor`, not a seventh rule.
+
+## Results
+Hint bot, sol 480, against main ea27a82. Nobody died in any of them.
+
+| | Tight, main | Tight, here | Normal, main | Normal, here |
+|---|---|---|---|---|
+| Home for the sol-400 crew bought | never | sol 250 | sol 250 | the vault stands in time |
+| Protein plant bought | sol 268 | sol 251 | sol 251 | sol 250 |
+| Wash station bought | sol 129 | sol 154 | sol 5 | sol 28 |
+| Second recycler | never | bought sol 271 | never offered | built from the pad, sol 60 |
+| Bad days | 20 | 0 | 0 | 0 |
+| Mood at sol 480 | .47 | .84 | .81 | .90 |
+| Dirty water waiting (washing stops at 200 kg) | 198 kg at sol 420 | 5 kg at 480 | 204 kg at 480 | 6 kg at 480 |
+
+1000 crew: working out HALE-9's rows takes 0.7 ms, as on main; the tick is untouched. `--check-build` and `--check-saves` pass, save format stays 23.
+
+## Left
+- The normal start washes about 23 sols later: the greenhouse and the first storm's battery go first. `save_order` and `comfort_keep_ms` are the levers.
+- The tight start has no way to finish a vault before the next window, so HALE-9 says nothing of one there.

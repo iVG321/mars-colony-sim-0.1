@@ -108,7 +108,7 @@ public static partial class Deck
         // the same for the water: a recycler only the showers need waits its turn behind what keeps people alive, and for the nights to hold
         if (water is { } wa && (wa.Save?.For != "comfort" || !shortNights))
         {
-            if (wa.Row.Press?.StartsWith("depot:", StringComparison.Ordinal) == true && !purse.MayBuy(wa.Save!.For, wa.Save.Line!.Price)) list.Add(wa.Row with { Press = null, Verb = null });
+            if (wa.Row.Press?.StartsWith("depot:", StringComparison.Ordinal) == true && !purse.MayBuy(wa.Save!.For, wa.Save.Line!.Price)) list.Add(wa.Row with { Press = null, Verb = null, Detail = wa.Row.Detail + ", but the money is kept for what comes first" });
             else if (wa.Row.Press != null) Add(wa.Row); else list.Add(wa.Row);
         }
 
