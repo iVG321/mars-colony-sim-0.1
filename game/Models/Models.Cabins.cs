@@ -483,4 +483,87 @@ public static partial class Models
         }
         p.Layer = KitParts.Layers.Body;
     }
+
+    /// <summary>The grow module from outside: the strapped shell, long slots down both sides where the violet light of its racks shows, the feed tank and its
+    /// lines on its back, a heat box with two fans.</summary>
+    private static void GrowHull(KitParts p, float w, float d, float h)
+    {
+        Color f = ViewStyle.HullFrame, white = ViewStyle.HullWhite, clip = ViewStyle.HullBand, steel = ViewStyle.Kit.Steel;
+        float hw = Mathf.Max(w, d) / 2, hd = Mathf.Min(w, d) / 2;
+        var walls = StrappedHull(p, w, d, h, hw > 3 ? 3 : 2);
+        for (int i = 0; i < 2; i++)
+        {
+            walls[i].Grille(0.44f, 0.50f, -hd + 0.86f, 1.55f); walls[i].Bars(0.50f, 0.13f, -hd + 0.86f, 0.95f, 0.02f);
+            walls[i].Box(0.42f, 0.56f, 0.08f, hd - 0.86f, 1.50f, 0.03f, white.Darkened(0.10f)); walls[i].Box(0.28f, 0.18f, 0.02f, hd - 0.86f, 1.60f, 0.08f, new Color(0.18f, 0.40f, 0.24f, 0.12f)); walls[i].Disc(0.04f, 0.04f, hd - 0.86f, 1.36f, 0.08f, p.Accent, 10);
+        }
+        // the slots: a dark frame proud of the shell, the light behind it, bars across
+        float slot = hw - 1.35f;
+        for (int i = 2; i < 4; i++)
+            foreach (float s in Sides)
+            {
+                float x = s * (0.80f + slot / 2);
+                walls[i].Box(slot + 0.12f, 0.44f, 0.16f, x, 1.34f, 0.04f, f);
+                p.Windows.Add((new BoxMesh { Size = new Vector3(slot, 0.30f, 0.05f) }, new Transform3D(p.Turn, Vector3.Zero) * new Transform3D(new Basis(Vector3.Up, i == 2 ? 0 : Mathf.Pi), new Vector3((i == 2 ? 1 : -1) * x, 1.34f, (i == 2 ? 1 : -1) * (hd + 0.13f))), FoodLed.Darkened(0.35f)));
+                int bars = Math.Max(2, (int)(slot / 0.45f)); for (int n = 1; n < bars; n++) walls[i].Box(0.035f, 0.32f, 0.03f, x - slot / 2 + slot * n / bars, 1.34f, 0.14f, f);
+                walls[i].Box(slot + 0.2f, 0.05f, 0.24f, x, 1.60f, 0.07f, white);
+            }
+        // on its back: the feed tank in its straps, green for food, the line to the heat box and its two fans
+        float tx = -hw + 1.30f, bx = hw - 1.15f, len = Mathf.Min(1.3f, hw - 0.9f);
+        p.Cyl(0.30f, len, tx, h + 0.30f, 0, white, new Vector3(0, 0, 90), seg: 20); p.Cyl(0.31f, 0.14f, tx, h + 0.30f, 0, p.Accent, new Vector3(0, 0, 90), seg: 20);
+        foreach (float s in Sides)
+        {
+            p.Mesh(new SphereMesh { Radius = 0.30f, Height = 0.22f, IsHemisphere = true, RadialSegments = 20, Rings = 4 }, new Transform3D(Basis.FromEuler(new Vector3(0, 0, -s * Mathf.Pi / 2)), new Vector3(tx + s * len / 2, h + 0.30f, 0)), white);
+            p.Box(0.12f, 0.26f, 0.56f, tx + s * len * 0.32f, h + 0.08f, 0, f); p.Cyl(0.315f, 0.06f, tx + s * len * 0.32f, h + 0.30f, 0, f, new Vector3(0, 0, 90), seg: 20);
+        }
+        p.Box(1.24f, 0.10f, 1.30f, bx, h + 0.02f, 0, f); p.Box(1.12f, 0.36f, 1.16f, bx, h + 0.22f, 0, white);
+        foreach (float s in Sides)
+        {
+            p.Cyl(0.24f, 0.06f, bx, h + 0.43f, s * 0.29f, f, seg: 18); p.Cyl(0.20f, 0.02f, bx, h + 0.47f, s * 0.29f, WorksBlack, seg: 18); for (int i = 0; i < 3; i++) p.Turned(0.38f, 0.02f, 0.03f, new Vector3(bx, h + 0.485f, s * 0.29f), i * 60, steel);
+            p.Box(0.09f, 0.10f, 0.03f, bx + s * 0.40f, h + 0.26f, 0.585f, clip);
+        }
+        for (int i = 0; i < 4; i++) p.Box(0.50f, 0.03f, 0.03f, bx, h + 0.12f + i * 0.065f, 0.585f, f);
+        p.Pipe(0.04f, p.Accent.Darkened(0.1f), new Vector3(tx + len / 2 + 0.10f, h + 0.24f, 0.1f), new Vector3(0, h + 0.10f, 0.1f), new Vector3(bx - 0.5f, h + 0.10f, 0.1f));
+        p.Layer = KitParts.Layers.Body;
+        p.Turn = Basis.Identity;
+    }
+
+    /// <summary>What the greenhouses under soil carry where they are not soil: windows, ribs and grilles on both ends, and struts along the foot of the bank.</summary>
+    private static void GreenTrim(KitParts p, float length, float span, Func<float, float> roofAt, bool alongX)
+    {
+        Color f = ViewStyle.HullFrame, white = ViewStyle.HullWhite, clip = ViewStyle.HullBand, steel = ViewStyle.Kit.Steel;
+        var keep = p.Layer; p.Layer = KitParts.Layers.Roof;
+        if (!alongX) p.Turn = new Basis(Vector3.Up, Mathf.Pi / 2);
+        KitParts.Wall[] ends = [new KitParts.Wall(p, 90, length / 2 + 0.01f), new KitParts.Wall(p, 270, length / 2 + 0.01f)];
+        float pitch = span > 12 ? 1.95f : 1.18f;
+        foreach (var end in ends)
+        {
+            for (float x = pitch * (span > 12 ? 1.0f : 1.18f); x < span / 2 - 0.55f; x += pitch)
+                foreach (float s in Sides)
+                {
+                    float tall = Mathf.Min(roofAt(x + 0.42f) - 0.34f - 1.30f, 1.05f); if (tall < 0.28f) continue;
+                    if ((int)(x / pitch) % 3 == 2) end.Grille(0.86f, tall, s * x, 1.30f + tall / 2); else end.Glass(span > 12 ? 1.2f : 0.78f, tall, s * x, 1.30f + tall / 2);
+                }
+            for (float x = pitch * (span > 12 ? 1.5f : 0.68f); x < span / 2 - 0.4f; x += pitch)
+                foreach (float s in Sides)
+                {
+                    float head = roofAt(x) - 0.12f; if (head < 1.6f) continue;
+                    end.Box(0.10f, head - 1.24f, 0.12f, s * x, (head + 1.24f) / 2, 0.02f, white.Darkened(0.16f)); end.Box(0.13f, 0.14f, 0.05f, s * x, head - 0.22f, 0.08f, clip);
+                }
+            float crown = roofAt(0);
+            end.Disc(span > 12 ? 0.62f : 0.34f, 0.08f, 0, crown - (span > 12 ? 0.95f : 0.62f), 0.02f, f, 24);
+            for (int i = 0; i < 3; i++) end.Box(span > 12 ? 1.05f : 0.56f, 0.045f, 0.05f, 0, crown - (span > 12 ? 0.95f : 0.62f), 0.075f, steel, rollDeg: i * 60);
+            end.Disc(0.09f, 0.06f, 0, crown - (span > 12 ? 0.95f : 0.62f), 0.10f, clip, 12);
+        }
+        int struts = Math.Max(3, (int)(length / 2.4f));
+        for (int i = 0; i <= struts; i++)
+        {
+            float x = (length - 0.7f) * (i / (float)struts - 0.5f); if (Mathf.Abs(x) < 0.9f) continue;
+            foreach (float s in Sides)
+            {
+                p.Box(0.13f, 1.30f, 0.12f, x, 0.65f, s * (span / 2 + 0.05f), f); p.Box(0.17f, 0.16f, 0.16f, x, 1.10f, s * (span / 2 + 0.06f), clip);
+                p.Beam(new Vector3(x, 0.92f, s * (span / 2 + 0.06f)), new Vector3(x, 0.05f, s * (span / 2 + 0.42f)), 0.06f, steel); p.Box(0.22f, 0.04f, 0.22f, x, 0.02f, s * (span / 2 + 0.42f), f);
+            }
+        }
+        p.Turn = Basis.Identity; p.Layer = keep;
+    }
 }

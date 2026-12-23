@@ -106,7 +106,7 @@ public static partial class Models
         if (form == GreenForm.Hall)
         {
             // the tending gantry: a rail along each long wall and a bridge across, parked at the west third
-            float rail = 2.7f, across = d / 2 - t - 0.2f;
+            float rail = 2.7f, across = Mathf.Min(w, d) * 0.30f;   // where the vault is high enough for it
             foreach (float z in new[] { -across, across }) p.Box(w - 0.6f, 0.12f, 0.14f, 0, y + rail, z, k.Steel);
             foreach (float x in new[] { -w / 2 + 0.4f, w / 2 - 0.4f })
                 foreach (float z in new[] { -across, across }) p.Box(0.14f, rail, 0.14f, x, y + rail / 2, z, k.Steel);
@@ -242,6 +242,8 @@ public static partial class Models
             p.Roof.Add((Extrude(berm, bermN, 0.3f, 0.12f), new Transform3D(turn, turn * new Vector3(end * (length / 2 - 0.15f), 0, 0)), ViewStyle.HullWhite));
         foreach (float side in new[] { -1f, 1f })
             p.RoofLit.Add((new BoxMesh { Size = new Vector3(length + 0.1f, 0.14f, 0.3f) }, new Transform3D(turn, turn * new Vector3(0, y0 + 0.07f, side * (span / 2 + 0.03f))), p.Accent));
+        float reach = h + 0.7f - y0;
+        GreenTrim(p, length, span, a => y0 + reach * Mathf.Sqrt(Mathf.Max(0, 1 - 4 * a * a / (span * span))), w >= d);
         var keep = p.Layer;
         p.Layer = KitParts.Layers.Roof;
         foreach (var foot in GreenCollectors(GreenForm.Vault, w, d, h)) Collector(p, foot);
@@ -274,7 +276,7 @@ public static partial class Models
         var k = ViewStyle.Kit;
         var v = HallVault(w, d, h);
         var (vault, vaultN) = HallArc(h, v.Radius, -v.Half, v.Half, 24);
-        p.Roof.Add((Extrude(vault, vaultN, v.Length - 0.12f, 0f), new Transform3D(v.Turn, Vector3.Zero), HullLook.Dull(k.Brick.Darkened(0.05f))));
+        p.Roof.Add((Extrude(vault, vaultN, v.Length - 0.12f, 0f), new Transform3D(v.Turn, Vector3.Zero), HullLook.Earthy(k.Brick.Darkened(0.08f))));
         var (glaze, glazeN) = HallArc(h, v.Radius, -v.GlazeHalf, v.GlazeHalf, 8);
         int ribs = Math.Max(2, (int)Mathf.Round((v.Length - 0.6f) / 2.4f));
         for (int i = 0; i <= ribs; i++)
@@ -292,6 +294,7 @@ public static partial class Models
             p.Roof.Add((Extrude(vault, vaultN, 0.35f, 0.06f), new Transform3D(v.Turn, v.Turn * new Vector3(end * (v.Length / 2 - 0.17f), 0, 0)), ViewStyle.HullWhite));
         foreach (float side in new[] { -1f, 1f })
             p.RoofLit.Add((new BoxMesh { Size = new Vector3(v.Length + 0.1f, 0.14f, 0.35f) }, new Transform3D(v.Turn, v.Turn * new Vector3(0, v.Y0 + 0.07f, side * (v.Span / 2 + 0.05f))), p.Accent));
+        GreenTrim(p, v.Length, v.Span, a => h - v.Radius + Mathf.Sqrt(Mathf.Max(0, v.Radius * v.Radius - a * a)), w >= d);
         var keep = p.Layer;
         p.Layer = KitParts.Layers.Roof;
         foreach (var foot in GreenCollectors(GreenForm.Hall, w, d, h)) Collector(p, foot);

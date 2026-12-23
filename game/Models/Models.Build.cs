@@ -39,23 +39,7 @@ public static partial class Models
                     p.Box(half - 0.1f, 0.015f, 0.5f, x, y + by + 0.685f, z, FoodLed);          // its light
                 }
         p.Layer = KitParts.Layers.Body;
-        p.ModuleHull(w, d, h, windows: false);
-        // the roof kit: the heat-rejection box with its fans, the nutrient tank lying on the roof and the condensate line
-        p.Layer = KitParts.Layers.Roof;
-        float rx = w / 2 - 1.1f, across = Mathf.Min(w, d);
-        p.Box(1.3f, 0.45f, across * 0.5f, rx, h + 0.2f, 0, k.Pale);
-        foreach (float fz in new[] { -across * 0.12f, across * 0.12f })
-        {
-            p.Cyl(0.24f, 0.05f, rx, h + 0.45f, fz, k.Dark, seg: 14);
-            p.Cyl(0.06f, 0.06f, rx, h + 0.47f, fz, k.Steel, seg: 8);
-        }
-        p.Box(1.32f, 0.06f, across * 0.5f + 0.02f, rx, h + 0.02f, 0, p.Accent);
-        p.Cyl(0.28f, 0.7f, -w / 2 + 1.0f, h + 0.05f, 0, k.Pale, new Vector3(0, 0, 90), seg: 14);
-        p.Cyl(0.285f, 0.1f, -w / 2 + 1.0f, h + 0.05f, 0, p.Accent, new Vector3(0, 0, 90), seg: 14);
-        p.Cyl(0.04f, w - 3.0f, 0, h - 0.02f, across * 0.18f, k.Steel, new Vector3(0, 0, 90), seg: 6);
-        // the grow light through the hull's glazing: a magenta ribbon each side, the module's tell at night
-        foreach (float s in new[] { -1f, 1f })
-            p.Windows.Add((new BoxMesh { Size = new Vector3(w - 2.4f, 0.32f, 0.05f) }, new Transform3D(Basis.Identity, new Vector3(0, KitWallM + 0.45f, s * (d / 2 - 0.22f))), FoodLed.Darkened(0.35f)));
+        GrowHull(p, w, d, h);   // Models.Cabins.cs
         p.Layer = KitParts.Layers.Body;
         p.Floor = (new Vector3(0, 0, 0), 0.4f);
     }

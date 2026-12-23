@@ -18,7 +18,9 @@ public static partial class Models
         var s = ViewStyle.Shop;
         var f = ViewStyle.HullFrame;
         const float floor = 0.15f, top = 3.0f;
-        p.Box(w - 0.2f, floor, d - 0.2f, 0, floor / 2, 0, IndBrick);   // the brick floor
+        p.Box(w - 0.1f, floor - 0.02f, d - 0.1f, 0, (floor - 0.02f) / 2, 0, f);   // fired slabs in a steel edge
+        int nx = Math.Max(3, (int)(w / 1.3f)), nz = 2; float tx = (w - 0.3f) / nx, tz = (d - 0.3f) / nz;
+        for (int i = 0; i < nx; i++) for (int j = 0; j < nz; j++) p.Box(tx - 0.03f, 0.05f, tz - 0.03f, (i - (nx - 1) / 2f) * tx, floor - 0.025f, (j - (nz - 1) / 2f) * tz, SinterSlab.Darkened(0.05f * ((i * 3 + j * 5) % 4)));
         foreach (float z in Sides) p.Box(w - 0.5f, 0.012f, 0.07f, 0, floor + 0.004f, z * (d / 2 - 0.45f), s.Crane);   // the walkway's lines
         float px = w / 2 - 0.2f, pz = d / 2 - 0.2f;
         int bays = Math.Max(2, (int)Mathf.Round(w / 2.2f));
@@ -39,6 +41,15 @@ public static partial class Models
             p.Box(2 * px, 0.07f, 0.10f, 0, top - 0.44f, z * (pz - 0.10f), s.Crane.Darkened(0.35f));       // the crane's rail
         }
         foreach (float x in Sides) p.Box(0.12f, 0.12f, 2 * pz, x * px, top, 0, f);
+        // the back wall: white sheets between the posts, a strip of glass over them, an orange clip on every post
+        for (int i = 0; i < bays; i++)
+        {
+            float bay = 2 * px / bays, x = -px + (i + 0.5f) * bay;
+            p.Box(bay - 0.15f, 1.75f, 0.06f, x, floor + 0.92f, -pz, ViewStyle.HullWhite.Darkened(0.03f * (i % 2))); p.Box(bay - 0.15f, 0.07f, 0.10f, x, floor + 1.82f, -pz, f);
+            p.Windows.Add((new BoxMesh { Size = new Vector3(bay - 0.24f, 0.55f, 0.04f) }, new Transform3D(Basis.Identity, new Vector3(x, floor + 2.14f, -pz)), ViewStyle.KitWindowGlass));
+            p.Box(0.05f, 0.55f, 0.07f, x, floor + 2.14f, -pz, f); p.Hazard(0.7f, 0.14f, new Vector3(x, floor + 0.36f, -pz - 0.045f), 180); p.Turned(0.6f, 0.44f, 0.05f, new Vector3(x, floor + 1.1f, -pz - 0.04f), 180, f);
+        }
+        foreach (float x in Sides) foreach (float z in Sides) p.Box(0.18f, 0.22f, 0.18f, x * px, floor + 0.85f, z * pz, ViewStyle.HullBand);
         // the lean roof over the back third, ribbed
         float rz = d * 0.36f;
         p.Box(w - 0.1f, 0.05f, rz, 0, top + 0.17f, -pz + rz / 2 - 0.1f, ViewStyle.HullWhite, new Vector3(7, 0, 0));
@@ -81,6 +92,11 @@ public static partial class Models
         p.Box(1.1f, 0.07f, 0.55f, bx, floor + 0.035f, -pz + 0.50f, f);
         foreach (float x in Sides) p.Box(0.07f, 0.34f, 0.34f, x * 0.62f, floor + 0.17f, pz - 0.30f, f);
         for (int i = 0; i < 6; i++) p.Cyl(0.035f, 1.7f, 0, floor + 0.375f + (i / 4) * 0.065f, pz - 0.41f + (i % 4) * 0.075f + (i / 4) * 0.035f, k.Steel, new Vector3(0, 0, 90), seg: 8);
+        // tools in a trunk by the post, the lamp over the floor
+        p.Trunk(0.62f, 0.34f, 0.42f, w / 2 - 0.62f, floor, pz - 0.42f, k.Cabinet.Darkened(0.3f), 90);
+        p.LampBox(0.5f, 0.05f, 0.16f, 0.9f, top - 0.10f, -pz + d * 0.36f - 0.2f, ViewStyle.Command.Flood);
+        p.Cyl(0.16f, 1.6f, fx, top + 0.55f, -pz + 0.42f, k.Steel, seg: 14); p.Cyl(0.17f, 0.12f, fx, top + 1.0f, -pz + 0.42f, ViewStyle.HullBand, seg: 14); p.Cyl(0.24f, 0.11f, fx, top + 1.40f, -pz + 0.42f, f, topR: 0.09f, seg: 14);
+        p.Vent(fx, top + 1.48f, -pz + 0.42f, 0.13f);
     }
 
     /// <summary>HAL's humble hamster wheel: a wheel of rungs between two trestles, a belt to a small electrolyser, a water bottle on a hook.</summary>
