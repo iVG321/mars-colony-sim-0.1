@@ -29,3 +29,10 @@ a goal pays for a whole Mars year.
 - Save format 37.
 - Look: `game/View/SoilLayer.cs` lays soil and crop over the beds (meshes in `Models.Soil.cs`), one set of nodes a greenhouse, hidden with the roofs on.
 - `dev_food` shows the three stages side by side: raw greenhouse, fair grow bay, black farm hall.
+
+## What the runs showed (12-23, on main 0d15a31)
+Hint bot, both starts to sol 860: 0 deaths, ledgers balanced. The bed holds about 31% at sol 180, 51% at 300, 67% at 420, 80% at 540, 88% at 660 and 95% at about 765: a bit over one Mars year from raw to black. Without Earth is held down by clean water until the fission plant runs; after that nothing runs out.
+
+The racks are no lead of HALE-9's on purpose. As the first lead they went up at sol 1.25, their lamps emptied the battery at night, and the tight start got its smelter at sol 124 instead of 4: no spares left at sol 390, the scrubber broken, 16 deaths forecast. The goal "Grow 100 kg of food on Mars" brings them up right after the smelter.
+
+1000 crew: 1.7 to 1.8 ms a tick with and without the soil (cloud machine).
