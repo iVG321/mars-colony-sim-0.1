@@ -914,7 +914,7 @@ public partial class GameSession : Node3D
         if (_args.ContainsKey("walk-probe")) WalkProbe(s, now);
         double wallNow = Time.GetTicksMsec() / 1000.0;
         if (wallNow - _gridAt >= GridEveryS) { _gridAt = wallNow; _grid.Rebuild(_crew.Drawn, _crew.DrawnAlive, s.Colonists.Count); }
-        if (wallNow - _hoverAt >= HoverEveryS) { _hoverAt = wallNow; UpdateHover(s); if (_overlay != null && _tagHover != _hoverBuilding) ShowTags(s); }
+        if (wallNow - _hoverAt >= HoverEveryS) { _hoverAt = wallNow; UpdateHover(s); if (_tagHover != _hoverBuilding) ShowTags(s); }
         ShowHover(s, now);
         ShowIntent();
         ShowOrders(s, now);
@@ -1157,12 +1157,9 @@ public partial class GameSession : Node3D
     {
         _tagHover = _hoverBuilding;
         if (s.Buildings.Count > 60) return new(StringComparer.Ordinal);
-        if (_overlay != null) return Deck.OverlayTags(s, _data, _overlay, new[] { _hoverBuilding, _selected }.OfType<string>().ToArray());
-        var tags = new Dictionary<string, MapTag>(StringComparer.Ordinal);
-        var cuts = s.Cuts.ToLookup(x => x.BuildingId, StringComparer.Ordinal);
-        foreach (var b in s.Buildings)
-            if (Deck.Tag(b, cuts[b.Id].ToList(), s) is { } tag) tags[b.Id] = new MapTag(tag.Text, tag.Tone);
-        return tags;
+        var focus = new[] { _hoverBuilding, _selected }.OfType<string>().ToArray();
+        if (_overlay != null) return Deck.OverlayTags(s, _data, _overlay, focus);
+        return Deck.Tags(s, _data, focus);
     }
 
     /// <summary>The tags as they are now: on a new snapshot, and at once when the mouse goes to another building with an overlay on.</summary>

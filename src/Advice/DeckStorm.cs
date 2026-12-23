@@ -1,3 +1,4 @@
+using MarsColony.Data;
 using MarsColony.Snapshot;
 
 namespace MarsColony.Advice;
@@ -27,7 +28,7 @@ public static partial class Deck
     }
 
     /// <summary>What needs you: the storm, from its warning to its end. A notice: its doable steps are the hints'.</summary>
-    static IEnumerable<Need> StormNeeds(ColonySnapshot s, ForecastSnapshot? f)
+    static IEnumerable<Need> StormNeeds(ColonySnapshot s, ForecastSnapshot? f, GameData data)
     {
         if (StormNow(s) is not { } st) yield break;
         string title = st.Phase switch
@@ -39,8 +40,16 @@ public static partial class Deck
         };
         string what = string.Format(Inv, "{0} to {1}, sunlight down to {2:0}%, outside work holds{3}. Forecast: {4}",
             SolClock(s, st.StartSol), SolClock(s, st.EndSol), st.PeakInsolation * 100, st.OutsideHold ? " now" : "", StormOutlook(s, f));
-        yield return new Need(title, what, f is { StormDeaths: > 0 } ? Tone.Critical : Tone.Notice, "sun", null);
+        yield return new Need(title, what, f is { StormDeaths: > 0 } ? Tone.Critical : Tone.Notice, "sun", null)
+            { Of = f != null && StormBites(f, data) ? "power" : null, Joins = f is not { StormDeaths: > 0 } };
     }
+
+    /// <summary>A storm ahead or on that the battery will not carry (hints.json storm_battery_frac).</summary>
+    static bool StormBites(ForecastSnapshot f, GameData data) => f.StormSeen && (f.StormMinBatteryFrac < data.Hints.StormBatteryFrac || f.StormFloorBands.Count > 0 || f.StormDeaths > 0);
+
+    /// <summary>The storm a moment of the forecast falls in (or in the night after it), if it is still to come: null when now's own trouble gets there first.</summary>
+    static StormSnap? InStorm(ColonySnapshot s, ForecastSnapshot f, double sols)
+        => StormNow(s) is { Phase: StormPhase.Warned } st && f.StartSol + sols >= st.StartSol && f.StartSol + sols <= st.EndSol + 1 ? st : null;
 
     /// <summary>The sun cell's small word during a storm or its warning.</summary>
     static (string Aux, Tone Tone) StormAux(ColonySnapshot s) => FlareAux(s) is { } fa ? fa : StormNow(s) is { } st

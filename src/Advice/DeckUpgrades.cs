@@ -167,12 +167,12 @@ public static partial class Deck
         // is this building where the upgrade answers one of them
         bool Answers(UpgradeDef u, BuildingSnap b) => u.Helps.Any(t => troubles.Contains(t) && t switch
         {
-            "slow" => slow.Any(l => MadeKgS(b, l.Root) > 0), "steel" => h.MetalWants.Any(r => MadeKgS(b, r) > 0), "wear" => WornOften(b, h), "queue" => Queues(b, h), "bunks" => true,
-            _ => !fitted.Contains(u.Id),   // what the whole colony is short of he answers once, not at the next building and the next
+            "slow" => slow.Any(l => MadeKgS(b, l.Root) > 0), "steel" => h.MetalWants.Any(r => MadeKgS(b, r) > 0), "wear" => WornOften(b, h), "queue" => Queues(b, h), _ => true,
         });
         foreach (var u in data.Upgrades.Values)
         {
             bool helps = u.Helps.Any(troubles.Contains) && !u.NotIn.Any(x => x != "slow" && troubles.Contains(x));   // "slow" goes by the plant, below
+            helps &= !fitted.Contains(u.Id);   // he names an upgrade once: with one at work the player knows it, and where else it goes is theirs to pick
             if (!helps && !goal) continue;
             // where it does most, the first of them that it can go on
             bool spares = u.Helps.Contains("wear") || u.Helps.Contains("spares");

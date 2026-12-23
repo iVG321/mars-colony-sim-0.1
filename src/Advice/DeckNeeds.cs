@@ -127,6 +127,7 @@ public static partial class Deck
         all.Add(PowerNeed(at));
         foreach (var (res, _) in data.Hints.StockKinds) all.Add(StockWant(s, f, data, st, res));   // its row is the store's own clock (Deck.Needs, SupplyOffer)
         all.Add(GasNeed(at));
+        all.Add(SparesNeed(at));
         all.Add(BunksNeed(at));
         all.Add(ShelterNeed(at));
         all.AddRange(LeadNeeds(at));
@@ -176,7 +177,7 @@ public static partial class Deck
         return new Want("power", LeadAtDepot(s, data, st, k => data.Buildings[k].IsPowerSource), s.Sol)
         {
             Say = _ => One(PowerOffer(s, data, st) is { Press: not null } po
-                ? po.On(new Need("The nights run short of power", string.Format(Inv, "the battery hits the homes floor on {0} of the next {1} nights", f.NearShortNights, f.NearNights), Tone.Warning, "battery", null)) : null),
+                ? po.On(new Need("The nights run short of power", string.Format(Inv, "the battery hits the homes floor on {0} of the next {1} nights", f.NearShortNights, f.NearNights), Tone.Warning, "battery", null) { Of = "power" }) : null),
         };
     }
 
@@ -238,7 +239,7 @@ public static partial class Deck
                     yield return new Need($"{node.Label}: {tl.Samples} of {Plural(node.Samples, "sample")}",
                         "a rover brings one home per hint it scans, a hauler one per dig load", Tone.Notice, "goals", null)
                         { Verb = $"Send {v.Name.ToLowerInvariant()} to survey", Press = "survey:" + v.Id };
-                yield return at.Place($"{ld.Name}: {LockShort(tl, lk)}", "on the tech map (K)", Tone.Notice, kind, "goals");
+                yield return at.Place($"{ld.Name}: {LockShort(tl, lk)}", "on the tech map (K)", Tone.Notice, kind, "goals") with { Of = "lead:" + kind };
             }
             else if (h.LeadBuilds.Contains(kind) && at.Placed.GetValueOrDefault(kind) == 0)
             {

@@ -247,14 +247,14 @@ public static partial class Deck
             // far enough out it is a plan, not an alarm: who comes, when, what they need (the crew tip in the strip still counts the deaths)
             bool plan = flying && tone < Tone.Warning;
             yield return HomeOffer(s, f, data, st, livesHang: true).On(plan
-                ? new Need(string.Format(Inv, "{0} brings {1} people on sol {2:0}", f.CrowdedShip, ship!.Seats, ship.LandSol), "they need beds and air by then, and there is time to build both", tone, "crew", null)
+                ? new Need(string.Format(Inv, "{0} brings {1} people on sol {2:0}", f.CrowdedShip, ship!.Seats, ship.LandSol), "they need beds and air by then, and there is time to build both", tone, "crew", null) { Of = "bunks" }
                 : new Need($"{f.CrowdedShip} {when}{(worst.Length > 0 ? ": " + worst : "")}",
                 $"{detail}{f.CrowdedNote}: they need bunks and air before then",
-                tone, "crew", e.Ships.FirstOrDefault(x => x.State == ShipState.Parked && x.Label == f.CrowdedShip) is { } p ? $"ship:{p.Index}" : null));
+                tone, "crew", e.Ships.FirstOrDefault(x => x.State == ShipState.Parked && x.Label == f.CrowdedShip) is { } p ? $"ship:{p.Index}" : null) { Of = "bunks" });
         }
         foreach (var sh in e.Ships.Where(x => x.State == ShipState.Parked && x.Label != f?.CrowdedShip))   // the crowded row speaks for its own ship
             yield return HomeOffer(s, f, data, st, livesHang: true).On(new Need(string.Format(Inv, "{0} {1} in orbit, {2:0} sols of supplies", sh.Label, sh.CargoDown ? "crew waits" : "parked", sh.SuppliesLeftSols),
-                $"{(sh.CargoDown ? "the ship and its cargo are down; " : "")}{sh.Why}; {sh.Seats} crew land once they have beds, and Earth launches nothing until then", sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning, "crew", $"ship:{sh.Index}"));
+                $"{(sh.CargoDown ? "the ship and its cargo are down; " : "")}{sh.Why}; {sh.Seats} crew land once they have beds, and Earth launches nothing until then", sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning, "crew", $"ship:{sh.Index}") { Of = "bunks" });
         if (e.ManifestSeats > 0 && f?.SeatsFor == e.ManifestSeats && !f.SeatsOk)
             yield return new Need($"{Plural(e.ManifestSeats, "seat")} held by Earth", f.SeatsWhy, Tone.Notice, "crew", null);
     }
