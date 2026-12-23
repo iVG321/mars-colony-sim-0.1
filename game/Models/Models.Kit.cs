@@ -311,22 +311,46 @@ public static partial class Models
         }
     }
 
+    /// <summary>Two showers side by side on the north wall, a basin with its mirror and a bench with towels across from them.</summary>
     private static void WashBooth(KitParts p, float w, float d, float h)
     {
-        var k = ViewStyle.Kit;
-        const float wallM = 1.1f;
-        p.OpenRoom(w, d, wallM, openSouth: true);
+        p.PortRoom(w, d, new Color(0.62f, 0.68f, 0.70f, HullLook.Matte));
         p.Layer = KitParts.Layers.Inside;
-        float x = -w / 2 + 0.45f, z = -d / 2 + 0.45f;
-        p.Cyl(0.035f, h - 0.1f, x, (h - 0.1f) / 2, z, k.Steel, seg: 8);   // the shower rod
-        p.Box(0.45f, 0.04f, 0.04f, x + 0.22f, h - 0.12f, z, k.Steel);
-        p.Cyl(0.16f, 0.06f, x + 0.42f, h - 0.16f, z, k.Steel, seg: 12);   // the shower head
-        p.Box(0.9f, 0.04f, 0.9f, x + 0.25f, KitFloorM + 0.02f, z + 0.25f, k.Dark);   // the drain tray
-        p.Box(1.3f, 0.5f, 0.7f, w / 2 - 0.85f, KitFloorM + 0.25f, -d / 2 + 0.5f, k.White);   // the tub
-        p.Box(1.1f, 0.06f, 0.5f, w / 2 - 0.85f, KitFloorM + 0.48f, -d / 2 + 0.5f, k.Water.Lightened(0.3f));
-        p.Cyl(0.28f, 1.0f, w / 2 - 0.4f, KitFloorM + 0.5f, d / 2 - 0.55f, p.Accent, seg: 16);   // the small water tank
-        p.ModuleHull(w, d, h);   // world graphics 2: the white hull (was a flat slab)
-        p.Floor = (new Vector3(0.3f, 0, 0.5f), 0.5f);   // the crew stand on the floor plate, in its free middle
+        Color tile = new(0.78f, 0.82f, 0.82f, HullLook.Matte), wet = new(0.42f, 0.50f, 0.54f, HullLook.Glass);
+        float back = -d / 2 + KitWallT + 0.02f, y = KitFloorM;
+        foreach (float side in Sides)
+        {
+            float x = side * (w / 2 - KitWallT - 0.46f);
+            var f = new Fit(p.Inside, new Vector3(x, y, back), 0);
+            f.Box(0.86f, 0.05f, 0.84f, 0, 0.025f, 0.42f, tile);                      // the tray
+            f.Box(0.70f, 0.01f, 0.68f, 0, 0.055f, 0.42f, wet);
+            f.Box(0.86f, 1.95f, 0.03f, 0, 1.0f, 0.015f, tile);
+            f.Box(0.03f, 1.95f, 0.84f, -side * 0.43f, 1.0f, 0.42f, tile);              // the wall to the other one
+            f.Cyl(0.015f, 1.0f, 0.18f, 1.35f, 0.06f, FitSteel, seg: 6);                // the riser, its head, the tap
+            f.Box(0.03f, 0.03f, 0.24f, 0.18f, 1.86f, 0.16f, FitSteel);
+            f.Cyl(0.08f, 0.025f, 0.18f, 1.84f, 0.28f, FitSteel, seg: 12);
+            f.Box(0.12f, 0.05f, 0.05f, 0.18f, 1.0f, 0.06f, FitSteel);
+            f.Box(0.86f, 0.025f, 0.025f, 0, 1.93f, 0.84f, FitSteel);                  // the rail, the curtain drawn back
+            for (int i = 0; i < 4; i++) f.Box(0.045f, 1.6f, 0.05f, side * (0.38f - i * 0.05f), 1.12f, 0.84f + (i % 2) * 0.03f, side > 0 ? FitCushion : FitMug);
+            p.Station(new Vector3(x, y + 0.06f, back + 0.42f), 0);
+        }
+        // the basin: a top, the bowl, the tap, the mirror over it
+        var b = new Fit(p.Inside, new Vector3(-w / 2 + KitWallT + 0.45f, y, d / 2 - KitWallT - 0.02f), 180);
+        b.Box(0.72f, 0.75f, 0.40f, 0, 0.375f, 0.21f, FitShell);
+        b.Box(0.78f, 0.04f, 0.46f, 0, 0.77f, 0.23f, FitTop);
+        b.Cyl(0.16f, 0.03f, 0, 0.80f, 0.25f, FitMug, seg: 16);
+        b.Cyl(0.13f, 0.01f, 0, 0.815f, 0.25f, wet, seg: 16);
+        b.Cyl(0.012f, 0.16f, 0, 0.87f, 0.08f, FitSteel, seg: 6);
+        b.Cyl(0.03f, 0.12f, 0.26f, 0.85f, 0.14f, FitOrange, seg: 8);
+        // the bench and the towels on it
+        var t = new Fit(p.Inside, new Vector3(w / 2 - KitWallT - 0.42f, y, d / 2 - KitWallT - 0.02f), 180);
+        t.Box(0.74f, 0.05f, 0.34f, 0, 0.43f, 0.18f, FitTop);
+        foreach (float s2 in Sides) t.Box(0.04f, 0.42f, 0.30f, 0.32f * s2, 0.21f, 0.18f, FitDark);
+        for (int i = 0; i < 3; i++) t.Box(0.28f, 0.05f, 0.22f, -0.16f, 0.48f + i * 0.052f, 0.18f, i % 2 == 0 ? FitMug : FitCushion);
+        t.Box(0.16f, 0.10f, 0.12f, 0.2f, 0.505f, 0.18f, FitOrange);
+        p.Layer = KitParts.Layers.Body;
+        p.ModuleHull(w, d, h);
+        p.Floor = (new Vector3(0, 0, 0.35f), 0.3f);
     }
 
     private static void MedbayRoom(KitParts p, float w, float d, float h)

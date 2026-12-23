@@ -110,6 +110,39 @@ public static partial class Models
         p.Layer = keep;
     }
 
+    /// <summary>A buried room with no bunks, to sit out a flare in: benches facing each other over a table, water stacked along the walls
+    /// (the best shield there is), food, a radio and a dose meter by the door.</summary>
+    static void Shelter(KitParts p, float w, float d)
+    {
+        float y = KitFloorM, hx = w / 2 - 0.75f, hz = d / 2 - 0.75f;
+        foreach (float side in Sides)
+        {
+            LongTable(new Fit(p.Inside, new Vector3(side * 1.6f, y, 0), 90), 2.4f, 0.7f, side > 0 ? 3 : 8);
+            foreach (float s in Sides)
+            {
+                float x = side * 1.6f + s * 0.68f;
+                Bench(new Fit(p.Inside, new Vector3(x, y, 0), 90), 2.4f);
+                foreach (float z in new[] { -0.6f, 0.6f }) p.Places.Add((IndoorSpot.Chair, new Vector3(x, y, z), s > 0 ? -90 : 90));
+            }
+        }
+        for (float x = -hx + 0.3f; x <= hx - 0.2f; x += 0.62f)
+        {
+            if (Mathf.Abs(x) < KitDoorM / 2 + 0.3f) continue;
+            var f = new Fit(p.Inside, new Vector3(x, y, -hz + 0.28f), 0);
+            for (int k = 0; k < 2; k++)
+            {
+                f.Cyl(0.26f, 0.56f, 0, 0.30f + k * 0.60f, 0, new Color(0.18f, 0.38f, 0.58f, HullLook.Matte), seg: 14);
+                f.Cyl(0.27f, 0.03f, 0, 0.59f + k * 0.60f, 0, FitDark, seg: 14);
+            }
+        }
+        Lockers(new Fit(p.Inside, new Vector3(-hx + 0.95f, y, hz - 0.02f), 180), 1.8f, 1.7f, p.Accent);
+        Cupboards(new Fit(p.Inside, new Vector3(hx - 0.95f, y, hz - 0.02f), 180), 1.8f, 0.5f, 0.9f, FitShell);
+        var radio = new Fit(p.Inside, new Vector3(hx - 0.95f, y + 0.94f, hz - 0.3f), 180);
+        radio.Box(0.42f, 0.24f, 0.22f, -0.4f, 0.12f, 0, FitDark);
+        radio.Box(0.24f, 0.14f, 0.01f, -0.45f, 0.13f, 0.115f, FitScreen);
+        for (int i = 0; i < 3; i++) radio.Box(0.3f, 0.10f, 0.22f, 0.35f, 0.05f + i * 0.105f, 0, i == 1 ? FitOrange : FitFood);
+    }
+
     /// <summary>Tier 2 to 4: a buried home. Variant "seats|cover_m".</summary>
     private static void BuriedHome(KitParts p, float w, float d, float h)
     {
@@ -128,6 +161,7 @@ public static partial class Models
             if (alongX) p.Box(0.6f, 0.9f, d * 0.6f, -end, KitFloorM + 0.45f, 0, k.Steel);
             else p.Box(w * 0.6f, 0.9f, 0.6f, 0, KitFloorM + 0.45f, end, k.Steel);
         }
+        else Shelter(p, w, d);
         SectionBand(p, w, d, cover);
         // the soil cap (the roof): a mound over the barrel for the bermed vault, a low flat cap over the mined homes
         p.Layer = KitParts.Layers.Roof;

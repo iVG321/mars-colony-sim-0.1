@@ -165,7 +165,7 @@ public static class Rooms
     {
         CrewDoing.Sleeping => IndoorSpot.Bunk,
         CrewDoing.Operating => IndoorSpot.Desk,
-        CrewDoing.Exercising => IndoorSpot.Station,
+        CrewDoing.Exercising or CrewDoing.Washing => IndoorSpot.Station,
         CrewDoing.Eating or CrewDoing.Resting or CrewDoing.Indoors or CrewDoing.Meeting or CrewDoing.Sheltering => c.Child ? null : IndoorSpot.Chair,
         _ => null,
     };
