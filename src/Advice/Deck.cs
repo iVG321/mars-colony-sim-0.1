@@ -113,11 +113,10 @@ public static partial class Deck
         }));
 
         double kwh = s.BatteryFrac * s.BatteryCapacityJ / 3.6e6, capKwh = s.BatteryCapacityJ / 3.6e6;
-        string batAux = f == null ? "" : f.BatteryEmptySols is { } be ? InStorm(s, f, be) != null ? $"storm empties it sol {SolDay(s, f.StartSol + be)}" : $"empty in {Sols(be)}" : string.Format(Inv, "lowest {0:0}%", f.BatteryMinFrac * 100);
-        cells.Add(new StripCell("battery", "BATTERY", Num(kwh, "0.0"), string.Format(Inv, "of {0:0} kWh", capKwh), "", "", batAux,
+        string batAux = f == null ? "" : f.BatteryEmptySols is { } be ? InStorm(s, f, be) != null ? $"storm empties it sol {SolDay(s, f.StartSol + be)}" : $"empty in {Sols(be)}" : f.NightMinBatteryFrac is { } night and < 0.995 ? string.Format(Inv, "{0:0}% by dawn", night * 100) : "";
+        cells.Add(new StripCell("battery", "BATTERY", capKwh > 0 ? string.Format(Inv, "{0:0}%", s.BatteryFrac * 100) : "–", "", "", "", batAux,
             f?.BatteryEmptySols != null ? Tone.Warning : Tone.Calm, new[]
             {
-                new DeckRow("Charge", string.Format(Inv, "{0:0}%", s.BatteryFrac * 100)),
                 new DeckRow("Holds", string.Format(Inv, "{0:0.0} of {1:0.0} kWh", kwh, capKwh)),
                 new DeckRow("Forecast lowest", f == null ? "running…" : string.Format(Inv, "{0:0}%", f.BatteryMinFrac * 100)),
                 new DeckRow("Forecast empty", f == null ? "running…" : f.BatteryEmptySols is { } e ? $"in {Sols(e)}" : $"not within {f.HorizonSols:0} sols", ClockTone(f?.BatteryEmptySols)),

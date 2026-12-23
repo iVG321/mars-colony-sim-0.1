@@ -802,6 +802,8 @@ public sealed class ForecastSnapshot
     public double? FoodSols { get; init; }
     public double? BatteryEmptySols { get; init; }
     public required double BatteryMinFrac { get; init; }
+    /// <summary>The lowest the battery falls in the coming night (or what is left of this one), up to sunrise; null when no sunrise is inside the run.</summary>
+    public double? NightMinBatteryFrac { get; init; }
     public required int DeathsAhead { get; init; }
     /// <summary>When the first of them dies (sols from the forecast's start), null when nobody does.</summary>
     public double? DeathSols { get; init; }

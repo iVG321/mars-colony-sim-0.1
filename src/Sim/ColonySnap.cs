@@ -499,6 +499,9 @@ public sealed partial class Colony
     /// <summary>How many nights ahead count as near (hints.json near_nights_sols), for the forecast.</summary>
     public double NearNightsSols => M.Data.Hints.NearNightsSols;
 
+    /// <summary>The sun is over the horizon, for the forecast's first night.</summary>
+    public bool SunUp => Rates.SunElevationDeg(M.Data, _time / M.SolS, LocalHour) > 0;
+
     /// <summary>What most of the colonists who died after a moment died of. For the forecast's end.</summary>
     public DeathCause MainDeathCause(double afterS)
     {

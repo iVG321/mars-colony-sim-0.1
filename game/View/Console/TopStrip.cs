@@ -18,7 +18,7 @@ public sealed partial class TopStrip : Control
         public Tone Alarm;
         public Rect2 Rect;
         public bool NoAux;
-        /// <summary>Too narrow a window: the second value goes and the unit keeps one word ("kg/sol", "kWh").</summary>
+        /// <summary>Too narrow a window: the second value goes and the unit keeps one word ("kg a sol": "kg").</summary>
         public bool Lean;
         /// <summary>Narrower still: the cell is not drawn (never a lit one).</summary>
         public bool Hidden;
@@ -128,13 +128,8 @@ public sealed partial class TopStrip : Control
 
     static string LabelText(Cell c) => c.Alarm >= Tone.Warning ? $"{c.Words.Label} {(c.Alarm == Tone.Critical ? "!!" : "!")}" : c.Words.Label;
 
-    /// <summary>The unit a lean cell shows: "of 50 kWh" keeps "kWh", "kg/sol steel" keeps "kg/sol".</summary>
-    static string LeanUnit(string unit)
-    {
-        if (unit.Length == 0) return unit;
-        var parts = unit.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return parts.Length == 0 ? "" : parts[0] == "of" ? parts[^1] : parts[0];
-    }
+    /// <summary>The unit a lean cell shows: its first word ("kg a sol" keeps "kg").</summary>
+    static string LeanUnit(string unit) => unit.Split(' ')[0];
 
     static string UnitOf(Cell c) => c.Lean ? LeanUnit(c.Words.Unit) : c.Words.Unit;
 

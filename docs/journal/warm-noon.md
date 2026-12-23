@@ -25,3 +25,15 @@ The haze: by day it has the pale colour of the horizon, and it lies over the gro
 
 Pictures, before and after (`docs/shots/warm-noon/`): `midday.jpg`, `morning.jpg` (09:00, changes as much as noon), `dusk.jpg` (17:30, the same),
 `storm.jpg` (the same). At 16:45 about a third of the change is in. Dawn (06:30) is the same.
+
+## The battery box
+
+Ivo: "can we puyt the battery percentage on the main row and the actual 25 out of 50 kwh in the hover card please".
+
+- The box says "50%". The hover card keeps "Holds 25.0 of 50.0 kWh"; its "Charge" line is gone.
+- The small text beside it says how low the coming night takes the battery: "20% by dawn". It was "lowest 20%", the lowest of all 150 sols ahead,
+  which stays in the hover card. The forecast notes one more number for it (`NightMinBatteryFrac`); nothing new is saved.
+- A night that leaves the battery full says nothing. "Empty in 17 sols" and "storm empties it" come first, as before.
+- The strip drops the small texts when the window is too narrow for them, this one too: seen at 2560 wide, not at 1280 or 1920.
+
+Picture: `docs/shots/warm-noon/battery-box.png`.
