@@ -147,7 +147,7 @@ public static class Cards
         // standing at the pad with empty hands: what the load waits on (the queue, an older site, an empty pad, the band)
         if (c.Doing == CrewDoing.Hauling && c.CarryKg <= 0 && AtSource(s, c) && c.JobFor != null && byId.TryGetValue(c.JobFor, out var site) && site.Work is { } w)
         {
-            var kit = w.Materials.Where(m => m.NeedKg > 0 && m.HaveKg < m.NeedKg).MinBy(m => m.HaveKg / m.NeedKg);
+            var kit = w.Materials.Where(m => m.NeedKg > 0 && !m.Piped && m.HaveKg < m.NeedKg).MinBy(m => m.HaveKg / m.NeedKg);
             string wait = kit == null ? "the site has all it needs; they go back to their day"
                 : s.Cuts.FirstOrDefault(x => x.BuildingId == site.Id && x.Part == (kit.IsKit ? "Kit" : kit.Name) && x.GotPerS < x.AskedPerS * 0.999) is { } cut
                     ? $"the {(kit.IsKit ? "kit" : kit.Name.ToLowerInvariant())} is held back: {Why.Band(cut.Band)} band"

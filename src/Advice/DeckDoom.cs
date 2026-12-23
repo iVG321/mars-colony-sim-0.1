@@ -262,6 +262,7 @@ public static partial class Deck
         // a big home still short of its Mars materials is no answer to people without bunks now: a kit on hand is offered beside it
         var up = s.Buildings.FirstOrDefault(b => SureHome(b, data)) ?? (livesHang ? null : s.Buildings.FirstOrDefault(b => b.Work is { Down: false } && data.Buildings.TryGetValue(b.Kind, out var d) && d.IsHome));
         if (up != null) return new Offer(null, null, $"{up.Name.ToLowerInvariant()} is being built");
+        if (s.Buildings.FirstOrDefault(b => IsFilling(b) && b.Beds > 0) is { } filling) return new Offer(null, null, $"the {filling.Name.ToLowerInvariant()} stands, and opens once it is full of air");
         if (s.Buildings.FirstOrDefault(b => b.Work == null && b.Off && b.Beds > 0 && !SinksBattery(s, f, data, b.Kind)) is { } dark)
             return new Offer("switch:" + dark.Id, "Switch the " + dark.Name.ToLowerInvariant() + " back on", $"the {dark.Name.ToLowerInvariant()} stands shut down with {Plural(dark.Beds, "bunk")}");
         var home = KindOffer(s, data, st, data.Hints.HomeKinds);

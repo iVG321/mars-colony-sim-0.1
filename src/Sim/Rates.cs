@@ -10,6 +10,10 @@ namespace MarsColony.Sim;
 /// </summary>
 public static class Rates
 {
+    /// <summary>What a room needs of a cabin gas (o2, n2) to stand at the cabin's target pressure (spine.json store_targets), kg a m3.</summary>
+    public static double RoomAirKgM3(GameData data, string gas)
+        => Gas.MassKg((data.Spine.StoreTargets[gas].FillToKpa ?? 0) * 1000, 1, data.Law("cabin_temp"), data.Resources[gas].MolarMass, data.Law("gas_constant"));
+
     public const double DayS = 86400;
 
     /// <summary>The science lab's converter laws (data/tech.json, Sim/Tech.cs): the bench (its run is the lab job's bench hours), the wet bench

@@ -66,6 +66,10 @@ public static partial class Deck
     {
         double rest = r.Kg - r.TankKg;
         if (r.Kg < 0.05) return "";
+        if (r.New) return r.Queued ? "It waits its turn: an older room takes its air first"
+            : r.BufferKg - r.BufferTankKg is var lacks and >= 0.05 ? string.Format(Inv, "It waits for {0:0} kg more buffer gas than the tanks can spare: from a maker here, the depot, or a room you close up", lacks)
+            : r.O2Kg - r.O2TankKg >= 0.05 ? string.Format(Inv, "The tanks have the buffer gas. {0:0} kg of its O2 comes as fast as the O2 makers work; the other rooms never go under {1:0.0} kPa for it", r.O2Kg - r.O2TankKg, r.FloorO2Kpa)
+            : string.Format(Inv, "The {0:0} kg it takes comes from the tanks", r.Kg);
         if (rest < 0.05) return string.Format(Inv, "The {0:0} kg it takes comes from the tanks: nobody else's air gets thinner", r.Kg);
         string from = r.TankKg < 0.05 ? string.Format(Inv, "The tanks are empty: the {0:0} kg it takes comes out of the other rooms", r.Kg)
             : string.Format(Inv, "{0:0} kg comes from the tanks, {1:0} kg out of the other rooms", r.TankKg, rest);
@@ -88,7 +92,7 @@ public static partial class Deck
         void Gas(string res, double kg, double tank)
         {
             if (kg < 0.05) return;
-            rows.Add(new DeckRow(Cap(Why.Res(s.Labels, res)), "+" + Kg1(kg), Tone.Calm, "Still to go in. " + (tank >= kg - 0.05 ? "All of it is in the tanks" : tank < 0.05 ? "None in the tanks: it comes out of the other rooms' air" : $"{Kg1(tank)} from the tanks, the rest out of the other rooms' air")));
+            rows.Add(new DeckRow(Cap(Why.Res(s.Labels, res)), "+" + Kg1(kg), Tone.Calm, "Still to go in. " + (tank >= kg - 0.05 ? "All of it is in the tanks" : r.New && res == "n2_bottled" ? $"The tanks can spare {Kg1(tank)}: it waits for the rest" : tank < 0.05 ? "None in the tanks: it comes out of the other rooms' air" : $"{Kg1(tank)} from the tanks, the rest out of the other rooms' air")));
         }
         Gas("o2_bottled", r.O2Kg, r.O2TankKg);
         Gas("n2_bottled", r.BufferKg, r.BufferTankKg);
