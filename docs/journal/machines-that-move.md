@@ -3,7 +3,7 @@
 Job 2 of the queue: digger, smelter glow, workshop arms, airlock doors, wind turbines, rover wheels and suspension, dust. SOUL line served:
 "The reward is calm. Watch the base grow and your design hum." View only: `src/` is untouched, no save change, no new tests.
 
-![A digger and a smelter at work, suits letting go of the airlock, the melt running, a trailer in a bend](../shots/machines-that-move/machines.jpg)
+![A digger and a smelter at work, suits letting go of the airlock, the melt running, a crew rover under way](../shots/machines-that-move/machines.jpg)
 
 ## How it works
 
@@ -40,6 +40,10 @@ Job 2 of the queue: digger, smelter glow, workshop arms, airlock doors, wind tur
 
 - Metal shop, supply works, brick press, ice drill and the greenhouses' fans still stand still.
 - A parked rover's trailer stays at the angle it stopped at.
+
+## Merging
+
+Clean against main (ab3f9e4). With `task/people-that-move` one conflict, in `game/Main.cs`: both add a line where the data files are opened and a switch; keep both.
 
 ## Pictures
 
