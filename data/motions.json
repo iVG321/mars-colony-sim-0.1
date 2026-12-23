@@ -59,7 +59,7 @@
     { "clip": "walk", "step_m": 1.4, "rise_m": 0 }
   ],
   "_stroll": "The few metres in a room to their own chair or bed (CrewLayer), at a stroll.",
-  "stroll": { "clip": "stroll", "step_m": 0.75, "rise_m": 0 },
+  "stroll": { "clip": "stroll", "step_m": 0.6, "rise_m": 0 },
 
   "_acts": "What they do where they are, the first line that fits: doing (Snapshot CrewDoing), seated, spot (their place in the room, IndoorSpot), outside, at (the building's kind), carrying. do: one after another, drawn by weight, never the same twice running if there is another. s: how long it lasts, drawn between the two (a clip played once lasts as long as it is). fade_s: how slowly it comes in.",
   "acts": [
