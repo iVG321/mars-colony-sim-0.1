@@ -61,7 +61,7 @@ internal sealed class Model
     public readonly int[] BLead;       // the building a trip to it drives to: the field building it is wired to, else itself
     public readonly bool[] BField;      // an own-grid building out in the field (a dig site): left out of the site's walking grid (walks to it are far walks)
     public readonly int[] BAirlock;     // airlock index, -1 if not an airlock
-    public readonly byte[] BState;      // LayoutEntry.Standing, UnderWay (a site) or ComingDown
+    public readonly byte[] BState;      // LayoutEntry.Standing, UnderWay (a site), ComingDown or Stripping
     public readonly int[] BWork;        // its work (a site or a teardown), -1 if it stands
     public readonly int[] BTend;        // its tend seat (a standing building with a work seat), -1 if none
     public readonly int[] BOperate;     // its operate seat (a plant run by crew at it), -1 if none
@@ -426,7 +426,7 @@ internal sealed class Model
                     bWork.Add(wB.Count);
                     bVol.Add(-1);
                     wB.Add(b); wS.Add(s);
-                    bool down = pb.State == LayoutEntry.ComingDown;
+                    bool strip = pb.State == LayoutEntry.Stripping, down = strip || pb.State == LayoutEntry.ComingDown;
                     double carry = data.Crew.Need("carry_kg");
                     void Mat(int r, double kg, double crate, bool kit, int air = -1)
                     {
@@ -448,10 +448,21 @@ internal sealed class Model
                     // site's spoil_to net as the work goes (Build.cs Work), only while it is going up
                     double digH = def.Cost.DigM3 > 0 ? def.Cost.DigM3 / data.Crew.Need("dig_m3_per_crew_h") : 0;
                     // levelling the ground it stands on (World/Land.cs) comes on top, only while it is going up
-                    wNeed.Add(Math.Max(Dt, (def.Cost.CrewHours + digH) * 3600 * (down ? Spine.TeardownShare : 1) + (down ? 0 : pb.LevelS)));
+                    wNeed.Add(Math.Max(Dt, (def.Cost.CrewHours + digH) * 3600 * (strip ? data.Salvage.WorkShare : down ? Spine.TeardownShare : 1) + (down ? 0 : pb.LevelS)));
                     wSpoil.Add(down ? 0 : def.Cost.SpoilM3 * (def.Cost.SpoilM3 > 0 ? data.Law("regolith_bulk_density") : 0));
                     wSpoilNet.Add(!down && def.Cost.SpoilTo != null ? SiteNet[s, R(def.Cost.SpoilTo)] : -1);
                     wSeats.Add(def.Cost.Crew); wTools.Add(def.Cost.PowerKw * 1000); wDown.Add(down);
+                    // stripped: how worn its parts are decides the spares it gives, so their wear stays on the books. Nothing runs and nobody mends them
+                    if (strip)
+                    {
+                        int nth = 0;
+                        foreach (var wp in def.Parts)
+                            if (wp.Type == PartType.Wear)
+                            {
+                                wpB.Add(b); wpKey.Add($"{pb.Id}#w{nth++}"); wpName.Add(wp.Of ?? def.Name);
+                                wpLife.Add(wp.Need("life_run_h") * 3600); wpSp.Add(wp.Get("spares_kg", 0)); wpRep.Add(Math.Max(Dt, wp.Need("repair_h") * 3600));
+                            }
+                    }
                     continue;
                 }
                 bWork.Add(-1);
@@ -1174,6 +1185,7 @@ internal sealed class Model
         var jB = new List<int>(); var jW = new List<int>(); var jG = new List<int>(); var jSp = new List<double>(); var jWork = new List<double>(); var jKey = new List<string>(); var jBand = new List<int>();
         for (int k = 0; k < WpBuilding.Length; k++)
         {
+            if (BState[WpBuilding[k]] != LayoutEntry.Standing) continue;
             int band = famBandOf(WpBuilding[k]);
             for (int c = 0; c < CBuilding.Length; c++) if (CWear[c] == k) band = Math.Min(band, ConvBand[c]);
             jB.Add(WpBuilding[k]); jW.Add(k); jG.Add(-1); jSp.Add(WpSparesKg[k]); jWork.Add(WpRepairS[k]); jKey.Add("repair:" + WpKey[k]); jBand.Add(band);

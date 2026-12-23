@@ -73,13 +73,13 @@ static class BuildChecks
         }
 
         // deconstruct: the grow module comes down and its kit goes back
-        h.Order(new DeconstructOrder(growId));
+        h.Order(new DismantleOrder(growId, false));
         h.Step();
         Check(Find(growId)?.Work is { Down: true }, "the grow module is coming down");
         h.Step(TicksFor(1.5));
         Check(Find(growId) == null && Math.Abs(Pad("grow_module") - 2500) < 1e-6, $"taken down: gone, and the pad has its kit back ({Pad("grow_module"):0} kg)");
         int count = h.Snapshot().Buildings.Count;
-        h.Order(new DeconstructOrder("base"));
+        h.Order(new DismantleOrder("base", false));
         h.Step();
         Check(Find("base")?.Work == null && h.Snapshot().Buildings.Count == count, "the base (a pressurised home) cannot be taken down");
 
