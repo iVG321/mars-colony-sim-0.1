@@ -151,7 +151,7 @@ public sealed partial class VehicleLayer : Node3D
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = Models.Models.CrewFigure(suit: true, detail: true), InstanceCount = 1 };
             mm.SetInstanceTransform(0, new Transform3D(new Basis(Vector3.Up, Mathf.Pi / 2), model.Seats[q]));
             mm.SetInstanceColor(0, Models.ViewStyle.SuitBand[(v.Id.Length + q * 3) % Models.ViewStyle.SuitBand.Length]);
-            mm.SetInstanceCustomData(0, new Color(0, 2, 0, 0.13f + 0.21f * q));   // seated (crew.gdshader)
+            mm.SetInstanceCustomData(0, CrewLayer.InClip(q == 0 ? Motions.Book.Drive : Motions.Book.Sit, q * 0.7f, 0.13f + 0.21f * q));
             who.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = CrewLayer.Figure(suit: true, detail: true) });
             root.AddChild(who);
         }

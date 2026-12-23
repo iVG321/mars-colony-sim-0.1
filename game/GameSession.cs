@@ -921,7 +921,7 @@ public partial class GameSession : Node3D
         if (_boxing && wallNow - _litAt >= LitEveryS) { _litAt = wallNow; CrewInBox(_pressAt, _boxEnd, _boxLit); }
         _marks.Lit(s.Colonists, _boxing ? _boxLit : NoCrew, now, _buildings.IndoorFloorY);
         FrameTimes.Mark("hover and marks");
-        _crates.Draw(s, now, _buildings.IndoorFloorY);
+        _crates.Draw(s, now, _buildings.IndoorFloorY, _crew);
         _ships.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _world.Night, _fx);
         ShipComing(s, delta);
         _ships.DrawDrops(s, now);
