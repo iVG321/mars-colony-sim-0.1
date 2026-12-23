@@ -30,6 +30,19 @@ public sealed partial class Colony
 
     bool IsNew(int b) => StoredAt(b) is var k and >= 0 && _moNew[k];
 
+    /// <summary>A home with its air in that only warmth keeps shut, while someone at its site has no bunk: its warm-up counts as life support. On the homes band
+    /// a weak grid would leave them on the floor beside a finished home for sols (the tight start's second ship, 12-23).</summary>
+    bool AwaitedHome(int b)
+    {
+        var m = M;
+        if (StoredAt(b) is not (var k and >= 0) || !_moOpen[k] || m.BPlace[b] < 0 || !AirIn(b)) return false;
+        for (int i = 0; i < _alive.Length; i++) if (_alive[i] && _bed[i] < 0 && _home[i] == m.BSite[b]) return true;
+        return false;
+    }
+
+    /// <summary>Its pressure is close enough to the rooms' next door for the hatches to open.</summary>
+    bool AirIn(int b) => M.Data.Events.Strikes is not { } d || RoomPa(b) >= d.OpenShare * SitePa(M.BSite[b]);
+
     /// <summary>Another room asks for the gas of new room's refill k first: any that people have lived in, or an older new one.</summary>
     bool WaitsItsTurn(int k)
     {
@@ -108,7 +121,7 @@ public sealed partial class Colony
             if (_moOpen[k] == want) { _moOpen[k] = !want; _bumpVersion = -1; }
             if (want) { if (!m.BShut[b] && !AnyoneIn(b)) { layout ??= Entries(); layout[b] = layout[b] with { Shut = true }; } }
             else if (!m.BShut[b]) DropStored(k);
-            else if (m.Data.Events.Strikes is not { } d || RoomPa(b) >= d.OpenShare * SitePa(m.BSite[b]) && _volT[m.BVolume[b]] >= m.Spine.Heat.LifeSupportFloorK)
+            else if (AirIn(b) && _volT[m.BVolume[b]] >= m.Spine.Heat.LifeSupportFloorK)
             {
                 layout ??= Entries(); layout[b] = layout[b] with { Shut = false };
                 if (_moNew[k]) Note(LogKind.RoomOpen, m.BName[b]);

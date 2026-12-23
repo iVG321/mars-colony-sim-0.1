@@ -24,3 +24,5 @@ Save format 31.
 - The base's O2 tank is empty for most of the game (the O2 feed prefers it to the generator). Anything that waits for a load of bottled O2 waits for
   good. The first version hauled an upgrade's oxygen in cylinders and hung on exactly that.
 - The forecast leaves out what new rooms took from the tanks: a one-off is not a leak.
+- A new home needs warmth as well as air before it opens, and its heater sat on the homes band. On the tight start's second ship (sol 120, dust storm)
+  four people had no bunk for about 8 sols beside a finished home at -13 C. While someone lacks a bunk, such a home now warms as life support.

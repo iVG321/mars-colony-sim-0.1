@@ -111,7 +111,7 @@ public sealed partial class Colony
     }
 
     /// <summary>Nobody stands in room v and nobody's bed is in it: an empty room (a home just built, still warming up).</summary>
-    bool RoomEmpty(int v) => v < _volBodies.Length && _volBodies[v] == 0 && _volBeds[v] == 0;
+    bool RoomEmpty(int v) => v < _volBodies.Length && _volBodies[v] == 0 && _volBeds[v] == 0 && !AwaitedHome(M.VBuilding[v]);
 
     /// <summary>The colonists standing in each room now, and whose beds are in each (scratch: the heat pose counts them afresh each tick, so a loaded save heats as the
     /// run that never saved).</summary>
