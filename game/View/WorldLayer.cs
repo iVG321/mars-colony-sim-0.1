@@ -32,6 +32,7 @@ public sealed partial class WorldLayer : Node3D
         Terrain = new TerrainLayer();
         AddChild(Terrain);
         Terrain.Build(map, land, footprints);
+        SkyWays();
         _sky = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/sky.gdshader") };
         foreach (var (name, colour) in new[] { ("day_horizon", ViewStyle.DaySkyHorizon), ("day_zenith", ViewStyle.DaySkyZenith), ("dusk_horizon", ViewStyle.DuskSkyHorizon),
             ("dusk_zenith", ViewStyle.DuskSkyZenith), ("storm_horizon", ViewStyle.StormSkyHorizon), ("storm_zenith", ViewStyle.StormSkyZenith), ("night_horizon", ViewStyle.NightSkyHorizon),
@@ -100,7 +101,8 @@ public sealed partial class WorldLayer : Node3D
     /// light makes up for part of the way, as an eye or a camera would, so an evening is golden and not black.</summary>
     public void Apply(ColonySnapshot s)
     {
-        float el = Posed?.ElDeg ?? (float)s.SunElevationDeg, az = Mathf.DegToRad(Posed?.AzDeg ?? (float)s.SunAzimuthDeg);
+        Track(s);
+        float el = Posed?.ElDeg ?? (float)s.SunElevationDeg;
         float day = Mathf.SmoothStep(-7f, 5f, el);           // 0 night .. 1 day
         float low = 1f - Mathf.SmoothStep(4f, 26f, el);      // warm low sun
         float deep = 1f - Mathf.SmoothStep(-1f, 9f, el);     // the last light: the sun on the horizon
@@ -111,11 +113,9 @@ public sealed partial class WorldLayer : Node3D
         RenderingServer.GlobalShaderParameterSet("night", Mathf.Max(1f - Mathf.SmoothStep(-4f, 13f, el), 0.55f * Mathf.SmoothStep(0.25f, 0.7f, _dust)));   // the lamps: on before the sun is down, and in the dark of a dust storm
         Terrain.SetStorm(_dust);
 
-        // the light: the sun by day; by night a faint blue sky light from high up so the base still reads
-        float sunEl = Mathf.Min(ViewStyle.VisualSunFloorDeg + ViewStyle.VisualSunShare * Mathf.Max(el, -4f), ViewStyle.VisualSunMaxDeg);
-        bool byDay = day > 0.12f;
-        var toLight = byDay ? Direction(sunEl, az) : Direction(ViewStyle.NightLightElevationDeg, Mathf.DegToRad(200f));
-        _sun.LookAtFromPosition(toLight * 100f, Vector3.Zero, Vector3.Up);
+        // the light: the sun by day; by night a faint blue sky light from high up so the base still reads (Turn points it)
+        float sunEl = VisualSun(el);
+        bool byDay = _byDay = day > 0.12f;
         // the beam: the same light on the plain at noon and at five in the afternoon, a little less when the sun sits on the horizon
         // (light skims flat ground when it comes in low, so the lamp burns stronger for it: the plain keeps its brightness, the walls turn gold)
         float skim = Mathf.Pow(Mathf.Sin(Mathf.DegToRad(ViewStyle.VisualSunMaxDeg)) / Mathf.Sin(Mathf.DegToRad(Mathf.Max(sunEl, 6f))), 0.6f);
@@ -131,26 +131,69 @@ public sealed partial class WorldLayer : Node3D
         e.AmbientLightColor = ViewStyle.NightFill.Lerp(dayFill, day);
         e.AmbientLightEnergy = Mathf.Lerp(NightAmbient, ViewStyle.DayAmbientEnergy + ViewStyle.DuskAmbientBoost * low - ViewStyle.LastLightShade * deep, day);
 
-        var toSun = Direction(el, az);
         float airMass = 1f / Mathf.Max(Mathf.Sin(Mathf.DegToRad(Mathf.Max(el, 0f))), 0.04f);
-        _sky.SetShaderParameter("sun_dir", toSun);
         _sky.SetShaderParameter("sun_visible", el > -1 ? Mathf.Exp(-(0.3f + 3f * _dust) * airMass * 0.25f) : 0f);
         _sky.SetShaderParameter("lit", day);
         _sky.SetShaderParameter("low", low);
         _sky.SetShaderParameter("storm", _dust);
-        // the stars turn about the pole once a sidereal day; Phobos and Deimos on their real orbits
-        float lat = Mathf.DegToRad(LatitudeDeg);
-        var pole = new Vector3(0, Mathf.Sin(lat), -Mathf.Cos(lat));
-        _sky.SetShaderParameter("star_turn", new Basis(pole, (float)(Math.Tau * (s.TimeS / ViewStyle.MarsSiderealDayS % 1.0))));
-        var (phobos, pr) = Moon(lat, ViewStyle.PhobosOrbitKm, ViewStyle.PhobosPeriodS, ViewStyle.PhobosDiameterKm, ViewStyle.PhobosPhaseRad, s.TimeS);
-        var (deimos, dr) = Moon(lat, ViewStyle.DeimosOrbitKm, ViewStyle.DeimosPeriodS, ViewStyle.DeimosDiameterKm, ViewStyle.DeimosPhaseRad, s.TimeS);
-        _sky.SetShaderParameter("phobos_dir", phobos); _sky.SetShaderParameter("phobos_radius", Mathf.Max(pr, Mathf.DegToRad(ViewStyle.MoonMinDeg)));
-        _sky.SetShaderParameter("deimos_dir", deimos); _sky.SetShaderParameter("deimos_radius", Mathf.Max(dr, Mathf.DegToRad(ViewStyle.MoonMinDeg)));
 
         // the haze takes the horizon's colour, so the far ground melts into the sky
         var dayHorizon = ViewStyle.DaySkyHorizon.Lerp(ViewStyle.DuskSkyHorizon, low).Lerp(ViewStyle.StormSkyHorizon, _dust);
         e.FogLightColor = ViewStyle.NightSkyHorizon.Lerp(dayHorizon, day);
         e.FogSkyAffect = ViewStyle.HazeSkyAffectStorm * _dust;
+        Turn(s.TimeS);
+    }
+
+    static float VisualSun(float el) => Mathf.Min(ViewStyle.VisualSunFloorDeg + ViewStyle.VisualSunShare * Mathf.Max(el, -4f), ViewStyle.VisualSunMaxDeg);
+
+    // where the sun stood in the newest snapshot, and how fast it goes (degrees a sim second, from the snapshot before)
+    (double TimeS, double El, double Az) _sunAt = (double.NaN, 0, 0);
+    double _elRate, _azRate;
+    bool _byDay = true;
+    const double RateWithinS = 3600;   // two snapshots further apart than this say nothing about its pace (a load, a skip)
+
+    void Track(ColonySnapshot s)
+    {
+        double dt = s.TimeS - _sunAt.TimeS;
+        if (dt == 0) return;
+        bool near = dt > 0 && dt < RateWithinS;   // false for the first one too
+        _elRate = near ? (s.SunElevationDeg - _sunAt.El) / dt : 0;
+        _azRate = near ? Math.IEEERemainder(s.SunAzimuthDeg - _sunAt.Az, 360) / dt : 0;
+        _sunAt = (s.TimeS, s.SunElevationDeg, s.SunAzimuthDeg);
+    }
+
+    /// <summary>Every frame: the light and the sky turned to where the sun is at this moment between two ticks, so long shadows glide and do
+    /// not step. Only the light's own angle and the sky's directions, which its reflections leave out: nothing is baked again for it.</summary>
+    public void Turn(double nowS)
+    {
+        double on = double.IsNaN(_sunAt.TimeS) ? 0 : nowS - _sunAt.TimeS;
+        float el = Posed?.ElDeg ?? (float)(_sunAt.El + _elRate * on), az = Mathf.DegToRad(Posed?.AzDeg ?? (float)(_sunAt.Az + _azRate * on));
+        var toLight = _byDay ? Direction(VisualSun(el), az) : Direction(ViewStyle.NightLightElevationDeg, Mathf.DegToRad(200f));
+        _sun.LookAtFromPosition(toLight * 100f, Vector3.Zero, Vector3.Up);
+        RenderingServer.GlobalShaderParameterSet("sky_sun", Direction(el, az));
+        // the stars turn about the pole once a sidereal day; Phobos and Deimos on their real orbits
+        float lat = Mathf.DegToRad(LatitudeDeg);
+        var pole = new Vector3(0, Mathf.Sin(lat), -Mathf.Cos(lat));
+        RenderingServer.GlobalShaderParameterSet("sky_stars", new Basis(pole, (float)(Math.Tau * (nowS / ViewStyle.MarsSiderealDayS % 1.0))));
+        foreach (var (name, orbitKm, periodS, diameterKm, phase) in new[] { ("sky_phobos", ViewStyle.PhobosOrbitKm, ViewStyle.PhobosPeriodS, ViewStyle.PhobosDiameterKm, ViewStyle.PhobosPhaseRad),
+            ("sky_deimos", ViewStyle.DeimosOrbitKm, ViewStyle.DeimosPeriodS, ViewStyle.DeimosDiameterKm, ViewStyle.DeimosPhaseRad) })
+        {
+            var (way, radius) = Moon(lat, orbitKm, periodS, diameterKm, phase, nowS);
+            RenderingServer.GlobalShaderParameterSet(name, new Vector4(way.X, way.Y, way.Z, Mathf.Max(radius, Mathf.DegToRad(ViewStyle.MoonMinDeg))));
+        }
+    }
+
+    static bool _skyWays;
+    /// <summary>The sky's directions are the renderer's global numbers, not the sky material's own: a change to the material has its reflections
+    /// drawn again, and these change every frame. Made once, before the shader that reads them.</summary>
+    static void SkyWays()
+    {
+        if (_skyWays) return;
+        _skyWays = true;
+        RenderingServer.GlobalShaderParameterAdd("sky_sun", RenderingServer.GlobalShaderParameterType.Vec3, Vector3.Up);
+        RenderingServer.GlobalShaderParameterAdd("sky_stars", RenderingServer.GlobalShaderParameterType.Mat3, Basis.Identity);
+        RenderingServer.GlobalShaderParameterAdd("sky_phobos", RenderingServer.GlobalShaderParameterType.Vec4, new Vector4(0, -1, 0, 0.002f));
+        RenderingServer.GlobalShaderParameterAdd("sky_deimos", RenderingServer.GlobalShaderParameterType.Vec4, new Vector4(0, -1, 0, 0.0005f));
     }
 
     /// <summary>A moon seen from the site: its direction and its radius on the sky (rad). Circular equatorial orbits (old SkyView).</summary>

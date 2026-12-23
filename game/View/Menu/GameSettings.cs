@@ -4,7 +4,7 @@ namespace MarsColony.View;
 
 /// <summary>
 /// The player's settings (view only), kept in user://settings.cfg and applied at start: the window, the UI scale,
-/// auto-slow on warnings and the volumes.
+/// auto-slow on warnings, the volumes, and how the player left the roofs (R) and the frame line (F3).
 /// </summary>
 public static class GameSettings
 {
@@ -22,6 +22,12 @@ public static class GameSettings
     /// <summary>On: a new warning or critical row in Needs you drops the speed to SlowTo when it runs faster than SlowAbove.</summary>
     public static bool AutoSlow { get; private set; } = true;
     public const int SlowAboveIndex = 2, SlowToIndex = 1;   // ladder indices: above 3x, down to 1x (the old game's rule)
+    /// <summary>R: the roofs off. They are on until the player takes them off.</summary>
+    public static bool RoofsOff { get; private set; }
+    /// <summary>F3: the frame line on screen.</summary>
+    public static bool FrameLine { get; private set; }
+    /// <summary>Frames wait for the monitor (no tearing, a cooler card). Off: as many as the card can make.</summary>
+    public static bool Vsync { get; private set; } = true;
     /// <summary>0 to 1: everything, then the world (wind, machines, boots), HALE-9's signals and the console's clicks.</summary>
     public static float Volume { get; private set; } = 1f;
     public static float WorldVolume { get; private set; } = 1f;
@@ -47,6 +53,9 @@ public static class GameSettings
             Size = (Vector2I)cfg.GetValue("display", "size", Size);
             UiScale = (float)(double)cfg.GetValue("display", "ui_scale", (double)UiScale);
             AutoSlow = (bool)cfg.GetValue("game", "auto_slow", AutoSlow);
+            RoofsOff = (bool)cfg.GetValue("game", "roofs_off", RoofsOff);
+            FrameLine = (bool)cfg.GetValue("display", "frame_line", FrameLine);
+            Vsync = (bool)cfg.GetValue("display", "vsync", Vsync);
             Volume = (float)(double)cfg.GetValue("audio", "volume", (double)Volume);
             WorldVolume = (float)(double)cfg.GetValue("audio", "world", (double)WorldVolume);
             SignalVolume = (float)(double)cfg.GetValue("audio", "signals", (double)SignalVolume);
@@ -59,8 +68,13 @@ public static class GameSettings
         }
         if (!keepWindow) ApplyWindow(root);
         ApplyScale(root);
+        ApplyVsync();
     }
 
+    public static void SetRoofsOff(bool on) { RoofsOff = on; Save(); }
+    public static void SetFrameLine(bool on) { FrameLine = on; Save(); }
+    public static void SetVsync(bool on) { Vsync = on; ApplyVsync(); Save(); }
+    static void ApplyVsync() => DisplayServer.WindowSetVsyncMode(Vsync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
     public static void SetWindow(Window root, WindowMode mode) { Window = mode; ApplyWindow(root); Save(); }
     public static void SetSize(Window root, Vector2I size) { Size = size; if (Window != WindowMode.Windowed) Window = WindowMode.Windowed; ApplyWindow(root); Save(); }
     public static void SetUiScale(Window root, float scale) { UiScale = scale; ApplyScale(root); Save(); }
@@ -133,6 +147,9 @@ public static class GameSettings
         cfg.SetValue("display", "size", Size);
         cfg.SetValue("display", "ui_scale", (double)UiScale);
         cfg.SetValue("game", "auto_slow", AutoSlow);
+        cfg.SetValue("game", "roofs_off", RoofsOff);
+        cfg.SetValue("display", "frame_line", FrameLine);
+        cfg.SetValue("display", "vsync", Vsync);
         cfg.SetValue("game", "lessons", Lessons);
         cfg.SetValue("game", "lessons_learnt", string.Join(',', LessonsLearnt));
         cfg.SetValue("audio", "volume", (double)Volume);
