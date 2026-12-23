@@ -475,36 +475,6 @@ public static partial class Models
         p.Pipe(0.05f, WaterBlue, new Vector3(0.82f, deck + 0.35f, -0.2f), new Vector3(0.82f, deck + 0.35f, 0.45f), new Vector3(w / 2 - 0.66f, deck + 0.35f, 0.45f));
     }
 
-    /// <summary>The water tank farm (3 x 2 m): a clean and a dirty tank strapped into a cradle, soil banked against their feet for warmth, the pump and
-    /// a lit level gauge.</summary>
-    private static void WaterTankFarm(KitParts p, float w, float d, float h)
-    {
-        var k = ViewStyle.Kit;
-        var f = ViewStyle.HullFrame;
-        // the bank: heaps run together round the feet
-        foreach (var (x, z, r, y) in new[] { (-0.95f, 0.45f, 0.62f, 0.46f), (-0.35f, 0.52f, 0.52f, 0.40f), (0.35f, 0.42f, 0.55f, 0.38f), (-1.0f, -0.4f, 0.60f, 0.46f), (-0.2f, -0.5f, 0.56f, 0.44f), (0.7f, -0.5f, 0.56f, 0.42f) })
-            p.Heap(r, y, x, 0, z, WorksSoil);
-        void Vessel(float x, float z, float r, float high, Color stripe)
-        {
-            p.Tank(r, high, x, 0.12f, z, ViewStyle.HullWhite, stripe);
-            for (int i = 0; i < 4; i++)
-            {
-                float a = Mathf.Tau * (i + 0.5f) / 4;
-                p.Box(0.08f, high + 0.12f, 0.08f, x + Mathf.Cos(a) * (r + 0.05f), (high + 0.12f) / 2, z + Mathf.Sin(a) * (r + 0.05f), f, new Vector3(0, 45, 0));
-            }
-            p.Cyl(r * 0.45f, 0.05f, x, 0.12f + high + r * 0.52f, z, f, seg: 16);
-        }
-        Vessel(-0.62f, 0, 0.60f, 1.45f, WaterBlue);
-        Vessel(0.62f, -0.12f, 0.42f, 1.15f, k.DirtyWater);
-        p.Box(0.12f, 0.86f, 0.05f, -0.62f, 0.95f, 0.62f, f);   // the level gauge
-        p.LampBox(0.05f, 0.74f, 0.02f, -0.62f, 0.95f, 0.65f, WaterGauge);
-        p.Pipe(0.05f, WaterBlue, new Vector3(-0.62f, 1.92f, 0), new Vector3(-0.62f, 2.05f, 0), new Vector3(0.05f, 2.05f, 0), new Vector3(0.05f, 0.5f, 0.42f), new Vector3(0.9f, 0.5f, 0.55f));
-        p.Case(0.62f, 0.62f, 0.44f, w / 2 - 0.42f, 0.10f, d / 2 - 0.36f, ViewStyle.HullWhite, 0.05f);   // the pump box
-        p.Box(0.58f, 0.09f, 0.40f, w / 2 - 0.42f, 0.60f, d / 2 - 0.36f, p.Accent);
-        p.Louvres(0.34f, 3, w / 2 - 0.42f, 0.26f, d / 2 - 0.135f);
-        p.Box(0.8f, 0.10f, 0.56f, w / 2 - 0.42f, 0.05f, d / 2 - 0.34f, f);
-    }
-
     /// <summary>The soil oven (4 x 3 m): a funnel the hauler tips into, the long kiln turning on its rollers in heat-stained bands, ice caught in a bin
     /// and a belt that carries the dry rock out to its heap.</summary>
     private static void SoilOven(KitParts p, float w, float d, float h)
@@ -543,109 +513,6 @@ public static partial class Models
         p.Beam(a0 + new Vector3(0, 0.03f, 0), a1 + new Vector3(0, 0.03f, 0), 0.22f, WorksBlack);
         p.Beam(new Vector3(a1.X, deck, a1.Z - 0.35f), a1 - new Vector3(0, 0.12f, 0.12f), 0.06f, f);
         p.Heap(0.55f, 0.62f, w / 2 - 0.45f, 0.02f, d / 2 - 0.22f, WorksSoil);
-    }
-
-    /// <summary>The slag bay: three walls of the press's own bricks between steel posts, the poured slag heaped against the back, a cooled ladle
-    /// skull and loose lumps at the open side.</summary>
-    private static void SlagHeap(KitParts p, float w, float d, float h)
-    {
-        var f = ViewStyle.HullFrame;
-        const float t = 0.26f, course = 0.17f;
-        const int courses = 4;
-        void Wall(float len, float x, float z, bool alongX)
-        {
-            int n = (int)Mathf.Round(len / 0.55f);
-            float brick = len / n;
-            for (int y = 0; y < courses; y++)
-                for (int i = 0; i < n; i++)
-                {
-                    float a = (i + 0.5f) * brick - len / 2 + (y % 2 == 0 ? 0 : brick * 0.18f) * (i == n - 1 ? 0 : 1), lay = 0.012f * ((i * 7 + y * 3) % 3 - 1);
-                    var c = IndBrick.Darkened(0.05f * ((i * 5 + y * 3) % 4));
-                    if (alongX) p.Box(brick - 0.03f, course - 0.02f, t, x + a, course * (y + 0.5f), z + lay, c); else p.Box(t, course - 0.02f, brick - 0.03f, x + lay, course * (y + 0.5f), z + a, c);
-                }
-        }
-        float back = -d / 2 + t / 2, high = courses * course;
-        Wall(w - 0.3f, 0, back, true);
-        foreach (float s in Sides)
-        {
-            Wall(d - t - 0.3f, s * (w / 2 - t / 2), t / 2, false);
-            foreach (float z in new[] { back, d / 2 - 0.15f }) p.Box(0.16f, high + 0.22f, 0.34f, s * (w / 2 - 0.12f), (high + 0.22f) / 2, z, f);
-        }
-        p.Box(w - 0.2f, 0.05f, t + 0.06f, 0, high + 0.02f, back, f);
-        p.Box(0.9f, 0.24f, 0.03f, 0, high * 0.62f, back + t / 2 + 0.03f, p.Accent);
-        float r = Mathf.Min(w, d) / 2 - 0.55f;
-        p.Heap(r, r * 0.62f, 0, 0, -0.25f, WorksSlag);
-        p.Heap(r * 0.5f, r * 0.30f, -w * 0.24f, 0, d * 0.20f, WorksSlag.Lightened(0.05f));
-        p.Heap(r * 0.36f, r * 0.24f, w * 0.27f, 0, d * 0.12f, WorksSlag.Darkened(0.15f));
-        for (int i = 0; i < 9; i++)   // lumps that broke off cold
-        {
-            float a = i * 2.4f, far = r * (0.75f + 0.05f * (i % 4)), size = 0.12f + 0.05f * (i % 3);
-            p.Box(size * 1.5f, size, size * 1.2f, Mathf.Cos(a) * far, size * 0.4f + (Mathf.Sin(a) < 0 ? 0.14f : 0), Mathf.Max(-d / 2 + 0.6f, Mathf.Sin(a) * far + 0.2f), WorksSlag.Lightened(0.03f * (i % 3)), new Vector3(20 * i, 47 * i, 13 * i));
-        }
-        p.Cyl(0.34f, 0.30f, w * 0.20f, 0.16f, d / 2 - 0.62f, WorksSlag.Lightened(0.10f), new Vector3(12, 0, 8), topR: 0.24f, seg: 14);   // the skull out of a ladle
-    }
-
-    /// <summary>The storage yard: two racks of cases and spares, bricks on pallets, plate and bar on trestles, drums, all on rolled ground with a
-    /// curb and a lamp.</summary>
-    private static void StorageYard(KitParts p, float w, float d, float h)
-    {
-        var k = ViewStyle.Kit;
-        var f = ViewStyle.HullFrame;
-        var s = ViewStyle.Shop;
-        foreach (float z in Sides) p.Box(w - 0.1f, 0.10f, 0.12f, 0, 0.05f, z * (d / 2 - 0.1f), f);
-        foreach (float x in Sides) p.Box(0.12f, 0.10f, d - 0.1f, x * (w / 2 - 0.1f), 0.05f, 0, f);
-        float rackW = w - 2.3f, rx = -w / 2 + 0.3f + rackW / 2;
-        int bays = Math.Max(2, (int)Mathf.Round(rackW / 1.5f));
-        float bay = rackW / bays;
-        void Rack(float z, int seed)
-        {
-            for (int i = 0; i <= bays; i++)
-            {
-                float x = rx - rackW / 2 + i * bay;
-                foreach (float dz in Sides) { p.Box(0.07f, 1.75f, 0.07f, x, 0.875f, z + dz * 0.4f, f); p.Box(0.18f, 0.03f, 0.18f, x, 0.015f, z + dz * 0.4f, f); }
-                p.Beam(new Vector3(x, 0.35f, z - 0.4f), new Vector3(x, 1.55f, z + 0.4f), 0.035f, f);
-            }
-            foreach (float y in new[] { 0.32f, 1.06f })
-                foreach (float dz in Sides) p.Box(rackW, 0.09f, 0.05f, rx, y, z + dz * 0.42f, s.Crane);
-            for (int i = 0; i < bays; i++)
-                for (int up = 0; up < 2; up++)
-                {
-                    float x = rx - rackW / 2 + (i + 0.5f) * bay, y = up == 0 ? 0.37f : 1.11f;
-                    p.Box(bay - 0.1f, 0.03f, 0.84f, x, y - 0.01f, z, ViewStyle.AirLook.Skid.Darkened(0.2f));
-                    switch ((i * 2 + up + seed) % 5)
-                    {
-                        case 0: p.Case(bay * 0.72f, 0.5f, 0.66f, x, y, z, k.Pale, 0.05f); break;
-                        case 1: for (int j = 0; j < 2; j++) p.Case(bay * 0.36f, 0.4f, 0.6f, x + (j - 0.5f) * bay * 0.42f, y, z, j == 0 ? k.Cabinet : p.Accent.Lerp(k.Pale, 0.45f), 0.04f); break;
-                        case 2: for (int j = 0; j < 5; j++) p.Cyl(0.075f, bay * 0.86f, x, y + 0.075f + (j / 3) * 0.13f, z - 0.17f + (j % 3) * 0.16f + (j / 3) * 0.08f, k.Steel, new Vector3(0, 0, 90), seg: 8); break;   // pipes
-                        case 3: for (int j = 0; j < 2; j++) p.Cyl(0.24f, 0.5f, x + (j - 0.5f) * bay * 0.42f, y + 0.25f, z, j == 0 ? k.Pale : WorksCopper, seg: 14); break;
-                        default: p.Cyl(0.32f, 0.42f, x, y + 0.32f, z, WorksCopper.Darkened(0.2f), new Vector3(90, 0, 0), seg: 16); foreach (float e in Sides) p.Cyl(0.37f, 0.04f, x, y + 0.36f, z + e * 0.23f, f, new Vector3(90, 0, 0), seg: 16); break;   // a cable drum
-                    }
-                }
-        }
-        Rack(-d / 2 + 0.72f, 0); Rack(0.15f, 3);
-        float side = w / 2 - 0.95f;
-        for (int stack = 0; stack < 2; stack++)   // bricks on pallets, one stack begun
-        {
-            float z = -d / 2 + 0.85f + stack * 1.35f;
-            int high = stack == 0 ? 5 : 3;
-            foreach (float a in new[] { -0.42f, 0, 0.42f }) p.Box(0.10f, 0.09f, 1.0f, side + a, 0.05f, z, f);
-            for (int y = 0; y < high; y++)
-                for (int i = 0; i < 6; i++)
-                {
-                    if (y == high - 1 && i > 3 - stack) continue;
-                    bool turned = y % 2 == 1;
-                    float a = (i % 3 - 1) * 0.34f, b = (i / 3 - 0.5f) * 0.5f;
-                    p.Box(turned ? 0.48f : 0.32f, 0.13f, turned ? 0.32f : 0.48f, side + (turned ? b : a), 0.165f + y * 0.14f, z + (turned ? a : b), IndBrick.Darkened(0.05f * ((i + y * 2) % 4)));
-                }
-        }
-        for (int i = 0; i < 5; i++) p.Cyl(0.25f, 0.72f, side - 0.32f + (i % 2) * 0.58f, 0.36f, d / 2 - 1.75f + (i / 2) * 0.58f, i is 1 or 4 ? p.Accent.Darkened(0.15f) : k.Pale.Darkened(0.05f * i), seg: 16);   // drums
-        foreach (float x in new[] { rx - rackW * 0.36f, rx, rx + rackW * 0.36f }) p.Box(0.12f, 0.24f, 0.9f, x, 0.12f, d / 2 - 0.75f, f);   // trestles with plate and beams
-        for (int i = 0; i < 4; i++) p.Box(rackW * (0.96f - 0.07f * i), 0.05f, 0.46f, rx + 0.04f * i, 0.27f + i * 0.055f, d / 2 - 0.95f, s.MarsSteel.Lightened(0.04f * i));
-        for (int i = 0; i < 2; i++) foreach (float up in new[] { 0f, 0.14f }) p.Box(rackW * 0.92f, up == 0 ? 0.03f : 0.03f, 0.14f, rx, 0.26f + up, d / 2 - 0.55f + i * 0.17f, s.MarsSteel);
-        for (int i = 0; i < 2; i++) p.Box(rackW * 0.92f, 0.13f, 0.03f, rx, 0.33f, d / 2 - 0.55f + i * 0.17f, s.MarsSteel);
-        p.Cyl(0.035f, 2.6f, -w / 2 + 0.2f, 1.3f, d / 2 - 0.2f, f, seg: 8);
-        p.Box(0.34f, 0.08f, 0.16f, -w / 2 + 0.32f, 2.6f, d / 2 - 0.2f, f);
-        p.LampBox(0.28f, 0.03f, 0.12f, -w / 2 + 0.33f, 2.55f, d / 2 - 0.2f, ViewStyle.LampPool);
     }
 
     /// <summary>The dig site: a digging robot with a bucket drum on an arm at each end, in the shallow pit it has skimmed, its solar mat on a frame
@@ -707,34 +574,5 @@ public static partial class Models
         p.Lamp(0.06f, ax, 2.53f, az, WaterHeat);
         // the bins, one full, one with ice showing
         foreach (var (bz, load) in new[] { (-d * 0.32f, WorksSoil), (-d * 0.06f, WorksSoil.Lerp(WaterIce, 0.4f)) }) p.Bin(1.45f, 0.62f, 1.05f, -w * 0.30f, 0.04f, bz, k.Pale.Darkened(0.12f), load);
-    }
-
-    /// <summary>The pipeline's pump house: an insulated case on a steel bed, the pump and its motor beside it under a rain of pipework, and the
-    /// lagged line going down into the ground.</summary>
-    private static void PumpHouse(KitParts p, float w, float d, float h)
-    {
-        var k = ViewStyle.Kit;
-        var f = ViewStyle.HullFrame;
-        float deck = p.Bed(w - 0.1f, d - 0.1f), cw = Mathf.Min(1.55f, w * 0.52f), cd = Mathf.Min(1.5f, d - 0.7f), cx = -w / 2 + 0.25f + cw / 2, cz = -0.12f, top = deck + 1.35f;
-        p.Case(cw, 1.35f, cd, cx, deck, cz, k.Pale);
-        p.Box(cw + 0.12f, 0.06f, cd + 0.12f, cx, top + 0.03f, cz, f);
-        p.Box(cw - 0.06f, 0.12f, cd + 0.012f, cx, deck + 1.05f, cz, p.Accent);
-        p.Box(0.55f, 0.92f, 0.03f, cx - 0.2f, deck + 0.52f, cz + cd / 2 + 0.012f, k.Cabinet);   // the door and its handle
-        p.Box(0.04f, 0.16f, 0.04f, cx + 0.02f, deck + 0.52f, cz + cd / 2 + 0.04f, f);
-        p.Louvres(0.36f, 5, cx + 0.42f, deck + 0.34f, cz + cd / 2 + 0.012f);
-        p.Cyl(0.26f, 0.16f, cx + 0.1f, top + 0.13f, cz, k.Steel, seg: 18);   // the roof fan
-        p.Cyl(0.21f, 0.18f, cx + 0.1f, top + 0.13f, cz, k.Dark, seg: 18);
-        // pump and motor on a plinth
-        float mx = w / 2 - 0.62f;
-        p.Box(0.62f, 0.12f, 1.25f, mx, deck + 0.06f, cz, f);
-        p.Cyl(0.20f, 0.62f, mx, deck + 0.36f, cz - 0.25f, p.Accent.Darkened(0.1f), new Vector3(90, 0, 0), seg: 16);
-        for (int i = 0; i < 5; i++) p.Cyl(0.225f, 0.025f, mx, deck + 0.36f, cz - 0.47f + i * 0.11f, f, new Vector3(90, 0, 0), seg: 16);
-        p.Cyl(0.27f, 0.20f, mx, deck + 0.36f, cz + 0.24f, k.Steel, new Vector3(90, 0, 0), seg: 18);
-        // the line: out of the case, through the pump, down into the ground with a wheel valve on it
-        p.Pipe(0.075f, k.Pale.Darkened(0.1f), new Vector3(cx + cw / 2, deck + 0.95f, cz + 0.24f), new Vector3(mx, deck + 0.95f, cz + 0.24f), new Vector3(mx, deck + 0.6f, cz + 0.24f));
-        p.Pipe(0.10f, k.Pale.Darkened(0.1f), new Vector3(mx, deck + 0.36f, cz + 0.33f), new Vector3(mx, deck + 0.36f, d / 2 - 0.14f), new Vector3(mx, 0, d / 2 - 0.14f));
-        p.Cyl(0.13f, 0.035f, mx, deck + 1.13f, cz + 0.24f, WaterReel, seg: 14);
-        p.Cyl(0.02f, 0.18f, mx, deck + 1.04f, cz + 0.24f, f, seg: 6);
-        p.LampBox(0.16f, 0.05f, 0.05f, cx - 0.2f, deck + 1.18f, cz + cd / 2 + 0.05f, ViewStyle.LampPool);
     }
 }

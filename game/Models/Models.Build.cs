@@ -11,7 +11,7 @@ public static partial class Models
         FoodLed = new(0.92f, 0.30f, 0.78f);
     private static readonly Color OutBlade = new(0.93f, 0.93f, 0.91f), OutOrange = new(0.95f, 0.53f, 0.14f);
     private static readonly Color CgWhite = new(0.88f, 0.87f, 0.84f), CgRib = new(0.78f, 0.77f, 0.74f), CgFrame = new(0.3f, 0.31f, 0.33f),
-        CgOrange = new(0.93f, 0.48f, 0.14f), CgLabel = new(0.95f, 0.95f, 0.93f), CgSteel = new(0.56f, 0.56f, 0.55f), PadDeck = new(0.47f, 0.41f, 0.36f), PadPaint = new(0.95f, 0.80f, 0.25f);
+        CgOrange = new(0.93f, 0.48f, 0.14f), CgLabel = new(0.95f, 0.95f, 0.93f), CgSteel = new(0.56f, 0.56f, 0.55f);
 
     // ---- the grow module ------------------------------------------------------------------------------------------------------------------
 
@@ -39,23 +39,7 @@ public static partial class Models
                     p.Box(half - 0.1f, 0.015f, 0.5f, x, y + by + 0.685f, z, FoodLed);          // its light
                 }
         p.Layer = KitParts.Layers.Body;
-        p.ModuleHull(w, d, h, windows: false);
-        // the roof kit: the heat-rejection box with its fans, the nutrient tank lying on the roof and the condensate line
-        p.Layer = KitParts.Layers.Roof;
-        float rx = w / 2 - 1.1f, across = Mathf.Min(w, d);
-        p.Box(1.3f, 0.45f, across * 0.5f, rx, h + 0.2f, 0, k.Pale);
-        foreach (float fz in new[] { -across * 0.12f, across * 0.12f })
-        {
-            p.Cyl(0.24f, 0.05f, rx, h + 0.45f, fz, k.Dark, seg: 14);
-            p.Cyl(0.06f, 0.06f, rx, h + 0.47f, fz, k.Steel, seg: 8);
-        }
-        p.Box(1.32f, 0.06f, across * 0.5f + 0.02f, rx, h + 0.02f, 0, p.Accent);
-        p.Cyl(0.28f, 0.7f, -w / 2 + 1.0f, h + 0.05f, 0, k.Pale, new Vector3(0, 0, 90), seg: 14);
-        p.Cyl(0.285f, 0.1f, -w / 2 + 1.0f, h + 0.05f, 0, p.Accent, new Vector3(0, 0, 90), seg: 14);
-        p.Cyl(0.04f, w - 3.0f, 0, h - 0.02f, across * 0.18f, k.Steel, new Vector3(0, 0, 90), seg: 6);
-        // the grow light through the hull's glazing: a magenta ribbon each side, the module's tell at night
-        foreach (float s in new[] { -1f, 1f })
-            p.Windows.Add((new BoxMesh { Size = new Vector3(w - 2.4f, 0.32f, 0.05f) }, new Transform3D(Basis.Identity, new Vector3(0, KitWallM + 0.45f, s * (d / 2 - 0.22f))), FoodLed.Darkened(0.35f)));
+        GrowHull(p, w, d, h);   // Models.Cabins.cs
         p.Layer = KitParts.Layers.Body;
         p.Floor = (new Vector3(0, 0, 0), 0.4f);
     }
@@ -110,50 +94,6 @@ public static partial class Models
         p.Box(0.7f, 1.0f, 0.5f, cx, 0.5f, 0.25f, k.Pale);
         p.Box(0.72f, 0.06f, 0.52f, cx, 1.03f, 0.25f, p.Accent);
         p.Lamp(0.12f, 0, hubY + 0.25f * n, -0.4f * n, ViewStyle.Command.Beacon);
-    }
-
-    // ---- the cargo pad --------------------------------------------------------------------------------------------------------------------
-
-    private static void CargoPad(KitParts p, float w, float d, float h)
-    {
-        var k = ViewStyle.Kit;
-        // a graded, rolled regolith pad with a steel kerb and yellow corner marks; the crates on it are drawn by the view from the pad's kit stores
-        p.Box(w, 0.08f, d, 0, 0.04f, 0, PadDeck);
-        foreach (float s in new[] { -1f, 1f })
-        {
-            p.Box(w + 0.1f, 0.14f, 0.12f, 0, 0.07f, s * (d / 2), k.Steel);
-            p.Box(0.12f, 0.14f, d, s * (w / 2), 0.07f, 0, k.Steel);
-        }
-        foreach (float sx in new[] { -1f, 1f })
-            foreach (float sz in new[] { -1f, 1f })
-            {
-                p.Box(1.0f, 0.02f, 0.12f, sx * (w / 2 - 0.65f), 0.09f, sz * (d / 2 - 0.2f), PadPaint);
-                p.Box(0.12f, 0.02f, 1.0f, sx * (w / 2 - 0.2f), 0.09f, sz * (d / 2 - 0.65f), PadPaint);
-            }
-        // a light mast at one corner, so the pad reads at night
-        p.Cyl(0.05f, 3.2f, -w / 2 + 0.4f, 1.6f, -d / 2 + 0.4f, k.Steel, seg: 6);
-        p.LampBox(0.3f, 0.12f, 0.2f, -w / 2 + 0.4f, 3.25f, -d / 2 + 0.4f, ViewStyle.Command.Flood);
-    }
-
-    /// <summary>A vehicle charging pad: its footprint is the bay and the straight lane in (nothing may be built on it). A rolled lane with
-    /// dashed edges, a sintered bay slab at the far end (sim +y, model -z) with a stop bar, and the charging post beside the bay.</summary>
-    private static void ChargingPad(KitParts p, float w, float d, float h)
-    {
-        var k = ViewStyle.Kit;
-        float bay = Math.Min(8f, d * 0.3f), bayZ = -d / 2 + bay / 2;
-// the lane itself is the ground, scuffed flat by the wheels (BaseSheet)
-        for (float z = -d / 2 + bay + 1f; z < d / 2 - 1f; z += 3f)
-            foreach (float s in new[] { -1f, 1f })
-                p.Box(0.12f, 0.02f, 1.5f, s * (w / 2 - 0.3f), 0.04f, z, PadPaint);
-        p.Box(w, 0.1f, bay, 0, 0.05f, bayZ, PadDeck);
-        p.Box(w - 0.6f, 0.02f, 0.25f, 0, 0.11f, -d / 2 + bay - 0.2f, PadPaint);
-        foreach (float s in new[] { -1f, 1f }) p.Box(0.12f, 0.14f, bay, s * (w / 2), 0.07f, bayZ, k.Steel);
-        // the post: a cabinet on the bay's left with its cable boom
-        p.Box(0.6f, 1.4f, 0.5f, -w / 2 - 0.5f, 0.7f, bayZ - bay * 0.2f, k.Steel);
-        p.Box(0.5f, 0.3f, 0.06f, -w / 2 - 0.5f, 1.1f, bayZ - bay * 0.2f + 0.27f, PadPaint);
-        p.Box(1.2f, 0.06f, 0.06f, -w / 2, 1.35f, bayZ - bay * 0.2f, k.Steel);
-        p.Cyl(0.05f, 3.0f, w / 2 + 0.3f, 1.5f, -d / 2 + 0.3f, k.Steel, seg: 6);
-        p.LampBox(0.3f, 0.12f, 0.2f, w / 2 + 0.3f, 3.05f, -d / 2 + 0.3f, ViewStyle.Command.Flood);
     }
 
     private static ArrayMesh? _crate;

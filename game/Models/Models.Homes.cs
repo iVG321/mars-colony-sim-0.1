@@ -163,76 +163,18 @@ public static partial class Models
         }
         else Shelter(p, w, d);
         SectionBand(p, w, d, cover);
-        // the soil cap (the roof): a mound over the barrel for the bermed vault, a low flat cap over the mined homes
+        // the soil over it (the roof), and what stands on it: Models.Painted.cs
         p.Layer = KitParts.Layers.Roof;
-        bool berm = cover < 4;
-        float capH = berm ? 3.0f : 2.3f;   // over a colonist's head (1.8 m): the deck is drawn at grade
-        if (berm)
-        {
-            p.Roof.Add((SoilHeap(w, d, capH), Transform3D.Identity, HullLook.Earthy(SoilCap)));
-            // the way in at its end: a white portal cut into the bank between two dark cheeks that hold the soil back, a door in it and a lamp over that
-            var turn = w >= d ? Basis.Identity : new Basis(Vector3.Up, Mathf.Pi / 2);
-            float end = -Mathf.Max(w, d) / 2;
-            void Q(float sx, float sy, float sz, float x, float y, float z, Color c) => p.Roof.Add((new BoxMesh { Size = new Vector3(sx, sy, sz) }, new Transform3D(turn, turn * new Vector3(end + x, y, z)), c));
-            Q(1.7f, 2.5f, 2.3f, -0.25f, 1.25f, 0, ViewStyle.HullWhite);
-            Q(1.9f, 0.14f, 2.6f, -0.32f, 2.56f, 0, ViewStyle.HullFrame);
-            foreach (float s in Sides) Q(1.9f, 2.5f, 0.14f, -0.32f, 1.25f, s * 1.22f, ViewStyle.HullFrame);
-            Q(0.06f, 2.06f, 1.42f, -1.12f, 1.08f, 0, ViewStyle.HullFrame);
-            Q(0.06f, 1.90f, 1.22f, -1.15f, 1.04f, 0, k.Pale);
-            Q(0.06f, 0.30f, 0.44f, -1.17f, 1.55f, 0, ViewStyle.KitWindowGlass);
-            Q(0.05f, 0.14f, 1.22f, -1.17f, 0.95f, 0, p.Accent);
-            Q(0.06f, 0.07f, 0.24f, -1.19f, 0.95f, 0.36f, k.Steel);
-            Q(0.9f, 0.08f, 1.9f, -1.5f, 0.05f, 0, k.Dark);
-            p.Lamps.Add((new BoxMesh { Size = new Vector3(0.10f, 0.08f, 0.5f) }, new Transform3D(turn, turn * new Vector3(end - 1.20f, 2.32f, 0)), ViewStyle.Command.Flood));
-        }
-        else
-        {
-            p.Roof.Add((SoilHeap(w, d, capH), Transform3D.Identity, HullLook.Earthy(SoilCap)));
-            // the shaft head and the hatch heads (white), vent stacks
-            p.Cyl(1.6f, 1.4f, -w / 4, capH + 0.7f, -d / 4, ViewStyle.HullWhite, seg: 18);
-            p.Cyl(1.7f, 0.12f, -w / 4, capH + 1.45f, -d / 4, p.Accent, seg: 18);
-            foreach (var (x, z) in new[] { (w / 4, d / 4), (-w / 4, d / 4), (w / 4, -d / 4) })
-            {
-                p.Cyl(0.9f, 0.6f, x, capH + 0.3f, z, ViewStyle.HullWhite, seg: 14);
-                p.Cyl(0.95f, 0.08f, x, capH + 0.62f, z, k.Dark, seg: 14);
-            }
-            for (int i = 0; i < 4; i++)
-                p.Cyl(0.22f, 1.6f, -w / 2 + 2f + i * (w - 4f) / 3, capH + 0.8f, d / 2 - 1.6f, k.Steel, seg: 8);
-        }
-        // the surface radiators that shed a buried home's heat (its crew, beds and plant): white panels on stands along the cap
-        int panels = Math.Clamp(seats / 16, 2, 10);
-        float span2 = (w >= d ? w : d) - 4f;
-        for (int i = 0; i < panels; i++)
-        {
-            float a = -span2 / 2 + span2 * (i + 0.5f) / panels;
-            float x = w >= d ? a : (berm ? w / 2 - 1.2f : w / 2 - 2.2f), z = w >= d ? (berm ? d / 2 - 1.2f : d / 2 - 2.8f) : a;
-            float y = berm ? 2.6f : capH + 0.4f;
-            p.Box(w >= d ? 1.6f : 0.08f, 1.0f, w >= d ? 0.08f : 1.6f, x, y + 0.5f, z, k.White, new Vector3(w >= d ? -25 : 0, 0, w >= d ? 0 : 25));
-        }
+        BuriedTop(p, w, d, seats, cover);
         p.Layer = KitParts.Layers.Body;
     }
 
     /// <summary>Soil heaped over a room: steep banks sliding out past its walls to a ragged toe, over a colonist's head everywhere inside, a rounded,
     /// lumpy crown. One sheet from toe to toe, so there is no edge or step in it anywhere.</summary>
-    static ArrayMesh SoilHeap(float w, float d, float h)
+    static ArrayMesh SoilHeap(float w, float d, float h, float edge, float toe)
     {
-        const float edge = 2.0f, toe = 1.25f, round = 1.8f, step = 0.45f;
-        float half = Mathf.Min(w, d) / 2;
-        static float Lump(float x, float z) => 0.5f * Mathf.Sin(x * 1.31f + 1.7f * Mathf.Sin(z * 0.83f)) + 0.3f * Mathf.Sin(z * 2.17f + 1.3f * Mathf.Sin(x * 1.49f)) + 0.2f * Mathf.Sin(x * 3.7f + z * 2.9f);
-        float High(float x, float z)
-        {
-            // metres in from the wall line, its corners rounded
-            var q = new Vector2(Mathf.Abs(x) - (w / 2 + toe - round), Mathf.Abs(z) - (d / 2 + toe - round));
-            float into = round - new Vector2(Mathf.Max(q.X, 0), Mathf.Max(q.Y, 0)).Length() - Mathf.Min(Mathf.Max(q.X, q.Y), 0) - toe;
-            float lump = Lump(x, z);
-            if (into < 0)
-            {
-                float up = Mathf.Clamp((into + toe - 0.18f * (1 + lump)) / (toe - 0.18f * (1 + lump)), 0, 1);
-                return edge * up * (0.72f + 0.28f * up) + 0.10f * lump * up - (up <= 0 ? 0.12f : 0);
-            }
-            float crown = 1 - Mathf.Min(1, into / half);
-            return edge + (h - edge) * (1 - crown * crown) + 0.10f * lump;
-        }
+        float step = w * d < 200 ? 0.32f : 0.45f;
+        float High(float x, float z) => SoilHigh(w, d, h, edge, toe, x, z);
         int nx = (int)Mathf.Ceil((w + 2 * toe) / step), nz = (int)Mathf.Ceil((d + 2 * toe) / step);
         float sx = (w + 2 * toe) / nx, sz = (d + 2 * toe) / nz;
         var verts = new Vector3[(nx + 1) * (nz + 1)]; var norms = new Vector3[verts.Length]; var index = new List<int>(nx * nz * 6);
@@ -255,23 +197,23 @@ public static partial class Models
         return mesh;
     }
 
-    /// <summary>A soil mound's profile across its span (z, y): a skirt edge high at each side (over a colonist's head, so nobody inside
-    /// shows through the cap), then a flattened half-ellipse up to h.</summary>
-    static (Vector2[] Points, Vector2[] Normals) SoilMound(float span, float h, int steps, float edge = 0f)
+    /// <summary>How high that soil lies at a spot, for what stands on it.</summary>
+    static float SoilHigh(float w, float d, float h, float edge, float toe, float x, float z)
     {
-        float a = span / 2, bank = 0.45f * edge;   // loose soil doesn't stand up straight: it slides out into a bank
-        var pts = new List<Vector2>();
-        var ns = new List<Vector2>();
-        if (edge > 0) { pts.Add(new Vector2(-a - bank, 0)); ns.Add(new Vector2(-edge, bank).Normalized()); }
-        for (int i = 0; i <= steps; i++)
+        float round = toe + 0.1f;   // rounder, and the deck's corners would show
+        float half = Mathf.Min(w, d) / 2;
+        static float Lump(float x, float z) => 0.5f * Mathf.Sin(x * 1.31f + 1.7f * Mathf.Sin(z * 0.83f)) + 0.3f * Mathf.Sin(z * 2.17f + 1.3f * Mathf.Sin(x * 1.49f)) + 0.2f * Mathf.Sin(x * 3.7f + z * 2.9f);
+        // metres in from the wall line, its corners rounded
+        var q = new Vector2(Mathf.Abs(x) - (w / 2 + toe - round), Mathf.Abs(z) - (d / 2 + toe - round));
+        float into = round - new Vector2(Mathf.Max(q.X, 0), Mathf.Max(q.Y, 0)).Length() - Mathf.Min(Mathf.Max(q.X, q.Y), 0) - toe;
+        float lump = Lump(x, z);
+        if (into < 0)
         {
-            float t = Mathf.Pi * i / steps;
-            float sn = Mathf.Max(0f, Mathf.Sin(t)), z = -a * Mathf.Cos(t), rise = h - edge, y = edge + rise * Mathf.Pow(sn, 0.7f);
-            pts.Add(new Vector2(z, y));
-            ns.Add(new Vector2(z / (a * a), (y - edge) / Mathf.Max(1e-3f, rise * rise) + 1e-4f).Normalized());
+            float up = Mathf.Clamp((into + toe - 0.18f * (1 + lump)) / (toe - 0.18f * (1 + lump)), 0, 1);
+            return edge * up * (0.72f + 0.28f * up) + 0.10f * lump * up - (up <= 0 ? 0.12f : 0);
         }
-        if (edge > 0) { pts.Add(new Vector2(a + bank, 0)); ns.Add(new Vector2(edge, bank).Normalized()); }
-        return (pts.ToArray(), ns.ToArray());
+        float crown = 1 - Mathf.Min(1, into / half);
+        return edge + (h - edge) * (1 - crown * crown) + 0.10f * lump;
     }
 
     /// <summary>Tier 1: the Earth-kit inflatable, a fabric drum on two decks. Variant "seats|cover_m".</summary>
@@ -289,7 +231,7 @@ public static partial class Models
         {
             float a = Mathf.Pi * 0.25f + Mathf.Tau * i / Math.Max(pairs + 1, 4);
             var foot = new Vector3(Mathf.Cos(a) * (r - 0.75f), KitFloorM, Mathf.Sin(a) * (r - 0.75f));
-            p.Bunks(foot, -Mathf.RadToDeg(a) + 90f);
+            p.Bunks(foot, -Mathf.RadToDeg(a));   // along the wall: turned to it, a bunk's end stood out through the shell
         }
         p.Cyl(0.7f, 0.06f, -0.6f, KitFloorM + 0.74f, -0.3f, c.Table, seg: 18);
         p.Cyl(0.08f, 0.72f, -0.6f, KitFloorM + 0.37f, -0.3f, c.Frame, seg: 8);
@@ -306,28 +248,8 @@ public static partial class Models
             p.Box(side, KitWallM, t, x, KitWallM / 2, z, ViewStyle.CrewWall(p.Accent), new Vector3(0, yaw, 0));
             p.Box(side, KitStripH, t + 0.1f, x, KitStripY, z, p.Accent, new Vector3(0, yaw, 0));
         }
-        // the shell (the roof): the drum, its hoop straps, a soft crown
-        p.Layer = KitParts.Layers.Roof;
-        float top = Mathf.Max(h, 4.6f);
-        p.Cyl(r + 0.05f, top - KitWallM, 0, KitWallM + (top - KitWallM) / 2, 0, ViewStyle.Hab.Fabric, seg: 32);
-        p.Cyl(r + 0.05f, 0.7f, 0, top + 0.35f, 0, ViewStyle.Hab.Fabric, topR: r * 0.62f, seg: 32);
-        for (int i = 1; i <= 4; i++)
-            p.Cyl(r + 0.09f, 0.08f, 0, KitWallM + (top - KitWallM) * i / 5f, 0, ViewStyle.Hab.Strap, seg: 32);
-        p.Cyl(r * 0.6f, 0.1f, 0, top + 0.72f, 0, p.Accent, seg: 24);
-        // the windows: a row of small ports on the upper deck
-        for (int i = 0; i < 6; i++)
-        {
-            float a = Mathf.Tau * i / 6 + 0.3f;
-            p.Windows.Add((new BoxMesh { Size = new Vector3(0.5f, 0.35f, 0.08f) },
-                new Transform3D(new Basis(Vector3.Up, -a + Mathf.Pi / 2), new Vector3(Mathf.Cos(a) * (r + 0.08f), top - 0.9f, Mathf.Sin(a) * (r + 0.08f))), ViewStyle.Kit.Dark));
-        }
-        // the anchor pads round its foot
-        p.Layer = KitParts.Layers.Body;
-        for (int i = 0; i < 8; i++)
-        {
-            float a = Mathf.Tau * i / 8;
-            p.Box(0.5f, 0.15f, 0.5f, Mathf.Cos(a) * (r + 0.45f), 0.075f, Mathf.Sin(a) * (r + 0.45f), k.Steel);
-        }
+        // the shell (the roof) and what stands round its foot: Models.Painted.cs
+        InflatableShell(p, r, Mathf.Max(h, 4.6f));
     }
 
     /// <summary>A 5 m passage: a fabric tube on hoops on the surface, or a brick culvert under a soil berm. Variant "0|cover_m".</summary>
@@ -343,30 +265,23 @@ public static partial class Models
         {
             SectionBand(p, alongX ? length : span, alongX ? span : length, cover, sidesOnly: true);
             p.Layer = KitParts.Layers.Roof;
-            var turn = alongX ? Basis.Identity : new Basis(Vector3.Up, Mathf.Pi / 2);
-            var (pts, ns) = SoilMound(span + 0.6f, 2.4f, 14, edge: 1.9f);
-            p.Roof.Add((Extrude(pts, ns, length, 0f), new Transform3D(turn, Vector3.Zero), HullLook.Earthy(SoilCap)));
-            p.RoofLit.Add((new BoxMesh { Size = new Vector3(0.2f, 0.12f, 0.2f) }, new Transform3D(Basis.Identity, new Vector3(0, 2.45f, 0)), p.Accent));
+            PassageBerm(p, w, d);
         }
         else
         {
             // the low walls (body) and the tube over them (roof), hooped every metre and a quarter
             p.Layer = KitParts.Layers.Body;
-            foreach (float s in new[] { -1f, 1f })
+            foreach (float s in Sides)
             {
-                if (alongX) { p.Box(length, 0.9f, 0.1f, 0, 0.45f, s * (span / 2 - 0.35f), ViewStyle.CrewWall(p.Accent)); p.Box(length, 0.3f, 0.16f, 0, 0.6f, s * (span / 2 - 0.35f), p.Accent); }
-                else { p.Box(0.1f, 0.9f, length, s * (span / 2 - 0.35f), 0.45f, 0, ViewStyle.CrewWall(p.Accent)); p.Box(0.16f, 0.3f, length, s * (span / 2 - 0.35f), 0.6f, 0, p.Accent); }
+                void Rail(float tall, float thick, float y, Color c)
+                {
+                    if (alongX) p.Box(length, tall, thick, 0, y, s * (span / 2 - 0.20f), c);
+                    else p.Box(thick, tall, length, s * (span / 2 - 0.20f), y, 0, c);
+                }
+                Rail(0.62f, 0.10f, 0.31f, ViewStyle.CrewWall(p.Accent)); Rail(0.16f, 0.14f, 0.44f, p.Accent); Rail(0.06f, 0.16f, 0.65f, ViewStyle.HullFrame);
             }
             p.Layer = KitParts.Layers.Roof;
-            var rot = alongX ? new Vector3(0, 0, 90) : new Vector3(90, 0, 0);
-            float rr = span / 2 - 0.25f;
-            p.Cyl(rr, length, 0, rr - 0.05f, 0, ViewStyle.Hab.Fabric, rot, seg: 20);
-            int hoops = Math.Max(2, (int)(length / 1.25f));
-            for (int i = 0; i <= hoops; i++)
-            {
-                float a = -length / 2 + 0.1f + (length - 0.2f) * i / hoops;
-                p.Cyl(rr + 0.04f, 0.08f, alongX ? a : 0, rr - 0.05f, alongX ? 0 : a, ViewStyle.Hab.Strap, rot, seg: 20);
-            }
+            PassageTube(p, length, span, alongX);
         }
         p.Layer = KitParts.Layers.Body;
     }
