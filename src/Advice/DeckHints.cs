@@ -60,7 +60,7 @@ public static partial class Deck
             if (n.Steps.Count > 0) { list.Add(n); return; }   // a plan: its steps have their buttons already
             // a kind the tech map still locks: the button opens the way to it instead
             if (Unlock(at, n) is { } step) n = step;
-            else if (WithAir(s, data, st, purse, n) is { } withAir) n = withAir; else return;     // a room fills from the tanks (DeckGas.cs)
+            else if (WithAir(s, data, st, purse, n) is { } withAir) n = Unlock(at, withAir) ?? withAir; else return;     // a room fills from the tanks (DeckGas.cs), and what makes the gas may be locked too
             // the nights run short already: a goal's or a lead's building that draws power waits until there is more of it
             if (shortNights && n.Cell == "goals" && n.Press is { } gp && gp.StartsWith("place:", StringComparison.Ordinal) && data.Buildings.TryGetValue(gp[6..], out var gb)
                 && !gb.IsHome && !gb.IsPowerSource && gb.DrawsPower) return;
@@ -113,11 +113,12 @@ public static partial class Deck
         // a machine's by-product filling its stores (hints.json full_store): one row from the share on, with the button when there is
         // something to do and the reason when there is not. Its tone comes from the store's level alone, never from the machine's state
         // this tick: a full heap lets the furnace run in fits, and a tone that followed it slowed the game at every fit
+        bool Tips(string res) => s.Buildings.Any(b => b.Work == null && !b.Off && data.Buildings.TryGetValue(b.Kind, out var bd) && bd.Parts.Any(p => p.Type == PartType.Converter && p.In.Any(i => i.Resource == res) && p.Out.All(o => o.Vent != null) && p.Out.Count > 0));
         foreach (var (res, kinds) in h.FullStore)
         {
             if (!st.TryGetValue(res, out var fs) || fs.Capacity <= 0 || fs.Level < fs.Capacity * h.FullStoreShare) continue;
             var maker = s.Buildings.FirstOrDefault(b => b.Work == null && !b.Off && b.Parts.Any(p => p.Out.Any(o => o.Resource == res)));
-            if (maker == null) continue;
+            if (maker == null || Tips(res)) continue;   // a conveyor that tips the rest: nothing will stop
             bool full = fs.Level >= fs.Capacity * h.FullStoreFullShare;
             var words = h.FullStoreWords;
             string store = Why.StoreName(s.Labels, res);
@@ -188,9 +189,12 @@ public static partial class Deck
                     break;
                 }
                 if (def == null || (def.Place ?? def.Built) is not { } kind || placed.GetValueOrDefault(kind) >= (def.Built == kind ? def.Count : 1)) continue;
+                // something bigger makes it already (the smelter the steelworks outgrew stays gone)
+                if (def.Made is { } made && placed.Any(p => p.Value > 0 && data.Buildings.TryGetValue(p.Key, out var pd) && pd.Parts.Any(x => x.Type == PartType.Converter && x.Out.Any(o => o.Resource == made)))) continue;
                 string from = KitWaits(kind) ? (KitsWaiting(kind) > 1 ? $"{KitsWaiting(kind)} kits wait on the pad" : "its kit waits on the pad")
                     : data.Buildings.TryGetValue(kind, out var bd) && bd.Cost.Local.Count > 0 && bd.Cost.KitKg <= 0 ? "built from Mars materials" : "";
                 if (data.Buildings.TryGetValue(kind, out var gd) && gd.IsHome && SinksBattery(s, f, data, kind)) continue;   // a home the nights cannot pay for waits
+                if (gd != null && !PowerFor(at, gd)) continue;   // a big plant waits for the reactor that carries it
                 if (from.Length == 0) continue;   // nothing to build it from yet: no verb, no hint
                 if (gd != null && gd.Cost.Local.Count > 0)   // nothing here makes one of its materials: a site would hold the others for good. The maker's kit first, if one waits
                 {

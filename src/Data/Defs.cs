@@ -594,7 +594,7 @@ public sealed class HintsDef
     public IReadOnlyDictionary<string, (string One, string Many)> Follows { get; init; } = new Dictionary<string, (string, string)>();
     public IReadOnlyDictionary<string, string> DoomFar { get; init; } = new Dictionary<string, string>();
     /// <summary>The way to spares made here, in order: a kind and what it does for them. Shown when they run out within SparesPlanSols.</summary>
-    public IReadOnlyList<(string Kind, string Does)> SparesRoute { get; init; } = Array.Empty<(string, string)>();
+    public IReadOnlyList<(string Kind, string Does, IReadOnlyList<string> Or)> SparesRoute { get; init; } = Array.Empty<(string, string, IReadOnlyList<string>)>();
     public double SparesPlanSols { get; init; }
     /// <summary>From this many buildings with the same trouble on, one tag over the base speaks for all of them.</summary>
     public int TagCrowd { get; init; } = 3;
@@ -615,6 +615,12 @@ public sealed class HintsDef
     /// <summary>One more metal maker is offered when the sites want more of these materials than the ones standing make in this many sols.</summary>
     public double MetalMoreSols { get; init; }
     public IReadOnlyList<string> MetalKinds { get; init; } = Array.Empty<string>();
+    /// <summary>What it offers when the parts bench, not the steel, sets the pace.</summary>
+    public IReadOnlyList<string> PartsKinds { get; init; } = Array.Empty<string>();
+    /// <summary>The most of the reactors' power a plant HALE-9 leads to may take.</summary>
+    public double LeadPowerShare { get; init; } = 1;
+    /// <summary>A plant under this draw never waits for that.</summary>
+    public double LeadPowerFreeKw { get; init; }
     public IReadOnlyList<string> MetalWants { get; init; } = Array.Empty<string>();
     /// <summary>By what the machines must keep pace with the crew on (o2, co2, water_dirty): the kinds offered when they do not.</summary>
     /// <summary>The makers of buffer gas offered when a room needs more than the tanks can spare, and the wait for one that is worth a word.</summary>

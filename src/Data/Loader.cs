@@ -545,7 +545,7 @@ public static partial class Loader
             NearNightsSols = Val("near_nights_sols").GetDouble(), PowerShortShare = Val("power_short_share").GetDouble(),
             DoomWarningWithinSols = Val("doom_warning_within_sols").GetDouble(), DoomCriticalWithinSols = Val("doom_critical_within_sols").GetDouble(),
             AirSpareShare = Val("air_spare_share").GetDouble(), AirLeadSols = Val("air_lead_sols").GetDouble(),
-            MetalMoreSols = Val("metal_more_sols").GetDouble(), MetalKinds = List("metal_kinds"), MetalWants = List("metal_wants"),
+            MetalMoreSols = Val("metal_more_sols").GetDouble(), MetalKinds = List("metal_kinds"), PartsKinds = List("parts_kinds"), LeadPowerShare = Val("lead_power_share").GetDouble(), LeadPowerFreeKw = Val("lead_power_free_kw").GetDouble(), MetalWants = List("metal_wants"),
             GasKinds = List("gas_kinds"), GasWaitSols = Val("gas_wait_sols").GetDouble(),
             AirKinds = Val("air_kinds").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
             StockKinds = Val("stock_kinds").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
@@ -560,7 +560,8 @@ public static partial class Loader
             QuietBands = List("quiet_bands"), SparesPlanSols = Val("spares_plan_sols").GetDouble(), TagCrowd = Val("tag_crowd").GetInt32(), TagWords = Words(Val("tag_words")), DoomFar = Words(Val("doom_far")),
             CauseWords = Val("cause_words").EnumerateObject().ToDictionary(p => p.Name, p => Words(p.Value), StringComparer.Ordinal),
             Follows = Val("follows").EnumerateObject().ToDictionary(p => p.Name, p => (p.Value[0].GetString()!, p.Value[1].GetString()!), StringComparer.Ordinal),
-            SparesRoute = Val("spares_route").EnumerateArray().Select(x => (x.GetProperty("kind").GetString()!, x.GetProperty("does").GetString()!)).ToList(),
+            SparesRoute = Val("spares_route").EnumerateArray().Select(x => (x.GetProperty("kind").GetString()!, x.GetProperty("does").GetString()!,
+                (IReadOnlyList<string>)(x.TryGetProperty("or", out var or) ? or.EnumerateArray().Select(k => k.GetString()!).ToList() : new List<string>()))).ToList(),
             AlarmWarningWithinSols = Val("alarm_warning_within_sols").GetDouble(), AlarmCriticalWithinSols = Val("alarm_critical_within_sols").GetDouble(),
             UnlockLeads = List("unlock_leads"), LeadBuilds = List("lead_builds"), LeadReadyShare = Val("lead_ready_share").GetDouble(), HomeSavingSols = Val("home_saving_sols").GetDouble(),
             UpgradeFromSol = Val("upgrade_from_sol").GetDouble(), OftenWornSols = Val("often_worn_sols").GetDouble(), SlowSols = Val("slow_sols").GetDouble(), HandsShare = Val("hands_share").GetDouble(), QueueWaitMin = Val("queue_wait_min").GetDouble(),
@@ -584,7 +585,7 @@ public static partial class Loader
         Has("tag_words", h.TagWords, "power", "dust");
         foreach (var item in h.DepotPickStorm.Concat(h.DepotPick))
             if (!earth.Depot.Any(d => d.Item == item)) throw new DataException($"hints.json: '{item}' is not a line of earth.json depot");
-        foreach (var kind in h.StormPlace.Concat(h.HomeKinds).Concat(h.LinkKinds).Concat(h.PowerKinds).Concat(h.UnlockLeads).Concat(h.LeadBuilds).Concat(h.MetalKinds).Concat(h.GasKinds).Concat(h.AirKinds.Values.SelectMany(x => x)).Concat(h.StockKinds.Values.SelectMany(x => x)).Concat(h.FullStore.Values.SelectMany(x => x)).Concat(h.SparesRoute.Select(x => x.Kind)))
+        foreach (var kind in h.StormPlace.Concat(h.HomeKinds).Concat(h.LinkKinds).Concat(h.PowerKinds).Concat(h.UnlockLeads).Concat(h.LeadBuilds).Concat(h.MetalKinds).Concat(h.PartsKinds).Concat(h.GasKinds).Concat(h.AirKinds.Values.SelectMany(x => x)).Concat(h.StockKinds.Values.SelectMany(x => x)).Concat(h.FullStore.Values.SelectMany(x => x)).Concat(h.SparesRoute.SelectMany(x => x.Or.Append(x.Kind))))
             if (!buildings.ContainsKey(kind)) throw new DataException($"hints.json: '{kind}' is not a building kind");
         return h;
     }
