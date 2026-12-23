@@ -82,8 +82,24 @@ public static partial class Models
             }
             float top = LockAxisY + LockR;
             // the depress pump on the roof: a box with a grille toward the camera, the vent stack beside it, a whip
-            Box(0.8f, 0.36f, 0.7f, -1.05f, top + 0.12f, 0, hull);
-            for (int i = 0; i < 4; i++) Box(0.05f, 0.22f, 0.04f, -1.32f + i * 0.18f, top + 0.13f, 0.36f, k.Dark);
+            Box(0.92f, 0.12f, 0.80f, -1.05f, top - 0.02f, 0, f); AirUnit(-1.05f, top, 0, 0.78f);
+            // stringers its sheets are bolted to, orange clips where the frames cross them, a lifting eye fore and aft
+            foreach (float deg in new[] { 32f, 62f, 118f, 148f })
+            {
+                float a = Mathf.DegToRad(deg), sy = Mathf.Sin(a), sz = Mathf.Cos(a);
+                Box(LockJointX - x0 - 0.3f, 0.05f, 0.08f, (x0 + LockJointX) / 2, LockAxisY + sy * (LockR + 0.01f), sz * (LockR + 0.01f), hull.Darkened(0.14f), new Vector3(90 - deg, 0, 0));
+                foreach (float x in new[] { x0 + 0.06f, LockJointX }) Box(0.20f, 0.07f, 0.16f, x, LockAxisY + sy * (LockR + 0.08f), sz * (LockR + 0.08f), ViewStyle.HullBand, new Vector3(90 - deg, 0, 0));
+            }
+            // flasks of breathing gas strapped to its flanks (docs/art-target/airlock.png), the line from each into the hull
+            foreach (var (x, side) in new[] { (0.12f, 1f), (0.12f, -1f), (-0.42f, -1f) })
+            {
+                float z = side * (LockR + 0.15f);
+                Cyl(0.17f, 1.05f, x, LockAxisY + 0.02f, z, hull, seg: 16);
+                foreach (float e in Sides) Mesh(new SphereMesh { Radius = 0.17f, Height = 0.12f, IsHemisphere = true, RadialSegments = 16, Rings = 4 }, new Transform3D(Basis.FromEuler(new Vector3(e > 0 ? 0 : Mathf.Pi, 0, 0)), new Vector3(x, LockAxisY + 0.02f + e * 0.525f, z)), hull);
+                foreach (float y in new[] { -0.32f, 0.34f }) { Cyl(0.182f, 0.06f, x, LockAxisY + y, z, f, seg: 16); Box(0.16f, 0.10f, 0.22f, x, LockAxisY + y, side * (LockR + 0.02f), f); }
+                Cyl(0.176f, 0.11f, x, LockAxisY + 0.14f, z, ViewStyle.HullBand, seg: 16); Cyl(0.05f, 0.12f, x, LockAxisY + 0.70f, z, k.Steel, seg: 8); Cyl(0.075f, 0.03f, x, LockAxisY + 0.77f, z, f, seg: 10);
+                Beam(new Vector3(x, LockAxisY + 0.68f, z), new Vector3(x, LockAxisY + 0.98f, side * 1.02f), 0.04f, k.Steel);
+            }
             Cyl(0.09f, 0.5f, -0.3f, top + 0.2f, -0.25f, k.Steel, seg: 10);
             Cyl(0.13f, 0.06f, -0.3f, top + 0.47f, -0.25f, k.Dark, seg: 10);
             Cyl(0.025f, 1.0f, -1.55f, top + 0.75f, -0.3f, k.Steel, seg: 4);

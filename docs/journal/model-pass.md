@@ -44,10 +44,11 @@ New models are in `game/Models/Models.Painted.cs`. Each keeps the plan and size 
 | Ice well | Four posts, a drum and a plain tank | A braced derrick with its string, the hose drum, a pump house, the tank in ribs and straps with a catwalk, a filling arm |
 | Crew quarters | A smooth drum with a blue slab on it | Real solar panes, orange straps with ratchets, pipes in clips, an equipment box with a screen, a ladder |
 | Menu pictures | Floors and beds stuck out under round hulls | A finished building's picture leaves its inside out, as the game does with the roof on |
+| Airlocks | roof cooler, stringers and clips along the hull, flasks strapped to the flanks; red hatch and suitports kept |
 
 ## Next
 
-In this order: Storage yard, Solar array, Airlock, the rest beside the paintings. Then checks.
+In this order: Storage yard, Solar array, the rest beside the paintings. Then checks.
 
 The square rooms share `CabinHull` in `game/Models/Models.Cabins.cs`: a box with cut corners over the same low walls and doors as every other room. What a
 room hangs outside its walls belongs to its roof, so it goes away with the roof.
