@@ -108,6 +108,12 @@ public static partial class Deck
             int coming = outside.Count - riders.Count - ordered.Count;
             bool danger = outside.Any(c => c.FlareMsv + left >= d.SickMsv);
             string kind = fl.Power > 1.5 ? "Big solar flare" : "Solar flare";
+            if (fl.Phase == FlarePhase.Early)
+            {
+                yield return new Need(string.Format(Inv, "{0} in {1:0.0} h", kind, minutes / 60), string.Format(Inv, "Earth's solar watch saw it leave the Sun. Rovers turn for home and none set out; other work outside goes on till {0:0} min before it. {1}", d.WarnS / 60, FlareCover(s, fl)),
+                    riders.Count > 0 ? Tone.Warning : Tone.Notice, "crew", null);
+                yield break;
+            }
             string title = fl.Phase switch
             {
                 FlarePhase.Warned => string.Format(Inv, "{0} in {1:0} min", kind, Math.Max(1, minutes)),
@@ -181,5 +187,5 @@ public static partial class Deck
 
     /// <summary>The sun cell's word while a flare is on its way or on; null with none.</summary>
     static (string Aux, Tone Tone)? FlareAux(ColonySnapshot s) => s.Flare is { Active: true } fl
-        ? (fl.Phase == FlarePhase.Warned ? string.Format(Inv, "flare {0:0} min", Math.Max(1, (fl.StartSol - s.Sol) * s.SolS / 60)) : "flare on", Tone.Warning) : null;
+        ? (fl.Phase == FlarePhase.Early ? string.Format(Inv, "flare {0:0.0} h", (fl.StartSol - s.Sol) * s.SolS / 3600) : fl.Phase == FlarePhase.Warned ? string.Format(Inv, "flare {0:0} min", Math.Max(1, (fl.StartSol - s.Sol) * s.SolS / 60)) : "flare on", Tone.Warning) : null;
 }

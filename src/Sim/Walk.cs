@@ -373,7 +373,7 @@ public sealed partial class Colony
             case JobGo: return true;
             case JobPatch: return PatchOf(i) >= 0;
             case JobShelter: return _flPhase != FlareNone;
-            case JobDrive: return _cRide[i] >= 0 && (_vDriver[_cRide[i]] == i || IsMate(_cRide[i], i)) && _vTrip[_cRide[i]] != TripNone && !night && !_outsideHold;
+            case JobDrive: return _cRide[i] >= 0 && (_vDriver[_cRide[i]] == i || IsMate(_cRide[i], i)) && _vTrip[_cRide[i]] != TripNone && !night && !_tripsHold;
             default: return false;
         }
     }

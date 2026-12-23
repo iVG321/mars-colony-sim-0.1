@@ -44,6 +44,7 @@ public sealed partial class Colony
         var item = _e.Catalogue[line.Item];
         if (line.Item.StartsWith("kit:", StringComparison.Ordinal) && KindLock(line.Item[4..], placing: false) is { } lk)
         { _dpNote = $"{item.Label}: {(lk.NeedsResearch ? "Earth sends it only once it is researched" : "waits for the tech map")}"; return; }
+        if (LinkDown) { _dpNote = $"{item.Label}: Earth cannot hear us, no order gets through"; return; }
         DepotFit();
         if (_dpLeft[at] <= 0) { _dpNote = $"The depot has no {item.Label.ToLowerInvariant()} left"; return; }
         int n = MsNet;

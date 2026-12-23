@@ -222,7 +222,8 @@ public static class Placement
 
     /// <summary>The gaps two panels keep as neighbours in rows: the wider of the two kinds', or null when they are no such pair.</summary>
     static RowGap? Row(BuildingDef a, double arot, BuildingDef b, double brot)
-        => a.Clearance.Row is { } p && b.Clearance.Row is { } q && p.Group == q.Group && Turned(arot) == Turned(brot)
+        => a.Clearance.Row is { } p && b.Clearance.Row is { } q && p.Group == q.Group
+            && (Turned(arot) == Turned(brot) || Math.Max(p.SideM, q.SideM) == Math.Max(p.EndM, q.EndM))
             ? new RowGap(p.Group, Math.Max(p.SideM, q.SideM), Math.Max(p.EndM, q.EndM)) : null;
 
     /// <summary>The gap a pair in rows needs and has, the way it is nearer to fitting: along the row, or across the path between rows.
@@ -249,6 +250,15 @@ public static class Placement
         bool same = o.Kind == d.Id;
         double need = Math.Max(d.Clearance.Against(od, same), od.Clearance.Against(d, same));
         return gx * gx + gy * gy < (need - Eps) * (need - Eps);
+    }
+
+    /// <summary>Does this one building stand in the way of the kind at (x, y), turned rot? What the view lights up while placing.</summary>
+    public static bool InTheWay(GameData data, string kind, double x, double y, double rot, Footprint o)
+    {
+        if (!data.Buildings.TryGetValue(kind, out var d) || !data.Buildings.TryGetValue(o.Kind, out var od)) return false;
+        double reach = Math.Max(Ring(d), Ring(od)) + Math.Max(d.FootprintW, d.FootprintD) + Math.Max(od.FootprintW, od.FootprintD);
+        if (Math.Abs(o.X - x) > reach || Math.Abs(o.Y - y) > reach) return false;
+        return Check(data, kind, x, y, rot, new[] { o }).BlockerId != null;
     }
 
     /// <summary>Every spot that carries on a row of panels: beside one that stands, or across the path from it, in line with it.</summary>

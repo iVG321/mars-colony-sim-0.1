@@ -10,7 +10,7 @@ public static partial class Deck
     public static IReadOnlyList<DeckColumn> Log(ColonySnapshot s) => new[]
     {
         LogColumn(s, "PEOPLE AND SHIPS", "Nobody has come or gone yet", LogKind.Founded, LogKind.Landed, LogKind.Cargo, LogKind.Birth, LogKind.Death),
-        LogColumn(s, "BUILT AND LEARNED", "Nothing built yet", LogKind.Built, LogKind.Goal, LogKind.Researched, LogKind.Experiment),
+        LogColumn(s, "BUILT AND LEARNED", "Nothing built yet", LogKind.Built, LogKind.Goal, LogKind.Researched, LogKind.Experiment, LogKind.ResultSent),
         LogColumn(s, "TROUBLE", "None so far", LogKind.StormOn, LogKind.StormOver, LogKind.FlareWarned, LogKind.FlareOver, LogKind.Hole, LogKind.Mended, LogKind.Broke),
     }.Concat(s.LastStorm is { } storm ? new[] { StormReport(storm) } : Array.Empty<DeckColumn>()).ToList();
 
@@ -43,6 +43,7 @@ public static partial class Deck
         LogKind.Goal => ($"Goal met: {e.What}", Tone.Good),
         LogKind.Researched => ($"Researched: {e.What}", Tone.Notice),
         LogKind.Experiment => ($"Experiment done: {e.What}", Tone.Notice),
+        LogKind.ResultSent => ($"Result home: {e.What}", Tone.Good),
         LogKind.StormOn => ("Dust storm began", Tone.Warning),
         LogKind.StormOver => ("The sky cleared", Tone.Calm),
         LogKind.FlareWarned => ("Solar flare warning", Tone.Warning),

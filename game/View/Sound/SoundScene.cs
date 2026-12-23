@@ -26,6 +26,10 @@ public sealed class SoundScene
     ulong[] _powered = Array.Empty<ulong>();   // which of its parts take power
     float[] _run = Array.Empty<float>();       // how hard it ran when last looked at
     int[] _cycling = Array.Empty<int>();
+    double[] _jobAt = Array.Empty<double>();   // a site's next job (real s), NaN: nobody at work
+    int[] _jobLast = Array.Empty<int>();       // and the one before it
+    readonly List<(AudioStreamPlayer3D Player, int Sound, string Site, float Level, double Until)> _jobs = new();
+    double _jobsApart;
     // per sound, outside then inside: loudness squared, and that times its side
     readonly float[] _sum, _side, _pace;
 
@@ -89,15 +93,15 @@ public sealed class SoundScene
                 float ex = Mathf.Max(0, Mathf.Abs(dx) - (float)q.HalfX), ey = Mathf.Max(0, Mathf.Abs(dy) - (float)q.HalfY), e = ex * ex + ey * ey;
                 if (e < roomAt) { roomAt = e; roomRun = run; }
             }
-            int sound = q.Work is { } work ? (work.Crew > 0 ? _book.Site : -1) : _sound[b];
-            if (q.Work != null) run = 1;
-            if (sound < 0 && q.Lock == null) continue;
+            int sound = q.Work == null ? _sound[b] : -1;
+            if (sound < 0 && q.Lock == null && q.Work == null) continue;
             float g = Loud(dx * dx + dy * dy + off2), pan = Side(dx, dy, right, view);
             if (q.Indoor) g *= walls;
+            if (q.Work is { } work) { SiteWork(b, q, work, g * fast, pan, gap, speed > 0 && !menu, wall); continue; }
             if (sound >= 0)
             {
                 if (run > 0.02f) Add(sound, q.Indoor, g * Mathf.Sqrt(run), pan);
-                if (!first && q.Work == null)
+                if (!first)
                 {
                     if (was > 0.15f && run <= 0.02f && g > stopped.Gain) stopped = (b, g, pan);
                     if (was <= 0.02f && run > 0.15f && g > started.Gain) started = (b, g, pan);
@@ -187,13 +191,48 @@ public sealed class SoundScene
         _againAt = wall + Wait(_again);
     }
 
+    /// <summary>What is heard of a building site: its crew take one job after another (more hammer and dragging at first, more drill and ratchet
+    /// towards the end), with pauses that shorten the more of them there are.</summary>
+    void SiteWork(int b, BuildingSnap q, WorkSnap work, float gain, float pan, float gap, bool running, double wall)
+    {
+        for (int i = _jobs.Count - 1; i >= 0; i--)
+        {
+            var j = _jobs[i];
+            if (wall >= j.Until) _jobs.RemoveAt(i);
+            else if (j.Site == q.Id) _desk.Steer(j.Player, j.Sound, gain * j.Level, pan);
+        }
+        if (work.Crew == 0) { _jobAt[b] = double.NaN; return; }
+        float busy = Mathf.Pow(work.Crew, _book.SiteBusy);
+        double Pause() => Mathf.Lerp(_book.SitePauseFrom, _book.SitePauseTo, Random.Shared.NextSingle());
+        // The first job comes soon at any speed: work that starts is heard, and no two sites start in step.
+        if (double.IsNaN(_jobAt[b])) _jobAt[b] = wall + Pause() * Random.Shared.NextDouble() / busy;
+        if (!running) { _jobAt[b] = Math.Max(_jobAt[b], wall + 0.5); return; }
+        if (wall < _jobAt[b]) return;
+        if (_jobs.Count >= _book.SiteMost || wall < _jobsApart) { _jobAt[b] = wall + _book.SiteApartS * (1 + 2 * Random.Shared.NextDouble()); return; }
+        float done = (float)work.Done, all = 0;
+        float Weight(int i) => Mathf.Lerp(_book.SiteJobs[i].Early, _book.SiteJobs[i].Late, done) * (i == _jobLast[b] ? _book.SiteAgain : 1);
+        for (int i = 0; i < _book.SiteJobs.Length; i++) all += Weight(i);
+        float draw = Random.Shared.NextSingle() * all;
+        int job = 0;
+        while (job < _book.SiteJobs.Length - 1 && (draw -= Weight(job)) > 0) job++;
+        float level = Mathf.DbToLinear(_book.SiteLevelDb * (Random.Shared.NextSingle() - 1));
+        double lasts = 0;
+        if (_desk.Begin(_book.SiteJobs[job].Sound, gain * level, pan, q.Indoor) is { } play)
+        {
+            lasts = play.Seconds;
+            _jobs.Add((play.Player, _book.SiteJobs[job].Sound, q.Id, level, wall + lasts));
+            _jobLast[b] = job; _jobsApart = wall + _book.SiteApartS;
+        }
+        _jobAt[b] = wall + (lasts + Pause() * gap) / busy;
+    }
+
     double Wait(int i) => i < _book.AgainS.Length ? _book.AgainS[i] : double.PositiveInfinity;
 
     void Lay(ColonySnapshot s)
     {
         bool same = s.Buildings.Count == _count;
         _layout = s.LayoutVersion; _count = s.Buildings.Count;
-        if (!same) { _sound = new int[_count]; _powered = new ulong[_count]; _run = new float[_count]; _cycling = new int[_count]; }
+        if (!same) { _sound = new int[_count]; _powered = new ulong[_count]; _run = new float[_count]; _cycling = new int[_count]; _jobAt = new double[_count]; _jobLast = new int[_count]; Array.Fill(_jobAt, double.NaN); Array.Fill(_jobLast, -1); }
         for (int b = 0; b < _count; b++)
         {
             var q = s.Buildings[b];

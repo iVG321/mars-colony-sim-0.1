@@ -208,7 +208,7 @@ public sealed partial class Hud : CanvasLayer
             : sel.Vehicle is { } ov ? $"{ov.Name} still selected: right click drives it there. Click here for its card."
             : sel.Site is { } os ? $"{os.Label} still selected. Click here for its card, Esc clears."
             : "The lander still selected. Click here for its card, Esc clears.";
-        var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s) : new List<BuildChip>();
+        var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s, from?.Press) : new List<BuildChip>();
         if (sel.None || tabOver) _deck.Body.ShowNothing(needs, Tab == "power" ? Deck.Power(s, f, _data) : Tab == "log" ? Deck.Log(s) : Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), chips,
             Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
             chips.FirstOrDefault(c => c.Kind == placing) is { } pc ? new PlacingNow(pc, placeWords ?? "", placeFits) : null,
@@ -257,20 +257,20 @@ public sealed partial class Hud : CanvasLayer
         if (s.Earth is not { } e) return chips;
         // the orbital depot first: a click buys one drop capsule now
         foreach (var d in e.Depot)
-            chips.Add(new ManifestChip("depot:" + d.Item, d.Label, $"{d.Price:0} {e.Unit}", 0, d.Price <= e.MsHeld + 1e-9, Deck.DepotTip(e, d), Depot: true, Left: d.Left));
+            chips.Add(new ManifestChip("depot:" + d.Item, d.Label, $"{d.Price:0} {e.Unit}", 0, !e.CutOff && d.Price <= e.MsHeld + 1e-9, Deck.DepotTip(e, d), Depot: true, Left: d.Left));
         foreach (var c in e.Catalogue)
         {
             int n = e.Manifest.FirstOrDefault(l => l.Item == c.Item)?.Count ?? 0;
             string what = c.Seat ? "a crew seat: a colonist for good" : c.Kg > 0 ? $"{c.Kg:0} kg" : "";
-            chips.Add(new ManifestChip(c.Item, c.Label, $"{c.Price:0} {e.Unit}", n, c.Price <= e.MsHeld + 1e-9,
+            chips.Add(new ManifestChip(c.Item, c.Label, $"{c.Price:0} {e.Unit}", n, !e.CutOff && c.Price <= e.MsHeld + 1e-9,
                 $"{c.Label}: {what}, {c.Price:0} {e.Unit}.\nClick adds one to the manifest; right click takes one off (the {e.Unit} comes back)."));
         }
         return chips;
     }
 
     /// <summary>The build menu's cards: every kind with a menu in its header, in the data's order (the ladder of each group), with what it takes
-    /// against what is here and, where it cannot go up now, the reason and the way out.</summary>
-    List<BuildChip> BuildChips(ColonySnapshot s)
+    /// against what is here and, where it cannot go up now, the reason and the way out. Hint: the press id of HALE-9's button now.</summary>
+    List<BuildChip> BuildChips(ColonySnapshot s, string? hint)
     {
         var held = new Dictionary<string, double>(StringComparer.Ordinal); // every resource in the colony's stores
         foreach (var st in s.Stores) held[st.Resource] = held.GetValueOrDefault(st.Resource) + st.Level;
@@ -331,7 +331,7 @@ public sealed partial class Hud : CanvasLayer
                 badge = needsKit ? kits == 1 ? "1 kit ready" : $"{kits} kits ready" : "Materials ready";
                 says = needsKit ? "Ready. The crew carry the kit over from the cargo pad." : "Ready. Everything it needs is in store.";
             }
-            chips.Add(new BuildChip(def.Id, def.Name, def.Menu, Thumb(def), state, badge, says, def.Blurb, rows));
+            chips.Add(new BuildChip(def.Id, def.Name, def.Menu, Thumb(def), state, badge, says, def.Blurb, rows, hint == "place:" + def.Id, kits));
         }
         return chips;
     }

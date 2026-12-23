@@ -47,7 +47,7 @@ public sealed partial class Colony
                 break;
             case "puncture" when M.Data.Events.Strikes is { } sd: Strike(sd); break;
             case "flare" when M.Data.Events.Flares != null:
-                if (_flPhase != FlareNone) break; // one at a time
+                if (_flPhase != FlareNone || _flTold) break; // one at a time
                 if (FlareSecret) _flStartS = [.. _flStartS[..^1], at]; else AddFlare(at);
                 break;
         }

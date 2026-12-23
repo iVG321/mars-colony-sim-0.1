@@ -19,6 +19,7 @@ public sealed partial class Colony
     // ---- per tick (the inputs phase sets them; saved with the tick's picture, so a loaded game shows the same sky)
     double _insolation = 1;                        // share of clear-sky sunlight reaching the ground now
     [NotSaved] bool StormHold;                     // the dust's part of it (a driverless vehicle drives on through a flare)
+    [NotSaved] bool _tripsHold;                    // and nobody sets out by rover (a flare Earth told of early, Comms.cs); worked out each tick
     bool _outsideHold;                             // outside work holds now
 
     void InitStorm()
@@ -37,7 +38,7 @@ public sealed partial class Colony
     {
         _stStartS = (double[])o._stStartS.Clone(); _stPeak = (double[])o._stPeak.Clone(); _stHoldS = (double[])o._stHoldS.Clone();
         _storms = o._storms; // replaced whole, never written in place
-        _insolation = o._insolation; _outsideHold = o._outsideHold;
+        _insolation = o._insolation; _outsideHold = o._outsideHold; _tripsHold = o._tripsHold;
     }
 
     /// <summary>SplitMix64: the events' own stream.</summary>
@@ -116,6 +117,7 @@ public sealed partial class Colony
         _insolation = ins;
         StormHold = ins < holdBelow;
         _outsideHold = StormHold || FlareHold;
+        _tripsHold = _outsideHold || _flTold;
     }
 
     /// <summary>How much faster panels gather dust now: 1 in clear air, up to 1 + the storm's gain at its peak.</summary>

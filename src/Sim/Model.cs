@@ -170,6 +170,12 @@ internal sealed class Model
     public readonly double[] CHeatShare;                         // share of a converter's power that ends as heat where it stands (data heat_share, default 1)
     /// <summary>Per converter: its science lab role (Rates.LabRole: 0 none, 1 bench, 2 wet bench, 3 fume hood); the lab job sets its want (Tech.cs).</summary>
     public readonly byte[] CLab;
+    /// <summary>The dishes to Earth (Comms.cs), per converter: 1 a receiver, 2 a transmitter, and which dish; per dish: its building, receiver and transmitter,
+    /// what it sends (GB/s), how long before a flare it hears of it (s), the share of clear-sky sunlight its beam needs, and which airtime
+    /// demand its site has. Per demand: the results' and the calls' index.</summary>
+    public readonly byte[] CLink; public readonly int[] CDish;
+    public readonly int[] LkBuilding, LkReceiver, LkSender, LkAsk, LkResults, LkCalls;
+    public readonly double[] LkGbS, LkWarnS, LkBlindBelow;
     /// <summary>The science labs on the tech map: each one's bench converter, wet bench and fume hood (-1 if it has none), and its bench seats.</summary>
     public readonly int[] LabBench, LabDraw, LabBurn, LabSeats;
     public readonly byte[] CLight; public readonly double[] CLightK; // a crop's light term (Rates.CropLight: 0 none, 1 sunlit, 2 LED fill) and its share of full run per W/m2 of sun
@@ -339,6 +345,7 @@ internal sealed class Model
         // ---- buildings and parts
         var bId = new List<string>(); var bKind = new List<string>(); var bName = new List<string>();
         var bSite = new List<int>(); var bBand = new List<int>(); var bVol = new List<int>();
+        var cLink = new List<byte>(); var lkB = new List<int>(); var lkC = new List<int>(); var lkRate = new List<double>(); var lkWarn = new List<double>(); var lkBlind = new List<double>();
         var gTr = new List<double>(); var gRadW = new List<double>(); var gClean = new List<double>(); var gWear = new List<int>(); var cWear = new List<int>(); var cHeat = new List<double>(); var cLight = new List<byte>(); var cLightK = new List<double>(); var cLab = new List<byte>();
         var vB = new List<int>(); var vS = new List<int>(); var vUA = new List<double>(); var vCap = new List<double>(); var vHeat = new List<double>();
         var vDamp = new List<double>();
@@ -499,7 +506,7 @@ internal sealed class Model
                             }
                             else
                             {
-                                double cap = part.Need(ResKind[r] == ResourceKind.Points ? "capacity" : "capacity_kg");
+                                double cap = part.Need(ResKind[r] switch { ResourceKind.Points => "capacity", ResourceKind.Data => "capacity_gb", _ => "capacity_kg" });
                                 sCap.Add(cap); sCh.Add(double.PositiveInfinity); sDis.Add(double.PositiveInfinity);
                                 if (pb.Start != null && pb.Start.TryGetValue(ResId[r] + "_kg", out var kg))
                                 {
@@ -562,7 +569,7 @@ internal sealed class Model
                                 }
                                 int r = R(f.Resource);
                                 inRes.Add(r); inNet.Add(NetOf(r)); inRate.Add(f.PerSecond); cInVent.Add(-1);
-                                if (ResKind[r] != ResourceKind.Energy) massIn += f.PerSecond;
+                                if (ResKind[r] is not (ResourceKind.Energy or ResourceKind.Data)) massIn += f.PerSecond;
                             }
                             cInC.Add(inRes.Count - cInS[c]);
                             cOutS.Add(outNet.Count);
@@ -573,7 +580,7 @@ internal sealed class Model
                                 if (ResKind[r] == ResourceKind.Energy) throw new DataException($"{def.Id}: power out of a converter is not in M1");
                                 double rate = f.PerSecond;
                                 if (split is { } sp) rate = f.Resource == def.SplitWater ? sp.Total * sp.Frac : f.Resource == def.SplitRest ? sp.Total * (1 - sp.Frac) : rate;
-                                outNet.Add(toSite ? SiteNet[s, r] : NetOf(r)); outVent.Add(-1); outRate.Add(rate); massOut += rate;
+                                outNet.Add(toSite ? SiteNet[s, r] : NetOf(r)); outVent.Add(-1); outRate.Add(rate); if (ResKind[r] != ResourceKind.Data) massOut += rate;
                             }
                             cOutC.Add(outNet.Count - cOutS[c]);
                             if (Math.Abs(massIn - massOut) > 1e-12 * Math.Max(1e-9, massIn))
@@ -587,6 +594,14 @@ internal sealed class Model
                             cLight.Add(lk); cLightK.Add(lper);
                             // a lab part counts only on a kind the tech map knows (a dummy stand-in with unlock none runs no lab jobs)
                             cLab.Add(data.Tech.NodeOf(def.Id) >= 0 ? Rates.LabRole(part.Law) : (byte)0);
+                            cLink.Add(Rates.LinkRole(part.Law));
+                            if (cLink[c] == 1)
+                            {
+                                // a dish: this receiver and the transmitter beside it
+                                var tx = def.Parts.FirstOrDefault(p => p.Type == PartType.Converter && Rates.LinkRole(p.Law) == 2) ?? throw new DataException($"{def.Id}: a receiver needs a transmitter (law radio or laser)");
+                                lkB.Add(b); lkC.Add(c); lkRate.Add(Rates.ConverterFlows(data, tx).Out.Sum(f => f.PerSecond));
+                                lkWarn.Add(tx.Get("flare_warn_h", 0) * 3600); lkBlind.Add(tx.Get("blind_below", 0));
+                            }
                             break;
                         }
                         case PartType.Generator:
@@ -780,6 +795,13 @@ internal sealed class Model
         HsStore = hsS.ToArray(); HsBuilding = hsB.ToArray();
         CInStart = cInS.ToArray(); CInCount = cInC.ToArray(); CInRes = inRes.ToArray(); CInNet = inNet.ToArray(); CInRate = inRate.ToArray();
         COutStart = cOutS.ToArray(); COutCount = cOutC.ToArray(); COutNet = outNet.ToArray(); COutVent = outVent.ToArray(); COutRate = outRate.ToArray();
+        // the dishes to Earth: a receiver and the transmitter in the same building (Comms.cs)
+        CLink = cLink.ToArray(); CDish = new int[CLink.Length]; Array.Fill(CDish, -1);
+        LkBuilding = lkB.ToArray(); LkReceiver = lkC.ToArray(); LkSender = new int[lkB.Count]; LkAsk = new int[lkB.Count];
+        LkGbS = lkRate.ToArray(); LkWarnS = lkWarn.ToArray(); LkBlindBelow = lkBlind.ToArray();
+        for (int a = 0; a < LkBuilding.Length; a++)
+            for (int c = 0; c < CLink.Length; c++)
+                if (CLink[c] != 0 && CBuilding[c] == LkBuilding[a]) { CDish[c] = a; if (CLink[c] == 2) LkSender[a] = c; }
         // the science labs: one per building with a bench, its wet bench and fume hood beside it (Tech.cs)
         {
             var lb = new List<int>(); var ld = new List<int>(); var lu = new List<int>(); var lseat = new List<int>();
@@ -953,6 +975,24 @@ internal sealed class Model
         {
             DkDemand[k] = dNet.Count;
             dNet.Add(SiteNet[DkSite[k], ResPower]); dConv.Add(-1); dOwner.Add(DkBuilding[k]); dBand.Add(bCharge); dKind.Add(10); dIdx.Add(k); dPart.Add("Charging");
+        }
+        // the airtime of each site with a dish (Comms.cs): the lab's results and the crew's calls home
+        {
+            int bRes = Spine.BandIndex(Spine.BandOf.TryGetValue("lab_results", out var blr) ? blr : "research"), bCall = Spine.BandIndex(Spine.BandOf.TryGetValue("calls_home", out var bch) ? bch : "research");
+            var ask = new List<int>(); var call = new List<int>(); var siteAsk = new Dictionary<int, int>();
+            for (int a = 0; a < LkBuilding.Length; a++)
+            {
+                int b = LkBuilding[a];
+                if (!siteAsk.TryGetValue(BSite[b], out int k))
+                {
+                    siteAsk[BSite[b]] = k = ask.Count;
+                    int n = COutNet[COutStart[LkSender[a]]];
+                    ask.Add(dNet.Count); dNet.Add(n); dConv.Add(-1); dOwner.Add(b); dBand.Add(bRes); dKind.Add(15); dIdx.Add(k); dPart.Add("Lab results");
+                    call.Add(dNet.Count); dNet.Add(n); dConv.Add(-1); dOwner.Add(b); dBand.Add(bCall); dKind.Add(16); dIdx.Add(k); dPart.Add("Calls home");
+                }
+                LkAsk[a] = k;
+            }
+            LkResults = ask.ToArray(); LkCalls = call.ToArray();
         }
         // each haul pickup's loading: a vehicle standing there asks the pickup's own net for what its cargo has room for, in the pickup's band
         HsDemand = new int[HsStore.Length];

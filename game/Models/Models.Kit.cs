@@ -45,6 +45,8 @@ public static partial class Models
                 "grow_module" => GrowModule,       // Models.Build.cs
                 "grow_room" => GrowRoom,           // the greenhouses, grow bay and farm hall (Models.Food.cs)
                 "wind_turbine" => WindTurbine,
+                "comms_mast" => CommsMast,         // the dishes to Earth (Models.Comms.cs)
+                "laser_link" => LaserLink,
                 "cargo_pad" => CargoPad,
                 "charging_pad" => ChargingPad,   // Models.Build.cs
                 "digger" => Digger,                // the industry chain (Models.Industry.cs)
@@ -170,6 +172,8 @@ public static partial class Models
 
         public void Cyl(float r, float height, float x, float y, float z, Color c, Vector3 rotDeg = default, float topR = -1, int seg = 20) =>
             Put(new CylinderMesh { TopRadius = topR < 0 ? r : topR, BottomRadius = r, Height = height, RadialSegments = seg, Rings = 1 }, T(x, y, z, rotDeg), c);
+
+        public void Mesh(Mesh mesh, Transform3D at, Color c) => Put(mesh, new Transform3D(Turn, Vector3.Zero) * at, c);
 
         public void Ball(float r, float x, float y, float z, Color c, bool half = false) =>
             Put(new SphereMesh { Radius = r, Height = half ? r : 2 * r, IsHemisphere = half, RadialSegments = 16, Rings = 8 }, T(x, y, z, default), c);

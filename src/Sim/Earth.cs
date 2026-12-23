@@ -224,7 +224,7 @@ public sealed partial class Colony
 
     void ManifestLine(ManifestOrder o)
     {
-        if (!_e.Catalogue.TryGetValue(o.Item, out var item) || o.Delta == 0) return;
+        if (!_e.Catalogue.TryGetValue(o.Item, out var item) || o.Delta == 0 || LinkDown) return;   // nobody hears an order while the line is down (Comms.cs)
         // the tech map: a kit is ordered only while its node is open (Tech.cs; an Earth kit waits for research only where tech.json says for_kits)
         if (o.Delta > 0 && o.Item.StartsWith("kit:", StringComparison.Ordinal) && KindLock(o.Item[4..], placing: false) != null) return;
         int at = Array.IndexOf(_manItem, o.Item);
@@ -347,7 +347,7 @@ public sealed partial class Colony
         return free < more ? $"{free} of {more} bunk{(more == 1 ? "" : "s")} free" : null;
     }
 
-    /// <summary>A ship's cargo comes down on schedule: the lander stands on the zone off the pad, its crates go to the pad (its own
+    /// <summary>A ship's cargo comes down on schedule: the lander stands on the first spot of the landing zone with nothing built on it, its crates go to the pad (its own
     /// stores first, the site's after), mass in through the colony's door.</summary>
     void LandCargo(int s, int site)
     {
@@ -356,9 +356,24 @@ public sealed partial class Colony
         int down = 0;
         for (int k = 0; k < _shCargoDown.Length; k++) if (_shCargoDown[k]) down++;
         double bx = pad >= 0 ? m.BX[pad] : 0, by = pad >= 0 ? m.BY[pad] : 0;
-        _shX[s] = bx + _e.ZoneX + (down % 4) * _e.SpacingM;
-        _shY[s] = by + _e.ZoneY - (down / 4) * _e.SpacingM;
+        int spot = down;
+        for (int tries = 0; tries < 200 && !LandingClear(spot); tries++) spot++;   // full all round: it lands where it would have
+        if (!LandingClear(spot)) spot = down;
+        (_shX[s], _shY[s]) = LandingSpot(spot);
         _shCargoDown[s] = true;
+
+        (double X, double Y) LandingSpot(int k) => (bx + _e.ZoneX + (k % 4) * _e.SpacingM, by + _e.ZoneY - (k / 4) * _e.SpacingM);
+        bool LandingClear(int k)
+        {
+            var (x, y) = LandingSpot(k);
+            double half = _e.SpacingM / 2;
+            for (int b = 0; b < m.BX.Length; b++)
+                if (Math.Abs(m.BX[b] - x) < m.BHalfX[b] + half && Math.Abs(m.BY[b] - y) < m.BHalfY[b] + half) return false;
+            for (int o = 0; o < _shCargoDown.Length; o++)
+                if (o != s && _shCargoDown[o] && Math.Abs(_shX[o] - x) < half && Math.Abs(_shY[o] - y) < half) return false;
+            return true;
+        }
+
         for (int k = 0; k < _cgShip.Length; k++)
             if (_cgShip[k] == s) LandItem(_cgItem[k], _cgCount[k], site);
         if (Array.IndexOf(_cgShip, s) >= 0) Note(LogKind.Cargo);
@@ -545,7 +560,7 @@ public sealed partial class Colony
         var cat = e.CatalogueOrder.Select(id => { var it = e.Catalogue[id]; return new CatalogueSnap(id, it.Label, it.Price, it.Seat, it.Kg); }).ToList();
         return new EarthSnap
         {
-            Unit = m.Data.Resources[e.MsResource].Unit, MsHeld = MsNow(), Goals = goals, Ships = ships, Manifest = manifest, Catalogue = cat,
+            Unit = m.Data.Resources[e.MsResource].Unit, MsHeld = MsNow(), CutOff = LinkDown, Goals = goals, Ships = ships, Manifest = manifest, Catalogue = cat,
             NextWindow = _window, LaunchSol = LaunchS(_window) / m.SolS, LaunchHeld = LaunchHeldByParked, Note = _earthNote,
             ManifestSeats = ManifestSeats, SeatFor = _seatFor, SeatOk = _seatOk, SeatWhy = _seatWhy,
             Depot = depot.Lines, Drops = depot.Drops, DepotNote = _dpNote, BunksFree = BunksFreeOn(0), DropSols = e.DepotDropS / m.SolS, DescentSols = e.DepotDescentS / m.SolS,

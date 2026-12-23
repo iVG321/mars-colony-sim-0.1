@@ -11,7 +11,7 @@ namespace MarsColony.Sim;
 /// - A kind is placed (and its kit put on a manifest) only while its node is open; a kind built from Mars-made material also needs the node
 ///   researched. The first such kind that stands marks the node made on Mars.
 /// - The lab runs one job for the colony: a node's research (bench time, samples used up at the start) or an experiment (bench time, clean
-///   water through the wet bench and the fume hood, points paid once on completion, Mission Support for them). Nothing here cuts: the job
+///   water through the wet bench and the fume hood, points and Mission Support once its result is home, Comms.cs). Nothing here cuts: the job
 ///   sets how hard the lab's converters want to run, the solver fills them in the research band (under the water's research floor), and the
 ///   job moves as far as the bench ran.
 /// </summary>
@@ -193,10 +193,12 @@ public sealed partial class Colony
             if (Exp(job[4..]) is not { } e) return LabWhy.Unknown;
             if (e.Hidden) return LabWhy.Hidden;
             if (_xDone.Contains(e.Id)) return LabWhy.Done;
+            if (_rsWhat.Contains(e.Id)) return LabWhy.Sending;   // one of a kind in the queue at a time
             missing = e.Requires.Where(q => !RequirementStands(q)).ToArray();
             if (missing.Length > 0) return LabWhy.Missing;
             if (M.LabBench.Length == 0) return LabWhy.NoLab;
             if (_labJob.Length > 0) return _labJob == job ? LabWhy.Running : LabWhy.Busy;
+            if (_samples < e.Samples) return LabWhy.Samples;
             if (e.WaterKg > 0 && CleanWaterKg() - e.WaterKg < LabFloorKg) return LabWhy.Floor;
             return LabWhy.Ok;
         }
@@ -228,6 +230,7 @@ public sealed partial class Colony
             int need = Tk.Nodes[Tk.Index[o.Job[5..]]].Research!.Samples;
             _samples -= need; _samplesUsed += need;
         }
+        else if (Exp(o.Job[4..]) is { Samples: > 0 } x) { _samples -= x.Samples; _samplesUsed += x.Samples; }
         _labJob = o.Job; _labDoneS = _labDrawnKg = _labBurnedKg = 0;
         SetLabNote($"started:{o.Job}");
     }
@@ -298,10 +301,9 @@ public sealed partial class Colony
         if (job.StartsWith("node:", StringComparison.Ordinal)) { _tDone = _tDone.Append(job[5..]).ToArray(); Note(LogKind.Researched, Tk.Index.TryGetValue(job[5..], out int at) ? Tk.Nodes[at].Label : job[5..]); }
         else if (Exp(job[4..]) is { } e)
         {
-            _xDone = _xDone.Append(e.Id).ToArray();
+            if (!e.Repeat) _xDone = _xDone.Append(e.Id).ToArray();
             Note(LogKind.Experiment, e.Label);
-            _points += e.Points;
-            PayIn(e.Points * Tk.PointsToMs);
+            ResultDone(e);   // it pays once it is home (Comms.cs)
         }
         SetLabNote($"done:{job}");
     }
@@ -393,7 +395,7 @@ public sealed partial class Colony
         {
             if (e.Hidden) continue;   // old rule: hidden from the lab while its plant is not in the data
             var why = StartWhy("exp:" + e.Id, out var miss);
-            exps.Add(new ExperimentSnap(e.Id, e.Label, e.LabS, e.WaterKg, e.LostKg, e.Points, why, miss));
+            exps.Add(new ExperimentSnap(e.Id, e.Label, e.LabS, e.WaterKg, e.LostKg, e.Points, why, miss) { ResultGb = e.ResultGb, Samples = e.Samples, Repeat = e.Repeat });
         }
         LabJobSnap? jobSnap = null;
         if (_labJob.Length > 0)

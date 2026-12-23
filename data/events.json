@@ -32,7 +32,7 @@
     "first_power": { "value": 0.5, "unit": "1", "status": "lever", "source": "old events.spe first", "note": "The first one's strength against an ordinary flare" },
     "gap_mean_sols": { "value": 150, "unit": "sol", "status": "lever", "source": "old events.spe mean_gap_sols", "note": "Mean of the exponential gap" },
     "gap_min_sols": { "value": 30, "unit": "sol", "status": "lever", "source": "old events.spe", "note": "Never sooner after the last all clear" },
-    "warn_min": { "value": 60, "unit": "min", "status": "lever", "source": "old events.spe warning_lead", "note": "The first fast protons and the X-ray flash run ahead of the bulk of the particles" },
+    "warn_min": { "value": 60, "unit": "min", "status": "lever", "source": "old events.spe warning_lead", "note": "The first fast protons and the X-ray flash run ahead of the bulk of the particles. A mast or a laser hears Earth's own solar watch hours earlier (flare_warn_h in buildings/comms.json): rovers turn for home then, and the rest of the outside work goes on until this long before" },
     "ramp_min": { "value": 15, "unit": "min", "status": "lever", "source": "old events.spe ramp" },
     "hold_h": { "value": 6, "unit": "h", "status": "lever", "source": "old events.spe hold" },
     "decay_h": { "value": 1, "unit": "h", "status": "lever", "source": "old events.spe decay" },

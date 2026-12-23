@@ -26,3 +26,9 @@ SOUL line served: "the screen speaks human". Shots: `docs/shots/m1-ui-polish/`.
 - "Orbital depot (amber chips)" in `src/Advice/DeckEarth.cs` still names the old chips.
 - The haul rover borrows the scout rover's picture.
 - Checked with a stand-in font close to Bahnschrift: worth a look on Windows.
+
+## Ready now, in groups (12-23)
+Ivo: "the items in the ready now tab are all from different tabs lumped together. Maybe grade them better for visibility?"
+- Each group stands on its own tinted plate under its name, in the order of the tabs. `BuildMenu.Plated` packs them side by side on the lowest set of shelves.
+- Cards are as tall as the room allows: with the picture and state line, a lower one, or one slim line. At 1080p even one of every kit from Earth (36 ready) fits without the wheel. At 1280x720 the landing cargo still needs a notch or two.
+- HALE-9's button names a kind (`place:KIND`): its card has a thin teal edge and the button's arrow, and it opens in the detail pane.

@@ -39,6 +39,8 @@
     { "id": "steel_250", "label": "Make 250 kg of Mars steel", "made": "steel", "kg": 250, "place": "smelter", "pays": 12,
       "note": "The power ladder's goals start here (12-21): sols 60-300 paid nothing before, so nobody could buy the reactor that keeps them alive" },
     { "id": "tall_turbine", "label": "Raise a tall wind turbine from Mars steel", "built": "wind_turbine_tall", "count": 1, "pays": 18 },
+    { "id": "mast", "label": "Raise a comms mast", "built": "comms_mast", "count": 1, "pays": 8,
+      "note": "Comms (12-22): about half its price back. Lever" },
     { "id": "alive_100", "label": "Everyone alive at sol 100", "alive_at_sol": 100, "pays": 12 },
     { "id": "twelve", "label": "Twelve on Mars", "crew_at_least": 12, "pays": 12 },
     { "id": "reactor_40", "label": "Start a 40 kW surface reactor", "built": "surface_reactor", "count": 1, "pays": 20,
@@ -68,6 +70,20 @@
   "goal_news_sols": { "value": 0.25, "unit": "sol", "status": "lever", "note": "A goal just met is HALE-9's line this long (unless a warning or worse is up); the toast says it once" },
   "goals_note": "Earth's checklist: sols 0-60 (early loop, Ivo 2026-12-19), then the power ladder's, thinning out to a whole Mars year (12-21), in the order the console shows it: the first open goals are the 'next'. A goal is met once and pays once, into the account. No deadlines: a goal is missed only if someone dies (the alive goals). Checks: built (standing buildings of a kind), made (kg a converter made of a resource since sol 0), alive_at_sol (no deaths by that sol), alive_through (an event of events.json over with no deaths), crew_at_least (living colonists). place: the building the goal's hint puts in your hand (a made goal's maker). Pays are levers; the goals up to the steel pay for two or three depot drops (placeholder)",
 
+  "link": {
+    "_about": "The line to Earth (comms, 12-22; Ivo 12-22: the mast should mean something, and a dead link stops ship orders). Every dish makes airtime (buildings/comms.json, the base's own in life_support.json). Orders to Earth and the depot need a dish that hears Earth; they are too short to count. Lab results wait their turn and pay when they are home; calls home lift moods (people.json home_*); the two share the airtime (spine.json lab_results, calls_home). When the Sun stands between the planets nothing gets through at all",
+    "first_sun_sol": { "value": 263, "unit": "sol", "status": "derived", "source": "Conjunction comes half a synodic period (390 days) after Earth passes Mars; a crew on a fast transfer lands about 4 months after that pass: 270 days, 263 sols. Placeholder within a few weeks", "note": "The middle of the first blackout. The next ones come a synodic period apart (windows.period_days)" },
+    "sun_days": { "value": 14, "unit": "day", "status": "sourced", "source": "NASA, What's Mars solar conjunction, and why does it matter: about two weeks every two years. The hold on commands was 10 to 14 days in 2017, 2019 and 2021" },
+    "sun_warn_sols": { "value": 30, "unit": "sol", "status": "lever", "note": "How long before it HALE-9 speaks of it" },
+    "sun_loud_sols": { "value": 5, "unit": "sol", "status": "lever", "note": "From when it is a warning: the last sols to order. A drop bought before it still lands during it" },
+    "call_gb": { "value": 0.1, "unit": "GB a person a sol", "status": "assumption", "note": "A quarter of an hour of recorded video at 1 Mb/s. Nobody talks live: light takes 4 to 22 minutes each way" },
+    "calls_settle_sols": { "value": 4, "unit": "sol", "status": "lever", "note": "The time constant people get used to more or fewer calls with" },
+    "down_after_h": { "value": 1, "unit": "h", "status": "lever", "note": "No dish has heard Earth for this long: the line counts as down (a moment's dim is not worth a word). Orders wait from then" },
+    "mars_au": { "value": 1.524, "unit": "AU", "status": "sourced", "source": "NASA NSSDC Mars fact sheet: semi-major axis 227.96 million km" },
+    "earth_au": { "value": 1.0, "unit": "AU", "status": "sourced", "note": "Earth's mean distance to the Sun; both orbits as circles for the light delay" },
+    "light_s_per_au": { "value": 499.005, "unit": "s", "status": "sourced", "source": "IAU: 1 AU / c" }
+  },
+
   "windows": {
     "lands_sol": [52, 120, 250, 400],
     "lands_sol_note": "Split fleet (Ivo 2026-12-10, old resupply.fleet): one window's ships leave across the launch period and fly transfers from fast to slow, so they come down months apart. The first ship lands this many sols after the window's own start; the founding window's at sol 52",
@@ -75,7 +91,7 @@
     "crew_transit_days": { "value": 150, "unit": "day", "status": "assumption", "source": "old resupply.crew_transit: a window's first ship flies a fast transfer", "note": "The window launches this long before its first ship lands: the manifest closes then" },
     "orbit_supplies_sols": { "value": 60, "unit": "sol", "status": "lever", "source": "old resupply.fleet.orbit_supplies", "note": "How long a crew ship parked in orbit keeps its crew on its own stores. When they run out it lands its crew whatever the room" },
     "no_launch_while_parked": { "value": 1, "unit": "1", "status": "lever", "source": "old resupply.fleet.no_launch_while_parked", "note": "1: while any crew ship waits in orbit, Earth launches nothing at the next window (ships already flying still come); its manifest waits for the window after" },
-    "landing_zone_m": { "value": [-40, -30], "unit": "m", "status": "placeholder", "note": "Where ships come down, from the site's cargo pad (x east, y north): far enough that their plume does not sandblast the base" },
+    "landing_zone_m": { "value": [-62, -18], "unit": "m", "status": "placeholder", "note": "Where ships come down, from the site's cargo pad (x east, y north): far enough that their plume does not sandblast the base, and west of the power yard, so no lander comes down among the panels (it did, by sol 250)" },
     "seat_check_sols": { "value": 150, "unit": "sol", "status": "lever", "note": "How far ahead Earth's seat check runs its copy with the new crew landed now (the forecast's own horizon)" },
     "landing_check_sols": { "value": 30, "unit": "sol", "status": "lever", "note": "How far ahead a crew ship's landing check runs its copy with them landed now: they land if that copy runs out of nothing and nobody dies (the same check as the seats). Free built bunks come first" },
     "landing_recheck_sols": { "value": 1, "unit": "sol", "status": "lever", "note": "A landing check holds this long; a ship parked with bunks free is checked again after it. A forecast copy has no host to ask: past this its ships land to free bunks alone" },
@@ -118,6 +134,8 @@
     "kit:storm_bunker":    { "price": 10, "note": "Trouble (12-22): the pod and its fit-out; the mound is Mars soil. Placeholder" },
     "kit:wash_station":    { "price": 5, "note": "Two showers (People, 12-22). Placeholder" },
     "kit:crew_rover_pad":  { "price": 24, "note": "Moving day: 2.8 t with four seats and a blade. Placeholder, by mass and use against the ice well's 10" },
+    "kit:comms_mast":      { "price": 8, "note": "Comms (12-22). Placeholder, by mass and use against the wind turbine's 6" },
+    "kit:laser_link":      { "price": 20, "note": "Placeholder: twelve masts' airtime for two and a half times the price. Ordered only once its node is researched" },
     "kit:hamster_wheel":   { "price": 3, "note": "Moving day: dearer a head than an oxygen unit, and it drinks water. Lever" },
     "kit:gym":             { "price": 7, "note": "Two exercise machines and their room (People, 12-22). Placeholder" },
     "kit:common_room":     { "price": 5, "note": "Moving day (12-22): a soft room and its table. Placeholder" },
@@ -172,6 +190,8 @@
       "kit:wash_station": { "count": 1, "price": 9, "note": "Two showers: somewhere to wash before the next window. About 1.8x the catalogue's 5 (lever)" },
       "kit:gym": { "count": 1, "price": 13, "note": "Two exercise machines and their room. About 1.8x the catalogue's 7 (lever)" },
       "kit:common_room": { "count": 1, "price": 9, "note": "About 1.8x the catalogue's 5 (lever)" },
+      "kit:comms_mast": { "count": 1, "price": 14, "note": "About 1.8x the catalogue's 8 (lever)" },
+      "kit:laser_link": { "count": 0, "price": 36, "note": "The third ship drops one off. 1.8x the catalogue's 20 (lever)" },
       "kit:regolith_panel": { "count": 6, "price": 2, "note": "About 1.8x the catalogue's (lever)" },
       "kit:battery_bank_mk2": { "count": 1, "price": 7, "note": "About 1.8x the catalogue's 4 (lever)" },
       "kit:passage": { "count": 2, "price": 4, "note": "A 5 m fabric tube, to join rooms before the next window. About 1.8x the catalogue's 2 (lever)" },
@@ -189,7 +209,7 @@
     "restock": [
       { "spares_crate": 2, "food_pallet": 1, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:amine_scrubber": 1 },
       { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 1, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:wash_station": 1, "kit:gym": 1, "kit:surface_reactor": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 },
-      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 1, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:water_recycler": 1 },
+      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 1, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:water_recycler": 1, "kit:comms_mast": 1, "kit:laser_link": 1 },
       { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 1, "kit:battery_bank": 1, "kit:wash_station": 1, "kit:gym": 1, "kit:surface_reactor": 1, "kit:fission_plant": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 }
     ],
     "restock_note": "One entry per ship of a window, in the order of windows.lands_sol: what that ship leaves at the depot as it passes, the sol its cargo lands. The founding window's come at sols 52, 120, 250 and 400; a later window's ship that carries nothing for the colony does not fly and leaves nothing. Lines of stock only. Counts are levers"

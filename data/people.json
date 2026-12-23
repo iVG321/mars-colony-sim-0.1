@@ -21,6 +21,9 @@
   "clean_low":         { "value": -0.3, "unit": "1", "status": "placeholder", "source": "old needs.hygiene.morale_low" },
   "clean_high":        { "value": 0.08, "unit": "1", "status": "placeholder", "source": "old needs.hygiene.morale_high" },
 
+  "home_low":          { "value": -0.12, "unit": "1", "status": "placeholder", "note": "Comms (12-22): nobody has heard from home for a while. Counts by the traits' weight for company, so the homesick feel it most" },
+  "home_high":         { "value": 0.04, "unit": "1", "status": "placeholder", "note": "And with a call home every sol" },
+
   "need_start":        { "value": 0.8, "unit": "1", "status": "placeholder", "source": "old needs.start", "note": "Where company, comfort and cleanness stand on the day they land" },
   "no_bunk":           { "value": 0.7, "unit": "1", "status": "placeholder", "source": "old needs.comfort.no_bunk was 0.5", "note": "What having no bunk of one's own takes off comfort. At 0.5 comfort stopped just under `content` and nobody minded" },
   "crowded":           { "value": 0.25, "unit": "1", "status": "placeholder", "source": "old needs.comfort.crowded", "note": "What a home as cramped as crowded_m3 a head takes off comfort; nothing from roomy_m3 up, a straight line between" },
