@@ -117,59 +117,6 @@ public static partial class Models
         return m;
     }
 
-    private static ArrayMesh RoundedPanel(float w, float h, float depth, float radius, int segments)
-    {
-        var outline = new List<Vector2>();   // counter-clockwise, from the bottom-right corner
-        float hw = w / 2 - radius, hh = h / 2 - radius;
-        Vector2[] centres = [new(hw, -hh), new(hw, hh), new(-hw, hh), new(-hw, -hh)];
-        for (int c = 0; c < 4; c++)
-            for (int k = 0; k <= segments; k++)
-            {
-                float a = Mathf.DegToRad(-90 + 90 * c + 90f * k / segments);
-                outline.Add(centres[c] + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius);
-            }
-        var verts = new List<Vector3>();
-        var normals = new List<Vector3>();
-        var index = new List<int>();
-        float zf = depth / 2, zb = -depth / 2;
-        // the two faces: a fan from the centre (Godot's front faces wind clockwise, so each face's winding is set to match)
-        void Cap(float z, Vector3 n, bool front)
-        {
-            int c = verts.Count;
-            verts.Add(new Vector3(0, 0, z));
-            normals.Add(n);
-            foreach (var p in outline) { verts.Add(new Vector3(p.X, p.Y, z)); normals.Add(n); }
-            for (int i = 0; i < outline.Count; i++)
-            {
-                int a = c + 1 + i, b = c + 1 + (i + 1) % outline.Count;
-                if (front) index.AddRange([c, b, a]);
-                else index.AddRange([c, a, b]);
-            }
-        }
-        Cap(zf, Vector3.Back, front: true);   // Godot: Back is +z, the face the camera sees from the south
-        Cap(zb, Vector3.Forward, front: false);
-        // the sides: each outline edge, facing outwards
-        for (int i = 0; i < outline.Count; i++)
-        {
-            var p0 = outline[i];
-            var p1 = outline[(i + 1) % outline.Count];
-            var e = (p1 - p0).Normalized();
-            var n = new Vector3(e.Y, -e.X, 0);
-            int v = verts.Count;
-            verts.AddRange([new Vector3(p0.X, p0.Y, zf), new Vector3(p1.X, p1.Y, zf), new Vector3(p0.X, p0.Y, zb), new Vector3(p1.X, p1.Y, zb)]);
-            normals.AddRange([n, n, n, n]);
-            index.AddRange([v, v + 1, v + 2, v + 1, v + 3, v + 2]);
-        }
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = verts.ToArray();
-        arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
-        arrays[(int)Mesh.ArrayType.Index] = index.ToArray();
-        var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        return mesh;
-    }
-
     private static Vector3 Radial(float yawDeg) => new(Mathf.Sin(Mathf.DegToRad(yawDeg)), 0, Mathf.Cos(Mathf.DegToRad(yawDeg)));
 
     private static ArrayMesh Lathe(IReadOnlyList<(float R, float Y)> profile, float fromDeg, float toDeg, int segments, bool flat = false)

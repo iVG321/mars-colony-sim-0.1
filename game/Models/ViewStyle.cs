@@ -16,11 +16,6 @@ public static class ViewStyle
     }
 
     // Model colours (V1 Spec 2) [proposal; tune freely].
-    public static readonly (Color Body, Color Band, Color Stripe, Color Leg, Color Strut, Color Pad, Color Black, Color Bell, Color Tank, Color Window, Color Door, Color Comms) Lander =
-        (new(0.93f, 0.92f, 0.89f), new(0.34f, 0.33f, 0.32f), new(0.93f, 0.45f, 0.12f),   // slice 2: white panels, a dark foot band (were cream and rust)
-         new(0.55f, 0.56f, 0.58f), new(0.26f, 0.27f, 0.29f),
-         new(0.95f, 0.78f, 0.15f), new(0.10f, 0.10f, 0.11f), new(0.48f, 0.49f, 0.50f), new(0.93f, 0.93f, 0.91f), new(0.11f, 0.17f, 0.26f),
-         new(0.40f, 0.42f, 0.45f), new(0.72f, 0.72f, 0.68f));
     public static readonly (Color Shell, Color Band, Color Dark, Color Window, Color Junction) Habitat =
         (new(0.76f, 0.74f, 0.69f), new(0.70f, 0.36f, 0.16f), new(0.22f, 0.23f, 0.26f), new(0.07f, 0.10f, 0.15f), new(0.50f, 0.51f, 0.54f));
     public static readonly (Color Panel, Color Frame, Color Line, Color Post) Solar =

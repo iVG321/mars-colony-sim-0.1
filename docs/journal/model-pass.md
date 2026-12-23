@@ -10,7 +10,8 @@ New models are in `game/Models/Models.Painted.cs`. Each keeps the plan and size 
 | Building | Was | Is |
 |---|---|---|
 | Kilopower reactor | A blank white wall on a sled | The painting: a footed drum, heat pipes round it, an umbrella radiator of 24 m² (the data's number) |
+| Lander | A plain drum with a stair | The painting: a twelve-sided capsule on four splayed legs, flank tanks, a ring of windows that light at night, hatch and ladder. Five draws instead of some sixty |
 
 ## Next
 
-40 kW reactor, lander, charging pad, cargo pad, buried homes, radiators, passages, algae tanks, battery bank, inflatable, scrubber, gas tanks.
+40 kW reactor, charging pad, cargo pad, buried homes, radiators, passages, algae tanks, battery bank, inflatable, scrubber, gas tanks.

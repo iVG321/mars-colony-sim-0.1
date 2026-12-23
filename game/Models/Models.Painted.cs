@@ -10,6 +10,7 @@ public static partial class Models
     private static readonly Dictionary<string, Action<KitParts, float, float, float>> PaintedLooks = new(StringComparer.Ordinal)
     {
         ["kilopower"] = Kilopower,
+        ["lander"] = LanderShip,
     };
 
     // ---- the pieces the paintings share -----------------------------------------------------------------------------------------------------------
@@ -230,5 +231,122 @@ public static partial class Models
                 p.Cyl(0.16f, 0.05f, px, 0.03f, pz, f, seg: 10);
                 for (int i = 0; i < 4; i++) p.Cyl(0.055f, 0.19f, px, 0.14f + i * 0.19f, pz, i % 2 == 0 ? ViewStyle.HullBand : WorksBlack, seg: 8);
             }
+    }
+
+    // ---- ships ------------------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>The cargo lander, down where it set down: a ship, not a room the colony lives in, so it has no inside.</summary>
+    public static Model Lander() => KitModel("lander", 0, 0, 0, ViewStyle.HullBand);
+
+    /// <summary>The lander (docs/art-target/lander.png): a twelve-sided capsule on four splayed legs, three engine bells where ShipLayer lights its flames,
+    /// tanks strapped to its flanks, windows under the shoulder, a hatch with its ladder to the south and the docking ring on top.</summary>
+    private static void LanderShip(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        Color white = ViewStyle.HullWhite, f = ViewStyle.HullFrame, clip = ViewStyle.HullBand, steel = k.Steel;
+        const int sides = 12;
+        const float waist = 5.5f, brow = 8.0f;
+        float flat = Mathf.Cos(Mathf.Pi / sides);
+        // the engine deck, the hull and the dark bands it is bolted together at
+        p.Mesh(Prism(sides, false, (2.2f, 1.9f), (3.4f, 2.1f), (3.8f, 2.7f)), Transform3D.Identity, f);
+        p.Mesh(Prism(sides, false, (3.8f, 2.7f), (4.2f, 3.15f), (4.3f, waist), (3.8f, brow), (2.7f, 9.1f), (2.0f, 9.35f)), Transform3D.Identity, white);
+        foreach (var (r, y) in new[] { (4.23f, 3.2f), (4.32f, waist), (3.83f, brow) })
+            p.Mesh(Prism(sides, false, (r - 0.05f, y - 0.11f), (r + 0.05f, y - 0.07f), (r + 0.05f, y + 0.07f), (r - 0.05f, y + 0.11f)), Transform3D.Identity, f);
+        for (int i = 0; i < sides; i++)   // a rib on every corner, a clip on every other one
+        {
+            Vector3 o = Radial((i + 0.5f) * 360f / sides);
+            p.Beam(o * 4.24f + Vector3.Up * 3.2f, o * 4.32f + Vector3.Up * waist, 0.09f, white.Darkened(0.3f));
+            p.Beam(o * 4.32f + Vector3.Up * waist, o * 3.82f + Vector3.Up * brow, 0.09f, white.Darkened(0.3f));
+            if (i % 2 == 0) p.Turned(0.22f, 0.34f, 0.12f, o * 4.28f + Vector3.Up * 4.0f, (i + 0.5f) * 360f / sides, clip);
+            else p.Turned(0.2f, 0.26f, 0.12f, o * 3.86f + Vector3.Up * 7.7f, (i + 0.5f) * 360f / sides, clip, leanDeg: 11);
+        }
+        foreach (float yaw in new[] { 0f, 120f, 240f })
+        {
+            Vector3 o = Radial(yaw) * 1.6f;
+            p.Cyl(0.78f, 0.95f, o.X, 1.45f, o.Z, steel.Darkened(0.25f), topR: 0.34f, seg: 22);
+            p.Cyl(0.81f, 0.07f, o.X, 0.99f, o.Z, f, seg: 22);
+            p.Cyl(0.42f, 0.14f, o.X, 1.93f, o.Z, clip, seg: 18);
+        }
+        // the legs: a main strut with its damper, two braces to the deck, a flat foot
+        foreach (float yaw in new[] { 45f, 135f, 225f, 315f })
+        {
+            Vector3 o = Radial(yaw), a = Radial(yaw + 90), hip = o * 3.95f + Vector3.Up * 3.5f, ankle = o * 5.5f + Vector3.Up * 0.42f, knee = hip.Lerp(ankle, 0.55f);
+            void Rod(Vector3 from, Vector3 to, float r, Color c, int seg = 14) =>
+                p.Mesh(new CylinderMesh { TopRadius = r, BottomRadius = r, Height = from.DistanceTo(to), RadialSegments = seg, Rings = 1 }, new Transform3D(new Basis(new Quaternion(Vector3.Up, (to - from).Normalized())), (from + to) / 2), c);
+            Rod(hip, knee, 0.27f, white); Rod(knee, ankle, 0.16f, steel);
+            Rod(knee.Lerp(hip, 0.05f), knee.Lerp(ankle, 0.08f), 0.32f, f); Rod(hip.Lerp(knee, 0.30f), hip.Lerp(knee, 0.38f), 0.29f, clip);
+            foreach (float s in Sides) Rod(Radial(yaw + s * 34) * 3.3f + Vector3.Up * 2.2f, knee + a * s * 0.18f, 0.09f, f, 8);
+            Rod(hip + o * 0.3f - Vector3.Up * 0.15f, knee + o * 0.32f, 0.07f, steel, 8);
+            p.Turned(0.9f, 0.7f, 0.5f, hip - o * 0.05f, yaw, f);
+            p.Turned(0.36f, 0.5f, 0.36f, ankle + Vector3.Up * 0.05f, yaw, f);
+            p.Mesh(Prism(8, false, (0.95f, 0.0f), (0.95f, 0.10f), (0.5f, 0.28f), (0, 0.28f)), new Transform3D(Basis.Identity, ankle with { Y = 0 }), steel.Darkened(0.35f));
+            // the small engines it turns with, over each leg
+            p.Turned(0.55f, 0.55f, 0.34f, o * 4.02f + Vector3.Up * 6.9f, yaw, f, leanDeg: 11);
+            foreach (float s in Sides) p.Mesh(new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.13f, Height = 0.26f, RadialSegments = 10, Rings = 1 },
+                new Transform3D(new Basis(new Quaternion(Vector3.Up, -(o * 0.5f + a * s).Normalized())), o * 4.2f + a * s * 0.32f + Vector3.Up * 6.9f), steel);
+        }
+        // the flank tanks, two a side
+        foreach (float yaw in new[] { 72f, 108f, 252f, 288f })
+        {
+            Vector3 o = Radial(yaw) * 4.72f;
+            p.Cyl(0.52f, 2.5f, o.X, 4.75f, o.Z, white, seg: 20);
+            foreach (float s in Sides)
+                p.Mesh(new SphereMesh { Radius = 0.52f, Height = 0.36f, IsHemisphere = true, RadialSegments = 20, Rings = 5 }, new Transform3D(Basis.FromEuler(new Vector3(s > 0 ? 0 : Mathf.Pi, 0, 0)), o + Vector3.Up * (4.75f + s * 1.25f)), white);
+            foreach (float y in new[] { 3.9f, 5.6f }) { p.Cyl(0.55f, 0.12f, o.X, y, o.Z, f, seg: 20); p.Turned(0.26f, 0.2f, 0.7f, Radial(yaw) * 4.35f + Vector3.Up * y, yaw, f); }
+            p.Cyl(0.53f, 0.22f, o.X, 5.15f, o.Z, clip, seg: 20);
+            p.Cyl(0.12f, 0.2f, o.X, 6.42f, o.Z, steel, seg: 10);
+            p.Pipe(0.06f, steel, o + Vector3.Up * 3.2f, o + Vector3.Up * 2.75f, Radial(yaw) * 3.6f + Vector3.Up * 2.45f);
+        }
+        // the windows under the shoulder, each in its dark frame
+        float lean = Mathf.RadToDeg(Mathf.Atan2(0.5f * flat, brow - waist));
+        foreach (float yaw in new[] { -30f, 0f, 30f, 90f, 150f, 180f, 210f, 270f })
+        {
+            const float y = 6.85f;
+            Vector3 at = Radial(yaw) * (Mathf.Lerp(4.3f, 3.8f, (y - waist) / (brow - waist)) * flat) + Vector3.Up * y;
+            p.Turned(1.42f, 1.02f, 0.12f, at, yaw, f, lean);
+            p.Windows.Add((new BoxMesh { Size = new Vector3(1.16f, 0.76f, 0.16f) }, new Transform3D(Basis.FromEuler(new Vector3(Mathf.DegToRad(-lean), Mathf.DegToRad(yaw), 0)), at), ViewStyle.KitWindowGlass));
+            p.Turned(0.05f, 0.76f, 0.18f, at, yaw, f, lean);
+        }
+        // panels, plates and grilles round the lower hull
+        foreach (var (yaw, what) in new[] { (-30f, 0), (30f, 1), (60f, 2), (120f, 1), (150f, 0), (180f, 2), (210f, 1), (240f, 0), (300f, 2), (330f, 0) })
+        {
+            Vector3 at = Radial(yaw) * (4.26f * flat) + Vector3.Up * 4.3f;
+            if (what == 0) p.Turned(1.15f, 1.15f, 0.06f, at, yaw, clip);
+            else if (what == 1) p.Hazard(1.3f, 0.5f, at - Vector3.Up * 0.45f, yaw);
+            else { p.Turned(1.3f, 1.1f, 0.06f, at, yaw, f); for (int i = 0; i < 6; i++) p.Turned(1.15f, 0.07f, 0.12f, at + Vector3.Up * (i - 2.5f) * 0.17f, yaw, steel); }
+        }
+        // the hatch to the south, its porthole and lamp, and the ladder down
+        float front = 4.27f * flat;
+        p.Box(1.7f, 2.15f, 0.12f, 0, 4.35f, front + 0.02f, f);
+        p.Box(1.36f, 1.85f, 0.16f, 0, 4.35f, front + 0.05f, white.Darkened(0.05f));
+        p.Cyl(0.36f, 0.10f, 0, 4.75f, front + 0.13f, f, new Vector3(90, 0, 0), seg: 20);
+        p.Windows.Add((new CylinderMesh { TopRadius = 0.27f, BottomRadius = 0.27f, Height = 0.12f, RadialSegments = 20, Rings = 1 }, new Transform3D(Basis.FromEuler(new Vector3(Mathf.Pi / 2, 0, 0)), new Vector3(0, 4.75f, front + 0.15f)), ViewStyle.KitWindowGlass));
+        p.Box(0.5f, 0.07f, 0.12f, 0, 4.05f, front + 0.17f, clip);
+        p.LampBox(0.5f, 0.09f, 0.1f, 0, 5.6f, front + 0.22f, ViewStyle.Command.Flood);
+        const float shelf = 3.2f;
+        p.Box(1.9f, 0.10f, 0.95f, 0, shelf, front + 0.45f, f);
+        foreach (float x in Sides)
+        {
+            p.Beam(new Vector3(x * 0.9f, shelf, front + 0.88f), new Vector3(x * 0.9f, shelf + 1.0f, front + 0.88f), 0.06f, clip);
+            p.Beam(new Vector3(x * 0.9f, shelf + 1.0f, front + 0.88f), new Vector3(x * 0.9f, shelf + 1.0f, front + 0.05f), 0.06f, clip);
+            p.Beam(new Vector3(x * 0.9f, shelf - 0.05f, front + 0.88f), new Vector3(x * 0.9f, shelf - 0.75f, front - 0.2f), 0.08f, f);
+            p.Beam(new Vector3(x * 0.34f, shelf + 0.9f, front + 0.95f), new Vector3(x * 0.34f, 0.05f, front + 1.5f), 0.07f, steel);
+        }
+        for (int i = 0; i < 10; i++) { float t = i / 10f; p.Box(0.68f, 0.05f, 0.09f, 0, Mathf.Lerp(shelf, 0.3f, t), front + Mathf.Lerp(1.1f, 1.45f, t), steel); }
+        p.Turned(1.3f, 0.06f, 0.7f, new Vector3(0, 0.05f, front + 1.6f), 0, f);
+        // the top: the docking ring and its windows, the camera mast, a dish and two whips
+        p.Cyl(2.05f, 0.34f, 0, 9.48f, 0, f, topR: 1.85f, seg: 28);
+        for (int i = 0; i < 12; i++) p.Turned(0.42f, 0.05f, 0.5f, Radial(i * 30f) * 1.45f + Vector3.Up * 9.67f, i * 30f, i % 3 == 0 ? steel : WorksBlack);
+        p.Cyl(1.1f, 0.22f, 0, 9.74f, 0, white, seg: 24);
+        p.Cyl(0.75f, 0.14f, 0, 9.90f, 0, f, seg: 24);
+        p.Cyl(0.30f, 0.12f, 0, 10.02f, 0, steel, seg: 14);
+        Vector3 mast = Radial(-60) * 3.0f + Vector3.Up * 8.7f, dish = Radial(70) * 2.9f + Vector3.Up * 8.8f;
+        p.Cyl(0.07f, 1.5f, mast.X, mast.Y + 0.75f, mast.Z, steel, seg: 8);
+        p.Cyl(0.24f, 0.42f, mast.X, mast.Y + 1.6f, mast.Z, white, seg: 14);
+        p.Cyl(0.26f, 0.10f, mast.X, mast.Y + 1.45f, mast.Z, f, seg: 14);
+        p.Cyl(0.06f, 0.9f, dish.X, dish.Y + 0.45f, dish.Z, steel, seg: 8);
+        p.Cyl(0.10f, 0.22f, dish.X, dish.Y + 1.0f, dish.Z + 0.08f, HullLook.Dull(white.Darkened(0.1f)), new Vector3(55, 0, 0), topR: 0.6f, seg: 20);
+        foreach (var (yaw, tall) in new[] { (140f, 3.0f), (205f, 2.2f) }) { Vector3 at = Radial(yaw) * 2.8f; p.Cyl(0.035f, tall, at.X, 8.9f + tall / 2, at.Z, steel, seg: 6); }
+        p.Lamp(0.10f, mast.X, mast.Y + 1.92f, mast.Z, ViewStyle.Command.Beacon);
     }
 }
