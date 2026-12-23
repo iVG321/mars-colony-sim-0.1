@@ -17,7 +17,9 @@ uniform float window = 0.0;          // 1: a window, lit by the instance's custo
 uniform float lamp = 0.0;            // 1: a lamp in its own colour, on while the building runs
 uniform float inside = 0.0;          // 1: a floor or furniture: lit by the room's own lights at night
 uniform float stateful = 1.0;        // 0: drawn with no custom data (crates, ships): always on
-uniform float spin = 0.0;            // turns a second about the part's own z axis while the building runs (a rotor)
+uniform float loose = 0.0;           // 1: a part that moves (BuildingLayer.Move): its dirt sticks to it, not to the place it passes
+uniform float hot = 0.0;             // 1: glows with its own heat, custom.r, and is a dark crust when cold
+uniform float hoisted = 0.0;         // SITE: comes last, once what carries it stands
 uniform vec3 glow_colour : source_color = vec3(1.0, 0.74, 0.44);
 uniform float glow_energy = 5.0;
 uniform float body = 0.0;            // 1: tints with the building's state
@@ -92,29 +94,23 @@ void vertex() {
     vcol = vertex_colour > 0.5 ? to_linear(COLOR.rgb) : base_colour.rgb;
     vsurface = vertex_colour > 0.5 ? COLOR.a : surface;
     tint = body > 0.5 ? mix(vec3(bright), cut_colour * bright, INSTANCE_CUSTOM.b) : vec3(1.0);
-    seed = hash(floor(MODEL_MATRIX[3].xz * 3.0));
+    seed = loose > 0.5 ? hash(vec2(number * 1.7 + 3.0, 5.0)) : hash(floor(MODEL_MATRIX[3].xz * 3.0));
 #ifdef SITE
     built = INSTANCE_CUSTOM.b;
     tint = vec3(1.0);
-    lit = smoothstep(LIT, 1.0, built);
+    lit = smoothstep(LIT, 1.0, built) * (1.0 - hot);
     running = 0.0;
     bpos = (part_at * vec4(VERTEX, 1.0)).xyz;
     bnrm = mat3(part_at) * NORMAL;
     if (old.y > 0.0) VERTEX += NORMAL * 0.04;       // new sheets go over the old ones
 #endif
-    if (spin != 0.0) {
-        float a = (clock * spin * running + seed) * TAU;
-        mat2 r = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));
-        VERTEX.xy = r * VERTEX.xy;
-        NORMAL.xy = r * NORMAL.xy;
-    }
     fuv = UV;
     fhalf = UV2;
     mpos = VERTEX;
     mnrm = NORMAL;
     wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-    height = wpos.y - mix(0.0, INSTANCE_CUSTOM.a, stateful);
+    height = mix(loose > 0.5 ? VERTEX.y : wpos.y, wpos.y - INSTANCE_CUSTOM.a, stateful);
 }
 
 // what a display shows: a header, then a graph, a row of bars, a plan or a table, by the screen's own number. p: the place on it, metres from
@@ -164,6 +160,7 @@ void fragment() {
     float rough = mix(mix(0.92, 0.5, metal), 0.14, glass);
     vec3 n = normalize(wnrm);
     float up = clamp(n.y, 0.0, 1.0);
+    vec3 dpos = loose > 0.5 ? mpos + vec3(seed * 40.0) : wpos;   // where its dirt is worked out
     float mpp = length(fwidth(wpos));   // metres a pixel: the fine detail fades before it can shimmer
 
 #ifdef SITE
@@ -174,7 +171,7 @@ void fragment() {
     else {
         vec3 bn = abs(normalize(bnrm)), cell = (floor((bpos - 0.02 * bnrm) / BAY) + 0.5) * BAY;
         float order = 0.74 * clamp((dot(cell, span.xyz) - span_from) / span.w, 0.0, 1.0) + 0.16 * clamp(cell.y / tall, 0.0, 1.0) + 0.10 * hash(cell.xz + cell.y * 3.1);
-        if (spin != 0.0) order = 0.94;                         // a rotor is hoisted once its tower stands
+        if (hoisted > 0.5) order = 0.94;                       // a rotor is hoisted once its tower stands
         if (soil > 0.5) order = 0.55 + 0.45 * order;           // earth goes on over a closed shell
         float closed = (built - FRAMED) / (CLOSED - FRAMED) - order;
         fresh = 1.0 - smoothstep(0.02, 0.10, closed);
@@ -208,7 +205,7 @@ void fragment() {
         rough = 0.25;
     } else if (soil > 0.5) {
         // a bank or a cap of regolith: the plain's own dust piled up, with clods and a loose, uneven top
-        vec2 q = wpos.xz + wpos.y * vec2(0.8, 1.2);   // one mapping over crown and slope, so no line shows between them
+        vec2 q = dpos.xz + dpos.y * vec2(0.8, 1.2);   // one mapping over crown and slope, so no line shows between them
         float a = noise(q * 0.35 + 3.0), b = noise(q * 1.7 + 9.0), d = noise(q * 6.5) * (1.0 - smoothstep(0.05, 0.25, mpp));
         c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(1.5, 0.86, 0.55), 0.6);
         c *= vec3(0.98, 0.84, 0.74);
@@ -307,7 +304,7 @@ void fragment() {
             c = mix(c, vec3(0.035, 0.045, 0.06), 0.82 * ink);
         }
         // the dust: it lies on what faces up, is thrown against the foot of the walls, and runs down them in streaks
-        float broad = noise(wpos.xz * 0.6 + seed * 40.0), fine = noise(q * 3.7 + seed * 17.0);
+        float broad = noise(dpos.xz * 0.6 + seed * 40.0), fine = noise(q * 3.7 + seed * 17.0);
         float lie = up * smoothstep(0.35, 0.9, 0.6 * broad + 0.4 * fine) * mix(0.55, 0.3, glass) * mix(0.25, 1.0, smoothstep(0.15, 0.6, height));
         float foot = (1.0 - smoothstep(0.1, 1.3 + 0.8 * broad, height)) * (0.28 + 0.36 * fine);
         float streak = (1.0 - up) * smoothstep(0.62, 0.95, noise(vec2((q.x + seed * 9.0) * 4.5, q.y * 0.35))) * 0.2;
@@ -325,6 +322,13 @@ void fragment() {
     }
 #endif
     if (!display) c *= tint;
+    float heat = 0.0;
+    if (hot > 0.5) {                 // melt: a crust forms, drifts and breaks on it; without heat it is slag
+        float skin = noise(mpos.xz * 9.0 + mpos.y * 7.0 + vec2(clock * 0.25, seed * 30.0)) * 0.6 + noise(mpos.xz * 23.0 - vec2(0.0, clock * 0.4)) * 0.4;
+        heat = clamp(lit * (0.72 + 0.5 * skin) * (0.94 + 0.06 * sin(clock * 9.0 + seed * 40.0)), 0.0, 1.0);
+        c = mix(vec3(0.045, 0.04, 0.038), vcol, heat);
+        rough = 0.8;
+    }
     ALBEDO = c;
     ROUGHNESS = clamp(rough, 0.05, 1.0);
     METALLIC = mix(0.0, 0.25, metal) * (1.0 - soil) + 0.15 * glass;
@@ -344,5 +348,6 @@ void fragment() {
     glow += c * vec3(1.0, 0.84, 0.64) * inside * on * 2.6;
     glow += c * warm * (1.0 - inside) * (1.0 - window) * on * (1.0 - 0.75 * up) * (0.2 + 0.85 * exp(-max(height - 0.3, 0.0) * 0.55));
     if (display) glow = c * mix(1.0, 1.7, night) * step(0.05, lit);
+    if (hot > 0.5) glow = mix(vec3(0.55, 0.02, 0.0), mix(vcol, vec3(1.0, 0.72, 0.30), heat * heat * 0.6), heat) * heat * heat * mix(4.5, 8.0, night);
     EMISSION = glow;
 }
