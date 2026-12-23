@@ -115,7 +115,7 @@ public sealed class Acting
             // back to what they came from before they had left it
             (p.From, p.To) = (p.To, p.From); (p.FromS, p.ToS) = (p.ToS, p.FromS); p.Over = 1 - p.Over;
         }
-        if (p.Over < 1) p.Over = dt <= 0 ? p.Over : Mathf.Min(1, p.Over + dt / Mathf.Max(0.01f, p.FadeS));
+        if (p.Over < 1) p.Over = dt <= 0 ? p.Over : Mathf.Min(1, p.Over + dt / Mathf.Max(0.01f, p.FadeS) * (want == p.To ? 1 : HurryFade));   // wanted elsewhere already (waking into a walk): get this fade over with
         p.FromS += dt; p.ToS += dt;
         if (walk != null && p.To == walk.Clip) p.ToS = turn * p.To.LongS;
         else if (walk != null && p.From == walk.Clip) p.FromS = turn * p.From.LongS;
@@ -128,6 +128,7 @@ public sealed class Acting
         }
         p.Look = Mathf.MoveToward(p.Look, look * MostLookTurns, dt * LookTurnsS);
     }
+    const float HurryFade = 4;
     const float MostLookTurns = 0.11f, LookTurnsS = 0.45f;   // shares of a whole turn
 
     /// <summary>What the shader wants for colonist i: the two rows, how far over, and the tool and the look in one number.</summary>

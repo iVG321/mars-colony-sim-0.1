@@ -40,7 +40,7 @@ public sealed class Motions
     public readonly List<ActRule> Acts = new();
     public WalkStyle Stroll = null!;
     public float FadeS;
-    public Clip Hang = null!, Stand = null!, Drive = null!, Sit = null!;
+    public Clip Hang = null!, Portrait = null!, Stand = null!, Drive = null!, Sit = null!;
     public readonly ImageTexture[] Poses = new ImageTexture[2];   // a suit, indoors
 
     /// <summary>Reads both once; every colony of this run uses the same.</summary>
@@ -99,7 +99,7 @@ public sealed class Motions
             int wide = Drawn.Length * 3;
             Poses[k] = ImageTexture.CreateFromImage(Image.CreateFromData(wide, rows[k].Count / 4 / wide, false, Image.Format.Rgbaf, bytes));
         }
-        Hang = ClipOf("hang"); Stand = ClipOf("stand"); Drive = ClipOf("drive"); Sit = ClipOf("sit");
+        Hang = ClipOf("hang"); Portrait = ClipOf("portrait"); Stand = ClipOf("stand"); Drive = ClipOf("drive"); Sit = ClipOf("sit");
         WalkStyle Walk(JsonElement e) => new(Is(e, "outside"), Is(e, "carrying"), ClipOf(e.GetProperty("clip").GetString()!), e.GetProperty("step_m").GetDouble(), Num(e, "rise_m", 0));
         foreach (var e in root.GetProperty("walks").EnumerateArray()) Walks.Add(Walk(e));
         Stroll = Walk(root.GetProperty("stroll"));

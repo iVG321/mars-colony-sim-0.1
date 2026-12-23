@@ -25,6 +25,12 @@ screen a second Ivo chose, that is a floating lope of 2.2 m outside (was 1.6) an
 
 **Cost, 1000 colonists, Penka, vsync off, `--cam block`, in turn with main:** 221 and 215 fps against 223 and 220. Same draws, same triangles.
 
+## Review fixes (12-23)
+
+- HALE-9's portraits use `portrait` (the figure as modelled): the idle clip stood them with bent knees and arms out, for good.
+- A fade is hurried along when something else is wanted already, so nobody slides a few steps in their sleeping pose.
+- The library's sources and licences: `game/art/crew/SOURCES.md`.
+
 ## My picks
 
 - Pedalling, washing and drinking are not in the library as they were needed (`Consume` holds a hand out, the bike is missing). Drinking and washing are

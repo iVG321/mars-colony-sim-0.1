@@ -26,7 +26,7 @@ public sealed partial class PhotoCast : Node3D
             float turn = line.Yaw + (own.A - 0.5f) * 0.3f;
             _mm.SetInstanceTransform(n, new Transform3D(new Basis(Vector3.Up, turn), at));
             _mm.SetInstanceColor(n, own with { A = 1 });
-            _mm.SetInstanceCustomData(n++, CrewLayer.InClip(Motions.Book.Stand, own.A * Motions.Book.Stand.LongS, own.A));
+            _mm.SetInstanceCustomData(n++, CrewLayer.InClip(Motions.Book.Portrait, 0, own.A));
         }
         _mm.VisibleInstanceCount = n;
         Visible = true;

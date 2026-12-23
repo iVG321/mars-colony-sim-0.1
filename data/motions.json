@@ -44,6 +44,7 @@
     "sleep_back":  { "from": "stand" },
     "sleep_left":  { "from": "stand", "turn": 80, "shift": [0, 0, 0.09], "bend": { "thigh_l": [-48, 0, 0], "shin_l": [74, 0, 0], "thigh_r": [-34, 0, 0], "shin_r": [60, 0, 0], "arm_l": [-50, 0, 0], "fore_l": [-80, 0, 0], "arm_r": [-40, 0, 0], "fore_r": [-70, 0, 0], "head": [12, 0, 0] } },
     "sleep_right": { "from": "stand", "turn": -80, "shift": [0, 0, 0.09], "bend": { "thigh_r": [-52, 0, 0], "shin_r": [78, 0, 0], "thigh_l": [-36, 0, 0], "shin_l": [62, 0, 0], "arm_r": [-52, 0, 0], "fore_r": [-84, 0, 0], "arm_l": [-38, 0, 0], "fore_l": [-66, 0, 0], "head": [12, 0, 0] } },
+    "portrait":    { "from": "stand" },
     "dead":        { "from": "Death01", "once": true },
     "hang":        { "from": "stand", "bend": { "head": [28, 0, 0], "thigh_l": [-18, 0, 0], "shin_l": [31, 0, 0], "thigh_r": [-12, 0, 0], "shin_r": [31, 0, 0], "arm_l": [-7, 0, 0], "fore_l": [-26, 0, 0], "arm_r": [-7, 0, 0], "fore_r": [-14, 0, 0] } }
   },
