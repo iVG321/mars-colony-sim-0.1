@@ -10,6 +10,8 @@ public sealed record ModelPart(Mesh Mesh, Transform3D At, Color? Colour, PartLay
 {
     /// <summary>Turns a second about the part's own z axis while the building runs (a rotor); 0 stands still.</summary>
     public float Spin { get; init; }
+    /// <summary>What lies on a building site before its building does (parts.gdshader): 1 the pad, 2 stakes and strings; 0 for every part of a model.</summary>
+    public int Pad { get; init; }
 }
 
 /// <summary>

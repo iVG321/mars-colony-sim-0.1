@@ -8,13 +8,14 @@ namespace MarsColony.View;
 /// <summary>
 /// Draws every building from the snapshot with the real models: one MultiMesh per model part per kind, so 10 buildings
 /// or 3000 cost the same handful of draw calls. The state (switched off, worn, cut, windows lit at night) goes into each
-/// instance's custom data, rewritten only for a kind whose state changed. A site rises out of the ground as its work goes on
-/// (a building coming down sinks), dimmed; the layer builds itself again when the snapshot's layout version moves.
+/// instance's custom data, rewritten only for a kind whose state changed. A site stands at its real size and
+/// fills in as its work goes on: pad, frame, panels, lights (parts.gdshader, SITE; a building coming down goes the other way); the layer builds itself again when the snapshot's layout version moves.
 /// </summary>
 public sealed partial class BuildingLayer : Node3D
 {
     static Shader? _shader;
-    static readonly Dictionary<(Color?, PartLayer, float, float, bool, Vector4), ShaderMaterial> Materials = new();
+    static Shader? _siteShader;
+    static readonly Dictionary<(Color?, PartLayer, float, float, bool, Vector4, SiteOf?, Transform3D, int), ShaderMaterial> Materials = new();
 
     sealed class KindSet
     {
@@ -28,6 +29,21 @@ public sealed partial class BuildingLayer : Node3D
         /// <summary>Stays closed with the roofs off: an airlock is a small sealed vessel and nobody stands in it (LockLayer), so its
         /// open lower hull only read as a tub.</summary>
         public bool Sealed;
+        /// <summary>Those of the kind being built or taken down: drawn with the site version of the shader (SiteOf).</summary>
+        public bool Site;
+    }
+
+    /// <summary>What the site shader has to know of a kind: the way the work goes along it, its height, and what an upgrade goes over.</summary>
+    readonly record struct SiteOf(Vector4 Span, float From, float Top, Vector3 Old)
+    {
+        public static SiteOf Of(Model model, Vector3 old)
+        {
+            Aabb box = default;
+            foreach (var p in model.Parts) box = box.Size == Vector3.Zero ? p.At * p.Mesh.GetAabb() : box.Merge(p.At * p.Mesh.GetAabb());
+            var s = box.Size;
+            var way = s.Y > 1.5f * Mathf.Max(s.X, s.Z) || model.Parts.Any(p => p.Spin != 0) ? Vector3.Up : s.X >= s.Z ? Vector3.Right : Vector3.Back;   // from end to end; a mast from the ground up
+            return new SiteOf(new Vector4(way.X, way.Y, way.Z, Mathf.Max(0.1f, s.Dot(way))), box.Position.Dot(way), Mathf.Max(0.5f, box.End.Y), old);
+        }
     }
 
     readonly HashSet<string> _awake = new(StringComparer.Ordinal);
@@ -56,18 +72,22 @@ public sealed partial class BuildingLayer : Node3D
         foreach (var set in _kinds.Values)
             foreach (var (_, node, _) in set.Parts) node.QueueFree();
         _kinds.Clear();
+        _site.Clear();
         _layout = s.LayoutVersion;
         for (int i = 0; i < s.Buildings.Count; i++)
         {
             var b = s.Buildings[i];
-            if (!_kinds.TryGetValue(b.Kind, out var set))
+            bool site = b.Work != null;
+            _site.Add(site);
+            string key = site ? b.Kind + "*" : b.Kind;
+            if (!_kinds.TryGetValue(key, out var set))
             {
                 var def = data.Buildings[b.Kind];
                 var model = ModelOf(def, data);
                 float wall = HeightOf(def.Model);
                 // a pressurised hull carries its number: 1 is the first of its kind that was built
                 var stencil = def.Pressurised && def.Special == null ? new Vector4((float)def.FootprintW / 2, (float)def.FootprintD / 2, Mathf.Min(wall * 0.45f, 1.5f), Mathf.Min(0.8f, wall * 0.26f)) : Vector4.Zero;
-                _kinds[b.Kind] = set = new KindSet { Kind = b.Kind, Model = model, Stencil = stencil, Sealed = def.Special?.Kind == "airlock" };
+                _kinds[key] = set = new KindSet { Kind = b.Kind, Model = model, Stencil = stencil, Sealed = def.Special?.Kind == "airlock", Site = site };
                 if (def.IsHome && model.FloorY > 0) IndoorFloorY = model.FloorY;
             }
             set.Buildings.Add(i);
@@ -78,11 +98,13 @@ public sealed partial class BuildingLayer : Node3D
             int n = set.Buildings.Count;
             set.State = new float[n * 4];
             for (int k = 0; k < n; k++) { set.State[k * 4 + 1] = 1; set.State[k * 4 + 3] = Rise(s.Buildings[set.Buildings[k]]); }
-            foreach (var part in set.Model.Parts)
+            var old = OldOf(data.Buildings[set.Kind], data);
+            SiteOf? going = set.Site ? SiteOf.Of(set.Model, old) : null;
+            foreach (var part in set.Site && old == Vector3.Zero ? set.Model.Parts.Concat(Pad(data.Buildings[set.Kind])) : set.Model.Parts)
             {
                 var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh };
-                var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = Material(part, stencil: part.Layer is PartLayer.Body or PartLayer.Roof ? set.Stencil : Vector4.Zero) };
-                if (part.Layer is PartLayer.Window or PartLayer.Lamp or PartLayer.Floor) node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = Material(part, stencil: part.Layer is PartLayer.Body or PartLayer.Roof ? set.Stencil : Vector4.Zero, site: going) };
+                if (part.Layer is PartLayer.Window or PartLayer.Lamp or PartLayer.Floor || part.Pad == 1) node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 AddChild(node);
                 var seen = new SeenMesh(mm, part.At);
                 seen.Resize(n);
@@ -105,7 +127,7 @@ public sealed partial class BuildingLayer : Node3D
         {
             bool cut = on && !set.Sealed;
             foreach (var (_, node, part) in set.Parts)
-                node.Visible = part.Layer == PartLayer.Floor ? cut : !(cut && (part.InRoof || part.Layer is PartLayer.Roof or PartLayer.RoofTrim));
+                node.Visible = part.Layer == PartLayer.Floor ? cut || set.Site : !(cut && (part.InRoof || part.Layer is PartLayer.Roof or PartLayer.RoofTrim));
         }
     }
 
@@ -120,20 +142,42 @@ public sealed partial class BuildingLayer : Node3D
     /// <summary>Every vent of the base in the scene, and the snapshot building it belongs to.</summary>
     public readonly List<(Vector3 At, float R, int Building)> Vents = new();
 
-    /// <summary>Per upgrade kind: how much of its height the building under it already has.</summary>
-    static readonly Dictionary<string, float> UpFrom = new(StringComparer.Ordinal);
+    readonly List<bool> _site = new();   // per snapshot building: drawn as a site
 
-    /// <summary>How far a building has risen out of the ground: 1 standing; a site by its work done; a building coming down sinks.</summary>
+    /// <summary>Half the size and the height of the building an upgrade goes over; zero for any other.</summary>
+    static Vector3 OldOf(BuildingDef def, GameData data) =>
+        def.Upgrades != null && data.Buildings.TryGetValue(def.Upgrades, out var old) ? new Vector3((float)old.FootprintW / 2, HeightOf(old.Model), (float)old.FootprintD / 2) : Vector3.Zero;
+
+    /// <summary>What lies on a site before its building does: the pad it will stand on, stakes at its corners and a string from each to the next.</summary>
+    static IEnumerable<ModelPart> Pad(BuildingDef def)
+    {
+        float w = (float)def.FootprintW, d = (float)def.FootprintD, hx = w / 2 + 0.35f, hz = d / 2 + 0.35f;
+        yield return new ModelPart(MeshMerge.Edged(new BoxMesh { Size = new Vector3(w + 1.1f, PadM, d + 1.1f) }), new Transform3D(Basis.Identity, new Vector3(0, PadM / 2 - 0.02f, 0)), new Color(0.50f, 0.27f, 0.17f), PartLayer.Trim, Models.HullLook.Soil) { Pad = 1 };
+        Color post = new(0.85f, 0.83f, 0.78f, 0.7f), flag = new(1f, 0.42f, 0.1f, 0.7f);
+        var bits = new List<(Mesh, Transform3D, Color)>();
+        void Bit(float x, float y, float z, float sx, float sy, float sz, Color c) => bits.Add((new BoxMesh { Size = new Vector3(sx, sy, sz) }, new Transform3D(Basis.Identity, new Vector3(x, y, z)), c));
+        foreach (float x in new[] { -hx, hx }) foreach (float z in new[] { -hz, hz }) { Bit(x, 0.45f, z, 0.07f, 0.9f, 0.07f, post); Bit(x, 0.88f, z, 0.09f, 0.12f, 0.09f, flag); }
+        foreach (float z in new[] { -hz, hz }) Bit(0, 0.6f, z, 2 * hx, 0.025f, 0.025f, flag);
+        foreach (float x in new[] { -hx, hx }) Bit(x, 0.6f, 0, 0.025f, 0.025f, 2 * hz, flag);
+        yield return new ModelPart(MeshMerge.Build(bits), Transform3D.Identity, null, PartLayer.Trim, 0f) { Pad = 2 };
+    }
+    const float PadM = 0.05f;
+
+    /// <summary>How far a building is: 1 standing; a site by its work done; one coming down goes the other way.</summary>
     static float Rise(BuildingSnap b)
     {
         if (b.Work is not { } w) return 1f;
         if (w.Levelling) return 0f;   // the ground first: stakes mark it (CrateLayer), nothing stands till it is level
-        if (!w.Down && UpFrom.TryGetValue(b.Kind, out float from)) return w.Built <= 0 ? 0 : from + (1 - from) * Mathf.Round((float)w.Built * 50) / 50;   // an upgrade rises out of the roof it is built on
-        float done = Mathf.Round((float)(w.Down ? w.Done : w.Built) * 50) / 50;   // quantised: a buffer rewrite every 2%, not every tick
-        return Mathf.Max(0.05f, w.Down ? 1 - done : done);
+        float done = Mathf.Round((float)(w.Down ? w.Done : w.Built) * 200) / 200;   // quantised: a buffer rewrite every half percent, not every tick
+        return Mathf.Clamp(w.Down ? 1 - done : done, 0.001f, 1);
     }
 
-    public bool NeedsBuild(ColonySnapshot s) => s.LayoutVersion != _layout;
+    public bool NeedsBuild(ColonySnapshot s)
+    {
+        if (s.LayoutVersion != _layout || s.Buildings.Count != _site.Count) return true;
+        for (int i = 0; i < _site.Count; i++) if (_site[i] != (s.Buildings[i].Work != null)) return true;   // taking it down began
+        return false;
+    }
 
     /// <summary>Per snapshot: the state of each building, written only where it changed.</summary>
     public void Apply(ColonySnapshot s)
@@ -157,7 +201,7 @@ public sealed partial class BuildingLayer : Node3D
             {
                 var b = s.Buildings[set.Buildings[k]];
                 bool stopped = b.Off || b.WornOut || b.Work != null;
-                float g = b.Work != null ? 0.55f : b.WornOut ? 0.3f : b.Off ? 0.42f : 1f;
+                float g = b.Work != null ? 1f : b.WornOut ? 0.3f : b.Off ? 0.42f : 1f;
                 float cut = 0f;
                 if (!stopped && anyCut.Contains(b.Id))
                 {
@@ -216,14 +260,14 @@ public sealed partial class BuildingLayer : Node3D
             {
                 float rise = set.State[k * 4 + 3];
                 var world = WorldOf(s.Buildings[set.Buildings[k]]);
-                if (rise < 1f) world = world * new Transform3D(Basis.FromScale(rise <= 0 ? Vector3.Zero : new Vector3(1, rise, 1)), Vector3.Zero);
+                if (rise <= 0) world = world * new Transform3D(Basis.FromScale(Vector3.Zero), Vector3.Zero);   // its ground is not level yet
                 var xf = world * part.At;
                 int o = k * 16;
                 var bs = xf.Basis;
                 buf[o + 0] = bs.Column0.X; buf[o + 1] = bs.Column1.X; buf[o + 2] = bs.Column2.X; buf[o + 3] = xf.Origin.X;
                 buf[o + 4] = bs.Column0.Y; buf[o + 5] = bs.Column1.Y; buf[o + 6] = bs.Column2.Y; buf[o + 7] = xf.Origin.Y;
                 buf[o + 8] = bs.Column0.Z; buf[o + 9] = bs.Column1.Z; buf[o + 10] = bs.Column2.Z; buf[o + 11] = xf.Origin.Z;
-                buf[o + 12] = set.State[k * 4]; buf[o + 13] = set.State[k * 4 + 1] + 2 * ((k + 1) % 100); buf[o + 14] = set.State[k * 4 + 2]; buf[o + 15] = (float)s.Buildings[set.Buildings[k]].Z;
+                buf[o + 12] = set.State[k * 4]; buf[o + 13] = set.State[k * 4 + 1] + 2 * ((k + 1) % 100); buf[o + 14] = set.Site ? rise : set.State[k * 4 + 2]; buf[o + 15] = (float)s.Buildings[set.Buildings[k]].Z;
             }
             mm.Changed();
         }
@@ -279,7 +323,6 @@ public sealed partial class BuildingLayer : Node3D
     public void RememberHeights(GameData data)
     {
         foreach (var (id, def) in data.Buildings) _heights[id] = def.Parts.FirstOrDefault(p => p.Type == PartType.Generator && p.Law == "wind") is { } wind ? (float)wind.Get("hub_height_m", 20) + 2 : HeightOf(def.Model);
-        foreach (var (id, def) in data.Buildings) if (def.Upgrades != null && data.Buildings.TryGetValue(def.Upgrades, out var old)) UpFrom[id] = Mathf.Min(1, HeightOf(old.Model) / HeightOf(def.Model));
     }
 
     /// <summary>Model heights (m), from the old view data's heights for these models.</summary>
@@ -324,12 +367,19 @@ public sealed partial class BuildingLayer : Node3D
     }
 
     /// <param name="stateful">False for models drawn with no building state behind them (crates, ships, hanging suits).</param>
-    static ShaderMaterial Material(ModelPart part, bool stateful = true, Vector4 stencil = default)
+    static ShaderMaterial Material(ModelPart part, bool stateful = true, Vector4 stencil = default, SiteOf? site = null)
     {
-        var key = (part.Colour, part.Layer, part.Surface, part.Spin, stateful, stencil);
+        var key = (part.Colour, part.Layer, part.Surface, part.Spin, stateful, stencil, site, site == null ? default : part.At, part.Pad);
         if (Materials.TryGetValue(key, out var m)) return m;
         _shader ??= GD.Load<Shader>("res://art/shaders/parts.gdshader");
-        m = new ShaderMaterial { Shader = _shader };
+        if (site != null) _siteShader ??= new Shader { Code = _shader.Code.Replace("render_mode cull_back;", "render_mode cull_disabled;\n#define SITE") };
+        m = new ShaderMaterial { Shader = site != null ? _siteShader : _shader };
+        if (site is { } going)
+        {
+            m.SetShaderParameter("part_at", new Projection(part.At));
+            m.SetShaderParameter("span", going.Span); m.SetShaderParameter("span_from", going.From);
+            m.SetShaderParameter("tall", going.Top); m.SetShaderParameter("old", going.Old); m.SetShaderParameter("pad", (float)part.Pad);
+        }
         m.SetShaderParameter("base_colour", part.Colour ?? Colors.White);
         m.SetShaderParameter("vertex_colour", part.Colour == null ? 1f : 0f);
         m.SetShaderParameter("surface", part.Surface);
@@ -346,17 +396,18 @@ public sealed partial class BuildingLayer : Node3D
 
     /// <summary>A shared parts material for a plain colour (the colonists' layer uses it too).</summary>
     /// <summary>One model standing alone at a spot, full height and fully powered (the --thumb switch: card pictures are renders of the real model).</summary>
-    public static Node3D Lone(BuildingDef def, GameData data, Vector3 at) => Lone(ModelOf(def, data), at);
+    public static Node3D Lone(BuildingDef def, GameData data, Vector3 at, float built = 1) => built >= 1 ? Lone(ModelOf(def, data), at) : Lone(ModelOf(def, data), at, def, data, built);
 
-    public static Node3D Lone(Models.Model model, Vector3 at)
+    public static Node3D Lone(Models.Model model, Vector3 at, BuildingDef? def = null, GameData? data = null, float built = 1)
     {
+        SiteOf? site = def == null ? null : SiteOf.Of(model, Vector3.Zero);
         var root = new Node3D { Position = at };
-        foreach (var part in model.Parts)
+        foreach (var part in def == null ? model.Parts : model.Parts.Concat(Pad(def)))
         {
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh, InstanceCount = 1 };
             mm.SetInstanceTransform(0, part.At);
-            mm.SetInstanceCustomData(0, new Color(0, 1, 0, 0));
-            root.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = Material(part) });
+            mm.SetInstanceCustomData(0, new Color(0, 1, def == null ? 0 : built, 0));
+            root.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = Material(part, site: site) });
         }
         return root;
     }
