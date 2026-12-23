@@ -92,7 +92,7 @@ public static partial class Deck
     /// <summary>A home being raised that is sure to stand: all it is made of is here. One that waits for Mars materials may wait for good, so its
     /// bunks are promised to nobody (12-22: a vault site with no polymer plant hid four people without bunks for 200 sols).</summary>
     static bool SureHome(BuildingSnap b, GameData data) => b.Work is { Down: false } w && data.Buildings.TryGetValue(b.Kind, out var d) && d.IsHome
-        && w.Materials.All(x => x.IsKit || x.HaveKg + x.CarriedKg + x.SourceKg >= x.NeedKg - 1e-6);
+        && w.Materials.All(x => x.IsKit || x.Piped || x.HaveKg + x.CarriedKg + x.SourceKg >= x.NeedKg - 1e-6);
 
     /// <summary>The first crew ship on its way or parked that will find too few bunks: what stands, is sure to stand, lies in kits, drops from the depot or
     /// lands with a ship no later than it. However far off: the money is due hints.json home_saving_sols before it lands (a depot drop and the

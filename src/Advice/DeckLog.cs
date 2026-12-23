@@ -10,7 +10,7 @@ public static partial class Deck
     public static IReadOnlyList<DeckColumn> Log(ColonySnapshot s) => new[]
     {
         LogColumn(s, "PEOPLE AND SHIPS", "Nobody has come or gone yet", LogKind.Founded, LogKind.Landed, LogKind.Cargo, LogKind.Birth, LogKind.Death),
-        LogColumn(s, "BUILT AND LEARNED", "Nothing built yet", LogKind.Built, LogKind.Goal, LogKind.Researched, LogKind.Experiment, LogKind.ResultSent),
+        LogColumn(s, "BUILT AND LEARNED", "Nothing built yet", LogKind.Built, LogKind.RoomOpen, LogKind.Goal, LogKind.Researched, LogKind.Experiment, LogKind.ResultSent),
         LogColumn(s, "TROUBLE", "None so far", LogKind.StormOn, LogKind.StormOver, LogKind.FlareWarned, LogKind.FlareOver, LogKind.Hole, LogKind.Mended, LogKind.Broke),
     }.Concat(s.LastStorm is { } storm ? new[] { StormReport(storm) } : Array.Empty<DeckColumn>()).ToList();
 

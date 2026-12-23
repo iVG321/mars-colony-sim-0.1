@@ -191,6 +191,8 @@ public sealed record MaterialSnap(string Resource, string Name, bool IsKit, doub
 {
     /// <summary>A trip's load (kg): a full cart, or what the site still lacks. The crew walk for it only once the source holds that much.</summary>
     public double LoadKg { get; init; }
+    /// <summary>An upgraded room's extra air: piped in, nobody carries it; it holds up the opening, not the work. SourceKg is what it may draw on.</summary>
+    public bool Piped { get; init; }
     /// <summary>A kit on the pad that an older site of the same kind claims first: this site waits for the next one.</summary>
     public bool KitClaimed { get; init; }
 }

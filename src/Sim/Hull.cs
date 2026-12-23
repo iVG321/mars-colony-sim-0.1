@@ -391,9 +391,29 @@ public sealed partial class Colony
         if (tank) return have;
         int cabin = m.DNet[m.RfCabinDemand[k]];
         if (fresh && m.NetRes[cabin] != m.ResO2) return 0;
-        double spare = m.NetRes[cabin] != m.ResO2 ? double.PositiveInfinity
-            : NetLevelNow(cabin) - Gas.MassKg(fresh ? m.Data.People.Num("new_room_o2_floor_kpa") * 1000 : d.RefillFloorPa, m.NetVolume[cabin], m.Data.Law("cabin_temp"), m.ResMolar[m.ResO2], m.Data.Law("gas_constant"));
-        return Math.Clamp(want - have, 0, Math.Max(0, spare));
+        double spare = m.NetRes[cabin] != m.ResO2 ? double.PositiveInfinity : SpareO2Kg(cabin, fresh ? NewRoomO2FloorPa : d.RefillFloorPa);
+        return Math.Clamp(want - have, 0, spare);
+    }
+
+    double NewRoomO2FloorPa => M.Data.People.Num("new_room_o2_floor_kpa") * 1000;
+
+    /// <summary>The oxygen a cabin net can give away before its pressure is down to the floor (kg).</summary>
+    double SpareO2Kg(int cabin, double floorPa) => Math.Max(0, NetLevelNow(cabin)
+        - Gas.MassKg(floorPa, M.NetVolume[cabin], M.Data.Law("cabin_temp"), M.ResMolar[M.ResO2], M.Data.Law("gas_constant")));
+
+    /// <summary>What an upgrade's piped gas k (Model.MAir) can draw on now (kg): the tanks past their reserve, or the cabin's oxygen past the floor
+    /// new rooms leave it.</summary>
+    double AirPipeHoldsKg(int k) => M.MAir[k] == M.ResO2 ? SpareO2Kg(M.MNet[k], NewRoomO2FloorPa) : Math.Max(0, NetLevelNow(M.MNet[k]) - M.Data.People.Num("new_room_keep_n2_kg"));
+
+    /// <summary>What it asks this tick (kg): the valve's flow, as a patched room's refill.</summary>
+    double AirPipeAskKg(int k, double dt)
+        => M.Data.Events.Strikes is { } d ? Math.Min(Math.Min(M.MCap[k] - _mHave[k], M.MCap[k] * dt / d.RefillS), AirPipeHoldsKg(k)) : 0;
+
+    void PipeAir(int k, double kg)
+    {
+        if (kg <= 0) return;
+        _mHave[k] = Math.Min(M.MCap[k], _mHave[k] + kg);
+        _roomsTook[M.MRes[k]] = NewRoomsTookKg(M.MRes[k]) + kg;
     }
 
     /// <summary>Shut room b's air on its way back: what it lacks of each gas and what the tanks hold of that, and how fast it goes in.</summary>

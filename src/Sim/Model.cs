@@ -83,7 +83,7 @@ internal sealed class Model
     public readonly int[] WMatStart, WMatEnd; // its materials (a site's stores with a target: the Earth kit and the Mars materials)
 
     // materials: one store per thing a site takes in, filled by its own pickup demand in the construction band
-    public readonly int[] MAir;           // per material: the cabin gas it becomes when its site is done (an upgraded room's extra air), -1 for all others
+    public readonly int[] MAir;           // per material: the cabin gas it becomes when its site is done (an upgraded room's extra air, piped in, never carried), -1 for all others
     public readonly int[] MWork, MRes, MNet, MSource, MPickup; // source: the building the crew fetch it from (the pad, the steel rack...), -1 if none stands
     public readonly double[] MCap, MCrate;
     public readonly bool[] MIsKit;
@@ -424,14 +424,15 @@ internal sealed class Model
                     void Mat(int r, double kg, double crate, bool kit, int air = -1)
                     {
                         mAir.Add(air);
-                        mW.Add(wB.Count - 1); mR.Add(r); mN.Add(SiteNet[s, r]); mCap.Add(kg); mCrate.Add(crate); mKit.Add(kit); mKey.Add($"{pb.Id}#{ResId[r]}");
+                        mW.Add(wB.Count - 1); mR.Add(r); mN.Add(SiteNet[s, air == ResO2 ? ResO2 : r]); mCap.Add(kg); mCrate.Add(crate); mKit.Add(kit); mKey.Add($"{pb.Id}#{ResId[r]}");
                     }
                     wM0.Add(mW.Count);
                     if (!down)
                     {
                         if (def.KitResource != null) Mat(R(def.KitResource), def.Cost.KitKg, Math.Min(def.Cost.KitKg / Math.Max(1, def.Cost.Crates), carry), true);
                         foreach (var (res, kg) in def.Cost.At(PipeKm(def, pb.X, pb.Y, SiteX[s], SiteY[s])).Local.OrderBy(x => x.Key, StringComparer.Ordinal)) Mat(R(res), kg, carry, false);
-                        // an upgraded room is lived in, so it can't stand shut and fill as a new one does: its extra air comes to the site in cylinders
+                        // an upgraded room is lived in, so it can't stand shut and fill as a new one does: its extra air is
+                        // piped in before it opens (Hull.cs AirPipeAskKg): buffer gas from the tanks, oxygen from the cabin beside it, which the O2 machines top up
                         if (def.Upgrades != null && def.AirM3 - data.Buildings[def.Upgrades].AirM3 is var more and > 0)
                             foreach (var (gas, tank) in new[] { (ResO2, "o2_bottled"), (ResN2, "n2_bottled") }) Mat(R(tank), more * Rates.RoomAirKgM3(data, ResId[gas]), carry, false, gas);
                     }
@@ -1106,6 +1107,7 @@ internal sealed class Model
         {
             int site = WSite[MWork[k]];
             MSource[k] = -1;
+            if (MAir[k] >= 0) continue;   // piped, nobody carries it
             if (MIsKit[k]) { MSource[k] = SitePad[site]; continue; }
             for (int i = 0; i < SRes.Length; i++)
             {

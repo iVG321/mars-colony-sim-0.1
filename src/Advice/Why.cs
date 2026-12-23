@@ -327,8 +327,10 @@ public static class Why
         // the material furthest behind is the wall: the work goes only as far as it lets it
         MaterialSnap? wall = null;
         foreach (var mt in w.Materials)
-            if (mt.NeedKg > 0 && (wall == null || mt.HaveKg / mt.NeedKg < wall.HaveKg / wall.NeedKg)) wall = mt;
+            if (mt.NeedKg > 0 && !mt.Piped && (wall == null || mt.HaveKg / mt.NeedKg < wall.HaveKg / wall.NeedKg)) wall = mt;
         bool kitWall = !w.Down && !w.Levelling && wall != null && w.Built >= wall.HaveKg / wall.NeedKg - 1e-6;
+        if (!w.Down && w.Built >= 1 - 1e-6 && w.Materials.Where(x => x.Piped && x.HaveKg < x.NeedKg - 1e-6).ToList() is { Count: > 0 } air)
+            return $"waiting: built, its bigger room is filling with air ({string.Join(", ", air.Select(x => string.Format(Inv, "{0:0} of {1:0} kg {2}", x.HaveKg, x.NeedKg, x.Resource == "n2_bottled" ? "buffer gas" : "oxygen")))})";
         if (kitWall)
         {
             string what = wall!.IsKit ? "kit" : wall.Name.ToLowerInvariant();

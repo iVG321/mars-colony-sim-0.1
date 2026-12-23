@@ -23,10 +23,14 @@ public static partial class Deck
         foreach (var b in s.Buildings)
         {
             if (IsFilling(b)) free -= (b.Room!.Fill?.BufferKg ?? 0);
-            else if (b.Work is { Down: false } && data.Buildings.TryGetValue(b.Kind, out var d)) free -= NewAirM3(data, d) * s.RoomN2KgM3;
+            else if (AirToCome(b) is > 0 and var piped) free -= piped;
+            else if (b.Work is { Down: false, Materials: var ms } && !ms.Any(x => x.Piped) && data.Buildings.TryGetValue(b.Kind, out var d)) free -= NewAirM3(data, d) * s.RoomN2KgM3;
         }
         return free;
     }
+
+    /// <summary>The buffer gas an upgrade going up still has to pipe in for its bigger room (kg).</summary>
+    static double AirToCome(BuildingSnap b) => b.Work is { Down: false } w ? w.Materials.Where(x => x.Piped && x.Resource == "n2_bottled").Sum(x => x.NeedKg - x.HaveKg) : 0;
 
     /// <summary>The air a building brings with it once it stands (m3): its room, or what an upgrade adds to the one it grows out of.</summary>
     static double NewAirM3(GameData data, BuildingDef d) => Math.Max(0, d.AirM3 - (d.Upgrades != null ? data.Buildings[d.Upgrades].AirM3 : 0));
@@ -39,7 +43,8 @@ public static partial class Deck
         double n2 = m3 * s.RoomN2KgM3, o2 = m3 * s.RoomO2KgM3, free = Math.Max(0, GasToSpare(s, data));
         bool ok = free >= n2;
         return new DeckRow("Air to fill it", string.Format(Inv, ok ? "{0:0} kg buffer gas, {1:0} kg O₂" : "{0:0} kg buffer gas, {2:0} to spare", n2, o2, free), ok ? Tone.Good : Tone.Warning,
-            string.Format(Inv, "A new room stands empty and fills from the colony's tanks: {0:0} kg of buffer gas and {1:0} kg of O₂. The tanks can spare {2:0} kg of buffer gas. Its hatches open when it is full", n2, o2, free));
+            string.Format(Inv, d.Upgrades != null ? "The bigger room's extra air is piped in while it goes up: {0:0} kg of buffer gas from the tanks and {1:0} kg of O₂ from the cabin, as fast as the O2 machines make it good. The tanks can spare {2:0} kg of buffer gas. It opens when the air is in"
+                : "A new room stands empty and fills from the colony's tanks: {0:0} kg of buffer gas and {1:0} kg of O₂. The tanks can spare {2:0} kg of buffer gas. Its hatches open when it is full", n2, o2, free));
     }
 
     /// <summary>Buffer gas the makers here put out flat out (kg a sol).</summary>
@@ -64,12 +69,12 @@ public static partial class Deck
 
     static string Article(string word) => (word[0] is 'a' or 'e' or 'i' or 'o' or 'u' ? "an " : "a ") + word;
 
-    /// <summary>The new room that waits for buffer gas longer than hints.json gas_wait_sols: its row, and for a home the depot line to save for.</summary>
+    /// <summary>The new room, or the upgrade, that waits for buffer gas longer than hints.json gas_wait_sols: its row, and for a home the depot line to save for.</summary>
     static (Need Row, Want? Save)? GasWait(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st)
     {
-        var room = s.Buildings.Where(IsFilling).FirstOrDefault(b => (b.Room!.Fill?.BufferKg ?? 0) > 0.5);
+        var room = s.Buildings.Where(IsFilling).FirstOrDefault(b => (b.Room!.Fill?.BufferKg ?? 0) > 0.5) ?? s.Buildings.FirstOrDefault(b => AirToCome(b) > 0.5);
         if (room == null) return null;
-        double held = Math.Max(0, (st.TryGetValue("n2_bottled", out var x) ? x.Level : 0) - s.RoomKeepN2Kg), rest = room.Room!.Fill!.BufferKg - held, made = GasMadeKgSol(s);
+        double held = Math.Max(0, (st.TryGetValue("n2_bottled", out var x) ? x.Level : 0) - s.RoomKeepN2Kg), rest = (room.Room?.Fill?.BufferKg ?? AirToCome(room)) - held, made = GasMadeKgSol(s);
         if (rest <= 0 || rest < made * data.Hints.GasWaitSols) return null;
         bool home = room.Beds > 0;
         var offer = GasOffer(s, data, st, rest);

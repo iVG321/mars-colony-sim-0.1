@@ -464,6 +464,14 @@ public static partial class Deck
         if (!w.Down)
             foreach (var mt in w.Materials)
             {
+                if (mt.Piped)
+                {
+                    bool gas = mt.Resource == "n2_bottled";
+                    kit.Add(new DeckRow(gas ? "Buffer gas in" : "Oxygen in", string.Format(Inv, "{0:0} / {1:0} kg", mt.HaveKg, mt.NeedKg), mt.HaveKg >= mt.NeedKg - 1e-6 ? Tone.Good : mt.SourceKg <= 1e-6 && gas ? Tone.Warning : Tone.Calm,
+                        (gas ? "The bigger room's share of the colony's buffer gas, piped from the tanks" : "The bigger room's oxygen, piped from the cabin a little at a time while the O2 machines make it good")
+                        + string.Format(Inv, ". The work goes on meanwhile, but it opens only with its air in. {0:0} kg to draw on now", mt.SourceKg)));
+                    continue;
+                }
                 string label = mt.IsKit ? "Kit here" : $"{mt.Name} here";
                 string src = mt.IsKit ? "on the cargo pad" : mt.HasSource ? $"in the {Why.StoreName(b.Labels, mt.Resource)} ({mt.SourceName})" : $"none: no {Why.StoreName(b.Labels, mt.Resource)} at this site";
                 kit.Add(new DeckRow(label, string.Format(Inv, "{0:0} / {1:0} kg", mt.HaveKg, mt.NeedKg), mt.HaveKg < mt.NeedKg - 1e-6 ? Tone.Calm : Tone.Good,

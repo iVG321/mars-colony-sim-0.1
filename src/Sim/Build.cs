@@ -128,7 +128,7 @@ public sealed partial class Colony
     {
         var m = M;
         int w = m.BWork[b];
-        for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) { PutInNet(m.MNet[k], _mHave[k]); _mHave[k] = 0; }
+        for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) { PutInNet(m.SiteNet[m.WSite[w], m.MRes[k]], _mHave[k]); _mHave[k] = 0; }   // piped air goes back into bottles, not the cabin
         _bDone[b] = 0;
         for (int i = 0; i < _alive.Length; i++)
         {
@@ -228,12 +228,13 @@ public sealed partial class Colony
         return level + (M.WNeedS[w] - level) * MatFrac(w);
     }
 
-    /// <summary>How far a site's materials let the work go: the least delivered share of any of them.</summary>
+    /// <summary>How far a site's materials let the work go: the least delivered share of any of them. An upgrade's extra air does not hold the
+    /// work up, only the opening (MatsIn).</summary>
     double MatFrac(int w)
     {
         var m = M;
         double f = 1;
-        for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) f = Math.Min(f, m.MCap[k] > 0 ? _mHave[k] / m.MCap[k] : 1);
+        for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) if (m.MAir[k] < 0) f = Math.Min(f, m.MCap[k] > 0 ? _mHave[k] / m.MCap[k] : 1);
         return Math.Min(1, f);
     }
 
@@ -254,6 +255,7 @@ public sealed partial class Colony
     List<int>? Work(double dt)
     {
         var m = M;
+        for (int k = 0; k < m.MatCount; k++) if (m.MAir[k] >= 0) PipeAir(k, _r.Grant[m.MPickup[k]]);
         // a kit for a far site goes into the trailer at the pad (nobody walks there: the whole grant is the vehicle's)
         for (int k = 0; k < m.MatCount; k++)
         {
@@ -262,7 +264,7 @@ public sealed partial class Colony
             { int fv = m.MSource[k] >= 0 ? PackerFor(fb, m.MSource[k]) : -1; if (fv >= 0) PackIn(fv, m.MRes[k], g); else PutInNet(m.MNet[k], g); }
         }
         bool anyPickup = false;
-        for (int k = 0; k < m.MatCount && !anyPickup; k++) if (_r.Grant[m.MPickup[k]] > 0) anyPickup = true;
+        for (int k = 0; k < m.MatCount && !anyPickup; k++) if (m.MAir[k] < 0 && _r.Grant[m.MPickup[k]] > 0) anyPickup = true;
         if (anyPickup)
             for (int i = 0; i < _alive.Length; i++)
             {
