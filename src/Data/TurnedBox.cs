@@ -7,7 +7,7 @@ namespace MarsColony.Data;
 /// </summary>
 public readonly record struct TurnedBox(double X, double Y, double Hx, double Hy, double C, double S)
 {
-    const double Eps = 1e-6;
+    const double Eps = 1e-6, TurnedEps = 1e-3;   // at an angle a place written down is rounded: a millimetre over is still touching
 
     public static TurnedBox Of(double x, double y, double halfW, double halfD, double rot)
     {
@@ -86,7 +86,7 @@ public readonly record struct TurnedBox(double X, double Y, double Hx, double Hy
     {
         var (cx, cy) = a.Local(b.X, b.Y);
         var (rx, ry) = a.Reach(b);
-        return Math.Abs(cx) - a.Hx - rx >= -Eps || Math.Abs(cy) - a.Hy - ry >= -Eps;
+        return Math.Abs(cx) - a.Hx - rx >= -TurnedEps || Math.Abs(cy) - a.Hy - ry >= -TurnedEps;
     }
 
     /// <summary>The other box's half reach along this one's sides, by the angle between the two.</summary>
