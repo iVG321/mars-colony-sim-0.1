@@ -34,6 +34,24 @@ Ivo: "can we puyt the battery percentage on the main row and the actual 25 out o
 - The small text beside it says how low the coming night takes the battery: "20% by dawn". It was "lowest 20%", the lowest of all 150 sols ahead,
   which stays in the hover card. The forecast notes one more number for it (`NightMinBatteryFrac`); nothing new is saved.
 - A night that leaves the battery full says nothing. "Empty in 17 sols" and "storm empties it" come first, as before.
-- The strip drops the small texts when the window is too narrow for them, this one too: seen at 2560 wide, not at 1280 or 1920.
+- The strip drops small texts when the window is too narrow. At 1920 this one now stays: "0 kg in the racks" goes before it ("steel rack full" does
+  not). At 1280 no calm cell has room for its words.
 
 Picture: `docs/shots/warm-noon/battery-box.png`.
+
+## Where is my O₂?
+
+Ivo: "i couldnt figure out where to see my o2 storage in KG. Only cabin o2 pressure is visible".
+
+- The CABIN O₂ hover has "O₂ in tanks 0 kg of 40 kg", O₂ made and O₂ breathed, and a sentence under them:
+  "Empty is normal: the generators make what the crew breathe" only when the tanks are empty, the making covers the breathing and the forecast
+  sees no trouble. When the tanks give the rest, or the air runs out, it says so and how long the air lasts.
+- The Colony tab, Stores: "O₂ in tanks" beside the buffer gas (`cell` in `resources.json`, renamed from "Bottled O2"). The column has five lines, so
+  clean and dirty water share one, "Water (dirty) 615 (0) kg". With a composter its row is the sixth and under "+1 more", as before.
+- Made and used, a sol: water, food, buffer gas and spare parts too. They are the forecast's first sol (`SolFlows`), so they stand still; for spare parts
+  the mean of the whole run. Spare parts say how much the pads can hold. Power has kW made and used in its own hover, kWh in the battery's.
+- Hovers show up to 14 rows (8): the spare parts one was losing its last ones.
+- Resources with a tank and still no row there: the ice and rock in dug soil (on the dig site's own card). Airtime has the Earth link cell.
+- The forecast at 1,000 people takes as long as before (2.0 s against 2.1). Saves from before load.
+
+Picture: `docs/shots/warm-noon/o2-hover.png`.

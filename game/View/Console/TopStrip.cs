@@ -167,7 +167,8 @@ public sealed partial class TopStrip : Control
         foreach (var c in _cells) { c.NoAux = false; c.Lean = false; c.Hidden = false; }
         float Total() { float t = 14; int n = 0; foreach (var c in _cells) if (!c.Hidden) { t += CellWidth(c); n++; } return t + 4 * Math.Max(0, n - 1); }
         bool Fits() => Total() <= right - x;
-        string[] order = { "forecast", "sun", "link", "power", "crew", "battery", "food", "water", "o2", "industry", "spares", "temp", "co2", "quiet" };
+        string calmRacks = _cells.Any(c => c.Words.Id == "industry" && c.Words.AuxTone == Tone.Calm) ? "industry" : "";   // "0 kg in the racks" goes before the night's battery, "steel rack full" after
+        string[] order = { "forecast", "sun", "link", "power", "crew", calmRacks, "battery", "food", "water", "o2", "industry", "spares", "temp", "co2", "quiet" };
         // 1. the forecast words after each value
         foreach (var id in order)
         {
@@ -288,8 +289,8 @@ public sealed partial class TopStrip : Control
 /// <summary>The hover panel under a strip cell: a title and two columns (what, how much). A fixed pool of labels, words set on show.</summary>
 public sealed partial class StripTip : PanelContainer
 {
-    const int MaxRows = 8;
-    readonly Label _title = new();
+    const int MaxRows = 14;
+    readonly Label _title = new(), _note = new() { MouseFilter = MouseFilterEnum.Ignore };
     readonly GridContainer _grid = new() { Columns = 2 };
     readonly List<(Label L, Label R)> _rows = new();
 
@@ -318,6 +319,9 @@ public sealed partial class StripTip : PanelContainer
             _rows.Add((l, r));
         }
         box.AddChild(_grid);
+        _note.AddThemeFontOverride("font", MetalPaint.Face);
+        _note.AddThemeFontSizeOverride("font_size", 14);
+        box.AddChild(_note);
         AddChild(box);
     }
 
@@ -332,6 +336,8 @@ public sealed partial class StripTip : PanelContainer
     public void Show(StripCell c)
     {
         _title.Text = c.Label;
+        _note.Visible = c.Note != null;
+        if (c.Note != null) { _note.Text = c.Note.Left; _note.AddThemeColorOverride("font_color", MetalPaint.ToneInk(c.Note.Tone, MetalPaint.InkDim)); }
         for (int i = 0; i < _rows.Count; i++)
         {
             bool on = i < c.Tip.Count;
