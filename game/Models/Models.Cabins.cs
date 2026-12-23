@@ -250,4 +250,87 @@ public static partial class Models
         foreach (float up in new[] { 0.10f, 0.42f }) p.Cyl(0.14f, 0.04f, hw - 0.22f, up, hd + 0.28f, f, seg: 14);
         p.Layer = KitParts.Layers.Body;
     }
+
+    /// <summary>The science lab (docs/art-target/science_lab.png): the square box again, with the mast and its dish, a weather post, and the table where samples
+    /// are laid out beside the hatch. Inside: two benches, the fume hood, the sample store.</summary>
+    private static void LabRoom(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        Color f0 = ViewStyle.HullFrame, white = ViewStyle.HullWhite, clip = ViewStyle.HullBand;
+        const float t = KitWallT;
+        float y = KitFloorM, north = -d / 2 + t;
+        p.PortRoom(w, d, FloorOf(p.Accent));
+        p.Layer = KitParts.Layers.Inside;
+        foreach (float x in new[] { -w / 4, w / 4 })
+        {
+            var f = new Fit(p.Inside, new Vector3(x, y, north + 0.02f), 0);
+            WorkDesk(f, 1.3f);
+            // the microscope, and a rack of sample tubes
+            f.Box(0.13f, 0.03f, 0.18f, 0.45f, 0.775f, 0.34f, FitDark); f.Box(0.05f, 0.24f, 0.05f, 0.45f, 0.90f, 0.28f, FitShell); f.Cyl(0.026f, 0.17f, 0.45f, 0.97f, 0.35f, FitDark, seg: 10, pitch: -25);
+            f.Box(0.24f, 0.05f, 0.08f, -0.46f, 0.785f, 0.36f, FitGrey);
+            for (int i = 0; i < 5; i++) f.Cyl(0.014f, 0.13f, -0.55f + i * 0.045f, 0.84f, 0.36f, (i % 3) switch { 0 => new Color(0.60f, 0.26f, 0.12f), 1 => FitLeafPale, _ => FitMug }, seg: 8);
+            var seat = new Vector3(x, y, north + 0.95f);
+            Stool(p.Inside, seat);
+            p.Places.Add((IndoorSpot.Desk, seat, 180f));
+        }
+        Lockers(new Fit(p.Inside, new Vector3(w / 2 - t - 0.02f, y, d / 2 - t - 0.42f), -90), 0.7f, 1.6f, p.Accent);   // the sample store, clear of the east door
+        // the fume hood in the south-west corner: a cupboard, a lit glass box with a flask on its ring, the duct up
+        var hood = new Fit(p.Inside, new Vector3(-w / 2 + t + 0.24f, y, d / 2 - 0.50f), 90);
+        hood.Box(0.66f, 0.78f, 0.44f, 0, 0.39f, 0, FitShell); hood.Box(0.60f, 0.03f, 0.02f, 0, 0.60f, 0.23f, FitDark); hood.Box(0.03f, 0.60f, 0.02f, 0, 0.36f, 0.23f, FitDark);
+        hood.Box(0.66f, 0.05f, 0.46f, 0, 0.80f, 0, FitDark); hood.Box(0.66f, 0.62f, 0.05f, 0, 1.12f, -0.20f, FitGrey);
+        foreach (float s in Sides) hood.Box(0.04f, 0.62f, 0.42f, s * 0.31f, 1.12f, 0, FitShell);
+        hood.Box(0.66f, 0.20f, 0.44f, 0, 1.50f, 0, FitShell); hood.Box(0.58f, 0.24f, 0.02f, 0, 1.30f, 0.20f, k.Glass with { A = 0.5f });
+        hood.Cyl(0.07f, 0.10f, -0.10f, 0.88f, 0.02f, new Color(0.24f, 0.62f, 0.66f), topR: 0.02f, seg: 12); hood.Cyl(0.018f, 0.08f, -0.10f, 0.96f, 0.02f, k.Glass, seg: 8);
+        hood.Cyl(0.09f, 0.30f, 0, 1.72f, -0.05f, k.Steel, seg: 12);
+        p.Floor = (new Vector3(-w / 4 + 0.25f, 0, d / 2 - 0.9f), 0.45f);
+
+        var walls = p.CabinHull(w, d, h, cut: 0.34f, brow: 0.34f);
+        float hw = w / 2, hd = d / 2;
+        // the walls: windows by the benches, a control plate, an equipment niche, the hazard plate low on the corner
+        walls[0].Glass(0.62f, 0.42f, -hw + 1.05f, 1.62f); walls[0].Glass(0.42f, 0.42f, hw - 0.86f, 1.62f);
+        walls[0].Box(0.26f, 0.36f, 0.08f, 0.86f, 1.50f, 0.04f, white.Darkened(0.12f)); walls[0].Box(0.18f, 0.13f, 0.02f, 0.86f, 1.57f, 0.09f, new Color(0.62f, 0.30f, 0.34f, 0.12f));
+        walls[2].Glass(0.62f, 0.42f, -hw + 1.05f, 1.62f); walls[2].Glass(0.62f, 0.42f, hw - 1.05f, 1.62f);
+        walls[1].Grille(0.42f, 0.50f, hd - 0.68f, 1.60f); walls[1].Bars(0.42f, 0.13f, hd - 0.68f, 1.12f, 0.02f);
+        walls[1].Box(0.40f, 0.62f, 0.05f, -hd + 0.68f, 1.50f, 0.02f, white.Darkened(0.06f)); walls[1].Box(0.16f, 0.05f, 0.08f, -hd + 0.68f, 1.52f, 0.05f, f0);
+        walls[3].Glass(0.40f, 0.42f, -hd + 0.68f, 1.62f); walls[3].Bars(0.40f, 0.13f, hd - 0.70f, 1.12f, 0.02f);
+        // the sample table beside the hatch: legs, trays of soil in pale rims, a microscope under its cover, a lamp over it
+        float tx = hw - 0.98f, tz = hd + 0.62f, tt = 0.80f;
+        p.Box(1.50f, 0.05f, 0.62f, tx, tt, tz, k.Steel.Darkened(0.15f)); p.Box(1.42f, 0.03f, 0.54f, tx, 0.24f, tz, f0);
+        foreach (float a in Sides) foreach (float b in Sides) { p.Box(0.05f, tt, 0.05f, tx + a * 0.69f, tt / 2, tz + b * 0.26f, f0); p.Box(0.13f, 0.03f, 0.13f, tx + a * 0.69f, 0.015f, tz + b * 0.26f, f0); }
+        for (int i = 0; i < 2; i++)
+        {
+            float x = tx - 0.48f + i * 0.46f;
+            p.Box(0.40f, 0.06f, 0.46f, x, tt + 0.055f, tz, white.Darkened(0.1f)); p.Box(0.34f, 0.02f, 0.40f, x, tt + 0.085f, tz, i == 0 ? new Color(0.52f, 0.30f, 0.20f) : new Color(0.24f, 0.21f, 0.20f));
+            for (int c = 0; c < 4; c++) p.Box(0.05f + 0.02f * (c % 2), 0.04f, 0.05f, x - 0.11f + (c % 2) * 0.2f, tt + 0.10f, tz - 0.11f + (c / 2) * 0.2f, i == 0 ? new Color(0.36f, 0.24f, 0.19f) : new Color(0.55f, 0.50f, 0.46f), new Vector3(c * 20, c * 40, c * 15));
+        }
+        p.Cyl(0.10f, 0.05f, tx + 0.50f, tt + 0.05f, tz + 0.06f, f0, seg: 14); p.Cyl(0.075f, 0.26f, tx + 0.50f, tt + 0.18f, tz + 0.06f, white, seg: 14); p.Cyl(0.08f, 0.04f, tx + 0.50f, tt + 0.25f, tz + 0.06f, clip, seg: 14); p.Cyl(0.03f, 0.10f, tx + 0.50f, tt + 0.36f, tz + 0.06f, k.Steel, seg: 8);
+        p.Trunk(0.52f, 0.26f, 0.34f, tx - 0.32f, 0.26f, tz, white.Darkened(0.12f), 3);
+        // cores in a rack against the west end, a bottle and its box beside them
+        float rx = -hw + 0.62f;
+        p.Box(0.86f, 0.08f, 0.36f, rx, 0.04f, hd + 0.28f, f0);
+        foreach (float s in Sides) p.Box(0.05f, 1.02f, 0.05f, rx + s * 0.40f, 0.52f, hd + 0.20f, f0);
+        foreach (float up in new[] { 0.38f, 0.90f }) p.Box(0.84f, 0.05f, 0.14f, rx, up, hd + 0.24f, f0);
+        for (int i = 0; i < 6; i++) { p.Cyl(0.05f, 1.06f, rx - 0.31f + i * 0.125f, 0.60f, hd + 0.27f, i % 3 == 1 ? white.Darkened(0.1f) : new Color(0.60f, 0.42f, 0.30f), seg: 10); p.Cyl(0.055f, 0.06f, rx - 0.31f + i * 0.125f, 1.10f, hd + 0.27f, i % 2 == 0 ? clip : f0, seg: 10); }
+        // the mast: two posts strapped together on a plate, the camera drum on top, the dish on its arm
+        float mx = -hw + 1.15f, mz = -0.30f;
+        p.Box(0.62f, 0.06f, 0.62f, mx, h + 0.03f, mz, f0);
+        foreach (float s in Sides) { p.Box(0.13f, 1.75f, 0.15f, mx + s * 0.11f, h + 0.90f, mz, f0); p.Beam(new Vector3(mx + s * 0.27f, h + 0.06f, mz + 0.24f), new Vector3(mx + s * 0.10f, h + 0.66f, mz + 0.05f), 0.05f, k.Steel); p.Box(0.05f, 1.7f, 0.04f, mx + s * 0.11f, h + 0.90f, mz + 0.09f, k.Steel); }
+        foreach (float up in new[] { 0.45f, 1.0f, 1.55f }) p.Box(0.40f, 0.07f, 0.20f, mx, h + up, mz, up == 1.0f ? clip : k.Steel);
+        p.Cyl(0.15f, 0.10f, mx, h + 1.83f, mz, f0, seg: 16); p.Cyl(0.13f, 0.32f, mx, h + 2.02f, mz, white, seg: 16); p.Cyl(0.135f, 0.09f, mx, h + 2.05f, mz, WorksBlack, seg: 16); p.Cyl(0.15f, 0.05f, mx, h + 2.20f, mz, f0, seg: 16);
+        p.Beam(new Vector3(mx - 0.1f, h + 1.25f, mz + 0.05f), new Vector3(mx - 0.34f, h + 1.25f, mz + 0.30f), 0.08f, f0);
+        var dish = new Basis(new Quaternion(Vector3.Up, new Vector3(-0.45f, 0.45f, 0.78f).Normalized())); Vector3 da = new(mx - 0.38f, h + 1.28f, mz + 0.36f);
+        p.Mesh(new CylinderMesh { TopRadius = 0.36f, BottomRadius = 0.08f, Height = 0.15f, RadialSegments = 20, Rings = 1 }, new Transform3D(dish, da), white);
+        p.Mesh(new CylinderMesh { TopRadius = 0.32f, BottomRadius = 0.32f, Height = 0.015f, RadialSegments = 20, Rings = 1 }, new Transform3D(dish, da + dish * new Vector3(0, 0.075f, 0)), white.Darkened(0.12f));
+        p.Mesh(new CylinderMesh { TopRadius = 0.02f, BottomRadius = 0.02f, Height = 0.22f, RadialSegments = 6, Rings = 1 }, new Transform3D(dish, da + dish * new Vector3(0, 0.17f, 0)), f0);
+        p.Mesh(new CylinderMesh { TopRadius = 0.04f, BottomRadius = 0.04f, Height = 0.05f, RadialSegments = 8, Rings = 1 }, new Transform3D(dish, da + dish * new Vector3(0, 0.29f, 0)), clip);
+        p.Lamp(0.045f, mx, h + 2.27f, mz, ViewStyle.Command.Beacon);
+        // the rest of the roof: a skylight, the weather post, a cable from the mast in orange clips, the hood's stack
+        p.Skylight(0.15f, h, -0.15f, 0.90f, 0.66f);
+        float px = hw - 0.72f, pz = -hd + 0.72f;
+        p.Box(0.24f, 0.05f, 0.24f, px, h + 0.025f, pz, f0); p.Cyl(0.03f, 0.75f, px, h + 0.40f, pz, k.Steel, seg: 8); p.Cyl(0.065f, 0.20f, px, h + 0.84f, pz, white, seg: 12); p.Cyl(0.07f, 0.04f, px, h + 0.80f, pz, f0, seg: 12); p.Cyl(0.075f, 0.03f, px, h + 0.95f, pz, f0, seg: 12);
+        p.AirUnit(hw - 0.98f, h, 0.42f, 0.50f);
+        p.Pipe(0.03f, clip.Darkened(0.1f), new Vector3(mx + 0.2f, h + 0.05f, mz - 0.2f), new Vector3(mx + 0.2f, h + 0.05f, -hd + 0.62f), new Vector3(px - 0.1f, h + 0.05f, -hd + 0.62f));
+        p.Cyl(0.09f, 0.34f, -hw + 0.62f, h + 0.17f, 0.62f, k.Steel, seg: 12); p.Cyl(0.13f, 0.06f, -hw + 0.62f, h + 0.37f, 0.62f, f0, topR: 0.05f, seg: 12);
+        p.Layer = KitParts.Layers.Body;
+    }
 }
