@@ -96,6 +96,13 @@ public static class Rooms
         return -1;
     }
 
+    /// <summary>Another colony: its rooms and sites may have the last one's names, and its people the last one's numbers.</summary>
+    public static void Clear()
+    {
+        s_rooms.Clear(); s_yards.Clear();
+        s_who = Array.Empty<(Room?, int, string, CrewDoing)>(); s_builds = Array.Empty<(Yard?, int, float)>();
+    }
+
     /// <summary>On a layout change: every room's places in the world. Who holds one keeps it if it is still there.</summary>
     public static void Build(IEnumerable<(string Id, Model Model, Transform3D World)> buildings)
     {
@@ -117,13 +124,11 @@ public static class Rooms
     /// <summary>Once a frame for colonist c: true when their place has changed (or they have just got or lost one).</summary>
     public static bool Settle(CrewMemberSnap c, int crew, bool walking)
     {
-        if (s_who.Length != crew)
+        if (s_who.Length < crew)   // newcomers go at the end; nobody else loses their chair to them
         {
-            foreach (var r in s_rooms.Values) Array.Fill(r.Holder, -1);
-            s_who = new (Room?, int, string, CrewDoing)[crew];
-            for (int k = 0; k < crew; k++) s_who[k] = (null, -1, "", CrewDoing.Dead);
-            foreach (var y in s_yards.Values) Array.Fill(y.Holder, -1);
-            s_builds = new (Yard?, int, float)[crew];
+            int had = s_who.Length;
+            Array.Resize(ref s_who, crew); Array.Resize(ref s_builds, crew);
+            for (int k = had; k < crew; k++) s_who[k] = (null, -1, "", CrewDoing.Dead);
         }
         int i = c.Index;
         if ((uint)i >= (uint)crew) return false;
