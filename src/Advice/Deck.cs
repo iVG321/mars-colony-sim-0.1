@@ -103,13 +103,13 @@ public static partial class Deck
         var (o2, co2, total, rooms) = Air(s);
         bool airO2 = f?.AirCell != "co2", airCo2 = f?.AirCell == "co2";   // the clock sits on the cell that tripped it
         string airAux = airO2 ? Clock(f?.AirSols, "out") : "";
-        cells.Add(new StripCell("o2", Up(InCell(s, "o2"), 0, "CABIN O₂"), o2 is { } a ? Num(a, "0.0") : "–", "kPa", "", "", airAux, airO2 ? ClockTone(f?.AirSols) : Tone.Calm, new[]
+        cells.Add(new StripCell("o2", Up(InCell(s, "o2"), 0, "CABIN O₂"), o2 is { } a ? Num(a, "0.0") : "–", "kPa", "", "", airAux, airO2 ? ClockTone(f?.AirSols) : Tone.Calm, new List<DeckRow>
         {
             new DeckRow("Lowest room O₂", o2 is { } lo ? string.Format(Inv, "{0:0.0} kPa", lo) : "no rooms"),
             new DeckRow("Cabin pressure", total is { } p ? string.Format(Inv, "{0:0.0} kPa", p) : "–"),
             new DeckRow("Pressurised rooms", rooms.ToString(Inv)),
             new DeckRow("Air clock", f == null ? "running…" : airO2 && f.AirSols is { } av ? $"{Sols(av)}: {f.AirWhat}" : $"clear for {f.HorizonSols:0} sols", airO2 ? ClockTone(f?.AirSols) : Tone.Calm),
-        }));
+        }.Concat(ToppedUpRows(s, f, data)).ToList()));
         cells.Add(new StripCell("co2", Up(InCell(s, "co2"), 0, "CABIN CO₂"), co2 is { } c ? Num(c, "0.00") : "–", "kPa", "", "", airCo2 ? Clock(f?.AirSols, "over the line") : "", airCo2 ? ClockTone(f?.AirSols) : Tone.Calm, new[]
         {
             new DeckRow("Highest room CO₂", co2 is { } hi ? string.Format(Inv, "{0:0.00} kPa", hi) : "no rooms"),
@@ -673,6 +673,17 @@ public static partial class Deck
     public static string Cdeg(double k) => string.Format(Inv, "{0:0.0} °C", k - 273.15);
 
     // ---- helpers ----------------------------------------------------------------------------------------------------
+
+    /// <summary>The stock (resources.json runs_out_cell "o2": the buffer gas) the cabin air is topped up with, all tanks together, and which way it goes.</summary>
+    static IEnumerable<DeckRow> ToppedUpRows(ColonySnapshot s, ForecastSnapshot? f, GameData data)
+    {
+        if (s.Stores.FirstOrDefault(y => y.Capacity > 0 && data.Resources.TryGetValue(y.Resource, out var rd) && rd.RunsOutCell == "o2") is not { } x) yield break;
+        var t = f?.StockTrends.FirstOrDefault(y => y.Resource == x.Resource);
+        Tone tone = t?.OutSols is { } at ? (Tone)Math.Min((int)Tone.Warning, (int)LeadTone(at, data)) : Tone.Calm;
+        yield return new DeckRow($"{x.Name} in tanks", string.Format(Inv, "{0} of {1}", Kg1(x.Level), Mass(x.Capacity)), tone);
+        yield return new DeckRow($"{x.Name} trend", t == null ? "running…" : t.OutSols is <= 1e-9 ? "none left" : t.OutSols is { } left ? $"runs out in {Sols(left)}"
+            : Math.Abs(t.KgSol) < 0.05 ? "steady" : string.Format(Inv, "{0:+0.0;−0.0} kg a sol", t.KgSol), tone);
+    }
 
     static Dictionary<string, StoreSnap> Stores(ColonySnapshot s)
     {

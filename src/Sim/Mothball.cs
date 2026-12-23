@@ -163,7 +163,7 @@ public sealed partial class Colony
         if (k < 0 && !CanStore(b)) return null;
         if (k < 0) return new RoomStoreSnap(RoomStage.InUse, 0, 0, BunksLacking(b), false);
         double pa = RoomPa(b), share = pa / Math.Max(1, SitePa(M.BSite[b]));
-        if (_moOpen[k]) return new RoomStoreSnap(RoomStage.Opening, share, 0, 0, false);
+        if (_moOpen[k]) return new RoomStoreSnap(RoomStage.Opening, share, 0, 0, false) { Fill = RefillPicture(b) };
         if (!M.BShut[b]) return new RoomStoreSnap(RoomStage.Leaving, share, 0, 0, false);
         var (left, full) = LeftToPump(b);
         return new RoomStoreSnap(left > 1e-6 ? RoomStage.Pumping : RoomStage.Closed, share, left, 0, full);

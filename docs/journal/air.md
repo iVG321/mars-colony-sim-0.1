@@ -64,3 +64,14 @@ is air/01-air-row-software-gl.jpg.
   come only on pads (start_4crew gets one oxygen unit and one processor).
 - No tier-2 atmosphere processor (old two-train upgrade): two tiers are enough for buffer gas.
 - The crew quarters' O2 generator is 3.4 kg/day, its note says "twice the draw of its four bunks" but four crew draw 3.36.
+
+## Buffer gas you can read (12-23)
+
+Ivo, in play: the processor ran, its card said 0 kg, and nothing said how much the colony had or how far a filling room was. Every tank is on
+one pipe and new gas goes where there is most space, so a processor's own bottle says nothing about the colony.
+
+- A small building's HOLDS shows "Colony total" under its own tank (any pooled resource).
+- The CABIN O₂ hover has the buffer gas in the tanks and its trend from the forecast (`StockTrends`).
+- A room taking air (`RefillSnap`: a mended hole, a closed room opened) has an AIR GOING IN column: filled %, time left, each gas still to go in, and
+  what the tanks are short of. Its map tag says "Filling with air, 33%" instead of "Hull holed".
+- Empty tanks do not stall a refill: the rooms next door give the rest (checked with no buffer gas at the start: open after 8.7 h, against 5.4 h).
