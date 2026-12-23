@@ -119,10 +119,13 @@ public sealed class DriveMap
     public bool Blocked(double x, double y)
     {
         int c = World.CellAt(x, y);
-        if (c < 0) return true;
-        if ((World.Kind[c] >= (byte)GroundKind.Boulder || World.Slope[c] > MaxSlopeDeg * 4) && !Land.Levelled(x, y)) return true;
+        if (c < 0 || Rough(c, x, y)) return true;
         return (_bldg[c >> 6] >> (c & 63) & 1) != 0;   // in a building's box (rastered on the same cells, a cell's worth coarser than the box)
     }
+
+    bool Rough(int c, double x, double y) => (World.Kind[c] >= (byte)GroundKind.Boulder || World.Slope[c] > MaxSlopeDeg * 4) && !Land.Levelled(x, y);
+    /// <summary>Blocked by the ground itself, buildings aside.</summary>
+    public bool Rough(double x, double y) => World.CellAt(x, y) is var c && (c < 0 || Rough(c, x, y));
 
     /// <summary>A straight line on the coarse grid with every cell open.</summary>
     public bool CoarseClear(double x0, double y0, double x1, double y1)
@@ -461,14 +464,23 @@ public static class RoutePlanner
             for (int k = 1; k <= n; k++) b.Add(start.X - cx * reverseFirst * k / n, start.Y - cy * reverseFirst * k / n, start.H, true);
             b.Off = n;
         }
+        else Leave(map, car, b);
         // a point nobody can stand on is moved to the open ground beside it; with none that near it is passed by
         var stops = new List<Stop>();
         for (int p = 0; p < points.Count; p++)
             if (map.Spot(points[p].X, points[p].Y, car.Pass) is { } at) stops.Add(new Stop { X = at.X, Y = at.Y, Point = p });
         var stops0 = stops.ToArray();
         if (dock is { } d)
-            // the pad: stage a turn radius and a half out from the lane's mouth on its line
-            stops.Add(new Stop { X = d.MouthX - Math.Cos(d.Bay.H) * car.R * 1.5, Y = d.MouthY - Math.Sin(d.Bay.H) * car.R * 1.5, Point = -1 });
+        {
+            // the pad: stage a turn radius and a half out from the lane's mouth on its line, nearer where something stands there
+            var (sx, sy) = (d.MouthX, d.MouthY);
+            for (double r = 1.5; r > 0; r -= 0.5)
+            {
+                var (x, y) = (d.MouthX - Math.Cos(d.Bay.H) * car.R * r, d.MouthY - Math.Sin(d.Bay.H) * car.R * r);
+                if (map.Spot(x, y, 0) != null) { (sx, sy) = (x, y); break; }
+            }
+            stops.Add(new Stop { X = sx, Y = sy, Point = -1 });
+        }
         var passed = new int[points.Count];
         Array.Fill(passed, -1);
         bool there = Line(map, car, b, stops, passed, dock);
@@ -494,6 +506,34 @@ public static class RoutePlanner
             X = b.X.ToArray(), Y = b.Y.ToArray(), H = b.H.ToArray(), T = b.T.ToArray(), E = b.E.ToArray(),
             Reached = reached, PassedAt = passed, Through = dock != null ? docks : points.Count == 0 || there, Docks = docks, Length = b.Len,
         };
+    }
+
+    /// <summary>Something was built on the vehicle, or closer than the berth a route keeps: it leaves that berth first, the shortest way over
+    /// ground it can drive.</summary>
+    static void Leave(DriveMap map, Car car, Builder b)
+    {
+        var p = b.Last;
+        bool Free(double x, double y, double h) => !BodyBlocked(map, x, y, h, car.HalfW) && map.CoarseOpen(map.CoarseCell(x, y));
+        if (!BodyBlocked(map, p.X, p.Y, p.H, car.HalfW)) return;
+        double least = double.MaxValue, bestK = 0, bestM = 0; bool bestBack = false;
+        for (int mv = 0; mv < 6; mv++)
+        {
+            bool back = mv >= 3; double k = (mv % 3 - 1) / car.R;
+            var (x, y, h) = (p.X, p.Y, p.H);
+            for (double m = car.Step; m <= 4 * car.R && m * (back ? car.BackCost : 1) < least; m += car.Step)
+            {
+                (x, y, h) = Advance(x, y, h, k, back ? -car.Step : car.Step);
+                if (map.Rough(x, y)) break;
+                if (Free(x, y, h)) { least = m * (back ? car.BackCost : 1); (bestK, bestM, bestBack) = (k, m, back); break; }
+            }
+        }
+        for (double m = 0; m < bestM; m += car.Step)
+        {
+            var l = b.Last;
+            var (x, y, h) = Advance(l.X, l.Y, l.H, bestK, bestBack ? -car.Step : car.Step);
+            b.Add(x, y, h, bestBack);
+        }
+        b.Off = b.X.Count - 1;
     }
 
     /// <summary>Is a Dubins candidate clear for the vehicle (the pad's own lane counts as clear: data keeps it so)?</summary>
