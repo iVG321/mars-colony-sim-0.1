@@ -515,5 +515,8 @@ public sealed partial class BuildingLayer : Node3D
     /// <summary>The shared material for one model part (other layers draw models too: the landers).</summary>
     public static ShaderMaterial PartMaterial(ModelPart part) => Material(part, stateful: false);
 
+    /// <summary>The same for a thing that moves about (rovers): its dirt goes along with it.</summary>
+    public static ShaderMaterial RoverMaterial() => Material(new ModelPart(new BoxMesh(), Transform3D.Identity, null, PartLayer.Trim, 0f) { Moves = new Hinge("rover", null, Vector3.Zero, Basis.Identity) }, stateful: false);
+
     public static ShaderMaterial VertexMaterial() => Material(new ModelPart(new BoxMesh(), Transform3D.Identity, null, PartLayer.Trim, 0f), stateful: false);
 }

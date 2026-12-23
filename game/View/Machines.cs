@@ -59,6 +59,9 @@ public sealed class Machines
     public Keys RoomDoor = null!, PortCover = null!;
     public float CoverUpDeg, VentFrom, VentTo, VentPerS, BlinkS;
 
+    /// <summary>How rovers ride and what their wheels throw up.</summary>
+    public readonly VehicleLayer.RideRule Ride;
+
     readonly Dictionary<string, Group[]> _byModel = new(StringComparer.Ordinal);
     readonly float _standsBelow, _slowest, _tipMs, _mostTurnsS;
 
@@ -198,6 +201,16 @@ public sealed class Machines
         RoomDoor = KeysOf(lk.GetProperty("room_door")) ?? throw new InvalidDataException("machines.json airlock: room_door needs keys at rising shares");
         PortCover = KeysOf(lk.GetProperty("port_cover")) ?? throw new InvalidDataException("machines.json airlock: port_cover needs keys at rising shares");
         CoverUpDeg = Num(lk, "cover_up_deg", 165); VentFrom = Num(lk, "vent_from", 0.5f); VentTo = Num(lk, "vent_to", 0.6f); VentPerS = Num(lk, "vent_per_s", 20); BlinkS = Num(lk, "blink_s", 0.8f);
+        var ve = root.GetProperty("vehicles");
+        float Of(string key) => ve.TryGetProperty(key, out var e) ? e.GetSingle() : throw new InvalidDataException($"machines.json vehicles has no '{key}'");
+        Ride = new VehicleLayer.RideRule
+        {
+            MostTurnsS = Of("most_turns_s"), WheelUpM = Of("wheel_up_m"), WheelDownM = Of("wheel_down_m"), StoneM = Of("stone_m"), StoneEveryM = Of("stone_every_m"), WheelS = Of("wheel_s"),
+            SwayHz = Of("sway_hz"), SwayDamp = Of("sway_damping"), SquatDeg = Of("squat_deg"), SquatMostDeg = Of("squat_most_deg"), LeanDeg = Of("lean_deg"), LeanMostDeg = Of("lean_most_deg"),
+            BoardM = Of("board_m"), SteerMostDeg = Of("steer_most_deg"), TowMostDeg = Of("tow_most_deg"),
+            DustEveryM = Of("dust_every_m"), DustFullMs = Of("dust_full_m_s"), DustLeast = Of("dust_least"), DustOnRoad = ve.GetProperty("dust_by_ground").EnumerateArray().Select(e => e.GetSingle()).ToArray(),
+            DustUp = Of("dust_up"), DustBack = Of("dust_back"), DustSide = Of("dust_side"), DustLifeS = Of("dust_life_s"), DustSizeM = Of("dust_size_m"), DustGrow = Of("dust_grow"), DustThick = Of("dust_thick"),
+        };
         foreach (var m in root.GetProperty("machines").EnumerateObject()) _byModel[m.Name] = m.Value.EnumerateArray().Select(g => ReadGroup(m.Name, g)).ToArray();
     }
 

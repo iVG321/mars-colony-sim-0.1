@@ -24,7 +24,6 @@ public sealed partial class FxLayer : Node3D
     int _next;
     bool _any;
     readonly RandomNumberGenerator _rng = new() { Seed = 5 };
-    readonly Dictionary<string, Vector3> _wheels = new(StringComparer.Ordinal);   // where each vehicle last threw dust
     double _ventDue, _sparkDue;
 
     public override void _Ready()
@@ -59,31 +58,19 @@ public sealed partial class FxLayer : Node3D
     double _blastDue;
 
     /// <param name="dt">View seconds since the last frame: 0 while the game is paused.</param>
-    public void Draw(ColonySnapshot s, double t, double dt, BuildingLayer buildings, LockLayer locks, CrewLayer crew, Vector3 focus, float viewM)
+    public void Draw(ColonySnapshot s, double t, double dt, BuildingLayer buildings, LockLayer locks, VehicleLayer rovers, CrewLayer crew, Vector3 focus, float viewM)
     {
         bool near = viewM < HideBeyondM;
         _node.Visible = near && _any;
-        if (!near) { _wheels.Clear(); return; }
+        if (!near) return;
         float reach = Mathf.Max(NearM, viewM * 1.6f), reach2 = reach * reach;
         if (dt > 0)
         {
-            foreach (var v in s.Vehicles)
-            {
-                if (!v.Moving) { _wheels.Remove(v.Id); continue; }
-                var xf = VehicleLayer.WorldOf(v, t);
-                if (!_wheels.TryGetValue(v.Id, out var was) || was.DistanceSquaredTo(xf.Origin) > 900) { _wheels[v.Id] = xf.Origin; continue; }
-                float went = was.DistanceTo(xf.Origin);
-                if (went < 1.3f || xf.Origin.DistanceSquaredTo(focus) > reach2) { if (went >= 1.3f) _wheels[v.Id] = xf.Origin; continue; }
-                int n = Math.Min(6, (int)(went / 1.3f));
-                for (int k = 0; k < n; k++)
-                    foreach (float side in new[] { -1f, 1f })
-                    {
-                        // thin air: the fines fly up and fall back in low sheets, no billowing cloud
-                        var at = was.Lerp(xf.Origin, (k + R(0, 1)) / n) + xf.Basis * new Vector3(-(float)v.LengthM * 0.42f, 0.15f, side * (float)v.WidthM * 0.42f);
-                        Add(What.Dust, at, -xf.Basis.X * R(0.3f, 1.1f) + new Vector3(R(-0.25f, 0.25f), R(0.35f, 0.9f), R(-0.25f, 0.25f)), R(1.6f, 3.0f), R(0.25f, 0.45f), R(0.35f, 0.7f), R(0.20f, 0.34f));
-                    }
-                _wheels[v.Id] = xf.Origin;
-            }
+            // thin air: what the wheels throw flies up and falls back in low sheets, no billowing cloud (VehicleLayer.Ride)
+            var q = Machines.Book.Ride;
+            foreach (var k in rovers.Kicks)
+                if (k.At.DistanceSquaredTo(focus) < reach2)
+                    Add(What.Dust, k.At, k.Go, q.DustLifeS * R(0.7f, 1.3f), q.DustSizeM * R(0.7f, 1.3f), q.DustGrow * R(0.7f, 1.3f), q.DustThick * R(0.7f, 1.3f) * (0.4f + 0.6f * k.Hard));
             _ventDue -= dt;
             if (_ventDue <= 0)
             {

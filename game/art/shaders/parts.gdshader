@@ -110,7 +110,7 @@ void vertex() {
     mnrm = NORMAL;
     wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-    height = wpos.y - mix(0.0, INSTANCE_CUSTOM.a, stateful);
+    height = mix(loose > 0.5 ? VERTEX.y : wpos.y, wpos.y - INSTANCE_CUSTOM.a, stateful);
 }
 
 // what a display shows: a header, then a graph, a row of bars, a plan or a table, by the screen's own number. p: the place on it, metres from

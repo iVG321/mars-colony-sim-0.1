@@ -18,6 +18,19 @@
     "blink_s": 0.8
   },
 
+  "vehicles": {
+    "_note": "How a rover rides. Lengths in metres, times in seconds as they pass on screen (a rover covers far more ground on screen than its real 1.4 m/s, because the clock runs fast), so all of it is a lever set by eye.",
+    "most_turns_s": 3,
+    "wheel_up_m": 0.10, "wheel_down_m": 0.18, "wheel_s": 0.05,
+    "stone_m": 0.13, "stone_every_m": 1.7,
+    "sway_hz": 1.5, "sway_damping": 0.32,
+    "squat_deg": 0.10, "squat_most_deg": 3.5, "lean_deg": 0.12, "lean_most_deg": 4,
+    "board_m": 0.03, "steer_most_deg": 32, "tow_most_deg": 60,
+    "_dust": "Off the wheels, by the metre driven. dust_full_m_s is a real speed: slower throws less, under dust_least of a full puff nothing. dust_by_ground: loose ground, wheel prints, a beaten track, a road.",
+    "dust_every_m": 0.9, "dust_full_m_s": 0.23, "dust_least": 0.08, "dust_by_ground": [1, 0.8, 0.45, 0.25],
+    "dust_up": 1.1, "dust_back": 1.6, "dust_side": 0.45, "dust_life_s": 2.2, "dust_size_m": 0.34, "dust_grow": 0.6, "dust_thick": 0.38
+  },
+
   "machines": {
     "wind_turbine": [
       { "by": "wind", "start_s": 6, "stop_s": 10, "parts": { "rotor": { "turn": [0, 0, 1] } } }
