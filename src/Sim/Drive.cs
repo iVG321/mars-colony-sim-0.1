@@ -374,6 +374,7 @@ public readonly record struct DockTarget(Pose Bay, double MouthX, double MouthY)
 /// </summary>
 public static class RoutePlanner
 {
+    public static int CS, CF, CL, CLn; public static double MsSearch, MsLane, MsWay, MsFollow;
     /// <summary>The bay pose of a dock building at (x, y) turned rot (deg clockwise): the bay is the north bay_m of its footprint before the turn,
     /// the lane the rest; a vehicle stands in the bay facing north before the turn.</summary>
     public static DockTarget DockOf(BuildingDef pad, double x, double y, double rot)
@@ -390,7 +391,7 @@ public static class RoutePlanner
     public sealed class Car
     {
         public double Speed, ReverseSpeed, R, HalfW, LookAhead, MassKg, Crr, Eff, AuxW, G;
-        public double Step, Pursuit, Arrive, MaxLeg, StuckM, ShuntAhead, ShuntBack, BackCost, GearM, DockLook; public int Arcs, Replans, ShuntStates;
+        public double Step, Pursuit, Arrive, MaxLeg, StuckM, ShuntAhead, ShuntBack, BackCost, GearM, DockLook; public int Arcs, Replans, ShuntStates, LegStates;
         /// <summary>Passing this near a route point counts as having been there: its radar's strip, or rules.route_pass_m without one.</summary>
         public double Pass;
         /// <summary>A route point this near ground the leg has driven already needs no going back to (rules.route_pass_m).</summary>
@@ -415,7 +416,7 @@ public static class RoutePlanner
             Step = rules.Need("step_m"); Pursuit = rules.Need("pursuit_m"); Arrive = rules.Need("arrive_m");
             MaxLeg = rules.Need("max_leg_m"); Arcs = Math.Max(3, (int)rules.Need("arc_count")) | 1;
             StuckM = rules.Need("stuck_m"); Replans = (int)rules.Need("stuck_replans");
-            ShuntAhead = rules.Need("shunt_ahead_m"); ShuntStates = (int)rules.Need("shunt_states"); ShuntBack = rules.Need("shunt_back_m");
+            ShuntAhead = rules.Need("shunt_ahead_m"); ShuntStates = (int)rules.Need("shunt_states"); LegStates = (int)rules.Need("shunt_leg_states"); ShuntBack = rules.Need("shunt_back_m");
             BackCost = rules.Need("back_cost"); GearM = rules.Need("gear_change_m"); DockLook = rules.Need("dock_look_m");
             RingM = 2 * Math.PI * R * rules.Need("ring_factor"); Seen = rules.Need("route_pass_m"); Pass = v.Sensor("ground_radar") is { } radar ? radar.Need("strip_m") : Seen;
             RoadGain = rules.Need("road_gain"); TrackStage = (int)rules.Need("track_stage");
@@ -433,6 +434,8 @@ public static class RoutePlanner
         public double Len;
         /// <summary>The point where the drive proper begins: off the bay.</summary>
         public int Off;
+        /// <summary>Places the shunting searches have looked at so far this leg (rules.shunt_leg_states).</summary>
+        public int Looked;
         readonly Car _c; readonly Land _w;
         public readonly RoadsSnap? Roads;
         public Builder(Car c, Land w, Pose p, RoadsSnap? roads) { _c = c; _w = w; Roads = roads; X.Add(p.X); Y.Add(p.Y); H.Add(p.H); T.Add(0); E.Add(0); }
@@ -552,7 +555,8 @@ public static class RoutePlanner
         foreach (var q in path)
         {
             double t = ll > 0 ? ((q.X - d.MouthX) * lx + (q.Y - d.MouthY) * ly) / ll : 0;
-            if (t >= -0.05 && t <= 1.05) continue;
+            // the lane itself only: without the sideways limit, anything level with it was clear, however far off (rocks and rooms 30 m away)
+            if (t >= -0.05 && t <= 1.05 && Math.Abs((q.X - d.MouthX) * ly - (q.Y - d.MouthY) * lx) <= 2 * halfW * Math.Sqrt(ll)) continue;
             if (BodyBlocked(map, q.X, q.Y, q.H, halfW)) return false;
         }
         return true;
@@ -611,8 +615,8 @@ public static class RoutePlanner
             {
                 var s = stops[k];
                 var p = k == at ? (b.Last.X, b.Last.Y) : (stops[k - 1].X, stops[k - 1].Y);
-                var way = k == at ? Way(map, car, b.Roads, p.X, p.Y, s.X, s.Y, s.Point < 0, closed) : s.Way ??= Way(map, car, b.Roads, p.X, p.Y, s.X, s.Y, s.Point < 0, null);
-                if (way == null)
+                var _w=System.Diagnostics.Stopwatch.StartNew(); var way = k == at ? Way(map, car, b.Roads, p.X, p.Y, s.X, s.Y, s.Point < 0, closed) : s.Way ??= Way(map, car, b.Roads, p.X, p.Y, s.X, s.Y, s.Point < 0, null);
+                MsWay+=_w.Elapsed.TotalMilliseconds; if (way == null)
                 {
                     // no way to it at all: the line goes on without it (what comes after is asked for again from the stop before)
                     if (k == stops.Count - 1 && s.Point < 0) break;
@@ -629,7 +633,7 @@ public static class RoutePlanner
                 stops.RemoveAt(at); stops[at].Way = null; Stretch(at, from);
                 continue;
             }
-            var end = Follow(map, car, b, guide, stops, dock, (stop, index) => { been.Push((from, stops[stop].Point)); passed[stops[stop].Point] = index; Stretch(stop + 1, index); });
+            CF++; var end = Follow(map, car, b, guide, stops, dock, (stop, index) => { been.Push((from, stops[stop].Point)); passed[stops[stop].Point] = index; Stretch(stop + 1, index); });
             if (end.Ok) return true;
             if (end.Ring >= 0 && passed.Any(k => k > end.Ring))
             {
@@ -753,7 +757,7 @@ public static class RoutePlanner
                 {
                     // home: onto the lane as soon as a clear way in without going round shows, at the latest from the staging point
                     bool stage = dg <= car.R;
-                    if ((stage || step % 4 == 0 && Dist(p.X, p.Y, d.MouthX, d.MouthY) <= car.DockLook) && LaneIn(map, car, b, d, start, stage)) return (true, 0, -1);
+                    if (stage || step % 4 == 0 && Dist(p.X, p.Y, d.MouthX, d.MouthY) <= car.DockLook) { var _l=System.Diagnostics.Stopwatch.StartNew(); bool okk=LaneIn(map, car, b, d, start, stage); MsLane+=_l.Elapsed.TotalMilliseconds; CL++; if(stage)CLn++; if(okk) return (true,0,-1); }
                     if (stage) return (false, b.X.Count - 1, -1);
                 }
                 else
@@ -881,9 +885,12 @@ public static class RoutePlanner
     /// th if one is given (dock: a lane's mouth): a search over place and heading (hybrid A*, Dolgov et al. 2010), led by the distance over the
     /// fine cells and the turning left to do, and ending on a clear Dubins path onto the spot lined up wherever one shows. Backing
     /// costs back_cost times the metres and a change of gear gear_change_m. On success the route is cut back to at and the moves are added;
-    /// false changes nothing.</summary>
+    /// false changes nothing. A leg's searches share rules.shunt_leg_states (the run onto a pad's lane may go to twice
+    /// that, so it can still get home): past it, a stuck vehicle goes round or leaves the point out.</summary>
     static bool Search(DriveMap map, Car car, Builder b, int at, double tx, double ty, double? th, double near, DockTarget? dock = null)
     {
+        if (b.Looked >= (dock == null ? car.LegStates : 2 * car.LegStates)) return false;
+        var _sw=System.Diagnostics.Stopwatch.StartNew(); CS++;
         var from = new Pose(b.X[at], b.Y[at], b.H[at]);
         var w = map.World;
         double cell = w.CellM;
@@ -955,6 +962,7 @@ public static class RoutePlanner
                 open2.Enqueue(nodes.Count - 1, g + Left(nc, h));
             }
         }
+        b.Looked += done.Count; MsSearch+=_sw.Elapsed.TotalMilliseconds;
         if (found < 0 && tail == null) return false;
         if (found < 0) found = tailFrom; else tail = null;
         var way = new List<int>();

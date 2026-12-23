@@ -31,7 +31,14 @@ Ivo: "also it got stuck in a doom loop", then "haha now hes stuck in a different
 - Hint bot with a daily rover trip to sol 300, normal and tight start: 0 deaths, ledgers balanced, no trip that could not get through.
 - Picture: `docs/shots/rover-loop/before-after.jpg`.
 
+## Review fixes (2026-12-23)
+- Planning could take 40 s on a route drawn into a tight spot (a search at every point), the sim waiting on it. All of a leg's searches now
+  share `shunt_leg_states` (the run onto the pad's lane may go to twice that): worst of 4,500 random routes 2 s, the same points reached.
+- The run onto a pad's lane counted anything level with the lane as clear, however far to the side (an older bug): rovers drove over rocks and
+  through rooms there. Only the lane itself now.
+- At 10x with 1,000 people and six vehicles sent out together the worst tick was 30 ms.
+
 ## Open
-- Planning a leg takes 15 to 25 ms on average, 0.5 s at worst (10 and 0.14 on main), off the sim's thread. At 10x the longest may hold a tick.
+- Planning a leg mostly takes under 0.2 s, off the sim's thread; a route scribbled into rocks can take 1 to 2 s and hold the sim at 10x.
 - A loop drawn wider than `ring_factor` tightest circles is driven as drawn. A line scribbled over itself still makes a tangle, driven once.
 - The scout route tool (undo, finishing with the mouse, the Survey button) is the next job.
