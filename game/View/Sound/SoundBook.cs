@@ -35,9 +35,14 @@ public sealed class SoundBook
     readonly Dictionary<string, float> _mix = new(StringComparer.Ordinal);
     readonly int[] _events = new int[Enum.GetValues<LogKind>().Length];
     readonly int[] _needs = new int[Enum.GetValues<Tone>().Length];
-    public int Wind, Storm, Room, Site, Hole, Vehicle, Ship;
+    public int Wind, Storm, Room, Hole, Vehicle, Ship;
     public float[] AgainS = Array.Empty<float>();
     public float AgainGain, QuietS;
+
+    /// <summary>The jobs heard on a building site: each with its weight at the start of the work and at its end.</summary>
+    public (int Sound, float Early, float Late)[] SiteJobs = Array.Empty<(int, float, float)>();
+    public float SiteAgain, SitePauseFrom, SitePauseTo, SiteBusy, SiteLevelDb, SiteApartS;
+    public int SiteMost;
 
     /// <summary>A sound's place in Sounds, or -1.</summary>
     public int Of(string id) => _index.GetValueOrDefault(id, -1);
@@ -69,7 +74,7 @@ public sealed class SoundBook
         int Sound(JsonElement e) => b.Of(e.GetString()!) is var i and >= 0 ? i : throw new InvalidDataException($"sounds.json: there is no sound '{e.GetString()}'");
         var beds = root.GetProperty("beds");
         b.Wind = Sound(beds.GetProperty("wind")); b.Storm = Sound(beds.GetProperty("storm")); b.Room = Sound(beds.GetProperty("room"));
-        b.Site = Sound(root.GetProperty("site")); b.Hole = Sound(root.GetProperty("hole")); b.Vehicle = Sound(root.GetProperty("vehicle")); b.Ship = Sound(root.GetProperty("ship"));
+        b.Hole = Sound(root.GetProperty("hole")); b.Vehicle = Sound(root.GetProperty("vehicle")); b.Ship = Sound(root.GetProperty("ship"));
         b.Standard = root.GetProperty("standard").GetInt32();
         foreach (var p in root.GetProperty("groups").EnumerateObject())
         {
@@ -86,6 +91,10 @@ public sealed class SoundBook
         }
         foreach (var p in root.GetProperty("buildings").EnumerateObject()) b._buildings[p.Name] = Sound(p.Value);
         foreach (var p in root.GetProperty("vehicles").EnumerateObject()) b._vehicles[p.Name] = Sound(p.Value);
+        var site = root.GetProperty("site_work");
+        b.SiteJobs = site.GetProperty("jobs").EnumerateObject().Select(p => (b.Of(p.Name) is var i and >= 0 ? i : throw new InvalidDataException($"sounds.json: there is no sound '{p.Name}'"), Num(p.Value, "early", 1), Num(p.Value, "late", 1))).ToArray();
+        b.SiteAgain = Num(site, "again", 1); b.SitePauseFrom = site.GetProperty("pause_s")[0].GetSingle(); b.SitePauseTo = site.GetProperty("pause_s")[1].GetSingle();
+        b.SiteBusy = Num(site, "busy", 0); b.SiteLevelDb = Num(site, "level_db", 0); b.SiteApartS = Num(site, "apart_s", 0); b.SiteMost = (int)Num(site, "most", 3);
         Array.Fill(b._events, -1); Array.Fill(b._needs, -1);
         foreach (var p in root.GetProperty("events").EnumerateObject())
             b._events[Enum.TryParse<LogKind>(p.Name, out var k) ? (int)k : throw new InvalidDataException($"sounds.json: the log has no '{p.Name}'")] = Sound(p.Value);
