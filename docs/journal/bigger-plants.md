@@ -13,7 +13,7 @@ new rooms.
 | | Makes | Power | At work | Built from |
 |---|---|---|---|---|
 | Smelter | 0.4 kg/h of steel | 2.7 kW, 6.75 kWh/kg | 2 | Earth kit, 1.5 t of regolith |
-| **Steelworks** | 4 kg/h | 20 kW, 5 kWh/kg | 6 | 350 kg of parts, 1.2 t of bricks, 4 t of regolith |
+| **Steelworks** | 4 kg/h | 20 kW, 5 kWh/kg | 6 | 250 kg of parts, 1.2 t of bricks, 4 t of regolith |
 | Atmosphere processor | 2.6 kg of gas a sol | 1 kW, 9.3 kWh/kg | - | Earth kit |
 | Gas works | 26 kg a sol | 6 kW, 5.7 kWh/kg | 4 | 600 kg of parts, 800 of bricks, 40 of polymer |
 | **Buffer gas plant** | 250 kg a sol | 48 kW, 4.8 kWh/kg | 12 | 1.5 t of parts, 2 t of bricks, 80 kg of polymer |
@@ -34,3 +34,8 @@ marked so in the data.
 - Offers the gas plant when a room waits for more gas than the depot has to sell. He may now offer a plant whose parts are still being made. Before,
   all of it had to lie in the racks at once, which hold 500 kg of parts, so he never offered even the gas works.
 - "Slag heap full" is not said while a steelworks tips it.
+- The spares plan and the steel goals count any plant that does the job. Before, once the outgrown smelter was stripped, he bought a new one, placed it
+  and stripped it again (seen at sol 204).
+
+![Steelworks](../shots/bigger-plants/steelworks.jpg)
+![Buffer gas plant](../shots/bigger-plants/buffer-gas-plant.jpg)

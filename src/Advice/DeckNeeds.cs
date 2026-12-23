@@ -271,7 +271,7 @@ public static partial class Deck
         double kw = d.Parts.Where(p => p.Type == PartType.Converter).Sum(p => p.In.Where(x => x.Resource == "power").Sum(x => x.PerSecond)) / 1000;
         double firm = at.S.Buildings.Where(b => b.Work == null && !b.Off && at.Data.Buildings.ContainsKey(b.Kind)).Sum(b => at.Data.Buildings[b.Kind].Parts
             .Where(p => p.Type == PartType.Generator && p.Law is not ("solar" or "wind")).Sum(p => p.Get("rated_kw", 0)));
-        return kw <= at.Data.Hints.LeadPowerShare * firm || kw < 5;
+        return kw <= at.Data.Hints.LeadPowerShare * firm || kw < at.Data.Hints.LeadPowerFreeKw;
     }
 
     /// <summary>A Mars-made kind that can be started: a good part of its materials lies ready (hints.json lead_ready_share) and something here makes the rest,

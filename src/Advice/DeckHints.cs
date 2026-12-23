@@ -189,6 +189,8 @@ public static partial class Deck
                     break;
                 }
                 if (def == null || (def.Place ?? def.Built) is not { } kind || placed.GetValueOrDefault(kind) >= (def.Built == kind ? def.Count : 1)) continue;
+                // something bigger makes it already (the smelter the steelworks outgrew stays gone)
+                if (def.Made is { } made && placed.Any(p => p.Value > 0 && data.Buildings.TryGetValue(p.Key, out var pd) && pd.Parts.Any(x => x.Type == PartType.Converter && x.Out.Any(o => o.Resource == made)))) continue;
                 string from = KitWaits(kind) ? (KitsWaiting(kind) > 1 ? $"{KitsWaiting(kind)} kits wait on the pad" : "its kit waits on the pad")
                     : data.Buildings.TryGetValue(kind, out var bd) && bd.Cost.Local.Count > 0 && bd.Cost.KitKg <= 0 ? "built from Mars materials" : "";
                 if (data.Buildings.TryGetValue(kind, out var gd) && gd.IsHome && SinksBattery(s, f, data, kind)) continue;   // a home the nights cannot pay for waits
