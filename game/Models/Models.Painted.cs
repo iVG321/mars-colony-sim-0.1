@@ -16,6 +16,7 @@ public static partial class Models
         ["fission_plant"] = FissionPlant,
         ["battery_bank"] = BatteryBank,
         ["amine_scrubber"] = AmineScrubber,
+        ["stack_skid"] = AtmosphereCabinet,   // Models.Outdoor.cs
         ["gas_tanks"] = GasRack,
         ["water_tank"] = WaterTankFarm,
         ["algae_tanks"] = AlgaeTubes,

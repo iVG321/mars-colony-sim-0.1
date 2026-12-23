@@ -33,10 +33,13 @@ New models are in `game/Models/Models.Painted.cs`. Each keeps the plan and size 
 | Gym | The same white barrel | After pressure_shell.png: lapped shells under orange straps, two extractor fans on its back |
 | Common room | The same white barrel | The square box with a wide glass lantern over the table, big windows, a dish, planters of rocks by the hatch |
 | Base, 1 to 3 | A smooth white block, two and three times as tall | A long box with cut corners and a glazed brow like a control tower's; ribs, hatches, grilles and panels down its sides. Each added deck stands a step back with a walkway and rail round it |
+| Atmosphere processor | A grey crate among loose parts | The painting: a white cabinet open on three gas bottles under a row of screens, a filter tower's grille, a radiator grille, the vent |
+| Supply works | Brown slabs on sticks | A long hall: white sheets, saw-tooth lights that shine at night, two furnaces under hoods with stacks, mills with screens, a gantry with a load on it, spares in crates |
+| Ice pipeline pump house | A box with a brown lid | A small cut-cornered house with a hatch and a warm window, the pump and its finned motor, the lagged line going into the ground |
 
 ## Next
 
-In this order: Slag heap, Supply works, Metal shop, Ice pipeline pump house, Storage yard, Atmosphere processor, Solar array, Greenhouses, Airlock, the rest beside the paintings. Then checks.
+In this order: Slag heap, Metal shop, Storage yard, Solar array, Greenhouses, Airlock, the rest beside the paintings. Then checks.
 
 The square rooms share `CabinHull` in `game/Models/Models.Cabins.cs`: a box with cut corners over the same low walls and doors as every other room. What a
 room hangs outside its walls belongs to its roof, so it goes away with the roof.

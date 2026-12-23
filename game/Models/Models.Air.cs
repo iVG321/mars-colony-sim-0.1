@@ -8,7 +8,7 @@ namespace MarsColony.View.Models;
 /// new here: the amine scrubber's outdoor box and the gas tank farm's cylinder row.</summary>
 public static partial class Models
 {
-    public enum AirForm { Oxygen, OxygenDouble, OxygenWorks, Atmosphere, GasWorks, AirPlant, WaterWorks }
+    public enum AirForm { Oxygen, OxygenDouble, OxygenWorks, GasWorks, AirPlant, WaterWorks }
 
     private static readonly Dictionary<(AirForm, float, float), ArrayMesh> AirBodies = new();
 
@@ -17,7 +17,6 @@ public static partial class Models
         "oxygen_unit" => AirForm.Oxygen,
         "oxygen_unit_twin" => AirForm.OxygenDouble,
         "oxygen_works" => AirForm.OxygenWorks,
-        "stack_skid" => AirForm.Atmosphere,
         "gas_works" => AirForm.GasWorks,
         "water_works" => AirForm.WaterWorks,
         _ => AirForm.AirPlant,
@@ -124,7 +123,6 @@ public static partial class Models
             case AirForm.Oxygen: OxygenUnitLook(p, w, d, false); break;
             case AirForm.OxygenDouble: OxygenUnitLook(p, w, d, true); break;
             case AirForm.OxygenWorks: OxygenWorksLook(p, w, d); break;
-            case AirForm.Atmosphere: AtmosphereLook(p, w, d, false); break;
             case AirForm.GasWorks: GasWorksLook(p, w, d); break;
             case AirForm.WaterWorks: WaterWorksLook(p, w, d, ViewStyle.Kit.Water); break;   // Models.Water.cs
             default: AirPlantLook(p, w, d); break;
@@ -331,71 +329,6 @@ public static partial class Models
     }
 
     // ---- the buffer-gas makers --------------------------------------------------------------------------------------------------------------------
-
-    // the processor's plan (2 x 2 m): the filter tower north-west, the compressor(s) along the west and south, the cold box centre, the membranes and the
-    // bottle(s) east, the radiator panel along the north edge (the twin's second along the east)
-    private static void AtmosphereLook(AirParts p, float w, float d, bool twin)
-    {
-        var s = ViewStyle.AirLook;
-        float deck = SteelBed(p, w, d);
-        // the dust filter tower, north-west: the cartridge, the louvred head
-        var ft = new Vector3(-w / 2 + 0.3f, deck, -d / 2 + 0.3f);
-        p.Cyl(0.18f, 1.1f, ft + new Vector3(0, 0.55f, 0), s.Filter, 14);
-        for (int i = 0; i < 5; i++) p.Cyl(0.19f, 0.03f, ft + new Vector3(0, 0.15f + i * 0.2f, 0), s.Steel, 14);
-        p.Cyl(0.26f, 0.22f, ft + new Vector3(0, 1.21f, 0), s.Shell, 14);
-        for (int i = 0; i < 3; i++) p.Cyl(0.27f, 0.025f, ft + new Vector3(0, 1.14f + i * 0.07f, 0), s.Dark, 14);
-        p.Cyl(0.3f, 0.05f, ft + new Vector3(0, 1.35f, 0), s.Dark, 14, top: 0.6f);
-        // the multistage compressor(s): a motor box and a staged drum, lying along the south edge
-        foreach (float zz in twin ? new[] { d / 2 - 0.25f, d / 2 - 0.68f } : new[] { d / 2 - 0.3f })
-        {
-            var c = new Vector3(-0.15f, deck + 0.22f, zz);
-            p.Box(new Vector3(0.36f, 0.36f, 0.32f), new Vector3(-w / 2 + 0.32f, deck + 0.18f, zz), s.Machine);
-            p.Cyl(0.17f, 0.7f, c, s.Machine, 12, Vector3.Right);
-            for (int b = 0; b < 3; b++) p.Cyl(0.185f, 0.05f, c + new Vector3(-0.28f + b * 0.28f, 0, 0), s.Dark, 12, Vector3.Right);   // the stages' flanges
-            p.Cyl(0.1f, 0.2f, c + new Vector3(0.45f, 0, 0), s.Steel, 10, Vector3.Right);
-        }
-        p.Strut(ft + new Vector3(0, 0.15f, 0.15f), new Vector3(-w / 2 + 0.32f, deck + 0.3f, d / 2 - 0.42f), 0.04f, s.Steel);
-        // the cold box: insulated white box, the cryocooler(s) standing on it (a finned reject head and the cold finger), the frost ring is a lamp part
-        var cb = new Vector3(0.1f, deck, -0.15f);
-        FramedCase(p, cb, 0.66f, 0.64f, 0.60f, s.Frost, 0.055f);
-        foreach (float xx in twin ? new[] { -0.14f, 0.16f } : new[] { 0f })
-        {
-            var cc = cb + new Vector3(xx, 0.64f, 0);
-            p.Cyl(0.08f, 0.32f, cc + new Vector3(0, 0.16f, 0), s.Gold, 12);
-            for (int f = 0; f < 4; f++) p.Cyl(0.12f, 0.025f, cc + new Vector3(0, 0.2f + f * 0.05f, 0), s.Fin, 12);
-            p.Cyl(0.1f, 0.06f, cc + new Vector3(0, 0.38f, 0), s.Dark, 12);
-        }
-        // the membrane modules (hollow fibre), east of the cold box on a rack
-        var mr = new Vector3(w / 2 - 0.42f, deck, -0.2f);
-        p.Box(new Vector3(0.06f, 0.6f, 0.5f), mr + new Vector3(-0.3f, 0.3f, 0), s.Steel);
-        p.Box(new Vector3(0.06f, 0.6f, 0.5f), mr + new Vector3(0.3f, 0.3f, 0), s.Steel);
-        for (int i = 0; i < (twin ? 4 : 3); i++)
-            p.Cyl(0.065f, 0.72f, mr + new Vector3(0, 0.14f + i * 0.14f, i % 2 == 0 ? -0.08f : 0.08f), s.Shell, 10, Vector3.Right);
-        // the buffer-gas bottle(s), east, lying north-south and teal-banded
-        foreach (float xx in twin ? new[] { w / 2 - 0.22f, w / 2 - 0.62f } : new[] { w / 2 - 0.3f })
-        {
-            var b = new Vector3(xx, deck + 0.2f, d / 2 - 0.62f + (twin ? 0.36f : 0.2f));
-            p.Cyl(0.16f, 0.66f, b, s.Shell, 14, Vector3.Back);
-            p.Ball(0.16f, b + new Vector3(0, 0, -0.33f), s.Shell);
-            p.Ball(0.16f, b + new Vector3(0, 0, 0.33f), s.Shell);
-            p.Cyl(0.17f, 0.12f, b + new Vector3(0, 0, 0.12f), s.BufferBand, 14, Vector3.Back);
-        }
-        p.Strut(cb + new Vector3(0.3f, 0.3f, 0), mr + new Vector3(-0.3f, 0.3f, 0), 0.03f, s.Steel);
-        // the radiator panel(s): standing on posts, both faces shed (the data's 4 m2, the twin's 8 m2)
-        float ry = deck + 0.85f;
-        p.Box(new Vector3(w * 0.62f, 1.1f, 0.04f), new Vector3(0.18f, ry + 0.55f, -d / 2 + 0.12f), s.Radiator);
-        for (int i = 0; i < 7; i++) p.Box(new Vector3(0.03f, 1.1f, 0.06f), new Vector3(0.18f - w * 0.31f + i * w * 0.62f / 6, ry + 0.55f, -d / 2 + 0.12f), s.Seam);
-        foreach (float xx in new[] { 0.18f - w * 0.31f, 0.18f + w * 0.31f }) p.Box(new Vector3(0.07f, ry + 1.14f, 0.09f), new Vector3(xx, (ry + 1.14f) / 2, -d / 2 + 0.12f), ViewStyle.HullFrame);
-        foreach (float yy in new[] { ry, ry + 1.1f }) p.Box(new Vector3(w * 0.62f, 0.07f, 0.08f), new Vector3(0.18f, yy, -d / 2 + 0.12f), ViewStyle.HullFrame);
-        if (twin)
-        {
-            p.Box(new Vector3(0.04f, 1.1f, d * 0.5f), new Vector3(w / 2 - 0.1f, ry + 0.75f, -0.35f), s.Radiator);
-            for (int i = 0; i < 5; i++) p.Box(new Vector3(0.06f, 1.1f, 0.03f), new Vector3(w / 2 - 0.1f, ry + 0.75f, -0.35f - d * 0.25f + i * d * 0.5f / 4), s.Seam);
-            foreach (float zz in new[] { -0.35f - d * 0.25f, -0.35f + d * 0.25f }) p.Cyl(0.03f, ry + 0.2f, new Vector3(w / 2 - 0.1f, (ry + 0.2f) / 2, zz), s.Steel, 6);
-        }
-        // the CO2 vent (the rest of the air goes back outside)
-        p.Stack(0.04f, new Vector3(-0.55f, deck, -0.2f), 1.55f, s.Seam);
-    }
 
     private static void GasWorksLook(AirParts p, float w, float d)
     {

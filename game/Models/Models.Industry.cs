@@ -106,46 +106,4 @@ public static partial class Models
         p.Cyl(0.13f, 0.5f, w / 2 - 0.35f, 1.2f, -0.2f, k.Pale, seg: 12);   // the water bottle
         p.Cyl(0.09f, 0.6f, w / 2 - 0.62f, 1.25f, 0.2f, k.Steel, seg: 12);   // the O2 bottle
     }
-
-    /// <summary>The supply works: a long shed of Mars steel under a saw-tooth roof, open on its south side; two furnaces and a row of mills on a
-    /// brick floor under the gantry, and the racks of finished spares at the east end.</summary>
-    private static void SupplyWorks(KitParts p, float w, float d, float h)
-    {
-        var k = ViewStyle.Kit;
-        var s = ViewStyle.Shop;
-        p.Box(w - 0.2f, 0.15f, d - 0.2f, 0, 0.075f, 0, IndBrick);
-        float top = 3.8f, x0 = -w / 2 + 0.25f, z0 = d / 2 - 0.25f;
-        const int bays = 4;
-        float bay = (w - 0.5f) / bays;
-        for (int i = 0; i <= bays; i++)
-            foreach (float z in new[] { -z0, z0 }) p.Box(0.18f, top, 0.18f, x0 + i * bay, top / 2, z, s.MarsSteel);
-        foreach (float z in new[] { -z0, z0 }) p.Box(w - 0.3f, 0.22f, 0.2f, 0, top, z, s.MarsSteel);
-        p.Box(w - 0.5f, top - 0.9f, 0.08f, 0, 0.15f + (top - 0.9f) / 2, -z0, IndBrick.Darkened(0.08f));   // the north wall
-        for (int i = 0; i < bays; i++)   // the saw teeth: a sloped sheet and a strip of glazing each
-        {
-            float x = x0 + (i + 0.5f) * bay;
-            p.Box(bay * 1.05f, 0.08f, d * 0.5f, x, top + 0.55f, -d * 0.24f, s.MarsSteel.Lightened(0.12f), new Vector3(0, 0, 22));
-            p.Box(0.05f, 0.7f, d * 0.48f, x + bay * 0.46f, top + 0.5f, -d * 0.24f, k.Dark);
-        }
-        p.Box(0.24f, 0.26f, d - 0.4f, -0.6f, top - 0.25f, 0, s.Crane);   // the gantry and its hoist
-        p.Box(0.5f, 0.35f, 0.5f, -0.6f, top - 0.55f, 0.6f, s.Crane.Darkened(0.2f));
-        for (int i = 0; i < 2; i++)   // the furnaces
-        {
-            float x = -w / 2 + 1.3f + i * 1.7f;
-            p.Cyl(0.65f, 1.2f, x, 0.75f, -0.9f, k.Steel, seg: 16);
-            p.Cyl(0.67f, 0.1f, x, 1.15f, -0.9f, p.Accent, seg: 16);
-            p.LampBox(0.36f, 0.05f, 0.36f, x, 1.38f, -0.9f, IndHot);
-            p.Cyl(0.16f, 2.9f, x, 2.9f, -z0 + 0.35f, k.Dark, seg: 10);   // its stack, up past the roof
-            p.Vent(x, 4.4f, -z0 + 0.35f, 0.16f);
-        }
-        for (int i = 0; i < 3; i++)   // the mills
-        {
-            float x = 0.4f + i * 1.45f;
-            p.Box(1.1f, 0.95f, 0.8f, x, 0.62f, -1.0f, k.Pale);
-            p.Box(0.32f, 0.6f, 0.32f, x, 1.4f, -1.0f, k.Dark);
-        }
-        for (int i = 0; i < 3; i++)   // the racks of finished spares
-            for (int y = 0; y < 2; y++)
-                p.Box(0.8f, 0.55f, 0.6f, w / 2 - 0.8f - i * 0.95f, 0.45f + y * 0.6f, z0 - 0.6f, (i + y) % 2 == 0 ? k.Cabinet : k.Pale);
-    }
 }
