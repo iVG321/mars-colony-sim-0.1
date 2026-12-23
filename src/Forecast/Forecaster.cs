@@ -195,11 +195,13 @@ public static class Forecaster
         }
         // a clocked stock (buffer gas...) running out: inside the horizon if it emptied there, else the run's net draw carried on
         var stockOuts = new List<StockOutSnap>();
+        var trends = new List<StockTrendSnap>();
         for (int k = 0; k < stocks.Count; k++)
         {
             if (double.IsNaN(stock0[k])) continue;
             double end = copy.MinStockKg(stocks[k].Res), rate = (stock0[k] - end) / horizonSols;
             double? outAt = stock0[k] <= 1e-6 ? 0 : stockOutAt[k] ?? (rate > 1e-9 ? horizonSols + end / rate : null);
+            trends.Add(new StockTrendSnap(stocks[k].Id, -rate, outAt <= 2 * horizonSols ? outAt : null));
             if (outAt is not { } o || o > 2 * horizonSols) continue;
             var rd = stocks[k].Def;
             stockOuts.Add(new StockOutSnap(rd.RunsOut, rd.RunsOutThen, rd.RunsOutCell.Length > 0 ? rd.RunsOutCell : rd.Cell, o, o <= horizonSols, stock0[k]));
@@ -226,7 +228,7 @@ public static class Forecaster
             BreakSols = brk, BreakPart = brkPart, BreakBuildingId = brkId, BreakNoSpares = brkNoSpares,
             SparesOutSols = spares ?? (p0.RepairKg > 0 && p0.SparesKg < p0.RepairKg ? 0 : null),
             SparesStartKg = p0.SparesKg, SparesEndKg = sparesEnd, SparesRepairKg = p0.RepairKg,
-            StockOuts = stockOuts,
+            StockOuts = stockOuts, StockTrends = trends,
             GroundName = groundName, GroundOutSols = groundOut, GroundOutInHorizon = groundIn,
         };
     }

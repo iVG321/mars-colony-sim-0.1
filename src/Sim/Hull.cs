@@ -377,17 +377,18 @@ public sealed partial class Colony
         return Math.Clamp(want - have, 0, Math.Max(0, spare));
     }
 
-    /// <summary>The air shut room b still lacks (kg), and how much of it the tanks hold now.</summary>
-    (double Need, double Tank) RefillPicture(int b)
+    /// <summary>Shut room b's air on its way back: what it lacks of each gas and what the tanks hold of that, and how fast it goes in.</summary>
+    RefillSnap RefillPicture(int b)
     {
-        double need = 0, tank = 0;
+        var m = M; int o2Net = m.SiteNet[m.BSite[b], m.ResO2];
+        double o2 = 0, o2Tank = 0, n2 = 0, n2Tank = 0;
         for (int k = 0; k < M.RfBuilding.Length; k++)
         {
             if (M.RfBuilding[k] != b) continue;
-            double lacks = RefillKg(k).Lacks;
-            need += lacks; tank += Math.Min(lacks, NetLevelNow(M.DNet[M.RfTankDemand[k]]));
+            double lacks = RefillKg(k).Lacks, held = Math.Min(lacks, NetLevelNow(m.DNet[m.RfTankDemand[k]]));
+            if (m.SRes[m.RfStore[k]] == m.ResO2) { o2 += lacks; o2Tank += held; } else { n2 += lacks; n2Tank += held; }
         }
-        return (need, tank);
+        return new RefillSnap(RoomPa(b) / 1000, SitePa(m.BSite[b]) / 1000, o2, o2Tank, n2, n2Tank, FillKgS(b) * 3600, NetPa(o2Net, m.ResO2) / 1000, (m.Data.Events.Strikes?.RefillFloorPa ?? 0) / 1000);
     }
 
     /// <summary>The air that went into room b last tick (kg/s).</summary>
@@ -406,10 +407,9 @@ public sealed partial class Colony
         for (int h = 0; h < _hoB.Length; h++)
         {
             int b = _hoB[h], who = _hoBy[h];
-            var (need, tank) = RefillPicture(b);
             list.Add(new HoleSnap(m.BId[b], m.BName[b], _hoPhase[h] != HoleBare ? (HolePhase)_hoPhase[h] : m.BShut[b] ? HolePhase.Shut : HolePhase.Open, _hoMm[h], _hoAtS[h] / m.SolS, _hoLostKg[h], _hoLostN2[h], HoleKgS(h) * 3600, RoomPa(b) / 1000, SitePa(m.BSite[b]) / 1000)
             {
-                RefillKg = need, RefillTankKg = tank, FillKgH = FillKgS(b) * 3600, SiteO2Kpa = NetPa(m.SiteNet[m.BSite[b], m.ResO2], m.ResO2) / 1000, FloorO2Kpa = d.RefillFloorPa / 1000,
+                Fill = RefillPicture(b),
                 FlareHeld = FlareHold && WantsPatch(h) && who < 0,
                 Inside = !m.BShut[b] ? InsideCount(b) : 0, X = _hoX[h], Y = _hoY[h], PatchShare = Math.Min(1, _hoDone[h] / d.WorkS), PatcherIndex = who, Patcher = who >= 0 ? _name[who] : "",
                 KitInHand = who >= 0 && _cCarry[who] > 0, AtWall = who >= 0 && _cCarry[who] > 0 && _cPhase[who] == AtPlace && _cAt[who] == b, Kits = (int)Math.Floor(KitLevel(m.BSite[b]) / d.KitKg + 1e-6),
