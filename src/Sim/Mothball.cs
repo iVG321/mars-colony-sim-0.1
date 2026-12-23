@@ -178,19 +178,13 @@ public sealed partial class Colony
         return -1;
     }
 
-    double LacksKg(int b, int gas)
-    {
-        for (int k = 0; k < M.RfBuilding.Length; k++) if (M.RfBuilding[k] == b && M.SRes[M.RfStore[k]] == gas) return RefillKg(k).Lacks;
-        return 0;
-    }
-
     RoomStoreSnap? StoredSnap(int b)
     {
         int k = StoredAt(b);
         if (k < 0 && !CanStore(b)) return null;
         if (k < 0) return new RoomStoreSnap(RoomStage.InUse, 0, 0, BunksLacking(b), false);
         double pa = RoomPa(b), share = pa / Math.Max(1, SitePa(M.BSite[b]));
-        if (_moOpen[k]) return new RoomStoreSnap(RoomStage.Opening, share, 0, 0, false) { New = _moNew[k], LacksN2Kg = LacksKg(b, M.ResN2) };
+        if (_moOpen[k]) return new RoomStoreSnap(RoomStage.Opening, share, 0, 0, false) { New = _moNew[k], Fill = RefillPicture(b) };
         if (!M.BShut[b]) return new RoomStoreSnap(RoomStage.Leaving, share, 0, 0, false);
         var (left, full) = LeftToPump(b);
         return new RoomStoreSnap(left > 1e-6 ? RoomStage.Pumping : RoomStage.Closed, share, left, 0, full);

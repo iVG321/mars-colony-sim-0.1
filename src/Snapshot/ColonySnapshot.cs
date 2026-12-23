@@ -203,9 +203,21 @@ public enum RoomStage : byte { InUse, Leaving, Pumping, Closed, Opening }
 /// elsewhere, so it cannot close. TanksFull: the rest of its air stays in, the gas tanks have no room.</summary>
 public sealed record RoomStoreSnap(RoomStage Stage, double AirShare, double LeftKg, int BunksLacking, bool TanksFull)
 {
-    /// <summary>A new building that has never been open: it fills for the first time. And the buffer gas it still lacks (kg), 0 unless it is filling.</summary>
+    /// <summary>A new building that has never been open: it fills for the first time.</summary>
     public bool New { get; init; }
-    public double LacksN2Kg { get; init; }
+    /// <summary>The air going back in, while it is being opened.</summary>
+    public RefillSnap? Fill { get; init; }
+}
+
+/// <summary>A shut room taking air again (a mended hole, a closed room opened): its pressure and the rooms' next door (kPa), each gas it still lacks (kg)
+/// with what the tanks hold of that, how fast air goes in now (kg an hour), and the O2 next door with the floor the refill never takes it under (kPa).</summary>
+public sealed record RefillSnap(double RoomKpa, double SiteKpa, double O2Kg, double O2TankKg, double BufferKg, double BufferTankKg, double KgH, double SiteO2Kpa, double FloorO2Kpa)
+{
+    /// <summary>A new room, filling for the first time: its buffer gas comes from the tanks alone, what they hold past their reserve. Queued: an older one fills first.</summary>
+    public bool New { get; init; }
+    public bool Queued { get; init; }
+    public double Kg => O2Kg + BufferKg;
+    public double TankKg => O2TankKg + BufferTankKg;
 }
 
 public sealed record FlowSnap(string Part, string Resource, double PerS, bool Vent);
@@ -419,7 +431,13 @@ public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOu
 /// is left in it and was there at the start (kg of the yield, at the digger's own yield per kg dug).</summary>
 /// <summary>A clocked stock running out: its words (resources.json runs_out, runs_out_then), in how many sols, whether inside the forecast
 /// run (else the run's trend carried on), and its kg now.</summary>
-public sealed record StockOutSnap(string What, string Then, string Cell, double Sols, bool InHorizon, double NowKg);
+/// <summary>Which way a clocked stock goes over the run ahead (kg a sol, + fills), and when it is empty at that rate (sols; null: not within twice the horizon).</summary>
+public sealed record StockTrendSnap(string Resource, double KgSol, double? OutSols);
+
+public sealed record StockOutSnap(string What, string Then, string Cell, double Sols, bool InHorizon, double NowKg)
+{
+    public string Resource { get; init; } = "";
+}
 
 /// <summary>An airlock's suitport bank: ports, cycles running and waiting behind them, cycles done since the start, one cycle's length (s), colonist-seconds waited for a free port since the start.</summary>
 public sealed record LockSnap(int Ports, int Cycling, int Waiting, long Done, double CycleS, double WaitedS);
@@ -530,13 +548,8 @@ public sealed record HoleSnap(string BuildingId, string Name, HolePhase Phase, d
     public bool AtWall { get; init; }
     public int Kits { get; init; }
     public double CureLeftS { get; init; }
-    /// <summary>The shut room's refill: the air it still lacks (kg), how much of that the tanks hold, how fast it goes in now (kg an hour), and the
-    /// O2 in the rooms people are in with the floor the refill never takes them under (kPa).</summary>
-    public double RefillKg { get; init; }
-    public double RefillTankKg { get; init; }
-    public double FillKgH { get; init; }
-    public double SiteO2Kpa { get; init; }
-    public double FloorO2Kpa { get; init; }
+    /// <summary>The air the shut room lacks, and how it goes back in once the patch holds.</summary>
+    public required RefillSnap Fill { get; init; }
     /// <summary>Nobody goes out to it till the solar flare is over (the player can still send someone).</summary>
     public bool FlareHeld { get; init; }
 }
@@ -788,6 +801,8 @@ public sealed class ForecastSnapshot
     /// <summary>Stocks data keeps a clock on (resources.json runs_out) that empty within twice the horizon: inside the run, or the run's
     /// trend carried on. Soonest first.</summary>
     public IReadOnlyList<StockOutSnap> StockOuts { get; init; } = Array.Empty<StockOutSnap>();
+    /// <summary>Every clocked stock's trend, running out or not.</summary>
+    public IReadOnlyList<StockTrendSnap> StockTrends { get; init; } = Array.Empty<StockTrendSnap>();
     public string? GroundName { get; init; }
     public double? GroundOutSols { get; init; }
     public bool GroundOutInHorizon { get; init; }

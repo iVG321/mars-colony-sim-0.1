@@ -347,7 +347,9 @@ public sealed partial class Colony
         for (int k = 0; k < m.RfBuilding.Length; k++)
         {
             double got = _r.Grant[m.RfTankDemand[k]] + _r.Grant[m.RfCabinDemand[k]];
-            if (got > 0) PutInNet(m.SNet[m.RfStore[k]], got);
+            if (got <= 0) continue;
+            PutInNet(m.SNet[m.RfStore[k]], got);
+            if (IsNew(m.RfBuilding[k]) && _r.Grant[m.RfTankDemand[k]] is var took and > 0) { int r = m.NetRes[m.DNet[m.RfTankDemand[k]]]; _roomsTook[r] = NewRoomsTookKg(r) + took; }
         }
     }
 
@@ -362,6 +364,18 @@ public sealed partial class Colony
         return (full, Math.Max(0, full - NetLevelNow(room)));
     }
 
+    /// <summary>What the tanks would give refill k (kg): all they hold, but for a new room the buffer gas kept back for the rooms people live in.</summary>
+    double TankKgFor(int k)
+    {
+        double held = NetLevelNow(M.DNet[M.RfTankDemand[k]]);
+        return IsNew(M.RfBuilding[k]) && M.SRes[M.RfStore[k]] == M.ResN2 ? Math.Max(0, held - M.Data.People.Num("new_room_keep_n2_kg")) : held;
+    }
+
+    [NotSaved] readonly Dictionary<int, double> _roomsTook = new();   // by tank resource: what new rooms took since this colony (or this copy) was made
+
+    /// <summary>What new rooms have taken from the tanks of a resource (kg): a one-off the forecast leaves out of how fast a stock runs down.</summary>
+    public double NewRoomsTookKg(int res) => _roomsTook.GetValueOrDefault(res);
+
     /// <summary>What refill k asks this tick (kg): the valve's flow, up to what the room lacks. The tanks give what they hold; the rooms next door
     /// the rest, their O2 no lower than the floor.</summary>
     double RefillAskKg(int k, bool tank, double dt)
@@ -373,9 +387,7 @@ public sealed partial class Colony
         // in, and their O2 no lower than its own, higher floor
         bool fresh = IsNew(m.RfBuilding[k]);
         if (fresh && WaitsItsTurn(k)) return 0;
-        double held = NetLevelNow(m.DNet[m.RfTankDemand[k]]);
-        if (fresh && m.SRes[m.RfStore[k]] == m.ResN2) held = Math.Max(0, held - m.Data.People.Num("new_room_keep_n2_kg"));
-        double want = Math.Min(lacks, full * dt / d.RefillS), have = Math.Min(want, held);
+        double want = Math.Min(lacks, full * dt / d.RefillS), have = Math.Min(want, TankKgFor(k));
         if (tank) return have;
         int cabin = m.DNet[m.RfCabinDemand[k]];
         if (fresh && m.NetRes[cabin] != m.ResO2) return 0;
@@ -384,17 +396,20 @@ public sealed partial class Colony
         return Math.Clamp(want - have, 0, Math.Max(0, spare));
     }
 
-    /// <summary>The air shut room b still lacks (kg), and how much of it the tanks hold now.</summary>
-    (double Need, double Tank) RefillPicture(int b)
+    /// <summary>Shut room b's air on its way back: what it lacks of each gas and what the tanks hold of that, and how fast it goes in.</summary>
+    RefillSnap RefillPicture(int b)
     {
-        double need = 0, tank = 0;
+        var m = M; int o2Net = m.SiteNet[m.BSite[b], m.ResO2];
+        double o2 = 0, o2Tank = 0, n2 = 0, n2Tank = 0;
+        bool fresh = IsNew(b), queued = false;
         for (int k = 0; k < M.RfBuilding.Length; k++)
         {
             if (M.RfBuilding[k] != b) continue;
-            double lacks = RefillKg(k).Lacks;
-            need += lacks; tank += Math.Min(lacks, NetLevelNow(M.DNet[M.RfTankDemand[k]]));
+            double lacks = RefillKg(k).Lacks, held = Math.Min(lacks, TankKgFor(k));
+            queued |= fresh && m.SRes[m.RfStore[k]] == m.ResN2 && WaitsItsTurn(k);
+            if (m.SRes[m.RfStore[k]] == m.ResO2) { o2 += lacks; o2Tank += held; } else { n2 += lacks; n2Tank += held; }
         }
-        return (need, tank);
+        return new RefillSnap(RoomPa(b) / 1000, SitePa(m.BSite[b]) / 1000, o2, o2Tank, n2, n2Tank, FillKgS(b) * 3600, NetPa(o2Net, m.ResO2) / 1000, (fresh ? m.Data.People.Num("new_room_o2_floor_kpa") : (m.Data.Events.Strikes?.RefillFloorPa ?? 0) / 1000)) { New = fresh, Queued = queued };
     }
 
     /// <summary>The air that went into room b last tick (kg/s).</summary>
@@ -413,10 +428,9 @@ public sealed partial class Colony
         for (int h = 0; h < _hoB.Length; h++)
         {
             int b = _hoB[h], who = _hoBy[h];
-            var (need, tank) = RefillPicture(b);
             list.Add(new HoleSnap(m.BId[b], m.BName[b], _hoPhase[h] != HoleBare ? (HolePhase)_hoPhase[h] : m.BShut[b] ? HolePhase.Shut : HolePhase.Open, _hoMm[h], _hoAtS[h] / m.SolS, _hoLostKg[h], _hoLostN2[h], HoleKgS(h) * 3600, RoomPa(b) / 1000, SitePa(m.BSite[b]) / 1000)
             {
-                RefillKg = need, RefillTankKg = tank, FillKgH = FillKgS(b) * 3600, SiteO2Kpa = NetPa(m.SiteNet[m.BSite[b], m.ResO2], m.ResO2) / 1000, FloorO2Kpa = d.RefillFloorPa / 1000,
+                Fill = RefillPicture(b),
                 FlareHeld = FlareHold && WantsPatch(h) && who < 0,
                 Inside = !m.BShut[b] ? InsideCount(b) : 0, X = _hoX[h], Y = _hoY[h], PatchShare = Math.Min(1, _hoDone[h] / d.WorkS), PatcherIndex = who, Patcher = who >= 0 ? _name[who] : "",
                 KitInHand = who >= 0 && _cCarry[who] > 0, AtWall = who >= 0 && _cCarry[who] > 0 && _cPhase[who] == AtPlace && _cAt[who] == b, Kits = (int)Math.Floor(KitLevel(m.BSite[b]) / d.KitKg + 1e-6),

@@ -103,13 +103,13 @@ public static partial class Deck
         var (o2, co2, total, rooms) = Air(s);
         bool airO2 = f?.AirCell != "co2", airCo2 = f?.AirCell == "co2";   // the clock sits on the cell that tripped it
         string airAux = airO2 ? Clock(f?.AirSols, "out") : "";
-        cells.Add(new StripCell("o2", Up(InCell(s, "o2"), 0, "CABIN O₂"), o2 is { } a ? Num(a, "0.0") : "–", "kPa", "", "", airAux, airO2 ? ClockTone(f?.AirSols) : Tone.Calm, new[]
+        cells.Add(new StripCell("o2", Up(InCell(s, "o2"), 0, "CABIN O₂"), o2 is { } a ? Num(a, "0.0") : "–", "kPa", "", "", airAux, airO2 ? ClockTone(f?.AirSols) : Tone.Calm, new List<DeckRow>
         {
             new DeckRow("Lowest room O₂", o2 is { } lo ? string.Format(Inv, "{0:0.0} kPa", lo) : "no rooms"),
             new DeckRow("Cabin pressure", total is { } p ? string.Format(Inv, "{0:0.0} kPa", p) : "–"),
             new DeckRow("Pressurised rooms", rooms.ToString(Inv)),
             new DeckRow("Air clock", f == null ? "running…" : airO2 && f.AirSols is { } av ? $"{Sols(av)}: {f.AirWhat}" : $"clear for {f.HorizonSols:0} sols", airO2 ? ClockTone(f?.AirSols) : Tone.Calm),
-        }));
+        }.Concat(ToppedUpRows(s, f, data)).ToList()));
         cells.Add(new StripCell("co2", Up(InCell(s, "co2"), 0, "CABIN CO₂"), co2 is { } c ? Num(c, "0.00") : "–", "kPa", "", "", airCo2 ? Clock(f?.AirSols, "over the line") : "", airCo2 ? ClockTone(f?.AirSols) : Tone.Calm, new[]
         {
             new DeckRow("Highest room CO₂", co2 is { } hi ? string.Format(Inv, "{0:0.00} kPa", hi) : "no rooms"),
@@ -353,9 +353,9 @@ public static partial class Deck
             foreach (var so in f.StockOuts)
             {
                 string what = char.ToUpperInvariant(so.What[0]) + so.What[1..];
-                if (so.Sols <= 1e-9) needs.Add(new Need($"{what}: none left", so.Then, Tone.Warning, so.Cell, null));
-                else if (Show(so.Sols)) needs.Add(new Need($"{what} in {Sols(so.Sols)}",
-                    string.Format(Inv, "sol {0}{1}", SolDay(s, f.StartSol + so.Sols), so.Then.Length > 0 ? ": " + so.Then : ""), Clock(so.Sols), so.Cell, null));
+                Need? row = so.Sols <= 1e-9 ? new Need($"{what}: none left", so.Then, Tone.Warning, so.Cell, null)
+                    : Show(so.Sols) ? new Need($"{what} in {Sols(so.Sols)}", string.Format(Inv, "sol {0}{1}", SolDay(s, f.StartSol + so.Sols), so.Then.Length > 0 ? ": " + so.Then : ""), Clock(so.Sols), so.Cell, null) : null;
+                if (row != null) needs.Add(so.Resource == "n2_bottled" ? GasOffer(s, data, Stores(s), 1).On(row) : row);
             }
             if (f.TempSols is { } ts && Show(ts)) needs.Add(new Need($"{(f.TempWhat?.Contains("cold") == true ? "Cold" : "Heat")} harm in {Sols(ts)}", f.TempWhat ?? "", Clock(ts), "temp", null));
             if (f.BreakSols is { } bk && Near(bk, data))
@@ -637,28 +637,6 @@ public static partial class Deck
         return new DeckCard($"{crew.Count} colonists", "Selected", "group", Tone.Calm, why, "crew", cols);
     }
 
-    // ---- overlay tags -----------------------------------------------------------------------------------------------
-
-    /// <summary>The power overlay's tag over a building: what it makes or draws now.</summary>
-    public static string PowerTag(BuildingSnap b)
-    {
-        if (b.WornOut) return $"{b.Name}: worn out";
-        if (b.Off) return $"{b.Name}: off";
-        double made = 0, used = 0;
-        foreach (var fl in b.Flows) if (fl.Resource == "power") { if (fl.PerS > 0) made += fl.PerS; else used -= fl.PerS; }
-        if (made > 0 && made >= used) return string.Format(Inv, "{0}: +{1:0.00} kW", b.Name, (made - used) / 1000);
-        if (used < 5) return $"{b.Name}: 0.00 kW";   // nothing drawn: not "-0.00 kW"
-        return string.Format(Inv, "{0}: {1:0.00} kW", b.Name, -used / 1000);
-    }
-
-    /// <summary>The air overlay's tag over a pressurised building: its room's O₂ and CO₂.</summary>
-    public static string? AirTag(ColonySnapshot s, BuildingSnap b, IReadOnlyDictionary<string, AirSnap> airBySite)
-    {
-        if (!b.Indoor || !airBySite.TryGetValue(b.Site, out var a) || a.VolumeM3 <= 0) return null;
-        if (b.Hole is not null and not HolePhase.Open && HoleIn(s, b.Id) is { } ho) return string.Format(Inv, "{0}: shut, {1:0} kPa of air", b.Name, ho.RoomKpa);
-        return string.Format(Inv, "{0}: {3}  O₂ {1:0.0}  CO₂ {2:0.00} kPa", b.Name, a.O2Kpa, a.Co2Kpa, b.Heat is { } v ? Cdeg(v.TempK) : "");
-    }
-
     static string HeatTip(VolumeSnap v) => string.Format(Inv,
         "{0}: {1}. Heaters hold {2} (life support) and {3} (homes); the radiator sheds over {4}. In: machines {5:0.00}, crew {6:0.00}, heaters {7:0.00} kW. Out: walls {8:0.00}, radiator {9:0.00} kW",
         v.Name, Cdeg(v.TempK), Cdeg(v.LifeSupportFloorK), Cdeg(v.ComfortFloorK), Cdeg(v.CoolAboveK), v.MachinesW / 1000, v.CrewW / 1000, (v.HeaterLsW + v.HeaterComfortW) / 1000, v.WallsW / 1000, v.RadiatorW / 1000);
@@ -673,6 +651,17 @@ public static partial class Deck
     public static string Cdeg(double k) => string.Format(Inv, "{0:0.0} °C", k - 273.15);
 
     // ---- helpers ----------------------------------------------------------------------------------------------------
+
+    /// <summary>The stock (resources.json runs_out_cell "o2": the buffer gas) the cabin air is topped up with, all tanks together, and which way it goes.</summary>
+    static IEnumerable<DeckRow> ToppedUpRows(ColonySnapshot s, ForecastSnapshot? f, GameData data)
+    {
+        if (s.Stores.FirstOrDefault(y => y.Capacity > 0 && data.Resources.TryGetValue(y.Resource, out var rd) && rd.RunsOutCell == "o2") is not { } x) yield break;
+        var t = f?.StockTrends.FirstOrDefault(y => y.Resource == x.Resource);
+        Tone tone = t?.OutSols is { } at ? (Tone)Math.Min((int)Tone.Warning, (int)LeadTone(at, data)) : Tone.Calm;
+        yield return new DeckRow($"{x.Name} in tanks", string.Format(Inv, "{0} of {1}", Kg1(x.Level), Mass(x.Capacity)), tone);
+        yield return new DeckRow($"{x.Name} trend", t == null ? "running…" : t.OutSols is <= 1e-9 ? "none left" : t.OutSols is { } left ? $"runs out in {Sols(left)}"
+            : Math.Abs(t.KgSol) < 0.05 ? "steady" : string.Format(Inv, "{0:+0.0;−0.0} kg a sol", t.KgSol), tone);
+    }
 
     static Dictionary<string, StoreSnap> Stores(ColonySnapshot s)
     {

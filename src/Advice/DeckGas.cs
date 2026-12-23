@@ -22,7 +22,7 @@ public static partial class Deck
         foreach (var x in s.Stores) if (x.Resource == "n2_bottled") free += x.Level;
         foreach (var b in s.Buildings)
         {
-            if (IsFilling(b)) free -= b.Room!.LacksN2Kg;
+            if (IsFilling(b)) free -= (b.Room!.Fill?.BufferKg ?? 0);
             else if (b.Work is { Down: false } && data.Buildings.TryGetValue(b.Kind, out var d)) free -= NewAirM3(data, d) * s.RoomN2KgM3;
         }
         return free;
@@ -67,9 +67,9 @@ public static partial class Deck
     /// <summary>The new room that waits for buffer gas longer than hints.json gas_wait_sols: its row, and for a home the depot line to save for.</summary>
     static (Need Row, Want? Save)? GasWait(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st)
     {
-        var room = s.Buildings.Where(IsFilling).FirstOrDefault(b => b.Room!.LacksN2Kg > 0.5);
+        var room = s.Buildings.Where(IsFilling).FirstOrDefault(b => (b.Room!.Fill?.BufferKg ?? 0) > 0.5);
         if (room == null) return null;
-        double held = Math.Max(0, (st.TryGetValue("n2_bottled", out var x) ? x.Level : 0) - s.RoomKeepN2Kg), rest = room.Room!.LacksN2Kg - held, made = GasMadeKgSol(s);
+        double held = Math.Max(0, (st.TryGetValue("n2_bottled", out var x) ? x.Level : 0) - s.RoomKeepN2Kg), rest = room.Room!.Fill!.BufferKg - held, made = GasMadeKgSol(s);
         if (rest <= 0 || rest < made * data.Hints.GasWaitSols) return null;
         bool home = room.Beds > 0;
         var offer = GasOffer(s, data, st, rest);

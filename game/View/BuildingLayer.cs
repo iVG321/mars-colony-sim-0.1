@@ -234,7 +234,7 @@ public sealed partial class BuildingLayer : Node3D
         new(new Basis(Vector3.Up, Mathf.DegToRad(-(float)b.RotDeg)), new Vector3((float)b.X, (float)b.Z, (float)-b.Y));
 
     /// <summary>Short tags over buildings something holds up, while the colony is small enough to read them.</summary>
-    public void Labels(ColonySnapshot s, IReadOnlyDictionary<string, (string Text, MarsColony.Advice.Tone Tone)> tags)
+    public void Labels(ColonySnapshot s, IReadOnlyDictionary<string, MarsColony.Advice.MapTag> tags)
     {
         int i = 0;
         if (s.Buildings.Count <= 60)
@@ -243,15 +243,16 @@ public sealed partial class BuildingLayer : Node3D
                 if (!tags.TryGetValue(b.Id, out var tag)) continue;
                 if (i >= _labels.Count)
                 {
-                    var l = new WorldTag { Priority = 3, Stem = true };
+                    var l = new WorldTag();
                     AddChild(l);
                     _labels.Add(l);
                 }
                 var lab = _labels[i++];
                 lab.Text = tag.Text;
+                (lab.Stem, lab.Chip, lab.Priority) = (!tag.Chip, tag.Chip, tag.Chip ? 0 : 3);   // a chip makes way for what matters
                 lab.Modulate = MetalPaint.ToneInk(tag.Tone, MetalPaint.Ink);
                 var def = Mathf.Max((float)b.HalfX, (float)b.HalfY);
-                lab.Position = new Vector3((float)b.X, (float)b.Z + HeightOfKind(b.Kind) + 1.2f + def * 0.05f, (float)-b.Y);
+                lab.Position = new Vector3((float)b.X, (float)b.Z + HeightOfKind(b.Kind) + (tag.Chip ? 0 : 1.2f + def * 0.05f), (float)-b.Y);
                 lab.Visible = true;
             }
         for (; i < _labels.Count; i++) _labels[i].Visible = false;
