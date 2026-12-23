@@ -10,12 +10,16 @@ namespace MarsColony.View;
 /// </summary>
 public sealed partial class PowerLines : Node3D
 {
-    const double FencedM = 15, PostEveryM = 14, CableStepM = 2, CableHalfM = 0.11, PostInsideM = 1;
-    static readonly Color Cable = new(0.07f, 0.07f, 0.08f), Post = new(0.80f, 0.78f, 0.74f), Sign = new(0.95f, 0.72f, 0.08f), Mark = new(0.08f, 0.07f, 0.07f);
+    const double FencedM = 15, PostEveryM = 14, CableStepM = 2, CableHalfM = 0.10, PostInsideM = 1;
+    static readonly Color Cable = new(0.19f, 0.14f, 0.12f), Post = new(0.80f, 0.78f, 0.74f), Sign = new(0.95f, 0.72f, 0.08f), Mark = new(0.08f, 0.07f, 0.07f);
 
     readonly MeshInstance3D _cables = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new StandardMaterial3D { AlbedoColor = Cable, Roughness = 0.8f } };
     readonly MultiMeshInstance3D _posts = Many(new BoxMesh { Size = new Vector3(0.12f, 1.5f, 0.12f) }, Post),
         _signs = Many(new BoxMesh { Size = new Vector3(0.75f, 0.55f, 0.05f) }, Sign), _marks = Many(new PrismMesh { Size = new Vector3(0.36f, 0.32f, 0.07f) }, Mark);
+    // where a cable comes home: a cabinet against the wall with a warning plate, so the line has somewhere to go
+    readonly MultiMeshInstance3D _boxes = Many(new BoxMesh { Size = new Vector3(0.95f, 1.15f, 0.42f) }, Box), _lids = Many(new BoxMesh { Size = new Vector3(1.05f, 0.08f, 0.52f) }, Lid),
+        _plates = Many(new BoxMesh { Size = new Vector3(0.30f, 0.30f, 0.03f) }, Sign);
+    static readonly Color Box = new(0.62f, 0.60f, 0.57f), Lid = new(0.30f, 0.29f, 0.28f);
     (int Layout, MarsColony.World.Land? Land) _shown = (-1, null);
 
     static MultiMeshInstance3D Many(Mesh mesh, Color c) => new()
@@ -24,7 +28,7 @@ public sealed partial class PowerLines : Node3D
         MaterialOverride = new StandardMaterial3D { AlbedoColor = c, Roughness = 0.9f },
     };
 
-    public override void _Ready() { AddChild(_cables); AddChild(_posts); AddChild(_signs); AddChild(_marks); }
+    public override void _Ready() { AddChild(_cables); AddChild(_posts); AddChild(_signs); AddChild(_marks); AddChild(_boxes); AddChild(_lids); AddChild(_plates); }
 
     public void Apply(ColonySnapshot s, GameData data)
     {
@@ -33,6 +37,7 @@ public sealed partial class PowerLines : Node3D
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         bool any = false;
+        var homes = new List<Transform3D>();
         foreach (var site in s.Buildings.Where(b => b.Work == null && b.FieldOf == null && !b.OwnGrid).GroupBy(b => b.Site))
         {
             var rooms = site.Where(b => b.Indoor).ToList();
@@ -45,7 +50,8 @@ public sealed partial class PowerLines : Node3D
                 int k = 0;
                 for (int i = 1; i < left.Count; i++) if (best[i].Gap < best[k].Gap) k = i;
                 var b = left[k];
-                Lay(st, b, best[k].Room);
+                var (x, y) = Lay(st, b, best[k].Room);
+                if (best[k].Room is { Indoor: true } r) homes.Add(AtWall(r, x, y));
                 any = true;
                 left.RemoveAt(k); best.RemoveAt(k);
                 for (int i = 0; i < left.Count; i++) if (Gap(left[i], b) is var g && g < best[i].Gap) best[i] = (b, g);
@@ -53,13 +59,26 @@ public sealed partial class PowerLines : Node3D
         }
         if (any) st.GenerateNormals();
         _cables.Mesh = any ? st.Commit() : null;
+        Fill(_boxes, homes.ConvertAll(h => h.TranslatedLocal(new Vector3(0, 0.62f, 0.24f))));
+        Fill(_lids, homes.ConvertAll(h => h.TranslatedLocal(new Vector3(0, 1.22f, 0.26f))));
+        Fill(_plates, homes.ConvertAll(h => h.TranslatedLocal(new Vector3(0, 0.78f, 0.46f))));
         Fence(s, data);
+    }
+
+    /// <summary>A spot on a building's outer wall, its back to the wall (sim x, y on the footprint's edge).</summary>
+    static Transform3D AtWall(BuildingSnap b, double x, double y)
+    {
+        bool ns = b.HalfY - Math.Abs(y - b.Y) < b.HalfX - Math.Abs(x - b.X);   // the nearer edge
+        const double CornerM = 0.6;
+        if (ns) x = Math.Clamp(x, b.X - b.HalfX + CornerM, b.X + b.HalfX - CornerM); else y = Math.Clamp(y, b.Y - b.HalfY + CornerM, b.Y + b.HalfY - CornerM);
+        float turn = ns ? (y < b.Y ? 0 : Mathf.Pi) : (x > b.X ? Mathf.Pi / 2 : -Mathf.Pi / 2);
+        return new Transform3D(new Basis(Vector3.Up, turn), new Vector3((float)x, OnLand.At(x, y), (float)-y));
     }
 
     static double Gap(BuildingSnap a, BuildingSnap b) => Placement.GapBetween(a.X, a.Y, a.HalfX, a.HalfY, b.X, b.Y, b.HalfX, b.HalfY);
 
-    /// <summary>One cable between the walls that face each other, a little slack in it.</summary>
-    static void Lay(SurfaceTool st, BuildingSnap a, BuildingSnap b)
+    /// <summary>One cable between the walls that face each other, a little slack in it. Where it ends.</summary>
+    static (double X, double Y) Lay(SurfaceTool st, BuildingSnap a, BuildingSnap b)
     {
         // where the two overlap along an axis it runs straight across; else from the near corners
         static (double, double) Ends(double a, double ha, double b, double hb)
@@ -70,7 +89,7 @@ public sealed partial class PowerLines : Node3D
         var (ax, bx) = Ends(a.X, a.HalfX, b.X, b.HalfX);
         var (ay, by) = Ends(a.Y, a.HalfY, b.Y, b.HalfY);
         double dx = bx - ax, dy = by - ay, len = Math.Sqrt(dx * dx + dy * dy);
-        if (len < 0.1) return;
+        if (len < 0.1) return (bx, by);
         double nx = -dy / len, ny = dx / len, slack = Math.Min(1.2, len * 0.03);
         int n = Math.Max(1, (int)Math.Ceiling(len / CableStepM));
         (double X, double Y) At(int k)
@@ -91,6 +110,7 @@ public sealed partial class PowerLines : Node3D
                 else { st.AddVertex(e0); st.AddVertex(t1); st.AddVertex(e1); st.AddVertex(e0); st.AddVertex(t0); st.AddVertex(t1); }
             }
         }
+        return (bx, by);
     }
 
     /// <summary>Posts round the ground a reactor keeps for itself; where two of those meet, one fence round both.</summary>

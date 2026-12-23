@@ -512,6 +512,8 @@ public sealed record ShipSnap(int Index, string Label, int Window, ShipState Sta
 {
     /// <summary>Its cargo is down (on schedule, even while its crew wait in orbit): the lander stands at X, Y.</summary>
     public bool CargoDown { get; init; }
+    /// <summary>On its way down now, in sight of the base: X, Y is where it is heading.</summary>
+    public bool ComingDown { get; init; }
     /// <summary>The sol its crew landed crowded (supplies out, no room), or -1.</summary>
     public double CrowdedSol { get; init; } = -1;
     /// <summary>Earth's last word on landing its crew ("lands: 8 crew housed and fed past sol 160"), "" if never asked.</summary>
@@ -607,6 +609,8 @@ public sealed class EarthSnap
     public int BunksFree { get; init; }
     public double DropSols { get; init; }
     public double DescentSols { get; init; }
+    /// <summary>How long before touchdown a ship shows in the sky (sols).</summary>
+    public double ShipDescentSols { get; init; }
 }
 
 /// <summary>A water deposit the crew have found by surveying: its family ("icy regolith" or "buried glacier"), middle and bounding radius

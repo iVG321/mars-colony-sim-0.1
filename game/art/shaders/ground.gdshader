@@ -404,17 +404,25 @@ void fragment() {
         plan_glow = 0.08 * tint * a + 0.08 * vec3(1.0, 0.93, 0.8) * line;
     }
 
-    // ice at the surface: a ragged field of frost and bare blue ice, thickest in its middle
+    // ice just under the surface: paler dust over all of it, and islands of bare ice where the wind has got through, a stride to a few metres
+    // across, a little sunk, sharp-edged, dust lying on them. The field's straight edges (base.a) only thin them out, so none is to be seen
     if (base.a > 0.02) {
-        float fray = 0.5 * noise(p * 0.35 + 3.0) + 0.3 * noise(p * 1.1 + 7.0) + 0.2 * noise(p * 3.7);
-        float ice = smoothstep(0.36, 0.62, base.a * 1.15 - 0.55 * fray + 0.14);
-        float bare = smoothstep(0.5, 0.72, noise(p * 0.22 + 41.0) + 0.25 * (noise(p * 1.9) - 0.5)) * ice;
-        float crack = 1.0 - smoothstep(0.02, 0.09, cell_edge(p * 0.38).x);
-        vec3 rime = vec3(0.78, 0.80, 0.84) * (0.62 + 0.42 * noise(p * 1.6 + 5.0) + 0.16 * noise(p * 6.0) * (1.0 - smoothstep(0.05, 0.25, mpx)));
-        vec3 deep_ice = mix(vec3(0.30, 0.44, 0.55), vec3(0.62, 0.75, 0.82), crack);
-        c = mix(c, mix(rime, deep_ice, bare), ice * mix(0.72, 0.9, bare));
-        frost_cover = max(frost_cover, ice * mix(0.5, 1.4, bare));
-        h += 0.05 * ice * noise(p * 2.1) * (1.0 - smoothstep(0.1, 0.4, mpx));
+        float broad = noise(p * 0.11 + 3.0), lump = noise(p * 0.46 + 13.0), chip = noise(p * 1.5 + 7.0), grain = noise(p * 5.2);
+        float field = smoothstep(0.15, 0.95, base.a + 0.5 * (broad - 0.5));
+        float body = 0.5 * lump + 0.24 * broad + 0.19 * chip + 0.07 * grain;                 // about 0.2 to 0.8
+        float edge = mix(0.80, 0.52, field), soft = 0.012 + 0.10 * smoothstep(0.02, 0.4, mpx);
+        float isle = smoothstep(edge, edge + soft, body);
+        float lip = smoothstep(edge - 0.05, edge, body) * (1.0 - isle);                      // the dust's cut edge round it, in its own shade
+        float dusty = smoothstep(0.42, 0.68, noise(vec2(dot(p, vec2(0.36, 0.93)) * 0.35, dot(p, vec2(0.93, -0.36)) * 1.1) + 29.0));
+        float crack = (1.0 - smoothstep(0.0, 0.035 + mpx, cell_edge(p * 0.55 + 0.7 * vec2(chip, lump)).x)) * (1.0 - smoothstep(0.08, 0.3, mpx));
+        vec3 bare_ice = mix(vec3(0.40, 0.47, 0.52), vec3(0.66, 0.69, 0.70), clamp((body - edge) * 5.0 + 0.4 * grain, 0.0, 1.0)) * (1.0 - 0.35 * crack)
+            * (1.0 - 0.38 * (1.0 - smoothstep(edge + soft, edge + soft + 0.035, body)));   // in the shade of its own rim
+        c = mix(c, c * 1.18 + vec3(0.035, 0.035, 0.04), 0.7 * field * (0.5 + 0.5 * broad));
+        c *= 1.0 - 0.42 * lip;
+        // by night the only light is blue, and ice that gives all of it back glows like a pool: held down to what the plain round it shows
+        c = mix(c, mix(bare_ice, c * 1.25, 0.65 * dusty) * mix(vec3(1.0), vec3(0.34, 0.26, 0.20), night), isle * 0.95);
+        frost_cover = max(frost_cover, isle * (1.3 - dusty));
+        h += (-0.07 * isle + 0.02 * isle * chip) * (1.0 - smoothstep(0.1, 0.4, mpx));
     }
     // against a building the ground is in its shade
     c *= 1.0 - 0.55 * base.r;

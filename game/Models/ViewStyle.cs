@@ -33,6 +33,7 @@ public static class ViewStyle
     public static readonly Color[] SuitBand = [new(0.95f, 0.42f, 0.10f), new(0.10f, 0.50f, 0.72f), new(0.93f, 0.72f, 0.12f), new(0.20f, 0.58f, 0.36f), new(0.80f, 0.16f, 0.16f), new(0.46f, 0.32f, 0.70f), new(0.10f, 0.62f, 0.62f), new(0.86f, 0.40f, 0.58f)];
     public static readonly Color[] Coverall = [new(0.70f, 0.38f, 0.20f), new(0.22f, 0.36f, 0.52f), new(0.66f, 0.56f, 0.30f), new(0.30f, 0.46f, 0.36f), new(0.56f, 0.26f, 0.24f), new(0.40f, 0.36f, 0.52f), new(0.24f, 0.46f, 0.50f), new(0.52f, 0.54f, 0.56f)];
     /// <summary>The helmet lamps' and a rover's headlights' light on the ground at night.</summary>
+    public static readonly Color EngineGlow = new(1f, 0.80f, 0.62f);
     public static readonly Color DustPuff = new(0.56f, 0.32f, 0.19f), VapourPuff = new(0.93f, 0.92f, 0.92f), WeldSpark = new(1f, 0.78f, 0.45f);
     public static readonly Color LampPool = new(1f, 0.90f, 0.74f);
     public static readonly Color[] Skin = [new(0.86f, 0.66f, 0.53f), new(0.58f, 0.39f, 0.28f), new(0.93f, 0.75f, 0.63f), new(0.38f, 0.25f, 0.18f), new(0.76f, 0.55f, 0.40f), new(0.47f, 0.31f, 0.22f)];
@@ -99,7 +100,7 @@ public static class ViewStyle
     public static readonly Color Pebble = new(0.46f, 0.31f, 0.22f), PebbleDark = new(0.30f, 0.23f, 0.20f);   // under dust, and swept clean
     public static readonly Color StoneSide = new(0.64f, 0.58f, 0.57f);   // times the stone's colour: its sides, where no dust lies
 
-    public static readonly Color IcyGround = new(0.74f, 0.80f, 0.86f, 0.38f), IcyGroundRim = new(0.62f, 0.80f, 0.95f), IcyFleck = new(0.90f, 0.94f, 0.98f);   // shallow icy ground: frost-pale over the ochre, a blue rim so the drill's patch reads from far
+    public static readonly Color IcyGroundRim = new(0.62f, 0.80f, 0.95f); // the edge of a field, shown while placing what must stand on one
     public static readonly Color Ground = new(0.54f, 0.34f, 0.23f); // Mars ochre, from the sketches (look pass: a touch less saturated, towards butterscotch)
 
     // Terrain (V2 Spec 5) [proposal; tune freely]: 250 m chunks with three levels of detail (quads a side: 2 m,

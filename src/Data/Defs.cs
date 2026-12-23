@@ -695,6 +695,8 @@ public sealed class EarthDef
     public double GoalNewsSols { get; init; } = 0.25;
     /// <summary>For the view: how long before touchdown a drop capsule shows in the sky (s).</summary>
     public double DepotDescentS { get; init; }
+    /// <summary>For the view: how long before touchdown a ship shows in the sky (s).</summary>
+    public double ShipDescentS { get; init; }
 }
 
 /// <summary>The kinds of colony work a colonist can be set to do first, normally, last or never (Plan's PriorityOrder). A plant's

@@ -14,7 +14,7 @@ public sealed partial class WorldLayer : Node3D
     ShaderMaterial _sky = null!;
 
     // a readable night (the old game's 0.07 / 0.09 read as black on this plain): a blue sky light, still clearly night
-    const float NightSun = 0.7f, NightAmbient = 0.75f;
+    const float NightSun = 0.95f, NightAmbient = 1.05f;
 
     /// <summary>The site's latitude (laws.json), for where the stars turn and the moons pass.</summary>
     public float LatitudeDeg = 45f;
@@ -162,8 +162,6 @@ public sealed partial class WorldLayer : Node3D
         return (new Vector3((float)(y / dist), (float)(up / dist), (float)(-north / dist)), (float)Math.Atan(diameterKm / 2 / dist));
     }
 
-    /// <summary>The map's ground patches (shallow icy ground): a frosty pale sheet on the ground with a darker rim and a scatter of ice
-    /// flecks, so the player sees where an ice drill may stand. Drawn once: the patches never change during a run.</summary>
     readonly Node3D _rims = new() { Visible = false };
 
     /// <summary>The ice fields' straight edges, for placing what must stand on one; the ground itself shows only the ice (BaseSheet).</summary>
@@ -174,8 +172,6 @@ public sealed partial class WorldLayer : Node3D
         if (patches.Count == 0) return;
         AddChild(_rims);
         var rim = new StandardMaterial3D { AlbedoColor = ViewStyle.IcyGroundRim, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
-        var fleck = new StandardMaterial3D { AlbedoColor = ViewStyle.IcyFleck, Roughness = 0.35f };
-        var rng = new RandomNumberGenerator { Seed = 21 };
         foreach (var g in patches)
         {
             float w = (float)g.W, d = (float)g.D, x = (float)g.X, z = -(float)g.Y;
@@ -183,16 +179,6 @@ public sealed partial class WorldLayer : Node3D
             foreach (var (sx, sz, ox, oz) in new[] { (w, t, 0f, d / 2 - t / 2), (w, t, 0f, -d / 2 + t / 2), (t, d, w / 2 - t / 2, 0f), (t, d, -w / 2 + t / 2, 0f) })
                 _rims.AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(sx, sz) }, MaterialOverride = rim, Position = new Vector3(x + ox, 0.03f, z + oz),
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-            // ice flecks: low pale lumps, about one per 3 m2, merged into one mesh
-            var parts = new List<(Mesh, Transform3D, Color)>();
-            var lump = new SphereMesh { Radius = 0.5f, Height = 0.3f, RadialSegments = 6, Rings = 3 };
-            int n = (int)(w * d / 7);
-            for (int i = 0; i < n; i++)
-            {
-                float px = x + rng.RandfRange(-w / 2 + 2f, w / 2 - 2f), pz = z + rng.RandfRange(-d / 2 + 2f, d / 2 - 2f), r = rng.RandfRange(0.12f, 0.5f);
-                parts.Add((lump, new Transform3D(Basis.FromScale(new Vector3(r, r * 0.4f, r * rng.RandfRange(0.6f, 1.2f))), new Vector3(px, 0.02f, pz)), ViewStyle.IcyFleck));
-            }
-            if (parts.Count > 0) AddChild(new MeshInstance3D { Mesh = MeshMerge.Build(parts), MaterialOverride = fleck, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         }
     }
 }

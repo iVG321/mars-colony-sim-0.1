@@ -862,7 +862,8 @@ public partial class GameSession : Node3D
         _marks.Lit(s.Colonists, _boxing ? _boxLit : NoCrew, now, _buildings.IndoorFloorY);
         FrameTimes.Mark("hover and marks");
         _crates.Draw(s, now, _buildings.IndoorFloorY);
-        _ships.Draw(s);
+        _ships.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _world.Night, _fx);
+        ShipComing(s, delta);
         _ships.DrawDrops(s, now);
         RouteCard(s);
         _vehicles.Draw(s, now, PickedVehicle, _route, _routeCost);
@@ -952,6 +953,38 @@ public partial class GameSession : Node3D
         if (_overlay != null) l.Saw("overlay_" + _overlay);
         if (!Picked || TabOver) l.Saw("tab_" + Tab);
         l.Refresh(s, _data, _hud.StripBottomY);
+    }
+
+    // ---- a ship coming down: the game slows for it, says so, and Z moves the camera so that both it and the base are in the picture
+
+    int _shipSeen = -1;
+    (Vector3 Focus, float Distance, float T)? _toShip;
+    const float ToShipS = 1.4f, ShipViewM = 105;
+
+    void ShipComing(ColonySnapshot s, double delta)
+    {
+        if (_toShip is { } go)
+        {
+            float t = Mathf.Min(1, go.T + (float)delta / ToShipS);
+            float ease = Mathf.SmoothStep(0, 1, t), was = Mathf.SmoothStep(0, 1, go.T), part = was >= 1 ? 1 : (ease - was) / (1 - was);
+            _rig.Focus = _rig.Focus.Lerp(go.Focus, part);
+            _rig.ZoomTo(Mathf.Lerp(_rig.Distance, go.Distance, part));
+            _toShip = t >= 1 ? null : go with { T = t };
+        }
+        if (_ships.Coming is not { } c) return;
+        if (_shipSeen == c.Ship.Index || _backdrop || _opening is { Playing: true }) return;
+        _shipSeen = c.Ship.Index;
+        if (GameSettings.AutoSlow && _speedIndex > GameSettings.SlowToIndex) SetSpeed(GameSettings.SlowToIndex);
+        Said?.Invoke(Deck.ShipComing(c.Ship));
+    }
+
+    void WatchShip()
+    {
+        if (_ships.Coming is not { } c) return;
+        var at = ShipLayer.WorldOf(c.Ship).Origin;
+        var home = WorldOf("building:" + _live.Latest.Buildings[0].Id) ?? at;
+        _rig.Follow = null;
+        _toShip = (at.Lerp(home, 0.3f) with { Y = 0 }, ShipViewM * _rig.Distance / _rig.ViewDistance, 0);
     }
 
     /// <summary>Auto-slow (a setting, on by default, the old game's rule): a warning or critical row in Needs you that was not
@@ -1175,6 +1208,7 @@ public partial class GameSession : Node3D
                     Said?.Invoke(_scout.IceView ? "Ice view: the ground your crew have surveyed, dry slate to icy cyan to white ice" : "Ice view off");
                     break;
                 case Key.C: Press("tab:colony"); break;
+                case Key.Z: WatchShip(); break;
                 case Key.N: Press("tab:needs"); break;
                 case Key.G: Press("tab:goals"); break;
                 case Key.L: Press("tab:earth"); break;
