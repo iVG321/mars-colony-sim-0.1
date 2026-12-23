@@ -233,7 +233,7 @@ public partial class Main : Node3D
             }
         }
         RenderingServer.ViewportSetActive(GetTree().Root.GetViewportRid(), true);
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (int i = 0; i < 12; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);   // the window has to have drawn again, or the engine never ends
         GetTree().Quit();
     }
 

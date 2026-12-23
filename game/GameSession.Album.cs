@@ -358,7 +358,7 @@ public partial class GameSession
 
     void Developed(Waiting w, Print print, string? wrong)
     {
-        if (_book == null || !IsInsideTree()) return;
+        if (!IsInstanceValid(this) || _book == null || !IsInsideTree()) return;   // the colony has gone meanwhile
         if (wrong != null)
         {
             // another side, or the same moment in another light
