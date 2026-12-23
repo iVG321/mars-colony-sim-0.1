@@ -37,5 +37,16 @@ marked so in the data.
 - The spares plan and the steel goals count any plant that does the job. Before, once the outgrown smelter was stripped, he bought a new one, placed it
   and stripped it again (seen at sol 204).
 
+## In play (hint player to sol 300: normal start with two seeds, tight start with one)
+- Nobody died. The steelworks is placed at sols 127 to 136 and stands by 147 to 175. Then 12 to 16 people make 25 to 45 kg of steel a sol with two or
+  three of the six places filled, and 4 to 6 t lie in the racks by sol 300. At 350 kg of parts it was still unfinished at sol 210 in two of three runs.
+- The vault comes later than before (kit bought at sols 194 to 213, before 159 to 176): the steelworks takes the same bricks first.
+- No run raised the buffer gas plant: with 16 people nothing needs it. It was tried in a 200-colonist colony: 220 to 240 kg a sol, ten sols, ledgers whole.
+- 1000 colonists: 0.34 ms a tick, 2.3 with 4,000 buildings, both as before.
+
+## Open
+- Steel, parts and bricks are all full by sol 300: the next wall is something worth spending them on.
+- The hint player finds no spot for the vault on the normal start (the same before this). A player may; not looked into.
+
 ![Steelworks](../shots/bigger-plants/steelworks.jpg)
 ![Buffer gas plant](../shots/bigger-plants/buffer-gas-plant.jpg)
