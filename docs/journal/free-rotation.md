@@ -51,11 +51,17 @@ All the numbers are levers in `data/world.json`.
 ## Not there yet
 
 - **Frame time at 1000 colonists was not measured:** Ivo was playing, so a timing would have meant nothing.
-- **No opening at a side hatch.** With the roofs off, a straight passage's side wall runs on across a tube docked to it, and people walk through that wall.
 - Wall shadows on passage floors have a saw-toothed edge up close, on straight tubes too. It is the shadow map, not the model.
 - The frame round a selected bend, and its levelled ground, is a rectangle and not the curved shape.
 - The card's picture of a bent passage shows the straight one.
 - The bots do not turn buildings, so the sol 300 runs show that nothing broke. They do not test a turned colony that long.
+
+## Review, 23 Dec
+
+- Fixed: with the roofs off, a straight passage (surface or buried) now has a way through its side wall where something is docked (`BuildingLayer.OpenSides`).
+- `dev_turned` run to sol 300 following the hints, with the rovers driving: 32 alive, 0 deaths, ledgers balanced.
+- 1000 colonists (`--crew 1000 --bench 600`, twice): 2.12 and 2.10 ms a tick, main 2.06 and 2.16.
+- The minimap still draws each building as an upright box.
 
 ## For the next session
 

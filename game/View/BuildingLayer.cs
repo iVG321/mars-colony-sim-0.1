@@ -62,14 +62,14 @@ public sealed partial class BuildingLayer : Node3D
     public float IndoorFloorY { get; private set; } = 0.42f;
 
     /// <summary>The model a kind draws with: its header's model at its footprint, accent by family (a turbine's rotor from its generator part).</summary>
-    public static Model ModelOf(BuildingDef def, GameData data)
+    public static Model ModelOf(BuildingDef def, GameData data, int open = 0)
     {
         string? variant = null;
         if (def.Model == "wind_turbine" && def.Parts.FirstOrDefault(p => p.Type == PartType.Generator) is { } g)
             variant = Models.Models.TurbineVariant(g.Get("rotor_radius_m", 10), g.Get("hub_height_m", 20));
         if (def.Model is "habitat_inflatable" or "habitat_vault" or "habitat_gallery" or "habitat_complex" or "passage" or "passage_buried")
             variant = Models.Models.HomeVariant(def.Parts.FirstOrDefault(p => p.Type == PartType.Place)?.Get("seats", 0) ?? 0,
-                def.Parts.FirstOrDefault(p => p.Type == PartType.Shield)?.Get("cover_m", 0) ?? 0, def.BendOf != null ? def.Docks[1] : null);   // the habitats: the bunk grid and the section band from data
+                def.Parts.FirstOrDefault(p => p.Type == PartType.Shield)?.Get("cover_m", 0) ?? 0, def.BendOf != null ? def.Docks[1] : null, open);   // the habitats: the bunk grid and the section band from data
         return Models.Models.For(def.Model, (float)def.FootprintW, (float)def.FootprintD, HeightOf(def.Model), def.Family == "water" ? ViewStyle.Kit.Water : AccentOf(data.Spine.FamilyBand[def.Family]), variant);
     }
 
@@ -82,17 +82,19 @@ public sealed partial class BuildingLayer : Node3D
         _site.Clear();
         _moving.Clear();
         _layout = s.LayoutVersion;
+        var open = OpenSides(s, data);
         for (int i = 0; i < s.Buildings.Count; i++)
         {
             var b = s.Buildings[i];
             bool site = b.Work != null;
             _site.Add(site);   // one per snapshot building (Stale reads it by index)
             if (data.Buildings[b.Kind].Fit != null) continue;   // an upgrade being fitted: the building itself stands there already (UpgradeLayer marks it)
-            string key = site ? b.Kind + "*" : b.Kind;
+            int sides = open.GetValueOrDefault(i);
+            string key = site ? b.Kind + "*" : sides != 0 ? b.Kind + "+" + sides : b.Kind;
             if (!_kinds.TryGetValue(key, out var set))
             {
                 var def = data.Buildings[b.Kind];
-                var model = ModelOf(def, data);
+                var model = ModelOf(def, data, sides);
                 float wall = HeightOf(def.Model);
                 // a pressurised hull carries its number: 1 is the first of its kind that was built
                 var stencil = def.Pressurised && def.Special == null ? new Vector4((float)def.FootprintW / 2, (float)def.FootprintD / 2, Mathf.Min(wall * 0.45f, 1.5f), Mathf.Min(0.8f, wall * 0.26f)) : Vector4.Zero;
@@ -129,6 +131,43 @@ public sealed partial class BuildingLayer : Node3D
             foreach (int i in set.Buildings)
                 foreach (var (at, r) in set.Model.Vents) Vents.Add((WorldOf(s.Buildings[i]) * at, r, i));
         SetCutaway(_cutaway);
+    }
+
+    /// <summary>The straight passages with a room or tube on a side hatch, by snapshot index, and which sides (1 its north, 2 its south):
+    /// their model has a way through the wall there. Hatches are looked up by the metre, so it stays cheap for a big base.</summary>
+    static Dictionary<int, int> OpenSides(ColonySnapshot s, GameData data)
+    {
+        var hatches = new Dictionary<(int, int), List<(double X, double Y, double Nx, double Ny)>>();
+        foreach (var b in s.Buildings)
+        {
+            var def = data.Buildings[b.Kind];
+            if (b.Work != null || !def.Pressurised) continue;
+            foreach (var h in Placement.Docks(def, b.X, b.Y, b.RotDeg))
+            {
+                var cell = ((int)Math.Floor(h.X), (int)Math.Floor(h.Y));
+                if (!hatches.TryGetValue(cell, out var there)) hatches[cell] = there = new();
+                there.Add(h);
+            }
+        }
+        var open = new Dictionary<int, int>();
+        for (int i = 0; i < s.Buildings.Count; i++)
+        {
+            var b = s.Buildings[i];
+            var def = data.Buildings[b.Kind];
+            if (b.Work != null || def.BendOf != null || def.Model is not ("passage" or "passage_buried")) continue;
+            foreach (var side in def.Docks)
+            {
+                if (side.Ny == 0) continue;   // an end
+                var (ox, oy) = Placement.Turn(side.X, side.Y, b.RotDeg);
+                var (nx, ny) = Placement.Turn(side.Nx, side.Ny, b.RotDeg);
+                double x = b.X + ox, y = b.Y + oy;
+                for (int cx = (int)Math.Floor(x) - 1; cx <= (int)Math.Floor(x) + 1; cx++)
+                    for (int cy = (int)Math.Floor(y) - 1; cy <= (int)Math.Floor(y) + 1; cy++)
+                        if (hatches.TryGetValue((cx, cy), out var there) && there.Any(h => Math.Abs(h.X - x) < 0.3 && Math.Abs(h.Y - y) < 0.3 && h.Nx * nx + h.Ny * ny < -0.99))
+                            open[i] = open.GetValueOrDefault(i) | (side.Ny > 0 ? 1 : 2);
+            }
+        }
+        return open;
     }
 
     /// <summary>Roof off: the floors, furniture and colonists inside show.</summary>
