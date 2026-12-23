@@ -907,6 +907,7 @@ public partial class GameSession : Node3D
         SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
         _buildings.Move(_backdrop ? delta : _frozen ? 0 : delta * Math.Min(_live.Speed, 3));
         _locks.Move(now, _clock);
+        FrameTimes.Mark("machines moving");
         _buildings.See(); _locks.See();
         FrameTimes.Mark("what is in view");
         _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night, _buildings.Cutaway, _frozen ? 0 : delta * Math.Min(_live.Speed, 10));
@@ -976,9 +977,16 @@ public partial class GameSession : Node3D
     void TimeFrames()
     {
         string mode = _args["frame-times"];
-        var t = new FrameTimes { Rounds = mode == "fair" ? 8 : 1 };
+        var t = new FrameTimes { Rounds = mode is "fair" or "machines" ? 8 : 1 };
         var view = GetViewport();
         t.Step("everything on");
+        if (mode == "machines")
+        {
+            t.Step("machines standing still", () => _buildings.Still = true, () => _buildings.Still = false);
+            t.Step("time stopped", () => SetSpeed(0), () => SetSpeed(1));
+            AddChild(t);
+            return;
+        }
         if (mode == "fair")
         {
             t.Step("time stopped", () => SetSpeed(0), () => SetSpeed(1));

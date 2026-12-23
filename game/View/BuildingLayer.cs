@@ -272,10 +272,14 @@ public sealed partial class BuildingLayer : Node3D
     /// <summary>What flew off a machine this frame: where, which way is out of it, how many a second.</summary>
     public readonly List<(Machines.Spray What, Vector3 At, float PerS)> Sprays = new();
 
+    /// <summary>Nothing moves: to time what the moving costs (--frame-times).</summary>
+    public bool Still;
+
     /// <summary>Once a frame, before See: every machine runs on, and those in view are drawn where they have come to. dt: view seconds, 0 on pause.</summary>
     public void Move(double dt)
     {
         Sprays.Clear();
+        if (Still) return;
         foreach (var set in _kinds.Values)
         {
             if (set.Groups is not { } groups) continue;
