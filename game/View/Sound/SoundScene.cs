@@ -16,7 +16,7 @@ public sealed class SoundScene
 
     readonly SoundDesk _desk;
     readonly SoundBook _book;
-    readonly float _ear2, _viewShare, _deaf, _closeM, _farM, _walls, _edgeM, _outHz, _outRoomHz, _stormHz, _wallsHz, _roomHz, _paused, _menu, _fast, _fastGap, _bootsM, _strideS;
+    readonly float _ear2, _viewShare, _deaf, _closeM, _farM, _walls, _edgeM, _outOpen, _outInRoom, _outSlope, _outRoomSlope, _wallsSlope, _roomSlope, _paused, _menu, _fast, _fastGap, _bootsM, _strideS;
     readonly float _full, _fullMs;
     readonly int _bootsTop, _bootDust, _bootDeck, _lockOut, _lockIn, _spinUp, _spinDown;
 
@@ -51,8 +51,8 @@ public sealed class SoundScene
         _desk = desk; _book = desk.Book;
         float M(string k) => _book.Mix(k);
         _ear2 = M("ear_m") * M("ear_m"); _viewShare = M("view_share"); _deaf = M("deaf_m"); _closeM = M("close_view_m"); _farM = M("far_view_m");
-        _walls = Mathf.DbToLinear(M("walls_db")); _edgeM = M("room_edge_m");
-        _outHz = M("outside_hz"); _outRoomHz = M("outside_in_room_hz"); _stormHz = M("storm_hz"); _wallsHz = M("walls_hz"); _roomHz = M("room_hz");
+        _walls = Mathf.DbToLinear(M("walls_db")); _edgeM = M("room_edge_m"); _outOpen = Mathf.DbToLinear(M("outside_db")); _outInRoom = Mathf.DbToLinear(M("outside_in_room_db"));
+        _outSlope = M("outside_db_oct"); _outRoomSlope = M("outside_in_room_db_oct"); _wallsSlope = M("walls_db_oct"); _roomSlope = M("room_db_oct");
         _full = Mathf.DbToLinear(M("world_db")); _paused = _full * Mathf.DbToLinear(M("paused_db")); _menu = _full * Mathf.DbToLinear(M("menu_db")); _fast = Mathf.DbToLinear(M("fast_db")); _fastGap = M("fast_gap");
         _bootsM = M("boots_view_m"); _bootsTop = (int)M("boots_top_speed"); _strideS = M("stride_s");
         _bootDust = _book.Of("boot_dust"); _bootDeck = _book.Of("boot_deck"); _lockOut = _book.Of("lock_out"); _lockIn = _book.Of("lock_in"); _spinUp = _book.Of("spin_up"); _spinDown = _book.Of("spin_down");
@@ -96,7 +96,7 @@ public sealed class SoundScene
             int sound = q.Work == null ? _sound[b] : -1;
             if (sound < 0 && q.Lock == null && q.Work == null) continue;
             float g = Loud(dx * dx + dy * dy + off2), pan = Side(dx, dy, right, view);
-            if (q.Indoor) g *= walls;
+            if (q.Indoor && q.Work == null) g *= walls;      // a site is worked on from outside, whatever it will be
             if (q.Work is { } work) { SiteWork(b, q, work, g * fast, pan, gap, speed > 0 && !menu, wall); continue; }
             if (sound >= 0)
             {
@@ -154,7 +154,7 @@ public sealed class SoundScene
         _desk.Loop(_book.Wind, false, (1 - 0.7f * storm) * Mathf.Lerp(1, 0.6f, inRoom), 0, bed: true);
         _desk.Loop(_book.Storm, false, Mathf.Sqrt(storm) * Mathf.Lerp(1, 0.75f, inRoom), 0, bed: true);
         _desk.Loop(_book.Room, true, inRoom * roomRun, 0, bed: true);
-        _desk.World(menu ? _menu : speed == 0 ? _paused : _full, Mathf.Lerp(Mathf.Lerp(_outHz, _stormHz, storm), _outRoomHz, inRoom), Mathf.Lerp(_wallsHz, _roomHz, near));
+        _desk.World(menu ? _menu : speed == 0 ? _paused : _full, Mathf.Lerp(_outSlope, _outRoomSlope, inRoom), Mathf.Lerp(_wallsSlope, _roomSlope, near), Mathf.Lerp(_outOpen, _outInRoom, inRoom));
 
         if (fresh) Log(s, fast, gap);
         if (speed > 0 && !menu) FindWalkers(s, now, focus, view, speed); else _near.Clear();
@@ -217,7 +217,7 @@ public sealed class SoundScene
         while (job < _book.SiteJobs.Length - 1 && (draw -= Weight(job)) > 0) job++;
         float level = Mathf.DbToLinear(_book.SiteLevelDb * (Random.Shared.NextSingle() - 1));
         double lasts = 0;
-        if (_desk.Begin(_book.SiteJobs[job].Sound, gain * level, pan, q.Indoor) is { } play)
+        if (_desk.Begin(_book.SiteJobs[job].Sound, gain * level, pan, false) is { } play)
         {
             lasts = play.Seconds;
             _jobs.Add((play.Player, _book.SiteJobs[job].Sound, q.Id, level, wall + lasts));

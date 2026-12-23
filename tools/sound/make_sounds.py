@@ -338,7 +338,7 @@ def boot(deck):
         else:      # soft ground gives: a crunch of grains under a dull weight
             y = 0.5 * np.sin(2 * np.pi * rng.uniform(60, 74) * t) * decay(m, 0.03, 0.006)
             g2 = np.zeros(m); k = rng.integers(0, m, 170); g2[k] = rng.standard_normal(170) * np.exp(-k / SR / 0.032)
-            c = np.convolve(g2, noise(256, band(350, 2600, -0.3)) * np.hanning(256), "same")
+            c = np.convolve(g2, noise(256, band(300, 1100, -0.3)) * np.hanning(256), "same")
             y = y + 0.5 * c / np.max(np.abs(c))
         add(x, y, at, g)
     step(0.0, 1.0); step(0.075 + 0.02 * rng.random(), 0.45)      # heel, then toe
