@@ -48,6 +48,10 @@ New models are in `game/Models/Models.Painted.cs`. Each keeps the plan and size 
 | Storage yard | slab floora two-shelf rack half under a tarpaulinbeams on trestlestrunksstrapped bricksa flask cagedrums and an orange hoist |
 | Water works | bolted shed with two strapped stills on its rooffilter flask rackblue condenser coilbanded clean tank (`Models.Plants.cs`) |
 | Air plant | blower house with a big fan that turns while it runscolumns with caged ladders and railed decksplate exchangeramine vessel |
+| Oxygen works | two rows of foil hot boxes with glowing stacksintake house with a turning fan and filter towercradled oxygen balls |
+| Gas works | louvred intake towertwo strapped compressor trains with orange motorstall cold box with gold cold headsmembrane rack |
+| Protein plant | fermenters with the broth lit behind glasselectrolyser shedcoiled fat reactordryer and cyclone |
+| Food works | long hall with roller door and roof coolerstwo tall fermenters with decks and a bridgecolour-coded pipe rackspray tower |
 
 ## Next
 

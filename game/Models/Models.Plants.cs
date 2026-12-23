@@ -223,4 +223,152 @@ public static partial class Models
         p.Vessel(1.35f, 0.36f, sx + sw / 2 + 1.05f, y + 0.62f, d / 2 - 0.62f, y, p.Accent);
         p.LightMast(-w / 2 + 0.24f, d / 2 - 0.24f, 3.3f, 0, 0);
     }
+
+    /// <summary>The oxygen works (docs/art-target/oxygen_plant.png, many times over): the cell hall with two rows of foil hot boxes glowing on its roof, the intake
+    /// house with its big fan and filter tower, two oxygen balls, the radiators.</summary>
+    private static void OxygenWorks(KitParts p, float w, float d, float h)
+    {
+        var a = ViewStyle.AirLook; Color f = ViewStyle.HullFrame, steel = ViewStyle.Kit.Steel, white = ViewStyle.HullWhite, clip = ViewStyle.HullBand;
+        float y = p.Slabs(w, d), sw = w * 0.60f, sd = d * 0.50f, sx = -w / 2 + 0.4f + sw / 2, sz = -d / 2 + 0.4f + sd / 2; const float high = 1.95f; float roof = y + high;
+        var wall = p.Shed(sx, sz, y, sw, sd, high);
+        for (int i = 0; i < 3; i++) wall(0, -sw * 0.02f + i * sw * 0.2f).Glass(0.85f, 0.36f, 0, 1.18f); for (int i = 0; i < 3; i++) wall(0, -sw * 0.02f + i * sw * 0.2f).Grille(0.8f, 0.30f, 0, 0.58f);
+        wall(270, 0).Grille(1.5f, 0.6f, 0, 0.9f); wall(180, 0).Bars(2.2f, 0.16f, 0, 0.4f, 0.03f); foreach (float s in Sides) wall(180, s * sw * 0.3f).Grille(1.1f, 0.5f, 0, 1.0f);
+        // the hot boxes: foil over each stack, dark straps, a slit where it glows, the exhaust collar
+        const int n = 5;
+        for (int row = 0; row < 2; row++)
+            for (int i = 0; i < n; i++)
+            {
+                float x = sx + (i - (n - 1) / 2f) * (sw - 1.5f) / (n - 1), z = sz + (row - 0.5f) * sd * 0.44f, bd = sd * 0.30f;
+                p.Box(0.92f, 0.10f, bd + 0.14f, x, roof + 0.05f, z, f); p.Box(0.76f, 0.52f, bd, x, roof + 0.36f, z, a.Gold); p.Box(0.80f, 0.07f, bd + 0.04f, x, roof + 0.62f, z, white);
+                foreach (float s in Sides) { p.Box(0.05f, 0.54f, bd + 0.03f, x + s * 0.24f, roof + 0.36f, z, a.GoldDark); p.Box(0.09f, 0.10f, 0.03f, x + s * 0.24f, roof + 0.50f, z + bd / 2 + 0.02f, clip); }
+                p.LampBox(0.34f, 0.05f, 0.02f, x, roof + 0.34f, z + bd / 2 + 0.012f, a.HotGlow); p.Cyl(0.17f, 0.10f, x, roof + 0.70f, z, f, seg: 16);
+                p.Lamps.Add((new CylinderMesh { TopRadius = 0.075f, BottomRadius = 0.075f, Height = 0.26f, RadialSegments = 10, Rings = 1 }, new Transform3D(Basis.Identity, new Vector3(x, roof + 0.86f, z)), a.HotGlow));
+                foreach (float s in Sides) { p.Cyl(0.015f, 0.30f, x + s * 0.11f, roof + 0.87f, z, f, seg: 6); p.Cyl(0.015f, 0.30f, x, roof + 0.87f, z + s * 0.11f, f, seg: 6); } p.Cyl(0.13f, 0.05f, x, roof + 1.03f, z, f, seg: 16);
+                p.Pipe(0.035f, steel, new Vector3(x + 0.2f, roof + 0.3f, z), new Vector3(x + 0.2f, roof + 0.3f, sz));
+            }
+        p.Pipe(0.09f, steel, new Vector3(sx - sw / 2 + 0.45f, roof + 0.3f, sz), new Vector3(sx + sw / 2 + 0.25f, roof + 0.3f, sz), new Vector3(sx + sw / 2 + 0.25f, y + 0.55f, sz));
+        // the carbon monoxide stack
+        float cx = sx - sw / 2 + 0.42f, cz = sz - sd / 2 + 0.42f; p.Cyl(0.13f, 3.1f, cx, roof + 1.55f, cz, steel, seg: 16); for (int i = 0; i < 3; i++) p.Cyl(0.16f, 0.06f, cx, roof + 0.5f + i, cz, f, seg: 16); p.Cyl(0.14f, 0.24f, cx, roof + 2.75f, cz, a.CoBand, seg: 16);
+        p.Cyl(0.24f, 0.10f, cx, roof + 3.15f, cz, f, topR: 0.1f, seg: 16); p.Vent(cx, roof + 3.3f, cz, 0.14f); foreach (float s in Sides) p.Beam(new Vector3(cx, roof + 2.2f, cz), new Vector3(cx + 0.9f, roof, cz + (s > 0 ? 0.6f : 0.05f)), 0.025f, f);
+        // the intake house, its fan, the filter tower out of its roof
+        float ix = -w / 2 + 1.55f, iz = d / 2 - 1.32f, iw = 2.3f, id = 1.65f; var house = p.Shed(ix, iz, y, iw, id, 1.75f);
+        p.BigFan(ix + 0.35f, y + 0.84f, iz + id / 2, 0.55f); house(270, 0).Grille(0.9f, 0.5f, 0, 0.8f);
+        float tx = ix - 0.52f, tall = 2.2f; var tower = p.Shed(tx, iz - 0.1f, y + 1.72f, 0.86f, 0.86f, tall, 0.12f, rings: 1); foreach (float yaw in new[] { 0f, 90, 180, 270 }) { tower(yaw, 0).Grille(0.52f, 0.44f, 0, 0.55f); tower(yaw, 0).Grille(0.52f, 0.44f, 0, 1.2f); }
+        p.Box(1.12f, 0.07f, 1.12f, tx, y + 1.72f + tall + 0.26f, iz - 0.1f, white); foreach (float s in Sides) foreach (float t in Sides) p.Box(0.06f, 0.26f, 0.06f, tx + s * 0.34f, y + 1.72f + tall + 0.12f, iz - 0.1f + t * 0.34f, f);
+        p.Pipe(0.11f, white.Darkened(0.06f), new Vector3(ix + 0.75f, y + 1.7f, iz - 0.35f), new Vector3(ix + 0.75f, y + 2.0f, iz - 0.35f), new Vector3(ix + 0.75f, y + 2.0f, sz + sd / 2 - 0.3f), new Vector3(ix + 0.75f, roof - 0.05f, sz + sd / 2 - 0.3f));
+        // the oxygen, in two balls; the radiators along the front
+        float r = 1.02f, bx = w / 2 - r * 1.3f - 0.25f, mid = y + r + 0.95f;
+        foreach (float s in Sides) { float z = s * (r + 0.42f) - 0.35f; p.BallTank(r, bx, mid, z, y, a.OxygenBand); p.Pipe(0.06f, steel, new Vector3(bx, mid - r + 0.05f, z), new Vector3(bx, y + 0.42f, z), new Vector3(sx + sw / 2 + 0.25f, y + 0.42f, z), new Vector3(sx + sw / 2 + 0.25f, y + 0.42f, sz)); }
+        for (int i = 0; i < 2; i++) p.Radiator(new Vector3(-w / 2 + 4.25f + i * 2.25f, y, d / 2 - 0.55f), 0, 2.0f, 1.15f);
+        p.AirUnit(-w / 2 + 3.5f, y, d / 2 - 1.65f, 0.7f); p.LightMast(-w / 2 + 0.24f, d / 2 - 0.2f, 3.4f, 0, 0);
+    }
+
+    /// <summary>The gas works: the intake tower and its louvres, two strapped compressor trains, the tall cold box with its cold heads, the membrane rack, a ball each
+    /// of nitrogen and argon, the vent.</summary>
+    private static void GasWorks(KitParts p, float w, float d, float h)
+    {
+        var a = ViewStyle.AirLook; Color f = ViewStyle.HullFrame, steel = ViewStyle.Kit.Steel, white = ViewStyle.HullWhite, clip = ViewStyle.HullBand;
+        float y = p.Slabs(w, d);
+        // the intake tower
+        float tx = -w / 2 + 1.0f, tz = -d / 2 + 1.0f, tw = 1.2f; const float tall = 5.0f; var tower = p.Shed(tx, tz, y, tw, tw, tall, 0.14f, rings: 4);
+        foreach (float yaw in new[] { 0f, 90, 180, 270 }) for (int i = 1; i < 5; i++) tower(yaw, 0).Grille(0.80f, 0.58f, 0, 0.12f + i * 0.92f);
+        float top = y + tall; foreach (float s in Sides) foreach (float t in Sides) p.Box(0.08f, 0.34f, 0.08f, tx + s * 0.45f, top + 0.12f, tz + t * 0.45f, f);
+        p.Mesh(CutBox((0.80f, 0.80f, 0.2f, 0), (0.80f, 0.80f, 0.2f, 0.10f), (0.5f, 0.5f, 0.15f, 0.26f)), new Transform3D(Basis.Identity, new Vector3(tx, top + 0.26f, tz)), white); p.Mesh(CutBox((0.82f, 0.82f, 0.2f, 0), (0.82f, 0.82f, 0.2f, 0.05f)), new Transform3D(Basis.Identity, new Vector3(tx, top + 0.24f, tz)), p.Accent);
+        p.Cyl(0.03f, 0.9f, tx + 0.3f, top + 0.9f, tz, f, seg: 6); p.Lamp(0.05f, tx + 0.3f, top + 1.37f, tz, ViewStyle.Command.Beacon);
+        // the compressor trains: motor, coupling, the strapped barrel with its coil
+        float len = w * 0.36f, vx = -w / 2 + 2.05f + len / 2;
+        for (int i = 0; i < 2; i++)
+        {
+            float z = -0.35f + i * 1.35f, up = y + 0.80f;
+            p.Vessel(len, 0.44f, vx, up, z, y, p.Accent, coil: true, white.Darkened(i * 0.06f));
+            float mx = vx - len / 2 - 0.92f; p.Cyl(0.34f, 0.72f, mx, up, z, clip, new Vector3(0, 0, 90), seg: 20); for (int k = 0; k < 6; k++) p.Cyl(0.375f, 0.03f, mx - 0.28f + k * 0.11f, up, z, f, new Vector3(0, 0, 90), seg: 20); p.Cyl(0.10f, 0.4f, mx + 0.5f, up, z, steel, new Vector3(0, 0, 90), seg: 12); p.Box(0.6f, up - y - 0.28f, 0.5f, mx, y + (up - y - 0.28f) / 2, z, f);
+            p.Pipe(0.075f, steel, new Vector3(vx + len * 0.3f, up + 0.4f, z), new Vector3(vx + len * 0.3f, up + 0.85f, z), new Vector3(w / 2 - 2.3f, up + 0.85f, z), new Vector3(w / 2 - 2.3f, up + 0.85f, -d / 2 + 1.6f));
+        }
+        p.Pipe(0.12f, white.Darkened(0.06f), new Vector3(tx, y + 0.62f, tz + tw / 2 - 0.05f), new Vector3(tx, y + 0.62f, tz + tw / 2 + 0.35f), new Vector3(vx - len * 0.2f, y + 0.62f, tz + tw / 2 + 0.35f), new Vector3(vx - len * 0.2f, y + 0.85f, -0.6f));
+        // the cold box, gold cold heads on its roof, a ladder up its side
+        float cx = w / 2 - 1.35f, cz = -d / 2 + 1.25f, cw = 1.65f; const float ch = 5.1f; var cold = p.Shed(cx, cz, y, cw, cw, ch, 0.2f, rings: 4); float ct = y + ch;
+        foreach (float s in Sides) foreach (float t in Sides)
+        {
+            float x = cx + s * 0.34f, z = cz + t * 0.34f; p.Cyl(0.17f, 0.06f, x, ct + 0.03f, z, f, seg: 16); p.Cyl(0.12f, 0.46f, x, ct + 0.26f, z, a.Gold, seg: 16);
+            for (int i = 0; i < 4; i++) p.Cyl(0.19f, 0.03f, x, ct + 0.24f + i * 0.075f, z, steel, seg: 16); p.Cyl(0.14f, 0.10f, x, ct + 0.55f, z, f, seg: 14);
+        }
+        var east = cold(90, 0.35f); foreach (float s in Sides) east.Box(0.035f, ch - 0.1f, 0.035f, s * 0.17f, ch / 2, 0.16f, ViewStyle.Shop.Crane); for (float up = 0.25f; up < ch - 0.1f; up += 0.27f) east.Box(0.33f, 0.025f, 0.025f, 0, up, 0.16f, steel);
+        cold(0, 0).Bars(0.9f, 0.2f, 0, 0.42f, 0.03f); cold(0, 0.2f).Box(0.62f, 0.9f, 0.06f, 0, 1.5f, 0.02f, white.Darkened(0.1f)); cold(0, 0.2f).Box(0.05f, 0.2f, 0.06f, 0.22f, 1.5f, 0.06f, f); cold(270, 0).Grille(0.8f, 0.4f, 0, 3.0f);
+        p.Pipe(0.05f, steel, new Vector3(cx - 0.55f, y + 0.5f, cz + cw / 2 + 0.10f), new Vector3(cx - 0.55f, y + 4.2f, cz + cw / 2 + 0.10f), new Vector3(cx - 0.55f, y + 4.2f, cz + cw / 2 - 0.05f));
+        // the vent between tower and cold box
+        float sx = cx - cw / 2 - 0.42f, sz = cz - 0.45f; p.Cyl(0.11f, 5.9f, sx, y + 2.95f, sz, steel, seg: 14); for (int i = 0; i < 5; i++) p.Cyl(0.14f, 0.05f, sx, y + 0.7f + i * 1.1f, sz, f, seg: 14); p.Cyl(0.12f, 0.2f, sx, y + 5.55f, sz, clip, seg: 14); p.Cyl(0.2f, 0.09f, sx, y + 5.95f, sz, f, topR: 0.08f, seg: 14); p.Vent(sx, y + 6.05f, sz, 0.12f); p.Box(0.36f, 0.07f, 0.07f, sx + 0.2f, y + 3.4f, sz, f);
+        // the membranes: eight tubes between two end plates
+        float mx2 = w / 2 - 1.2f, mz = 0.45f; foreach (float s in Sides) p.Box(0.08f, 1.3f, 0.95f, mx2 + s * 0.78f, y + 0.68f, mz, s < 0 ? p.Accent.Darkened(0.2f) : f);
+        for (int i = 0; i < 6; i++) { float up = y + 0.32f + i / 2 * 0.38f, z = mz + (i % 2 - 0.5f) * 0.44f; p.Cyl(0.13f, 1.5f, mx2, up, z, white, new Vector3(0, 0, 90), seg: 16); foreach (float s in Sides) p.Cyl(0.145f, 0.05f, mx2 + s * 0.45f, up, z, clip, new Vector3(0, 0, 90), seg: 16); }
+        // the products
+        float r = 0.56f, mid = y + r + 0.42f, bz = d / 2 - 0.88f; p.BallTank(r, w / 2 - 2.35f, mid, bz, y, a.BufferBand); p.BallTank(r, w / 2 - 0.95f, mid, bz, y, a.ArgonBand); p.Pipe(0.045f, steel, new Vector3(w / 2 - 2.35f, mid + r * 1.15f, bz), new Vector3(w / 2 - 2.35f, mid + r + 0.3f, bz), new Vector3(w / 2 - 0.95f, mid + r + 0.3f, bz), new Vector3(w / 2 - 0.95f, mid + r * 1.15f, bz));
+        for (int i = 0; i < 2; i++) p.Radiator(new Vector3(-w / 2 + 1.55f + i * 2.05f, y, d / 2 - 0.42f), 0, 1.8f, 0.75f);
+        p.LightMast(-w / 2 + 0.22f, d / 2 - 0.2f, 3.2f, 0, 0);
+    }
+
+    /// <summary>A lit sight glass up a fermenter: the broth behind it.</summary>
+    private static void Broth(KitParts p, float x, float z, float y, float r, float tall, float yaw)
+    {
+        var wall = new KitParts.Wall(p, yaw, r, new Vector3(x, y, z)); wall.Box(r * 0.40f + 0.12f, tall + 0.14f, 0.07f, 0, tall / 2, 0.01f, ViewStyle.HullFrame);
+        p.LampBox(r * 0.40f, tall, 0.05f, x + Mathf.Sin(Mathf.DegToRad(yaw)) * (r + 0.03f), y + tall / 2, z + Mathf.Cos(Mathf.DegToRad(yaw)) * (r + 0.03f), FoodBrothLit, new Vector3(0, yaw, 0));
+        for (float up = 0.2f; up < tall; up += 0.28f) wall.Box(r * 0.40f, 0.025f, 0.04f, 0, up, 0.05f, ViewStyle.HullFrame);
+    }
+
+    /// <summary>The protein plant: two fermenters with the broth lit behind their glass, the electrolyser in its shed, bottles of hydrogen and oxygen, the fat
+    /// reactor lying along the front, the dryer.</summary>
+    private static void ProteinPlant(KitParts p, float w, float d, float h)
+    {
+        var a = ViewStyle.AirLook; Color f = ViewStyle.HullFrame, steel = ViewStyle.Kit.Steel, white = ViewStyle.HullWhite;
+        float y = p.Slabs(w, d), bx = -w / 2 + 1.15f, bz = -d / 2 + 1.1f, sx = -w / 2 + 2.6f, sz = -d / 2 + 0.85f;
+        p.Column(bx, bz, y, 0.60f, 2.3f, p.Accent, 200, manYaw: 60); p.Column(sx, sz, y, 0.36f, 1.6f, p.Accent, 180, manYaw: 60); Broth(p, bx, bz, y + 0.62f, 0.60f, 1.25f, 5); Broth(p, sx, sz, y + 0.55f, 0.36f, 0.85f, 5);
+        p.Pipe(0.07f, steel, new Vector3(bx + 0.4f, y + 2.75f, bz), new Vector3(bx + 0.4f, y + 3.05f, bz), new Vector3(sx, y + 3.05f, sz), new Vector3(sx, y + 2.2f, sz)); p.Pipe(0.06f, p.Accent.Darkened(0.2f), new Vector3(bx + 0.55f, y + 0.5f, bz), new Vector3(sx - 0.3f, y + 0.5f, bz));
+        // the electrolyser
+        float ex = w / 2 - 1.2f, ez = -d / 2 + 0.98f, ew = 1.75f, ed = 1.3f; const float eh = 1.55f; var wall = p.Shed(ex, ez, y, ew, ed, eh, 0.16f);
+        wall(0, 0.35f).Grille(0.6f, 0.5f, 0, 0.62f); wall(0, -0.38f).Box(0.56f, 0.95f, 0.05f, 0, 0.66f, 0.02f, white.Darkened(0.1f)); wall(0, -0.38f).Box(0.05f, 0.16f, 0.06f, 0.2f, 0.66f, 0.06f, f); wall(90, 0).Grille(0.7f, 0.4f, 0, 0.7f);
+        p.AirUnit(ex - 0.25f, y + eh, ez, 0.72f); p.Cyl(0.02f, 0.9f, ex + 0.55f, y + eh + 0.45f, ez - 0.3f, f, seg: 6); p.Lamp(0.045f, ex + 0.55f, y + eh + 0.92f, ez - 0.3f, ViewStyle.Command.Beacon);
+        p.Pipe(0.05f, steel, new Vector3(ex - ew / 2 + 0.05f, y + 1.0f, ez + 0.2f), new Vector3(sx + 0.7f, y + 1.0f, ez + 0.2f), new Vector3(sx + 0.7f, y + 0.75f, ez + 0.2f), new Vector3(sx + 0.3f, y + 0.75f, ez + 0.05f));
+        // the gases: two hydrogen flasks (red), two oxygen (gold)
+        p.FlaskRow(2, w / 2 - 1.75f, 0.44f, 0.38f, y, 0.17f, 0.95f, a.CoBand); p.FlaskRow(2, w / 2 - 0.74f, 0.44f, 0.38f, y, 0.17f, 0.95f, a.OxygenBand);
+        // the fat reactor along the front, the dryer and its cyclone
+        p.Vessel(w * 0.36f, 0.34f, -w / 2 + 0.75f + w * 0.18f, y + 0.62f, d / 2 - 0.62f, y, p.Accent, coil: true);
+        float dx = w / 2 - 1.65f, dz = d / 2 - 0.68f; p.Case(1.0f, 0.78f, 0.72f, dx, y, dz, white, 0.06f); p.Louvres(0.5f, 4, dx - 0.12f, y + 0.22f, dz + 0.37f); p.Box(0.10f, 0.10f, 0.03f, dx + 0.32f, y + 0.55f, dz + 0.37f, ViewStyle.HullBand);
+        float qx = dx + 0.95f; foreach (float s in Sides) foreach (float t in Sides) p.Beam(new Vector3(qx + s * 0.24f, y, dz + t * 0.24f), new Vector3(qx + s * 0.20f, y + 1.0f, dz + t * 0.20f), 0.05f, f);
+        p.Cyl(0.06f, 0.55f, qx, y + 0.68f, dz, white, topR: 0.24f, seg: 18); p.Cyl(0.24f, 0.48f, qx, y + 1.19f, dz, white, seg: 18); p.Cyl(0.26f, 0.06f, qx, y + 0.97f, dz, f, seg: 18); p.Cyl(0.26f, 0.06f, qx, y + 1.42f, dz, f, seg: 18); p.Cyl(0.10f, 0.2f, qx, y + 1.53f, dz, steel, seg: 12); p.Cyl(0.13f, 0.14f, qx, y + 0.35f, dz, p.Accent, seg: 14); p.Vent(qx, y + 1.7f, dz, 0.09f);
+        p.Pipe(0.07f, steel, new Vector3(dx, y + 0.76f, dz), new Vector3(dx, y + 1.28f, dz), new Vector3(qx - 0.2f, y + 1.28f, dz)); p.Pipe(0.05f, steel, new Vector3(-w / 2 + 0.8f + w * 0.36f + 0.1f, y + 0.62f, dz), new Vector3(dx - 0.45f, y + 0.62f, dz));
+        p.LightMast(-w / 2 + 0.22f, d / 2 - 0.2f, 2.7f, 0, 0);
+    }
+
+    /// <summary>The food works, the largest plant: the electrolyser hall, two tall fermenters with lit glass and a bridge between their decks, a ball each of hydrogen
+    /// and oxygen, the pipe rack, the fat reactor, the dryer house under its spray tower, the radiators.</summary>
+    private static void FoodWorks(KitParts p, float w, float d, float h)
+    {
+        var a = ViewStyle.AirLook; Color f = ViewStyle.HullFrame, steel = ViewStyle.Kit.Steel, white = ViewStyle.HullWhite, clip = ViewStyle.HullBand;
+        float y = p.Slabs(w, d), sw = w * 0.52f, sd = d * 0.38f, sx = -w / 2 + 0.7f + sw / 2, sz = -d / 2 + 0.7f + sd / 2; const float high = 3.0f; float roof = y + high;
+        var wall = p.Shed(sx, sz, y, sw, sd, high, 0.32f);
+        p.RollerDoor(wall(0, -sw * 0.30f), 1.7f, 1.9f); for (int i = 0; i < 3; i++) { var bay = wall(0, -sw * 0.04f + i * sw * 0.2f); bay.Glass(1.3f, 0.5f, 0, 1.85f); bay.Grille(1.2f, 0.45f, 0, 0.85f); }
+        foreach (float s in Sides) { wall(270, s * sd * 0.22f).Glass(1.2f, 0.5f, 0, 1.85f); wall(180, s * sw * 0.25f).Grille(1.8f, 0.7f, 0, 1.3f); wall(90, s * sd * 0.22f).Grille(1.0f, 0.6f, 0, 1.2f); }
+        for (int i = 0; i < 4; i++) p.AirUnit(sx + (i - 1.5f) * sw * 0.215f, roof, sz - sd * 0.18f, 1.15f); for (int i = 0; i < 3; i++) p.Skylight(sx + (i - 1f) * sw * 0.24f, roof, sz + sd * 0.22f, 1.35f, 0.8f);
+        p.EdgePipe(sx - sw * 0.42f, sx + sw * 0.40f, roof, sz + sd * 0.40f, roof); foreach (float s in Sides) p.Cowl(sx + s * sw * 0.41f, roof, sz + 0.2f, 0.13f, 0.8f);
+        // the fermenters, their decks joined
+        float r = 1.15f, x1 = w / 2 - r - 0.8f, x0 = x1 - 2 * r - 0.95f, z0 = -d / 2 + r + 0.9f; const float tall = 4.7f, deck = 3.9f;
+        p.Column(x0, z0, y, r, tall, p.Accent, 180, deck, manYaw: 45); p.Column(x1, z0, y, r, tall, p.Accent, 90, deck, manYaw: 40); foreach (float x in new[] { x0, x1 }) Broth(p, x, z0, y + 0.95f, r, 2.3f, 0);
+        p.Box(0.5f, 0.07f, 0.75f, (x0 + x1) / 2, y + deck, z0, steel.Darkened(0.3f));
+        foreach (float x in new[] { x0, x1 }) { p.Pipe(0.11f, steel, new Vector3(x + r * 0.5f, y + tall + 0.7f, z0 + 0.3f), new Vector3(x + r * 0.5f, y + tall + 1.25f, z0 + 0.3f), new Vector3(x + r * 0.5f, y + tall + 1.25f, z0 + r + 0.62f), new Vector3(x + r * 0.5f, y + 0.6f, z0 + r + 0.62f), new Vector3(x + r * 0.5f, y + 0.6f, z0 + r * 0.7f)); }
+        // the pipe rack from the hall to the fermenters and on to the front
+        float rz = sz + sd / 2 + 0.85f, r0 = sx - sw * 0.1f, r1 = x1 + 0.4f, ry = y + 2.75f; int legs = 5;
+        for (int i = 0; i < legs; i++) { float x = Mathf.Lerp(r0, r1, i / (legs - 1f)); foreach (float s in Sides) p.Box(0.11f, 2.7f, 0.11f, x, y + 1.35f, rz + s * 0.42f, f); foreach (float up in new[] { 0, -0.55f }) p.Box(0.10f, 0.10f, 0.95f, x, ry + up, rz, f); p.Beam(new Vector3(x, y + 0.3f, rz - 0.42f), new Vector3(x, ry - 0.6f, rz + 0.42f), 0.04f, steel); foreach (float s in Sides) p.Box(0.13f, 0.2f, 0.13f, x, y + 1.5f, rz + s * 0.42f, clip); }
+        foreach (float s in new[] { -0.28f, 0, 0.28f }) p.Cyl(0.085f, r1 - r0 + 0.5f, (r0 + r1) / 2, ry + 0.14f, rz + s, s == 0 ? p.Accent : steel, new Vector3(0, 0, 90), seg: 12); foreach (float s in Sides) p.Cyl(0.065f, r1 - r0 + 0.3f, (r0 + r1) / 2, ry - 0.43f, rz + s * 0.2f, s < 0 ? a.CoBand : a.OxygenBand, new Vector3(0, 0, 90), seg: 12);
+        // the gases
+        float br = 1.0f, bx = w / 2 - 1.65f, mid = y + br + 0.95f; p.BallTank(br, bx, mid, d / 2 - 4.35f, y, a.CoBand); p.BallTank(br, bx, mid, d / 2 - 1.6f, y, a.OxygenBand);
+        // the fat reactor along the front
+        p.Vessel(w * 0.36f, 0.72f, -w / 2 + 2.5f + w * 0.18f, y + 1.2f, d / 2 - 1.35f, y, p.Accent, coil: true); p.FlaskRow(6, -w / 2 + 3.1f, 0.8f, d / 2 - 3.1f, y, 0.27f, 1.4f, p.Accent);
+        // the dryer house, its spray tower on legs through the roof, the stack
+        float dx = w / 2 - 5.0f, dz = d / 2 - 1.9f, dw = 2.7f, dd = 2.3f; const float dh = 2.2f; var dry = p.Shed(dx, dz, y, dw, dd, dh); dry(0, -0.5f).Glass(0.8f, 0.42f, 0, 1.3f); dry(0, 0.65f).Box(0.75f, 1.5f, 0.06f, 0, 0.95f, 0.02f, white.Darkened(0.1f)); dry(0, 0.65f).Box(0.06f, 0.2f, 0.06f, 0.26f, 0.95f, 0.07f, f); dry(0, -0.5f).Bars(0.9f, 0.16f, 0, 0.42f, 0.03f); dry(270, 0).Grille(1.0f, 0.5f, 0, 1.0f); dry(90, 0).Grille(1.0f, 0.5f, 0, 1.0f);
+        float qx = dx - 0.45f, qy = y + dh; p.Cyl(0.2f, 0.5f, qx, qy + 0.25f, dz, white, topR: 0.58f, seg: 24); p.Cyl(0.58f, 1.3f, qx, qy + 1.15f, dz, white, seg: 28); foreach (float up in new[] { 0.52f, 1.1f, 1.78f }) p.Cyl(0.61f, 0.06f, qx, qy + up, dz, f, seg: 28); p.Cyl(0.592f, 0.2f, qx, qy + 1.45f, dz, p.Accent, seg: 28);
+        p.Cyl(0.58f, 0.26f, qx, qy + 1.92f, dz, white, topR: 0.2f, seg: 28); p.Cyl(0.12f, 0.24f, qx, qy + 2.1f, dz, steel, seg: 12); for (int i = 0; i < 4; i++) { Vector3 o = Radial(i * 90 + 45); p.Beam(new Vector3(qx, qy, dz) + o * 0.72f, new Vector3(qx, qy + 0.75f, dz) + o * 0.6f, 0.07f, f); }
+        p.Cyl(0.13f, 2.4f, dx + 0.85f, qy + 1.2f, dz - 0.5f, steel, seg: 14); foreach (float up in new[] { 0.3f, 1.2f }) p.Cyl(0.16f, 0.06f, dx + 0.85f, qy + up, dz - 0.5f, f, seg: 14); p.Cyl(0.14f, 0.24f, dx + 0.85f, qy + 2.05f, dz - 0.5f, clip, seg: 14); p.Cyl(0.24f, 0.1f, dx + 0.85f, qy + 2.45f, dz - 0.5f, f, topR: 0.1f, seg: 14); p.Vent(dx + 0.85f, qy + 2.6f, dz - 0.5f, 0.13f);
+        p.Pipe(0.09f, steel, new Vector3(-w / 2 + 2.5f + w * 0.36f + 0.3f, y + 1.2f, d / 2 - 1.35f), new Vector3(dx - dw / 2 + 0.05f, y + 1.2f, d / 2 - 1.35f));
+        for (int i = 0; i < 2; i++) p.Radiator(new Vector3(-w / 2 + 0.75f, y, 0.55f + i * 2.5f), 90, 2.2f, 1.7f);
+        p.LightMast(-w / 2 + 0.3f, d / 2 - 0.3f, 4.2f, 0, 0); p.LightMast(w / 2 - 0.3f, 0.3f, 4.2f, 0, 0);
+    }
 }

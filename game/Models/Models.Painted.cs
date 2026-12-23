@@ -26,6 +26,10 @@ public static partial class Models
         ["charging_pad"] = ChargingPad,
         ["water_works"] = WaterWorks,         // Models.Plants.cs
         ["air_plant"] = AirPlant,
+        ["oxygen_works"] = OxygenWorks,
+        ["gas_works"] = GasWorks,
+        ["protein_plant"] = ProteinPlant,
+        ["food_works"] = FoodWorks,
     };
 
     // ---- the pieces the paintings share -----------------------------------------------------------------------------------------------------------
