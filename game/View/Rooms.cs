@@ -126,9 +126,9 @@ public static class Rooms
     {
         if (s_who.Length < crew)   // newcomers go at the end; nobody else loses their chair to them
         {
-            int had = s_who.Length;
+            int before = s_who.Length;
             Array.Resize(ref s_who, crew); Array.Resize(ref s_builds, crew);
-            for (int k = had; k < crew; k++) s_who[k] = (null, -1, "", CrewDoing.Dead);
+            for (int k = before; k < crew; k++) s_who[k] = (null, -1, "", CrewDoing.Dead);
         }
         int i = c.Index;
         if ((uint)i >= (uint)crew) return false;
