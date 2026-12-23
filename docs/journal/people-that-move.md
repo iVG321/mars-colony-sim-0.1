@@ -1,0 +1,44 @@
+# People that move (12-23)
+
+Ivo: "I want something that feels alive". Colonists walk, carry, hammer, drill, kneel, sit, talk, drink, sleep, wash and exercise with real clips,
+and go from one to the next over a fraction of a second. They were swung by a few sine waves in the shader before.
+
+![](../shots/people-that-move.jpg)
+
+**The clips** are Quaternius' Universal Animation Library 1 and 2 (both CC0, Ivo's pick of 24 Oct), the free Standard editions from OpenGameArt.
+`tools/motions/bake.py` puts all 82 of them (not the root motion ones) into `game/art/crew/clips.bin`, 600 KB, no mesh. The old game had no
+animation to take over: its people were swung the same way.
+
+**The figures are still ours.** A clip is stored as how far each joint is turned from standing, so `game/View/Motions.cs` can lay it on the suit and
+on the indoor figure at load, with their own arm and leg lengths. It puts the lowest foot or knee on the ground, seats people on the chairs' height,
+brings the library's wide stance in by 8 degrees, and lays a fallen suit on its pack. The result is one picture per figure, a row per frame.
+
+**Who does what** is `data/motions.json`: the clips (with small bends, a tool, a mix of two walks), how each kind of walking looks, and for each thing
+a colonist does a few acts drawn by weight. `game/View/Acting.cs` keeps two clips and a number between them per person. Nothing of it is in `src/`;
+no save change.
+
+**Tools** (hammer, drill, spanner, tablet, mug, brush) are on the figure's one mesh; the shader folds away all but the one in use. Sparks fly only
+from a drill at work, at its tip. A carried crate sits between the hands.
+
+**Steps:** a foot slides if the step is not the clip's own. `--clips DIR` prints the clip's step on our figures; `step_m` follows it. At the 3.6 m of
+screen a second Ivo chose, that is a floating lope of 2.2 m outside (was 1.6) and a brisk 1.4 m indoors (was 1.15). The last metres to a chair are a stroll.
+
+**Cost, 1000 colonists, Penka, vsync off, `--cam block`, in turn with main:** 221 and 215 fps against 223 and 220. Same draws, same triangles.
+
+## My picks
+
+- Pedalling, washing and drinking are not in the library as they were needed (`Consume` holds a hand out, the bike is missing). Drinking and washing are
+  poses with a bend, one fading into the next; the feet on the bike are solved onto the pedals.
+- Limbs move at one pace at every game speed; at 10x they would only flicker. On pause they hold still.
+- `IndoorSpot.Saddle`: a gym's bike is not a place to run on.
+
+## For pictures
+
+- `--clips DIR`: every clip on both figures, six moments each, and out.
+- `look:doing:Washing,7` in a `--press` script: the first who does that; `look:doing:carry` whoever carries something.
+
+## Not yet
+
+- Hammer blows are not timed to the sound of them.
+- People still cross tables and chairs on their way through a room: the sim's indoor walks are straight lines. It shows more now that they walk well.
+- No stairs or ladder for the upper bunk: they swing over in 0.9 s.

@@ -51,6 +51,8 @@ public partial class Main : Node3D
             foreach (var p in press.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) _press.Enqueue(p);
         if (_press.TryPeek(out var first) && first.StartsWith("wait:", StringComparison.Ordinal)) _pressAt = 0;   // the script says itself how long to settle
 
+        Motions.Open(_dataDir);
+        if (_args.TryGetValue("clips", out var sheets)) { AddChild(new ClipSheet(sheets)); return; }
         SoundDesk.Open(this, _dataDir, _args);
         _menu = new MenuScreen { Slots = () => _slots, LastSaveText = LastSaveText };
         AddChild(_menu);

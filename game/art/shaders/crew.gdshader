@@ -1,16 +1,17 @@
-// The colonists: one figure mesh for everybody (Models.Crew.cs), its limbs swung here, so 1000 people walking cost what 1000 standing do.
-// The mesh says what each vertex is (CUSTOM0: its colour, and in alpha what it is made of; UV2: the limb it hangs on and how firmly).
-// The instance's colour is the person's own (suit bands, coverall); its custom data:
-// r the walk's phase (radians, pi a step), g how much they walk (0 to 1; on to 2 they sit), b at work (0 to 1; -1 asleep or dead: no movement
-// at all; on to -2 a suit with nobody in it), a their own number (0 to 1), which also picks their skin, hair and build.
+// The colonists: one figure mesh for everybody (Models.Crew.cs), moved here, so 1000 people at work cost what 1000 standing do.
+// The mesh says what each vertex is (CUSTOM0: its colour, and in alpha what it is made of; UV: the hair style it belongs to, or less than 0 the
+// tool, and the limb it is on; UV2: the two joints it moves with, and as the second one's fraction how much goes with that one).
+// How the joints stand is a picture: a row per frame of every clip, three pixels per joint (View/Motions.cs).
+// The instance's colour is the person's own (suit bands, coverall); alpha: 1 + the tool in their hand + where they look (a share of a turn).
+// Its custom data: r the row of the clip they come from (less than 0: -1 - row, a suit with nobody in it), g the row of the one they go to,
+// b how far they are over (0 to 1), a their own number (0 to 1), which also picks their skin, hair and build.
 shader_type spatial;
 
 global uniform float night;
 global uniform float clock;
 
-uniform float hip = 0.9;        // the figure's joints (m)
-uniform float shoulder = 1.33;
-uniform float suit = 0.0;       // 1: a suit outside: long floating steps, helmet lamps, the plain's dust
+uniform sampler2D poses : filter_linear, repeat_disable;
+uniform float suit = 0.0;       // 1: a suit outside: helmet lamps, the plain's dust
 uniform float far = 0.0;        // 1: the figure in few triangles
 uniform int skins = 1;
 uniform int hairs = 1;
@@ -44,87 +45,57 @@ float noise(vec2 p) {
     vec2 u = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
-void turn(inout vec3 p, inout vec3 n, vec2 at, float a) {   // about the x axis through (y, z) = at
-    float c = cos(a), s = sin(a);
-    vec2 q = p.yz - at;
-    p.yz = at + vec2(c * q.x - s * q.y, s * q.x + c * q.y);
-    n.yz = vec2(c * n.y - s * n.z, s * n.y + c * n.z);
+// joint j as it stands in this row, between two frames
+void joint(float row, float j, float share, vec2 px, inout vec4 x, inout vec4 y, inout vec4 z) {
+    vec2 at = vec2(j * 3.0 + 0.5, row + 0.5) * px;
+    x += share * textureLod(poses, at, 0.0);
+    y += share * textureLod(poses, at + vec2(px.x, 0.0), 0.0);
+    z += share * textureLod(poses, at + vec2(2.0 * px.x, 0.0), 0.0);
 }
 
 void vertex() {
-    float phase = INSTANCE_CUSTOM.r, who = INSTANCE_CUSTOM.a, work = max(INSTANCE_CUSTOM.b, 0.0);
-    float sit = clamp(INSTANCE_CUSTOM.g - 1.0, 0.0, 1.0), walk = INSTANCE_CUSTOM.g * step(INSTANCE_CUSTOM.g, 1.0);
-    vec3 v = VERTEX, n = NORMAL;
+    float who = INSTANCE_CUSTOM.a, over = INSTANCE_CUSTOM.b, from = INSTANCE_CUSTOM.r;
+    vec3 v = VERTEX;
     mpos = v;
     kind = floor(CUSTOM0.a * 255.0 / 32.0 + 0.5);
-    part = UV2.x;
+    part = UV.y;
     own = fract(who * vec3(61.7, 23.3, 91.1) + vec3(0.13, 0.41, 0.77));
     skin = to_linear(skin_colour[int(own.x * float(skins))]);
     hair = to_linear(hair_colour[int(own.y * float(hairs))]);
-    float hold = UV2.y;
-    float arm = step(0.5, part) * step(part, 1.5) * hold, leg = step(1.5, part) * step(part, 2.5), head = step(2.5, part);
-    float side = v.x < 0.0 ? -1.0 : 1.0;
-    // everybody's hair is on the mesh: all but their own is folded away inside the head
-    float style = style_of(own.z);
+    float arm = step(0.5, part) * step(part, 1.5), head = step(2.5, part);
+    // everybody's hair is on the mesh, and every tool: all but their own is folded away
+    float style = style_of(own.z), held = floor(COLOR.a) - 1.0;
     if (kind == HAIR && abs(UV.x - (far > 0.5 && style <= hair_styles ? 1.0 : style)) > 0.5) v = vec3(0.0, 1.65, 0.0);
+    if (UV.x < -0.5 && abs(-UV.x - held) > 0.5) v = vec3(0.0, 1.2, 0.0);
     // no two built quite the same
     float built = (1.0 - suit) * (own.y - 0.5);
     v.x *= 1.0 + (0.14 * built) * (1.0 - head) * smoothstep(0.85, 1.35, v.y);
     v.xz *= 1.0 - (0.10 * built) * (1.0 - head) * (1.0 - arm) * (1.0 - smoothstep(0.7, 1.15, v.y));
-
-    limp = clamp(-1.0 - INSTANCE_CUSTOM.b, 0.0, 1.0);
-    float t = clock * (4.6 + 1.4 * who) + who * 40.0;
-    float forearm = smoothstep(shoulder - 0.2, shoulder - 0.32, v.y);
-    if (leg > 0.5) {
-        // the thigh swings from the hip; the shin folds as the leg comes forward
-        float swing = sin(phase) * side, knee = max(0.0, cos(phase) * side);
-        float fold = smoothstep(0.56, 0.44, v.y);
-        turn(v, n, vec2(0.5, 0.0), (mix(0.85, 1.05, suit) * knee * walk + 1.5 * sit) * fold);
-        turn(v, n, vec2(hip, 0.0), -mix(0.45, 0.62, suit) * swing * walk - 1.5 * sit);
-    } else if (arm > 0.01) {
-        float swing = -sin(phase) * side * walk;
-        // at work both hands are up in front, one busier than the other
-        float busy = work * (0.10 * sin(t + side * 1.3) + 0.07 * sin(t * 2.3 + side));
-        turn(v, n, vec2(shoulder - 0.26, 0.03), -(mix(0.25, 0.55, suit) * walk + 1.0 * work + 1.2 * busy + 0.9 * sit * (1.0 - work)) * forearm * arm);
-        turn(v, n, vec2(shoulder, 0.0), -(0.45 * swing + 0.62 * work + busy + 0.42 * sit * (1.0 - work)) * arm);
+    vec3 n = NORMAL;
+    // where they look: the head turns on the neck
+    if (head > 0.5) {
+        float look = fract(COLOR.a);
+        look = (look - step(0.5, look)) * 6.2832;
+        float cl = cos(look), sl = sin(look);
+        v.xz = vec2(cl * v.x + sl * v.z, cl * v.z - sl * v.x);
+        n.xz = vec2(cl * n.x + sl * n.z, cl * n.z - sl * n.x);
     }
-    // waiting: they look about, shift their weight, and now and then lift the left wrist to read it. Everybody in their own time
-    float idle = (1.0 - walk) * (1.0 - work) * step(-0.5, INSTANCE_CUSTOM.b);
-    if (idle > 0.01) {
-        float mine = clock * (0.8 + 0.4 * who) + who * 300.0;
-        float read = smoothstep(0.93, 0.97, sin(mine * 0.31)) * idle * (1.0 - sit);
-        if (head > 0.5) {
-            float look = (0.75 * smoothstep(-0.4, 0.4, sin(mine * 0.43)) - 0.75 * smoothstep(-0.3, 0.3, sin(mine * 0.27 + 2.0))) * (idle - read);
-            float cl = cos(look), sl = sin(look);
-            v.xz = vec2(cl * v.x + sl * v.z, cl * v.z - sl * v.x);
-            n.xz = vec2(cl * n.x + sl * n.z, cl * n.z - sl * n.x);
-            turn(v, n, vec2(1.50, 0.0), 0.35 * read + 0.12 * sit);
-        }
-        if (arm > 0.01 && side > 0.0) {
-            turn(v, n, vec2(shoulder - 0.26, 0.03), -1.35 * read * forearm * arm);
-            turn(v, n, vec2(shoulder, 0.0), -0.5 * read * arm);
-        }
-        v.x += 0.03 * sin(mine * 0.37 + 1.0) * smoothstep(0.1, hip, mpos.y) * idle * (1.0 - sit);
+    limp = from < 0.0 ? 1.0 - over : 0.0;
+    if (from < 0.0) from = -1.0 - from;
+    float first = UV2.x, second = floor(UV2.y), share = fract(UV2.y) / 0.99;
+    vec2 px = 1.0 / vec2(textureSize(poses, 0));
+    vec4 x = vec4(0.0), y = vec4(0.0), z = vec4(0.0);
+    if (over < 0.999) {
+        joint(from, first, (1.0 - over) * (1.0 - share), px, x, y, z);
+        if (share > 0.001) joint(from, second, (1.0 - over) * share, px, x, y, z);
     }
-    // an empty suit hangs by its pack: the helmet nods, the arms dangle forward, the knees give
-    if (limp > 0.01) {
-        if (head > 0.5) turn(v, n, vec2(1.47, 0.02), 0.5 * limp);
-        else if (leg > 0.5) {
-            turn(v, n, vec2(0.5, 0.0), 0.55 * limp * smoothstep(0.56, 0.44, mpos.y));
-            turn(v, n, vec2(hip, 0.0), -(0.26 + 0.06 * side) * limp);
-        } else if (arm > 0.01) {
-            turn(v, n, vec2(shoulder - 0.26, 0.03), -(0.35 + 0.1 * side) * limp * forearm * arm);
-            turn(v, n, vec2(shoulder, 0.0), -0.12 * limp * arm);
-        }
+    if (over > 0.001) {
+        joint(INSTANCE_CUSTOM.g, first, over * (1.0 - share), px, x, y, z);
+        if (share > 0.001) joint(INSTANCE_CUSTOM.g, second, over * share, px, x, y, z);
     }
-    // a lean into the job, a slow breath when they stand
-    float upper = smoothstep(hip - 0.02, hip + 0.1, mpos.y) * (1.0 - leg);
-    upper = max(upper, max(arm, head));
-    float lean = (0.16 + 0.05 * sin(t * 0.37)) * work + mix(0.05, 0.13, suit) * walk + 0.012 * sin(clock * 1.1 + who * 50.0) * (1.0 - walk) * step(-0.5, INSTANCE_CUSTOM.b);
-    turn(v, n, vec2(hip, 0.0), lean * upper);
-    v.y -= (hip - 0.53) * sit;   // down onto the seat (Models.Chair)
+    v = vec3(dot(x, vec4(v, 1.0)), dot(y, vec4(v, 1.0)), dot(z, vec4(v, 1.0)));
     VERTEX = v * (1.0 + (1.0 - suit) * 0.09 * (own.x - 0.5));   // tall ones and short ones
-    NORMAL = n;
+    NORMAL = normalize(vec3(dot(x.xyz, n), dot(y.xyz, n), dot(z.xyz, n)));
     vec3 c = to_linear(CUSTOM0.rgb);
     vcol = kind == OWN ? c * to_linear(COLOR.rgb) : kind == BARE || kind == FACE ? c * skin : kind == HAIR ? hair : c;
 }
