@@ -84,6 +84,7 @@ public static partial class Deck
         If(at.ShortNights, "power");
         var (wantKg, kgS) = SteelShort(at);
         If(kgS > 0 && wantKg / (kgS * s.SolS) > h.MetalMoreSols, "steel");
+        If(SlowSites(at).Count > 0, "slow");
         foreach (var (res, _) in h.StockKinds) If(StockOutSols(s, f, data, res).Sols != null, res == "food" ? "food" : "water");
         If(BunksWanted(s, data, at.Stock) != null, "bunks");
         If(f?.SparesOutAtRateSols is { } so && so < h.SparesShortSols, "spares");
@@ -93,6 +94,28 @@ public static partial class Deck
         If(s.Buildings.Any(b => Queues(b, h)), "queue");
         return now;
     }
+
+    /// <summary>What sites wait long for though a plant here makes it (hints.json slow_sols): the good, how much is missing, and the first site that waits.</summary>
+    static Dictionary<string, (double Kg, string Site)> SlowSites(Look at)
+    {
+        var slow = new Dictionary<string, (double Kg, string Site)>(StringComparer.Ordinal);
+        foreach (var b in at.S.Buildings)
+            if (b.Work is { Down: false } w && at.Data.Buildings[b.Kind].Fit == null)
+                foreach (var x in w.Materials)
+                    if (x.NeedKg - x.HaveKg - x.CarriedKg is var lacks and > 1e-3) slow[x.Resource] = slow.TryGetValue(x.Resource, out var o) ? (o.Kg + lacks, o.Site) : (lacks, at.Data.Buildings[b.Kind].Name.ToLowerInvariant());
+        foreach (var (res, (kg, site)) in slow.ToList())
+        {
+            double lacks = kg - at.Has(res), kgS = at.S.Buildings.Where(b => b.Work == null && !b.Off).Sum(b => MadeKgS(b, res));
+            if (kgS <= 0 || lacks / (kgS * at.S.SolS) <= at.Data.Hints.SlowSols) slow.Remove(res); else slow[res] = (lacks, site);
+        }
+        return slow;
+    }
+
+    static double MadeKgS(BuildingSnap b, string res) => b.Parts.Sum(p => p.Out.Sum(o => o.Item1 == res ? o.Item2 : 0));
+
+    /// <summary>The spares this building's wearing parts eat in a sol, at the rate they wear now.</summary>
+    static double SparesPerSol(BuildingSnap b) => b.Wear.Sum(w => w.SolsToBreak is > 0.1 and var left ? w.SparesKg * w.Condition / left : 0);
+    static double Draw(BuildingSnap b) => Math.Max(Math.Abs(b.PowerW), b.Parts.Sum(p => p.In.Sum(x => x.Item1 == "power" ? x.Item2 : 0)));
 
     static bool WornOften(BuildingSnap b, HintsDef h) => b.Wear.Any(w => w.Condition > 0.05 && w.SolsToBreak is { } left && left / w.Condition < h.OftenWornSols);
     static bool Queues(BuildingSnap b, HintsDef h) => b.Lock is { Done: > 20 } l && l.WaitedS / l.Done > h.QueueWaitMin * 60;
@@ -111,13 +134,25 @@ public static partial class Deck
         var (s, data, h) = (at.S, at.Data, at.Data.Hints);
         var troubles = TroublesNow(at);
         bool goal = s.Earth?.Goals.Any(g => g.State == GoalState.Open && data.Earth.Goals.Any(d => d.Id == g.Id && d.Fitted > 0)) == true;
+        var slow = SlowSites(at);
+        // is this building where the upgrade answers one of them
+        bool Answers(UpgradeDef u, BuildingSnap b) => u.Helps.Any(t => troubles.Contains(t) && t switch
+        {
+            "slow" => slow.Keys.Any(r => MadeKgS(b, r) > 0), "steel" => h.MetalWants.Any(r => MadeKgS(b, r) > 0), "wear" => WornOften(b, h), "queue" => Queues(b, h), _ => true,
+        });
         foreach (var u in data.Upgrades.Values)
         {
             bool helps = u.Helps.Any(troubles.Contains) && !u.NotIn.Any(troubles.Contains);
             if (!helps && !goal) continue;
-            var host = s.Buildings.Where(b => b.Work == null && !b.Off && u.Fits.Contains(b.Kind) && Upgrading.Check(data, b.Kind, b.Fits, s.Upgrades, u) == FitWhy.Ok
-                    && !s.Buildings.Any(o => o.Work != null && Math.Abs(o.X - b.X) < 0.01 && Math.Abs(o.Y - b.Y) < 0.01))
-                .OrderByDescending(b => troubles.Contains("wear") && WornOften(b, h)).ThenByDescending(b => Math.Abs(b.PowerW)).ThenBy(b => b.Id, StringComparer.Ordinal).FirstOrDefault();
+            // where it does most, the first of them that it can go on. What the whole colony is short of is answered at that one building and not then at the next and the next
+            bool spares = !troubles.Contains("slow") && !troubles.Contains("steel") && (u.Helps.Contains("wear") || u.Helps.Contains("spares"));
+            var hosts = s.Buildings.Where(b => b.Work == null && !b.Off && u.Fits.Contains(b.Kind)).OrderByDescending(b => spares ? SparesPerSol(b) : Draw(b)).ThenBy(b => b.Id, StringComparer.Ordinal).ToList();
+            bool Free(BuildingSnap b) => Upgrading.Check(data, b.Kind, b.Fits, s.Upgrades, u) == FitWhy.Ok && !s.Buildings.Any(o => o.Work != null && Math.Abs(o.X - b.X) < 0.01 && Math.Abs(o.Y - b.Y) < 0.01);
+            bool each = u.Helps.Any(t => troubles.Contains(t) && t is "slow" or "steel" or "wear" or "bunks" or "hands" or "queue");   // these are a building's own, or one more helps again
+            var host = !helps ? null : hosts.Where(b => Answers(u, b)).Take(each ? hosts.Count : 1).FirstOrDefault(Free);
+            if (host == null) helps = false;
+            hosts.RemoveAll(b => !Free(b));
+            host ??= goal ? hosts.FirstOrDefault() : null;
             if (host == null) continue;
             string kind = u.JobKind(host.Kind), name = host.Name.ToLowerInvariant();
             if (s.Tech is { } t && t.Locks.TryGetValue(kind, out var lk))
@@ -128,9 +163,11 @@ public static partial class Deck
                 continue;
             }
             // only a real trouble is a reason to fit one; its parts must be spare after all that comes first
-            if (!helps || u.Helps.Contains("wear") && !u.Helps.Any(x => x != "wear" && troubles.Contains(x)) && !WornOften(host, h)) continue;
+            if (!helps) continue;
+            string? good = u.Helps.Contains("slow") ? slow.Keys.FirstOrDefault(r => MadeKgS(host, r) > 0) : null;
+            string held = good != null ? string.Format(Inv, "The {0} waits on {1:0} kg {2}. ", slow[good].Site, slow[good].Kg, Why.Res(s.Labels, good)) : "";
             if (u.Cost.Local.Any(l => purse.Spare("upgrade", l.Key) < l.Value)) continue;
-            return new Need($"{u.Label} for {(u.Global ? "every " : "the ")}{name}", u.Hale.Replace("{building}", name), Tone.Notice, "industry", null)
+            return new Need($"{u.Label} for {(u.Global ? "every " : "the ")}{name}", held + u.Hale.Replace("{building}", name), Tone.Notice, "industry", null)
                 { Verb = $"Fit it · {Mats(s, u.Cost)}", Press = $"fit:{host.Id}:{u.Id}" };
         }
         return null;

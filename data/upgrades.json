@@ -8,7 +8,7 @@
       "build_cost": { "parts_kg": 30, "steel_kg": 20, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
       "gives": [ { "part": "converter", "times": { "flow": 1.4 }, "says": "made in an hour" } ],
       "costs": [ { "part": "converter", "times": { "power": 1.8 }, "says": "power" }, { "part": "wear", "times": { "life_run_h": 0.6 }, "says": "running hours between repairs" } ],
-      "helps": ["steel"], "not_in": ["power", "spares"],
+      "helps": ["slow", "steel"], "not_in": ["power", "spares"],
       "hale": "The {building} sets the pace here, and the pace is a stroll. Bigger motors would fix that. The power bill will notice.",
       "status": "lever", "note": "Suggestion. Per kg made: 29% more power, 19% more spares, 29% less crew time"
     },
@@ -19,18 +19,18 @@
       "build_cost": { "parts_kg": 25, "crew_hours": 6, "crew": 2, "power_kw": 0.5 },
       "gives": [ { "part": "wear", "times": { "life_run_h": 2.2 }, "says": "running hours between repairs" }, { "part": "converter", "times": { "power": 0.7 }, "says": "power" } ],
       "costs": [ { "part": "converter", "times": { "flow": 0.8 }, "says": "made in an hour" } ],
-      "helps": ["wear"], "not_in": ["steel"],
+      "helps": ["wear", "spares"], "not_in": ["steel", "slow"],
       "hale": "The {building} breaks so often that I keep the form filled in. Slower gears would end our correspondence.",
       "status": "lever", "note": "Suggestion. Per kg made: 13% less power, 43% fewer spares, 25% more crew time"
     },
     "loading_arm": {
       "label": "Loading arm", "scope": "building", "unlock": "tune",
       "fits": ["smelter", "workshop", "metal_shop", "brick_press", "polymer_plant", "polymer_works", "water_works"],
-      "blurb": "A steel arm feeds the machine: one worker fewer for the same work, and one more thing to break.",
+      "blurb": "A steel arm feeds the machine: one worker fewer. It is patient, which is to say slow.",
       "build_cost": { "parts_kg": 40, "steel_kg": 40, "crew_hours": 12, "crew": 2, "power_kw": 0.5 },
       "gives": [ { "part": "work_seat", "of": "operate", "add": { "seats": -1 }, "says": "worker to run it flat out" } ],
-      "costs": [ { "put": { "part": "converter", "name": "Loading arm", "law": "fixed", "min_load": 1, "in": { "power_kw": 0.8 }, "out": {} }, "says": "+0.8 kW for the arm" }, { "part": "wear", "times": { "spares_kg": 1.5 }, "says": "spares in every repair" } ],
-      "helps": ["hands"], "not_in": ["power"],
+      "costs": [ { "put": { "part": "converter", "name": "Loading arm", "law": "fixed", "min_load": 1, "in": { "power_kw": 0.8 }, "out": {} }, "says": "+0.8 kW for the arm" }, { "part": "converter", "times": { "flow": 0.8 }, "says": "made in an hour" } ],
+      "helps": ["hands"], "not_in": ["power", "slow"],
       "hale": "I count more seats than people to sit in them. An arm at the {building} would take one, and it never asks what is for dinner.",
       "status": "lever", "note": "Suggestion"
     },

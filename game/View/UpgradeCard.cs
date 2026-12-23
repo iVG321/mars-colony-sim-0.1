@@ -24,6 +24,7 @@ public sealed partial class UpgradeCard : ConsoleWindow
         _rows.AddThemeConstantOverride("separation", 3);
         _scroll.AddChild(_rows);
         Put(_scroll);
+        _rows.MinimumSizeChanged += () => Callable.From(Fit).CallDeferred();
     }
 
     public void Show(ColonySnapshot s, GameData data, BuildingSnap b, float roomH)
@@ -38,16 +39,25 @@ public sealed partial class UpgradeCard : ConsoleWindow
             foreach (var c in _rows.GetChildren()) { _rows.RemoveChild(c); c.QueueFree(); }
             foreach (var r in rows) Row(r);
         }
-        float h = _rows.GetCombinedMinimumSize().Y;
-        _scroll.CustomMinimumSize = new Vector2(W + 12, Mathf.Min(h, roomH));
+        _roomH = roomH;
+        Fit();
+    }
+
+    float _roomH;
+
+    /// <summary>As tall as its rows, up to the room over the console (again once the wrapped lines know their height).</summary>
+    void Fit()
+    {
+        _scroll.CustomMinimumSize = new Vector2(W + 12, Mathf.Min(_rows.GetCombinedMinimumSize().Y, _roomH));
         Size = Vector2.Zero;
+        OffsetRight = -14;
     }
 
     void Row(UpgradeRow r)
     {
         if (_rows.GetChildCount() > 0) _rows.AddChild(new HSeparator());
         var head = new HBoxContainer();
-        var name = Line(r.Def.Label + (r.Def.Global ? "  · every one of its kind, once" : ""), 15, r.Fitted ? MetalPaint.Teal : MetalPaint.Ink);
+        var name = Line(r.Def.Label + (r.Def.Global ? "  · once, for the whole colony" : ""), 15, r.Fitted ? MetalPaint.Teal : MetalPaint.Ink);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(name);
         if (r.Fitted && r.Def.Global) head.AddChild(Line("On all of them", 13, MetalPaint.Teal));

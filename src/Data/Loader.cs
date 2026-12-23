@@ -557,7 +557,7 @@ public static partial class Loader
             FullStoreWords = Val("full_store_words").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal),
             AlarmWarningWithinSols = Val("alarm_warning_within_sols").GetDouble(), AlarmCriticalWithinSols = Val("alarm_critical_within_sols").GetDouble(),
             UnlockLeads = List("unlock_leads"), LeadBuilds = List("lead_builds"), LeadReadyShare = Val("lead_ready_share").GetDouble(), HomeSavingSols = Val("home_saving_sols").GetDouble(),
-            UpgradeFromSol = Val("upgrade_from_sol").GetDouble(), OftenWornSols = Val("often_worn_sols").GetDouble(), HandsShare = Val("hands_share").GetDouble(), QueueWaitMin = Val("queue_wait_min").GetDouble(),
+            UpgradeFromSol = Val("upgrade_from_sol").GetDouble(), OftenWornSols = Val("often_worn_sols").GetDouble(), SlowSols = Val("slow_sols").GetDouble(), HandsShare = Val("hands_share").GetDouble(), QueueWaitMin = Val("queue_wait_min").GetDouble(),
             SurveyMinDaylightH = Val("survey_min_daylight_h").GetDouble(), SurveyReachShare = Val("survey_reach_share").GetDouble(),
             SurveyDoneShare = Val("survey_done_share").GetDouble(), SurveyRadarDoneShare = Val("survey_radar_done_share").GetDouble(),
             GlacierWaterFrac = Val("glacier_water_frac").GetDouble(), GlacierMinCrew = Val("glacier_min_crew").GetDouble(),

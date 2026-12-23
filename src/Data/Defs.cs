@@ -541,10 +541,12 @@ public sealed class HintsDef
     /// <summary>Upgrades (data/upgrades.json): when HALE-9 starts on them, what counts as a machine that wears out often, as short of hands and as a queue at a lock.</summary>
     public double UpgradeFromSol { get; init; } = 100;
     public double OftenWornSols { get; init; } = 40;
+    /// <summary>A site that waits this long (sols, its maker running flat out) on what a plant here makes is held up by that plant.</summary>
+    public double SlowSols { get; init; } = 15;
     public double HandsShare { get; init; } = 0.75;
     public double QueueWaitMin { get; init; } = 4;
     /// <summary>The troubles an upgrade can say it helps with, or makes worse.</summary>
-    public static readonly string[] Troubles = { "power", "steel", "water", "food", "bunks", "wear", "spares", "hands", "dust", "queue" };
+    public static readonly string[] Troubles = { "power", "steel", "slow", "water", "food", "bunks", "wear", "spares", "hands", "dust", "queue" };
     /// <summary>The purposes HALE-9 knows.</summary>
     public static readonly string[] Purposes = { "air", "water", "power", "food", "bunks", "shelter", "leads", "steel", "link", "comfort", "glacier", "upgrade", "spare" };
     /// <summary>Dishes HALE-9 offers when the line to Earth is too thin, the sols a result may take to get home, and the share of its calls home a crew should get.</summary>

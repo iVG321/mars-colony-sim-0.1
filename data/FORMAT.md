@@ -196,7 +196,7 @@ a header's `upgrades`, above: the two do not mix.)
 | `unlock` | Its tech map node. Its materials are Mars-made, so the node is researched first |
 | `build_cost` | As a building's, with Mars materials only (no `kit_kg`) |
 | `gives`, `costs` | The changes, below |
-| `helps`, `not_in` | The troubles HALE-9 offers it for, and those it would make worse: `power`, `steel`, `water`, `food`, `bunks`, `wear`, `spares`, `hands`, `dust`, `queue` (when each holds: `src/Advice/DeckUpgrades.cs`, levers in hints.json `upgrade_from_sol`, `often_worn_sols`, `hands_share`, `queue_wait_min`) |
+| `helps`, `not_in` | The troubles HALE-9 offers it for, and those it would make worse: `power`, `steel`, `slow` (a site waits long on what this building makes), `water`, `food`, `bunks`, `wear`, `spares`, `hands`, `dust`, `queue` (when each holds: `src/Advice/DeckUpgrades.cs`, levers in hints.json `upgrade_from_sol`, `slow_sols`, `often_worn_sols`, `hands_share`, `queue_wait_min`) |
 | `hale` | HALE-9's line; `{building}` is the building's name |
 
 A change: `part` (a part's type, or `special`) and `of` (its name, `serves`, `of` or `law`; left out: every part of that type), then what happens to it:
