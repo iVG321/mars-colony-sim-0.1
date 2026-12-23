@@ -84,12 +84,12 @@ public static partial class Deck
     static bool CrowdedExplains(ForecastSnapshot f) => f.CrowdedSols is { } cs && f.DeathSols is { } ds && cs <= ds;
 
     /// <summary>What the pointer on the clock says: how long a sol is for the player, when it goes by faster, and how fast it runs now (pace: the picked
-    /// speed with the hour's own share in it; night: that share).</summary>
-    public static StripCell ClockCell(ColonySnapshot s, GameData data, double pace, double night)
+    /// speed with the hour's own share in it; night: that share; held: an alarm slowed the game and this night stays slow).</summary>
+    public static StripCell ClockCell(ColonySnapshot s, GameData data, double pace, double night, bool held)
     {
         var c = data.Clock;
         var rows = new List<DeckRow> { new("Runs now at", pace > 0 ? string.Format(Inv, "{0:0.#}×", pace) : "stopped") };
-        if (c.NightTimes > 1) rows.Add(new DeckRow($"{Cards.Clock(c.NightFromH)} to {Cards.Clock(c.NightToH)}", string.Format(Inv, "{0:0.#}× your speed", c.NightTimes), night > 1 ? Tone.Good : Tone.Calm));
+        if (c.NightTimes > 1) rows.Add(new DeckRow($"{Cards.Clock(c.NightFromH)} to {Cards.Clock(c.NightToH)}", held ? "off since the alarm" : string.Format(Inv, "{0:0.#}× your speed", c.NightTimes), night > 1 ? Tone.Good : Tone.Calm));
         rows.Add(new DeckRow("A sol at 1×", string.Format(Inv, "{0:0} minutes", c.SolRealS(s.SolS) / 60)));
         return new StripCell("clock", "CLOCK", "", "", "", "", "", Tone.Calm, rows);
     }

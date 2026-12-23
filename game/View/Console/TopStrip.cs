@@ -151,6 +151,8 @@ public sealed partial class TopStrip : Control
         return Mathf.Max(x, MetalPaint.Width(MetalPaint.Caps, LabelText(c), LabelSize)) + 2 * Pad;
     }
 
+    static readonly Color StripSteel = new(0.145f, 0.153f, 0.169f);   // the plate as it is drawn at the clock
+
     static float Gap(string unit) => unit.Length == 0 ? 0 : 3;
 
     void Layout()
@@ -227,28 +229,16 @@ public sealed partial class TopStrip : Control
         if (_night.Length > 0)
         {
             // a thin moon: a disc with the strip's own steel laid over most of it
-            float r = Compact ? 4.5f : 5f;
+            float r = Compact ? 4.8f : 5.4f;
             var moon = new Vector2(x + 6 + r, baseY + 4);
-            DrawColoredPolygon(Crescent(moon, r), MetalPaint.Amber);
+            DrawCircle(moon, r, MetalPaint.Amber, antialiased: true);
+            DrawCircle(moon + new Vector2(0.48f, -0.22f) * r, r * 0.84f, StripSteel, antialiased: true);
             MetalPaint.Text(this, MetalPaint.Bold, new Vector2(moon.X + r + 4, baseY + 8), _night, Compact ? 12 : 13, MetalPaint.Amber);
         }
         DrawLine(new Vector2(_clockRight, 8), new Vector2(_clockRight, h - 10), new Color(0, 0, 0, 0.6f), 1f);
         MetalPaint.Rivet(this, new Vector2(5, 6), 1.8f);
         MetalPaint.Rivet(this, new Vector2(Size.X - 5, 6), 1.8f);
         foreach (var c in _cells) if (!c.Hidden) DrawCell(c);
-    }
-
-    static Vector2[] Crescent(Vector2 at, float r)
-    {
-        const int n = 14;
-        var p = new Vector2[2 * n];
-        for (int i = 0; i < n; i++)
-        {
-            float a = Mathf.Lerp(-Mathf.Pi / 2, Mathf.Pi / 2, i / (n - 1f)), inner = a * (1 - 1f / n);
-            p[i] = at + r * new Vector2(-Mathf.Cos(a), Mathf.Sin(a));                                       // the round back
-            p[2 * n - 1 - i] = at + r * new Vector2(-0.35f * Mathf.Cos(inner) + 0.12f, 0.97f * Mathf.Sin(inner));   // the hollow side
-        }
-        return p;
     }
 
     void DrawCell(Cell c)

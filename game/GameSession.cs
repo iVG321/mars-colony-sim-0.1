@@ -917,7 +917,7 @@ public partial class GameSession : Node3D
         var (s, now) = _live.Now;   // the snapshot and its clock read together: one frame never pairs one snapshot's walks with another's time
         double pace = _live.Pace;   // the picked speed, and more in the small hours
         if (pace > 0) CrewLayer.SetSpeed((int)Math.Round(pace));
-        _hud.Pace(pace, _live.Night);
+        _hud.Pace(pace, _live.Night, _live.NightHeld);
         if (!ReferenceEquals(s, _shown))
         {
             _shown = s;
