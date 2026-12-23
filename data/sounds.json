@@ -8,7 +8,7 @@
     "slope_from_hz": 1000, "outside_db_oct": -3, "outside_db": -5, "outside_in_room_db_oct": -6, "outside_in_room_db": -15, "walls_db_oct": -6, "room_db_oct": -1,
     "_time": "world_db: the whole world against the signals and the console. paused_db: the world while the clock stands. fast_db: machines and events per step of speed over 1x. fast_gap: how much longer the least gap between repeats gets per step.",
     "world_db": 3, "paused_db": -15, "menu_db": -9, "fast_db": -1.5, "fast_gap": 0.6,
-    "fade_s": 0.6, "voices": 9, "boots_view_m": 42, "boots_top_speed": 2, "stride_s": 0.4, "full_m_s": 0.23
+    "fade_s": 0.6, "voices": 9, "boots_view_m": 42, "boots_top_speed": 2, "stride_s": 0.4, "full_m_s": 0.154
   },
 
   "beds": { "wind": "wind", "storm": "storm", "room": "room" },

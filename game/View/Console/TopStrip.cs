@@ -31,6 +31,8 @@ public sealed partial class TopStrip : Control
     Cell? _hover;
     bool _dirtyLayout = true;
     float _clockRight;
+    string _night = "";          // "2×" while the small hours go by faster, else empty
+    readonly Cell _clockCell = new();
 
     public static float HeightFor(Vector2 view) => view.Y < 800 ? 46 : 52;
     public float StripH => HeightFor(GetViewportRect().Size);
@@ -74,6 +76,22 @@ public sealed partial class TopStrip : Control
         if (clock == _clock && time == _time) return;
         (_clock, _time) = (clock, time);
         QueueRedraw();
+    }
+
+    /// <summary>The small hours go by faster: a moon and how much faster, under the time. It counts up and down with the clock's own ease.</summary>
+    public void ShowNight(double times)
+    {
+        string night = times < 1.05 ? "" : times.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "×";
+        if (night == _night) return;
+        _night = night;
+        QueueRedraw();
+    }
+
+    /// <summary>What the pointer on the clock says.</summary>
+    public void ClockTip(StripCell words)
+    {
+        _clockCell.Words = words;
+        if (_hover == _clockCell && _tip.Visible) _tip.Show(words);
     }
 
     /// <summary>The sol number on the clock: it turns over at local midnight, with the time beside it. Elapsed sols
@@ -140,6 +158,7 @@ public sealed partial class TopStrip : Control
         float clockW = MetalPaint.Width(MetalPaint.Bold, "Sol 000", Compact ? 19 : 22) + 6 + MetalPaint.Width(MetalPaint.Face, "00:00", Compact ? 13 : 15);
         float x = 12 + clockW + 12;
         _clockRight = x - 6;
+        _clockCell.Rect = new Rect2(4, 2, _clockRight - 4, h - 6);
         float keyW = Compact ? 36 : 42;
         foreach (var k in _speeds) { k.Position = new Vector2(x, y); k.Size = new Vector2(keyW, keyH); x += keyW + 3; }
         x += 10;
@@ -202,11 +221,32 @@ public sealed partial class TopStrip : Control
         DrawLine(new Vector2(0, h - 1), new Vector2(Size.X, h - 1), new Color(0, 0, 0, 0.9f), 2f);
         float baseY = h / 2 + (Compact ? 6 : 7);
         float x = MetalPaint.Text(this, MetalPaint.Bold, new Vector2(12, baseY), _clock, Compact ? 19 : 22, MetalPaint.Ink);
-        MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + 6, baseY), _time, Compact ? 13 : 15, MetalPaint.InkDim);
+        MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + 6, _night.Length > 0 ? baseY - 9 : baseY), _time, Compact ? 13 : 15, MetalPaint.InkDim);
+        if (_night.Length > 0)
+        {
+            // a thin moon: a disc with the strip's own steel laid over most of it
+            float r = Compact ? 4.5f : 5f;
+            var moon = new Vector2(x + 6 + r, baseY + 4);
+            DrawColoredPolygon(Crescent(moon, r), MetalPaint.Amber);
+            MetalPaint.Text(this, MetalPaint.Bold, new Vector2(moon.X + r + 4, baseY + 8), _night, Compact ? 12 : 13, MetalPaint.Amber);
+        }
         DrawLine(new Vector2(_clockRight, 8), new Vector2(_clockRight, h - 10), new Color(0, 0, 0, 0.6f), 1f);
         MetalPaint.Rivet(this, new Vector2(5, 6), 1.8f);
         MetalPaint.Rivet(this, new Vector2(Size.X - 5, 6), 1.8f);
         foreach (var c in _cells) if (!c.Hidden) DrawCell(c);
+    }
+
+    static Vector2[] Crescent(Vector2 at, float r)
+    {
+        const int n = 14;
+        var p = new Vector2[2 * n];
+        for (int i = 0; i < n; i++)
+        {
+            float a = Mathf.Lerp(-Mathf.Pi / 2, Mathf.Pi / 2, i / (n - 1f)), inner = a * (1 - 1f / n);
+            p[i] = at + r * new Vector2(-Mathf.Cos(a), Mathf.Sin(a));                                       // the round back
+            p[2 * n - 1 - i] = at + r * new Vector2(-0.35f * Mathf.Cos(inner) + 0.12f, 0.97f * Mathf.Sin(inner));   // the hollow side
+        }
+        return p;
     }
 
     void DrawCell(Cell c)
@@ -236,7 +276,7 @@ public sealed partial class TopStrip : Control
 
     public override void _GuiInput(InputEvent e)
     {
-        if (e is InputEventMouseMotion m) Hover(_cells.FirstOrDefault(c => !c.Hidden && c.Rect.HasPoint(m.Position)));
+        if (e is InputEventMouseMotion m) Hover(_clockCell.Words != null && _clockCell.Rect.HasPoint(m.Position) ? _clockCell : _cells.FirstOrDefault(c => !c.Hidden && c.Rect.HasPoint(m.Position)));
     }
 
     public override void _Notification(int what)

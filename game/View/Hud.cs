@@ -124,6 +124,10 @@ public sealed partial class Hud : CanvasLayer
 
     public void Speed(int index) => _strip.ShowSpeed(index);
 
+    /// <summary>How fast the clock runs, and what the hour makes of the picked speed: over 1 in the small hours.</summary>
+    public void Pace(double pace, double night) { (_pace, _night) = (pace, night); _strip.ShowNight(night); }
+    double _pace, _night = 1;
+
     public void Clock(ColonySnapshot s) => _strip.ShowClock(s.Sol, s.LocalHour);
 
     public void Perf(string text) { if (_perf.Visible && _perf.Text != text) _perf.Text = text; }
@@ -143,6 +147,7 @@ public sealed partial class Hud : CanvasLayer
             if (n.Tone >= Tone.Warning && (!alarms.TryGetValue(n.Cell, out var t) || n.Tone > t)) alarms[n.Cell] = n.Tone;
         }
         _strip.ShowCells(Deck.Strip(s, f, _data), alarms);
+        _strip.ClockTip(Deck.ClockCell(s, _data, _pace, _night));
         var (line, tone, from) = Deck.Hale(needs, f, s, _data);
         _deck.Hale.Show(line, tone, needs.Count, loudest, Deck.GoalsLine(s), from?.Verb, from?.Press, Deck.LabLine(s));
         Tech.Refresh(s.Tech, _data);
