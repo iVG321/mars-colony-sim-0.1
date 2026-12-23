@@ -16,7 +16,7 @@
     { "id": "crew", "title": "Your crew does the work", "done": "view:colonist",
       "text": "Nothing builds itself: somebody suits up, carries the kit out and puts it together. Click a colonist to see what they are doing. A right click then gives them an order." },
     { "id": "time", "title": "Let the sol run", "done": "view:fast",
-      "text": "A sol is a Mars day. Space stops the clock, keys 1 to 4 set its speed. When something goes wrong I slow it down for you." },
+      "text": "A sol is a Mars day. Space stops the clock, keys 1 to 4 set its speed. The small hours go by faster. When something goes wrong I slow it down for you." },
     { "id": "needs", "title": "What needs you", "done": "view:tab_needs",
       "text": "I keep a list of what matters now, the worst first. Press N to open it. The gold button on a row does it: places the kit, buys the drop, sends the rover." },
     { "id": "air", "title": "The air you can't see", "done": "view:overlay_air",

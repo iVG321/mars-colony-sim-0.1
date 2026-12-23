@@ -230,6 +230,7 @@ public sealed class ColonyHost
     public double TimeS => _colony.TimeS;
     public double TickS => _colony.TickS;
     public double SolS => _colony.SolS;
+    public double LocalHour => _colony.LocalHour;
     public int CrewCount => _colony.CrewCount;
     public int BuildingCount => _colony.BuildingCount;
 

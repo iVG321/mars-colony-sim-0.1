@@ -438,6 +438,8 @@ public sealed class GameData
     /// <summary>HALE-9's first lessons, in order (data/lessons.json), and the sol they stop at.</summary>
     public IReadOnlyList<LessonDef> Lessons { get; init; } = Array.Empty<LessonDef>();
     public double LessonsUntilSol { get; init; }
+    /// <summary>The game's clock beside the player's (data/clock.json).</summary>
+    public ClockDef Clock { get; init; } = new();
     /// <summary>HALE-9's photo album: the moments and how their pictures are taken (data/album.json). View only.</summary>
     public AlbumDef Album { get; init; } = AlbumDef.None;
     /// <summary>The event table (data/events.json): scheduled from data, drawn once at the start from the events' own stream.</summary>

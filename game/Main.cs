@@ -384,6 +384,7 @@ public partial class Main : Node3D
             return;
         }
         if (step == "count") { _session?.CountTriangles(); return; }   // what the triangles belong to, printed
+        if (step == "clock") { GD.Print($"clock: {_session?.ClockText()}  |  {_session?.PerfLine()}"); return; }   // the time and how fast it runs, printed
         if (step == "quit") { GetTree().Quit(); return; }
         if (step == "esc")
         {

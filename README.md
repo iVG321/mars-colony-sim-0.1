@@ -52,7 +52,8 @@ The screen is the mission control console from the old game: a top strip of real
 console along the bottom (minimap, HALE-9's line, the selection card or the Colony / Needs you / Power / Goals tabs, the hotkey grid).
 Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a snapshot.
 
-- Speed: the keycaps top left, or Space (pause) and 1-4 (1x, 3x, 6x, 10x). 1x is one 60 s tick per real second.
+- Speed: the keycaps top left, or Space (pause) and 1-4 (1x, 3x, 6x, 10x). 1x is 90 game seconds a real second and the small hours (00:00 to 06:00) run twice as fast on top of the picked speed, eased in and out (a moon and
+  "2×" under the time): a sol lasts about 14.4 minutes at 1x. All of it is in `data/clock.json`; an alarm that slows the game holds the faster night off.
 - **Tech map** (K, or the LAB chip on HALE-9's line, which shows the lab's job and its time left): the nodes of `data/tech.json`, lit
   (amber, from Earth), open (teal), researched (green), dark (dim); click a node for its buildings, its research and the Research button;
   the experiments with Start. Build menu chips the map still holds back are dim with "needs X lit" / "needs X researched"; a click opens

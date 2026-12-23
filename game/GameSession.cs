@@ -38,7 +38,6 @@ public partial class GameSession : Node3D
 
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     static readonly double[] Ladder = { 0, 1, 3, 6, 10 };
-    const double TicksPerSecondAt1x = 1.0; // 1x: one 60 s tick per real second, a sol in about 25 minutes
     const double HudEveryS = 0.25;         // the console's words refresh this often (the clock every snapshot)
 
     readonly ColonyHost _host;
@@ -210,7 +209,7 @@ public partial class GameSession : Node3D
         var host = _host;
         _data = host.Data;
         // --tick-rate R: ticks a second at 1x, for pictures on a slow machine: things move and raise dust, the light stays where it was
-        _live = new LiveColony(host, args.TryGetValue("tick-rate", out var tr1) ? double.Parse(tr1, Inv) : TicksPerSecondAt1x, autosavePath: _autosavePath);
+        _live = new LiveColony(host, args.TryGetValue("tick-rate", out var tr1) ? double.Parse(tr1, Inv) : null, autosavePath: _autosavePath);
         if (args.TryGetValue("place", out var places))
             foreach (var pl in places.Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
@@ -264,7 +263,7 @@ public partial class GameSession : Node3D
         OnLand.Clear(); CrewLayer.Clear(); Rooms.Clear();
         OnLand.Take(s, _host.World);
         AddChild(_devils);
-        _devils.Build(_host.World);
+        _devils.Build(_host.World, _data.Clock.GameSPerRealS);
         _world.Build(_host.World, OnLand.Now!, s.Buildings.Select(b =>
         {
             var (hx, hy) = _data.Buildings.TryGetValue(b.Kind, out var bd) ? Placement.Half(bd, b.RotDeg) : (1.0, 1.0);
@@ -371,7 +370,7 @@ public partial class GameSession : Node3D
             _placeRot = a.Length > 3 ? double.Parse(a[3], Inv) : 0;
             _ghostPinned = (double.Parse(a[1], Inv), double.Parse(a[2], Inv));
         }
-        _hud.SpeedPicked += i => SetSpeed(i);
+        _hud.SpeedPicked += PickSpeed;
         _hud.KeyPressed += Press;
         _hud.NeedPicked += id => { Select(id); if (id.StartsWith("site:", StringComparison.Ordinal)) LookAt(id); };   // a site is far off: the camera goes there
         _hud.Confirm.Confirmed += ConfirmedPowerLoss;
@@ -397,7 +396,7 @@ public partial class GameSession : Node3D
             {
                 var snap = live.Latest;
                 return string.Format(Inv, "Colony: sol {0:0.000}, speed {1:0}x, {2} buildings, layout {3}, {4} colonists. Sim thread: {5:0.0} ticks/s, {6:0.00} ms/tick.",
-                    snap.Sol, live.Speed, snap.Buildings.Count, snap.LayoutVersion, snap.Colonists.Count, live.TicksPerSecond, live.MsPerTick);
+                    snap.Sol, live.Pace, snap.Buildings.Count, snap.LayoutVersion, snap.Colonists.Count, live.TicksPerSecond, live.MsPerTick);
             }, _autosavePath != null ? Path.GetDirectoryName(_autosavePath) : null);
         }
     }
@@ -425,8 +424,23 @@ public partial class GameSession : Node3D
         _speedIndex = i;
         if (i > 0) _lastRunning = i;
         _live.Speed = Ladder[i];
-        if (i > 0) CrewLayer.SetSpeed((int)Ladder[i]);
         _hud?.Speed(i);
+    }
+
+    /// <summary>The player's own pick (a key or a keycap): the nights go by faster again, if an alarm had held that off.</summary>
+    void PickSpeed(int i)
+    {
+        if (i > 0) _live.NightHeld = false;
+        SetSpeed(i);
+    }
+
+    /// <summary>Down to the slow speed for something the player should see, and that speed it is, in the small hours too. False: it already runs no faster than `above`.</summary>
+    bool SlowDown(int above)
+    {
+        if (!GameSettings.AutoSlow || _live.Pace <= Ladder[above]) return false;
+        _live.NightHeld = true;
+        SetSpeed(GameSettings.SlowToIndex);
+        return true;
     }
 
     // ---- the confirm before a power source goes: the what-if forecast (the colony without it) runs while the card is up
@@ -938,6 +952,10 @@ public partial class GameSession : Node3D
         FrameTimes.Start();
         long ordersIn = _live.OrdersInLatest;   // read before the snapshot: the snapshot is then at least this new
         var (s, now) = _live.Now;   // the snapshot and its clock read together: one frame never pairs one snapshot's walks with another's time
+        double pace = _live.Pace;   // the picked speed, and more in the small hours
+        // the legs' drawn stride changes once, half way through the ease: following the pace through it would jump every walker's legs at each step of it
+        if (pace > 0) CrewLayer.SetSpeed((int)Math.Round(_live.Speed * (_live.Night > (1 + _data.Clock.NightTimes) / 2 ? _data.Clock.NightTimes : 1)));
+        _hud.Pace(pace, _live.Night, _live.NightHeld);
         if (!ReferenceEquals(s, _shown))
         {
             _shown = s;
@@ -973,7 +991,7 @@ public partial class GameSession : Node3D
         AlbumFly(delta);
         _world.Haze(_rig.ViewDistance);
         // the clock the moving parts run on (rotors, beacons): quicker with the game's speed but never a blur, and still while it is paused
-        if (!_frozen || _backdrop) _clock = (_clock + delta * (_backdrop ? 1 : Math.Min(_live.Speed, 3))) % ClockWrapS;
+        if (!_frozen || _backdrop) _clock = (_clock + delta * (_backdrop ? 1 : Math.Min(pace, 3))) % ClockWrapS;
         RenderingServer.GlobalShaderParameterSet("clock", (float)_clock);
         _world.ShadowReach(_rig.ViewDistance);
         _devils.Show(now, s.SolS, s.LocalHour + (now - s.TimeS) / s.SolS * 24, _world.Storm, _world.Night);
@@ -987,16 +1005,16 @@ public partial class GameSession : Node3D
         bool roofsOff = _rig.ViewDistance < RoofsOffBelowM && _opening is not { RoofsOn: true };
         if (!_roofsPinned && roofsOff != _buildings.Cutaway) _buildings.SetCutaway(roofsOff);
         SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
-        _buildings.Move(_backdrop ? delta : _frozen ? 0 : delta * Math.Min(_live.Speed, 3));
+        _buildings.Move(_backdrop ? delta : _frozen ? 0 : delta * Math.Min(pace, 3));
         _locks.Move(now, _clock);
         FrameTimes.Mark("machines moving");
         _buildings.See(); _locks.See();
         FrameTimes.Mark("what is in view");
-        _upgradeMarks.See(_frozen ? 0 : (float)delta * (float)Math.Min(_live.Speed, 3), _buildings.Cutaway);
+        _upgradeMarks.See(_frozen ? 0 : (float)delta * (float)Math.Min(pace, 3), _buildings.Cutaway);
         FrameTimes.Mark("upgrades");
-        _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night, _buildings.Cutaway, _frozen ? 0 : delta * Math.Min(_live.Speed, 10));
+        _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night, _buildings.Cutaway, _frozen ? 0 : delta * pace);
         FrameTimes.Mark("crew");
-        _fx.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _buildings, _locks, _vehicles, _crew, _rig.Focus, _rig.ViewDistance);
+        _fx.Draw(s, now, _frozen ? 0 : delta * Math.Min(pace, 3), _buildings, _locks, _vehicles, _crew, _rig.Focus, _rig.ViewDistance);
         FrameTimes.Mark("dust and steam");
         if (_args.ContainsKey("walk-probe")) WalkProbe(s, now);
         double wallNow = Time.GetTicksMsec() / 1000.0;
@@ -1009,11 +1027,11 @@ public partial class GameSession : Node3D
         _marks.Lit(s.Colonists, _boxing ? _boxLit : NoCrew, now, _buildings.IndoorFloorY);
         FrameTimes.Mark("hover and marks");
         _crates.Draw(s, now, _buildings.IndoorFloorY, _crew);
-        _ships.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _world.Night, _fx);
+        _ships.Draw(s, now, _frozen ? 0 : delta * Math.Min(pace, 3), _world.Night, _fx);
         ShipComing(s, delta);
         _ships.DrawDrops(s, now);
         RouteCard(s);
-        _vehicles.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), PickedVehicle, _route, _routeCost);
+        _vehicles.Draw(s, now, _frozen ? 0 : delta * Math.Min(pace, 3), PickedVehicle, _route, _routeCost);
         _siteMarks.Draw(s, _selected != null && _selected.StartsWith("site:", StringComparison.Ordinal) ? _selected[5..] : null);
         PlaceGhost(s);
         PlaceMarker(s, now);
@@ -1138,7 +1156,7 @@ public partial class GameSession : Node3D
         if (_ships.Coming is not { } c) return;
         if (_shipSeen == c.Ship.Index || _backdrop || _opening is { Playing: true }) return;
         _shipSeen = c.Ship.Index;
-        if (GameSettings.AutoSlow && _speedIndex > GameSettings.SlowToIndex) SetSpeed(GameSettings.SlowToIndex);
+        SlowDown(GameSettings.SlowToIndex);
         Said?.Invoke(Deck.ShipComing(c.Ship));
     }
 
@@ -1152,7 +1170,7 @@ public partial class GameSession : Node3D
     }
 
     /// <summary>Auto-slow (a setting, on by default, the old game's rule): a warning or critical row in Needs you that was not
-    /// there before drops 6x and 10x to 1x. Rows are known by their building, or their strip cell and tone.</summary>
+    /// there before drops 6x and 10x to 1x, and 3x in the small hours, when it runs as fast. Rows are known by their building, or their strip cell and tone.</summary>
     void AutoSlow(IReadOnlyList<Need> needs)
     {
         var now = new HashSet<string>(StringComparer.Ordinal);
@@ -1165,8 +1183,7 @@ public partial class GameSession : Node3D
             if (_warned != null && !_warned.Contains(key)) fresh ??= n;
         }
         _warned = now;
-        if (fresh == null || !GameSettings.AutoSlow || _speedIndex <= GameSettings.SlowAboveIndex) return;
-        SetSpeed(GameSettings.SlowToIndex);
+        if (fresh == null || !SlowDown(GameSettings.SlowAboveIndex)) return;
         Said?.Invoke($"Slowed to {Ladder[GameSettings.SlowToIndex]:0}x: {fresh.Title}");
     }
 
@@ -1193,9 +1210,9 @@ public partial class GameSession : Node3D
         foreach (var (tris, what) in rows.OrderByDescending(r => r.Tris).Take(30)) GD.Print($"count: {tris} {what}");
     }
 
-    public string PerfLine() => string.Format(Inv, "sim {0:0.000} ms/tick, {1:0.0} ticks/s, snapshot {2:0.00} ms, busy {3:0.0} ms/s; view {4:0} fps, frame {5:0.0} ms, view work {6:0.00} ms, console refresh {7:0.00} ms, {8} draws, {9} triangles seen, {10} in shadows",
+    public string PerfLine() => string.Format(Inv, "{11:0.0#}x (picked {12:0}x), sim {0:0.000} ms/tick, {1:0.0} ticks/s, snapshot {2:0.00} ms, busy {3:0.0} ms/s; view {4:0} fps, frame {5:0.0} ms, view work {6:0.00} ms, console refresh {7:0.00} ms, {8} draws, {9} triangles seen, {10} in shadows",
         _live.MsPerTick, _live.TicksPerSecond, _live.MsPerSnapshot, _live.BusyMsPerSecond, Engine.GetFramesPerSecond(), _frameMsAvg, _viewMs, _hudMs,
-        RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame), Triangles(Viewport.RenderInfoType.Visible), Triangles(Viewport.RenderInfoType.Shadow));
+        RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame), Triangles(Viewport.RenderInfoType.Visible), Triangles(Viewport.RenderInfoType.Shadow), _live.Pace, _live.Speed);
 
     /// <summary>For click scripts: where TARGET is on screen now (crew:N, building:ID, or a ground point X,Y), or null if off screen.</summary>
     public Vector2? ScreenOf(string target)
@@ -1346,10 +1363,10 @@ public partial class GameSession : Node3D
             switch (k.Keycode)
             {
                 case Key.Space: SetSpeed(_speedIndex == 0 ? _lastRunning : 0); break;
-                case Key.Key1: SetSpeed(1); break;
-                case Key.Key2: SetSpeed(2); break;
-                case Key.Key3: SetSpeed(3); break;
-                case Key.Key4: SetSpeed(4); break;
+                case Key.Key1: PickSpeed(1); break;
+                case Key.Key2: PickSpeed(2); break;
+                case Key.Key3: PickSpeed(3); break;
+                case Key.Key4: PickSpeed(4); break;
                 case Key.R:
                     if (_placing != null) { TurnGhost(); break; }
                     Press("roofs"); break;

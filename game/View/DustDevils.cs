@@ -19,17 +19,19 @@ public sealed partial class DustDevils : Node3D
     long _sol = long.MinValue;
     ulong _seed;
     float _halfX, _halfY;
+    double _clock;   // game seconds in a real one at 1x: a devil's life and pace are what the player sees
     ShaderMaterial _material = null!;
 
-    public void Build(WorldMap map)
+    public void Build(WorldMap map, double gameSPerRealS)
     {
+        _clock = gameSPerRealS;
         _seed = map.Seed ^ ViewStyle.DustDevilSeed;
         _halfX = (float)map.WidthM / 2 - 50; _halfY = (float)map.DepthM / 2 - 50;
         _material = new ShaderMaterial { Shader = new Shader { Code = Funnel } };
         _material.SetShaderParameter("dust", ViewStyle.DustDevil);
     }
 
-    /// <summary>Every frame, so they drift smoothly (a tick is a minute: 150 m). The ones up at time timeS; storm: how deep a dust storm is (0 clear), night: 0 by day.</summary>
+    /// <summary>Every frame, so they drift smoothly (a tick is a minute: up to 100 m). The ones up at time timeS; storm: how deep a dust storm is (0 clear), night: 0 by day.</summary>
     public void Show(double timeS, double solS, double localHour, float storm, float night)
     {
         int used = 0;
@@ -82,10 +84,10 @@ public sealed partial class DustDevils : Node3D
         int n = rng.RandiRange(0, ViewStyle.DustDevilsPerSolMax);
         for (int i = 0; i < n; i++)
         {
-            double start = U(ViewStyle.DustDevilFromSol, ViewStyle.DustDevilToSol) * solS, life = U(ViewStyle.DustDevilMinLifeS, ViewStyle.DustDevilMaxLifeS);
+            double start = U(ViewStyle.DustDevilFromSol, ViewStyle.DustDevilToSol) * solS, life = U(ViewStyle.DustDevilMinLifeS, ViewStyle.DustDevilMaxLifeS) * _clock;
             double bearing = U(0, Math.Tau), dist = U(ViewStyle.DustDevilMinDistM, ViewStyle.DustDevilMaxDistM);
             double x = Math.Clamp(Math.Cos(bearing) * dist, -_halfX, _halfX), y = Math.Clamp(Math.Sin(bearing) * dist, -_halfY, _halfY);
-            double heading = U(0, Math.Tau), speed = U(ViewStyle.DustDevilMinSpeedMps, ViewStyle.DustDevilMaxSpeedMps);
+            double heading = U(0, Math.Tau), speed = U(ViewStyle.DustDevilMinSpeedMps, ViewStyle.DustDevilMaxSpeedMps) / _clock;
             float height = (float)U(ViewStyle.DustDevilMinHeightM, ViewStyle.DustDevilMaxHeightM), width = (float)U(0.06, 0.12) * height;
             list.Add(new Devil(start, life, x, y, Math.Cos(heading) * speed, Math.Sin(heading) * speed, height, width, rng.Randf() < 0.5f ? -1f : 1f));
         }

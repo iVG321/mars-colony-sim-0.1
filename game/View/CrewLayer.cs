@@ -209,7 +209,7 @@ public sealed partial class CrewLayer : Node3D
     // ---- catching up a walk the view learnt of late
     // The view draws up to a tick past the newest snapshot along each colonist's walk. A colonist who arrives inside that tick and sets off
     // again starts the new walk at their arrival time, but the snapshot that shows it lands only at the tick's end: drawn on the sim's clock
-    // they would pop forward along it (up to a tick's walk, 3.6 m at 1x). Instead a walk seen late is played from its start, where they
+    // they would pop forward along it (up to a tick's walk, 2.4 m). Instead a walk seen late is played from its start, where they
     // stood, a little quicker than the sim's until it meets the sim's clock (by its end, at most 3x). Per colonist: two doubles and a flag.
     static double[] s_legT0 = Array.Empty<double>(), s_seenAt = Array.Empty<double>();
     static bool[] s_late = Array.Empty<bool>();
