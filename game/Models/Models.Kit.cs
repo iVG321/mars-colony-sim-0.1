@@ -403,7 +403,7 @@ public static partial class Models
         for (int i = 0; i < 3; i++) t.Box(0.28f, 0.05f, 0.22f, -0.16f, 0.48f + i * 0.052f, 0.18f, i % 2 == 0 ? FitMug : FitCushion);
         t.Box(0.16f, 0.10f, 0.12f, 0.2f, 0.505f, 0.18f, FitOrange);
         p.Layer = KitParts.Layers.Body;
-        p.ModuleHull(w, d, h);
+        WashHull(p, w, d, h);
         p.Floor = (new Vector3(0, 0, 0.35f), 0.3f);
     }
 
@@ -559,7 +559,7 @@ public static partial class Models
         for (int i = 0; i < 3; i++) p.Cyl(0.07f, 0.3f, rx - 0.3f + i * 0.3f, y + 0.56f, rz, k.Steel, new Vector3(0, 0, 90), seg: 8);
         p.Floor = (Vector3.Zero, 0.5f);
         p.Layer = KitParts.Layers.Body;
-        p.ModuleHull(w, d, h);
+        GymHull(p, w, d, h);
     }
 
     /// <summary>The common room (old hub_small): a table for six, a sofa corner, a green wall, and windows all round.</summary>
@@ -592,7 +592,7 @@ public static partial class Models
             }
         p.Floor = (new Vector3(0, 0, 0), 0.5f);
         p.Layer = KitParts.Layers.Body;
-        p.ModuleHull(w, d, h);
+        CommonHull(p, w, d, h);
     }
 
     private static void CorridorRoom(KitParts p, float w, float d, float h)

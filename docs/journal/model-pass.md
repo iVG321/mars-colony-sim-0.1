@@ -29,10 +29,13 @@ New models are in `game/Models/Models.Painted.cs`. Each keeps the plan and size 
 | Buried passage | A bank cut off flat at both ends | Soil sloping out all round, a brick arch at each end, a vent |
 | Workshop | A white barrel with three grey blocks in it | The painting: a square bolted boa roller door with its ramp, the orange crane on its corner, trunks. Inside a lathe, a bench with a vice and a drill, the crucible, shelves of parts |
 | Science lab | The same white barrel | The painting: the square box, a mast with camera drum and dish, a weather post, the sample table with its trays, a rack of cores. A fume hood inside |
+| Wash station | The same white barrel | The square box with high frosted lights, water pipes up its walls, the warm-water tank strapped down on its roof |
+| Gym | The same white barrel | After pressure_shell.png: lapped shells under orange straps, two extractor fans on its back |
+| Common room | The same white barrel | The square box with a wide glass lantern over the table, big windows, a dish, planters of rocks by the hatch |
 
 ## Next
 
-In this order: Wash station, Gym, Common room, Base 1 to 3, Slag heap, Supply works, Metal shop, Ice pipeline pump house, Storage yard, Atmosphere processor, Solar array, Greenhouses, Airlock, the rest beside the paintings. Then checks.
+In this order: Base 1 to 3, Slag heap, Supply works, Metal shop, Ice pipeline pump house, Storage yard, Atmosphere processor, Solar array, Greenhouses, Airlock, the rest beside the paintings. Then checks.
 
 The square rooms share `CabinHull` in `game/Models/Models.Cabins.cs`: a box with cut corners over the same low walls and doors as every other room. What a
 room hangs outside its walls belongs to its roof, so it goes away with the roof.

@@ -333,4 +333,154 @@ public static partial class Models
         p.Cyl(0.09f, 0.34f, -hw + 0.62f, h + 0.17f, 0.62f, k.Steel, seg: 12); p.Cyl(0.13f, 0.06f, -hw + 0.62f, h + 0.37f, 0.62f, f0, topR: 0.05f, seg: 12);
         p.Layer = KitParts.Layers.Body;
     }
+
+    /// <summary>The wash station from outside: the square box in small, high frosted lights, its warm-water tank strapped down on the roof with the blue
+    /// line of the water chain, the steam let out beside it.</summary>
+    private static void WashHull(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        Color f = ViewStyle.HullFrame, white = ViewStyle.HullWhite, clip = ViewStyle.HullBand;
+        var walls = p.CabinHull(w, d, h);
+        float hw = w / 2, hd = d / 2;
+        for (int i = 0; i < 4; i++)
+        {
+            float half = i % 2 == 0 ? hw : hd;
+            foreach (float s in Sides) walls[i].Glass(0.46f, 0.20f, s * (half - 0.58f), 2.18f);
+            if (i == 2) { walls[i].Grille(0.44f, 0.5f, -half + 0.6f, 1.5f); walls[i].Box(0.44f, 0.62f, 0.05f, half - 0.6f, 1.45f, 0.02f, white.Darkened(0.07f)); continue; }
+            walls[i].Box(0.44f, 0.70f, 0.05f, -half + 0.6f, 1.46f, 0.02f, white.Darkened(0.05f)); walls[i].Box(0.05f, 0.16f, 0.08f, -half + 0.76f, 1.46f, 0.05f, f);
+            // the water main up the wall: two pipes off a valve box, one warm, one back
+            walls[i].Box(0.34f, 0.30f, 0.14f, half - 0.60f, 1.12f, 0.06f, white.Darkened(0.1f));
+            walls[i].Disc(0.08f, 0.05f, half - 0.60f, 1.12f, 0.15f, i == 0 ? k.Water : clip, 12);
+            foreach (float s in Sides) walls[i].Box(0.05f, 0.72f, 0.05f, half - 0.60f + s * 0.09f, 1.62f, 0.04f, s > 0 ? k.Water : k.Steel);
+        }
+        // the tank lying on two saddles, its stripe, straps, a gauge that glows, the pipe down to the room
+        float tz = -0.28f, ty = h + 0.42f, len = w - 1.25f;
+        p.Cyl(0.34f, len, 0, ty, tz, white, new Vector3(0, 0, 90), seg: 22);
+        foreach (float s in Sides)
+        {
+            p.Mesh(new SphereMesh { Radius = 0.34f, Height = 0.26f, IsHemisphere = true, RadialSegments = 22, Rings = 5 }, new Transform3D(Basis.FromEuler(new Vector3(0, 0, -s * Mathf.Pi / 2)), new Vector3(s * len / 2, ty, tz)), white);
+            p.Box(0.14f, 0.30f, 0.62f, s * len * 0.30f, h + 0.13f, tz, f);
+            p.Cyl(0.355f, 0.08f, s * len * 0.30f, ty, tz, f, new Vector3(0, 0, 90), seg: 22);
+            p.Box(0.10f, 0.08f, 0.08f, s * len * 0.30f, ty + 0.36f, tz, clip);
+        }
+        p.Cyl(0.35f, 0.16f, 0, ty, tz, k.Water, new Vector3(0, 0, 90), seg: 22);
+        p.Cyl(0.07f, 0.10f, len * 0.42f, ty + 0.36f, tz, k.Steel, seg: 10);
+        p.Pipe(0.05f, k.Water, new Vector3(len / 2 + 0.10f, ty, tz), new Vector3(len / 2 + 0.26f, ty, tz), new Vector3(len / 2 + 0.26f, ty, 0.30f), new Vector3(len / 2 + 0.26f, h, 0.30f));
+        // the steam's way out, a light well, the air unit
+        p.Cowl(-hw + 0.66f, h, hd - 0.68f, 0.10f, 0.42f);
+        p.Vent(-hw + 0.66f, h + 0.55f, hd - 0.68f, 0.10f);
+        p.Skylight(0.18f, h, hd - 0.72f, 0.80f, 0.46f);
+        p.Layer = KitParts.Layers.Body;
+    }
+
+    /// <summary>A round-backed module after pressure_shell.png: lapped shells held down by orange straps with their ratchets, a raised plate on each end, on the
+    /// same dark foot as the square rooms. Gives back its two end walls (east, west; or north, south when it runs that way: turned with the rest).</summary>
+    private static KitParts.Wall[] StrappedHull(KitParts p, float w, float d, float h, int straps)
+    {
+        p.Layer = KitParts.Layers.Roof;
+        Color white = ViewStyle.HullWhite, f = ViewStyle.HullFrame, clip = ViewStyle.HullBand;
+        if (d > w) p.Turn = new Basis(Vector3.Up, Mathf.Pi / 2);
+        float len = Mathf.Max(w, d) + 0.04f, across = Mathf.Min(w, d) + 0.04f, r = Mathf.Min(h - 1.25f, across * 0.40f);
+        void Shell(float at, float wide, float proud, float grow, Color c)
+        {
+            var (profile, normals) = HullProfile(across + 2 * grow, 0.14f, h + grow, r + grow, 10);
+            p.Mesh(Extrude(profile, normals, wide, proud), new Transform3D(Basis.Identity, new Vector3(at, 0, 0)), c);
+        }
+        p.Mesh(CutBox((len / 2 + 0.05f, across / 2 + 0.05f, 0.05f, 0f), (len / 2 + 0.05f, across / 2 + 0.05f, 0.05f, 0.16f), (len / 2, across / 2, 0.05f, 0.20f)), Transform3D.Identity, f);
+        Shell(0, len, 0, 0, white);
+        // the laps: a wide middle shell over two outer ones, a dark lip where each ends
+        Shell(0, len * 0.46f, 0.045f, 0, white);
+        foreach (float s in Sides)
+        {
+            Shell(s * len * 0.232f, 0.05f, 0.060f, 0, white.Darkened(0.35f));
+            Shell(s * (len / 2 - 0.11f), 0.16f, 0.055f, 0, f);
+            Shell(s * (len / 2 - 0.26f), 0.12f, 0.030f, 0, p.Accent);
+        }
+        for (int i = 0; i < straps; i++)
+        {
+            float x = (straps == 1 ? 0 : -len * 0.15f + len * 0.30f * i / (straps - 1));
+            Shell(x, 0.13f, 0.070f, 0, clip);
+            foreach (float s in Sides)
+            {
+                p.Box(0.20f, 0.26f, 0.10f, x, 0.92f, s * (across / 2 + 0.08f), f);
+                p.Box(0.12f, 0.10f, 0.14f, x, 0.98f, s * (across / 2 + 0.10f), clip.Darkened(0.25f));
+                p.Box(0.24f, 0.08f, 0.14f, x, 0.24f, s * (across / 2 + 0.06f), f);
+            }
+        }
+        // the ends: a plate raised on each, a rib round it
+        foreach (var (grow, thick, c) in new[] { (-0.20f, 0.03f, white.Darkened(0.30f)), (-0.25f, 0.05f, white) })
+            foreach (float s in Sides) Shell(s * (len / 2 + thick / 2 - 0.01f), thick, 0, grow, c);
+        return [new KitParts.Wall(p, 90, len / 2 + 0.04f), new KitParts.Wall(p, 270, len / 2 + 0.04f), new KitParts.Wall(p, 0, across / 2), new KitParts.Wall(p, 180, across / 2)];
+    }
+
+    /// <summary>The gym from outside: the strapped shell, two big extractor fans on its back (it is a warm room), slot windows along the curve.</summary>
+    private static void GymHull(KitParts p, float w, float d, float h)
+    {
+        Color f = ViewStyle.HullFrame, white = ViewStyle.HullWhite, clip = ViewStyle.HullBand;
+        var k = ViewStyle.Kit;
+        var walls = StrappedHull(p, w, d, h, 2);
+        float hw = Mathf.Max(w, d) / 2, hd = Mathf.Min(w, d) / 2;
+        for (int i = 0; i < 2; i++)
+        {
+            walls[i].Glass(0.40f, 0.40f, -hd + 0.85f, 1.60f);
+            walls[i].Grille(0.42f, 0.50f, hd - 0.86f, 1.55f);
+            walls[i].Bars(0.50f, 0.13f, hd - 0.86f, 0.95f, 0.02f);
+        }
+        for (int i = 2; i < 4; i++) foreach (float s in Sides) walls[i].Glass(0.62f, 0.26f, s * (hw - 0.95f), 1.36f);
+        // the fans in their housings, and the duct between them
+        foreach (float s in Sides)
+        {
+            float x = s * (hw - 1.02f);
+            p.Box(0.98f, 0.12f, 0.90f, x, h + 0.02f, 0, f);
+            p.Cyl(0.42f, 0.26f, x, h + 0.18f, 0, white, topR: 0.38f, seg: 22); p.Cyl(0.40f, 0.05f, x, h + 0.32f, 0, f, seg: 22); p.Cyl(0.34f, 0.02f, x, h + 0.35f, 0, WorksBlack, seg: 22);
+            for (int i = 0; i < 4; i++) p.Turned(0.66f, 0.02f, 0.05f, new Vector3(x, h + 0.365f, 0), i * 45, k.Steel);
+            p.Cyl(0.09f, 0.05f, x, h + 0.38f, 0, clip, seg: 12);
+        }
+        p.Box(0.52f, 0.20f, 0.30f, 0, h + 0.12f, 0, white.Darkened(0.1f)); p.Box(0.06f, 0.22f, 0.32f, 0, h + 0.12f, 0, f);
+        p.Cyl(0.02f, 1.0f, 0.12f, h + 0.55f, -0.42f, k.Steel, seg: 6); p.Lamp(0.05f, 0.12f, h + 1.08f, -0.42f, ViewStyle.Command.Beacon);
+        p.Layer = KitParts.Layers.Body;
+        p.Turn = Basis.Identity;
+    }
+
+    /// <summary>The common room from outside: the square box with a wide glass lantern in the middle of its roof, over the table everybody eats at. It is the
+    /// room that shines at night. Benches of stone-filled planters stand by its walls.</summary>
+    private static void CommonHull(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        Color f = ViewStyle.HullFrame, white = ViewStyle.HullWhite, clip = ViewStyle.HullBand;
+        var walls = p.CabinHull(w, d, h, cut: 0.42f, brow: 0.36f);
+        float hw = w / 2, hd = d / 2;
+        for (int i = 0; i < 4; i++)
+        {
+            float half = i % 2 == 0 ? hw : hd;
+            foreach (float s in Sides) walls[i].Glass(0.92f, 0.62f, s * (half - 1.12f), 1.62f);
+            foreach (float s in Sides) walls[i].Box(0.04f, 0.62f, 0.09f, s * (half - 1.12f), 1.62f, 0.03f, f);
+        }
+        // the lantern: a white kerb, eight leaning panes between dark bars, a round pane in its crown
+        const float r = 1.28f, rise = 0.62f, crown = 0.62f;
+        p.Mesh(Prism(8, false, (r + 0.22f, h - 0.02f), (r + 0.22f, h + 0.12f), (r + 0.04f, h + 0.20f), (r - 0.10f, h + 0.20f)), Transform3D.Identity, white);
+        p.Windows.Add((Prism(8, false, (r, h + 0.18f), (crown, h + 0.18f + rise), (0, h + 0.18f + rise)), Transform3D.Identity, ViewStyle.KitWindowGlass));
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 a = Radial(i * 45 + 22.5f), b = Radial(i * 45 + 67.5f);
+            p.Beam(a * r + Vector3.Up * (h + 0.18f), a * crown + Vector3.Up * (h + 0.18f + rise), 0.085f, white.Darkened(0.1f));
+            p.Beam(a * crown + Vector3.Up * (h + 0.18f + rise), b * crown + Vector3.Up * (h + 0.18f + rise), 0.09f, f);
+            p.Beam(a * r + Vector3.Up * (h + 0.21f), b * r + Vector3.Up * (h + 0.21f), 0.08f, f);
+            p.Turned(0.13f, 0.10f, 0.10f, a * (r + 0.12f) + Vector3.Up * (h + 0.19f), i * 45 + 22.5f, i % 2 == 0 ? clip : f);
+        }
+        // in the roof's corners: an air unit, a vent, a dish for letters home, a locker
+        p.AirUnit(-hw + 0.98f, h, -hd + 0.98f, 0.58f);
+        p.Cowl(hw - 0.92f, h, -hd + 0.92f, 0.10f, 0.40f);
+        p.Trunk(0.52f, 0.20f, 0.34f, hw - 0.98f, h, hd - 0.92f, white.Darkened(0.16f), 45);
+        float dx = -hw + 0.95f, dz = hd - 0.95f;
+        p.Cyl(0.04f, 0.42f, dx, h + 0.21f, dz, k.Steel, seg: 8); p.Cyl(0.08f, 0.12f, dx, h + 0.46f, dz + 0.04f, white, new Vector3(48, 0, 0), topR: 0.30f, seg: 18);
+        // planters either side of the south hatch, rocks from the plain in them
+        foreach (float s in Sides)
+        {
+            float x = s * (hw - 1.15f), z = hd + 0.26f;
+            p.Box(1.05f, 0.30f, 0.38f, x, 0.15f, z, f); p.Box(0.97f, 0.05f, 0.30f, x, 0.29f, z, WorksSoil);
+            for (int i = 0; i < 4; i++) { float q = 0.10f + 0.05f * ((i * 3) % 4) / 3f; p.Box(q * 1.3f, q, q, x - 0.34f + i * 0.23f, 0.32f + q * 0.3f, z + (i % 2 - 0.5f) * 0.08f, HullLook.Dull(i % 2 == 0 ? new Color(0.42f, 0.30f, 0.25f) : new Color(0.55f, 0.38f, 0.29f)), new Vector3(i * 25, i * 47, i * 31)); }
+        }
+        p.Layer = KitParts.Layers.Body;
+    }
 }
