@@ -19,7 +19,7 @@ CUTS = {
     "site_drill_5": ("workshop - drill5", 3.10, 5.50), "site_drill_6": ("workshop - drill short 1", 0.03, 1.50), "site_drill_7": ("workshop - drill long", 0.05, 5.10),
     "site_ratchet_1": ("workshop - ratchet1", 0.00, 1.70), "site_ratchet_2": ("workshop - ratchet1", 1.69, 3.40), "site_ratchet_3": ("workshop - ratchet1", 3.38, 5.15), "site_ratchet_4": ("workshop - ratchet2", 0.03, 2.10), "site_ratchet_5": ("workshop - ratchet2", 2.05, 3.95),
 }
-LOUD_DB = -21      # how loud each is where it sounds, as the ear weighs it
+LOUD_DB = -28      # how loud each is where it sounds, as the ear weighs it
 
 
 def load(folder, name):
@@ -30,8 +30,8 @@ def load(folder, name):
 
 
 def loudness(x):
-    """A-weighted, under the outside's own low-pass, over the tenths of a second in which it sounds."""
-    f = lambda F: 12194 ** 2 * F ** 4 / ((F ** 2 + 20.6 ** 2) * np.sqrt((F ** 2 + 107.7 ** 2) * (F ** 2 + 737.9 ** 2)) * (F ** 2 + 12194 ** 2)) * 1.259 / np.sqrt(1 + (F / 4500) ** 4)
+    """A-weighted, under the slope the game takes off its top (outside_db_oct: 3 dB an octave from 1000 Hz), over the tenths of a second in which it sounds."""
+    f = lambda F: 12194 ** 2 * F ** 4 / ((F ** 2 + 20.6 ** 2) * np.sqrt((F ** 2 + 107.7 ** 2) * (F ** 2 + 737.9 ** 2)) * (F ** 2 + 12194 ** 2)) * 1.259 / np.maximum(1, F / 1000) ** 0.5
     y = ring_filter(np.pad(x, (0, SR // 2)), f)[:len(x)]
     e = np.convolve(y * y, np.ones(4410) / 4410, "same")
     return 10 * np.log10(np.mean(e[e > e.max() * 0.1]))
@@ -44,7 +44,7 @@ def main(folder, words):
         x = ring_filter(np.pad(x, (0, SR // 2)), lambda f: 1 / np.sqrt(1 + (90 / f) ** 6))[int(a * SR):int(b * SR)]      # the bench it lay on rumbles under 90 Hz
         n, m = int(0.008 * SR), int(0.12 * SR)
         x[:n] *= np.linspace(0, 1, n); x[-m:] *= np.linspace(1, 0, m) ** 2
-        x = 0.6 * np.tanh(x * db(LOUD_DB - loudness(x)) / 0.6)      # the hardest strikes rounded off
+        x *= min(db(LOUD_DB - loudness(x)), db(-1.5) / np.abs(x).max())      # only ever turned up or down: squeezed, a click becomes a rattle in a pipe
         subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-c:a", "libvorbis", "-q:a", "5",
                         os.path.join(OUT, name + ".ogg")], input=(np.clip(x, -1, 1) * 32767).astype("<i2").tobytes(), check=True)
         print(f"{name:16}{len(x) / SR:6.2f} s  loud {loudness(x):6.1f} dB  peak {20 * np.log10(np.abs(x).max()):6.1f} dB")
