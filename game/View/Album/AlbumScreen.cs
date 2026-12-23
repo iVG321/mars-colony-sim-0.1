@@ -57,7 +57,7 @@ public sealed class PrintShelf
 }
 
 /// <summary>
-/// The album (Z): one print large, what HALE-9 wrote under it and who is in it beside, all of them small along the foot. Arrows turn the page.
+/// The album (F2): one print large, what HALE-9 wrote under it and who is in it beside, all of them small along the foot. Arrows turn the page.
 /// It decides nothing: a click on the print or on Go there asks the session to take the camera to where it was taken.
 /// </summary>
 public sealed partial class AlbumScreen : Control
@@ -87,7 +87,7 @@ public sealed partial class AlbumScreen : Control
         _win.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _win.OffsetLeft = 24; _win.OffsetRight = -24; _win.OffsetTop = 60; _win.OffsetBottom = -20;
         _win.CloseWanted += () => CloseWanted?.Invoke();
-        _win.CloseTip = "Close (Z or Esc)";
+        _win.CloseTip = "Close (F2 or Esc)";
         _win.Put(_page);
     }
 
@@ -246,7 +246,7 @@ public sealed partial class PrintCard : Control
     {
         Visible = false; MouseFilter = MouseFilterEnum.Stop; MouseDefaultCursorShape = CursorShape.PointingHand;
         Size = new Vector2(W, H); PivotOffset = Size / 2;
-        TooltipText = "Open the album (Z)";
+        TooltipText = "Open the album (F2)";
     }
 
     public void Show(Print p, string file, double seconds)

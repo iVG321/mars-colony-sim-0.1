@@ -17,7 +17,7 @@ public static partial class Deck
 
     static DeckColumn WithAlbum(int prints, DeckColumn c) => prints < 0 ? c : c with
     {
-        Rows = c.Rows.Take(LogRows - 1).Prepend(new DeckRow("HALE-9's photo album", prints == 0 ? "empty yet" : prints == 1 ? "1 picture" : $"{prints} pictures", Tone.Notice, "The pictures HALE-9 has kept. Click, or Z", "press:album")).ToList(),
+        Rows = c.Rows.Take(LogRows - 1).Prepend(new DeckRow("HALE-9's photo album", prints == 0 ? "empty yet" : prints == 1 ? "1 picture" : $"{prints} pictures", Tone.Notice, "The pictures HALE-9 has kept. Click, or F2", "press:album")).ToList(),
     };
 
     static DeckColumn LogColumn(ColonySnapshot s, Func<LogSnap, string?>? photo, string head, string none, params LogKind[] kinds)

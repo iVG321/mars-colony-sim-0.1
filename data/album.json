@@ -1,7 +1,7 @@
 {
   "_about": "HALE-9's photo album: which moments get a picture, how the picture is taken and what HALE-9 writes under it. View only: nothing here touches a run. The pictures are kept beside the saves (saves/albums), never in one.",
-  "_when": "What starts a moment, any of (split by |): log:<Kind> a new line in the colony log (Founded, Landed, Death, Birth, StormOn, StormOver, FlareOver, Hole...); goal:<id> an Earth goal met; built:<kind> the first of a kind stands; sol:<n>; sun_between the Sun cuts the line to Earth; lost nobody is left; away:<km> a rover that far from the base; quiet:<sols> no picture for that long.",
-  "_about_what": "Who or what it is of: event (the building the log names), kind:<kind>, ship (the newest lander), base, patcher, rover, walker (somebody out on foot), sun (the low Sun, with the base before it). posed: everybody lined up in suits in front of it; crew, or newcomers. An empty place is somebody who died.",
+  "_when": "What starts a moment, any of (split by |): log:<Kind> a new line in the colony log (Founded, Landed, Death, Birth, StormOn, StormOver, FlareOver, Hole...); goal:<id> an Earth goal met; built:<kind> the first of a kind stands; sol:<n>; sun_between the Sun cuts the line to Earth; lost nobody is left; descent a ship is on its way down; away:<km> a rover that far from the base; quiet:<sols> no picture for that long.",
+  "_about_what": "Who or what it is of: event (the building the log names), kind:<kind>, ship (the newest lander), descending (one on its engines, low over the ground), base, patcher, rover, walker (somebody out on foot), sun (the low Sun, with the base before it). posed: everybody lined up in suits in front of it; crew, or newcomers. An empty place is somebody who died.",
 
   "rules": {
     "_about": "width, height: a print (pixels). sharp: drawn this many times larger and shrunk, for clean edges. most_prints: a colony's album; past that the least worth keeping goes. most_albums: colonies kept. look_every_s: how often a waiting moment looks for its picture. good, enough: the score (0 to 1) a picture needs at once, and at the end of its wait. gap_h: least time between two pictures, in the colony's hours. card_s: how long the new print stays on the screen.",
@@ -22,6 +22,7 @@
     "base":      { "fill": 0.82, "fov": 34, "pitch": [7, 11, 14], "sun": [8, 90], "light": "side", "people": 0, "want": 2, "dust": 0.25, "blur": 0 },
     "storm":     { "fill": 0.85, "fov": 34, "pitch": [6, 10], "sun": [8, 90], "light": "side", "people": 0, "want": 1, "dust": 1, "least_dust": 0.5, "blur": 0 },
     "last":      { "fill": 0.6, "fov": 34, "pitch": [6, 10], "sun": [-90, 90], "light": "side", "people": 0, "want": 0, "dust": 1, "blur": 0 },
+    "descent":   { "fill": 0.6, "fov": 36, "pitch": [3, 6], "sun": [-90, 90], "light": "side", "people": 0, "want": 0, "dust": 1, "blur": 0 },
     "hill":      { "fill": 0.8, "fov": 34, "pitch": [12, 15], "sun": [10, 50], "light": "side", "people": 0, "want": 0, "dust": 0.25, "blur": 0 },
     "sun":       { "fill": 0.42, "fov": 30, "pitch": [2, 4], "sun": [1.5, 9], "light": "back", "people": 0, "want": 1, "dust": 0.3, "blur": 0 }
   },
@@ -45,6 +46,8 @@
       "lines": ["A whole planet to blow across, and it found the only people on it.", "Same storm as last time, I believe. It has put on weight."] },
     { "id": "storm_over", "when": "log:StormOver", "about": "base", "shot": "base", "wait_h": 40, "keep": 7, "gap_sols": 60, "title": "After the storm",
       "lines": ["The sky is back. I counted everyone twice and got the same number.", "Clear again. Somebody will have to clean the panels. Somebody always does."] },
+    { "id": "descent", "when": "descent", "about": "descending", "shot": "descent", "wait_h": 0.4, "keep": 9, "gap_sols": 100, "title": "Coming down",
+      "lines": ["It is a controlled fall. The word controlled does most of the work.", "They aim for the flat part. I keep the flat part flat. Nobody has thanked me yet."] },
     { "id": "landing", "when": "log:Landed", "about": "ship", "posed": "newcomers", "shot": "group", "wait_h": 60, "keep": 9, "gap_sols": 1, "title": "New people",
       "lines": ["{Count} more. They asked where everything is. This is everything.", "{Count} arrivals. They were told there would be a view. There is a view.", "{Count} new faces, presumably. It is hard to tell with the helmets."] },
     { "id": "quarters", "when": "built:crew_quarters", "about": "event", "shot": "building", "wait_h": 40, "keep": 5, "title": "Crew quarters",

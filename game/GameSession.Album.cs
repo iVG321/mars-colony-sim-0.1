@@ -96,6 +96,7 @@ public partial class GameSession
             {
                 double n = a.IndexOf(':') is var c and > 0 && double.TryParse(a[(c + 1)..], System.Globalization.NumberStyles.Float, Inv, out var got) ? got : 0;
                 bool now = a == "sun_between" ? sun && !_sunWas
+                    : a == "descent" ? s.Earth?.Ships.Any(x => x.ComingDown) == true
                     : a == "lost" ? gone && !_goneWas
                     : a.StartsWith("sol:", StringComparison.Ordinal) ? was < n && s.Sol >= n
                     : a.StartsWith("quiet:", StringComparison.Ordinal) ? quiet >= n && _waiting.Count == 0
@@ -220,6 +221,7 @@ public partial class GameSession
             {
                 "event" => s.Buildings.FirstOrDefault(b => b.Id == w.Event) is { } b ? OfBuilding(s, b) : null,
                 "ship" => Composer.Landers(s).OrderByDescending(x => x.LandSol).FirstOrDefault() is { } sh ? new Sitter(new Vector3((float)sh.X, OnLand.At(sh.X, sh.Y), (float)-sh.Y), Composer.LanderR, Composer.LanderH) { Box = Composer.LanderId - sh.Index, Front = 0 } : null,
+                "descending" => OfDescent(),
                 "base" => OfBase(s),
                 "sun" => s.Buildings.LastOrDefault(b => b.Kind == "comms_mast" && b.Work == null) is { } mast ? OfBuilding(s, mast) : OfBase(s),
                 "patcher" => s.Holes.FirstOrDefault(h => h.AtWall && h.BuildingId == w.Event) is { } h ? OfPerson(s, h.PatcherIndex) : null,
@@ -283,6 +285,16 @@ public partial class GameSession
         var at = _crew.Drawn[i];
         return new Sitter(at, 1.1f, 1.8f) { Who = i, Moved = _ => i < _crew.Drawn.Length ? _crew.Drawn[i] - at : Vector3.Zero };
     }
+
+    /// <summary>A ship on its engines, the ground under it in the picture too; null while it is still high up.</summary>
+    Sitter? OfDescent()
+    {
+        if (_ships.Coming is not { } c) return null;
+        var foot = ShipLayer.WorldOf(c.Ship).Origin;
+        float high = c.At.Y - foot.Y;
+        return high is < DescentLowM or > DescentHighM ? null : new Sitter(foot with { X = c.At.X }, Composer.LanderR, high + Composer.LanderH) { Front = 0 };
+    }
+    const float DescentLowM = 6, DescentHighM = 40;
 
     static Sitter OfRover(VehicleSnap v, double now)
     {
@@ -391,7 +403,7 @@ public partial class GameSession
     public void AlbumStep(double sols) { if (!_eye.Busy && _framing == null) _live.SkipTo(_live.Latest.Sol + sols); }
     public string AlbumWaits => string.Join(", ", _waiting.Select(w => w.M.Id));
 
-    // ---- the album to look at: the screen (Z), the print that slides in, the way back to where one was taken
+    // ---- the album to look at: the screen (F2), the print that slides in, the way back to where one was taken
     readonly PrintShelf _shelf = new();
     AlbumScreen? _album;
     PrintCard? _printCard;
@@ -431,7 +443,7 @@ public partial class GameSession
 
     void AlbumOnEnd(ColonySnapshot s) { if (_book != null) _endPrints?.Show(_prints = _book.Of(s), _book.FileOf); }
 
-    /// <summary>Open it, at a print (its file) or the newest; Z again closes it.</summary>
+    /// <summary>Open it, at a print (its file) or the newest; F2 again closes it.</summary>
     void AlbumOpen(string? at)
     {
         if (_book == null || _album == null) return;
@@ -449,7 +461,7 @@ public partial class GameSession
     bool AlbumKey(Key k)
     {
         if (_album?.Open != true) return false;
-        if (k is Key.Escape or Key.Z) { AlbumShut(); return true; }
+        if (k is Key.Escape or Key.F2) { AlbumShut(); return true; }
         return _album.Key(k);
     }
 

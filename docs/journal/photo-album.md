@@ -17,7 +17,7 @@ SOUL line: "Watch the base grow and your design hum." You look back at sol 1 on 
   keeps their place, so after a death the next portrait has a gap.
 - `PhotoBook.cs` keeps the prints as jpgs beside the saves (`albums/<start>-<seed>/`, 60 a colony, 12 colonies). An older save shows only the pictures that
   fit its log. No save format change.
-- `AlbumScreen.cs`: the print that slides in, the album (Z, the Log tab, or a photo line in the log), "Go there", and the row on the end screen.
+- `AlbumScreen.cs`: the print that slides in, the album (F2, the Log tab, or a photo line in the log), "Go there", and the row on the end screen.
 
 ## Checked
 

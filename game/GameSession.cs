@@ -1260,7 +1260,7 @@ public partial class GameSession : Node3D
                 case Key.G: Press("tab:goals"); break;
                 case Key.L: Press("tab:earth"); break;
                 case Key.K: Press("tech"); break;
-                case Key.Z: Press("album"); break;
+                case Key.F2: Press("album"); break;
                 case Key.F1: _hud.ToggleKeys(); break;
                 case Key.F3: _hud.PerfShown = !_hud.PerfShown; break;
                 case Key.Escape:
