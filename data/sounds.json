@@ -1,11 +1,11 @@
 {
-  "_about": "What the game sounds like (view only: nothing here touches a run). The files are in game/sound, made by tools/sound/make_sounds.py. Mars air is thin, so everything outside is muffled and quiet; a warm hum is what a powered room gives you. A machine is heard only while it runs, so a stopped one goes quiet and a blackout takes the hum away. Buildings of a sound share one voice (the nearest count most), so 1000 colonists cost what 4 do. All levels in dB.",
+  "_about": "What the game sounds like (view only: nothing here touches a run). The files are in game/sound, made by tools/sound/make_sounds.py. Mars air is thin, so everything outside is quiet and loses a little of its top; a warm hum is what a powered room gives you. A machine is heard only while it runs, so a stopped one goes quiet and a blackout takes the hum away. Buildings of a sound share one voice (the nearest count most), so 1000 colonists cost what 4 do. All levels in dB.",
 
   "mix": {
     "_about": "ear_m: a sound this far from the spot the camera looks at is half as loud in power; the camera's own distance counts as view_share of it. deaf_m: nothing past this. close_view_m / far_view_m: the camera distance at which you are fully in among the machines, and the one from which walls stand between you and them. walls_db: what a wall takes off a machine indoors. full_m_s: a vehicle this fast sounds at full speed. room_edge_m: how far outside a room its hum still reaches.",
-    "ear_m": 22, "view_share": 0.55, "deaf_m": 170, "close_view_m": 26, "far_view_m": 68, "walls_db": -11, "room_edge_m": 5,
-    "_filters": "open_times: the outside cut-off of a sound marked open, against the others (a drill under 1500 Hz is only a buzz in a tube). Cut-off of the low-pass on the outside, with the camera in the open, in a room, and in a full storm; and on the inside through walls and in the room.",
-    "outside_hz": 1500, "open_times": 3, "outside_in_room_hz": 380, "storm_hz": 2800, "walls_hz": 650, "room_hz": 11000,
+    "ear_m": 22, "view_share": 0.55, "deaf_m": 170, "close_view_m": 26, "far_view_m": 68, "walls_db": -22, "room_edge_m": 5,
+    "_top": "How much of its top a sound loses on the way (Ivo, 12-23: no low-pass, a gentle EQ): so many dB per octave above slope_from_hz. outside_db_oct, outside_db: in the open, and what thin air takes off as a whole. outside_in_room_db_oct, outside_in_room_db: the same heard from in a room. walls_db_oct: a machine indoors heard through its walls. room_db_oct: in the room with it.",
+    "slope_from_hz": 1000, "outside_db_oct": -3, "outside_db": -5, "outside_in_room_db_oct": -6, "outside_in_room_db": -15, "walls_db_oct": -6, "room_db_oct": -1,
     "_time": "world_db: the whole world against the signals and the console. paused_db: the world while the clock stands. fast_db: machines and events per step of speed over 1x. fast_gap: how much longer the least gap between repeats gets per step.",
     "world_db": 3, "paused_db": -15, "menu_db": -9, "fast_db": -1.5, "fast_gap": 0.6,
     "fade_s": 0.6, "voices": 9, "boots_view_m": 42, "boots_top_speed": 2, "stride_s": 0.4, "full_m_s": 0.23
@@ -13,32 +13,32 @@
 
   "beds": { "wind": "wind", "storm": "storm", "room": "room" },
 
-  "_sounds": "files: one is drawn each time, never the last one again. bus: world, signals or interface. db: its level. loop: runs on. open: outside it keeps more of its top. jitter: how far the pitch wanders per play. gap_s: the least time between two plays. slow_pitch, swing_s: a vehicle's loop runs at this share of its pitch at a standstill and at its own at full_m_s (mix); it takes swing_s to pull away and to come to rest. lead_s: how long before the moment it belongs to it starts (a ship is heard coming down).",
+  "_sounds": "files: one is drawn each time, never the last one again. bus: world, signals or interface. db: its level. loop: runs on. jitter: how far the pitch wanders per play. gap_s: the least time between two plays. slow_pitch, swing_s: a vehicle's loop runs at this share of its pitch at a standstill and at its own at full_m_s (mix); it takes swing_s to pull away and to come to rest. lead_s: how long before the moment it belongs to it starts (a ship is heard coming down).",
   "sounds": {
     "wind":       { "files": ["wind.ogg"], "bus": "world", "db": -24, "loop": true },
-    "storm":      { "files": ["storm.ogg"], "bus": "world", "db": -7.4, "loop": true },
+    "storm":      { "files": ["storm.ogg"], "bus": "world", "db": -6.4, "loop": true },
     "room":       { "files": ["room.wav"], "bus": "world", "db": -17, "loop": true },
 
     "fan":        { "files": ["fan.ogg"], "bus": "world", "db": -21, "loop": true },
     "pump":       { "files": ["pump.ogg"], "bus": "world", "db": -18, "loop": true },
     "compressor": { "files": ["compressor.ogg"], "bus": "world", "db": -17, "loop": true },
-    "reactor":    { "files": ["reactor.wav"], "bus": "world", "db": -18, "loop": true },
+    "reactor":    { "files": ["reactor.wav"], "bus": "world", "db": -15, "loop": true },
     "furnace":    { "files": ["furnace.ogg"], "bus": "world", "db": -16, "loop": true },
-    "drill":      { "files": ["drill.ogg"], "bus": "world", "db": -17, "loop": true },
+    "drill":      { "files": ["drill.ogg"], "bus": "world", "db": -19.4, "loop": true },
     "rotor":      { "files": ["rotor.ogg"], "bus": "world", "db": -17, "loop": true },
     "grow":       { "files": ["grow.ogg"], "bus": "world", "db": -16, "loop": true },
     "workshop":   { "files": ["workshop.ogg"], "bus": "world", "db": -19, "loop": true },
     "rover":      { "files": ["rover.wav"], "bus": "world", "db": -17, "loop": true, "slow_pitch": 0.6, "swing_s": 1.5 },
     "leak":       { "files": ["leak.ogg"], "bus": "world", "db": -19.9, "loop": true },
 
-    "site_hammer":   { "files": ["site_hammer_1.ogg", "site_hammer_2.ogg", "site_hammer_3.ogg", "site_hammer_4.ogg", "site_hammer_5.ogg", "site_hammer_6.ogg", "site_hammer_7.ogg", "site_hammer_8.ogg"], "bus": "world", "open": true, "db": -22, "jitter": 0.03 },
-    "site_drag":     { "files": ["site_drag_1.ogg", "site_drag_2.ogg", "site_drag_3.ogg", "site_drag_4.ogg"], "bus": "world", "open": true, "db": -22, "jitter": 0.03 },
-    "site_drill":    { "files": ["site_drill_1.ogg", "site_drill_2.ogg", "site_drill_3.ogg", "site_drill_4.ogg", "site_drill_5.ogg", "site_drill_6.ogg", "site_drill_7.ogg"], "bus": "world", "open": true, "db": -22, "jitter": 0.03 },
-    "site_ratchet":  { "files": ["site_ratchet_1.ogg", "site_ratchet_2.ogg", "site_ratchet_3.ogg", "site_ratchet_4.ogg", "site_ratchet_5.ogg"], "bus": "world", "open": true, "db": -22, "jitter": 0.03 },
+    "site_hammer":   { "files": ["site_hammer_1.ogg", "site_hammer_2.ogg", "site_hammer_3.ogg", "site_hammer_4.ogg", "site_hammer_5.ogg", "site_hammer_6.ogg", "site_hammer_7.ogg", "site_hammer_8.ogg"], "bus": "world", "db": -13, "jitter": 0.03 },
+    "site_drag":     { "files": ["site_drag_1.ogg", "site_drag_2.ogg", "site_drag_3.ogg", "site_drag_4.ogg"], "bus": "world", "db": -13, "jitter": 0.03 },
+    "site_drill":    { "files": ["site_drill_1.ogg", "site_drill_2.ogg", "site_drill_3.ogg", "site_drill_4.ogg", "site_drill_5.ogg", "site_drill_6.ogg", "site_drill_7.ogg"], "bus": "world", "db": -13, "jitter": 0.03 },
+    "site_ratchet":  { "files": ["site_ratchet_1.ogg", "site_ratchet_2.ogg", "site_ratchet_3.ogg", "site_ratchet_4.ogg", "site_ratchet_5.ogg"], "bus": "world", "db": -10, "jitter": 0.03 },
 
     "lock_out":   { "files": ["lock_out_1.ogg", "lock_out_2.ogg"], "bus": "world", "db": -22.2, "jitter": 0.04, "gap_s": 2.5 },
     "lock_in":    { "files": ["lock_in_1.ogg", "lock_in_2.ogg"], "bus": "world", "db": -23.2, "jitter": 0.04, "gap_s": 2.5 },
-    "boot_dust":  { "files": ["boot_dust_1.ogg", "boot_dust_2.ogg", "boot_dust_3.ogg", "boot_dust_4.ogg", "boot_dust_5.ogg"], "bus": "world", "db": -23.2, "jitter": 0.08 },
+    "boot_dust":  { "files": ["boot_dust_1.ogg", "boot_dust_2.ogg", "boot_dust_3.ogg", "boot_dust_4.ogg", "boot_dust_5.ogg"], "bus": "world", "db": -31.6, "jitter": 0.08 },
     "boot_deck":  { "files": ["boot_deck_1.ogg", "boot_deck_2.ogg", "boot_deck_3.ogg", "boot_deck_4.ogg", "boot_deck_5.ogg"], "bus": "world", "db": -28.2, "jitter": 0.08 },
     "spin_down":  { "files": ["spin_down.ogg"], "bus": "world", "db": -15, "jitter": 0.06, "gap_s": 5 },
     "spin_up":    { "files": ["spin_up.ogg"], "bus": "world", "db": -18, "jitter": 0.06, "gap_s": 5 },

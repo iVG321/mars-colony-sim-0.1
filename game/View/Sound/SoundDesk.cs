@@ -7,7 +7,7 @@ namespace MarsColony.View;
 /// The mixing desk: the buses, the volumes, one player per running loop and a small pool for one-shots. One for the whole program (Main owns
 /// it), so a click and a fade outlive the game they were made in. It knows nothing of the colony: SoundScene tells it what is heard how loud.
 ///
-/// Buses: Outside (muffled: thin air) and Inside (walls, then a room's own echo) into World; Signals (HALE-9's tones) and Interface beside it;
+/// Buses: Outside and Inside (with a room's own echo) into World, each with a gentle slope off the top and never a low-pass, which puts everything in a tube; Signals (HALE-9's tones) and Interface beside it;
 /// a limiter on the master, so nothing ever clips. Cost: a handful of players, eased once a frame; nothing grows with the colony.
 /// Switches (after --): --sound-log (a line a second: what is heard, and the cost), --record-sound FILE.wav (all that is heard, saved on quit).
 /// </summary>
@@ -31,22 +31,22 @@ public sealed partial class SoundDesk : Node
     readonly Random _random = new();      // look and feel only: nothing in the run hears it
     double[] _nextAt = Array.Empty<double>();
     int[] _lastFile = Array.Empty<int>();
-    int _worldBus, _outBus, _openBus, _inBus, _signalBus, _uiBus;
-    AudioEffectLowPassFilter _outCut = null!, _openCut = null!, _inCut = null!;
+    int _worldBus, _outBus, _inBus, _signalBus, _uiBus;
+    readonly AudioEffectHighShelfFilter[] _outTop = Shelves(), _inTop = Shelves();
     AudioEffectReverb _inRoom = null!;
     AudioEffectRecord? _record;
     string? _recordTo;
     bool _log;
     double _logAt, _ms;
-    float _world = 1, _worldWant = 1, _outHz = 1500, _outWant = 1500, _inHz = 650, _inWant = 650;
+    float _world = 1, _worldWant = 1, _outSlope, _outWant, _outGain = 1, _outGainWant = 1, _inSlope, _inWant;
     float[] _balance = Array.Empty<float>();      // per group: the player's fine balance, linear
     int _play = -1, _playAt;                      // the group being tried out, and how far along its list
     double _playNext;
     Voice? _playLoop;
     Node? _playShot;
     float _fadeS = 0.6f;
-    static string Outside(SoundDef d) => d.Open ? "Outside open" : "Outside";
-    float _openTimes, _full, _openHz, _stormHz, _roomHz;
+    static string BusOf(bool inside) => inside ? "Inside" : "Outside";
+    float _full, _slopeHz, _openSlope, _openGain, _roomSlope;
     int _most = 9;
     const int Shots = 10, Flats = 6;
     const float Silent = 0.0012f;         // -58 dB: not worth a player
@@ -75,12 +75,11 @@ public sealed partial class SoundDesk : Node
         _nextAt = new double[Book.Sounds.Count]; _lastFile = new int[Book.Sounds.Count];
         Array.Fill(_lastFile, -1);
         _fadeS = Book.Mix("fade_s"); _most = (int)Book.Mix("voices");
-        _full = Mathf.DbToLinear(Book.Mix("world_db")); _openHz = Book.Mix("outside_hz"); _stormHz = Book.Mix("storm_hz"); _roomHz = Book.Mix("room_hz");
-        _worldBus = Bus("World", "Master"); _outBus = Bus("Outside", "World"); _openBus = Bus("Outside open", "World"); _openTimes = Book.Mix("open_times"); _inBus = Bus("Inside", "World");
+        _full = Mathf.DbToLinear(Book.Mix("world_db")); _slopeHz = Book.Mix("slope_from_hz"); _openSlope = Book.Mix("outside_db_oct"); _openGain = Mathf.DbToLinear(Book.Mix("outside_db")); _roomSlope = Book.Mix("room_db_oct");
+        _worldBus = Bus("World", "Master"); _outBus = Bus("Outside", "World"); _inBus = Bus("Inside", "World");
         _signalBus = Bus("Signals", "Master"); _uiBus = Bus("Interface", "Master");
-        AudioServer.AddBusEffect(_outBus, _outCut = new AudioEffectLowPassFilter { CutoffHz = _outHz, Resonance = 0.3f, Db = AudioEffectFilter.FilterDB.Filter12Db });
-        AudioServer.AddBusEffect(_openBus, _openCut = new AudioEffectLowPassFilter { CutoffHz = _outHz * _openTimes, Resonance = 0.3f, Db = AudioEffectFilter.FilterDB.Filter12Db });
-        AudioServer.AddBusEffect(_inBus, _inCut = new AudioEffectLowPassFilter { CutoffHz = _inHz, Resonance = 0.3f, Db = AudioEffectFilter.FilterDB.Filter12Db });
+        foreach (var f in _outTop) AudioServer.AddBusEffect(_outBus, f); foreach (var f in _inTop) AudioServer.AddBusEffect(_inBus, f);
+        Tilt(_outTop, _outSlope = _outWant = _openSlope); Tilt(_inTop, _inSlope = _inWant = _roomSlope);
         AudioServer.AddBusEffect(_inBus, _inRoom = new AudioEffectReverb { RoomSize = 0.25f, Damping = 0.7f, Spread = 0.6f, Wet = 0.07f, Dry = 0.95f, Hipass = 0.2f });
         AudioServer.AddBusEffect(0, new AudioEffectHardLimiter { CeilingDb = -1f });
         if (_recordTo != null) { _record = new AudioEffectRecord { Format = AudioStreamWav.FormatEnum.Format16Bits }; AudioServer.AddBusEffect(0, _record); _record.SetRecordingActive(true); }
@@ -208,7 +207,7 @@ public sealed partial class SoundDesk : Node
         {
             var p = _shots.Find(x => !x.Playing);
             if (p == null) return null;
-            p.Stream = d.Streams[f]; p.PitchScale = pitch; p.VolumeDb = volume; p.Bus = inside switch { true => "Inside", false => Outside(d), _ => "World" };
+            p.Stream = d.Streams[f]; p.PitchScale = pitch; p.VolumeDb = volume; p.Bus = inside is { } room ? BusOf(room) : "World";
             At(p, pan);
             p.Play();
             player = p;
@@ -253,8 +252,8 @@ public sealed partial class SoundDesk : Node
         {
             var d = Book.Sounds[sound];
             Node p;
-            if (bed) p = new AudioStreamPlayer { Stream = d.Streams[0], Bus = inside ? "Inside" : Outside(d), VolumeDb = -80 };
-            else { var q = Panned(); q.Stream = d.Streams[0]; q.Bus = inside ? "Inside" : Outside(d); q.VolumeDb = -80; p = q; }
+            if (bed) p = new AudioStreamPlayer { Stream = d.Streams[0], Bus = BusOf(inside), VolumeDb = -80 };
+            else { var q = Panned(); q.Stream = d.Streams[0]; q.Bus = BusOf(inside); q.VolumeDb = -80; p = q; }
             AddChild(p);
             _voices[(sound, inside)] = v = new Voice { Def = d, Player = p };
             _order.Add(v);
@@ -262,8 +261,17 @@ public sealed partial class SoundDesk : Node
         return v;
     }
 
-    /// <summary>The world as a whole: its level, and where the two filters stand.</summary>
-    public void World(float gain, float outsideHz, float insideHz) { _worldWant = gain; _outWant = outsideHz; _inWant = insideHz; }
+    /// <summary>The world as a whole: its level, how steeply the outside and the inside lose their top (dB an octave), and what a room's wall takes off the outside.</summary>
+    public void World(float gain, float outsideSlope, float insideSlope, float outsideGain) { _worldWant = gain; _outWant = outsideSlope; _inWant = insideSlope; _outGainWant = outsideGain; }
+
+    // An even slope over four octaves is two soft shelves, two octaves apart. (Godot's own ten-band EQ is up to 4 dB off with every band at zero.)
+    static AudioEffectHighShelfFilter[] Shelves() => new[] { Shelf(), Shelf() };
+    static AudioEffectHighShelfFilter Shelf() => new() { Resonance = 0.5f, Db = AudioEffectFilter.FilterDB.Filter6Db };
+
+    void Tilt(AudioEffectHighShelfFilter[] top, float slope)
+    {
+        for (int i = 0; i < top.Length; i++) { top[i].CutoffHz = _slopeHz * (2 << 2 * i); top[i].Gain = Mathf.DbToLinear(slope); }      // a shelf ends at twice its gain in dB: two octaves of the slope
+    }
 
     public override void _Process(double delta)
     {
@@ -271,12 +279,13 @@ public sealed partial class SoundDesk : Node
         if (_play >= 0) TryNext();
         // a sound of the world tried out: alone, with the air as it is out there or in the room
         bool alone = _play >= 0 && Book.Sounds[Book.Groups[_play].Play[0].Sound].Bus == "world";
-        float worldWant = Balancing ? _full : _worldWant, outWant = alone ? _play == Book.Sounds[Book.Storm].Group ? _stormHz : _openHz : _outWant, inWant = alone ? _roomHz : _inWant;
+        float worldWant = Balancing ? _full : _worldWant, outWant = alone ? _openSlope : _outWant, inWant = alone ? _roomSlope : _inWant, outGain = alone ? _openGain : _outGainWant;
         float k = 1 - Mathf.Exp(-(float)delta * 3 / _fadeS);
         if (!Mathf.IsEqualApprox(_world, worldWant)) _world = Mathf.Lerp(_world, worldWant, k);
         AudioServer.SetBusVolumeLinear(_worldBus, _world * GameSettings.WorldVolume * GameSettings.WorldVolume);
-        if (Mathf.Abs(_outHz - outWant) > 1) { _outCut.CutoffHz = _outHz = Mathf.Lerp(_outHz, outWant, k); _openCut.CutoffHz = _outHz * _openTimes; }
-        if (Mathf.Abs(_inHz - inWant) > 1) _inCut.CutoffHz = _inHz = Mathf.Lerp(_inHz, inWant, k);
+        if (Mathf.Abs(_outSlope - outWant) > 0.02f) Tilt(_outTop, _outSlope = Mathf.Lerp(_outSlope, outWant, k));
+        if (Mathf.Abs(_inSlope - inWant) > 0.02f) Tilt(_inTop, _inSlope = Mathf.Lerp(_inSlope, inWant, k));
+        if (!Mathf.IsEqualApprox(_outGain, outGain)) AudioServer.SetBusVolumeLinear(_outBus, _outGain = Mathf.Lerp(_outGain, outGain, k));
         // the loudest few play; the rest would only be mush under them
         if (_order.Count > _most) { _order.Sort(static (a, b) => b.Want.CompareTo(a.Want)); for (int i = _most; i < _order.Count; i++) _order[i].Want = 0; }
         foreach (var v in _order)
@@ -305,7 +314,7 @@ public sealed partial class SoundDesk : Node
         if (_log && Time.GetTicksMsec() / 1000.0 > _logAt)
         {
             _logAt = Time.GetTicksMsec() / 1000.0 + 1;
-            GD.Print(string.Format(CultureInfo.InvariantCulture, "sound: {0:0.000} ms, world {1:0.00}, outside {2:0} Hz, inside {3:0} Hz, master {4:0.0} dB | {5}", _ms, _world, _outHz, _inHz,
+            GD.Print(string.Format(CultureInfo.InvariantCulture, "sound: {0:0.000} ms, world {1:0.00}, outside {2:0.0} dB/oct, inside {3:0.0} dB/oct, master {4:0.0} dB | {5}", _ms, _world, _outSlope, _inSlope,
                 AudioServer.GetBusPeakVolumeLeftDb(0, 0), string.Join("  ", _voices.Where(x => x.Value.On).OrderByDescending(x => x.Value.Gain)
                     .Select(x => string.Format(CultureInfo.InvariantCulture, "{0}{1} {2:0}{3}", x.Value.Def.Id, x.Key.Inside ? "(in)" : "", Mathf.LinearToDb(x.Value.Gain), x.Value.Def.SwingS > 0 ? $" at {x.Value.Pace * 100:0}%" : "")))));
         }
