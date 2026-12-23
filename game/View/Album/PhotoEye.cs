@@ -104,6 +104,7 @@ public sealed partial class PhotoEye : Node
         if (mean < _rules.DarkMean) return $"too dark ({mean:0.00})";
         if (mean > _rules.BrightMean) return $"too bright ({mean:0.00})";
         if (spread < _rules.LeastContrast) return $"nothing to see ({spread:0.000})";
+        if (Hole(px, w, h)) return "a glint the card could not count";
         for (int y = 0; y < h; y++)
         {
             float v = (2f * y / h - 1) * (2f * y / h - 1);
@@ -117,4 +118,16 @@ public sealed partial class PhotoEye : Node
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         return Image.CreateFromData(w, h, false, Image.Format.Rgb8, px).SaveJpg(file, (float)_rules.Jpg) is var err && err == Error.Ok ? null : "not written: " + err;
     }
+
+    /// <summary>A pixel the card made no number of (a mirror glint far off) comes out as a jet black dot in a white glow. Nothing on Mars looks like that.</summary>
+    static bool Hole(byte[] px, int w, int h)
+    {
+        for (int y = 0; y < h; y += 2)
+            for (int x = GlowPx; x < w - GlowPx; x += 2)
+                if (Lit(x, y) == 0 && Lit(x + 1, y) == 0 && (Lit(x - GlowPx, y) > 650 || Lit(x + GlowPx, y) > 650)) return true;
+        return false;
+
+        int Lit(int x, int y) { int o = (y * w + x) * 3; return px[o] + px[o + 1] + px[o + 2]; }
+    }
+    const int GlowPx = 9;
 }
