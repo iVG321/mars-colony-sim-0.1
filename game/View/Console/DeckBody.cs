@@ -192,7 +192,7 @@ public sealed partial class DeckBody : Control
         float room = MaxH - tabTop, want = _tab switch
         {
             "needs" => _needs.WantFor(needs, w, room),
-            "build" => _build.WantFor(w),
+            "build" => _build.WantFor(w, room),
             "earth" => Math.Max(_catalogue.WantFor(Mathf.Floor(w * EarthShare)), _manifest.WantFor(manifest, w - Mathf.Floor(w * EarthShare) - 16)),
             "jobs" => _jobs.WantFor(jobs.Count),
             "workers" => _staff.WantFor(work.Count),
