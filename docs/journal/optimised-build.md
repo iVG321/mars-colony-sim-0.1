@@ -45,7 +45,7 @@ In the game itself (headless), the clock read every 0.27 s: main shows 08:21 twi
 
 ## Checked
 
-- Both starts with the hint-following bot to sol 300: 16 of 16 alive, nobody dead. Two more maps (seed 2 normal, seed 3 tight) were still running at this commit.
+- Both starts with the hint-following bot to sol 300: 16 of 16 alive, nobody dead. The same on two more maps (seed 2 normal, seed 3 tight): nobody dead.
 - The gate's build check and save check. `gate.ps1` itself did not run: this PC blocks scripts, so its four commands were run by hand.
 - Saves made in the middle of a birth check (1,000 people) and of a landing check (24 and 50): the loaded run equals the one that never saved.
 - The seat check at a launch, with a window moved to sol 10 in a copy of the data and the seat count changed twice while Earth was thinking:
