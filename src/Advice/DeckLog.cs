@@ -3,17 +3,22 @@ using MarsColony.Snapshot;
 namespace MarsColony.Advice;
 
 /// <summary>The Log tab: what happened to this colony, newest first, in three columns: its people, what it built and learned, its trouble.
-/// photo: the album's print of a line, or null; such a line opens it.</summary>
+/// photo: the album's print of a line, or null; such a line opens it. prints: how many the album holds (-1: no album).</summary>
 public static partial class Deck
 {
     const int LogRows = 14;   // a column's lines: what the tallest console shows
 
-    public static IReadOnlyList<DeckColumn> Log(ColonySnapshot s, Func<LogSnap, string?>? photo = null) => new[]
+    public static IReadOnlyList<DeckColumn> Log(ColonySnapshot s, Func<LogSnap, string?>? photo = null, int prints = -1) => new[]
     {
-        LogColumn(s, photo, "PEOPLE AND SHIPS", "Nobody has come or gone yet", LogKind.Founded, LogKind.Landed, LogKind.Cargo, LogKind.Birth, LogKind.Death),
+        WithAlbum(prints, LogColumn(s, photo, "PEOPLE AND SHIPS", "Nobody has come or gone yet", LogKind.Founded, LogKind.Landed, LogKind.Cargo, LogKind.Birth, LogKind.Death)),
         LogColumn(s, photo, "BUILT AND LEARNED", "Nothing built yet", LogKind.Built, LogKind.Goal, LogKind.Researched, LogKind.Experiment, LogKind.ResultSent),
         LogColumn(s, photo, "TROUBLE", "None so far", LogKind.StormOn, LogKind.StormOver, LogKind.FlareWarned, LogKind.FlareOver, LogKind.Hole, LogKind.Mended, LogKind.Broke),
     }.Concat(s.LastStorm is { } storm ? new[] { StormReport(storm) } : Array.Empty<DeckColumn>()).ToList();
+
+    static DeckColumn WithAlbum(int prints, DeckColumn c) => prints < 0 ? c : c with
+    {
+        Rows = c.Rows.Take(LogRows - 1).Prepend(new DeckRow("HALE-9's photo album", prints == 0 ? "empty yet" : prints == 1 ? "1 picture" : $"{prints} pictures", Tone.Notice, "The pictures HALE-9 has kept. Click, or Z", "press:album")).ToList(),
+    };
 
     static DeckColumn LogColumn(ColonySnapshot s, Func<LogSnap, string?>? photo, string head, string none, params LogKind[] kinds)
     {

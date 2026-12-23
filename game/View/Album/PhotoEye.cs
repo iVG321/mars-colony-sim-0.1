@@ -54,17 +54,22 @@ public sealed partial class PhotoEye : Node
         _lens.DofBlurAmount = Mathf.Max(blur, 0.01f);
     }
 
-    /// <summary>Takes it now. done: on a pool thread, null when the print is no good (and why).</summary>
-    public void Take(string file, Action<string?> done)
+    /// <summary>Draws what the camera sees, now, and nothing else.</summary>
+    public void Warm()
     {
-        Busy = true;
         var root = GetTree().Root.GetViewportRid();
         _view.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
         RenderingServer.ViewportSetActive(root, false);
         RenderingServer.ForceDraw(swapBuffers: false);
         RenderingServer.ViewportSetActive(root, !WindowOff);
         _view.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
+    }
 
+    /// <summary>Takes it now. done: on a pool thread, null when the print is no good (and why).</summary>
+    public void Take(string file, Action<string?> done)
+    {
+        Busy = true;
+        Warm();
         int w = _view.Size.X, h = _view.Size.Y;
         void Develop(Image img) => Task.Run(() =>
         {

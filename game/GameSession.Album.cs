@@ -1,6 +1,7 @@
 using System.IO;
 using MarsColony.Advice;
 using MarsColony.Data;
+using MarsColony.Host;
 using MarsColony.Snapshot;
 
 namespace MarsColony.View;
@@ -31,7 +32,7 @@ public partial class GameSession
     LogSnap? _logSeen;
     double _albumSol, _albumLookAt;
     bool _sunWas;
-    int _albumTurn;
+    int _albumTurn, _warm;
     Vector3[] _folkAt = Array.Empty<Vector3>();
 
     AlbumRules AlbumGoes => _data.Album.Rules;
@@ -45,13 +46,16 @@ public partial class GameSession
         AddChild(_eye = new PhotoEye(AlbumGoes, _args.TryGetValue("album-sharp", out var sh) ? double.Parse(sh, Inv) : AlbumGoes.Sharp) { WindowOff = AlbumCheck });
         AddChild(_cast);
         _prints = _book.Of(s);
+        AlbumScreens();
         _albumSol = s.Sol;
         _sunWas = s.Link?.SunBetween == true;
         // what stands already and is in the log already is no news; a colony's very first line is
         _logSeen = s.Log.Count == 0 ? null : AlbumCheck ? s.Log.Count > 1 ? s.Log[^2] : null : s.Sol < NewColonySols ? null : s.Log[^1];
         foreach (var b in s.Buildings) if (b.Work == null) _standing.Add(b.Id);
         if (AlbumCheck && s.Log[^1] is { Kind: LogKind.Built } last && s.Buildings.LastOrDefault(b => b.Work == null && KindName(b) == last.What) is { } fresh) _standing.Remove(fresh.Id);
-        AlbumSee(s);
+        if (AlbumCheck && _args.TryGetValue("album-moment", out var forced))
+            foreach (var m in _data.Album.Moments.Where(m => forced.Split(',').Contains(m.Id))) Wait(m, s, s.Log[^1], null);
+        else AlbumSee(s);
     }
     const double NewColonySols = 0.05;
     string KindName(BuildingSnap b) => _data.Buildings.TryGetValue(b.Kind, out var d) ? d.Name : b.Name;
@@ -112,6 +116,7 @@ public partial class GameSession
     void AlbumLook(ColonySnapshot s, double now)
     {
         if (_book == null || _waiting.Count == 0 || _eye.Busy) return;
+        if (AlbumCheck && _warm++ < 3) { _eye.Aim(new CamPose(Vector3.Up * 5, 40, _warm * 90, 10, 50), 0); _eye.Warm(); return; }   // the window has drawn nothing yet: no sky light
         double wall = Time.GetTicksMsec() / 1000.0;
         if (!AlbumCheck && (wall - _albumLookAt < AlbumGoes.LookEveryS || _frozen || _speedIndex == 0)) return;
         // not in the middle of something: the ice view paints the ground, placing marks it out, an overlay colours the buildings
@@ -143,7 +148,7 @@ public partial class GameSession
             bool there = i < _crew.Drawn.Length && c.Doing != CrewDoing.Driving && !_locks.Hidden(c) && !Rooms.OtherDeck(c);
             _folkAt[i] = there ? _crew.Drawn[i] : new Vector3(float.NaN, 0, 0);
         }
-        _composer.Look(s, _buildings, shot, it.At, it.Radius * 2 + 70, _folkAt, aspect, nobody: w.M.Posed != null);
+        _composer.Look(s, _buildings, shot, it.At, it.Radius * 2 + 70, _folkAt, aspect, nobody: w.M.Posed != null, now);
         if (w.M.Series && _prints.FirstOrDefault(p => p.Moment == w.M.Id) is { } first)
             return _composer.Again(new CamPose(new Vector3(first.X, first.Y, first.Z), first.Distance, first.YawDeg, first.PitchDeg, first.FovDeg), it) is { } again ? again with { Score = 1 } : null;
         var all = w.M.Posed is { } who ? _composer.LinedUp(it, Posers(who, w, s), AlbumGoes.Tries) : _composer.Round(it, AlbumGoes.Tries);
@@ -286,7 +291,10 @@ public partial class GameSession
             _buildings.See(); _locks.See();
             _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, focus, viewM, _world.Night, _buildings.Cutaway, 0);
             _vehicles.Draw(s, now, picked, picked != null ? _route : null, picked != null ? _routeCost : null);
+            Settle(_vehicles);
         }
+        // where a node stands reaches the card at the end of a frame: these are wanted in the middle of one
+        static void Settle(Node n) { foreach (var c in n.GetChildren()) { if (c is Node3D at) at.ForceUpdateTransform(); Settle(c); } }
     }
 
     /// <summary>What goes under the print: who is in it, HALE-9's words, and where the camera stood.</summary>
@@ -315,6 +323,7 @@ public partial class GameSession
             if (w.Tries >= AlbumGoes.Tries) { w.Tries = 0; w.NotBefore = _live.Latest.Sol + AlbumGoes.GapH * HourSols; }
             return;
         }
+        AlbumSays($"{print.File}: kept: {print.Line}");
         _waiting.Remove(w);
         _book.Add(print, _live.Latest);
         _prints = _book.Of(_live.Latest);
@@ -325,10 +334,104 @@ public partial class GameSession
 
     // ---- --album-check DIR (Main): the colony is run on by hand until its newest log line has its picture; the window itself is not drawn
     bool AlbumCheck => _args.ContainsKey("album-check");
+    /// <summary>Does a colony's newest log line start a moment?</summary>
+    public static bool AlbumWorth(ColonyHost host)
+    {
+        var s = host.Snapshot();
+        if (s.Log.Count == 0) return false;
+        var e = s.Log[^1];
+        string line = "log:" + e.Kind, of = e.Kind == LogKind.Goal ? "goal:" + host.Data.Earth.Goals.FirstOrDefault(g => g.Label == e.What)?.Id
+            : e.Kind == LogKind.Built && s.Log.Count(x => x.Kind == e.Kind && x.What == e.What) == 1 ? "built:" + host.Data.Buildings.Values.FirstOrDefault(d => d.Name == e.What)?.Id : line;
+        return host.Data.Album.Moments.Any(m => m.When.Any(a => a == line || a == of));
+    }
     public bool AlbumIdle => _book == null || _waiting.Count == 0 && !_eye.Busy;
     public void AlbumStep(double sols) { if (!_eye.Busy) _live.SkipTo(_live.Latest.Sol + sols); }
     public string AlbumWaits => string.Join(", ", _waiting.Select(w => w.M.Id));
 
-    /// <summary>A new print is in the album.</summary>
-    void PrintArrived(Print p) { }
+    // ---- the album to look at: the screen (Z), the print that slides in, the way back to where one was taken
+    readonly PrintShelf _shelf = new();
+    AlbumScreen? _album;
+    PrintCard? _printCard;
+    PrintRow? _endPrints;
+
+    void AlbumScreens()
+    {
+        var under = new CanvasLayer { Layer = 4 };
+        AddChild(under);
+        under.AddChild(_printCard = new PrintCard(_shelf));
+        _printCard.Picked += p => AlbumOpen(p.File);
+        var over = new CanvasLayer { Layer = 31 };   // over the end screen too
+        AddChild(over);
+        var theme = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = MetalPaint.ConsoleTheme(14) };
+        theme.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        over.AddChild(theme);
+        theme.AddChild(_album = new AlbumScreen(_shelf));
+        _album.CloseWanted += AlbumShut;
+        _album.GoWanted += AlbumGo;
+        _end.Prints = _endPrints = new PrintRow(_shelf);
+        _endPrints.Picked += p => AlbumOpen(p.File);
+        _end.AlbumPressed += () => AlbumOpen(null);
+        _hud.PhotoOf = e => _prints.FirstOrDefault(p => p.LogKind == (int)e.Kind && p.LogSol == e.Sol) is { } p ? "press:album:" + p.File : null;
+        _hud.PrintCount = _prints.Count;
+        if (!_hud.Visible) _printCard.Modulate = Colors.Transparent;   // --no-hud
+    }
+
+    void PrintArrived(Print p)
+    {
+        _hud.PrintCount = _prints.Count;
+        _hudDirty = true;
+        if (_album?.Open == true) return;
+        _printCard?.Show(p, _book!.FileOf(p), AlbumGoes.CardS);
+        SoundDesk.Current?.Ui("click", 0.5f);
+    }
+
+    void AlbumOnEnd(ColonySnapshot s) { if (_book != null) _endPrints?.Show(_prints = _book.Of(s), _book.FileOf); }
+
+    /// <summary>Open it, at a print (its file) or the newest; Z again closes it.</summary>
+    void AlbumOpen(string? at)
+    {
+        if (_book == null || _album == null) return;
+        if (_album.Open) { AlbumShut(); return; }
+        StopPlacing();
+        _hud.Tech.Close();
+        if (_printCard != null) _printCard.Visible = false;
+        _prints = _book.Of(_live.Latest);
+        _album.Show(_prints, _book.FileOf, at);
+        _rig.Frozen = true;   // the arrows turn pages now
+    }
+
+    void AlbumShut() { _album?.Close(); _rig.Frozen = _frozen; _hudDirty = true; }
+
+    bool AlbumKey(Key k)
+    {
+        if (_album?.Open != true) return false;
+        if (k is Key.Escape or Key.Z) { AlbumShut(); return true; }
+        return _album.Key(k);
+    }
+
+    // the camera on its way to where a print was taken: from, to, how far
+    (Vector3 Focus, float Dist, float Yaw, float Pitch) _flyFrom, _flyTo;
+    double _fly = 1;
+    const double FlyS = 1.4;
+
+    void AlbumGo(Print p)
+    {
+        AlbumShut();
+        _end.Visible = false;
+        _rig.Follow = null;
+        _rig.Lens(p.FovDeg);
+        float Deg(float rad) => Mathf.RadToDeg(rad);
+        _flyFrom = (_rig.Focus, _rig.Distance, Deg(_rig.Yaw), Deg(_rig.Pitch));
+        float yaw = _flyFrom.Yaw + Deg(Mathf.AngleDifference(_rig.Yaw, Mathf.DegToRad(p.YawDeg)));   // the short way round
+        _flyTo = (new Vector3(p.X, p.Y - OnLand.At(p.X, -p.Z), p.Z), p.Distance, yaw, p.PitchDeg);   // the rig rides on the ground itself
+        _fly = 0;
+    }
+
+    void AlbumFly(double delta)
+    {
+        if (_fly >= 1) return;
+        _fly = Math.Min(1, _fly + Math.Min(delta, 0.1) / FlyS);
+        float k = Mathf.SmoothStep(0, 1, (float)_fly);
+        _rig.Glide(_flyFrom.Focus.Lerp(_flyTo.Focus, k), _flyFrom.Dist * Mathf.Pow(_flyTo.Dist / _flyFrom.Dist, k), Mathf.Lerp(_flyFrom.Yaw, _flyTo.Yaw, k), Mathf.Lerp(_flyFrom.Pitch, _flyTo.Pitch, k));
+    }
 }

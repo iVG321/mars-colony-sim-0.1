@@ -212,7 +212,7 @@ public partial class Main : Node3D
 
     /// <summary>--album-check DIR: every save in DIR (Runner --save-moments makes them, one at each line of the colony's log) is loaded in
     /// turn and run on until HALE-9 has its picture or gives up; the album is under --saves. The window itself is not drawn. --only TEXT: just
-    /// the saves with that in their name.</summary>
+    /// the saves with that in their name; --album-moment ID,...: those moments, whatever the log says.</summary>
     async void AlbumCheck(string dir)
     {
         var files = Directory.GetFiles(dir, "*.mcsave").OrderBy(f => f, StringComparer.Ordinal).ToList();
@@ -221,7 +221,9 @@ public partial class Main : Node3D
         {
             string name = Path.GetFileNameWithoutExtension(files[i]);
             if (_args.TryGetValue("only", out var only) && !only.Split(',').Any(o => name.Contains(o, StringComparison.Ordinal))) continue;
-            Replace(new GameSession(ColonyHost.LoadSave(_dataDir, files[i]), _args, _slots.PathOf(SaveSlots.Autosave), 1));
+            var host = ColonyHost.LoadSave(_dataDir, files[i]);
+            if (!_args.ContainsKey("album-moment") && !GameSession.AlbumWorth(host)) continue;
+            Replace(new GameSession(host, _args, _slots.PathOf(SaveSlots.Autosave), 1));
             RenderingServer.ViewportSetActive(GetTree().Root.GetViewportRid(), false);
             if (!_session!.AlbumIdle) GD.Print($"album check: {name}: {_session.AlbumWaits}");
             while (!_session.AlbumIdle)
@@ -230,6 +232,8 @@ public partial class Main : Node3D
                 _session.AlbumStep(0.005);
             }
         }
+        RenderingServer.ViewportSetActive(GetTree().Root.GetViewportRid(), true);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         GetTree().Quit();
     }
 

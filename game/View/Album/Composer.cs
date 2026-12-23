@@ -41,7 +41,7 @@ public sealed class Composer
     const float FrameIn = 0.94f;   // of the picture's half: nothing that counts sits right at the edge
 
     /// <summary>Before a look round: what stands near the subject (reachM) and who is about. feet: where each colonist is drawn, NaN for one who is not.</summary>
-    public void Look(ColonySnapshot s, BuildingLayer buildings, ShotDef shot, Vector3 near, float reachM, IReadOnlyList<Vector3> feet, float aspect, bool nobody)
+    public void Look(ColonySnapshot s, BuildingLayer buildings, ShotDef shot, Vector3 near, float reachM, IReadOnlyList<Vector3> feet, float aspect, bool nobody, double now)
     {
         _shot = shot; _aspect = aspect;
         _boxes.Clear(); _folk.Clear();
@@ -59,6 +59,12 @@ public sealed class Composer
             var at = new Vector3((float)sh.X, OnLand.At(sh.X, sh.Y), (float)-sh.Y);
             if (Mathf.Abs(at.X - near.X) < reachM + 5 && Mathf.Abs(at.Z - near.Z) < reachM + 5)
                 _boxes.Add(new Box(at + new Vector3(-LanderR, 0, -LanderR), at + new Vector3(LanderR, LanderH, LanderR), LanderId - sh.Index));
+        }
+        foreach (var v in s.Vehicles)
+        {
+            var at = VehicleLayer.WorldOf(v, now).Origin;
+            float r = (float)v.LengthM * 0.45f;
+            if (Mathf.Abs(at.X - near.X) < reachM && Mathf.Abs(at.Z - near.Z) < reachM && at.DistanceTo(near) > 1) _boxes.Add(new Box(at - new Vector3(r, 0, r), at + new Vector3(r, 2, r), VehicleId));
         }
         if (!nobody)
             for (int i = 0; i < feet.Count && i < s.Colonists.Count; i++)
@@ -79,6 +85,7 @@ public sealed class Composer
     const int MostFolk = 24;
     public const float LanderR = 5.2f, LanderH = 10.4f;
     public const int LanderId = -100;
+    const int VehicleId = -50;
     /// <summary>The landers standing on the plain.</summary>
     public static IEnumerable<ShipSnap> Landers(ColonySnapshot s) => s.Earth == null ? Array.Empty<ShipSnap>() : s.Earth.Ships.Where(sh => sh.State == ShipState.Down || sh.CargoDown);
 
@@ -114,7 +121,7 @@ public sealed class Composer
         int n = who.Count, rows = n <= 7 ? 1 : n <= 16 ? 2 : 3, wide = (n + rows - 1) / rows;
         const float apart = 0.92f, deep = 0.95f;
         float width = (wide - 1) * apart + 1.0f, half = Mathf.Tan(Mathf.DegToRad((float)_shot.Fov) / 2);
-        float dist = Mathf.Max(width / 2 / (half * _aspect * (float)_shot.Fill), PersonM / 2 / (half * 0.36f)) + rows * deep;
+        float dist = Mathf.Max(width / 2 / (half * _aspect * (float)_shot.Fill), PersonM / 2 / (half * 0.44f)) + rows * deep;
         for (int k = 0; k < 24; k++)
             foreach (float off in StandOff)
             {
@@ -144,7 +151,7 @@ public sealed class Composer
                     foreach (double pitch in _shot.Pitch)
                     {
                         double down = pitch + (rows - 1) * 5;   // over the first row's helmets
-                        var pose = new CamPose(group.At + Vector3.Up * (PersonM * 0.5f + dist * half * 0.16f), dist, Mathf.RadToDeg(yaw), (float)down, (float)_shot.Fov);
+                        var pose = new CamPose(group.At + Vector3.Up * (PersonM * 0.5f + dist * half * 0.3f), dist, Mathf.RadToDeg(yaw), (float)down, (float)_shot.Fov);
                         if (Judge(pose, group, behind) is { } f)
                             found.Add(f with { People = who.Where(i => i >= 0).ToList(), Posed = new LineUp(places, yaw) });
                     }
@@ -227,9 +234,14 @@ public sealed class Composer
         {
             if (b.Id == it.Box) continue;
             var c = (b.Min + b.Max) / 2;
-            if (!InFrame(at, c, half * 1.15f, out float d)) continue;
-            if (d > far + it.Radius) depth += Mathf.Clamp((b.Max - b.Min).Length() / (d * half) * 0.4f, 0, 0.5f);
-            else if (d < far * 0.75f) clutter += 0.35f;
+            bool whole = InFrame(at, c, half, out float d);
+            if (d > far + it.Radius) { if (whole) depth += Mathf.Clamp((b.Max - b.Min).Length() / (d * half) * 0.4f, 0, 0.5f); continue; }
+            if (d > far * 0.9f || b.Max.Y - b.Min.Y < 1.5f) continue;
+            // between the camera and the subject: any corner of it showing is in the way, half of one at the edge most of all
+            bool any = whole;
+            for (int i = 0; i < 8 && !any; i++)
+                any = InFrame(at, new Vector3((i & 1) == 0 ? b.Min.X : b.Max.X, (i & 2) == 0 ? b.Min.Y + 1 : b.Max.Y, (i & 4) == 0 ? b.Min.Z : b.Max.Z), half * 1.06f, out _);
+            if (any) clutter += whole ? 0.12f : 0.25f;
         }
         if (behind != null)
         {
