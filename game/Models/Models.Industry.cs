@@ -10,6 +10,33 @@ public static partial class Models
     static readonly Color IndRegolith = new(0.58f, 0.38f, 0.26f), IndRefractory = new(0.72f, 0.66f, 0.58f),
         IndHot = new(1.0f, 0.45f, 0.10f), IndFilm = new(0.90f, 0.93f, 0.95f), IndBrick = new(0.56f, 0.30f, 0.20f);
 
+    // a bench arm: how high its shoulder is, its two links, and where the jig stands on the bench. data/machines.json turns the joints
+    const float ArmFootM = 0.16f, ArmUpM = 0.36f, ArmForeM = 0.32f, ArmJigX = -0.04f;
+
+    static void Blank(KitParts p)
+    {
+        p.Box(0.15f, 0.07f, 0.10f, 0, 0, 0, ViewStyle.Shop.MarsSteel.Lightened(0.25f));
+        p.Box(0.05f, 0.03f, 0.105f, 0.02f, 0.035f, 0, ViewStyle.Kit.Steel);
+    }
+
+    /// <summary>A robot arm on a bench: a turning foot, two links, a wrist with a torch or a gripper. At rest it stands straight up.</summary>
+    static void Arm(KitParts p, string name, Vector3 at, float yawDeg, bool torch)
+    {
+        var c = ViewStyle.Shop.Crane; var f = ViewStyle.HullFrame; var k = ViewStyle.Kit;
+        var z = new Vector3(90, 0, 0);
+        p.Cyl(0.10f, 0.05f, at.X, at.Y + 0.025f, at.Z, f, seg: 16);
+        var shoulder = at + new Vector3(0, ArmFootM, 0); var elbow = shoulder + new Vector3(0, ArmUpM, 0); var wrist = elbow + new Vector3(0, ArmForeM, 0);
+        p.Moving(name + "_foot", at + new Vector3(0, 0.05f, 0), () => { p.Cyl(0.075f, 0.07f, 0, 0.035f, 0, c, seg: 14); foreach (float s in Sides) p.Box(0.10f, 0.12f, 0.025f, 0, 0.10f, s * 0.055f, c); }, yawDeg: yawDeg);
+        p.Moving(name + "_up", shoulder, () => { p.Cyl(0.052f, 0.14f, 0, 0, 0, f, z, seg: 14); p.Box(0.075f, ArmUpM - 0.03f, 0.07f, 0, ArmUpM / 2, 0, c); p.Box(0.03f, ArmUpM * 0.7f, 0.015f, 0, ArmUpM / 2, 0.042f, k.Dark); }, on: name + "_foot", yawDeg: yawDeg);
+        p.Moving(name + "_fore", elbow, () => { p.Cyl(0.045f, 0.12f, 0, 0, 0, f, z, seg: 14); p.Box(0.055f, ArmForeM - 0.03f, 0.05f, 0, ArmForeM / 2, 0, ViewStyle.HullWhite); }, on: name + "_up", yawDeg: yawDeg);
+        p.Moving(name + "_wrist", wrist, () =>
+        {
+            p.Cyl(0.032f, 0.09f, 0, 0, 0, f, z, seg: 12);
+            if (torch) { p.Cyl(0.018f, 0.10f, 0, 0.06f, 0, k.Steel, seg: 8); p.Cyl(0.012f, 0.05f, 0, 0.13f, 0, new Color(0.62f, 0.34f, 0.17f), topR: 0.004f, seg: 8); }
+            else { p.Box(0.05f, 0.04f, 0.13f, 0, 0.05f, 0, f); foreach (float s in Sides) p.Box(0.03f, 0.08f, 0.015f, 0, 0.10f, s * 0.058f, k.Steel); }
+        }, on: name + "_fore", yawDeg: yawDeg);
+    }
+
     /// <summary>The workshop: a pressurised module with a lathe, a bench and a crucible inside.</summary>
     private static void WorkshopRoom(KitParts p, float w, float d, float h)
     {
@@ -18,11 +45,54 @@ public static partial class Models
         float y = KitFloorM, north = -d / 2 + KitWallT;
         p.PortRoom(w, d, FloorOf(p.Accent));
         p.Layer = KitParts.Layers.Inside;
-        float lx = -w / 2 + 1.1f;
-        p.Box(1.4f, 0.8f, 0.6f, lx, y + 0.4f, north + 0.45f, k.Steel);   // the lathe bed
-        p.Cyl(0.18f, 0.3f, lx - 0.45f, y + 0.95f, north + 0.45f, p.Accent, new Vector3(0, 0, 90), seg: 12);   // its chuck
-        p.Box(1.6f, 0.9f, 0.7f, w / 2 - 1.1f, y + 0.45f, north + 0.45f, c.Desk);   // the parts bench
-        p.Cyl(0.3f, 0.6f, 0, y + 0.3f, north + 0.45f, IndRefractory, seg: 12);   // the scrap crucible
+        var f = ViewStyle.HullFrame;
+        float mz = north + 0.42f, lx = -w / 2 + 1.0f;
+        // the lathe: a cast bed on two feet, the headstock and its chuck, a tailstock, the tool post on its carriage, a tray for the chips
+        foreach (float s in Sides) p.Box(0.24f, 0.55f, 0.46f, lx + s * 0.50f, y + 0.275f, mz, k.Cabinet.Darkened(0.25f));
+        p.Box(0.74f, 0.05f, 0.44f, lx, y + 0.34f, mz, f);
+        p.Box(1.40f, 0.16f, 0.34f, lx, y + 0.63f, mz, k.Steel.Darkened(0.2f));
+        foreach (float s in Sides) p.Box(1.30f, 0.03f, 0.05f, lx, y + 0.725f, mz + s * 0.12f, k.Steel.Lightened(0.2f));
+        p.Box(0.36f, 0.46f, 0.42f, lx - 0.50f, y + 0.94f, mz, ViewStyle.HullWhite);
+        p.Box(0.365f, 0.07f, 0.425f, lx - 0.50f, y + 1.10f, mz, p.Accent);
+        p.Box(0.20f, 0.13f, 0.012f, lx - 0.50f, y + 0.97f, mz + 0.215f, FitScreen);
+        p.Box(0.16f, 0.24f, 0.22f, lx + 0.56f, y + 0.84f, mz, ViewStyle.HullWhite);
+        p.Cyl(0.03f, 0.16f, lx + 0.42f, y + 0.93f, mz, k.Steel, new Vector3(0, 0, 90), topR: 0.012f, seg: 10);
+        p.Moving("chuck", new Vector3(lx - 0.31f, y + 0.93f, mz), () =>
+        {
+            p.Cyl(0.13f, 0.07f, 0.035f, 0, 0, k.Steel, new Vector3(0, 0, 90), seg: 18);
+            for (int i = 0; i < 3; i++) { float a = Mathf.Tau * i / 3; p.Box(0.06f, 0.09f, 0.05f, 0.09f, Mathf.Cos(a) * 0.08f, Mathf.Sin(a) * 0.08f, k.Dark, new Vector3(Mathf.RadToDeg(a), 0, 0)); }
+            p.Cyl(0.045f, 0.34f, 0.24f, 0, 0, ViewStyle.Shop.MarsSteel.Lightened(0.25f), new Vector3(0, 0, 90), seg: 8);
+            p.Cyl(0.030f, 0.24f, 0.52f, 0, 0, ViewStyle.Shop.MarsSteel.Lightened(0.35f), new Vector3(0, 0, 90), seg: 8);
+        });
+        p.Moving("carriage", new Vector3(lx + 0.18f, y + 0.74f, mz + 0.05f), () =>
+        {
+            p.Box(0.22f, 0.05f, 0.40f, 0, 0.02f, 0, f);
+            p.Box(0.12f, 0.10f, 0.12f, 0, 0.09f, 0.10f, ViewStyle.Shop.Crane);
+            p.Box(0.03f, 0.03f, 0.14f, 0, 0.16f, 0.06f, k.Steel);
+            p.Cyl(0.05f, 0.03f, 0, 0.02f, 0.22f, k.Steel, new Vector3(90, 0, 0), seg: 12);
+        });
+        // the scrap crucible in its coil, the melt showing over the rim
+        p.Cyl(0.23f, 0.10f, 0.02f, y + 0.05f, mz, f, seg: 18);
+        p.Cyl(0.19f, 0.46f, 0.02f, y + 0.30f, mz, IndRefractory, seg: 18);
+        for (int i = 0; i < 4; i++) p.Cyl(0.205f, 0.03f, 0.02f, y + 0.16f + i * 0.09f, mz, new Color(0.62f, 0.34f, 0.17f), seg: 18);
+        p.Cyl(0.22f, 0.05f, 0.02f, y + 0.55f, mz, f, seg: 18);
+        p.Moving("melt", new Vector3(0.02f, y + 0.578f, mz), () => p.Cyl(0.16f, 0.012f, 0, 0, 0, IndHot, seg: 18), hot: true);
+        // the parts bench: drawers under a steel top, a jig in the middle, a tray of blanks, and the two arms that build on it
+        float bx = w / 2 - 1.02f, top = y + 0.86f;
+        p.Box(1.50f, 0.05f, 0.66f, bx, top - 0.025f, mz, k.Steel);
+        foreach (float s in Sides)
+        {
+            p.Box(0.42f, 0.72f, 0.56f, bx + s * 0.50f, y + 0.42f, mz, k.Cabinet.Darkened(0.15f));
+            for (int i = 0; i < 3; i++) { p.Box(0.38f, 0.19f, 0.015f, bx + s * 0.50f, y + 0.20f + i * 0.22f, mz + 0.285f, ViewStyle.HullWhite); p.Box(0.14f, 0.02f, 0.02f, bx + s * 0.50f, y + 0.25f + i * 0.22f, mz + 0.30f, k.Dark); }
+        }
+        p.Box(1.50f, 0.42f, 0.02f, bx, top + 0.30f, mz - 0.32f, f);                                                    // the tool board
+        for (int i = 0; i < 6; i++) p.Box(0.04f, 0.16f + 0.05f * (i % 3), 0.02f, bx - 0.6f + i * 0.24f, top + 0.32f, mz - 0.30f, i % 2 == 0 ? k.Steel : ViewStyle.Shop.Crane);
+        p.Box(0.26f, 0.05f, 0.22f, bx + ArmJigX, top + 0.025f, mz + 0.02f, k.Dark);
+        p.Box(0.26f, 0.03f, 0.20f, bx + 0.44f, top + 0.015f, mz + 0.20f, ViewStyle.Shop.Crane);
+        Arm(p, "weld", new Vector3(bx - 0.58f, top, mz - 0.10f), 0, torch: true);
+        Arm(p, "hand", new Vector3(bx + 0.56f, top, mz - 0.14f), 180, torch: false);
+        p.Moving("job", new Vector3(bx + ArmJigX, top + 0.09f, mz + 0.02f), () => Blank(p));
+        p.Moving("held", new Vector3(bx + 0.56f, top + ArmFootM + ArmUpM + ArmForeM + 0.13f, mz - 0.14f), () => Blank(p), on: "hand_wrist");
         p.Floor = (new Vector3(0, 0, d / 2 - KitWallT - 0.75f), 0.5f);
         p.Layer = KitParts.Layers.Body;
         p.ModuleHull(w, d, h);

@@ -492,16 +492,20 @@ public sealed partial class BuildingLayer : Node3D
 
     /// <summary>A shared parts material for a plain colour (the colonists' layer uses it too).</summary>
     /// <summary>One model standing alone at a spot, full height and fully powered (the --thumb switch: card pictures are renders of the real model).</summary>
-    public static Node3D Lone(BuildingDef def, GameData data, Vector3 at, float built = 1) => built >= 1 ? Lone(ModelOf(def, data), at) : Lone(ModelOf(def, data), at, def, data, built);
+    public static Node3D Lone(BuildingDef def, GameData data, Vector3 at, float built = 1) => built >= 1 ? Lone(ModelOf(def, data), at, moves: Machines.Book.Of(def.Model)) : Lone(ModelOf(def, data), at, def, data, built);
 
-    public static Node3D Lone(Models.Model model, Vector3 at, BuildingDef? def = null, GameData? data = null, float built = 1)
+    public static Node3D Lone(Models.Model model, Vector3 at, BuildingDef? def = null, GameData? data = null, float built = 1, Machines.Group[]? moves = null)
     {
+        // its loose parts where its first keys put them
+        var loose = model.Parts.Where(p => p.Moves != null).ToList();
+        var drawn = new Transform3D[loose.Count];
+        if (moves != null) Machines.Pose(Machines.Tie(loose.Select(p => p.Moves!).ToList(), moves, "model"), moves, new Machines.Running(moves), new Transform3D[loose.Count], drawn, new float[loose.Count]);
         SiteOf? site = def == null ? null : SiteOf.Of(model, Vector3.Zero);
         var root = new Node3D { Position = at };
         foreach (var part in def == null ? model.Parts : model.Parts.Concat(Pad(def)))
         {
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh, InstanceCount = 1 };
-            mm.SetInstanceTransform(0, part.At);
+            mm.SetInstanceTransform(0, moves != null && part.Moves != null ? drawn[loose.IndexOf(part)] : part.At);
             mm.SetInstanceCustomData(0, new Color(part.Moves is { Hot: true } ? 1 : 0, 1, def == null ? 0 : built, 0));
             root.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = Material(part, site: site) });
         }

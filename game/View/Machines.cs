@@ -90,9 +90,11 @@ public sealed class Machines
         public readonly double[] Ran;
         public bool Posed;   // its parts stand where the numbers say
 
-        public Running(Group[] groups, string id)
+        /// <summary>One that stands at its first keys.</summary>
+        public Running(Group[] groups) { Want = new float[groups.Length]; Speed = new float[groups.Length]; Ran = new double[groups.Length]; }
+
+        public Running(Group[] groups, string id) : this(groups)
         {
-            Want = new float[groups.Length]; Speed = new float[groups.Length]; Ran = new double[groups.Length];
             uint h = 2166136261; foreach (char c in id) h = (h ^ c) * 16777619;   // no two in step
             for (int i = 0; i < groups.Length; i++) { Speed[i] = -1; Ran[i] = h % 997 / 997.0 * Math.Max(1, groups[i].CycleS); }
         }
