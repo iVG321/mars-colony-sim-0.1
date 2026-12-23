@@ -322,8 +322,9 @@ public sealed partial class BuildingLayer : Node3D
         var light = new float[s.Buildings.Count];
         foreach (var set in _kinds.Values)
         {
-            float shines = set.Model.Parts.Any(p => p.Layer == PartLayer.Window) ? 1f : set.Model.Parts.Any(p => p.Layer == PartLayer.Lamp) ? 0.6f : 0f;
-            if (shines > 0) for (int k = 0; k < set.Buildings.Count; k++) if (set.Buildings[k] < light.Length) light[set.Buildings[k]] = shines * set.State[k * 4];
+            float shines = set.Model.Parts.Any(p => p.Layer == PartLayer.Window) ? 1f : set.Model.Parts.Any(p => p.Layer == PartLayer.Lamp || p.Moves is { Hot: true }) ? 0.6f : 0f;
+            bool fire = set.Groups != null && shines < 1 && !set.Model.Parts.Any(p => p.Layer == PartLayer.Lamp);   // lit by its melt alone: dark once that is cold
+            if (shines > 0) for (int k = 0; k < set.Buildings.Count; k++) if (set.Buildings[k] < light.Length) light[set.Buildings[k]] = shines * (!fire ? set.State[k * 4] : set.Running[k].Want.Max() > 0 ? 1 : 0);
         }
         return light;
     }
@@ -333,7 +334,7 @@ public sealed partial class BuildingLayer : Node3D
     {
         if (!_kinds.TryGetValue(b.Kind, out var set) || set.Model.Parts.Any(p => p.Layer == PartLayer.Window)) return null;
         foreach (var p in set.Model.Parts)
-            if (p.Layer == PartLayer.Lamp)
+            if (p.Layer == PartLayer.Lamp || p.Moves is { Hot: true })
             {
                 var box = WorldOf(b) * (p.At * p.Mesh.GetAabb());
                 var at = box.GetCenter();
