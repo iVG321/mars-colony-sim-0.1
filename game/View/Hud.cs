@@ -208,7 +208,7 @@ public sealed partial class Hud : CanvasLayer
             : sel.Vehicle is { } ov ? $"{ov.Name} still selected: right click drives it there. Click here for its card."
             : sel.Site is { } os ? $"{os.Label} still selected. Click here for its card, Esc clears."
             : "The lander still selected. Click here for its card, Esc clears.";
-        var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s) : new List<BuildChip>();
+        var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s, from?.Press) : new List<BuildChip>();
         if (sel.None || tabOver) _deck.Body.ShowNothing(needs, Tab == "power" ? Deck.Power(s, f, _data) : Tab == "log" ? Deck.Log(s) : Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), chips,
             Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
             chips.FirstOrDefault(c => c.Kind == placing) is { } pc ? new PlacingNow(pc, placeWords ?? "", placeFits) : null,
@@ -269,8 +269,8 @@ public sealed partial class Hud : CanvasLayer
     }
 
     /// <summary>The build menu's cards: every kind with a menu in its header, in the data's order (the ladder of each group), with what it takes
-    /// against what is here and, where it cannot go up now, the reason and the way out.</summary>
-    List<BuildChip> BuildChips(ColonySnapshot s)
+    /// against what is here and, where it cannot go up now, the reason and the way out. Hint: the press id of HALE-9's button now.</summary>
+    List<BuildChip> BuildChips(ColonySnapshot s, string? hint)
     {
         var held = new Dictionary<string, double>(StringComparer.Ordinal); // every resource in the colony's stores
         foreach (var st in s.Stores) held[st.Resource] = held.GetValueOrDefault(st.Resource) + st.Level;
@@ -331,7 +331,7 @@ public sealed partial class Hud : CanvasLayer
                 badge = needsKit ? kits == 1 ? "1 kit ready" : $"{kits} kits ready" : "Materials ready";
                 says = needsKit ? "Ready. The crew carry the kit over from the cargo pad." : "Ready. Everything it needs is in store.";
             }
-            chips.Add(new BuildChip(def.Id, def.Name, def.Menu, Thumb(def), state, badge, says, def.Blurb, rows));
+            chips.Add(new BuildChip(def.Id, def.Name, def.Menu, Thumb(def), state, badge, says, def.Blurb, rows, hint == "place:" + def.Id, kits));
         }
         return chips;
     }
