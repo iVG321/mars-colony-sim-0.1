@@ -31,6 +31,7 @@ public sealed class ColonyHost
     public static ColonyHost Load(string dataDir, string scenarioPath, int crew = 0, ulong? seed = null, bool techOpen = false)
     {
         var data = Loader.Load(dataDir);
+        Colony.CheckUpgradeHeat(data);
         var scen = Loader.LoadScenario(scenarioPath);
         if (techOpen) scen.TechOpen = true;   // every tech map node open (a check of something else than the map)
         return new ColonyHost(data, scen, Colony.Create(data, scen, crew, seed), Path.GetFileName(scenarioPath), crew);
@@ -276,6 +277,7 @@ public sealed class ColonyHost
         string scenarioPath = Path.Combine(dataDir, "scenarios", info.Scenario);
         if (!File.Exists(scenarioPath)) throw new InvalidDataException($"Made with a scenario this game does not have ({info.Scenario}).");
         var data = Loader.Load(dataDir);
+        Colony.CheckUpgradeHeat(data);
         var scen = Loader.LoadScenario(scenarioPath);
         try
         {

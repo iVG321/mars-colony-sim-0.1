@@ -77,6 +77,9 @@ public sealed partial class Hud : CanvasLayer
         _more.GrowVertical = Control.GrowDirection.Begin;
         root.AddChild(_more);
         _more.CloseWanted += () => KeyPressed?.Invoke("more");
+        root.AddChild(_upgrades);
+        _upgrades.CloseWanted += () => KeyPressed?.Invoke("upgrades");
+        _upgrades.Pressed += id => KeyPressed?.Invoke(id);
         var mv = new VBoxContainer { CustomMinimumSize = new Vector2(430, 0) };
         mv.AddThemeConstantOverride("separation", 4);
         _more.Put(mv);
@@ -105,6 +108,7 @@ public sealed partial class Hud : CanvasLayer
         var view = GetViewport().GetVisibleRect().Size;
         _more.OffsetRight = -14;
         _more.OffsetBottom = -(_deck.TotalH + 10);
+        _upgrades.OffsetRight = -14; _upgrades.OffsetBottom = -(_deck.TotalH + 10);
         _keysHelp.Size = _keysHelp.GetCombinedMinimumSize();
         _keysHelp.Position = (view - _keysHelp.Size) / 2;
     }
@@ -158,7 +162,9 @@ public sealed partial class Hud : CanvasLayer
             else levers.Add(null);
             levers.Add(new DeckKey("more", sel.MoreOpen ? "Close details" : "Full details", "M", "Every part, flow and store, with the numbers", true, sel.MoreOpen));
             if (Deck.Upgrade(s, _data, b) is { } up)
-                levers.Add(new DeckKey("upgrade:" + b.Id, "Upgrade", "", up.No != null ? $"To {up.To.Name}: {up.Cost}. {up.No}" : $"{up.To.Name}: {up.To.Blurb} Takes {up.Cost}. It runs on while they build", up.No == null));
+                levers.Add(new DeckKey("upgrade:" + b.Id, "Next tier", "", up.No != null ? $"To {up.To.Name}: {up.Cost}. {up.No}" : $"{up.To.Name}: {up.To.Blurb} Takes {up.Cost}. It runs on while they build", up.No == null));
+            if (b.Work == null && _data.Upgrades.Values.Any(u => u.Fits.Contains(b.Kind)))
+                levers.Add(new DeckKey("upgrades", "Upgrades", "", Deck.SlotWords(_data, b) is { Length: > 0 } sw ? $"Mars-made parts for this building: slots {sw}" : "Mars-made parts for every building of its kind", true, UpgradesOpen));
             string? thumb = _data.Buildings.TryGetValue(b.Kind, out var def) ? Thumb(def) : null;
             if (!tabOver) _deck.Body.ShowSelection(Deck.Building(s, b, _data), thumb, levers, needs.Count, "");
         }
@@ -236,7 +242,14 @@ public sealed partial class Hud : CanvasLayer
 
         Minimap(s, overlay, cameraGround, timeNowS);
         MoreCard(s, sel);
+        bool ups = UpgradesOpen && sel.Building is { Work: null } ub && _data.Upgrades.Values.Any(u => u.Fits.Contains(ub.Kind));
+        _upgrades.Visible = ups;
+        if (ups) { _more.Visible = false; _upgrades.Show(s, _data, sel.Building!, GetViewport().GetVisibleRect().Size.Y - _deck.TotalH - _strip.StripH - 90); PlaceMore(); }
     }
+
+    /// <summary>The upgrades card is asked for (it shows while a building that takes one is picked).</summary>
+    public bool UpgradesOpen { get; set; }
+    readonly UpgradeCard _upgrades = new();
 
     /// <summary>The Jobs tab: every living colonist, the ones picked last lit and first.</summary>
     static List<JobRow> JobRows(ColonySnapshot s, IReadOnlySet<int>? lit)

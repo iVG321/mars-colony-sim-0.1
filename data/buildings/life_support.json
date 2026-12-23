@@ -1,7 +1,7 @@
 {
   "base_t1": {
     "header": {
-      "name": "T1 base",
+      "name": "T1 base", "slots": 1,
       "footprint": [11, 5],
       "clearance": { "all": 3 },
       "docks": ["w", "e", "n", "s"],
@@ -54,7 +54,7 @@
   },
     "base_t2": {
       "header": {
-        "name": "T2 base",
+        "name": "T2 base", "slots": 1,
         "footprint": [
           11,
           5
@@ -259,7 +259,7 @@
     },
     "base_t3": {
       "header": {
-        "name": "T3 base",
+        "name": "T3 base", "slots": 2,
         "footprint": [
           11,
           5

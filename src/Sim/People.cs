@@ -183,7 +183,7 @@ public sealed partial class Colony
             _nCompany[i] += meets ? (1 - _nCompany[i]) * meet : -_nCompany[i] * fade;
             // comfort: a bunk of their own, room to live in, a home that is warm
             double less1 = _bed[i] < 0 ? noBunk : 0;
-            double m3 = m.BVolumeM3[home] / Math.Max(1, _homeHeads[home]), less2 = crowded * Math.Clamp((roomy - m3) / (roomy - tight), 0, 1);
+            double m3 = m.BRoomM3[home] / Math.Max(1, _homeHeads[home]), less2 = crowded * Math.Clamp((roomy - m3) / (roomy - tight), 0, 1);
             double homeK = m.BVolume[home] is var hv && hv >= 0 ? _volT[hv] : coldK, less3 = coldHome * Math.Clamp((coldK - homeK) / (coldK - _coldHarmK), 0, 1);
             double less4 = shutIn * m.BShutIn[home];   // the view from its windows (Data/Outlook.cs)
             _nComfort[i] += (Math.Max(0, 1 - less1 - less2 - less3 - less4) - _nComfort[i]) * comfortK;

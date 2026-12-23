@@ -2,7 +2,7 @@
   "_about": "Habitats (12-21, Ivo's decisions). Headcounts from real numbers, not the old game's 32/64/128 bunks (7.5-9 m3 a bunk: a tent of bunks). NASA's minimum acceptable net habitable volume for long missions is about 25 m3 a person (Whitmire et al. 2015, NASA/TM-2015-218564; NASA-STD-3001 Vol. 2 and the HIDH, NASA/SP-2010-3407, size it by function: sleep, hygiene, galley, leisure). A home here holds sleep, hygiene and common space (work, the farm and the gym are other buildings), so each bunk gets 25 m3 of net habitable volume. Net habitable over pressurised volume: the ISS has 388 m3 habitable of 916 m3 pressurised (0.42, NASA ISS facts); a home is less crammed with racks: 0.6 for the Earth-kit inflatable, rising to 0.75 in the big buried complex whose plant sits in its own rooms (assumption). So a bunk takes 42 m3 (tier 1) down to 33 m3 (tier 4) of pressurised volume. Tier 1 is on the surface (the start's base, the crew quarters and the inflatable from Earth). Tiers 2-4 are underground, made on Mars: a cut-and-cover vault under 2.5 m of soil, then a vault mined 6 m down, then a complex 10 m down. Soil over the crew cuts the cosmic ray dose (laws gcr_curve_*: 232 mSv a year on the open ground, 40 under 2.5 m, 2.9 under 6 m or more) and steadies the heat (the walls see the year's mean ground temperature, Rates.CoverDamping). Overburden pushes back on the cabin's 56.5 kPa: 14 kPa under 2.5 m, 33.5 kPa under 6 m, 55.8 kPa under 10 m (1,500 kg/m3 x 3.721 m/s2 x depth), so the deeper the home the less structure holds its air in, and the cheaper its bunk. Digging is crew time and spoil, not terrain: build_cost dig_m3 at crew.json dig_m3_per_crew_h, spoil_m3 to the regolith heap and the spoil heap. Every home brings its own CO2 removal for its bunks; the buried ones feed O2 from the colony's bottled O2 (the oxygen plants), not their own electrolysers. Passages are tubes of 5 m at most (Ivo: on purpose), on the surface or buried.",
   "crew_quarters": {
     "header": {
-      "name": "Crew quarters",
+      "name": "Crew quarters", "slots": 1,
       "footprint": [
         11,
         5
@@ -129,7 +129,7 @@
   },
   "habitat_inflatable": {
     "header": {
-      "name": "Inflatable habitat",
+      "name": "Inflatable habitat", "slots": 1,
       "footprint": [
         9,
         9
@@ -318,7 +318,7 @@
   },
   "habitat_vault": {
     "header": {
-      "name": "Bermed vault",
+      "name": "Bermed vault", "slots": 2,
       "footprint": [
         29,
         12

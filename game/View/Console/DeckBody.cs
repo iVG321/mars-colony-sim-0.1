@@ -448,7 +448,7 @@ public sealed partial class SelectionHead : Control
     DeckCard? _card;
     Texture2D? _thumb;
     string? _thumbPath;
-    public const int LeverPool = 6;
+    public const int LeverPool = 8;   // a room can ask for seven: priority two, switch, take down, details, next tier, upgrades
     readonly List<Button> _levers = new();
     readonly List<string> _leverIds = new();
 
