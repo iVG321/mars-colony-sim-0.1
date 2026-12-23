@@ -172,6 +172,7 @@ public static partial class Loader
             Name = Path.GetFileNameWithoutExtension(path),
             CrewPerSite = (int)Num(r, "crew_per_site", 4),
             RunningS = Num(r, "running_h", 0) * 3600,
+            GoalCounts = r.TryGetProperty("goal_counts", out var gc) ? Numbers(gc) : new Dictionary<string, double>(),
             Found = r.TryGetProperty("found", out var fnd) ? fnd.EnumerateArray().Select(x => x.GetString()!).ToArray() : Array.Empty<string>(),
             TechOpen = r.TryGetProperty("tech", out var tk) && tk.ValueKind == JsonValueKind.String && tk.GetString() == "open",
             Sites = sites, Links = links, Script = script, Scale = scale,

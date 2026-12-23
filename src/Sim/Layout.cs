@@ -15,6 +15,8 @@ internal sealed class SitePlan
     public required int CrewCount;
     /// <summary>Ground patches (icy fields) in world metres: every copy of a site brings its own.</summary>
     public required GroundPatch[] Ground;
+    /// <summary>The scenario's goal_counts.</summary>
+    public IReadOnlyDictionary<string, double> GoalCounts = new Dictionary<string, double>();
     /// <summary>The map (World layer), drawn from the colony's seed round the scenario's sites: set once by <see cref="Bake"/>, never changed.
     /// Like the sites, rebuilt on load (from the saved seed), never saved.</summary>
     public WorldMap World { get; private set; } = null!;
@@ -73,7 +75,7 @@ internal sealed class SitePlan
         {
             Id = ids.ToArray(), X = xs.ToArray(), Y = ys.ToArray(), Links = links,
             CrewCount = crewTarget > 0 ? crewTarget : scen.CrewPerSite * scen.Sites.Count,
-            Ground = ground.ToArray(),
+            Ground = ground.ToArray(), GoalCounts = scen.GoalCounts,
         };
         return (plan, entries);
     }

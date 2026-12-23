@@ -129,6 +129,7 @@ its card shows what is left in its main product's terms, and the forecast names 
   refill is a demand in the homes band: gas from the tanks first, then the rooms next door down to events.json `refill_o2_floor_kpa`.
 - A scenario's pad gets spares with `"start": { "spares_kg": N }` on its building.
 - Hull patch kits: the pad's `patch_kit` store (`"start": { "patch_kit_kg": 2 }` is four). One mends one hole.
+- A scenario's `"goal_counts": { "tiles": 16 }` sets how many of its building a goal of earth.json asks for there, by goal id, where the start has another number of them standing.
 - A scenario's `"running_h": N` (default 0) opens the colony as if it had run N hours: every generator standing at the start is that far into its life, so a reactor is past its ramp at the first tick (the dev colonies use it so they open settled).
 
 ## people.json: who they are and how they feel

@@ -426,6 +426,8 @@ public sealed class ScenarioDef
     public double RunningS { get; init; }
     /// <summary>"found" in the scenario: deposit families mapped before sol 0 (the dev looks).</summary>
     public IReadOnlyList<string> Found { get; init; } = Array.Empty<string>();
+    /// <summary>"goal_counts" in the scenario: how many of its building a goal of data/earth.json asks for here, by goal id, in place of its own count.</summary>
+    public IReadOnlyDictionary<string, double> GoalCounts { get; init; } = new Dictionary<string, double>();
     /// <summary>"tech": "open" in the scenario: every tech map node open and researched from the start (the dev colonies).</summary>
     public bool TechOpen { get; set; }
 }
