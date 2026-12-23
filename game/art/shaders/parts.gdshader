@@ -280,7 +280,7 @@ void fragment() {
             worn = smoothstep(0.60, 0.72, ragged * 0.75 + 0.42 * at_edge - 0.16) * step(0.001, at_edge) * near;
             if (plain) worn *= smoothstep(0.10, 0.45, min(fsize.x, fsize.y));   // on a rail or a kerb it would be all there is
             // rust runs down from the top edge and from the seams
-            float from_top = fuv.y > 0.0 && plain ? d.y : 1e3;
+            float from_top = fuv.y > 0.0 && plain ? max(d.y, 0.0) : 1e3;   // seen edge-on, a pixel can lie past the edge: exp() of that burnt a white spot
             float run = smoothstep(0.62, 0.9, noise(vec2(q.x * 9.0 + seed * 50.0, 3.0))) * exp(-from_top * 1.6) * (1.0 - up) * big;
             c = mix(c, vec3(0.20, 0.085, 0.04), 0.5 * run * weather);
             c = mix(c, mix(vec3(0.055, 0.045, 0.042), vec3(0.21, 0.085, 0.035), noise(q * 11.0 + 5.0)), 0.85 * worn * weather);

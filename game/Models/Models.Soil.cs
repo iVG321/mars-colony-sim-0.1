@@ -80,7 +80,7 @@ public static partial class Models
         p.Pipe(0.07f, k.Steel, new Vector3(hx, top + 0.75f, north + 1.35f), new Vector3(hx, top + 1.55f, north + 1.35f), new Vector3(x0, top + 1.55f, north + 0.68f), new Vector3(x0, top + 1.2f, north + 0.68f));
         p.Cyl(0.13f, 0.5f, hx, top + 1.7f, north + 1.35f, k.Dark, seg: 14);
         // the heap, as the drums tipped it
-        p.Bin(w - 1.0f, 0.62f, 0.95f, 0.15f, top, d / 2 - 0.72f, ViewStyle.AirLook.Skid, CompostDark);
-        foreach (var (x, r, up) in new[] { (-1.25f, 0.42f, 0.34f), (-0.6f, 0.36f, 0.22f), (0.95f, 0.43f, 0.38f), (1.55f, 0.34f, 0.20f) }) p.Heap(r, up, x, top + 0.44f, d / 2 - 0.72f, CompostDark);
+        p.Bin(w - 1.0f, 0.62f, 0.80f, 0.15f, top, d / 2 - 0.66f, ViewStyle.AirLook.Skid, CompostDark);
+        foreach (var (x, r, up) in new[] { (-1.25f, 0.30f, 0.30f), (-0.65f, 0.27f, 0.20f), (0.85f, 0.31f, 0.33f), (1.4f, 0.27f, 0.20f) }) p.Heap(r, up, x, top + 0.44f, d / 2 - 0.66f, CompostDark);
     }
 }
