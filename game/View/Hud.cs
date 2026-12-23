@@ -159,7 +159,7 @@ public sealed partial class Hud : CanvasLayer
             else levers.Add(null);
             levers.Add(new DeckKey("more", sel.MoreOpen ? "Close details" : "Full details", "M", "Every part, flow and store, with the numbers", true, sel.MoreOpen));
             if (Deck.Upgrade(s, _data, b) is { } up)
-                levers.Add(new DeckKey("upgrade:" + b.Id, "Upgrade", "", up.No != null ? $"To {up.To.Name}: {up.Cost}. {up.No}" : $"{up.To.Name}: {up.To.Blurb} Takes {up.Cost}. It runs on while they build", up.No == null));
+                levers.Add(new DeckKey("upgrade:" + b.Id, "Next tier", "", up.No != null ? $"To {up.To.Name}: {up.Cost}. {up.No}" : $"{up.To.Name}: {up.To.Blurb} Takes {up.Cost}. It runs on while they build", up.No == null));
             if (b.Work == null && _data.Upgrades.Values.Any(u => u.Fits.Contains(b.Kind)))
                 levers.Add(new DeckKey("upgrades", "Upgrades", "", Deck.SlotWords(_data, b) is { Length: > 0 } sw ? $"Mars-made parts for this building: slots {sw}" : "Mars-made parts for every building of its kind", true, UpgradesOpen));
             string? thumb = _data.Buildings.TryGetValue(b.Kind, out var def) ? Thumb(def) : null;

@@ -535,7 +535,7 @@ public sealed class HintsDef
     public double ComfortPerSpot { get; init; } = 10;
     public double ComfortKeepMs { get; init; } = 7;
     public double SaveAheadSols { get; init; } = 60;
-    /// <summary>What Mission Support is for, first things first (Advice/DeckSaving.cs), and where a purpose stands in it.</summary>
+    /// <summary>What Mission Support is for, first things first (Advice/DeckNeeds.cs), and where a purpose stands in it.</summary>
     public IReadOnlyList<string> SaveOrder { get; init; } = Purposes;
     public int SaveRank(string purpose) { for (int i = 0; i < SaveOrder.Count; i++) if (SaveOrder[i] == purpose) return i; return SaveOrder.Count; }
     /// <summary>Upgrades (data/upgrades.json): when HALE-9 starts on them, what counts as a machine that wears out often, as short of hands and as a queue at a lock.</summary>
