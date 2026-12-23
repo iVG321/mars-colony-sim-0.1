@@ -332,7 +332,7 @@ public sealed partial class CrewLayer : Node3D
         for (int i = 0; i < n; i++)
         {
             var c = crew[i];
-            bool onRing = false; float awake = 1, phase = 0; bool walking = false;
+            bool onRing = false, strolls = false; float awake = 1, phase = 0; bool walking = false;
             Transform3D xf;
             if (LockLayer.Current is { } locks && locks.Suited(c, t, out xf, out phase, out walking, out awake))
             {
@@ -348,13 +348,13 @@ public sealed partial class CrewLayer : Node3D
                 }
                 xf = Place(c, t, indoorY);
                 (phase, walking) = Gait(c, t);
-                if (!walking && (uint)c.Index < (uint)s_slide.Length && c.Alive && s_slide[c.Index].LengthSquared() > ThereM * ThereM) (phase, walking) = ((float)(_strollM[c.Index] / Style(c).StepM * Math.PI % (2 * Math.PI)), true);
+                if (!walking && (uint)c.Index < (uint)s_slide.Length && c.Alive && s_slide[c.Index].LengthSquared() > ThereM * ThereM) (phase, walking) = ((float)(_strollM[c.Index] / Motions.Book.Stroll.StepM * Math.PI % (2 * Math.PI)), strolls = true);
             }
             if ((uint)c.Index < (uint)_onRing.Length) _onRing[c.Index] = onRing;
             bool outside = c.Outside || onRing, inCycle = !onRing && (LockLayer.Current?.Hidden(c) == true || c.Doing == CrewDoing.Driving || Rooms.OtherDeck(c));   // aboard a vehicle, or on another deck: not drawn
             Drawn[i] = _feet[i] = xf.Origin; DrawnAlive[i] = c.Alive; DrawnOutside[i] = outside;
             if ((uint)c.Index >= (uint)_bed.Length) continue;
-            _acting.Step(c, walking ? Acting.Style(outside, c.CarryKg > 0) : null, phase / Mathf.Tau, walking ? null : Rooms.Of(c.Index)?.Spot, goes, onRing ? Motions.Book.Stand : null);
+            _acting.Step(c, walking ? strolls && c.CarryKg <= 0 ? Motions.Book.Stroll : Acting.Style(outside, c.CarryKg > 0) : null, phase / Mathf.Tau, walking ? null : Rooms.Of(c.Index)?.Spot, goes, onRing ? Motions.Book.Stand : null);
             // into bed and out of it: they swing over, they do not flip
             ref var bed = ref _bed[c.Index];
             bool lies = xf.Basis.Y.Y < 0.5f;

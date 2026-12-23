@@ -537,7 +537,7 @@ public static partial class Models
         p.Box(1.3f, 0.03f, 0.5f, tx, y + 0.195f, tz, k.Dark.Lightened(0.25f));
         foreach (float z in new[] { -0.3f, 0.3f }) p.Box(0.05f, 1.0f, 0.05f, tx - 0.7f, y + 0.6f, tz + z, k.Steel);
         p.Box(0.12f, 0.3f, 0.65f, tx - 0.7f, y + 1.15f, tz, c.Screen.Darkened(0.2f));
-        p.Station(new Vector3(tx + 0.1f, y + 0.21f, tz), -90f);
+        p.Station(new Vector3(tx + 0.3f, y + 0.21f, tz), -90f);
         // the bike, the rider facing north
         float bx = qx, bz = -qz;
         p.Box(0.3f, 0.1f, 1.1f, bx, y + 0.05f, bz, k.Dark);

@@ -12,6 +12,8 @@ public sealed class Clip
     public required string Name;
     public int Row, Frames;
     public float Rate = 1, LongS;
+    /// <summary>A walk: how far a step carries the figure (suit first) if the foot on the ground is not to slide (m). --clips prints it, for step_m.</summary>
+    public readonly float[] StepM = new float[2];
     public bool Walk, Once, Seat, Look, Sparks;
     public Tool Tool;
     /// <summary>Between the hands, per figure (suit first) and row: what they carry sits there, sparks fly there.</summary>
@@ -36,6 +38,7 @@ public sealed class Motions
     public readonly Dictionary<string, Clip> Clips = new(StringComparer.Ordinal);
     public readonly List<WalkStyle> Walks = new();
     public readonly List<ActRule> Acts = new();
+    public WalkStyle Stroll = null!;
     public float FadeS;
     public Clip Hang = null!, Stand = null!, Drive = null!, Sit = null!;
     public readonly ImageTexture[] Poses = new ImageTexture[2];   // a suit, indoors
@@ -97,8 +100,9 @@ public sealed class Motions
             Poses[k] = ImageTexture.CreateFromImage(Image.CreateFromData(wide, rows[k].Count / 4 / wide, false, Image.Format.Rgbaf, bytes));
         }
         Hang = ClipOf("hang"); Stand = ClipOf("stand"); Drive = ClipOf("drive"); Sit = ClipOf("sit");
-        foreach (var e in root.GetProperty("walks").EnumerateArray())
-            Walks.Add(new WalkStyle(Is(e, "outside"), Is(e, "carrying"), ClipOf(e.GetProperty("clip").GetString()!), e.GetProperty("step_m").GetDouble(), Num(e, "rise_m", 0)));
+        WalkStyle Walk(JsonElement e) => new(Is(e, "outside"), Is(e, "carrying"), ClipOf(e.GetProperty("clip").GetString()!), e.GetProperty("step_m").GetDouble(), Num(e, "rise_m", 0));
+        foreach (var e in root.GetProperty("walks").EnumerateArray()) Walks.Add(Walk(e));
+        Stroll = Walk(root.GetProperty("stroll"));
         foreach (var e in root.GetProperty("acts").EnumerateArray())
             Acts.Add(new ActRule(
                 e.TryGetProperty("doing", out var d) ? d.EnumerateArray().Select(x => Enum.TryParse<CrewDoing>(x.GetString(), out var v) ? v : throw new InvalidDataException($"motions.json: nobody does '{x}'")).ToHashSet() : null,
@@ -123,6 +127,7 @@ public sealed class Motions
     Clip Lay(string name, JsonElement e, List<float>[] rows)
     {
         var take = TakeOf(name, e.GetProperty("from").GetString()!);
+        if (e.TryGetProperty("mix", out var mix)) take = Mixed(take, TakeOf(name, mix.GetProperty("with").GetString()!), mix.GetProperty("share").GetSingle(), Is(mix, "legs_only") == true);
         var legs = Word(e, "legs") is { } l ? TakeOf(name, l) : null;
         bool Flag(string key) => Is(e, key) == true;
         var clip = new Clip
@@ -180,6 +185,7 @@ public sealed class Motions
             }
             clip.Grip[k] = new Vector3[frames.Count];
             var seat = clip.Seat ? (legs ?? take).Hips.Aggregate(Vector3.Zero, (a, h) => a + h) / (legs ?? take).Frames : Vector3.Zero;
+            float behind = 0; int planted = 0; var toes = new Vector3[2];
             var g = new Quaternion[Joints]; var at = new Vector3[Joints]; var src = new Vector3[Joints];
             for (int f = 0; f < frames.Count; f++)
             {
@@ -227,6 +233,14 @@ public sealed class Motions
                     foreach (float x in new[] { -0.2f, 0.2f }) foreach (float y in new[] { 0.93f, 1.5f }) under = Math.Min(under, (at[Chest] + g[Chest] * (new Vector3(x, y, -0.38f) - own[Chest])).Y);
                     if (under < 0) { at[Hips] -= new Vector3(0, under, 0); Place(at, g, own); }
                 }
+                if (clip.Walk)   // how fast the foot on the ground goes back under them
+                    for (int s = 0; s < 2; s++)
+                    {
+                        int foot = s == 0 ? FootL : FootR;
+                        var toe = at[foot] + g[foot] * new Vector3(0, -own[foot].Y, 0.08f);
+                        if (f > 0 && toe.Y < 0.04f && toes[s].Y < 0.04f) { behind += toes[s].Z - toe.Z; planted++; }
+                        toes[s] = toe;
+                    }
                 float rattle = shake > 0 && f < frames.Count - 1 ? shake * ((f & 1) == 0 ? 1 : -1) : 0;
                 foreach (int j in Drawn)
                 {
@@ -238,6 +252,7 @@ public sealed class Motions
                     rows[k].Add(m.Column0.Z); rows[k].Add(m.Column1.Z); rows[k].Add(m.Column2.Z); rows[k].Add(o.Z);
                 }
                 Vector3 left = at[FingerL].Lerp(at[6], 0.4f), right = at[FingerR].Lerp(at[9], 0.4f);
+                if (planted > 0) clip.StepM[k] = behind / planted * (frames.Count - 1) / 2;
                 clip.Grip[k][f] = turn * (clip.Tool is Tool.None ? (left + right) / 2 : right) + shift;
             }
         }
@@ -248,6 +263,25 @@ public sealed class Motions
     static void Place(Vector3[] at, Quaternion[] g, Vector3[] own) { for (int j = 1; j < Joints; j++) at[j] = at[Parent[j]] + g[Parent[j]] * (own[j] - own[Parent[j]]); }
     static bool Under(int i, int j) { while (i >= 0) { if (i == j) return true; i = Parent[i]; } return false; }
     static Quaternion Between(Vector3 a, Vector3 b) => new(a.Normalized(), b.Normalized());
+
+    /// <summary>A walk between two: both from the moment the legs pass, share of the second in it. legsOnly: the arms and the trunk stay the first's.</summary>
+    static Take Mixed(Take a, Take b, float share, bool legsOnly)
+    {
+        int n = a.Frames - 1, m = b.Frames - 1, fromA = Passing(a), fromB = Passing(b);
+        var t = new Take { Lib = a.Lib, Hips = new Vector3[n + 1], Turn = new Quaternion[(n + 1) * Joints] };
+        for (int f = 0; f <= n; f++)
+        {
+            int fa = (fromA + f) % n;
+            float at = fromB + (float)f / n * m; int f0 = (int)at % m, f1 = (f0 + 1) % m; at -= (int)at;
+            t.Hips[f] = a.Hips[fa].Lerp(b.Hips[f0].Lerp(b.Hips[f1], at), share);
+            for (int j = 0; j < Joints; j++)
+            {
+                var own = a.Turn[fa * Joints + j];
+                t.Turn[f * Joints + j] = legsOnly && j is not (Hips or >= ThighL and <= FootR) ? own : own.Slerp(b.Turn[f0 * Joints + j].Slerp(b.Turn[f1 * Joints + j], at), share).Normalized();
+            }
+        }
+        return t;
+    }
 
     static int Passing(Take t)
     {

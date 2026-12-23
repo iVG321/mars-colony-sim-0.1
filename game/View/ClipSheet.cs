@@ -17,6 +17,7 @@ public sealed partial class ClipSheet : Node3D
     public override void _Ready()
     {
         Directory.CreateDirectory(_dir);
+        foreach (var c in _clips.Where(c => c.Walk)) GD.Print($"a step of {c.Name}: {c.StepM[0]:0.00} m in a suit, {c.StepM[1]:0.00} m indoors");
         AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0.42f, 0.38f, 0.35f), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = Colors.White, AmbientLightEnergy = 0.6f } });
         AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-50, 40, 0), LightEnergy = 1.4f, ShadowEnabled = true });
         AddChild(new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 9.6f, Position = new Vector3(0, 10, 16), RotationDegrees = new Vector3(-12, 0, 0), Far = 80, Current = true });

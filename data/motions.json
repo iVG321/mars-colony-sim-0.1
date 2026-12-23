@@ -1,11 +1,12 @@
 {
   "_about": "How people move (view only: nothing here touches a run). The clips are Quaternius' Universal Animation Library 1 and 2 (CC0), baked into game/art/crew/clips.bin by tools/motions/bake.py: every clip of both is in there, so another one is a word here. game/View/Motions.cs lays them on the game's own two figures, game/View/Acting.cs plays them.",
 
-  "_clips": "from: the library's clip, or 'stand' for the figure as it is modelled. walk: a walking clip, driven by the ground covered instead of the clock. once: played through and held, not round and round. rate: how fast. legs: hips and legs from this other clip. still: only this moment of it (s). part: from and to (s). seat: the hips go onto a chair. bend: a joint turned further, in degrees about the figure's own axes (x: an arm that hangs comes forward with less than 0, y left, z). turn, shift: the whole figure turned (degrees about y) and moved (m), for whoever lies down. pedal: the feet go round on pedals (turn_s a turn, the crank's length and where its middle is). shake_m: a machine in their hands. tool: what the right or left hand holds. sparks: it throws sparks. look: they look about while they do it.",
+  "_clips": "from: the library's clip, or 'stand' for the figure as it is modelled. walk: a walking clip, driven by the ground covered instead of the clock. mix: a walk between this one and another (share of it; legs_only: only the legs). once: played through and held, not round and round. rate: how fast. legs: hips and legs from this other clip. still: only this moment of it (s). part: from and to (s). seat: the hips go onto a chair. bend: a joint turned further, in degrees about the figure's own axes (x: an arm that hangs comes forward with less than 0, y left, z). turn, shift: the whole figure turned (degrees about y) and moved (m), for whoever lies down. pedal: the feet go round on pedals (turn_s a turn, the crank's length and where its middle is). shake_m: a machine in their hands. tool: what the right or left hand holds. sparks: it throws sparks. look: they look about while they do it.",
   "clips": {
-    "lope":        { "from": "Jog_Fwd_Loop", "walk": true },
-    "walk":        { "from": "Walk_Loop", "walk": true },
-    "carry":       { "from": "Walk_Carry_Loop", "walk": true },
+    "lope":        { "from": "Jog_Fwd_Loop", "walk": true, "mix": { "with": "Walk_Loop", "share": 0.25 } },
+    "walk":        { "from": "Walk_Loop", "walk": true, "mix": { "with": "Jog_Fwd_Loop", "share": 0.35 } },
+    "stroll":      { "from": "Walk_Loop", "walk": true },
+    "carry":       { "from": "Walk_Carry_Loop", "walk": true, "mix": { "with": "Jog_Fwd_Loop", "share": 0.4, "legs_only": true } },
     "hold":        { "from": "Walk_Carry_Loop", "still": 0.5, "legs": "Idle_Loop" },
 
     "stand":       { "from": "Idle_Loop", "rate": 0.8, "look": true },
@@ -50,13 +51,15 @@
   "fade_s": 0.28,
   "_closer": "The library stands with its legs apart; every standing clip has each leg this many degrees further in (a clip can say its own).",
   "closer_deg": 8,
-  "_walks": "How they get about, the first line that fits. step_m: a step's length, so also how often they step at the pace the game shows (crew.json walk_speed_m_s). rise_m: how far they float up between two steps, on top of the clip (a third of a gravity).",
+  "_walks": "How they get about, the first line that fits. step_m: a step's length, so also how often they step at the pace the game shows (crew.json walk_speed_m_s, 3.6 m of screen a second at 1x); near the clip's own (--clips prints it), or the feet slide. rise_m: how far they float up between two steps, on top of the clip (a third of a gravity).",
   "walks": [
     { "outside": true,  "carrying": true, "clip": "carry", "step_m": 1.35, "rise_m": 0.05 },
-    { "outside": true,  "clip": "lope", "step_m": 1.6, "rise_m": 0.12 },
-    { "carrying": true, "clip": "carry", "step_m": 1.15, "rise_m": 0 },
-    { "clip": "walk", "step_m": 1.15, "rise_m": 0 }
+    { "outside": true,  "clip": "lope", "step_m": 2.2, "rise_m": 0.13 },
+    { "carrying": true, "clip": "carry", "step_m": 1.3, "rise_m": 0 },
+    { "clip": "walk", "step_m": 1.4, "rise_m": 0 }
   ],
+  "_stroll": "The few metres in a room to their own chair or bed (CrewLayer), at a stroll.",
+  "stroll": { "clip": "stroll", "step_m": 0.75, "rise_m": 0 },
 
   "_acts": "What they do where they are, the first line that fits: doing (Snapshot CrewDoing), seated, spot (their place in the room, IndoorSpot), outside, at (the building's kind), carrying. do: one after another, drawn by weight, never the same twice running if there is another. s: how long it lasts, drawn between the two (a clip played once lasts as long as it is). fade_s: how slowly it comes in.",
   "acts": [
