@@ -235,6 +235,7 @@ What comes back when a building is stripped instead of packed up. Mars materials
 | `outgrown` | HALE-9's offer: a small kind in a row's `old` is outgrown when one machine of another kind makes `times` as much of everything in `makes`, `keep` others stay, and stripping gives `from_kg` that fits in the stores. `hale` is the line ({building}, {big}). No big kind is named, so a new plant counts by itself |
 
 `src/Data/Salvage.cs` holds the one sum; the sim pays it out and the card quotes it.
+`gone` lists building materials that never come back (a greenhouse's rinse water).
 
 ## The line to Earth (comms)
 A resource of `"kind": "data"` (`airtime`) counts gigabytes: a store of it is `capacity_gb`, a rate `airtime_gb_sol`. It weighs nothing and is
