@@ -50,7 +50,7 @@ public sealed partial class Colony
     bool[] _vLPoints = Array.Empty<bool>();        // it drives the route's points first
     double[] _vLPx = Array.Empty<double>(), _vLPy = Array.Empty<double>(); // a parking spot (when home has no free pad)
     double[] _vOdo = Array.Empty<double>();        // metres driven
-    byte[] _vWhy = Array.Empty<byte>();            // the last word on a trip: 0 none, 1 turned back for the battery, 2 could not get through, 3 done, 4 turned back for a solar flare
+    byte[] _vWhy = Array.Empty<byte>();            // the last word on a trip: 0 none, 1 turned back for the battery, 2 could not get through, 3 done, 4 turned back for a solar flare, 5 done but for points it could not reach
     int[] _cRide = Array.Empty<int>();             // per colonist: the vehicle they drive (on their way to it or aboard), -1
     double _vEIn, _vEOut, _vELoss, _vE0;           // the vehicles' energy ledger: charged in, driven out, lost; their charge at the start
     // tracks: a point every track_spacing_m of every leg driven, oldest overwritten past track_max_points
@@ -561,7 +561,10 @@ public sealed partial class Colony
     {
         if (tEnd <= _vLt[v]) return;   // the leg starts next tick (being planned)
         var def = KindOf(v);
+        bool loaded = v >= _vPath.Length || _vPath[v] == null && (v >= _vPlan.Length || _vPlan[v] == null);
         var path = PathOf(v);
+        // a save from a version that planned this leg another way: it would jump onto the new route. It goes on from where it stands
+        if (loaded && _vLDone[v] > 0 && OffPath(v, path.PoseAt(_vLDone[v]))) { ReplanLeg(v, Along(v, path), _time); return; }
         double from = _vLDone[v], to = Math.Min(path.Duration, tEnd - _vLt[v]);
         if (to < from) to = from;
         double drawn = (path.EnergyAt(to) - path.EnergyAt(from)) / Eta(def);
@@ -645,7 +648,7 @@ public sealed partial class Colony
         {
             if (path.Docks && Array.IndexOf(m.BId, _vAt[v]) is var b and >= 0) Dock(v, b);
             else { _vMode[v] = VParked; _vAt[v] = ""; }
-            if (_vWhy[v] == 0) _vWhy[v] = 3;
+            if (_vWhy[v] == 0) _vWhy[v] = (byte)(_vLPoints[v] && path.Missed > 0 ? 5 : 3);
             _vTrip[v] = TripNone; _vRouteN[v] = 0;
             SitesBroughtHome(v);
             GetOff(v, tEnd);
@@ -833,12 +836,39 @@ public sealed partial class Colony
         for (int v = 0; v < VehicleCount; v++)
         {
             if (_vMode[v] != VDriving) { _vPath[v] = null; if (v < _vPlan.Length) _vPlan[v] = null; continue; }
-            bool home = _vLHome[v];
-            bool points = _vLPoints[v];
-            _vLx[v] = _vX[v]; _vLy[v] = _vY[v]; _vLh[v] = _vH[v]; _vLt[v] = _time + PlanWaitS; _vLDone[v] = 0; _vLRev[v] = 0;
-            _vLHome[v] = home; _vLPoints[v] = points;
-            PlanAsync(v);
+            if (_vLDone[v] <= 0) { _vLt[v] = _time + PlanWaitS; PlanAsync(v); continue; }   // not off yet: the same leg, on the ground as it is now
+            ReplanLeg(v, Along(v, PathOf(v)), _time);
         }
+    }
+
+    /// <summary>The sample of its path vehicle v has come to: by the clock, or the nearest to it where a save's leg is planned another way now.</summary>
+    int Along(int v, DrivePath path)
+    {
+        var at = path.PoseAt(_vLDone[v]);
+        return OffPath(v, at) ? path.Nearest(_vX[v], _vY[v]) : path.At(_vLDone[v]).K;
+    }
+    bool OffPath(int v, Pose at) => Math.Abs(at.X - _vX[v]) + Math.Abs(at.Y - _vY[v]) > 2 * CarOf(v).Step;
+
+    /// <summary>Vehicle v's leg planned again from where it stands, having driven its path as far as sample k: what is left of backing off its bay,
+    /// and only the points still ahead (it used to begin the whole route again each time something was built).</summary>
+    void ReplanLeg(int v, int k, double t)
+    {
+        var path = PathOf(v);
+        double backed = 0;
+        for (int q = 0; q < k && backed < _vLRev[v]; q++) backed += Dist(path, q, q + 1);
+        if (_vLPoints[v] && _vLHome[v])
+        {
+            int max = RouteMax, n = 0;
+            for (int p = 0; p < _vRouteN[v]; p++)
+            {
+                if (p < path.PassedAt.Length && path.PassedAt[p] >= 0 && path.PassedAt[p] <= k) continue;
+                (_vRoute[(v * max + n) * 2], _vRoute[(v * max + n) * 2 + 1]) = (_vRoute[(v * max + p) * 2], _vRoute[(v * max + p) * 2 + 1]);
+                n++;
+            }
+            _vRouteN[v] = n;
+        }
+        _vLx[v] = _vX[v]; _vLy[v] = _vY[v]; _vLh[v] = _vH[v]; _vLt[v] = t + PlanWaitS; _vLDone[v] = 0; _vLRev[v] = Math.Max(0, _vLRev[v] - backed);
+        PlanAsync(v);
     }
 
     /// <summary>The vehicles' energy ledger: charged in = driven out + lost + held now - held at the start.</summary>
@@ -902,7 +932,7 @@ public sealed partial class Colony
         {
             VDriving when _time < _vLt[v] => "planning the route",
             VDriving when _vLHome[v] && !_vLPoints[v] => _vWhy[v] == 1 ? "heading home: battery low" : _vWhy[v] == 2 ? "heading home: could not get through" : _vWhy[v] == 4 ? "heading home: solar flare" : "heading home",
-            VDriving when _vLHome[v] => "on a survey route",
+            VDriving when _vLHome[v] => PathIfReady(v) is { Missed: > 0 } rp ? $"on a survey route, leaving out {rp.Missed} point{(rp.Missed == 1 ? "" : "s")} it cannot reach" : "on a survey route",
             VDriving => "driving to a spot",
             VOut when SiteAt(v) is var x and >= 0 => $"{who} is at work at the {Ex.Sites[x].Label.ToLowerInvariant()}",
             VOut => dr >= 0 ? $"waiting out here with {who}" : "parked out on the map",

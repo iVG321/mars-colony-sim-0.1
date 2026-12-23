@@ -381,6 +381,10 @@ public static class RoutePlanner
         public double Step, Pursuit, Arrive, MaxLeg, StuckM, ShuntAhead, ShuntBack, BackCost, GearM, DockLook; public int Arcs, Replans, ShuntStates;
         /// <summary>Passing this near a route point counts as having been there: its radar's strip, or rules.route_pass_m without one.</summary>
         public double Pass;
+        /// <summary>A route point this near ground the leg has driven already needs no going back to (rules.route_pass_m).</summary>
+        public double Seen;
+        /// <summary>The longest way round that counts as a ring: the tightest circle and a little (rules.ring_factor).</summary>
+        public double RingM;
         /// <summary>How much more ground a road gives per second and per joule (rules.road_gain; a third of it per stage), what a metre off the
         /// track counts as for a vehicle that keeps to tracks (1: it does not mind), and the stage that counts as one.</summary>
         public double RoadGain, OffTrack = 1; public int TrackStage;
@@ -401,7 +405,7 @@ public static class RoutePlanner
             StuckM = rules.Need("stuck_m"); Replans = (int)rules.Need("stuck_replans");
             ShuntAhead = rules.Need("shunt_ahead_m"); ShuntStates = (int)rules.Need("shunt_states"); ShuntBack = rules.Need("shunt_back_m");
             BackCost = rules.Need("back_cost"); GearM = rules.Need("gear_change_m"); DockLook = rules.Need("dock_look_m");
-            Pass = v.Sensor("ground_radar") is { } radar ? radar.Need("strip_m") : rules.Need("route_pass_m");
+            RingM = 2 * Math.PI * R * rules.Need("ring_factor"); Seen = rules.Need("route_pass_m"); Pass = v.Sensor("ground_radar") is { } radar ? radar.Need("strip_m") : Seen;
             RoadGain = rules.Need("road_gain"); TrackStage = (int)rules.Need("track_stage");
             if (v.KeepsToTracks) OffTrack = rules.Need("offtrack_cost");
         }
@@ -415,9 +419,13 @@ public static class RoutePlanner
     {
         public readonly List<double> X = new(), Y = new(), H = new(), T = new(), E = new();
         public double Len;
+        /// <summary>The point where the drive proper begins: off the bay.</summary>
+        public int Off;
         readonly Car _c; readonly Land _w;
         public readonly RoadsSnap? Roads;
         public Builder(Car c, Land w, Pose p, RoadsSnap? roads) { _c = c; _w = w; Roads = roads; X.Add(p.X); Y.Add(p.Y); H.Add(p.H); T.Add(0); E.Add(0); }
+        /// <summary>Did it get to point i backwards?</summary>
+        public bool Back(int i) => i > 0 && (X[i] - X[i - 1]) * Math.Cos(H[i]) + (Y[i] - Y[i - 1]) * Math.Sin(H[i]) < 0;
         public Pose Last => new(X[^1], Y[^1], H[^1]);
         /// <summary>Forgets the route past point i (a try that led nowhere).</summary>
         public void CutTo(int i)
@@ -425,6 +433,12 @@ public static class RoutePlanner
             for (int k = X.Count - 1; k > i; k--) Len -= Dist(X[k], Y[k], X[k - 1], Y[k - 1]);
             int n = X.Count - i - 1;
             X.RemoveRange(i + 1, n); Y.RemoveRange(i + 1, n); H.RemoveRange(i + 1, n); T.RemoveRange(i + 1, n); E.RemoveRange(i + 1, n);
+        }
+        /// <summary>The route past point i, to put back after a try that cut it (Paste).</summary>
+        public (double X, double Y, double H, double T, double E)[] Copy(int i) => Enumerable.Range(i + 1, X.Count - i - 1).Select(k => (X[k], Y[k], H[k], T[k], E[k])).ToArray();
+        public void Paste((double X, double Y, double H, double T, double E)[] part)
+        {
+            foreach (var q in part) { Len += Dist(q.X, q.Y, X[^1], Y[^1]); X.Add(q.X); Y.Add(q.Y); H.Add(q.H); T.Add(q.T); E.Add(q.E); }
         }
         public void Add(double x, double y, double h, bool rev)
         {
@@ -451,11 +465,13 @@ public static class RoutePlanner
             int n = (int)Math.Ceiling(reverseFirst / car.Step);
             double cx = Math.Cos(start.H), cy = Math.Sin(start.H);
             for (int k = 1; k <= n; k++) b.Add(start.X - cx * reverseFirst * k / n, start.Y - cy * reverseFirst * k / n, start.H, true);
+            b.Off = n;
         }
         // a point nobody can stand on is moved to the open ground beside it; with none that near it is passed by
         var stops = new List<Stop>();
         for (int p = 0; p < points.Count; p++)
             if (map.Spot(points[p].X, points[p].Y, car.Pass) is { } at) stops.Add(new Stop { X = at.X, Y = at.Y, Point = p });
+        var stops0 = stops.ToArray();
         if (dock is { } d)
             // the pad: stage a turn radius and a half out from the lane's mouth on its line
             stops.Add(new Stop { X = d.MouthX - Math.Cos(d.Bay.H) * car.R * 1.5, Y = d.MouthY - Math.Sin(d.Bay.H) * car.R * 1.5, Point = -1 });
@@ -470,6 +486,13 @@ public static class RoutePlanner
             var from = b.Last;
             int n = Math.Max(1, (int)Math.Ceiling(Dist(bay.X, bay.Y, from.X, from.Y) / car.Step));
             for (int k = 1; k <= n; k++) b.Add(from.X + (bay.X - from.X) * k / n, from.Y + (bay.Y - from.Y) * k / n, bay.H, false);
+        }
+        // a point given up on, or on a circle cut out of the route, may still lie beside it
+        foreach (var s in stops0)
+        {
+            if (passed[s.Point] >= 0) continue;
+            double near = car.Pass;
+            for (int k = 0; k < b.X.Count; k++) if (Dist(b.X[k], b.Y[k], s.X, s.Y) is var away && away < near) { near = away; passed[s.Point] = k; }
         }
         int reached = passed.Count(k => k >= 0);
         return new DrivePath
@@ -526,9 +549,20 @@ public static class RoutePlanner
         int at = 0, from = b.X.Count - 1, tries = 0;   // the stop it drives to now, and where in the route that stretch begins
         HashSet<int>? closed = null;
         (double X, double Y)? shunted = null;
+        var been = new Stack<(int From, int Point)>();   // the stretches driven: where each began and the point it went by
+        // no way home from here: the last point led into a pocket, so that point is given up, not the trip
+        bool Retreat()
+        {
+            if (dock == null || been.Count == 0) return false;
+            var (f, pt) = been.Pop();
+            passed[pt] = -1; b.CutTo(f); Stretch(at, f);
+            return true;
+        }
         void Stretch(int next, int start) { at = next; from = start; tries = 0; closed = null; shunted = null; }
         while (at < stops.Count)
         {
+            if (Seen(car, b, stops, at)) { passed[stops[at].Point] = b.X.Count - 1; Stretch(at + 1, b.X.Count - 1); continue; }
+            // the way from one stop to the next was asked for from the stop; one that was only gone by is behind it now: from here
             var guide = new Guide(b.Last);
             for (int k = at; k < stops.Count; k++)
             {
@@ -548,18 +582,29 @@ public static class RoutePlanner
             if (guide.Count == 1)
             {
                 b.CutTo(from);
-                if (last) return false;
+                if (last) { if (Retreat()) continue; return false; }
                 stops.RemoveAt(at); stops[at].Way = null; Stretch(at, from);
                 continue;
             }
-            var end = Follow(map, car, b, guide, stops, dock, (stop, index) => { if (stops[stop].Point >= 0) passed[stops[stop].Point] = index; Stretch(stop + 1, index); });
+            var end = Follow(map, car, b, guide, stops, dock, (stop, index) => { been.Push((from, stops[stop].Point)); passed[stops[stop].Point] = index; Stretch(stop + 1, index); });
             if (end.Ok) return true;
+            if (end.Ring >= 0 && passed.Any(k => k > end.Ring))
+            {
+                // once round to go by a stop, and back at the same place the same way: the circle is cut out, and it goes on from there.
+                // (Never twice for the same stops, so this ends; a circle with no stop on it is only being stuck, below)
+                b.CutTo(end.Ring);
+                for (int k = 0; k < passed.Length; k++) if (passed[k] > end.Ring) passed[k] = -1;
+                while (been.Count > 0 && been.Peek().From > end.Ring) been.Pop();
+                Stretch(at, end.Ring);
+                continue;
+            }
+            if (end.Best < 0) continue;   // the next stop was gone by already: on to the one after it
             last = at == stops.Count - 1;
             int best = Math.Max(from, end.Best);
             b.CutTo(best);
             if (tries++ >= car.Replans)
             {
-                if (last) return false;
+                if (last) { if (Retreat()) continue; return false; }
                 b.CutTo(from);
                 stops.RemoveAt(at); stops[at].Way = null; Stretch(at, from);
                 continue;
@@ -586,6 +631,17 @@ public static class RoutePlanner
             if (!last || dock == null) b.CutTo(from);
         }
         return true;
+    }
+
+    /// <summary>Has the route so far gone by stop k near enough (a line drawn back over itself, a tight curl)? Never the spot a leg ends at.</summary>
+    static bool Seen(Car car, Builder b, List<Stop> stops, int k)
+    {
+        if (k >= stops.Count - 1) return false;
+        var s = stops[k];
+        // it does not turn round for one its radar has seen
+        double near = Behind(b.Last, s.X, s.Y) ? car.Pass : car.Seen;
+        for (int i = b.X.Count - 1; i >= 0; i -= 2) if (Dist(b.X[i], b.Y[i], s.X, s.Y) <= near) return true;
+        return false;
     }
 
     /// <summary>The line a vehicle follows: corner points from where it stands, each with the stop it is (-1: only a corner of the way there).</summary>
@@ -623,12 +679,12 @@ public static class RoutePlanner
     }
 
     /// <summary>Steers forwards along the guide by the fine look-ahead, telling pass of every stop it goes by. Ok at the end of it; else Best is
-    /// the route's point where it had got furthest.</summary>
-    static (bool Ok, int Best) Follow(DriveMap map, Car car, Builder b, Guide g, List<Stop> stops, DockTarget? dock, Action<int, int> pass)
+    /// the route's point where it had got furthest. Ring: the route's point it has come back to by going round once, or -1. Best -1 where the stop after the one it just went by has been gone by too.</summary>
+    static (bool Ok, int Best, int Ring) Follow(DriveMap map, Car car, Builder b, Guide g, List<Stop> stops, DockTarget? dock, Action<int, int> pass)
     {
         int seg = 0, end = g.Count - 1;
         double best = double.MaxValue, sinceBest = 0, kPrev = 0;
-        int bestAt = b.X.Count - 1;
+        int bestAt = b.X.Count - 1, start = bestAt;   // start: where the stretch it is on began
         bool complete = g.Stop[end] == stops.Count - 1;
         for (int step = 0; b.Len < car.MaxLeg; step++)
         {
@@ -640,7 +696,7 @@ public static class RoutePlanner
                 int stop = g.Stop[seg + 1];
                 if (stop < 0 ? dv >= car.Pursuit : dv > TurnIn(car, p, vx, vy, g.X[seg + 2], g.Y[seg + 2]) && !(dv <= car.Pass && Behind(p, vx, vy)) && !InsideTurn(p, vx, vy, car.R, car.Arrive)) break;
                 seg++;
-                if (stop >= 0) { pass(stop, b.X.Count - 1); best = double.MaxValue; }
+                if (stop >= 0) { pass(stop, b.X.Count - 1); best = double.MaxValue; start = b.X.Count - 1; if (Seen(car, b, stops, stop + 1)) return (false, -1, -1); }
             }
             double gx = g.X[end], gy = g.Y[end], dg = Dist(p.X, p.Y, gx, gy);
             if (seg == end - 1 && complete)
@@ -649,25 +705,27 @@ public static class RoutePlanner
                 {
                     // home: onto the lane as soon as a clear way in without going round shows, at the latest from the staging point
                     bool stage = dg <= car.R;
-                    if ((stage || step % 4 == 0 && Dist(p.X, p.Y, d.MouthX, d.MouthY) <= car.DockLook) && LaneIn(map, car, b, d, stage)) return (true, 0);
-                    if (stage) return (false, b.X.Count - 1);
+                    if ((stage || step % 4 == 0 && Dist(p.X, p.Y, d.MouthX, d.MouthY) <= car.DockLook) && LaneIn(map, car, b, d, start, stage)) return (true, 0, -1);
+                    if (stage) return (false, b.X.Count - 1, -1);
                 }
                 else
                 {
-                    if (dg <= car.Arrive) { pass(g.Stop[end], b.X.Count - 1); return (true, 0); }
+                    if (dg <= car.Arrive) { pass(g.Stop[end], b.X.Count - 1); return (true, 0, -1); }
                     // too close and off to the side: driving on only rings it. The shortest way onto it, backing up if it must
                     if (InsideTurn(p, gx, gy, car.R, car.Arrive))
                     {
                         int i = b.X.Count - 1;
-                        if (Search(map, car, b, i, gx, gy, null, car.Arrive * 0.75) || dg <= car.Pass) { pass(g.Stop[end], b.X.Count - 1); return (true, 0); }
-                        return (false, bestAt);
+                        if (Search(map, car, b, i, gx, gy, null, car.Arrive * 0.75) || dg <= car.Pass) { pass(g.Stop[end], b.X.Count - 1); return (true, 0, -1); }
+                        return (false, bestAt, -1);
                     }
                 }
             }
+            // back where it was, the same way round
+            if (RingAt(car, b) is var ring and >= 0) return (false, bestAt, ring);
             // getting on is measured along the guide (a corridor round a rim goes away from the goal first)
             double left = Dist(p.X, p.Y, g.X[seg + 1], g.Y[seg + 1]) + g.Left(seg + 1);
             if (left < best - 1) { best = left; sinceBest = 0; bestAt = b.X.Count - 1; }
-            if (sinceBest > car.StuckM) return (false, bestAt);
+            if (sinceBest > car.StuckM) return (false, bestAt, -1);
             var (tx, ty) = g.Ahead(seg, p.X, p.Y, car.Pursuit);
             double want = Math.Atan2(ty - p.Y, tx - p.X);
             int bestJ = -1; double bestScore = double.MaxValue;
@@ -688,14 +746,23 @@ public static class RoutePlanner
                 double score = headErr + 0.15 * Math.Abs(k - kPrev) * car.R + 2 * (1 - clear / car.LookAhead);
                 if (score < bestScore) { bestScore = score; bestJ = j; }
             }
-            if (bestJ < 0) return (false, bestAt);   // boxed in
+            if (bestJ < 0) return (false, bestAt, -1);   // boxed in
             double kk = (-1 + 2.0 * bestJ / (car.Arcs - 1)) / car.R;
             kPrev = kk;
             var (ax, ay, ah) = Advance(p.X, p.Y, p.H, kk, car.Step);
             b.Add(ax, ay, ah, false);
             sinceBest += car.Step;
         }
-        return (false, bestAt);
+        return (false, bestAt, -1);
+    }
+
+    /// <summary>The route's point where it stood the same way as now, one tightest circle ago; -1 if it has not gone round.</summary>
+    static int RingAt(Car car, Builder b)
+    {
+        int n = b.X.Count - 1, most = (int)(car.RingM / car.Step), least = (int)(Math.PI * car.R / car.Step);
+        for (int i = n - least; i >= Math.Max(b.Off, n - most); i--)
+            if (Dist(b.X[i], b.Y[i], b.X[n], b.Y[n]) <= 2 * car.Step && Math.Abs(Math.IEEERemainder(b.H[i] - b.H[n], 2 * Math.PI)) < 0.25 && !b.Back(i)) return i;
+        return -1;
     }
 
     /// <summary>How far before a corner at (vx, vy) the vehicle turns for (nx, ny): where an arc of its turn radius onto the next stretch begins.</summary>
@@ -709,7 +776,7 @@ public static class RoutePlanner
 
     /// <summary>The run onto a pad's lane: the shortest clear Dubins path onto its mouth, lined up. One that goes round (over rules' three
     /// quarters of a circle of steering) only when it must; then backing round is tried first.</summary>
-    static bool LaneIn(DriveMap map, Car car, Builder b, DockTarget d, bool must)
+    static bool LaneIn(DriveMap map, Car car, Builder b, DockTarget d, int from, bool must)
     {
         var mouth = new Pose(d.MouthX, d.MouthY, d.Bay.H);
         bool Take(bool round)
@@ -726,7 +793,13 @@ public static class RoutePlanner
         if (!must) return false;
         int at = b.X.Count - 1;
         double sx = d.MouthX - Math.Cos(d.Bay.H) * car.R * 1.5, sy = d.MouthY - Math.Sin(d.Bay.H) * car.R * 1.5;
-        if (Search(map, car, b, at, sx, sy, d.Bay.H, car.Arrive * 0.75)) { if (Take(false)) return true; b.CutTo(at); }
+        // seen in time (from up to dock_look_m before) it swings wide and needs no backing; else from here
+        for (int back = Math.Max(from, at - (int)(car.DockLook / car.Step)); ; back = at)
+        {
+            var keep = b.Copy(back);
+            if (Search(map, car, b, back, sx, sy, d.Bay.H, car.Arrive * 0.75)) { if (Take(false)) return true; b.CutTo(back); b.Paste(keep); }
+            if (back == at) break;
+        }
         return Take(true);
     }
 
