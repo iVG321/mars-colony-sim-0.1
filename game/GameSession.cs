@@ -250,7 +250,7 @@ public partial class GameSession : Node3D
         _rect = Bounds(s);
         _world = new WorldLayer { LatitudeDeg = (float)_data.Law("latitude"), Posed = _backdrop ? MenuSun : null };
         AddChild(_world);
-        OnLand.Clear();
+        OnLand.Clear(); CrewLayer.Clear(); Rooms.Clear();
         OnLand.Take(s, _host.World);
         AddChild(_devils);
         _devils.Build(_host.World);

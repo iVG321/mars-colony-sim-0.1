@@ -72,6 +72,8 @@ public static class MeshMerge
         var idx = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
         var uv = new Vector2[v.Length];
         var half = new Vector2[v.Length];
+        if (mesh is ArrayMesh && arrays[(int)Mesh.ArrayType.TexUV2].VariantType == Variant.Type.PackedVector2Array)   // made with its faces known
+            return (v, n, arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array(), arrays[(int)Mesh.ArrayType.TexUV2].AsVector2Array(), idx);
         if (mesh is CylinderMesh cyl)
         {
             var round = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();

@@ -44,16 +44,8 @@ public static partial class Models
             Layer = Layers.Roof;
             var (profile, normals) = HullProfile(across, y0, top, fillet);
             Roof.Add((Extrude(profile, normals, length, 0f), new Transform3D(Turn, Vector3.Zero), hullWhite));
-            int ribs = Math.Max(2, (int)Mathf.Round(length / 2.0f));
-            for (int i = 0; i <= ribs; i++)
-            {
-                float x = -length / 2 + 0.07f + (length - 0.14f) * i / ribs;
-                Roof.Add((Extrude(profile, normals, 0.1f, 0.03f), new Transform3D(Turn, Turn * new Vector3(x, 0, 0)), hullWhite.Darkened(0.1f)));
-            }
-            // the orange bands near each end, the same safety orange as every hull (target art)
             float bandX = length / 2 - 0.75f;
-            foreach (float side in new[] { -1f, 1f })
-                Roof.Add((Extrude(profile, normals, 0.5f, 0.05f), new Transform3D(Turn, Turn * new Vector3(side * bandX, 0, 0)), ViewStyle.HullBand));
+            HullFrames(profile, normals, Turn, length, bandX, hullWhite);
             // the navy ops band round the shoulder on both long sides and both ends, and its ribbon of windows (the shared glass, lit at night)
             float bandY = top - fillet - 0.28f, bandH = 0.5f, sideZ = across / 2 + 0.03f, endX = length / 2 + 0.03f;
             float run = 2 * bandX - 0.5f - 0.2f;
