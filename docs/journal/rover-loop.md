@@ -7,7 +7,7 @@ Ivo: "also it got stuck in a doom loop", then "haha now hes stuck in a different
 - 5 points, 280 m of line: a 1,215 m leg, 802 gear changes, 792 m of them one metre forward and one metre back at (-17, 123).
 - The 5th point lay in a rock patch. The planner drives a pretend rover; `InsideTurn` flipped on and off each metre, 60 m of that counted as
   stuck, 13 tries. **The root: failed tries stayed in the route**, so the real rover drove them all.
-- 300 random drawn routes on main: about a third shuffled, 40% ringed, worst 1,661 gear changes.
+- 150 random drawn routes on main (normal start): 46 shuffled on the spot, worst 1,661 gear changes.
 - Second bug: a leg planned again mid-trip (anything built, the nightly grading of worn ground) began the whole route from point 1.
 
 ## What changed (`Drive.cs`, `Vehicles.cs`)
@@ -28,6 +28,7 @@ Ivo: "also it got stuck in a doom loop", then "haha now hes stuck in a different
   one short turn between rocks (4 to 6 gear changes). Main on 150 of the same kind: 46 shuffled, up to 1,661 gear changes.
 - 269 trips in running colonies with 240 buildings put down mid-drive (4 seeds, 30 sols): all that ended, ended on the pad.
 - Build check, save check, a save with two vehicles driving: equal an hour on.
+- Hint bot with a daily rover trip to sol 300, normal and tight start: 0 deaths, ledgers balanced, no trip that could not get through.
 - Picture: `docs/shots/rover-loop/before-after.jpg`.
 
 ## Open
