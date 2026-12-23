@@ -108,7 +108,7 @@ public static partial class Models
 
     private const float KitFloorM = 0.06f;
 
-    private const float KitWallM = 1.1f, KitStripY = 0.75f, KitStripH = 0.5f, KitDoorM = 1.0f, KitTubeM = 1.8f, KitWallT = 0.12f;
+    private const float KitWallM = 1.1f, KitStripY = 0.80f, KitStripH = 0.20f, KitDoorM = 1.0f, KitTubeM = 1.8f, KitWallT = 0.12f;
 
     private static Color FloorOf(Color accent) => ViewStyle.WorldTextures ? ViewStyle.CutDeck.Lerp(accent, 0.22f) : ViewStyle.Kit.Dark.Lerp(accent, 0.5f);   // world graphics: a light deck
 
@@ -236,7 +236,9 @@ public static partial class Models
             {
                 Piece(piece, KitWallM, t, a, KitWallM / 2, ViewStyle.CrewWall(Accent));   // the wall, tinted by the category
                 Piece(piece, 0.08f, t + 0.04f, a, KitWallM + 0.04f, ViewStyle.WorldTextures ? ViewStyle.CutEdge : Accent);   // the cap: dark, where the wall is cut to look in (the category is in the strip)
-                Piece(piece - 0.03f, KitStripH, t + 0.12f, a, KitStripY, Accent);       // the strip, proud of the wall on both faces
+                Piece(piece - 0.03f, KitStripH, t + 0.05f, a, KitStripY, Accent);       // the category's stripe, proud of the wall on both faces
+                Piece(piece, 0.16f, t + 0.07f, a, 0.08f, ViewStyle.HullFrame);          // the sill it stands on, and a post at each end of the piece
+                foreach (float s in new[] { -1f, 1f }) Piece(0.12f, KitWallM, t + 0.07f, a + s * (piece / 2 - 0.06f), KitWallM / 2, ViewStyle.HullFrame);
             }
             if (!door) return;
             // the collar sits above the low wall, so it is a roof part: with the roof off it would float over the door
@@ -265,6 +267,68 @@ public static partial class Models
 
 
 
+        /// <summary>A hull's steel: a dark frame at each end, one either side of the category's stripe, and low sheet ribs between.</summary>
+        public void HullFrames(Vector2[] profile, Vector2[] normals, Basis turn, float length, float bandX, Color hull)
+        {
+            void Ring(float x, float wide, float proud, Color c, List<(Mesh, Transform3D, Color)> to) =>
+                to.Add((Extrude(profile, normals, wide, proud), new Transform3D(turn, turn * new Vector3(x, 0, 0)), c));
+            int ribs = Math.Max(1, (int)Mathf.Round(length / 1.6f));
+            for (int i = 1; i < ribs; i++)
+            {
+                float x = -length / 2 + 0.07f + (length - 0.14f) * i / ribs;
+                if (Mathf.Abs(Mathf.Abs(x) - bandX) > 0.35f) Ring(x, 0.08f, 0.025f, hull.Darkened(0.12f), Roof);
+            }
+            foreach (float side in new[] { -1f, 1f })
+            {
+                Ring(side * (length / 2 - 0.10f), 0.16f, 0.06f, ViewStyle.HullFrame, Roof);   // just short of the end, so the end wall stays white
+                if (bandX > length / 2 - 0.4f) continue;
+                foreach (float s in new[] { -1f, 1f }) Ring(side * bandX + s * 0.17f, 0.07f, 0.055f, ViewStyle.HullFrame, Roof);
+                Ring(side * bandX, 0.27f, 0.035f, Accent, RoofLit);
+            }
+        }
+
+        /// <summary>What a module carries on its flat top: a hatch, an air unit with its duct, a cable tray to a junction box, a vent, handrails and a whip.</summary>
+        void RoofGear(Basis turn, float length, float across, float r, float h)
+        {
+            var k = ViewStyle.Kit;
+            var frame = ViewStyle.HullFrame;
+            float flat = Mathf.Max(0.35f, across / 2 - r);         // half the flat's depth
+            void B(float sx, float sy, float sz, float x, float y, float z, Color c) => Roof.Add((new BoxMesh { Size = new Vector3(sx, sy, sz) }, new Transform3D(turn, turn * new Vector3(x, h + y, z)), c));
+            void C(float rad, float tall, float x, float y, float z, Color c, int seg) => Roof.Add((new CylinderMesh { TopRadius = rad, BottomRadius = rad, Height = tall, RadialSegments = seg, Rings = 1 }, new Transform3D(turn, turn * new Vector3(x, h + y, z)), c));
+            C(0.44f, 0.10f, 0, 0.05f, 0, frame, 20);
+            C(0.36f, 0.14f, 0, 0.08f, 0, ViewStyle.HullWhite, 20);
+            C(0.12f, 0.05f, 0, 0.17f, 0, k.Steel, 10);
+            B(0.40f, 0.03f, 0.04f, 0, 0.19f, 0, k.Steel);
+            float ux = -(length / 2 - 0.85f), vx = length / 2 - 0.75f;
+            float uz = Mathf.Min(0.40f, flat);
+            B(0.86f, 0.06f, 2 * uz + 0.04f, ux, 0.03f, 0, frame);                                    // the air unit on its frame
+            B(0.78f, 0.36f, 2 * uz - 0.06f, ux, 0.24f, 0, ViewStyle.HullWhite);
+            C(uz * 0.72f, 0.04f, ux - 0.08f, 0.43f, 0, frame, 18);
+            C(uz * 0.22f, 0.06f, ux - 0.08f, 0.44f, 0, k.Steel, 10);
+            for (int i = -1; i <= 1; i++) B(uz * 1.36f, 0.02f, 0.03f, ux - 0.08f, 0.46f, i * uz * 0.4f, k.Steel);
+            for (int i = 0; i < 4; i++) B(0.09f, 0.20f, 0.03f, ux - 0.24f + i * 0.16f, 0.24f, uz - 0.02f, frame);
+            B(0.10f, 0.12f, 0.02f, ux + 0.32f, 0.34f, uz - 0.02f, ViewStyle.HullBand);
+            float tray = -ux - 0.43f - 0.5f;                                                         // cables from it to the hatch, and on to the junction box
+            if (tray > 0.15f) B(tray, 0.05f, 0.14f, ux + 0.43f + tray / 2, 0.025f, -0.18f, frame);
+            if (vx > 0.9f)
+            {
+                B(vx - 0.5f, 0.05f, 0.14f, 0.5f + (vx - 0.5f) / 2, 0.025f, -0.18f, frame);
+                B(0.34f, 0.26f, 0.30f, vx, 0.13f, -0.16f, k.Cabinet.Darkened(0.3f));
+                B(0.10f, 0.10f, 0.02f, vx, 0.15f, 0.0f, ViewStyle.HullBand);
+                C(0.075f, 0.42f, vx + 0.05f, 0.21f, uz * 0.75f, k.Steel, 10);
+                C(0.12f, 0.06f, vx + 0.05f, 0.45f, uz * 0.75f, frame, 10);
+                C(0.018f, 1.1f, vx - 0.12f, 0.75f, -0.22f, k.Steel, 5);
+            }
+            // a rail along each edge of the flat for whoever goes up there
+            float run = length - 1.0f;
+            foreach (float s in new[] { -1f, 1f })
+            {
+                B(run, 0.025f, 0.025f, 0, 0.14f, s * (flat + 0.12f), k.Steel);
+                int posts = Math.Max(2, (int)(run / 1.1f) + 1);
+                for (int i = 0; i < posts; i++) B(0.03f, 0.18f, 0.03f, -run / 2 + run * i / (posts - 1), 0.06f, s * (flat + 0.12f), k.Steel);
+            }
+        }
+
         public void ModuleHull(float w, float d, float h, bool windows = true)
         {
             var k = ViewStyle.Kit;
@@ -276,32 +340,16 @@ public static partial class Models
             var keep = Layer;
             Layer = Layers.Roof;
             Roof.Add((Extrude(profile, normals, length, 0f), new Transform3D(turn, Vector3.Zero), hull));
-            // the panel rings: a proud rib at each end and every ~1.6 m between, a shade under the hull
-            int ribs = Math.Max(1, (int)Mathf.Round(length / 1.6f));
-            for (int i = 0; i <= ribs; i++)
-            {
-                float x = -length / 2 + 0.07f + (length - 0.14f) * i / ribs;
-                Roof.Add((Extrude(profile, normals, 0.1f, 0.03f), new Transform3D(turn, turn * new Vector3(x, 0, 0)), hull.Darkened(0.1f)));
-            }
-            // the bands: broad, over the top and down to the wall caps, clear of the doors' collars in the middle of each face.
-            float bandW = !ViewStyle.WorldTextures ? (length >= 5.6f ? 0.9f : 0.6f) : length >= 5.6f ? 0.6f : 0.45f;
-            float bandX = length >= 5.6f ? Mathf.Min(Mathf.Max(length / 4, 1.5f), length / 2 - 0.6f) : length / 2 - 0.5f;
-            const float stripeW = 0.4f, stripeGap = 0.1f;
-            foreach (float side in new[] { -1f, 1f })
-            {
-                if (!ViewStyle.WorldTextures) { RoofLit.Add((Extrude(profile, normals, bandW, 0.05f), new Transform3D(turn, turn * new Vector3(side * bandX, 0, 0)), Accent)); continue; }
-                Roof.Add((Extrude(profile, normals, bandW, 0.05f), new Transform3D(turn, turn * new Vector3(side * bandX, 0, 0)), ViewStyle.HullBand));
-                float stripeX = bandX - bandW / 2 - stripeGap - stripeW / 2;
-                RoofLit.Add((Extrude(profile, normals, stripeW, 0.05f), new Transform3D(turn, turn * new Vector3(side * stripeX, 0, 0)), Accent));
-            }
+            float bandX = HullBandX(length);
+            HullFrames(profile, normals, turn, length, bandX, hull);
             // the windows: low on each curve, clear of the collars and the bands (a greenhouse module draws its own, lit by its LEDs: Models.Food.cs)
             if (windows)
-                foreach (var at in HullWindows(w, d, h)) Windows.Add((new BoxMesh { Size = new Vector3(0.5f, 0.38f, 0.05f) }, at, k.Dark));
-            // a hatch ring on top, and a small comms whip beside it
-            Cyl(0.42f, 0.1f, 0, h + 0.05f, 0, k.Steel, seg: 16);
-            Cyl(0.3f, 0.12f, 0, h + 0.1f, 0, k.Dark.Lightened(0.2f), seg: 16);
-            var whip = turn * new Vector3(Mathf.Min(1.2f, length / 2 - 0.4f), 0, 0);
-            Cyl(0.03f, 0.9f, whip.X, h + 0.45f, whip.Z, k.Steel, seg: 4);
+                foreach (var at in HullWindows(w, d, h)) 
+                {
+                    Windows.Add((new BoxMesh { Size = new Vector3(0.5f, 0.38f, 0.05f) }, at, k.Dark));
+                    Roof.Add((new BoxMesh { Size = new Vector3(0.64f, 0.52f, 0.05f) }, at * new Transform3D(Basis.Identity, new Vector3(0, 0, -0.012f)), ViewStyle.HullFrame));
+                }
+            RoofGear(turn, length, across, r, h);
             Layer = keep;
         }
 
@@ -659,25 +707,8 @@ public static partial class Models
         p.Layer = KitParts.Layers.Body;
     }
 
-    private static void Press(KitParts p, float w, float d, float h)
-    {
-        var k = ViewStyle.Kit;
-        p.Skid(w, d);
-        float bodyW = w * 0.6f, bodyH = h * 0.45f, bx = -w / 2 + 0.2f + bodyW / 2;
-        p.Box(bodyW, bodyH, d * 0.6f, bx, 0.18f + bodyH / 2, -0.2f, k.Steel);
-        p.Box(bodyW + 0.02f, 0.1f, d * 0.6f + 0.02f, bx, 0.18f + bodyH * 0.8f, -0.2f, p.Accent);
-        p.Cyl(0.3f, h - bodyH - 0.18f, bx - bodyW / 4, 0.18f + bodyH + (h - bodyH - 0.18f) / 2, -0.2f, p.Accent, new Vector3(0, 45, 0), topR: 0.65f, seg: 4);   // the hopper
-        // the press head: a block on two guide columns at the east end of the body, with its ram
-        float px = bx + bodyW / 2 + 0.45f;
-        foreach (float z in new[] { -0.6f, 0.2f }) p.Cyl(0.06f, h - 0.18f, px, 0.18f + (h - 0.18f) / 2, z, k.Dark, seg: 8);
-        p.Box(0.7f, 0.35f, 1.1f, px, h - 0.25f, -0.2f, p.Accent.Darkened(0.2f));
-        p.Cyl(0.12f, 0.6f, px, h - 0.72f, -0.2f, k.Pale, seg: 10);
-        p.Box(0.8f, 0.15f, 1.0f, px, 0.3f, -0.2f, k.Dark);   // the die
-        // the chute out to the south and the bricks at its end
-        p.Box(0.6f, 0.06f, 1.0f, px, 0.45f, d / 2 - 0.65f, k.Steel, new Vector3(-20, 0, 0));
-        for (int i = 0; i < 3; i++)
-            p.Box(0.4f, 0.18f, 0.25f, px - 0.1f + (i % 2) * 0.15f, 0.27f + i * 0.18f, d / 2 - 0.25f, k.Brick.Lightened(0.05f * i));
-    }
+    /// Where the category's stripe goes over a hull, from its middle: clear of the doors' collars.
+    private static float HullBandX(float length) => length >= 5.6f ? Mathf.Min(Mathf.Max(length / 4, 1.5f), length / 2 - 0.6f) : length / 2 - 0.5f;
 
     private static List<Transform3D> HullWindows(float w, float d, float h)
     {
@@ -685,13 +716,11 @@ public static partial class Models
         float y0 = KitWallM + 0.08f, length = Mathf.Max(w, d), across = Mathf.Min(w, d);
         float r = Mathf.Min((h - y0) * 0.9f, across * 0.32f);
         var turn = w >= d ? Basis.Identity : new Basis(Vector3.Up, Mathf.Pi / 2);
-        float bandW = !ViewStyle.WorldTextures ? (length >= 5.6f ? 0.9f : 0.6f) : length >= 5.6f ? 0.6f : 0.45f;
-        float bandX = length >= 5.6f ? Mathf.Min(Mathf.Max(length / 4, 1.5f), length / 2 - 0.6f) : length / 2 - 0.5f;
-        const float stripeW = 0.4f, stripeGap = 0.1f, windowDeg = 25f;
+        float bandX = HullBandX(length);
+        const float windowDeg = 25f;
         for (float x = -length / 2 + 0.7f; x <= length / 2 - 0.6f; x += 0.9f)
         {
-            if (Mathf.Abs(x) < KitDoorM / 2 + 0.35f || Mathf.Abs(Mathf.Abs(x) - bandX) < bandW / 2 + 0.35f
-                || ViewStyle.WorldTextures && Mathf.Abs(Mathf.Abs(x) - (bandX - bandW / 2 - stripeGap - stripeW / 2)) < stripeW / 2 + 0.3f) continue;
+            if (Mathf.Abs(x) < KitDoorM / 2 + 0.35f || Mathf.Abs(Mathf.Abs(x) - bandX) < 0.52f) continue;
             foreach (float side in new[] { -1f, 1f })
             {
                 float a = Mathf.DegToRad(windowDeg);

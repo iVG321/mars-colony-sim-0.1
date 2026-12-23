@@ -304,7 +304,7 @@ public sealed partial class Colony
             SunElevationDeg = Math.Asin(Math.Clamp(cosZ, -1, 1)) * 180 / Math.PI, SunAzimuthDeg = az, SunlightWm2 = sun,
             BatteryCapacityJ = batCap,
             LayoutVersion = _layoutVersion,
-            Earth = EarthSnapshot(), Storms = StormSnapshot(), Flare = FlareSnapshot(), Link = LinkSnapshot(), Holes = HoleSnapshot(), Mended = MendedSnapshot(), PatchKits = PatchKitCount(), Labels = m.Labels, Tech = TechPicture(),
+            Earth = EarthSnapshot(), Storms = StormSnapshot(), Flare = FlareSnapshot(), Link = LinkSnapshot(), Holes = HoleSnapshot(), Mended = MendedSnapshot(), PatchKits = PatchKitCount(), RoomO2KgM3 = m.RoomO2KgM3, RoomN2KgM3 = m.RoomN2KgM3, RoomKeepN2Kg = m.Data.People.Num("new_room_keep_n2_kg"), Labels = m.Labels, Tech = TechPicture(),
             Volumes = volumes, OutsideK = _outsideK,
             SparesKg = sparesKg, SparesPerRepairKg = perRepair,
             RepairsOpen = repairsOpen, CleaningsOpen = cleaningsOpen, PartsBroken = broken,
@@ -331,13 +331,14 @@ public sealed partial class Colony
         var mats = new List<MaterialSnap>(m.WMatEnd[w] - m.WMatStart[w]);
         for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++)
         {
-            double at = NetLevelNow(m.MNet[k]);
+            bool piped = m.MAir[k] >= 0;
+            double at = piped ? AirPipeHoldsKg(k) : NetLevelNow(m.MNet[k]);
             have += _mHave[k]; need += m.MCap[k]; haul += _mHaulers[k]; wait += _mWaiting[k];
             if (m.MIsKit[k]) crate = m.MCrate[k];
             else if (crate == 0) crate = m.MCrate[k];
             string r = m.ResId[m.MRes[k]];
-            mats.Add(new MaterialSnap(r, m.Data.Resources[r].Name, m.MIsKit[k], _mHave[k], m.MCap[k], at, m.MSource[k] >= 0, m.MSource[k] >= 0 ? m.BName[m.MSource[k]] : null,
-                _mHaulers[k], _mWaiting[k], _mInflight[k]) { LoadKg = Load(k), KitClaimed = m.MIsKit[k] && !_mKitOk[k] && at > KitEps });
+            mats.Add(new MaterialSnap(r, m.Data.Resources[piped ? m.ResId[m.MAir[k]] : r].Name, m.MIsKit[k], _mHave[k], m.MCap[k], at, m.MSource[k] >= 0, m.MSource[k] >= 0 ? m.BName[m.MSource[k]] : null,
+                _mHaulers[k], _mWaiting[k], _mInflight[k]) { Piped = piped, LoadKg = Load(k), KitClaimed = m.MIsKit[k] && !_mKitOk[k] && at > KitEps });
         }
         bool inflight = false;
         for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) if (_mInflight[k] > 0) inflight = true;

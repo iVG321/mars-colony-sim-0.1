@@ -167,15 +167,27 @@ public sealed partial class CrewLayer : Node3D
     float[] _walk = Array.Empty<float>(), _work = Array.Empty<float>();
     const float TurnRadS = 9, EaseS = 0.15f;
 
+    /// <summary>What is kept per colonist, all of it one length: first thing in a frame. Newcomers (a landing, a birth) are added at the end, and
+    /// everybody else keeps theirs.</summary>
+    void Hold(int crew)
+    {
+        if (_walk.Length == crew && s_yaw.Length == crew) return;
+        int had = s_yaw.Length;
+        Array.Resize(ref s_slide, crew); Array.Resize(ref s_yaw, crew);
+        Array.Resize(ref _onRing, crew); Array.Resize(ref _strollM, crew); Array.Resize(ref _sit, crew); Array.Resize(ref _walk, crew); Array.Resize(ref _work, crew);
+        for (int i = had; i < crew; i++) s_yaw[i] = float.NaN;
+    }
+
+    /// <summary>Another colony: nothing of the last one's crew stays behind.</summary>
+    public static void Clear()
+    {
+        s_slide = Array.Empty<Vector3>(); s_yaw = Array.Empty<float>();
+        s_legT0 = Array.Empty<double>(); s_seenAt = Array.Empty<double>(); s_late = Array.Empty<bool>();
+    }
+
     /// <summary>Once a frame, before drawing: walkers turn into their walk, and whoever has arrived keeps facing the way they came.</summary>
     void Turn(IReadOnlyList<CrewMemberSnap> crew, double t, float dt)
     {
-        if (s_yaw.Length != crew.Count || _walk.Length != crew.Count)
-        {
-            s_slide = new Vector3[crew.Count]; _onRing = new bool[crew.Count]; _strollM = new float[crew.Count]; _sit = new float[crew.Count];
-            s_yaw = new float[crew.Count]; _walk = new float[crew.Count]; _work = new float[crew.Count];
-            Array.Fill(s_yaw, float.NaN);
-        }
         foreach (var c in crew)
         {
             if ((uint)c.Index >= (uint)s_yaw.Length) continue;
@@ -284,6 +296,7 @@ public sealed partial class CrewLayer : Node3D
         int n = crew.Count;
         bool drawnBefore = n == _count;
         SeeWalks(crew, t, drawnBefore);
+        Hold(crew.Count);
         Settle(crew, t, drawnBefore, (float)Math.Min(viewS, 1));
         float dt = (float)Math.Min(0.1, GetProcessDeltaTime());
         Turn(crew, t, dt);

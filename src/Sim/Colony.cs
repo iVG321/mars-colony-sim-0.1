@@ -629,7 +629,7 @@ public sealed partial class Colony
                     _p.DMin[d] = 0;
                     break;
                 case 5: // a site's material: what the crew waiting at its source can carry, up to the room in its store
-                    _p.DFull[d] = _mWaiting[idx] > 0 ? Math.Min(_mWaiting[idx] * m.MCrate[idx], MatRoom(idx)) : PackAskKg(idx, dt);   // or what a rover packs there for a far site (FieldWork.cs)
+                    _p.DFull[d] = m.MAir[idx] >= 0 ? AirPipeAskKg(idx, dt) : _mWaiting[idx] > 0 ? Math.Min(_mWaiting[idx] * m.MCrate[idx], MatRoom(idx)) : PackAskKg(idx, dt);   // or what a rover packs there for a far site (FieldWork.cs)
                     _p.DMin[d] = 0;
                     break;
                 case 6: // a volume's heater up to the life support floor: no switch reaches it, only the solver

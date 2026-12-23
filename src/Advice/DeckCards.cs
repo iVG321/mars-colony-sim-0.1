@@ -74,7 +74,7 @@ public static partial class Deck
     {
         const int most = 5;
         var rows = new List<DeckRow>();
-        foreach (var g in b.Flows.Where(x => !x.Vent && x.PerS * sign > 0 && x.Part != "Loading").GroupBy(x => x.Resource).OrderByDescending(g => g.Key == "power").ThenByDescending(g => Math.Abs(g.Sum(x => x.PerS))))
+        foreach (var g in b.Flows.Where(x => !x.Vent && x.PerS * sign > 0 && x.Part is not ("Loading" or "Refill")).GroupBy(x => x.Resource).OrderByDescending(g => g.Key == "power").ThenByDescending(g => Math.Abs(g.Sum(x => x.PerS))))
         {
             string tip = string.Join("\n", g.Select(x => $"{x.Part}: {Flow(g.Key, Math.Abs(x.PerS))}"));
             if (sign > 0 && g.Key != "power" && b.Labels.TryGetValue(g.Key, out var lab) && lab.Store.Length > 0) tip += $"\nGoes into the {lab.Store}";

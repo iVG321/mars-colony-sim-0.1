@@ -336,7 +336,7 @@ public sealed partial class Colony
             double lx = m.BX[lb], ly = m.BY[lb];
             double walk = (Math.Sqrt((lx - px) * (lx - px) + (ly - py) * (ly - py)) + Math.Sqrt((gx - lx) * (gx - lx) + (gy - ly) * (gy - ly))) / _walkSpeed;
             double wait = _lockQueue[a] / m.APorts[a] * m.ACycleS[a]; // whole cycles ahead: none while a port is free
-            double cost = walk + wait + (Stopped(lb) ? 1e9 : 0);
+            double cost = walk + wait + (Stopped(lb) ? 1e9 : 0) + (Holed(lb) ? 1e12 : 0);   // one still filling with air has no way in
             if (cost < bestCost) { bestCost = cost; best = a; }
         }
         return best;

@@ -106,7 +106,7 @@ public static partial class Deck
         foreach (var b in at.S.Buildings)
             if (b.Work is { Down: false } w && at.Data.Buildings[b.Kind].Fit == null)
                 foreach (var x in w.Materials)
-                    if (x.NeedKg - x.HaveKg - x.CarriedKg is var kg and > 1e-3) need[x.Resource] = need.TryGetValue(x.Resource, out var o) ? (o.Kg + kg, o.Site) : (kg, at.Data.Buildings[b.Kind].Name.ToLowerInvariant());
+                    if (!x.Piped && x.NeedKg - x.HaveKg - x.CarriedKg is var kg and > 1e-3) need[x.Resource] = need.TryGetValue(x.Resource, out var o) ? (o.Kg + kg, o.Site) : (kg, at.Data.Buildings[b.Kind].Name.ToLowerInvariant());
         var lacks = new List<Lack>();
         foreach (var (res, (all, site)) in need)
             if (all - at.Has(res) is var kg and > 0 && ComesKgS(at, res, 3) is { KgS: > 0 } c) lacks.Add(new Lack(res, kg, kg / (c.KgS * at.S.SolS), site, c.Root));

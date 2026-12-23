@@ -545,6 +545,7 @@ public static partial class Loader
             DoomWarningWithinSols = Val("doom_warning_within_sols").GetDouble(), DoomCriticalWithinSols = Val("doom_critical_within_sols").GetDouble(),
             AirSpareShare = Val("air_spare_share").GetDouble(), AirLeadSols = Val("air_lead_sols").GetDouble(),
             MetalMoreSols = Val("metal_more_sols").GetDouble(), MetalKinds = List("metal_kinds"), MetalWants = List("metal_wants"),
+            GasKinds = List("gas_kinds"), GasWaitSols = Val("gas_wait_sols").GetDouble(),
             AirKinds = Val("air_kinds").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
             StockKinds = Val("stock_kinds").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
             StockLeadSols = Val("stock_lead_sols").GetDouble(),
@@ -570,7 +571,7 @@ public static partial class Loader
             if (!h.FullStoreWords.ContainsKey(key)) throw new DataException($"hints.json: full_store_words needs '{key}'");
         foreach (var item in h.DepotPickStorm.Concat(h.DepotPick))
             if (!earth.Depot.Any(d => d.Item == item)) throw new DataException($"hints.json: '{item}' is not a line of earth.json depot");
-        foreach (var kind in h.StormPlace.Concat(h.HomeKinds).Concat(h.LinkKinds).Concat(h.PowerKinds).Concat(h.UnlockLeads).Concat(h.LeadBuilds).Concat(h.MetalKinds).Concat(h.AirKinds.Values.SelectMany(x => x)).Concat(h.StockKinds.Values.SelectMany(x => x)).Concat(h.FullStore.Values.SelectMany(x => x)))
+        foreach (var kind in h.StormPlace.Concat(h.HomeKinds).Concat(h.LinkKinds).Concat(h.PowerKinds).Concat(h.UnlockLeads).Concat(h.LeadBuilds).Concat(h.MetalKinds).Concat(h.GasKinds).Concat(h.AirKinds.Values.SelectMany(x => x)).Concat(h.StockKinds.Values.SelectMany(x => x)).Concat(h.FullStore.Values.SelectMany(x => x)))
             if (!buildings.ContainsKey(kind)) throw new DataException($"hints.json: '{kind}' is not a building kind");
         return h;
     }

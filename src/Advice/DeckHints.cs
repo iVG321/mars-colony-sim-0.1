@@ -75,6 +75,7 @@ public static partial class Deck
                     ? n with { Verb = $"Send the {rover.Name.ToLowerInvariant()} to survey (samples for {rn!.Label})", Press = "survey:" + rover.Id }
                     : n with { Verb = "Tech map: " + LockShort(tm, lk), Press = "tech:" + lk.Node };
             }
+            else if (WithAir(s, data, st, purse, n) is { } withAir) n = withAir; else return;     // a room fills from the tanks (DeckGas.cs)
             // the nights run short already: a goal's or a lead's building that draws power waits until there is more of it
             if (shortNights && n.Cell == "goals" && n.Press is { } gp && gp.StartsWith("place:", StringComparison.Ordinal) && data.Buildings.TryGetValue(gp[6..], out var gb)
                 && !gb.IsHome && !gb.IsPowerSource && gb.DrawsPower) return;
@@ -110,6 +111,8 @@ public static partial class Deck
 
         Tell("air");
         Tell("water");
+
+        Tell("gas");
 
         // spares: a repair waits on them now, or the forecast runs them out soon
         if (e != null && e.Depot.FirstOrDefault(d => d.Item == "spares_crate") is { } crate && DepotRefusal(e, crate) == null)

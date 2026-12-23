@@ -347,7 +347,9 @@ public sealed partial class Colony
         for (int k = 0; k < m.RfBuilding.Length; k++)
         {
             double got = _r.Grant[m.RfTankDemand[k]] + _r.Grant[m.RfCabinDemand[k]];
-            if (got > 0) PutInNet(m.SNet[m.RfStore[k]], got);
+            if (got <= 0) continue;
+            PutInNet(m.SNet[m.RfStore[k]], got);
+            if (IsNew(m.RfBuilding[k]) && _r.Grant[m.RfTankDemand[k]] is var took and > 0) { int r = m.NetRes[m.DNet[m.RfTankDemand[k]]]; _roomsTook[r] = NewRoomsTookKg(r) + took; }
         }
     }
 
@@ -362,6 +364,18 @@ public sealed partial class Colony
         return (full, Math.Max(0, full - NetLevelNow(room)));
     }
 
+    /// <summary>What the tanks would give refill k (kg): all they hold, but for a new room the buffer gas kept back for the rooms people live in.</summary>
+    double TankKgFor(int k)
+    {
+        double held = NetLevelNow(M.DNet[M.RfTankDemand[k]]);
+        return IsNew(M.RfBuilding[k]) && M.SRes[M.RfStore[k]] == M.ResN2 ? Math.Max(0, held - M.Data.People.Num("new_room_keep_n2_kg")) : held;
+    }
+
+    [NotSaved] readonly Dictionary<int, double> _roomsTook = new();   // by tank resource: what new rooms took since this colony (or this copy) was made
+
+    /// <summary>What new rooms have taken from the tanks of a resource (kg): a one-off the forecast leaves out of how fast a stock runs down.</summary>
+    public double NewRoomsTookKg(int res) => _roomsTook.GetValueOrDefault(res);
+
     /// <summary>What refill k asks this tick (kg): the valve's flow, up to what the room lacks. The tanks give what they hold; the rooms next door
     /// the rest, their O2 no lower than the floor.</summary>
     double RefillAskKg(int k, bool tank, double dt)
@@ -369,12 +383,37 @@ public sealed partial class Colony
         var m = M;
         if (!Filling(m.RfBuilding[k]) || m.Data.Events.Strikes is not { } d) return 0;
         var (full, lacks) = RefillKg(k);
-        double want = Math.Min(lacks, full * dt / d.RefillS), have = Math.Min(want, NetLevelNow(m.DNet[m.RfTankDemand[k]]));
+        // a new room can wait: one at a time, the oldest first, it leaves the tanks their reserve, takes no buffer gas out of the rooms people are
+        // in, and their O2 no lower than its own, higher floor
+        bool fresh = IsNew(m.RfBuilding[k]);
+        if (fresh && WaitsItsTurn(k)) return 0;
+        double want = Math.Min(lacks, full * dt / d.RefillS), have = Math.Min(want, TankKgFor(k));
         if (tank) return have;
         int cabin = m.DNet[m.RfCabinDemand[k]];
-        double spare = m.NetRes[cabin] != m.ResO2 ? double.PositiveInfinity
-            : NetLevelNow(cabin) - Gas.MassKg(d.RefillFloorPa, m.NetVolume[cabin], m.Data.Law("cabin_temp"), m.ResMolar[m.ResO2], m.Data.Law("gas_constant"));
-        return Math.Clamp(want - have, 0, Math.Max(0, spare));
+        if (fresh && m.NetRes[cabin] != m.ResO2) return 0;
+        double spare = m.NetRes[cabin] != m.ResO2 ? double.PositiveInfinity : SpareO2Kg(cabin, fresh ? NewRoomO2FloorPa : d.RefillFloorPa);
+        return Math.Clamp(want - have, 0, spare);
+    }
+
+    double NewRoomO2FloorPa => M.Data.People.Num("new_room_o2_floor_kpa") * 1000;
+
+    /// <summary>The oxygen a cabin net can give away before its pressure is down to the floor (kg).</summary>
+    double SpareO2Kg(int cabin, double floorPa) => Math.Max(0, NetLevelNow(cabin)
+        - Gas.MassKg(floorPa, M.NetVolume[cabin], M.Data.Law("cabin_temp"), M.ResMolar[M.ResO2], M.Data.Law("gas_constant")));
+
+    /// <summary>What an upgrade's piped gas k (Model.MAir) can draw on now (kg): the tanks past their reserve, or the cabin's oxygen past the floor
+    /// new rooms leave it.</summary>
+    double AirPipeHoldsKg(int k) => M.MAir[k] == M.ResO2 ? SpareO2Kg(M.MNet[k], NewRoomO2FloorPa) : Math.Max(0, NetLevelNow(M.MNet[k]) - M.Data.People.Num("new_room_keep_n2_kg"));
+
+    /// <summary>What it asks this tick (kg): the valve's flow, as a patched room's refill.</summary>
+    double AirPipeAskKg(int k, double dt)
+        => M.Data.Events.Strikes is { } d ? Math.Min(Math.Min(M.MCap[k] - _mHave[k], M.MCap[k] * dt / d.RefillS), AirPipeHoldsKg(k)) : 0;
+
+    void PipeAir(int k, double kg)
+    {
+        if (kg <= 0) return;
+        _mHave[k] = Math.Min(M.MCap[k], _mHave[k] + kg);
+        _roomsTook[M.MRes[k]] = NewRoomsTookKg(M.MRes[k]) + kg;
     }
 
     /// <summary>Shut room b's air on its way back: what it lacks of each gas and what the tanks hold of that, and how fast it goes in.</summary>
@@ -382,13 +421,15 @@ public sealed partial class Colony
     {
         var m = M; int o2Net = m.SiteNet[m.BSite[b], m.ResO2];
         double o2 = 0, o2Tank = 0, n2 = 0, n2Tank = 0;
+        bool fresh = IsNew(b), queued = false;
         for (int k = 0; k < M.RfBuilding.Length; k++)
         {
             if (M.RfBuilding[k] != b) continue;
-            double lacks = RefillKg(k).Lacks, held = Math.Min(lacks, NetLevelNow(m.DNet[m.RfTankDemand[k]]));
+            double lacks = RefillKg(k).Lacks, held = Math.Min(lacks, TankKgFor(k));
+            queued |= fresh && m.SRes[m.RfStore[k]] == m.ResN2 && WaitsItsTurn(k);
             if (m.SRes[m.RfStore[k]] == m.ResO2) { o2 += lacks; o2Tank += held; } else { n2 += lacks; n2Tank += held; }
         }
-        return new RefillSnap(RoomPa(b) / 1000, SitePa(m.BSite[b]) / 1000, o2, o2Tank, n2, n2Tank, FillKgS(b) * 3600, NetPa(o2Net, m.ResO2) / 1000, (m.Data.Events.Strikes?.RefillFloorPa ?? 0) / 1000);
+        return new RefillSnap(RoomPa(b) / 1000, SitePa(m.BSite[b]) / 1000, o2, o2Tank, n2, n2Tank, FillKgS(b) * 3600, NetPa(o2Net, m.ResO2) / 1000, (fresh ? m.Data.People.Num("new_room_o2_floor_kpa") : (m.Data.Events.Strikes?.RefillFloorPa ?? 0) / 1000)) { New = fresh, Queued = queued };
     }
 
     /// <summary>The air that went into room b last tick (kg/s).</summary>
