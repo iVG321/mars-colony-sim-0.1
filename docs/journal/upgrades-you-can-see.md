@@ -66,3 +66,9 @@ Clean against main (ab3f9e4), `task/people-that-move` and `task/machines-that-mo
 
 `--upgrades all` draws every building with all it can take (view only). `--thumb "smelter+hard_drive+furnace_hood"` shows chosen ones on one building, `!`
 after the kind takes its roof off, `@40` shows them 40% fitted. `--upgrades all --frame-times upgrades` times them.
+
+## Review (cloud), 12-23
+
+- Workshop with the roof off: the motor and the gearbox stood against the near wall and only their tops showed. Moved into the room (`data/upgrades.json`).
+- Checked on main with the moving people and dismantling: both starts to sol 300 with nobody dead, build and save checks pass. Upgrades vanish when
+  their building starts coming apart.
