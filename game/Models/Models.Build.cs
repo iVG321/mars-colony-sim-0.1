@@ -92,18 +92,18 @@ public static partial class Models
         p.Cyl(0.46f * n, 0.32f * n, 0, hubY, 0.36f * n, s.Shell, new Vector3(90, 0, 0), seg: 24);
         p.Cyl(0.47f * n, 0.05f * n, 0, hubY, 0.36f * n, OutOrange, new Vector3(90, 0, 0), seg: 24);
         // the rotor: three blades and the spinner, turning while the turbine runs
-        float hubZ = 0.6f * n;
-        int rotor = p.Parts.Count;
-        p.Ball(0.3f * n, 0, hubY, hubZ, OutBlade);
-        for (int i = 0; i < 3; i++)
+        p.Moving("rotor", new Vector3(0, hubY, 0.6f * n), () =>
         {
-            float a = i * 120f + 15f;
-            var dir = new Vector3(Mathf.Sin(Mathf.DegToRad(a)), Mathf.Cos(Mathf.DegToRad(a)), 0);
-            var mid = new Vector3(0, hubY, hubZ) + dir * (r * 0.5f + 0.15f * n);
-            p.Box(0.5f * n * 0.8f, r, 0.08f * n, mid.X, mid.Y, mid.Z, OutBlade, new Vector3(0, 8, -a));
-            p.Box(0.08f, r * 0.08f, 0.09f * n, mid.X + dir.X * r * 0.44f, mid.Y + dir.Y * r * 0.44f, mid.Z, OutOrange, new Vector3(0, 0, -a));   // the tip mark
-        }
-        p.MakeRotor(rotor, new Vector3(0, hubY, hubZ), 5f / r);   // about 30 turns a minute for a 10 m blade, quicker for a small one
+            p.Ball(0.3f * n, 0, 0, 0, OutBlade);
+            for (int i = 0; i < 3; i++)
+            {
+                float a = i * 120f + 15f;
+                var dir = new Vector3(Mathf.Sin(Mathf.DegToRad(a)), Mathf.Cos(Mathf.DegToRad(a)), 0);
+                var mid = dir * (r * 0.5f + 0.15f * n);
+                p.Box(0.5f * n * 0.8f, r, 0.08f * n, mid.X, mid.Y, 0, OutBlade, new Vector3(0, 8, -a));
+                p.Box(0.08f, r * 0.08f, 0.09f * n, mid.X + dir.X * r * 0.44f, mid.Y + dir.Y * r * 0.44f, 0, OutOrange, new Vector3(0, 0, -a));   // the tip mark
+            }
+        });
         // the converter cabinet at the foot, and the cable to it
         float cx = w / 2 - 0.75f;
         p.Strut(new Vector3(0.12f, 0.25f, 0.1f), new Vector3(cx - 0.3f, 0.2f, 0.25f), 0.03f, s.Dark);

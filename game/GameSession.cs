@@ -905,6 +905,7 @@ public partial class GameSession : Node3D
         bool roofsOff = _rig.ViewDistance < RoofsOffBelowM && _opening is not { RoofsOn: true };
         if (!_roofsPinned && roofsOff != _buildings.Cutaway) _buildings.SetCutaway(roofsOff);
         SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
+        _buildings.Move(_backdrop ? delta : _frozen ? 0 : delta * Math.Min(_live.Speed, 3));
         _buildings.See(); _locks.See();
         FrameTimes.Mark("what is in view");
         _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night, _buildings.Cutaway, _frozen ? 0 : delta * Math.Min(_live.Speed, 10));

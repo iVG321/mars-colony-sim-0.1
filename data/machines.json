@@ -1,0 +1,39 @@
+{
+  "_about": "How machines move (view only: nothing here changes the sim). Read by game/View/Machines.cs; a wrong name stops the game at the start with a line that says which. Ivo: 'I want something that feels alive'. A machine moves only while it really runs, gets going and winds down over a moment, and stands still on pause.",
+  "_machines": "By the model's name in the building's header. Each has groups that run together: 'while' names the converters that drive it (any of them; none named: all of them), or 'by': 'wind' for a rotor (its speed then follows what it makes), or 'use' for a machine a colonist works. 'start_s' and 'stop_s' are the seconds from standing still to full speed and back, 'cycle_s' how long one round of its keys takes.",
+  "_parts": "By the name the model gives its loose part (game/Models). Keys are [share of the cycle, value], eased from one to the next: x y z in metres, rx ry rz in degrees, all in the part's own frame; size 0 to 1; glow 0 to 1 for what is hot. 'turn' is turns a second about x, y and z.",
+  "_fx": "What flies off a part between two shares of the cycle: dust, vapour or sparks, 'per_s' of them, from the spot 'at' in the part's frame.",
+
+  "stands_below": { "value": 0.02, "unit": "1", "status": "lever", "note": "A converter running under this share counts as standing still" },
+  "slowest": { "value": 0.35, "unit": "1", "status": "lever", "note": "A machine on a small share of its power still moves at least this fast: slower looks broken" },
+  "tip_m_s": { "value": 32, "unit": "m/s", "status": "derived", "note": "A rotor's tip speed at 1 W per m2 it sweeps; it grows with the cube root of that, as the wind does. From a tip five times as fast as the wind (the old game's RotorTipSpeedRatio), 0.02 kg/m3 of air and a power coefficient near 0.38" },
+  "most_turns_s": { "value": 0.8, "unit": "1/s", "status": "lever", "note": "No rotor turns faster on screen: quicker flickers" },
+
+  "machines": {
+    "wind_turbine": [
+      { "by": "wind", "start_s": 6, "stop_s": 10, "parts": { "rotor": { "turn": [0, 0, 1] } } }
+    ],
+    "hamster_wheel": [
+      { "start_s": 1.5, "stop_s": 3, "parts": { "wheel": { "turn": [0, 0, 0.18] } } }
+    ],
+    "digger": [
+      {
+        "while": ["Drag bucket"], "start_s": 2, "stop_s": 2.5, "cycle_s": 17,
+        "parts": {
+          "boom": { "ry": [[0, 0], [0.38, 0], [0.58, 36], [0.72, 36], [0.95, 0], [1, 0]], "rz": [[0, 0], [0.34, 0], [0.58, 28], [0.72, 28], [0.95, 0], [1, 0]] },
+          "bucket": {
+            "y": [[0, 0], [0.13, -0.66], [0.27, -0.60], [0.40, 0.25], [0.58, -0.75], [0.72, -0.75], [0.92, 0], [1, 0]],
+            "x": [[0, 0.10], [0.13, 0.10], [0.27, -0.45], [0.40, 0], [0.90, 0], [1, 0.10]],
+            "rz": [[0, 0], [0.09, 22], [0.18, 14], [0.29, -12], [0.40, -6], [0.60, 0], [0.67, 78], [0.73, 78], [0.82, 0], [1, 0]]
+          },
+          "load": { "size": [[0, 0], [0.15, 0], [0.27, 1], [0.62, 1], [0.68, 0], [1, 0]] },
+          "drum": { "rz": [[0, 0], [0.13, 220], [0.27, 200], [0.42, -160], [0.58, 60], [0.72, 60], [0.92, 0], [1, 0]] }
+        },
+        "fx": [
+          { "what": "dust", "part": "bucket", "at": [-0.2, -0.15, 0], "from": 0.12, "to": 0.29, "per_s": 9 },
+          { "what": "dust", "part": "bucket", "at": [-0.3, -0.3, 0], "from": 0.63, "to": 0.70, "per_s": 26 }
+        ]
+      }
+    ]
+  }
+}

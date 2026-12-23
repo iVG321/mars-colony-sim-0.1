@@ -15,7 +15,7 @@ public sealed partial class BuildingLayer : Node3D
 {
     static Shader? _shader;
     static Shader? _siteShader;
-    static readonly Dictionary<(Color?, PartLayer, float, float, bool, Vector4, SiteOf?, Transform3D, int), ShaderMaterial> Materials = new();
+    static readonly Dictionary<(Color?, PartLayer, float, int, bool, Vector4, SiteOf?, Transform3D, int), ShaderMaterial> Materials = new();
 
     sealed class KindSet
     {
@@ -31,6 +31,13 @@ public sealed partial class BuildingLayer : Node3D
         public bool Sealed;
         /// <summary>Those of the kind being built or taken down: drawn with the site version of the shader (SiteOf).</summary>
         public bool Site;
+        // what moves on it (View/Machines.cs): null for a kind that stands still, and for sites
+        public Machines.Group[]? Groups;
+        public Machines.Joint[] Joints = Array.Empty<Machines.Joint>();
+        public int[] JointPart = Array.Empty<int>();      // each joint's place in Parts
+        public Machines.Running[] Running = Array.Empty<Machines.Running>();   // per building
+        public Transform3D[] Worlds = Array.Empty<Transform3D>();
+        public float ReachM, HighM, SweptM;
     }
 
     /// <summary>What the site shader has to know of a kind: the way the work goes along it, its height, and what an upgrade goes over.</summary>
@@ -41,7 +48,7 @@ public sealed partial class BuildingLayer : Node3D
             Aabb box = default;
             foreach (var p in model.Parts) box = box.Size == Vector3.Zero ? p.At * p.Mesh.GetAabb() : box.Merge(p.At * p.Mesh.GetAabb());
             var s = box.Size;
-            var way = s.Y > 1.5f * Mathf.Max(s.X, s.Z) || model.Parts.Any(p => p.Spin != 0) ? Vector3.Up : s.X >= s.Z ? Vector3.Right : Vector3.Back;   // from end to end; a mast from the ground up
+            var way = s.Y > 1.5f * Mathf.Max(s.X, s.Z) || model.Parts.Any(p => p.Moves?.Name == "rotor") ? Vector3.Up : s.X >= s.Z ? Vector3.Right : Vector3.Back;   // from end to end; a mast from the ground up
             return new SiteOf(new Vector4(way.X, way.Y, way.Z, Mathf.Max(0.1f, s.Dot(way))), box.Position.Dot(way), Mathf.Max(0.5f, box.End.Y), old);
         }
     }
@@ -73,6 +80,7 @@ public sealed partial class BuildingLayer : Node3D
             foreach (var (_, node, _) in set.Parts) node.QueueFree();
         _kinds.Clear();
         _site.Clear();
+        _moving.Clear();
         _layout = s.LayoutVersion;
         for (int i = 0; i < s.Buildings.Count; i++)
         {
@@ -105,15 +113,17 @@ public sealed partial class BuildingLayer : Node3D
             foreach (var part in set.Site && old == Vector3.Zero ? set.Model.Parts.Concat(Pad(data.Buildings[set.Kind])) : set.Model.Parts)
             {
                 var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh };
-                var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = Material(part, stencil: part.Layer is PartLayer.Body or PartLayer.Roof ? set.Stencil : Vector4.Zero, site: going) };
+                var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = Material(part, stencil: part.Layer is PartLayer.Body or PartLayer.Roof && part.Moves == null ? set.Stencil : Vector4.Zero, site: going) };
                 if (part.Layer is PartLayer.Window or PartLayer.Lamp or PartLayer.Floor || part.Pad == 1) node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 AddChild(node);
                 var seen = new SeenMesh(mm, part.At);
                 seen.Resize(n);
                 set.Parts.Add((seen, node, part));
             }
+            Loosen(s, set, data.Buildings[set.Kind]);
             WriteBuffers(s, set);
         }
+        foreach (var gone in _running.Keys.Where(id => !_moving.Contains(id)).ToList()) _running.Remove(gone);
         Vents.Clear();
         foreach (var set in _kinds.Values)
             foreach (int i in set.Buildings)
@@ -225,7 +235,85 @@ public sealed partial class BuildingLayer : Node3D
                 }
             }
             if (set.Dirty) WriteBuffers(s, set);
+            if (set.Groups is { } groups)
+                for (int k = 0; k < set.Buildings.Count; k++)
+                    for (int g = 0; g < groups.Length; g++) set.Running[k].Want[g] = Machines.Book.Speed(groups[g], s.Buildings[set.Buildings[k]], set.SweptM);
         }
+    }
+
+    // ---- what moves while its machine runs
+
+    readonly Dictionary<string, Machines.Running> _running = new(StringComparer.Ordinal);   // by building id: a new layout does not set a machine back
+    readonly HashSet<string> _moving = new(StringComparer.Ordinal);
+    Transform3D[] _moved = Array.Empty<Transform3D>(), _drawn = Array.Empty<Transform3D>();
+    float[] _glow = Array.Empty<float>();
+
+    /// <summary>Ties a kind's loose parts to their rules (data/machines.json).</summary>
+    void Loosen(ColonySnapshot s, KindSet set, BuildingDef def)
+    {
+        if (set.Site || Machines.Book.Of(def.Model) is not { } groups) return;
+        set.JointPart = Enumerable.Range(0, set.Parts.Count).Where(i => set.Parts[i].Part.Moves != null).ToArray();
+        set.Joints = Machines.Tie(set.JointPart.Select(i => set.Parts[i].Part.Moves!).ToList(), groups, def.Model);
+        set.Groups = groups;
+        set.SweptM = (float)(def.Parts.FirstOrDefault(p => p.Type == PartType.Generator && p.Law == "wind")?.Get("rotor_radius_m", 0) ?? 0);
+        set.ReachM = new Vector2((float)def.FootprintW, (float)def.FootprintD).Length() / 2 + set.SweptM; set.HighM = HeightOfKind(set.Kind) + set.SweptM;
+        set.Worlds = set.Buildings.Select(i => WorldOf(s.Buildings[i])).ToArray();
+        set.Running = set.Buildings.Select(i =>
+        {
+            string id = s.Buildings[i].Id;
+            _moving.Add(id);
+            if (!_running.TryGetValue(id, out var run) || run.Want.Length != groups.Length) _running[id] = run = new Machines.Running(groups, id);
+            run.Posed = false;
+            return run;
+        }).ToArray();
+        if (_moved.Length < set.Joints.Length) { _moved = new Transform3D[set.Joints.Length]; _drawn = new Transform3D[set.Joints.Length]; _glow = new float[set.Joints.Length]; }
+    }
+
+    /// <summary>What flew off a machine this frame: where, which way is out of it, how many a second.</summary>
+    public readonly List<(Machines.Spray What, Vector3 At, float PerS)> Sprays = new();
+
+    /// <summary>Once a frame, before See: every machine runs on, and those in view are drawn where they have come to. dt: view seconds, 0 on pause.</summary>
+    public void Move(double dt)
+    {
+        Sprays.Clear();
+        foreach (var set in _kinds.Values)
+        {
+            if (set.Groups is not { } groups) continue;
+            bool wrote = false;
+            for (int k = 0; k < set.Running.Length; k++)
+            {
+                var run = set.Running[k];
+                if (!run.Step(groups, (float)dt) && run.Posed) continue;
+                ref var world = ref set.Worlds[k];
+                if (!SeenMesh.Sees(world.Origin, set.ReachM, set.HighM)) { run.Posed = false; continue; }
+                run.Posed = wrote = true;
+                Machines.Pose(set.Joints, groups, run, _moved, _drawn, _glow);
+                for (int j = 0; j < set.Joints.Length; j++)
+                {
+                    var (mesh, _, part) = set.Parts[set.JointPart[j]];
+                    PutAt(mesh.All, k * 16, world * _drawn[j]);
+                    if (part.Moves!.Hot) mesh.All[k * 16 + 12] = _glow[j];
+                }
+                if (dt > 0)
+                    for (int g = 0; g < groups.Length; g++)
+                        foreach (var fx in groups[g].Sprays)
+                        {
+                            float u = run.Share(groups, g);
+                            if (run.Speed[g] <= 0 || u < fx.From || u > fx.To) continue;
+                            for (int j = 0; j < set.Joints.Length; j++)
+                                if (set.Joints[j].Hinge.Name == fx.Part) Sprays.Add((fx.What, world * (_drawn[j] * fx.At), fx.PerS * Mathf.Min(1, run.Speed[g])));
+                        }
+            }
+            if (wrote) foreach (int i in set.JointPart) set.Parts[i].Mesh.Changed();
+        }
+    }
+
+    static void PutAt(float[] buf, int o, Transform3D xf)
+    {
+        var bs = xf.Basis;
+        buf[o + 0] = bs.Column0.X; buf[o + 1] = bs.Column1.X; buf[o + 2] = bs.Column2.X; buf[o + 3] = xf.Origin.X;
+        buf[o + 4] = bs.Column0.Y; buf[o + 5] = bs.Column1.Y; buf[o + 6] = bs.Column2.Y; buf[o + 7] = xf.Origin.Y;
+        buf[o + 8] = bs.Column0.Z; buf[o + 9] = bs.Column1.Z; buf[o + 10] = bs.Column2.Z; buf[o + 11] = xf.Origin.Z;
     }
 
     /// <summary>Per building of the snapshot the layer was built from: how brightly its lights fall on the ground round it (0 to 1).</summary>
@@ -267,14 +355,12 @@ public sealed partial class BuildingLayer : Node3D
                 if (rise <= 0) world = world * new Transform3D(Basis.FromScale(Vector3.Zero), Vector3.Zero);   // its ground is not level yet
                 var xf = world * part.At;
                 int o = k * 16;
-                var bs = xf.Basis;
-                buf[o + 0] = bs.Column0.X; buf[o + 1] = bs.Column1.X; buf[o + 2] = bs.Column2.X; buf[o + 3] = xf.Origin.X;
-                buf[o + 4] = bs.Column0.Y; buf[o + 5] = bs.Column1.Y; buf[o + 6] = bs.Column2.Y; buf[o + 7] = xf.Origin.Y;
-                buf[o + 8] = bs.Column0.Z; buf[o + 9] = bs.Column1.Z; buf[o + 10] = bs.Column2.Z; buf[o + 11] = xf.Origin.Z;
-                buf[o + 12] = set.State[k * 4]; buf[o + 13] = set.State[k * 4 + 1] + 2 * ((k + 1) % 100); buf[o + 14] = set.Site ? rise : set.State[k * 4 + 2]; buf[o + 15] = (float)s.Buildings[set.Buildings[k]].Z;
+                PutAt(buf, o, xf);
+                buf[o + 12] = part.Moves is { Hot: true } ? 0 : set.State[k * 4]; buf[o + 13] = set.State[k * 4 + 1] + 2 * ((k + 1) % 100); buf[o + 14] = set.Site ? rise : set.State[k * 4 + 2]; buf[o + 15] = (float)s.Buildings[set.Buildings[k]].Z;
             }
             mm.Changed();
         }
+        foreach (var run in set.Running) run.Posed = false;   // its loose parts were put back where they rest
         set.Dirty = false;
     }
 
@@ -374,7 +460,8 @@ public sealed partial class BuildingLayer : Node3D
     /// <param name="stateful">False for models drawn with no building state behind them (crates, ships, hanging suits).</param>
     static ShaderMaterial Material(ModelPart part, bool stateful = true, Vector4 stencil = default, SiteOf? site = null)
     {
-        var key = (part.Colour, part.Layer, part.Surface, part.Spin, stateful, stencil, site, site == null ? default : part.At, part.Pad);
+        bool hot = part.Moves is { Hot: true }, rotor = part.Moves?.Name == "rotor";
+        var key = (part.Colour, part.Layer, part.Surface, part.Moves == null ? 0 : hot ? 2 : rotor ? 3 : 1, stateful, stencil, site, site == null ? default : part.At, part.Pad);
         if (Materials.TryGetValue(key, out var m)) return m;
         if (part.Pad == 1) return Materials[key] = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/pad.gdshader"), RenderPriority = -2 };
         _shader ??= GD.Load<Shader>("res://art/shaders/parts.gdshader");
@@ -394,7 +481,9 @@ public sealed partial class BuildingLayer : Node3D
         m.SetShaderParameter("body", part.Layer is PartLayer.Body or PartLayer.Roof ? 1f : 0f);
         m.SetShaderParameter("inside", part.Layer == PartLayer.Floor ? 1f : 0f);
         m.SetShaderParameter("stateful", stateful ? 1f : 0f);
-        m.SetShaderParameter("spin", part.Spin);
+        m.SetShaderParameter("loose", part.Moves != null ? 1f : 0f);
+        m.SetShaderParameter("hot", hot ? 1f : 0f);
+        m.SetShaderParameter("hoisted", rotor ? 1f : 0f);
         m.SetShaderParameter("stencil", stencil);
         Materials[key] = m;
         return m;
@@ -412,7 +501,7 @@ public sealed partial class BuildingLayer : Node3D
         {
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh, InstanceCount = 1 };
             mm.SetInstanceTransform(0, part.At);
-            mm.SetInstanceCustomData(0, new Color(0, 1, def == null ? 0 : built, 0));
+            mm.SetInstanceCustomData(0, new Color(part.Moves is { Hot: true } ? 1 : 0, 1, def == null ? 0 : built, 0));
             root.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = Material(part, site: site) });
         }
         return root;

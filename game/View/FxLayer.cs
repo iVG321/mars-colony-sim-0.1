@@ -92,11 +92,26 @@ public sealed partial class FxLayer : Node3D
                 {
                     if (i >= s.Buildings.Count || at.DistanceSquaredTo(focus) > reach2) continue;
                     var b = s.Buildings[i];
-                    if (b.Off || b.WornOut || b.Work != null || b.PowerW <= 1 || b.Run < 0.05) continue;
-                    float hard = (float)Math.Clamp(b.Run, 0.2, 1);
+                    if (b.Off || b.WornOut || b.Work != null || b.PowerW <= 1) continue;
+                    double run = b.Parts.Count == 0 ? b.Run : 0;   // any of its lines at work: a valve that stands shut does not stop the furnace's smoke
+                    foreach (var line in b.Parts) run = Math.Max(run, line.Run);
+                    if (run < 0.05) continue;
+                    float hard = (float)Math.Clamp(run, 0.2, 1);
                     if (R(0, 1) > 0.4f + 0.6f * hard) continue;
                     // hot gas into 6 mbar: it leaves fast, spreads wide and is gone
                     Add(What.Vapour, at, new Vector3(R(0.15f, 0.5f), R(1.3f, 2.1f), R(-0.2f, 0.15f)), R(1.4f, 2.6f), 0.10f + bore * 0.9f, R(0.4f, 0.75f), 0.13f + 0.13f * hard);
+                }
+            }
+            // what the machines throw up as they work (data/machines.json, fx)
+            foreach (var (what, at, perS) in buildings.Sprays)
+            {
+                if (at.DistanceSquaredTo(focus) > reach2) continue;
+                for (float due = perS * (float)Math.Min(dt, 0.1); due > 0; due--)
+                {
+                    if (due < 1 && R(0, 1) > due) break;
+                    if (what == Machines.Spray.Dust) Add(What.Dust, at + new Vector3(R(-0.25f, 0.25f), R(-0.1f, 0.1f), R(-0.25f, 0.25f)), new Vector3(R(-0.4f, 0.4f), R(-0.5f, 0.3f), R(-0.4f, 0.4f)), R(1.4f, 2.8f), R(0.16f, 0.32f), R(0.25f, 0.5f), R(0.16f, 0.30f));
+                    else if (what == Machines.Spray.Vapour) Add(What.Vapour, at, new Vector3(R(-0.3f, 0.3f), R(0.5f, 1.2f), R(-0.3f, 0.3f)), R(0.6f, 1.3f), R(0.08f, 0.16f), R(0.4f, 0.8f), R(0.14f, 0.26f));
+                    else Add(What.Spark, at, new Vector3(R(-1.3f, 1.3f), R(0.4f, 2.2f), R(-1.3f, 1.3f)), R(0.35f, 0.9f), R(0.014f, 0.03f), 0, 1f);
                 }
             }
             _sparkDue -= dt;

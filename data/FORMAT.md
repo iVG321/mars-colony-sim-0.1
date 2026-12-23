@@ -294,3 +294,7 @@ A drive part with `"needs_track": 1` hauls by itself only where ground of `track
 `track_gap_m` (the first `track_yard_m` from the pad are free), and keeps to it (`offtrack_cost`). It has no `work_seat`, drives on through a
 flare, stops for a dust storm, and picks hauls before the driven ones. `"at_night": 1` keeps it driving in the dark; a cargo part's own `"haul_trigger"` overrides the rule.
 - Cargo aboard is in the mass ledger; loaded minus tipped must equal what rides in trailers every tick.
+
+## machines.json
+
+How machines, rovers and airlocks move (view only): which loose part of a model turns, slides or glows over its cycle, and which converter has to run for it. Its own `_` lines explain every key. Read by `game/View/Machines.cs`; a wrong name stops the game at the start with a line that says which. `docs/journal/machines-that-move.md`.
