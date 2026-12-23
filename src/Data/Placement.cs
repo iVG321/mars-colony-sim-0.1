@@ -30,6 +30,9 @@ public readonly record struct PlaceCheck(PlaceProblem Problem, string? BlockerId
 /// <summary>Ground levelled for a building: its footprint (sim metres) and the height it stands at (m).</summary>
 public readonly record struct LevelPad(double X0, double Y0, double X1, double Y1, double Z)
 {
+    /// <summary>The shape itself when the building stands at an angle; X0 to Y1 is then the upright box round it. Null: it is that box.</summary>
+    public TurnedBox? Shape { get; init; }
+    public static LevelPad Under(in TurnedBox b, double z) => new(b.X - b.Ex, b.Y - b.Ey, b.X + b.Ex, b.Y + b.Ey, z) { Shape = b.Square ? null : b };
     /// <summary>How much of the levelling is done, for a view that shows it happen (the sim counts a pad whole from the order).</summary>
     public double Share { get; init; } = 1;
 }
@@ -44,7 +47,8 @@ public readonly record struct LevelWork(double Z, double SoilM3, int Rocks, doub
 /// exceptions: buildings whose docks meet may touch there, and that pair is exempt from the rings; panels of one row group turned the same
 /// way keep the row's own gaps (Clearance.Row). A pressurised kind must dock to
 /// a pressurised building (its air joins theirs), unless it is the first room. Footprints never overlap.
-/// Turns are clockwise in degrees, multiples of 90; x east, y north, metres.
+/// Turns are clockwise in degrees, any angle; gaps are measured on the turned shape (TurnedBox), not on an upright box round it. x east,
+/// y north, metres.
 /// </summary>
 public static class Placement
 {
@@ -52,15 +56,23 @@ public static class Placement
 
     public static bool Turned(double rot) => ((int)Math.Round(rot / 90.0) & 1) == 1;
 
-    /// <summary>Half extents after the turn.</summary>
-    public static (double Hx, double Hy) Half(BuildingDef d, double rot)
-        => Turned(rot) ? (d.FootprintD / 2, d.FootprintW / 2) : (d.FootprintW / 2, d.FootprintD / 2);
+    /// <summary>A turn as it is kept: 0 up to 360, and square on when it is as good as square.</summary>
+    public static double Turn360(double rot)
+    {
+        double q = Math.Round(rot / 90.0) * 90;
+        if (Math.Abs(rot - q) < 0.01) rot = q;
+        rot = (rot % 360 + 360) % 360;
+        return rot >= 360 ? 0 : rot;
+    }
+
+    /// <summary>Half extents after the turn, along the map's axes: of the upright box round it.</summary>
+    public static (double Hx, double Hy) Half(BuildingDef d, double rot) { var b = TurnedBox.Of(d, 0, 0, rot); return (b.Ex, b.Ey); }
 
     /// <summary>A point in the kind's own frame (before the turn), turned clockwise by rot, about the centre.</summary>
     public static (double X, double Y) Turn(double px, double py, double rot)
     {
-        double r = Math.Round(rot / 90.0) * Math.PI / 2;
-        double c = Math.Round(Math.Cos(r)), s = Math.Round(Math.Sin(r));
+        double r = rot * Math.PI / 180, c = Math.Cos(r), s = Math.Sin(r);
+        if (Math.Abs(rot - Math.Round(rot / 90.0) * 90) < 1e-7) { c = Math.Round(c); s = Math.Round(s); }
         return (px * c + py * s, -px * s + py * c);
     }
 
@@ -82,21 +94,12 @@ public static class Placement
         }
     }
 
-    /// <summary>The gap between two footprints (0 when they touch); negative overlap is reported as overlap.</summary>
-    static (double Gap, bool Overlap) Gap(double x, double y, double hx, double hy, double ox, double oy, double ohx, double ohy)
-    {
-        double dx = Math.Abs(x - ox) - (hx + ohx), dy = Math.Abs(y - oy) - (hy + ohy);
-        if (dx < -Eps && dy < -Eps) return (0, true);
-        double gx = Math.Max(0, dx), gy = Math.Max(0, dy);
-        return (Math.Sqrt(gx * gx + gy * gy), false);
-    }
-
     static bool Docked(BuildingDef a, double ax, double ay, double arot, BuildingDef b, double bx, double by, double brot)
     {
         if (a.Docks.Count == 0 || b.Docks.Count == 0) return false;
         foreach (var p in Docks(a, ax, ay, arot))
             foreach (var q in Docks(b, bx, by, brot))
-                if (Math.Abs(p.X - q.X) < DockTouch && Math.Abs(p.Y - q.Y) < DockTouch && p.Nx * q.Nx + p.Ny * q.Ny < -0.5) return true;
+                if (Math.Abs(p.X - q.X) < DockTouch && Math.Abs(p.Y - q.Y) < DockTouch && p.Nx * q.Nx + p.Ny * q.Ny < -0.99) return true;
         return false;
     }
 
@@ -145,7 +148,7 @@ public static class Placement
             }
             return under != null && busy == null ? PlaceCheck.Fine : new PlaceCheck(PlaceProblem.NotOver, under != null ? busy : null, d.Upgrades, 0, 0);
         }
-        var (hx, hy) = Half(d, rot);
+        var me = TurnedBox.Of(d, x, y, rot);
         bool onGround = OnGround(d, x, y, rot, ground);
         bool anyRoom = false, dockedToRoom = false, near = d.NearKind == null;
         PlaceCheck worst = PlaceCheck.Fine, yard = PlaceCheck.Fine;
@@ -154,12 +157,12 @@ public static class Placement
         {
             if (!data.Buildings.TryGetValue(o.Kind, out var od)) continue;
             if (od.Pressurised) anyRoom = true;
-            var (ohx, ohy) = Half(od, o.Rot);
-            if (!near && o.Kind == d.NearKind && Gap(x, y, hx, hy, o.X, o.Y, ohx, ohy).Gap <= d.NearM + Eps) near = true;
+            var it = TurnedBox.Of(od, o.X, o.Y, o.Rot);
+            if (!near && o.Kind == d.NearKind && me.GapTo(it).Gap <= d.NearM + Eps) near = true;
             // a quick reject: far beyond the largest ring either could have
-            double reach = hx + ohx + hy + ohy + Math.Max(Math.Max(Ring(d), Ring(od)), Math.Max(YardM(d), YardM(od)));
+            double reach = me.Ex + it.Ex + me.Ey + it.Ey + Math.Max(Math.Max(Ring(d), Ring(od)), Math.Max(YardM(d), YardM(od)));
             if (Math.Abs(x - o.X) > reach || Math.Abs(y - o.Y) > reach) continue;
-            var (gap, overlap) = Gap(x, y, hx, hy, o.X, o.Y, ohx, ohy);
+            var (gap, overlap) = me.GapTo(it);
             if (overlap) return new PlaceCheck(PlaceProblem.Overlap, o.Id, o.Kind, 0, 0);
             if (Docked(d, x, y, rot, od, o.X, o.Y, o.Rot))
             {
@@ -167,11 +170,11 @@ public static class Placement
                 continue;
             }
             // vehicles back out of a pad's mouth and turn there: neither may close the other's yard
-            if (yard.Ok && InYard(d, x, y, rot, o.X, o.Y, ohx, ohy)) yard = new PlaceCheck(PlaceProblem.Yard, o.Id, o.Kind, YardM(d), 0);
-            if (yard.Ok && InYard(od, o.X, o.Y, o.Rot, x, y, hx, hy)) yard = new PlaceCheck(PlaceProblem.InYard, o.Id, o.Kind, YardM(od), 0);
+            if (yard.Ok && InYard(d, x, y, rot, it)) yard = new PlaceCheck(PlaceProblem.Yard, o.Id, o.Kind, YardM(d), 0);
+            if (yard.Ok && InYard(od, o.X, o.Y, o.Rot, me)) yard = new PlaceCheck(PlaceProblem.InYard, o.Id, o.Kind, YardM(od), 0);
             bool same = o.Kind == kind;
             double need = Math.Max(d.Clearance.Against(od, same), od.Clearance.Against(d, same));
-            if (Row(d, rot, od, o.Rot) is { } row) (need, gap) = InRow(row, Turned(rot), x - o.X, y - o.Y, hx + ohx, hy + ohy);
+            if (Row(d, rot, od, o.Rot) is { } row) (need, gap) = InRow(row, rot, x - o.X, y - o.Y, d, od, o.Rot);
             if (gap < need - Eps && need - gap > worstShort)
             {
                 worstShort = need - gap;
@@ -190,19 +193,17 @@ public static class Placement
 
     /// <summary>Does the footprint at (ox, oy) reach into the yard of a pad of kind d standing at (x, y, rot)? Its mouth is the south edge
     /// before the turn; the yard is as wide as the pad.</summary>
-    static bool InYard(BuildingDef d, double x, double y, double rot, double ox, double oy, double ohx, double ohy)
+    static bool InYard(BuildingDef d, double x, double y, double rot, in TurnedBox o)
     {
         double yard = YardM(d);
         if (yard <= 0) return false;
         var (cx, cy) = Turn(0, -(d.FootprintD + yard) / 2, rot);
-        var (hx, hy) = Turned(rot) ? (yard / 2, d.FootprintW / 2) : (d.FootprintW / 2, yard / 2);
-        return Gap(x + cx, y + cy, hx, hy, ox, oy, ohx, ohy).Overlap;
+        return TurnedBox.Of(x + cx, y + cy, d.FootprintW / 2, yard / 2, rot).GapTo(o).Overlap;
     }
 
-    /// <summary>The gap between two standing footprints, edge to edge (m).</summary>
-    public static double GapBetween(double x, double y, double hx, double hy, double ox, double oy, double ohx, double ohy) => Gap(x, y, hx, hy, ox, oy, ohx, ohy).Gap;
-
-    static bool SameTurn(double a, double b) => ((int)Math.Round((a - b) / 90.0) & 3) == 0;
+    static bool SameTurn(double a, double b) => Math.Abs(Math.IEEERemainder(a - b, 360)) < 0.01;
+    /// <summary>Do two turns differ by whole quarter turns: are their walls parallel?</summary>
+    public static bool Parallel(double a, double b) => Math.Abs(Math.IEEERemainder(a - b, 90)) < 0.01;
 
     /// <summary>The building of the kind an upgrade improves nearest to (x, y), with nothing on its spot yet, within reach (m); null for none.</summary>
     public static Footprint? UpgradeSpot(GameData data, string kind, double x, double y, IReadOnlyList<Footprint> others, double reach)
@@ -223,15 +224,16 @@ public static class Placement
     /// <summary>The gaps two panels keep as neighbours in rows: the wider of the two kinds', or null when they are no such pair.</summary>
     static RowGap? Row(BuildingDef a, double arot, BuildingDef b, double brot)
         => a.Clearance.Row is { } p && b.Clearance.Row is { } q && p.Group == q.Group
-            && (Turned(arot) == Turned(brot) || Math.Max(p.SideM, q.SideM) == Math.Max(p.EndM, q.EndM))
+            && Parallel(arot, brot) && (Turned(arot - brot) == false || Math.Max(p.SideM, q.SideM) == Math.Max(p.EndM, q.EndM))
             ? new RowGap(p.Group, Math.Max(p.SideM, q.SideM), Math.Max(p.EndM, q.EndM)) : null;
 
-    /// <summary>The gap a pair in rows needs and has, the way it is nearer to fitting: along the row, or across the path between rows.
-    /// (sx, sy): the sum of their half extents.</summary>
-    static (double Need, double Gap) InRow(RowGap row, bool turned, double dx, double dy, double sx, double sy)
+    /// <summary>The gap a pair in rows needs and has, the way it is nearer to fitting: along the row, or across the path between rows, both
+    /// measured in the row's own frame. (dx, dy): from one centre to the other.</summary>
+    static (double Need, double Gap) InRow(RowGap row, double rot, double dx, double dy, BuildingDef d, BuildingDef od, double orot)
     {
-        double gx = Math.Abs(dx) - sx, gy = Math.Abs(dy) - sy;
-        var (side, end) = turned ? (gy, gx) : (gx, gy);
+        var (lx, ly) = Turn(dx, dy, -rot);
+        bool across = Turned(orot - rot);
+        double side = Math.Abs(lx) - (d.FootprintW + (across ? od.FootprintD : od.FootprintW)) / 2, end = Math.Abs(ly) - (d.FootprintD + (across ? od.FootprintW : od.FootprintD)) / 2;
         return row.SideM - side <= row.EndM - end ? (row.SideM, Math.Max(0, side)) : (row.EndM, Math.Max(0, end));
     }
 
@@ -240,11 +242,12 @@ public static class Placement
     public static bool KeptClear(GameData data, BuildingDef d, double rot, Footprint o, double px, double py)
     {
         if (!data.Buildings.TryGetValue(o.Kind, out var od)) return false;
-        var (hx, hy) = Half(od, o.Rot);
-        double gx = Math.Max(0, Math.Abs(px - o.X) - hx), gy = Math.Max(0, Math.Abs(py - o.Y) - hy);
+        var it = TurnedBox.Of(od, o.X, o.Y, o.Rot);
+        var (lx, ly) = it.Local(px, py);
+        double gx = Math.Max(0, Math.Abs(lx) - it.Hx), gy = Math.Max(0, Math.Abs(ly) - it.Hy);
         if (Row(d, rot, od, o.Rot) is { } row)
         {
-            var (side, end) = Turned(rot) ? (gy, gx) : (gx, gy);
+            var (side, end) = Turned(o.Rot) ? (gy, gx) : (gx, gy);
             return side < row.SideM - Eps && end < row.EndM - Eps;
         }
         bool same = o.Kind == d.Id;
@@ -308,7 +311,7 @@ public static class Placement
             if (!data.Buildings.TryGetValue(o.Kind, out var od) || od.Docks.Count == 0) continue;
             foreach (var q in Docks(od, o.X, o.Y, o.Rot))
                 foreach (var p in Docks(d, 0, 0, rot))
-                    if (!(p.Nx * q.Nx + p.Ny * q.Ny > -0.5)) yield return (q.X - p.X, q.Y - p.Y, q.X, q.Y);
+                    if (p.Nx * q.Nx + p.Ny * q.Ny < -0.99) yield return (q.X - p.X, q.Y - p.Y, q.X, q.Y);
         }
     }
 

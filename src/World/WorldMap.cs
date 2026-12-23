@@ -201,15 +201,16 @@ public sealed class WorldMap
             }
     }
 
-    /// <summary>Rubble cells (talus, rock fields) with their middle in a box of sim metres, not yet levelled.</summary>
-    public int RubbleCells(double x0, double y0, double x1, double y1, Land land)
+    /// <summary>Rubble cells (talus, rock fields) under a building's shape (sim metres), not yet levelled.</summary>
+    public int RubbleCells(TurnedBox box, Land land)
     {
+        double x0 = box.X - box.Ex, y0 = box.Y - box.Ey, x1 = box.X + box.Ex, y1 = box.Y + box.Ey;
         int n = 0;
         int i0 = Math.Max(0, (int)Math.Floor((x0 - X0) / CellM)), i1 = Math.Min(W - 1, (int)Math.Floor((x1 - X0) / CellM));
         int j0 = Math.Max(0, (int)Math.Floor((Y1 - y1) / CellM)), j1 = Math.Min(D - 1, (int)Math.Floor((Y1 - y0) / CellM));
         for (int j = j0; j <= j1; j++)
             for (int i = i0; i <= i1; i++)
-                if (Rubble[i + j * W] && !land.Levelled(X0 + (i + 0.5) * CellM, Y1 - (j + 0.5) * CellM)) n++;
+                if (Rubble[i + j * W] && (box.Square || box.Holds(X0 + (i + 0.5) * CellM, Y1 - (j + 0.5) * CellM)) && !land.Levelled(X0 + (i + 0.5) * CellM, Y1 - (j + 0.5) * CellM)) n++;
         return n;
     }
 

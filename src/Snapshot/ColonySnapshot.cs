@@ -17,7 +17,7 @@ public sealed record BuildingSnap(
     double Run, bool WornOut, double PowerW,
     IReadOnlyList<PartRunSnap> Parts)
 {
-    /// <summary>Centre in world metres (x east, y north), turn in degrees, half extents after the turn.</summary>
+    /// <summary>Centre in world metres (x east, y north), turn in degrees, half sizes of the upright box round it.</summary>
     public double X { get; init; }
     public double Y { get; init; }
     /// <summary>The level its ground was made to (m): 0 on the flat build zone.</summary>
@@ -25,6 +25,8 @@ public sealed record BuildingSnap(
     public double RotDeg { get; init; }
     public double HalfX { get; init; }
     public double HalfY { get; init; }
+    /// <summary>Its shape on the ground as it stands, at its angle.</summary>
+    public MarsColony.Data.TurnedBox Box { get; init; }
     public bool Indoor { get; init; }
     /// <summary>An airlock: its suitport bank now. Null for anything else.</summary>
     public LockSnap? Lock { get; init; }

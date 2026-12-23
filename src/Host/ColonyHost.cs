@@ -73,7 +73,7 @@ public sealed class ColonyHost
         {
             if (_land is { } l && l.Map == world && _landVersion == s.LayoutVersion) return l;
             _landVersion = s.LayoutVersion;
-            return _land = new Land(world, s.OldPads.Concat(s.Buildings.Select(b => new LevelPad(b.X - b.HalfX, b.Y - b.HalfY, b.X + b.HalfX, b.Y + b.HalfY, b.Z))));
+            return _land = new Land(world, s.OldPads.Concat(s.Buildings.Select(b => LevelPad.Under(b.Box, b.Z))));
         }
     }
     static readonly object _landGate = new();

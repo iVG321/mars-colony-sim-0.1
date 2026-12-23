@@ -45,7 +45,8 @@ internal sealed class Model
     public readonly int[] BVolume;      // its air volume's heat index, -1 if none
     public readonly int[] BCools;  // a radiator panel: the building whose waste heat it sheds (-1: none in reach, or not a panel)
     public readonly int[] GPanels; // per generator: radiator panels standing that shed for it
-    public readonly double[] BX, BY, BRot, BHalfX, BHalfY; // centre in world metres; half extents after the turn
+    public readonly double[] BX, BY, BRot, BHalfX, BHalfY; // centre in world metres; half sizes of the upright box round it
+    public readonly TurnedBox[] BBox;   // its shape as it stands, at its angle
     public readonly double[] BOpen, BShutIn; // a home's view from its windows: the share open (NaN: no windows), and how shut in it feels, 0 to 1 (Outlook.cs)
     public readonly bool[] BIndoor;     // has an air volume: a pressurised room
     public readonly bool[] BSwitchable; // has something a switch turns off (a converter, a generator, a place or a special)
@@ -360,7 +361,7 @@ internal sealed class Model
         var vRad = new List<double>(); var vEps = new List<double>(); var vApp = new List<double>(); var vPump = new List<double>();
         var wpB = new List<int>(); var wpName = new List<string>(); var wpKey = new List<string>(); var wpLife = new List<double>(); var wpSp = new List<double>(); var wpRep = new List<double>();
         var panels = new List<(int B, string Serves, double Reach, double ShedW)>();
-        var bX = new List<double>(); var bY = new List<double>(); var bRot = new List<double>(); var bHx = new List<double>(); var bHy = new List<double>();
+        var bX = new List<double>(); var bY = new List<double>(); var bRot = new List<double>(); var bHx = new List<double>(); var bHy = new List<double>(); var bBox = new List<TurnedBox>();
         var bIndoor = new List<bool>(); var bField = new List<bool>(); var bFieldOf = new List<string>(); var bSwitch = new List<bool>(); var bAirlock = new List<int>();
         var bState = new List<byte>(); var bWork = new List<int>(); var bTend = new List<int>();
         var wB = new List<int>(); var wS = new List<int>(); var wSeats = new List<int>(); var wM0 = new List<int>(); var wM1 = new List<int>();
@@ -413,8 +414,8 @@ internal sealed class Model
                 bId.Add(pb.Id); bKind.Add(def.Id); bDef.Add(def); bFits.Add(pb.FitList); bName.Add(def.Name); bSite.Add(s); bBand.Add(standing ? famBand : construction);
                 bState.Add(pb.State);
                 bX.Add(pb.X); bY.Add(pb.Y); bRot.Add(pb.Rot);
-                var (hx, hy) = Placement.Half(def, pb.Rot);
-                bHx.Add(hx); bHy.Add(hy);
+                var box = TurnedBox.Of(def, pb.X, pb.Y, pb.Rot);
+                bBox.Add(box); bHx.Add(box.Ex); bHy.Add(box.Ey);
                 bIndoor.Add(standing && def.Pressurised);
                 bSwitch.Add(standing && (def.Special != null || def.Parts.Any(p => p.Type is PartType.Converter or PartType.Generator or PartType.Place)));
                 bAirlock.Add(standing && def.Special?.Kind == "airlock" ? aB.Count : -1);
@@ -764,7 +765,7 @@ internal sealed class Model
             {
                 int o = gB[g];
                 if (bKind[o] != serves || bSite[o] != bSite[pb] || gTr[g] <= 0) continue;
-                double gap = Placement.GapBetween(bX[pb], bY[pb], bHx[pb], bHy[pb], bX[o], bY[o], bHx[o], bHy[o]);
+                double gap = bBox[pb].GapTo(bBox[o]).Gap;
                 if (gap > reach + 1e-6) continue;
                 bool full = gRadW[g] >= gW[g] * gTr[g];
                 if (best >= 0 && (full, gap).CompareTo((bestFull, bestGap)) >= 0) continue;
@@ -782,7 +783,7 @@ internal sealed class Model
         VRadM2 = vRad.ToArray(); VEps = vEps.ToArray(); VApproach = vApp.ToArray(); VPumpW = vPump.ToArray();
         WpBuilding = wpB.ToArray(); WpName = wpName.ToArray(); WpKey = wpKey.ToArray(); WpLifeS = wpLife.ToArray(); WpSparesKg = wpSp.ToArray(); WpRepairS = wpRep.ToArray();
         CommonRepairKg = WpSparesKg.Length > 0 ? WpSparesKg.GroupBy(x => x).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).First().Key : 0;
-        BX = bX.ToArray(); BY = bY.ToArray(); BRot = bRot.ToArray(); BHalfX = bHx.ToArray(); BHalfY = bHy.ToArray();
+        BX = bX.ToArray(); BY = bY.ToArray(); BRot = bRot.ToArray(); BHalfX = bHx.ToArray(); BHalfY = bHy.ToArray(); BBox = bBox.ToArray();
         BIndoor = bIndoor.ToArray(); BSwitchable = bSwitch.ToArray(); BAirlock = bAirlock.ToArray();
         BState = bState.ToArray(); BWork = bWork.ToArray(); BTend = bTend.ToArray();
         BOpen = new double[BId.Length]; BShutIn = new double[BId.Length];
@@ -1084,14 +1085,16 @@ internal sealed class Model
             for (int b = 0; b < BId.Length; b++)
             {
                 if (b == lb || !BIndoor[b] || BAirlock[b] >= 0 || BSite[b] != ASite[a]) continue;
-                double gx = Math.Max(0, Math.Abs(BX[b] - BX[lb]) - BHalfX[b] - BHalfX[lb]), gy = Math.Max(0, Math.Abs(BY[b] - BY[lb]) - BHalfY[b] - BHalfY[lb]);
-                double g = gx * gx + gy * gy;
+                double g = BBox[b].GapTo(BBox[lb]).Gap;
                 if (g < best) { best = g; room = b; }
             }
-            double dx = room >= 0 ? BX[lb] - BX[room] : 1, dy = room >= 0 ? BY[lb] - BY[room] : 0;
-            // the side of the room it sits off: the axis on which the two footprints do not overlap
-            bool alongX = room < 0 || Math.Abs(dx) - BHalfX[room] - BHalfX[lb] > Math.Abs(dy) - BHalfY[room] - BHalfY[lb];
-            if (alongX) { AOutX[a] = dx >= 0 ? 1 : -1; AOutY[a] = 0; } else { AOutX[a] = 0; AOutY[a] = dy >= 0 ? 1 : -1; }
+            var at0 = BBox[lb];
+            // the side of the room it sits off, in the room's own frame: the direction in which the two footprints do not overlap
+            var by = room >= 0 ? BBox[room] : at0;
+            var (dx, dy) = room >= 0 ? by.Local(at0.X, at0.Y) : (1, 0);
+            var (rx, ry) = by.Reach(at0);
+            bool alongX = room < 0 || Math.Abs(dx) - by.Hx - rx > Math.Abs(dy) - by.Hy - ry;
+            (AOutX[a], AOutY[a]) = alongX ? by.Out(dx >= 0 ? 1 : -1, 0) : by.Out(0, dy >= 0 ? 1 : -1);
         }
         var outCount = new int[S + 1];
         double ride = data.VehicleRules?.Need("ride_beyond_m") ?? double.PositiveInfinity;
@@ -1158,7 +1161,7 @@ internal sealed class Model
             for (int o = 0; o < BId.Length; o++)
             {
                 if (o == b || BSite[o] != BSite[b] || BVolume[o] < 0 || BAirlock[o] >= 0) continue;
-                double d = Math.Max(0, Math.Abs(BX[o] - BX[b]) - BHalfX[o] - BHalfX[b]) + Math.Max(0, Math.Abs(BY[o] - BY[b]) - BHalfY[o] - BHalfY[b]);
+                double d = BBox[o].GapTo(BBox[b]).Gap;
                 if (d < best) { best = d; BStandVolume[b] = BVolume[o]; }
             }
         }
@@ -1230,9 +1233,9 @@ internal sealed class Model
             if (_drive.TryGetValue(maxSlopeDeg, out var d)) return d;
             DriveMap? before = null;
             _driveBefore?.TryGetValue(maxSlopeDeg, out before);
-            var boxes = new List<(double, double, double, double)>();
+            var boxes = new List<TurnedBox>();
             for (int b = 0; b < BuildingCount; b++)
-                if (BDock[b] < 0) boxes.Add((BX[b] - BHalfX[b], BY[b] - BHalfY[b], BX[b] + BHalfX[b], BY[b] + BHalfY[b]));
+                if (BDock[b] < 0) boxes.Add(BBox[b]);
             return _drive[maxSlopeDeg] = new DriveMap(Land, Data.VehicleRules!, maxSlopeDeg, boxes, DriveGrow(Data), before);
         }
     }

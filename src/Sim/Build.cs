@@ -28,7 +28,7 @@ public sealed partial class Colony
         if (d.Upgrades != null)   // on ground levelled long ago
             return PlaceCheck.Fine with { Level = new LevelWork(others.FirstOrDefault(o => o.Kind == d.Upgrades && Math.Abs(o.X - x) < 0.01 && Math.Abs(o.Y - y) < 0.01).Z, 0, 0, 0) };
         var rules = land.Map.Slopes;
-        var (hx, hy) = Placement.Half(d, rot);
+        var box = TurnedBox.Of(d, x, y, rot);
         string? field = null;
         if (d.Digs != null)
         {
@@ -44,8 +44,7 @@ public sealed partial class Colony
             foreach (var o in others)
             {
                 if (!data.Buildings.TryGetValue(o.Kind, out var od) || o.Field != null || od.OwnGrid && !(od.PowerReachM > 0 && d.FitsFieldGrid)) continue;
-                var (ox, oy) = Placement.Half(od, o.Rot);
-                double gap = Placement.GapBetween(x, y, hx, hy, o.X, o.Y, ox, oy);
+                double gap = box.GapTo(TurnedBox.Of(od, o.X, o.Y, o.Rot)).Gap;
                 if (od.OwnGrid) { if (gap <= od.PowerReachM && gap < hostGap) (field, hostGap) = (o.Id, gap); continue; }
                 nearest = Math.Min(nearest, gap);
                 if (nearest <= rules.BaseReachM) break;
@@ -64,7 +63,7 @@ public sealed partial class Colony
                 return No(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"its hatches do not line up: the rooms it joins stand {Math.Abs(z - o.Z):0.0} m apart in height"));
             join ??= o.Z;
         }
-        var (work, why) = land.PadFor(x - hx, y - hy, x + hx, y + hy, join, d.Digs != null ? rules.DigMaxDeg : rules.BuildMaxDeg);
+        var (work, why) = land.PadFor(box, join, d.Digs != null ? rules.DigMaxDeg : rules.BuildMaxDeg);
         return why != null ? No(why) : PlaceCheck.Fine with { Level = work, Field = field };
     }
 
@@ -80,7 +79,7 @@ public sealed partial class Colony
             case PlaceOrder p:
             {
                 if (!data.Buildings.TryGetValue(p.Kind, out var def) || def.Menu == null || !def.Buildable) return;
-                double rot = ((Math.Round(p.Rot / 90.0) * 90) % 360 + 360) % 360;
+                double rot = Placement.Turn360(p.Rot);
                 var stand = layout.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot) { Z = e.Z, Field = e.Field.Length > 0 ? e.Field : null }).ToList();
                 var check = Placement.Check(data, p.Kind, p.X, p.Y, rot, stand, _sites.Ground);
                 if (!check.Ok) return;

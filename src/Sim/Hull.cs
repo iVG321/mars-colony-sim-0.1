@@ -151,16 +151,17 @@ public sealed partial class Colony
     (double X, double Y) PatchSpot(int b, int from)
     {
         var m = M;
+        var box = m.BBox[b];
         (double, double) At(int k) => (k & 3) switch
         {
-            0 => (m.BX[b] + m.BHalfX[b] + 0.8, m.BY[b]), 1 => (m.BX[b], m.BY[b] + m.BHalfY[b] + 0.8),
-            2 => (m.BX[b] - m.BHalfX[b] - 0.8, m.BY[b]), _ => (m.BX[b], m.BY[b] - m.BHalfY[b] - 0.8),
+            0 => box.World(box.Hx + 0.8, 0), 1 => box.World(0, box.Hy + 0.8),
+            2 => box.World(-box.Hx - 0.8, 0), _ => box.World(0, -box.Hy - 0.8),
         };
         for (int k = 0; k < 4; k++)
         {
             var (x, y) = At(from + k);
             bool free = true;
-            for (int o = 0; o < m.BuildingCount && free; o++) free = o == b || Math.Abs(m.BX[o] - x) > m.BHalfX[o] + 0.6 || Math.Abs(m.BY[o] - y) > m.BHalfY[o] + 0.6;
+            for (int o = 0; o < m.BuildingCount && free; o++) free = o == b || !m.BBox[o].Holds(x, y, 0.6);
             if (free) return (x, y);
         }
         return At(from);
@@ -174,7 +175,7 @@ public sealed partial class Colony
         {
             if (!_alive[i] || _cOut[i] || _cPhase[i] == Riding || _home[i] != m.BSite[b]) continue;
             var (x, y) = PositionAt(i, _time);
-            if (Math.Abs(x - m.BX[b]) < m.BHalfX[b] && Math.Abs(y - m.BY[b]) < m.BHalfY[b]) return true;
+            if (m.BBox[b].Holds(x, y)) return true;
         }
         return false;
     }
@@ -467,7 +468,7 @@ public sealed partial class Colony
         {
             if (!_alive[i] || _cOut[i] || _cPhase[i] == Riding) continue;
             var (x, y) = PositionAt(i, _time);
-            if (Math.Abs(x - M.BX[b]) < M.BHalfX[b] && Math.Abs(y - M.BY[b]) < M.BHalfY[b]) n++;
+            if (M.BBox[b].Holds(x, y)) n++;
         }
         return n;
     }
