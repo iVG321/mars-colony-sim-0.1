@@ -905,11 +905,14 @@ public partial class GameSession : Node3D
         bool roofsOff = _rig.ViewDistance < RoofsOffBelowM && _opening is not { RoofsOn: true };
         if (!_roofsPinned && roofsOff != _buildings.Cutaway) _buildings.SetCutaway(roofsOff);
         SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
+        _buildings.Move(_backdrop ? delta : _frozen ? 0 : delta * Math.Min(_live.Speed, 3));
+        _locks.Move(now, _clock);
+        FrameTimes.Mark("machines moving");
         _buildings.See(); _locks.See();
         FrameTimes.Mark("what is in view");
         _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night, _buildings.Cutaway, _frozen ? 0 : delta * Math.Min(_live.Speed, 10));
         FrameTimes.Mark("crew");
-        _fx.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _buildings, _crew, _rig.Focus, _rig.ViewDistance);
+        _fx.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _buildings, _locks, _vehicles, _crew, _rig.Focus, _rig.ViewDistance);
         FrameTimes.Mark("dust and steam");
         if (_args.ContainsKey("walk-probe")) WalkProbe(s, now);
         double wallNow = Time.GetTicksMsec() / 1000.0;
@@ -926,7 +929,7 @@ public partial class GameSession : Node3D
         ShipComing(s, delta);
         _ships.DrawDrops(s, now);
         RouteCard(s);
-        _vehicles.Draw(s, now, PickedVehicle, _route, _routeCost);
+        _vehicles.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), PickedVehicle, _route, _routeCost);
         _siteMarks.Draw(s, _selected != null && _selected.StartsWith("site:", StringComparison.Ordinal) ? _selected[5..] : null);
         PlaceGhost(s);
         PlaceMarker(s, now);
@@ -974,9 +977,16 @@ public partial class GameSession : Node3D
     void TimeFrames()
     {
         string mode = _args["frame-times"];
-        var t = new FrameTimes { Rounds = mode == "fair" ? 8 : 1 };
+        var t = new FrameTimes { Rounds = mode is "fair" or "machines" ? 8 : 1 };
         var view = GetViewport();
         t.Step("everything on");
+        if (mode == "machines")
+        {
+            t.Step("machines standing still", () => _buildings.Still = true, () => _buildings.Still = false);
+            t.Step("time stopped", () => SetSpeed(0), () => SetSpeed(1));
+            AddChild(t);
+            return;
+        }
         if (mode == "fair")
         {
             t.Step("time stopped", () => SetSpeed(0), () => SetSpeed(1));

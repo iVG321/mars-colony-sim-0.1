@@ -11,7 +11,7 @@ namespace MarsColony.View;
 /// </summary>
 public sealed partial class VehicleLayer : Node3D
 {
-    readonly Dictionary<string, (Node3D Body, Node3D Driver, Node3D? Load, Node3D? Tank)> _bodies = new(StringComparer.Ordinal);
+    readonly Dictionary<string, (Node3D Body, Node3D Driver, Node3D? Load, Node3D? Tank, Node3D? Trailer, Models.Models.RoverModel Model)> _bodies = new(StringComparer.Ordinal);
     readonly MultiMesh _tracks = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new PlaneMesh { Size = new Vector2(0.38f, 4.2f) }, InstanceCount = 0 };
     readonly MeshInstance3D _leg = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _ring = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
@@ -71,15 +71,21 @@ public sealed partial class VehicleLayer : Node3D
         return null;
     }
 
-    public void Draw(ColonySnapshot s, double t, string? picked, IReadOnlyList<(double X, double Y)>? draft, RouteCostSnap? cost)
+    /// <param name="dt">View seconds since the last frame: 0 while the game is paused.</param>
+    public void Draw(ColonySnapshot s, double t, double dt, string? picked, IReadOnlyList<(double X, double Y)>? draft, RouteCostSnap? cost)
     {
+        Kicks.Clear();
+        foreach (var part in _gear.Keys.ToArray()) _gear[part] = (_gear[part].Mesh, 0);
         foreach (var v in s.Vehicles)
         {
             if (!_bodies.TryGetValue(v.Id, out var b)) { b = Build(v); AddChild(b.Body); _bodies[v.Id] = b; }
-            b.Body.Transform = WorldOf(v, t);
+            var ride = RideOf(v, b.Model, t, (float)dt, s.Roads);
+            b.Body.Transform = ride.Body;
+            if (b.Trailer != null) b.Trailer.Transform = ride.Body.AffineInverse() * ride.Trailer;
+            DrawGear(b.Model, ride);
             b.Driver.Visible = v.Aboard && !s.Sites.Any(x => x.State == SiteState.Working && x.VehicleId == v.Id);
-            for (int q = 1; q < v.Seats && !v.Cabin; q++) if (b.Body.GetNodeOrNull<Node3D>($"rider{q}") is { } r) { r.Visible = b.Driver.Visible && q <= v.Riders.Length; Ride(r, q); }
-            Ride(b.Driver, 0);
+            for (int q = 1; q < v.Seats && !v.Cabin; q++) if (b.Body.GetNodeOrNull<Node3D>($"rider{q}") is { } r) { r.Visible = b.Driver.Visible && q <= v.Riders.Length; PoseRider(r, q); }
+            PoseRider(b.Driver, 0);
             if (b.Load != null)
             {
                 // the load heaped in the trailer: grows with what it carries
@@ -99,7 +105,7 @@ public sealed partial class VehicleLayer : Node3D
         foreach (var v in s.Vehicles)
         {
             if (!v.Moving && !v.Aboard) continue;
-            var at = _bodies[v.Id].Body.Transform;
+            var at = _rides[v.Id].Ground;
             var fwd = at.Basis.X.Normalized();
             var from = at.Origin + fwd * (float)(v.LengthM / 2); from.Y = Ground(from.X, -from.Z);
             var to = from + fwd * 16; to.Y = Ground(to.X, -to.Z);
@@ -108,7 +114,7 @@ public sealed partial class VehicleLayer : Node3D
             _beams.SetInstanceColor(beams++, Models.ViewStyle.LampPool with { A = 1.6f });
         }
         _beams.VisibleInstanceCount = beams;
-        DrawWheels(s);
+        foreach (var g in _gear.Values) g.Mesh.VisibleInstanceCount = g.Used;
         DrawTracks(s);
         var sel = picked != null ? s.Vehicles.FirstOrDefault(v => v.Id == picked) : null;
         DrawLeg(sel);
@@ -126,9 +132,9 @@ public sealed partial class VehicleLayer : Node3D
             HasSeat = def.Seat != null, Seats = def.Seats, Blade = def.Blade != null, Cabin = def.HasCabin, Radar = def.Sensor("ground_radar")?.Get("strip_m", 0) ?? 0,
             LengthM = def.FootprintD, WidthM = def.FootprintW, CargoCapKg = def.Cargo?.Get("capacity_kg", 0) ?? 0,
         };
-        var (root, _, _, _) = Build(v);
-        var model = Models.Models.Rover(FormOf(v));
-        foreach (var w in model.Wheels) root.AddChild(new MeshInstance3D { Mesh = Models.Models.RoverWheel(model.WheelR), Position = w, MaterialOverride = BuildingLayer.VertexMaterial() });
+        var (root, _, _, _, _, model) = Build(v);
+        var still = new Ride { Ground = Transform3D.Identity, Body = Transform3D.Identity, Trailer = new Transform3D(Basis.Identity, model.Eye with { Y = 0 }), Wheels = new float[model.Wheels.Count] };
+        foreach (var (part, at) in Gear(model, still)) root.AddChild(new MeshInstance3D { Mesh = Models.Models.RoverGear(part, model.WheelR), Transform = at, MaterialOverride = BuildingLayer.RoverMaterial() });
         return root;
     }
 
@@ -138,14 +144,14 @@ public sealed partial class VehicleLayer : Node3D
 
     /// <summary>What whoever sits in seat q does at this moment: the first one drives (Acting's clock stands still with the game).</summary>
     static Color Rides(int q) => CrewLayer.InClip(q == 0 ? Motions.Book.Drive : Motions.Book.Sit, Acting.Clock + q * 0.7f, 0.13f + 0.21f * q);
-    static void Ride(Node3D who, int q) { if (who.Visible && who.GetChildCount() > 0 && who.GetChild(0) is MultiMeshInstance3D m) m.Multimesh.SetInstanceCustomData(0, Rides(q)); }
+    static void PoseRider(Node3D who, int q) { if (who.Visible && who.GetChildCount() > 0 && who.GetChild(0) is MultiMeshInstance3D m) m.Multimesh.SetInstanceCustomData(0, Rides(q)); }
 
     /// <summary>A rover's nodes: its body and lamps (Models.Rover), whoever sits in it, and what lies in its trailer. The wheels are drawn apart.</summary>
-    static (Node3D, Node3D, Node3D?, Node3D?) Build(VehicleSnap v)
+    static (Node3D, Node3D, Node3D?, Node3D?, Node3D?, Models.Models.RoverModel) Build(VehicleSnap v)
     {
         var model = Models.Models.Rover(FormOf(v));
         var root = new Node3D { Name = v.Id };
-        root.AddChild(new MeshInstance3D { Mesh = model.Body, MaterialOverride = BuildingLayer.VertexMaterial() });
+        root.AddChild(new MeshInstance3D { Mesh = model.Body, MaterialOverride = BuildingLayer.RoverMaterial() });
         s_lamps ??= new StandardMaterial3D { AlbedoColor = new Color(1f, 0.95f, 0.85f), EmissionEnabled = true, Emission = new Color(1f, 0.92f, 0.76f), EmissionEnergyMultiplier = 2.2f };
         root.AddChild(new MeshInstance3D { Mesh = model.Lamps, MaterialOverride = s_lamps, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         // the people aboard, in their suits, each in a seat: the driver first
@@ -161,8 +167,14 @@ public sealed partial class VehicleLayer : Node3D
             root.AddChild(who);
         }
         if (model.Seats.Count == 0) root.AddChild(driver);
-        Node3D? load = null, tank = null;
-        if (v.CargoCapKg > 0)
+        Node3D? load = null, tank = null, trailer = null;
+        if (model.Trailer != null)
+        {
+            trailer = new Node3D { Position = model.Eye with { Y = 0 } };
+            trailer.AddChild(new MeshInstance3D { Mesh = model.Trailer, MaterialOverride = BuildingLayer.RoverMaterial() });
+            root.AddChild(trailer);
+        }
+        if (v.CargoCapKg > 0 && trailer != null)
         {
             float tl = model.LoadM.X, tw = model.LoadM.Y;
             var soil = new Color(0.46f, 0.30f, 0.20f, Models.HullLook.Soil);
@@ -176,8 +188,8 @@ public sealed partial class VehicleLayer : Node3D
                 heap.Add((new BoxMesh { Size = new Vector3(d, d * 0.8f, d * 1.1f) }, new Transform3D(Basis.FromEuler(new Vector3(k, k * 2, k * 3)), new Vector3(x, 0.43f, z)), soil));
             }
             load = new Node3D { Position = model.Load, Visible = false };
-            load.AddChild(new MeshInstance3D { Mesh = Models.MeshMerge.Build(heap), MaterialOverride = BuildingLayer.VertexMaterial() });
-            root.AddChild(load);
+            load.AddChild(new MeshInstance3D { Mesh = Models.MeshMerge.Build(heap), MaterialOverride = BuildingLayer.RoverMaterial() });
+            trailer.AddChild(load);
             // or a bladder for water in its straps, or crates for a kit going out to a site
             tank = new Node3D { Position = model.Load, Visible = false };
             var bladder = new List<(Mesh, Transform3D, Color)>();
@@ -188,44 +200,14 @@ public sealed partial class VehicleLayer : Node3D
             foreach (float at in new[] { -0.62f, 0f, 0.62f })
                 bladder.Add((new CylinderMesh { TopRadius = br + 0.015f, BottomRadius = br + 0.015f, Height = 0.09f, RadialSegments = 24, Rings = 1 }, new Transform3D(along, new Vector3(at, br * 0.92f, 0)), strap));
             bladder.Add((new CylinderMesh { TopRadius = 0.09f, BottomRadius = 0.12f, Height = 0.12f, RadialSegments = 12, Rings = 1 }, new Transform3D(Basis.Identity, new Vector3(0.3f, br * 1.94f, 0)), strap));
-            tank.AddChild(new MeshInstance3D { Mesh = Models.MeshMerge.Build(bladder), MaterialOverride = BuildingLayer.VertexMaterial() });
+            tank.AddChild(new MeshInstance3D { Mesh = Models.MeshMerge.Build(bladder), MaterialOverride = BuildingLayer.RoverMaterial() });
             var boxes = new Node3D();
             foreach (var (x, z, y, yaw) in new[] { (-0.72f, -0.5f, 0f, 2f), (-0.72f, 0.5f, 0f, -3f), (0.26f, -0.48f, 0f, -2f), (0.28f, 0.5f, 0f, 4f), (-0.68f, -0.46f, 0.76f, 6f) })
-                boxes.AddChild(new MeshInstance3D { Mesh = Models.Models.Crate(), Position = new Vector3(x, y, z * tw / 2.1f), RotationDegrees = new Vector3(0, yaw, 0), MaterialOverride = BuildingLayer.VertexMaterial() });
+                boxes.AddChild(new MeshInstance3D { Mesh = Models.Models.Crate(), Position = new Vector3(x, y, z * tw / 2.1f), RotationDegrees = new Vector3(0, yaw, 0), MaterialOverride = BuildingLayer.RoverMaterial() });
             tank.AddChild(boxes);
-            root.AddChild(tank);
+            trailer.AddChild(tank);
         }
-        return (root, driver, load, tank);
-    }
-
-    // ---- the wheels: one mesh a size, drawn once for all rovers, each turned by the way it has gone
-    readonly Dictionary<float, MultiMesh> _wheels = new();
-    readonly Dictionary<string, (Vector3 At, float M)> _rolled = new(StringComparer.Ordinal);   // where it was drawn last, and how far it has rolled (m)
-
-    void DrawWheels(ColonySnapshot s)
-    {
-        foreach (var mm in _wheels.Values) mm.VisibleInstanceCount = 0;
-        foreach (var bySize in s.Vehicles.GroupBy(v => Models.Models.Rover(FormOf(v)).WheelR))
-        {
-            if (!_wheels.TryGetValue(bySize.Key, out var mm))
-            {
-                _wheels[bySize.Key] = mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Models.Models.RoverWheel(bySize.Key) };
-                AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = BuildingLayer.VertexMaterial() });
-            }
-            int need = bySize.Sum(v => Models.Models.Rover(FormOf(v)).Wheels.Count), k = 0;
-            if (mm.InstanceCount < need) mm.InstanceCount = need;
-            foreach (var v in bySize)
-            {
-                var at = _bodies[v.Id].Body.Transform;
-                var (last, m) = _rolled.GetValueOrDefault(v.Id, (at.Origin, 0));
-                float step = (at.Origin - last).Dot(at.Basis.X.Normalized());   // backwards rolls them back
-                if (Mathf.Abs(step) < 50) m = (m + step) % (Mathf.Tau * bySize.Key);
-                _rolled[v.Id] = (at.Origin, m);
-                var turn = new Basis(Vector3.Back, -m / bySize.Key);
-                foreach (var w in Models.Models.Rover(FormOf(v)).Wheels) mm.SetInstanceTransform(k++, at * new Transform3D(turn, w));
-            }
-            mm.VisibleInstanceCount = k;
-        }
+        return (root, driver, load, tank, trailer, model);
     }
 
     // ---------------------------------------------------------------- tracks

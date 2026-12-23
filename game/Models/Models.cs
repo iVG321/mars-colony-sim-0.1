@@ -4,12 +4,36 @@ namespace MarsColony.View.Models;
 /// the floor and furniture show only in a cutaway; windows glow at night with power; lamps are always lit.</summary>
 public enum PartLayer { Body, Trim, Roof, RoofTrim, Floor, Window, Lamp }
 
+/// <summary>
+/// How a loose part hangs in its machine (view/Machines.cs moves it): its name in data/machines.json, the loose part it sits on (null: the machine
+/// itself), the place it turns about (model frame, everything at rest) and which way its own frame looks there. Hangs: it hangs plumb from that
+/// place of the part it sits on. To: no part of its own but a rope or a ram, stretched from Pivot (on On) to there (on ToOn).
+/// </summary>
+public sealed record Hinge(string Name, string? On, Vector3 Pivot, Basis Rest)
+{
+    public Vector3? Hangs { get; init; }
+    public string? ToOn { get; init; }
+    public Vector3? To { get; init; }
+    /// <summary>It glows with how hot it is, not with the building's lamps.</summary>
+    public bool Hot { get; init; }
+
+    public Transform3D AtRest => To is { } to ? Span(Pivot, to) : new Transform3D(Rest, Pivot);
+
+    /// <summary>A mesh one metre high from its foot, laid from a to b.</summary>
+    public static Transform3D Span(Vector3 a, Vector3 b)
+    {
+        var d = b - a; float l = Mathf.Max(0.001f, d.Length()); d /= l;
+        var side = Mathf.Abs(d.Y) > 0.999f ? Vector3.Right : Vector3.Up.Cross(d).Normalized();
+        return new Transform3D(new Basis(side, d * l, side.Cross(d)), a);
+    }
+}
+
 /// <summary>One part of a model: a mesh at a place in the model's frame. Colour null = the mesh carries its own vertex colours
 /// (alpha = surface: 0 matte, 0.5 glass, 1 metal).</summary>
 public sealed record ModelPart(Mesh Mesh, Transform3D At, Color? Colour, PartLayer Layer, float Surface, bool InRoof = false)
 {
-    /// <summary>Turns a second about the part's own z axis while the building runs (a rotor); 0 stands still.</summary>
-    public float Spin { get; init; }
+    /// <summary>Set for a loose part, which moves while its machine runs; its mesh is in its own frame.</summary>
+    public Hinge? Moves { get; init; }
     /// <summary>What lies on a building site before its building does (parts.gdshader): 1 the pad, 2 stakes and strings; 0 for every part of a model.</summary>
     public int Pad { get; init; }
 }
@@ -63,8 +87,7 @@ public sealed class Model
         Parts.Add(new ModelPart(mesh, Transform3D.Identity, null, layer, 0f, roof));
     }
 
-    internal void AddRotor(Mesh mesh, Vector3 hub, float turnsPerS) =>
-        Parts.Add(new ModelPart(mesh, new Transform3D(Basis.Identity, hub), null, PartLayer.Trim, 0f) { Spin = turnsPerS });
+    internal void AddLoose(Mesh mesh, Hinge hinge, PartLayer layer) => Parts.Add(new ModelPart(mesh, hinge.AtRest, null, layer, 0f, layer == PartLayer.Roof) { Moves = hinge });
 
     internal void Interior(float floorY, Vector3 floorCentre, float ringM, bool cabinLight = true) => FloorY = floorY;
 

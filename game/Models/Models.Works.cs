@@ -176,8 +176,15 @@ public static partial class Models
         p.Box(0.94f, 0.10f, 0.94f, mx, 1.10f, mz, p.Accent);
         p.Louvres(0.5f, 4, mx, 0.45f, mz + 0.50f);
         p.Box(0.30f, 0.22f, 0.03f, mx + 0.2f, 0.88f, mz + 0.49f, WorksBlack);
-        p.Cyl(0.17f, 0.5f, mx + 0.62f, 0.62f, mz, k.Steel, new Vector3(90, 0, 0), seg: 14);
-        foreach (float s in Sides) p.Cyl(0.25f, 0.04f, mx + 0.62f, 0.62f, mz + s * 0.26f, f, new Vector3(90, 0, 0), seg: 18);
+        p.Moving("drum", new Vector3(mx + 0.62f, 0.62f, mz), () =>
+        {
+            p.Cyl(0.17f, 0.5f, 0, 0, 0, k.Steel, new Vector3(90, 0, 0), seg: 14);
+            foreach (float s in Sides)
+            {
+                p.Cyl(0.25f, 0.04f, 0, 0, s * 0.26f, f, new Vector3(90, 0, 0), seg: 18);
+                for (int i = 0; i < 3; i++) p.Box(0.42f, 0.05f, 0.012f, 0, 0, s * 0.285f, k.Steel, new Vector3(0, 0, i * 60));
+            }
+        });
         // the mast: four posts and the lacing between
         const float foot = 1.24f, top = 3.5f, half = 0.17f;
         foreach (float a in Sides) foreach (float b in Sides) p.Box(0.055f, top - foot, 0.055f, mx + a * half, (top + foot) / 2, mz + b * half, f);
@@ -192,28 +199,42 @@ public static partial class Models
             }
         }
         p.Box(0.46f, 0.10f, 0.46f, mx, top, mz, crane);
-        // the boom out over the trench: three chords laced together, stays from the mast's head, the sheave and its cable
+        // the boom out over the trench, swung and raised about its foot: three chords laced together, the sheave at its tip. Its frame lies along it
         Vector3 root = new(mx, 2.35f, mz), tip = new(bx, 3.05f, bz);
-        var along = (tip - root).Normalized(); var side = along.Cross(Vector3.Up).Normalized() * 0.13f; var up = side.Cross(along).Normalized() * 0.24f;
-        if (up.Y < 0) up = -up;
-        p.Beam(root + side, tip, 0.06f, crane); p.Beam(root - side, tip, 0.06f, crane); p.Beam(root + up, tip + up * 0.3f, 0.06f, crane);
-        const int bays = 7;
-        for (int i = 0; i < bays; i++)
+        float yaw = -Mathf.RadToDeg(Mathf.Atan2(bz - mz, bx - mx)), run = new Vector2(bx - mx, bz - mz).Length();
+        p.Cyl(0.26f, 0.12f, mx, 2.29f, mz, crane, seg: 18);
+        p.Moving("boom", root, () =>
         {
-            float t = i / (float)bays, n = (i + 0.5f) / bays;
-            Vector3 low = root.Lerp(tip, t), mid = root.Lerp(tip, n) + up * (1 - 0.7f * n);
-            foreach (float s in Sides) { p.Beam(low + side * s * (1 - t), mid, 0.028f, crane); p.Beam(root.Lerp(tip, (i + 1f) / bays) + side * s * (1 - (i + 1f) / bays), mid, 0.028f, crane); }
-        }
-        foreach (float s in Sides) p.Beam(new Vector3(mx, top, mz) + side * s, tip + up * 0.3f, 0.018f, k.Steel);
-        p.Cyl(0.13f, 0.06f, tip.X, tip.Y, tip.Z, f, new Vector3(90, 45, 0), seg: 14);
-        // the bucket: an open steel scoop with teeth, soil in it
-        float by = 0.72f;
-        foreach (float s in Sides) p.Beam(new Vector3(bx + s * 0.02f, tip.Y, bz), new Vector3(bx + s * 0.26f, by + 0.42f, bz), 0.016f, k.Dark);
-        p.Box(0.62f, 0.06f, 0.56f, bx, by, bz, k.Steel);
-        foreach (float s in Sides) p.Box(0.05f, 0.40f, 0.56f, bx + s * 0.31f, by + 0.19f, bz, crane);
-        p.Box(0.62f, 0.40f, 0.05f, bx, by + 0.19f, bz - 0.28f, crane);
-        p.Box(0.54f, 0.24f, 0.48f, bx, by + 0.14f, bz, WorksSoil);
-        for (int i = 0; i < 4; i++) p.Box(0.06f, 0.05f, 0.18f, bx - 0.24f + i * 0.16f, by, bz + 0.34f, k.Steel);
+            var end = new Vector3(run, tip.Y - root.Y, 0);
+            var side = new Vector3(0, 0, 0.13f); var up = side.Cross(end.Normalized()).Normalized() * 0.24f;
+            if (up.Y < 0) up = -up;
+            p.Box(0.24f, 0.16f, 0.42f, 0.1f, 0, 0, f);
+            p.Beam(side, end, 0.06f, crane); p.Beam(-side, end, 0.06f, crane); p.Beam(up, end + up * 0.3f, 0.06f, crane);
+            const int bays = 7;
+            for (int i = 0; i < bays; i++)
+            {
+                float t = i / (float)bays, n = (i + 0.5f) / bays;
+                Vector3 low = end * t, mid = end * n + up * (1 - 0.7f * n);
+                foreach (float s in Sides) { p.Beam(low + side * s * (1 - t), mid, 0.028f, crane); p.Beam(end * ((i + 1f) / bays) + side * s * (1 - (i + 1f) / bays), mid, 0.028f, crane); }
+            }
+            p.Cyl(0.13f, 0.06f, end.X, end.Y, 0, f, new Vector3(90, 0, 0), seg: 14);
+        }, yawDeg: yaw);
+        var across = new Basis(Vector3.Up, Mathf.DegToRad(yaw)) * Vector3.Back;
+        foreach (float s in Sides) p.Rope(s < 0 ? "stay_l" : "stay_r", null, new Vector3(mx, top, mz) + across * s * 0.13f, "boom", tip + new Vector3(0, 0.07f, 0) + across * s * 0.05f, 0.009f, k.Steel);
+        // the bucket hanging from it: an open steel scoop, its teeth towards the machine it is dragged to, soil in it
+        const float by = 0.72f;
+        p.Moving("bucket", new Vector3(bx, by, bz), () =>
+        {
+            p.Box(0.56f, 0.06f, 0.62f, 0, 0, 0, k.Steel);
+            foreach (float s in Sides) p.Box(0.56f, 0.40f, 0.05f, 0, 0.19f, s * 0.31f, crane);
+            p.Box(0.05f, 0.40f, 0.62f, 0.28f, 0.19f, 0, crane);
+            for (int i = 0; i < 4; i++) p.Box(0.18f, 0.05f, 0.06f, -0.34f, 0, -0.24f + i * 0.16f, k.Steel);
+            foreach (float s in Sides) p.Beam(new Vector3(-0.2f, 0.36f, s * 0.31f), new Vector3(0.05f, 0.62f, s * 0.05f), 0.03f, k.Dark);   // its bail
+            p.Beam(new Vector3(0.05f, 0.62f, -0.07f), new Vector3(0.05f, 0.62f, 0.07f), 0.04f, k.Dark);
+        }, on: "boom", yawDeg: yaw, hangs: tip);
+        p.Moving("load", new Vector3(bx, by + 0.03f, bz), () => { p.Box(0.50f, 0.20f, 0.54f, 0, 0.11f, 0, WorksSoil); p.Heap(0.27f, 0.16f, 0, 0.20f, 0, WorksSoil); }, on: "bucket", yawDeg: yaw);
+        p.Rope("hoist", "boom", tip, "bucket", new Vector3(bx, by + 0.62f, bz) + new Basis(Vector3.Up, Mathf.DegToRad(yaw)) * new Vector3(0.05f, 0, 0), 0.010f, k.Dark);
+        p.Rope("drag", null, new Vector3(mx + 0.45f, 0.62f, mz + 0.3f), "bucket", new Vector3(bx, by, bz) + new Basis(Vector3.Up, Mathf.DegToRad(yaw)) * new Vector3(-0.3f, 0.1f, 0), 0.008f, k.Dark);
         // the trench under it, its spoil, and the heap it has made
         p.Cyl(0.78f, 0.03f, bx - 0.05f, 0.012f, bz, new Color(0.36f, 0.22f, 0.15f, HullLook.Soil), seg: 14);
         for (int i = 0; i < 5; i++) { float a = 0.5f + i * 0.85f; p.Heap(0.24f + 0.05f * (i % 2), 0.13f, bx - 0.05f + Mathf.Cos(a) * 0.76f, 0, bz - 0.1f - Mathf.Sin(a) * 0.70f, WorksSoil); }
@@ -246,11 +267,30 @@ public static partial class Models
         p.Vent(fx + 0.45f, foot + 3.75f, fz - 0.32f, 0.16f);
         // the tap: a dark mouth, the glow in it, the runner down to a mould
         p.Box(0.62f, 0.50f, 0.22f, fx, foot + 0.24f, fz + 0.96f, f);
-        p.LampBox(0.34f, 0.24f, 0.04f, fx, foot + 0.25f, fz + 1.07f, IndHot);
+        p.Moving("mouth", new Vector3(fx, foot + 0.25f, fz + 1.07f), () => p.Box(0.34f, 0.24f, 0.04f, 0, 0, 0, IndHot), hot: true);
         foreach (float s in Sides) p.Box(0.05f, 0.12f, 0.62f, fx + s * 0.13f, foot - 0.06f, fz + 1.30f, f, new Vector3(20, 0, 0));
-        p.LampBox(0.18f, 0.03f, 0.60f, fx, foot - 0.08f, fz + 1.30f, IndHot, new Vector3(20, 0, 0));
+        p.Moving("runner", new Vector3(fx, foot - 0.08f, fz + 1.30f), () => p.Box(0.18f, 0.03f, 0.60f, 0, 0, 0, IndHot, new Vector3(20, 0, 0)), hot: true);
         p.Box(0.62f, 0.26f, 0.34f, fx, deck + 0.13f, fz + 1.68f, k.Dark);
-        p.LampBox(0.46f, 0.02f, 0.20f, fx, deck + 0.265f, fz + 1.68f, IndHot);
+        p.Moving("mould", new Vector3(fx, deck + 0.265f, fz + 1.68f), () => p.Box(0.46f, 0.02f, 0.20f, 0, 0, 0, IndHot), hot: true);
+        // spy holes round its foot: the fire shows from every side
+        p.Moving("holes", new Vector3(fx, foot + 0.30f, fz), () =>
+        {
+            for (int i = 0; i < 9; i++) { float a = Mathf.Tau * i / 9 + 0.35f; p.Box(0.17f, 0.10f, 0.05f, Mathf.Cos(a) * 0.955f, 0, Mathf.Sin(a) * 0.955f, IndHot, new Vector3(0, 90 - Mathf.RadToDeg(a), 0)); }
+        }, hot: true);
+        // the skip that charges it, up a steep rail at its back and over the lip of the hood
+        Vector3 low = new(fx - 0.42f, deck + 0.22f, -d / 2 + 0.22f), high = new(fx - 0.42f, foot + 2.22f, fz - 0.62f);
+        var climb = high - low;
+        foreach (float s in Sides) p.Beam(low + new Vector3(s * 0.15f, -0.16f, 0) - climb * 0.04f, high + new Vector3(s * 0.15f, -0.10f, 0), 0.055f, f);
+        for (int i = 0; i < 7; i++) p.Box(0.30f, 0.035f, 0.05f, low.X, low.Y - 0.15f + climb.Y * (i + 0.3f) / 7, low.Z + climb.Z * (i + 0.3f) / 7, k.Steel);
+        foreach (float s in Sides) p.Beam(new Vector3(high.X + s * 0.15f, high.Y - 0.1f, high.Z), new Vector3(high.X + s * 0.15f, high.Y + 0.45f, high.Z + 0.14f), 0.05f, f);
+        p.Cyl(0.09f, 0.34f, high.X, high.Y + 0.45f, high.Z + 0.14f, ViewStyle.Shop.Crane, new Vector3(0, 0, 90), seg: 12);
+        p.Moving("skip", low, () =>
+        {
+            p.Box(0.34f, 0.05f, 0.36f, 0, -0.08f, 0, k.Steel);
+            foreach (float s in Sides) { p.Box(0.04f, 0.30f, 0.36f, s * 0.16f, 0.06f, 0, ViewStyle.Shop.Crane); p.Box(0.34f, 0.30f, 0.04f, 0, 0.06f, s * 0.17f, ViewStyle.Shop.Crane); }
+        });
+        p.Moving("charge", low + new Vector3(0, 0.02f, 0), () => { p.Box(0.29f, 0.14f, 0.30f, 0, 0.03f, 0, WorksSoil); p.Heap(0.15f, 0.10f, 0, 0.10f, 0, WorksSoil); }, on: "skip");
+        p.Rope("skip_rope", null, new Vector3(high.X, high.Y + 0.45f, high.Z + 0.05f), "skip", low + new Vector3(0, 0.12f, 0.17f), 0.010f, k.Dark);
         // the platform round its west side, with a ladder and a rail
         float py = foot + 1.0f;
         p.Box(0.52f, 0.06f, 1.9f, fx - 1.16f, py, fz, k.Steel.Darkened(0.2f));
@@ -271,7 +311,7 @@ public static partial class Models
         // bars cooling on a rack, slag tipped by the corner
         foreach (float x in Sides) p.Box(0.08f, 0.32f, 0.72f, rx + x * 0.5f, deck + 0.16f, 0.25f, f);
         for (int i = 0; i < 8; i++) p.Box(1.35f, 0.09f, 0.10f, rx, deck + 0.37f + (i / 5) * 0.10f, 0f + (i % 5) * 0.13f + (i / 5) * 0.06f, ViewStyle.Shop.MarsSteel.Lightened(0.03f * (i % 3)));
-        p.LampBox(1.33f, 0.02f, 0.08f, rx, deck + 0.52f, 0.06f, IndHot.Darkened(0.55f));
+        p.Moving("bar", new Vector3(rx, deck + 0.52f, 0.06f), () => p.Box(1.35f, 0.09f, 0.10f, 0, 0, 0, IndHot), hot: true);
         p.Heap(0.62f, 0.55f, w / 2 - 0.85f, deck, d / 2 - 0.8f, WorksSlag);
     }
 
