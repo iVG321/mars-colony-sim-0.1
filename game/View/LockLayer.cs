@@ -39,7 +39,7 @@ public sealed partial class LockLayer : Node3D
 
     List<Lock> _locks = new();
     readonly Dictionary<string, int> _byId = new(StringComparer.Ordinal);
-    readonly List<SeenMesh> _suitParts = new();
+    readonly SeenMesh _suits;
     Transform3D[] _portSuit = Array.Empty<Transform3D>();
     bool?[] _hangs = Array.Empty<bool?>();   // as written into the meshes; null: not yet
     readonly SeenMesh _pads, _rings;
@@ -63,12 +63,9 @@ public sealed partial class LockLayer : Node3D
     public LockLayer()
     {
         var mat = BuildingLayer.VertexMaterial();
-        foreach (var (mesh, visor) in new[] { (Models.Models.CrewSuit, false), (Models.Models.CrewSuitTrim, false), (Models.Models.CrewVisor, true) })
-        {
-            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh };
-            AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = CrewLayer.Figure(suit: true, visor) });
-            _suitParts.Add(new SeenMesh(mm, Transform3D.Identity));
-        }
+        var hung = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = Models.Models.CrewFigure(suit: true, detail: true) };
+        AddChild(new MultiMeshInstance3D { Multimesh = hung, MaterialOverride = CrewLayer.Figure(suit: true, detail: true) });
+        _suits = new SeenMesh(hung, Transform3D.Identity);
         var lk = ViewStyle.Lock;
         var k = ViewStyle.Kit;
         // one pad and one ring, built once in their own frames (pad: x across, z out; ring: facing +z), drawn as instances
@@ -162,7 +159,7 @@ public sealed partial class LockLayer : Node3D
             _locks.Add(L);
         }
         _portSuit = suits.ToArray();
-        foreach (var part in _suitParts) part.Resize(_portSuit.Length);
+        _suits.Resize(_portSuit.Length);
         _hangs = new bool?[_portSuit.Length];
         Fill(_pads, pads);
         Fill(_rings, rings);
@@ -296,20 +293,17 @@ public sealed partial class LockLayer : Node3D
                 int at = L.PortStart + k;
                 if (_hangs[at] == hangs) continue;
                 _hangs[at] = hangs;
-                foreach (var part in _suitParts)
-                {
-                    Write(part.All, at, hangs ? _portSuit[at] : gone, 16);
-                    part.All[at * 16 + 14] = CrewLayer.Empty;
-                    part.All[at * 16 + 15] = at * 0.618f % 1;
-                    part.Changed();
-                }
+                Write(_suits.All, at, hangs ? _portSuit[at] : gone, 16);
+                _suits.All[at * 16 + 14] = CrewLayer.Empty;
+                _suits.All[at * 16 + 15] = at * 0.618f % 1;
+                _suits.Changed();
             }
     }
 
     /// <summary>Once a frame: only the locks in view are drawn.</summary>
     public void See()
     {
-        foreach (var part in _suitParts) part.See();
+        _suits.See();
         _pads.See(); _rings.See();
     }
 

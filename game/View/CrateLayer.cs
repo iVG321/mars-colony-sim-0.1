@@ -127,7 +127,7 @@ public sealed partial class CrateLayer : Node3D
         {
             int layer = k / (per * 2), cell = k % (per * 2), r = cell / per, col = cell % per;
             float x = (float)(-(per - 1) * Pitch / 2 + col * Pitch);
-            float z = (float)(b.HalfY + 0.7 + r * Pitch);
+            float z = (float)(b.HalfY + 1.8 + r * Pitch);   // the builders work between them and the wall
             _at.Add(new Transform3D(Basis.Identity, new Vector3((float)b.X + x, OnLand.At(b.X + x, b.Y - z) + layer * 0.76f, (float)-b.Y + z)));
         }
     }

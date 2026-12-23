@@ -20,8 +20,14 @@ public static partial class Models
             m.Add(new CylinderMesh { TopRadius = r + 0.03f, BottomRadius = r + 0.03f, Height = 0.12f, RadialSegments = 32, Rings = 1 }, ViewStyle.CrewRoof(accent).Darkened(0.1f), new Vector3(x, y, 0), alongX, body: true, roof: true);
         m.Add(new SphereMesh { Radius = r, Height = 1.1f, IsHemisphere = true, RadialSegments = 32, Rings = 6 }, ViewStyle.CrewRoof(accent), new Vector3(half, y, 0), new Vector3(0, 0, -90), body: true, roof: true);
         // the connector tube and its dark ring on the end facing the hub (-x)
-        m.Add(new CylinderMesh { TopRadius = 1.3f, BottomRadius = 1.3f, Height = shellStart + half }, s.Shell, new Vector3((shellStart - half) / 2, y, 0), alongX, body: true);
+        m.Add(new CylinderMesh { TopRadius = 1.3f, BottomRadius = 1.3f, Height = shellStart + half - 0.2f }, s.Shell, new Vector3((shellStart - half + 0.2f) / 2, y, 0), alongX, body: true);
         m.Add(new CylinderMesh { TopRadius = 1.6f, BottomRadius = 1.6f, Height = 0.45f }, s.Dark, new Vector3(-half + 0.225f, y, 0), alongX);
+        // the hatch in it: a pale door with a rim, a wheel to turn and a small window
+        m.Add(new CylinderMesh { TopRadius = 1.22f, BottomRadius = 1.22f, Height = 0.10f, RadialSegments = 32 }, s.Shell, new Vector3(-half - 0.02f, y, 0), alongX);
+        m.Add(new CylinderMesh { TopRadius = 0.98f, BottomRadius = 0.98f, Height = 0.06f, RadialSegments = 32 }, s.Shell.Darkened(0.12f), new Vector3(-half - 0.06f, y, 0), alongX);
+        m.Add(new TorusMesh { InnerRadius = 0.26f, OuterRadius = 0.33f, Rings = 24, RingSegments = 6 }, ViewStyle.Kit.Steel, new Vector3(-half - 0.16f, y - 0.1f, 0), alongX);
+        foreach (float turn in new[] { 0f, 60f, 120f }) m.Add(new BoxMesh { Size = new Vector3(0.05f, 0.05f, 0.58f) }, ViewStyle.Kit.Steel, new Vector3(-half - 0.14f, y - 0.1f, 0), new Vector3(turn, 0, 0));
+        m.Add(new CylinderMesh { TopRadius = 0.16f, BottomRadius = 0.16f, Height = 0.05f, RadialSegments = 16 }, s.Dark, new Vector3(-half - 0.08f, y + 0.55f, 0), alongX, surface: HullLook.Glass);
         // the power and data junction on the ground, tucked under the shell's front corner
         m.Add(new BoxMesh { Size = new Vector3(0.9f, 0.7f, 0.7f) }, s.Junction, new Vector3(4.7f, 0.35f, 2.0f));
         // the tier's kit, baked once per tier

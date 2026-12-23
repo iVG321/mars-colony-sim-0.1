@@ -1,6 +1,9 @@
 // A boot print: the sole pressed into the dust (free pass 12-22). COLOR.a: how fresh (1 just made, 0 gone). uv.y runs from heel to toe.
+// It darkens the ground under it, as a wheel's track does (track.gdshader), so it is as bright as its spot is: in sun, in shadow, under a
+// lamp. Each spot darkens once (the stencil, its own number), so a busy yard does not turn black.
 shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specular_disabled;
+render_mode unshaded, blend_mul, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+stencil_mode read, write, compare_not_equal, 8;
 
 void fragment() {
     vec2 p = vec2(UV.x - 0.5, 1.0 - UV.y);
@@ -10,7 +13,6 @@ void fragment() {
     float in_ = smoothstep(0.03, -0.03, abs(p.x) - half_w);
     float tread = 0.72 + 0.28 * step(0.5, fract(p.y * 9.0));        // the sole's bars
     float lip = smoothstep(0.10, 0.0, abs(abs(p.x) - half_w - 0.03)) * (1.0 - in_) * step(0.02, p.y) * step(p.y, 0.98);   // the dust it pushed up
-    ALBEDO = mix(vec3(0.045, 0.024, 0.016), vec3(0.62, 0.40, 0.27), lip);
-    ROUGHNESS = 1.0;
-    ALPHA = (in_ * tread * 0.8 + lip * 0.10) * COLOR.a;
+    if (max(in_, lip) * COLOR.a < 0.04) discard;
+    ALBEDO = mix(vec3(1.0), vec3(0.40, 0.34, 0.31), in_ * tread * COLOR.a) * (1.0 + 0.06 * lip * COLOR.a);
 }
