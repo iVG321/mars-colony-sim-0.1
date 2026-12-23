@@ -50,7 +50,8 @@ public static partial class Deck
                 new("Waiting", $"{lk.Waiting}", Tone.Calm),
                 new("One trip through", string.Format(Inv, "{0:0} min", lk.CycleS / 60), Tone.Calm),
             }));
-        if (HoldRows(b) is { Count: > 0 } holds) cols.Add(new DeckColumn("HOLDS", holds));
+        if (FillColumn(s, b) is { } fill) cols.Add(fill);
+        if (HoldRows(s, b) is { Count: > 0 } holds) cols.Add(new DeckColumn("HOLDS", holds));
         var state = RoomRows(s, b);
         state.AddRange(StateRows(b, cuts));
         if (state.Count > 0) cols.Add(new DeckColumn("CONDITION", state));
@@ -109,14 +110,21 @@ public static partial class Deck
     }
 
     /// <summary>What it holds, the fullest first. Empty shelves are counted in one line: a cargo pad has one for every kit Earth sells.</summary>
-    static List<DeckRow> HoldRows(BuildingSnap b)
+    static string Kg1(double kg) => kg is >= 0.05 and < 9.95 ? string.Format(Inv, "{0:0.0} kg", kg) : Mass(kg);
+
+    static List<DeckRow> HoldRows(ColonySnapshot s, BuildingSnap b)
     {
         string Amount(StoreSnap st) => st.Resource == "power" ? string.Format(Inv, "{0:0} of {1:0} kWh", st.Level / 3.6e6, st.Capacity / 3.6e6)
             : st.Capacity >= 10000 ? $"{Mass(st.Level)} of {Mass(st.Capacity)}" : string.Format(Inv, "{0:0} of {1:0} kg", st.Level, st.Capacity);
         var rows = new List<DeckRow>();
         bool pad = b.Stores.Count > 8;
         foreach (var st in b.Stores.Where(x => !pad || x.Level >= 0.5).OrderByDescending(x => pad ? x.Level : 0))
-            rows.Add(new DeckRow(st.Name, st.Resource == "power" ? string.Format(Inv, "{0:0} kWh", st.Level / 3.6e6) : Mass(st.Level), Tone.Calm, $"{st.Name}: {Amount(st)}") { Bar = pad || st.Capacity <= 0 ? null : Math.Clamp(st.Level / st.Capacity, 0, 1) });
+        {
+            rows.Add(new DeckRow(st.Name, st.Resource == "power" ? string.Format(Inv, "{0:0} kWh", st.Level / 3.6e6) : Kg1(st.Level), Tone.Calm, $"{st.Name}: {Amount(st)}") { Bar = pad || st.Capacity <= 0 ? null : Math.Clamp(st.Level / st.Capacity, 0, 1) });
+            // its own tank is one of several on the same pipe: the colony's total is the number that matters
+            if (b.Stores.Count <= 3 && st.Resource != "power" && !b.OwnGrid && b.FieldOf == null && s.Stores.FirstOrDefault(x => x.Resource == st.Resource) is { } all && all.Capacity > st.Capacity * 1.001)
+                rows.Add(new DeckRow("Colony total", Kg1(all.Level), Tone.Calm, $"{st.Name}: {Kg1(all.Level)} of {Mass(all.Capacity)}, in every tank together. They share one pipe and fill where there is most space, so this one can stand near empty while the others fill") { Bar = Math.Clamp(all.Level / all.Capacity, 0, 1) });
+        }
         if (pad && rows.Count == 0) rows.Add(new DeckRow("Empty: the next ship fills it", ""));
         return rows;
     }
