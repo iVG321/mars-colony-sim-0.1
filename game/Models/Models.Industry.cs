@@ -10,24 +10,6 @@ public static partial class Models
     static readonly Color IndRegolith = new(0.58f, 0.38f, 0.26f), IndRefractory = new(0.72f, 0.66f, 0.58f),
         IndHot = new(1.0f, 0.45f, 0.10f), IndFilm = new(0.90f, 0.93f, 0.95f), IndBrick = new(0.56f, 0.30f, 0.20f);
 
-    /// <summary>The workshop: a pressurised module with a lathe, a bench and a crucible inside.</summary>
-    private static void WorkshopRoom(KitParts p, float w, float d, float h)
-    {
-        var k = ViewStyle.Kit;
-        var c = ViewStyle.Inside;
-        float y = KitFloorM, north = -d / 2 + KitWallT;
-        p.PortRoom(w, d, FloorOf(p.Accent));
-        p.Layer = KitParts.Layers.Inside;
-        float lx = -w / 2 + 1.1f;
-        p.Box(1.4f, 0.8f, 0.6f, lx, y + 0.4f, north + 0.45f, k.Steel);   // the lathe bed
-        p.Cyl(0.18f, 0.3f, lx - 0.45f, y + 0.95f, north + 0.45f, p.Accent, new Vector3(0, 0, 90), seg: 12);   // its chuck
-        p.Box(1.6f, 0.9f, 0.7f, w / 2 - 1.1f, y + 0.45f, north + 0.45f, c.Desk);   // the parts bench
-        p.Cyl(0.3f, 0.6f, 0, y + 0.3f, north + 0.45f, IndRefractory, seg: 12);   // the scrap crucible
-        p.Floor = (new Vector3(0, 0, d / 2 - KitWallT - 0.75f), 0.5f);
-        p.Layer = KitParts.Layers.Body;
-        p.ModuleHull(w, d, h);
-    }
-
     /// <summary>The metal shop: an open shed of trusses under a lean roof along the back, a gantry crane over the floor, the induction furnace
     /// with its ladle, a mill, and the plates and bars it works on.</summary>
     private static void MetalShop(KitParts p, float w, float d, float h)

@@ -27,7 +27,11 @@ New models are in `game/Models/Models.Painted.cs`. Each keeps the plan and size 
 | Inflatable habitat | A plain drum with a coloured lid | Cloth bulging between webbing and hoops, cargo straps, round ports, a hard end cap, an air pack and bottles outside. Its bunks lie along the wall now (their ends stood out through it) |
 | Passage | A smooth half pipe | Cloth between hard hoops, bolted end collars, straps, ports, a cable tray |
 | Buried passage | A bank cut off flat at both ends | Soil sloping out all round, a brick arch at each end, a vent |
+| Workshop | A white barrel with three grey blocks in it | The painting: a square bolted boa roller door with its ramp, the orange crane on its corner, trunks. Inside a lathe, a bench with a vice and a drill, the crucible, shelves of parts |
 
 ## Next
 
-Look at the rest beside the paintings; menu pictures of everything; checks.
+In this order: Science lab, Wash station, Gym, Common room, Base 1 to 3, Slag heap, Supply works, Metal shop, Ice pipeline pump house, Storage yard, Atmosphere processor, Solar array, Greenhouses, Airlock, the rest beside the paintings. Then checks.
+
+The square rooms share `CabinHull` in `game/Models/Models.Cabins.cs`: a box with cut corners over the same low walls and doors as every other room. What a
+room hangs outside its walls belongs to its roof, so it goes away with the roof.

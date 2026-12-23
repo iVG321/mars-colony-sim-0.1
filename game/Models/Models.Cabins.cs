@@ -1,0 +1,253 @@
+using Godot;
+
+namespace MarsColony.View.Models;
+
+/// <summary>The square rooms of the paintings (docs/art-target: workshop.png, science_lab.png): one bolted box of white sheets with its corners and its brow
+/// cut off, on a dark foot, over the same low walls and the same middle doors as every other room. With the roof off the low wall is what stays.</summary>
+public static partial class Models
+{
+    /// <summary>A box with its four upright corners cut off, from its rings (half width, half depth, corner cut, height), closed on top. Every face knows its size.</summary>
+    private static ArrayMesh CutBox(params (float W, float D, float Cut, float Y)[] rings)
+    {
+        var verts = new List<Vector3>(); var norms = new List<Vector3>(); var uvs = new List<Vector2>(); var halves = new List<Vector2>(); var index = new List<int>();
+        static Vector3[] Ring((float W, float D, float Cut, float Y) r) =>
+        [
+            new(-r.W + r.Cut, r.Y, r.D), new(r.W - r.Cut, r.Y, r.D), new(r.W, r.Y, r.D - r.Cut), new(r.W, r.Y, -r.D + r.Cut),
+            new(r.W - r.Cut, r.Y, -r.D), new(-r.W + r.Cut, r.Y, -r.D), new(-r.W, r.Y, -r.D + r.Cut), new(-r.W, r.Y, r.D - r.Cut),
+        ];
+        void Tri(int a, int b, int c, Vector3 n)
+        {
+            if ((verts[b] - verts[a]).Cross(verts[c] - verts[a]).Dot(n) > 0) index.AddRange([a, c, b]); else index.AddRange([a, b, c]);
+        }
+        for (int j = 0; j + 1 < rings.Length; j++)
+        {
+            Vector3[] low = Ring(rings[j]), top = Ring(rings[j + 1]);
+            for (int k = 0; k < 8; k++)
+            {
+                Vector3 a = low[k], b = low[(k + 1) % 8], c = top[(k + 1) % 8], e = top[k];
+                float h0 = a.DistanceTo(b) / 2, h1 = e.DistanceTo(c) / 2, run = ((a + b) / 2).DistanceTo((c + e) / 2) / 2;
+                var n = (b - a).Cross(e - a).Normalized();
+                if (n.LengthSquared() < 0.5f) n = (c - e).Cross(e - a).Normalized();
+                if (n.Dot((a + b + c + e) with { Y = 0 }) < 0) n = -n;
+                int at = verts.Count;
+                foreach (var (v, uv) in new[] { (a, new Vector2(-h0, -run)), (b, new Vector2(h0, -run)), (c, new Vector2(h1, run)), (e, new Vector2(-h1, run)) })
+                { verts.Add(v); norms.Add(n); uvs.Add(uv); halves.Add(new Vector2(Mathf.Max(h0, h1), run)); }
+                Tri(at, at + 1, at + 2, n); Tri(at, at + 2, at + 3, n);
+            }
+        }
+        var lid = Ring(rings[^1]); int first = verts.Count;
+        foreach (var v in lid) { verts.Add(v); norms.Add(Vector3.Up); uvs.Add(new Vector2(v.X, v.Z)); halves.Add(new Vector2(rings[^1].W, rings[^1].D)); }
+        for (int k = 1; k < 7; k++) Tri(first, first + k, first + k + 1, Vector3.Up);
+        return Baked(verts, norms, uvs, halves, index);
+    }
+
+    private sealed partial class KitParts
+    {
+        /// The south side carries something of its own where its round hatch would be (PortRoom).
+        public bool OwnSouth;
+
+        /// A place on a wall: x along it, y up, z out of it. yaw 0 looks south.
+        public readonly struct Wall(KitParts p, float yawDeg, float reach)
+        {
+            private readonly Transform3D _to = new(new Basis(Vector3.Up, Mathf.DegToRad(yawDeg)), Radial(yawDeg) * reach);
+            public void Box(float sx, float sy, float sz, float x, float y, float z, Color c, float rollDeg = 0, float leanDeg = 0) =>
+                p.Mesh(new BoxMesh { Size = new Vector3(sx, sy, sz) }, _to * new Transform3D(Basis.FromEuler(new Vector3(Mathf.DegToRad(-leanDeg), 0, Mathf.DegToRad(rollDeg))), new Vector3(x, y, z)), c);
+            public void Disc(float r, float thick, float x, float y, float z, Color c, int seg = 16) =>
+                p.Mesh(new CylinderMesh { TopRadius = r, BottomRadius = r, Height = thick, RadialSegments = seg, Rings = 1 }, _to * new Transform3D(Basis.FromEuler(new Vector3(Mathf.Pi / 2, 0, 0)), new Vector3(x, y, z)), c);
+            public void Bars(float w, float h, float x, float y, float z)
+            {
+                Box(w, h, 0.03f, x, y, z, WorksBlack);
+                p.Mesh(HazardBars(w - 0.03f, h - 0.03f, Mathf.Min(w, h) * 0.4f), _to * new Transform3D(Basis.Identity, new Vector3(x, y, z + 0.018f)), ViewStyle.HullBand);
+            }
+            public void Glass(float w, float h, float x, float y)
+            {
+                Box(w + 0.16f, h + 0.16f, 0.06f, x, y, 0.02f, ViewStyle.HullFrame);
+                p.Windows.Add((new BoxMesh { Size = new Vector3(w, h, 0.05f) }, new Transform3D(p.Turn, Vector3.Zero) * _to * new Transform3D(Basis.Identity, new Vector3(x, y, 0.035f)), ViewStyle.KitWindowGlass));
+                Box(w + 0.22f, 0.05f, 0.12f, x, y + h / 2 + 0.09f, 0.05f, ViewStyle.HullWhite);
+            }
+            public void Glow(float w, float h, float x, float y, float z) =>
+                p.Lamps.Add((new BoxMesh { Size = new Vector3(w, h, 0.05f) }, new Transform3D(p.Turn, Vector3.Zero) * _to * new Transform3D(Basis.Identity, new Vector3(x, y, z)), ViewStyle.Command.Flood));
+            public void Grille(float w, float h, float x, float y)
+            {
+                Box(w, h, 0.05f, x, y, 0.02f, ViewStyle.HullFrame);
+                int n = Math.Max(3, (int)(h / 0.09f));
+                for (int i = 0; i < n; i++) Box(w - 0.1f, 0.035f, 0.05f, x, y - h / 2 + h * (i + 0.5f) / n, 0.045f, ViewStyle.Kit.Steel, leanDeg: 20);
+            }
+        }
+
+        /// <summary>The shut box over a square room: a dark foot, the category's stripe, sheets standing proud between orange clips, a lifting eye on every
+        /// upper corner. Gives back its four walls (south, east, north, west) for what each room hangs on them.</summary>
+        public Wall[] CabinHull(float w, float d, float h, float cut = 0.24f, float brow = 0.30f)
+        {
+            Layer = Layers.Roof;
+            Color white = ViewStyle.HullWhite, f = ViewStyle.HullFrame, clip = ViewStyle.HullBand;
+            float hw = w / 2 + 0.02f, hd = d / 2 + 0.02f, knee = h - brow, lie = brow * 0.95f;
+            Mesh(CutBox((hw + 0.04f, hd + 0.04f, cut, 0f), (hw + 0.04f, hd + 0.04f, cut, 0.16f), (hw, hd, cut, 0.20f)), Transform3D.Identity, f);
+            Mesh(CutBox((hw, hd, cut, 0.16f), (hw, hd, cut, knee), (hw - lie, hd - lie, cut * 0.8f, h)), Transform3D.Identity, white);
+            Mesh(CutBox((hw + 0.018f, hd + 0.018f, cut, 0.70f), (hw + 0.018f, hd + 0.018f, cut, 0.86f), (hw - 0.02f, hd - 0.02f, cut, 0.88f)), Transform3D.Identity, Accent);
+            Mesh(CutBox((hw + 0.02f, hd + 0.02f, cut, knee - 0.05f), (hw + 0.02f, hd + 0.02f, cut, knee + 0.01f), (hw - 0.03f, hd - 0.03f, cut, knee + 0.03f)), Transform3D.Identity, white.Darkened(0.35f));
+            foreach (float a in Sides)
+                foreach (float b in Sides)
+                {
+                    float yaw = Mathf.RadToDeg(Mathf.Atan2(a, b)); Vector3 o = Radial(yaw), at = new(a * (hw - cut / 2), 0, b * (hd - cut / 2));
+                    Turned(cut * 1.1f, 0.42f, 0.10f, at + o * 0.02f + Vector3.Up * 0.36f, yaw, white.Darkened(0.14f));   // the jack the module was let down on
+                    Turned(cut * 0.8f, 0.16f, 0.13f, at + o * 0.02f + Vector3.Up * 0.28f, yaw, clip);
+                    Turned(cut * 0.62f, 0.26f, 0.06f, at + o * 0.02f + Vector3.Up * (knee - 0.22f), yaw, clip);
+                    Turned(0.10f, 0.12f, 0.10f, new Vector3(a * (hw - lie - 0.12f), h + 0.05f, b * (hd - lie - 0.12f)), yaw, f);
+                }
+            Wall[] walls = [new(this, 0, hd), new(this, 90, hw), new(this, 180, hd), new(this, 270, hw)];
+            for (int i = 0; i < 4; i++)
+            {
+                float len = (i % 2 == 0 ? w : d) - 2 * cut;
+                for (float x = -len / 2 + 0.02f; x <= len / 2; x += len - 0.04f) walls[i].Box(0.07f, knee - 0.95f, 0.05f, x, (knee + 0.88f) / 2, 0.0f, white.Darkened(0.2f));
+            }
+            return walls;
+        }
+
+        /// <summary>A roller door in its thick white frame: slats, a hazard bar at the foot, a lamp under the lintel, a grating laid out over the dust.</summary>
+        public void RollerDoor(Wall at, float wide, float high)
+        {
+            Color white = ViewStyle.HullWhite, f = ViewStyle.HullFrame, steel = ViewStyle.Kit.Steel;
+            foreach (float s in Sides)
+            {
+                at.Box(0.24f, high + 0.30f, 0.26f, s * (wide / 2 + 0.12f), (high + 0.30f) / 2, 0.08f, white);
+                at.Box(0.05f, high, 0.12f, s * (wide / 2 - 0.02f), high / 2 + 0.05f, 0.13f, f);
+                at.Box(0.12f, 0.22f, 0.06f, s * (wide / 2 + 0.12f), high * 0.62f, 0.21f, ViewStyle.HullBand);
+                at.Box(0.17f, 0.4f, 0.05f, s * (wide / 2 + 0.12f), 0.28f, 0.21f, f);
+            }
+            at.Box(wide + 0.02f, 0.28f, 0.30f, 0, high + 0.16f, 0.09f, white);
+            at.Box(wide - 0.1f, 0.10f, 0.10f, 0, high + 0.05f, 0.22f, f);
+            at.Glow(wide * 0.55f, 0.05f, 0, high + 0.0f, 0.22f);
+            at.Box(wide, high, 0.04f, 0, high / 2 + 0.04f, 0.03f, WorksBlack);
+            int n = (int)(high / 0.13f);
+            for (int i = 0; i < n; i++) at.Box(wide - 0.04f, high / n - 0.025f, 0.05f, 0, 0.05f + high * (i + 0.5f) / n, 0.06f, steel.Darkened(0.42f + 0.05f * (i % 2)), leanDeg: -6);
+            at.Bars(wide - 0.06f, 0.24f, 0, 0.22f, 0.10f);
+            at.Box(0.34f, 0.05f, 0.05f, 0, 0.40f, 0.11f, f);
+            at.Box(wide * 0.94f, 0.03f, 0.62f, 0, 0.04f, 0.46f, f, leanDeg: 4);
+            for (int i = 0; i < 6; i++) at.Box(wide * 0.88f, 0.02f, 0.05f, 0, 0.062f, 0.22f + i * 0.10f, steel, leanDeg: 4);
+        }
+
+        /// <summary>Roof gear for a flat top: a glazed hatch of dark slats.</summary>
+        public void Skylight(float x, float y, float z, float sx, float sz)
+        {
+            Box(sx, 0.07f, sz, x, y + 0.03f, z, ViewStyle.HullWhite.Darkened(0.12f));
+            Box(sx - 0.10f, 0.03f, sz - 0.10f, x, y + 0.075f, z, WorksBlack);
+            int n = Math.Max(3, (int)(sx / 0.11f));
+            for (int i = 0; i < n; i++) Box(0.035f, 0.05f, sz - 0.1f, x + (sx - 0.12f) * ((i + 0.5f) / n - 0.5f), y + 0.085f, z, ViewStyle.Kit.Steel.Darkened(0.3f), new Vector3(0, 0, 25));
+            foreach (float s in Sides) Box(0.10f, 0.05f, 0.08f, x + s * sx * 0.3f, y + 0.08f, z + sz / 2, ViewStyle.HullBand);
+        }
+
+        /// <summary>A small air unit: a white case on a frame, its fan on top.</summary>
+        public void AirUnit(float x, float y, float z, float s)
+        {
+            Color f = ViewStyle.HullFrame;
+            Box(s * 1.12f, 0.06f, s * 1.0f, x, y + 0.03f, z, f);
+            Box(s, s * 0.42f, s * 0.86f, x, y + 0.05f + s * 0.21f, z, ViewStyle.HullWhite);
+            Cyl(s * 0.33f, 0.05f, x, y + 0.07f + s * 0.42f, z, f, seg: 18); Cyl(s * 0.28f, 0.02f, x, y + 0.10f + s * 0.42f, z, WorksBlack, seg: 18);
+            for (int i = 0; i < 3; i++) Turned(s * 0.54f, 0.02f, 0.035f, new Vector3(x, y + 0.115f + s * 0.42f, z), i * 60, ViewStyle.Kit.Steel);
+            Louvres(s * 0.5f, 3, x - s * 0.12f, y + 0.12f, z + s * 0.435f);
+            Box(0.09f, 0.09f, 0.02f, x + s * 0.34f, y + 0.16f, z + s * 0.435f, ViewStyle.HullBand);
+        }
+
+        /// <summary>A pipe along a roof's edge on saddles, orange joints on it, down the wall at one end.</summary>
+        public void EdgePipe(float x0, float x1, float y, float z, float down)
+        {
+            Color steel = ViewStyle.Kit.Steel;
+            Pipe(0.045f, steel, new Vector3(x0, y + 0.02f, z), new Vector3(x0, y + 0.13f, z), new Vector3(x1, y + 0.13f, z), new Vector3(x1, y + 0.13f, z - 0.42f), new Vector3(x1, down, z - 0.42f));
+            for (int i = 0; i < 3; i++)
+            {
+                float x = Mathf.Lerp(x0, x1, 0.2f + 0.3f * i);
+                Box(0.07f, 0.14f, 0.13f, x, y + 0.07f, z, ViewStyle.HullFrame);
+                Cyl(0.07f, 0.10f, x + 0.12f, y + 0.13f, z, ViewStyle.HullBand, new Vector3(0, 0, 90), seg: 10);
+            }
+        }
+
+        /// <summary>A crate of the colony's own kind: dark, ribbed, two latches.</summary>
+        public void Trunk(float sx, float sy, float sz, float x, float y, float z, Color c, float yawDeg = 0)
+        {
+            Vector3 at = new(x, y, z);
+            var turn = new Basis(Vector3.Up, Mathf.DegToRad(yawDeg));
+            void B(float bx, float by, float bz, float px, float py, float pz, Color of) => Turned(bx, by, bz, at + turn * new Vector3(px, py, pz), yawDeg, of);
+            B(sx, sy, sz, 0, sy / 2, 0, c);
+            B(sx + 0.03f, 0.06f, sz + 0.03f, 0, sy * 0.72f, 0, c.Darkened(0.35f));
+            foreach (float s in Sides) { B(0.06f, sy + 0.02f, sz + 0.04f, s * (sx / 2 - 0.09f), sy / 2, 0, c.Darkened(0.35f)); B(0.07f, 0.11f, 0.03f, s * sx * 0.2f, sy * 0.70f, sz / 2 + 0.02f, ViewStyle.HullBand); }
+        }
+    }
+
+    /// <summary>The workshop (docs/art-target/workshop.png): a pressurised box with its roller door to the south, the orange crane on its corner, spares in
+    /// trunks beside it. Inside: a lathe, a bench with a vice, the scrap crucible with its hood, shelves of parts.</summary>
+    private static void WorkshopRoom(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        Color f = ViewStyle.HullFrame, white = ViewStyle.HullWhite, clip = ViewStyle.HullBand;
+        float y = KitFloorM, north = -d / 2 + KitWallT;
+        p.OwnSouth = true;
+        p.PortRoom(w, d, FloorOf(p.Accent));
+        p.Layer = KitParts.Layers.Inside;
+        // the lathe: a cast bed on two feet, the headstock and its chuck, a bar in it, the carriage, the tailstock
+        var lathe = new Fit(p.Inside, new Vector3(-w / 2 + 1.0f, y, north + 0.42f), 0);
+        foreach (float s in Sides) lathe.Box(0.26f, 0.55f, 0.42f, s * 0.50f, 0.275f, 0, FitDark);
+        lathe.Box(1.40f, 0.16f, 0.40f, 0, 0.62f, 0, FitGrey);
+        lathe.Box(0.36f, 0.42f, 0.42f, -0.50f, 0.90f, 0, FitShell); lathe.Box(0.16f, 0.12f, 0.02f, -0.50f, 0.98f, 0.22f, FitDark);
+        lathe.Cyl(0.13f, 0.12f, -0.26f, 0.90f, 0.02f, k.Steel, seg: 16, roll: 90); lathe.Cyl(0.035f, 0.62f, 0.06f, 0.90f, 0.02f, k.Steel.Lightened(0.25f), seg: 10, roll: 90);
+        lathe.Box(0.22f, 0.16f, 0.44f, 0.10f, 0.76f, 0.02f, clip); lathe.Cyl(0.05f, 0.05f, 0.10f, 0.74f, 0.27f, FitDark, seg: 12, pitch: 90);
+        lathe.Box(0.18f, 0.28f, 0.22f, 0.54f, 0.84f, 0.02f, FitShell);
+        // the crucible under its hood, the melt showing
+        p.Cyl(0.30f, 0.10f, 0.28f, y + 0.05f, north + 0.40f, f, seg: 18); p.Cyl(0.26f, 0.52f, 0.28f, y + 0.34f, north + 0.40f, IndRefractory, seg: 18);
+        p.Cyl(0.29f, 0.07f, 0.28f, y + 0.60f, north + 0.40f, f, seg: 18);
+        p.Cyl(0.20f, 0.02f, 0.28f, y + 0.635f, north + 0.40f, IndHot, seg: 18);
+        // the bench: a vice, a drill on its column, a tool board on the wall behind it
+        var bench = new Fit(p.Inside, new Vector3(w / 2 - 0.82f, y, north + 0.38f), 0);
+        foreach (float a in Sides) foreach (float b in Sides) bench.Box(0.06f, 0.78f, 0.06f, a * 0.58f, 0.39f, b * 0.24f, FitDark);
+        bench.Box(1.30f, 0.07f, 0.62f, 0, 0.81f, 0, new Color(0.52f, 0.38f, 0.25f)); bench.Box(1.18f, 0.04f, 0.50f, 0, 0.22f, 0, FitGrey);
+        bench.Box(0.16f, 0.14f, 0.20f, -0.44f, 0.91f, 0.18f, new Color(0.20f, 0.36f, 0.52f)); bench.Box(0.22f, 0.06f, 0.05f, -0.44f, 0.99f, 0.26f, k.Steel);
+        bench.Cyl(0.035f, 0.62f, 0.38f, 1.14f, -0.12f, k.Steel, seg: 10); bench.Box(0.18f, 0.20f, 0.34f, 0.38f, 1.34f, 0, clip); bench.Cyl(0.018f, 0.20f, 0.38f, 1.16f, 0.10f, FitDark, seg: 8);
+        bench.Box(0.26f, 0.05f, 0.26f, 0.38f, 0.87f, 0.02f, FitGrey);
+        for (int i = 0; i < 4; i++) bench.Box(0.20f, 0.12f, 0.30f, -0.42f + i * 0.28f, 0.30f, 0, i % 2 == 0 ? clip : new Color(0.22f, 0.42f, 0.56f));
+        // parts on shelves along the west wall, trunks along the east
+        var rack = new Fit(p.Inside, new Vector3(-w / 2 + KitWallT + 0.24f, y, d / 2 - 0.62f), 90);
+        foreach (float a in Sides) foreach (float b in Sides) rack.Box(0.04f, 1.35f, 0.04f, a * 0.40f, 0.675f, b * 0.17f, FitDark);
+        for (int s = 0; s < 3; s++)
+        {
+            rack.Box(0.84f, 0.03f, 0.38f, 0, 0.18f + s * 0.48f, 0, FitGrey);
+            for (int i = 0; i < 3; i++) rack.Box(0.20f, 0.14f + 0.05f * ((i + s) % 3), 0.28f, -0.26f + i * 0.26f, 0.28f + s * 0.48f, 0, ((i + 2 * s) % 4) switch { 0 => clip, 1 => FitShell, 2 => new Color(0.22f, 0.42f, 0.56f), _ => FitGrey });
+        }
+        p.Trunk(0.62f, 0.36f, 0.42f, w / 2 - KitWallT - 0.26f, y, d / 2 - 0.58f, k.Cabinet.Darkened(0.3f), 90);
+        p.Trunk(0.50f, 0.28f, 0.36f, w / 2 - KitWallT - 0.26f, y + 0.36f, d / 2 - 0.60f, white.Darkened(0.1f), 84);
+        p.Floor = (new Vector3(0, 0, d / 2 - KitWallT - 0.75f), 0.5f);
+
+        var walls = p.CabinHull(w, d, h);
+        float hw = w / 2, hd = d / 2, top = h;
+        p.RollerDoor(walls[0], 1.72f, 1.82f);
+        walls[0].Glass(0.34f, 0.34f, -hw + 0.60f, 1.62f);
+        walls[0].Box(0.30f, 0.46f, 0.10f, hw - 0.56f, 1.45f, 0.05f, white.Darkened(0.12f)); walls[0].Box(0.20f, 0.14f, 0.02f, hw - 0.56f, 1.55f, 0.11f, new Color(0.10f, 0.30f, 0.34f, 0.12f)); walls[0].Disc(0.035f, 0.05f, hw - 0.56f, 1.36f, 0.11f, clip, 10);
+        foreach (int i in new[] { 1, 3 })
+        {
+            walls[i].Glass(0.32f, 0.38f, -hd + 0.62f, 1.68f);
+            walls[i].Grille(0.44f, 0.54f, hd - 0.66f, 1.62f);
+            walls[i].Bars(0.44f, 0.14f, hd - 0.66f, 1.18f, 0.02f);
+        }
+        walls[2].Grille(0.8f, 0.6f, -hw + 0.85f, 1.55f); walls[2].Box(0.7f, 0.9f, 0.05f, hw - 0.85f, 1.5f, 0.02f, white.Darkened(0.06f)); walls[2].Box(0.2f, 0.05f, 0.08f, hw - 0.85f, 1.55f, 0.04f, f);
+        // the roof: a slatted skylight, the air unit, a pipe along the back, a plate or two
+        p.Skylight(0.35f, top, 0.25f, 0.95f, 0.72f);
+        p.AirUnit(-hw + 0.95f, top, -0.35f, 0.62f);
+        p.EdgePipe(-0.35f, hw - 0.55f, top, -hd + 0.62f, top - 0.8f);
+        p.Box(0.7f, 0.03f, 0.55f, -hw + 0.95f, top + 0.015f, 0.55f, white.Darkened(0.07f)); p.Box(0.06f, 0.05f, 0.14f, -hw + 0.68f, top + 0.03f, 0.55f, f);
+        p.Cyl(0.05f, 0.20f, -hw + 0.62f, top + 0.10f, hd - 0.62f, f, seg: 10); p.Lamp(0.055f, -hw + 0.62f, top + 0.24f, hd - 0.62f, ViewStyle.Shop.Light[0]);
+        // the crane on the south-east corner: a slewing post, a boom in two arms with their rams, the hook over the door's side
+        Vector3 foot = new(hw - 0.48f, top, hd - 0.52f), o = Radial(38f), hip = foot + Vector3.Up * 0.46f, knee = hip + o * 0.62f + Vector3.Up * 0.52f, tip = knee + o * 0.80f - Vector3.Up * 0.12f;
+        p.Cyl(0.24f, 0.10f, foot.X, top + 0.05f, foot.Z, f, seg: 16); p.Cyl(0.16f, 0.34f, foot.X, top + 0.24f, foot.Z, clip, seg: 16); p.Cyl(0.18f, 0.05f, foot.X, top + 0.36f, foot.Z, f, seg: 16);
+        void Arm(Vector3 a, Vector3 b, float thick) { p.Beam(a, b, thick, clip); p.Beam(a.Lerp(b, 0.42f), a.Lerp(b, 0.58f), thick * 1.12f, WorksBlack); }
+        Arm(hip - Vector3.Up * 0.05f, knee, 0.17f); Arm(knee, tip, 0.13f);
+        p.Beam(foot + o * 0.14f + Vector3.Up * 0.26f, hip.Lerp(knee, 0.62f) - Vector3.Up * 0.08f, 0.06f, k.Steel); p.Beam(hip.Lerp(knee, 0.8f) - o * 0.10f + Vector3.Up * 0.12f, knee.Lerp(tip, 0.35f) + Vector3.Up * 0.10f, 0.05f, k.Steel);
+        foreach (var at in new[] { hip, knee }) p.Mesh(new CylinderMesh { TopRadius = 0.12f, BottomRadius = 0.12f, Height = 0.24f, RadialSegments = 14, Rings = 1 }, new Transform3D(new Basis(new Quaternion(Vector3.Up, Radial(128f))), at), f);
+        p.Beam(tip, tip - Vector3.Up * 0.66f, 0.025f, WorksBlack);
+        p.Turned(0.13f, 0.18f, 0.10f, tip - Vector3.Up * 0.70f, 38f, clip); p.Beam(tip - Vector3.Up * 0.78f, tip - Vector3.Up * 0.92f, 0.035f, f); p.Beam(tip - Vector3.Up * 0.92f, tip - Vector3.Up * 0.86f + o * 0.09f, 0.035f, f);
+        // what stands at its foot
+        p.Trunk(0.72f, 0.42f, 0.44f, -hw + 0.52f, 0, hd + 0.34f, k.Dark.Lightened(0.05f), 4);
+        p.Trunk(0.50f, 0.30f, 0.38f, -hw + 0.46f, 0.42f, hd + 0.33f, k.Cabinet.Darkened(0.35f), -5);
+        p.Cyl(0.13f, 0.52f, hw - 0.22f, 0.27f, hd + 0.28f, clip, seg: 14); p.Cyl(0.05f, 0.12f, hw - 0.22f, 0.58f, hd + 0.28f, k.Steel, seg: 8);
+        foreach (float up in new[] { 0.10f, 0.42f }) p.Cyl(0.14f, 0.04f, hw - 0.22f, up, hd + 0.28f, f, seg: 14);
+        p.Layer = KitParts.Layers.Body;
+    }
+}

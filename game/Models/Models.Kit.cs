@@ -242,6 +242,7 @@ public static partial class Models
             // the collar sits above the low wall, so it is a roof part: with the roof off it would float over the door
             var keep = Layer;
             Layer = Layers.Roof;
+            if (OwnSouth && alongX && across > 0) { Layer = keep; return; }   // a roller door of the room's own (Models.Cabins.cs)
             float outward = Mathf.Sign(across) * (t / 2 + 0.15f);
             // a steel collar, the pale door in it and its porthole
             void Round(float r, float thick, float y, Color c)
