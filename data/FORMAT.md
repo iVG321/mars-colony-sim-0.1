@@ -170,7 +170,7 @@ once a kind of it built from `mars_made` material stands. A node with no kinds a
 `for_kits: true` on a node's research: Earth sells and ships that node's kits only once it is researched (the reactors); without it an Earth
 kit never waits for research.
 `experiments`: `lab_hours`, `water_kg` (clean water drawn over the run), `water_lost_kg` (burned and vented; the rest goes back to the
-dirty tank), `points` (paid once on completion; `lab.points_to_ms` Mission Support each), `requires` (kinds that must stand or nodes that
+dirty tank), `points` (paid once its result is home, see The line to Earth; `lab.points_to_ms` Mission Support each), `requires` (kinds that must stand or nodes that
 must be lit), `requires_kind` (hidden while that kind is not in the data). Levers: `samples` (start, per radar find, per survey find, per survey stop, per dig trip),
 `lab.floor_sols` (an experiment that would leave the clean water under that many sols of the crew's drinking is refused at its start),
 `fog.dark_steps_shown` (-1 every node shows, the old map; N: a locked node more than N dark steps past the lit frontier is a "?").
@@ -179,6 +179,19 @@ A scenario's `"tech": "open"` starts with every node open and researched (the de
 The lab's parts are converters with the laws `lab_bench` (the bench: runs while a job runs, crewed through an operate seat `of` it),
 `lab_draw` (clean water to dirty) and `lab_burn` (clean water to a vent); they sit in the research band, under the spine's research
 reserve floor on the clean water. A new node is data only: add it here and name it in the headers' `unlock`.
+
+## The line to Earth (comms)
+A resource of `"kind": "data"` (`airtime`) counts gigabytes: a store of it is `capacity_gb`, a rate `airtime_gb_sol`. It weighs nothing and is
+in no ledger. A dish is a building (`data/buildings/comms.json`; the base's roof dish in `life_support.json`) with two converters and a small
+airtime store: one of law `receiver` (`min_load` 1: while it runs the dish hears Earth) and one of law `radio` or `laser` (power in, airtime
+out). On the transmitter: `flare_warn_h` (how long before a flare Earth's word reaches this dish) and `blind_below` (the share of clear-sky
+sunlight its beam needs; a laser's). A new dish is data only.
+`earth.json` `link`: the Sun's blackouts (`first_sun_sol` is the middle of the first, then every `windows.period_days`; `sun_days`), when HALE-9
+speaks and warns of one, a person's calls home (`call_gb` a sol), how fast people get used to more or fewer, `down_after_h` (no dish has heard
+Earth for this long: orders wait), and the two orbits for the light delay. No `link`: every order gets through.
+`tech.json` experiments: `result_gb` (its result pays when that much has been sent), `samples` (rover samples used up), `repeat` (can be done
+again). `people.json` `home_low`, `home_high`: the mood of few and many calls. `hints.json` `link_*`: when HALE-9 offers a better dish.
+`spine.json` `band_of`: `lab_results` and `calls_home` rank the two users of airtime.
 
 ## Airlocks (special)
 

@@ -29,6 +29,10 @@ public sealed partial class Colony
     double _lkDownS;                                 // how long no dish has heard Earth (0: one does)
     bool _flTold;                                    // Earth's early word of the next flare is in
 
+    // scratch of the pose
+    [NotSaved] double[] _lkSiteGbS = Array.Empty<double>();   // what each site's dishes can send now
+    [NotSaved] double _lkAllGbS, _lkWaitGb;                   // all of them, and the results still to go
+
     EarthLinkDef? Lk => _e.Link;
 
     void InitComms() { _lkRan = new bool[M.LkBuilding.Length]; Array.Fill(_lkRan, true); _lkPower = new double[_lkRan.Length]; Array.Fill(_lkPower, 1); }
@@ -71,18 +75,25 @@ public sealed partial class Colony
         return 0;
     }
 
+    /// <summary>The pose, once a tick before the airtime demands: what the dishes that hear Earth can send, all of them and each site's.</summary>
+    void PoseAirtime()
+    {
+        if (_lkSiteGbS.Length != M.LkResults.Length) _lkSiteGbS = new double[M.LkResults.Length];
+        Array.Clear(_lkSiteGbS);
+        _lkAllGbS = _lkWaitGb = 0;
+        for (int a = 0; a < M.LkBuilding.Length; a++)
+            if (DishUp(a)) { _lkAllGbS += M.LkGbS[a]; _lkSiteGbS[M.LkAsk[a]] += M.LkGbS[a]; }
+        foreach (double gb in _rsLeft) _lkWaitGb += gb;
+    }
+
     /// <summary>The pose: airtime demand k (its site's dishes), in GB this tick. The colony has one line: every site with a dish that hears Earth
     /// carries its share by what its dishes can send.</summary>
     double AirtimeAskGb(int k, bool calls, double dt)
     {
-        double here = 0, all = 0;
-        for (int a = 0; a < M.LkBuilding.Length; a++)
-            if (DishUp(a)) { all += M.LkGbS[a]; if (M.LkAsk[a] == k) here += M.LkGbS[a]; }
+        double here = _lkSiteGbS[k];
         if (here <= 0) return 0;
-        if (calls) return AliveCount * Lk!.CallGbSol / M.SolS * dt * here / all;
-        double left = 0;
-        foreach (double gb in _rsLeft) left += gb;
-        return Math.Min(left * here / all, here * dt);   // no faster than its dishes send
+        return calls ? AliveCount * Lk!.CallGbSol / M.SolS * dt * here / _lkAllGbS
+            : Math.Min(_lkWaitGb * here / _lkAllGbS, here * dt);   // no faster than its dishes send
     }
 
     /// <summary>The apply phase: what went out this tick. Results pay as they arrive, calls count toward the moods, and the line is up or down.</summary>

@@ -90,7 +90,6 @@ public static partial class Deck
         foreach (var l in e.Manifest)
             man.Add(new DeckRow($"{l.Count} × {l.Label}", string.Format(Inv, "{0:0} {1}", l.Count * l.Price, e.Unit), Tone.Calm,
                 l.Seat ? "Crew seats: permanent colonists, born at the lander, who walk to the base" : string.Format(Inv, "{0:0} kg, crated on the pad when its ship lands", l.Count * l.Kg)));
-        if (CutOff(s) is { } cut) man.Insert(0, new DeckRow(cut, "", Tone.Warning, cut));
         if (e.ManifestSeats > 0)
         {
             // Earth's word, the forecast's newest (the launch takes a fresh one)
@@ -108,11 +107,11 @@ public static partial class Deck
             fleet.Add(ShipRow(sh));
         return new[]
         {
-            new DeckColumn(string.Format(Inv, "{0:0} {1} TO SPEND", e.MsHeld, e.Unit), DepotRows(s, e).Concat(man.Prepend(
+            new DeckColumn(string.Format(Inv, "{0:0} {1} TO SPEND", e.MsHeld, e.Unit), LinkLine(s).Concat(DepotRows(s, e)).Concat(man.Prepend(
                 new DeckRow("Next ship", string.Format(Inv, "leaves sol {0:0}", e.LaunchSol), Tone.Calm,
                     "The next launch window: lines on it fly then and land months later on the split fleet"))).ToList()),
             new DeckColumn("THE FLEET", fleet),
-        }.Concat(s.Link is { } lk ? new[] { new DeckColumn("LINK TO EARTH", LinkRows(s, lk)) } : Array.Empty<DeckColumn>()).ToArray();
+        };
     }
 
     /// <summary>The depot column: the capsules on their way (when each lands), the ones just down, what the depot still holds, the last buy's words.</summary>

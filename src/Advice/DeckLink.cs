@@ -3,7 +3,7 @@ using MarsColony.Snapshot;
 
 namespace MarsColony.Advice;
 
-/// <summary>The line to Earth in words (Sim/Comms.cs): one number (gigabytes a sol) in the strip, one column on a dish's card and the Earth tab,
+/// <summary>The line to Earth in words (Sim/Comms.cs): one number (gigabytes a sol) in the strip, one column on a dish's card, one row on the Earth tab,
 /// and HALE-9's rows: the Sun in the way weeks ahead, the line down and what to do, results or calls that wait for a better dish.</summary>
 public static partial class Deck
 {
@@ -28,12 +28,12 @@ public static partial class Deck
         return new StripCell("link", "EARTH LINK", l.Down ? "0" : Gb(l.GbSol), "GB a sol", "", "", aux, tone, LinkRows(s, l));
     }
 
-    /// <summary>The line's numbers, one a row: the dish card's column, the Earth tab's and the strip cell's hover.</summary>
+    /// <summary>The line's numbers, one a row: the dish card's column, and the hover of the strip cell and of the Earth tab's row.</summary>
     static List<DeckRow> LinkRows(ColonySnapshot s, LinkSnap l)
     {
         var rows = new List<DeckRow>
         {
-            new("Sends", l.Down ? "nothing" : string.Format(Inv, "{0} GB a sol", Gb(l.GbSol)), l.Down ? Tone.Warning : Tone.Good, string.Join("\n", l.Dishes.Take(6).Select(DishLine))
+            new(l.Dishes.Count > 1 ? "All dishes send" : "Sends", l.Down ? "nothing" : string.Format(Inv, "{0} GB a sol", Gb(l.GbSol)), l.Down ? Tone.Warning : Tone.Good, string.Join("\n", l.Dishes.Take(6).Select(DishLine))
                 + "\nTime that is not used is gone: nothing saves it up"),
         };
         if (l.Results.Count > 0)
@@ -50,6 +50,16 @@ public static partial class Deck
         rows.Add(new(l.SunBetween ? "The Sun is in the way" : "Next silence", l.SunBetween ? $"till sol {SolDay(s, l.SunToSol)}" : SunDays(s, l), l.SunBetween || l.SunFromSol - s.Sol <= l.SunWarnSols ? Tone.Notice : Tone.Calm,
             "Every 26 months the Sun stands between the planets, and for two weeks nothing gets through: no orders, no results, no calls. Ships on their way still land"));
         return rows;
+    }
+
+    /// <summary>The Earth tab's one row on the line: what it sends, or that no order gets out; the rest is its hover.</summary>
+    static IEnumerable<DeckRow> LinkLine(ColonySnapshot s)
+    {
+        if (s.Link is not { } l) yield break;
+        string all = string.Join("\n", LinkRows(s, l).Select(r => $"{r.Left}: {r.Right}"));
+        yield return CutOff(s) is { } cut
+            ? new DeckRow(l.SunBetween ? "No orders" : "No line to Earth", l.SunBetween ? $"till sol {SolDay(s, l.SunToSol)}" : "", Tone.Warning, cut + "\n" + all)
+            : new DeckRow("Earth link", string.Format(Inv, "{0} GB a sol", Gb(l.GbSol)), Tone.Calm, all);
     }
 
     static string DishLine(DishSnap d) => string.Format(Inv, "{0}: {1} GB a sol{2}", d.Name, Gb(d.GbSol), d.Why == DishWhy.Up ? "" : ", " + DishWords(d.Why));

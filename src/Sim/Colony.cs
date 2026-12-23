@@ -595,6 +595,7 @@ public sealed partial class Colony
         if (m.JobCount > 0) CountJobs();
 
         // demands
+        PoseAirtime();
         for (int d = 0; d < m.DemandCount; d++)
         {
             _p.DNet[d] = m.DNet[d]; _p.DBand[d] = _dBand[d]; _p.DConv[d] = m.DConv[d]; _p.DOwner[d] = m.DOwner[d];
