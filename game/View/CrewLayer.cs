@@ -4,7 +4,7 @@ using MarsColony.View.Models;
 namespace MarsColony.View;
 
 /// <summary>
-/// The colonists: suited outside, in clothes inside, lying down asleep or dead.
+/// The colonists: suited outside, in clothes inside, lying down asleep or dead. What their limbs do is Acting's (data/motions.json).
 /// Each frame places every colonist on their leg at the view's sim time (no stepping), written to one MultiMesh buffer
 /// per figure part: the same cost for 4 or 1000. Only who can be seen is written: a figure left out costs no triangles in any shadow either.
 /// </summary>
@@ -52,8 +52,9 @@ public sealed partial class CrewLayer : Node3D
         AddChild(Prints);
     }
 
-    /// <summary>In the custom data's place for work: a suit with nobody in it (crew.gdshader); up to -1, where somebody stands in it stock still.</summary>
-    public const float Empty = -2;
+    /// <summary>What the shader wants of somebody who is in one clip and no other (a rider, a picture), and of a suit that hangs empty.</summary>
+    public static Color InClip(Clip clip, float s, float own) => Acting.Row(clip, s) is var row ? new Color(row, row, 1, own) : default;
+    public static Color HangsEmpty(float own) => new(-1 - Motions.Book.Hang.Row, 0, 0, own);
 
     /// <summary>The figure's material: a suit, or what they wear indoors.</summary>
     public static ShaderMaterial Figure(bool suit, bool detail)
@@ -62,8 +63,7 @@ public sealed partial class CrewLayer : Node3D
         var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/crew.gdshader") };
         mat.SetShaderParameter("suit", suit ? 1f : 0f);
         mat.SetShaderParameter("far", detail ? 0f : 1f);
-        mat.SetShaderParameter("hip", suit ? 0.9f : 0.82f);
-        mat.SetShaderParameter("shoulder", suit ? 1.33f : 1.4f);
+        mat.SetShaderParameter("poses", Motions.Book.Poses[suit ? 0 : 1]);
         mat.SetShaderParameter("skins", ViewStyle.Skin.Length);
         mat.SetShaderParameter("hairs", ViewStyle.Hair.Length);
         mat.SetShaderParameter("hair_styles", (float)Models.Models.HairStyles);
@@ -72,20 +72,14 @@ public sealed partial class CrewLayer : Node3D
         return mat;
     }
 
-    /// <summary>Hands busy where they stand.</summary>
-    static bool AtWork(CrewDoing d) => d is CrewDoing.Building or CrewDoing.Tending or CrewDoing.Repairing or CrewDoing.Cleaning or CrewDoing.Operating or CrewDoing.Patching or CrewDoing.Eating or CrewDoing.Washing;
-
-    /// <summary>A step's length (m): outside the long floating lope of a third of a gravity, shorter and flatter under a roof. At 1x they cross
-    /// 3.6 m of screen a second (crew.json walk_speed_m_s), so that is a little over two steps a second out there.</summary>
-    const double LopeM = 1.6, IndoorStepM = 1.15;
-    const float LopeRiseM = 0.15f, IndoorRiseM = 0.04f;
     /// <summary>At the faster speeds the legs draw one step for every 3, 5 or 9 taken, so they never blur. Odd, so each foot still lands on its own side.</summary>
     static int s_stride = 1;
     public static void SetSpeed(int times) => s_stride = Math.Max(1, times - (times + 1) % 2);
 
     /// <summary>How many steps the walk c is on takes: whole ones, so they set off and stop with their feet together.</summary>
     public static int Steps(CrewMemberSnap c, int stride = 1) =>
-        Math.Max(1, (int)Math.Round(CrewMemberSnap.Length(c.X0, c.Y0, c.X1, c.Y1, c.Via) / ((c.Outside ? LopeM : IndoorStepM) * stride)));
+        Math.Max(1, (int)Math.Round(CrewMemberSnap.Length(c.X0, c.Y0, c.X1, c.Y1, c.Via) / (Style(c).StepM * stride)));
+    static WalkStyle Style(CrewMemberSnap c) => Acting.Style(c.Outside, c.CarryKg > 0);
     const double ElbowM = 0.36;
 
     /// <summary>How tall a newborn is drawn beside a grown-up (people.json), and a sol's length (s). Set by the session.</summary>
@@ -121,16 +115,15 @@ public sealed partial class CrewLayer : Node3D
         }
         if (span > 0 && t > c.T0 && t < c.T1 && c.Doing is not (CrewDoing.Dead or CrewDoing.Sleeping))
         {
-            // they push off as the legs pass, float with the legs apart and land on the other foot (the legs are swung by crew.gdshader)
+            // they push off as the legs pass, float with the legs apart and land on the other foot (the legs are the clip's)
             double steps = c.Fraction(t) * Steps(c, s_stride);
             float air = (float)(steps - Math.Floor(steps));
-            h += 4 * air * (1 - air) * (c.Outside ? LopeRiseM : IndoorRiseM);
-            basis = basis * new Basis(Vector3.Forward, 0.03f * Mathf.Sin((float)(steps * Math.PI % (2 * Math.PI))));
+            h += 4 * air * (1 - air) * Style(c).RiseM;
         }
-        if (c.Doing is CrewDoing.Sleeping or CrewDoing.Dead)
+        if (c.Doing == CrewDoing.Sleeping)   // no bed of theirs to be seen; the dead lie as they fell (their clip)
         {
             basis = basis * new Basis(Vector3.Right, -Mathf.Pi / 2);
-            h += c.Doing == CrewDoing.Sleeping ? 0.55f : 0.12f;
+            h += 0.55f;
         }
         var at = new Vector3((float)x, h, (float)-y);
         if ((uint)c.Index < (uint)s_slide.Length) at += s_slide[c.Index];
@@ -156,25 +149,32 @@ public sealed partial class CrewLayer : Node3D
     }
 
     // Where they are drawn, less where they belong (scene metres): off a suitport's own ring, or between the sim's spot in a room and their
-    // chair. They walk it off, on their own legs. How far they have gone on it (m), and how far they have sat down (0 to 1)
+    // chair. They walk it off, on their own legs. How far they have gone on it (m)
     static Vector3[] s_slide = Array.Empty<Vector3>();
-    float[] _strollM = Array.Empty<float>(), _sit = Array.Empty<float>();
+    float[] _strollM = Array.Empty<float>();
     bool[] _onRing = Array.Empty<bool>();
-    const float StrollMps = 1.5f, ThereM = 0.04f, MostStrollM = 14, SitS = 0.35f;
+    const float StrollMps = 1.5f, ThereM = 0.04f, MostStrollM = 14;
 
-    // ---- how they stand and turn, kept from frame to frame (by Index): the way they face, and how far they are into walking or working
+    // ---- how they stand and turn, kept from frame to frame (by Index): the way they face, what their limbs do, and lying down and getting up
     static float[] s_yaw = Array.Empty<float>();
-    float[] _walk = Array.Empty<float>(), _work = Array.Empty<float>();
-    const float TurnRadS = 9, EaseS = 0.15f;
+    const float TurnRadS = 9, LieS = 0.9f;
+    readonly Acting _acting = new();
+    (bool Lies, float Left, Transform3D From, Transform3D Last)[] _bed = Array.Empty<(bool, float, Transform3D, Transform3D)>();
+
+    /// <summary>By place in the list: the clip they are in, and between their hands in the world (in the tool's hand, if they hold one). Only for
+    /// who carries something or throws sparks.</summary>
+    public Vector3[] Grip { get; private set; } = Array.Empty<Vector3>();
+    public bool[] Sparks { get; private set; } = Array.Empty<bool>();
 
     /// <summary>What is kept per colonist, all of it one length: first thing in a frame. Newcomers (a landing, a birth) are added at the end, and
     /// everybody else keeps theirs.</summary>
     void Hold(int crew)
     {
-        if (_walk.Length == crew && s_yaw.Length == crew) return;
+        _acting.Hold(crew);
+        if (_bed.Length == crew && s_yaw.Length == crew) return;
         int had = s_yaw.Length;
         Array.Resize(ref s_slide, crew); Array.Resize(ref s_yaw, crew);
-        Array.Resize(ref _onRing, crew); Array.Resize(ref _strollM, crew); Array.Resize(ref _sit, crew); Array.Resize(ref _walk, crew); Array.Resize(ref _work, crew);
+        Array.Resize(ref _onRing, crew); Array.Resize(ref _strollM, crew); Array.Resize(ref _bed, crew);
         for (int i = had; i < crew; i++) s_yaw[i] = float.NaN;
     }
 
@@ -304,14 +304,15 @@ public sealed partial class CrewLayer : Node3D
         SeeWalks(crew, t, drawnBefore);
         Hold(crew.Count);
         Settle(crew, t, drawnBefore, (float)Math.Min(viewS, 1));
-        float dt = (float)Math.Min(0.1, GetProcessDeltaTime());
+        float dt = (float)Math.Min(0.1, GetProcessDeltaTime()), goes = viewS > 0 ? dt : 0;   // limbs move at one pace however fast the game runs
+        Acting.Tick(goes);
         Turn(crew, t, dt);
         if (n != _count)
         {
             _count = n;
             _bufs = new float[_parts.Count][]; _own = new Color[_parts.Count][]; _used = new int[_parts.Count];
             for (int p = 0; p < _parts.Count; p++) { _parts[p].Mesh.InstanceCount = n; _bufs[p] = new float[n * Stride]; _own[p] = new Color[n]; }
-            Drawn = new Vector3[n]; _feet = new Vector3[n]; DrawnAlive = new bool[n]; DrawnOutside = new bool[n];
+            Drawn = new Vector3[n]; _feet = new Vector3[n]; DrawnAlive = new bool[n]; DrawnOutside = new bool[n]; Grip = new Vector3[n]; Sparks = new bool[n];
             for (int i = 0; i < n; i++)
                 for (int p = 0; p < _parts.Count; p++)
                 {
@@ -332,7 +333,7 @@ public sealed partial class CrewLayer : Node3D
         for (int i = 0; i < n; i++)
         {
             var c = crew[i];
-            bool onRing = false; float awake = 1, phase = 0; bool walking = false;
+            bool onRing = false, strolls = false; float awake = 1, phase = 0; bool walking = false;
             Transform3D xf;
             if (LockLayer.Current is { } locks && locks.Suited(c, t, out xf, out phase, out walking, out awake))
             {
@@ -348,26 +349,29 @@ public sealed partial class CrewLayer : Node3D
                 }
                 xf = Place(c, t, indoorY);
                 (phase, walking) = Gait(c, t);
-                if (!walking && (uint)c.Index < (uint)s_slide.Length && c.Alive && s_slide[c.Index].LengthSquared() > ThereM * ThereM) (phase, walking) = ((float)(_strollM[c.Index] / IndoorStepM * Math.PI % (2 * Math.PI)), true);
+                if (!walking && (uint)c.Index < (uint)s_slide.Length && c.Alive && s_slide[c.Index].LengthSquared() > ThereM * ThereM) (phase, walking) = ((float)(_strollM[c.Index] / Motions.Book.Stroll.StepM * Math.PI % (2 * Math.PI)), strolls = true);
             }
             if ((uint)c.Index < (uint)_onRing.Length) _onRing[c.Index] = onRing;
             bool outside = c.Outside || onRing, inCycle = !onRing && (LockLayer.Current?.Hidden(c) == true || c.Doing == CrewDoing.Driving || Rooms.OtherDeck(c));   // aboard a vehicle, or on another deck: not drawn
             Drawn[i] = _feet[i] = xf.Origin; DrawnAlive[i] = c.Alive; DrawnOutside[i] = outside;
-            float work = 0, walk = walking ? 1 : 0;
-            if ((uint)c.Index < (uint)_walk.Length)
+            if ((uint)c.Index >= (uint)_bed.Length) continue;
+            _acting.Step(c, walking ? strolls && c.CarryKg <= 0 ? Motions.Book.Stroll : Acting.Style(outside, c.CarryKg > 0) : null, phase / Mathf.Tau, walking ? null : Rooms.Of(c.Index)?.Spot, goes, onRing ? Motions.Book.Stand : null);
+            // into bed and out of it: they swing over, they do not flip
+            ref var bed = ref _bed[c.Index];
+            bool lies = xf.Basis.Y.Y < 0.5f;
+            if (lies != bed.Lies) { bed.Left = drawnBefore && bed.Last.Origin.DistanceSquaredTo(xf.Origin) < 9 ? 1 : 0; bed.From = bed.Last; bed.Lies = lies; }
+            if (bed.Left > 0)
             {
-                walk = _walk[c.Index] = Mathf.MoveToward(_walk[c.Index], walk, dt / EaseS);
-                work = _work[c.Index] = Mathf.MoveToward(_work[c.Index], !walking && AtWork(c.Doing) ? 1 : 0, dt / EaseS);
+                bed.Left -= goes / LieS;
+                if (bed.Left > 0) xf = bed.From.InterpolateWith(xf, Mathf.SmoothStep(0, 1, 1 - bed.Left));
             }
-            if (c.Doing is CrewDoing.Sleeping or CrewDoing.Dead && !walking) { walk = 0; work = -1; }   // still
-            else if ((uint)c.Index < (uint)_sit.Length)
+            bed.Last = xf;
+            Sparks[i] = false;
+            if (c.CarryKg > 0 || c.Doing is CrewDoing.Building or CrewDoing.Repairing or CrewDoing.Patching)
             {
-                bool seated = !walking && Rooms.Of(c.Index) is { Spot: IndoorSpot.Chair or IndoorSpot.Desk };
-                _sit[c.Index] = Mathf.MoveToward(_sit[c.Index], seated ? 1 : 0, dt / SitS);
-                if (_sit[c.Index] > 0.001f && !walking) walk = 1 + _sit[c.Index];
+                var (clip, grip) = _acting.Hands(c.Index, outside);
+                Grip[i] = xf * grip; Sparks[i] = clip.Sparks && !walking;
             }
-            if (onRing && !walking) { walk = 0; work = awake < 1 ? Empty + awake : 0; }
-            if (!walking && c.Doing == CrewDoing.Exercising) { walk = 1; phase = (float)(Time.GetTicksMsec() / 1000.0 * 7 % (2 * Math.PI)); }   // on the treadmill
             if (!inCycle && (outside || roofsOff) && SeenMesh.Sees(xf.Origin, 1, 1.8f))
             {
                 var b = xf.Basis;
@@ -381,8 +385,9 @@ public sealed partial class CrewLayer : Node3D
                     buf[o + 0] = b.Column0.X; buf[o + 1] = b.Column1.X; buf[o + 2] = b.Column2.X; buf[o + 3] = xf.Origin.X;
                     buf[o + 4] = b.Column0.Y; buf[o + 5] = b.Column1.Y; buf[o + 6] = b.Column2.Y; buf[o + 7] = xf.Origin.Y;
                     buf[o + 8] = b.Column0.Z; buf[o + 9] = b.Column1.Z; buf[o + 10] = b.Column2.Z; buf[o + 11] = xf.Origin.Z;
-                    buf[o + 12] = own.R; buf[o + 13] = own.G; buf[o + 14] = own.B; buf[o + 15] = 1;
-                    buf[o + 16] = phase; buf[o + 17] = walk; buf[o + 18] = work; buf[o + 19] = own.A;
+                    buf[o + 12] = own.R; buf[o + 13] = own.G; buf[o + 14] = own.B; buf[o + 19] = own.A;
+                    _acting.Write(c.Index, buf, o);
+                    if (onRing && awake < 1) { buf[o + 16] = -1 - Motions.Book.Hang.Row; buf[o + 18] = awake; }   // the suit wakes
                 }
             }
             if (!c.Outside || !c.Alive || inCycle || onRing) continue;

@@ -241,6 +241,7 @@ public static partial class Deck
         if (SiteOffer(s, f, data) is { } site) Add(site);
         Tell("glacier");
         Tell("upgrade");
+        if (Outgrown(at) is { } old) Add(old);   // DeckSalvage.cs
         Tell("spare");
         return list;
     }

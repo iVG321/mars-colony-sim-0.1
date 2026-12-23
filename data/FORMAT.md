@@ -7,6 +7,10 @@ New data starts here, in the new shape. Old numbers and NASA sources are in `ref
 The solver's rules: band order, battery floors, `min_load` default, bump size, store targets. A store target's `waits_for` { `resource`, `kg` }: makers of this resource stand still while the site holds
 under that much of the other one (parts wait for spares). See the file's own notes.
 
+## motions.json
+
+How people move (view only): the clips, the ways of walking and what they do at each kind of work. Its own `_` lines explain every key. Read by `game/View/Motions.cs`; a wrong name stops the game at the start with a line that says which. `docs/journal/people-that-move.md`.
+
 ## sounds.json
 
 What the game sounds like (view only): the mix, each sound's files, level and least gap, and which building, vehicle, log line or need plays which. A new building is silent until it has a line under `buildings`. `groups` are the sliders of Settings > Sound > Fine balance. The files are in `game/sound` (see its SOURCES.md).
@@ -63,7 +67,7 @@ and batteries, keeps 20 m from every room: far past the 10 ft (3 m) fire codes o
 light shield and under 5 rem a year there (NTRS 20220004670, 20210000387); a twelfth of it still fits on the screen. Hot or noisy
 plants keep 8 to 12 m from rooms and 10 to 25 m from homes. A building that already stood too close in a save stays where it is.
 
-A placed building is a **site**: it stands in the layout as under way, with a store for its kit and one for each Mars material, and work seats. Each store is filled in the construction band from where that resource is kept at the site (the pad for a kit; for a material a standing building that stores it, outdoors first), one cart load a trip and never a walk for less than a load (or what is still missing); the work goes only as far as the scarcest of them lets it. Crew carry the kit from the pad (`crew.json` `carry_kg` a trip, `crate_load_min` to load), then work the seats; tools draw `power_kw` in the construction band. Taking down is `spine.json` `construction.teardown_share` of the build work and puts the kit back on the pad. Pressurised kinds and homes cannot be taken down. In a scenario, a building with a kits store (the cargo pad) may carry `"kits": { "<kind>": count }`: that many kits of each kind, crated on it at sol 0.
+A placed building is a **site**: it stands in the layout as under way, with a store for its kit and one for each Mars material, and work seats. Each store is filled in the construction band from where that resource is kept at the site (the pad for a kit; for a material a standing building that stores it, outdoors first), one cart load a trip and never a walk for less than a load (or what is still missing); the work goes only as far as the scarcest of them lets it. Crew carry the kit from the pad (`crew.json` `carry_kg` a trip, `crate_load_min` to load), then work the seats; tools draw `power_kw` in the construction band. Taking a building apart is `spine.json` `construction.teardown_share` of the build work when its kit is kept (back on the pad), or `salvage.json` when it is stripped (see Salvage below). A room is emptied and pumped out first; the base, an airlock and a room that is the only way to another stay. In a scenario, a building with a kits store (the cargo pad) may carry `"kits": { "<kind>": count }`: that many kits of each kind, crated on it at sol 0.
 - A **part** names one of the 12 parts and carries only numbers and a law name. A part may give its own `band` (default: the building's family band) and, for a converter, its own `min_load`.
 - No behaviour flags. If a building seems to need a rule, it is a solver rule in `spine.json` or a new law, and Ivo decides which.
 
@@ -208,6 +212,22 @@ A change: `part` (a part's type, or `special`) and `of` (its name, `serves`, `of
 - `put`: a whole part the building did not have (no store, no air volume).
 - `shows`: a number to say only, where one change is both the give and the cost.
 - `says`: the words after the number. The number itself is worked out from the change, so the card cannot say something else than what happens.
+
+## Salvage: `data/salvage.json`
+
+What comes back when a building is stripped instead of packed up. Mars materials and fitted upgrades come back whole either way; the rules below are for the Earth kit.
+
+| Key | What |
+|---|---|
+| `work_share` | Crew hours to strip, as a share of the build hours |
+| `spares_share`, `spares_most` | Spares = the `spares_kg` of its wear parts x the life left in them x this share, at most this share of the kit's mass |
+| `kit` | Shares of the rest of the kit by material (steel, scrap). What is left is junk and leaves through the `scrap` vent |
+| `kit_by_kind` | The same for one kind, in place of `kit` |
+| `never` | Kinds that never come down |
+| `dirt` | Materials the card does not warn about when they do not fit |
+| `outgrown` | HALE-9's offer: a small kind in a row's `old` is outgrown when one machine of another kind makes `times` as much of everything in `makes`, `keep` others stay, and stripping gives `from_kg` that fits in the stores. `hale` is the line ({building}, {big}). No big kind is named, so a new plant counts by itself |
+
+`src/Data/Salvage.cs` holds the one sum; the sim pays it out and the card quotes it.
 
 ## The line to Earth (comms)
 A resource of `"kind": "data"` (`airtime`) counts gigabytes: a store of it is `capacity_gb`, a rate `airtime_gb_sol`. It weighs nothing and is

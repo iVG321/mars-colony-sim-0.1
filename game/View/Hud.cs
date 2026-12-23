@@ -37,6 +37,8 @@ public sealed partial class Hud : CanvasLayer
 
     /// <summary>The one confirm card (taking down or switching off a power source).</summary>
     public ConfirmCard Confirm { get; } = new();
+    /// <summary>Taking a building apart: keep the kit or strip it (DismantleCard.cs).</summary>
+    public DismantleCard Dismantle { get; } = new();
     /// <summary>The tech map (K, or the lab line on HALE-9's bar).</summary>
     public TechMap Tech { get; } = new();
     /// <summary>The album's print of a log line as a press id, and how many it holds (-1: no album): for the Log tab.</summary>
@@ -98,6 +100,7 @@ public sealed partial class Hud : CanvasLayer
         root.AddChild(Lesson);
         root.AddChild(Tech);
         Tech.CloseWanted += () => KeyPressed?.Invoke("tech");
+        root.AddChild(Dismantle);
         root.AddChild(Confirm);   // last: over everything
         GetViewport().SizeChanged += PlaceMore;
         _deck.HeightChanged += PlaceMore;
@@ -153,11 +156,11 @@ public sealed partial class Hud : CanvasLayer
             levers.Add(new DeckKey("down", "Priority down", "PgDn", "Power and materials go to it after others of its kind", sel.CanDown));
             if (b.Work is { Down: false })
                 levers.Add(new DeckKey("remove", "Cancel site", "Del", "Take the site away: its kit, delivered or in the crew's hands, goes back to the cargo pad"));
-            else if (b.Work == null && _data.Buildings.TryGetValue(b.Kind, out var bdef))
+            else if (b.Work == null)
             {
                 levers.Add(Deck.RoomLever(b) is { } rl ? new DeckKey("switch", rl.Label, "X", rl.Tip, rl.Can) : sel.SwitchedOn is { } on ? new DeckKey("switch", on ? "Switch off" : "Switch on", "X", on ? "Switch it off: its parts stop asking" : "Switch it back on") : null);
-                bool can = bdef.CanTakeDown;
-                levers.Add(new DeckKey("remove", "Take down", "Del", can ? "The crew take it apart; its kit goes back to the cargo pad, its Mars materials to their stores" : "A room people live or breathe in cannot be taken down", can));
+                var (tip, can) = Deck.DismantleLever(s, b);
+                levers.Add(new DeckKey("remove", "Dismantle", "Del", tip, can));
             }
             else levers.Add(null);
             levers.Add(new DeckKey("more", sel.MoreOpen ? "Close details" : "Full details", "M", "Every part, flow and store, with the numbers", true, sel.MoreOpen));
@@ -361,7 +364,7 @@ public sealed partial class Hud : CanvasLayer
     static DeckKey? Short(List<DeckKey?> levers, int i)
     {
         if (i >= levers.Count || levers[i] is not { } k) return null;
-        string label = k.Id switch { "up" => "Up", "down" => "Down", "switch" => k.Label switch { "Switch off" => "Off", "Close up" => "Close", "Open up" => "Open", _ => "On" }, "route" when k.Label is "Draw route" or "Send route" => k.Label[..4] == "Send" ? "Send" : "Route", "home" => "Home", "remove" => k.Label == "Cancel site" ? "Cancel" : "Take down", _ => k.Label };
+        string label = k.Id switch { "up" => "Up", "down" => "Down", "switch" => k.Label switch { "Switch off" => "Off", "Close up" => "Close", "Open up" => "Open", _ => "On" }, "route" when k.Label is "Draw route" or "Send route" => k.Label[..4] == "Send" ? "Send" : "Route", "home" => "Home", "remove" => k.Label == "Cancel site" ? "Cancel" : "Dismantle", _ => k.Label };
         return k with { Label = label };
     }
 

@@ -71,6 +71,14 @@ public sealed partial class Colony
         return here == 0 ? 0 : Math.Max(0, here - BunksFreeOn(M.BSite[b], b));
     }
 
+    /// <summary>The same for every home of a snapshot, from the sites' free bunks added up once (BunksFreeOn with none left out).</summary>
+    int BunksLackingIn(int b, int[] free)
+    {
+        int p = M.BPlace[b], here = p < _placeTaken.Length ? _placeTaken[p] : 0;
+        int own = SwitchedOff(b) || Holed(b) ? 0 : (int)Math.Round(M.PSeats[p]) - here;
+        return here == 0 ? 0 : Math.Max(0, here - Math.Max(0, free[M.BSite[b]] - own));
+    }
+
     /// <summary>Free bunks in the switched-on, whole homes of a site, leaving out home `but`.</summary>
     int BunksFreeOn(int site, int but)
     {
@@ -95,7 +103,7 @@ public sealed partial class Colony
         foreach (var id in Plan.StoredRooms)
         {
             int b = Array.IndexOf(m.BId, id);
-            if (b < 0 || StoredAt(b) >= 0 || Holed(b) || !CanStore(b) || BunksLacking(b) > 0) continue;
+            if (b < 0 || StoredAt(b) >= 0 || Holed(b) || !CanStore(b) && Plan.DismantleWaiting(id) == null || BunksLacking(b) > 0) continue;
             _moB = [.. _moB, b]; _moOpen = [.. _moOpen, false]; _moNew = [.. _moNew, false];
             _bumpVersion = -1;   // its switch with it
             Evacuate(b, OrderEndWhy.ClosedUp);
@@ -185,8 +193,8 @@ public sealed partial class Colony
         if (k < 0) return new RoomStoreSnap(RoomStage.InUse, 0, 0, BunksLacking(b), false);
         double pa = RoomPa(b), share = pa / Math.Max(1, SitePa(M.BSite[b]));
         if (_moOpen[k]) return new RoomStoreSnap(RoomStage.Opening, share, 0, 0, false) { New = _moNew[k], Fill = RefillPicture(b) };
-        if (!M.BShut[b]) return new RoomStoreSnap(RoomStage.Leaving, share, 0, 0, false);
+        if (!M.BShut[b]) return new RoomStoreSnap(RoomStage.Leaving, share, 0, 0, false) { Then = WaitsToComeApart(b) };
         var (left, full) = LeftToPump(b);
-        return new RoomStoreSnap(left > 1e-6 ? RoomStage.Pumping : RoomStage.Closed, share, left, 0, full);
+        return new RoomStoreSnap(left > 1e-6 ? RoomStage.Pumping : RoomStage.Closed, share, left, 0, full) { Then = WaitsToComeApart(b) };
     }
 }

@@ -94,7 +94,7 @@ public sealed partial class BuildingLayer : Node3D
             set.Buildings.Add(i);
         }
         Rooms.Build(_kinds.Values.SelectMany(set => set.Buildings.Select(i => (s.Buildings[i].Id, set.Model, WorldOf(s.Buildings[i])))));
-        Rooms.Yards(s);
+        Rooms.Yards(s); Acting.Kinds(s);
         foreach (var set in _kinds.Values)
         {
             int n = set.Buildings.Count;

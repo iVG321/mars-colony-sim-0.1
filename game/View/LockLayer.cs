@@ -294,8 +294,8 @@ public sealed partial class LockLayer : Node3D
                 if (_hangs[at] == hangs) continue;
                 _hangs[at] = hangs;
                 Write(_suits.All, at, hangs ? _portSuit[at] : gone, 16);
-                _suits.All[at * 16 + 14] = CrewLayer.Empty;
-                _suits.All[at * 16 + 15] = at * 0.618f % 1;
+                var empty = CrewLayer.HangsEmpty(at * 0.618f % 1);
+                (_suits.All[at * 16 + 12], _suits.All[at * 16 + 13], _suits.All[at * 16 + 14], _suits.All[at * 16 + 15]) = (empty.R, empty.G, empty.B, empty.A);
                 _suits.Changed();
             }
     }

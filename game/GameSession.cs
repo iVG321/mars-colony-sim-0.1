@@ -361,6 +361,7 @@ public partial class GameSession : Node3D
         _hud.KeyPressed += Press;
         _hud.NeedPicked += id => { Select(id); if (id.StartsWith("site:", StringComparison.Ordinal)) LookAt(id); };   // a site is far off: the camera goes there
         _hud.Confirm.Confirmed += ConfirmedPowerLoss;
+        _hud.Dismantle.Pressed += id => { if (id.Length > 0) Press(id); else CloseAsk(); };
         _hud.Tech.Ordered += job => { _live.Order(new LabOrder(job)); _hudDirty = true; };
         _hud.MapPicked += xy => _rig.Focus = new Vector3(xy.X, 0, -xy.Y);
         _rig.Frozen = _frozen;
@@ -416,36 +417,58 @@ public partial class GameSession : Node3D
 
     // ---- the confirm before a power source goes: the what-if forecast (the colony without it) runs while the card is up
     string? _askId;
-    bool _askTakeDown;
     volatile ForecastSnapshot? _whatIf;
     int _askSerial;
 
     bool IsPowerSource(BuildingSnap b) => _data.Buildings.TryGetValue(b.Kind, out var d) && d.IsPowerSource;
 
-    void AskPowerLoss(BuildingSnap b, bool takeDown)
+    void AskPowerLoss(BuildingSnap b)
     {
-        _askId = b.Id; _askTakeDown = takeDown; _whatIf = null;
+        var (title, body, tone) = Deck.PowerLoss(_live.Latest, b, false, _live.Forecast, null);
+        _hud.Confirm.Show(title, body, tone, "Switch off");
+        AskWithout(b);
+    }
+
+    void AskWithout(BuildingSnap b)
+    {
+        _askId = b.Id; _whatIf = null;
         int serial = ++_askSerial;
-        var (title, body, tone) = Deck.PowerLoss(_live.Latest, b, takeDown, _live.Forecast, null);
-        _hud.Confirm.Show(title, body, tone, takeDown ? "Take down" : "Switch off");
         _live.ForecastWithout(b.Id).ContinueWith(t => { if (serial == _askSerial && t.IsCompletedSuccessfully) _whatIf = t.Result; });
     }
 
     void ConfirmedPowerLoss()
     {
         if (_askId == null) return;
-        _live.Order(_askTakeDown ? new DeconstructOrder(_askId) : new SwitchOrder(_askId, false));
+        _live.Order(new SwitchOrder(_askId, false));
         _askId = null;
         _hudDirty = true;
+    }
+
+    void CloseAsk() { _hud.Confirm.Close(); _hud.Dismantle.Close(); _askId = null; }
+
+    /// <summary>The card before building b is taken apart; it says why when it cannot be.</summary>
+    void AskDismantle(BuildingSnap b)
+    {
+        var s = _live.Latest;
+        if (Deck.DismantleNo(s, b) is { } no) { Said?.Invoke($"{b.Name}: {no}"); return; }
+        CloseAsk();
+        _hud.Dismantle.Show(Deck.Dismantle(s, _data, b, _live.Forecast, null));
+        AskWithout(b);
     }
 
     /// <summary>While the confirm is up: its words, again once the what-if is back.</summary>
     void ConfirmWords(ColonySnapshot s)
     {
-        if (_askId == null || !_hud.Confirm.Open) return;
+        if (_askId == null || !_hud.Confirm.Open && !_hud.Dismantle.Open) return;
         var b = s.Buildings.FirstOrDefault(x => x.Id == _askId);
-        if (b == null) { _hud.Confirm.Close(); _askId = null; return; }
-        var (_, body, tone) = Deck.PowerLoss(s, b, _askTakeDown, _live.Forecast, _whatIf);
+        if (b == null) { CloseAsk(); return; }
+        if (_hud.Dismantle.Open)
+        {
+            if (Deck.DismantleNo(s, b) is { } no) { CloseAsk(); Said?.Invoke($"{b.Name}: {no}"); }   // it can no longer come down
+            else _hud.Dismantle.Show(Deck.Dismantle(s, _data, b, _live.Forecast, _whatIf));
+            return;
+        }
+        var (_, body, tone) = Deck.PowerLoss(s, b, false, _live.Forecast, _whatIf);
         _hud.Confirm.Words(body, tone);
     }
 
@@ -463,7 +486,7 @@ public partial class GameSession : Node3D
                 if (b != null && (b.Switchable || Deck.RoomLever(b) != null))
                 {
                     if (Deck.RoomLever(b) is { } rl) { Said?.Invoke(Deck.RoomToast(b)); if (rl.Can) _live.Order(new StoreRoomOrder(b.Id, b.Room!.Stage is RoomStage.InUse or RoomStage.Opening)); }
-                    else if (!b.Off && IsPowerSource(b)) AskPowerLoss(b, takeDown: false);
+                    else if (!b.Off && IsPowerSource(b)) AskPowerLoss(b);
                     else _live.Order(new SwitchOrder(b.Id, b.Off));
                 }
                 break;
@@ -524,11 +547,7 @@ public partial class GameSession : Node3D
                 break;
             case "remove":
                 if (b?.Work is { Down: false }) _live.Order(new CancelOrder(b.Id));
-                else if (b != null && b.Work == null && _data.Buildings.TryGetValue(b.Kind, out var rd) && ColonyCanTakeDown(rd))
-                {
-                    if (rd.IsPowerSource) AskPowerLoss(b, takeDown: true);
-                    else _live.Order(new DeconstructOrder(b.Id));
-                }
+                else if (b is { Work: null }) AskDismantle(b);
                 break;
             default:
                 if (id.StartsWith("veh:", StringComparison.Ordinal) || id.StartsWith("crew:", StringComparison.Ordinal)) { _group = null; Select(id); }
@@ -612,6 +631,22 @@ public partial class GameSession : Node3D
                 else if (id.StartsWith("album:", StringComparison.Ordinal)) AlbumOpen(id[6..]);
                 else if (id.StartsWith("tech:", StringComparison.Ordinal)) { _hud.Tech.Show(id[5..]); _hudDirty = true; }
                 else if (id.StartsWith("switch:", StringComparison.Ordinal)) { if (s.Buildings.FirstOrDefault(x => x.Id == id[7..]) is { Switchable: true } sb) _live.Order(new SwitchOrder(sb.Id, sb.Off)); _hudDirty = true; }   // HALE-9's row: a home nobody needs shut down, or back on
+                else if (id.StartsWith("dismantle:", StringComparison.Ordinal))
+                {
+                    // HALE-9's row: the building is picked and its card comes up; nothing happens before a yes
+                    if (s.Buildings.FirstOrDefault(x => x.Id == id[10..]) is { } old) { _group = null; Select(old.Id); AskDismantle(old); }
+                }
+                else if (id.StartsWith("keep:", StringComparison.Ordinal) || id.StartsWith("strip:", StringComparison.Ordinal))
+                {
+                    bool strip = id[0] == 's';
+                    if (s.Buildings.FirstOrDefault(x => x.Id == id[(strip ? 6 : 5)..]) is { } old)
+                    {
+                        if (Deck.DismantleNo(s, old) is null) _live.Order(new DismantleOrder(old.Id, strip));
+                        Said?.Invoke(Deck.DismantleNo(s, old) is { } no ? $"{old.Name}: {no}" : Deck.DismantleToast(old, strip));
+                    }
+                    CloseAsk();
+                    _hudDirty = true;
+                }
                 else if (id.StartsWith("upgrade:", StringComparison.Ordinal))
                 {
                     if (s.Buildings.FirstOrDefault(x => x.Id == id[8..]) is { } old && Deck.Upgrade(s, _data, old) is { } up)
@@ -685,8 +720,6 @@ public partial class GameSession : Node3D
     }
 
     string Tab => _hud.Tab;
-
-    static bool ColonyCanTakeDown(BuildingDef d) => d.CanTakeDown;
 
     void StopPlacing()
     {
@@ -921,7 +954,7 @@ public partial class GameSession : Node3D
         if (_boxing && wallNow - _litAt >= LitEveryS) { _litAt = wallNow; CrewInBox(_pressAt, _boxEnd, _boxLit); }
         _marks.Lit(s.Colonists, _boxing ? _boxLit : NoCrew, now, _buildings.IndoorFloorY);
         FrameTimes.Mark("hover and marks");
-        _crates.Draw(s, now, _buildings.IndoorFloorY);
+        _crates.Draw(s, now, _buildings.IndoorFloorY, _crew);
         _ships.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _world.Night, _fx);
         ShipComing(s, delta);
         _ships.DrawDrops(s, now);
@@ -1130,6 +1163,12 @@ public partial class GameSession : Node3D
             int i = int.Parse(target[5..], Inv);
             return i < s.Colonists.Count ? CrewLayer.Place(s.Colonists[i], _live.TimeNowS, _buildings.IndoorFloorY).Origin + new Vector3(0, 0.9f, 0) : null;
         }
+        if (target.StartsWith("doing:", StringComparison.Ordinal))   // doing:Washing the first who does (Snapshot CrewDoing), doing:carry whoever has something in their hands
+        {
+            var who = s.Colonists.FirstOrDefault(c => c.Alive && (target == "doing:carry" ? c.CarryKg > 0 : c.Doing.ToString() == target[6..] && !Rooms.OtherDeck(c)));
+            GD.Print($"{target}: {who?.Name ?? "nobody"} at {who?.AtId}");
+            return who == null ? null : CrewLayer.Place(who, _live.TimeNowS, _buildings.IndoorFloorY).Origin + new Vector3(0, 0.9f, 0);
+        }
         if (target.StartsWith("veh:", StringComparison.Ordinal))
             return s.Vehicles.FirstOrDefault(x => x.Id == target[4..]) is { } v ? VehicleLayer.WorldOf(v, _live.TimeNowS).Origin + new Vector3(0, 0.9f, 0) : null;
         if (target.StartsWith("site:", StringComparison.Ordinal))
@@ -1277,7 +1316,7 @@ public partial class GameSession : Node3D
                 case Key.F1: _hud.ToggleKeys(); break;
                 case Key.F3: _hud.PerfShown = !_hud.PerfShown; break;
                 case Key.Escape:
-                    if (_hud.Confirm.Open) { _hud.Confirm.Close(); _askId = null; }
+                    if (_hud.Confirm.Open || _hud.Dismantle.Open) CloseAsk();
                     else if (_hud.Tech.Open) { _hud.Tech.Close(); _hudDirty = true; }
                     else if (_route != null) { _route = null; _hudDirty = true; }
                     else if (_placing != null) StopPlacing();
