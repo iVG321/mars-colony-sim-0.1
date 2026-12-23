@@ -19,8 +19,8 @@ public static partial class Models
     private sealed class KitBake
     {
         public required ArrayMesh Body;
-        public ArrayMesh? Accent, Inside, Roof, RoofAccent, Windows, Lamps, Rotor;
-        public Vector3 Hub; public float TurnsPerS;
+        public ArrayMesh? Accent, Inside, Roof, RoofAccent, Windows, Lamps;
+        public List<(Hinge Hinge, ArrayMesh Mesh, PartLayer Layer)> Loose = new();
         public required List<(IndoorSpot Spot, Vector3 At, float YawDeg)> Places;
         public (Vector3 Centre, float RingM)? Floor;
         public float FloorY = KitFloorM;   // the crew's floor height (the airlock's is up in its vessel)
@@ -56,6 +56,8 @@ public static partial class Models
                 "metal_shop" => MetalShop,
                 "supply_works" => SupplyWorks,
                 "storage_yard" => StorageYard,
+                "steelworks" => SteelworksLook,    // the big plants (Models.Heavy.cs)
+                "gas_plant" => GasPlantLook,
                 "ice_pipeline" => PumpHouse,
                 "hamster_wheel" => HamsterWheel,
                 "polymer_plant" => PolymerPlant,
@@ -85,7 +87,7 @@ public static partial class Models
                 RoofAccent = p.RoofLit.Count > 0 ? MeshMerge.Build(p.RoofLit) : null,
                 Windows = p.Windows.Count > 0 ? MeshMerge.Build(p.Windows) : null,
                 Lamps = p.Lamps.Count > 0 ? MeshMerge.Build(p.Lamps) : null,
-                Rotor = p.Rotor.Count > 0 ? MeshMerge.Build(p.Rotor) : null, Hub = p.Hub, TurnsPerS = p.TurnsPerS,
+                Loose = p.Loose.Select(l => (l.Hinge, MeshMerge.Build(l.Parts), l.Layer)).ToList(),
                 Places = p.Places, Floor = p.Floor, FloorY = p.FloorY,
             };
             if (p.Vents.Count > 0) VentsOf[baked.Body] = p.Vents;
@@ -99,7 +101,7 @@ public static partial class Models
         if (baked.RoofAccent is { } roofAccent) m.AddKitMesh(roofAccent, accent, body: false, roof: true);   // the roof's accent border: keeps its colour, goes with the roof
         if (baked.Windows is { } windows) m.AddKitMesh(windows, accent, body: false, roof: true, window: true);   // the hull's windows: one shared glass material, lit at night
         if (baked.Lamps is { } lamps) m.AddKitMesh(lamps, accent, body: false, roof: true, lamp: true);   // beacons and floodlights: one shared unshaded material, always lit
-        if (baked.Rotor is { } rotor) m.AddRotor(rotor, baked.Hub, baked.TurnsPerS);   // turns while the building runs (parts.gdshader)
+        foreach (var (hinge, mesh, layer) in baked.Loose) m.AddLoose(mesh, hinge, layer);   // what moves while the machine runs (View/Machines.cs)
         // the rooms: the crew's bunks, chairs and stations, and the free floor they stand on (no cabin light: a light per room is too dear at scale)
         m.Places.AddRange(baked.Places);
         if (baked.Floor is var (centre, ring)) m.Interior(baked.FloorY, centre, ring, cabinLight: false);
@@ -123,19 +125,27 @@ public static partial class Models
         public void LampBox(float sx, float sy, float sz, float x, float y, float z, Color c, Vector3 rotDeg = default) =>
             Lamps.Add((new BoxMesh { Size = new Vector3(sx, sy, sz) }, T(x, y, z, rotDeg), c));
 
-        public readonly List<(Mesh, Transform3D, Color)> Rotor = new();   // what turns about the hub's z axis while the building runs
-        public Vector3 Hub; public float TurnsPerS;
+        public readonly List<(Hinge Hinge, List<(Mesh, Transform3D, Color)> Parts, PartLayer Layer)> Loose = new();   // what moves while the machine runs
+        List<(Mesh, Transform3D, Color)>? _loose;
         public readonly List<(Vector3 At, float R)> Vents = new();   // stack tops
 
         public void Vent(float x, float y, float z, float r) => Vents.Add((new Vector3(x, y, z), r));
 
-        /// <summary>The body parts added since index from become the rotor on this hub.</summary>
-        public void MakeRotor(int from, Vector3 hub, float turnsPerS)
+        /// <summary>A loose part: what draw makes, in the part's own frame (its pivot is the origin, turned by yawDeg), sits on the part named on
+        /// or on the machine, or hangs plumb from a place of it. data/machines.json says by its name how it moves. A part comes after what it sits on.</summary>
+        public void Moving(string name, Vector3 pivot, Action draw, string? on = null, float yawDeg = 0, Vector3? hangs = null, bool hot = false)
         {
-            for (int i = from; i < Parts.Count; i++) Rotor.Add((Parts[i].Item1, Parts[i].Item2.Translated(-hub), Parts[i].Item3));
-            Parts.RemoveRange(from, Parts.Count - from);
-            (Hub, TurnsPerS) = (hub, turnsPerS);
+            var parts = _loose = new();
+            draw();
+            _loose = null;
+            Loose.Add((new Hinge(name, on, pivot, new Basis(Vector3.Up, Mathf.DegToRad(yawDeg))) { Hangs = hangs, Hot = hot }, parts, LooseLayer));
         }
+
+        /// <summary>A rope, a rod or a ram from a place on one part to a place on another (null: on the machine).</summary>
+        public void Rope(string name, string? on, Vector3 from, string? toOn, Vector3 to, float r, Color c, int seg = 6) =>
+            Loose.Add((new Hinge(name, on, from, Basis.Identity) { ToOn = toOn, To = to }, new() { (new CylinderMesh { TopRadius = r, BottomRadius = r, Height = 1, RadialSegments = seg, Rings = 1 }, new Transform3D(Basis.Identity, new Vector3(0, 0.5f, 0)), c) }, LooseLayer));
+
+        PartLayer LooseLayer => Layer switch { Layers.Inside => PartLayer.Floor, Layers.Roof => PartLayer.Roof, _ => PartLayer.Body };
 
         public readonly List<(Mesh, Transform3D, Color)> Parts = new();   // the body: tints with state
         public readonly List<(Mesh, Transform3D, Color)> Lit = new();     // the parts in the exact accent colour: trim, so they keep it
@@ -159,6 +169,7 @@ public static partial class Models
 
         private void Put(Mesh mesh, Transform3D at, Color c)
         {
+            if (_loose != null) { _loose.Add((mesh, at, c)); return; }
             switch (Layer)
             {
                 case Layers.Inside: Inside.Add((mesh, at, c)); return;

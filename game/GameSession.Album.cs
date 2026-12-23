@@ -346,7 +346,7 @@ public partial class GameSession
             SeenMesh.Look(from, _world.ShadowPerM);
             _buildings.See(); _locks.See(); _upgradeMarks.See(0, _buildings.Cutaway);
             _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, focus, viewM, _world.Night, _buildings.Cutaway, 0);
-            _vehicles.Draw(s, now, picked, picked != null ? _route : null, picked != null ? _routeCost : null);
+            _vehicles.Draw(s, now, 0, picked, picked != null ? _route : null, picked != null ? _routeCost : null);
             Settle(_vehicles); Settle(_ships);
         }
         // where a node stands reaches the card at the end of a frame: these are wanted in the middle of one

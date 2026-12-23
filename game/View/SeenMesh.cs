@@ -33,7 +33,7 @@ public sealed class SeenMesh
     }
 
     readonly MultiMesh _mesh;
-    readonly int _stride;   // floats a copy: 12 for the place, 4 more with custom data
+    readonly int _stride;   // floats a copy: 12 for the place, 4 more with a colour, 4 more with custom data
     readonly float _radius, _height;
     float[] _packed = Array.Empty<float>();
     int[] _shown = Array.Empty<int>();
@@ -47,7 +47,7 @@ public sealed class SeenMesh
     public SeenMesh(MultiMesh mesh, Transform3D part)
     {
         _mesh = mesh;
-        _stride = mesh.UseCustomData ? 16 : 12;
+        _stride = 12 + (mesh.UseColors ? 4 : 0) + (mesh.UseCustomData ? 4 : 0);
         var box = new Transform3D(part.Basis, Vector3.Zero) * mesh.Mesh.GetAabb();
         for (int i = 0; i < 8; i++) _radius = Mathf.Max(_radius, box.GetEndpoint(i).Length());
         _height = Mathf.Max(0, box.End.Y);

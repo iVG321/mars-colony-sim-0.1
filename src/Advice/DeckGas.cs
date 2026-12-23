@@ -58,8 +58,10 @@ public static partial class Deck
         var e = s.Earth;
         double coming = e == null ? 0 : e.Drops.Where(x => !x.Down).Sum(x => e.Depot.FirstOrDefault(d => d.Item == x.Item) is { Resource: "n2_bottled" } l ? l.Kg : 0);
         if (coming >= kg - 1e-6 && coming > 0) return new Offer(null, null, string.Format(Inv, "{0:0} kg is on its way down from the depot", coming));
-        var maker = data.Hints.GasKinds.FirstOrDefault(k => CanRaise(s, data, st, k) && !s.Buildings.Any(b => b.Kind == k && b.Work is not { Down: true }));
-        if (maker != null) return new Offer("place:" + maker, "Place " + KindWord(data, maker), $"all it takes for {Article(KindWord(data, maker))} is here, and it makes buffer gas from Mars air");
+        // a plant whose parts still have to be made is for a shortage the depot cannot just fill
+        double sold = e == null ? 0 : e.Depot.Where(d => d.Resource == "n2_bottled").Sum(d => d.Left * d.Kg);
+        var maker = data.Hints.GasKinds.FirstOrDefault(k => (kg - coming > sold ? CanStart(s, data, st, k) : CanRaise(s, data, st, k)) && !s.Buildings.Any(b => b.Kind == k && b.Work is not { Down: true }));
+        if (maker != null) return new Offer("place:" + maker, "Place " + KindWord(data, maker), $"{(CanRaise(s, data, st, maker) ? "all it takes" : "enough to start")} for {Article(KindWord(data, maker))} is here, and it makes buffer gas from Mars air");
         var lines = e?.Depot.Where(d => d.Resource == "n2_bottled" && d.Left > 0).OrderBy(d => d.Kg).ToList() ?? new List<DepotSnap>();
         var can = lines.Where(d => DepotRefusal(e!, d) == null).ToList();
         if ((can.FirstOrDefault(d => d.Kg >= kg - coming) ?? can.LastOrDefault()) is { } buy)

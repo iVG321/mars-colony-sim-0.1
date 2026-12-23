@@ -1,0 +1,119 @@
+{
+  "_about": "How machines move (view only: nothing here changes the sim). Read by game/View/Machines.cs; a wrong name stops the game at the start with a line that says which. Ivo: 'I want something that feels alive'. A machine moves only while it really runs, gets going and winds down over a moment, and stands still on pause.",
+  "_machines": "By the model's name in the building's header. Each has groups that run together: 'while' names the converters that drive it (any of them; none named: all of them), or 'by': 'wind' for a rotor (its speed then follows what it makes), or 'use' for a machine a colonist works. 'start_s' and 'stop_s' are the seconds from standing still to full speed and back, 'cycle_s' how long one round of its keys takes.",
+  "_parts": "By the name the model gives its loose part (game/Models). Keys are [share of the cycle, value], eased from one to the next: x y z in metres, rx ry rz in degrees, all in the part's own frame; size 0 to 1; glow 0 to 1 for what is hot. 'turn' is turns a second about x, y and z.",
+  "_fx": "What flies off a part between two shares of the cycle: dust, vapour or sparks, 'per_s' of them, from the spot 'at' in the part's frame.",
+
+  "stands_below": { "value": 0.02, "unit": "1", "status": "lever", "note": "A converter running under this share counts as standing still" },
+  "slowest": { "value": 0.35, "unit": "1", "status": "lever", "note": "A machine on a small share of its power still moves at least this fast: slower looks broken" },
+  "tip_m_s": { "value": 32, "unit": "m/s", "status": "derived", "note": "A rotor's tip speed at 1 W per m2 it sweeps; it grows with the cube root of that, as the wind does. From a tip five times as fast as the wind (the old game's RotorTipSpeedRatio), 0.02 kg/m3 of air and a power coefficient near 0.38" },
+  "most_turns_s": { "value": 0.8, "unit": "1/s", "status": "lever", "note": "No rotor turns faster on screen: quicker flickers" },
+
+  "airlock": {
+    "_note": "A trip out through a suitport, as shares of the sim's own cycle; coming in is the same backwards. The suit's own part of it (it wakes, lets go at 0.6, steps down) is LockLayer.Suited.",
+    "room_door": [[0, 0], [0.07, 1], [0.17, 1], [0.27, 0], [1, 0]],
+    "port_cover": [[0, 0], [0.74, 0], [0.92, 1], [1, 1]],
+    "cover_up_deg": 168,
+    "vent_from": 0.50, "vent_to": 0.63, "vent_per_s": 34,
+    "blink_s": 0.8
+  },
+
+  "vehicles": {
+    "_note": "How a rover rides. Lengths in metres, times in seconds as they pass on screen (a rover covers far more ground on screen than its real 1.4 m/s, because the clock runs fast), so all of it is a lever set by eye.",
+    "most_turns_s": 3,
+    "wheel_up_m": 0.10, "wheel_down_m": 0.18, "wheel_s": 0.05,
+    "stone_m": 0.13, "stone_every_m": 1.7,
+    "sway_hz": 1.5, "sway_damping": 0.32,
+    "squat_deg": 0.10, "squat_most_deg": 3.5, "lean_deg": 0.12, "lean_most_deg": 4,
+    "board_m": 0.03, "steer_most_deg": 32, "tow_most_deg": 60,
+    "_dust": "Off the wheels, by the metre driven. dust_full_m_s is a real speed: slower throws less, under dust_least of a full puff nothing. dust_by_ground: loose ground, wheel prints, a beaten track, a road.",
+    "dust_every_m": 0.9, "dust_full_m_s": 0.23, "dust_least": 0.08, "dust_by_ground": [1, 0.8, 0.45, 0.25],
+    "dust_up": 1.1, "dust_back": 1.6, "dust_side": 0.45, "dust_life_s": 2.2, "dust_size_m": 0.34, "dust_grow": 0.6, "dust_thick": 0.38
+  },
+
+  "machines": {
+    "wind_turbine": [
+      { "by": "wind", "start_s": 6, "stop_s": 10, "parts": { "rotor": { "turn": [0, 0, 1] } } }
+    ],
+    "hamster_wheel": [
+      { "start_s": 1.5, "stop_s": 3, "parts": { "wheel": { "turn": [0, 0, 0.18] } } }
+    ],
+    "digger": [
+      {
+        "while": ["Drag bucket"], "start_s": 2, "stop_s": 2.5, "cycle_s": 17,
+        "parts": {
+          "boom": { "ry": [[0, 0], [0.38, 0], [0.58, 36], [0.72, 36], [0.95, 0], [1, 0]], "rz": [[0, 0], [0.34, 0], [0.58, 28], [0.72, 28], [0.95, 0], [1, 0]] },
+          "bucket": {
+            "y": [[0, 0], [0.13, -0.66], [0.27, -0.60], [0.40, 0.25], [0.58, -0.75], [0.72, -0.75], [0.92, 0], [1, 0]],
+            "x": [[0, 0.10], [0.13, 0.10], [0.27, -0.45], [0.40, 0], [0.90, 0], [1, 0.10]],
+            "rz": [[0, 0], [0.09, 22], [0.18, 14], [0.29, -12], [0.40, -6], [0.60, 0], [0.67, 78], [0.73, 78], [0.82, 0], [1, 0]]
+          },
+          "load": { "size": [[0, 0], [0.15, 0], [0.27, 1], [0.62, 1], [0.68, 0], [1, 0]] },
+          "drum": { "rz": [[0, 0], [0.13, 220], [0.27, 200], [0.42, -160], [0.58, 60], [0.72, 60], [0.92, 0], [1, 0]] }
+        },
+        "fx": [
+          { "what": "dust", "part": "bucket", "at": [-0.2, -0.15, 0], "from": 0.12, "to": 0.29, "per_s": 9 },
+          { "what": "dust", "part": "bucket", "at": [-0.3, -0.3, 0], "from": 0.63, "to": 0.70, "per_s": 26 }
+        ]
+      }
+    ],
+    "smelter": [
+      {
+        "while": ["Furnace"], "start_s": 10, "stop_s": 24, "cycle_s": 30,
+        "parts": {
+          "mouth": { "glow": [[0, 0.75], [0.5, 0.85], [0.56, 1], [0.8, 1], [1, 0.75]] },
+          "holes": { "glow": [[0, 0.7], [0.3, 0.9], [0.6, 0.75], [1, 0.7]] },
+          "runner": { "glow": [[0, 0], [0.54, 0], [0.57, 1], [0.78, 1], [0.92, 0.25], [1, 0]] },
+          "mould": { "glow": [[0, 0.75], [0.3, 0.35], [0.55, 0.2], [0.62, 0.8], [0.78, 1], [1, 0.75]] },
+          "bar": { "glow": [[0, 0.55], [0.5, 0.35], [0.9, 0.2], [0.94, 0.7], [1, 0.55]] }
+        },
+        "fx": [
+          { "what": "sparks", "part": "mould", "at": [0, 0.05, -0.05], "from": 0.57, "to": 0.79, "per_s": 34 },
+          { "what": "sparks", "part": "mouth", "at": [0, -0.05, 0.05], "from": 0.55, "to": 0.62, "per_s": 40 }
+        ]
+      },
+      {
+        "while": ["Furnace"], "start_s": 2, "stop_s": 2, "cycle_s": 21,
+        "parts": {
+          "skip": {
+            "y": [[0, 0], [0.12, 0], [0.45, 2.51], [0.60, 2.51], [0.88, 0], [1, 0]],
+            "z": [[0, 0], [0.12, 0], [0.45, 0.96], [0.60, 0.96], [0.88, 0], [1, 0]],
+            "rx": [[0, 0], [0.43, 0], [0.49, 95], [0.56, 95], [0.61, 0], [1, 0]]
+          },
+          "charge": { "size": [[0, 0], [0.02, 0], [0.10, 1], [0.46, 1], [0.51, 0], [1, 0]] }
+        },
+        "fx": [ { "what": "dust", "part": "skip", "at": [0, 0.2, 0.1], "from": 0.46, "to": 0.53, "per_s": 12 } ]
+      }
+    ],
+    "workshop": [
+      {
+        "while": ["Spares lathe", "Workshop tools"], "start_s": 1.2, "stop_s": 2.5, "cycle_s": 9,
+        "parts": {
+          "chuck": { "turn": [2.3, 0, 0] },
+          "carriage": { "x": [[0, 0.12], [0.75, -0.22], [0.80, -0.22], [0.95, 0.12], [1, 0.12]], "z": [[0, 0], [0.75, 0], [0.80, 0.07], [0.95, 0.07], [1, 0]] }
+        },
+        "fx": [ { "what": "sparks", "part": "carriage", "at": [0, 0.17, 0], "from": 0.03, "to": 0.75, "per_s": 7 } ]
+      },
+      {
+        "while": ["Parts bench", "Patch bench", "Workshop tools"], "start_s": 1, "stop_s": 1.5, "cycle_s": 15,
+        "parts": {
+          "weld_foot": {"ry": [[0, 35], [0.34, 35], [0.41, -17.7], [0.44, -17.7], [0.56, -13.8], [0.6, -13.8], [0.64, -17.7], [0.76, -13.8], [0.84, 35], [1, 35]]},
+          "weld_up": {"rz": [[0, 3.1], [0.34, 3.1], [0.41, -32.3], [0.44, -36.7], [0.56, -60.1], [0.6, -58.9], [0.64, -36.7], [0.76, -60.1], [0.84, 3.1], [1, 3.1]]},
+          "weld_fore": {"rz": [[0, -96.6], [0.34, -96.6], [0.41, -77.6], [0.44, -82.9], [0.56, -38.8], [0.6, -33.0], [0.64, -82.9], [0.76, -38.8], [0.84, -96.6], [1, -96.6]]},
+          "weld_wrist": {"rz": [[0, -46.5], [0.34, -46.5], [0.41, -70.1], [0.44, -60.3], [0.56, -81.1], [0.6, -88.1], [0.64, -60.3], [0.76, -81.1], [0.84, -46.5], [1, -46.5]]},
+          "hand_foot": {"ry": [[0, 56.3], [0.07, 70.6], [0.11, 70.6], [0.17, 52.0], [0.27, 14.9], [0.31, 14.9], [0.33, 14.9], [0.4, 10.9], [0.8, 10.9], [0.86, 14.9], [0.88, 14.9], [0.93, 45.0], [1, 56.3]]},
+          "hand_up": {"rz": [[0, -8.4], [0.07, -31.9], [0.11, -31.9], [0.17, -15.4], [0.27, -57.0], [0.31, -62.5], [0.33, -62.5], [0.4, 8.7], [0.8, 8.7], [0.86, -62.5], [0.88, -62.5], [0.93, -19.0], [1, -8.4]]},
+          "hand_fore": {"rz": [[0, -97.3], [0.07, -115.9], [0.11, -115.9], [0.17, -88.6], [0.27, -37.6], [0.31, -47.0], [0.33, -47.0], [0.4, -103.3], [0.8, -103.3], [0.86, -47.0], [0.88, -47.0], [0.93, -87.4], [1, -97.3]]},
+          "hand_wrist": {"rz": [[0, -74.4], [0.07, -32.2], [0.11, -32.2], [0.17, -76.1], [0.27, -85.4], [0.31, -70.6], [0.33, -70.6], [0.4, -85.4], [0.8, -85.4], [0.86, -70.6], [0.88, -70.6], [0.93, -73.6], [1, -74.4]]},
+          "job": {"size": [[0, 0], [0.315, 0], [0.32, 1], [0.87, 1], [0.875, 0], [1, 0]]},
+          "held": {"size": [[0, 0], [0.09, 0], [0.095, 1], [0.315, 1], [0.32, 0], [0.87, 0], [0.875, 1], [0.95, 1], [0.97, 0], [1, 0]]}
+        },
+        "fx": [
+          { "what": "sparks", "part": "weld_wrist", "at": [0, 0.155, 0], "from": 0.44, "to": 0.56, "per_s": 45 },
+          { "what": "sparks", "part": "weld_wrist", "at": [0, 0.155, 0], "from": 0.64, "to": 0.76, "per_s": 45 }
+        ]
+      },
+      { "while": ["Scrap crucible"], "start_s": 8, "stop_s": 20, "parts": { "melt": {} } }
+    ]
+  }
+}

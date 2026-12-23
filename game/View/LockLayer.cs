@@ -35,6 +35,8 @@ public sealed partial class LockLayer : Node3D
         public bool[] Suit = Array.Empty<bool>();   // per ring: a suit hangs there
         public int[] Taken = Array.Empty<int>();    // per ring: the colonist climbing into it or out of it (-1 none)
         public readonly List<int> Queue = new();
+        public Transform3D RoomDoor;   // the doorway to the room, facing it
+        public float Open = -1;        // as its leaves are drawn
     }
 
     List<Lock> _locks = new();
@@ -42,7 +44,7 @@ public sealed partial class LockLayer : Node3D
     readonly SeenMesh _suits;
     Transform3D[] _portSuit = Array.Empty<Transform3D>();
     bool?[] _hangs = Array.Empty<bool?>();   // as written into the meshes; null: not yet
-    readonly SeenMesh _pads, _rings;
+    readonly SeenMesh _pads, _rings, _frames, _leaves, _covers, _lamps;   // the door to the room and its two leaves; per port its cover and its lamp
     // the locks by ground cell (CellM): a spot looks only at the locks whose zone reaches its cell, so 250 locks cost as little as 1
     readonly Dictionary<long, List<int>> _cells = new();
     const double CellM = 16;
@@ -87,6 +89,37 @@ public sealed partial class LockLayer : Node3D
             return new SeenMesh(mm, Transform3D.Identity);
         }
         _pads = Many(padMesh); _rings = Many(ringMesh);
+        // the door to the room, facing +z: a frame with a dark way through and two leaves that slide apart over it
+        const float dh = DoorH, foot = DoorFootM;
+        var steel = ViewStyle.HullFrame;
+        var frame = new List<(Mesh, Transform3D, Color)> { (new BoxMesh { Size = new Vector3(DoorW, dh, 0.02f) }, new Transform3D(Basis.Identity, new Vector3(0, foot + dh / 2, 0.03f)), new Color(0.05f, 0.05f, 0.055f, HullLook.Matte)) };
+        foreach (float s in new[] { -1f, 1f })
+        {
+            frame.Add((new BoxMesh { Size = new Vector3(0.09f, dh + 0.18f, 0.12f) }, new Transform3D(Basis.Identity, new Vector3(s * (DoorW / 2 + 0.045f), foot + dh / 2, 0.05f)), steel));
+            frame.Add((new BoxMesh { Size = new Vector3(2 * DoorW, 0.09f, 0.15f) }, new Transform3D(Basis.Identity, new Vector3(0, foot + dh / 2 + s * (dh / 2 + 0.045f), 0.06f)), s > 0 ? lk.Band : steel));   // the rails the leaves run on
+        }
+        _frames = Many(MeshMerge.Build(frame));
+        var leaf = new List<(Mesh, Transform3D, Color)>
+        {
+            (new BoxMesh { Size = new Vector3(DoorW / 2 - 0.004f, dh - 0.01f, 0.05f) }, new Transform3D(Basis.Identity, new Vector3(DoorW / 4, foot + dh / 2, 0.085f)), ViewStyle.HullWhite),
+            (new BoxMesh { Size = new Vector3(0.035f, dh - 0.02f, 0.06f) }, new Transform3D(Basis.Identity, new Vector3(0.02f, foot + dh / 2, 0.085f)), lk.Hazard),
+            (new BoxMesh { Size = new Vector3(0.14f, 0.34f, 0.06f) }, new Transform3D(Basis.Identity, new Vector3(DoorW / 4 + 0.02f, foot + dh / 2, 0.085f)), new Color(0.05f, 0.08f, 0.10f, HullLook.Glass)),
+            (new BoxMesh { Size = new Vector3(DoorW / 2 - 0.06f, 0.03f, 0.06f) }, new Transform3D(Basis.Identity, new Vector3(DoorW / 4 + 0.01f, foot + dh * 0.2f, 0.085f)), steel),
+            (new BoxMesh { Size = new Vector3(DoorW / 2 - 0.06f, 0.03f, 0.06f) }, new Transform3D(Basis.Identity, new Vector3(DoorW / 4 + 0.01f, foot + dh * 0.8f, 0.085f)), steel),
+        };
+        _leaves = Many(MeshMerge.Build(leaf));
+        // a port's cover, hung by its top edge: it lies over the port when no suit is there and flips up out of the way of one
+        var cover = new List<(Mesh, Transform3D, Color)>
+        {
+            (new CylinderMesh { TopRadius = 0.265f, BottomRadius = 0.285f, Height = 0.05f, RadialSegments = 20, Rings = 1 }, new Transform3D(axisZ, new Vector3(0, -CoverDropM, 0.025f)), ViewStyle.HullWhite),
+            (new CylinderMesh { TopRadius = 0.09f, BottomRadius = 0.10f, Height = 0.03f, RadialSegments = 14, Rings = 1 }, new Transform3D(axisZ, new Vector3(0, -CoverDropM, 0.06f)), lk.Band),
+            (new BoxMesh { Size = new Vector3(0.05f, 0.24f, 0.03f) }, new Transform3D(Basis.Identity, new Vector3(0, -0.10f, 0.055f)), steel),
+            (new BoxMesh { Size = new Vector3(0.20f, 0.05f, 0.06f) }, new Transform3D(Basis.Identity, new Vector3(0, 0, 0.02f)), steel),
+        };
+        _covers = Many(MeshMerge.Build(cover));
+        var lamp = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new BoxMesh { Size = new Vector3(0.16f, 0.045f, 0.05f) } };
+        AddChild(new MultiMeshInstance3D { Multimesh = lamp, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true } });
+        _lamps = new SeenMesh(lamp, Transform3D.Identity);
         _byArrival = (a, b) => _t1[a] != _t1[b] ? _t1[a].CompareTo(_t1[b]) : a.CompareTo(b);
     }
 
@@ -140,6 +173,7 @@ public sealed partial class LockLayer : Node3D
                 suits.Add(new Transform3D(suitBasis, at + outW * 0.22f + new Vector3(0, PortY - 1.08f, 0)));
                 rings.Add(new Transform3D(suitBasis, at + new Vector3(0, PortY, 0)));
             }
+            L.RoomDoor = new Transform3D(new Basis(Vector3.Up.Cross(-outW), Vector3.Up, -outW), new Vector3((float)b.X, (float)b.Z, (float)-b.Y) - outW * (float)(L.Reach - 0.02));
             float padW = 2 * (float)L.Across, padAt = (float)(PadOutM + PadDeepM / 2);
             var padBasis = new Basis(acrossW, Vector3.Up, outW);
             var padMid = faceW + outW * padAt;
@@ -163,6 +197,11 @@ public sealed partial class LockLayer : Node3D
         _hangs = new bool?[_portSuit.Length];
         Fill(_pads, pads);
         Fill(_rings, rings);
+        _portRing = rings.ToArray();
+        _coverAt = Enumerable.Repeat(-1f, _portRing.Length).ToArray(); _lampAt = Enumerable.Repeat(-1, _portRing.Length).ToArray();
+        _covers.Resize(_portRing.Length); _lamps.Resize(_portRing.Length);
+        _leaves.Resize(2 * _locks.Count);
+        Fill(_frames, _locks.Select(l => l.RoomDoor).ToList());
         _for = null;
         Apply(s);
     }
@@ -300,9 +339,69 @@ public sealed partial class LockLayer : Node3D
             }
     }
 
+    // ---- the doors (data/machines.json, airlock)
+
+    const float DoorW = 0.80f, DoorH = 1.44f, DoorFootM = 0.60f, CoverDropM = 0.285f;
+    Transform3D[] _portRing = Array.Empty<Transform3D>();
+    float[] _coverAt = Array.Empty<float>();   // how far down each cover is drawn
+    int[] _lampAt = Array.Empty<int>();        // each lamp's colour: 0 a suit is ready, 1 somebody is at it, 2 the same between two blinks, 3 empty
+    static readonly Color[] LampColours = { new(0.10f, 0.85f, 0.35f), new(1.0f, 0.55f, 0.05f), new(0.25f, 0.13f, 0.02f), new(0.45f, 0.05f, 0.04f) };
+
+    /// <summary>What the ports let off this frame.</summary>
+    public readonly List<(Machines.Spray What, Vector3 At, float PerS)> Sprays = new();
+
+    /// <summary>Once a frame, before See: every door where the sim's cycle has it at time t. blink: seconds of view time.</summary>
+    public void Move(double t, double blink)
+    {
+        Sprays.Clear();
+        var book = Machines.Book;
+        bool leaves = false, covers = false, lamps = false;
+        for (int l = 0; l < _locks.Count; l++)
+        {
+            var L = _locks[l];
+            float open = 0;
+            for (int k = 0; k < L.Drawn; k++)
+            {
+                int at = L.PortStart + k, who = L.Taken[k];
+                float down = L.Suit[k] ? 0 : 1;
+                int lamp = L.Suit[k] ? 0 : 3;
+                if (who >= 0 && who < _trips.Length && _trips[who] is { Ring: >= 0 } trip)
+                {
+                    float u = L.CycleS > 0 ? (float)Math.Clamp((t - trip.FromS) / L.CycleS, 0, 1) : 1;
+                    if (!trip.Out) u = 1 - u;
+                    open = Mathf.Max(open, book.RoomDoor[u]);
+                    down = book.PortCover[u];
+                    lamp = blink % book.BlinkS < book.BlinkS * 0.6f ? 1 : 2;
+                    if (u >= book.VentFrom && u <= book.VentTo) Sprays.Add((Machines.Spray.Vapour, _portRing[at].Origin + _portRing[at].Basis.Z * 0.12f, book.VentPerS));
+                }
+                if (_coverAt[at] != down)
+                {
+                    _coverAt[at] = down; covers = true;
+                    var hinge = _portRing[at] * new Transform3D(new Basis(Vector3.Right, -Mathf.DegToRad(book.CoverUpDeg) * (1 - down)), new Vector3(0, CoverDropM, 0.065f));
+                    Write(_covers.All, at, hinge);
+                }
+                if (_lampAt[at] != lamp)
+                {
+                    _lampAt[at] = lamp; lamps = true;
+                    Write(_lamps.All, at, _portRing[at] * new Transform3D(Basis.Identity, new Vector3(0, -0.40f, 0.0f)), 16);
+                    var c = LampColours[lamp]; int o = at * 16 + 12;
+                    (_lamps.All[o], _lamps.All[o + 1], _lamps.All[o + 2], _lamps.All[o + 3]) = (c.R, c.G, c.B, 1);
+                }
+            }
+            if (L.Open == open) continue;
+            L.Open = open; leaves = true;
+            Write(_leaves.All, 2 * l, L.RoomDoor * new Transform3D(Basis.Identity, new Vector3(open * DoorW * 0.46f, 0, 0)));
+            Write(_leaves.All, 2 * l + 1, L.RoomDoor * new Transform3D(new Basis(Vector3.Back, Mathf.Pi), new Vector3(-open * DoorW * 0.46f, 2 * DoorFootM + DoorH, 0)));
+        }
+        if (leaves) _leaves.Changed();
+        if (covers) _covers.Changed();
+        if (lamps) _lamps.Changed();
+    }
+
     /// <summary>Once a frame: only the locks in view are drawn.</summary>
     public void See()
     {
+        _frames.See(); _leaves.See(); _covers.See(); _lamps.See();
         _suits.See();
         _pads.See(); _rings.See();
     }
