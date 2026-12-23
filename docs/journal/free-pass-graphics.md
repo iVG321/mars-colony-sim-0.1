@@ -163,7 +163,7 @@ Side by side with `docs/art-target/` the worst gap was indoors: blank boxes, and
 - **Roofs off**: the crew quarters' front hatch stayed up and hung in the air like a wheel (playtest, 12-23). It goes with the roof now, and a
   low-walled landing shows the way in. Anything taller than a cut wall has to be marked `roof: true`.
 - Every menu picture was taken again from these models.
-- Still plain: dig site, storage yard, slag heap, the ice pipeline's pump house.
+- The dig site, storage yard, slag bay and pump house followed on 12-23. A colour with `HullLook.Matte` and nearly black sheds the dust (slag).
 
 ## From the picky playtest, 12-23
 
