@@ -36,7 +36,7 @@ public static class OnLand
             double share = LevelledShare(b);
             if (share < 1) _levelling = true;
             if (b.Z == 0 && b.X - b.HalfX >= f.X0 && b.X + b.HalfX <= f.X1 && b.Y - b.HalfY >= f.Y0 && b.Y + b.HalfY <= f.Y1) continue;
-            pads[b.Id] = new LevelPad(b.X - b.HalfX, b.Y - b.HalfY, b.X + b.HalfX, b.Y + b.HalfY, b.Z) { Share = Math.Floor(share * Steps) / Steps };
+            pads[b.Id] = LevelPad.Under(b.Box, b.Z) with { Share = Math.Floor(share * Steps) / Steps };
         }
         for (int k = 0; k < s.OldPads.Count; k++) pads["old:" + k] = s.OldPads[k];
         var changed = new List<LevelPad>();
@@ -77,13 +77,13 @@ public static class OnLand
 
     public static Vector3? Hit(Camera3D cam, Vector2 screen) => Hit(cam.ProjectRayOrigin(screen), cam.ProjectRayNormal(screen));
 
-    /// <summary>A rectangle round sim (x, y), half extents hx by hy, bar width t, laid on the ground: it goes up and down with it.</summary>
-    public static ArrayMesh Frame(double x, double y, double hx, double hy, float t, float lift = 0.08f)
+    /// <summary>A frame round a building's shape, bar width t, laid on the ground: it turns with the building and goes up and down with the land.</summary>
+    public static ArrayMesh Frame(TurnedBox box, float t, float lift = 0.08f)
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        Vector3 On(double px, double py) => new((float)px, At(px, py) + lift, (float)-py);
-        void Side(double ax, double ay, double bx, double by, double ox, double oy)   // from a to b, t wide toward (ox, oy)
+        Vector3 On(double lx, double ly) { var (px, py) = box.World(lx, ly); return new((float)px, At(px, py) + lift, (float)-py); }
+        void Side(double ax, double ay, double bx, double by, double ox, double oy)   // from a to b in the box's frame, t wide toward (ox, oy)
         {
             int n = Math.Max(1, (int)Math.Ceiling(Math.Max(Math.Abs(bx - ax), Math.Abs(by - ay)) / 2));
             for (int k = 0; k < n; k++)
@@ -95,11 +95,11 @@ public static class OnLand
                 st.AddVertex(a); st.AddVertex(c); st.AddVertex(d);
             }
         }
-        double w = hx + t, h = hy + t;
-        Side(x - w, y + hy, x + w, y + hy, 0, 1);
-        Side(x - w, y - h, x + w, y - h, 0, 1);
-        Side(x - w, y - hy, x - w, y + hy, 1, 0);
-        Side(x + hx, y - hy, x + hx, y + hy, 1, 0);
+        double hx = box.Hx, hy = box.Hy, w = hx + t, h = hy + t;
+        Side(-w, hy, w, hy, 0, 1);
+        Side(-w, -h, w, -h, 0, 1);
+        Side(-w, -hy, -w, hy, 1, 0);
+        Side(hx, -hy, hx, hy, 1, 0);
         return st.Commit();
     }
 }

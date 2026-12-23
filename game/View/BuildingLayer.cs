@@ -69,7 +69,7 @@ public sealed partial class BuildingLayer : Node3D
             variant = Models.Models.TurbineVariant(g.Get("rotor_radius_m", 10), g.Get("hub_height_m", 20));
         if (def.Model is "habitat_inflatable" or "habitat_vault" or "habitat_gallery" or "habitat_complex" or "passage" or "passage_buried")
             variant = Models.Models.HomeVariant(def.Parts.FirstOrDefault(p => p.Type == PartType.Place)?.Get("seats", 0) ?? 0,
-                def.Parts.FirstOrDefault(p => p.Type == PartType.Shield)?.Get("cover_m", 0) ?? 0);   // the habitats: the bunk grid and the section band from data
+                def.Parts.FirstOrDefault(p => p.Type == PartType.Shield)?.Get("cover_m", 0) ?? 0, def.BendOf != null ? def.Docks[1] : null);   // the habitats: the bunk grid and the section band from data
         return Models.Models.For(def.Model, (float)def.FootprintW, (float)def.FootprintD, HeightOf(def.Model), def.Family == "water" ? ViewStyle.Kit.Water : AccentOf(data.Spine.FamilyBand[def.Family]), variant);
     }
 

@@ -73,7 +73,7 @@ public sealed class ColonyHost
         {
             if (_land is { } l && l.Map == world && _landVersion == s.LayoutVersion) return l;
             _landVersion = s.LayoutVersion;
-            return _land = new Land(world, s.OldPads.Concat(s.Buildings.Select(b => new LevelPad(b.X - b.HalfX, b.Y - b.HalfY, b.X + b.HalfX, b.Y + b.HalfY, b.Z))));
+            return _land = new Land(world, s.OldPads.Concat(s.Buildings.Select(b => LevelPad.Under(b.Box, b.Z))));
         }
     }
     static readonly object _landGate = new();
@@ -112,6 +112,23 @@ public sealed class ColonyHost
     /// <summary>A panel near a row falls into line with it: the next spot of the row, or null if none is near.</summary>
     public static (double X, double Y)? SnapToRow(GameData data, ColonySnapshot s, string kind, double x, double y, double rot, double withinM)
         => Placement.SnapToRow(data, kind, x, y, rot, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)).ToList(), withinM);
+
+    /// <summary>How an outdoor building stands here by itself: in line with a near neighbour (Placement.LineUp), else facing the base's middle
+    /// (its first room); null when neither has a say.</summary>
+    public static (double X, double Y, double Rot)? LineUp(GameData data, ColonySnapshot s, string kind, double x, double y, double rot, TurnRules by)
+    {
+        if (Placement.LineUp(data, kind, x, y, rot, Stand(s), by.ReachM, by.SlideM) is { } beside) return beside;
+        if (by.FaceM <= 0) return null;
+        BuildingSnap? home = null; double best = double.MaxValue;
+        foreach (var b in s.Buildings)   // the first room of the nearest site
+            if (b.Indoor && b.Lock == null && (home == null || b.Site != home.Site) && (b.X - x) * (b.X - x) + (b.Y - y) * (b.Y - y) is var d2 && d2 < best) (home, best) = (b, d2);
+        return home != null && best >= by.FaceM * by.FaceM ? (x, y, Placement.Facing(x, y, home.X, home.Y, rot, by.StepDeg)) : null;
+    }
+
+    /// <summary>The turns worth trying for a room: each hatch of the base sets its own.</summary>
+    public static IEnumerable<double> HatchTurns(GameData data, ColonySnapshot s, string kind) => Placement.HatchTurns(data, kind, Stand(s));
+
+    static List<Footprint> Stand(ColonySnapshot s) => s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)).ToList();
 
     public void Step(int ticks = 1)
     {

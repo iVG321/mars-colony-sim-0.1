@@ -68,14 +68,17 @@ public sealed partial class PowerLines : Node3D
     /// <summary>A spot on a building's outer wall, its back to the wall (sim x, y on the footprint's edge).</summary>
     static Transform3D AtWall(BuildingSnap b, double x, double y)
     {
-        bool ns = b.HalfY - Math.Abs(y - b.Y) < b.HalfX - Math.Abs(x - b.X);   // the nearer edge
+        var box = b.Box;
+        var (lx, ly) = box.Local(x, y);
+        bool ns = box.Hy - Math.Abs(ly) < box.Hx - Math.Abs(lx);   // the nearer edge
         const double CornerM = 0.6;
-        if (ns) x = Math.Clamp(x, b.X - b.HalfX + CornerM, b.X + b.HalfX - CornerM); else y = Math.Clamp(y, b.Y - b.HalfY + CornerM, b.Y + b.HalfY - CornerM);
-        float turn = ns ? (y < b.Y ? 0 : Mathf.Pi) : (x > b.X ? Mathf.Pi / 2 : -Mathf.Pi / 2);
-        return new Transform3D(new Basis(Vector3.Up, turn), new Vector3((float)x, OnLand.At(x, y), (float)-y));
+        if (ns) lx = Math.Clamp(lx, -box.Hx + CornerM, box.Hx - CornerM); else ly = Math.Clamp(ly, -box.Hy + CornerM, box.Hy - CornerM);
+        (x, y) = box.World(lx, ly);
+        var (nx, ny) = ns ? box.Out(0, ly < 0 ? -1 : 1) : box.Out(lx > 0 ? 1 : -1, 0);   // the way out
+        return new Transform3D(new Basis(Vector3.Up, (float)Math.Atan2(nx, -ny)), new Vector3((float)x, OnLand.At(x, y), (float)-y));
     }
 
-    static double Gap(BuildingSnap a, BuildingSnap b) => Placement.GapBetween(a.X, a.Y, a.HalfX, a.HalfY, b.X, b.Y, b.HalfX, b.HalfY);
+    static double Gap(BuildingSnap a, BuildingSnap b) => a.Box.GapTo(b.Box).Gap;
 
     /// <summary>One cable between the walls that face each other, a little slack in it. Where it ends.</summary>
     static (double X, double Y) Lay(SurfaceTool st, BuildingSnap a, BuildingSnap b)
@@ -88,6 +91,15 @@ public sealed partial class PowerLines : Node3D
         }
         var (ax, bx) = Ends(a.X, a.HalfX, b.X, b.HalfX);
         var (ay, by) = Ends(a.Y, a.HalfY, b.Y, b.HalfY);
+        if (!a.Box.Square || !b.Box.Square)
+        {
+            // at an angle: from wall to wall along the line between the two middles
+            double mx = b.X - a.X, my = b.Y - a.Y, far = Math.Sqrt(mx * mx + my * my);
+            if (far < 0.1) return (b.X, b.Y);
+            (mx, my) = (mx / far, my / far);
+            double from = Math.Min(far / 2, a.Box.Wall(mx, my)), to = Math.Max(far / 2, far - b.Box.Wall(mx, my));
+            (ax, ay, bx, by) = (a.X + mx * from, a.Y + my * from, a.X + mx * to, a.Y + my * to);
+        }
         double dx = bx - ax, dy = by - ay, len = Math.Sqrt(dx * dx + dy * dy);
         if (len < 0.1) return (bx, by);
         double nx = -dy / len, ny = dx / len, slack = Math.Min(1.2, len * 0.03);
@@ -120,10 +132,10 @@ public sealed partial class PowerLines : Node3D
             .Select(b => (B: b, Ring: data.Buildings[b.Kind].Clearance.All - PostInsideM)).ToList();
         var posts = new List<Transform3D>(); var signs = new List<Transform3D>(); var marks = new List<Transform3D>();
         foreach (var (b, ring) in fenced)
-            foreach (var (x, y, nx, ny) in Round(b.X, b.Y, b.HalfX, b.HalfY, ring, PostEveryM))
+            foreach (var (x, y, nx, ny) in Round(b.Box, ring, PostEveryM))
             {
-                if (fenced.Any(o => o.B != b && Placement.GapBetween(x, y, 0, 0, o.B.X, o.B.Y, o.B.HalfX, o.B.HalfY) < o.Ring - 0.1)) continue;
-                if (s.Buildings.Any(o => Math.Abs(o.X - x) < o.HalfX + 0.5 && Math.Abs(o.Y - y) < o.HalfY + 0.5)) continue;
+                if (fenced.Any(o => o.B != b && o.B.Box.Away(x, y) < o.Ring - 0.1)) continue;
+                if (s.Buildings.Any(o => o.Box.Holds(x, y, 0.5))) continue;
                 var at = new Transform3D(new Basis(Vector3.Up, (float)Math.Atan2(nx, -ny)), new Vector3((float)x, OnLand.At(x, y), (float)-y));
                 posts.Add(at.TranslatedLocal(new Vector3(0, 0.75f, 0)));
                 signs.Add(at.TranslatedLocal(new Vector3(0, 1.3f, 0.09f)));
@@ -139,7 +151,16 @@ public sealed partial class PowerLines : Node3D
     }
 
     /// <summary>Points about every step metres on the line ring metres outside a box (its corners round), with the way out at each. Sim metres.</summary>
-    public static IEnumerable<(double X, double Y, double Nx, double Ny)> Round(double x, double y, double hx, double hy, double ring, double step)
+    public static IEnumerable<(double X, double Y, double Nx, double Ny)> Round(TurnedBox box, double ring, double step)
+    {
+        foreach (var (x, y, nx, ny) in Round(0, 0, box.Hx, box.Hy, ring, step))
+        {
+            var (px, py) = box.World(x, y); var (ox, oy) = box.Out(nx, ny);
+            yield return (px, py, ox, oy);
+        }
+    }
+
+    static IEnumerable<(double X, double Y, double Nx, double Ny)> Round(double x, double y, double hx, double hy, double ring, double step)
     {
         double arc = ring * Math.PI / 2, all = 4 * (hx + hy + arc);
         int n = Math.Max(8, (int)Math.Round(all / step));

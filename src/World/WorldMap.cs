@@ -46,6 +46,8 @@ public sealed class WorldMap
     public double WalkMaxDeg { get; }
     /// <summary>What slopes do to buildings and walkers (terrain.slopes).</summary>
     public SlopeRules Slopes { get; }
+    /// <summary>How the building being placed turns by hand, and how it lines up with a neighbour (data/world.json turn_step, line_up_*).</summary>
+    public TurnRules Turns { get; init; } = new(0, 0, 0, 0, 0);
     public double BakeMs { get; private set; }
     /// <summary>The hidden deposits, the orbital hints and the fog grids' geometry (Scouting.cs).</summary>
     public Scouting Scout { get; private set; } = null!;
@@ -122,7 +124,7 @@ public sealed class WorldMap
             }
         });
         var map = new WorldMap(seed, terrain, x0, y1, cell, w, dd, h, kind, slope, rubble, new SiteBox(fx0, fy0, fx1, fy1),
-            d.Number("terrain.slopes.walk_max", "deg"), SlopeRules.From(d), 0);
+            d.Number("terrain.slopes.walk_max", "deg"), SlopeRules.From(d), 0) { Turns = TurnRules.From(d) };
         // the hidden deposits and orbital hints (step 2), from the same seed and the terrain just drawn
         map.Scout = new Scouting(d, map, terrain, (first.X0 + first.X1) / 2, (first.Y0 + first.Y1) / 2, seed);
         map.BakeMs = sw.Elapsed.TotalMilliseconds;
@@ -201,15 +203,16 @@ public sealed class WorldMap
             }
     }
 
-    /// <summary>Rubble cells (talus, rock fields) with their middle in a box of sim metres, not yet levelled.</summary>
-    public int RubbleCells(double x0, double y0, double x1, double y1, Land land)
+    /// <summary>Rubble cells (talus, rock fields) under a building's shape (sim metres), not yet levelled.</summary>
+    public int RubbleCells(TurnedBox box, Land land)
     {
+        double x0 = box.X - box.Ex, y0 = box.Y - box.Ey, x1 = box.X + box.Ex, y1 = box.Y + box.Ey;
         int n = 0;
         int i0 = Math.Max(0, (int)Math.Floor((x0 - X0) / CellM)), i1 = Math.Min(W - 1, (int)Math.Floor((x1 - X0) / CellM));
         int j0 = Math.Max(0, (int)Math.Floor((Y1 - y1) / CellM)), j1 = Math.Min(D - 1, (int)Math.Floor((Y1 - y0) / CellM));
         for (int j = j0; j <= j1; j++)
             for (int i = i0; i <= i1; i++)
-                if (Rubble[i + j * W] && !land.Levelled(X0 + (i + 0.5) * CellM, Y1 - (j + 0.5) * CellM)) n++;
+                if (Rubble[i + j * W] && (box.Square || box.Holds(X0 + (i + 0.5) * CellM, Y1 - (j + 0.5) * CellM)) && !land.Levelled(X0 + (i + 0.5) * CellM, Y1 - (j + 0.5) * CellM)) n++;
         return n;
     }
 

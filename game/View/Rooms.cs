@@ -1,3 +1,4 @@
+using MarsColony.Data;
 using MarsColony.Snapshot;
 using MarsColony.View.Models;
 
@@ -45,8 +46,8 @@ public static class Rooms
             if (b.Work == null) continue;
             if (before.TryGetValue(b.Id, out var yard)) { s_yards[b.Id] = yard; continue; }
             var world = BuildingLayer.WorldOf(b);
-            bool turned = Mathf.Abs(Mathf.PosMod((float)b.RotDeg, 180) - 90) < 45;
-            float hx = (float)(turned ? b.HalfY : b.HalfX), hz = (float)(turned ? b.HalfX : b.HalfY);   // the snapshot's halves are the world's
+            bool turned = Placement.Turned(b.RotDeg);
+            float hx = (float)(turned ? b.Box.Hy : b.Box.Hx), hz = (float)(turned ? b.Box.Hx : b.Box.Hy);   // the snapshot's are the turned sides
             yard = new Yard { World = world, AlongX = hx >= hz, Half = Mathf.Max(hx, hz), Out = Mathf.Min(hx, hz) + StepOutM };
             for (int side = 0; side < 2; side++)
             {
@@ -57,7 +58,7 @@ public static class Rooms
                     for (float f = -1; f <= 1 && !yard.Shut[side]; f += 0.5f)
                     {
                         var at = world * (mid + (yard.AlongX ? new Vector3(f * yard.Half, 0, 0) : new Vector3(0, 0, f * yard.Half)));
-                        if (Mathf.Abs(at.X - (float)o.X) < o.HalfX + 0.3 && Mathf.Abs(-at.Z - (float)o.Y) < o.HalfY + 0.3) yard.Shut[side] = true;
+                        if (o.Box.Holds(at.X, -at.Z, 0.3)) yard.Shut[side] = true;
                     }
                 }
             }
