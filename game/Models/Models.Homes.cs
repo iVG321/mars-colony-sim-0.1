@@ -216,25 +216,6 @@ public static partial class Models
         return edge + (h - edge) * (1 - crown * crown) + 0.10f * lump;
     }
 
-    /// <summary>A soil mound's profile across its span (z, y): a skirt edge high at each side (over a colonist's head, so nobody inside
-    /// shows through the cap), then a flattened half-ellipse up to h.</summary>
-    static (Vector2[] Points, Vector2[] Normals) SoilMound(float span, float h, int steps, float edge = 0f)
-    {
-        float a = span / 2, bank = 0.45f * edge;   // loose soil doesn't stand up straight: it slides out into a bank
-        var pts = new List<Vector2>();
-        var ns = new List<Vector2>();
-        if (edge > 0) { pts.Add(new Vector2(-a - bank, 0)); ns.Add(new Vector2(-edge, bank).Normalized()); }
-        for (int i = 0; i <= steps; i++)
-        {
-            float t = Mathf.Pi * i / steps;
-            float sn = Mathf.Max(0f, Mathf.Sin(t)), z = -a * Mathf.Cos(t), rise = h - edge, y = edge + rise * Mathf.Pow(sn, 0.7f);
-            pts.Add(new Vector2(z, y));
-            ns.Add(new Vector2(z / (a * a), (y - edge) / Mathf.Max(1e-3f, rise * rise) + 1e-4f).Normalized());
-        }
-        if (edge > 0) { pts.Add(new Vector2(a + bank, 0)); ns.Add(new Vector2(edge, bank).Normalized()); }
-        return (pts.ToArray(), ns.ToArray());
-    }
-
     /// <summary>Tier 1: the Earth-kit inflatable, a fabric drum on two decks. Variant "seats|cover_m".</summary>
     private static void Inflatable(KitParts p, float w, float d, float h)
     {
@@ -250,7 +231,7 @@ public static partial class Models
         {
             float a = Mathf.Pi * 0.25f + Mathf.Tau * i / Math.Max(pairs + 1, 4);
             var foot = new Vector3(Mathf.Cos(a) * (r - 0.75f), KitFloorM, Mathf.Sin(a) * (r - 0.75f));
-            p.Bunks(foot, -Mathf.RadToDeg(a) + 90f);
+            p.Bunks(foot, -Mathf.RadToDeg(a));   // along the wall: turned to it, a bunk's end stood out through the shell
         }
         p.Cyl(0.7f, 0.06f, -0.6f, KitFloorM + 0.74f, -0.3f, c.Table, seg: 18);
         p.Cyl(0.08f, 0.72f, -0.6f, KitFloorM + 0.37f, -0.3f, c.Frame, seg: 8);
@@ -267,28 +248,8 @@ public static partial class Models
             p.Box(side, KitWallM, t, x, KitWallM / 2, z, ViewStyle.CrewWall(p.Accent), new Vector3(0, yaw, 0));
             p.Box(side, KitStripH, t + 0.1f, x, KitStripY, z, p.Accent, new Vector3(0, yaw, 0));
         }
-        // the shell (the roof): the drum, its hoop straps, a soft crown
-        p.Layer = KitParts.Layers.Roof;
-        float top = Mathf.Max(h, 4.6f);
-        p.Cyl(r + 0.05f, top - KitWallM, 0, KitWallM + (top - KitWallM) / 2, 0, ViewStyle.Hab.Fabric, seg: 32);
-        p.Cyl(r + 0.05f, 0.7f, 0, top + 0.35f, 0, ViewStyle.Hab.Fabric, topR: r * 0.62f, seg: 32);
-        for (int i = 1; i <= 4; i++)
-            p.Cyl(r + 0.09f, 0.08f, 0, KitWallM + (top - KitWallM) * i / 5f, 0, ViewStyle.Hab.Strap, seg: 32);
-        p.Cyl(r * 0.6f, 0.1f, 0, top + 0.72f, 0, p.Accent, seg: 24);
-        // the windows: a row of small ports on the upper deck
-        for (int i = 0; i < 6; i++)
-        {
-            float a = Mathf.Tau * i / 6 + 0.3f;
-            p.Windows.Add((new BoxMesh { Size = new Vector3(0.5f, 0.35f, 0.08f) },
-                new Transform3D(new Basis(Vector3.Up, -a + Mathf.Pi / 2), new Vector3(Mathf.Cos(a) * (r + 0.08f), top - 0.9f, Mathf.Sin(a) * (r + 0.08f))), ViewStyle.Kit.Dark));
-        }
-        // the anchor pads round its foot
-        p.Layer = KitParts.Layers.Body;
-        for (int i = 0; i < 8; i++)
-        {
-            float a = Mathf.Tau * i / 8;
-            p.Box(0.5f, 0.15f, 0.5f, Mathf.Cos(a) * (r + 0.45f), 0.075f, Mathf.Sin(a) * (r + 0.45f), k.Steel);
-        }
+        // the shell (the roof) and what stands round its foot: Models.Painted.cs
+        InflatableShell(p, r, Mathf.Max(h, 4.6f));
     }
 
     /// <summary>A 5 m passage: a fabric tube on hoops on the surface, or a brick culvert under a soil berm. Variant "0|cover_m".</summary>
@@ -304,30 +265,23 @@ public static partial class Models
         {
             SectionBand(p, alongX ? length : span, alongX ? span : length, cover, sidesOnly: true);
             p.Layer = KitParts.Layers.Roof;
-            var turn = alongX ? Basis.Identity : new Basis(Vector3.Up, Mathf.Pi / 2);
-            var (pts, ns) = SoilMound(span + 0.6f, 2.4f, 14, edge: 1.9f);
-            p.Roof.Add((Extrude(pts, ns, length, 0f), new Transform3D(turn, Vector3.Zero), HullLook.Earthy(SoilCap)));
-            p.RoofLit.Add((new BoxMesh { Size = new Vector3(0.2f, 0.12f, 0.2f) }, new Transform3D(Basis.Identity, new Vector3(0, 2.45f, 0)), p.Accent));
+            PassageBerm(p, w, d);
         }
         else
         {
             // the low walls (body) and the tube over them (roof), hooped every metre and a quarter
             p.Layer = KitParts.Layers.Body;
-            foreach (float s in new[] { -1f, 1f })
+            foreach (float s in Sides)
             {
-                if (alongX) { p.Box(length, 0.9f, 0.1f, 0, 0.45f, s * (span / 2 - 0.35f), ViewStyle.CrewWall(p.Accent)); p.Box(length, 0.3f, 0.16f, 0, 0.6f, s * (span / 2 - 0.35f), p.Accent); }
-                else { p.Box(0.1f, 0.9f, length, s * (span / 2 - 0.35f), 0.45f, 0, ViewStyle.CrewWall(p.Accent)); p.Box(0.16f, 0.3f, length, s * (span / 2 - 0.35f), 0.6f, 0, p.Accent); }
+                void Rail(float tall, float thick, float y, Color c)
+                {
+                    if (alongX) p.Box(length, tall, thick, 0, y, s * (span / 2 - 0.20f), c);
+                    else p.Box(thick, tall, length, s * (span / 2 - 0.20f), y, 0, c);
+                }
+                Rail(0.62f, 0.10f, 0.31f, ViewStyle.CrewWall(p.Accent)); Rail(0.16f, 0.14f, 0.44f, p.Accent); Rail(0.06f, 0.16f, 0.65f, ViewStyle.HullFrame);
             }
             p.Layer = KitParts.Layers.Roof;
-            var rot = alongX ? new Vector3(0, 0, 90) : new Vector3(90, 0, 0);
-            float rr = span / 2 - 0.25f;
-            p.Cyl(rr, length, 0, rr - 0.05f, 0, ViewStyle.Hab.Fabric, rot, seg: 20);
-            int hoops = Math.Max(2, (int)(length / 1.25f));
-            for (int i = 0; i <= hoops; i++)
-            {
-                float a = -length / 2 + 0.1f + (length - 0.2f) * i / hoops;
-                p.Cyl(rr + 0.04f, 0.08f, alongX ? a : 0, rr - 0.05f, alongX ? 0 : a, ViewStyle.Hab.Strap, rot, seg: 20);
-            }
+            PassageTube(p, length, span, alongX);
         }
         p.Layer = KitParts.Layers.Body;
     }

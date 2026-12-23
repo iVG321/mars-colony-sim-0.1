@@ -23,7 +23,11 @@ New models are in `game/Models/Models.Painted.cs`. Each keeps the plan and size 
 | Gas tanks | Four cylinders on the ground | Bottles two high in a frame, oxygen in yellow and buffer gas in teal, valves and a regulator |
 | Water tanks | Two drums in a heap of soil | The painting: four balls on braced legs, joined over their tops, a lit level gauge |
 | Algae tanks | A shed with green panes | Glass columns of glowing green culture in a frame, a harvest drum and pump |
+| Fission plant | An open steel frame over a flat ring | A white head with its drum drives in the bank of spoil, four Brayton engines on cradles, coolant mains east and west, the yellow gantry over it, transformer and control cabin |
+| Inflatable habitat | A plain drum with a coloured lid | Cloth bulging between webbing and hoops, cargo straps, round ports, a hard end cap, an air pack and bottles outside. Its bunks lie along the wall now (their ends stood out through it) |
+| Passage | A smooth half pipe | Cloth between hard hoops, bolted end collars, straps, ports, a cable tray |
+| Buried passage | A bank cut off flat at both ends | Soil sloping out all round, a brick arch at each end, a vent |
 
 ## Next
 
-passages, inflatable, fission plant.
+fission plant.

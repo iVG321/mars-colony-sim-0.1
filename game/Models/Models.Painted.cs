@@ -13,6 +13,7 @@ public static partial class Models
         ["surface_reactor"] = SurfaceReactor,
         ["reactor_radiator"] = RadiatorWall,
         ["radiator_field"] = RadiatorField,
+        ["fission_plant"] = FissionPlant,
         ["battery_bank"] = BatteryBank,
         ["amine_scrubber"] = AmineScrubber,
         ["gas_tanks"] = GasRack,
@@ -613,6 +614,128 @@ public static partial class Models
         p.LightMast(w / 2 + 0.3f, back + 0.3f, 3.4f, 0, mid);
     }
 
+    /// <summary>The fission plant: the vessel sunk in its hole with the spoil banked round it, a white head with its drum drives on top, four Brayton engines
+    /// on cradles at the corners, the coolant mains out east and west to the radiator walls, and the yellow gantry that lowered it all.</summary>
+    private static void FissionPlant(KitParts p, float w, float d, float h)
+    {
+        var s = ViewStyle.ReactorLook;
+        Color f = ViewStyle.HullFrame, white = ViewStyle.HullWhite, steel = ViewStyle.Kit.Steel, clip = ViewStyle.HullBand, crane = ViewStyle.Shop.Crane;
+        // the yard: sintered slabs, a dark joint between
+        p.Box(w - 0.2f, 0.05f, d - 0.2f, 0, 0.025f, 0, WorksBlack.Lightened(0.05f));
+        const int tiles = 5;
+        float tw = (w - 0.3f) / tiles, td = (d - 0.3f) / tiles;
+        for (int i = 0; i < tiles; i++)
+            for (int j = 0; j < tiles; j++) p.Box(tw - 0.06f, 0.05f, td - 0.06f, (i - (tiles - 1) / 2f) * tw, 0.06f, (j - (tiles - 1) / 2f) * td, SinterSlab.Darkened(((i * 5 + j * 3) % 4) * 0.045f));
+        foreach (float x in Sides) foreach (float z in Sides) p.Bollard(x * (w / 2 - 0.3f), z * (d / 2 - 0.3f));
+        // the bank of spoil, and the head in the middle of it
+        const float inner = 2.15f, outer = 3.5f, bank = 0.95f, neck = 1.5f;
+        p.Mesh(Lathe([(outer, 0.02f), (outer - 0.45f, bank * 0.72f), (outer - 0.75f, bank), (inner + 0.1f, bank * 0.9f), (inner, 0.05f)], 0f, 360f, 44), Transform3D.Identity, HullLook.Earthy(SoilCap));
+        p.Mesh(Prism(12, false, (inner, 0.05f), (inner, 1.15f), (inner * 0.88f, 1.42f), (0, 1.42f)), Transform3D.Identity, white);
+        p.Mesh(Prism(12, false, (inner + 0.05f, 0.98f), (inner + 0.05f, 1.10f), (inner - 0.05f, 1.10f)), Transform3D.Identity, f);
+        p.Cyl(neck + 0.12f, 0.12f, 0, 1.47f, 0, f, seg: 28);
+        for (int i = 0; i < 16; i++) { Vector3 o = Radial(i * 22.5f) * (neck - 0.02f); p.Cyl(0.07f, 0.12f, o.X, 1.58f, o.Z, steel, seg: 6); }
+        p.Cyl(neck - 0.14f, 0.75f, 0, 1.9f, 0, white, seg: 28);
+        p.Cyl(neck - 0.11f, 0.09f, 0, 2.05f, 0, clip, seg: 28);
+        p.Cyl(neck - 0.14f, 0.36f, 0, 2.45f, 0, white, topR: 0.82f, seg: 28);
+        p.Cyl(0.86f, 0.08f, 0, 2.65f, 0, f, seg: 24);
+        for (int i = 0; i < 6; i++)
+        {
+            Vector3 o = Radial(i * 60f + 30f) * 0.56f;
+            p.Cyl(0.13f, 0.55f, o.X, 2.94f, o.Z, i % 2 == 0 ? s.Foil : steel, seg: 12);
+            p.Cyl(0.15f, 0.07f, o.X, 3.22f, o.Z, f, seg: 12);
+        }
+        p.Cyl(0.2f, 0.75f, 0, 3.0f, 0, white, seg: 14);
+        p.Cyl(0.23f, 0.08f, 0, 3.4f, 0, f, seg: 14);
+        for (int i = 0; i < 4; i++)
+        {
+            Vector3 o = Radial(i * 90f);
+            p.Hazard(0.8f, 0.2f, o * (inner * Mathf.Cos(Mathf.Pi / 12) + 0.015f) + Vector3.Up * 0.8f, i * 90f);
+            p.Turned(0.5f, 0.5f, 0.10f, o * (neck - 0.15f) + Vector3.Up * 1.82f, i * 90f, f);
+            p.Turned(0.36f, 0.36f, 0.14f, o * (neck - 0.15f) + Vector3.Up * 1.82f, i * 90f, i % 2 == 0 ? white.Darkened(0.12f) : steel);
+        }
+        // the four engines: turbine, alternator and compressor in one drum, its hot duct from the head, its cool one to the main
+        for (int i = 0; i < 4; i++)
+        {
+            float yaw = 45f + i * 90f;
+            Vector3 o = Radial(yaw), a = Radial(yaw + 90), mid = o * 5.1f;
+            Vector3 At(float along, float y, float out_ = 0) => mid + a * along + o * out_ + Vector3.Up * y;
+            void Drum(float r, float from, float to, Color c, float? narrow = null) =>
+                p.Mesh(new CylinderMesh { TopRadius = narrow ?? r, BottomRadius = r, Height = to - from, RadialSegments = 22, Rings = 1 }, new Transform3D(new Basis(new Quaternion(Vector3.Up, a)), At((from + to) / 2, 0.98f)), c);
+            p.Turned(2.6f, 0.12f, 1.1f, At(0, 0.13f), yaw, f);
+            foreach (float e in Sides) { p.Turned(0.22f, 0.5f, 1.0f, At(e * 0.72f, 0.42f), yaw, f); p.Turned(0.26f, 0.10f, 0.16f, At(e * 0.72f, 0.64f, 0.5f), yaw, clip); p.Turned(0.26f, 0.10f, 0.16f, At(e * 0.72f, 0.64f, -0.5f), yaw, clip); }
+            Drum(0.52f, -1.0f, 0.55f, white);
+            foreach (float at in new[] { -1.0f, -0.72f, 0.72f - 0.2f }) Drum(0.56f, at - 0.05f, at + 0.05f, f);
+            Drum(0.5f, 0.57f, 0.95f, s.Foil, 0.34f); Drum(0.36f, 0.95f, 1.18f, steel); Drum(0.40f, 1.16f, 1.22f, f);
+            Drum(0.46f, -1.22f, -1.05f, steel, 0.52f); Drum(0.2f, -1.36f, -1.22f, WorksBlack);
+            Drum(0.545f, -0.16f, 0.06f, clip);
+            p.Turned(0.6f, 0.34f, 0.5f, At(-0.3f, 1.55f), yaw, white.Darkened(0.06f)); p.Turned(0.64f, 0.06f, 0.54f, At(-0.3f, 1.73f), yaw, f);
+            Vector3 hot = o * (neck - 0.2f) + Vector3.Up * 2.2f + a * 0.45f;
+            p.Pipe(0.17f, white, hot, o * 3.2f + a * 0.65f + Vector3.Up * 2.2f, At(0.76f, 2.0f), At(0.76f, 1.3f));
+            p.Pipe(0.11f, steel, At(-0.8f, 1.35f), At(-0.8f, 1.9f), o * 2.9f - a * 0.55f + Vector3.Up * 1.9f, o * (neck - 0.2f) - a * 0.4f + Vector3.Up * 1.9f);
+        }
+        // the coolant mains to the radiator walls, east and west: a hot and a cool one on stands, flanged, a valve on each
+        foreach (float sx in Sides)
+            foreach (float z in Sides)
+            {
+                float a = sx * (inner - 0.1f), b = sx * w / 2, zz = z * 0.42f; Color c = z > 0 ? white : steel;
+                p.Cyl(0.16f, Mathf.Abs(b - a), (a + b) / 2, 1.22f, zz, c, new Vector3(0, 0, 90), seg: 16);
+                for (float x = inner + 0.5f; x < w / 2; x += 1.15f)
+                {
+                    p.Cyl(0.21f, 0.10f, sx * x, 1.22f, zz, f, new Vector3(0, 0, 90), seg: 16);
+                    if (x > outer - 0.6f) p.Box(0.12f, 1.1f, 0.12f, sx * x, 0.6f, zz, f);
+                }
+                p.Cyl(0.05f, 0.3f, sx * (w / 2 - 1.5f), 1.5f, zz, steel, seg: 8);
+                p.Cyl(0.19f, 0.04f, sx * (w / 2 - 1.5f), 1.66f, zz, clip, seg: 14);
+            }
+        // the gantry: two legged ends clear of the mains, a double girder over the head, the trolley parked to one side with its hook
+        float gx = w / 2 - 0.55f, high = h - 0.4f;
+        foreach (float sx in Sides)
+        {
+            foreach (float z in Sides)
+            {
+                Vector3 foot = new(sx * gx, 0.12f, z * 1.75f), head = new(sx * gx, high - 0.2f, z * 0.62f);
+                p.Beam(foot, head, 0.24f, crane);
+                p.Box(0.42f, 0.18f, 0.62f, foot.X, 0.14f, foot.Z, f);
+                for (int i = 0; i < 3; i++) p.Beam(foot.Lerp(head, 0.05f + i * 0.05f), foot.Lerp(head, 0.075f + i * 0.05f), 0.26f, WorksBlack);
+            }
+            p.Beam(new Vector3(sx * gx, high * 0.52f, -1.2f), new Vector3(sx * gx, high * 0.52f, 1.2f), 0.16f, crane);
+            p.Box(0.30f, 0.34f, 1.7f, sx * gx, high - 0.1f, 0, crane);
+        }
+        foreach (float z in Sides) { p.Box(2 * gx + 0.7f, 0.42f, 0.18f, 0, high + 0.16f, z * 0.5f, crane); p.Box(2 * gx + 0.72f, 0.06f, 0.26f, 0, high + 0.39f, z * 0.5f, f); }
+        p.Hazard(1.4f, 0.26f, new Vector3(0, high + 0.16f, 0.6f));
+        const float hook = 3.0f;
+        p.Box(0.95f, 0.34f, 1.35f, hook, high + 0.56f, 0, white); p.Box(0.99f, 0.08f, 1.39f, hook, high + 0.44f, 0, f);
+        p.Cyl(0.22f, 0.7f, hook, high + 0.2f, 0, steel, new Vector3(90, 0, 0), seg: 14);
+        foreach (float z in Sides) p.Beam(new Vector3(hook, high + 0.1f, z * 0.14f), new Vector3(hook, high - 1.0f, z * 0.1f), 0.03f, WorksBlack);
+        p.Box(0.26f, 0.34f, 0.36f, hook, high - 1.1f, 0, clip); p.Box(0.08f, 0.3f, 0.10f, hook, high - 1.4f, 0, f);
+        // south: the transformer with its fins and insulators, the control cabin beside it, the high-voltage lead out over the edge
+        float tz = d / 2 - 0.95f;
+        p.Box(4.6f, 0.12f, 1.5f, 0, 0.14f, tz, f);
+        p.Case(1.5f, 1.35f, 1.0f, 1.15f, 0.2f, tz, white);
+        p.Hazard(0.5f, 0.3f, new Vector3(1.15f, 0.62f, tz + 0.52f));
+        for (int i = 0; i < 7; i++) p.Box(0.035f, 0.95f, 0.9f, 1.98f + i * 0.075f, 0.8f, tz, steel);
+        for (int i = 0; i < 3; i++)
+        {
+            float x = 0.7f + i * 0.45f;
+            for (int k = 0; k < 4; k++) p.Cyl(0.11f - k * 0.012f, 0.06f, x, 1.62f + k * 0.10f, tz, new Color(0.45f, 0.24f, 0.16f), seg: 12);
+            p.Cyl(0.04f, 0.5f, x, 1.8f, tz, steel, seg: 8);
+            p.Pipe(0.04f, s.HighVolt, new Vector3(x, 2.05f, tz), new Vector3(x, 1.95f, tz + 0.62f), new Vector3(x, 0.16f, tz + 0.72f), new Vector3(x, 0.12f, d / 2));
+        }
+        p.Case(1.7f, 1.7f, 1.15f, -1.15f, 0.2f, tz, white);
+        p.Box(0.62f, 1.35f, 0.05f, -1.55f, 0.92f, tz + 0.59f, f); p.Box(0.5f, 1.22f, 0.07f, -1.55f, 0.9f, tz + 0.59f, white.Darkened(0.12f));
+        p.Box(0.56f, 0.4f, 0.05f, -0.78f, 1.3f, tz + 0.59f, f);
+        p.Mesh(new BoxMesh { Size = new Vector3(0.48f, 0.32f, 0.07f) }, new Transform3D(Basis.Identity, new Vector3(-0.78f, 1.3f, tz + 0.59f)), new Color(0.10f, 0.16f, 0.20f, HullLook.Screen));
+        p.Louvres(0.5f, 4, -0.78f, 0.75f, tz + 0.59f);
+        p.Box(1.8f, 0.10f, 1.25f, -1.15f, 1.96f, tz, f); p.Box(0.7f, 0.26f, 0.6f, -1.45f, 2.12f, tz, steel);
+        p.Lamp(0.05f, -1.55f, 1.8f, tz + 0.64f, s.Lamp[2]);
+        // north: the coolant gas in three bottles in a rack
+        for (int i = -1; i <= 1; i++) p.Tank(0.42f, 1.55f, i * 1.0f, 0.10f, -d / 2 + 0.75f, i == 0 ? steel : white, clip);
+        foreach (float y in new[] { 0.55f, 1.3f }) p.Box(3.2f, 0.09f, 0.09f, 0, y, -d / 2 + 1.22f, f);
+        p.Pipe(0.06f, steel, new Vector3(-1.0f, 1.95f, -d / 2 + 0.75f), new Vector3(1.0f, 1.95f, -d / 2 + 0.75f));
+        p.Pipe(0.06f, steel, new Vector3(0, 1.95f, -d / 2 + 0.75f), new Vector3(0, 1.95f, -3.0f), new Vector3(0, 1.3f, -inner + 0.1f));
+        foreach (float x in Sides) p.LightMast(x * (w / 2 - 1.1f), -d / 2 + 0.45f, 4.2f, 0, 0);
+    }
+
     // ---- buried homes ------------------------------------------------------------------------------------------------------------------------------
 
     /// A flat-sided block cut to an outline (x, y; seen from its +z side, no dents in it), its front face at z = 0 and its body behind.
@@ -1026,5 +1149,168 @@ public static partial class Models
         p.Cyl(0.10f, 0.08f, x0 - 0.22f, vent + 0.07f, 0, f, topR: 0.03f, seg: 12);
         p.Vent(x0 - 0.22f, vent + 0.11f, 0, 0.05f);
         p.LightMast(w / 2 - 0.06f, -d / 2 + 0.06f, 3.0f, 0, 0);
+    }
+
+    // ---- the Earth-kit inflatable and the passages ------------------------------------------------------------------------------------------------
+
+    /// <summary>The inflatable's shell: cloth bulging between webbing straps and hoops, a hard end cap with its hatch, and on the ground the ring it is pegged
+    /// to, its air pack and its bottles.</summary>
+    private static void InflatableShell(KitParts p, float r, float top)
+    {
+        Color f = ViewStyle.HullFrame, white = ViewStyle.HullWhite, clip = ViewStyle.HullBand, steel = ViewStyle.Kit.Steel, cloth = ViewStyle.Hab.Fabric, web = ViewStyle.Hab.Strap;
+        const int lobes = 3, straps = 16;
+        float from = KitWallM, tall = top - from, cap = r * 0.46f, crown = top + 0.52f;
+        p.Layer = KitParts.Layers.Roof;
+        var line = new List<(float R, float Y)>();
+        for (int i = 0; i < lobes; i++)
+            for (int k = 0; k <= 6; k++)
+                if (k > 0 || i == 0) line.Add((r - 0.04f + 0.17f * Mathf.Sin(Mathf.Pi * k / 6f), from + tall * (i + k / 6f) / lobes));
+        for (int k = 1; k <= 6; k++) { float t = k / 6f * Mathf.Pi / 2; line.Add((cap + (r - 0.04f - cap) * Mathf.Cos(t), top + (crown - top) * Mathf.Sin(t))); }
+        p.Mesh(Lathe(line, 0, 360, 48), Transform3D.Identity, cloth);
+        // the webbing: up the side and over the shoulder to the cap; every fourth one is a cargo strap with its buckle
+        for (int i = 0; i < straps; i++)
+        {
+            Vector3 o = Radial((i + 0.5f) * 360f / straps); bool cargo = i % 4 == 0;
+            for (int k = 0; k + 1 < line.Count; k++)
+            {
+                Vector3 a = o * (line[k].R + 0.012f) + Vector3.Up * line[k].Y, b = o * (line[k + 1].R + 0.012f) + Vector3.Up * line[k + 1].Y, run = b - a, side = Vector3.Up.Cross(o), up = run.Normalized();
+                p.Mesh(new BoxMesh { Size = new Vector3(cargo ? 0.20f : 0.10f, run.Length() + 0.03f, 0.035f) }, new Transform3D(new Basis(side, up, side.Cross(up)), (a + b) / 2), cargo ? clip : web);
+            }
+            if (cargo) p.Turned(0.28f, 0.20f, 0.07f, o * (r + 0.02f) + Vector3.Up * (from + tall / lobes), (i + 0.5f) * 360f / straps, f);
+        }
+        for (int i = 0; i <= lobes; i++) p.Cyl(r + 0.02f, i == 0 ? 0.14f : 0.09f, 0, from + tall * i / lobes, 0, i == 0 ? f : web.Darkened(0.25f), seg: 40);
+        // the hard cap
+        p.Mesh(Prism(12, false, (cap + 0.12f, crown - 0.10f), (cap + 0.12f, crown + 0.08f), (cap, crown + 0.16f), (0, crown + 0.16f)), Transform3D.Identity, white);
+        p.Mesh(Prism(12, false, (cap + 0.15f, crown - 0.06f), (cap + 0.15f, crown + 0.03f), (cap + 0.05f, crown + 0.03f)), Transform3D.Identity, p.Accent);
+        p.Cyl(0.72f, 0.10f, 0, crown + 0.18f, 0, f, seg: 24);
+        p.Cyl(0.60f, 0.14f, 0, crown + 0.19f, 0, white.Darkened(0.08f), seg: 24);
+        p.Cyl(0.26f, 0.06f, 0, crown + 0.28f, 0, steel, seg: 16);
+        foreach (float yaw in new[] { 60f, 180f, 300f })
+        {
+            Vector3 o = Radial(yaw) * (cap - 0.42f);
+            p.Turned(0.42f, 0.12f, 0.30f, o + Vector3.Up * (crown + 0.21f), yaw, yaw == 180f ? f : white.Darkened(0.12f));
+        }
+        // round ports in the upper two lobes, each in a bolted ring
+        for (int i = 0; i < 8; i++)
+        {
+            float yaw = i * 45f, y = from + tall * (i % 2 == 0 ? 2.5f : 1.5f) / lobes; Vector3 o = Radial(yaw);
+            var face = new Basis(new Quaternion(Vector3.Up, o));
+            p.Mesh(new CylinderMesh { TopRadius = 0.38f, BottomRadius = 0.42f, Height = 0.16f, RadialSegments = 22, Rings = 1 }, new Transform3D(face, o * (r + 0.13f) + Vector3.Up * y), f);
+            p.Mesh(new CylinderMesh { TopRadius = 0.31f, BottomRadius = 0.31f, Height = 0.18f, RadialSegments = 22, Rings = 1 }, new Transform3D(face, o * (r + 0.14f) + Vector3.Up * y), white);
+            p.Windows.Add((new CylinderMesh { TopRadius = 0.23f, BottomRadius = 0.23f, Height = 0.20f, RadialSegments = 20, Rings = 1 }, new Transform3D(p.Turn, Vector3.Zero) * new Transform3D(face, o * (r + 0.145f) + Vector3.Up * y), ViewStyle.KitWindowGlass));
+        }
+        // the ground ring, pegged down under the straps
+        p.Layer = KitParts.Layers.Body;
+        p.Cyl(r + 0.16f, 0.12f, 0, 0.06f, 0, f, seg: 40);
+        for (int i = 0; i < straps / 2; i++)
+        {
+            float yaw = (2 * i + 0.5f) * 360f / straps; Vector3 o = Radial(yaw);
+            p.Turned(0.42f, 0.10f, 0.52f, o * (r + 0.36f) + Vector3.Up * 0.06f, yaw, steel);
+            p.Turned(0.20f, 0.22f, 0.24f, o * (r + 0.26f) + Vector3.Up * 0.16f, yaw, clip);
+            p.Cyl(0.05f, 0.22f, o.X * (r + 0.48f), 0.16f, o.Z * (r + 0.48f), f, seg: 8);
+        }
+        // two corners outside the drum: the air pack with its hose, and the bottles that blew it up
+        float q = (r + 0.7f) * 0.79f;
+        Vector3 pack = new(-q, 0, q);
+        p.Turned(1.35f, 0.10f, 0.95f, pack + Vector3.Up * 0.05f, -45, f);
+        p.Turned(1.2f, 0.95f, 0.8f, pack + Vector3.Up * 0.57f, -45, white);
+        p.Turned(1.24f, 0.10f, 0.84f, pack + Vector3.Up * 1.07f, -45, f);
+        p.Turned(1.22f, 0.09f, 0.82f, pack + Vector3.Up * 0.80f, -45, p.Accent);
+        Vector3 fore = Radial(-45);
+        for (int i = 0; i < 4; i++) p.Turned(0.55f, 0.035f, 0.05f, pack + fore * 0.41f + Radial(45) * 0.22f + Vector3.Up * (0.30f + i * 0.10f), -45, WorksBlack);
+        p.Hazard(0.34f, 0.2f, pack + fore * 0.41f - Radial(45) * 0.32f + Vector3.Up * 0.42f, -45);
+        p.Lamp(0.04f, pack.X + fore.X * 0.42f, 0.95f, pack.Z + fore.Z * 0.42f, ViewStyle.ReactorLook.Lamp[2]);
+        p.Pipe(0.10f, steel, pack - fore * 0.2f + Vector3.Up * 1.1f, pack - fore * 0.25f + Vector3.Up * 1.35f, pack - fore * 0.95f + Vector3.Up * 0.75f);
+        Vector3 rack = new(q, 0, -q), run2 = Radial(45);
+        p.Turned(1.5f, 0.10f, 0.6f, rack + Vector3.Up * 0.05f, 135, f);
+        for (int i = -1; i <= 1; i++)
+        {
+            Vector3 b = rack + run2 * i * 0.46f;
+            p.Cyl(0.19f, 1.0f, b.X, 0.6f, b.Z, i == 0 ? clip : white, seg: 14);
+            p.Ball(0.19f, b.X, 1.1f, b.Z, i == 0 ? clip : white, half: true);
+            p.Cyl(0.06f, 0.14f, b.X, 1.33f, b.Z, steel, seg: 8);
+        }
+        p.Turned(1.5f, 0.08f, 0.45f, rack + Vector3.Up * 0.82f, 135, f);
+    }
+
+    /// <summary>The surface passage (after docs/art-target/pressure_shell.png): cloth bulging between hard hoops, a bolted flange at each end, orange straps,
+    /// a port a side, the cable tray along its crown.</summary>
+    private static void PassageTube(KitParts p, float length, float span, bool alongX)
+    {
+        Color f = ViewStyle.HullFrame, white = ViewStyle.HullWhite, clip = ViewStyle.HullBand, steel = ViewStyle.Kit.Steel;
+        if (!alongX) p.Turn = new Basis(Vector3.Up, Mathf.Pi / 2);
+        float r = span / 2 - 0.27f, y = r + 0.02f, x0 = -length / 2;
+        int bays = Math.Max(2, (int)Mathf.Round(length / 1.25f));
+        float bay = length / bays;
+        var line = new List<(float R, float Y)>();
+        for (int i = 0; i < bays; i++)
+            for (int k = 0; k <= 5; k++)
+                if (k > 0 || i == 0) line.Add((r - 0.03f + 0.10f * Mathf.Sin(Mathf.Pi * k / 5f), x0 + bay * (i + k / 5f)));
+        var lie = new Transform3D(new Basis(Vector3.Back, -Mathf.Pi / 2), new Vector3(0, y, 0));   // the lathe's upright laid along x
+        p.Mesh(Lathe(line, 0, 360, 30), lie, ViewStyle.Hab.Fabric);
+        var over = new Vector3(0, 0, 90);
+        for (int i = 0; i <= bays; i++)
+        {
+            float x = x0 + bay * i; bool end = i == 0 || i == bays;
+            if (end)
+            {
+                // the flange: a hard white collar, a dark joint, bolts round it
+                float s = i == 0 ? 1 : -1;
+                p.Cyl(r + 0.13f, 0.24f, x + s * 0.20f, y, 0, white, over, seg: 24);
+                p.Cyl(r + 0.17f, 0.10f, x + s * 0.05f, y, 0, f, over, seg: 24);
+                for (int b = 0; b < 10; b++) { float a = Mathf.Tau * (b + 0.5f) / 10; if (Mathf.Sin(a) > -0.6f) p.Box(0.16f, 0.09f, 0.09f, x + s * 0.33f, y + Mathf.Sin(a) * (r + 0.09f), Mathf.Cos(a) * (r + 0.09f), b % 5 == 1 ? clip : steel, new Vector3(-Mathf.RadToDeg(a), 0, 0)); }
+            }
+            else p.Cyl(r + 0.06f, 0.10f, x, y, 0, i == bays / 2 ? p.Accent : f, over, seg: 24);
+        }
+        // an orange strap round the outer bays, buckled on the south side
+        foreach (float s in Sides)
+        {
+            float x = s * (length / 2 - bay * 0.62f);
+            p.Cyl(r + 0.095f, 0.15f, x, y, 0, clip, over, seg: 30);
+            foreach (float z in Sides) p.Box(0.24f, 0.22f, 0.07f, x, y + 0.12f, z * (r + 0.10f), f);
+        }
+        // the ports and the tray
+        foreach (float s in Sides)
+            for (int i = 1; i < bays - 1; i++)
+            {
+                float x = x0 + bay * (i + 0.5f);
+                p.Cyl(0.27f, 0.10f, x, y + 0.24f, s * (r + 0.05f), f, new Vector3(90, 0, 0), seg: 18);
+                p.Cyl(0.21f, 0.12f, x, y + 0.24f, s * (r + 0.055f), white, new Vector3(90, 0, 0), seg: 18);
+                p.Windows.Add((new CylinderMesh { TopRadius = 0.15f, BottomRadius = 0.15f, Height = 0.14f, RadialSegments = 16, Rings = 1 }, new Transform3D(p.Turn, Vector3.Zero) * new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2), new Vector3(x, y + 0.24f, s * (r + 0.06f))), ViewStyle.KitWindowGlass));
+            }
+        p.Box(length - 0.7f, 0.06f, 0.30f, 0, y + r + 0.13f, 0, f);
+        foreach (float z in Sides) p.Cyl(0.035f, length - 0.5f, 0, y + r + 0.19f, z * 0.07f, z > 0 ? WorksBlack : ViewStyle.ReactorLook.HighVolt, over, seg: 8);
+    }
+
+    /// <summary>The buried passage: soil heaped over a brick culvert, a brick arch showing at each end, a vent on the crown.</summary>
+    private static void PassageBerm(KitParts p, float w, float d)
+    {
+        const float high = 2.5f, edge = 2.05f, toe = 1.15f;
+        bool alongX = w >= d;
+        float length = Mathf.Max(w, d), span = Mathf.Min(w, d);
+        p.Mesh(SoilHeap(w, d, high, edge, toe), Transform3D.Identity, HullLook.Earthy(SoilCap));
+        float On(float x, float z) => SoilHigh(w, d, high, edge, toe, x, z);
+        for (int i = 0; i < 14; i++)
+        {
+            float t = (i * 0.618f) % 1f, s = 0.09f + 0.17f * ((i * 0.731f) % 1f), a = (t - 0.5f) * length, c = (i % 2 == 0 ? 1 : -1) * (span / 2 + toe * (0.5f + 0.7f * ((i * 0.377f) % 1f)));
+            float x = alongX ? a : c, z = alongX ? c : a;
+            p.Box(s * 1.3f, s, s * 1.1f, x, Mathf.Max(0, On(x, z)) + s * 0.25f, z, HullLook.Dull(i % 3 == 0 ? new Color(0.36f, 0.26f, 0.21f) : new Color(0.50f, 0.31f, 0.21f)), new Vector3(i * 37, i * 61, i * 23));
+        }
+        if (!alongX) p.Turn = new Basis(Vector3.Up, Mathf.Pi / 2);
+        // the arches: voussoirs side by side, a lintel stone at the crown
+        float ar = span / 2 + 0.12f, foot = 1.35f;
+        foreach (float s in Sides)
+        {
+            float x = s * (length / 2 - 0.22f);
+            for (int i = 0; i < 11; i++)
+            {
+                float a = Mathf.Pi * (i + 0.5f) / 11;
+                p.Box(0.46f, i == 5 ? 0.50f : 0.40f, 2 * ar * Mathf.Sin(Mathf.Pi / 22) + 0.01f, x, foot + ar * Mathf.Sin(a), ar * Mathf.Cos(a), i == 5 ? ViewStyle.Kit.Brick.Lightened(0.25f) : ViewStyle.Kit.Brick.Darkened((i * 3 % 4) * 0.06f), new Vector3(90 - Mathf.RadToDeg(a), 0, 0));
+            }
+            foreach (float z in Sides)
+                for (int i = 0; i < 4; i++) p.Box(0.46f, foot / 4 - 0.02f, 0.40f, x, foot * (i + 0.5f) / 4, z * ar, ViewStyle.Kit.Brick.Darkened((i * 3 % 4) * 0.06f));
+        }
+        foreach (float s in Sides) p.Box(0.05f, 0.16f, 0.34f, s * (length / 2 + 0.02f), foot + ar, 0, p.Accent);   // the category's plate on the keystone
+        p.Cowl(0, high - 0.12f, 0, 0.17f, 0.62f);
     }
 }

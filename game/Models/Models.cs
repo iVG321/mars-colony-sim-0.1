@@ -105,7 +105,7 @@ public static partial class Models
         "regolith_panel" => SolarModel(w, d, SolarForm.Regolith),
         "radiator_field" or "reactor_radiator" or "surface_reactor" => KitModel(model, w, d, h, ViewStyle.PowerAmber),
         "kilopower" => KitModel(model, w, d, h, ViewStyle.PowerAmber),
-        "fission_plant" => FissionPlant(w, d),
+        "fission_plant" => KitModel("fission_plant", w, d, h, accent),
         _ => Plain(w, d, h),
     };
 
