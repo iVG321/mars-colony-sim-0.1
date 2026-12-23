@@ -1172,9 +1172,9 @@ public partial class GameSession : Node3D
         foreach (var (tris, what) in rows.OrderByDescending(r => r.Tris).Take(30)) GD.Print($"count: {tris} {what}");
     }
 
-    public string PerfLine() => string.Format(Inv, "sim {0:0.000} ms/tick, {1:0.0} ticks/s, snapshot {2:0.00} ms, busy {3:0.0} ms/s; view {4:0} fps, frame {5:0.0} ms, view work {6:0.00} ms, console refresh {7:0.00} ms, {8} draws, {9} triangles seen, {10} in shadows",
+    public string PerfLine() => string.Format(Inv, "{11:0.0#}x (picked {12:0}x), sim {0:0.000} ms/tick, {1:0.0} ticks/s, snapshot {2:0.00} ms, busy {3:0.0} ms/s; view {4:0} fps, frame {5:0.0} ms, view work {6:0.00} ms, console refresh {7:0.00} ms, {8} draws, {9} triangles seen, {10} in shadows",
         _live.MsPerTick, _live.TicksPerSecond, _live.MsPerSnapshot, _live.BusyMsPerSecond, Engine.GetFramesPerSecond(), _frameMsAvg, _viewMs, _hudMs,
-        RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame), Triangles(Viewport.RenderInfoType.Visible), Triangles(Viewport.RenderInfoType.Shadow));
+        RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame), Triangles(Viewport.RenderInfoType.Visible), Triangles(Viewport.RenderInfoType.Shadow), _live.Pace, _live.Speed);
 
     /// <summary>For click scripts: where TARGET is on screen now (crew:N, building:ID, or a ground point X,Y), or null if off screen.</summary>
     public Vector2? ScreenOf(string target)
