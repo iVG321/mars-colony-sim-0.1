@@ -39,6 +39,9 @@ public sealed partial class Hud : CanvasLayer
     public ConfirmCard Confirm { get; } = new();
     /// <summary>The tech map (K, or the lab line on HALE-9's bar).</summary>
     public TechMap Tech { get; } = new();
+    /// <summary>The album's print of a log line as a press id, and how many it holds (-1: no album): for the Log tab.</summary>
+    public Func<LogSnap, string?>? PhotoOf;
+    public int PrintCount = -1;
     /// <summary>HALE-9's first lessons (a new game only).</summary>
     public LessonCard Lesson { get; } = new();
 
@@ -215,7 +218,7 @@ public sealed partial class Hud : CanvasLayer
             : sel.Site is { } os ? $"{os.Label} still selected. Click here for its card, Esc clears."
             : "The lander still selected. Click here for its card, Esc clears.";
         var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s, from?.Press) : new List<BuildChip>();
-        if (sel.None || tabOver) _deck.Body.ShowNothing(needs, Tab == "power" ? Deck.Power(s, f, _data) : Tab == "log" ? Deck.Log(s) : Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), chips,
+        if (sel.None || tabOver) _deck.Body.ShowNothing(needs, Tab == "power" ? Deck.Power(s, f, _data) : Tab == "log" ? Deck.Log(s, PhotoOf, PrintCount) : Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), chips,
             Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
             chips.FirstOrDefault(c => c.Kind == placing) is { } pc ? new PlacingNow(pc, placeWords ?? "", placeFits) : null,
             Tab == "jobs" ? JobRows(s, jobsLit) : Array.Empty<JobRow>(),

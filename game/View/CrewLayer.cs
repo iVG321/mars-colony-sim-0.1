@@ -289,6 +289,12 @@ public sealed partial class CrewLayer : Node3D
 
     static bool IsWalking(CrewMemberSnap c, double t) => c.T1 > c.T0 && t > c.T0 && t < c.T1 && c.Doing is not (CrewDoing.Dead or CrewDoing.Sleeping);
 
+    /// <summary>Colonist i's own colour, and in its alpha their own number (0 to 1).</summary>
+    public static Color Colours(int i, bool suit)
+    {
+        int m = Mix(i);
+        return (suit ? ViewStyle.SuitBand[m % ViewStyle.SuitBand.Length] : ViewStyle.Coverall[m % ViewStyle.Coverall.Length]) with { A = m % 997 / 997f };
+    }
     static int Mix(int i) => (int)((uint)(i * 2654435761u) >> 8);   // so neighbours in the list do not run through the colours in order
 
     public void Draw(IReadOnlyList<CrewMemberSnap> crew, double t, float indoorY, Vector3 focus, float viewM, float night, bool roofsOff, double viewS)
@@ -309,9 +315,7 @@ public sealed partial class CrewLayer : Node3D
             for (int i = 0; i < n; i++)
                 for (int p = 0; p < _parts.Count; p++)
                 {
-                    int m = Mix(crew[i].Index);
-                    var c = _parts[p].Suit ? ViewStyle.SuitBand[m % ViewStyle.SuitBand.Length] : ViewStyle.Coverall[m % ViewStyle.Coverall.Length];
-                    _own[p][i] = c with { A = m % 997 / 997f };
+                    _own[p][i] = Colours(crew[i].Index, _parts[p].Suit);
                 }
         }
         Array.Clear(_used);

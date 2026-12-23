@@ -6,14 +6,14 @@ public sealed partial class KeysCard : Control
     static readonly (string Head, (string Key, string Does)[] Rows)[] Left =
     [
         ("TIME", [("Space", "Pause, or run on"), ("1 to 4", "Speed 1×, 3×, 6×, 10×")]),
-        ("CAMERA", [("W A S D", "Move (or drag with the middle button)"), ("Q  E", "Turn"), ("Wheel", "Zoom to the mouse"), ("Right drag", "Turn and tilt"), ("Tab", "From above, or at an angle"), ("R", "Roofs on or off")]),
+        ("CAMERA", [("W A S D", "Move (or drag with the middle button)"), ("Q  E", "Turn"), ("Wheel", "Zoom to the mouse"), ("Right drag", "Turn and tilt"), ("Tab", "From above, or at an angle"), ("Z", "Watch a ship come down"), ("R", "Roofs on or off")]),
         ("GAME", [("F1", "This window"), ("Esc", "Close, drop the selection, then the menu")]),
     ];
     static readonly (string Head, (string Key, string Does)[] Rows)[] Right =
     [
         ("BUILDINGS", [("Click", "Its card"), ("PgUp PgDn", "Priority up or down"), ("X", "Switch it off or on"), ("Del", "Take it down"), ("M", "Full details")]),
         ("COLONISTS", [("Click", "Pick one; drag a box for more"), ("Right click", "Do this now: build, carry, work here, go there"), ("I", "Go inside and rest"), ("F", "Follow them"), ("X", "Stop the order")]),
-        ("OPEN", [("B", "Build"), ("C  N  G", "Colony, Needs you, Goals"), ("L  U", "Earth, Workers"), ("J  K", "Jobs, tech map"), ("P  O", "Power and air over the base")]),
+        ("OPEN", [("B", "Build"), ("C  N  G", "Colony, Needs you, Goals"), ("L  U", "Earth, Workers"), ("J  K", "Jobs, tech map"), ("Y  F2", "The log, the photo album"), ("P  O", "Power and air over the base")]),
     ];
     const float Row = 25, Head = 32, ColW = 400;
 

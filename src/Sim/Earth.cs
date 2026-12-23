@@ -351,6 +351,17 @@ public sealed partial class Colony
     /// stores first, the site's after), mass in through the colony's door.</summary>
     void LandCargo(int s, int site)
     {
+        (_shX[s], _shY[s]) = LandingSpotFor(s, site);
+        _shCargoDown[s] = true;
+        for (int k = 0; k < _cgShip.Length; k++)
+            if (_cgShip[k] == s) LandItem(_cgItem[k], _cgCount[k], site);
+        if (Array.IndexOf(_cgShip, s) >= 0) Note(LogKind.Cargo);
+        DepotRestock(_shWave[s]);
+    }
+
+    /// <summary>Where a ship would set down now: the first spot of the landing zone with nothing built on it.</summary>
+    (double X, double Y) LandingSpotFor(int s, int site)
+    {
         var m = M;
         int pad = m.SitePad[site] >= 0 ? m.SitePad[site] : m.SiteHome[site];
         int down = 0;
@@ -359,8 +370,7 @@ public sealed partial class Colony
         int spot = down;
         for (int tries = 0; tries < 200 && !LandingClear(spot); tries++) spot++;   // full all round: it lands where it would have
         if (!LandingClear(spot)) spot = down;
-        (_shX[s], _shY[s]) = LandingSpot(spot);
-        _shCargoDown[s] = true;
+        return LandingSpot(spot);
 
         (double X, double Y) LandingSpot(int k) => (bx + _e.ZoneX + (k % 4) * _e.SpacingM, by + _e.ZoneY - (k / 4) * _e.SpacingM);
         bool LandingClear(int k)
@@ -373,11 +383,6 @@ public sealed partial class Colony
                 if (o != s && _shCargoDown[o] && Math.Abs(_shX[o] - x) < half && Math.Abs(_shY[o] - y) < half) return false;
             return true;
         }
-
-        for (int k = 0; k < _cgShip.Length; k++)
-            if (_cgShip[k] == s) LandItem(_cgItem[k], _cgCount[k], site);
-        if (Array.IndexOf(_cgShip, s) >= 0) Note(LogKind.Cargo);
-        DepotRestock(_shWave[s]);
     }
 
     /// <summary>A catalogue line comes down on a site's pad: its crates into the pad's own stores first, the site's after; mass in through the
@@ -548,9 +553,11 @@ public sealed partial class Colony
             if (empty) continue;
             var state = (ShipState)_shState[s];
             double left = state == ShipState.Parked ? Math.Max(0, (e.OrbitSuppliesS - (_time - _shParkS[s])) / m.SolS) : 0;
+            bool coming = state == ShipState.Flying && !_shCargoDown[s] && _shLandS[s] - _time <= e.ShipDescentS;
+            var (x, y) = coming ? LandingSpotFor(s, 0) : (_shX[s], _shY[s]);
             ships.Add(new ShipSnap(s, e.Ships[_shWave[s]].Label, _shWindow[s], state, _shLandS[s] / m.SolS,
-                _shParkS[s] >= 0 ? _shParkS[s] / m.SolS : -1, left, _shSeats[s], cargo, _shX[s], _shY[s], _shWhy[s])
-            { CargoDown = _shCargoDown[s], CrowdedSol = _shCrowdS[s] >= 0 ? _shCrowdS[s] / m.SolS : -1, LandWord = _shVerAt[s] >= 0 ? _shVerWhy[s] : "" });
+                _shParkS[s] >= 0 ? _shParkS[s] / m.SolS : -1, left, _shSeats[s], cargo, x, y, _shWhy[s])
+            { CargoDown = _shCargoDown[s], ComingDown = coming, CrowdedSol = _shCrowdS[s] >= 0 ? _shCrowdS[s] / m.SolS : -1, LandWord = _shVerAt[s] >= 0 ? _shVerWhy[s] : "" });
         }
         var manifest = new List<ManifestLineSnap>(_manItem.Length);
         for (int i = 0; i < _manItem.Length; i++)
@@ -565,7 +572,7 @@ public sealed partial class Colony
             Unit = m.Data.Resources[e.MsResource].Unit, MsHeld = MsNow(), CutOff = LinkDown, Goals = goals, Ships = ships, Manifest = manifest, Catalogue = cat,
             NextWindow = _window, LaunchSol = LaunchS(_window) / m.SolS, LaunchHeld = LaunchHeldByParked, Note = _earthNote,
             ManifestSeats = ManifestSeats, SeatFor = _seatFor, SeatOk = _seatOk, SeatWhy = _seatWhy,
-            Depot = depot.Lines, Drops = depot.Drops, DepotNote = _dpNote, BunksFree = BunksFreeOn(0), DropSols = e.DepotDropS / m.SolS, DescentSols = e.DepotDescentS / m.SolS,
+            Depot = depot.Lines, Drops = depot.Drops, DepotNote = _dpNote, BunksFree = BunksFreeOn(0), DropSols = e.DepotDropS / m.SolS, DescentSols = e.DepotDescentS / m.SolS, ShipDescentSols = e.ShipDescentS / m.SolS,
         };
     }
 }

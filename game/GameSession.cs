@@ -373,7 +373,8 @@ public partial class GameSession : Node3D
             _speedIndex = 0;
         }
         SetSpeed(_speedIndex);
-        if (!_backdrop)
+        OpenAlbum(s);
+        if (!_backdrop && !AlbumCheck)
         {
             _live.Start();
             var live = _live;
@@ -511,6 +512,7 @@ public partial class GameSession : Node3D
             case "roofs": _roofsPinned = true; _buildings.SetCutaway(!_buildings.Cutaway); break;
             case "camera": _rig.NextPreset(); break;   // the old game's Tab: isometric, top-down
             case "fit": Frame("colony"); break;
+            case "album": AlbumOpen(null); break;
             case "tech":
                 if (_hud.Tech.Open) _hud.Tech.Close(); else { StopPlacing(); _hud.Tech.Show(null); }
                 _hudDirty = true;
@@ -607,6 +609,7 @@ public partial class GameSession : Node3D
                     if (Deck.CutOff(s) is { } deaf) Said?.Invoke(deaf);
                     else _live.Order(new ManifestOrder(id[10..], delta));
                 }
+                else if (id.StartsWith("album:", StringComparison.Ordinal)) AlbumOpen(id[6..]);
                 else if (id.StartsWith("tech:", StringComparison.Ordinal)) { _hud.Tech.Show(id[5..]); _hudDirty = true; }
                 else if (id.StartsWith("switch:", StringComparison.Ordinal)) { if (s.Buildings.FirstOrDefault(x => x.Id == id[7..]) is { Switchable: true } sb) _live.Order(new SwitchOrder(sb.Id, sb.Off)); _hudDirty = true; }   // HALE-9's row: a home nobody needs shut down, or back on
                 else if (id.StartsWith("upgrade:", StringComparison.Ordinal))
@@ -871,8 +874,9 @@ public partial class GameSession : Node3D
             SayOrderEnds(s);
             SayGoalsMet(s);
             SayFinds(s);
+            AlbumSee(s);
             // the colony is gone: the end screen, once, with the clock stopped (Look at the colony closes it; the bodies stay)
-            if (!_endShown && !Frozen && Deck.ColonyLost(s)) { _endShown = true; SetSpeed(0); _end.Show(Deck.End(s)); }
+            if (!_endShown && !Frozen && Deck.ColonyLost(s)) { _endShown = true; SetSpeed(0); AlbumOnEnd(s); _end.Show(Deck.End(s)); }
         }
         FrameTimes.Mark("new snapshot");
         // the first snapshot that shows an order just given: the card's words now, the same frame (not up to HudEveryS later)
@@ -884,6 +888,7 @@ public partial class GameSession : Node3D
             _world.Apply(s);   // its sun climbs every frame, not once a tick
             _scout.Visible = _siteMarks.Visible = _labels.Visible = !_opening.Playing;   // no rings or names in the first shot
         }
+        AlbumFly(delta);
         _world.Haze(_rig.ViewDistance);
         // the clock the moving parts run on (rotors, beacons): quicker with the game's speed but never a blur, and still while it is paused
         if (!_frozen || _backdrop) _clock = (_clock + delta * (_backdrop ? 1 : Math.Min(_live.Speed, 3))) % ClockWrapS;
@@ -917,7 +922,8 @@ public partial class GameSession : Node3D
         _marks.Lit(s.Colonists, _boxing ? _boxLit : NoCrew, now, _buildings.IndoorFloorY);
         FrameTimes.Mark("hover and marks");
         _crates.Draw(s, now, _buildings.IndoorFloorY);
-        _ships.Draw(s);
+        _ships.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _world.Night, _fx);
+        ShipComing(s, delta);
         _ships.DrawDrops(s, now);
         RouteCard(s);
         _vehicles.Draw(s, now, PickedVehicle, _route, _routeCost);
@@ -940,6 +946,8 @@ public partial class GameSession : Node3D
             if (_args.ContainsKey("lessons") && _opening is not { Playing: true }) Lessons(s);
         }
         FrameTimes.Mark("console");
+        AlbumLook(s, now);
+        FrameTimes.Mark("album");
         if (_live.LastAutosave is { } auto && auto.Sol != _autosaveSeen)
         {
             _autosaveSeen = auto.Sol;
@@ -1007,6 +1015,38 @@ public partial class GameSession : Node3D
         if (_overlay != null) l.Saw("overlay_" + _overlay);
         if (!Picked || TabOver) l.Saw("tab_" + Tab);
         l.Refresh(s, _data, _hud.StripBottomY);
+    }
+
+    // ---- a ship coming down: the game slows for it, says so, and Z moves the camera so that both it and the base are in the picture
+
+    int _shipSeen = -1;
+    (Vector3 Focus, float Distance, float T)? _toShip;
+    const float ToShipS = 1.4f, ShipViewM = 105;
+
+    void ShipComing(ColonySnapshot s, double delta)
+    {
+        if (_toShip is { } go)
+        {
+            float t = Mathf.Min(1, go.T + (float)delta / ToShipS);
+            float ease = Mathf.SmoothStep(0, 1, t), was = Mathf.SmoothStep(0, 1, go.T), part = was >= 1 ? 1 : (ease - was) / (1 - was);
+            _rig.Focus = _rig.Focus.Lerp(go.Focus, part);
+            _rig.ZoomTo(Mathf.Lerp(_rig.Distance, go.Distance, part));
+            _toShip = t >= 1 ? null : go with { T = t };
+        }
+        if (_ships.Coming is not { } c) return;
+        if (_shipSeen == c.Ship.Index || _backdrop || _opening is { Playing: true }) return;
+        _shipSeen = c.Ship.Index;
+        if (GameSettings.AutoSlow && _speedIndex > GameSettings.SlowToIndex) SetSpeed(GameSettings.SlowToIndex);
+        Said?.Invoke(Deck.ShipComing(c.Ship));
+    }
+
+    void WatchShip()
+    {
+        if (_ships.Coming is not { } c) return;
+        var at = ShipLayer.WorldOf(c.Ship).Origin;
+        var home = WorldOf("building:" + _live.Latest.Buildings[0].Id) ?? at;
+        _rig.Follow = null;
+        _toShip = (at.Lerp(home, 0.3f) with { Y = 0 }, ShipViewM * _rig.Distance / _rig.ViewDistance, 0);
     }
 
     /// <summary>Auto-slow (a setting, on by default, the old game's rule): a warning or critical row in Needs you that was not
@@ -1195,6 +1235,7 @@ public partial class GameSession : Node3D
     public override void _UnhandledInput(InputEvent e)
     {
         if (_frozen) return;
+        if (e is InputEventKey ak && ak.Pressed && AlbumKey(ak.Keycode)) { GetViewport().SetInputAsHandled(); return; }
         if (e is InputEventKey k && k.Pressed && !k.Echo)
         {
             switch (k.Keycode)
@@ -1230,10 +1271,12 @@ public partial class GameSession : Node3D
                     Said?.Invoke(_scout.IceView ? "Ice view: the ground your crew have surveyed, dry slate to icy cyan to white ice" : "Ice view off");
                     break;
                 case Key.C: Press("tab:colony"); break;
+                case Key.Z: WatchShip(); break;
                 case Key.N: Press("tab:needs"); break;
                 case Key.G: Press("tab:goals"); break;
                 case Key.L: Press("tab:earth"); break;
                 case Key.K: Press("tech"); break;
+                case Key.F2: Press("album"); break;
                 case Key.F1: _hud.ToggleKeys(); break;
                 case Key.F3: _hud.PerfShown = !_hud.PerfShown; break;
                 case Key.Escape:

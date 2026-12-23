@@ -178,7 +178,7 @@ public sealed partial class DeckBody : Control
             "build" => placing != null ? "" : "Click one, then click the ground. The crew do the rest.",
             "power" => "When power runs short, the left goes first. Click a building to move it.",
             "workers" => "Set how many work where. The colony picks who, and they stay.",
-            "log" => "What happened here, newest first.",
+            "log" => "What happened here, newest first. A line with a photo opens it.",
             "jobs" => "Click a word to change it. Click a heading to change everyone.",
             _ => "Hover the numbers up top for more.",
         });
