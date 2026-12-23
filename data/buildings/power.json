@@ -22,7 +22,7 @@
 
   "kilopower": {
     "header": {
-      "name": "Kilopower reactor",
+      "name": "Kilopower reactor", "slots": 4,
       "footprint": [8, 8],
       "clearance": { "all": 20, "rooms": 80, "row": { "group": "reactor", "side": 3, "end": 3 } },
       "ports": ["power"],
@@ -62,7 +62,7 @@
 
   "surface_reactor": {
     "header": {
-      "name": "Surface reactor",
+      "name": "Surface reactor", "slots": 4,
       "footprint": [8, 8],
       "clearance": { "all": 20, "rooms": 100, "row": { "group": "reactor", "side": 3, "end": 3 } },
       "ports": ["power"],

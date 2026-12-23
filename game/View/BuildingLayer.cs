@@ -78,7 +78,8 @@ public sealed partial class BuildingLayer : Node3D
         {
             var b = s.Buildings[i];
             bool site = b.Work != null;
-            _site.Add(site);
+            _site.Add(site);   // one per snapshot building (Stale reads it by index)
+            if (data.Buildings[b.Kind].Fit != null) continue;   // an upgrade being fitted: the building itself stands there already (UpgradeLayer marks it)
             string key = site ? b.Kind + "*" : b.Kind;
             if (!_kinds.TryGetValue(key, out var set))
             {
@@ -319,7 +320,7 @@ public sealed partial class BuildingLayer : Node3D
     public static double Prewarm(GameData data)
     {
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-        foreach (var def in data.Buildings.Values) ModelOf(def, data);
+        foreach (var def in data.Buildings.Values) if (def.Fit == null) ModelOf(def, data);
         _ = Models.Models.Crate();
         return (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
     }

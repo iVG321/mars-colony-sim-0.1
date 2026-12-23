@@ -79,6 +79,7 @@ public sealed partial class Colony
         for (int i = 0; i < _lKind.Length; i++)
             if (_lState[i] == LayoutEntry.Standing)
                 for (string? k = _lKind[i]; k != null && _tStanding.Add(k);) k = M.Data.Buildings.TryGetValue(k, out var d) ? d.Upgrades : null;
+        foreach (var u in FittedNow()) _tStanding.Add(u.JobKind(u.Fits[0]));   // an upgrade fitted anywhere lights its node
         Array.Clear(_tRes); Array.Clear(_tMadeB);
         foreach (var id in _tDone) if (Tk.Index.TryGetValue(id, out int k)) _tRes[k] = true;
         foreach (var id in _tMade) if (Tk.Index.TryGetValue(id, out int k)) _tMadeB[k] = true;
@@ -379,7 +380,7 @@ public sealed partial class Colony
                 var n = Tk.Nodes[i];
                 var stage = !_tOpen[i] ? TechStage.Locked : _tMadeB[i] ? TechStage.MadeOnMars : _tRes[i] ? TechStage.Researched : _tLit[i] ? TechStage.FromEarth : TechStage.Open;
                 bool fogged = Tk.FogStepsShown >= 0 && _tSteps[i] > Tk.FogStepsShown;
-                var kinds = n.Kinds.Select(k => new TechKindSnap(k, M.Data.Buildings[k].Name, _tStanding.Contains(k), Tk.MadeOnMars(M.Data.Buildings[k]), Tk.KitNeedsResearch(M.Data.Buildings[k]))).ToArray();
+                var kinds = n.Kinds.Select(k => new TechKindSnap(k, M.Data.Buildings[k] is { Fit: not null } fit ? fit.Name + " (upgrade)" : M.Data.Buildings[k].Name, _tStanding.Contains(k), Tk.MadeOnMars(M.Data.Buildings[k]), Tk.KitNeedsResearch(M.Data.Buildings[k]))).ToArray();
                 string job = "node:" + n.Id;
                 var why = n.Research == null ? (n.Future ? LabWhy.Future : LabWhy.NothingToResearch) : StartWhy(job, out _);
                 nodes.Add(new TechNodeSnap(n.Id, n.Label, n.Row, n.Slot, n.Chain, n.Parents.ToArray(), n.Words, stage, _tLit[i], fogged, n.Future,
@@ -388,7 +389,7 @@ public sealed partial class Colony
             }
             locks = new Dictionary<string, KindLockSnap>(StringComparer.Ordinal);
             foreach (var def in M.Data.Buildings.Values)
-                if (def.Menu != null && KindLock(def.Id) is { } lk) locks[def.Id] = lk;
+                if ((def.Menu != null || def.Fit != null) && KindLock(def.Id) is { } lk) locks[def.Id] = lk;
         }
         var exps = new List<ExperimentSnap>(Tk.Experiments.Count);
         foreach (var e in Tk.Experiments)

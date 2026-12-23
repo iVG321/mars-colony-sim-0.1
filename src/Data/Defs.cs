@@ -154,10 +154,22 @@ public sealed class BuildingDef
     /// <summary>Header upgrades: the kind this one is the next step of. It is built over a standing one of that kind, on its very spot, while that
     /// one runs on; finished, it takes its place, its name and all it holds (Build.cs). Null: an ordinary building.</summary>
     public string? Upgrades { get; init; }
+    /// <summary>Header slots: how many upgrades of its own it takes (data/upgrades.json).</summary>
+    public int Slots { get; init; }
+    /// <summary>The upgrade this is the fitting job of: a site over a standing building of kind Upgrades that never stands itself. Null: a real building.</summary>
+    public UpgradeDef? Fit { get; init; }
     /// <summary>Header street: a drag lays a chain of them (Host/Street.cs).</summary>
     public bool Street { get; init; }
     /// <summary>Header low: too low to stand in anybody's view (a panel, a pad, a heap). See Outlook.</summary>
     public bool Low { get; init; }
+
+    /// <summary>The same building with other parts (its upgrades, Upgrades.cs).</summary>
+    internal BuildingDef WithParts(IReadOnlyList<PartDef> parts, SpecialDef? special) => new()
+    {
+        Id = Id, Family = Family, Name = Name, FootprintW = FootprintW, FootprintD = FootprintD, Model = Model, Clearance = Clearance, Docks = Docks, Cost = Cost, Menu = Menu, Unlock = Unlock,
+        Blurb = Blurb, SitsOn = SitsOn, OwnGrid = OwnGrid, PowerReachM = PowerReachM, Digs = Digs, SplitWater = SplitWater, SplitRest = SplitRest, Parts = parts, Special = special,
+        NearKind = NearKind, NearM = NearM, Upgrades = Upgrades, Slots = Slots, Fit = Fit, Street = Street, Low = Low, IsHome = IsHome, Pressurised = Pressurised,
+    };
 
     /// <summary>People sleep in it (it has a place that serves sleep).</summary>
     public bool IsHome { get; init; }
@@ -437,6 +449,19 @@ public sealed class GameData
     /// <summary>The tech map and the science lab's rules (data/tech.json).</summary>
     public TechDef Tech { get; init; } = new();
 
+    /// <summary>The upgrades (data/upgrades.json) by id, in the file's order.</summary>
+    public IReadOnlyDictionary<string, UpgradeDef> Upgrades { get; init; } = new Dictionary<string, UpgradeDef>();
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, BuildingDef> _fitted = new(StringComparer.Ordinal);
+
+    /// <summary>A building of this kind as it is with its own upgrades (fits) and the ones every one of its kind has (globals). Each mix is worked out once.</summary>
+    public BuildingDef Building(string kind, IReadOnlyList<string> fits, IReadOnlyList<string> globals)
+    {
+        var def = Buildings.TryGetValue(kind, out var d) ? d : throw new DataException($"unknown building kind '{kind}'");
+        if (fits.Count == 0 && globals.Count == 0) return def;
+        var ups = Upgrades.Values.Where(u => u.Fits.Contains(kind) && (u.Global ? globals : fits).Contains(u.Id)).ToList();
+        return ups.Count == 0 ? def : _fitted.GetOrAdd(kind + "+" + string.Join("+", ups.Select(u => u.Id)), _ => Upgrading.Apply(def, ups));
+    }
+
     public double Law(string key) => Laws.TryGetValue(key, out var v) ? v : throw new DataException($"laws.json is missing '{key}'");
 
     /// <summary>A curve in laws.json (a value that is a list of numbers), in order.</summary>
@@ -463,6 +488,8 @@ public sealed record GoalDef(string Id, string Label, double Pays, string? Built
     public int Sites { get; init; }
     /// <summary>born: this many children born on Mars.</summary>
     public int Born { get; init; }
+    /// <summary>fitted: this many upgrades on buildings, the ones for a whole kind counted once each.</summary>
+    public int Fitted { get; init; }
 }
 
 /// <summary>A known site a crewed vehicle can be sent to (data/expeditions.json): where it lies from the pad, the suited work there (s), and what comes home.</summary>
@@ -512,11 +539,20 @@ public sealed class HintsDef
     public double ComfortPerSpot { get; init; } = 10;
     public double ComfortKeepMs { get; init; } = 7;
     public double SaveAheadSols { get; init; } = 60;
-    /// <summary>What Mission Support is for, first things first (Advice/DeckSaving.cs), and where a purpose stands in it.</summary>
+    /// <summary>What Mission Support is for, first things first (Advice/DeckNeeds.cs), and where a purpose stands in it.</summary>
     public IReadOnlyList<string> SaveOrder { get; init; } = Purposes;
     public int SaveRank(string purpose) { for (int i = 0; i < SaveOrder.Count; i++) if (SaveOrder[i] == purpose) return i; return SaveOrder.Count; }
+    /// <summary>Upgrades (data/upgrades.json): when HALE-9 starts on them, what counts as a machine that wears out often, as short of hands and as a queue at a lock.</summary>
+    public double UpgradeFromSol { get; init; } = 100;
+    public double OftenWornSols { get; init; } = 40;
+    /// <summary>A site that waits this long (sols, its maker running flat out) on what a plant here makes is held up by that plant.</summary>
+    public double SlowSols { get; init; } = 15;
+    public double HandsShare { get; init; } = 0.75;
+    public double QueueWaitMin { get; init; } = 4;
+    /// <summary>The troubles an upgrade can say it helps with, or makes worse.</summary>
+    public static readonly string[] Troubles = { "power", "steel", "slow", "water", "food", "bunks", "wear", "spares", "hands", "dust", "queue" };
     /// <summary>The purposes HALE-9 knows.</summary>
-    public static readonly string[] Purposes = { "air", "water", "power", "food", "gas", "bunks", "shelter", "leads", "steel", "link", "comfort", "glacier", "spare" };
+    public static readonly string[] Purposes = { "air", "water", "power", "food", "gas", "bunks", "shelter", "leads", "steel", "link", "comfort", "glacier", "upgrade", "spare" };
     /// <summary>Dishes HALE-9 offers when the line to Earth is too thin, the sols a result may take to get home, and the share of its calls home a crew should get.</summary>
     public IReadOnlyList<string> LinkKinds { get; init; } = Array.Empty<string>();
     public double LinkWaitSols { get; init; } = 4;

@@ -18,7 +18,7 @@
 
   "regolith_digger": {
     "header": {
-      "name": "Regolith digger", "low": true,
+      "name": "Regolith digger", "slots": 2, "low": true,
       "footprint": [4, 4],
       "clearance": { "all": 4, "rooms": 12, "homes": 20 },
       "ports": ["power"],
@@ -41,7 +41,7 @@
 
   "smelter": {
     "header": {
-      "name": "Regolith smelter",
+      "name": "Regolith smelter", "slots": 4,
       "footprint": [6, 4],
       "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": ["power"],
@@ -70,7 +70,7 @@
 
   "workshop": {
     "header": {
-      "name": "Workshop",
+      "name": "Workshop", "slots": 2,
       "footprint": [4, 3],
       "clearance": { "all": 3 },
       "docks": ["w", "e", "n", "s"],
@@ -107,7 +107,7 @@
 
   "metal_shop": {
     "header": {
-      "name": "Metal shop",
+      "name": "Metal shop", "slots": 3,
       "footprint": [5, 3],
       "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": ["power"],
@@ -135,7 +135,7 @@
 
   "polymer_plant": {
     "header": {
-      "name": "Polymer plant",
+      "name": "Polymer plant", "slots": 2,
       "footprint": [3, 3],
       "clearance": { "all": 3, "rooms": 6 },
       "ports": ["power", "water"],
@@ -162,7 +162,7 @@
 
   "polymer_works": {
     "header": {
-      "name": "Polymer works",
+      "name": "Polymer works", "slots": 3,
       "footprint": [6, 5],
       "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": ["power", "water"],
@@ -189,7 +189,7 @@
 
   "brick_press": {
     "header": {
-      "name": "Brick press",
+      "name": "Brick press", "slots": 2,
       "footprint": [4, 3],
       "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": ["power"],

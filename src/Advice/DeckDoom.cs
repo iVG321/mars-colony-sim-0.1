@@ -157,7 +157,7 @@ public static partial class Deck
 
     /// <summary>The machines against the heads, no forecast: does what stands make the O₂, scrub the CO₂ and clean the dirty water of everyone here and of
     /// each crew ship within hints.json air_lead_sols, with air_spare_share to spare? The first sol it does not, with the offer that
-    /// answers it and the depot line to put money by for (SavingFor). Air slips over tens of sols while the tanks and rooms hold
+    /// answers it and the depot line to put money by for (DeckNeeds.cs). Air slips over tens of sols while the tanks and rooms hold
     /// it: a forecast sees that late, and the short one of a big colony never. A home in crates counts for a ship that finds too few bunks: nobody
     /// lands before theirs stand, and its racks come with them. Water the crew only wash with is a comfort: it is saved for as one. Null: enough.</summary>
     static (Need Row, Want? Save, double InSols)? MachineAhead(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st, string gas)
