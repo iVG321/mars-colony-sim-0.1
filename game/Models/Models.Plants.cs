@@ -119,13 +119,16 @@ public static partial class Models
             Color f = ViewStyle.HullFrame, steel = ViewStyle.Kit.Steel; Vector3 face = new(90, 0, 0);
             Cyl(r * 1.16f, 0.16f, x, y, z + 0.05f, f, face, seg: 32); Cyl(r * 1.02f, 0.02f, x, y, z + 0.135f, WorksBlack, face, seg: 32);
             foreach (float a in Sides) foreach (float b in Sides) Box(0.16f, 0.16f, 0.06f, x + a * r * 1.0f, y + b * r * 1.0f, z + 0.03f, ViewStyle.HullBand);
-            int from = Parts.Count; Vector3 hub = new(x, y, z + 0.17f);
+            Vector3 hub = new(x, y, z + 0.17f);
+            Moving("fan", hub, () =>
+            {
             for (int i = 0; i < 9; i++)
             {
                 float a = i * Mathf.Tau / 9; Vector3 o = new(Mathf.Sin(a), Mathf.Cos(a), 0);
-                Mesh(new BoxMesh { Size = new Vector3(r * 0.34f, r * 0.78f, 0.02f) }, new Transform3D(new Basis(Vector3.Back, -a) * new Basis(Vector3.Up, 0.45f), hub + o * r * 0.55f), steel.Darkened(0.12f));
+                Mesh(new BoxMesh { Size = new Vector3(r * 0.34f, r * 0.78f, 0.02f) }, new Transform3D(new Basis(Vector3.Back, -a) * new Basis(Vector3.Up, 0.45f), o * r * 0.55f), steel.Darkened(0.12f));
             }
-            Cyl(r * 0.20f, 0.08f, x, y, hub.Z + 0.02f, f, face, seg: 16); MakeRotor(from, hub, 0.8f);
+            Cyl(r * 0.20f, 0.08f, 0, 0, 0.02f, f, face, seg: 16);
+            });
             for (int i = 1; i <= 3; i++)   // the guard: rings of short bars, four spokes
                 for (int k = 0; k < 20; k++)
                 {

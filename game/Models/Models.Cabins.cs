@@ -184,26 +184,53 @@ public static partial class Models
         p.OwnSouth = true;
         p.PortRoom(w, d, FloorOf(p.Accent));
         p.Layer = KitParts.Layers.Inside;
-        // the lathe: a cast bed on two feet, the headstock and its chuck, a bar in it, the carriage, the tailstock
-        var lathe = new Fit(p.Inside, new Vector3(-w / 2 + 1.0f, y, north + 0.42f), 0);
-        foreach (float s in Sides) lathe.Box(0.26f, 0.55f, 0.42f, s * 0.50f, 0.275f, 0, FitDark);
-        lathe.Box(1.40f, 0.16f, 0.40f, 0, 0.62f, 0, FitGrey);
-        lathe.Box(0.36f, 0.42f, 0.42f, -0.50f, 0.90f, 0, FitShell); lathe.Box(0.16f, 0.12f, 0.02f, -0.50f, 0.98f, 0.22f, FitDark);
-        lathe.Cyl(0.13f, 0.12f, -0.26f, 0.90f, 0.02f, k.Steel, seg: 16, roll: 90); lathe.Cyl(0.035f, 0.62f, 0.06f, 0.90f, 0.02f, k.Steel.Lightened(0.25f), seg: 10, roll: 90);
-        lathe.Box(0.22f, 0.16f, 0.44f, 0.10f, 0.76f, 0.02f, clip); lathe.Cyl(0.05f, 0.05f, 0.10f, 0.74f, 0.27f, FitDark, seg: 12, pitch: 90);
-        lathe.Box(0.18f, 0.28f, 0.22f, 0.54f, 0.84f, 0.02f, FitShell);
-        // the crucible under its hood, the melt showing
-        p.Cyl(0.30f, 0.10f, 0.28f, y + 0.05f, north + 0.40f, f, seg: 18); p.Cyl(0.26f, 0.52f, 0.28f, y + 0.34f, north + 0.40f, IndRefractory, seg: 18);
-        p.Cyl(0.29f, 0.07f, 0.28f, y + 0.60f, north + 0.40f, f, seg: 18);
-        p.Cyl(0.20f, 0.02f, 0.28f, y + 0.635f, north + 0.40f, IndHot, seg: 18);
-        // the bench: a vice, a drill on its column, a tool board on the wall behind it
-        var bench = new Fit(p.Inside, new Vector3(w / 2 - 0.82f, y, north + 0.38f), 0);
-        foreach (float a in Sides) foreach (float b in Sides) bench.Box(0.06f, 0.78f, 0.06f, a * 0.58f, 0.39f, b * 0.24f, FitDark);
-        bench.Box(1.30f, 0.07f, 0.62f, 0, 0.81f, 0, new Color(0.52f, 0.38f, 0.25f)); bench.Box(1.18f, 0.04f, 0.50f, 0, 0.22f, 0, FitGrey);
-        bench.Box(0.16f, 0.14f, 0.20f, -0.44f, 0.91f, 0.18f, new Color(0.20f, 0.36f, 0.52f)); bench.Box(0.22f, 0.06f, 0.05f, -0.44f, 0.99f, 0.26f, k.Steel);
-        bench.Cyl(0.035f, 0.62f, 0.38f, 1.14f, -0.12f, k.Steel, seg: 10); bench.Box(0.18f, 0.20f, 0.34f, 0.38f, 1.34f, 0, clip); bench.Cyl(0.018f, 0.20f, 0.38f, 1.16f, 0.10f, FitDark, seg: 8);
-        bench.Box(0.26f, 0.05f, 0.26f, 0.38f, 0.87f, 0.02f, FitGrey);
-        for (int i = 0; i < 4; i++) bench.Box(0.20f, 0.12f, 0.30f, -0.42f + i * 0.28f, 0.30f, 0, i % 2 == 0 ? clip : new Color(0.22f, 0.42f, 0.56f));
+        float mz = north + 0.42f, lx = -w / 2 + 1.0f;
+        // the lathe: a cast bed on two feet, the headstock and its chuck, a tailstock, the tool post on its carriage, a tray for the chips
+        foreach (float s in Sides) p.Box(0.24f, 0.55f, 0.46f, lx + s * 0.50f, y + 0.275f, mz, k.Cabinet.Darkened(0.25f));
+        p.Box(0.74f, 0.05f, 0.44f, lx, y + 0.34f, mz, f);
+        p.Box(1.40f, 0.16f, 0.34f, lx, y + 0.63f, mz, k.Steel.Darkened(0.2f));
+        foreach (float s in Sides) p.Box(1.30f, 0.03f, 0.05f, lx, y + 0.725f, mz + s * 0.12f, k.Steel.Lightened(0.2f));
+        p.Box(0.36f, 0.46f, 0.42f, lx - 0.50f, y + 0.94f, mz, ViewStyle.HullWhite);
+        p.Box(0.365f, 0.07f, 0.425f, lx - 0.50f, y + 1.10f, mz, p.Accent);
+        p.Box(0.20f, 0.13f, 0.012f, lx - 0.50f, y + 0.97f, mz + 0.215f, FitScreen);
+        p.Box(0.16f, 0.24f, 0.22f, lx + 0.56f, y + 0.84f, mz, ViewStyle.HullWhite);
+        p.Cyl(0.03f, 0.16f, lx + 0.42f, y + 0.93f, mz, k.Steel, new Vector3(0, 0, 90), topR: 0.012f, seg: 10);
+        p.Moving("chuck", new Vector3(lx - 0.31f, y + 0.93f, mz), () =>
+        {
+            p.Cyl(0.13f, 0.07f, 0.035f, 0, 0, k.Steel, new Vector3(0, 0, 90), seg: 18);
+            for (int i = 0; i < 3; i++) { float a = Mathf.Tau * i / 3; p.Box(0.06f, 0.09f, 0.05f, 0.09f, Mathf.Cos(a) * 0.08f, Mathf.Sin(a) * 0.08f, k.Dark, new Vector3(Mathf.RadToDeg(a), 0, 0)); }
+            p.Cyl(0.045f, 0.34f, 0.24f, 0, 0, ViewStyle.Shop.MarsSteel.Lightened(0.25f), new Vector3(0, 0, 90), seg: 8);
+            p.Cyl(0.030f, 0.24f, 0.52f, 0, 0, ViewStyle.Shop.MarsSteel.Lightened(0.35f), new Vector3(0, 0, 90), seg: 8);
+        });
+        p.Moving("carriage", new Vector3(lx + 0.18f, y + 0.74f, mz + 0.05f), () =>
+        {
+            p.Box(0.22f, 0.05f, 0.40f, 0, 0.02f, 0, f);
+            p.Box(0.12f, 0.10f, 0.12f, 0, 0.09f, 0.10f, ViewStyle.Shop.Crane);
+            p.Box(0.03f, 0.03f, 0.14f, 0, 0.16f, 0.06f, k.Steel);
+            p.Cyl(0.05f, 0.03f, 0, 0.02f, 0.22f, k.Steel, new Vector3(90, 0, 0), seg: 12);
+        });
+        // the scrap crucible in its coil, the melt showing over the rim
+        p.Cyl(0.23f, 0.10f, 0.02f, y + 0.05f, mz, f, seg: 18);
+        p.Cyl(0.19f, 0.46f, 0.02f, y + 0.30f, mz, IndRefractory, seg: 18);
+        for (int i = 0; i < 4; i++) p.Cyl(0.205f, 0.03f, 0.02f, y + 0.16f + i * 0.09f, mz, new Color(0.62f, 0.34f, 0.17f), seg: 18);
+        p.Cyl(0.22f, 0.05f, 0.02f, y + 0.55f, mz, f, seg: 18);
+        p.Moving("melt", new Vector3(0.02f, y + 0.578f, mz), () => p.Cyl(0.16f, 0.012f, 0, 0, 0, IndHot, seg: 18), hot: true);
+        // the parts bench: drawers under a steel deck, a jig in the middle, a tray of blanks, and the two arms that build on it
+        float bx = w / 2 - 1.02f, deck = y + 0.86f;
+        p.Box(1.50f, 0.05f, 0.66f, bx, deck - 0.025f, mz, k.Steel);
+        foreach (float s in Sides)
+        {
+            p.Box(0.42f, 0.72f, 0.56f, bx + s * 0.50f, y + 0.42f, mz, k.Cabinet.Darkened(0.15f));
+            for (int i = 0; i < 3; i++) { p.Box(0.38f, 0.19f, 0.015f, bx + s * 0.50f, y + 0.20f + i * 0.22f, mz + 0.285f, ViewStyle.HullWhite); p.Box(0.14f, 0.02f, 0.02f, bx + s * 0.50f, y + 0.25f + i * 0.22f, mz + 0.30f, k.Dark); }
+        }
+        p.Box(1.50f, 0.42f, 0.02f, bx, deck + 0.30f, mz - 0.32f, f);                                                    // the tool board
+        for (int i = 0; i < 6; i++) p.Box(0.04f, 0.16f + 0.05f * (i % 3), 0.02f, bx - 0.6f + i * 0.24f, deck + 0.32f, mz - 0.30f, i % 2 == 0 ? k.Steel : ViewStyle.Shop.Crane);
+        p.Box(0.26f, 0.05f, 0.22f, bx + ArmJigX, deck + 0.025f, mz + 0.02f, k.Dark);
+        p.Box(0.26f, 0.03f, 0.20f, bx + 0.44f, deck + 0.015f, mz + 0.20f, ViewStyle.Shop.Crane);
+        Arm(p, "weld", new Vector3(bx - 0.58f, deck, mz - 0.10f), 0, torch: true);
+        Arm(p, "hand", new Vector3(bx + 0.56f, deck, mz - 0.14f), 180, torch: false);
+        p.Moving("job", new Vector3(bx + ArmJigX, deck + 0.09f, mz + 0.02f), () => Blank(p));
+        p.Moving("held", new Vector3(bx + 0.56f, deck + ArmFootM + ArmUpM + ArmForeM + 0.13f, mz - 0.14f), () => Blank(p), on: "hand_wrist");
         // parts on shelves along the west wall, trunks along the east
         var rack = new Fit(p.Inside, new Vector3(-w / 2 + KitWallT + 0.24f, y, d / 2 - 0.62f), 90);
         foreach (float a in Sides) foreach (float b in Sides) rack.Box(0.04f, 1.35f, 0.04f, a * 0.40f, 0.675f, b * 0.17f, FitDark);
@@ -237,8 +264,8 @@ public static partial class Models
         // the crane on the south-east corner: a slewing post, a boom in two arms with their rams, the hook over the door's side
         Vector3 foot = new(hw - 0.48f, top, hd - 0.52f), o = Radial(38f), hip = foot + Vector3.Up * 0.46f, knee = hip + o * 0.62f + Vector3.Up * 0.52f, tip = knee + o * 0.80f - Vector3.Up * 0.12f;
         p.Cyl(0.24f, 0.10f, foot.X, top + 0.05f, foot.Z, f, seg: 16); p.Cyl(0.16f, 0.34f, foot.X, top + 0.24f, foot.Z, clip, seg: 16); p.Cyl(0.18f, 0.05f, foot.X, top + 0.36f, foot.Z, f, seg: 16);
-        void Arm(Vector3 a, Vector3 b, float thick) { p.Beam(a, b, thick, clip); p.Beam(a.Lerp(b, 0.42f), a.Lerp(b, 0.58f), thick * 1.12f, WorksBlack); }
-        Arm(hip - Vector3.Up * 0.05f, knee, 0.17f); Arm(knee, tip, 0.13f);
+        void Jib(Vector3 a, Vector3 b, float thick) { p.Beam(a, b, thick, clip); p.Beam(a.Lerp(b, 0.42f), a.Lerp(b, 0.58f), thick * 1.12f, WorksBlack); }
+        Jib(hip - Vector3.Up * 0.05f, knee, 0.17f); Jib(knee, tip, 0.13f);
         p.Beam(foot + o * 0.14f + Vector3.Up * 0.26f, hip.Lerp(knee, 0.62f) - Vector3.Up * 0.08f, 0.06f, k.Steel); p.Beam(hip.Lerp(knee, 0.8f) - o * 0.10f + Vector3.Up * 0.12f, knee.Lerp(tip, 0.35f) + Vector3.Up * 0.10f, 0.05f, k.Steel);
         foreach (var at in new[] { hip, knee }) p.Mesh(new CylinderMesh { TopRadius = 0.12f, BottomRadius = 0.12f, Height = 0.24f, RadialSegments = 14, Rings = 1 }, new Transform3D(new Basis(new Quaternion(Vector3.Up, Radial(128f))), at), f);
         p.Beam(tip, tip - Vector3.Up * 0.66f, 0.025f, WorksBlack);

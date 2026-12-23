@@ -10,6 +10,32 @@ public static partial class Models
     static readonly Color IndRegolith = new(0.58f, 0.38f, 0.26f), IndRefractory = new(0.72f, 0.66f, 0.58f),
         IndHot = new(1.0f, 0.45f, 0.10f), IndFilm = new(0.90f, 0.93f, 0.95f), IndBrick = new(0.56f, 0.30f, 0.20f);
 
+    // a bench arm: how high its shoulder is, its two links, and where the jig stands on the bench. data/machines.json turns the joints
+    const float ArmFootM = 0.16f, ArmUpM = 0.36f, ArmForeM = 0.32f, ArmJigX = -0.04f;
+
+    static void Blank(KitParts p)
+    {
+        p.Box(0.15f, 0.07f, 0.10f, 0, 0, 0, ViewStyle.Shop.MarsSteel.Lightened(0.25f));
+        p.Box(0.05f, 0.03f, 0.105f, 0.02f, 0.035f, 0, ViewStyle.Kit.Steel);
+    }
+
+    /// <summary>A robot arm on a bench: a turning foot, two links, a wrist with a torch or a gripper. At rest it stands straight up.</summary>
+    static void Arm(KitParts p, string name, Vector3 at, float yawDeg, bool torch)
+    {
+        var c = ViewStyle.Shop.Crane; var f = ViewStyle.HullFrame; var k = ViewStyle.Kit;
+        var z = new Vector3(90, 0, 0);
+        p.Cyl(0.10f, 0.05f, at.X, at.Y + 0.025f, at.Z, f, seg: 16);
+        var shoulder = at + new Vector3(0, ArmFootM, 0); var elbow = shoulder + new Vector3(0, ArmUpM, 0); var wrist = elbow + new Vector3(0, ArmForeM, 0);
+        p.Moving(name + "_foot", at + new Vector3(0, 0.05f, 0), () => { p.Cyl(0.075f, 0.07f, 0, 0.035f, 0, c, seg: 14); foreach (float s in Sides) p.Box(0.10f, 0.12f, 0.025f, 0, 0.10f, s * 0.055f, c); }, yawDeg: yawDeg);
+        p.Moving(name + "_up", shoulder, () => { p.Cyl(0.052f, 0.14f, 0, 0, 0, f, z, seg: 14); p.Box(0.075f, ArmUpM - 0.03f, 0.07f, 0, ArmUpM / 2, 0, c); p.Box(0.03f, ArmUpM * 0.7f, 0.015f, 0, ArmUpM / 2, 0.042f, k.Dark); }, on: name + "_foot", yawDeg: yawDeg);
+        p.Moving(name + "_fore", elbow, () => { p.Cyl(0.045f, 0.12f, 0, 0, 0, f, z, seg: 14); p.Box(0.055f, ArmForeM - 0.03f, 0.05f, 0, ArmForeM / 2, 0, ViewStyle.HullWhite); }, on: name + "_up", yawDeg: yawDeg);
+        p.Moving(name + "_wrist", wrist, () =>
+        {
+            p.Cyl(0.032f, 0.09f, 0, 0, 0, f, z, seg: 12);
+            if (torch) { p.Cyl(0.018f, 0.10f, 0, 0.06f, 0, k.Steel, seg: 8); p.Cyl(0.012f, 0.05f, 0, 0.13f, 0, new Color(0.62f, 0.34f, 0.17f), topR: 0.004f, seg: 8); }
+            else { p.Box(0.05f, 0.04f, 0.13f, 0, 0.05f, 0, f); foreach (float s in Sides) p.Box(0.03f, 0.08f, 0.015f, 0, 0.10f, s * 0.058f, k.Steel); }
+        }, on: name + "_fore", yawDeg: yawDeg);
+    }
     /// <summary>The metal shop: an open shed of trusses under a lean roof along the back, a gantry crane over the floor, the induction furnace
     /// with its ladle, a mill, and the plates and bars it works on.</summary>
     private static void MetalShop(KitParts p, float w, float d, float h)
@@ -105,16 +131,17 @@ public static partial class Models
         var k = ViewStyle.Kit;
         const float r = 0.95f, cy = 1.15f, cx = -0.35f;
         p.Box(w - 0.2f, 0.08f, d - 0.3f, 0, 0.04f, 0, k.Dark);
-        int wheel = p.Parts.Count;
         const int n = 20;
-        for (int i = 0; i < n; i++)
+        p.Moving("wheel", new Vector3(cx, cy, 0), () =>
         {
-            float a = Mathf.Tau * i / n, x = cx + r * Mathf.Cos(a), y = cy + r * Mathf.Sin(a), deg = Mathf.RadToDeg(a);
-            foreach (float z in new[] { -0.36f, 0.36f }) p.Box(0.07f, Mathf.Tau * r / n * 1.04f, 0.06f, x, y, z, p.Accent, new Vector3(0, 0, deg));   // the two rims
-            p.Box(0.04f, 0.09f, 0.72f, x, y, 0, k.Pale, new Vector3(0, 0, deg));   // the rungs
-            if (i % 5 == 0) p.Box(r, 0.05f, 0.05f, cx + r / 2 * Mathf.Cos(a), cy + r / 2 * Mathf.Sin(a), 0.36f, k.Steel, new Vector3(0, 0, deg));   // four spokes
-        }
-        p.MakeRotor(wheel, new Vector3(cx, cy, 0), 0.18f);   // a walking pace: turns while the machine runs
+            for (int i = 0; i < n; i++)
+            {
+                float a = Mathf.Tau * i / n, x = r * Mathf.Cos(a), y = r * Mathf.Sin(a), deg = Mathf.RadToDeg(a);
+                foreach (float z in new[] { -0.36f, 0.36f }) p.Box(0.07f, Mathf.Tau * r / n * 1.04f, 0.06f, x, y, z, p.Accent, new Vector3(0, 0, deg));   // the two rims
+                p.Box(0.04f, 0.09f, 0.72f, x, y, 0, k.Pale, new Vector3(0, 0, deg));   // the rungs
+                if (i % 5 == 0) p.Box(r, 0.05f, 0.05f, r / 2 * Mathf.Cos(a), r / 2 * Mathf.Sin(a), 0.36f, k.Steel, new Vector3(0, 0, deg));   // four spokes
+            }
+        });
         p.Cyl(0.06f, 1.1f, cx, cy, 0, k.Steel, new Vector3(90, 0, 0), seg: 10);
         foreach (float z in new[] { -0.5f, 0.5f }) foreach (float s in new[] { -1f, 1f }) p.Box(0.08f, 1.24f, 0.08f, cx + s * 0.28f, 0.6f, z, k.Steel, new Vector3(0, 0, s * 26));   // the trestles
         p.Box(0.65f, 0.8f, 0.8f, w / 2 - 0.5f, 0.48f, 0, k.Cabinet);
