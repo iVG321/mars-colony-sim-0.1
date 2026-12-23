@@ -256,6 +256,9 @@ public static partial class Models
             Round(0.43f, 0.33f, KitTubeM, k.Pale);
             Round(0.21f, 0.345f, KitTubeM, k.Steel);
             Round(0.155f, 0.36f, KitTubeM, ViewStyle.KitWindowGlass);
+            // the closed leaf under it: without it the doorway shows from outside as a black hole in the hull
+            Piece(KitDoorM, KitWallM, t * 0.5f, 0, KitWallM / 2, k.Pale.Darkened(0.12f));
+            foreach (float y in new[] { 0.22f, 0.86f }) Piece(KitDoorM, 0.09f, t * 0.5f + 0.06f, 0, y, ViewStyle.HullFrame);
             Layer = keep;
 
             void Piece(float l, float h, float thick, float a, float y, Color c)

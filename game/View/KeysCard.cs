@@ -6,7 +6,7 @@ public sealed partial class KeysCard : Control
     static readonly (string Head, (string Key, string Does)[] Rows)[] Left =
     [
         ("TIME", [("Space", "Pause, or run on"), ("1 to 4", "Speed 1×, 3×, 6×, 10×")]),
-        ("CAMERA", [("W A S D", "Move (or drag with the middle button)"), ("Q  E", "Turn"), ("Wheel", "Zoom to the mouse"), ("Right drag", "Turn and tilt"), ("Tab", "From above, or at an angle"), ("R", "Roofs on or off")]),
+        ("CAMERA", [("W A S D", "Move (or drag with the middle button)"), ("Q  E", "Turn"), ("Wheel", "Zoom to the mouse"), ("Right drag", "Turn and tilt"), ("Tab", "From above, or at an angle"), ("Z", "Watch a ship come down"), ("R", "Roofs on or off")]),
         ("GAME", [("F1", "This window"), ("Esc", "Close, drop the selection, then the menu")]),
     ];
     static readonly (string Head, (string Key, string Does)[] Rows)[] Right =

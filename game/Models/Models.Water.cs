@@ -45,43 +45,6 @@ public static partial class Models
         p.Cyl(0.05f, 0.9f, w / 2 - 1.1f, 2.1f, tz + 1.2f, WaterTubing, seg: 8);
     }
 
-    /// <summary>The dig site (6 x 6 m, out in the field): a small two-drum digging robot (RASSOR 2.0) at the edge of its shallow pit, its roll-out
-    /// solar mat and battery box, a radio mast, and the two spoil bins heaped with dug soil, where the hauler loads.</summary>
-    private static void DigSite(KitParts p, float w, float d, float h)
-    {
-        var k = ViewStyle.Kit;
-        // the pit it skims: a dark scraped patch in the north-east quarter
-        p.Box(w * 0.42f, 0.03f, d * 0.4f, w * 0.22f, 0.015f, -d * 0.22f, WaterSpoil);
-        // the robot: a low body between two bucket drums on arms
-        float rx = w * 0.12f, rz = -d * 0.08f;
-        p.Box(0.9f, 0.32f, 0.55f, rx, 0.42f, rz, k.Pale);
-        p.Box(0.92f, 0.06f, 0.57f, rx, 0.6f, rz, p.Accent);
-        foreach (float sx in new[] { -0.75f, 0.75f })
-        {
-            p.Cyl(0.26f, 0.7f, rx + sx, 0.3f, rz, k.Dark, new Vector3(90, 0, 0), seg: 14);   // a bucket drum
-            p.Box(0.5f, 0.08f, 0.08f, rx + sx * 0.55f, 0.42f, rz - 0.3f, k.Steel);           // its arm
-        }
-        p.Box(0.12f, 0.2f, 0.12f, rx, 0.68f, rz, k.Dark);   // the camera head
-        // the solar mat on low legs, south side, and the battery box beside it
-        p.Box(w * 0.62f, 0.04f, d * 0.28f, -w * 0.12f, 0.35f, d * 0.3f, new Color(0.10f, 0.16f, 0.32f), new Vector3(-12, 0, 0));
-        p.Box(w * 0.64f, 0.06f, 0.06f, -w * 0.12f, 0.3f, d * 0.3f + d * 0.14f, k.Steel);
-        p.Box(0.7f, 0.5f, 0.5f, w * 0.38f, 0.25f, d * 0.32f, k.Steel);
-        p.Box(0.72f, 0.06f, 0.52f, w * 0.38f, 0.5f, d * 0.32f, p.Accent);
-        // the radio mast and its beacon
-        p.Cyl(0.04f, 2.4f, -w * 0.42f, 1.2f, d * 0.08f, k.Steel, seg: 8);
-        p.Cyl(0.22f, 0.05f, -w * 0.42f, 2.3f, d * 0.08f, k.Pale, new Vector3(60, 0, 0), seg: 14);
-        p.Lamp(0.07f, -w * 0.42f, 2.45f, d * 0.08f, WaterHeat);
-        // two spoil bins on the west, heaped with dug soil (pale with frost where the ice shows)
-        foreach (float bz in new[] { -d * 0.3f, -d * 0.05f })
-        {
-            float bx = -w * 0.3f;
-            p.Box(1.5f, 0.6f, 1.1f, bx, 0.3f, bz, k.Steel);
-            p.Box(1.52f, 0.06f, 1.12f, bx, 0.62f, bz, p.Accent);
-            p.Cyl(0.08f, 0.45f, bx, 0.84f, bz, WaterSpoil, topR: 0.62f, seg: 12, rotDeg: new Vector3(180, 0, 0));
-            p.Cyl(0.04f, 0.12f, bx + 0.25f, 0.95f, bz + 0.1f, WaterIce, topR: 0.22f, seg: 8, rotDeg: new Vector3(180, 0, 0));
-        }
-    }
-
     // ---- the water works (moving day, 12-22): the old game's own model, copied across with the air pass's parts list ---------------------------
 
     static readonly Color WaterBag = new(0.93f, 0.92f, 0.86f);

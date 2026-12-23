@@ -162,6 +162,14 @@ public static partial class Deck
         };
     }
 
+    /// <summary>A ship is in the sky over the base: what it brings, and the key that shows it.</summary>
+    public static string ShipComing(ShipSnap sh)
+    {
+        int loads = sh.Cargo.Sum(c => c.Count);
+        string crew = sh.Seats == 0 ? "" : sh.Seats == 1 ? "one new colonist" : $"{sh.Seats} new colonists", crates = loads == 0 ? "" : loads == 1 ? "one load" : $"{loads} loads";
+        return $"{sh.Label} is coming down with {crew}{(crew != "" && crates != "" ? " and " : "")}{crates}. Z to watch";
+    }
+
     /// <summary>A ship's card: where it is, what it carries, and why a parked one waits.</summary>
     public static DeckCard Ship(ColonySnapshot s, ShipSnap sh)
     {

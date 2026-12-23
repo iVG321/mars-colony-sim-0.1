@@ -163,4 +163,19 @@ Side by side with `docs/art-target/` the worst gap was indoors: blank boxes, and
 - **Roofs off**: the crew quarters' front hatch stayed up and hung in the air like a wheel (playtest, 12-23). It goes with the roof now, and a
   low-walled landing shows the way in. Anything taller than a cut wall has to be marked `roof: true`.
 - Every menu picture was taken again from these models.
-- Still plain: dig site, storage yard, slag heap, the ice pipeline's pump house.
+- The dig site, storage yard, slag bay and pump house followed on 12-23. A colour with `HullLook.Matte` and nearly black sheds the dust (slag).
+
+## From the picky playtest, 12-23
+
+- **A ship lands in front of you** (`ShipLayer.cs`). At sol 120 four people used to appear from nowhere. In the last 14 game minutes (data
+  `ship_descent_min`) a ship now comes down on its engines, leaning in from the empty side of the plain, slower and slower, its exhaust driving
+  dust out over the ground. The game slows down for it (the auto-slow setting), says who and what is aboard, and Z puts it in the picture. All
+  of it follows from the landing time and the clock, like the drop capsules. The snapshot says where a ship is heading (`ComingDown`); the sim
+  still picks the spot as it lands, by the same rule.
+- **The ice field** was a white square with hexagons that glowed blue at night. It is paler dust now with islands of bare ice in it, sunk a
+  little, cracked, dust lying on them. The field's straight edges only thin the islands out. The edge you may build inside still shows
+  while you place a drill.
+- **Night**: a third more light from the sky, so panels, crates and rovers can be made out away from the lamps.
+- **The black cable** from the power yard ended in nothing. It has the dust's colour and runs into a cabinet on the wall.
+- **Doors nobody has docked to** showed as black holes under their hatch with the roof on. They have a closed leaf.
+- Crew on the floor at 02:00: gone since the furnished rooms, everybody lies in a bunk.

@@ -44,6 +44,20 @@ public sealed partial class FxLayer : Node3D
         _any = true;
     }
 
+    /// <summary>A lander's exhaust on the ground under it: dust driven out flat in a ring, harder the lower it is. strength: 0 to 1.</summary>
+    public void Blast(Vector3 ground, float strength, double dt)
+    {
+        if (dt <= 0 || strength <= 0) return;
+        _blastDue += Math.Min(dt, 0.1) * 110 * strength;
+        for (; _blastDue >= 1; _blastDue--)
+        {
+            float turn = R(0, Mathf.Tau), from = R(1.5f, 5.5f), fast = R(9, 22) * (0.4f + 0.6f * strength);
+            var way = new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn));
+            Add(What.Dust, ground + way * from + new Vector3(0, R(0.2f, 0.9f), 0), way * fast + new Vector3(0, R(0.3f, 2.2f), 0), R(2.2f, 4.5f), R(1.0f, 2.2f), R(1.6f, 3.4f), R(0.16f, 0.34f) * (0.5f + 0.5f * strength));
+        }
+    }
+    double _blastDue;
+
     /// <param name="dt">View seconds since the last frame: 0 while the game is paused.</param>
     public void Draw(ColonySnapshot s, double t, double dt, BuildingLayer buildings, CrewLayer crew, Vector3 focus, float viewM)
     {
