@@ -35,6 +35,36 @@
       "status": "lever",
       "note": "The flat start zone is the box round every site's starting buildings and ground patches grown by this much: nothing is generated on it and its height is 0; past it the land fades in over terrain.zone_margin. Vehicles design step 4 (levelled pads) brought it in from 150 m: the start itself stays flat, and the base meets slopes as it grows. Lever: bigger is a gentler start"
     },
+    "turn_step": {
+      "value": 10,
+      "unit": "deg",
+      "status": "lever",
+      "note": "One tap of Q or E (or a notch of Ctrl + wheel) turns the building being placed by this much; R is a quarter turn. The old game's 36 steps a circle"
+    },
+    "line_up_reach": {
+      "value": 3,
+      "unit": "m",
+      "status": "lever",
+      "note": "A building being placed takes the turn of the nearest one within this, edge to edge, until the player turns it by hand (Q, E) or holds Ctrl. Short on purpose: at 9 m the first building's grid spread over the whole base"
+    },
+    "face_reach": {
+      "value": 10,
+      "unit": "m",
+      "status": "lever",
+      "note": "With no neighbour to line up with, a building being placed at least this far from the base's middle turns its walls to face it, in turn_step steps: plants stand round the base, not on a grid. 0 switches it off. Turning by hand (Q, E) or Ctrl overrules it"
+    },
+    "line_up_slide": {
+      "value": 1.25,
+      "unit": "m",
+      "status": "lever",
+      "note": "And its middle or a side slides level with that neighbour's when it is this close to it already"
+    },
+    "street_bend_cost": {
+      "value": 5,
+      "unit": "m2",
+      "status": "lever",
+      "note": "Dragging a street: a bent passage is laid where it keeps the street closer to the dragged line than this (metres off the line, squared). Higher: straighter streets; 0: it bends for every wobble of the hand"
+    },
     "base_reach": {
       "value": 150,
       "unit": "m",

@@ -302,7 +302,7 @@ public sealed partial class Hud : CanvasLayer
         var chips = new List<BuildChip>();
         foreach (var def in _data.Buildings.Values)
         {
-            if (def.Menu == null || !def.Buildable) continue;
+            if (def.Menu == null || !def.Buildable || def.BendOf != null) continue;   // a bend is laid with the straight passage in hand
             var cost = def.Cost;
             bool needsKit = cost.KitKg > 0;
             double kg = held.GetValueOrDefault("kit_" + def.Id);
@@ -357,7 +357,7 @@ public sealed partial class Hud : CanvasLayer
                 badge = needsKit ? kits == 1 ? "1 kit ready" : $"{kits} kits ready" : "Materials ready";
                 says = needsKit ? "Ready. The crew carry the kit over from the cargo pad." : "Ready. Everything it needs is in store.";
             }
-            chips.Add(new BuildChip(def.Id, def.Name, def.Menu, Thumb(def), state, badge, says, def.Blurb, rows, hint == "place:" + def.Id, kits));
+            chips.Add(new BuildChip(def.Id, def.Name, def.Menu, Thumb(def), state, badge, says, def.Blurb, rows, hint == "place:" + def.Id, kits, def.Bend != null));
         }
         return chips;
     }

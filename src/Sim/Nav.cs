@@ -56,7 +56,8 @@ internal sealed class NavMap
         public double X0, Y0, Cell;
         public int W, H;
         public bool[] Blocked = Array.Empty<bool>();
-        // the footprints in the box grown by the pass clearance, for line checks against the real shapes: x0, x1, y0, y1 each
+        // the footprints in the box grown by the pass clearance, for line checks against the real shapes: x0, x1, y0, y1 of the upright box
+        // round each, then its centre, half sizes and turn (cos, sin)
         public double[] Box = Array.Empty<double>();
         // the cells the map blocks (rocks, rims, steep ground), for line checks; null when the box holds none (the flat zone)
         public bool[]? Rough;
@@ -99,6 +100,8 @@ internal sealed class NavMap
     (double X, double Y)? Door(int a, int b)
     {
         var m = _m;
+        if (AngledDoor(a, b) is { } hatch) return hatch;
+        if (!m.BBox[a].Square || !m.BBox[b].Square) return TurnedDoor(m.BBox[a], m.BBox[b]);
         double gx = Math.Abs(m.BX[a] - m.BX[b]) - m.BHalfX[a] - m.BHalfX[b];
         double gy = Math.Abs(m.BY[a] - m.BY[b]) - m.BHalfY[a] - m.BHalfY[b];
         double minWidth = 2 * _body;
@@ -116,6 +119,32 @@ internal sealed class NavMap
             return ((x0 + x1) / 2, (ya + yb) / 2);
         }
         return null;
+    }
+
+    /// <summary>The same for rooms at an angle: only walls that lie flat against each other have a door, worked out in the first room's frame.</summary>
+    (double X, double Y)? TurnedDoor(in TurnedBox a, in TurnedBox b)
+    {
+        // what is between their turns: a quarter turn swaps the second one's sides, anything else is no flat wall
+        double c = Math.Abs(a.C * b.C + a.S * b.S), s = Math.Abs(a.S * b.C - a.C * b.S);
+        if (Math.Min(c, s) > 1e-3) return null;
+        var (bx, by) = a.Local(b.X, b.Y);
+        double hx = c > s ? b.Hx : b.Hy, hy = c > s ? b.Hy : b.Hx, width = 2 * _body;
+        double gx = Math.Abs(bx) - a.Hx - hx, gy = Math.Abs(by) - a.Hy - hy;
+        if (gx <= _dockGap && gx >= -0.5 && gy < -width)
+            return a.World(Math.Sign(bx) * (a.Hx + gx / 2), (Math.Max(-a.Hy, by - hy) + Math.Min(a.Hy, by + hy)) / 2);
+        if (gy <= _dockGap && gy >= -0.5 && gx < -width)
+            return a.World((Math.Max(-a.Hx, bx - hx) + Math.Min(a.Hx, bx + hx)) / 2, Math.Sign(by) * (a.Hy + gy / 2));
+        return null;
+    }
+
+    /// <summary>Rooms joined by a hatch at an angle (a bent passage): no flat wall between them, the way through is where the hatches meet.</summary>
+    (double X, double Y)? AngledDoor(int a, int b)
+    {
+        var m = _m;
+        if (m.BDef[a].BendOf == null && m.BDef[b].BendOf == null) return null;
+        double reach = m.BHalfX[a] + m.BHalfX[b] + m.BHalfY[a] + m.BHalfY[b] + _dockGap;
+        if (Math.Abs(m.BX[a] - m.BX[b]) > reach || Math.Abs(m.BY[a] - m.BY[b]) > reach) return null;
+        return Placement.Hatch(m.BDef[a], m.BX[a], m.BY[a], m.BRot[a], m.BDef[b], m.BX[b], m.BY[b], m.BRot[b]);
     }
 
     /// <summary>Is room b the only way between two rooms that open onto it?</summary>
@@ -208,7 +237,7 @@ internal sealed class NavMap
         for (int p = _roomStart[site]; p < _roomStart[site + 1]; p++)
         {
             int b = _roomList[p];
-            if (Math.Abs(x - m.BX[b]) <= m.BHalfX[b] + _body && Math.Abs(y - m.BY[b]) <= m.BHalfY[b] + _body) return b;
+            if (m.BBox[b].Holds(x, y, _body)) return b;
         }
         return -1;
     }
@@ -320,14 +349,17 @@ internal sealed class NavMap
         // every footprint in the box (a neighbour site's too), grown by a body's clearance: a cell is blocked when its centre is inside
         for (int b = 0; b < m.BuildingCount; b++)
         {
-            double hx = m.BHalfX[b] + _body, hy = m.BHalfY[b] + _body;
+            var body = m.BBox[b].Grow(_body); var pass = m.BBox[b].Grow(_pass);
+            double hx = body.Ex, hy = body.Ey;
             if (m.BX[b] + hx < g.X0 || m.BX[b] - hx > x1 || m.BY[b] + hy < g.Y0 || m.BY[b] - hy > y1) continue;
-            double px = m.BHalfX[b] + _pass, py = m.BHalfY[b] + _pass;
+            double px = pass.Ex, py = pass.Ey;
             box.Add(m.BX[b] - px); box.Add(m.BX[b] + px); box.Add(m.BY[b] - py); box.Add(m.BY[b] + py);
+            box.Add(pass.X); box.Add(pass.Y); box.Add(pass.Hx); box.Add(pass.Hy); box.Add(pass.C); box.Add(pass.S);
             int cx0 = Math.Max(0, (int)Math.Ceiling((m.BX[b] - hx - g.X0) / cell - 0.5)), cx1 = Math.Min(g.W - 1, (int)Math.Floor((m.BX[b] + hx - g.X0) / cell - 0.5));
             int cy0 = Math.Max(0, (int)Math.Ceiling((m.BY[b] - hy - g.Y0) / cell - 0.5)), cy1 = Math.Min(g.H - 1, (int)Math.Floor((m.BY[b] + hy - g.Y0) / cell - 0.5));
             for (int y = cy0; y <= cy1; y++)
-                for (int x = cx0; x <= cx1; x++) g.Blocked[x + y * g.W] = true;
+                for (int x = cx0; x <= cx1; x++)
+                    if (body.Square || body.Holds(g.X0 + (x + 0.5) * cell, g.Y0 + (y + 0.5) * cell)) g.Blocked[x + y * g.W] = true;
         }
         g.Box = box.ToArray();
     }
@@ -425,15 +457,23 @@ internal sealed class NavMap
 
     /// <summary>Whether a straight walk from a to b keeps the pass clearance from every footprint near the site (slab test on each grown
     /// footprint). A footprint that holds either end does not count, so a spot at a building's edge can still be left and reached.</summary>
+    const int BoxLen = 10;
+
     bool Clear(Grid g, double ax, double ay, double bx, double by)
     {
         if (g.Rough is { } rough && !ClearOfRough(g, rough, ax, ay, bx, by)) return false;
         var box = g.Box;
         double dx = bx - ax, dy = by - ay;
-        for (int k = 0; k < box.Length; k += 4)
+        for (int k = 0; k < box.Length; k += BoxLen)
         {
             double x0 = box[k], x1 = box[k + 1], y0 = box[k + 2], y1 = box[k + 3];
             if (Math.Max(ax, bx) < x0 || Math.Min(ax, bx) > x1 || Math.Max(ay, by) < y0 || Math.Min(ay, by) > y1) continue;
+            if (box[k + 9] != 0)   // at an angle: the same two checks in its own frame
+            {
+                var b = new TurnedBox(box[k + 4], box[k + 5], box[k + 6], box[k + 7], box[k + 8], box[k + 9]);
+                if (b.Holds(ax, ay) || b.Holds(bx, by) || !b.Crosses(ax, ay, bx, by)) continue;
+                return false;
+            }
             if ((ax >= x0 && ax <= x1 && ay >= y0 && ay <= y1) || (bx >= x0 && bx <= x1 && by >= y0 && by <= y1)) continue;
             double t0 = 0, t1 = 1;
             if (!Slab(ax, dx, x0, x1, ref t0, ref t1) || !Slab(ay, dy, y0, y1, ref t0, ref t1)) continue;

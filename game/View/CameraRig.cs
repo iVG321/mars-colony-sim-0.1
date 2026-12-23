@@ -17,6 +17,11 @@ public sealed partial class CameraRig : Node3D
     public const float IsoYawDeg = -45f;
     /// <summary>The old game's two views, same order and key (Tab): isometric (atan(1/√2) elevation) first, then straight down.</summary>
     static readonly (string Name, float PitchDeg, float YawDeg)[] Presets = { ("isometric", 35.264f, IsoYawDeg), ("top-down", 90f, 0f) };
+    /// <summary>A building is being placed: Q, E and Ctrl + wheel turn it, not the camera (the old game's keys). Steps are + for clockwise.</summary>
+    public Func<bool>? Turning { get; set; }
+    public Action<int>? Turn { get; set; }
+    bool OnGhost => Turning?.Invoke() == true;
+
     /// <summary>Q and E in the isometric view: a quarter turn a tap, so the view stays square on the map.</summary>
     const float IsoTurnDeg = 90f;
     /// <summary>The preset on screen, or -1 for a free framing (turned, tilted or framed by a shot).</summary>
@@ -104,7 +109,7 @@ public sealed partial class CameraRig : Node3D
         if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left)) move.X -= 1;
         if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right)) move.X += 1;
         if (move != Vector2.Zero) { Follow = null; Pan(move.Normalized() * Distance * 0.9f * dt); }
-        if (Preset != 0)   // the isometric view turns a quarter at a tap (_UnhandledInput); any other view turns smoothly while held
+        if (Preset != 0 && !OnGhost)   // the isometric view turns a quarter at a tap (_UnhandledInput); any other view turns smoothly while held
         {
             if (Input.IsKeyPressed(Key.Q)) { Yaw += 1.4f * dt; Preset = -1; }
             if (Input.IsKeyPressed(Key.E)) { Yaw -= 1.4f * dt; Preset = -1; }
@@ -135,11 +140,17 @@ public sealed partial class CameraRig : Node3D
             // a fine wheel sends a part of a notch in Factor (0 from some drivers: a whole notch)
             float notches = mb.Factor > 0 ? Mathf.Min(mb.Factor, 3f) : 1f;
             if (mb.AltPressed) { Tilt((mb.ButtonIndex == MouseButton.WheelUp ? 1 : -1) * TiltStepDeg * notches); GetViewport().SetInputAsHandled(); return; }   // the old game's tilt key
+            if (mb.CtrlPressed && OnGhost) { Turn?.Invoke(mb.ButtonIndex == MouseButton.WheelUp ? 1 : -1); GetViewport().SetInputAsHandled(); return; }
             ZoomBy(mb.ButtonIndex == MouseButton.WheelUp ? notches : -notches, mb.Position);
             GetViewport().SetInputAsHandled();
         }
         else if (e is InputEventPanGesture pan && Mathf.Abs(pan.Delta.Y) > Mathf.Abs(pan.Delta.X)) { ZoomBy(-pan.Delta.Y * 0.5f, pan.Position); GetViewport().SetInputAsHandled(); }   // two fingers on a touchpad
         else if (e is InputEventMagnifyGesture mg) { ZoomBy(Mathf.Log(mg.Factor) / -Mathf.Log(NotchStep), mg.Position); GetViewport().SetInputAsHandled(); }    // a pinch
+        else if (e is InputEventKey te && te.Pressed && te.Keycode is Key.Q or Key.E && OnGhost)   // held down it goes on turning
+        {
+            Turn?.Invoke(te.Keycode == Key.E ? 1 : -1);
+            GetViewport().SetInputAsHandled();
+        }
         else if (e is InputEventKey qe && qe.Pressed && !qe.Echo && Preset == 0 && qe.Keycode is Key.Q or Key.E)
         {
             Yaw += Mathf.DegToRad(qe.Keycode == Key.Q ? IsoTurnDeg : -IsoTurnDeg);

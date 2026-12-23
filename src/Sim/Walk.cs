@@ -544,13 +544,14 @@ public sealed partial class Colony
         if (slotAs < 0 && outside && _cJob[i] == JobDrive && b == _cFor[i] && _cRide[i] >= 0) return Door(_cRide[i]); // to drive: the vehicle's door
         if (slotAs < 0 && outside && _cJob[i] == JobPatch && b == _cFor[i] && PatchOf(i) is var hole and >= 0) return (_hoX[hole], _hoY[hole]); // the holed wall
         int slot = slotAs >= 0 ? slotAs : _slot[i];
-        double bx = m.BX[b], by = m.BY[b], hx = m.BHalfX[b], hy = m.BHalfY[b];
+        var box = m.BBox[b];
+        double bx = m.BX[b], by = m.BY[b], hx = box.Hx, hy = box.Hy;   // spots are laid out in the building's own frame
         int site = m.BSite[b];
         int a = m.SiteAirlock[site];
         if (m.BAirlock[b] >= 0)
         {
             double dx = m.AOutX[m.BAirlock[b]], dy = m.AOutY[m.BAirlock[b]];
-            double reach = Math.Abs(dx) * hx + Math.Abs(dy) * hy;
+            double reach = box.Wall(dx, dy);
             double side = ((slot % 3) - 1) * 0.5;
             return outside
                 ? (bx + dx * (reach + 1.2) - dy * side, by + dy * (reach + 1.2) + dx * side)
@@ -559,7 +560,7 @@ public sealed partial class Colony
         if (m.BIndoor[b])
         {
             if (_cJob[i] == JobUse && b == _cFor[i] && _cPick[i] >= 0 && m.BUse[b] is var use and >= 0) // washing, working out: the room's own spots, in a row
-                return (bx + hx * 0.55 * (m.USeats[use] > 1 ? 2.0 * _cPick[i] / (m.USeats[use] - 1) - 1 : 0), by + hy * 0.5);
+                return box.World(hx * 0.55 * (m.USeats[use] > 1 ? 2.0 * _cPick[i] / (m.USeats[use] - 1) - 1 : 0), hy * 0.5);
             bool alongX = hx >= hy;
             int place = m.BPlace[b];
             if (place >= 0 && m.PSeats[place] >= _bunkGridSeats)
@@ -577,7 +578,7 @@ public sealed partial class Colony
                 int cols = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(seats * len / Math.Max(0.1, wid))));
                 int rows = Math.Max(1, (seats + cols - 1) / cols);
                 double ga = off - len / 2 + len * (k % cols + 0.5) / cols, gc = -wid / 2 + wid * (k / cols % rows + 0.5) / rows;
-                return alongX ? (bx + ga, by + gc) : (bx + gc, by + ga);
+                return alongX ? box.World(ga, gc) : box.World(gc, ga);
             }
             if (_cPick[i] < 0 && _bed[i] == b) slot = _bedSlot[i]; // their own bunk in a small home
             if (_cPick[i] == MealPick && b == HomeOf(i))
@@ -586,13 +587,13 @@ public sealed partial class Colony
                 double ang = slot * 2.39996, r = Math.Min(1.1, Math.Min(hx, hy) * 0.45);
                 double ta = -(alongX ? hx : hy) * 0.33;
                 double ox2 = Math.Cos(ang) * r, oy2 = Math.Sin(ang) * r;
-                return alongX ? (bx + ta + ox2, by + oy2) : (bx + ox2, by + ta + oy2);
+                return alongX ? box.World(ta + ox2, oy2) : box.World(ox2, ta + oy2);
             }
             // along the room's long side, two rows: their own bunk at night, the picked spot by day
             if (_cPick[i] >= 0 && b == HomeOf(i)) slot = _cPick[i] + 3;
             double along = ((slot % 4) - 1.5) * Math.Min(1.5, (alongX ? hx : hy) * 0.4) + (slot >= 4 ? ((slot / 8) % 2 == 0 ? 0.6 : -0.6) : 0);
             double across = ((slot / 4) % 2 - 0.5) * Math.Min(1.0, (alongX ? hy : hx) * 0.4);
-            return alongX ? (bx + along, by + across) : (bx + across, by + along);
+            return alongX ? box.World(along, across) : box.World(across, along);
         }
         // outdoor: the footprint's edge nearest the lock's outer door, a step out, spread by slot
         double ox = bx, oy = by - hy - 10;
@@ -603,12 +604,12 @@ public sealed partial class Colony
             if (d2 < near) { near = d2; a = m.SiteLockList[k]; }
         }
         if (a >= 0) { var o = Spot(i, m.ABuilding[a], true, slotAs >= 0 ? slotAs : -1); ox = o.X; oy = o.Y; }
-        double cx = Math.Clamp(ox, bx - hx, bx + hx), cy = Math.Clamp(oy, by - hy, by + hy);
-        double ex = cx - bx, ey = cy - by;
+        var (lx, ly) = box.Local(ox, oy);
+        double ex = Math.Clamp(lx, -hx, hx), ey = Math.Clamp(ly, -hy, hy);
         double spread = ((slot % 5) - 2) * 0.6;
         if (Math.Abs(ex / Math.Max(hx, 1e-9)) >= Math.Abs(ey / Math.Max(hy, 1e-9)))
-            return (bx + Math.Sign(ex == 0 ? 1 : ex) * (hx + 0.8), Math.Clamp(cy + spread, by - hy, by + hy));
-        return (Math.Clamp(cx + spread, bx - hx, bx + hx), by + Math.Sign(ey == 0 ? -1 : ey) * (hy + 0.8));
+            return box.World(Math.Sign(ex == 0 ? 1 : ex) * (hx + 0.8), Math.Clamp(ey + spread, -hy, hy));
+        return box.World(Math.Clamp(ex + spread, -hx, hx), Math.Sign(ey == 0 ? -1 : ey) * (hy + 0.8));
     }
 
     /// <summary>SplitMix64: the colonists' own stream.</summary>

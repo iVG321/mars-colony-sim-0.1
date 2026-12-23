@@ -26,14 +26,14 @@ public sealed class DriveMap
     readonly bool[] _coarseTerrain;      // coarse cells closed by the ground alone (kept across relayouts)
     readonly bool[] _coarse;             // and by buildings
     readonly double _blockShare;
-    // buildings, grown by the widest vehicle's half width: boxes x0, x1, y0, y1
+    // buildings, grown by the widest vehicle's half width: the upright boxes round them, x0, x1, y0, y1
     readonly double[] _box;
     readonly ulong[] _bldg;              // fine cells (the map's 2 m grid) inside a grown building box, a bit each
     readonly int _fieldCache;
     readonly object _gate = new();
     readonly LinkedList<(int Cell, float[] Dist)> _fields = new();
 
-    public DriveMap(Land land, VehicleRules rules, double maxSlopeDeg, IReadOnlyList<(double X0, double Y0, double X1, double Y1)> buildings, double grow, DriveMap? before = null)
+    public DriveMap(Land land, VehicleRules rules, double maxSlopeDeg, IReadOnlyList<TurnedBox> buildings, double grow, DriveMap? before = null)
     {
         var world = land.Map;
         Land = land; World = world; MaxSlopeDeg = maxSlopeDeg;
@@ -45,15 +45,22 @@ public sealed class DriveMap
         for (int k = 0; k < buildings.Count; k++)
         {
             var b = buildings[k];
-            _box[4 * k] = b.X0 - grow; _box[4 * k + 1] = b.X1 + grow; _box[4 * k + 2] = b.Y0 - grow; _box[4 * k + 3] = b.Y1 + grow;
+            var g = b.Grow(grow);
+            _box[4 * k] = b.X - g.Ex; _box[4 * k + 1] = b.X + g.Ex; _box[4 * k + 2] = b.Y - g.Ey; _box[4 * k + 3] = b.Y + g.Ey;
         }
         _bldg = new ulong[((long)world.W * world.D + 63) / 64];
         for (int k = 0; k < buildings.Count; k++)
         {
+            var grown = buildings[k].Grow(grow);
             int fi0 = (int)Math.Floor((_box[4 * k] - world.X0) / world.CellM), fi1 = (int)Math.Floor((_box[4 * k + 1] - world.X0) / world.CellM);
             int fj0 = (int)Math.Floor((world.Y1 - _box[4 * k + 3]) / world.CellM), fj1 = (int)Math.Floor((world.Y1 - _box[4 * k + 2]) / world.CellM);
             for (int fj = Math.Max(0, fj0); fj <= Math.Min(world.D - 1, fj1); fj++)
-                for (int fi = Math.Max(0, fi0); fi <= Math.Min(world.W - 1, fi1); fi++) { long c = fi + (long)fj * world.W; _bldg[c >> 6] |= 1UL << (int)(c & 63); }
+                for (int fi = Math.Max(0, fi0); fi <= Math.Min(world.W - 1, fi1); fi++)
+                {
+                    // at an angle: only the cells the turned box itself reaches into
+                    if (!grown.Square && !grown.GapTo(new TurnedBox(world.X0 + (fi + 0.5) * world.CellM, world.Y1 - (fj + 0.5) * world.CellM, world.CellM / 2, world.CellM / 2, 1, 0)).Overlap) continue;
+                    long c = fi + (long)fj * world.W; _bldg[c >> 6] |= 1UL << (int)(c & 63);
+                }
         }
         _coarseTerrain = before != null && before.World == world && before.MaxSlopeDeg == maxSlopeDeg && before.Coarse == Coarse && before._blockShare == _blockShare
             ? before._coarseTerrain : TerrainGrid();
@@ -69,6 +76,8 @@ public sealed class DriveMap
         }
         for (int k = 0; k < buildings.Count; k++)
         {
+            var grown = buildings[k].Grow(grow);
+            double full = grown.Hx * grown.Hy / (grown.Ex * grown.Ey);   // how much of the upright box a turned one fills
             var (i0, j0) = CoarseIJ(_box[4 * k], _box[4 * k + 3]);
             var (i1, j1) = CoarseIJ(_box[4 * k + 1], _box[4 * k + 2]);
             for (int j = Math.Max(0, j0); j <= Math.Min(CD - 1, j1); j++)
@@ -78,7 +87,7 @@ public sealed class DriveMap
                     double cx0 = World.X0 + i * Coarse, cy1 = World.Y1 - j * Coarse;
                     double ox = Math.Max(0, Math.Min(cx0 + Coarse, _box[4 * k + 1]) - Math.Max(cx0, _box[4 * k]));
                     double oy = Math.Max(0, Math.Min(cy1, _box[4 * k + 3]) - Math.Max(cy1 - Coarse, _box[4 * k + 2]));
-                    if (ox * oy > _blockShare * Coarse * Coarse) _coarse[i + j * CW] = true;
+                    if (ox * oy * full > _blockShare * Coarse * Coarse) _coarse[i + j * CW] = true;
                 }
         }
     }

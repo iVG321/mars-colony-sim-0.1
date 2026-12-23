@@ -108,10 +108,7 @@ internal readonly record struct LayoutEntry(string Kind, string Id, int Site, do
     readonly string? _fits;
     public string[] FitList => Fits.Length == 0 ? Array.Empty<string>() : Fits.Split(';');
     public LevelPad Pad(GameData data)
-    {
-        var (hx, hy) = Placement.Half(data.Buildings[Kind], Rot);
-        return new LevelPad(X - hx, Y - hy, X + hx, Y + hy, Z);
-    }
+        => LevelPad.Under(TurnedBox.Of(data.Buildings[Kind], X, Y, Rot), Z);
     /// <summary>ComingDown: its kit goes back in the crate; Stripping: it is cut up for material and spares (Dismantle.cs).</summary>
     public const byte Standing = 0, UnderWay = 1, ComingDown = 2, Stripping = 3;
 }
