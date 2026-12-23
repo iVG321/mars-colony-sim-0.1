@@ -1,5 +1,5 @@
 {
-  "_about": "The air chain (12-19, ported from the old game as numbers and design only): O2 makers that split Mars CO2 (oxygen unit -> double-stack oxygen plant -> oxygen works), buffer gas out of Mars air (atmosphere processor -> gas works), CO2 scrubbing past the habitat racks (amine scrubber -> air plant), and a gas tank farm. Each tier is cheaper per kg than the one below it (Ivo's tier rule). Nothing a plant makes goes straight into the cabin: O2 lands in the plant's own tank (bottled O2, one net with the base's reserve and the tank farm) and an O2 feed lets it into the air only while the cabin is under its O2 target (spine store_targets o2), the base's reserve path (Ivo 2026-12-19). The O2 makers fill tanks, not the cabin, so they sit in the homes band, under life support: when power runs short the heaters, radiator pumps, scrubbers and habitat O2 generators go first and the tanks carry the cabin (a 4-crew grid with an oxygen works froze its crew on sol 1 when the makers shared the life support band with the heaters, 12-19). They stop at 80% of the colony's O2 tanks (spine o2_bottled fill_to_frac_by_band); the buffer gas makers run on spare power (research band), as the old processor did.",
+  "_about": "The air chain (12-19, ported from the old game as numbers and design only): O2 makers that split Mars CO2 (oxygen unit -> double-stack oxygen plant -> oxygen works), buffer gas out of Mars air (atmosphere processor -> gas works -> buffer gas plant), CO2 scrubbing past the habitat racks (amine scrubber -> air plant), and a gas tank farm. Each tier is cheaper per kg than the one below it (Ivo's tier rule). Nothing a plant makes goes straight into the cabin: O2 lands in the plant's own tank (bottled O2, one net with the base's reserve and the tank farm) and an O2 feed lets it into the air only while the cabin is under its O2 target (spine store_targets o2), the base's reserve path (Ivo 2026-12-19). The O2 makers fill tanks, not the cabin, so they sit in the homes band, under life support: when power runs short the heaters, radiator pumps, scrubbers and habitat O2 generators go first and the tanks carry the cabin (a 4-crew grid with an oxygen works froze its crew on sol 1 when the makers shared the life support band with the heaters, 12-19). They stop at 80% of the colony's O2 tanks (spine o2_bottled fill_to_frac_by_band); the buffer gas makers run on spare power (research band), as the old processor did.",
 
   "oxygen_unit": {
     "header": {
@@ -192,6 +192,32 @@
       { "part": "store", "resource": "n2_bottled", "capacity_kg": 300, "note": "Its gas spheres. Placeholder" },
       { "part": "work_seat", "serves": "operate", "of": "Separation train", "seats": 4, "empty_run": 0.5, "note": "Compressors, dryers and the cold box. Alone it goes on at half" },
       { "part": "wear", "of": "Separation train", "life_run_h": 5000, "spares_kg": 80, "repair_h": 6, "note": "Placeholder" }
+    ]
+  },
+
+  "gas_plant": {
+    "header": {
+      "name": "Buffer gas plant",
+      "footprint": [14, 10],
+      "clearance": { "all": 4, "rooms": 10, "homes": 20 },
+      "ports": ["power"],
+      "build_cost": { "parts_kg": 1500, "bricks_kg": 2000, "polymer_kg": 80, "crew_hours": 120, "crew": 4, "power_kw": 3.0 },
+      "build_note": "Mars-made, no Earth kit, as the gas works: 1,500 kg of building parts for the compressors, the cold tower and the spheres, 2,000 kg of bricks for the footings, 80 kg of polymer for seals. Two and a half gas works' parts for ten times the gas (lever). 120 crew-hours. Placeholders",
+      "menu": "air",
+      "blurb": "The air for a whole town: 250 kg of buffer gas a sol at full run on 48 kW, ten gas works in one, twelve at work. It runs on spare power, so every spare kilowatt is five kilos of air a sol. Its spheres hold 2 t.",
+      "unlock": "n2",
+      "model": "gas_plant",
+      "source": "The step above gas_works, whose 26 kg a sol only covers what 300 people lose to leaks and airlocks (about 25 kg a sol) and leaves nothing to fill new rooms with (a Settlement's rooms take about 2.6 t). The old game stopped at its gas works (12 kW, 52 kg a sol). Same law air_separation: a plant-size compressor at isothermal efficiency 0.8 (Earth's industrial machines reach 0.75 to 0.85) and the cold of the CO2 snow used again, COP 2.0 (an ideal machine would reach about 3; assumption): 4.8 kWh a kg of buffer gas against the gas works' 5.7. NASA's 300 t ISRU plant runs on six 40 kW fission units (NTRS 20230017069)"
+    },
+    "parts": [
+      { "part": "converter", "name": "Compressor hall", "law": "air_separation", "band": "research", "min_load": 0.1,
+        "power_kw": 48.0, "compressor_efficiency": 0.8, "separation_cop": 2.0, "delivery_kpa": 350,
+        "note": "About 10 kg/h of buffer gas at full run, on spare power (research band). min_load 0.1: four trains, one of them throttled, so it turns on 5 kW too" },
+      { "part": "converter", "name": "Buffer valve", "law": "fixed", "band": "life_support", "in": { "n2_bottled_kg_h": 20.0 }, "out": { "n2_kg_h": 20.0 },
+        "note": "As the gas works' valve, at the plant's size" },
+      { "part": "store", "resource": "n2_bottled", "capacity_kg": 2000, "note": "Its spheres: about eight sols of its own gas, five vaults' air. Placeholder" },
+      { "part": "work_seat", "serves": "operate", "of": "Compressor hall", "seats": 12, "empty_run": 0.3, "note": "Four trains of compressors, the dryers, the cold tower and the bottling. Alone it goes on at 30%" },
+      { "part": "wear", "of": "Compressor hall", "life_run_h": 5000, "spares_kg": 160, "repair_h": 12, "note": "Two gas works' spares a change. Placeholder" }
     ]
   },
 

@@ -131,7 +131,7 @@ public static partial class Deck
         all.Add(BunksNeed(at));
         all.Add(ShelterNeed(at));
         all.AddRange(LeadNeeds(at));
-        all.Add(SteelNeed(at));
+        all.Add(SteelNeed(at) ?? PartsNeed(at));
         all.Add(LinkNeed(at));
         // what makes life better waits until nothing threatens it
         bool calm = !at.ShortNights && air?.Save == null && f is not { DeathsAhead: > 0 };
@@ -228,6 +228,7 @@ public static partial class Deck
         {
             if (!data.Buildings.TryGetValue(kind, out var ld)) continue;
             // a kit Earth sends only once researched: no lead while none is at the depot or near it
+            if (!PowerFor(at, ld)) continue;
             var line = e?.Depot.FirstOrDefault(d => d.Item == "kit:" + kind);
             if (data.Tech.KitNeedsResearch(ld) && !(line != null && InReach(s, data, line))) continue;
             if (line is { Left: 0, NextSol: >= 0 } && !InReach(s, data, line) && !at.KitWaits(kind)) continue;   // a ship far off brings the first: later
@@ -256,23 +257,55 @@ public static partial class Deck
                     double all = ld.Cost.Local.Sum(l => l.Value), have = ld.Cost.Local.Sum(l => Math.Min(l.Value, at.Has(l.Key)));
                     if (have < h.LeadReadyShare * all) continue;
                 }
-                if (at.KitWaits(kind)) yield return at.Place($"{ld.Name} is open", "its kit waits on the pad", Tone.Notice, kind, "goals");
+                if (ld.Cost.KitKg <= 0) yield return at.Place($"{ld.Name} is open", "built from Mars materials, and a good part of them lies ready", Tone.Notice, kind, "goals");
+                else if (at.KitWaits(kind)) yield return at.Place($"{ld.Name} is open", "its kit waits on the pad", Tone.Notice, kind, "goals");
                 else if (at.Buyable(new[] { "kit:" + kind }) is { } d && purse.MayBuy(purse.Wants.FirstOrDefault(w => w.Line == d)?.For ?? "leads", d.Price)) yield return at.Buy($"{ld.Name} is open", "the orbital depot sells its kit", Tone.Notice, d, "goals");
             }
         }
     }
 
-    /// <summary>The sites want more steel than the smelters make in a long while: one more smelter.</summary>
+    /// <summary>The reactors here carry this plant (hints.json lead_power_share). Homes and power sources ask elsewhere.</summary>
+    static bool PowerFor(Look at, BuildingDef d)
+    {
+        if (d.IsHome || d.IsPowerSource) return true;
+        double kw = d.Parts.Where(p => p.Type == PartType.Converter).Sum(p => p.In.Where(x => x.Resource == "power").Sum(x => x.PerSecond)) / 1000;
+        double firm = at.S.Buildings.Where(b => b.Work == null && !b.Off && at.Data.Buildings.ContainsKey(b.Kind)).Sum(b => at.Data.Buildings[b.Kind].Parts
+            .Where(p => p.Type == PartType.Generator && p.Law is not ("solar" or "wind")).Sum(p => p.Get("rated_kw", 0)));
+        return kw <= at.Data.Hints.LeadPowerShare * firm || kw < at.Data.Hints.LeadPowerFreeKw;
+    }
+
+    /// <summary>A Mars-made kind that can be started: a good part of its materials lies ready (hints.json lead_ready_share) and something here makes the rest,
+    /// which its site takes as it comes. Its kit, if it has one, is here.</summary>
+    static bool CanStart(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st, string kind)
+        => CanRaise(s, data, st, kind) || data.Buildings.TryGetValue(kind, out var d) && d.Buildable && d.Cost.Local.Count > 0
+            && !s.Buildings.Any(b => b.Kind == kind && b.Work is { Down: false }) && (d.Cost.KitKg <= 0 || KitsWaiting(s, data, st, kind) > 0) && NoMaker(s, data, st, d) == null
+            && d.Cost.Local.Sum(l => Math.Min(l.Value, st.TryGetValue(l.Key, out var x) ? x.Level : 0)) >= data.Hints.LeadReadyShare * d.Cost.Local.Sum(l => l.Value);
+
+    /// <summary>The steel is there and the parts bench sets the pace of a site: a bigger shop (hints.json parts_kinds).</summary>
+    static Want? PartsNeed(Look at)
+    {
+        var (s, data, h) = (at.S, at.Data, at.Data.Hints);
+        if (at.ShortNights || h.PartsKinds.Any(k => at.Raising.GetValueOrDefault(k) > 0)) return null;
+        if (Lacking(at).FirstOrDefault(l => l.Good == "parts" && l.Root == "parts" && l.Sols > h.SlowSols) is not { } lack) return null;
+        if (h.PartsKinds.FirstOrDefault(k => at.Placed.GetValueOrDefault(k) == 0 && CanStart(s, data, at.Stock, k)) is not { } kind) return null;
+        return new Want("steel", null, s.Sol)
+        {
+            Say = _ => One(at.Place("The steel lies there, the parts bench can't keep up", string.Format(Inv, "the {0} wants {1:0} kg of parts more, {2:0} sols of work round the clock", lack.Site, lack.Kg, lack.Sols), Tone.Notice, kind, "industry")),
+        };
+    }
+
+    /// <summary>The sites want more steel than the smelters make in a long while: one more smelter, or a steelworks.</summary>
     static Want? SteelNeed(Look at)
     {
         var (s, data, h) = (at.S, at.Data, at.Data.Hints);
+        var kinds = h.MetalKinds.Where(k => PowerFor(at, data.Buildings[k])).ToList();
         if (at.ShortNights || !h.MetalKinds.Any(k => at.Placed.GetValueOrDefault(k) > 0) || h.MetalKinds.Any(k => at.Raising.GetValueOrDefault(k) > 0)) return null;
         var (wantKg, kgS) = SteelShort(at);
         if (kgS <= 0 || wantKg / (kgS * s.SolS) is var sols && sols <= h.MetalMoreSols) return null;
         return new Want("steel", null, s.Sol)
         {
-            Say = purse => One(KindOffer(s, data, at.Stock, h.MetalKinds) is { Press: { } mp } more && (!mp.StartsWith("depot:", StringComparison.Ordinal) || purse.MayBuy("steel", s.Earth!.Depot.First(d => d.Item == mp[6..]).Price))
-                ? more.On(new Need("Building sites wait for steel", string.Format(Inv, "they want {0:0} kg more, {1:0} sols of the {2}s' work round the clock", wantKg, sols, KindWord(data, h.MetalKinds[0])), Tone.Notice, "industry", null)) : null),
+            Say = purse => One(KindOffer(s, data, at.Stock, kinds) is { Press: { } mp } more && (!mp.StartsWith("depot:", StringComparison.Ordinal) || purse.MayBuy("steel", s.Earth!.Depot.First(d => d.Item == mp[6..]).Price))
+                ? more.On(new Need("Building sites wait for steel", string.Format(Inv, "they want {0:0} kg more, {1:0} sols of the {2}'s work round the clock", wantKg, sols, KindWord(data, h.MetalKinds.First(k => at.Placed.GetValueOrDefault(k) > 0))), Tone.Notice, "industry", null)) : null),
         };
     }
 
