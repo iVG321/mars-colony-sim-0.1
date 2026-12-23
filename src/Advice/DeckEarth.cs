@@ -155,7 +155,7 @@ public static partial class Deck
         string what = string.Join(", ", (sh.Seats > 0 ? new[] { $"{sh.Seats} crew" } : Array.Empty<string>()).Concat(sh.Cargo.Select(c => $"{c.Count} {c.Label}")));
         return sh.State switch
         {
-            ShipState.Parked => new DeckRow($"{sh.Label}: waits in orbit", string.Format(Inv, "{0:0} sols left", sh.SuppliesLeftSols), sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning,
+            ShipState.Parked => new DeckRow($"{sh.Label}: {(sh.CargoDown ? "crew waits" : "waits")} in orbit", string.Format(Inv, "{0:0} sols left", sh.SuppliesLeftSols), sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning,
                 $"Waits: {sh.Why}. Aboard: {what}"),
             ShipState.Flying => new DeckRow($"{sh.Label}", string.Format(Inv, "arrives sol {0:0}", sh.LandSol), Tone.Calm, $"Aboard: {what}"),
             _ => new DeckRow($"{sh.Label}: landed", string.Format(Inv, "sol {0:0}", sh.LandSol), Tone.Calm, $"Brought: {what}"),
@@ -233,7 +233,7 @@ public static partial class Deck
             // parked in orbit, the sol its supplies end and it lands crowded
             bool flying = ship != null && ship.State == ShipState.Flying, parked = ship != null && ship.State == ShipState.Parked;
             string when = flying ? string.Format(Inv, "arrives sol {0:0}, no bunks", ship!.LandSol)
-                : parked ? string.Format(Inv, "parked in orbit, {0:0} sols of supplies", ship!.SuppliesLeftSols) : string.Format(Inv, "lands crowded sol {0}", SolDay(s, f.StartSol + cs));
+                : parked ? string.Format(Inv, "{0} in orbit, {1:0} sols of supplies", ship!.CargoDown ? "crew waits" : "parked", ship.SuppliesLeftSols) : string.Format(Inv, "lands crowded sol {0}", SolDay(s, f.StartSol + cs));
             // the title says when and what it costs (short: it shares a line with its button); the detail says how
             string worst = CrowdedExplains(f) ? $"{Plural(f.DeathsAhead, "death")} {DeathWhen(s, f)}" : then;
             string detail = (flying ? "it waits in orbit on its own supplies, then lands crowded; " : "") + (CrowdedExplains(f) && then.Length > 0 ? then + "; " : "");
@@ -253,8 +253,8 @@ public static partial class Deck
                 tone, "crew", e.Ships.FirstOrDefault(x => x.State == ShipState.Parked && x.Label == f.CrowdedShip) is { } p ? $"ship:{p.Index}" : null));
         }
         foreach (var sh in e.Ships.Where(x => x.State == ShipState.Parked && x.Label != f?.CrowdedShip))   // the crowded row speaks for its own ship
-            yield return HomeOffer(s, f, data, st, livesHang: true).On(new Need(string.Format(Inv, "{0} parked in orbit, {1:0} sols of supplies", sh.Label, sh.SuppliesLeftSols),
-                $"{sh.Why}; {sh.Seats} crew wait, no launch next window", sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning, "crew", $"ship:{sh.Index}"));
+            yield return HomeOffer(s, f, data, st, livesHang: true).On(new Need(string.Format(Inv, "{0} {1} in orbit, {2:0} sols of supplies", sh.Label, sh.CargoDown ? "crew waits" : "parked", sh.SuppliesLeftSols),
+                $"{(sh.CargoDown ? "the ship and its cargo are down; " : "")}{sh.Why}; {sh.Seats} crew land once they have beds, and Earth launches nothing until then", sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning, "crew", $"ship:{sh.Index}"));
         if (e.ManifestSeats > 0 && f?.SeatsFor == e.ManifestSeats && !f.SeatsOk)
             yield return new Need($"{Plural(e.ManifestSeats, "seat")} held by Earth", f.SeatsWhy, Tone.Notice, "crew", null);
     }

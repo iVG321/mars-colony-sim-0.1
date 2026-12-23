@@ -172,6 +172,8 @@ Side by side with `docs/art-target/` the worst gap was indoors: blank boxes, and
   dust out over the ground. The game slows down for it (the auto-slow setting), says who and what is aboard, and Z puts it in the picture. All
   of it follows from the landing time and the clock, like the drop capsules. The snapshot says where a ship is heading (`ComingDown`); the sim
   still picks the spot as it lands, by the same rule.
+  The ship and its cargo always come down on time; only its crew wait in orbit for beds. HALE-9 called that "First ship parked in orbit"
+  with the lander standing on the ground; the row now says it is the crew who wait.
 - **The ice field** was a white square with hexagons that glowed blue at night. It is paler dust now with islands of bare ice in it, sunk a
   little, cracked, dust lying on them. The field's straight edges only thin the islands out. The edge you may build inside still shows
   while you place a drill.
