@@ -1,0 +1,334 @@
+using System.IO;
+using MarsColony.Advice;
+using MarsColony.Data;
+using MarsColony.Snapshot;
+
+namespace MarsColony.View;
+
+/// <summary>
+/// HALE-9's photo album (data/album.json): notices the moments worth a picture, waits for the light and for people to walk into it, and has
+/// the hidden camera (View/Album/PhotoEye) take it. The player's own view never moves. Everything here only reads snapshots.
+/// </summary>
+public partial class GameSession
+{
+    /// <summary>A moment that has come and waits for its picture. E: its log line; Event: the building it names.</summary>
+    sealed class Waiting
+    {
+        public required MomentDef M;
+        public LogSnap? E;
+        public string? Event;
+        public double Since, NotBefore;
+        public int Tries, Turn;
+    }
+
+    PhotoBook? _book;               // null: no album (the start menu's backdrop, card pictures, frame timing)
+    PhotoEye _eye = null!;
+    readonly PhotoCast _cast = new();
+    readonly Composer _composer = new();
+    List<Print> _prints = new();    // of this colony as it has lived so far, oldest first
+    readonly List<Waiting> _waiting = new();
+    HashSet<string> _standing = new(StringComparer.Ordinal);
+    LogSnap? _logSeen;
+    double _albumSol, _albumLookAt;
+    bool _sunWas;
+    int _albumTurn;
+    Vector3[] _folkAt = Array.Empty<Vector3>();
+
+    AlbumRules AlbumGoes => _data.Album.Rules;
+    /// <summary>The colony's hours in a sol.</summary>
+    double HourSols => 3600 / _live.Latest.SolS;
+
+    void OpenAlbum(ColonySnapshot s)
+    {
+        if (_backdrop || _thumbOnly || _autosavePath == null || _data.Album.Moments.Count == 0 || _args.ContainsKey("frame-times")) return;
+        _book = new PhotoBook(Path.Combine(Path.GetDirectoryName(_autosavePath)!, "albums"), $"{_host.Scenario.Name}-{_host.WorldSeed}", AlbumGoes.MostPrints, AlbumGoes.MostAlbums);
+        AddChild(_eye = new PhotoEye(AlbumGoes, _args.TryGetValue("album-sharp", out var sh) ? double.Parse(sh, Inv) : AlbumGoes.Sharp) { WindowOff = AlbumCheck });
+        AddChild(_cast);
+        _prints = _book.Of(s);
+        _albumSol = s.Sol;
+        _sunWas = s.Link?.SunBetween == true;
+        // what stands already and is in the log already is no news; a colony's very first line is
+        _logSeen = s.Log.Count == 0 ? null : AlbumCheck ? s.Log.Count > 1 ? s.Log[^2] : null : s.Sol < NewColonySols ? null : s.Log[^1];
+        foreach (var b in s.Buildings) if (b.Work == null) _standing.Add(b.Id);
+        if (AlbumCheck && s.Log[^1] is { Kind: LogKind.Built } last && s.Buildings.LastOrDefault(b => b.Work == null && KindName(b) == last.What) is { } fresh) _standing.Remove(fresh.Id);
+        AlbumSee(s);
+    }
+    const double NewColonySols = 0.05;
+    string KindName(BuildingSnap b) => _data.Buildings.TryGetValue(b.Kind, out var d) ? d.Name : b.Name;
+
+    /// <summary>A new snapshot: has anything happened that is worth a picture?</summary>
+    void AlbumSee(ColonySnapshot s)
+    {
+        if (_book == null) return;
+        double was = _albumSol;
+        _albumSol = s.Sol;
+        int from = s.Log.Count;
+        if (from > 0 && s.Log[^1] != _logSeen)
+        {
+            while (from > 0 && s.Log[from - 1] != _logSeen) from--;
+            _logSeen = s.Log[^1];
+        }
+        for (int i = from; i < s.Log.Count; i++)
+        {
+            var e = s.Log[i];
+            string kind = e.Kind == LogKind.Built ? s.Buildings.FirstOrDefault(b => b.Work == null && !_standing.Contains(b.Id) && KindName(b) == e.What)?.Id ?? "" : "";
+            string goal = e.Kind == LogKind.Goal ? "goal:" + _data.Earth.Goals.FirstOrDefault(g => g.Label == e.What)?.Id : "";
+            string built = e.Kind == LogKind.Built ? "built:" + _data.Buildings.Values.FirstOrDefault(d => d.Name == e.What)?.Id : "";
+            string line = "log:" + e.Kind;
+            // one line, one picture: the first moment that wants it
+            foreach (var m in _data.Album.Moments)
+                if (m.When.Any(a => a == line || a == goal || a == built) && Due(m, s, e)) { Wait(m, s, e, e.Kind == LogKind.Hole ? s.Holes.FirstOrDefault(h => h.Name == e.What)?.BuildingId : kind); break; }
+        }
+        if (from < s.Log.Count) { _standing.Clear(); foreach (var b in s.Buildings) if (b.Work == null) _standing.Add(b.Id); }
+
+        bool sun = s.Link?.SunBetween == true;
+        double quiet = s.Sol - (_prints.Count > 0 ? _prints[^1].Sol : 0);
+        foreach (var m in _data.Album.Moments)
+            foreach (var a in m.When)
+            {
+                double n = a.IndexOf(':') is var c and > 0 && double.TryParse(a[(c + 1)..], System.Globalization.NumberStyles.Float, Inv, out var got) ? got : 0;
+                bool now = a == "sun_between" ? sun && !_sunWas
+                    : a.StartsWith("sol:", StringComparison.Ordinal) ? was < n && s.Sol >= n
+                    : a.StartsWith("quiet:", StringComparison.Ordinal) ? quiet >= n && _waiting.Count == 0
+                    : a.StartsWith("away:", StringComparison.Ordinal) && s.Vehicles.Any(v => v.Aboard && AwayKm(v) >= n);
+                if (now && Due(m, s, null)) { Wait(m, s, null, null); break; }
+            }
+        _sunWas = sun;
+    }
+
+    static double AwayKm(VehicleSnap v) => CrewMemberSnap.Length(v.X, v.Y, v.HomeX, v.HomeY, null) / 1000;
+
+    bool Due(MomentDef m, ColonySnapshot s, LogSnap? e)
+    {
+        if (_waiting.Any(w => w.M == m)) return false;
+        var last = _prints.LastOrDefault(p => p.Moment == m.Id);
+        return last == null || m.GapSols >= 0 && s.Sol - last.Sol >= m.GapSols && (e == null || last.LogSol != e.Sol);
+    }
+
+    void Wait(MomentDef m, ColonySnapshot s, LogSnap? e, string? building) =>
+        _waiting.Add(new Waiting { M = m, E = e, Event = building, Since = s.Sol, NotBefore = s.Sol });
+
+    /// <summary>The end of a frame: one waiting moment gets a look round, and its picture if there is a good one now.</summary>
+    void AlbumLook(ColonySnapshot s, double now)
+    {
+        if (_book == null || _waiting.Count == 0 || _eye.Busy) return;
+        double wall = Time.GetTicksMsec() / 1000.0;
+        if (!AlbumCheck && (wall - _albumLookAt < AlbumGoes.LookEveryS || _frozen || _speedIndex == 0)) return;
+        // not in the middle of something: the ice view paints the ground, placing marks it out, an overlay colours the buildings
+        if (_scout.IceView || _placing != null || _overlay != null || _opening is { Playing: true }) return;
+        _albumLookAt = wall;
+        for (int i = _waiting.Count - 1; i >= 0; i--)
+            if (s.Sol - _waiting[i].Since > _waiting[i].M.WaitH * HourSols) { AlbumSays($"{_waiting[i].M.Id}: no good picture in {_waiting[i].M.WaitH:0} h, let go"); _waiting.RemoveAt(i); }
+        if (_waiting.Count == 0 || _prints.Count > 0 && s.Sol - _prints[^1].Sol < AlbumGoes.GapH * HourSols) return;
+        var w = _waiting[_albumTurn++ % _waiting.Count];
+        if (s.Sol < w.NotBefore) return;
+        float dust = _world.Storm, sun = (float)s.SunElevationDeg;
+        var shot = w.M.Shot;
+        if (sun < shot.SunLow || sun > shot.SunHigh || dust > shot.Dust || dust < shot.LeastDust) return;
+        if (Frame(w, s, now) is not { } f) return;
+        double need = Mathf.Lerp(AlbumGoes.Good, AlbumGoes.Enough, Math.Clamp((s.Sol - w.Since) / (w.M.WaitH * HourSols), 0, 1));
+        if (f.Score >= need) TakePhoto(w, f, s, now);
+    }
+
+    /// <summary>The best picture of a moment from where everything stands now, or null. A second try takes the next best side.</summary>
+    Framing? Frame(Waiting w, ColonySnapshot s, double now)
+    {
+        var shot = w.M.Shot;
+        if (SitterOf(w, s, now) is not { } it) return null;
+        float aspect = (float)AlbumGoes.Width / AlbumGoes.Height;
+        if (_folkAt.Length != s.Colonists.Count) _folkAt = new Vector3[s.Colonists.Count];
+        for (int i = 0; i < _folkAt.Length; i++)
+        {
+            var c = s.Colonists[i];
+            bool there = i < _crew.Drawn.Length && c.Doing != CrewDoing.Driving && !_locks.Hidden(c) && !Rooms.OtherDeck(c);
+            _folkAt[i] = there ? _crew.Drawn[i] : new Vector3(float.NaN, 0, 0);
+        }
+        _composer.Look(s, _buildings, shot, it.At, it.Radius * 2 + 70, _folkAt, aspect, nobody: w.M.Posed != null);
+        if (w.M.Series && _prints.FirstOrDefault(p => p.Moment == w.M.Id) is { } first)
+            return _composer.Again(new CamPose(new Vector3(first.X, first.Y, first.Z), first.Distance, first.YawDeg, first.PitchDeg, first.FovDeg), it) is { } again ? again with { Score = 1 } : null;
+        var all = w.M.Posed is { } who ? _composer.LinedUp(it, Posers(who, w, s), AlbumGoes.Tries) : _composer.Round(it, AlbumGoes.Tries);
+        return all.Count > w.Tries ? all[w.Tries] : all.Count > 0 && w.Tries > 0 ? all[^1] : null;
+    }
+
+    /// <summary>Who lines up: everybody (up to what a picture holds, those here longest), each in the place they always had, -1 for one who died.</summary>
+    static List<int> Posers(string who, Waiting w, ColonySnapshot s)
+    {
+        var list = new List<int>();
+        for (int i = 0; i < s.Colonists.Count && list.Count < MostPosers; i++)
+        {
+            var c = s.Colonists[i];
+            if (c.Child || who == "newcomers" && Math.Abs(c.LandedSol - (w.E?.Sol ?? s.Sol)) > 0.2) continue;
+            list.Add(c.Alive ? i : who == "crew" ? -1 : i);
+        }
+        return list.Any(i => i >= 0) ? list : new List<int>();
+    }
+    const int MostPosers = 24;
+
+    Sitter? SitterOf(Waiting w, ColonySnapshot s, double now)
+    {
+        foreach (var about in w.M.About)
+        {
+            Sitter? it = about switch
+            {
+                "event" => s.Buildings.FirstOrDefault(b => b.Id == w.Event) is { } b ? OfBuilding(s, b, w.M.Shot) : null,
+                "ship" => Composer.Landers(s).OrderByDescending(x => x.LandSol).FirstOrDefault() is { } sh ? new Sitter(new Vector3((float)sh.X, OnLand.At(sh.X, sh.Y), (float)-sh.Y), Composer.LanderR, Composer.LanderH) { Box = Composer.LanderId - sh.Index, Front = 0 } : null,
+                "base" => OfBase(s),
+                "sun" => s.Buildings.LastOrDefault(b => b.Kind == "comms_mast" && b.Work == null) is { } mast ? OfBuilding(s, mast, w.M.Shot) : OfBase(s),
+                "patcher" => s.Holes.FirstOrDefault(h => h.AtWall && h.BuildingId == w.Event) is { } h ? OfPerson(s, h.PatcherIndex) : null,
+                "child" => OfChild(s, w),
+                "rover" => s.Vehicles.Where(v => v.Aboard && AwayKm(v) > 0.05).OrderByDescending(AwayKm).FirstOrDefault() is { } v ? OfRover(v, now) : null,
+                "walker" => OfWalker(s, w),
+                _ => about.StartsWith("kind:", StringComparison.Ordinal) && s.Buildings.LastOrDefault(b => b.Kind == about[5..] && b.Work == null) is { } k ? OfBuilding(s, k, w.M.Shot) : null,
+            };
+            if (it != null) return it;
+        }
+        return null;
+    }
+
+    Sitter OfBuilding(ColonySnapshot s, BuildingSnap b, ShotDef shot)
+    {
+        var at = BuildingLayer.WorldOf(b);
+        int box = 0;
+        while (box < s.Buildings.Count && s.Buildings[box].Id != b.Id) box++;
+        return new Sitter(at.Origin, new Vector2((float)b.HalfX, (float)b.HalfY).Length() * 0.92f, shot.RoofsOff ? 1.6f : _buildings.HeightOfKind(b.Kind)) { Box = box, Front = Mathf.Atan2(at.Basis.Z.X, at.Basis.Z.Z) };
+    }
+
+    /// <summary>The rooms people live in and what stands among them; not the far panels.</summary>
+    static Sitter? OfBase(ColonySnapshot s)
+    {
+        double x0 = double.MaxValue, y0 = x0, x1 = double.MinValue, y1 = x1;
+        BuildingSnap? first = null;
+        foreach (var b in s.Buildings)
+        {
+            if (!b.Indoor || b.Work != null) continue;
+            first ??= b;
+            if (Math.Abs(b.X - first.X) > BaseReachM || Math.Abs(b.Y - first.Y) > BaseReachM) continue;
+            x0 = Math.Min(x0, b.X - b.HalfX); x1 = Math.Max(x1, b.X + b.HalfX); y0 = Math.Min(y0, b.Y - b.HalfY); y1 = Math.Max(y1, b.Y + b.HalfY);
+        }
+        if (first == null) return null;
+        double x = (x0 + x1) / 2, y = (y0 + y1) / 2;
+        return new Sitter(new Vector3((float)x, OnLand.At(x, y), (float)-y), Math.Max(11, (float)Math.Max(x1 - x0, y1 - y0) / 2), 5) { Box = Composer.AnyBox };
+    }
+    const double BaseReachM = 32;
+
+    Sitter? OfPerson(ColonySnapshot s, int index)
+    {
+        for (int i = 0; i < s.Colonists.Count && i < _crew.Drawn.Length; i++)
+            if (s.Colonists[i].Index == index) return new Sitter(_crew.Drawn[i], 1.1f, 1.8f) { Who = i };
+        return null;
+    }
+
+    Sitter? OfChild(ColonySnapshot s, Waiting w)
+    {
+        for (int i = 0; i < s.Colonists.Count && i < _crew.Drawn.Length; i++)
+            if (s.Colonists[i] is { Alive: true, Outside: false } c && c.Name == w.E?.What) return new Sitter(_crew.Drawn[i], 1.6f, 1f) { Who = i, Box = s.Buildings.ToList().FindIndex(b => b.Id == c.AtId) };
+        return null;
+    }
+
+    /// <summary>The next of the people out on foot, one a look.</summary>
+    Sitter? OfWalker(ColonySnapshot s, Waiting w)
+    {
+        int n = Math.Min(s.Colonists.Count, _crew.Drawn.Length);
+        for (int k = 0; k < n; k++)
+        {
+            int i = w.Turn++ % n;
+            var c = s.Colonists[i];
+            if (c.Alive && c.Outside && c.Doing != CrewDoing.Driving && !_locks.Hidden(c)) return new Sitter(_crew.Drawn[i], 1.1f, 1.8f) { Who = i };
+        }
+        return null;
+    }
+
+    static Sitter OfRover(VehicleSnap v, double now)
+    {
+        var at = VehicleLayer.WorldOf(v, now);
+        return new Sitter(at.Origin, (float)v.LengthM * 0.6f, 2.2f) { Front = Mathf.Atan2(at.Basis.X.X, at.Basis.X.Z) };
+    }
+
+    /// <summary>
+    /// The picture. Within this one frame the scene is set for the hidden camera (its own haze, shadows and roofs, everybody near it drawn in full,
+    /// the player's marks put away), drawn once off the screen, and put back; the window is drawn after this as ever.
+    /// </summary>
+    void TakePhoto(Waiting w, Framing f, ColonySnapshot s, double now)
+    {
+        var shot = w.M.Shot;
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        var away = new List<Node3D> { _scout, _siteMarks, _marker, _marks, _ghost, _nameTag }.Where(n => n.Visible).ToList();
+        foreach (var n in away) n.Visible = false;
+        bool cut = _buildings.Cutaway;
+        var cam = _rig.Camera;
+        var (stood, lens) = (cam.GlobalTransform, cam.Fov);
+        float seenFrom = f.Pose.Distance * Mathf.Tan(Mathf.DegToRad(f.Pose.FovDeg) / 2) / Mathf.Tan(Mathf.DegToRad(CameraRig.FreeFovDeg) / 2);
+
+        _eye.Aim(f.Pose, (float)shot.Blur);
+        (cam.GlobalTransform, cam.Fov) = (_eye.Camera.GlobalTransform, f.Pose.FovDeg);   // the layers ask it who is near
+        if (cut != shot.RoofsOff) _buildings.SetCutaway(shot.RoofsOff);
+        SceneFor(_eye.Camera, f.Pose.Focus, seenFrom, null);
+        if (f.Posed is { } line) { _cast.Stand(line, s.Colonists); _crew.Visible = false; }
+
+        string file = string.Create(Inv, $"{s.Sol:0000.000}-{w.M.Id}.jpg");
+        var print = Describe(w, f, s, file);
+        w.Tries++;
+        _eye.Take(Path.Combine(_book!.Folder, file), wrong => Developed(w, print, wrong));
+
+        _cast.Visible = false; _crew.Visible = true;
+        (cam.GlobalTransform, cam.Fov) = (stood, lens);
+        if (cut != shot.RoofsOff) _buildings.SetCutaway(cut);
+        SceneFor(cam, _rig.Focus, _rig.ViewDistance, PickedVehicle);
+        foreach (var n in away) n.Visible = true;
+        AlbumSays(string.Format(Inv, "{0}: taken at sol {1:0.000}, {2:00.0} h, score {3:0.00}, sun {4:0}, {5} in it, {6:0.0} ms", w.M.Id, s.Sol, s.LocalHour, f.Score, s.SunElevationDeg, print.People.Count,
+            (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency));
+
+        void SceneFor(Camera3D from, Vector3 focus, float viewM, string? picked)
+        {
+            _world.Haze(viewM);
+            _world.ShadowReach(viewM);
+            SeenMesh.Look(from, _world.ShadowPerM);
+            _buildings.See(); _locks.See();
+            _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, focus, viewM, _world.Night, _buildings.Cutaway, 0);
+            _vehicles.Draw(s, now, picked, picked != null ? _route : null, picked != null ? _routeCost : null);
+        }
+    }
+
+    /// <summary>What goes under the print: who is in it, HALE-9's words, and where the camera stood.</summary>
+    Print Describe(Waiting w, Framing f, ColonySnapshot s, string file)
+    {
+        var people = f.People.Select(i => s.Colonists[i].Name).ToList();
+        var rover = w.M.About.Contains("rover") ? s.Vehicles.Where(v => v.Aboard).OrderByDescending(AwayKm).FirstOrDefault() : null;
+        if (rover?.DriverName is { } at) people = new List<string> { at }.Concat(rover.RiderNames).Distinct().ToList();
+        var words = Deck.PhotoWords(s, w.M, new PhotoFacts(people, s.Buildings.FirstOrDefault(b => b.Id == w.Event)?.Name ?? "", w.E?.What ?? "",
+            w.E is { Kind: LogKind.Death } d ? d.What : "", w.M.Posed != null ? people.Count : s.Colonists.Count(c => c.Alive), rover != null ? AwayKm(rover) : 0), _prints.Count(p => p.Moment == w.M.Id));
+        var last = s.Log.Count > 0 ? s.Log[^1] : null;
+        return new Print(file, w.M.Id, s.Sol, Deck.PhotoWhen(s), words.Title, words.Line, people, w.M.Keep,
+            f.Pose.Focus.X, f.Pose.Focus.Y, f.Pose.Focus.Z, f.Pose.Distance, f.Pose.YawDeg, f.Pose.PitchDeg, f.Pose.FovDeg)
+        {
+            LogKind = w.E != null ? (int)w.E.Kind : -1, LogSol = w.E?.Sol ?? -1, LastKind = last != null ? (int)last.Kind : -1, LastSol = last?.Sol ?? -1,
+        };
+    }
+
+    void Developed(Waiting w, Print print, string? wrong)
+    {
+        if (_book == null || !IsInsideTree()) return;
+        if (wrong != null)
+        {
+            // another side, or the same moment in another light
+            AlbumSays($"{w.M.Id}: thrown away, {wrong}");
+            if (w.Tries >= AlbumGoes.Tries) { w.Tries = 0; w.NotBefore = _live.Latest.Sol + AlbumGoes.GapH * HourSols; }
+            return;
+        }
+        _waiting.Remove(w);
+        _book.Add(print, _live.Latest);
+        _prints = _book.Of(_live.Latest);
+        PrintArrived(print);
+    }
+
+    void AlbumSays(string line) { if (AlbumCheck || _args.ContainsKey("album-log")) GD.Print("album: " + line); }
+
+    // ---- --album-check DIR (Main): the colony is run on by hand until its newest log line has its picture; the window itself is not drawn
+    bool AlbumCheck => _args.ContainsKey("album-check");
+    public bool AlbumIdle => _book == null || _waiting.Count == 0 && !_eye.Busy;
+    public void AlbumStep(double sols) { if (!_eye.Busy) _live.SkipTo(_live.Latest.Sol + sols); }
+    public string AlbumWaits => string.Join(", ", _waiting.Select(w => w.M.Id));
+
+    /// <summary>A new print is in the album.</summary>
+    void PrintArrived(Print p) { }
+}

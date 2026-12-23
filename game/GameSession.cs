@@ -371,7 +371,8 @@ public partial class GameSession : Node3D
             _speedIndex = 0;
         }
         SetSpeed(_speedIndex);
-        if (!_backdrop)
+        OpenAlbum(s);
+        if (!_backdrop && !AlbumCheck)
         {
             _live.Start();
             var live = _live;
@@ -816,6 +817,7 @@ public partial class GameSession : Node3D
             SayOrderEnds(s);
             SayGoalsMet(s);
             SayFinds(s);
+            AlbumSee(s);
             // the colony is gone: the end screen, once, with the clock stopped (Look at the colony closes it; the bodies stay)
             if (!_endShown && !Frozen && Deck.ColonyLost(s)) { _endShown = true; SetSpeed(0); _end.Show(Deck.End(s)); }
         }
@@ -885,6 +887,8 @@ public partial class GameSession : Node3D
             if (_args.ContainsKey("lessons") && _opening is not { Playing: true }) Lessons(s);
         }
         FrameTimes.Mark("console");
+        AlbumLook(s, now);
+        FrameTimes.Mark("album");
         if (_live.LastAutosave is { } auto && auto.Sol != _autosaveSeen)
         {
             _autosaveSeen = auto.Sol;

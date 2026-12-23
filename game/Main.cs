@@ -66,7 +66,8 @@ public partial class Main : Node3D
         bool direct = screen.StartsWith("pause", StringComparison.Ordinal)
             || (screen.Length == 0 && new[] { "play", "tight", "crew", "skip-to", "load", "scenario", "frame-times" }.Any(_args.ContainsKey))
             || (screen.Length == 0 && _shot != null && !_args.ContainsKey("press"));   // a plain --shot is of the game; with --press it starts at the menu
-        if (_args.TryGetValue("load", out var slot)) LoadSlot(slot);
+        if (_args.TryGetValue("album-check", out var saves)) AlbumCheck(saves);
+        else if (_args.TryGetValue("load", out var slot)) LoadSlot(slot);
         else if (direct) StartNew(_args.ContainsKey("tight"), _args.TryGetValue("crew", out var c) ? int.Parse(c, Inv) : 0, _args,
             _args.TryGetValue("speed", out var sp) ? Math.Clamp(int.Parse(sp, Inv), 0, 4) : _shot != null ? 0 : 1);
         else ShowStart();
@@ -208,6 +209,29 @@ public partial class Main : Node3D
     /// <summary>The start's scenario file; --scenario NAME (a file in data/scenarios, e.g. dev_food) picks a dev look instead.</summary>
     string Scenario(bool tight) => Path.Combine(_dataDir, "scenarios",
         _args.TryGetValue("scenario", out var sc) && sc.Length > 0 ? (sc.EndsWith(".json", StringComparison.Ordinal) ? sc : sc + ".json") : tight ? "start_tight.json" : "start_4crew.json");
+
+    /// <summary>--album-check DIR: every save in DIR (Runner --save-moments makes them, one at each line of the colony's log) is loaded in
+    /// turn and run on until HALE-9 has its picture or gives up; the album is under --saves. The window itself is not drawn. --only TEXT: just
+    /// the saves with that in their name.</summary>
+    async void AlbumCheck(string dir)
+    {
+        var files = Directory.GetFiles(dir, "*.mcsave").OrderBy(f => f, StringComparer.Ordinal).ToList();
+        _inGame = true;
+        for (int i = 0; i < files.Count; i++)
+        {
+            string name = Path.GetFileNameWithoutExtension(files[i]);
+            if (_args.TryGetValue("only", out var only) && !only.Split(',').Any(o => name.Contains(o, StringComparison.Ordinal))) continue;
+            Replace(new GameSession(ColonyHost.LoadSave(_dataDir, files[i]), _args, _slots.PathOf(SaveSlots.Autosave), 1));
+            RenderingServer.ViewportSetActive(GetTree().Root.GetViewportRid(), false);
+            if (!_session!.AlbumIdle) GD.Print($"album check: {name}: {_session.AlbumWaits}");
+            while (!_session.AlbumIdle)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                _session.AlbumStep(0.005);
+            }
+        }
+        GetTree().Quit();
+    }
 
     public override void _Process(double delta)
     {

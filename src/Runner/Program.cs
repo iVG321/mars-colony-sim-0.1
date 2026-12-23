@@ -20,7 +20,7 @@ public static class Program
     internal static double PaceMs;
     /// <summary>--save-for: depot lines the hint player saves up for, in order. Until each is bought it buys nothing else off the depot.</summary>
     internal static readonly List<string> SaveFor = new();
-    internal static string? SaveTo;
+    internal static string? SaveTo, SaveMoments;
     internal static ulong? MapSeed;
 
     /// <summary>One line on the map a run stands on: its seed, the bake's cost and how rough it is.</summary>
@@ -61,6 +61,7 @@ public static class Program
                 case "--trace-sites": traceSites = true; break; // every sim hour while a site stands: kit, work, crew, the why
                 case "--needs-at": needsAt.AddRange(args[++i].Split(',').Select(x => double.Parse(x, Inv))); break; // sol[,sol...]: HALE-9's line and what needs you, on the game's own forecast (spine.json forecast)
                 case "--save-to": SaveTo = args[++i]; break; // write the colony to this file at the run's end (the game loads it with --saves DIR --load NAME)
+                case "--save-moments": SaveMoments = args[++i]; break; // write the colony to this folder every time its log gets a new line (the photo album is tried out on these: the game's --album-check DIR)
                 case "--pace-ms": PaceMs = double.Parse(args[++i], Inv); break; // after the drive bot sends routes, run 2 h of ticks at this wall pace (100 = 10x) and report the worst tick
                 case "--drive": Drive = true; break; // vehicles get a survey route every morning (DriveBot.cs)
                 case "--drive-check": DriveCheckSol = double.Parse(args[++i], Inv); Drive = true; break; // at that sol: save, load, run both an hour, compare
@@ -269,6 +270,7 @@ public static class Program
         Console.WriteLine($"{host.Scenario.Name}: {host.CrewCount} colonists, {host.BuildingCount} buildings, {sols} sols, tick {host.TickS} s");
         int nextReportSol = 0;
         double lastHour = host.Snapshot().LocalHour;
+        LogSnap? lastLine = null;
         var sw = Stopwatch.StartNew();
         double forecastMs = 0;
         int nextLine = 0;
@@ -300,6 +302,12 @@ public static class Program
             if (paceLeft > 0) { paceLeft--; double rest = PaceMs - Stopwatch.GetElapsedTime(stepT0).TotalMilliseconds; if (rest > 0) Thread.Sleep(TimeSpan.FromMilliseconds(rest)); }
             var tickSnap = host.Snapshot();
             var snapHour = tickSnap.LocalHour;
+            if (SaveMoments != null && tickSnap.Log.Count > 0 && !ReferenceEquals(tickSnap.Log[^1], lastLine))
+            {
+                lastLine = tickSnap.Log[^1];
+                Directory.CreateDirectory(SaveMoments);
+                host.Save(Path.Combine(SaveMoments, string.Format(Inv, "{0:000.000}-{1}.mcsave", tickSnap.Sol, lastLine.Kind)));
+            }
             if (Math.Floor(snapHour) != Math.Floor(lastHour) || t == total - 1)
             {
                 stormCheck.Sample(tickSnap, t == total - 1);   // the tick's own snapshot: a second one an hour cost 0.25 ms/tick at 1000 crew
