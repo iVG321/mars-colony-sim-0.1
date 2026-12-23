@@ -1,3 +1,4 @@
+using MarsColony.Data;
 using MarsColony.Snapshot;
 using MarsColony.View.Models;
 using Model = MarsColony.View.Models.Model;
@@ -17,5 +18,14 @@ public sealed partial class BuildingLayer
         foreach (var set in _kinds.Values)
             for (int k = 0; k < set.Buildings.Count; k++)
                 if (set.Buildings[k] < s.Buildings.Count) Array.Copy(set.State, k * 4, into, set.Buildings[k] * 3, 3);
+    }
+
+    /// <summary>One building alone with its roof off, for a picture.</summary>
+    public static Node3D Open(BuildingDef def, GameData data, Vector3 at)
+    {
+        var model = ModelOf(def, data);
+        var root = Lone(model, at);
+        for (int i = 0; i < model.Parts.Count; i++) if (!UpgradeLayer.Shows(model.Parts[i], true, false)) root.GetChild<Node3D>(i).Visible = false;
+        return root;
     }
 }

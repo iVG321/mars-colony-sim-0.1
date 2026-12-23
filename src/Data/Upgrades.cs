@@ -57,7 +57,7 @@ public sealed class UpgradeDef
     /// <summary>HALE-9's line when he offers it ({building} is the building's name).</summary>
     public string Hale { get; init; } = "";
     /// <summary>What it looks like on the building (the view reads it, the sim never does).</summary>
-    public UpgradeLook? Look { get; init; }
+    public required UpgradeLook Look { get; init; }
     /// <summary>Its place in the file: what fits are kept in order by.</summary>
     public int Order { get; init; }
 
@@ -192,9 +192,10 @@ public static partial class Loader
                 Fits = Names(e, "fits"), Blurb = Text("blurb"), Group = e.TryGetProperty("group", out var gr) ? gr.GetString() : null, Unlock = Str(e, "unlock"),
                 Cost = ParseCost("upgrade " + id, e), Gives = Changes("gives"), Costs = Changes("costs"), With = Changes("with"),
                 Helps = Names(e, "helps"), NotIn = Names(e, "not_in"), Hale = Text("hale"), Order = ups.Count,
-                Look = e.TryGetProperty("look", out var lo) ? new UpgradeLook(Str(lo, "model"), Num(lo, "per_min", 0), lo.GetProperty("on").EnumerateObject().ToDictionary(o => o.Name, o => (IReadOnlyDictionary<string, double>)Numbers(o.Value))) : null,
+                Look = !e.TryGetProperty("look", out var lo) ? throw new DataException($"{path}: {id} has no look")
+                    : new UpgradeLook(Str(lo, "model"), Num(lo, "per_min", 0), lo.GetProperty("on").EnumerateObject().ToDictionary(o => o.Name, o => (IReadOnlyDictionary<string, double>)Numbers(o.Value))),
             };
-            if (u.Look != null && u.Fits.FirstOrDefault(k => !u.Look.On.ContainsKey(k)) is { } bare) throw new DataException($"{path}: {id}: its look says nothing of where it goes on '{bare}'");
+            if (u.Fits.FirstOrDefault(k => !u.Look.On.ContainsKey(k)) is { } bare) throw new DataException($"{path}: {id}: its look does not say where it goes on '{bare}'");
             if (u.Fits.Count == 0 || u.Gives.Count == 0) throw new DataException($"{path}: {id}: needs fits and gives");
             if (u.Global == u.Costs.Count > 0) throw new DataException($"{path}: {id}: " + (u.Global ? "one for a kind is only better: no costs" : "one for a building is a trade: it needs costs"));
             if (u.Helps.Concat(u.NotIn).FirstOrDefault(h => !HintsDef.Troubles.Contains(h)) is { } odd) throw new DataException($"{path}: {id}: '{odd}' is no trouble HALE-9 knows ({string.Join(", ", HintsDef.Troubles)})");

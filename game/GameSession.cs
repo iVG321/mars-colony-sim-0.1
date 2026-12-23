@@ -102,13 +102,14 @@ public partial class GameSession : Node3D
         var spot = new Vector3(_rect.End.X + 38, 0, -(_rect.Position.Y - 38));   // on the flat zone
         Node3D node;
         var built = kind.Split('@');   // KIND@25: a quarter built, as its site looks then
-        var fitted = built[0].Split('+');   // KIND+UPGRADE+UPGRADE: with those fitted to it
+        var fitted = built[0].Split('+');   // KIND+UPGRADE+UPGRADE: with those fitted to it; KIND!: with its roof off
+        bool open = fitted[0].EndsWith('!'); fitted[0] = fitted[0].TrimEnd('!');
         var a = fitted[0].Split(',');   // KIND[,X,Z,SIZE[,UP]]: one corner of a wide one (a pad's charger, not its long lane)
         float share = built.Length > 1 ? float.Parse(built[1], Inv) / 100 : 1;
         if (_data.Buildings.TryGetValue(kind = a[0], out var def))
         {
-            node = BuildingLayer.Lone(def, _data, spot, fitted.Length > 1 ? 1 : share);
-            UpgradeLayer.Lone(node, kind, fitted[1..], _data, share);
+            node = open ? BuildingLayer.Open(def, _data, spot) : BuildingLayer.Lone(def, _data, spot, fitted.Length > 1 ? 1 : share);
+            UpgradeLayer.Lone(node, kind, fitted[1..], _data, share, open);
         }
         else if (kind == "lander") node = BuildingLayer.Lone(Models.Models.Lander(), spot);
         else if (_data.Vehicles.TryGetValue(kind, out var rover)) { node = _vehicles.Portrait(rover); node.Transform = new Transform3D(new Basis(Vector3.Up, 0.5f + Mathf.Pi), spot); }
@@ -288,6 +289,7 @@ public partial class GameSession : Node3D
         _crates = new CrateLayer();
         _crates.Setup(_data);
         AddChild(_crates);
+        UpgradeLayer.Check(_data);
         _upgradeMarks = new UpgradeLayer();
         AddChild(_upgradeMarks);
         _ships = new ShipLayer();

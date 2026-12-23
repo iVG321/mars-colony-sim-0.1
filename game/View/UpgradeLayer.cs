@@ -34,6 +34,9 @@ public sealed partial class UpgradeLayer : Node3D
     int _shown;
     const float WindUpS = 2.5f, SeenHighM = 6;
 
+    /// <summary>Names in the data the view does not know stop the game at its start, not when the first is fitted.</summary>
+    public static void Check(GameData data) { foreach (var u in data.Upgrades.Values) Models.Models.CheckLook(u); }
+
     static UpgradeModel LookOf(UpgradeDef u, string kind, GameData data)
     {
         if (Looks.TryGetValue((u.Id, kind), out var look)) return look;
@@ -112,11 +115,10 @@ public sealed partial class UpgradeLayer : Node3D
         }
         void Put(UpgradeDef u, int host, int job)
         {
-            if (u.Look == null) return;
             string kind = s.Buildings[host].Kind;
             var key = (u.Id, kind, job >= 0);
             if (!_sets.TryGetValue(key, out var set))
-                _sets[key] = set = new Fitted { Look = LookOf(u, kind, data), PerS = (float)(u.Look?.PerMin ?? 0) / 60, Site = job >= 0, Sealed = data.Buildings[kind].Special?.Kind == "airlock" };
+                _sets[key] = set = new Fitted { Look = LookOf(u, kind, data), PerS = (float)u.Look.PerMin / 60, Site = job >= 0, Sealed = data.Buildings[kind].Special?.Kind == "airlock" };
             set.At.Add((host, job));
         }
         foreach (var ((upgrade, _, site), set) in _sets)
@@ -181,7 +183,7 @@ public sealed partial class UpgradeLayer : Node3D
         }
     }
 
-    static bool Shows(ModelPart part, bool cut, bool site) => site || (part.Layer == PartLayer.Floor ? cut : !(cut && (part.InRoof || part.Layer is PartLayer.Roof or PartLayer.RoofTrim)));
+    internal static bool Shows(ModelPart part, bool cut, bool site) => site || (part.Layer == PartLayer.Floor ? cut : !(cut && (part.InRoof || part.Layer is PartLayer.Roof or PartLayer.RoofTrim)));
 
     static void Turn(Fitted set, int k, float own)
     {
@@ -199,8 +201,8 @@ public sealed partial class UpgradeLayer : Node3D
         buf[o + 8] = b.Column0.Z; buf[o + 9] = b.Column1.Z; buf[o + 10] = b.Column2.Z; buf[o + 11] = xf.Origin.Z;
     }
 
-    /// <summary>One building's upgrades beside its lone model, for a picture (--thumb KIND+UPGRADE+UPGRADE[@built percent]); roof off shows what is inside.</summary>
-    public static void Lone(Node3D root, string kind, IEnumerable<string> upgrades, GameData data, float built)
+    /// <summary>One building's upgrades beside its lone model, for a picture (--thumb KIND[!]+UPGRADE+UPGRADE[@built percent]); cut: with its roof off.</summary>
+    public static void Lone(Node3D root, string kind, IEnumerable<string> upgrades, GameData data, float built, bool cut)
     {
         foreach (var id in upgrades)
         {
@@ -211,7 +213,7 @@ public sealed partial class UpgradeLayer : Node3D
             foreach (var part in look.Still.Parts.Concat(look.Moves.Select(m => m.Part)))
             {
                 int move = i++ - look.Still.Parts.Count;
-                if (!Shows(part, false, false)) continue;
+                if (!Shows(part, cut, false)) continue;
                 var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh, InstanceCount = 1 };
                 mm.SetInstanceTransform(0, move < 0 ? part.At : pose[move]);
                 mm.SetInstanceCustomData(0, new Color(1, 1, built < 1 ? built : 0, 0));
