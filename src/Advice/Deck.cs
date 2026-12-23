@@ -744,7 +744,8 @@ public static partial class Deck
         if (f.AirCell == "o2" && f.AirSols is { } at) return new DeckRow($"{(O2Made(f) < f.BreathedKgSol ? "The crew breathe more than is made" : "Enough is made today, but not for long")}:\nthe air lasts {Sols(at)}.", "", Tone.Warning);
         bool empty = !st.TryGetValue(O2Tank, out var x) || x.Level < 0.5;   // reads as 0 kg
         if (O2Made(f) >= f.BreathedKgSol * 0.98) return empty ? new DeckRow("Empty is normal: the generators\nmake what the crew breathe.", "", Tone.Good) : null;
-        return new DeckRow($"The crew breathe more than is made now{(empty ? "" : ",\nthe tanks give the rest")}: the air lasts\npast {Math.Floor(f.AirSols ?? f.HorizonSols):0} sols.", "");
+        // a CO₂ clock says nothing about how long the O₂ lasts: the CO₂ cell carries it
+        return new DeckRow($"The crew breathe more than is made now{(empty ? "" : ",\nthe tanks give the rest")}{(f.AirSols == null ? $": the air lasts\npast {f.HorizonSols:0} sols." : ":\nCO₂ runs out of room before O₂ does.")}", "");
     }
 
     static Dictionary<string, StoreSnap> Stores(ColonySnapshot s)

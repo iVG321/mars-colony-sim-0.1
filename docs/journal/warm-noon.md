@@ -45,7 +45,8 @@ Ivo: "i couldnt figure out where to see my o2 storage in KG. Only cabin o2 press
 
 - The CABIN O₂ hover has "O₂ in tanks 0 kg of 40 kg", O₂ made and O₂ breathed, and a sentence under them:
   "Empty is normal: the generators make what the crew breathe" only when the tanks are empty, the making covers the breathing and the forecast
-  sees no trouble. When the tanks give the rest, or the air runs out, it says so and how long the air lasts.
+  sees no trouble. When the tanks give the rest, or the air runs out, it says so and how long the air lasts. When CO₂ is what runs out first it gives no time for
+  the O₂ (review: "the air lasts past 2 sols" under CABIN O₂ read as the O₂ ending).
 - The Colony tab, Stores: "O₂ in tanks" beside the buffer gas (`cell` in `resources.json`, renamed from "Bottled O2"). The column has five lines, so
   clean and dirty water share one, "Water (dirty) 615 (0) kg". With a composter its row is the sixth and under "+1 more", as before.
 - Made and used, a sol: water, food, buffer gas and spare parts too. They are the forecast's first sol (`SolFlows`), so they stand still; for spare parts
