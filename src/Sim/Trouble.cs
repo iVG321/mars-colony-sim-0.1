@@ -13,7 +13,7 @@ public sealed partial class Colony
 {
     const ulong DrawStorm = 1, DrawFlare = 2, DrawStrike = 3, DrawPerson = 4;
 
-    [NotSaved] bool _sealed;   // a forecast's copy: no event comes in it that has not been announced
+    [NotSaved] bool _sealed;   // a forecast's copy: no event comes in it that has not been announced, and it has no host to ask Earth
 
     /// <summary>Number k of event n of a kind: uniform in [0, 1), the same whenever it is asked.</summary>
     double Draw(ulong kind, int n, ulong k)
@@ -29,6 +29,7 @@ public sealed partial class Colony
     public Colony CloneAhead()
     {
         var c = new Colony(this) { _sealed = true };
+        c.Plan.DropVerdicts();
         if (c.StormSecret) { c._stStartS = c._stStartS[..^1]; c._stPeak = c._stPeak[..^1]; c._stHoldS = c._stHoldS[..^1]; }
         if (M.Data.Events.Flares != null && c.FlareSecret) { c._flStartS = c._flStartS[..^1]; c._flPower = c._flPower[..^1]; }
         return c;

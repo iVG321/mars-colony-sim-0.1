@@ -17,6 +17,8 @@ public sealed class ColonyHost
     readonly Colony _colony;
     readonly string _scenarioFile;   // the file name in data/scenarios, written into saves
     readonly int _crewTarget;
+    readonly List<CheckAsk> _asks = new();                               // scratch
+    readonly List<(CheckAsk Ask, Task<VerdictOrder> Answer)> _checks = new(); // Earth is thinking: the copies running now
 
     public GameData Data { get; }
     public ScenarioDef Scenario { get; }
@@ -134,28 +136,56 @@ public sealed class ColonyHost
     {
         for (int i = 0; i < ticks; i++)
         {
-            // Earth's word on the manifest's seats, at the launch: a forecast on a copy with them landed now, given as an order before the
-            // step that launches (deterministic: the same state gives the same verdict on every machine and every run)
-            if (_colony.SeatVerdictDue)
-            {
-                int seats = _colony.ManifestSeats;
-                var (ok, why) = Forecaster.PrepareSeats(_colony, seats, Data.Earth.SeatCheckSols, Data.Crew.Need("co2_danger_kpa"), Data.Earth.CheckCrewSols)();
-                _colony.Plan.Give(new SeatVerdictOrder(seats, ok, why));
-            }
-            // a crew ship's landing: the same check, on a copy with its crew landed now (one ship a step)
-            if (_colony.LandingVerdictDue is var ship and >= 0)
-            {
-                var (ok, why) = Forecaster.PrepareLanding(_colony, ship, Data.Earth.LandingCheckSols, Data.Crew.Need("co2_danger_kpa"), Data.Earth.CheckCrewSols)();
-                _colony.Plan.Give(new LandVerdictOrder(ship, ok, why));
-            }
-            // a couple would have a child: the same check, on a copy with it and every baby on the way landed now
-            if (_colony.BirthVerdictDue)
-            {
-                var (ok, why) = Forecaster.PrepareBirth(_colony, Data.People.Num("birth_check_sols"), Data.Crew.Need("co2_danger_kpa"), Data.Earth.CheckCrewSols)();
-                _colony.Plan.Give(new BirthVerdictOrder(ok, why));
-            }
+            AskEarth();
             _colony.Step();
         }
+    }
+
+    /// <summary>Earth's word (Sim/Checks.cs): starts the copies for the questions just asked on other threads, and gives the answers the coming
+    /// step needs. A copy still running then is waited for: the answer never depends on how fast this machine is.</summary>
+    void AskEarth()
+    {
+        _asks.Clear();
+        _colony.ChecksWanted(_asks);
+        foreach (var a in _asks)
+            if (!_checks.Exists(c => c.Ask.Kind == a.Kind && c.Ask.Which == a.Which)) _checks.Add((a, Think(a)));
+        for (int k = 0; k < _checks.Count;)
+        {
+            if (_checks[k].Ask.AnswerS > _colony.TimeS + _colony.TickS) { k++; continue; }
+            _colony.Plan.Give(_checks[k].Answer.GetAwaiter().GetResult());
+            _checks.RemoveAt(k);
+        }
+    }
+
+    /// <summary>The copy is taken here, with the seats, the ship's crew or the child landed in it now; it runs on a pool thread.</summary>
+    Task<VerdictOrder> Think(CheckAsk a)
+    {
+        double co2 = Data.Crew.Need("co2_danger_kpa"), cap = Data.Earth.CheckCrewSols;
+        var job = a.Kind switch
+        {
+            CheckKind.Seats => Forecaster.PrepareSeats(_colony, a.Which, Data.Earth.SeatCheckSols, co2, cap),
+            CheckKind.Landing => Forecaster.PrepareLanding(_colony, a.Which, Data.Earth.LandingCheckSols, co2, cap),
+            _ => Forecaster.PrepareBirth(_colony, Data.People.Num("birth_check_sols"), co2, cap),
+        };
+        return Task.Run<VerdictOrder>(() =>
+        {
+            var (ok, why) = job();
+            return a.Kind switch
+            {
+                CheckKind.Seats => new SeatVerdictOrder(a.Which, ok, why, a.AnswerS),
+                CheckKind.Landing => new LandVerdictOrder(a.Which, ok, why, a.AnswerS),
+                _ => new BirthVerdictOrder(ok, why, a.AnswerS),
+            };
+        });
+    }
+
+    /// <summary>A copy of the colony to save. The job puts the answers Earth is still thinking about into its plan (they wait there for their
+    /// time), so a loaded colony hears the same word as one that never saved. It may wait for them: not for the sim thread.</summary>
+    (Colony Copy, Action Settle) CopyToSave()
+    {
+        var copy = _colony.Clone();
+        var open = _checks.Select(c => c.Answer).ToArray();
+        return (copy, () => { foreach (var a in open) copy.Plan.Give(a.GetAwaiter().GetResult()); });
     }
 
     public ColonySnapshot Snapshot() => _colony.Snapshot();
@@ -245,12 +275,13 @@ public sealed class ColonyHost
     public Func<string, SaveCost> PrepareSave()
     {
         long t0 = Stopwatch.GetTimestamp();
-        var copy = _colony.Clone();
+        var (copy, settle) = CopyToSave();
         double copyMs = Ms(t0);
         string scenarioFile = _scenarioFile, scenarioName = Scenario.Name;
         int crewTarget = _crewTarget;
         return path =>
         {
+            settle();
             long w0 = Stopwatch.GetTimestamp();
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
             string temp = path + ".tmp";
@@ -309,13 +340,20 @@ public sealed class ColonyHost
     public ColonyHost SaveAndReload()
     {
         using var ms = new MemoryStream();
-        _colony.Save(ms, _scenarioFile, Scenario.Name, _crewTarget);
+        var (copy, settle) = CopyToSave();
+        settle();
+        copy.Save(ms, _scenarioFile, Scenario.Name, _crewTarget);
         ms.Position = 0;
         return new ColonyHost(Data, Scenario, Colony.Load(Data, Scenario, ms), _scenarioFile, _crewTarget);
     }
 
     /// <summary>The whole saved state as bytes (no time stamp): equal bytes, equal colonies.</summary>
-    public byte[] StateBytes() => _colony.StateBytes();
+    public byte[] StateBytes()
+    {
+        var (copy, settle) = CopyToSave();
+        settle();
+        return copy.StateBytes();
+    }
 
     static double Ms(long t0) => (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
 }

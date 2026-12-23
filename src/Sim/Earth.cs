@@ -47,7 +47,6 @@ public sealed partial class Colony
     long _earthHour = -1;
 
     [NotSaved] EarthDef _e = null!;
-    [NotSaved] int _bunksFreeAtInputs;           // scratch: free bunks when this tick's orders were taken (the host asked Earth before it)
 
     void InitEarth()
     {
@@ -145,38 +144,13 @@ public sealed partial class Colony
         }
     }
 
-    /// <summary>Earth's verdict on the manifest's seats is due: the next step crosses the launch and no verdict from the last sol holds for this seat count.</summary>
-    public bool SeatVerdictDue => _time + M.Dt >= LaunchS(_window) && ManifestSeats > 0 && !LaunchHeldByParked
-        && (_seatFor != ManifestSeats || _seatAtS < LaunchS(_window) - M.SolS);
-
-    void TakeSeatVerdict(SeatVerdictOrder v) { _seatFor = v.Seats; _seatOk = v.Ok; _seatWhy = v.Why; _seatAtS = _time; }
-
     /// <summary>For Earth's seat and landing checks: why the colony has no bunks for this many more now, or null. The rest (air, water,
     /// food for everyone) is the forecast's to say, on a copy with them landed.</summary>
     public string? SeatRoom(int seats) => NoBunks(0, seats);
 
-    /// <summary>A crew ship whose landing check is due before the next step: its time has come (or it waits in orbit), its bunks are
-    /// free, and Earth's last word on it is older than the recheck; -1 if none.</summary>
-    public int LandingVerdictDue
-    {
-        get
-        {
-            double t = _time + M.Dt;
-            for (int s = 0; s < _shState.Length; s++)
-                if (_shState[s] != ShipDown && _shSeats[s] > 0 && t >= _shLandS[s] && !VerdictFresh(s, t) && NoBunks(0, _shSeats[s]) == null) return s;
-            return -1;
-        }
-    }
-
     public int ShipSeats(int s) => _shSeats[s];
 
     bool VerdictFresh(int s, double t) => _shVerAt[s] >= 0 && t - _shVerAt[s] < _e.LandingRecheckS;
-
-    void TakeLandVerdict(LandVerdictOrder v)
-    {
-        if (v.Ship < 0 || v.Ship >= _shState.Length) return;
-        _shVerOk[v.Ship] = v.Ok; _shVerWhy[v.Ship] = v.Why; _shVerAt[v.Ship] = _time;
-    }
 
     /// <summary>For the landing check on a copy only: this ship's crew (and its cargo, if still aboard) come down now.</summary>
     public void LandShipForCheck(int s)
@@ -287,8 +261,8 @@ public sealed partial class Colony
             // the crew: free built bunks, then Earth's word on a copy with them landed (a copy has no host: past the recheck, bunks alone)
             string? why = NoBunks(site, _shSeats[s]);
             if (why == null && VerdictFresh(s, t) && !_shVerOk[s]) why = _shVerWhy[s];
-            // bunks freed inside this tick (a death): the host had no chance to ask Earth yet; it asks before the next
-            else if (why == null && !VerdictFresh(s, t) && _bunksFreeAtInputs < _shSeats[s]) why = "waiting for Earth's word";
+            // bunks that came free since: Earth has been asked and thinks it over (Checks.cs)
+            else if (why == null && !VerdictFresh(s, t) && !_sealed) why = "waiting for Earth's word";
             bool suppliesOut = _shState[s] == ShipParked && t - _shParkS[s] >= _e.OrbitSuppliesS;
             if (why != null && !suppliesOut)
             {
