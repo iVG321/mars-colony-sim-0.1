@@ -370,7 +370,8 @@ public partial class GameSession : Node3D
             _speedIndex = 0;
         }
         SetSpeed(_speedIndex);
-        if (!_backdrop)
+        OpenAlbum(s);
+        if (!_backdrop && !AlbumCheck)
         {
             _live.Start();
             var live = _live;
@@ -507,6 +508,7 @@ public partial class GameSession : Node3D
             case "roofs": _roofsPinned = true; _buildings.SetCutaway(!_buildings.Cutaway); break;
             case "camera": _rig.NextPreset(); break;   // the old game's Tab: isometric, top-down
             case "fit": Frame("colony"); break;
+            case "album": AlbumOpen(null); break;
             case "tech":
                 if (_hud.Tech.Open) _hud.Tech.Close(); else { StopPlacing(); _hud.Tech.Show(null); }
                 _hudDirty = true;
@@ -603,6 +605,7 @@ public partial class GameSession : Node3D
                     if (Deck.CutOff(s) is { } deaf) Said?.Invoke(deaf);
                     else _live.Order(new ManifestOrder(id[10..], delta));
                 }
+                else if (id.StartsWith("album:", StringComparison.Ordinal)) AlbumOpen(id[6..]);
                 else if (id.StartsWith("tech:", StringComparison.Ordinal)) { _hud.Tech.Show(id[5..]); _hudDirty = true; }
                 else if (id.StartsWith("switch:", StringComparison.Ordinal)) { if (s.Buildings.FirstOrDefault(x => x.Id == id[7..]) is { Switchable: true } sb) _live.Order(new SwitchOrder(sb.Id, sb.Off)); _hudDirty = true; }   // HALE-9's row: a home nobody needs shut down, or back on
                 else if (id.StartsWith("upgrade:", StringComparison.Ordinal))
@@ -855,8 +858,9 @@ public partial class GameSession : Node3D
             SayOrderEnds(s);
             SayGoalsMet(s);
             SayFinds(s);
+            AlbumSee(s);
             // the colony is gone: the end screen, once, with the clock stopped (Look at the colony closes it; the bodies stay)
-            if (!_endShown && !Frozen && Deck.ColonyLost(s)) { _endShown = true; SetSpeed(0); _end.Show(Deck.End(s)); }
+            if (!_endShown && !Frozen && Deck.ColonyLost(s)) { _endShown = true; SetSpeed(0); AlbumOnEnd(s); _end.Show(Deck.End(s)); }
         }
         FrameTimes.Mark("new snapshot");
         // the first snapshot that shows an order just given: the card's words now, the same frame (not up to HudEveryS later)
@@ -868,6 +872,7 @@ public partial class GameSession : Node3D
             _world.Apply(s);   // its sun climbs every frame, not once a tick
             _scout.Visible = _siteMarks.Visible = _labels.Visible = !_opening.Playing;   // no rings or names in the first shot
         }
+        AlbumFly(delta);
         _world.Haze(_rig.ViewDistance);
         // the clock the moving parts run on (rotors, beacons): quicker with the game's speed but never a blur, and still while it is paused
         if (!_frozen || _backdrop) _clock = (_clock + delta * (_backdrop ? 1 : Math.Min(_live.Speed, 3))) % ClockWrapS;
@@ -925,6 +930,8 @@ public partial class GameSession : Node3D
             if (_args.ContainsKey("lessons") && _opening is not { Playing: true }) Lessons(s);
         }
         FrameTimes.Mark("console");
+        AlbumLook(s, now);
+        FrameTimes.Mark("album");
         if (_live.LastAutosave is { } auto && auto.Sol != _autosaveSeen)
         {
             _autosaveSeen = auto.Sol;
@@ -1212,6 +1219,7 @@ public partial class GameSession : Node3D
     public override void _UnhandledInput(InputEvent e)
     {
         if (_frozen) return;
+        if (e is InputEventKey ak && ak.Pressed && AlbumKey(ak.Keycode)) { GetViewport().SetInputAsHandled(); return; }
         if (e is InputEventKey k && k.Pressed && !k.Echo)
         {
             switch (k.Keycode)
@@ -1252,6 +1260,7 @@ public partial class GameSession : Node3D
                 case Key.G: Press("tab:goals"); break;
                 case Key.L: Press("tab:earth"); break;
                 case Key.K: Press("tech"); break;
+                case Key.F2: Press("album"); break;
                 case Key.F1: _hud.ToggleKeys(); break;
                 case Key.F3: _hud.PerfShown = !_hud.PerfShown; break;
                 case Key.Escape:

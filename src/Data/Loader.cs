@@ -102,7 +102,7 @@ public static class Loader
             foreach (var g in earth.Goals)
                 if (g.Sites > sites.Sites.Count) throw new DataException($"earth.json goal {g.Id}: {g.Sites} sites, but expeditions.json has {sites.Sites.Count}");
             var (lessons, until) = LoadLessons(Path.Combine(dataDir, "lessons.json"), buildings);
-            return new GameData { Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
+            return new GameData { Album = LoadAlbum(Path.Combine(dataDir, "album.json"), buildings, earth), Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
                 Vehicles = vehicles, VehicleRules = vrules };
         }
         finally { foreach (var d in docs) d.Dispose(); }
@@ -647,6 +647,59 @@ public static class Loader
             list.Add(new LessonDef(Str(e, "id"), Str(e, "title"), Str(e, "text"), done) { When = when });
         }
         return (list, doc.RootElement.GetProperty("until_sol").GetProperty("value").GetDouble());
+    }
+
+    static AlbumDef LoadAlbum(string path, Dictionary<string, BuildingDef> buildings, EarthDef earth)
+    {
+        if (!File.Exists(path)) return AlbumDef.None;
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var root = doc.RootElement;
+        var u = root.GetProperty("rules");
+        static double N(JsonElement e, string k, double or) => e.TryGetProperty(k, out var x) ? x.GetDouble() : or;
+        static string[] Split(JsonElement e, string k) => Str(e, k).Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var rules = new AlbumRules
+        {
+            Width = (int)N(u, "width", 1200), Height = (int)N(u, "height", 800), Sharp = N(u, "sharp", 1), Jpg = N(u, "jpg", 0.9), MostPrints = (int)N(u, "most_prints", 60),
+            MostAlbums = (int)N(u, "most_albums", 12), LookEveryS = N(u, "look_every_s", 0.3), Tries = (int)N(u, "tries", 3), Good = N(u, "good", 0.7), Enough = N(u, "enough", 0.5),
+            GapH = N(u, "gap_h", 1.5), CardS = N(u, "card_s", 6), DarkMean = N(u, "dark_mean", 0), BrightMean = N(u, "bright_mean", 1), LeastContrast = N(u, "least_contrast", 0),
+        };
+        var shots = new Dictionary<string, ShotDef>(StringComparer.Ordinal);
+        foreach (var p in root.GetProperty("shots").EnumerateObject())
+        {
+            if (p.Name.StartsWith('_')) continue;
+            var e = p.Value;
+            var sun = e.GetProperty("sun").EnumerateArray().Select(x => x.GetDouble()).ToArray();
+            string light = Str(e, "light");
+            if (light is not ("front" or "side" or "back")) throw new DataException($"album.json {p.Name}: light '{light}' is not front, side or back");
+            shots[p.Name] = new ShotDef(p.Name, N(e, "fill", 0.5), N(e, "fov", 32), e.GetProperty("pitch").EnumerateArray().Select(x => x.GetDouble()).ToArray(), sun[0], sun[1], light, (int)N(e, "people", 0), (int)N(e, "want", 0))
+            {
+                Dust = N(e, "dust", 1), LeastDust = N(e, "least_dust", 0), Blur = N(e, "blur", 0),
+            };
+        }
+        var moments = new List<MomentDef>();
+        foreach (var e in root.GetProperty("moments").EnumerateArray())
+        {
+            string id = Str(e, "id");
+            var when = Split(e, "when");
+            foreach (var a in when)
+            {
+                string of = a[(a.IndexOf(':') + 1)..];
+                bool known = a.StartsWith("built:", StringComparison.Ordinal) ? buildings.ContainsKey(of) : a.StartsWith("goal:", StringComparison.Ordinal) ? earth.Goals.Any(g => g.Id == of)
+                    : a.StartsWith("sol:", StringComparison.Ordinal) || a.StartsWith("away:", StringComparison.Ordinal) || a.StartsWith("quiet:", StringComparison.Ordinal) ? double.TryParse(of, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _)
+                    : a.StartsWith("log:", StringComparison.Ordinal) || a is "sun_between" or "lost" or "descent";
+                if (!known) throw new DataException($"album.json {id}: '{a}' is not a moment the game knows");
+            }
+            var about = Split(e, "about");
+            foreach (var a in about)
+                if (a.StartsWith("kind:", StringComparison.Ordinal) ? !buildings.ContainsKey(a[5..]) : a is not ("event" or "ship" or "descending" or "base" or "patcher" or "rover" or "walker" or "sun"))
+                    throw new DataException($"album.json {id}: about '{a}' is nothing a picture can be of");
+            if (!shots.TryGetValue(Str(e, "shot"), out var shot)) throw new DataException($"album.json {id}: no shot '{Str(e, "shot")}'");
+            moments.Add(new MomentDef(id, when, about, shot, N(e, "wait_h", 24), N(e, "keep", 5), Str(e, "title"), e.GetProperty("lines").EnumerateArray().Select(x => x.GetString()!).ToArray())
+            {
+                Posed = e.TryGetProperty("posed", out var po) ? po.GetString() : null, GapSols = N(e, "gap_sols", -1), Series = e.TryGetProperty("series", out var se) && se.GetBoolean(),
+            });
+        }
+        return new AlbumDef(rules, moments);
     }
 
     static ExpeditionsDef LoadExpeditions(string path, Dictionary<string, ResourceDef> resources)

@@ -420,6 +420,8 @@ public sealed class GameData
     /// <summary>HALE-9's first lessons, in order (data/lessons.json), and the sol they stop at.</summary>
     public IReadOnlyList<LessonDef> Lessons { get; init; } = Array.Empty<LessonDef>();
     public double LessonsUntilSol { get; init; }
+    /// <summary>HALE-9's photo album: the moments and how their pictures are taken (data/album.json). View only.</summary>
+    public AlbumDef Album { get; init; } = AlbumDef.None;
     /// <summary>The event table (data/events.json): scheduled from data, drawn once at the start from the events' own stream.</summary>
     public EventsDef Events { get; init; } = new();
     /// <summary>HALE-9's hint levers (data/hints.json): when a hint fires and what its button offers. Advice reads them; the sim never does.</summary>
