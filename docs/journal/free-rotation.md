@@ -36,11 +36,12 @@ All the numbers are levers in `data/world.json`.
 
 ## Checked
 
-- The four runs of `tools/gate.ps1`, started by hand on the final code: both starts to sol 300 following the hints with 0 deaths, ledgers balanced
+- The four runs of `tools/gate.ps1`, started by hand on the final code, after merging main at 95c8e24: both starts to sol 300 following the hints with 0 deaths, ledgers balanced
   every tick, no negative stock; build check and save check pass.
 - Old saves: one made by plain main (83cd3b0) at sol 25 loads, looks right and runs on with all four alive. Formats 30 and 34 are refused, as on main.
-- `data/scenarios/dev_turned.json` (20 crew, 25 passages, 12 different turns): 40 sols, 0 deaths; 20 more after six
+- `data/scenarios/dev_turned.json` (20 crew, 25 passages, 12 different turns): 40 sols, 0 deaths; 20 more from the start after six
   reactors were added to light and warm it, 0 deaths.
+- The rover, kit and timing checks below ran before that last merge (main at 83cd3b0), the walking check before it and for one sol after it.
 - Walking there for 2 sols: 40,149 indoor samples, 1,313 of them inside a bend, none outside a room; 19,031 outdoor samples, none inside a wall.
 - Rovers there: 8 routes in 4 sols, both back on their pads.
 - A bend built from a kit takes 400 kg and offers the same 400 kg back when taken down.
@@ -62,3 +63,7 @@ All the numbers are levers in `data/world.json`.
   What worked was starting the game on a separate, invisible Windows desktop (`CreateDesktop`, then `STARTUPINFO.lpDesktop`). Screenshots come out as usual.
 - Click scripts have `dragon:TARGET`, which moves a held drag on frame by frame, for drawing curves.
 - Write scenario positions with 9 decimals. Rows of panels at an angle fail the spacing check when rounded by hand.
+
+## Merging
+
+Clean against main at 95c8e24 (shorter sols). Checked again after it: the four gate runs, dev_turned for 20 sols, the walking check for a sol, the old save and the turned colony in the game.
