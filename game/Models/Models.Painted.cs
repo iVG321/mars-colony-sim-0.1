@@ -24,6 +24,8 @@ public static partial class Models
         ["lander"] = LanderShip,
         ["cargo_pad"] = CargoPad,
         ["charging_pad"] = ChargingPad,
+        ["water_works"] = WaterWorks,         // Models.Plants.cs
+        ["air_plant"] = AirPlant,
     };
 
     // ---- the pieces the paintings share -----------------------------------------------------------------------------------------------------------

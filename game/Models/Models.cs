@@ -90,7 +90,7 @@ public static partial class Models
         "command_hub" or "command_hub_2" or "command_hub_3" or "grow_module" or "wind_turbine" or "comms_mast" or "laser_link" or "cargo_pad" or "charging_pad" => KitModel(model, w, d, h, accent, variant),
         "digger" or "smelter" or "workshop" or "metal_shop" or "supply_works" or "storage_yard" or "hamster_wheel" or "polymer_plant" or "slag_heap" or "press" => KitModel(model, w, d, Math.Max(h, 2.6f), accent, variant),   // Models.Industry.cs
         "ice_drill" or "ice_melter" or "water_recycler" or "water_tank" or "dig_site" or "soil_oven" or "ice_well" or "ice_pipeline" => KitModel(model, w, d, h, accent, variant),   // Models.Water.cs
-        "oxygen_unit" or "oxygen_unit_twin" or "oxygen_works" or "gas_works" or "air_plant" => AirModel(model, w, d, accent),   // Models.Air.cs
+        "oxygen_unit" or "oxygen_unit_twin" or "oxygen_works" or "gas_works" => AirModel(model, w, d, accent),   // Models.Air.cs
         "greenhouse" or "grow_bay" or "farm_hall" => KitModel("grow_room", w, d, GreenHeight(model), accent, model),   // the food ladder (Models.Food.cs)
         "stack_skid" or "amine_scrubber" or "gas_tanks" or "algae_tanks" => KitModel(model, w, d, h, accent),   // Models.Painted.cs
         "protein_plant" or "food_works" => FoodSkidModel(model, w, d, accent),
@@ -99,7 +99,8 @@ public static partial class Models
         "airlock_mars" => KitModel("suitport_shell", w, d, 3.3f, accent, null, 3),   // the Mars-built lock: the vessel's T3 look (brick berm, Mars steel)
         "solar_tile" => SolarModel(w, d),
         "battery_bank" or "battery_hall" => KitModel(model, w, d, h, ViewStyle.PowerAmber),
-        "water_works" => AirModel(model, w, d, ViewStyle.Kit.Water),
+        "air_plant" => KitModel(model, w, d, h, accent),   // Models.Plants.cs
+        "water_works" => KitModel(model, w, d, h, ViewStyle.Kit.Water),
         "solar_array" => SolarModel(w, d, SolarForm.Block),
         "regolith_panel" => SolarModel(w, d, SolarForm.Regolith),
         "radiator_field" or "reactor_radiator" or "surface_reactor" => KitModel(model, w, d, h, ViewStyle.PowerAmber),

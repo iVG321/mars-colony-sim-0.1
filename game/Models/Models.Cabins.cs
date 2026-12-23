@@ -47,9 +47,9 @@ public static partial class Models
         public bool OwnSouth;
 
         /// A place on a wall: x along it, y up, z out of it. yaw 0 looks south.
-        public readonly struct Wall(KitParts p, float yawDeg, float reach)
+        public readonly struct Wall(KitParts p, float yawDeg, float reach, Vector3 at = default)
         {
-            private readonly Transform3D _to = new(new Basis(Vector3.Up, Mathf.DegToRad(yawDeg)), Radial(yawDeg) * reach);
+            private readonly Transform3D _to = new(new Basis(Vector3.Up, Mathf.DegToRad(yawDeg)), at + Radial(yawDeg) * reach);
             public void Box(float sx, float sy, float sz, float x, float y, float z, Color c, float rollDeg = 0, float leanDeg = 0) =>
                 p.Mesh(new BoxMesh { Size = new Vector3(sx, sy, sz) }, _to * new Transform3D(Basis.FromEuler(new Vector3(Mathf.DegToRad(-leanDeg), 0, Mathf.DegToRad(rollDeg))), new Vector3(x, y, z)), c);
             public void Disc(float r, float thick, float x, float y, float z, Color c, int seg = 16) =>
