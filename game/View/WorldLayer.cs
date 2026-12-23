@@ -66,9 +66,10 @@ public sealed partial class WorldLayer : Node3D
     }
 
     /// <summary>Haze that scales with the camera's distance (the old view's rule): the focus always sits behind the same thin veil.</summary>
-    public void Haze(float cameraDistanceM) => _env.Environment.FogDensity = ViewStyle.HazeAtFocusClear / Mathf.Max(20f, cameraDistanceM) * 0.5f * (1f + 6f * _dust);
+    public void Haze(float cameraDistanceM) => _env.Environment.FogDensity = ViewStyle.HazeAtFocusClear / Mathf.Max(20f, cameraDistanceM) * 0.5f * (1f + 6f * _dust) * Mathf.Lerp(1f, ViewStyle.NoonHaze, _high);
 
     float _dust;   // a dust storm's depth now: 0 clear, 1 no sun at all (1 - the snapshot's insolation scalar); a look only
+    float _high;   // a high sun in clear air: 0 at dawn, at dusk and in a storm, 1 through the middle of the day
 
     /// <summary>For --frame-times: what the light and the ground cost.</summary>
     public void Knobs(FrameTimes t)
@@ -108,6 +109,7 @@ public sealed partial class WorldLayer : Node3D
         float ins = 1f;
         foreach (var st in s.Storms) ins = Mathf.Min(ins, (float)st.Insolation);
         _dust = 1f - ins;
+        _high = (1f - low) * (1f - Mathf.SmoothStep(0f, 0.5f, _dust));   // gone long before a storm is at its peak
         RenderingServer.GlobalShaderParameterSet("night", Mathf.Max(1f - Mathf.SmoothStep(-4f, 13f, el), 0.55f * Mathf.SmoothStep(0.25f, 0.7f, _dust)));   // the lamps: on before the sun is down, and in the dark of a dust storm
         Terrain.SetStorm(_dust);
 
@@ -121,7 +123,7 @@ public sealed partial class WorldLayer : Node3D
         float skim = Mathf.Pow(Mathf.Sin(Mathf.DegToRad(ViewStyle.VisualSunMaxDeg)) / Mathf.Sin(Mathf.DegToRad(Mathf.Max(sunEl, 6f))), 0.6f);
         float beam = ViewStyle.DayLightEnergy * skim * Mathf.Lerp(1f, ViewStyle.LastLightBeam, deep);
         float swap = byDay ? Mathf.SmoothStep(0.12f, 0.6f, day) : 1f - Mathf.SmoothStep(0.02f, 0.12f, day);   // the sun fades out before the night light comes up elsewhere
-        _sun.LightColor = byDay ? ViewStyle.DaySun.Lerp(ViewStyle.LowSun, low).Lerp(ViewStyle.EmberSun, deep * 0.5f).Lerp(ViewStyle.StormHaze, 0.6f * _dust) : ViewStyle.NightLight;
+        _sun.LightColor = byDay ? ViewStyle.DaySun.Lerp(ViewStyle.NoonSun, _high).Lerp(ViewStyle.LowSun, low).Lerp(ViewStyle.EmberSun, deep * 0.5f).Lerp(ViewStyle.StormHaze, 0.6f * _dust) : ViewStyle.NightLight;
         _sun.LightEnergy = (byDay ? beam : NightSun) * swap * Mathf.Lerp(1f, 0.25f, _dust);
         _sun.ShadowOpacity = ViewStyle.ShadowOpacity * (1f - ViewStyle.StormShadowFade * _dust);   // dust makes the light diffuse
 
