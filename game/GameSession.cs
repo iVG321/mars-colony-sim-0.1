@@ -838,7 +838,7 @@ public partial class GameSession : Node3D
         SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
         _buildings.See(); _locks.See();
         FrameTimes.Mark("what is in view");
-        _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night, _buildings.Cutaway);
+        _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night, _buildings.Cutaway, _frozen ? 0 : delta * Math.Min(_live.Speed, 10));
         FrameTimes.Mark("crew");
         _fx.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _buildings, _crew, _rig.Focus, _rig.ViewDistance);
         FrameTimes.Mark("dust and steam");

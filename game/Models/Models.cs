@@ -66,9 +66,10 @@ public sealed class Model
 
     internal void Interior(float floorY, Vector3 floorCentre, float ringM, bool cabinLight = true) => FloorY = floorY;
 
-    internal void AddBunk(Vector3 mattress, float yawDeg) { }
-    internal void AddChair(Vector3 seat, float yawDeg) { }
-    internal void AddStation(Vector3 floor, float yawDeg) { }
+    /// <summary>Where people sit, lie and work in it (model frame): View/Rooms.cs hands them out. A bunk's head is at its own +z, everything else looks along it.</summary>
+    public readonly List<(IndoorSpot Spot, Vector3 At, float YawDeg)> Places = new();
+    internal void AddBunk(Vector3 mattress, float yawDeg) => Places.Add((IndoorSpot.Bunk, mattress, yawDeg));
+    internal void AddChair(Vector3 seat, float yawDeg) => Places.Add((IndoorSpot.Chair, seat, yawDeg));
 }
 
 /// <summary>The old game's procedural models, at true scale (1 unit = 1 m), for the M1 start's buildings.</summary>

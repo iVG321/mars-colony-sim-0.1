@@ -61,6 +61,7 @@ public static partial class Models
         float bl = Mathf.Min(1.9f, Mathf.Max(cellX, cellZ) * 0.82f), bw = Mathf.Min(0.85f, Mathf.Min(cellX, cellZ) * 0.6f);
         var f = new Fit(p.Inside, new Vector3(at.X, KitFloorM, at.Y), bedAlongX ? -90 : 180);
         f.Box(bw - 0.06f, 0.22f, bl - 0.06f, 0, 0.12f, 0, FitDark);
+        p.Places.Add((IndoorSpot.Bunk, new Vector3(at.X, KitFloorM + 0.42f, at.Y), bedAlongX ? -90 : 180));
         MadeBed(f, bw, bl, 0.42f, (int)Mathf.Round(at.X * 3 + at.Y * 7));
         f.Box(bw, 0.42f, 0.03f, 0, 0.36f, bl / 2 + 0.01f, FitShell);   // the head board
     }
@@ -75,6 +76,7 @@ public static partial class Models
             float len = hi - lo + 1.0f, mid = (hi + lo) / 2, across = row.Key;
             float yaw = alongX ? 0 : 90;
             LongTable(new Fit(p.Inside, alongX ? new Vector3(mid, y, across - 0.5f) : new Vector3(across - 0.5f, y, mid), yaw), len, 0.7f, (int)Mathf.Round(across * 3));
+            foreach (var s in row) p.Places.Add((IndoorSpot.Chair, new Vector3(s.X, y, s.Y), alongX ? 180 : -90));
             Bench(new Fit(p.Inside, alongX ? new Vector3(mid, y, across) : new Vector3(across, y, mid), yaw), len);
         }
     }

@@ -1,0 +1,85 @@
+using MarsColony.Snapshot;
+using MarsColony.View.Models;
+
+namespace MarsColony.View;
+
+/// <summary>
+/// Who sits, lies or works where indoors. View only: the sim says which building somebody is in and what they do, and its few standing spots
+/// are shared; the models say where their chairs, beds and desks are (Model.Places). A place is somebody's until they leave the building or
+/// do something else. Looked at only when one of those changes, so a thousand people at their tables cost nothing.
+/// </summary>
+public static class Rooms
+{
+    sealed class Room
+    {
+        public (IndoorSpot Spot, Transform3D At)[] Places = Array.Empty<(IndoorSpot, Transform3D)>();
+        public int[] Holder = Array.Empty<int>();
+        public bool Beds;
+    }
+
+    static readonly Dictionary<string, Room> s_rooms = new(StringComparer.Ordinal);
+    static (Room? In, int Place, string At, CrewDoing Doing)[] s_who = Array.Empty<(Room?, int, string, CrewDoing)>();
+
+    /// <summary>On a layout change: every room's places in the world. Who holds one keeps it if it is still there.</summary>
+    public static void Build(IEnumerable<(string Id, Model Model, Transform3D World)> buildings)
+    {
+        var before = new Dictionary<string, Room>(s_rooms, StringComparer.Ordinal);
+        s_rooms.Clear();
+        foreach (var (id, model, world) in buildings)
+        {
+            if (model.Places.Count == 0) continue;
+            var places = model.Places.Select(p => (p.Spot, world * new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(p.YawDeg)), p.At))).ToArray();
+            if (before.TryGetValue(id, out var room) && room.Places.Length == places.Length) room.Places = places;
+            else room = new Room { Places = places, Holder = Enumerable.Repeat(-1, places.Length).ToArray(), Beds = places.Any(p => p.Spot == IndoorSpot.Bunk) };
+            s_rooms[id] = room;
+        }
+        var there = new HashSet<Room>(s_rooms.Values);
+        for (int i = 0; i < s_who.Length; i++)
+            if (s_who[i].In is { } r && !there.Contains(r)) s_who[i] = (null, -1, "", CrewDoing.Dead);
+    }
+
+    /// <summary>Once a frame for colonist c: true when their place has changed (or they have just got or lost one).</summary>
+    public static bool Settle(CrewMemberSnap c, int crew, bool walking)
+    {
+        if (s_who.Length != crew)
+        {
+            foreach (var r in s_rooms.Values) Array.Fill(r.Holder, -1);
+            s_who = new (Room?, int, string, CrewDoing)[crew];
+            for (int k = 0; k < crew; k++) s_who[k] = (null, -1, "", CrewDoing.Dead);
+        }
+        int i = c.Index;
+        if ((uint)i >= (uint)crew) return false;
+        ref var who = ref s_who[i];
+        string at = walking || c.Outside || !c.Alive ? "" : c.AtId ?? "";
+        if (who.At == at && who.Doing == c.Doing) return false;
+        var had = (who.In, who.Place);
+        var want = at.Length == 0 ? null : Want(c);
+        var room = want != null && s_rooms.TryGetValue(at, out var there) ? there : null;
+        if (who.Place >= 0 && who.In is { } old && !(old == room && old.Places[who.Place].Spot == want)) { old.Holder[who.Place] = -1; who.Place = -1; who.In = null; }
+        if (room != null && who.Place < 0)
+            for (int k = 0, n = room.Places.Length; k < n; k++)
+            {
+                int p = (k + i * 5) % n;   // not everybody at the first table
+                if (room.Places[p].Spot != want || room.Holder[p] >= 0) continue;
+                room.Holder[p] = i; who.In = room; who.Place = p;
+                break;
+            }
+        who.At = at; who.Doing = c.Doing;
+        return had != (who.In, who.Place);
+    }
+
+    static IndoorSpot? Want(CrewMemberSnap c) => c.Doing switch
+    {
+        CrewDoing.Sleeping => IndoorSpot.Bunk,
+        CrewDoing.Operating => IndoorSpot.Desk,
+        CrewDoing.Exercising => IndoorSpot.Station,
+        CrewDoing.Eating or CrewDoing.Resting or CrewDoing.Indoors or CrewDoing.Meeting or CrewDoing.Sheltering => c.Child ? null : IndoorSpot.Chair,
+        _ => null,
+    };
+
+    /// <summary>Colonist i's place, if they have one.</summary>
+    public static (IndoorSpot Spot, Transform3D At)? Of(int i) => (uint)i < (uint)s_who.Length && s_who[i] is { Place: >= 0, In: { } r } w ? r.Places[w.Place] : null;
+
+    /// <summary>Asleep in a home whose beds on this deck are all taken: they are on another deck, out of sight.</summary>
+    public static bool OtherDeck(CrewMemberSnap c) => c.Doing == CrewDoing.Sleeping && !c.Outside && Of(c.Index) == null && c.AtId != null && s_rooms.TryGetValue(c.AtId, out var r) && r.Beds;
+}

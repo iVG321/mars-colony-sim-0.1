@@ -95,6 +95,7 @@ public sealed partial class CrewLayer : Node3D
     public static Transform3D Place(CrewMemberSnap c, double t, float indoorY)
     {
         if (LockLayer.Current?.Suited(c, t, out var suited, out _, out _, out _) == true) return suited;
+        if (Rooms.Of(c.Index) is { } place) return Settled(c, place, t);
         t = WalkTime(c, t);
         var (x, y) = LockLayer.Current is { } locks ? locks.At(c, t) : c.At(t);   // off the airlock's shell (LockLayer)
         var (dx, dy) = c.Heading(t); // the stretch of the leg they are on: they turn at each corner
@@ -102,7 +103,7 @@ public sealed partial class CrewLayer : Node3D
             : dx * dx + dy * dy > 1e-6 ? Mathf.Atan2((float)dx, (float)-dy) : (c.Index * 1.7f) % Mathf.Tau;
         // a figure faces +z in its own frame (visor, hands, helmet lamps; the pack is behind), and the leg runs (dx, -dy) in the scene
         var basis = new Basis(Vector3.Up, yaw);
-        if (c.Child) basis = basis.Scaled(Vector3.One * (ChildHeight + (1 - ChildHeight) * (float)Math.Clamp((t / SolS - c.BornSol) / (c.GrownSol - c.BornSol), 0, 1)));
+        basis = Grown(c, basis, t);
         float h = OnLand.At(x, y) + (c.Outside ? 0 : indoorY);
         double span = c.T1 - c.T0;
         if (!c.Outside && c.Doing is not (CrewDoing.Dead or CrewDoing.Sleeping))
@@ -135,10 +136,30 @@ public sealed partial class CrewLayer : Node3D
         if ((uint)c.Index < (uint)s_slide.Length) at += s_slide[c.Index];
         return new Transform3D(basis, at);
     }
-    // off a suitport they stand on the pad before their own ring, the sim's walk starts from its middle: they ease over to it (scene metres)
+    static Basis Grown(CrewMemberSnap c, Basis basis, double t) =>
+        c.Child ? basis.Scaled(Vector3.One * (ChildHeight + (1 - ChildHeight) * (float)Math.Clamp((t / SolS - c.BornSol) / (c.GrownSol - c.BornSol), 0, 1))) : basis;
+
+    /// <summary>At their own place in the room: on the way over they are on their feet, then on the chair, in the bed, at the machine.</summary>
+    static Transform3D Settled(CrewMemberSnap c, (IndoorSpot Spot, Transform3D At) place, double t)
+    {
+        var slide = (uint)c.Index < (uint)s_slide.Length ? s_slide[c.Index] : Vector3.Zero;
+        if (slide.LengthSquared() > ThereM * ThereM || place.Spot != IndoorSpot.Bunk)
+        {
+            var foot = place.At.Origin;
+            if (place.Spot == IndoorSpot.Bunk) foot.Y = OnLand.At(foot.X, -foot.Z) + 0.06f;
+            return new Transform3D(Grown(c, new Basis(Vector3.Up, (uint)c.Index < (uint)s_yaw.Length && !float.IsNaN(s_yaw[c.Index]) ? s_yaw[c.Index] : place.At.Basis.GetEuler().Y), t), foot + slide);
+        }
+        // on their back, the head on the pillow
+        var lie = Grown(c, place.At.Basis * new Basis(Vector3.Up, Mathf.Pi) * new Basis(Vector3.Right, -Mathf.Pi / 2), t);
+        return new Transform3D(lie, place.At * new Vector3(0, 0.07f, -0.86f));
+    }
+
+    // Where they are drawn, less where they belong (scene metres): off a suitport's own ring, or between the sim's spot in a room and their
+    // chair. They walk it off, on their own legs. How far they have gone on it (m), and how far they have sat down (0 to 1)
     static Vector3[] s_slide = Array.Empty<Vector3>();
+    float[] _strollM = Array.Empty<float>(), _sit = Array.Empty<float>();
     bool[] _onRing = Array.Empty<bool>();
-    const float SlideS = 0.35f;
+    const float StrollMps = 1.5f, ThereM = 0.04f, MostStrollM = 14, SitS = 0.35f;
 
     // ---- how they stand and turn, kept from frame to frame (by Index): the way they face, and how far they are into walking or working
     static float[] s_yaw = Array.Empty<float>();
@@ -150,7 +171,7 @@ public sealed partial class CrewLayer : Node3D
     {
         if (s_yaw.Length != crew.Count || _walk.Length != crew.Count)
         {
-            s_slide = new Vector3[crew.Count]; _onRing = new bool[crew.Count];
+            s_slide = new Vector3[crew.Count]; _onRing = new bool[crew.Count]; _strollM = new float[crew.Count]; _sit = new float[crew.Count];
             s_yaw = new float[crew.Count]; _walk = new float[crew.Count]; _work = new float[crew.Count];
             Array.Fill(s_yaw, float.NaN);
         }
@@ -158,6 +179,13 @@ public sealed partial class CrewLayer : Node3D
         {
             if ((uint)c.Index >= (uint)s_yaw.Length) continue;
             ref float yaw = ref s_yaw[c.Index];
+            if (!_onRing[c.Index] && !IsWalking(c, WalkTime(c, t)) && s_slide[c.Index] is var slide && (Rooms.Of(c.Index) != null || slide.LengthSquared() > ThereM * ThereM))
+            {
+                // toward their place, then the way it looks
+                float way = slide.LengthSquared() > ThereM * ThereM ? Mathf.Atan2(-slide.X, -slide.Z) : Rooms.Of(c.Index)!.Value.At.Basis.GetEuler().Y;
+                yaw = float.IsNaN(yaw) ? way : Mathf.RotateToward(yaw, way, TurnRadS * dt);
+                continue;
+            }
             var (dx, dy) = c.Heading(WalkTime(c, t));
             if (dx * dx + dy * dy <= 1e-6) { if (float.IsNaN(yaw)) yaw = (c.Index * 1.7f) % Mathf.Tau; continue; }
             float to = Mathf.Atan2((float)dx, (float)-dy);
@@ -213,17 +241,49 @@ public sealed partial class CrewLayer : Node3D
     static (float Phase, bool Walking) Gait(CrewMemberSnap c, double t)
     {
         t = WalkTime(c, t);
-        if (c.T1 <= c.T0 || t <= c.T0 || t >= c.T1 || c.Doing is CrewDoing.Dead or CrewDoing.Sleeping) return (0, false);
+        if (!IsWalking(c, t)) return (0, false);
         return ((float)(c.Fraction(t) * Steps(c, s_stride) * Math.PI % (2 * Math.PI)), true);
     }
 
+    static Vector3 Apart(Vector3 from, Vector3 to, float most)
+    {
+        var d = from - to; d.Y = 0;
+        return d.Length() > most ? Vector3.Zero : d;
+    }
+
+    /// <summary>Once a frame: who has got a place of their own or left one, and how far everybody is on the way over. viewS: how long has gone by
+    /// at the game's speed (0 while it stands still).</summary>
+    void Settle(IReadOnlyList<CrewMemberSnap> crew, double t, bool drawnBefore, float viewS)
+    {
+        for (int i = 0; i < crew.Count; i++)
+        {
+            var c = crew[i];
+            if ((uint)c.Index >= (uint)s_slide.Length) continue;
+            ref var slide = ref s_slide[c.Index];
+            if (Rooms.Settle(c, crew.Count, IsWalking(c, WalkTime(c, t))))
+            {
+                slide = Vector3.Zero;
+                if (drawnBefore && i < Drawn.Length) slide = Apart(_feet[i], Place(c, t, 0).Origin, MostStrollM);
+            }
+            float off = slide.Length();
+            if (off <= 0 || !c.Alive) continue;
+            float step = Mathf.Min(off, StrollMps * viewS);
+            slide *= off - step < ThereM / 2 ? 0 : (off - step) / off;
+            _strollM[c.Index] += step;
+        }
+    }
+    Vector3[] _feet = Array.Empty<Vector3>();   // where they stood last frame (Drawn has a sleeper's heels)
+
+    static bool IsWalking(CrewMemberSnap c, double t) => c.T1 > c.T0 && t > c.T0 && t < c.T1 && c.Doing is not (CrewDoing.Dead or CrewDoing.Sleeping);
+
     static int Mix(int i) => (int)((uint)(i * 2654435761u) >> 8);   // so neighbours in the list do not run through the colours in order
 
-    public void Draw(IReadOnlyList<CrewMemberSnap> crew, double t, float indoorY, Vector3 focus, float viewM, float night, bool roofsOff)
+    public void Draw(IReadOnlyList<CrewMemberSnap> crew, double t, float indoorY, Vector3 focus, float viewM, float night, bool roofsOff, double viewS)
     {
         int n = crew.Count;
         bool drawnBefore = n == _count;
         SeeWalks(crew, t, drawnBefore);
+        Settle(crew, t, drawnBefore, (float)Math.Min(viewS, 1));
         float dt = (float)Math.Min(0.1, GetProcessDeltaTime());
         Turn(crew, t, dt);
         if (n != _count)
@@ -231,7 +291,7 @@ public sealed partial class CrewLayer : Node3D
             _count = n;
             _bufs = new float[_parts.Count][]; _own = new Color[_parts.Count][]; _used = new int[_parts.Count];
             for (int p = 0; p < _parts.Count; p++) { _parts[p].Mesh.InstanceCount = n; _bufs[p] = new float[n * Stride]; _own[p] = new Color[n]; }
-            Drawn = new Vector3[n]; DrawnAlive = new bool[n]; DrawnOutside = new bool[n];
+            Drawn = new Vector3[n]; _feet = new Vector3[n]; DrawnAlive = new bool[n]; DrawnOutside = new bool[n];
             for (int i = 0; i < n; i++)
                 for (int p = 0; p < _parts.Count; p++)
                 {
@@ -263,25 +323,31 @@ public sealed partial class CrewLayer : Node3D
             }
             else
             {
-                if ((uint)c.Index < (uint)s_slide.Length)
+                if ((uint)c.Index < (uint)s_slide.Length && _onRing[c.Index])
                 {
-                    ref var slide = ref s_slide[c.Index];
-                    slide *= Mathf.Exp(-dt / SlideS);
-                    if (_onRing[c.Index]) { slide = Vector3.Zero; if (c.Outside && drawnBefore) { slide = Drawn[i] - Place(c, t, indoorY).Origin; slide.Y = 0; if (slide.Length() > 3) slide = Vector3.Zero; } }
+                    s_slide[c.Index] = Vector3.Zero;
+                    if (c.Outside && drawnBefore) s_slide[c.Index] = Apart(Drawn[i], Place(c, t, indoorY).Origin, 3);
                 }
                 xf = Place(c, t, indoorY);
                 (phase, walking) = Gait(c, t);
+                if (!walking && (uint)c.Index < (uint)s_slide.Length && c.Alive && s_slide[c.Index].LengthSquared() > ThereM * ThereM) (phase, walking) = ((float)(_strollM[c.Index] / IndoorStepM * Math.PI % (2 * Math.PI)), true);
             }
             if ((uint)c.Index < (uint)_onRing.Length) _onRing[c.Index] = onRing;
-            bool outside = c.Outside || onRing, inCycle = !onRing && (LockLayer.Current?.Hidden(c) == true || c.Doing == CrewDoing.Driving);   // aboard a vehicle: not drawn
-            Drawn[i] = xf.Origin; DrawnAlive[i] = c.Alive; DrawnOutside[i] = outside;
+            bool outside = c.Outside || onRing, inCycle = !onRing && (LockLayer.Current?.Hidden(c) == true || c.Doing == CrewDoing.Driving || Rooms.OtherDeck(c));   // aboard a vehicle, or on another deck: not drawn
+            Drawn[i] = _feet[i] = xf.Origin; DrawnAlive[i] = c.Alive; DrawnOutside[i] = outside;
             float work = 0, walk = walking ? 1 : 0;
             if ((uint)c.Index < (uint)_walk.Length)
             {
                 walk = _walk[c.Index] = Mathf.MoveToward(_walk[c.Index], walk, dt / EaseS);
                 work = _work[c.Index] = Mathf.MoveToward(_work[c.Index], !walking && AtWork(c.Doing) ? 1 : 0, dt / EaseS);
             }
-            if (c.Doing is CrewDoing.Sleeping or CrewDoing.Dead) { walk = 0; work = -1; }   // still
+            if (c.Doing is CrewDoing.Sleeping or CrewDoing.Dead && !walking) { walk = 0; work = -1; }   // still
+            else if ((uint)c.Index < (uint)_sit.Length)
+            {
+                bool seated = !walking && Rooms.Of(c.Index) is { Spot: IndoorSpot.Chair or IndoorSpot.Desk };
+                _sit[c.Index] = Mathf.MoveToward(_sit[c.Index], seated ? 1 : 0, dt / SitS);
+                if (_sit[c.Index] > 0.001f && !walking) walk = 1 + _sit[c.Index];
+            }
             if (onRing && !walking) { walk = 0; work = awake < 1 ? Empty + awake : 0; }
             if (!walking && c.Doing == CrewDoing.Exercising) { walk = 1; phase = (float)(Time.GetTicksMsec() / 1000.0 * 7 % (2 * Math.PI)); }   // on the treadmill
             if (!inCycle && (outside || roofsOff) && SeenMesh.Sees(xf.Origin, 1, 1.8f))

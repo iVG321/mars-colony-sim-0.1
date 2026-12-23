@@ -1,7 +1,7 @@
 namespace MarsColony.View.Models;
 
-/// A crew place in a room (the old sim's indoor spots), kept so the builders read as before.
-public enum IndoorSpot { Bunk, Chair, Station, Floor, Huddle, Window }
+/// A place for somebody in a room: a bed, a seat, a seat at a desk, a machine they stand at.
+public enum IndoorSpot { Bunk, Chair, Desk, Station }
 
 /// The kit models (placeholder-models brief, 2026-11-16): simple primitive shapes for the kinds that drew as grey boxes.
 public static partial class Models
@@ -99,13 +99,7 @@ public static partial class Models
         if (baked.Lamps is { } lamps) m.AddKitMesh(lamps, accent, body: false, roof: true, lamp: true);   // beacons and floodlights: one shared unshaded material, always lit
         if (baked.Rotor is { } rotor) m.AddRotor(rotor, baked.Hub, baked.TurnsPerS);   // turns while the building runs (parts.gdshader)
         // the rooms: the crew's bunks, chairs and stations, and the free floor they stand on (no cabin light: a light per room is too dear at scale)
-        foreach (var (spot, at, yaw) in baked.Places)
-            switch (spot)
-            {
-                case IndoorSpot.Bunk: m.AddBunk(at, yaw); break;
-                case IndoorSpot.Chair: m.AddChair(at, yaw); break;
-                default: m.AddStation(at, yaw); break;
-            }
+        m.Places.AddRange(baked.Places);
         if (baked.Floor is var (centre, ring)) m.Interior(baked.FloorY, centre, ring, cabinLight: false);
         return m;
     }
@@ -421,32 +415,33 @@ public static partial class Models
         p.ModuleHull(w, d, h);
     }
 
-    private static void HubInterior(KitParts p, float w, float d)
+    private static void HubInterior(KitParts p, float w, float d, bool decks = false)
     {
         const float t = KitWallT;
         float y = KitFloorM, north = -d / 2 + t, south = d / 2 - t;
         p.PortRoom(w, d, FloorOf(p.Accent));
         p.Layer = KitParts.Layers.Inside;
-        int nx = Math.Max(1, (int)((w - 1f) / 4.5f)), nz = Math.Max(1, (int)((d - 1f) / 4.5f));
-        float tableR = Mathf.Clamp(Mathf.Min(w, d) * 0.11f, 0.45f, 0.65f);
-        for (int j = 0; j < nz; j++)
-            for (int i = 0; i < nx; i++)
-            {
-                var table = new Vector3(-w / 2 + w * (i + 0.5f) / nx, y, -d / 2 + d * (j + 0.5f) / nz);
-                RoundTable(p.Inside, table, tableR);
-                foreach (float deg in new[] { 45f, 135f, 225f, 315f })
-                {
-                    float a = Mathf.DegToRad(deg);
-                    p.Seat(table + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * (tableR + 0.5f), deg + 180f);
-                }
-            }
+        // the west half is the mess, the east half sleeps the crew: two bunk beds, a third where the base has decks above
+        var table = new Vector3(-w / 4, y, 0);
+        float tableR = Mathf.Clamp(Mathf.Min(w, d) * 0.11f, 0.45f, 0.65f), bedX = w / 2 - t - 1.08f;
+        RoundTable(p.Inside, table, tableR);
+        foreach (float deg in new[] { 45f, 135f, 225f, 315f })
+        {
+            float a = Mathf.DegToRad(deg);
+            p.Seat(table + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * (tableR + 0.42f), deg + 180f);
+        }
+        p.Bunks(new Vector3(bedX, y, north + 0.52f), 90f);
+        p.Bunks(new Vector3(bedX, y, south - 0.52f), 90f);
+        if (decks) p.Bunks(new Vector3(bedX - 2.2f, y, south - 0.52f), 90f);
         float len = Mathf.Min(2.0f, w / 2 - KitDoorM / 2 - 0.4f), gx = -(KitDoorM / 2 + 0.15f + len / 2);
         GalleyRun(new Fit(p.Inside, new Vector3(gx, y, north + 0.02f), 0), len);
         CommandDesk(new Fit(p.Inside, new Vector3(-gx, y, north + 0.02f), 0), len);
-        foreach (float x in new[] { -w / 2 + t + 0.36f, w / 2 - t - 0.36f }) Lockers(new Fit(p.Inside, new Vector3(x, y, south - 0.02f), 180), 0.64f, 1.75f, p.Accent);
-        float wall = w / 2 - KitDoorM / 2 - 1.0f;   // the south wall between the lockers and the door
-        foreach (float s in Sides) WallRun(new Fit(p.Inside, new Vector3(s * (KitDoorM / 2 + 0.15f + wall / 2), y, south), 180), wall - 0.3f, kit: s > 0);
-        Planter(new Fit(p.Inside, new Vector3(w / 2 - t - 0.36f, y, north + 0.36f), 0), 0.55f, 0.75f);
+        Chair(p.Inside, new Vector3(-gx, y, north + 1.0f), 180f);
+        p.Places.Add((IndoorSpot.Desk, new Vector3(-gx, y, north + 1.0f), 180f));
+        Lockers(new Fit(p.Inside, new Vector3(-w / 2 + t + 0.36f, y, south - 0.02f), 180), 0.64f, 1.75f, p.Accent);
+        if (!decks) Lockers(new Fit(p.Inside, new Vector3(bedX - 1.55f, y, south - 0.02f), 180), 0.96f, 1.45f, p.Accent);
+        WallRun(new Fit(p.Inside, new Vector3(-(KitDoorM / 2 + 1.2f), y, south), 180), 1.9f, kit: true);
+        Planter(new Fit(p.Inside, new Vector3(bedX - 1.35f, y, north + 0.34f), 0), 0.5f, 0.7f);
         p.Floor = (new Vector3(0, 0, south - 0.75f), 0.5f);   // the free floor: the south aisle by the door
     }
 
@@ -500,7 +495,7 @@ public static partial class Models
         {
             float a = Mathf.Tau * (i + 0.5f) / 6, x = Mathf.Cos(a) * 1.3f, z = Mathf.Sin(a) * 1.3f;
             Stool(p.Inside, new Vector3(x, y, z));
-            p.Station(new Vector3(x, y, z), Mathf.RadToDeg(Mathf.Atan2(-x, -z)));
+            p.Places.Add((IndoorSpot.Chair, new Vector3(x, y, z), Mathf.RadToDeg(Mathf.Atan2(-x, -z))));
         }
         foreach (float sx in new[] { -1f, 1f })
             foreach (float sz in new[] { -1f, 1f })
@@ -552,7 +547,7 @@ public static partial class Models
             for (int i = 0; i < 5; i++) f.Cyl(0.014f, 0.13f, -0.55f + i * 0.045f, 0.84f, 0.36f, (i % 3) switch { 0 => new Color(0.60f, 0.26f, 0.12f), 1 => FitLeafPale, _ => FitMug }, seg: 8);
             var seat = new Vector3(x, y, north + 0.95f);
             Stool(p.Inside, seat);
-            p.Station(seat, 180f);
+            p.Places.Add((IndoorSpot.Desk, seat, 180f));
         }
         Lockers(new Fit(p.Inside, new Vector3(w / 2 - t - 0.02f, y, d / 2 - t - 0.42f), -90), 0.7f, 1.6f, p.Accent);   // the sample store, clear of the east door
         p.Floor = (new Vector3(-w / 4, 0, d / 2 - 0.9f), 0.45f);
