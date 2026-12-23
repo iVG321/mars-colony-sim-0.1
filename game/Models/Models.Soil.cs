@@ -61,7 +61,7 @@ public static partial class Models
             float y = top + 0.22f + r;
             p.Cyl(r, len, x0, y, z, ViewStyle.HullWhite, new Vector3(0, 0, 90), seg: 24);
             foreach (float a in new[] { -0.5f, -0.17f, 0.17f, 0.5f }) p.Cyl(r + 0.035f, 0.09f, x0 + a * (len - 0.12f), y, z, f, new Vector3(0, 0, 90), seg: 24);
-            p.Cyl(r + 0.05f, 0.07f, x0 + 0.33f * len, y, z, k.Steel, new Vector3(0, 0, 90), seg: 24);   // the gear ring
+            p.Cyl(r + 0.05f, 0.07f, x0 + 0.33f * len, y, z, k.Dark, new Vector3(0, 0, 90), seg: 24);   // the gear ring
             p.Cyl(r * 0.45f, 0.10f, x0 + len / 2 + 0.05f, y, z, CompostDark, new Vector3(0, 0, 90), seg: 16);   // the open mouth it falls out of
             foreach (float a in new[] { -0.36f, 0.36f })
                 foreach (float s in Sides)
