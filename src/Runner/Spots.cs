@@ -18,7 +18,7 @@ public static class Spots
         if (!data.Buildings.TryGetValue(kind, out var def)) return null;
         if (def.Upgrades != null) return ColonyHost.SnapToUpgrade(data, s, kind, 0, 0, 1e9);
         if (def.Docks.Count > 0)
-            foreach (double rot in ColonyHost.HatchTurns(data, s))
+            foreach (double rot in ColonyHost.HatchTurns(data, s, kind))
                 foreach (var (x, y, _, _) in ColonyHost.FreeDocks(data, s, kind, rot))
                     if (ColonyHost.CheckPlace(data, s, kind, x, y, rot, world).Ok) return (x, y, rot);
         // a panel carries on the rows that stand: the free spot nearest the first of them, so a field grows as a block, and away from the rooms,

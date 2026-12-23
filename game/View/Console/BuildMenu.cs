@@ -7,7 +7,7 @@ public enum BuildState { Ready, Short, NoKit, Locked }
 
 /// <summary>One kind in the build menu. Badge: its state in a few words (on the card); Says: the same in a sentence and what to do about it
 /// (in the detail pane); Costs: what it takes, each line with what is here; Blurb: what it is. Hinted: HALE-9's line asks for this one now. Kits: how many are on the pad.</summary>
-public sealed record BuildChip(string Kind, string Name, string Group, string? Thumb, BuildState State, string Badge, string Says, string Blurb, IReadOnlyList<DeckRow> Costs, bool Hinted = false, int Kits = 0);
+public sealed record BuildChip(string Kind, string Name, string Group, string? Thumb, BuildState State, string Badge, string Says, string Blurb, IReadOnlyList<DeckRow> Costs, bool Hinted = false, int Kits = 0, bool Bends = false);
 
 /// <summary>The kind being placed: its card, what the ghost says about the spot under the mouse (empty: the mouse is off the ground) and whether it fits there.</summary>
 public sealed record PlacingNow(BuildChip Chip, string Words, bool Fits);
@@ -375,7 +375,9 @@ public sealed partial class BuildMenu : Control
         foreach (var line in MetalPaint.Wrap(MetalPaint.Face, words, 15, room - 16, 2)) { MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + 14, y), line, 15, ink); y += 18; }
         // the keys, along the bottom
         float kx = x, ky = Mathf.Min(Size.Y - 8, pic - 4);
-        foreach (var (key, what) in new[] { ("Click", "place it"), ("R", "quarter turn"), ("Q  E", "turn a little"), ("Ctrl", "no lining up"), ("Shift + click", "place more"), ("Right click", "back to the menu") })
+        foreach (var (key, what) in p.Chip.Bends
+            ? new[] { ("Click", "place it"), ("Drag", "lay a street, round curves too"), ("Q  E", "bend it left or right"), ("R", "turn it"), ("Shift + click", "place more"), ("Right click", "back to the menu") }
+            : new[] { ("Click", "place it"), ("R", "quarter turn"), ("Q  E", "turn a little"), ("Ctrl", "no lining up"), ("Shift + click", "place more"), ("Right click", "back to the menu") })
         {
             float kw = MetalPaint.Width(MetalPaint.Bold, key, 12) + 12, tw = MetalPaint.Width(MetalPaint.Face, what, 13);
             if (kx + kw + 6 + tw > Size.X) break;

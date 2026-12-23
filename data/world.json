@@ -59,6 +59,12 @@
       "status": "lever",
       "note": "And its middle or a side slides level with that neighbour's when it is this close to it already"
     },
+    "street_bend_cost": {
+      "value": 5,
+      "unit": "m2",
+      "status": "lever",
+      "note": "Dragging a street: a bent passage is laid where it keeps the street closer to the dragged line than this (metres off the line, squared). Higher: straighter streets; 0: it bends for every wobble of the hand"
+    },
     "base_reach": {
       "value": 150,
       "unit": "m",

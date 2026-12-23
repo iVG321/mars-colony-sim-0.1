@@ -105,6 +105,9 @@ public sealed record BuildCost(double KitKg, int Crates, double CrewHours, int C
     public double TotalKg => KitKg + Local.Values.Sum();
 }
 
+/// <summary>Where a building's hatch is, in its own frame before the turn: the point on its edge and the way it looks (a unit vector, y north).</summary>
+public readonly record struct DockPoint(double X, double Y, double Nx, double Ny);
+
 public sealed class BuildingDef
 {
     public required string Id { get; init; }
@@ -116,8 +119,13 @@ public sealed class BuildingDef
     public double FootprintD { get; init; } = 1;
     public string Model { get; init; } = "";
     public Clearance Clearance { get; init; } = new(0, 0, 0);
-    /// <summary>Header: dock ports, as faces of the footprint before turning (n, e, s, w): another building's dock may meet one here.</summary>
-    public IReadOnlyList<char> Docks { get; init; } = Array.Empty<char>();
+    /// <summary>Header: dock ports, before turning: the middle of a face (n, e, s, w), or a hatch at an angle just off one (a bent passage).
+    /// Another building's dock may meet one here.</summary>
+    public IReadOnlyList<DockPoint> Docks { get; init; } = Array.Empty<DockPoint>();
+    /// <summary>Header bend_of: this is that passage with a bend in it, from the same kit. The build menu shows only the straight one. Null: a kind of its own.</summary>
+    public string? BendOf { get; init; }
+    /// <summary>The bent piece of this passage (the kind whose bend_of names it), or null.</summary>
+    public string? Bend { get; internal set; }
     public BuildCost Cost { get; init; } = new(0, 1, 0, 1, 0);
     /// <summary>Header: the build menu group it sits in, or null when the player cannot build it.</summary>
     public string? Menu { get; init; }
@@ -168,7 +176,7 @@ public sealed class BuildingDef
     {
         Id = Id, Family = Family, Name = Name, FootprintW = FootprintW, FootprintD = FootprintD, Model = Model, Clearance = Clearance, Docks = Docks, Cost = Cost, Menu = Menu, Unlock = Unlock,
         Blurb = Blurb, SitsOn = SitsOn, OwnGrid = OwnGrid, PowerReachM = PowerReachM, Digs = Digs, SplitWater = SplitWater, SplitRest = SplitRest, Parts = parts, Special = special,
-        NearKind = NearKind, NearM = NearM, Upgrades = Upgrades, Slots = Slots, Fit = Fit, Street = Street, Low = Low, IsHome = IsHome, Pressurised = Pressurised,
+        NearKind = NearKind, NearM = NearM, BendOf = BendOf, Bend = Bend, Upgrades = Upgrades, Slots = Slots, Fit = Fit, Street = Street, Low = Low, IsHome = IsHome, Pressurised = Pressurised,
     };
 
     /// <summary>People sleep in it (it has a place that serves sleep).</summary>
@@ -178,7 +186,7 @@ public sealed class BuildingDef
     /// <summary>The air it holds (m3), 0 for one without a room.</summary>
     public double AirM3 => Parts.Where(p => p.Type == PartType.AirVolume).Sum(p => p.Get("volume_m3", 0));
     /// <summary>The resource its kit is, or null if it has no kit.</summary>
-    public string? KitResource => Cost.KitKg > 0 ? "kit_" + Id : null;
+    public string? KitResource => Cost.KitKg > 0 ? "kit_" + (BendOf ?? Id) : null;
     /// <summary>It can be built (and taken down): it has an Earth kit, Mars materials, or both.</summary>
     public bool Buildable => Cost.KitKg > 0 || Cost.Local.Count > 0;
     /// <summary>What it takes from an own-grid building it stands by it sends home to its site (a converter with to_site): a pipe.</summary>

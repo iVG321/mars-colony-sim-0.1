@@ -5,9 +5,9 @@ namespace MarsColony.World;
 
 /// <summary>Turning a building while it is placed: a step by hand (deg), how near a neighbour has to be to line up with it, and to slide level (m), and from
 /// how far off the base's middle it faces that when it has no neighbour (m, 0: never).</summary>
-public sealed record TurnRules(double StepDeg, double ReachM, double SlideM, double FaceM)
+public sealed record TurnRules(double StepDeg, double ReachM, double SlideM, double FaceM, double BendM2)
 {
-    public static TurnRules From(DataSet d) => new(d.Number("world.turn_step", "deg"), d.Number("world.line_up_reach", "m"), d.Number("world.line_up_slide", "m"), d.Number("world.face_reach", "m"));
+    public static TurnRules From(DataSet d) => new(d.Number("world.turn_step", "deg"), d.Number("world.line_up_reach", "m"), d.Number("world.line_up_slide", "m"), d.Number("world.face_reach", "m"), d.Number("world.street_bend_cost", "m2"));
 }
 
 /// <summary>What slopes do (data/world.json terrain.slopes and world.base_reach): the limits, and what levelling costs.</summary>

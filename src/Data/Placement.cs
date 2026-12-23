@@ -52,7 +52,7 @@ public readonly record struct LevelWork(double Z, double SoilM3, int Rocks, doub
 /// </summary>
 public static class Placement
 {
-    const double Eps = 1e-6, DockTouch = 0.3;
+    const double Eps = 1e-6, DockTouch = 0.3, FaceToFace = -0.9999;   // hatches meet square on, within half a degree or so
 
     public static bool Turned(double rot) => ((int)Math.Round(rot / 90.0) & 1) == 1;
 
@@ -79,28 +79,24 @@ public static class Placement
     /// <summary>The dock points of a kind standing at (x, y), turned, with the outward direction of each.</summary>
     public static IEnumerable<(double X, double Y, double Nx, double Ny)> Docks(BuildingDef d, double x, double y, double rot)
     {
-        foreach (char f in d.Docks)
+        foreach (var f in d.Docks)
         {
-            var (px, py, nx, ny) = f switch
-            {
-                'n' => (0.0, d.FootprintD / 2, 0.0, 1.0),
-                'e' => (d.FootprintW / 2, 0.0, 1.0, 0.0),
-                's' => (0.0, -d.FootprintD / 2, 0.0, -1.0),
-                _ => (-d.FootprintW / 2, 0.0, -1.0, 0.0),
-            };
-            var (ox, oy) = Turn(px, py, rot);
-            var (tx, ty) = Turn(nx, ny, rot);
+            var (ox, oy) = Turn(f.X, f.Y, rot);
+            var (tx, ty) = Turn(f.Nx, f.Ny, rot);
             yield return (x + ox, y + oy, tx, ty);
         }
     }
 
-    static bool Docked(BuildingDef a, double ax, double ay, double arot, BuildingDef b, double bx, double by, double brot)
+    static bool Docked(BuildingDef a, double ax, double ay, double arot, BuildingDef b, double bx, double by, double brot) => Hatch(a, ax, ay, arot, b, bx, by, brot) != null;
+
+    /// <summary>Where a hatch of one meets a hatch of the other, or null.</summary>
+    public static (double X, double Y)? Hatch(BuildingDef a, double ax, double ay, double arot, BuildingDef b, double bx, double by, double brot)
     {
-        if (a.Docks.Count == 0 || b.Docks.Count == 0) return false;
+        if (a.Docks.Count == 0 || b.Docks.Count == 0) return null;
         foreach (var p in Docks(a, ax, ay, arot))
             foreach (var q in Docks(b, bx, by, brot))
-                if (Math.Abs(p.X - q.X) < DockTouch && Math.Abs(p.Y - q.Y) < DockTouch && p.Nx * q.Nx + p.Ny * q.Ny < -0.99) return true;
-        return false;
+                if (Math.Abs(p.X - q.X) < DockTouch && Math.Abs(p.Y - q.Y) < DockTouch && p.Nx * q.Nx + p.Ny * q.Ny < FaceToFace) return ((p.X + q.X) / 2, (p.Y + q.Y) / 2);
+        return null;
     }
 
     /// <summary>The buildings a kind standing at (x, y, rot) docks to: their hatches meet, so their floors must be on one level.</summary>
@@ -335,12 +331,26 @@ public static class Placement
         return Turn360(Math.Round((rot - rest) / 90.0) * 90 + rest);
     }
 
-    /// <summary>The turns a kind can take on another building's hatch: whatever way that hatch looks, one of the kind's own faces it.</summary>
-    public static IEnumerable<double> HatchTurns(GameData data, IEnumerable<Footprint> others)
+    /// <summary>How a kind stands with its dock p on a hatch at (x, y) that looks (nx, ny): its centre and turn.</summary>
+    public static (double X, double Y, double Rot) OnHatch(in DockPoint p, double x, double y, double nx, double ny)
     {
-        var rests = new HashSet<double>();
-        foreach (var o in others) if (data.Buildings.TryGetValue(o.Kind, out var d) && d.Docks.Count > 0) rests.Add(Math.Round(((o.Rot % 90) + 90) % 90, 6));
-        foreach (double r in rests.Order()) for (int k = 0; k < 4; k++) yield return r + 90 * k;
+        double rot = Turn360((Math.Atan2(-nx, -ny) - Math.Atan2(p.Nx, p.Ny)) * 180 / Math.PI);
+        var (px, py) = Turn(p.X, p.Y, rot);
+        return (x - px, y - py, rot);
+    }
+
+    /// <summary>The turns a kind can take on another building's hatch: whatever way that hatch looks, one of the kind's own faces it. Those nearest
+    /// to square on the map come first.</summary>
+    public static IEnumerable<double> HatchTurns(GameData data, string kind, IEnumerable<Footprint> others)
+    {
+        var turns = new HashSet<double>();
+        if (!data.Buildings.TryGetValue(kind, out var d)) return turns;
+        var looks = new HashSet<double>();
+        foreach (var o in others) if (data.Buildings.TryGetValue(o.Kind, out var od)) foreach (var q in od.Docks) looks.Add(Math.Round(Turn360(Looks(q) + o.Rot), 6));
+        foreach (double look in looks) foreach (var p in d.Docks) turns.Add(Math.Round(Turn360(look + 180 - Looks(p)), 6) % 360);
+        return turns.OrderBy(t => t % 90).ThenBy(t => t);
+
+        static double Looks(in DockPoint p) => Math.Atan2(p.Nx, p.Ny) * 180 / Math.PI;   // clockwise from north, as turns are
     }
 
     /// <summary>Every spot where a building of this kind, turned rot, docks to a port of another building and passes the rule: its centre and
@@ -362,7 +372,7 @@ public static class Placement
             if (!data.Buildings.TryGetValue(o.Kind, out var od) || od.Docks.Count == 0) continue;
             foreach (var q in Docks(od, o.X, o.Y, o.Rot))
                 foreach (var p in Docks(d, 0, 0, rot))
-                    if (p.Nx * q.Nx + p.Ny * q.Ny < -0.99) yield return (q.X - p.X, q.Y - p.Y, q.X, q.Y);
+                    if (p.Nx * q.Nx + p.Ny * q.Ny < FaceToFace) yield return (q.X - p.X, q.Y - p.Y, q.X, q.Y);
         }
     }
 

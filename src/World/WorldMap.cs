@@ -47,7 +47,7 @@ public sealed class WorldMap
     /// <summary>What slopes do to buildings and walkers (terrain.slopes).</summary>
     public SlopeRules Slopes { get; }
     /// <summary>How the building being placed turns by hand, and how it lines up with a neighbour (data/world.json turn_step, line_up_*).</summary>
-    public TurnRules Turns { get; init; } = new(0, 0, 0, 0);
+    public TurnRules Turns { get; init; } = new(0, 0, 0, 0, 0);
     public double BakeMs { get; private set; }
     /// <summary>The hidden deposits, the orbital hints and the fog grids' geometry (Scouting.cs).</summary>
     public Scouting Scout { get; private set; } = null!;

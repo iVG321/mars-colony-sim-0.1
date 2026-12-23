@@ -1,4 +1,5 @@
 using MarsColony.Data;
+using MarsColony.Host;
 using MarsColony.Snapshot;
 using MarsColony.World;
 
@@ -63,7 +64,8 @@ public sealed partial class Ghost : Node3D
     (string, (double, double, double), int, Land?) _perimeterKey;
     readonly WorldTag _label = new() { Priority = 6 };
     Node3D? _shown;
-    readonly MultiMeshInstance3D _street = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
+    readonly Node3D _street = new() { Visible = false };
+    readonly Dictionary<string, List<(MultiMeshInstance3D Node, Transform3D At)>> _streetOf = new(StringComparer.Ordinal);   // per kind of piece: its model's parts, one instance a piece
 
     static ShaderMaterial Edge(Color c, float body, float edge, float grow)
     {
@@ -284,17 +286,34 @@ public sealed partial class Ghost : Node3D
     }
 
     /// <summary>A street being dragged: every passage it would lay, and its words over the far end.</summary>
-    public void ShowStreet(BuildingDef def, IReadOnlyList<(double X, double Y, double Rot)> pieces, bool ok, string words, double endX, double endY, float height)
+    public void ShowStreet(BuildingDef def, GameData data, IReadOnlyList<StreetPiece> pieces, bool ok, string words, double endX, double endY, float height)
     {
         Visible = true;
         if (_shown != null) _shown.Visible = false;
         _foot.Visible = _ring.Visible = _blocker.Visible = _ownPorts.Visible = _ports.Visible = _portFill.Visible = _onPort.Visible = _arrows.Visible = _hits.Visible = _soil.Visible = _kept.Visible = _perimeter.Visible = false;
-        _street.Multimesh ??= new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
-        _street.Multimesh.Mesh ??= new BoxMesh { Size = new Vector3((float)def.FootprintW - 0.15f, height, (float)def.FootprintD) };
-        _street.Multimesh.InstanceCount = pieces.Count;
-        for (int i = 0; i < pieces.Count; i++)
-            _street.Multimesh.SetInstanceTransform(i, new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(-(float)pieces[i].Rot)), new Vector3((float)pieces[i].X, OnLand.At(pieces[i].X, pieces[i].Y) + height / 2, (float)-pieces[i].Y)));
-        _street.MaterialOverride = ok ? _okMat : _badMat;
+        foreach (var parts in _streetOf.Values) foreach (var (node, _) in parts) node.Visible = false;
+        foreach (var kind in pieces.GroupBy(p => p.Kind))
+        {
+            if (!_streetOf.TryGetValue(kind.Key, out var parts))
+            {
+                _streetOf[kind.Key] = parts = new();
+                foreach (var part in BuildingLayer.ModelOf(data.Buildings[kind.Key], data).Parts)
+                {
+                    var node = new MultiMeshInstance3D { Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = part.Mesh }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+                    _street.AddChild(node);
+                    parts.Add((node, part.At));
+                }
+            }
+            var at = kind.Select(p => new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(-(float)p.Rot)), new Vector3((float)p.X, OnLand.At(p.X, p.Y) + 0.02f, (float)-p.Y))).ToList();
+            foreach (var (node, own) in parts)
+            {
+                if (node.Multimesh.InstanceCount < at.Count) node.Multimesh.InstanceCount = at.Count + 8;
+                for (int i = 0; i < at.Count; i++) node.Multimesh.SetInstanceTransform(i, at[i] * own);
+                node.Multimesh.VisibleInstanceCount = at.Count;
+                node.MaterialOverride = ok ? _okModel : _badModel;
+                node.Visible = true;
+            }
+        }
         _street.Visible = pieces.Count > 0;
         _label.Text = $"{def.Name}\n{words}";
         _label.Modulate = ok ? new Color(0.78f, 1f, 0.78f) : new Color(1f, 0.72f, 0.66f);

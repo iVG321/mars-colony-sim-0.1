@@ -100,6 +100,7 @@ internal sealed class NavMap
     (double X, double Y)? Door(int a, int b)
     {
         var m = _m;
+        if (AngledDoor(a, b) is { } hatch) return hatch;
         if (!m.BBox[a].Square || !m.BBox[b].Square) return TurnedDoor(m.BBox[a], m.BBox[b]);
         double gx = Math.Abs(m.BX[a] - m.BX[b]) - m.BHalfX[a] - m.BHalfX[b];
         double gy = Math.Abs(m.BY[a] - m.BY[b]) - m.BHalfY[a] - m.BHalfY[b];
@@ -134,6 +135,16 @@ internal sealed class NavMap
         if (gy <= _dockGap && gy >= -0.5 && gx < -width)
             return a.World((Math.Max(-a.Hx, bx - hx) + Math.Min(a.Hx, bx + hx)) / 2, Math.Sign(by) * (a.Hy + gy / 2));
         return null;
+    }
+
+    /// <summary>Rooms joined by a hatch at an angle (a bent passage): no flat wall between them, the way through is where the hatches meet.</summary>
+    (double X, double Y)? AngledDoor(int a, int b)
+    {
+        var m = _m;
+        if (m.BDef[a].BendOf == null && m.BDef[b].BendOf == null) return null;
+        double reach = m.BHalfX[a] + m.BHalfX[b] + m.BHalfY[a] + m.BHalfY[b] + _dockGap;
+        if (Math.Abs(m.BX[a] - m.BX[b]) > reach || Math.Abs(m.BY[a] - m.BY[b]) > reach) return null;
+        return Placement.Hatch(m.BDef[a], m.BX[a], m.BY[a], m.BRot[a], m.BDef[b], m.BX[b], m.BY[b], m.BRot[b]);
     }
 
     /// <summary>Is room b the only way between two rooms that open onto it?</summary>

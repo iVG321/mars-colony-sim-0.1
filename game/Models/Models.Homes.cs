@@ -12,7 +12,18 @@ namespace MarsColony.View.Models;
 public static partial class Models
 {
     /// <summary>A home's look option from its data: "seats|cover_m".</summary>
-    public static string HomeVariant(double seats, double coverM) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{seats:0}|{coverM:0.##}");
+    public static string HomeVariant(double seats, double coverM, MarsColony.Data.DockPoint? bend = null)
+    {
+        string v = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{seats:0}|{coverM:0.##}");
+        // a bent passage: how far its east hatch is from its middle, and how many degrees that looks round to the north
+        return bend is { } b ? v + string.Create(System.Globalization.CultureInfo.InvariantCulture, $"|{b.X:0.###}|{Math.Atan2(b.Ny, b.Nx) * 180 / Math.PI:0.###}") : v;
+    }
+
+    static (float HalfM, float TurnRad) BendOf(string? variant)
+    {
+        var parts = (variant ?? "").Split('|');
+        return parts.Length < 4 ? default : (float.Parse(parts[2], System.Globalization.CultureInfo.InvariantCulture), Mathf.DegToRad(float.Parse(parts[3], System.Globalization.CultureInfo.InvariantCulture)));
+    }
 
     static (int Seats, float CoverM) HomeOf(string? variant)
     {
@@ -259,6 +270,8 @@ public static partial class Models
         var k = ViewStyle.Kit;
         float length = Mathf.Max(w, d), span = Mathf.Min(w, d);
         bool alongX = w >= d;
+        var (half, turn) = BendOf(p.Variant);
+        if (turn != 0) (w, length) = (2 * half * turn / Mathf.Sin(turn), 2 * half * turn / Mathf.Sin(turn));   // built straight, as long as the curve is, and bent at the end
         p.Layer = KitParts.Layers.Inside;
         p.Box(alongX ? length - 0.1f : span - 0.6f, 0.2f, alongX ? span - 0.6f : length - 0.1f, 0, 0.1f, 0, cover > 0 ? k.Brick : FloorOf(p.Accent));   // proud of the terrain's bumps
         if (cover > 0)
@@ -284,5 +297,6 @@ public static partial class Models
             PassageTube(p, length, span, alongX);
         }
         p.Layer = KitParts.Layers.Body;
+        if (turn != 0) p.BendAll(half / Mathf.Sin(turn));
     }
 }

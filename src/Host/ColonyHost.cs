@@ -126,7 +126,7 @@ public sealed class ColonyHost
     }
 
     /// <summary>The turns worth trying for a room: each hatch of the base sets its own.</summary>
-    public static IEnumerable<double> HatchTurns(GameData data, ColonySnapshot s) => Placement.HatchTurns(data, Stand(s));
+    public static IEnumerable<double> HatchTurns(GameData data, ColonySnapshot s, string kind) => Placement.HatchTurns(data, kind, Stand(s));
 
     static List<Footprint> Stand(ColonySnapshot s) => s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)).ToList();
 
