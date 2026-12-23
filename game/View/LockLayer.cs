@@ -143,14 +143,16 @@ public sealed partial class LockLayer : Node3D
             foreach (var r in s.Buildings)
             {
                 if (ReferenceEquals(r, b) || !r.Indoor || r.Lock != null || r.Site != b.Site) continue;
-                double gx = Math.Max(0, Math.Abs(r.X - b.X) - r.HalfX - b.HalfX), gy = Math.Max(0, Math.Abs(r.Y - b.Y) - r.HalfY - b.HalfY);
-                if (gx * gx + gy * gy < best) { best = gx * gx + gy * gy; room = r; }
+                double gap = r.Box.GapTo(b.Box).Gap;
+                if (gap < best) { best = gap; room = r; }
             }
-            double dx = room != null ? b.X - room.X : 1, dy = room != null ? b.Y - room.Y : 0;
-            bool alongX = room == null || Math.Abs(dx) - room.HalfX - b.HalfX > Math.Abs(dy) - room.HalfY - b.HalfY;
-            if (alongX) { L.OutX = dx >= 0 ? 1 : -1; } else { L.OutY = dy >= 0 ? 1 : -1; }
-            L.Reach = Math.Abs(L.OutX) * b.HalfX + Math.Abs(L.OutY) * b.HalfY;
-            L.Across = Math.Abs(L.OutY) * b.HalfX + Math.Abs(L.OutX) * b.HalfY;
+            var by = (room ?? b).Box;
+            var (dx, dy) = room != null ? by.Local(b.X, b.Y) : (1, 0);   // in the room's own frame, as in the sim
+            var (rx, ry) = by.Reach(b.Box);
+            bool alongX = room == null || Math.Abs(dx) - by.Hx - rx > Math.Abs(dy) - by.Hy - ry;
+            (L.OutX, L.OutY) = alongX ? by.Out(dx >= 0 ? 1 : -1, 0) : by.Out(0, dy >= 0 ? 1 : -1);
+            L.Reach = b.Box.Wall(L.OutX, L.OutY);
+            L.Across = b.Box.Wall(-L.OutY, L.OutX);
             // the outer end, away from the room: a ring per port across it at chest height, a suit on each, the pad on the ground before it
             var outW = new Vector3((float)L.OutX, 0, (float)-L.OutY);         // the way out, in the scene
             var acrossW = Vector3.Up.Cross(outW);

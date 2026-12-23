@@ -18,7 +18,7 @@ public static class Spots
         if (!data.Buildings.TryGetValue(kind, out var def)) return null;
         if (def.Upgrades != null) return ColonyHost.SnapToUpgrade(data, s, kind, 0, 0, 1e9);
         if (def.Docks.Count > 0)
-            foreach (double rot in new[] { 0.0, 90, 180, 270 })
+            foreach (double rot in ColonyHost.HatchTurns(data, s, kind))
                 foreach (var (x, y, _, _) in ColonyHost.FreeDocks(data, s, kind, rot))
                     if (ColonyHost.CheckPlace(data, s, kind, x, y, rot, world).Ok) return (x, y, rot);
         // a panel carries on the rows that stand: the free spot nearest the first of them, so a field grows as a block, and away from the rooms,
@@ -48,9 +48,11 @@ public static class Spots
                 double a = -Math.PI / 2 + 2 * Math.PI * k / n;
                 double x = Math.Round((cx + r * Math.Cos(a)) * 2) / 2, y = Math.Round((cy + r * Math.Sin(a)) * 2) / 2;
                 double rot = 0;
-                var c = ColonyHost.CheckPlace(data, s, kind, x, y, 0, world);
+                // turned as the ghost turns by itself: in line with a neighbour, else to face the base
+                if (world != null && def.Digs == null && def.Docks.Count == 0 && ColonyHost.LineUp(data, s, kind, x, y, 0, world.Turns) is { } own) (x, y, rot) = own;
+                var c = ColonyHost.CheckPlace(data, s, kind, x, y, rot, world);
                 // a vehicle pad whose open end faces a building: turned about, as the ghost's words tell the player
-                if (c.Problem is PlaceProblem.Yard) c = ColonyHost.CheckPlace(data, s, kind, x, y, rot = 180, world);
+                if (c.Problem is PlaceProblem.Yard) c = ColonyHost.CheckPlace(data, s, kind, x, y, rot = Placement.Turn360(rot + 180), world);
                 if (!c.Ok) continue;
                 if (c.Level.WorkS <= littleS) return (x, y, rot);
                 if (c.Level.WorkS < leastS) (leastS, least) = (c.Level.WorkS, (x, y, rot));

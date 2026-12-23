@@ -144,6 +144,14 @@ public static partial class Models
         public void Rope(string name, string? on, Vector3 from, string? toOn, Vector3 to, float r, Color c, int seg = 6) =>
             Loose.Add((new Hinge(name, on, from, Basis.Identity) { ToOn = toOn, To = to }, new() { (new CylinderMesh { TopRadius = r, BottomRadius = r, Height = 1, RadialSegments = seg, Rings = 1 }, new Transform3D(Basis.Identity, new Vector3(0, 0.5f, 0)), c) }, LooseLayer));
 
+        /// <summary>Everything built so far, laid round a bend of radius r (MeshMerge.Bent).</summary>
+        public void BendAll(float r)
+        {
+            float half = Mathf.Asin(BendOf(Variant).HalfM / r);
+            foreach (var list in new[] { Parts, Lit, Inside, Roof, RoofLit, Windows, Lamps })
+                for (int i = 0; i < list.Count; i++) list[i] = (MeshMerge.Bent(list[i].Item1, list[i].Item2, r, half), Transform3D.Identity, list[i].Item3);
+        }
+
         PartLayer LooseLayer => Layer switch { Layers.Inside => PartLayer.Floor, Layers.Roof => PartLayer.Roof, _ => PartLayer.Body };
 
         public readonly List<(Mesh, Transform3D, Color)> Parts = new();   // the body: tints with state

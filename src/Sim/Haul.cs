@@ -82,9 +82,10 @@ public sealed partial class Colony
         double hx = home >= 0 ? m.BX[home] : m.SiteX[_vSite[v]], hy = home >= 0 ? m.BY[home] : m.SiteY[_vSite[v]];
         double dx = hx - m.BX[b], dy = hy - m.BY[b];
         double gap = VR.Need("haul_spot_m");
-        // along the axis that faces home, so the spot is off the footprint whichever way it turns
-        double sx = m.BX[b], sy = m.BY[b];
-        if (Math.Abs(dx) >= Math.Abs(dy)) sx += Math.Sign(dx == 0 ? 1 : dx) * (m.BHalfX[b] + gap); else sy += Math.Sign(dy) * (m.BHalfY[b] + gap);
+        // off the side that faces home, so the spot is off the footprint whichever way it turns
+        var box = m.BBox[b];
+        var (lx, ly) = box.In(dx, dy);
+        var (sx, sy) = Math.Abs(lx) >= Math.Abs(ly) ? box.World(Math.Sign(lx == 0 ? 1 : lx) * (box.Hx + gap), 0) : box.World(0, Math.Sign(ly) * (box.Hy + gap));
         // a spot the drive grid has shut (buildings packed round it): the middle of the nearest open coarse cell, so the leg gets there
         var map = m.Drive(KindOf(v).Drive.Need("max_slope_deg"));
         int c = map.CoarseCell(sx, sy);

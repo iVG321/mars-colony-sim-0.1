@@ -734,7 +734,7 @@
       },
       "build_note": "Kit 400 kg: a 5 m fabric tube on hoops, its floor, two hatch collars and side collars (old passage 320 kg for 4 m, placeholder). 6 crew-hours",
       "menu": "habitat",
-      "blurb": "A pressurised tube 5 m long between two rooms on the surface, with a side hatch each way for a branch. Rooms farther apart than one tube need a room between them.",
+      "blurb": "A pressurised tube 5 m long between two rooms on the surface, with a side hatch each way for a branch. It can bend. Rooms farther apart than one tube need a room between them.",
       "unlock": "land",
       "model": "passage",
       "source": "Passages (Ivo 12-21: tubes 5 m at most, on purpose, so a base stays compact). An inflatable tube 2 m across, 5 m long: 15.7 m3 (pi x 1^2 x 5), walls 38 m2 at the kit modules' transit-grade U 0.3 (old corridor: 5 cm at 0.015 W/(m K)); heater U x A x 130 K = 1.5 kW. Leak 0.1% a sol (old corridor, ISS-derived)"
@@ -770,6 +770,18 @@
         "note": "4 W/m3 (old habitat_systems)"
       }
     ]
+  },
+  "passage_bend": {
+    "header": {
+      "bend_of": "passage",
+      "name": "Bent passage",
+      "footprint": [4.35, 2.4], "footprint_note": "The tube bends 30 degrees over its 5 m (from hatch to hatch, straight across). Each hatch looks 15 degrees off the footprint's end, so the footprint stops 0.32 m short of it (1.2 m x tan 15) and a wall of any width can stand against the hatch",
+      "docks": [
+        { "at": [-2.5, 0], "faces_deg": 285 },
+        { "at": [2.5, 0], "faces_deg": 75 }
+      ],
+      "blurb": "The passage with its hoops set at an angle: it turns 30 degrees over its 5 m. Built from an ordinary passage kit."
+    }
   },
   "passage_buried": {
     "header": {
@@ -841,5 +853,17 @@
         "note": "3 W/m3, as the buried homes"
       }
     ]
+  },
+  "passage_buried_bend": {
+    "header": {
+      "bend_of": "passage_buried",
+      "name": "Bent buried passage",
+      "footprint": [4.35, 2.4], "footprint_note": "The tube bends 30 degrees over its 5 m (from hatch to hatch, straight across). Each hatch looks 15 degrees off the footprint's end, so the footprint stops 0.32 m short of it (1.2 m x tan 15) and a wall of any width can stand against the hatch",
+      "docks": [
+        { "at": [-2.5, 0], "faces_deg": 285 },
+        { "at": [2.5, 0], "faces_deg": 75 }
+      ],
+      "blurb": "The buried passage laid in a curve: it turns 30 degrees over its 5 m."
+    }
   }
 }

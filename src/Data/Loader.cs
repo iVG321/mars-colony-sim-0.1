@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace MarsColony.Data;
 
@@ -46,16 +47,19 @@ public static partial class Loader
                     raw.Add((b.Name, family, b.Value));
                 }
             }
+            for (int i = 0; i < raw.Count; i++)
+                if (raw[i].E.GetProperty("header").TryGetProperty("bend_of", out var of)) raw[i] = (raw[i].Id, raw[i].Family, Bent(raw[i].Id, raw[i].E, raw.FirstOrDefault(r => r.Id == of.GetString()).E, docs));
             foreach (var (id, _, e) in raw)
             {
                 var cost = ParseCost(id, e.GetProperty("header"));
-                if (cost.KitKg <= 0) continue;
+                if (cost.KitKg <= 0 || e.GetProperty("header").TryGetProperty("bend_of", out _)) continue;   // a bend is made from the straight one's kit
                 string kit = "kit_" + id;
                 if (resources.ContainsKey(kit)) throw new DataException($"resource '{kit}' clashes with {id}'s kit");
                 resources[kit] = new ResourceDef { Id = kit, Name = Str(e.GetProperty("header"), "name") + " kit", Kind = ResourceKind.Mass, IsKit = true };
             }
             var buildings = new Dictionary<string, BuildingDef>(StringComparer.Ordinal);
             foreach (var (id, family, e) in raw) buildings[id] = ParseBuilding(id, family, e, resources, day, sol);
+            foreach (var b in buildings.Values) if (b.BendOf is { } straight) buildings[straight].Bend = b.Id;
             foreach (var b in buildings.Values)
             {
                 if (b.Upgrades == null) continue;
@@ -232,7 +236,7 @@ public static partial class Loader
             if (b.Unlock == "none") { if (b.Menu != null) throw new DataException($"{b.Id}: unlock 'none', but it is in the build menu: name its tech map node ({path})"); kindNode[b.Id] = -1; continue; }
             if (!index.TryGetValue(b.Unlock, out int at)) throw new DataException($"{b.Id}: unlock '{b.Unlock}' is not a node of {path} (or 'none' for a kind on no node)");
             kindNode[b.Id] = at;
-            if (b.Fit == null || b.Upgrades == b.Fit.Fits[0]) kinds[at].Add(b.Id);   // an upgrade is one thing on the map, however many kinds it goes on
+            if (b.BendOf == null && (b.Fit == null || b.Upgrades == b.Fit.Fits[0])) kinds[at].Add(b.Id);   // an upgrade is one thing on the map, however many kinds it goes on
         }
         for (int i = 0; i < ordered.Count; i++) ordered[i].Kinds = kinds[i];
         var exps = new List<ExperimentDef>();
@@ -272,6 +276,35 @@ public static partial class Loader
 
     // ---------------------------------------------------------------------------------------------
 
+    /// <summary>A bent passage (header bend_of): the straight one's header and parts, with the header lines of its own laid over them.</summary>
+    static JsonElement Bent(string id, JsonElement e, JsonElement straight, List<JsonDocument> docs)
+    {
+        if (straight.ValueKind != JsonValueKind.Object) throw new DataException($"{id}: bend_of names no building");
+        if (e.TryGetProperty("parts", out _)) throw new DataException($"{id}: a bend has the parts of the straight one, none of its own");
+        var all = JsonNode.Parse(straight.GetRawText(), null, Opts)!;
+        foreach (var line in e.GetProperty("header").EnumerateObject()) all["header"]![line.Name] = JsonNode.Parse(line.Value.GetRawText(), null, Opts);
+        docs.Add(JsonDocument.Parse(all.ToJsonString()));
+        return docs[^1].RootElement;
+    }
+
+    /// <summary>A line of docks: a face of the footprint (n, e, s, w), or a hatch at an angle: { "at": [x, y], "faces_deg": clockwise from north }.
+    /// Whatever stands against such a hatch may be as wide as it likes, so the footprint must lie wholly behind it.</summary>
+    static DockPoint ParseDock(string id, JsonElement f, double fw, double fd)
+    {
+        if (f.ValueKind == JsonValueKind.Object)
+        {
+            var at = f.GetProperty("at"); double deg = f.GetProperty("faces_deg").GetDouble() * Math.PI / 180;
+            var d = new DockPoint(at[0].GetDouble(), at[1].GetDouble(), Math.Sin(deg), Math.Cos(deg));
+            if (Math.Abs(d.Nx) * fw / 2 + Math.Abs(d.Ny) * fd / 2 > d.X * d.Nx + d.Y * d.Ny + 1e-6) throw new DataException($"{id}: the footprint sticks out past its hatch at {d.X}, {d.Y}: nothing wide could dock there");
+            return d;
+        }
+        return f.GetString() switch
+        {
+            "n" => new(0, fd / 2, 0, 1), "e" => new(fw / 2, 0, 1, 0), "s" => new(0, -fd / 2, 0, -1), "w" => new(-fw / 2, 0, -1, 0),
+            var face => throw new DataException($"{id}: dock '{face}' is not a face (n, e, s, w)"),
+        };
+    }
+
     static BuildingDef ParseBuilding(string id, string family, JsonElement e, IReadOnlyDictionary<string, ResourceDef> res, double day, double sol)
     {
         var h = e.GetProperty("header");
@@ -282,14 +315,9 @@ public static partial class Loader
         double fw = 1, fd = 1;
         if (h.TryGetProperty("footprint", out var fp) && fp.ValueKind == JsonValueKind.Array && fp.GetArrayLength() == 2)
         { fw = fp[0].GetDouble(); fd = fp[1].GetDouble(); }
-        var docks = new List<char>();
+        var docks = new List<DockPoint>();
         if (h.TryGetProperty("docks", out var dk))
-            foreach (var f in dk.EnumerateArray())
-            {
-                string face = f.GetString() ?? "";
-                if (face.Length != 1 || "nesw".IndexOf(face[0]) < 0) throw new DataException($"{id}: dock '{face}' is not a face (n, e, s, w)");
-                docks.Add(face[0]);
-            }
+            foreach (var f in dk.EnumerateArray()) docks.Add(ParseDock(id, f, fw, fd));
         var cools = parts.FirstOrDefault(p => p.Type == PartType.Heat && p.Serves != null);   // a radiator that serves another kind: it stands within reach of one
         return new BuildingDef
         {
@@ -298,7 +326,7 @@ public static partial class Loader
             FootprintW = fw, FootprintD = fd,
             Model = h.TryGetProperty("model", out var md) ? md.GetString() ?? "" : "",
             Clearance = ParseClearance(id, h),
-            Docks = docks,
+            Docks = docks, BendOf = h.TryGetProperty("bend_of", out var bo) ? bo.GetString() : null,
             Cost = ParseCost(id, h),
             Menu = h.TryGetProperty("menu", out var mn) ? mn.GetString() : null,
             Unlock = h.TryGetProperty("unlock", out var ul) ? ul.GetString() ?? "" : "",

@@ -26,7 +26,7 @@ public sealed partial class PipeLayer : Node3D
             double stop = len;
             foreach (var o in s.Buildings.Where(o => !o.OwnGrid && o.Work == null))
                 for (double t = len * 0.5; t < stop; t += 2)
-                    if (Math.Abs(b.X + dx * t / len - o.X) < o.HalfX + 0.5 && Math.Abs(b.Y + dy * t / len - o.Y) < o.HalfY + 0.5) { stop = t; break; }
+                    if (o.Box.Holds(b.X + dx * t / len, b.Y + dy * t / len, 0.5)) { stop = t; break; }
             float yaw = (float)Math.Atan2(dy, dx);
             for (double t = 2.5; t < stop; t += StepM)
             {
