@@ -291,13 +291,13 @@ public static class ViewStyle
     public const float CutRimM = 0.55f;
 
     // Dust devils (V2 Spec 4) [cosmetic; tune freely]: up to DustDevilsPerSolMax a sol, between 13:00 and 17:00 (as
-    // shares of the sol), 0.3–2 km from the base, drifting slowly with the breeze for 5–20 minutes; none while the dust is a fifth of the
+    // shares of the sol), 0.3–2 km from the base, drifting with the breeze for 5 to 20 of the player's seconds at 1x (life and speed are as seen on the screen); none while the dust is a fifth of the
     // way to the storm's peak or more.
     public const int DustDevilsPerSolMax = 6;
     public const double DustDevilFromSol = 0.54, DustDevilToSol = 0.70;
-    public const double DustDevilMinLifeS = 300, DustDevilMaxLifeS = 1200;
+    public const double DustDevilMinLifeS = 5, DustDevilMaxLifeS = 20;
     public const double DustDevilMinDistM = 300, DustDevilMaxDistM = 2000;
-    public const double DustDevilMinSpeedMps = 0.5, DustDevilMaxSpeedMps = 2.5;
+    public const double DustDevilMinSpeedMps = 30, DustDevilMaxSpeedMps = 150;
     public const double DustDevilMinHeightM = 240, DustDevilMaxHeightM = 1200;
     public const float DustDevilMaxStorm = 0.2f;
     public const ulong DustDevilSeed = 0xD0571DE7115EEDUL;

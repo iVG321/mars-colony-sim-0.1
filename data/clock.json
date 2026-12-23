@@ -1,0 +1,12 @@
+{
+  "_about": "How fast the game's clock runs beside the player's own (src/Data/Clock.cs). Only the pace: nothing here changes what happens in a sol, but whatever moves at a game pace has to be set to it (the _with list), or it looks faster on screen. Ivo, 2026-12-23: 'a simple way of shortening the real life time compared to game time in terms of sols without impacting the movement speed of colonist, so the whole place doesn't look like ant colony even at 1x speed'.",
+  "_with": "What to change along with game_s_per_real_s to keep the look (times 60/90 last time it went up from 60): crew.json walk_speed_m_s; lunch_home_m (crew.json) and ride_beyond_m (vehicles.json), distances that stand for a walk's time; vehicles.json gameplay_slowdown (the other way), and dust_full_m_s in machines.json and full_m_s in sounds.json, a rover's own speed; the other way too: inside_stay_h (crew.json), cycle_min of the airlocks (buildings/life_support.json), ship_descent_min and descent_min (earth.json). Dust devils and every machine's own movement already run on the player's seconds.",
+
+  "game_s_per_real_s": { "value": 90, "unit": "1", "status": "lever", "source": "Ivo 2026-12-23; the old game's own 1x (reference/old-data/scenario_p0.json, colonists.walk_speed's note)", "note": "Game seconds in a real second at 1x. With the night below a sol lasts about 14.4 minutes at 1x: 12.3 by day and 2.1 at night. Was 60: 24.7 minutes" },
+
+  "_night": "The small hours go by faster, on top of the speed the player has picked. Ivo, 2026-12-23: 'make the night 2x so it doesn't feel like the game suddenly goes faster abruptly', 'Keep it 2x from midnight to 6am'. An alarm that slows the game holds this off till morning, or till the player picks a speed.",
+  "night_from_h": { "value": 0, "unit": "local h", "status": "lever", "note": "It starts to quicken here" },
+  "night_to_h": { "value": 6, "unit": "local h", "status": "lever", "note": "It is back to the picked speed here, as the day crew get up (crew.json sleep_to_h)" },
+  "night_times": { "value": 2, "unit": "1", "status": "lever", "note": "The clock runs this many times the picked speed. 1: nights like days" },
+  "night_ease_s": { "value": 4, "unit": "s", "status": "lever", "note": "Real seconds it takes to quicken, and again to slow, whatever the speed" }
+}

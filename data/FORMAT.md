@@ -7,6 +7,10 @@ New data starts here, in the new shape. Old numbers and NASA sources are in `ref
 The solver's rules: band order, battery floors, `min_load` default, bump size, store targets. A store target's `waits_for` { `resource`, `kg` }: makers of this resource stand still while the site holds
 under that much of the other one (parts wait for spares). See the file's own notes.
 
+## clock.json
+
+How many game seconds go by in a real one at 1x, and the small hours that go by faster (`night_*`). Only the pace of play: the sim never reads it. `_with` lists the numbers elsewhere that keep their look on screen only if they change along with it.
+
 ## motions.json
 
 How people move (view only): the clips, the ways of walking and what they do at each kind of work. Its own `_` lines explain every key. Read by `game/View/Motions.cs`; a wrong name stops the game at the start with a line that says which. `docs/journal/people-that-move.md`.

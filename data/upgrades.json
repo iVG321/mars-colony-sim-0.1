@@ -244,7 +244,7 @@
       "gives": [ { "part": "special", "times": { "cycle_min": 0.6 }, "says": "time in the lock" } ],
       "helps": ["queue"], "not_in": [],
       "hale": "There is a queue at the airlock. A queue, on a planet with nobody on it. Quicker seals would help.",
-      "status": "lever", "note": "Suggestion. 5 minutes to 3 a cycle",
+      "status": "lever", "note": "Suggestion. 7.5 minutes to 4.5 a cycle",
       "look": {
         "model": "seals",
         "on": {

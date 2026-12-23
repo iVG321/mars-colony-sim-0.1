@@ -39,13 +39,13 @@ public sealed class LiveColony : IDisposable
     sealed record Published(ColonySnapshot Snap, long Stamp, double Speed, long Orders = 0, double Phase = 0);
     long _ordersApplied;
 
-    /// <summary>Ticks per real second at 1x.</summary>
+    /// <summary>Ticks per real second at 1x: data/clock.json, or what the caller asks for.</summary>
     public double TicksPerSecondAt1x { get; }
 
-    public LiveColony(ColonyHost host, double ticksPerSecondAt1x, string? autosavePath = null)
+    public LiveColony(ColonyHost host, double? ticksPerSecondAt1x = null, string? autosavePath = null)
     {
         _host = host;
-        TicksPerSecondAt1x = ticksPerSecondAt1x;
+        TicksPerSecondAt1x = ticksPerSecondAt1x ?? host.Data.Clock.GameSPerRealS / host.TickS;
         _autosavePath = autosavePath;
         _autosaveSol = SolNow;
         _latest = new Published(host.Snapshot(), Stopwatch.GetTimestamp(), 0);
@@ -83,8 +83,25 @@ public sealed class LiveColony : IDisposable
     /// the order shows, not on its next routine refresh.</summary>
     public long OrdersInLatest => _latest.Orders;
 
-    /// <summary>0 = paused; 1, 3, 6, 10 = the speed ladder.</summary>
+    /// <summary>What the player picked: 0 = paused; 1, 3, 6, 10 = the speed ladder.</summary>
     public double Speed { get => Volatile.Read(ref _speed); set => Volatile.Write(ref _speed, Math.Max(0, value)); }
+
+    double _night = 1, _ranAt = 1;
+    volatile bool _nightHeld;
+    /// <summary>What the hour makes of it: 1 by day, more in the small hours (data/clock.json).</summary>
+    public double Night => Volatile.Read(ref _night);
+    /// <summary>How fast the clock really runs: the picked speed and the hour.</summary>
+    public double Pace => Speed * Night;
+    /// <summary>No faster nights for now: what was picked is what runs, till this night is over or somebody sets it back.</summary>
+    public bool NightHeld { get => _nightHeld; set => _nightHeld = value; }
+
+    double NightNow(double owed, double speed)
+    {
+        if (speed > 0) _ranAt = speed;   // stopped half way through the ease, it stays half way
+        double night = _host.Data.Clock.Night(_host.LocalHour + owed * _host.TickS / _host.SolS * 24, _host.SolS, _ranAt);
+        if (night == 1) _nightHeld = false;   // day: the next night is a new one
+        return _nightHeld ? 1 : night;
+    }
 
     public ColonySnapshot Latest => _latest.Snap;
     public ForecastSnapshot? Forecast => _forecast;
@@ -123,7 +140,8 @@ public sealed class LiveColony : IDisposable
             long now = Stopwatch.GetTimestamp();
             double realS = (now - last) / (double)Stopwatch.Frequency;
             last = now;
-            double speed = Speed;
+            double night = NightNow(owed, Speed), speed = Speed * night;
+            Volatile.Write(ref _night, night);
             bool changed = false;
             while (_orders.TryDequeue(out var o)) { _host.Order(o); changed = true; forecastWanted = true; _ordersApplied++; }
             // taken at the moment the view shows now: a colonist's walk is cut where they are drawn and their new one starts there, this frame
