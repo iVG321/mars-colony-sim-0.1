@@ -1,7 +1,7 @@
 namespace MarsColony.View.Models;
 
 /// A place for somebody in a room: a bed, a seat, a seat at a desk, a machine they stand at.
-public enum IndoorSpot { Bunk, Chair, Desk, Station, Site }   // Site: outdoors, at the part of a building that is going up (Rooms)
+public enum IndoorSpot { Bunk, Chair, Desk, Station, Saddle, Site }   // Saddle: an exercise bike;  Site: outdoors, at the part of a building that is going up (Rooms)
 
 /// The kit models (placeholder-models brief, 2026-11-16): simple primitive shapes for the kinds that drew as grey boxes.
 public static partial class Models
@@ -537,7 +537,7 @@ public static partial class Models
         p.Box(1.3f, 0.03f, 0.5f, tx, y + 0.195f, tz, k.Dark.Lightened(0.25f));
         foreach (float z in new[] { -0.3f, 0.3f }) p.Box(0.05f, 1.0f, 0.05f, tx - 0.7f, y + 0.6f, tz + z, k.Steel);
         p.Box(0.12f, 0.3f, 0.65f, tx - 0.7f, y + 1.15f, tz, c.Screen.Darkened(0.2f));
-        p.Station(new Vector3(tx + 0.1f, y + 0.21f, tz), -90f);
+        p.Station(new Vector3(tx + 0.3f, y + 0.21f, tz), -90f);
         // the bike, the rider facing north
         float bx = qx, bz = -qz;
         p.Box(0.3f, 0.1f, 1.1f, bx, y + 0.05f, bz, k.Dark);
@@ -546,7 +546,7 @@ public static partial class Models
         p.Cyl(0.15f, 0.06f, bx, y + 0.78f, bz + 0.2f, c.Chair, seg: 12);   // the seat
         p.Box(0.08f, 0.8f, 0.08f, bx, y + 0.5f, bz - 0.45f, k.Steel);
         p.Box(0.5f, 0.05f, 0.05f, bx, y + 0.92f, bz - 0.45f, k.Steel);   // the bars
-        p.Station(new Vector3(bx, y, bz + 0.2f), 180f);
+        p.Places.Add((IndoorSpot.Saddle, new Vector3(bx, y, bz + 0.2f), 180f));
         // the weight bench along x with its barbell on two uprights
         float wx = -qx, wz = qz;
         p.Box(1.2f, 0.1f, 0.35f, wx, y + 0.45f, wz, c.Chair);
