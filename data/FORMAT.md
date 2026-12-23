@@ -183,6 +183,32 @@ The lab's parts are converters with the laws `lab_bench` (the bench: runs while 
 `lab_draw` (clean water to dirty) and `lab_burn` (clean water to a vent); they sit in the research band, under the spine's research
 reserve floor on the clean water. A new node is data only: add it here and name it in the headers' `unlock`.
 
+## Upgrades: `data/upgrades.json`
+Mars-made parts the crew carry to a standing building and fit. A new one is an entry here and nothing else. (An in-place step to another building is
+a header's `upgrades`, above: the two do not mix.)
+
+| Field | What it is |
+|---|---|
+| `label`, `blurb` | Its name, and the line the card shows |
+| `scope` | `building`: one building's own, in one of its header `slots`; it must have `gives` and `costs`, and it comes out again. `kind`: fitted once, at any building of the kind, then all of them have it; no `costs`, no slot, it stays |
+| `fits` | The building kinds it goes on. Every change must find its part on each of them, or the data is refused |
+| `group` | A building takes one of a group at most (a fast gearbox or a slow one) |
+| `unlock` | Its tech map node. Its materials are Mars-made, so the node is researched first |
+| `build_cost` | As a building's, with Mars materials only (no `kit_kg`) |
+| `gives`, `costs` | The changes, below |
+| `with` | Changes that come along where the building has the part, and are left out where it has none (no `says`): the bigger radiator of a machine that stands indoors. A room must be able to shed the heat of everything in it running at once, with any set of upgrades that go together, or the data is refused (`Colony.CheckUpgradeHeat`) |
+| `helps`, `not_in` | The troubles HALE-9 offers it for, and those it would make worse: `power`, `steel`, `slow` (a site waits long on what this building makes), `water`, `food`, `bunks`, `wear`, `spares`, `hands`, `dust`, `queue` (when each holds: `src/Advice/DeckUpgrades.cs`, levers in hints.json `upgrade_from_sol`, `slow_sols`, `often_worn_sols`, `hands_share`, `queue_wait_min`) |
+| `hale` | HALE-9's line; `{building}` is the building's name |
+
+A change: `part` (a part's type, or `special`) and `of` (its name, `serves`, `of` or `law`; left out: every part of that type), then what happens to it:
+
+- `times`: a number by its key, multiplied. Two keys are not numbers of the part: `flow` (all a converter takes and makes, power apart, so mass stays in balance) and `power`.
+- `add`: a number by its key, added to (`seats`; a sleep place's `room_m3`, what stands in the way of living there: the air stays as it is).
+- `shift`: `{ from, to, share }`, that share of one output goes to another (brine to clean water).
+- `put`: a whole part the building did not have (no store, no air volume).
+- `shows`: a number to say only, where one change is both the give and the cost.
+- `says`: the words after the number. The number itself is worked out from the change, so the card cannot say something else than what happens.
+
 ## The line to Earth (comms)
 A resource of `"kind": "data"` (`airtime`) counts gigabytes: a store of it is `capacity_gb`, a rate `airtime_gb_sol`. It weighs nothing and is
 in no ledger. A dish is a building (`data/buildings/comms.json`; the base's roof dish in `life_support.json`) with two converters and a small

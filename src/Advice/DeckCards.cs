@@ -51,6 +51,7 @@ public static partial class Deck
                 new("One trip through", string.Format(Inv, "{0:0} min", lk.CycleS / 60), Tone.Calm),
             }));
         if (FillColumn(s, b) is { } fill) cols.Add(fill);
+        if (data != null && UpgradeColumn(s, data, b) is { } ups) cols.Add(ups);
         if (HoldRows(s, b) is { Count: > 0 } holds) cols.Add(new DeckColumn("HOLDS", holds));
         var state = RoomRows(s, b);
         state.AddRange(StateRows(b, cuts));

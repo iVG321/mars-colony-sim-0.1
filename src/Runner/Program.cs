@@ -116,6 +116,18 @@ public static class Program
                     manifest.Add((double.Parse(a[0], Inv), new StaffOrder(a[1], int.Parse(a[2], Inv))));
                     break;
                 }
+                case "--night": // sol,building id or kind[,off]: a night shift there from that sol, or none
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new NightOrder(a[1], a.Length < 3 || a[2] != "off")));
+                    break;
+                }
+                case "--fit": // sol,building id or kind (its first one standing),upgrade[,off]: fit an upgrade there at that sol, or take it out
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new FitOrder(a[1], a[2], a.Length < 4 || a[3] != "off")));
+                    break;
+                }
                 case "--lab": // sol,job: give the science lab a job at that sol (node:<id> researches a tech map node, exp:<id> runs an experiment, "" cancels)
                 {
                     var a = args[++i].Split(',');
@@ -126,7 +138,7 @@ public static class Program
             }
         }
         if (buildRun) return BuildRun.Run(dataDir, scenario, sols, places);
-        if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols, places, manifest.Where(x => x.Order is TroubleOrder && x.Sol < at).OrderBy(x => x.Sol).ToList());
+        if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols, places, manifest.Where(x => x.Order is TroubleOrder or FitOrder && x.Sol < at).OrderBy(x => x.Sol).ToList());
         if (saveBench) return SaveChecks.Bench(dataDir, scenario, crew);
         return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites, manifest, flowsFrom, followHints, needsAt);
     }
@@ -175,6 +187,7 @@ public static class Program
                 if (!cost.Through || !cost.BeforeDark) { Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Verb}: route card says no ({(cost.Through ? "not back before dark" : "blocked")})"); continue; }
                 host.Order(new VehicleRouteOrder(vid, VehicleRouteOrder.Encode(loop)));
             }
+            else if (press.StartsWith("fit:", StringComparison.Ordinal) && press.Split(':') is { Length: 3 } fit) host.Order(new FitOrder(fit[1], fit[2], true));
             else continue;
             host.ApplyOrders();
             Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Title} ({h.Tone}) -> {h.Verb}");
@@ -291,6 +304,9 @@ public static class Program
                     due = lost with { BuildingId = first.Id };
                 if (due is StaffOrder ask && host.Snapshot().Buildings is var some && !some.Any(b => b.Id == ask.BuildingId) && some.FirstOrDefault(b => b.Kind == ask.BuildingId && b.Work == null) is { } works)
                     due = ask with { BuildingId = works.Id };
+                if (due is NightOrder late && host.Snapshot().Buildings.FirstOrDefault(b => b.Id == late.BuildingId || b.Kind == late.BuildingId && b.Work == null) is { } lateAt) due = late with { BuildingId = lateAt.Id };
+                if (due is FitOrder put && host.Snapshot().Buildings is var those && !those.Any(b => b.Id == put.BuildingId) && those.FirstOrDefault(b => b.Kind == put.BuildingId && b.Work == null) is { } fitTo)
+                    due = put with { BuildingId = fitTo.Id };
                 host.Order(due);
             }
             long stepT0 = Stopwatch.GetTimestamp();
@@ -449,6 +465,7 @@ public static class Program
                 e.Goals.Count(g => g.State == GoalState.Met), e.Goals.Count, e.NextWindow, e.LaunchSol, e.LaunchHeld ? " (held: a ship waits in orbit)" : "",
                 e.Manifest.Count == 0 ? "empty" : string.Join(", ", e.Manifest.Select(l => $"{l.Count} {l.Label}")),
                 e.SeatFor >= 0 ? $"seats {e.SeatFor}: {(e.SeatOk ? "booked" : "held")} {e.SeatWhy}" : ""));
+            if (s.Buildings.Where(b => b.Fits.Count > 0).Select(b => $"{b.Id} [{string.Join(" ", b.Fits)}]").Concat(s.Upgrades.Select(u => $"all [{u}]")).ToList() is { Count: > 0 } upgraded) Console.WriteLine("  upgrades: " + string.Join(", ", upgraded));
             if (s.Link is { } lk)
                 Console.WriteLine(string.Format(Inv, "  link: {0}{1:0.0} GB/sol ({2}), calls {3:P0} of {4:0.0} GB/sol, {5} results waiting ({6:0.0} GB, {7:0} MS), {8:0.0} GB sent, delay {9:0} min, flare word {10:0.0} h, silence sol {11:0}-{12:0}",
                     lk.Down ? "DOWN, " : "", lk.GbSol, string.Join(", ", lk.Dishes.Select(d => $"{d.Id} {d.Why}")), lk.CallsShare, lk.CallsAskGbSol, lk.Results.Count, lk.WaitingGb, lk.WaitingMs, lk.SentGb, lk.DelayMin, lk.FlareNoticeH, lk.SunFromSol, lk.SunToSol));

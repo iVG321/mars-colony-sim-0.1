@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace MarsColony.Data;
 
 /// <summary>Reads data/ into definitions. Unit suffixes in keys are turned into SI per-second rates here, once.</summary>
-public static class Loader
+public static partial class Loader
 {
     static readonly JsonDocumentOptions Opts = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
@@ -66,6 +66,8 @@ public static class Loader
                 if (b.FootprintW != from.FootprintW || b.FootprintD != from.FootprintD || !b.Docks.SequenceEqual(from.Docks) || old.Count > now.Count || !old.SequenceEqual(now.Take(old.Count)))
                     throw new DataException($"{b.Id}: an upgrade of {from.Id} keeps its footprint, its docks and its stores in their order");
             }
+            string upgradesPath = Path.Combine(dataDir, "upgrades.json");
+            var upgrades = File.Exists(upgradesPath) ? LoadUpgrades(upgradesPath, buildings, resources, day, sol) : new Dictionary<string, UpgradeDef>();
             foreach (var b in buildings.Values)
                 foreach (var r in b.Cost.Local.Keys)
                     if (!resources.TryGetValue(r, out var rd) || rd.Kind != ResourceKind.Mass || rd.IsKit)
@@ -102,7 +104,7 @@ public static class Loader
             foreach (var g in earth.Goals)
                 if (g.Sites > sites.Sites.Count) throw new DataException($"earth.json goal {g.Id}: {g.Sites} sites, but expeditions.json has {sites.Sites.Count}");
             var (lessons, until) = LoadLessons(Path.Combine(dataDir, "lessons.json"), buildings);
-            return new GameData { Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
+            return new GameData { Upgrades = upgrades, Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
                 Vehicles = vehicles, VehicleRules = vrules };
         }
         finally { foreach (var d in docs) d.Dispose(); }
@@ -229,7 +231,8 @@ public static class Loader
         {
             if (b.Unlock == "none") { if (b.Menu != null) throw new DataException($"{b.Id}: unlock 'none', but it is in the build menu: name its tech map node ({path})"); kindNode[b.Id] = -1; continue; }
             if (!index.TryGetValue(b.Unlock, out int at)) throw new DataException($"{b.Id}: unlock '{b.Unlock}' is not a node of {path} (or 'none' for a kind on no node)");
-            kindNode[b.Id] = at; kinds[at].Add(b.Id);
+            kindNode[b.Id] = at;
+            if (b.Fit == null || b.Upgrades == b.Fit.Fits[0]) kinds[at].Add(b.Id);   // an upgrade is one thing on the map, however many kinds it goes on
         }
         for (int i = 0; i < ordered.Count; i++) ordered[i].Kinds = kinds[i];
         var exps = new List<ExperimentDef>();
@@ -306,7 +309,7 @@ public static class Loader
             Digs = h.TryGetProperty("digs", out var dg) ? dg.GetString() : null,
             SplitWater = h.TryGetProperty("deposit_split", out var ds) && ds.TryGetProperty("water", out var dw) ? dw.GetString() : null,
             SplitRest = h.TryGetProperty("deposit_split", out var ds2) && ds2.TryGetProperty("rest", out var dr) ? dr.GetString() : null,
-            Upgrades = h.TryGetProperty("upgrades", out var ug) ? ug.GetString() : null,
+            Upgrades = h.TryGetProperty("upgrades", out var ug) ? ug.GetString() : null, Slots = (int)Num(h, "slots", 0),
             Street = h.TryGetProperty("street", out var sr) && sr.ValueKind == JsonValueKind.True,
             Low = h.TryGetProperty("low", out var lw) && lw.ValueKind == JsonValueKind.True,
             NearKind = cools?.Serves, NearM = cools?.Need("reach_m") ?? 0,
@@ -554,6 +557,7 @@ public static class Loader
             FullStoreWords = Val("full_store_words").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal),
             AlarmWarningWithinSols = Val("alarm_warning_within_sols").GetDouble(), AlarmCriticalWithinSols = Val("alarm_critical_within_sols").GetDouble(),
             UnlockLeads = List("unlock_leads"), LeadBuilds = List("lead_builds"), LeadReadyShare = Val("lead_ready_share").GetDouble(), HomeSavingSols = Val("home_saving_sols").GetDouble(),
+            UpgradeFromSol = Val("upgrade_from_sol").GetDouble(), OftenWornSols = Val("often_worn_sols").GetDouble(), SlowSols = Val("slow_sols").GetDouble(), HandsShare = Val("hands_share").GetDouble(), QueueWaitMin = Val("queue_wait_min").GetDouble(),
             SurveyMinDaylightH = Val("survey_min_daylight_h").GetDouble(), SurveyReachShare = Val("survey_reach_share").GetDouble(),
             SurveyDoneShare = Val("survey_done_share").GetDouble(), SurveyRadarDoneShare = Val("survey_radar_done_share").GetDouble(),
             GlacierWaterFrac = Val("glacier_water_frac").GetDouble(), GlacierMinCrew = Val("glacier_min_crew").GetDouble(),
@@ -689,7 +693,7 @@ public static class Loader
             if (made != null && !resources.ContainsKey(made)) throw new DataException($"earth.json goal {Str(g, "id")}: no resource '{made}'");
             goals.Add(new GoalDef(Str(g, "id"), Str(g, "label"), Num(g, "pays", 0), built, (int)Num(g, "count", 1), made, Num(g, "kg", 0), Num(g, "alive_at_sol", 0), (int)Num(g, "crew_at_least", 0))
                 { AliveThrough = g.TryGetProperty("alive_through", out var at) ? at.GetString() : null, Place = g.TryGetProperty("place", out var pl) ? pl.GetString() : null,
-                  Found = g.TryGetProperty("found", out var fd) ? fd.GetString() : null, Sites = (int)Num(g, "sites", 0), Born = (int)Num(g, "born", 0) });
+                  Found = g.TryGetProperty("found", out var fd) ? fd.GetString() : null, Sites = (int)Num(g, "sites", 0), Born = (int)Num(g, "born", 0), Fitted = (int)Num(g, "fitted", 0) });
         }
         var cat = new Dictionary<string, CatalogueItem>(StringComparer.Ordinal);
         var order = new List<string>();
