@@ -232,9 +232,7 @@ public partial class Main : Node3D
                 _session.AlbumStep(0.005);
             }
         }
-        RenderingServer.ViewportSetActive(GetTree().Root.GetViewportRid(), true);
-        for (int i = 0; i < 12; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);   // the window has to have drawn again, or the engine never ends
-        GetTree().Quit();
+        OS.Kill(OS.GetProcessId());   // every print is on disk; a window never drawn keeps the engine waiting at its end
     }
 
     public override void _Process(double delta)
