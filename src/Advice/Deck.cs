@@ -635,28 +635,6 @@ public static partial class Deck
         return new DeckCard($"{crew.Count} colonists", "Selected", "group", Tone.Calm, why, "crew", cols);
     }
 
-    // ---- overlay tags -----------------------------------------------------------------------------------------------
-
-    /// <summary>The power overlay's tag over a building: what it makes or draws now.</summary>
-    public static string PowerTag(BuildingSnap b)
-    {
-        if (b.WornOut) return $"{b.Name}: worn out";
-        if (b.Off) return $"{b.Name}: off";
-        double made = 0, used = 0;
-        foreach (var fl in b.Flows) if (fl.Resource == "power") { if (fl.PerS > 0) made += fl.PerS; else used -= fl.PerS; }
-        if (made > 0 && made >= used) return string.Format(Inv, "{0}: +{1:0.00} kW", b.Name, (made - used) / 1000);
-        if (used < 5) return $"{b.Name}: 0.00 kW";   // nothing drawn: not "-0.00 kW"
-        return string.Format(Inv, "{0}: {1:0.00} kW", b.Name, -used / 1000);
-    }
-
-    /// <summary>The air overlay's tag over a pressurised building: its room's O₂ and CO₂.</summary>
-    public static string? AirTag(ColonySnapshot s, BuildingSnap b, IReadOnlyDictionary<string, AirSnap> airBySite)
-    {
-        if (!b.Indoor || !airBySite.TryGetValue(b.Site, out var a) || a.VolumeM3 <= 0) return null;
-        if (b.Hole is not null and not HolePhase.Open && HoleIn(s, b.Id) is { } ho) return string.Format(Inv, "{0}: shut, {1:0} kPa of air", b.Name, ho.RoomKpa);
-        return string.Format(Inv, "{0}: {3}  O₂ {1:0.0}  CO₂ {2:0.00} kPa", b.Name, a.O2Kpa, a.Co2Kpa, b.Heat is { } v ? Cdeg(v.TempK) : "");
-    }
-
     static string HeatTip(VolumeSnap v) => string.Format(Inv,
         "{0}: {1}. Heaters hold {2} (life support) and {3} (homes); the radiator sheds over {4}. In: machines {5:0.00}, crew {6:0.00}, heaters {7:0.00} kW. Out: walls {8:0.00}, radiator {9:0.00} kW",
         v.Name, Cdeg(v.TempK), Cdeg(v.LifeSupportFloorK), Cdeg(v.ComfortFloorK), Cdeg(v.CoolAboveK), v.MachinesW / 1000, v.CrewW / 1000, (v.HeaterLsW + v.HeaterComfortW) / 1000, v.WallsW / 1000, v.RadiatorW / 1000);

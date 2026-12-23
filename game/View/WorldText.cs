@@ -9,6 +9,8 @@ public sealed partial class WorldTag : Node3D
     public int Priority;
     /// <summary>A plate behind the words and a line down to the thing: for a tag that stands over a building.</summary>
     public bool Stem;
+    /// <summary>A small plate lying on the thing itself, with a dot of its colour (the dot alone when crowded): a quiet word where nothing is wrong.</summary>
+    public bool Chip;
     internal static readonly List<WorldTag> All = new();
     public override void _EnterTree() => All.Add(this);
     public override void _ExitTree() => All.Remove(this);
@@ -16,18 +18,22 @@ public sealed partial class WorldTag : Node3D
 
 /// <summary>
 /// All the words over the map, drawn flat on the screen under the console: one small size at any zoom or lens (the console's type),
-/// and never on top of each other. A label that would cover another moves up above it (the old game's nudge).
+/// and never on top of each other. A label that would cover another moves up above it (the old game's nudge); a chip shrinks to its dot.
 /// </summary>
 public sealed partial class WorldText : CanvasLayer
 {
-    public const int FontPx = 14;
+    public const int FontPx = 14, ChipPx = 12;
+    const float ChipDotPx = 12;   // the room the dot takes at the chip's left
+    const float DotPx = 5;        // a chip with no room for its words: its dot and a dark rim (radius)
     const int OutlinePx = 5;
     const float GapPx = 2;
+
+    static readonly StyleBoxFlat ChipPlate = new() { BgColor = new Color(0.055f, 0.07f, 0.085f, 0.66f), CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8, CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8 };
 
     readonly Control _sheet = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     readonly List<WorldTag> _shown = new();
     readonly List<Rect2> _taken = new();
-    readonly List<(string Text, Color Colour, Rect2 Box, Vector2? Foot)> _placed = new();
+    readonly List<(string Text, Color Colour, Rect2 Box, Vector2? Foot, bool Chip)> _placed = new();
 
     public WorldText()
     {
@@ -57,30 +63,56 @@ public sealed partial class WorldText : CanvasLayer
             foreach (var t in _shown)
             {
                 var at = cam.UnprojectPosition(t.GlobalPosition);
-                var size = MetalPaint.Face.GetMultilineStringSize(t.Text, HorizontalAlignment.Left, -1, FontPx);
+                var size = MetalPaint.Face.GetMultilineStringSize(t.Text, HorizontalAlignment.Left, -1, t.Chip ? ChipPx : FontPx);
                 var box = new Rect2(at.X - size.X / 2, at.Y - size.Y, size.X, size.Y);
                 if (t.Stem) box = new Rect2(box.Position.X - 7, box.Position.Y - 16, box.Size.X + 14, box.Size.Y + 4);
+                if (t.Chip) box = new Rect2(at.X - (size.X + ChipDotPx + 10) / 2, at.Y - size.Y / 2 - 1, size.X + ChipDotPx + 10, size.Y + 2);
                 if (!screen.Intersects(box)) continue;
-                for (int i = 0; i < _taken.Count; i++)
+                string text = t.Text;
+                if (t.Chip && Covers(box))   // no room for the words from this far out: only the dot, still on its building
+                {
+                    text = "";
+                    box = new Rect2(at.X - DotPx, at.Y - DotPx, DotPx * 2, DotPx * 2);
+                }
+                for (int i = 0; i < _taken.Count && !t.Chip; i++)
                 {
                     if (!box.Intersects(_taken[i].Grow(GapPx))) continue;
                     box.Position = new Vector2(box.Position.X, _taken[i].Position.Y - box.Size.Y - GapPx - 0.5f);
                     i = -1;   // the new spot may touch an earlier one
                 }
                 _taken.Add(box);
-                _placed.Add((t.Text, t.Modulate, box, t.Stem ? at : null));
+                _placed.Add((text, t.Modulate, box, t.Stem ? at : null, t.Chip));
             }
         }
         _sheet.QueueRedraw();
     }
 
+    bool Covers(Rect2 box)
+    {
+        foreach (var r in _taken) if (box.Intersects(r.Grow(GapPx))) return true;
+        return false;
+    }
+
     void Paint()
     {
         var ink = new Color(0, 0, 0, 0.85f);
-        foreach (var (_, colour, box, foot) in _placed)
+        foreach (var (_, colour, box, foot, _) in _placed)
             if (foot is { } ft) _sheet.DrawLine(new Vector2(ft.X, box.End.Y), ft, colour with { A = 0.6f }, 1.5f);
-        foreach (var (text, colour, box, foot) in _placed)
+        foreach (var (text, colour, box, foot, chip) in _placed)
         {
+            if (chip && text.Length == 0)
+            {
+                _sheet.DrawCircle(box.GetCenter(), DotPx, ChipPlate.BgColor, antialiased: true);
+                _sheet.DrawCircle(box.GetCenter(), 3, colour, antialiased: true);
+                continue;
+            }
+            if (chip)
+            {
+                _sheet.DrawStyleBox(ChipPlate, box);
+                _sheet.DrawCircle(new Vector2(box.Position.X + 9, box.GetCenter().Y), 3, colour, antialiased: true);
+                MetalPaint.Text(_sheet, MetalPaint.Face, box.Position + new Vector2(5 + ChipDotPx, MetalPaint.Face.GetAscent(ChipPx) + 1), text, ChipPx, MetalPaint.Ink with { A = 0.9f });
+                continue;
+            }
             if (foot != null)
             {
                 _sheet.DrawRect(box, new Color(0.055f, 0.07f, 0.085f, 0.82f));

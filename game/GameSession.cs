@@ -155,12 +155,14 @@ public partial class GameSession : Node3D
     readonly List<int> _spotCrew = new();
     readonly Dictionary<int, double> _orderEndSeen = new();   // per colonist: the end time of their last order already said
     string? _overlay;            // power, air
+    string? _tagHover;           // the building under the mouse when the tags were last set
+    Dictionary<string, MapTag> _tags = NoTags;
     bool _moreOpen;
     double _hudAt = double.NegativeInfinity;
     bool _hudDirty = true;
     HashSet<string>? _warned;   // the warning and critical rows already seen, for auto-slow
     bool _frozen;
-    static readonly Dictionary<string, (string Text, MarsColony.Advice.Tone Tone)> NoTags = new();
+    static readonly Dictionary<string, MapTag> NoTags = new();
     BaseSheet? _base;
     readonly FxLayer _fx = new();
     double _clock;              // view seconds, for the shaders
@@ -802,7 +804,7 @@ public partial class GameSession : Node3D
             _pipes.Apply(s);
             _holes.Apply(s);
             _buildings.Apply(s);
-            _buildings.Labels(s, _args.ContainsKey("no-hud") ? NoTags : Tags(s));
+            ShowTags(s);
             _hud.Clock(s);
             SayOrderEnds(s);
             SayGoalsMet(s);
@@ -845,7 +847,7 @@ public partial class GameSession : Node3D
         if (_args.ContainsKey("walk-probe")) WalkProbe(s, now);
         double wallNow = Time.GetTicksMsec() / 1000.0;
         if (wallNow - _gridAt >= GridEveryS) { _gridAt = wallNow; _grid.Rebuild(_crew.Drawn, _crew.DrawnAlive, s.Colonists.Count); }
-        if (wallNow - _hoverAt >= HoverEveryS) { _hoverAt = wallNow; UpdateHover(s); }
+        if (wallNow - _hoverAt >= HoverEveryS) { _hoverAt = wallNow; UpdateHover(s); if (_overlay != null && _tagHover != _hoverBuilding) ShowTags(s); }
         ShowHover(s, now);
         ShowIntent();
         ShowOrders(s, now);
@@ -1048,27 +1050,21 @@ public partial class GameSession : Node3D
         return string.Format(Inv, "Sol {0}  {1:00}:{2:00}", sol, Math.Floor(s.LocalHour), Math.Floor(s.LocalHour % 1 * 60));
     }
 
-    /// <summary>The tags over the models: with an overlay on, its numbers on every building; else a few words where something holds one up. Small colonies only.</summary>
-    Dictionary<string, (string, Tone)> Tags(ColonySnapshot s)
+    /// <summary>The tags over the models: with an overlay on, its chips; else a few words where something holds one up. Small colonies only.</summary>
+    Dictionary<string, MapTag> Tags(ColonySnapshot s)
     {
-        var tags = new Dictionary<string, (string, Tone)>(StringComparer.Ordinal);
-        if (s.Buildings.Count > 60) return tags;
-        if (_overlay == "power")
-        {
-            foreach (var b in s.Buildings) tags[b.Id] = (Deck.PowerTag(b), Tone.Calm);
-            return tags;
-        }
-        if (_overlay == "air")
-        {
-            var air = s.Air.ToDictionary(a => a.Site, StringComparer.Ordinal);
-            foreach (var b in s.Buildings) if (Deck.AirTag(s, b, air) is { } t) tags[b.Id] = (t, Tone.Calm);
-            return tags;
-        }
+        _tagHover = _hoverBuilding;
+        if (s.Buildings.Count > 60) return new(StringComparer.Ordinal);
+        if (_overlay != null) return Deck.OverlayTags(s, _data, _overlay, new[] { _hoverBuilding, _selected }.OfType<string>().ToArray());
+        var tags = new Dictionary<string, MapTag>(StringComparer.Ordinal);
         var cuts = s.Cuts.ToLookup(x => x.BuildingId, StringComparer.Ordinal);
         foreach (var b in s.Buildings)
-            if (Deck.Tag(b, cuts[b.Id].ToList(), s) is { } tag) tags[b.Id] = tag;
+            if (Deck.Tag(b, cuts[b.Id].ToList(), s) is { } tag) tags[b.Id] = new MapTag(tag.Text, tag.Tone);
         return tags;
     }
+
+    /// <summary>The tags as they are now: on a new snapshot, and at once when the mouse goes to another building with an overlay on.</summary>
+    void ShowTags(ColonySnapshot s) => _buildings.Labels(s, _tags = _args.ContainsKey("no-hud") ? NoTags : Tags(s));
 
     Selection SelectionOf(ColonySnapshot s)
     {
@@ -1450,6 +1446,7 @@ public partial class GameSession : Node3D
         string? tag = c != null ? Deck.HoverTag(s, c) : b != null ? Deck.HoverTag(s, b) : null;
         // a picked vehicle standing on its pad already has its name there: the pad says nothing more
         if (b != null && PickedVehicle is { } vid && s.Vehicles.Any(v => v.Id == vid && Math.Abs(v.X - b.X) <= b.HalfX && Math.Abs(v.Y - b.Y) <= b.HalfY)) tag = null;
+        if (b != null && _overlay != null && _tags.TryGetValue(b.Id, out var said) && !said.Chip) tag = null;   // the overlay's own label already names it
         _marks.Hover(c, b, b != null ? _buildings.HeightOfKind(b.Kind) : 0, tag, now, _buildings.IndoorFloorY);
     }
 
