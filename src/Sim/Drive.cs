@@ -645,6 +645,8 @@ public static class RoutePlanner
             last = at == stops.Count - 1;
             int best = Math.Max(from, end.Best);
             b.CutTo(best);
+            // the line need not be followed to the metre (Ivo): no shunting to get closer to a point its radar has seen
+            if (GoneBy(b, stops, at, car.Pass)) { passed[stops[at].Point] = best; Stretch(at + 1, best); continue; }
             if (tries++ >= car.Replans)
             {
                 if (last) { if (Retreat()) continue; return false; }
@@ -679,11 +681,14 @@ public static class RoutePlanner
     /// <summary>Has the route so far gone by stop k near enough (a line drawn back over itself, a tight curl)? Never the spot a leg ends at.</summary>
     static bool Seen(Car car, Builder b, List<Stop> stops, int k)
     {
-        if (k >= stops.Count - 1) return false;
-        var s = stops[k];
         // it does not turn round for one its radar has seen
-        double near = Behind(b.Last, s.X, s.Y) ? car.Pass : car.Seen;
-        for (int i = b.X.Count - 1; i >= 0; i -= 2) if (Dist(b.X[i], b.Y[i], s.X, s.Y) <= near) return true;
+        return k < stops.Count - 1 && GoneBy(b, stops, k, Behind(b.Last, stops[k].X, stops[k].Y) ? car.Pass : car.Seen);
+    }
+
+    static bool GoneBy(Builder b, List<Stop> stops, int k, double near)
+    {
+        if (k >= stops.Count - 1) return false;
+        for (int i = b.X.Count - 1; i >= 0; i -= 2) if (Dist(b.X[i], b.Y[i], stops[k].X, stops[k].Y) <= near) return true;
         return false;
     }
 
