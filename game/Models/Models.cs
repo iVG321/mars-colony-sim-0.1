@@ -275,7 +275,7 @@ public static partial class Models
 
     private static void ShellStrip(Model m, Color accent, float r, float axisY, float along, float length, bool alongX)
     {
-        const float bandM = 0.55f, thickM = 0.08f, below = 0.12f;   // the band, and the sine of its angle below the axis
+        const float bandM = 0.24f, thickM = 0.08f, below = 0.12f;   // the band, and the sine of its angle below the axis
         var strip = accent.Darkened(0.3f);   // a shade under the accent, so it reads on the tinted shell
         float across = Mathf.Sqrt(1 - below * below) * (r + 0.02f), yAt = axisY - below * (r + 0.02f), tiltDeg = Mathf.RadToDeg(Mathf.Asin(below));
         foreach (float side in new[] { -1f, 1f })

@@ -65,16 +65,15 @@ public static partial class Models
             // the joint: the bulkhead ring with the inner hatch, proud of both
             Cyl(LockR + 0.07f, 0.24f, LockJointX, LockAxisY, 0, k.Steel, along, seg: 32);
             Cyl(LockR + 0.09f, 0.06f, LockJointX - 0.15f, LockAxisY, 0, k.Dark.Lightened(0.15f), along, seg: 32);
-            // ribs
-            foreach (float x in new[] { x0 + 0.06f, -0.75f })
-                Cyl(LockR + 0.03f, 0.08f, x, LockAxisY, 0, hull.Darkened(0.1f), along, seg: 32);
-            Cyl(CrewR + 0.03f, 0.08f, x1 - 0.06f, CrewAxisY, 0, hull.Darkened(0.1f), along, seg: 28);
-            // the blue bands (model target), each with the category's teal stripe on its inner side
+            // the dark frames its sheets are bolted to: one at each end, a pair either side of each band
+            var f = ViewStyle.HullFrame;
             var lk = ViewStyle.Lock;
-            Cyl(LockR + 0.05f, 0.42f, -1.3f, LockAxisY, 0, lk.Band, along, seg: 32);
-            Cyl(LockR + 0.05f, 0.2f, -0.92f, LockAxisY, 0, Accent, along, seg: 32);
-            Cyl(CrewR + 0.05f, 0.3f, 1.62f, CrewAxisY, 0, lk.Band, along, seg: 28);
-            Cyl(CrewR + 0.05f, 0.14f, 1.37f - 0.0f, CrewAxisY, 0, Accent, along, seg: 28);
+            foreach (float x in new[] { x0 + 0.06f, -1.38f, -1.04f }) Cyl(LockR + 0.06f, x < -1.5f ? 0.14f : 0.07f, x, LockAxisY, 0, f, along, seg: 32);
+            foreach (float x in new[] { x1 - 0.06f, 1.34f }) Cyl(CrewR + 0.06f, x > 1.5f ? 0.14f : 0.07f, x, CrewAxisY, 0, f, along, seg: 28);
+            // the airlock's blue band (model target), the category's stripe beside it
+            Cyl(LockR + 0.04f, 0.27f, -1.21f, LockAxisY, 0, lk.Band, along, seg: 32);
+            Cyl(LockR + 0.04f, 0.10f, -0.95f, LockAxisY, 0, Accent, along, seg: 32);
+            Cyl(CrewR + 0.04f, 0.10f, 1.25f, CrewAxisY, 0, Accent, along, seg: 28);
             // a porthole on the equipment lock's south side, toward the camera (hooded from T2)
             {
                 float a = Mathf.DegToRad(12f);

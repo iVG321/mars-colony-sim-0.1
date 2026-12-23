@@ -192,6 +192,7 @@ void fragment() {
             if (sized && fhalf.y < 0.0 && size.x > 0.01 && size.x < 0.5) rib = false;              // and so does its lid
             if (sized && !flat_ && fhalf.x > 0.0 && size.x < 0.01) rib = true;                     // the bevel between two sheets is a beam
             if (flat_ && min(size.x, size.y) < 0.13) rib = max(size.x, size.y) > 0.5 && inside < 0.5;   // legs, rails and masts are frame already
+            if (fhalf.x < 0.0 && size.y < 0.13 && size.x > 0.05 && size.x < 1.2) rib = false;      // a collar comes with the pipe it goes round
             else if (sized && flat_ && max(size.x, size.y) < 0.8 || inside > 0.5 && min(size.x, size.y) < 1.2) rib = false;   // its fittings come with the panels
             if (!rib) discard;
             bare = true;
@@ -311,6 +312,7 @@ void fragment() {
         float foot = (1.0 - smoothstep(0.1, 1.3 + 0.8 * broad, height)) * (0.28 + 0.36 * fine);
         float streak = (1.0 - up) * smoothstep(0.62, 0.95, noise(vec2((q.x + seed * 9.0) * 4.5, q.y * 0.35))) * 0.2;
         float dust = clamp(lie + foot + streak, 0.0, 0.8) * mix(1.0, 0.35, glass) * (1.0 - inside);
+        dust *= mix(0.55, 1.0, max(metal, smoothstep(0.015, 0.06, dot(c, vec3(0.33)))));   // rubber sheds it
         c = mix(c, dust_colour * (0.55 + 0.6 * dot(c, vec3(0.33))), dust);
         rough = mix(rough, 0.95, dust);
     }

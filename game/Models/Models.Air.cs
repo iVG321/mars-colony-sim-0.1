@@ -152,58 +152,125 @@ public static partial class Models
 
     // ---- the oxygen makers ------------------------------------------------------------------------------------------------------------------------
 
-    // the oxygen unit's plan (2 x 2 m): the hot box north-centre, the cabinet south-west, the bottle(s) south-east, the compressor east, the filter
-    // north-east, the stack north-west
-    private const float O2BoxW = 0.82f, O2BoxD = 0.62f, O2BoxH = 0.5f, O2Plinth = 0.18f;
+    /// <summary>A square case in dark corner posts and rails, a sheet a side set back between them.</summary>
+    private static void FramedCase(AirParts p, Vector3 foot, float w, float h, float d, Color sheet, float post = 0.07f)
+    {
+        var f = ViewStyle.HullFrame;
+        p.Box(new Vector3(w - 0.03f, h - 0.03f, d - 0.03f), foot + new Vector3(0, h / 2, 0), sheet);
+        foreach (float x in Sides)
+            foreach (float z in Sides)
+                p.Box(new Vector3(post, h, post), foot + new Vector3(x * (w - post) / 2, h / 2, z * (d - post) / 2), f);
+        foreach (float y in new[] { post / 2, h - post / 2 })
+        {
+            foreach (float z in Sides) p.Box(new Vector3(w - post, post, post * 0.96f), foot + new Vector3(0, y, z * (d - post) / 2), f);
+            foreach (float x in Sides) p.Box(new Vector3(post * 0.96f, post, d - post), foot + new Vector3(x * (w - post) / 2, y, 0), f);
+        }
+    }
 
+    /// <summary>The steel bed a machine was shipped on: two long beams on feet, cross members, a grating between. Returns its top.</summary>
+    private static float SteelBed(AirParts p, float w, float d)
+    {
+        var s = ViewStyle.AirLook;
+        var f = ViewStyle.HullFrame;
+        const float deck = 0.24f;
+        foreach (float z in Sides)
+        {
+            p.Box(new Vector3(w - 0.12f, 0.12f, 0.12f), new Vector3(0, deck - 0.06f, z * (d / 2 - 0.14f)), f);
+            foreach (float x in Sides) { p.Box(new Vector3(0.24f, 0.04f, 0.24f), new Vector3(x * (w / 2 - 0.2f), 0.02f, z * (d / 2 - 0.14f)), f); p.Box(new Vector3(0.1f, 0.1f, 0.1f), new Vector3(x * (w / 2 - 0.2f), 0.08f, z * (d / 2 - 0.14f)), s.Steel); }
+        }
+        for (int i = 0; i < 4; i++) p.Box(new Vector3(0.1f, 0.1f, d - 0.36f), new Vector3((w - 0.3f) * (i / 3f - 0.5f), deck - 0.06f, 0), f);
+        p.Box(new Vector3(w - 0.24f, 0.02f, d - 0.4f), new Vector3(0, deck - 0.005f, 0), s.Skid.Darkened(0.25f));
+        return deck;
+    }
+
+    /// <summary>A big intake fan in its ring, facing south: a black well, its blades, the guard in front.</summary>
+    private static void IntakeFan(AirParts p, Vector3 at, float r)
+    {
+        var s = ViewStyle.AirLook;
+        p.Cyl(r, 0.06f, at + new Vector3(0, 0, 0.02f), ViewStyle.HullFrame, 24, Vector3.Back);
+        p.Cyl(r * 0.88f, 0.02f, at + new Vector3(0, 0, 0.045f), s.Dark.Darkened(0.5f), 24, Vector3.Back);
+        for (int i = 0; i < 9; i++)
+        {
+            float a = i * 40f;
+            var arm = new Basis(Vector3.Back, Mathf.DegToRad(a));
+            p.Box(new Vector3(r * 0.20f, r * 0.66f, 0.012f), at + arm * new Vector3(0, r * 0.48f, 0) + new Vector3(0, 0, 0.062f), s.Seam, new Vector3(0, 0, a + 14f));
+        }
+        p.Cyl(r * 0.20f, 0.07f, at + new Vector3(0, 0, 0.06f), s.Steel, 14, Vector3.Back);
+        foreach (float x in new[] { -0.5f, 0f, 0.5f }) p.Box(new Vector3(0.014f, 1.84f * r * Mathf.Sqrt(1 - x * x), 0.014f), at + new Vector3(x * r * 0.92f, 0, 0.10f), ViewStyle.HullFrame);
+        p.Box(new Vector3(1.84f * r, 0.014f, 0.014f), at + new Vector3(0, 0, 0.105f), ViewStyle.HullFrame);
+    }
+
+    /// <summary>A pipe through a few points, a ball in each bend, a flange at each end.</summary>
+    private static void PipeRun(AirParts p, float r, Color c, params Vector3[] at)
+    {
+        for (int i = 0; i + 1 < at.Length; i++)
+        {
+            p.Cyl(r, at[i].DistanceTo(at[i + 1]), (at[i] + at[i + 1]) / 2, c, 10, at[i + 1] - at[i]);
+            if (i > 0) p.Ball(r * 1.12f, at[i], c);
+        }
+        p.Cyl(r * 1.6f, 0.035f, at[0], ViewStyle.HullFrame, 10, at[1] - at[0]);
+        p.Cyl(r * 1.6f, 0.035f, at[^1], ViewStyle.HullFrame, 10, at[^1] - at[^2]);
+    }
+
+    /// <summary>The oxygen maker (after docs/art-target/oxygen_plant.png): a white case on a steel frame with a big fan drawing in Mars, the hot stack
+    /// that splits its CO2 standing on top in gold foil, and the oxygen's bottle strapped beside it. The twin has a second of each.</summary>
     private static void OxygenUnitLook(AirParts p, float w, float d, bool twin)
     {
         var s = ViewStyle.AirLook;
-        float deck = p.Skid(w, d);
-        // the hot box (two for the double stack, one on the other on a manifold), its plinth and the recuperator fins behind it
-        var box = new Vector3(-0.15f, deck, -d / 2 + 0.2f + O2BoxD / 2);
-        p.Box(new Vector3(O2BoxW + 0.08f, O2Plinth, O2BoxD + 0.08f), box + new Vector3(0, O2Plinth / 2, 0), s.Shell);
-        float top = HotBox(p, box + new Vector3(0, O2Plinth, 0), O2BoxW, O2BoxH, O2BoxD);
-        if (twin)
+        var f = ViewStyle.HullFrame;
+        float deck = SteelBed(p, w, d);
+        float side = 0.52f;                                        // the strip on the east for the bottles
+        float cw = w - side - 0.24f, cd = d - 0.44f, ch = 1.18f, cx = -w / 2 + 0.12f + cw / 2, cz = -0.02f;
+        FramedCase(p, new Vector3(cx, deck, cz), cw, ch, cd, s.Shell);
+        float south = cz + cd / 2, top = deck + ch;
+        int fans = twin ? 2 : 1;
+        float bay = cw / fans, fr = Mathf.Min(bay, ch) / 2 - 0.13f;
+        for (int n = 0; n < fans; n++) IntakeFan(p, new Vector3(cx - cw / 2 + bay * (n + 0.5f), deck + ch / 2 + 0.02f, south - 0.01f), fr);
+        foreach (float x in Sides) p.Box(new Vector3(0.12f, 0.12f, 0.012f), new Vector3(cx + x * (cw / 2 - 0.13f), deck + 0.13f, south + 0.004f), s.Hazard);
+        // the west side: a service door with its louvres and handle
+        float west = cx - cw / 2;
+        p.Box(new Vector3(0.02f, 0.84f, 0.62f), new Vector3(west - 0.005f, deck + 0.56f, cz + 0.18f), s.Shell.Darkened(0.10f));
+        for (int i = 0; i < 5; i++) p.Box(new Vector3(0.03f, 0.03f, 0.46f), new Vector3(west - 0.015f, deck + 0.34f + i * 0.07f, cz + 0.18f), s.Dark);
+        p.Box(new Vector3(0.04f, 0.14f, 0.03f), new Vector3(west - 0.03f, deck + 0.82f, cz + 0.40f), s.Dark);
+        p.Box(new Vector3(0.03f, 0.10f, 0.20f), new Vector3(west - 0.012f, deck + 0.88f, cz + 0.10f), s.Accent);
+        // on top: the hot stack in its foil on a dark collar, with the exhaust's pipe out of it; hatches beside it
+        for (int n = 0; n < fans; n++)
         {
-            p.Box(new Vector3(O2BoxW + 0.02f, 0.08f, O2BoxD + 0.02f), new Vector3(box.X, top + 0.04f, box.Z), s.Steel);   // the shared manifold
-            top = HotBox(p, new Vector3(box.X, top + 0.08f, box.Z), O2BoxW, O2BoxH, O2BoxD);
+            var hot = new Vector3(cx - cw / 2 + bay * (n + 0.5f) - 0.12f, top, cz - 0.24f);
+            p.Cyl(0.30f, 0.07f, hot + new Vector3(0, 0.035f, 0), f, 18);
+            p.Cyl(0.23f, 0.40f, hot + new Vector3(0, 0.27f, 0), s.GoldDark, 18);
+            for (int i = 0; i < 3; i++) p.Cyl(0.245f, 0.03f, hot + new Vector3(0, 0.13f + i * 0.13f, 0), f, 18);
+            p.Cyl(0.26f, 0.06f, hot + new Vector3(0, 0.50f, 0), f, 18);
+            p.Stack(0.055f, hot + new Vector3(0, 0.5f, 0), 2.35f, s.CoBand);
+            p.Box(new Vector3(0.40f, 0.04f, 0.32f), new Vector3(hot.X + 0.12f, top + 0.02f, cz + 0.36f), s.Shell.Darkened(0.12f));
+            for (int i = 0; i < 4; i++) p.Box(new Vector3(0.32f, 0.02f, 0.03f), new Vector3(hot.X + 0.12f, top + 0.05f, cz + 0.27f + i * 0.06f), s.Dark);
         }
-        for (int i = 0; i < 6; i++)   // the recuperator's fins on the north face
-            p.Box(new Vector3(0.02f, top - deck - O2Plinth - 0.1f, 0.12f), new Vector3(box.X - O2BoxW / 2 + 0.12f + i * (O2BoxW - 0.24f) / 5, deck + O2Plinth + (top - deck - O2Plinth) / 2, box.Z - O2BoxD / 2 - 0.06f), s.Fin);
-        // the electronics cabinet, south-west, its vent and the lamp's post on top (the lamp is its own mesh)
-        var cab = new Vector3(-w / 2 + 0.42f, deck, d / 2 - 0.36f);
-        p.Box(new Vector3(0.62f, 0.78f, 0.46f), cab + new Vector3(0, 0.39f, 0), s.Shell);
-        p.Box(new Vector3(0.5f, 0.06f, 0.02f), cab + new Vector3(0, 0.6f, 0.24f), s.Dark);
-        p.Box(new Vector3(0.5f, 0.06f, 0.02f), cab + new Vector3(0, 0.5f, 0.24f), s.Dark);
-        p.Box(new Vector3(0.16f, 0.1f, 0.02f), cab + new Vector3(0.14f, 0.28f, 0.24f), s.Accent);   // the label plate
-        p.Cyl(0.025f, 0.22f, cab + new Vector3(0.2f, 0.89f, -0.12f), s.Dark, 6);
-        // the scroll compressor(s) along the east edge, the motor at its south end
-        foreach (float zz in twin ? new[] { -0.36f, 0.06f } : new[] { -0.2f })
+        p.Cyl(0.015f, 0.7f, new Vector3(west + 0.12f, top + 0.35f, cz + cd / 2 - 0.12f), s.Steel, 5);
+        // the oxygen: a bottle a case, standing in its cradle, straps round it, a valve on its crown, and the pipe down from the stack
+        float bx = w / 2 - 0.12f - 0.21f;
+        for (int n = 0; n < fans; n++)
         {
-            var c = new Vector3(w / 2 - 0.3f, deck + 0.24f, zz);
-            p.Cyl(0.2f, 0.46f, c, s.Machine, 14, Vector3.Back);
-            p.Cyl(0.22f, 0.05f, c + new Vector3(0, 0, -0.2f), s.Dark, 14, Vector3.Back);
-            p.Cyl(0.13f, 0.18f, c + new Vector3(0, 0, 0.31f), s.Dark, 10, Vector3.Back);
-            p.Strut(c + new Vector3(-0.2f, 0.05f, -0.05f), new Vector3(box.X + O2BoxW / 2, deck + O2Plinth + 0.18f, box.Z), 0.035f, s.Steel);   // CO2 into the stack
+            float z = twin ? (n == 0 ? 0.40f : -0.34f) : 0.30f;
+            var foot = new Vector3(bx, deck + 0.10f, z);
+            p.Cyl(0.22f, 0.10f, new Vector3(bx, deck + 0.05f, z), f, 16);
+            p.Cyl(0.20f, 0.92f, foot + new Vector3(0, 0.46f, 0), s.Shell, 18);
+            p.Dome(0.20f, foot + new Vector3(0, 0.92f, 0), s.Shell);
+            p.Cyl(0.206f, 0.12f, foot + new Vector3(0, 0.70f, 0), s.OxygenBand, 18);
+            foreach (float y in new[] { 0.22f, 0.52f }) p.Cyl(0.212f, 0.045f, foot + new Vector3(0, y, 0), f, 18);
+            p.Cyl(0.05f, 0.12f, foot + new Vector3(0, 1.14f, 0), s.Steel, 8);
+            p.Cyl(0.075f, 0.025f, foot + new Vector3(0, 1.21f, 0), s.Hazard, 10);
+            p.Box(new Vector3(0.10f, 0.05f, 0.05f), new Vector3(bx - 0.23f, deck + 0.62f, z), f);
+            PipeRun(p, 0.04f, s.Steel, new Vector3(cx + cw / 2 - 0.2f, top + 0.02f, z - 0.12f), new Vector3(cx + cw / 2 - 0.2f, top + 0.2f, z - 0.12f), new Vector3(bx, top + 0.2f, z - 0.12f), new Vector3(bx, deck + 1.16f, z - 0.02f));
         }
-        // the dust filter cartridge under its louvred hood, north-east, on the compressor's intake
-        var fl = new Vector3(w / 2 - 0.28f, deck, -d / 2 + 0.28f);
-        p.Cyl(0.17f, 0.62f, fl + new Vector3(0, 0.31f, 0), s.Filter, 16);
-        for (int i = 0; i < 4; i++) p.Cyl(0.18f, 0.03f, fl + new Vector3(0, 0.12f + i * 0.13f, 0), s.Steel, 16);
-        p.Cyl(0.24f, 0.16f, fl + new Vector3(0, 0.72f, 0), s.Shell, 16, top: 0.75f);
-        p.Cyl(0.26f, 0.03f, fl + new Vector3(0, 0.63f, 0), s.Dark, 16);
-        // the O2 bottle(s), south-east, and the line from the stack
-        float bx = twin ? 0.22f : 0.38f;
-        foreach (float x in twin ? new[] { bx - 0.02f, bx + 0.4f } : new[] { bx })
+        // the compressor behind it, and the pipes along the foot of the case
+        if (!twin)
         {
-            p.Bottle(0.17f, 0.82f, new Vector3(x, deck, d / 2 - 0.3f), s.Shell, s.OxygenBand);
-            p.Strut(new Vector3(box.X + 0.2f, deck + O2Plinth + 0.1f, box.Z + O2BoxD / 2), new Vector3(x, deck + 0.3f, d / 2 - 0.3f), 0.025f, s.Steel);
+            var c = new Vector3(bx, deck + 0.24f, -0.42f);
+            p.Cyl(0.18f, 0.46f, c, s.Machine, 14, Vector3.Back);
+            foreach (float z in Sides) p.Cyl(0.20f, 0.05f, c + new Vector3(0, 0, z * 0.2f), f, 14, Vector3.Back);
+            PipeRun(p, 0.045f, s.Steel, c + new Vector3(0, 0.16f, 0), c + new Vector3(0, 0.42f, 0), new Vector3(cx + cw / 2 - 0.02f, c.Y + 0.42f, c.Z));
         }
-        // the CO exhaust stack(s), north-west, red-banded
-        p.Stack(0.055f, new Vector3(-w / 2 + 0.2f, deck, -d / 2 + 0.22f), twin ? 2.05f : 1.85f, s.CoBand);
-        if (twin) p.Stack(0.045f, new Vector3(-w / 2 + 0.2f, deck, -d / 2 + 0.5f), 1.7f, s.CoBand);
-        p.Strut(new Vector3(-w / 2 + 0.2f, deck + 0.3f, -d / 2 + 0.22f), new Vector3(box.X - O2BoxW / 2, deck + O2Plinth + 0.2f, box.Z - 0.1f), 0.03f, s.Steel);
+        PipeRun(p, 0.035f, s.Steel, new Vector3(west + 0.25f, deck + 0.10f, south + 0.08f), new Vector3(bx, deck + 0.10f, south + 0.08f), new Vector3(bx, deck + 0.10f, twin ? 0.62f : 0.5f));
     }
 
     private static (float X, float Z, float W, float D, float H) WorksHall(float w, float d) => (-w / 2 + 0.4f + w * 0.31f, -d / 2 + 0.35f + d * 0.27f, w * 0.62f, d * 0.54f, 1.9f);
@@ -274,7 +341,7 @@ public static partial class Models
     private static void AtmosphereLook(AirParts p, float w, float d, bool twin)
     {
         var s = ViewStyle.AirLook;
-        float deck = p.Skid(w, d);
+        float deck = SteelBed(p, w, d);
         // the dust filter tower, north-west: the cartridge, the louvred head
         var ft = new Vector3(-w / 2 + 0.3f, deck, -d / 2 + 0.3f);
         p.Cyl(0.18f, 1.1f, ft + new Vector3(0, 0.55f, 0), s.Filter, 14);
@@ -294,8 +361,7 @@ public static partial class Models
         p.Strut(ft + new Vector3(0, 0.15f, 0.15f), new Vector3(-w / 2 + 0.32f, deck + 0.3f, d / 2 - 0.42f), 0.04f, s.Steel);
         // the cold box: insulated white box, the cryocooler(s) standing on it (a finned reject head and the cold finger), the frost ring is a lamp part
         var cb = new Vector3(0.1f, deck, -0.15f);
-        p.Box(new Vector3(0.62f, 0.62f, 0.56f), cb + new Vector3(0, 0.31f, 0), s.Frost);
-        p.Box(new Vector3(0.64f, 0.04f, 0.58f), cb + new Vector3(0, 0.62f, 0), s.Steel);
+        FramedCase(p, cb, 0.66f, 0.64f, 0.60f, s.Frost, 0.055f);
         foreach (float xx in twin ? new[] { -0.14f, 0.16f } : new[] { 0f })
         {
             var cc = cb + new Vector3(xx, 0.64f, 0);
@@ -323,7 +389,8 @@ public static partial class Models
         float ry = deck + 0.85f;
         p.Box(new Vector3(w * 0.62f, 1.1f, 0.04f), new Vector3(0.18f, ry + 0.55f, -d / 2 + 0.12f), s.Radiator);
         for (int i = 0; i < 7; i++) p.Box(new Vector3(0.03f, 1.1f, 0.06f), new Vector3(0.18f - w * 0.31f + i * w * 0.62f / 6, ry + 0.55f, -d / 2 + 0.12f), s.Seam);
-        foreach (float xx in new[] { 0.18f - w * 0.31f, 0.18f + w * 0.31f }) p.Cyl(0.03f, ry, new Vector3(xx, ry / 2, -d / 2 + 0.12f), s.Steel, 6);
+        foreach (float xx in new[] { 0.18f - w * 0.31f, 0.18f + w * 0.31f }) p.Box(new Vector3(0.07f, ry + 1.14f, 0.09f), new Vector3(xx, (ry + 1.14f) / 2, -d / 2 + 0.12f), ViewStyle.HullFrame);
+        foreach (float yy in new[] { ry, ry + 1.1f }) p.Box(new Vector3(w * 0.62f, 0.07f, 0.08f), new Vector3(0.18f, yy, -d / 2 + 0.12f), ViewStyle.HullFrame);
         if (twin)
         {
             p.Box(new Vector3(0.04f, 1.1f, d * 0.5f), new Vector3(w / 2 - 0.1f, ry + 0.75f, -0.35f), s.Radiator);

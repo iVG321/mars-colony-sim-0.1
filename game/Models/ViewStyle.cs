@@ -253,6 +253,8 @@ public static class ViewStyle
     public const float HullDustAmount = 0.28f, HullGrime = 0.16f, HullEnvDay = 1.0f, HullEnvNight = 0.06f;
     public static readonly Vector3 HullSeamM = new(2.4f, 1.3f, 1.9f);
     public static readonly Color HullBand = new(0.95f, 0.53f, 0.14f);
+    /// The dark steel a hull's sheets are bolted to (the paintings' frames).
+    public static readonly Color HullFrame = new(0.30f, 0.29f, 0.28f);
     public static readonly (Color Navy, Color Radiator, Color Regolith, Color Beacon, Color Flood, Color Ops) Command =
         (new(0.11f, 0.17f, 0.31f), new(0.90f, 0.91f, 0.90f), new(0.56f, 0.33f, 0.21f, HullLook.Soil), new(1.0f, 0.16f, 0.10f), new(1.0f, 0.93f, 0.78f), new(1.0f, 0.62f, 0.15f));
     public static readonly (Color Frame, Color Fabric, Color Strap, Color Paving, Color Porch, Color Print) Hab =
