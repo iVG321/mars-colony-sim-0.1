@@ -14,7 +14,8 @@ public static partial class Deck
         string status = v.Moving ? "driving" : v.Docked ? "on its pad" : v.HaulTo != null && !v.Status.Contains("waiting", StringComparison.Ordinal) ? "working" : v.Trip != VehicleTrip.None ? "trip waiting" : "parked";
         string why = Capital(v.Status) + (v.Moving && !double.IsNaN(v.ArriveS) ? string.Format(Inv, "; there in {0}", Hours(v.ArriveS - s.TimeS)) : "")
             + (v.Last == VehicleWord.TurnedBackBattery && !v.Moving ? "; it turned back last time to keep its battery reserve" : "")
-            + (v.Last == VehicleWord.Blocked && !v.Moving ? "; it could not get through last time" : "");
+            + (v.Last == VehicleWord.Blocked && !v.Moving ? "; it could not get through last time" : "")
+            + (v.Last == VehicleWord.PointsMissed && !v.Moving ? "; it left out points it could not reach last time" : "");
         var state = new List<DeckRow>
         {
             new("Battery", string.Format(Inv, "{0:0}% · {1:0.0} kWh", v.ChargeFrac * 100, v.ChargeJ / 3.6e6), v.ChargeFrac < 0.3 ? Tone.Warning : Tone.Calm, "Charges on a pad (the pad's charger is a demand in the life support band)"),
@@ -59,7 +60,7 @@ public static partial class Deck
         {
             var rows = new List<DeckRow>
             {
-                new("Points", routePoints.ToString(Inv) + (r.Ok && r.Reached < routePoints ? string.Format(Inv, " · reaches {0}", r.Reached) : ""), r.Ok && r.Reached < routePoints ? Tone.Warning : Tone.Calm, "A point inside a boulder field or over a crater rim is passed by"),
+                new("Points", routePoints.ToString(Inv) + (r.Ok && r.Reached < routePoints ? string.Format(Inv, " · reaches {0}", r.Reached) : ""), r.Ok && r.Reached < routePoints ? Tone.Warning : Tone.Calm, "It follows the line you draw in curves it can drive. A point in the rocks or over a crater rim is left out"),
             };
             if (r.Ok)
             {
