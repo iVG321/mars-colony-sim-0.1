@@ -268,8 +268,7 @@ public static partial class Models
             foreach (float px in new[] { panelX - 1.7f, panelX + 1.7f })
                 foreach (float pz in new[] { -0.7f, 0.7f })
                     Box(0.07f, 0.4f - pz * 0.25f, 0.07f, px, top - 0.05f + (0.4f - pz * 0.25f) / 2, pz, k.Steel);
-            Box(4.0f, 0.06f, 2.5f, panelX, top + 0.33f, 0, HullLook.Glazed(ViewStyle.Solar.Panel), new Vector3(15, 0, 0));
-            Box(4.08f, 0.04f, 2.58f, panelX, top + 0.3f, 0, ViewStyle.Solar.Frame, new Vector3(15, 0, 0));
+            H1Dress(y, r, shellStart, half, panelX, top);   // Models.Outdoor.cs
             // the water tanks (the clean, dirty and brine lines' buffers) on a cradle, with the pipe run down the hull
             float tankX = tier >= 3 ? -3.0f : -2.2f;
             int tanks = tier >= 3 ? 1 : 2;
