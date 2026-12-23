@@ -102,7 +102,7 @@ public static partial class Deck
         if (s.Earth is not { } e) return null;
         var h = data.Hints;
         double Beds(string kind) => data.Buildings.TryGetValue(kind, out var d) ? d.Parts.Where(p => p.Serves == "sleep").Sum(p => p.Get("seats", 0)) : 0;
-        double free = e.BunksFree;
+        double free = e.BunksFree + BunksFilling(s);
         foreach (var d in e.Drops) if (!d.Down && d.Item.StartsWith("kit:", StringComparison.Ordinal) && h.HomeKinds.Contains(d.Item[4..])) free += Beds(d.Item[4..]);
         foreach (var b in s.Buildings) if (SureHome(b, data)) free += Beds(b.Kind);
         foreach (var kind in h.HomeKinds) if (data.Buildings[kind].Cost.Local.Count == 0) free += KitsWaiting(s, data, st, kind) * Beds(kind);

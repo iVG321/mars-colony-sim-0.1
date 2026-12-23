@@ -53,6 +53,8 @@ public static partial class Deck
         var list = new List<Need>();
         var pressed = new HashSet<string>(StringComparer.Ordinal);
         bool shortNights = NightsShort(f, data);
+        Purse? kept = null;
+        var stNow = Stores(s);
         void Add(Need n)
         {
             // a kind the tech map still locks: the button opens the map at its node instead (Tech.cs, DeckTech.cs)
@@ -73,13 +75,14 @@ public static partial class Deck
                     ? n with { Verb = $"Send the {rover.Name.ToLowerInvariant()} to survey (samples for {rn!.Label})", Press = "survey:" + rover.Id }
                     : n with { Verb = "Tech map: " + LockShort(tm, lk), Press = "tech:" + lk.Node };
             }
+            else if (kept != null) { if (WithAir(s, data, stNow, kept, n) is { } withAir) n = withAir; else return; }   // a room fills from the tanks (DeckGas.cs)
             // the nights run short already: a goal's or a lead's building that draws power waits until there is more of it
             if (shortNights && n.Cell == "goals" && n.Press is { } gp && gp.StartsWith("place:", StringComparison.Ordinal) && data.Buildings.TryGetValue(gp[6..], out var gb)
                 && !gb.IsHome && !gb.IsPowerSource && gb.DrawsPower) return;
             if (n.Press != null && pressed.Add(n.Press)) list.Add(n);
         }
 
-        var st = Stores(s);
+        var st = stNow;
         // the machines that must keep pace with the crew: the air's first, whichever falls behind sooner, then the water's
         var ahead = h.AirKinds.Keys.Select(k => (Key: k, At: MachineAhead(s, data, st, k))).Where(x => x.At != null).ToList();
         var air = ahead.Where(x => x.Key != Dirty).Select(x => x.At).MinBy(x => x!.Value.InSols);
@@ -87,8 +90,10 @@ public static partial class Deck
         var comfort = Comfort(s, data, st);
         var shelter = ShelterHint(s, data, st);
         var glacier = Glacier(s, data, st);
-        var purse = SavingFor(s, f, data, st, new[] { air?.Save, water?.Save, shelter?.Save, comfort is { Line: { } cl } ? new Want("comfort", cl, s.Sol) : null, LinkWant(s, data, st),
+        var gasWait = GasWait(s, data, st);
+        var purse = SavingFor(s, f, data, st, new[] { air?.Save, gasWait?.Save, water?.Save, shelter?.Save, comfort is { Line: { } cl } ? new Want("comfort", cl, s.Sol) : null, LinkWant(s, data, st),
             !shortNights && glacier is { Line: { } gl } ? new Want("glacier", gl, s.Sol) : null }, shortNights);
+        kept = purse;
         var placed = new Dictionary<string, int>(StringComparer.Ordinal);   // standing or raised, per kind
         var raising = new Dictionary<string, int>(StringComparer.Ordinal);  // sites still being raised: their kits are spoken for
         foreach (var b in s.Buildings)
@@ -128,6 +133,14 @@ public static partial class Deck
         {
             if (wa.Row.Press?.StartsWith("depot:", StringComparison.Ordinal) == true && !purse.MayBuy(wa.Save!.For, wa.Save.Line!.Price)) list.Add(wa.Row with { Press = null, Verb = null, Detail = wa.Row.Detail + ", but the money is kept for what comes first" });
             else if (wa.Row.Press != null) Add(wa.Row); else list.Add(wa.Row);
+        }
+
+        // a new room stands and waits for buffer gas: a home's is saved for, any other room's comes out of what is left over
+        if (gasWait is { } gw)
+        {
+            if (gw.Row.Press?.StartsWith("depot:", StringComparison.Ordinal) == true && !purse.MayBuy(gw.Save?.For ?? "comfort", e!.Depot.First(d => "depot:" + d.Item == gw.Row.Press).Price))
+                list.Add(gw.Row with { Press = null, Verb = null });
+            else if (gw.Row.Press != null) Add(gw.Row); else list.Add(gw.Row);
         }
 
         // spares: a repair waits on them now, or the forecast runs them out soon

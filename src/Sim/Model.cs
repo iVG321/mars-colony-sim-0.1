@@ -83,6 +83,7 @@ internal sealed class Model
     public readonly int[] WMatStart, WMatEnd; // its materials (a site's stores with a target: the Earth kit and the Mars materials)
 
     // materials: one store per thing a site takes in, filled by its own pickup demand in the construction band
+    public readonly int[] MAir;           // per material: the cabin gas it becomes when its site is done (an upgraded room's extra air), -1 for all others
     public readonly int[] MWork, MRes, MNet, MSource, MPickup; // source: the building the crew fetch it from (the pad, the steel rack...), -1 if none stands
     public readonly double[] MCap, MCrate;
     public readonly bool[] MIsKit;
@@ -200,6 +201,7 @@ internal sealed class Model
     public readonly int ResPatch;         // the patch kit resource (events.json hull_strikes), -1 with none
     public readonly int[] SiteKitPad, SiteKitDemand; // per site: the building that holds the patch kits, and the ask of whoever fetches one
     public readonly double[] BFlareShare; // per building: the share of a solar flare's dose that gets in (1 in the open)
+    public readonly double RoomO2KgM3, RoomN2KgM3;   // what a new room needs of each, kg a m3
     public readonly double[] BVolumeM3;   // per building: the room's air (m3), 0 outdoors
     public readonly double[] BDoseMsvYr;   // per building: the GCR dose inside (mSv a year)
     public readonly double OpenDoseMsvYr;  // the open ground's (a suited colonist outside)
@@ -358,7 +360,7 @@ internal sealed class Model
         var wB = new List<int>(); var wS = new List<int>(); var wSeats = new List<int>(); var wM0 = new List<int>(); var wM1 = new List<int>();
         var wSpoil = new List<double>(); var wSpoilNet = new List<int>();
         var wNeed = new List<double>(); var wTools = new List<double>(); var wDown = new List<bool>();
-        var mW = new List<int>(); var mR = new List<int>(); var mN = new List<int>(); var mCap = new List<double>(); var mCrate = new List<double>(); var mKit = new List<bool>(); var mKey = new List<string>();
+        var mAir = new List<int>(); var mW = new List<int>(); var mR = new List<int>(); var mN = new List<int>(); var mCap = new List<double>(); var mCrate = new List<double>(); var mKit = new List<bool>(); var mKey = new List<string>();
         var tB = new List<int>(); var tSeats = new List<int>();
         var uB = new List<int>(); var uS = new List<byte>(); var uSeats = new List<int>(); var uStay = new List<double>(); var uBody = new List<double>(); var uC = new List<int>(); var cUse = new List<int>(); var bUse = new List<int>();
         var oB = new List<int>(); var oSeats = new List<int>(); var oWork = new List<int>(); var oEmpty = new List<double>(); var oCurve = new List<double>(); var bOp = new List<int>(); var cOp = new List<int>(); var oC0 = new List<int>(); var oC1 = new List<int>();
@@ -419,8 +421,9 @@ internal sealed class Model
                     wB.Add(b); wS.Add(s);
                     bool down = pb.State == LayoutEntry.ComingDown;
                     double carry = data.Crew.Need("carry_kg");
-                    void Mat(int r, double kg, double crate, bool kit)
+                    void Mat(int r, double kg, double crate, bool kit, int air = -1)
                     {
+                        mAir.Add(air);
                         mW.Add(wB.Count - 1); mR.Add(r); mN.Add(SiteNet[s, r]); mCap.Add(kg); mCrate.Add(crate); mKit.Add(kit); mKey.Add($"{pb.Id}#{ResId[r]}");
                     }
                     wM0.Add(mW.Count);
@@ -428,6 +431,9 @@ internal sealed class Model
                     {
                         if (def.KitResource != null) Mat(R(def.KitResource), def.Cost.KitKg, Math.Min(def.Cost.KitKg / Math.Max(1, def.Cost.Crates), carry), true);
                         foreach (var (res, kg) in def.Cost.At(PipeKm(def, pb.X, pb.Y, SiteX[s], SiteY[s])).Local.OrderBy(x => x.Key, StringComparer.Ordinal)) Mat(R(res), kg, carry, false);
+                        // an upgraded room is lived in, so it can't stand shut and fill as a new one does: its extra air comes to the site in cylinders
+                        if (def.Upgrades != null && def.AirM3 - data.Buildings[def.Upgrades].AirM3 is var more and > 0)
+                            foreach (var (gas, tank) in new[] { (ResO2, "o2_bottled"), (ResN2, "n2_bottled") }) Mat(R(tank), more * Rates.RoomAirKgM3(data, ResId[gas]), carry, false, gas);
                     }
                     wM1.Add(mW.Count);
                     // digging: the ground moved (dig_m3) at crew.json dig_m3_per_crew_h adds to the crew hours; the spoil left over goes to the
@@ -772,7 +778,7 @@ internal sealed class Model
         WBuilding = wB.ToArray(); WSite = wS.ToArray(); WSeats = wSeats.ToArray(); WMatStart = wM0.ToArray(); WMatEnd = wM1.ToArray();
         WNeedS = wNeed.ToArray(); WToolsW = wTools.ToArray(); WDown = wDown.ToArray();
         WSpoilKg = wSpoil.ToArray(); WSpoilNet = wSpoilNet.ToArray();
-        MWork = mW.ToArray(); MRes = mR.ToArray(); MNet = mN.ToArray(); MCap = mCap.ToArray(); MCrate = mCrate.ToArray(); MIsKit = mKit.ToArray(); MKey = mKey.ToArray();
+        MAir = mAir.ToArray(); MWork = mW.ToArray(); MRes = mR.ToArray(); MNet = mN.ToArray(); MCap = mCap.ToArray(); MCrate = mCrate.ToArray(); MIsKit = mKit.ToArray(); MKey = mKey.ToArray();
         TBuilding = tB.ToArray(); TSeats = tSeats.ToArray();
         UBuilding = uB.ToArray(); UServes = uS.ToArray(); USeats = uSeats.ToArray(); UStayS = uStay.ToArray(); UBodyW = uBody.ToArray(); UConv = uC.ToArray(); CUse = cUse.ToArray(); BUse = bUse.ToArray();
         UVolume = UBuilding.Select(b => bVol[b]).ToArray();
@@ -1138,6 +1144,7 @@ internal sealed class Model
         // radiation: the dose under each building's shield; a building with none is rated as the open ground
         OpenDoseMsvYr = Rates.GcrMsvPerYear(data, double.NaN);
         DoseLimitMsv = data.Law("career_dose_limit_msv");
+        (RoomO2KgM3, RoomN2KgM3) = (Rates.RoomAirKgM3(data, "o2"), Rates.RoomAirKgM3(data, "n2"));
         BShieldGcm2 = new double[BId.Length]; BDoseMsvYr = new double[BId.Length]; BFlareShare = new double[BId.Length]; BVolumeM3 = new double[BId.Length];
         BHatch = new bool[BId.Length]; BShut = new bool[BId.Length]; BHullM2 = new double[BId.Length]; BCoverM = new double[BId.Length];
         BAirStore = Enumerable.Repeat(-1, BId.Length).ToArray();
@@ -1146,7 +1153,7 @@ internal sealed class Model
         {
             BShieldGcm2[b] = Rates.ShieldGcm2(data, data.Buildings[BKind[b]]);
             BDoseMsvYr[b] = double.IsNaN(BShieldGcm2[b]) ? OpenDoseMsvYr : Rates.GcrMsvPerYear(data, BShieldGcm2[b]);
-            BVolumeM3[b] = data.Buildings[BKind[b]].Parts.Where(p => p.Type == PartType.AirVolume).Sum(p => p.Get("volume_m3", 0));
+            BVolumeM3[b] = data.Buildings[BKind[b]].AirM3;
             BHatch[b] = data.Buildings[BKind[b]].Parts.Any(p => p.Type == PartType.Sensor && p.Law == "hatch");
             BShut[b] = layout[b].Shut;
             BHullM2[b] = BVolume[b] >= 0 ? data.Buildings[BKind[b]].Parts.Where(p => p.Type == PartType.Heat).Sum(p => p.Get("wall_m2", 0)) : 0;

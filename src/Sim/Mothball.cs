@@ -16,12 +16,32 @@ public sealed partial class Colony
     int[] _moB = Array.Empty<int>();             // the rooms closed up, or on their way in or out
     bool[] _moOpen = Array.Empty<bool>();        // and whether each is being opened again
 
+    bool[] _moNew = Array.Empty<bool>();         // and whether it is a new building that has never been open
+
     [NotSaved] Model? _moFor;
     [NotSaved] bool[] _moCan = Array.Empty<bool>();
 
-    void CopyRooms(Colony o) { _moB = (int[])o._moB.Clone(); _moOpen = (bool[])o._moOpen.Clone(); _moFor = o._moFor; _moCan = o._moCan; }
+    void CopyRooms(Colony o) { _moB = (int[])o._moB.Clone(); _moOpen = (bool[])o._moOpen.Clone(); _moNew = (bool[])o._moNew.Clone(); _moFor = o._moFor; _moCan = o._moCan; }
 
     int StoredAt(int b) => _moB.Length > 0 ? Array.IndexOf(_moB, b) : -1;
+
+    /// <summary>Room b has just been built: it stands empty behind shut hatches and fills from the tanks, on the same way in as a room opened again.</summary>
+    void FillNew(int b) { _moB = [.. _moB, b]; _moOpen = [.. _moOpen, true]; _moNew = [.. _moNew, true]; _bumpVersion = -1; }
+
+    bool IsNew(int b) => StoredAt(b) is var k and >= 0 && _moNew[k];
+
+    /// <summary>Another room asks for the gas of new room's refill k first: any that people have lived in, or an older new one.</summary>
+    bool WaitsItsTurn(int k)
+    {
+        var m = M; int at = StoredAt(m.RfBuilding[k]);
+        for (int o = 0; o < m.RfBuilding.Length; o++)
+        {
+            int b = m.RfBuilding[o];
+            if (o == k || m.BSite[b] != m.BSite[m.RfBuilding[k]] || m.SRes[m.RfStore[o]] != m.SRes[m.RfStore[k]] || !Filling(b)) continue;
+            if ((!IsNew(b) || StoredAt(b) < at) && RefillKg(o) is var (full, lacks) && lacks > 0.01 * full) return true;
+        }
+        return false;
+    }
 
     /// <summary>Room b's air is being pumped out, or is out.</summary>
     bool PumpedOut(int b) => StoredAt(b) is var k and >= 0 && !_moOpen[k] && M.BShut[b];
@@ -76,7 +96,7 @@ public sealed partial class Colony
         {
             int b = Array.IndexOf(m.BId, id);
             if (b < 0 || StoredAt(b) >= 0 || Holed(b) || !CanStore(b) || BunksLacking(b) > 0) continue;
-            _moB = [.. _moB, b]; _moOpen = [.. _moOpen, false];
+            _moB = [.. _moB, b]; _moOpen = [.. _moOpen, false]; _moNew = [.. _moNew, false];
             _bumpVersion = -1;   // its switch with it
             Evacuate(b, OrderEndWhy.ClosedUp);
         }
@@ -91,6 +111,7 @@ public sealed partial class Colony
             else if (m.Data.Events.Strikes is not { } d || RoomPa(b) >= d.OpenShare * SitePa(m.BSite[b]) && _volT[m.BVolume[b]] >= m.Spine.Heat.LifeSupportFloorK)
             {
                 layout ??= Entries(); layout[b] = layout[b] with { Shut = false };
+                if (_moNew[k]) Note(LogKind.RoomOpen, m.BName[b]);
                 DropStored(k);
             }
         }
@@ -99,7 +120,7 @@ public sealed partial class Colony
 
     void DropStored(int k)
     {
-        _moB = _moB.Where((_, j) => j != k).ToArray(); _moOpen = _moOpen.Where((_, j) => j != k).ToArray();
+        _moB = _moB.Where((_, j) => j != k).ToArray(); _moOpen = _moOpen.Where((_, j) => j != k).ToArray(); _moNew = _moNew.Where((_, j) => j != k).ToArray();
         _bumpVersion = -1; _skFor = null;
     }
 
@@ -157,13 +178,19 @@ public sealed partial class Colony
         return -1;
     }
 
+    double LacksKg(int b, int gas)
+    {
+        for (int k = 0; k < M.RfBuilding.Length; k++) if (M.RfBuilding[k] == b && M.SRes[M.RfStore[k]] == gas) return RefillKg(k).Lacks;
+        return 0;
+    }
+
     RoomStoreSnap? StoredSnap(int b)
     {
         int k = StoredAt(b);
         if (k < 0 && !CanStore(b)) return null;
         if (k < 0) return new RoomStoreSnap(RoomStage.InUse, 0, 0, BunksLacking(b), false);
         double pa = RoomPa(b), share = pa / Math.Max(1, SitePa(M.BSite[b]));
-        if (_moOpen[k]) return new RoomStoreSnap(RoomStage.Opening, share, 0, 0, false);
+        if (_moOpen[k]) return new RoomStoreSnap(RoomStage.Opening, share, 0, 0, false) { New = _moNew[k], LacksN2Kg = LacksKg(b, M.ResN2) };
         if (!M.BShut[b]) return new RoomStoreSnap(RoomStage.Leaving, share, 0, 0, false);
         var (left, full) = LeftToPump(b);
         return new RoomStoreSnap(left > 1e-6 ? RoomStage.Pumping : RoomStage.Closed, share, left, 0, full);

@@ -201,7 +201,12 @@ public enum RoomStage : byte { InUse, Leaving, Pumping, Closed, Opening }
 
 /// <summary>AirShare: its pressure against the rooms next door. LeftKg: air still to pump out. BunksLacking: people who sleep here and would find no bunk
 /// elsewhere, so it cannot close. TanksFull: the rest of its air stays in, the gas tanks have no room.</summary>
-public sealed record RoomStoreSnap(RoomStage Stage, double AirShare, double LeftKg, int BunksLacking, bool TanksFull);
+public sealed record RoomStoreSnap(RoomStage Stage, double AirShare, double LeftKg, int BunksLacking, bool TanksFull)
+{
+    /// <summary>A new building that has never been open: it fills for the first time. And the buffer gas it still lacks (kg), 0 unless it is filling.</summary>
+    public bool New { get; init; }
+    public double LacksN2Kg { get; init; }
+}
 
 public sealed record FlowSnap(string Part, string Resource, double PerS, bool Vent);
 
@@ -233,7 +238,7 @@ public sealed record OrderEndSnap(OrderEndWhy Why, string BuildingName, double S
 /// <summary>What a colonist died of: the need that ran out, and for air and warmth which side of the line.</summary>
 /// <summary>What a colonist died of: the need that ran out, and for air and warmth which side of the line.</summary>
 /// <summary>What a line of the colony's log is about (the words are Advice/DeckLog.cs).</summary>
-public enum LogKind : byte { Founded, Landed, Cargo, Death, Birth, Built, Goal, Researched, Experiment, Hole, Mended, StormOn, StormOver, FlareWarned, FlareOver, Broke, ResultSent }
+public enum LogKind : byte { Founded, Landed, Cargo, Death, Birth, Built, Goal, Researched, Experiment, Hole, Mended, StormOn, StormOver, FlareWarned, FlareOver, Broke, ResultSent, RoomOpen }
 
 /// <summary>One line of the colony's log: when (sols), what, whose or which (a name; empty if none), and its number (crew landed, a DeathCause).</summary>
 public sealed record LogSnap(double Sol, LogKind Kind, string What, int N);
@@ -696,6 +701,10 @@ public sealed class ColonySnapshot
     public IReadOnlyList<HoleSnap> Holes { get; init; } = Array.Empty<HoleSnap>();
     public MendedSnap? Mended { get; init; }
     public int PatchKits { get; init; } = -1;
+    /// <summary>What a new room's air takes from the tanks, kg a m3 of it, and the buffer gas the tanks keep back from it (kg).</summary>
+    public double RoomO2KgM3 { get; init; }
+    public double RoomN2KgM3 { get; init; }
+    public double RoomKeepN2Kg { get; init; }
     /// <summary>Every resource's words, in data order (shared, never changes).</summary>
     public IReadOnlyDictionary<string, ResourceLabel> Labels { get; init; } = new Dictionary<string, ResourceLabel>();
     /// <summary>The tech map and the science lab (null: no tech map in the data).</summary>

@@ -369,11 +369,18 @@ public sealed partial class Colony
         var m = M;
         if (!Filling(m.RfBuilding[k]) || m.Data.Events.Strikes is not { } d) return 0;
         var (full, lacks) = RefillKg(k);
-        double want = Math.Min(lacks, full * dt / d.RefillS), have = Math.Min(want, NetLevelNow(m.DNet[m.RfTankDemand[k]]));
+        // a new room can wait: one at a time, the oldest first, it leaves the tanks their reserve, takes no buffer gas out of the rooms people are
+        // in, and their O2 no lower than its own, higher floor
+        bool fresh = IsNew(m.RfBuilding[k]);
+        if (fresh && WaitsItsTurn(k)) return 0;
+        double held = NetLevelNow(m.DNet[m.RfTankDemand[k]]);
+        if (fresh && m.SRes[m.RfStore[k]] == m.ResN2) held = Math.Max(0, held - m.Data.People.Num("new_room_keep_n2_kg"));
+        double want = Math.Min(lacks, full * dt / d.RefillS), have = Math.Min(want, held);
         if (tank) return have;
         int cabin = m.DNet[m.RfCabinDemand[k]];
+        if (fresh && m.NetRes[cabin] != m.ResO2) return 0;
         double spare = m.NetRes[cabin] != m.ResO2 ? double.PositiveInfinity
-            : NetLevelNow(cabin) - Gas.MassKg(d.RefillFloorPa, m.NetVolume[cabin], m.Data.Law("cabin_temp"), m.ResMolar[m.ResO2], m.Data.Law("gas_constant"));
+            : NetLevelNow(cabin) - Gas.MassKg(fresh ? m.Data.People.Num("new_room_o2_floor_kpa") * 1000 : d.RefillFloorPa, m.NetVolume[cabin], m.Data.Law("cabin_temp"), m.ResMolar[m.ResO2], m.Data.Law("gas_constant"));
         return Math.Clamp(want - have, 0, Math.Max(0, spare));
     }
 

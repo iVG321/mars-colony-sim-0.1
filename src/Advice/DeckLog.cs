@@ -50,6 +50,7 @@ public static partial class Deck
         LogKind.FlareOver => ("Solar flare over", Tone.Calm),
         LogKind.Hole => ($"{e.What} holed by a meteoroid", Tone.Critical),
         LogKind.Mended => ($"{e.What} mended", Tone.Calm),
+        LogKind.RoomOpen => ($"{e.What} open", Tone.Calm),
         LogKind.Broke => ($"{e.What} broke down", Tone.Warning),
         _ => ("", Tone.Calm),
     };

@@ -323,6 +323,7 @@ public sealed partial class Colony
         var m = M;
         var layout = Entries();
         List<(string Id, string Kind)>? brings = null;   // pads that come with a vehicle
+        List<string>? rooms = null; List<(int Site, int Res, double Kg)>? air = null;
         foreach (int b in finished)
         {
             int at = layout.FindIndex(e => e.Id == m.BId[b]);
@@ -331,9 +332,15 @@ public sealed partial class Colony
             if (m.BState[b] == LayoutEntry.UnderWay)
             {
                 int w = m.BWork[b];
-                for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) { _builtKg += _mHave[k]; _mHave[k] = 0; }
+                for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++)
+                {
+                    if (m.MAir[k] >= 0) (air ??= new()).Add((m.BSite[b], m.MAir[k], _mHave[k])); else _builtKg += _mHave[k];   // cylinders emptied into the bigger room
+                    _mHave[k] = 0;
+                }
                 _bDone[b] = 0;
                 layout[at] = layout[at] with { State = LayoutEntry.Standing };
+                // a new room stands empty behind shut hatches, and opens once the tanks have filled it (Mothball.cs)
+                if (def.Pressurised && def.Upgrades == null && m.NetVolume[m.SiteNet[m.BSite[b], m.ResO2]] > 0) { layout[at] = layout[at] with { Shut = true }; (rooms ??= new()).Add(m.BId[b]); }
                 TechBuilt(def.Id);
                 Note(LogKind.Built, def.Name);
                 if (def.Upgrades != null)
@@ -362,7 +369,8 @@ public sealed partial class Colony
                 layout.RemoveAt(at);
             }
         }
-        Relayout(layout);
+        Relayout(layout, rooms);
+        if (air != null) foreach (var (site, res, kg) in air) PutInNet(M.SiteNet[site, res], kg);
         if (brings != null) foreach (var (id, vk) in brings) AddVehicle(vk, Array.IndexOf(M.BId, id));
     }
 
@@ -371,7 +379,7 @@ public sealed partial class Colony
     /// <summary>Compiles the model for a new layout and carries every piece of state across by key: stores and generators by their
     /// building's id and place among its parts, buildings and airlocks by id, vents by label, the colonists' places by building id.
     /// A store that disappears must be empty by now (the order that removed it moved its contents), else the ledger would break.</summary>
-    void Relayout(List<LayoutEntry> layout)
+    void Relayout(List<LayoutEntry> layout, List<string>? newRooms = null)
     {
         var old = M;
         var m = new Model(old.Data, _sites, layout, old.VentLabels, _oldPads);
@@ -384,31 +392,6 @@ public sealed partial class Colony
             if (sOld.TryGetValue(m.SKey[i], out int j)) { level[i] = _level[j]; before[i] = _levelBefore[j]; kept[j] = true; }
         for (int j = 0; j < old.StoreCount; j++)
             if (!kept[j] && _level[j] != 0) throw new LedgerException($"relayout lost {old.SKey[j]} holding {_level[j]}");
-        // a new room's kit carries its first fill of air (cylinders): it opens at the cabin's partial pressures, the gas out of the mass
-        // standing as buildings, so docking it never thins the air the crew breathe (a 120 m3 room joined empty took O2 under the hypoxia line)
-        for (int i = 0; i < m.StoreCount; i++)
-        {
-            if (!m.SAir[i] || sOld.ContainsKey(m.SKey[i])) continue;
-            double kg = 0, vol = 0;
-            int n = m.SNet[i];
-            for (int k = m.NetStoreStart[n]; k < m.NetStoreStart[n + 1]; k++)
-            {
-                int j = m.NetStoreList[k];
-                if (j != i && sOld.ContainsKey(m.SKey[j])) { kg += level[j]; vol += m.SVolume[j]; }
-            }
-            if (vol <= 0) continue;
-            double fill = Math.Min(kg / vol * m.SVolume[i], _builtKg);
-            level[i] = fill; _builtKg -= fill;
-        }
-
-        // an upgraded room is bigger than it was: the new part comes filled from its own cylinders, at the old part's pressures
-        for (int i = 0; i < m.StoreCount; i++)
-        {
-            if (!m.SAir[i] || !sOld.TryGetValue(m.SKey[i], out int j) || m.SVolume[i] <= old.SVolume[j] * (1 + 1e-9) || old.SVolume[j] <= 0) continue;
-            double more = Math.Min(level[i] * (m.SVolume[i] / old.SVolume[j] - 1), _builtKg);
-            level[i] += more; _builtKg -= more;
-        }
-
         // a battery built during play stands up holding the charge it shipped with: energy that came with the kit, so the energy
         // ledger's starting store grows by it (an empty bank joined to the net dropped the battery's share under the industry floor)
         for (int i = 0; i < m.StoreCount; i++)
@@ -546,6 +529,7 @@ public sealed partial class Colony
         foreach (var (site, kg) in lostSpares) PutInNet(m.SiteNet[site, m.ResSpares], kg);
         foreach (var (site, res, kg) in lostLoads) PutInNet(m.SiteNet[site, res], kg); // resource indices are the same in both models (data, not layout)
         Scratch(m);
+        if (newRooms != null) foreach (var id in newRooms) FillNew(Array.IndexOf(m.BId, id));
         AssignBeds(); // a new home's bunks go to anyone who had none
         _p.Size(m.NetCount, m.DemandCount, m.ConvCount, m.Bands);
         SetLayout(layout);

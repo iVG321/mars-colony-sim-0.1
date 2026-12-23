@@ -304,7 +304,7 @@ public sealed partial class Colony
             SunElevationDeg = Math.Asin(Math.Clamp(cosZ, -1, 1)) * 180 / Math.PI, SunAzimuthDeg = az, SunlightWm2 = sun,
             BatteryCapacityJ = batCap,
             LayoutVersion = _layoutVersion,
-            Earth = EarthSnapshot(), Storms = StormSnapshot(), Flare = FlareSnapshot(), Link = LinkSnapshot(), Holes = HoleSnapshot(), Mended = MendedSnapshot(), PatchKits = PatchKitCount(), Labels = m.Labels, Tech = TechPicture(),
+            Earth = EarthSnapshot(), Storms = StormSnapshot(), Flare = FlareSnapshot(), Link = LinkSnapshot(), Holes = HoleSnapshot(), Mended = MendedSnapshot(), PatchKits = PatchKitCount(), RoomO2KgM3 = m.RoomO2KgM3, RoomN2KgM3 = m.RoomN2KgM3, RoomKeepN2Kg = m.Data.People.Num("new_room_keep_n2_kg"), Labels = m.Labels, Tech = TechPicture(),
             Volumes = volumes, OutsideK = _outsideK,
             SparesKg = sparesKg, SparesPerRepairKg = perRepair,
             RepairsOpen = repairsOpen, CleaningsOpen = cleaningsOpen, PartsBroken = broken,
