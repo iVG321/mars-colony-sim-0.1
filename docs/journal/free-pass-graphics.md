@@ -131,3 +131,22 @@ Ivo, 12-22: "Oh i love the suit port definitely! It's just that the game doesn't
 - HALE-9 explains it once, when somebody first climbs into a suit. `lessons.json` has a `when` for lessons that wait for their moment instead of
   standing in the row of first lessons. It is one more word in `Loader.cs` and `Deck.Now` for each new moment.
 - The airlock's card has a line on it, and how many ports are in use, who waits and how long a trip through takes.
+
+## Closer to the paintings, step 1: people, rooms, building sites
+
+Side by side with `docs/art-target/` the worst gap was indoors: blank boxes, and people with no faces.
+
+- **People** (`Models.Crew.cs`, `crew.gdshader`): one mesh a figure, with a painted face (it blinks), five hair styles, beards, overalls with a
+  zip, pockets and patches, suits with pleats and dust. Anybody under 26 px tall, and every shadow, uses a lighter version of the same figure.
+- **Rooms** (`Models.Furniture.cs`): chairs, laid tables, a galley, desks, lockers, bunks, showers. A surface of 0.12 is a screen, and
+  `parts.gdshader` draws what it shows (a graph, bars, a plan or text), each with its own number.
+- **Who sits where** (`Rooms.cs`): models list their chairs, beds and desks (`Model.Places`); the view hands them out and walks people over. View
+  only: the sim still has its few standing spots. Somebody asleep with no free bed on this deck is on another deck, and not drawn.
+- **Building sites.** Ivo, 12-23: "look at this wallpaper on the ground though". A site was the finished building squashed flat. Now nothing is
+  stretched: the model stands at its real size and the shader decides which of it is there. Pad, stakes and strings first; to 50% the frame (ribs
+  and stringers on a 1.2 m grid, worked out from any model, so no kind needs its own); to 95% the panels, in primer when new, earth last; then the
+  lights and the number. Taking down is the same backwards, and an upgrade's sheets go over the old ones. It is a second build of
+  `parts.gdshader` (`#define SITE`), so finished buildings do not pay for the `discard`. Builders stand at the edge being worked on (`Rooms.Yards`).
+- **Boot prints** multiply the ground, as wheel tracks do, once per spot (stencil 8). Lit prints glowed in the solar panels' shadow (Ivo, 12-22).
+- To look at a stage: `--thumb crew_quarters@25`, or `thumb:KIND@50` in a `--press` script.
+- Cost at sol 300, same view: 1.05 million triangles seen (was 0.99), shadows the same, no more draws. Not timed on a real card yet.
