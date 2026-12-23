@@ -96,7 +96,7 @@ public static partial class Models
         if (baked.Roof is { } roof) m.AddKitMesh(roof, accent, body: true, roof: true);          // the roof: shown with the roof on, hidden in a cutaway
         if (baked.RoofAccent is { } roofAccent) m.AddKitMesh(roofAccent, accent, body: false, roof: true);   // the roof's accent border: keeps its colour, goes with the roof
         if (baked.Windows is { } windows) m.AddKitMesh(windows, accent, body: false, roof: true, window: true);   // the hull's windows: one shared glass material, lit at night
-        if (baked.Lamps is { } lamps) m.AddKitMesh(lamps, accent, body: false, roof: true, lamp: true);   // beacons and floodlights: one shared unshaded material, always lit
+        if (baked.Lamps is { } lamps) m.AddKitMesh(lamps, accent, body: false, roof: baked.Roof != null, lamp: true);   // beacons and floodlights: one shared unshaded material, always lit; hidden with the roof where there is one
         if (baked.Rotor is { } rotor) m.AddRotor(rotor, baked.Hub, baked.TurnsPerS);   // turns while the building runs (parts.gdshader)
         // the rooms: the crew's bunks, chairs and stations, and the free floor they stand on (no cabin light: a light per room is too dear at scale)
         m.Places.AddRange(baked.Places);
