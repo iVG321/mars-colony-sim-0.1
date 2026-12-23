@@ -12,7 +12,7 @@ The game was silent. Now it hums, and the hum means something (SOUL: "Watch the 
 - **Settings > Sound:** four sliders and a mute, and a **Fine balance**: ten groups (calm wind, storm, room hum, machines and so on; `groups` in the data), 0 to 150% of the game's own level, each with a Play button that lets you hear it whether or not it is happening. While the page is open the world is as loud as in play, not hushed as under the other menus. "Copy my values" puts it all in one line on the clipboard.
 - **To make a player's balance the game's own:** a slider at v % is 40 x log10(v / 100) dB on every sound of its group. Work that into the `db` values and raise `standard` by one; saved sliders made for the old levels then go back to 100% by themselves.
 
-**Where:** `data/sounds.json` (what plays when, all levels), `game/View/Sound/` (SoundBook reads the data, SoundDesk mixes, SoundScene listens to the snapshot), `tools/sound/make_sounds.py` (makes the files). Nothing in `src/`, no save change.
+**Where:** `data/sounds.json` (what plays when, all levels), `game/View/Sound/` (SoundBook reads the data, SoundDesk mixes, SoundScene listens to the snapshot), `tools/sound/make_sounds.py` (makes the files), `tools/sound/cut_recordings.py` (cuts the real tools). Nothing in `src/`, no save change.
 
 **Check it without ears:** `--sound-log` prints what is heard each second; `--record-sound FILE.wav` saves everything heard until quit. Both work with Godot's `--headless`.
 
@@ -26,4 +26,6 @@ He also asked for a balance he can set himself and send ("so I can feel the bala
 
 The building site was "more like a phone vibration than a tool", and the next try "as if heard through a tube": a few clean resonances always sound like a pipe, and the outside low-pass at 1500 Hz took what was left. With dozens of uneven partials and a higher cut-off (`open`) "the drill is now a proper drill but the rest I couldn't make out", so the site is the drill alone, in uneven bursts.
 
-**Open:** hammers, ratchets and dropped bolts for the building site need real recordings (CC0). Freesound, Kenney and OpenGameArt refuse automated downloads, so Ivo has to fetch them. No music. A hole in the first base cannot happen, so its hiss is only heard once there are other rooms.
+**The building site, for real (12-22, night):** Ivo fetched two CC0 packs by hand (the sites turn automated visits away) and heard three sites made of them: "they all sound good. It will just depend on the taste of how they are played". So no loop: 24 recordings of a hammer, a drill, a ratchet and dragged metal, and the game plays them. Each site with crew at work takes one job after another, with a pause of 4 to 14 s; more people shorten it (`busy`). Early work is mostly hammer and dragging, late work mostly drill and ratchet, by how far the build is. Never the same recording twice in a row, no two sites in step, three jobs at once at most. Fast time makes the pauses longer, not the jobs faster. All of it is `site_work` in `data/sounds.json`; it has its own slider, Building sites.
+
+**Open:** the packs' authors for the credits. No music. A hole in the first base cannot happen, so its hiss is only heard once there are other rooms.
