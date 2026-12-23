@@ -108,9 +108,9 @@ public sealed partial class UpgradeLayer : Node3D
         {
             var b = s.Buildings[i];
             if (b.Work != null) continue;
-            foreach (var f in b.Fits)
+            foreach (var f in All ? Every(data, b.Kind) : b.Fits)
                 if (data.Upgrades.TryGetValue(f, out var u) && !jobs.Any(x => x.Host == i && x.Fit == u)) Put(u, i, -1);
-            foreach (var g in s.Upgrades)
+            foreach (var g in All ? data.Upgrades.Values.Where(x => x.Global).Select(x => x.Id) : s.Upgrades)
                 if (data.Upgrades.TryGetValue(g, out var u) && u.Fits.Contains(b.Kind)) Put(u, i, -1);
         }
         void Put(UpgradeDef u, int host, int job)
@@ -147,6 +147,17 @@ public sealed partial class UpgradeLayer : Node3D
             set.Ids = set.At.Select(a => (s.Buildings[a.Host].Id, upgrade)).ToArray();
         }
         _cut = null;
+    }
+
+    /// <summary>Every building drawn with all it can take (--upgrades all): for pictures and for timing, the game itself knows nothing of it.</summary>
+    public static bool All;
+
+    static List<string> Every(GameData data, string kind)
+    {
+        var on = new List<string>();
+        foreach (var u in data.Upgrades.Values)
+            if (!u.Global && Upgrading.Check(data, kind, on, Array.Empty<string>(), u) == FitWhy.Ok) on.Add(u.Id);
+        return on;
     }
 
     bool? _cut;

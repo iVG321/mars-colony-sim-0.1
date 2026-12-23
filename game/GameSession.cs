@@ -290,6 +290,7 @@ public partial class GameSession : Node3D
         _crates.Setup(_data);
         AddChild(_crates);
         UpgradeLayer.Check(_data);
+        UpgradeLayer.All = args.TryGetValue("upgrades", out var all) && all == "all";
         _upgradeMarks = new UpgradeLayer();
         AddChild(_upgradeMarks);
         _ships = new ShipLayer();
@@ -914,8 +915,9 @@ public partial class GameSession : Node3D
         if (!_roofsPinned && roofsOff != _buildings.Cutaway) _buildings.SetCutaway(roofsOff);
         SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
         _buildings.See(); _locks.See();
-        _upgradeMarks.See(_frozen ? 0 : (float)delta * (float)Math.Min(_live.Speed, 3), _buildings.Cutaway);
         FrameTimes.Mark("what is in view");
+        _upgradeMarks.See(_frozen ? 0 : (float)delta * (float)Math.Min(_live.Speed, 3), _buildings.Cutaway);
+        FrameTimes.Mark("upgrades");
         _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night, _buildings.Cutaway, _frozen ? 0 : delta * Math.Min(_live.Speed, 10));
         FrameTimes.Mark("crew");
         _fx.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _buildings, _crew, _rig.Focus, _rig.ViewDistance);
@@ -982,6 +984,14 @@ public partial class GameSession : Node3D
     /// <summary>--frame-times: the frame with everything on, then without one thing at a time.</summary>
     void TimeFrames()
     {
+        if (_args["frame-times"] == "upgrades")   // with --upgrades all: what they cost
+        {
+            var fits = new FrameTimes { Rounds = 8 };
+            fits.Step("everything on");
+            fits.Hide("no upgrades", _upgradeMarks);
+            AddChild(fits);
+            return;
+        }
         string mode = _args["frame-times"];
         var t = new FrameTimes { Rounds = mode == "fair" ? 8 : 1 };
         var view = GetViewport();
