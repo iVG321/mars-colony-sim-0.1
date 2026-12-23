@@ -31,105 +31,107 @@ public static partial class Models
 
     private sealed partial class KitParts
     {
+        /// <summary>Mission control: a long white box with its corners cut off and a glazed brow leaning out over the yard like a control tower's. Every deck
+        /// added stands a step back on the one below, with a walkway and its rail round the step, so a base that has grown looks it.</summary>
         public void CommandHull(float w, float d, float h, int tier)
         {
             var k = ViewStyle.Kit;
             var cmd = ViewStyle.Command;
-            float length = Mathf.Max(w, d), across = Mathf.Min(w, d);
-            float y0 = KitWallM + 0.08f, top = Mathf.Max(h, tier switch { 1 => 3.4f, 2 => 3.6f, _ => 3.7f });
-            const float fillet = 0.55f;
+            Color white = ViewStyle.HullWhite, f = ViewStyle.HullFrame, clip = ViewStyle.HullBand, steel = k.Steel;
+            float length = Mathf.Max(w, d), across = Mathf.Min(w, d), top = Mathf.Max(h, 3.4f);
+            int decks = Math.Max(1, (int)Mathf.Round(top / 3.25f));
+            const float step = 0.46f, cut = 0.5f, brow = 0.62f, lie = 0.50f;
             Turn = w >= d ? Basis.Identity : new Basis(Vector3.Up, Mathf.Pi / 2);   // built along x, turned when the footprint runs north-south
-            var hullWhite = ViewStyle.HullWhite;
             var keep = Layer;
             Layer = Layers.Roof;
-            var (profile, normals) = HullProfile(across, y0, top, fillet);
-            Roof.Add((Extrude(profile, normals, length, 0f), new Transform3D(Turn, Vector3.Zero), hullWhite));
-            float bandX = length / 2 - 0.75f;
-            HullFrames(profile, normals, Turn, length, bandX, hullWhite);
-            // the navy ops band round the shoulder on both long sides and both ends, and its ribbon of windows (the shared glass, lit at night)
-            float bandY = top - fillet - 0.28f, bandH = 0.5f, sideZ = across / 2 + 0.03f, endX = length / 2 + 0.03f;
-            float run = 2 * bandX - 0.5f - 0.2f;
-            foreach (float s in new[] { -1f, 1f })
+            float hw = length / 2 + 0.02f, hd = across / 2 + 0.02f, y = 0, tall = top / decks;
+            Mesh(CutBox((hw + 0.05f, hd + 0.05f, cut, 0f), (hw + 0.05f, hd + 0.05f, cut, 0.18f), (hw, hd, cut, 0.22f)), Transform3D.Identity, f);
+            for (int deck = 0; deck < decks; deck++)
             {
-                Box(run, bandH, 0.04f, 0, bandY, s * sideZ, cmd.Navy);
-                Box(0.04f, bandH, across - 2 * fillet - 0.2f, s * endX, bandY, 0, cmd.Navy);
-            }
-            float pitch = tier == 1 ? 0.75f : 0.7f;
-            for (float x = -run / 2 + 0.4f; x <= run / 2 - 0.35f; x += pitch)
-                if (Mathf.Abs(x) > 0.55f)   // clear of the port collar
-                foreach (float s in new[] { -1f, 1f })
-                    Windows.Add((new BoxMesh { Size = new Vector3(0.5f, 0.3f, 0.04f) }, T(x, bandY, s * (sideZ + 0.025f), default), k.Dark));
-            for (float z = -(across / 2 - fillet - 0.5f); z <= across / 2 - fillet - 0.45f; z += pitch)
-                if (Mathf.Abs(z) > 0.55f)
-                foreach (float s in new[] { -1f, 1f })
-                    Windows.Add((new BoxMesh { Size = new Vector3(0.04f, 0.3f, 0.5f) }, T(s * (endX + 0.025f), bandY, z, default), k.Dark));
-
-            // the decks under the top one, each with a band and its own row of windows
-            for (int deck = 1; bandY - deck * 3.1f > y0 + 0.8f; deck++)
-            {
-                float y = bandY - deck * 3.1f;
-                foreach (float s in new[] { -1f, 1f })
+                bool first = deck == 0, last = deck == decks - 1;
+                float up = y + tall, knee = up - (last ? brow : 0.22f), foot = first ? 0.18f : y;
+                // the box: a thin lip at a lower deck's top, the leaning brow on the last one
+                Mesh(CutBox((hw, hd, cut, foot), (hw, hd, cut, knee), last ? (hw - lie, hd - lie, cut * 0.7f, up) : (hw - 0.12f, hd - 0.12f, cut, up)), Transform3D.Identity, white);
+                Mesh(CutBox((hw + 0.03f, hd + 0.03f, cut, knee - 0.09f), (hw + 0.03f, hd + 0.03f, cut, knee + 0.01f), (hw - 0.03f, hd - 0.03f, cut, knee + 0.04f)), Transform3D.Identity, f);
+                if (first) Mesh(CutBox((hw + 0.018f, hd + 0.018f, cut, 0.70f), (hw + 0.018f, hd + 0.018f, cut, 0.88f), (hw - 0.02f, hd - 0.02f, cut, 0.90f)), Transform3D.Identity, Accent);
+                else Mesh(CutBox((hw + 0.03f, hd + 0.03f, cut, y), (hw + 0.03f, hd + 0.03f, cut, y + 0.14f), (hw - 0.02f, hd - 0.02f, cut, y + 0.16f)), Transform3D.Identity, f);
+                Wall[] walls = [new(this, 0, hd), new(this, 90, hw), new(this, 180, hd), new(this, 270, hw)];
+                float mid = first ? 1.72f : y + tall * 0.52f, low = first ? 0.92f : y + 0.18f;
+                for (int i = 0; i < 4; i++)
                 {
-                    Box(run, 0.12f, 0.06f, 0, y + 0.55f, s * sideZ, ViewStyle.HullBand);
-                    for (float x = -run / 2 + 0.4f; x <= run / 2 - 0.35f; x += pitch * 2)
-                        if (Mathf.Abs(x) > 0.9f) Windows.Add((new BoxMesh { Size = new Vector3(0.5f, 0.42f, 0.05f) }, T(x, y, s * (sideZ + 0.02f), default), k.Dark));
-                }
-            }
-
-            // the roof: the flat top between the fillets, so the kit stands on it
-            float roofY = top, west = -length / 2, east = length / 2, north = -across / 2, south = across / 2;
-            // T3: the raised ops deck in the middle, windows all round, its own orange cap band; the cupola stands on it
-            float deckEast = 0;
-            float cupX = west + 0.8f + (tier switch { 1 => 0.8f, 2 => 1.0f, _ => 0f }), cupY = roofY, cupR = tier switch { 1 => 0.8f, 2 => 1.0f, _ => 1.3f };
-            if (tier >= 3)
-            {
-                float deckL = length * 0.42f, deckA = across - 2 * fillet - 0.5f, deckH = 1.1f, deckX = -length * 0.12f;
-                Box(deckL, deckH, deckA, deckX, roofY + deckH / 2, 0, hullWhite);
-                foreach (float s in new[] { -1f, 1f })   // the orange rim round the deck's top
-                {
-                    Box(deckL + 0.1f, 0.12f, 0.2f, deckX, roofY + deckH + 0.06f, s * (deckA / 2 - 0.05f), ViewStyle.HullBand);
-                    Box(0.2f, 0.12f, deckA - 0.3f, deckX + s * (deckL / 2 - 0.05f), roofY + deckH + 0.06f, 0, ViewStyle.HullBand);
-                }
-                Box(deckL + 0.02f, 0.42f, deckA + 0.02f, deckX, roofY + deckH * 0.55f, 0, cmd.Navy);
-                for (float x = deckX - deckL / 2 + 0.45f; x <= deckX + deckL / 2 - 0.4f; x += 0.65f)
-                    foreach (float s in new[] { -1f, 1f })
-                        Windows.Add((new BoxMesh { Size = new Vector3(0.48f, 0.3f, 0.04f) }, T(x, roofY + deckH * 0.55f, s * (deckA / 2 + 0.03f), default), k.Dark));
-                for (float z = -deckA / 2 + 0.45f; z <= deckA / 2 - 0.4f; z += 0.65f)
-                    foreach (float s in new[] { -1f, 1f })
-                        Windows.Add((new BoxMesh { Size = new Vector3(0.04f, 0.3f, 0.48f) }, T(deckX + s * (deckL / 2 + 0.03f), roofY + deckH * 0.55f, z, default), k.Dark));
-                (cupX, cupY) = (deckX, roofY + deckH + 0.12f);
-                deckEast = deckX + deckL / 2;
-                foreach (float s in new[] { -1f, 1f })
-                    foreach (float e in new[] { -1f, 1f })
-                        LampBox(0.16f, 0.1f, 0.16f, deckX + e * (deckL / 2 - 0.1f), roofY + deckH + 0.2f, s * (deckA / 2 - 0.1f), cmd.Flood);
-            }
-            Cupola(cupX, cupY, cupR, tier);
-
-            // the comms mast at the east end on the north side (behind the hull from the default camera), its beacon red
-            float mastH = tier switch { 1 => 3.6f, 2 => 4.8f, _ => 6.0f };
-            Mast(east - 0.8f, roofY, north + fillet + 0.35f, mastH);
-            if (tier >= 3) Mast(west + 0.9f, roofY, north + fillet + 0.35f, mastH * 0.7f);
-            // the dish: on the south side of the roof, its bowl turned up to the sky and toward the camera
-            float dishR = tier switch { 1 => 0.7f, 2 => 1.05f, _ => 1.45f };
-            Dish(east - 1.0f - dishR, roofY, south - fillet - dishR * 0.75f, dishR, tiltDeg: 38f, yawDeg: 20f);
-            if (tier >= 3) Dish(east - 1.2f, roofY, north + fillet + 1.6f, 0.55f, tiltDeg: 50f, yawDeg: -30f);
-            // radiators: white panels standing on the north edge of the roof, along the hull
-            float radW = tier >= 3 ? 1.2f : 1.3f;
-            for (int i = 0; i < tier; i++)
-                Radiator(tier >= 3 ? deckEast + 0.4f + radW / 2 + i * (radW + 0.25f) : east - 2.3f - radW / 2 - i * (radW + 0.25f), roofY, north + fillet + 0.2f, radW);
-            // floodlights at the hull's top corners (T2 on), and a small amber ops lamp by the hatch
-            if (tier >= 2)
-                foreach (float s in new[] { -1f, 1f })
-                    foreach (float e in new[] { -1f, 1f })
+                    var wall = walls[i];
+                    float half = (i % 2 == 0 ? hw : hd) - cut;
+                    // ribs with an orange clip at the head, a bay between each two
+                    int bays = Math.Max(2, 2 * (int)Mathf.Round(half / 1.75f)); float bay = 2 * half / bays;
+                    for (int n = 0; n <= bays; n++)
                     {
-                        Box(0.08f, 0.3f, 0.08f, e * (length / 2 - 0.35f), roofY + 0.15f, s * (across / 2 - fillet - 0.1f), k.Dark);
-                        LampBox(0.22f, 0.12f, 0.14f, e * (length / 2 - 0.35f), roofY + 0.33f, s * (across / 2 - fillet - 0.1f), cmd.Flood);
+                        float x = -half + n * bay;
+                        if (Mathf.Abs(x) < 0.8f && first) continue;   // the hatch has the middle
+                        wall.Box(0.13f, knee - low - 0.06f, 0.10f, x, (knee + low) / 2 - 0.05f, 0.03f, white.Darkened(0.10f));
+                        wall.Box(0.15f, 0.20f, 0.05f, x, knee - 0.28f, 0.08f, n % 2 == 0 ? clip : f);
+                        wall.Box(0.17f, 0.12f, 0.07f, x, low + 0.05f, 0.07f, f);
                     }
-            // the roof hatch
-            float hatchX = tier >= 3 ? east - 2.6f : (cupX + east) / 2 - 0.4f;
-            Cyl(0.42f, 0.1f, hatchX, roofY + 0.05f, 0.2f, k.Steel, seg: 16);
-            Cyl(0.3f, 0.12f, hatchX, roofY + 0.1f, 0.2f, k.Dark.Lightened(0.2f), seg: 16);
-            Lamp(0.07f, hatchX + 0.5f, roofY + 0.07f, 0.2f, cmd.Ops);
+                    for (int n = 0; n < bays; n++)
+                    {
+                        float x = -half + (n + 0.5f) * bay, wide = Mathf.Min(0.92f, bay - 0.5f);
+                        if (Mathf.Abs(x) < 0.95f && first) continue;
+                        int what = (n * 2 + i * 3 + deck) % 4;
+                        if (!last && what < 3 || what == 1) wall.Glass(wide, 0.50f, x, mid + 0.10f);
+                        else if (what == 0) { wall.Grille(wide, 0.66f, x, mid); }
+                        else if (what == 2) { wall.Box(wide, 0.86f, 0.05f, x, mid, 0.02f, white.Darkened(0.06f)); wall.Box(0.05f, 0.18f, 0.08f, x + wide * 0.36f, mid, 0.05f, f); wall.Bars(wide * 0.7f, 0.13f, x, mid - 0.62f, 0.02f); }
+                        else { wall.Box(0.46f, 0.56f, 0.12f, x, mid, 0.06f, white.Darkened(0.12f)); wall.Box(0.32f, 0.20f, 0.02f, x, mid + 0.10f, 0.13f, new Color(0.12f + 0.07f * n, 0.30f, 0.34f, 0.12f)); wall.Disc(0.04f, 0.04f, x - 0.1f, mid - 0.15f, 0.13f, clip, 10); wall.Disc(0.04f, 0.04f, x + 0.1f, mid - 0.15f, 0.13f, k.Water, 10); wall.Box(0.06f, 0.56f, 0.06f, x, mid - 0.52f, 0.05f, steel); }
+                    }
+                    if (!last) continue;
+                    // the brow: a dark band leaning out of the sun, a row of panes in it
+                    float slope = Mathf.Sqrt(lie * lie + brow * brow), lean = Mathf.RadToDeg(Mathf.Atan2(lie, brow)), run = 2 * (half - 0.16f);
+                    wall.Box(run, slope * 0.72f, 0.05f, 0, knee + brow * 0.50f, -lie * 0.50f, cmd.Navy, leanDeg: lean);
+                    int panes = Math.Max(3, (int)(run / 0.74f)); float pitch = run / panes;
+                    for (int n = 0; n < panes; n++)
+                        Windows.Add((new BoxMesh { Size = new Vector3(pitch - 0.14f, slope * 0.52f, 0.05f) }, new Transform3D(Turn, Vector3.Zero) * new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(i * 90f)), Radial(i * 90f) * (i % 2 == 0 ? hd : hw))
+                            * new Transform3D(new Basis(Vector3.Right, Mathf.DegToRad(-lean)), new Vector3(-run / 2 + (n + 0.5f) * pitch, knee + brow * 0.50f + 0.012f, -lie * 0.50f + 0.018f)), ViewStyle.KitWindowGlass));
+                }
+                foreach (float a in Sides)
+                    foreach (float b in Sides)
+                    {
+                        // the cut corners: a jack at the foot, a clip under the lip
+                        float yaw = Mathf.RadToDeg(Mathf.Atan2(a, b)); Vector3 o = Radial(yaw), at = new(a * (hw - cut / 2), 0, b * (hd - cut / 2));
+                        if (first) { Turned(0.52f, 0.52f, 0.14f, at + o * 0.02f + Vector3.Up * 0.42f, yaw, white.Darkened(0.14f)); Turned(0.40f, 0.18f, 0.17f, at + o * 0.02f + Vector3.Up * 0.32f, yaw, clip); }
+                        Turned(0.30f, 0.34f, 0.07f, at + o * 0.02f + Vector3.Up * (knee - 0.34f), yaw, clip);
+                        if (tier >= 2 && last) { Turned(0.30f, 0.12f, 0.20f, at + o * 0.06f + Vector3.Up * (knee + 0.02f), yaw, f); Lamps.Add((new BoxMesh { Size = new Vector3(0.24f, 0.05f, 0.14f) }, new Transform3D(Turn, Vector3.Zero) * new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(yaw)), at + o * 0.10f + Vector3.Up * (knee - 0.05f)), cmd.Flood)); }
+                    }
+                if (last) break;
+                // the walkway on the step, and its rail
+                float rw = hw - 0.16f, rd = hd - 0.16f, rc = cut * 0.95f;
+                Vector3[] ring = [new(-rw + rc, up, rd), new(rw - rc, up, rd), new(rw, up, rd - rc), new(rw, up, -rd + rc), new(rw - rc, up, -rd), new(-rw + rc, up, -rd), new(-rw, up, -rd + rc), new(-rw, up, rd - rc)];
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 p0 = ring[i], p1 = ring[(i + 1) % 8];
+                    foreach (float rail in new[] { 0.42f, 0.80f }) Beam(p0 + Vector3.Up * rail, p1 + Vector3.Up * rail, 0.035f, rail > 0.5f ? clip : steel);
+                    int posts = Math.Max(1, (int)(p0.DistanceTo(p1) / 1.3f));
+                    for (int n = 0; n < posts; n++) { Vector3 at = p0.Lerp(p1, n / (float)posts); Box(0.045f, 0.82f, 0.045f, at.X, up + 0.41f, at.Z, steel); }
+                }
+                y = up; hw -= step; hd -= step;
+            }
+
+            // the roof: the look-out at the west end, the mast and the dish at the east, radiators along the north edge
+            float west = -hw + lie, east = hw - lie, north = -hd + lie, south = hd - lie;
+            float cupR = tier switch { 1 => 0.86f, 2 => 0.95f, _ => 1.05f };
+            Cupola(west + cupR + 0.45f, top, cupR, tier);
+            Mast(east - 0.35f, top, north + 0.35f, tier switch { 1 => 3.6f, 2 => 4.6f, _ => 5.6f });
+            if (tier >= 3) Mast(west + 0.3f, top, north + 0.3f, 3.6f);
+            float dishR = tier switch { 1 => 0.75f, 2 => 0.90f, _ => 1.05f };
+            Dish(east - 0.45f - dishR, top, south - dishR * 0.62f, dishR, tiltDeg: 38f, yawDeg: 20f);
+            float radW = 1.25f, from = east - 1.1f;
+            for (int i = 0; i < tier; i++) Radiator(from - radW / 2 - i * (radW + 0.2f), top, north + 0.18f, radW);
+            // between them: the hatch with its ring, the air unit, a skylight, a pipe in orange joints, the amber lamp that says somebody is on watch
+            float hx = west + 2 * cupR + 1.35f;
+            Cyl(0.44f, 0.10f, hx, top + 0.05f, 0.35f, f, seg: 20); Cyl(0.36f, 0.14f, hx, top + 0.08f, 0.35f, white, seg: 20); Cyl(0.12f, 0.05f, hx, top + 0.17f, 0.35f, steel, seg: 10); Box(0.40f, 0.03f, 0.04f, hx, top + 0.19f, 0.35f, steel);
+            Lamp(0.07f, hx + 0.58f, top + 0.09f, 0.5f, cmd.Ops);
+            AirUnit(hx, top, -0.62f, 0.68f);
+            Skylight(hx + 1.45f, top, 0.30f, 1.0f, 0.70f);
+            Trunk(0.62f, 0.26f, 0.40f, hx + 1.4f, top, south - 0.22f, white.Darkened(0.14f), 2);
+            Pipe(0.045f, steel, new Vector3(west + 0.2f, top, south - 0.12f), new Vector3(west + 0.2f, top + 0.12f, south - 0.12f), new Vector3(hx + 0.7f, top + 0.12f, south - 0.12f), new Vector3(hx + 0.7f, top, south - 0.12f));
+            for (int i = 0; i < 3; i++) Cyl(0.07f, 0.10f, Mathf.Lerp(west + 0.5f, hx + 0.4f, i / 2f), top + 0.12f, south - 0.12f, clip, new Vector3(0, 0, 90), seg: 10);
             Turn = Basis.Identity;
             Layer = keep;
         }

@@ -24,7 +24,7 @@ public sealed partial class BuildingLayer
     public static Node3D Open(BuildingDef def, GameData data, Vector3 at)
     {
         var model = ModelOf(def, data);
-        var root = Lone(model, at);
+        var root = Lone(model, at, open: true);   // with its floor: one child a part
         for (int i = 0; i < model.Parts.Count; i++) if (!UpgradeLayer.Shows(model.Parts[i], true, false)) root.GetChild<Node3D>(i).Visible = false;
         return root;
     }

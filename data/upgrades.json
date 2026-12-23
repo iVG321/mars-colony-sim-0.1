@@ -106,8 +106,8 @@
         "model": "still",
         "on": {
           "water_recycler": { "x": 1.75, "z": 0.1, "turn": 90 },
-          "base_t1": { "x": -1.6, "y": 3.4, "z": 0.5, "size": 0.9, "roof": 1, "in_x": -5.06, "in_y": 1.96, "in_z": -1.18, "in_turn": 90, "in_size": 0.6 },
-          "base_t2": { "x": -1.6, "y": 6.7, "z": 0.5, "size": 0.9, "roof": 1, "in_x": -5.06, "in_y": 1.96, "in_z": -1.18, "in_turn": 90, "in_size": 0.6 },
+          "base_t1": { "x": 0.95, "y": 3.4, "z": 0.6, "size": 0.9, "roof": 1, "in_x": -5.06, "in_y": 1.96, "in_z": -1.18, "in_turn": 90, "in_size": 0.6 },
+          "base_t2": { "x": 0.95, "y": 6.7, "z": 0.6, "size": 0.9, "roof": 1, "in_x": -5.06, "in_y": 1.96, "in_z": -1.18, "in_turn": 90, "in_size": 0.6 },
           "base_t3": { "x": 1.9, "y": 9.8, "z": 1.2, "size": 0.9, "roof": 1, "in_x": -5.06, "in_y": 1.96, "in_z": -1.18, "in_turn": 90, "in_size": 0.6 }
         }
       }
@@ -130,7 +130,7 @@
           "habitat_vault": { "x": 2, "y": 2.9, "len": 7 },
           "base_t1": { "x": -1.0, "y": 3.36, "len": 2.8, "wide": 1.2 },
           "base_t2": { "x": -1.0, "y": 6.66, "len": 2.8, "wide": 1.2 },
-          "base_t3": { "x": -4.5, "y": 9.76, "z": 0.7, "len": 1.7, "wide": 1.2 }
+          "base_t3": { "x": -1.0, "y": 9.76, "z": 0.55, "len": 1.7, "wide": 1.2 }
         }
       }
     },
@@ -151,8 +151,8 @@
           "habitat_inflatable": { "round": 3.9, "drum": 1, "rows": 3 },
           "habitat_vault": { "crest": 24, "low": 3.08, "in_w": 27.7, "in_d": 10.7 },
           "base_t1": { "rows": 1 },
-          "base_t2": { "rows": 2, "gap": 3 },
-          "base_t3": { "rows": 3, "gap": 3 }
+          "base_t2": { "rows": 2, "gap": 3, "step": 0.46 },
+          "base_t3": { "rows": 3, "gap": 3, "step": 0.46 }
         }
       }
     },
@@ -188,8 +188,8 @@
       "look": {
         "model": "control_room",
         "on": {
-          "kilopower": { "x": 0, "z": 0, "hut_x": -2.4, "hut_z": 2.8, "wing_x": 2.5, "wing_y": 2.4, "wing_z": 0, "wing_h": 10.5, "wing_w": 1.5 },
-          "surface_reactor": { "hut_x": -2.4, "hut_z": 2.8, "wing_x": 2.5, "wing_y": 2.4, "wing_z": 0.5, "wing_h": 10.5, "wing_w": 1.5 }
+          "kilopower": { "x": 0, "z": 0, "hut_x": -2.4, "hut_z": 2.8, "wing_x": 2.7, "wing_y": 0.4, "wing_z": 2.9, "wing_h": 3.6, "wing_w": 2.2 },
+          "surface_reactor": { "hut_x": -2.4, "hut_z": 2.8, "wing_x": 2.7, "wing_y": 0.5, "wing_z": 3.6, "wing_h": 3.6, "wing_w": 2.2 }
         }
       }
     },

@@ -352,8 +352,8 @@ public static partial class Models
             for (int j = 0; j < rows; j++)
                 foreach (float s in Sides)
                 {
-                    float y = low + j * gap + tall / 2;
-                    foreach (var (len, off, alongX) in new[] { (w, d / 2, true), (d, w / 2, false) })
+                    float y = low + j * gap + tall / 2, back = j * f.N("step");   // a base's upper decks stand a step back
+                    foreach (var (len, off, alongX) in new[] { (w - 2 * back, d / 2 - back, true), (d - 2 * back, w / 2 - back, false) })
                     {
                         float span = len / 2 - 1.05f - 0.30f; int n = Math.Max(1, (int)Mathf.Round(span / 1.1f));   // clear of the port in the middle and of the corners
                         for (int i = 0; i < n; i++)
