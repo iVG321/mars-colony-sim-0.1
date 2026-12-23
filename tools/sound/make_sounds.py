@@ -1,4 +1,4 @@
-"""Makes the sounds in game/sound from nothing (but for the real tools of a building site: cut_recordings.py): filtered noise, struck-metal modes and a few tuned tones. No recordings, so no
+"""Makes the sounds in game/sound from nothing (but for real tools, falls, latches and doors: cut_recordings.py): filtered noise, struck-metal modes and a few tuned tones. No recordings, so no
 licences to track (see game/sound/SOURCES.md). Same seed, same sounds.
 
   pip install numpy; ffmpeg with libvorbis on PATH
@@ -259,20 +259,6 @@ def _():
     return x
 
 
-@sound("workshop", rms_db=-25, loop=True)
-def _():
-    n = 16 * SR
-    on = np.clip(ring_filter((np.arange(n) / n < 0.45).astype(float), lambda f: np.exp(-(f / 1.2) ** 2)), 0, 1)      # the lathe runs, then somebody measures
-    x = 0.25 * ring_noise(n, band(120, 500, -0.7))
-    x += on * (0.45 * ring_tone(n, A3, 0.6, 0.8) + 0.22 * ring_tone(n, 2 * A3, 0.5, 1.2) + 0.22 * ring_noise(n, band(900, 3200, -0.3)) * drift(n, 5, 0.25))
-    at = 8.2
-    for k in (3, 2, 4):
-        for _ in range(k):
-            put(x, (1.0 + 0.5 * rng.random()) * plate(rng.uniform(395, 430), 0.4, 6, 0.09, 1.5), at); at += rng.uniform(0.30, 0.42)
-        at += rng.uniform(0.9, 1.4)
-    return x
-
-
 @sound("rover", rms_db=-19, loop=True)
 def _():
     """Heavy (Ivo, 12-22: "2. is good but the gravel sounds tinny and harsh"): big soft wheels press sand and small stones down, the suspension
@@ -304,28 +290,16 @@ def _():
 
 
 # ---- things that happen
-def lock(out):
-    dur = 3.0
-    x = np.zeros(int(dur * SR)); t = T(dur)
-    add(x, plate(150, 0.7, 10, 0.12), 0.0, 1.0); add(x, plate(420, 0.4, 9, 0.05), 0.06, 0.45)      # the latch goes over
-    n = len(x)
+def lock_air(out):
+    """The air of an airlock by itself: cut_recordings.py puts a real latch and a real door to it."""
+    t = T(3.0); n = len(t)
     if out:      # air pumped back: the hiss dulls and dies as the pressure goes
         e = np.clip((t - 0.25) / 0.12, 0, 1) * np.exp(-np.maximum(0, t - 0.4) / 0.62)
-        bright, dull = noise(n, band(900, 5000, -0.3)), noise(n, band(150, 700, -0.5))
         k = np.exp(-np.maximum(0, t - 0.3) / 0.35)
-        x += 0.38 * e * (k * bright + (1 - k) * 1.3 * dull)
-        add(x, plate(118, 0.6, 7, 0.10, 1.6), 2.25, 0.55)      # the outer hatch, with no air left to carry the top of it
     else:        # air let in: it rises, brightens and stops short
         e = np.clip((t - 0.25) / 1.3, 0, 1) ** 1.6 * (1 / (1 + np.exp((t - 1.95) / 0.035)))
         k = np.clip((t - 0.3) / 1.2, 0, 1)
-        x += 0.42 * e * (k * noise(n, band(900, 5000, -0.3)) + (1 - k) * 1.3 * noise(n, band(150, 700, -0.5)))
-        add(x, plate(165, 0.8, 10, 0.15), 2.1, 0.8)
-    return room(fade(x, 0, 0.1), 0.35, 0.22)
-
-
-for _i in (1, 2):
-    sound(f"lock_out_{_i}", -7)(lambda: lock(True))
-    sound(f"lock_in_{_i}", -7)(lambda: lock(False))
+    return fade(e * (k * noise(n, band(900, 5000, -0.3)) + (1 - k) * 1.3 * noise(n, band(150, 700, -0.5))), 0, 0.1)
 
 
 def boot(deck):
@@ -372,16 +346,6 @@ def _():
     add(x, plate(130, 0.9, 10, 0.16), 0, 1.0); add(x, plate(131, 0.9, 10, 0.14), 0.23, 0.8)
     for i, f in enumerate((D4, A4)): add(x, glass(f, 0.9, 0.5, 0.3), 0.42 + 0.13 * i, 0.38)
     return room(x, 0.4, 0.2)
-
-
-@sound("broke", -9)
-def _():
-    x = np.zeros(int(1.6 * SR))
-    add(x, plate(190, 0.9, 8, 0.2, 1.2), 0, 1.0); add(x, plate(330, 0.5, 6, 0.09, 1.2), 0.11, 0.5); add(x, plate(270, 0.5, 6, 0.08, 1.2), 0.29, 0.35)
-    n = int(1.1 * SR); t = np.arange(n) / SR
-    f = 150 * np.exp(-t / 0.55) + 18
-    add(x, np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * 0.14 * np.exp(-t / 0.4) + 0.2 * noise(n, band(90, 600, -0.5)) * np.exp(-t / 0.35), 0.04, fade(np.ones(n), 0, 0.5))
-    return room(x, 0.35, 0.18)
 
 
 @sound("puncture", -4)
@@ -478,14 +442,6 @@ def click():
 
 
 for _i in range(1, 5): sound(f"click_{_i}", -11)(click)
-
-
-@sound("place", -8)
-def _():
-    x = np.zeros(int(0.5 * SR)); n = len(x)
-    add(x, plate(112, 0.45, 8, 0.07, 1.3), 0, 1.0); add(x, key(900, 1.0), 0.0, 0.5)
-    x += 0.16 * noise(n, band(400, 2400, -0.5)) * decay(n, 0.06, 0.004)
-    return fade(x, 0.0005, 0.08)
 
 
 @sound("refuse", -11)

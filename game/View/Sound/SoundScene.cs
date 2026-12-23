@@ -26,8 +26,9 @@ public sealed class SoundScene
     ulong[] _powered = Array.Empty<ulong>();   // which of its parts take power
     float[] _run = Array.Empty<float>();       // how hard it ran when last looked at
     int[] _cycling = Array.Empty<int>();
-    double[] _jobAt = Array.Empty<double>();   // a site's next job (real s), NaN: nobody at work
-    int[] _jobLast = Array.Empty<int>();       // and the one before it
+    WorkDef?[] _bench = Array.Empty<WorkDef?>();   // the work done in it while it runs
+    double[] _jobAt = Array.Empty<double>();   // the next job heard at it (real s), NaN: nobody at work
+    int[] _jobLast = Array.Empty<int>();       // and the sound of the one before it
     readonly List<(AudioStreamPlayer3D Player, int Sound, string Site, float Level, double Until)> _jobs = new();
     double _jobsApart;
     // per sound, outside then inside: loudness squared, and that times its side
@@ -84,7 +85,7 @@ public sealed class SoundScene
         {
             var q = s.Buildings[b];
             float dx = (float)(q.X - fx), dy = (float)(q.Y - fy);
-            float run = _sound[b] >= 0 || q.Indoor ? Running(q, _powered[b]) : 0;
+            float run = _sound[b] >= 0 || _bench[b] != null || q.Indoor ? Running(q, _powered[b]) : 0;
             float was = _run[b];
             _run[b] = run;
             if (dx > _deaf || dx < -_deaf || dy > _deaf || dy < -_deaf) { if (q.Lock is { } far) _cycling[b] = far.Cycling; continue; }
@@ -94,10 +95,14 @@ public sealed class SoundScene
                 if (e < roomAt) { roomAt = e; roomRun = run; }
             }
             int sound = q.Work == null ? _sound[b] : -1;
-            if (sound < 0 && q.Lock == null && q.Work == null) continue;
+            var mending = q.Work == null ? Mending(q) : default;
+            var bench = q.Work == null ? _bench[b] : null;
+            if (sound < 0 && q.Lock == null && q.Work == null && mending.Crew == 0 && bench == null && double.IsNaN(_jobAt[b])) continue;
             float g = Loud(dx * dx + dy * dy + off2), pan = Side(dx, dy, right, view);
             if (q.Indoor && q.Work == null) g *= walls;      // a site is worked on from outside, whatever it will be
-            if (q.Work is { } work) { SiteWork(b, q, work, g * fast, pan, gap, speed > 0 && !menu, wall); continue; }
+            if (q.Work is { } site) { Work(b, q, _book.Site, site.Crew, site.Done, false, g * fast, pan, gap, speed > 0 && !menu, wall); continue; }
+            if (mending.Crew > 0 || bench == null) Work(b, q, _book.Repair, mending.Crew, mending.Done, q.Indoor, g * fast, pan, gap, speed > 0 && !menu, wall);
+            else Work(b, q, bench, run > 0.02f ? Math.Max(1, q.Operating) : 0, 0, q.Indoor, g * fast, pan, gap, speed > 0 && !menu, wall);
             if (sound >= 0)
             {
                 if (run > 0.02f) Add(sound, q.Indoor, g * Mathf.Sqrt(run), pan);
@@ -191,39 +196,48 @@ public sealed class SoundScene
         _againAt = wall + Wait(_again);
     }
 
-    /// <summary>What is heard of a building site: its crew take one job after another (more hammer and dragging at first, more drill and ratchet
-    /// towards the end), with pauses that shorten the more of them there are.</summary>
-    void SiteWork(int b, BuildingSnap q, WorkSnap work, float gain, float pan, float gap, bool running, double wall)
+    /// <summary>People at work: they take one job after another, drawn by the weights of this kind of work and how far it is, with pauses that
+    /// shorten the more of them there are.</summary>
+    void Work(int b, BuildingSnap q, WorkDef work, int crew, double done, bool inside, float gain, float pan, float gap, bool running, double wall)
     {
+        gain *= work.Gain;
         for (int i = _jobs.Count - 1; i >= 0; i--)
         {
             var j = _jobs[i];
             if (wall >= j.Until) _jobs.RemoveAt(i);
             else if (j.Site == q.Id) _desk.Steer(j.Player, j.Sound, gain * j.Level, pan);
         }
-        if (work.Crew == 0) { _jobAt[b] = double.NaN; return; }
-        float busy = Mathf.Pow(work.Crew, _book.SiteBusy);
-        double Pause() => Mathf.Lerp(_book.SitePauseFrom, _book.SitePauseTo, Random.Shared.NextSingle());
-        // The first job comes soon at any speed: work that starts is heard, and no two sites start in step.
+        if (crew == 0) { _jobAt[b] = double.NaN; return; }
+        float busy = Mathf.Pow(crew, work.Busy);
+        double Pause() => Mathf.Lerp(work.PauseFrom, work.PauseTo, Random.Shared.NextSingle());
+        // The first job comes soon at any speed: work that starts is heard, and no two places start in step.
         if (double.IsNaN(_jobAt[b])) _jobAt[b] = wall + Pause() * Random.Shared.NextDouble() / busy;
         if (!running) { _jobAt[b] = Math.Max(_jobAt[b], wall + 0.5); return; }
         if (wall < _jobAt[b]) return;
-        if (_jobs.Count >= _book.SiteMost || wall < _jobsApart) { _jobAt[b] = wall + _book.SiteApartS * (1 + 2 * Random.Shared.NextDouble()); return; }
-        float done = (float)work.Done, all = 0;
-        float Weight(int i) => Mathf.Lerp(_book.SiteJobs[i].Early, _book.SiteJobs[i].Late, done) * (i == _jobLast[b] ? _book.SiteAgain : 1);
-        for (int i = 0; i < _book.SiteJobs.Length; i++) all += Weight(i);
+        if (_jobs.Count >= _book.MostJobs || wall < _jobsApart) { _jobAt[b] = wall + _book.ApartS * (1 + 2 * Random.Shared.NextDouble()); return; }
+        float all = 0;
+        float Weight(int i) => Mathf.Lerp(work.Jobs[i].Early, work.Jobs[i].Late, (float)done) * (work.Jobs[i].Sound == _jobLast[b] ? work.Again : 1);
+        for (int i = 0; i < work.Jobs.Length; i++) all += Weight(i);
         float draw = Random.Shared.NextSingle() * all;
         int job = 0;
-        while (job < _book.SiteJobs.Length - 1 && (draw -= Weight(job)) > 0) job++;
-        float level = Mathf.DbToLinear(_book.SiteLevelDb * (Random.Shared.NextSingle() - 1));
+        while (job < work.Jobs.Length - 1 && (draw -= Weight(job)) > 0) job++;
+        int sound = work.Jobs[job].Sound;
+        float level = Mathf.DbToLinear(work.LevelDb * (Random.Shared.NextSingle() - 1));
         double lasts = 0;
-        if (_desk.Begin(_book.SiteJobs[job].Sound, gain * level, pan, false) is { } play)
+        if (_desk.Begin(sound, gain * level, pan, inside) is { } play)
         {
             lasts = play.Seconds;
-            _jobs.Add((play.Player, _book.SiteJobs[job].Sound, q.Id, level, wall + lasts));
-            _jobLast[b] = job; _jobsApart = wall + _book.SiteApartS;
+            _jobs.Add((play.Player, sound, q.Id, level, wall + lasts));
+            _jobLast[b] = sound; _jobsApart = wall + _book.ApartS;
         }
         _jobAt[b] = wall + (lasts + Pause() * gap) / busy;
+    }
+
+    /// <summary>How many are at the machine now, mending it, and how far they are.</summary>
+    static (int Crew, double Done) Mending(BuildingSnap q)
+    {
+        for (int i = 0; i < q.Wear.Count; i++) if (q.Wear[i].Repair is { Working: > 0 } r) return (r.Working, r.Done);
+        return default;
     }
 
     double Wait(int i) => i < _book.AgainS.Length ? _book.AgainS[i] : double.PositiveInfinity;
@@ -232,11 +246,11 @@ public sealed class SoundScene
     {
         bool same = s.Buildings.Count == _count;
         _layout = s.LayoutVersion; _count = s.Buildings.Count;
-        if (!same) { _sound = new int[_count]; _powered = new ulong[_count]; _run = new float[_count]; _cycling = new int[_count]; _jobAt = new double[_count]; _jobLast = new int[_count]; Array.Fill(_jobAt, double.NaN); Array.Fill(_jobLast, -1); }
+        if (!same) { _sound = new int[_count]; _bench = new WorkDef?[_count]; _powered = new ulong[_count]; _run = new float[_count]; _cycling = new int[_count]; _jobAt = new double[_count]; _jobLast = new int[_count]; Array.Fill(_jobAt, double.NaN); Array.Fill(_jobLast, -1); }
         for (int b = 0; b < _count; b++)
         {
             var q = s.Buildings[b];
-            _sound[b] = _book.OfBuilding(q.Kind);
+            _sound[b] = _book.OfBuilding(q.Kind); _bench[b] = _book.OfBench(q.Kind);
             ulong mask = 0;
             for (int p = 0; p < q.Parts.Count && p < 64; p++)
                 foreach (var (res, _) in q.Parts[p].In) if (res == "power") mask |= 1ul << p;
