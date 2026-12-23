@@ -11,6 +11,8 @@ public static partial class Models
     {
         ["kilopower"] = Kilopower,
         ["lander"] = LanderShip,
+        ["cargo_pad"] = CargoPad,
+        ["charging_pad"] = ChargingPad,
     };
 
     // ---- the pieces the paintings share -----------------------------------------------------------------------------------------------------------
@@ -348,5 +350,139 @@ public static partial class Models
         p.Cyl(0.10f, 0.22f, dish.X, dish.Y + 1.0f, dish.Z + 0.08f, HullLook.Dull(white.Darkened(0.1f)), new Vector3(55, 0, 0), topR: 0.6f, seg: 20);
         foreach (var (yaw, tall) in new[] { (140f, 3.0f), (205f, 2.2f) }) { Vector3 at = Radial(yaw) * 2.8f; p.Cyl(0.035f, tall, at.X, 8.9f + tall / 2, at.Z, steel, seg: 6); }
         p.Lamp(0.10f, mast.X, mast.Y + 1.92f, mast.Z, ViewStyle.Command.Beacon);
+    }
+
+    // ---- pads -------------------------------------------------------------------------------------------------------------------------------------
+
+    private static readonly Color MatSteel = new(0.56f, 0.55f, 0.53f, 0.8f), SinterSlab = new(0.66f, 0.58f, 0.51f, HullLook.Matte);
+
+    private sealed partial class KitParts
+    {
+        /// <summary>A lamp on a mast: its foot, a control box with a green light, the head leaning over what it lights.</summary>
+        public void LightMast(float x, float z, float tall, float toX, float toZ)
+        {
+            Color f = ViewStyle.HullFrame, steel = ViewStyle.Kit.Steel;
+            float yaw = Mathf.RadToDeg(Mathf.Atan2(toX - x, toZ - z)); Vector3 o = Radial(yaw);
+            Cyl(0.20f, 0.08f, x, 0.04f, z, f, seg: 12);
+            Cyl(0.055f, tall, x, tall / 2, z, steel, seg: 10);
+            Cyl(0.075f, 0.12f, x, tall * 0.4f, z, ViewStyle.HullBand, seg: 10);
+            Turned(0.26f, 0.36f, 0.16f, new Vector3(x, 0.85f, z) + o * 0.1f, yaw, ViewStyle.HullWhite);
+            Turned(0.44f, 0.10f, 0.30f, new Vector3(x, tall, z) + o * 0.16f, yaw, f, -25);
+            Lamps.Add((new BoxMesh { Size = new Vector3(0.36f, 0.05f, 0.22f) }, new Transform3D(Basis.FromEuler(new Vector3(Mathf.DegToRad(25), Mathf.DegToRad(yaw), 0)), new Vector3(x, tall - 0.06f, z) + o * 0.18f), ViewStyle.Command.Flood));
+        }
+
+        /// <summary>A short striped post.</summary>
+        public void Bollard(float x, float z, float tall = 0.72f)
+        {
+            Cyl(0.14f, 0.05f, x, 0.025f, z, ViewStyle.HullFrame, seg: 10);
+            for (int i = 0; i < 4; i++) Cyl(0.06f, tall / 4, x, tall * (i + 0.5f) / 4 + 0.03f, z, i % 2 == 0 ? ViewStyle.HullBand : WorksBlack, seg: 10);
+        }
+    }
+
+    /// <summary>The cargo pad: steel planking locked together over the dust, a rail to lash loads to, a hoist at one corner and a lamp across from it. The
+    /// crates on it are drawn by the view from what the pad holds.</summary>
+    private static void CargoPad(KitParts p, float w, float d, float h)
+    {
+        Color f = ViewStyle.HullFrame, steel = ViewStyle.Kit.Steel, crane = ViewStyle.Shop.Crane;
+        const float top = 0.08f;
+        p.Box(w - 0.1f, 0.05f, d - 0.1f, 0, 0.025f, 0, WorksBlack);
+        int rows = (int)Mathf.Round((d - 0.3f) / 0.44f);
+        float pitch = (d - 0.3f) / rows;
+        for (int r = 0; r < rows; r++)
+        {
+            // planks in a running bond, two raised ribs on each
+            float z = -d / 2 + 0.15f + (r + 0.5f) * pitch, joint = (r % 3 - 1) * w * 0.22f, left = -w / 2 + 0.15f, right = w / 2 - 0.15f;
+            foreach (var (a, b, n) in new[] { (left, joint, 0), (joint, right, 1) })
+            {
+                p.Box(b - a - 0.02f, 0.05f, pitch - 0.03f, (a + b) / 2, top - 0.03f, z, MatSteel.Darkened(((r * 5 + n * 3) % 4) * 0.05f));
+                foreach (float s in Sides) p.Box(b - a - 0.14f, 0.012f, 0.05f, (a + b) / 2, top - 0.003f, z + s * pitch * 0.2f, MatSteel.Lightened(0.10f));
+            }
+        }
+        // the edge: a low rail on feet along the back and the sides, open to the south where people walk on
+        foreach (float s in Sides)
+        {
+            p.Box(w, 0.10f, 0.12f, 0, 0.05f, s * (d / 2 - 0.05f), f);
+            p.Box(0.12f, 0.10f, d, s * (w / 2 - 0.05f), 0.05f, 0, f);
+            p.Beam(new Vector3(s * (w / 2 - 0.05f), 0.34f, -d / 2 + 0.1f), new Vector3(s * (w / 2 - 0.05f), 0.34f, d / 2 - 1.2f), 0.05f, steel);
+            for (int i = 0; i < 4; i++) p.Box(0.07f, 0.32f, 0.07f, s * (w / 2 - 0.05f), 0.18f, -d / 2 + 0.2f + i * (d - 1.5f) / 3, f);
+            p.Bollard(s * (w / 2 - 0.05f), d / 2 - 0.05f);
+            p.Mesh(HazardBars(1.0f, 0.22f, 0.13f), new Transform3D(Basis.FromEuler(new Vector3(-Mathf.Pi / 2, 0, 0)), new Vector3(s * (w / 2 - 0.75f), top + 0.012f, d / 2 - 0.28f)), ViewStyle.HullBand);
+        }
+        p.Beam(new Vector3(-w / 2, 0.34f, -d / 2 + 0.05f), new Vector3(w / 2, 0.34f, -d / 2 + 0.05f), 0.05f, steel);
+        for (int i = 1; i < 4; i++) p.Box(0.07f, 0.32f, 0.07f, -w / 2 + i * w / 4, 0.18f, -d / 2 + 0.05f, f);
+        // the hoist: a slewing post on its foot, a yellow jib with its tie, the trolley and a hook over the crates
+        float x = -w / 2 + 0.05f, y = 3.1f, zc = -d / 2 - 0.1f;
+        Vector3 along = new Vector3(w * 0.42f, 0, d * 0.34f).Normalized(), head = new(x, y, zc), tip = head + along * 3.1f;
+        p.Cyl(0.42f, 0.10f, x, 0.05f, zc, f, seg: 16);
+        for (int i = 0; i < 4; i++) { Vector3 o = Radial(i * 90 + 45); p.Turned(0.05f, 0.5f, 0.3f, new Vector3(x, 0.3f, zc) + o * 0.2f, i * 90 + 45, f); }
+        p.Cyl(0.15f, y - 0.1f, x, y / 2, zc, ViewStyle.HullWhite, seg: 14);
+        p.Cyl(0.18f, 0.30f, x, 1.1f, zc, ViewStyle.HullBand, seg: 14);
+        p.Cyl(0.20f, 0.34f, x, y, zc, f, seg: 14);
+        p.Cyl(0.08f, 0.75f, x, y + 0.45f, zc, f, seg: 10);
+        p.Beam(head - along * 0.7f, tip, 0.17f, crane);
+        p.Turned(0.42f, 0.34f, 0.5f, head - along * 0.75f, Mathf.RadToDeg(Mathf.Atan2(along.X, along.Z)), f);
+        p.Beam(new Vector3(x, y + 0.8f, zc), tip + Vector3.Up * 0.08f - along * 0.3f, 0.04f, steel);
+        p.Beam(new Vector3(x, y + 0.8f, zc), head - along * 0.75f + Vector3.Up * 0.1f, 0.04f, steel);
+        Vector3 hang = head + along * 2.5f;
+        p.Turned(0.26f, 0.20f, 0.34f, hang - Vector3.Up * 0.14f, Mathf.RadToDeg(Mathf.Atan2(along.X, along.Z)), f);
+        p.Cyl(0.014f, 0.7f, hang.X, hang.Y - 0.55f, hang.Z, steel, seg: 5);
+        p.Box(0.16f, 0.20f, 0.12f, hang.X, hang.Y - 0.95f, hang.Z, crane);
+        p.Cyl(0.05f, 0.14f, hang.X, hang.Y - 1.1f, hang.Z, steel, topR: 0.02f, seg: 8);
+        p.LightMast(w / 2 - 0.05f, -d / 2 - 0.1f, 3.4f, 0, 0);
+    }
+
+    /// <summary>A vehicle's charging pad. Its footprint is the bay and the straight lane in, where nothing may be built: the lane is bare ground between low
+    /// markers (the wheels scuff it, BaseSheet), the bay at its far end (sim +y, model -z) is laid with sintered slabs, with stops for the wheels and the
+    /// charger on the left.</summary>
+    private static void ChargingPad(KitParts p, float w, float d, float h)
+    {
+        Color f = ViewStyle.HullFrame, steel = ViewStyle.Kit.Steel, white = ViewStyle.HullWhite;
+        float bay = Math.Min(8f, d * 0.3f), back = -d / 2, front = back + bay, mid = back + bay / 2;
+        for (float z = front + 2f; z < d / 2 - 0.5f; z += 4f)
+            foreach (float s in Sides)
+            {
+                p.Cyl(0.11f, 0.04f, s * (w / 2 - 0.2f), 0.02f, z, f, seg: 8);
+                p.Cyl(0.03f, 0.42f, s * (w / 2 - 0.2f), 0.21f, z, steel, seg: 6);
+                p.Cyl(0.05f, 0.12f, s * (w / 2 - 0.2f), 0.44f, z, ViewStyle.HullBand, seg: 8);
+            }
+        // the slabs, each fired a shade of its own, a dark joint between
+        p.Box(w - 0.1f, 0.05f, bay, 0, 0.025f, mid, WorksBlack.Lightened(0.05f));
+        int across = 3, deep = Math.Max(2, (int)Mathf.Round(bay / 1.9f));
+        for (int i = 0; i < across; i++)
+            for (int j = 0; j < deep; j++)
+            {
+                float sw = (w - 0.2f) / across, sd = (bay - 0.1f) / deep;
+                p.Box(sw - 0.05f, 0.05f, sd - 0.05f, (i - 1) * sw, 0.065f, back + 0.05f + (j + 0.5f) * sd, SinterSlab.Darkened(((i * 5 + j * 3) % 4) * 0.045f));
+            }
+        // two steel tracks where the wheels go, the stops at their end, a barred sill at the mouth
+        foreach (float s in Sides)
+        {
+            p.Box(0.62f, 0.02f, bay - 0.9f, s * 1.0f, 0.098f, mid + 0.25f, MatSteel);
+            for (int i = 0; i < 12; i++) p.Box(0.56f, 0.012f, 0.05f, s * 1.0f, 0.112f, back + 1.0f + i * (bay - 1.4f) / 11f, MatSteel.Lightened(0.12f));
+            p.Box(0.9f, 0.24f, 0.26f, s * 1.0f, 0.20f, back + 0.42f, f);
+            p.Hazard(0.86f, 0.17f, new Vector3(s * 1.0f, 0.21f, back + 0.56f));
+            p.Box(0.12f, 0.14f, bay, s * (w / 2 - 0.02f), 0.07f, mid, f);
+            p.Bollard(s * (w / 2 - 0.02f), front);
+            p.Bollard(s * (w / 2 - 0.02f), back);
+        }
+        p.Mesh(HazardBars(w - 0.5f, 0.24f, 0.2f), new Transform3D(Basis.FromEuler(new Vector3(-Mathf.Pi / 2, 0, 0)), new Vector3(0, 0.096f, front - 0.2f)), ViewStyle.HullBand);
+        // the charger: a white cabinet with its screen, the cooling fins behind, a boom that carries the orange lead over the bay
+        float cx = -w / 2 - 0.45f, cz = mid - bay * 0.12f;
+        p.Box(0.95f, 0.10f, 1.35f, cx, 0.05f, cz, f);
+        p.Case(0.72f, 1.55f, 1.05f, cx, 0.10f, cz, white);
+        p.Box(0.76f, 0.12f, 1.09f, cx, 1.28f, cz, ViewStyle.HullBand);
+        p.Box(0.03f, 0.30f, 0.44f, cx + 0.37f, 0.98f, cz + 0.12f, new Color(0.10f, 0.16f, 0.20f, HullLook.Screen));
+        p.Box(0.04f, 0.38f, 0.52f, cx + 0.355f, 0.98f, cz + 0.12f, f);
+        for (int i = 0; i < 4; i++) p.Box(0.03f, 0.03f, 0.7f, cx + 0.365f, 0.32f + i * 0.08f, cz, WorksBlack);
+        for (int i = 0; i < 5; i++) p.Box(0.24f, 0.9f, 0.03f, cx - 0.44f, 0.75f, cz - 0.36f + i * 0.18f, steel);
+        p.Lamp(0.04f, cx + 0.38f, 1.5f, cz - 0.34f, ViewStyle.ReactorLook.Lamp[2]);
+        p.Cyl(0.07f, 1.0f, cx, 2.1f, cz, steel, seg: 10);
+        p.Cyl(0.11f, 0.14f, cx, 2.55f, cz, f, seg: 10);
+        Vector3 arm = new(cx, 2.55f, cz), end = new(-w / 2 + 1.05f, 2.75f, cz + 0.5f);
+        p.Beam(arm, end, 0.09f, ViewStyle.Shop.Crane);
+        p.Beam(new Vector3(cx, 2.1f, cz), arm.Lerp(end, 0.45f), 0.05f, steel);
+        p.Pipe(0.04f, ViewStyle.ReactorLook.HighVolt, new Vector3(cx + 0.2f, 1.62f, cz + 0.2f), arm + new Vector3(0.15f, 0.12f, 0.05f), end + Vector3.Up * 0.05f, end + new Vector3(0.10f, -0.55f, 0.05f), end + new Vector3(0.04f, -1.15f, 0.10f));
+        p.Cyl(0.075f, 0.26f, end.X + 0.04f, end.Y - 1.25f, end.Z + 0.10f, WorksBlack, seg: 10);
+        p.LightMast(w / 2 + 0.3f, back + 0.3f, 3.4f, 0, mid);
     }
 }

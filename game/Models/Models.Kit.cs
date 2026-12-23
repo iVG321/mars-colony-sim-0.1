@@ -47,8 +47,6 @@ public static partial class Models
                 "wind_turbine" => WindTurbine,
                 "comms_mast" => CommsMast,         // the dishes to Earth (Models.Comms.cs)
                 "laser_link" => LaserLink,
-                "cargo_pad" => CargoPad,
-                "charging_pad" => ChargingPad,   // Models.Build.cs
                 "digger" => Digger,                // the industry chain (Models.Industry.cs)
                 "smelter" => Smelter,
                 "workshop" => WorkshopRoom,

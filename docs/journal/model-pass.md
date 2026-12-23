@@ -11,7 +11,10 @@ New models are in `game/Models/Models.Painted.cs`. Each keeps the plan and size 
 |---|---|---|
 | Kilopower reactor | A blank white wall on a sled | The painting: a footed drum, heat pipes round it, an umbrella radiator of 24 m² (the data's number) |
 | Lander | A plain drum with a stair | The painting: a twelve-sided capsule on four splayed legs, flank tanks, a ring of windows that light at night, hatch and ladder. Five draws instead of some sixty |
+| Cargo pad | A brown square and a lamp | Locked steel planking, a rail, a hoist with its hook over the crates, a lamp on a mast |
+| Charging pad | A brown square with yellow dashes | Fired slabs with wheel tracks and stops, a charger with its lead on a boom, small markers down the lane |
+| All machine beds | Mud brown: the dust drowned them | The dust is thrown against walls, not over decks, so steel beds are dark steel (one line in `parts.gdshader`) |
 
 ## Next
 
-40 kW reactor, charging pad, cargo pad, buried homes, radiators, passages, algae tanks, battery bank, inflatable, scrubber, gas tanks.
+40 kW reactor, buried homes, radiators, passages, algae tanks, battery bank, inflatable, scrubber, gas tanks.
