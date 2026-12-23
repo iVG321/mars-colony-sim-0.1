@@ -5,6 +5,10 @@ using MarsColony.Snapshot;
 
 namespace MarsColony.View;
 
+/// <summary>One kind of work as it is heard: its jobs, each with its weight at the start of the work and at its end; how likely the same job is
+/// right after itself; the pause after one (s); n people make it n^Busy times as frequent; how far the level wanders (dB), and the level itself.</summary>
+public sealed record WorkDef((int Sound, float Early, float Late)[] Jobs, float Again, float PauseFrom, float PauseTo, float Busy, float LevelDb, float Gain);
+
 /// <summary>One sound of data/sounds.json: its files (loaded once), where it is mixed and how it repeats.</summary>
 public sealed class SoundDef
 {
@@ -39,10 +43,13 @@ public sealed class SoundBook
     public float[] AgainS = Array.Empty<float>();
     public float AgainGain, QuietS;
 
-    /// <summary>The jobs heard on a building site: each with its weight at the start of the work and at its end.</summary>
-    public (int Sound, float Early, float Late)[] SiteJobs = Array.Empty<(int, float, float)>();
-    public float SiteAgain, SitePauseFrom, SitePauseTo, SiteBusy, SiteLevelDb, SiteApartS;
-    public int SiteMost;
+    /// <summary>What people at work sound like: on a building site, and mending what is worn.</summary>
+    public WorkDef Site = null!, Repair = null!;
+    public float ApartS;
+    public int MostJobs;
+    readonly Dictionary<string, WorkDef> _benches = new(StringComparer.Ordinal);
+    /// <summary>The work done in a building of this kind while it runs, or null.</summary>
+    public WorkDef? OfBench(string kind) => _benches.GetValueOrDefault(kind);
 
     /// <summary>A sound's place in Sounds, or -1.</summary>
     public int Of(string id) => _index.GetValueOrDefault(id, -1);
@@ -91,10 +98,18 @@ public sealed class SoundBook
         }
         foreach (var p in root.GetProperty("buildings").EnumerateObject()) b._buildings[p.Name] = Sound(p.Value);
         foreach (var p in root.GetProperty("vehicles").EnumerateObject()) b._vehicles[p.Name] = Sound(p.Value);
-        var site = root.GetProperty("site_work");
-        b.SiteJobs = site.GetProperty("jobs").EnumerateObject().Select(p => (b.Of(p.Name) is var i and >= 0 ? i : throw new InvalidDataException($"sounds.json: there is no sound '{p.Name}'"), Num(p.Value, "early", 1), Num(p.Value, "late", 1))).ToArray();
-        b.SiteAgain = Num(site, "again", 1); b.SitePauseFrom = site.GetProperty("pause_s")[0].GetSingle(); b.SitePauseTo = site.GetProperty("pause_s")[1].GetSingle();
-        b.SiteBusy = Num(site, "busy", 0); b.SiteLevelDb = Num(site, "level_db", 0); b.SiteApartS = Num(site, "apart_s", 0); b.SiteMost = (int)Num(site, "most", 3);
+        var work = root.GetProperty("work");
+        b.ApartS = Num(work, "apart_s", 0); b.MostJobs = (int)Num(work, "most", 3);
+        WorkDef Work(JsonElement e) => new(
+            e.GetProperty("jobs").EnumerateObject().Select(p => (b.Of(p.Name) is var i and >= 0 ? i : throw new InvalidDataException($"sounds.json: there is no sound '{p.Name}'"), p.Value[0].GetSingle(), p.Value[1].GetSingle())).ToArray(),
+            Num(e, "again", 1), e.GetProperty("pause_s")[0].GetSingle(), e.GetProperty("pause_s")[1].GetSingle(), Num(e, "busy", 0), Num(e, "level_db", 0), Mathf.DbToLinear(Num(e, "db", 0)));
+        b.Site = Work(work.GetProperty("site")); b.Repair = Work(work.GetProperty("repair"));
+        foreach (var p in work.EnumerateObject())
+            if (p.Value.ValueKind == JsonValueKind.Object && p.Value.TryGetProperty("buildings", out var kinds))
+            {
+                var def = Work(p.Value);
+                foreach (var k in kinds.EnumerateArray()) b._benches[k.GetString()!] = def;
+            }
         Array.Fill(b._events, -1); Array.Fill(b._needs, -1);
         foreach (var p in root.GetProperty("events").EnumerateObject())
             b._events[Enum.TryParse<LogKind>(p.Name, out var k) ? (int)k : throw new InvalidDataException($"sounds.json: the log has no '{p.Name}'")] = Sound(p.Value);
