@@ -21,7 +21,7 @@ public sealed class Clip
 /// <summary>A way to get about, and one thing out of what they do where they are (data/motions.json).</summary>
 public sealed record WalkStyle(bool? Outside, bool? Carrying, Clip Clip, double StepM, float RiseM);
 public readonly record struct Act(Clip Clip, float FromS, float ToS, float Weight, float FadeS);
-public sealed record ActRule(HashSet<CrewDoing>? Doing, bool? Seated, bool? Outside, bool? Carrying, HashSet<string>? At, Act[] Do);
+public sealed record ActRule(HashSet<CrewDoing>? Doing, bool? Seated, IndoorSpot? Spot, bool? Outside, bool? Carrying, HashSet<string>? At, Act[] Do);
 
 /// <summary>
 /// data/motions.json and the library's clips (game/art/crew/clips.bin, tools/motions/bake.py), laid on the game's own two figures. A clip is how far
@@ -102,11 +102,11 @@ public sealed class Motions
         foreach (var e in root.GetProperty("acts").EnumerateArray())
             Acts.Add(new ActRule(
                 e.TryGetProperty("doing", out var d) ? d.EnumerateArray().Select(x => Enum.TryParse<CrewDoing>(x.GetString(), out var v) ? v : throw new InvalidDataException($"motions.json: nobody does '{x}'")).ToHashSet() : null,
-                Is(e, "seated"), Is(e, "outside"), Is(e, "carrying"),
+                Is(e, "seated"), Word(e, "spot") is not { } sp ? null : Enum.TryParse<IndoorSpot>(sp, ignoreCase: true, out var spot) ? spot : throw new InvalidDataException($"motions.json: there is no spot '{sp}'"), Is(e, "outside"), Is(e, "carrying"),
                 e.TryGetProperty("at", out var at) ? at.EnumerateArray().Select(x => x.GetString()!).ToHashSet(StringComparer.Ordinal) : null,
                 e.GetProperty("do").EnumerateArray().Select(a => new Act(ClipOf(a.GetProperty("clip").GetString()!), a.TryGetProperty("s", out var s) ? s[0].GetSingle() : 0, a.TryGetProperty("s", out s) ? s[1].GetSingle() : 0, Num(a, "weight", 1), Num(a, "fade_s", FadeS))).ToArray()));
         if (Walks.Count == 0 || Walks[^1] is not { Outside: null, Carrying: null }) throw new InvalidDataException("motions.json: the last of the walks has to fit everybody");
-        if (Acts.Count == 0 || Acts[^1] is not { Doing: null, Seated: null, Outside: null, Carrying: null, At: null }) throw new InvalidDataException("motions.json: the last of the acts has to fit everybody");
+        if (Acts.Count == 0 || Acts[^1] is not { Doing: null, Seated: null, Spot: null, Outside: null, Carrying: null, At: null }) throw new InvalidDataException("motions.json: the last of the acts has to fit everybody");
         _takes.Clear();
     }
 
@@ -143,6 +143,9 @@ public sealed class Motions
         }
         // a walk starts where the legs pass and the left one is in the air: the view's steps begin and end there, on the right foot
         if (clip.Walk) { int start = Passing(take); int n = take.Frames - 1; frames = Enumerable.Range(0, n + 1).Select(k => (start + k) % n).ToList(); }
+        // pedalling is not in the library: the feet go round on the pedals and the legs follow
+        bool pedals = e.TryGetProperty("pedal", out var pd);
+        if (pedals) frames = Enumerable.Repeat(0, (int)(_fps * pd.GetProperty("turn_s").GetSingle()) + 1).ToList();
         clip.Frames = frames.Count;
         clip.LongS = (frames.Count - 1) / _fps / clip.Rate;
 
@@ -205,6 +208,18 @@ public sealed class Motions
                         Math.Min(Sole(p[FootL], q(FootL), ankle), Sole(p[FootR], q(FootR), ankle)), Math.Min(p[ShinL].Y, p[ShinR].Y) - knee);
                     if (low.Lib >= 0) { at[Hips] += new Vector3(0, Low(src, j => low.Turn[lf * Joints + j], lib[FootL].Y, 0.06f) * size - Low(at, j => g[j], own[FootL].Y, 0.08f), 0); Place(at, g, own); }
                 }
+                if (pedals)
+                    foreach (int thigh in new[] { ThighL, ThighR })
+                    {
+                        float a = Mathf.Tau * f / (frames.Count - 1) + (thigh == ThighL ? 0 : Mathf.Pi), r = pd.GetProperty("crank_m").GetSingle();
+                        var hip = at[thigh];
+                        var foot = new Vector2(pd.GetProperty("z").GetSingle() + r * Mathf.Sin(a) - hip.Z, pd.GetProperty("y").GetSingle() + r * Mathf.Cos(a) + own[FootL].Y - hip.Y);
+                        float upper = own[thigh].Y - own[thigh + 1].Y, lower = own[thigh + 1].Y - own[thigh + 2].Y, far = Mathf.Clamp(foot.Length(), 0.1f, upper + lower - 0.005f);
+                        float down = Mathf.Atan2(foot.X, -foot.Y);   // forward from straight down
+                        float open = Mathf.Acos(Mathf.Clamp((upper * upper + far * far - lower * lower) / (2 * upper * far), -1, 1)), knee = Mathf.Pi - Mathf.Acos(Mathf.Clamp((upper * upper + lower * lower - far * far) / (2 * upper * lower), -1, 1));
+                        g[thigh] = new Quaternion(Vector3.Right, -(down + open)); g[thigh + 1] = new Quaternion(Vector3.Right, -(down + open) + knee); g[thigh + 2] = new Quaternion(Vector3.Right, 0.15f * Mathf.Sin(a));
+                        at[thigh + 1] = hip + g[thigh] * (own[thigh + 1] - own[thigh]); at[thigh + 2] = at[thigh + 1] + g[thigh + 1] * (own[thigh + 2] - own[thigh + 1]);
+                    }
                 // whoever falls in a suit comes to lie on its pack
                 if (k == 0 && take.Lib >= 0)
                 {

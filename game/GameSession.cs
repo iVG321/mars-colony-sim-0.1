@@ -1130,6 +1130,12 @@ public partial class GameSession : Node3D
             int i = int.Parse(target[5..], Inv);
             return i < s.Colonists.Count ? CrewLayer.Place(s.Colonists[i], _live.TimeNowS, _buildings.IndoorFloorY).Origin + new Vector3(0, 0.9f, 0) : null;
         }
+        if (target.StartsWith("doing:", StringComparison.Ordinal))   // doing:Washing the first who does (Snapshot CrewDoing), doing:carry whoever has something in their hands
+        {
+            var who = s.Colonists.FirstOrDefault(c => c.Alive && (target == "doing:carry" ? c.CarryKg > 0 : c.Doing.ToString() == target[6..] && !Rooms.OtherDeck(c)));
+            GD.Print($"{target}: {who?.Name ?? "nobody"} at {who?.AtId}");
+            return who == null ? null : CrewLayer.Place(who, _live.TimeNowS, _buildings.IndoorFloorY).Origin + new Vector3(0, 0.9f, 0);
+        }
         if (target.StartsWith("veh:", StringComparison.Ordinal))
             return s.Vehicles.FirstOrDefault(x => x.Id == target[4..]) is { } v ? VehicleLayer.WorldOf(v, _live.TimeNowS).Origin + new Vector3(0, 0.9f, 0) : null;
         if (target.StartsWith("site:", StringComparison.Ordinal))

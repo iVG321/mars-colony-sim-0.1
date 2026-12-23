@@ -19,7 +19,7 @@ public sealed class Acting
         public uint Dice;
         public Key Key;
     }
-    readonly record struct Key(CrewDoing Doing, bool Seated, bool Outside, bool Carrying, string? At);
+    readonly record struct Key(CrewDoing Doing, IndoorSpot? Spot, bool Outside, bool Carrying, string? At);
 
     Player[] _players = Array.Empty<Player>();
     static Motions Book => Motions.Book;
@@ -45,11 +45,13 @@ public sealed class Acting
         return Book.Walks[^1];
     }
 
+    static bool Seated(IndoorSpot? s) => s is IndoorSpot.Chair or IndoorSpot.Desk;
+
     static ActRule RuleOf(in Key k)
     {
         string? kind = k.At != null && s_kinds.TryGetValue(k.At, out var v) ? v : null;
         foreach (var r in Book.Acts)
-            if ((r.Doing == null || r.Doing.Contains(k.Doing)) && (r.Seated ?? k.Seated) == k.Seated && (r.Outside ?? k.Outside) == k.Outside && (r.Carrying ?? k.Carrying) == k.Carrying
+            if ((r.Doing == null || r.Doing.Contains(k.Doing)) && (r.Seated ?? Seated(k.Spot)) == Seated(k.Spot) && (r.Spot ?? k.Spot) == k.Spot && (r.Outside ?? k.Outside) == k.Outside && (r.Carrying ?? k.Carrying) == k.Carrying
                 && (r.At == null || kind != null && r.At.Contains(kind))) return r;
         return Book.Acts[^1];
     }
@@ -65,8 +67,8 @@ public sealed class Acting
         return pick;
     }
 
-    /// <summary>A frame for colonist c. walk: the way they are walking (null: they stand or sit), and turn how far through its two steps (0 to 1). must: this clip and no other. dt: the game's time (s), 0 on pause.</summary>
-    public void Step(CrewMemberSnap c, WalkStyle? walk, float turn, bool seated, float dt, Clip? must = null)
+    /// <summary>A frame for colonist c. walk: the way they are walking (null: they stand or sit), and turn how far through its two steps (0 to 1). spot: the place they have in the room. must: this clip and no other. dt: the game's time (s), 0 on pause.</summary>
+    public void Step(CrewMemberSnap c, WalkStyle? walk, float turn, IndoorSpot? spot, float dt, Clip? must = null)
     {
         if ((uint)c.Index >= (uint)_players.Length) return;
         ref var p = ref _players[c.Index];
@@ -75,7 +77,7 @@ public sealed class Acting
         if (walk != null || must != null) { want = walk?.Clip ?? must!; p.Rule = null; }
         else
         {
-            var key = new Key(c.Doing, seated, c.Outside, c.CarryKg > 0, c.AtId);
+            var key = new Key(c.Doing, spot, c.Outside, c.CarryKg > 0, c.AtId);
             if (p.Rule == null || key != p.Key)
             {
                 p.Key = key;
