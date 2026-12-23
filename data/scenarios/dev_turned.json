@@ -84,6 +84,12 @@
     {"kind":"supply_works","id":"supply_works-70","x":70,"y":8,"rot":350},
     {"kind":"kilopower","id":"kilopower-71","x":-100,"y":-60,"rot":330},
     {"kind":"kilopower","id":"kilopower-72","x":-89,"y":-86.732050808,"rot":320},
-    {"kind":"kilopower","id":"kilopower-73","x":-110.523110655,"y":-33.01957342,"rot":340}]}],"vehicles":[
+    {"kind":"kilopower","id":"kilopower-73","x":-110.523110655,"y":-33.01957342,"rot":340},
+    {"kind":"kilopower","id":"kilopower-74","x":-114.285332232,"y":-22.682954591,"rot":340},
+    {"kind":"kilopower","id":"kilopower-75","x":-68.5,"y":-107.598076211,"rot":30},
+    {"kind":"kilopower","id":"kilopower-76","x":-120.958110934,"y":5.908846518,"rot":0},
+    {"kind":"kilopower","id":"kilopower-77","x":-40,"y":-115,"rot":20},
+    {"kind":"kilopower","id":"kilopower-78","x":-12,"y":-122,"rot":10},
+    {"kind":"kilopower","id":"kilopower-79","x":-120.958110934,"y":16.908846518,"rot":0}]}],"vehicles":[
     {"kind":"scout_rover","id":"rover-1","pad":"rover-pad"},
     {"kind":"haul_rover","id":"hauler-1","pad":"hauler-pad"}],"links":[],"script":[]}
