@@ -13,6 +13,7 @@ public static partial class Deck
         RoomStage.Pumping => string.Format(Inv, "{0} closing up: its air goes back to the tanks, {1:0.0} kg to go", b.Name, r.LeftKg),
         RoomStage.Closed when r.TanksFull => $"{b.Name} closed up: cold, and it draws nothing. Some of its air stays in, the gas tanks are full",
         RoomStage.Closed => $"{b.Name} closed up: cold, and it draws nothing. Its air is in the tanks",
+        RoomStage.Opening when r is { New: true, Fill: { } air } => string.Format(Inv, air.RoomKpa < air.SiteKpa * 0.97 ? "{0} is built and fills with air, {1:0}%. {2}" : "{0} is full of air and warms up, then its hatches open", b.Name, FillShare(air) * 100, RefillCost(air)),
         RoomStage.Opening => string.Format(Inv, "{0} opening: filling with air and warming up, {1:0}% of the pressure next door. Its hatches open when both are right", b.Name, Math.Min(1, r.AirShare) * 100),
         _ => null,
     };
@@ -22,10 +23,12 @@ public static partial class Deck
     /// <summary>The card's button for a room that can be closed up: what it says, whether it can be pressed, and why not.</summary>
     public static (string Label, string Tip, bool Can)? RoomLever(BuildingSnap b) => b.Room is not { } r || b.Work != null || b.Hole != null || b.Off && r.Stage == RoomStage.InUse ? null
         : r.Stage is not (RoomStage.InUse or RoomStage.Opening) ? ("Open up", "Fill it with air and warm it again, then people go back in. That takes hours", true)
+        : r is { Stage: RoomStage.Opening, New: true } ? ("Close up", "Leave it shut for now: the air that went in goes back to the tanks, and it draws nothing. Open it up when you can spare the gas", true)
         : r.BunksLacking > 0 ? ("Close up", $"Not now: {Plural(r.BunksLacking, "colonist")} who sleep{(r.BunksLacking == 1 ? "s" : "")} here would find no free bunk elsewhere", false)
         : ("Close up", "Everyone moves out, its air goes back to the tanks, and it goes cold and draws nothing. " + (b.Beds > 0 ? "Its air machines stop too. " : "") + "Opening it again takes hours", true);
 
     public static string RoomToast(BuildingSnap b) => RoomLever(b) is not { } l ? $"{b.Name} cannot be closed up" : !l.Can ? l.Tip
+        : b.Room is { Stage: RoomStage.Opening, New: true } ? $"{b.Name}: it stays shut, its air goes back to the tanks"
         : b.Room!.Stage is RoomStage.InUse or RoomStage.Opening ? $"{b.Name}: closing up. Everyone moves out, its air goes back to the tanks" : $"{b.Name}: opening. It fills with air and warms up first";
 
     /// <summary>The card's night shift row, for a plant that stands still without people.</summary>

@@ -299,6 +299,7 @@ public sealed partial class Hud : CanvasLayer
                 missing.Add(name.ToLowerInvariant());
                 shortBadge ??= $"{have:0}/{need:0} kg {name.ToLowerInvariant()}";
             }
+            if (Deck.AirRow(s, _data, def) is { } airRow) rows.Add(airRow);
             rows.Add(new DeckRow("Work", $"{cost.CrewHours:0.#} h, up to {cost.Crew} crew" + (cost.PowerKw > 0 ? $", {cost.PowerKw:0.#} kW tools" : "")));
             var ring = def.Clearance;
             string apart = ring.Row is { } row ? $", rows {row.EndM:0.#} m apart, {ring.Rooms:0} m from rooms" : ring.Homes > ring.All ? $", {ring.Homes:0} m from homes" : ring.Same > ring.All ? $", {ring.Same:0} m from another" : ring.Rooms > ring.All ? $", {ring.Rooms:0} m from rooms" : ring.All > 0 ? $", {ring.All:0.#} m clear" : "";

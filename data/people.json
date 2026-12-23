@@ -55,6 +55,8 @@
   "store_room_h":      { "value": 6, "unit": "h", "status": "placeholder", "source": "old mothball pumped a room down in hours", "note": "To empty a full room" },
   "store_room_kg_m3":  { "value": 0.7, "unit": "kg/m3", "status": "derived", "note": "Cabin air at 56.5 kPa and 293 K" },
   "store_room_left_pa": { "value": 1000, "unit": "Pa", "status": "placeholder", "source": "old scenario_p0 mothball: pumped down to 1,000 Pa", "note": "O2 and buffer gas left in, together" },
+  "new_room_keep_n2_kg": { "value": 5, "unit": "kg", "status": "lever", "note": "Buffer gas a new room leaves in the tanks as it fills, for the leaks and lock cycles of the rooms people live in" },
+  "new_room_o2_floor_kpa": { "value": 18.5, "unit": "kPa", "status": "lever", "note": "When the O2 tanks are empty a new room takes O2 from the rooms people are in, but never under this (they are held at 19.2): from there it fills as fast as the O2 makers work" },
   "wash_keep_sols":    { "value": 5, "unit": "sol", "status": "lever", "note": "Nobody washes while the clean tank holds less than this many sols of everyone's drinking (old: washing was held back at the clean-water floor)" },
   "wash_dirty_share":  { "value": 0.5, "unit": "1", "status": "lever", "note": "Nor while the dirty tank is fuller than this: the recycler is behind, and a wash would only move drinking water into it" },
   "exercise_below":    { "value": 0.5, "unit": "1", "status": "lever", "note": "And goes for a workout once the last one has faded to this: about every other sol" },

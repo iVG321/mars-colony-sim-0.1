@@ -199,12 +199,12 @@ public static class Forecaster
         for (int k = 0; k < stocks.Count; k++)
         {
             if (double.IsNaN(stock0[k])) continue;
-            double end = copy.MinStockKg(stocks[k].Res), rate = (stock0[k] - end) / horizonSols;
+            double end = copy.MinStockKg(stocks[k].Res), rate = (stock0[k] - end - copy.NewRoomsTookKg(stocks[k].Res)) / horizonSols;   // a new room's fill is paid once, not every sol
             double? outAt = stock0[k] <= 1e-6 ? 0 : stockOutAt[k] ?? (rate > 1e-9 ? horizonSols + end / rate : null);
             trends.Add(new StockTrendSnap(stocks[k].Id, -rate, outAt <= 2 * horizonSols ? outAt : null));
             if (outAt is not { } o || o > 2 * horizonSols) continue;
             var rd = stocks[k].Def;
-            stockOuts.Add(new StockOutSnap(rd.RunsOut, rd.RunsOutThen, rd.RunsOutCell.Length > 0 ? rd.RunsOutCell : rd.Cell, o, o <= horizonSols, stock0[k]));
+            stockOuts.Add(new StockOutSnap(rd.RunsOut, rd.RunsOutThen, rd.RunsOutCell.Length > 0 ? rd.RunsOutCell : rd.Cell, o, o <= horizonSols, stock0[k]) { Resource = stocks[k].Id });
         }
         stockOuts.Sort((a, b) => a.Sols.CompareTo(b.Sols));
         var hits = new List<FloorHitSnap>();

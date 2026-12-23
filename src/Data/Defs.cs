@@ -163,6 +163,8 @@ public sealed class BuildingDef
     public bool IsHome { get; init; }
     /// <summary>It holds cabin air: it has to dock to another pressurised building, or be the first.</summary>
     public bool Pressurised { get; init; }
+    /// <summary>The air it holds (m3), 0 for one without a room.</summary>
+    public double AirM3 => Parts.Where(p => p.Type == PartType.AirVolume).Sum(p => p.Get("volume_m3", 0));
     /// <summary>The resource its kit is, or null if it has no kit.</summary>
     public string? KitResource => Cost.KitKg > 0 ? "kit_" + Id : null;
     /// <summary>It can be built (and taken down): it has an Earth kit, Mars materials, or both.</summary>
@@ -514,7 +516,7 @@ public sealed class HintsDef
     public IReadOnlyList<string> SaveOrder { get; init; } = Purposes;
     public int SaveRank(string purpose) { for (int i = 0; i < SaveOrder.Count; i++) if (SaveOrder[i] == purpose) return i; return SaveOrder.Count; }
     /// <summary>The purposes HALE-9 knows.</summary>
-    public static readonly string[] Purposes = { "air", "water", "power", "food", "bunks", "shelter", "leads", "steel", "link", "comfort", "glacier", "spare" };
+    public static readonly string[] Purposes = { "air", "water", "power", "food", "gas", "bunks", "shelter", "leads", "steel", "link", "comfort", "glacier", "spare" };
     /// <summary>Dishes HALE-9 offers when the line to Earth is too thin, the sols a result may take to get home, and the share of its calls home a crew should get.</summary>
     public IReadOnlyList<string> LinkKinds { get; init; } = Array.Empty<string>();
     public double LinkWaitSols { get; init; } = 4;
@@ -562,6 +564,9 @@ public sealed class HintsDef
     public IReadOnlyList<string> MetalKinds { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> MetalWants { get; init; } = Array.Empty<string>();
     /// <summary>By what the machines must keep pace with the crew on (o2, co2, water_dirty): the kinds offered when they do not.</summary>
+    /// <summary>The makers of buffer gas offered when a room needs more than the tanks can spare, and the wait for one that is worth a word.</summary>
+    public IReadOnlyList<string> GasKinds { get; init; } = Array.Empty<string>();
+    public double GasWaitSols { get; init; } = 6;
     public IReadOnlyDictionary<string, IReadOnlyList<string>> AirKinds { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
     /// <summary>By crew store (food, water_clean): the buildings that make it, offered when it runs out ahead, in order.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> StockKinds { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
