@@ -4,8 +4,8 @@
   "mix": {
     "_about": "ear_m: a sound this far from the spot the camera looks at is half as loud in power; the camera's own distance counts as view_share of it. deaf_m: nothing past this. close_view_m / far_view_m: the camera distance at which you are fully in among the machines, and the one from which walls stand between you and them. walls_db: what a wall takes off a machine indoors. full_m_s: a vehicle this fast sounds at full speed. room_edge_m: how far outside a room its hum still reaches.",
     "ear_m": 22, "view_share": 0.55, "deaf_m": 170, "close_view_m": 26, "far_view_m": 68, "walls_db": -11, "room_edge_m": 5,
-    "_filters": "Cut-off of the low-pass on the outside, with the camera in the open, in a room, and in a full storm; and on the inside through walls and in the room.",
-    "outside_hz": 1500, "outside_in_room_hz": 380, "storm_hz": 2800, "walls_hz": 650, "room_hz": 11000,
+    "_filters": "open_times: the outside cut-off of a sound marked open, against the others (a drill under 1500 Hz is only a buzz in a tube). Cut-off of the low-pass on the outside, with the camera in the open, in a room, and in a full storm; and on the inside through walls and in the room.",
+    "outside_hz": 1500, "open_times": 3, "outside_in_room_hz": 380, "storm_hz": 2800, "walls_hz": 650, "room_hz": 11000,
     "_time": "world_db: the whole world against the signals and the console. paused_db: the world while the clock stands. fast_db: machines and events per step of speed over 1x. fast_gap: how much longer the least gap between repeats gets per step.",
     "world_db": 3, "paused_db": -15, "menu_db": -9, "fast_db": -1.5, "fast_gap": 0.6,
     "fade_s": 0.6, "voices": 9, "boots_view_m": 42, "boots_top_speed": 2, "stride_s": 0.4, "full_m_s": 0.23
@@ -13,7 +13,7 @@
 
   "beds": { "wind": "wind", "storm": "storm", "room": "room" },
 
-  "_sounds": "files: one is drawn each time, never the last one again. bus: world, signals or interface. db: its level. loop: runs on. jitter: how far the pitch wanders per play. gap_s: the least time between two plays. slow_pitch, swing_s: a vehicle's loop runs at this share of its pitch at a standstill and at its own at full_m_s (mix); it takes swing_s to pull away and to come to rest. lead_s: how long before the moment it belongs to it starts (a ship is heard coming down).",
+  "_sounds": "files: one is drawn each time, never the last one again. bus: world, signals or interface. db: its level. loop: runs on. open: outside it keeps more of its top. jitter: how far the pitch wanders per play. gap_s: the least time between two plays. slow_pitch, swing_s: a vehicle's loop runs at this share of its pitch at a standstill and at its own at full_m_s (mix); it takes swing_s to pull away and to come to rest. lead_s: how long before the moment it belongs to it starts (a ship is heard coming down).",
   "sounds": {
     "wind":       { "files": ["wind.ogg"], "bus": "world", "db": -24, "loop": true },
     "storm":      { "files": ["storm.ogg"], "bus": "world", "db": -7.4, "loop": true },
@@ -28,7 +28,7 @@
     "rotor":      { "files": ["rotor.ogg"], "bus": "world", "db": -17, "loop": true },
     "grow":       { "files": ["grow.ogg"], "bus": "world", "db": -16, "loop": true },
     "workshop":   { "files": ["workshop.ogg"], "bus": "world", "db": -19, "loop": true },
-    "tools":      { "files": ["tools.ogg"], "bus": "world", "db": -17, "loop": true },
+    "tools":      { "files": ["tools.ogg"], "bus": "world", "open": true, "db": -22, "loop": true },
     "rover":      { "files": ["rover.wav"], "bus": "world", "db": -17, "loop": true, "slow_pitch": 0.6, "swing_s": 1.5 },
     "leak":       { "files": ["leak.ogg"], "bus": "world", "db": -19.9, "loop": true },
 
@@ -64,8 +64,8 @@
     "wind":     { "name": "Calm wind", "tip": "The wind on a day without a storm", "sounds": ["wind"], "play": [["wind", 30, "outside"]] },
     "storm":    { "name": "Dust storm", "tip": "The wind and the dust of a full storm", "sounds": ["storm"], "play": [["storm", 30, "outside"]] },
     "room":     { "name": "Room hum", "tip": "The hum of a powered room, with the camera close", "sounds": ["room"], "play": [["room", 30, "inside"]] },
-    "machines": { "name": "Machines", "tip": "Fans, pumps, compressors, reactors, drills, workshops, and their starting and stopping", "sounds": ["fan", "pump", "compressor", "reactor", "furnace", "drill", "rotor", "grow", "workshop", "tools", "spin_down", "spin_up"],
-                  "play": [["fan", 4, "inside"], ["pump", 4, "inside"], ["compressor", 4, "inside"], ["reactor", 4, "outside"], ["drill", 4, "outside"], ["workshop", 4, "inside"], ["spin_down", 3, "inside"]] },
+    "machines": { "name": "Machines", "tip": "Fans, pumps, compressors, reactors, drills, workshops, building sites, and their starting and stopping", "sounds": ["fan", "pump", "compressor", "reactor", "furnace", "drill", "rotor", "grow", "workshop", "tools", "spin_down", "spin_up"],
+                  "play": [["fan", 4, "inside"], ["pump", 4, "inside"], ["compressor", 4, "inside"], ["reactor", 4, "outside"], ["drill", 4, "outside"], ["workshop", 4, "inside"], ["tools", 6, "outside"], ["spin_down", 3, "inside"]] },
     "rovers":   { "name": "Rovers", "tip": "Rovers and other vehicles under way", "sounds": ["rover"], "play": [["rover", 30, "outside"]] },
     "ships":    { "name": "Ships landing", "tip": "A lander coming down, and its cargo set on the ground", "sounds": ["landing", "drop"], "play": [["landing", 10, "anywhere"], ["drop", 2, "anywhere"]] },
     "crew":     { "name": "Boots and airlocks", "tip": "Steps outside and on deck, and air going in and out of the locks", "sounds": ["boot_dust", "boot_deck", "lock_out", "lock_in"],
