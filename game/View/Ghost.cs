@@ -30,22 +30,30 @@ public sealed partial class Ghost : Node3D
         }
         """;
     static readonly Shader EdgeShader = new() { Code = EdgeTint };
-    readonly ShaderMaterial _okModel = Edge(Ok, 0.12f, 0.8f, 0), _badModel = Edge(Bad, 0.1f, 0.8f, 0), _hitMat = Edge(new Color(1f, 0.72f, 0.1f), 0.5f, 0.95f, 0.04f);
+    readonly ShaderMaterial _okModel = Edge(Ok, 0.12f, 0.8f, 0), _badModel = Edge(Bad, 0.1f, 0.8f, 0), _carriedModel = Edge(new Color(0.85f, 0.93f, 1f), 0.1f, 0.7f, 0), _okFlat = Edge(Ok, 0.4f, 0.85f, 0), _badFlat = Edge(Bad, 0.4f, 0.85f, 0),
+        _hitMat = Edge(new Color(1f, 0.72f, 0.1f), 0.5f, 0.95f, 0.04f);
     readonly Node3D _hits = new();
     (string Kind, double X, double Y, double Rot, int Layout) _hitsKey;
     readonly Dictionary<string, Node3D> _models = new(StringComparer.Ordinal);
     readonly StandardMaterial3D _okMat = Mat(Ok), _badMat = Mat(Bad);
-    readonly StandardMaterial3D _lineOk = Line(new Color(0.45f, 1f, 0.5f, 0.9f)), _lineBad = Line(new Color(1f, 0.35f, 0.25f, 0.95f)), _ringMat = Line(new Color(1f, 1f, 1f, 0.45f));
+    readonly StandardMaterial3D _lineOk = Line(new Color(0.45f, 1f, 0.5f, 0.9f)), _lineBad = Line(new Color(1f, 0.35f, 0.25f, 0.95f)), _lineCarried = Line(new Color(0.9f, 0.95f, 1f, 0.6f)), _ringMat = Line(new Color(1f, 1f, 1f, 0.45f));
     readonly MeshInstance3D _foot = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _ring = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _blocker = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _ports = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly StandardMaterial3D _portMat = Line(new Color(0.45f, 1f, 0.5f, 0.85f));
-    readonly MeshInstance3D _turnPorts = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-    readonly MeshInstance3D _ownPorts = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-    readonly StandardMaterial3D _ownMat = Line(new Color(0.55f, 0.85f, 1f, 0.95f));
+    readonly MeshInstance3D _portFill = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Line(new Color(0.35f, 1f, 0.45f, 0.28f)) };
+    readonly MeshInstance3D _onPort = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Line(new Color(0.5f, 1f, 0.55f, 0.75f)) };
+    readonly MeshInstance3D _ownPorts = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Line(new Color(0.8f, 1f, 0.82f, 0.7f)) };
     (string, double, double, double) _ownKey;
-    readonly StandardMaterial3D _turnMat = Line(new Color(1f, 0.85f, 0.25f, 0.9f));
+    (int Count, (double, double) First, (double, double) Last, float Half, Land? Land) _portsKey;
+    ((double X, double Y)? At, float Half) _onKey;
+    const int MostArrows = 32;   // the nearest hatches; in a big colony the rest have their squares
+    readonly MultiMeshInstance3D _arrows = new()
+    {
+        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Line(new Color(0.4f, 1f, 0.5f, 0.95f)),
+        Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new CylinderMesh { TopRadius = 1, BottomRadius = 0, Height = 2, RadialSegments = 4, Rings = 1 }, InstanceCount = MostArrows, VisibleInstanceCount = 0 },
+    };
     readonly MeshInstance3D _soil = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Soil() };
     (double X, double Y, double Hx, double Hy, double Z, Land? Land) _soilKey;
     (double X, double Y, double Hx, double Hy, bool Ok, Land? Land) _footKey, _ringKey;
@@ -98,7 +106,9 @@ public sealed partial class Ghost : Node3D
         AddChild(_blocker);
         AddChild(_hits);
         AddChild(_ports);
-        AddChild(_turnPorts);
+        AddChild(_portFill);
+        AddChild(_onPort);
+        AddChild(_arrows);
         AddChild(_ownPorts);
         AddChild(_label);
         AddChild(_street);
@@ -106,7 +116,7 @@ public sealed partial class Ghost : Node3D
     }
 
     /// <summary>The ghost of kind at sim (x, y) turned rot, coloured by the check, with its words.</summary>
-    public void Show(BuildingDef def, GameData data, double x, double y, double rot, PlaceCheck check, string words, BuildingSnap? blocker, float height)
+    public void Show(BuildingDef def, GameData data, double x, double y, double rot, PlaceCheck check, bool carried, string words, BuildingSnap? blocker, float height)
     {
         Visible = true;
         _street.Visible = false;
@@ -127,20 +137,21 @@ public sealed partial class Ghost : Node3D
         var (hx, hy) = Placement.Half(def, rot);
         // refused ground has no level: the ghost stands on the middle of it
         float z = check.Ok ? (float)check.Level.Z : OnLand.At(x, y);
-        var mat = check.Ok ? _okModel : _badModel;
+        // a panel or a skid is low and lies flat to the camera: its faces need more colour than a room's
+        var mat = carried ? _carriedModel : def.Pressurised ? check.Ok ? _okModel : _badModel : check.Ok ? _okFlat : _badFlat;
         foreach (var child in node.GetChildren())
             if (child is MeshInstance3D mi && mi.MaterialOverride != mat) mi.MaterialOverride = mat;
         node.Transform = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(-(float)rot)), new Vector3((float)x, z + 0.02f, (float)-y));
 
         var footKey = (x, y, hx, hy, check.Ok, OnLand.Now);
         if (footKey != _footKey) { _footKey = footKey; _foot.Mesh = OnLand.Frame(x, y, hx, hy, 0.12f); }
-        _foot.MaterialOverride = check.Ok ? _lineOk : _lineBad;
+        _foot.MaterialOverride = carried ? _lineCarried : check.Ok ? _lineOk : _lineBad;
         _foot.Visible = true;
         var soilKey = (x, y, hx, hy, (double)z, OnLand.Now);
         _soil.Visible = check.Ok && check.Level.WorkS > 0;
         if (_soil.Visible && soilKey != _soilKey) { _soilKey = soilKey; _soil.Mesh = CutAndFill(x, y, hx, hy, z); }
-        // a room's own ring; for the rest the tint (KeptGround) shows the ground they need
-        double ring = !def.Pressurised ? 0 : check.Problem == PlaceProblem.Clearance ? check.NeedM : def.Clearance.All;
+        // the room it lacks, only when that is what is wrong; for the rest the tint (KeptGround) shows the ground they need
+        double ring = def.Pressurised && !carried && check.Problem == PlaceProblem.Clearance ? check.NeedM : 0;
         _ring.Visible = ring > 0.05;
         if (_ring.Visible)
         {
@@ -148,12 +159,12 @@ public sealed partial class Ghost : Node3D
             if (ringKey != _ringKey) { _ringKey = ringKey; _ring.Mesh = OnLand.Frame(x, y, hx + ring, hy + ring, 0.08f); }
             _ring.MaterialOverride = _ringMat;
         }
-        // its own hatches, small and blue inside the free ones' squares: why it fits this way round (a workshop has one on every side)
-        _ownPorts.Visible = def.Docks.Count > 0;
+        // once it is on a hatch, its own hatches, small: why it fits this way round, and where the next room can go
+        _ownPorts.Visible = check.Ok && def.Pressurised && def.Docks.Count > 0;
         if (_ownPorts.Visible && _ownKey != (def.Id, x, y, rot))
         {
             _ownKey = (def.Id, x, y, rot);
-            Squares(_ownPorts, _ownMat, Placement.Docks(def, x, y, rot).Select(d => (d.X, d.Y)).ToList(), 0.55f);
+            _ownPorts.Mesh = Squares(Placement.Docks(def, x, y, rot).Select(d => (d.X, d.Y)).ToList(), 0.45f, false);
         }
         _blocker.Visible = blocker != null;
         if (blocker != null)
@@ -162,8 +173,8 @@ public sealed partial class Ghost : Node3D
             _blocker.MaterialOverride = _lineBad;
             _blocker.Position = new Vector3((float)blocker.X, (float)blocker.Z + 0.08f, (float)-blocker.Y);
         }
-        _label.Text = $"{def.Name}\n{words.Replace(". ", ".\n").Replace(": move it", ":\nmove it").Replace("; no power", ";\nno power")}";
-        _label.Modulate = check.Ok ? new Color(0.78f, 1f, 0.78f) : new Color(1f, 0.72f, 0.66f);
+        _label.Text = $"{def.Name}\n{words.Replace(". ", ".\n").Replace(": move it", ":\nmove it").Replace("; no power", ";\nno power").Replace(" and it snaps", "\nand it snaps")}";
+        _label.Modulate = carried ? Colors.White : check.Ok ? new Color(0.78f, 1f, 0.78f) : new Color(1f, 0.72f, 0.66f);
         _label.Position = new Vector3((float)x, z + height + 1.5f, (float)-y);
     }
 
@@ -279,7 +290,7 @@ public sealed partial class Ghost : Node3D
     {
         Visible = true;
         if (_shown != null) _shown.Visible = false;
-        _foot.Visible = _ring.Visible = _blocker.Visible = _ownPorts.Visible = _hits.Visible = _soil.Visible = _kept.Visible = _perimeter.Visible = false;
+        _foot.Visible = _ring.Visible = _blocker.Visible = _ownPorts.Visible = _ports.Visible = _portFill.Visible = _onPort.Visible = _arrows.Visible = _hits.Visible = _soil.Visible = _kept.Visible = _perimeter.Visible = false;
         _street.Multimesh ??= new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
         _street.Multimesh.Mesh ??= new BoxMesh { Size = new Vector3((float)def.FootprintW - 0.15f, height, (float)def.FootprintD) };
         _street.Multimesh.InstanceCount = pieces.Count;
@@ -292,34 +303,49 @@ public sealed partial class Ghost : Node3D
         _label.Position = new Vector3((float)endX, OnLand.At(endX, endY) + height + 1.5f, (float)-endY);
     }
 
-    /// <summary>The free hatches a room being placed may dock to (Placement.FreeDocks): a green square where it fits as it is turned now,
-    /// a yellow one where it has to be turned first, so the player sees every place it can go before pointing there.</summary>
-    public void Ports(IReadOnlyList<(double X, double Y)> fits, IReadOnlyList<(double X, double Y)> turns)
+    /// <summary>The free hatches a room being placed fits on, all green: green means it goes here. Bigger when seen from far off; the one the
+    /// room is on now is filled in. An arrow over each of the others, the same size on screen however far the camera is.</summary>
+    public void Hatches(IReadOnlyList<(double X, double Y)> at, (double X, double Y)? on, double x, double y, float viewM)
     {
-        Squares(_ports, _portMat, fits);
-        Squares(_turnPorts, _turnMat, turns);
+        int n = 0;
+        float big = Mathf.Max(0.35f, viewM * 0.012f);
+        foreach (var h in at.Count <= MostArrows ? at : at.OrderBy(h => (h.X - x) * (h.X - x) + (h.Y - y) * (h.Y - y)).Take(MostArrows + 1))
+        {
+            if (h == on || n == MostArrows) continue;
+            _arrows.Multimesh.SetInstanceTransform(n++, new Transform3D(Basis.FromScale(Vector3.One * big), new Vector3((float)h.X, OnLand.At(h.X, h.Y) + 4.5f + big, (float)-h.Y)));
+        }
+        _arrows.Multimesh.VisibleInstanceCount = n;
+        _arrows.Visible = _ports.Visible = _portFill.Visible = at.Count > 0;
+        // in steps, so a turn of the wheel does not make the squares again every frame
+        float half = Mathf.Clamp(0.9f * Mathf.Pow(1.25f, Mathf.Round(Mathf.Log(Mathf.Max(viewM, 1) / 50f) / Mathf.Log(1.25f))), 0.9f, 2.8f);
+        if (at.Count > 0)
+        {
+            var key = (at.Count, at[0], at[^1], half, OnLand.Now);
+            if (key != _portsKey) { _portsKey = key; _ports.Mesh = Squares(at, half, false); _portFill.Mesh = Squares(at, half, true); }
+            _ports.MaterialOverride = _portMat;
+        }
+        _onPort.Visible = on != null;
+        if (on is { } o && _onKey != (on, half)) { _onKey = (on, half); _onPort.Mesh = Squares(new[] { o }, half, true); }
     }
 
-    static void Squares(MeshInstance3D node, Material mat, IReadOnlyList<(double X, double Y)> at, float half = 0.9f)
+    /// <summary>Squares on the ground, half a side each way: their frames, or filled.</summary>
+    static ArrayMesh Squares(IReadOnlyList<(double X, double Y)> at, float half, bool filled)
     {
-        node.Visible = at.Count > 0;
-        if (at.Count == 0) return;
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         foreach (var f in at)
         {
-            float px = (float)f.X, pz = (float)-f.Y, h = half, t = 0.22f, y = OnLand.At(f.X, f.Y);
+            float px = (float)f.X, pz = (float)-f.Y, h = half, t = 0.24f * half, y = OnLand.At(f.X, f.Y) + 0.1f;
             void Bar(float x0, float z0, float x1, float z1)
             {
                 st.AddVertex(new Vector3(x0, y, z0)); st.AddVertex(new Vector3(x1, y, z0)); st.AddVertex(new Vector3(x1, y, z1));
                 st.AddVertex(new Vector3(x0, y, z0)); st.AddVertex(new Vector3(x1, y, z1)); st.AddVertex(new Vector3(x0, y, z1));
             }
+            if (filled) { Bar(px - h, pz - h, px + h, pz + h); continue; }
             Bar(px - h, pz - h, px + h, pz - h + t); Bar(px - h, pz + h - t, px + h, pz + h);
             Bar(px - h, pz - h, px - h + t, pz + h); Bar(px + h - t, pz - h, px + h, pz + h);
         }
-        node.Mesh = st.Commit();
-        node.MaterialOverride = mat;
-        node.Position = new Vector3(0, 0.1f, 0);
+        return st.Commit();
     }
 
     static readonly Color CutColour = new(1f, 0.62f, 0.15f), FillColour = new(0.25f, 0.6f, 1f);

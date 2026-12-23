@@ -43,3 +43,13 @@ SOUL line: "Watch the base grow and your design hum." The colony now reads as th
   the quarters and then the grow module, the lab and a second airlock in any order. The yard went to y -46 and the cargo pad to x -20 for it.
 - The ghost is a light tint with bright edges, everything in its way lights up amber, and a room shows its own hatches in blue (why a workshop fits
   either way round).
+
+# Docking a room feels obvious (2026-12-23)
+
+A playtest called docking guesswork: squares in four colours, tiny from far off, and a red ghost that said "on top of T1 base".
+
+- A room jumps onto the free hatch nearest the mouse, measured on screen (110 px) or on the ground (12 m), so pointing at a roof works too. It turns
+  to fit; R goes round the turns that fit that hatch and no others.
+- Green alone means "it goes here": every free hatch is a green square with an arrow over it, both bigger from far off, the one in use filled in.
+- Away from a hatch the room is white, being carried: "bring it to a green square and it snaps on". Red is for what cannot be helped.
+- A panel or battery pointed too near the base slides to the end of a row within 25 m. Outdoor ghosts have more colour, so a flat panel shows.
