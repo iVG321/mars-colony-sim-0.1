@@ -59,3 +59,16 @@ Nothing plain is left. Looked at again and kept as they were: solar tile, solar 
 
 The square rooms share `CabinHull` in `game/Models/Models.Cabins.cs`: a box with cut corners over the same low walls and doors as every other room. What a
 room hangs outside its walls belongs to its roof, so it goes away with the roof.
+
+The big plants share `game/Models/Models.Plants.cs`: `Slabs` (floor), `Shed`, `Column`, `Vessel`, `BigFan`, `FlaskRow`. The old water, food and air
+models they replace are gone.
+
+## Checks (12-23)
+
+- Runner, on this branch: normal and tight start to sol 300, 0 deaths, ledgers balanced; the build and save checks pass. It ran before the storage yard
+  and the six plants; everything since is under `game/` and `docs/`, which the runner does not read.
+- In the running game: rooms docked with roofs on, the plants by day and at night, an air plant and a storage yard placed and built by the crew.
+- 1000 crew (`dev_1000crew`, vsync off, three runs each, same PC): 8.6 ms a frame before, 9.2 ms now. Draws the same (about 920), triangles in view
+  1.3 to 1.65 million, in shadows 0.64 to 0.92 million. If that ever matters, start with the models that stand in numbers (18,000 to 32,000 triangles each).
+- Merges with main at 69cec9b without conflicts, and the merged game builds. The merged game was not played.
+- Not seen: a half-built plant close up (the crew finished it between two pictures).
