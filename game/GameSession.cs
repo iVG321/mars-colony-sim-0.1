@@ -72,7 +72,6 @@ public partial class GameSession : Node3D
     List<(double X, double Y)>? _street;   // a passage in hand and the button held: the path dragged so far (Host/Street.cs)
     StreetPlan? _streetPlan;
     double _placeRot, _ghostRot;   // the turn the player has; the turn the ghost shows (a hatch may turn it)
-    bool _turnedByHand;
     (double X, double Y)? _ghostPinned;
     Vector2 _mouse = new(-1, -1);   // --ghost: held at a spot instead of the mouse
     PlaceCheck _placeCheck;
@@ -651,7 +650,7 @@ public partial class GameSession : Node3D
                     Said?.Invoke(Deck.LockWords(tm, lk, _data));
                     _hud.Tech.Show(lk.Node); _hudDirty = true;
                 }
-                else if (id.StartsWith("place:", StringComparison.Ordinal)) { _placing = _placing == id[6..] ? null : id[6..]; _placeRot = _ghostRot = 0; _turnedByHand = false; _ghostPinned = null; if (_placing == null) _ghost.Visible = false; ShowWhereItGoes(s); }
+                else if (id.StartsWith("place:", StringComparison.Ordinal)) { _placing = _placing == id[6..] ? null : id[6..]; _placeRot = _ghostRot = 0; _ghostPinned = null; if (_placing == null) _ghost.Visible = false; ShowWhereItGoes(s); }
                 break;
         }
         _hudDirty = true;
@@ -695,43 +694,39 @@ public partial class GameSession : Node3D
         }
         var (x, y) = at.Value;
         if (_street != null) { StreetTo(s, def, x, y); return; }
-        // a room's free hatches, marked on the ground: recounted only when the layout, the kind or its turn changes
-        if (def.Pressurised && def.Docks.Count > 0)
-        {
-            var key = (def.Id, _placeRot, s.LayoutVersion);
-            if (_portsKey != key) { _portsKey = key; MarkHatches(s, def.Id); }
-        }
-        else if (_portsKey != default) { _portsKey = default; _fitHatches.Clear(); _turnHatches.Clear(); _ghost.Ports(_fitHatches, _turnHatches); }
-        // near a hatch the room snaps on; if only another turn fits there it turns by itself, until the player turns it with R
         double rot = _placeRot;
         if (def.Upgrades != null && ColonyHost.SnapToUpgrade(_data, s, def.Id, x, y, 12) is { } over) (x, y, rot) = over;   // an upgrade goes onto the building it improves
-        if (_ghostPinned == null && def.Docks.Count > 0)
-            for (int quarter = 0; quarter < (_turnedByHand ? 1 : 4); quarter++)
-            {
-                double turn = (_placeRot + 90 * quarter) % 360;
-                if (ColonyHost.SnapToDock(_data, s, def.Id, x, y, turn, 6.0) is not { } snap) continue;
-                (x, y) = snap; rot = turn;
-                break;
-            }
-        if (_ghostPinned == null && def.Clearance.Row != null && ColonyHost.SnapToRow(_data, s, def.Id, x, y, rot, 2.0) is { } line) (x, y) = line;   // a panel falls into line with a row beside it
+        // a room can only stand on a free hatch: near one it jumps there and turns to fit, away from all it is carried
+        bool room = def.Pressurised && def.Docks.Count > 0 && def.Upgrades == null, carried = false;
+        if (room)
+        {
+            var key = (def.Id, s.LayoutVersion);
+            if (_hatchKey != key) { _hatchKey = key; FindHatches(s, def.Id); }
+            if (NearestHatch(x, y, rot, def, _ghostPinned == null ? _mouse : null) is { } h) (x, y, rot, _hatch) = (h.X, h.Y, h.Rot, (h.PortX, h.PortY));
+            else { _hatch = null; carried = _hatches.Count > 0; }
+            _ghost.Hatches(_hatchSpots, _hatch, x, y, _rig.ViewDistance);
+        }
+        else if (_hatchKey != default) { _hatchKey = default; _hatch = null; _hatches.Clear(); _hatchSpots.Clear(); _ghost.Hatches(_hatchSpots, null, 0, 0, 0); }
+        // a panel falls into line with a row beside it; where it may not stand (too near a room) it goes to the end of a row farther off
+        if (_ghostPinned == null && def.Clearance.Row != null
+            && (ColonyHost.SnapToRow(_data, s, def.Id, x, y, rot, 2.0) ?? (ColonyHost.CheckPlace(_data, s, def.Id, x, y, rot, _host.World).Ok ? null : ColonyHost.SnapToRow(_data, s, def.Id, x, y, rot, RowReachM))) is { } line) (x, y) = line;
         _ghostRot = rot;
         _placeAt = (x, y);
         _placeCheck = ColonyHost.CheckPlace(_data, s, def.Id, x, y, rot, _host.World);
-        string words = _placeCheck.Problem != PlaceProblem.MustDock || !def.Pressurised ? Why.Placement(_placeCheck, _data)
-            : _fitHatches.Count > 0 ? "must join the base: move it onto a green square"
-            : _turnHatches.Count > 0 ? (_turnedByHand ? "must join the base: press R until a yellow square turns green" : "must join the base: move it onto a yellow square and it turns to fit")
-            : "no free hatch with room beside it: it has to join the base";
+        string words = carried ? "bring it to a green square and it snaps on"
+            : room && _hatches.Count == 0 ? "no free hatch with room beside it: it has to join the base"
+            : Why.Placement(_placeCheck, _data);
         if (_placeCheck.Ok)
         {
             var spot = (def.Id, x, y, rot, s.LayoutVersion);
             if (_viewSpot != spot) { _viewSpot = spot; _viewWords = ColonyHost.ViewTaken(_data, s, def.Id, x, y, rot) is { } v ? string.Format(Inv, "\nblocks some of the {0}'s view ({1:0}% to {2:0}%): people like their windows", v.Home, v.Now * 100, v.Then * 100) : ""; }
             words += _viewWords;
         }
-        if (Why.FarPlace(def, x, y, _placeCheck, s, _data) is { Length: > 0 } far) words += ". " + far;
+        if (!carried && Why.FarPlace(def, x, y, _placeCheck, s, _data) is { Length: > 0 } far) words += ". " + far;
         if (words != _placeWords) { _placeWords = words; _hudDirty = true; }
-        var blocker = _placeCheck.BlockerId != null ? s.Buildings.FirstOrDefault(b => b.Id == _placeCheck.BlockerId) : null;
-        _ghost.Show(def, _data, x, y, rot, _placeCheck, words, blocker, _buildings.HeightOfKind(def.Id));
-        _ghost.InTheWay(_data, def, x, y, rot, _placeCheck, s);
+        var blocker = !carried && _placeCheck.BlockerId != null ? s.Buildings.FirstOrDefault(b => b.Id == _placeCheck.BlockerId) : null;
+        _ghost.Show(def, _data, x, y, rot, _placeCheck, carried, words, blocker, _buildings.HeightOfKind(def.Id));
+        _ghost.InTheWay(_data, def, x, y, rot, carried ? PlaceCheck.Fine : _placeCheck, s);
         _ghost.KeptGround(_data, def, x, y, rot, s);
         _ghost.Perimeters(_data, def, x, y, rot, s);
     }
@@ -768,21 +763,65 @@ public partial class GameSession : Node3D
 
     (string, double, double, double, int) _viewSpot;
     string _viewWords = "";
-    (string, double, int) _portsKey;
-    readonly List<(double X, double Y)> _fitHatches = new(), _turnHatches = new();
+    const double RowReachM = 25, HatchReachM = 12;
+    const float HatchReachPx = 110;   // at the 1080 lines the console is drawn for
+    (string, int) _hatchKey;
+    readonly List<(double X, double Y, double Rot, double PortX, double PortY)> _hatches = new();   // every way the room being placed fits, all four turns
+    readonly List<(double X, double Y)> _hatchSpots = new();   // the hatches themselves, each once
+    (double X, double Y)? _hatch;                              // the one the room is on now
 
-    void MarkHatches(ColonySnapshot s, string kind)
+    /// <summary>Every free hatch the kind fits on and how it stands there; counted again only when the layout or the kind changes.</summary>
+    void FindHatches(ColonySnapshot s, string kind)
     {
-        _fitHatches.Clear(); _turnHatches.Clear();
-        for (int quarter = 0; quarter < 4; quarter++)
-            foreach (var f in ColonyHost.FreeDocks(_data, s, kind, (_placeRot + 90 * quarter) % 360))
+        _hatches.Clear(); _hatchSpots.Clear();
+        var seen = new HashSet<(double, double)>();
+        for (int rot = 0; rot < 360; rot += 90)
+            foreach (var f in ColonyHost.FreeDocks(_data, s, kind, rot))
             {
-                if (!ColonyHost.CheckPlace(_data, s, kind, f.X, f.Y, (_placeRot + 90 * quarter) % 360, _host.World).Ok) continue;   // too steep at the base's level
-                var at = (f.PortX, f.PortY);
-                if (quarter == 0) _fitHatches.Add(at);
-                else if (!_fitHatches.Contains(at) && !_turnHatches.Contains(at)) _turnHatches.Add(at);
+                if (!ColonyHost.CheckPlace(_data, s, kind, f.X, f.Y, rot, _host.World).Ok) continue;   // too steep at the base's level
+                var port = (Math.Round(f.PortX, 2), Math.Round(f.PortY, 2));
+                _hatches.Add((f.X, f.Y, rot, port.Item1, port.Item2));
+                if (seen.Add(port)) _hatchSpots.Add(port);
             }
-        _ghost.Ports(_fitHatches, _turnHatches);
+    }
+
+    /// <summary>The way the room goes onto the hatch the player points at: the nearest on screen, by the hatch or by where the room would stand,
+    /// so it works on a roof and from far off; turned as the player has it if it fits so, else the next turn that does. Null: none is near.</summary>
+    (double X, double Y, double Rot, double PortX, double PortY)? NearestHatch(double x, double y, double rot, BuildingDef def, Vector2? mouse)
+    {
+        var cam = _rig.Camera;
+        Vector2 On(double px, double py, float up) => cam.UnprojectPosition(new Vector3((float)px, OnLand.At(px, py) + up, (float)-py));
+        var at = mouse ?? On(x, y, 0);
+        float reach = HatchReachPx * GetViewport().GetVisibleRect().Size.Y / 1080, mid = _buildings.HeightOfKind(def.Id) / 2;
+        double wide = HatchReachM + Math.Max(def.FootprintW, def.FootprintD) + _rig.ViewDistance;   // farther than this is not near on screen either
+        (double X, double Y, double Rot, double PortX, double PortY)? best = null;
+        float bestPx = float.MaxValue;
+        foreach (var h in _hatches)
+        {
+            if (Math.Abs(h.PortX - x) > wide || Math.Abs(h.PortY - y) > wide) continue;
+            var port = new Vector3((float)h.PortX, 0, (float)-h.PortY);
+            if (cam.IsPositionBehind(port)) continue;
+            float px = Mathf.Min(at.DistanceTo(On(h.PortX, h.PortY, 0)), at.DistanceTo(On(h.X, h.Y, mid)));
+            double m = Math.Min(Dist(x - h.PortX, y - h.PortY), Dist(x - h.X, y - h.Y));
+            if (px >= bestPx || (px > reach && m > HatchReachM)) continue;
+            (best, bestPx) = (h, px);
+        }
+        if (best is not { } hit) return null;
+        return _hatches.Where(h => h.PortX == hit.PortX && h.PortY == hit.PortY).MinBy(h => (h.Rot - rot + 360) % 360);   // that hatch, turned as asked where it fits so
+        static double Dist(double dx, double dy) => Math.Sqrt(dx * dx + dy * dy);
+    }
+
+    /// <summary>R: the next way round. On a hatch only the turns that fit there count.</summary>
+    void TurnGhost()
+    {
+        double next = (_ghostRot + 90) % 360;
+        if (_hatch is { } on)
+        {
+            var ways = _hatches.Where(h => h.PortX == on.X && h.PortY == on.Y).Select(h => h.Rot).ToList();
+            if (ways.Count < 2) { Said?.Invoke("It fits this hatch only this way round"); return; }
+            next = ways.MinBy(w => (w - next + 360) % 360);
+        }
+        _placeRot = next;
     }
 
     void PlaceHere()
@@ -1150,7 +1189,7 @@ public partial class GameSession : Node3D
                 case Key.Key3: SetSpeed(3); break;
                 case Key.Key4: SetSpeed(4); break;
                 case Key.R:
-                    if (_placing != null) { _placeRot = (_ghostRot + 90) % 360; _turnedByHand = true; break; }
+                    if (_placing != null) { TurnGhost(); break; }
                     Press("roofs"); break;
                 case Key.B: Press("build"); break;
                 case Key.Delete: Press("remove"); break;
