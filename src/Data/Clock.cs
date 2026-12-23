@@ -20,7 +20,7 @@ public sealed class ClockDef
         if (into >= NightH || NightTimes == 1) return 1;
         double hourS = solS / 24, edgeS = Math.Min(into, NightH - into) * hourS;
         // the game seconds that go by in the ease: its mean pace is half way
-        double easeS = NightEaseS * GameSPerRealS * Math.Max(speed, 1) * (1 + NightTimes) / 2;
+        double easeS = NightEaseS * GameSPerRealS * speed * (1 + NightTimes) / 2;
         double u = easeS > 0 ? Math.Clamp(edgeS / easeS, 0, 1) : 1;
         return 1 + (NightTimes - 1) * u * u * (3 - 2 * u);
     }

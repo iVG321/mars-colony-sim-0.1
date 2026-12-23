@@ -86,7 +86,7 @@ public sealed class LiveColony : IDisposable
     /// <summary>What the player picked: 0 = paused; 1, 3, 6, 10 = the speed ladder.</summary>
     public double Speed { get => Volatile.Read(ref _speed); set => Volatile.Write(ref _speed, Math.Max(0, value)); }
 
-    double _night = 1;
+    double _night = 1, _ranAt = 1;
     volatile bool _nightHeld;
     /// <summary>What the hour makes of it: 1 by day, more in the small hours (data/clock.json).</summary>
     public double Night => Volatile.Read(ref _night);
@@ -97,7 +97,8 @@ public sealed class LiveColony : IDisposable
 
     double NightNow(double owed, double speed)
     {
-        double night = _host.Data.Clock.Night(_host.LocalHour + owed * _host.TickS / _host.SolS * 24, _host.SolS, speed);
+        if (speed > 0) _ranAt = speed;   // stopped half way through the ease, it stays half way
+        double night = _host.Data.Clock.Night(_host.LocalHour + owed * _host.TickS / _host.SolS * 24, _host.SolS, _ranAt);
         if (night == 1) _nightHeld = false;   // day: the next night is a new one
         return _nightHeld ? 1 : night;
     }

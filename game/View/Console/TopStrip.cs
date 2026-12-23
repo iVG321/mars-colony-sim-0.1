@@ -31,6 +31,7 @@ public sealed partial class TopStrip : Control
     Cell? _hover;
     bool _dirtyLayout = true;
     float _clockRight;
+    double _nightTimes = 1;
     string _night = "";          // "2×" while the small hours go by faster, else empty
     readonly Cell _clockCell = new();
 
@@ -81,9 +82,10 @@ public sealed partial class TopStrip : Control
     /// <summary>The small hours go by faster: a moon and how much faster, under the time. It counts up and down with the clock's own ease.</summary>
     public void ShowNight(double times)
     {
-        string night = times < 1.05 ? "" : times.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "×";
-        if (night == _night) return;
-        _night = night;
+        times = Math.Round(times, 1);
+        if (times == _nightTimes) return;
+        _nightTimes = times;
+        _night = times <= 1 ? "" : times.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "×";
         QueueRedraw();
     }
 
