@@ -138,43 +138,43 @@
           "kind": "solar_tile",
           "id": "solar-1",
           "x": -5,
-          "y": -12
+          "y": 31
         },
         {
           "kind": "solar_tile",
           "id": "solar-2",
           "x": -2.5,
-          "y": -12
+          "y": 31
         },
         {
           "kind": "solar_tile",
           "id": "solar-3",
           "x": 0,
-          "y": -12
+          "y": 31
         },
         {
           "kind": "solar_tile",
           "id": "solar-4",
           "x": 2.5,
-          "y": -12
+          "y": 31
         },
         {
           "kind": "solar_tile",
           "id": "solar-5",
           "x": 5,
-          "y": -12
+          "y": 31
         },
         {
           "kind": "solar_tile",
           "id": "solar-6",
           "x": 7.5,
-          "y": -12
+          "y": 31
         },
         {
           "kind": "battery_bank",
           "id": "battery",
-          "x": 2,
-          "y": 14,
+          "x": 14,
+          "y": 31,
           "start": {
             "power_frac": 1.0
           }
@@ -182,8 +182,8 @@
         {
           "kind": "battery_bank",
           "id": "battery-2",
-          "x": 8,
-          "y": 14,
+          "x": 20,
+          "y": 31,
           "start": {
             "power_frac": 1.0
           }
@@ -191,8 +191,8 @@
         {
           "kind": "battery_bank",
           "id": "battery-3",
-          "x": 14,
-          "y": 14,
+          "x": 26,
+          "y": 31,
           "start": {
             "power_frac": 1.0
           }
@@ -356,253 +356,253 @@
           "kind": "kilopower",
           "id": "kilopower-0",
           "x": -40,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-1",
           "x": -28,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-2",
           "x": -16,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-3",
           "x": -4,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-4",
           "x": 8,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-5",
           "x": 20,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-6",
           "x": 32,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-7",
           "x": 44,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-8",
           "x": 56,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-9",
           "x": 68,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-10",
           "x": 80,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-11",
           "x": 92,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-12",
           "x": 104,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-13",
           "x": 116,
-          "y": 60
+          "y": 110
         },
         {
           "kind": "kilopower",
           "id": "kilopower-14",
           "x": -40,
-          "y": 72
+          "y": 122
         },
         {
           "kind": "kilopower",
           "id": "kilopower-15",
           "x": -28,
-          "y": 72
+          "y": 122
         },
         {
           "kind": "kilopower",
           "id": "kilopower-16",
           "x": -16,
-          "y": 72
+          "y": 122
         },
         {
           "kind": "kilopower",
           "id": "kilopower-17",
           "x": -4,
-          "y": 72
+          "y": 122
         },
         {
           "kind": "kilopower",
           "id": "kilopower-18",
           "x": 8,
-          "y": 72
+          "y": 122
         },
         {
           "kind": "kilopower",
           "id": "kilopower-19",
           "x": 20,
-          "y": 72
+          "y": 122
         },
         {
           "kind": "kilopower",
           "id": "kilopower-20",
           "x": 32,
-          "y": 72
+          "y": 122
         },
         {
           "kind": "kilopower",
           "id": "kilopower-21",
           "x": 44,
-          "y": 72
+          "y": 122
         },
         {
           "kind": "kilopower",
           "id": "kilopower-22",
           "x": 56,
-          "y": 72
+          "y": 122
         },
         {
           "kind": "kilopower",
           "id": "kilopower-23",
           "x": 68,
-          "y": 72
+          "y": 122
         },
         {
           "kind": "kilopower",
           "id": "kilopower-24",
           "x": 80,
-          "y": 72
+          "y": 122
         },
         {
           "kind": "kilopower",
           "id": "kilopower-25",
           "x": 92,
-          "y": 72
+          "y": 122
         },
         {
           "kind": "kilopower",
           "id": "kilopower-26",
           "x": 104,
-          "y": 72
+          "y": 122
         },
         {
           "kind": "kilopower",
           "id": "kilopower-27",
           "x": 116,
-          "y": 72
+          "y": 122
         },
         {
           "kind": "kilopower",
           "id": "kilopower-28",
           "x": -40,
-          "y": 84
+          "y": 134
         },
         {
           "kind": "kilopower",
           "id": "kilopower-29",
           "x": -28,
-          "y": 84
+          "y": 134
         },
         {
           "kind": "kilopower",
           "id": "kilopower-30",
           "x": -16,
-          "y": 84
+          "y": 134
         },
         {
           "kind": "kilopower",
           "id": "kilopower-31",
           "x": -4,
-          "y": 84
+          "y": 134
         },
         {
           "kind": "kilopower",
           "id": "kilopower-32",
           "x": 8,
-          "y": 84
+          "y": 134
         },
         {
           "kind": "kilopower",
           "id": "kilopower-33",
           "x": 20,
-          "y": 84
+          "y": 134
         },
         {
           "kind": "kilopower",
           "id": "kilopower-34",
           "x": 32,
-          "y": 84
+          "y": 134
         },
         {
           "kind": "kilopower",
           "id": "kilopower-35",
           "x": 44,
-          "y": 84
+          "y": 134
         },
         {
           "kind": "kilopower",
           "id": "kilopower-36",
           "x": 56,
-          "y": 84
+          "y": 134
         },
         {
           "kind": "kilopower",
           "id": "kilopower-37",
           "x": 68,
-          "y": 84
+          "y": 134
         },
         {
           "kind": "kilopower",
           "id": "kilopower-38",
           "x": 80,
-          "y": 84
+          "y": 134
         },
         {
           "kind": "kilopower",
           "id": "kilopower-39",
           "x": 92,
-          "y": 84
+          "y": 134
         },
         {
           "kind": "kilopower",
           "id": "kilopower-40",
           "x": 104,
-          "y": 84
+          "y": 134
         },
         {
           "kind": "kilopower",
           "id": "kilopower-41",
           "x": 116,
-          "y": 84
+          "y": 134
         }
       ]
     }

@@ -17,7 +17,7 @@ public sealed class FlareCheck
         if (fl.Active)
         {
             if (_number != fl.Number) { _number = fl.Number; _dead0 = s.Crew.Dead; _outside = _sheltered = 0; _idleH = 0; _o2 = double.MaxValue; _co2 = 0; _bat = 1; }
-            _outside = Math.Max(_outside, fl.Phase == FlarePhase.Warned ? 0 : s.Colonists.Count(c => c.Alive && (c.Outside || c.Doing == CrewDoing.Driving)));
+            _outside = Math.Max(_outside, fl.Phase is FlarePhase.Warned or FlarePhase.Early ? 0 : s.Colonists.Count(c => c.Alive && (c.Outside || c.Doing == CrewDoing.Driving)));
             _sheltered = Math.Max(_sheltered, s.Colonists.Count(c => c.Doing == CrewDoing.Sheltering));
             _idleH += s.Colonists.Count(c => c.Alive && c.Doing is CrewDoing.Indoors or CrewDoing.Sheltering);
             _bat = Math.Min(_bat, s.BatteryFrac);

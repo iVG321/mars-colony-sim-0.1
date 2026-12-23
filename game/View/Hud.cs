@@ -257,12 +257,12 @@ public sealed partial class Hud : CanvasLayer
         if (s.Earth is not { } e) return chips;
         // the orbital depot first: a click buys one drop capsule now
         foreach (var d in e.Depot)
-            chips.Add(new ManifestChip("depot:" + d.Item, d.Label, $"{d.Price:0} {e.Unit}", 0, d.Price <= e.MsHeld + 1e-9, Deck.DepotTip(e, d), Depot: true, Left: d.Left));
+            chips.Add(new ManifestChip("depot:" + d.Item, d.Label, $"{d.Price:0} {e.Unit}", 0, !e.CutOff && d.Price <= e.MsHeld + 1e-9, Deck.DepotTip(e, d), Depot: true, Left: d.Left));
         foreach (var c in e.Catalogue)
         {
             int n = e.Manifest.FirstOrDefault(l => l.Item == c.Item)?.Count ?? 0;
             string what = c.Seat ? "a crew seat: a colonist for good" : c.Kg > 0 ? $"{c.Kg:0} kg" : "";
-            chips.Add(new ManifestChip(c.Item, c.Label, $"{c.Price:0} {e.Unit}", n, c.Price <= e.MsHeld + 1e-9,
+            chips.Add(new ManifestChip(c.Item, c.Label, $"{c.Price:0} {e.Unit}", n, !e.CutOff && c.Price <= e.MsHeld + 1e-9,
                 $"{c.Label}: {what}, {c.Price:0} {e.Unit}.\nClick adds one to the manifest; right click takes one off (the {e.Unit} comes back)."));
         }
         return chips;

@@ -3,7 +3,8 @@ namespace MarsColony.Data;
 /// <summary>The 12 parts of ARCHITECTURE.md section 2.</summary>
 public enum PartType { Converter, Generator, Store, Conduit, AirVolume, Heat, Shield, Place, WorkSeat, Wear, Sensor, Drive }
 
-public enum ResourceKind { Energy, Mass, Gas, Points }
+/// <summary>Data: gigabytes the dishes can send (comms). It weighs nothing and is in no ledger.</summary>
+public enum ResourceKind { Energy, Mass, Gas, Points, Data }
 
 public sealed class ResourceDef
 {
@@ -81,7 +82,7 @@ public sealed record Clearance(double All, double Homes, double Same)
 }
 
 /// <summary>Header clearance.row: two kinds of one group, turned the same way, stand SideM apart along the row (their widths) or EndM apart
-/// between rows (their depths, the cleaning path).</summary>
+/// between rows (their depths, the cleaning path). Where the two are the same the turn does not matter.</summary>
 public sealed record RowGap(string Group, double SideM, double EndM);
 
 /// <summary>Header: what building it takes. KitKg: the Earth kit's mass (it arrives in Crates crates on the cargo pad, one carry each);
@@ -511,7 +512,11 @@ public sealed class HintsDef
     public IReadOnlyList<string> SaveOrder { get; init; } = Purposes;
     public int SaveRank(string purpose) { for (int i = 0; i < SaveOrder.Count; i++) if (SaveOrder[i] == purpose) return i; return SaveOrder.Count; }
     /// <summary>The purposes HALE-9 knows.</summary>
-    public static readonly string[] Purposes = { "air", "water", "power", "food", "bunks", "shelter", "leads", "steel", "comfort", "glacier", "spare" };
+    public static readonly string[] Purposes = { "air", "water", "power", "food", "bunks", "shelter", "leads", "steel", "link", "comfort", "glacier", "spare" };
+    /// <summary>Dishes HALE-9 offers when the line to Earth is too thin, the sols a result may take to get home, and the share of its calls home a crew should get.</summary>
+    public IReadOnlyList<string> LinkKinds { get; init; } = Array.Empty<string>();
+    public double LinkWaitSols { get; init; } = 4;
+    public double LinkCallsShare { get; init; } = 0.7;
     /// <summary>How often one person washes, a sol, with a wash station here.</summary>
     public double WashesPerSol { get; init; } = 1;
     public IReadOnlyList<string> DepotPickStorm { get; init; } = Array.Empty<string>();
@@ -649,6 +654,12 @@ public sealed record ShipDef(string Label, int Seats, double CargoKg);
 /// <summary>A founding wave: what the window before sol 0 sent on each ship.</summary>
 public sealed record FoundingWave(int Seats, IReadOnlyList<(string Item, int Count)> Cargo);
 
+/// <summary>The line to Earth (data/earth.json link): the middle of the first blackout (the Sun between the planets), how long one lasts, when
+/// HALE-9 speaks of it and when it warns, a person's calls home (GB a sol), how fast people get used to more or fewer, how long no dish may
+/// hear Earth before the line counts as down, the two orbits (AU) and light's time over one AU. Seconds, but for the calls.</summary>
+public sealed record EarthLinkDef(double FirstSunS, double SunS, double SunWarnS, double SunLoudS, double CallGbSol, double CallsSettleS, double DownAfterS,
+    double EarthAu, double MarsAu, double LightSPerAu);
+
 /// <summary>Earth: Mission Support, its goals, the launch windows and the fleet (data/earth.json). SI: seconds.</summary>
 public sealed class EarthDef
 {
@@ -658,6 +669,8 @@ public sealed class EarthDef
     /// <summary>Per wave of a window: sols after the window's start its ship lands.</summary>
     public required double[] LandsSol { get; init; }
     public double PeriodS { get; init; }
+    /// <summary>Null: no line to Earth in the data, every order gets through.</summary>
+    public EarthLinkDef? Link { get; init; }
     public double CrewTransitS { get; init; }
     public double OrbitSuppliesS { get; init; }
     public double SeatCheckSols { get; init; }
@@ -718,8 +731,14 @@ public sealed class TechNodeDef
 }
 
 /// <summary>A lab experiment (data/tech.json experiments): bench time (s), clean water it draws over its run and the part of it lost (kg),
-/// points paid once on completion, the kinds or nodes that must stand. Hidden while RequiresKind names a kind not in the data.</summary>
-public sealed record ExperimentDef(string Id, string Label, double LabS, double WaterKg, double LostKg, double Points, IReadOnlyList<string> Requires, bool Hidden);
+/// points paid once its result is home, the kinds or nodes that must stand. Hidden while RequiresKind names a kind not in the data.</summary>
+public sealed record ExperimentDef(string Id, string Label, double LabS, double WaterKg, double LostKg, double Points, IReadOnlyList<string> Requires, bool Hidden)
+{
+    /// <summary>The size of its result: it pays once that is home (comms). Samples: rover samples it uses up. Repeat: it can be done again.</summary>
+    public double ResultGb { get; init; }
+    public int Samples { get; init; }
+    public bool Repeat { get; init; }
+}
 
 /// <summary>The tech map and the lab's rules (data/tech.json). Empty (no nodes): nothing is gated.</summary>
 public sealed class TechDef

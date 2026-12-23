@@ -84,6 +84,9 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
   when power is back. Wheels and boots wear the way into a track, then a road, which is faster. The driverless hauler (Mars steel, after the metal shop) follows it day and
   night. Quick look: `play.bat --scenario dev_outpost`. Headless:
   `dotnet run -c Release --project src/Runner -- --scenario data/scenarios/dev_outpost.json --sols 40 --outpost`.
+- **The line to Earth** (journal `docs/journal/comms.md`): gigabytes a sol. The base's roof dish sends little, a comms mast much more, a laser link
+  the most but not through dust. Lab results pay once they are home, calls home lift moods, a good dish hears of flares hours earlier, and with
+  no line no order reaches Earth. The Sun silences it for two weeks every 26 months.
 - **Power ladder** (journal `docs/journal/power-ladder.md`): the starter Kilopower (6.7 kW), the tall wind turbine (300 kg of parts cut from
   Mars steel, about 3 kW at night), the 40 kW surface reactor (researched here, bought from the depot or a launch) and the fission plant
   (a core from Earth, Mars-made piping; 63 kW for each Mars-made radiator panel by it, 500 kW with eight).

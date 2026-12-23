@@ -84,7 +84,7 @@ public static partial class Models
         "habitat_inflatable" => KitModel("inflatable", w, d, h, accent, variant),   // the habitat ladder (Models.Homes.cs)
         "habitat_vault" or "habitat_gallery" or "habitat_complex" => KitModel("buried_home", w, d, h, accent, variant),
         "passage" or "passage_buried" => KitModel("tube", w, d, h, accent, variant),
-        "command_hub" or "command_hub_2" or "command_hub_3" or "grow_module" or "wind_turbine" or "cargo_pad" or "charging_pad" => KitModel(model, w, d, h, accent, variant),
+        "command_hub" or "command_hub_2" or "command_hub_3" or "grow_module" or "wind_turbine" or "comms_mast" or "laser_link" or "cargo_pad" or "charging_pad" => KitModel(model, w, d, h, accent, variant),
         "digger" or "smelter" or "workshop" or "metal_shop" or "supply_works" or "storage_yard" or "hamster_wheel" or "polymer_plant" or "slag_heap" or "press" => KitModel(model, w, d, Math.Max(h, 2.6f), accent, variant),   // Models.Industry.cs
         "ice_drill" or "ice_melter" or "water_recycler" or "water_tank" or "dig_site" or "soil_oven" or "ice_well" or "ice_pipeline" => KitModel(model, w, d, h, accent, variant),   // Models.Water.cs
         "oxygen_unit" or "oxygen_unit_twin" or "oxygen_works" or "stack_skid" or "gas_works" or "air_plant" or "amine_scrubber" or "gas_tanks" => AirModel(model, w, d, accent),   // Models.Air.cs

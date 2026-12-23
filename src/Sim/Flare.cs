@@ -49,7 +49,7 @@ public sealed partial class Colony
     double FlareEndS(int k) { var d = M.Data.Events.Flares!; return _flStartS[k] + d.RampS + d.HoldS + d.DecayS; }
 
     /// <summary>The flare drawn last is one nobody has been told of yet.</summary>
-    bool FlareSecret => _flStartS.Length > 0 && _time < _flStartS[^1] - M.Data.Events.Flares!.WarnS;
+    bool FlareSecret => _flStartS.Length > 0 && !_flTold && _time < _flStartS[^1] - M.Data.Events.Flares!.WarnS;
 
     /// <summary>A flare is warned or on: outside work holds.</summary>
     bool FlareHold => _flPhase != FlareNone;
@@ -89,9 +89,16 @@ public sealed partial class Colony
         if (_flStartS.Length == 0) return;
         int k = _flStartS.Length - 1;
         byte now = _time < _flStartS[k] - d.WarnS || _time >= FlareEndS(k) ? FlareNone : _time < _flStartS[k] ? FlareWarned : FlareOn;
+        if (now == FlareNone && !_flTold && _time < _flStartS[k] && _time >= _flStartS[k] - FlareNoticeS())
+        {
+            // Earth's early word (Comms.cs): the rovers have the time to come home, the rest of the outside work goes on till the usual warning
+            _flTold = true;
+            Note(LogKind.FlareWarned);
+            RoversHome();
+        }
         byte was = _flPhase;
         _flPhase = now;
-        if (was == FlareNone && now != FlareNone) { Note(LogKind.FlareWarned); FlareWarning(); }
+        if (was == FlareNone && now != FlareNone) { if (!_flTold) Note(LogKind.FlareWarned); _flTold = false; FlareWarning(); }
         else if (was != FlareNone && now == FlareNone) { Note(LogKind.FlareOver); FlareClear(d); }
         if (_flSickTillS > 0 && _time >= _flSickTillS) { _flSickTillS = 0; Array.Clear(_cFlare); }
     }
@@ -110,9 +117,16 @@ public sealed partial class Colony
             // out, or on the way out: in now (a load in hand is put down first; the lock's cycle runs its course)
             if ((_cOut[i] || !m.BIndoor[_cGoal[i]]) && _cPhase[i] != InLock) { _cCut[i] = true; _cNext[i] = Math.Min(_cNext[i], _time); }
         }
+        RoversHome();
+    }
+
+    /// <summary>Whoever is out in a rover turns for home.</summary>
+    void RoversHome()
+    {
         for (int v = 0; v < VehicleCount; v++)
         {
             if (!_vAboard[v] || _vDriver[v] < 0 || _vMode[v] is not (VDriving or VOut)) continue;
+            if (_vTrip[v] == TripHome && _vMode[v] == VDriving) continue;   // on the way already
             _vHaul[v] = HaulNone; _vHaulFrom[v] = ""; _vHaulTo[v] = "";
             _vTrip[v] = TripHome; _vRouteN[v] = 0; _vWhy[v] = 4;
             StartLeg(v, _time);
@@ -187,7 +201,7 @@ public sealed partial class Colony
         if (k >= 0 && FlareSecret) k--;
         if (k < 0) return null;
         double sol = M.SolS, s0 = _flStartS[k], perH = 3600 / M.Data.Law("earth_year"), peak = M.OpenDoseMsvYr * d.RateGain * _flPower[k];
-        var phase = _time < s0 ? FlarePhase.Warned : _time < s0 + d.RampS ? FlarePhase.Rising : _time < s0 + d.RampS + d.HoldS ? FlarePhase.Peak
+        var phase = _time < s0 - d.WarnS ? FlarePhase.Early : _time < s0 ? FlarePhase.Warned : _time < s0 + d.RampS ? FlarePhase.Rising : _time < s0 + d.RampS + d.HoldS ? FlarePhase.Peak
             : _time < FlareEndS(k) ? FlarePhase.Fading : FlarePhase.Over;
         var rooms = new List<ShelterSnap>();
         for (int b = 0; b < M.BuildingCount; b++) if (CanShelterIn(b)) rooms.Add(new ShelterSnap(M.BName[b], M.BFlareShare[b], ShelterSeats(b)));

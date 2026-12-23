@@ -159,11 +159,11 @@ public sealed partial class TechMap : Control
         var left_ = t.Experiments.Where(e => e.Why != LabWhy.Done).ToList();
         _side.AddChild(Head("EXPERIMENTS"));
         int done = t.Experiments.Count - left_.Count;
-        _side.AddChild(Line(left_.Count == 0 ? $"All {done} done." : "Each one pays Mission Support once." + (done > 0 ? $" {done} done." : ""), MetalPaint.InkDim, 13));
+        _side.AddChild(Line(left_.Count == 0 ? $"All {done} done." : "Each pays Mission Support once its result is home." + (done > 0 ? $" {done} done." : ""), MetalPaint.InkDim, 13));
         foreach (var e in left_)
         {
             var row = new HBoxContainer();
-            string water = e.WaterKg > 0 ? $", {e.WaterKg:0} kg water" : "";
+            string water = (e.WaterKg > 0 ? $", {e.WaterKg:0} kg water" : "") + (e.Samples > 0 ? $", {e.Samples} sample{(e.Samples == 1 ? "" : "s")}" : "") + (e.ResultGb > 0 ? $", {e.ResultGb:0.#} GB to send" : "") + (e.Repeat ? ", any number of times" : "");
             var l = Line($"{e.Label}: pays {e.Points * t.PointsToMs:0}\n{H(e.LabS)}{water}", e.Why == LabWhy.Ok ? MetalPaint.Ink : MetalPaint.InkDim, 14);
             l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             row.AddChild(l);

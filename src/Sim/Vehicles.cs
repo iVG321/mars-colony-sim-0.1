@@ -448,7 +448,7 @@ public sealed partial class Colony
     /// (it used to stand there for good).</summary>
     void RetryHome(double tEnd)
     {
-        if (_outsideHold || IsNight(LocalHourAt(tEnd)) || !IsNight(LocalHourAt(tEnd - M.Dt))) return;
+        if (_tripsHold || IsNight(LocalHourAt(tEnd)) || !IsNight(LocalHourAt(tEnd - M.Dt))) return;
         for (int v = 0; v < VehicleCount; v++)
             if (_vMode[v] == VParked && _vTrip[v] == TripNone && _vWhy[v] == 2 && _vAt[v].Length == 0 && _vDriver[v] < 0 && Array.IndexOf(M.BId, _vHome[v]) >= 0 && PadFree(_vHome[v], v))
             { _vTrip[v] = TripHome; _vRouteN[v] = 0; }
@@ -720,7 +720,7 @@ public sealed partial class Colony
         for (int v = 0; v < VehicleCount; v++)
         {
             if (_vSite[v] != _home[i] || _vTrip[v] == TripNone || _vDriver[v] >= 0 && MateSeat(v) < 0 || _vMode[v] == VDriving || KindOf(v).Seat == null) continue;
-            if (_outsideHold) continue;   // a dust storm's outside hold: nobody goes out to drive
+            if (_tripsHold) continue;   // a dust storm's outside hold, a flare on its way: nobody goes out to drive
             double d = Math.Abs(_vX[v] - _cX1[i]) + Math.Abs(_vY[v] - _cY1[i]);
             if (d < bd) { bd = d; best = v; }
         }
@@ -906,7 +906,7 @@ public sealed partial class Colony
             VDriving => "driving to a spot",
             VOut when SiteAt(v) is var x and >= 0 => $"{who} is at work at the {Ex.Sites[x].Label.ToLowerInvariant()}",
             VOut => dr >= 0 ? $"waiting out here with {who}" : "parked out on the map",
-            _ when _vTrip[v] != TripNone && def.Seat != null => dr >= 0 ? $"waiting for {who} to climb in" : _outsideHold ? FlareHold ? "waiting: outside work held for the solar flare" : "waiting: outside work held for the storm" : "waiting for a driver",
+            _ when _vTrip[v] != TripNone && def.Seat != null => dr >= 0 ? $"waiting for {who} to climb in" : _tripsHold ? FlareHold || _flTold ? "waiting: outside work held for the solar flare" : "waiting: outside work held for the storm" : "waiting for a driver",
             VDocked => _vCharge[v] >= BatteryJ(def) - 1 ? "on its pad, charged" : "on its pad, charging",
             _ => _vWhy[v] == 2 ? "stopped: could not get through" : "parked: every pad taken",
         };

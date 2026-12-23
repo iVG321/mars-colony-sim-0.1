@@ -87,7 +87,7 @@ public static partial class Deck
         var comfort = Comfort(s, data, st);
         var shelter = ShelterHint(s, data, st);
         var glacier = Glacier(s, data, st);
-        var purse = SavingFor(s, f, data, st, new[] { air?.Save, water?.Save, shelter?.Save, comfort is { Line: { } cl } ? new Want("comfort", cl, s.Sol) : null,
+        var purse = SavingFor(s, f, data, st, new[] { air?.Save, water?.Save, shelter?.Save, comfort is { Line: { } cl } ? new Want("comfort", cl, s.Sol) : null, LinkWant(s, data, st),
             !shortNights && glacier is { Line: { } gl } ? new Want("glacier", gl, s.Sol) : null }, shortNights);
         var placed = new Dictionary<string, int>(StringComparer.Ordinal);   // standing or raised, per kind
         var raising = new Dictionary<string, int>(StringComparer.Ordinal);  // sites still being raised: their kits are spoken for
@@ -290,7 +290,8 @@ public static partial class Deck
         // an idle lab earns it: each experiment pays Earth's points once (tech.json), the best paid hour first
         if (purse.Unpaid is { Line: { } wanted } && Earns(s) is { } exp)
             Add(new Need(string.Format(Inv, "The lab is idle: {0} pays {1:0} {2}", exp.Label, exp.Points * s.Tech!.PointsToMs, e!.Unit),
-                string.Format(Inv, "towards the {0}, {1:0} of {2:0} saved; {3:0} kg of clean water used up", wanted.Label.ToLowerInvariant(), e.MsHeld, wanted.Price, exp.LostKg), Tone.Notice, "ms", null)
+                string.Format(Inv, "towards the {0}, {1:0} of {2:0} saved; {3}", wanted.Label.ToLowerInvariant(), e.MsHeld, wanted.Price,
+                    exp.ResultGb > 0 && s.Link != null ? string.Format(Inv, "it pays once its {0} GB are home", Gb(exp.ResultGb)) : string.Format(Inv, "{0:0} kg of clean water used up", exp.LostKg)), Tone.Notice, "ms", null)
                 { Verb = EarnVerb(exp), Press = "lab:exp:" + exp.Id });
         // bunks for a crew ship still far off: bought once what comes before them is paid for, said with its ship, its sol and what is saved till then
         if (purse.Wants.FirstOrDefault(w => w.For == "bunks" && w.BySol <= s.Sol) is { Ship: { } far } bunks)
@@ -308,6 +309,8 @@ public static partial class Deck
                 e.MsHeld >= sf.Price && sf.Left <= 0 ? string.Format(Inv, "the ship of sol {0:0} brings it to the depot: keep the money for it", sf.NextSol)
                 : sf.Left > 0 ? "it waits at the depot; goals met pay for it" : string.Format(Inv, "the ship of sol {0:0} brings it to the depot; goals met pay for it", sf.NextSol), Tone.Notice, "ms", null)
                 { Verb = "See the depot", Press = "tab:earth" });
+        // results or calls that wait for a better dish (DeckLink.cs)
+        if (LinkHint(s, data, st, purse) is { } dish) Add(dish);
         // the sites want more steel than the smelters make in a long while: one more smelter
         if (!shortNights && h.MetalKinds.Any(k => placed.GetValueOrDefault(k) > 0) && !h.MetalKinds.Any(k => raising.GetValueOrDefault(k) > 0))
         {

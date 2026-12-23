@@ -168,6 +168,9 @@ public sealed partial class Colony
         double Pull(int need, double level) => level < content ? span[need].Low * (content - level) / content : span[need].High * (level - content) / (1 - content);
         double lowAt = p.Num("so_so"), sayFrom = p.Num("say_from");
 
+        CallsSettle(dt);
+        double homePull = Lk == null ? 0 : _lkCalls < content ? p.Num("home_low") * (content - _lkCalls) / content : p.Num("home_high") * (_lkCalls - content) / (1 - content);
+
         var pulls = new float[n * MoodTerms];
         var sum = new double[MoodTerms]; var heads = new int[MoodTerms];
         double total = 0; _moodLow = 0;
@@ -202,6 +205,7 @@ public sealed partial class Colony
             if (fresh[_home[i]] && _nFood[i] >= content) Set(MoodTerm.FreshFood, Felt(i, 0, freshPull));
             Set(MoodTerm.Storm, Felt(i, 6, feverPull));
             if (_hereS[i] != griefFor) { griefFor = _hereS[i]; grief = Grief(griefFor); }
+            if (homePull != 0) Set(MoodTerm.Home, Felt(i, 4, homePull));   // the homesick feel it by their weight for company
             Set(MoodTerm.Grief, grief);
             Set(MoodTerm.Exercise, fitPull * _nFit[i]);
             Set(MoodTerm.Goal, joy);

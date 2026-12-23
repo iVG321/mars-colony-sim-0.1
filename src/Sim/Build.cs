@@ -148,6 +148,7 @@ public sealed partial class Colony
             double amount = _level[i];
             _level[i] = 0;
             if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) { _eLoss += amount; continue; }
+            if (m.ResKind[m.SRes[i]] == ResourceKind.Data) continue; // airtime is not saved up
             int n = m.SNet[i];
             double room = 0;
             for (int k = m.NetStoreStart[n]; k < m.NetStoreStart[n + 1]; k++) { int j = m.NetStoreList[k]; if (m.SBuilding[j] != b) room += Math.Max(0, m.SCap[j] - _level[j]); }
@@ -484,6 +485,7 @@ public sealed partial class Colony
 
         // the colonists: where they are and where they head, by building id; a building gone sends them home (or to the lock, outside)
         for (int i = 0; i < _bed.Length; i++) if (_bed[i] >= 0) _bed[i] = bMap[_bed[i]];   // beds follow their home by id
+        RelayoutComms(old, m, bMap);
         RelayoutFlare(bMap);   // and so do flare shelters, holes and closed-up rooms
         RelayoutHull(bMap);
         for (int i = 0; i < _alive.Length; i++)

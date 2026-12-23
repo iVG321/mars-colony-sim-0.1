@@ -246,7 +246,8 @@ public static class Loader
                 double water = Num(e, "water_kg", 0), lost = Num(e, "water_lost_kg", 0);
                 if (lost > water + 1e-9) throw new DataException($"{path}: experiment {x.Name}: water_lost_kg is more than water_kg");
                 exps.Add(new ExperimentDef(x.Name, e.TryGetProperty("label", out var l) ? l.GetString() ?? x.Name : x.Name, Num(e, "lab_hours", 0) * 3600, water, lost,
-                    Num(e, "points", 0), req, hidden));
+                    Num(e, "points", 0), req, hidden)
+                { ResultGb = Num(e, "result_gb", 0), Samples = (int)Num(e, "samples", 0), Repeat = e.TryGetProperty("repeat", out var rp) && rp.GetBoolean() });
             }
         var samples = r.TryGetProperty("samples", out var sm) ? sm : default;
         var lab = r.TryGetProperty("lab", out var lb) ? lb : default;
@@ -453,10 +454,11 @@ public static class Loader
         {
             ("_kw", 1000.0), ("_w", 1.0),
             ("_kg_d", 1.0 / day), ("_kg_h", 1.0 / 3600.0), ("_kg_sol", 1.0 / sol), ("_kg_s", 1.0),
+            ("_gb_sol", 1.0 / sol),
         };
         foreach (var (suffix, factor) in units)
             if (key.EndsWith(suffix, StringComparison.Ordinal)) return (key[..^suffix.Length], v * factor);
-        throw new DataException($"{id}: '{key}' has no known unit suffix (_kw, _w, _kg_d, _kg_h, _kg_sol, _kg_s)");
+        throw new DataException($"{id}: '{key}' has no known unit suffix (_kw, _w, _kg_d, _kg_h, _kg_sol, _kg_s, _gb_sol)");
     }
 
     /// <summary>data/ground.json: ground kinds by id, each a name and its numbers ({ "value" } or plain). No file: no ground kinds.</summary>
@@ -504,7 +506,7 @@ public static class Loader
             if (p.Name.StartsWith('_')) continue;
             var kind = Str(p.Value, "kind") switch
             {
-                "energy" => ResourceKind.Energy, "mass" => ResourceKind.Mass, "gas" => ResourceKind.Gas, "points" => ResourceKind.Points,
+                "energy" => ResourceKind.Energy, "mass" => ResourceKind.Mass, "gas" => ResourceKind.Gas, "points" => ResourceKind.Points, "data" => ResourceKind.Data,
                 var k => throw new DataException($"resource {p.Name}: unknown kind '{k}'"),
             };
             double mm = Num(p.Value, "molar_mass_kg_mol", 0);
@@ -555,6 +557,7 @@ public static class Loader
             SurveyMinDaylightH = Val("survey_min_daylight_h").GetDouble(), SurveyReachShare = Val("survey_reach_share").GetDouble(),
             SurveyDoneShare = Val("survey_done_share").GetDouble(), SurveyRadarDoneShare = Val("survey_radar_done_share").GetDouble(),
             GlacierWaterFrac = Val("glacier_water_frac").GetDouble(), GlacierMinCrew = Val("glacier_min_crew").GetDouble(),
+            LinkKinds = List("link_kinds"), LinkWaitSols = Val("link_wait_sols").GetDouble(), LinkCallsShare = Val("link_calls_share").GetDouble(),
             SiteFromSol = Val("site_from_sol").GetDouble(), SiteMinWorkH = Val("site_min_work_h").GetDouble(),
         };
         if (h.AlarmCriticalWithinSols > h.AlarmWarningWithinSols) throw new DataException("hints.json: alarm_critical_within_sols must not exceed alarm_warning_within_sols");
@@ -563,7 +566,7 @@ public static class Loader
             if (!h.FullStoreWords.ContainsKey(key)) throw new DataException($"hints.json: full_store_words needs '{key}'");
         foreach (var item in h.DepotPickStorm.Concat(h.DepotPick))
             if (!earth.Depot.Any(d => d.Item == item)) throw new DataException($"hints.json: '{item}' is not a line of earth.json depot");
-        foreach (var kind in h.StormPlace.Concat(h.HomeKinds).Concat(h.PowerKinds).Concat(h.UnlockLeads).Concat(h.LeadBuilds).Concat(h.MetalKinds).Concat(h.AirKinds.Values.SelectMany(x => x)).Concat(h.StockKinds.Values.SelectMany(x => x)).Concat(h.FullStore.Values.SelectMany(x => x)))
+        foreach (var kind in h.StormPlace.Concat(h.HomeKinds).Concat(h.LinkKinds).Concat(h.PowerKinds).Concat(h.UnlockLeads).Concat(h.LeadBuilds).Concat(h.MetalKinds).Concat(h.AirKinds.Values.SelectMany(x => x)).Concat(h.StockKinds.Values.SelectMany(x => x)).Concat(h.FullStore.Values.SelectMany(x => x)))
             if (!buildings.ContainsKey(kind)) throw new DataException($"hints.json: '{kind}' is not a building kind");
         return h;
     }
@@ -751,8 +754,16 @@ public static class Loader
                 depot.Add(new DepotLine(l.Name, count, price) { PerShip = restock.Select(x => x.GetValueOrDefault(l.Name)).ToArray() });
             }
         }
+        EarthLinkDef? link = null;
+        if (r.TryGetProperty("link", out var lk))
+        {
+            link = new EarthLinkDef(V(lk, "first_sun_sol") * sol, V(lk, "sun_days") * day, V(lk, "sun_warn_sols") * sol, V(lk, "sun_loud_sols") * sol, V(lk, "call_gb"),
+                V(lk, "calls_settle_sols") * sol, V(lk, "down_after_h") * 3600, V(lk, "earth_au"), V(lk, "mars_au"), V(lk, "light_s_per_au"));
+            if (link.CallsSettleS <= 0 || link.SunS >= V(w, "period_days") * day) throw new DataException("earth.json link: calls_settle_sols is over 0 and a blackout is shorter than windows.period_days");
+        }
         return new EarthDef
         {
+            Link = link,
             MsResource = msRes, MsStart = V(ms, "start"), Goals = goals, LandsSol = lands,
             PeriodS = V(w, "period_days") * day, CrewTransitS = V(w, "crew_transit_days") * day, OrbitSuppliesS = V(w, "orbit_supplies_sols") * sol, SeatCheckSols = V(w, "seat_check_sols"),
             LandingCheckSols = V(w, "landing_check_sols"), LandingRecheckS = V(w, "landing_recheck_sols") * sol, CheckCrewSols = V(w, "check_crew_sols"),

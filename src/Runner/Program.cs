@@ -449,6 +449,9 @@ public static class Program
                 e.Goals.Count(g => g.State == GoalState.Met), e.Goals.Count, e.NextWindow, e.LaunchSol, e.LaunchHeld ? " (held: a ship waits in orbit)" : "",
                 e.Manifest.Count == 0 ? "empty" : string.Join(", ", e.Manifest.Select(l => $"{l.Count} {l.Label}")),
                 e.SeatFor >= 0 ? $"seats {e.SeatFor}: {(e.SeatOk ? "booked" : "held")} {e.SeatWhy}" : ""));
+            if (s.Link is { } lk)
+                Console.WriteLine(string.Format(Inv, "  link: {0}{1:0.0} GB/sol ({2}), calls {3:P0} of {4:0.0} GB/sol, {5} results waiting ({6:0.0} GB, {7:0} MS), {8:0.0} GB sent, delay {9:0} min, flare word {10:0.0} h, silence sol {11:0}-{12:0}",
+                    lk.Down ? "DOWN, " : "", lk.GbSol, string.Join(", ", lk.Dishes.Select(d => $"{d.Id} {d.Why}")), lk.CallsShare, lk.CallsAskGbSol, lk.Results.Count, lk.WaitingGb, lk.WaitingMs, lk.SentGb, lk.DelayMin, lk.FlareNoticeH, lk.SunFromSol, lk.SunToSol));
             if (e.Depot.Count > 0)
                 Console.WriteLine(string.Format(Inv, "  depot: {0} | drops {1} | {2}", string.Join(", ", e.Depot.Select(d => $"{d.Left} {d.Label} {d.Price:0}")),
                     e.Drops.Count == 0 ? "none" : string.Join(", ", e.Drops.Select(d => $"{d.Label} {(d.Down ? "down" : "lands")} sol {d.LandSol:0.0}")), e.DepotNote));

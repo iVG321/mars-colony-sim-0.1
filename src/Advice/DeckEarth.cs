@@ -107,7 +107,7 @@ public static partial class Deck
             fleet.Add(ShipRow(sh));
         return new[]
         {
-            new DeckColumn(string.Format(Inv, "{0:0} {1} TO SPEND", e.MsHeld, e.Unit), DepotRows(s, e).Concat(man.Prepend(
+            new DeckColumn(string.Format(Inv, "{0:0} {1} TO SPEND", e.MsHeld, e.Unit), LinkLine(s).Concat(DepotRows(s, e)).Concat(man.Prepend(
                 new DeckRow("Next ship", string.Format(Inv, "leaves sol {0:0}", e.LaunchSol), Tone.Calm,
                     "The next launch window: lines on it fly then and land months later on the split fleet"))).ToList()),
             new DeckColumn("THE FLEET", fleet),
@@ -140,7 +140,8 @@ public static partial class Deck
 
     /// <summary>Why a drop of this line cannot be bought now, or null: the toast says it and nothing is sent.</summary>
     public static string? DepotRefusal(EarthSnap e, DepotSnap d) =>
-        d.Left <= 0 ? $"The depot has no {d.Label.ToLowerInvariant()} now" + (d.NextSol >= 0 ? string.Format(Inv, "; the ship of sol {0:0} leaves {1}", d.NextSol, d.NextCount) : "")
+        e.CutOff ? "Earth cannot hear an order now"
+        : d.Left <= 0 ? $"The depot has no {d.Label.ToLowerInvariant()} now" + (d.NextSol >= 0 ? string.Format(Inv, "; the ship of sol {0:0} leaves {1}", d.NextSol, d.NextCount) : "")
         : d.Price > e.MsHeld + 1e-9 ? string.Format(Inv, "{0} costs {1:0} {2}; the account holds {3:0}. Goals met pay into it (G)", d.Label, d.Price, e.Unit, e.MsHeld)
         : null;
 

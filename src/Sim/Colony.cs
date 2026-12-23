@@ -181,6 +181,7 @@ public sealed partial class Colony
         HeatNumbers(crew);
         InitHeatWear(tempK);
         InitEarth();
+        InitComms();
         InitStorm();
         InitFlare();
         InitPeople();
@@ -283,6 +284,7 @@ public sealed partial class Colony
         CopyVehicles(o);
         CopyTech(o);
         CopyExpeditions(o);
+        CopyComms(o);
         CopyStaff(o);
         Scratch(M);
         // the last tick's question and answer, so a copy shows (and saves) the same picture
@@ -507,6 +509,7 @@ public sealed partial class Colony
             double want = 1;
             if (Stopped(m.CBuilding[c])) { want = 0; held = HeldOff; }
             else if (m.CLab[c] != 0 && LabWant(c, out byte lh) is var lw && lw < want) { want = lw; held = lh; } // the lab's job (Tech.cs)
+            else if (m.CLink[c] != 0 && LinkWant(c, out byte sh) is var sw && sw < want) { want = sw; held = sh; } // a dish and the sky (Comms.cs)
             bool finiteOut = false;
             for (int k = 0; k < m.COutCount[c] && want > 0; k++)
             {
@@ -592,6 +595,7 @@ public sealed partial class Colony
         if (m.JobCount > 0) CountJobs();
 
         // demands
+        PoseAirtime();
         for (int d = 0; d < m.DemandCount; d++)
         {
             _p.DNet[d] = m.DNet[d]; _p.DBand[d] = _dBand[d]; _p.DConv[d] = m.DConv[d]; _p.DOwner[d] = m.DOwner[d];
@@ -649,6 +653,11 @@ public sealed partial class Colony
                 case 13: // a patched room's refill, from the tanks (Hull.cs)
                 case 14: // and from the rooms next door
                     _p.DFull[d] = RefillAskKg(idx, m.DKind[d] == 13, dt);
+                    _p.DMin[d] = 0;
+                    break;
+                case 15: // airtime for the lab's results and the crew's calls home (Comms.cs)
+                case 16:
+                    _p.DFull[d] = AirtimeAskGb(idx, m.DKind[d] == 16, dt);
                     _p.DMin[d] = 0;
                     break;
                 case 11: // a haul pickup's store: the vehicle loading there, as fast as it loads, up to the room in its cargo (Haul.cs)
@@ -817,6 +826,7 @@ public sealed partial class Colony
         // the lab's job moves as far as its benches ran (Tech.cs)
         if (m.LabBench.Length > 0) LabApply(dt);
         CareApply(dt);
+        CommsApply(dt);
 
         // works: the kit the solver let the crew at the pad pick up, and the work done at the sites (Build.cs)
         List<int>? finished = m.WorkCount > 0 ? Work(dt) : null;
@@ -865,7 +875,7 @@ public sealed partial class Colony
             if (v < -1e-9 * scale)
                 throw new LedgerException($"negative stock: {m.BId[m.SBuilding[i]]} {m.ResId[m.SRes[i]]} = {v} at tick {_tick}");
             // float rounding only: book it so the ledger stays exact
-            if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) _energyRounding -= v; else if (m.ResKind[m.SRes[i]] == ResourceKind.Points) _msIn -= v; else _massRounding -= v;
+            if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) _energyRounding -= v; else if (m.ResKind[m.SRes[i]] == ResourceKind.Points) _msIn -= v; else if (m.ResKind[m.SRes[i]] != ResourceKind.Data) _massRounding -= v;
             _level[i] = 0;
         }
         double massErr = MassNow() + _vented.Sum() - _mass0 - _massRounding - _landedKg;
@@ -957,7 +967,7 @@ public sealed partial class Colony
                 if (spill > 1e-9 * Math.Max(1, M.NetCap[n])) throw new LedgerException("energy spilled from a full battery: the solver should have curtailed it");
                 _energyRounding -= spill; // rounding only
             }
-            else _vented[_spillVent] += spill;
+            else if (M.ResKind[M.NetRes[n]] != ResourceKind.Data) _vented[_spillVent] += spill;
         }
     }
 

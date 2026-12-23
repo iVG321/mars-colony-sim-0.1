@@ -138,7 +138,7 @@ public sealed partial class Colony
     void BladeWants(double tEnd)
     {
         var m = M;
-        if (_outsideHold || IsNight(LocalHourAt(tEnd))) return;
+        if (_tripsHold || IsNight(LocalHourAt(tEnd))) return;
         for (int v = 0; v < VehicleCount; v++)
         {
             var def = KindOf(v);

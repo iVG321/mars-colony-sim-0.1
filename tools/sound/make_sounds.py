@@ -1,4 +1,4 @@
-"""Makes every sound in game/sound from nothing: filtered noise, struck-metal modes and a few tuned tones. No recordings, so no
+"""Makes the sounds in game/sound from nothing (but for the real tools of a building site: cut_recordings.py): filtered noise, struck-metal modes and a few tuned tones. No recordings, so no
 licences to track (see game/sound/SOURCES.md). Same seed, same sounds.
 
   pip install numpy; ffmpeg with libvorbis on PATH
@@ -270,38 +270,6 @@ def _():
         for _ in range(k):
             put(x, (1.0 + 0.5 * rng.random()) * plate(rng.uniform(395, 430), 0.4, 6, 0.09, 1.5), at); at += rng.uniform(0.30, 0.42)
         at += rng.uniform(0.9, 1.4)
-    return x
-
-
-@sound("tools", rms_db=-24, loop=True)
-def _():
-    """A power drill at work, in bursts of uneven length with real pauses. Only the drill: the hammers and dropped bolts that went with it were
-    not to be recognised (Ivo, 12-22); they need recordings."""
-    n = 29 * SR
-    x = np.zeros(n)
-    def clank(lo, hi, s, k, dull, dur):      # dozens of uneven partials, each beating with a neighbour, under a messy strike: few clean ones sound like a pipe
-        q = int(dur * SR); t = np.arange(q) / SR; y = np.zeros(q); h = np.zeros(q)
-        for f in np.exp(rng.uniform(np.log(lo), np.log(hi), k)):
-            y += rng.random() ** 1.5 * (lo / f) ** dull * np.exp(-t / (s * rng.uniform(0.3, 1.6) * (lo / f) ** 0.35)) * (np.sin(2 * np.pi * f * t + rng.uniform(0, 6.3)) + 0.7 * np.sin(2 * np.pi * f * rng.uniform(1.004, 1.03) * t + rng.uniform(0, 6.3)))
-        for j in range(int(rng.uniform(2, 5))):
-            m = int(0.05 * SR)
-            add(h, noise(m, band(300, 5500, -0.35)) * decay(m, rng.uniform(0.002, 0.008), 0.0004), rng.uniform(0, 0.012) * (j > 0), rng.uniform(0.4, 1) * (1 if j == 0 else 0.6))
-        return 0.75 * y / np.abs(y).max() + 0.55 * h / np.abs(h).max()
-    def thud(f, s):
-        q = int(0.25 * SR); t = np.arange(q) / SR
-        return np.sin(2 * np.pi * (f * t + 0.6 * (1 - np.exp(-t / 0.012)))) * decay(q, s, 0.003) + 0.5 * noise(q, band(70, 400, -0.4)) * decay(q, 0.02, 0.002)
-    def burst(at, s):      # it spins up, bites, bogs down; then the knocking gets slower and harder
-        k = int(s * SR); t = np.arange(k) / SR; bite = 0.22
-        f = np.where(t < bite, 330 * (1 - np.exp(-t / 0.08)), 250 + 60 * np.exp(-(t - bite) / 0.1)) * (1 + 0.05 * noise(k, lambda F: np.exp(-(F / 18) ** 2)))
-        p = 2 * np.pi * np.cumsum(f) / SR
-        y = noise(k, band(500, 4200, -0.3)) * (0.6 + 0.4 * np.sin(p)) + 0.35 * sum(np.sin(j * p + j * j) / j ** 0.8 for j in range(1, 10))
-        put(x, 0.085 * y * np.minimum(1, t / 0.05) * np.minimum(1, (s - t) / 0.12), at)
-        a = at + bite
-        while a < at + s - 0.07:
-            h = (a - at - bite) / (s - bite)
-            put(x, (0.32 + 0.25 * h) * rng.uniform(0.7, 1.1) * clank(420, 5600, 0.013, 22, 0.35, 0.12), a); put(x, 0.16 * thud(rng.uniform(95, 130), 0.012), a)
-            a += (0.038 + 0.012 * h) * rng.uniform(0.86, 1.16)
-    for at, s in ((0.6, 0.8), (1.75, 1.15), (5.6, 0.5), (6.45, 1.4), (11.3, 0.95), (12.6, 0.6), (13.5, 1.05), (18.9, 1.65), (22.4, 0.45), (23.15, 0.9)): burst(at, s)
     return x
 
 

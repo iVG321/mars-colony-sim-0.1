@@ -55,9 +55,12 @@ Header fields for placing and building (all optional except `name`, `footprint`,
 | `deposit_split` | `{ "water": "<resource>", "rest": "<resource>" }`: a digging converter's outputs are re-split by the deposit's own ice fraction, so a 5% patch makes 5% `water` and 95% `rest` whatever the data's nominal numbers say. |
 
 **How far apart** (levers, picked by eye in the game's camera; the notes say where a real rule stands behind one). Small skids keep 3 m from anything
-and 4 m from a room (two people in suits pass, a hand cart too). Panels, batteries and gas tanks keep 6 m from a room: a rover's lane
-(`vehicles.json`: 2.6 m wide and 1.5 m off a wall each side), and past the 10 ft (3 m) that fire codes on Earth ask round ground solar arrays (IFC
-1204) and outdoor batteries (NFPA 855). Panels stand 0.5 m apart in a row with 3 m between rows to walk along and clean them. Hot or noisy
+and 4 m from a room (two people in suits pass, a hand cart too). Gas tanks keep 6 m from a room: a rover's lane
+(`vehicles.json`: 2.6 m wide and 1.5 m off a wall each side). Panels stand 0.5 m apart in a row with 3 m between rows to walk along and clean them. The power yard, panels
+and batteries, keeps 20 m from every room: far past the 10 ft (3 m) fire codes on Earth ask round outdoor batteries (NFPA 855) and ground arrays (IFC
+1204), less than the 100 ft (30 m) NFPA 855 calls remote. Reactors stand alone: 80 m from any room for the Kilopower, 100 m for the 40 kW, 120 m for the
+500 kW, and 20 m of fenced ground round them (`all`) where only their own kind and radiators go. NASA's baseline is about 1 km from the habitat, for a
+light shield and under 5 rem a year there (NTRS 20220004670, 20210000387); a twelfth of it still fits on the screen. Hot or noisy
 plants keep 8 to 12 m from rooms and 10 to 25 m from homes. A building that already stood too close in a save stays where it is.
 
 A placed building is a **site**: it stands in the layout as under way, with a store for its kit and one for each Mars material, and work seats. Each store is filled in the construction band from where that resource is kept at the site (the pad for a kit; for a material a standing building that stores it, outdoors first), one cart load a trip and never a walk for less than a load (or what is still missing); the work goes only as far as the scarcest of them lets it. Crew carry the kit from the pad (`crew.json` `carry_kg` a trip, `crate_load_min` to load), then work the seats; tools draw `power_kw` in the construction band. Taking down is `spine.json` `construction.teardown_share` of the build work and puts the kit back on the pad. Pressurised kinds and homes cannot be taken down. In a scenario, a building with a kits store (the cargo pad) may carry `"kits": { "<kind>": count }`: that many kits of each kind, crated on it at sol 0.
@@ -170,7 +173,7 @@ once a kind of it built from `mars_made` material stands. A node with no kinds a
 `for_kits: true` on a node's research: Earth sells and ships that node's kits only once it is researched (the reactors); without it an Earth
 kit never waits for research.
 `experiments`: `lab_hours`, `water_kg` (clean water drawn over the run), `water_lost_kg` (burned and vented; the rest goes back to the
-dirty tank), `points` (paid once on completion; `lab.points_to_ms` Mission Support each), `requires` (kinds that must stand or nodes that
+dirty tank), `points` (paid once its result is home, see The line to Earth; `lab.points_to_ms` Mission Support each), `requires` (kinds that must stand or nodes that
 must be lit), `requires_kind` (hidden while that kind is not in the data). Levers: `samples` (start, per radar find, per survey find, per survey stop, per dig trip),
 `lab.floor_sols` (an experiment that would leave the clean water under that many sols of the crew's drinking is refused at its start),
 `fog.dark_steps_shown` (-1 every node shows, the old map; N: a locked node more than N dark steps past the lit frontier is a "?").
@@ -179,6 +182,19 @@ A scenario's `"tech": "open"` starts with every node open and researched (the de
 The lab's parts are converters with the laws `lab_bench` (the bench: runs while a job runs, crewed through an operate seat `of` it),
 `lab_draw` (clean water to dirty) and `lab_burn` (clean water to a vent); they sit in the research band, under the spine's research
 reserve floor on the clean water. A new node is data only: add it here and name it in the headers' `unlock`.
+
+## The line to Earth (comms)
+A resource of `"kind": "data"` (`airtime`) counts gigabytes: a store of it is `capacity_gb`, a rate `airtime_gb_sol`. It weighs nothing and is
+in no ledger. A dish is a building (`data/buildings/comms.json`; the base's roof dish in `life_support.json`) with two converters and a small
+airtime store: one of law `receiver` (`min_load` 1: while it runs the dish hears Earth) and one of law `radio` or `laser` (power in, airtime
+out). On the transmitter: `flare_warn_h` (how long before a flare Earth's word reaches this dish) and `blind_below` (the share of clear-sky
+sunlight its beam needs; a laser's). A new dish is data only.
+`earth.json` `link`: the Sun's blackouts (`first_sun_sol` is the middle of the first, then every `windows.period_days`; `sun_days`), when HALE-9
+speaks and warns of one, a person's calls home (`call_gb` a sol), how fast people get used to more or fewer, `down_after_h` (no dish has heard
+Earth for this long: orders wait), and the two orbits for the light delay. No `link`: every order gets through.
+`tech.json` experiments: `result_gb` (its result pays when that much has been sent), `samples` (rover samples used up), `repeat` (can be done
+again). `people.json` `home_low`, `home_high`: the mood of few and many calls. `hints.json` `link_*`: when HALE-9 offers a better dish.
+`spine.json` `band_of`: `lab_results` and `calls_home` rank the two users of airtime.
 
 ## Airlocks (special)
 

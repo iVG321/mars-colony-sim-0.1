@@ -202,6 +202,7 @@ public static partial class Deck
             new DeckRow("Sunlight on flat ground", string.Format(Inv, "{0:0} W/m²", s.SunlightWm2)),
             new DeckRow("Sun elevation", string.Format(Inv, "{0:0.0}°", s.SunElevationDeg)),
         }.Concat(StormTip(s, f)).ToList()));
+        if (LinkCell(s) is { } link) cells.Add(link);
         cells.Add(new StripCell("forecast", "FORECAST", f == null ? "…" : f.HorizonSols.ToString("0", Inv), f == null ? "running" : "sols ahead", "", "", "", Tone.Calm, new[]
         {
             new DeckRow("The game played ahead on a copy, as things stand", ""),
@@ -386,11 +387,12 @@ public static partial class Deck
         needs.AddRange(MoodNeeds(s, data));
         needs.AddRange(EarthNeeds(s, f, data));
         needs.AddRange(StormNeeds(s, f));
+        needs.AddRange(LinkNeeds(s));
         needs.AddRange(Hints(s, f, data));
         needs.AddRange(TroubleHints(s, data));
         var sorted = needs.OrderByDescending(n => n.Tone).ToList();   // a stable sort: same tone keeps its order
         LiftRow(sorted, data.Hints);
-        return sorted.Take(MaxNeeds).Select(n => n with { Detail = Sentence(n.Detail) }).ToList();
+        return sorted.Take(MaxNeeds).Select(n => Unheard(n, s.Link is { Down: true })).Select(n => n with { Detail = Sentence(n.Detail) }).ToList();
     }
 
     /// <summary>Move the full store row up so the small rows do not hide it: within its tone, to just under the last life support row
