@@ -52,7 +52,7 @@
     { "id": "alive_200", "label": "Everyone alive at sol 200", "alive_at_sol": 200, "pays": 12 },
     { "id": "base_t2", "label": "Raise a second deck on the base", "built": "base_t2", "count": 1, "pays": 12,
       "note": "Moving day part 2: the base's own next step, from Mars-made parts" },
-    { "id": "three_upgrades", "label": "Three upgrades at work", "fitted": 3, "pays": 15, "note": "Sols 200-400: one for a whole kind counts once. Pay is Claude's suggestion" },
+    { "id": "three_upgrades", "label": "Three upgrades at work", "fitted": 3, "pays": 15, "note": "Met at sols 134-240 in the bot runs; one for a whole kind counts once. Pay is Claude's suggestion" },
     { "id": "all_sites", "label": "Work all five known sites", "sites": 5, "pays": 12 },
     { "id": "sixteen", "label": "Sixteen on Mars", "crew_at_least": 16, "pays": 12 },
     { "id": "born", "label": "The first child born on Mars", "born": 1, "pays": 15 },

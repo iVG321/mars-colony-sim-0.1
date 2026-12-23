@@ -465,6 +465,7 @@ public static class Program
                 e.Goals.Count(g => g.State == GoalState.Met), e.Goals.Count, e.NextWindow, e.LaunchSol, e.LaunchHeld ? " (held: a ship waits in orbit)" : "",
                 e.Manifest.Count == 0 ? "empty" : string.Join(", ", e.Manifest.Select(l => $"{l.Count} {l.Label}")),
                 e.SeatFor >= 0 ? $"seats {e.SeatFor}: {(e.SeatOk ? "booked" : "held")} {e.SeatWhy}" : ""));
+            if (s.Buildings.Where(b => b.Fits.Count > 0).Select(b => $"{b.Id} [{string.Join(" ", b.Fits)}]").Concat(s.Upgrades.Select(u => $"all [{u}]")).ToList() is { Count: > 0 } upgraded) Console.WriteLine("  upgrades: " + string.Join(", ", upgraded));
             if (s.Link is { } lk)
                 Console.WriteLine(string.Format(Inv, "  link: {0}{1:0.0} GB/sol ({2}), calls {3:P0} of {4:0.0} GB/sol, {5} results waiting ({6:0.0} GB, {7:0} MS), {8:0.0} GB sent, delay {9:0} min, flare word {10:0.0} h, silence sol {11:0}-{12:0}",
                     lk.Down ? "DOWN, " : "", lk.GbSol, string.Join(", ", lk.Dishes.Select(d => $"{d.Id} {d.Why}")), lk.CallsShare, lk.CallsAskGbSol, lk.Results.Count, lk.WaitingGb, lk.WaitingMs, lk.SentGb, lk.DelayMin, lk.FlareNoticeH, lk.SunFromSol, lk.SunToSol));
