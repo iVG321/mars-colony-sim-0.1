@@ -191,13 +191,13 @@ public static partial class Deck
             Say = purse =>
             {
                 var steps = new List<Need>();
-                foreach (var (kind, does) in data.Hints.SparesRoute)
+                foreach (var (kind, does, or) in data.Hints.SparesRoute)
                 {
                     string name = at.Name(kind);
                     Need Step(string title, string detail) => new(title, detail, Tone.Notice, "industry", null) { Of = "spares", As = "step" };
-                    var up = s.Buildings.Where(x => x.Kind == kind && x.Work is not { Down: true }).OrderBy(x => x.Work != null).ThenBy(x => x.Off || x.WornOut).FirstOrDefault();
+                    var up = s.Buildings.Where(x => (x.Kind == kind || or.Contains(x.Kind)) && x.Work is not { Down: true }).OrderBy(x => x.Work != null).ThenBy(x => x.Off || x.WornOut).FirstOrDefault();
                     if (up is { Work: null, Off: false, WornOut: false }) continue;
-                    if (up != null) { steps.Add(Step(Said(w[up.Work != null ? "building" : up.Off ? "off" : "broken"], ("kind", name)), does) with { BuildingId = up.Id, Press = up is { Work: null, Off: true } ? "switch:" + up.Id : null, Verb = up is { Work: null, Off: true } ? "Switch it on" : null }); continue; }
+                    if (up != null) { steps.Add(Step(Said(w[up.Work != null ? "building" : up.Off ? "off" : "broken"], ("kind", up.Name)), does) with { BuildingId = up.Id, Press = up is { Work: null, Off: true } ? "switch:" + up.Id : null, Verb = up is { Work: null, Off: true } ? "Switch it on" : null }); continue; }
                     var row = Step(name, does);
                     if (Unlock(at, row with { Press = "place:" + kind }) is { } step) { steps.Add(step); continue; }
                     var offer = KindOffer(s, data, at.Stock, new[] { kind });

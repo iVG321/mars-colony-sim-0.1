@@ -67,7 +67,9 @@
     { "id": "twenty", "label": "Twenty on Mars", "crew_at_least": 20, "pays": 15 },
     { "id": "gallery", "label": "Dig a home into the ground: the mined gallery", "built": "habitat_gallery", "count": 1, "pays": 25 },
     { "id": "fission", "label": "Start a fission plant", "built": "fission_plant", "count": 1, "pays": 40 },
-    { "id": "mars_year", "label": "Everyone alive after a whole Mars year", "alive_at_sol": 669, "pays": 30 }
+    { "id": "mars_year", "label": "Everyone alive after a whole Mars year", "alive_at_sol": 669, "pays": 30 },
+    { "id": "steelworks", "label": "Raise a steelworks", "built": "steelworks", "count": 1, "pays": 20, "note": "Bigger plants (12-23). Lever. At the end of the list: a save keeps its goals by their place in it" },
+    { "id": "steel_20000", "label": "Make 20 tonnes of Mars steel", "made": "steel", "kg": 20000, "place": "steelworks", "pays": 30, "note": "Bigger plants (12-23): most of a Mars year of one steelworks on day shifts. Lever" }
   ],
   "goal_news_sols": { "value": 0.25, "unit": "sol", "status": "lever", "note": "A goal just met is HALE-9's line this long (unless a warning or worse is up); the toast says it once" },
   "goals_note": "Earth's checklist: sols 0-60 (early loop, Ivo 2026-12-19), then the power ladder's, thinning out to a whole Mars year (12-21), in the order the console shows it: the first open goals are the 'next'. A goal is met once and pays once, into the account. No deadlines: a goal is missed only if someone dies (the alive goals). Checks: built (standing buildings of a kind), made (kg a converter made of a resource since sol 0), alive_at_sol (no deaths by that sol), alive_through (an event of events.json over with no deaths), crew_at_least (living colonists). place: the building the goal's hint puts in your hand (a made goal's maker). Pays are levers; the goals up to the steel pay for two or three depot drops (placeholder)",
