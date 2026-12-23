@@ -22,7 +22,7 @@
     "base":      { "fill": 0.82, "fov": 34, "pitch": [7, 11, 14], "sun": [8, 90], "light": "side", "people": 0, "want": 2, "dust": 0.25, "blur": 0 },
     "storm":     { "fill": 0.85, "fov": 34, "pitch": [6, 10], "sun": [8, 90], "light": "side", "people": 0, "want": 1, "dust": 1, "least_dust": 0.5, "blur": 0 },
     "last":      { "fill": 0.6, "fov": 34, "pitch": [6, 10], "sun": [-90, 90], "light": "side", "people": 0, "want": 0, "dust": 1, "blur": 0 },
-    "descent":   { "fill": 0.6, "fov": 36, "pitch": [3, 6], "sun": [-90, 90], "light": "side", "people": 0, "want": 0, "dust": 1, "blur": 0 },
+    "descent":   { "fill": 0.8, "fov": 36, "pitch": [3, 6], "sun": [-90, 90], "light": "side", "people": 0, "want": 0, "dust": 1, "blur": 0 },
     "hill":      { "fill": 0.8, "fov": 34, "pitch": [12, 15], "sun": [10, 50], "light": "side", "people": 0, "want": 0, "dust": 0.25, "blur": 0 },
     "sun":       { "fill": 0.42, "fov": 30, "pitch": [2, 4], "sun": [1.5, 9], "light": "back", "people": 0, "want": 1, "dust": 0.3, "blur": 0 }
   },

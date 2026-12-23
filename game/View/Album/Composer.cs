@@ -242,7 +242,7 @@ public sealed class Composer
             // nearer than the subject: any corner of it that shows is in the way, half of one at the edge most of all
             for (int i = 0; i < 8 && !any; i++)
                 any = InFrame(at, new Vector3((i & 1) == 0 ? b.Min.X : b.Max.X, (i & 2) == 0 ? b.Min.Y + 1 : b.Max.Y, (i & 4) == 0 ? b.Min.Z : b.Max.Z), half * 1.06f, out d) && d < far * 0.85f;
-            if (any) clutter += whole ? 0.12f : 0.25f;
+            if (any) clutter += whole ? 0.18f : 0.3f;
         }
         if (behind != null)
         {
@@ -250,7 +250,7 @@ public sealed class Composer
             if (!InFrame(at, behind.At + Vector3.Up * Mathf.Min(behind.Height * 0.4f, 3), half, out _)) return null;
             depth = 1;
         }
-        float score = 0.28f * seen / 5 + 0.26f * light + 0.2f * folk + 0.14f * angle + 0.12f * Mathf.Min(depth, 1) - Mathf.Min(clutter, 0.35f);
+        float score = 0.28f * seen / 5 + 0.26f * light + 0.2f * folk + 0.14f * angle + 0.12f * Mathf.Min(depth, 1) - Mathf.Min(clutter, 0.45f);
         return new Framing(p, score, people, null);
     }
 

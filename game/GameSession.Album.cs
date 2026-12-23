@@ -139,8 +139,9 @@ public partial class GameSession
         _albumLookAt = wall;
         for (int i = _waiting.Count - 1; i >= 0; i--)
             if (s.Sol - _waiting[i].Since > _waiting[i].M.WaitH * HourSols) { AlbumSays($"{_waiting[i].M.Id}: no good picture in {_waiting[i].M.WaitH:0} h, let go (best {_waiting[i].Best:0.00}, {_waiting[i].Looks} looks, the slowest {_waiting[i].WorstMs:0.0} ms)"); _waiting.RemoveAt(i); }
-        if (_waiting.Count == 0 || !lost && _prints.Count > 0 && s.Sol - _prints[^1].Sol < AlbumGoes.GapH * HourSols) return;
-        var w = _waiting[_albumTurn++ % _waiting.Count];
+        var urgent = _waiting.FirstOrDefault(x => x.M.WaitH < AlbumGoes.GapH);   // a ship on its engines does not wait its turn
+        if (_waiting.Count == 0 || !lost && urgent == null && _prints.Count > 0 && s.Sol - _prints[^1].Sol < AlbumGoes.GapH * HourSols) return;
+        var w = urgent ?? _waiting[_albumTurn++ % _waiting.Count];
         if (s.Sol < w.NotBefore) return;
         float dust = _world.Storm, sun = (float)s.SunElevationDeg;
         var shot = w.M.Shot;
@@ -294,7 +295,7 @@ public partial class GameSession
         float high = c.At.Y - foot.Y;
         return high is < DescentLowM or > DescentHighM ? null : new Sitter(foot with { X = c.At.X }, Composer.LanderR, high + Composer.LanderH) { Front = 0 };
     }
-    const float DescentLowM = 6, DescentHighM = 40;
+    const float DescentLowM = 6, DescentHighM = 28;
 
     static Sitter OfRover(VehicleSnap v, double now)
     {
@@ -346,7 +347,7 @@ public partial class GameSession
             _buildings.See(); _locks.See();
             _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, focus, viewM, _world.Night, _buildings.Cutaway, 0);
             _vehicles.Draw(s, now, picked, picked != null ? _route : null, picked != null ? _routeCost : null);
-            Settle(_vehicles);
+            Settle(_vehicles); Settle(_ships);
         }
         // where a node stands reaches the card at the end of a frame: these are wanted in the middle of one
         static void Settle(Node n) { foreach (var c in n.GetChildren()) { if (c is Node3D at) at.ForceUpdateTransform(); Settle(c); } }
