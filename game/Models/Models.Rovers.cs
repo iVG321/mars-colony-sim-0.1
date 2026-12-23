@@ -15,14 +15,18 @@ public static partial class Models
     {
         public required ArrayMesh Body, Lamps;
         public required float WheelR;
-        public required List<Vector3> Wheels;      // their middles
+        public required List<Vector3> Wheels;      // their middles; the last TrailerWheels of them in the trailer's own frame
+        public required List<(Vector3 Arm, Vector3 Spring)> Legs;   // what each of its own wheels hangs on: where the arm turns, where the spring's top is bolted
+        public ArrayMesh? Trailer;                 // on its own, its origin on the ground under the eye it is towed by
+        public Vector3 Eye;                        // where that eye is on the rover
+        public int TrailerWheels;
         public required List<Vector3> Seats;       // where the feet of whoever sits there are, the driver's first
-        public Vector3 Load;                       // the middle of the trailer's floor
+        public Vector3 Load;                       // the middle of the trailer's floor, in its frame
         public Vector2 LoadM;                      // and its size inside
     }
 
     static readonly Dictionary<RoverForm, RoverModel> s_rovers = new();
-    static readonly Dictionary<float, ArrayMesh> s_wheels = new();
+    static readonly Dictionary<(string, float), ArrayMesh> s_gear = new();
     public const float WheelWideM = 0.34f;
 
     static readonly Color RvPlate = new(0.80f, 0.78f, 0.73f), RvPlateDim = new(0.66f, 0.64f, 0.60f), RvFrame = new(0.19f, 0.19f, 0.20f), RvSteel = new(0.47f, 0.46f, 0.45f), RvOrange = new(0.84f, 0.37f, 0.09f),
@@ -99,10 +103,8 @@ public static partial class Models
     }
 
     /// <summary>A wheel lying on its axle (along z), its middle at the origin: a wide tyre with shoulders and lugs, a dished rim, a bolted hub.</summary>
-    public static ArrayMesh RoverWheel(float r)
+    static void Wheel(Garage g, float r)
     {
-        if (s_wheels.TryGetValue(r, out var done)) return done;
-        var g = new Garage();
         float w = WheelWideM / 2, inner = r - 0.035f;
         Vector3 Z(float z) => new(0, 0, z);
         g.Rod(Z(-w * 0.6f), Z(w * 0.6f), inner, RvTyre, 24);
@@ -125,7 +127,34 @@ public static partial class Models
             var turn = new Basis(Vector3.Back, t) * new Basis(Vector3.Right, side * 0.38f);
             g.Body.Add((new BoxMesh { Size = new Vector3(0.07f, 0.06f, w * 1.05f) }, new Transform3D(turn, new Basis(Vector3.Back, t) * new Vector3(inner + 0.01f, 0, side * w * 0.48f)), RvTyre));
         }
-        return s_wheels[r] = MeshMerge.Build(g.Body);
+    }
+
+    /// <summary>A part of a rover's running gear, which moves on its own (VehicleLayer.Ride): "wheel"; "hub_right" and "hub_left" (the motor in
+    /// the wheel and the guard over it, which steer but do not turn); "arm" and "spring", a metre high from the foot, to be laid between two places.</summary>
+    public static ArrayMesh RoverGear(string part, float r)
+    {
+        if (s_gear.TryGetValue((part, r), out var done)) return done;
+        var g = new Garage();
+        if (part == "wheel") Wheel(g, r);
+        else if (part == "arm") g.Rod(Vector3.Zero, Vector3.Up, 0.045f, RvSteel);
+        else if (part == "spring")
+        {
+            g.Rod(Vector3.Zero, Vector3.Up, 0.028f, RvSteel);
+            for (int k = 0; k < 6; k++) g.Rod(new Vector3(0, 0.36f + k * 0.095f, 0), new Vector3(0, 0.40f + k * 0.095f, 0), 0.06f, RvOrange, 10);
+        }
+        else
+        {
+            float s = part == "hub_right" ? 1 : -1, arm = -s * (WheelWideM / 2 + 0.10f), gr = r + 0.09f;
+            g.Rod(new Vector3(0, 0, arm + s * 0.08f), new Vector3(0, 0, arm - s * 0.10f), 0.10f, RvFrame, 12);                       // the motor in the hub
+            foreach (float t in new[] { -8f, 28f })                                                                                // the guard: two plates over the top and back
+            {
+                float a = Mathf.DegToRad(90 + t);
+                g.Box(gr * 0.62f, 0.022f, WheelWideM - 0.02f, new Vector3(Mathf.Cos(a) * gr, Mathf.Sin(a) * gr, 0), RvPlateDim, pitchUp: t);
+            }
+            float back = -Mathf.Sin(Mathf.DegToRad(10)) * gr, top = Mathf.Cos(Mathf.DegToRad(10)) * gr - 0.02f;                       // on its stay
+            g.Bar(0.022f, RvFrame, new Vector3(0, 0.06f, arm), new Vector3(back, top, arm), new Vector3(back, top, s * 0.10f));
+        }
+        return s_gear[(part, r)] = MeshMerge.Build(g.Body);
     }
 
     public static RoverModel Rover(RoverForm f)
@@ -134,12 +163,12 @@ public static partial class Models
         var g = new Garage();
         float L = f.LengthM, W = f.WidthM, r = Mathf.Clamp(W * 0.18f, 0.30f, 0.50f);
         float deck = r * 1.9f, half = W * 0.36f, gauge = W / 2 - WheelWideM / 2 + 0.04f;
-        var wheels = new List<Vector3>(); var seats = new List<Vector3>();
+        var wheels = new List<Vector3>(); var seats = new List<Vector3>(); var legs = new List<(Vector3, Vector3)>();
         // ---- the frame: two rails, cross members, a belly plate
         foreach (float s in Sides) g.Box(L * 0.90f, 0.14f, 0.10f, new Vector3(0, deck - 0.10f, s * half * 0.72f), RvFrame);
         for (int i = 0; i < 5; i++) g.Box(0.08f, 0.10f, half * 1.44f, new Vector3(L * (-0.42f + i * 0.21f), deck - 0.10f, 0), RvFrame);
         g.Box(L * 0.62f, 0.10f, half * 1.1f, new Vector3(0, deck - 0.20f, 0), RvSteel);
-        // ---- the running gear: an axle at each end and the middle, a rocker each side, a spring and a bent guard over every wheel
+        // ---- the running gear: three wheels a side, each on an arm and a spring of its own (RoverGear); here only what they are bolted to
         foreach (float s in Sides)
         {
             float arm = s * (gauge - WheelWideM / 2 - 0.10f);
@@ -148,24 +177,10 @@ public static partial class Models
             {
                 var c = new Vector3(L * fx, r, s * gauge);
                 wheels.Add(c);
-                g.Rod(c with { Z = arm + s * 0.08f }, c with { Z = arm - s * 0.10f }, 0.10f, RvFrame, 12);                      // the motor in the hub
-                g.Rod(c with { Z = arm }, new Vector3(c.X - 0.12f, deck + 0.02f, arm * 0.86f), 0.028f, RvSteel);
-                for (int k = 0; k < 5; k++)                                                                                       // its spring
-                {
-                    var a = (c with { Z = arm }).Lerp(new Vector3(c.X - 0.12f, deck + 0.02f, arm * 0.86f), 0.38f + k * 0.11f);
-                    g.Rod(a, a + new Vector3(-0.008f, 0.022f, 0), 0.06f, RvOrange, 10);
-                }
-                // the guard: two plates over the top and back of the wheel, on a stay
-                float gr = r + 0.09f;
-                foreach (float t in new[] { -8f, 28f })
-                {
-                    float a = Mathf.DegToRad(90 + t);
-                    g.Box(gr * 0.62f, 0.022f, WheelWideM - 0.02f, c + new Vector3(Mathf.Cos(a) * gr, Mathf.Sin(a) * gr, 0), RvPlateDim, pitchUp: t);
-                }
-                g.Box(0.06f, 0.05f, W * 0.5f - half * 0.7f, new Vector3(c.X, r + gr - 0.02f, s * (half * 0.7f + W * 0.5f) / 2), RvFrame);
+                var top = new Vector3(c.X - 0.12f, deck + 0.02f, arm * 0.86f);
+                legs.Add((fx > 0 ? new Vector3(0.10f, deck - 0.06f, arm) : pivot, top));
+                g.Box(0.12f, 0.06f, 0.10f, top + new Vector3(0, 0.02f, 0), RvFrame);
             }
-            g.Bar(0.045f, RvSteel, new Vector3(-L * 0.36f, r, arm), pivot, new Vector3(0, r, arm));
-            g.Bar(0.045f, RvSteel, new Vector3(0.10f, deck - 0.06f, arm), new Vector3(L * 0.36f, r, arm));
             g.Rod(pivot with { Z = arm - s * 0.05f }, pivot with { Z = arm + s * 0.05f }, 0.08f, RvOrange, 12);
         }
         float floor = deck + 0.02f, nose = L * 0.47f, back;
@@ -205,8 +220,15 @@ public static partial class Models
             }
         }
         Vector3 load = default; Vector2 loadM = default;
-        if (f.Trailer) (load, loadM) = Trailer(g, f, r, deck, wheels);
-        return s_rovers[f] = new RoverModel { Body = MeshMerge.Build(g.Body), Lamps = MeshMerge.Build(g.Lamps), WheelR = r, Wheels = wheels, Seats = seats, Load = load, LoadM = loadM };
+        ArrayMesh? trailer = null; var eye = new Vector3(-L * 0.47f, deck - 0.10f, 0);
+        if (f.Trailer)
+        {
+            var t = new Garage();
+            (load, loadM) = Trailer(t, f, r, eye, wheels);
+            trailer = MeshMerge.Build(t.Body);
+            g.Rod(eye + new Vector3(0, -0.09f, 0), eye + new Vector3(0, 0.11f, 0), 0.035f, RvSteel, 12);   // the pin
+        }
+        return s_rovers[f] = new RoverModel { Body = MeshMerge.Build(g.Body), Lamps = MeshMerge.Build(g.Lamps), WheelR = r, Wheels = wheels, Legs = legs, Trailer = trailer, Eye = eye, TrailerWheels = f.Trailer ? 2 : 0, Seats = seats, Load = load, LoadM = loadM };
     }
 
     /// <summary>Seats in the open under a cage, a sloped nose and a panel to read. Returns where the deck behind begins.</summary>
@@ -391,11 +413,11 @@ public static partial class Models
     }
 
     /// <summary>The tipping trailer on its tow bar: a ribbed tub with a tailgate, a ram under it, one axle.</summary>
-    static (Vector3, Vector2) Trailer(Garage g, RoverForm f, float r, float deck, List<Vector3> wheels)
+    static (Vector3, Vector2) Trailer(Garage g, RoverForm f, float r, Vector3 pin, List<Vector3> wheels)
     {
-        float tl = f.TrailerM, tw = f.WidthM * 0.86f, tx = -f.LengthM / 2 - f.TowGapM - tl / 2, y = r * 1.75f, wall = 0.56f;
+        float tl = f.TrailerM, tw = f.WidthM * 0.86f, tx = -f.LengthM / 2 - f.TowGapM - tl / 2 - pin.X, y = r * 1.75f, wall = 0.56f;
         // the bar: an A of two tubes to one eye
-        var eye = new Vector3(-f.LengthM * 0.47f, deck - 0.10f, 0);
+        var eye = new Vector3(0, pin.Y, 0);
         foreach (float s in Sides) g.Rod(eye, new Vector3(tx + tl / 2 - 0.1f, y - 0.10f, s * tw * 0.30f), 0.04f, RvFrame);
         g.Rod(eye + new Vector3(0, -0.07f, 0), eye + new Vector3(0, 0.09f, 0), 0.06f, RvOrange, 12);
         foreach (float s in Sides) g.Box(tl * 0.94f, 0.12f, 0.09f, new Vector3(tx, y - 0.10f, s * tw * 0.30f), RvFrame);

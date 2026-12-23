@@ -24,7 +24,6 @@ public sealed partial class FxLayer : Node3D
     int _next;
     bool _any;
     readonly RandomNumberGenerator _rng = new() { Seed = 5 };
-    readonly Dictionary<string, Vector3> _wheels = new(StringComparer.Ordinal);   // where each vehicle last threw dust
     double _ventDue, _sparkDue;
 
     public override void _Ready()
@@ -59,31 +58,19 @@ public sealed partial class FxLayer : Node3D
     double _blastDue;
 
     /// <param name="dt">View seconds since the last frame: 0 while the game is paused.</param>
-    public void Draw(ColonySnapshot s, double t, double dt, BuildingLayer buildings, CrewLayer crew, Vector3 focus, float viewM)
+    public void Draw(ColonySnapshot s, double t, double dt, BuildingLayer buildings, LockLayer locks, VehicleLayer rovers, CrewLayer crew, Vector3 focus, float viewM)
     {
         bool near = viewM < HideBeyondM;
         _node.Visible = near && _any;
-        if (!near) { _wheels.Clear(); return; }
+        if (!near) return;
         float reach = Mathf.Max(NearM, viewM * 1.6f), reach2 = reach * reach;
         if (dt > 0)
         {
-            foreach (var v in s.Vehicles)
-            {
-                if (!v.Moving) { _wheels.Remove(v.Id); continue; }
-                var xf = VehicleLayer.WorldOf(v, t);
-                if (!_wheels.TryGetValue(v.Id, out var was) || was.DistanceSquaredTo(xf.Origin) > 900) { _wheels[v.Id] = xf.Origin; continue; }
-                float went = was.DistanceTo(xf.Origin);
-                if (went < 1.3f || xf.Origin.DistanceSquaredTo(focus) > reach2) { if (went >= 1.3f) _wheels[v.Id] = xf.Origin; continue; }
-                int n = Math.Min(6, (int)(went / 1.3f));
-                for (int k = 0; k < n; k++)
-                    foreach (float side in new[] { -1f, 1f })
-                    {
-                        // thin air: the fines fly up and fall back in low sheets, no billowing cloud
-                        var at = was.Lerp(xf.Origin, (k + R(0, 1)) / n) + xf.Basis * new Vector3(-(float)v.LengthM * 0.42f, 0.15f, side * (float)v.WidthM * 0.42f);
-                        Add(What.Dust, at, -xf.Basis.X * R(0.3f, 1.1f) + new Vector3(R(-0.25f, 0.25f), R(0.35f, 0.9f), R(-0.25f, 0.25f)), R(1.6f, 3.0f), R(0.25f, 0.45f), R(0.35f, 0.7f), R(0.20f, 0.34f));
-                    }
-                _wheels[v.Id] = xf.Origin;
-            }
+            // thin air: what the wheels throw flies up and falls back in low sheets, no billowing cloud (VehicleLayer.Ride)
+            var q = Machines.Book.Ride;
+            foreach (var k in rovers.Kicks)
+                if (k.At.DistanceSquaredTo(focus) < reach2)
+                    Add(What.Dust, k.At, k.Go, q.DustLifeS * R(0.7f, 1.3f), q.DustSizeM * R(0.7f, 1.3f), q.DustGrow * R(0.7f, 1.3f), q.DustThick * R(0.7f, 1.3f) * (0.4f + 0.6f * k.Hard));
             _ventDue -= dt;
             if (_ventDue <= 0)
             {
@@ -92,11 +79,26 @@ public sealed partial class FxLayer : Node3D
                 {
                     if (i >= s.Buildings.Count || at.DistanceSquaredTo(focus) > reach2) continue;
                     var b = s.Buildings[i];
-                    if (b.Off || b.WornOut || b.Work != null || b.PowerW <= 1 || b.Run < 0.05) continue;
-                    float hard = (float)Math.Clamp(b.Run, 0.2, 1);
+                    if (b.Off || b.WornOut || b.Work != null || b.PowerW <= 1) continue;
+                    double run = b.Parts.Count == 0 ? b.Run : 0;   // any of its lines at work: a valve that stands shut does not stop the furnace's smoke
+                    foreach (var line in b.Parts) run = Math.Max(run, line.Run);
+                    if (run < 0.05) continue;
+                    float hard = (float)Math.Clamp(run, 0.2, 1);
                     if (R(0, 1) > 0.4f + 0.6f * hard) continue;
                     // hot gas into 6 mbar: it leaves fast, spreads wide and is gone
                     Add(What.Vapour, at, new Vector3(R(0.15f, 0.5f), R(1.3f, 2.1f), R(-0.2f, 0.15f)), R(1.4f, 2.6f), 0.10f + bore * 0.9f, R(0.4f, 0.75f), 0.13f + 0.13f * hard);
+                }
+            }
+            // what the machines throw up as they work (data/machines.json, fx)
+            foreach (var (what, at, perS) in buildings.Sprays.Concat(locks.Sprays))
+            {
+                if (at.DistanceSquaredTo(focus) > reach2) continue;
+                for (float due = perS * (float)Math.Min(dt, 0.1); due > 0; due--)
+                {
+                    if (due < 1 && R(0, 1) > due) break;
+                    if (what == Machines.Spray.Dust) Add(What.Dust, at + new Vector3(R(-0.25f, 0.25f), R(-0.1f, 0.1f), R(-0.25f, 0.25f)), new Vector3(R(-0.4f, 0.4f), R(-0.5f, 0.3f), R(-0.4f, 0.4f)), R(1.4f, 2.8f), R(0.16f, 0.32f), R(0.25f, 0.5f), R(0.16f, 0.30f));
+                    else if (what == Machines.Spray.Vapour) Add(What.Vapour, at, new Vector3(R(-0.3f, 0.3f), R(0.5f, 1.2f), R(-0.3f, 0.3f)), R(0.6f, 1.3f), R(0.08f, 0.16f), R(0.4f, 0.8f), R(0.14f, 0.26f));
+                    else Add(What.Spark, at, new Vector3(R(-1.3f, 1.3f), R(0.4f, 2.2f), R(-1.3f, 1.3f)), R(0.35f, 0.9f), R(0.014f, 0.03f), 0, 1f);
                 }
             }
             _sparkDue -= dt;

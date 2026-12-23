@@ -15,7 +15,7 @@ namespace MarsColony.View;
 /// save folder and settings file: test runs leave the real ones alone), --press "New game;Normal start;wait:60;esc;Save;Slot 1" (presses menu
 /// buttons by their first words, Esc, or waits N frames: a click script through the real menu). The game's own
 /// switches (--skip-to, --cam, --select...) are listed in GameSession. Any of --play, --tight, --crew, --skip-to or --load skips the
-/// menu, and so does --shot without --press.
+/// menu, and so does --shot without --press. --machines run: every machine moves, for pictures.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -52,6 +52,8 @@ public partial class Main : Node3D
         if (_press.TryPeek(out var first) && first.StartsWith("wait:", StringComparison.Ordinal)) _pressAt = 0;   // the script says itself how long to settle
 
         Motions.Open(_dataDir);
+        Machines.Open(_dataDir);
+        Machines.Book.AllRun = _args.TryGetValue("machines", out var mach) && mach == "run";
         if (_args.TryGetValue("clips", out var sheets)) { AddChild(new ClipSheet(sheets)); return; }
         SoundDesk.Open(this, _dataDir, _args);
         _menu = new MenuScreen { Slots = () => _slots, LastSaveText = LastSaveText };

@@ -103,8 +103,15 @@ public partial class GameSession : Node3D
         var spot = new Vector3(_rect.End.X + 38, 0, -(_rect.Position.Y - 38));   // on the flat zone
         Node3D node;
         var built = kind.Split('@');   // KIND@25: a quarter built, as its site looks then
-        var a = built[0].Split(',');   // KIND[,X,Z,SIZE[,UP]]: one corner of a wide one (a pad's charger, not its long lane)
-        if (_data.Buildings.TryGetValue(kind = a[0], out var def)) node = BuildingLayer.Lone(def, _data, spot, built.Length > 1 ? float.Parse(built[1], Inv) / 100 : 1);
+        var fitted = built[0].Split('+');   // KIND+UPGRADE+UPGRADE: with those fitted to it; KIND!: with its roof off
+        bool open = fitted[0].EndsWith('!'); fitted[0] = fitted[0].TrimEnd('!');
+        var a = fitted[0].Split(',');   // KIND[,X,Z,SIZE[,UP]]: one corner of a wide one (a pad's charger, not its long lane)
+        float share = built.Length > 1 ? float.Parse(built[1], Inv) / 100 : 1;
+        if (_data.Buildings.TryGetValue(kind = a[0], out var def))
+        {
+            node = open ? BuildingLayer.Open(def, _data, spot) : BuildingLayer.Lone(def, _data, spot, fitted.Length > 1 ? 1 : share);
+            UpgradeLayer.Lone(node, kind, fitted[1..], _data, share, open);
+        }
         else if (kind == "lander") node = BuildingLayer.Lone(Models.Models.Lander(), spot);
         else if (_data.Vehicles.TryGetValue(kind, out var rover)) { node = _vehicles.Portrait(rover); node.Transform = new Transform3D(new Basis(Vector3.Up, 0.5f + Mathf.Pi), spot); }
         else if (kind.StartsWith("site_", StringComparison.Ordinal)) SiteLayer.Raise(node = new Node3D { Position = spot }, kind[5..]);
@@ -284,6 +291,8 @@ public partial class GameSession : Node3D
         _crates = new CrateLayer();
         _crates.Setup(_data);
         AddChild(_crates);
+        UpgradeLayer.Check(_data);
+        UpgradeLayer.All = args.TryGetValue("upgrades", out var all) && all == "all";
         _upgradeMarks = new UpgradeLayer();
         AddChild(_upgradeMarks);
         _ships = new ShipLayer();
@@ -904,7 +913,7 @@ public partial class GameSession : Node3D
             _holes.Apply(s);
             _soil.Apply(s, _data, _buildings.Cutaway);
             _buildings.Apply(s);
-            _upgradeMarks.Draw(s, _data);
+            _upgradeMarks.Draw(s, _data, _buildings);
             ShowTags(s);
             _hud.Clock(s);
             SayOrderEnds(s);
@@ -941,11 +950,16 @@ public partial class GameSession : Node3D
         bool roofsOff = _rig.ViewDistance < RoofsOffBelowM && _opening is not { RoofsOn: true };
         if (!_roofsPinned && roofsOff != _buildings.Cutaway) _buildings.SetCutaway(roofsOff);
         SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
+        _buildings.Move(_backdrop ? delta : _frozen ? 0 : delta * Math.Min(_live.Speed, 3));
+        _locks.Move(now, _clock);
+        FrameTimes.Mark("machines moving");
         _buildings.See(); _locks.See();
         FrameTimes.Mark("what is in view");
+        _upgradeMarks.See(_frozen ? 0 : (float)delta * (float)Math.Min(_live.Speed, 3), _buildings.Cutaway);
+        FrameTimes.Mark("upgrades");
         _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night, _buildings.Cutaway, _frozen ? 0 : delta * Math.Min(_live.Speed, 10));
         FrameTimes.Mark("crew");
-        _fx.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _buildings, _crew, _rig.Focus, _rig.ViewDistance);
+        _fx.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _buildings, _locks, _vehicles, _crew, _rig.Focus, _rig.ViewDistance);
         FrameTimes.Mark("dust and steam");
         if (_args.ContainsKey("walk-probe")) WalkProbe(s, now);
         double wallNow = Time.GetTicksMsec() / 1000.0;
@@ -962,7 +976,7 @@ public partial class GameSession : Node3D
         ShipComing(s, delta);
         _ships.DrawDrops(s, now);
         RouteCard(s);
-        _vehicles.Draw(s, now, PickedVehicle, _route, _routeCost);
+        _vehicles.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), PickedVehicle, _route, _routeCost);
         _siteMarks.Draw(s, _selected != null && _selected.StartsWith("site:", StringComparison.Ordinal) ? _selected[5..] : null);
         PlaceGhost(s);
         PlaceMarker(s, now);
@@ -1009,10 +1023,25 @@ public partial class GameSession : Node3D
     /// <summary>--frame-times: the frame with everything on, then without one thing at a time.</summary>
     void TimeFrames()
     {
+        if (_args["frame-times"] == "upgrades")   // with --upgrades all: what they cost
+        {
+            var fits = new FrameTimes { Rounds = 8 };
+            fits.Step("everything on");
+            fits.Hide("no upgrades", _upgradeMarks);
+            AddChild(fits);
+            return;
+        }
         string mode = _args["frame-times"];
-        var t = new FrameTimes { Rounds = mode == "fair" ? 8 : 1 };
+        var t = new FrameTimes { Rounds = mode is "fair" or "machines" ? 8 : 1 };
         var view = GetViewport();
         t.Step("everything on");
+        if (mode == "machines")
+        {
+            t.Step("machines standing still", () => _buildings.Still = true, () => _buildings.Still = false);
+            t.Step("time stopped", () => SetSpeed(0), () => SetSpeed(1));
+            AddChild(t);
+            return;
+        }
         if (mode == "fair")
         {
             t.Step("time stopped", () => SetSpeed(0), () => SetSpeed(1));
