@@ -127,7 +127,8 @@ public sealed partial class BuildingLayer : Node3D
         {
             bool cut = on && !set.Sealed;
             foreach (var (_, node, part) in set.Parts)
-                node.Visible = part.Layer == PartLayer.Floor ? cut || set.Site : !(cut && (part.InRoof || part.Layer is PartLayer.Roof or PartLayer.RoofTrim));
+                node.Visible = set.Site ||   // a site is open anyway: its frame stands at full height
+                    (part.Layer == PartLayer.Floor ? cut : !(cut && (part.InRoof || part.Layer is PartLayer.Roof or PartLayer.RoofTrim)));
         }
     }
 
