@@ -434,12 +434,6 @@ public static class RoutePlanner
             int n = X.Count - i - 1;
             X.RemoveRange(i + 1, n); Y.RemoveRange(i + 1, n); H.RemoveRange(i + 1, n); T.RemoveRange(i + 1, n); E.RemoveRange(i + 1, n);
         }
-        /// <summary>The route past point i, to put back after a try that cut it (Paste).</summary>
-        public (double X, double Y, double H, double T, double E)[] Copy(int i) => Enumerable.Range(i + 1, X.Count - i - 1).Select(k => (X[k], Y[k], H[k], T[k], E[k])).ToArray();
-        public void Paste((double X, double Y, double H, double T, double E)[] part)
-        {
-            foreach (var q in part) { Len += Dist(q.X, q.Y, X[^1], Y[^1]); X.Add(q.X); Y.Add(q.Y); H.Add(q.H); T.Add(q.T); E.Add(q.E); }
-        }
         public void Add(double x, double y, double h, bool rev)
         {
             double ds = Math.Sqrt((x - X[^1]) * (x - X[^1]) + (y - Y[^1]) * (y - Y[^1]));
@@ -761,7 +755,7 @@ public static class RoutePlanner
     {
         int n = b.X.Count - 1, most = (int)(car.RingM / car.Step), least = (int)(Math.PI * car.R / car.Step);
         for (int i = n - least; i >= Math.Max(b.Off, n - most); i--)
-            if (Dist(b.X[i], b.Y[i], b.X[n], b.Y[n]) <= 2 * car.Step && Math.Abs(Math.IEEERemainder(b.H[i] - b.H[n], 2 * Math.PI)) < 0.25 && !b.Back(i)) return i;
+            if (Dist(b.X[i], b.Y[i], b.X[n], b.Y[n]) <= car.Arrive / 2 && Math.Abs(Math.IEEERemainder(b.H[i] - b.H[n], 2 * Math.PI)) < car.Arrive / 2 / car.R && !b.Back(i)) return i;
         return -1;
     }
 
@@ -792,12 +786,10 @@ public static class RoutePlanner
         if (Take(false)) return true;
         if (!must) return false;
         int at = b.X.Count - 1;
-        double sx = d.MouthX - Math.Cos(d.Bay.H) * car.R * 1.5, sy = d.MouthY - Math.Sin(d.Bay.H) * car.R * 1.5;
         // seen in time (from up to dock_look_m before) it swings wide and needs no backing; else from here
         for (int back = Math.Max(from, at - (int)(car.DockLook / car.Step)); ; back = at)
         {
-            var keep = b.Copy(back);
-            if (Search(map, car, b, back, sx, sy, d.Bay.H, car.Arrive * 0.75)) { if (Take(false)) return true; b.CutTo(back); b.Paste(keep); }
+            if (Search(map, car, b, back, d.MouthX, d.MouthY, d.Bay.H, 0, d)) return true;
             if (back == at) break;
         }
         return Take(true);
@@ -832,10 +824,11 @@ public static class RoutePlanner
     }
 
     /// <summary>The cheapest full-lock and straight moves, forward and back, from the route's point at to within near metres of (tx, ty), heading
-    /// th if one is given: a search over place and heading (hybrid A*, Dolgov et al. 2010), led by the distance over the fine cells. Backing
+    /// th if one is given (dock: a lane's mouth): a search over place and heading (hybrid A*, Dolgov et al. 2010), led by the distance over the
+    /// fine cells and the turning left to do, and ending on a clear Dubins path onto the spot lined up wherever one shows. Backing
     /// costs back_cost times the metres and a change of gear gear_change_m. On success the route is cut back to at and the moves are added;
     /// false changes nothing.</summary>
-    static bool Search(DriveMap map, Car car, Builder b, int at, double tx, double ty, double? th, double near)
+    static bool Search(DriveMap map, Car car, Builder b, int at, double tx, double ty, double? th, double near, DockTarget? dock = null)
     {
         var from = new Pose(b.X[at], b.Y[at], b.H[at]);
         var w = map.World;
@@ -867,16 +860,31 @@ public static class RoutePlanner
         int c0 = Cell(from.X, from.Y);
         if (float.IsInfinity(far[c0])) return false;   // no way through on the fine cells either
 
+        // what is left at least: the way over the cells, or the turn at full lock
+        double Left(int c, double h) => th is { } to ? Math.Max(far[c], Math.Abs(Math.IEEERemainder(h - to, 2 * Math.PI)) * car.R) : far[c];
+        List<Pose>? In(Pose p)
+        {
+            foreach (var cand in Dubins.All(p, new Pose(tx, ty, th!.Value), car.R, car.Step))
+                if (Turning(cand) <= 1.5 * Math.PI && (dock is { } d ? Clear(map, cand, car.HalfW, d) : !cand.Any(q => BodyBlocked(map, q.X, q.Y, q.H, car.HalfW)))) return cand;
+            return null;
+        }
         var nodes = new List<(Pose P, int From, double K, bool Rev, double Cost)> { (from, -1, 0, false, 0) };
+        List<Pose>? tail = null; double tailCost = double.MaxValue; int tailFrom = -1;
         var done = new HashSet<int>();
         var open2 = new PriorityQueue<int, double>(); open2.Enqueue(0, far[c0]);
         int moves = Math.Max(1, (int)Math.Ceiling(1.5 * cell / car.Step)), found = -1;
-        while (open2.TryDequeue(out int n, out _) && done.Count < car.ShuntStates)
+        while (open2.TryDequeue(out int n, out double least) && done.Count < car.ShuntStates)
         {
+            if (least >= tailCost) break;   // nothing left can beat the curve in hand
             var (p, _, _, rev, cost) = nodes[n];
             int c = Cell(p.X, p.Y);
             if (!done.Add(Key(p.H, c, rev))) continue;
             if (!rev && Dist(p.X, p.Y, tx, ty) <= near && (th is not { } want || Math.Abs(Math.IEEERemainder(p.H - want, 2 * Math.PI)) < Math.PI / 6)) { found = n; break; }
+            if (th != null && done.Count % 24 == 1 && Dist(p.X, p.Y, tx, ty) <= 5 * car.R && In(p) is { } curve)
+            {
+                double all = cost + (rev ? car.GearM : 0) + curve.Count * car.Step;
+                if (all < tailCost) { tail = curve; tailCost = all; tailFrom = n; }
+            }
             for (int mv = 0; mv < 6; mv++)
             {
                 bool back = mv >= 3; double k = (mv % 3 - 1) / car.R;
@@ -890,10 +898,11 @@ public static class RoutePlanner
                 if (nc < 0 || float.IsInfinity(far[nc]) || done.Contains(Key(h, nc, back))) continue;
                 double g = cost + moves * car.Step * (back ? car.BackCost : 1) + (back != rev ? car.GearM : 0);
                 nodes.Add((new Pose(x, y, h), n, k, back, g));
-                open2.Enqueue(nodes.Count - 1, g + far[nc]);
+                open2.Enqueue(nodes.Count - 1, g + Left(nc, h));
             }
         }
-        if (found < 0) return false;
+        if (found < 0 && tail == null) return false;
+        if (found < 0) found = tailFrom; else tail = null;
         var way = new List<int>();
         for (int n = found; n > 0; n = nodes[n].From) way.Add(n);
         b.CutTo(at);
@@ -907,6 +916,7 @@ public static class RoutePlanner
                 b.Add(x, y, h, nd.Rev);
             }
         }
+        if (tail != null) foreach (var q in tail.Skip(1)) b.Add(q.X, q.Y, q.H, false);
         return true;
     }
 
