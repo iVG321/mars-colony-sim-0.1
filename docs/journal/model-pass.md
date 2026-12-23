@@ -30,4 +30,4 @@ New models are in `game/Models/Models.Painted.cs`. Each keeps the plan and size 
 
 ## Next
 
-fission plant.
+Look at the rest beside the paintings; menu pictures of everything; checks.

@@ -1201,7 +1201,7 @@ public static partial class Models
         }
         // the ground ring, pegged down under the straps
         p.Layer = KitParts.Layers.Body;
-        p.Cyl(r + 0.16f, 0.12f, 0, 0.06f, 0, f, seg: 40);
+        p.Mesh(Prism(40, false, (r + 0.18f, 0), (r + 0.18f, 0.12f), (r - 0.02f, 0.12f)), Transform3D.Identity, f);   // a ring, not a plate: the floor lies inside it
         for (int i = 0; i < straps / 2; i++)
         {
             float yaw = (2 * i + 0.5f) * 360f / straps; Vector3 o = Radial(yaw);
