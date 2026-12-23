@@ -5,8 +5,7 @@ namespace MarsColony.Sim;
 
 /// <summary>
 /// Mars-born children (the old game's births block). Once a sol every grown-up has a small chance to be expecting, while the crew are content,
-/// a bunk is free and a forecast on a copy with one more mouth in it runs out of nothing (BirthVerdictOrder: the check a crew ship's landing
-/// takes, given by the host). A child is a colonist like any other in every column: they eat, drink, breathe and sleep, never work and take
+/// a bunk is free and a forecast on a copy with one more mouth in it runs out of nothing (Checks.cs: the check a crew ship's landing takes). A child is a colonist like any other in every column: they eat, drink, breathe and sleep, never work and take
 /// no orders to, until they are grown. Every forecast copy bears the babies that are due in it.
 /// </summary>
 public sealed partial class Colony
@@ -44,12 +43,8 @@ public sealed partial class Colony
     /// <summary>Built bunks at a site nobody has and no baby due soon needs.</summary>
     int BunksFreeOn(int site) => Math.Max(0, BunksOn(site) - _siteAlive[site] - DueWithin(site, M.Data.People.Num("birth_bunk_hold_sols") * M.SolS));
 
-    /// <summary>A couple would have a child: the host asks a forecast copy whether the colony could keep one more.</summary>
-    public bool BirthVerdictDue => _birthAsk;
-    /// <summary>Everyone that check lands: the child, and every baby already on the way.</summary>
+    /// <summary>Everyone the check for one more child (Checks.cs) lands: the child, and every baby already on the way.</summary>
     public int BirthHeads { get { int n = 1; for (int i = 0; i < _dueS.Length; i++) if (_alive[i] && _dueS[i] > 0) n++; return n; } }
-
-    void TakeBirthVerdict(BirthVerdictOrder v) { _birthAsk = false; _birthVerAt = _time; _birthVerOk = v.Ok; _birthVerWhy = v.Why; }
 
     /// <summary>Once an hour, with the moods: births that are due, children who are grown; once a sol, who is expecting from now on.</summary>
     void BirthsStep(double t)
