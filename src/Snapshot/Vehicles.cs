@@ -13,6 +13,8 @@ public sealed class DrivePath
     public required double[] E { get; init; }
     /// <summary>Route points reached along it (a survey route's points), and whether it ends where it was asked to (false: it could not get through).</summary>
     public int Reached { get; init; }
+    /// <summary>Per route point: the sample of the path at which it was gone by, -1 if the leg passes it by out of reach.</summary>
+    public int[] PassedAt { get; init; } = Array.Empty<int>();
     public bool Through { get; init; }
     /// <summary>Docked: it ends nose-in on a pad's bay.</summary>
     public bool Docks { get; init; }
