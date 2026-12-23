@@ -1,0 +1,21 @@
+using MarsColony.Snapshot;
+using MarsColony.View.Models;
+using Model = MarsColony.View.Models.Model;
+
+namespace MarsColony.View;
+
+/// <summary>What the building layer lends the upgrades on its buildings (UpgradeLayer): the same paint and the same state.</summary>
+public sealed partial class BuildingLayer
+{
+    /// <summary>The material of an upgrade's part; site: while the crew fit it, it goes up like a building does (frame, panels, lamps).</summary>
+    internal static ShaderMaterial FitMaterial(ModelPart part, Model model, bool site) => Material(part, site: site ? SiteOf.Of(model, Vector3.Zero) : null);
+
+    /// <summary>Three numbers a building of the snapshot: its lights, its brightness and how short it is of what it asked (as Apply left them).</summary>
+    internal void CopyState(ref float[] into, ColonySnapshot s)
+    {
+        if (into.Length < s.Buildings.Count * 3) into = new float[s.Buildings.Count * 3];
+        foreach (var set in _kinds.Values)
+            for (int k = 0; k < set.Buildings.Count; k++)
+                if (set.Buildings[k] < s.Buildings.Count) Array.Copy(set.State, k * 4, into, set.Buildings[k] * 3, 3);
+    }
+}

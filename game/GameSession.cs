@@ -102,8 +102,14 @@ public partial class GameSession : Node3D
         var spot = new Vector3(_rect.End.X + 38, 0, -(_rect.Position.Y - 38));   // on the flat zone
         Node3D node;
         var built = kind.Split('@');   // KIND@25: a quarter built, as its site looks then
-        var a = built[0].Split(',');   // KIND[,X,Z,SIZE[,UP]]: one corner of a wide one (a pad's charger, not its long lane)
-        if (_data.Buildings.TryGetValue(kind = a[0], out var def)) node = BuildingLayer.Lone(def, _data, spot, built.Length > 1 ? float.Parse(built[1], Inv) / 100 : 1);
+        var fitted = built[0].Split('+');   // KIND+UPGRADE+UPGRADE: with those fitted to it
+        var a = fitted[0].Split(',');   // KIND[,X,Z,SIZE[,UP]]: one corner of a wide one (a pad's charger, not its long lane)
+        float share = built.Length > 1 ? float.Parse(built[1], Inv) / 100 : 1;
+        if (_data.Buildings.TryGetValue(kind = a[0], out var def))
+        {
+            node = BuildingLayer.Lone(def, _data, spot, fitted.Length > 1 ? 1 : share);
+            UpgradeLayer.Lone(node, kind, fitted[1..], _data, share);
+        }
         else if (kind == "lander") node = BuildingLayer.Lone(Models.Models.Lander(), spot);
         else if (_data.Vehicles.TryGetValue(kind, out var rover)) { node = _vehicles.Portrait(rover); node.Transform = new Transform3D(new Basis(Vector3.Up, 0.5f + Mathf.Pi), spot); }
         else if (kind.StartsWith("site_", StringComparison.Ordinal)) SiteLayer.Raise(node = new Node3D { Position = spot }, kind[5..]);
@@ -868,7 +874,7 @@ public partial class GameSession : Node3D
             _power.Apply(s, _data);
             _holes.Apply(s);
             _buildings.Apply(s);
-            _upgradeMarks.Draw(s, _data);
+            _upgradeMarks.Draw(s, _data, _buildings);
             ShowTags(s);
             _hud.Clock(s);
             SayOrderEnds(s);
@@ -906,6 +912,7 @@ public partial class GameSession : Node3D
         if (!_roofsPinned && roofsOff != _buildings.Cutaway) _buildings.SetCutaway(roofsOff);
         SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
         _buildings.See(); _locks.See();
+        _upgradeMarks.See(_frozen ? 0 : (float)delta * (float)Math.Min(_live.Speed, 3), _buildings.Cutaway);
         FrameTimes.Mark("what is in view");
         _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night, _buildings.Cutaway, _frozen ? 0 : delta * Math.Min(_live.Speed, 10));
         FrameTimes.Mark("crew");
