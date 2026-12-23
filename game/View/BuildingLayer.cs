@@ -498,7 +498,7 @@ public sealed partial class BuildingLayer : Node3D
     /// <summary>One model standing alone at a spot, full height and fully powered (the --thumb switch: card pictures are renders of the real model).</summary>
     public static Node3D Lone(BuildingDef def, GameData data, Vector3 at, float built = 1) => built >= 1 ? Lone(ModelOf(def, data), at, moves: Machines.Book.Of(def.Model)) : Lone(ModelOf(def, data), at, def, data, built);
 
-    public static Node3D Lone(Models.Model model, Vector3 at, BuildingDef? def = null, GameData? data = null, float built = 1, Machines.Group[]? moves = null)
+    public static Node3D Lone(Models.Model model, Vector3 at, BuildingDef? def = null, GameData? data = null, float built = 1, Machines.Group[]? moves = null, bool open = false)
     {
         // its loose parts where its first keys put them
         var loose = model.Parts.Where(p => p.Moves != null).ToList();
@@ -508,7 +508,7 @@ public sealed partial class BuildingLayer : Node3D
         var root = new Node3D { Position = at };
         foreach (var part in def == null ? model.Parts : model.Parts.Concat(Pad(def)))
         {
-            if (def == null && part.Layer == PartLayer.Floor) continue;   // its roof is on: floors and furniture stay out of the picture, as in the game
+            if (def == null && !open && part.Layer == PartLayer.Floor) continue;   // its roof is on: floors and furniture stay out of the picture, as in the game
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh, InstanceCount = 1 };
             mm.SetInstanceTransform(0, moves != null && part.Moves != null ? drawn[loose.IndexOf(part)] : part.At);
             mm.SetInstanceCustomData(0, new Color(part.Moves is { Hot: true } ? 1 : 0, 1, def == null ? 0 : built, 0));
