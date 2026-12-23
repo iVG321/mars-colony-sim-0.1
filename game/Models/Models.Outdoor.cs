@@ -373,6 +373,110 @@ public static partial class Models
         foreach (float x in new[] { ax - 0.62f, ax + 0.62f }) p.Bollard(x, d / 2 - 0.2f); p.LightMast(-w / 2 + 0.25f, d / 2 - 0.3f, 3.6f, 0, 0);
     }
 
+    /// <summary>The storage yard: a floor of fired slabs, a steel rack along the back half under a tarpaulin on bows, plate and beams on trestles, trunks,
+    /// strapped bricks, a rack of flasks and drums, and a small orange hoist that reaches the lot.</summary>
+    private static void StorageYard(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit; var s = ViewStyle.Shop;
+        Color f = ViewStyle.HullFrame, steel = k.Steel, white = ViewStyle.HullWhite, clip = ViewStyle.HullBand, plate = s.MarsSteel;
+        const float floor = 0.12f;
+        p.Box(w - 0.1f, floor - 0.02f, d - 0.1f, 0, (floor - 0.02f) / 2, 0, f);
+        int nx = 6, nz = 4; float sx = (w - 0.3f) / nx, sz = (d - 0.3f) / nz;
+        for (int i = 0; i < nx; i++) for (int j = 0; j < nz; j++) p.Box(sx - 0.03f, 0.05f, sz - 0.03f, (i - (nx - 1) / 2f) * sx, floor - 0.025f, (j - (nz - 1) / 2f) * sz, SinterSlab.Darkened(0.05f * ((i * 3 + j * 5) % 4)));
+        foreach (float e in Sides) p.Hazard(0.9f, 0.09f, new Vector3(e * (w / 2 - 0.55f), 0.055f, d / 2 - 0.045f));
+        p.Box(w - 1.5f, 0.012f, 0.06f, -0.3f, floor + 0.004f, d * 0.17f, s.Crane);
+
+        // the rack: three bays, two shelves, the tarpaulin over the west two
+        const int bays = 3; const float tall = 1.72f, deep = 0.92f;
+        float x0 = -w / 2 + 0.3f, x1 = w / 2 - 1.55f, bay = (x1 - x0) / bays, rz = -d / 2 + 0.72f;
+        for (int i = 0; i <= bays; i++)
+        {
+            float x = x0 + i * bay;
+            foreach (float e in Sides) { p.Box(0.09f, tall, 0.09f, x, floor + tall / 2, rz + e * deep / 2, f); p.Box(0.2f, 0.04f, 0.2f, x, floor + 0.02f, rz + e * deep / 2, steel); p.Box(0.105f, 0.14f, 0.105f, x, floor + tall - 0.3f, rz + e * deep / 2, clip); }
+            p.Beam(new Vector3(x, floor + 0.2f, rz - deep / 2), new Vector3(x, floor + tall - 0.2f, rz + deep / 2), 0.05f, f);
+        }
+        foreach (float y in new[] { 0.24f, 0.98f })
+        {
+            foreach (float e in Sides) p.Box(x1 - x0, 0.10f, 0.06f, (x0 + x1) / 2, floor + y, rz + e * deep / 2, s.Crane);
+            p.Box(x1 - x0, 0.03f, deep - 0.06f, (x0 + x1) / 2, floor + y + 0.04f, rz, steel.Darkened(0.35f));
+        }
+        for (int i = 0; i < bays; i++)
+            for (int up = 0; up < 2; up++)
+            {
+                float x = x0 + (i + 0.5f) * bay, y = floor + (up == 0 ? 0.30f : 1.04f);
+                switch (i * 2 + up)
+                {
+                    case 0: foreach (float e in Sides) p.Trunk(bay * 0.42f, 0.46f, 0.66f, x + e * bay * 0.23f, y, rz, e < 0 ? white.Darkened(0.08f) : f.Lightened(0.06f)); break;
+                    case 1: p.Trunk(bay * 0.8f, 0.42f, 0.66f, x, y, rz, white.Darkened(0.04f)); break;
+                    case 2: for (int j = 0; j < 6; j++) p.Cyl(0.085f, bay * 0.9f, x, y + 0.085f + j / 3 * 0.15f, rz - 0.2f + j % 3 * 0.19f, j % 2 == 0 ? steel : steel.Darkened(0.12f), new Vector3(0, 0, 90), seg: 10); break;
+                    case 3: foreach (float e in Sides) { p.Cyl(0.22f, 0.44f, x + e * bay * 0.22f, y + 0.22f, rz, e < 0 ? white : clip, seg: 16); foreach (float r in new[] { 0.1f, 0.34f }) p.Cyl(0.23f, 0.035f, x + e * bay * 0.22f, y + r, rz, f, seg: 16); } break;
+                    case 4: p.Trunk(bay * 0.44f, 0.5f, 0.7f, x - bay * 0.22f, y, rz, clip.Darkened(0.12f)); p.Trunk(bay * 0.36f, 0.36f, 0.6f, x + bay * 0.22f, y, rz, white.Darkened(0.06f)); break;
+                    default:   // a drum of cable on its stand
+                        p.Cyl(0.24f, 0.40f, x - 0.1f, y + 0.34f, rz, WorksCopper.Darkened(0.15f), new Vector3(90, 0, 0), seg: 18);
+                        foreach (float e in Sides) { p.Cyl(0.33f, 0.04f, x - 0.1f, y + 0.34f, rz + e * 0.22f, white.Darkened(0.1f), new Vector3(90, 0, 0), seg: 20); p.Cyl(0.09f, 0.05f, x - 0.1f, y + 0.34f, rz + e * 0.225f, f, new Vector3(90, 0, 0), seg: 10); }
+                        p.Trunk(0.32f, 0.3f, 0.5f, x + 0.42f, y, rz, f.Lightened(0.08f)); break;
+                }
+            }
+        // the tarpaulin: five strips over bows, orange along its hem, roped down to the slab behind
+        float t0 = x0 - 0.12f, t1 = x0 + 2 * bay + 0.12f, tm = (t0 + t1) / 2, reach = deep / 2 + 0.22f;
+        Vector2 Arc(int i) { float a = Mathf.DegToRad(162 - i * 28.8f); return new Vector2(-Mathf.Cos(a) * reach / 0.951f, floor + tall - 0.12f + 0.62f * Mathf.Sin(a)); }
+        for (int i = 0; i < 5; i++)
+        {
+            Vector2 a = Arc(i), b = Arc(i + 1), m = (a + b) / 2; float len = a.DistanceTo(b), deg = Mathf.RadToDeg(Mathf.Atan2(b.Y - a.Y, b.X - a.X));
+            p.Box(t1 - t0, 0.035f, len + 0.02f, tm, m.Y, rz - m.X, (i is 0 or 4 ? clip : white) with { A = HullLook.Matte }, new Vector3(deg, 0, 0));
+            for (int j = 0; j <= 4; j++) p.Box(0.05f, 0.05f, len + 0.03f, t0 + 0.04f + (t1 - t0 - 0.08f) * j / 4, m.Y + 0.015f, rz - m.X, f, new Vector3(deg, 0, 0));
+        }
+        for (int j = 0; j <= 2; j++) p.Beam(new Vector3(t0 + 0.1f + (t1 - t0 - 0.2f) * j / 2, Arc(0).Y, rz - reach + 0.02f), new Vector3(t0 + 0.1f + (t1 - t0 - 0.2f) * j / 2, floor, -d / 2 + 0.1f), 0.02f, steel);
+
+        // plate and beams on trestles, along the aisle
+        float bx = x0 + 1.35f, bz = 0.12f;
+        foreach (float e in new[] { -0.95f, 0, 0.95f }) { p.Box(0.12f, 0.2f, 0.92f, bx + e, floor + 0.1f, bz, f); }
+        for (int i = 0; i < 5; i++) p.Box(2.5f - 0.13f * i, 0.045f, 0.44f, bx + 0.05f * i, floor + 0.225f + i * 0.05f, bz - 0.2f, plate.Lightened(0.05f * (i % 3)));
+        foreach (float e in Sides) p.Box(0.06f, 0.29f, 0.48f, bx + e * 0.7f, floor + 0.325f, bz - 0.2f, clip);
+        for (int i = 0; i < 3; i++) { float z = bz + 0.12f + (i % 2) * 0.19f, y = floor + 0.2f + i / 2 * 0.19f; foreach (float u in new[] { 0.015f, 0.165f }) p.Box(2.4f, 0.03f, 0.15f, bx, y + u, z, steel); p.Box(2.4f, 0.14f, 0.03f, bx, y + 0.09f, z, steel.Darkened(0.15f)); }
+
+        // trunks by the front, one across two
+        float cz = d / 2 - 0.62f;
+        p.Trunk(0.86f, 0.52f, 0.66f, x0 + 0.5f, floor, cz, f.Lightened(0.05f)); p.Trunk(0.86f, 0.52f, 0.66f, x0 + 1.45f, floor, cz + 0.04f, white.Darkened(0.06f), 4);
+        p.Trunk(0.80f, 0.42f, 0.58f, x0 + 0.9f, floor + 0.53f, cz, clip.Darkened(0.1f), -8);
+        // bricks on pallets, strapped, one stack begun
+        for (int stack = 0; stack < 2; stack++)
+        {
+            float x = 0.25f + stack * 1.02f; int high = stack == 0 ? 5 : 3;
+            foreach (float a in new[] { -0.36f, 0, 0.36f }) p.Box(0.09f, 0.08f, 0.86f, x + a, floor + 0.04f, cz, f);
+            p.Box(0.90f, 0.03f, 0.86f, x, floor + 0.09f, cz, steel.Darkened(0.2f));
+            for (int y = 0; y < high; y++)
+                for (int i = 0; i < 6; i++)
+                {
+                    if (stack == 1 && y == high - 1 && i > 2) continue;
+                    bool turned = y % 2 == 1; float a = (i % 3 - 1) * 0.275f, b = (i / 3 - 0.5f) * 0.41f;
+                    p.Box(turned ? 0.40f : 0.262f, 0.12f, turned ? 0.262f : 0.40f, x + (turned ? b : a), floor + 0.17f + y * 0.13f, cz + (turned ? a : b), IndBrick.Darkened(0.06f * ((i + y * 2) % 4)));
+                }
+            if (stack == 0) foreach (float e in Sides) { p.Box(0.05f, 0.67f, 0.85f, x + e * 0.2f, floor + 0.44f, cz, clip); }
+        }
+        // the east side: flasks upright in a cage, drums in front of them
+        float ex = w / 2 - 0.62f;
+        for (int i = 0; i < 4; i++)
+        {
+            float x = ex - 0.2f + i % 2 * 0.42f, z = -0.28f + i / 2 * 0.42f; Color c = i is 1 or 2 ? white : white.Darkened(0.08f);
+            p.Cyl(0.155f, 0.92f, x, floor + 0.46f, z, c, seg: 14); p.Ball(0.155f, x, floor + 0.92f, z, c, half: true); p.Cyl(0.05f, 0.12f, x, floor + 1.1f, z, steel, seg: 8); p.Cyl(0.16f, 0.1f, x, floor + 0.74f, z, i % 2 == 0 ? clip : p.Accent, seg: 14);
+        }
+        foreach (float a in Sides) foreach (float b in Sides) p.Box(0.06f, 1.0f, 0.06f, ex + a * 0.44f, floor + 0.5f, -0.07f + b * 0.44f, f);
+        foreach (float y in new[] { 0.36f, 0.94f }) { foreach (float b in Sides) p.Box(0.94f, 0.05f, 0.04f, ex, floor + y, -0.07f + b * 0.45f, s.Crane); foreach (float a in Sides) p.Box(0.04f, 0.05f, 0.94f, ex + a * 0.45f, floor + y, -0.07f, s.Crane); }
+        for (int i = 0; i < 4; i++)
+        {
+            float x = ex - 0.24f + i % 2 * 0.52f, z = 0.92f + i / 2 * 0.52f; Color c = i switch { 0 => clip, 3 => p.Accent.Darkened(0.1f), 1 => white, _ => white.Darkened(0.1f) };
+            p.Cyl(0.23f, 0.62f, x, floor + 0.31f, z, c, seg: 18); foreach (float y in new[] { 0.03f, 0.22f, 0.42f, 0.60f }) p.Cyl(0.24f, 0.03f, x, floor + y, z, f, seg: 18); p.Cyl(0.045f, 0.03f, x + 0.1f, floor + 0.635f, z, steel, seg: 8);
+        }
+        // the hoist on the north-east corner: a post, a boom over the yard with its ram, the hook on its line
+        Vector3 root = new(w / 2 - 0.55f, floor, -d / 2 + 0.62f), neck = root + new Vector3(0, 1.75f, 0), elbow = neck + new Vector3(-0.55f, 0.62f, 0.5f), tip = elbow + new Vector3(-0.95f, 0.02f, 0.86f);
+        p.Cyl(0.30f, 0.10f, root.X, floor + 0.05f, root.Z, f, seg: 16); p.Cyl(0.17f, 1.3f, root.X, floor + 0.7f, root.Z, white, seg: 14); p.Cyl(0.20f, 0.14f, root.X, floor + 0.42f, root.Z, f, seg: 14);
+        p.Cyl(0.22f, 0.36f, root.X, floor + 1.5f, root.Z, clip, seg: 14); p.Beam(neck, elbow, 0.19f, clip); p.Beam(elbow, tip, 0.14f, clip); p.Beam(root + new Vector3(-0.14f, 1.5f, 0.13f), neck + (elbow - neck) * 0.75f + new Vector3(0, -0.12f, 0), 0.07f, steel);
+        p.Ball(0.14f, elbow.X, elbow.Y, elbow.Z, f); p.Ball(0.09f, tip.X, tip.Y, tip.Z, f);
+        p.Beam(tip, tip - new Vector3(0, 0.95f, 0), 0.025f, WorksBlack); p.Box(0.13f, 0.16f, 0.1f, tip.X, tip.Y - 0.95f, tip.Z, clip); p.Beam(tip - new Vector3(0, 1.0f, 0), tip - new Vector3(-0.05f, 1.16f, 0), 0.04f, steel);
+        p.LightMast(-w / 2 + 0.24f, d / 2 - 0.24f, 2.5f, 0, 0);
+    }
+
     private sealed partial class KitParts
     {
         /// <summary>What the crew quarters carry on their back and sides: the roof array in real cells, orange straps with their ratchets, a lit equipment box, pipes in
