@@ -375,7 +375,7 @@ public sealed partial class BuildMenu : Control
         foreach (var line in MetalPaint.Wrap(MetalPaint.Face, words, 15, room - 16, 2)) { MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + 14, y), line, 15, ink); y += 18; }
         // the keys, along the bottom
         float kx = x, ky = Mathf.Min(Size.Y - 8, pic - 4);
-        foreach (var (key, what) in new[] { ("Click", "place it"), ("R", "turn"), ("Shift + click", "place more"), ("Right click", "back to the menu") })
+        foreach (var (key, what) in new[] { ("Click", "place it"), ("R", "quarter turn"), ("Q  E", "turn a little"), ("Ctrl", "no lining up"), ("Shift + click", "place more"), ("Right click", "back to the menu") })
         {
             float kw = MetalPaint.Width(MetalPaint.Bold, key, 12) + 12, tw = MetalPaint.Width(MetalPaint.Face, what, 13);
             if (kx + kw + 6 + tw > Size.X) break;

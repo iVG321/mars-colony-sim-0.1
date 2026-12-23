@@ -72,6 +72,7 @@ public partial class GameSession : Node3D
     string? _placing;            // the kind being placed, or null
     List<(double X, double Y)>? _street;   // a passage in hand and the button held: the path dragged so far (Host/Street.cs)
     StreetPlan? _streetPlan;
+    bool _turnedByHand;            // Q or E: the angle is the player's own, neighbours no longer line it up
     double _placeRot, _ghostRot;   // the turn the player has; the turn the ghost shows (a hatch may turn it)
     (double X, double Y)? _ghostPinned;
     Vector2 _mouse = new(-1, -1);   // --ghost: held at a spot instead of the mouse
@@ -294,7 +295,7 @@ public partial class GameSession : Node3D
         AddChild(_siteMarks);
         _ghost = new Ghost();
         AddChild(_ghost);
-        _rig = new CameraRig { ProcessPriority = -1, Ground = (x, z) => OnLand.At(x, -z) };
+        _rig = new CameraRig { ProcessPriority = -1, Turning = () => _placing != null, Turn = TurnGhost, Ground = (x, z) => OnLand.At(x, -z) };
         AddChild(_rig);   // it moves before this node's own frame, so what is drawn is picked for where the camera is now
         string cam = args.TryGetValue("cam", out var cm) ? cm : "base";
         Frame(cam);
@@ -703,7 +704,7 @@ public partial class GameSession : Node3D
                     Said?.Invoke(Deck.LockWords(tm, lk, _data));
                     _hud.Tech.Show(lk.Node); _hudDirty = true;
                 }
-                else if (id.StartsWith("place:", StringComparison.Ordinal)) { _placing = _placing == id[6..] ? null : id[6..]; _placeRot = _ghostRot = 0; _ghostPinned = null; if (_placing == null) _ghost.Visible = false; ShowWhereItGoes(s); }
+                else if (id.StartsWith("place:", StringComparison.Ordinal)) { _placing = _placing == id[6..] ? null : id[6..]; _placeRot = _ghostRot = 0; _turnedByHand = false; _ghostPinned = null; if (_placing == null) _ghost.Visible = false; ShowWhereItGoes(s); }
                 break;
         }
         _hudDirty = true;
@@ -758,9 +759,14 @@ public partial class GameSession : Node3D
             _ghost.Hatches(_hatchSpots, _hatch, x, y, _rig.ViewDistance);
         }
         else if (_hatchKey != default) { _hatchKey = default; _hatch = null; _hatches.Clear(); _hatchSpots.Clear(); _ghost.Hatches(_hatchSpots, null, 0, 0, 0); }
-        // a panel falls into line with a row beside it; where it may not stand (too near a room) it goes to the end of a row farther off
-        if (_ghostPinned == null && def.Clearance.Row != null
+        // near another building it falls in line with that one, unless the player has turned it by hand or holds Ctrl
+        bool loose = _ghostPinned != null || Input.IsKeyPressed(Key.Ctrl);
+        var beside = loose || _turnedByHand || room || def.Upgrades != null || def.Digs != null ? null : ColonyHost.LineUp(_data, s, def.Id, x, y, rot, _host.World.Turns);
+        if (beside is { } wall) rot = wall.Rot;
+        // a panel falls into a row beside it; where it may not stand (too near a room) it goes to the end of a row farther off
+        if (!loose && def.Clearance.Row != null
             && (ColonyHost.SnapToRow(_data, s, def.Id, x, y, rot, 2.0) ?? (ColonyHost.CheckPlace(_data, s, def.Id, x, y, rot, _host.World).Ok ? null : ColonyHost.SnapToRow(_data, s, def.Id, x, y, rot, RowReachM))) is { } line) (x, y) = line;
+        else if (beside is { } by) (x, y) = (by.X, by.Y);
         _ghostRot = rot;
         _placeAt = (x, y);
         _placeCheck = ColonyHost.CheckPlace(_data, s, def.Id, x, y, rot, _host.World);
@@ -826,7 +832,7 @@ public partial class GameSession : Node3D
     {
         _hatches.Clear(); _hatchSpots.Clear();
         var seen = new HashSet<(double, double)>();
-        for (int rot = 0; rot < 360; rot += 90)
+        foreach (double rot in ColonyHost.HatchTurns(_data, s))
             foreach (var f in ColonyHost.FreeDocks(_data, s, kind, rot))
             {
                 if (!ColonyHost.CheckPlace(_data, s, kind, f.X, f.Y, rot, _host.World).Ok) continue;   // too steep at the base's level
@@ -860,6 +866,16 @@ public partial class GameSession : Node3D
         if (best is not { } hit) return null;
         return _hatches.Where(h => h.PortX == hit.PortX && h.PortY == hit.PortY).MinBy(h => (h.Rot - rot + 360) % 360);   // that hatch, turned as asked where it fits so
         static double Dist(double dx, double dy) => Math.Sqrt(dx * dx + dy * dy);
+    }
+
+    /// <summary>Q and E: a small step round. A room on a hatch follows the hatch, so there it is R's job.</summary>
+    void TurnGhost(int steps)
+    {
+        if (_placing == null || _street != null) return;
+        if (_hatch != null) { TurnGhost(); return; }
+        _placeRot = Placement.Turn360(_ghostRot + steps * _host.World.Turns.StepDeg);
+        _turnedByHand = true;
+        _hudDirty = true;
     }
 
     /// <summary>R: the next way round. On a hatch only the turns that fit there count.</summary>
@@ -1596,7 +1612,7 @@ public partial class GameSession : Node3D
         BuildingSnap? b = c == null && _hoverBuilding != null && _hoverBuilding != _selected ? s.Buildings.FirstOrDefault(x => x.Id == _hoverBuilding) : null;
         string? tag = c != null ? Deck.HoverTag(s, c) : b != null ? Deck.HoverTag(s, b) : null;
         // a picked vehicle standing on its pad already has its name there: the pad says nothing more
-        if (b != null && PickedVehicle is { } vid && s.Vehicles.Any(v => v.Id == vid && Math.Abs(v.X - b.X) <= b.HalfX && Math.Abs(v.Y - b.Y) <= b.HalfY)) tag = null;
+        if (b != null && PickedVehicle is { } vid && s.Vehicles.Any(v => v.Id == vid && b.Box.Holds(v.X, v.Y))) tag = null;
         if (b != null && _overlay != null && _tags.TryGetValue(b.Id, out var said) && !said.Chip) tag = null;   // the overlay's own label already names it
         _marks.Hover(c, b, b != null ? _buildings.HeightOfKind(b.Kind) : 0, tag, now, _buildings.IndoorFloorY);
     }
@@ -1767,7 +1783,7 @@ public partial class GameSession : Node3D
         double x = g.X, y = -g.Z;
         BuildingSnap? hit = null;
         foreach (var b in s.Buildings)
-            if (Math.Abs(x - b.X) <= b.HalfX + 0.6 && Math.Abs(y - b.Y) <= b.HalfY + 0.6 && (hit == null || b.HalfX * b.HalfY < hit.HalfX * hit.HalfY)) hit = b;
+            if (b.Box.Holds(x, y, 0.6) && (hit == null || b.Box.Hx * b.Box.Hy < hit.Box.Hx * hit.Box.Hy)) hit = b;
         return hit;
     }
 

@@ -22,7 +22,11 @@ public sealed class BaseSheet
 
     public BaseSheet(TerrainLayer terrain) => _terrain = terrain;
 
-    readonly record struct Block(float X, float Z, float Hx, float Hz, float Shade, float Light, bool Yard);
+    readonly record struct Block(float X, float Z, float Hx, float Hz, float Shade, float Light, bool Yard, float C = 1, float S = 0)
+    {
+        public float Ex => C * Hx + Math.Abs(S) * Hz;
+        public float Ez => Math.Abs(S) * Hx + C * Hz;
+    }
 
     public void Apply(ColonySnapshot s, BuildingLayer buildings)
     {
@@ -52,9 +56,9 @@ public sealed class BaseSheet
             float h = buildings.HeightOfKind(b.Kind);
             // a pad lies on the ground, a panel stands on legs, a hull sits in the dust
             float shade = !stands || h < 1.45f ? 0f : b.Indoor ? 1f : 0.7f;
-            blocks[i] = new Block((float)b.X, (float)-b.Y, (float)b.HalfX, (float)b.HalfY, shade, 0, stands);
+            blocks[i] = new Block((float)b.X, (float)-b.Y, (float)b.Box.Hx, (float)b.Box.Hy, shade, 0, stands, (float)b.Box.C, (float)b.Box.S);
             // a lit hull shines all round; a yard lamp shines from where it stands, not from all of a long pad
-            var lit = buildings.LampsOf(b) is { } l ? blocks[i] with { X = l.X, Z = l.Z, Hx = l.Hx, Hz = l.Hz } : blocks[i];
+            var lit = buildings.LampsOf(b) is { } l ? blocks[i] with { X = l.X, Z = l.Z, Hx = l.Hx, Hz = l.Hz, C = 1, S = 0 } : blocks[i];
             lamps[i] = lit with { Shade = 0, Light = light[i], Yard = false };
         }
         var ice = s.Ground.Select(g => new Block((float)g.X, (float)-g.Y, (float)g.W / 2, (float)g.D / 2, 0, 0, false)).ToArray();
@@ -66,7 +70,7 @@ public sealed class BaseSheet
         float x0 = float.MaxValue, z0 = float.MaxValue, x1 = float.MinValue, z1 = float.MinValue;
         foreach (var b in blocks.Concat(ice))
         {
-            x0 = Math.Min(x0, b.X - b.Hx); x1 = Math.Max(x1, b.X + b.Hx); z0 = Math.Min(z0, b.Z - b.Hz); z1 = Math.Max(z1, b.Z + b.Hz);
+            x0 = Math.Min(x0, b.X - b.Ex); x1 = Math.Max(x1, b.X + b.Ex); z0 = Math.Min(z0, b.Z - b.Ez); z1 = Math.Max(z1, b.Z + b.Ez);
         }
         if (x1 < x0) return (Image.CreateEmpty(1, 1, false, Image.Format.Rgba8), new Rect2(0, 0, 1e-4f, 1e-4f));
         x0 -= MarginM; z0 -= MarginM; x1 += MarginM; z1 += MarginM;
@@ -76,12 +80,13 @@ public sealed class BaseSheet
 
         void Near(in Block b, float reach, Action<int, float> each)
         {
-            int i0 = Math.Max(0, (int)((b.X - b.Hx - reach - x0) / cell)), i1 = Math.Min(w - 1, (int)((b.X + b.Hx + reach - x0) / cell));
-            int j0 = Math.Max(0, (int)((b.Z - b.Hz - reach - z0) / cell)), j1 = Math.Min(d - 1, (int)((b.Z + b.Hz + reach - z0) / cell));
+            int i0 = Math.Max(0, (int)((b.X - b.Ex - reach - x0) / cell)), i1 = Math.Min(w - 1, (int)((b.X + b.Ex + reach - x0) / cell));
+            int j0 = Math.Max(0, (int)((b.Z - b.Ez - reach - z0) / cell)), j1 = Math.Min(d - 1, (int)((b.Z + b.Ez + reach - z0) / cell));
             for (int j = j0; j <= j1; j++)
                 for (int i = i0; i <= i1; i++)
                 {
-                    float qx = Math.Abs(x0 + (i + 0.5f) * cell - b.X) - b.Hx, qz = Math.Abs(z0 + (j + 0.5f) * cell - b.Z) - b.Hz;
+                    float ax = x0 + (i + 0.5f) * cell - b.X, az = z0 + (j + 0.5f) * cell - b.Z;
+                    float qx = Math.Abs(ax * b.C + az * b.S) - b.Hx, qz = Math.Abs(az * b.C - ax * b.S) - b.Hz;   // in the building's own frame
                     float ox = Math.Max(qx, 0), oz = Math.Max(qz, 0);
                     each(i + j * w, MathF.Sqrt(ox * ox + oz * oz) + Math.Min(Math.Max(qx, qz), 0));   // metres from its edge, less than 0 under it
                 }

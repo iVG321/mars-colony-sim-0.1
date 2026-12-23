@@ -292,6 +292,57 @@ public static class Placement
         return best;
     }
 
+    /// <summary>In line with the nearest neighbour within reach (m, edge to edge): its walls' direction, the quarter turn kept nearest to rot's,
+    /// and the middle or a side slid level with the neighbour's when it is within slide (m) of that already. Null: nobody near. A help while
+    /// placing, never a rule: any turn may stand.</summary>
+    public static (double X, double Y, double Rot)? LineUp(GameData data, string kind, double x, double y, double rot, IReadOnlyList<Footprint> others, double reach, double slide)
+    {
+        if (!data.Buildings.TryGetValue(kind, out var d)) return null;
+        var me = TurnedBox.Of(d, x, y, rot);
+        TurnedBox near = default; double best = reach, turn = 0; bool any = false;
+        foreach (var o in others)
+        {
+            if (!data.Buildings.TryGetValue(o.Kind, out var od) || od.Fit != null) continue;
+            var it = TurnedBox.Of(od, o.X, o.Y, o.Rot);
+            if (Math.Abs(o.X - x) > me.Ex + it.Ex + reach || Math.Abs(o.Y - y) > me.Ey + it.Ey + reach) continue;
+            double gap = me.GapTo(it).Gap;
+            if (gap >= best) continue;
+            (near, best, turn, any) = (it, gap, o.Rot, true);
+        }
+        if (!any) return null;
+        double rest = Math.IEEERemainder(turn, 90), lined = Turn360(Math.Round((rot - rest) / 90.0) * 90 + rest);
+        me = TurnedBox.Of(d, x, y, lined);
+        var (lx, ly) = near.Local(x, y);
+        var (rx, ry) = near.Reach(me);
+        // along the wall it stands beside, not away from it
+        if (Math.Abs(lx) - near.Hx - rx > Math.Abs(ly) - near.Hy - ry) ly = Level(ly, near.Hy - ry, slide); else lx = Level(lx, near.Hx - rx, slide);
+        (x, y) = near.World(lx, ly);
+        return (x, y, lined);
+
+        static double Level(double at, double side, double slide)
+        {
+            double to = at, best = slide;
+            foreach (double t in stackalloc[] { 0, side, -side }) if (Math.Abs(at - t) < best) { best = Math.Abs(at - t); to = t; }
+            return to;
+        }
+    }
+
+    /// <summary>The turn that sets a building's walls square to the line from (x, y) to a middle, in steps, the quarter turn kept nearest to rot's.</summary>
+    public static double Facing(double x, double y, double middleX, double middleY, double rot, double stepDeg)
+    {
+        double rest = Math.IEEERemainder(Math.Atan2(middleX - x, middleY - y) * 180 / Math.PI, 90);   // clockwise from north, as turns are
+        if (stepDeg > 0) rest = Math.Round(rest / stepDeg) * stepDeg;
+        return Turn360(Math.Round((rot - rest) / 90.0) * 90 + rest);
+    }
+
+    /// <summary>The turns a kind can take on another building's hatch: whatever way that hatch looks, one of the kind's own faces it.</summary>
+    public static IEnumerable<double> HatchTurns(GameData data, IEnumerable<Footprint> others)
+    {
+        var rests = new HashSet<double>();
+        foreach (var o in others) if (data.Buildings.TryGetValue(o.Kind, out var d) && d.Docks.Count > 0) rests.Add(Math.Round(((o.Rot % 90) + 90) % 90, 6));
+        foreach (double r in rests.Order()) for (int k = 0; k < 4; k++) yield return r + 90 * k;
+    }
+
     /// <summary>Every spot where a building of this kind, turned rot, docks to a port of another building and passes the rule: its centre and
     /// the port it joins (world metres). What the ghost marks while a room is being placed.</summary>
     public static List<(double X, double Y, double PortX, double PortY)> FreeDocks(GameData data, string kind, double rot, IReadOnlyList<Footprint> others)
