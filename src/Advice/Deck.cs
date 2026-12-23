@@ -353,9 +353,9 @@ public static partial class Deck
             foreach (var so in f.StockOuts)
             {
                 string what = char.ToUpperInvariant(so.What[0]) + so.What[1..];
-                if (so.Sols <= 1e-9) needs.Add(new Need($"{what}: none left", so.Then, Tone.Warning, so.Cell, null));
-                else if (Show(so.Sols)) needs.Add(new Need($"{what} in {Sols(so.Sols)}",
-                    string.Format(Inv, "sol {0}{1}", SolDay(s, f.StartSol + so.Sols), so.Then.Length > 0 ? ": " + so.Then : ""), Clock(so.Sols), so.Cell, null));
+                Need? row = so.Sols <= 1e-9 ? new Need($"{what}: none left", so.Then, Tone.Warning, so.Cell, null)
+                    : Show(so.Sols) ? new Need($"{what} in {Sols(so.Sols)}", string.Format(Inv, "sol {0}{1}", SolDay(s, f.StartSol + so.Sols), so.Then.Length > 0 ? ": " + so.Then : ""), Clock(so.Sols), so.Cell, null) : null;
+                if (row != null) needs.Add(so.Resource == "n2_bottled" ? GasOffer(s, data, Stores(s), 1).On(row) : row);
             }
             if (f.TempSols is { } ts && Show(ts)) needs.Add(new Need($"{(f.TempWhat?.Contains("cold") == true ? "Cold" : "Heat")} harm in {Sols(ts)}", f.TempWhat ?? "", Clock(ts), "temp", null));
             if (f.BreakSols is { } bk && Near(bk, data))
@@ -464,6 +464,14 @@ public static partial class Deck
         if (!w.Down)
             foreach (var mt in w.Materials)
             {
+                if (mt.Piped)
+                {
+                    bool gas = mt.Resource == "n2_bottled";
+                    kit.Add(new DeckRow(gas ? "Buffer gas in" : "Oxygen in", string.Format(Inv, "{0:0} / {1:0} kg", mt.HaveKg, mt.NeedKg), mt.HaveKg >= mt.NeedKg - 1e-6 ? Tone.Good : mt.SourceKg <= 1e-6 && gas ? Tone.Warning : Tone.Calm,
+                        (gas ? "The bigger room's share of the colony's buffer gas, piped from the tanks" : "The bigger room's oxygen, piped from the cabin a little at a time while the O2 machines make it good")
+                        + string.Format(Inv, ". The work goes on meanwhile, but it opens only with its air in. {0:0} kg to draw on now", mt.SourceKg)));
+                    continue;
+                }
                 string label = mt.IsKit ? "Kit here" : $"{mt.Name} here";
                 string src = mt.IsKit ? "on the cargo pad" : mt.HasSource ? $"in the {Why.StoreName(b.Labels, mt.Resource)} ({mt.SourceName})" : $"none: no {Why.StoreName(b.Labels, mt.Resource)} at this site";
                 kit.Add(new DeckRow(label, string.Format(Inv, "{0:0} / {1:0} kg", mt.HaveKg, mt.NeedKg), mt.HaveKg < mt.NeedKg - 1e-6 ? Tone.Calm : Tone.Good,

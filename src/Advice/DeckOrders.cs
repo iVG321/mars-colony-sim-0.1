@@ -37,9 +37,9 @@ public static partial class Deck
         if (b.Work is { } w)
         {
             if (w.Down) return new OrderIntent(OrderVerb.TakeDown, $"Take down {b.Name}" + who, true);
-            double frac = w.Materials.Count == 0 ? 1 : w.Materials.Min(m => m.NeedKg > 0 ? m.HaveKg / m.NeedKg : 1);
+            double frac = w.Materials.Count == 0 ? 1 : w.Materials.Min(m => m.NeedKg > 0 && !m.Piped ? m.HaveKg / m.NeedKg : 1);
             bool canBuild = w.Levelling || w.Built < frac - 1e-9;
-            var lacking = w.Materials.Where(m => m.HaveKg < m.NeedKg - 1e-6).ToList();
+            var lacking = w.Materials.Where(m => !m.Piped && m.HaveKg < m.NeedKg - 1e-6).ToList();
             // a load is theirs to carry if the source holds one and the site has room past what others already carry or wait for (Build.cs HaulPick)
             bool canHaul = lacking.Any(m => !m.KitClaimed && m.SourceKg >= Math.Min(m.LoadKg > 0 ? m.LoadKg : 1e-6, m.NeedKg - m.HaveKg) - 1e-6
                 && m.NeedKg - m.HaveKg - m.CarriedKg - (m.Haulers + m.Waiting) * Math.Max(m.LoadKg, 1e-6) > 1e-6);
@@ -48,7 +48,7 @@ public static partial class Deck
             if (canHaul) return new OrderIntent(OrderVerb.Haul, $"Carry kit to {b.Name}" + who, true);
             if (coming) return new OrderIntent(OrderVerb.Build, $"Build {b.Name} (its kit is on the way)" + who, true);
             var short1 = lacking.FirstOrDefault();
-            string why = short1 == null ? "it has all it needs" :
+            string why = short1 == null ? w.Materials.Any(m => m.Piped && m.HaveKg < m.NeedKg - 1e-6) ? "the work is done, it is filling with air" : "it has all it needs" :
                 short1.KitClaimed ? "the kit on the pad goes to an older site first" :
                 short1.IsKit ? "no kit here or on the cargo pad" :
                 $"no {short1.Name.ToLowerInvariant()} here or in the {short1.SourceName ?? "stores"}";
