@@ -85,3 +85,11 @@ Hint bot, sols 130-400. "Quiet" is every gap of over 20 sols with nothing presse
 ![A home's card](../shots/upgrades/home-card.png)
 ![The metal shop with two fitted](../shots/upgrades/metal-shop-card.png)
 ![HALE-9 offers one](../shots/upgrades/hale-offer.png)
+
+## Review and merge with main (12-23)
+Merged with the buffer gas squeeze and docking. The gas rules are one more entry of the needs list. Fixed in review:
+- The base card lost its Upgrades button (seven keys in room for six). The tier key now says "Next tier".
+- The view rebuilt every frame while an upgrade was being fitted, once joined with main's building layer.
+- HALE-9's upgrade check took 174 ms a refresh at 1000 crew, now 16 ms.
+
+On the combined code: both starts to sol 400 with nobody dead; the tight start fitted two upgrades. Save and load equal with fits, half fitted, and a base going up a tier with bunks in it.
