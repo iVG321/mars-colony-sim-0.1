@@ -103,7 +103,7 @@ public static partial class Models
         "solar_array" => SolarModel(w, d, SolarForm.Block),
         "regolith_panel" => SolarModel(w, d, SolarForm.Regolith),
         "radiator_field" => ReactorModel(w, d, ReactorForm.Field),
-        "kilopower" => ReactorModel(w, d, ReactorForm.Kilopower),
+        "kilopower" => KitModel(model, w, d, h, ViewStyle.PowerAmber),
         "surface_reactor" => ReactorModel(w, d, ReactorForm.Kilopower, berm: true, bigRadiator: true),   // the 40 kW unit: banked, a second radiator
         "fission_plant" => ReactorModel(w, d, ReactorForm.Plant, berm: true),
         "reactor_radiator" => ReactorModel(w, d, ReactorForm.Panel),

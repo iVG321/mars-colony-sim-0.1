@@ -75,6 +75,7 @@ public static partial class Models
                 "common_room" => CommonRoom,
                 "command_hub_2" => CommandHub2,
                 "command_hub_3" => CommandHub3,
+                _ when PaintedLooks.TryGetValue(look, out var painted) => painted,   // the model pass (Models.Painted.cs)
                 _ => Press,
             };
             build(p, w, d, h);
