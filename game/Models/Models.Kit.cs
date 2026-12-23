@@ -1,7 +1,7 @@
 namespace MarsColony.View.Models;
 
-/// A crew place in a room (the old sim's indoor spots), kept so the builders read as before.
-public enum IndoorSpot { Bunk, Chair, Station, Floor, Huddle, Window }
+/// A place for somebody in a room: a bed, a seat, a seat at a desk, a machine they stand at.
+public enum IndoorSpot { Bunk, Chair, Desk, Station, Site }   // Site: outdoors, at the part of a building that is going up (Rooms)
 
 /// The kit models (placeholder-models brief, 2026-11-16): simple primitive shapes for the kinds that drew as grey boxes.
 public static partial class Models
@@ -101,13 +101,7 @@ public static partial class Models
         if (baked.Lamps is { } lamps) m.AddKitMesh(lamps, accent, body: false, roof: true, lamp: true);   // beacons and floodlights: one shared unshaded material, always lit
         if (baked.Rotor is { } rotor) m.AddRotor(rotor, baked.Hub, baked.TurnsPerS);   // turns while the building runs (parts.gdshader)
         // the rooms: the crew's bunks, chairs and stations, and the free floor they stand on (no cabin light: a light per room is too dear at scale)
-        foreach (var (spot, at, yaw) in baked.Places)
-            switch (spot)
-            {
-                case IndoorSpot.Bunk: m.AddBunk(at, yaw); break;
-                case IndoorSpot.Chair: m.AddChair(at, yaw); break;
-                default: m.AddStation(at, yaw); break;
-            }
+        m.Places.AddRange(baked.Places);
         if (baked.Floor is var (centre, ring)) m.Interior(baked.FloorY, centre, ring, cabinLight: false);
         return m;
     }
@@ -241,8 +235,8 @@ public static partial class Models
             foreach (float a in door ? new[] { -(KitDoorM + piece) / 2, (KitDoorM + piece) / 2 } : new[] { 0f })
             {
                 Piece(piece, KitWallM, t, a, KitWallM / 2, ViewStyle.CrewWall(Accent));   // the wall, tinted by the category
-                Piece(piece, 0.08f, t + 0.04f, a, KitWallM + 0.04f, ViewStyle.WorldTextures ? ViewStyle.Kit.White : Accent);   // the cap (world graphics: white, the category in the strip)
-                Piece(piece, KitStripH, t + 0.12f, a, KitStripY, Accent);       // the strip, proud of the wall on both faces
+                Piece(piece, 0.08f, t + 0.04f, a, KitWallM + 0.04f, ViewStyle.WorldTextures ? ViewStyle.CutEdge : Accent);   // the cap: dark, where the wall is cut to look in (the category is in the strip)
+                Piece(piece - 0.03f, KitStripH, t + 0.12f, a, KitStripY, Accent);       // the strip, proud of the wall on both faces
             }
             if (!door) return;
             // the collar sits above the low wall, so it is a roof part: with the roof off it would float over the door
@@ -321,22 +315,46 @@ public static partial class Models
         }
     }
 
+    /// <summary>Two showers side by side on the north wall, a basin with its mirror and a bench with towels across from them.</summary>
     private static void WashBooth(KitParts p, float w, float d, float h)
     {
-        var k = ViewStyle.Kit;
-        const float wallM = 1.1f;
-        p.OpenRoom(w, d, wallM, openSouth: true);
+        p.PortRoom(w, d, new Color(0.62f, 0.68f, 0.70f, HullLook.Matte));
         p.Layer = KitParts.Layers.Inside;
-        float x = -w / 2 + 0.45f, z = -d / 2 + 0.45f;
-        p.Cyl(0.035f, h - 0.1f, x, (h - 0.1f) / 2, z, k.Steel, seg: 8);   // the shower rod
-        p.Box(0.45f, 0.04f, 0.04f, x + 0.22f, h - 0.12f, z, k.Steel);
-        p.Cyl(0.16f, 0.06f, x + 0.42f, h - 0.16f, z, k.Steel, seg: 12);   // the shower head
-        p.Box(0.9f, 0.04f, 0.9f, x + 0.25f, KitFloorM + 0.02f, z + 0.25f, k.Dark);   // the drain tray
-        p.Box(1.3f, 0.5f, 0.7f, w / 2 - 0.85f, KitFloorM + 0.25f, -d / 2 + 0.5f, k.White);   // the tub
-        p.Box(1.1f, 0.06f, 0.5f, w / 2 - 0.85f, KitFloorM + 0.48f, -d / 2 + 0.5f, k.Water.Lightened(0.3f));
-        p.Cyl(0.28f, 1.0f, w / 2 - 0.4f, KitFloorM + 0.5f, d / 2 - 0.55f, p.Accent, seg: 16);   // the small water tank
-        p.ModuleHull(w, d, h);   // world graphics 2: the white hull (was a flat slab)
-        p.Floor = (new Vector3(0.3f, 0, 0.5f), 0.5f);   // the crew stand on the floor plate, in its free middle
+        Color tile = new(0.78f, 0.82f, 0.82f, HullLook.Matte), wet = new(0.42f, 0.50f, 0.54f, HullLook.Glass);
+        float back = -d / 2 + KitWallT + 0.02f, y = KitFloorM;
+        foreach (float side in Sides)
+        {
+            float x = side * (w / 2 - KitWallT - 0.46f);
+            var f = new Fit(p.Inside, new Vector3(x, y, back), 0);
+            f.Box(0.86f, 0.05f, 0.84f, 0, 0.025f, 0.42f, tile);                      // the tray
+            f.Box(0.70f, 0.01f, 0.68f, 0, 0.055f, 0.42f, wet);
+            f.Box(0.86f, 1.95f, 0.03f, 0, 1.0f, 0.015f, tile);
+            f.Box(0.03f, 1.95f, 0.84f, -side * 0.43f, 1.0f, 0.42f, tile);              // the wall to the other one
+            f.Cyl(0.015f, 1.0f, 0.18f, 1.35f, 0.06f, FitSteel, seg: 6);                // the riser, its head, the tap
+            f.Box(0.03f, 0.03f, 0.24f, 0.18f, 1.86f, 0.16f, FitSteel);
+            f.Cyl(0.08f, 0.025f, 0.18f, 1.84f, 0.28f, FitSteel, seg: 12);
+            f.Box(0.12f, 0.05f, 0.05f, 0.18f, 1.0f, 0.06f, FitSteel);
+            f.Box(0.86f, 0.025f, 0.025f, 0, 1.93f, 0.84f, FitSteel);                  // the rail, the curtain drawn back
+            for (int i = 0; i < 4; i++) f.Box(0.045f, 1.6f, 0.05f, side * (0.38f - i * 0.05f), 1.12f, 0.84f + (i % 2) * 0.03f, side > 0 ? FitCushion : FitMug);
+            p.Station(new Vector3(x, y + 0.06f, back + 0.42f), 0);
+        }
+        // the basin: a top, the bowl, the tap, the mirror over it
+        var b = new Fit(p.Inside, new Vector3(-w / 2 + KitWallT + 0.45f, y, d / 2 - KitWallT - 0.02f), 180);
+        b.Box(0.72f, 0.75f, 0.40f, 0, 0.375f, 0.21f, FitShell);
+        b.Box(0.78f, 0.04f, 0.46f, 0, 0.77f, 0.23f, FitTop);
+        b.Cyl(0.16f, 0.03f, 0, 0.80f, 0.25f, FitMug, seg: 16);
+        b.Cyl(0.13f, 0.01f, 0, 0.815f, 0.25f, wet, seg: 16);
+        b.Cyl(0.012f, 0.16f, 0, 0.87f, 0.08f, FitSteel, seg: 6);
+        b.Cyl(0.03f, 0.12f, 0.26f, 0.85f, 0.14f, FitOrange, seg: 8);
+        // the bench and the towels on it
+        var t = new Fit(p.Inside, new Vector3(w / 2 - KitWallT - 0.42f, y, d / 2 - KitWallT - 0.02f), 180);
+        t.Box(0.74f, 0.05f, 0.34f, 0, 0.43f, 0.18f, FitTop);
+        foreach (float s2 in Sides) t.Box(0.04f, 0.42f, 0.30f, 0.32f * s2, 0.21f, 0.18f, FitDark);
+        for (int i = 0; i < 3; i++) t.Box(0.28f, 0.05f, 0.22f, -0.16f, 0.48f + i * 0.052f, 0.18f, i % 2 == 0 ? FitMug : FitCushion);
+        t.Box(0.16f, 0.10f, 0.12f, 0.2f, 0.505f, 0.18f, FitOrange);
+        p.Layer = KitParts.Layers.Body;
+        p.ModuleHull(w, d, h);
+        p.Floor = (new Vector3(0, 0, 0.35f), 0.3f);
     }
 
     private static void MedbayRoom(KitParts p, float w, float d, float h)
@@ -425,35 +443,33 @@ public static partial class Models
         p.ModuleHull(w, d, h);
     }
 
-    private static void HubInterior(KitParts p, float w, float d)
+    private static void HubInterior(KitParts p, float w, float d, bool decks = false)
     {
-        var k = ViewStyle.Kit;
-        var c = ViewStyle.Inside;
         const float t = KitWallT;
         float y = KitFloorM, north = -d / 2 + t, south = d / 2 - t;
         p.PortRoom(w, d, FloorOf(p.Accent));
         p.Layer = KitParts.Layers.Inside;
-        int nx = Math.Max(1, (int)((w - 1f) / 4.5f)), nz = Math.Max(1, (int)((d - 1f) / 4.5f));
-        float tableR = Mathf.Clamp(Mathf.Min(w, d) * 0.11f, 0.45f, 0.65f);
-        for (int j = 0; j < nz; j++)
-            for (int i = 0; i < nx; i++)
-            {
-                var table = new Vector3(-w / 2 + w * (i + 0.5f) / nx, y, -d / 2 + d * (j + 0.5f) / nz);
-                RoundTable(p.Inside, table, tableR);
-                foreach (float deg in new[] { 45f, 135f, 225f, 315f })
-                {
-                    float a = Mathf.DegToRad(deg);
-                    p.Seat(table + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * (tableR + 0.5f), deg + 180f);
-                }
-            }
+        // the west half is the mess, the east half sleeps the crew: two bunk beds, a third where the base has decks above
+        var table = new Vector3(-w / 4, y, 0);
+        float tableR = Mathf.Clamp(Mathf.Min(w, d) * 0.11f, 0.45f, 0.65f), bedX = w / 2 - t - 1.08f;
+        RoundTable(p.Inside, table, tableR);
+        foreach (float deg in new[] { 45f, 135f, 225f, 315f })
+        {
+            float a = Mathf.DegToRad(deg);
+            p.Seat(table + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * (tableR + 0.42f), deg + 180f);
+        }
+        p.Bunks(new Vector3(bedX, y, north + 0.52f), 90f);
+        p.Bunks(new Vector3(bedX, y, south - 0.52f), 90f);
+        if (decks) p.Bunks(new Vector3(bedX - 2.2f, y, south - 0.52f), 90f);
         float len = Mathf.Min(2.0f, w / 2 - KitDoorM / 2 - 0.4f), gx = -(KitDoorM / 2 + 0.15f + len / 2);
-        p.Box(len, 0.9f, 0.6f, gx, y + 0.45f, north + 0.32f, c.Desk);   // the galley counter
-        p.Cyl(0.15f, 0.5f, gx - len / 2 + 0.3f, y + 1.15f, north + 0.2f, c.Screen.Darkened(0.3f), seg: 10);   // its water dispenser
-        p.Box(len, 0.75f, 0.55f, -gx, y + 0.375f, north + 0.3f, c.Desk.Darkened(0.15f));   // the command console
-        foreach (float f in new[] { -0.25f, 0.25f })
-            p.Box(len / 2 - 0.1f, 0.45f, 0.05f, -gx + f * len, y + 1.05f, north + 0.06f, c.Screen);
-        foreach (float x in new[] { -w / 2 + t + 0.3f, w / 2 - t - 0.3f })
-            p.Box(0.5f, 1.8f, 0.45f, x, y + 0.9f, south - 0.25f, k.Steel);   // the lockers
+        GalleyRun(new Fit(p.Inside, new Vector3(gx, y, north + 0.02f), 0), len);
+        CommandDesk(new Fit(p.Inside, new Vector3(-gx, y, north + 0.02f), 0), len);
+        Chair(p.Inside, new Vector3(-gx, y, north + 1.0f), 180f);
+        p.Places.Add((IndoorSpot.Desk, new Vector3(-gx, y, north + 1.0f), 180f));
+        Lockers(new Fit(p.Inside, new Vector3(-w / 2 + t + 0.36f, y, south - 0.02f), 180), 0.64f, 1.75f, p.Accent);
+        if (!decks) Lockers(new Fit(p.Inside, new Vector3(bedX - 1.55f, y, south - 0.02f), 180), 0.96f, 1.45f, p.Accent);
+        WallRun(new Fit(p.Inside, new Vector3(-(KitDoorM / 2 + 1.2f), y, south), 180), 1.9f, kit: true);
+        Planter(new Fit(p.Inside, new Vector3(bedX - 1.35f, y, north + 0.34f), 0), 0.5f, 0.7f);
         p.Floor = (new Vector3(0, 0, south - 0.75f), 0.5f);   // the free floor: the south aisle by the door
     }
 
@@ -499,25 +515,30 @@ public static partial class Models
     /// <summary>The common room (old hub_small): a table for six, a sofa corner, a green wall, and windows all round.</summary>
     private static void CommonRoom(KitParts p, float w, float d, float h)
     {
-        var k = ViewStyle.Kit;
-        var c = ViewStyle.Inside;
         float y = KitFloorM;
         p.PortRoom(w, d, FloorOf(p.Accent));
         p.Layer = KitParts.Layers.Inside;
-        p.Cyl(0.85f, 0.06f, 0, y + 0.74f, 0, c.Chair.Lightened(0.35f), seg: 24);   // the round table
-        p.Cyl(0.12f, 0.72f, 0, y + 0.36f, 0, k.Steel, seg: 10);
+        RoundTable(p.Inside, new Vector3(0, y, 0), 0.85f);
         for (int i = 0; i < 6; i++)
         {
             float a = Mathf.Tau * (i + 0.5f) / 6, x = Mathf.Cos(a) * 1.3f, z = Mathf.Sin(a) * 1.3f;
-            p.Cyl(0.22f, 0.45f, x, y + 0.22f, z, c.Chair, seg: 12);
-            p.Station(new Vector3(x, y, z), Mathf.RadToDeg(Mathf.Atan2(-x, -z)));
+            Stool(p.Inside, new Vector3(x, y, z));
+            p.Places.Add((IndoorSpot.Chair, new Vector3(x, y, z), Mathf.RadToDeg(Mathf.Atan2(-x, -z))));
         }
         foreach (float sx in new[] { -1f, 1f })
             foreach (float sz in new[] { -1f, 1f })
             {
-                float x = sx * (w / 2 - 0.55f), z = sz * (d / 2 - 0.55f);
-                if (sx * sz > 0) { p.Box(0.6f, 0.4f, 0.6f, x, y + 0.2f, z, k.Dark.Lightened(0.15f)); p.Box(0.5f, 0.55f, 0.5f, x, y + 0.65f, z, new Color(0.28f, 0.52f, 0.22f)); }   // planters
-                else { p.Box(0.8f, 0.42f, 0.8f, x, y + 0.21f, z, c.Chair.Lightened(0.15f)); p.Box(0.1f, 1.1f, 0.7f, x + sx * 0.32f, y + 1.2f, z, c.Screen); }
+                var at = new Vector3(sx * (w / 2 - 0.55f), y, sz * (d / 2 - 0.55f));
+                if (sx * sz > 0) Planter(new Fit(p.Inside, at, 0), 0.65f, 0.95f);
+                else
+                {
+                    // an armchair in the corner, and a big screen on the end wall beside it
+                    var f = new Fit(p.Inside, at, sz > 0 ? 180 : 0);
+                    f.Box(0.72f, 0.24f, 0.66f, 0, 0.20f, 0, FitDark);
+                    f.Box(0.52f, 0.12f, 0.56f, 0, 0.37f, 0.04f, FitCushion);
+                    f.Box(0.72f, 0.50f, 0.14f, 0, 0.56f, -0.28f, FitCushion, pitch: -8);
+                    foreach (float s in Sides) f.Box(0.11f, 0.24f, 0.62f, s * 0.33f, 0.42f, 0.02f, FitCushion.Darkened(0.15f));
+                }
             }
         p.Floor = (new Vector3(0, 0, 0), 0.5f);
         p.Layer = KitParts.Layers.Body;
@@ -539,7 +560,6 @@ public static partial class Models
 
     private static void LabRoom(KitParts p, float w, float d, float h)
     {
-        var c = ViewStyle.Inside;
         var k = ViewStyle.Kit;
         const float t = KitWallT;
         float y = KitFloorM, north = -d / 2 + t;
@@ -547,15 +567,17 @@ public static partial class Models
         p.Layer = KitParts.Layers.Inside;
         foreach (float x in new[] { -w / 4, w / 4 })
         {
-            p.Box(1.3f, 0.05f, 0.6f, x, y + 0.74f, north + 0.32f, c.Desk);
-            p.Box(1.3f, 0.7f, 0.06f, x, y + 0.4f, north + 0.05f, c.Desk.Darkened(0.2f));
-            p.Box(0.6f, 0.4f, 0.05f, x, y + 1.0f, north + 0.08f, c.Screen);
-            p.Cyl(0.07f, 0.22f, x + 0.4f, y + 0.88f, north + 0.35f, c.Screen.Darkened(0.4f), seg: 10);   // a sample flask
+            var f = new Fit(p.Inside, new Vector3(x, y, north + 0.02f), 0);
+            WorkDesk(f, 1.3f);
+            // the microscope, and a rack of sample tubes
+            f.Box(0.13f, 0.03f, 0.18f, 0.45f, 0.775f, 0.34f, FitDark); f.Box(0.05f, 0.24f, 0.05f, 0.45f, 0.90f, 0.28f, FitShell); f.Cyl(0.026f, 0.17f, 0.45f, 0.97f, 0.35f, FitDark, seg: 10, pitch: -25);
+            f.Box(0.24f, 0.05f, 0.08f, -0.46f, 0.785f, 0.36f, FitGrey);
+            for (int i = 0; i < 5; i++) f.Cyl(0.014f, 0.13f, -0.55f + i * 0.045f, 0.84f, 0.36f, (i % 3) switch { 0 => new Color(0.60f, 0.26f, 0.12f), 1 => FitLeafPale, _ => FitMug }, seg: 8);
             var seat = new Vector3(x, y, north + 0.95f);
             Stool(p.Inside, seat);
-            p.Station(seat, 180f);
+            p.Places.Add((IndoorSpot.Desk, seat, 180f));
         }
-        p.Box(0.5f, 1.6f, 0.7f, w / 2 - t - 0.3f, y + 0.8f, d / 2 - t - 0.4f, c.Frame);   // the sample rack, clear of the east door
+        Lockers(new Fit(p.Inside, new Vector3(w / 2 - t - 0.02f, y, d / 2 - t - 0.42f), -90), 0.7f, 1.6f, p.Accent);   // the sample store, clear of the east door
         p.Floor = (new Vector3(-w / 4, 0, d / 2 - 0.9f), 0.45f);
         p.Layer = KitParts.Layers.Body;
         var steel = p.Tier >= 2 ? new Color(0.38f, 0.32f, 0.29f) : k.Steel;   // Mars steel from T2

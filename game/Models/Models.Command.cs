@@ -19,7 +19,7 @@ public static partial class Models
     private static void CommandHub(KitParts p, float w, float d, float h, int tier)
     {
         bool tall = tier > BaseTier(w, d);
-        HubInterior(p, w, d);
+        HubInterior(p, w, d, decks: tier >= 2);
         p.Layer = KitParts.Layers.Inside;
         if (tier >= 2 && !tall) p.OpsConsoles(w, d, tier);
         RecyclerRacksLook(p, w, d);   // the base's water recycler and brine tray (asset pass 10, Models.Water.cs)
@@ -271,7 +271,9 @@ public static partial class Models
         p.Box(CdraW, CdraH, 0.04f, r.X, r.Y + CdraH / 2, r.Z + CdraD / 2 - 0.02f, WaterRack);
         foreach (float f in new[] { -1f, 1f }) p.Box(0.05f, CdraH, CdraD, r.X + f * (CdraW / 2 - 0.025f), r.Y + CdraH / 2, r.Z, WaterRack.Darkened(0.08f));
         p.Box(CdraW, 0.08f, CdraD, r.X, r.Y + 0.04f, r.Z, k.Dark);
-        p.Box(CdraW + 0.02f, 0.06f, CdraD + 0.02f, r.X, r.Y + CdraH - 0.03f, r.Z, p.Accent);
+        p.Box(CdraW + 0.02f, 0.05f, CdraD + 0.02f, r.X, r.Y + CdraH - 0.015f, r.Z, p.Accent);
+        p.Box(CdraW - 0.05f, 0.02f, CdraD - 0.05f, r.X, r.Y + CdraH + 0.012f, r.Z, FitDark);
+        for (int i = 0; i < 5; i++) p.Box(0.36f, 0.02f, 0.03f, r.X + 0.22f, r.Y + CdraH + 0.028f, r.Z - 0.16f + i * 0.08f, FitGrey);
         // the four beds standing in two pairs: desiccant (silver) outside, CO2 sorbent (gold heater foil) inside
         float bedY = r.Y + 0.15f + 0.45f, bedZ = r.Z - 0.04f;
         foreach (var (x, gold) in new[] { (-0.36f, false), (-0.13f, true), (0.13f, true), (0.36f, false) })
@@ -311,7 +313,14 @@ public static partial class Models
         {
             p.Box(RackD, RackH, RackW, r.X, r.Y + RackH / 2, r.Z, WaterRack);
             for (int i = 1; i < 4; i++) p.Box(RackD + 0.01f, 0.025f, RackW - 0.08f, r.X, r.Y + RackH * i / 4, r.Z, k.Dark.Lightened(0.2f));   // the drawers' seams
-            p.Box(RackD + 0.02f, 0.08f, RackW + 0.02f, r.X, r.Y + RackH - 0.04f, r.Z, p.Accent);
+            // the top: a dark plate with a rim in the category's colour, a fan, the pipes that go on through the roof
+            p.Box(RackD + 0.02f, 0.05f, RackW + 0.02f, r.X, r.Y + RackH - 0.015f, r.Z, p.Accent);
+            p.Box(RackD - 0.05f, 0.02f, RackW - 0.05f, r.X, r.Y + RackH + 0.012f, r.Z, FitDark);
+            p.Cyl(Mathf.Min(RackD, RackW) * 0.27f, 0.03f, r.X, r.Y + RackH + 0.03f, r.Z + RackW * 0.2f, FitGrey, seg: 16);
+            p.Cyl(Mathf.Min(RackD, RackW) * 0.22f, 0.012f, r.X, r.Y + RackH + 0.05f, r.Z + RackW * 0.2f, FitDark, seg: 16);
+            for (int i = 0; i < 3; i++) p.Box(Mathf.Min(RackD, RackW) * 0.5f, 0.014f, 0.02f, r.X, r.Y + RackH + 0.055f, r.Z + RackW * 0.2f, FitSteel, new Vector3(0, i * 60, 0));
+            foreach (float x in new[] { -0.12f, 0.02f, 0.14f }) p.Cyl(0.035f, 0.16f, r.X + x, r.Y + RackH + 0.07f, r.Z - RackW * 0.3f, x > 0.1f ? FitOrange : FitSteel, seg: 8);
+            p.Box(0.012f, 0.16f, 0.24f, r.X + RackD / 2 + 0.008f, r.Y + RackH - 0.22f, r.Z + 0.12f, FitScreen);
         }
         // WRS 1: the multifiltration beds behind a window; WRS 2: the distiller drum lying in its upper bay
         p.Box(0.02f, 0.5f, 0.6f, north.X + RackD / 2 + 0.005f, north.Y + 1.15f, north.Z, k.Glass.Darkened(0.4f));

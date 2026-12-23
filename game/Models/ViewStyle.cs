@@ -35,7 +35,8 @@ public static class ViewStyle
     /// <summary>The helmet lamps' and a rover's headlights' light on the ground at night.</summary>
     public static readonly Color DustPuff = new(0.56f, 0.32f, 0.19f), VapourPuff = new(0.93f, 0.92f, 0.92f), WeldSpark = new(1f, 0.78f, 0.45f);
     public static readonly Color LampPool = new(1f, 0.90f, 0.74f);
-    public static readonly Color[] Skin = [new(0.87f, 0.70f, 0.58f), new(0.60f, 0.43f, 0.32f), new(0.95f, 0.80f, 0.68f), new(0.42f, 0.30f, 0.22f)];
+    public static readonly Color[] Skin = [new(0.86f, 0.66f, 0.53f), new(0.58f, 0.39f, 0.28f), new(0.93f, 0.75f, 0.63f), new(0.38f, 0.25f, 0.18f), new(0.76f, 0.55f, 0.40f), new(0.47f, 0.31f, 0.22f)];
+    public static readonly Color[] Hair = [new(0.13f, 0.10f, 0.09f), new(0.30f, 0.19f, 0.12f), new(0.08f, 0.07f, 0.07f), new(0.52f, 0.36f, 0.20f), new(0.32f, 0.14f, 0.08f), new(0.50f, 0.48f, 0.46f)];
 
     public const float InteriorAcrossM = 150f;   // was 60 m (review 2026-11-16)
 
@@ -287,6 +288,7 @@ public static class ViewStyle
     public static readonly float[] SolarDustTint = [0f, 0.12f, 0.24f, 0.4f];
     public static readonly Color SolarDust = new(0.62f, 0.44f, 0.31f);
     public const float GroundShadeMin = 0.62f, GroundShadeM = 1.6f;
+    public static readonly Color CutEdge = new(0.20f, 0.20f, 0.21f, HullLook.Matte);
     public static readonly Color CutDeck = new(0.58f, 0.56f, 0.53f);
     public const float CutRimM = 0.55f;
 
