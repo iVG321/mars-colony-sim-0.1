@@ -39,3 +39,7 @@ SOUL line: "Watch the base grow and your design hum." The colony now reads as th
 - The landing row moved west of the power yard, and a ship skips a landing spot with something built on it. (Ships stood among the panels, and one on
   top of a Kilopower.)
 - 1,000 crew: about 2.2 to 2.5 ms a tick against 1.9 before. The copies stand 140 m apart instead of 90, so the map and the walks are bigger.
+- Ivo's first crew quarters landed on the starting solar row ("Crew quarters on top of Solar tile"). Now every hatch of the base is free on both starts, for
+  the quarters and then the grow module, the lab and a second airlock in any order. The yard went to y -46 and the cargo pad to x -20 for it.
+- The ghost is a light tint with bright edges, everything in its way lights up amber, and a room shows its own hatches in blue (why a workshop fits
+  either way round).
