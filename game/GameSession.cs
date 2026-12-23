@@ -720,7 +720,7 @@ public partial class GameSession : Node3D
         if (_placeCheck.Ok)
         {
             var spot = (def.Id, x, y, rot, s.LayoutVersion);
-            if (_viewSpot != spot) { _viewSpot = spot; _viewWords = ColonyHost.ViewTaken(_data, s, def.Id, x, y, rot) is { } v ? string.Format(Inv, "\nshuts in the {0}: its windows go from {1:0}% open to {2:0}%", v.Home, v.Now * 100, v.Then * 100) : ""; }
+            if (_viewSpot != spot) { _viewSpot = spot; _viewWords = ColonyHost.ViewTaken(_data, s, def.Id, x, y, rot) is { } v ? string.Format(Inv, "\nblocks some of the {0}'s view: {1:0}% open to {2:0}%\n(people like their windows)", v.Home, v.Now * 100, v.Then * 100) : ""; }
             words += _viewWords;
         }
         if (Why.FarPlace(def, x, y, _placeCheck, s, _data) is { Length: > 0 } far) words += ". " + far;

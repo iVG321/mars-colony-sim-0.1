@@ -42,6 +42,9 @@ public sealed partial class Ghost : Node3D
     readonly MeshInstance3D _ports = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly StandardMaterial3D _portMat = Line(new Color(0.45f, 1f, 0.5f, 0.85f));
     readonly MeshInstance3D _turnPorts = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+    readonly MeshInstance3D _ownPorts = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+    readonly StandardMaterial3D _ownMat = Line(new Color(0.55f, 0.85f, 1f, 0.95f));
+    (string, double, double, double) _ownKey;
     readonly StandardMaterial3D _turnMat = Line(new Color(1f, 0.85f, 0.25f, 0.9f));
     readonly MeshInstance3D _soil = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Soil() };
     (double X, double Y, double Hx, double Hy, double Z, Land? Land) _soilKey;
@@ -96,6 +99,7 @@ public sealed partial class Ghost : Node3D
         AddChild(_hits);
         AddChild(_ports);
         AddChild(_turnPorts);
+        AddChild(_ownPorts);
         AddChild(_label);
         AddChild(_street);
         Visible = false;
@@ -143,6 +147,13 @@ public sealed partial class Ghost : Node3D
             var ringKey = (x, y, hx + ring, hy + ring, true, OnLand.Now);
             if (ringKey != _ringKey) { _ringKey = ringKey; _ring.Mesh = OnLand.Frame(x, y, hx + ring, hy + ring, 0.08f); }
             _ring.MaterialOverride = _ringMat;
+        }
+        // its own hatches, small and blue inside the free ones' squares: why it fits this way round (a workshop has one on every side)
+        _ownPorts.Visible = def.Docks.Count > 0;
+        if (_ownPorts.Visible && _ownKey != (def.Id, x, y, rot))
+        {
+            _ownKey = (def.Id, x, y, rot);
+            Squares(_ownPorts, _ownMat, Placement.Docks(def, x, y, rot).Select(d => (d.X, d.Y)).ToList(), 0.55f);
         }
         _blocker.Visible = blocker != null;
         if (blocker != null)
@@ -268,7 +279,7 @@ public sealed partial class Ghost : Node3D
     {
         Visible = true;
         if (_shown != null) _shown.Visible = false;
-        _foot.Visible = _ring.Visible = _blocker.Visible = _hits.Visible = _soil.Visible = _kept.Visible = _perimeter.Visible = false;
+        _foot.Visible = _ring.Visible = _blocker.Visible = _ownPorts.Visible = _hits.Visible = _soil.Visible = _kept.Visible = _perimeter.Visible = false;
         _street.Multimesh ??= new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
         _street.Multimesh.Mesh ??= new BoxMesh { Size = new Vector3((float)def.FootprintW - 0.15f, height, (float)def.FootprintD) };
         _street.Multimesh.InstanceCount = pieces.Count;
@@ -289,7 +300,7 @@ public sealed partial class Ghost : Node3D
         Squares(_turnPorts, _turnMat, turns);
     }
 
-    static void Squares(MeshInstance3D node, Material mat, IReadOnlyList<(double X, double Y)> at)
+    static void Squares(MeshInstance3D node, Material mat, IReadOnlyList<(double X, double Y)> at, float half = 0.9f)
     {
         node.Visible = at.Count > 0;
         if (at.Count == 0) return;
@@ -297,7 +308,7 @@ public sealed partial class Ghost : Node3D
         st.Begin(Mesh.PrimitiveType.Triangles);
         foreach (var f in at)
         {
-            float px = (float)f.X, pz = (float)-f.Y, h = 0.9f, t = 0.22f, y = OnLand.At(f.X, f.Y);
+            float px = (float)f.X, pz = (float)-f.Y, h = half, t = 0.22f, y = OnLand.At(f.X, f.Y);
             void Bar(float x0, float z0, float x1, float z1)
             {
                 st.AddVertex(new Vector3(x0, y, z0)); st.AddVertex(new Vector3(x1, y, z0)); st.AddVertex(new Vector3(x1, y, z1));
