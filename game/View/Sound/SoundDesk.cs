@@ -183,6 +183,17 @@ public sealed partial class SoundDesk : Node
         return true;
     }
 
+    /// <summary>One play that Steer can still turn up and down: its player and how long it lasts, or null when it cannot be heard or every player is busy.</summary>
+    public (AudioStreamPlayer3D Player, double Seconds)? Begin(int sound, float gain, float pan, bool inside) =>
+        Fire(sound, gain, pan, inside) is AudioStreamPlayer3D p ? (p, p.Stream.GetLength() / p.PitchScale) : null;
+
+    /// <summary>The camera moved: a play still running is as loud, and on the side, as it is now.</summary>
+    public void Steer(AudioStreamPlayer3D p, int sound, float gain, float pan)
+    {
+        p.VolumeDb = Mathf.LinearToDb(Mathf.Max(1e-4f, Mathf.Min(1, gain) * Book.Sounds[sound].Gain * Balance(Book.Sounds[sound])));
+        At(p, pan);
+    }
+
     /// <summary>The play itself: the player that took it, or null.</summary>
     Node? Fire(int sound, float gain, float pan, bool? inside)
     {
