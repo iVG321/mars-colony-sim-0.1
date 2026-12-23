@@ -43,7 +43,7 @@ public partial class Main : Node3D
         if (_args.TryGetValue("frames", out var fr)) _shotFrames = int.Parse(fr, Inv);
         var root = GetTree().Root;
         if (_args.TryGetValue("saves", out var testDir)) GameSettings.FilePath = Path.Combine(testDir, "settings.cfg");
-        if (_shot == null) GameSettings.Load(root, keepWindow: OS.GetCmdlineArgs().Contains("--resolution"));
+        if (_shot == null) GameSettings.Load(root, keepWindow: OS.GetCmdlineArgs().Contains("--resolution") || _args.ContainsKey("press"));   // a click script stays where the command line or override.cfg put it, off the monitor somebody plays on
         if (_args.TryGetValue("ui-scale", out var sc)) GameSettings.SetUiScaleForRun(root, float.Parse(sc, Inv));
         _dataDir = Loader.FindDataDir(ProjectSettings.GlobalizePath("res://"));
         _slots = new SaveSlots(_args.TryGetValue("saves", out var dir) ? dir : ProjectSettings.GlobalizePath("user://saves"));

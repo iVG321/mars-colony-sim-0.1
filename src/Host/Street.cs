@@ -17,7 +17,7 @@ public sealed record StreetPlan(IReadOnlyList<StreetPiece> Pieces, string Stop)
 /// The street tool (old game's Street tool, 2026-12-09): a drag with a passage in hand lays a chain of them along the dragged path. It starts at
 /// the free hatch nearest the drag's start and goes on hatch to hatch, so that the chain keeps to the path: straight on, round a curve with the
 /// bent piece (30 degrees a time), or out of a side hatch where the path turns a sharp corner. A bend counts as a little way off the path
-/// (world.json street_bend_cost), so a line drawn by an unsteady hand stays straight. Every piece passes the rules of a single one
+/// (world.json street_bend_cost), and so does a corner, so a line drawn by an unsteady hand stays straight. Every piece passes the rules of a single one
 /// (Placement.Check, the ground); the player's orders are ordinary PlaceOrders, one a piece.
 /// </summary>
 public static class Street
@@ -111,7 +111,7 @@ public static class Street
         {
             if (h == through) return default;
             double off = (h.X - path[from].X) * h.Ny - (h.Y - path[from].Y) * h.Nx;   // sideways from the way it looks
-            return (off * off, (off * h.Ny, -off * h.Nx));
+            return (off * off + bendCost, (off * h.Ny, -off * h.Nx));
         }
 
         double Rest(Way w, in StreetPiece p, int from, (double X, double Y) by, int more)
