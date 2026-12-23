@@ -23,7 +23,10 @@ public static partial class Deck
             if (comma > 0) what = what[..comma];
             return ($"{done}, waiting for {(what.StartsWith("crew", StringComparison.Ordinal) ? "crew" : what)}", Tone.Notice);
         }
+        if (b.Hole is HolePhase.Curing) return ("Patch curing", Tone.Calm);
+        if (b.Hole is HolePhase.Filling) return (FillPct(HoleIn(s, b.Id)?.Fill), Tone.Calm);
         if (b.Hole != null) return ("Hull holed", Tone.Critical);
+        if (b.Room is { Fill: { } fill } && fill.RoomKpa < fill.SiteKpa * 0.97) return (FillPct(fill), Tone.Calm);
         if (b.Room is { Stage: not RoomStage.InUse } room) return (RoomWord(room.Stage), Tone.Calm);
         if (b.Off) return ("Switched off", Tone.Notice);
         if (b.WornOut) return ("Broken", Tone.Critical);

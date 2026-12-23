@@ -45,10 +45,10 @@ public static partial class Deck
                         : h.KitInHand ? $"{h.Patcher} brings the patch kit" : $"{h.Patcher} fetches a patch kit from the pad") + $". {lost}, the rest of the colony is safe", Tone.Warning, "o2", h.BuildingId);
                     break;
                 case HolePhase.Curing:
-                    yield return new Need($"{h.Name} patched", string.Format(Inv, "the patch cures for {0:0.0} h more, then the air goes back in. {1}", h.CureLeftS / 3600, RefillCost(h)), Tone.Notice, "o2", h.BuildingId);
+                    yield return new Need($"{h.Name} patched", string.Format(Inv, "the patch cures for {0:0.0} h more, then the air goes back in. {1}", h.CureLeftS / 3600, RefillCost(h.Fill)), Tone.Notice, "o2", h.BuildingId);
                     break;
                 default:
-                    yield return new Need($"{h.Name} filling with air", string.Format(Inv, "{0:0} of {1:0} kPa{2}. {3}", h.RoomKpa, h.SiteKpa, FillLeft(h), RefillCost(h)), Tone.Notice, "o2", h.BuildingId);
+                    yield return new Need($"{h.Name} filling with air", string.Format(Inv, "{0:0} of {1:0} kPa{2}. {3}", h.RoomKpa, h.SiteKpa, FillLeft(h.Fill), RefillCost(h.Fill)), Tone.Notice, "o2", h.BuildingId);
                     break;
             }
         }
@@ -56,21 +56,49 @@ public static partial class Deck
             yield return new Need($"{m.Name} is open again", string.Format(Inv, "holed, patched and refilled in {0:0.0} h: {1:0.0} kg of air lost, {2:0.0} of it buffer gas", m.Hours, m.LostKg, m.LostN2Kg), Tone.Notice, "o2", null);
     }
 
-    /// <summary>How long the refill still takes at the rate it goes in now, or what it waits on.</summary>
-    static string FillLeft(HoleSnap h) => h.FillKgH <= 0.01 ? "" : h.RefillKg / h.FillKgH is var left && left < 48 ? string.Format(Inv, ", about {0:0.0} h left", left) : ", slowly";
+    /// <summary>How long the refill still takes at the rate it goes in now.</summary>
+    static string FillLeft(RefillSnap r) => FillHours(r) is { } h ? string.Format(Inv, ", about {0:0.0} h left", h) : r.KgH > 0.01 ? ", slowly" : "";
+
+    static double? FillHours(RefillSnap r) => r.KgH > 0.01 && r.Kg / r.KgH < 48 ? r.Kg / r.KgH : null;
 
     /// <summary>What refilling a room costs everyone else, plainly: where its air comes from and how thin theirs gets.</summary>
-    static string RefillCost(HoleSnap h)
+    static string RefillCost(RefillSnap r)
     {
-        double rest = h.RefillKg - h.RefillTankKg;
-        if (h.RefillKg < 0.05) return "";
-        if (rest < 0.05) return string.Format(Inv, "The {0:0} kg it takes comes from the tanks: nobody else's air gets thinner", h.RefillKg);
-        string from = h.RefillTankKg < 0.05 ? string.Format(Inv, "The tanks are empty: the {0:0} kg it takes comes out of the other rooms", h.RefillKg)
-            : string.Format(Inv, "{0:0} kg comes from the tanks, {1:0} kg out of the other rooms", h.RefillTankKg, rest);
-        return from + (h.SiteO2Kpa <= h.FloorO2Kpa + 0.05
-            ? string.Format(Inv, ". Their O2 is down to {0:0.0} kPa, as low as this may take it: it waits for the O2 makers", h.SiteO2Kpa)
-            : string.Format(Inv, ". Their O2 is {0:0.0} kPa and may fall to {1:0.0}: thin, but safe", h.SiteO2Kpa, h.FloorO2Kpa));
+        double rest = r.Kg - r.TankKg;
+        if (r.Kg < 0.05) return "";
+        if (rest < 0.05) return string.Format(Inv, "The {0:0} kg it takes comes from the tanks: nobody else's air gets thinner", r.Kg);
+        string from = r.TankKg < 0.05 ? string.Format(Inv, "The tanks are empty: the {0:0} kg it takes comes out of the other rooms", r.Kg)
+            : string.Format(Inv, "{0:0} kg comes from the tanks, {1:0} kg out of the other rooms", r.TankKg, rest);
+        return from + (r.SiteO2Kpa <= r.FloorO2Kpa + 0.05
+            ? string.Format(Inv, ". Their O2 is down to {0:0.0} kPa, as low as this may take it: it waits for the O2 makers", r.SiteO2Kpa)
+            : string.Format(Inv, ". Their O2 is {0:0.0} kPa and may fall to {1:0.0}: thin, but safe", r.SiteO2Kpa, r.FloorO2Kpa));
     }
+
+    /// <summary>The card of a room taking air again: how full, how long, and each gas it still needs with where that comes from.</summary>
+    static DeckColumn? FillColumn(ColonySnapshot s, BuildingSnap b)
+    {
+        if ((b.Hole == HolePhase.Filling ? HoleIn(s, b.Id)?.Fill : b.Room?.Fill) is not { } r) return null;
+        string cost = RefillCost(r);
+        var rows = new List<DeckRow>
+        {
+            new("Filled", string.Format(Inv, "{0:0}%", FillShare(r) * 100), Tone.Calm, string.Format(Inv, "{0:0} of {1:0} kPa. Its hatches open once it matches the rooms next door", r.RoomKpa, r.SiteKpa)) { Bar = FillShare(r) },
+        };
+        if (r.Kg < 0.05) return new DeckColumn("AIR GOING IN", rows);
+        rows.Add(new("Time left", FillHours(r) is { } h ? string.Format(Inv, "about {0:0.0} h", h) : r.KgH > 0.01 ? "days" : "waiting", r.KgH > 0.01 ? Tone.Calm : Tone.Warning, cost));
+        void Gas(string res, double kg, double tank)
+        {
+            if (kg < 0.05) return;
+            rows.Add(new DeckRow(Cap(Why.Res(s.Labels, res)), "+" + Kg1(kg), Tone.Calm, "Still to go in. " + (tank >= kg - 0.05 ? "All of it is in the tanks" : tank < 0.05 ? "None in the tanks: it comes out of the other rooms' air" : $"{Kg1(tank)} from the tanks, the rest out of the other rooms' air")));
+        }
+        Gas("o2_bottled", r.O2Kg, r.O2TankKg);
+        Gas("n2_bottled", r.BufferKg, r.BufferTankKg);
+        if (r.Kg - r.TankKg >= 0.05) rows.Add(new DeckRow("Tanks short by", Kg1(r.Kg - r.TankKg), Tone.Notice, cost));
+        return new DeckColumn("AIR GOING IN", rows);
+    }
+
+    static double FillShare(RefillSnap r) => r.SiteKpa > 0 ? Math.Clamp(r.RoomKpa / r.SiteKpa, 0, 1) : 0;
+
+    static string FillPct(RefillSnap? r) => r == null ? "Filling with air" : string.Format(Inv, "Filling with air, {0:0}%", FillShare(r) * 100);
 
     /// <summary>Patch kits running low, from a little before the first hole can come.</summary>
     static Need? KitHint(ColonySnapshot s, GameData data)

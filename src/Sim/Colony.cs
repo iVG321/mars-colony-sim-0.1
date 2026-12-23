@@ -310,11 +310,11 @@ public sealed partial class Colony
     }
 
     /// <summary>The resources data puts a run-out clock on (resources.json runs_out), by index: the forecast watches their stock.</summary>
-    public IReadOnlyList<(int Res, ResourceDef Def)> ClockedStocks()
+    public IReadOnlyList<(int Res, string Id, ResourceDef Def)> ClockedStocks()
     {
-        var m = M; var list = new List<(int, ResourceDef)>();
+        var m = M; var list = new List<(int, string, ResourceDef)>();
         for (int r = 0; r < m.ResId.Length; r++)
-            if (m.Data.Resources.TryGetValue(m.ResId[r], out var rd) && rd.RunsOut.Length > 0) list.Add((r, rd));
+            if (m.Data.Resources.TryGetValue(m.ResId[r], out var rd) && rd.RunsOut.Length > 0) list.Add((r, m.ResId[r], rd));
         return list;
     }
 
