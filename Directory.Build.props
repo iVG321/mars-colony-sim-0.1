@@ -6,6 +6,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
+    <!-- The game is built as Debug (Godot runs nothing else from the project folder): without this Ivo plays unoptimised code, ticks 3 times
+         as slow. To step through the code in a debugger: dotnet build -p:Optimize=false. -->
+    <Optimize Condition="'$(Optimize)' == ''">true</Optimize>
     <InvariantGlobalization>true</InvariantGlobalization>
     <!-- A project sees only the layers it names itself (ARCHITECTURE.md section 1). -->
     <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
