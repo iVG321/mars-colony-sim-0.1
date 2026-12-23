@@ -17,6 +17,7 @@ public sealed partial class CrateLayer : Node3D
     readonly List<Transform3D> _at = new();
     const float Pitch = 1.05f;   // crate spacing on the ground (m)
     const int MaxPerStack = 2;
+    const float HeldScale = 0.45f; static readonly Vector3 HeldAt = new(0, -0.05f, 0.12f);   // the crate in somebody's arms, from the middle between their hands
 
     public void Setup(GameData data)
     {
@@ -59,7 +60,7 @@ public sealed partial class CrateLayer : Node3D
     double CrateKg(string kind) => _data.Buildings.TryGetValue(kind, out var d) && d.Cost.KitKg > 0
         ? Math.Min(d.Cost.KitKg / Math.Max(1, d.Cost.Crates), _carryKg) : _carryKg;
 
-    public void Draw(ColonySnapshot s, double now, float indoorY)
+    public void Draw(ColonySnapshot s, double now, float indoorY, CrewLayer crew)
     {
         _at.Clear();
         _stakes.Clear();
@@ -86,11 +87,12 @@ public sealed partial class CrateLayer : Node3D
                         if (st.Level > 1e-6 && _cargoCrateKg.TryGetValue(st.Resource, out var kg)) crates += (int)Math.Ceiling(st.Level / kg - 1e-6);
                 if (crates > 0) Grid(world, b, crates);
             }
-        foreach (var c in s.Colonists)
+        for (int i = 0; i < s.Colonists.Count && i < crew.Grip.Length; i++)
         {
+            var c = s.Colonists[i];
             if (!c.Alive || c.CarryKg <= 0) continue;
             var xf = CrewLayer.Place(c, now, indoorY);
-            _at.Add(new Transform3D(xf.Basis.Scaled(new Vector3(0.62f, 0.62f, 0.62f)), xf.Origin + xf.Basis * new Vector3(0, 0.75f, 0.5f)));
+            _at.Add(new Transform3D(xf.Basis.Scaled(Vector3.One * HeldScale), crew.Grip[i] + xf.Basis * HeldAt));   // on their forearms, moving with them
         }
         if (_mm.InstanceCount != _at.Count) _mm.InstanceCount = _at.Count;
         for (int i = 0; i < _at.Count; i++) _mm.SetInstanceTransform(i, _at[i]);

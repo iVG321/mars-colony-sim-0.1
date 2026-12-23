@@ -1,8 +1,11 @@
 namespace MarsColony.View.Models;
 
+/// <summary>What somebody can have in their hand (Models.HandTools); data/motions.json says when.</summary>
+public enum Tool { None, Hammer, Drill, Spanner, Tablet, Mug, Brush }
+
 /// <summary>
 /// The crew's figures. Each is one mesh, so a person is one draw whatever they wear: which part a vertex belongs to rides along with it, and
-/// crew.gdshader gives it its colour (the person's own, their skin, their hair) and swings the limb it is on.
+/// crew.gdshader gives it its colour (the person's own, their skin, their hair) and moves it with the two joints it hangs on (View/Motions.cs).
 /// Every shape is a stack of rings (Tube), rounded where the old figures were boxes. <c>detail: false</c> is the same person in few triangles:
 /// for the far ones, and for every shadow.
 /// </summary>
@@ -18,8 +21,9 @@ public static partial class Models
     public static ArrayMesh CrewFigure(bool suit, bool detail)
     {
         if (CrewMeshes.TryGetValue((suit, detail), out var mesh)) return mesh;
-        var f = new Figure(detail);
+        var f = new Figure(suit, detail);
         if (suit) SuitFigure(f); else PersonFigure(f);
+        HandTools(f);
         return CrewMeshes[(suit, detail)] = f.Build();
     }
 
@@ -27,12 +31,35 @@ public static partial class Models
     private enum Skin { Plain, Own, Bare, Hair, Visor, Lamp, Face }
     /// <summary>What it hangs on.</summary>
     private enum Limb { Trunk, Arm, Leg, Head }
+    /// <summary>The joints a vertex can hang on, as Motions lays them in its picture.</summary>
+    private enum Bone { Hips, Chest, Head, ArmL, ForeL, HandL, ArmR, ForeR, HandR, ThighL, ShinL, FootL, ThighR, ShinR, FootR }
+
+    /// <summary>How high somebody's hips are on a seat (m): the joint of the thigh, on every chair (Chair).</summary>
+    public const float SeatHipM = 0.53f;
+
+    /// <summary>Where the figure's joints are as it is modelled (m), in the order of tools/motions/bake.py.</summary>
+    public static Vector3[] CrewJoints(bool suit)
+    {
+        float hip = suit ? 0.90f : 0.84f, wide = suit ? 0.112f : 0.090f;
+        Vector3[] arm = suit ? [new(0.245f, 1.355f, 0), new(0.300f, 1.07f, 0.026f), new(0.300f, 0.885f, 0.072f), new(0.292f, 0.72f, 0.095f)]
+                             : [new(0.190f, 1.395f, 0), new(0.230f, 1.12f, 0.008f), new(0.238f, 0.915f, 0.046f), new(0.232f, 0.76f, 0.060f)];
+        static Vector3 R(Vector3 v) => new(-v.X, v.Y, v.Z);
+        return
+        [
+            new(0, hip, 0), new(0, suit ? 1.02f : 0.98f, 0), new(0, suit ? 1.10f : 1.14f, 0), new(0, suit ? 1.47f : 1.50f, 0),
+            arm[0], arm[1], arm[2], R(arm[0]), R(arm[1]), R(arm[2]),
+            new(wide, hip, 0), new(wide, 0.50f, 0), new(wide, 0.10f, 0), new(-wide, hip, 0), new(-wide, 0.50f, 0), new(-wide, 0.10f, 0), arm[3], R(arm[3]),
+        ];
+    }
 
     private readonly record struct Ring(float X, float Y, float Z, float Rx, float Rz, Color C, float W = 1);
 
-    private sealed class Figure(bool detail)
+    private sealed class Figure(bool suit, bool detail)
     {
-        public readonly bool Detail = detail;
+        public readonly bool Suit = suit, Detail = detail;
+        /// <summary>What is being modelled is this tool, in this hand (None: the figure itself).</summary>
+        public Tool Held; public bool LeftHand;
+        readonly Vector3[] _joints = CrewJoints(suit);
         readonly List<Vector3> _v = new(), _n = new();
         readonly List<byte> _paint = new();
         readonly List<Vector2> _uv = new(), _limb = new();
@@ -42,8 +69,32 @@ public static partial class Models
         {
             _v.Add(p); _n.Add(Vector3.Zero);
             _paint.Add((byte)(c.R * 255)); _paint.Add((byte)(c.G * 255)); _paint.Add((byte)(c.B * 255)); _paint.Add((byte)((int)skin * 32));
-            _uv.Add(new Vector2(style, 0)); _limb.Add(new Vector2((float)limb, weight));
+            var (one, other, share) = Hang(p, limb, weight);
+            _uv.Add(new Vector2(Held == Tool.None ? style : -(float)Held, (float)limb)); _limb.Add(new Vector2((float)one, (float)other + 0.99f * share));
             return _v.Count - 1;
+        }
+
+        /// <summary>The two joints a vertex moves with, and how much of it goes with the second. weight: how firmly the top of a sleeve is on the arm.</summary>
+        (Bone, Bone, float) Hang(Vector3 p, Limb limb, float weight)
+        {
+            if (Held != Tool.None) return (LeftHand ? Bone.HandL : Bone.HandR, 0, 0);
+            static float Up(float y, float from, float to) => Mathf.SmoothStep(0, 1, Mathf.Clamp((y - from) / (to - from), 0, 1));
+            int right = p.X < 0 ? 3 : 0;
+            switch (limb)
+            {
+                case Limb.Head: return (Bone.Head, 0, 0);
+                case Limb.Arm:
+                    float elbow = _joints[5].Y, wrist = _joints[6].Y;
+                    if (weight < 1) return (Bone.ArmL + right, Bone.Chest, 1 - weight);
+                    return p.Y > (elbow + wrist) / 2 ? (Bone.ArmL + right, Bone.ForeL + right, 1 - Up(p.Y, elbow - 0.05f, elbow + 0.05f)) : (Bone.ForeL + right, Bone.HandL + right, 1 - Up(p.Y, wrist - 0.03f, wrist + 0.01f));
+                case Limb.Leg:
+                    if (p.Y < 0.3f) return (Bone.ShinL + right, Bone.FootL + right, 1 - Up(p.Y, 0.09f, 0.19f));
+                    return p.Y > 0.72f ? (Bone.ThighL + right, Bone.Hips, 0.5f * Up(p.Y, 0.76f, 0.92f)) : (Bone.ThighL + right, Bone.ShinL + right, 1 - Up(p.Y, 0.44f, 0.56f));
+                default:
+                    if (!Suit && p.Y > 1.46f) return (Bone.Chest, Bone.Head, Up(p.Y, 1.46f, 1.56f));
+                    if (Suit && p.Z < -0.13f) return (Bone.Chest, 0, 0);   // the pack is on the back, all of it
+                    return (Bone.Hips, Bone.Chest, Suit ? Up(p.Y, 1.0f, 1.09f) : Up(p.Y, 0.95f, 1.20f));
+            }
         }
 
         void Tri(int a, int b, int c, Vector3 middle)
@@ -142,6 +193,42 @@ public static partial class Models
     private static readonly float[] Sides = [-1f, 1f];
     private static readonly Color White = Colors.White;
     private static Color Shade(float s) => new(s, s, s);
+
+    // ---- in their hands --------------------------------------------------------------------------------------------------------------------------
+
+    private static readonly Color ToolSteel = new(0.62f, 0.63f, 0.64f), ToolGrip = new(0.12f, 0.12f, 0.13f), ToolBody = new(0.86f, 0.55f, 0.10f), ToolGlass = new(0.30f, 0.62f, 0.72f), ToolWood = new(0.50f, 0.36f, 0.22f);
+
+    /// <summary>Every tool is on the mesh, in the hand as it hangs: fingers down, the thumb forward. The shader folds away all but the one in use.
+    /// A rod in the fist runs along z; what a gun or a drill points at is down.</summary>
+    private static void HandTools(Figure f)
+    {
+        var j = CrewJoints(f.Suit);
+        Vector3 right = j[9].Lerp(j[17], 0.55f), left = j[6].Lerp(j[16], 0.55f);
+        void Part(Vector3 at, Vector3 size, Color c) => f.Box(Skin.Plain, Limb.Arm, (f.LeftHand ? left : right) + at, size, c);
+        f.LeftHand = false;
+        f.Held = Tool.Hammer;
+        Part(new(0, 0, 0.14f), new(0.026f, 0.030f, 0.46f), ToolWood);
+        Part(new(0, -0.02f, 0.37f), new(0.056f, 0.17f, 0.056f), ToolSteel);
+        f.Held = Tool.Drill;
+        Part(new(0, 0, 0.02f), new(0.040f, 0.05f, 0.16f), ToolGrip);
+        Part(new(0, 0, -0.07f), new(0.075f, 0.085f, 0.06f), ToolGrip);   // the battery
+        Part(new(0, -0.07f, 0.10f), new(0.075f, 0.23f, 0.085f), ToolBody);
+        Part(new(0, -0.21f, 0.10f), new(0.045f, 0.06f, 0.045f), ToolGrip);
+        Part(new(0, -0.32f, 0.10f), new(0.014f, 0.18f, 0.014f), ToolSteel);
+        f.Held = Tool.Spanner;
+        Part(new(0, 0, 0.09f), new(0.018f, 0.030f, 0.26f), ToolSteel);
+        Part(new(0, 0, 0.23f), new(0.022f, 0.070f, 0.050f), ToolSteel);
+        f.Held = Tool.Brush;
+        Part(new(0, 0, 0.12f), new(0.024f, 0.024f, 0.34f), ToolGrip);
+        Part(new(0, -0.025f, 0.31f), new(0.15f, 0.065f, 0.05f), ToolBody);
+        f.Held = Tool.Mug;
+        f.Tube(Skin.Plain, Limb.Arm, 8, 2, new Ring(right.X + 0.05f, right.Y - 0.02f, right.Z + 0.00f, 0.036f, 0.036f, ToolBody), new Ring(right.X + 0.05f, right.Y + 0.06f, right.Z + 0.00f, 0.036f, 0.036f, ToolBody));
+        f.LeftHand = true;
+        f.Held = Tool.Tablet;
+        Part(new(-0.030f, -0.05f, 0.02f), new(0.016f, 0.25f, 0.18f), ToolGrip);
+        Part(new(-0.040f, -0.05f, 0.02f), new(0.006f, 0.22f, 0.155f), ToolGlass);
+        f.Held = Tool.None; f.LeftHand = false;
+    }
 
     // ---- the EVA suit --------------------------------------------------------------------------------------------------------------------------
 

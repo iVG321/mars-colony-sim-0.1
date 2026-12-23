@@ -153,12 +153,12 @@ public static class Rooms
         var had = (who.In, who.Place);
         var want = at.Length == 0 ? null : Want(c);
         var room = want != null && s_rooms.TryGetValue(at, out var there) ? there : null;
-        if (who.Place >= 0 && who.In is { } old && !(old == room && old.Places[who.Place].Spot == want)) { old.Holder[who.Place] = -1; who.Place = -1; who.In = null; }
+        if (who.Place >= 0 && who.In is { } old && !(old == room && Fits(old.Places[who.Place].Spot, want))) { old.Holder[who.Place] = -1; who.Place = -1; who.In = null; }
         if (room != null && who.Place < 0)
             for (int k = 0, n = room.Places.Length; k < n; k++)
             {
                 int p = (k + i * 5) % n;   // not everybody at the first table
-                if (room.Places[p].Spot != want || room.Holder[p] >= 0) continue;
+                if (!Fits(room.Places[p].Spot, want) || room.Holder[p] >= 0) continue;
                 room.Holder[p] = i; who.In = room; who.Place = p;
                 break;
             }
@@ -166,6 +166,7 @@ public static class Rooms
         return had != (who.In, who.Place);
     }
 
+    static bool Fits(IndoorSpot spot, IndoorSpot? want) => spot == want || spot == IndoorSpot.Saddle && want == IndoorSpot.Station;
     static IndoorSpot? Want(CrewMemberSnap c) => c.Doing switch
     {
         CrewDoing.Sleeping => IndoorSpot.Bunk,

@@ -78,7 +78,8 @@ public sealed partial class VehicleLayer : Node3D
             if (!_bodies.TryGetValue(v.Id, out var b)) { b = Build(v); AddChild(b.Body); _bodies[v.Id] = b; }
             b.Body.Transform = WorldOf(v, t);
             b.Driver.Visible = v.Aboard && !s.Sites.Any(x => x.State == SiteState.Working && x.VehicleId == v.Id);
-            for (int q = 1; q < v.Seats && !v.Cabin; q++) if (b.Body.GetNodeOrNull<Node3D>($"rider{q}") is { } r) r.Visible = b.Driver.Visible && q <= v.Riders.Length;
+            for (int q = 1; q < v.Seats && !v.Cabin; q++) if (b.Body.GetNodeOrNull<Node3D>($"rider{q}") is { } r) { r.Visible = b.Driver.Visible && q <= v.Riders.Length; Ride(r, q); }
+            Ride(b.Driver, 0);
             if (b.Load != null)
             {
                 // the load heaped in the trailer: grows with what it carries
@@ -135,6 +136,10 @@ public sealed partial class VehicleLayer : Node3D
 
     static StandardMaterial3D? s_lamps;
 
+    /// <summary>What whoever sits in seat q does at this moment: the first one drives (Acting's clock stands still with the game).</summary>
+    static Color Rides(int q) => CrewLayer.InClip(q == 0 ? Motions.Book.Drive : Motions.Book.Sit, Acting.Clock + q * 0.7f, 0.13f + 0.21f * q);
+    static void Ride(Node3D who, int q) { if (who.Visible && who.GetChildCount() > 0 && who.GetChild(0) is MultiMeshInstance3D m) m.Multimesh.SetInstanceCustomData(0, Rides(q)); }
+
     /// <summary>A rover's nodes: its body and lamps (Models.Rover), whoever sits in it, and what lies in its trailer. The wheels are drawn apart.</summary>
     static (Node3D, Node3D, Node3D?, Node3D?) Build(VehicleSnap v)
     {
@@ -151,7 +156,7 @@ public sealed partial class VehicleLayer : Node3D
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = Models.Models.CrewFigure(suit: true, detail: true), InstanceCount = 1 };
             mm.SetInstanceTransform(0, new Transform3D(new Basis(Vector3.Up, Mathf.Pi / 2), model.Seats[q]));
             mm.SetInstanceColor(0, Models.ViewStyle.SuitBand[(v.Id.Length + q * 3) % Models.ViewStyle.SuitBand.Length]);
-            mm.SetInstanceCustomData(0, new Color(0, 2, 0, 0.13f + 0.21f * q));   // seated (crew.gdshader)
+            mm.SetInstanceCustomData(0, Rides(q));
             who.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = CrewLayer.Figure(suit: true, detail: true) });
             root.AddChild(who);
         }

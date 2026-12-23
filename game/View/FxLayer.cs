@@ -107,11 +107,8 @@ public sealed partial class FxLayer : Node3D
                 for (int i = 0; i < s.Colonists.Count && i < crew.Drawn.Length && made < 24; i++)
                 {
                     var c = s.Colonists[i];
-                    if (c.Doing is not (CrewDoing.Building or CrewDoing.Repairing) || t < c.T1 || crew.Drawn[i].DistanceSquaredTo(focus) > reach2 * 0.4f) continue;
-                    // a weld burns a few seconds, then they shift
-                    if (Mathf.PosMod((float)(Time.GetTicksMsec() / 1000.0) + i * 2.7f, 6f) > 3.2f) continue;
-                    var place = CrewLayer.Place(c, t, buildings.IndoorFloorY);
-                    var at = place.Origin + place.Basis.Z.Normalized() * 0.55f + new Vector3(0, 1.0f, 0);
+                    if (i >= crew.Sparks.Length || !crew.Sparks[i] || t < c.T1 || crew.Drawn[i].DistanceSquaredTo(focus) > reach2 * 0.4f) continue;   // only while the tool in their hand throws them
+                    var at = crew.Grip[i] + CrewLayer.Place(c, t, buildings.IndoorFloorY).Basis.Z.Normalized() * 0.42f;
                     Add(What.Spark, at, Vector3.Zero, 0.09f, R(0.10f, 0.22f), 0, 1f);
                     for (int k = 0; k < 3; k++) Add(What.Spark, at, new Vector3(R(-1.2f, 1.2f), R(0.2f, 1.9f), R(-1.2f, 1.2f)), R(0.35f, 0.8f), R(0.016f, 0.03f), 0, 1f);
                     made += 4;
