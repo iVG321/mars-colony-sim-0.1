@@ -27,7 +27,11 @@
     "drill":      { "files": ["drill.ogg"], "bus": "world", "db": -19.4, "loop": true },
     "rotor":      { "files": ["rotor.ogg"], "bus": "world", "db": -17, "loop": true },
     "grow":       { "files": ["grow.ogg"], "bus": "world", "db": -16, "loop": true },
-    "workshop":   { "files": ["workshop.ogg"], "bus": "world", "db": -19, "loop": true },
+    "bench_machine": { "files": ["bench_machine_1.ogg", "bench_machine_2.ogg", "bench_machine_3.ogg"], "bus": "world", "db": -16.5, "jitter": 0.03 },
+    "bench_rummage": { "files": ["bench_rummage_1.ogg", "bench_rummage_2.ogg", "bench_rummage_3.ogg"], "bus": "world", "db": -14, "jitter": 0.03 },
+    "bench_hammer": { "files": ["bench_hammer_1.ogg", "bench_hammer_2.ogg", "bench_hammer_3.ogg", "bench_hammer_4.ogg", "bench_hammer_5.ogg"], "bus": "world", "db": -12.5, "jitter": 0.03 },
+    "bench_scrape": { "files": ["bench_scrape_1.ogg", "bench_scrape_2.ogg", "bench_scrape_3.ogg", "bench_scrape_4.ogg"], "bus": "world", "db": -14, "jitter": 0.03 },
+    "bench_ratchet": { "files": ["site_ratchet_1.ogg", "site_ratchet_2.ogg", "site_ratchet_3.ogg", "site_ratchet_4.ogg", "site_ratchet_5.ogg"], "bus": "world", "db": -12, "jitter": 0.03 },
     "rover":      { "files": ["rover.wav"], "bus": "world", "db": -17, "loop": true, "slow_pitch": 0.6, "swing_s": 1.5 },
     "leak":       { "files": ["leak.ogg"], "bus": "world", "db": -19.9, "loop": true },
 
@@ -36,14 +40,14 @@
     "site_drill":    { "files": ["site_drill_1.ogg", "site_drill_2.ogg", "site_drill_3.ogg", "site_drill_4.ogg", "site_drill_5.ogg", "site_drill_6.ogg", "site_drill_7.ogg"], "bus": "world", "db": -13, "jitter": 0.03 },
     "site_ratchet":  { "files": ["site_ratchet_1.ogg", "site_ratchet_2.ogg", "site_ratchet_3.ogg", "site_ratchet_4.ogg", "site_ratchet_5.ogg"], "bus": "world", "db": -10, "jitter": 0.03 },
 
-    "lock_out":   { "files": ["lock_out_1.ogg", "lock_out_2.ogg"], "bus": "world", "db": -22.2, "jitter": 0.04, "gap_s": 2.5 },
-    "lock_in":    { "files": ["lock_in_1.ogg", "lock_in_2.ogg"], "bus": "world", "db": -23.2, "jitter": 0.04, "gap_s": 2.5 },
+    "lock_out":   { "files": ["lock_out_1.ogg", "lock_out_2.ogg", "lock_out_3.ogg", "lock_out_4.ogg"], "bus": "world", "db": -20.5, "jitter": 0.04, "gap_s": 2.5 },
+    "lock_in":    { "files": ["lock_in_1.ogg", "lock_in_2.ogg", "lock_in_3.ogg", "lock_in_4.ogg"], "bus": "world", "db": -16, "jitter": 0.04, "gap_s": 2.5 },
     "boot_dust":  { "files": ["boot_dust_1.ogg", "boot_dust_2.ogg", "boot_dust_3.ogg", "boot_dust_4.ogg", "boot_dust_5.ogg"], "bus": "world", "db": -31.6, "jitter": 0.08 },
     "boot_deck":  { "files": ["boot_deck_1.ogg", "boot_deck_2.ogg", "boot_deck_3.ogg", "boot_deck_4.ogg", "boot_deck_5.ogg"], "bus": "world", "db": -28.2, "jitter": 0.08 },
     "spin_down":  { "files": ["spin_down.ogg"], "bus": "world", "db": -15, "jitter": 0.06, "gap_s": 5 },
     "spin_up":    { "files": ["spin_up.ogg"], "bus": "world", "db": -18, "jitter": 0.06, "gap_s": 5 },
     "built":      { "files": ["built.ogg"], "bus": "world", "db": -21.9, "jitter": 0.02, "gap_s": 4 },
-    "broke":      { "files": ["broke.ogg"], "bus": "world", "db": -20.9, "jitter": 0.05, "gap_s": 6 },
+    "broke":      { "files": ["broke_1.ogg", "broke_2.ogg", "broke_3.ogg", "broke_4.ogg", "broke_5.ogg"], "bus": "world", "db": -19, "jitter": 0.04, "gap_s": 6 },
     "puncture":   { "files": ["puncture.ogg"], "bus": "world", "db": -16.9, "gap_s": 3 },
     "landing":    { "files": ["landing.ogg"], "bus": "world", "db": -24, "gap_s": 15, "lead_s": 6.05 },
     "drop":       { "files": ["drop.ogg"], "bus": "world", "db": -16, "gap_s": 4 },
@@ -56,7 +60,7 @@
     "death":      { "files": ["death.ogg"], "bus": "signals", "db": -27.1, "gap_s": 5 },
 
     "click":      { "files": ["click_1.ogg", "click_2.ogg", "click_3.ogg", "click_4.ogg"], "bus": "interface", "db": -8, "jitter": 0.04, "gap_s": 0.04 },
-    "place":      { "files": ["place.ogg"], "bus": "interface", "db": -6, "jitter": 0.05, "gap_s": 0.05 },
+    "place":      { "files": ["place_1.ogg", "place_2.ogg", "place_3.ogg", "place_4.ogg", "place_5.ogg"], "bus": "interface", "db": -10.9, "jitter": 0.05, "gap_s": 0.05 },
     "refuse":     { "files": ["refuse.ogg"], "bus": "interface", "db": -8, "gap_s": 0.2 },
     "pause":      { "files": ["pause.ogg"], "bus": "interface", "db": -7, "gap_s": 0.1 },
     "run":        { "files": ["run.ogg"], "bus": "interface", "db": -7, "gap_s": 0.1 }
@@ -68,9 +72,9 @@
     "wind":     { "name": "Calm wind", "tip": "The wind on a day without a storm", "sounds": ["wind"], "play": [["wind", 30, "outside"]] },
     "storm":    { "name": "Dust storm", "tip": "The wind and the dust of a full storm", "sounds": ["storm"], "play": [["storm", 30, "outside"]] },
     "room":     { "name": "Room hum", "tip": "The hum of a powered room, with the camera close", "sounds": ["room"], "play": [["room", 30, "inside"]] },
-    "machines": { "name": "Machines", "tip": "Fans, pumps, compressors, reactors, drills, workshops, and their starting and stopping", "sounds": ["fan", "pump", "compressor", "reactor", "furnace", "drill", "rotor", "grow", "workshop", "spin_down", "spin_up"],
-                  "play": [["fan", 4, "inside"], ["pump", 4, "inside"], ["compressor", 4, "inside"], ["reactor", 4, "outside"], ["drill", 4, "outside"], ["workshop", 4, "inside"], ["spin_down", 3, "inside"]] },
-    "sites":    { "name": "Building sites", "tip": "Hammer, drill, ratchet and dragged metal where your crew build", "sounds": ["site_hammer", "site_drag", "site_drill", "site_ratchet"],
+    "machines": { "name": "Machines", "tip": "Fans, pumps, compressors, reactors, drills, workshops, and their starting and stopping", "sounds": ["fan", "pump", "compressor", "reactor", "furnace", "drill", "rotor", "grow", "bench_machine", "bench_rummage", "bench_hammer", "bench_scrape", "bench_ratchet", "spin_down", "spin_up"],
+                  "play": [["fan", 4, "inside"], ["pump", 4, "inside"], ["compressor", 4, "inside"], ["reactor", 4, "outside"], ["drill", 4, "outside"], ["bench_rummage", 3, "inside"], ["bench_machine", 5, "inside"], ["bench_hammer", 3, "inside"], ["spin_down", 3, "inside"]] },
+    "sites":    { "name": "Building sites", "tip": "Hammer, drill, ratchet and dragged metal where your crew build and mend", "sounds": ["site_hammer", "site_drag", "site_drill", "site_ratchet"],
                   "play": [["site_hammer", 3.5, "outside"], ["site_drag", 3.5, "outside"], ["site_drill", 5.5, "outside"], ["site_ratchet", 3, "outside"]] },
     "rovers":   { "name": "Rovers", "tip": "Rovers and other vehicles under way", "sounds": ["rover"], "play": [["rover", 30, "outside"]] },
     "ships":    { "name": "Ships landing", "tip": "A lander coming down, and its cargo set on the ground", "sounds": ["landing", "drop"], "play": [["landing", 10, "anywhere"], ["drop", 2, "anywhere"]] },
@@ -81,7 +85,7 @@
     "warnings": { "name": "HALE-9: warnings", "tip": "Warnings and alarms (the plucked metal)", "sounds": ["warning", "alarm"], "play": [["warning", 3.5, "anywhere"], ["alarm", 4, "anywhere"]] }
   },
 
-  "_buildings": "The loop each building kind makes while it runs (a building left out makes none: a panel, a battery, a tank). A site with crew at work on it is heard by its site_work; a hole in a hull makes 'hole'; every vehicle under way makes 'vehicle' unless its kind is named in vehicles.",
+  "_buildings": "The loop each building kind makes while it runs (a building left out makes none: a panel, a battery, a tank). A site with crew at work on it is heard by its work, and so are repairs and workshops (work); a hole in a hull makes 'hole'; every vehicle under way makes 'vehicle' unless its kind is named in vehicles.",
   "buildings": {
     "base_t1": "fan", "base_t2": "fan", "base_t3": "fan",
     "crew_quarters": "fan", "habitat_inflatable": "fan", "habitat_vault": "fan", "habitat_gallery": "fan", "habitat_complex": "fan",
@@ -91,15 +95,18 @@
     "grow_module": "grow", "greenhouse": "grow", "grow_bay": "grow", "farm_hall": "grow", "algae_tanks": "grow", "protein_plant": "pump", "food_works": "pump",
     "regolith_digger": "drill", "ice_drill": "drill", "dig_site": "drill",
     "smelter": "furnace", "brick_press": "furnace", "soil_oven": "furnace",
-    "workshop": "workshop", "metal_shop": "workshop", "supply_works": "workshop", "polymer_plant": "compressor", "polymer_works": "compressor",
+    "polymer_plant": "compressor", "polymer_works": "compressor",
     "ice_melter": "pump", "ice_well": "pump", "ice_pipeline": "pump", "water_recycler": "pump", "water_works": "pump",
     "kilopower": "reactor", "kilopower_small": "reactor", "surface_reactor": "reactor", "fission_plant": "reactor",
     "wind_turbine": "rotor", "wind_turbine_tall": "rotor", "wind_plant": "rotor"
   },
-  "_site_work": "What is heard of a site while crew work on it: one job after another, each a recording, with real pauses. jobs: how often a job comes up at the start of the work (early) and at its end (late), against the others. again: how likely the same job is right after itself (1: as any other). pause_s: the pause after a job, drawn between the two; busy: with n at work it all comes n^busy times as often. level_db: how far the level wanders. apart_s: no two sites start a job closer together than this. most: jobs heard at once, however many sites there are. Fast time makes the pauses longer (fast_gap), never the jobs faster.",
-  "site_work": {
-    "jobs": { "site_hammer": { "early": 4, "late": 1 }, "site_drag": { "early": 2.5, "late": 0.4 }, "site_drill": { "early": 0.8, "late": 3.5 }, "site_ratchet": { "early": 0.4, "late": 3 } },
-    "again": 0.3, "pause_s": [4, 14], "busy": 0.6, "level_db": 2.5, "apart_s": 0.4, "most": 3
+  "_work": "People at work: one job after another, each a recording drawn at random, with real pauses. site: a building site; repair: a worn machine being mended; a set with buildings: those kinds while they run. jobs: how often a job comes up against the others, [at the start of the work, at its end]. again: how likely the same job is right after itself (1: as any other). pause_s: the pause after a job, drawn between the two; busy: with n at work it all comes n^busy times as often. level_db: how far the level wanders; db: on top of the sounds' own. apart_s: no two places start a job closer together than this. most: jobs heard at once, however many places there are. Fast time makes the pauses longer (fast_gap), never the jobs faster.",
+  "work": {
+    "apart_s": 0.4, "most": 3,
+    "site":     { "jobs": { "site_hammer": [4, 1], "site_drag": [2.5, 0.4], "site_drill": [0.8, 3.5], "site_ratchet": [0.4, 3] }, "again": 0.3, "pause_s": [4, 14], "busy": 0.6, "level_db": 2.5 },
+    "repair":   { "jobs": { "site_ratchet": [4, 3], "site_drill": [1.5, 1], "site_hammer": [0.6, 1.5] }, "again": 0.4, "pause_s": [4, 12], "busy": 0.6, "level_db": 2.5, "db": -4 },
+    "workshop": { "jobs": { "bench_machine": [2, 2], "bench_rummage": [3, 3], "bench_hammer": [2.5, 2.5], "bench_scrape": [2.5, 2.5], "bench_ratchet": [2, 2] }, "again": 0.3, "pause_s": [2, 8], "busy": 0.5, "level_db": 2.5,
+                  "buildings": ["workshop", "metal_shop", "supply_works"] }
   },
   "hole": "leak",
   "vehicle": "rover",
