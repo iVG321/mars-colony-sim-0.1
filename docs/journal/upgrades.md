@@ -72,7 +72,7 @@ Hint bot, sols 130-400. "Quiet" is every gap of over 20 sols with nothing presse
 - `tools/gate.ps1` passes. The runner's `upgrades:` report line and a goal's note were added after it; they built and ran.
 - Sol 400, nobody dead: normal seeds 1-6, tight seeds 1-3. HALE-9 offers only five of the twelve in those, so the other seven were ordered by hand on normal seeds 1, 2, 5, 6: nobody dead.
 - 1000 crew, 3000 ticks, four runs each in turn: 1.051-1.073 ms/tick on main, 1.051-1.072 here.
-- Saves: loaded equal to the unsaved run, with upgrades fitted, half fitted and coming out. Save format 32.
+- Saves: loaded equal to the unsaved run, with upgrades fitted, half fitted and coming out. Save format 32 on the branch, 34 once merged after the photo album (33).
 - `--fit SOL,BUILDING OR KIND,UPGRADE[,off]` and `--night` order these headless. No new tests.
 
 ## Open
