@@ -108,7 +108,7 @@
   },
   "greenhouse": {
     "header": {
-      "name": "Greenhouse",
+      "name": "Greenhouse", "slots": 2,
       "footprint": [
         8,
         5
@@ -207,7 +207,7 @@
   },
   "grow_bay": {
     "header": {
-      "name": "Grow bay",
+      "name": "Grow bay", "slots": 2,
       "footprint": [
         8,
         9
@@ -306,7 +306,7 @@
   },
   "farm_hall": {
     "header": {
-      "name": "Farm hall",
+      "name": "Farm hall", "slots": 3,
       "footprint": [
         24,
         20

@@ -116,6 +116,12 @@ public static class Program
                     manifest.Add((double.Parse(a[0], Inv), new StaffOrder(a[1], int.Parse(a[2], Inv))));
                     break;
                 }
+                case "--fit": // sol,building id or kind (its first one standing),upgrade[,off]: fit an upgrade there at that sol, or take it out
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new FitOrder(a[1], a[2], a.Length < 4 || a[3] != "off")));
+                    break;
+                }
                 case "--lab": // sol,job: give the science lab a job at that sol (node:<id> researches a tech map node, exp:<id> runs an experiment, "" cancels)
                 {
                     var a = args[++i].Split(',');
@@ -175,6 +181,7 @@ public static class Program
                 if (!cost.Through || !cost.BeforeDark) { Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Verb}: route card says no ({(cost.Through ? "not back before dark" : "blocked")})"); continue; }
                 host.Order(new VehicleRouteOrder(vid, VehicleRouteOrder.Encode(loop)));
             }
+            else if (press.StartsWith("fit:", StringComparison.Ordinal) && press.Split(':') is { Length: 3 } fit) host.Order(new FitOrder(fit[1], fit[2], true));
             else continue;
             host.ApplyOrders();
             Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Title} ({h.Tone}) -> {h.Verb}");
@@ -291,6 +298,8 @@ public static class Program
                     due = lost with { BuildingId = first.Id };
                 if (due is StaffOrder ask && host.Snapshot().Buildings is var some && !some.Any(b => b.Id == ask.BuildingId) && some.FirstOrDefault(b => b.Kind == ask.BuildingId && b.Work == null) is { } works)
                     due = ask with { BuildingId = works.Id };
+                if (due is FitOrder put && host.Snapshot().Buildings is var those && !those.Any(b => b.Id == put.BuildingId) && those.FirstOrDefault(b => b.Kind == put.BuildingId && b.Work == null) is { } fitTo)
+                    due = put with { BuildingId = fitTo.Id };
                 host.Order(due);
             }
             long stepT0 = Stopwatch.GetTimestamp();

@@ -1,0 +1,134 @@
+{
+  "_note": "Building upgrades (12-23): Mars-made parts the crew carry to a standing building and fit. scope building: a trade on one building, in one of its slots (header slots), and it comes out again. scope kind: fitted once, at any building of the kind, and then all of them have it, with no price beyond its parts. EVERY NUMBER HERE IS CLAUDE'S SUGGESTION, not sourced and not Ivo's: the old game had only in-place steps (oxygen plant, scrubber, battery, base), whose size (30-80 kg of steel, 6-12 crew-hours) these follow. The words on the card take their numbers from times / add / shift, so they cannot drift from what happens. data/FORMAT.md, 'upgrades.json'.",
+  "upgrades": {
+    "hard_drive": {
+      "label": "Hard drive", "scope": "building", "group": "gears", "unlock": "tune",
+      "fits": ["smelter", "workshop", "metal_shop", "brick_press", "polymer_plant", "polymer_works", "regolith_digger", "ice_drill"],
+      "blurb": "Bigger motors and a hotter feed: more out of the same crew, for more power and more repairs.",
+      "build_cost": { "parts_kg": 30, "steel_kg": 20, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
+      "gives": [ { "part": "converter", "times": { "flow": 1.4 }, "says": "made in an hour" } ],
+      "costs": [ { "part": "converter", "times": { "power": 1.8 }, "says": "power" }, { "part": "wear", "times": { "life_run_h": 0.6 }, "says": "running hours between repairs" } ],
+      "helps": ["steel"], "not_in": ["power", "spares"],
+      "hale": "The {building} sets the pace here, and the pace is a stroll. Bigger motors would fix that. The power bill will notice.",
+      "status": "lever", "note": "Suggestion. Per kg made: 29% more power, 19% more spares, 29% less crew time"
+    },
+    "easy_gears": {
+      "label": "Easy gears", "scope": "building", "group": "gears", "unlock": "tune",
+      "fits": ["smelter", "workshop", "metal_shop", "brick_press", "polymer_plant", "polymer_works", "regolith_digger", "ice_drill"],
+      "blurb": "Geared down and running cool: it lasts, and it takes its time.",
+      "build_cost": { "parts_kg": 25, "crew_hours": 6, "crew": 2, "power_kw": 0.5 },
+      "gives": [ { "part": "wear", "times": { "life_run_h": 2.2 }, "says": "running hours between repairs" }, { "part": "converter", "times": { "power": 0.7 }, "says": "power" } ],
+      "costs": [ { "part": "converter", "times": { "flow": 0.8 }, "says": "made in an hour" } ],
+      "helps": ["wear"], "not_in": ["steel"],
+      "hale": "The {building} breaks so often that I keep the form filled in. Slower gears would end our correspondence.",
+      "status": "lever", "note": "Suggestion. Per kg made: 13% less power, 43% fewer spares, 25% more crew time"
+    },
+    "loading_arm": {
+      "label": "Loading arm", "scope": "building", "unlock": "tune",
+      "fits": ["smelter", "workshop", "metal_shop", "brick_press", "polymer_plant", "polymer_works", "water_works"],
+      "blurb": "A steel arm feeds the machine: one worker fewer for the same work, and one more thing to break.",
+      "build_cost": { "parts_kg": 40, "steel_kg": 40, "crew_hours": 12, "crew": 2, "power_kw": 0.5 },
+      "gives": [ { "part": "work_seat", "of": "operate", "add": { "seats": -1 }, "says": "worker to run it flat out" } ],
+      "costs": [ { "put": { "part": "converter", "name": "Loading arm", "law": "fixed", "min_load": 1, "in": { "power_kw": 0.8 }, "out": {} }, "says": "+0.8 kW for the arm" }, { "part": "wear", "times": { "spares_kg": 1.5 }, "says": "spares in every repair" } ],
+      "helps": ["hands"], "not_in": ["power"],
+      "hale": "I count more seats than people to sit in them. An arm at the {building} would take one, and it never asks what is for dinner.",
+      "status": "lever", "note": "Suggestion"
+    },
+    "furnace_hood": {
+      "label": "Furnace hood", "scope": "building", "unlock": "tune",
+      "fits": ["smelter", "brick_press"],
+      "blurb": "Brick and foil round the hot end: the heat stays in, and every repair starts with taking it apart.",
+      "build_cost": { "parts_kg": 20, "bricks_kg": 150, "crew_hours": 10, "crew": 2, "power_kw": 0.5 },
+      "gives": [ { "part": "converter", "times": { "power": 0.7 }, "says": "power" } ],
+      "costs": [ { "part": "wear", "times": { "repair_h": 2 }, "says": "work in every repair" }, { "part": "wear", "times": { "spares_kg": 1.5 }, "says": "spares in every repair" } ],
+      "helps": ["power"], "not_in": ["spares"],
+      "hale": "The {building} is heating Mars. Mars is not getting any warmer. A hood would keep that heat where we pay for it.",
+      "status": "lever", "note": "Suggestion"
+    },
+    "brine_still": {
+      "label": "Brine still", "scope": "building", "unlock": "tune",
+      "fits": ["water_recycler", "base_t1", "base_t2", "base_t3"],
+      "blurb": "Dries the brine the recycler throws out and takes most of its water back.",
+      "build_cost": { "parts_kg": 30, "polymer_kg": 5, "crew_hours": 8, "crew": 1, "power_kw": 0.3 },
+      "gives": [ { "part": "converter", "of": "Water recycler", "shift": { "from": "vent_brine", "to": "water_clean", "share": 0.6 }, "says": "of the lost brine back as clean water" } ],
+      "costs": [ { "part": "converter", "of": "Water recycler", "times": { "power": 1.5 }, "says": "recycler power" }, { "part": "wear", "of": "Water recycler", "times": { "life_run_h": 0.75 }, "says": "running hours between its repairs" } ],
+      "helps": ["water"], "not_in": ["power", "spares"],
+      "hale": "We pour brine on the ground every sol. Mars has not once said thank you. A still would get most of the water out of it first.",
+      "status": "lever", "note": "Suggestion. Recovery 93.5% to 97.4%: the ISS reaches 98% with its brine processor (NASA, 2023), so it stays under what is real"
+    },
+    "bunk_stack": {
+      "label": "Stacked bunks", "scope": "building", "group": "cabin", "unlock": "tune",
+      "fits": ["crew_quarters", "habitat_inflatable", "habitat_vault", "base_t1", "base_t2", "base_t3"],
+      "blurb": "A second row of bunks over the first. Everyone gets a bed and nobody gets a wall.",
+      "build_cost": { "parts_kg": 30, "polymer_kg": 10, "crew_hours": 8, "crew": 2, "power_kw": 0.2 },
+      "gives": [ { "part": "place", "of": "sleep", "times": { "seats": 1.5 }, "says": "bunks" } ],
+      "costs": [ { "part": "place", "of": "sleep", "add": { "room_m3": -20 }, "says": "m³ to live in, shared by more people" }, { "part": "place", "of": "sleep", "times": { "power_kw": 1.5 }, "says": "cabin power" } ],
+      "helps": ["bunks"], "not_in": [],
+      "hale": "More people are coming than we have beds for. Bunks stack. So do people, mostly, though they write home about it.",
+      "status": "lever", "note": "Suggestion. The air plant stays as it was, so more sleepers lean on the colony's scrubbers"
+    },
+    "second_liner": {
+      "label": "Second liner", "scope": "building", "group": "cabin", "unlock": "tune",
+      "fits": ["crew_quarters", "habitat_inflatable", "habitat_vault", "base_t1", "base_t2", "base_t3"],
+      "blurb": "Another wall inside the wall. Warmer nights in a smaller room.",
+      "build_cost": { "parts_kg": 20, "polymer_kg": 25, "crew_hours": 10, "crew": 2, "power_kw": 0.2 },
+      "gives": [ { "part": "heat", "times": { "wall_u": 0.6 }, "says": "heat lost through the walls" } ],
+      "costs": [ { "part": "place", "of": "sleep", "add": { "room_m3": -25 }, "says": "m³ to live in" } ],
+      "helps": ["power"], "not_in": ["bunks"],
+      "hale": "The {building} leaks heat all night, and the battery pays. A second liner would settle most of that argument, and take a slice of the living room.",
+      "status": "lever", "note": "Suggestion. wall_u 0.15 to 0.09 W/m2K"
+    },
+    "bright_lamps": {
+      "label": "Bright lamps", "scope": "building", "unlock": "tune",
+      "fits": ["greenhouse", "grow_bay", "farm_hall"],
+      "blurb": "Lamps for the hours the sun does not cover: more food, for a lot of power and another pair of hands.",
+      "build_cost": { "parts_kg": 35, "polymer_kg": 5, "crew_hours": 8, "crew": 2, "power_kw": 0.3 },
+      "gives": [ { "part": "converter", "of": "Fill lights", "times": { "ppfd_umol": 1.6 }, "says": "lamp light on the crop" } ],
+      "costs": [ { "shows": 1.6, "says": "lamp power" }, { "part": "work_seat", "of": "operate", "add": { "seats": 1 }, "says": "worker to tend it" } ],
+      "helps": ["food"], "not_in": ["power"],
+      "hale": "The crop does nothing at night. I respect that, but the food store does not. Brighter lamps in the {building} would have a word with it.",
+      "status": "lever", "note": "Suggestion. The lamps' power follows their light (data/buildings/food.json led_efficacy)"
+    },
+    "reactor_watch": {
+      "label": "Manned control", "scope": "building", "unlock": "tune",
+      "fits": ["kilopower", "surface_reactor"],
+      "blurb": "Wider control margins and a longer radiator, with a desk beside it. It wants somebody at the desk.",
+      "build_cost": { "parts_kg": 60, "steel_kg": 80, "crew_hours": 16, "crew": 2, "power_kw": 0.5 },
+      "gives": [ { "part": "generator", "times": { "rated_kw": 1.25 }, "says": "power while it is looked after" }, { "part": "heat", "times": { "radiator_m2": 1.25 }, "says": "radiator to match" } ],
+      "costs": [ { "put": { "part": "work_seat", "serves": "operate", "seats": 1, "empty_run": 0.75 }, "says": "1 worker at the desk, or it falls under what it gave before" } ],
+      "helps": ["power"], "not_in": ["hands"],
+      "hale": "The {building} is being modest. With somebody at a desk beside it, it would give a quarter more. Without, it sulks.",
+      "status": "lever", "note": "Suggestion. Nobody there: 1.25 x 0.75 = 94% of what it gave before"
+    },
+    "dust_film": {
+      "label": "Dust-shedding film", "scope": "kind", "unlock": "fine",
+      "fits": ["solar_tile", "regolith_panel", "solar_array"],
+      "blurb": "A film with a charge on it. Dust lands, thinks again and leaves.",
+      "build_cost": { "parts_kg": 60, "polymer_kg": 40, "crew_hours": 16, "crew": 2, "power_kw": 0.3 },
+      "gives": [ { "part": "generator", "times": { "dust_loss_per_sol": 0.4 }, "says": "dust settling on every panel" } ],
+      "helps": ["power", "dust"], "not_in": [],
+      "hale": "I have watched highly trained people sweep solar panels for a long time now. There is a film for that.",
+      "status": "lever", "note": "Suggestion. The principle is real: electrodynamic dust shields were tested on the Moon in 2025 (Blue Ghost)"
+    },
+    "deep_beds": {
+      "label": "Deep scrubber beds", "scope": "kind", "unlock": "fine",
+      "fits": ["base_t1", "base_t2", "base_t3", "crew_quarters", "habitat_inflatable", "habitat_vault", "habitat_gallery", "habitat_complex", "amine_scrubber", "air_plant"],
+      "blurb": "Better sorbent, packed deeper, in every CO₂ scrubber: they run longer between repairs.",
+      "build_cost": { "parts_kg": 80, "polymer_kg": 40, "crew_hours": 16, "crew": 2, "power_kw": 0.3 },
+      "gives": [ { "part": "wear", "of": ["CO2 scrubber rack", "Amine beds", "Amine plant"], "times": { "life_run_h": 1.6 }, "says": "running hours between scrubber repairs" } ],
+      "helps": ["spares", "wear"], "not_in": [],
+      "hale": "Every scrubber here wants a new bed at the worst possible moment. Deeper ones would want it less often. Still at the worst moment.",
+      "status": "lever", "note": "Suggestion"
+    },
+    "quick_seals": {
+      "label": "Quick seals", "scope": "kind", "unlock": "fine",
+      "fits": ["airlock", "airlock_mars"],
+      "blurb": "Seals that close the first time: every trip through every airlock is shorter.",
+      "build_cost": { "parts_kg": 50, "polymer_kg": 20, "crew_hours": 12, "crew": 2, "power_kw": 0.3 },
+      "gives": [ { "part": "special", "times": { "cycle_min": 0.6 }, "says": "time in the lock" } ],
+      "helps": ["queue"], "not_in": [],
+      "hale": "There is a queue at the airlock. A queue, on a planet with nobody on it. Quicker seals would help.",
+      "status": "lever", "note": "Suggestion. 5 minutes to 3 a cycle"
+    }
+  }
+}

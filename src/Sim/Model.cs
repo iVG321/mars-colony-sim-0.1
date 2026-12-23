@@ -200,6 +200,11 @@ internal sealed class Model
     public readonly int ResPatch;         // the patch kit resource (events.json hull_strikes), -1 with none
     public readonly int[] SiteKitPad, SiteKitDemand; // per site: the building that holds the patch kits, and the ask of whoever fetches one
     public readonly double[] BFlareShare; // per building: the share of a solar flare's dose that gets in (1 in the open)
+    /// <summary>Each building as it is with its upgrades, those upgrades, and the ones every building of a kind has.</summary>
+    public readonly BuildingDef[] BDef;
+    public readonly string[][] BFits;
+    public readonly IReadOnlyList<string> UpgradesAll;
+    public readonly double[] BRoomM3;     // per building: what the people in it have to live in (m3): its air less what stands in the way (a sleep place's room_m3)
     public readonly double[] BVolumeM3;   // per building: the room's air (m3), 0 outdoors
     public readonly double[] BDoseMsvYr;   // per building: the GCR dose inside (mSv a year)
     public readonly double OpenDoseMsvYr;  // the open ground's (a suited colonist outside)
@@ -260,8 +265,9 @@ internal sealed class Model
     public readonly double CrewO2, CrewWater, CrewFood, CrewCo2FromFood, CrewMetabolicWater, CrewSolids;
 
     /// <param name="keepVents">The vent labels of the model this one replaces, kept first and in order: the ledger's columns outlive the converters.</param>
-    public Model(GameData data, SitePlan plan, IReadOnlyList<LayoutEntry> layout, IReadOnlyList<string>? keepVents = null, double[]? oldPads = null)
+    public Model(GameData data, SitePlan plan, IReadOnlyList<LayoutEntry> layout, IReadOnlyList<string>? keepVents = null, double[]? oldPads = null, IReadOnlyList<string>? upgrades = null)
     {
+        UpgradesAll = upgrades ?? Array.Empty<string>();
         Data = data; Spine = data.Spine; Bands = Spine.Bands.Length; Sites = plan;
         Dt = data.Law("tick"); SolS = data.Law("sol_length"); DayS = data.Law("earth_day"); YearS = data.Law("earth_year");
 
@@ -389,19 +395,20 @@ internal sealed class Model
         var plB = new List<int>(); var plJ = new List<double>(); var plW = new List<double>(); var plM = new List<double>(); var plS = new List<double>();
         var cPool = new List<int>(); var cKeeps = new List<bool>();
         int groundN = plan.Ground.Length;
+        var bDef = new List<BuildingDef>(); var bFits = new List<string[]>();
         for (int entry = 0; entry < layout.Count; entry++)
         {
             var pb = layout[entry];
             {
                 int s = pb.Site;
-                var def = data.Buildings.TryGetValue(pb.Kind, out var dd) ? dd : throw new DataException($"unknown building kind '{pb.Kind}'");
+                var def = data.Building(pb.Kind, pb.FitList, UpgradesAll);   // with its upgrades on (Data/Upgrades.cs)
                 int b = bId.Count;
                 bool field = def.OwnGrid || pb.Field.Length > 0, own = field && pb.State == LayoutEntry.Standing;
                 int NetOf(int r) => own ? ownNet[(GroupOf(pb), r)] : SiteNet[s, r];
                 bField.Add(field); bFieldOf.Add(pb.Field);
                 int famBand = Spine.BandIndex(Spine.FamilyBand[def.Family]);
                 bool standing = pb.State == LayoutEntry.Standing;
-                bId.Add(pb.Id); bKind.Add(def.Id); bName.Add(def.Name); bSite.Add(s); bBand.Add(standing ? famBand : construction);
+                bId.Add(pb.Id); bKind.Add(def.Id); bDef.Add(def); bFits.Add(pb.FitList); bName.Add(def.Name); bSite.Add(s); bBand.Add(standing ? famBand : construction);
                 bState.Add(pb.State);
                 bX.Add(pb.X); bY.Add(pb.Y); bRot.Add(pb.Rot);
                 var (hx, hy) = Placement.Half(def, pb.Rot);
@@ -746,10 +753,11 @@ internal sealed class Model
                 best = g; bestFull = full; bestGap = gap;
             }
             if (best < 0) continue;
-            gRadW[best] += shed; GPanels[best] += Math.Max(1, (int)Math.Round(shed / one.GetValueOrDefault(serves, shed)));   // a field counts as the panels it stands for BCools[pb] = gB[best];
+            gRadW[best] += shed; GPanels[best] += Math.Max(1, (int)Math.Round(shed / one.GetValueOrDefault(serves, shed)));   // a field counts as the panels it stands for
+            BCools[pb] = gB[best];
         }
 
-        BId = bId.ToArray(); BKind = bKind.ToArray(); BName = bName.ToArray(); BSite = bSite.ToArray(); BBand = bBand.ToArray(); BVolume = bVol.ToArray();
+        BId = bId.ToArray(); BKind = bKind.ToArray(); BDef = bDef.ToArray(); BFits = bFits.ToArray(); BName = bName.ToArray(); BSite = bSite.ToArray(); BBand = bBand.ToArray(); BVolume = bVol.ToArray();
         GThermalRatio = gTr.ToArray(); GRadiatorW = gRadW.ToArray(); GCleanS = gClean.ToArray(); GWear = gWear.ToArray(); CWear = cWear.ToArray(); CHeatShare = cHeat.ToArray(); CLight = cLight.ToArray(); CLightK = cLightK.ToArray(); CLab = cLab.ToArray();
         VBuilding = vB.ToArray(); VSite = vS.ToArray(); VUA = vUA.ToArray(); VCap = vCap.ToArray(); VHeaterW = vHeat.ToArray();
         VDamp = vDamp.ToArray();
@@ -765,7 +773,7 @@ internal sealed class Model
         for (int b = 0; b < BId.Length; b++)
         {
             BOpen[b] = double.NaN;
-            if (BState[b] == LayoutEntry.Standing && Outlook.HasView(data.Buildings[BKind[b]])) { BOpen[b] = Outlook.Open(data, stand, b); BShutIn[b] = Outlook.ShutIn(data, BOpen[b]); }
+            if (BState[b] == LayoutEntry.Standing && Outlook.HasView(BDef[b])) { BOpen[b] = Outlook.Open(data, stand, b); BShutIn[b] = Outlook.ShutIn(data, BOpen[b]); }
         }
         SKey = sKey.ToArray(); GKey = gKey.ToArray(); CInVent = cInVent.ToArray();
         GRadius = gRad.ToArray(); GHub = gHub.ToArray(); GCp = gCp.ToArray(); GCutIn = gCi.ToArray(); GRated = gRt.ToArray(); GCutOut = gCo.ToArray();
@@ -1138,19 +1146,20 @@ internal sealed class Model
         // radiation: the dose under each building's shield; a building with none is rated as the open ground
         OpenDoseMsvYr = Rates.GcrMsvPerYear(data, double.NaN);
         DoseLimitMsv = data.Law("career_dose_limit_msv");
-        BShieldGcm2 = new double[BId.Length]; BDoseMsvYr = new double[BId.Length]; BFlareShare = new double[BId.Length]; BVolumeM3 = new double[BId.Length];
+        BShieldGcm2 = new double[BId.Length]; BDoseMsvYr = new double[BId.Length]; BFlareShare = new double[BId.Length]; BVolumeM3 = new double[BId.Length]; BRoomM3 = new double[BId.Length];
         BHatch = new bool[BId.Length]; BShut = new bool[BId.Length]; BHullM2 = new double[BId.Length]; BCoverM = new double[BId.Length];
         BAirStore = Enumerable.Repeat(-1, BId.Length).ToArray();
         for (int i = SRes.Length - 1; i >= 0; i--) if (SAir[i]) BAirStore[SBuilding[i]] = i;
         for (int b = 0; b < BId.Length; b++)
         {
-            BShieldGcm2[b] = Rates.ShieldGcm2(data, data.Buildings[BKind[b]]);
+            BShieldGcm2[b] = Rates.ShieldGcm2(data, BDef[b]);
             BDoseMsvYr[b] = double.IsNaN(BShieldGcm2[b]) ? OpenDoseMsvYr : Rates.GcrMsvPerYear(data, BShieldGcm2[b]);
-            BVolumeM3[b] = data.Buildings[BKind[b]].Parts.Where(p => p.Type == PartType.AirVolume).Sum(p => p.Get("volume_m3", 0));
-            BHatch[b] = data.Buildings[BKind[b]].Parts.Any(p => p.Type == PartType.Sensor && p.Law == "hatch");
+            BVolumeM3[b] = BDef[b].Parts.Where(p => p.Type == PartType.AirVolume).Sum(p => p.Get("volume_m3", 0));
+            BRoomM3[b] = BVolumeM3[b] + BDef[b].Parts.Where(p => p.Type == PartType.Place).Sum(p => p.Get("room_m3", 0));
+            BHatch[b] = BDef[b].Parts.Any(p => p.Type == PartType.Sensor && p.Law == "hatch");
             BShut[b] = layout[b].Shut;
-            BHullM2[b] = BVolume[b] >= 0 ? data.Buildings[BKind[b]].Parts.Where(p => p.Type == PartType.Heat).Sum(p => p.Get("wall_m2", 0)) : 0;
-            BCoverM[b] = Rates.CoverM(data.Buildings[BKind[b]]);
+            BHullM2[b] = BVolume[b] >= 0 ? BDef[b].Parts.Where(p => p.Type == PartType.Heat).Sum(p => p.Get("wall_m2", 0)) : 0;
+            BCoverM[b] = Rates.CoverM(BDef[b]);
             BFlareShare[b] = BIndoor[b] ? Rates.FlareShare(data, BShieldGcm2[b]) : 1;
         }
         var jB = new List<int>(); var jW = new List<int>(); var jG = new List<int>(); var jSp = new List<double>(); var jWork = new List<double>(); var jKey = new List<string>(); var jBand = new List<int>();

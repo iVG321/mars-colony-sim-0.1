@@ -60,6 +60,7 @@ public sealed partial class BuildingLayer : Node3D
         for (int i = 0; i < s.Buildings.Count; i++)
         {
             var b = s.Buildings[i];
+            if (data.Buildings[b.Kind].Fit != null) continue;   // an upgrade being fitted: the building itself stands there already (UpgradeLayer marks it)
             if (!_kinds.TryGetValue(b.Kind, out var set))
             {
                 var def = data.Buildings[b.Kind];
@@ -271,7 +272,7 @@ public sealed partial class BuildingLayer : Node3D
     public static double Prewarm(GameData data)
     {
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-        foreach (var def in data.Buildings.Values) ModelOf(def, data);
+        foreach (var def in data.Buildings.Values) if (def.Fit == null) ModelOf(def, data);
         _ = Models.Models.Crate();
         return (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
     }
@@ -279,7 +280,7 @@ public sealed partial class BuildingLayer : Node3D
     public void RememberHeights(GameData data)
     {
         foreach (var (id, def) in data.Buildings) _heights[id] = def.Parts.FirstOrDefault(p => p.Type == PartType.Generator && p.Law == "wind") is { } wind ? (float)wind.Get("hub_height_m", 20) + 2 : HeightOf(def.Model);
-        foreach (var (id, def) in data.Buildings) if (def.Upgrades != null && data.Buildings.TryGetValue(def.Upgrades, out var old)) UpFrom[id] = Mathf.Min(1, HeightOf(old.Model) / HeightOf(def.Model));
+        foreach (var (id, def) in data.Buildings) if (def.Upgrades != null && def.Fit == null && data.Buildings.TryGetValue(def.Upgrades, out var old)) UpFrom[id] = Mathf.Min(1, HeightOf(old.Model) / HeightOf(def.Model));
     }
 
     /// <summary>Model heights (m), from the old view data's heights for these models.</summary>

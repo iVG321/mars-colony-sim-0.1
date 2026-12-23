@@ -3,7 +3,7 @@
 
   "ice_drill": {
     "header": {
-      "name": "Ice drill",
+      "name": "Ice drill", "slots": 2,
       "footprint": [3, 3],
       "clearance": { "all": 4, "rooms": 8, "homes": 15 },
       "ports": ["power"],
@@ -49,7 +49,7 @@
 
   "water_recycler": {
     "header": {
-      "name": "Water recycler",
+      "name": "Water recycler", "slots": 2,
       "footprint": [2, 2],
       "clearance": { "all": 3, "rooms": 4 },
       "ports": ["power", "water"],
@@ -237,7 +237,7 @@
 
   "water_works": {
     "header": {
-      "name": "Water works",
+      "name": "Water works", "slots": 3,
       "footprint": [
         8,
         5

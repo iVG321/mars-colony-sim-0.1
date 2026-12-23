@@ -5,7 +5,7 @@ namespace MarsColony.View;
 /// opens over the world (tech map, the full card, keys, confirm, end screen, menus) sits in one, so they all look like one machine. It grows
 /// with its content as any container does; it draws itself only when its size or title changes.
 /// </summary>
-public sealed partial class ConsoleWindow : MarginContainer
+public partial class ConsoleWindow : MarginContainer
 {
     public event Action? CloseWanted;
 

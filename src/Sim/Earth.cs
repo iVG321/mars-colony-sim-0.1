@@ -484,6 +484,7 @@ public sealed partial class Colony
             else if (d.Found != null) met = Found(d.Found);
             else if (d.Sites > 0) met = SitesHome() >= d.Sites;
             else if (d.Born > 0) met = _bornN >= d.Born;
+            else if (d.Fitted > 0) met = FittedCount() >= d.Fitted;
             else if (d.AliveThrough != null)
             {
                 if (_dead > 0) { _goalState[g] = GoalMissed; _goalSol[g] = sol; continue; }
@@ -527,6 +528,7 @@ public sealed partial class Colony
             else if (d.Found != null) { have = Found(d.Found) ? 1 : 0; need = 1; unit = "found"; }
             else if (d.Sites > 0) { have = SitesHome(); need = d.Sites; unit = "site"; }
             else if (d.Born > 0) { have = _bornN; need = d.Born; unit = "born"; }
+            else if (d.Fitted > 0) { have = FittedCount(); need = d.Fitted; unit = "fitted"; }
             else if (d.AliveThrough != null) { double end = Math.Max(0, Math.Ceiling(EventEndOf(d.AliveThrough) / m.SolS * 10) / 10); have = Math.Min(sol, end); need = end; unit = "sol"; }
             else if (d.AliveAtSol > 0) { have = Math.Min(sol, d.AliveAtSol); need = d.AliveAtSol; unit = "sol"; }
             else { have = alive; need = d.CrewAtLeast; unit = "crew"; }

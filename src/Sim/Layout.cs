@@ -103,6 +103,10 @@ internal readonly record struct LayoutEntry(string Kind, string Id, int Site, do
     /// <summary>The field building (an ice well) whose own grid it is wired to, by id; empty for all that stands on the base's nets.</summary>
     public string Field { get => _field ?? ""; init => _field = value; }
     readonly string? _field;
+    /// <summary>The upgrades fitted to it (data/upgrades.json ids), ";" between them; empty for none.</summary>
+    public string Fits { get => _fits ?? ""; init => _fits = value; }
+    readonly string? _fits;
+    public string[] FitList => Fits.Length == 0 ? Array.Empty<string>() : Fits.Split(';');
     public LevelPad Pad(GameData data)
     {
         var (hx, hy) = Placement.Half(data.Buildings[Kind], Rot);

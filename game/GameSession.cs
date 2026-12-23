@@ -55,6 +55,7 @@ public partial class GameSession : Node3D
     CrewLayer _crew = null!;
     LockLayer _locks = null!;
     CrateLayer _crates = null!;
+    UpgradeLayer _upgradeMarks = null!;
     ShipLayer _ships = null!;
     VehicleLayer _vehicles = null!;
     readonly PipeLayer _pipes = new();
@@ -281,6 +282,8 @@ public partial class GameSession : Node3D
         _crates = new CrateLayer();
         _crates.Setup(_data);
         AddChild(_crates);
+        _upgradeMarks = new UpgradeLayer();
+        AddChild(_upgradeMarks);
         _ships = new ShipLayer();
         AddChild(_ships);
         _vehicles = new VehicleLayer();
@@ -463,7 +466,8 @@ public partial class GameSession : Node3D
                     else _live.Order(new SwitchOrder(b.Id, b.Off));
                 }
                 break;
-            case "more": if (!sel.None) _moreOpen = !_moreOpen; break;
+            case "more": if (!sel.None) _moreOpen = !_moreOpen; if (_moreOpen) _hud.UpgradesOpen = false; break;
+            case "upgrades": _hud.UpgradesOpen = !_hud.UpgradesOpen; if (_hud.UpgradesOpen) _moreOpen = false; _hudDirty = true; break;
             case "card": _tabOverOn = false; _hudDirty = true; break;   // the gold hint under a tab: back to the picked thing's card
             case "home":
                 if (sel.Colonist is { } c) Select(c.HomeId);
@@ -613,6 +617,17 @@ public partial class GameSession : Node3D
                         Said?.Invoke(up.No ?? $"{up.To.Name} laid out over the {old.Name}: {up.Cost}");
                     }
                 }
+                else if ((id.StartsWith("fit:", StringComparison.Ordinal) || id.StartsWith("unfit:", StringComparison.Ordinal)) && id.Split(':') is { Length: 3 } fit)
+                {
+                    // an upgrade's button: on the card, or HALE-9's
+                    if (s.Buildings.FirstOrDefault(x => x.Id == fit[1]) is { } onto && Deck.UpgradeRows(s, _data, onto).FirstOrDefault(r => r.Def.Id == fit[2]) is { } row)
+                    {
+                        if (row.No == null) _live.Order(new FitOrder(fit[1], fit[2], fit[0] == "fit"));
+                        Said?.Invoke(row.No ?? (fit[0] == "fit" ? $"{row.Def.Label} for the {onto.Name}: the crew carry over {row.Takes}" : $"{row.Def.Label} comes out of the {onto.Name}; its parts go back to the stores"));
+                    }
+                    _hudDirty = true;
+                }
+                else if (id.StartsWith("cancel:", StringComparison.Ordinal)) { _live.Order(new CancelOrder(id[7..])); Said?.Invoke("Called off; its parts go back to the stores"); _hudDirty = true; }
                 else if (id.StartsWith("site:", StringComparison.Ordinal))
                 {
                     // HALE-9's offer or the site's own card: the ordinary "drive there", to the site
@@ -810,6 +825,7 @@ public partial class GameSession : Node3D
             _power.Apply(s, _data);
             _holes.Apply(s);
             _buildings.Apply(s);
+            _upgradeMarks.Draw(s, _data);
             ShowTags(s);
             _hud.Clock(s);
             SayOrderEnds(s);

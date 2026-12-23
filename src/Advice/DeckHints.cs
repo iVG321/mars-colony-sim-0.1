@@ -248,6 +248,7 @@ public static partial class Deck
         // a known site a rover could work today (DeckSites.cs)
         if (SiteOffer(s, f, data) is { } site) Add(site);
         Tell("glacier");
+        Tell("upgrade");
         Tell("spare");
         return list;
     }

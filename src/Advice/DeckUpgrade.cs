@@ -11,7 +11,7 @@ public static partial class Deck
     {
         if (b.Work != null) return null;
         BuildingDef? to = null;
-        foreach (var d in data.Buildings.Values) if (d.Upgrades == b.Kind) { to = d; break; }
+        foreach (var d in data.Buildings.Values) if (d.Upgrades == b.Kind && d.Fit == null) { to = d; break; }
         if (to == null) return null;
         var parts = to.Cost.Local.Select(l => string.Format(Inv, "{0:0} kg of {1}", l.Value, Why.Res(s.Labels, l.Key))).ToList();
         if (to.Cost.KitKg > 0) parts.Insert(0, "its kit from Earth");

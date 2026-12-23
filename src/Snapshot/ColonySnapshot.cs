@@ -47,6 +47,8 @@ public sealed record BuildingSnap(
     public IReadOnlyList<FlowSnap> Flows { get; init; } = Array.Empty<FlowSnap>();
     /// <summary>Its own stores (not cabin air).</summary>
     public IReadOnlyList<StoreSnap> Stores { get; init; } = Array.Empty<StoreSnap>();
+    /// <summary>The upgrades fitted to it (data/upgrades.json ids).</summary>
+    public IReadOnlyList<string> Fits { get; init; } = Array.Empty<string>();
     /// <summary>Set while it is a site or coming down: the work on it. Null for a standing building.</summary>
     public WorkSnap? Work { get; init; }
     /// <summary>A standing building with a work seat (the grow module): its seats.</summary>
@@ -620,6 +622,8 @@ public sealed class ColonySnapshot
 {
     /// <summary>What happened to this colony, oldest first.</summary>
     public IReadOnlyList<LogSnap> Log { get; init; } = Array.Empty<LogSnap>();
+    /// <summary>The upgrades every building of their kinds has (data/upgrades.json ids).</summary>
+    public IReadOnlyList<string> Upgrades { get; init; } = Array.Empty<string>();
     /// <summary>The last storm that has cleared (null: none yet).</summary>
     public StormReportSnap? LastStorm { get; init; }
     /// <summary>How generously the colony lives: washing and meals, 0 sparing, 1 normal, 2 generous.</summary>

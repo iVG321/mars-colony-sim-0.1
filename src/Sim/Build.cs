@@ -109,6 +109,7 @@ public sealed partial class Colony
                 if (layout.Any(e => e.State == LayoutEntry.UnderWay && data.Buildings[e.Kind].Upgrades == layout[at].Kind && Math.Abs(e.X - layout[at].X) < 0.01 && Math.Abs(e.Y - layout[at].Y) < 0.01)) return;   // being upgraded: cancel that first
                 var def = data.Buildings[layout[at].Kind];
                 if (!CanTakeDown(def)) return;
+                if (JobAt(layout, layout[at])) return;   // an upgrade is being fitted or taken out
                 int b = Array.IndexOf(m.BId, d.BuildingId);
                 if (b < 0 || Holed(b)) return;
                 EmptyStores(b);
@@ -333,14 +334,15 @@ public sealed partial class Colony
                 int w = m.BWork[b];
                 for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) { _builtKg += _mHave[k]; _mHave[k] = 0; }
                 _bDone[b] = 0;
-                layout[at] = layout[at] with { State = LayoutEntry.Standing };
                 TechBuilt(def.Id);
                 Note(LogKind.Built, def.Name);
+                if (def.Fit != null) { FitDone(layout, at, def, true); continue; }
+                layout[at] = layout[at] with { State = LayoutEntry.Standing };
                 if (def.Upgrades != null)
                 {
                     // the step up takes the old one's place: its id, so everything kept by id carries over (stores, people, bunks, switches, workers)
                     int was = layout.FindIndex(e => e.Kind == def.Upgrades && Math.Abs(e.X - layout[at].X) < 0.01 && Math.Abs(e.Y - layout[at].Y) < 0.01);
-                    if (was >= 0) { layout[at] = layout[at] with { Id = layout[was].Id, Shut = layout[was].Shut, LevelS = layout[was].LevelS }; layout.RemoveAt(was); }
+                    if (was >= 0) { layout[at] = layout[at] with { Id = layout[was].Id, Shut = layout[was].Shut, LevelS = layout[was].LevelS, Fits = FitsCarried(layout[was], def.Id, m.BSite[b]) }; layout.RemoveAt(was); }
                 }
                 if (def.Special?.Brings is { } vk) (brings ??= new()).Add((m.BId[b], vk));
             }
@@ -351,6 +353,8 @@ public sealed partial class Colony
                 // one gives back what it was built over too
                 _bDone[b] = 0;
                 int s = m.BSite[b];
+                if (def.Fit != null) { GiveBack(def.Fit, s); FitDone(layout, at, def, false); continue; }
+                foreach (var f in layout[at].FitList) GiveBack(m.Data.Upgrades[f], s);
                 for (var d = def; d != null; d = d.Upgrades != null ? m.Data.Buildings[d.Upgrades] : null)
                 {
                     var cost = d.Cost.At(Model.PipeKm(d, m.BX[b], m.BY[b], m.SiteX[m.BSite[b]], m.SiteY[m.BSite[b]]));
@@ -374,7 +378,7 @@ public sealed partial class Colony
     void Relayout(List<LayoutEntry> layout)
     {
         var old = M;
-        var m = new Model(old.Data, _sites, layout, old.VentLabels, _oldPads);
+        var m = new Model(old.Data, _sites, layout, old.VentLabels, _oldPads, _upAll);
         m.NavFrom(old);
 
         var sOld = Index(old.SKey);
@@ -384,6 +388,14 @@ public sealed partial class Colony
             if (sOld.TryGetValue(m.SKey[i], out int j)) { level[i] = _level[j]; before[i] = _levelBefore[j]; kept[j] = true; }
         for (int j = 0; j < old.StoreCount; j++)
             if (!kept[j] && _level[j] != 0) throw new LedgerException($"relayout lost {old.SKey[j]} holding {_level[j]}");
+        // an upgrade that made room came out: what no longer fits goes back to its net (charge: lost)
+        var over = new List<(int Site, int Res, double Kg)>();
+        for (int i = 0; i < m.StoreCount; i++)
+        {
+            if (m.SAir[i] || !sOld.TryGetValue(m.SKey[i], out int j) || m.SCap[i] >= old.SCap[j] - 1e-9 || level[i] <= m.SCap[i]) continue;
+            if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) _eLoss += level[i] - m.SCap[i]; else over.Add((m.BSite[m.SBuilding[i]], m.SRes[i], level[i] - m.SCap[i]));
+            level[i] = m.SCap[i];
+        }
         // a new room's kit carries its first fill of air (cylinders): it opens at the cabin's partial pressures, the gas out of the mass
         // standing as buildings, so docking it never thins the air the crew breathe (a 120 m3 room joined empty took O2 under the hypoxia line)
         for (int i = 0; i < m.StoreCount; i++)
@@ -545,6 +557,7 @@ public sealed partial class Colony
         _vented = vented;
         foreach (var (site, kg) in lostSpares) PutInNet(m.SiteNet[site, m.ResSpares], kg);
         foreach (var (site, res, kg) in lostLoads) PutInNet(m.SiteNet[site, res], kg); // resource indices are the same in both models (data, not layout)
+        foreach (var (site, res, kg) in over) PutInNet(m.SiteNet[site, res], kg);
         Scratch(m);
         AssignBeds(); // a new home's bunks go to anyone who had none
         _p.Size(m.NetCount, m.DemandCount, m.ConvCount, m.Bands);

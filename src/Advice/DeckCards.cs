@@ -50,6 +50,7 @@ public static partial class Deck
                 new("Waiting", $"{lk.Waiting}", Tone.Calm),
                 new("One trip through", string.Format(Inv, "{0:0} min", lk.CycleS / 60), Tone.Calm),
             }));
+        if (data != null && UpgradeColumn(s, data, b) is { } ups) cols.Add(ups);
         if (HoldRows(b) is { Count: > 0 } holds) cols.Add(new DeckColumn("HOLDS", holds));
         var state = RoomRows(s, b);
         state.AddRange(StateRows(b, cuts));

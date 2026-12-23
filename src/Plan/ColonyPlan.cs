@@ -18,6 +18,9 @@ public sealed record PlaceOrder(string Kind, double X, double Y, double Rot) : O
 public sealed record CancelOrder(string BuildingId) : Order;
 /// <summary>Take a standing building down: the crew work it apart and its kit goes back to the pad.</summary>
 public sealed record DeconstructOrder(string BuildingId) : Order;
+/// <summary>Fit an upgrade (data/upgrades.json) to a standing building, or (On false) take it out again: the crew carry its parts over and work at it. One for a
+/// whole kind is fitted at any building of the kind, once, and stays.</summary>
+public sealed record FitOrder(string BuildingId, string Upgrade, bool On) : Order;
 /// <summary>Add Delta of a catalogue item to the next launch window's manifest (negative takes it off): Mission Support pays its price,
 /// or gets it back. Only what the account holds is taken.</summary>
 public sealed record ManifestOrder(string Item, int Delta) : Order;

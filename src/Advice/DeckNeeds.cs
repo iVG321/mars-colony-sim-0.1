@@ -135,6 +135,7 @@ public static partial class Deck
         bool calm = !at.ShortNights && air?.Save == null && f is not { DeathsAhead: > 0 };
         all.Add(ComfortNeed(at, calm));
         all.Add(GlacierNeed(at, calm));
+        all.Add(UpgradeNeed(at));
         all.Add(SpendNeed(at));
         return new Purse(at, all.Where(w => w != null).Select(w => w!));
     }
@@ -198,6 +199,10 @@ public static partial class Deck
     {
         var s = at.S;
         foreach (var line in LeadsAtDepot(s, at.Data, at.Stock, far: true)) yield return new Want("leads", line, InReach(s, at.Data, line) ? s.Sol : line.NextSol);
+        // what an open lead is built of, while something here makes it: upgrades leave that alone (Purse.Spare)
+        foreach (var k in at.Data.Hints.LeadBuilds)
+            if (at.Data.Buildings[k] is { Cost.Local.Count: > 0 } d && at.Placed.GetValueOrDefault(k) == 0 && s.Tech is { AllOpen: false } t && !t.Locks.ContainsKey(k) && NoMaker(s, at.Data, at.Stock, d) == null)
+                yield return new Want("leads", null, s.Sol) { Local = d.Cost.Local };
         yield return new Want("leads", null, s.Sol) { Say = purse => LeadSteps(at, purse) };
     }
 

@@ -46,6 +46,7 @@ public sealed partial class Colony
     double[] _lX = null!, _lY = null!, _lRot = null!;
     byte[] _lState = null!;
     bool[] _lShut = null!;
+    string[] _lFit = null!;     // the upgrades fitted to it, ";" between them (Upgrades.cs)
     string[] _lField = null!;   // the field building whose own grid it is wired to ("" on the base's nets)
     double[] _lZ = null!, _lLevelS = null!;   // the level each building stands at (m) and the crew's work to level its ground (s)
     double[] _oldPads = Array.Empty<double>(); // ground levelled for buildings since taken down (x0, y0, x1, y1, z each): it stays levelled
@@ -233,18 +234,18 @@ public sealed partial class Colony
     void SetLayout(IReadOnlyList<LayoutEntry> entries)
     {
         int n = entries.Count;
-        _lKind = new string[n]; _lId = new string[n]; _lSite = new int[n]; _lX = new double[n]; _lY = new double[n]; _lRot = new double[n]; _lState = new byte[n]; _lShut = new bool[n]; _lZ = new double[n]; _lLevelS = new double[n]; _lField = new string[n];
+        _lKind = new string[n]; _lId = new string[n]; _lSite = new int[n]; _lX = new double[n]; _lY = new double[n]; _lRot = new double[n]; _lState = new byte[n]; _lShut = new bool[n]; _lZ = new double[n]; _lLevelS = new double[n]; _lField = new string[n]; _lFit = new string[n];
         for (int i = 0; i < n; i++)
         {
             var e = entries[i];
-            _lKind[i] = e.Kind; _lId[i] = e.Id; _lSite[i] = e.Site; _lX[i] = e.X; _lY[i] = e.Y; _lRot[i] = e.Rot; _lState[i] = e.State; _lShut[i] = e.Shut; _lZ[i] = e.Z; _lLevelS[i] = e.LevelS; _lField[i] = e.Field;
+            _lKind[i] = e.Kind; _lId[i] = e.Id; _lSite[i] = e.Site; _lX[i] = e.X; _lY[i] = e.Y; _lRot[i] = e.Rot; _lState[i] = e.State; _lShut[i] = e.Shut; _lZ[i] = e.Z; _lLevelS[i] = e.LevelS; _lField[i] = e.Field; _lFit[i] = e.Fits;
         }
     }
 
     List<LayoutEntry> Entries()
     {
         var list = new List<LayoutEntry>(_lId.Length + 1);
-        for (int i = 0; i < _lId.Length; i++) list.Add(new LayoutEntry(_lKind[i], _lId[i], _lSite[i], _lX[i], _lY[i], _lRot[i], _lState[i], null) { Shut = _lShut[i], Z = _lZ[i], LevelS = _lLevelS[i], Field = _lField[i] });
+        for (int i = 0; i < _lId.Length; i++) list.Add(new LayoutEntry(_lKind[i], _lId[i], _lSite[i], _lX[i], _lY[i], _lRot[i], _lState[i], null) { Shut = _lShut[i], Z = _lZ[i], LevelS = _lLevelS[i], Field = _lField[i], Fits = _lFit[i] });
         return list;
     }
 
@@ -254,7 +255,7 @@ public sealed partial class Colony
         _sites = o._sites;
         Plan = o.Plan.Clone();
         _tick = o._tick; _time = o._time; _worldSeed = o._worldSeed;
-        _lKind = o._lKind; _lId = o._lId; _lSite = o._lSite; _lX = o._lX; _lY = o._lY; _lRot = o._lRot; _lState = o._lState; _lShut = o._lShut; _lZ = o._lZ; _lLevelS = o._lLevelS; _lField = o._lField; _oldPads = o._oldPads; // replaced whole on a change, never written in place
+        _lKind = o._lKind; _lId = o._lId; _lSite = o._lSite; _lX = o._lX; _lY = o._lY; _lRot = o._lRot; _lState = o._lState; _lShut = o._lShut; _lZ = o._lZ; _lLevelS = o._lLevelS; _lField = o._lField; _lFit = o._lFit; _upAll = o._upAll; _oldPads = o._oldPads; // replaced whole on a change, never written in place
         _placed = o._placed; _layoutVersion = o._layoutVersion; _ventLabels = o._ventLabels;
         _mHave = (double[])o._mHave.Clone(); _bDone = (double[])o._bDone.Clone(); _builtKg = o._builtKg;
         _level = (double[])o._level.Clone();
@@ -380,6 +381,7 @@ public sealed partial class Colony
                 for (int a = 0; a < m.ABuilding.Length; a++)
                     if (m.BId[m.ABuilding[a]] == eva.AirlockId) _lockQueue[a] += 2;
             if (o is PlaceOrder or CancelOrder or DeconstructOrder) BuildOrder(o, layout ??= Entries());
+            if (o is FitOrder fo) FitOrderTaken(fo, layout ??= Entries());
             if (o is ManifestOrder mo) ManifestLine(mo);
             if (o is DepotOrder dpo) DepotBuy(dpo);
             if (o is SeatVerdictOrder sv) TakeSeatVerdict(sv);
