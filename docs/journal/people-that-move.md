@@ -39,7 +39,6 @@ screen a second Ivo chose, that is a floating lope of 2.2 m outside (was 1.6) an
 
 ## Not yet
 
-- Drivers and riders sit in a driving pose but hold still.
 - Hammer blows are not timed to the sound of them.
 - People still cross tables and chairs on their way through a room: the sim's indoor walks are straight lines. It shows more now that they walk well.
 - No stairs or ladder for the upper bunk: they swing over in 0.9 s.

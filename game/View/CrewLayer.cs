@@ -305,6 +305,7 @@ public sealed partial class CrewLayer : Node3D
         Hold(crew.Count);
         Settle(crew, t, drawnBefore, (float)Math.Min(viewS, 1));
         float dt = (float)Math.Min(0.1, GetProcessDeltaTime()), goes = viewS > 0 ? dt : 0;   // limbs move at one pace however fast the game runs
+        Acting.Tick(goes);
         Turn(crew, t, dt);
         if (n != _count)
         {

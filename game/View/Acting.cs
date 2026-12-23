@@ -22,6 +22,10 @@ public sealed class Acting
     readonly record struct Key(CrewDoing Doing, IndoorSpot? Spot, bool Outside, bool Carrying, string? At);
 
     Player[] _players = Array.Empty<Player>();
+    /// <summary>Seconds of the game going, for whoever is not on foot (a driver).</summary>
+    public static float Clock { get; private set; }
+    public static void Tick(float dt) => Clock = (Clock + dt) % 3600;
+
     static Motions Book => Motions.Book;
 
     static readonly Dictionary<string, string> s_kinds = new(StringComparer.Ordinal);
