@@ -1,7 +1,7 @@
 {
   "tech": "open",
   "tech_note": "Dev colonies start fully unlocked: every tech map node open and researched (data/tech.json)",
-  "_about": "Dev look (12-21, the food ladder): the 4-crew start with the whole food ladder standing west and south of the base, so its models, flows and why lines can be seen at once: grow module, greenhouse, grow bay, farm hall, algae tanks, protein plant, food works. Three more Kilopowers north-east carry the grow lights and the algae; the protein plant and food works are far beyond any small grid (their why lines show it). Not a play start: nothing here is balanced. Runner: --scenario data/scenarios/dev_food.json",
+  "_about": "Dev look (food and soil, 12-23: the greenhouse stands on raw Mars dirt, the grow bay on fair soil, the farm hall on black soil; start soil_kg is the compost in the beds). The food ladder (12-21): the 4-crew start with the whole food ladder standing west and south of the base, so its models, flows and why lines can be seen at once: grow module, greenhouse, grow bay, farm hall, algae tanks, protein plant, food works. Three more Kilopowers north-east carry the grow lights and the algae; the protein plant and food works are far beyond any small grid (their why lines show it). Not a play start: nothing here is balanced. Runner: --scenario data/scenarios/dev_food.json",
   "crew_per_site": 4,
   "sites": [
     {
@@ -146,13 +146,21 @@
           "kind": "grow_bay",
           "id": "bay",
           "x": -30,
-          "y": -30
+          "y": -30,
+          "start": { "soil_kg": 150 }
         },
         {
           "kind": "farm_hall",
           "id": "hall",
           "x": -45,
-          "y": -60
+          "y": -60,
+          "start": { "soil_kg": 5600 }
+        },
+        {
+          "kind": "composter",
+          "id": "composter",
+          "x": 32,
+          "y": -40
         },
         {
           "kind": "algae_tanks",

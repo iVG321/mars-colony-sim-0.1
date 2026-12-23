@@ -189,6 +189,8 @@ public static partial class Deck
         cells.Add(StoreCell(s, "water", Up(water, 0, "WATER"), water.Count > 0 ? st.GetValueOrDefault(water[0].Id) : null, water.Count > 1 ? st.GetValueOrDefault(water[1].Id) : null, NameOf(water, 1), Clock(f?.WaterSols, "dry"), ClockTone(f?.WaterSols), f, f?.WaterSols));
         cells.Add(StoreCell(s, "food", Up(food, 0, "FOOD"), food.Count > 0 ? st.GetValueOrDefault(food[0].Id) : null, null, "", Clock(f?.FoodSols, "gone"), ClockTone(f?.FoodSols), f, f?.FoodSols));
 
+        if (QuietCell(s) is { } quiet) cells.Add(quiet);
+
         var crew = s.Crew;
         // deaths far off read as how long everyone is safe for (the tip still counts them); near, the count and when
         double? deathAt = f is { DeathsAhead: > 0 } ? f.DeathSols ?? f.HorizonSols : null;

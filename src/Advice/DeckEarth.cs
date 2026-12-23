@@ -24,6 +24,8 @@ public static partial class Deck
             "found" => g.Have > 0 ? "found" : "not found yet",
             "site" => string.Format(Inv, "{0:0} / {1:0} sites", g.Have, g.Need),
             "born" => string.Format(Inv, "{0:0} / {1:0} born", g.Have, g.Need),
+            "%" => string.Format(Inv, "{0:0}% / {1:0}%", g.Have, g.Need),
+            "quiet" => string.Format(Inv, "{0:0} / {1:0} sols", g.Have, g.Need),
             "crew" => string.Format(Inv, "{0:0} / {1:0} crew", g.Have, g.Need),
             _ => string.Format(Inv, "{0:0} / {1:0} built", g.Have, g.Need),
         };

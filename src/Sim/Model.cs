@@ -21,7 +21,7 @@ internal sealed class Model
     public readonly string[] ResId;
     public readonly ResourceKind[] ResKind;
     public readonly double[] ResMolar;
-    public readonly int ResPower, ResO2, ResCo2, ResN2, ResWaterClean, ResWaterDirty, ResFood, ResWaste, ResSpares, ResScrap, ResMs;
+    public readonly int ResPower, ResO2, ResCo2, ResN2, ResWaterClean, ResWaterDirty, ResFood, ResWaste, ResCompost, ResSpares, ResScrap, ResMs;
     /// <summary>Every resource's words for the player, from data (one map, shared by every snapshot).</summary>
     public readonly IReadOnlyDictionary<string, ResourceLabel> Labels;
 
@@ -179,6 +179,10 @@ internal sealed class Model
     public readonly double[] LkGbS, LkWarnS, LkBlindBelow;
     /// <summary>The science labs on the tech map: each one's bench converter, wet bench and fume hood (-1 if it has none), and its bench seats.</summary>
     public readonly int[] LabBench, LabDraw, LabBurn, LabSeats;
+    /// <summary>Soil beds (Soil.cs), one per building with a "soil" converter: its building, its beds (m2), what they hold at the start (kg). CSoil: per converter, the beds it
+    /// digs into or grows in, -1 none; CDigsIn: it digs compost in. BedsVent: the vent label that stands for the beds, -1 with none.</summary>
+    public readonly int[] SoBuilding, CSoil; public readonly double[] SoAreaM2, SoStartKg; public readonly bool[] CDigsIn; public readonly int BedsVent;
+    public readonly double SoilRawShare, SoilFullKgM2, SoilScaleKgM2;
     public readonly byte[] CLight; public readonly double[] CLightK; // a crop's light term (Rates.CropLight: 0 none, 1 sunlit, 2 LED fill) and its share of full run per W/m2 of sun
     public readonly double[] GArea, GEff, GDustPerSol, GRatedW, GFadePerYear, GRampS, GLifeYears;
     public readonly double[] GRadius, GHub, GCp, GCutIn, GRated, GCutOut;
@@ -279,7 +283,7 @@ internal sealed class Model
         ResIsKit = ResId.Select(r => data.Resources[r].IsKit).ToArray();
         int R(string id) { int i = Array.IndexOf(ResId, id); return i >= 0 ? i : throw new DataException($"resource '{id}' missing from resources.json"); }
         ResPower = R("power"); ResO2 = R("o2"); ResCo2 = R("co2"); ResN2 = R("n2");
-        ResWaterClean = R("water_clean"); ResWaterDirty = R("water_dirty"); ResFood = R("food"); ResWaste = R("waste"); ResSpares = R("spares"); ResScrap = R("scrap"); ResMs = R(data.Earth.MsResource);
+        ResWaterClean = R("water_clean"); ResWaterDirty = R("water_dirty"); ResFood = R("food"); ResWaste = R("waste"); ResCompost = R("compost"); ResSpares = R("spares"); ResScrap = R("scrap"); ResMs = R(data.Earth.MsResource);
         var labels = new Dictionary<string, ResourceLabel>(StringComparer.Ordinal);
         int order = 0;
         foreach (var rd in data.Resources.Values)
@@ -395,6 +399,8 @@ internal sealed class Model
         int construction = Spine.BandIndex(Spine.BandOf.TryGetValue("construction", out var bc) ? bc : "industry");
         var hsS = new List<int>(); var hsB = new List<int>();
         var plB = new List<int>(); var plJ = new List<double>(); var plW = new List<double>(); var plM = new List<double>(); var plS = new List<double>();
+        var soB = new List<int>(); var soA = new List<double>(); var soK = new List<double>(); var cSoil = new List<int>(); var cDigs = new List<bool>();
+        (SoilRawShare, SoilFullKgM2, SoilScaleKgM2) = (data.Law("soil_raw_share"), data.Law("soil_full_kg_m2"), data.Law("soil_scale_kg_m2"));
         var cPool = new List<int>(); var cKeeps = new List<bool>();
         int groundN = plan.Ground.Length;
         var bDef = new List<BuildingDef>(); var bFits = new List<string[]>();
@@ -475,6 +481,8 @@ internal sealed class Model
                     plB.Add(b); plJ.Add(mp.Need("pool_kg") * data.Law("ice_latent_heat")); plW.Add(mp.Need("loss_kw") * 1000);
                     plM.Add(mp.Need("pool_area_m2") * data.Law("ice_density") * ice); plS.Add(mp.Need("depth_scale_m"));
                 }
+                var bed = def.Parts.FirstOrDefault(p => p.Law == Rates.Soil);
+                if (bed != null) { soB.Add(b); soA.Add(bed.Need("area_m2")); soK.Add(pb.Start?.GetValueOrDefault("soil_kg") ?? 0); }
                 PartDef? heatPart = null; bool hasVolume = false;
                 var wearParts = new List<PartDef>();
                 int PartBand(PartDef p) => p.Band != null ? Spine.BandIndex(p.Band) : famBand;
@@ -617,6 +625,7 @@ internal sealed class Model
                             cHeat.Add(heatShare);
                             var (lk, lper) = Rates.CropLight(data, part);
                             cLight.Add(lk); cLightK.Add(lper);
+                            cSoil.Add(bed != null && part.Law is ("crop" or Rates.Soil) ? soB.Count - 1 : -1); cDigs.Add(part.Law == Rates.Soil);
                             // a lab part counts only on a kind the tech map knows (a dummy stand-in with unlock none runs no lab jobs)
                             cLab.Add(data.Tech.NodeOf(def.Id) >= 0 ? Rates.LabRole(part.Law) : (byte)0);
                             cLink.Add(Rates.LinkRole(part.Law));
@@ -816,6 +825,7 @@ internal sealed class Model
             .Concat(plan.World.Scout.Deposits.Select(d => d.Family == MarsColony.World.Scouting.IcyRegolith && d.WaterFraction > 0 ? d.WaterKg / d.WaterFraction : d.Family == MarsColony.World.Scouting.BuriedGlacier ? d.WaterKg : double.PositiveInfinity)).ToArray();
         GroundPatchCount = plan.Ground.Length;
         PlBuilding = plB.ToArray(); PlFullJ = plJ.ToArray(); PlLossW = plW.ToArray(); PlKgPerM = plM.ToArray(); PlScaleM = plS.ToArray();
+        SoBuilding = soB.ToArray(); SoAreaM2 = soA.ToArray(); SoStartKg = soK.ToArray(); CSoil = cSoil.ToArray(); CDigsIn = cDigs.ToArray(); BedsVent = vents.IndexOf(Rates.Beds);
         CPool = cPool.ToArray(); CKeeps = cKeeps.ToArray(); PlConv = Enumerable.Range(0, CPool.Length).Where(c => CPool[c] >= 0).ToArray();
         BField = bField.ToArray(); BFieldOf = bFieldOf.ToArray();
         HsStore = hsS.ToArray(); HsBuilding = hsB.ToArray();

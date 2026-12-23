@@ -20,6 +20,9 @@ public static class Rates
     /// (an experiment's water that goes back to the dirty tank) and the fume hood (the water it burns, vented). Their flows are as written.</summary>
     public const string LabBench = "lab_bench", LabDraw = "lab_draw", LabBurn = "lab_burn";
 
+    /// <summary>Compost dug into the beds of the building's crops, and the name its flow and the crop's humus go under: not out of the colony, into its soil (Soil.cs).</summary>
+    public const string Soil = "soil", Beds = "beds";
+
     /// <summary>A converter that runs as far as the spots of the place that names it are taken (Leisure.cs). Its flows are as written, for all of them.</summary>
     public const string InUse = "in_use";
 
@@ -69,6 +72,14 @@ public static class Rates
                     new[] { new Flow("n2_bottled", null, gas), new Flow(null, "mars_air_spent", air - gas) });
         }
         if (part.Law == "crop") return CropFlows(data, part);
+        if (part.Law == Soil)
+        {
+            // compost dug into the greenhouse's beds: what lasts of it stays there (Soil.cs)
+            double kgS = part.Need("area_m2") * part.Need("mix_kg_m2_sol") / data.Law("sol_length");
+            double keeps = part.Need("keeps");   // the rest is breathed off by what lives in the soil
+            if (keeps is <= 0 or > 1) throw new DataException($"{part.Name}: keeps {keeps} is a share of the compost, over 0 and up to 1");
+            return (new[] { new Flow("compost", null, kgS) }, keeps < 1 ? new[] { new Flow(null, Beds, kgS * keeps), new Flow(null, "compost_gas", kgS * (1 - keeps)) } : new[] { new Flow(null, Beds, kgS) });
+        }
         // the science lab's parts (Tech.cs): as written at full run; the lab job sets how hard they want to run
         if (part.Law is not (null or "fixed" or InUse or LabBench or LabDraw or LabBurn or Receiver or Radio or Laser)) throw new DataException($"{part.Name}: unknown converter law '{part.Law}'");
         return (part.In, part.Out);
@@ -76,7 +87,7 @@ public static class Rates
 
     /// <summary>
     /// A crop canopy at full run (the food ladder): `area_m2` under `ppfd_umol`, making biomass at `rue_g_mol`, split by `harvest_index`
-    /// into food and residue; `compost_share` of the residue is composted back in the beds, the rest goes to the waste bin. Lit by LEDs when the part gives `led_efficacy_umol_j` (their power is the input), by the
+    /// into food and residue; `compost_share` of the residue is composted back in the beds, `humus_share` of it stays in the beds as soil (Soil.cs), the rest goes to the waste bin. Lit by LEDs when the part gives `led_efficacy_umol_j` (their power is the input), by the
     /// sun when it gives `glazing` only (no power: the tick holds its run to the sunlight through the glazing, LightCap). Both: LEDs that
     /// fill the sun's gap. Mars CO2 in through its intake, O2 bottled in its own tank, never into the cabin air.
     /// </summary>
@@ -91,7 +102,9 @@ public static class Rates
         // the colony's flows are the food plus the residue that is not composted
         double compost = part.Get("compost_share", 0);
         if (compost < 0 || compost > 1) throw new DataException($"{part.Name}: compost_share {compost} must be in [0, 1]");
-        double food = bio * hi, residue = bio * (1 - hi) * (1 - compost), net = food + residue;
+        double humusShare = part.Get("humus_share", 0);
+        if (humusShare < 0 || compost + humusShare > 1 + 1e-12) throw new DataException($"{part.Name}: humus_share {humusShare} and compost_share {compost} must not add up to over 1");
+        double food = bio * hi, humus = bio * (1 - hi) * humusShare, residue = Math.Max(0, bio * (1 - hi) * (1 - compost - humusShare)), net = food + residue + humus;
         double co2 = net * Crop.PerKgBiomass(data.Resources["co2"].MolarMass, mB);
         double water = net * Crop.PerKgBiomass(data.Law("water_molar_mass"), mB);
         double o2 = co2 + water - net; // mass in = mass out (the molar masses close it to 1e-6; the O2 takes the rest exactly)
@@ -102,6 +115,7 @@ public static class Rates
         ins.Add(new Flow(null, "intake_mars_co2", co2));
         var outs = new List<Flow> { new("food", null, food), new("o2_bottled", null, o2) };
         if (residue > 0) outs.Insert(1, new Flow("waste", null, residue));
+        if (humus > 0) outs.Add(new Flow(null, Beds, humus));
         return (ins, outs);
     }
 

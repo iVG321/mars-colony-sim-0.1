@@ -76,6 +76,10 @@ public static class Why
             // short of people (Sim/Staff.cs): the crew's share is what holds it, not a full tank
             var hands = b.Care != null ? rest.Where(p => p.Held == HeldWhy.Crew && p.Run > 0).ToList() : new List<PartRunSnap>();
             rest.RemoveAll(hands.Contains);
+            // the composter and the beds take what comes: no tank of theirs is full, and an empty bin is a slow day
+            var fed = rest.Where(p => p.HeldResource is "waste" or "compost" && p.Held == HeldWhy.Target || p.Held == HeldWhy.Soil).ToList();
+            if (fed.Count == b.Parts.Count) return fed.All(p => p.Run <= 0) ? $"{b.Name} waiting for more waste" : $"{b.Name} running, as fast as the waste comes in";
+            rest.RemoveAll(fed.Contains);
             var idle = rest.Where(p => p.Run <= 0).Select(p => p.Name).ToList();
             var eased = rest.Where(p => p.Run > 0 && p.Run < 1).Select(p => string.Format(Inv, "{0} {1}%", p.Name, (p.Run * 100).ToString(p.Run < 0.01 ? "0.##" : "0", Inv))).ToList();
             if (b.UseSpots > 0 && (b.Using == 0 && b.UseHeld != PlaceHold.None || b.Parts.All(p => p.Held is HeldWhy.Use or HeldWhy.None && p.Run >= p.Want * 0.999)))
@@ -88,8 +92,8 @@ public static class Why
             if (sky.Count == 0 && idle.Count == 0 && eased.Count == 0) return $"{b.Name} running";
             var bits = new List<string>();
             foreach (var p in sky)
-                bits.Add(p.Held == HeldWhy.Dark ? (p.Run <= 1e-9 ? $"{p.Name} waiting for the sun" : string.Format(Inv, "{0} {1:0}% in the sun through its glass", p.Name, p.Run * 100))
-                    : p.Run <= 1e-9 ? $"{p.Name} off, the sun lights the crop" : string.Format(Inv, "{0} {1:0}%, filling the sun's gap", p.Name, p.Run * 100));
+                bits.Add(p.Held == HeldWhy.Dark ? (p.Run <= 1e-9 ? $"{p.Name} waiting for the sun" : string.Format(Inv, "{0} {1:0}% in the sun through its glass{2}", p.Name, p.Run * 100, OnSoil(b)))
+                    : p.Run <= 1e-9 ? $"{p.Name} off, the sun lights the crop" : string.Format(Inv, "{0} {1:0}%, filling the sun's gap{2}", p.Name, p.Run * 100, OnSoil(b)));
             if (few1 != null) bits.Add(few1);
             if (eased.Count > 0) bits.Add("slowed down, its tanks are nearly full: " + string.Join(", ", eased));
             if (idle.Count > 0) bits.Add("not needed now: " + string.Join(", ", idle));
@@ -158,6 +162,9 @@ public static class Why
         return said.Count > 0 ? string.Join(" ", said) : "It has made enough for now.";
     }
 
+    /// <summary>What holds a greenhouse's crop besides the light.</summary>
+    static string OnSoil(BuildingSnap b) => b.Soil is { Share: < Deck.BlackSoil } s ? string.Format(Inv, ", on soil at {0:0}%", s.Share * 100) : "";
+
     /// <summary>What one recipe of a plant waits on, or null while it runs as hard as it wants.</summary>
     static string? PartState(BuildingSnap b, PartRunSnap p, IReadOnlyList<CutSnap>? cuts)
     {
@@ -190,11 +197,13 @@ public static class Why
                         : string.Format(Inv, "at {0:0}%: {1} of {2} workers here", p.Run * 100, b.Operating, b.OperateSeats);
                 case HeldWhy.Full: return p.Want <= 1e-9 ? $"off: {StoreName(L, res)} full" : string.Format(Inv, "at {0:0}%: {1} nearly full", p.Run * 100, StoreName(L, res));
                 case HeldWhy.NoStore: return $"off: nowhere to put the {Res(L, res)} (no {StoreName(L, res)})";
+                case HeldWhy.Target when res is "waste" or "compost": return p.Want <= 1e-9 ? $"waiting: {Res(L, res)}" : $"working as the {Res(L, res)} comes in";
                 case HeldWhy.Target: return p.Want <= 1e-9 ? $"idle: enough {Res(L, res)} for now" : string.Format(Inv, "at {0:0}%: nearly enough {1}", p.Run * 100, Res(L, res));
                 case HeldWhy.Waits: return $"waiting: the {Res(L, res)} come first, they run low";
                 case HeldWhy.Worn: return string.Format(Inv, "at {0:0}%: worn", p.Run * 100);
-                case HeldWhy.Dark: return p.Want <= 1e-9 ? "waiting: sun (dark)" : string.Format(Inv, "at {0:0}%: the sun through its glass", p.Run * 100);
-                case HeldWhy.Sunlit: return p.Want <= 1e-9 ? "off: the sun lights the crop" : string.Format(Inv, "at {0:0}%: filling the sun's gap", p.Run * 100);
+                case HeldWhy.Dark: return p.Want <= 1e-9 ? "waiting: sun (dark)" : string.Format(Inv, "at {0:0}%: the sun through its glass{1}", p.Run * 100, OnSoil(b));
+                case HeldWhy.Sunlit: return p.Want <= 1e-9 ? "off: the sun lights the crop" : string.Format(Inv, "at {0:0}%: filling the sun's gap{1}", p.Run * 100, OnSoil(b));
+                case HeldWhy.Soil: return p.Want <= 1e-9 ? "idle: the soil holds all it can use" : string.Format(Inv, "at {0:0}%: held by its soil", p.Run * 100);
                 case HeldWhy.Frozen: return b.Pool is { First: true } ? "waiting: its first pool is still melting" : "off: the pool froze";
                 case HeldWhy.Sky: return "silent: nothing gets through the sky";
                 case HeldWhy.DugOut: return p.Want <= 1e-9 ? $"off: {b.Ground?.Name.ToLowerInvariant() ?? "its ground"} dug out" : string.Format(Inv, "at {0:0}%: the last of the {1}", p.Run * 100, b.Ground?.Name.ToLowerInvariant() ?? "ground");

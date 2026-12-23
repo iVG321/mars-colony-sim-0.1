@@ -67,6 +67,7 @@ public static partial class Deck
         {
             var y = BackFrom(data, b, strip);
             var rows = y.Back.OrderByDescending(x => data.Resources[x.Key].IsKit).ThenBy(x => data.Salvage.Dirt.Contains(x.Key)).ThenByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => BackRow(s, data, b, x.Key, x.Value)).ToList();
+            if (b.Soil is { Kg: >= 0.5 } soil) rows.Add(BackRow(s, data, b, "compost", soil.Kg) with { Tip = "The good of its soil, back on the compost heap for the next greenhouse. With no room there it is lost" });
             if (strip)
             {
                 double full = SalvageDef.Of(data, b.Kind, b.Fits, b.PipeKm, true, b.Wear.Select(w => (w.SparesKg, 1.0))).Back.GetValueOrDefault("spares") - y.Back.GetValueOrDefault("spares");

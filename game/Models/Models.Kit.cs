@@ -69,6 +69,7 @@ public static partial class Models
                 "inflatable" => Inflatable,        // the habitat ladder (Models.Homes.cs)
                 "buried_home" => BuriedHome,
                 "tube" => Tube,
+                "composter" => Composter,          // Models.Soil.cs
                 "wash_booth" => WashBooth,         // rooms people use in their own time
                 "gym_room" => GymRoom,
                 "common_room" => CommonRoom,

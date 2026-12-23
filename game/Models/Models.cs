@@ -119,6 +119,7 @@ public static partial class Models
         "wash_booth" or "gym_room" or "common_room" or "science_lab" => KitModel(model, w, d, h, accent, variant),   // rooms people use in their own time (Models.Kit.cs)
         "airlock" => KitModel("suitport_shell", w, d, 3.3f, accent, null, 1),
         "airlock_mars" => KitModel("suitport_shell", w, d, 3.3f, accent, null, 3),   // the Mars-built lock: the vessel's T3 look (brick berm, Mars steel)
+        "composter" => KitModel(model, w, d, h, accent),   // Models.Soil.cs
         "solar_tile" => SolarModel(w, d),
         "battery_bank" or "battery_hall" => KitModel(model, w, d, h, ViewStyle.PowerAmber),
         "air_plant" or "oxygen_works" or "gas_works" or "protein_plant" or "food_works" => KitModel(model, w, d, h, accent),   // Models.Plants.cs

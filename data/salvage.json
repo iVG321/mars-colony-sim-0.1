@@ -30,6 +30,8 @@
 
   "dirt": { "value": ["regolith"], "unit": "resource", "status": "lever", "note": "Comes back like the rest, but the card does not warn when there is no room for it: it is dug up outside the door" },
 
+  "gone": { "value": ["water_clean"], "unit": "resource", "status": "lever", "note": "Used up in the building and never given back: the water that rinsed a greenhouse's soil (food and soil, 12-23)" },
+
   "outgrown": {
     "_note": "When HALE-9 says a small machine is outgrown: one building makes at least `times` as much of everything in makes as the small one does (o2, co2 and water_dirty: made, scrubbed, cleaned), and it is not broken. For the air and the water the rest must also carry everyone here and on the way without it (hints.json air_spare_share, air_lead_sols), and `keep` other machines stay for the day the big one breaks. No big kind is named, so a new plant in data counts by itself. {building} is the small one, {big} the big one",
     "times": { "value": 3, "unit": "1", "status": "lever", "note": "Claude's suggestion" },

@@ -486,6 +486,10 @@ public sealed record GoalDef(string Id, string Label, double Pays, string? Built
     public string? Found { get; init; }
     /// <summary>sites: this many of the known sites (data/expeditions.json) worked and brought home.</summary>
     public int Sites { get; init; }
+    /// <summary>soil: the best greenhouse's soil gives this share of black soil's harvest.</summary>
+    public double Soil { get; init; }
+    /// <summary>quiet_sols: the colony would last this long if Earth sent nothing more.</summary>
+    public double QuietSols { get; init; }
     /// <summary>born: this many children born on Mars.</summary>
     public int Born { get; init; }
     /// <summary>fitted: this many upgrades on buildings, the ones for a whole kind counted once each.</summary>
@@ -728,6 +732,11 @@ public sealed class EarthDef
     public required string MsResource { get; init; }
     public double MsStart { get; init; }
     public required IReadOnlyList<GoalDef> Goals { get; init; }
+    /// <summary>What each new colonist brings down with them: catalogue item and count.</summary>
+    public IReadOnlyList<(string Item, int Count)> SeatBrings { get; init; } = Array.Empty<(string, int)>();
+    /// <summary>How the "if Earth went quiet" number is measured: averaged over about so many sols, and past how many it counts as for good.</summary>
+    public double QuietSettleSols { get; init; } = 10;
+    public double QuietMostSols { get; init; } = 2000;
     /// <summary>Per wave of a window: sols after the window's start its ship lands.</summary>
     public required double[] LandsSol { get; init; }
     public double PeriodS { get; init; }

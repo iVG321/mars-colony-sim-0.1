@@ -18,6 +18,11 @@ public static class Crop
     /// <summary>The sky's PAR through glazing (umol/m2/s) from horizontal sunlight (W/m2).</summary>
     public static double SunPpfd(double sunWm2, double parPerW, double glazing) => sunWm2 * parPerW * glazing;
 
+    /// <summary>The share of black soil's harvest a bed gives with so much organic matter in it (kg/m2): raw at none, 1 from full on, rising fast at first and
+    /// slower after (scale: the kg/m2 its shortfall falls by a factor e over).</summary>
+    public static double SoilShare(double kgM2, double raw, double full, double scale) =>
+        kgM2 >= full ? 1 : raw + (1 - raw) * (1 - Math.Exp(-Math.Max(0, kgM2) / scale)) / (1 - Math.Exp(-full / scale));
+
     /// <summary>kg of a gas or water per kg of CH2O biomass formed (one mole each per mole of CH2O).</summary>
     public static double PerKgBiomass(double molarMass, double biomassMolarMass) => molarMass / biomassMolarMass;
 }
