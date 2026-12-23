@@ -17,7 +17,7 @@ public sealed partial class SelectionMarks : Node3D
     readonly MeshInstance3D _hoverBand = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
     readonly MeshInstance3D _hoverRing = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
     readonly WorldTag _hoverTag = Tag(new Color(0.92f, 0.96f, 1f), 4);
-    (string Id, double X, double Y, double Hx, double Hy, MarsColony.World.Land? Land) _bandKey, _hoverKey;
+    (string Id, MarsColony.Data.TurnedBox Box, MarsColony.World.Land? Land) _bandKey, _hoverKey;
 
     public static readonly Color HoverTint = new(0.8f, 0.92f, 1f);
 
@@ -132,8 +132,8 @@ public sealed partial class SelectionMarks : Node3D
         _hoverBand.Visible = b != null;
         if (b != null)
         {
-            var key = (b.Id, b.X, b.Y, b.HalfX, b.HalfY, OnLand.Now);
-            if (key != _hoverKey) { _hoverKey = key; _hoverBand.Mesh = OnLand.Frame(b.X, b.Y, b.HalfX + 0.3, b.HalfY + 0.3, 0.22f, 0.11f); }
+            var key = (b.Id, b.Box, OnLand.Now);
+            if (key != _hoverKey) { _hoverKey = key; _hoverBand.Mesh = OnLand.Frame(b.Box.Grow(0.3), 0.22f, 0.11f); }
             _hoverTag.Position = new Vector3((float)b.X, (float)b.Z + Mathf.Max(2.5f, buildingHeight + 1.2f), (float)-b.Y);
         }
         _hoverTag.Visible = tag != null && (c != null || b != null);
@@ -222,8 +222,8 @@ public sealed partial class SelectionMarks : Node3D
     public void Building(BuildingSnap? b)
     {
         if (b == null) { _band.Visible = false; _bandKey = default; return; }
-        var key = (b.Id, b.X, b.Y, b.HalfX, b.HalfY, OnLand.Now);
-        if (key != _bandKey) { _bandKey = key; _band.Mesh = OnLand.Frame(b.X, b.Y, b.HalfX + 0.35, b.HalfY + 0.35, 0.45f, 0.1f); }
+        var key = (b.Id, b.Box, OnLand.Now);
+        if (key != _bandKey) { _bandKey = key; _band.Mesh = OnLand.Frame(b.Box.Grow(0.35), 0.45f, 0.1f); }
         _band.Visible = true;
     }
 }

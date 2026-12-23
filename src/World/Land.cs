@@ -3,6 +3,13 @@ using MarsColony.Data;
 
 namespace MarsColony.World;
 
+/// <summary>Turning a building while it is placed: a step by hand (deg), how near a neighbour has to be to line up with it, and to slide level (m), and from
+/// how far off the base's middle it faces that when it has no neighbour (m, 0: never).</summary>
+public sealed record TurnRules(double StepDeg, double ReachM, double SlideM, double FaceM, double BendM2)
+{
+    public static TurnRules From(DataSet d) => new(d.Number("world.turn_step", "deg"), d.Number("world.line_up_reach", "m"), d.Number("world.line_up_slide", "m"), d.Number("world.face_reach", "m"), d.Number("world.street_bend_cost", "m2"));
+}
+
 /// <summary>What slopes do (data/world.json terrain.slopes and world.base_reach): the limits, and what levelling costs.</summary>
 public sealed record SlopeRules(double BuildMaxDeg, double DigMaxDeg, double MaxReliefM, double LevelM3PerS, double RockM3PerS, double ClearMaxM, double RubbleRockM3,
     double BankTan, double ShoulderM, double TerraceStepM, double TerraceGapM, double HatchStepM, double WalkClimb, double WalkDescent, double BaseReachM)
@@ -67,6 +74,7 @@ public sealed class Land
 
     static double Away(in LevelPad p, double x, double y)
     {
+        if (p.Shape is { } b) return b.Away(x, y);
         double dx = Math.Max(0, Math.Max(p.X0 - x, x - p.X1)), dy = Math.Max(0, Math.Max(p.Y0 - y, y - p.Y1));
         return dx == 0 ? dy : dy == 0 ? dx : Math.Sqrt(dx * dx + dy * dy);
     }
@@ -81,7 +89,7 @@ public sealed class Land
         foreach (int k in near)
         {
             double d = Away(_pads[k], x, y);
-            if (d < bestD) { bestD = d; best = k; }
+            if (d <= bestD) { bestD = d; best = k; }   // over ground levelled for a building since gone, the one that stands has it
         }
         foreach (int k in near) if (k != best) h = Bank(_pads[k], Away(_pads[k], x, y), h);
         return Bank(_pads[best], bestD, h);
@@ -135,8 +143,9 @@ public sealed class Land
     /// neighbour's level when that is within a small step (rows of tiles make one terrace). Rocks up to clear_max are broken up and dragged
     /// off, at a cost; rims, pits, outcrops, bigger rocks and steep ground refuse.
     /// </summary>
-    public (LevelWork Work, string? Why) PadFor(double x0, double y0, double x1, double y1, double? joinZ, double maxDeg)
+    public (LevelWork Work, string? Why) PadFor(in TurnedBox box, double? joinZ, double maxDeg)
     {
+        double x0 = box.X - box.Ex, y0 = box.Y - box.Ey, x1 = box.X + box.Ex, y1 = box.Y + box.Ey;
         var map = Map;
         var r = map.Slopes;
         var f = map.Flat;
@@ -144,14 +153,14 @@ public sealed class Land
         if (flat && (joinZ ?? 0) == 0 && _pads.Length == 0) return (default, null);
         if (map.CellAt(x0, y0) < 0 || map.CellAt(x1, y1) < 0) return (default, "off the map");
         // the ground under it, about a metre apart
-        int nx = Math.Max(2, (int)Math.Ceiling((x1 - x0) / 1.0)), ny = Math.Max(2, (int)Math.Ceiling((y1 - y0) / 1.0));
+        int nx = Math.Max(2, (int)Math.Ceiling(2 * box.Hx)), ny = Math.Max(2, (int)Math.Ceiling(2 * box.Hy));
         double lo = double.MaxValue, hi = double.MinValue, sum = 0, steep = 0;
         var h = new double[nx * ny];
         var worst = GroundKind.Open;
         for (int j = 0; j < ny; j++)
             for (int i = 0; i < nx; i++)
             {
-                double x = x0 + (i + 0.5) * (x1 - x0) / nx, y = y0 + (j + 0.5) * (y1 - y0) / ny;
+                var (x, y) = box.World(((i + 0.5) / nx * 2 - 1) * box.Hx, ((j + 0.5) / ny * 2 - 1) * box.Hy);
                 double v = h[i + j * nx] = HeightAt(x, y);
                 sum += v; lo = Math.Min(lo, v); hi = Math.Max(hi, v);
                 if (Levelled(x, y)) continue;
@@ -161,7 +170,7 @@ public sealed class Land
             }
         if (worst > GroundKind.Boulder) return (default, Ground.Reason(worst));
         if (steep > maxDeg) return (default, F($"too steep: the ground slopes {steep:0}°, levelling manages {maxDeg:0}°"));
-        double z = joinZ ?? Terrace(x0, y0, x1, y1, sum / h.Length);
+        double z = joinZ ?? Terrace(box, x0, y0, x1, y1, sum / h.Length);
         if (joinZ == null && hi - lo > r.MaxReliefM)
             return (default, F($"too steep: {hi - lo:0.0} m between its high and low side, levelling manages {r.MaxReliefM:0.#} m"));
         if (joinZ != null && Math.Max(hi - z, z - lo) > r.MaxReliefM)
@@ -172,18 +181,18 @@ public sealed class Land
         if (!flat)
             foreach (var (bx, by, d) in map.RocksIn(x0 - r.ShoulderM, y0 - r.ShoulderM, x1 + r.ShoulderM, y1 + r.ShoulderM))
             {
-                if (Levelled(bx, by)) continue;
-                bool under = bx + d / 2 > x0 && bx - d / 2 < x1 && by + d / 2 > y0 && by - d / 2 < y1;
+                if (Levelled(bx, by) || !box.Holds(bx, by, r.ShoulderM + d / 2)) continue;
+                bool under = box.Holds(bx, by, d / 2);
                 if (d > r.ClearMaxM) { if (under) return (default, F($"on a {d:0.0} m boulder: the crew can clear them up to {r.ClearMaxM:0.#} m")); continue; }
                 if (d < map.Terrain.Ground.Params.BoulderWalkM && !under) continue;
                 rocks++; rock += RockM3(d);
             }
         if (!flat)
         {
-            int cells = map.RubbleCells(x0, y0, x1, y1, this);
+            int cells = map.RubbleCells(box, this);
             rocks += cells; rock += cells * r.RubbleRockM3;
         }
-        double cut = 0, fill = 0, cell = (x1 - x0) * (y1 - y0) / h.Length;
+        double cut = 0, fill = 0, cell = 4 * box.Hx * box.Hy / h.Length;
         foreach (double v in h) if (v > z) cut += (v - z) * cell; else fill += (z - v) * cell;
         double m3 = Math.Max(cut, fill);
         if (m3 < 0.05) m3 = 0;
@@ -193,14 +202,14 @@ public sealed class Land
     /// <summary>A boulder's rock (m3): an ellipsoid as wide as it is long and 0.6 as high, a little of it in the ground.</summary>
     static double RockM3(double d) => Math.PI / 6 * 0.6 * d * d * d;
 
-    double Terrace(double x0, double y0, double x1, double y1, double mean)
+    double Terrace(in TurnedBox box, double x0, double y0, double x1, double y1, double mean)
     {
         var r = Map.Slopes;
         double best = double.MaxValue, z = mean;
         foreach (var p in _pads)
         {
             double gx = Math.Max(0, Math.Max(p.X0 - x1, x0 - p.X1)), gy = Math.Max(0, Math.Max(p.Y0 - y1, y0 - p.Y1));
-            if (Math.Max(gx, gy) > r.TerraceGapM) continue;
+            if (Math.Max(gx, gy) > r.TerraceGapM || (p.Shape != null || !box.Square) && box.GapTo(p.Shape ?? TurnedBox.Of((p.X0 + p.X1) / 2, (p.Y0 + p.Y1) / 2, (p.X1 - p.X0) / 2, (p.Y1 - p.Y0) / 2, 0)).Gap > r.TerraceGapM) continue;
             double step = Math.Abs(p.Z - mean);
             if (step <= r.TerraceStepM && step < best) { best = step; z = p.Z; }
         }

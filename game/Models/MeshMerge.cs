@@ -41,6 +41,39 @@ public static class MeshMerge
         return result;
     }
 
+    /// <summary>A part laid round a bend: what runs along x is wrapped onto a circle of radius r whose middle lies to the north (-z), so that the
+    /// ends, and not the middle, stay on the x axis for a part as long as the arc from -half to half (rad).</summary>
+    public static ArrayMesh Bent(Mesh mesh, Transform3D at, float r, float half)
+    {
+        // long straight parts get rings to bend at
+        const float StepM = 0.5f;
+        if (mesh is BoxMesh box)
+        {
+            int Cuts(int a) => Mathf.Abs(at.Basis[a].X) * box.Size[a] is var along && along > StepM ? (int)(along / StepM) : 0;
+            if (Cuts(0) + Cuts(1) + Cuts(2) > 0) mesh = new BoxMesh { Size = box.Size, SubdivideWidth = Cuts(0), SubdivideHeight = Cuts(1), SubdivideDepth = Cuts(2) };
+        }
+        else if (mesh is CylinderMesh c && Mathf.Abs(at.Basis.Column1.X) * c.Height > StepM)
+            mesh = new CylinderMesh { TopRadius = c.TopRadius, BottomRadius = c.BottomRadius, Height = c.Height, RadialSegments = c.RadialSegments, Rings = (int)(c.Height / StepM) };
+        var (v, n, uv, hf, idx) = Faces(mesh, new Vector3(at.Basis.Column0.Length(), at.Basis.Column1.Length(), at.Basis.Column2.Length()));
+        var normals = at.Basis.Inverse().Transposed();
+        float middle = r * Mathf.Cos(half);
+        var pos = new Vector3[v.Length]; var nor = new Vector3[v.Length];
+        for (int i = 0; i < v.Length; i++)
+        {
+            var p = at * v[i];
+            float a = p.X / r, from = r + p.Z;
+            pos[i] = new Vector3(from * Mathf.Sin(a), p.Y, from * Mathf.Cos(a) - middle);
+            nor[i] = (normals * n[i]).Normalized().Rotated(Vector3.Up, a);
+        }
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = pos; arrays[(int)Mesh.ArrayType.Normal] = nor; arrays[(int)Mesh.ArrayType.Index] = idx;
+        arrays[(int)Mesh.ArrayType.TexUV] = uv; arrays[(int)Mesh.ArrayType.TexUV2] = hf;
+        var result = new ArrayMesh();
+        result.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return result;
+    }
+
     private static readonly Dictionary<Mesh, Mesh> EdgedMeshes = new();
 
     /// <summary>A plain box or cylinder remade with its edges known (Faces), for a part that is drawn on its own.</summary>

@@ -44,13 +44,13 @@ public sealed partial class CrateLayer : Node3D
     /// <summary>Stakes along the edge of a site's levelled ground, about every 3 m, on the ground as it is now.</summary>
     void Stake(BuildingSnap b)
     {
-        double hx = b.HalfX + 0.9, hy = b.HalfY + 0.9;
+        double hx = b.Box.Hx + 0.9, hy = b.Box.Hy + 0.9;
         void Side(double x0, double y0, double x1, double y1)
         {
             int n = Math.Max(1, (int)Math.Round((Math.Abs(x1 - x0) + Math.Abs(y1 - y0)) / 3));
             for (int k = 0; k < n; k++)
             {
-                double x = b.X + x0 + (x1 - x0) * k / n, y = b.Y + y0 + (y1 - y0) * k / n;
+                var (x, y) = b.Box.World(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n);
                 _stakes.Add(new Vector3((float)x, OnLand.At(x, y), (float)-y));
             }
         }
@@ -107,7 +107,8 @@ public sealed partial class CrateLayer : Node3D
     /// <summary>Crates on a pad: rows across its footprint, two high when it fills.</summary>
     void Grid(Transform3D world, BuildingSnap b, int n)
     {
-        int cols = Math.Max(1, (int)((2 * b.HalfX - 0.8) / Pitch)), rows = Math.Max(1, (int)((2 * b.HalfY - 0.8) / Pitch));
+        var (hx, hy) = MarsColony.Data.Placement.Turned(b.RotDeg) ? (b.Box.Hy, b.Box.Hx) : (b.Box.Hx, b.Box.Hy);   // its own width and depth
+        int cols = Math.Max(1, (int)((2 * hx - 0.8) / Pitch)), rows = Math.Max(1, (int)((2 * hy - 0.8) / Pitch));
         int cap = cols * rows * MaxPerStack;
         n = Math.Min(n, cap);
         for (int k = 0; k < n; k++)
@@ -123,14 +124,15 @@ public sealed partial class CrateLayer : Node3D
     void Row(Transform3D world, BuildingSnap b, int n, bool alongSouth)
     {
         if (n <= 0) return;
-        int per = Math.Max(1, (int)((2 * b.HalfX) / Pitch));
+        int per = Math.Max(1, (int)((2 * b.Box.Hx) / Pitch));
         n = Math.Min(n, per * 2 * MaxPerStack);
         for (int k = 0; k < n; k++)
         {
             int layer = k / (per * 2), cell = k % (per * 2), r = cell / per, col = cell % per;
             float x = (float)(-(per - 1) * Pitch / 2 + col * Pitch);
-            float z = (float)(b.HalfY + 1.8 + r * Pitch);   // the builders work between them and the wall
-            _at.Add(new Transform3D(Basis.Identity, new Vector3((float)b.X + x, OnLand.At(b.X + x, b.Y - z) + layer * 0.76f, (float)-b.Y + z)));
+            float z = (float)(b.Box.Hy + 1.8 + r * Pitch);   // the builders work between them and the wall
+            var (px, py) = b.Box.World(x, -z);
+            _at.Add(new Transform3D(new Basis(Vector3.Up, (float)Math.Atan2(-b.Box.S, b.Box.C)), new Vector3((float)px, OnLand.At(px, py) + layer * 0.76f, (float)-py)));
         }
     }
 }

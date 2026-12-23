@@ -16,7 +16,7 @@ public static class Outlook
     {
         var me = all[k];
         if (!data.Buildings.TryGetValue(me.Kind, out var d)) return 1;
-        var (hx, hy) = Placement.Half(d, me.Rot);
+        var mine = TurnedBox.Of(d, me.X, me.Y, me.Rot);
         double range = data.People.Num("view_range_m"); int rays = Math.Max(4, (int)data.People.Num("view_rays"));
         Span<double> shut = stackalloc double[rays];
         shut.Clear();
@@ -24,15 +24,17 @@ public static class Outlook
         {
             var b = all[o];
             if (o == k || !data.Buildings.TryGetValue(b.Kind, out var od) || od.Low || Math.Abs(b.X - me.X) + Math.Abs(b.Y - me.Y) < 0.01) continue;
-            var (ox, oy) = Placement.Half(od, b.Rot);
-            if (Math.Abs(b.X - me.X) > hx + ox + range || Math.Abs(b.Y - me.Y) > hy + oy + range) continue;
+            var its = TurnedBox.Of(od, b.X, b.Y, b.Rot);
+            if (Math.Abs(b.X - me.X) > mine.Ex + its.Ex + range || Math.Abs(b.Y - me.Y) > mine.Ey + its.Ey + range) continue;
+            var (cx, cy) = its.In(b.X - me.X, b.Y - me.Y);
             for (int r = 0; r < rays; r++)
             {
                 double a = (r + 0.5) * 2 * Math.PI / rays, ux = Math.Cos(a), uy = Math.Sin(a);
-                double wall = Math.Min(Math.Abs(ux) > 1e-9 ? hx / Math.Abs(ux) : double.MaxValue, Math.Abs(uy) > 1e-9 ? hy / Math.Abs(uy) : double.MaxValue);
+                double wall = mine.Wall(ux, uy);
                 // the ray against the other's box, from this one's middle
                 double t0 = 0, t1 = double.MaxValue;
-                if (!Slab(b.X - me.X, ox, ux, ref t0, ref t1) || !Slab(b.Y - me.Y, oy, uy, ref t0, ref t1)) continue;
+                var (lx, ly) = its.In(ux, uy);
+                if (!Slab(cx, its.Hx, lx, ref t0, ref t1) || !Slab(cy, its.Hy, ly, ref t0, ref t1)) continue;
                 double gap = Math.Max(0, t0 - wall);
                 if (gap < range) shut[r] = Math.Max(shut[r], 1 - gap / range);
             }

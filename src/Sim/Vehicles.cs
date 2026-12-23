@@ -939,11 +939,11 @@ public sealed partial class Colony
     /// <summary>The driving map for a snapshot's buildings (the view's route card): the same rule the sim's model uses.</summary>
     public static DriveMap DriveMapFor(GameData data, MarsColony.World.Land land, ColonySnapshot s, double maxSlopeDeg, DriveMap? before = null)
     {
-        var boxes = new List<(double, double, double, double)>();
+        var boxes = new List<TurnedBox>();
         foreach (var b in s.Buildings)
         {
             if (data.Buildings.TryGetValue(b.Kind, out var d) && d.Special?.Kind == "vehicle_dock") continue;
-            boxes.Add((b.X - b.HalfX, b.Y - b.HalfY, b.X + b.HalfX, b.Y + b.HalfY));
+            boxes.Add(b.Box);
         }
         return new DriveMap(land, data.VehicleRules!, maxSlopeDeg, boxes, Model.DriveGrow(data), before);
     }
