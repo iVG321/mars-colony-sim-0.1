@@ -27,7 +27,8 @@ a goal pays for a whole Mars year.
 - Fertility holds the crop's run, so light, water and CO2 fall with the harvest. Full soil is the harvest the greenhouses had before.
 - One exponential a bed building a tick. The without-Earth number is measured once a sol.
 - Save format 37.
-- Look: `game/View/SoilLayer.cs` lays soil and crop over the beds (meshes in `Models.Soil.cs`), one set of nodes a greenhouse, hidden with the roofs on.
+- Look: `game/View/SoilLayer.cs` lays soil and crop over the beds (meshes in `Models.Crops.cs`), one MultiMesh a kind, hidden with the roofs on. The grow racks' potatoes are drawn there too.
+  `leaf.gdshader` grows each plant from its own root; poor soil brings up fewer, smaller and paler ones. From 40 m a plant is a few big leaves (`SeenMesh.Range`), and no crop throws a shadow.
 - `dev_food` shows the three stages side by side: raw greenhouse, fair grow bay, black farm hall.
 
 ## What the runs showed (12-23, on main 0d15a31)
