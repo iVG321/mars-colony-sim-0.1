@@ -43,7 +43,7 @@ proud of my little base". No rule, price or number changed, no save change, no n
 
 ## Checked
 
-GATES
+- Both starts to sol 300, following the hints: 0 deaths, ledgers balanced every tick, no negative stock. Build check and save check pass.
 - In the running game, from a save with eleven of the twelve fitted by real crew: roofs on and off, day and night, the arm and fan moving, a motor coming
   out. The twelfth, deep scrubber beds, was only looked at in pictures.
 - 1000 colonists with every upgrade drawn on every building: 5.22 ms a frame against 5.18 without, 23 more draws. That colony has few machines, so
@@ -56,7 +56,11 @@ GATES
 - The extra bunks are only drawn: nobody is put to bed in them.
 - A tall base (third tier) hides a little of what stands on its roof behind the dish.
 
-MERGING
+## Merging
+
+Clean against main (ab3f9e4), `task/people-that-move` and `task/machines-that-move`. Those two do not go together by themselves: a conflict in `game/Main.cs`
+(keep both sides), and then `Ride` is defined twice in `VehicleLayer`: a method from the first, a class from the second. Renaming the method (three lines in
+`VehicleLayer.cs`, for example to `Sit`) is enough; all three branches were built together that way.
 
 ## Pictures
 
