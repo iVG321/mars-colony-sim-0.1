@@ -150,7 +150,7 @@ and what follows it: children (`src/Sim/Births.cs`). hints.json `comfort` says w
 
 A converter with `"law": "crop"` is a canopy: `area_m2` under `ppfd_umol` (umol/m2/s) makes dry biomass at `rue_g_mol` (g per mol of PAR),
 split by `harvest_index` into food and residue; `compost_share` of the residue is composted back in the beds (it returns the CO2 and water it
-was grown from), the rest goes to the waste bin. Photosynthesis as CO2 + H2O -> CH2O + O2 (laws.json `biomass_molar_mass`): Mars CO2 in through
+was grown from), `humus_share` of it stays in the beds as soil (needs a `soil` part, below), the rest goes to the waste bin. Photosynthesis as CO2 + H2O -> CH2O + O2 (laws.json `biomass_molar_mass`): Mars CO2 in through
 its intake, clean water in, O2 into the building's own `o2_bottled` tank (give it a store and a relief valve, as every O2 maker). The light:
 - `led_efficacy_umol_j` only: LED racks; their power is the input (area x PPFD / efficacy) and they run whenever they get it (the grow module).
 - `glazing` only: sunlit beds, no power. Each tick the run is held to the sun on the ground x laws `sun_par_per_w` x glazing, as a share of
@@ -158,6 +158,13 @@ its intake, clean water in, O2 into the building's own `o2_bottled` tank (give i
 - both: fill LEDs that light only the gap the sun leaves under `ppfd_umol` (why: "off: the sun lights the crop"). Give them their own `band`
   (the ladder puts them in research: spare power).
 A new crop building is data only: a header, a sunlit and/or LED crop part, a keep-alive converter (power in, nothing out), an O2 tank and valve.
+
+**Soil** (food and soil, 12-23). A converter with `"law": "soil"` (`area_m2`, `mix_kg_m2_sol`, `keeps`) gives the building beds: it digs `compost` into them (`keeps` of it lasts, the rest is breathed off) until
+they hold laws `soil_full_kg_m2`, and every crop part of the building then runs at most as far as its soil lets it, from laws `soil_raw_share` with
+nothing in it to 1 at full. A crop building without one (the grow module) uses no soil. `"start": { "soil_kg": 150 }` on a placed building is what
+the beds hold at the start. Taken down, a building's soil goes back to its site as compost. The composter makes `compost` from `waste`.
+`earth.json`: `seat_brings` is what every colonist lands with (cargo lines and counts); `quiet` is how the "without Earth" number is measured; goals can ask
+for `soil` (the best bed's share) and `quiet_sols`. `lessons.json` `when`: suitport, compost, soil, black_soil.
 
 ## Air chain laws and run-out clocks
 

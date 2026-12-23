@@ -660,7 +660,7 @@ public static partial class Loader
                 if (!a.StartsWith("view:", StringComparison.Ordinal) && !(a.StartsWith("placed:", StringComparison.Ordinal) && buildings.ContainsKey(a[7..])))
                     throw new DataException($"lessons.json {Str(e, "id")}: '{a}' is not view:<fact> or placed:<building kind>");
             string? when = e.TryGetProperty("when", out var w) ? w.GetString() : null;
-            if (when is not (null or "suitport")) throw new DataException($"lessons.json {Str(e, "id")}: when '{when}' is not a moment the game knows (suitport)");
+            if (when is not (null or "suitport" or "compost" or "soil" or "black_soil")) throw new DataException($"lessons.json {Str(e, "id")}: when '{when}' is not a moment the game knows (suitport, compost, soil, black_soil)");
             list.Add(new LessonDef(Str(e, "id"), Str(e, "title"), Str(e, "text"), done) { When = when });
         }
         return (list, doc.RootElement.GetProperty("until_sol").GetProperty("value").GetDouble());
@@ -760,7 +760,7 @@ public static partial class Loader
             if (made != null && !resources.ContainsKey(made)) throw new DataException($"earth.json goal {Str(g, "id")}: no resource '{made}'");
             goals.Add(new GoalDef(Str(g, "id"), Str(g, "label"), Num(g, "pays", 0), built, (int)Num(g, "count", 1), made, Num(g, "kg", 0), Num(g, "alive_at_sol", 0), (int)Num(g, "crew_at_least", 0))
                 { AliveThrough = g.TryGetProperty("alive_through", out var at) ? at.GetString() : null, Place = g.TryGetProperty("place", out var pl) ? pl.GetString() : null,
-                  Found = g.TryGetProperty("found", out var fd) ? fd.GetString() : null, Sites = (int)Num(g, "sites", 0), Born = (int)Num(g, "born", 0), Fitted = (int)Num(g, "fitted", 0) });
+                  Found = g.TryGetProperty("found", out var fd) ? fd.GetString() : null, Sites = (int)Num(g, "sites", 0), Born = (int)Num(g, "born", 0), Fitted = (int)Num(g, "fitted", 0), Soil = Num(g, "soil", 0), QuietSols = Num(g, "quiet_sols", 0) });
         }
         var cat = new Dictionary<string, CatalogueItem>(StringComparer.Ordinal);
         var order = new List<string>();
@@ -784,6 +784,15 @@ public static partial class Loader
             }
             order.Add(c.Name);
         }
+        var brings = new List<(string, int)>();
+        if (r.TryGetProperty("seat_brings", out var sbr))
+            foreach (var c in sbr.EnumerateObject())
+            {
+                if (c.Name.StartsWith('_')) continue;
+                if (!cat.TryGetValue(c.Name, out var bi) || bi.Seat || bi.Resource == null) throw new DataException($"earth.json seat_brings: '{c.Name}' is not a cargo line of the catalogue");
+                brings.Add((c.Name, c.Value.GetInt32()));
+            }
+        var quiet = r.GetProperty("quiet");
         var w = r.GetProperty("windows");
         var zone = w.GetProperty("landing_zone_m").GetProperty("value");
         var ships = r.GetProperty("ships").EnumerateArray().Select(s => new ShipDef(Str(s, "label"), (int)Num(s, "seats", 0), Num(s, "cargo_kg", 0))).ToList();
@@ -834,7 +843,7 @@ public static partial class Loader
         }
         return new EarthDef
         {
-            Link = link,
+            Link = link, SeatBrings = brings, QuietSettleSols = V(quiet, "settle_sols"), QuietMostSols = V(quiet, "most_sols"),
             MsResource = msRes, MsStart = V(ms, "start"), Goals = goals, LandsSol = lands,
             PeriodS = V(w, "period_days") * day, CrewTransitS = V(w, "crew_transit_days") * day, OrbitSuppliesS = V(w, "orbit_supplies_sols") * sol, SeatCheckSols = V(w, "seat_check_sols"),
             LandingCheckSols = V(w, "landing_check_sols"), LandingRecheckS = V(w, "landing_recheck_sols") * sol, CheckCrewSols = V(w, "check_crew_sols"),

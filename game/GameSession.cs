@@ -29,6 +29,7 @@ public partial class GameSession : Node3D
     public event Action? RestartWanted, MainMenuWanted;
     readonly DustDevils _devils = new();
     readonly HoleLayer _holes = new();
+    readonly SoilLayer _soil = new();
     SoundScene? _sound;          // what the colony sounds like from here (null: no sound)
     EndScreen _end = null!;
     bool _endShown;
@@ -261,6 +262,7 @@ public partial class GameSession : Node3D
         }));
         _world.Ground(s.Ground);
         AddChild(_holes);
+        AddChild(_soil);
         _scout = new ScoutLayer { ScannedShare = _data.Hints.SurveyRadarDoneShare };
         AddChild(_scout);
         _scout.Build(_host.World, _world.Terrain, s);
@@ -867,6 +869,7 @@ public partial class GameSession : Node3D
             _pipes.Apply(s);
             _power.Apply(s, _data);
             _holes.Apply(s);
+            _soil.Apply(s, _data, _buildings.Cutaway);
             _buildings.Apply(s);
             _upgradeMarks.Draw(s, _data);
             ShowTags(s);

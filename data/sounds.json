@@ -92,7 +92,7 @@
     "wash_station": "pump", "gym": "fan", "common_room": "fan", "science_lab": "fan",
     "oxygen_unit": "compressor", "oxygen_plant": "compressor", "oxygen_works": "compressor", "atmosphere_processor": "compressor", "atmosphere_processor_mk2": "compressor", "gas_works": "compressor",
     "amine_scrubber": "fan", "air_plant": "fan", "hamster_wheel": "rotor",
-    "grow_module": "grow", "greenhouse": "grow", "grow_bay": "grow", "farm_hall": "grow", "algae_tanks": "grow", "protein_plant": "pump", "food_works": "pump",
+    "grow_module": "grow", "greenhouse": "grow", "composter": "pump", "grow_bay": "grow", "farm_hall": "grow", "algae_tanks": "grow", "protein_plant": "pump", "food_works": "pump",
     "regolith_digger": "drill", "ice_drill": "drill", "dig_site": "drill",
     "smelter": "furnace", "brick_press": "furnace", "soil_oven": "furnace",
     "polymer_plant": "compressor", "polymer_works": "compressor",

@@ -174,6 +174,7 @@ public sealed partial class Colony
         _genWBy = new double[m.GBuilding.Length]; _levelBefore = new double[m.StoreCount];
         InitHomes();
         InitPools();
+        InitSoil();
         InitWalk(crew);
         InitSurvey();
         InitRhythm(crew);
@@ -189,7 +190,7 @@ public sealed partial class Colony
         InitBirths();
         Scratch(m);
 
-        _mass0 = MassInStores() + _builtKg;
+        _mass0 = MassInStores() + _builtKg + SoilMassKg();
         _stored0 = EnergyInStores();
         _p.Size(m.NetCount, m.DemandCount, m.ConvCount, m.Bands);
     }
@@ -260,6 +261,7 @@ public sealed partial class Colony
         _mHave = (double[])o._mHave.Clone(); _bDone = (double[])o._bDone.Clone(); _builtKg = o._builtKg;
         _level = (double[])o._level.Clone();
         CopyPools(o);
+        CopySoil(o);
         _dust = (double[])o._dust.Clone(); _genAge = (double[])o._genAge.Clone();
         _lockQueue = (int[])o._lockQueue.Clone(); _lockProgress = (double[])o._lockProgress.Clone(); _lockWaitS = (double[])o._lockWaitS.Clone();
         _name = (string[])o._name.Clone(); _home = (int[])o._home.Clone(); _slot = (int[])o._slot.Clone();
@@ -504,6 +506,7 @@ public sealed partial class Colony
             for (int c = 0; c < m.ConvCount; c++) if (m.CGround[c] >= 0 && !Stopped(m.CBuilding[c])) _groundRate[m.CGround[c]] += m.CGroundRate[c];
         }
         CountOperators();
+        PoseSoil();
         for (int c = 0; c < m.ConvCount; c++)
         {
             // the want and the term that held it lowest (Industry.cs): the why card reads it
@@ -551,11 +554,17 @@ public sealed partial class Colony
                 if (w < want) { want = w; held = HeldDugOut; heldNet = -1; }
             }
             if (m.CPool[c] >= 0 && want > 0 && PoolWant(c, dt) is var pool && pool < want) { want = pool; held = m.CKeeps[c] ? HeldTarget : HeldFrozen; heldNet = -1; }
+            if (m.CSoil[c] is var bed and >= 0 && want > 0)
+            {
+                // greenhouse beds (Soil.cs): compost goes in until they hold all they can use; a crop runs as far as its soil feeds it
+                double soil = m.CDigsIn[c] ? DigInWant(c, dt) : _fertile[bed];
+                if (soil < want) { want = soil; held = HeldSoil; heldNet = -1; }
+            }
             if (m.CLight[c] != 0 && want > 0)
             {
                 // a crop under the sky (the food ladder): sunlit racks grow as far as the sun through the glazing reaches their PPFD,
                 // their fill LEDs only light the gap the sun leaves
-                double light = Rates.LightCap(m.CLight[c], m.CLightK[c], _solarW);
+                double light = Rates.LightCap(m.CLight[c], m.CLightK[c], _solarW) * (m.CSoil[c] >= 0 ? _fertile[m.CSoil[c]] : 1);
                 if (light < want) { want = light; held = m.CLight[c] == 1 ? HeldDark : HeldSunlit; heldNet = -1; }
             }
             double worn = WearFactor(m.CWear[c]); // a worn part gives less, a broken one nothing
@@ -715,7 +724,7 @@ public sealed partial class Colony
                 int o = m.COutStart[c] + k;
                 double amt = run * m.COutRate[o] * dt;
                 int n = m.COutNet[o];
-                if (n < 0) _vented[m.COutVent[o]] += amt;
+                if (n < 0) { if (m.COutVent[o] == m.BedsVent) _soilKg[m.CSoil[c]] += amt; else _vented[m.COutVent[o]] += amt; }
                 else { PutInNet(n, amt); _made[m.NetRes[n]] += amt; }
             }
             for (int k = 0; k < m.CInCount[c]; k++)
@@ -847,6 +856,7 @@ public sealed partial class Colony
         Vehicles(_time + dt);
 
         // colonists: walk their legs, take the airlock, go to bed (Walk.cs)
+        QuietStep(_time + dt);
         Walk(_time + dt);
         Survey(_time + dt);
         PeopleStep(_time + dt); // moods, once an hour (People.cs)
@@ -980,7 +990,7 @@ public sealed partial class Colony
         foreach (double k in _mHave) sum += k;
         foreach (double c in _cCarry) sum += c;
         foreach (double j in _jSpares) sum += j;
-        sum += AllCargoKg();
+        sum += AllCargoKg() + SoilMassKg();
         return sum;
     }
 

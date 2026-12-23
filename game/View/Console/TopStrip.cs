@@ -149,7 +149,7 @@ public sealed partial class TopStrip : Control
         foreach (var c in _cells) { c.NoAux = false; c.Lean = false; c.Hidden = false; }
         float Total() { float t = 14; int n = 0; foreach (var c in _cells) if (!c.Hidden) { t += CellWidth(c); n++; } return t + 4 * Math.Max(0, n - 1); }
         bool Fits() => Total() <= right - x;
-        string[] order = { "forecast", "sun", "link", "power", "crew", "battery", "food", "water", "o2", "industry", "spares", "temp", "co2" };
+        string[] order = { "forecast", "sun", "link", "power", "crew", "battery", "food", "water", "o2", "industry", "spares", "temp", "co2", "quiet" };
         // 1. the forecast words after each value
         foreach (var id in order)
         {
@@ -169,7 +169,7 @@ public sealed partial class TopStrip : Control
             if (id != "crew" && _cells.FirstOrDefault(c => c.Words.Id == id) is { } c && c.Alarm < Tone.Warning) c.Lean = true;   // the crew cell keeps its dead count
         }
         // 4. last: calm cells, least needed first (hover a neighbour or open the Colony tab for them)
-        foreach (var id in new[] { "industry", "spares", "link", "temp", "battery", "food", "water" })
+        foreach (var id in new[] { "industry", "spares", "link", "temp", "battery", "food", "water", "quiet" })
         {
             if (Fits()) break;
             if (_cells.FirstOrDefault(c => c.Words.Id == id) is { } c && c.Alarm < Tone.Warning) c.Hidden = true;

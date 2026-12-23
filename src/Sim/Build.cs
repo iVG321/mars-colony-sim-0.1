@@ -458,6 +458,7 @@ public sealed partial class Colony
         for (int j = 0; j < old.JobCount; j++) if (jMap[j] < 0 && _jSpares[j] > 0) lostSpares.Add((old.JSite[j], _jSpares[j]));
 
         RelayoutPools(old, m);
+        RelayoutSoil(old, m, over);
         var gOld = Index(old.GKey);
         var dust = new double[m.GBuilding.Length]; var age = new double[m.GBuilding.Length]; var genW = new double[m.GBuilding.Length];
         var waste = new double[m.GBuilding.Length]; var capped = new bool[m.GBuilding.Length];

@@ -57,8 +57,8 @@
       },
       "build_note": "Kit 2,500 kg and 12 crew-hours for two colonists (old devices.json grow_module mass, old scenario build_time: buildings.md S1); placeholders",
       "menu": "food",
-      "blurb": "30 m2 of potatoes on racks under 2.2 kW of LEDs, on its own Mars air: food for about one colonist. Tended in suits.",
-      "unlock": "gh",
+      "blurb": "30 m2 of potatoes on racks under 2.2 kW of LEDs, on its own Mars air: food for about one colonist. No soil, so no waiting for it. Tended in suits.",
+      "unlock": "gr",
       "model": "grow_module",
       "source": "Racks of potatoes on Mars air (the old tier 2 greenhouse's way: its own 10 kPa canopy of compressed Mars CO2, tended in suits), so the cabin air does not carry it. 30 m2 of canopy (two tiers in the 8 x 4 m module). Light: 400 umol/m2/s for 12 h of each 24 (NASA Biomass Production Chamber potato runs, Wheeler et al.), so 200 umol/m2/s on average, from LEDs at 2.7 umol/J: 2.2 kW on average (laws: crop). Growth: 1.2 g of dry biomass per mol of PAR (old constants greenhouse.rue, Ivo 2026-11-15: inside Wheeler's 1.6 ceiling), harvest index 0.7 (potato tubers, Wheeler et al. BPC): about 0.44 kg of food a sol, the residue to the waste bin. Photosynthesis (CH2O): Mars CO2 through its intake, the O2 into its own tank first, and a relief valve vents only what is over the tank's top. Transpired water is condensed back, so it nets out. Food ladder (12-21): was a fixed 0.54 kg/d; now the same crop law as the greenhouses, so the whole ladder moves with one RUE"
     },
@@ -72,7 +72,8 @@
         "led_efficacy_umol_j": 2.7,
         "rue_g_mol": 1.2,
         "harvest_index": 0.7,
-        "compost_share": 0.9
+        "compost_share": 0,
+        "note": "No soil: roots in a mist of fertiliser from Earth, so it grows at full yield from the first sol. Its stems and leaves go to the waste bin, and from there to the composter (food and soil, 12-23)"
       },
       {
         "part": "converter",
@@ -106,6 +107,61 @@
       }
     ]
   },
+  "composter": {
+    "header": {
+      "name": "Composter",
+      "footprint": [
+        5,
+        4
+      ],
+      "clearance": { "all": 3, "rooms": 4 },
+      "ports": [
+        "power"
+      ],
+      "build_cost": {
+        "kit_kg": 700,
+        "crates": 3,
+        "crew_hours": 10,
+        "crew": 2,
+        "power_kw": 0.5
+      },
+      "build_note": "Kit 700 kg: two insulated steel drums on rollers, a drive, an air blower, a carbon filter and the heap's cover. 10 crew-hours. Placeholders",
+      "menu": "food",
+      "blurb": "Turns the toilets' solids and the racks' leaves into compost. Greenhouse beds start as Mars dirt, and this is what makes soil of them. Raise it early: the heap waits, the years do not.",
+      "unlock": "soil",
+      "model": "composter",
+      "source": "Food and soil (12-23; Ivo: 'bigger, better greenhouses that make use of the sewage and human waste'). Hot composting in turned drums: about three days at 55 to 65 C kills what makes people ill (US EPA 40 CFR 503 class A, in-vessel composting), and about half of the dry organic matter is breathed off as CO2 and water vapour (typical 40-60%; Haug, The Practical Handbook of Compost Engineering, 1993). Mass in = mass out"
+    },
+    "parts": [
+      {
+        "part": "converter",
+        "name": "Turned drums",
+        "law": "fixed",
+        "in": {
+          "waste_kg_h": 0.5,
+          "power_kw": 0.5
+        },
+        "out": {
+          "compost_kg_h": 0.25,
+          "vent_compost_gas_kg_h": 0.25
+        },
+        "note": "12 kg of dry solids a sol: a hundred people's. It runs as far as there is waste. Power for the drive, the blower and the heat a small drum loses to Mars (placeholder)"
+      },
+      {
+        "part": "store",
+        "resource": "compost",
+        "capacity_kg": 6000,
+        "note": "The heap beside it, under a cover: it keeps, dry and frozen, until there are beds for it. Placeholder size"
+      },
+      {
+        "part": "wear",
+        "life_run_h": 20000,
+        "spares_kg": 20,
+        "repair_h": 3,
+        "note": "Rollers, drive and blower. Placeholder"
+      }
+    ]
+  },
   "greenhouse": {
     "header": {
       "name": "Greenhouse", "slots": 2,
@@ -124,11 +180,12 @@
         "regolith_kg": 400,
         "crew_hours": 30,
         "crew": 2,
-        "power_kw": 0.5
+        "power_kw": 5.0,
+        "water_clean_kg": 150
       },
-      "build_note": "Kit 1,800 kg: the collector glazing (double polycarbonate, about 10 kg a m2), frame, beds, pumps and fill lights (old devices.json grow_module_large.mass, greenhouse loop 2026-11-28). The berm is 400 kg of the digger's regolith, bagged and heaped on site (old game: 200 kg of bricks; bagged regolith so a 4-crew start can build it before the brick press runs, play check 12-21; placeholder). 30 crew-hours, placeholder",
+      "build_note": "Its soil is dug on the spot, and Mars soil is poisonous: 5.0 kW while it goes up bakes the perchlorate out (about 100 kWh a tonne of soil), and 150 kg of clean water rinses the last of it down the drain (food and soil, 12-23; placeholders). Kit 1,800 kg: the collector glazing (double polycarbonate, about 10 kg a m2), frame, beds, pumps and fill lights (old devices.json grow_module_large.mass, greenhouse loop 2026-11-28). The berm is 400 kg of the digger's regolith, bagged and heaped on site (old game: 200 kg of bricks; bagged regolith so a 4-crew start can build it before the brick press runs, play check 12-21; placeholder). 30 crew-hours, placeholder",
       "menu": "food",
-      "blurb": "40 m2 of potatoes and wheat in a regolith-shielded vault, lit by the sun through its collector glass. Free food by day; its LEDs fill the night on spare power.",
+      "blurb": "40 m2 of potatoes and wheat in Mars soil, lit by the sun through collector glass. Bare dirt gives a fifth of a harvest. Compost and years make it black soil, and then it gives all of it.",
       "unlock": "gh",
       "model": "greenhouse",
       "source": "Old tier 2 greenhouse (reference/old-data/devices.json grow_module_large, greenhouse round 2, 2026-11-28): 40 m2 of potatoes and wheat on its own 10 kPa Mars air in a shielded 8 x 5 m vault, lit by sun collectors, LEDs filling in on spare power. RUE 1.2 g/mol (old greenhouse.rue), harvest index 0.6 for the potato and wheat mix (old: derived). Keep-alive 300 W: pumps, fans, condensing coil and the vault's night heat (old keep_alive, about 7.5 W a m2). A clear noon puts about 500 umol/m2/s on the canopy; a sol of sun alone grows about 0.4 kg of food, about two thirds of a colonist"
@@ -143,7 +200,8 @@
         "glazing": 0.5,
         "rue_g_mol": 1.2,
         "harvest_index": 0.6,
-        "compost_share": 0.9,
+        "compost_share": 0.75,
+        "humus_share": 0.25,
         "note": "Sunlight through its collector glazing (laws: crop with glazing): sun on the ground x 2.05 umol/J of PAR (laws sun_par_per_w) x glazing, as a share of ppfd_umol. 800 umol/m2/s is where C3 canopies at high CO2 start to saturate (old greenhouse.ppfd_cap_share 1.3 x 620), so the run is the sun's share of that. No power; glazing: old grow_module_large.glazing_transmission 0.5: a regolith-shielded vault lit through a glazed collector band, not an exposed glass house (assumption)"
       },
       {
@@ -157,8 +215,18 @@
         "led_efficacy_umol_j": 2.5,
         "rue_g_mol": 1.2,
         "harvest_index": 0.6,
-        "compost_share": 0.9,
+        "compost_share": 0.75,
+        "humus_share": 0.25,
         "note": "Fill LEDs: light the gap the sun leaves under 300 umol/m2/s (night, dawn, dust storms), at 2.5 umol/J (old greenhouse.led_efficacy). Research band: spare power only, as the old game's fill lights: 4.8 kW at full"
+      },
+      {
+        "part": "converter",
+        "name": "Digging in compost",
+        "law": "soil",
+        "area_m2": 40,
+        "mix_kg_m2_sol": 0.1,
+        "keeps": 0.5,
+        "note": "Food and soil (12-23): compost from the heap goes into the beds (Sim/Soil.cs). keeps: about half of its organic matter turns to lasting humus, the soil's own life breathes off the rest within the year (the isohumic share of compost, 0.4 to 0.6; placeholder); laws soil_* say what it does for the harvest. A tenth of a kilo a m2 a sol at most, so a big heap takes a season to dig in (lever)"
       },
       {
         "part": "converter",
@@ -223,11 +291,12 @@
         "regolith_kg": 600,
         "crew_hours": 50,
         "crew": 3,
-        "power_kw": 0.5
+        "power_kw": 7.0,
+        "water_clean_kg": 220
       },
-      "build_note": "Kit 3,000 kg: the bay's glass vault, frame, beds, pumps and fill lights (old devices.json grow_bay.mass, greenhouse loop 2026-11-28). The berm is 600 kg of the digger's regolith, bagged on site (old game: 300 kg of bricks; regolith so it comes before the brick press, placeholder). 50 crew-hours, placeholder",
+      "build_note": "Its soil is dug on the spot, and Mars soil is poisonous: 7.0 kW while it goes up bakes the perchlorate out (about 100 kWh a tonne of soil), and 220 kg of clean water rinses the last of it down the drain (food and soil, 12-23; placeholders). Kit 3,000 kg: the bay's glass vault, frame, beds, pumps and fill lights (old devices.json grow_bay.mass, greenhouse loop 2026-11-28). The berm is 600 kg of the digger's regolith, bagged on site (old game: 300 kg of bricks; regolith so it comes before the brick press, placeholder). 50 crew-hours, placeholder",
       "menu": "food",
-      "blurb": "60 m2 of staple crops (wheat, potato, soy) under a shielded vault with sun collectors: the farm a small colony grows its own food in.",
+      "blurb": "60 m2 of staple crops in Mars soil under a shielded vault with sun collectors. Starts at a fifth of its harvest like every bed here, and needs more compost to get past it.",
       "unlock": "gh",
       "model": "grow_bay",
       "source": "Old tier 3 greenhouse (reference/old-data/devices.json grow_bay): 60 m2 of staple crops in rotation, an 8 x 9 m shielded vault on its own 10 kPa Mars air, sun collectors, LEDs filling in on spare power. RUE 1.2 g/mol, harvest index 0.6 (wheat, potato and soy mix). Keep-alive 450 W (old: about 7.5 W a m2). A sol of sun alone grows about 0.6 kg of food, about one colonist"
@@ -242,7 +311,8 @@
         "glazing": 0.5,
         "rue_g_mol": 1.2,
         "harvest_index": 0.6,
-        "compost_share": 0.9,
+        "compost_share": 0.75,
+        "humus_share": 0.25,
         "note": "Sunlight through its collector glazing (laws: crop with glazing): sun on the ground x 2.05 umol/J of PAR (laws sun_par_per_w) x glazing, as a share of ppfd_umol. 800 umol/m2/s is where C3 canopies at high CO2 start to saturate (old greenhouse.ppfd_cap_share 1.3 x 620), so the run is the sun's share of that. No power; glazing: old grow_module_large.glazing_transmission 0.5: a regolith-shielded vault lit through a glazed collector band, not an exposed glass house (assumption)"
       },
       {
@@ -256,8 +326,18 @@
         "led_efficacy_umol_j": 2.5,
         "rue_g_mol": 1.2,
         "harvest_index": 0.6,
-        "compost_share": 0.9,
+        "compost_share": 0.75,
+        "humus_share": 0.25,
         "note": "Fill LEDs: light the gap the sun leaves under 300 umol/m2/s (night, dawn, dust storms), at 2.5 umol/J (old greenhouse.led_efficacy). Research band: spare power only, as the old game's fill lights: 7.2 kW at full"
+      },
+      {
+        "part": "converter",
+        "name": "Digging in compost",
+        "law": "soil",
+        "area_m2": 60,
+        "mix_kg_m2_sol": 0.1,
+        "keeps": 0.5,
+        "note": "Food and soil (12-23): compost from the heap goes into the beds (Sim/Soil.cs). keeps: about half of its organic matter turns to lasting humus, the soil's own life breathes off the rest within the year (the isohumic share of compost, 0.4 to 0.6; placeholder); laws soil_* say what it does for the harvest. A tenth of a kilo a m2 a sol at most, so a big heap takes a season to dig in (lever)"
       },
       {
         "part": "converter",
@@ -324,11 +404,12 @@
         "polymer_kg": 80,
         "crew_hours": 200,
         "crew": 4,
-        "power_kw": 1.0
+        "power_kw": 20.0,
+        "water_clean_kg": 1200
       },
-      "build_note": "Made on Mars (old farm_hall: 15 t, no Earth catalogue line). The Earth core is 600 kg: pump and fan drives, the gantry's controllers and the LED drivers (placeholder). 2,500 kg of building parts for the frame, racks and gantry, 4,000 kg of bricks for the vault's walls and berm footing, 80 kg of polymer for the seals and drip lines (old farm_hall kit row: 80 kg polymer). 200 crew-hours for four, placeholder",
+      "build_note": "Its soil is dug on the spot, and Mars soil is poisonous: 20.0 kW while it goes up bakes the perchlorate out (about 100 kWh a tonne of soil), and 1200 kg of clean water rinses the last of it down the drain (food and soil, 12-23; placeholders). Made on Mars (old farm_hall: 15 t, no Earth catalogue line). The Earth core is 600 kg: pump and fan drives, the gantry's controllers and the LED drivers (placeholder). 2,500 kg of building parts for the frame, racks and gantry, 4,000 kg of bricks for the vault's walls and berm footing, 80 kg of polymer for the seals and drip lines (old farm_hall kit row: 80 kg polymer). 200 crew-hours for four, placeholder",
       "menu": "food",
-      "blurb": "400 m2 of staple crops in a buried 24 x 20 m vault made on Mars: about six colonists' food in the sun alone, many more with its LEDs on spare power.",
+      "blurb": "400 m2 of staple crops in a buried vault made on Mars: on black soil about six colonists' food in the sun alone, many more with its LEDs. A very big hungry bed: it takes a town's compost.",
       "unlock": "gh",
       "model": "farm_hall",
       "source": "Old tier 4 greenhouse (reference/old-data/devices.json farm_hall): 400 m2 of canopy on a 480 m2 floor (80 m2 of aisles, BVAD's low access share with a tending gantry), a low regolith-covered vault with collector glazing along its crown, its own 10 kPa Mars air. Keep-alive 1.2 kW (old: 3 W a m2, one plant serves the floor). RUE 1.2 g/mol, harvest index 0.6. A sol of sun alone grows about 4 kg of food"
@@ -343,7 +424,8 @@
         "glazing": 0.5,
         "rue_g_mol": 1.2,
         "harvest_index": 0.6,
-        "compost_share": 0.9,
+        "compost_share": 0.75,
+        "humus_share": 0.25,
         "note": "Sunlight through its collector glazing (laws: crop with glazing): sun on the ground x 2.05 umol/J of PAR (laws sun_par_per_w) x glazing, as a share of ppfd_umol. 800 umol/m2/s is where C3 canopies at high CO2 start to saturate (old greenhouse.ppfd_cap_share 1.3 x 620), so the run is the sun's share of that. No power; glazing: old grow_module_large.glazing_transmission 0.5: a regolith-shielded vault lit through a glazed collector band, not an exposed glass house (assumption)"
       },
       {
@@ -357,8 +439,18 @@
         "led_efficacy_umol_j": 2.5,
         "rue_g_mol": 1.2,
         "harvest_index": 0.6,
-        "compost_share": 0.9,
+        "compost_share": 0.75,
+        "humus_share": 0.25,
         "note": "Fill LEDs: light the gap the sun leaves under 300 umol/m2/s (night, dawn, dust storms), at 2.5 umol/J (old greenhouse.led_efficacy). Research band: spare power only, as the old game's fill lights: 48 kW at full: only a colony with spare power lights a hall at night"
+      },
+      {
+        "part": "converter",
+        "name": "Digging in compost",
+        "law": "soil",
+        "area_m2": 400,
+        "mix_kg_m2_sol": 0.1,
+        "keeps": 0.5,
+        "note": "Food and soil (12-23): compost from the heap goes into the beds (Sim/Soil.cs). keeps: about half of its organic matter turns to lasting humus, the soil's own life breathes off the rest within the year (the isohumic share of compost, 0.4 to 0.6; placeholder); laws soil_* say what it does for the harvest. A tenth of a kilo a m2 a sol at most, so a big heap takes a season to dig in (lever)"
       },
       {
         "part": "converter",

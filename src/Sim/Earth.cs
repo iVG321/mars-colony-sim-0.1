@@ -200,6 +200,7 @@ public sealed partial class Colony
         var m = M;
         int pad = m.SitePad[0] >= 0 ? m.SitePad[0] : m.SiteHome[0];
         double x = (pad >= 0 ? m.BX[pad] : 0) + _e.ZoneX, y = (pad >= 0 ? m.BY[pad] : 0) + _e.ZoneY;
+        LandSuppliesOf(seats, 0);
         AddColonists(seats, 0, x, y, _time);
     }
 
@@ -397,6 +398,7 @@ public sealed partial class Colony
         int r = Array.IndexOf(m.ResId, item.Resource);
         if (r < 0) return;
         _landedKg += kg;
+        if (r == m.ResWaterClean) _quietWaterIn += kg;
         for (int i = 0; i < m.StoreCount && kg > 0; i++)
         {
             if (m.SBuilding[i] != pad || m.SRes[i] != r) continue;
@@ -404,6 +406,12 @@ public sealed partial class Colony
             _level[i] += put; kg -= put;
         }
         if (kg > 0) PutInNet(m.SiteNet[site, r], kg);
+    }
+
+    /// <summary>What each of these new people brings with them (earth.json seat_brings): their first year's food.</summary>
+    void LandSuppliesOf(int seats, int site)
+    {
+        if (seats > 0) foreach (var (item, count) in _e.SeatBrings) LandItem(item, count * seats, site);
     }
 
     /// <summary>A ship's crew come down its lander's stair. Crowded: its supplies ran out with no room for them (the forecast shows it).</summary>
@@ -416,6 +424,7 @@ public sealed partial class Colony
         }
         _shState[s] = ShipDown; _shDownS[s] = t; _shWhy[s] = "";
         if (_shSeats[s] > 0) Note(LogKind.Landed, "", _shSeats[s]);
+        LandSuppliesOf(_shSeats[s], site);
         if (_shSeats[s] > 0) AddColonists(_shSeats[s], site, _shX[s], _shY[s], t);
     }
 
@@ -490,6 +499,8 @@ public sealed partial class Colony
             else if (d.Sites > 0) met = SitesHome() >= d.Sites;
             else if (d.Born > 0) met = _bornN >= d.Born;
             else if (d.Fitted > 0) met = FittedCount() >= d.Fitted;
+            else if (d.Soil > 0) met = BestSoil() >= d.Soil;
+            else if (d.QuietSols > 0) met = Quiet().Sols >= d.QuietSols;
             else if (d.AliveThrough != null)
             {
                 if (_dead > 0) { _goalState[g] = GoalMissed; _goalSol[g] = sol; continue; }
@@ -517,6 +528,7 @@ public sealed partial class Colony
         var e = _e;
         double sol = _time / m.SolS;
         int alive = 0;
+        var quiet = Quiet();
         foreach (bool a in _alive) if (a) alive++;
         var goals = new List<GoalSnap>(e.Goals.Count);
         for (int g = 0; g < e.Goals.Count; g++)
@@ -534,6 +546,8 @@ public sealed partial class Colony
             else if (d.Sites > 0) { have = SitesHome(); need = d.Sites; unit = "site"; }
             else if (d.Born > 0) { have = _bornN; need = d.Born; unit = "born"; }
             else if (d.Fitted > 0) { have = FittedCount(); need = d.Fitted; unit = "fitted"; }
+            else if (d.Soil > 0) { have = Math.Round(BestSoil() * 100); need = Math.Round(d.Soil * 100); unit = "%"; }
+            else if (d.QuietSols > 0) { have = Math.Min(quiet.Sols, d.QuietSols); need = d.QuietSols; unit = "quiet"; }
             else if (d.AliveThrough != null) { double end = Math.Max(0, Math.Ceiling(EventEndOf(d.AliveThrough) / m.SolS * 10) / 10); have = Math.Min(sol, end); need = end; unit = "sol"; }
             else if (d.AliveAtSol > 0) { have = Math.Min(sol, d.AliveAtSol); need = d.AliveAtSol; unit = "sol"; }
             else { have = alive; need = d.CrewAtLeast; unit = "crew"; }
@@ -549,6 +563,8 @@ public sealed partial class Colony
                 var it = e.Catalogue[_cgItem[k]];
                 cargo.Add(new CargoLineSnap(_cgItem[k], it.Label, _cgCount[k], it.Kg * _cgCount[k], it.Resource));
             }
+            if (_shSeats[s] > 0)
+                foreach (var (item, count) in e.SeatBrings) { var it = e.Catalogue[item]; cargo.Add(new CargoLineSnap(item, it.Label, count * _shSeats[s], it.Kg * count * _shSeats[s], it.Resource)); }
             bool empty = _shState[s] == ShipDown && _shDownS[s] < 0; // a ship that never flew (nothing aboard)
             if (empty) continue;
             var state = (ShipState)_shState[s];
@@ -569,7 +585,7 @@ public sealed partial class Colony
         var cat = e.CatalogueOrder.Select(id => { var it = e.Catalogue[id]; return new CatalogueSnap(id, it.Label, it.Price, it.Seat, it.Kg); }).ToList();
         return new EarthSnap
         {
-            Unit = m.Data.Resources[e.MsResource].Unit, MsHeld = MsNow(), CutOff = LinkDown, Goals = goals, Ships = ships, Manifest = manifest, Catalogue = cat,
+            Unit = m.Data.Resources[e.MsResource].Unit, MsHeld = MsNow(), QuietSols = quiet.Sols, QuietFirst = quiet.First, CutOff = LinkDown, Goals = goals, Ships = ships, Manifest = manifest, Catalogue = cat,
             NextWindow = _window, LaunchSol = LaunchS(_window) / m.SolS, LaunchHeld = LaunchHeldByParked, Note = _earthNote,
             ManifestSeats = ManifestSeats, SeatFor = _seatFor, SeatOk = _seatOk, SeatWhy = _seatWhy,
             Depot = depot.Lines, Drops = depot.Drops, DepotNote = _dpNote, BunksFree = BunksFreeOn(0), DropSols = e.DepotDropS / m.SolS, DescentSols = e.DepotDescentS / m.SolS, ShipDescentSols = e.ShipDescentS / m.SolS,
