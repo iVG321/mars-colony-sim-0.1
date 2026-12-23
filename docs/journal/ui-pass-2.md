@@ -24,3 +24,9 @@ The layout choices here are Claude's, not Ivo's decisions. Before and after shot
 
 ## Rule for new words
 Say what the player sees or can do. A solver word belongs in Full details, never on a card, a tag or HALE-9's line.
+
+## Overlay chips (12-23)
+Ivo, on a picture of the base with the air overlay on: "it looks so good apart from them tooltips sticking up".
+- Air and Power overlays (src/Advice/DeckOverlay.cs): all well is a small chip on the roof, one per set of joined rooms for air, a number per building for power. Pointing at or picking a building gives its full numbers. Only trouble stands up as a label ("Cold, 7 °C", "Stuffy, CO₂ 1.1 kPa").
+- Crowded chips shrink to their dot instead of climbing over each other.
+- The look and the words are Claude's picks.
