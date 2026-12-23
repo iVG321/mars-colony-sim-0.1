@@ -36,10 +36,11 @@ New models are in `game/Models/Models.Painted.cs`. Each keeps the plan and size 
 | Atmosphere processor | A grey crate among loose parts | The painting: a white cabinet open on three gas bottles under a row of screens, a filter tower's grille, a radiator grille, the vent |
 | Supply works | Brown slabs on sticks | A long hall: white sheets, saw-tooth lights that shine at night, two furnaces under hoods with stacks, mills with screens, a gantry with a load on it, spares in crates |
 | Ice pipeline pump house | A box with a brown lid | A small cut-cornered house with a hatch and a warm window, the pump and its finned motor, the lagged line going into the ground |
+| Slag heap | A brown hill between low walls | After regolith_wall.png: rough blocks in steel brackets with bags along the top; the slag is black glass, red where the last ladle went, the ladle tipped beside it |
 
 ## Next
 
-In this order: Slag heap, Metal shop, Storage yard, Solar array, Greenhouses, Airlock, the rest beside the paintings. Then checks.
+In this order: Metal shop, Storage yard, Solar array, Greenhouses, Airlock, the rest beside the paintings. Then checks.
 
 The square rooms share `CabinHull` in `game/Models/Models.Cabins.cs`: a box with cut corners over the same low walls and doors as every other room. What a
 room hangs outside its walls belongs to its roof, so it goes away with the roof.

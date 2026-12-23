@@ -106,25 +106,26 @@ public static partial class Models
         foreach (float s in Sides) Wall(d - t - 0.35f, new Vector3(s * side, 0, t / 2 + 0.02f), 90, s > 0 ? 2 : 1);
         p.Hazard(0.9f, 0.24f, new Vector3(0, 0.80f, back + t / 2 + 0.05f));
         // the slag: poured against the back, glassy slabs that slid off it, the last pour red in its cracks
-        Color slag = new(0.10f, 0.095f, 0.10f, HullLook.Matte), glass = new(0.075f, 0.075f, 0.085f, 0.9f);
+        Color slag = new(0.105f, 0.10f, 0.105f, 0.41f), glass = new(0.085f, 0.085f, 0.10f, HullLook.Glass);   // glassy: the dust does not hold on it
         float r = Mathf.Min(w, d) / 2 - 0.72f;
+        float On(float far) { float q = Mathf.Min(1, far / r); return r * 0.68f * (0.55f * (1 - q) + 0.45f * (1 - q * q)); }
         p.Heap(r, r * 0.68f, 0.05f, 0, -0.30f, slag);
-        p.Heap(r * 0.56f, r * 0.36f, -w * 0.20f, 0, d * 0.18f, slag.Lightened(0.03f));
+        p.Heap(r * 0.56f, r * 0.36f, -w * 0.20f, 0, d * 0.18f, slag.Darkened(0.1f));
         p.Heap(r * 0.40f, r * 0.26f, w * 0.23f, 0, d * 0.16f, slag);
-        for (int i = 0; i < 22; i++)
+        for (int i = 0; i < 40; i++)
         {
-            float a = i * 2.4f, far = r * (0.30f + 0.62f * ((i * 0.618f) % 1f)), size = 0.14f + 0.16f * ((i * 0.37f) % 1f), y = Mathf.Max(0, r * 0.68f * (1 - far / r) * 0.96f);
-            p.Box(size * 1.6f, size * 0.55f, size * 1.2f, 0.05f + Mathf.Cos(a) * far, y + size * 0.10f, -0.30f + Mathf.Sin(a) * far, i % 3 == 0 ? glass.Lightened(0.05f) : glass, new Vector3(18 * Mathf.Sin(a) + 9 * (i % 3), 47 * i, -18 * Mathf.Cos(a)));
+            float a = i * 2.4f, far = r * (0.24f + 0.62f * ((i * 0.618f) % 1f)), size = 0.14f + 0.16f * ((i * 0.37f) % 1f), y = On(far);
+            p.Box(size * 1.6f, size * 0.55f, size * 1.2f, 0.05f + Mathf.Cos(a) * far, y + size * 0.14f, -0.30f + Mathf.Sin(a) * far, i % 3 == 0 ? glass.Lightened(0.06f) with { A = HullLook.Glass } : glass, new Vector3(18 * Mathf.Sin(a) + 9 * (i % 3), 47 * i, -18 * Mathf.Cos(a)));
         }
         for (int i = 0; i < 9; i++)
         {
-            float t0 = i / 9f, a = 0.9f + 0.35f * Mathf.Sin(i * 1.7f), far = r * (0.10f + 0.62f * t0), y = r * 0.68f * (1 - far / r);
-            p.Lamps.Add((new BoxMesh { Size = new Vector3(0.05f + 0.03f * (i % 2), 0.03f, 0.26f) }, new Transform3D(Basis.FromEuler(new Vector3(Mathf.DegToRad(36), a + 0.5f * (i % 3 - 1), 0)), new Vector3(0.05f + Mathf.Sin(a) * far, y + 0.05f, -0.30f + Mathf.Cos(a) * far)), IndHot.Darkened(0.25f + 0.3f * t0)));
+            float t0 = i / 9f, a = 0.9f + 0.35f * Mathf.Sin(i * 1.7f), far = r * (0.10f + 0.62f * t0), y = On(far);
+            p.Lamps.Add((new BoxMesh { Size = new Vector3(0.05f + 0.03f * (i % 2), 0.10f, 0.30f) }, new Transform3D(Basis.FromEuler(new Vector3(Mathf.DegToRad(34), a + 0.5f * (i % 3 - 1), 0)), new Vector3(0.05f + Mathf.Sin(a) * far, y + 0.05f, -0.30f + Mathf.Cos(a) * far)), IndHot.Darkened(0.25f + 0.3f * t0)));
         }
         // the ladle it came in, tipped by the open side, and the skull that came out of it
         float lx = w * 0.24f, lz = d / 2 - 0.62f;
         p.Cyl(0.27f, 0.46f, lx, 0.30f, lz, steel.Darkened(0.3f), new Vector3(68, 0, 24), topR: 0.36f, seg: 18); p.Cyl(0.375f, 0.06f, lx - 0.09f, 0.39f, lz + 0.20f, f, new Vector3(68, 0, 24), seg: 18);
-        p.Cyl(0.24f, 0.20f, lx - 0.72f, 0.11f, lz + 0.05f, slag.Lightened(0.05f), new Vector3(6, 0, 5), topR: 0.17f, seg: 14);
+        p.Cyl(0.24f, 0.20f, lx - 0.72f, 0.11f, lz + 0.05f, slag, new Vector3(6, 0, 5), topR: 0.17f, seg: 14);
     }
 
     /// <summary>The supply works: a long hall open to the south, white sheets and saw-tooth lights over its back half, two furnaces under their hoods, a row of
