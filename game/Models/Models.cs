@@ -102,11 +102,9 @@ public static partial class Models
         "water_works" => AirModel(model, w, d, ViewStyle.Kit.Water),
         "solar_array" => SolarModel(w, d, SolarForm.Block),
         "regolith_panel" => SolarModel(w, d, SolarForm.Regolith),
-        "radiator_field" => ReactorModel(w, d, ReactorForm.Field),
+        "radiator_field" or "reactor_radiator" or "surface_reactor" => KitModel(model, w, d, h, ViewStyle.PowerAmber),
         "kilopower" => KitModel(model, w, d, h, ViewStyle.PowerAmber),
-        "surface_reactor" => ReactorModel(w, d, ReactorForm.Kilopower, berm: true, bigRadiator: true),   // the 40 kW unit: banked, a second radiator
-        "fission_plant" => ReactorModel(w, d, ReactorForm.Plant, berm: true),
-        "reactor_radiator" => ReactorModel(w, d, ReactorForm.Panel),
+        "fission_plant" => FissionPlant(w, d),
         _ => Plain(w, d, h),
     };
 

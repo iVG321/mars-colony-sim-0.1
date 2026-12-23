@@ -10,6 +10,9 @@ public static partial class Models
     private static readonly Dictionary<string, Action<KitParts, float, float, float>> PaintedLooks = new(StringComparer.Ordinal)
     {
         ["kilopower"] = Kilopower,
+        ["surface_reactor"] = SurfaceReactor,
+        ["reactor_radiator"] = RadiatorWall,
+        ["radiator_field"] = RadiatorField,
         ["lander"] = LanderShip,
         ["cargo_pad"] = CargoPad,
         ["charging_pad"] = ChargingPad,
@@ -233,6 +236,104 @@ public static partial class Models
                 p.Cyl(0.16f, 0.05f, px, 0.03f, pz, f, seg: 10);
                 for (int i = 0; i < 4; i++) p.Cyl(0.055f, 0.19f, px, 0.14f + i * 0.19f, pz, i % 2 == 0 ? ViewStyle.HullBand : WorksBlack, seg: 8);
             }
+    }
+
+    /// <summary>The 40 kW reactor, six kilopowers in one: the same drum grown, sunk behind a bank of soil that is open to the yard, two umbrellas on its mast.</summary>
+    private static void SurfaceReactor(KitParts p, float w, float d, float h)
+    {
+        const float inner = 2.95f;
+        float outer = Mathf.Min(w, d) / 2 - 0.05f;
+        p.Mesh(Lathe([(outer, -0.05f), (outer - 0.42f, 0.72f), (outer - 0.62f, 0.90f), (inner + 0.12f, 0.74f), (inner, 0.0f)], 128f, 412f, 44), Transform3D.Identity, HullLook.Earthy(SoilCap));
+        foreach (float yaw in new[] { 128f, 52f }) { Vector3 o = Radial(yaw) * (outer + inner) / 2; p.Heap(0.72f, 0.86f, o.X, 0, o.Z, HullLook.Earthy(SoilCap)); }
+        ReactorDrum(p, 2.0f, 4.3f);
+        p.Umbrella(3.75f, 0.65f, 5.95f, 16);
+        p.Cyl(0.24f, 1.3f, 0, 6.6f, 0, ViewStyle.Kit.Steel, seg: 14);
+        p.Umbrella(2.55f, 0.45f, 7.2f, 14);
+        ReactorYard(p, w, d);
+    }
+
+    private sealed partial class KitParts
+    {
+        /// <summary>A long wall of heat pipes along x: framed bays between braced posts, the hot header on top, the cool return at the foot.</summary>
+        public void PipeWall(float len, float tall, float midX, float z)
+        {
+            Color f = ViewStyle.HullFrame, steel = ViewStyle.Kit.Steel, leaf = new(0.74f, 0.73f, 0.70f, 0.7f), clip = ViewStyle.HullBand;
+            const float foot = 0.5f;
+            int bays = Math.Max(1, (int)Mathf.Round(len / 2.5f));
+            float bay = len / bays, x0 = midX - len / 2, high = tall - foot - 0.25f;
+            for (int i = 0; i <= bays; i++)
+            {
+                float x = x0 + i * bay;
+                Box(0.10f, tall - 0.05f, 0.12f, x, tall / 2, z, f);
+                Box(0.24f, 0.05f, 0.95f, x, 0.025f, z, f);
+                foreach (float s in Sides) Beam(new Vector3(x, 1.25f, z), new Vector3(x, 0.05f, z + s * 0.42f), 0.055f, f);
+                Box(0.14f, 0.16f, 0.16f, x, tall - 0.42f, z, i % 2 == 0 ? clip : f);
+            }
+            for (int i = 0; i < bays; i++)
+            {
+                float x = x0 + (i + 0.5f) * bay, wide = bay - 0.16f, y = foot + high / 2;
+                Box(wide, high, 0.03f, x, y, z, leaf.Darkened((i * 3 % 4) * 0.04f));
+                int n = (int)(wide / 0.2f);
+                for (int k = 0; k <= n; k++) Box(0.05f, high, 0.09f, x - wide / 2 + wide * k / n, y, z, k % 2 == 0 ? steel : steel.Lightened(0.12f));
+                foreach (float at in new[] { foot + high * 0.33f, foot + high * 0.67f }) Box(wide, 0.05f, 0.12f, x, at, z, f);
+            }
+            foreach (var (y, r, c) in new[] { (tall - 0.16f, 0.13f, ViewStyle.HullWhite), (foot - 0.08f, 0.085f, steel) })
+            {
+                Cyl(r, len + 0.1f, midX, y, z, c, new Vector3(0, 0, 90), seg: 14);
+                for (int i = 0; i <= bays; i++) Cyl(r * 1.22f, 0.09f, x0 + i * bay, y, z, f, new Vector3(0, 0, 90), seg: 14);
+            }
+        }
+    }
+
+    /// <summary>One radiator wall: the pipe wall, a valve box at each end and the downcomers (it does not know on which side its reactor stands).</summary>
+    private static void RadiatorWall(KitParts p, float w, float d, float h)
+    {
+        if (d > w) p.Turn = new Basis(Vector3.Up, Mathf.Pi / 2);
+        float len = Mathf.Max(w, d) - 1.5f, tall = Mathf.Max(3.0f, h);
+        p.PipeWall(len, tall, 0, 0);
+        foreach (float s in Sides)
+        {
+            float x = s * (len / 2 + 0.42f);
+            p.Case(0.5f, 1.05f, 0.7f, x, 0.06f, 0, ViewStyle.HullWhite);
+            p.Hazard(0.34f, 0.18f, new Vector3(x, 0.34f, 0.365f));
+            p.Cyl(0.16f, 0.04f, x, 0.78f, 0.38f, ViewStyle.HullBand, new Vector3(90, 0, 0), seg: 14);
+            p.Cyl(0.05f, 0.08f, x, 0.78f, 0.38f, ViewStyle.HullFrame, new Vector3(90, 0, 0), seg: 8);
+            p.Pipe(0.09f, ViewStyle.Kit.Steel, new Vector3(x, 1.1f, 0), new Vector3(x, tall - 0.16f, 0), new Vector3(s * len / 2, tall - 0.16f, 0));
+        }
+    }
+
+    /// <summary>The colony's radiator field: three pipe walls off one pump house at the west end.</summary>
+    private static void RadiatorField(KitParts p, float w, float d, float h)
+    {
+        float run = w - 3.6f, gap = (d - 1.2f) / 2, tall = Mathf.Max(3.0f, h), x = -w / 2 + 1.15f, main = x + 1.35f;
+        Color f = ViewStyle.HullFrame, steel = ViewStyle.Kit.Steel, white = ViewStyle.HullWhite;
+        for (int i = -1; i <= 1; i++)
+        {
+            p.PipeWall(run, tall, w / 2 - run / 2 - 0.2f, i * gap);
+            p.Pipe(0.11f, steel, new Vector3(main, 0.42f, i * gap * 0.98f), new Vector3(w / 2 - run - 0.15f, 0.42f, i * gap));
+        }
+        p.Cyl(0.17f, d - 0.9f, main, 0.42f, 0, white, new Vector3(90, 0, 0), seg: 16);
+        for (int i = 0; i < 6; i++) { float z = -d / 2 + 0.7f + i * (d - 1.4f) / 5; p.Cyl(0.21f, 0.10f, main, 0.42f, z, f, new Vector3(90, 0, 0), seg: 16); p.Box(0.16f, 0.3f, 0.16f, main, 0.14f, z, f); }
+        // the pump house: a case with a roller door, louvres, fans on its roof, two pumps out in front on the main
+        p.Box(2.0f, 0.12f, 4.4f, x, 0.06f, 0, f);
+        p.Case(1.75f, 1.95f, 3.9f, x, 0.12f, 0, white, 0.10f);
+        p.Box(0.95f, 1.45f, 0.05f, x, 0.92f, 1.96f, f);
+        for (int i = 0; i < 9; i++) p.Box(0.84f, 0.12f, 0.07f, x, 0.32f + i * 0.145f, 1.96f, steel);
+        p.Hazard(0.84f, 0.16f, new Vector3(x, 0.24f, 2.0f));
+        p.Louvres(1.1f, 6, x - 0.88f, 1.1f, 0.8f, west: true); p.Louvres(1.1f, 6, x - 0.88f, 1.1f, -0.8f, west: true);
+        foreach (float z in new[] { -1.15f, 0f, 1.15f })
+        {
+            p.Cyl(0.5f, 0.16f, x, 2.14f, z, f, seg: 22); p.Cyl(0.43f, 0.04f, x, 2.22f, z, WorksBlack, seg: 22);
+            for (int i = 0; i < 3; i++) p.Turned(0.84f, 0.03f, 0.05f, new Vector3(x, 2.25f, z), i * 60, steel);
+            p.Cyl(0.10f, 0.08f, x, 2.27f, z, ViewStyle.HullBand, seg: 10);
+        }
+        foreach (float z in new[] { -1.0f, 1.0f })
+        {
+            p.Cyl(0.26f, 0.62f, x + 1.05f, 0.62f, z, ViewStyle.HullBand, new Vector3(90, 0, 0), seg: 16);
+            p.Cyl(0.30f, 0.12f, x + 1.05f, 0.62f, z - 0.36f, f, new Vector3(90, 0, 0), seg: 16);
+        }
+        p.Lamp(0.06f, x + 0.6f, 1.75f, 2.0f, ViewStyle.ReactorLook.Lamp[2]);
+        p.LightMast(-w / 2 + 0.3f, d / 2 - 0.4f, 3.6f, x, 1);
     }
 
     // ---- ships ------------------------------------------------------------------------------------------------------------------------------------

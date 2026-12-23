@@ -16,7 +16,9 @@ New models are in `game/Models/Models.Painted.cs`. Each keeps the plan and size 
 | Storm bunker, vault | A mound with a plain box in it | The painting: a white many-sided portal between hazard plates, a wheel on the door, a look-out on the crown, ribbed radiators |
 | Gallery, underground complex | A flat box with a rim | One big bank of soil: a lift house, two portals, rows of glass sun pipes that light up with the rooms, vents, radiators |
 | All machine beds | Mud brown: the dust drowned them | The dust is thrown against walls, not over decks, so steel beds are dark steel (one line in `parts.gdshader`) |
+| 40 kW reactor | The same blank wall, twice | The kilopower grown: a bigger drum behind a bank of soil, two umbrellas on its mast |
+| Radiator wall, radiator field | Dark planks | Framed bays of heat pipes between braced posts, a hot header; the field has a pump house with fans, pumps and a roller door |
 
 ## Next
 
-40 kW reactor, radiators, passages, algae tanks, battery bank, inflatable, scrubber, gas tanks.
+passages, algae tanks, battery bank, inflatable, scrubber, gas tanks, water tanks, fission plant.
