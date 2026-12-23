@@ -54,7 +54,7 @@ public static partial class Deck
             double h = HoursFromNow(s, f, hit.Sols);
             if (h <= 0.25 || h > 24 || hit.Cut.Count == 0) continue;
             yield return new Need($"Battery at the {Why.Band(hit.Band)} floor {ClockAt(s, f, hit.Sols)}",
-                $"cuts {Names(s, hit.Cut, 3)}; bump a building down on its card, or switch one off", BandTone(hit.Band), "battery", hit.Cut[0]);
+                $"cuts {Names(s, hit.Cut, 3)}; bump a building down on its card, or switch one off", BandTone(hit.Band), "battery", hit.Cut[0]) { Of = "power" };
         }
     }
 

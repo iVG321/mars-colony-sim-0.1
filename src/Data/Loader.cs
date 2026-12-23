@@ -536,6 +536,7 @@ public static partial class Loader
         var r = doc.RootElement;
         JsonElement Val(string k) => r.TryGetProperty(k, out var x) && x.TryGetProperty("value", out var v) ? v : throw new DataException($"hints.json: missing {{ \"value\" }} for '{k}'");
         List<string> List(string k) => Val(k).EnumerateArray().Select(e => e.GetString()!).ToList();
+        IReadOnlyDictionary<string, string> Words(JsonElement e) => e.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal);
         var h = new HintsDef
         {
             StormBatteryFrac = Val("storm_battery_frac").GetDouble(), SparesShortSols = Val("spares_short_sols").GetDouble(),
@@ -556,6 +557,10 @@ public static partial class Loader
             FullStoreShare = Val("full_store_share").GetDouble(), FullStoreFullShare = Val("full_store_full_share").GetDouble(),
             FullStoreUnder = List("full_store_under"),
             FullStoreWords = Val("full_store_words").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal),
+            QuietBands = List("quiet_bands"), SparesPlanSols = Val("spares_plan_sols").GetDouble(), TagCrowd = Val("tag_crowd").GetInt32(), TagWords = Words(Val("tag_words")), DoomFar = Words(Val("doom_far")),
+            CauseWords = Val("cause_words").EnumerateObject().ToDictionary(p => p.Name, p => Words(p.Value), StringComparer.Ordinal),
+            Follows = Val("follows").EnumerateObject().ToDictionary(p => p.Name, p => (p.Value[0].GetString()!, p.Value[1].GetString()!), StringComparer.Ordinal),
+            SparesRoute = Val("spares_route").EnumerateArray().Select(x => (x.GetProperty("kind").GetString()!, x.GetProperty("does").GetString()!)).ToList(),
             AlarmWarningWithinSols = Val("alarm_warning_within_sols").GetDouble(), AlarmCriticalWithinSols = Val("alarm_critical_within_sols").GetDouble(),
             UnlockLeads = List("unlock_leads"), LeadBuilds = List("lead_builds"), LeadReadyShare = Val("lead_ready_share").GetDouble(), HomeSavingSols = Val("home_saving_sols").GetDouble(),
             UpgradeFromSol = Val("upgrade_from_sol").GetDouble(), OftenWornSols = Val("often_worn_sols").GetDouble(), SlowSols = Val("slow_sols").GetDouble(), HandsShare = Val("hands_share").GetDouble(), QueueWaitMin = Val("queue_wait_min").GetDouble(),
@@ -569,9 +574,17 @@ public static partial class Loader
         if (!h.SaveOrder.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(HintsDef.Purposes.OrderBy(x => x, StringComparer.Ordinal))) throw new DataException($"hints.json: save_order must name each of {string.Join(", ", HintsDef.Purposes)} once");
         foreach (var key in new[] { "filling", "full", "filling_then", "full_then", "kit", "materials", "building", "short" })
             if (!h.FullStoreWords.ContainsKey(key)) throw new DataException($"hints.json: full_store_words needs '{key}'");
+        void Has(string where, IReadOnlyDictionary<string, string>? words, params string[] keys)
+        {
+            foreach (var key in keys) if (words?.ContainsKey(key) != true) throw new DataException($"hints.json: {where} needs '{key}'");
+        }
+        Has("cause_words power", h.CauseWords.GetValueOrDefault("power"), "off", "off_do", "broken", "broken_do", "storm", "storm_do", "ahead", "ahead_do", "short", "short_do", "empty", "empty_do", "quiet", "quiet_do", "all", "storm_too");
+        Has("cause_words spares", h.CauseWords.GetValueOrDefault("spares"), "title", "after", "dark", "out", "soon", "then", "crate", "way", "made", "building", "off", "broken");
+        Has("doom_far", h.DoomFar, "o2", "co2", "power", "spares", "food", "water", "cold", "heat", "other", "then");
+        Has("tag_words", h.TagWords, "power", "dust");
         foreach (var item in h.DepotPickStorm.Concat(h.DepotPick))
             if (!earth.Depot.Any(d => d.Item == item)) throw new DataException($"hints.json: '{item}' is not a line of earth.json depot");
-        foreach (var kind in h.StormPlace.Concat(h.HomeKinds).Concat(h.LinkKinds).Concat(h.PowerKinds).Concat(h.UnlockLeads).Concat(h.LeadBuilds).Concat(h.MetalKinds).Concat(h.GasKinds).Concat(h.AirKinds.Values.SelectMany(x => x)).Concat(h.StockKinds.Values.SelectMany(x => x)).Concat(h.FullStore.Values.SelectMany(x => x)))
+        foreach (var kind in h.StormPlace.Concat(h.HomeKinds).Concat(h.LinkKinds).Concat(h.PowerKinds).Concat(h.UnlockLeads).Concat(h.LeadBuilds).Concat(h.MetalKinds).Concat(h.GasKinds).Concat(h.AirKinds.Values.SelectMany(x => x)).Concat(h.StockKinds.Values.SelectMany(x => x)).Concat(h.FullStore.Values.SelectMany(x => x)).Concat(h.SparesRoute.Select(x => x.Kind)))
             if (!buildings.ContainsKey(kind)) throw new DataException($"hints.json: '{kind}' is not a building kind");
         return h;
     }

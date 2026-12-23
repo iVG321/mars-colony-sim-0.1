@@ -159,7 +159,7 @@ public static class Program
             return;
         }
         var f = host.Forecast(10);
-        foreach (var h in Deck.Needs(s, f, host.Data))   // every row the player sees, its button and all
+        foreach (var h in Deck.Flat(Deck.Needs(s, f, host.Data)))   // every row the player sees, its button and all
         {
             if (h.Press is not { } press || failed.Contains(press)) continue;
             if (SaveFor.Count > 0 && press.StartsWith("depot:", StringComparison.Ordinal)) continue;
@@ -210,7 +210,14 @@ public static class Program
         if (f.DeathsAhead > 0) Console.WriteLine(string.Format(Inv, "    doom: {0} by sol {1:0} of {2}; short nights {3}/{4}; crowded {5} at {6:0}; break {7} no spares {8} at {9:0}", f.DeathsAhead, f.StartSol + f.DeathSols, f.DeathCause,
             f.ShortNights, f.NightsAhead, f.CrowdedShip ?? "-", f.StartSol + (f.CrowdedSols ?? 0), f.BreakPart ?? "-", f.BreakNoSpares, f.StartSol + (f.BreakSols ?? 0)));
         foreach (var n in needs)
-            Console.WriteLine($"    [{n.Tone}] {n.Title} | {n.Detail}{(n.Verb != null ? $"  -> {n.Verb}" : "")}");
+        {
+            Print("", n);
+            foreach (var x in n.Steps) Print("   then: ", x);
+            if (n.Under.Count > 0) Console.WriteLine($"       + {n.Follows}");
+            foreach (var x in n.Under) Print("     . ", x);
+        }
+
+        static void Print(string mark, Need n) => Console.WriteLine($"    {mark}[{n.Tone}] {n.Title} | {n.Detail}{(n.Verb != null ? $"  -> {n.Verb}" : "")}");
     }
 
     /// <summary>Tick budget: build the colony, warm up a sol, then time ticks.</summary>

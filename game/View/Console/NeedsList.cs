@@ -4,26 +4,29 @@ namespace MarsColony.View;
 
 /// <summary>
 /// The Needs you tab: what needs the player, most urgent first. A row is its title and its detail, wrapped to as many lines as they take, so
-/// neither is ever cut; its button, if HALE-9 has one, sits at the right end; a warning or worse has its row tinted. A short list runs over the
+/// neither is ever cut; what else to do about it stands under it, step by step, and what follows from it on one line that opens (Deck: DeckFold.cs); its button, if HALE-9 has one, sits at the right end; a warning or worse has its row tinted. A short list runs over the
 /// whole width, a long one in two columns; what still does not fit is "+N more". Buttons are reused, the rows drawn by hand.
 /// </summary>
 public sealed partial class NeedsList : Control
 {
     public event Action<string>? NeedPressed;
     public bool Small { get; set; }
-    const int Pool = 24, MostLines = 4;
-    const float ColGap = 20, Pad = 3, RowGap = 3, TextX = 18;
+    const int Pool = 48, MostLines = 4;
+    const float ColGap = 20, Pad = 3, RowGap = 3, TextX = 18, Indent = 18;
 
     /// <summary>A stretch of words on one line: the title in bold, the detail after it.</summary>
     readonly record struct Run(float X, int Line, string Text, bool Title);
-    readonly record struct Row(Need Need, List<Run> Runs, int Lines);
+    /// <summary>A line of the list: a need, a step of its plan or a row folded under it (Level 1), or the line that opens those (Opens: whose).</summary>
+    readonly record struct Item(Need Need, int Level, string? Opens = null);
+    readonly record struct Row(Item Item, List<Run> Runs, int Lines) { public Need Need => Item.Need; }
 
     readonly List<Button> _rows = new();
     readonly List<Row> _shown = new();
-    readonly Dictionary<(string, string, string?, int), (List<Run>, int)> _flows = new();
+    readonly Dictionary<(string, string, string?, int, int), (List<Run>, int)> _flows = new();
     readonly Label _more = new() { MouseFilter = MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Right };
     readonly Label _calm = new() { MouseFilter = MouseFilterEnum.Ignore, Text = "Nothing needs you right now. HALE-9 watches the rest." };
     IReadOnlyList<Need> _last = Array.Empty<Need>();
+    readonly HashSet<string> _open = new(StringComparer.Ordinal);   // the troubles the player opened, by what they are about: they stay open while the rows change
 
     int FontSize => Small ? 13 : 14;
     float Line => Small ? 16 : 18;
@@ -35,7 +38,12 @@ public sealed partial class NeedsList : Control
             int idx = i;
             var b = new Button { Flat = true, FocusMode = FocusModeEnum.None, ClipText = true };
             foreach (var st in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" }) b.AddThemeStyleboxOverride(st, new StyleBoxEmpty());
-            b.Pressed += () => { if (idx < _shown.Count && IdOf(_shown[idx].Need) is { } id) NeedPressed?.Invoke(id); };   // a hint's id is "press:" + its press
+            b.Pressed += () =>
+            {
+                if (idx >= _shown.Count) return;
+                if (_shown[idx].Item.Opens is { } whose) Toggle(whose);
+                else if (IdOf(_shown[idx].Need) is { } id) NeedPressed?.Invoke(id);   // a hint's id is "press:" + its press
+            };
             b.Draw += () => DrawRow(b, idx);
             _rows.Add(b);
             AddChild(b);
@@ -49,16 +57,42 @@ public sealed partial class NeedsList : Control
         Resized += () => Show(_last);
     }
 
+    /// <summary>Open or close what follows from a trouble (the deck finds its new height at its next refresh).</summary>
+    void Toggle(string whose)
+    {
+        if (!_open.Remove(whose)) _open.Add(whose);
+        Show(_last);
+    }
+
     static string? IdOf(Need n) => n.Press != null && n.Verb != null ? "press:" + n.Press : n.BuildingId;
     static string? VerbOf(Need n) => n.Press != null ? n.Verb : null;
 
     float ChipW(string? verb) => verb == null ? 0 : MetalPaint.Width(MetalPaint.Bold, "▸ " + verb, FontSize - 1) + 18;
 
-    /// <summary>The words laid out over lines of a width, the title first, the detail running on after it.</summary>
-    Row Flow(Need n, float width)
+    /// <summary>The needs as lines: each with its steps, and with what follows from it folded into one line, or all of it when it is open.</summary>
+    List<Item> Lines(IReadOnlyList<Need> needs)
     {
-        var key = (n.Title, n.Detail, VerbOf(n), (int)width);
-        if (_flows.TryGetValue(key, out var known)) return new Row(n, known.Item1, known.Item2);
+        var items = new List<Item>(needs.Count);
+        foreach (var n in needs)
+        {
+            items.Add(new Item(n, 0));
+            foreach (var x in n.Steps) items.Add(new Item(x, 1));
+            if (n.Under.Count == 0) continue;
+            string whose = n.Of ?? n.Cell;
+            bool open = _open.Contains(whose);
+            items.Add(new Item(new Need("", (open ? "▾ " : "▸ ") + n.Follows, Tone.Calm, n.Cell, null), 1, whose));
+            if (open) foreach (var x in n.Under) items.Add(new Item(x, 2));
+        }
+        return items;
+    }
+
+    /// <summary>The words laid out over lines of a width, the title first, the detail running on after it.</summary>
+    Row Flow(Item item, float width)
+    {
+        var n = item.Need;
+        width -= item.Level * Indent;
+        var key = (n.Title, n.Detail, VerbOf(n), (int)width, item.Level);
+        if (_flows.TryGetValue(key, out var known)) return new Row(item, known.Item1, known.Item2);
         if (_flows.Count > 400) _flows.Clear();
         var runs = new List<Run>();
         float room = width - TextX - 6 - (VerbOf(n) is { } v ? ChipW(v) + 10 : 0), x = 0;
@@ -86,7 +120,7 @@ public sealed partial class NeedsList : Control
             x = run.Length > 0 ? from + MetalPaint.Width(font, run, size) : x;
         }
         _flows[key] = (runs, line + 1);
-        return new Row(n, runs, line + 1);
+        return new Row(item, runs, line + 1);
     }
 
     float HeightOf(Row r) => Math.Max(r.Lines * Line, VerbOf(r.Need) != null ? 20 : 0) + 2 * Pad;
@@ -108,8 +142,9 @@ public sealed partial class NeedsList : Control
     /// <summary>One column over the whole width if all of it fits the height, else two.</summary>
     (List<Row> Rows, int Cols) Lay(IReadOnlyList<Need> needs, float width, float height)
     {
-        var one = needs.Select(n => Flow(n, width)).ToList();
-        return Fits(one, 1, height) ? (one, 1) : (needs.Select(n => Flow(n, (width - ColGap) / 2)).ToList(), 2);
+        var lines = Lines(needs);
+        var one = lines.Select(n => Flow(n, width)).ToList();
+        return Fits(one, 1, height) ? (one, 1) : (lines.Select(n => Flow(n, (width - ColGap) / 2)).ToList(), 2);
     }
 
     /// <summary>The least height, up to <paramref name="most"/>, that shows every row whole at this width.</summary>
@@ -129,10 +164,11 @@ public sealed partial class NeedsList : Control
         _calm.Visible = needs.Count == 0;
         _calm.Position = new Vector2(0, 2);
         _calm.Size = new Vector2(Size.X, 22);
-        int shown = 0;
+        int shown = 0, lines = 0;
         if (needs.Count > 0 && Size.X >= 100)
         {
             var (rows, cols) = Lay(needs, Size.X, Size.Y);
+            lines = rows.Count;
             bool all = Fits(rows, cols, Size.Y);
             float w = cols == 1 ? Size.X : (Size.X - ColGap) / 2, y = 0;
             int col = 0;
@@ -143,21 +179,22 @@ public sealed partial class NeedsList : Control
                 if (col >= cols || shown >= Pool) break;
                 var b = _rows[shown++];
                 _shown.Add(r);
-                string? id = IdOf(r.Need);
+                float inset = r.Item.Level * Indent;
+                string? id = r.Item.Opens ?? IdOf(r.Need);
                 b.Visible = true;
-                b.Position = new Vector2(col * (w + ColGap), y);
-                b.Size = new Vector2(w, h);
+                b.Position = new Vector2(col * (w + ColGap) + inset, y);
+                b.Size = new Vector2(w - inset, h);
                 b.Disabled = id == null;
                 b.MouseDefaultCursorShape = id != null ? CursorShape.PointingHand : CursorShape.Arrow;
                 var n = r.Need;
-                b.TooltipText = MetalPaint.Tip(n.Detail.Length > 0 ? $"{n.Title}: {n.Detail}" : n.Title) + (VerbOf(n) is { } v ? $"\nClick: {v}" : "");
+                b.TooltipText = r.Item.Opens != null ? "What follows from it. Click to see each one" : MetalPaint.Tip(n.Detail.Length > 0 ? $"{n.Title}: {n.Detail}" : n.Title) + (VerbOf(n) is { } v ? $"\nClick: {v}" : "");
                 b.QueueRedraw();
                 y += h + RowGap;
             }
         }
         for (int i = shown; i < _rows.Count; i++) _rows[i].Visible = false;
-        _more.Visible = needs.Count > shown;
-        _more.Text = $"+{needs.Count - shown} more, less urgent";
+        _more.Visible = lines > shown;
+        _more.Text = $"+{lines - shown} more, less urgent";
         _more.Position = new Vector2(Size.X / 2, Size.Y - 17);
         _more.Size = new Vector2(Size.X / 2, 16);
     }
@@ -170,8 +207,9 @@ public sealed partial class NeedsList : Control
         bool hover = b.IsHovered() && !b.Disabled, loud = n.Tone >= Tone.Warning;
         var tone = MetalPaint.ToneInk(n.Tone, MetalPaint.InkDim);
         var r = new Rect2(Vector2.Zero, b.Size);
-        b.DrawRect(r, loud ? tone with { A = hover ? 0.20f : 0.12f } : new Color(1, 1, 1, hover ? 0.08f : 0.03f));
-        b.DrawRect(new Rect2(0, 0, 3, r.Size.Y), tone);
+        if (row.Item.Opens == null) b.DrawRect(r, loud ? tone with { A = hover ? 0.20f : 0.12f } : new Color(1, 1, 1, hover ? 0.08f : 0.03f));
+        else if (hover) b.DrawRect(r, new Color(1, 1, 1, 0.08f));
+        if (row.Item.Opens == null) b.DrawRect(new Rect2(0, 0, 3, r.Size.Y), tone);
         if (VerbOf(n) is { } verb)
         {
             float w = ChipW(verb);

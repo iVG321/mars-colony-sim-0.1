@@ -582,6 +582,19 @@ public sealed class HintsDef
     public IReadOnlyList<string> FullStoreUnder { get; init; } = Array.Empty<string>();
     /// <summary>The full store row's words, by key; {store}, {maker}, {pct}, {kind} and {what} are filled in.</summary>
     public IReadOnlyDictionary<string, string> FullStoreWords { get; init; } = new Dictionary<string, string>();
+    /// <summary>Bands whose plants may wait for a material or a worker without a row in what needs you.</summary>
+    public IReadOnlyList<string> QuietBands { get; init; } = Array.Empty<string>();
+    /// <summary>One trouble, one row (Advice/DeckFold.cs): its words by trouble and key; the words that count what follows from it, one and many;
+    /// and the words of a death too far off to be counted as one.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> CauseWords { get; init; } = new Dictionary<string, IReadOnlyDictionary<string, string>>();
+    public IReadOnlyDictionary<string, (string One, string Many)> Follows { get; init; } = new Dictionary<string, (string, string)>();
+    public IReadOnlyDictionary<string, string> DoomFar { get; init; } = new Dictionary<string, string>();
+    /// <summary>The way to spares made here, in order: a kind and what it does for them. Shown when they run out within SparesPlanSols.</summary>
+    public IReadOnlyList<(string Kind, string Does)> SparesRoute { get; init; } = Array.Empty<(string, string)>();
+    public double SparesPlanSols { get; init; }
+    /// <summary>From this many buildings with the same trouble on, one tag over the base speaks for all of them.</summary>
+    public int TagCrowd { get; init; } = 3;
+    public IReadOnlyDictionary<string, string> TagWords { get; init; } = new Dictionary<string, string>();
     /// <summary>Forecast harms further ahead than this are notices, inside it warnings; inside the critical lead, critical (sols).</summary>
     public double AlarmWarningWithinSols { get; init; } = 20;
     public double AlarmCriticalWithinSols { get; init; } = 5;

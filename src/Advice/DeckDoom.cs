@@ -54,7 +54,8 @@ public static partial class Deck
                 string.Format(Inv, "the depot sells one, {0:0.0} sols to the pad", e.DropSols));
         var words = new List<string>();
         if (lines.OrderBy(d => d.Price).FirstOrDefault() is { } dear)
-            words.Add(string.Format(Inv, "the depot sells the {0} for {1:0} {2} (you have {3:0})", dear.Label.ToLowerInvariant(), dear.Price, e.Unit, e.MsHeld));
+            words.Add(dear.Price <= e.MsHeld ? $"the depot sells the {dear.Label.ToLowerInvariant()}, but Earth cannot hear an order now"
+                : string.Format(Inv, "the depot sells the {0} for {1:0} {2} (you have {3:0})", dear.Label.ToLowerInvariant(), dear.Price, e.Unit, e.MsHeld));
         var ship = e.Ships.Where(x => x.State == ShipState.Flying && !x.CargoDown && x.Cargo.Any(c => kinds.Contains(KitOf(c.Item)))).OrderBy(x => x.LandSol).FirstOrDefault();
         if (ship != null)
             words.Add(string.Format(Inv, "the {0} brings a {1} sol {2:0}", ship.Label.ToLowerInvariant(), KindWord(data, KitOf(ship.Cargo.First(c => kinds.Contains(KitOf(c.Item))).Item)), ship.LandSol));
@@ -207,7 +208,7 @@ public static partial class Deck
                 really && life && inSols <= h.AirLeadSols / 4 ? Tone.Warning : Tone.Notice, "water", null)
             : new Need(string.Format(Inv, "{0} {1} for {2} crew{3}", gas == "o2" ? "O₂" : "CO₂", gas == "o2" ? (really ? "short" : "just enough") : (really ? "scrubbing short" : "scrubbing just enough"), heads, from),
                 string.Format(Inv, "they breathe {0} {1:0.0} kg a sol, the machines {2} {3:0.0} flat out{4}", gas == "o2" ? "in" : "out", need * s.SolS, gas == "o2" ? "make" : "scrub",
-                    (made + coming) * s.SolS, with), really && inSols <= h.AirLeadSols / 4 ? Tone.Warning : Tone.Notice, gas, null);
+                    (made + coming) * s.SolS, with), really && inSols <= h.AirLeadSols / 4 ? Tone.Warning : Tone.Notice, gas, null) { Of = "air" };
         // not here and not on its way down: the line to put money by for
         var line = offer.Press?.StartsWith("depot:", StringComparison.Ordinal) != false && s.Earth is { } e && !e.Drops.Any(x => !x.Down && h.AirKinds[gas].Any(k => x.Item == "kit:" + k))
             ? h.AirKinds[gas].Select(k => e.Depot.FirstOrDefault(d => d.Item == "kit:" + k && d.Left > 0)).FirstOrDefault(d => d != null) : null;
@@ -328,7 +329,6 @@ public static partial class Deck
         var st = Stores(s);
         string SolOf(double at) => string.Format(Inv, "sol {0}", SolDay(s, f.StartSol + at));
         bool power = f.ShortNights >= data.Hints.PowerShortShare * f.NightsAhead;
-        bool spares = f.BreakNoSpares && f.BreakSols is { } bk0 && bk0 <= sols;
         string end = f.DeathCause switch
         {
             DeathCause.Hypoxia => "the O₂ runs out", DeathCause.Co2 => "CO₂ builds up", DeathCause.Thirst => "the water runs out",
@@ -339,6 +339,7 @@ public static partial class Deck
         int heads = s.Crew.Alive + (s.Earth?.Ships.Where(x => x.State != ShipState.Down && x.LandSol <= f.StartSol + sols).Sum(x => x.Seats) ?? 0);
         double need = gas != null ? AirNeedKgS(data, gas, heads) : 0, made = gas != null ? AirMadeKgS(s, gas) : 0;
         bool air = gas != null && made < need;
+        bool spares = !air && f.BreakNoSpares && f.BreakSols is { } bk0 && bk0 <= sols;   // machines too few for the heads: mending them changes nothing
         string root = air ? (gas == "o2" ? "not enough O₂ made" : "not enough CO₂ scrubbed") : power ? "not enough power" : spares ? "no spares left" : end;
         var chain = new List<string>();
         if (air) chain.Add(string.Format(Inv, "{0} breathe {1} {2:0.0} kg a sol, the machines {3} {4:0.0} flat out", Plural(heads, "colonist"), gas == "o2" ? "in" : "out",
@@ -349,7 +350,15 @@ public static partial class Deck
         var offer = air ? AirOffer(s, data, st, gas!) : power ? PowerOffer(s, data, st) : spares ? StockOffer(s, "spares")
             : f.DeathCause is DeathCause.Hypoxia or DeathCause.Co2 ? AirOffer(s, data, st, f.DeathCause == DeathCause.Hypoxia ? "o2" : "co2")
             : f.DeathCause == DeathCause.Hunger ? SupplyOffer(s, f, data, st, "food") : f.DeathCause == DeathCause.Thirst ? SupplyOffer(s, f, data, st, "water_clean") : new Offer(null, null, "");
-        return offer.On(new Need($"{Plural(f.DeathsAhead, "death")} {DeathWhen(s, f)}{(root.Length > 0 ? ": " + root : "")}",
-            string.Join(", ", chain), DoomTone(sols, data), "crew", null)) with { Doom = true };
+        // far off it is a job with a date, not a body count: the player is doing what they were told, and there is time (hints.json doom_far)
+        var far = data.Hints.DoomFar;
+        string job = air ? gas! : power ? "power" : spares ? "spares" : f.DeathCause switch
+        {
+            DeathCause.Hypoxia => "o2", DeathCause.Co2 => "co2", DeathCause.Thirst => "water", DeathCause.Hunger => "food", DeathCause.Cold => "cold", DeathCause.Heat => "heat", _ => "other",
+        };
+        var row = sols > data.Hints.DoomWarningWithinSols
+            ? new Need(Said(far[job], ("n", heads.ToString(Inv)), ("sol", SolDay(s, f.StartSol + sols).ToString(Inv))), end.Length > 0 ? Said(far["then"], ("end", end)) : string.Join(", ", chain), Tone.Notice, "crew", null)
+            : new Need($"{Plural(f.DeathsAhead, "death")} {DeathWhen(s, f)}{(root.Length > 0 ? ": " + root : "")}", string.Join(", ", chain), DoomTone(sols, data), "crew", null);
+        return offer.On(row) with { Doom = true, Of = air ? "air" : power ? "power" : spares ? "spares" : null };
     }
 }
