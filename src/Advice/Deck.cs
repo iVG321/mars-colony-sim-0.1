@@ -487,7 +487,7 @@ public static partial class Deck
         var w = b.Work!;
         string why = Why.Site(b, s);
         bool waiting = why.StartsWith("waiting", StringComparison.Ordinal);
-        var (status, tone) = w.Down ? ("coming down", Tone.Notice) : waiting ? ("waiting", Tone.Notice) : ("being built", Tone.Good);
+        var (status, tone) = w.Down ? (w.Strip ? "being stripped" : "coming down", Tone.Notice) : waiting ? ("waiting", Tone.Notice) : ("being built", Tone.Good);
         var kit = new List<DeckRow>();
         if (!w.Down)
             foreach (var mt in w.Materials)
@@ -523,6 +523,7 @@ public static partial class Deck
                 kit.Add(new DeckRow("Spoil", string.Format(Inv, "{0:0.0} of {1:0.0} t", w.SpoilDoneKg / 1000, w.SpoilKg / 1000), Tone.Calm,
                     "The dug ground not put back as cover: it goes into the site's regolith heap as the work goes, and what the heap cannot hold is tipped beside the site"));
         }
+        kit.AddRange(BackRows(s, w));
         var crew = new List<DeckRow>
         {
             new("At the site", $"{w.Crew} of {w.Seats}", Tone.Calm, "Crew working on it now, of the most who fit"),
@@ -531,7 +532,7 @@ public static partial class Deck
                 w.ToolsGotW < w.ToolsAskedW * 0.999 ? Tone.Warning : Tone.Calm, "The crew's tools draw this while they work"),
         };
         string sub = PriorityWords(w.Band, b.Bump);
-        var siteCols = new List<DeckColumn> { new(w.Down ? "TEARDOWN" : "KIT AND WORK", kit), new("CREW", crew) };
+        var siteCols = new List<DeckColumn> { new(w.Strip ? "STRIPPING" : w.Down ? "TEARDOWN" : "KIT AND WORK", kit), new("CREW", crew) };
         if (WorkersAt(s, b) is { } who) siteCols.Add(who);
         return new DeckCard(b.Name, sub, status, tone, why, b.Kind, siteCols);
     }
@@ -544,7 +545,7 @@ public static partial class Deck
     public static string HoverTag(ColonySnapshot s, CrewMemberSnap c) => $"{c.Name} · {Status(c, s.TimeS)}";
 
     public static string HoverTag(ColonySnapshot s, BuildingSnap b) => b.Work is { } w
-        ? string.Format(Inv, "{0} · {1} {2:0}%", b.Name, w.Down ? "coming down" : w.Levelling ? "levelling" : "site", Math.Floor((w.Down ? w.Done : w.Levelling ? w.Level : w.Built) * 100))
+        ? string.Format(Inv, "{0} · {1} {2:0}%", b.Name, w.Strip ? "being stripped" : w.Down ? "coming down" : w.Levelling ? "levelling" : "site", Math.Floor((w.Down ? w.Done : w.Levelling ? w.Level : w.Built) * 100))
         : b.Off ? $"{b.Name} · switched off" : b.Name;
 
     /// <summary>The colonist's order from the player: what it is and that it is live (Stop order puts it down).</summary>

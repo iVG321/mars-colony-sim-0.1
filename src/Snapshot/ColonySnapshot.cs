@@ -1,3 +1,5 @@
+using MarsColony.Data;
+
 namespace MarsColony.Snapshot;
 
 /// <summary>Why a demand got less than it asked. Mirrors the solver's reasons, plus states that are not cuts.</summary>
@@ -72,6 +74,9 @@ public sealed record BuildingSnap(
     public (double Level, double Run, double Empty)? Care { get; init; }
     /// <summary>Its wear parts, one per worn machine part (a building with no wear part: empty).</summary>
     public IReadOnlyList<WearSnap> Wear { get; init; } = Array.Empty<WearSnap>();
+    /// <summary>May it be taken apart, and for a home how many of its people would find no bunk elsewhere.</summary>
+    public DismantleWhy Dismantle { get; init; }
+    public int HomeBunksLacking { get; init; }
     /// <summary>A pressurised room: its air volume's heat. Null for anything else.</summary>
     public VolumeSnap? Heat { get; init; }
     /// <summary>A home (habitats): its bunks and how many colonists have a bed in it. 0 for the rest.</summary>
@@ -170,6 +175,9 @@ public sealed record WorkSnap(
     public double Done => NeedS > 0 ? Math.Clamp(DoneS / NeedS, 0, 1) : 1;
     /// <summary>Each thing the site takes in: the Earth kit and the Mars materials. KitKg and KitNeedKg above are their sums.</summary>
     public IReadOnlyList<MaterialSnap> Materials { get; init; } = Array.Empty<MaterialSnap>();
+    /// <summary>Coming down: cut up for material and spares (else its kit is kept), and what it gives back when the crew are done.</summary>
+    public bool Strip { get; init; }
+    public Dismantled? Back { get; init; }
     /// <summary>An underground site (habitats): ground it moves (m3) and the spoil it leaves over its whole work and so far (kg); 0 for the rest.
     /// The digging is part of NeedS (DigS of it).</summary>
     public double DigM3 { get; init; }
@@ -205,10 +213,18 @@ public sealed record MaterialSnap(string Resource, string Name, bool IsKit, doub
 /// <summary>Where a room that can be closed up stands: in use, everyone leaving, its air going back to the tanks, closed (cold, drawing nothing), or being filled and warmed again.</summary>
 public enum RoomStage : byte { InUse, Leaving, Pumping, Closed, Opening }
 
+/// <summary>Taken apart after it is emptied: its kit kept, or stripped.</summary>
+public enum ComingApart : byte { No, Keep, Strip }
+
+/// <summary>Why a building cannot be taken apart: nothing was built (the pad, a site), an airlock, the last safe room, the only way to another room.</summary>
+public enum DismantleWhy : byte { Ok, NotBuilt, Airlock, LastRoom, WayThrough }
+
 /// <summary>AirShare: its pressure against the rooms next door. LeftKg: air still to pump out. BunksLacking: people who sleep here and would find no bunk
 /// elsewhere, so it cannot close. TanksFull: the rest of its air stays in, the gas tanks have no room.</summary>
 public sealed record RoomStoreSnap(RoomStage Stage, double AirShare, double LeftKg, int BunksLacking, bool TanksFull)
 {
+    /// <summary>What the crew do with it once it is shut and pumped out: nothing, or take it apart.</summary>
+    public ComingApart Then { get; init; }
     /// <summary>A new building that has never been open: it fills for the first time.</summary>
     public bool New { get; init; }
     /// <summary>The air going back in, while it is being opened.</summary>

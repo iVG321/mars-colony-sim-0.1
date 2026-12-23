@@ -110,6 +110,12 @@ public static class Program
                     manifest.Add((double.Parse(a[0], Inv), new SwitchOrder(a[1], false)));
                     break;
                 }
+                case "--dismantle": // sol,building id or kind (its first one standing)[,keep]: strip a building at that sol, or keep its kit; prints the card first
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new DismantleOrder(a[1], a.Length < 3 || a[2] != "keep")));
+                    break;
+                }
                 case "--workers": Workers = true; break; // with every report: each workplace's workers by day, its care, the free hands (StaffReport.cs)
                 case "--staff": // sol,building id or kind (its first one standing),count: the player's worker number for it at that sol (-1: auto)
                 {
@@ -139,7 +145,7 @@ public static class Program
             }
         }
         if (buildRun) return BuildRun.Run(dataDir, scenario, sols, places);
-        if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols, places, manifest.Where(x => x.Order is TroubleOrder or FitOrder && x.Sol < at).OrderBy(x => x.Sol).ToList());
+        if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols, places, manifest.Where(x => x.Order is TroubleOrder or FitOrder or DismantleOrder && x.Sol < at).OrderBy(x => x.Sol).ToList());
         if (saveBench) return SaveChecks.Bench(dataDir, scenario, crew);
         return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites, manifest, flowsFrom, followHints, needsAt);
     }
@@ -189,11 +195,21 @@ public static class Program
                 host.Order(new VehicleRouteOrder(vid, VehicleRouteOrder.Encode(loop)));
             }
             else if (press.StartsWith("fit:", StringComparison.Ordinal) && press.Split(':') is { Length: 3 } fit) host.Order(new FitOrder(fit[1], fit[2], true));
+            else if (press.StartsWith("dismantle:", StringComparison.Ordinal)) { PrintDismantle(s, host.Data, s.Buildings.First(b => b.Id == press[10..])); host.Order(new DismantleOrder(press[10..], Strip: true)); }
             else continue;
             host.ApplyOrders();
             Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Title} ({h.Tone}) -> {h.Verb}");
             return;
         }
+    }
+
+    /// <summary>The card before a building is taken apart, as the player reads it (without the forecast).</summary>
+    static void PrintDismantle(ColonySnapshot s, GameData data, BuildingSnap b)
+    {
+        if (Deck.DismantleNo(s, b) is { } no) { Console.WriteLine($"  dismantle {b.Name} ({b.Id}): no. {no}"); return; }
+        var card = Deck.Dismantle(s, data, b, null, null);
+        Console.WriteLine($"  {card.Title} {card.Lead}");
+        foreach (var c in card.Choices) Console.WriteLine($"    {c.Head}: " + string.Join("; ", c.Rows.Select(r => $"{r.Left} {r.Right}")));
     }
 
     /// <summary>What the player reads at this moment: HALE-9's line and every row of what needs you, with its tone and button, on the
@@ -314,6 +330,11 @@ public static class Program
                 if (due is StaffOrder ask && host.Snapshot().Buildings is var some && !some.Any(b => b.Id == ask.BuildingId) && some.FirstOrDefault(b => b.Kind == ask.BuildingId && b.Work == null) is { } works)
                     due = ask with { BuildingId = works.Id };
                 if (due is NightOrder late && host.Snapshot().Buildings.FirstOrDefault(b => b.Id == late.BuildingId || b.Kind == late.BuildingId && b.Work == null) is { } lateAt) due = late with { BuildingId = lateAt.Id };
+                if (due is DismantleOrder gone && host.Snapshot() is var then && (then.Buildings.FirstOrDefault(b => b.Id == gone.BuildingId) ?? then.Buildings.FirstOrDefault(b => b.Kind == gone.BuildingId && b.Work == null)) is { } old)
+                {
+                    due = gone with { BuildingId = old.Id };
+                    PrintDismantle(then, host.Data, old);
+                }
                 if (due is FitOrder put && host.Snapshot().Buildings is var those && !those.Any(b => b.Id == put.BuildingId) && those.FirstOrDefault(b => b.Kind == put.BuildingId && b.Work == null) is { } fitTo)
                     due = put with { BuildingId = fitTo.Id };
                 host.Order(due);

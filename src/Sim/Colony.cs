@@ -382,7 +382,7 @@ public sealed partial class Colony
             if (o is EvaOrder eva)
                 for (int a = 0; a < m.ABuilding.Length; a++)
                     if (m.BId[m.ABuilding[a]] == eva.AirlockId) _lockQueue[a] += 2;
-            if (o is PlaceOrder or CancelOrder or DeconstructOrder) BuildOrder(o, layout ??= Entries());
+            if (o is PlaceOrder or CancelOrder || o is DismantleOrder down && ReadyToDismantle(down)) BuildOrder(o, layout ??= Entries());
             if (o is FitOrder fo) FitOrderTaken(fo, layout ??= Entries());
             if (o is ManifestOrder mo) ManifestLine(mo);
             if (o is DepotOrder dpo) DepotBuy(dpo);

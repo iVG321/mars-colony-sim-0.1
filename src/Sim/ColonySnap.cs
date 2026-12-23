@@ -119,6 +119,7 @@ public sealed partial class Colony
         for (int k = 0; k < m.WearCount; k++)
         {
             int b = m.WpBuilding[k];
+            if (m.BState[b] != LayoutEntry.Standing) continue;   // being stripped: nothing to mend
             if (Broken(k)) broken++;
             double ran = _wearRun[k];
             double? toBreak = ran > 0 ? _wear[k] * m.WpLifeS[k] / ran / m.SolS : null;
@@ -154,6 +155,7 @@ public sealed partial class Colony
             if (cleanOf[g] >= 0 && JobOpen(cleanOf[g])) cleanJob[b] = JobOf(cleanOf[g]);
         }
         var buildings = new List<BuildingSnap>(m.BuildingCount);
+        var bunksFree = Enumerable.Range(0, m.SiteHome.Length).Select(x => BunksFreeOn(x, -1)).ToArray();
         for (int b = 0; b < m.BuildingCount; b++)
         {
             int bump = BumpNow(bumpBase, b);   // what it moves, not what was asked
@@ -181,7 +183,7 @@ public sealed partial class Colony
                 Beds = m.BPlace[b] >= 0 ? (int)Math.Round(m.PSeats[m.BPlace[b]]) : 0,
                 BedsTaken = m.BPlace[b] >= 0 && m.BPlace[b] < _placeTaken.Length ? _placeTaken[m.BPlace[b]] : 0,
                 Hole = _hoB.Length > 0 && Array.IndexOf(_hoB, b) is var hole and >= 0 ? (_hoPhase[hole] != HoleBare ? (HolePhase)_hoPhase[hole] : m.BShut[b] ? HolePhase.Shut : HolePhase.Open) : null, ShutDown = ShutDown(b) || StoredAt(b) >= 0,
-                Fits = m.BFits[b], CoverM = Rates.CoverM(m.BDef[b]), ShieldGcm2 = m.BShieldGcm2[b], DoseMsvYr = m.BDoseMsvYr[b], OpenDoseMsvYr = m.OpenDoseMsvYr,
+                Dismantle = WhyStays(b), HomeBunksLacking = m.BPlace[b] >= 0 && m.BIndoor[b] && StoredAt(b) < 0 ? BunksLackingIn(b, bunksFree) : 0, Fits = m.BFits[b], CoverM = Rates.CoverM(m.BDef[b]), ShieldGcm2 = m.BShieldGcm2[b], DoseMsvYr = m.BDoseMsvYr[b], OpenDoseMsvYr = m.OpenDoseMsvYr,
             });
         }
 
@@ -346,7 +348,7 @@ public sealed partial class Colony
             _wWorkers[w], m.WSeats[w], haul + (inflight ? CarryingFor(b) : 0), wait, _wBuilders[w], asked, got,
             m.Spine.Bands[_posed ? _p.DBand[td] : m.DBandBase[td]])
         {
-            Materials = mats, Ride = m.BRide[b],
+            Materials = mats, Ride = m.BRide[b], Strip = m.BState[b] == LayoutEntry.Stripping, Back = m.WDown[w] && m.BDef[b].Fit == null ? Yield(b, m.BFits[b]) : null,
             DigM3 = m.WDown[w] ? 0 : m.Data.Buildings[m.BKind[b]].Cost.DigM3,
             DigS = m.WDown[w] ? 0 : m.Data.Buildings[m.BKind[b]].Cost.DigM3 / m.Data.Crew.Need("dig_m3_per_crew_h") * 3600,
             LevelS = m.WDown[w] ? 0 : m.BLevelS[b],
@@ -448,7 +450,7 @@ public sealed partial class Colony
             if (!(t <= maxK)) maxK = t;
         }
         int broken = 0;
-        for (int k = 0; k < m.WearCount; k++) if (_wear[k] <= 0) broken++;
+        for (int k = 0; k < m.WearCount; k++) if (_wear[k] <= 0 && m.BState[m.WpBuilding[k]] == LayoutEntry.Standing) broken++;
         double spares = 0;
         for (int i = 0; i < m.StoreCount; i++) if (m.SRes[i] == m.ResSpares) spares += _level[i];
         int floorBands = 0;
@@ -538,7 +540,7 @@ public sealed partial class Colony
         var list = new List<(string, string, bool)>();
         for (int k = 0; k < m.WearCount; k++)
         {
-            if (_wear[k] > 0) continue;
+            if (_wear[k] > 0 || m.BState[m.WpBuilding[k]] != LayoutEntry.Standing) continue;
             int s = m.BSite[m.WpBuilding[k]];
             list.Add((m.WpName[k], m.BId[m.WpBuilding[k]], NetLevelNow(m.SiteNet[s, m.ResSpares]) < m.WpSparesKg[k] - KitEps));
         }
