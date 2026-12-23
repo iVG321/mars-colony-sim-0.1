@@ -183,8 +183,6 @@ public sealed class BuildingDef
     public bool Buildable => Cost.KitKg > 0 || Cost.Local.Count > 0;
     /// <summary>What it takes from an own-grid building it stands by it sends home to its site (a converter with to_site): a pipe.</summary>
     public bool PipesHome => Parts.Any(p => p.Get("to_site", 0) > 0);
-    /// <summary>The crew can take it apart: built from a kit or materials, and no room people live or breathe in.</summary>
-    public bool CanTakeDown => Buildable && !Pressurised && !IsHome;
     /// <summary>It takes power to run: a machine, a heater or a powered seat.</summary>
     public bool DrawsPower => Parts.Any(p => p.In.Any(f => f.Resource == "power") || p.Get("heater_kw", 0) > 0 || p.Get("power_kw", 0) > 0);
     /// <summary>It feeds the power net: a generator part, or a store of power (a battery). Taking it down or switching it off asks first.</summary>
@@ -448,6 +446,8 @@ public sealed class GameData
     public VehicleRules? VehicleRules { get; init; }
     /// <summary>The tech map and the science lab's rules (data/tech.json).</summary>
     public TechDef Tech { get; init; } = new();
+    /// <summary>What comes back from a building taken apart, and when one is outgrown (data/salvage.json).</summary>
+    public SalvageDef Salvage { get; init; } = new();
 
     /// <summary>The upgrades (data/upgrades.json) by id, in the file's order.</summary>
     public IReadOnlyDictionary<string, UpgradeDef> Upgrades { get; init; } = new Dictionary<string, UpgradeDef>();

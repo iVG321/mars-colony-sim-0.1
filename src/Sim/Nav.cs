@@ -129,6 +129,33 @@ internal sealed class NavMap
         return ds.Any(d => !seen.Contains(d.B));
     }
 
+    /// <summary>Would any room at its site, standing, shut or being built, lose its way to the first home if room b were gone? Unlike Joins
+    /// it sees through shut hatches: a room closed up today is wanted tomorrow.</summary>
+    public bool CutsOff(int b)
+    {
+        var m = _m;
+        int home = m.SiteHome[m.BSite[b]];
+        if (home < 0 || home == b) return true;
+        var rooms = new List<int>();
+        for (int k = 0; k < m.BuildingCount; k++) if (k != b && m.BSite[k] == m.BSite[b] && m.BDef[k].Pressurised && m.BDef[k].Fit == null) rooms.Add(k);
+        var near = rooms.Where(k => Door(k, b) != null).ToHashSet();
+        near.Remove(home);
+        return near.Any(k => !Reaches(k));
+
+        bool Reaches(int from)
+        {
+            var seen = new HashSet<int> { from };
+            var todo = new Queue<int>(); todo.Enqueue(from);
+            while (todo.Count > 0)
+            {
+                int at = todo.Dequeue();
+                if (at == home) return true;
+                foreach (int k in rooms) if (!seen.Contains(k) && Door(at, k) != null) { seen.Add(k); todo.Enqueue(k); }
+            }
+            return false;
+        }
+    }
+
     // ---------------------------------------------------------------- inside
 
     /// <summary>The doors on a walk inside from (x0, y0) in room <paramref name="from"/> to room <paramref name="to"/>: the fewest doors

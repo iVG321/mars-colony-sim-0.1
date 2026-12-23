@@ -9,7 +9,7 @@ namespace MarsColony.Sim;
 /// There is no build allocator. The kit crosses from the cargo pad to the site crate by crate in the crew's hands: a colonist waiting at
 /// the pad asks for a crate through the solver, in the construction band like any other demand, so a short pad or a bumped site
 /// decides who gets the last crate by band. The seat's tools draw power in the same band, and the work goes as fast as the crew at it
-/// and the power they got. A finished site stands; a finished teardown is gone and its kit is back on the pad. Either way the layout
+/// and the power they got. A finished site stands; a finished teardown is gone, its kit back on the pad or cut up (Dismantle.cs). Either way the layout
 /// changes, so the model is compiled again and the state carried across by key (Relayout).
 /// </summary>
 public sealed partial class Colony
@@ -102,27 +102,23 @@ public sealed partial class Colony
                 layout.RemoveAt(at);
                 return;
             }
-            case DeconstructOrder d:
+            case DismantleOrder d:   // a room is empty and shut by now (ReadyToDismantle)
             {
                 int at = layout.FindIndex(e => e.Id == d.BuildingId && e.State == LayoutEntry.Standing);
                 if (at < 0) return;
                 if (layout.Any(e => e.State == LayoutEntry.UnderWay && data.Buildings[e.Kind].Upgrades == layout[at].Kind && Math.Abs(e.X - layout[at].X) < 0.01 && Math.Abs(e.Y - layout[at].Y) < 0.01)) return;   // being upgraded: cancel that first
-                var def = data.Buildings[layout[at].Kind];
-                if (!CanTakeDown(def)) return;
                 if (JobAt(layout, layout[at])) return;   // an upgrade is being fitted or taken out
                 int b = Array.IndexOf(m.BId, d.BuildingId);
-                if (b < 0 || Holed(b)) return;
+                if (b < 0) return;
+                if (m.BIndoor[b]) LeaveStored(b);
                 EmptyStores(b);
-                layout[at] = layout[at] with { State = LayoutEntry.ComingDown };
+                layout[at] = layout[at] with { State = d.Strip && SalvageDef.HasKit(data, layout[at].Kind) ? LayoutEntry.Stripping : LayoutEntry.ComingDown, Shut = false };
                 return;
             }
         }
     }
 
     MarsColony.World.Land LandOf(IReadOnlyList<LayoutEntry> layout) => Model.LandOf(M.Data, M.World, layout, _oldPads);
-
-    /// <summary>Only what came as a kit comes down, and never a room people live or breathe in.</summary>
-    public static bool CanTakeDown(BuildingDef def) => def.CanTakeDown;
 
     /// <summary>A cancelled site: its kit and materials, delivered and in the crew's hands, go back into their nets.</summary>
     void ReturnKit(int b)
@@ -320,7 +316,7 @@ public sealed partial class Colony
         if (carry > put) PutInNet(m.MNet[k], carry - put);
     }
 
-    /// <summary>Sites that finished stand; teardowns that finished are gone, their kit back on the pad.</summary>
+    /// <summary>Sites that finished stand; teardowns that finished are gone, their kit back on the pad or stripped.</summary>
     void Finish(List<int> finished)
     {
         var m = M;
@@ -358,19 +354,11 @@ public sealed partial class Colony
             else
             {
                 if (BroughtBy(b) is var gone and >= 0) RemoveVehicle(gone);
-                // down: the kit back on the pad, the Mars materials back to their stores (what does not fit spills); an upgraded
-                // one gives back what it was built over too
+                // down: the kit back on the pad, or cut up, the Mars materials and upgrades back to their stores (Dismantle.cs)
                 _bDone[b] = 0;
                 int s = m.BSite[b];
                 if (def.Fit != null) { GiveBack(def.Fit, s); FitDone(layout, at, def, false); continue; }
-                foreach (var f in layout[at].FitList) GiveBack(m.Data.Upgrades[f], s);
-                for (var d = def; d != null; d = d.Upgrades != null ? m.Data.Buildings[d.Upgrades] : null)
-                {
-                    var cost = d.Cost.At(Model.PipeKm(d, m.BX[b], m.BY[b], m.SiteX[m.BSite[b]], m.SiteY[m.BSite[b]]));
-                    _builtKg -= cost.TotalKg;
-                    if (d.KitResource != null) PutInNet(m.SiteNet[s, Array.IndexOf(m.ResId, d.KitResource)], d.Cost.KitKg);
-                    foreach (var (res, kg) in cost.Local) PutInNet(m.SiteNet[s, Array.IndexOf(m.ResId, res)], kg);
-                }
+                PayOut(b, layout[at].FitList);
                 if (layout[at].LevelS > 0) { var p = layout[at].Pad(m.Data); _oldPads = [.. _oldPads, p.X0, p.Y0, p.X1, p.Y1, p.Z]; }   // its ground stays levelled
                 layout.RemoveAt(at);
             }
