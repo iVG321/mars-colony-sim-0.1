@@ -21,6 +21,8 @@ public partial class GameSession
         public double Since, NotBefore;
         public int Tries, Turn;
         public float Best;
+        public int Looks;        // for --album-log: how often it was framed, and the slowest of those
+        public double WorstMs;
     }
 
     PhotoBook? _book;               // null: no album (the start menu's backdrop, card pictures, frame timing)
@@ -55,8 +57,8 @@ public partial class GameSession
         _logSeen = s.Log.Count == 0 ? null : AlbumCheck ? s.Log.Count > 1 ? s.Log[^2] : null : s.Sol < NewColonySols ? null : s.Log[^1];
         foreach (var b in s.Buildings) if (b.Work == null) _standing.Add(b.Id);
         if (AlbumCheck && s.Log[^1] is { Kind: LogKind.Built } last && s.Buildings.LastOrDefault(b => b.Work == null && KindName(b) == last.What) is { } fresh) _standing.Remove(fresh.Id);
-        if (AlbumCheck && _args.TryGetValue("album-moment", out var forced))
-            foreach (var m in _data.Album.Moments.Where(m => forced.Split(',').Contains(m.Id))) Wait(m, s, s.Log[^1], null);
+        if (_args.TryGetValue("album-moment", out var forced))
+            foreach (var m in _data.Album.Moments.Where(m => forced.Split(',').Contains(m.Id))) Wait(m, s, s.Log.Count > 0 ? s.Log[^1] : null, null);
         else AlbumSee(s);
     }
     const double NewColonySols = 0.05;
@@ -118,33 +120,64 @@ public partial class GameSession
     /// <summary>The end of a frame: one waiting moment gets a look round, and its picture if there is a good one now.</summary>
     void AlbumLook(ColonySnapshot s, double now)
     {
-        if (_book == null || _waiting.Count == 0 || _eye.Busy) return;
+        if (_book == null || _eye.Busy) return;
+        if (_framing is { } done)
+        {
+            if (!done.Best.IsCompleted) return;
+            _framing = null;
+            if (done.Best.Exception is { } broke) { GD.PushError("album: " + broke.InnerException); _waiting.Remove(done.W); return; }   // a picture is never worth the game
+            if (_waiting.Contains(done.W)) Framed(done.W, done.It, done.Best.Result, s, now);
+            return;
+        }
+        if (_waiting.Count == 0) return;
         if (AlbumCheck && _warm++ < 3) { _eye.Aim(new CamPose(Vector3.Up * 5, 40, _warm * 90, 10, 50), 0); _eye.Warm(); return; }   // the window has drawn nothing yet: no sky light
         double wall = Time.GetTicksMsec() / 1000.0;
         bool lost = _endShown;   // the clock has stopped for good: the last picture is taken as things are
         if (!AlbumCheck && (wall - _albumLookAt < AlbumGoes.LookEveryS || _frozen || _speedIndex == 0 && !lost)) return;
-        // not in the middle of something: the ice view paints the ground, placing marks it out, an overlay colours the buildings
-        if (_scout.IceView || _placing != null || _overlay != null || _opening is { Playing: true }) return;
+        if (AlbumHands) return;
         _albumLookAt = wall;
         for (int i = _waiting.Count - 1; i >= 0; i--)
-            if (s.Sol - _waiting[i].Since > _waiting[i].M.WaitH * HourSols) { AlbumSays($"{_waiting[i].M.Id}: no good picture in {_waiting[i].M.WaitH:0} h, let go (best {_waiting[i].Best:0.00})"); _waiting.RemoveAt(i); }
+            if (s.Sol - _waiting[i].Since > _waiting[i].M.WaitH * HourSols) { AlbumSays($"{_waiting[i].M.Id}: no good picture in {_waiting[i].M.WaitH:0} h, let go (best {_waiting[i].Best:0.00}, {_waiting[i].Looks} looks, the slowest {_waiting[i].WorstMs:0.0} ms)"); _waiting.RemoveAt(i); }
         if (_waiting.Count == 0 || !lost && _prints.Count > 0 && s.Sol - _prints[^1].Sol < AlbumGoes.GapH * HourSols) return;
         var w = _waiting[_albumTurn++ % _waiting.Count];
         if (s.Sol < w.NotBefore) return;
         float dust = _world.Storm, sun = (float)s.SunElevationDeg;
         var shot = w.M.Shot;
         if (sun < shot.SunLow || sun > shot.SunHigh || dust > shot.Dust || dust < shot.LeastDust) return;
-        if (Frame(w, s, now) is not { } f) return;
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        var framing = Frame(w, s, now);
+        if (framing is { } f)
+        {
+            if (AlbumCheck) f.Best.Wait();   // no player to keep waiting, and the same picture every time
+            _framing = f;
+        }
+        w.WorstMs = Math.Max(w.WorstMs, (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+        w.Looks++;
+    }
+    (Waiting W, Sitter It, Task<Framing?> Best)? _framing;   // the walk round a subject, on another thread
+
+    /// <summary>The player is in the middle of something: the ice view paints the ground, placing marks it out, an overlay colours the buildings.</summary>
+    bool AlbumHands => _scout.IceView || _placing != null || _overlay != null || _opening is { Playing: true };
+
+    /// <summary>The walk round is done, a frame or a few after it began: good enough, and it is taken.</summary>
+    void Framed(Waiting w, Sitter it, Framing? best, ColonySnapshot s, double now)
+    {
+        if (best is not { } f || AlbumHands) return;
         double need = Mathf.Lerp(AlbumGoes.Good, AlbumGoes.Enough, Math.Clamp((s.Sol - w.Since) / (w.M.WaitH * HourSols), 0, 1));
-        if (AlbumCheck || _args.ContainsKey("album-log")) w.Best = Math.Max(w.Best, f.Score);
-        if (f.Score >= need || lost) TakePhoto(w, f, s, now);
+        w.Best = Math.Max(w.Best, f.Score);
+        if (f.Score < need && !_endShown) return;
+        // somebody on foot or in a rover has gone on a step meanwhile
+        if (it.Moved?.Invoke(now) is { } step) f = f with { Pose = f.Pose with { Focus = f.Pose.Focus + step } };
+        TakePhoto(w, f, s, now);
     }
 
-    /// <summary>The best picture of a moment from where everything stands now, or null. A second try takes the next best side.</summary>
-    Framing? Frame(Waiting w, ColonySnapshot s, double now)
+    /// <summary>Starts the walk round for the best picture of a moment from where everything stands now, or null. A second try takes the next best side.</summary>
+    (Waiting, Sitter, Task<Framing?> Best)? Frame(Waiting w, ColonySnapshot s, double now)
     {
         var shot = w.M.Shot;
         if (SitterOf(w, s, now) is not { } it) return null;
+        var line = w.M.Posed is { } who ? Posers(who, w, s) : null;
+        if (line != null && !line.Any(i => i >= 0)) return null;   // nobody left to stand there
         float aspect = (float)AlbumGoes.Width / AlbumGoes.Height;
         if (_folkAt.Length != s.Colonists.Count) _folkAt = new Vector3[s.Colonists.Count];
         for (int i = 0; i < _folkAt.Length; i++)
@@ -154,12 +187,15 @@ public partial class GameSession
             _folkAt[i] = there ? _crew.Drawn[i] : new Vector3(float.NaN, 0, 0);
         }
         _composer.Look(s, _buildings, shot, it.At, it.Radius * 2 + 70, _folkAt, aspect, nobody: w.M.Posed != null, now);
-        if (w.M.Series && _prints.FirstOrDefault(p => p.Moment == w.M.Id) is { } first)
-            return _composer.Again(new CamPose(new Vector3(first.X, first.Y, first.Z), first.Distance, first.YawDeg, first.PitchDeg, first.FovDeg), it) is { } again ? again with { Score = 1 } : null;
-        var line = w.M.Posed is { } who ? Posers(who, w, s) : null;
-        if (line != null && !line.Any(i => i >= 0)) return null;   // nobody left to stand there
-        var all = line != null ? _composer.LinedUp(it, line, AlbumGoes.Tries) : _composer.Round(it, AlbumGoes.Tries);
-        return all.Count > w.Tries ? all[w.Tries] : all.Count > 0 && w.Tries > 0 ? all[^1] : null;
+        var first = w.M.Series ? _prints.FirstOrDefault(p => p.Moment == w.M.Id) : null;
+        int tries = w.Tries, most = AlbumGoes.Tries;
+        return (w, it, Task.Run<Framing?>(() =>
+        {
+            if (first != null)
+                return _composer.Again(new CamPose(new Vector3(first.X, first.Y, first.Z), first.Distance, first.YawDeg, first.PitchDeg, first.FovDeg), it) is { } again ? again with { Score = 1 } : null;
+            var all = line != null ? _composer.LinedUp(it, line, most) : _composer.Round(it, most);
+            return all.Count > tries ? all[tries] : all.Count > 0 && tries > 0 ? all[^1] : null;
+        }));
     }
 
     /// <summary>Who lines up: everybody (up to what a picture holds, those here longest), each in the place they always had, -1 for one who died.</summary>
@@ -225,7 +261,7 @@ public partial class GameSession
     Sitter? OfPerson(ColonySnapshot s, int index)
     {
         for (int i = 0; i < s.Colonists.Count && i < _crew.Drawn.Length; i++)
-            if (s.Colonists[i].Index == index) return new Sitter(_crew.Drawn[i], 1.1f, 1.8f) { Who = i };
+            if (s.Colonists[i].Index == index) return OnFoot(i);
         return null;
     }
 
@@ -237,15 +273,21 @@ public partial class GameSession
         {
             int i = w.Turn++ % n;
             var c = s.Colonists[i];
-            if (c.Alive && c.Outside && c.Doing != CrewDoing.Driving && !_locks.Hidden(c)) return new Sitter(_crew.Drawn[i], 1.1f, 1.8f) { Who = i };
+            if (c.Alive && c.Outside && c.Doing != CrewDoing.Driving && !_locks.Hidden(c)) return OnFoot(i);
         }
         return null;
+    }
+
+    Sitter OnFoot(int i)
+    {
+        var at = _crew.Drawn[i];
+        return new Sitter(at, 1.1f, 1.8f) { Who = i, Moved = _ => i < _crew.Drawn.Length ? _crew.Drawn[i] - at : Vector3.Zero };
     }
 
     static Sitter OfRover(VehicleSnap v, double now)
     {
         var at = VehicleLayer.WorldOf(v, now);
-        return new Sitter(at.Origin, (float)v.LengthM * 0.6f, 2.2f) { Front = Mathf.Atan2(at.Basis.X.X, at.Basis.X.Z) };
+        return new Sitter(at.Origin, (float)v.LengthM * 0.6f, 2.2f) { Front = Mathf.Atan2(at.Basis.X.X, at.Basis.X.Z), Moved = then => VehicleLayer.WorldOf(v, then).Origin - at.Origin };
     }
 
     /// <summary>
@@ -272,15 +314,17 @@ public partial class GameSession
         string file = string.Create(Inv, $"{s.Sol:0000.000}-{w.M.Id}.jpg");
         var print = Describe(w, f, s, file);
         w.Tries++;
+        long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
         _eye.Take(Path.Combine(_book!.Folder, file), wrong => Developed(w, print, wrong));
+        long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
 
         _cast.Visible = false; _crew.Visible = true;
         (cam.GlobalTransform, cam.Fov) = (stood, lens);
         if (cut) _buildings.SetCutaway(true);
         SceneFor(cam, _rig.Focus, _rig.ViewDistance, PickedVehicle);
         foreach (var n in away) n.Visible = true;
-        AlbumSays(string.Format(Inv, "{0}: taken at sol {1:0.000}, {2:00.0} h, score {3:0.00}, sun {4:0}, {5} in it, {6:0.0} ms", w.M.Id, s.Sol, s.LocalHour, f.Score, s.SunElevationDeg, print.People.Count,
-            (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency));
+        AlbumSays(string.Format(Inv, "{0}: taken at sol {1:0.000}, {2:00.0} h, score {3:0.00}, sun {4:0}, {5} in it, {6:0.0} ms and {9:0.0} drawing it; {7} looks, the slowest {8:0.0} ms", w.M.Id, s.Sol, s.LocalHour, f.Score, s.SunElevationDeg, print.People.Count,
+            (System.Diagnostics.Stopwatch.GetTimestamp() - t2 + t1 - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency, w.Looks, w.WorstMs, (t2 - t1) * 1000.0 / System.Diagnostics.Stopwatch.Frequency));
 
         void SceneFor(Camera3D from, Vector3 focus, float viewM, string? picked)
         {
@@ -303,7 +347,7 @@ public partial class GameSession
         var rover = w.M.About.Contains("rover") ? s.Vehicles.Where(v => v.Aboard).OrderByDescending(AwayKm).FirstOrDefault() : null;
         if (rover?.DriverName is { } at) people = new List<string> { at }.Concat(rover.RiderNames).Distinct().ToList();
         var words = Deck.PhotoWords(s, w.M, new PhotoFacts(people, s.Buildings.FirstOrDefault(b => b.Id == w.Event)?.Name ?? "", w.E?.What ?? "",
-            w.E is { Kind: LogKind.Death } d ? d.What : "", w.M.Posed != null ? people.Count : s.Colonists.Count(c => c.Alive), rover != null ? AwayKm(rover) : 0), _prints.Count(p => p.Moment == w.M.Id));
+            w.E is { Kind: LogKind.Death } d ? d.What : "", w.M.Posed == "newcomers" ? w.E?.N ?? people.Count : s.Colonists.Count(c => c.Alive), rover != null ? AwayKm(rover) : 0), _prints.Count(p => p.Moment == w.M.Id));
         var last = s.Log.Count > 0 ? s.Log[^1] : null;
         return new Print(file, w.M.Id, s.Sol, Deck.PhotoWhen(s), words.Title, words.Line, people, w.M.Keep,
             f.Pose.Focus.X, f.Pose.Focus.Y, f.Pose.Focus.Z, f.Pose.Distance, f.Pose.YawDeg, f.Pose.PitchDeg, f.Pose.FovDeg)
@@ -343,8 +387,8 @@ public partial class GameSession
             : e.Kind == LogKind.Built && s.Log.Count(x => x.Kind == e.Kind && x.What == e.What) == 1 ? "built:" + host.Data.Buildings.Values.FirstOrDefault(d => d.Name == e.What)?.Id : line;
         return host.Data.Album.Moments.Any(m => m.When.Any(a => a == line || a == of));
     }
-    public bool AlbumIdle => _book == null || _waiting.Count == 0 && !_eye.Busy;
-    public void AlbumStep(double sols) { if (!_eye.Busy) _live.SkipTo(_live.Latest.Sol + sols); }
+    public bool AlbumIdle => _book == null || _waiting.Count == 0 && _framing == null && !_eye.Busy;
+    public void AlbumStep(double sols) { if (!_eye.Busy && _framing == null) _live.SkipTo(_live.Latest.Sol + sols); }
     public string AlbumWaits => string.Join(", ", _waiting.Select(w => w.M.Id));
 
     // ---- the album to look at: the screen (Z), the print that slides in, the way back to where one was taken

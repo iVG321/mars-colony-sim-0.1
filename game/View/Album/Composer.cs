@@ -13,6 +13,8 @@ public sealed record Sitter(Vector3 At, float Radius, float Height)
     public int Box { get; init; } = -1;
     public float Front { get; init; } = float.NaN;
     public int Who { get; init; } = -1;
+    /// <summary>For one who moves: how far they have gone since, at a time of the view's clock.</summary>
+    public Func<double, Vector3>? Moved { get; init; }
 }
 
 /// <summary>People lined up for a picture: their feet, and the way they face (toward the camera).</summary>
@@ -24,7 +26,8 @@ public sealed record Framing(CamPose Pose, float Score, IReadOnlyList<int> Peopl
 /// <summary>
 /// Finds the angle for a picture. It looks at the place as a photographer would: walks round the subject, crouches or climbs a little, and for
 /// each spot asks: can I see it, or is a wall in the way? Who else is in it, and are they big enough to know? Where is the Sun? It works on
-/// boxes round the buildings near by, never on the whole colony, so one look costs well under a millisecond's frame at any size.
+/// boxes round the buildings near by, never on the whole colony. Look, on the drawing thread, takes down what stands where; the walk round
+/// (Round, LinedUp, Again: tens of ms in a big base) touches nothing but that, so it goes on another thread, one at a time.
 /// </summary>
 public sealed class Composer
 {
@@ -35,6 +38,7 @@ public sealed class Composer
     Vector3 _sun;
     float _aspect, _reach;
     Vector3 _near;
+    MarsColony.World.Land? _land;   // the ground as it was at the look: a new one is a new object
     /// <summary>A sitter that is a whole cluster: what stands within its radius is it.</summary>
     public const int AnyBox = -2;
     const float PersonM = 1.8f;
@@ -43,7 +47,7 @@ public sealed class Composer
     /// <summary>Before a look round: what stands near the subject (reachM) and who is about. feet: where each colonist is drawn, NaN for one who is not.</summary>
     public void Look(ColonySnapshot s, BuildingLayer buildings, ShotDef shot, Vector3 near, float reachM, IReadOnlyList<Vector3> feet, float aspect, bool nobody, double now)
     {
-        _shot = shot; _aspect = aspect;
+        _shot = shot; _aspect = aspect; _land = OnLand.Now;
         _boxes.Clear(); _folk.Clear();
         for (int i = 0; i < s.Buildings.Count; i++)
         {
@@ -139,7 +143,7 @@ public sealed class Composer
                         // no two stand quite in line
                         float loose = ((i * 7919) % 100 / 100f - 0.5f) * 0.22f;
                         var p = mid + right * ((at - (inRow - 1) / 2f) * apart + (row % 2) * apart * (inRow == wide && row > 0 ? 0.5f : 0)) - face * (row * deep + loose);
-                        p.Y = OnLand.At(p.X, -p.Z);
+                        p.Y = Ground(p.X, -p.Z);
                         low = Mathf.Min(low, p.Y); high = Mathf.Max(high, p.Y);
                         foreach (var b in _boxes)
                             if (p.X > b.Min.X - 0.7f && p.X < b.Max.X + 0.7f && p.Z > b.Min.Z - 0.7f && p.Z < b.Max.Z + 0.7f) { clear = false; break; }
@@ -178,7 +182,7 @@ public sealed class Composer
         (_near, _reach) = (it.At, it.Radius);
         var at = PhotoEye.At(p);
         var eye = at.Origin;
-        float ground = OnLand.At(eye.X, -eye.Z);
+        float ground = Ground(eye.X, -eye.Z);
         if (eye.Y < ground + 0.9f) return null;
         foreach (var b in _boxes)
             if (eye.X > b.Min.X - 1.2f && eye.X < b.Max.X + 1.2f && eye.Z > b.Min.Z - 1.2f && eye.Z < b.Max.Z + 1.2f && eye.Y < b.Max.Y + 1) return null;
@@ -253,6 +257,8 @@ public sealed class Composer
     /// <summary>Is this box the sitter's own?</summary>
     bool Of(Box b, int own) => b.Id == own || own == AnyBox && Mathf.Abs((b.Min.X + b.Max.X) / 2 - _near.X) < _reach && Mathf.Abs((b.Min.Z + b.Max.Z) / 2 - _near.Z) < _reach;
 
+    float Ground(double x, double y) => _land == null ? 0 : (float)_land.HeightAt(x, y);
+
     static float Bell(float x, float best, float wide) { float d = (x - best) / wide; return Mathf.Exp(-d * d); }
 
     bool InFrame(Transform3D at, Vector3 q, float half, out float depth)
@@ -281,7 +287,7 @@ public sealed class Composer
         for (float f = 0.1f; f < 0.95f; f += 0.12f)
         {
             var g = eye + way * f;
-            if (g.Y < OnLand.At(g.X, -g.Z) + 0.05f) return false;
+            if (g.Y < Ground(g.X, -g.Z) + 0.05f) return false;
         }
         return true;
     }
