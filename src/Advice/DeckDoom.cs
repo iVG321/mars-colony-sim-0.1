@@ -73,9 +73,8 @@ public static partial class Deck
         var rest = data.Buildings.Values.Where(d => d.IsPowerSource && d.Buildable && !d.OwnGrid && !d.Pressurised && !h.PowerKinds.Contains(d.Id))
             .OrderByDescending(d => d.Cost.KitKg).ThenBy(d => d.Id, StringComparer.Ordinal).Select(d => d.Id);
         var kinds = h.PowerKinds.Concat(rest).ToList();
-        if (!kinds.Any(k => CanRaise(s, data, st, k)) && SpareHome(s, data) is { } spare)   // before paying for more: a home nobody needs
-            return new Offer("switch:" + spare.Id, "Shut down " + spare.Name.ToLowerInvariant(),
-                string.Format(Inv, "everyone in the {0} fits in the bunks elsewhere: shut down it saves up to {1:0.0} kW a night", spare.Name.ToLowerInvariant(), s.HomeNightW.GetValueOrDefault(spare.Kind) / 1000));
+        if (!kinds.Any(k => CanRaise(s, data, st, k)) && CloseHome(s, null, data) is { } spare)   // before paying for more: a home nobody needs
+            return new Offer(spare.Press, spare.Verb, spare.Title.ToLowerInvariant() + ". " + spare.Detail);
         // a reactor HALE-9 leads to is at the depot or near it: the money is for that, not for one more tile that does not carry the night
         if (big != null && s.Earth is { } e && !kinds.Any(k => CanRaise(s, data, st, k) || e.Drops.Any(x => !x.Down && x.Item == "kit:" + k)))
             return DepotRefusal(e, big) == null && s.Tech?.Locks.ContainsKey(big.Item[4..]) != true
@@ -98,14 +97,14 @@ public static partial class Deck
     static string EarnVerb(ExperimentSnap x) => string.Format(Inv, "Run {0} in the lab ({1})", x.Label, Hours(x.LabS));
 
     /// <summary>The home that costs most to heat of those whose people all fit in free bunks elsewhere, with room left for the next crew ship;
-    /// null if none. Only a warm home counts as elsewhere.</summary>
+    /// null if none. Only a warm home counts as elsewhere. A ship further off than hints.json close_home_sols does not count: the home is open again by then (OpenHome).</summary>
     static BuildingSnap? SpareHome(ColonySnapshot s, GameData data)
     {
         if (s.Earth is not { } e) return null;
-        int next = e.Ships.Where(x => x.State == ShipState.Parked || (x.State == ShipState.Flying && x.LandSol - s.Sol <= data.Hints.HomeSavingSols)).Sum(x => x.Seats);
+        int next = e.Ships.Where(x => x.State == ShipState.Parked || (x.State == ShipState.Flying && x.LandSol - s.Sol <= data.Hints.CloseHomeSols)).Sum(x => x.Seats);
         BuildingSnap? best = null; double w = 0;
         foreach (var b in s.Buildings)
-            if (b.Work == null && !b.Off && b.Beds > 0 && data.Hints.HomeKinds.Contains(b.Kind) && e.BunksFree - b.Beds >= next && AirWithout(s, data, b, next) && s.HomeNightW.GetValueOrDefault(b.Kind) is var x && x > w) { best = b; w = x; }
+            if (b.Work == null && !b.Off && b.Beds > 0 && b.Room is null or { Stage: RoomStage.InUse, BunksLacking: 0 } && data.Hints.HomeKinds.Contains(b.Kind) && e.BunksFree - b.Beds >= next && AirWithout(s, data, b, next) && s.HomeNightW.GetValueOrDefault(b.Kind) is var x && x > w) { best = b; w = x; }
         return best;
     }
 
@@ -125,7 +124,7 @@ public static partial class Deck
     static double AirMadeKgS(ColonySnapshot s, string gas, BuildingSnap? without = null)
     {
         double kgS = 0;
-        foreach (var b in s.Buildings) if (b != without && !b.Off && b.Work == null) kgS += AirOf(b, gas);
+        foreach (var b in s.Buildings) if (b != without && !b.Off && b.Work == null && b.Room is not { Stage: RoomStage.Leaving or RoomStage.Pumping or RoomStage.Closed }) kgS += AirOf(b, gas);
         return kgS;
     }
 
@@ -264,6 +263,7 @@ public static partial class Deck
         var up = s.Buildings.FirstOrDefault(b => SureHome(b, data)) ?? (livesHang ? null : s.Buildings.FirstOrDefault(b => b.Work is { Down: false } && data.Buildings.TryGetValue(b.Kind, out var d) && d.IsHome));
         if (up != null) return new Offer(null, null, $"{up.Name.ToLowerInvariant()} is being built");
         if (s.Buildings.FirstOrDefault(b => IsFilling(b) && b.Beds > 0) is { } filling) return new Offer(null, null, $"the {filling.Name.ToLowerInvariant()} stands, and opens once it is full of air");
+        if (ClosedHomes(s).FirstOrDefault() is { } closed) return new Offer("room:" + closed.Id, "Open up the " + closed.Name.ToLowerInvariant(), $"the {closed.Name.ToLowerInvariant()} is closed up with {Plural(closed.Beds, "bunk")}");
         if (s.Buildings.FirstOrDefault(b => b.Work == null && b.Off && b.Beds > 0 && !SinksBattery(s, f, data, b.Kind)) is { } dark)
             return new Offer("switch:" + dark.Id, "Switch the " + dark.Name.ToLowerInvariant() + " back on", $"the {dark.Name.ToLowerInvariant()} stands shut down with {Plural(dark.Beds, "bunk")}");
         var home = KindOffer(s, data, st, data.Hints.HomeKinds);

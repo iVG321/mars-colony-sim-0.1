@@ -628,6 +628,14 @@ public sealed class HintsDef
     /// <summary>A lead built from Mars materials is offered once this share of them lies ready.</summary>
     public double LeadReadyShare { get; init; }
     public double HomeSavingSols { get; init; }
+    /// <summary>A home nobody needs is offered to be closed up only while no crew ship that needs its bunks lands within the first many sols; the second
+    /// many before such a ship, HALE-9 asks to open it again.</summary>
+    public double CloseHomeSols { get; init; }
+    public double OpenHomeSols { get; init; }
+    /// <summary>The Power card (DeckNight.cs): lines a side shows before the small ones are added up, the least shortage worth a word (W), its words.</summary>
+    public int PowerCardRows { get; init; } = 7;
+    public double PowerCardLeastW { get; init; } = 50;
+    public IReadOnlyDictionary<string, string> PowerCardWords { get; init; } = new Dictionary<string, string>();
     public double AirSpareShare { get; init; }
     /// <summary>How far ahead (sols) a crew ship's heads are counted against the air machines.</summary>
     public double AirLeadSols { get; init; }

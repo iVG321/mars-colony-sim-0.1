@@ -111,12 +111,14 @@ public static class Forecaster
         double lowJ = 0, lowS = 0;   // the energy the bands under the homes take in the near nights and days (what a home could take from them)
         int darkMask = (1 << (homeBand + 1)) - 1;
         bool stormSeen = false; double stMinBat = 1, stMinBatAt = 0, stMinO2 = double.NaN, stMaxCo2 = double.NaN, stMinK = double.NaN; int stFloor = 0, stDead = 0;
+        var night = new NightWatch(copy);
         for (long t = 0; t < ticks; t++)
         {
             int deadBefore = copy.Dead;
             copy.Step();
             var p = copy.Probe();
             double sols = (copy.TimeS - start) / sol;
+            night.Look(copy, sols, p.MinBatteryFrac);
             if (copy.StormOn)
             {
                 stormSeen = true;
@@ -213,6 +215,7 @@ public static class Forecaster
         var pEnd = copy.Probe();
         return new ForecastSnapshot
         {
+            Night = night.Picture(),
             StormSeen = stormSeen, StormMinBatteryFrac = stMinBat, StormMinBatterySols = stMinBatAt, StormMinO2Kpa = stMinO2, StormMaxCo2Kpa = stMaxCo2,
             StormMinHomeK = stMinK, StormDeaths = stDead,
             StormFloorBands = Enumerable.Range(0, bandNames.Count).Where(b => (stFloor & (1 << b)) != 0).Select(b => bandNames[b]).ToList(),
@@ -231,5 +234,49 @@ public static class Forecaster
             StockOuts = stockOuts, StockTrends = trends,
             GroundName = groundName, GroundOutSols = groundOut, GroundOutInHorizon = groundIn,
         };
+    }
+
+    /// <summary>The run's first night, looked at every so often while the sun is down: averages of who wants what. Done after that night, so a long run pays
+    /// for a few dozen looks.</summary>
+    sealed class NightWatch
+    {
+        const double EveryS = 1800;
+        readonly Dictionary<(string, bool), (double Want, double Got)> _draws = new();
+        readonly Dictionary<string, double> _makers = new(StringComparer.Ordinal);
+        double _from = double.NaN, _to = double.NaN, _next, _startFrac, _endFrac, _made;
+        double _dusk = double.NaN;
+        bool _light;
+        int _looks;
+
+        public NightWatch(Colony c) => _startFrac = c.Probe().MinBatteryFrac;
+
+        public void Look(Colony c, double sols, double frac)
+        {
+            if (!double.IsNaN(_to) && !double.IsNaN(_dusk)) return;
+            bool down = c.SunDown;
+            if (down && _light && double.IsNaN(_dusk)) _dusk = frac;
+            _light = !down;
+            if (!double.IsNaN(_to)) return;
+            if (!down)
+            {
+                if (!double.IsNaN(_from)) { _to = sols; _endFrac = frac; } else _startFrac = frac;
+                return;
+            }
+            if (double.IsNaN(_from)) _from = sols;
+            _endFrac = frac;
+            if (c.TimeS < _next) return;
+            _next = c.TimeS + EveryS; _looks++;
+            _made += c.GenerationW;
+            foreach (var d in c.PowerDraws()) { var x = _draws.GetValueOrDefault((d.BuildingId, d.Heating)); _draws[(d.BuildingId, d.Heating)] = (x.Want + d.WantW, x.Got + d.GotW); }
+            foreach (var (id, w) in c.PowerMade()) _makers[id] = _makers.GetValueOrDefault(id) + w;
+        }
+
+        public NightSnap? Picture()
+        {
+            if (_looks == 0 || double.IsNaN(_to)) return null;
+            double n = _looks;
+            var draws = _draws.Select(x => new PowerDrawSnap(x.Key.Item1, x.Key.Item2, x.Value.Want / n, x.Value.Got / n)).ToList();
+            return new NightSnap(_from, _to, draws.Sum(x => x.WantW), _made / n, _startFrac, _endFrac, draws, _makers.Select(x => (x.Key, x.Value / n)).ToList()) { DuskFrac = double.IsNaN(_dusk) ? _endFrac : _dusk };
+        }
     }
 }

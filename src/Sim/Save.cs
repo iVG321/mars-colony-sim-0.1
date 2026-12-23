@@ -12,6 +12,10 @@ public sealed class SaveException(string message) : Exception(message);
 [AttributeUsage(AttributeTargets.Field)]
 public sealed class NotSavedAttribute : Attribute;
 
+/// <summary>Part of a save, but one from before the field was there loads without it: only for what the colony can live without knowing.</summary>
+[AttributeUsage(AttributeTargets.Field)]
+public sealed class SaveMayLackAttribute : Attribute;
+
 /// <summary>
 /// Generic saves (ARCHITECTURE.md section 5): the colony's plain arrays, the plan, the colonists and the clock, written by
 /// field name. There is no per-building or per-part save code: a field is saved unless it is [NotSaved]. The model
@@ -245,6 +249,7 @@ public sealed partial class Colony
             var extra = saved.Keys.Where(k => !used.Contains(k)).ToList();
             if (extra.Count > 0)
                 throw new SaveException($"Made by a different build of the game: it holds {string.Join(", ", extra.Take(4))} that this game does not have (same save format {SaveFormat}).");
+            if (!saved.ContainsKey(nameof(_cutSince))) c.PowerPictureUnknown();
             // the packs come charged as the site's battery is now, so nothing jumps under or over its floor
             if (later) c.Relayout(entries, newPacks: c.BatteryFrac());
             return c; // the saved question and answer are the picture: no preview, so the load equals the save field for field
@@ -269,7 +274,8 @@ public sealed partial class Colony
         {
             string name = prefix + f.Name;
             if (IsPlainObject(f.FieldType)) { Pour(f.GetValue(owner)!, name + ".", saved, used); continue; }
-            if (!saved.TryGetValue(name, out var s))
+            if (!saved.TryGetValue(name, out var s) && f.IsDefined(typeof(SaveMayLackAttribute), false)) continue;
+            if (s.Value == null)
                 throw new SaveException($"Made by a different build of the game: it has no {name} (same save format {SaveFormat}).");
             used.Add(name);
             var t = f.FieldType;

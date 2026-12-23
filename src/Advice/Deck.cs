@@ -104,12 +104,15 @@ public static partial class Deck
         // a clock far ahead is a plan, not an alarm (a far one at Warning read as "ALERT" from sol 0)
         Tone ClockTone(double? sols) => f == null ? Tone.Calm : sols != null ? (Tone)Math.Min((int)Tone.Warning, (int)LeadTone(sols, data)) : Tone.Good;
 
-        double net = s.GenerationW - s.LoadW;
-        cells.Add(new StripCell("power", "POWER", Signed(net / 1000, "0.0"), "kW", "", "", net >= 0 ? "spare" : "from battery", net >= 0 ? Tone.Calm : Tone.Warning, new[]
+        // what somebody goes without counts as used: with buildings dark the grid balances, and that is no "0.0 spare"
+        double lack = PowerLackW(s), net = s.GenerationW - s.LoadW - lack;
+        bool shortNow = ShortNow(s, data);
+        cells.Add(new StripCell("power", "POWER", Signed(net / 1000, "0.0"), "kW", "", "", shortNow ? "short" : net >= 0 ? "spare" : "from battery", net >= 0 ? Tone.Calm : Tone.Warning, new[]
         {
             new DeckRow("Generating", Kw(s.GenerationW)),
             new DeckRow("Using", Kw(s.LoadW)),
-            new DeckRow(net >= 0 ? "Spare" : "Short (battery covers)", Kw(Math.Abs(net)), net >= 0 ? Tone.Calm : Tone.Warning),
+            shortNow ? new DeckRow("Going without", Kw(lack), Tone.Warning)
+                : new DeckRow(net >= 0 ? "Spare" : "Short (battery covers)", Kw(Math.Abs(net)), net >= 0 ? Tone.Calm : Tone.Warning),
         }));
 
         double kwh = s.BatteryFrac * s.BatteryCapacityJ / 3.6e6, capKwh = s.BatteryCapacityJ / 3.6e6;

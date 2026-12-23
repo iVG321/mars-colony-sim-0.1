@@ -275,6 +275,7 @@ public sealed partial class Colony
         NeedNumbers(M.Data.Crew);
         _genWBy = new double[M.GBuilding.Length]; _levelBefore = new double[M.StoreCount];
         CopyHomes(o);
+        CopyPowerPicture(o);
         CopyWalk(o);
         CopySurvey(o);
         CopyRhythm(o);
@@ -356,6 +357,7 @@ public sealed partial class Colony
         _posed = true;
         Apply();
         Observe();
+        WatchCuts();
     }
 
     // =============================================================================================

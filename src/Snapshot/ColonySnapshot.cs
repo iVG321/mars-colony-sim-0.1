@@ -726,6 +726,14 @@ public sealed class ColonySnapshot
     /// <summary>By home kind: what one more of it draws through a night, empty (W): its heat through the walls at the comfort floor against the
     /// night's mean cold. What the home hints weigh against the battery's spare.</summary>
     public IReadOnlyDictionary<string, double> HomeNightW { get; init; } = new Dictionary<string, double>();
+    /// <summary>By kind with a room: what its walls lose through a night kept warm (W), a home or not; and by kind of generator, what a new one makes
+    /// through a night on average (W; panels are not in it). What the card says before a building is placed.</summary>
+    public IReadOnlyDictionary<string, double> NightWallW { get; init; } = new Dictionary<string, double>();
+    public IReadOnlyDictionary<string, double> NightMadeW { get; init; } = new Dictionary<string, double>();
+    /// <summary>Who wanted how much power this tick, on the base's own net, and got how much: machines and heaters apart.</summary>
+    public IReadOnlyList<PowerDrawSnap> PowerDraws { get; init; } = Array.Empty<PowerDrawSnap>();
+    /// <summary>By band without power now for the battery's floor: the sol that began, minus infinity if nobody saw it.</summary>
+    public IReadOnlyDictionary<string, double> PowerCutSince { get; init; } = new Dictionary<string, double>();
     /// <summary>How long the sun is down (h): what a battery has to carry.</summary>
     public double NightH { get; init; }
     /// <summary>Spare parts on every pad (kg), and what one repair takes most often (kg), to count repairs left.</summary>
@@ -764,9 +772,23 @@ public sealed class ColonySnapshot
 /// the forecast's start), and the buildings it cut then, by id.</summary>
 public sealed record FloorHitSnap(string Band, double Sols, IReadOnlyList<string> Cut);
 
+/// <summary>One building's power, its machines' or (Heating) its heaters': what it wanted and what it got (W).</summary>
+public readonly record struct PowerDrawSnap(string BuildingId, bool Heating, double WantW, double GotW);
+
+/// <summary>The night ahead, or what is left of the one that is on: from when to when (forecast clocks, sols), what everyone wants and what the generators
+/// make on average (W, by building too), and the battery's share when it begins and when the sun is back.</summary>
+public sealed record NightSnap(double FromSols, double ToSols, double WantW, double MadeW, double StartFrac, double EndFrac,
+    IReadOnlyList<PowerDrawSnap> Draws, IReadOnlyList<(string Id, double W)> Makers)
+{
+    /// <summary>The battery's share when the sun next goes down: what a whole night starts with, also when the run began in the middle of one.</summary>
+    public double DuskFrac { get; init; } = 1;
+}
+
 /// <summary>Clocks from running the same solver ahead on a copy. Null = not within the horizon.</summary>
 public sealed class ForecastSnapshot
 {
+    /// <summary>The first night of the run, or null where none came.</summary>
+    public NightSnap? Night { get; init; }
     /// <summary>Through a dust storm ahead (the copy's sky dark): whether it ran into one, and its worst: the battery's lowest share and when
     /// (sols from now), the bands cut at their battery floor, the lowest cabin O2, the highest CO2, the coldest home, deaths inside it.</summary>
     public bool StormSeen { get; init; }
