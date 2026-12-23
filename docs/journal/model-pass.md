@@ -32,10 +32,11 @@ New models are in `game/Models/Models.Painted.cs`. Each keeps the plan and size 
 | Wash station | The same white barrel | The square box with high frosted lights, water pipes up its walls, the warm-water tank strapped down on its roof |
 | Gym | The same white barrel | After pressure_shell.png: lapped shells under orange straps, two extractor fans on its back |
 | Common room | The same white barrel | The square box with a wide glass lantern over the table, big windows, a dish, planters of rocks by the hatch |
+| Base, 1 to 3 | A smooth white block, two and three times as tall | A long box with cut corners and a glazed brow like a control tower's; ribs, hatches, grilles and panels down its sides. Each added deck stands a step back with a walkway and rail round it |
 
 ## Next
 
-In this order: Base 1 to 3, Slag heap, Supply works, Metal shop, Ice pipeline pump house, Storage yard, Atmosphere processor, Solar array, Greenhouses, Airlock, the rest beside the paintings. Then checks.
+In this order: Slag heap, Supply works, Metal shop, Ice pipeline pump house, Storage yard, Atmosphere processor, Solar array, Greenhouses, Airlock, the rest beside the paintings. Then checks.
 
 The square rooms share `CabinHull` in `game/Models/Models.Cabins.cs`: a box with cut corners over the same low walls and doors as every other room. What a
 room hangs outside its walls belongs to its roof, so it goes away with the roof.
