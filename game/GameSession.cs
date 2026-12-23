@@ -814,7 +814,7 @@ public partial class GameSession : Node3D
         int n = plan.Pieces.Count;
         double kits = def.KitResource is { } kit && def.Cost.KitKg > 0 ? s.Buildings.SelectMany(b => b.Stores).Where(t => t.Resource == kit).Sum(t => t.Level) / def.Cost.KitKg : -1;
         string words = n == 0 ? plan.Stop : string.Format(Inv, "{0} {1}, {2:0} m", n, n == 1 ? "tube" : "tubes", plan.Metres)
-            + (kits >= 0 && kits + 0.01 < n ? string.Format(Inv, "; {0:0} on the pad, the rest wait for kits", Math.Floor(kits + 0.01)) : "") + (plan.Stop.Length > 0 ? "\n" + plan.Stop : "");
+            + (kits >= 0 && kits + 0.01 < n ? string.Format(Inv, "; {0:0} on the pad, the rest wait for kits", Math.Floor(kits + 0.01)) : "") + (plan.Stop.Length > 0 ? ", " + plan.Stop : "");
         if (words != _placeWords) { _placeWords = words; _hudDirty = true; }
         var end = n > 0 ? (plan.Pieces[^1].X, plan.Pieces[^1].Y) : (x, y);
         _ghost.ShowStreet(def, _data, plan.Pieces, n > 0, words, end.Item1, end.Item2, _buildings.HeightOfKind(def.Id));

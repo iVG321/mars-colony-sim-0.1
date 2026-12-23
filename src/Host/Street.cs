@@ -65,23 +65,23 @@ public static class Street
         while (pieces.Count < Most && path.Count - 1 - at >= enough)
         {
             // every next piece there is, the ones that keep to the path best (this one and the two after it) first
-            var next = new List<(double Cost, StreetPiece Piece, Way Way, int At, (double X, double Y) By)>();
+            var next = new List<(double Cost, StreetPiece Piece, Way Way, int At, (double X, double Y) By, double Astray)>();
             foreach (var h in exits)
             {
                 var (turned, by) = Corner(h, exits[0], at);
                 foreach (var w in ways)
                 {
                     var p = On(w, h);
-                    var (cost, to) = Off(w, p, at, by);
+                    var (cost, to, astray) = Off(w, p, at, by);
                     if (to - at < 1 / StepM) continue;   // it leads nowhere
-                    next.Add((turned + cost + Rest(w, p, to, by, Ahead - 1), p, w, to, by));
+                    next.Add((turned + cost + Rest(w, p, to, by, Ahead - 1), p, w, to, by, astray));
                 }
             }
             string blocked = ""; bool laid = false;
             next.Sort((a, b) => a.Cost.CompareTo(b.Cost));
             foreach (var n in next)
             {
-                if (n.Cost > next[0].Cost + len * len) break;   // round what is in the way, but not off somewhere else
+                if (blocked.Length > 0 && n.Astray > len * len) continue;   // round what is in the way, but never more than a piece off the line
                 var c = Try(n.Piece, out var f);
                 if (!c.Ok) { if (blocked.Length == 0) blocked = Words(c, data); continue; }
                 stand.Add(f); pieces.Add(n.Piece);
@@ -98,12 +98,12 @@ public static class Street
         return new StreetPlan(pieces, pieces.Count > 0 || why.Length > 0 ? why : "drag away from the hatch") { Metres = pieces.Count * len };
 
         // how far off the path a piece from there runs (m2: its middle and its far end), and how far along the path it gets
-        (double Cost, int At) Off(Way w, in StreetPiece p, int from, (double X, double Y) by)
+        (double Cost, int At, double Astray) Off(Way w, in StreetPiece p, int from, (double X, double Y) by)
         {
             var end = Leave(w.Out[0], p);
             var (mid, _) = Near(p.X - by.X, p.Y - by.Y, from);
             var (far, to) = Near(end.X - by.X, end.Y - by.Y, from);
-            return (mid + far + (w.Bent ? bendCost : 0) + Math.Max(0, len - (to - from) * StepM), to);
+            return (mid + far + (w.Bent ? bendCost : 0) + Math.Max(0, len - (to - from) * StepM), to, far);
         }
 
         // out of a side hatch: a corner can only be where there is a hatch, so from there on the line is taken to run through it
@@ -125,7 +125,7 @@ public static class Street
                 foreach (var v in ways)
                 {
                     var q = On(v, h);
-                    var (cost, to) = Off(v, q, from, side);
+                    var (cost, to, _) = Off(v, q, from, side);
                     if ((cost += turned) < best) best = Math.Min(best, cost + Rest(v, q, to, side, more - 1));
                 }
             }

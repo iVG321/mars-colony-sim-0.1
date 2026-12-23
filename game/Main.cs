@@ -276,6 +276,13 @@ public partial class Main : Node3D
             GD.Print($"press: {step}");
             return;
         }
+        if (step.StartsWith("dragon:", StringComparison.Ordinal))   // dragon:TARGET a drag that is held moves on to there (a street is drawn frame by frame)
+        {
+            if (_session?.ScreenOf(step[7..]) is not { } at) { GD.Print($"press: {step} NOT ON SCREEN"); return; }
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = _held = at, GlobalPosition = at, ButtonMask = MouseButtonMask.Left });
+            _pressAt = _frames + 2;
+            return;
+        }
         if (step.StartsWith("drag:", StringComparison.Ordinal) || step == "drop")
         {
             // drag:T1>T2>... the left button down at T1 and moved on to the others, still held; drop lets it go there (real input)
