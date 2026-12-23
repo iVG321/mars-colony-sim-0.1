@@ -8,7 +8,7 @@ namespace MarsColony.View.Models;
 /// new here: the amine scrubber's outdoor box and the gas tank farm's cylinder row.</summary>
 public static partial class Models
 {
-    public enum AirForm { Oxygen, OxygenDouble, OxygenWorks, Atmosphere, GasWorks, AirPlant, Amine, Tanks, WaterWorks }
+    public enum AirForm { Oxygen, OxygenDouble, OxygenWorks, Atmosphere, GasWorks, AirPlant, WaterWorks }
 
     private static readonly Dictionary<(AirForm, float, float), ArrayMesh> AirBodies = new();
 
@@ -19,8 +19,6 @@ public static partial class Models
         "oxygen_works" => AirForm.OxygenWorks,
         "stack_skid" => AirForm.Atmosphere,
         "gas_works" => AirForm.GasWorks,
-        "amine_scrubber" => AirForm.Amine,
-        "gas_tanks" => AirForm.Tanks,
         "water_works" => AirForm.WaterWorks,
         _ => AirForm.AirPlant,
     };
@@ -127,8 +125,6 @@ public static partial class Models
             case AirForm.OxygenDouble: OxygenUnitLook(p, w, d, true); break;
             case AirForm.OxygenWorks: OxygenWorksLook(p, w, d); break;
             case AirForm.Atmosphere: AtmosphereLook(p, w, d, false); break;
-            case AirForm.Amine: AmineBoxLook(p, w, d); break;
-            case AirForm.Tanks: GasTanksLook(p, w, d); break;
             case AirForm.GasWorks: GasWorksLook(p, w, d); break;
             case AirForm.WaterWorks: WaterWorksLook(p, w, d, ViewStyle.Kit.Water); break;   // Models.Water.cs
             default: AirPlantLook(p, w, d); break;
@@ -540,53 +536,5 @@ public static partial class Models
         p.Ball(0.45f, tank + new Vector3(0.8f, 0, 0), s.Shell);
         foreach (float x in new[] { -0.5f, 0.5f }) p.Box(new Vector3(0.12f, 0.5f, 0.7f), tank + new Vector3(x, -0.3f, 0), s.Steel);
         p.Cyl(0.46f, 0.12f, tank + new Vector3(0.3f, 0, 0), s.Accent, 16, Vector3.Right);
-    }
-
-    // ---- the two new placeholders ---------------------------------------------------------------------------------------------------------
-
-    /// <summary>The amine scrubber (2 x 2 m): two gold amine beds standing on the skid, the blower drum between them, the vacuum dump stack
-    /// and the insulated duct to the base's air.</summary>
-    private static void AmineBoxLook(AirParts p, float w, float d)
-    {
-        var s = ViewStyle.AirLook;
-        float deck = p.Skid(w, d);
-        foreach (float x in new[] { -w / 2 + 0.45f, w / 2 - 0.45f })
-        {
-            p.Cyl(0.26f, 1.2f, new Vector3(x, deck + 0.6f, -0.2f), s.Gold, 16);
-            p.Cyl(0.28f, 0.06f, new Vector3(x, deck + 1.2f, -0.2f), s.GoldDark, 16);
-            p.Cyl(0.28f, 0.06f, new Vector3(x, deck + 0.05f, -0.2f), s.GoldDark, 16);
-            p.Dome(0.26f, new Vector3(x, deck + 1.2f, -0.2f), s.Gold);
-        }
-        p.Box(new Vector3(w - 1.4f, 0.1f, 0.12f), new Vector3(0, deck + 1.35f, -0.2f), s.Steel);   // the valve manifold over the beds
-        p.Cyl(0.2f, 0.4f, new Vector3(0, deck + 0.35f, 0.25f), s.Machine, 14, Vector3.Back);   // the blower
-        p.Box(new Vector3(0.62f, 0.5f, 0.4f), new Vector3(0, deck + 0.25f, d / 2 - 0.3f), s.Shell);   // the controller
-        p.Box(new Vector3(0.16f, 0.1f, 0.02f), new Vector3(0.12f, deck + 0.38f, d / 2 - 0.09f), s.Accent);
-        p.Stack(0.05f, new Vector3(0, deck, -d / 2 + 0.2f), 1.9f, s.CoBand);   // the CO2 dump to vacuum
-        p.Strut(new Vector3(0, deck + 0.35f, 0.05f), new Vector3(w / 2 - 0.05f, deck + 0.35f, 0.05f), 0.09f, s.Shell);   // the duct to the base
-    }
-
-    /// <summary>The gas tank farm: a row of white O2 cylinders (teal bands) and a pair of buffer gas cylinders (grey bands) lying on cradles,
-    /// with the regulator box at one end.</summary>
-    private static void GasTanksLook(AirParts p, float w, float d)
-    {
-        var s = ViewStyle.AirLook;
-        float deck = p.Skid(w, d);
-        int n = Mathf.Max(3, (int)(d / 0.7f));
-        float r = Mathf.Min(0.3f, d / n * 0.42f), len = w - 1.1f, x0 = -w / 2 + 0.25f + len / 2;
-        for (int i = 0; i < n; i++)
-        {
-            float z = -d / 2 + (i + 0.5f) * d / n;
-            bool buffer = i >= n - 2;
-            var c = new Vector3(x0, deck + 0.12f + r, z);
-            p.Cyl(r, len, c, s.Shell, 16, Vector3.Right);
-            p.Ball(r, c + new Vector3(len / 2, 0, 0), s.Shell);
-            p.Ball(r, c - new Vector3(len / 2, 0, 0), s.Shell);
-            p.Cyl(r + 0.012f, 0.14f, c + new Vector3(len * 0.3f, 0, 0), buffer ? s.BufferBand : s.OxygenBand, 16, Vector3.Right);
-            foreach (float x in new[] { -len * 0.3f, len * 0.3f }) p.Box(new Vector3(0.1f, 0.14f, r * 1.8f), new Vector3(x0 + x, deck + 0.07f, z), s.Dark);
-        }
-        var reg = new Vector3(w / 2 - 0.35f, deck, 0);
-        p.Box(new Vector3(0.45f, 0.8f, 0.6f), reg + new Vector3(0, 0.4f, 0), s.Shell);
-        p.Box(new Vector3(0.02f, 0.12f, 0.2f), reg + new Vector3(0.23f, 0.55f, 0), s.Accent);
-        p.Strut(reg + new Vector3(0, 0.7f, 0), reg + new Vector3(0, 1.3f, 0), 0.03f, s.Steel);
     }
 }

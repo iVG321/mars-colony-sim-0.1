@@ -61,7 +61,6 @@ public static partial class Models
                 "ice_drill" => IceDrill,           // the water chain (Models.Water.cs)
                 "ice_melter" => IceMelter,
                 "water_recycler" => WaterRecyclerBox,
-                "water_tank" => WaterTankFarm,
                 "dig_site" => DigSite,             // hauling and digging (Models.Water.cs)
                 "soil_oven" => SoilOven,
                 "ice_well" => IceWell,

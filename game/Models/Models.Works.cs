@@ -475,36 +475,6 @@ public static partial class Models
         p.Pipe(0.05f, WaterBlue, new Vector3(0.82f, deck + 0.35f, -0.2f), new Vector3(0.82f, deck + 0.35f, 0.45f), new Vector3(w / 2 - 0.66f, deck + 0.35f, 0.45f));
     }
 
-    /// <summary>The water tank farm (3 x 2 m): a clean and a dirty tank strapped into a cradle, soil banked against their feet for warmth, the pump and
-    /// a lit level gauge.</summary>
-    private static void WaterTankFarm(KitParts p, float w, float d, float h)
-    {
-        var k = ViewStyle.Kit;
-        var f = ViewStyle.HullFrame;
-        // the bank: heaps run together round the feet
-        foreach (var (x, z, r, y) in new[] { (-0.95f, 0.45f, 0.62f, 0.46f), (-0.35f, 0.52f, 0.52f, 0.40f), (0.35f, 0.42f, 0.55f, 0.38f), (-1.0f, -0.4f, 0.60f, 0.46f), (-0.2f, -0.5f, 0.56f, 0.44f), (0.7f, -0.5f, 0.56f, 0.42f) })
-            p.Heap(r, y, x, 0, z, WorksSoil);
-        void Vessel(float x, float z, float r, float high, Color stripe)
-        {
-            p.Tank(r, high, x, 0.12f, z, ViewStyle.HullWhite, stripe);
-            for (int i = 0; i < 4; i++)
-            {
-                float a = Mathf.Tau * (i + 0.5f) / 4;
-                p.Box(0.08f, high + 0.12f, 0.08f, x + Mathf.Cos(a) * (r + 0.05f), (high + 0.12f) / 2, z + Mathf.Sin(a) * (r + 0.05f), f, new Vector3(0, 45, 0));
-            }
-            p.Cyl(r * 0.45f, 0.05f, x, 0.12f + high + r * 0.52f, z, f, seg: 16);
-        }
-        Vessel(-0.62f, 0, 0.60f, 1.45f, WaterBlue);
-        Vessel(0.62f, -0.12f, 0.42f, 1.15f, k.DirtyWater);
-        p.Box(0.12f, 0.86f, 0.05f, -0.62f, 0.95f, 0.62f, f);   // the level gauge
-        p.LampBox(0.05f, 0.74f, 0.02f, -0.62f, 0.95f, 0.65f, WaterGauge);
-        p.Pipe(0.05f, WaterBlue, new Vector3(-0.62f, 1.92f, 0), new Vector3(-0.62f, 2.05f, 0), new Vector3(0.05f, 2.05f, 0), new Vector3(0.05f, 0.5f, 0.42f), new Vector3(0.9f, 0.5f, 0.55f));
-        p.Case(0.62f, 0.62f, 0.44f, w / 2 - 0.42f, 0.10f, d / 2 - 0.36f, ViewStyle.HullWhite, 0.05f);   // the pump box
-        p.Box(0.58f, 0.09f, 0.40f, w / 2 - 0.42f, 0.60f, d / 2 - 0.36f, p.Accent);
-        p.Louvres(0.34f, 3, w / 2 - 0.42f, 0.26f, d / 2 - 0.135f);
-        p.Box(0.8f, 0.10f, 0.56f, w / 2 - 0.42f, 0.05f, d / 2 - 0.34f, f);
-    }
-
     /// <summary>The soil oven (4 x 3 m): a funnel the hauler tips into, the long kiln turning on its rollers in heat-stained bands, ice caught in a bin
     /// and a belt that carries the dry rock out to its heap.</summary>
     private static void SoilOven(KitParts p, float w, float d, float h)

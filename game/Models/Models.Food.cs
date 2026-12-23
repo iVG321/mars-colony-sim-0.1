@@ -12,7 +12,7 @@ namespace MarsColony.View.Models;
 public static partial class Models
 {
     public enum GreenForm { Module, Vault, Hall }
-    public enum FoodForm { Algae, Protein, FoodWorks }
+    public enum FoodForm { Protein, FoodWorks }
 
     private static readonly Color FoodCulture = new(0.10f, 0.42f, 0.24f), FoodCultureLit = new(0.30f, 0.95f, 0.45f), FoodBroth = new(0.85f, 0.72f, 0.40f),
         FoodBrothLit = new(1.0f, 0.86f, 0.45f), FoodFoil = new(0.86f, 0.86f, 0.84f), FoodSeam = new(0.70f, 0.71f, 0.72f);
@@ -306,7 +306,7 @@ public static partial class Models
 
     private static Model FoodSkidModel(string model, float w, float d, Color accent)
     {
-        var form = model switch { "algae_tanks" => FoodForm.Algae, "protein_plant" => FoodForm.Protein, _ => FoodForm.FoodWorks };
+        var form = model == "protein_plant" ? FoodForm.Protein : FoodForm.FoodWorks;
         if (!FoodBodies.TryGetValue((form, w, d, accent), out var mesh)) FoodBodies[(form, w, d, accent)] = mesh = BakeFood(form, w, d, accent);
         var m = new Model();
         m.AddKitMesh(mesh, accent, body: true);
@@ -319,7 +319,6 @@ public static partial class Models
         var p = new AirParts();
         switch (form)
         {
-            case FoodForm.Algae: AlgaeLook(p, w, d, accent); AlgaeGlow(p, w, d); break;
             case FoodForm.Protein: ProteinLook(p, w, d, accent); foreach (var f in ProteinFermenters(w, d, 0.2f)) SightGlass(p, f.Foot, f.R, f.H); break;
             default: FoodWorksLook(p, w, d, accent); foreach (var f in WorksFermenters(w, d, 0.23f)) SightGlass(p, f.Foot, f.R, f.H); break;
         }
@@ -332,45 +331,6 @@ public static partial class Models
     /// <summary>A tall window up a fermenter's south face: the broth inside (old BakeFoodLamp, its making colour).</summary>
     private static void SightGlass(AirParts p, Vector3 foot, float r, float h) =>
         p.Box(new Vector3(r * 0.45f, h * 0.5f, 0.05f), foot + new Vector3(0, h * 0.5f, r + 0.01f), FoodBrothLit);
-
-    /// <summary>The algae shed's window band: the culture panels behind it, green under their LEDs (old BakeFoodLamp, its making colour).</summary>
-    private static void AlgaeGlow(AirParts p, float w, float d)
-    {
-        const float deck = 0.2f;
-        var (sx, sw, sd, _) = AlgaeShed(w, d);
-        int panels = 9;
-        float bw = sw - 0.3f;
-        for (int i = 0; i < panels; i++)
-            p.Box(new Vector3(bw / panels - 0.05f, 0.68f, 0.04f), new Vector3(sx - bw / 2 + bw * (i + 0.5f) / panels, deck + 1.0f, sd / 2 + 0.01f), i % 2 == 0 ? FoodCultureLit : FoodCultureLit.Darkened(0.12f));
-    }
-
-    // the algae shed's plan (4 x 3 m): the shed on the east 3.2 m, its window band on the south face, the harvest skid at the west end
-    private static (float X, float W, float D, float H) AlgaeShed(float w, float d) => (0.35f, w - 0.9f, d - 0.4f, 1.75f);
-
-    private static void AlgaeLook(AirParts p, float w, float d, Color accent)
-    {
-        var s = ViewStyle.AirLook;
-        float deck = p.Skid(w, d);
-        var (sx, sw, sd, sh) = AlgaeShed(w, d);
-        p.Box(new Vector3(sw, sh, sd), new Vector3(sx, deck + sh / 2, 0), FoodFoil);
-        for (int i = 1; i < 6; i++) p.Box(new Vector3(0.025f, sh - 0.1f, sd + 0.02f), new Vector3(sx - sw / 2 + sw * i / 6, deck + sh / 2, 0), FoodSeam);   // the quilting
-        p.Box(new Vector3(sw + 0.1f, 0.1f, sd + 0.1f), new Vector3(sx, deck + sh + 0.05f, 0), s.Shell);
-        p.Box(new Vector3(sw + 0.12f, 0.12f, sd + 0.12f), new Vector3(sx, deck + 0.3f, 0), accent);   // the category band
-        // the window band's frame (its glass is the lamp glow), and the panels' dark edges behind it
-        p.Box(new Vector3(sw - 0.3f, 0.08f, 0.06f), new Vector3(sx, deck + 0.62f, sd / 2 + 0.02f), s.Dark);
-        p.Box(new Vector3(sw - 0.3f, 0.08f, 0.06f), new Vector3(sx, deck + 1.38f, sd / 2 + 0.02f), s.Dark);
-        // the roof: the CO2 feed (filter can and pipe) and the O2 vent with its gold band
-        p.Cyl(0.16f, 0.4f, new Vector3(sx - sw / 4, deck + sh + 0.3f, -sd / 4), s.Filter, 12);
-        p.Stack(0.05f, new Vector3(sx + sw / 3, deck + sh + 0.1f, -sd / 4), deck + sh + 0.9f, s.OxygenBand);
-        p.Box(new Vector3(0.7f, 0.25f, 0.5f), new Vector3(sx + 0.2f, deck + sh + 0.22f, sd / 5), s.Machine);   // the air handler
-        // the harvest skid at the west end: the pump box, the filter drum and the pipes into the shed
-        float hx = -w / 2 + 0.3f;
-        p.Box(new Vector3(0.42f, 0.5f, 0.7f), new Vector3(hx, deck + 0.25f, -d / 4), s.Machine);
-        p.Box(new Vector3(0.44f, 0.05f, 0.72f), new Vector3(hx, deck + 0.52f, -d / 4), accent);
-        p.Cyl(0.22f, 0.7f, new Vector3(hx, deck + 0.35f, d / 4), s.Shell, 14);
-        p.Cyl(0.225f, 0.1f, new Vector3(hx, deck + 0.55f, d / 4), FoodCulture, 14);
-        foreach (float z in new[] { -d / 4, d / 4 }) p.Cyl(0.04f, 0.5f, new Vector3(hx + 0.35f, deck + 0.6f, z), s.Steel, 6, Vector3.Right);
-    }
 
     // the protein plant's plan (6 x 4 m): the two fermenters north-west, the electrolyser east, the bottles along the east edge, the fat reactor and the
     // dryer along the south, the radiator wing at the west

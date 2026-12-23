@@ -18,7 +18,12 @@ New models are in `game/Models/Models.Painted.cs`. Each keeps the plan and size 
 | All machine beds | Mud brown: the dust drowned them | The dust is thrown against walls, not over decks, so steel beds are dark steel (one line in `parts.gdshader`) |
 | 40 kW reactor | The same blank wall, twice | The kilopower grown: a bigger drum behind a bank of soil, two umbrellas on its mast |
 | Radiator wall, radiator field | Dark planks | Framed bays of heat pipes between braced posts, a hot header; the field has a pump house with fans, pumps and a roller door |
+| Battery bank | A white box with doors | The front open on racked cells between copper bars, each with its light; screen, breaker, fins and a fan |
+| CO2 scrubber | Two gold cylinders | The painting: a tall cabinet with a grille, two drawers and a fat bent duct |
+| Gas tanks | Four cylinders on the ground | Bottles two high in a frame, oxygen in yellow and buffer gas in teal, valves and a regulator |
+| Water tanks | Two drums in a heap of soil | The painting: four balls on braced legs, joined over their tops, a lit level gauge |
+| Algae tanks | A shed with green panes | Glass columns of glowing green culture in a frame, a harvest drum and pump |
 
 ## Next
 
-passages, algae tanks, battery bank, inflatable, scrubber, gas tanks, water tanks, fission plant.
+passages, inflatable, fission plant.
