@@ -40,11 +40,21 @@ public static partial class Deck
                 l.Add(n);
             }
         if (by.Count == 0) return needs;
+        // a step louder than the trouble it would go under (a full slag heap now, spares short in a hundred sols) speaks for itself
+        var alone = new HashSet<Need>(ReferenceEqualityComparer.Instance);
+        foreach (var l in by.Values)
+        {
+            if (l.All(n => n.Joins)) continue;
+            var top = l.Where(n => !n.Joins).Max(n => n.Tone);
+            foreach (var n in l) if (n.Joins && n.As == "step" && n.Tone > top) alone.Add(n);
+            l.RemoveAll(alone.Contains);
+        }
         var rows = new List<Need>(needs.Count);
         foreach (var n in needs)
         {
-            if (n.Of == null || !by.TryGetValue(n.Of, out var g)) { if (n.Of == null) rows.Add(n); continue; }
-            if (g.All(x => x.Joins)) { if (n.Title.Length > 0) rows.Add(n); continue; }   // nothing for it to join: it stands as it is
+            if (n.Of == null || alone.Contains(n)) { rows.Add(n); continue; }
+            if (!by.TryGetValue(n.Of, out var g)) continue;
+            if (g.All(x => x.Joins)) { if (n.As != "plan") rows.Add(n); continue; }   // nothing for it to join: it stands as it is (a plan with nothing left to do has nothing to say)
             by.Remove(n.Of);   // the row stands where its first one stood
             rows.Add((n.Of switch { "power" => PowerRow(g, s, f, data), "spares" => SparesRow(g, s, f, data), _ => Together(g, data) }) with { Of = n.Of });
         }
@@ -164,7 +174,7 @@ public static partial class Deck
         var detail = new[] { then, crate == null || s.Earth is not { } e ? "" : Said(w["crate"], ("sols", e.DropSols.ToString("0.0", Inv))), plan?.Detail ?? "" }.Where(x => x.Length > 0);
         var head = new Need(title, string.Join(". ", detail.Select(Sentence)), Tone.Notice, "spares", null)
             { Steps = plan?.Steps ?? Array.Empty<Need>(), Doom = doom is { Tone: >= Tone.Warning }, Press = crate?.Press, Verb = crate?.Verb };
-        return Bind(head, g.Where(n => n != plan).ToList(), data);
+        return Bind(head, g.Where(n => n != plan && (n != doom || n.Tone >= Tone.Warning)).ToList(), data);   // deaths far off are this same row in other words
     }
 
     /// <summary>The way to spares made here, as one plan (hints.json spares_route): what still lacks, in order, each with its button. Said when they
