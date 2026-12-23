@@ -60,15 +60,23 @@ The stage is the colony's highest base tier: `base_t1` Outpost, `base_t2` Base, 
 3. **Lit button**: what the next people will expect beside what the colony has now, and where the colony's mood would head once the wants are in. It warns and never blocks. There is no way back down.
 4. **What a stage opens.** A node in `data/tech.json` may name a `stage` beside its `parents` (`src/Sim/Tech.cs`, `src/Data/Loader.cs`, `src/Advice/DeckTech.cs`). The lab still does the research.
    - Rooms the next stage wants open one stage early, or nobody could prepare. So wash block, lounge and gym hall are open in the Outpost stage.
-   - Nothing buildable today moves behind a stage. Steel, polymer and gas plants never do.
-   - No node needs a stage yet. Show it with a small one of your choice only if it adds something to play.
+   - One thing buildable today moves behind a stage: the protein plant (4b). Nothing else does. Steel, polymer and gas plants never do.
+
+   **4b. The protein plant opens with the Base stage.** Claude's suggestion, not Ivo's words: he can change it. Bought around sol 250 today, one plant feeds about 19 people, so nobody ever needs the soil they worked on.
+   - It shares the node `alg` with the algae tanks today. Give it its own node with `stage` Base. Algae tanks stay where they are.
+   - The depot must not sell the kit before the Base stage. A protein plant that already stands or sits as a kit in an old save keeps working.
+   - Follow it through: `stock_kinds`, `unlock_leads` and `lead_builds` in `data/hints.json`, and the `protein` goal in `data/earth.json`. HALE-9 must never tell anyone to get a plant they can't have. He should point at beds, compost, algae and food pallets, early.
+   - The hint bot has to be able to prepare for and press the button, or it can never get the plant.
+   - **This is the riskiest line in the brief.** A playtest on 12-22 starved all 20 people at sol 514 with grow modules alone (the note is in `data/hints.json`). By rough sums, the larder of about 2.6 t left at sol 400 covers half of what 20 people eat until the ship around sol 830. Soil, racks and algae must make the other half, about 6 to 7 kg a sol. That is two or three farm halls on good soil, or fewer with algae.
+   - **Check, both starts, to sol 860:** (a) stay an Outpost, look after the soil, and get everybody to the ship around sol 830 alive; (b) press the button when it lights, buy the plant, same result. The runs so far had the plant, so (a) is unproven.
+   - If (a) fails, first look at how early the farm hall and compost can start, then add food to the last founding ship. If it still fails, leave the plant where it is today and report the numbers. Never ship a colony that starves while doing everything right.
 5. **Three rooms**, data only, beside the small ones in `data/buildings/leisure.json`: wash block (8 showers), lounge (16 seats), gym hall (6 spots). Mars-made from parts, bricks and polymer, scaled from the small ones. Reuse and enlarge the existing models.
 6. **The base itself gets better.** T2 gets two showers of its own; T3 also gets six common room seats. Sick bay, kitchen and a second lab job come with later jobs.
 7. **Volume has a price.** It already does: gas to fill, leaks, heat, steel. Show gas, heat and parts on the button's card before the press.
 
 HALE-9 gets one line per stage, not a stream of warnings. His tone: "They have started using the word 'ensuite'. I have logged it as a symptom."
 
-Done when you can play Outpost to Base with the button going grey, lit, pressed, and people asking for more afterwards, and the unprepared press hurts but does not kill.
+Done when you can play Outpost to Base with the button going grey, lit, pressed, and people asking for more afterwards, the unprepared press hurts but does not kill, and both food checks in 4b pass.
 
 Not in these jobs: bigger crew ships, clinic and illness, people going home, own rooms and flats, the fabrication works, tier 4.
 
