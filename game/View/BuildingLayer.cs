@@ -338,7 +338,7 @@ public sealed partial class BuildingLayer : Node3D
         "ice_drill" => 3.9f, "ice_melter" => 1.8f, "water_recycler" => 2.0f, "water_tank" => 1.5f, "ice_well" => 5.2f, "ice_pipeline" => 2.2f,
         "oxygen_unit" => 2.1f, "oxygen_unit_twin" => 2.5f, "oxygen_works" => 5.0f, "stack_skid" => 2.2f, "gas_works" => 6.5f, "air_plant" => 7.0f,
         "amine_scrubber" => 2.1f, "gas_tanks" => 1.4f,   // old devices.json view.height of each (the air pass)
-        "habitat_inflatable" => 5.6f, "habitat_vault" => 3.0f, "habitat_gallery" or "habitat_complex" => 3.6f, "passage" => 2.2f, "passage_buried" => 2.4f,   // habitats (12-21)
+        "habitat_inflatable" => 5.6f, "habitat_vault" => 3.0f, "habitat_gallery" or "habitat_complex" => 4.6f, "passage" => 2.2f, "passage_buried" => 2.4f,   // habitats (12-21)
         "greenhouse" or "grow_bay" => 2.8f, "farm_hall" => 4.6f, "algae_tanks" => 2.2f, "protein_plant" => 3.2f, "food_works" => 6.0f,   // the food ladder (old view.height)
         "wash_booth" or "gym_room" => 3.0f,
         _ => 2.5f,

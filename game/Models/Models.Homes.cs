@@ -163,76 +163,18 @@ public static partial class Models
         }
         else Shelter(p, w, d);
         SectionBand(p, w, d, cover);
-        // the soil cap (the roof): a mound over the barrel for the bermed vault, a low flat cap over the mined homes
+        // the soil over it (the roof), and what stands on it: Models.Painted.cs
         p.Layer = KitParts.Layers.Roof;
-        bool berm = cover < 4;
-        float capH = berm ? 3.0f : 2.3f;   // over a colonist's head (1.8 m): the deck is drawn at grade
-        if (berm)
-        {
-            p.Roof.Add((SoilHeap(w, d, capH), Transform3D.Identity, HullLook.Earthy(SoilCap)));
-            // the way in at its end: a white portal cut into the bank between two dark cheeks that hold the soil back, a door in it and a lamp over that
-            var turn = w >= d ? Basis.Identity : new Basis(Vector3.Up, Mathf.Pi / 2);
-            float end = -Mathf.Max(w, d) / 2;
-            void Q(float sx, float sy, float sz, float x, float y, float z, Color c) => p.Roof.Add((new BoxMesh { Size = new Vector3(sx, sy, sz) }, new Transform3D(turn, turn * new Vector3(end + x, y, z)), c));
-            Q(1.7f, 2.5f, 2.3f, -0.25f, 1.25f, 0, ViewStyle.HullWhite);
-            Q(1.9f, 0.14f, 2.6f, -0.32f, 2.56f, 0, ViewStyle.HullFrame);
-            foreach (float s in Sides) Q(1.9f, 2.5f, 0.14f, -0.32f, 1.25f, s * 1.22f, ViewStyle.HullFrame);
-            Q(0.06f, 2.06f, 1.42f, -1.12f, 1.08f, 0, ViewStyle.HullFrame);
-            Q(0.06f, 1.90f, 1.22f, -1.15f, 1.04f, 0, k.Pale);
-            Q(0.06f, 0.30f, 0.44f, -1.17f, 1.55f, 0, ViewStyle.KitWindowGlass);
-            Q(0.05f, 0.14f, 1.22f, -1.17f, 0.95f, 0, p.Accent);
-            Q(0.06f, 0.07f, 0.24f, -1.19f, 0.95f, 0.36f, k.Steel);
-            Q(0.9f, 0.08f, 1.9f, -1.5f, 0.05f, 0, k.Dark);
-            p.Lamps.Add((new BoxMesh { Size = new Vector3(0.10f, 0.08f, 0.5f) }, new Transform3D(turn, turn * new Vector3(end - 1.20f, 2.32f, 0)), ViewStyle.Command.Flood));
-        }
-        else
-        {
-            p.Roof.Add((SoilHeap(w, d, capH), Transform3D.Identity, HullLook.Earthy(SoilCap)));
-            // the shaft head and the hatch heads (white), vent stacks
-            p.Cyl(1.6f, 1.4f, -w / 4, capH + 0.7f, -d / 4, ViewStyle.HullWhite, seg: 18);
-            p.Cyl(1.7f, 0.12f, -w / 4, capH + 1.45f, -d / 4, p.Accent, seg: 18);
-            foreach (var (x, z) in new[] { (w / 4, d / 4), (-w / 4, d / 4), (w / 4, -d / 4) })
-            {
-                p.Cyl(0.9f, 0.6f, x, capH + 0.3f, z, ViewStyle.HullWhite, seg: 14);
-                p.Cyl(0.95f, 0.08f, x, capH + 0.62f, z, k.Dark, seg: 14);
-            }
-            for (int i = 0; i < 4; i++)
-                p.Cyl(0.22f, 1.6f, -w / 2 + 2f + i * (w - 4f) / 3, capH + 0.8f, d / 2 - 1.6f, k.Steel, seg: 8);
-        }
-        // the surface radiators that shed a buried home's heat (its crew, beds and plant): white panels on stands along the cap
-        int panels = Math.Clamp(seats / 16, 2, 10);
-        float span2 = (w >= d ? w : d) - 4f;
-        for (int i = 0; i < panels; i++)
-        {
-            float a = -span2 / 2 + span2 * (i + 0.5f) / panels;
-            float x = w >= d ? a : (berm ? w / 2 - 1.2f : w / 2 - 2.2f), z = w >= d ? (berm ? d / 2 - 1.2f : d / 2 - 2.8f) : a;
-            float y = berm ? 2.6f : capH + 0.4f;
-            p.Box(w >= d ? 1.6f : 0.08f, 1.0f, w >= d ? 0.08f : 1.6f, x, y + 0.5f, z, k.White, new Vector3(w >= d ? -25 : 0, 0, w >= d ? 0 : 25));
-        }
+        BuriedTop(p, w, d, seats, cover);
         p.Layer = KitParts.Layers.Body;
     }
 
     /// <summary>Soil heaped over a room: steep banks sliding out past its walls to a ragged toe, over a colonist's head everywhere inside, a rounded,
     /// lumpy crown. One sheet from toe to toe, so there is no edge or step in it anywhere.</summary>
-    static ArrayMesh SoilHeap(float w, float d, float h)
+    static ArrayMesh SoilHeap(float w, float d, float h, float edge, float toe)
     {
-        const float edge = 2.0f, toe = 1.25f, round = 1.8f, step = 0.45f;
-        float half = Mathf.Min(w, d) / 2;
-        static float Lump(float x, float z) => 0.5f * Mathf.Sin(x * 1.31f + 1.7f * Mathf.Sin(z * 0.83f)) + 0.3f * Mathf.Sin(z * 2.17f + 1.3f * Mathf.Sin(x * 1.49f)) + 0.2f * Mathf.Sin(x * 3.7f + z * 2.9f);
-        float High(float x, float z)
-        {
-            // metres in from the wall line, its corners rounded
-            var q = new Vector2(Mathf.Abs(x) - (w / 2 + toe - round), Mathf.Abs(z) - (d / 2 + toe - round));
-            float into = round - new Vector2(Mathf.Max(q.X, 0), Mathf.Max(q.Y, 0)).Length() - Mathf.Min(Mathf.Max(q.X, q.Y), 0) - toe;
-            float lump = Lump(x, z);
-            if (into < 0)
-            {
-                float up = Mathf.Clamp((into + toe - 0.18f * (1 + lump)) / (toe - 0.18f * (1 + lump)), 0, 1);
-                return edge * up * (0.72f + 0.28f * up) + 0.10f * lump * up - (up <= 0 ? 0.12f : 0);
-            }
-            float crown = 1 - Mathf.Min(1, into / half);
-            return edge + (h - edge) * (1 - crown * crown) + 0.10f * lump;
-        }
+        float step = w * d < 200 ? 0.32f : 0.45f;
+        float High(float x, float z) => SoilHigh(w, d, h, edge, toe, x, z);
         int nx = (int)Mathf.Ceil((w + 2 * toe) / step), nz = (int)Mathf.Ceil((d + 2 * toe) / step);
         float sx = (w + 2 * toe) / nx, sz = (d + 2 * toe) / nz;
         var verts = new Vector3[(nx + 1) * (nz + 1)]; var norms = new Vector3[verts.Length]; var index = new List<int>(nx * nz * 6);
@@ -253,6 +195,25 @@ public static partial class Models
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;
+    }
+
+    /// <summary>How high that soil lies at a spot, for what stands on it.</summary>
+    static float SoilHigh(float w, float d, float h, float edge, float toe, float x, float z)
+    {
+        float round = toe + 0.1f;   // rounder, and the deck's corners would show
+        float half = Mathf.Min(w, d) / 2;
+        static float Lump(float x, float z) => 0.5f * Mathf.Sin(x * 1.31f + 1.7f * Mathf.Sin(z * 0.83f)) + 0.3f * Mathf.Sin(z * 2.17f + 1.3f * Mathf.Sin(x * 1.49f)) + 0.2f * Mathf.Sin(x * 3.7f + z * 2.9f);
+        // metres in from the wall line, its corners rounded
+        var q = new Vector2(Mathf.Abs(x) - (w / 2 + toe - round), Mathf.Abs(z) - (d / 2 + toe - round));
+        float into = round - new Vector2(Mathf.Max(q.X, 0), Mathf.Max(q.Y, 0)).Length() - Mathf.Min(Mathf.Max(q.X, q.Y), 0) - toe;
+        float lump = Lump(x, z);
+        if (into < 0)
+        {
+            float up = Mathf.Clamp((into + toe - 0.18f * (1 + lump)) / (toe - 0.18f * (1 + lump)), 0, 1);
+            return edge * up * (0.72f + 0.28f * up) + 0.10f * lump * up - (up <= 0 ? 0.12f : 0);
+        }
+        float crown = 1 - Mathf.Min(1, into / half);
+        return edge + (h - edge) * (1 - crown * crown) + 0.10f * lump;
     }
 
     /// <summary>A soil mound's profile across its span (z, y): a skirt edge high at each side (over a colonist's head, so nobody inside

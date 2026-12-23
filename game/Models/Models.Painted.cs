@@ -485,4 +485,175 @@ public static partial class Models
         p.Cyl(0.075f, 0.26f, end.X + 0.04f, end.Y - 1.25f, end.Z + 0.10f, WorksBlack, seg: 10);
         p.LightMast(w / 2 + 0.3f, back + 0.3f, 3.4f, 0, mid);
     }
+
+    // ---- buried homes ------------------------------------------------------------------------------------------------------------------------------
+
+    /// A flat-sided block cut to an outline (x, y; seen from its +z side, no dents in it), its front face at z = 0 and its body behind.
+    private static ArrayMesh Block(float deep, params Vector2[] outline)
+    {
+        var verts = new List<Vector3>(); var norms = new List<Vector3>(); var uvs = new List<Vector2>(); var halves = new List<Vector2>(); var index = new List<int>();
+        void Face(Vector3 n, Vector2 half, params (Vector3 P, Vector2 Uv)[] ring)
+        {
+            int b = verts.Count;
+            foreach (var (at, uv) in ring) { verts.Add(at); norms.Add(n); uvs.Add(uv); halves.Add(half); }
+            bool turn = (ring[1].P - ring[0].P).Cross(ring[2].P - ring[0].P).Dot(n) > 0;
+            for (int i = 1; i + 1 < ring.Length; i++) index.AddRange(turn ? [b, b + i + 1, b + i] : [b, b + i, b + i + 1]);
+        }
+        Vector2 lo = outline[0], hi = outline[0];
+        foreach (var q in outline) { lo = lo.Min(q); hi = hi.Max(q); }
+        Vector2 mid = (lo + hi) / 2, size = (hi - lo) / 2;
+        Face(Vector3.Back, size, outline.Select(q => (new Vector3(q.X, q.Y, 0), q - mid)).ToArray());
+        Face(Vector3.Forward, size, outline.Select(q => (new Vector3(q.X, q.Y, -deep), q - mid)).ToArray());
+        for (int i = 0; i < outline.Length; i++)
+        {
+            Vector2 a = outline[i], b = outline[(i + 1) % outline.Length], run = b - a, m = (a + b) / 2 - mid;
+            var n = new Vector2(run.Y, -run.X).Normalized();
+            if (n.Dot(m) < 0) n = -n;
+            float l = run.Length() / 2;
+            Face(new Vector3(n.X, n.Y, 0), new Vector2(deep / 2, l), (new Vector3(a.X, a.Y, 0), new(deep / 2, -l)), (new Vector3(b.X, b.Y, 0), new(deep / 2, l)), (new Vector3(b.X, b.Y, -deep), new(-deep / 2, l)), (new Vector3(a.X, a.Y, -deep), new(-deep / 2, -l)));
+        }
+        return Baked(verts, norms, uvs, halves, index);
+    }
+
+    private sealed partial class KitParts
+    {
+        /// <summary>The way in through a bank of soil (docs/art-target/storm_bunker.png): a white many-sided mouth, a dark recess between hazard plates, the
+        /// door with its wheel, a lamp over it, a step. Its own +z looks out.</summary>
+        public void Portal(Vector3 foot, float yawDeg)
+        {
+            Color white = ViewStyle.HullWhite, f = ViewStyle.HullFrame, steel = ViewStyle.Kit.Steel;
+            var to = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(yawDeg)), foot);
+            void B(float sx, float sy, float sz, float x, float y, float z, Color c) => Mesh(new BoxMesh { Size = new Vector3(sx, sy, sz) }, to * new Transform3D(Basis.Identity, new Vector3(x, y, z)), c);
+            void R(float r, float thick, float x, float y, float z, Color c, int seg = 20) => Mesh(new CylinderMesh { TopRadius = r, BottomRadius = r, Height = thick, RadialSegments = seg, Rings = 1 }, to * new Transform3D(Basis.FromEuler(new Vector3(Mathf.Pi / 2, 0, 0)), new Vector3(x, y, z)), c);
+            Vector2[] Mouth(float grow) => [new(-1.75f - grow, 0), new(1.75f + grow, 0), new(1.62f + grow, 1.65f), new(0.95f + grow * 0.6f, 2.75f + grow), new(-0.95f - grow * 0.6f, 2.75f + grow), new(-1.62f - grow, 1.65f)];
+            Mesh(Block(1.9f, Mouth(-0.12f)), to, white.Darkened(0.06f) with { A = 0.72f });
+            Mesh(Block(0.5f, Mouth(0.06f)), to * new Transform3D(Basis.Identity, new Vector3(0, 0, 0.06f)), white with { A = 0.72f });
+            Mesh(Block(0.06f, [new(-1.38f, 0), new(1.38f, 0), new(1.28f, 1.55f), new(0.78f, 2.42f), new(-0.78f, 2.42f), new(-1.28f, 1.55f)]), to * new Transform3D(Basis.Identity, new Vector3(0, 0, 0.09f)), f);
+            // a lip round the mouth, so the recess reads as deep
+            var lip = Mouth(-0.10f);
+            for (int i = 1; i < lip.Length; i++) { Vector2 a = lip[i], b = lip[(i + 1) % lip.Length]; Beam(to * new Vector3(a.X, a.Y, 0.14f), to * new Vector3(b.X, b.Y, 0.14f), 0.24f, white); }
+            foreach (float s in Sides)
+            {
+                Mesh(new BoxMesh { Size = new Vector3(0.36f, 1.35f, 0.04f) }, to * new Transform3D(Basis.Identity, new Vector3(s * 0.98f, 0.85f, 0.11f)), WorksBlack);
+                Mesh(HazardBars(0.32f, 1.31f, 0.17f), to * new Transform3D(Basis.Identity, new Vector3(s * 0.98f, 0.85f, 0.135f)), ViewStyle.HullBand);
+                B(0.12f, 0.24f, 0.10f, s * 0.68f, 1.45f, 0.18f, ViewStyle.HullBand);
+            }
+            B(1.42f, 2.06f, 0.10f, 0, 1.08f, 0.11f, steel.Darkened(0.25f));
+            B(1.20f, 1.90f, 0.14f, 0, 1.02f, 0.13f, white.Darkened(0.03f));
+            foreach (float y in new[] { 0.28f, 1.72f }) B(1.0f, 0.07f, 0.17f, 0, y, 0.13f, white.Darkened(0.2f));
+            R(0.30f, 0.06f, 0, 1.02f, 0.21f, f); R(0.23f, 0.08f, 0, 1.02f, 0.21f, white.Darkened(0.15f)); R(0.07f, 0.14f, 0, 1.02f, 0.24f, f, 10);
+            for (int i = 0; i < 3; i++) Mesh(new BoxMesh { Size = new Vector3(0.52f, 0.045f, 0.045f) }, to * new Transform3D(new Basis(Vector3.Back, i * Mathf.Pi / 3), new Vector3(0, 1.02f, 0.27f)), steel);
+            B(0.8f, 0.16f, 0.22f, 0, 2.52f, 0.20f, f);
+            Lamps.Add((new BoxMesh { Size = new Vector3(0.62f, 0.07f, 0.10f) }, new Transform3D(Turn, Vector3.Zero) * to * new Transform3D(Basis.Identity, new Vector3(0, 2.45f, 0.30f)), ViewStyle.Command.Flood));
+            B(2.2f, 0.10f, 1.2f, 0, 0.05f, 0.75f, f);
+            for (int i = 0; i < 5; i++) B(2.0f, 0.03f, 0.10f, 0, 0.105f, 0.35f + i * 0.2f, steel);
+        }
+
+        /// <summary>A radiator on two posts: heat pipes between a header and a foot rail.</summary>
+        public void Radiator(Vector3 foot, float yawDeg, float wide, float tall)
+        {
+            var to = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(yawDeg)), foot);
+            void B(float sx, float sy, float sz, float x, float y, float z, Color c) => Mesh(new BoxMesh { Size = new Vector3(sx, sy, sz) }, to * new Transform3D(Basis.Identity, new Vector3(x, y, z)), c);
+            const float up = 0.45f;
+            B(wide - 0.1f, tall - 0.1f, 0.035f, 0, up + tall / 2, 0, new Color(0.84f, 0.83f, 0.80f, 0.7f));
+            foreach (float s in Sides) B(0.08f, tall + up + 0.35f, 0.10f, s * wide / 2, (tall + up - 0.35f) / 2, 0, ViewStyle.HullFrame);
+            foreach (float y in new[] { up, up + tall }) B(wide + 0.1f, 0.10f, 0.12f, 0, y, 0, ViewStyle.HullFrame);
+            int ribs = Math.Max(3, (int)(wide / 0.24f));
+            for (int i = 1; i < ribs; i++) B(0.035f, tall - 0.1f, 0.075f, -wide / 2 + wide * i / ribs, up + tall / 2, 0, ViewStyle.Kit.Steel);
+            B(0.14f, 0.16f, 0.16f, wide / 2, up + tall, 0, ViewStyle.HullBand);
+        }
+
+        /// <summary>A vent stack with its cowl.</summary>
+        public void Cowl(float x, float y, float z, float r, float tall)
+        {
+            Cyl(r * 1.35f, 0.16f, x, y + 0.02f, z, ViewStyle.HullFrame, seg: 14);
+            Cyl(r, tall, x, y + tall / 2, z, ViewStyle.HullWhite, seg: 14);
+            Cyl(r * 1.04f, 0.10f, x, y + tall * 0.62f, z, ViewStyle.HullBand, seg: 14);
+            Cyl(r * 1.45f, r * 0.7f, x, y + tall + r * 0.55f, z, ViewStyle.HullFrame, topR: r * 0.5f, seg: 14);
+        }
+
+        /// <summary>A sun pipe's head: a ribbed glass dome on a white collar. It carries daylight down by day and shows the lit hall by night.</summary>
+        public void SunPipe(float x, float y, float z, float r)
+        {
+            Mesh(Prism(10, false, (r * 1.45f, -0.3f), (r * 1.35f, 0.34f), (r * 1.1f, 0.50f), (0, 0.50f)), new Transform3D(Basis.Identity, new Vector3(x, y, z)), ViewStyle.HullWhite);
+            Cyl(r * 1.08f, 0.10f, x, y + 0.53f, z, ViewStyle.HullFrame, seg: 20);
+            Windows.Add((new SphereMesh { Radius = r, Height = r * 0.9f, IsHemisphere = true, RadialSegments = 20, Rings = 6 }, new Transform3D(Turn, Vector3.Zero) * new Transform3D(Basis.Identity, new Vector3(x, y + 0.55f, z)), ViewStyle.KitWindowGlass));
+            for (int i = 0; i < 6; i++)
+            {
+                Vector3 o = Radial(i * 60f);
+                Vector3 On(float t) => new Vector3(x, y + 0.56f, z) + o * r * 1.01f * Mathf.Cos(t) + Vector3.Up * r * 0.91f * Mathf.Sin(t);
+                for (int k = 0; k < 3; k++) Beam(On(k * Mathf.Pi / 6), On((k + 1) * Mathf.Pi / 6), 0.05f, ViewStyle.HullFrame);
+            }
+            Cyl(r * 0.16f, 0.12f, x, y + 0.55f + r * 0.92f, z, ViewStyle.HullFrame, seg: 10);
+        }
+    }
+
+    /// <summary>What shows of a buried home from outside: soil heaped higher than the cut edge of its deck, the way in, and what has to come up through the
+    /// soil: vents, the radiators that shed its people's heat, sun pipes over the deep halls.</summary>
+    private static void BuriedTop(KitParts p, float w, float d, int seats, float cover)
+    {
+        bool deep = cover >= 4, alongX = w >= d;
+        float section = SectionM(cover), edge = deep ? section + 0.35f : 2.0f, cap = deep ? edge + 1.3f : 3.0f + Mathf.Min(0.6f, Mathf.Min(w, d) * 0.03f), toe = deep ? 2.0f : 1.3f;
+        p.Roof.Add((SoilHeap(w, d, cap, edge, toe), Transform3D.Identity, HullLook.Earthy(SoilCap)));
+        float On(float x, float z) => SoilHigh(w, d, cap, edge, toe, x, z);
+        // clods and stones that rolled to the foot of the bank
+        int stones = (int)(1.1f * (w + d));
+        for (int i = 0; i < stones; i++)
+        {
+            float t = (i * 0.618f) % 1f * 2 * (w + d), off = toe * (0.55f + 0.75f * ((i * 0.377f) % 1f)), s = 0.10f + 0.20f * ((i * 0.731f) % 1f);
+            var at = t < w ? new Vector2(t - w / 2, d / 2 + off) : t < w + d ? new Vector2(w / 2 + off, t - w - d / 2) : t < 2 * w + d ? new Vector2(t - w - d - w / 2, -d / 2 - off) : new Vector2(-w / 2 - off, t - 2 * w - d - d / 2);
+            p.Box(s * 1.3f, s, s * 1.1f, at.X, Mathf.Max(0, On(at.X, at.Y)) + s * 0.25f, at.Y, HullLook.Dull(i % 3 == 0 ? new Color(0.36f, 0.26f, 0.21f) : new Color(0.50f, 0.31f, 0.21f)), new Vector3(i * 37, i * 61, i * 23));
+        }
+        if (!deep)
+        {
+            // the vault and the storm bunker: the way in at one end, a look-out and a vent on the crown, radiators along one bank
+            float end = -Mathf.Max(w, d) / 2 - 0.55f;
+            p.Portal(alongX ? new Vector3(end, 0, 0) : new Vector3(0, 0, -end), alongX ? -90 : 0);
+            Vector3 L(float a, float c) { var q = alongX ? new Vector3(a, 0, c) : new Vector3(c, 0, -a); return q with { Y = On(q.X, q.Z) }; }
+            Vector3 eye = L(end + 2.6f, 0);
+            p.Turned(0.95f, 0.5f, 0.9f, eye + Vector3.Up * 0.16f, 0, ViewStyle.HullWhite);
+            p.Turned(0.66f, 0.42f, 0.62f, eye + Vector3.Up * 0.60f, 0, ViewStyle.HullWhite.Darkened(0.06f));
+            p.Turned(0.70f, 0.14f, 0.66f, eye + Vector3.Up * 0.64f, 0, WorksBlack);
+            p.Turned(0.74f, 0.07f, 0.70f, eye + Vector3.Up * 0.84f, 0, ViewStyle.HullFrame);
+            float len = Mathf.Max(w, d);
+            for (float a = end + 5.2f; a < len / 2 - 1.5f; a += 6f) { var v = L(a, 0.4f); p.Cowl(v.X, v.Y, v.Z, 0.20f, 1.0f); }
+            int panels = seats == 0 ? 0 : Math.Clamp(seats / 6, 1, 5);
+            for (int i = 0; i < panels; i++) { var r = L(-len / 2 + 5f + (len - 8f) * (i + 0.5f) / panels, -Mathf.Min(w, d) * 0.24f); p.Radiator(r, alongX ? 0 : 90, 2.6f, 1.0f); }
+            return;
+        }
+        // the mined homes: the lift house, two ways in through the south bank clear of the docks, sun pipes in rows, radiators at the back
+        float hx = -w * 0.30f, hz = -d * 0.27f, hy = On(hx, hz);
+        var house = new Transform3D(Basis.Identity, new Vector3(hx, hy, hz));
+        p.Mesh(Prism(8, false, (2.3f, -0.4f), (2.3f, 0.25f), (2.0f, 0.25f)), house, ViewStyle.HullFrame);
+        p.Mesh(Prism(8, false, (2.0f, 0.2f), (2.0f, 1.9f), (1.6f, 2.35f), (0, 2.35f)), house, ViewStyle.HullWhite);
+        p.Mesh(Prism(8, false, (2.0f, 1.42f), (2.05f, 1.44f), (2.05f, 1.62f), (2.0f, 1.64f)), house, p.Accent);
+        p.Cyl(1.0f, 0.30f, hx, hy + 2.48f, hz, ViewStyle.HullFrame, seg: 18);
+        p.Cyl(0.7f, 0.34f, hx, hy + 2.55f, hz, ViewStyle.Kit.Steel, seg: 18);
+        p.Turned(1.05f, 1.6f, 0.10f, new Vector3(hx, hy + 1.0f, hz + 1.86f), 0, ViewStyle.HullFrame);
+        p.Turned(0.85f, 1.45f, 0.14f, new Vector3(hx, hy + 0.95f, hz + 1.87f), 0, ViewStyle.HullWhite.Darkened(0.1f));
+        foreach (float yaw in new[] { -45f, 45f })
+        {
+            Vector3 o = Radial(yaw) * 1.87f + new Vector3(hx, hy + 1.05f, hz);
+            p.Turned(0.95f, 0.6f, 0.06f, o, yaw, ViewStyle.HullFrame);
+            p.Windows.Add((new BoxMesh { Size = new Vector3(0.78f, 0.44f, 0.10f) }, new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(yaw)), o), ViewStyle.KitWindowGlass));
+        }
+        p.Cyl(0.04f, 2.2f, hx + 0.5f, hy + 3.4f, hz - 0.3f, ViewStyle.Kit.Steel, seg: 6);
+        p.Lamp(0.09f, hx + 0.5f, hy + 4.55f, hz - 0.3f, ViewStyle.Command.Beacon);
+        foreach (float s in Sides) p.Portal(new Vector3(s * w * 0.27f, 0, d / 2 + 1.35f), 0);
+        int cols = Math.Max(2, (int)Mathf.Round(w / 9f)), rows = Math.Max(2, (int)Mathf.Round(d / 11f));
+        for (int i = 0; i < cols; i++)
+            for (int j = 0; j < rows; j++)
+            {
+                float x = w * 0.72f * ((i + 0.5f) / cols - 0.5f), z = d * 0.56f * ((j + 0.5f) / rows - 0.35f);
+                if (new Vector2(x - hx, z - hz).Length() < 4.2f) continue;
+                p.SunPipe(x, On(x, z), z, (i + j) % 2 == 0 ? 1.15f : 0.85f);
+            }
+        int wings = Math.Clamp(seats / 14, 3, 9);
+        for (int i = 0; i < wings; i++)
+        {
+            float x = Mathf.Lerp(-w * 0.12f, w * 0.42f, wings == 1 ? 0.5f : i / (wings - 1f)), z = -d * 0.36f;
+            p.Radiator(new Vector3(x, On(x, z), z), 90, 3.0f, 1.3f);
+        }
+        for (int i = 0; i < 4; i++) { float x = -w * 0.36f + i * w * 0.24f, z = d * 0.40f; p.Cowl(x, On(x, z), z, 0.24f, 1.1f); }
+    }
 }
