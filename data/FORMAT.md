@@ -118,6 +118,11 @@ its card shows what is left in its main product's terms, and the forecast names 
   `repair_h` (crew time at the seat), `of` (the converter it wears; none = every machine of the building). Condition falls with the run
   share; under `spine.json wear.worn_below` the output falls toward `worn_output_at_zero` and a repair is posted; at zero it is off.
   A finished repair sets it to new; the spares leave as scrap. Nothing latches: a job is open exactly while the part is worn.
+- On a **store** of `power`, `arrival_charge` is the share of its capacity it holds when the building goes up during play (none: `spine.json
+  battery.arrival_charge`). A home may carry a generator and a store of power too (the crew quarters' roof): it stays a home, not a power source.
+- **joined** (any part): `"joined": 1` marks a part a building got after saves of it were out there. A save from before is read without it, then gets
+  the part, with batteries at the site's charge of the moment, so the save format stays. Put it after the kind's older parts of the same sort
+  (stores and generators are kept by their place in line); the next such change is `2`. A change without it refuses the old saves, as before.
 - On a solar **generator**, `dust_loss_per_sol` takes output; under `wear.clean_below` a cleaning job (`clean_h`, no spares) is posted.
 - **sensor** with `"law": "hatch"` on a room: a hole in its hull (events.json `hull_strikes`) empties it of people and shuts its hatches, and only
   rooms with one can be holed. A shut room's air is on nets of its own till it is patched and refilled; its machines stay on the site's. The

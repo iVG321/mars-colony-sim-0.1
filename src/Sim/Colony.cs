@@ -460,7 +460,8 @@ public sealed partial class Colony
         {
             int b = m.GBuilding[g];
             _genWBy[g] = 0; _genWasteW[g] = 0; _genCapped[g] = false;
-            if (_bOff[b] || Broken(m.GWear[g])) continue;
+            // a home closed up keeps the panel on its roof running; one switched off does not
+            if (_bOff[b] && (StoredAt(b) < 0 || Plan.IsOff(m.BId[b])) || Broken(m.GWear[g])) continue;
             double w = m.GLaw[g] switch
             {
                 0 => _solarW * m.GArea[g] * m.GEff[g] * _dust[g],

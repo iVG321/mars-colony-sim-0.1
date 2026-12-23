@@ -55,6 +55,9 @@ public sealed class PartDef
     public IReadOnlyList<Flow> In { get; init; } = Array.Empty<Flow>();
     public IReadOnlyList<Flow> Out { get; init; } = Array.Empty<Flow>();
 
+    /// <summary>Which round of later parts this one came with, 0 for one that was always there: an older save is read without it, then gets it (FORMAT.md).</summary>
+    public int Joined => (int)Get("joined", 0);
+
     public double Get(string key, double fallback) => Num.TryGetValue(key, out var v) ? v : fallback;
     public double Need(string key) => Num.TryGetValue(key, out var v) ? v : throw new DataException($"part {Type} {Name} is missing '{key}'");
 }
@@ -179,6 +182,9 @@ public sealed class BuildingDef
         NearKind = NearKind, NearM = NearM, BendOf = BendOf, Bend = Bend, Upgrades = Upgrades, Slots = Slots, Fit = Fit, Street = Street, Low = Low, IsHome = IsHome, Pressurised = Pressurised,
     };
 
+    /// <summary>The building as saves made before its later parts know it: without the parts whose "joined" number is over this one (FORMAT.md, "joined").</summary>
+    public BuildingDef AsOf(int joined) => Parts.Any(p => p.Joined > joined) ? WithParts(Parts.Where(p => p.Joined <= joined).ToList(), Special) : this;
+
     /// <summary>People sleep in it (it has a place that serves sleep).</summary>
     public bool IsHome { get; init; }
     /// <summary>It holds cabin air: it has to dock to another pressurised building, or be the first.</summary>
@@ -193,8 +199,9 @@ public sealed class BuildingDef
     public bool PipesHome => Parts.Any(p => p.Get("to_site", 0) > 0);
     /// <summary>It takes power to run: a machine, a heater or a powered seat.</summary>
     public bool DrawsPower => Parts.Any(p => p.In.Any(f => f.Resource == "power") || p.Get("heater_kw", 0) > 0 || p.Get("power_kw", 0) > 0);
-    /// <summary>It feeds the power net: a generator part, or a store of power (a battery). Taking it down or switching it off asks first.</summary>
-    public bool IsPowerSource => Parts.Any(p => p.Type == PartType.Generator || (p.Type == PartType.Store && p.Resource == "power"));
+    /// <summary>It is there to feed the power net: a generator part, or a store of power (a battery). Taking it down or switching it off asks first.
+    /// A home with a panel and a pack on its roof is a home, not a power source.</summary>
+    public bool IsPowerSource => !IsHome && Parts.Any(p => p.Type == PartType.Generator || (p.Type == PartType.Store && p.Resource == "power"));
 }
 
 public sealed class StoreTarget
