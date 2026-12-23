@@ -191,6 +191,8 @@ public sealed record MaterialSnap(string Resource, string Name, bool IsKit, doub
 {
     /// <summary>A trip's load (kg): a full cart, or what the site still lacks. The crew walk for it only once the source holds that much.</summary>
     public double LoadKg { get; init; }
+    /// <summary>An upgraded room's extra air: piped in, nobody carries it; it holds up the opening, not the work. SourceKg is what it may draw on.</summary>
+    public bool Piped { get; init; }
     /// <summary>A kit on the pad that an older site of the same kind claims first: this site waits for the next one.</summary>
     public bool KitClaimed { get; init; }
 }
@@ -203,6 +205,8 @@ public enum RoomStage : byte { InUse, Leaving, Pumping, Closed, Opening }
 /// elsewhere, so it cannot close. TanksFull: the rest of its air stays in, the gas tanks have no room.</summary>
 public sealed record RoomStoreSnap(RoomStage Stage, double AirShare, double LeftKg, int BunksLacking, bool TanksFull)
 {
+    /// <summary>A new building that has never been open: it fills for the first time.</summary>
+    public bool New { get; init; }
     /// <summary>The air going back in, while it is being opened.</summary>
     public RefillSnap? Fill { get; init; }
 }
@@ -211,6 +215,9 @@ public sealed record RoomStoreSnap(RoomStage Stage, double AirShare, double Left
 /// with what the tanks hold of that, how fast air goes in now (kg an hour), and the O2 next door with the floor the refill never takes it under (kPa).</summary>
 public sealed record RefillSnap(double RoomKpa, double SiteKpa, double O2Kg, double O2TankKg, double BufferKg, double BufferTankKg, double KgH, double SiteO2Kpa, double FloorO2Kpa)
 {
+    /// <summary>A new room, filling for the first time: its buffer gas comes from the tanks alone, what they hold past their reserve. Queued: an older one fills first.</summary>
+    public bool New { get; init; }
+    public bool Queued { get; init; }
     public double Kg => O2Kg + BufferKg;
     public double TankKg => O2TankKg + BufferTankKg;
 }
@@ -245,7 +252,7 @@ public sealed record OrderEndSnap(OrderEndWhy Why, string BuildingName, double S
 /// <summary>What a colonist died of: the need that ran out, and for air and warmth which side of the line.</summary>
 /// <summary>What a colonist died of: the need that ran out, and for air and warmth which side of the line.</summary>
 /// <summary>What a line of the colony's log is about (the words are Advice/DeckLog.cs).</summary>
-public enum LogKind : byte { Founded, Landed, Cargo, Death, Birth, Built, Goal, Researched, Experiment, Hole, Mended, StormOn, StormOver, FlareWarned, FlareOver, Broke, ResultSent }
+public enum LogKind : byte { Founded, Landed, Cargo, Death, Birth, Built, Goal, Researched, Experiment, Hole, Mended, StormOn, StormOver, FlareWarned, FlareOver, Broke, ResultSent, RoomOpen }
 
 /// <summary>One line of the colony's log: when (sols), what, whose or which (a name; empty if none), and its number (crew landed, a DeathCause).</summary>
 public sealed record LogSnap(double Sol, LogKind Kind, string What, int N);
@@ -429,7 +436,10 @@ public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOu
 /// <summary>Which way a clocked stock goes over the run ahead (kg a sol, + fills), and when it is empty at that rate (sols; null: not within twice the horizon).</summary>
 public sealed record StockTrendSnap(string Resource, double KgSol, double? OutSols);
 
-public sealed record StockOutSnap(string What, string Then, string Cell, double Sols, bool InHorizon, double NowKg);
+public sealed record StockOutSnap(string What, string Then, string Cell, double Sols, bool InHorizon, double NowKg)
+{
+    public string Resource { get; init; } = "";
+}
 
 /// <summary>An airlock's suitport bank: ports, cycles running and waiting behind them, cycles done since the start, one cycle's length (s), colonist-seconds waited for a free port since the start.</summary>
 public sealed record LockSnap(int Ports, int Cycling, int Waiting, long Done, double CycleS, double WaitedS);
@@ -710,6 +720,10 @@ public sealed class ColonySnapshot
     public IReadOnlyList<HoleSnap> Holes { get; init; } = Array.Empty<HoleSnap>();
     public MendedSnap? Mended { get; init; }
     public int PatchKits { get; init; } = -1;
+    /// <summary>What a new room's air takes from the tanks, kg a m3 of it, and the buffer gas the tanks keep back from it (kg).</summary>
+    public double RoomO2KgM3 { get; init; }
+    public double RoomN2KgM3 { get; init; }
+    public double RoomKeepN2Kg { get; init; }
     /// <summary>Every resource's words, in data order (shared, never changes).</summary>
     public IReadOnlyDictionary<string, ResourceLabel> Labels { get; init; } = new Dictionary<string, ResourceLabel>();
     /// <summary>The tech map and the science lab (null: no tech map in the data).</summary>

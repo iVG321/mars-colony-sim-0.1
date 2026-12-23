@@ -126,6 +126,7 @@
     "food_pallet":  { "label": "Food pallet", "resource": "food", "kg": 250, "price": 5, "note": "About 100 crew-sols of packaged food at 0.62 kg a day (old food_pack 500 kg, halved)" },
     "water_tank":   { "label": "Water tank", "resource": "water_clean", "kg": 500, "price": 4, "note": "Clean water in a landed tank (old cargo water_drum). The base has no water of its own yet: its O2 generator splits about 0.95 kg of water a crew-day and the CO2 vents take the oxygen away, so Earth's water is the clock until the colony mines ice" },
     "buffer_gas":   { "label": "Buffer gas cylinders", "resource": "n2_bottled", "kg": 30, "price": 4, "note": "Old buffer_gas_cylinder" },
+    "gas_tank":     { "label": "Buffer gas tank", "resource": "n2_bottled", "kg": 150, "price": 14, "note": "Liquid nitrogen in one big tank, for the air of a big room (new rooms fill from the tanks, 12-23). Cheaper a kilo than cylinders, which are mostly bottle. Placeholder price" },
     "patch_kits":   { "label": "Patch kits", "resource": "patch_kit", "kg": 2, "price": 2, "note": "Four hull patch kits of 0.5 kg (trouble, 12-22). Placeholder price" },
     "kit:crew_quarters":   { "price": 20 },
     "kit:habitat_inflatable": { "price": 24, "note": "Habitats (12-21): six bunks for 24 MS, 4 MS a bunk against the crew quarters' 5 (placeholder: a soft shell packs small)" },
@@ -179,7 +180,8 @@
     "stock": {
       "spares_crate":     { "count": 3, "price": 7,  "note": "One repair's worth each: the CO2 scrubber rack's first wear-out comes near sol 25 in the start" },
       "food_pallet":      { "count": 1, "price": 8,  "note": "About 100 crew-sols of packaged food" },
-      "buffer_gas":       { "count": 2, "price": 6,  "note": "Nitrogen for the cabin's leaks and lock cycles" },
+      "buffer_gas":       { "count": 4, "price": 6,  "note": "Nitrogen for the cabin's leaks and lock cycles, and the air of new rooms (12-23: they fill from the colony's tanks). Four: when the tanks run dry there is always a way to finish a room" },
+      "gas_tank":         { "count": 1, "price": 22, "note": "The air for a second home, or a good part of a vault's. About 1.6x the catalogue's 14 (lever)" },
       "patch_kits":       { "count": 2, "price": 4,  "note": "Four hull patch kits: the workshop makes them once there is polymer. 1.8x the catalogue's 2, rounded (lever)" },
       "kit:solar_tile":   { "count": 4, "price": 5,  "note": "A tile kit: the cell packs of 0.1 (about 1 kW at noon in clear air)" },
       "kit:battery_bank": { "count": 1, "price": 11, "note": "A second bank: the night, and the storm's dim sols, on stored power" },
@@ -208,10 +210,10 @@
       "kit:water_recycler": { "count": 1, "price": 22, "note": "A second water recycler (12-22): the tight start has none, and with a wash station the base's own falls behind at about 12 people. About 1.8x the catalogue's 12 (lever)" }
     },
     "restock": [
-      { "spares_crate": 2, "food_pallet": 1, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:amine_scrubber": 1 },
-      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 1, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:wash_station": 1, "kit:gym": 1, "kit:surface_reactor": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 },
-      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 1, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:water_recycler": 1, "kit:comms_mast": 1, "kit:laser_link": 1 },
-      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 1, "kit:battery_bank": 1, "kit:wash_station": 1, "kit:gym": 1, "kit:surface_reactor": 1, "kit:fission_plant": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 }
+      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 2, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:amine_scrubber": 1 },
+      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 2, "gas_tank": 1, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:wash_station": 1, "kit:gym": 1, "kit:surface_reactor": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 },
+      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 2, "gas_tank": 1, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:water_recycler": 1, "kit:comms_mast": 1, "kit:laser_link": 1 },
+      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 2, "gas_tank": 1, "kit:battery_bank": 1, "kit:wash_station": 1, "kit:gym": 1, "kit:surface_reactor": 1, "kit:fission_plant": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 }
     ],
     "restock_note": "One entry per ship of a window, in the order of windows.lands_sol: what that ship leaves at the depot as it passes, the sol its cargo lands. The founding window's come at sols 52, 120, 250 and 400; a later window's ship that carries nothing for the colony does not fly and leaves nothing. Lines of stock only. Counts are levers"
   },
