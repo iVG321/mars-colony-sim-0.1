@@ -5,8 +5,8 @@ using MarsColony.World;
 namespace MarsColony.View;
 
 /// <summary>
-/// The building being placed: its real model, see-through green where it fits and red where it does not, its footprint and the ground
-/// its neighbours keep free of it drawn on the ground, the blocker outlined in red, and the placement rule's words over it ("too close to Wind turbine: move it 5 m off (needs 80 m)"). The
+/// The building being placed: its real model, a light tint with bright edges, green where it fits and red where it does not, its footprint and the ground
+/// its neighbours keep free of it drawn on the ground, everything in the way lit amber (the first outlined in red), and the placement rule's words over it ("too close to Wind turbine: move it 5 m off (needs 80 m)"). The
 /// On a slope it stands at the level its ground will be made to, and the ground it needs shows what that takes: amber where soil comes off, blue
 /// where it goes on, deeper colour for more (a room that docks takes its neighbour's floor level, so it may be all one or the other). The
 /// words and the colour come from the same check the sim runs on the order (Placement.Check through the Host); the ghost decides nothing.
@@ -14,6 +14,25 @@ namespace MarsColony.View;
 public sealed partial class Ghost : Node3D
 {
     static readonly Color Ok = new(0.25f, 0.95f, 0.35f, 0.42f), Bad = new(1f, 0.2f, 0.12f, 0.45f);
+    /// <summary>A light tint, stronger where the surface turns away: the shape reads by its edges and what stands behind shows through.</summary>
+    const string EdgeTint = """
+        shader_type spatial;
+        render_mode unshaded, cull_back, depth_draw_always, shadows_disabled;
+        uniform vec4 tint : source_color;
+        uniform float body = 0.1;
+        uniform float edge = 0.75;
+        uniform float grow = 0.0;
+        void vertex() { VERTEX += NORMAL * grow; }
+        void fragment() {
+            float turned = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
+            ALBEDO = tint.rgb;
+            ALPHA = mix(body, edge, smoothstep(0.45, 1.0, turned));
+        }
+        """;
+    static readonly Shader EdgeShader = new() { Code = EdgeTint };
+    readonly ShaderMaterial _okModel = Edge(Ok, 0.12f, 0.8f, 0), _badModel = Edge(Bad, 0.1f, 0.8f, 0), _hitMat = Edge(new Color(1f, 0.72f, 0.1f), 0.5f, 0.95f, 0.04f);
+    readonly Node3D _hits = new();
+    (string Kind, double X, double Y, double Rot, int Layout) _hitsKey;
     readonly Dictionary<string, Node3D> _models = new(StringComparer.Ordinal);
     readonly StandardMaterial3D _okMat = Mat(Ok), _badMat = Mat(Bad);
     readonly StandardMaterial3D _lineOk = Line(new Color(0.45f, 1f, 0.5f, 0.9f)), _lineBad = Line(new Color(1f, 0.35f, 0.25f, 0.95f)), _ringMat = Line(new Color(1f, 1f, 1f, 0.45f));
@@ -34,6 +53,13 @@ public sealed partial class Ghost : Node3D
     readonly WorldTag _label = new() { Priority = 6 };
     Node3D? _shown;
     readonly MultiMeshInstance3D _street = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
+
+    static ShaderMaterial Edge(Color c, float body, float edge, float grow)
+    {
+        var m = new ShaderMaterial { Shader = EdgeShader, RenderPriority = 5 };
+        m.SetShaderParameter("tint", c); m.SetShaderParameter("body", body); m.SetShaderParameter("edge", edge); m.SetShaderParameter("grow", grow);
+        return m;
+    }
 
     static StandardMaterial3D Mat(Color c) => new()
     {
@@ -67,6 +93,7 @@ public sealed partial class Ghost : Node3D
         AddChild(_foot);
         AddChild(_ring);
         AddChild(_blocker);
+        AddChild(_hits);
         AddChild(_ports);
         AddChild(_turnPorts);
         AddChild(_label);
@@ -96,7 +123,7 @@ public sealed partial class Ghost : Node3D
         var (hx, hy) = Placement.Half(def, rot);
         // refused ground has no level: the ghost stands on the middle of it
         float z = check.Ok ? (float)check.Level.Z : OnLand.At(x, y);
-        var mat = check.Ok ? _okMat : _badMat;
+        var mat = check.Ok ? _okModel : _badModel;
         foreach (var child in node.GetChildren())
             if (child is MeshInstance3D mi && mi.MaterialOverride != mat) mi.MaterialOverride = mat;
         node.Transform = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(-(float)rot)), new Vector3((float)x, z + 0.02f, (float)-y));
@@ -127,6 +154,27 @@ public sealed partial class Ghost : Node3D
         _label.Text = $"{def.Name}\n{words.Replace(". ", ".\n").Replace(": move it", ":\nmove it").Replace("; no power", ";\nno power")}";
         _label.Modulate = check.Ok ? new Color(0.78f, 1f, 0.78f) : new Color(1f, 0.72f, 0.66f);
         _label.Position = new Vector3((float)x, z + height + 1.5f, (float)-y);
+    }
+
+    /// <summary>Everything in the way of the ghost, lit up: its own model, in amber, over the one that stands.</summary>
+    public void InTheWay(GameData data, BuildingDef def, double x, double y, double rot, PlaceCheck check, ColonySnapshot s)
+    {
+        _hits.Visible = check.BlockerId != null;
+        if (!_hits.Visible) return;
+        var key = (def.Id, x, y, rot, s.LayoutVersion);
+        if (key == _hitsKey) return;
+        _hitsKey = key;
+        foreach (var old in _hits.GetChildren()) { _hits.RemoveChild(old); old.QueueFree(); }
+        const int Most = 24;   // a perimeter over a whole colony: the nearest rule breaker is in the words, the rest is plain to see
+        foreach (var b in s.Buildings)
+        {
+            var o = new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg);
+            if (b.Id != check.BlockerId && (_hits.GetChildCount() >= Most || !Placement.InTheWay(data, def.Id, x, y, rot, o))) continue;
+            var node = new Node3D { Transform = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(-(float)b.RotDeg)), new Vector3((float)b.X, (float)b.Z, (float)-b.Y)) };
+            foreach (var part in BuildingLayer.ModelOf(data.Buildings[b.Kind], data).Parts)
+                node.AddChild(new MeshInstance3D { Mesh = part.Mesh, Transform = part.At, MaterialOverride = _hitMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            _hits.AddChild(node);
+        }
     }
 
     /// <summary>A kind that keeps every room this far off gets its perimeter drawn (a reactor), not only its tint.</summary>
@@ -220,7 +268,7 @@ public sealed partial class Ghost : Node3D
     {
         Visible = true;
         if (_shown != null) _shown.Visible = false;
-        _foot.Visible = _ring.Visible = _blocker.Visible = _soil.Visible = _kept.Visible = _perimeter.Visible = false;
+        _foot.Visible = _ring.Visible = _blocker.Visible = _hits.Visible = _soil.Visible = _kept.Visible = _perimeter.Visible = false;
         _street.Multimesh ??= new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
         _street.Multimesh.Mesh ??= new BoxMesh { Size = new Vector3((float)def.FootprintW - 0.15f, height, (float)def.FootprintD) };
         _street.Multimesh.InstanceCount = pieces.Count;

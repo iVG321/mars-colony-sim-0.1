@@ -727,6 +727,7 @@ public partial class GameSession : Node3D
         if (words != _placeWords) { _placeWords = words; _hudDirty = true; }
         var blocker = _placeCheck.BlockerId != null ? s.Buildings.FirstOrDefault(b => b.Id == _placeCheck.BlockerId) : null;
         _ghost.Show(def, _data, x, y, rot, _placeCheck, words, blocker, _buildings.HeightOfKind(def.Id));
+        _ghost.InTheWay(_data, def, x, y, rot, _placeCheck, s);
         _ghost.KeptGround(_data, def, x, y, rot, s);
         _ghost.Perimeters(_data, def, x, y, rot, s);
     }
