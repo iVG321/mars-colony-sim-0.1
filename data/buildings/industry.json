@@ -68,6 +68,39 @@
     ]
   },
 
+  "steelworks": {
+    "header": {
+      "name": "Steelworks",
+      "footprint": [12, 8],
+      "clearance": { "all": 4, "rooms": 10, "homes": 20 },
+      "ports": ["power"],
+      "build_cost": { "parts_kg": 350, "bricks_kg": 1200, "regolith_kg": 4000, "crew_hours": 120, "crew": 4, "power_kw": 3.0 },
+      "build_note": "Mars-made, no Earth kit, as the old game built its smelters (old regolith_smelter: built only here): 350 kg of building parts for the frame, the crane and the casting bed, 1,200 kg of bricks for the hearth and 4,000 kg of regolith rammed in as the shaft's lining. At the first smelter's pace the parts are about 50 sols of steel, and it makes them back in ten (lever). 120 crew-hours. Placeholders",
+      "menu": "industry",
+      "blurb": "Ten smelters in one: 4 kg/h of steel on 20 kW, with six at work in suits. It eats 50 kg/h of regolith, and its own conveyor tips the slag nobody wants back into the pit. Wants a 40 kW reactor.",
+      "unlock": "steel",
+      "model": "steelworks",
+      "source": "Tier 2 of the smelter. The old game had none: its answer was a row of 1 kg/h smelters (old devices.json regolith_smelter). Ten times the smelter's 0.4 kg/h for three times its crew (tier step as polymer plant to polymer works). Mass as the smelter's: 12.5 kg of regolith and 0.2865 kg of O2 per kg of iron, the rest is waste. Three fifths of the feed is thrown back dry by the magnetic separator before the furnace (assumption), so it never costs heat. Power 5 kWh per kg of steel against the smelter's 6.75: Earth's hydrogen reduction with an arc furnace takes 3.5 to 4 MWh a tonne from rich ore, a Mars plant on 14% iron soil a bit over that (assumption, lever)"
+    },
+    "parts": [
+      { "part": "converter", "name": "Shaft and arc furnace", "law": "fixed", "min_load": 0.25,
+        "in": { "power_kw": 20.0, "regolith_kg_h": 50.0 },
+        "out": { "steel_kg_h": 4.0, "o2_bottled_kg_h": 1.1459576, "slag_kg_h": 14.8540424, "vent_tailings_kg_h": 30.0 },
+        "note": "min_load 0.25: one of six at work is enough to keep it lit" },
+      { "part": "converter", "name": "Slag conveyor", "law": "fixed",
+        "in": { "slag_kg_h": 30.0 }, "out": { "vent_slag_kg_h": 30.0 },
+        "note": "Tips what stands on the colony's slag heaps over spine store_targets slag drain_to_frac back into the digger's pit, so slag never stops the steel. Its power is in the furnace's" },
+      { "part": "converter", "name": "O2 relief valve", "law": "fixed",
+        "in": { "o2_bottled_kg_h": 5.0 }, "out": { "vent_o2_kg_h": 5.0 } },
+      { "part": "store", "resource": "steel", "capacity_kg": 6000, "note": "The stock yard. Placeholder" },
+      { "part": "store", "resource": "slag", "capacity_kg": 3000, "note": "Its heap at the conveyor's foot. Placeholder" },
+      { "part": "store", "resource": "regolith", "capacity_kg": 5000, "note": "The feed bunker: four sols of one shift's feed. Placeholder" },
+      { "part": "store", "resource": "o2_bottled", "capacity_kg": 100, "note": "Its O2 tank. Placeholder" },
+      { "part": "work_seat", "serves": "operate", "of": "Shaft and arc furnace", "seats": 6, "note": "Two on the separator and the charge, two at the taps, one on the caster, one on the crane" },
+      { "part": "wear", "of": "Shaft and arc furnace", "life_run_h": 2500, "spares_kg": 120, "repair_h": 12, "note": "Electrodes, lining and the electrolyser stacks: three spares a change for ten smelters' steel. Placeholder" }
+    ]
+  },
+
   "workshop": {
     "header": {
       "name": "Workshop", "slots": 2,

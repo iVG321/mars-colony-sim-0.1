@@ -202,13 +202,14 @@ public sealed partial class Colony
         _sleepFrom = crew.Need("sleep_from_h"); _sleepTo = crew.Need("sleep_to_h");
     }
 
-    /// <summary>A net's drain target holds converter c back: always, or (spine drain_vents_only) only when c vents something out of the colony.</summary>
+    /// <summary>A net's drain target holds converter c back: always, or (spine drain_vents_only) only when all c makes leaves the colony (a relief valve, a
+    /// slag conveyor; not the brick press, which only drives off its feed's damp).</summary>
     bool DrainHolds(int c, int net)
     {
         var m = M;
         if (!m.NetDrainVentsOnly[net]) return true;
-        for (int k = 0; k < m.COutCount[c]; k++) if (m.COutVent[m.COutStart[c] + k] >= 0) return true;
-        return false;
+        for (int k = 0; k < m.COutCount[c]; k++) if (m.COutVent[m.COutStart[c] + k] < 0) return false;
+        return m.COutCount[c] > 0;
     }
 
     /// <summary>Per-tick scratch sized by the model (made again on a relayout).</summary>

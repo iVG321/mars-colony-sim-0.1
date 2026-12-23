@@ -56,6 +56,8 @@ public static partial class Models
                 "metal_shop" => MetalShop,
                 "supply_works" => SupplyWorks,
                 "storage_yard" => StorageYard,
+                "steelworks" => SteelworksLook,    // the big plants (Models.Heavy.cs)
+                "gas_plant" => GasPlantLook,
                 "ice_pipeline" => PumpHouse,
                 "hamster_wheel" => HamsterWheel,
                 "polymer_plant" => PolymerPlant,

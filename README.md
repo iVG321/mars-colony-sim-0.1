@@ -107,6 +107,9 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
   water). The metal shop takes its Earth core plus workshop parts and bricks. Each plant needs a colonist at its seat; its why line says what it
   waits on ("off: slag heap full", "waiting: crew", "waiting: steel (steel rack empty)"). The strip's INDUSTRY cell shows the steel being
   made; the spares cell says when spares run out at this rate, or "never out" while the chain keeps up.
+  The steelworks is the next step: ten smelters' steel with six at work, on 20 kW, so it waits for the 40 kW reactor. It takes no Earth kit:
+  parts, bricks and regolith. Its conveyor tips surplus slag, so slag stops nothing any more. The buffer gas plant does
+  the same for air: ten gas works, twelve at work, on whatever power is spare (journal `docs/journal/bigger-plants.md`).
 - **Earth** (`data/earth.json`): Earth is the clock. Goals (build a smelter, make 25 kg of steel, everyone alive at sol 100...) pay
   Mission Support (MS) once each, into an account on the cargo pad: a store like any other, with its own ledger. A launch window sends a
   split fleet: the founding one lands at sols 52, 120, 250 and 400 with crew, spares, food, water and kits; the next window launches about
