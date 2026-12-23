@@ -1,4 +1,5 @@
 using MarsColony.Data;
+using MarsColony.Laws;
 using MarsColony.Plan;
 using MarsColony.Snapshot;
 
@@ -73,4 +74,36 @@ public sealed partial class Colony
 
     /// <summary>How many are fitted: one for each building's own, one for each of a whole kind (goals, earth.json "fitted").</summary>
     int FittedCount() => _upAll.Length + _lFit.Sum(f => f.Length == 0 ? 0 : f.Split(';').Length);
+
+    /// <summary>No set of upgrades may make an oven of a room: with everything in it running and everyone in it, its radiator sheds the heat at the top of the setpoints, or at least no
+    /// smaller a share of it than the building did as it came. (A hard-driven workshop did not: two people died of the heat at sol 397.)</summary>
+    public static void CheckUpgradeHeat(GameData data)
+    {
+        double sigma = data.Law("stefan_boltzmann"), sinkK = data.Law("radiator_sink_k"), bodyW = data.Crew.Need("heat_w"), topK = data.Spine.Heat.CoolAboveK;
+        // the share of its heat a building cannot shed is over 1
+        double Load(BuildingDef d)
+        {
+            double heatW = 0, shedW = 0;
+            foreach (var p in d.Parts)
+            {
+                heatW += p.In.Where(f => f.Resource == "power").Sum(f => f.PerSecond) * p.Get("heat_share", 1);
+                if (p.Type is PartType.Place or PartType.WorkSeat) heatW += p.Get("seats", 0) * bodyW + (p.Type == PartType.Place ? p.Get("power_kw", 0) * 1000 : 0);
+                if (p.Type == PartType.Heat) shedW += Heat.RadiatorW(p.Get("emissivity", 0), sigma, p.Get("radiator_m2", 0), topK - p.Get("loop_approach_k", 0), sinkK);
+            }
+            return shedW > 0 ? heatW / shedW : 0;
+        }
+        foreach (var def in data.Buildings.Values)
+        {
+            if (!def.Pressurised || def.Fit != null) continue;
+            var ups = data.Upgrades.Values.Where(u => u.Fits.Contains(def.Id)).ToList();
+            double most = Math.Max(1, Load(def));
+            for (int set = 1; set < 1 << ups.Count; set++)
+            {
+                var on = ups.Where((_, i) => (set >> i & 1) != 0).ToList();
+                if (on.Count(u => !u.Global) > def.Slots || on.Where(u => u.Group != null).GroupBy(u => u.Group).Any(g => g.Count() > 1)) continue;
+                double load = Load(Upgrading.Apply(def, on));
+                if (load > most + 1e-9) throw new DataException($"upgrades.json: {def.Id} with {string.Join(" and ", on.Select(u => u.Id))} makes {load:0.00} times the heat its radiator sheds: give the upgrade a bigger one (with)");
+            }
+        }
+    }
 }

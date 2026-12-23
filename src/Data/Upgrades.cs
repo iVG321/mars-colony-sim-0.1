@@ -49,6 +49,8 @@ public sealed class UpgradeDef
     public required BuildCost Cost { get; init; }
     public required IReadOnlyList<UpgradeChange> Gives { get; init; }
     public required IReadOnlyList<UpgradeChange> Costs { get; init; }
+    /// <summary>What comes along where the building has such a part, and is left out where it has none: the bigger radiator of a machine that stands indoors.</summary>
+    public IReadOnlyList<UpgradeChange> With { get; init; } = Array.Empty<UpgradeChange>();
     /// <summary>The troubles HALE-9 offers it for (HintsDef.Troubles), and those it would make worse.</summary>
     public IReadOnlyList<string> Helps { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> NotIn { get; init; } = Array.Empty<string>();
@@ -86,7 +88,7 @@ public static class Upgrading
         List<PartDef>? parts = null;
         var special = def.Special;
         foreach (var u in ups)
-            foreach (var c in u.Gives.Concat(u.Costs))
+            foreach (var c in u.Gives.Concat(u.Costs).Concat(u.With))
             {
                 if (c.Shows != null) continue;
                 parts ??= def.Parts.ToList();
@@ -100,7 +102,7 @@ public static class Upgrading
                 bool any = false;
                 for (int i = 0; i < parts.Count; i++)
                     if (c.Meets(parts[i])) { parts[i] = Changed(parts[i], c, $"upgrade {u.Id}: {def.Id}'s {c.Part}"); any = true; }
-                if (!any) throw new DataException($"upgrade {u.Id}: {def.Id} has no {c.Part} part '{string.Join("' or '", c.Of)}'");
+                if (!any && !u.With.Contains(c)) throw new DataException($"upgrade {u.Id}: {def.Id} has no {c.Part} part '{string.Join("' or '", c.Of)}'");
             }
         return parts == null ? def : def.WithParts(parts, special);
     }
@@ -168,7 +170,7 @@ public static partial class Loader
                         PartDef? put = null;
                         if (c.TryGetProperty("put", out var pu)) { using var one = JsonDocument.Parse("[" + pu.GetRawText() + "]"); put = ParseParts("upgrade " + id, one.RootElement, res, day, sol)[0]; }
                         var ch = new UpgradeChange(c.TryGetProperty("part", out var pt) ? pt.GetString()! : "", Names(c, "of"), c.TryGetProperty("times", out var ti) ? Numbers(ti) : new Dictionary<string, double>(),
-                            c.TryGetProperty("add", out var ad) ? Numbers(ad) : new Dictionary<string, double>(), shift, put, c.TryGetProperty("shows", out var sw) ? sw.GetDouble() : null, Str(c, "says"));
+                            c.TryGetProperty("add", out var ad) ? Numbers(ad) : new Dictionary<string, double>(), shift, put, c.TryGetProperty("shows", out var sw) ? sw.GetDouble() : null, k == "with" ? "" : Str(c, "says"));
                         if (ch.Part is "air_volume" or "drive" or "sensor") throw new DataException($"{path}: {id}: an upgrade leaves the {ch.Part} alone");
                         if (put?.Type is PartType.Store or PartType.AirVolume) throw new DataException($"{path}: {id}: an upgrade puts in no store (what it held would have nowhere to go when it comes out)");
                         if (ch.Times.Values.Any(f => f <= 0)) throw new DataException($"{path}: {id}: times is a factor over 0");
@@ -181,7 +183,7 @@ public static partial class Loader
             {
                 Id = id, Label = Str(e, "label"), Global = Str(e, "scope") switch { "building" => false, "kind" => true, var o => throw new DataException($"{path}: {id}: scope '{o}': building or kind") },
                 Fits = Names(e, "fits"), Blurb = Text("blurb"), Group = e.TryGetProperty("group", out var gr) ? gr.GetString() : null, Unlock = Str(e, "unlock"),
-                Cost = ParseCost("upgrade " + id, e), Gives = Changes("gives"), Costs = Changes("costs"),
+                Cost = ParseCost("upgrade " + id, e), Gives = Changes("gives"), Costs = Changes("costs"), With = Changes("with"),
                 Helps = Names(e, "helps"), NotIn = Names(e, "not_in"), Hale = Text("hale"), Order = ups.Count,
             };
             if (u.Fits.Count == 0 || u.Gives.Count == 0) throw new DataException($"{path}: {id}: needs fits and gives");

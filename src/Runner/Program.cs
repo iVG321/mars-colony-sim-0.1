@@ -116,6 +116,12 @@ public static class Program
                     manifest.Add((double.Parse(a[0], Inv), new StaffOrder(a[1], int.Parse(a[2], Inv))));
                     break;
                 }
+                case "--night": // sol,building id or kind[,off]: a night shift there from that sol, or none
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new NightOrder(a[1], a.Length < 3 || a[2] != "off")));
+                    break;
+                }
                 case "--fit": // sol,building id or kind (its first one standing),upgrade[,off]: fit an upgrade there at that sol, or take it out
                 {
                     var a = args[++i].Split(',');
@@ -132,7 +138,7 @@ public static class Program
             }
         }
         if (buildRun) return BuildRun.Run(dataDir, scenario, sols, places);
-        if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols, places, manifest.Where(x => x.Order is TroubleOrder && x.Sol < at).OrderBy(x => x.Sol).ToList());
+        if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols, places, manifest.Where(x => x.Order is TroubleOrder or FitOrder && x.Sol < at).OrderBy(x => x.Sol).ToList());
         if (saveBench) return SaveChecks.Bench(dataDir, scenario, crew);
         return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites, manifest, flowsFrom, followHints, needsAt);
     }
@@ -298,6 +304,7 @@ public static class Program
                     due = lost with { BuildingId = first.Id };
                 if (due is StaffOrder ask && host.Snapshot().Buildings is var some && !some.Any(b => b.Id == ask.BuildingId) && some.FirstOrDefault(b => b.Kind == ask.BuildingId && b.Work == null) is { } works)
                     due = ask with { BuildingId = works.Id };
+                if (due is NightOrder late && host.Snapshot().Buildings.FirstOrDefault(b => b.Id == late.BuildingId || b.Kind == late.BuildingId && b.Work == null) is { } lateAt) due = late with { BuildingId = lateAt.Id };
                 if (due is FitOrder put && host.Snapshot().Buildings is var those && !those.Any(b => b.Id == put.BuildingId) && those.FirstOrDefault(b => b.Kind == put.BuildingId && b.Work == null) is { } fitTo)
                     due = put with { BuildingId = fitTo.Id };
                 host.Order(due);

@@ -196,6 +196,7 @@ a header's `upgrades`, above: the two do not mix.)
 | `unlock` | Its tech map node. Its materials are Mars-made, so the node is researched first |
 | `build_cost` | As a building's, with Mars materials only (no `kit_kg`) |
 | `gives`, `costs` | The changes, below |
+| `with` | Changes that come along where the building has the part, and are left out where it has none (no `says`): the bigger radiator of a machine that stands indoors. A room must be able to shed the heat of everything in it running at once, with any set of upgrades that go together, or the data is refused (`Colony.CheckUpgradeHeat`) |
 | `helps`, `not_in` | The troubles HALE-9 offers it for, and those it would make worse: `power`, `steel`, `slow` (a site waits long on what this building makes), `water`, `food`, `bunks`, `wear`, `spares`, `hands`, `dust`, `queue` (when each holds: `src/Advice/DeckUpgrades.cs`, levers in hints.json `upgrade_from_sol`, `slow_sols`, `often_worn_sols`, `hands_share`, `queue_wait_min`) |
 | `hale` | HALE-9's line; `{building}` is the building's name |
 

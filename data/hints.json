@@ -48,7 +48,7 @@
   "lead_ready_share": { "value": 0.5, "unit": "1", "status": "lever", "note": "A lead built from Mars materials is offered once this share of them (by mass) lies ready: the site takes the rest as it is made" },
   "upgrade_from_sol": { "value": 100, "unit": "sol", "status": "lever", "note": "Claude's suggestion (upgrades, 12-23): from this sol HALE-9 speaks of building upgrades and of the research they need; before it, parts and lab hours have better uses. The player may start any time" },
   "slow_sols": { "value": 15, "unit": "sol", "status": "lever", "note": "Claude's suggestion: a building site that waits this long (its maker running round the clock) for what a plant here makes is held up by that plant (upgrades.json helps 'slow')" },
-  "often_worn_sols": { "value": 80, "unit": "sol", "status": "lever", "note": "Claude's suggestion: a machine that wears out in fewer sols than this counts as one that breaks often (upgrades.json helps 'wear')" },
+  "often_worn_sols": { "value": 60, "unit": "sol", "status": "lever", "note": "Claude's suggestion: a machine that wears out in fewer sols than this counts as one that breaks often (upgrades.json helps 'wear')" },
   "hands_share": { "value": 0.75, "unit": "1", "status": "lever", "note": "Claude's suggestion: more seats at running plants than this share of the crew counts as short of hands (upgrades.json helps 'hands')" },
   "queue_wait_min": { "value": 4, "unit": "min", "status": "lever", "note": "Claude's suggestion: this long a wait per trip through an airlock counts as a queue (upgrades.json helps 'queue')" },
   "survey_min_daylight_h": { "value": 3, "unit": "h", "status": "lever", "note": "The samples hint offers a survey only to a radar vehicle at home with this much daylight left" },

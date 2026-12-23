@@ -4,10 +4,11 @@
     "hard_drive": {
       "label": "Hard drive", "scope": "building", "group": "gears", "unlock": "tune",
       "fits": ["smelter", "workshop", "metal_shop", "brick_press", "polymer_plant", "polymer_works", "regolith_digger", "ice_drill"],
-      "blurb": "Bigger motors and a hotter feed: more out of the same crew, for more power and more repairs.",
-      "build_cost": { "parts_kg": 30, "steel_kg": 20, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
+      "blurb": "Bigger motors and a hotter feed: more out of the same crew, for more power and more repairs. Indoors it brings a bigger radiator.",
+      "build_cost": { "parts_kg": 45, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
       "gives": [ { "part": "converter", "times": { "flow": 1.4 }, "says": "made in an hour" } ],
       "costs": [ { "part": "converter", "times": { "power": 1.8 }, "says": "power" }, { "part": "wear", "times": { "life_run_h": 0.6 }, "says": "running hours between repairs" } ],
+      "with": [ { "part": "heat", "times": { "radiator_m2": 2.1 } } ],
       "helps": ["slow", "steel"], "not_in": ["power", "spares"],
       "hale": "The {building} sets the pace here, and the pace is a stroll. Bigger motors would fix that. The power bill will notice.",
       "status": "lever", "note": "Suggestion. Per kg made: 29% more power, 19% more spares, 29% less crew time"
@@ -27,9 +28,10 @@
       "label": "Loading arm", "scope": "building", "unlock": "tune",
       "fits": ["smelter", "workshop", "metal_shop", "brick_press", "polymer_plant", "polymer_works", "water_works"],
       "blurb": "A steel arm feeds the machine: one worker fewer. It is patient, which is to say slow.",
-      "build_cost": { "parts_kg": 40, "steel_kg": 40, "crew_hours": 12, "crew": 2, "power_kw": 0.5 },
+      "build_cost": { "parts_kg": 70, "crew_hours": 12, "crew": 2, "power_kw": 0.5 },
       "gives": [ { "part": "work_seat", "of": "operate", "add": { "seats": -1 }, "says": "worker to run it flat out" } ],
       "costs": [ { "put": { "part": "converter", "name": "Loading arm", "law": "fixed", "min_load": 1, "in": { "power_kw": 0.8 }, "out": {} }, "says": "+0.8 kW for the arm" }, { "part": "converter", "times": { "flow": 0.8 }, "says": "made in an hour" } ],
+      "with": [ { "part": "heat", "times": { "radiator_m2": 1.2 } } ],
       "helps": ["hands"], "not_in": ["power", "slow"],
       "hale": "I count more seats than people to sit in them. An arm at the {building} would take one, and it never asks what is for dinner.",
       "status": "lever", "note": "Suggestion"
@@ -92,8 +94,8 @@
     "reactor_watch": {
       "label": "Manned control", "scope": "building", "unlock": "tune",
       "fits": ["kilopower", "surface_reactor"],
-      "blurb": "Wider control margins and a longer radiator, with a desk beside it. It wants somebody at the desk.",
-      "build_cost": { "parts_kg": 60, "steel_kg": 80, "crew_hours": 16, "crew": 2, "power_kw": 0.5 },
+      "blurb": "A longer radiator, wider margins and a small brick control room. It wants somebody at the desk.",
+      "build_cost": { "parts_kg": 80, "bricks_kg": 400, "crew_hours": 20, "crew": 2, "power_kw": 0.5 },
       "gives": [ { "part": "generator", "times": { "rated_kw": 1.25 }, "says": "power while it is looked after" }, { "part": "heat", "times": { "radiator_m2": 1.25 }, "says": "radiator to match" } ],
       "costs": [ { "put": { "part": "work_seat", "serves": "operate", "seats": 1, "empty_run": 0.75 }, "says": "1 worker at the desk, or it falls under what it gave before" } ],
       "helps": ["power"], "not_in": ["hands"],

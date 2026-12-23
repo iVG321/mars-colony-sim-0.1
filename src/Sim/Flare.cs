@@ -146,8 +146,9 @@ public sealed partial class Colony
     /// <summary>Radiation sickness: over the line from the last flare, and in bed till it passes.</summary>
     bool Sick(int i) => _flSickTillS > 0 && _cFlare[i] >= M.Data.Events.Flares!.SickMsv;
 
-    /// <summary>A room people can sit a flare out in: standing, with air, nobody's lock, not shut.</summary>
-    bool CanShelterIn(int b) => M.BIndoor[b] && M.BVolume[b] >= 0 && M.BAirlock[b] < 0 && M.BWork[b] < 0 && !_bOff[b] && !Holed(b);
+    /// <summary>A room people can sit a flare out in: standing, with air, nobody's lock, not shut, and warm (a home just built is as cold as the ground for a sol: a flare
+    /// that found a new vault so sent sixteen people to bed in it at -58 C).</summary>
+    bool CanShelterIn(int b) => M.BIndoor[b] && M.BVolume[b] is var v && v >= 0 && M.BAirlock[b] < 0 && M.BWork[b] < 0 && !_bOff[b] && !Holed(b) && !(v < _volT.Length && _volT[v] < M.Spine.Heat.LifeSupportFloorK);
 
     /// <summary>People room b has space for through a flare, by its volume.</summary>
     int ShelterSeats(int b) => (int)(M.BVolumeM3[b] / M.Data.Events.Flares!.RoomM3);
