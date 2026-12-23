@@ -596,7 +596,8 @@ public partial class GameSession : Node3D
                 {
                     // the Earth tab's catalogue: a click adds a line, a right click (or shift) takes one off
                     int delta = id[9] == '-' || Input.IsKeyPressed(Key.Shift) ? -1 : 1;
-                    _live.Order(new ManifestOrder(id[10..], delta));
+                    if (Deck.CutOff(s) is { } deaf) Said?.Invoke(deaf);
+                    else _live.Order(new ManifestOrder(id[10..], delta));
                 }
                 else if (id.StartsWith("tech:", StringComparison.Ordinal)) { _hud.Tech.Show(id[5..]); _hudDirty = true; }
                 else if (id.StartsWith("switch:", StringComparison.Ordinal)) { if (s.Buildings.FirstOrDefault(x => x.Id == id[7..]) is { Switchable: true } sb) _live.Order(new SwitchOrder(sb.Id, sb.Off)); _hudDirty = true; }   // HALE-9's row: a home nobody needs shut down, or back on

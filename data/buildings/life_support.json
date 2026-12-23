@@ -13,6 +13,9 @@
       "source": "Volume and leak from old devices.json habitat_h1 (180 m3; ISS-derived 0.1% a sol). Scrubber rack = ISS CDRA (1000 W, 4.7 kg CO2 a day, NTRS 20150016500). Recycler = ISS WRS stage (743 W running, 3.4 kg/h, 93.5% back; Carter ICES 2009-01-2352, Space.com 2023). O2 generator = old oxygen_generator efficiency 0.7, sized at 6.8 kg/day (twice the 4-crew draw); heat_share 0.3 derived = 1 - efficiency (the rest leaves as chemical energy in the H2 and O2). Cabin systems = old habitat_systems 4 W/m3. Buffer valve 1 kg/h from old buffer_valve. Stores: old scenario stores (water tank 1000 kg placeholder, dirty tank about 10 sols plus bags, buffer gas 120 kg)"
     },
     "parts": [
+      { "part": "converter", "name": "Roof dish", "law": "receiver", "min_load": 1, "band": "homes", "heat_share": 0, "in": { "power_kw": 0.05 }, "out": {}, "note": "Listens to the relay orbiters. Outside on the roof, so its heat is not the room's. Placeholder" },
+      { "part": "converter", "name": "Roof dish transmitter", "law": "radio", "band": "homes", "heat_share": 0, "in": { "power_kw": 0.1 }, "out": { "airtime_gb_sol": 0.6 }, "note": "Through the relay orbiters, as the rovers do: Perseverance gets well over a gigabit home a sol in four or five passes (IEEE Spectrum, How NASA is adapting radios to a noisier Mars), 0.13 GB. A base with a bigger antenna and more passes: 0.6 GB (lever). Enough for four people to call home and little else" },
+      { "part": "store", "resource": "airtime", "capacity_gb": 0.05 },
       { "part": "air_volume", "volume_m3": 180, "leak_per_sol": 0.001 },
       { "part": "heat", "wall_u": 0.15, "wall_m2": 215, "heat_capacity_mj_k": 2.2, "heater_kw": 4.2,
         "radiator_m2": 24, "emissivity": 0.9, "loop_approach_k": 3, "pump_kw": 0.25,
@@ -84,6 +87,9 @@
         "build_note": "Made on Mars, no kit: 420 kg of building parts (deck, frame, a pressure ring) and 120 kg of polymer (liner, seals, foam). The base runs on while they build. Placeholder"
       },
       "parts": [
+      { "part": "converter", "name": "Roof dish", "law": "receiver", "min_load": 1, "band": "homes", "heat_share": 0, "in": { "power_kw": 0.05 }, "out": {}, "note": "Listens to the relay orbiters. Outside on the roof, so its heat is not the room's. Placeholder" },
+      { "part": "converter", "name": "Roof dish transmitter", "law": "radio", "band": "homes", "heat_share": 0, "in": { "power_kw": 0.1 }, "out": { "airtime_gb_sol": 0.6 }, "note": "Through the relay orbiters, as the rovers do: Perseverance gets well over a gigabit home a sol in four or five passes (IEEE Spectrum, How NASA is adapting radios to a noisier Mars), 0.13 GB. A base with a bigger antenna and more passes: 0.6 GB (lever). Enough for four people to call home and little else" },
+      { "part": "store", "resource": "airtime", "capacity_gb": 0.05 },
         {
           "part": "air_volume",
           "volume_m3": 360,
@@ -286,6 +292,9 @@
         "build_note": "Made on Mars, no kit: 560 kg of building parts (deck, frame, a pressure ring) and 150 kg of polymer (liner, seals, foam). The base runs on while they build. Placeholder"
       },
       "parts": [
+      { "part": "converter", "name": "Roof dish", "law": "receiver", "min_load": 1, "band": "homes", "heat_share": 0, "in": { "power_kw": 0.05 }, "out": {}, "note": "Listens to the relay orbiters. Outside on the roof, so its heat is not the room's. Placeholder" },
+      { "part": "converter", "name": "Roof dish transmitter", "law": "radio", "band": "homes", "heat_share": 0, "in": { "power_kw": 0.1 }, "out": { "airtime_gb_sol": 0.6 }, "note": "Through the relay orbiters, as the rovers do: Perseverance gets well over a gigabit home a sol in four or five passes (IEEE Spectrum, How NASA is adapting radios to a noisier Mars), 0.13 GB. A base with a bigger antenna and more passes: 0.6 GB (lever). Enough for four people to call home and little else" },
+      { "part": "store", "resource": "airtime", "capacity_gb": 0.05 },
         {
           "part": "air_volume",
           "volume_m3": 540,

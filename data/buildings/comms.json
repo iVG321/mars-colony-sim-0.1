@@ -1,0 +1,44 @@
+{
+  "comms_mast": {
+    "header": {
+      "name": "Comms mast",
+      "footprint": [4, 4],
+      "clearance": { "all": 4, "rooms": 6, "homes": 8, "same": 12 },
+      "ports": ["power"],
+      "build_cost": { "kit_kg": 700, "crates": 3, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
+      "build_note": "Kit 700 kg: a 12 m lattice mast, a 3 m dish on a two-axis mount and its amplifier rack (placeholder: MRO's 3 m antenna and its electronics are far under 100 kg in flight build; the mast, guys and mount are the rest). 8 crew-hours, placeholder. Rings: walking room, and clear of its neighbour's beam",
+      "menu": "research",
+      "blurb": "A 3 m dish that follows Earth across the sky: about 11 GB a sol, near twenty times the base's own dish. Lab results go home in hours, everybody can call home, and Earth's flare watchers reach you 3 hours ahead. Its receiver runs on the life support line, so orders still get out in a long storm.",
+      "unlock": "comms",
+      "model": "comms_mast",
+      "source": "NASA's Mars Reconnaissance Orbiter: a 3 m dish and 100 W X-band transmitter sent 0.5 to 4 Mb/s (JPL, MRO communications page), about 6 Mb/s with Earth closest and 0.6 farthest (IEEE Spectrum, Mars gets broadband connection). 2 Mb/s while Earth is up (half the sol, 12.3 h) = 11 GB. The old game's mast did nothing"
+    },
+    "parts": [
+      { "part": "converter", "name": "Pointing and receiver", "law": "receiver", "min_load": 1, "band": "life_support", "in": { "power_kw": 0.15 }, "out": {}, "note": "Always on: heaters, the mount and the receiver (placeholder). Wired in with life support, so the colony can still hear Earth and order when a storm has the battery at its floor (lever: what a mast buys over the roof dish, which goes dark with the homes)" },
+      { "part": "converter", "name": "Transmitter", "law": "radio", "flare_warn_h": 3, "in": { "power_kw": 1.2 }, "out": { "airtime_gb_sol": 11 }, "note": "Draws power only while there is something to send. 1.2 kW: a few hundred watts of X-band from a travelling-wave tube, its supply and cooling (placeholder). Dust is no trouble to X-band. flare_warn_h: the solar watch's pictures and models come through in time (lever)" },
+      { "part": "store", "resource": "airtime", "capacity_gb": 0.5, "note": "Sending time in hand, under an hour of it: what is not used is not saved up" },
+      { "part": "wear", "of": "Pointing and receiver", "life_run_h": 20000, "spares_kg": 40, "repair_h": 3, "note": "Mount bearings and the amplifier. Placeholder" }
+    ]
+  },
+  "laser_link": {
+    "header": {
+      "name": "Laser link",
+      "footprint": [5, 5],
+      "clearance": { "all": 4, "rooms": 6, "homes": 8, "same": 12 },
+      "ports": ["power"],
+      "build_cost": { "kit_kg": 1500, "crates": 5, "crew_hours": 16, "crew": 2, "power_kw": 0.5 },
+      "build_note": "Kit 1,500 kg: a one-metre class telescope, its dome, laser and pier. Placeholder",
+      "menu": "research",
+      "blurb": "A telescope that talks to Earth in light: 140 GB a sol, enough for more than a thousand people. Dust blinds it, so keep a mast for the storms.",
+      "unlock": "laser",
+      "model": "laser_link",
+      "source": "NASA's Deep Space Optical Communications on Psyche: 25 Mb/s from 140 million miles (1.5 AU), April 2024, and 6.25 to 8.3 Mb/s from 240 to 249 million miles, June 2024 (NASA JPL). 25 Mb/s while Earth is up (12.3 h a sol) = 138 GB. A bigger telescope than Psyche's 22 cm holds that rate farther out (assumption)"
+    },
+    "parts": [
+      { "part": "converter", "name": "Dome and tracking", "law": "receiver", "min_load": 1, "in": { "power_kw": 0.6 }, "out": {}, "note": "Always on. Placeholder" },
+      { "part": "converter", "name": "Laser", "law": "laser", "flare_warn_h": 4, "blind_below": 0.7, "in": { "power_kw": 2.5 }, "out": { "airtime_gb_sol": 140 }, "note": "blind_below: with less than this share of clear-sky sunlight coming down through the dust, its beam does not get through either (lever). 2.5 kW placeholder" },
+      { "part": "store", "resource": "airtime", "capacity_gb": 6, "note": "Under an hour of sending" },
+      { "part": "wear", "of": "Dome and tracking", "life_run_h": 15000, "spares_kg": 40, "repair_h": 4, "note": "Placeholder" }
+    ]
+  }
+}

@@ -35,7 +35,10 @@ public static partial class Deck
         if (s.Tech is { Job: null } && tone == Tone.Good && b.OperateSeats > 0 && b.Parts.Any(p => p.Operated && p.Out.Count == 0) && b.Parts.All(p => !p.Operated || p.Out.Count == 0))
             (status, tone, why) = ("Idle", Tone.Notice, "No job set. Pick research or an experiment on the tech map (K).");
 
+        if (DishCard(s, b, data) is { } dc && b is { Off: false } && !b.Wear.Any(w => w.Broken)) (status, tone, why) = dc;
+
         var cols = new List<DeckColumn>();
+        if (s.Link is { } link && link.Dishes.Any(d => d.Id == b.Id) && !b.Indoor) cols.Add(new DeckColumn("LINK TO EARTH", LinkRows(s, link)));
         if (WorkersAt(s, b) is { } who) cols.Add(who);
         if (FlowColumn("USES IN A DAY", b, -1) is { } uses) cols.Add(uses);
         if (FlowColumn("MAKES IN A DAY", b, +1) is { } makes) cols.Add(makes);

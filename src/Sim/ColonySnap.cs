@@ -61,6 +61,7 @@ public sealed partial class Colony
         var parts = new List<PartRunSnap>[m.BuildingCount];
         for (int c = 0; c < m.ConvCount; c++)
         {
+            if (m.CLink[c] == 2) continue;   // a dish's transmitter runs when there is something to send: LinkSnap tells it, never an "idle" machine
             int b = m.CBuilding[c];
             var ins = new List<(string, double)>(m.CInCount[c]); var outs = new List<(string, double)>(m.COutCount[c]);
             for (int k = 0; k < m.CInCount[c]; k++) { int i = m.CInStart[c] + k; ins.Add((m.CInRes[i] >= 0 ? m.ResId[m.CInRes[i]] : m.VentLabels[m.CInVent[i]], m.CInRate[i] * (m.CInRes[i] >= 0 ? 1 : Yield(c)))); }
@@ -88,7 +89,7 @@ public sealed partial class Colony
         var own = new List<StoreSnap>?[m.BuildingCount];
         for (int i = 0; i < m.StoreCount; i++)
         {
-            if (m.SAir[i]) continue;
+            if (m.SAir[i] || m.ResKind[m.SRes[i]] == ResourceKind.Data) continue;   // airtime: the link card speaks for it (Comms.cs)
             string r = m.ResId[m.SRes[i]];
             (own[m.SBuilding[i]] ??= new List<StoreSnap>()).Add(new StoreSnap(r, m.Data.Resources[r].Name, _level[i], m.SCap[i]));
         }
@@ -230,6 +231,7 @@ public sealed partial class Colony
         for (int k = 0; _posed && k < _r.CutCount; k++)
         {
             var c = _r.Cuts[k];
+            if (m.ResKind[m.NetRes[c.Net]] == ResourceKind.Data) continue;   // calls and results wait their turn: LinkSnap tells it
             cuts.Add(new CutSnap(m.BId[c.Owner], m.DPart[c.Demand], m.ResId[m.NetRes[c.Net]], m.Spine.Bands[c.Band],
                 c.Asked / dt, c.Got / dt, Map(c.Reason), Map(c.Cause), c.LimitNet >= 0 ? m.ResId[m.NetRes[c.LimitNet]] : null));
         }
@@ -237,6 +239,7 @@ public sealed partial class Colony
         var stores = new List<StoreSnap>();
         for (int r = 0; r < m.ResId.Length; r++)
         {
+            if (m.ResKind[r] == ResourceKind.Data) continue;
             double level = 0, cap = 0; bool any = false;
             for (int i = 0; i < m.StoreCount; i++)
             {
@@ -301,7 +304,7 @@ public sealed partial class Colony
             SunElevationDeg = Math.Asin(Math.Clamp(cosZ, -1, 1)) * 180 / Math.PI, SunAzimuthDeg = az, SunlightWm2 = sun,
             BatteryCapacityJ = batCap,
             LayoutVersion = _layoutVersion,
-            Earth = EarthSnapshot(), Storms = StormSnapshot(), Flare = FlareSnapshot(), Holes = HoleSnapshot(), Mended = MendedSnapshot(), PatchKits = PatchKitCount(), Labels = m.Labels, Tech = TechPicture(),
+            Earth = EarthSnapshot(), Storms = StormSnapshot(), Flare = FlareSnapshot(), Link = LinkSnapshot(), Holes = HoleSnapshot(), Mended = MendedSnapshot(), PatchKits = PatchKitCount(), Labels = m.Labels, Tech = TechPicture(),
             Volumes = volumes, OutsideK = _outsideK,
             SparesKg = sparesKg, SparesPerRepairKg = perRepair,
             RepairsOpen = repairsOpen, CleaningsOpen = cleaningsOpen, PartsBroken = broken,
@@ -365,7 +368,7 @@ public sealed partial class Colony
         var f = new List<FlowSnap>?[m.BuildingCount];
         void Add(int b, string part, string res, double perS, bool vent = false)
         {
-            if (Math.Abs(perS) < 1e-15) return;
+            if (Math.Abs(perS) < 1e-15 || m.Data.Resources.TryGetValue(res, out var rd) && rd.Kind == ResourceKind.Data) return;
             (f[b] ??= new List<FlowSnap>()).Add(new FlowSnap(part, res, perS, vent));
         }
         if (!_posed) return f;

@@ -206,7 +206,7 @@ public sealed record RoomStoreSnap(RoomStage Stage, double AirShare, double Left
 public sealed record FlowSnap(string Part, string Resource, double PerS, bool Vent);
 
 /// <summary>What pulls a colonist's mood up or down. Comfort only lifts; what lacks of it is told apart: no bunk, a crowded home, a cold one.</summary>
-public enum MoodTerm : byte { Food, Water, Rest, Comfort, NoBunk, Crowded, ColdHome, Company, Clean, FreshFood, Storm, Grief, Danger, Goal, Nature, Exercise, Birth, ShutIn, Ration, Count }
+public enum MoodTerm : byte { Food, Water, Rest, Comfort, NoBunk, Crowded, ColdHome, Company, Clean, FreshFood, Storm, Grief, Danger, Goal, Nature, Exercise, Birth, ShutIn, Ration, Home, Count }
 
 /// <summary>What a room people use in their own time is for.</summary>
 public enum PlaceUse : byte { None, Wash, Exercise, Meet }
@@ -233,7 +233,7 @@ public sealed record OrderEndSnap(OrderEndWhy Why, string BuildingName, double S
 /// <summary>What a colonist died of: the need that ran out, and for air and warmth which side of the line.</summary>
 /// <summary>What a colonist died of: the need that ran out, and for air and warmth which side of the line.</summary>
 /// <summary>What a line of the colony's log is about (the words are Advice/DeckLog.cs).</summary>
-public enum LogKind : byte { Founded, Landed, Cargo, Death, Birth, Built, Goal, Researched, Experiment, Hole, Mended, StormOn, StormOver, FlareWarned, FlareOver, Broke }
+public enum LogKind : byte { Founded, Landed, Cargo, Death, Birth, Built, Goal, Researched, Experiment, Hole, Mended, StormOn, StormOver, FlareWarned, FlareOver, Broke, ResultSent }
 
 /// <summary>One line of the colony's log: when (sols), what, whose or which (a name; empty if none), and its number (crew landed, a DeathCause).</summary>
 public sealed record LogSnap(double Sol, LogKind Kind, string What, int N);
@@ -408,7 +408,7 @@ public sealed record CrewMemberSnap(
 
 /// <summary>Why a converter wanted less than full: its output store is full (Resource names it), there is no store for its output, a store
 /// is at its target, a part is worn, it is switched off, there are too few crew at its seat, or another resource (Resource names it) is made first.</summary>
-public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle, Waits, Use, Frozen }
+public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle, Waits, Use, Frozen, Sky }
 
 /// <summary>The finite ground patch a building digs (the icy patch): its name, what digging it yields (resource id), and how much of that
 /// is left in it and was there at the start (kg of the yield, at the digger's own yield per kg dug).</summary>
@@ -539,7 +539,8 @@ public sealed record HoleSnap(string BuildingId, string Name, HolePhase Phase, d
 /// <summary>The last hole mended: the room, when it opened again (sol), the air and buffer gas lost (kg), hours from strike to open.</summary>
 public sealed record MendedSnap(string Name, double Sol, double LostKg, double LostN2Kg, double Hours);
 
-public enum FlarePhase : byte { Warned, Rising, Peak, Fading, Over }
+/// <summary>Early: hours off yet, told by Earth (Sim/Comms.cs); Warned: its first light has got here, everyone in.</summary>
+public enum FlarePhase : byte { Warned, Rising, Peak, Fading, Over, Early }
 
 /// <summary>A room to sit a flare out in: the share of the flare that gets in, and the people it has space for.</summary>
 public sealed record ShelterSnap(string Name, double Share, int Seats);
@@ -571,6 +572,8 @@ public sealed class EarthSnap
 {
     public required string Unit { get; init; }
     public required double MsHeld { get; init; }
+    /// <summary>No order gets to Earth now: the line is down (LinkSnap says why).</summary>
+    public bool CutOff { get; init; }
     public required IReadOnlyList<GoalSnap> Goals { get; init; }
     public required IReadOnlyList<ShipSnap> Ships { get; init; }
     public required IReadOnlyList<ManifestLineSnap> Manifest { get; init; }
@@ -687,6 +690,8 @@ public sealed class ColonySnapshot
     public IReadOnlyList<StormSnap> Storms { get; init; } = Array.Empty<StormSnap>();
     /// <summary>The solar flare on its way or on, else the last one that is over; null before the first.</summary>
     public FlareSnap? Flare { get; init; }
+    /// <summary>The line to Earth; null when the data has none.</summary>
+    public LinkSnap? Link { get; init; }
     /// <summary>Holes in the hull not mended and refilled yet, the last one that was, and the patch kits on the pads (-1: none are kept).</summary>
     public IReadOnlyList<HoleSnap> Holes { get; init; } = Array.Empty<HoleSnap>();
     public MendedSnap? Mended { get; init; }

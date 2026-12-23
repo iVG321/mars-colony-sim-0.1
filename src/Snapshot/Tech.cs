@@ -5,8 +5,9 @@ namespace MarsColony.Snapshot;
 public enum TechStage : byte { Locked, Open, FromEarth, Researched, MadeOnMars }
 
 /// <summary>Why a lab job cannot start (Ok: it can). Running: it is the job the lab runs now. NoGain: the node has no kind that waits for it, so
-/// researching it would only change its label (refused so it never spends scarce samples).</summary>
-public enum LabWhy : byte { Ok, Running, Busy, NoLab, Done, Locked, Samples, Missing, Floor, Hidden, NothingToResearch, Future, Unknown, NoGain }
+/// Sending: its last result still waits for the line to Earth
+/// (Comms.cs). Researching a NoGain node would only change its label (refused so it never spends scarce samples).</summary>
+public enum LabWhy : byte { Ok, Running, Busy, NoLab, Done, Locked, Samples, Missing, Floor, Hidden, NothingToResearch, Future, Unknown, NoGain, Sending }
 
 /// <summary>A building kind on a node: whether one stands, and whether it is built from Mars-made material (so it waits for the research).
 /// KitWaits: its Earth kit waits for the research too.</summary>
@@ -28,9 +29,15 @@ public sealed record KindLockSnap(string Kind, string Node, bool NeedsResearch, 
     public bool Kit { get; init; }
 }
 
-/// <summary>A lab experiment: bench seconds, clean water drawn over its run and the part burned (kg), points paid on completion, and whether
+/// <summary>A lab experiment: bench seconds, clean water drawn over its run and the part burned (kg), points paid once its result is home, and whether
 /// it can start (Missing: the kinds or nodes it waits for).</summary>
-public sealed record ExperimentSnap(string Id, string Label, double LabS, double WaterKg, double LostKg, double Points, LabWhy Why, string[] Missing);
+public sealed record ExperimentSnap(string Id, string Label, double LabS, double WaterKg, double LostKg, double Points, LabWhy Why, string[] Missing)
+{
+    /// <summary>Its result's size (GB: it pays once that is home), the rover samples it uses up, and whether it can be done again.</summary>
+    public double ResultGb { get; init; }
+    public int Samples { get; init; }
+    public bool Repeat { get; init; }
+}
 
 /// <summary>The lab's running job: "node:id" or "exp:id", its label, bench seconds done and needed, bench seconds a second now (0: paused),
 /// an experiment's water (kg), the water it has drawn so far and burned so far.</summary>
