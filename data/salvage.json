@@ -1,0 +1,48 @@
+{
+  "_about": "Taking buildings apart (12-23). Ivo, 2026-12-23: 'Old buildings should be able to be dismantled and use as spares or material.' Two ways: keep the kit (it goes back in its crate, to be built again) or strip it (cut up: the kit is gone, what is worth having goes to the stores). Mars materials (parts, bricks, polymer, steel) and upgrades come back whole either way. What a kit gives when it is cut up is written here; the numbers are Claude's suggestions, not sourced and not Ivo's. Read by src/Data/Salvage.cs: the sim and the card before you press use the same sum. What is not listed as coming back leaves the colony as junk (the scrap vent), so the mass ledger stays whole.",
+
+  "work_share": { "value": 0.75, "unit": "1", "status": "placeholder", "note": "Crew hours to strip one, as a share of the hours to build it. Packing it back in its crate takes spine.json construction.teardown_share (0.5): cutting and sorting is slower than unbolting" },
+
+  "spares_share": { "value": 0.5, "unit": "1", "status": "lever", "note": "Of the working parts (the spares_kg of its wear parts) times the life left in them, the share that goes on the spares shelf. A broken part gives nothing. Under 1, so mending a machine just before stripping it always loses spares. Old game: one 40 kg spare a retired unit (retire_spares, placeholder)" },
+  "spares_most": { "value": 0.3, "unit": "1", "status": "lever", "note": "And never more than this share of the kit's own mass (a 30 kg solar tile is not 40 kg of spares)" },
+
+  "kit": {
+    "steel": { "value": 0.2, "unit": "1", "status": "placeholder", "note": "Share of the rest of the kit cut into stock for the steel rack. The old game gave back half of a retired unit's mass as metal and found it too much (a unit made from 200 kg gave 800). Earth's kits are mostly aluminium and stainless steel; the colony has one metal, so steel stands in for both, as in the old game" },
+    "scrap": { "value": 0.1, "unit": "1", "status": "placeholder", "note": "Share that is mixed metal for the scrap crucible, which makes 0.6 kg of steel a kg. A 1,500 kg smelter gives about 300 kg of steel and 150 of scrap, 40 sols of its own work. The check against buying kits to cut up: at most about 40 kg of steel a Mission Support point, once, where a smelter's kit (18 MS) makes that every four sols for as long as it stands" }
+  },
+  "kit_by_kind": {
+    "habitat_inflatable": { "steel": 0.08, "scrap": 0.03, "polymer": 0.02, "note": "Mostly fabric: the frame and floor are metal, the clean liner is worth melting. 120 kg of polymer: most of what a bermed vault takes" },
+    "passage":            { "steel": 0.08, "scrap": 0.03, "polymer": 0.02, "note": "A fabric tube, as the inflatable" },
+    "storm_bunker":       { "steel": 0.05, "scrap": 0.02, "note": "Most of the pod is shielding, which cuts into nothing useful" },
+    "solar_tile":         { "steel": 0.3, "scrap": 0.1, "note": "Frame and legs. The cells and glass are junk" },
+    "regolith_panel":     { "steel": 0.3, "scrap": 0.1, "note": "As the solar tile" },
+    "solar_array":        { "steel": 0.3, "scrap": 0.1, "note": "As the solar tile" },
+    "battery_bank":       { "steel": 0.12, "scrap": 0.05, "note": "The rack and the case. The cells cannot be reused here" },
+    "battery_bank_mk2":   { "steel": 0.12, "scrap": 0.05, "note": "As the battery bank" },
+    "battery_hall":       { "steel": 0.1, "scrap": 0.04, "note": "As the battery bank" },
+    "kilopower":          { "steel": 0.06, "scrap": 0, "note": "Radiator and mast only. The core and what stood next to it stay fenced off: too hot to cut" },
+    "kilopower_small":    { "steel": 0.06, "scrap": 0, "note": "As the Kilopower" },
+    "surface_reactor":    { "steel": 0.06, "scrap": 0, "note": "As the Kilopower" },
+    "fission_plant":      { "steel": 0.06, "scrap": 0, "note": "As the Kilopower" }
+  },
+
+  "never": { "value": ["base_t1", "base_t2", "base_t3"], "unit": "kind", "status": "lever", "note": "The base module: the last safe room, whatever else stands. An airlock cannot come down either (the sim's rule), nor a room that is the only way to another" },
+
+  "dirt": { "value": ["regolith"], "unit": "resource", "status": "lever", "note": "Comes back like the rest, but the card does not warn when there is no room for it: it is dug up outside the door" },
+
+  "outgrown": {
+    "_note": "When HALE-9 says a small machine is outgrown: one building makes at least `times` as much of everything in makes as the small one does (o2, co2 and water_dirty: made, scrubbed, cleaned), and it is not broken. For the air and the water the rest must also carry everyone here and on the way without it (hints.json air_spare_share, air_lead_sols), and `keep` other machines stay for the day the big one breaks. No big kind is named, so a new plant in data counts by itself. {building} is the small one, {big} the big one",
+    "times": { "value": 3, "unit": "1", "status": "lever", "note": "Claude's suggestion" },
+    "from_kg": { "value": 40, "unit": "kg", "status": "lever", "note": "He says nothing for less than this much steel, parts, polymer and spares together, counting only what the stores have room for" },
+    "rows": [
+      { "old": ["smelter"], "makes": ["steel"], "keep": 0, "hale": "The {big} pours a {building}'s whole sol while the kettle boils. There is good steel in the {building}. It is currently shaped like a {building}." },
+      { "old": ["workshop", "metal_shop"], "makes": ["parts", "spares"], "keep": 0, "hale": "The {big} cuts everything the {building} did, and more of it. The {building} would make a fine pile of parts. It has the experience." },
+      { "old": ["polymer_plant"], "makes": ["polymer"], "keep": 0, "hale": "The {big} has taken over the {building}'s job. Nobody has told the {building}." },
+      { "old": ["atmosphere_processor", "atmosphere_processor_mk2"], "makes": ["n2_bottled"], "keep": 0, "hale": "The {building} is still breathing in Mars, one lungful at a time. The {big} does the same in gulps. I would let the little one retire." },
+      { "old": ["oxygen_unit", "oxygen_plant"], "makes": ["o2"], "keep": 1, "hale": "The {big} makes air for everybody. The {building} makes noise. I have checked twice that we can spare it." },
+      { "old": ["amine_scrubber"], "makes": ["co2"], "keep": 1, "hale": "The {big} scrubs for everybody, and one small one stays for the day it breaks. This {building} is neither of those." },
+      { "old": ["water_recycler"], "makes": ["water_dirty"], "keep": 1, "hale": "The {big} cleans all our water. The {building} is kept for sentimental reasons, and I do not have those." }
+    ],
+    "homes_hale": "Nobody has slept in the {building} since they saw the {big}. It is cold, dark and full of steel. I know which of those is useful."
+  }
+}

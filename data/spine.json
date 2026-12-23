@@ -91,7 +91,7 @@
   },
 
   "construction": {
-    "note": "A placed building is a site: a store that wants its kit (filled in the construction band, carried crate by crate from the cargo pad) and a work seat for its crew hours (its tools draw power in the same band). Coming down: the same seat, for this share of the crew hours; the kit goes back to the pad",
+    "note": "A placed building is a site: a store that wants its kit (filled in the construction band, carried crate by crate from the cargo pad) and a work seat for its crew hours (its tools draw power in the same band). Coming down with the kit kept: the same seat, for this share of the crew hours; the kit goes back to the pad. Stripped for material instead: data/salvage.json",
     "teardown_share": 0.5,
     "status": "lever"
   },

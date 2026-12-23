@@ -16,8 +16,9 @@ public sealed record EvaOrder(string AirlockId) : Order;
 public sealed record PlaceOrder(string Kind, double X, double Y, double Rot) : Order;
 /// <summary>Take a site away before it stands: its kit goes back to the pad.</summary>
 public sealed record CancelOrder(string BuildingId) : Order;
-/// <summary>Take a standing building down: the crew work it apart and its kit goes back to the pad.</summary>
-public sealed record DeconstructOrder(string BuildingId) : Order;
+/// <summary>Take a standing building apart (data/salvage.json): Strip cuts the kit up for material and spares, else it goes back in its crate. A room is emptied and closed up first: the order
+/// then waits in the plan (Waiting) until it is, and opening the room up again calls it off.</summary>
+public sealed record DismantleOrder(string BuildingId, bool Strip, bool Waiting = false) : Order;
 /// <summary>Fit an upgrade (data/upgrades.json) to a standing building, or (On false) take it out again: the crew carry its parts over and work at it. One for a
 /// whole kind is fitted at any building of the kind, once, and stays.</summary>
 public sealed record FitOrder(string BuildingId, string Upgrade, bool On) : Order;
@@ -181,6 +182,8 @@ public sealed class ColonyPlan
     public int StaffOf(string buildingId) => _staff.TryGetValue(buildingId, out var n) ? n : -1;
 
     public bool NightAt(string buildingId) => _night.Contains(buildingId);
+    /// <summary>The order that waits for this room to be emptied, or null.</summary>
+    public DismantleOrder? DismantleWaiting(string buildingId) => _pending.OfType<DismantleOrder>().FirstOrDefault(d => d.Waiting && d.BuildingId == buildingId);
     public bool IsStored(string buildingId) => _stored.Contains(buildingId);
     public IReadOnlyCollection<string> StoredRooms => _stored;
     /// <summary>The colony's standard for "water" or "food": 0 sparing, 1 normal, 2 generous.</summary>

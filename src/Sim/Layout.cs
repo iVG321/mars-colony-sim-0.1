@@ -112,5 +112,6 @@ internal readonly record struct LayoutEntry(string Kind, string Id, int Site, do
         var (hx, hy) = Placement.Half(data.Buildings[Kind], Rot);
         return new LevelPad(X - hx, Y - hy, X + hx, Y + hy, Z);
     }
-    public const byte Standing = 0, UnderWay = 1, ComingDown = 2;
+    /// <summary>ComingDown: its kit goes back in the crate; Stripping: it is cut up for material and spares (Dismantle.cs).</summary>
+    public const byte Standing = 0, UnderWay = 1, ComingDown = 2, Stripping = 3;
 }

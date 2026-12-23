@@ -9,6 +9,8 @@ public static partial class Deck
     /// <summary>Closed up, or on its way in or out: the room's own line. Null while it is in use.</summary>
     public static string? RoomLine(BuildingSnap b) => b.Room is not { } r ? null : r.Stage switch
     {
+        RoomStage.Leaving when r.Then != ComingApart.No => $"{b.Name} coming apart: everyone is leaving first. Open up calls it off",
+        RoomStage.Pumping when r.Then != ComingApart.No => string.Format(Inv, "{0} coming apart: its air goes back to the tanks first, {1:0.0} kg to go. Open up calls it off", b.Name, r.LeftKg),
         RoomStage.Leaving => $"{b.Name} closing up: everyone is leaving, then its hatches shut",
         RoomStage.Pumping => string.Format(Inv, "{0} closing up: its air goes back to the tanks, {1:0.0} kg to go", b.Name, r.LeftKg),
         RoomStage.Closed when r.TanksFull => $"{b.Name} closed up: cold, and it draws nothing. Some of its air stays in, the gas tanks are full",
