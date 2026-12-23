@@ -13,7 +13,11 @@ public sealed class DrivePath
     public required double[] E { get; init; }
     /// <summary>Route points reached along it (a survey route's points), and whether it ends where it was asked to (false: it could not get through).</summary>
     public int Reached { get; init; }
+    /// <summary>Per route point: the sample of the path at which it was gone by, -1 if the leg passes it by out of reach.</summary>
+    public int[] PassedAt { get; init; } = Array.Empty<int>();
     public bool Through { get; init; }
+    /// <summary>Route points it leaves out: in the rocks, over a rim, or with no way there.</summary>
+    public int Missed => PassedAt.Length - Reached;
     /// <summary>Docked: it ends nose-in on a pad's bay.</summary>
     public bool Docks { get; init; }
     public int Count => X.Length;
@@ -31,6 +35,18 @@ public sealed class DrivePath
         while (hi - lo > 1) { int mid = (lo + hi) >> 1; if (T[mid] <= t) lo = mid; else hi = mid; }
         double span = T[hi] - T[lo];
         return (lo, span > 0 ? (t - T[lo]) / span : 0);
+    }
+
+    /// <summary>The sample nearest to (x, y), the first of them if it goes by twice.</summary>
+    public int Nearest(double x, double y)
+    {
+        int best = 0; double bd = double.MaxValue;
+        for (int k = 0; k < X.Length; k++)
+        {
+            double d = (X[k] - x) * (X[k] - x) + (Y[k] - y) * (Y[k] - y);
+            if (d < bd - 1e-9) { bd = d; best = k; }
+        }
+        return best;
     }
 
     public Pose PoseAt(double t)
@@ -53,7 +69,7 @@ public sealed class DrivePath
 public enum VehicleTrip : byte { None, Survey, Go, Home, Haul, Park }
 
 /// <summary>The last word on a vehicle's trip.</summary>
-public enum VehicleWord : byte { None, TurnedBackBattery, Blocked, Done, TurnedBackFlare }
+public enum VehicleWord : byte { None, TurnedBackBattery, Blocked, Done, TurnedBackFlare, PointsMissed }
 
 /// <summary>
 /// One vehicle (vehicles step 3): a building on wheels. Where it stands and which way it points (sim metres, radians from east, CCW), its
