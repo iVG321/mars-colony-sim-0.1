@@ -109,7 +109,7 @@ public static partial class Deck
                 DishWhy.Dust => "the dust blinds the laser, a radio mast would get through", _ => $"the {best.Name.ToLowerInvariant()} has no power: the battery keeps its last for life support",
             };
             var row = new Need("No line to Earth", $"{why}. No orders and no depot till it is back{(waiting.Length > 0 ? ", and " + waiting : "")}",
-                l.DownSols > ANight || best?.Why != DishWhy.NoPower ? Tone.Warning : Tone.Notice, "link", best?.Id);   // out for one night is a thin battery, longer is trouble
+                l.DownSols > ANight || best?.Why != DishWhy.NoPower ? Tone.Warning : Tone.Notice, "link", best?.Id) { Of = best?.Why == DishWhy.NoPower ? "power" : null, As = "link" };   // out for one night is a thin battery, longer is trouble
             yield return best is { Why: DishWhy.Off } ? row with { Verb = "Switch it on", Press = "switch:" + best.Id } : row;
             yield break;
         }

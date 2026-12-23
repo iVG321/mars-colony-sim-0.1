@@ -134,7 +134,7 @@ public sealed partial class Hud : CanvasLayer
         var needs = Needs = Deck.Needs(s, f, _data);
         var alarms = new Dictionary<string, Tone>(StringComparer.Ordinal);
         Tone loudest = Tone.Calm;
-        foreach (var n in needs)
+        foreach (var n in Deck.Flat(needs))   // what is folded under a cause still lights its own cell
         {
             if (n.Tone > loudest) loudest = n.Tone;
             if (n.Tone >= Tone.Warning && (!alarms.TryGetValue(n.Cell, out var t) || n.Tone > t)) alarms[n.Cell] = n.Tone;

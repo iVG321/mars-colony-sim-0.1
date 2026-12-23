@@ -1,3 +1,4 @@
+using MarsColony.Data;
 using MarsColony.Snapshot;
 
 namespace MarsColony.Advice;
@@ -8,6 +9,47 @@ namespace MarsColony.Advice;
 /// </summary>
 public static partial class Deck
 {
+    /// <summary>The tags over a base: each building's own, but where many share one trouble (no power, dust; hints.json tag_crowd) one tag at each base says it for
+    /// all of them. A building in focus (under the mouse, picked) always shows its own.</summary>
+    public static Dictionary<string, MapTag> Tags(ColonySnapshot s, GameData data, IReadOnlyCollection<string> focus)
+    {
+        var tags = new Dictionary<string, MapTag>(StringComparer.Ordinal);
+        var cuts = s.Cuts.ToLookup(x => x.BuildingId, StringComparer.Ordinal);
+        var crowds = new Dictionary<(string Site, string Why), List<BuildingSnap>>();
+        foreach (var b in s.Buildings)
+        {
+            var own = cuts[b.Id].ToList();
+            if (Tag(b, own, s) is not { } tag) continue;
+            tags[b.Id] = new MapTag(tag.Text, tag.Tone);
+            if (Shared(b, own) is not { } why) continue;
+            if (!crowds.TryGetValue((b.Site, why), out var l)) crowds[(b.Site, why)] = l = new List<BuildingSnap>();
+            l.Add(b);
+        }
+        foreach (var ((_, why), l) in crowds)
+        {
+            if (l.Count < data.Hints.TagCrowd) continue;
+            // on the one in the middle of them; no power on a room, if there is one: that is where the crew are
+            var among = why == "power" && l.Any(b => b.Indoor) ? l.Where(b => b.Indoor).ToList() : l;
+            double x = l.Average(b => b.X), y = l.Average(b => b.Y);
+            var at = among.MinBy(b => (b.X - x) * (b.X - x) + (b.Y - y) * (b.Y - y))!;
+            foreach (var b in l) if (!focus.Contains(b.Id)) tags.Remove(b.Id);
+            if (focus.Contains(at.Id)) continue;
+            tags[at.Id] = new MapTag(Said(data.Hints.TagWords[why], ("n", l.Count.ToString(Inv)), ("pct", (l.Average(b => b.Dust) * 100).ToString("0", Inv))), why == "power" ? Tone.Warning : Tone.Notice);
+        }
+        return tags;
+    }
+
+    /// <summary>The trouble behind a building's tag, when it is one that others share: "power" (dark, or cold because its heater is), "dust". In step with Tag.</summary>
+    static string? Shared(BuildingSnap b, IReadOnlyList<CutSnap> cuts)
+    {
+        if (b.Work != null || b.Hole != null || b.Off || b.WornOut || b.OwnGrid) return null;
+        if (b.Heat is { } v && Why.Heat(b, v, null) != null)
+            return !Why.WarmingUp(b) && v.TempK < v.ComfortFloorK && v.HeaterLsW + v.HeaterComfortW < (v.HeaterLsAskW + v.HeaterComfortAskW) * 0.999 - 1 ? "power" : null;
+        if (b.Wear.Any(x => x.Broken)) return null;
+        if (cuts.Count > 0) return OfPower(cuts.FirstOrDefault(c => c.Reason != CutWhy.InputShort) ?? cuts[0]) ? "power" : null;
+        return b.Radiator is not { Capped: true } && b.Cleaning != null && !b.Wear.Any(x => x.Worn) ? "dust" : null;
+    }
+
     /// <summary>A building's tag and its tone, or null when there is nothing the player needs to see from afar.</summary>
     public static (string Text, Tone Tone)? Tag(BuildingSnap b, IReadOnlyList<CutSnap>? cuts, ColonySnapshot s)
     {

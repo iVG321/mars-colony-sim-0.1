@@ -57,24 +57,9 @@ public static partial class Deck
         var (st, placed, raising, shortNights) = (at.Stock, at.Placed, at.Raising, at.ShortNights);
         void Add(Need n)
         {
-            // a kind the tech map still locks: the button opens the map at its node instead (Tech.cs, DeckTech.cs)
-            if (n.Press is { } pr && pr.StartsWith("place:", StringComparison.Ordinal) && s.Tech is { } tm && tm.Locks.TryGetValue(pr[6..], out var lk))
-            {
-                // one step down the chain: a dark parent that is open, with a kit of its own on the pad, lights it; else the map on the node
-                // (a parent with one of its kinds already placed lights when that stands: no second one for it)
-                string? step = lk.NeedsResearch ? null : lk.DarkParents.Select(tm.Node).Where(p => p is { Stage: TechStage.Open } && !p.Kinds.Any(k => s.Buildings.Any(b => b.Kind == k.Kind && b.Work is not { Down: true })))
-                    .SelectMany(p => p!.Kinds).Select(k => k.Kind).FirstOrDefault(k => !tm.Locks.ContainsKey(k) && KitWaits(k));
-                // open but not researched: the button starts the research, or fetches the samples it waits for
-                var rn = lk.NeedsResearch ? tm.Node(lk.Node) : null;
-                var rover = rn is { Research: LabWhy.Samples } ? SurveyVehicle(s, data) : null;
-                n = step != null
-                    ? n with { Verb = $"Place {Name(step).ToLowerInvariant()} (lights {tm.Node(data.Tech.Nodes[data.Tech.NodeOf(step)].Id)?.Label})", Press = "place:" + step }
-                    : rn is { Research: LabWhy.Ok }
-                    ? n with { Verb = string.Format(Inv, "Research {0} in the lab ({1}{2})", rn.Label, Hours(rn.ResearchS), rn.Samples > 0 ? $", {Plural(rn.Samples, "sample")}" : ""), Press = "lab:node:" + rn.Id }
-                    : rover != null
-                    ? n with { Verb = $"Send the {rover.Name.ToLowerInvariant()} to survey (samples for {rn!.Label})", Press = "survey:" + rover.Id }
-                    : n with { Verb = "Tech map: " + LockShort(tm, lk), Press = "tech:" + lk.Node };
-            }
+            if (n.Steps.Count > 0) { list.Add(n); return; }   // a plan: its steps have their buttons already
+            // a kind the tech map still locks: the button opens the way to it instead
+            if (Unlock(at, n) is { } step) n = step;
             else if (WithAir(s, data, st, purse, n) is { } withAir) n = withAir; else return;     // a room fills from the tanks (DeckGas.cs)
             // the nights run short already: a goal's or a lead's building that draws power waits until there is more of it
             if (shortNights && n.Cell == "goals" && n.Press is { } gp && gp.StartsWith("place:", StringComparison.Ordinal) && data.Buildings.TryGetValue(gp[6..], out var gb)
@@ -104,9 +89,9 @@ public static partial class Deck
             string why = f.StormFloorBands.Count > 0 ? $"{string.Join(", ", f.StormFloorBands.Select(Why.Band))} cut at the floor through it; " : "";
             var tone = f.StormDeaths > 0 ? Tone.Critical : Tone.Warning;
             if (h.StormPlace.FirstOrDefault(KitWaits) is { } kind)
-                Add(Place(title, why + $"a {Name(kind).ToLowerInvariant()} kit waits on the pad: build it before the storm", tone, kind, "battery"));
+                Add(Place(title, why + $"a {Name(kind).ToLowerInvariant()} kit waits on the pad: {(storm.Phase == StormPhase.Warned ? "build it before the storm" : "it goes up once the crew can work outside")}", tone, kind, "battery") with { Of = "power" });
             else if (e != null && s.Sol + e.DropSols < storm.StartSol && Buyable(h.DepotPickStorm) is { } d)   // only a drop that beats the storm down
-                Add(Buy(title, why + $"a drop lands {SolClock(s, s.Sol + e.DropSols)}, before the storm", tone, d, "battery"));
+                Add(Buy(title, why + $"a drop lands {SolClock(s, s.Sol + e.DropSols)}, before the storm", tone, d, "battery") with { Of = "power" });
         }
 
         Tell("air");
@@ -117,11 +102,13 @@ public static partial class Deck
         // spares: a repair waits on them now, or the forecast runs them out soon
         if (e != null && e.Depot.FirstOrDefault(d => d.Item == "spares_crate") is { } crate && DepotRefusal(e, crate) == null)
         {
-            bool waiting = s.Buildings.Any(b => b.Wear.Any(w => (w.Broken || w.Worn) && w.Repair is { } j && j.SparesHereKg + j.PadSparesKg < j.SparesNeedKg - 1e-6 && j.Fetching == 0));
-            if (waiting) Add(Buy("A repair waits for spares", string.Format(Inv, "the pad has too few; a crate ({0:0} kg) lands in {1:0.0} sols", crate.Kg, e.DropSols), Tone.Warning, crate, "spares"));
+            bool waiting = RepairWaits(s);
+            if (waiting) Add(Buy("A repair waits for spares", string.Format(Inv, "the pad has too few; a crate ({0:0} kg) lands in {1:0.0} sols", crate.Kg, e.DropSols), Tone.Warning, crate, "spares") with { Of = "spares" });
             else if (f?.SparesOutAtRateSols is { } so && so < h.SparesShortSols)
-                Add(Buy(string.Format(Inv, "Spares out in ~{0:0} sols", so), string.Format(Inv, "at the present wear; a crate ({0:0} kg) lands in {1:0.0} sols", crate.Kg, e.DropSols), Tone.Notice, crate, "spares"));
+                Add(Buy(string.Format(Inv, "Spares out in ~{0:0} sols", so), string.Format(Inv, "at the present wear; a crate ({0:0} kg) lands in {1:0.0} sols", crate.Kg, e.DropSols), Tone.Notice, crate, "spares") with { Of = "spares" });
         }
+
+        Tell("spares");   // the way out of buying them, as one plan
 
         // a machine's by-product filling its stores (hints.json full_store): one row from the share on, with the button when there is
         // something to do and the reason when there is not. Its tone comes from the store's level alone, never from the machine's state
@@ -152,9 +139,9 @@ public static partial class Deck
                     string.Format(Inv, "{0:0} kg of {1} ({2:0} now)", l.Value, Why.Res(s.Labels, l.Key), st.TryGetValue(l.Key, out var x) ? x.Level : 0))));
             }
             if (offer != null)
-                Add(Place(title, $"{then}; {Say(data.Buildings[offer].Cost.KitKg > 0 ? "kit" : "materials")}", tone, offer, "industry") with { Lift = true });
+                Add(Place(title, $"{then}; {Say(data.Buildings[offer].Cost.KitKg > 0 ? "kit" : "materials")}", tone, offer, "industry") with { Lift = true, Of = "spares", As = "step", Joins = true });
             else
-                list.Add(new Need(title, (building ?? shortOf) is { } why ? $"{then}; {why}" : then, tone, "industry", null) { Lift = true });
+                list.Add(new Need(title, (building ?? shortOf) is { } why ? $"{then}; {why}" : then, tone, "industry", null) { Lift = true, Of = "spares", As = "step", Joins = true });
         }
 
         // a plant its radiator panels hold back: with none it makes nothing; with some, one more while the colony is short of power
@@ -168,7 +155,7 @@ public static partial class Deck
             var panel = kinds.LastOrDefault(d => Area(d) <= (rp.PanelsFull - rp.Panels) * Area(kinds[0]) + 1 && d.Cost.Local.All(l => st.TryGetValue(l.Key, out var x) && x.Level >= l.Value)) ?? kinds[0];
             static double Area(BuildingDef d) => d.Parts.First(p => p.Type == PartType.Heat).Get("radiator_m2", 0);
             Add(Place(string.Format(Inv, "{0}: {1} of {2} radiator panels", b.Name, rp.Panels, rp.PanelsFull),
-                string.Format(Inv, "they hold it to {0:0} of {1:0} kW", rp.AllowedW / 1000, rp.RatedW / 1000), rp.Panels == 0 ? Tone.Warning : Tone.Notice, panel.Id, "power"));
+                string.Format(Inv, "they hold it to {0:0} of {1:0} kW", rp.AllowedW / 1000, rp.RatedW / 1000), rp.Panels == 0 ? Tone.Warning : Tone.Notice, panel.Id, "power") with { Of = "power", Joins = true });
             break;
         }
 
@@ -181,7 +168,7 @@ public static partial class Deck
         {
             double inSols = ship.LandSol - s.Sol;
             Add(HomeOffer(s, f, data, st, livesHang: true).On(new Need(string.Format(Inv, "{0} lands {1} crew sol {2:0}", ship.Label, ship.Seats, ship.LandSol),
-                $"{Plural(e.BunksFree, "free bunk")}: it parks in orbit until there is room", inSols <= h.BunksLeadSols / 4 ? Tone.Warning : Tone.Notice, "crew", null)));
+                $"{Plural(e.BunksFree, "free bunk")}: it parks in orbit until there is room", inSols <= h.BunksLeadSols / 4 ? Tone.Warning : Tone.Notice, "crew", null) { Of = "bunks" }));
         }
 
         // babies: on the way, born, grown up; and one due soon with no bunk
@@ -229,7 +216,7 @@ public static partial class Deck
 
         // a power source's kit lying idle while the battery cuts anyone at night: free power
         if (!shortNights && f is { FloorHits.Count: > 0 } && PowerOffer(s, data, st) is { Press: { } pp } idle && pp.StartsWith("place:", StringComparison.Ordinal))
-            Add(new Need($"{Cap(Name(pp[6..]).ToLowerInvariant())} kit on the pad", $"the battery cuts {Why.Band(f.FloorHits[^1].Band)} at night: it does nothing until it is built", Tone.Notice, "power", null) { Press = pp, Verb = idle.Verb });
+            Add(new Need($"{Cap(Name(pp[6..]).ToLowerInvariant())} kit on the pad", $"the battery cuts {Why.Band(f.FloorHits[^1].Band)} at night: it does nothing until it is built", Tone.Notice, "power", null) { Press = pp, Verb = idle.Verb, Of = "power" });
 
         // an idle lab earns it: each experiment pays Earth's points once (tech.json), the best paid hour first
         if (purse.Unpaid is { Line: { } wanted } && Earns(s) is { } exp)
@@ -243,7 +230,7 @@ public static partial class Deck
             Add(new Need(string.Format(Inv, e!.MsHeld >= sf.Price ? "{0}: {2:0} {3} ready" : "{0}: {1:0} of {2:0} {3} saved", sf.Label, e.MsHeld, sf.Price, e.Unit),
                 e.MsHeld >= sf.Price && sf.Left <= 0 ? string.Format(Inv, "the ship of sol {0:0} brings it to the depot: keep the money for it", sf.NextSol)
                 : sf.Left > 0 ? "it waits at the depot; goals met pay for it" : string.Format(Inv, "the ship of sol {0:0} brings it to the depot; goals met pay for it", sf.NextSol), Tone.Notice, "ms", null)
-                { Verb = "See the depot", Press = "tab:earth" });
+                { Verb = "See the depot", Press = "tab:earth", Of = sf.Item.StartsWith("kit:", StringComparison.Ordinal) ? "lead:" + sf.Item[4..] : null, Joins = true });
         Tell("link");
         Tell("steel");
         Tell("shelter");

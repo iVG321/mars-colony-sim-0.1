@@ -269,12 +269,21 @@ public sealed partial class TechMap : Control
             foreach (var n in t.Nodes) at[n.Id] = RectOf(n);
             // the lanes: one per chain, from its own columns (the trunk has none)
             int k = 0;
+            var words = new List<(string Word, float X, float W)>();
             foreach (var lane in t.Nodes.Where(n => n.Chain != "trunk").GroupBy(n => n.Chain).OrderBy(g => g.Min(n => n.Slot)))
             {
                 float x0 = (float)Math.Floor(lane.Min(n => n.Slot)) * Step, x1 = ((float)Math.Ceiling(lane.Max(n => n.Slot)) + 1) * Step;
                 DrawRect(new Rect2(x0 + 1, 0, x1 - x0 - 2, Size.Y - KeyH), new Color(1, 1, 1, k++ % 2 == 0 ? 0.030f : 0.014f));
                 string word = Deck.ChainWord(lane.Key).ToUpperInvariant();
-                MetalPaint.Text(this, MetalPaint.Caps, new Vector2((x0 + x1 - MetalPaint.Width(MetalPaint.Caps, word, 12)) / 2, 17), word, 12, MetalPaint.InkFaint);
+                float w = MetalPaint.Width(MetalPaint.Caps, word, 12);
+                words.Add((word, lane.GroupBy(n => at[n.Id].GetCenter().X).OrderByDescending(g => g.Count()).First().Key - w / 2, w));   // over the column with most of its nodes
+            }
+            // a lane can lie across another's: no word over the one before it
+            float free = 0;
+            foreach (var (word, x, w) in words.OrderBy(x => x.X))
+            {
+                MetalPaint.Text(this, MetalPaint.Caps, new Vector2(Math.Max(free, x), 17), word, 12, MetalPaint.InkFaint);
+                free = Math.Max(free, x) + w + 14;
             }
             string? focus = _over ?? _m._picked;
             // every line faint, then the one node's own on top
