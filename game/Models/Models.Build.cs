@@ -11,7 +11,7 @@ public static partial class Models
         FoodLed = new(0.92f, 0.30f, 0.78f);
     private static readonly Color OutBlade = new(0.93f, 0.93f, 0.91f), OutOrange = new(0.95f, 0.53f, 0.14f);
     private static readonly Color CgWhite = new(0.88f, 0.87f, 0.84f), CgRib = new(0.78f, 0.77f, 0.74f), CgFrame = new(0.3f, 0.31f, 0.33f),
-        CgOrange = new(0.93f, 0.48f, 0.14f), CgLabel = new(0.95f, 0.95f, 0.93f), PadDeck = new(0.47f, 0.41f, 0.36f), PadPaint = new(0.95f, 0.80f, 0.25f);
+        CgOrange = new(0.93f, 0.48f, 0.14f), CgLabel = new(0.95f, 0.95f, 0.93f), CgSteel = new(0.56f, 0.56f, 0.55f), PadDeck = new(0.47f, 0.41f, 0.36f), PadPaint = new(0.95f, 0.80f, 0.25f);
 
     // ---- the grow module ------------------------------------------------------------------------------------------------------------------
 
@@ -163,27 +163,36 @@ public static partial class Models
     public static ArrayMesh Crate()
     {
         if (_crate != null) return _crate;
-        const float W = 0.9f, H = 0.75f, D = 0.9f, E = 0.05f;
+        // a flight case: a ribbed tub and its lid, corner castings to stack and lash it by, clips along the seam, slots for a fork under it
+        const float W = 0.92f, H = 0.75f, D = 0.92f, Seam = 0.20f;
         var parts = new List<(Mesh, Transform3D, Color)>();
-        void Box(Vector3 size, Vector3 at, Color c) => parts.Add((new BoxMesh { Size = size }, new Transform3D(Basis.Identity, at + new Vector3(0, H / 2, 0)), c));
-        Box(new Vector3(W - 0.02f, H - 0.02f, D - 0.02f), Vector3.Zero, CgWhite);
-        foreach (float y in new[] { -H / 2 + E / 2, H / 2 - E / 2 })
+        void Box(float x, float y, float z, float ax, float ay, float az, Color c) => parts.Add((new BoxMesh { Size = new Vector3(x, y, z) }, new Transform3D(Basis.Identity, new Vector3(ax, ay, az)), c));
+        Box(W - 0.05f, H - Seam - 0.09f, D - 0.05f, 0, 0.07f + (H - Seam - 0.09f) / 2, 0, CgWhite);       // the tub
+        Box(W - 0.03f, Seam - 0.02f, D - 0.03f, 0, H - Seam / 2, 0, CgWhite.Lightened(0.15f));               // the lid
+        Box(W - 0.09f, 0.03f, D - 0.09f, 0, H - Seam - 0.005f, 0, CgFrame);                                    // the seal between them
+        Box(W - 0.26f, 0.012f, D - 0.26f, 0, H + 0.002f, 0, CgRib);                                             // a tread plate on top, its label
+        Box(0.34f, 0.006f, 0.20f, -0.08f, H + 0.010f, 0.12f, CgLabel);
+        Box(0.10f, 0.007f, 0.20f, 0.17f, H + 0.010f, 0.12f, CgOrange);
+        foreach (float s in Sides)
         {
-            Box(new Vector3(W, E, E), new Vector3(0, y, -D / 2 + E / 2), CgFrame);
-            Box(new Vector3(W, E, E), new Vector3(0, y, D / 2 - E / 2), CgFrame);
-            Box(new Vector3(E, E, D), new Vector3(-W / 2 + E / 2, y, 0), CgFrame);
-            Box(new Vector3(E, E, D), new Vector3(W / 2 - E / 2, y, 0), CgFrame);
+            Box(W - 0.10f, 0.07f, 0.14f, 0, 0.035f, s * (D / 2 - 0.09f), CgFrame);                             // skids, the fork's slots between them
+            foreach (float t in Sides)
+            {
+                Box(0.10f, 0.10f, 0.10f, s * (W / 2 - 0.05f), 0.05f, t * (D / 2 - 0.05f), CgFrame);
+                Box(0.10f, 0.08f, 0.10f, s * (W / 2 - 0.05f), H - 0.035f, t * (D / 2 - 0.05f), CgFrame);
+                Box(0.055f, H - 0.14f, 0.055f, s * (W / 2 - 0.03f), H / 2, t * (D / 2 - 0.03f), CgFrame);      // the posts
+            }
         }
-        foreach (float x in new[] { -W / 2 + E / 2, W / 2 - E / 2 })
-            foreach (float z in new[] { -D / 2 + E / 2, D / 2 - E / 2 })
-                Box(new Vector3(E, H, E), new Vector3(x, 0, z), CgFrame);
-        for (int i = -1; i <= 1; i++)
+        for (int face = 0; face < 4; face++)
         {
-            Box(new Vector3(0.035f, H - 0.12f, D + 0.006f), new Vector3(i * 0.22f, 0, 0), CgRib);
-            Box(new Vector3(W + 0.006f, H - 0.12f, 0.035f), new Vector3(0, 0, i * 0.22f), CgRib);
+            var turn = new Basis(Vector3.Up, face * Mathf.Pi / 2);
+            void On(float x, float y, float deep, float ax, float ay, float outM, Color c) => parts.Add((new BoxMesh { Size = new Vector3(x, y, deep) }, new Transform3D(turn, turn * new Vector3(ax, ay, W / 2 - 0.025f + outM)), c));
+            for (int i = -2; i <= 2; i++) On(0.05f, H - Seam - 0.15f, 0.025f, i * 0.155f, 0.09f + (H - Seam - 0.09f) / 2, 0.005f, CgRib);
+            On(W - 0.12f, 0.085f, 0.008f, 0, 0.36f, 0.018f, CgOrange);
+            foreach (float s in Sides) { On(0.07f, 0.11f, 0.03f, s * 0.24f, H - Seam, 0.015f, CgSteel); On(0.05f, 0.03f, 0.04f, s * 0.24f, H - Seam + 0.05f, 0.018f, CgFrame); }
+            if (face % 2 == 0) { On(0.22f, 0.03f, 0.03f, 0, 0.22f, 0.035f, CgFrame); foreach (float s in Sides) On(0.03f, 0.06f, 0.04f, s * 0.10f, 0.235f, 0.02f, CgFrame); }   // a handle at each end
+            else On(0.24f, 0.15f, 0.008f, 0.12f, 0.20f, 0.018f, CgLabel);
         }
-        Box(new Vector3(W + 0.012f, 0.09f, D + 0.012f), new Vector3(0, 0.1f, 0), CgOrange);
-        Box(new Vector3(0.4f, 0.008f, 0.24f), new Vector3(0, H / 2 + 0.003f, 0), CgLabel);
         return _crate = MeshMerge.Build(parts);
     }
 

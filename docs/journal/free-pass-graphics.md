@@ -150,3 +150,17 @@ Side by side with `docs/art-target/` the worst gap was indoors: blank boxes, and
 - **Boot prints** multiply the ground, as wheel tracks do, once per spot (stencil 8). Lit prints glowed in the solar panels' shadow (Ivo, 12-22).
 - To look at a stage: `--thumb crew_quarters@25`, or `thumb:KIND@50` in a `--press` script.
 - Cost at sol 300, same view: 1.05 million triangles seen (was 0.99), shadows the same, no more draws. Not timed on a real card yet.
+
+## Closer to the paintings, step 2: rovers, crates, machines
+
+- **The kit's sheet metal** (`Models.Kit.cs`): the coloured stripes that ran round everything read as toy plastic. A hull is now plain sheets
+  between dark frames (`HullFrames`), with a slim band in its category's colour, framed windows, and something on its roof (`RoofGear`).
+- **Rovers** (`Models.Rovers.cs`): one form per rover in the data, built from its size. Suspension arms, cleated wheels that turn with the
+  distance driven, guard plates, lamps, and suited people in the seats. The load is drawn on the bed: soil, a water bladder or crates.
+- **Machines** (`Models.Works.cs`): digger, smelter, polymer plant, press, recycler, ice drill, melter, tanks, soil oven, metal shop, oxygen units and
+  the solar tile stand on steel beds with tanks, pipes, louvres and hoppers. The helpers (`Bed`, `Pipe`, `Tank`, `Louvres` ...) are there for the next one.
+- **Buried homes**: one smooth heap of soil with a lit door in it, instead of stacked slabs.
+- **Roofs off**: the crew quarters' front hatch stayed up and hung in the air like a wheel (playtest, 12-23). It goes with the roof now, and a
+  low-walled landing shows the way in. Anything taller than a cut wall has to be marked `roof: true`.
+- Every menu picture was taken again from these models.
+- Still plain: dig site, storage yard, slag heap, the ice pipeline's pump house.

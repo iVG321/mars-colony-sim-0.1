@@ -133,25 +133,51 @@ public static partial class Models
         const float tilt = 25f, low = 0.5f;
         var (across, slope) = PanelSize(w, d, tilt);
         int nx = Math.Max(2, (int)Mathf.Round(across / 0.42f)), nz = Math.Max(3, (int)Mathf.Round(slope / 0.42f));
-        var table = SolarTable(p, 0, 0, across, slope, tilt, low, nx, nz, 0.025f, 0.05f, 0.05f, s.EarthCell, s.EarthBack, s.Alu);
-        // the legs: a short pair near the low edge, a tall pair near the high edge, a brace along each side, small foot pads
-        float u = slope / 2 - 0.35f;
-        foreach (float x in new[] { -across / 2 + 0.18f, across / 2 - 0.18f })
+        var f = ViewStyle.HullFrame;
+        var table = SolarTable(p, 0, 0, across, slope, tilt, low, nx, nz, 0.02f, 0.05f, 0.05f, s.EarthCell, s.EarthBack, s.Alu);
+        void On(float x, float u, float y, float sx, float sy, float sz, Color c) => p.Box(new Vector3(sx, sy, sz), table * new Transform3D(Basis.Identity, new Vector3(x, y, -u)), c);
+        // modules bolted side by side: a rail between them, a clamp at every joint
+        int rows = Math.Max(2, (int)Mathf.Round(slope / 1.6f));
+        for (int i = 1; i < rows; i++)
         {
-            foreach (float uu in new[] { -u, u })
-            {
-                var top = Under(table, x, uu);
-                p.Cyl(0.035f, top.Y, new Vector3(x, top.Y / 2, top.Z), s.Alu);
-                p.Box(new Vector3(0.18f, 0.04f, 0.18f), new Vector3(x, 0.02f, top.Z), s.Pad);
-            }
-            var foot = new Vector3(x, 0.05f, Under(table, x, -u).Z);
-            p.Strut(foot, Under(table, x, u), 0.02f, s.Alu);
+            float u = -slope / 2 + slope * i / rows;
+            On(0, u, 0.022f, across, 0.045f, 0.07f, s.Alu);
+            foreach (float x in Sides) On(x * (across / 2 - 0.03f), u, 0.03f, 0.10f, 0.06f, 0.14f, f);
         }
-        // the junction box on the east low leg, its cable down and away north along the ground
+        foreach (float x in Sides) foreach (float e in Sides) On(x * (across / 2 - 0.04f), e * (slope / 2 - 0.04f), 0.02f, 0.13f, 0.08f, 0.13f, f);   // corner castings
+        On(-across / 2 + 0.16f, -slope / 2 - 0.012f, 0.01f, 0.18f, 0.05f, 0.02f, ViewStyle.HullBand);
+        // the frame under it: two rafters, a cross tube, an A-frame a side on a ground beam, feet with their pegs
+        float hi = slope / 2 - 0.35f;
+        foreach (float x in Sides)
+        {
+            float px = x * (across / 2 - 0.20f);
+            On(px, 0, -0.07f, 0.08f, 0.10f, slope - 0.2f, f);
+            Vector3 a = Under(table, px, -hi) - new Vector3(0, 0.08f, 0), b = Under(table, px, hi) - new Vector3(0, 0.08f, 0);
+            Beam(new Vector3(px, 0.08f, a.Z), a, 0.09f);
+            Beam(new Vector3(px, 0.08f, b.Z), b, 0.09f);
+            Beam(new Vector3(px, 0.10f, a.Z + (b.Z - a.Z) * 0.45f), b.Lerp(a, 0.32f), 0.06f);
+            p.Box(new Vector3(0.10f, 0.08f, a.Z - b.Z + 0.3f), new Vector3(px, 0.05f, (a.Z + b.Z) / 2), f);
+            foreach (float z in new[] { a.Z, b.Z })
+            {
+                p.Box(new Vector3(0.30f, 0.03f, 0.30f), new Vector3(px, 0.015f, z), s.Alu.Darkened(0.3f));
+                foreach (float k in Sides) p.Cyl(0.018f, 0.09f, new Vector3(px + k * 0.11f, 0.05f, z + 0.1f), s.Box);
+            }
+        }
+        var back = Under(table, 0, hi) - new Vector3(0, 0.10f, 0);
+        Beam(new Vector3(-across / 2 + 0.2f, back.Y, back.Z), new Vector3(across / 2 - 0.2f, back.Y, back.Z), 0.07f);
+        Beam(new Vector3(-across / 2 + 0.2f, 0.12f, back.Z), new Vector3(across / 2 - 0.2f, back.Y - 0.1f, back.Z), 0.04f);
+        void Beam(Vector3 from, Vector3 to, float thick)
+        {
+            var dir = to - from;
+            p.Box(new Vector3(thick, dir.Length(), thick), new Transform3D(new Basis(new Quaternion(Vector3.Up, dir.Normalized())), (from + to) / 2), f);
+        }
+        // the power box on the east leg: a white case with a dark lid and an orange tag, its conduit down and away north along the ground
         var jb = EarthJunction(w, d);
-        p.Box(new Vector3(0.12f, 0.18f, 0.1f), jb, s.Box);
-        p.Cyl(0.015f, jb.Y, new Vector3(jb.X, jb.Y / 2, jb.Z), s.Cable);
-        p.Box(new Vector3(0.03f, 0.03f, jb.Z + d / 2 - 0.05f), new Vector3(jb.X, 0.015f, (jb.Z - d / 2 + 0.05f) / 2), s.Cable);
+        p.Box(new Vector3(0.20f, 0.30f, 0.16f), jb, ViewStyle.HullWhite);
+        p.Box(new Vector3(0.22f, 0.04f, 0.18f), jb + new Vector3(0, 0.16f, 0), f);
+        p.Box(new Vector3(0.08f, 0.06f, 0.01f), jb + new Vector3(0, 0.04f, 0.082f), ViewStyle.HullBand);
+        p.Cyl(0.022f, jb.Y, new Vector3(jb.X, jb.Y / 2, jb.Z), s.Cable);
+        p.Box(new Vector3(0.05f, 0.04f, jb.Z + d / 2 - 0.05f), new Vector3(jb.X, 0.02f, (jb.Z - d / 2 + 0.05f) / 2), s.Cable);
     }
 
     private static void RegolithPanel(SolarParts p, float w, float d)
@@ -257,7 +283,7 @@ public static partial class Models
 
     private static Vector3 SolarLedAt(SolarForm form, float w, float d) => form switch
     {
-        SolarForm.Earth => EarthJunction(w, d) + new Vector3(0, 0.04f, 0.06f),
+        SolarForm.Earth => EarthJunction(w, d) + new Vector3(0, -0.06f, 0.085f),
         SolarForm.Regolith => RegolithJunction(w, d) + new Vector3(0, 0.05f, 0.07f),
         _ => new Vector3(-w / 2 + 1.2f, 1.2f, 1.82f),
     };

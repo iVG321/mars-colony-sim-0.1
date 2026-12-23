@@ -75,7 +75,7 @@ public sealed partial class VehicleLayer : Node3D
     {
         foreach (var v in s.Vehicles)
         {
-            if (!_bodies.TryGetValue(v.Id, out var b)) { b = Build(v); _bodies[v.Id] = b; }
+            if (!_bodies.TryGetValue(v.Id, out var b)) { b = Build(v); AddChild(b.Body); _bodies[v.Id] = b; }
             b.Body.Transform = WorldOf(v, t);
             b.Driver.Visible = v.Aboard && !s.Sites.Any(x => x.State == SiteState.Working && x.VehicleId == v.Id);
             for (int q = 1; q < v.Seats && !v.Cabin; q++) if (b.Body.GetNodeOrNull<Node3D>($"rider{q}") is { } r) r.Visible = b.Driver.Visible && q <= v.Riders.Length;
@@ -107,6 +107,7 @@ public sealed partial class VehicleLayer : Node3D
             _beams.SetInstanceColor(beams++, Models.ViewStyle.LampPool with { A = 1.6f });
         }
         _beams.VisibleInstanceCount = beams;
+        DrawWheels(s);
         DrawTracks(s);
         var sel = picked != null ? s.Vehicles.FirstOrDefault(v => v.Id == picked) : null;
         DrawLeg(sel);
@@ -124,176 +125,102 @@ public sealed partial class VehicleLayer : Node3D
             HasSeat = def.Seat != null, Seats = def.Seats, Blade = def.Blade != null, Cabin = def.HasCabin, Radar = def.Sensor("ground_radar")?.Get("strip_m", 0) ?? 0,
             LengthM = def.FootprintD, WidthM = def.FootprintW, CargoCapKg = def.Cargo?.Get("capacity_kg", 0) ?? 0,
         };
-        var (root, driver, load, tank) = Build(v);
-        driver.Visible = false;
-        RemoveChild(root);
+        var (root, _, _, _) = Build(v);
+        var model = Models.Models.Rover(FormOf(v));
+        foreach (var w in model.Wheels) root.AddChild(new MeshInstance3D { Mesh = Models.Models.RoverWheel(model.WheelR), Position = w, MaterialOverride = BuildingLayer.VertexMaterial() });
         return root;
     }
 
-    /// <summary>A rover from its size and abilities: a chassis on six wheels, a battery deck, a seat with a roll bar, a radar mast if it has one.</summary>
-    (Node3D, Node3D, Node3D?, Node3D?) Build(VehicleSnap v)
+    static Models.Models.RoverForm FormOf(VehicleSnap v) => new((float)Math.Max(1.5, v.LengthM), (float)Math.Max(1.2, v.WidthM), v.HasSeat ? Math.Max(1, v.Seats) : 0, v.Cabin, v.Blade, v.Radar > 0, v.CargoCapKg > 0, TowGapM, TrailerM);
+
+    static StandardMaterial3D? s_lamps;
+
+    /// <summary>A rover's nodes: its body and lamps (Models.Rover), whoever sits in it, and what lies in its trailer. The wheels are drawn apart.</summary>
+    static (Node3D, Node3D, Node3D?, Node3D?) Build(VehicleSnap v)
     {
-        float L = (float)Math.Max(1.5, v.LengthM), W = (float)Math.Max(1.2, v.WidthM);
+        var model = Models.Models.Rover(FormOf(v));
         var root = new Node3D { Name = v.Id };
-        var chassis = new StandardMaterial3D { AlbedoColor = new Color(0.78f, 0.76f, 0.72f), Roughness = 0.7f };
-        var dark = new StandardMaterial3D { AlbedoColor = new Color(0.12f, 0.12f, 0.13f), Roughness = 0.9f };
-        var panel = new StandardMaterial3D { AlbedoColor = new Color(0.10f, 0.16f, 0.32f), Roughness = 0.3f, Metallic = 0.4f };
-        var accent = new StandardMaterial3D { AlbedoColor = new Color(0.95f, 0.45f, 0.15f), Roughness = 0.6f };
-        float wheelR = Math.Clamp(W * 0.18f, 0.28f, 0.45f);
-        float deckY = wheelR * 1.6f;
-        root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(L * 0.92f, 0.22f, W * 0.78f) }, Position = new Vector3(0, deckY, 0), MaterialOverride = chassis });
-        // the battery deck under a solar skin, the back two thirds
-        root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(L * 0.5f, 0.28f, W * 0.7f) }, Position = new Vector3(-L * 0.18f, deckY + 0.25f, 0), MaterialOverride = chassis });
-        root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(L * 0.48f, 0.03f, W * 0.66f) }, Position = new Vector3(-L * 0.18f, deckY + 0.41f, 0), MaterialOverride = panel });
-        void Part(Mesh mesh, Vector3 at, StandardMaterial3D mat, Vector3 turn = default) =>
-            root.AddChild(new MeshInstance3D { Mesh = mesh, Position = at, RotationDegrees = turn, MaterialOverride = mat });
-        void Block(float x, float y, float z, Vector3 at, StandardMaterial3D mat, Vector3 turn = default) => Part(new BoxMesh { Size = new Vector3(x, y, z) }, at, mat, turn);
-        void Rod(float radius, Vector3 from, Vector3 to, StandardMaterial3D mat)
+        root.AddChild(new MeshInstance3D { Mesh = model.Body, MaterialOverride = BuildingLayer.VertexMaterial() });
+        s_lamps ??= new StandardMaterial3D { AlbedoColor = new Color(1f, 0.95f, 0.85f), EmissionEnabled = true, Emission = new Color(1f, 0.92f, 0.76f), EmissionEnergyMultiplier = 2.2f };
+        root.AddChild(new MeshInstance3D { Mesh = model.Lamps, MaterialOverride = s_lamps, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        // the people aboard, in their suits, each in a seat: the driver first
+        var driver = new Node3D { Visible = false };
+        for (int q = 0; q < model.Seats.Count; q++)
         {
-            var d = to - from;
-            root.AddChild(new MeshInstance3D
-            {
-                Mesh = new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = d.Length(), RadialSegments = 8 },
-                Transform = new Transform3D(new Basis(new Quaternion(Vector3.Up, d.Normalized())), (from + to) / 2), MaterialOverride = mat,
-            });
+            var who = q == 0 ? driver : new Node3D { Name = $"rider{q}", Visible = false };
+            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = Models.Models.CrewFigure(suit: true, detail: true), InstanceCount = 1 };
+            mm.SetInstanceTransform(0, new Transform3D(new Basis(Vector3.Up, Mathf.Pi / 2), model.Seats[q]));
+            mm.SetInstanceColor(0, Models.ViewStyle.SuitBand[(v.Id.Length + q * 3) % Models.ViewStyle.SuitBand.Length]);
+            mm.SetInstanceCustomData(0, new Color(0, 2, 0, 0.13f + 0.21f * q));   // seated (crew.gdshader)
+            who.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = CrewLayer.Figure(suit: true, detail: true) });
+            root.AddChild(who);
         }
-        var metal = new StandardMaterial3D { AlbedoColor = new Color(0.46f, 0.45f, 0.44f), Roughness = 0.6f, Metallic = 0.3f };
-        // six wheels (an axle at each end and the middle): a drum with cleats, a bare hub, hung on a rocker arm each side under a mudguard
-        foreach (float side in new[] { -1f, 1f })
-        {
-            float wz = side * (W / 2 - 0.11f), hub = side * (W / 2 + 0.01f), arm = side * (W * 0.39f - 0.04f);
-            foreach (float fx in new[] { -0.36f, 0f, 0.36f })
-            {
-                var c = new Vector3(L * fx, wheelR, wz);
-                Part(new CylinderMesh { TopRadius = wheelR - 0.025f, BottomRadius = wheelR - 0.025f, Height = 0.24f, RadialSegments = 20 }, c, dark, new Vector3(90, 0, 0));
-                Part(new CylinderMesh { TopRadius = wheelR * 0.5f, BottomRadius = wheelR * 0.58f, Height = 0.03f, RadialSegments = 12 }, c with { Z = hub }, metal, new Vector3(side * 90, 0, 0));
-                for (int k = 0; k < 12; k++)
-                {
-                    float t = Mathf.Tau * k / 12;
-                    Block(0.045f, 0.05f, 0.25f, c + new Vector3(Mathf.Cos(t), Mathf.Sin(t), 0) * (wheelR - 0.02f), dark, new Vector3(0, 0, Mathf.RadToDeg(t)));
-                }
-                Block(wheelR * 1.5f, 0.03f, 0.3f, new Vector3(c.X, wheelR * 2 + 0.1f, wz), chassis);
-            }
-            Rod(0.045f, new Vector3(-L * 0.36f, wheelR, arm), new Vector3(-L * 0.18f, deckY - 0.02f, arm), metal);
-            Rod(0.045f, new Vector3(-L * 0.18f, deckY - 0.02f, arm), new Vector3(0, wheelR, arm), metal);
-            Rod(0.045f, new Vector3(0.1f, deckY - 0.04f, arm), new Vector3(L * 0.36f, wheelR, arm), metal);
-        }
-        // the seat at the front with a roll bar, a stripe along the side; with no seat, a lidar mast and a pair of eyes where the driver would be
-        if (!v.HasSeat)
-        {
-            root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.5f, 0.35f, W * 0.6f) }, Position = new Vector3(L * 0.26f, deckY + 0.28f, 0), MaterialOverride = dark });
-            root.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.06f, Height = 0.9f }, Position = new Vector3(L * 0.2f, deckY + 0.85f, 0), MaterialOverride = chassis });
-            root.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.17f, BottomRadius = 0.17f, Height = 0.16f, RadialSegments = 16 }, Position = new Vector3(L * 0.2f, deckY + 1.38f, 0), MaterialOverride = accent });
-            var eye = new StandardMaterial3D { AlbedoColor = new Color(0.5f, 0.85f, 1f), EmissionEnabled = true, Emission = new Color(0.5f, 0.85f, 1f), EmissionEnergyMultiplier = 1.5f };
-            foreach (float side in new[] { -1f, 1f })
-                root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.05f, 0.09f, 0.22f) }, Position = new Vector3(L * 0.26f + 0.26f, deckY + 0.32f, side * W * 0.2f), MaterialOverride = eye });
-        }
-        else
-        {
-            // two seats, a console between the driver and the nose, and the roll cage over them
-            foreach (float side in new[] { -1f, 1f })
-            {
-                Block(0.48f, 0.12f, 0.46f, new Vector3(L * 0.2f, deckY + 0.3f, side * W * 0.18f), dark);
-                Block(0.1f, 0.62f, 0.44f, new Vector3(L * 0.2f - 0.26f, deckY + 0.6f, side * W * 0.18f), dark, new Vector3(0, 0, 8));
-                Rod(0.035f, new Vector3(L * 0.07f, deckY + 0.1f, side * W * 0.36f), new Vector3(L * 0.08f, deckY + 1.6f, side * W * 0.31f), accent);
-                Rod(0.03f, new Vector3(L * 0.08f, deckY + 1.6f, side * W * 0.31f), new Vector3(L * 0.33f, deckY + 1.5f, side * W * 0.31f), accent);
-                Rod(0.03f, new Vector3(L * 0.33f, deckY + 1.5f, side * W * 0.31f), new Vector3(L * 0.42f, deckY + 0.1f, side * W * 0.35f), accent);
-            }
-            Rod(0.035f, new Vector3(L * 0.08f, deckY + 1.6f, -W * 0.31f), new Vector3(L * 0.08f, deckY + 1.6f, W * 0.31f), accent);
-            Rod(0.03f, new Vector3(L * 0.33f, deckY + 1.5f, -W * 0.31f), new Vector3(L * 0.33f, deckY + 1.5f, W * 0.31f), accent);
-            Block(0.16f, 0.34f, W * 0.6f, new Vector3(L * 0.39f, deckY + 0.28f, 0), chassis, new Vector3(0, 0, 14));
-            Block(0.02f, 0.2f, 0.3f, new Vector3(L * 0.39f - 0.12f, deckY + 0.36f, W * 0.18f), panel, new Vector3(0, 0, 14));
-        }
-        root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(L * 0.9f, 0.06f, 0.02f) }, Position = new Vector3(0, deckY + 0.02f, W * 0.39f + 0.01f), MaterialOverride = accent });
-        // the stripe on its other side, a tool case and a jerrican by the deck, and the dish that talks to the base
-        Block(L * 0.9f, 0.06f, 0.02f, new Vector3(0, deckY + 0.02f, -W * 0.39f - 0.01f), accent);
-        Block(0.55f, 0.24f, 0.3f, new Vector3(-L * 0.3f, deckY + 0.54f, W * 0.2f), metal);
-        Block(0.2f, 0.36f, 0.28f, new Vector3(-L * 0.46f - 0.08f, deckY + 0.26f, W * 0.24f), accent);
-        Rod(0.025f, new Vector3(-L * 0.4f, deckY + 0.4f, W * 0.05f), new Vector3(-L * 0.4f, deckY + 0.95f, W * 0.05f), metal);
-        Part(new CylinderMesh { TopRadius = 0.24f, BottomRadius = 0.05f, Height = 0.1f, RadialSegments = 16 }, new Vector3(-L * 0.4f, deckY + 1.0f, W * 0.05f), chassis, new Vector3(38, 0, 20));
-        // headlights, a pair low on the nose
-        var lens = new StandardMaterial3D { AlbedoColor = new Color(1f, 0.95f, 0.85f), EmissionEnabled = true, Emission = new Color(1f, 0.92f, 0.76f), EmissionEnergyMultiplier = 2.2f };
-        foreach (float side in new[] { -1f, 1f })
-            root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.05f, 0.11f, 0.2f) }, Position = new Vector3(L * 0.46f + 0.03f, deckY + 0.03f, side * W * 0.28f), MaterialOverride = lens });
-        if (v.Radar > 0)
-        {
-            // a ground radar at the back, low over the ground, on a short mast (RIMFAX sits under Perseverance's rear)
-            root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.35f, 0.12f, W * 0.5f) }, Position = new Vector3(-L * 0.5f, deckY - 0.12f, 0), MaterialOverride = accent });
-            root.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.03f, BottomRadius = 0.04f, Height = 1.4f }, Position = new Vector3(-L * 0.38f, deckY + 0.9f, -W * 0.25f), MaterialOverride = dark });
-            root.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.12f, Height = 0.24f }, Position = new Vector3(-L * 0.38f, deckY + 1.6f, -W * 0.25f), MaterialOverride = accent });
-        }
-        // the driver: a suited figure in the seat, shown while someone is aboard
-        var driver = new Node3D();
-        var suit = new StandardMaterial3D { AlbedoColor = new Color(0.93f, 0.92f, 0.88f), Roughness = 0.6f };
-        driver.AddChild(new MeshInstance3D { Mesh = new CapsuleMesh { Radius = 0.2f, Height = 0.8f }, Position = new Vector3(L * 0.2f, deckY + 0.85f, W * 0.18f), MaterialOverride = suit });
-        driver.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.17f, Height = 0.34f }, Position = new Vector3(L * 0.2f, deckY + 1.35f, W * 0.18f), MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.85f, 0.6f, 0.2f), Metallic = 0.7f, Roughness = 0.2f } });
-        if (v.Blade)
-        {
-            // the blade across the nose on two arms
-            var steel = new StandardMaterial3D { AlbedoColor = new Color(0.55f, 0.53f, 0.50f), Roughness = 0.4f, Metallic = 0.5f };
-            root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.12f, 0.7f, W * 1.12f) }, Position = new Vector3(L * 0.5f + 0.45f, 0.42f, 0), RotationDegrees = new Vector3(0, 0, 12), MaterialOverride = steel });
-            foreach (float side in new[] { -1f, 1f })
-                root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(1.0f, 0.1f, 0.12f) }, Position = new Vector3(L * 0.5f, 0.45f, side * W * 0.28f), MaterialOverride = accent });
-        }
-        if (v.Cabin)
-        {
-            // a closed cabin over the front two thirds: a pale hull with a dark window band
-            var glass = new StandardMaterial3D { AlbedoColor = new Color(0.10f, 0.16f, 0.20f), Roughness = 0.1f, Metallic = 0.3f };
-            root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(L * 0.72f, 1.5f, W * 0.8f) }, Position = new Vector3(L * 0.1f, deckY + 0.86f, 0), MaterialOverride = suit });
-            root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(L * 0.5f, 0.5f, W * 0.83f) }, Position = new Vector3(L * 0.22f, deckY + 1.15f, 0), MaterialOverride = glass });
-            root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.6f, W * 0.66f) }, Position = new Vector3(L * 0.46f + 0.02f, deckY + 1.12f, 0), MaterialOverride = glass });
-            root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(L * 0.74f, 0.08f, W * 0.84f) }, Position = new Vector3(L * 0.1f, deckY + 1.64f, 0), MaterialOverride = accent });
-        }
-        // riders: as many suited figures behind the driver as are aboard
-        for (int q = 1; q < v.Seats && !v.Cabin; q++)
-        {
-            var rider = new Node3D { Name = $"rider{q}", Visible = false, Position = new Vector3(q >= 2 ? -L * 0.26f : 0, 0, q % 2 == 1 ? -W * 0.36f : 0) };
-            rider.AddChild(new MeshInstance3D { Mesh = new CapsuleMesh { Radius = 0.2f, Height = 0.8f }, Position = new Vector3(L * 0.2f, deckY + 0.85f, W * 0.18f), MaterialOverride = suit });
-            rider.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.17f, Height = 0.34f }, Position = new Vector3(L * 0.2f, deckY + 1.35f, W * 0.18f), MaterialOverride = accent });
-            root.AddChild(rider);
-        }
-        root.AddChild(driver);
+        if (model.Seats.Count == 0) root.AddChild(driver);
         Node3D? load = null, tank = null;
         if (v.CargoCapKg > 0)
         {
-            // a cargo part: a two-wheel tipping trailer on a tow bar behind, its load a heap that grows with the cargo
-            float tl = TrailerM, tw = W * 0.92f, tx = -L / 2 - TowGapM - tl / 2, tY = wheelR * 1.5f;
-            root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.9f, 0.08f, 0.1f) }, Position = new Vector3(-L / 2 - 0.35f, deckY - 0.05f, 0), MaterialOverride = dark });
-            root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(tl, 0.1f, tw) }, Position = new Vector3(tx, tY, 0), MaterialOverride = chassis });
-            foreach (float side in new[] { -1f, 1f })
+            float tl = model.LoadM.X, tw = model.LoadM.Y;
+            var soil = new Color(0.46f, 0.30f, 0.20f, Models.HullLook.Soil);
+            // a heap that grows with the cargo, uneven, with clods in it
+            var heap = new List<(Mesh, Transform3D, Color)> { (new BoxMesh { Size = new Vector3(tl, 0.40f, tw) }, new Transform3D(Basis.Identity, new Vector3(0, 0.20f, 0)), soil) };
+            void Cone(float x, float z, float r, float h) => heap.Add((new CylinderMesh { TopRadius = r * 0.12f, BottomRadius = r, Height = h, RadialSegments = 11, Rings = 1 }, new Transform3D(new Basis(Vector3.Up, x * 5), new Vector3(x, 0.38f + h / 2, z)), soil));
+            Cone(-tl * 0.18f, 0.05f, tw * 0.52f, 0.42f); Cone(tl * 0.22f, -0.10f, tw * 0.46f, 0.32f); Cone(tl * 0.02f, tw * 0.18f, tw * 0.34f, 0.26f);
+            for (int k = 0; k < 14; k++)
             {
-                root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(tl, 0.5f, 0.06f) }, Position = new Vector3(tx, tY + 0.3f, side * (tw / 2 - 0.03f)), MaterialOverride = chassis });
-                root.AddChild(new MeshInstance3D
-                {
-                    Mesh = new CylinderMesh { TopRadius = wheelR, BottomRadius = wheelR, Height = 0.22f, RadialSegments = 14 },
-                    Position = new Vector3(tx, wheelR, side * (tw / 2 + 0.12f)), RotationDegrees = new Vector3(90, 0, 0), MaterialOverride = dark,
-                });
+                float x = Mathf.Sin(k * 2.4f) * tl * 0.40f, z = Mathf.Cos(k * 3.7f) * tw * 0.38f, d = 0.07f + 0.05f * (k % 3);
+                heap.Add((new BoxMesh { Size = new Vector3(d, d * 0.8f, d * 1.1f) }, new Transform3D(Basis.FromEuler(new Vector3(k, k * 2, k * 3)), new Vector3(x, 0.43f, z)), soil));
             }
-            foreach (float end in new[] { -1f, 1f })
-                root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.5f, tw) }, Position = new Vector3(tx + end * (tl / 2 - 0.03f), tY + 0.3f, 0), MaterialOverride = accent });
-            load = new Node3D { Position = new Vector3(tx, tY + 0.05f, 0) };
-            var soil = new StandardMaterial3D { AlbedoColor = new Color(0.46f, 0.34f, 0.27f), Roughness = 1f };
-            load.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(tl - 0.2f, 0.45f, tw - 0.2f) }, Position = new Vector3(0, 0.22f, 0), MaterialOverride = soil });
-            load.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.9f, Height = 0.35f, RadialSegments = 12 }, Position = new Vector3(0, 0.62f, 0), MaterialOverride = soil });
-            load.Visible = false;
+            load = new Node3D { Position = model.Load, Visible = false };
+            load.AddChild(new MeshInstance3D { Mesh = Models.MeshMerge.Build(heap), MaterialOverride = BuildingLayer.VertexMaterial() });
             root.AddChild(load);
-            // or a white bladder tank for water, or strapped crates for a kit going out to a site
-            tank = new Node3D { Position = new Vector3(tx, tY + 0.05f, 0), Visible = false };
-            var bladder = new Node3D(); var boxes = new Node3D();
-            var white = new StandardMaterial3D { AlbedoColor = new Color(0.86f, 0.89f, 0.92f), Roughness = 0.5f };
-            var blue = new StandardMaterial3D { AlbedoColor = new Color(0.26f, 0.52f, 0.86f), Roughness = 0.5f };
-            bladder.AddChild(new MeshInstance3D { Mesh = new CapsuleMesh { Radius = tw * 0.36f, Height = tl - 0.25f }, Position = new Vector3(0, tw * 0.36f, 0), RotationDegrees = new Vector3(0, 0, 90), MaterialOverride = white });
-            foreach (float at in new[] { -0.5f, 0.5f })
-                bladder.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = tw * 0.37f, BottomRadius = tw * 0.37f, Height = 0.12f }, Position = new Vector3(at, tw * 0.36f, 0), RotationDegrees = new Vector3(0, 0, 90), MaterialOverride = blue });
-            foreach (float at in new[] { -0.72f, 0.28f })
-                boxes.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.9f, at < 0 ? 0.75f : 0.6f, tw * 0.75f) }, Position = new Vector3(at, 0.4f, 0), MaterialOverride = white });
-            boxes.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.12f, 0.8f, tw * 0.77f) }, Position = new Vector3(-0.72f, 0.4f, 0), MaterialOverride = accent });
-            tank.AddChild(bladder); tank.AddChild(boxes);
+            // or a bladder for water in its straps, or crates for a kit going out to a site
+            tank = new Node3D { Position = model.Load, Visible = false };
+            var bladder = new List<(Mesh, Transform3D, Color)>();
+            float br = Math.Min(tw * 0.44f, 0.75f);
+            var along = new Basis(Vector3.Back, Mathf.Pi / 2);
+            var white = new Color(0.80f, 0.83f, 0.85f, Models.HullLook.Matte); var strap = new Color(0.16f, 0.36f, 0.62f, Models.HullLook.Matte);
+            bladder.Add((new CapsuleMesh { Radius = br, Height = tl - 0.06f, RadialSegments = 24, Rings = 6 }, new Transform3D(along, new Vector3(0, br * 0.92f, 0)), white));
+            foreach (float at in new[] { -0.62f, 0f, 0.62f })
+                bladder.Add((new CylinderMesh { TopRadius = br + 0.015f, BottomRadius = br + 0.015f, Height = 0.09f, RadialSegments = 24, Rings = 1 }, new Transform3D(along, new Vector3(at, br * 0.92f, 0)), strap));
+            bladder.Add((new CylinderMesh { TopRadius = 0.09f, BottomRadius = 0.12f, Height = 0.12f, RadialSegments = 12, Rings = 1 }, new Transform3D(Basis.Identity, new Vector3(0.3f, br * 1.94f, 0)), strap));
+            tank.AddChild(new MeshInstance3D { Mesh = Models.MeshMerge.Build(bladder), MaterialOverride = BuildingLayer.VertexMaterial() });
+            var boxes = new Node3D();
+            foreach (var (x, z, y, yaw) in new[] { (-0.72f, -0.5f, 0f, 2f), (-0.72f, 0.5f, 0f, -3f), (0.26f, -0.48f, 0f, -2f), (0.28f, 0.5f, 0f, 4f), (-0.68f, -0.46f, 0.76f, 6f) })
+                boxes.AddChild(new MeshInstance3D { Mesh = Models.Models.Crate(), Position = new Vector3(x, y, z * tw / 2.1f), RotationDegrees = new Vector3(0, yaw, 0), MaterialOverride = BuildingLayer.VertexMaterial() });
+            tank.AddChild(boxes);
             root.AddChild(tank);
         }
-        BuildingLayer.Weather(root);
-        AddChild(root);
         return (root, driver, load, tank);
+    }
+
+    // ---- the wheels: one mesh a size, drawn once for all rovers, each turned by the way it has gone
+    readonly Dictionary<float, MultiMesh> _wheels = new();
+    readonly Dictionary<string, (Vector3 At, float M)> _rolled = new(StringComparer.Ordinal);   // where it was drawn last, and how far it has rolled (m)
+
+    void DrawWheels(ColonySnapshot s)
+    {
+        foreach (var mm in _wheels.Values) mm.VisibleInstanceCount = 0;
+        foreach (var bySize in s.Vehicles.GroupBy(v => Models.Models.Rover(FormOf(v)).WheelR))
+        {
+            if (!_wheels.TryGetValue(bySize.Key, out var mm))
+            {
+                _wheels[bySize.Key] = mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Models.Models.RoverWheel(bySize.Key) };
+                AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = BuildingLayer.VertexMaterial() });
+            }
+            int need = bySize.Sum(v => Models.Models.Rover(FormOf(v)).Wheels.Count), k = 0;
+            if (mm.InstanceCount < need) mm.InstanceCount = need;
+            foreach (var v in bySize)
+            {
+                var at = _bodies[v.Id].Body.Transform;
+                var (last, m) = _rolled.GetValueOrDefault(v.Id, (at.Origin, 0));
+                float step = (at.Origin - last).Dot(at.Basis.X.Normalized());   // backwards rolls them back
+                if (Mathf.Abs(step) < 50) m = (m + step) % (Mathf.Tau * bySize.Key);
+                _rolled[v.Id] = (at.Origin, m);
+                var turn = new Basis(Vector3.Back, -m / bySize.Key);
+                foreach (var w in Models.Models.Rover(FormOf(v)).Wheels) mm.SetInstanceTransform(k++, at * new Transform3D(turn, w));
+            }
+            mm.VisibleInstanceCount = k;
+        }
     }
 
     // ---------------------------------------------------------------- tracks
