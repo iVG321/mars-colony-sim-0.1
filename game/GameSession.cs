@@ -916,7 +916,8 @@ public partial class GameSession : Node3D
         long ordersIn = _live.OrdersInLatest;   // read before the snapshot: the snapshot is then at least this new
         var (s, now) = _live.Now;   // the snapshot and its clock read together: one frame never pairs one snapshot's walks with another's time
         double pace = _live.Pace;   // the picked speed, and more in the small hours
-        if (pace > 0) CrewLayer.SetSpeed((int)Math.Round(pace));
+        // the legs' drawn stride changes once, half way through the ease: following the pace through it would jump every walker's legs at each step of it
+        if (pace > 0) CrewLayer.SetSpeed((int)Math.Round(_live.Speed * (_live.Night > (1 + _data.Clock.NightTimes) / 2 ? _data.Clock.NightTimes : 1)));
         _hud.Pace(pace, _live.Night, _live.NightHeld);
         if (!ReferenceEquals(s, _shown))
         {

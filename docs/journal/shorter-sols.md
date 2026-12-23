@@ -70,3 +70,4 @@ graphics card, as Ivo was playing at the time.
 - A flare's warning at 3x at 01:30 (6x): slowed to a true 1x, still 1x after a pause, 6x again on key 2.
 - Build check, save check, outpost bot.
 - New for scripts: `clock` in `--press` prints the time and how fast it runs.
+- Review fix: the legs' drawn stride followed the pace through the night's ease (up to five jumps at 10x); it now changes once, half way.
