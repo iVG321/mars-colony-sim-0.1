@@ -79,12 +79,14 @@ public sealed record VehicleHomeOrder(string VehicleId) : Order;
 /// <summary>The science lab's job (one at a time for the colony): "node:&lt;id&gt;" researches a tech map node, "exp:&lt;id&gt;" runs an experiment,
 /// "" cancels the running job. Refused (the lab's note says why) when it cannot start.</summary>
 public sealed record LabOrder(string Job) : Order;
-/// <summary>Earth's word on booking Seats crew seats: a forecast on a copy of the colony with them here (the host runs it), and its why line.</summary>
-public sealed record SeatVerdictOrder(int Seats, bool Ok, string Why) : Order;
-/// <summary>Earth's word on landing a crew ship now: a forecast on a copy with its crew landed (Host gives it; the ship lands or parks on it).</summary>
-public sealed record LandVerdictOrder(int Ship, bool Ok, string Why) : Order;
-/// <summary>Whether the colony could keep one more child: a forecast on a copy with them, and every baby on the way, in it (Host gives it).</summary>
-public sealed record BirthVerdictOrder(bool Ok, string Why) : Order;
+/// <summary>Earth's word: what a forecast on a copy of the colony says (the host runs it), taken at the sim time AtS and in the plan until then.</summary>
+public abstract record VerdictOrder(double AtS) : Order;
+/// <summary>Earth's word on booking Seats crew seats: the copy had them here. Why is its line.</summary>
+public sealed record SeatVerdictOrder(int Seats, bool Ok, string Why, double AtS) : VerdictOrder(AtS);
+/// <summary>Earth's word on landing a crew ship: the copy had its crew landed. The ship lands or parks on it.</summary>
+public sealed record LandVerdictOrder(int Ship, bool Ok, string Why, double AtS) : VerdictOrder(AtS);
+/// <summary>Whether the colony could keep one more child: the copy had them, and every baby on the way, in it.</summary>
+public sealed record BirthVerdictOrder(bool Ok, string Why, double AtS) : VerdictOrder(AtS);
 
 /// <summary>A tool of the runner and the dev start, not a move of the player's: the next event of Kind ("storm", "flare", "puncture") comes
 /// InSols from now, with its own numbers and its own warning (cut short if InSols is under it).</summary>
@@ -184,6 +186,10 @@ public sealed class ColonyPlan
     public bool NightAt(string buildingId) => _night.Contains(buildingId);
     /// <summary>The order that waits for this room to be emptied, or null.</summary>
     public DismantleOrder? DismantleWaiting(string buildingId) => _pending.OfType<DismantleOrder>().FirstOrDefault(d => d.Waiting && d.BuildingId == buildingId);
+    /// <summary>Does such an order wait here.</summary>
+    public bool Waits(Predicate<Order> which) => _pending.Exists(which);
+    /// <summary>For a forecast's copy: it does not know what Earth is about to say.</summary>
+    public void DropVerdicts() => _pending.RemoveAll(o => o is VerdictOrder);
     public bool IsStored(string buildingId) => _stored.Contains(buildingId);
     public IReadOnlyCollection<string> StoredRooms => _stored;
     /// <summary>The colony's standard for "water" or "food": 0 sparing, 1 normal, 2 generous.</summary>
