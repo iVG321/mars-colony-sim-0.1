@@ -21,24 +21,26 @@ public static class Spots
             foreach (double rot in new[] { 0.0, 90, 180, 270 })
                 foreach (var (x, y, _, _) in ColonyHost.FreeDocks(data, s, kind, rot))
                     if (ColonyHost.CheckPlace(data, s, kind, x, y, rot, world).Ok) return (x, y, rot);
-        // a panel carries on the rows that stand: the free spot nearest the first of them, so a field grows as a block
+        // a panel carries on the rows that stand: the free spot nearest the first of them, so a field grows as a block, and away from the rooms,
+        // which need the ground between
+        var home = s.Buildings.FirstOrDefault(b => b.Indoor);
+        double Off(double x, double y) => home == null ? 0 : Math.Sqrt((x - home.X) * (x - home.X) + (y - home.Y) * (y - home.Y));
         if (def.Clearance.Row != null && s.Buildings.FirstOrDefault(b => data.Buildings[b.Kind].Clearance.Row?.Group == def.Clearance.Row.Group) is { } first)
             foreach (var (x, y) in Placement.RowSpots(data, kind, first.RotDeg, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)))
                 .OrderBy(p => (p.X - first.X) * (p.X - first.X) + (p.Y - first.Y) * (p.Y - first.Y)))
-                if (ColonyHost.CheckPlace(data, s, kind, x, y, first.RotDeg, world) is { Ok: true, Level.WorkS: <= littleS }) return (x, y, first.RotDeg);
+                if (Off(x, y) >= Off(first.X, first.Y) - 2 && ColonyHost.CheckPlace(data, s, kind, x, y, first.RotDeg, world) is { Ok: true, Level.WorkS: <= littleS }) return (x, y, first.RotDeg);
         // beside its own kind if one stands (a solar tile joins the row); else rings that keep well off the base, so the ring of dock
         // ports round the rooms stays free for the rooms to come
         // a kind that stands by another (a radiator panel by its plant): round that one
         var by = def.NearKind != null ? s.Buildings.FirstOrDefault(b => b.Kind == def.NearKind) : null;
         var same = by ?? s.Buildings.FirstOrDefault(b => b.Kind == kind);
-        var home = s.Buildings.FirstOrDefault(b => b.Indoor);
         double cx = same?.X ?? home?.X ?? 0, cy = same?.Y ?? home?.Y ?? 0;
         // level ground first; if none is near, the spot with the least levelling seen
         (double X, double Y, double Rot)? least = null;
         double leastS = double.MaxValue;
         // a plant that keeps its distance from homes stands that much further out, so the next room still finds a port
-        double from = 12.5 + Math.Max(2.5, Math.Min(20, Math.Max(def.Clearance.Rooms, def.Clearance.Homes)));
-        for (double r = same != null ? 2.5 : from; r <= 120; r += 2.5)
+        double from = 12.5 + Math.Max(2.5, Math.Max(Math.Min(20, def.Clearance.Homes), def.Clearance.Rooms));
+        for (double r = same != null ? 2.5 : from; r <= from + 105; r += 2.5)
         {
             int n = Math.Max(8, (int)(2 * Math.PI * r / 2.5));
             for (int k = 0; k < n; k++)

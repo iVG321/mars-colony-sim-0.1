@@ -5,8 +5,8 @@ using MarsColony.World;
 namespace MarsColony.View;
 
 /// <summary>
-/// The building being placed: its real model, see-through green where it fits and red where it does not, its footprint and the ground
-/// its neighbours keep free of it drawn on the ground, the blocker outlined in red, and the placement rule's words over it ("too close to Wind turbine: move it 5 m off (needs 80 m)"). The
+/// The building being placed: its real model, a light tint with bright edges, green where it fits and red where it does not, its footprint and the ground
+/// its neighbours keep free of it drawn on the ground, everything in the way lit amber (the first outlined in red), and the placement rule's words over it ("too close to Wind turbine: move it 5 m off (needs 80 m)"). The
 /// On a slope it stands at the level its ground will be made to, and the ground it needs shows what that takes: amber where soil comes off, blue
 /// where it goes on, deeper colour for more (a room that docks takes its neighbour's floor level, so it may be all one or the other). The
 /// words and the colour come from the same check the sim runs on the order (Placement.Check through the Host); the ghost decides nothing.
@@ -14,6 +14,25 @@ namespace MarsColony.View;
 public sealed partial class Ghost : Node3D
 {
     static readonly Color Ok = new(0.25f, 0.95f, 0.35f, 0.42f), Bad = new(1f, 0.2f, 0.12f, 0.45f);
+    /// <summary>A light tint, stronger where the surface turns away: the shape reads by its edges and what stands behind shows through.</summary>
+    const string EdgeTint = """
+        shader_type spatial;
+        render_mode unshaded, cull_back, depth_draw_always, shadows_disabled;
+        uniform vec4 tint : source_color;
+        uniform float body = 0.1;
+        uniform float edge = 0.75;
+        uniform float grow = 0.0;
+        void vertex() { VERTEX += NORMAL * grow; }
+        void fragment() {
+            float turned = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
+            ALBEDO = tint.rgb;
+            ALPHA = mix(body, edge, smoothstep(0.45, 1.0, turned));
+        }
+        """;
+    static readonly Shader EdgeShader = new() { Code = EdgeTint };
+    readonly ShaderMaterial _okModel = Edge(Ok, 0.12f, 0.8f, 0), _badModel = Edge(Bad, 0.1f, 0.8f, 0), _hitMat = Edge(new Color(1f, 0.72f, 0.1f), 0.5f, 0.95f, 0.04f);
+    readonly Node3D _hits = new();
+    (string Kind, double X, double Y, double Rot, int Layout) _hitsKey;
     readonly Dictionary<string, Node3D> _models = new(StringComparer.Ordinal);
     readonly StandardMaterial3D _okMat = Mat(Ok), _badMat = Mat(Bad);
     readonly StandardMaterial3D _lineOk = Line(new Color(0.45f, 1f, 0.5f, 0.9f)), _lineBad = Line(new Color(1f, 0.35f, 0.25f, 0.95f)), _ringMat = Line(new Color(1f, 1f, 1f, 0.45f));
@@ -23,15 +42,27 @@ public sealed partial class Ghost : Node3D
     readonly MeshInstance3D _ports = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly StandardMaterial3D _portMat = Line(new Color(0.45f, 1f, 0.5f, 0.85f));
     readonly MeshInstance3D _turnPorts = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+    readonly MeshInstance3D _ownPorts = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+    readonly StandardMaterial3D _ownMat = Line(new Color(0.55f, 0.85f, 1f, 0.95f));
+    (string, double, double, double) _ownKey;
     readonly StandardMaterial3D _turnMat = Line(new Color(1f, 0.85f, 0.25f, 0.9f));
     readonly MeshInstance3D _soil = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Soil() };
     (double X, double Y, double Hx, double Hy, double Z, Land? Land) _soilKey;
     (double X, double Y, double Hx, double Hy, bool Ok, Land? Land) _footKey, _ringKey;
     readonly MeshInstance3D _kept = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Kept() };
     (string Kind, double Rot, int Cx, int Cy, int Layout, Land? Land) _keptKey;
+    readonly MeshInstance3D _perimeter = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Line(new Color(1f, 0.78f, 0.15f, 0.9f)) };
+    (string, (double, double, double), int, Land?) _perimeterKey;
     readonly WorldTag _label = new() { Priority = 6 };
     Node3D? _shown;
     readonly MultiMeshInstance3D _street = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
+
+    static ShaderMaterial Edge(Color c, float body, float edge, float grow)
+    {
+        var m = new ShaderMaterial { Shader = EdgeShader, RenderPriority = 5 };
+        m.SetShaderParameter("tint", c); m.SetShaderParameter("body", body); m.SetShaderParameter("edge", edge); m.SetShaderParameter("grow", grow);
+        return m;
+    }
 
     static StandardMaterial3D Mat(Color c) => new()
     {
@@ -60,12 +91,15 @@ public sealed partial class Ghost : Node3D
     public override void _Ready()
     {
         AddChild(_kept);
+        AddChild(_perimeter);
         AddChild(_soil);
         AddChild(_foot);
         AddChild(_ring);
         AddChild(_blocker);
+        AddChild(_hits);
         AddChild(_ports);
         AddChild(_turnPorts);
+        AddChild(_ownPorts);
         AddChild(_label);
         AddChild(_street);
         Visible = false;
@@ -93,7 +127,7 @@ public sealed partial class Ghost : Node3D
         var (hx, hy) = Placement.Half(def, rot);
         // refused ground has no level: the ghost stands on the middle of it
         float z = check.Ok ? (float)check.Level.Z : OnLand.At(x, y);
-        var mat = check.Ok ? _okMat : _badMat;
+        var mat = check.Ok ? _okModel : _badModel;
         foreach (var child in node.GetChildren())
             if (child is MeshInstance3D mi && mi.MaterialOverride != mat) mi.MaterialOverride = mat;
         node.Transform = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(-(float)rot)), new Vector3((float)x, z + 0.02f, (float)-y));
@@ -114,6 +148,13 @@ public sealed partial class Ghost : Node3D
             if (ringKey != _ringKey) { _ringKey = ringKey; _ring.Mesh = OnLand.Frame(x, y, hx + ring, hy + ring, 0.08f); }
             _ring.MaterialOverride = _ringMat;
         }
+        // its own hatches, small and blue inside the free ones' squares: why it fits this way round (a workshop has one on every side)
+        _ownPorts.Visible = def.Docks.Count > 0;
+        if (_ownPorts.Visible && _ownKey != (def.Id, x, y, rot))
+        {
+            _ownKey = (def.Id, x, y, rot);
+            Squares(_ownPorts, _ownMat, Placement.Docks(def, x, y, rot).Select(d => (d.X, d.Y)).ToList(), 0.55f);
+        }
         _blocker.Visible = blocker != null;
         if (blocker != null)
         {
@@ -126,6 +167,64 @@ public sealed partial class Ghost : Node3D
         _label.Position = new Vector3((float)x, z + height + 1.5f, (float)-y);
     }
 
+    /// <summary>Everything in the way of the ghost, lit up: its own model, in amber, over the one that stands.</summary>
+    public void InTheWay(GameData data, BuildingDef def, double x, double y, double rot, PlaceCheck check, ColonySnapshot s)
+    {
+        _hits.Visible = check.BlockerId != null;
+        if (!_hits.Visible) return;
+        var key = (def.Id, x, y, rot, s.LayoutVersion);
+        if (key == _hitsKey) return;
+        _hitsKey = key;
+        foreach (var old in _hits.GetChildren()) { _hits.RemoveChild(old); old.QueueFree(); }
+        const int Most = 24;   // a perimeter over a whole colony: the nearest rule breaker is in the words, the rest is plain to see
+        foreach (var b in s.Buildings)
+        {
+            var o = new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg);
+            if (b.Id != check.BlockerId && (_hits.GetChildCount() >= Most || !Placement.InTheWay(data, def.Id, x, y, rot, o))) continue;
+            var node = new Node3D { Transform = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(-(float)b.RotDeg)), new Vector3((float)b.X, (float)b.Z, (float)-b.Y)) };
+            foreach (var part in BuildingLayer.ModelOf(data.Buildings[b.Kind], data).Parts)
+                node.AddChild(new MeshInstance3D { Mesh = part.Mesh, Transform = part.At, MaterialOverride = _hitMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            _hits.AddChild(node);
+        }
+    }
+
+    /// <summary>A kind that keeps every room this far off gets its perimeter drawn (a reactor), not only its tint.</summary>
+    const double PerimeterFromM = 60;
+
+    /// <summary>The perimeters rooms must stay out of: round the ghost while it is a reactor, round every reactor that stands while it is a room.</summary>
+    public void Perimeters(GameData data, BuildingDef def, double x, double y, double rot, ColonySnapshot s)
+    {
+        var key = (def.Id, def.Pressurised ? (0, 0, 0) : (x, y, rot), s.LayoutVersion, OnLand.Now);
+        if (key == _perimeterKey) return;
+        _perimeterKey = key;
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        bool any = false;
+        void Line(double cx, double cy, double hx, double hy, double ring)
+        {
+            // dashes a metre and a half long, a stretch of the line each
+            foreach (var (px, py, nx, ny) in PowerLines.Round(cx, cy, hx, hy, ring, 3))
+            {
+                Vector3 On(double u, double v) { double ax = px - ny * u + nx * v, ay = py + nx * u + ny * v; return new((float)ax, OnLand.At(ax, ay) + 0.12f, (float)-ay); }
+                Vector3 a = On(-0.75, 0), b = On(0.75, 0), c = On(0.75, 0.3), d = On(-0.75, 0.3);
+                st.AddVertex(a); st.AddVertex(b); st.AddVertex(c);
+                st.AddVertex(a); st.AddVertex(c); st.AddVertex(d);
+                any = true;
+            }
+        }
+        if (def.Pressurised)
+        {
+            foreach (var b in s.Buildings)
+                if (data.Buildings[b.Kind].Clearance.Rooms is >= PerimeterFromM and var ring) Line(b.X, b.Y, b.HalfX, b.HalfY, ring);
+        }
+        else if (def.Clearance.Rooms >= PerimeterFromM)
+        {
+            var (hx, hy) = Placement.Half(def, rot);
+            Line(x, y, hx, hy, def.Clearance.Rooms);
+        }
+        _perimeter.Mesh = any ? st.Commit() : null;
+    }
+
     const double KeptReachM = 26, KeptStepM = 6, KeptCellM = 0.25;
 
     /// <summary>The ground round the ghost that the buildings near it keep free of this kind (Placement.KeptClear), tinted: it fits wherever its
@@ -133,6 +232,7 @@ public sealed partial class Ghost : Node3D
     public void KeptGround(GameData data, BuildingDef def, double x, double y, double rot, ColonySnapshot s)
     {
         // a room goes onto a hatch (its squares) and an upgrade onto its building: neither looks for free ground
+        _perimeter.Visible = true;
         _kept.Visible = !def.Pressurised && def.Upgrades == null;
         if (!_kept.Visible) return;
         int kx = (int)Math.Round(x / KeptStepM), ky = (int)Math.Round(y / KeptStepM);
@@ -179,7 +279,7 @@ public sealed partial class Ghost : Node3D
     {
         Visible = true;
         if (_shown != null) _shown.Visible = false;
-        _foot.Visible = _ring.Visible = _blocker.Visible = _soil.Visible = _kept.Visible = false;
+        _foot.Visible = _ring.Visible = _blocker.Visible = _ownPorts.Visible = _hits.Visible = _soil.Visible = _kept.Visible = _perimeter.Visible = false;
         _street.Multimesh ??= new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
         _street.Multimesh.Mesh ??= new BoxMesh { Size = new Vector3((float)def.FootprintW - 0.15f, height, (float)def.FootprintD) };
         _street.Multimesh.InstanceCount = pieces.Count;
@@ -200,7 +300,7 @@ public sealed partial class Ghost : Node3D
         Squares(_turnPorts, _turnMat, turns);
     }
 
-    static void Squares(MeshInstance3D node, Material mat, IReadOnlyList<(double X, double Y)> at)
+    static void Squares(MeshInstance3D node, Material mat, IReadOnlyList<(double X, double Y)> at, float half = 0.9f)
     {
         node.Visible = at.Count > 0;
         if (at.Count == 0) return;
@@ -208,7 +308,7 @@ public sealed partial class Ghost : Node3D
         st.Begin(Mesh.PrimitiveType.Triangles);
         foreach (var f in at)
         {
-            float px = (float)f.X, pz = (float)-f.Y, h = 0.9f, t = 0.22f, y = OnLand.At(f.X, f.Y);
+            float px = (float)f.X, pz = (float)-f.Y, h = half, t = 0.22f, y = OnLand.At(f.X, f.Y);
             void Bar(float x0, float z0, float x1, float z1)
             {
                 st.AddVertex(new Vector3(x0, y, z0)); st.AddVertex(new Vector3(x1, y, z0)); st.AddVertex(new Vector3(x1, y, z1));

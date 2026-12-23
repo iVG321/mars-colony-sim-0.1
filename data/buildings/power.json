@@ -3,7 +3,7 @@
     "header": {
       "name": "Solar tile", "low": true,
       "footprint": [2, 5],
-      "clearance": { "all": 4, "rooms": 6, "row": { "group": "solar", "side": 0.5, "end": 3 } },
+      "clearance": { "all": 4, "rooms": 20, "row": { "group": "solar", "side": 0.5, "end": 3 } },
       "ports": ["power"],
       "build_cost": { "kit_kg": 30, "crates": 1, "crew_hours": 1, "crew": 1, "power_kw": 0 },
       "build_note": "Kit 30 kg per 10 m2 tile (old devices.json solar_tile mass, placeholder); 1 crew-hour to carry it out and clip it down (old scenario build.solar_tile build_time, placeholder). Tiles stand half a metre apart in a row, rows 3 m apart to walk between and clean them (lever)",
@@ -24,12 +24,12 @@
     "header": {
       "name": "Kilopower reactor",
       "footprint": [8, 8],
-      "clearance": { "all": 4, "rooms": 12, "homes": 30 },
+      "clearance": { "all": 20, "rooms": 80, "row": { "group": "reactor", "side": 3, "end": 3 } },
       "ports": ["power"],
       "build_cost": { "kit_kg": 6600, "crates": 8, "crew_hours": 16, "crew": 2, "power_kw": 1.0 },
-      "build_note": "Kit 6,600 kg (old devices.json kilopower mass: NASA Fission Surface Power overview, 40 kWe class); 16 crew-hours to connect it (old scenario build_time, placeholder). Keep-out 30 m from homes (the old start's 30 m clearance; placeholder, a real unshielded unit wants far more or a berm)",
+      "build_note": "Kit 6,600 kg (old devices.json kilopower mass: NASA Fission Surface Power overview, 40 kWe class); 16 crew-hours to connect it (old scenario build_time, placeholder). Kept 80 m from any room and 20 m from anything else (its fence): NASA's fission surface power baseline stands the reactor about 1 km from the habitat, so its shield can stay light, for under 5 rem a year there (NTRS 20220004670; Mars DRA 5.0). A twelfth of that, for a base that fits on the screen (lever)",
       "menu": "power",
-      "blurb": "6.7 kW day and night, for ten years. Keep it 30 m from homes.",
+      "blurb": "6.7 kW day and night, for ten years. Keep it 80 m from every room.",
       "unlock": "power",
       "model": "kilopower",
       "source": "Kilopower-class fission unit. Rated 6.7 kWe = 1.2 x the 4-crew base's life support peak (5.57 kW: scrubber 1.0, recycler 0.743, O2 generator 2.0, cabin systems 0.72, airlock 0.1 + pump 1.0); placeholder sizing rule from the M1 brief. Fade, ramp and life from old devices.json kilopower (fade placeholder, 6 h ramp placeholder, 10-year life NTRS 20220004670)"
@@ -46,7 +46,7 @@
     "header": {
       "name": "Kilopower reactor (small)",
       "footprint": [8, 8],
-      "clearance": { "all": 4, "rooms": 12, "homes": 30 },
+      "clearance": { "all": 20, "rooms": 80, "row": { "group": "reactor", "side": 3, "end": 3 } },
       "ports": ["power"],
       "build_cost": { "kit_kg": 3000, "crates": 6, "crew_hours": 12, "crew": 2, "power_kw": 1.0 },
       "unlock": "power",
@@ -64,12 +64,12 @@
     "header": {
       "name": "Surface reactor",
       "footprint": [8, 8],
-      "clearance": { "all": 4, "rooms": 20, "homes": 50 },
+      "clearance": { "all": 20, "rooms": 100, "row": { "group": "reactor", "side": 3, "end": 3 } },
       "ports": ["power"],
       "build_cost": { "kit_kg": 6600, "crates": 8, "regolith_kg": 2000, "crew_hours": 30, "crew": 2, "power_kw": 1.0 },
-      "build_note": "Kit 6,600 kg (old devices.json kilopower mass: NASA Fission Surface Power overview, 40 kWe class). 2,000 kg of the digger's regolith banks a berm round the core end (placeholder). 30 crew-hours: the old 16 to connect it plus the berm (placeholder). Keep-out 50 m from homes: farther than the small unit's 30 m for six times the power, behind a berm (lever, not a dose sum)",
+      "build_note": "Kit 6,600 kg (old devices.json kilopower mass: NASA Fission Surface Power overview, 40 kWe class). 2,000 kg of the digger's regolith banks a berm round the core end (placeholder). 30 crew-hours: the old 16 to connect it plus the berm (placeholder). Kept 100 m from any room: farther than the small unit's 80 m for six times the power, behind a berm (lever, not a dose sum)",
       "menu": "power",
-      "blurb": "40 kW day and night, for ten years, six starter reactors in one. Researched here, bought from Earth. Six hours to start; keep it 50 m from homes.",
+      "blurb": "40 kW day and night, for ten years, six starter reactors in one. Researched here, bought from Earth. Six hours to start; keep it 100 m from every room.",
       "unlock": "kilo",
       "model": "surface_reactor",
       "source": "NASA Fission Surface Power: a 40 kWe class unit, ten years without refuelling (old devices.json kilopower, Ivo's tier 2). Fade and ramp as the small unit"
@@ -86,7 +86,7 @@
     "header": {
       "name": "Fission plant",
       "footprint": [12, 12],
-      "clearance": { "all": 3, "rooms": 20, "homes": 50 },
+      "clearance": { "all": 20, "rooms": 120, "row": { "group": "reactor", "side": 3, "end": 3 } },
       "ports": ["power"],
       "build_cost": { "kit_kg": 7000, "crates": 10, "parts_kg": 1000, "crew_hours": 60, "crew": 4, "power_kw": 2.0, "dig_m3": 90, "spoil_m3": 0 },
       "build_note": "The core crate is Earth's: 7,000 kg of reactor, drums, engines, power conditioning and first fill (old devices.json fission_plant, after NASA's 1992 crew-built 550 kWe lunar plant, NTRS 19920022864). The piping is 1,000 kg of parts cut from Mars steel. The reactor goes down a hole; the 90 m3 dug is banked round the head as the berm, so none is spoil (hole and hours placeholders)",
@@ -109,7 +109,7 @@
     "header": {
       "name": "Reactor radiator panel", "low": true,
       "footprint": [1, 20],
-      "clearance": { "all": 3, "rooms": 6 },
+      "clearance": { "all": 3, "rooms": 30, "row": { "group": "reactor", "side": 3, "end": 3 } },
       "ports": ["power"],
       "build_cost": { "kit_kg": 0, "crates": 1, "parts_kg": 600, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
       "build_note": "600 kg of parts cut from Mars steel: 5 kg per m2 of radiating area, 0.5 mm fins on 2 cm heat pipes (old devices.json reactor_radiator, arithmetic, no source). 8 crew-hours (placeholder)",
@@ -129,7 +129,7 @@
     "header": {
       "name": "Battery bank",
       "footprint": [3, 2],
-      "clearance": { "all": 3, "rooms": 6, "row": { "group": "battery", "side": 3, "end": 3 } },
+      "clearance": { "all": 3, "rooms": 20, "row": { "group": "battery", "side": 3, "end": 3 } },
       "ports": ["power"],
       "build_cost": { "kit_kg": 250, "crates": 2, "crew_hours": 4, "crew": 1, "power_kw": 0.2 },
       "build_note": "Kit 250 kg (old devices.json battery_bank mass, 200 Wh/kg at pack level); 4 crew-hours (old scenario build_time, placeholder)",
@@ -150,7 +150,7 @@
           3,
           2
         ],
-        "clearance": { "all": 3, "rooms": 6, "row": { "group": "battery", "side": 3, "end": 3 } },
+        "clearance": { "all": 3, "rooms": 20, "row": { "group": "battery", "side": 3, "end": 3 } },
         "ports": [
           "power"
         ],
@@ -245,7 +245,7 @@
         2,
         5
       ],
-      "clearance": { "all": 4, "rooms": 6, "row": { "group": "solar", "side": 0.5, "end": 3 } },
+      "clearance": { "all": 4, "rooms": 20, "row": { "group": "solar", "side": 0.5, "end": 3 } },
       "ports": [
         "power"
       ],
@@ -291,7 +291,7 @@
         26,
         22
       ],
-      "clearance": { "all": 4, "rooms": 6 },
+      "clearance": { "all": 4, "rooms": 20 },
       "ports": [
         "power"
       ],
@@ -387,7 +387,7 @@
         8,
         4
       ],
-      "clearance": { "all": 4, "rooms": 8, "homes": 12 },
+      "clearance": { "all": 4, "rooms": 20 },
       "ports": [
         "power"
       ],
@@ -427,7 +427,7 @@
         20,
         10
       ],
-      "clearance": { "all": 3, "rooms": 6 },
+      "clearance": { "all": 3, "rooms": 30, "row": { "group": "reactor", "side": 3, "end": 3 } },
       "ports": [
         "power"
       ],

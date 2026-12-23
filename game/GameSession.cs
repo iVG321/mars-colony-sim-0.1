@@ -58,6 +58,7 @@ public partial class GameSession : Node3D
     ShipLayer _ships = null!;
     VehicleLayer _vehicles = null!;
     readonly PipeLayer _pipes = new();
+    readonly PowerLines _power = new();
     readonly SiteLayer _siteMarks = new();
     WearLayer? _wear;
     // a survey route being drawn for the picked vehicle: its points (a new list on every change), and the route card's answer for it
@@ -284,6 +285,7 @@ public partial class GameSession : Node3D
         AddChild(_vehicles);
         AddChild(_fx);
         AddChild(_pipes);
+        AddChild(_power);
         AddChild(_siteMarks);
         _ghost = new Ghost();
         AddChild(_ghost);
@@ -384,7 +386,7 @@ public partial class GameSession : Node3D
     const float MenuYawDeg = 42, MenuPitchDeg = 7, MenuSwingDeg = 6;
     float _menuDistance;
     static readonly (float, float) MenuSun = (1.6f, 266f);
-    static readonly (Vector3, float, float, float) OpeningFrom = (new Vector3(-3, 0, -2), 34, 42, 5);   // near the title's picture, the base in the middle
+    static readonly (Vector3, float, float, float) OpeningFrom = (new Vector3(-3, 0, -2), 34, 58, 5);   // near the title's picture, the base in the middle
 
     void Frame(string cam)
     {
@@ -719,14 +721,16 @@ public partial class GameSession : Node3D
         if (_placeCheck.Ok)
         {
             var spot = (def.Id, x, y, rot, s.LayoutVersion);
-            if (_viewSpot != spot) { _viewSpot = spot; _viewWords = ColonyHost.ViewTaken(_data, s, def.Id, x, y, rot) is { } v ? string.Format(Inv, "\nshuts in the {0}: its windows go from {1:0}% open to {2:0}%", v.Home, v.Now * 100, v.Then * 100) : ""; }
+            if (_viewSpot != spot) { _viewSpot = spot; _viewWords = ColonyHost.ViewTaken(_data, s, def.Id, x, y, rot) is { } v ? string.Format(Inv, "\nblocks some of the {0}'s view ({1:0}% to {2:0}%): people like their windows", v.Home, v.Now * 100, v.Then * 100) : ""; }
             words += _viewWords;
         }
         if (Why.FarPlace(def, x, y, _placeCheck, s, _data) is { Length: > 0 } far) words += ". " + far;
         if (words != _placeWords) { _placeWords = words; _hudDirty = true; }
         var blocker = _placeCheck.BlockerId != null ? s.Buildings.FirstOrDefault(b => b.Id == _placeCheck.BlockerId) : null;
         _ghost.Show(def, _data, x, y, rot, _placeCheck, words, blocker, _buildings.HeightOfKind(def.Id));
+        _ghost.InTheWay(_data, def, x, y, rot, _placeCheck, s);
         _ghost.KeptGround(_data, def, x, y, rot, s);
+        _ghost.Perimeters(_data, def, x, y, rot, s);
     }
 
     /// <summary>The street the drag so far would lay, planned again when the drag moved on.</summary>
@@ -801,6 +805,7 @@ public partial class GameSession : Node3D
             _locks.Apply(s);
             _world.Apply(s);
             _pipes.Apply(s);
+            _power.Apply(s, _data);
             _holes.Apply(s);
             _buildings.Apply(s);
             _buildings.Labels(s, _args.ContainsKey("no-hud") ? NoTags : Tags(s));

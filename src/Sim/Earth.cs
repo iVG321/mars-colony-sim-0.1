@@ -347,7 +347,7 @@ public sealed partial class Colony
         return free < more ? $"{free} of {more} bunk{(more == 1 ? "" : "s")} free" : null;
     }
 
-    /// <summary>A ship's cargo comes down on schedule: the lander stands on the zone off the pad, its crates go to the pad (its own
+    /// <summary>A ship's cargo comes down on schedule: the lander stands on the first spot of the landing zone with nothing built on it, its crates go to the pad (its own
     /// stores first, the site's after), mass in through the colony's door.</summary>
     void LandCargo(int s, int site)
     {
@@ -356,9 +356,24 @@ public sealed partial class Colony
         int down = 0;
         for (int k = 0; k < _shCargoDown.Length; k++) if (_shCargoDown[k]) down++;
         double bx = pad >= 0 ? m.BX[pad] : 0, by = pad >= 0 ? m.BY[pad] : 0;
-        _shX[s] = bx + _e.ZoneX + (down % 4) * _e.SpacingM;
-        _shY[s] = by + _e.ZoneY - (down / 4) * _e.SpacingM;
+        int spot = down;
+        for (int tries = 0; tries < 200 && !LandingClear(spot); tries++) spot++;   // full all round: it lands where it would have
+        if (!LandingClear(spot)) spot = down;
+        (_shX[s], _shY[s]) = LandingSpot(spot);
         _shCargoDown[s] = true;
+
+        (double X, double Y) LandingSpot(int k) => (bx + _e.ZoneX + (k % 4) * _e.SpacingM, by + _e.ZoneY - (k / 4) * _e.SpacingM);
+        bool LandingClear(int k)
+        {
+            var (x, y) = LandingSpot(k);
+            double half = _e.SpacingM / 2;
+            for (int b = 0; b < m.BX.Length; b++)
+                if (Math.Abs(m.BX[b] - x) < m.BHalfX[b] + half && Math.Abs(m.BY[b] - y) < m.BHalfY[b] + half) return false;
+            for (int o = 0; o < _shCargoDown.Length; o++)
+                if (o != s && _shCargoDown[o] && Math.Abs(_shX[o] - x) < half && Math.Abs(_shY[o] - y) < half) return false;
+            return true;
+        }
+
         for (int k = 0; k < _cgShip.Length; k++)
             if (_cgShip[k] == s) LandItem(_cgItem[k], _cgCount[k], site);
         if (Array.IndexOf(_cgShip, s) >= 0) Note(LogKind.Cargo);
