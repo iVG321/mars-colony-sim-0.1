@@ -27,6 +27,8 @@ public sealed class SalvageDef
     public IReadOnlySet<string> Dirt { get; init; } = new HashSet<string>();
     public double OutgrownTimes { get; init; } = double.PositiveInfinity;
     public double OutgrownFromKg { get; init; }
+    /// <summary>Building materials used up by the building of it: they never come back.</summary>
+    public IReadOnlySet<string> Gone { get; init; } = new HashSet<string>();
     public IReadOnlyList<OutgrownRow> Outgrown { get; init; } = Array.Empty<OutgrownRow>();
     public string HomesHale { get; init; } = "";
 
@@ -42,7 +44,7 @@ public sealed class SalvageDef
         for (var d = data.Buildings[kind]; d != null; d = d.Upgrades != null ? data.Buildings[d.Upgrades] : null)
         {
             var cost = d.Cost.At(km);
-            foreach (var (res, kg) in cost.Local) Put(res, kg);
+            foreach (var (res, kg) in cost.Local) if (rules.Gone.Contains(res)) junk += kg; else Put(res, kg);
             if (d.KitResource == null) continue;
             if (!strip) { Put(d.KitResource, cost.KitKg); continue; }
             double spares = Math.Min(parts, rules.SparesMost * cost.KitKg), rest = cost.KitKg - spares, used = 0;
@@ -90,6 +92,7 @@ public sealed class SalvageDef
             KitByKind = r.GetProperty("kit_by_kind").EnumerateObject().ToDictionary(p => Kind(p.Name), p => Shares(p.Value, p.Name, x => x.GetDouble()), StringComparer.Ordinal),
             Never = Names(r.GetProperty("never"), "value").Select(Kind).ToHashSet(StringComparer.Ordinal),
             Dirt = Names(r.GetProperty("dirt"), "value").Select(x => resources.ContainsKey(x) ? x : throw Bad($"dirt: '{x}' is not a resource")).ToHashSet(StringComparer.Ordinal),
+            Gone = Names(r.GetProperty("gone"), "value").Select(x => resources.ContainsKey(x) ? x : throw Bad($"gone: '{x}' is not a resource")).ToHashSet(StringComparer.Ordinal),
             OutgrownTimes = Num(og, "times"), OutgrownFromKg = Num(og, "from_kg"), HomesHale = og.GetProperty("homes_hale").GetString()!,
             Outgrown = og.GetProperty("rows").EnumerateArray().Select(x => new OutgrownRow(Names(x, "old").Select(Kind).ToList(),
                 Names(x, "makes").Select(m => resources.ContainsKey(m) ? m : throw Bad($"outgrown: '{m}' is not a resource")).ToList(), x.GetProperty("keep").GetInt32(), x.GetProperty("hale").GetString()!)).ToList(),

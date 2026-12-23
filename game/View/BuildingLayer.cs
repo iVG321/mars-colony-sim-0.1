@@ -424,13 +424,13 @@ public sealed partial class BuildingLayer : Node3D
     /// <summary>Model heights (m), from the old view data's heights for these models.</summary>
     public static float HeightOf(string model) => model switch
     {
-        "habitat_h1" => 4.9f, "airlock" => 3.3f, "airlock_mars" => 3.3f, "solar_tile" => 2.6f, "battery_bank" => 1.6f, "battery_hall" => 3.2f, "solar_array" => 1.8f, "water_works" => 4f, "supply_works" => 5f, "steelworks" => 7.5f, "gas_plant" => 7.8f, "storage_yard" => 1.8f, "hamster_wheel" => 2.4f, "regolith_panel" => 2.6f, "radiator_field" => 3.0f, "kilopower" => 3.0f, "surface_reactor" => 14f, "fission_plant" => 4.0f, "reactor_radiator" => 3.0f,
+        "habitat_h1" => 4.9f, "airlock" => 3.3f, "airlock_mars" => 3.3f, "solar_tile" => 2.6f, "battery_bank" => 1.9f, "battery_hall" => 3.2f, "solar_array" => 1.8f, "water_works" => 4f, "supply_works" => 5f, "steelworks" => 7.5f, "gas_plant" => 7.8f, "storage_yard" => 1.8f, "hamster_wheel" => 2.4f, "regolith_panel" => 2.6f, "radiator_field" => 3.0f, "kilopower" => 5.6f, "surface_reactor" => 7.6f, "fission_plant" => 5.6f, "reactor_radiator" => 3.0f,
         "command_hub" => 3.4f, "command_hub_2" => 6.7f, "command_hub_3" => 9.8f, "common_room" => 3.0f, "grow_module" => 2.8f, "wind_turbine" => 22f, "comms_mast" => 11.6f, "laser_link" => 3.5f, "cargo_pad" => 1.2f, "charging_pad" => 1.4f,
-        "ice_drill" => 3.9f, "ice_melter" => 1.8f, "water_recycler" => 2.0f, "water_tank" => 1.5f, "ice_well" => 5.2f, "ice_pipeline" => 2.2f,
+        "ice_drill" => 3.9f, "ice_melter" => 1.8f, "water_recycler" => 2.0f, "water_tank" => 1.9f, "ice_well" => 5.2f, "ice_pipeline" => 2.2f,
         "oxygen_unit" => 2.1f, "oxygen_unit_twin" => 2.5f, "oxygen_works" => 5.0f, "stack_skid" => 2.2f, "gas_works" => 6.5f, "air_plant" => 7.0f,
-        "amine_scrubber" => 2.1f, "gas_tanks" => 1.4f,   // old devices.json view.height of each (the air pass)
-        "habitat_inflatable" => 5.6f, "habitat_vault" => 3.0f, "habitat_gallery" or "habitat_complex" => 3.6f, "passage" => 2.2f, "passage_buried" => 2.4f,   // habitats (12-21)
-        "greenhouse" or "grow_bay" => 2.8f, "farm_hall" => 4.6f, "algae_tanks" => 2.2f, "protein_plant" => 3.2f, "food_works" => 6.0f,   // the food ladder (old view.height)
+        "amine_scrubber" => 3.0f, "gas_tanks" => 2.0f,   // old devices.json view.height of each (the air pass)
+        "habitat_inflatable" => 5.6f, "habitat_vault" => 3.0f, "habitat_gallery" or "habitat_complex" => 4.6f, "passage" => 2.2f, "passage_buried" => 2.4f,   // habitats (12-21)
+        "composter" => 2.4f, "greenhouse" or "grow_bay" => 2.8f, "farm_hall" => 4.6f, "algae_tanks" => 2.6f, "protein_plant" => 3.2f, "food_works" => 6.0f,   // the food ladder (old view.height)
         "wash_booth" or "gym_room" => 3.0f,
         _ => 2.5f,
     };
@@ -498,7 +498,7 @@ public sealed partial class BuildingLayer : Node3D
     /// <summary>One model standing alone at a spot, full height and fully powered (the --thumb switch: card pictures are renders of the real model).</summary>
     public static Node3D Lone(BuildingDef def, GameData data, Vector3 at, float built = 1) => built >= 1 ? Lone(ModelOf(def, data), at, moves: Machines.Book.Of(def.Model)) : Lone(ModelOf(def, data), at, def, data, built);
 
-    public static Node3D Lone(Models.Model model, Vector3 at, BuildingDef? def = null, GameData? data = null, float built = 1, Machines.Group[]? moves = null)
+    public static Node3D Lone(Models.Model model, Vector3 at, BuildingDef? def = null, GameData? data = null, float built = 1, Machines.Group[]? moves = null, bool open = false)
     {
         // its loose parts where its first keys put them
         var loose = model.Parts.Where(p => p.Moves != null).ToList();
@@ -508,6 +508,7 @@ public sealed partial class BuildingLayer : Node3D
         var root = new Node3D { Position = at };
         foreach (var part in def == null ? model.Parts : model.Parts.Concat(Pad(def)))
         {
+            if (def == null && !open && part.Layer == PartLayer.Floor) continue;   // its roof is on: floors and furniture stay out of the picture, as in the game
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh, InstanceCount = 1 };
             mm.SetInstanceTransform(0, moves != null && part.Moves != null ? drawn[loose.IndexOf(part)] : part.At);
             mm.SetInstanceCustomData(0, new Color(part.Moves is { Hot: true } ? 1 : 0, 1, def == null ? 0 : built, 0));

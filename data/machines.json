@@ -35,6 +35,12 @@
     "wind_turbine": [
       { "by": "wind", "start_s": 6, "stop_s": 10, "parts": { "rotor": { "turn": [0, 0, 1] } } }
     ],
+    "air_plant": [
+      { "start_s": 3, "stop_s": 6, "parts": { "fan": { "turn": [0, 0, 0.8] } } }
+    ],
+    "oxygen_works": [
+      { "start_s": 3, "stop_s": 6, "parts": { "fan": { "turn": [0, 0, 0.8] } } }
+    ],
     "hamster_wheel": [
       { "start_s": 1.5, "stop_s": 3, "parts": { "wheel": { "turn": [0, 0, 0.18] } } }
     ],

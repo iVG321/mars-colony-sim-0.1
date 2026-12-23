@@ -26,8 +26,10 @@
       "note": "Moving day (12-22): the first drive out for something else than ice. Sites: data/expeditions.json. A guess, like all pays here" },
     { "id": "eight", "label": "Eight on Mars", "crew_at_least": 8, "pays": 10 },
     { "id": "alive_60", "label": "Everyone alive at sol 60", "alive_at_sol": 60, "pays": 12 },
-    { "id": "food_100", "label": "Grow 100 kg of food on Mars", "made": "food", "kg": 100, "place": "greenhouse", "pays": 10,
+    { "id": "food_100", "label": "Grow 100 kg of food on Mars", "made": "food", "kg": 100, "place": "grow_module", "pays": 10,
       "note": "The food ladder's first rung (old goal first_harvest: 5 kg by sol 60). Four people eat about 2.5 kg a sol" },
+    { "id": "compost", "label": "Make 25 kg of compost", "made": "compost", "kg": 25, "place": "composter", "pays": 8,
+      "note": "Food and soil (12-23): the toilets' first gift to the farm, about 60 sols of a small crew. Pays are Claude's suggestion, here and on the soil goals below" },
     { "id": "glacier", "label": "Find the great ice sheet", "found": "ice sheet", "pays": 12,
       "note": "One rich sheet a map, about 1.1 km out, a million tonnes: what the scout rover is for once the near ice is known, and where an ice outpost will stand" },
     { "id": "storm_2", "label": "Everyone alive through the second dust storm", "alive_through": "storm_2", "pays": 15,
@@ -45,6 +47,8 @@
     { "id": "twelve", "label": "Twelve on Mars", "crew_at_least": 12, "pays": 12 },
     { "id": "reactor_40", "label": "Start a 40 kW surface reactor", "built": "surface_reactor", "count": 1, "pays": 20,
       "note": "The depot has one from the sol-120 ship. The goals above pay for most of it, this one pays a third back" },
+    { "id": "greenhouse", "label": "Plant a greenhouse in Mars soil", "built": "greenhouse", "count": 1, "pays": 12,
+      "note": "Earned, not landed with (Ivo 12-23): behind the composter and the surface reactor" },
     { "id": "vault", "label": "Raise a bermed vault: 24 bunks under regolith", "built": "habitat_vault", "count": 1, "pays": 20,
       "note": "The first buried home (habitats, 12-21)" },
     { "id": "first_upgrade", "label": "Fit an upgrade to a building", "fitted": 1, "pays": 10, "note": "Upgrades (12-23): the way into them, after the first steel boom. Pay is Claude's suggestion" },
@@ -53,6 +57,7 @@
     { "id": "base_t2", "label": "Raise a second deck on the base", "built": "base_t2", "count": 1, "pays": 12,
       "note": "Moving day part 2: the base's own next step, from Mars-made parts" },
     { "id": "three_upgrades", "label": "Three upgrades at work", "fitted": 3, "pays": 15, "note": "Met at sols 134-240 in the bot runs; one for a whole kind counts once. Pay is Claude's suggestion" },
+    { "id": "soil_half", "label": "Greenhouse soil half as good as black soil", "soil": 0.5, "pays": 12, "note": "About 2.2 kg of compost a m2" },
     { "id": "all_sites", "label": "Work all five known sites", "sites": 5, "pays": 12 },
     { "id": "sixteen", "label": "Sixteen on Mars", "crew_at_least": 16, "pays": 12 },
     { "id": "born", "label": "The first child born on Mars", "born": 1, "pays": 15 },
@@ -65,6 +70,9 @@
     { "id": "steel_2000", "label": "Make 2,000 kg of Mars steel", "made": "steel", "kg": 2000, "place": "smelter", "pays": 20 },
     { "id": "alive_400", "label": "Everyone alive at sol 400", "alive_at_sol": 400, "pays": 15 },
     { "id": "twenty", "label": "Twenty on Mars", "crew_at_least": 20, "pays": 15 },
+    { "id": "soil_black", "label": "Black soil: a greenhouse bed as good as Earth's", "soil": 0.95, "pays": 30, "note": "Years of compost" },
+    { "id": "quiet_year", "label": "Able to last a Mars year without Earth", "quiet_sols": 669, "pays": 40,
+      "note": "The number on the top strip: food and water would last this long if no ship ever came again. The big one for independence" },
     { "id": "gallery", "label": "Dig a home into the ground: the mined gallery", "built": "habitat_gallery", "count": 1, "pays": 25 },
     { "id": "fission", "label": "Start a fission plant", "built": "fission_plant", "count": 1, "pays": 40 },
     { "id": "mars_year", "label": "Everyone alive after a whole Mars year", "alive_at_sol": 669, "pays": 30 },
@@ -72,7 +80,7 @@
     { "id": "steel_20000", "label": "Make 20 tonnes of Mars steel", "made": "steel", "kg": 20000, "place": "steelworks", "pays": 30, "note": "Bigger plants (12-23): most of a Mars year of one steelworks on day shifts. Lever" }
   ],
   "goal_news_sols": { "value": 0.25, "unit": "sol", "status": "lever", "note": "A goal just met is HALE-9's line this long (unless a warning or worse is up); the toast says it once" },
-  "goals_note": "Earth's checklist: sols 0-60 (early loop, Ivo 2026-12-19), then the power ladder's, thinning out to a whole Mars year (12-21), in the order the console shows it: the first open goals are the 'next'. A goal is met once and pays once, into the account. No deadlines: a goal is missed only if someone dies (the alive goals). Checks: built (standing buildings of a kind), made (kg a converter made of a resource since sol 0), alive_at_sol (no deaths by that sol), alive_through (an event of events.json over with no deaths), crew_at_least (living colonists). place: the building the goal's hint puts in your hand (a made goal's maker). Pays are levers; the goals up to the steel pay for two or three depot drops (placeholder)",
+  "goals_note": "Earth's checklist: sols 0-60 (early loop, Ivo 2026-12-19), then the power ladder's, thinning out to a whole Mars year (12-21), in the order the console shows it: the first open goals are the 'next'. A goal is met once and pays once, into the account. No deadlines: a goal is missed only if someone dies (the alive goals). Checks: built (standing buildings of a kind), made (kg a converter made of a resource since sol 0), alive_at_sol (no deaths by that sol), alive_through (an event of events.json over with no deaths), crew_at_least (living colonists), soil (the best greenhouse bed gives this share of black soil's harvest), quiet_sols (food and water would last this long if Earth sent nothing more). place: the building the goal's hint puts in your hand (a made goal's maker). Pays are levers; the goals up to the steel pay for two or three depot drops (placeholder)",
 
   "link": {
     "_about": "The line to Earth (comms, 12-22; Ivo 12-22: the mast should mean something, and a dead link stops ship orders). Every dish makes airtime (buildings/comms.json, the base's own in life_support.json). Orders to Earth and the depot need a dish that hears Earth; they are too short to count. Lab results wait their turn and pay when they are home; calls home lift moods (people.json home_*); the two share the airtime (spine.json lab_results, calls_home). When the Sun stands between the planets nothing gets through at all",
@@ -113,14 +121,22 @@
   ],
   "ships_note": "One per wave of a window, in the order of windows.lands_sol. A manifest line goes on the earliest ship of the window with room for it. 7.5% of a 100 t lander is the colony's (old resupply.ship_share); placeholders",
 
+  "seat_brings": { "food_pallet": 1, "_note": "Every colonist lands with their own first year's food (Ivo 12-23: 'on colonist arrival, more supplies like food will be delivered'; a year of supplies a head): one 250 kg pallet on the cargo pad, against 226 kg a person an Earth year (0.617 kg a day). It comes down with them, on top of the ship's cargo" },
+
+  "quiet": {
+    "_about": "If Earth went quiet: how many sols the food and the clean water would last if no ship, seat or capsule ever came again (food and soil, 12-23; Sim/Soil.cs). Stock over what the crew eats less what grows here; for water, how fast the tanks fall with Earth's deliveries left out",
+    "settle_sols": { "value": 10, "unit": "sol", "status": "lever", "note": "What grows here and what the water moves by are averaged over about this long, so a cloudy sol does not swing the number" },
+    "most_sols": { "value": 2000, "unit": "sol", "status": "lever", "note": "Three Mars years: past this it reads as for good" }
+  },
+
   "founding": [
-    { "seats": 4, "cargo": { "food_pallet": 2, "water_tank": 3, "spares_crate": 3, "buffer_gas": 2, "kit:crew_quarters": 1, "kit:solar_tile": 8, "kit:battery_bank": 1 },
-      "note": "Founding wave 2, sol 52 (old crew_2 at sol 52): four more crew, their food and water, a second crew quarters for the wave after, and the power the new rooms draw" },
-    { "seats": 4, "cargo": { "food_pallet": 3, "water_tank": 4, "spares_crate": 3, "kit:grow_module": 1, "kit:solar_tile": 4 },
+    { "seats": 4, "cargo": { "water_tank": 3, "spares_crate": 3, "buffer_gas": 2, "kit:crew_quarters": 1, "kit:solar_tile": 8, "kit:battery_bank": 1 },
+      "note": "Founding wave 2, sol 52 (old crew_2 at sol 52): four more crew, their water, a second crew quarters for the wave after, and the power the new rooms draw" },
+    { "seats": 4, "cargo": { "water_tank": 4, "spares_crate": 3, "kit:grow_module": 1, "kit:solar_tile": 4 },
       "note": "Founding wave 3, sol 120 (old wave_2)" },
-    { "seats": 4, "cargo": { "food_pallet": 3, "water_tank": 6, "spares_crate": 3, "kit:crew_quarters": 1, "kit:battery_bank": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:ice_drill": 1, "kit:ice_melter": 1 },
+    { "seats": 4, "cargo": { "water_tank": 6, "spares_crate": 3, "kit:crew_quarters": 1, "kit:battery_bank": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:ice_drill": 1, "kit:ice_melter": 1 },
       "note": "Founding wave 4, sol 250 (old wave_3). The ice drill and melter: sixteen to twenty people lose 13 to 16 kg of water a sol, no ship lands between sol 400 and about 830, and the tight start has none of its own. The oxygen unit and the scrubber are for wave 5, which brings no quarters with their own racks (old wave_3 cargo: a crew never lands to air that cannot carry it, so its machines fly a ship ahead)" },
-    { "seats": 4, "cargo": { "food_pallet": 4, "water_tank": 6, "spares_crate": 4, "buffer_gas": 2 },
+    { "seats": 4, "cargo": { "water_tank": 6, "spares_crate": 4, "buffer_gas": 2 },
       "note": "Founding wave 5, sol 400 (old wave_4)" }
   ],
 
@@ -148,6 +164,7 @@
     "kit:battery_bank_mk2": { "price": 4, "note": "New cells for a bank that stands: 50 kWh more for 4 MS against 6 for a second bank (tier rule: 0.67)" },
     "kit:passage":         { "price": 2, "note": "A 5 m fabric tube" },
     "kit:grow_module":     { "price": 15 },
+    "kit:composter":       { "price": 4, "note": "Food and soil (12-23). Placeholder, by mass" },
     "kit:greenhouse":      { "price": 12, "note": "Food ladder (12-21): placeholder prices, by kit mass and what it saves Earth in food pallets" },
     "kit:grow_bay":        { "price": 18 },
     "kit:algae_tanks":     { "price": 6 },
@@ -189,7 +206,9 @@
       "patch_kits":       { "count": 2, "price": 4,  "note": "Four hull patch kits: the workshop makes them once there is polymer. 1.8x the catalogue's 2, rounded (lever)" },
       "kit:solar_tile":   { "count": 4, "price": 5,  "note": "A tile kit: the cell packs of 0.1 (about 1 kW at noon in clear air)" },
       "kit:battery_bank": { "count": 1, "price": 11, "note": "A second bank: the night, and the storm's dim sols, on stored power" },
-      "kit:greenhouse": { "count": 1, "price": 22, "note": "The first sunlit greenhouse (food ladder, 12-21): without it the only food building in reach before the next window (about sol 830) is the pad's grow module. About 1.8x the catalogue's 12. Its berm is 400 kg of the digger's regolith (lever)" },
+      "kit:greenhouse": { "count": 1, "price": 22, "note": "The first greenhouse, in reach before the next window (about sol 830). Earth sends it only once it is researched, and that waits for the composter and the surface reactor (tech.json gh). About 1.8x the catalogue's 12 (lever)" },
+      "kit:composter": { "count": 1, "price": 7, "note": "About 1.8x the catalogue's 4 (lever)" },
+      "kit:grow_module": { "count": 1, "price": 24, "note": "A second set of racks before the next window. A good 1.5x the catalogue's 15 (lever)" },
       "kit:algae_tanks": { "count": 1, "price": 11, "note": "A small algae skid: about 0.7 kg food a sol for 4 kW. About 1.8x the catalogue's 6 (lever)" },
       "kit:habitat_inflatable": { "count": 1, "price": 43, "note": "The first rung of the habitat ladder (12-21): six bunks before the next window (about sol 830). About 1.8x the catalogue's 24 (lever)" },
       "kit:habitat_vault": { "count": 1, "price": 7, "note": "The bermed vault's Earth core (amine plant, fans, controls): the vault itself is Mars-made. About 1.8x the catalogue's 4 (lever)" },
@@ -216,7 +235,7 @@
     "restock": [
       { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 2, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:amine_scrubber": 1 },
       { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 2, "gas_tank": 1, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:wash_station": 1, "kit:gym": 1, "kit:surface_reactor": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 },
-      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 2, "gas_tank": 1, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:water_recycler": 1, "kit:comms_mast": 1, "kit:laser_link": 1 },
+      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 2, "gas_tank": 1, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:greenhouse": 1, "kit:water_recycler": 1, "kit:comms_mast": 1, "kit:laser_link": 1 },
       { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 2, "gas_tank": 1, "kit:battery_bank": 1, "kit:wash_station": 1, "kit:gym": 1, "kit:surface_reactor": 1, "kit:fission_plant": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 }
     ],
     "restock_note": "One entry per ship of a window, in the order of windows.lands_sol: what that ship leaves at the depot as it passes, the sol its cargo lands. The founding window's come at sols 52, 120, 250 and 400; a later window's ship that carries nothing for the colony does not fly and leaves nothing. Lines of stock only. Counts are levers"

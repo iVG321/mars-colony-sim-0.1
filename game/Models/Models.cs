@@ -113,23 +113,22 @@ public static partial class Models
         "command_hub" or "command_hub_2" or "command_hub_3" or "grow_module" or "wind_turbine" or "comms_mast" or "laser_link" or "cargo_pad" or "charging_pad" => KitModel(model, w, d, h, accent, variant),
         "digger" or "smelter" or "workshop" or "metal_shop" or "supply_works" or "steelworks" or "gas_plant" or "storage_yard" or "hamster_wheel" or "polymer_plant" or "slag_heap" or "press" => KitModel(model, w, d, Math.Max(h, 2.6f), accent, variant),   // Models.Industry.cs
         "ice_drill" or "ice_melter" or "water_recycler" or "water_tank" or "dig_site" or "soil_oven" or "ice_well" or "ice_pipeline" => KitModel(model, w, d, h, accent, variant),   // Models.Water.cs
-        "oxygen_unit" or "oxygen_unit_twin" or "oxygen_works" or "stack_skid" or "gas_works" or "air_plant" or "amine_scrubber" or "gas_tanks" => AirModel(model, w, d, accent),   // Models.Air.cs
+        "oxygen_unit" or "oxygen_unit_twin" => AirModel(model, w, d, accent),   // Models.Air.cs
         "greenhouse" or "grow_bay" or "farm_hall" => KitModel("grow_room", w, d, GreenHeight(model), accent, model),   // the food ladder (Models.Food.cs)
-        "algae_tanks" or "protein_plant" or "food_works" => FoodSkidModel(model, w, d, accent),
+        "stack_skid" or "amine_scrubber" or "gas_tanks" or "algae_tanks" => KitModel(model, w, d, h, accent),   // Models.Painted.cs
         "wash_booth" or "gym_room" or "common_room" or "science_lab" => KitModel(model, w, d, h, accent, variant),   // rooms people use in their own time (Models.Kit.cs)
         "airlock" => KitModel("suitport_shell", w, d, 3.3f, accent, null, 1),
         "airlock_mars" => KitModel("suitport_shell", w, d, 3.3f, accent, null, 3),   // the Mars-built lock: the vessel's T3 look (brick berm, Mars steel)
+        "composter" => KitModel(model, w, d, h, accent),   // Models.Soil.cs
         "solar_tile" => SolarModel(w, d),
-        "battery_bank" => BatteryModel(w, d),
-        "battery_hall" => BatteryModel(w, d, BatteryForm.Hall),
-        "water_works" => AirModel(model, w, d, ViewStyle.Kit.Water),
+        "battery_bank" or "battery_hall" => KitModel(model, w, d, h, ViewStyle.PowerAmber),
+        "air_plant" or "oxygen_works" or "gas_works" or "protein_plant" or "food_works" => KitModel(model, w, d, h, accent),   // Models.Plants.cs
+        "water_works" => KitModel(model, w, d, h, ViewStyle.Kit.Water),
         "solar_array" => SolarModel(w, d, SolarForm.Block),
         "regolith_panel" => SolarModel(w, d, SolarForm.Regolith),
-        "radiator_field" => ReactorModel(w, d, ReactorForm.Field),
-        "kilopower" => ReactorModel(w, d, ReactorForm.Kilopower),
-        "surface_reactor" => ReactorModel(w, d, ReactorForm.Kilopower, berm: true, bigRadiator: true),   // the 40 kW unit: banked, a second radiator
-        "fission_plant" => ReactorModel(w, d, ReactorForm.Plant, berm: true),
-        "reactor_radiator" => ReactorModel(w, d, ReactorForm.Panel),
+        "radiator_field" or "reactor_radiator" or "surface_reactor" => KitModel(model, w, d, h, ViewStyle.PowerAmber),
+        "kilopower" => KitModel(model, w, d, h, ViewStyle.PowerAmber),
+        "fission_plant" => KitModel("fission_plant", w, d, h, accent),
         _ => Plain(w, d, h),
     };
 
@@ -138,59 +137,6 @@ public static partial class Models
         var m = new Model();
         m.Add(new BoxMesh { Size = new Vector3(w, h, d) }, ViewStyle.Structure, new Vector3(0, h / 2, 0), body: true);
         return m;
-    }
-
-    private static ArrayMesh RoundedPanel(float w, float h, float depth, float radius, int segments)
-    {
-        var outline = new List<Vector2>();   // counter-clockwise, from the bottom-right corner
-        float hw = w / 2 - radius, hh = h / 2 - radius;
-        Vector2[] centres = [new(hw, -hh), new(hw, hh), new(-hw, hh), new(-hw, -hh)];
-        for (int c = 0; c < 4; c++)
-            for (int k = 0; k <= segments; k++)
-            {
-                float a = Mathf.DegToRad(-90 + 90 * c + 90f * k / segments);
-                outline.Add(centres[c] + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius);
-            }
-        var verts = new List<Vector3>();
-        var normals = new List<Vector3>();
-        var index = new List<int>();
-        float zf = depth / 2, zb = -depth / 2;
-        // the two faces: a fan from the centre (Godot's front faces wind clockwise, so each face's winding is set to match)
-        void Cap(float z, Vector3 n, bool front)
-        {
-            int c = verts.Count;
-            verts.Add(new Vector3(0, 0, z));
-            normals.Add(n);
-            foreach (var p in outline) { verts.Add(new Vector3(p.X, p.Y, z)); normals.Add(n); }
-            for (int i = 0; i < outline.Count; i++)
-            {
-                int a = c + 1 + i, b = c + 1 + (i + 1) % outline.Count;
-                if (front) index.AddRange([c, b, a]);
-                else index.AddRange([c, a, b]);
-            }
-        }
-        Cap(zf, Vector3.Back, front: true);   // Godot: Back is +z, the face the camera sees from the south
-        Cap(zb, Vector3.Forward, front: false);
-        // the sides: each outline edge, facing outwards
-        for (int i = 0; i < outline.Count; i++)
-        {
-            var p0 = outline[i];
-            var p1 = outline[(i + 1) % outline.Count];
-            var e = (p1 - p0).Normalized();
-            var n = new Vector3(e.Y, -e.X, 0);
-            int v = verts.Count;
-            verts.AddRange([new Vector3(p0.X, p0.Y, zf), new Vector3(p1.X, p1.Y, zf), new Vector3(p0.X, p0.Y, zb), new Vector3(p1.X, p1.Y, zb)]);
-            normals.AddRange([n, n, n, n]);
-            index.AddRange([v, v + 1, v + 2, v + 1, v + 3, v + 2]);
-        }
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = verts.ToArray();
-        arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
-        arrays[(int)Mesh.ArrayType.Index] = index.ToArray();
-        var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        return mesh;
     }
 
     private static Vector3 Radial(float yawDeg) => new(Mathf.Sin(Mathf.DegToRad(yawDeg)), 0, Mathf.Cos(Mathf.DegToRad(yawDeg)));

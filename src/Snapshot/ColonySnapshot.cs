@@ -34,6 +34,8 @@ public sealed record BuildingSnap(
     public GroundSnap? Ground { get; init; }
     /// <summary>An ice well's pool, or null.</summary>
     public PoolSnap? Pool { get; init; }
+    /// <summary>A greenhouse's beds; null for anything without soil.</summary>
+    public SoilSnap? Soil { get; init; }
     /// <summary>Switched off in the plan (the player's intent, not a cut).</summary>
     public bool Off { get; init; }
     /// <summary>It runs on its own panels and battery, off the colony's grid (a dig site, an ice well): slow or still in the dark is its day.</summary>
@@ -447,7 +449,7 @@ public sealed record CrewMemberSnap(
 
 /// <summary>Why a converter wanted less than full: its output store is full (Resource names it), there is no store for its output, a store
 /// is at its target, a part is worn, it is switched off, there are too few crew at its seat, or another resource (Resource names it) is made first.</summary>
-public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle, Waits, Use, Frozen, Sky }
+public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle, Waits, Use, Frozen, Sky, Soil }
 
 /// <summary>The finite ground patch a building digs (the icy patch): its name, what digging it yields (resource id), and how much of that
 /// is left in it and was there at the start (kg of the yield, at the digger's own yield per kg dug).</summary>
@@ -463,6 +465,9 @@ public sealed record StockOutSnap(string What, string Then, string Cell, double 
 
 /// <summary>An airlock's suitport bank: ports, cycles running and waiting behind them, cycles done since the start, one cycle's length (s), colonist-seconds waited for a free port since the start.</summary>
 public sealed record LockSnap(int Ports, int Cycling, int Waiting, long Done, double CycleS, double WaitedS);
+
+/// <summary>The soil in a greenhouse's beds: the share of black soil's harvest it gives now, the organic matter in it and what makes it black soil (kg), and what it gained last sol.</summary>
+public sealed record SoilSnap(double Share, double Kg, double FullKg, double GainKgSol);
 
 /// <summary>An ice well's pool: how much of its heat it has, whether it is frozen (First: it was never melted yet), how deep it has sunk (m) and what
 /// share of its full water a kilowatt brings up there; how long it stays liquid with no heat (h), what melting it through takes (kWh), the heat going in now and lost (W).</summary>
@@ -614,6 +619,9 @@ public sealed class EarthSnap
 {
     public required string Unit { get; init; }
     public required double MsHeld { get; init; }
+    /// <summary>If nothing ever came from Earth again: the sols the food and the clean water would last at today's pace (infinity: what is made here keeps up), and the resource that goes first.</summary>
+    public double QuietSols { get; init; } = double.PositiveInfinity;
+    public string? QuietFirst { get; init; }
     /// <summary>No order gets to Earth now: the line is down (LinkSnap says why).</summary>
     public bool CutOff { get; init; }
     public required IReadOnlyList<GoalSnap> Goals { get; init; }

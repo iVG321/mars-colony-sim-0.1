@@ -11,7 +11,20 @@
       "with": [ { "part": "heat", "times": { "radiator_m2": 2.1 } } ],
       "helps": ["slow", "steel"], "not_in": ["power", "spares"],
       "hale": "The {building} sets the pace here, and the pace is a stroll. Bigger motors would fix that. The power bill will notice.",
-      "status": "lever", "note": "Suggestion. Per kg made: 29% more power, 19% more spares, 29% less crew time"
+      "status": "lever", "note": "Suggestion. Per kg made: 29% more power, 19% more spares, 29% less crew time",
+      "look": {
+        "model": "motor", "per_min": 80,
+        "on": {
+          "smelter": { "x": 3.4, "z": -0.6, "turn": 0 },
+          "workshop": { "y": 2.6, "x": 0.9, "z": 0, "turn": 0, "size": 0.75, "roof": 1, "in_x": -1.15, "in_z": 0.2, "in_size": 0.6 },
+          "metal_shop": { "x": 3.1, "z": 0.6, "turn": 0 },
+          "brick_press": { "x": -0.9, "z": 2.2, "turn": -90 },
+          "polymer_plant": { "x": -0.85, "z": 2.2, "turn": -90, "size": 0.85 },
+          "polymer_works": { "x": -1.0, "y": 0.24, "z": 1.5, "turn": -90 },
+          "regolith_digger": { "x": -1.1, "z": 0.5, "turn": -90, "size": 0.9 },
+          "ice_drill": { "x": 2.0, "z": -0.6, "turn": 0, "size": 0.9 }
+        }
+      }
     },
     "easy_gears": {
       "label": "Easy gears", "scope": "building", "group": "gears", "unlock": "tune",
@@ -22,7 +35,20 @@
       "costs": [ { "part": "converter", "times": { "flow": 0.8 }, "says": "made in an hour" } ],
       "helps": ["wear", "spares"], "not_in": ["steel", "slow"],
       "hale": "The {building} breaks so often that I keep the form filled in. Slower gears would end our correspondence.",
-      "status": "lever", "note": "Suggestion. Per kg made: 13% less power, 43% fewer spares, 25% more crew time"
+      "status": "lever", "note": "Suggestion. Per kg made: 13% less power, 43% fewer spares, 25% more crew time",
+      "look": {
+        "model": "gears", "per_min": 7,
+        "on": {
+          "smelter": { "x": 3.4, "z": -0.6, "turn": 0 },
+          "workshop": { "y": 2.6, "x": 0.9, "z": 0, "turn": 0, "size": 0.75, "roof": 1, "in_x": -0.9, "in_z": 0.2, "in_size": 0.6 },
+          "metal_shop": { "x": 3.1, "z": 0.6, "turn": 0 },
+          "brick_press": { "x": -0.9, "z": 2.2, "turn": -90 },
+          "polymer_plant": { "x": -0.85, "z": 2.2, "turn": -90, "size": 0.85 },
+          "polymer_works": { "x": -1.0, "y": 0.24, "z": 1.5, "turn": -90 },
+          "regolith_digger": { "x": -1.1, "z": 0.5, "turn": -90, "size": 0.9 },
+          "ice_drill": { "x": 2.0, "z": -0.6, "turn": 0, "size": 0.9 }
+        }
+      }
     },
     "loading_arm": {
       "label": "Loading arm", "scope": "building", "unlock": "tune",
@@ -34,7 +60,19 @@
       "with": [ { "part": "heat", "times": { "radiator_m2": 1.2 } } ],
       "helps": ["hands"], "not_in": ["power", "slow"],
       "hale": "I count more seats than people to sit in them. An arm at the {building} would take one, and it never asks what is for dinner.",
-      "status": "lever", "note": "Suggestion"
+      "status": "lever", "note": "Suggestion",
+      "look": {
+        "model": "arm", "per_min": 4,
+        "on": {
+          "smelter": { "x": 0.9, "z": 1.9, "turn": 140 },
+          "workshop": { "x": -1.0, "y": 2.6, "z": 0, "size": 0.7, "turn": 0, "roof": 1, "in_x": 1.2, "in_z": 0.95, "in_turn": 150, "in_size": 0.6 },
+          "metal_shop": { "x": -0.3, "z": 2.3, "turn": 90 },
+          "brick_press": { "x": 1.4, "z": 2.1, "turn": 130 },
+          "polymer_plant": { "x": 1.2, "z": 2.2, "turn": 120 },
+          "polymer_works": { "x": 1.4, "y": 0.24, "z": 1.6, "turn": 130 },
+          "water_works": { "x": 2.0, "z": 3.1, "turn": 120 }
+        }
+      }
     },
     "furnace_hood": {
       "label": "Furnace hood", "scope": "building", "unlock": "tune",
@@ -45,7 +83,14 @@
       "costs": [ { "part": "wear", "times": { "repair_h": 2 }, "says": "work in every repair" }, { "part": "wear", "times": { "spares_kg": 1.5 }, "says": "spares in every repair" } ],
       "helps": ["power"], "not_in": ["spares"],
       "hale": "The {building} is heating Mars. Mars is not getting any warmer. A hood would keep that heat where we pay for it.",
-      "status": "lever", "note": "Suggestion"
+      "status": "lever", "note": "Suggestion",
+      "look": {
+        "model": "hood",
+        "on": {
+          "smelter": { "x": -1.4, "y": 1.28, "z": -0.2, "r": 1.1, "h": 1.06, "cap": 0.46, "top": 0.52 },
+          "brick_press": { "x": -1.05, "y": 0.24, "z": -0.25, "w": 1.72, "d": 2.02, "h": 0.86, "cap": 0.22 }
+        }
+      }
     },
     "brine_still": {
       "label": "Brine still", "scope": "building", "unlock": "tune",
@@ -56,7 +101,16 @@
       "costs": [ { "part": "converter", "of": "Water recycler", "times": { "power": 1.5 }, "says": "recycler power" }, { "part": "wear", "of": "Water recycler", "times": { "life_run_h": 0.75 }, "says": "running hours between its repairs" } ],
       "helps": ["water"], "not_in": ["power", "spares"],
       "hale": "We pour brine on the ground every sol. Mars has not once said thank you. A still would get most of the water out of it first.",
-      "status": "lever", "note": "Suggestion. Recovery 93.5% to 97.4%: the ISS reaches 98% with its brine processor (NASA, 2023), so it stays under what is real"
+      "status": "lever", "note": "Suggestion. Recovery 93.5% to 97.4%: the ISS reaches 98% with its brine processor (NASA, 2023), so it stays under what is real",
+      "look": {
+        "model": "still",
+        "on": {
+          "water_recycler": { "x": 1.75, "z": 0.1, "turn": 90 },
+          "base_t1": { "x": 0.95, "y": 3.4, "z": 0.6, "size": 0.9, "roof": 1, "in_x": -5.06, "in_y": 1.96, "in_z": -1.18, "in_turn": 90, "in_size": 0.6 },
+          "base_t2": { "x": 0.95, "y": 6.7, "z": 0.6, "size": 0.9, "roof": 1, "in_x": -5.06, "in_y": 1.96, "in_z": -1.18, "in_turn": 90, "in_size": 0.6 },
+          "base_t3": { "x": 1.9, "y": 9.8, "z": 1.2, "size": 0.9, "roof": 1, "in_x": -5.06, "in_y": 1.96, "in_z": -1.18, "in_turn": 90, "in_size": 0.6 }
+        }
+      }
     },
     "bunk_stack": {
       "label": "Stacked bunks", "scope": "building", "group": "cabin", "unlock": "tune",
@@ -67,7 +121,18 @@
       "costs": [ { "part": "place", "of": "sleep", "add": { "room_m3": -20 }, "says": "m³ to live in, shared by more people" }, { "part": "place", "of": "sleep", "times": { "power_kw": 1.5 }, "says": "cabin power" } ],
       "helps": ["bunks"], "not_in": [],
       "hale": "More people are coming than we have beds for. Bunks stack. So do people, mostly, though they write home about it.",
-      "status": "lever", "note": "Suggestion. The air plant stays as it was, so more sleepers lean on the colony's scrubbers"
+      "status": "lever", "note": "Suggestion. The air plant stays as it was, so more sleepers lean on the colony's scrubbers",
+      "look": {
+        "model": "bunks",
+        "on": {
+          "crew_quarters": { "x": -1.5, "y": 4.75, "len": 3.4 },
+          "habitat_inflatable": { "y": 6.2, "len": 2.8 },
+          "habitat_vault": { "x": 2, "y": 2.9, "len": 7 },
+          "base_t1": { "x": -1.0, "y": 3.36, "len": 2.8, "wide": 1.2 },
+          "base_t2": { "x": -1.0, "y": 6.66, "len": 2.8, "wide": 1.2 },
+          "base_t3": { "x": -1.0, "y": 9.76, "z": 0.55, "len": 1.7, "wide": 1.2 }
+        }
+      }
     },
     "second_liner": {
       "label": "Second liner", "scope": "building", "group": "cabin", "unlock": "tune",
@@ -78,7 +143,18 @@
       "costs": [ { "part": "place", "of": "sleep", "add": { "room_m3": -25 }, "says": "m³ to live in" } ],
       "helps": ["power"], "not_in": ["bunks"],
       "hale": "The {building} leaks heat all night, and the battery pays. A second liner would settle most of that argument, and take a slice of the living room.",
-      "status": "lever", "note": "Suggestion. wall_u 0.15 to 0.09 W/m2K"
+      "status": "lever", "note": "Suggestion. wall_u 0.15 to 0.09 W/m2K",
+      "look": {
+        "model": "liner",
+        "on": {
+          "crew_quarters": { "round": 2.36, "axis": 2.6, "from": -3.3, "to": 5.3, "open": 38, "in_w": 8.9, "in_d": 4.1, "in_mid": 0.95, "in_y": 0.42 },
+          "habitat_inflatable": { "round": 3.9, "drum": 1, "rows": 3 },
+          "habitat_vault": { "crest": 24, "low": 3.08, "in_w": 27.7, "in_d": 10.7 },
+          "base_t1": { "rows": 1 },
+          "base_t2": { "rows": 2, "gap": 3, "step": 0.46 },
+          "base_t3": { "rows": 3, "gap": 3, "step": 0.46 }
+        }
+      }
     },
     "bright_lamps": {
       "label": "Bright lamps", "scope": "building", "unlock": "tune",
@@ -89,7 +165,15 @@
       "costs": [ { "shows": 1.6, "says": "lamp power" }, { "part": "work_seat", "of": "operate", "add": { "seats": 1 }, "says": "worker to tend it" } ],
       "helps": ["food"], "not_in": ["power"],
       "hale": "The crop does nothing at night. I respect that, but the food store does not. Brighter lamps in the {building} would have a word with it.",
-      "status": "lever", "note": "Suggestion. The lamps' power follows their light (data/buildings/food.json led_efficacy)"
+      "status": "lever", "note": "Suggestion. The lamps' power follows their light (data/buildings/food.json led_efficacy)",
+      "look": {
+        "model": "lamps",
+        "on": {
+          "greenhouse": {},
+          "grow_bay": {},
+          "farm_hall": {}
+        }
+      }
     },
     "reactor_watch": {
       "label": "Manned control", "scope": "building", "unlock": "tune",
@@ -100,7 +184,14 @@
       "costs": [ { "put": { "part": "work_seat", "serves": "operate", "seats": 1, "empty_run": 0.75 }, "says": "1 worker at the desk, or it falls under what it gave before" } ],
       "helps": ["power"], "not_in": ["hands"],
       "hale": "The {building} is being modest. With somebody at a desk beside it, it would give a quarter more. Without, it sulks.",
-      "status": "lever", "note": "Suggestion. Nobody there: 1.25 x 0.75 = 94% of what it gave before"
+      "status": "lever", "note": "Suggestion. Nobody there: 1.25 x 0.75 = 94% of what it gave before",
+      "look": {
+        "model": "control_room",
+        "on": {
+          "kilopower": { "x": 0, "z": 0, "hut_x": -2.4, "hut_z": 2.8, "wing_x": 2.7, "wing_y": 0.4, "wing_z": 2.9, "wing_h": 3.6, "wing_w": 2.2 },
+          "surface_reactor": { "hut_x": -2.4, "hut_z": 2.8, "wing_x": 2.7, "wing_y": 0.5, "wing_z": 3.6, "wing_h": 3.6, "wing_w": 2.2 }
+        }
+      }
     },
     "dust_film": {
       "label": "Dust-shedding film", "scope": "kind", "unlock": "fine",
@@ -110,7 +201,15 @@
       "gives": [ { "part": "generator", "times": { "dust_loss_per_sol": 0.4 }, "says": "dust settling on every panel" } ],
       "helps": ["power", "dust"], "not_in": [],
       "hale": "I have watched highly trained people sweep solar panels for a long time now. There is a film for that.",
-      "status": "lever", "note": "Suggestion. The principle is real: electrodynamic dust shields were tested on the Moon in 2025 (Blue Ghost)"
+      "status": "lever", "note": "Suggestion. The principle is real: electrodynamic dust shields were tested on the Moon in 2025 (Blue Ghost)",
+      "look": {
+        "model": "film",
+        "on": {
+          "solar_tile": { "low": 0.5 },
+          "regolith_panel": { "low": 0.55, "edge": 0.13, "over": 0.06 },
+          "solar_array": { "low": 0.45, "rows": 6, "slope": 2.4, "west": 3.2, "east": 1.4, "edge": 0.07 }
+        }
+      }
     },
     "deep_beds": {
       "label": "Deep scrubber beds", "scope": "kind", "unlock": "fine",
@@ -120,7 +219,22 @@
       "gives": [ { "part": "wear", "of": ["CO2 scrubber rack", "Amine beds", "Amine plant"], "times": { "life_run_h": 1.6 }, "says": "running hours between scrubber repairs" } ],
       "helps": ["spares", "wear"], "not_in": [],
       "hale": "Every scrubber here wants a new bed at the worst possible moment. Deeper ones would want it less often. Still at the worst moment.",
-      "status": "lever", "note": "Suggestion"
+      "status": "lever", "note": "Suggestion",
+      "look": {
+        "model": "beds",
+        "on": {
+          "base_t1": { "x": 2.1, "z": -0.4, "y": 3.4, "size": 0.8, "roof": 1, "in_x": -4.23, "in_y": 1.96, "in_z": 2.05, "in_size": 0.6 },
+          "base_t2": { "x": 2.1, "z": -0.4, "y": 6.7, "size": 0.8, "roof": 1, "in_x": -4.23, "in_y": 1.96, "in_z": 2.05, "in_size": 0.6 },
+          "base_t3": { "x": 1.9, "z": -0.3, "y": 9.8, "size": 0.8, "roof": 1, "in_x": -4.23, "in_y": 1.96, "in_z": 2.05, "in_size": 0.6 },
+          "crew_quarters": { "x": -4.45, "y": 3.85, "size": 0.8, "roof": 1, "in_x": 1.6, "in_y": 0.42, "in_z": -1.8, "in_size": 0.7 },
+          "habitat_inflatable": { "x": 3.35, "z": 3.35, "turn": 45, "size": 0.9 },
+          "habitat_vault": { "x": -11, "y": 2.75, "z": 2.2, "size": 1.1, "roof": 1, "in_x": -12.6, "in_z": 4.6, "in_size": 0.9 },
+          "habitat_gallery": { "x": 4, "y": 2.3, "z": 4, "size": 1.4, "roof": 1, "in_x": 10.6, "in_z": 12.6, "in_size": 1 },
+          "habitat_complex": { "x": 4, "y": 2.3, "z": 4, "size": 1.4, "roof": 1, "in_x": 16.6, "in_z": 14.6, "in_size": 1 },
+          "amine_scrubber": { "x": 1.6, "z": 0, "turn": 90 },
+          "air_plant": { "x": 1.3, "y": 0.2, "z": 2.2, "size": 1.2 }
+        }
+      }
     },
     "quick_seals": {
       "label": "Quick seals", "scope": "kind", "unlock": "fine",
@@ -130,7 +244,14 @@
       "gives": [ { "part": "special", "times": { "cycle_min": 0.6 }, "says": "time in the lock" } ],
       "helps": ["queue"], "not_in": [],
       "hale": "There is a queue at the airlock. A queue, on a planet with nobody on it. Quicker seals would help.",
-      "status": "lever", "note": "Suggestion. 5 minutes to 3 a cycle"
+      "status": "lever", "note": "Suggestion. 5 minutes to 3 a cycle",
+      "look": {
+        "model": "seals",
+        "on": {
+          "airlock": { "face": -2.13, "port_y": 1.4, "hatch_y": 1.55, "hatch_z": 1.3 },
+          "airlock_mars": { "face": -2.13, "port_y": 1.4, "hatch_y": 1.3, "hatch_z": 2.03 }
+        }
+      }
     }
   }
 }

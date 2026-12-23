@@ -150,7 +150,7 @@ and what follows it: children (`src/Sim/Births.cs`). hints.json `comfort` says w
 
 A converter with `"law": "crop"` is a canopy: `area_m2` under `ppfd_umol` (umol/m2/s) makes dry biomass at `rue_g_mol` (g per mol of PAR),
 split by `harvest_index` into food and residue; `compost_share` of the residue is composted back in the beds (it returns the CO2 and water it
-was grown from), the rest goes to the waste bin. Photosynthesis as CO2 + H2O -> CH2O + O2 (laws.json `biomass_molar_mass`): Mars CO2 in through
+was grown from), `humus_share` of it stays in the beds as soil (needs a `soil` part, below), the rest goes to the waste bin. Photosynthesis as CO2 + H2O -> CH2O + O2 (laws.json `biomass_molar_mass`): Mars CO2 in through
 its intake, clean water in, O2 into the building's own `o2_bottled` tank (give it a store and a relief valve, as every O2 maker). The light:
 - `led_efficacy_umol_j` only: LED racks; their power is the input (area x PPFD / efficacy) and they run whenever they get it (the grow module).
 - `glazing` only: sunlit beds, no power. Each tick the run is held to the sun on the ground x laws `sun_par_per_w` x glazing, as a share of
@@ -158,6 +158,13 @@ its intake, clean water in, O2 into the building's own `o2_bottled` tank (give i
 - both: fill LEDs that light only the gap the sun leaves under `ppfd_umol` (why: "off: the sun lights the crop"). Give them their own `band`
   (the ladder puts them in research: spare power).
 A new crop building is data only: a header, a sunlit and/or LED crop part, a keep-alive converter (power in, nothing out), an O2 tank and valve.
+
+**Soil** (food and soil, 12-23). A converter with `"law": "soil"` (`area_m2`, `mix_kg_m2_sol`, `keeps`) gives the building beds: it digs `compost` into them (`keeps` of it lasts, the rest is breathed off) until
+they hold laws `soil_full_kg_m2`, and every crop part of the building then runs at most as far as its soil lets it, from laws `soil_raw_share` with
+nothing in it to 1 at full. A crop building without one (the grow module) uses no soil. `"start": { "soil_kg": 150 }` on a placed building is what
+the beds hold at the start. Taken down, a building's soil goes back to its site as compost. The composter makes `compost` from `waste`.
+`earth.json`: `seat_brings` is what every colonist lands with (cargo lines and counts); `quiet` is how the "without Earth" number is measured; goals can ask
+for `soil` (the best bed's share) and `quiet_sols`. `lessons.json` `when`: suitport, compost, soil, black_soil.
 
 ## Air chain laws and run-out clocks
 
@@ -202,6 +209,7 @@ a header's `upgrades`, above: the two do not mix.)
 | `gives`, `costs` | The changes, below |
 | `with` | Changes that come along where the building has the part, and are left out where it has none (no `says`): the bigger radiator of a machine that stands indoors. A room must be able to shed the heat of everything in it running at once, with any set of upgrades that go together, or the data is refused (`Colony.CheckUpgradeHeat`) |
 | `helps`, `not_in` | The troubles HALE-9 offers it for, and those it would make worse: `power`, `steel`, `slow` (a site waits long on what this building makes), `water`, `food`, `bunks`, `wear`, `spares`, `hands`, `dust`, `queue` (when each holds: `src/Advice/DeckUpgrades.cs`, levers in hints.json `upgrade_from_sol`, `slow_sols`, `often_worn_sols`, `hands_share`, `queue_wait_min`) |
+| `look` | What it looks like, read by the view alone. `model`: a name in `game/Models/Models.Upgrades.cs`. `per_min`: how often a minute its moving part goes round while the building runs. `on`: for every kind in `fits`, where it stands in the building's own frame: `x` (along its width), `z` (toward its front), `y` (up), m; `turn`, degrees; `size`, a factor. `roof` 1: it stands on the roof and goes with it; then `in_x`, `in_y`, `in_z`, `in_turn`, `in_size` say where it shows with the roof off. The hood, liner, bunks, control room, film and seals read sizes of their own there too |
 | `hale` | HALE-9's line; `{building}` is the building's name |
 
 A change: `part` (a part's type, or `special`) and `of` (its name, `serves`, `of` or `law`; left out: every part of that type), then what happens to it:
@@ -228,6 +236,7 @@ What comes back when a building is stripped instead of packed up. Mars materials
 | `outgrown` | HALE-9's offer: a small kind in a row's `old` is outgrown when one machine of another kind makes `times` as much of everything in `makes`, `keep` others stay, and stripping gives `from_kg` that fits in the stores. `hale` is the line ({building}, {big}). No big kind is named, so a new plant counts by itself |
 
 `src/Data/Salvage.cs` holds the one sum; the sim pays it out and the card quotes it.
+`gone` lists building materials that never come back (a greenhouse's rinse water).
 
 ## The line to Earth (comms)
 A resource of `"kind": "data"` (`airtime`) counts gigabytes: a store of it is `capacity_gb`, a rate `airtime_gb_sol`. It weighs nothing and is

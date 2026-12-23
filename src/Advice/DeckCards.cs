@@ -43,6 +43,7 @@ public static partial class Deck
         if (FlowColumn("USES IN A DAY", b, -1) is { } uses) cols.Add(uses);
         if (FlowColumn("MAKES IN A DAY", b, +1) is { } makes) cols.Add(makes);
         if (b.Pool is { } pool && data != null) cols.Add(new DeckColumn("POOL", PoolRows(s, data, b, pool)));
+        if (b.Soil is { } soil) cols.Add(new DeckColumn("SOIL", SoilRows(s, soil)));
         if (b.Lock is { } lk)
             cols.Add(new DeckColumn("SUITPORTS", new List<DeckRow>
             {

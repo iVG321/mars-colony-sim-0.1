@@ -277,7 +277,7 @@ void fragment() {
             worn = smoothstep(0.60, 0.72, ragged * 0.75 + 0.42 * at_edge - 0.16) * step(0.001, at_edge) * near;
             if (plain) worn *= smoothstep(0.10, 0.45, min(fsize.x, fsize.y));   // on a rail or a kerb it would be all there is
             // rust runs down from the top edge and from the seams
-            float from_top = fuv.y > 0.0 && plain ? d.y : 1e3;
+            float from_top = fuv.y > 0.0 && plain ? max(d.y, 0.0) : 1e3;   // seen edge-on, a pixel can lie past the edge: exp() of that burnt a white spot
             float run = smoothstep(0.62, 0.9, noise(vec2(q.x * 9.0 + seed * 50.0, 3.0))) * exp(-from_top * 1.6) * (1.0 - up) * big;
             c = mix(c, vec3(0.20, 0.085, 0.04), 0.5 * run * weather);
             c = mix(c, mix(vec3(0.055, 0.045, 0.042), vec3(0.21, 0.085, 0.035), noise(q * 11.0 + 5.0)), 0.85 * worn * weather);
@@ -306,7 +306,7 @@ void fragment() {
         // the dust: it lies on what faces up, is thrown against the foot of the walls, and runs down them in streaks
         float broad = noise(dpos.xz * 0.6 + seed * 40.0), fine = noise(q * 3.7 + seed * 17.0);
         float lie = up * smoothstep(0.35, 0.9, 0.6 * broad + 0.4 * fine) * mix(0.55, 0.3, glass) * mix(0.25, 1.0, smoothstep(0.15, 0.6, height));
-        float foot = (1.0 - smoothstep(0.1, 1.3 + 0.8 * broad, height)) * (0.28 + 0.36 * fine);
+        float foot = (1.0 - smoothstep(0.1, 1.3 + 0.8 * broad, height)) * (0.20 + 0.36 * fine) * (1.0 - 0.7 * up);   // against walls: a deck is walked and swept
         float streak = (1.0 - up) * smoothstep(0.62, 0.95, noise(vec2((q.x + seed * 9.0) * 4.5, q.y * 0.35))) * 0.2;
         float dust = clamp(lie + foot + streak, 0.0, 0.8) * mix(1.0, 0.35, glass) * (1.0 - inside);
         dust *= mix(0.55, 1.0, max(metal, smoothstep(0.015, 0.06, dot(c, vec3(0.33)))));   // rubber sheds it

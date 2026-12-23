@@ -164,7 +164,7 @@ public sealed partial class Colony
                 bump, run[b], machines[b] > 0 && machinesDead[b] == machines[b], power[b],
                 (IReadOnlyList<PartRunSnap>?)parts[b] ?? Array.Empty<PartRunSnap>())
             {
-                X = m.BX[b], Y = m.BY[b], Z = m.BZ[b], RotDeg = m.BRot[b], HalfX = m.BHalfX[b], HalfY = m.BHalfY[b], Box = m.BBox[b], Indoor = m.BIndoor[b], Ground = groundOf[b], Pool = Array.IndexOf(m.PlBuilding, b) is var pl and >= 0 ? PoolOf(pl) : null,
+                X = m.BX[b], Y = m.BY[b], Z = m.BZ[b], RotDeg = m.BRot[b], HalfX = m.BHalfX[b], HalfY = m.BHalfY[b], Box = m.BBox[b], Indoor = m.BIndoor[b], Ground = groundOf[b], Soil = SoilOf(b), Pool = Array.IndexOf(m.PlBuilding, b) is var pl and >= 0 ? PoolOf(pl) : null,
                 Lock = m.BAirlock[b] is int la and >= 0 ? new LockSnap(m.APorts[la], Math.Min(_lockQueue[la], m.APorts[la]), Math.Max(0, _lockQueue[la] - m.APorts[la]), _lockDone[la], m.ACycleS[la], _lockWaitS[la]) : null,
                 Off = Plan.IsOff(m.BId[b]), Switchable = m.BSwitchable[b], OwnGrid = m.BField[b], PipeKm = m.BField[b] ? Model.PipeKm(m.Data.Buildings[m.BKind[b]], m.BX[b], m.BY[b], m.SiteX[m.BSite[b]], m.SiteY[m.BSite[b]]) : 0, PipeX = m.SiteX[m.BSite[b]], PipeY = m.SiteY[m.BSite[b]], FieldOf = m.BFieldOf[b].Length > 0 ? m.BFieldOf[b] : null, BumpedBand = bumped,
                 Flows = (IReadOnlyList<FlowSnap>?)flows[b] ?? Array.Empty<FlowSnap>(),

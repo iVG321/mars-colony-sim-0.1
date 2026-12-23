@@ -3,6 +3,12 @@
   "lessons": [
     { "id": "suitports", "title": "The suits live outside", "when": "suitport",
       "text": "So does the dust. This is not a coincidence. The crew climb in from indoors, through the backpack, and step off the wall. The red hatch is for emergencies. I would rather not list them." },
+    { "id": "compost", "title": "Where it all goes", "when": "compost",
+      "text": "Every visit to the toilet now ends in the composter, and one day in a potato. I promised the crew I would not keep a chart. It is a very good chart." },
+    { "id": "soil", "title": "Technically, dirt", "when": "soil",
+      "text": "Washed Mars, with seeds in it. It gives a fifth of a proper harvest. Compost makes it better, slowly: this takes years. Click the greenhouse to see how black the soil is. Yes, black is the good one." },
+    { "id": "black_soil", "title": "Soil", "when": "black_soil",
+      "text": "Red dust when you came. Black soil now, as good as any field on Earth. It took years, and everything the crew ate, twice. I have no nose. I am told it smells of home." },
     { "id": "welcome", "title": "I'm HALE-9. You're in command", "done": "view:building",
       "text": "Four people and one base. I watch the numbers and warn you; you give the orders. Every number here is real physics. Click a building: its card says what it uses, what it makes and what holds it up." },
     { "id": "build", "title": "Four panels before dark", "done": "placed:solar_tile",

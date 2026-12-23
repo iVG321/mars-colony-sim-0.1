@@ -47,8 +47,6 @@ public static partial class Models
                 "wind_turbine" => WindTurbine,
                 "comms_mast" => CommsMast,         // the dishes to Earth (Models.Comms.cs)
                 "laser_link" => LaserLink,
-                "cargo_pad" => CargoPad,
-                "charging_pad" => ChargingPad,   // Models.Build.cs
                 "digger" => Digger,                // the industry chain (Models.Industry.cs)
                 "smelter" => Smelter,
                 "workshop" => WorkshopRoom,
@@ -65,18 +63,19 @@ public static partial class Models
                 "ice_drill" => IceDrill,           // the water chain (Models.Water.cs)
                 "ice_melter" => IceMelter,
                 "water_recycler" => WaterRecyclerBox,
-                "water_tank" => WaterTankFarm,
                 "dig_site" => DigSite,             // hauling and digging (Models.Water.cs)
                 "soil_oven" => SoilOven,
                 "ice_well" => IceWell,
                 "inflatable" => Inflatable,        // the habitat ladder (Models.Homes.cs)
                 "buried_home" => BuriedHome,
                 "tube" => Tube,
+                "composter" => Composter,          // Models.Soil.cs
                 "wash_booth" => WashBooth,         // rooms people use in their own time
                 "gym_room" => GymRoom,
                 "common_room" => CommonRoom,
                 "command_hub_2" => CommandHub2,
                 "command_hub_3" => CommandHub3,
+                _ when PaintedLooks.TryGetValue(look, out var painted) => painted,   // the model pass (Models.Painted.cs)
                 _ => Press,
             };
             build(p, w, d, h);
@@ -100,7 +99,7 @@ public static partial class Models
         if (baked.Roof is { } roof) m.AddKitMesh(roof, accent, body: true, roof: true);          // the roof: shown with the roof on, hidden in a cutaway
         if (baked.RoofAccent is { } roofAccent) m.AddKitMesh(roofAccent, accent, body: false, roof: true);   // the roof's accent border: keeps its colour, goes with the roof
         if (baked.Windows is { } windows) m.AddKitMesh(windows, accent, body: false, roof: true, window: true);   // the hull's windows: one shared glass material, lit at night
-        if (baked.Lamps is { } lamps) m.AddKitMesh(lamps, accent, body: false, roof: true, lamp: true);   // beacons and floodlights: one shared unshaded material, always lit
+        if (baked.Lamps is { } lamps) m.AddKitMesh(lamps, accent, body: false, roof: baked.Roof != null, lamp: true);   // beacons and floodlights: one shared unshaded material, always lit; hidden with the roof where there is one
         foreach (var (hinge, mesh, layer) in baked.Loose) m.AddLoose(mesh, hinge, layer);   // what moves while the machine runs (View/Machines.cs)
         // the rooms: the crew's bunks, chairs and stations, and the free floor they stand on (no cabin light: a light per room is too dear at scale)
         m.Places.AddRange(baked.Places);
@@ -255,6 +254,7 @@ public static partial class Models
             // the collar sits above the low wall, so it is a roof part: with the roof off it would float over the door
             var keep = Layer;
             Layer = Layers.Roof;
+            if (OwnSouth && alongX && across > 0) { Layer = keep; return; }   // a roller door of the room's own (Models.Cabins.cs)
             float outward = Mathf.Sign(across) * (t / 2 + 0.15f);
             // a steel collar, the pale door in it and its porthole
             void Round(float r, float thick, float y, Color c)
@@ -415,7 +415,7 @@ public static partial class Models
         for (int i = 0; i < 3; i++) t.Box(0.28f, 0.05f, 0.22f, -0.16f, 0.48f + i * 0.052f, 0.18f, i % 2 == 0 ? FitMug : FitCushion);
         t.Box(0.16f, 0.10f, 0.12f, 0.2f, 0.505f, 0.18f, FitOrange);
         p.Layer = KitParts.Layers.Body;
-        p.ModuleHull(w, d, h);
+        WashHull(p, w, d, h);
         p.Floor = (new Vector3(0, 0, 0.35f), 0.3f);
     }
 
@@ -571,7 +571,7 @@ public static partial class Models
         for (int i = 0; i < 3; i++) p.Cyl(0.07f, 0.3f, rx - 0.3f + i * 0.3f, y + 0.56f, rz, k.Steel, new Vector3(0, 0, 90), seg: 8);
         p.Floor = (Vector3.Zero, 0.5f);
         p.Layer = KitParts.Layers.Body;
-        p.ModuleHull(w, d, h);
+        GymHull(p, w, d, h);
     }
 
     /// <summary>The common room (old hub_small): a table for six, a sofa corner, a green wall, and windows all round.</summary>
@@ -604,7 +604,7 @@ public static partial class Models
             }
         p.Floor = (new Vector3(0, 0, 0), 0.5f);
         p.Layer = KitParts.Layers.Body;
-        p.ModuleHull(w, d, h);
+        CommonHull(p, w, d, h);
     }
 
     private static void CorridorRoom(KitParts p, float w, float d, float h)
@@ -618,107 +618,6 @@ public static partial class Models
         p.Floor = (Vector3.Zero, 0.4f);
         p.Layer = KitParts.Layers.Body;
         p.ModuleHull(w, d, h);
-    }
-
-    private static void LabRoom(KitParts p, float w, float d, float h)
-    {
-        var k = ViewStyle.Kit;
-        const float t = KitWallT;
-        float y = KitFloorM, north = -d / 2 + t;
-        p.PortRoom(w, d, FloorOf(p.Accent));
-        p.Layer = KitParts.Layers.Inside;
-        foreach (float x in new[] { -w / 4, w / 4 })
-        {
-            var f = new Fit(p.Inside, new Vector3(x, y, north + 0.02f), 0);
-            WorkDesk(f, 1.3f);
-            // the microscope, and a rack of sample tubes
-            f.Box(0.13f, 0.03f, 0.18f, 0.45f, 0.775f, 0.34f, FitDark); f.Box(0.05f, 0.24f, 0.05f, 0.45f, 0.90f, 0.28f, FitShell); f.Cyl(0.026f, 0.17f, 0.45f, 0.97f, 0.35f, FitDark, seg: 10, pitch: -25);
-            f.Box(0.24f, 0.05f, 0.08f, -0.46f, 0.785f, 0.36f, FitGrey);
-            for (int i = 0; i < 5; i++) f.Cyl(0.014f, 0.13f, -0.55f + i * 0.045f, 0.84f, 0.36f, (i % 3) switch { 0 => new Color(0.60f, 0.26f, 0.12f), 1 => FitLeafPale, _ => FitMug }, seg: 8);
-            var seat = new Vector3(x, y, north + 0.95f);
-            Stool(p.Inside, seat);
-            p.Places.Add((IndoorSpot.Desk, seat, 180f));
-        }
-        Lockers(new Fit(p.Inside, new Vector3(w / 2 - t - 0.02f, y, d / 2 - t - 0.42f), -90), 0.7f, 1.6f, p.Accent);   // the sample store, clear of the east door
-        p.Floor = (new Vector3(-w / 4, 0, d / 2 - 0.9f), 0.45f);
-        p.Layer = KitParts.Layers.Body;
-        var steel = p.Tier >= 2 ? new Color(0.38f, 0.32f, 0.29f) : k.Steel;   // Mars steel from T2
-        // the core-sample rack on the east wall, south of its door: a frame of upright core tubes, banded
-        float ex = w / 2 + 0.28f, rz = d / 2 - 0.45f;
-        p.Box(0.5f, 0.08f, 0.6f, ex, 0.04f, rz, steel);
-        p.Box(0.05f, 1.3f, 0.05f, ex + 0.22f, 0.65f, rz - 0.27f, steel);
-        p.Box(0.05f, 1.3f, 0.05f, ex + 0.22f, 0.65f, rz + 0.27f, steel);
-        p.Box(0.05f, 0.05f, 0.6f, ex + 0.22f, 1.1f, rz, steel);
-        for (int i = 0; i < 5; i++)
-        {
-            float z = rz - 0.22f + i * 0.11f;
-            p.Cyl(0.045f, 1.05f, ex, 0.6f, z, new Color(0.66f, 0.56f, 0.40f), seg: 8);
-            p.Cyl(0.048f, 0.06f, ex, 0.3f + (i % 3) * 0.3f, z, i % 2 == 0 ? p.Accent : k.Dark, seg: 8);
-        }
-        // the seismometer's shield off the north-east corner, on the ground, and its tether to the wall
-        var seis = new Vector3(w / 2 + 0.75f, 0, -d / 2 - 0.6f);
-        p.Cyl(0.42f, 0.08f, seis.X, 0.04f, seis.Z, k.Dark, seg: 6);
-        p.Ball(0.38f, seis.X, 0.08f, seis.Z, new Color(0.86f, 0.80f, 0.62f), half: true);
-        p.Box(0.04f, 0.03f, 1.0f, w / 2 + 0.3f, 0.02f, -d / 2 - 0.15f, k.Dark, new Vector3(0, -50, 0));
-        // the sample table beside the south door, its specimen cases (under the awning, which goes with the roof)
-        float tx = w / 4 + 0.15f, tz = d / 2 + 0.55f;
-        p.Box(1.2f, 0.04f, 0.55f, tx, 0.82f, tz, steel);
-        foreach (float lx in new[] { -0.55f, 0.55f })
-            foreach (float lz in new[] { -0.22f, 0.22f }) p.Box(0.04f, 0.8f, 0.04f, tx + lx, 0.4f, tz + lz, steel);
-        p.Box(0.35f, 0.12f, 0.28f, tx - 0.3f, 0.9f, tz, k.Pale);
-        p.Box(0.3f, 0.1f, 0.25f, tx + 0.15f, 0.89f, tz - 0.02f, k.Cabinet);
-        p.Box(0.22f, 0.08f, 0.2f, tx + 0.42f, 0.88f, tz + 0.05f, k.Pale);
-        if (p.Tier >= 2)
-        {
-            // the sample pass-through on the west wall: a small antechamber with its outer hatch and the nitrogen bottle that keeps the glovebox clean
-            float wx = -w / 2 - 0.35f;
-            p.Box(0.65f, 0.75f, 0.85f, wx, 0.75f, -0.45f, k.Pale);
-            p.Box(0.04f, 0.45f, 0.45f, wx - 0.34f, 0.8f, -0.45f, k.Dark);
-            p.Box(0.67f, 0.08f, 0.87f, wx, 1.1f, -0.45f, p.Accent);
-            p.Box(0.6f, 0.38f, 0.7f, wx, 0.19f, -0.45f, steel);   // its stand
-            p.Cyl(0.11f, 0.9f, wx - 0.05f, 0.45f, 0.35f, new Color(0.25f, 0.62f, 0.66f), seg: 12);
-            p.Ball(0.11f, wx - 0.05f, 0.9f, 0.35f, new Color(0.25f, 0.62f, 0.66f), half: true);
-            // regolith bags along the north wall, either side of its door
-            var bag = new Color(0.78f, 0.70f, 0.56f);
-            foreach (float sx in new[] { -1f, 1f })
-                for (int i = 0; i < 3; i++)
-                    for (int row = 0; row < (p.Tier >= 3 ? 1 : 2); row++)
-                        p.Box(0.6f, 0.22f, 0.35f, sx * (0.95f + i * 0.62f + row * 0.31f), 0.11f + row * 0.21f, -d / 2 - 0.3f, bag, new Vector3(0, (i * 7 + row * 5) % 9 - 4, 0));
-        }
-        if (p.Tier >= 3)   // the Mars brick berm along the north wall over the bags
-            foreach (float sx in new[] { -1f, 1f })
-                p.Box(w / 2 - 0.75f, 0.95f, 0.45f, sx * (w / 4 + 0.35f), 0.7f, -d / 2 - 0.3f, new Color(0.56f, 0.30f, 0.20f));
-        // the roof: the met mast with its two booms, the UHF dish, and the awning over the sample table
-        p.ModuleHull(w, d, h);
-        p.Layer = KitParts.Layers.Roof;
-        float mx = -w / 2 + 0.7f, mz = -0.2f;
-        p.Box(0.5f, 0.06f, 0.5f, mx, h + 0.0f, mz, k.Dark);
-        p.Cyl(0.035f, 1.3f, mx, h + 0.65f, mz, k.Steel, seg: 8);
-        foreach (float sx in new[] { -1f, 1f })
-        {
-            p.Box(0.42f, 0.03f, 0.03f, mx + sx * 0.21f, h + 1.0f, mz, k.Steel);
-            p.Box(0.08f, 0.1f, 0.08f, mx + sx * 0.44f, h + 1.0f, mz, k.Pale);
-        }
-        if (p.Tier >= 3)
-            foreach (float sx in new[] { -1f, 1f })
-            {
-                p.Box(0.03f, 0.03f, 0.4f, mx, h + 1.25f, mz + sx * 0.2f, k.Steel);
-                p.Box(0.08f, 0.08f, 0.1f, mx, h + 1.25f, mz + sx * 0.42f, k.Pale);
-            }
-        p.Cyl(0.06f, 0.02f, mx, h + 1.32f, mz, k.Dark, seg: 8);
-        p.Lamp(0.05f, mx, h + 1.36f, mz, new Color(1.0f, 0.15f, 0.10f));   // its tip lamp
-        float dx = w / 2 - 1.1f;
-        p.Box(0.08f, 0.35f, 0.08f, dx, h + 0.17f, -0.25f, k.Steel);
-        p.Cyl(0.06f, 0.12f, dx, h + 0.42f, -0.12f, k.White, new Vector3(50, 0, 0), topR: 0.32f, seg: 16);
-        if (p.Tier >= 3)
-        {
-            p.Cyl(0.24f, 0.18f, 0.2f, h + 0.09f, -0.4f, k.Dark, seg: 12);
-            p.Ball(0.2f, 0.2f, h + 0.18f, -0.4f, k.Glass, half: true);   // the all-sky camera's dome
-        }
-        p.Box(1.45f, 0.04f, 0.9f, tx, 1.95f, tz - 0.1f, new Color(0.88f, 0.84f, 0.74f), new Vector3(-12, 0, 0));   // the awning
-        p.Box(1.45f, 0.06f, 0.06f, tx, 1.86f, tz + 0.34f, p.Accent);
-        foreach (float lx in new[] { -0.7f, 0.7f }) p.Box(0.04f, 1.0f, 0.04f, tx + lx, 1.4f, tz + 0.34f, k.Steel);
-        p.Layer = KitParts.Layers.Body;
     }
 
     /// Where the category's stripe goes over a hull, from its middle: clear of the doors' collars.
