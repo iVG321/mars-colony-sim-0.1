@@ -9,6 +9,15 @@
   "tip_m_s": { "value": 32, "unit": "m/s", "status": "derived", "note": "A rotor's tip speed at 1 W per m2 it sweeps; it grows with the cube root of that, as the wind does. From a tip five times as fast as the wind (the old game's RotorTipSpeedRatio), 0.02 kg/m3 of air and a power coefficient near 0.38" },
   "most_turns_s": { "value": 0.8, "unit": "1/s", "status": "lever", "note": "No rotor turns faster on screen: quicker flickers" },
 
+  "airlock": {
+    "_note": "A trip out through a suitport, as shares of the sim's own cycle; coming in is the same backwards. The suit's own part of it (it wakes, lets go at 0.6, steps down) is LockLayer.Suited.",
+    "room_door": [[0, 0], [0.07, 1], [0.17, 1], [0.27, 0], [1, 0]],
+    "port_cover": [[0, 0], [0.74, 0], [0.92, 1], [1, 1]],
+    "cover_up_deg": 168,
+    "vent_from": 0.50, "vent_to": 0.63, "vent_per_s": 34,
+    "blink_s": 0.8
+  },
+
   "machines": {
     "wind_turbine": [
       { "by": "wind", "start_s": 6, "stop_s": 10, "parts": { "rotor": { "turn": [0, 0, 1] } } }

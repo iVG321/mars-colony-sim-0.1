@@ -906,11 +906,12 @@ public partial class GameSession : Node3D
         if (!_roofsPinned && roofsOff != _buildings.Cutaway) _buildings.SetCutaway(roofsOff);
         SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
         _buildings.Move(_backdrop ? delta : _frozen ? 0 : delta * Math.Min(_live.Speed, 3));
+        _locks.Move(now, _clock);
         _buildings.See(); _locks.See();
         FrameTimes.Mark("what is in view");
         _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night, _buildings.Cutaway, _frozen ? 0 : delta * Math.Min(_live.Speed, 10));
         FrameTimes.Mark("crew");
-        _fx.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _buildings, _crew, _rig.Focus, _rig.ViewDistance);
+        _fx.Draw(s, now, _frozen ? 0 : delta * Math.Min(_live.Speed, 3), _buildings, _locks, _crew, _rig.Focus, _rig.ViewDistance);
         FrameTimes.Mark("dust and steam");
         if (_args.ContainsKey("walk-probe")) WalkProbe(s, now);
         double wallNow = Time.GetTicksMsec() / 1000.0;

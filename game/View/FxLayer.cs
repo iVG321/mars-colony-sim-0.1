@@ -59,7 +59,7 @@ public sealed partial class FxLayer : Node3D
     double _blastDue;
 
     /// <param name="dt">View seconds since the last frame: 0 while the game is paused.</param>
-    public void Draw(ColonySnapshot s, double t, double dt, BuildingLayer buildings, CrewLayer crew, Vector3 focus, float viewM)
+    public void Draw(ColonySnapshot s, double t, double dt, BuildingLayer buildings, LockLayer locks, CrewLayer crew, Vector3 focus, float viewM)
     {
         bool near = viewM < HideBeyondM;
         _node.Visible = near && _any;
@@ -103,7 +103,7 @@ public sealed partial class FxLayer : Node3D
                 }
             }
             // what the machines throw up as they work (data/machines.json, fx)
-            foreach (var (what, at, perS) in buildings.Sprays)
+            foreach (var (what, at, perS) in buildings.Sprays.Concat(locks.Sprays))
             {
                 if (at.DistanceSquaredTo(focus) > reach2) continue;
                 for (float due = perS * (float)Math.Min(dt, 0.1); due > 0; due--)

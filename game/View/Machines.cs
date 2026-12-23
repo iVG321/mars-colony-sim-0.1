@@ -54,6 +54,11 @@ public sealed class Machines
         public readonly List<Fx> Sprays = new();
     }
 
+    /// <summary>An airlock's trip out, as shares of its cycle (coming in is the same backwards): how far its room door stands open, how far a
+    /// suitport's cover hangs over the port, and when the gap behind a suit is vented.</summary>
+    public Keys RoomDoor = null!, PortCover = null!;
+    public float CoverUpDeg, VentFrom, VentTo, VentPerS, BlinkS;
+
     readonly Dictionary<string, Group[]> _byModel = new(StringComparer.Ordinal);
     readonly float _standsBelow, _slowest, _tipMs, _mostTurnsS;
 
@@ -189,7 +194,18 @@ public sealed class Machines
         var root = doc.RootElement;
         float Value(string key) => root.TryGetProperty(key, out var e) ? e.GetProperty("value").GetSingle() : throw new InvalidDataException($"machines.json has no '{key}'");
         _standsBelow = Value("stands_below"); _slowest = Value("slowest"); _tipMs = Value("tip_m_s"); _mostTurnsS = Value("most_turns_s");
+        var lk = root.GetProperty("airlock");
+        RoomDoor = KeysOf(lk.GetProperty("room_door")) ?? throw new InvalidDataException("machines.json airlock: room_door needs keys at rising shares");
+        PortCover = KeysOf(lk.GetProperty("port_cover")) ?? throw new InvalidDataException("machines.json airlock: port_cover needs keys at rising shares");
+        CoverUpDeg = Num(lk, "cover_up_deg", 165); VentFrom = Num(lk, "vent_from", 0.5f); VentTo = Num(lk, "vent_to", 0.6f); VentPerS = Num(lk, "vent_per_s", 20); BlinkS = Num(lk, "blink_s", 0.8f);
         foreach (var m in root.GetProperty("machines").EnumerateObject()) _byModel[m.Name] = m.Value.EnumerateArray().Select(g => ReadGroup(m.Name, g)).ToArray();
+    }
+
+    /// <summary>Keys at rising shares; null if they are not.</summary>
+    static Keys? KeysOf(JsonElement e)
+    {
+        var keys = e.EnumerateArray().Select(k => (At: k[0].GetSingle(), V: k[1].GetSingle())).ToArray();
+        return keys.Length == 0 || keys.Zip(keys.Skip(1)).Any(q => q.First.At >= q.Second.At) ? null : new Keys(keys.Select(q => q.At).ToArray(), keys.Select(q => q.V).ToArray());
     }
 
     static float Num(JsonElement e, string key, float or) => e.TryGetProperty(key, out var v) ? v.GetSingle() : or;
@@ -210,10 +226,8 @@ public sealed class Machines
             foreach (var c in p.Value.EnumerateObject())
             {
                 if (c.Name == "turn") { r.Turn = Vec(c.Value); continue; }
-                var keys = c.Value.EnumerateArray().Select(k => (At: k[0].GetSingle(), V: k[1].GetSingle())).ToArray();
-                if (keys.Length == 0 || keys.Zip(keys.Skip(1)).Any(q => q.First.At >= q.Second.At)) throw Bad($"{p.Name}'s {c.Name} needs keys at rising shares");
+                var k = KeysOf(c.Value) ?? throw Bad($"{p.Name}'s {c.Name} needs keys at rising shares");
                 if (g.CycleS <= 0) throw Bad($"{p.Name} has keys but its group no cycle_s");
-                var k = new Keys(keys.Select(q => q.At).ToArray(), keys.Select(q => q.V).ToArray());
                 switch (c.Name)
                 {
                     case "x": r.X = k; break; case "y": r.Y = k; break; case "z": r.Z = k; break;
