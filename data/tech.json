@@ -55,7 +55,7 @@
       "words": "Potatoes on racks under LEDs, fed from a bottle. Food without soil: about one colonist a module" },
     "soil": { "label": "Compost", "row": 4, "slot": 5.5, "chain": "food", "parents": ["gr"],
       "words": "The composter: toilets and leaves in, the start of soil out" },
-    "gh": { "label": "Greenhouses", "row": 7, "slot": 7, "chain": "food", "parents": ["soil", "kilo"], "research": { "lab_hours": 10, "samples": 1, "for_kits": true },
+    "gh": { "label": "Greenhouses", "row": 7, "slot": 5, "chain": "food", "parents": ["soil", "kilo"], "research": { "lab_hours": 10, "samples": 1, "for_kits": true },
       "words": "Real soil under glass, and the way off Earth's food. Mars dirt is full of perchlorate, and baking it out takes the big reactor. Research: baking and rinsing it, which Earth wants to see before it sends glass" },
     "comms": { "label": "Comms", "row": 5, "slot": 7, "chain": "lab", "parents": ["sol"],
       "words": "The comms mast: twenty times the base dish's line to Earth. Lights the sample scans in the lab" },
