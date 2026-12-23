@@ -170,6 +170,10 @@ public static class ViewStyle
     public const float DuskBlend = 0.3f;
     public static readonly Color DaySun = new(1f, 0.88f, 0.72f);
     public static readonly Color LowSun = new(1f, 0.82f, 0.64f);
+    // the middle of the day in clear air (Ivo, 12-23: "somehow mid day is washed out"): the day's pale haze lay over the dark ground like milk, so
+    // there is less of it under a high sun, and the sun is a touch warmer. Dawn, dusk and dust storms do not use these
+    public static readonly Color NoonSun = new(1f, 0.84f, 0.67f);
+    public const float NoonHaze = 0.5f;
     public static readonly Color NightLight = new(0.38f, 0.48f, 0.80f);   // slice 2: a cooler, clearer blue (was 0.30, 0.40, 0.70)
     public const float MinLightElevationDeg = 6f, NightLightElevationDeg = 55f;
     public const float VisualSunFloorDeg = 14f, VisualSunShare = 0.5f, VisualSunMaxDeg = 38f;
