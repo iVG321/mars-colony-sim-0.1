@@ -98,8 +98,7 @@ public static partial class Models
         "airlock" => KitModel("suitport_shell", w, d, 3.3f, accent, null, 1),
         "airlock_mars" => KitModel("suitport_shell", w, d, 3.3f, accent, null, 3),   // the Mars-built lock: the vessel's T3 look (brick berm, Mars steel)
         "solar_tile" => SolarModel(w, d),
-        "battery_bank" => KitModel(model, w, d, h, ViewStyle.PowerAmber),
-        "battery_hall" => BatteryModel(w, d),
+        "battery_bank" or "battery_hall" => KitModel(model, w, d, h, ViewStyle.PowerAmber),
         "water_works" => AirModel(model, w, d, ViewStyle.Kit.Water),
         "solar_array" => SolarModel(w, d, SolarForm.Block),
         "regolith_panel" => SolarModel(w, d, SolarForm.Regolith),

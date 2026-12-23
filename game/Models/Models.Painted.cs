@@ -15,6 +15,7 @@ public static partial class Models
         ["radiator_field"] = RadiatorField,
         ["fission_plant"] = FissionPlant,
         ["battery_bank"] = BatteryBank,
+        ["battery_hall"] = BatteryHall,       // Models.Outdoor.cs
         ["amine_scrubber"] = AmineScrubber,
         ["stack_skid"] = AtmosphereCabinet,   // Models.Outdoor.cs
         ["gas_tanks"] = GasRack,

@@ -11,40 +11,6 @@ public static partial class Models
         WaterTubing = new(0.26f, 0.27f, 0.29f), WaterSpoil = new(0.46f, 0.36f, 0.30f), WaterQuilt = new(0.84f, 0.85f, 0.84f), WaterBerm = new(0.55f, 0.37f, 0.26f),
         WaterHeat = new(1.0f, 0.42f, 0.10f), WaterGauge = new(0.35f, 0.70f, 1.0f);
 
-    /// <summary>The ice well (14 x 12 m): a derrick over the hot hole with its hose reel, the insulated tank on its cradle with the filling arm a
-    /// rover pulls up to, and fourteen roll-out solar mats in two rows on the ground round them.</summary>
-    private static void IceWell(KitParts p, float w, float d, float h)
-    {
-        var k = ViewStyle.Kit;
-        // the derrick at the back corner: four legs to a crown over the collar, the hot string and its lamp
-        float dx = w / 2 - 1.6f, dz = -d / 2 + 1.6f, top = 5.0f;
-        foreach (float sx in new[] { -1f, 1f })
-            foreach (float sz in new[] { -1f, 1f })
-                p.Box(0.12f, top, 0.12f, dx + sx * 0.62f, top / 2, dz + sz * 0.62f, k.Steel, new Vector3(-sz * 6f, 0, sx * 6f));
-        foreach (float y in new[] { 1.5f, 3.0f }) { p.Box(1.5f, 0.07f, 0.07f, dx, y, dz - 0.55f, k.Steel); p.Box(1.5f, 0.07f, 0.07f, dx, y, dz + 0.55f, k.Steel); }
-        p.Box(0.8f, 0.3f, 0.8f, dx, top, dz, p.Accent);
-        p.Cyl(0.08f, top - 0.4f, dx, (top - 0.4f) / 2, dz, k.Dark, seg: 8);
-        p.Cyl(0.5f, 0.35f, dx, 0.18f, dz, k.Dark, seg: 18);
-        p.Cyl(0.42f, 0.04f, dx, 0.37f, dz, WaterHeat, seg: 18);
-        p.Lamp(0.08f, dx, top + 0.2f, dz, WaterHeat);
-        p.Vent(dx, 0.5f, dz, 0.12f);   // the warm hole breathes
-        // the hose reel and the pump skid beside it, the power cabinet the cables come in at
-        foreach (float z in new[] { -0.4f, 0.4f }) p.Cyl(0.8f, 0.05f, dx - 2.1f, 0.95f, dz + z, WaterReel, new Vector3(90, 0, 0), seg: 24);
-        p.Cyl(0.6f, 0.75f, dx - 2.1f, 0.95f, dz, WaterTubing, new Vector3(90, 0, 0), seg: 24);
-        p.Box(1.2f, 0.7f, 0.9f, dx - 4.0f, 0.4f, dz, k.Steel);
-        p.Cyl(0.06f, 1.8f, dx - 4.0f, 0.5f, dz + 1.2f, WaterBlue, new Vector3(90, 0, 0), seg: 8);
-        p.Box(0.8f, 1.3f, 0.6f, -w / 2 + 0.6f, 0.65f, dz, k.Pale);
-        p.Box(0.82f, 0.12f, 0.62f, -w / 2 + 0.6f, 1.1f, dz, p.Accent);
-        // the 5 t tank along the front, quilted, its blue bands and the filling arm
-        float tz = d / 2 - 1.4f;
-        p.Cyl(1.05f, 5.2f, -0.6f, 1.3f, tz, WaterQuilt, new Vector3(0, 0, 90), seg: 28);
-        foreach (float x in new[] { -2.2f, 1.0f }) p.Cyl(1.07f, 0.22f, x, 1.3f, tz, WaterBlue, new Vector3(0, 0, 90), seg: 28);
-        foreach (float s in new[] { -1f, 1f }) p.Box(0.3f, 0.5f, 1.8f, -0.6f + s * 1.8f, 0.25f, tz, k.Dark);
-        p.Box(0.09f, 2.6f, 0.09f, w / 2 - 1.1f, 1.3f, tz, k.Steel);
-        p.Box(0.09f, 0.09f, 1.5f, w / 2 - 1.1f, 2.55f, tz + 0.5f, p.Accent);
-        p.Cyl(0.05f, 0.9f, w / 2 - 1.1f, 2.1f, tz + 1.2f, WaterTubing, seg: 8);
-    }
-
     // ---- the water works (moving day, 12-22): the old game's own model, copied across with the air pass's parts list ---------------------------
 
     static readonly Color WaterBag = new(0.93f, 0.92f, 0.86f);

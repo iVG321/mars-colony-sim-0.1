@@ -28,7 +28,7 @@ New models are in `game/Models/Models.Painted.cs`. Each keeps the plan and size 
 | Passage | A smooth half pipe | Cloth between hard hoops, bolted end collars, straps, ports, a cable tray |
 | Buried passage | A bank cut off flat at both ends | Soil sloping out all round, a brick arch at each end, a vent |
 | Workshop | A white barrel with three grey blocks in it | The painting: a square bolted boa roller door with its ramp, the orange crane on its corner, trunks. Inside a lathe, a bench with a vice and a drill, the crucible, shelves of parts |
-| Science lab | The same white barrel | The painting: the square box, a mast with camera drum and dish, a weather post, the sample table with its trays, a rack of cores. A fume hood inside |
+| Science lab | The same white barrel | The painting: the square boa mast with camera drum and dish, a weather post, the sample table with its trays, a rack of cores. A fume hood inside |
 | Wash station | The same white barrel | The square box with high frosted lights, water pipes up its walls, the warm-water tank strapped down on its roof |
 | Gym | The same white barrel | After pressure_shell.png: lapped shells under orange straps, two extractor fans on its back |
 | Common room | The same white barrel | The square box with a wide glass lantern over the table, big windows, a dish, planters of rocks by the hatch |
@@ -40,6 +40,10 @@ New models are in `game/Models/Models.Painted.cs`. Each keeps the plan and size 
 | Grow module | The same white barrel | The strapped shell with long slots of violet rack light down both sides, the feed tank and a fan box on its back |
 | Greenhouse, grow bay, farm hall | Blank white ends on a brown roll | Windows, ribs, grilles and a big fan in both ends, struts along the bank; the farm hall's roof is soil, and its gantry no longer sticks out through it |
 | Metal shop | An open frame on a brown floor | A back wall of white sheets and glass, a slab floor, the furnace's stack, a lamp |
+| Battery hall | A brown shed over dark slots | A white container against a bank of soil, five open racks of lit cells, fans and fins, the inverter with its screen |
+| Ice well | Four posts, a drum and a plain tank | A braced derrick with its string, the hose drum, a pump house, the tank in ribs and straps with a catwalk, a filling arm |
+| Crew quarters | A smooth drum with a blue slab on it | Real solar panes, orange straps with ratchets, pipes in clips, an equipment box with a screen, a ladder |
+| Menu pictures | Floors and beds stuck out under round hulls | A finished building's picture leaves its inside out, as the game does with the roof on |
 
 ## Next
 

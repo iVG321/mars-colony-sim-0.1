@@ -256,4 +256,167 @@ public static partial class Models
         p.Cyl(0.15f, 0.035f, mx, deck + 1.30f, cz + 0.20f, clip, seg: 16); p.Cyl(0.022f, 0.22f, mx, deck + 1.19f, cz + 0.20f, f, seg: 6);
         p.Cyl(0.08f, 0.04f, mx - 0.34f, deck + 1.20f, cz + 0.20f, white, new Vector3(90, 0, 0), seg: 14); p.Cyl(0.02f, 0.12f, mx - 0.34f, deck + 1.10f, cz + 0.20f, steel, seg: 6);
     }
+
+    /// <summary>The battery hall: a long white container with its corners cut off behind a bank of soil on its north side, its south side open on five racks of cells,
+    /// each lit from its own bar; fans and fins on the roof, the inverter with its heavy orange leads at the west end.</summary>
+    private static void BatteryHall(KitParts p, float w, float d, float h)
+    {
+        var b = ViewStyle.BatteryLook;
+        Color f = ViewStyle.HullFrame, steel = ViewStyle.Kit.Steel, white = ViewStyle.HullWhite, clip = ViewStyle.HullBand;
+        const float pad = 0.14f, high = 2.35f;
+        p.Box(w - 0.05f, pad - 0.02f, d - 0.05f, 0, (pad - 0.02f) / 2, 0, f);
+        int nx = (int)(w / 1.3f); float sx = (w - 0.2f) / nx; for (int i = 0; i < nx; i++) p.Box(sx - 0.03f, 0.05f, d - 0.25f, (i - (nx - 1) / 2f) * sx, pad - 0.025f, 0, SinterSlab.Darkened(0.05f * (i % 3)));
+        float x0 = -w / 2 + 1.55f, x1 = w / 2 - 0.30f, len = x1 - x0, cx = (x0 + x1) / 2, back = -d / 2 + 0.72f, front = d / 2 - 0.62f, deep = front - back, cz = (front + back) / 2;
+        // the bank of soil it leans on
+        p.Mesh(Block(len + 0.2f, [new(-0.10f, 0), new(0.95f, 0), new(0.62f, 0.95f), new(0.22f, 1.62f), new(-0.10f, 1.70f)]), new Transform3D(new Basis(Vector3.Up, Mathf.Pi / 2), new Vector3(cx + (len + 0.2f) / 2, 0, back)), HullLook.Earthy(SoilCap));
+        // the container
+        var at = new Transform3D(Basis.Identity, new Vector3(cx, pad, cz));
+        p.Mesh(CutBox((len / 2 + 0.05f, deep / 2 + 0.05f, 0.2f, 0), (len / 2 + 0.05f, deep / 2 + 0.05f, 0.2f, 0.14f), (len / 2, deep / 2, 0.2f, 0.17f)), at, f);
+        p.Mesh(CutBox((len / 2, deep / 2, 0.2f, 0.14f), (len / 2, deep / 2, 0.2f, high - 0.24f), (len / 2 - 0.24f, deep / 2 - 0.24f, 0.16f, high)), at, white);
+        p.Mesh(CutBox((len / 2 + 0.02f, deep / 2 + 0.02f, 0.2f, high - 0.34f), (len / 2 + 0.02f, deep / 2 + 0.02f, 0.2f, high - 0.26f), (len / 2 - 0.02f, deep / 2 - 0.02f, 0.2f, high - 0.24f)), at, f);
+        // the racks behind their dark mouths
+        const int bays = 5; float run = len - 0.55f, bay = run / bays, foot = pad + 0.34f, tall = high - 0.82f;
+        for (int i = 0; i < bays; i++)
+        {
+            float x = cx - run / 2 + (i + 0.5f) * bay, bw = bay - 0.20f;
+            p.Box(bay - 0.10f, tall + 0.10f, 0.05f, x, foot + tall / 2, front, f); p.Box(bw, tall, 0.06f, x, foot + tall / 2, front + 0.003f, WorksBlack);
+            for (int r = 0; r < 4; r++)
+                for (int c = 0; c < 2; c++)
+                {
+                    float mw = bw / 2 - 0.05f, mh = tall / 4 - 0.07f, mx = x + (c - 0.5f) * bw / 2, my = foot + (r + 0.5f) * tall / 4;
+                    p.Box(mw, mh, 0.14f, mx, my, front + 0.02f, b.Unit.Lightened(((i + r + c) % 2) * 0.10f)); p.Box(mw - 0.05f, 0.025f, 0.15f, mx, my - mh * 0.24f, front + 0.025f, f);
+                    p.Box(0.05f, 0.05f, 0.05f, mx + (c - 0.5f) * mw * 0.6f, my + mh * 0.28f, front + 0.10f, c == 0 ? b.HighVolt : b.Copper);
+                    p.LampBox(0.03f, 0.03f, 0.02f, mx, my + mh * 0.06f, front + 0.095f, ViewStyle.ReactorLook.Lamp[2]);
+                }
+            p.Box(0.03f, tall - 0.1f, 0.03f, x, foot + tall / 2, front + 0.13f, b.Copper);
+            foreach (float e in Sides) p.Box(0.07f, 0.16f, 0.05f, x + e * (bay / 2 - 0.03f), foot + tall * 0.86f, front + 0.02f, clip);
+            p.Hazard(bw, 0.13f, new Vector3(x, pad + 0.24f, front + 0.012f));
+            // over each rack a fan in its housing, fins either side
+            p.Cyl(0.36f, 0.14f, x, pad + high + 0.05f, cz + 0.12f, f, seg: 20); p.Cyl(0.30f, 0.02f, x, pad + high + 0.125f, cz + 0.12f, WorksBlack, seg: 20);
+            for (int n = 0; n < 3; n++) p.Turned(0.56f, 0.02f, 0.045f, new Vector3(x, pad + high + 0.14f, cz + 0.12f), i * 11 + n * 60, steel); p.Cyl(0.07f, 0.04f, x, pad + high + 0.15f, cz + 0.12f, clip, seg: 10);
+            if (i > 0) for (int n = -1; n <= 1; n++) p.Box(0.03f, 0.22f, deep - 0.9f, x - bay / 2 + n * 0.09f, pad + high + 0.11f, cz, b.Fin.Lightened(0.10f));
+        }
+        // a rail along the front under a lamp strip, bollards at its ends
+        p.LampBox(run * 0.9f, 0.04f, 0.05f, cx, pad + high - 0.36f, front + 0.06f, ViewStyle.Command.Flood); p.Box(run * 0.94f, 0.05f, 0.14f, cx, pad + high - 0.31f, front + 0.05f, f);
+        foreach (float x in new[] { x0 + 0.05f, cx, x1 - 0.05f }) p.Bollard(x, d / 2 - 0.22f, 0.66f);
+        // the inverter: its own cabinet, a screen, a red breaker, three leads over to the container and three down into the ground box
+        float ix = -w / 2 + 0.72f, iz = -0.10f, face = iz + 0.62f;
+        p.Case(1.05f, 1.75f, 1.24f, ix, pad, iz, white, 0.08f); p.Box(0.42f, 0.30f, 0.04f, ix - 0.18f, pad + 1.36f, face, f); p.Box(0.36f, 0.24f, 0.05f, ix - 0.18f, pad + 1.36f, face + 0.003f, new Color(0.24f, 0.16f, 0.20f, HullLook.Screen));
+        p.Box(0.20f, 0.28f, 0.08f, ix + 0.26f, pad + 1.34f, face, b.Unit); p.Box(0.05f, 0.18f, 0.07f, ix + 0.26f, pad + 1.37f, face + 0.06f, new Color(0.80f, 0.10f, 0.08f));
+        for (int i = 0; i < 6; i++) p.Box(0.78f, 0.035f, 0.05f, ix, pad + 0.55f + i * 0.085f, face, steel, new Vector3(25, 0, 0)); p.Hazard(0.78f, 0.16f, new Vector3(ix, pad + 0.26f, face + 0.012f));
+        for (int i = 0; i < 9; i++) p.Box(0.03f, 0.24f, 0.95f, ix - 0.40f + i * 0.10f, pad + 1.87f, iz, b.Fin.Lightened(0.10f));
+        for (int i = -1; i <= 1; i++)
+        {
+            p.Pipe(0.05f, b.HighVolt, new Vector3(ix + 0.5f, pad + 0.95f + i * 0.2f, iz - 0.30f), new Vector3(x0 + 0.03f, pad + 0.95f + i * 0.2f, iz - 0.30f));
+            p.Pipe(0.045f, b.HighVolt, new Vector3(ix + i * 0.22f, pad + 0.8f, iz - 0.60f), new Vector3(ix + i * 0.22f, pad + 0.8f, iz - 0.98f), new Vector3(ix + i * 0.22f, pad + 0.05f, iz - 0.98f));
+        }
+        p.Box(0.86f, 0.24f, 0.42f, ix, pad + 0.10f, iz - 1.0f, b.Unit);
+        p.LightMast(-w / 2 + 0.22f, d / 2 - 0.25f, 2.9f, cx, front);
+    }
+
+    /// <summary>The ice well: a braced derrick over the hot hole with its string, the hose drum and the pump's little house beside it, the 5 t tank in ribs and straps
+    /// along the front with a catwalk on its back, and the arm the haulers fill at.</summary>
+    private static void IceWell(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        Color f = ViewStyle.HullFrame, steel = k.Steel, white = ViewStyle.HullWhite, clip = ViewStyle.HullBand;
+        float dx = w / 2 - 1.45f, dz = -d / 2 + 1.45f; const float top = 5.0f, wide = 0.98f, neck = 0.34f;
+        // the derrick: four legs leaning in, rings and crosses between, a crown block under a small roof
+        Vector3 Leg(float a, float b, float y) { float r = Mathf.Lerp(wide, neck, y / top); return new Vector3(dx + a * r, y, dz + b * r); }
+        foreach (float a in Sides) foreach (float b in Sides) { p.Beam(Leg(a, b, 0.04f), Leg(a, b, top), 0.12f, f); p.Box(0.42f, 0.06f, 0.42f, dx + a * wide, 0.03f, dz + b * wide, steel); }
+        float[] rings = [0.75f, 1.75f, 2.65f, 3.45f, 4.2f, top];
+        for (int i = 0; i < rings.Length; i++)
+            foreach (var (a0, b0, a1, b1) in new[] { (-1f, -1f, 1f, -1f), (1f, -1f, 1f, 1f), (1f, 1f, -1f, 1f), (-1f, 1f, -1f, -1f) })
+            {
+                p.Beam(Leg(a0, b0, rings[i]), Leg(a1, b1, rings[i]), 0.07f, i % 2 == 1 ? clip : f);
+                if (i + 1 < rings.Length) p.Beam(i % 2 == 0 ? Leg(a0, b0, rings[i]) : Leg(a1, b1, rings[i]), i % 2 == 0 ? Leg(a1, b1, rings[i + 1]) : Leg(a0, b0, rings[i + 1]), 0.045f, steel);
+            }
+        p.Box(0.86f, 0.12f, 0.86f, dx, top + 0.06f, dz, f); p.Box(0.62f, 0.34f, 0.46f, dx, top + 0.29f, dz, clip); foreach (float s in Sides) p.Cyl(0.20f, 0.06f, dx, top + 0.34f, dz + s * 0.26f, f, new Vector3(90, 0, 0), seg: 18);
+        p.Cyl(0.02f, 0.8f, dx + 0.32f, top + 0.5f, dz - 0.3f, steel, seg: 5); p.Lamp(0.08f, dx + 0.32f, top + 0.94f, dz - 0.3f, ViewStyle.Command.Beacon);
+        p.Box(0.30f, 0.62f, 0.30f, dx, 3.05f, dz, white); p.Box(0.34f, 0.10f, 0.34f, dx, 2.80f, dz, clip); foreach (float s in Sides) p.Beam(new Vector3(dx + s * 0.08f, top, dz), new Vector3(dx + s * 0.08f, 3.36f, dz), 0.022f, WorksBlack);
+        p.Cyl(0.065f, 2.75f, dx, 1.40f, dz, steel, seg: 12); for (int i = 0; i < 3; i++) p.Cyl(0.09f, 0.10f, dx, 0.95f + i * 0.7f, dz, f, seg: 12);
+        // the wellhead: a collar with its bolts, the warm ring, a valve tree
+        p.Cyl(0.58f, 0.12f, dx, 0.06f, dz, f, seg: 22); p.Cyl(0.44f, 0.30f, dx, 0.24f, dz, white, seg: 22); p.Cyl(0.47f, 0.06f, dx, 0.36f, dz, f, seg: 22); p.Cyl(0.36f, 0.04f, dx, 0.41f, dz, WaterHeat, seg: 22);
+        p.Lamp(0.05f, dx + 0.46f, 0.52f, dz + 0.2f, WaterHeat); p.Vent(dx, 0.5f, dz, 0.12f);   // the warm hole breathes
+        // the hose drum on its stand, the hose up over the crown
+        float rx = dx - 2.05f;
+        foreach (float z in Sides)
+        {
+            p.Cyl(0.84f, 0.06f, rx, 1.02f, dz + z * 0.42f, clip, new Vector3(90, 0, 0), seg: 26); p.Cyl(0.30f, 0.08f, rx, 1.02f, dz + z * 0.43f, f, new Vector3(90, 0, 0), seg: 18);
+            for (int i = 0; i < 3; i++) p.Box(1.55f, 0.07f, 0.04f, rx, 1.02f, dz + z * 0.46f, f, new Vector3(0, 0, i * 60));
+            foreach (float x in Sides) p.Beam(new Vector3(rx + x * 0.62f, 0.05f, dz + z * 0.56f), new Vector3(rx, 1.02f, dz + z * 0.56f), 0.09f, f);
+            p.Box(1.6f, 0.08f, 0.16f, rx, 0.05f, dz + z * 0.56f, f);
+        }
+        for (int i = 0; i < 7; i++) p.Cyl(0.62f, 0.105f, rx, 1.02f, dz - 0.33f + i * 0.11f, i % 2 == 0 ? k.Water.Darkened(0.25f) : k.Water.Darkened(0.38f), new Vector3(90, 0, 0), seg: 24);
+        p.Beam(new Vector3(rx + 0.42f, 1.48f, dz), new Vector3(dx - 0.22f, top + 0.22f, dz), 0.05f, k.Water.Darkened(0.25f));
+        // the pump's house and the switchboard
+        float hx = -w / 2 + 1.35f, hz = dz; var at = new Transform3D(Basis.Identity, new Vector3(hx, 0, hz));
+        p.Mesh(CutBox((0.99f, 0.77f, 0.16f, 0), (0.99f, 0.77f, 0.16f, 0.14f), (0.95f, 0.73f, 0.16f, 0.17f)), at, f); p.Mesh(CutBox((0.95f, 0.73f, 0.16f, 0.14f), (0.95f, 0.73f, 0.16f, 1.45f), (0.76f, 0.54f, 0.13f, 1.66f)), at, white);
+        p.Mesh(CutBox((0.965f, 0.745f, 0.16f, 1.16f), (0.965f, 0.745f, 0.16f, 1.30f), (0.93f, 0.71f, 0.16f, 1.32f)), at, p.Accent);
+        p.Box(0.56f, 0.86f, 0.05f, hx - 0.30f, 0.66f, hz + 0.735f, white.Darkened(0.08f)); p.Box(0.05f, 0.16f, 0.07f, hx - 0.10f, 0.66f, hz + 0.755f, f); p.Box(0.56f, 0.56f, 0.04f, hx + 0.40f, 0.78f, hz + 0.73f, f); for (int i = 0; i < 6; i++) p.Box(0.48f, 0.035f, 0.05f, hx + 0.40f, 0.58f + i * 0.08f, hz + 0.75f, steel, new Vector3(25, 0, 0));
+        p.Hazard(0.56f, 0.13f, new Vector3(hx + 0.40f, 0.36f, hz + 0.745f)); p.LampBox(0.36f, 0.05f, 0.06f, hx - 0.30f, 1.40f, hz + 0.72f, ViewStyle.Command.Flood); p.AirUnit(hx - 0.2f, 1.66f, hz, 0.56f); p.Cowl(hx + 0.45f, 1.66f, hz - 0.1f, 0.07f, 0.34f);
+        p.Pipe(0.07f, k.Water, new Vector3(rx - 0.5f, 0.30f, dz + 0.30f), new Vector3(hx + 0.93f, 0.30f, dz + 0.30f)); p.Pipe(0.07f, k.Water, new Vector3(hx + 0.2f, 0.30f, hz + 0.70f), new Vector3(hx + 0.2f, 0.30f, d / 2 - 2.35f), new Vector3(hx + 0.2f, 0.62f, d / 2 - 1.85f));
+        // the tank on three saddles: ribs, blue bands, domed ends, straps, a level gauge that glows, the catwalk and its ladder
+        float tz = d / 2 - 1.35f, tx = -0.75f; const float r = 1.0f, ty = 1.36f, len = 4.6f;
+        p.Cyl(r, len, tx, ty, tz, white, new Vector3(0, 0, 90), seg: 30);
+        foreach (float s in Sides) { p.Mesh(new SphereMesh { Radius = r, Height = 0.62f, IsHemisphere = true, RadialSegments = 30, Rings = 6 }, new Transform3D(Basis.FromEuler(new Vector3(0, 0, -s * Mathf.Pi / 2)), new Vector3(tx + s * len / 2, ty, tz)), white); p.Cyl(r + 0.04f, 0.10f, tx + s * len / 2, ty, tz, f, new Vector3(0, 0, 90), seg: 30); p.Cyl(0.20f, 0.10f, tx + s * (len / 2 + 0.58f), ty, tz, f, new Vector3(0, 0, 90), seg: 16); p.Cyl(r + 0.022f, 0.30f, tx + s * 1.45f, ty, tz, k.Water, new Vector3(0, 0, 90), seg: 30); }
+        foreach (float x in new[] { -0.95f, 0f, 0.95f }) p.Cyl(r + 0.03f, 0.06f, tx + x, ty, tz, white.Darkened(0.3f), new Vector3(0, 0, 90), seg: 30);
+        foreach (float x in new[] { -1.85f, 0f, 1.85f }) { p.Box(0.26f, 0.72f, 1.70f, tx + x, 0.36f, tz, f); p.Box(0.42f, 0.06f, 1.95f, tx + x, 0.03f, tz, steel); p.Cyl(r + 0.045f, 0.09f, tx + x, ty, tz, f, new Vector3(0, 0, 90), seg: 30); p.Box(0.13f, 0.14f, 0.12f, tx + x, ty + 0.62f, tz + 0.86f, clip); }
+        p.Box(0.16f, 1.0f, 0.10f, tx + 0.48f, ty, tz + 0.98f, f); p.LampBox(0.07f, 0.72f, 0.03f, tx + 0.48f, ty - 0.08f, tz + 1.04f, k.Water.Lightened(0.2f)); p.Hazard(0.62f, 0.26f, new Vector3(tx - 0.45f, ty + 0.02f, tz + 1.02f));
+        p.Box(3.3f, 0.05f, 0.62f, tx, ty + r + 0.10f, tz, steel.Darkened(0.2f)); foreach (float s in Sides) { p.Box(3.3f, 0.03f, 0.03f, tx, ty + r + 0.80f, tz + s * 0.30f, clip); p.Box(3.3f, 0.03f, 0.03f, tx, ty + r + 0.46f, tz + s * 0.30f, steel); for (int i = 0; i < 4; i++) p.Box(0.04f, 0.74f, 0.04f, tx - 1.62f + i * 1.08f, ty + r + 0.45f, tz + s * 0.30f, steel); }
+        p.Cyl(0.26f, 0.16f, tx + 0.5f, ty + r + 0.15f, tz, white, seg: 18); p.Cyl(0.28f, 0.05f, tx + 0.5f, ty + r + 0.22f, tz, f, seg: 18);
+        float ladder = tx - 1.35f; foreach (float s in Sides) p.Beam(new Vector3(ladder + s * 0.19f, 0.04f, tz + 1.18f), new Vector3(ladder + s * 0.19f, ty + r + 0.10f, tz + 0.34f), 0.045f, steel); for (int i = 1; i < 9; i++) p.Box(0.38f, 0.03f, 0.03f, ladder, 0.04f + (ty + r + 0.06f) * i / 9f, tz + 1.18f - 0.84f * i / 9f, steel);
+        // the filling arm: a post, a boom out over the lane, the hose hanging from it, posts to stop the rover
+        float ax = w / 2 - 0.95f; p.Cyl(0.24f, 0.08f, ax, 0.04f, tz, f, seg: 14); p.Cyl(0.09f, 2.75f, ax, 1.38f, tz, white, seg: 14); p.Cyl(0.11f, 0.16f, ax, 1.5f, tz, clip, seg: 14); p.Box(0.36f, 0.46f, 0.22f, ax, 0.98f, tz + 0.14f, white); p.Box(0.24f, 0.16f, 0.02f, ax, 1.06f, tz + 0.26f, new Color(0.14f, 0.32f, 0.38f, HullLook.Screen));
+        p.Pipe(0.06f, k.Water, new Vector3(tx + len / 2 + 0.3f, ty + 0.52f, tz), new Vector3(ax, ty + 0.52f, tz), new Vector3(ax, 2.72f, tz), new Vector3(ax, 2.72f, tz + 1.05f)); p.Beam(new Vector3(ax, 2.35f, tz), new Vector3(ax, 2.70f, tz + 0.62f), 0.06f, f); p.Box(0.13f, 0.13f, 0.7f, ax, 2.80f, tz + 0.6f, clip);
+        p.Cyl(0.045f, 1.05f, ax, 2.15f, tz + 1.08f, WorksBlack, seg: 8); p.Cyl(0.075f, 0.18f, ax, 1.60f, tz + 1.08f, clip, seg: 12);
+        foreach (float x in new[] { ax - 0.62f, ax + 0.62f }) p.Bollard(x, d / 2 - 0.2f); p.LightMast(-w / 2 + 0.25f, d / 2 - 0.3f, 3.6f, 0, 0);
+    }
+
+    private sealed partial class KitParts
+    {
+        /// <summary>What the crew quarters carry on their back and sides: the roof array in real cells, orange straps with their ratchets, a lit equipment box, pipes in
+        /// clips down one flank, a ladder and a handrail.</summary>
+        public void H1Dress(float y, float r, float from, float to, float panelX, float top)
+        {
+            Color f = ViewStyle.HullFrame, steel = ViewStyle.Kit.Steel, white = ViewStyle.HullWhite, clip = ViewStyle.HullBand;
+            // the array: two rows of four framed panes, tilted as one
+            var tilt = new Transform3D(Basis.FromEuler(new Vector3(Mathf.DegToRad(15), 0, 0)), new Vector3(panelX, top + 0.33f, 0));
+            void On(float sx, float sy, float sz, float x, float up, float z, Color c) => Mesh(new BoxMesh { Size = new Vector3(sx, sy, sz) }, tilt * new Transform3D(Basis.Identity, new Vector3(x, up, z)), c);
+            On(4.08f, 0.05f, 2.58f, 0, -0.03f, 0, ViewStyle.Solar.Frame);
+            for (int i = 0; i < 4; i++)
+                for (int j = 0; j < 2; j++)
+                {
+                    float cx = (i - 1.5f) * 1.01f, cz = (j - 0.5f) * 1.27f;
+                    On(0.95f, 0.03f, 1.21f, cx, 0.01f, cz, HullLook.Glazed(ViewStyle.Solar.Panel));
+                    for (int n = 1; n < 3; n++) On(0.012f, 0.004f, 1.19f, cx - 0.475f + n * 0.95f / 3, 0.027f, cz, ViewStyle.Solar.Line); for (int n = 1; n < 4; n++) On(0.93f, 0.004f, 0.012f, cx, 0.027f, cz - 0.605f + n * 1.21f / 4, ViewStyle.Solar.Line);
+                }
+            foreach (float s in Sides) { On(4.0f, 0.07f, 0.07f, 0, -0.09f, s * 0.75f, f); On(0.10f, 0.05f, 0.10f, s * 1.9f, 0.02f, 1.27f, clip); }
+            // the straps, clear of the portholes, a ratchet on each side at the waist
+            foreach (float x in new[] { -1.62f, 3.02f })
+            {
+                Cyl(r + 0.05f, 0.14f, x, y, 0, clip, new Vector3(0, 0, 90), seg: 36);
+                foreach (float s in Sides) { Box(0.22f, 0.30f, 0.10f, x, y - 0.35f, s * (r + 0.05f), f); Box(0.12f, 0.10f, 0.12f, x, y - 0.28f, s * (r + 0.07f), clip.Darkened(0.25f)); }
+            }
+            // stringers along the hull, so its sheets have something to be bolted to
+            foreach (float deg in new[] { 40f, 66f, 114f, 140f })
+            {
+                float a = Mathf.DegToRad(deg);
+                Box(to - from - 0.4f, 0.05f, 0.09f, (from + to) / 2, y + Mathf.Sin(a) * (r + 0.01f), Mathf.Cos(a) * (r + 0.01f), white.Darkened(0.14f), new Vector3(90 - deg, 0, 0));
+            }
+            // the south flank: an equipment box with its screen and a warm lamp, two pipes in clips from the tanks down to the skid
+            float bx = -3.05f, bz = r - 0.02f;
+            Box(0.62f, 0.66f, 0.26f, bx, y - 0.62f, bz, white.Darkened(0.08f)); Box(0.66f, 0.06f, 0.30f, bx, y - 0.27f, bz, f); Box(0.26f, 0.18f, 0.02f, bx - 0.12f, y - 0.50f, bz + 0.14f, new Color(0.14f, 0.32f, 0.36f, HullLook.Screen)); Box(0.10f, 0.16f, 0.03f, bx + 0.18f, y - 0.52f, bz + 0.14f, clip); Hazard(0.5f, 0.13f, new Vector3(bx, y - 0.84f, bz + 0.145f));
+            foreach (var (x, c) in new[] { (-2.22f, ViewStyle.Kit.Water), (-2.06f, steel) })
+            {
+                for (int i = 0; i < 6; i++) { float a = Mathf.DegToRad(84f - i * 17f), b = Mathf.DegToRad(84f - (i + 1) * 17f), q = r + 0.07f; Beam(new Vector3(x, y + Mathf.Sin(a) * q, Mathf.Cos(a) * q), new Vector3(x, y + Mathf.Sin(b) * q, Mathf.Cos(b) * q), 0.055f, c); }
+            }
+            foreach (float deg in new[] { 60f, 30f, 4f }) { float a = Mathf.DegToRad(deg); Box(0.36f, 0.07f, 0.13f, -2.14f, y + Mathf.Sin(a) * (r + 0.06f), Mathf.Cos(a) * (r + 0.06f), f, new Vector3(90 - deg, 0, 0)); }
+            // the way up: a ladder bent to the north flank, the rail along the top
+            for (int i = 0; i < 12; i++) { float a = Mathf.DegToRad(100f + i * 8f), q = r + 0.10f; Box(0.40f, 0.03f, 0.04f, 1.75f, y + Mathf.Sin(a) * q, Mathf.Cos(a) * q, steel); }
+            foreach (float s in Sides) for (int i = 0; i < 6; i++) { float a = Mathf.DegToRad(98f + i * 15.5f), b = Mathf.DegToRad(98f + (i + 1) * 15.5f), q = r + 0.10f; Beam(new Vector3(1.75f + s * 0.2f, y + Mathf.Sin(a) * q, Mathf.Cos(a) * q), new Vector3(1.75f + s * 0.2f, y + Mathf.Sin(b) * q, Mathf.Cos(b) * q), 0.04f, clip); }
+            // round the end cap: a ring, a hatch plate, a lamp over it
+            Cyl(r * 0.52f, 0.10f, to + 0.92f, y, 0, f, new Vector3(0, 0, 90), topR: r * 0.52f, seg: 28); Cyl(r * 0.46f, 0.12f, to + 0.93f, y, 0, white, new Vector3(0, 0, 90), seg: 28); Cyl(0.20f, 0.12f, to + 0.97f, y, 0, f, new Vector3(0, 0, 90), seg: 16); for (int i = 0; i < 3; i++) Box(0.05f, 0.05f, 0.62f, to + 1.03f, y, 0, steel, new Vector3(i * 60, 0, 0));
+        }
+    }
 }

@@ -410,6 +410,7 @@ public sealed partial class BuildingLayer : Node3D
         var root = new Node3D { Position = at };
         foreach (var part in def == null ? model.Parts : model.Parts.Concat(Pad(def)))
         {
+            if (def == null && part.Layer == PartLayer.Floor) continue;   // its roof is on: floors and furniture stay out of the picture, as in the game
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh, InstanceCount = 1 };
             mm.SetInstanceTransform(0, part.At);
             mm.SetInstanceCustomData(0, new Color(0, 1, def == null ? 0 : built, 0));
