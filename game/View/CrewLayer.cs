@@ -147,6 +147,7 @@ public sealed partial class CrewLayer : Node3D
         {
             var foot = place.At.Origin;
             if (place.Spot == IndoorSpot.Bunk) foot.Y = OnLand.At(foot.X, -foot.Z) + 0.06f;
+            if (place.Spot == IndoorSpot.Site) foot.Y = OnLand.At(foot.X + slide.X, -foot.Z - slide.Z);
             return new Transform3D(Grown(c, new Basis(Vector3.Up, (uint)c.Index < (uint)s_yaw.Length && !float.IsNaN(s_yaw[c.Index]) ? s_yaw[c.Index] : place.At.Basis.GetEuler().Y), t), foot + slide);
         }
         // on their back, the head on the pillow

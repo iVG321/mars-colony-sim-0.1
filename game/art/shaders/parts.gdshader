@@ -34,7 +34,7 @@ uniform vec4 span = vec4(1.0, 0.0, 0.0, 10.0);   // the way the work goes along 
 uniform float span_from = 0.0;       // where it starts
 uniform float tall = 3.0;            // its height, m
 uniform vec3 old = vec3(0.0);        // an upgrade: half the size and the height of what stands there already
-uniform float pad = 0.0;             // 1: the pad under it, 2: the surveyor's stakes and strings, gone once the frame is up
+uniform float pad = 0.0;             // 2: the surveyor's stakes and strings, gone once the frame is up
 varying flat float built;
 varying vec3 bpos;
 varying vec3 bnrm;
@@ -170,11 +170,8 @@ void fragment() {
     bool bare = false;               // the frame, before its panel is on
     float fresh = 0.0;
     if (pad > 1.5) { if (built > FRAMED * 0.6) discard; }
-    else if (pad > 0.5) {            // graded by hand: its edge frays into the plain
-        vec2 d = fhalf.y > 0.0 && bnrm.y > 0.5 ? fhalf - abs(fuv) : vec2(0.0);
-        if (min(d.x, d.y) < 0.30 * noise(wpos.xz * 2.6) + 0.12 * noise(wpos.xz * 9.0)) discard;
-    }
-    else if (pad < 0.5) {
+
+    else {
         vec3 bn = abs(normalize(bnrm)), cell = (floor((bpos - 0.02 * bnrm) / BAY) + 0.5) * BAY;
         float order = 0.74 * clamp((dot(cell, span.xyz) - span_from) / span.w, 0.0, 1.0) + 0.16 * clamp(cell.y / tall, 0.0, 1.0) + 0.10 * hash(cell.xz + cell.y * 3.1);
         if (spin != 0.0) order = 0.94;                         // a rotor is hoisted once its tower stands
@@ -198,7 +195,7 @@ void fragment() {
             else if (sized && flat_ && max(size.x, size.y) < 0.8 || inside > 0.5 && min(size.x, size.y) < 1.2) rib = false;   // its fittings come with the panels
             if (!rib) discard;
             bare = true;
-        }
+        } else if (!FRONT_FACING && sized && !flat_ && size.x > 0.01) discard;   // an end cap often lies against another sheet
     }
 #endif
     bool display = abs(vsurface - 0.12) < 0.03;
@@ -320,7 +317,7 @@ void fragment() {
 
 #ifdef SITE
     if (bare) { c = vec3(0.36, 0.33, 0.29) * (0.75 + 0.5 * noise(bpos.xz * 2.0 + bpos.y)); rough = 0.6; metal = 0.8; glass = 0.0; }
-    else if (pad < 0.5 && soil < 0.5) {
+    else if (soil < 0.5) {
         if (!FRONT_FACING) { c = vec3(0.20, 0.185, 0.165); rough = 0.95; metal = 0.0; }              // the back of a sheet: insulation
         else c = mix(c, vec3(0.30, 0.34, 0.27), 0.7 * fresh * (1.0 - min(1.0, window + lamp + glass)));          // new sheets still wear their primer
     }

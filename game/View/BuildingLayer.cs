@@ -93,6 +93,7 @@ public sealed partial class BuildingLayer : Node3D
             set.Buildings.Add(i);
         }
         Rooms.Build(_kinds.Values.SelectMany(set => set.Buildings.Select(i => (s.Buildings[i].Id, set.Model, WorldOf(s.Buildings[i])))));
+        Rooms.Yards(s);
         foreach (var set in _kinds.Values)
         {
             int n = set.Buildings.Count;
@@ -153,7 +154,7 @@ public sealed partial class BuildingLayer : Node3D
     static IEnumerable<ModelPart> Pad(BuildingDef def)
     {
         float w = (float)def.FootprintW, d = (float)def.FootprintD, hx = w / 2 + 0.35f, hz = d / 2 + 0.35f;
-        yield return new ModelPart(MeshMerge.Edged(new BoxMesh { Size = new Vector3(w + 1.1f, PadM, d + 1.1f) }), new Transform3D(Basis.Identity, new Vector3(0, PadM / 2 - 0.02f, 0)), new Color(0.50f, 0.27f, 0.17f), PartLayer.Trim, Models.HullLook.Soil) { Pad = 1 };
+        yield return new ModelPart(MeshMerge.Edged(new BoxMesh { Size = new Vector3(w + 1.6f, PadM, d + 1.6f) }), new Transform3D(Basis.Identity, new Vector3(0, PadM / 2 - 0.02f, 0)), new Color(0.50f, 0.27f, 0.17f), PartLayer.Trim, Models.HullLook.Soil) { Pad = 1 };
         Color post = new(0.85f, 0.83f, 0.78f, 0.7f), flag = new(1f, 0.42f, 0.1f, 0.7f);
         var bits = new List<(Mesh, Transform3D, Color)>();
         void Bit(float x, float y, float z, float sx, float sy, float sz, Color c) => bits.Add((new BoxMesh { Size = new Vector3(sx, sy, sz) }, new Transform3D(Basis.Identity, new Vector3(x, y, z)), c));
@@ -162,7 +163,7 @@ public sealed partial class BuildingLayer : Node3D
         foreach (float x in new[] { -hx, hx }) Bit(x, 0.6f, 0, 0.025f, 0.025f, 2 * hz, flag);
         yield return new ModelPart(MeshMerge.Build(bits), Transform3D.Identity, null, PartLayer.Trim, 0f) { Pad = 2 };
     }
-    const float PadM = 0.05f;
+    const float PadM = 0.08f;
 
     /// <summary>How far a building is: 1 standing; a site by its work done; one coming down goes the other way.</summary>
     static float Rise(BuildingSnap b)
@@ -215,6 +216,7 @@ public sealed partial class BuildingLayer : Node3D
                 float r = stopped ? 0f : !powered ? 0.12f : !b.Indoor || _awake.Contains(b.Id) ? 1f : 0.32f;
                 int o = k * 4;
                 float rise = Rise(b);
+                if (set.Site) Rooms.Work(b.Id, rise);
                 if (set.State[o] != r || set.State[o + 1] != g || set.State[o + 2] != cut || set.State[o + 3] != rise)
                 {
                     set.State[o] = r; set.State[o + 1] = g; set.State[o + 2] = cut; set.State[o + 3] = rise;
@@ -372,6 +374,7 @@ public sealed partial class BuildingLayer : Node3D
     {
         var key = (part.Colour, part.Layer, part.Surface, part.Spin, stateful, stencil, site, site == null ? default : part.At, part.Pad);
         if (Materials.TryGetValue(key, out var m)) return m;
+        if (part.Pad == 1) return Materials[key] = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/pad.gdshader"), RenderPriority = -2 };
         _shader ??= GD.Load<Shader>("res://art/shaders/parts.gdshader");
         if (site != null) _siteShader ??= new Shader { Code = _shader.Code.Replace("render_mode cull_back;", "render_mode cull_disabled;\n#define SITE") };
         m = new ShaderMaterial { Shader = site != null ? _siteShader : _shader };
