@@ -48,4 +48,4 @@ dishes. The only thing per colonist is one mood term an hour.
   normal start and sol 99 on the tight one, so the bot treats it as mid game. The laser was not bought in either run.
 - `--crew 1000 --bench 1000`, side by side with main, three pairs: mean 1.60-1.89 ms a tick before, 1.79-2.16 after.
 - (`comms/` has the pictures; both use test data with an early silence.) The game window: strip, a mast's card, the Earth tab and HALE-9's rows in a silence, at 1600 and 1280 wide. In a narrow window the strip drops
-  EARTH LINK first.
+  steel and spare parts first, then EARTH LINK.

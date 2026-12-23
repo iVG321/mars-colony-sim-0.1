@@ -169,7 +169,7 @@ public sealed partial class TopStrip : Control
             if (id != "crew" && _cells.FirstOrDefault(c => c.Words.Id == id) is { } c && c.Alarm < Tone.Warning) c.Lean = true;   // the crew cell keeps its dead count
         }
         // 4. last: calm cells, least needed first (hover a neighbour or open the Colony tab for them)
-        foreach (var id in new[] { "link", "industry", "spares", "temp", "battery", "food", "water" })
+        foreach (var id in new[] { "industry", "spares", "link", "temp", "battery", "food", "water" })
         {
             if (Fits()) break;
             if (_cells.FirstOrDefault(c => c.Words.Id == id) is { } c && c.Alarm < Tone.Warning) c.Hidden = true;
