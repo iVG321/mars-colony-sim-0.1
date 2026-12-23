@@ -672,7 +672,7 @@ public static class Loader
             if (light is not ("front" or "side" or "back")) throw new DataException($"album.json {p.Name}: light '{light}' is not front, side or back");
             shots[p.Name] = new ShotDef(p.Name, N(e, "fill", 0.5), N(e, "fov", 32), e.GetProperty("pitch").EnumerateArray().Select(x => x.GetDouble()).ToArray(), sun[0], sun[1], light, (int)N(e, "people", 0), (int)N(e, "want", 0))
             {
-                RoofsOff = e.TryGetProperty("roofs", out var rf) && rf.GetString() == "off", Dust = N(e, "dust", 1), LeastDust = N(e, "least_dust", 0), Blur = N(e, "blur", 0),
+                Dust = N(e, "dust", 1), LeastDust = N(e, "least_dust", 0), Blur = N(e, "blur", 0),
             };
         }
         var moments = new List<MomentDef>();
@@ -685,12 +685,12 @@ public static class Loader
                 string of = a[(a.IndexOf(':') + 1)..];
                 bool known = a.StartsWith("built:", StringComparison.Ordinal) ? buildings.ContainsKey(of) : a.StartsWith("goal:", StringComparison.Ordinal) ? earth.Goals.Any(g => g.Id == of)
                     : a.StartsWith("sol:", StringComparison.Ordinal) || a.StartsWith("away:", StringComparison.Ordinal) || a.StartsWith("quiet:", StringComparison.Ordinal) ? double.TryParse(of, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _)
-                    : a.StartsWith("log:", StringComparison.Ordinal) || a == "sun_between";
+                    : a.StartsWith("log:", StringComparison.Ordinal) || a is "sun_between" or "lost";
                 if (!known) throw new DataException($"album.json {id}: '{a}' is not a moment the game knows");
             }
             var about = Split(e, "about");
             foreach (var a in about)
-                if (a.StartsWith("kind:", StringComparison.Ordinal) ? !buildings.ContainsKey(a[5..]) : a is not ("event" or "ship" or "base" or "patcher" or "child" or "rover" or "walker" or "sun"))
+                if (a.StartsWith("kind:", StringComparison.Ordinal) ? !buildings.ContainsKey(a[5..]) : a is not ("event" or "ship" or "base" or "patcher" or "rover" or "walker" or "sun"))
                     throw new DataException($"album.json {id}: about '{a}' is nothing a picture can be of");
             if (!shots.TryGetValue(Str(e, "shot"), out var shot)) throw new DataException($"album.json {id}: no shot '{Str(e, "shot")}'");
             moments.Add(new MomentDef(id, when, about, shot, N(e, "wait_h", 24), N(e, "keep", 5), Str(e, "title"), e.GetProperty("lines").EnumerateArray().Select(x => x.GetString()!).ToArray())

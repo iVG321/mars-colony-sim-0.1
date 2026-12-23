@@ -51,7 +51,6 @@ public sealed class Composer
             if (Math.Abs(b.X - near.X) > reachM + b.HalfX || Math.Abs(-b.Y - near.Z) > reachM + b.HalfY) continue;
             float tall = buildings.HeightOfKind(b.Kind) * (b.Work is { } w ? 0.3f + 0.7f * (float)w.Done : 1), hx = (float)b.HalfX, hz = (float)b.HalfY;
             if (tall > 4 * Mathf.Max(hx, hz) || tall > 9 && hx < 6) hx = hz = 0.7f;   // a mast or a turbine: you see past it
-            if (shot.RoofsOff) tall = Mathf.Min(tall, 2.2f);
             _boxes.Add(new Box(new Vector3((float)b.X - hx, (float)b.Z - 1, (float)-b.Y - hz), new Vector3((float)b.X + hx, (float)b.Z + tall, (float)-b.Y + hz), i));
         }
         foreach (var sh in Landers(s))
@@ -70,7 +69,7 @@ public sealed class Composer
             for (int i = 0; i < feet.Count && i < s.Colonists.Count; i++)
             {
                 var c = s.Colonists[i];
-                if (!c.Alive || !float.IsFinite(feet[i].X) || !c.Outside && !shot.RoofsOff) continue;
+                if (!c.Alive || !float.IsFinite(feet[i].X) || !c.Outside) continue;
                 if (Mathf.Abs(feet[i].X - near.X) < reachM && Mathf.Abs(feet[i].Z - near.Z) < reachM) _folk.Add((i, feet[i]));
             }
         if (_folk.Count > MostFolk)   // the nearest: the rest are no bigger than a pixel or two
@@ -206,7 +205,7 @@ public sealed class Composer
             if (!InFrame(at, chest, half, out float d)) { if (d > 0 && d < 3 && chest.DistanceTo(eye) < 3) return null; continue; }
             if (d < 3) return null;
             float tall = PersonM / (2 * d * half);
-            if (tall < 0.035f || !Clear(eye, chest, _shot.RoofsOff ? it.Box : -1)) continue;
+            if (tall < 0.035f || !Clear(eye, chest, -1)) continue;
             people.Add(i);
             company += Mathf.Clamp(tall / 0.12f, 0.3f, 1);
         }
@@ -232,15 +231,13 @@ public sealed class Composer
         float depth = 0, clutter = 0, far = it.At.DistanceTo(eye);
         foreach (var b in _boxes)
         {
-            if (b.Id == it.Box) continue;
-            var c = (b.Min + b.Max) / 2;
-            bool whole = InFrame(at, c, half, out float d);
-            if (d > far + it.Radius) { if (whole) depth += Mathf.Clamp((b.Max - b.Min).Length() / (d * half) * 0.4f, 0, 0.5f); continue; }
-            if (d > far * 0.9f || b.Max.Y - b.Min.Y < 1.5f) continue;
-            // between the camera and the subject: any corner of it showing is in the way, half of one at the edge most of all
-            bool any = whole;
+            if (Of(b, it.Box)) continue;
+            bool whole = InFrame(at, (b.Min + b.Max) / 2, half, out float d), any = false;
+            if (d > far + it.Radius && whole) depth += Mathf.Clamp((b.Max - b.Min).Length() / (d * half) * 0.4f, 0, 0.5f);
+            if (b.Max.Y - b.Min.Y < 1.5f) continue;
+            // nearer than the subject: any corner of it that shows is in the way, half of one at the edge most of all
             for (int i = 0; i < 8 && !any; i++)
-                any = InFrame(at, new Vector3((i & 1) == 0 ? b.Min.X : b.Max.X, (i & 2) == 0 ? b.Min.Y + 1 : b.Max.Y, (i & 4) == 0 ? b.Min.Z : b.Max.Z), half * 1.06f, out _);
+                any = InFrame(at, new Vector3((i & 1) == 0 ? b.Min.X : b.Max.X, (i & 2) == 0 ? b.Min.Y + 1 : b.Max.Y, (i & 4) == 0 ? b.Min.Z : b.Max.Z), half * 1.06f, out d) && d < far * 0.85f;
             if (any) clutter += whole ? 0.12f : 0.25f;
         }
         if (behind != null)
@@ -252,6 +249,9 @@ public sealed class Composer
         float score = 0.28f * seen / 5 + 0.26f * light + 0.2f * folk + 0.14f * angle + 0.12f * Mathf.Min(depth, 1) - Mathf.Min(clutter, 0.35f);
         return new Framing(p, score, people, null);
     }
+
+    /// <summary>Is this box the sitter's own?</summary>
+    bool Of(Box b, int own) => b.Id == own || own == AnyBox && Mathf.Abs((b.Min.X + b.Max.X) / 2 - _near.X) < _reach && Mathf.Abs((b.Min.Z + b.Max.Z) / 2 - _near.Z) < _reach;
 
     static float Bell(float x, float best, float wide) { float d = (x - best) / wide; return Mathf.Exp(-d * d); }
 
@@ -268,7 +268,7 @@ public sealed class Composer
         var way = q - eye;
         foreach (var b in _boxes)
         {
-            if (b.Id == own || own == AnyBox && Mathf.Abs((b.Min.X + b.Max.X) / 2 - _near.X) < _reach && Mathf.Abs((b.Min.Z + b.Max.Z) / 2 - _near.Z) < _reach) continue;
+            if (Of(b, own)) continue;
             float t0 = 0, t1 = 0.985f;
             for (int a = 0; a < 3 && t0 <= t1; a++)
             {

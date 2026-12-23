@@ -20,6 +20,7 @@ public partial class GameSession
         public string? Event;
         public double Since, NotBefore;
         public int Tries, Turn;
+        public float Best;
     }
 
     PhotoBook? _book;               // null: no album (the start menu's backdrop, card pictures, frame timing)
@@ -31,7 +32,7 @@ public partial class GameSession
     HashSet<string> _standing = new(StringComparer.Ordinal);
     LogSnap? _logSeen;
     double _albumSol, _albumLookAt;
-    bool _sunWas;
+    bool _sunWas, _goneWas;
     int _albumTurn, _warm;
     Vector3[] _folkAt = Array.Empty<Vector3>();
 
@@ -49,6 +50,7 @@ public partial class GameSession
         AlbumScreens();
         _albumSol = s.Sol;
         _sunWas = s.Link?.SunBetween == true;
+        _goneWas = !AlbumCheck && Deck.ColonyLost(s);
         // what stands already and is in the log already is no news; a colony's very first line is
         _logSeen = s.Log.Count == 0 ? null : AlbumCheck ? s.Log.Count > 1 ? s.Log[^2] : null : s.Sol < NewColonySols ? null : s.Log[^1];
         foreach (var b in s.Buildings) if (b.Work == null) _standing.Add(b.Id);
@@ -85,19 +87,20 @@ public partial class GameSession
         }
         if (from < s.Log.Count) { _standing.Clear(); foreach (var b in s.Buildings) if (b.Work == null) _standing.Add(b.Id); }
 
-        bool sun = s.Link?.SunBetween == true;
+        bool sun = s.Link?.SunBetween == true, gone = Deck.ColonyLost(s);
         double quiet = s.Sol - (_prints.Count > 0 ? _prints[^1].Sol : 0);
         foreach (var m in _data.Album.Moments)
             foreach (var a in m.When)
             {
                 double n = a.IndexOf(':') is var c and > 0 && double.TryParse(a[(c + 1)..], System.Globalization.NumberStyles.Float, Inv, out var got) ? got : 0;
                 bool now = a == "sun_between" ? sun && !_sunWas
+                    : a == "lost" ? gone && !_goneWas
                     : a.StartsWith("sol:", StringComparison.Ordinal) ? was < n && s.Sol >= n
                     : a.StartsWith("quiet:", StringComparison.Ordinal) ? quiet >= n && _waiting.Count == 0
                     : a.StartsWith("away:", StringComparison.Ordinal) && s.Vehicles.Any(v => v.Aboard && AwayKm(v) >= n);
                 if (now && Due(m, s, null)) { Wait(m, s, null, null); break; }
             }
-        _sunWas = sun;
+        _sunWas = sun; _goneWas = gone;
     }
 
     static double AwayKm(VehicleSnap v) => CrewMemberSnap.Length(v.X, v.Y, v.HomeX, v.HomeY, null) / 1000;
@@ -118,13 +121,14 @@ public partial class GameSession
         if (_book == null || _waiting.Count == 0 || _eye.Busy) return;
         if (AlbumCheck && _warm++ < 3) { _eye.Aim(new CamPose(Vector3.Up * 5, 40, _warm * 90, 10, 50), 0); _eye.Warm(); return; }   // the window has drawn nothing yet: no sky light
         double wall = Time.GetTicksMsec() / 1000.0;
-        if (!AlbumCheck && (wall - _albumLookAt < AlbumGoes.LookEveryS || _frozen || _speedIndex == 0)) return;
+        bool lost = _endShown;   // the clock has stopped for good: the last picture is taken as things are
+        if (!AlbumCheck && (wall - _albumLookAt < AlbumGoes.LookEveryS || _frozen || _speedIndex == 0 && !lost)) return;
         // not in the middle of something: the ice view paints the ground, placing marks it out, an overlay colours the buildings
         if (_scout.IceView || _placing != null || _overlay != null || _opening is { Playing: true }) return;
         _albumLookAt = wall;
         for (int i = _waiting.Count - 1; i >= 0; i--)
-            if (s.Sol - _waiting[i].Since > _waiting[i].M.WaitH * HourSols) { AlbumSays($"{_waiting[i].M.Id}: no good picture in {_waiting[i].M.WaitH:0} h, let go"); _waiting.RemoveAt(i); }
-        if (_waiting.Count == 0 || _prints.Count > 0 && s.Sol - _prints[^1].Sol < AlbumGoes.GapH * HourSols) return;
+            if (s.Sol - _waiting[i].Since > _waiting[i].M.WaitH * HourSols) { AlbumSays($"{_waiting[i].M.Id}: no good picture in {_waiting[i].M.WaitH:0} h, let go (best {_waiting[i].Best:0.00})"); _waiting.RemoveAt(i); }
+        if (_waiting.Count == 0 || !lost && _prints.Count > 0 && s.Sol - _prints[^1].Sol < AlbumGoes.GapH * HourSols) return;
         var w = _waiting[_albumTurn++ % _waiting.Count];
         if (s.Sol < w.NotBefore) return;
         float dust = _world.Storm, sun = (float)s.SunElevationDeg;
@@ -132,7 +136,8 @@ public partial class GameSession
         if (sun < shot.SunLow || sun > shot.SunHigh || dust > shot.Dust || dust < shot.LeastDust) return;
         if (Frame(w, s, now) is not { } f) return;
         double need = Mathf.Lerp(AlbumGoes.Good, AlbumGoes.Enough, Math.Clamp((s.Sol - w.Since) / (w.M.WaitH * HourSols), 0, 1));
-        if (f.Score >= need) TakePhoto(w, f, s, now);
+        if (AlbumCheck || _args.ContainsKey("album-log")) w.Best = Math.Max(w.Best, f.Score);
+        if (f.Score >= need || lost) TakePhoto(w, f, s, now);
     }
 
     /// <summary>The best picture of a moment from where everything stands now, or null. A second try takes the next best side.</summary>
@@ -151,7 +156,9 @@ public partial class GameSession
         _composer.Look(s, _buildings, shot, it.At, it.Radius * 2 + 70, _folkAt, aspect, nobody: w.M.Posed != null, now);
         if (w.M.Series && _prints.FirstOrDefault(p => p.Moment == w.M.Id) is { } first)
             return _composer.Again(new CamPose(new Vector3(first.X, first.Y, first.Z), first.Distance, first.YawDeg, first.PitchDeg, first.FovDeg), it) is { } again ? again with { Score = 1 } : null;
-        var all = w.M.Posed is { } who ? _composer.LinedUp(it, Posers(who, w, s), AlbumGoes.Tries) : _composer.Round(it, AlbumGoes.Tries);
+        var line = w.M.Posed is { } who ? Posers(who, w, s) : null;
+        if (line != null && !line.Any(i => i >= 0)) return null;   // nobody left to stand there
+        var all = line != null ? _composer.LinedUp(it, line, AlbumGoes.Tries) : _composer.Round(it, AlbumGoes.Tries);
         return all.Count > w.Tries ? all[w.Tries] : all.Count > 0 && w.Tries > 0 ? all[^1] : null;
     }
 
@@ -165,7 +172,7 @@ public partial class GameSession
             if (c.Child || who == "newcomers" && Math.Abs(c.LandedSol - (w.E?.Sol ?? s.Sol)) > 0.2) continue;
             list.Add(c.Alive ? i : who == "crew" ? -1 : i);
         }
-        return list.Any(i => i >= 0) ? list : new List<int>();
+        return list;
     }
     const int MostPosers = 24;
 
@@ -175,27 +182,26 @@ public partial class GameSession
         {
             Sitter? it = about switch
             {
-                "event" => s.Buildings.FirstOrDefault(b => b.Id == w.Event) is { } b ? OfBuilding(s, b, w.M.Shot) : null,
+                "event" => s.Buildings.FirstOrDefault(b => b.Id == w.Event) is { } b ? OfBuilding(s, b) : null,
                 "ship" => Composer.Landers(s).OrderByDescending(x => x.LandSol).FirstOrDefault() is { } sh ? new Sitter(new Vector3((float)sh.X, OnLand.At(sh.X, sh.Y), (float)-sh.Y), Composer.LanderR, Composer.LanderH) { Box = Composer.LanderId - sh.Index, Front = 0 } : null,
                 "base" => OfBase(s),
-                "sun" => s.Buildings.LastOrDefault(b => b.Kind == "comms_mast" && b.Work == null) is { } mast ? OfBuilding(s, mast, w.M.Shot) : OfBase(s),
+                "sun" => s.Buildings.LastOrDefault(b => b.Kind == "comms_mast" && b.Work == null) is { } mast ? OfBuilding(s, mast) : OfBase(s),
                 "patcher" => s.Holes.FirstOrDefault(h => h.AtWall && h.BuildingId == w.Event) is { } h ? OfPerson(s, h.PatcherIndex) : null,
-                "child" => OfChild(s, w),
                 "rover" => s.Vehicles.Where(v => v.Aboard && AwayKm(v) > 0.05).OrderByDescending(AwayKm).FirstOrDefault() is { } v ? OfRover(v, now) : null,
                 "walker" => OfWalker(s, w),
-                _ => about.StartsWith("kind:", StringComparison.Ordinal) && s.Buildings.LastOrDefault(b => b.Kind == about[5..] && b.Work == null) is { } k ? OfBuilding(s, k, w.M.Shot) : null,
+                _ => about.StartsWith("kind:", StringComparison.Ordinal) && s.Buildings.LastOrDefault(b => b.Kind == about[5..] && b.Work == null) is { } k ? OfBuilding(s, k) : null,
             };
             if (it != null) return it;
         }
         return null;
     }
 
-    Sitter OfBuilding(ColonySnapshot s, BuildingSnap b, ShotDef shot)
+    Sitter OfBuilding(ColonySnapshot s, BuildingSnap b)
     {
         var at = BuildingLayer.WorldOf(b);
         int box = 0;
         while (box < s.Buildings.Count && s.Buildings[box].Id != b.Id) box++;
-        return new Sitter(at.Origin, new Vector2((float)b.HalfX, (float)b.HalfY).Length() * 0.92f, shot.RoofsOff ? 1.6f : _buildings.HeightOfKind(b.Kind)) { Box = box, Front = Mathf.Atan2(at.Basis.Z.X, at.Basis.Z.Z) };
+        return new Sitter(at.Origin, new Vector2((float)b.HalfX, (float)b.HalfY).Length() * 0.92f, _buildings.HeightOfKind(b.Kind)) { Box = box, Front = Mathf.Atan2(at.Basis.Z.X, at.Basis.Z.Z) };
     }
 
     /// <summary>The rooms people live in and what stands among them; not the far panels.</summary>
@@ -220,13 +226,6 @@ public partial class GameSession
     {
         for (int i = 0; i < s.Colonists.Count && i < _crew.Drawn.Length; i++)
             if (s.Colonists[i].Index == index) return new Sitter(_crew.Drawn[i], 1.1f, 1.8f) { Who = i };
-        return null;
-    }
-
-    Sitter? OfChild(ColonySnapshot s, Waiting w)
-    {
-        for (int i = 0; i < s.Colonists.Count && i < _crew.Drawn.Length; i++)
-            if (s.Colonists[i] is { Alive: true, Outside: false } c && c.Name == w.E?.What) return new Sitter(_crew.Drawn[i], 1.6f, 1f) { Who = i, Box = s.Buildings.ToList().FindIndex(b => b.Id == c.AtId) };
         return null;
     }
 
@@ -266,7 +265,7 @@ public partial class GameSession
 
         _eye.Aim(f.Pose, (float)shot.Blur);
         (cam.GlobalTransform, cam.Fov) = (_eye.Camera.GlobalTransform, f.Pose.FovDeg);   // the layers ask it who is near
-        if (cut != shot.RoofsOff) _buildings.SetCutaway(shot.RoofsOff);
+        if (cut) _buildings.SetCutaway(false);
         SceneFor(_eye.Camera, f.Pose.Focus, seenFrom, null);
         if (f.Posed is { } line) { _cast.Stand(line, s.Colonists); _crew.Visible = false; }
 
@@ -277,7 +276,7 @@ public partial class GameSession
 
         _cast.Visible = false; _crew.Visible = true;
         (cam.GlobalTransform, cam.Fov) = (stood, lens);
-        if (cut != shot.RoofsOff) _buildings.SetCutaway(cut);
+        if (cut) _buildings.SetCutaway(true);
         SceneFor(cam, _rig.Focus, _rig.ViewDistance, PickedVehicle);
         foreach (var n in away) n.Visible = true;
         AlbumSays(string.Format(Inv, "{0}: taken at sol {1:0.000}, {2:00.0} h, score {3:0.00}, sun {4:0}, {5} in it, {6:0.0} ms", w.M.Id, s.Sol, s.LocalHour, f.Score, s.SunElevationDeg, print.People.Count,
@@ -380,6 +379,7 @@ public partial class GameSession
     {
         _hud.PrintCount = _prints.Count;
         _hudDirty = true;
+        if (_endShown) { AlbumOnEnd(_live.Latest); return; }   // it joins the row on the end screen
         if (_album?.Open == true) return;
         _printCard?.Show(p, _book!.FileOf(p), AlbumGoes.CardS);
         SoundDesk.Current?.Ui("click", 0.5f);

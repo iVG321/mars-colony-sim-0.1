@@ -24,7 +24,6 @@ public sealed class AlbumRules
 /// <summary>How a picture is taken (data/album.json, shots): what each number means is said there.</summary>
 public sealed record ShotDef(string Id, double Fill, double Fov, IReadOnlyList<double> Pitch, double SunLow, double SunHigh, string Light, int People, int Want)
 {
-    public bool RoofsOff { get; init; }
     public double Dust { get; init; } = 1;
     public double LeastDust { get; init; }
     public double Blur { get; init; }
