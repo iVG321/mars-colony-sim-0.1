@@ -150,8 +150,8 @@ public static class Cards
             var kit = w.Materials.Where(m => m.NeedKg > 0 && !m.Piped && m.HaveKg < m.NeedKg).MinBy(m => m.HaveKg / m.NeedKg);
             string wait = kit == null ? "the site has all it needs; they go back to their day"
                 : s.Cuts.FirstOrDefault(x => x.BuildingId == site.Id && x.Part == (kit.IsKit ? "Kit" : kit.Name) && x.GotPerS < x.AskedPerS * 0.999) is { } cut
-                    ? $"the {(kit.IsKit ? "kit" : kit.Name.ToLowerInvariant())} is held back: {Why.Band(cut.Band)} band"
-                : kit.KitClaimed ? "the kit on the pad goes to an older site first"
+                    ? $"the {kit.Word} is held back: {Why.Band(cut.Band)} band"
+                : kit.KitClaimed ? $"the {kit.Word} on the pad goes to an older site first"
                 : kit.SourceKg < kit.LoadKg - 1e-6 ? string.Format(Inv, "only {0:0} kg left there, a load is {1:0} kg", kit.SourceKg, kit.LoadKg)
                 : kit.Waiting > 1 ? $"their turn at the crates ({kit.Waiting} waiting)"
                 : "their turn at the crates";
