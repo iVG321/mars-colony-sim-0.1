@@ -57,3 +57,8 @@ power off by day and night; clicking people at the table, from behind and asleep
 to where the racks are now); base tiers 2 and 3 look as before.
 
 **Left**: the other rooms still have their waist-high walls. The method is not tied to the base: a room needs a function like `FirstBase`.
+
+**Cost** (dev_1000crew, roofs off, 1920x1080, middle of 8 rounds, main and then this branch): the base and the streets round it (90 m) 3.86 ms
+and 3.95 ms a frame; the base filling the screen (16 m) 3.26 ms and 3.90 ms. Draw calls and triangles are the same.
+
+**Runs** (Runner, hint bot): start_4crew and start_tight to sol 300, 0 deaths, ledgers balanced; build check and save check pass.
