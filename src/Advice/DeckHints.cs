@@ -210,6 +210,7 @@ public static partial class Deck
                 break;
             }
 
+        foreach (var n in LabRows(at)) Add(n);
         Tell("leads");
 
         // a kit a depot drop brought, still on the pad: put it in the hand
