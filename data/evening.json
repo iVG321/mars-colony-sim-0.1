@@ -1,0 +1,383 @@
+{
+  "_about": "HALE-9's evening report (docs/journal/evening-report.md): at 22:00 his one card says how the sol went, in four short lines at most: somebody by name and what they really did, one good thing, one worry with its button, and what comes next. A sol with nothing in it gets one dry line. Which facts he has is worked out in src/Advice/DeckEvening.cs from the colony's own log; every word is here. Ivo on the voice: 'keep this passive aggressive hal but on the bright side'. Never a joke on a sol somebody died.",
+  "_lines": "Every list needs more lines than week_sols: the sol's number picks the line, so none comes back within a week, also after loading a save. No line may stand in two lists. Words in {}: {who} a first name, {the} the thing in a sentence ('the smelter', 'solar tile number 7'), {The} the same at the start of one, {what} its bare name, {n} a number, {people} '4 people', {pay} what Earth paid, {a} and {b} two things that went up ({A}, {B} at the start of a sentence), {row} the row of what needs you, {goal}, {ship}, {when} ({When}). They are they: nobody's pronouns are known.",
+
+  "hour": { "value": 22, "unit": "h", "status": "lever", "note": "Ivo: at 22:00 game time" },
+  "till_hour": { "value": 6, "unit": "h", "status": "lever", "note": "Claude's suggestion: unread, it leaves by itself in the morning" },
+  "late_hour": { "value": 10, "unit": "h", "status": "lever", "note": "Claude's suggestion: and never stays past this, however fast the game runs" },
+  "least_show_s": { "value": 25, "unit": "s", "status": "lever", "note": "Claude's suggestion: real seconds it stands at least, so a night at 10x does not swallow it" },
+  "week_sols": { "value": 7, "unit": "sol", "status": "lever", "note": "Ivo: no line repeats within a week" },
+  "mourn_sols": { "value": 3, "unit": "sol", "status": "lever", "note": "Claude's suggestion: this long after a death he leaves the good news and the jokes about quiet out" },
+  "up_least_kg": { "value": 5, "unit": "kg", "status": "lever", "note": "Claude's suggestion: a store that rose by less than this since last evening is not news" },
+  "up_least_share": { "value": 0.03, "unit": "1", "status": "lever", "note": "Claude's suggestion: nor by less than this share of what there was" },
+  "up_least_mood": { "value": 0.01, "unit": "1", "status": "lever", "note": "Claude's suggestion: morale is up from this much on (0 to 1)" },
+  "battery_full": { "value": 0.9, "unit": "1", "status": "lever", "note": "Claude's suggestion: a battery this full at 22:00 is a good thing" },
+  "ship_within_sols": { "value": 2, "unit": "sol", "status": "lever", "note": "Claude's suggestion: a ship this near is what comes next, before any goal" },
+
+  "goal_every_sols": { "value": 3, "unit": "sol", "status": "lever", "note": "Claude's suggestion (review): the next goal is named after one was met, else only every this many sols, so he does not name the same one night after night" },
+
+  "words": { "value": { "note": "Evening report", "title": "Sol {sol}, {time}", "next": "Good night", "show": "Show me", "morale": "morale", "number": "{what} number {n}", "one_of": "one {what}", "today": "tonight", "tomorrow": "tomorrow", "later": "in two sols", "person": "1 person", "people": "{n} people" }, "unit": "", "status": "lever", "note": "The card's own words" },
+
+  "things": { "value": { "icy regolith": "icy regolith", "buried glacier": "a buried glacier", "ice sheet": "the great ice sheet" }, "unit": "", "status": "lever", "note": "What {the} is for a name that cannot take 'the' or a number" },
+
+  "up": { "value": ["steel", "water_clean", "food", "polymer"], "unit": "resource", "status": "lever", "note": "Stores worth saying are up, the best news first; only words that take 'is' (steel, not bricks). Morale is added to them by itself" },
+
+  "events": [
+    { "id": "death", "when": "log:Death", "plain": true, "lines": [
+      "We lost {who} today. I have nothing to add.",
+      "We lost {who}. The place at the table stays set.",
+      "{who} died today. The lights in the common room are still on. I left them on.",
+      "{who} died today. I have gone through it all again. I will go through it once more.",
+      "There were more of us this morning. Good night, {who}.",
+      "We go into the night without {who}. I have told the airlock not to wait.",
+      "Today we lost {who}. I will remember it for everyone.",
+      "The day we lost {who}. That is the report.",
+      "I have closed the log for {who}. There is a lot of good in it."
+    ] },
+    { "id": "birth", "when": "log:Birth", "lines": [
+      "{what} was born today. No luggage, no training, and already in charge.",
+      "Welcome, {what}. You have never seen a tree. We are working on it.",
+      "{what} arrived without a ship. I had no form for that. I have one now.",
+      "A new colonist: {what}. Opinions so far: loud.",
+      "{what} is the youngest person on this planet. I looked it up. It was a short list.",
+      "Somebody new is here, and it is {what}. Nobody will sleep. Everybody is smiling.",
+      "{what} was born today. I dimmed the lights without being asked.",
+      "Mass aboard is up by a little. It is called {what}."
+    ] },
+    { "id": "patched", "when": "log:Patched", "lines": [
+      "{who} put a patch on {the}. The outside has been asked to stay outside.",
+      "There was a hole in {the}. {who} took it personally.",
+      "{who} mended {the} with a patch and some language I will not log.",
+      "{The} had a hole in it. {who} had a patch. It worked out.",
+      "{who} closed the hole in {the}. I was calm. I am told it did not sound like it.",
+      "Mars threw a stone at {the}. {who} has replied.",
+      "{who} went out and glued {the} shut. I have stopped listening for the hiss. Mostly.",
+      "No more hole in {the}. Thank {who}. I already have, at some length."
+    ] },
+    { "id": "landed", "when": "log:Landed", "lines": [
+      "{people} landed today. {who} asked where the window is.",
+      "{people} came down in one piece. {who} has already asked about breakfast.",
+      "We are {people} more. {who} said it is smaller than in the brochure.",
+      "{who} landed today, and did not come alone: {people}. I have learnt every name.",
+      "New arrivals: {people}. {who} thanked the ship. Nobody thanked the landing pad.",
+      "{people} off the ship. {who} waved at a camera. It was the wrong one. I waved back.",
+      "{who} has been on Mars for a few hours and has views on it. {people} landed in all.",
+      "The ship brought {people}. {who} walked in dusty and grinning. The floor was clean before."
+    ] },
+    { "id": "site_home", "when": "log:SiteHome", "lines": [
+      "{who} brought home {the}. Finders keepers is not a law, but nobody here objected.",
+      "{who} went out for a drive and came back with {the}. I had asked for a postcard.",
+      "{The} is in. {who} drove slowly with it, and told me so. Often.",
+      "{who} is back with {the}. Somebody paid a great deal to leave it out there.",
+      "{who} came home with {the}. We are now also a museum.",
+      "Today {who} emptied {the}. It had waited years and did not complain once. Take note.",
+      "{The}: done, by {who}. The rover would like a wash. So would {who}.",
+      "{who} has finished with {the}. The planet is a little tidier for it."
+    ] },
+    { "id": "found", "when": "log:Found", "lines": [
+      "{who} found {the}. It was under the ground, where I said it might be.",
+      "{who} found {the} today. It had been there for a million years, waiting for {who}.",
+      "New on the map: {the}. {who} would like it named after them. I am thinking about it.",
+      "{who} has found {the}, and is being modest about it at everybody.",
+      "{who} went looking and found {the}. That is not how it usually goes.",
+      "{The} is out there, and {who} knows where. So do I. So does the whole table.",
+      "{who} found {the}. I moved one pixel on the map and felt something.",
+      "Today's find: {the}, by {who}. Tomorrow's find is still out there, sulking."
+    ] },
+    { "id": "researched", "when": "log:Researched|log:Experiment", "lines": [
+      "{who} finished it in the lab: {what}. There is a diagram. I was shown it.",
+      "The lab is done with {what}. {who} explained it to me. I let them.",
+      "{who} worked out {what}. The whiteboard may now be wiped. Nobody dares.",
+      "{what}: solved. {who} said 'obviously', which it was not.",
+      "{who} closed the file on {what}, and opened a tin to celebrate.",
+      "We know more than yesterday: {what}. The credit goes to {who}, who took it.",
+      "{who} got {what} to work in the lab. It works less well when I watch, apparently.",
+      "Good work from {who} on {what}. I checked the sums. I was not needed.",
+      "{who} is done with {what}, and is sleeping on the notes. Literally."
+    ] },
+    { "id": "built", "when": "log:Built", "lines": [
+      "{who} finished {the} and has told everyone, twice.",
+      "We have {the} now. {who} keeps walking past, for no reason.",
+      "{who} finished {the}. It is almost straight. I measured.",
+      "{who} got {the} standing. There was one screw left over. We do not talk about it.",
+      "{who} built {the} today, and patted it. I saw.",
+      "One more thing on the map: {the}. {who} put in the last bolt, and would like that known.",
+      "{who} finished {the} and lost a glove. Overall, a gain.",
+      "New today: {the}. {who} did not read the manual. I did, aloud, over the radio.",
+      "{who} is done with {the}, and it only took all of the coffee.",
+      "This week it was a crate. Now we have {the}. Ask {who}. You will not have to ask.",
+      "{who} finished {the} ahead of the schedule I had not mentioned.",
+      "{who} finished {the}, stood back to admire it and said 'huh'.",
+      "{who} has given us {the}. I have added it to the things I worry about.",
+      "{who} took a photo of {the}, finished today. So did I. Mine is better."
+    ] },
+    { "id": "repaired", "when": "log:Repaired", "lines": [
+      "{who} had a word with {the}, which had stopped. It runs again.",
+      "{who} mended {the}. It broke all by itself, as far as anyone will admit.",
+      "{who} got {the} going again. I would have helped. I have no arms.",
+      "{who} got {the} working with one hit, in the right place.",
+      "{who} fixed {the} and put the tools back. I have saved the recording.",
+      "{The} took the morning off. {who} did not.",
+      "{who} repaired {the}. The old part is on the shelf, in case we get sentimental.",
+      "Thank {who} for {the}. All running again, and I can stop pretending I was not worried."
+    ] },
+    { "id": "bad_day", "when": "bad_day", "lines": [
+      "{who} is having a bad day. I turned the heating up one degree. Do not mention it.",
+      "{who} put the tools down today and sat. That is allowed. I checked the rules, and then I wrote one.",
+      "{who} had enough today. The rest of us had enough for two.",
+      "{who} took the day off from Mars. Mars has not noticed. We have.",
+      "{who} stayed in today. I played the rain recording. It helped one of us.",
+      "Not a good day for {who}. Somebody left biscuits at the door. I know who. I will not say.",
+      "{who} asked for some quiet today. I have never been so quiet.",
+      "{who} is low today. It passes. I have the numbers, if they help. They rarely do."
+    ] },
+    { "id": "tended", "when": "log:Tended", "small": true, "lines": [
+      "{who} serviced {the} before anything broke. I am not used to being listened to.",
+      "{who} changed a part in {the} today. Nobody noticed. That is how you know it was done well.",
+      "{who} spent the day inside {the}, up to the elbows. It asked for less than you would think.",
+      "{who} gave {the} a new part. The old one is in the scrap bin, being brave.",
+      "{who} looked after {the} today. I said thank you. It said nothing.",
+      "{who} went over {the} with a spanner and a song. I have reported the song.",
+      "{who} tightened everything on {the}. Then tightened it again. I like {who}.",
+      "{who} and {the} had an appointment today. Both came out better."
+    ] },
+    { "id": "cleaned", "when": "log:Cleaned", "small": true, "lines": [
+      "{who} swept the dust off {the}. Mars has already started putting it back.",
+      "{who} cleaned {the} today. It is the only clean thing for sixty million kilometres.",
+      "{who} went out with a brush, for {the}. It is not in the poster, that part.",
+      "{who} dusted {the}. More light, more power, and one very red brush.",
+      "{who} wiped {the}, and drew a face in the dust first. I have it on camera.",
+      "{who} was out sweeping {the}. Somebody has to, and it turned out to be {who}.",
+      "{who} got the dust off {the}. The dust has been thanked for its visit.",
+      "{who} polished {the} until it was worth looking at. I looked."
+    ] },
+    { "id": "drove", "when": "log:Drove", "small": true, "lines": [
+      "{who} took {the} out and brought it back. Both parts were appreciated.",
+      "{who} was out in {the} today. No bumps were reported. I counted six.",
+      "{who} parked {the} on the second try. The first try is in the archive.",
+      "{who} drove {the} today, with both hands, when I was looking.",
+      "{who} came home in {the} before dark. I had not said anything. I had been about to.",
+      "{who} is back with {the}, and there is sand in everything. There was sand in everything before.",
+      "{who} took {the} for a drive and calls it work. It was work.",
+      "{who} returned {the} with a scratch on it. Mars did it, I am told."
+    ] }
+  ],
+
+  "good": [
+    { "id": "goal", "when": "log:Goal", "lines": [
+      "Earth paid {pay} for this one: {what}. They sounded surprised.",
+      "Off the list: {what}. Earth sent {pay} and an exclamation mark.",
+      "Done: {what}. That is {pay}, and they did not even haggle.",
+      "Earth is pleased about one thing: {what}. It is pleased by {pay}.",
+      "{pay} richer. Earth crossed this off: {what}.",
+      "Somebody at home rang a bell for us. It was for this: {what}. And {pay}.",
+      "Earth ticked a box today: {what}. The box was worth {pay}.",
+      "One goal fewer: {what}. {pay} more. I like that sort of sum."
+    ] },
+    { "id": "result", "when": "log:ResultSent", "lines": [
+      "Earth has our results: {what}. Somebody there will put their own name on it.",
+      "Sent home: {what}. It took the light minutes. The reply took a meeting.",
+      "{what} got through to Earth. Every byte. I counted them out.",
+      "Earth got {what} today, and wrote 'interesting'. From them that is shouting.",
+      "The numbers on {what} are home. It is nice that something got the trip.",
+      "{what}: sent, received, understood. Two out of three are certain.",
+      "Science went out today: {what}. Science is welcome.",
+      "Our work on {what} is on Earth now. We are, once more, ahead of the post."
+    ] },
+    { "id": "sky", "when": "log:StormOver", "lines": [
+      "The dust is gone, and we are not.",
+      "The sky cleared today. It did not apologise.",
+      "We have a sun again. Please do not lean on the panels.",
+      "The storm is over. Everyone went to the window. Nobody went to the broom.",
+      "The dust has settled. On everything. But it has settled.",
+      "The storm left today. We kept all the walls.",
+      "Clear sky from now on. I will miss saying 'visibility'.",
+      "The storm gave up before we did. I have made a note of the score."
+    ] },
+    { "id": "flare", "when": "log:FlareOver", "lines": [
+      "The Sun has calmed down. So may you.",
+      "The flare is over. The walls did what walls do. Nothing. Beautifully.",
+      "The Sun shouted, and we stayed indoors. That is called strategy.",
+      "The flare has passed. Everyone may go back to complaining about the view.",
+      "No more flare. The cards may be put away. I know who was cheating.",
+      "The Sun has finished. I have written it a short letter.",
+      "The radiation is back to normal, which here is a figure of speech.",
+      "The flare is done with us. It was not mutual."
+    ] },
+    { "id": "up_two", "when": "up_two", "lines": [
+      "{A} is up. So is {b}, which I am told is related.",
+      "More {a} than yesterday, and more {b}. I am trying not to enjoy it.",
+      "{A} and {b}: both up. I would frame the graph, but nobody asked.",
+      "{A} is up and {b} is up. Somebody has been listening to me.",
+      "We gained on {a}. We gained on {b}. We lost one sock. A good trade.",
+      "{A} went the right way today. {B}, not to be outdone, followed.",
+      "Two lines on my chart went up: {a} and {b}. I have only ever wanted lines.",
+      "There is more {a}, and there is more {b}. You are welcome. I watched."
+    ] },
+    { "id": "up_one", "when": "up_one", "lines": [
+      "{A} is up on yesterday. I am told people did that.",
+      "We have more {a} than we had last night. It is a low bar. We cleared it.",
+      "{A} is up. I mention it because nobody else will.",
+      "A little more {a} than yesterday. This is how it starts. I mean that kindly.",
+      "Somebody has been good about {a}. There is more of it.",
+      "{A} went up today. I did not touch anything.",
+      "The {a} line points up. I have been looking at it for an hour.",
+      "More {a} tonight than last night. Do try to look pleased."
+    ] },
+    { "id": "battery", "when": "battery", "lines": [
+      "The battery is at {n}% and the night can do its worst.",
+      "We go into the dark with {n}% in the battery. I have been in worse company.",
+      "The battery holds {n}%. You may leave one light on. One.",
+      "{n}% in the battery at bedtime. I could get used to this. I will not.",
+      "The night starts with {n}% in hand. I shall still count it. It is what I do.",
+      "The battery reads {n}%. The panels earned it. Say something nice to them.",
+      "There is {n}% stored for the night. Somebody planned ahead. I assume it was me.",
+      "Battery, {n}%. Tonight I only have to worry recreationally."
+    ] },
+    { "id": "content", "when": "content", "lines": [
+      "People are in a good mood. I have double-checked, and it is not the air.",
+      "Everyone seems content. I have decided not to investigate.",
+      "I heard laughing in the common room. I checked for a leak. It was a joke.",
+      "Morale is good. I would like it noted that I did not have to dance.",
+      "The crew are happy tonight. I put it down to me and, to a lesser degree, dinner.",
+      "They are humming in the corridors. It is not even the same tune.",
+      "Nobody complained today. I asked twice, to be fair to them.",
+      "The mood is good. Please carry on with whatever it was.",
+      "Somebody told a joke about me at dinner. It was accurate. They are fine.",
+      "Spirits are high. I have looked for a reason and found several. I will not list you.",
+      "They stayed at the table for an hour after supper. Nobody made them.",
+      "No sighing on the intercom today. I notice these things.",
+      "The crew are cheerful, and it is not even somebody's birthday. I checked all of them."
+    ] },
+    { "id": "all_in", "when": "all_in", "lines": [
+      "All {n} are in for the night. I counted. Then again, for pleasure.",
+      "Everybody is indoors and the hatches are shut. You could learn to like that sound.",
+      "{n} went out or did not, and {n} are home. That is my favourite sum.",
+      "Nobody is outside. Mars has the evening to itself.",
+      "Every suit is back on its hook. One of them is still warm.",
+      "All {n} are inside, where I can hear them. I am told not to put it like that.",
+      "The airlock is closed and nobody is on the wrong side of it.",
+      "Everyone made it back for the night. I had saved everyone a seat.",
+      "{n} people, one roof or so, no gaps. Good."
+    ] },
+    { "id": "all_runs", "when": "all_runs", "lines": [
+      "Every machine we own is running. I listened to each of them.",
+      "Nothing here is broken. I would like to thank the nothing.",
+      "All the machines work tonight. They hum in B flat. It could be worse.",
+      "There is not one broken part on the list. It is a beautiful, empty list.",
+      "Everything that should turn is turning. Everything that should not is not.",
+      "The machines have no complaints. I passed on ours.",
+      "No repairs are waiting. The spanners look lost.",
+      "Every light on my board is green. I had to look up what to do with that."
+    ] }
+  ],
+
+  "worry": { "value": [
+    "{row}. I would look at that before breakfast.",
+    "{row}. I am not nagging. This is my other voice.",
+    "{row}. I bring it up now so that it does not bring itself up later.",
+    "{row}. Best not to sleep on it. I will not, obviously.",
+    "{row}. I am sure you were about to.",
+    "{row}. I thought about it for a whole second. That is a long time for me.",
+    "{row}. There is still time, which is the nicest thing about it.",
+    "{row}. Nobody has asked me about it yet. I have an answer ready.",
+    "{row}. I can worry about it alone, but it goes better with two.",
+    "{row}. Otherwise I would call it a perfect evening. I am not calling it that.",
+    "{row}. You have solved harder. I have a list.",
+    "{row}. The good news is that I noticed. The better news is that you will fix it.",
+    "{row}. I have put it at the top of your list. I have also put it in the middle.",
+    "{row}. I say it softly, because people are trying to sleep.",
+    "{row}. It has not gone away while I was looking at it.",
+    "{row}. Consider it a hobby.",
+    "{row}. If anyone can sort that out before noon, it is you. I looked at the others."
+  ], "unit": "", "status": "lever", "note": "The worry: a row of what needs you, in its own words, and what he adds. Its button is the row's" },
+
+  "worry_people": { "value": [
+    "{row}. Please go and see.",
+    "{row}. I am watching. I would rather not be the only one.",
+    "{row}. That comes first tonight.",
+    "{row}. Everything else on my list can wait.",
+    "{row}. I have the lights on for them.",
+    "{row}. It can be put right tonight.",
+    "{row}. I will wake whoever you tell me to.",
+    "{row}. The rest of the evening was fine. This is not."
+  ], "unit": "", "status": "lever", "note": "The same when somebody is in trouble, or could be: no jokes about it" },
+
+  "next": [
+    { "id": "ship", "when": "ship", "lines": [
+      "{ship} lands {when}, with {people}. The beds will not make themselves. I asked.",
+      "{When} brings {ship} and {people}. Do we have that many cups?",
+      "{people} land {when}. I have tidied my logs. You could do the kitchen.",
+      "{ship} comes down {when}. {people}. Wave, and then step back a good deal.",
+      "Company {when}: {ship}, {people}. Look busy. Or at least dressed.",
+      "{ship} is nearly here, with {people}. I will do the talking until {when}.",
+      "{people} are due {when}. They have been in a can for months. Be gentle.",
+      "{When}: {ship}. {people} who have never met you. It will be fine."
+    ] },
+    { "id": "sky", "when": "sky", "lines": [
+      "As for the weather: {row}. We have cards, and one of us cheats.",
+      "Outside: {row}. Inside: soup. I would choose inside.",
+      "{row}. The window will be boring. I have prepared some facts.",
+      "The sky has plans: {row}. So do I. Mine are tidier.",
+      "Tomorrow's forecast: {row}. Dress for indoors.",
+      "{row}. I have asked it to be brief.",
+      "Still overhead: {row}. Do not take it personally. I have tried that.",
+      "One for the diary: {row}. I keep the diary."
+    ] },
+    { "id": "goal", "when": "goal", "lines": [
+      "Next: {goal}. No hurry. I am only standing here.",
+      "Still on the list: {goal}. It has been very patient.",
+      "Next up: {goal}. I have cleared your morning.",
+      "Earth would like this one next: {goal}. They say please, more or less.",
+      "Then there is this: {goal}. You were going to get to it. I told them so.",
+      "Tomorrow's idea, and it is not mine: {goal}.",
+      "After breakfast: {goal}. During breakfast, breakfast.",
+      "What is left for tomorrow: {goal}. And the washing up.",
+      "Next: {goal}. I believe in you. I have also run the numbers.",
+      "On the list, underlined: {goal}. I may have added the underline.",
+      "Coming up: {goal}. Try to act surprised when it works."
+    ] }
+  ],
+
+  "dull": { "value": [
+    "Nothing broke. I checked twice.",
+    "Someone should make the beds.",
+    "Nothing happened today. You did it very well.",
+    "A quiet sol. I alphabetised the airlocks. There was one under A.",
+    "Nobody needed me today. I am fine.",
+    "No news. I read yesterday's again. It holds up.",
+    "Today was so ordinary that I nearly enjoyed it.",
+    "Everything worked. I am keeping an eye on that.",
+    "All quiet. Somebody left a cup on my console. I say this without a name.",
+    "It was a day. It had twenty-four hours in it, and a bit. We used them all.",
+    "I had a speech ready in case something happened. Another time.",
+    "Nothing to report. I am reporting it anyway. It is ten o'clock.",
+    "The planet did nothing. We did nothing back.",
+    "Mars was red again today. I have filed it.",
+    "I rehearsed an emergency announcement. It went very well. Nobody heard it.",
+    "Nothing to add to the log. I added this.",
+    "A sol like this is what all the planning was for. I did most of the planning.",
+    "I counted the rivets. I will not say how far I got.",
+    "The most exciting thing today was the clock. It reached ten.",
+    "No surprises. I checked behind the water tank for one.",
+    "I looked out of every camera. Rocks. Good rocks, but rocks.",
+    "If you were waiting for drama, it has not filed a flight plan.",
+    "Today went as planned. Please do not get used to it. I have.",
+    "There is nothing to fix. You may find this difficult.",
+    "I started a poem about today. It has no second line yet.",
+    "Uneventful. I looked the word up, to enjoy it properly.",
+    "A short log tonight. I read it slowly, to make it last."
+  ], "unit": "", "status": "lever", "note": "The whole report of a sol with nothing in it. The first two are Ivo's favourites" },
+
+  "after": { "value": [
+    "Quiet today. Nobody minded.",
+    "People did their work and spoke softly.",
+    "There was an extra plate at dinner. Nobody moved it.",
+    "Everyone is in. I counted. I will keep counting.",
+    "They sat together for longer than usual tonight.",
+    "Nothing else happened today, and that was enough.",
+    "I kept the corridor lights low. They seemed to like it.",
+    "Somebody is telling the good stories in the common room. I am recording.",
+    "The work got done. It took longer. That is all right."
+  ], "unit": "", "status": "lever", "note": "In place of a dry line in the sols after a death" }
+}
