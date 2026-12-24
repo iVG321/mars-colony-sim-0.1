@@ -169,7 +169,6 @@ public static partial class Models
             Pipe(0.06f, k.Steel, new Vector3(-1.75f, h + 0.02f, -5.2f * step), new Vector3(-1.75f, h + 0.16f, -5.2f * step), new Vector3(-1.75f, h + 0.16f, 5.2f * step), new Vector3(-1.75f, h + 0.02f, 5.2f * step));
             for (int i = 0; i < 5; i++) Box(0.10f, 0.14f, 0.09f, -1.75f, h + 0.08f, (i - 2) * 2.2f * step, f);
             Cyl(0.11f, 0.62f, 1.9f, h + 0.31f, 3.6f * step, k.Steel, seg: 12); Cyl(0.16f, 0.07f, 1.9f, h + 0.64f, 3.6f * step, f, seg: 12);
-            Vent(1.9f, h + 0.68f, 3.6f * step, 0.1f);
             foreach (float s in Sides)
             {
                 Box(0.07f, 0.55f, 0.07f, -hw + lie + 0.12f, h + 0.27f, s * 2 * step, f);
