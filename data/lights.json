@@ -1,0 +1,69 @@
+{
+  "_about": "The lights in the yard at night (view only: no rule reads this, nothing is saved, nobody builds them). Ivo, 24 Dec 2026: \"It'd be nice to have some lights around the base like we do on antarctica\". Slim marker lamps stand along the ways people walk from each airlock, a tall flood mast at each depot and where the ships land. game/View/YardPlan.cs works out where from the layout, game/View/YardLights.cs draws them, art/shaders/yard_*.gdshader light the ground and whoever walks by. docs/journal/night-lights.md.",
+
+  "routes": {
+    "longest_m": 85,
+    "_longest_m": "A building further than this on foot from its airlock gets no lamps: the reactor stands alone in the dark.",
+    "fenced_m": 15,
+    "_fenced_m": "A building that keeps this much ground clear of everything (a reactor) is no place people walk to every day.",
+    "one_place_m": 4,
+    "_one_place_m": "Buildings this close to each other are one place to walk to (a field of panels), with one way there.",
+    "share_the_way": 0.8,
+    "_share_the_way": "What walking along a way already lit counts for against new ground (1: every way goes straight; less: they join sooner)."
+  },
+
+  "marker": {
+    "every_m": 9,
+    "first_m": 4.5,
+    "_first_m": "From the airlock's outer door to the first lamp.",
+    "aside_m": 1.5,
+    "_aside_m": "How far beside the way they stand, so nobody walks into one.",
+    "clear_m": 0.9,
+    "_clear_m": "Kept from every wall and from every other way.",
+    "high_m": 1.0,
+    "colour": [1.0, 0.66, 0.34],
+    "strength": 9.5,
+    "_strength": "How many times brighter than the bare night the ground is right under it.",
+    "reach_m": 5.5,
+    "_reach_m": "Where its light has gone to nothing: the ground between two lamps stays dark.",
+    "soft_m": 1.7,
+    "_soft_m": "The light has halved about this far from the lamp.",
+    "on_things": 0.8,
+    "_on_things": "The same on what stands up from the ground (people, crates): a share of the ground's.",
+    "point_m": 0.30,
+    "_point_m": "The glow round the lamp itself, so from far off a way reads as a string of lights.",
+    "point": 0.9
+  },
+
+  "mast": {
+    "at": ["cargo_pad", "storage_yard"],
+    "_at": "Kinds that get one: where crates are fetched and stacked by day and by night.",
+    "ships": true,
+    "_ships": "One more where ships have landed or are coming down.",
+    "one_for_m": 24,
+    "_one_for_m": "Yards within this of each other share a mast.",
+    "stands_off_m": 9,
+    "_stands_off_m": "From the middle of what it lights.",
+    "high_m": 7.5,
+    "colour": [1.0, 0.68, 0.38],
+    "strength": 17,
+    "reach_m": 16,
+    "soft_m": 11,
+    "on_things": 0.3,
+    "_on_things": "Low: the crates on a pad have the pad's own lamps on them already.",
+    "point_m": 0.7,
+    "point": 1.1
+  },
+
+  "power": {
+    "band": "homes",
+    "_band": "They hang on the base's net with this band (data/spine.json): when its power stops at the battery's floor, they go out.",
+    "on_from": 0.45,
+    "_on_from": "How dark it has to be (0 day, 1 night): they come on as the sun goes down, and in the dark of a dust storm.",
+    "on_s": 5,
+    "off_s": 3.5,
+    "_on_s": "Real seconds for all of them, one after another: on from the airlock outward, out from the far end home.",
+    "flicker": 0.10,
+    "_flicker": "How long each one stutters as it goes, as a share of that."
+  }
+}
