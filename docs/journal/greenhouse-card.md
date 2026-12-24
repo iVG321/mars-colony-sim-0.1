@@ -23,3 +23,8 @@ Find: the greenhouse card said Running while nothing grew. Still so on the new m
 ## Left alone
 - HALE-9's power hints and the forecast still count the fill lights with research: a colony whose only dark thing is its fill lights can still read "research waits".
 - "Makes in a day" is the rate of this moment, so a sunlit bed reads high at noon and nothing at night.
+
+## Checked
+- Hint bot to sol 300 (seed 20261220): normal start 16 of 16 alive, tight start 16 of 16 alive, ledgers balanced. Build check and save check pass.
+- The card hour by hour over a sol on `dev_food` (short of power), on the same colony with power to spare, on black soil, and with the clean water at its reserve.
+- In the game: the card by day and by night, the windows dark, lit and at noon. The full food store was not reached in a run, so "Nothing grows, food store full" is unseen.
