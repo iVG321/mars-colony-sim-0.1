@@ -45,7 +45,10 @@ uniform float wear_soft_light = 0.45;
 uniform float wear_relief = 1.0;
 uniform float wear_crust = 0.7;
 uniform float wear_crust_m = 0.42;
-uniform float path_crust_m = 0.2;
+uniform float path_crust_m = 0.45;
+uniform float path_crust_turn = 1.1;   // how far aslant of the path the long breaks run
+uniform vec2 path_patch_m = vec2(0.9, 0.28);   // how long and how wide the rock lies open in a path
+uniform float path_whole = 0.1;         // how much less of the rock in a path has gone to pieces
 uniform float crust_high_m = 0.012;    // how far one slab lies above the next
 uniform float crust_sand = 0.75;       // how much sand lies in the cracks, and over what way it thins out
 uniform float crust_thins = 0.7;
@@ -166,9 +169,9 @@ vec3 slabs(vec2 q, float px, float seed, float amount) {
     return vec3(max(max(cut.x, cut.y), max(cut.z, cut.w)), high, max(max(edge.x, edge.y), max(edge.z, edge.w)));
 }
 // the same again three times smaller where the rock has gone to pieces, mostly along the big slabs' edges
-vec3 bedrock(vec2 q, float px) {
+vec3 bedrock(vec2 q, float px, float whole) {
     vec3 big = slabs(q, px, 0.0, 1.0);
-    float shattered = smoothstep(0.52, 0.66, 0.70 * noise(q * 0.7 + 7.0) + 0.24 * noise(q * 2.1) + 0.22 * big.z) * (1.0 - smoothstep(0.06, 0.15, px));
+    float shattered = smoothstep(0.52, 0.66, 0.70 * noise(q * 0.7 + 7.0) + 0.24 * noise(q * 2.1) + 0.22 * big.z - whole) * (1.0 - smoothstep(0.06, 0.15, px));
     if (shattered <= 0.0) return big;
     vec3 small = slabs(mat2(vec2(0.80, 0.60), vec2(-0.60, 0.80)) * q * 3.3, px * 3.3, 1.0, shattered);
     return vec3(max(big.x, 0.8 * small.x), big.y + 0.7 * small.y * shattered, max(big.z, 0.8 * small.z));
@@ -498,14 +501,16 @@ void fragment() {
                     float open = (in_path ? smoothstep(0.05, 0.25, late) : smoothstep(0.40, 0.90, late)) * (1.0 - dust);
                     if (open > 0.0) {
                         float crust_m = in_path ? path_crust_m : wear_crust_m, cpx = mpx / crust_m, high_m = crust_high_m * (in_path ? 0.75 : 1.0);
-                        // where the rock lies above the sand: on a road in patches of its own, in a path in the long ones that follow it (WearBake.RockOf, 0.5 at their edge)
-                        float where_ = in_path ? 0.585 + 0.40 * (late - 0.5) + 0.16 * (noise(p * 2.6 + 23.0) - 0.5) + 0.10 * (noise(p * 7.0 + 3.0) - 0.5)
+                        // where the rock lies above the sand: on a road in patches of its own, in a path in long ones that follow it, more of them the older it is (WearBake.RockOf)
+                        float runs = -floor(code.g / 16.0) * 0.19635;   // the way the path runs (WearLayer.Runs): its patches stretch along it, the breaks cross it aslant
+                        vec2 along = in_path ? mat2(vec2(cos(runs), -sin(runs)), vec2(sin(runs), cos(runs))) * p : p;
+                        float where_ = in_path ? 0.585 + 0.70 * (late - 0.5) + 0.42 * (noise(along / path_patch_m + 23.0) - 0.5) + 0.14 * (noise(along * 3.1 / path_patch_m + 3.0) - 0.5)
                             : 0.60 * noise(p * 0.45 + 57.0) + 0.28 * noise(p * 1.4 + 23.0) + 0.12 * noise(p * 5.0 + 3.0) + 0.16 * late - 0.03;
                         if (where_ > 0.50) {
-                            float runs = -floor(code.g / 16.0) * 0.19635;   // the breaks run the way the path does (WearLayer.Runs)
-                            mat2 lies_so = in_path ? mat2(vec2(cos(runs), -sin(runs)), vec2(sin(runs), cos(runs))) : mat2(vec2(0.88, 0.47), vec2(-0.47, 0.88));
+                            float lie_at = runs + path_crust_turn, torn = in_path ? path_whole : 0.0;
+                            mat2 lies_so = in_path ? mat2(vec2(cos(lie_at), -sin(lie_at)), vec2(sin(lie_at), cos(lie_at))) : mat2(vec2(0.88, 0.47), vec2(-0.47, 0.88));
                             vec2 cq = lies_so * p / crust_m;
-                            vec3 rk = bedrock(cq, cpx);
+                            vec3 rk = bedrock(cq, cpx, torn);
                             // the sand's level against the rock's own: a high slab stands clear where its neighbour is under. It thins out by the hollows it lies in: whole
                             // cover, then drifts along the breaks, then grains in the cracks, and those it keeps on open rock too
                             float over = (where_ - 0.585) * 5.0 + 1.1 * rk.y;
@@ -521,7 +526,7 @@ void fragment() {
                             if (mpx < 0.05) {
                                 // one edge catches the light, the next throws a thin shadow
                                 float st = 0.008 + mpx, close = bare_ * (1.0 - smoothstep(0.025, 0.05, mpx));
-                                vec3 ax = bedrock(lies_so * (p + vec2(st, 0.0)) / crust_m, cpx), ay = bedrock(lies_so * (p + vec2(0.0, st)) / crust_m, cpx);
+                                vec3 ax = bedrock(lies_so * (p + vec2(st, 0.0)) / crust_m, cpx, torn), ay = bedrock(lies_so * (p + vec2(0.0, st)) / crust_m, cpx, torn);
                                 worn_slope += clamp((vec2(ax.y, ay.y) - rk.y) * high_m / st, -0.28, 0.28) * close;
                                 // chips off the broken edges, lying in the sand and on the rock beside them
                                 vec2 g = p / (0.16 * crust_m), gi = floor(g), gf = fract(g) - 0.5; vec2 r2 = hash2(gi + 5.0);

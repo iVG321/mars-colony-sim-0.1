@@ -28,14 +28,22 @@ Ivo on the cracks: "it reads more mojave desert floor than martian cracks". Mud 
 
 ## Last look (24 Dec, late)
 Ivo on the old path: "its 90% there, the rock should be visible in long broken out patches more with sand in the ridges", and on the prints "there are still some singular steps".
-- **Rock in an old path**: every boot spot says how wide the rock lies open there and how far off the middle (`WearBake.RockOf`, slow noise over the ground), and the spots between them make long patches that taper out. Baked into the near picture's "late" channel, 0.5 at the patch's edge. Numbers: `boots.rock_*` in `data/marks.json`.
-- **The breaks run along the path**: each tile keeps which way its paths run, in 16 parts of a half turn, in the four upper bits of `wear_where`'s g (`WearLayer.Runs`). So a coarse tile's number is `r + mod(g, 16) * 256`, also in `pebble.gdshader`. One direction a tile: where paths cross, the busier one's.
+- (Rock in the path: replaced since, see "The path's rock" below.) **Rock in an old path**: every boot spot says how wide the rock lies open there and how far off the middle (`WearBake.RockOf`, slow noise over the ground), and the spots between them make long patches that taper out. Baked into the near picture's "late" channel, 0.5 at the patch's edge. Numbers: `boots.rock_*` in `data/marks.json`.
+- **Which way a path runs** (its breaks ran along it at first, its patches do now): each tile keeps which way its paths run, in 16 parts of a half turn, in the four upper bits of `wear_where`'s g (`WearLayer.Runs`). So a coarse tile's number is `r + mod(g, 16) * 256`, also in `pebble.gdshader`. One direction a tile: where paths cross, the busier one's.
 - **Sand** (road and path, one formula): it lies by the hollows: whole cover, then drifts along the breaks, then grains in the cracks; it stays in most cracks on open rock too. A hard edge is left only where a slab stands higher than `crust_thins`. `crust_sand` and `crust_thins` in `layers`.
 - **Newest drawn walk** goes down the middle, crisp, left and right; older ones are soft and lie along both edges, out of step with it.
 - **Stages 5 to 7 have no drawn prints** (`walks` 0). They fade out between 300 and 1,500 passes.
 - **Real steps** are kept with their sol: whole for `print.hold_sols` (0.7), gone by `print.gone_sols` (4). The `.prints` file is `MCPRINT2`; an older one is not read, so a save from before starts without single steps.
 - Checked with a made-up `.prints` file beside a save: three walks by an old path, 0, 2.5 and 5 sols old: crisp, faint, gone.
 - Frame times: **still to do** (Dota was running).
+
+## The path's rock (24 Dec, after the last look)
+The project's Claude on stages 6 and 7: the long cracks with short side cracks looked like twigs, and stage 6 had lost its rock. The haul road and the prints were good and are as they were.
+- **The road's own rock** in a path, at 0.46 m against 0.65 (`path_crust_m`). Its long breaks cross the path aslant (`path_crust_turn_deg`, from the tile's direction), so none runs down the middle whichever way a path goes. Less of it is shattered (`path_whole`): the shattered bits were the herringbone.
+- **Only the patches stretch along the path**: noise in the shader, `rock_long_m` by `rock_wide_m`, taken along the path. `WearBake.RockOf` says how far the rock is out at a spot: most in the middle, sand along both edges. The patches used to come from the spots alone (one each 1.5 m), and whether a stretch had any was luck.
+- **How much, by stage**: `rock` of a boot stage (0 to the fifth, then 0.73 and 0.95: at 0.5 rock and sand are even in the middle before the sand's drifts, so 0.73 is a few small patches and 0.95 about half). `rock_uneven`: how much one stretch differs from the next.
+- To judge it look at more than one place: `--look -64.5,-59,8,0,80` and `-65,-63.5,7,0,80` on a staged save. What is right in one was twice too much or too little in the other.
+- Frame times: **still to do**, for this too (Ivo was playing).
 
 ## Choices made without Ivo
 - "Several vehicles share it" is three different vehicles. A route of fewer stops at the road.

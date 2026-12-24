@@ -66,7 +66,7 @@ public sealed class WearLayer
         }
         m.SetShaderParameter("wear_dark", WearBake.DarkMost); m.SetShaderParameter("wear_high_m", WearBake.HighM);
         m.SetShaderParameter("dust_colour", rules.DustColour); m.SetShaderParameter("wear_soft_light", rules.SoftLight); m.SetShaderParameter("wear_relief", rules.WearRelief);
-        m.SetShaderParameter("dust_grain", rules.DustGrain); m.SetShaderParameter("wear_crust", rules.Crust); m.SetShaderParameter("wear_crust_m", rules.CrustM); m.SetShaderParameter("path_crust_m", rules.PathCrustM); m.SetShaderParameter("crust_high_m", rules.CrustHighM);
+        m.SetShaderParameter("dust_grain", rules.DustGrain); m.SetShaderParameter("wear_crust", rules.Crust); m.SetShaderParameter("wear_crust_m", rules.CrustM); m.SetShaderParameter("path_crust_m", rules.PathCrustM); m.SetShaderParameter("path_crust_turn", Mathf.DegToRad(rules.PathCrustTurn)); m.SetShaderParameter("path_whole", rules.PathWhole); m.SetShaderParameter("path_patch_m", new Vector2((float)rules.Boots.RockLongM, (float)rules.Boots.RockWideM)); m.SetShaderParameter("crust_high_m", rules.CrustHighM);
         m.SetShaderParameter("crust_sand", rules.CrustSand); m.SetShaderParameter("crust_thins", rules.CrustThins);
     }
 
@@ -191,7 +191,7 @@ public sealed class WearLayer
         }
     }
 
-    /// <summary>Which way the paths in a tile run, for the breaks in the bedrock under them: the half turn in RunsParts parts.</summary>
+    /// <summary>Which way the paths in a tile run, for the patches of bedrock in them: the half turn in RunsParts parts.</summary>
     static int Runs(Tile t, WornSnap s)
     {
         double x = 0, y = 0;

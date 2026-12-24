@@ -174,15 +174,14 @@ sealed class WearBake
     public const float BootEdgeM = 0.25f;
     const float BootReachM = 0.95f, BootDarkMost = 0.3f, BootDeepMost = 0.045f;
     const float RockEdgeM = 0.6f;
-    float LateOf(float stage) => MathF.Pow(Math.Clamp((stage - 5) / (_q.Boots.Stages.Length - 5), 0, 1), 0.6f);
 
-    /// <summary>Half the width of the bedrock that lies open in a path at this spot, and how far to the left of its middle: under nothing where dust covers it. The spots between them
-    /// give long patches that follow the path, wide here, tapering out there.</summary>
+    /// <summary>How far the bedrock lies open in a path at this spot: half the width where rock and sand are even (under nothing where sand has the better of it all across), and how
+    /// far to the left of the middle. The shader cuts the long patches out of that (path_patch_m).</summary>
     (float HalfM, float AsideM) RockOf(in WornSpot s, float stage)
     {
-        var b = _q.Boots; float late = LateOf(stage); if (late <= 0) return (-1, 0);
-        float open = Lumps(s.X / (float)b.RockLongM, s.Y / (float)b.RockLongM, 71), least = 1 - (float)b.RockShown * late;
-        return ((float)b.RockHalfM * Math.Clamp((open - least) / 0.25f, -1.2f, 1) , (float)b.RockAsideM * (2 * Lumps(s.X / (float)b.RockLongM, s.Y / (float)b.RockLongM, 72) - 1));
+        var b = _q.Boots; float shown = (float)b.Mid(stage).Rock; if (shown <= 0) return (-1, 0);
+        float at = 2 * (float)b.RockLongM, more = 2 * shown - 1 + (float)b.RockUneven * (Lumps(s.X / at, s.Y / at, 71) - 0.5f);   // some stretches have more of it than others
+        return ((float)b.RockHalfM * Math.Clamp(more, -1.2f, 1), (float)b.RockAsideM * (2 * Lumps(s.X / at, s.Y / at, 72) - 1));
     }
     /// <summary>Slow noise, spread evenly over 0 to 1.</summary>
     static float Lumps(float x, float y, int seed)
@@ -233,7 +232,7 @@ sealed class WearBake
                     if (q >= walk.In.Length) continue;
                     _bootIn[at] += w * walk.In[q]; _bootDark[at] += w * walk.Dark[q]; _bootDeep[at] += w * walk.Deep[q] * Mathf.Lerp((float)_q.Slump, 1, ruts);
                     float much = w * Math.Max(0.02f, walk.In[q]); _bootOf[at] += much; _bootStage[at] += much * stageNow;
-                    // 0.5 at the patch's edge; a spot may point either way along the path, the patch lies to one side of the ground
+                    // 0.5 where rock and sand are even; a spot may point either way along the path, the patch lies to one side of the ground
                     if (rockHalf > -1) { float off = Math.Abs(left - (hx * 0.8f + hy * 0.6f < 0 ? -rockAside : rockAside) + wob * _wobble[t]); _rock[at] += much * Math.Clamp(0.5f + (rockHalf - off) / RockEdgeM, 0, 1); }
                     continue;
                 }
