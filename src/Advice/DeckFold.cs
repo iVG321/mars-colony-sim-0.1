@@ -153,6 +153,9 @@ public static partial class Deck
         }
         if (storm is { Phase: StormPhase.Warned } && loud) head = head with { Detail = head.Detail + ". " + Said(w["storm_too"], ("storm", storm.Label.ToLowerInvariant()), ("when", when)) };
         var row = Bind(head, g, data);
+        // the button came from a row under it: what it is about is said with it
+        if (row.Press?.StartsWith("crewto:", StringComparison.Ordinal) == true && PowerSite(s, data) is { } half && SiteHands(s, data, half).Words is var words && !row.Detail.Contains(words, StringComparison.OrdinalIgnoreCase))
+            row = row with { Detail = $"{Cap(words)}. {Cap(row.Detail)}" };
         // nothing to press: the site it all waits for to look at, or the Power tab, which lists what can go without
         if (row.Press == null && trouble)
             row = PowerSite(s, data) is { } up ? row with { BuildingId = up.Id } : row with { Press = "tab:power", Verb = w["look"] };

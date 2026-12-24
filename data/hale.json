@@ -13,7 +13,7 @@
   "chill_red_level": { "value": 0.35, "unit": "1", "status": "lever", "note": "Claude's suggestion: warmth under this is red whatever else is true. Over it, somebody who has a warmer home to go to is a warning: they go there by themselves at cold_leave_level (crew.json)" },
 
   "card": { "value": {
-    "goal": "Next", "going": "Under way", "warning": "Trouble", "critical": "Now", "news": "Paid", "calm": "Quiet", "notice": "To do",
+    "goal": "Next", "going": "Under way", "wait": "In time", "sky": "Weather", "warning": "Trouble", "critical": "Now", "news": "Paid", "calm": "Quiet", "notice": "To do",
     "crew_on_it": "The crew are on it.",
     "first": "First the {kind}: it opens the way.",
     "first_made": "First the {kind}: nothing here makes {what} yet.",
