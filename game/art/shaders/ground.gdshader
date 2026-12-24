@@ -355,7 +355,7 @@ void fragment() {
             vec4 w0 = worn(q, wnear, wfar, lod);
             float lies = smoothstep(0.01, 0.10, w0.r + abs(w0.g - 0.5));
             if (lies > 0.0) {
-                float dust = wear_dust * (1.0 - w0.b), late = w0.a, dark = w0.r * wear_dark * (1.0 + 0.2 * smoothstep(0.1, 0.8, mpx));
+                float dust = wear_dust * (1.0 - w0.b), late = w0.a, dark = w0.r * wear_dark * (1.0 + 0.6 * smoothstep(0.15, 1.0, mpx));
                 float relief = 1.0 - smoothstep(0.35, 1.1, mpx);
                 if (relief > 0.0) {
                     float e = max(texel, mpx) * 0.5 / wear_tile_m;
@@ -368,9 +368,9 @@ void fragment() {
                         float e2 = 0.5 / wear_tile_m;
                         vec2 soft = vec2(worn(q + vec2(e2, 0.0), -1.0, wfar, 2.0).g - worn(q - vec2(e2, 0.0), -1.0, wfar, 2.0).g, worn(q + vec2(0.0, e2), -1.0, wfar, 2.0).g - worn(q - vec2(0.0, e2), -1.0, wfar, 2.0).g) * wear_high_m;
                         float k = smoothstep(0.35, 0.9, wear_dust);
-                        worn_slope = mix(worn_slope, soft * 1.5, dust * k) - vec2(dx.b, dy.b) * 0.03 * per * k;
+                        worn_slope = mix(worn_slope, soft * 3.0, dust * k) - vec2(dx.b, dy.b) * 0.03 * per * k;
                     }
-                    worn_slope *= relief * min(1.0, 0.45 / max(length(worn_slope), 1e-4));   // no edge in dust stands steeper
+                    worn_slope *= relief * min(1.0, 0.3 / max(length(worn_slope), 1e-4)) * mix(1.0, 0.55, smoothstep(0.02, 0.10, mpx));   // no edge in dust stands steeper
                 }
                 float packed = smoothstep(0.12, 0.5, w0.r) * (1.0 - dust);
                 c *= mix(1.0, clamp(tex_mean / max(tex_lum, 0.02), 0.6, 1.7), 0.75 * packed * tex_on);   // ground pressed flat shows less of its grain
@@ -379,6 +379,8 @@ void fragment() {
                 // the dust: its own sharp grain, a shade paler than the ground
                 float grain = (noise(p * 31.0) + noise(p * 14.0 + 7.0) - 1.0) * (1.0 - smoothstep(0.02, 0.09, mpx));
                 c *= 1.0 + (dust_colour + dust_grain * grain) * dust * lies;
+                // and the bed under it lies a little in its own shade
+                c *= 1.0 - 0.14 * dust * smoothstep(0.35, 0.9, wear_dust) * clamp((0.5 - w0.g) * wear_high_m / 0.035, 0.0, 1.0);
                 if (late > 0.01) {
                     // past a road: fine dust drifts over the bed, and at the end the old hard crust shows, worn bare in patches
                     float drift2 = 0.6 * noise(p * 0.55 + 3.0) + 0.4 * noise(p * 1.7 + 9.0);
@@ -445,9 +447,11 @@ void fragment() {
 
     // relief the mesh is too coarse for (metres): ripples, then grit and gravel close in, each fading by the pixel's size
     float flat_road = flat_wear;   // a track is trodden flat, a road graded smooth
-    float ripple = (1.0 - smoothstep(0.08, 0.3, mpx)) * flat_road;
+    // (what a way's edge does to it is in the last step: a height that stops short at a line would stand there as a step)
+    float flat_h = 1.0 - max(0.6 * track, 0.9 * pad);
+    float ripple = (1.0 - smoothstep(0.08, 0.3, mpx)) * flat_h;
     float h = ripple > 0.0 ? 0.05 * noise(p * 0.9 + 2.0) * ripple : 0.0;
-    h += 0.03 * tex_lum * tex_on * (1.0 - smoothstep(0.015, 0.12, mpx)) * flat_road;   // the texture's stones stand up a little close in
+    h += 0.03 * tex_lum * tex_on * (1.0 - smoothstep(0.015, 0.12, mpx)) * flat_h;   // the texture's stones stand up a little close in
     h += 0.09 * ripples;
     h += (0.04 * smoothstep(0.0, 0.4, poly.x) - 0.05 * trough) * poly_w * (1.0 - smoothstep(0.1, 0.5, mpx));   // polygons mound, troughs sag
     vec2 dome = worn_slope * wear_relief;   // the stones' own slope, worked out exactly: read from neighbouring pixels it came out in steps
@@ -586,7 +590,7 @@ void fragment() {
     vec3 dpdx = dFdx(VERTEX), dpdy = dFdy(VERTEX);
     vec3 r1 = cross(dpdy, NORMAL), r2 = cross(NORMAL, dpdx);
     float det = dot(dpdx, r1);
-    vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+    vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2) * (1.0 - 0.8 * road);
     NORMAL = normalize(abs(det) * NORMAL - grad);
     NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(dome.x, 0.0, dome.y, 0.0)).xyz);
     c = mix(c, haze_colour, smoothstep(0.0, 1.0, skirt));

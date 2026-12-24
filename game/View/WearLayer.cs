@@ -104,9 +104,9 @@ public sealed class WearLayer
         if (Math.Abs(s.Dust - _dust) > 0.002f) { _dust = s.Dust; _terrain.Material.SetShaderParameter("wear_dust", _dust); }
         if (_job != null || _send.Count > 0) return;
         var at = new Vector2((float)(focus.X - _map.X0), (float)(focus.Z + _map.Y1));
-        bool near = viewM < _q.NearM, moved = near && at.DistanceTo(_bakedAt) > _q.TileM;
+        bool near = viewM < _q.NearM, moved = (near || _crowded) && at.DistanceTo(_bakedAt) > _q.TileM;
         if (_left == 0 && !moved && ReferenceEquals(s, _binned)) return;
-        if (near) _bakedAt = at;
+        if (moved || near) _bakedAt = at;
         _left = Math.Max(1, _left);
         _job = Task.Run(() =>
         {
@@ -120,8 +120,8 @@ public sealed class WearLayer
     (List<Ready>, int, List<Tile>) Bake(WornSnap s, Vector2 at, bool near)
     {
         var gone = new List<Tile>();
-        if (!ReferenceEquals(s, _binned)) { Bin(s, gone); _binned = s; }
-        foreach (var t in _tiles.Values) { float dx = (t.I + 0.5f) * (float)_q.TileM - at.X, dy = (t.J + 0.5f) * (float)_q.TileM - at.Y; t.Off = dx * dx + dy * dy; }
+        if (_crowded && at.DistanceTo(_binnedAt) > _q.NearM / 2 || !ReferenceEquals(s, _binned)) { Bin(s, at, gone); _binned = s; _binnedAt = at; }
+        foreach (var t in _tiles.Values) t.Off = Off(t, at);
         // the fine pictures: the tiles nearest the camera that the card has room for
         var close = near ? _tiles.Values.Where(t => t.Off < _q.NearM * _q.NearM).OrderBy(t => t.Off).Take(_q.NearTiles).ToHashSet() : new HashSet<Tile>();
         var due = _tiles.Values.Where(t => t.FarDue || t.NearDue && close.Contains(t)).OrderBy(t => t.Off).ToList();
@@ -135,26 +135,36 @@ public sealed class WearLayer
         return (baked, Math.Max(0, due.Count - _q.Batch), gone);
     }
 
+    double Off(Tile t, Vector2 at) { double dx = (t.I + 0.5) * _q.TileM - at.X, dy = (t.J + 0.5) * _q.TileM - at.Y; return dx * dx + dy * dy; }
+    bool _crowded;
+    Vector2 _binnedAt;
+
     /// <summary>Which spots lie in which tile, and which tiles have something new in them.</summary>
-    void Bin(WornSnap s, List<Tile> gone)
+    void Bin(WornSnap s, Vector2 at0, List<Tile> gone)
     {
         foreach (var t in _tiles.Values) t.Spots.Clear();
-        double reach = _bake.ReachM, small = 1.2 + 16 * _q.TileM / _q.Pixels;
         for (int k = 0; k < s.Spots.Length; k++)
         {
             ref readonly var q = ref s.Spots[k];
-            double r = q.WideM > 0 ? reach : small, x = q.X - _map.X0, y = _map.Y1 - q.Y;
+            double r = _bake.ReachM(q), x = q.X - _map.X0, y = _map.Y1 - q.Y;
             int i0 = Math.Max(0, (int)((x - r) / _q.TileM)), i1 = Math.Min(_across - 1, (int)((x + r) / _q.TileM)), j0 = Math.Max(0, (int)((y - r) / _q.TileM)), j1 = Math.Min(_down - 1, (int)((y + r) / _q.TileM));
             for (int j = j0; j <= j1; j++)
                 for (int i = i0; i <= i1; i++)
                 {
                     if (!_tiles.TryGetValue(i + j * _across, out var t))
                     {
-                        if (_tiles.Count >= _q.MostTiles) continue;
                         _tiles[i + j * _across] = t = new Tile { I = i, J = j };
                     }
                     t.Spots.Add(k);
                 }
+        }
+        // more of them than the card has layers: the least worn go bare, those near the camera last
+        _crowded = _tiles.Count > _q.MostTiles;
+        if (_crowded)
+        {
+            double reach = 2 * _q.NearM * _q.NearM;
+            float Worth(Tile t) { float most = 0; foreach (int k in t.Spots) most = Math.Max(most, s.Spots[k].Passes); return most + (Off(t, at0) < reach ? 1e6f : 0); }
+            foreach (var t in _tiles.Values.Select(t => (T: t, W: Worth(t))).OrderByDescending(t => t.W).Skip(_q.MostTiles).ToList()) t.T.Spots.Clear();
         }
         foreach (var (at, t) in _tiles.ToArray())
         {

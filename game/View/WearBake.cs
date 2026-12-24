@@ -34,8 +34,8 @@ sealed class WearBake
             (_sums[0], _sums[1], _sums[2], _sums[3], _sums[4], _sums[5], _sums[6], _sums[7], _sums[8], _sums[9], _sums[10], _sums[11], _sums[12]);
     }
 
-    /// <summary>How far a way can reach past a tile's edge and still count in it.</summary>
-    public double ReachM => _q.Wheels.Stages[^1].HalfM + 1.5 + _margin * _px;
+    /// <summary>How far a spot can lie past a tile's edge and still count in it.</summary>
+    public double ReachM(in WornSpot s) => PressOf(s.WideM <= 0, StageOf(s), s.WideM).Reach + _margin * _px;
 
     /// <summary>What of a spot shows, in steps too small to see: a tile is baked again only when one of its spots took such a step.</summary>
     public int KeyOf(in WornSpot s)

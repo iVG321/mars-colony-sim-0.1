@@ -36,7 +36,7 @@
       { "name": "old path", "passes": 20000, "half_m": 0.5, "deep": 2.2, "bank": 0 }
     ],
     "shared": 0,
-    "unit_m": 0.01,
+    "unit_m": 0.016,
     "dark": 0.72,
     "tyre_half_m": 0.06,
     "soft_m": 0.04,
@@ -62,14 +62,14 @@
   },
   "tiles": {
     "_about": "The wear is baked into tiles of tile_m where somebody went: pixels across for close in (near_tiles of them, those nearest the camera) and a quarter of that for every one.",
-    "tile_m": 16,
-    "pixels": 128,
-    "near_tiles": 320,
+    "tile_m": 32,
+    "pixels": 256,
+    "near_tiles": 110,
     "near_m": 300,
-    "most_tiles": 2000,
-    "uploads": 4,
+    "most_tiles": 2048,
+    "uploads": 2,
     "_uploads": "Tiles sent to the card a frame.",
-    "batch": 16
+    "batch": 8
   },
   "fresh": {
     "_about": "The last trips' own tread, on the line each wheel took. It dies away between these sols, sooner in a storm.",

@@ -78,6 +78,7 @@
     "look_boot_m":           { "value": 1, "unit": "m", "status": "lever", "note": "The same for walks: a spot every this many metres" },
     "look_boot_aside_m":     { "value": 0.45, "unit": "m", "status": "lever", "note": "The same for walks: about as wide as a path gets" },
     "look_old_passes":       { "value": 30, "unit": "1", "status": "lever", "note": "Unused ground fades at wear_fade_per_sol (boots: foot_fade_per_sol); one with this many passes goes half as fast, ten times as many eleven times slower: an old road outlives its colony" },
+    "look_most_spots":       { "value": 50000, "unit": "1", "status": "lever", "note": "Spots kept at most (100 km of wheels, 2.4 MB in a save): past it the faintest and oldest are let go" },
     "look_ruts_half_sols":   { "value": 60, "unit": "sol", "status": "lever", "source": "Ivo, 24 Dec 2026: rut depth, months", "note": "The ruts' shape: half slumped in this long" },
     "look_loose_half_sols":  { "value": 12, "unit": "sol", "status": "lever", "source": "Ivo, 24 Dec 2026: loose dust pushed aside, weeks", "note": "Dust swept off a way: half back in this long" },
     "look_show_h":           { "value": 0.5, "unit": "h", "status": "lever", "note": "How often the worn ground's picture is made again" },

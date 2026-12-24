@@ -158,6 +158,9 @@ public sealed partial class TyreMarks : Node3D
             {
                 var last = q.At[^1];
                 var (k, _) = path.At(now - c.PathStartS);
+                // the front wheels are that far ahead of its middle, and have pressed the ground up to there
+                double ahead = c.LengthM * 0.3 * (k + 1 < path.Count && (path.X[k + 1] - path.X[k]) * Math.Cos(pose.H) + (path.Y[k + 1] - path.Y[k]) * Math.Sin(pose.H) < 0 ? -1 : 1);
+                marks.Add(new TrackMark { X = (float)(pose.X + ahead * Math.Cos(pose.H)), Y = (float)(pose.Y + ahead * Math.Sin(pose.H)), H = (float)pose.H, Sol = sol, WideM = (float)c.WidthM, Veh = v });
                 marks.Add(new TrackMark { X = (float)pose.X, Y = (float)pose.Y, H = (float)pose.H, Sol = sol, WideM = (float)c.WidthM, Veh = v });
                 bool met = false;
                 for (; k >= 0 && marks.Count < 40 && !met; k -= 2)

@@ -167,6 +167,15 @@ public sealed partial class Colony
             if (q.Passes < 0.25f) continue;   // blown over
             _gwSpot[keepN++] = q;
         }
+        int most = (int)VR.Need("look_most_spots");
+        if (keepN > most)
+        {   // surveys go somewhere new every day: the faintest go, and of those alike the oldest
+            float Worth(in WornSpot q) => q.Passes / (1 + Math.Max(0, sol - q.UsedSol) / grace);
+            var worth = new float[keepN]; for (int k = 0; k < keepN; k++) worth[k] = Worth(_gwSpot[k]);
+            var sorted = (float[])worth.Clone(); Array.Sort(sorted); float least = sorted[keepN - most * 9 / 10];
+            int kept = 0; for (int k = 0; k < keepN; k++) if (worth[k] > least) _gwSpot[kept++] = _gwSpot[k];
+            keepN = kept;
+        }
         if (keepN != _gwN) { Array.Clear(_gwSpot, keepN, _gwN - keepN); _gwN = keepN; _gwFirst = null; }
     }
 
