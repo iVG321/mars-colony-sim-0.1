@@ -123,7 +123,7 @@ public sealed partial class PrintLayer : Node3D
         _buried = r.PrintBuried; _hold = r.PrintHoldSols; _gone = r.PrintGoneSols;
         _look.SetShaderParameter("deep_m", r.PrintDeepM); _look.SetShaderParameter("darkest", r.Darkest); _look.SetShaderParameter("brightest", r.Brightest);
         _look.SetShaderParameter("ring", MostPrints); _look.SetShaderParameter("crisp_n", r.PrintCrispN); _look.SetShaderParameter("worn_n", r.PrintWornN);
-        _look.SetShaderParameter("sharp_mpx", r.PrintSharpMpx); _look.SetShaderParameter("gone_mpx", r.PrintGoneMpx);
+        _look.SetShaderParameter("sharp_mpx", r.PrintSharpMpx); _look.SetShaderParameter("gone_mpx", r.PrintGoneMpx); _look.SetShaderParameter("packed_strength", r.PrintPackedStrength);
     }
 
     /// <summary>The light from the sky (WorldLayer.Fill), linear.</summary>
