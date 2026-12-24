@@ -28,7 +28,7 @@ void vertex() {
 // the cloth's own shape: folds that run in from the sewn ends, dents where it settled
 float folds(vec2 q, float from_end) {
     float pulled = exp(-from_end * 9.0);
-    return pulled * (noise(vec2(q.y * 26.0 + own * 50.0, q.x * 3.0)) - 0.5) * 0.030 + (noise(q * vec2(6.0, 8.0) + own * 90.0) - 0.5) * 0.022;
+    return pulled * (noise(vec2(q.y * 26.0 + own * 50.0, q.x * 3.0)) - 0.5) * 0.055 + (noise(q * vec2(6.0, 8.0) + own * 90.0) - 0.5) * 0.040;
 }
 
 void fragment() {
@@ -37,7 +37,7 @@ void fragment() {
     vec2 w = q / 0.011;
     float fine = 1.0 - smoothstep(0.003, 0.009, px);
     vec3 c = cloth * (1.0 + 0.09 * sin(w.x * 6.2832) * sin(w.y * 6.2832) * fine);
-    c *= 0.86 + 0.28 * noise(q * vec2(4.0, 6.0) + own * 60.0);
+    c *= 0.80 + 0.36 * noise(q * vec2(4.0, 6.0) + own * 60.0);
     // the seam a finger from each end, stitch by stitch
     float seam = 1.0 - smoothstep(0.004, 0.009 + px, abs(from_end - 0.045)), near = 1.0 - smoothstep(0.008, 0.025, px);
     c *= 1.0 - 0.42 * seam * near * (0.6 + 0.4 * step(0.4, fract(q.y / 0.03)));

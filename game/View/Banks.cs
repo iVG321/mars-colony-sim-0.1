@@ -361,8 +361,8 @@ public sealed partial class Banks : Node3D
                 var size = new Vector3(r, r * U(0.5, 0.95), r * U(0.55, 1));
                 float pick = U(0, whole); var tone = _stoneColours[^1].Rgb;
                 foreach (var (share, rgb) in _stoneColours) { if (pick < share) { tone = rgb; break; } pick -= share; }
-                if (U(0, 1) < 0.55f) tone = tone.Lerp(ViewStyle.Ground, 0.75f);   // a clod of the same soil, or a stone still dusty with it
-                tone = tone.Lightened(U(0, 0.12));
+                if (U(0, 1) < 0.4f) tone = tone.Lerp(ViewStyle.Ground, 0.75f);   // a clod of the same soil, or a stone still dusty with it
+                tone = tone.Lightened(U(0.05, 0.25));
                 for (int k = 0; k < shape.V.Length; k++)
                 {
                     v.Add(at - origin + turn * (shape.V[k] * size) - normal * r * 0.12f);

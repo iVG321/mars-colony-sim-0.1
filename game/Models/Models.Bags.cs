@@ -11,7 +11,7 @@ namespace MarsColony.View.Models;
 /// </summary>
 public static partial class Models
 {
-    const float RibM = 0.17f, LeastBagM = 0.3f;
+    const float RibM = 0.17f, LeastBagM = 0.3f, Pressed = 0.6f;
 
     /// <summary>Sacks sewn into one mesh, close by or plain for further off. Used for a roof and for the few at a bank's foot.</summary>
     public sealed class SackPile(int seed)
@@ -23,16 +23,16 @@ public static partial class Models
         float Off(float by) => 1 + by * (2 * _rng.NextSingle() - 1);
 
         /// <summary>One sack, a little bigger or smaller and a little askew.</summary>
-        public void Lay(Vector3 at, Vector3 along, Vector3 up, float len, float wide, float turn, float curve = 0, float hang = 0)
+        public void Lay(Vector3 at, Vector3 along, Vector3 up, float len, float wide, float turn, float curve = 0, float hang = 0, float pressed = 1)
         {
             var q = BagRules.Book.Sack;
             var face = new Basis(along, up, along.Cross(up).Normalized());
             face = new Basis(up, q.Turn * (2 * _rng.NextSingle() - 1)) * new Basis(face.Z, 0.05f * (2 * _rng.NextSingle() - 1)) * face;
-            Sacks.Add(new Sack(at, face, len * 1.05f * Off(0.6f * q.Uneven), wide * 1.08f * Off(q.Uneven), q.HighM * Off(q.Uneven), curve, hang * Off(0.5f), turn + 0.12f * _rng.NextSingle()));
+            Sacks.Add(new Sack(at, face, len * 1.09f * Off(0.6f * q.Uneven), wide * 1.12f * Off(q.Uneven), q.HighM * pressed * Off(q.Uneven), curve, hang * Off(0.5f), turn + 0.12f * _rng.NextSingle()));
         }
 
         // a sack from its foot to its top: how wide, how high (of half its height), how much light gets there; close by and plain
-        static readonly (float Wide, float Up, float Lit)[] Close = [(0.80f, -1.02f, 0.18f), (1.00f, -0.30f, 0.55f), (0.97f, 0.28f, 0.90f), (0.74f, 0.80f, 1), (0.36f, 0.98f, 1)], Plain = [(0.92f, -1.0f, 0.3f), (1.0f, 0.15f, 0.8f), (0.70f, 0.9f, 1)];
+        static readonly (float Wide, float Up, float Lit)[] Close = [(0.80f, -1.02f, 0.18f), (1.00f, -0.30f, 0.55f), (0.97f, 0.28f, 0.90f), (0.84f, 0.78f, 1), (0.50f, 0.98f, 1)], Plain = [(0.92f, -1.0f, 0.3f), (1.0f, 0.15f, 0.8f), (0.70f, 0.9f, 1)];
 
         public ArrayMesh Sew(bool detail)
         {
@@ -59,7 +59,7 @@ public static partial class Models
                     float y = up * s.High / 2 * thin + 0.012f * Mathf.Sin(3.1f * u + 2.3f * v + bulge) * Mathf.Max(0, up);
                     y -= 0.5f * z * z * s.Curve + s.Hang * side * side + 0.25f * s.Hang * end * end;
                     pos[at] = s.At + s.Face * new Vector3(x, y, z);
-                    uv[at] = new Vector2(x / s.Long, z);
+                    uv[at] = new Vector2(x / s.Long, z + y);
                     col[at] = tone with { A = lit };
                     own[at * 4] = s.At.X; own[at * 4 + 1] = s.At.Y; own[at * 4 + 2] = s.At.Z; own[at * 4 + 3] = (k + 0.5f) / sacks.Length;
                 }
@@ -68,7 +68,7 @@ public static partial class Models
                     {
                         float a = Mathf.Tau * (i + 0.5f) / round, c = Mathf.Cos(a), n = Mathf.Sin(a);
                         // four corners that stick out like ears, ends drawn in between them, long sides that belly
-                        float pow = detail ? 0.42f : 0.3f, u = Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), pow), v = Mathf.Sign(n) * Mathf.Pow(Mathf.Abs(n), pow);
+                        float pow = detail ? 0.32f : 0.3f, u = Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), pow), v = Mathf.Sign(n) * Mathf.Pow(Mathf.Abs(n), pow);
                         if (detail) { u *= 0.95f + 0.07f * v * v * v * v; v *= 0.93f + 0.09f * (1 - u * u); }
                         float w = rings[r].Wide, end = Mathf.Lerp(1, w, 0.6f);
                         Point(first + r * round + i, u * end, v * w, rings[r].Up, rings[r].Lit);
@@ -158,9 +158,28 @@ public static partial class Models
                 if (u1 < -len * 0.46f || u0 > len * 0.46f) continue;
                 float v0 = Mathf.Min(p.Dot(across), Mathf.Min(q.Dot(across), r.Dot(across))), v1 = Mathf.Max(p.Dot(across), Mathf.Max(q.Dot(across), r.Dot(across)));
                 if (v1 < -wide * 0.45f || v0 > wide * 0.45f) continue;
-                return false;
+                // a long slanted piece (a solar panel) is near more than it is in the way of: what of it is really in there
+                _cut.Clear();
+                foreach (var e in (ReadOnlySpan<Vector3>)[p, q, r]) _cut.Add(new Vector3(e.Dot(along), e.Dot(o), e.Dot(across)));
+                Keep(0, len * 0.46f, 1); Keep(0, -len * 0.46f, -1); Keep(2, wide * 0.45f, 1); Keep(2, -wide * 0.45f, -1);
+                Keep(1, over + thick - (window ? 0 : 0.03f), 1); Keep(1, window ? -0.4f : least, -1);
+                if (_cut.Count > 0) return false;
             }
             return true;
+        }
+
+        List<Vector3> _cut = new(), _rest = new();
+        /// <summary>Of the piece being cut, what lies on one side of a plane.</summary>
+        void Keep(int axis, float at, int side)
+        {
+            _rest.Clear();
+            for (int i = 0; i < _cut.Count; i++)
+            {
+                Vector3 a = _cut[i], b = _cut[(i + 1) % _cut.Count]; float da = side * (at - a[axis]), db = side * (at - b[axis]);
+                if (da >= 0) _rest.Add(a);
+                if (da >= 0 != db >= 0) _rest.Add(a.Lerp(b, da / (da - db)));
+            }
+            (_cut, _rest) = (_rest, _cut);
         }
 
         /// <summary>A sack lying on the hull at a place, over so much of others; where something is in its way, a short one either side of it, if there is room. Did any fit?</summary>
@@ -168,6 +187,9 @@ public static partial class Models
         {
             float high = BagRules.Book.Sack.HighM;
             if (Clear(at, along, o, len, wide, over, high)) { Pile.Lay(at + o * (over + high * 0.45f), along, o, len, wide, turn, curve); return true; }
+            // under a pipe or a panel's edge one still goes in, pressed flat
+            float low = Mathf.Min(over, 0.02f);
+            if (Clear(at, along, o, len, wide, low, high * Pressed)) { Pile.Lay(at + o * (low + high * Pressed * 0.45f), along, o, len, wide, turn, curve, 0, Pressed); return true; }
             if (len < 2 * LeastBagM) return false;
             bool any = false;
             foreach (float f in Sides) any |= Put(at + along * f * len / 4, along, o, len / 2, wide, over, turn, curve);

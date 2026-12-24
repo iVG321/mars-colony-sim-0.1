@@ -246,7 +246,7 @@ void vertex() {
     pattern = UV2;
     skirt = UV.x;   // the skirt past the map's edge (AddSkirt); 0 on the terrain itself
     graded = UV.y;
-    if (heaped > 0.5) world_pos.xz -= UV2 * UV.x;   // laid out down its face, or the grain would run down it in streaks
+    if (heaped > 0.5) world_pos.xz -= 0.5 * UV2 * UV.x;   // laid out down its face, or the grain would run down it in streaks
     if (heaped > 0.5) { pattern = vec2(0.0, 10.0); skirt = 0.0; graded = 0.42; }   // loose
 }
 
