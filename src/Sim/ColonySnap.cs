@@ -17,14 +17,17 @@ public sealed partial class Colony
         _ => CutWhy.None,
     };
 
-    /// <summary>Per building, the band a bump moves it from: its machines' lowest (a workshop is industry, whatever band warms its room), or -1 when
-    /// all of it is life support, locked on top.</summary>
+    /// <summary>A crop's fill lights in a band under their building's: they take power nobody else wants (CutSnap.Spare).</summary>
+    bool SpareLamps(int demand) => M.DKind[demand] == 0 && M.DConv[demand] is var c && M.CCrop[c] && M.ConvBand[c] > M.BBand[M.DOwner[demand]];
+
+    /// <summary>Per building, the band a bump moves it from: its machines' lowest (a workshop is industry, whatever band warms its room; a greenhouse is
+    /// food, whatever band its fill lights wait in), or -1 when all of it is life support, locked on top.</summary>
     int[] BumpBase()
     {
         var m = M;
         var at = Enumerable.Repeat(-1, m.BuildingCount).ToArray();
         for (int d = 0; d < m.DemandCount; d++)
-            if (m.DBandBase[d] != 0 && m.DKind[d] != 2 && m.DBandBase[d] > at[m.DOwner[d]]) at[m.DOwner[d]] = m.DBandBase[d];
+            if (m.DBandBase[d] != 0 && m.DKind[d] != 2 && !SpareLamps(d) && m.DBandBase[d] > at[m.DOwner[d]]) at[m.DOwner[d]] = m.DBandBase[d];
         return at;
     }
 
@@ -236,8 +239,7 @@ public sealed partial class Colony
             if (m.ResKind[m.NetRes[c.Net]] == ResourceKind.Data) continue;   // calls and results wait their turn: LinkSnap tells it
             cuts.Add(new CutSnap(m.BId[c.Owner], m.DPart[c.Demand], m.ResId[m.NetRes[c.Net]], m.Spine.Bands[c.Band],
                 c.Asked / dt, c.Got / dt, Map(c.Reason), Map(c.Cause), c.LimitNet >= 0 ? m.ResId[m.NetRes[c.LimitNet]] : null)
-                { Spare = m.DKind[c.Demand] == 0 && m.DConv[c.Demand] is var lamp && m.CCrop[lamp] && m.ConvBand[lamp] > m.BBand[c.Owner]
-                    && m.NetRes[c.LimitNet >= 0 && Map(c.Reason) == CutWhy.InputShort ? c.LimitNet : c.Net] == m.ResPower });
+                { Spare = SpareLamps(c.Demand) && m.NetRes[c.LimitNet >= 0 && Map(c.Reason) == CutWhy.InputShort ? c.LimitNet : c.Net] == m.ResPower });
         }
 
         var stores = new List<StoreSnap>();
