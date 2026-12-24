@@ -92,7 +92,7 @@ public static class YardPlan
 
         var dist = new float[n]; var back = new int[n]; Array.Fill(dist, float.PositiveInfinity);
         var touched = new List<int>(); var rim = new HashSet<int>(); var onWay = new List<int>();
-        var queue = new PriorityQueue<int, float>();
+        var queue = new PriorityQueue<int, (float All, float Gone)>();
         foreach (var (x, y) in a.Doors) if (Free(g, x, y) is var c and >= 0 && float.IsInfinity(g.Way[c])) { g.Way[c] = 0; onWay.Add(c); }
 
         foreach (var place in places.OrderBy(p => p.Min(b => Near(b))))
@@ -100,14 +100,23 @@ public static class YardPlan
             rim.Clear();
             foreach (var b in place) g.Under(b, RimM, c => { if (!g.Shut[c]) rim.Add(c); });
             if (rim.Count == 0 || rim.Any(c => !float.IsInfinity(g.Way[c]))) continue;   // a way goes by it already
+            // looked for toward the place, and nowhere it is too far from: what is still to go at the least counts with what is gone
+            double px0 = place.Min(b => b.X - b.Ex) - RimM, px1 = place.Max(b => b.X + b.Ex) + RimM, py0 = place.Min(b => b.Y - b.Ey) - RimM, py1 = place.Max(b => b.Y + b.Ey) + RimM;
+            float ToGo(int c) { var (x, y) = g.At(c); double dx = Math.Max(0, Math.Max(px0 - x, x - px1)), dy = Math.Max(0, Math.Max(py0 - y, y - py1)); return (float)Math.Sqrt(dx * dx + dy * dy); }
+            void Try(int c, int from, float d)
+            {
+                if (d >= dist[c] || d + ToGo(c) is var all && all > r.LongestM) return;
+                if (float.IsInfinity(dist[c])) touched.Add(c);
+                dist[c] = d; back[c] = from; queue.Enqueue(c, (all, d));
+            }
             foreach (int c in touched) dist[c] = float.PositiveInfinity;
             touched.Clear(); queue.Clear();
-            foreach (int c in onWay) { float d = g.Way[c] * (float)r.ShareTheWay; if (d < dist[c]) { dist[c] = d; back[c] = -1; touched.Add(c); queue.Enqueue(c, d); } }
+            foreach (int c in onWay) Try(c, -1, g.Way[c] * (float)r.ShareTheWay);
             int end = -1;
-            while (queue.TryDequeue(out int c, out float at))
+            while (queue.TryDequeue(out int c, out var key))
             {
+                float at = key.Gone;
                 if (at > dist[c]) continue;
-                if (at > r.LongestM) break;
                 if (rim.Contains(c)) { end = c; break; }
                 int cx = c % g.W, cy = c / g.W;
                 for (int dy = -1; dy <= 1; dy++)
@@ -116,10 +125,7 @@ public static class YardPlan
                         int nx = cx + dx, ny = cy + dy, to = nx + ny * g.W;
                         if ((dx | dy) == 0 || nx < 0 || ny < 0 || nx >= g.W || ny >= g.H || g.Shut[to]) continue;
                         if (dx != 0 && dy != 0 && (g.Shut[cx + ny * g.W] || g.Shut[nx + cy * g.W])) continue;   // no corner cut
-                        float d = at + (dx != 0 && dy != 0 ? 1.41421f : 1f) * (float)CellM;
-                        if (d >= dist[to]) continue;
-                        if (float.IsInfinity(dist[to])) touched.Add(to);
-                        dist[to] = d; back[to] = c; queue.Enqueue(to, d);
+                        Try(to, c, at + (dx != 0 && dy != 0 ? 1.41421f : 1f) * (float)CellM);
                     }
             }
             if (end < 0) continue;
