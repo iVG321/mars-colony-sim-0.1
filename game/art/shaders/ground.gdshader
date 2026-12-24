@@ -155,6 +155,11 @@ void fragment() {
     vec2 p = world_pos.xz;
     float mpx = length(fwidth(p));   // metres per pixel: the fine detail fades out before it can shimmer
     vec3 c = COLOR.rgb;
+    // how far the camera has gone up: 0 close in (the ground as it is underfoot), 1 where a pixel is a metre. From up there the patches of a
+    // few metres to a hundred all come out one size, like camouflage, so they fade, and a few broad shifts along the wind take their place
+    float far = smoothstep(0.16, 0.9, mpx);
+    vec2 wd = normalize(storm_wind);
+    vec2 wind_p = vec2(dot(p, wd), dot(p, vec2(-wd.y, wd.x)));   // x along the wind, y across it
     // the dust's broad patterns go through a slow warp, so nothing lines up or repeats across the map
     vec2 w = p + 45.0 * vec2(noise(p * 0.004 + 3.1), noise(p * 0.004 + 7.7)) - 22.5;
     vec3 up0 = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
@@ -164,11 +169,11 @@ void fragment() {
         // regolith: dusty everywhere, sparse and gravel in patches tens of metres across, rocky on rock, rims and slopes
         float tv = noise(p * 0.12) * 8.0;
         vec3 g = untiled(tex_dusty, p, 0.0, tv);
-        float ws = smoothstep(0.42, 0.68, noise(w * 0.017 + 31.0));
+        float ws = mix(smoothstep(0.42, 0.68, noise(w * 0.017 + 31.0)), 0.4, far);
         if (ws > 0.01) g = mix(g, untiled(tex_sparse, p, 1.0, tv), ws);
-        float wg = smoothstep(0.55, 0.8, noise(w * 0.028 + 41.0));
+        float wg = mix(smoothstep(0.55, 0.8, noise(w * 0.028 + 41.0)), 0.2, far);
         if (wg > 0.01) g = mix(g, untiled(tex_gravel, p, 2.0, tv), wg * 0.85);
-        float wr = max(smoothstep(0.6, 0.85, noise(w * 0.021 + 53.0)) * 0.8, smoothstep(0.04, 0.2, slope0));
+        float wr = max(mix(smoothstep(0.6, 0.85, noise(w * 0.021 + 53.0)), 0.15, far) * 0.8, smoothstep(0.04, 0.2, slope0));
         if (wr > 0.01) g = mix(g, untiled(tex_rocky, p, 3.0, tv), wr);
         tex_lum = dot(g, vec3(0.3, 0.55, 0.15));
         // crater floors darker, rims lighter, ejecta a shade off the plain (vertex colours are raw sRGB). The vertex colours change only
@@ -179,14 +184,14 @@ void fragment() {
     }
     float n = 0.5 * noise(w * 0.02) + 0.3 * noise(p * 0.15) + 0.2 * noise(p * 0.9);
     float region = noise(w * 0.0025 + 17.0); // broad brighter and darker dust, hundreds of metres across
-    c *= (0.84 + 0.32 * n) * (0.88 + 0.24 * region);
+    c *= (0.84 + 0.32 * mix(n, 0.5, far)) * (0.88 + 0.24 * mix(region, 0.5, far));
     // drifts of pale fine dust and patches of darker, coarser sand, a few metres to tens of metres across
-    float patch = noise(w * 0.012 + 23.0);   // ~80 m: what keeps the default zoom from reading as one flat colour
+    float patch = mix(noise(w * 0.012 + 23.0), 0.5, far);   // ~80 m: what keeps the default zoom from reading as one flat colour
     c *= 0.88 + 0.24 * patch;
     float drift = smoothstep(0.45, 0.8, noise(w * 0.06 + 5.0));
-    c *= mix(vec3(1.0), vec3(1.15, 1.09, 1.03), drift * 0.8);
+    c *= mix(vec3(1.0), vec3(1.15, 1.09, 1.03), mix(drift, 0.2, far) * 0.8);
     float sand = smoothstep(0.5, 0.85, noise(w * 0.035 + 11.0));
-    c *= mix(vec3(1.0), vec3(0.78, 0.75, 0.77), sand * 0.65);
+    c *= mix(vec3(1.0), vec3(0.78, 0.75, 0.77), mix(sand, 0.15, far) * 0.65);
     float speck = step(0.93, noise(p * 6.0)) * (1.0 - smoothstep(0.05, 0.2, mpx)) * (1.0 - tex_on);
     c *= 1.0 - 0.35 * speck;
     vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
@@ -203,6 +208,11 @@ void fragment() {
     }
     float low = smoothstep(1.5, -6.0, world_pos.y), crest = smoothstep(3.0, 10.0, world_pos.y);
     c *= mix(vec3(1.0), vec3(1.07, 1.05, 1.02), low * 0.6) * (1.0 - 0.08 * crest);
+    if (far > 0.0) {
+        // from high up the land shows: pale dust lies in the lows, the crests are swept darker
+        float lie = smoothstep(-5.0, 7.0, world_pos.y);
+        c *= mix(vec3(1.0), mix(vec3(1.09, 1.07, 1.04), vec3(0.87, 0.86, 0.87), lie), far);
+    }
 
     // free pass 12-22: the textures' orange is nearly pure, so it went flat at noon, blood red in the evening and black under a blue night. Real
     // regolith is a dull rust: pull it towards its own grey, then give the plain a slow drift between pale butterscotch dust, rust and dark
@@ -211,8 +221,16 @@ void fragment() {
         float glum = dot(c, vec3(0.3, 0.55, 0.15));
         c = mix(c, vec3(glum) * vec3(1.40, 1.0, 0.76), 0.56);
         float mac = 0.55 * noise(w * 0.0065 + 81.0) + 0.3 * noise(w * 0.021 + 7.0) + 0.15 * noise(p * 0.08 + 19.0);
-        c = mix(c, vec3(glum) * vec3(1.62, 1.22, 0.92) * 1.12, 0.6 * smoothstep(0.55, 0.75, mac));
-        c = mix(c, vec3(glum) * vec3(1.05, 0.82, 0.72) * 0.72, 0.65 * smoothstep(0.46, 0.26, mac));
+        float pale = smoothstep(0.55, 0.75, mac), dark = smoothstep(0.46, 0.26, mac);
+        if (far > 0.0) {
+            // the broad shifts: several hundred metres along the wind, a third of that across, soft-edged
+            vec2 sp = wind_p + 160.0 * vec2(noise(p * 0.0021 + 4.0), noise(p * 0.0021 + 9.0));
+            float broad = 0.68 * noise(sp * vec2(0.0021, 0.0078) + 81.0) + 0.32 * noise(sp * vec2(0.0055, 0.019) + 7.0);
+            pale = mix(pale, 0.95 * smoothstep(0.48, 0.8, broad), far);
+            dark = mix(dark, 0.9 * smoothstep(0.52, 0.2, broad), far);
+        }
+        c = mix(c, vec3(glum) * vec3(1.62, 1.22, 0.92) * 1.12, 0.6 * pale);
+        c = mix(c, vec3(glum) * vec3(1.05, 0.82, 0.72) * 0.72, 0.65 * dark);
         c = (c - glum) + glum * mix(1.0, smoothstep(0.02, 0.42, glum) * 1.5 + 0.3, 0.35);
     }
 
