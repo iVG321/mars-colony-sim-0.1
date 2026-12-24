@@ -95,7 +95,9 @@ sealed class WearBake
             foreach (int side in new[] { -1, 1 })
             {
                 double v = u - side * half;
-                l += Bell((v + k.TyreHalfM) / soft) - Bell((v - k.TyreHalfM) / soft);
+                // the drivers keep to it: a lane ends within a hand's width, not in a long thin tail. Between the lanes they stray more, so a road closes over its middle
+                double ends = Math.Clamp((k.TyreHalfM + (side * v > 0 ? 1.5 : 2.2) * stray + k.EdgeM - Math.Abs(v)) / k.EdgeM, 0, 1); ends *= ends * (3 - 2 * ends);
+                l += ends * (Bell((v + k.TyreHalfM) / soft) - Bell((v - k.TyreHalfM) / soft));
                 foreach (int e in new[] { -1, 1 }) { double w = v - e * k.RidgeAtM; r += rh * Math.Exp(-w * w / (2 * rs * rs)); }
             }
             double streak = 1 + k.Streaks * Math.Min(1, s - 1) * (Streak(u / 0.17) + 0.6 * Streak(u / 0.07 + 40));

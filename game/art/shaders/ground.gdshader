@@ -30,6 +30,7 @@ uniform sampler2DArray wear_boots : filter_linear_mipmap, repeat_disable;
 uniform float boot_edge_m = 0.25;
 uniform float boot_ragged_m = 0.13;
 uniform float boot_scuff[9];           // how rough the dust in a path is, by stage
+uniform float pressed_high_m = 0.02;   // and how high that stands
 uniform float wear_grain = 0.3;        // pressed ground's own fine grain
 uniform vec2 wear_origin = vec2(0.0);
 uniform float wear_tile_m = 16.0;
@@ -190,6 +191,10 @@ float boot_in(vec2 p, float r, float mpx) {
     float bite = 0.62 * noise(p * vec2(5.2, 4.4)) + 0.38 * noise(p * 11.0 + 7.0) - 0.5;
     float w = max(0.045, mpx) / boot_edge_m * 0.5;
     return smoothstep(0.5 - w, 0.5 + w, r + bite * boot_ragged_m / boot_edge_m);
+}
+// ground pressed flat: crumbs, lug marks worn small and dust shaken down between them, 0 to 1. Each size lies turned, so no rows of them show, and goes to its mean before it can shimmer
+float crumbs(vec2 p, float mpx) {
+    return 0.30 * fine(mat2(vec2(0.81, 0.59), vec2(-0.59, 0.81)) * p * 7.0, mpx * 7.0) + 0.36 * fine(mat2(vec2(0.36, 0.93), vec2(-0.93, 0.36)) * p * 19.0, mpx * 19.0) + 0.34 * fine(mat2(vec2(0.95, 0.31), vec2(-0.31, 0.95)) * p * 47.0, mpx * 47.0);
 }
 // the trodden dust in it: heels, scuffs, crumbs
 float scuffed(vec2 p) { return 0.5 * noise(p * 7.0 + 3.0) + 0.32 * noise(p * 17.0) + 0.18 * noise(p * 37.0 + 5.0); }
@@ -361,6 +366,7 @@ void fragment() {
     // the ways wheels and boots took (real tracks, 24 Dec; docs/art-target/ground-wear-seven-stages.png): pressed into the same ground, one soft light, soft edges into the
     // grain. The wind's dust lies over it by wear_dust, thinner where something has gone by since; under it the hollows stay, softened
     vec2 worn_slope = vec2(0.0);
+    vec2 crumb_slope = vec2(0.0);
     float pressed = 0.0;   // ground pressed flat close in: it has its own fine grain
     vec2 wt = (p - wear_origin) / wear_tile_m;
     ivec2 wcell = ivec2(floor(wt));
@@ -414,14 +420,22 @@ void fragment() {
                         float e2 = 0.5 / wear_tile_m;
                         vec2 soft = vec2(worn(q + vec2(e2, 0.0), -1.0, wfar, 2.0).g - worn(q - vec2(e2, 0.0), -1.0, wfar, 2.0).g, worn(q + vec2(0.0, e2), -1.0, wfar, 2.0).g - worn(q - vec2(0.0, e2), -1.0, wfar, 2.0).g) * wear_high_m;
                         float k = smoothstep(0.35, 0.9, wear_dust);
-                        worn_slope = mix(worn_slope, soft * 3.0, dust * k) - vec2(dx.b, dy.b) * 0.03 * per * k;
+                        // boots only scuff it aside: no wall of dust stands beside a path
+                        float feet = smoothstep(0.02, 0.2, b_in);
+                        worn_slope = mix(worn_slope, soft * mix(3.0, 1.3, feet), dust * k) - vec2(dx.b, dy.b) * mix(0.03, 0.006, feet) * per * k;
                     }
                     worn_slope *= relief * min(1.0, 0.3 / max(length(worn_slope), 1e-4)) * mix(1.0, 0.55, smoothstep(0.02, 0.10, mpx));   // no edge in dust stands steeper
                 }
                 float packed = smoothstep(0.12, 0.5, w0.r) * (1.0 - dust);
                 c *= mix(1.0, clamp(tex_mean / max(tex_lum, 0.02), 0.6, 1.7), 0.55 * packed * tex_on);   // ground pressed flat shows less of the loose stones
-                pressed = smoothstep(0.03, 0.2, w0.r) * (1.0 - smoothstep(0.015, 0.06, mpx));
-                if (pressed > 0.0) c *= 1.0 + wear_grain * pressed * (0.45 * noise(p * 19.0 + 3.0) + 0.55 * noise(p * 47.0) - 0.5);
+                pressed = smoothstep(0.02, 0.12, w0.r) * (1.0 - smoothstep(0.06, 0.16, mpx)) * (1.0 - 0.6 * dust);
+                if (pressed > 0.0) {
+                    float cr = crumbs(p, mpx) - 0.5, cs = max(0.012, mpx);
+                    crumb_slope = (vec2(crumbs(p + vec2(cs, 0.0), mpx), crumbs(p + vec2(0.0, cs), mpx)) - 0.5 - cr) * pressed_high_m * pressed * (1.0 - 0.75 * path) / cs;
+                    c *= 1.0 + wear_grain * pressed * (1.0 - 0.5 * late) * cr;
+                    // half worn, the tone goes crumb by crumb, not in one soft smear: that is what an edge is made of. A path has its own
+                    dark *= max(0.0, 1.0 + (1.0 - path) * 5.0 * cr * pressed * (1.0 - smoothstep(0.35, 0.60, w0.r)));
+                }
                 vec3 bare = c;
                 c *= 1.0 - vec3(0.9, 1.0, 1.05) * dark * (1.0 - dust);
                 // the dust: its own sharp grain, a shade paler than the ground
@@ -453,6 +467,7 @@ void fragment() {
                             if (b_in > 0.02) film = max(0.7 * film, smoothstep(0.40, 0.62, 0.55 * noise(p * 1.9 + 61.0) + 0.45 * noise(p * 5.3 + 3.0)) + 0.35 * noise(p * 13.0) - 0.1);
                             film = clamp(film, 0.0, 0.85);
                             vec3 rock = bare * vec3(0.98, 1.10, 1.24) * (0.98 + 0.22 * (plate.y - 0.5) + 0.12 * (noise(p * 17.0) - 0.5) + 0.10 * (noise(p * 41.0) - 0.5));
+                            crumb_slope *= 1.0 - 0.7 * show * (1.0 - film);
                             c = mix(c, rock, wear_crust * show * (1.0 - 0.75 * film));
                             c *= 1.0 - 0.55 * split * show * wear_crust * (1.0 - 0.6 * film);
                             if (mpx < 0.05) {   // the cracks are cut into it: their edges take the light
@@ -465,7 +480,7 @@ void fragment() {
                 }
                 // the sheet's one soft light, from where the sun stands: at noon the sun itself throws no relief
                 float al = length(sky_sun.xz);
-                if (al > 1e-3) c *= clamp(1.0 - dot(worn_slope, sky_sun.xz / al) * wear_soft_light * (1.0 - night), 0.6, 1.4);
+                if (al > 1e-3) c *= clamp(1.0 - dot(worn_slope + crumb_slope, sky_sun.xz / al) * wear_soft_light * (1.0 - night), 0.6, 1.4);
                 road = max(road, smoothstep(0.10, 0.36, w0.r) * (1.0 - 0.5 * dust));
             }
         }
@@ -554,7 +569,7 @@ void fragment() {
             dome += (off * lump * lump / rad) * mat2(vec2(0.82, 0.57), vec2(-0.57, 0.82)) * (-1.35 * smoothstep(0.3, 0.7, d) * stone * show * smoothstep(3.0, 7.0, px));
         }
     }
-    if (pressed > 0.0) h += 0.010 * pressed * (0.5 * noise(p * 19.0 + 3.0) + 0.5 * noise(p * 47.0));
+    if (pressed > 0.0) h += pressed_high_m * pressed * (crumbs(p, mpx) - 0.5);   // about its mean: no step where it ends
     float near = (1.0 - smoothstep(0.012, 0.045, mpx)) * flat_road * (1.0 - worn_here);
     if (near > 0.0) {
         vec2 stone = gravel(p);

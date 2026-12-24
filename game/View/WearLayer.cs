@@ -57,7 +57,7 @@ public sealed class WearLayer
         _whereMap = ImageTexture.CreateFromImage(Image.CreateFromData(_across, _down, false, Image.Format.Rgba8, _where));
         var m = terrain.Material;
         m.SetShaderParameter("wear_near", _nearTiles); m.SetShaderParameter("wear_boots", _bootTiles);
-        m.SetShaderParameter("boot_edge_m", WearBake.BootEdgeM); m.SetShaderParameter("boot_ragged_m", (float)rules.Boots.RaggedM); m.SetShaderParameter("wear_grain", rules.PressedGrain);
+        m.SetShaderParameter("boot_edge_m", WearBake.BootEdgeM); m.SetShaderParameter("boot_ragged_m", (float)rules.Boots.RaggedM); m.SetShaderParameter("wear_grain", rules.PressedGrain); m.SetShaderParameter("pressed_high_m", rules.PressedHighM);
         var st = rules.Boots.Stages; m.SetShaderParameter("boot_scuff", Enumerable.Range(0, 9).Select(k => (float)st[Math.Clamp(k - 1, 0, st.Length - 1)].Scuff).ToArray());
         foreach (var of in new[] { m, terrain.Loose })
         {

@@ -13,7 +13,7 @@ public sealed class WearRules
     }
     /// <summary>A stage of the target sheet: from this many passes on.</summary>
     public sealed record Stage(double Passes, double Load, double AsideM, double HalfM, double Deep, double Bank);
-    public sealed record Kind(Stage[] Stages, int Shared, double UnitM, double Dark, double TyreHalfM, double SoftM, double RidgeAtM, double RidgeM, double Streaks, double StanceM)
+    public sealed record Kind(Stage[] Stages, int Shared, double UnitM, double Dark, double TyreHalfM, double SoftM, double RidgeAtM, double RidgeM, double Streaks, double EdgeM)
     {
         /// <summary>How far along the stages these passes are: 1 the first, 7 the last, smooth between; under 1 for less than a pass.</summary>
         public double At(double passes, int vehicles)
@@ -54,7 +54,7 @@ public sealed class WearRules
     public readonly float Relief, Darkest, Brightest, BrokenM, Broken, LaneDark;
     public readonly double Slump, CutLoad, CutMost, TileM, NearM;
     public readonly Vector3 DustColour;
-    public readonly float SoftLight, WearRelief, DustGrain, Crust, CrustM, PathCrustM, PressedGrain;
+    public readonly float SoftLight, WearRelief, DustGrain, Crust, CrustM, PathCrustM, PressedGrain, PressedHighM;
     public readonly int Pixels, NearTiles, BootTiles, MostTiles, Uploads, Batch;
     public readonly float HoldSols, GoneSols, SeenM, SharpMpx, GoneMpx, Strength;
     public readonly float PrintDeepM, PrintSharpMpx, PrintGoneMpx, PrintBuried;
@@ -70,7 +70,7 @@ public sealed class WearRules
         static int I(JsonElement of, string key) => Need(of, key).GetInt32();
         static double Or(JsonElement of, string key) => of.TryGetProperty(key, out var v) ? v.GetDouble() : 0;
         static Kind K(JsonElement k) => new(Need(k, "stages").EnumerateArray().Select(s => new Stage(D(s, "passes"), Or(s, "load"), Or(s, "aside_m"), Or(s, "half_m"), Or(s, "deep"), Or(s, "bank"))).ToArray(),
-            I(k, "shared"), D(k, "unit_m"), D(k, "dark"), D(k, "tyre_half_m"), D(k, "soft_m"), D(k, "ridge_at_m"), D(k, "ridge_m"), D(k, "streaks"), Or(k, "stance_m"));
+            I(k, "shared"), D(k, "unit_m"), D(k, "dark"), D(k, "tyre_half_m"), D(k, "soft_m"), D(k, "ridge_at_m"), D(k, "ridge_m"), D(k, "streaks"), D(k, "edge_m"));
         JsonElement all = doc.RootElement, t = Need(all, "tread"), light = Need(all, "light"), layers = Need(all, "layers"), tiles = Need(all, "tiles"), fresh = Need(all, "fresh");
         Tread = new(D(t, "tyre_m"), D(t, "ridge_m"), D(t, "pitch_m"), I(t, "lugs"), D(t, "pixels_a_m"), D(t, "bed_deep_m"), D(t, "lug_deep_m"), D(t, "ridge_high_m"), D(t, "crumbs_m"), D(t, "shade"), D(t, "shade_at_m"), D(t, "churned"), D(t, "pale"));
         Relief = F(light, "relief"); Darkest = F(light, "darkest"); Brightest = F(light, "brightest");
@@ -79,7 +79,7 @@ public sealed class WearRules
         Boots = new(Need(b, "stages").EnumerateArray().Select(s => new BootStage(D(s, "passes"), D(s, "half_m"), D(s, "dark"), D(s, "deep_m"), D(s, "prints_m"), D(s, "aside_m"), D(s, "scuff"))).ToArray(), D(b, "stance_m"), D(b, "ragged_m"), D(b, "prints_gone"));
         Slump = D(layers, "slump"); CutLoad = D(layers, "cut_load"); CutMost = D(layers, "cut_most");
         var c = Need(layers, "dust_colour").EnumerateArray().Select(x => x.GetSingle()).ToArray(); DustColour = new(c[0], c[1], c[2]);
-        SoftLight = F(layers, "soft_light"); WearRelief = F(layers, "relief"); DustGrain = F(layers, "dust_grain"); PressedGrain = F(layers, "pressed_grain"); Crust = F(layers, "crust"); CrustM = F(layers, "crust_m"); PathCrustM = F(layers, "path_crust_m");
+        SoftLight = F(layers, "soft_light"); WearRelief = F(layers, "relief"); DustGrain = F(layers, "dust_grain"); PressedGrain = F(layers, "pressed_grain"); PressedHighM = F(layers, "pressed_high_m"); Crust = F(layers, "crust"); CrustM = F(layers, "crust_m"); PathCrustM = F(layers, "path_crust_m");
         TileM = D(tiles, "tile_m"); Pixels = I(tiles, "pixels"); NearTiles = I(tiles, "near_tiles"); BootTiles = I(tiles, "boot_tiles"); NearM = D(tiles, "near_m"); MostTiles = I(tiles, "most_tiles"); Uploads = I(tiles, "uploads"); Batch = I(tiles, "batch");
         HoldSols = F(fresh, "hold_sols"); GoneSols = F(fresh, "gone_sols"); SeenM = F(fresh, "seen_m"); SharpMpx = F(fresh, "sharp_mpx"); GoneMpx = F(fresh, "gone_mpx"); Strength = F(fresh, "strength");
         MostBatches = I(fresh, "most_batches"); MarksABatch = I(fresh, "marks_a_batch"); PieceM = D(fresh, "piece_m"); LiftM = D(fresh, "lift_m");
