@@ -345,12 +345,23 @@ public sealed partial class TerrainLayer : Node3D
     {
         float size = ViewStyle.TerrainChunkM, step = size / cells;
         double x0 = ci * (double)size, y0 = cj * (double)size;
+        var lanes = OnLand.Lanes;
         int n = cells + 1, nb = n + 2;
         var h = new float[nb * nb];
         for (int j = 0; j < nb; j++)
             for (int i = 0; i < nb; i++)
                 h[j * nb + i] = land.HeightAtMap(x0 + (i - 1) * (double)step, y0 + (j - 1) * (double)step);
         float H(int i, int j) => h[(j + 1) * nb + i + 1];
+
+        bool OnLane(double x, double y)
+        {
+            foreach (var b in lanes)
+            {
+                double dx = x - b.X, dy = y - b.Y;
+                if (Math.Abs(dx * b.C + dy * b.S) < b.Hx + _map.Slopes.ShoulderM && Math.Abs(dy * b.C - dx * b.S) < b.Hy + _map.Slopes.ShoulderM) return true;
+            }
+            return false;
+        }
 
         var verts = new Vector3[n * n + 4 * n];
         var normals = new Vector3[verts.Length];
@@ -368,9 +379,9 @@ public sealed partial class TerrainLayer : Node3D
                 float graded = (float)land.LevelledShare(sx, sy);
                 // alpha: 0 where nothing can be built (the plan view's red), 1 elsewhere; the ground itself is never see-through
                 bool no = graded == 0 && (_map.KindAt(sx, sy) > GroundKind.Boulder || _map.SlopeDegAt(sx, sy) > _map.Slopes.BuildMaxDeg);
-                // ground that was level already is only swept, and shows less than a deep cut
+                // ground that was level already is only swept, and shows less than a deep cut; on a rover's lane its tyres show instead (TyreMarks)
                 float moved = Math.Abs(H(i, j) - _map.HeightAtMap(mx, my));
-                float turned = graded > 0 || land.Pads.Count == 0 ? graded * Math.Min(1f, 0.3f + 1.6f * moved) : Math.Min(0.45f, 1.5f * moved);   // the banks: loose soil
+                float turned = graded > 0 || land.Pads.Count == 0 ? graded * Math.Min(1f, (OnLane(sx, sy) ? 0f : 0.3f) + 1.6f * moved) : Math.Min(0.45f, 1.5f * moved);   // the banks: loose soil
                 colours[v] = SurfaceColour(s).Lerp(ViewStyle.TerrainLevelled, 0.7f * turned) with { A = no ? 0f : 1f };
                 uv[v] = new Vector2(0, turned);
                 uv2[v] = new Vector2((float)s.Patterned * (1 - graded), (float)(s.PatternCellM > 0 ? s.PatternCellM : 10));
