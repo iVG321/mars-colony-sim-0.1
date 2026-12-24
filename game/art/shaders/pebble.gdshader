@@ -13,7 +13,7 @@ void vertex() {
     ivec2 cell = ivec2(floor(t));
     if (t.x > 0.0 && t.y > 0.0 && all(lessThan(cell, textureSize(wear_where, 0)))) {
         vec2 code = floor(texelFetch(wear_where, cell, 0).rg * 255.0 + 0.5);
-        float layer = code.r + code.g * 256.0 - 1.0;
+        float layer = code.r + mod(code.g, 16.0) * 256.0 - 1.0;
         if (layer >= 0.0) {
             float px = wear_pixels * 0.25;
             VERTEX *= 1.0 - smoothstep(0.16, 0.3, textureLod(wear_far, vec3((fract(t) * px + 4.0) / (px + 8.0), layer), 0.0).r);

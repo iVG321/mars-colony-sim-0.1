@@ -47,6 +47,8 @@ uniform float wear_crust = 0.7;
 uniform float wear_crust_m = 0.42;
 uniform float path_crust_m = 0.2;
 uniform float crust_high_m = 0.012;    // how far one slab lies above the next
+uniform float crust_sand = 0.75;       // how much sand lies in the cracks, and over what way it thins out
+uniform float crust_thins = 0.7;
 global uniform vec3 sky_sun;
 // the ice map (2026-12-10): the survey's ground ice over the whole map (map_origin, map_size), one texel per 10 m: r the water share on a log
 // ramp (1% to 90%), g surveyed, b a deposit. ice_on: the faint frost tint of mapped deposits, always; ice_full: the Ice overlay's heatmap
@@ -246,10 +248,10 @@ float worn_at(vec2 p) {
     vec2 t = (p - wear_origin) / wear_tile_m; ivec2 cell = ivec2(floor(t));
     if (t.x <= 0.0 || t.y <= 0.0 || any(greaterThanEqual(cell, textureSize(wear_where, 0)))) return 0.0;
     vec4 code = floor(texelFetch(wear_where, cell, 0) * 255.0 + 0.5);
-    if (code.r + code.g < 0.5) return 0.0;
+    if (code.r + mod(code.g, 16.0) < 0.5) return 0.0;
     vec2 q = t - vec2(cell); float px = wear_pixels;
     if (code.b > 0.5) return textureLod(wear_near, vec3((q * px + 4.0) / (px + 8.0), code.b - 1.0), 0.0).r;
-    px *= 0.25; return textureLod(wear_far, vec3((q * px + 4.0) / (px + 8.0), code.r + code.g * 256.0 - 1.0), 0.0).r;
+    px *= 0.25; return textureLod(wear_far, vec3((q * px + 4.0) / (px + 8.0), code.r + mod(code.g, 16.0) * 256.0 - 1.0), 0.0).r;
 }
 
 // the worn ground at q (0 to 1 across its tile) as a pixel mpx metres wide needs it. The fine picture's third size is the coarse one's first
@@ -414,7 +416,7 @@ void fragment() {
     ivec2 wcell = ivec2(floor(wt));
     if (wear_on > 0.5 && wt.x > 0.0 && wt.y > 0.0 && all(lessThan(wcell, textureSize(wear_where, 0)))) {
         vec4 code = floor(texelFetch(wear_where, wcell, 0) * 255.0 + 0.5);
-        float wfar = code.r + code.g * 256.0 - 1.0, wnear = code.b - 1.0, wboot = code.a - 1.0;
+        float wfar = code.r + mod(code.g, 16.0) * 256.0 - 1.0, wnear = code.b - 1.0, wboot = code.a - 1.0;
         if (wfar >= 0.0) {
             float texel = wear_tile_m / wear_pixels;
             float lod = max(0.0, log2(max(mpx * 0.6, 1e-4) / texel));
@@ -491,26 +493,31 @@ void fragment() {
                     float lie = smoothstep(0.42, 0.75, drift2 + 0.12 * late) * late * (1.0 - dust);
                     c = mix(c, bare * vec3(0.90, 0.95, 0.99) * (1.0 + 0.6 * dust_grain * grain), 0.42 * lie);
                     // bedrock (Ivo, 24 Dec: broken rock, not dried mud): flat slabs snapped apart, a hair higher or lower than one another, the sand lying in the gaps and
-                    // creeping over whole parts of them. In a path it is finer and only along the line everybody treads
-                    float open = smoothstep(0.40, 0.90, late) * (1.0 - dust);
+                    // creeping over whole parts of them. In a path it is finer
+                    bool in_path = b_in > 0.02;
+                    float open = (in_path ? smoothstep(0.05, 0.25, late) : smoothstep(0.40, 0.90, late)) * (1.0 - dust);
                     if (open > 0.0) {
-                        bool in_path = b_in > 0.02;
-                        float crust_m = in_path ? path_crust_m : wear_crust_m, cpx = mpx / crust_m, high_m = crust_high_m * (in_path ? 0.5 : 1.0);
-                        float where_ = 0.60 * noise(p * 0.45 + 57.0) + 0.28 * noise(p * 1.4 + 23.0) + 0.12 * noise(p * 5.0 + 3.0) + 0.16 * late
-                            + (in_path ? mix(-0.35, mix(-0.14, 0.03, smoothstep(0.5, 1.0, late)), smoothstep(0.72, 0.98, b_in)) : -0.03);
+                        float crust_m = in_path ? path_crust_m : wear_crust_m, cpx = mpx / crust_m, high_m = crust_high_m * (in_path ? 0.75 : 1.0);
+                        // where the rock lies above the sand: on a road in patches of its own, in a path in the long ones that follow it (WearBake.RockOf, 0.5 at their edge)
+                        float where_ = in_path ? 0.585 + 0.40 * (late - 0.5) + 0.16 * (noise(p * 2.6 + 23.0) - 0.5) + 0.10 * (noise(p * 7.0 + 3.0) - 0.5)
+                            : 0.60 * noise(p * 0.45 + 57.0) + 0.28 * noise(p * 1.4 + 23.0) + 0.12 * noise(p * 5.0 + 3.0) + 0.16 * late - 0.03;
                         if (where_ > 0.50) {
-                            mat2 lies_so = mat2(vec2(0.88, 0.47), vec2(-0.47, 0.88));
+                            float runs = -floor(code.g / 16.0) * 0.19635;   // the breaks run the way the path does (WearLayer.Runs)
+                            mat2 lies_so = in_path ? mat2(vec2(cos(runs), -sin(runs)), vec2(sin(runs), cos(runs))) : mat2(vec2(0.88, 0.47), vec2(-0.47, 0.88));
                             vec2 cq = lies_so * p / crust_m;
                             vec3 rk = bedrock(cq, cpx);
-                            // the sand's level against the rock's own: a high slab stands clear where its neighbour is under
-                            float bare_ = open * smoothstep(-0.05, 0.05, (where_ - 0.585) * 5.0 + 1.1 * rk.y + 0.22 * (fine(p * 9.0, mpx * 9.0) - 0.5) + 0.10 * (fine(p * 40.0, mpx * 40.0) - 0.5));
-                            float fill = smoothstep(0.38, 0.58, 0.6 * noise(p * 1.3 / crust_m + 5.0) + 0.4 * noise(p * 3.1 / crust_m));   // cracks sand has filled
-                            float film = 0.55 * smoothstep(0.40, 0.75, 0.6 * noise(p * 1.1 + 5.0) + 0.4 * noise(p * 4.3)) + (in_path ? 0.25 : 0.0);
+                            // the sand's level against the rock's own: a high slab stands clear where its neighbour is under. It thins out by the hollows it lies in: whole
+                            // cover, then drifts along the breaks, then grains in the cracks, and those it keeps on open rock too
+                            float over = (where_ - 0.585) * 5.0 + 1.1 * rk.y;
+                            float hollow = crust_sand * rk.z * (0.55 + 0.9 * noise(p * 2.1 / crust_m + 5.0)) + 0.50 * (fine(p * 11.0, mpx * 11.0) - 0.35) + 0.50 * (fine(p * 70.0, mpx * 70.0) - 0.5);
+                            float bare_ = open * smoothstep(-0.07, 0.07, min(over, 0.62 * crust_thins) - crust_thins * hollow);
+                            float film = (in_path ? 0.25 : 0.55) * smoothstep(0.40, 0.75, 0.6 * noise(p * 1.1 + 5.0) + 0.4 * noise(p * 4.3)) ;
                             vec3 rock = bare * vec3(1.04, 1.16, 1.29) * (0.98 + 0.46 * rk.y + 0.12 * (fine(p * 17.0, mpx * 17.0) - 0.5) + 0.12 * (fine(p * 53.0, mpx * 53.0) - 0.5));
                             crumb_slope *= 1.0 - 0.75 * bare_;
                             c = mix(c, rock, wear_crust * bare_ * (1.0 - 0.7 * film));
-                            c = mix(c, c * vec3(0.42, 0.37, 0.35), rk.x * bare_ * (1.0 - 0.85 * fill));
-                            c *= 1.0 - 0.9 * bare_ * (1.0 - bare_);   // the thin shade where the sand meets the rock
+                            c = mix(c, c * vec3(0.42, 0.37, 0.35), rk.x * bare_);
+                            c *= 1.0 - 0.30 * rk.x * (1.0 - bare_) * open * smoothstep(0.05, 0.35, over);   // full of sand it is a shallow groove still
+                            c *= 1.0 - 0.9 * bare_ * (1.0 - bare_) * smoothstep(0.0, 0.3, rk.y);   // the thin shade under a slab that stands clear of the sand
                             if (mpx < 0.05) {
                                 // one edge catches the light, the next throws a thin shadow
                                 float st = 0.008 + mpx, close = bare_ * (1.0 - smoothstep(0.025, 0.05, mpx));

@@ -27,15 +27,15 @@
     "_streaks": "How uneven a lane is across: single lines of tyres still show in it."
   },
   "boots": {
-    "_stages": "The same for boots: prints, prints over one another, a scuffed strip, a path, then the same width with more wear. passes: walks over it. half_m: half the strip's width. dark: how much darker than the bare ground. deep_m: the shallow hollow, no banks. walks: how many of the last walks still show their single prints; their lines lie aside_m off the middle and from the third stage on along the strip's edges. The newest is crisp, the older the softer. scuff: how rough the trodden dust in it is.",
+    "_stages": "The same for boots: prints, prints over one another, a scuffed strip, a path, then the same width with more wear. passes: walks over it. half_m: half the strip's width. dark: how much darker than the bare ground. deep_m: the shallow hollow, no banks. walks: how many of the last walks still show their single prints; their lines lie aside_m off the middle and from the third stage on along the strip's edges. The newest goes down the middle, left foot and right, and is crisp; the older the softer. None from the fifth stage on: a print beside an old path is somebody's who was just there (print, below). scuff: how rough the trodden dust in it is.",
     "stages": [
       { "name": "first walk", "passes": 1, "half_m": 0.05, "dark": 0.02, "deep_m": 0.001, "walks": 1, "aside_m": 0.02, "scuff": 0 },
       { "name": "a few walks", "passes": 7, "half_m": 0.15, "dark": 0.10, "deep_m": 0.004, "walks": 9, "aside_m": 0.09, "scuff": 0.8 },
       { "name": "daily route", "passes": 45, "half_m": 0.27, "dark": 0.19, "deep_m": 0.010, "walks": 10, "aside_m": 0.11, "scuff": 1 },
       { "name": "footpath", "passes": 300, "half_m": 0.40, "dark": 0.23, "deep_m": 0.018, "walks": 6, "aside_m": 0.09, "scuff": 0.45 },
-      { "name": "trodden path", "passes": 1500, "half_m": 0.42, "dark": 0.27, "deep_m": 0.024, "walks": 2, "aside_m": 0.05, "scuff": 0.12 },
-      { "name": "worn path", "passes": 6000, "half_m": 0.42, "dark": 0.28, "deep_m": 0.030, "walks": 1, "aside_m": 0.05, "scuff": 0.05 },
-      { "name": "old path", "passes": 20000, "half_m": 0.42, "dark": 0.27, "deep_m": 0.034, "walks": 0.6, "aside_m": 0.05, "scuff": 0 }
+      { "name": "trodden path", "passes": 1500, "half_m": 0.42, "dark": 0.27, "deep_m": 0.024, "walks": 0, "aside_m": 0.05, "scuff": 0.12 },
+      { "name": "worn path", "passes": 6000, "half_m": 0.42, "dark": 0.28, "deep_m": 0.030, "walks": 0, "aside_m": 0.05, "scuff": 0.05 },
+      { "name": "old path", "passes": 20000, "half_m": 0.42, "dark": 0.27, "deep_m": 0.034, "walks": 0, "aside_m": 0.05, "scuff": 0 }
     ],
     "stance_m": 0.12,
     "ragged_m": 0.13,
@@ -43,6 +43,11 @@
     "stretch_m": 5,
     "_stretch_m": "The drawn prints are walks, left and right foot at a stride: each strays wander_m off its line and is to be seen for about this far, then trodden or blown over.",
     "_ragged_m": "How far soles bite in and out of a path's edge.",
+    "rock_half_m": 0.33,
+    "rock_long_m": 3.4,
+    "rock_shown": 0.78,
+    "rock_aside_m": 0.03,
+    "_rock": "Where the bedrock lies open in an old path: long patches that follow it. rock_half_m: half the width of a wide one; rock_long_m: how soon along the path one gives way to the next stretch of dust; rock_shown: how much of the path's length has some; rock_aside_m: how far they stray off its middle.",
     "prints_gone": 0.6,
     "_prints_gone": "The single prints lie in the loose dust: with this many of the last weeks' walks two thirds of them show."
   },
@@ -63,8 +68,11 @@
     "_pressed_grain": "Ground pressed flat has a fine grain of its own, close in: how strong in tone, and how high its crumbs stand.",
     "crust": 0.9,
     "crust_m": 0.65,
-    "path_crust_m": 0.26,
+    "path_crust_m": 0.24,
     "crust_high_m": 0.014,
+    "crust_sand": 0.75,
+    "crust_thins": 0.7,
+    "_crust_sand": "Sand on the bedrock. crust_sand: how far it fills the cracks and the ridges along them, 0 to 1. crust_thins: over what way it thins out from a cover to nothing, first to small drifts and grains in the cracks (0: a cut edge; 1: as deep as one slab lies above the next).",
     "_crust_m": "How far apart the long breaks in the bedrock run on an old haul road, and in an old footpath; crust_high_m: how far one slab lies above the next (half of it in a path)."
   },
   "tiles": {
@@ -97,6 +105,9 @@
   "print": {
     "_about": "A single boot print (game/View/PrintLayer.cs), lit by the sun as the tread is.",
     "deep_m": 0.018,
+    "hold_sols": 0.7,
+    "gone_sols": 4,
+    "_hold_sols": "The steps people really took stay this long, then fade and are gone by gone_sols.",
     "crisp_n": 60,
     "worn_n": 1500,
     "_crisp_n": "This many of the last steps in the colony are crisp; from there to worn_n they slump and fill with dust.",

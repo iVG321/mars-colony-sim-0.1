@@ -22,16 +22,16 @@ sealed class WearBake
     sealed class Press { public required float[] Load, Ridge, Bed, Bank; public float Deep, High, Late; public float Reach; }
 
     // the sums of one tile, used again for the next
-    readonly float[] _load, _ridge, _bed, _bank, _deep, _late, _cut, _ruts, _bootIn, _bootStage, _bootOf, _bootDark, _bootDeep;
+    readonly float[] _load, _ridge, _bed, _bank, _deep, _late, _cut, _ruts, _bootIn, _bootStage, _bootOf, _bootDark, _bootDeep, _rock;
     readonly float[][] _sums;
 
     public WearBake(WearRules q)
     {
         _q = q; _n = q.Pixels; _margin = 16; _wide = _n + 2 * _margin; _px = (float)(q.TileM / _n);
         _wobble = Noise(1, 0.55f, 0.16f); _lumps = Noise(2, 0.32f, 0.9f);
-        _sums = Enumerable.Range(0, 13).Select(_ => new float[_wide * _wide]).ToArray();
-        (_load, _ridge, _bed, _bank, _deep, _late, _cut, _ruts, _bootIn, _bootStage, _bootOf, _bootDark, _bootDeep) =
-            (_sums[0], _sums[1], _sums[2], _sums[3], _sums[4], _sums[5], _sums[6], _sums[7], _sums[8], _sums[9], _sums[10], _sums[11], _sums[12]);
+        _sums = Enumerable.Range(0, 14).Select(_ => new float[_wide * _wide]).ToArray();
+        (_load, _ridge, _bed, _bank, _deep, _late, _cut, _ruts, _bootIn, _bootStage, _bootOf, _bootDark, _bootDeep, _rock) =
+            (_sums[0], _sums[1], _sums[2], _sums[3], _sums[4], _sums[5], _sums[6], _sums[7], _sums[8], _sums[9], _sums[10], _sums[11], _sums[12], _sums[13]);
     }
 
     /// <summary>How far a spot can lie past a tile's edge and still count in it.</summary>
@@ -153,7 +153,7 @@ sealed class WearBake
                     float stage = _bootStage[i] / _bootOf[i];
                     bootDark = Math.Min(BootDarkMost, _bootDark[i]) * (1 - bed); bootHigh = -Math.Min(BootDeepMost, _bootDeep[i]) * (1 - bed);
                     high += bootHigh; dark = 1 - (1 - dark) * (1 - bootDark);
-                    late = Math.Max(late, LateOf(stage) * Math.Clamp(2 * _bootIn[i] - 1, 0, 1));
+                    late = Math.Max(late, Math.Clamp(_rock[i] / _bootOf[i], 0, 1) * (1 - bed));
                     bx[4 * i] = Math.Min(1, _bootIn[i]) * (1 - bed); bx[4 * i + 1] = stage / _q.Boots.Stages.Length;
                 }
                 bx[4 * i + 2] = bootDark / DarkMost; bx[4 * i + 3] = 0.5f + bootHigh / HighM;
@@ -173,7 +173,25 @@ sealed class WearBake
     readonly Dictionary<int, Walked> _walked = new();
     public const float BootEdgeM = 0.25f;
     const float BootReachM = 0.95f, BootDarkMost = 0.3f, BootDeepMost = 0.045f;
+    const float RockEdgeM = 0.6f;
     float LateOf(float stage) => MathF.Pow(Math.Clamp((stage - 5) / (_q.Boots.Stages.Length - 5), 0, 1), 0.6f);
+
+    /// <summary>Half the width of the bedrock that lies open in a path at this spot, and how far to the left of its middle: under nothing where dust covers it. The spots between them
+    /// give long patches that follow the path, wide here, tapering out there.</summary>
+    (float HalfM, float AsideM) RockOf(in WornSpot s, float stage)
+    {
+        var b = _q.Boots; float late = LateOf(stage); if (late <= 0) return (-1, 0);
+        float open = Lumps(s.X / (float)b.RockLongM, s.Y / (float)b.RockLongM, 71), least = 1 - (float)b.RockShown * late;
+        return ((float)b.RockHalfM * Math.Clamp((open - least) / 0.25f, -1.2f, 1) , (float)b.RockAsideM * (2 * Lumps(s.X / (float)b.RockLongM, s.Y / (float)b.RockLongM, 72) - 1));
+    }
+    /// <summary>Slow noise, spread evenly over 0 to 1.</summary>
+    static float Lumps(float x, float y, int seed)
+    {
+        int i = (int)MathF.Floor(x), j = (int)MathF.Floor(y); float f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g);
+        float At(int a, int b) => Hash(a * 7919 + b, seed);
+        float v = Mathf.Lerp(Mathf.Lerp(At(i, j), At(i + 1, j), f), Mathf.Lerp(At(i, j + 1), At(i + 1, j + 1), f), g) - 0.5f;
+        return Math.Clamp(0.5f + v * 1.45f, 0, 1);
+    }
 
     Walked BootOf(int stage)
     {
@@ -194,7 +212,7 @@ sealed class WearBake
     {
         bool boots = s.WideM <= 0;
         var p = boots ? null : PressOf(StageOf(s), s.WideM); var walk = boots ? BootOf(StageOf(s)) : null; float stageNow = StageOf(s) / 24f;
-        var c = CutOf(boots, s.Loose, s.WideM);
+        var c = CutOf(boots, s.Loose, s.WideM); var (rockHalf, rockAside) = boots ? RockOf(s, stageNow) : (-1, 0);
         float ruts = RutsOf(s), wob = boots ? 0.07f : 0.035f + 0.05f * p!.Late;
         float hx = MathF.Cos(s.H), hy = MathF.Sin(s.H);
         float mx = (float)(s.X - x0) / _px + _margin - 0.5f, my = (float)(y1 - s.Y) / _px + _margin - 0.5f;   // in pixels, y south
@@ -205,7 +223,7 @@ sealed class WearBake
             {
                 float dx = (i - mx) * _px, dy = (my - j) * _px, a = dx * hx + dy * hy, w = 1 - Math.Abs(a) / step;
                 if (w <= 0) continue;
-                float u = Math.Abs(dy * hx - dx * hy - s.Bend * a * a / 2), v = u;
+                float left = dy * hx - dx * hy - s.Bend * a * a / 2, u = Math.Abs(left), v = u;
                 int t = (i - _margin + _n) % _n + (j - _margin + _n) % _n * _n;
                 u = Math.Abs(u + wob * _wobble[t]);
                 int q = (int)(u / (float)StepU), at = i + j * _wide, r = (int)(v / (float)StepU);
@@ -214,7 +232,10 @@ sealed class WearBake
                 {
                     if (q >= walk.In.Length) continue;
                     _bootIn[at] += w * walk.In[q]; _bootDark[at] += w * walk.Dark[q]; _bootDeep[at] += w * walk.Deep[q] * Mathf.Lerp((float)_q.Slump, 1, ruts);
-                    float much = w * Math.Max(0.02f, walk.In[q]); _bootOf[at] += much; _bootStage[at] += much * stageNow; continue;
+                    float much = w * Math.Max(0.02f, walk.In[q]); _bootOf[at] += much; _bootStage[at] += much * stageNow;
+                    // 0.5 at the patch's edge; a spot may point either way along the path, the patch lies to one side of the ground
+                    if (rockHalf > -1) { float off = Math.Abs(left - (hx * 0.8f + hy * 0.6f < 0 ? -rockAside : rockAside) + wob * _wobble[t]); _rock[at] += much * Math.Clamp(0.5f + (rockHalf - off) / RockEdgeM, 0, 1); }
+                    continue;
                 }
                 if (q >= p!.Load.Length) continue;
                 float l = w * p.Load[q];
@@ -256,32 +277,32 @@ sealed class WearBake
             int lie = 0, ci = (int)Math.Floor(s.X / RealM), cj = (int)Math.Floor(s.Y / RealM);
             for (int j = cj - 1; j <= cj + 1; j++) for (int i = ci - 1; i <= ci + 1; i++) lie += real.GetValueOrDefault((i, j));
             var b = _q.Boots.Mid(stage);
-            double walks = b.Walks - lie / RealSteps, edge = Math.Clamp(stage - 2, 0, 1), old = Math.Clamp((stage - 4) / 2, 0, 1);   // on an old path they are faint, and nearer its middle
+            double walks = b.Walks - lie / RealSteps, edge = Math.Clamp(stage - 2, 0, 1);
             // a way's spots may point either way along it: the feet and the lines must not jump from one to the next
             double h = s.H, bend = s.Bend; if (Math.Cos(h) * 0.8 + Math.Sin(h) * 0.6 < 0) { h += Math.PI; bend = -bend; }
             double hx = Math.Cos(h), hy = Math.Sin(h);
             for (int w = 0; w < walks; w++)
             {
                 float Of(int salt) => Hash(w * 7 + salt, 911);
-                // they come in twos, one each way, there and back. Where this one goes: about the middle on young ground, by turns along the two edges of a strip
-                double line = b.AsideM * 1.6 * (2 * Of(1) - 1) * (w == 0 && edge == 0 ? 0 : 1), by = (w % 2 == 0 ? 1 : -1) * (b.HalfM * (1 - 0.6 * old) - 0.04 + b.AsideM * (1.5 * Of(2) - 0.3));
+                // the newest goes down the middle, both its feet to be seen. The older ones: about the middle on young ground, by turns along the two edges of a strip, one each way
+                double line = b.AsideM * 1.6 * (2 * Of(1) - 1) * (w == 0 ? 0 : 1), by = w == 0 ? 0 : (w % 2 == 0 ? 1 : -1) * (b.HalfM - 0.04 + b.AsideM * (1.5 * Of(2) - 0.3));
                 int way = w % 2 == 0 ? -1 : 1, first = Of(4) < 0.5f ? -1 : 1;
                 for (int foot = -1; foot <= 1; foot += 2)
                 {
-                    double a = foot * step / 4 + (Of(5) - 0.5) * step / 2, px = s.X + hx * a, py = s.Y + hy * a, along = px * 0.8 + py * 0.6;
-                    // seen for a stretch; the newest from end to end while the path is young
-                    double seen = Math.Clamp((Smooth(along / _q.Boots.StretchM + 17.3 * (w / 2), w / 2) - 0.36) / 0.16, 0, 1) * Math.Min(1, walks - w) * (1 - 0.75 * old);
-                    if (w == 0) seen = Math.Max(seen, Math.Min(1, walks) * (1 - Math.Clamp(stage - 4, 0, 1)));
+                    double a = foot * step / 4 + (Of(5) - 0.5) * step / 4 + (w % 2) * step / 4, px = s.X + hx * a, py = s.Y + hy * a, along = px * 0.8 + py * 0.6;
+                    // seen for a stretch; the newest from end to end
+                    double seen = Math.Clamp((Smooth(along / _q.Boots.StretchM + 17.3 * (w / 2), w / 2) - 0.36) / 0.16, 0, 1) * Math.Min(1, walks - w);
+                    if (w == 0) seen = Math.Max(seen, Math.Min(1, walks));
                     if (seen < 0.1) continue;
                     uint q = (uint)(int)MathF.Round((float)px * 8) * 374761393u + (uint)(int)MathF.Round((float)py * 8) * 668265263u + (uint)w;
                     float R() { q += 2654435769u; uint z = q; z = (z ^ z >> 15) * 2246822519u; z = (z ^ z >> 13) * 3266489917u; return ((z ^ z >> 16) & 0xFFFFFF) / 16777216f; }
                     float N() => (R() + R() + R() - 1.5f) * 1.6f;
                     int side = foot * first;   // left and right in the direction of the way
-                    double off = line + (by - line) * edge + _q.Boots.WanderM * (2 * Smooth(along / 2.3 + 5.1 * w, w + 50) - 1) * (stage < 1.5 ? 0.6 : 1.4) + side * (_q.Boots.StanceM * 0.85 + 0.012 * N());
+                    double off = line + (by - line) * edge + _q.Boots.WanderM * (2 * Smooth(along / 2.3 + 5.1 * w, w + 50) - 1) * (stage < 1.5 || w == 0 ? 0.6 : 1.4) + side * (_q.Boots.StanceM * (w == 0 ? 1 : 0.85) + 0.012 * N());
                     a += 0.035 * N(); off += bend * a * a / 2;
                     double t = h + bend * a + (way < 0 ? Math.PI : 0) + 0.07 * N() - side * way * -0.10;
                     var m = PrintLayer.Lie(s.X + hx * a - hy * off, s.Y + hy * a + hx * off, Math.Cos(t), Math.Sin(t)); var g = m.Basis; var o = m.Origin;
-                    float crisp = (0.1f + 0.85f * MathF.Pow(0.72f, w)) * shows * (1 - 0.6f * (float)old);
+                    float crisp = (w == 0 ? 0.95f : 0.1f + 0.5f * MathF.Pow(0.8f, w)) * shows;
                     all.AddRange([g.X.X, g.Y.X, g.Z.X, o.X, g.X.Y, g.Y.Y, g.Z.Y, o.Y, g.X.Z, g.Y.Z, g.Z.Z, o.Z, kept, crisp, 0, (float)(shows * seen)]);
                 }
             }

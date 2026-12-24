@@ -7,7 +7,7 @@ namespace MarsColony.View;
 /// <summary>
 /// Fresh boot prints (free pass 12-22; Ivo on the old game's: "it gave the colony soul"). Every walker outside leaves one a step, left and right,
 /// where the foot came down. View only and capped: a ring of the last MostPrints, the oldest first to go. What lasts, the scuffed yard and the
-/// paths, is the sim's foot map (WearLayer), which takes over as these fade. Nothing is stamped further than NearM from where the camera looks, and at most
+/// paths, is the sim's foot map (WearLayer), which takes over as these fade, within a few sols (Age). Nothing is stamped further than NearM from where the camera looks, and at most
 /// PerFrame a frame, so a thousand walkers at 10x cost no more than a hundred. A save does not hold them: they are in a small file of the view's
 /// own beside it, and without that file the ground is just clean.
 /// </summary>
@@ -17,7 +17,9 @@ public sealed partial class PrintLayer : Node3D
     const int FadeAhead = MostPrints / 20;
     const float FadingTo = 0.4f, DustStep = 0.02f;
     static readonly Vector2 SoleM = new(0.23f, 0.42f);
-    float _buried;
+    const int LookedAtAFrame = 64;
+    float _buried, _hold, _gone, _sol;
+    int _look0;
     const float NearM = 200;
     public const float HideBeyondM = 130;
     const float HalfStanceM = 0.12f;
@@ -27,8 +29,8 @@ public sealed partial class PrintLayer : Node3D
     MultiMeshInstance3D _node = null!;
     Vector3 _focus;
     int _next, _made, _thisFrame;
-    /// <summary>One boot print: where (sim x, y) and which way the toe points (a unit vector). What the file holds, 16 bytes each.</summary>
-    readonly record struct Print(float X, float Y, float Dx, float Dy);
+    /// <summary>One boot print: where (sim x, y) and which way the toe points (a unit vector), and the sol it was made. What the file holds.</summary>
+    readonly record struct Print(float X, float Y, float Dx, float Dy, float Sol);
     readonly Print[] _all = new Print[MostPrints];   // the ring, as _mm holds it
     readonly float[] _shows = new float[MostPrints];  // how much of each a storm's dust has left to see
     float _dust = -1;
@@ -66,7 +68,7 @@ public sealed partial class PrintLayer : Node3D
             double side = k % 2 == 0 ? -HalfStanceM : HalfStanceM;
             x += -dy * side; y += dx * side;
             if (_focus.DistanceSquaredTo(new Vector3((float)x, _focus.Y, (float)-y)) > NearM * NearM) continue;
-            Stamp(x, y, dx, dy);
+            Stamp(x, y, dx, dy, _sol);
         }
     }
 
@@ -86,10 +88,10 @@ public sealed partial class PrintLayer : Node3D
         return new Transform3D(new Basis(up.Cross(back).Normalized(), up, back), new Vector3((float)x, h + 0.025f, (float)-y));
     }
 
-    void Stamp(double x, double y, double dx, double dy)
+    void Stamp(double x, double y, double dx, double dy, float sol)
     {
         _mm.SetInstanceTransform(_next, Lie(x, y, dx, dy));
-        _all[_next] = new Print((float)x, (float)y, (float)dx, (float)dy);
+        _all[_next] = new Print((float)x, (float)y, (float)dx, (float)dy, sol);
         _shows[_next] = 1; Tint(_next, 1);
         // the ones next in line to go fade out first
         int fade = (_next + FadeAhead) % MostPrints;
@@ -99,12 +101,26 @@ public sealed partial class PrintLayer : Node3D
         _thisFrame++;
     }
 
-    void Tint(int k, float most) => _mm.SetInstanceColor(k, new Color(1, 1, 1, Math.Min(_shows[k], most)));
+    void Tint(int k, float most) => _mm.SetInstanceColor(k, new Color(1, 1, 1, Math.Min(Left(k), most)));
+
+    /// <summary>What there is to see of step k: a storm buries it, and in a few sols the wind takes it.</summary>
+    float Left(int k) => _shows[k] * (1 - Mathf.SmoothStep(_hold, _gone, _sol - _all[k].Sol));
+
+    /// <summary>The colony's time now: the steps grow old, a few of them looked at every frame.</summary>
+    public void Age(float sol)
+    {
+        _sol = sol;
+        for (int n = Math.Min(LookedAtAFrame, _made); n > 0; n--)
+        {
+            _look0 = (_look0 + 1) % _made;
+            if (sol - _all[_look0].Sol > _hold) Tint(_look0, _made >= MostPrints && (_look0 - _next + MostPrints) % MostPrints < FadeAhead ? FadingTo : 1);
+        }
+    }
 
     /// <summary>How deep a sole goes and how it is lit (data/marks.json), once a colony.</summary>
     public void Rules(WearRules r)
     {
-        _buried = r.PrintBuried;
+        _buried = r.PrintBuried; _hold = r.PrintHoldSols; _gone = r.PrintGoneSols;
         _look.SetShaderParameter("deep_m", r.PrintDeepM); _look.SetShaderParameter("darkest", r.Darkest); _look.SetShaderParameter("brightest", r.Brightest);
         _look.SetShaderParameter("ring", MostPrints); _look.SetShaderParameter("crisp_n", r.PrintCrispN); _look.SetShaderParameter("worn_n", r.PrintWornN);
         _look.SetShaderParameter("sharp_mpx", r.PrintSharpMpx); _look.SetShaderParameter("gone_mpx", r.PrintGoneMpx);
@@ -150,7 +166,7 @@ public sealed partial class PrintLayer : Node3D
 
     // ---- the file beside a save -------------------------------------------------------------------------------------
 
-    static readonly byte[] Mark = "MCPRINT1"u8.ToArray();
+    static readonly byte[] Mark = "MCPRINT2"u8.ToArray();
     static readonly object Writing = new();
     static string FileOf(string save) => Path.ChangeExtension(save, ".prints");
 
@@ -159,7 +175,7 @@ public sealed partial class PrintLayer : Node3D
     {
         var old = new Print[_made];
         int first = _made < MostPrints ? 0 : _next, n = 0;
-        for (int k = 0; k < _made; k++) { int at = (first + k) % MostPrints; if (_shows[at] > _buried) old[n++] = _all[at]; }
+        for (int k = 0; k < _made; k++) { int at = (first + k) % MostPrints; if (Left(at) > _buried) old[n++] = _all[at]; }
         return MemoryMarshal.AsBytes(old.AsSpan(0, n)).ToArray();
     }
 
@@ -195,8 +211,9 @@ public sealed partial class PrintLayer : Node3D
             var raw = r.ReadBytes(n * Bytes);
             if (raw.Length != n * Bytes) return;
             var prints = MemoryMarshal.Cast<byte, Print>(raw);
-            foreach (var p in prints) if (!(Math.Abs(p.X) < FarM && Math.Abs(p.Y) < FarM && Math.Abs(p.Dx * p.Dx + p.Dy * p.Dy - 1) < 0.01f)) return;
-            foreach (var p in prints) Stamp(p.X, p.Y, p.Dx, p.Dy);
+            _sol = (float)sol;
+            foreach (var p in prints) if (!(p.Sol <= _sol + 1 && Math.Abs(p.X) < FarM && Math.Abs(p.Y) < FarM && Math.Abs(p.Dx * p.Dx + p.Dy * p.Dy - 1) < 0.01f)) return;
+            foreach (var p in prints) Stamp(p.X, p.Y, p.Dx, p.Dy, p.Sol);
             for (int k = 0; _made >= MostPrints && k < FadeAhead; k++) Tint((_next + k) % MostPrints, FadingTo);
             _mm.VisibleInstanceCount = _made;
         }

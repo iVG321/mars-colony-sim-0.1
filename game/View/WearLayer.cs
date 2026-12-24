@@ -20,7 +20,7 @@ public sealed class WearLayer
     readonly WorldMap _map;
     readonly int _across, _down;
 
-    sealed class Tile { public int I, J, Far = -1, Near = -1, Boot = -1; public MultiMeshInstance3D? Prints; public Land? On; public int Key; public bool FarDue = true, NearDue = true; public List<int> Spots = new(); public double Off; }
+    sealed class Tile { public int I, J, Far = -1, Near = -1, Boot = -1; public MultiMeshInstance3D? Prints; public Land? On; public int Key; public bool FarDue = true, NearDue = true; public List<int> Spots = new(); public double Off; public int Runs; }
     sealed record Ready(Tile Tile, byte[] Near, byte[] Boots, float[] Prints, byte[] Far, int Key);
 
     // the worker's own (one job at a time)
@@ -67,6 +67,7 @@ public sealed class WearLayer
         m.SetShaderParameter("wear_dark", WearBake.DarkMost); m.SetShaderParameter("wear_high_m", WearBake.HighM);
         m.SetShaderParameter("dust_colour", rules.DustColour); m.SetShaderParameter("wear_soft_light", rules.SoftLight); m.SetShaderParameter("wear_relief", rules.WearRelief);
         m.SetShaderParameter("dust_grain", rules.DustGrain); m.SetShaderParameter("wear_crust", rules.Crust); m.SetShaderParameter("wear_crust_m", rules.CrustM); m.SetShaderParameter("path_crust_m", rules.PathCrustM); m.SetShaderParameter("crust_high_m", rules.CrustHighM);
+        m.SetShaderParameter("crust_sand", rules.CrustSand); m.SetShaderParameter("crust_thins", rules.CrustThins);
     }
 
     static Texture2DArray Blank(int side, int layers)
@@ -185,9 +186,19 @@ public sealed class WearLayer
             int key = 17;
             foreach (int k in t.Spots) key = key * 31 + _bake.KeyOf(s.Spots[k]);
             if (key == t.Key && !t.FarDue) continue;
+            t.Runs = Runs(t, s);
             t.Key = key; t.FarDue = t.NearDue = true;
         }
     }
+
+    /// <summary>Which way the paths in a tile run, for the breaks in the bedrock under them: the half turn in RunsParts parts.</summary>
+    static int Runs(Tile t, WornSnap s)
+    {
+        double x = 0, y = 0;
+        foreach (int k in t.Spots) if (s.Spots[k].WideM <= 0) { x += s.Spots[k].Passes * Math.Cos(2 * s.Spots[k].H); y += s.Spots[k].Passes * Math.Sin(2 * s.Spots[k].H); }
+        return ((int)Math.Round(Math.Atan2(y, x) / (2 * Math.PI) * RunsParts) + RunsParts) % RunsParts;
+    }
+    const int RunsParts = 16;   // four bits, above the twelve of the coarse tile's number
 
     // ---- to the card
 
@@ -257,7 +268,7 @@ public sealed class WearLayer
     void Say(Tile t)
     {
         int at = 4 * (t.I + t.J * _across), f = t.Far + 1, n = t.Near + 1, b = t.Boot + 1;
-        _where[at] = (byte)f; _where[at + 1] = (byte)(f >> 8); _where[at + 2] = (byte)n; _where[at + 3] = (byte)b;
+        _where[at] = (byte)f; _where[at + 1] = (byte)(f >> 8 | t.Runs << 4); _where[at + 2] = (byte)n; _where[at + 3] = (byte)b;
         _whereNew = true;
     }
 

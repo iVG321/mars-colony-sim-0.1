@@ -1063,6 +1063,7 @@ public partial class GameSession : Node3D
         if (s.Scout is { } fog) _scout.Apply(fog, delta);
         // every frame, not only with a new snapshot: a sheet baked on a worker must land while the game is paused too
         _crew.Prints.Fill(_world.Fill);
+        _crew.Prints.Age((float)s.Sol);
         if (s.Worn is { } worn) _crew.Prints.DustFalls(worn.Dust);
         (_wear ??= new WearLayer(_world.Terrain, _host.World, _wearRules, _data, _crew.Prints)).Draw(s.Worn, _rig.Focus, _rig.ViewDistance);
         _wear.Feet(s.Feet);
