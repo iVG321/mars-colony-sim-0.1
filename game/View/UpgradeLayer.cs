@@ -121,9 +121,10 @@ public sealed partial class UpgradeLayer : Node3D
                 _sets[key] = set = new Fitted { Look = LookOf(u, kind, data), PerS = (float)u.Look.PerMin / 60, Site = job >= 0, Sealed = data.Buildings[kind].Special?.Kind == "airlock" };
             set.At.Add((host, job));
         }
-        foreach (var ((upgrade, _, site), set) in _sets)
+        foreach (var ((upgrade, kind, site), set) in _sets)
         {
             int n = set.At.Count;
+            bool litRoom = BuildingLayer.ModelOf(data.Buildings[kind], data).Parts.Any(p => p.Room != null);
             set.Worlds = set.At.Select(a => BuildingLayer.WorldOf(s.Buildings[a.Host])).ToArray();
             set.State = new float[n * 3]; Array.Fill(set.State, -1);   // the first Draw writes it
             set.Speed = new float[n]; set.Turned = new float[n]; set.Runs = new bool[n];
@@ -131,7 +132,7 @@ public sealed partial class UpgradeLayer : Node3D
             foreach (var part in set.Look.Still.Parts.Concat(set.Look.Moves.Select(m => m.Part)))
             {
                 var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh };
-                var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = BuildingLayer.FitMaterial(part, set.Look.Still, site) };
+                var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = BuildingLayer.FitMaterial(part, set.Look.Still, site, litRoom) };
                 if (part.Layer is PartLayer.Window or PartLayer.Lamp or PartLayer.Floor) node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 AddChild(node);
                 var seen = new SeenMesh(mm, part.At);
@@ -229,7 +230,7 @@ public sealed partial class UpgradeLayer : Node3D
                 var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh, InstanceCount = 1 };
                 mm.SetInstanceTransform(0, move < 0 ? part.At : pose[move]);
                 mm.SetInstanceCustomData(0, new Color(1, 1, built < 1 ? built : 0, 0));
-                root.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = BuildingLayer.FitMaterial(part, look.Still, built < 1) });
+                root.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = BuildingLayer.FitMaterial(part, look.Still, built < 1, false) });
             }
         }
     }

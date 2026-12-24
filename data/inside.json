@@ -4,7 +4,7 @@
   "_version": "Which of the two below is drawn. Ivo picks (24 Dec 2026): A, the whole roof stays and only the walls facing us are gone, as in the painting; B, the roof stays along the back and as a frame round the edge.",
   "versions": {
     "A": { "roof_hides_m": 40, "open_from_deg": 55, "open_at_deg": 75 },
-    "B": { "roof_hides_m": 0.95, "open_from_deg": 60, "open_at_deg": 85 }
+    "B": { "roof_hides_m": 1.2, "open_from_deg": 60, "open_at_deg": 85 }
   },
   "_versions": "roof_hides_m: how much of the back walls, measured down from the roof, what is left of the roof may hide from the camera: the lower the camera, the deeper the strip of roof that stays. Between open_from_deg and open_at_deg of tilt that goes to nothing, so straight from above the room is open.",
   "sill_m": 0.26,
@@ -14,11 +14,11 @@
   "wall_turns_from": 0.05,
   "wall_turns_to": 0.30,
   "_wall_turns": "A wall sinks as it comes to face the camera: from here (the cosine between the way it looks and the way to the camera) to here. Wide enough that nothing pops while the camera turns.",
-  "tall_things_m": 1.05,
+  "tall_things_m": 1.25,
   "_tall_things_m": "Lockers and racks along a wall that is cut are cut at this height, so they do not hide the room.",
-  "lamps": { "colour": [1.0, 0.80, 0.57], "table": 3.0, "lounge": 2.6, "wall": 1.9 },
+  "lamps": { "colour": [1.0, 0.86, 0.68], "table": 5.2, "lounge": 4.4, "wall": 2.3 },
   "_lamps": "The room's own light (it lights nothing outside): the lamp over the table, the one over the couch, the strip along the back wall.",
-  "bounce": 0.42,
+  "bounce": 0.46,
   "_bounce": "The light that has been round the room: what is in the lamps' shadow gets this, less in corners and under furniture.",
   "glow": 1.0,
   "_glow": "The small lights: under the galley's shelf, the reading lamps in the bunks, the screens.",

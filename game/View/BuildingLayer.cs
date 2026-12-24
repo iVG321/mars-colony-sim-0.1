@@ -58,6 +58,10 @@ public sealed partial class BuildingLayer : Node3D
         }
     }
 
+    static readonly Dictionary<string, int> s_roomLight = new(StringComparer.Ordinal);
+    /// <summary>How brightly the room of a building is lit by lamps of its own, as crew.gdshader takes it: 0 it has none, 1 they are out, 16 full.</summary>
+    public static int RoomLight(string? id) => id != null && s_roomLight.TryGetValue(id, out int l) ? l : 0;
+
     readonly HashSet<string> _awake = new(StringComparer.Ordinal);
     readonly Dictionary<string, KindSet> _kinds = new(StringComparer.Ordinal);
     readonly List<WorldTag> _labels = new();
@@ -83,7 +87,7 @@ public sealed partial class BuildingLayer : Node3D
     {
         foreach (var set in _kinds.Values)
             foreach (var (_, node, _) in set.Parts) node.QueueFree();
-        _kinds.Clear();
+        _kinds.Clear(); s_roomLight.Clear();
         _site.Clear();
         _moving.Clear();
         _layout = s.LayoutVersion;
@@ -295,6 +299,7 @@ public sealed partial class BuildingLayer : Node3D
                 bool powered = !stopped && b.PowerW > 1;
                 // its lights: none without power, a third while nobody is up inside, all of them with people about (the shader dims them by day)
                 float r = stopped ? 0f : !powered ? 0.12f : !b.Indoor || _awake.Contains(b.Id) ? 1f : 0.32f;
+                if (set.Docked.Length > 0) s_roomLight[b.Id] = 1 + Mathf.RoundToInt(r * 15);
                 int o = k * 4;
                 float rise = Rise(b);
                 if (set.Site) Stands.Work(b.Id, rise);

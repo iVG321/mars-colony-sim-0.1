@@ -47,7 +47,7 @@ public static partial class Models
         }
     }
 
-    private static readonly Color RoomWall = new(0.80f, 0.785f, 0.75f, SurfPaint), RoomDeck = new(0.50f, 0.51f, 0.51f, SurfDeck), RoomFrame = new(0.115f, 0.115f, 0.12f, HullLook.Matte),
+    private static readonly Color RoomWall = new(0.80f, 0.785f, 0.75f, SurfPaint), RoomDeck = new(0.50f, 0.53f, 0.56f, SurfDeck), RoomFrame = new(0.20f, 0.195f, 0.19f, HullLook.Matte),
         RoomGlow = new(1.0f, 0.90f, 0.72f, SurfLamp), RoomView = new(0.75f, 0.45f, 0.30f, SurfView), RoomCloth = new(0.66f, 0.38f, 0.20f, HullLook.Matte), RoomTeal = new(0.16f, 0.42f, 0.44f, HullLook.Matte),
         RoomBlue = new(0.20f, 0.30f, 0.42f, HullLook.Matte), RoomSteel = new(0.52f, 0.53f, 0.54f, HullLook.Matte), RoomRed = new(0.58f, 0.13f, 0.09f, HullLook.Matte);
 
@@ -97,16 +97,16 @@ public static partial class Models
                 Bar(liner, into + 0.03f, knee - 0.04f, 0.10f, a * (hw - into / 2 - 0.035f), (knee - 0.04f) / 2, b * (hd - cut), RoomFrame, a * b * -20);
             }
         }
-        var frame = r.Of(RoleFrame);
         float fw = hw - 0.60f, fd = hd - 0.60f, fc = 0.32f, fy = top - 0.14f;
         foreach (float a in Sides)
         {
-            Bar(frame, 2 * (fw - fc) + 0.04f, 0.10f, 0.07f, 0, fy, a * fd, RoomFrame);
-            Bar(frame, 0.07f, 0.10f, 2 * (fd - fc) + 0.04f, a * fw, fy, 0, RoomFrame);
-            foreach (float b in Sides) Bar(frame, fc * 1.5f, 0.10f, 0.07f, a * (fw - fc / 2), fy, b * (fd - fc / 2), RoomFrame, a * b > 0 ? 45 : -45);
+            Bar(r.Of(RoleFrame, new Vector3(0, 0, a)), 2 * (fw - fc) + 0.04f, 0.10f, 0.07f, 0, fy, a * fd, RoomFrame);
+            Bar(r.Of(RoleFrame, new Vector3(a, 0, 0)), 0.07f, 0.10f, 2 * (fd - fc) + 0.04f, a * fw, fy, 0, RoomFrame);
+            foreach (float b in Sides) Bar(r.Of(RoleFrame, new Vector3(a, 0, b) * 0.7071f), fc * 1.5f, 0.10f, 0.07f, a * (fw - fc / 2), fy, b * (fd - fc / 2), RoomFrame, a * b > 0 ? 45 : -45);
         }
         const float tableX = -2.75f, tableZ = 0.72f, loungeX = 2.95f, loungeZ = 0.55f;
-        foreach (float x in new[] { tableX, loungeX }) Bar(frame, 0.04f, 0.06f, 2 * fd, x, fy, 0, RoomFrame);
+        const float tableLamp = 0.50f, loungeLamp = 0.35f;
+        foreach (var (x, z) in new[] { (tableX, tableLamp), (loungeX, loungeLamp) }) Bar(r.Of(RoleFrame, new Vector3(0, z, 0)), 0.05f, 0.08f, 2 * fd, x, fy, 0, RoomFrame);   // the arms the lamps hang on
 
         // ---- the four hatches: a frame in the wall, and a shut leaf where nothing is docked (north, east, south, west)
         for (int side = 0; side < 4; side++)
@@ -182,10 +182,10 @@ public static partial class Models
             p.Inside.RemoveRange(first, p.Inside.Count - first);
             p.Layer = keep;
         }
-        var (first1, second) = RecyclerRacks(w, d);
+        var (first1, _) = RecyclerRacks(w, d);
         Rack(() => RecyclerRackLook(p, first1, true), first1, -90, new Vector3(-1.98f, y, back + 0.32f));
         Rack(() => CdraRackLook(p, w, d), CdraRack(w, d), 180, new Vector3(-1.13f, y, back + 0.33f));
-        Rack(() => RecyclerRackLook(p, second, false), second, 0, new Vector3(-iw + 0.33f, y, 1.24f));
+        BrineStill(new Fit(things, new Vector3(-iw + 0.02f, y, 1.26f), 90));   // the second recycler is a low one, so it hides nobody
         for (int i = 0; i < 4; i++) hn.Cyl(0.026f + i % 2 * 0.012f, 0.62f, -2.28f + i * 0.17f, 2.20f, 0.09f, i == 1 ? FitOrange : i == 2 ? new Color(0.32f, 0.50f, 0.66f, HullLook.Matte) : FitSteel, seg: 8);
         hn.Cyl(0.075f, 0.62f, -1.35f, 2.20f, 0.13f, FitSteel, seg: 12);
         hn.Box(0.30f, 0.34f, 0.05f, -0.86f, 2.20f, 0.03f, FitPaper);                      // the maintenance sheet taped over it
@@ -201,7 +201,7 @@ public static partial class Models
         {
             p.Places.Add((IndoorSpot.Bunk, new Vector3(x, y + BunkLowM, back + 0.50f), 90f));
             p.Places.Add((IndoorSpot.Bunk, new Vector3(x, y + BunkHighM, back + 0.50f), 90f));
-            Cabin(r.Of(RoleWhole), new Vector3(x, y, back + 0.50f), x < 3 ? RoomCloth : RoomTeal);
+            Cabin(r, new Vector3(x, y, back + 0.50f), x < 3 ? RoomCloth : RoomTeal);
         }
 
         // ---- the east end: the command desk south of the hatch, the plain through the window north of it
@@ -262,12 +262,14 @@ public static partial class Models
         // ---- the lamps: one hung low over the table, one over the lounge, a strip along the top of the back wall
         void Pendant(float x, float z, float len, float at)
         {
-            foreach (float s in Sides) Bar(frame, 0.012f, fy - at, 0.012f, x + s * len * 0.4f, (fy + at) / 2, z, FitDark);
-            Bar(frame, len, 0.05f, 0.17f, x, at + 0.02f, z, RoomFrame);
-            Bar(frame, len - 0.05f, 0.05f, 0.11f, x, at - 0.025f, z, RoomGlow);
+            var hangs = r.Of(RoleFrame, new Vector3(0, z, 0));
+            foreach (float s in Sides) { Bar(hangs, 0.012f, 0.5f, 0.012f, x + s * len * 0.2f, at + 0.27f, z, FitDark); }
+            Bar(hangs, 0.02f, fy - at - 0.5f, 0.02f, x, (fy + at + 0.5f) / 2, z, FitDark); Bar(hangs, len * 0.42f, 0.02f, 0.02f, x, at + 0.52f, z, FitDark);
+            Bar(hangs, len, 0.05f, 0.17f, x, at + 0.02f, z, RoomFrame);
+            Bar(hangs, len - 0.05f, 0.05f, 0.11f, x, at - 0.025f, z, RoomGlow);
         }
         const float lampY = 2.42f;
-        Pendant(tableX, 0.50f, 1.15f, lampY); Pendant(loungeX, 0.35f, 1.25f, lampY);
+        Pendant(tableX, tableLamp, 1.15f, lampY); Pendant(loungeX, loungeLamp, 1.25f, lampY);
         hn.Box(8.8f, 0.06f, 0.08f, 0, 2.60f, 0.06f, FitGrey); hn.Box(8.6f, 0.03f, 0.05f, 0, 2.56f, 0.07f, RoomGlow);
 
         (Vector3, Vector3)[] lamps =
@@ -293,10 +295,10 @@ public static partial class Models
     // ---- what stands in it ---------------------------------------------------------------------------------------------------------------------
 
     /// <summary>A cabin round a double bunk (its foot at the middle, its head to the east): panels at its ends, a beam with a curtain drawn back, a shelf with its lamp.</summary>
-    private static void Cabin(List<(Mesh, Transform3D, Color)> to, Vector3 foot, Color curtain)
+    private static void Cabin(RoomParts r, Vector3 foot, Color curtain)
     {
-        DoubleBunk(to, foot, 90f);
-        var f = new Fit(to, foot, 0);
+        DoubleBunk(r.Of(RoleWhole), foot, 90f);   // whoever sleeps in it must not be left lying in the air
+        var f = new Fit(r.Of(RoleThings), foot, 0);
         Color panel = new(0.70f, 0.69f, 0.66f, HullLook.Matte);
         f.Box(0.035f, 2.28f, 0.50f, -1.005f, 1.14f, -0.25f, panel);                     // half as deep at the foot, so the view gets in
         f.Box(0.035f, 2.28f, 0.98f, 1.005f, 1.14f, -0.01f, panel);
@@ -305,6 +307,7 @@ public static partial class Models
         f.Box(1.90f, 0.50f, 0.015f, 0, 0.78f, -0.485f, new Color(0.58f, 0.55f, 0.50f, HullLook.Matte));
         f.Box(1.90f, 0.50f, 0.015f, 0, 1.78f, -0.485f, new Color(0.58f, 0.55f, 0.50f, HullLook.Matte));
         for (int i = 0; i < 6; i++) f.Box(0.055f, 2.08f, 0.05f, 0.96f - i * 0.05f, 1.20f, 0.475f + i % 2 * 0.03f, i % 2 == 0 ? curtain : curtain.Darkened(0.18f));
+        f = new Fit(r.Of(RoleHung, new Vector3(0, 0, -1)), foot, 0);
         foreach (float y in new[] { BunkLowM, BunkHighM })
         {
             f.Box(0.42f, 0.02f, 0.13f, 0.55f, y + 0.55f, -0.42f, FitTop);
@@ -345,6 +348,21 @@ public static partial class Models
             to.Add((new SphereMesh { Radius = 0.135f, Height = 0.27f, RadialSegments = 14, Rings = 8 }, new Transform3D(Basis.Identity, head), white));
             to.Add((new SphereMesh { Radius = 0.118f, Height = 0.20f, RadialSegments = 14, Rings = 8 }, new Transform3D(Basis.Identity, head + new Vector3(0, -0.005f, 0.045f)), new Color(0.36f, 0.22f, 0.07f, HullLook.Glass)));
         }
+    }
+
+    /// <summary>The second water recycler: a low cabinet, its still lying on top under a hood, the brine drawer at its foot.</summary>
+    private static void BrineStill(Fit f)
+    {
+        Color shell = new(0.74f, 0.74f, 0.72f, HullLook.Matte), dark = new(0.24f, 0.25f, 0.27f, HullLook.Matte);
+        f.Box(1.0f, 0.08f, 0.56f, 0, 0.04f, 0.30f, FitDark);
+        f.Box(1.0f, 0.62f, 0.58f, 0, 0.39f, 0.31f, shell);
+        f.Box(1.04f, 0.04f, 0.62f, 0, 0.72f, 0.31f, RoomTeal);
+        foreach (float s in Sides) { f.Box(0.44f, 0.30f, 0.02f, s * 0.24f, 0.52f, 0.605f, shell.Darkened(0.08f)); f.Box(0.16f, 0.02f, 0.03f, s * 0.24f, 0.63f, 0.617f, dark); }
+        f.Box(0.80f, 0.13f, 0.34f, 0, 0.20f, 0.60f, RoomSteel); f.Box(0.72f, 0.02f, 0.28f, 0, 0.262f, 0.60f, new Color(0.34f, 0.28f, 0.16f, HullLook.Glass));   // the brine
+        f.Cyl(0.19f, 0.62f, -0.12f, 0.95f, 0.28f, new Color(0.60f, 0.61f, 0.62f, HullLook.Matte), seg: 18, roll: 90);
+        foreach (float s in Sides) { f.Cyl(0.205f, 0.04f, -0.12f + s * 0.24f, 0.95f, 0.28f, dark, seg: 18, roll: 90); f.Box(0.06f, 0.10f, 0.34f, -0.12f + s * 0.24f, 0.78f, 0.28f, dark); }
+        f.Cyl(0.05f, 0.34f, 0.32f, 0.91f, 0.16f, FitSteel, seg: 10); f.Cyl(0.035f, 0.40f, 0.42f, 0.94f, 0.16f, FitOrange, seg: 10); f.Cyl(0.065f, 0.05f, 0.32f, 1.09f, 0.16f, dark, seg: 10);
+        f.Box(0.20f, 0.14f, 0.03f, 0.34f, 0.84f, 0.50f, FitDark, pitch: -24); f.Box(0.17f, 0.11f, 0.006f, 0.34f, 0.846f, 0.517f, FitScreen, pitch: -24);
     }
 
     private static void Boots(Fit f)

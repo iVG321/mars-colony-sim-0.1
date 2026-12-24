@@ -62,6 +62,8 @@ public sealed partial class CrewLayer : Node3D
         static Vector3[] Rgb(Color[] all) => all.Select(c => new Vector3(c.R, c.G, c.B)).ToArray();
         var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/crew.gdshader") };
         mat.SetShaderParameter("suit", suit ? 1f : 0f);
+        var warm = Inside.Book.Lamp.SrgbToLinear();
+        mat.SetShaderParameter("room_warm", new Vector3(warm.R, warm.G, warm.B) * Inside.Book.Crew);
         mat.SetShaderParameter("far", detail ? 0f : 1f);
         mat.SetShaderParameter("poses", Motions.Book.Poses[suit ? 0 : 1]);
         mat.SetShaderParameter("skins", ViewStyle.Skin.Length);
@@ -459,7 +461,7 @@ public sealed partial class CrewLayer : Node3D
                     buf[o + 0] = b.Column0.X; buf[o + 1] = b.Column1.X; buf[o + 2] = b.Column2.X; buf[o + 3] = xf.Origin.X;
                     buf[o + 4] = b.Column0.Y; buf[o + 5] = b.Column1.Y; buf[o + 6] = b.Column2.Y; buf[o + 7] = xf.Origin.Y;
                     buf[o + 8] = b.Column0.Z; buf[o + 9] = b.Column1.Z; buf[o + 10] = b.Column2.Z; buf[o + 11] = xf.Origin.Z;
-                    buf[o + 12] = own.R; buf[o + 13] = own.G; buf[o + 14] = own.B; buf[o + 19] = own.A;
+                    buf[o + 12] = own.R; buf[o + 13] = own.G; buf[o + 14] = own.B; buf[o + 19] = outside ? own.A : own.A + BuildingLayer.RoomLight(c.AtId);
                     _acting.Write(c.Index, buf, o);
                     if (onRing && awake < 1) { buf[o + 16] = -1 - Motions.Book.Hang.Row; buf[o + 18] = awake; }   // the suit wakes
                 }
