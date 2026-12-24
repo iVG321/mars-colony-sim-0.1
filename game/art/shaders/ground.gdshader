@@ -514,15 +514,16 @@ void fragment() {
                             // the sand's level against the rock's own: a high slab stands clear where its neighbour is under. It thins out by the hollows it lies in: whole
                             // cover, then drifts along the breaks, then grains in the cracks, and those it keeps on open rock too
                             float over = (where_ - 0.585) * 5.0 + 1.1 * rk.y;
-                            float hollow = crust_sand * rk.z * (0.55 + 0.9 * noise(p * 2.1 / crust_m + 5.0)) + 0.50 * (fine(p * 11.0, mpx * 11.0) - 0.35) + 0.50 * (fine(p * 70.0, mpx * 70.0) - 0.5);
-                            float bare_ = open * smoothstep(-0.07, 0.07, min(over, 0.62 * crust_thins) - crust_thins * hollow);
+                            float hollow = crust_sand * rk.z * (0.55 + 0.9 * noise(p * 2.1 / crust_m + 5.0)) + 0.50 * (fine(p * 11.0, mpx * 11.0) - 0.35) + (in_path ? 0.22 : 0.50) * (fine(p * 70.0, mpx * 70.0) - 0.5);
+                            float frays = in_path ? 0.10 : 0.07;   // a path is looked at from closer by: a softer edge, or the grains stand in it as steps
+                            float bare_ = open * smoothstep(-frays, frays, min(over, 0.62 * crust_thins) - crust_thins * hollow);
                             float film = (in_path ? 0.25 : 0.55) * smoothstep(0.40, 0.75, 0.6 * noise(p * 1.1 + 5.0) + 0.4 * noise(p * 4.3)) ;
-                            vec3 rock = bare * vec3(1.04, 1.16, 1.29) * (0.98 + 0.46 * rk.y + 0.12 * (fine(p * 17.0, mpx * 17.0) - 0.5) + 0.12 * (fine(p * 53.0, mpx * 53.0) - 0.5));
+                            vec3 rock = bare * vec3(1.04, 1.16, 1.29) * ((in_path ? 0.94 : 0.98) + (in_path ? 0.56 : 0.46) * rk.y + 0.12 * (fine(p * 17.0, mpx * 17.0) - 0.5) + 0.12 * (fine(p * 53.0, mpx * 53.0) - 0.5));
                             crumb_slope *= 1.0 - 0.75 * bare_;
                             c = mix(c, rock, wear_crust * bare_ * (1.0 - 0.7 * film));
                             c = mix(c, c * vec3(0.42, 0.37, 0.35), rk.x * bare_);
                             c *= 1.0 - 0.30 * rk.x * (1.0 - bare_) * open * smoothstep(0.05, 0.35, over);   // full of sand it is a shallow groove still
-                            c *= 1.0 - 0.9 * bare_ * (1.0 - bare_) * smoothstep(0.0, 0.3, rk.y);   // the thin shade under a slab that stands clear of the sand
+                            c *= 1.0 - (in_path ? 1.2 : 0.9) * bare_ * (1.0 - bare_) * smoothstep(in_path ? -0.5 : 0.0, 0.3, rk.y);   // the thin shade under a slab that stands clear of the sand
                             if (mpx < 0.05) {
                                 // one edge catches the light, the next throws a thin shadow
                                 float st = 0.008 + mpx, close = bare_ * (1.0 - smoothstep(0.025, 0.05, mpx));

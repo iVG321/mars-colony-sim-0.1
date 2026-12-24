@@ -44,6 +44,7 @@ The project's Claude on stages 6 and 7: the long cracks with short side cracks l
 - **How much, by stage**: `rock` of a boot stage (0 to the fifth, then 0.73 and 0.95: at 0.5 rock and sand are even in the middle before the sand's drifts, so 0.73 is a few small patches and 0.95 about half). `rock_uneven`: how much one stretch differs from the next.
 - To judge it look at more than one place: `--look -64.5,-59,8,0,80` and `-65,-63.5,7,0,80` on a staged save. What is right in one was twice too much or too little in the other.
 - Frame times: **still to do**, for this too (Ivo was playing).
+- Review: close in, the edge of the rock stood in steps (the grains of sand in it are 1.4 cm squares). In a path they count for less and the edge is softer, with a thin shade along it, and one slab differs a little more from the next. The haul road is untouched.
 
 ## Choices made without Ivo
 - "Several vehicles share it" is three different vehicles. A route of fewer stops at the road.
