@@ -89,6 +89,7 @@ public sealed partial class DeckBody : Control
     {
         var b = new Button { FocusMode = FocusModeEnum.None, TooltipText = tip };
         b.AddThemeFontSizeOverride("font_size", 13);
+        b.ClipText = true; b.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         return b;
     }
 
@@ -126,7 +127,7 @@ public sealed partial class DeckBody : Control
         foreach (var chip in new[] { _goalsChip, _labChip })
         {
             if (!chip.Visible) continue;
-            float cw = MetalPaint.Width(MetalPaint.Face, chip.Text, 13) + 18;
+            float cw = Mathf.Min(MetalPaint.Width(MetalPaint.Face, chip.Text, 13) + 18, Mathf.Max(60, right - x - 6));   // a long lab job in a small window ends in dots
             right -= cw;
             chip.Position = new Vector2(right, 0);
             chip.Size = new Vector2(cw, tabH);

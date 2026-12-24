@@ -138,7 +138,7 @@ public static partial class Deck
     /// <summary>Which building an Earth part with a name of its own is for: the Earth tab's hover, after the line's own words. "" for the rest.</summary>
     public static string PartFor(GameData data, string item)
         => item.StartsWith("kit:", StringComparison.Ordinal) && data.Buildings.TryGetValue(item[4..], out var d) && d.Cost.EarthPart != null
-            ? $"\nThe Earth half of a {d.Name.ToLowerInvariant()}: the crew make the rest here." : "";
+            ? $"\nThe Earth half of a {Low(d.Name)}: the crew make the rest here." : "";
 
     /// <summary>Why a drop of this line cannot be bought now, or null: the toast says it and nothing is sent.</summary>
     public static string? DepotRefusal(EarthSnap e, DepotSnap d) =>

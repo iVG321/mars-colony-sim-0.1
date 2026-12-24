@@ -105,6 +105,9 @@ public static partial class Deck
         return words;
     }
 
+    /// <summary>A name inside a sentence: small letters, but for its codes ("T1 base" stays "T1 base", "Crew quarters" is "crew quarters").</summary>
+    internal static string Low(string name) => string.Join(' ', name.Split(' ').Select(x => x.Length > 1 && (char.IsDigit(x[1]) || char.IsUpper(x[1])) ? x : x.ToLowerInvariant()));
+
     /// <summary>"homes, industry and research".</summary>
     static string And(IReadOnlyList<string> x) => x.Count switch { 0 => "", 1 => x[0], _ => string.Join(", ", x.Take(x.Count - 1)) + " and " + x[^1] };
 
@@ -237,7 +240,7 @@ public static partial class Deck
             : rn is { Research: LabWhy.Ok }
             ? n with { Verb = string.Format(Inv, "Research {0} in the lab ({1}{2})", rn.Label, Hours(rn.ResearchS), rn.Samples > 0 ? $", {Plural(rn.Samples, "sample")}" : ""), Press = "lab:node:" + rn.Id }
             : rover != null
-            ? n with { Verb = $"Send the {rover.Name.ToLowerInvariant()} to survey (samples for {rn!.Label})", Press = "survey:" + rover.Id }
+            ? n with { Verb = $"Send the {Low(rover.Name)} to survey (samples for {rn!.Label})", Press = "survey:" + rover.Id }
             : n with { Verb = "Tech map: " + LockShort(tm, lk), Press = "tech:" + lk.Node };
     }
 }

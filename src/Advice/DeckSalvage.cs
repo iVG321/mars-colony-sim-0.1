@@ -153,7 +153,7 @@ public static partial class Deck
         return null;
 
         Need Row(BuildingSnap b, BuildingSnap big, string hale, string get) => new($"{b.Name} is outgrown",
-            hale.Replace("{building}", b.Name.ToLowerInvariant()).Replace("{big}", big.Name.ToLowerInvariant()) + $" Stripped, it gives {get}.", Tone.Notice, "industry", null) { Verb = "Dismantle it", Press = "dismantle:" + b.Id };
+            hale.Replace("{building}", Low(b.Name)).Replace("{big}", Low(big.Name)) + $" Stripped, it gives {get}.", Tone.Notice, "industry", null) { Verb = "Dismantle it", Press = "dismantle:" + b.Id };
     }
 
     static double BedsOf(GameData data, string kind) => data.Buildings[kind].Parts.Where(p => p.Serves == "sleep").Sum(p => p.Get("seats", 0));

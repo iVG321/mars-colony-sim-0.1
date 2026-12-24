@@ -63,7 +63,7 @@ public static partial class Deck
             var (title, ids) = Head(key, l, where);
             return new Need(title, detail, tone, cell, null) { Who = ids, Verb = Said(w["show"], ("who", Called(s, l[0]))) };
         }
-        string Place(VolumeSnap v) => v.Name.ToLowerInvariant();
+        string Place(VolumeSnap v) => Low(v.Name);
         string Where(IEnumerable<VolumeSnap> vs) => vs.Select(v => v.BuildingId).Distinct().Count() == 1 ? Said(w["in"], ("place", Place(vs.First()))) : "";
 
         foreach (var (key, l) in new[] { ("cold", cold), ("hot", hot) })
@@ -94,7 +94,7 @@ public static partial class Deck
             double thin = crew.Need("hypoxia_kpa"), co2Max = crew.Need("co2_danger_kpa");
             var b0 = s.Buildings.FirstOrDefault(b => b.Id == breath[0].AtId);
             var air = s.Air.Where(a => a.VolumeM3 > 0).OrderBy(a => a.O2Kpa).FirstOrDefault();
-            string place = b0 is { Indoor: true } ? b0.Name.ToLowerInvariant() : "base";
+            string place = b0 is { Indoor: true } ? Low(b0.Name) : "base";
             bool low = air != null && air.O2Kpa < thin, foul = air != null && air.Co2Kpa > co2Max;
             string why = low ? Said(w["air_thin"], ("place", place), ("o2", air!.O2Kpa.ToString("0.0", Inv)), ("line", thin.ToString("0", Inv)))
                 : foul ? Said(w["air_co2"], ("place", place), ("co2", air!.Co2Kpa.ToString("0.0", Inv)), ("line", co2Max.ToString("0", Inv))) : w["air_better"];

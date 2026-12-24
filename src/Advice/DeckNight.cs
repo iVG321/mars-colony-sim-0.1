@@ -155,9 +155,9 @@ public static partial class Deck
         var draws = (f?.Night?.Draws ?? s.PowerDraws).Where(d => !d.Heating && d.WantW > h.PowerCardLeastW * 4).ToDictionary(d => d.BuildingId, d => d.WantW, StringComparer.Ordinal);
         BuildingSnap? Biggest(params string[] bands) => s.Buildings.Where(b => b.Work == null && !b.Off && b.Beds == 0 && b.Switchable && bands.Contains(b.BumpedBand ?? b.Band) && draws.ContainsKey(b.Id)).MaxBy(b => draws[b.Id]);
         if (Biggest("industry", "research") is { } off)
-            rows.Add(Row(Said(w["off"], ("kind", off.Name.ToLowerInvariant()), ("kw", Kw0(draws[off.Id]))), w["off_do"], "Switch it off", "switch:" + off.Id));
+            rows.Add(Row(Said(w["off"], ("kind", Low(off.Name)), ("kw", Kw0(draws[off.Id]))), w["off_do"], "Switch it off", "switch:" + off.Id));
         if (Biggest("homes", "food") is { } down && down.CanBumpDown(s))
-            rows.Add(Row(Said(w["down"], ("kind", down.Name.ToLowerInvariant()), ("kw", Kw0(draws[down.Id]))), w["down_do"], "Move it down", "bump:" + down.Id));
+            rows.Add(Row(Said(w["down"], ("kind", Low(down.Name)), ("kw", Kw0(draws[down.Id]))), w["down_do"], "Move it down", "bump:" + down.Id));
 
         var kinds = h.PowerKinds.Concat(data.Buildings.Values.Where(d => d.IsPowerSource && d.Buildable && !d.OwnGrid && !d.Pressurised && !h.PowerKinds.Contains(d.Id)).OrderByDescending(d => d.Cost.KitKg).Select(d => d.Id))
             .Where(k => !CanRaise(s, data, st, k)).ToList();
@@ -188,14 +188,14 @@ public static partial class Deck
     {
         if (SpareHome(s, data) is not { } home) return null;
         var w = data.Hints.PowerCardWords;
-        string kind = home.Name.ToLowerInvariant();
+        string kind = Low(home.Name);
         double saves = (f?.Night?.Draws ?? s.PowerDraws).Where(d => d.BuildingId == home.Id).Sum(d => d.WantW);
         if (saves < 1) saves = s.HomeNightW.GetValueOrDefault(home.Kind);
         var ship = s.Earth!.Ships.Where(x => x.State == ShipState.Flying && x.Seats > 0).OrderBy(x => x.LandSol).FirstOrDefault();
         string until = ship != null && s.Earth.BunksFree - home.Beds < ship.Seats ? ". " + Said(w["home_ship"], ("sol", ship.LandSol.ToString("0", Inv))) : "";
         bool room = RoomLever(home) is { Can: true };
         return new Need(Said(w[home.BedsTaken == 0 ? "home" : "home_few"], ("kind", kind)), Said(w["home_do"], ("kw", Kw0(saves))) + until, Tone.Notice, "power", null)
-            { Verb = room ? "Close it up" : "Shut it down", Press = (room ? "room:" : "switch:") + home.Id };
+            { Verb = (room ? "Close up the " : "Shut down the ") + kind, Press = (room ? "room:" : "switch:") + home.Id };
     }
 
     /// <summary>A crew ship is hours from needing the bunks of a home that is closed up: open it now. Null: not yet, or bunks enough.</summary>
@@ -204,7 +204,7 @@ public static partial class Deck
         if (s.Earth is not { } e || ClosedHomes(s).MaxBy(b => b.Beds) is not { } home) return null;
         var ship = e.Ships.Where(x => x.Seats > 0 && (x.State == ShipState.Parked || x.State == ShipState.Flying && x.LandSol - s.Sol <= data.Hints.OpenHomeSols)).OrderBy(x => x.LandSol).FirstOrDefault();
         if (ship == null || e.BunksFree + BunksComing(s) >= ship.Seats) return null;
-        var w = data.Hints.PowerCardWords; string kind = home.Name.ToLowerInvariant();
+        var w = data.Hints.PowerCardWords; string kind = Low(home.Name);
         return new Need(Said(w["open"], ("ship", ship.Label.ToLowerInvariant()), ("seats", ship.Seats.ToString(Inv)), ("sol", ship.LandSol.ToString("0", Inv)), ("kind", kind)), w["open_do"], Tone.Warning, "crew", null)
             { Verb = "Open up the " + kind, Press = "room:" + home.Id, Of = "bunks" };
     }

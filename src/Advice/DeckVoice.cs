@@ -53,7 +53,7 @@ public static partial class Deck
 
         // of the loudest rows, the first with a button: he speaks of the one the player can act on
         var top = needs.Count > 0 && needs[0].Tone >= Tone.Warning
-            ? needs.TakeWhile(n => n.Tone == needs[0].Tone).FirstOrDefault(n => n.Doom || (n.Press != null || n.Who.Count > 0) && !n.Lift) ?? needs[0] : null;
+            ? needs.TakeWhile(n => n.Tone == needs[0].Tone).FirstOrDefault(n => n.Now) ?? needs.TakeWhile(n => n.Tone == needs[0].Tone).FirstOrDefault(n => n.Doom || (n.Press != null || n.Who.Count > 0) && !n.Lift) ?? needs[0] : null;
         if (top != null) return Rest(Trouble(s, f, data, top));
 
         if (GoalNews(s, data.Hale.NewsSols) is { } met)
@@ -83,9 +83,13 @@ public static partial class Deck
     {
         var g = now.Goal; var w = data.Hale.Card;
         string voice = data.Hale.Goals.GetValueOrDefault(g.Id, "");
+        // the last of it is a site: how far that is says more than "0 of 1"
+        var (have, need) = GoalCount(g, data);
+        var site = need - have <= 1 ? s.Buildings.FirstOrDefault(b => b.Id == now.BuildingId)?.Work : null;
+        if (site is { Down: true }) site = null;
         return new OneCard(CardKind.Goal, Tone.Good, w[now.Step == GoalStep.Going ? "going" : "goal"], g.Label)
         {
-            Left = GoalMeasure(g, data), Right = string.Format(Inv, "+{0:0} {1}", g.Pays, s.Earth!.Unit), Bar = GoalShare(g, data),
+            Left = site != null ? Said(w["built"], ("pct", Math.Floor(site.Done * 100).ToString("0", Inv))) : GoalMeasure(g, data), Right = string.Format(Inv, "+{0:0} {1}", g.Pays, s.Earth!.Unit), Bar = site?.Done ?? GoalShare(g, data),
             Why = now.Why.Length > 0 ? Brief(now.Why) : voice, Aside = now.Why.Length > 0 ? voice : "",
             Verb = row?.Verb, Press = row?.Press, BuildingId = row?.Press == null ? now.BuildingId : null, After = after, From = row, GoalId = g.Id,
         };

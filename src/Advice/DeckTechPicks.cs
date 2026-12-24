@@ -49,7 +49,7 @@ public static partial class Deck
         {
             string have = $"{n.Samples} rock samples, {t.Samples} here" + (t.SamplesAboard > 0 ? $", {t.SamplesAboard} on the rover" : "");
             return t.Samples + t.SamplesAboard < n.Samples && SurveyVehicle(at.S, at.Data) is { } v
-                ? new TechPick(n.Id, $"{why}. It takes {have}", $"Send {v.Name.ToLowerInvariant()} to survey", "survey:" + v.Id, true, lead)
+                ? new TechPick(n.Id, $"{why}. It takes {have}", $"Send {Low(v.Name)} to survey", "survey:" + v.Id, true, lead)
                 : new TechPick(n.Id, why, $"It takes {have}", null, true, lead);
         }
         return t.Job != null ? new TechPick(n.Id, why, "Next, when the lab is free", null, true, lead)

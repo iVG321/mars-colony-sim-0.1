@@ -27,13 +27,13 @@ public static partial class Deck
             {
                 case HolePhase.Open:
                     yield return new Need($"Hull puncture: {h.Name}", string.Format(Inv, "a {0:0} mm hole, {1:0} kg of air an hour. {2}", h.Mm, h.KgH,
-                        h.Inside > 0 ? $"{Plural(h.Inside, "colonist")} on the way out, then its hatches shut" : "Its hatches are shutting"), h.Inside > 0 ? Tone.Critical : Tone.Warning, "o2", h.BuildingId);
+                        h.Inside > 0 ? $"{Plural(h.Inside, "colonist")} on the way out, then its hatches shut" : "Its hatches are shutting"), h.Inside > 0 ? Tone.Critical : Tone.Warning, "o2", h.BuildingId) { Now = true, Of = "hole" };
                     break;
                 case HolePhase.Shut when h.PatcherIndex < 0 && h.Kits <= 0:
                     var offer = StockOffer(s, "patch_kit");
                     bool coming = s.Earth?.Drops.Any(d => !d.Down && d.Item == "patch_kits") == true;
                     yield return new Need($"{h.Name} holed, no patch kit", $"hatches shut, everyone out, {lost}. " + (coming ? "Patch kits are on the way down" : "The workshop makes a kit from half a kilo of polymer" + (offer.Words.Length > 0 ? "; " + offer.Words : "")),
-                        Tone.Warning, "o2", h.BuildingId) { Verb = coming ? null : offer.Verb, Press = coming ? null : offer.Press };
+                        Tone.Warning, "o2", h.BuildingId) { Verb = coming ? null : offer.Verb, Press = coming ? null : offer.Press, Now = true, Of = "hole" };
                     break;
                 case HolePhase.Shut when h.FlareHeld:
                     yield return new Need($"{h.Name} holed, waiting out the flare", $"shut and empty, so nobody goes out to patch it till the all clear{(s.Flare is { } f ? $" {SolClock(s, f.EndSol)}" : "")}. You can still send someone. {lost}, the rest of the colony is safe",
@@ -42,7 +42,7 @@ public static partial class Deck
                 case HolePhase.Shut:
                     yield return new Need($"{h.Name} holed, hatches shut", (h.PatcherIndex < 0 ? "Nobody is free to patch it: send someone"
                         : h.AtWall ? string.Format(Inv, "{0} is patching it from outside, {1:0}% done", h.Patcher, h.PatchShare * 100)
-                        : h.KitInHand ? $"{h.Patcher} brings the patch kit" : $"{h.Patcher} fetches a patch kit from the pad") + $". {lost}, the rest of the colony is safe", Tone.Warning, "o2", h.BuildingId);
+                        : h.KitInHand ? $"{h.Patcher} brings the patch kit" : $"{h.Patcher} fetches a patch kit from the pad") + $". {lost}, the rest of the colony is safe", Tone.Warning, "o2", h.BuildingId) { Now = true, Of = "hole" };
                     break;
                 case HolePhase.Curing:
                     yield return new Need($"{h.Name} patched", string.Format(Inv, "the patch cures for {0:0.0} h more, then the air goes back in. {1}", h.CureLeftS / 3600, RefillCost(h.Fill)), Tone.Notice, "o2", h.BuildingId);

@@ -29,14 +29,16 @@ public static partial class Deck
         => s.Vehicles.Count == 0 ? 0 : Math.Sqrt((x.X - s.Vehicles[0].HomeX) * (x.X - s.Vehicles[0].HomeX) + (x.Y - s.Vehicles[0].HomeY) * (x.Y - s.Vehicles[0].HomeY));
 
     /// <summary>The vehicle that could go to a site now, with the suited work it would get done there before it has to turn back for the
-    /// dark (s): idle at home, a seat for a driver, the charge for there and back. Null: none, or no time left today.</summary>
-    public static (VehicleSnap Vehicle, double WorkS)? SiteVehicle(ColonySnapshot s, GameData data, ExpeditionSnap x)
+    /// dark (s): idle at home, a seat for a driver, the charge for there and back. Null: none, or no time left today. An offer leaves out one that
+    /// could not get through on its last trip: sending it again every morning helps nobody (the player still can).</summary>
+    public static (VehicleSnap Vehicle, double WorkS)? SiteVehicle(ColonySnapshot s, GameData data, ExpeditionSnap x, bool offer = false)
     {
         if (data.VehicleRules is not { } r || x.State != SiteState.Open) return null;
         double drive = SiteFar(s, x) * r.Need("home_detour");
         (VehicleSnap, double)? best = null;
         foreach (var v in s.Vehicles)
         {
+            if (offer && v.Last == VehicleWord.Blocked) continue;
             if (!v.HasSeat || v.Moving || v.Aboard || v.Trip != VehicleTrip.None || drive > v.ReachBatteryM || !data.Vehicles.TryGetValue(v.Kind, out var def)) continue;
             double left = v.ToDarkS - r.Need("dark_margin_h") * 3600 - 2 * drive * r.Need("gameplay_slowdown") / def.Drive.Need("speed_m_s");
             double work = Math.Min(left, x.WorkS - x.DoneS);
@@ -84,9 +86,9 @@ public static partial class Deck
     {
         if (s.Sol < data.Hints.SiteFromSol || f == null || DoomAhead(f) || StormNow(s) != null || s.Flare is { Active: true }) return null;
         foreach (var x in s.Sites.Where(x => x.State == SiteState.Open).OrderByDescending(x => x.DoneS > 0).ThenBy(x => SiteFar(s, x)))
-            if (SiteVehicle(s, data, x) is { } go)
+            if (SiteVehicle(s, data, x, offer: true) is { } go)
                 return new Need(x.DoneS > 0 ? $"{x.Label}: half done" : $"{x.Label}, {SiteFar(s, x) / 1000:0.0} km out", $"brings {SiteBrings(s, x)}; {Hours(go.WorkS)} of work today", Tone.Notice, "goals", null)
-                { Verb = $"Send the {go.Vehicle.Name.ToLowerInvariant()}", Press = "site:" + x.Id };
+                { Verb = $"Send the {Low(go.Vehicle.Name)}", Press = "site:" + x.Id };
         return null;
     }
 }

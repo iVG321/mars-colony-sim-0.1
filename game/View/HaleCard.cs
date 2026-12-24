@@ -86,8 +86,8 @@ public sealed partial class HaleCard : Control
         Talk = card.Kind == CardKind.Trouble ? null : talk;
         bool turned = card.Title != Card.Title && Talk == null || wasTalk != (Talk != null);
         Card = card;
-        // the row it speaks for is on the card already, unless there is more to it than fits there
-        _rest = needs.Where(n => !ReferenceEquals(n, card.From) || Talk != null || n.Steps.Count + n.Under.Count > 0).ToList();
+        // the row it speaks for is on the card already: the list goes on with what else to do about it and what follows from it, then the other rows
+        _rest = needs.SelectMany(n => ReferenceEquals(n, card.From) && Talk == null ? n.Steps.Concat(n.Under) : new[] { n }).ToList();
         (_top, _bottom) = (top, bottom);
         Lay();
         if (turned && IsVisibleInTree())
@@ -155,9 +155,10 @@ public sealed partial class HaleCard : Control
             if (c.Bar is { } share) { _bar = new Rect2(x, y, room, 5); _barShare = (float)Math.Clamp(share, 0, 1); y += 5; }
             y += 6;
         }
-        Words(t?.Text ?? c.Why, MetalPaint.Face, fs, MetalPaint.Ink.Darkened(0.08f), t != null ? 12 : 6, 6);
-        if (t == null) Words(c.Aside, MetalPaint.Face, fs, MetalPaint.InkDim, 4, 6);
+        Words(t?.Text ?? c.Why, MetalPaint.Face, fs, MetalPaint.Ink.Darkened(0.08f), t != null ? 12 : 6, 7);
+        if (t == null) Words(c.Aside, MetalPaint.Face, fs, MetalPaint.InkDim, 4, 7);
 
+        y += 4;   // the words end at a baseline, the key starts at its rim
         float keyH = fs + 15;
         void Put(Button b, string? text, float bx, float bw, string tip = "")
         {
@@ -188,8 +189,8 @@ public sealed partial class HaleCard : Control
             if (_act.Visible) y += keyH + 6;
             Put(_show, look, x, room);
             if (look != null) y += keyH + 6;
-            Words(c.After, MetalPaint.Face, fs - 1, MetalPaint.InkFaint, 2, 4);
-            y += 2;
+            Words(c.After, MetalPaint.Face, fs - 1, MetalPaint.InkFaint, 2, 6);
+            y += 3;
         }
 
         // the foot: how much else there is, and the list

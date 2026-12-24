@@ -66,7 +66,7 @@ public static partial class Deck
         if (d.Found != null)
         {
             if (s.Vehicles.Any(v => v.Radar > 0 && v.Trip == VehicleTrip.Survey)) return Is(GoalStep.Going);
-            return SurveyVehicle(s, data) is { } sv ? Do(new Need("", "", Tone.Notice, "goals", null) { Verb = $"Send {sv.Name.ToLowerInvariant()} to survey", Press = "survey:" + sv.Id }) : Is(GoalStep.Wait);
+            return SurveyVehicle(s, data) is { } sv ? Do(new Need("", "", Tone.Notice, "goals", null) { Verb = $"Send {Low(sv.Name)} to survey", Press = "survey:" + sv.Id }) : Is(GoalStep.Wait);
         }
         if (d.Sites > 0)
             return Row(n => n.Press!.StartsWith("site:", StringComparison.Ordinal)) is { } trip ? Do(trip, trip.Title)

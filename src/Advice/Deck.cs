@@ -36,6 +36,8 @@ public sealed record Need(string Title, string Detail, Tone Tone, string Cell, s
     public bool Lift { get; init; }
     /// <summary>The deaths ahead: of the loudest rows HALE-9 speaks this one first, button or not.</summary>
     public bool Doom { get; init; }
+    /// <summary>It is happening this minute (a hole in the hull): of the loudest rows HALE-9 speaks of this before anything with a clock.</summary>
+    public bool Now { get; init; }
     /// <summary>The trouble it comes from ("power", "spares", "bunks", "lead:KIND"): the rows of one trouble become one (DeckFold.cs). Null: it stands alone.</summary>
     public string? Of { get; init; }
     /// <summary>What kind of consequence it is (hints.json follows: "cold", "dark"...) and of how many; "" is not counted out loud.</summary>
@@ -222,7 +224,7 @@ public static partial class Deck
         // deaths far off read as how long everyone is safe for (the tip still counts them); near, the count and when
         double? deathAt = f is { DeathsAhead: > 0 } ? f.DeathSols ?? f.HorizonSols : null;
         bool deathNear = deathAt is { } dn && Near(dn, data);
-        string crewAux = f == null ? "" : deathNear ? $"{f.DeathsAhead} {(f.DeathsAhead == 1 ? "death" : "deaths")} {DeathWhen(s, f)}"
+        string crewAux = f == null ? "" : deathNear ? $"{(f.DeathsAhead == 1 ? "1 death" : "first death")} {DeathWhen(s, f)}"
             : deathAt is { } df ? string.Format(Inv, "safe {0:0} sols", Math.Floor(df)) : "safe";
         cells.Add(new StripCell("crew", "CREW", crew.Alive.ToString(Inv), crew.Dead > 0 ? "alive" : "", crew.Dead > 0 ? crew.Dead.ToString(Inv) : "", crew.Dead > 0 ? "dead" : "",
             crewAux, f == null ? Tone.Calm : deathNear ? LeadTone(deathAt, data) : Tone.Good, new[]
@@ -336,6 +338,7 @@ public static partial class Deck
             l.Add(c);
         }
         var perBuilding = new List<Need>();
+        var dry = new Dictionary<string, string>(StringComparer.Ordinal);   // a clocked stock (resources.json runs_out) that has run out, and the first building that feels it: one row for the stock, not one a valve
         var folded = new Dictionary<(string Band, CutWhy Why, bool Power), (int Count, string First, string Res)>();
         int worn = 0, off = 0, offSources = 0;
         string? firstWorn = null, firstOff = null;
@@ -353,6 +356,7 @@ public static partial class Deck
             var main = cuts[0];
             foreach (var c in cuts) if (main.Reason == CutWhy.InputShort && c.Reason != CutWhy.InputShort) main = c;
             bool power = OfPower(main);
+            if (main.Reason == CutWhy.InputShort && main.LimitResource is { } lacks && data.Resources.TryGetValue(lacks, out var lr) && lr.RunsOut.Length > 0) { dry.TryAdd(lacks, b.Id); continue; }
             // a plant that waits its turn for steel, scrap or a pair of hands is an ordinary day: its card says so, and the plan that needs it does
             if (!power && data.Hints.QuietBands.Contains(b.Band)) continue;
             if (power && b.OperateSeats > 0 && b.Care == null) { if (perBuilding.Count < 6) perBuilding.Add(new Need(b.Name, $"waits for power: {Reason(s.Labels, main.Reason, main.Band, "power")}", BandTone(main.Band), "power", b.Id) { Of = "power", As = "dark" }); }
@@ -371,6 +375,12 @@ public static partial class Deck
         else
             foreach (var ((band, why, power), (count, first, res)) in folded.OrderBy(k => Array.IndexOf(s.Bands, k.Key.Band)))
                 needs.Add(new Need($"{Plural(count, "building")} short: {Why.Band(band)}", Reason(s.Labels, why, band, res), BandTone(band), CellOf(s, res), first) { Of = power ? "power" : null, As = "dark", N = count });
+        foreach (var (res, at) in dry)
+        {
+            if (f?.StockOuts.Any(o => o.Resource == res && Near(o.Sols, data)) == true) continue;   // its clock says it below
+            var row = new Need($"{data.Resources[res].Name}: none left", data.Resources[res].RunsOutThen, Tone.Warning, data.Resources[res].RunsOutCell is { Length: > 0 } dc ? dc : CellOf(s, res), at);
+            needs.Add(res == "n2_bottled" ? GasOffer(s, data, Stores(s), 1).On(row) : row);
+        }
         if (worn > 0) needs.Add(new Need(worn == 1 ? $"{Name(s, firstWorn!)} broken" : $"{worn} buildings broken", "off until repaired", Tone.Warning, "spares", firstWorn));
         if (off > 0) needs.Add(new Need(off == 1 ? $"{Name(s, firstOff!)} switched off" : $"{off} buildings switched off", "by you. Switch it on again on its card", Tone.Notice, "power", firstOff) { Of = offSources == off ? "power" : null, Joins = true });
 
@@ -506,7 +516,7 @@ public static partial class Deck
                 string src = mt.IsKit ? "on the cargo pad" : mt.HasSource ? $"in the {Why.StoreName(b.Labels, mt.Resource)} ({mt.SourceName})" : $"none: no {Why.StoreName(b.Labels, mt.Resource)} at this site";
                 kit.Add(new DeckRow(label, string.Format(Inv, "{0:0} / {1:0} kg", mt.HaveKg, mt.NeedKg), mt.HaveKg < mt.NeedKg - 1e-6 ? Tone.Calm : Tone.Good,
                     (mt.IsKit ? "The site's store for what Earth sends, carried crate by crate from the cargo pad"
-                              : $"The site's store for its {mt.Name.ToLowerInvariant()}, made on Mars and carried from the {Why.StoreName(b.Labels, mt.Resource)}") +
+                              : $"The site's store for its {Low(mt.Name)}, made on Mars and carried from the {Why.StoreName(b.Labels, mt.Resource)}") +
                     string.Format(Inv, ". The work goes only as far as the scarcest material here lets it. {0:0} kg {1}; {2:0} kg a trip", mt.SourceKg, src, w.CrateKg)));
                 if (mt.HaveKg < mt.NeedKg - 1e-6)
                     kit.Add(new DeckRow(mt.IsKit ? "On the pad" : $"In the {Why.StoreName(b.Labels, mt.Resource)}", mt.HasSource ? string.Format(Inv, "{0:0} kg", mt.SourceKg) : "none here",

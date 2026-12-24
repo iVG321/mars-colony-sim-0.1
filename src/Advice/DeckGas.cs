@@ -81,7 +81,7 @@ public static partial class Deck
         bool home = room.Beds > 0;
         var offer = GasOffer(s, data, st, rest);
         string slow = made > 0 ? string.Format(Inv, "What is made here brings {0:0.0} kg a sol at best", made) : "Nothing here makes any";
-        string closable = s.Buildings.FirstOrDefault(b => b.Beds == 0 && b.Room is { Stage: RoomStage.InUse }) is { } spare ? $". Or close up the {spare.Name.ToLowerInvariant()}: its air goes back to the tanks" : "";
+        string closable = s.Buildings.FirstOrDefault(b => b.Beds == 0 && b.Room is { Stage: RoomStage.InUse }) is { } spare ? $". Or close up the {Low(spare.Name)}: its air goes back to the tanks" : "";
         var row = offer.On(new Need(string.Format(Inv, "{0} waits for {1:0} kg of buffer gas", room.Name, rest), slow, home && s.Earth is { } e && e.Ships.Any(z => z.State != ShipState.Down && z.Seats > e.BunksFree && z.LandSol - s.Sol < data.Hints.BunksLeadSols / 4) ? Tone.Warning : Tone.Notice, "o2", room.Id));
         var line = home && offer.Press?.StartsWith("depot:", StringComparison.Ordinal) == true ? s.Earth!.Depot.First(d => "depot:" + d.Item == offer.Press)
             : home && offer.Press == null ? s.Earth?.Depot.Where(d => d.Resource == "n2_bottled" && d.Left > 0).OrderBy(d => d.Price).FirstOrDefault(d => DepotRefusal(s.Earth, d) != null) : null;

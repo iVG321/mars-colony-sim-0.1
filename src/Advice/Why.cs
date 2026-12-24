@@ -306,7 +306,7 @@ public static class Why
     /// <summary>A site nobody can walk to (WorkSnap.Ride): the rover on its way there, or why none is.</summary>
     static string FarSite(BuildingSnap b, ColonySnapshot s, string done)
     {
-        if (s.Vehicles.FirstOrDefault(v => v.HaulTo == b.Id) is { } on) return $"{on.Name.ToLowerInvariant()} on the job: {on.Status.Replace("field work: ", "", StringComparison.Ordinal)} ({done})";
+        if (s.Vehicles.FirstOrDefault(v => v.HaulTo == b.Id) is { } on) return $"{Deck.Low(on.Name)} on the job: {on.Status.Replace("field work: ", "", StringComparison.Ordinal)} ({done})";
         var drivers = s.Vehicles.Where(v => v.HasSeat && v.CargoCapKg > 0).ToList();
         if (drivers.Count == 0) return $"waiting: too far to walk, and no rover with a seat and a trailer to take the kit out ({done})";
         // the work has used what is out there and the base has nothing more of it: say what is short, not how far it is
@@ -332,7 +332,7 @@ public static class Why
             return w.Down ? $"being taken down, {pct}" : $"being built, {pct}";
         }
         if (w.Ride && s != null) return FarSite(b, s, done);
-        if (w.Down && w.Done >= 1 && s?.Vehicles.FirstOrDefault(v => v.HomePad == b.Id) is { } its) return $"waiting for its {its.Name.ToLowerInvariant()} to come home: it goes back in the crate";
+        if (w.Down && w.Done >= 1 && s?.Vehicles.FirstOrDefault(v => v.HomePad == b.Id) is { } its) return $"waiting for its {Deck.Low(its.Name)} to come home: it goes back in the crate";
         // the material furthest behind is the wall: the work goes only as far as it lets it
         MaterialSnap? wall = null;
         foreach (var mt in w.Materials)
@@ -374,7 +374,7 @@ public static class Why
             PlaceProblem.TooFar => string.Format(Inv, "must stand within {0:0.#} m of a {1}", c.NeedM, name.ToLowerInvariant()),
             PlaceProblem.NotOver => c.BlockerId != null ? "it is being upgraded already" : $"goes on top of a {(c.BlockerKind is { } uk && data.Buildings.TryGetValue(uk, out var ud) ? ud.Name : "building")}: point at one that stands",
             PlaceProblem.MustDock => "must join the base: move it next to a free hatch and it snaps on",
-            PlaceProblem.OffGround => $"must stand on {(c.BlockerKind != null && data.Ground.TryGetValue(c.BlockerKind, out var g) ? g.Name.ToLowerInvariant() : "its ground")}: move it inside the marked patch",
+            PlaceProblem.OffGround => $"must stand on {(c.BlockerKind != null && data.Ground.TryGetValue(c.BlockerKind, out var g) ? Deck.Low(g.Name) : "its ground")}: move it inside the marked patch",
             _ => "not a building this game has",
         };
     }
@@ -390,11 +390,11 @@ public static class Why
         var words = new List<string>();
         if (d <= vr.Need("ride_beyond_m")) words.Add(string.Format(Inv, "{0:0} m out: the crew walk there", d));
         else if (s.Vehicles.FirstOrDefault(v => v.HasSeat && v.CargoCapKg > 0) is { } v)
-            words.Add(string.Format(Inv, "{0:0.0} km out, too far to walk: a driver takes it out on the {1}, home before dark", d / 1000, v.Name.ToLowerInvariant()));
+            words.Add(string.Format(Inv, "{0:0.0} km out, too far to walk: a driver takes it out on the {1}, home before dark", d / 1000, Deck.Low(v.Name)));
         else words.Add(string.Format(Inv, "{0:0.0} km out, too far to walk, and no rover here has a trailer: nobody can build it", d / 1000));
         if (def.PipesHome && s.Buildings.FirstOrDefault(b => b.Indoor) != null)
             words.Add(string.Format(Inv, "{0:0.0} km of pipe takes {1:0.0} t of steel, and {2:0.0} kW while it carries water", d / 1000, def.Cost.PerKm.GetValueOrDefault("steel") * d / 1e6, def.Parts.Sum(p => p.Get("power_kw_per_km", 0)) * d / 1000));
-        if (c.Field is { } f && s.Buildings.FirstOrDefault(b => b.Id == f) is { } host) words.Add($"feeds the {host.Name.ToLowerInvariant()}");
+        if (c.Field is { } f && s.Buildings.FirstOrDefault(b => b.Id == f) is { } host) words.Add($"feeds the {Deck.Low(host.Name)}");
         else if (def.PowerReachM > 0) words.Add(string.Format(Inv, "no power of its own: put panels, a battery or a reactor within {0:0} m of it", def.PowerReachM));
         return string.Join("; ", words);
     }

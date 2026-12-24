@@ -30,7 +30,7 @@ public static partial class Deck
             return $"{name} is built from Mars-made material: research {NodeLabel(t, lk.Node)} in the science lab first (K)";
         var dark = lk.DarkParents.Select(p => t.Node(p)).Where(n => n != null).ToList();
         string how = string.Join("; ", dark.Select(n => n!.Kinds.Count > 0
-            ? $"for {n.Label}, build a {string.Join(" or a ", n.Kinds.Select(k => k.Name.ToLowerInvariant()))}"
+            ? $"for {n.Label}, build a {string.Join(" or a ", n.Kinds.Select(k => Low(k.Name)))}"
             : $"{n.Label} is not in the game yet"));
         return $"{name} needs {string.Join(" and ", dark.Select(n => n!.Label))} first: {how} (tech map, K)";
     }
@@ -172,7 +172,7 @@ public static partial class Deck
         foreach (var p in n.DarkParents.Select(t.Node))
         {
             if (p == null) continue;
-            var kinds = p.Kinds.Where(k => !WaitsForLab(k) || p.Stage is TechStage.Researched or TechStage.MadeOnMars).Select(k => k.Name.ToLowerInvariant()).ToList();
+            var kinds = p.Kinds.Where(k => !WaitsForLab(k) || p.Stage is TechStage.Researched or TechStage.MadeOnMars).Select(k => Low(k.Name)).ToList();
             yield return p.Future ? $"{p.Label}: not in the game yet" : p.Stage == TechStage.Locked ? $"{p.Label}: locked too, open that first"
                 : kinds.Count == 0 ? $"{p.Label}: research it, then build one of its buildings" : $"{p.Label}: build a {string.Join(" or a ", kinds.Take(3))}";
         }

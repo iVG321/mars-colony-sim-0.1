@@ -236,7 +236,7 @@ public static partial class Deck
                     && SurveyVehicle(s, data) is { } v)
                     yield return new Need($"{node.Label}: {tl.Samples} of {Plural(node.Samples, "sample")}",
                         "a rover brings one home per hint it scans, a hauler one per dig load", Tone.Notice, "goals", null)
-                        { Verb = $"Send {v.Name.ToLowerInvariant()} to survey", Press = "survey:" + v.Id, Of = "lead:" + kind, Far = true };
+                        { Verb = $"Send {Low(v.Name)} to survey", Press = "survey:" + v.Id, Of = "lead:" + kind, Far = true };
                 yield return at.Place($"{ld.Name}: {LockShort(tl, lk)}", "on the tech map (K)", Tone.Notice, kind, "goals") with { Of = "lead:" + kind, Far = true };
             }
             else if (h.LeadBuilds.Contains(kind) && at.Placed.GetValueOrDefault(kind) == 0)
@@ -360,7 +360,7 @@ public static partial class Deck
             Say = purse =>
             {
                 if (!calm) return One(null);
-                string name = ic.Well.Name.ToLowerInvariant();
+                string name = Low(ic.Well.Name);
                 if (ic.Line == null) return One(at.Place(ic.Title, $"an {name} on it, with panels beside it, gives water for as long as anyone lives here", Tone.Notice, ic.Well.Id, "water"));
                 return One(DepotRefusal(at.S.Earth!, ic.Line) == null && purse.MayBuy("glacier", ic.Line.Price) ? at.Buy(ic.Title, $"the depot sells an {name}; it wants panels beside it too", Tone.Notice, ic.Line, "water") : null);
             },

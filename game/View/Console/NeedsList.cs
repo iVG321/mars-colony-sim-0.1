@@ -26,7 +26,7 @@ public sealed partial class NeedsList : Control
     readonly List<Row> _shown = new();
     readonly Dictionary<(string, string, string?, int, int), (List<Run>, int)> _flows = new();
     readonly Label _more = new() { MouseFilter = MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Right };
-    readonly Label _calm = new() { MouseFilter = MouseFilterEnum.Ignore, Text = "Nothing else needs you." };
+    readonly Label _calm = new() { MouseFilter = MouseFilterEnum.Ignore, Text = "  Nothing else needs you." };
     IReadOnlyList<Need> _last = Array.Empty<Need>();
     readonly HashSet<string> _open = new(StringComparer.Ordinal);   // the troubles the player opened, by what they are about: they stay open while the rows change
 

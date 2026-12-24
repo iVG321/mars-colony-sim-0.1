@@ -105,8 +105,8 @@ public static partial class Deck
             var best = l.Dishes.OrderByDescending(d => d.GbSol).FirstOrDefault();
             string why = best == null ? "nothing here can hear it" : best.Why switch
             {
-                DishWhy.Off => $"the {best.Name.ToLowerInvariant()} is switched off", DishWhy.Broken => $"the {best.Name.ToLowerInvariant()} is broken, a repair brings it back",
-                DishWhy.Dust => "the dust blinds the laser, a radio mast would get through", _ => $"the {best.Name.ToLowerInvariant()} has no power: the battery keeps its last for life support",
+                DishWhy.Off => $"the {Low(best.Name)} is switched off", DishWhy.Broken => $"the {Low(best.Name)} is broken, a repair brings it back",
+                DishWhy.Dust => "the dust blinds the laser, a radio mast would get through", _ => $"the {Low(best.Name)} has no power: the battery keeps its last for life support",
             };
             var row = new Need("No line to Earth", $"{why}. No orders and no depot till it is back{(waiting.Length > 0 ? ", and " + waiting : "")}",
                 l.DownSols > ANight || best?.Why != DishWhy.NoPower ? Tone.Warning : Tone.Notice, "link", best?.Id) { Of = best?.Why == DishWhy.NoPower ? "power" : null, As = "link" };   // out for one night is a thin battery, longer is trouble
