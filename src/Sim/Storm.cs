@@ -138,6 +138,9 @@ public sealed partial class Colony
     /// <summary>Outside work at building b holds now: a storm's hold is on, b stands outdoors, and the work is not in life support (band 0).</summary>
     bool HeldOutside(int b, int band) => _outsideHold && b >= 0 && !M.BIndoor[b] && band > 0;
 
+    /// <summary>Building work outdoors holds in a storm whatever band its tools ask in: a power source's tools ask with life support, the crew at them are not it.</summary>
+    bool SiteHeld(int b) => _outsideHold && b >= 0 && !M.BIndoor[b];
+
     /// <summary>A maintenance job holds outside: as any outside work, and a panel cleaning in any band (the storm only lays more dust on).</summary>
     bool JobHeldOutside(int j) => M.JBuilding[j] >= 0 && (ShutDown(M.JBuilding[j]) || Holed(M.JBuilding[j])) || _outsideHold && (M.JWear[j] < 0 ? M.JBuilding[j] >= 0 && !M.BIndoor[M.JBuilding[j]] : HeldOutside(M.JBuilding[j], M.JBand[j]));
 

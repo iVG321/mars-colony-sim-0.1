@@ -21,8 +21,8 @@ public sealed partial class Colony
 
     void LeisureScratch(Model m) { _uAt = new int[m.UBuilding.Length]; _uCrew = new int[m.UBuilding.Length]; }
 
-    /// <summary>A place people use: standing, on, whole.</summary>
-    bool PlaceOpen(int u) => !Stopped(M.UBuilding[u]) && !Holed(M.UBuilding[u]);
+    /// <summary>A place people use: standing, on, whole, and not freezing.</summary>
+    bool PlaceOpen(int u) => !Stopped(M.UBuilding[u]) && !Holed(M.UBuilding[u]) && !HeldCold(M.UBuilding[u], M.Bands);
 
     /// <summary>The body heat of the people working out in volume v, over what they give off anyway.</summary>
     double UseHeatW(int v)

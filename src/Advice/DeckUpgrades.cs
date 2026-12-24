@@ -187,7 +187,7 @@ public static partial class Deck
             hosts.RemoveAll(b => !Free(b));
             host ??= goal ? hosts.FirstOrDefault() : null;
             if (host == null) continue;
-            string kind = u.JobKind(host.Kind), name = host.Name.ToLowerInvariant();
+            string kind = u.JobKind(host.Kind), name = Low(host.Name);
             if (s.Tech is { } t && t.Locks.TryGetValue(kind, out var lk))
             {
                 if (lk.NeedsResearch && t.Node(lk.Node) is { Research: LabWhy.Ok or LabWhy.Samples } n)   // Hints' Add makes the button the research, or the trip for its samples

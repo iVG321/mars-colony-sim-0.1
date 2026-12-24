@@ -17,7 +17,7 @@ public static partial class Deck
         public Need On(Need n) => n with { Detail = Words.Length == 0 ? n.Detail : n.Detail.Length == 0 ? Words : $"{n.Detail}. {Cap(Words)}", Press = Press, Verb = Verb };
     }
 
-    static string KindWord(GameData data, string kind) => data.Buildings.TryGetValue(kind, out var d) ? d.Name.ToLowerInvariant() : kind;
+    static string KindWord(GameData data, string kind) => data.Buildings.TryGetValue(kind, out var d) ? Low(d.Name) : kind;
     /// <summary>What Earth sells for a kind, with its article: "an ice drill kit", "a solar cell pack".</summary>
     static string AKit(GameData data, string kind) => data.Buildings.TryGetValue(kind, out var d) ? A(d.KitName.ToLowerInvariant()) : "a kit";
     static string A(string word) => ("aeiou".Contains(word[0]) ? "an " : "a ") + word;
@@ -78,6 +78,8 @@ public static partial class Deck
         var kinds = h.PowerKinds.Concat(rest).ToList();
         if (!kinds.Any(k => CanRaise(s, data, st, k)) && CloseHome(s, null, data) is { } spare)   // before paying for more: a home nobody needs
             return new Offer(spare.Press, spare.Verb, spare.Title.ToLowerInvariant() + ". " + spare.Detail);
+        // what is half built comes before what could be bought: another crate on the pad does not end a night
+        if (!kinds.Any(k => CanRaise(s, data, st, k)) && PowerSite(s, data) is { } raising) return SiteHands(s, data, raising);
         // a reactor HALE-9 leads to is at the depot or near it: the money is for that, not for one more tile that does not carry the night
         if (big != null && s.Earth is { } e && !kinds.Any(k => CanRaise(s, data, st, k) || e.Drops.Any(x => !x.Down && x.Item == "kit:" + k)))
             return DepotRefusal(e, big) == null && s.Tech?.Locks.ContainsKey(big.Item[4..]) != true
@@ -92,6 +94,34 @@ public static partial class Deck
         return KindOffer(s, data, st, kinds)
             ?? new Offer(null, null, "no power source is to be had now: switch a building off or bump it down on its card");
     }
+
+    /// <summary>The power source being raised here that has all it is made of, the one furthest along; null: none.</summary>
+    static BuildingSnap? PowerSite(ColonySnapshot s, GameData data)
+        => s.Buildings.Where(b => b.Work is { Down: false } w && !b.OwnGrid && b.FieldOf == null && data.Buildings.TryGetValue(b.Kind, out var d) && d.IsPowerSource && Supplied(w)).MaxBy(b => b.Work!.Done);
+
+    /// <summary>What an unfinished power source waits for, and the button that sends the free hands to it ("crewto:SITE") while there are any.</summary>
+    static Offer SiteHands(ColonySnapshot s, GameData data, BuildingSnap site)
+    {
+        var w = data.Hints.CauseWords["power"]; var at = site.Work!;
+        Offer Say(string key, params (string, string)[] more) => new(null, null, Said(Said(w[key], more), ("kind", KindWord(data, site.Kind)), ("pct", (at.Built * 100).ToString("0", Inv))));
+        if (at.Crew > 0) return Say(at.ToolsGotW < at.ToolsAskedW * 0.999 ? "site_dark" : "site_on");
+        if (StormNow(s) is { OutsideHold: true } storm) return Say("site_storm", ("clear", SolClock(s, storm.EndSol)));
+        if (s.Flare is { Active: true }) return Say("site_flare");
+        if (Hands(s, site).Count == 0) return Say(s.Colonists.Any(c => c.Alive && c.JobFor == site.Id) ? "site_on" : "site_waits");
+        return Say("site_waits") with { Press = "crewto:" + site.Id, Verb = Said(w["site_send"], ("kind", KindWord(data, site.Kind))) };
+    }
+
+    /// <summary>Who could go and work at a site this minute: awake, well, and on nothing the player gave them. As many as it has seats, less those already on it.</summary>
+    public static IReadOnlyList<CrewMemberSnap> Hands(ColonySnapshot s, BuildingSnap site)
+    {
+        if (site.Work is not { Down: false, Ride: false } w) return Array.Empty<CrewMemberSnap>();
+        int on = s.Colonists.Count(c => c.Alive && c.JobFor == site.Id);
+        return s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick && !c.HasOrder && c.JobFor != site.Id && c.Doing is not (CrewDoing.Sleeping or CrewDoing.Driving)).Take(Math.Max(0, w.Seats - on)).ToList();
+    }
+
+    /// <summary>What the player reads after sending them.</summary>
+    public static string HandsToast(BuildingSnap site, IReadOnlyList<CrewMemberSnap> hands)
+        => hands.Count == 0 ? $"Nobody is free for the {Low(site.Name)} now" : $"{And(hands.Select(c => FirstName(c.Name)).ToList())}: off to the {Low(site.Name)}";
 
     /// <summary>The experiment an idle lab could start now that pays best for its hours (each pays once: tech.json), or null.</summary>
     static ExperimentSnap? Earns(ColonySnapshot s) => s.Tech is { PointsToMs: > 0 } t
@@ -177,7 +207,10 @@ public static partial class Deck
         double made = AirMadeKgS(s, gas), coming = 0;
         string raising = "";
         foreach (var b in s.Buildings)   // a site has no parts yet: what it will do is in its data
-            if (b.Work is { Down: false } && data.Buildings.TryGetValue(b.Kind, out var rd) && AirOf(rd, gas) is > 0 and var w) { coming += w; raising = b.Name.ToLowerInvariant(); }
+            if (b.Work is { Down: false } && data.Buildings.TryGetValue(b.Kind, out var rd) && AirOf(rd, gas) is > 0 and var w) { coming += w; raising = Low(b.Name); }
+        // what stands switched off or closed up can run again long before a ship that is far off: asked for within close_home_sols of it, as the
+        // closing was (else he says "shut it down" and "switch it back on" by turns)
+        double idle = s.Buildings.Where(b => b.Work == null && (b.Off || b.Room is { Stage: RoomStage.Leaving or RoomStage.Pumping or RoomStage.Closed, Then: ComingApart.No })).Sum(b => AirOf(b, gas));
         int heads = s.Crew.Alive; double inSols = 0;
         bool Short(double m, int n) => m < Need(n * (1 + h.AirSpareShare));
         if (!Short(made + coming, heads))
@@ -192,7 +225,7 @@ public static partial class Deck
                 heads += ships[k].Seats; seats += ships[k].Seats;
                 if (!ships[k].CargoDown) foreach (var c in ships[k].Cargo) if (h.HomeKinds.FirstOrDefault(x => c.Item == "kit:" + x) is { } hk) crated += AirOf(data.Buildings[hk], gas) * c.Count;
                 if (crated > 0 && s.Earth!.BunksFree < seats) { coming += crated; crated = 0; }
-                if (Short(made + coming, heads)) break;
+                if (Short(made + coming + (ships[k].LandSol - s.Sol > h.CloseHomeSols ? idle : 0), heads)) break;
             }
             if (k == ships.Count) return null;
             inSols = Math.Max(0, ships[k].LandSol - s.Sol);
@@ -264,11 +297,11 @@ public static partial class Deck
     {
         // a big home still short of its Mars materials is no answer to people without bunks now: a kit on hand is offered beside it
         var up = s.Buildings.FirstOrDefault(b => SureHome(b, data)) ?? (livesHang ? null : s.Buildings.FirstOrDefault(b => b.Work is { Down: false } && data.Buildings.TryGetValue(b.Kind, out var d) && d.IsHome));
-        if (up != null) return new Offer(null, null, $"{up.Name.ToLowerInvariant()} is being built");
-        if (s.Buildings.FirstOrDefault(b => IsFilling(b) && b.Beds > 0) is { } filling) return new Offer(null, null, $"the {filling.Name.ToLowerInvariant()} stands, and opens once it is full of air");
-        if (ClosedHomes(s).FirstOrDefault() is { } closed) return new Offer("room:" + closed.Id, "Open up the " + closed.Name.ToLowerInvariant(), $"the {closed.Name.ToLowerInvariant()} is closed up with {Plural(closed.Beds, "bunk")}");
+        if (up != null) return new Offer(null, null, $"{Low(up.Name)} is being built");
+        if (s.Buildings.FirstOrDefault(b => IsFilling(b) && b.Beds > 0) is { } filling) return new Offer(null, null, $"the {Low(filling.Name)} stands, and opens once it is full of air");
+        if (ClosedHomes(s).FirstOrDefault() is { } closed) return new Offer("room:" + closed.Id, "Open up the " + Low(closed.Name), $"the {Low(closed.Name)} is closed up with {Plural(closed.Beds, "bunk")}");
         if (s.Buildings.FirstOrDefault(b => b.Work == null && b.Off && b.Beds > 0 && !SinksBattery(s, f, data, b.Kind)) is { } dark)
-            return new Offer("switch:" + dark.Id, "Switch the " + dark.Name.ToLowerInvariant() + " back on", $"the {dark.Name.ToLowerInvariant()} stands shut down with {Plural(dark.Beds, "bunk")}");
+            return new Offer("switch:" + dark.Id, "Switch the " + Low(dark.Name) + " back on", $"the {Low(dark.Name)} stands shut down with {Plural(dark.Beds, "bunk")}");
         var home = KindOffer(s, data, st, data.Hints.HomeKinds);
         if (home == null) return new Offer(null, null, "no home kit is here, in the depot or on its way");
         // no money for a second one: a ship lands with a home no later than the crew that need it
@@ -307,7 +340,7 @@ public static partial class Deck
             return new Offer(null, null, string.Format(Inv, "saving for the {0}: {1:0} of {2:0} {3}", line.Label.ToLowerInvariant(), s.Earth.MsHeld, line.Price, s.Earth.Unit));
         if (plant?.Press != null) return plant;
         if (crate.Press != null) return crate;
-        if (s.Buildings.FirstOrDefault(b => b.Work is { Down: false } && kinds.Contains(b.Kind)) is { } up) return new Offer(null, null, $"the {up.Name.ToLowerInvariant()} is being built");
+        if (s.Buildings.FirstOrDefault(b => b.Work is { Down: false } && kinds.Contains(b.Kind)) is { } up) return new Offer(null, null, $"the {Low(up.Name)} is being built");
         return plant ?? crate;
     }
 
@@ -315,7 +348,7 @@ public static partial class Deck
     static Offer AirOffer(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st, string gas)
     {
         if (s.Buildings.FirstOrDefault(b => b.Off && b.Work == null && b.Parts.Any(p => (gas == "o2" ? p.Out : p.In).Any(x => x.Item1 == gas))) is { } dark)
-            return new Offer("switch:" + dark.Id, "Switch the " + dark.Name.ToLowerInvariant() + " back on", $"the {dark.Name.ToLowerInvariant()} that is switched off {(gas == "o2" ? "makes O₂" : gas == Dirty ? "cleans water" : "scrubs CO₂")}");
+            return new Offer("switch:" + dark.Id, "Switch the " + Low(dark.Name) + " back on", $"the {Low(dark.Name)} that is switched off {(gas == "o2" ? "makes O₂" : gas == Dirty ? "cleans water" : "scrubs CO₂")}");
         return (data.Hints.AirKinds.TryGetValue(gas, out var kinds) ? KindOffer(s, data, st, kinds) : null)
             ?? new Offer(null, null, gas == "o2" ? "no O₂ maker is to be had now" : gas == Dirty ? "no water recycler is to be had now" : "no CO₂ scrubber is to be had now");
     }
@@ -347,9 +380,18 @@ public static partial class Deck
         var chain = new List<string>();
         if (air) chain.Add(string.Format(Inv, "{0} breathe {1} {2:0.0} kg a sol, the machines {3} {4:0.0} flat out", Plural(heads, "colonist"), gas == "o2" ? "in" : "out",
             need * s.SolS, gas == "o2" ? "make" : "scrub", made * s.SolS));
-        if (power) chain.Add($"the battery runs out on {f.ShortNights} of the {f.NightsAhead} nights till then");
+        if (power) chain.Add(f.NightsAhead <= 1 ? "the battery runs out tonight" : $"the battery runs out on {f.ShortNights} of the {f.NightsAhead} nights till then");
         if (spares) chain.Add($"no spares when the {f.BreakPart?.ToLowerInvariant()} breaks {SolOf(f.BreakSols!.Value)}");
         if ((air || power || spares) && end.Length > 0) chain.Add($"then {end}");
+        // the cold or the heat: which room it is, and why (the words of the people rows, DeckWho.cs)
+        VolumeSnap? room = null;
+        if (f.DeathCause is DeathCause.Cold or DeathCause.Heat && s.Volumes.Where(v => s.Colonists.Any(c => c.Alive && c.HomeId == v.BuildingId)).ToList() is { Count: > 0 } slept)
+        {
+            bool cold = f.DeathCause == DeathCause.Cold;
+            room = cold ? slept.MinBy(v => v.TempK)! : slept.MaxBy(v => v.TempK)!;
+            var pw = data.Hale.People;
+            chain.Insert(0, Said(pw[cold ? "room_cold" : "room_hot"], ("temp", Celsius(room.TempK)), ("place", Low(room.Name))) + (cold ? Heater(s, room, pw) : ""));
+        }
         var offer = air ? AirOffer(s, data, st, gas!) : power ? PowerOffer(s, data, st) : spares ? StockOffer(s, "spares")
             : f.DeathCause is DeathCause.Hypoxia or DeathCause.Co2 ? AirOffer(s, data, st, f.DeathCause == DeathCause.Hypoxia ? "o2" : "co2")
             : f.DeathCause == DeathCause.Hunger ? SupplyOffer(s, f, data, st, "food") : f.DeathCause == DeathCause.Thirst ? SupplyOffer(s, f, data, st, "water_clean") : new Offer(null, null, "");
@@ -361,7 +403,7 @@ public static partial class Deck
         };
         var row = sols > data.Hints.DoomWarningWithinSols
             ? new Need(Said(far[job], ("n", heads.ToString(Inv)), ("sol", SolDay(s, f.StartSol + sols).ToString(Inv))), end.Length > 0 ? Said(far["then"], ("end", end)) : string.Join(", ", chain), Tone.Notice, "crew", null)
-            : new Need($"{Plural(f.DeathsAhead, "death")} {DeathWhen(s, f)}{(root.Length > 0 ? ": " + root : "")}", string.Join(", ", chain), DoomTone(sols, data), "crew", null);
-        return offer.On(row) with { Doom = true, Of = air ? "air" : power ? "power" : spares ? "spares" : null };
+            : new Need($"{(f.DeathsAhead == 1 ? "1 death" : "First death")} {DeathWhen(s, f)}{(root.Length > 0 ? ": " + root : "")}", string.Join(", ", chain), DoomTone(sols, data), "crew", null);
+        return offer.On(row with { BuildingId = room?.BuildingId }) with { Doom = true, Left = sols, Of = air ? "air" : power ? "power" : spares ? "spares" : null };
     }
 }

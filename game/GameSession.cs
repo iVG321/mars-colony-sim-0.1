@@ -394,7 +394,7 @@ public partial class GameSession : Node3D
         _end.MenuPressed += () => MainMenuWanted?.Invoke();
         _hud.PerfShown = args.TryGetValue("perf", out var perf) ? perf != "off" : GameSettings.FrameLine && !_backdrop;   // F3 in play, kept for the next start
         _hud.PerfSim = PerfSim;
-        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "needs" or "power" or "goals" or "build" or "earth" or "workers" or "jobs" or "log") _hud.SetTab(tab);
+        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "power" or "goals" or "build" or "earth" or "workers" or "jobs" or "log") _hud.SetTab(tab);
         if (args.TryGetValue("ghost", out var gh))
         {
             var a = gh.Split(',');
@@ -405,7 +405,7 @@ public partial class GameSession : Node3D
         }
         _hud.SpeedPicked += PickSpeed;
         _hud.KeyPressed += Press;
-        _hud.NeedPicked += id => { Select(id); if (id.StartsWith("site:", StringComparison.Ordinal)) LookAt(id); };   // a site is far off: the camera goes there
+        _hud.NeedPicked += id => { Select(id); if (id.StartsWith("site:", StringComparison.Ordinal) || id.StartsWith("crew:", StringComparison.Ordinal)) LookAt(id); };   // a site is far off, and somebody in trouble has to be found: the camera goes there
         _hud.Confirm.Confirmed += ConfirmedPowerLoss;
         _hud.Dismantle.Pressed += id => { if (id.Length > 0) Press(id); else CloseAsk(); };
         _hud.Tech.Ordered += job => { _live.Order(new LabOrder(job)); _hudDirty = true; };
@@ -612,6 +612,7 @@ public partial class GameSession : Node3D
                 break;
             default:
                 if (id.StartsWith("veh:", StringComparison.Ordinal) || id.StartsWith("crew:", StringComparison.Ordinal)) { _group = null; Select(id); }
+                else if (id == "tab:needs") _hud.Hale.ToggleList();   // his list is on his card, not in the console
                 else if (id.StartsWith("tab:", StringComparison.Ordinal))
                 {
                     if (id == "tab:jobs") { var picked = SelectedCrew(s); _jobsLit = picked.Count > 0 ? picked.ToHashSet() : null; }
@@ -750,6 +751,18 @@ public partial class GameSession : Node3D
                         else Said?.Invoke(Deck.SiteRefusal(s, _data, known) ?? known.Label);
                         Select("site:" + known.Id);
                     }
+                }
+                else if (id.StartsWith("crewto:", StringComparison.Ordinal))
+                {
+                    // HALE-9's "send hands": the free ones get the ordinary "do this now" at that site
+                    if (s.Buildings.FirstOrDefault(x => x.Id == id[7..]) is { } up)
+                    {
+                        var hands = Deck.Hands(s, up);
+                        foreach (var who in hands) _live.Order(new CrewOrder(who.Index, up.Id));
+                        Said?.Invoke(Deck.HandsToast(up, hands));
+                        Select(up.Id);
+                    }
+                    _hudDirty = true;
                 }
                 else if (id == "callin:") { foreach (var late in Deck.OutOnOrders(s)) _live.Order(new StopOrder(late.Index)); _hudDirty = true; }
                 else if (id.StartsWith("lab:", StringComparison.Ordinal)) { _live.Order(new LabOrder(id[4..])); _hudDirty = true; }
@@ -1179,7 +1192,8 @@ public partial class GameSession : Node3D
         if (_overlay != null) l.Saw("overlay_" + _overlay);
         if (!Picked || TabOver) l.Saw("tab_" + Tab);
         if (_hud.Tech.Open) l.Saw("tech");
-        l.Refresh(s, _data, _hud.StripBottomY);
+        if (_hud.Hale.ListOpen) l.Saw("tab_needs");
+        l.Refresh(s, _data);
     }
 
     // ---- a ship coming down: the game slows for it, says so, and Z moves the camera so that both it and the base are in the picture
@@ -1637,8 +1651,8 @@ public partial class GameSession : Node3D
     }
     bool _orderEndPrimed;
 
-    /// <summary>A goal met since the last snapshot is said in the toast, once (the game does not slow or pause for it; HALE-9 says it a few
-    /// hours more). A loaded game's goals met before are not news.</summary>
+    /// <summary>A goal met since the last snapshot: HALE-9's card says it, or a toast, once, while the card has trouble or a lesson on it (the game does not
+    /// slow or pause for it). A loaded game's goals met before are not news.</summary>
     void SayGoalsMet(ColonySnapshot s)
     {
         if (s.Earth is not { } e) return;
@@ -1647,7 +1661,7 @@ public partial class GameSession : Node3D
         foreach (var g in e.Goals)
         {
             if (g.State != GoalState.Met || !_goalsSeen.Add(g.Id) || first) continue;
-            Said?.Invoke(Deck.GoalPaid(s, g));
+            if (_hud.Hale.Card.Kind == CardKind.Trouble || _hud.Hale.Talk != null) Said?.Invoke(Deck.GoalPaid(s, g));   // else his card says it
         }
     }
     HashSet<string>? _goalsSeen;

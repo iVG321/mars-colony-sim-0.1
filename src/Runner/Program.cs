@@ -188,6 +188,7 @@ public static class Program
                 if (Deck.SiteVehicle(s, host.Data, site) is not { } go) continue;
                 host.Order(new VehicleGoOrder(go.Vehicle.Id, site.X, site.Y));
             }
+            else if (press.StartsWith("crewto:", StringComparison.Ordinal)) { var up = s.Buildings.First(b => b.Id == press[7..]); foreach (var c in Deck.Hands(s, up)) host.Order(new CrewOrder(c.Index, up.Id)); }
             else if (press == "callin:") foreach (var c in Deck.OutOnOrders(s)) host.Order(new StopOrder(c.Index));
             else if (press.StartsWith("lab:", StringComparison.Ordinal)) host.Order(new LabOrder(press[4..]));
             else if (press.StartsWith("survey:", StringComparison.Ordinal))
@@ -225,9 +226,10 @@ public static class Program
         long f0 = Stopwatch.GetTimestamp();
         var f = host.Forecast(host.Data.Spine.ForecastSols(s.Crew.Alive));
         Console.WriteLine(string.Format(Inv, "  forecast: {0:0} sols ahead for {1} crew in {2:0.0} s", f.HorizonSols, s.Crew.Alive, Stopwatch.GetElapsedTime(f0).TotalSeconds));
-        var needs = Deck.Needs(s, f, host.Data);
-        var (line, tone, _) = Deck.Hale(needs, f, s, host.Data);
-        Console.WriteLine($"  needs sol {s.Sol:0.00}: HALE-9 ({tone}) {line}");
+        var voice = Deck.Speak(s, f, host.Data, everyGoal: true);
+        var needs = voice.Needs;
+        Console.WriteLine($"  needs sol {s.Sol:0.00}: HALE-9 ({voice.Card.Tone}) {Deck.CardLine(voice.Card)}");
+        Console.WriteLine("    goals: " + string.Join("; ", voice.Goals.Where(g => g.Step != GoalStep.Later || g.Goal.Id == voice.Card.GoalId).Take(8).Select(g => $"{(g.Goal.Id == voice.Card.GoalId ? "*" : "")}{g.Goal.Id} {g.Step} {Deck.GoalMeasure(g.Goal, host.Data)}")));
         if (f.DeathsAhead > 0) Console.WriteLine(string.Format(Inv, "    doom: {0} by sol {1:0} of {2}; short nights {3}/{4}; crowded {5} at {6:0}; break {7} no spares {8} at {9:0}", f.DeathsAhead, f.StartSol + f.DeathSols, f.DeathCause,
             f.ShortNights, f.NightsAhead, f.CrowdedShip ?? "-", f.StartSol + (f.CrowdedSols ?? 0), f.BreakPart ?? "-", f.BreakNoSpares, f.StartSol + (f.BreakSols ?? 0)));
         foreach (var n in needs)
@@ -238,7 +240,7 @@ public static class Program
             foreach (var x in n.Under) Print("     . ", x);
         }
 
-        static void Print(string mark, Need n) => Console.WriteLine($"    {mark}[{n.Tone}] {n.Title} | {n.Detail}{(n.Verb != null ? $"  -> {n.Verb}" : "")}");
+        static void Print(string mark, Need n) => Console.WriteLine($"    {mark}[{n.Tone}] {n.Title} | {n.Detail}{(n.Goal != null ? $" (+{n.Goal.Pays:0})" : "")}{(n.Verb != null ? $"  -> {n.Verb}" : "")}");
     }
 
     /// <summary>Tick budget: build the colony, warm up a sol, then time ticks.</summary>

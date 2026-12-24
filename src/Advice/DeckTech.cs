@@ -30,17 +30,18 @@ public static partial class Deck
             return $"{name} is built from Mars-made material: research {NodeLabel(t, lk.Node)} in the science lab first (K)";
         var dark = lk.DarkParents.Select(p => t.Node(p)).Where(n => n != null).ToList();
         string how = string.Join("; ", dark.Select(n => n!.Kinds.Count > 0
-            ? $"for {n.Label}, build a {string.Join(" or a ", n.Kinds.Select(k => k.Name.ToLowerInvariant()))}"
+            ? $"for {n.Label}, build a {string.Join(" or a ", n.Kinds.Select(k => Low(k.Name)))}"
             : $"{n.Label} is not in the game yet"));
         return $"{name} needs {string.Join(" and ", dark.Select(n => n!.Label))} first: {how} (tech map, K)";
     }
 
     /// <summary>A vehicle HALE-9 may send out for samples: a ground radar, at home on its pad with nothing to do, daylight enough left
-    /// (hints.json survey_min_daylight_h). Null when none is.</summary>
+    /// (hints.json survey_min_daylight_h) for the nearest hint. Null when none is.</summary>
     public static VehicleSnap? SurveyVehicle(ColonySnapshot s, GameData data)
     {
         foreach (var v in s.Vehicles)
-            if (v.Radar > 0 && v.Docked && !v.Moving && v.Trip == VehicleTrip.None && v.ToDarkS >= data.Hints.SurveyMinDaylightH * 3600) return v;
+            if (v.Radar > 0 && v.Docked && !v.Moving && v.Trip == VehicleTrip.None && v.ToDarkS >= data.Hints.SurveyMinDaylightH * 3600
+                && v.OpenHintM <= Math.Min(v.ReachBatteryM, v.ReachDarkM) * data.Hints.SurveyReachShare) return v;   // and a hint left it can go round and be home by dark
         return null;
     }
 
@@ -171,7 +172,7 @@ public static partial class Deck
         foreach (var p in n.DarkParents.Select(t.Node))
         {
             if (p == null) continue;
-            var kinds = p.Kinds.Where(k => !WaitsForLab(k) || p.Stage is TechStage.Researched or TechStage.MadeOnMars).Select(k => k.Name.ToLowerInvariant()).ToList();
+            var kinds = p.Kinds.Where(k => !WaitsForLab(k) || p.Stage is TechStage.Researched or TechStage.MadeOnMars).Select(k => Low(k.Name)).ToList();
             yield return p.Future ? $"{p.Label}: not in the game yet" : p.Stage == TechStage.Locked ? $"{p.Label}: locked too, open that first"
                 : kinds.Count == 0 ? $"{p.Label}: research it, then build one of its buildings" : $"{p.Label}: build a {string.Join(" or a ", kinds.Take(3))}";
         }

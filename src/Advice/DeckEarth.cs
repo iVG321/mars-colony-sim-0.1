@@ -12,30 +12,25 @@ public static partial class Deck
         ? string.Format(Inv, "Goals {0} of {1} · {2:0} {3}", e.Goals.Count(g => g.State == GoalState.Met), e.Goals.Count, e.MsHeld, e.Unit)
         : "Goals · none";
 
-    /// <summary>The Goals tab: the open goals with how far along each is and what it pays, the met ones, and the account.</summary>
-    public static IReadOnlyList<DeckColumn> Goals(ColonySnapshot s)
+    /// <summary>The Goals tab: the one that counts now on top, with its bar and what it waits for (the same one as HALE-9's card), then the ones after
+    /// it, quieter, in Earth's order; the met ones, and the account. goals: every open goal as it stands (Voice.Goals); now: the card's (OneCard.GoalId).</summary>
+    public static IReadOnlyList<DeckColumn> Goals(ColonySnapshot s, GameData data, IReadOnlyList<GoalNow> goals, string? now)
     {
         if (s.Earth is not { } e) return new[] { new DeckColumn("EARTH'S GOALS", Array.Empty<DeckRow>()) };
-        string Progress(GoalSnap g) => g.Unit switch
+        const int shown = 9;
+        string Pays(GoalSnap g) => string.Format(Inv, "+{0:0} {1}", g.Pays, e.Unit);
+        string Tip(GoalSnap g) => $"{GoalMeasure(g, data)}. Earth pays {g.Pays:0} {e.Unit} once. {data.Hale.Goals.GetValueOrDefault(g.Id, "")}".TrimEnd();
+        var cur = goals.FirstOrDefault(g => g.Goal.Id == now) ?? goals.FirstOrDefault();
+        var first = new List<DeckRow>();
+        if (cur != null)
         {
-            "kg" => string.Format(Inv, "{0:0} / {1:0} kg", Math.Min(g.Have, g.Need), g.Need),
-            "sol" when g.Need <= 0 => "none in sight",
-            "sol" => string.Format(Inv, "sol {0:0} / {1:0}", g.Have, g.Need),
-            "found" => g.Have > 0 ? "found" : "not found yet",
-            "site" => string.Format(Inv, "{0:0} / {1:0} sites", g.Have, g.Need),
-            "born" => string.Format(Inv, "{0:0} / {1:0} born", g.Have, g.Need),
-            "%" => string.Format(Inv, "{0:0}% / {1:0}%", g.Have, g.Need),
-            "quiet" => string.Format(Inv, "{0:0} / {1:0} sols", g.Have, g.Need),
-            "crew" => string.Format(Inv, "{0:0} / {1:0} crew", g.Have, g.Need),
-            _ => string.Format(Inv, "{0:0} / {1:0} built", g.Have, g.Need),
-        };
-        // Earth's checklist in its own order: the first open ones are what is next, the far ones are a count
-        const int shown = 12;
-        double Done(GoalSnap g) => g.Need > 0 ? Math.Clamp(g.Have / g.Need, 0, 1) : 0;
-        var openGoals = e.Goals.Where(g => g.State == GoalState.Open).ToList();
-        var open = openGoals.Take(shown).Select((g, k) => new DeckRow(g.Label, string.Format(Inv, "+{0:0} {1}", g.Pays, e.Unit), k < NextGoals ? Tone.Good : Tone.Calm,
-                $"{g.Label}: {Progress(g)}. Earth pays {g.Pays:0} {e.Unit} once. No deadline: only a death misses an alive goal") { Bar = Done(g) }).ToList();
-        if (openGoals.Count > shown) open.Add(new DeckRow($"{openGoals.Count - shown} more after these", "", Tone.Calm, string.Join("\n", openGoals.Skip(shown).Select(g => $"{g.Label}: +{g.Pays:0} {e.Unit}"))));
+            first.Add(new DeckRow(cur.Goal.Label, Pays(cur.Goal), Tone.Good, Tip(cur.Goal), cur.BuildingId) { Bar = GoalShare(cur.Goal, data) });
+            first.Add(new DeckRow(GoalMeasure(cur.Goal, data), cur.Step == GoalStep.Going ? data.Hale.Card["going"].ToLowerInvariant() : "", Tone.Calm, cur.Why));
+        }
+        else first.Add(new DeckRow("All of them met", ""));
+        var after = goals.Where(g => g != cur).ToList();
+        var open = after.Take(shown).Select(g => new DeckRow(g.Goal.Label, Pays(g.Goal), Tone.Calm, Tip(g.Goal) + (g.Why.Length > 0 ? "\n" + g.Why : ""), g.BuildingId)).ToList();
+        if (after.Count > shown) open.Add(new DeckRow($"{after.Count - shown} more after these", "", Tone.Calm, string.Join("\n", after.Skip(shown).Select(g => $"{g.Goal.Label}: {Pays(g.Goal)}"))));
         var closed = e.Goals.Where(g => g.State != GoalState.Open).OrderByDescending(g => g.Sol).ToList();
         int met = closed.Count(g => g.State == GoalState.Met);
         const int lately = 4;
@@ -55,33 +50,22 @@ public static partial class Deck
         };
         var cols = new List<DeckColumn>
         {
-            new("NEXT GOALS", open),
+            new("NOW", first),
+            new("THEN", open),
             new($"MET: {met} OF {e.Goals.Count}", done),
             new("MISSION SUPPORT", account),
         };
-        if (Places(s) is { } places) cols.Insert(1, places);
+        if (Places(s) is { } places) cols.Insert(2, places);
         return cols;
     }
-
-    /// <summary>How many open goals the checklist marks as next.</summary>
-    public const int NextGoals = 3;
-
-    /// <summary>The first open goal of Earth's checklist, or null when all are met or missed.</summary>
-    public static GoalSnap? NextGoal(ColonySnapshot s) => s.Earth?.Goals.FirstOrDefault(g => g.State == GoalState.Open);
 
     /// <summary>The goal met most lately, if it was met within the last few hours (earth.json goal_news_sols): HALE-9 says it.</summary>
     public static GoalSnap? GoalNews(ColonySnapshot s, double newsSols) => s.Earth?.Goals
         .Where(g => g.State == GoalState.Met && s.Sol - g.Sol < newsSols).OrderByDescending(g => g.Sol).FirstOrDefault();
 
-    /// <summary>The words when a goal pays: the toast and HALE-9's line.</summary>
+    /// <summary>The words when a goal pays (the log, and a toast while the card has trouble to speak of).</summary>
     public static string GoalPaid(ColonySnapshot s, GoalSnap g)
-    {
-        var e = s.Earth!;
-        var next = NextGoal(s);
-        bool depot = e.Depot.Any(d => d.Left > 0 && d.Price <= e.MsHeld + 1e-9);
-        return string.Format(Inv, "Goal met: {0}. Earth pays +{1:0} {2}, {3:0} to spend{4}.{5}", g.Label, g.Pays, e.Unit, e.MsHeld,
-            depot ? " at the orbital depot (Earth tab)" : "", next != null ? $" Next: {next.Label}" : "");
-    }
+        => string.Format(Inv, "Goal met: {0}. Earth pays +{1:0} {2}, {3:0} to spend", g.Label, g.Pays, s.Earth!.Unit, s.Earth.MsHeld);
 
     /// <summary>The Earth tab's right side: the next window's manifest with Earth's word on its seats, and the fleet.</summary>
 
@@ -154,7 +138,7 @@ public static partial class Deck
     /// <summary>Which building an Earth part with a name of its own is for: the Earth tab's hover, after the line's own words. "" for the rest.</summary>
     public static string PartFor(GameData data, string item)
         => item.StartsWith("kit:", StringComparison.Ordinal) && data.Buildings.TryGetValue(item[4..], out var d) && d.Cost.EarthPart != null
-            ? $"\nThe Earth half of a {d.Name.ToLowerInvariant()}: the crew make the rest here." : "";
+            ? $"\nThe Earth half of a {Low(d.Name)}: the crew make the rest here." : "";
 
     /// <summary>Why a drop of this line cannot be bought now, or null: the toast says it and nothing is sent.</summary>
     public static string? DepotRefusal(EarthSnap e, DepotSnap d) =>
@@ -265,15 +249,17 @@ public static partial class Deck
             if (parked && (ship!.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning) is var pt && pt > tone) tone = pt;
             // far enough out it is a plan, not an alarm: who comes, when, what they need (the crew tip in the strip still counts the deaths)
             bool plan = flying && tone < Tone.Warning;
+            if (plan && !BedsDue(s, f, data, st, ship!)) { }   // there is time: its goal and the Earth tab have it
+            else
             yield return HomeOffer(s, f, data, st, livesHang: true).On(plan
-                ? new Need(string.Format(Inv, "{0} brings {1} people on sol {2:0}", f.CrowdedShip, ship!.Seats, ship.LandSol), "they need beds and air by then, and there is time to build both", tone, "crew", null) { Of = "bunks" }
+                ? new Need(string.Format(Inv, "{0} brings {1} people on sol {2:0}", f.CrowdedShip, ship!.Seats, ship.LandSol), "they need beds and air by then, and there is time to build both", tone, "crew", null) { Of = "bunks", Left = ship.LandSol - s.Sol, Key = "ship" }
                 : new Need($"{f.CrowdedShip} {when}{(worst.Length > 0 ? ": " + worst : "")}",
                 $"{detail}{f.CrowdedNote}: they need bunks and air before then",
-                tone, "crew", e.Ships.FirstOrDefault(x => x.State == ShipState.Parked && x.Label == f.CrowdedShip) is { } p ? $"ship:{p.Index}" : null) { Of = "bunks" });
+                tone, "crew", e.Ships.FirstOrDefault(x => x.State == ShipState.Parked && x.Label == f.CrowdedShip) is { } p ? $"ship:{p.Index}" : null) { Of = "bunks", Left = parked ? ship!.SuppliesLeftSols : flying ? ship!.LandSol - s.Sol : cs, Key = flying ? "ship" : "" });
         }
         foreach (var sh in e.Ships.Where(x => x.State == ShipState.Parked && x.Label != f?.CrowdedShip))   // the crowded row speaks for its own ship
             yield return HomeOffer(s, f, data, st, livesHang: true).On(new Need(string.Format(Inv, "{0} {1} in orbit, {2:0} sols of supplies", sh.Label, sh.CargoDown ? "crew waits" : "parked", sh.SuppliesLeftSols),
-                $"{(sh.CargoDown ? "the ship and its cargo are down; " : "")}{sh.Why}; {sh.Seats} crew land once they have beds, and Earth launches nothing until then", sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning, "crew", $"ship:{sh.Index}") { Of = "bunks" });
+                $"{(sh.CargoDown ? "the ship and its cargo are down; " : "")}{sh.Why}; {sh.Seats} crew land once they have beds, and Earth launches nothing until then", sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning, "crew", $"ship:{sh.Index}") { Of = "bunks", Left = sh.SuppliesLeftSols });
         if (e.ManifestSeats > 0 && f?.SeatsFor == e.ManifestSeats && !f.SeatsOk)
             yield return new Need($"{Plural(e.ManifestSeats, "seat")} held by Earth", f.SeatsWhy, Tone.Notice, "crew", null);
     }

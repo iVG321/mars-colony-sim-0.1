@@ -46,6 +46,8 @@
     "calls_home": "research",
     "airtime_note": "The lab's results and calls home share the airtime evenly when there is not enough for both",
     "construction": "industry",
+    "power_construction": "life_support",
+    "power_construction_note": "The tools at the site of a power source (a generator or a battery) and nothing else there. In the industry band an empty battery stopped the turbine that would have filled it, for a month (play findings 12-24)",
     "heating": "life_support",
     "comfort_heat": "homes",
     "cooling": "life_support",

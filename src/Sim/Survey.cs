@@ -104,6 +104,22 @@ public sealed partial class Colony
         return Math.Clamp((t - from) / Scout.SurveyTimeS, 0, 0.999);
     }
 
+    [NotSaved] double[] _hintReach = Array.Empty<double>();
+    [NotSaved] int[] _hintSeen = Array.Empty<int>();   // the fog it was worked out on
+
+    /// <summary>What a vehicle on its pad has to reach for the nearest orbital hint not yet settled (m): worked out anew when the survey map has changed.</summary>
+    double OpenHintReach(int v)
+    {
+        if (_hintReach.Length != VehicleCount) { _hintReach = new double[VehicleCount]; _hintSeen = new int[VehicleCount]; Array.Fill(_hintSeen, -1); }
+        var fog = ScoutPicture();
+        if (_hintSeen[v] != fog.Version)
+        {
+            _hintSeen[v] = fog.Version;
+            _hintReach[v] = Scout.OpenHintReach(fog.Surveyed, fog.Radar, new HashSet<int>(fog.Found.Select(f => f.Index)), _vX[v], _vY[v], M.Data.Hints.SurveyDoneShare, M.Data.Hints.SurveyRadarDoneShare);
+        }
+        return _hintReach[v];
+    }
+
     ScoutSnap ScoutPicture()
     {
         if (_scoutSnap is { } s && s.Version == _fogVersion) return s;

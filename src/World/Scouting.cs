@@ -184,6 +184,20 @@ public sealed class Scouting
         return all == 0 ? 0 : done / (double)all;
     }
 
+    /// <summary>How far a vehicle at (vx, vy) has to reach for the nearest orbital hint not yet settled, its whole circle in it (m): SurveyLoop has a loop from
+    /// that reach on. Infinity: none is left.</summary>
+    public double OpenHintReach(ulong[] surveyed, ulong[] radar, ISet<int> foundDeposits, double vx, double vy, double doneShare, double radarDoneShare)
+    {
+        double best = double.PositiveInfinity;
+        foreach (var h in Hints)
+        {
+            double reach = Math.Sqrt((h.X - vx) * (h.X - vx) + (h.Y - vy) * (h.Y - vy)) + h.RadiusM;
+            if (reach >= best || h.DepositIndex >= 0 && foundDeposits.Contains(h.DepositIndex) || HintSurveyed(surveyed, h) >= doneShare || radar.Length > 0 && HintSurveyed(radar, h) >= radarDoneShare) continue;
+            best = reach;
+        }
+        return best;
+    }
+
     /// <summary>The survey loop HALE-9's samples button and the route tool suggest for a vehicle at (vx, vy): three points round the nearest
     /// orbital hint not yet settled (its deposit found, doneShare of its circle surveyed on foot, or radarDoneShare under a radar strip),
     /// with its whole circle within reachM. Null when no hint is left in reach. Off the sim tick: called on a button press only.</summary>

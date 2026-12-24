@@ -33,7 +33,7 @@ public static partial class Deck
             string name = at.Name(kind), good = h.LeadWhy.TryGetValue(kind, out var w) ? $"{name}: {w[..1].ToLowerInvariant()}{w[1..]}" : name;
             if (lk.NeedsResearch) { if (t.Node(lk.Node) is { } n && LabTag(n, t) > 0) Add(LabPick(at, t, n, good, kind)); }
             else if (Unlock(at, at.Place(name, "", Tone.Notice, kind, "goals")) is { Press: { } p } step && p.StartsWith("place:", StringComparison.Ordinal) && data.Tech.NodeOf(p[6..]) is var k and >= 0)
-                Add(new TechPick(data.Tech.Nodes[k].Id, $"It is on the way to the {KindWord(data, kind)}", $"Place {at.Name(p[6..]).ToLowerInvariant()}", p, false, kind));
+                Add(new TechPick(data.Tech.Nodes[k].Id, $"It is on the way to the {KindWord(data, kind)}", $"Place {Low(at.Name(p[6..]))}", p, false, kind));
         }
         // nothing for the lab in that: the research a lead waits for further down, so the bench does not stand empty while the crew builds the rest
         if (!picks.Any(p => p.Research) && OnTheWay(at, t) is { } way)
@@ -65,7 +65,7 @@ public static partial class Deck
         {
             string have = $"{n.Samples} rock samples, {t.Samples} here" + (t.SamplesAboard > 0 ? $", {t.SamplesAboard} on the rover" : "");
             return t.Samples + t.SamplesAboard < n.Samples && SurveyVehicle(at.S, at.Data) is { } v
-                ? new TechPick(n.Id, $"{why}. It takes {have}", $"Send {v.Name.ToLowerInvariant()} to survey", "survey:" + v.Id, true, lead)
+                ? new TechPick(n.Id, $"{why}. It takes {have}", $"Send {Low(v.Name)} to survey", "survey:" + v.Id, true, lead)
                 : new TechPick(n.Id, why, $"It takes {have}", null, true, lead);
         }
         return t.Job != null ? new TechPick(n.Id, why, "Next, when the lab is free", null, true, lead)
@@ -98,7 +98,7 @@ public static partial class Deck
                     { Verb = p.Press!.StartsWith("lab:", StringComparison.Ordinal) ? $"Research {n.Label}{p.Verb["Research it".Length..]}" : p.Verb, Press = p.Press, Of = p.Lead != null ? "lead:" + p.Lead : null };
             yield break;
         }
-        if (s.Sol < data.Hints.LabFromSol || at.ShortNights || f is { DeathsAhead: > 0 }) yield break;
+        if (s.Sol < data.Hints.LabFromSol || at.ShortNights || DoomAhead(f)) yield break;
         var kind = data.Buildings.Values.FirstOrDefault(d => d.Buildable && d.Menu != null && d.Parts.Any(x => x.Law == "lab_bench"))?.Id;
         if (kind != null && at.Placed.GetValueOrDefault(kind) == 0 && at.KitWaits(kind))
             yield return at.Place("No science lab yet", "Its kit waits on the pad. The bigger reactor, the greenhouse and everything built here need one first", Tone.Notice, kind, "goals");

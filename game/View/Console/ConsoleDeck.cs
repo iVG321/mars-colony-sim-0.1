@@ -7,15 +7,15 @@ public sealed record DeckKey(string Id, string Label, string Letter, string Tip,
 
 /// <summary>
 /// The bottom console (the old game's HUD console, carried over): one solid machine across the bottom, a worn metal frame with rivets, grills,
-/// hazard trim and corner caps. Left shoulder: the minimap and its overlay buttons. Centre: HALE-9's one line over the selection card, or with
-/// nothing selected the tabs Colony / Needs you / Goals. Right shoulder: the hotkey grid. Nothing here grows a row per colonist or building:
+/// hazard trim and corner caps. Left shoulder: the minimap and its overlay buttons. Centre: the selection card, or with nothing selected
+/// the tabs (Colony, Goals, Build...). HALE-9 speaks on his own card (HaleCard.cs). Right shoulder: the hotkey grid. Nothing here grows a row per colonist or building:
 /// the frame redraws on a resize, the words at the HUD's refresh rate.
 /// </summary>
 public sealed partial class ConsoleDeck : Control
 {
     public event Action<string>? KeyPressed;     // a keycap's id (the grid, the card's buttons, the minimap's buttons)
-    public event Action<string>? TabPressed;     // colony, needs, goals
-    public event Action<string>? NeedPressed;    // a need row's building id
+    public event Action<string>? TabPressed;     // colony, goals, build...
+    public event Action<string>? NeedPressed;    // a row's building id
     public event Action<Vector2>? MapPressed;    // the minimap: a world x, y (north) to look at
 
     public const int Keys = 9;
@@ -24,7 +24,6 @@ public sealed partial class ConsoleDeck : Control
     readonly Shoulder _leftShoulder = new(left: true), _rightShoulder = new(left: false);
     readonly List<KeyCap> _mapKeys = new();
     readonly List<KeyCap> _keys = new();
-    readonly HaleLine _hale = new();
     readonly DeckBody _body = new();
     readonly Label _caption = new() { MouseFilter = MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Right };
     Vector2 _laidFor;
@@ -37,7 +36,6 @@ public sealed partial class ConsoleDeck : Control
     float _leftW, _rightW;
 
     public DeckBody Body => _body;
-    public HaleLine Hale => _hale;
 
     public ConsoleDeck()
     {
@@ -60,8 +58,6 @@ public sealed partial class ConsoleDeck : Control
             _mapKeys.Add(k);
             _leftShoulder.AddChild(k);
         }
-        AddChild(_hale);
-        _hale.TabPressed += t => { if (t.StartsWith("press:", StringComparison.Ordinal)) NeedPressed?.Invoke(t); else TabPressed?.Invoke(t); };
         AddChild(_body);
         _body.TabPressed += t => TabPressed?.Invoke(t);
         _body.NeedPressed += id => NeedPressed?.Invoke(id);
@@ -82,8 +78,8 @@ public sealed partial class ConsoleDeck : Control
         Relayout();
     }
 
-    /// <summary>The deck's height for a window: a fifth of it, 148 px at 720 and 182 at 900.</summary>
-    public static float HeightFor(Vector2 view) => Mathf.Clamp(Mathf.Round(view.Y * 0.2f) + 2, 148, 210);
+    /// <summary>The deck's height for a window: under a sixth of it, 132 px at 720 and 154 at 900. The rest is Mars.</summary>
+    public static float HeightFor(Vector2 view) => Mathf.Clamp(Mathf.Round(view.Y * 0.17f) + 1, 132, 186);
 
     void Relayout()
     {
@@ -92,11 +88,10 @@ public sealed partial class ConsoleDeck : Control
         _laidFor = view;
         Rise = view.Y < 800 ? 10 : 14;
         bool small = view.X < 1500;
-        float haleH = small ? 32 : 36;   // two lines: HALE-9's sentence is never cut in the middle of its point
         // the shoulders keep the deck's own height; the centre plate rises to show all of a card or a tab (to 42% of the window, 45% of a small one)
-        float baseH = HeightFor(view), chrome = 14 + haleH + 6 + 9, most = Mathf.Round(view.Y * (small ? 0.45f : 0.42f));
+        float baseH = HeightFor(view), chrome = 14 + 9, most = Mathf.Round(view.Y * (small ? 0.45f : 0.42f));
         _body.MaxH = most - chrome;
-        DeckH = Mathf.Max(baseH + 9, Mathf.Min(most, _body.WantH + chrome));
+        DeckH = Mathf.Max(baseH, Mathf.Min(most, _body.WantH + chrome));
         float shoulderH = baseH + Rise;
         float keyH = Mathf.Floor((shoulderH - 26 - 2 * 4) / 3f);
         float keyW = Mathf.Floor(keyH * (small ? 1.22f : 1.3f));
@@ -122,10 +117,8 @@ public sealed partial class ConsoleDeck : Control
         _caption.Position = new Vector2(8, shoulderH - 14);
         _caption.Size = new Vector2(_rightW - 30, 12);
         float cx = _leftW + 6, cw = view.X - _leftW - _rightW - 12;
-        _hale.Position = new Vector2(cx + 10, 14);
-        _hale.Size = new Vector2(cw - 20, haleH);
-        _body.Position = new Vector2(cx + 10, 14 + haleH + 6);
-        _body.Size = new Vector2(cw - 20, DeckH - 14 - haleH - 6 - 9);
+        _body.Position = new Vector2(cx + 10, 14);
+        _body.Size = new Vector2(cw - 20, DeckH - chrome);
         _body.Small = small;
         _body.Arrange();
         QueueRedraw();
@@ -140,9 +133,8 @@ public sealed partial class ConsoleDeck : Control
         var plate = new Rect2(cx, 0, cw, DeckH);
         MetalPaint.Plate(this, MetalPaint.Chamfer(plate, 0), MetalPaint.Steel, 2f);
         MetalPaint.Hazard(this, new Rect2(cx + 14, 2, cw - 28, 6), 9f, 0.75f);
-        var bay = new Rect2(_hale.Position.X - 5, _hale.Position.Y - 3, _hale.Size.X + 10, DeckH - _hale.Position.Y - 4);
+        var bay = new Rect2(_body.Position.X - 5, _body.Position.Y - 3, _body.Size.X + 10, DeckH - _body.Position.Y - 4);
         MetalPaint.Inset(this, bay, new Color(0.07f, 0.085f, 0.10f, 0.98f), MetalPaint.GlassEdge with { A = 0.35f }, 5f);
-        DrawLine(new Vector2(bay.Position.X + 6, _body.Position.Y - 3), new Vector2(bay.End.X - 6, _body.Position.Y - 3), new Color(1, 1, 1, 0.07f), 1f);
         for (float x = cx + 30; x < cx + cw - 20; x += 120) MetalPaint.Rivet(this, new Vector2(x, DeckH - 3), 1.8f);
     }
 
@@ -263,120 +255,3 @@ public sealed partial class KeyCap : Button
     }
 }
 
-/// <summary>
-/// HALE-9's one line on top of the centre: the lander AI's name, a dot in the tone of what it says, the line (from Advice: the most urgent
-/// need, or the forecast's all-clear), and two chips: what needs you and the goals.
-/// </summary>
-public sealed partial class HaleLine : Control
-{
-    public event Action<string>? TabPressed;
-
-    readonly Label _name = new() { Text = "HALE-9", VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore };
-    readonly Control _line = new() { MouseFilter = MouseFilterEnum.Stop };   // the sentence, on one line or two, whole in its hover
-    string _says = "", _short = "";
-    Color _sayInk = MetalPaint.Ink;
-    readonly Button _needs = new() { FocusMode = FocusModeEnum.None };
-    readonly Button _goals = new() { FocusMode = FocusModeEnum.None };
-    readonly Button _act = new() { FocusMode = FocusModeEnum.None, Visible = false };   // the hint's button: its verb, pressed as a key
-    readonly Button _lab = new() { FocusMode = FocusModeEnum.None, Visible = false };   // the lab's line: its job and time left; opens the tech map
-    string? _actPress;
-    Color _dot = MetalPaint.Green;
-
-    public HaleLine() { MouseFilter = MouseFilterEnum.Pass; }
-
-    public override void _Ready()
-    {
-        _name.AddThemeFontOverride("font", MetalPaint.Bold);
-        _name.AddThemeFontSizeOverride("font_size", 15);
-        _name.AddThemeColorOverride("font_color", MetalPaint.Teal);
-        AddChild(_name);
-        _line.Draw += DrawLineText;
-        AddChild(_line);
-        _needs.Pressed += () => TabPressed?.Invoke("needs");
-        _needs.TooltipText = "What needs you, most urgent first (N)";
-        AddChild(_needs);
-        _act.Pressed += () => { if (_actPress != null) TabPressed?.Invoke("press:" + _actPress); };
-        _act.AddThemeColorOverride("font_color", MetalPaint.Teal);
-        _act.AddThemeFontSizeOverride("font_size", 13);
-        AddChild(_act);
-        _lab.Pressed += () => TabPressed?.Invoke("press:tech");
-        _lab.TooltipText = "The science lab's job and its time left: click for the tech map (K)";
-        _lab.AddThemeFontSizeOverride("font_size", 13);
-        _lab.AddThemeColorOverride("font_color", MetalPaint.Amber);
-        AddChild(_lab);
-        _goals.Pressed += () => TabPressed?.Invoke("goals");
-        _goals.TooltipText = "Earth's goals (G)";
-        AddChild(_goals);
-        Resized += Arrange;
-    }
-
-    public void Show(string line, Tone tone, int needs, Tone needsTone, string goals, string? verb = null, string? press = null, string? lab = null)
-    {
-        bool labMoved = _lab.Visible != (lab != null) || (lab != null && _lab.Text != lab);
-        if (labMoved) { _lab.Visible = lab != null; _lab.Text = lab ?? ""; }
-        string actText = verb != null ? "▸ " + verb : "";
-        bool actMoved = _act.Text != actText || _act.Visible != (verb != null);
-        _actPress = press;
-        _act.Visible = verb != null && press != null;
-        _act.Text = actText;
-        _act.TooltipText = verb ?? "";
-        var ink = tone <= Tone.Good ? MetalPaint.InkDim : MetalPaint.Ink;
-        if (_says != line || ink != _sayInk) { _says = line; _sayInk = ink; _line.TooltipText = MetalPaint.Tip(line); _short = Brief(line); _line.QueueRedraw(); }
-        var dot = MetalPaint.ToneInk(tone, MetalPaint.Green);
-        if (dot != _dot) { _dot = dot; QueueRedraw(); }
-        string n = needs == 0 ? "Nothing needs you" : needsTone < Tone.Warning ? $"{needs} to look at" : needs == 1 ? "1 needs you" : $"{needs} need you";
-        bool moved = _needs.Text != n || _goals.Text != goals || actMoved || labMoved;
-        _needs.Text = n;
-        _needs.AddThemeColorOverride("font_color", needs == 0 ? MetalPaint.InkDim : MetalPaint.ToneInk(needsTone, MetalPaint.InkDim));
-        _goals.Text = goals;
-        if (moved) Arrange();
-    }
-
-    void Arrange()
-    {
-        float h = Size.Y, x = 0;
-        float nameW = MetalPaint.Width(MetalPaint.Bold, "HALE-9", 15) + 8;
-        _name.Position = new Vector2(x, 0);
-        _name.Size = new Vector2(nameW, h);
-        x += nameW + 16;
-        float right = Size.X;
-        foreach (var b in new[] { _goals, _lab, _needs, _act })
-        {
-            if (!b.Visible) continue;
-            float w = MetalPaint.Width(MetalPaint.Face, b.Text, 13) + 18;
-            right -= w;
-            b.Position = new Vector2(right, (h - 24) / 2);
-            b.Size = new Vector2(w, 24);
-            right -= 6;
-        }
-        _line.Position = new Vector2(x, 0);
-        _line.Size = new Vector2(Mathf.Max(0, right - x - 8), h);
-        _line.QueueRedraw();
-        QueueRedraw();
-    }
-
-    /// <summary>What the bar says of a long message: its sentences up to the first aside. The whole of it is in the hover and in Needs you.</summary>
-    static string Brief(string line)
-    {
-        int cut = line.IndexOf("; ", StringComparison.Ordinal);
-        return cut > 0 ? line[..cut] + "." : line;
-    }
-
-    void DrawLineText()
-    {
-        float w = _line.Size.X, h = _line.Size.Y;
-        int one = MetalPaint.FitSize(MetalPaint.Face, _short, 15, 14, w);
-        if (MetalPaint.Width(MetalPaint.Face, _short, one) <= w) { MetalPaint.Text(_line, MetalPaint.Face, new Vector2(0, h / 2 + one * 0.36f), _short, one, _sayInk); return; }
-        var lines = MetalPaint.Wrap(MetalPaint.Face, _short, 13, w, 2);
-        float y = lines.Count == 1 ? h / 2 + 5 : h / 2 - 3;
-        foreach (var l in lines) { MetalPaint.Text(_line, MetalPaint.Face, new Vector2(0, y), l, 13, _sayInk); y += 15; }
-    }
-
-    public override void _Draw()
-    {
-        float nameW = MetalPaint.Width(MetalPaint.Bold, "HALE-9", 15) + 8;
-        var c = new Vector2(nameW + 7, Size.Y / 2);
-        DrawCircle(c, 5.5f, _dot with { A = 0.25f });
-        DrawCircle(c, 3.5f, _dot);
-    }
-}

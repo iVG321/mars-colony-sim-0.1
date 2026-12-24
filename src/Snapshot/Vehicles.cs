@@ -93,6 +93,8 @@ public sealed record VehicleSnap(string Id, string Kind, string Name, double X, 
     public double CabinFlareShare { get; init; } = 1;
     /// <summary>Its ground radar's strip either side of its tracks (m), 0 without one.</summary>
     public double Radar { get; init; }
+    /// <summary>At home with a radar: how far it would have to reach for the nearest orbital hint nobody has settled (m), infinity with none left.</summary>
+    public double OpenHintM { get; init; } = double.PositiveInfinity;
     public double[] Route { get; init; } = Array.Empty<double>();
     public VehicleTrip Trip { get; init; }
     public bool Moving { get; init; }

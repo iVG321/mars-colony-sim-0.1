@@ -32,7 +32,7 @@ public static partial class Deck
         var by = haulers.FirstOrDefault(v => !v.KeepsToTracks || v.Waits?.Contains("no worn track", StringComparison.Ordinal) != true) ?? haulers[0];
         double cap = b.Stores.Where(x => x.Resource == "water_clean").Sum(x => x.Capacity);
         double load = data.Vehicles[by.Kind].Cargo!.Get("haul_trigger", data.VehicleRules!.Need("haul_trigger")) * Math.Min(by.CargoCapKg, cap);
-        if (waits >= load) return by.Waits ?? (by.Trip != VehicleTrip.None ? $"when the {by.Name.ToLowerInvariant()} is back" : "in the morning");
+        if (waits >= load) return by.Waits ?? (by.Trip != VehicleTrip.None ? $"when the {Low(by.Name)} is back" : "in the morning");
         return b.Pool is { Frozen: true } || kgPerSol < load / 60 ? string.Format(Inv, "when {0:0} kg waits", load) : string.Format(Inv, "in ~{0:0.0} sols", (load - waits) / kgPerSol);
     }
 

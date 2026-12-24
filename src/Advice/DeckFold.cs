@@ -79,7 +79,12 @@ public static partial class Deck
         steps.RemoveAll(x => x.Press != null && x.Press == head.Press);
         foreach (var n in all) if (n.As == "step" && n.Press == null) steps.Add(n);
         var under = all.Where(n => n.Title.Length > 0 && n.Title != head.Title && !steps.Contains(n)).Select(n => n.Press != null ? n with { Press = null, Verb = null } : n).OrderByDescending(n => n.Tone).ToList();
-        return head with { Tone = all.Count > 0 ? all.Max(n => n.Tone) : head.Tone, Steps = steps, Under = under, Follows = Counted(under, data) };
+        return head with
+        {
+            Tone = all.Count > 0 ? all.Max(n => n.Tone) : head.Tone, Steps = steps, Under = under, Follows = Counted(under, data),
+            Who = head.Who.Count > 0 ? head.Who : under.Where(n => n.Tone >= Tone.Warning).SelectMany(n => n.Who).Distinct().ToList(),
+            Left = head.Left ?? all.FirstOrDefault(n => n.Left != null)?.Left, Key = head.Key.Length > 0 ? head.Key : all.FirstOrDefault(n => n.Left != null)?.Key ?? "",
+        };
     }
 
     /// <summary>What follows from it, on one line: "3 cold rooms, 8 buildings waiting, no line to Earth" (hints.json follows).</summary>
@@ -87,7 +92,8 @@ public static partial class Deck
     {
         var words = new List<string>();
         foreach (var (key, (one, many)) in data.Hints.Follows)
-            if (under.Where(n => n.As == key).Sum(n => n.N) is > 0 and var count) words.Add(count == 1 ? one : string.Format(Inv, many, count));
+            if (under.Where(n => n.As == key).Sum(n => n.N) is > 0 and var count)
+                words.Add(count <= 2 && under.FirstOrDefault(n => n.As == key) is { Who.Count: > 0 } who ? who.Title : count == 1 ? one : string.Format(Inv, many, count));   // one or two people: by name
         // nothing to count: its titles, while they are few enough to read
         if (words.Count == 0) words.AddRange(under.Take(2).Select(n => n.Title));
         return string.Join(", ", words);
@@ -98,6 +104,9 @@ public static partial class Deck
         foreach (var (key, value) in fill) words = words.Replace("{" + key + "}", value);
         return words;
     }
+
+    /// <summary>A name inside a sentence: small letters, but for its codes ("T1 base" stays "T1 base", "Crew quarters" is "crew quarters").</summary>
+    internal static string Low(string name) => string.Join(' ', name.Split(' ').Select(x => x.Length > 1 && (char.IsDigit(x[1]) || char.IsUpper(x[1])) ? x : x.ToLowerInvariant()));
 
     /// <summary>"homes, industry and research".</summary>
     static string And(IReadOnlyList<string> x) => x.Count switch { 0 => "", 1 => x[0], _ => string.Join(", ", x.Take(x.Count - 1)) + " and " + x[^1] };
@@ -135,13 +144,21 @@ public static partial class Deck
         if (doom != null && doom.Tone >= Tone.Warning) head = head with { Doom = true };
 
         // what to do: the first row with a button; with none and trouble now, whatever more power there is to be had
-        if (doom == null && head.Press == null && !g.Any(n => n.Press != null && n.Verb != null) && (loud || stormOn))
+        bool trouble = loud || stormOn || g.Any(n => n.Tone >= Tone.Warning);
+        if (doom == null && head.Press == null && !g.Any(n => n.Press != null && n.Verb != null) && trouble)
         {
             var offer = PowerOffer(s, data, Stores(s));
-            head = offer.On(head);
+            // the way out first: the card has room for two or three lines, and why it is dark is the lesser half
+            head = head with { Detail = offer.Words.Length > 0 ? Cap(offer.Words) + ". " + Cap(head.Detail) : head.Detail, Press = offer.Press, Verb = offer.Verb };
         }
         if (storm is { Phase: StormPhase.Warned } && loud) head = head with { Detail = head.Detail + ". " + Said(w["storm_too"], ("storm", storm.Label.ToLowerInvariant()), ("when", when)) };
         var row = Bind(head, g, data);
+        // the button came from a row under it: what it is about is said with it
+        if (row.Press?.StartsWith("crewto:", StringComparison.Ordinal) == true && PowerSite(s, data) is { } half && SiteHands(s, data, half).Words is var words && !row.Detail.Contains(words, StringComparison.OrdinalIgnoreCase))
+            row = row with { Detail = $"{Cap(words)}. {Cap(row.Detail)}" };
+        // nothing to press: the site it all waits for to look at, or the Power tab, which lists what can go without
+        if (row.Press == null && trouble)
+            row = PowerSite(s, data) is { } up ? row with { BuildingId = up.Id } : row with { Press = "tab:power", Verb = w["look"] };
         // the plants wait for the sun most nights, and there is nothing to press: it is there to read, under everything that is there to do
         return quiet && row.Press == null && !bands.Contains(Why.Band("homes")) ? row with { Tone = Tone.Calm } : row;
     }
@@ -227,11 +244,11 @@ public static partial class Deck
         var rn = lk.NeedsResearch ? tm.Node(lk.Node) : null;
         var rover = rn is { Research: LabWhy.Samples } ? SurveyVehicle(s, data) : null;
         return step != null
-            ? n with { Verb = $"Place {at.Name(step).ToLowerInvariant()} (lights {tm.Node(data.Tech.Nodes[data.Tech.NodeOf(step)].Id)?.Label})", Press = "place:" + step }
+            ? n with { Verb = $"Place {Low(at.Name(step))} (lights {tm.Node(data.Tech.Nodes[data.Tech.NodeOf(step)].Id)?.Label})", Press = "place:" + step }
             : rn is { Research: LabWhy.Ok }
             ? n with { Verb = string.Format(Inv, "Research {0} in the lab ({1}{2})", rn.Label, Hours(rn.ResearchS), rn.Samples > 0 ? $", {Plural(rn.Samples, "sample")}" : ""), Press = "lab:node:" + rn.Id }
             : rover != null
-            ? n with { Verb = $"Send the {rover.Name.ToLowerInvariant()} to survey (samples for {rn!.Label})", Press = "survey:" + rover.Id }
+            ? n with { Verb = $"Send the {Low(rover.Name)} to survey (samples for {rn!.Label})", Press = "survey:" + rover.Id }
             : n with { Verb = "Tech map: " + LockShort(tm, lk), Press = "tech:" + lk.Node };
     }
 }

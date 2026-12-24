@@ -36,6 +36,10 @@ public sealed record Need(string Title, string Detail, Tone Tone, string Cell, s
     public bool Lift { get; init; }
     /// <summary>The deaths ahead: of the loudest rows HALE-9 speaks this one first, button or not.</summary>
     public bool Doom { get; init; }
+    /// <summary>It is happening this minute (a hole in the hull): of the loudest rows HALE-9 speaks of this before anything with a clock.</summary>
+    public bool Now { get; init; }
+    /// <summary>A storm or a flare, on its way or on: with nothing louder to say HALE-9 speaks of it, button or not.</summary>
+    public bool Event { get; init; }
     /// <summary>The trouble it comes from ("power", "spares", "bunks", "lead:KIND"): the rows of one trouble become one (DeckFold.cs). Null: it stands alone.</summary>
     public string? Of { get; init; }
     /// <summary>What kind of consequence it is (hints.json follows: "cold", "dark"...) and of how many; "" is not counted out loud.</summary>
@@ -48,6 +52,15 @@ public sealed record Need(string Title, string Detail, Tone Tone, string Cell, s
     /// <summary>The rows it stands for, shown when the player opens it, and the line that counts them.</summary>
     public IReadOnlyList<Need> Under { get; init; } = Array.Empty<Need>();
     public string Follows { get; init; } = "";
+    /// <summary>A step towards something far ahead on the tech map: a row only when that is the goal that counts now.</summary>
+    public bool Far { get; init; }
+    /// <summary>The goal it is also about: Earth pays for it.</summary>
+    public GoalSnap? Goal { get; init; }
+    /// <summary>The people it is about ("crew:4"), the worst off first: a click goes to them one after another.</summary>
+    public IReadOnlyList<string> Who { get; init; } = Array.Empty<string>();
+    /// <summary>A trouble with a clock: how many sols are left, and what kind it is (hale.json heads, ends and remarks: "water", "food", "battery"...).</summary>
+    public double? Left { get; init; }
+    public string Key { get; init; } = "";
 }
 
 /// <summary>One top strip cell: a small-caps label, the amount and its unit, an optional second amount, and the forecast words beside it.</summary>
@@ -213,7 +226,7 @@ public static partial class Deck
         // deaths far off read as how long everyone is safe for (the tip still counts them); near, the count and when
         double? deathAt = f is { DeathsAhead: > 0 } ? f.DeathSols ?? f.HorizonSols : null;
         bool deathNear = deathAt is { } dn && Near(dn, data);
-        string crewAux = f == null ? "" : deathNear ? $"{f.DeathsAhead} {(f.DeathsAhead == 1 ? "death" : "deaths")} {DeathWhen(s, f)}"
+        string crewAux = f == null ? "" : deathNear ? $"{(f.DeathsAhead == 1 ? "1 death" : "first death")} {DeathWhen(s, f)}"
             : deathAt is { } df ? string.Format(Inv, "safe {0:0} sols", Math.Floor(df)) : "safe";
         cells.Add(new StripCell("crew", "CREW", crew.Alive.ToString(Inv), crew.Dead > 0 ? "alive" : "", crew.Dead > 0 ? crew.Dead.ToString(Inv) : "", crew.Dead > 0 ? "dead" : "",
             crewAux, f == null ? Tone.Calm : deathNear ? LeadTone(deathAt, data) : Tone.Good, new[]
@@ -260,11 +273,17 @@ public static partial class Deck
     // ---- what needs you -----------------------------------------------------------------------------------------
 
     /// <summary>What needs the player now, most urgent first, at most <see cref="MaxNeeds"/> rows (big groups fold into one row each).</summary>
-    public static IReadOnlyList<Need> Needs(ColonySnapshot s, ForecastSnapshot? f, GameData data)
+    public static IReadOnlyList<Need> Needs(ColonySnapshot s, ForecastSnapshot? f, GameData data) => Speak(s, f, data).Needs;
+
+    /// <summary>Everything HALE-9 has to say now, from one look: the rows of what needs you, the goals as they stand, and the one card (DeckVoice.cs).</summary>
+    public static Voice Speak(ColonySnapshot s, ForecastSnapshot? f, GameData data, bool everyGoal = false)
     {
         var needs = new List<Need>();
         double hypoxia = data.Crew.Need("hypoxia_kpa"), co2Danger = data.Crew.Need("co2_danger_kpa");
-        if (s.Crew.Dead > 0) needs.Add(new Need($"{Plural(s.Crew.Dead, "colonist")} dead", "the why card of each one says where and how", Tone.Critical, "crew", null));
+        // somebody died: who, of what and where, for a sol. After that it is in the log and on the memorial, not something to be done
+        if (s.Crew.Dead > 0 && s.Colonists.Where(c => c.Death is { } x && s.Sol - x.Sol < data.Hale.DeadSaySols).OrderByDescending(c => c.Death!.Sol).ToList() is { Count: > 0 } lost)
+            needs.Add(new Need(lost.Count == 1 ? $"{lost[0].Name} is dead" : lost.Count <= 3 ? $"{And(lost.Select(c => FirstName(c.Name)).ToList())} are dead" : $"{lost.Count} people are dead",
+                $"{Cause(lost[0].Death!)}{(lost[0].Death!.Place.Length > 0 ? ", in the " + Low(lost[0].Death!.Place) : "")}", Tone.Critical, "crew", null) { Who = lost.Select(c => "crew:" + c.Index.ToString(Inv)).ToList(), Verb = "Show " + FirstName(lost[0].Name) });
         // deaths ahead: never silent, as loud as they are near, with their real cause (DeckDoom.cs); a crowded crew ship that leads to them says so
         // on its own row (a ship far out is a plan, not an alarm: Ivo, 2026-12-19)
         if (f is { DeathsAhead: > 0 } && !CrowdedExplains(f)) needs.Add(DoomNeed(s, f, data));
@@ -293,7 +312,7 @@ public static partial class Deck
             string what = v.TempK < coldHarm ? "under the cold harm line" : v.TempK > hotHarm ? "over the heat harm line" : v.TempK < coldAlarm ? "cold" : "hot";
             // a room nobody lives in and nobody is in (a new room warming up, an empty workshop) harms no one yet: a notice, not an alarm
             needs.Add(new Need(colon > 0 ? line[..colon] : line, (colon > 0 ? line[(colon + 2)..] + "; " : "") + what + (v.CrewHome && harm ? ": the crew's warmth is draining" : ""),
-                harm && v.CrewHome ? Tone.Critical : !v.CrewHome && v.Crew == 0 ? Tone.Notice : Tone.Warning, "temp", v.BuildingId) { Of = dark ? "power" : null, As = "cold" });
+                harm && v.CrewHome ? Tone.Critical : !v.CrewHome && v.Crew == 0 ? Tone.Notice : Tone.Warning, "temp", v.BuildingId) { Of = dark ? "power" : "room:" + v.BuildingId, As = "cold", Joins = !dark });
         }
         if (unpoweredMore > 0) needs.Add(new Need($"{Plural(unpoweredMore, "more room")} cold for want of power", "the coldest room's tip in the strip lists them", Tone.Notice, "temp", null) { Of = "power", As = "cold", N = unpoweredMore });
         if (tempMore > 0) needs.Add(new Need($"{Plural(tempMore, "more room")} past a temperature alarm", "the coldest room's tip in the strip lists them", Tone.Warning, "temp", null));
@@ -321,6 +340,7 @@ public static partial class Deck
             l.Add(c);
         }
         var perBuilding = new List<Need>();
+        var dry = new Dictionary<string, string>(StringComparer.Ordinal);   // a clocked stock (resources.json runs_out) that has run out, and the first building that feels it: one row for the stock, not one a valve
         var folded = new Dictionary<(string Band, CutWhy Why, bool Power), (int Count, string First, string Res)>();
         int worn = 0, off = 0, offSources = 0;
         string? firstWorn = null, firstOff = null;
@@ -328,7 +348,7 @@ public static partial class Deck
         {
             if (b.WornOut) { worn++; firstWorn ??= b.Id; continue; }
             if (b.Off) { off++; firstOff ??= b.Id; if (data.Buildings.TryGetValue(b.Kind, out var od) && od.IsPowerSource) offSources++; continue; }
-            if (b.Hole != null) continue; // a holed room has its own row (DeckTrouble.cs)
+            if (b.Hole != null || IsFilling(b)) continue; // a holed room has its own row (DeckTrouble.cs); a new one filling with air is on its way, and says so if it waits (DeckGas.cs)
             if (!cutsBy.TryGetValue(b.Id, out var cuts)) continue;
             if (b.Heat != null) cuts = cuts.Where(c => c.Part is not ("Heater (life support)" or "Heater (comfort)" or "Radiator pump")).ToList(); // a room's heat speaks by its temperature above
             if (cuts.Any(c => c.Reason == CutWhy.InputShort)) cuts = cuts.Where(c => !(c.Reason == CutWhy.InputShort && TopsUpFullCabin(s, data, b, c.Part))).ToList();
@@ -338,6 +358,7 @@ public static partial class Deck
             var main = cuts[0];
             foreach (var c in cuts) if (main.Reason == CutWhy.InputShort && c.Reason != CutWhy.InputShort) main = c;
             bool power = OfPower(main);
+            if (main.Reason is CutWhy.InputShort or CutWhy.Short && (main.Reason == CutWhy.InputShort ? main.LimitResource : main.Resource) is { } lacks && data.Resources.TryGetValue(lacks, out var lr) && lr.RunsOut.Length > 0) { dry.TryAdd(lacks, b.Id); continue; }
             // a plant that waits its turn for steel, scrap or a pair of hands is an ordinary day: its card says so, and the plan that needs it does
             if (!power && data.Hints.QuietBands.Contains(b.Band)) continue;
             if (power && b.OperateSeats > 0 && b.Care == null) { if (perBuilding.Count < 6) perBuilding.Add(new Need(b.Name, $"waits for power: {Reason(s.Labels, main.Reason, main.Band, "power")}", BandTone(main.Band), "power", b.Id) { Of = "power", As = "dark" }); }
@@ -356,8 +377,14 @@ public static partial class Deck
         else
             foreach (var ((band, why, power), (count, first, res)) in folded.OrderBy(k => Array.IndexOf(s.Bands, k.Key.Band)))
                 needs.Add(new Need($"{Plural(count, "building")} short: {Why.Band(band)}", Reason(s.Labels, why, band, res), BandTone(band), CellOf(s, res), first) { Of = power ? "power" : null, As = "dark", N = count });
+        foreach (var (res, dryAt) in dry)
+        {
+            if (f?.StockOuts.Any(o => o.Resource == res && Near(o.Sols, data)) == true) continue;   // its clock says it below
+            var row = new Need($"{data.Resources[res].Name}: none left", data.Resources[res].RunsOutThen, Tone.Warning, data.Resources[res].RunsOutCell is { Length: > 0 } dc ? dc : CellOf(s, res), dryAt);
+            needs.Add(res == "n2_bottled" ? GasOffer(s, data, Stores(s), 1).On(row) : row);
+        }
         if (worn > 0) needs.Add(new Need(worn == 1 ? $"{Name(s, firstWorn!)} broken" : $"{worn} buildings broken", "off until repaired", Tone.Warning, "spares", firstWorn));
-        if (off > 0) needs.Add(new Need(off == 1 ? $"{Name(s, firstOff!)} switched off" : $"{off} buildings switched off", "by you. Switch it on again on its card", Tone.Notice, "power", firstOff) { Of = offSources == off ? "power" : null, Joins = true });
+        if (off > 0) needs.Add(new Need(off == 1 ? $"{Name(s, firstOff!)} switched off" : $"{off} buildings switched off", "by you. Switch it on again on its card", offSources == off ? Tone.Notice : Tone.Calm, "power", firstOff) { Of = offSources == off ? "power" : null, Joins = true });
 
         // the forecast's clocks: after what is cut now
         if (f != null)
@@ -368,7 +395,7 @@ public static partial class Deck
             Tone Clock(double sols) => (Tone)Math.Min((int)Tone.Warning, (int)LeadTone(sols, data));
             bool OnShipRow(double sols) => f.CrowdedThenSols is { } ct && Math.Abs(ct - sols) < 1e-9;
             bool Show(double sols) => Near(sols, data) && !OnShipRow(sols);
-            if (f.AirSols is { } a && Show(a)) needs.Add(new Need($"Air runs out in {Sols(a)}", f.AirWhat ?? "", Clock(a), f.AirCell ?? "o2", null) { Of = "air", Joins = true });
+            if (f.AirSols is { } a && Show(a)) needs.Add(new Need($"Air runs out in {Sols(a)}", f.AirWhat ?? "", Clock(a), f.AirCell ?? "o2", null) { Of = "air", Joins = true, Left = a, Key = "air" });
             // food and water: said with what answers it as far ahead as the forecast sees (a plant takes tens of sols to pay for, bring and raise);
             // deaths of it ahead carry the button on their own row. A short forecast (a big colony's) is carried on at its own rate, ships' cargo counted
             void Supply(string cell, string res, string verb, DeathCause of)
@@ -378,13 +405,13 @@ public static partial class Deck
                 var offer = f.DeathCause == of ? new Offer(null, null, "") : SupplyOffer(s, f, data, Stores(s), res);
                 if (offer.Press != null || !carried && Near(sols, data))
                     needs.Add(offer.On(new Need($"{NameOf(InCell(s, cell), 0)} {verb} in {(carried ? "about " : "")}{Sols(sols)}",
-                        string.Format(Inv, "sol {0}{1}", SolDay(s, f.StartSol + sols), carried ? " at the present rate" : ""), Clock(sols), cell, null)));
+                        string.Format(Inv, "sol {0}{1}", SolDay(s, f.StartSol + sols), carried ? " at the present rate" : ""), Clock(sols), cell, null) { Left = sols, Key = cell }));
             }
             Supply("water", "water_clean", "runs dry", DeathCause.Thirst);
             Supply("food", "food", "runs out", DeathCause.Hunger);
             // a full battery that empties later does it in the storm on its way: say so, or it reads as wrong
             if (f.BatteryEmptySols is { } be && Near(be, data)) needs.Add(new Need(InStorm(s, f, be) is { } dusty1 ? $"The {dusty1.Label.ToLowerInvariant()} empties the battery {ClockAt(s, f, be)}" : $"Battery empty in {Sols(be)}",
-                (InStorm(s, f, be) != null ? string.Format(Inv, "it holds {0:0}% now; ", s.BatteryFrac * 100) : "") + "everything but life support goes dark first", Clock(be), "battery", null) { Of = "power" });
+                (InStorm(s, f, be) != null ? string.Format(Inv, "it holds {0:0}% now; ", s.BatteryFrac * 100) : "") + "everything but life support goes dark first", Clock(be), "battery", null) { Of = "power", Left = be, Key = "battery" });
             needs.AddRange(FloorNeeds(s, f));
             // a dug patch running out: loud inside the forecast, a quiet heads-up within twice its length (carried on at this rate)
             if (f.GroundOutSols is { } go && go <= 1e-9)
@@ -396,47 +423,34 @@ public static partial class Deck
             {
                 string what = char.ToUpperInvariant(so.What[0]) + so.What[1..];
                 Need? row = so.Sols <= 1e-9 ? new Need($"{what}: none left", so.Then, Tone.Warning, so.Cell, null)
-                    : Show(so.Sols) ? new Need($"{what} in {Sols(so.Sols)}", string.Format(Inv, "sol {0}{1}", SolDay(s, f.StartSol + so.Sols), so.Then.Length > 0 ? ": " + so.Then : ""), Clock(so.Sols), so.Cell, null) : null;
+                    : Show(so.Sols) ? new Need($"{what} in {Sols(so.Sols)}", string.Format(Inv, "sol {0}{1}", SolDay(s, f.StartSol + so.Sols), so.Then.Length > 0 ? ": " + so.Then : ""), Clock(so.Sols), so.Cell, null) { Left = so.Sols } : null;
                 if (row != null) needs.Add(so.Resource == "n2_bottled" ? GasOffer(s, data, Stores(s), 1).On(row) : row);
             }
-            if (f.TempSols is { } ts && Show(ts)) needs.Add(new Need($"{(f.TempWhat?.Contains("cold") == true ? "Cold" : "Heat")} harm in {Sols(ts)}", f.TempWhat ?? "", Clock(ts), "temp", null) { Of = f.TempWhat?.Contains("cold") == true && unpowered > 0 ? "power" : null });
+            if (f.TempSols is { } ts && Show(ts)) needs.Add(new Need($"{(f.TempWhat?.Contains("cold") == true ? "Cold" : "Heat")} harm {(ts < 0.05 ? "now" : "in " + Sols(ts))}", f.TempWhat ?? "", Clock(ts), "temp", null) { Of = f.TempWhat?.Contains("cold") == true && unpowered > 0 ? "power" : null, Key = "harm" });
             if (f.BreakSols is { } bk && Near(bk, data))
             {
                 // "CO2 scrubber rack breaks in 26.0 sols: no spares -> CO2 over the danger line sol 41"
                 needs.Add(new Need($"{f.BreakPart} breaks in {Sols(bk)}", (f.BreakNoSpares ? "no spares" : "its repair does not come in time") + BreakThen(f),
-                    f.BreakNoSpares ? (Tone)Math.Min((int)Tone.Warning, (int)LeadTone(bk, data)) : Tone.Notice, "spares", f.BreakBuildingId) { Of = f.BreakNoSpares ? "spares" : null });
+                    f.BreakNoSpares ? (Tone)Math.Min((int)Tone.Warning, (int)LeadTone(bk, data)) : Tone.Notice, "spares", f.BreakBuildingId) { Of = f.BreakNoSpares ? "spares" : null, Left = bk, Key = "break" });
             }
         }
 
-        // the crew's own needs, counted, never listed one by one
-        int lowO2 = 0, lowWater = 0, lowFood = 0, lowRest = 0, floorSleep = 0; double slowest = 1;
-        foreach (var c in s.Colonists)
-        {
-            if (!c.Alive) continue;
-            if (c.O2 < 0.5) lowO2++;
-            if (c.Water < 0.5) lowWater++;
-            if (c.Food < 0.5) lowFood++;
-            if (c.WorkSpeed < 1 - 1e-9) { lowRest++; slowest = Math.Min(slowest, c.WorkSpeed); if (!c.HasBed) floorSleep++; }
-        }
-        if (lowO2 > 0) needs.Add(new Need($"{Plural(lowO2, "colonist")} short of breath", "their O₂ is under half", Tone.Critical, "o2", null));
-        if (lowWater > 0) needs.Add(new Need($"{Plural(lowWater, "colonist")} thirsty", "their water is under half", Tone.Warning, "water", null));
-        if (lowFood > 0) needs.Add(new Need($"{Plural(lowFood, "colonist")} hungry", "their food is under half", Tone.Warning, "food", null));
-        if (lowRest > 0) needs.Add(new Need($"{Plural(lowRest, "colonist")} tired", string.Format(Inv, "they work at {0:0}% speed: {1}", slowest * 100,
-            floorSleep * 2 > lowRest ? "no bunk to sleep in" : f is { NearShortNights: > 0 } ? $"their bunks lose power on {f.NearShortNights} of the next {f.NearNights} nights" : "they are catching up on sleep"), slowest < 0.8 ? Tone.Warning : Tone.Notice, "crew", null) { Of = floorSleep * 2 <= lowRest && f is { NearShortNights: > 0 } ? "power" : null, As = "tired", N = lowRest, Joins = true });
-        int chilled = s.Colonists.Count(c => c.Alive && c.Warm < 0.75);
-        bool tooHot = chilled > 0 && s.Colonists.Where(c => c.Alive && c.Warm < 0.75).All(c => c.HomeK > hotHarm);
-        if (chilled > 0) needs.Add(new Need($"{Plural(chilled, "colonist")} {(tooHot ? "overheating" : "chilled")}", "their warmth is under three quarters: their home is past a harm line", Tone.Critical, "temp", null)
-            { Of = !tooHot && unpowered > 0 ? "power" : null, As = "chilled", N = chilled });
-
+        needs.AddRange(PeopleNeeds(s, f, data));   // by name, where they are (DeckWho.cs)
+        if (needs.Any(n => n.As == "chilled")) needs.RemoveAll(n => n.Key == "harm");   // the people it warns of are in it already, by name
         needs.AddRange(MoodNeeds(s, data));
         needs.AddRange(EarthNeeds(s, f, data));
         needs.AddRange(StormNeeds(s, f, data));
         needs.AddRange(LinkNeeds(s));
-        needs.AddRange(Hints(s, f, data));
+        var at = new Look(s, f, data);
+        var purse = NeedList(at);
+        needs.AddRange(Hints(at, purse));
         needs.AddRange(TroubleHints(s, data));
         var sorted = Fold(needs, s, f, data).OrderByDescending(n => n.Tone).ToList();   // a stable sort: same tone keeps its order
         LiftRow(sorted, data.Hints);
-        return sorted.Take(MaxNeeds).Select(Said).ToList();
+        var board = Board(at, purse, sorted, everyGoal);
+        PutGoal(sorted, board, data);
+        var rows = sorted.Take(MaxNeeds).Select(Said).ToList();
+        return new Voice(rows, CardOf(s, f, data, rows, board), board.Open);
 
         Need Said(Need n) => Unheard(n, s.Link is { Down: true }) is var u && u.Steps.Count + u.Under.Count == 0 ? u with { Detail = Sentence(u.Detail) }
             : u with { Detail = Sentence(u.Detail), Steps = u.Steps.Select(Said).ToList(), Under = u.Under.Select(Said).ToList() };
@@ -456,24 +470,6 @@ public static partial class Deck
             if (h.FullStoreUnder.Contains(rows[i].Cell) || rows[i].Press is { } pr && pr.StartsWith("place:", StringComparison.Ordinal) && h.HomeKinds.Contains(pr[6..])) to = i + 1;
         rows.Insert(to, row);
     }
-
-    /// <summary>HALE-9's one line: a warning or worse first; then a goal just met; then the most urgent need; else the forecast's
-    /// all-clear with the next goal on Earth's checklist.
-    /// The third value is the need the line speaks for (its button, if it is a hint), or null.</summary>
-    public static (string Line, Tone Tone, Need? From) Hale(IReadOnlyList<Need> needs, ForecastSnapshot? f, ColonySnapshot s, GameData data)
-    {
-        static string Say(Need n) => n.Detail.Length > 0 ? $"{n.Title}. {Sentence(n.Detail)}." : n.Title + ".";
-        // of the loudest rows, the first with a button: HALE-9 speaks for the one the player can act on
-        var top = needs.Count > 0 && needs[0].Tone >= Tone.Warning ? needs.TakeWhile(n => n.Tone == needs[0].Tone).FirstOrDefault(n => n.Doom || n.Press != null && !n.Lift) ?? needs[0]
-            : needs.Count > 0 ? needs[0] : null;
-        if (top != null && top.Tone >= Tone.Warning) return (Say(top), top.Tone, top);
-        if (GoalNews(s, data.Earth.GoalNewsSols) is { } met) return (GoalPaid(s, met), Tone.Good, null);
-        if (top != null) return (Say(top), top.Tone, top);
-        string next = NextGoal(s) is { } g ? string.Format(Inv, " Next goal: {0} ({1:0} {2}).", g.Label, g.Pays, s.Earth!.Unit) : "";
-        if (f == null) return ("Working out the days ahead." + next, Tone.Calm, null);
-        return ($"All quiet. I see no trouble in the next {f.HorizonSols:0} sols." + next, Tone.Good, null);
-    }
-
 
     // ---- the Colony tab -------------------------------------------------------------------------------------------
 
@@ -523,7 +519,7 @@ public static partial class Deck
                 string src = mt.IsKit ? "on the cargo pad" : mt.HasSource ? $"in the {Why.StoreName(b.Labels, mt.Resource)} ({mt.SourceName})" : $"none: no {Why.StoreName(b.Labels, mt.Resource)} at this site";
                 kit.Add(new DeckRow(label, string.Format(Inv, "{0:0} / {1:0} kg", mt.HaveKg, mt.NeedKg), mt.HaveKg < mt.NeedKg - 1e-6 ? Tone.Calm : Tone.Good,
                     (mt.IsKit ? "The site's store for what Earth sends, carried crate by crate from the cargo pad"
-                              : $"The site's store for its {mt.Name.ToLowerInvariant()}, made on Mars and carried from the {Why.StoreName(b.Labels, mt.Resource)}") +
+                              : $"The site's store for its {Low(mt.Name)}, made on Mars and carried from the {Why.StoreName(b.Labels, mt.Resource)}") +
                     string.Format(Inv, ". The work goes only as far as the scarcest material here lets it. {0:0} kg {1}; {2:0} kg a trip", mt.SourceKg, src, w.CrateKg)));
                 if (mt.HaveKg < mt.NeedKg - 1e-6)
                     kit.Add(new DeckRow(mt.IsKit ? "On the pad" : $"In the {Why.StoreName(b.Labels, mt.Resource)}", mt.HasSource ? string.Format(Inv, "{0:0} kg", mt.SourceKg) : "none here",

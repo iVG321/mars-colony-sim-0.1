@@ -3,7 +3,7 @@ using MarsColony.Advice;
 namespace MarsColony.View;
 
 /// <summary>
-/// The Needs you tab: what needs the player, most urgent first. A row is its title and its detail, wrapped to as many lines as they take, so
+/// The list on HALE-9's card (N): what needs the player, most urgent first. A row is its title and its detail, wrapped to as many lines as they take, so
 /// neither is ever cut; what else to do about it stands under it, step by step, and what follows from it on one line that opens (Deck: DeckFold.cs); its button, if HALE-9 has one, sits at the right end; a warning or worse has its row tinted. A short list runs over the
 /// whole width, a long one in two columns; what still does not fit is "+N more". Buttons are reused, the rows drawn by hand.
 /// </summary>
@@ -26,7 +26,7 @@ public sealed partial class NeedsList : Control
     readonly List<Row> _shown = new();
     readonly Dictionary<(string, string, string?, int, int), (List<Run>, int)> _flows = new();
     readonly Label _more = new() { MouseFilter = MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Right };
-    readonly Label _calm = new() { MouseFilter = MouseFilterEnum.Ignore, Text = "Nothing needs you right now. HALE-9 watches the rest." };
+    readonly Label _calm = new() { MouseFilter = MouseFilterEnum.Ignore, Text = "  Nothing else needs you." };
     IReadOnlyList<Need> _last = Array.Empty<Need>();
     readonly HashSet<string> _open = new(StringComparer.Ordinal);   // the troubles the player opened, by what they are about: they stay open while the rows change
 
@@ -66,8 +66,8 @@ public sealed partial class NeedsList : Control
         Show(_last);
     }
 
-    static string? IdOf(Need n) => n.Press != null && n.Verb != null ? "press:" + n.Press : n.BuildingId;
-    static string? VerbOf(Need n) => n.Press != null ? n.Verb : null;
+    static string? IdOf(Need n) => n.Press != null && n.Verb != null ? "press:" + n.Press : n.Who.Count > 0 ? "who:" + string.Join(",", n.Who.Select(w => w[5..])) : n.BuildingId;
+    static string? VerbOf(Need n) => n.Press != null || n.Who.Count > 0 ? n.Verb : null;
 
     float ChipW(string? verb) => verb == null ? 0 : MetalPaint.Width(MetalPaint.Bold, "▸ " + verb, FontSize - 1) + 18;
 

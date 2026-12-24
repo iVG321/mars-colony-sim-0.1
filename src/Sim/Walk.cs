@@ -356,8 +356,8 @@ public sealed partial class Colony
         if (_outsideHold)
             switch (_cJob[i])
             {
-                case JobBuild: if (w >= 0 && HeldOutside(f, _dBand[m.WToolDemand[w]])) return false; break;
-                case JobHaul: if (_cCarry[i] <= 0 && w >= 0 && (HeldOutside(f, _dBand[m.WToolDemand[w]]) || (_cMat[i] >= 0 && HeldOutside(m.MSource[_cMat[i]], _dBand[m.WToolDemand[w]])))) return false; break;
+                case JobBuild: if (w >= 0 && SiteHeld(f)) return false; break;
+                case JobHaul: if (_cCarry[i] <= 0 && w >= 0 && (SiteHeld(f) || (_cMat[i] >= 0 && SiteHeld(m.MSource[_cMat[i]])))) return false; break;
                 case JobOperate: if (m.BOperate[f] >= 0 && (SeatOf(i) != f || FlareHold) && HeldOutside(f, PlantBand(m.BOperate[f]))) return false; break;
                 case JobSpares: case JobRepair: if (_cTask[i] >= 0 && _cCarry[i] <= 0 && JobHeldOutside(_cTask[i])) return false; break;
             }
@@ -426,12 +426,12 @@ public sealed partial class Colony
         {
             int w = m.SiteWorkList[k];
             int band = _dBand[m.WToolDemand[w]];
-            if (band >= bestBand || HeldOutside(m.WBuilding[w], band) || m.BRide[m.WBuilding[w]]) continue;
+            if (band >= bestBand || SiteHeld(m.WBuilding[w]) || m.BRide[m.WBuilding[w]]) continue;
             if (doBuild && CanProgress(w) && _wBuilders[w] < m.WSeats[w]) { bestJob = JobBuild; bestW = w; bestBand = band; continue; }
             if (m.WDown[w] || !doHaul) continue;
             // a load of the material furthest behind that its source has and its store has room for (a full cart, or the last of it)
             int pick = HaulPick(w, -1);
-            if (pick >= 0 && HeldOutside(m.MSource[pick], band)) continue;
+            if (pick >= 0 && SiteHeld(m.MSource[pick])) continue;
             if (pick >= 0) { bestJob = JobHaul; bestW = w; bestBand = band; bestMat = pick; }
         }
         if (bestJob == JobNone || m.SiteOpStart[site + 1] > m.SiteOpStart[site])
