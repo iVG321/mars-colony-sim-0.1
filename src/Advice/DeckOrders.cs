@@ -46,11 +46,11 @@ public static partial class Deck
             bool coming = lacking.Any(m => m.Haulers + m.Waiting > 0 || m.CarriedKg > 1e-6);
             if (canBuild) return new OrderIntent(OrderVerb.Build, (w.Levelling ? $"Level the ground for {b.Name}" : $"Build {b.Name}") + who, true);
             if (canHaul) return new OrderIntent(OrderVerb.Haul, $"Carry kit to {b.Name}" + who, true);
-            if (coming) return new OrderIntent(OrderVerb.Build, $"Build {b.Name} (its kit is on the way)" + who, true);
+            if (coming) return new OrderIntent(OrderVerb.Build, $"Build {b.Name} (what it still needs is on the way)" + who, true);
             var short1 = lacking.FirstOrDefault();
             string why = short1 == null ? w.Materials.Any(m => m.Piped && m.HaveKg < m.NeedKg - 1e-6) ? "the work is done, it is filling with air" : "it has all it needs" :
-                short1.KitClaimed ? "the kit on the pad goes to an older site first" :
-                short1.IsKit ? "no kit here or on the cargo pad" :
+                short1.KitClaimed ? $"the {short1.Word} on the pad goes to an older site first" :
+                short1.IsKit ? $"no {short1.Word} here or on the cargo pad" :
                 $"no {short1.Name.ToLowerInvariant()} here or in the {short1.SourceName ?? "stores"}";
             return Refuse($"Can't build {b.Name}: {why}");
         }

@@ -89,7 +89,7 @@ public static partial class Deck
             string why = f.StormFloorBands.Count > 0 ? $"{string.Join(", ", f.StormFloorBands.Select(Why.Band))} cut at the floor through it; " : "";
             var tone = f.StormDeaths > 0 ? Tone.Critical : Tone.Warning;
             if (h.StormPlace.FirstOrDefault(KitWaits) is { } kind)
-                Add(Place(title, why + $"a {Name(kind).ToLowerInvariant()} kit waits on the pad: {(storm.Phase == StormPhase.Warned ? "build it before the storm" : "it goes up once the crew can work outside")}", tone, kind, "battery") with { Of = "power" });
+                Add(Place(title, why + $"{AKit(data, kind)} waits on the pad: {(storm.Phase == StormPhase.Warned ? "build it before the storm" : "it goes up once the crew can work outside")}", tone, kind, "battery") with { Of = "power" });
             else if (e != null && s.Sol + e.DropSols < storm.StartSol && Buyable(h.DepotPickStorm) is { } d)   // only a drop that beats the storm down
                 Add(Buy(title, why + $"a drop lands {SolClock(s, s.Sol + e.DropSols)}, before the storm", tone, d, "battery") with { Of = "power" });
         }
@@ -191,7 +191,7 @@ public static partial class Deck
                 if (def == null || (def.Place ?? def.Built) is not { } kind || placed.GetValueOrDefault(kind) >= (def.Built == kind ? def.Count : 1)) continue;
                 // something bigger makes it already (the smelter the steelworks outgrew stays gone)
                 if (def.Made is { } made && placed.Any(p => p.Value > 0 && data.Buildings.TryGetValue(p.Key, out var pd) && pd.Parts.Any(x => x.Type == PartType.Converter && x.Out.Any(o => o.Resource == made)))) continue;
-                string from = KitWaits(kind) ? (KitsWaiting(kind) > 1 ? $"{KitsWaiting(kind)} kits wait on the pad" : "its kit waits on the pad")
+                string from = KitWaits(kind) ? (KitsWaiting(kind) > 1 ? $"{Plural(KitsWaiting(kind), data.Buildings[kind].KitWord)} wait on the pad" : $"its {data.Buildings[kind].KitWord} waits on the pad")
                     : data.Buildings.TryGetValue(kind, out var bd) && bd.Cost.Local.Count > 0 && bd.Cost.KitKg <= 0 ? "built from Mars materials" : "";
                 if (data.Buildings.TryGetValue(kind, out var gd) && gd.IsHome && SinksBattery(s, f, data, kind)) continue;   // a home the nights cannot pay for waits
                 if (gd != null && !PowerFor(at, gd)) continue;   // a big plant waits for the reactor that carries it
@@ -201,7 +201,7 @@ public static partial class Deck
                     if (NoMaker(s, data, st, gd) is { } lacks)
                     {
                         if (data.Buildings.Keys.FirstOrDefault(k => Makes(data.Buildings[k], lacks) && KitWaits(k)) is not { } maker) continue;
-                        Add(Place(string.Format(Inv, "Next goal: {0} (+{1:0} {2})", g.Label, g.Pays, e.Unit), $"nothing makes {Why.Res(s.Labels, lacks)} yet; a {KindWord(data, maker)} kit waits on the pad", Tone.Notice, maker, "goals"));
+                        Add(Place(string.Format(Inv, "Next goal: {0} (+{1:0} {2})", g.Label, g.Pays, e.Unit), $"nothing makes {Why.Res(s.Labels, lacks)} yet; {AKit(data, maker)} waits on the pad", Tone.Notice, maker, "goals"));
                         break;
                     }
                 }
@@ -217,11 +217,11 @@ public static partial class Deck
             foreach (var d in e.Depot)
                 if (d.Item.StartsWith("kit:", StringComparison.Ordinal) && d.Item[4..] is var kk && KitWaits(kk) && e.Drops.Any(x => x.Down && x.Item == d.Item)
                     && !(data.Buildings[kk].IsHome && SinksBattery(s, f, data, kk)))   // a home the nights cannot pay for waits
-                    Add(Place($"{Plural(KitsWaiting(kk), Name(kk).ToLowerInvariant() + " kit")} on the pad", "a depot drop brought it: it does nothing until it is built", Tone.Notice, kk, "power"));
+                    Add(Place($"{Plural(KitsWaiting(kk), data.Buildings[kk].KitName.ToLowerInvariant())} on the pad", "a depot drop brought it: it does nothing until it is built", Tone.Notice, kk, "power"));
 
         // a power source's kit lying idle while the battery cuts anyone at night: free power
         if (!shortNights && f is { FloorHits.Count: > 0 } && PowerOffer(s, data, st) is { Press: { } pp } idle && pp.StartsWith("place:", StringComparison.Ordinal))
-            Add(new Need($"{Cap(Name(pp[6..]).ToLowerInvariant())} kit on the pad", $"the battery cuts {Why.Band(f.FloorHits[^1].Band)} at night: it does nothing until it is built", Tone.Notice, "power", null) { Press = pp, Verb = idle.Verb, Of = "power" });
+            Add(new Need($"{data.Buildings[pp[6..]].KitName} on the pad", $"the battery cuts {Why.Band(f.FloorHits[^1].Band)} at night: it does nothing until it is built", Tone.Notice, "power", null) { Press = pp, Verb = idle.Verb, Of = "power" });
 
         // an idle lab earns it: each experiment pays Earth's points once (tech.json), the best paid hour first
         if (purse.Unpaid is { Line: { } wanted } && Earns(s) is { } exp)

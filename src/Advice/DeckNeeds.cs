@@ -248,14 +248,14 @@ public static partial class Deck
                     var maker = ld.Cost.Local.Where(l => at.Has(l.Key) < l.Value && !at.Placed.Keys.Any(k => Makes(data.Buildings[k], l.Key)))
                         .Select(l => (Res: l.Key, Kg: l.Value, Kind: data.Buildings.Keys.FirstOrDefault(k => Makes(data.Buildings[k], l.Key) && at.KitWaits(k)))).FirstOrDefault(x => x.Kind != null);
                     if (maker.Kind != null)
-                        yield return at.Place($"{ld.Name}: nothing makes {Why.Res(s.Labels, maker.Res)} yet", string.Format(Inv, "it takes {0:0} kg; a {1} kit waits on the pad", maker.Kg, KindWord(data, maker.Kind)), Tone.Notice, maker.Kind, "goals");
+                        yield return at.Place($"{ld.Name}: nothing makes {Why.Res(s.Labels, maker.Res)} yet", string.Format(Inv, "it takes {0:0} kg; {1} waits on the pad", maker.Kg, AKit(data, maker.Kind)), Tone.Notice, maker.Kind, "goals");
                     if (NoMaker(s, data, st, ld) != null) continue;   // its site would wait for good, and hold up what its kit cost
                     double all = ld.Cost.Local.Sum(l => l.Value), have = ld.Cost.Local.Sum(l => Math.Min(l.Value, at.Has(l.Key)));
                     if (have < h.LeadReadyShare * all) continue;
                 }
                 if (ld.Cost.KitKg <= 0) yield return at.Place($"{ld.Name} is open", "built from Mars materials, and a good part of them lies ready", Tone.Notice, kind, "goals");
-                else if (at.KitWaits(kind)) yield return at.Place($"{ld.Name} is open", "its kit waits on the pad", Tone.Notice, kind, "goals");
-                else if (at.Buyable(new[] { "kit:" + kind }) is { } d && purse.MayBuy(purse.Wants.FirstOrDefault(w => w.Line == d)?.For ?? "leads", d.Price)) yield return at.Buy($"{ld.Name} is open", "the orbital depot sells its kit", Tone.Notice, d, "goals");
+                else if (at.KitWaits(kind)) yield return at.Place($"{ld.Name} is open", $"its {ld.KitWord} waits on the pad", Tone.Notice, kind, "goals");
+                else if (at.Buyable(new[] { "kit:" + kind }) is { } d && purse.MayBuy(purse.Wants.FirstOrDefault(w => w.Line == d)?.For ?? "leads", d.Price)) yield return at.Buy($"{ld.Name} is open", $"the orbital depot sells its {ld.KitWord}", Tone.Notice, d, "goals");
             }
         }
     }
@@ -344,7 +344,7 @@ public static partial class Deck
             {
                 if (!calm) return One(null);
                 string title = $"On the crew's minds: {ColonyCause(at.S)}", name = KindWord(at.Data, co.Kind);
-                if (co.Line == null) return One(at.Place(title, $"a {name} kit waits on the pad", Tone.Notice, co.Kind, "crew"));
+                if (co.Line == null) return One(at.Place(title, $"{AKit(at.Data, co.Kind)} waits on the pad", Tone.Notice, co.Kind, "crew"));
                 return One(DepotRefusal(at.S.Earth!, co.Line) == null && purse.MayBuy("comfort", co.Line.Price) ? at.Buy(title, $"a {name} would ease it; the depot sells the kit", Tone.Notice, co.Line, "crew") : null);
             },
         };
