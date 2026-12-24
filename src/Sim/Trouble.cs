@@ -28,7 +28,7 @@ public sealed partial class Colony
     /// <summary>A copy to run ahead: what the forecast may see. Storms of the event table stay (the first one is part of the start's plan).</summary>
     public Colony CloneAhead()
     {
-        var c = new Colony(this) { _sealed = true };
+        var c = new Colony(this, ahead: true) { _sealed = true };
         c.Plan.DropVerdicts();
         if (c.StormSecret) { c._stStartS = c._stStartS[..^1]; c._stPeak = c._stPeak[..^1]; c._stHoldS = c._stHoldS[..^1]; }
         if (M.Data.Events.Flares != null && c.FlareSecret) { c._flStartS = c._flStartS[..^1]; c._flPower = c._flPower[..^1]; }

@@ -148,8 +148,8 @@ public sealed record RouteCostSnap(bool Ok, double LengthM, double DurationS, do
     public static readonly RouteCostSnap None = new(false, 0, 0, 1, true, true, true, 0, null);
 }
 
-/// <summary>The faint tracks every vehicle left: points (x, y) every rules.track_spacing_m, oldest first. Version grows with every point.</summary>
-public sealed record TracksSnap(int Version, double[] Points);
+/// <summary>The faint tracks every vehicle left: points (x, y) every rules.track_spacing_m, oldest first, and the last sols' of them with their times. Version grows with every point.</summary>
+public sealed record TracksSnap(int Version, double[] Points, TrackMark[] Marks);
 
 /// <summary>Where a known site stands: not begun or left half done, a vehicle on its way, its driver at work, what came of it aboard, brought home.</summary>
 public enum SiteState : byte { Open, OnTheWay, Working, Aboard, Home }

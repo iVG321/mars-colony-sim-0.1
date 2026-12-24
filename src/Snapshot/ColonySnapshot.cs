@@ -724,6 +724,8 @@ public sealed class ColonySnapshot
     public RoadsSnap? Roads { get; init; }
     /// <summary>Ground trodden by boots round the base (null: nobody has been out yet).</summary>
     public FootSnap? Feet { get; init; }
+    /// <summary>How the ground looks where wheels and boots went (null: before the first tick).</summary>
+    public WornSnap? Worn { get; init; }
     public required IReadOnlyList<CutSnap> Cuts { get; init; }
     public required IReadOnlyList<StoreSnap> Stores { get; init; }
     public required IReadOnlyList<AirSnap> Air { get; init; }

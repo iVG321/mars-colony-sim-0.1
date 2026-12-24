@@ -108,7 +108,7 @@ public sealed partial class Colony
         InitHaul();
     }
 
-    void CopyVehicles(Colony o)
+    void CopyVehicles(Colony o, bool ahead)
     {
         _vKind = (string[])o._vKind.Clone(); _vId = (string[])o._vId.Clone(); _vHome = (string[])o._vHome.Clone(); _vAt = (string[])o._vAt.Clone();
         _vSite = (int[])o._vSite.Clone(); _vCharge = (double[])o._vCharge.Clone(); _vMode = (byte[])o._vMode.Clone(); _vTrip = (byte[])o._vTrip.Clone();
@@ -129,6 +129,7 @@ public sealed partial class Colony
         CopyHaul(o); CopyRiders(o);
         CopyRoads(o);
         CopyFeet(o);
+        if (!ahead) CopyWorn(o);   // a copy that runs ahead wears nothing
     }
 
     // =============================================================================================
@@ -374,6 +375,7 @@ public sealed partial class Colony
         RidersFit();
         GradeRoads(tEnd);
         FadeFeet(tEnd);
+        FadeWorn(tEnd);
         HaulStep(tEnd);
         for (int v = 0; v < nv; v++)
         {
@@ -772,9 +774,10 @@ public sealed partial class Colony
         {
             double x = k <= k1 ? p.X[k] : now.X, y = k <= k1 ? p.Y[k] : now.Y;
             Wear(v, x, y);
+            WearLookBy(v, x, y, k <= k1 ? p.H[k] : now.H);
             if ((x - _vTx[v]) * (x - _vTx[v]) + (y - _vTy[v]) * (y - _vTy[v]) >= spacing * spacing)
             {
-                Track(x, y);
+                Track(v, x, y, k <= k1 ? p.H[k] : now.H);
                 _vTx[v] = x; _vTy[v] = y;
                 if (strip > 0 && sc.Disc(_fogRadar, true, x, y, strip, c => RadarIn(c, v)) > 0) fog = true;
             }
@@ -784,10 +787,11 @@ public sealed partial class Colony
         if (fog) { _fogVersion++; if (strip > 0) { SettleHints(v, now.X, now.Y); SamplesFromStop(v, now.X, now.Y); } }
     }
 
-    void Track(double x, double y)
+    void Track(int v, double x, double y, double h)
     {
         int cap = _trackXY.Length / 2;
         if (cap == 0) return;
+        MarkTrack(v, x, y, h);
         _trackXY[_trackHead * 2] = x; _trackXY[_trackHead * 2 + 1] = y;
         _trackHead = (_trackHead + 1) % cap;
         _trackN = Math.Min(cap, _trackN + 1);
@@ -843,12 +847,12 @@ public sealed partial class Colony
     TracksSnap? TracksPicture()
     {
         if (_trackN == 0) return null;
-        if (_tracksSnap is { } s && s.Version == _trackVersion) return s;
+        if (_tracksSnap is { } s && (s.Version == _trackVersion || _time - _gwMarksS < VR.Need("look_marks_s"))) return s;
         int cap = _trackXY.Length / 2;
         var pts = new double[_trackN * 2];
         int start = _trackN < cap ? 0 : _trackHead;
         for (int k = 0; k < _trackN; k++) { int q = (start + k) % cap; pts[2 * k] = _trackXY[2 * q]; pts[2 * k + 1] = _trackXY[2 * q + 1]; }
-        return _tracksSnap = new TracksSnap(_trackVersion, pts);
+        return _tracksSnap = new TracksSnap(_trackVersion, pts, MarksPicture());
     }
 
     /// <summary>A relayout: moving legs are planned again from where each vehicle is (a new building may stand in the way); the walk of a

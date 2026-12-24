@@ -57,6 +57,7 @@ public sealed partial class Colony
     void WalkedOver(double x0, double y0, double x1, double y1, ReadOnlySpan<double> via)
     {
         if (_sealed) return;   // a forecast's copy
+        WearLookWalk(x0, y0, x1, y1, via);
         var (gx, gy, cell, n) = FootGrid();
         int last = -1;
         double ax = x0, ay = y0;
