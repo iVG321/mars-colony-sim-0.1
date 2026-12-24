@@ -16,11 +16,13 @@
     "ridge_high_m": 0.014,
     "_ridge_high_m": "Low: light buggies on dry dust, not trucks in mud.",
     "crumbs_m": 0.006,
-    "shade": 0.80,
+    "shade": 0.85,
     "_shade": "The baked shadow at the bottom of the grooves, for noon when the sun throws none: 0 none, 1 black.",
     "shade_at_m": 0.009,
     "_shade_at_m": "How deep under what lies about it a spot has to be to get all of that.",
-    "pale": 0.20,
+    "churned": 0.22,
+    "_churned": "How much darker the loose dust is that it threw up beside the print: the bright dust is off it, as wherever ground is turned. From far off this is what shows.",
+    "pale": 0.24,
     "_pale": "How much lighter the smooth pressed dust is than the loose ground."
   },
 
@@ -43,7 +45,7 @@
     "_broken": "How much of a print at full strength is gone: 0 none."
   },
 
-  "lane_dark": 0.25,
+  "lane_dark": 0.05,
   "_lane_dark": "What is left of the shade and the scuffed ground every building stands in, on these pads and their lanes (1: as round the others). It drew a dark rectangle; the marks show the use instead.",
   "keep_off_m": 0.5,
   "_keep_off_m": "No marks this near another building or a rock.",

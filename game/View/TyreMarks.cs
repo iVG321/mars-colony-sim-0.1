@@ -9,7 +9,7 @@ namespace MarsColony.View;
 /// <summary>data/marks.json, read once a colony.</summary>
 public sealed class MarkRules
 {
-    public sealed record TreadRule(double TyreM, double RidgeM, double PitchM, int Lugs, double PixelsAM, double BedM, double LugM, double RidgeHighM, double CrumbsM, double Shade, double ShadeAtM, double Pale)
+    public sealed record TreadRule(double TyreM, double RidgeM, double PitchM, int Lugs, double PixelsAM, double BedM, double LugM, double RidgeHighM, double CrumbsM, double Shade, double ShadeAtM, double Churned, double Pale)
     {
         public double WideM => TyreM + 2 * RidgeM;
         public double LongM => PitchM * Lugs;
@@ -29,7 +29,7 @@ public sealed class MarkRules
         static double D(JsonElement of, string key) => Need(of, key).GetDouble();
         static float F(JsonElement of, string key) => Need(of, key).GetSingle();
         JsonElement all = doc.RootElement, t = Need(all, "tread"), light = Need(all, "light"), worn = Need(all, "worn");
-        Tread = new(D(t, "tyre_m"), D(t, "ridge_m"), D(t, "pitch_m"), Need(t, "lugs").GetInt32(), D(t, "pixels_a_m"), D(t, "bed_deep_m"), D(t, "lug_deep_m"), D(t, "ridge_high_m"), D(t, "crumbs_m"), D(t, "shade"), D(t, "shade_at_m"), D(t, "pale"));
+        Tread = new(D(t, "tyre_m"), D(t, "ridge_m"), D(t, "pitch_m"), Need(t, "lugs").GetInt32(), D(t, "pixels_a_m"), D(t, "bed_deep_m"), D(t, "lug_deep_m"), D(t, "ridge_high_m"), D(t, "crumbs_m"), D(t, "shade"), D(t, "shade_at_m"), D(t, "churned"), D(t, "pale"));
         Relief = F(light, "relief"); Darkest = F(light, "darkest"); Brightest = F(light, "brightest");
         FreshShare = D(worn, "fresh_share"); AllAfterM = D(worn, "all_after_km") * 1000; BrokenM = F(worn, "broken_m"); Broken = F(worn, "broken");
         LaneDark = F(all, "lane_dark"); KeepOffM = D(all, "keep_off_m"); SeenM = F(all, "seen_m"); PieceM = D(all, "piece_m"); LiftM = D(all, "lift_m"); WanderM = D(all, "wander_m"); ShiftM = D(all, "shift_m");
@@ -263,7 +263,8 @@ public sealed partial class TyreMarks : Node3D
                     int p = k * one + i + j * w;
                     double sx = (High(k, i + 1, j) - High(k, i - 1, j)) / (2 * cellX), sy = (High(k, i, j + 1) - High(k, i, j - 1)) / (2 * cellY);
                     double low = Math.Clamp((mean[p] - high[p]) / t.ShadeAtM, 0, 1), off = Math.Abs((i + 0.5) * cellX - t.WideM / 2);
-                    double shade = (1 - t.Shade * low) * (1 + t.Pale * (1 - low) * (1 - Soft(half - 0.03, half + 0.02, off)));
+                    double under = 1 - Soft(half - 0.03, half + 0.02, off);   // 1 where the tyre rolled, 0 beside it
+                    double shade = (1 - t.Shade * low) * (1 + t.Pale * (1 - low) * under) * (1 - t.Churned * (1 - under));
                     px[4 * p] = B(0.5 + 0.5 * sx / SlopeMost); px[4 * p + 1] = B(0.5 + 0.5 * sy / SlopeMost); px[4 * p + 2] = B(shade / ShadeMost); px[4 * p + 3] = B(cover[p]);
                 }
         var image = Image.CreateFromData(w, h, false, Image.Format.Rgba8, px);
