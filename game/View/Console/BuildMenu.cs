@@ -384,8 +384,8 @@ public sealed partial class BuildMenu : Control
         foreach (var row in c.Costs)
         {
             Say(MetalPaint.Face, new Vector2(x, y), row.Left, 13, MetalPaint.InkDim);
-            // a long one runs on to a second line, so nothing is lost beside the picture
-            foreach (var right in MetalPaint.Wrap(MetalPaint.Bold, row.Right, 13, room - MetalPaint.Width(MetalPaint.Face, row.Left, 13) - 10, 2))
+            // a long one runs on to a second line (a number stays with its unit), so nothing is lost beside the picture
+            foreach (var right in MetalPaint.Wrap(MetalPaint.Bold, System.Text.RegularExpressions.Regex.Replace(row.Right, @"(\d) (?=(m|h|kg|kW)\b)", "$1\u00a0"), 13, room - MetalPaint.Width(MetalPaint.Face, row.Left, 13) - 10, 2))
             {
                 Say(MetalPaint.Bold, new Vector2(x + room - MetalPaint.Width(MetalPaint.Bold, right, 13), y), right, 13, MetalPaint.ToneInk(row.Tone, MetalPaint.Ink));
                 y += 16;
