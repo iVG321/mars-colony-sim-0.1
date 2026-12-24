@@ -34,6 +34,35 @@ public sealed partial class CameraRig : Node3D
     public bool Frozen;
     /// <summary>Where the camera follows (world), or null. Panning lets go.</summary>
     public Func<Vector3?>? Follow;
+    /// <summary>The map in scene metres (x, z): the spot looked at stays on it (data/camera.json). Empty: no limit.</summary>
+    Rect2 _map;
+    float _margin, _give, _return, _insetFrom, _inset;
+    public void Keep(Rect2 map, string dataDir)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(dataDir, "camera.json")));
+        float F(string key) => doc.RootElement.GetProperty(key).GetProperty("value").GetSingle();
+        (_margin, _give, _return) = (F("pan_margin_m"), F("pan_give_m"), F("pan_return_per_s"));
+        (_insetFrom, _inset) = (F("pan_inset_from_m"), F("pan_inset_per_m"));
+        _map = map;
+    }
+
+    /// <summary>The further out, the further from the map's edge the spot looked at stays (all the way out: the middle), so
+    /// the land past the edge never fills the screen. Past the limit the focus gives a little and springs back; keys, drag,
+    /// wheel, minimap and follow all end up here.</summary>
+    void HoldOnMap(float dt)
+    {
+        if (!_map.HasArea()) return;
+        float inset = Mathf.Max(0, ViewDistance - _insetFrom) * _inset;
+        float Held(float v, float lo, float hi)
+        {
+            float mid = (lo + hi) / 2, half = Mathf.Max(0, (hi - lo) / 2 - inset);
+            float edge = Mathf.Clamp(v, mid - half, mid + half), over = Mathf.Clamp(v - edge, -_give, _give);
+            return edge + over * Mathf.Exp(-_return * dt);
+        }
+        Focus.X = Held(Focus.X, _map.Position.X - _margin, _map.End.X + _margin);
+        Focus.Z = Held(Focus.Z, _map.Position.Y - _margin, _map.End.Y + _margin);
+    }
+
     float _wantDistance = 55f;
     /// <summary>The ground's height at a scene point (x, z): the focus rides on it, eased, and the lens never goes under it.</summary>
     public Func<float, float, float>? Ground;
@@ -43,7 +72,7 @@ public sealed partial class CameraRig : Node3D
 
     public override void _Ready()
     {
-        Camera = new Camera3D { Fov = FreeFovDeg, Near = 0.1f, Far = 9000f };
+        Camera = new Camera3D { Fov = FreeFovDeg, Near = 0.1f, Far = 30000f };
         AddChild(Camera);
         Place();
     }
@@ -122,6 +151,7 @@ public sealed partial class CameraRig : Node3D
             if (_zoomToward && Follow == null) Focus += (_zoomAt - Focus) * (1 - Distance / before);
         }
         if (Follow?.Invoke() is { } f) Focus = Focus.Lerp(new Vector3(f.X, 0, f.Z), 1 - Mathf.Exp(-6f * dt));
+        HoldOnMap(dt);
         Place(dt);
     }
 

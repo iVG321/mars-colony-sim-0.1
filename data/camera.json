@@ -1,0 +1,8 @@
+{
+  "_about": "How far the camera may go (Ivo, 2026-12-24: \"its allowing me infinite pan\"). View only. The spot the camera looks at stays inside the map plus pan_margin_m, further in the further out you zoom; pushed past, it gives by up to pan_give_m and springs back.",
+  "pan_margin_m": { "value": 0, "unit": "m", "status": "lever", "note": "Past the map's edge. 0: the edge itself" },
+  "pan_inset_from_m": { "value": 100, "unit": "m", "status": "lever", "note": "Zoomed closer than this (ground-width distance, the free lens's metres) the spot can go right to the edge" },
+  "pan_inset_per_m": { "value": 1.3, "unit": "1", "status": "lever", "note": "Each metre of zoom past that keeps the spot this far further in from the edge; all the way out it stays in the middle" },
+  "pan_give_m": { "value": 120, "unit": "m", "status": "lever", "note": "The soft stop: how far a held key or drag carries past the limit before it holds" },
+  "pan_return_per_s": { "value": 8, "unit": "1/s", "status": "lever", "note": "How quickly it springs back" }
+}

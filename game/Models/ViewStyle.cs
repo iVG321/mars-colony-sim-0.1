@@ -115,6 +115,7 @@ public static class ViewStyle
     public const float TerrainBoxHalfHeightM = 80f;
     public const float TerrainSkirtM = 400f;
     public const float TerrainRingM = 4 * TerrainSkirtM;
+    public const float TerrainFarM = 8 * TerrainRingM;   // the plain goes on to here, so a low view meets a horizon, not the end of the world
     public const float TerrainSkirtFade = 0.35f;
     public const float TerrainRingCellM = 100f;
     public static readonly Color TerrainCraterFloor = new(0.40f, 0.22f, 0.14f); // darker dust in crater floors

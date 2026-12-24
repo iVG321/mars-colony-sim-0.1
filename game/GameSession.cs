@@ -368,6 +368,8 @@ public partial class GameSession : Node3D
         }
         if (args.TryGetValue("thumb", out var thumbKind)) _thumbOnly = ShowThumb(thumbKind);
         _rig.MaxDistance = Mathf.Max(2500f, Mathf.Max(_rect.Size.X, _rect.Size.Y) * 2);
+        var map = _host.World;
+        _rig.Keep(new Rect2((float)map.X0, (float)-map.Y1, (float)map.WidthM, (float)map.DepthM), MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://")));
         _marker = Marker(new Color(1f, 0.85f, 0.3f));
         AddChild(_marker);
         _marks = new SelectionMarks();
