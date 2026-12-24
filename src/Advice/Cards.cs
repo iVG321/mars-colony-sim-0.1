@@ -30,6 +30,7 @@ public static class Cards
         foreach (var st in b.Stores)
             lines.Add(st.Resource == "power"
                 ? string.Format(Inv, "Holds {0:0.0} of {1:0} kWh ({2:0}%)", st.Level / 3.6e6, st.Capacity / 3.6e6, st.Capacity > 0 ? st.Level / st.Capacity * 100 : 0)
+                : double.IsPositiveInfinity(st.Capacity) ? string.Format(Inv, "Holds {0:0.0} kg {1}", st.Level, Why.Res(s.Labels, st.Resource))
                 : string.Format(Inv, "Holds {0:0.0} of {1:0} kg {2}", st.Level, st.Capacity, Why.Res(s.Labels, st.Resource)));
         if (b.Flows.Count == 0 && b.Stores.Count == 0 && !b.Off) lines.Add("Nothing flowing this tick");
         if (b.Heat is { } v)
