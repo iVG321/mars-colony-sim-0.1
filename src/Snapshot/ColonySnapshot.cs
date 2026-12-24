@@ -624,7 +624,11 @@ public sealed record FlareSnap(FlarePhase Phase, int Number, double Power, doubl
 /// <summary>A dust storm of the event table: its clock in sols (warning, start, peak from and to, end), its peak and present insolation
 /// (the share of clear-sky sunlight that reaches the ground), and whether outside work holds now.</summary>
 public sealed record StormSnap(string Label, StormPhase Phase, double WarnSol, double StartSol, double PeakSol, double PeakEndSol, double EndSol,
-    double PeakInsolation, double Insolation, bool OutsideHold);
+    double PeakInsolation, double Insolation, bool OutsideHold)
+{
+    /// <summary>It brings more wind than clear air has.</summary>
+    public bool MoreWind { get; init; }
+}
 /// <summary>A line of the orbital supply depot: what is left, the price of one drop, what one drop carries, and the next ship that
 /// leaves more of it there (its sol, how many; -1 when none on its way does).</summary>
 public sealed record DepotSnap(string Item, string Label, int Left, double Price, double Kg, string? Resource)
