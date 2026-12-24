@@ -189,7 +189,7 @@ public sealed partial class Hud : CanvasLayer
             else if (b.Work == null)
             {
                 levers.Add(Deck.RoomLever(b) is { } rl ? new DeckKey("switch", rl.Label, "X", rl.Tip, rl.Can) : sel.SwitchedOn is { } on ? new DeckKey("switch", on ? "Switch off" : "Switch on", "X", on ? "Switch it off: its parts stop asking" : "Switch it back on") : null);
-                var (tip, can) = Deck.DismantleLever(s, b);
+                var (tip, can) = Deck.DismantleLever(s, b, _data);
                 levers.Add(new DeckKey("remove", "Dismantle", "Del", tip, can));
             }
             else levers.Add(null);
@@ -334,6 +334,12 @@ public sealed partial class Hud : CanvasLayer
         {
             if (def.Menu == null || !def.Buildable || def.BendOf != null) continue;   // a bend is laid with the straight passage in hand
             var cost = def.Cost;
+            if (def.Marked)
+            {
+                chips.Add(new BuildChip(def.Id, def.Name, def.Menu, Thumb(def), BuildState.Ready, "Free", "Mark it where you want it. No kit, no work: it is there at once.", def.Blurb,
+                    new List<DeckRow> { new("Cost", "nothing", Tone.Good), new("Ground", $"{def.FootprintW:0.#} × {def.FootprintD:0.#} m") }, hint == "place:" + def.Id, 0, false));
+                continue;
+            }
             bool needsKit = cost.KitKg > 0;
             double kg = held.GetValueOrDefault("kit_" + def.Id);
             int kits = needsKit ? (int)Math.Floor(kg / cost.KitKg + 1e-9) : 0;
