@@ -50,6 +50,7 @@ public sealed class Machines
         public Drive By;
         public string[] While = Array.Empty<string>();
         public float StartS, StopS, CycleS;
+        public float MostTurn;   // the fastest of its parts, in turns for each of the group's
         public readonly Dictionary<string, PartRule> Parts = new(StringComparer.Ordinal);
         public readonly List<Fx> Sprays = new();
     }
@@ -87,7 +88,7 @@ public sealed class Machines
                 double w = 0;
                 foreach (var f in b.Flows) if (f.Resource == "power" && f.PerS > 0) w += f.PerS;
                 if (w < 1 || sweptM <= 0) return 0;
-                return Mathf.Min(_mostTurnsS, _tipMs * Mathf.Pow((float)w / (Mathf.Pi * sweptM * sweptM), 1 / 3f) / (Mathf.Tau * sweptM));
+                return Mathf.Min(_mostTurnsS / g.MostTurn, _tipMs * Mathf.Pow((float)w / (Mathf.Pi * sweptM * sweptM), 1 / 3f) / (Mathf.Tau * sweptM));
             default:
                 double run = 0;
                 foreach (var p in b.Parts) if (g.While.Length == 0 || Array.IndexOf(g.While, p.Name) >= 0) run = Math.Max(run, p.Run);
@@ -244,7 +245,7 @@ public sealed class Machines
             var r = new PartRule();
             foreach (var c in p.Value.EnumerateObject())
             {
-                if (c.Name == "turn") { r.Turn = Vec(c.Value); continue; }
+                if (c.Name == "turn") { r.Turn = Vec(c.Value); g.MostTurn = Mathf.Max(g.MostTurn, r.Turn.Length()); continue; }
                 var k = KeysOf(c.Value) ?? throw Bad($"{p.Name}'s {c.Name} needs keys at rising shares");
                 if (g.CycleS <= 0) throw Bad($"{p.Name} has keys but its group no cycle_s");
                 switch (c.Name)

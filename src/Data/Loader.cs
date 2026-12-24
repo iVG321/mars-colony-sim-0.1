@@ -588,7 +588,7 @@ public static partial class Loader
         {
             BusySols = Val("busy_sols").GetDouble(), WorkHPerSol = Val("work_h_per_sol").GetDouble(), BedsMarginSols = Val("beds_margin_sols").GetDouble(), BedsPowerSols = Val("beds_power_sols").GetDouble(),
             RowAheadSols = Val("row_ahead_sols").GetDouble(), UnwellLevel = Val("unwell_level").GetDouble(), ChillRedLevel = Val("chill_red_level").GetDouble(), DeadSaySols = Val("dead_say_sols").GetDouble(), NewsSols = Val("news_sols").GetDouble(), GoalsAhead = (int)Val("goals_ahead").GetDouble(),
-            Card = Words("card", "goal", "going", "wait", "sky", "warning", "critical", "news", "calm", "notice", "crew_on_it", "first", "first_made", "beds_wait", "takes", "then", "goal_is", "to_spend", "smaller_one", "smaller_many", "more_one", "more_many", "close", "today", "built", "whole", "go", "nothing", "left", "by", "battery", "lands", "power_first"),
+            Card = Words("card", "goal", "going", "wait", "sky", "warning", "critical", "news", "calm", "notice", "crew_on_it", "first", "first_made", "beds_wait", "takes", "then", "goal_is", "to_spend", "smaller_one", "smaller_many", "more_one", "more_many", "close", "today", "built", "whole", "go", "nothing", "left", "by", "battery", "lands", "power_first", "storm_wind"),
             Calm = Val("calm").EnumerateArray().Select(x => x.GetString()!).ToList(),
             Heads = Words("heads"), Ends = Words("ends"), Remarks = Words("remarks"), Goals = Words("goals"),
             People = Words("people", new[] { "cold", "hot", "breath", "thirst", "hunger", "tired" }.SelectMany(k => new[] { k + "_one", k + "_two", k + "_many" })
@@ -684,8 +684,10 @@ public static partial class Loader
                 double a = w[0].GetDouble() * sol, b = w[1].GetDouble() * sol;
                 double peak = V(e, "peak_insolation");
                 if (b < a || peak < 0 || peak > 1) throw new DataException($"events.json storm {Str(e, "id")}: start_sol runs backwards or peak_insolation is outside 0-1");
+                double wind = V(e, "peak_wind");
+                if (wind < 1) throw new DataException($"events.json storm {Str(e, "id")}: peak_wind is 1 (it brings no wind) or more");
                 storms.Add(new StormDef(Str(e, "id"), Str(e, "label"), a, b, V(e, "warn_sols") * sol, V(e, "ramp_sols") * sol, V(e, "hold_sols") * sol, V(e, "decay_sols") * sol,
-                    peak, V(e, "outside_hold_below"), V(e, "panel_dust_gain")));
+                    peak, V(e, "outside_hold_below"), V(e, "panel_dust_gain"), wind));
             }
         (double Lo, double Hi) Range(JsonElement e, string k)
         {

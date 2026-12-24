@@ -7,7 +7,7 @@
   "stands_below": { "value": 0.02, "unit": "1", "status": "lever", "note": "A converter running under this share counts as standing still" },
   "slowest": { "value": 0.35, "unit": "1", "status": "lever", "note": "A machine on a small share of its power still moves at least this fast: slower looks broken" },
   "tip_m_s": { "value": 32, "unit": "m/s", "status": "derived", "note": "A rotor's tip speed at 1 W per m2 it sweeps; it grows with the cube root of that, as the wind does. From a tip five times as fast as the wind (the old game's RotorTipSpeedRatio), 0.02 kg/m3 of air and a power coefficient near 0.38" },
-  "most_turns_s": { "value": 0.8, "unit": "1/s", "status": "lever", "note": "No rotor turns faster on screen: quicker flickers" },
+  "most_turns_s": { "value": 0.9, "unit": "1/s", "status": "lever", "note": "No rotor turns faster on screen: quicker flickers. Just over what the tall turbine does on a stormy night (0.86), so all of them show the wind rise" },
 
   "airlock": {
     "_note": "A trip out through a suitport, as shares of the sim's own cycle; for the door and the cover coming in is the same backwards. step_out: from the ring down to the pad. turn_round, step_back: coming in they turn their back to the ring and take a few careful steps back to it (motions.json, careful), then stand still. spread: those who start together start up to this much apart.",
