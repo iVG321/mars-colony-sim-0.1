@@ -19,7 +19,8 @@ public sealed partial class SoilLayer : Node3D
     }
     readonly Dictionary<string, Kind> _kinds = new(StringComparer.Ordinal);
     BuildingLayer? _buildings;
-    int _layout = -1;
+    readonly List<(int Building, bool Sown)> _all = new();   // everything with beds, a building site or not
+    int _layout = -1, _count;
     static Shader? _shader;
 
     const float LeavesToM = 40;   // from here on a leaflet is under two pixels: a few big leaves do for a plant
@@ -37,7 +38,7 @@ public sealed partial class SoilLayer : Node3D
     public void Apply(ColonySnapshot s, GameData data, BuildingLayer buildings)
     {
         _buildings = buildings;
-        if (s.LayoutVersion != _layout) { _layout = s.LayoutVersion; Build(s, data); }
+        if (Stale(s)) Build(s, data);
         foreach (var kind in _kinds.Values)
             for (int k = 0; k < kind.Buildings.Count; k++)
             {
@@ -56,14 +57,26 @@ public sealed partial class SoilLayer : Node3D
         foreach (var kind in _kinds.Values) { foreach (var crop in kind.Crop) crop.See(); kind.Soil?.See(); }
     }
 
+    /// <summary>A new layout, or work begun on one of them: taking it down does not move the layout (BuildingLayer.NeedsBuild).</summary>
+    bool Stale(ColonySnapshot s)
+    {
+        if (s.LayoutVersion != _layout || s.Buildings.Count != _count) return true;
+        foreach (var (i, sown) in _all) if (sown != (s.Buildings[i].Work == null)) return true;
+        return false;
+    }
+
     void Build(ColonySnapshot s, GameData data)
     {
+        _layout = s.LayoutVersion; _count = s.Buildings.Count;
+        _all.Clear();
         foreach (var c in GetChildren()) c.QueueFree();
         _kinds.Clear();
         for (int i = 0; i < s.Buildings.Count; i++)
         {
             var b = s.Buildings[i];
-            if (b.Work != null || !Models.Models.HasBeds(data.Buildings[b.Kind].Model)) continue;   // nothing is sown on a building site
+            if (!Models.Models.HasBeds(data.Buildings[b.Kind].Model)) continue;
+            _all.Add((i, b.Work == null));
+            if (b.Work != null) continue;   // nothing is sown on a building site
             if (!_kinds.TryGetValue(b.Kind, out var kind)) _kinds[b.Kind] = kind = new Kind();
             kind.Buildings.Add(i);
         }
