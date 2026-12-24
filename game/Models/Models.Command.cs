@@ -22,6 +22,7 @@ public static partial class Models
         if (tier == 1)   // the first base is cut open where the camera looks in, not at waist height (Models.Room.cs)
         {
             p.Box(w - 0.4f, 0.02f, d - 0.4f, 0, 0.012f, 0, ViewStyle.HullFrame);   // under the deck: a building always has a body
+            p.PortWalls(w, d, KitParts.Layers.Roof);   // its hatches and corner posts, with the roof on
             p.CommandHull(w, d, h, 1);
             p.Cut = FirstBase(p, w, d, h);
             return;

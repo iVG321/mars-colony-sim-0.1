@@ -253,7 +253,16 @@ public static partial class Models
             var keep = Layer;
             Layer = Layers.Inside;
             Box(w - 2 * t + 0.03f, KitFloorM, d - 2 * t + 0.03f, 0, KitFloorM / 2, 0, floor);   // its edge under the walls
-            Layer = Layers.Body;
+            PortWalls(w, d, Layers.Body, sideDoors);
+            Layer = keep;
+        }
+
+        /// <summary>The four sides of a room at waist height, and the round hatch in each that has a way out. They stand inside the hull too, where the hatches and the corner posts show.</summary>
+        public void PortWalls(float w, float d, Layers on, bool sideDoors = true)
+        {
+            const float t = KitWallT;
+            var keep = Layer;
+            Layer = on;
             Face(w, -d / 2 + t / 2, alongX: true, sideDoors);
             Face(w, d / 2 - t / 2, alongX: true, sideDoors);
             Face(d - 2 * t, -w / 2 + t / 2, alongX: false);
