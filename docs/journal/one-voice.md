@@ -67,6 +67,6 @@ The bot that obeys the card played the tight start and sat with an empty battery
    what can go without. Not offered: switching off the lab. Tried in the crisis, it saved nothing: the lab is cut already, and its heating stays on.
 3. **The storm.** `Need.Event`: a storm or a flare, from its warning to its end, has the card before any quiet line, and stands under the button when there
    is something to press. In a quiet stretch the card shows the current goal and how far it is; the calm lines are left for when no goal is near.
-   Mornings from sol 11 to 29 that said "Quiet", three maps: 17, 15 and 11 of 19 before, none now.
+   Mornings from sol 9 to 30 that said "Quiet", seeds 20261220, 7 and 2 of the normal start: 17, 15 and 11 of 22 before, none now.
 
 Still there: on the tight start the battery is empty for two nights around sol 23, when the crew quarters warm up after the storm (main has the same).
