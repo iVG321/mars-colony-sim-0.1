@@ -11,6 +11,8 @@ public sealed partial class NeedsList : Control
 {
     public event Action<string>? NeedPressed;
     public bool Small { get; set; }
+    /// <summary>Always one column over the whole width: for a list that is narrow already.</summary>
+    public bool OneColumn { get; set; }
     const int Pool = 48, MostLines = 4;
     const float ColGap = 20, Pad = 3, RowGap = 3, TextX = 18, Indent = 18;
 
@@ -144,7 +146,7 @@ public sealed partial class NeedsList : Control
     {
         var lines = Lines(needs);
         var one = lines.Select(n => Flow(n, width)).ToList();
-        return Fits(one, 1, height) ? (one, 1) : (lines.Select(n => Flow(n, (width - ColGap) / 2)).ToList(), 2);
+        return OneColumn || Fits(one, 1, height) ? (one, 1) : (lines.Select(n => Flow(n, (width - ColGap) / 2)).ToList(), 2);
     }
 
     /// <summary>The least height, up to <paramref name="most"/>, that shows every row whole at this width.</summary>

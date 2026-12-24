@@ -177,6 +177,11 @@ public static class Program
             }
             else if (press.StartsWith("depot:", StringComparison.Ordinal)) host.Order(new DepotOrder(press[6..]));
             else if (press.StartsWith("switch:", StringComparison.Ordinal)) host.Order(new SwitchOrder(press[7..], s.Buildings.First(b => b.Id == press[7..]).Off));
+            else if (press.StartsWith("room:", StringComparison.Ordinal))
+            {
+                var room = s.Buildings.First(b => b.Id == press[5..]);
+                host.Order(new StoreRoomOrder(room.Id, room.Room?.Stage is RoomStage.InUse or RoomStage.Opening));
+            }
             else if (press.StartsWith("site:", StringComparison.Ordinal))
             {
                 var site = s.Sites.First(x => x.Id == press[5..]);

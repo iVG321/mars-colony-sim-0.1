@@ -30,6 +30,7 @@ public sealed partial class DeckBody : Control
     readonly DeckColumns _manifest = new();
     readonly WorkGrid _jobs = new();
     readonly StaffList _staff = new();
+    readonly PowerPanel _power = new();
     readonly DeckColumns _columns = new();
     readonly SelectionHead _head = new();
     readonly Label _why = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart, MaxLinesVisible = 2, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Stop };
@@ -67,6 +68,9 @@ public sealed partial class DeckBody : Control
         _jobs.Pressed += id => KeyPressed?.Invoke(id);
         AddChild(_staff);
         _staff.Pressed += id => KeyPressed?.Invoke(id);
+        AddChild(_power);
+        _power.Picked += id => NeedPressed?.Invoke(id);
+        _power.KeyPressed += id => KeyPressed?.Invoke(id);
         AddChild(_columns);
         _columns.Picked += id => NeedPressed?.Invoke(id);
         _columns.KeyPressed += id => KeyPressed?.Invoke(id);
@@ -131,7 +135,11 @@ public sealed partial class DeckBody : Control
         _staff.Visible = _nothing && _tab == "workers";
         _staff.Position = new Vector2(0, top);
         _staff.Size = new Vector2(w, h - top);
-        _columns.Visible = !_needs.Visible && !_build.Visible && !earth && !_jobs.Visible && !_staff.Visible;
+        _power.Visible = _nothing && _tab == "power";
+        _power.Small = Small;
+        _power.Position = new Vector2(0, top);
+        _power.Size = new Vector2(w, h - top);
+        _columns.Visible = !_power.Visible && !_needs.Visible && !_build.Visible && !earth && !_jobs.Visible && !_staff.Visible;
         float cx = _nothing ? 0 : headW + 16;
         float whyH = _nothing ? 0 : _whyH;
         _why.Visible = !_nothing;
@@ -161,7 +169,7 @@ public sealed partial class DeckBody : Control
     }
 
     public void ShowNothing(IReadOnlyList<Need> needs, IReadOnlyList<DeckColumn> colony, IReadOnlyList<DeckColumn> goals, IReadOnlyList<BuildChip> build,
-        IReadOnlyList<ManifestChip> catalogue, IReadOnlyList<DeckColumn> manifest, PlacingNow? placing, IReadOnlyList<JobRow> jobs, IReadOnlyList<WorkRow> work, (string, Tone) hands, string? overHint = null)
+        IReadOnlyList<ManifestChip> catalogue, IReadOnlyList<DeckColumn> manifest, PlacingNow? placing, IReadOnlyList<JobRow> jobs, IReadOnlyList<WorkRow> work, (string, Tone) hands, string? overHint = null, PowerCard? power = null)
     {
         if (!_nothing) { _nothing = true; Arrange(); }
         TabLabels(needs.Count, true);
@@ -176,7 +184,7 @@ public sealed partial class DeckBody : Control
             "goals" => "What Earth pays for. Each goal pays once.",
             "earth" => "Click buys. On the next launch, right click takes one off.",
             "build" => placing != null ? "" : "Click one, then click the ground. The crew do the rest.",
-            "power" => "When power runs short, the left goes first. Click a building to move it.",
+            "power" => "Click a building for its card: there it moves up or down.",
             "workers" => "Set how many work where. The colony picks who, and they stay.",
             "log" => "What happened here, newest first. A line with a photo opens it.",
             "jobs" => "Click a word to change it. Click a heading to change everyone.",
@@ -188,6 +196,7 @@ public sealed partial class DeckBody : Control
         else if (_tab == "earth") { _catalogue.Show(catalogue); _manifest.Show(manifest); }
         else if (_tab == "jobs") _jobs.Show(jobs);
         else if (_tab == "workers") _staff.Show(work, hands);
+        else if (_tab == "power" && power != null) _power.Show(power);
         else _columns.Show(_tab == "goals" ? goals : colony);
         float room = MaxH - tabTop, want = _tab switch
         {
@@ -197,7 +206,8 @@ public sealed partial class DeckBody : Control
             "jobs" => _jobs.WantFor(jobs.Count),
             "workers" => _staff.WantFor(work.Count),
             "goals" => _columns.WantFor(goals, w),
-            "power" or "log" => _columns.WantFor(colony, w),
+            "power" => power != null ? _power.WantFor(power, w, room) : 0,
+            "log" => _columns.WantFor(colony, w),
             _ => Small ? _columns.WantFor(new[] { new DeckColumn("", Enumerable.Repeat(new DeckRow("x", "0"), 4).ToList()) }, w) : 0,   // a small window: four rows of the colony, not three
         };
         want = want <= 0 ? 0 : Math.Min(want, room) + tabTop;
