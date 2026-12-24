@@ -299,7 +299,7 @@ public sealed partial class BuildingLayer : Node3D
                 }
                 bool powered = !stopped && b.PowerW > 1;
                 // its lights: none without power, a third while nobody is up inside, all of them with people about (the shader dims them by day)
-                float r = stopped ? 0f : !powered ? 0.12f : !b.Indoor || _awake.Contains(b.Id) ? 1f : 0.32f;
+                float r = stopped ? 0f : !powered ? 0.12f : _awake.Contains(b.Id) ? 1f : GrowLight(b) is { } grow ? 0.12f + 0.88f * grow : !b.Indoor ? 1f : 0.32f;
                 if (set.Docked.Length > 0) s_roomLight[b.Id] = 1 + Mathf.RoundToInt(r * 15);
                 int o = k * 4;
                 float rise = Rise(b);
@@ -315,6 +315,16 @@ public sealed partial class BuildingLayer : Node3D
                 for (int k = 0; k < set.Buildings.Count; k++)
                     for (int g = 0; g < groups.Length; g++) set.Running[k].Want[g] = Machines.Book.Speed(groups[g], s.Buildings[set.Buildings[k]], set.SweptM);
         }
+    }
+
+    /// <summary>How much of the light they want a crop's lamps give (0 to 1, in tenths); null for a building that grows nothing. A greenhouse whose lamps
+    /// wait for spare power stands dim at night, as its card says.</summary>
+    static float? GrowLight(BuildingSnap b)
+    {
+        float? light = null;
+        foreach (var p in b.Parts)
+            if (p.Crop) light = Math.Max(light ?? 0, p.Run > 0 && p.In.Any(i => i.Resource == "power") ? Mathf.Round((float)Math.Min(1, p.Run / Math.Max(p.Want, 1e-9)) * 10) / 10 : 0);
+        return light;
     }
 
     // ---- what moves while its machine runs
