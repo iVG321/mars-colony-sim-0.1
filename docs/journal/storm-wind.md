@@ -46,7 +46,8 @@ the normal start before the storm, so nothing changes there.
 
 ## Checked
 
-- Builds; `--check-build` and `--check-saves` pass; a save made before this branch loads and runs on.
+- tools/gate.ps1: both starts reach sol 300 with 0 deaths, build check and save check pass. A save made by main at sol 14, in the storm, loads and
+  runs on.
 - Card and rotor in the running game.
 
 ## Open
