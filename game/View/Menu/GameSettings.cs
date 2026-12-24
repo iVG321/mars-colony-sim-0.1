@@ -22,8 +22,6 @@ public static class GameSettings
     /// <summary>On: a new warning or critical row in Needs you drops the speed to SlowTo when it runs faster than SlowAbove.</summary>
     public static bool AutoSlow { get; private set; } = true;
     public const int SlowAboveIndex = 2, SlowToIndex = 1;   // ladder indices: above 2x, down to 1x (the old game's rule)
-    /// <summary>R: the roofs off. They are on until the player takes them off.</summary>
-    public static bool RoofsOff { get; private set; }
     /// <summary>F3: the frame line on screen.</summary>
     public static bool FrameLine { get; private set; }
     /// <summary>Frames wait for the monitor (no tearing, a cooler card). Off: as many as the card can make.</summary>
@@ -53,7 +51,6 @@ public static class GameSettings
             Size = (Vector2I)cfg.GetValue("display", "size", Size);
             UiScale = (float)(double)cfg.GetValue("display", "ui_scale", (double)UiScale);
             AutoSlow = (bool)cfg.GetValue("game", "auto_slow", AutoSlow);
-            RoofsOff = (bool)cfg.GetValue("game", "roofs_off", RoofsOff);
             FrameLine = (bool)cfg.GetValue("display", "frame_line", FrameLine);
             Vsync = (bool)cfg.GetValue("display", "vsync", Vsync);
             Volume = (float)(double)cfg.GetValue("audio", "volume", (double)Volume);
@@ -71,7 +68,6 @@ public static class GameSettings
         ApplyVsync();
     }
 
-    public static void SetRoofsOff(bool on) { RoofsOff = on; Save(); }
     public static void SetFrameLine(bool on) { FrameLine = on; Save(); }
     public static void SetVsync(bool on) { Vsync = on; ApplyVsync(); Save(); }
     static void ApplyVsync() => DisplayServer.WindowSetVsyncMode(Vsync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
@@ -147,7 +143,6 @@ public static class GameSettings
         cfg.SetValue("display", "size", Size);
         cfg.SetValue("display", "ui_scale", (double)UiScale);
         cfg.SetValue("game", "auto_slow", AutoSlow);
-        cfg.SetValue("game", "roofs_off", RoofsOff);
         cfg.SetValue("display", "frame_line", FrameLine);
         cfg.SetValue("display", "vsync", Vsync);
         cfg.SetValue("game", "lessons", Lessons);

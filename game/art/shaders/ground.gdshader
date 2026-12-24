@@ -144,6 +144,20 @@ vec3 untiled(sampler2D t, vec2 p, float seed, float v) {   // v: the band noise 
     return clamp(mean + (mix(a, b, k) - mean) / sqrt(k * k + (1.0 - k) * (1.0 - k)), 0.0, 1.0);
 }
 
+// a layer of the regolith as this pixel needs it: k = 0 the texture, 1 only its mean colour (a whole repeat is then a few pixels, nothing of
+// it can be seen, and its two reads are most of what the ground costs from up there)
+vec3 layer(sampler2D t, vec2 p, float seed, float v, float k) {
+    if (k <= 0.0) return untiled(t, p, seed, v);
+    vec3 mean = textureLod(t, vec2(0.5), 12.0).rgb;
+    return k >= 1.0 ? mean : mix(untiled(t, p, seed, v), mean, k);
+}
+
+// noise that is only worth its price while its own size covers a few pixels: past that it is its mean
+float fine(vec2 q, float px) {
+    float k = smoothstep(0.35, 0.8, px);
+    return k >= 1.0 ? 0.5 : mix(noise(q), 0.5, k);
+}
+
 void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     pattern = UV2;
@@ -167,36 +181,46 @@ void fragment() {
     float tex_lum = 0.5;
     if (tex_on > 0.5) {
         // regolith: dusty everywhere, sparse and gravel in patches tens of metres across, rocky on rock, rims and slopes
-        float tv = noise(p * 0.12) * 8.0;
-        vec3 g = untiled(tex_dusty, p, 0.0, tv);
-        float ws = mix(smoothstep(0.42, 0.68, noise(w * 0.017 + 31.0)), 0.4, far);
-        if (ws > 0.01) g = mix(g, untiled(tex_sparse, p, 1.0, tv), ws);
-        float wg = mix(smoothstep(0.55, 0.8, noise(w * 0.028 + 41.0)), 0.2, far);
-        if (wg > 0.01) g = mix(g, untiled(tex_gravel, p, 2.0, tv), wg * 0.85);
-        float wr = max(mix(smoothstep(0.6, 0.85, noise(w * 0.021 + 53.0)), 0.15, far) * 0.8, smoothstep(0.04, 0.2, slope0));
-        if (wr > 0.01) g = mix(g, untiled(tex_rocky, p, 3.0, tv), wr);
+        float flat_k = smoothstep(0.7, 1.4, mpx);   // the textures give way to their mean colours
+        float tv = flat_k < 1.0 ? noise(p * 0.12) * 8.0 : 0.0;
+        vec3 g = layer(tex_dusty, p, 0.0, tv, flat_k);
+        float ws = 0.4, wg = 0.2, wr = 0.15;
+        if (far < 1.0) {
+            ws = mix(smoothstep(0.42, 0.68, noise(w * 0.017 + 31.0)), 0.4, far);
+            wg = mix(smoothstep(0.55, 0.8, noise(w * 0.028 + 41.0)), 0.2, far);
+            wr = mix(smoothstep(0.6, 0.85, noise(w * 0.021 + 53.0)), 0.15, far);
+        }
+        if (ws > 0.01) g = mix(g, layer(tex_sparse, p, 1.0, tv, flat_k), ws);
+        if (wg > 0.01) g = mix(g, layer(tex_gravel, p, 2.0, tv, flat_k), wg * 0.85);
+        wr = max(wr * 0.8, smoothstep(0.04, 0.2, slope0));
+        if (wr > 0.01) g = mix(g, layer(tex_rocky, p, 3.0, tv, flat_k), wr);
         tex_lum = dot(g, vec3(0.3, 0.55, 0.15));
         // crater floors darker, rims lighter, ejecta a shade off the plain (vertex colours are raw sRGB). The vertex colours change only
         // every few metres, so the feature's strength is frayed by noise: rims and ejecta break into the dust instead of a smooth smear
-        float fray = 0.55 * noise(w * 0.05 + 61.0) + 0.3 * noise(p * 0.45 + 5.0) + 0.15 * noise(p * 2.1);
+        float fray = 0.55 * noise(w * 0.05 + 61.0) + 0.3 * fine(p * 0.45 + 5.0, mpx * 0.45) + 0.15 * fine(p * 2.1, mpx * 2.1);
         vec3 feature = pow(max(COLOR.rgb / ground_ref, vec3(0.0)), vec3(2.2 * mix(0.45, 1.55, fray)));
         c = g * feature * tex_gain;
     }
-    float n = 0.5 * noise(w * 0.02) + 0.3 * noise(p * 0.15) + 0.2 * noise(p * 0.9);
-    float region = noise(w * 0.0025 + 17.0); // broad brighter and darker dust, hundreds of metres across
-    c *= (0.84 + 0.32 * mix(n, 0.5, far)) * (0.88 + 0.24 * mix(region, 0.5, far));
-    // drifts of pale fine dust and patches of darker, coarser sand, a few metres to tens of metres across
-    float patch = mix(noise(w * 0.012 + 23.0), 0.5, far);   // ~80 m: what keeps the default zoom from reading as one flat colour
+    // the patches of a few metres to a hundred: gone from high up (far), so not worked out there
+    float n = 0.5, region = 0.5, patch = 0.5, drift = 0.2;
+    // darker, coarser sand: the ripples (below) need it where they show, a little further up than the patch itself
+    float sand = far < 1.0 || mpx < 1.0 ? smoothstep(0.5, 0.85, noise(w * 0.035 + 11.0)) : 0.15;
+    if (far < 1.0) {
+        n = mix(0.5 * noise(w * 0.02) + 0.3 * fine(p * 0.15, mpx * 0.15) + 0.2 * fine(p * 0.9, mpx * 0.9), 0.5, far);
+        region = mix(noise(w * 0.0025 + 17.0), 0.5, far);   // broad brighter and darker dust, hundreds of metres across
+        patch = mix(noise(w * 0.012 + 23.0), 0.5, far);     // ~80 m: what keeps the default zoom from reading as one flat colour
+        drift = mix(smoothstep(0.45, 0.8, noise(w * 0.06 + 5.0)), 0.2, far);   // drifts of pale fine dust
+    }
+    c *= (0.84 + 0.32 * n) * (0.88 + 0.24 * region);
     c *= 0.88 + 0.24 * patch;
-    float drift = smoothstep(0.45, 0.8, noise(w * 0.06 + 5.0));
-    c *= mix(vec3(1.0), vec3(1.15, 1.09, 1.03), mix(drift, 0.2, far) * 0.8);
-    float sand = smoothstep(0.5, 0.85, noise(w * 0.035 + 11.0));
+    c *= mix(vec3(1.0), vec3(1.15, 1.09, 1.03), drift * 0.8);
     c *= mix(vec3(1.0), vec3(0.78, 0.75, 0.77), mix(sand, 0.15, far) * 0.65);
-    float speck = step(0.93, noise(p * 6.0)) * (1.0 - smoothstep(0.05, 0.2, mpx)) * (1.0 - tex_on);
+    float speck = tex_on < 1.0 && mpx < 0.2 ? step(0.93, noise(p * 6.0)) * (1.0 - smoothstep(0.05, 0.2, mpx)) * (1.0 - tex_on) : 0.0;
     c *= 1.0 - 0.35 * speck;
     vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
     float slope = 1.0 - normalize(up).y;
-    c = mix(c, rock_colour * (0.85 + 0.3 * n), smoothstep(0.06, 0.3, slope) * (1.0 - 0.7 * tex_on));
+    float bare = smoothstep(0.06, 0.3, slope) * (1.0 - 0.7 * tex_on);
+    if (bare > 0.0) c = mix(c, rock_colour * (0.85 + 0.3 * (0.5 * noise(w * 0.02) + 0.3 * noise(p * 0.15) + 0.2 * noise(p * 0.9))), bare);
     // terrain slice 3: relief. A scarp's face (past ~15 deg) shows layered bedrock under the dust, darker and banded by height like the
     // scalloped-depression walls in HiRISE; the lows hold pale wind-blown fines, the crests are scoured a shade darker
     float face = smoothstep(0.03, 0.12, slope);
@@ -220,8 +244,11 @@ void fragment() {
     {
         float glum = dot(c, vec3(0.3, 0.55, 0.15));
         c = mix(c, vec3(glum) * vec3(1.40, 1.0, 0.76), 0.56);
-        float mac = 0.55 * noise(w * 0.0065 + 81.0) + 0.3 * noise(w * 0.021 + 7.0) + 0.15 * noise(p * 0.08 + 19.0);
-        float pale = smoothstep(0.55, 0.75, mac), dark = smoothstep(0.46, 0.26, mac);
+        float pale = 0.0, dark = 0.0;
+        if (far < 1.0) {
+            float mac = 0.55 * noise(w * 0.0065 + 81.0) + 0.3 * noise(w * 0.021 + 7.0) + 0.15 * noise(p * 0.08 + 19.0);
+            pale = smoothstep(0.55, 0.75, mac); dark = smoothstep(0.46, 0.26, mac);
+        }
         if (far > 0.0) {
             // the broad shifts: several hundred metres along the wind, a third of that across, soft-edged
             vec2 sp = wind_p + 160.0 * vec2(noise(p * 0.0021 + 4.0), noise(p * 0.0021 + 9.0));
@@ -241,9 +268,12 @@ void fragment() {
     vec2 buv = (p - base_origin) / base_size;
     vec4 base = buv.x > 0.0 && buv.y > 0.0 && buv.x < 1.0 && buv.y < 1.0 ? texture(base_map, buv) : vec4(0.0);
     {
-        vec2 wq = p + (vec2(noise(p * 0.045 + 1.0), noise(p * 0.045 + 6.1)) - 0.5) * 2.6
-                    + (vec2(noise(p * 0.21), noise(p * 0.21 + 7.3)) - 0.5) * 0.9;
-        vec2 fq = p + (vec2(noise(p * 0.31 + 2.0), noise(p * 0.31 + 8.3)) - 0.5) * 1.1;   // feet keep closer to their line than wheels
+        vec2 wq = p, fq = p;
+        if (mpx < 1.2) {   // the meanders are a metre or two: under a pixel further up
+            float bend = 1.0 - smoothstep(0.6, 1.2, mpx);
+            wq += ((vec2(noise(p * 0.045 + 1.0), noise(p * 0.045 + 6.1)) - 0.5) * 2.6 + (vec2(noise(p * 0.21), noise(p * 0.21 + 7.3)) - 0.5) * 0.9) * bend;
+            fq += (vec2(noise(p * 0.31 + 2.0), noise(p * 0.31 + 8.3)) - 0.5) * 1.1 * bend;   // feet keep closer to their line than wheels
+        }
         vec2 zuv = (fq - zone_origin) / zone_size;
         bool in_zone = zuv.x >= 0.0 && zuv.y >= 0.0 && zuv.x <= 1.0 && zuv.y <= 1.0;
         vec2 muv = (wq - map_origin) / map_size;
@@ -339,7 +369,7 @@ void fragment() {
     // relief the mesh is too coarse for (metres): ripples, then grit and gravel close in, each fading by the pixel's size
     float flat_road = flat_wear;   // a track is trodden flat, a road graded smooth
     float ripple = (1.0 - smoothstep(0.08, 0.3, mpx)) * flat_road;
-    float h = 0.05 * noise(p * 0.9 + 2.0) * ripple;
+    float h = ripple > 0.0 ? 0.05 * noise(p * 0.9 + 2.0) * ripple : 0.0;
     h += 0.03 * tex_lum * tex_on * (1.0 - smoothstep(0.015, 0.12, mpx)) * flat_road;   // the texture's stones stand up a little close in
     h += 0.09 * ripples;
     h += 0.06 * berm * (0.6 + 0.4 * noise(p * 2.3)) * (1.0 - smoothstep(0.1, 0.5, mpx));   // the windrows stand up along the road
