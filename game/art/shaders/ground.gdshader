@@ -129,6 +129,12 @@ vec4 texture_bicubic(sampler2D t, vec2 uv) {
     return mix(mix(texture(t, o.yw), texture(t, o.xw), sx), mix(texture(t, o.yz), texture(t, o.xz), sx), sy);
 }
 
+// a turn by r of a whole circle
+mat2 turn(float r) {
+    float a = r * 6.2832, co = cos(a), si = sin(a);
+    return mat2(vec2(co, si), vec2(-si, co));
+}
+
 // one texture without its repeat (shader pass 2: the old two-scale blend still showed the same stones in rows wherever one scale won). A slow
 // noise picks one of eight random offsets of the texture, and the bands between neighbours blend (by the texels' own brightness, so the
 // seam follows the stones instead of a soft line): two taps, as before, but no stretch of ground repeats. The blend keeps the texture's
@@ -137,8 +143,9 @@ vec3 untiled(sampler2D t, vec2 p, float seed, float v) {   // v: the band noise 
     vec2 uv = p / tile_m;
     vec2 dx = dFdx(uv), dy = dFdy(uv);   // one gradient for both taps: the offsets jump, and the mip level must not
     float ia = floor(v), f = fract(v);
-    vec3 a = textureGrad(t, uv + hash2(vec2(ia, seed + 3.7)), dx, dy).rgb;
-    vec3 b = textureGrad(t, uv + hash2(vec2(ia + 1.0, seed + 3.7)), dx, dy).rgb;
+    mat2 ra = turn(hash(vec2(ia, seed + 8.3))), rb = turn(hash(vec2(ia + 1.0, seed + 8.3)));
+    vec3 a = textureGrad(t, ra * uv + hash2(vec2(ia, seed + 3.7)), ra * dx, ra * dy).rgb;
+    vec3 b = textureGrad(t, rb * uv + hash2(vec2(ia + 1.0, seed + 3.7)), rb * dx, rb * dy).rgb;
     float k = smoothstep(0.25, 0.75, f - 0.15 * dot(a - b, vec3(1.0)));
     vec3 mean = textureLod(t, vec2(0.5), 12.0).rgb;
     return clamp(mean + (mix(a, b, k) - mean) / sqrt(k * k + (1.0 - k) * (1.0 - k)), 0.0, 1.0);
@@ -181,8 +188,12 @@ void fragment() {
     float tex_lum = 0.5;
     if (tex_on > 0.5) {
         // regolith: dusty everywhere, sparse and gravel in patches tens of metres across, rocky on rock, rims and slopes
-        float flat_k = smoothstep(0.7, 1.4, mpx);   // the textures give way to their mean colours
+        // the textures give way to their mean colours. Most of the way early: from the middle zoom a tile's own pale specks showed up as the
+        // same little group over and over, in rows
+        float flat_k = max(0.85 * smoothstep(0.16, 0.45, mpx), smoothstep(0.7, 1.4, mpx));
         float tv = flat_k < 1.0 ? noise(p * 0.12) * 8.0 : 0.0;
+        // the grit lies in drifts a few metres across, with smoother dust between: an even sprinkle reads as a tiled floor
+        if (flat_k < 1.0) flat_k = mix(flat_k, 1.0, 0.65 * smoothstep(0.56, 0.3, 0.7 * noise(p * 0.27 + 71.0) + 0.3 * noise(p * 0.9 + 13.0)));
         vec3 g = layer(tex_dusty, p, 0.0, tv, flat_k);
         float ws = 0.4, wg = 0.2, wr = 0.15;
         if (far < 1.0) {
@@ -243,7 +254,7 @@ void fragment() {
     // basalt sand, tens to hundreds of metres across, so no zoom level is one colour
     {
         float glum = dot(c, vec3(0.3, 0.55, 0.15));
-        c = mix(c, vec3(glum) * vec3(1.40, 1.0, 0.76), 0.56);
+        c = mix(c, vec3(glum) * vec3(1.27, 1.03, 0.80), 0.72);
         float pale = 0.0, dark = 0.0;
         if (far < 1.0) {
             float mac = 0.55 * noise(w * 0.0065 + 81.0) + 0.3 * noise(w * 0.021 + 7.0) + 0.15 * noise(p * 0.08 + 19.0);
@@ -256,8 +267,8 @@ void fragment() {
             pale = mix(pale, 0.95 * smoothstep(0.48, 0.8, broad), far);
             dark = mix(dark, 0.9 * smoothstep(0.52, 0.2, broad), far);
         }
-        c = mix(c, vec3(glum) * vec3(1.62, 1.22, 0.92) * 1.12, 0.6 * pale);
-        c = mix(c, vec3(glum) * vec3(1.05, 0.82, 0.72) * 0.72, 0.65 * dark);
+        c = mix(c, vec3(glum) * vec3(1.45, 1.20, 0.94) * 1.12, 0.6 * pale);
+        c = mix(c, vec3(glum) * vec3(1.04, 0.89, 0.76) * 0.72, 0.65 * dark);
         c = (c - glum) + glum * mix(1.0, smoothstep(0.02, 0.42, glum) * 1.5 + 0.3, 0.35);
     }
 
@@ -374,6 +385,37 @@ void fragment() {
     h += 0.09 * ripples;
     h += 0.06 * berm * (0.6 + 0.4 * noise(p * 2.3)) * (1.0 - smoothstep(0.1, 0.5, mpx));   // the windrows stand up along the road
     h += (0.04 * smoothstep(0.0, 0.4, poly.x) - 0.05 * trough) * poly_w * (1.0 - smoothstep(0.1, 0.5, mpx));   // polygons mound, troughs sag
+    vec2 dome = vec2(0.0);   // the stones' own slope, worked out exactly: read from neighbouring pixels it came out in steps
+    // loose stones, far too many to be meshes: one or none in each cell, grey or brown, gathered in uneven clusters. Three sizes; each is gone
+    // before a pixel is as wide as it is, so none of it is worked out from further up and nothing shimmers
+    if (flat_road > 0.0 && mpx < 0.6) {
+        float lie = smoothstep(0.35, 0.72, noise(p * 0.13 + 37.0) * 0.7 + noise(p * 0.037 + 11.0) * 0.3);
+        float grain = 0.72 + 0.56 * fine(p * 11.0, mpx * 6.0);
+        for (int layer = 0; layer < 3; layer++) {
+            float cell = layer == 0 ? 3.1 : layer == 1 ? 1.15 : 0.4;
+            float seen = (1.0 - smoothstep(cell * 0.09, cell * 0.19, mpx)) * flat_road;
+            if (seen <= 0.0) continue;
+            // the cells are turned and bent a little, so the stones never fall into rows
+            vec2 q = mat2(vec2(0.82, 0.57), vec2(-0.57, 0.82)) * p / cell + float(layer) * 17.3 + 0.35 * vec2(noise(p / (cell * 2.3)), noise(p / (cell * 2.3) + 9.0));
+            vec2 id = floor(q), rnd = hash2(id + 5.1);
+            if (hash(id + 31.7) > (layer == 0 ? 0.04 + 0.26 * lie : 0.03 + 0.62 * lie * lie)) continue;
+            float rad = layer == 0 ? 0.05 + 0.11 * rnd.x * rnd.x : 0.09 + 0.25 * rnd.x * rnd.x * rnd.x;   // in cells: mostly small
+            vec2 off = fract(q) - 0.5 - (hash2(id) - 0.5) * (1.0 - 2.2 * rad);
+            // angular, not round: the outline dented by the stone's own numbers
+            float ang = atan(off.y, off.x);
+            float lump = 1.0 + 0.2 * sin(2.0 * ang + rnd.y * 6.3) + 0.16 * sin(3.0 * ang + rnd.x * 19.0) + 0.09 * sin(5.0 * ang + rnd.y * 31.0);
+            float d = length(off) * lump / rad, soft = mpx / (cell * rad);
+            float px = 2.0 * rad * cell / mpx;   // the stone's width on screen: under a few pixels it was a black dot, so it goes
+            float show = seen * smoothstep(1.2, 3.5, px);
+            float stone = 1.0 - smoothstep(1.0 - soft, 1.0 + soft, d);
+            vec3 tone = mix(vec3(0.080, 0.068, 0.062), vec3(0.195, 0.135, 0.092), hash(id + 7.9));
+            float side = dot(off, vec2(cos(rnd.y * 40.0), sin(rnd.y * 40.0))) / rad;
+            float facet = 1.02 + 0.16 * clamp(side / max(soft, 0.12), -1.0, 1.0);   // two broken faces
+            c *= 1.0 - 0.34 * (1.0 - smoothstep(1.0, 1.6, d)) * (1.0 - stone) * show;   // the dirt in its shade
+            c = mix(c, tone * grain * facet, stone * show * 0.92);
+            dome += (off * lump * lump / rad) * mat2(vec2(0.82, 0.57), vec2(-0.57, 0.82)) * (-1.35 * smoothstep(0.3, 0.7, d) * stone * show * smoothstep(3.0, 7.0, px));
+        }
+    }
     float near = (1.0 - smoothstep(0.012, 0.045, mpx)) * flat_road;
     if (near > 0.0) {
         vec2 stone = gravel(p);
@@ -481,6 +523,7 @@ void fragment() {
     float det = dot(dpdx, r1);
     vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
     NORMAL = normalize(abs(det) * NORMAL - grad);
+    NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(dome.x, 0.0, dome.y, 0.0)).xyz);
     c = mix(c, haze_colour, smoothstep(0.0, 1.0, skirt));
     ALBEDO = c;
     EMISSION = ice_glow + plan_glow + mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))), 0.55) * base_light * base.g * night * 2.9;   // the Ice overlay reads at night too

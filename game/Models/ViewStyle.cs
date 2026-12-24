@@ -94,10 +94,10 @@ public static class ViewStyle
 
     public const float LanderFadeAlpha = 0.25f;
 
-    public const int PebblesPerChunk = 6000, PebbleDrifts = 70;
+    public const int PebblesPerChunk = 9000, PebbleDrifts = 110;
     public const float PebbleMinM = 0.06f, PebbleMaxM = 0.42f, PebbleGritM = 0.14f, PebbleDarkShare = 0.35f;   // radii; under PebbleGritM a stone is a pixel or less at the default zoom
     public const ulong PebbleSeed = 0x9E3779B97F4A7C15;
-    public static readonly Color Pebble = new(0.46f, 0.31f, 0.22f), PebbleDark = new(0.30f, 0.23f, 0.20f);   // under dust, and swept clean
+    public static readonly Color Pebble = new(0.50f, 0.40f, 0.32f), PebbleDark = new(0.33f, 0.29f, 0.26f);   // under dust, and swept clean
     public static readonly Color StoneSide = new(0.64f, 0.58f, 0.57f);   // times the stone's colour: its sides, where no dust lies
 
     public static readonly Color IcyGroundRim = new(0.62f, 0.80f, 0.95f); // the edge of a field, shown while placing what must stand on one
