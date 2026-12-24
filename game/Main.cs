@@ -31,7 +31,7 @@ public partial class Main : Node3D
     string? _shot;
     int _shotFrames = 90, _frames;
     readonly Queue<string> _press = new();
-    int _pressAt = 30;
+    int _pressAt = 30, _pressGap = 20;
     Vector2 _held;
     double _worstFrameMs;
 
@@ -257,7 +257,8 @@ public partial class Main : Node3D
     /// <summary>One step of a --press script: a button by its first words, Esc (through the real input), or a wait.</summary>
     void Press(string step)
     {
-        _pressAt = _frames + 20;
+        _pressAt = _frames + _pressGap;
+        if (step.StartsWith("gap:", StringComparison.Ordinal)) { _pressGap = int.Parse(step[4..], Inv); _pressAt = _frames; return; }   // gap:N from here on N frames from one step to the next (fast clicks)
         if (step.StartsWith("wait:", StringComparison.Ordinal)) { _pressAt = _frames + int.Parse(step[5..], Inv); return; }
         if (step.StartsWith("click:", StringComparison.Ordinal))   // click:X,Y a left click at that window spot, through the real input (the OS cursor stays put)
         {
@@ -319,12 +320,14 @@ public partial class Main : Node3D
             GD.Print($"press: {step}");
             return;
         }
-        if (step.StartsWith("wheel:", StringComparison.Ordinal))   // wheel:N  N wheel notches at the window's centre (+ in, - out)
+        if (step.StartsWith("wheel:", StringComparison.Ordinal))   // wheel:N  N wheel notches at the window's centre (+ in, - out); wheel:N,X,Y at that window spot
         {
-            int n = int.Parse(step[6..], Inv);
-            var at = GetViewport().GetVisibleRect().Size / 2;
+            var want = step[6..].Split(',');
+            int n = int.Parse(want[0], Inv);
+            var at = want.Length == 3 ? new Vector2(float.Parse(want[1], Inv), float.Parse(want[2], Inv)) : GetViewport().GetVisibleRect().Size / 2;
             for (int i = 0; i < Math.Abs(n); i++)
-                Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, Pressed = true, Factor = 1 });
+                foreach (bool down in new[] { true, false })     // let go again, as a real wheel does: else the console keeps the mouse and takes no more clicks
+                    Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, Pressed = down, Factor = 1 });
             GD.Print($"press: {step}");
             return;
         }

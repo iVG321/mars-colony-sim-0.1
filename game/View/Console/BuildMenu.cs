@@ -15,7 +15,7 @@ public sealed record PlacingNow(BuildChip Chip, string Words, bool Fits);
 /// <summary>
 /// The Build tab. A row of group buttons ("Ready now" first, then air, water, power...), the group's kinds as cards with a picture ("Ready now"
 /// keeps the groups together, each on its own tinted plate under its name), the name in full and one line on whether it can go up, and beside them the detail of the card under the mouse: what it is, what it costs and what is
-/// missing. A click starts placing; the tab then shrinks to that one kind and what the ghost says, so the ground is free. The wheel scrolls a
+/// missing. A click starts placing; the tab then shows that one kind and what the ghost says. The wheel scrolls a
 /// group that does not fit. Buttons are made once per card and reused; everything is drawn by hand.
 /// </summary>
 public sealed partial class BuildMenu : Control
@@ -26,7 +26,7 @@ public sealed partial class BuildMenu : Control
     static readonly string[] Order = { "air", "water", "power", "food", "habitat", "industry", "research" };
 
     readonly List<Button> _cards = new();
-    readonly List<Button> _tabs = new();
+    readonly KeyRow _tabs = new();
     readonly Dictionary<string, Texture2D?> _thumbs = new(StringComparer.Ordinal);
     IReadOnlyList<BuildChip> _all = Array.Empty<BuildChip>();
     List<BuildChip> _shown = new();
@@ -37,29 +37,41 @@ public sealed partial class BuildMenu : Control
     int _scroll;        // rows scrolled off the top
     Sheet _sheet = new();
 
-    const float TabH = 26, Gap = 5, BarW = 8, Top = TabH + 6;
-    const float HeadH = 19, PlateGap = 12, PlateRim = 4;   // "Ready now": a group's name, the space between columns, the plate's edge round its cards
-    const float TallCard = 50, LowCard = 44, SlimCard = 25;   // slim: one line, for a crowded "Ready now"
+    const float Gap = 4, BarW = DeckBar.Wide + 4;
+    /// <summary>The group keys, by the room there is: a size under the tabs above them.</summary>
+    static RowLook GroupLook(float width) => width < 1000 ? new(28, 0, 3, 12, 14, 9, 5) : width < 1300 ? new(31, 0, 3, 12, 15, 8, 5) : new(32, 0, 3, 13, 17, 10, 6);
+    static float TopFor(float width) => GroupLook(width).High + 3;
+    float Top => TopFor(Size.X);
+    readonly DeckBar _bar = new();
+    readonly Control _pane = new() { MouseFilter = MouseFilterEnum.Pass };
+    readonly ScrollBox _paneBox;
+    float _paneTop;     // the detail pane stands beside the group keys, or under them where they need the whole width
+    const float HeadH = 16, PlateGap = 12, PlateRim = 4;   // "Ready now": a group's name, the space between columns, the plate's edge round its cards
+    const float TallCard = 50, LowCard = 41, SlimCard = 25;   // slim: one line, for a crowded "Ready now"
     bool Small => Size.X < 950;
     float DetailW => DetailFor(Size.X);
     static float DetailFor(float width) => Mathf.Clamp(width * 0.29f, 270, 400);
     const float WideDetail = 390;   // from here the detail pane puts what it takes beside the picture, so it stays low
     float GridW => Size.X - DetailW - 16;
 
-    public BuildMenu() { MouseFilter = MouseFilterEnum.Stop; ClipContents = true; }
-
-    /// <summary>The height "Ready now" needs at this width, or the longest detail pane's if that is more; while placing, just the one kind's.
-    /// The other groups fit themselves into it with flatter cards, so the console never moves while one looks around the tab.</summary>
-    public float WantFor(float width, float room)
+    public BuildMenu()
     {
-        if (_placing != null) return 0;
-        bool small = width < 950;
-        float detailW = DetailFor(width), gridW = width - detailW - 16, card = small ? SlimCard : LowCard;
-        var counts = _groups.Skip(1).Where(g => g.Ready > 0).Select(g => (g.Group, g.Ready)).ToList();
-        float want = Top + Math.Max(2 * (card + Gap), counts.Count == 0 ? 0 : Plated(counts, gridW, small, card).Height);
-        foreach (var c in _all) want = Math.Max(want, Detail(c, new Rect2(0, 0, detailW, 0), small, false) + 8);
-        return Math.Min(want, room);
+        MouseFilter = MouseFilterEnum.Stop;
+        ClipContents = true;
+        AddChild(_tabs);
+        _tabs.Picked += Pick;
+        AddChild(_bar);
+        _bar.Moved += at => { _scroll = NearestStep(at); Lay(); };
+        _pane.Draw += () => { if (Looked() is { } look) Detail(_pane, look, new Rect2(0, 0, _pane.Size.X, _pane.Size.Y), Small, true); };
+        _paneBox = new ScrollBox(_pane);
+        AddChild(_paneBox);
     }
+
+    /// <summary>The kits a normal start has on its pad, group by group: what the console's one height is made to show whole.</summary>
+    static readonly List<(string Group, int Ready)> StartKits = new() { ("air", 1), ("water", 6), ("power", 3), ("food", 1), ("habitat", 2), ("industry", 2), ("research", 1) };
+
+    /// <summary>The menu's height at a width. Fixed: a group with more in it scrolls.</summary>
+    public static float HighFor(float width) => TopFor(width) + Plated(StartKits, width - DetailFor(width) - 16, width < 950, width < 950 ? SlimCard : LowCard).Height + 2;
 
     /// <summary>Where a group's cards go, before scrolling: Spots in the order of Members, Plates (Ready now only) with their name, Steps the
     /// offsets the wheel stops at, one per row.</summary>
@@ -77,15 +89,18 @@ public sealed partial class BuildMenu : Control
         if (group != ReadyGroup)
         {
             int count = _all.Count(c => c.Group == group);
-            foreach (float h in small ? new[] { LowCard } : new[] { TallCard, LowCard })
+            foreach (float h in small ? new[] { LowCard } : Heights)
                 if (Lined(count, gridW, small, h) is var lined && lined.Height <= room + Gap) return lined;
             return Lined(count, gridW, small, SlimCard);
         }
         var counts = _groups.Skip(1).Where(g => g.Ready > 0).Select(g => (g.Group, g.Ready)).ToList();
-        foreach (float h in new[] { LowCard })
+        foreach (float h in Heights)
             if (Plated(counts, gridW, small, h) is var sheet && sheet.Height <= room + Gap) return sheet;
         return Plated(counts, gridW, small, SlimCard);
     }
+
+    /// <summary>A few kinds get taller cards with bigger pictures, so the console is never half empty.</summary>
+    static readonly float[] Heights = { 58, 54, TallCard, 47, 44, LowCard };
 
     static int Columns(float gridW, bool small, float gap) => Math.Max(1, (int)((gridW - BarW + gap) / ((small ? 148 : 166) + gap)));
 
@@ -168,24 +183,17 @@ public sealed partial class BuildMenu : Control
     void Lay()
     {
         bool list = _placing == null;
-        // the group buttons, squeezed evenly if the window is narrow
-        float x = 0, want = 0;
-        int fs = Small ? 12 : 13;
-        var widths = _groups.Select(g => MetalPaint.Width(MetalPaint.Bold, TabText(g), fs) + BadgeW(g.Ready, fs) + (Small ? 19 : 25)).ToList();
-        want = widths.Sum() + 5 * (widths.Count - 1);
-        float squeeze = want > GridW ? (GridW - 5 * (widths.Count - 1)) / widths.Sum() : 1;
-        for (int i = 0; i < Math.Max(_groups.Count, _tabs.Count); i++)
+        _tabs.Visible = list;
+        if (list)
         {
-            if (i >= _tabs.Count) _tabs.Add(NewButton(_tabs.Count, DrawTab, idx => { if (idx < _groups.Count) Pick(_groups[idx].Group); }, null));
-            var b = _tabs[i];
-            b.Visible = list && i < _groups.Count;
-            if (!b.Visible) continue;
-            float w = Mathf.Floor(widths[i] * squeeze);
-            b.Position = new Vector2(x, 0);
-            b.Size = new Vector2(w, TabH);
-            b.TooltipText = _groups[i].Group == ReadyGroup ? "Everything whose kit and materials are here now" : $"{Capital(_groups[i].Group)}: {_groups[i].Ready} of {_groups[i].Total} can go up now";
-            x += w + 5;
-            b.QueueRedraw();
+            var look = GroupLook(Size.X);
+            _tabs.Show(_groups.Select(g => new KeyFace(g.Group, (g.Group == ReadyGroup ? "Ready now" : g.Group).ToUpperInvariant(), g.Group, g.Ready.ToString(), Swatch(g.Group), Swatch(g.Group),
+                g.Group == ReadyGroup ? "Everything whose kit and materials are here now" : $"{Capital(g.Group)}: {g.Ready} of {g.Total} can go up now")).ToList());
+            _tabs.Hold(_group, false);
+            float wide = _tabs.Lay(look, GridW, shrink: false);
+            if (wide > GridW) wide = _tabs.Lay(look, Size.X);     // no room beside the detail pane: over the whole width, and the pane starts below
+            _tabs.Size = new Vector2(wide, look.High);
+            _paneTop = wide > GridW ? Top : 0;
         }
         _shown = list ? Members(_group).ToList() : new List<BuildChip>();
         float view = Size.Y - Top;
@@ -196,7 +204,7 @@ public sealed partial class BuildMenu : Control
         for (int i = 0; i < Math.Max(_shown.Count, _cards.Count); i++)
         {
             if (i >= _cards.Count) _cards.Add(NewButton(_cards.Count, DrawCard, idx => { if (idx < _shown.Count) KindPressed?.Invoke(_shown[idx].Kind); },
-                idx => { if (idx < _shown.Count && _look != _shown[idx].Kind) { _look = _shown[idx].Kind; QueueRedraw(); } }));
+                idx => { if (idx < _shown.Count && _look != _shown[idx].Kind) { _look = _shown[idx].Kind; LayPane(); _paneBox.ToTop(); } }));
             var b = _cards[i];
             float y = i < _sheet.Spots.Count ? _sheet.Spots[i].Y - Scrolled : -1;
             b.Visible = i < _shown.Count && y >= head - 0.5f && y + _sheet.CardH <= view + 0.5f;
@@ -205,6 +213,30 @@ public sealed partial class BuildMenu : Control
             b.Size = new Vector2(_sheet.CardW, _sheet.CardH);
             b.QueueRedraw();
         }
+        _bar.Set(new Rect2(0, Top, GridW, view), Scrolled, Mathf.Min(view + Gap, _sheet.Height), _sheet.Height);
+        LayPane();
+        QueueRedraw();
+    }
+
+    BuildChip? Looked() => _shown.FirstOrDefault(c => c.Kind == _look) ?? _shown.FirstOrDefault(c => c.Hinted) ?? _shown.FirstOrDefault();
+
+    int NearestStep(float at)
+    {
+        int best = 0;
+        for (int i = 1; i < _sheet.Steps.Count; i++) if (Mathf.Abs(_sheet.Steps[i] - at) < Mathf.Abs(_sheet.Steps[best] - at)) best = i;
+        return best;
+    }
+
+    Rect2 PaneRect => new(GridW + 16, _paneTop, DetailW, Size.Y - 2 - _paneTop);
+
+    /// <summary>The detail pane's words in its frame; more of them than fit scroll there.</summary>
+    void LayPane()
+    {
+        _paneBox.Visible = Looked() != null;
+        var r = PaneRect.Grow(-2);
+        (_paneBox.Position, _paneBox.Size) = (r.Position, r.Size);
+        _paneBox.Fit(w => Looked() is { } look ? Detail(_pane, look, new Rect2(0, 0, w, 0), Small, false) : 0);
+        _pane.QueueRedraw();
         QueueRedraw();
     }
 
@@ -224,6 +256,7 @@ public sealed partial class BuildMenu : Control
     /// <summary>Show a group (its first card in the detail pane).</summary>
     public void Pick(string group)
     {
+        _tabs.Hold(group, true);
         _group = group;
         _look = null;
         _scroll = 0;
@@ -245,47 +278,14 @@ public sealed partial class BuildMenu : Control
         return tex;
     }
 
-    static string TabText((string Group, int Ready, int Total) g)
-        => g.Group == ReadyGroup ? "Ready now" : Capital(g.Group);
-
-    /// <summary>The count's own bubble at a pill's end: how many can go up now.</summary>
-    static float BadgeW(int ready, int fs) => Math.Max(20, MetalPaint.Width(MetalPaint.Bold, ready.ToString(), fs - 1) + 10);
-
     // ---- drawing ------------------------------------------------------------------------------------------------------
-
-    /// <summary>A group's pill: an enamel tag in the group's colour, faded and dusty as anything on Mars, the open one painted right in.</summary>
-    void DrawTab(Button b, int i)
-    {
-        if (i >= _groups.Count) return;
-        var g = _groups[i];
-        bool on = g.Group == _group, none = g.Ready == 0;
-        var r = new Rect2(Vector2.Zero, b.Size);
-        // the pigment: the group's colour gone a little ochre with dust
-        var paint = Swatch(g.Group).Lerp(new Color(0.66f, 0.44f, 0.30f), 0.2f);
-        var steel = new Color(0.15f, 0.15f, 0.16f);
-        var face = on ? paint.Darkened(0.04f) : steel.Lerp(paint, b.IsHovered() ? 0.36f : none ? 0.10f : 0.24f);
-        MetalPaint.Pill(b, r, face, on ? paint.Lightened(0.25f) : paint with { A = none ? 0.25f : 0.55f });
-        MetalPaint.Weather(b, r, i, on ? 1f : 0.7f);
-        string text = TabText(g), count = g.Ready.ToString();
-        int fs = Small ? 12 : 13;
-        float bw = BadgeW(g.Ready, fs);
-        fs = MetalPaint.FitSize(MetalPaint.Bold, text, fs, 9, r.Size.X - bw - 13);
-        var ink = on ? new Color(0.07f, 0.055f, 0.045f) : none ? MetalPaint.InkFaint : MetalPaint.Ink;
-        float w = MetalPaint.Width(MetalPaint.Bold, text, fs), tx = Mathf.Max(7, (r.Size.X - bw - 3 - w) / 2 + 1);
-        MetalPaint.Text(b, MetalPaint.Bold, new Vector2(tx, r.Size.Y / 2 + fs * 0.36f), text, fs, ink);
-        var badge = new Rect2(r.Size.X - bw - 4, 4, bw, r.Size.Y - 8);
-        MetalPaint.Pill(b, badge, on ? new Color(0.10f, 0.085f, 0.075f) : none ? steel.Lerp(paint, 0.3f) : paint, null);
-        float cw = MetalPaint.Width(MetalPaint.Bold, count, fs);
-        MetalPaint.Text(b, MetalPaint.Bold, new Vector2(badge.Position.X + (bw - cw) / 2, r.Size.Y / 2 + fs * 0.36f), count, fs,
-            on ? paint.Lightened(0.2f) : none ? MetalPaint.InkFaint : new Color(0.07f, 0.055f, 0.045f));
-    }
 
     void DrawCard(Button b, int i)
     {
         if (i >= _shown.Count) return;
         var c = _shown[i];
         var r = new Rect2(Vector2.Zero, b.Size);
-        bool locked = c.State == BuildState.Locked, hover = b.IsHovered(), low = r.Size.Y < TallCard;
+        bool locked = c.State == BuildState.Locked, hover = b.IsHovered(), low = r.Size.Y < 47;
         MetalPaint.Key(b, r, false, hover, locked);
         b.DrawRect(new Rect2(1, 2, 3, r.Size.Y - 5), Swatch(c.Group) with { A = locked ? 0.4f : 1f });
         float pic = r.Size.Y - (r.Size.Y < LowCard ? 7 : 9);
@@ -308,7 +308,8 @@ public sealed partial class BuildMenu : Control
         // the name in full, on two lines when it needs them; then its state
         var name = MetalPaint.Wrap(MetalPaint.Bold, c.Name, 13, room, 2);
         float y = low ? name.Count > 1 ? 13 : 17 : name.Count > 1 ? 15 : 20;
-        foreach (var line in name) { MetalPaint.Text(b, MetalPaint.Bold, new Vector2(tx, y), line, 13, locked ? MetalPaint.InkDim : MetalPaint.Ink); y += low ? 12 : 14; }
+        if (low && name.Count > 1) { y -= 1; name = MetalPaint.Wrap(MetalPaint.Bold, c.Name, 12, room, 2); }
+        foreach (var line in name) { MetalPaint.Text(b, MetalPaint.Bold, new Vector2(tx, y), line, low && name.Count > 1 ? 12 : 13, locked ? MetalPaint.InkDim : MetalPaint.Ink); y += low ? 11 : 14; }
         y = r.Size.Y - (low ? 7 : 9);
         float bx = tx;
         if (locked) { MetalPaint.Padlock(b, new Vector2(tx + 4, y - 4), MetalPaint.InkFaint); bx += 12; }
@@ -334,52 +335,44 @@ public sealed partial class BuildMenu : Control
             var tint = Swatch(group);
             DrawRect(new Rect2(area.Position.X, y, area.Size.X, bottom + PlateRim - y), tint with { A = 0.09f });
             DrawRect(new Rect2(area.Position.X, y, area.Size.X, 1), tint with { A = 0.6f });
-            MetalPaint.Text(this, MetalPaint.Bold, new Vector2(area.Position.X + PlateRim + 1, y + 14), Capital(group), 13, tint);
-        }
-        if (_sheet.Height > view + Gap)
-        {
-            float h = view - 4, bar = Mathf.Max(18, h * view / _sheet.Height);
-            DrawRect(new Rect2(GridW - 4, Top, 4, h), new Color(1, 1, 1, 0.06f));
-            DrawRect(new Rect2(GridW - 4, Top + (h - bar) * Mathf.Min(1, Scrolled / (_sheet.Height - view)), 4, bar), MetalPaint.InkDim);
+            MetalPaint.Text(this, MetalPaint.Bold, new Vector2(area.Position.X + PlateRim + 1, y + 13), Capital(group), 13, tint);
         }
         if (_shown.Count == 0)
-            MetalPaint.Text(this, MetalPaint.Face, new Vector2(2, TabH + 28), "No kit on the pad right now. The groups show what each building still needs.", 14, MetalPaint.InkDim);
-        var look = _shown.FirstOrDefault(c => c.Kind == _look) ?? _shown.FirstOrDefault(c => c.Hinted) ?? _shown.FirstOrDefault();
-        if (look != null) Detail(look, new Rect2(GridW + 16, 0, DetailW, Size.Y - 2), Small, true);
+            MetalPaint.Text(this, MetalPaint.Face, new Vector2(2, Top + 22), "No kit on the pad right now. The groups show what each building still needs.", 14, MetalPaint.InkDim);
+        if (Looked() is { } look) MetalPaint.Inset(this, PaneRect, new Color(0.045f, 0.055f, 0.068f, 0.98f), Swatch(look.Group) with { A = 0.45f }, 5f);
     }
 
     /// <summary>The detail pane: picture, name and whether it can go up; what it takes against what is here; what it is. With width to spare,
     /// all of that but the last stands beside the picture, so the pane stays low. Returns the height it takes (draw off: only that).</summary>
-    float Detail(BuildChip c, Rect2 r, bool small, bool draw)
+    float Detail(CanvasItem on, BuildChip c, Rect2 r, bool small, bool draw)
     {
-        if (draw) MetalPaint.Inset(this, r, new Color(0.045f, 0.055f, 0.068f, 0.98f), Swatch(c.Group) with { A = 0.45f }, 5f);
         bool wide = r.Size.X >= WideDetail;
         float pic = small ? 58 : wide ? 92 : 76, pad = 9;
         var well = new Rect2(r.Position + new Vector2(pad, pad), new Vector2(pic, pic));
         if (draw)
         {
-            DrawRect(well, new Color(0.03f, 0.035f, 0.04f));
-            if (Thumb(c.Thumb) is { } tex) DrawTextureRect(tex, well, false, c.State == BuildState.Locked ? new Color(0.7f, 0.7f, 0.75f, 0.8f) : Colors.White);
-            DrawRect(well, new Color(1, 1, 1, 0.12f), false, 1f);
+            on.DrawRect(well, new Color(0.03f, 0.035f, 0.04f));
+            if (Thumb(c.Thumb) is { } tex) on.DrawTextureRect(tex, well, false, c.State == BuildState.Locked ? new Color(0.7f, 0.7f, 0.75f, 0.8f) : Colors.White);
+            on.DrawRect(well, new Color(1, 1, 1, 0.12f), false, 1f);
         }
-        void Say(Font font, Vector2 at, string text, int size, Color ink) { if (draw) MetalPaint.Text(this, font, at, text, size, ink); }
+        void Say(Font font, Vector2 at, string text, int size, Color ink) { if (draw) MetalPaint.Text(on, font, at, text, size, ink); }
         float x = well.End.X + 10, room = r.End.X - x - pad, y = r.Position.Y + (wide ? 20 : 22);
         foreach (var line in MetalPaint.Wrap(MetalPaint.Bold, c.Name, 16, room, 2)) { Say(MetalPaint.Bold, new Vector2(x, y), line, 16, MetalPaint.Ink); y += 18; }
         y -= 1;
-        foreach (var line in MetalPaint.Wrap(MetalPaint.Face, c.Says, 13, room, 4))
+        foreach (var line in MetalPaint.Wrap(MetalPaint.Face, c.Says, 13, room, 6))
         {
             Say(MetalPaint.Face, new Vector2(x, y), line, 13, c.State == BuildState.Locked ? new Color(0.56f, 0.74f, 0.92f) : StateInk(c.State));
             y += 15;
         }
         if (c.Hinted)
         {
-            if (draw) Pointer(this, new Vector2(x, y - 4));
+            if (draw) Pointer(on, new Vector2(x, y - 4));
             Say(MetalPaint.Face, new Vector2(x + 11, y), MetalPaint.Fit(MetalPaint.Face, "HALE-9 asks for this one next.", 13, room - 11), 13, MetalPaint.Teal);
             y += 15;
         }
         if (!wide) { x = r.Position.X + pad; room = r.Size.X - 2 * pad; y = Mathf.Max(y - 8, well.End.Y + 4); }
         else y -= 10;
-        if (draw) DrawLine(new Vector2(x, y + 2), new Vector2(x + room, y + 2), new Color(1, 1, 1, 0.09f), 1f);
+        if (draw) on.DrawLine(new Vector2(x, y + 2), new Vector2(x + room, y + 2), new Color(1, 1, 1, 0.09f), 1f);
         y += 17;
         foreach (var row in c.Costs)
         {
@@ -393,10 +386,8 @@ public sealed partial class BuildMenu : Control
         }
         if (wide) { x = r.Position.X + pad; room = r.Size.X - 2 * pad; y = Mathf.Max(y, well.End.Y + 14); }
         y += 4;
-        int lines = draw ? (int)((r.End.Y - 6 - y) / 15) + 1 : 6;
-        if (lines > 0)
-            foreach (var line in MetalPaint.Wrap(MetalPaint.Face, c.Blurb, 13, room, lines)) { Say(MetalPaint.Face, new Vector2(x, y), line, 13, MetalPaint.InkDim); y += 15; }
-        return y - 15 + 5 - r.Position.Y;
+        foreach (var line in MetalPaint.Wrap(MetalPaint.Face, c.Blurb, 13, room, 12)) { Say(MetalPaint.Face, new Vector2(x, y), line, 13, MetalPaint.InkDim); y += 15; }
+        return y - 15 + 7 - r.Position.Y;
     }
 
     /// <summary>While placing: the kind, what the ghost says about the spot, and the keys that matter now.</summary>

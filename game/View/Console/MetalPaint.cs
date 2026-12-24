@@ -178,7 +178,7 @@ public static class MetalPaint
     }
 
     /// The polygon clipped to the rectangle (Sutherland-Hodgman against its four sides).
-    private static Vector2[] Clip(Vector2[] poly, Rect2 r)
+    public static Vector2[] Clip(Vector2[] poly, Rect2 r)
     {
         var list = poly.ToList();
         list = ClipEdge(list, p => p.X >= r.Position.X, (a, b) => Cross(a, b, r.Position.X, true));

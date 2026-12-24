@@ -18,7 +18,8 @@ public sealed partial class EarthList : Control
     List<ManifestChip> _shown = new();
     bool _launch;       // the next launch's shelf is open, else the depot's
     int _scroll, _cols = 1, _rows = 1;
-    const float TabH = 24, Gap = 4, LineH = 21, BarW = 8;
+    const float TabH = 24, Gap = 4, LineH = 21, BarW = DeckBar.Wide + 4;
+    readonly DeckBar _bar = new();
 
     public EarthList() { MouseFilter = MouseFilterEnum.Stop; ClipContents = true; }
 
@@ -33,6 +34,8 @@ public sealed partial class EarthList : Control
             b.TooltipText = launch ? "What Earth can put on the next ship: it lands months after the launch" : "Supplies already in orbit: a capsule lands by the cargo pad within a few sols of buying it";
             _shelves[i] = b;
         }
+        AddChild(_bar);
+        _bar.Moved += at => { _scroll = Mathf.RoundToInt(at); Lay(); };
         Resized += Lay;
     }
 
@@ -45,16 +48,6 @@ public sealed partial class EarthList : Control
     }
 
     static int Columns(float width) => Math.Max(1, (int)((width - BarW + Gap) / (width < 620 ? 132 + Gap : 158 + Gap)));
-
-    /// <summary>The open shelf, by name.</summary>
-    public string Shelf => _launch ? "launch" : "depot";
-
-    /// <summary>The height that shows the open shelf whole at this width.</summary>
-    public float WantFor(float width)
-    {
-        int cols = Columns(width), most = _all.Count(c => c.Depot != _launch);
-        return TabH + 6 + (most + cols - 1) / cols * (LineH + 1) + 2;
-    }
 
     public void Show(IReadOnlyList<ManifestChip> chips)
     {
@@ -92,7 +85,7 @@ public sealed partial class EarthList : Control
             b.TooltipText = MetalPaint.Tip(_shown[i].Tip);
             b.QueueRedraw();
         }
-        QueueRedraw();
+        _bar.Set(new Rect2(0, TabH + 6, Size.X, Size.Y - TabH - 8), _scroll, _rows, total);
     }
 
     void AddLine()
@@ -142,14 +135,5 @@ public sealed partial class EarthList : Control
         int size = MetalPaint.FitSize(MetalPaint.Face, name, 13, 11, room);
         MetalPaint.Text(b, MetalPaint.Face, new Vector2(6, y), MetalPaint.Fit(MetalPaint.Face, name, size, room), size, ink);
         MetalPaint.Text(b, MetalPaint.Bold, new Vector2(b.Size.X - pw - 6, y), c.Price, 12, gone || !c.Afford ? MetalPaint.InkFaint : MetalPaint.Amber);
-    }
-
-    public override void _Draw()
-    {
-        int total = (_shown.Count + _cols - 1) / _cols;
-        if (total <= _rows) return;
-        float top = TabH + 6, h = Size.Y - top - 4, bar = Mathf.Max(18, h * _rows / total);
-        DrawRect(new Rect2(Size.X - 4, top, 4, h), new Color(1, 1, 1, 0.06f));
-        DrawRect(new Rect2(Size.X - 4, top + (h - bar) * _scroll / (total - _rows), 4, bar), MetalPaint.InkDim);
     }
 }

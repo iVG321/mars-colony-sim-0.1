@@ -18,6 +18,7 @@ public sealed class SoundDef
     public float Gain;               // linear, from db
     public bool Loop;
     public float Jitter, GapS, LeadS;
+    public float Pitch = 1;
     public float SlowPitch = 1, SwingS;      // a vehicle's loop: its pitch at a standstill, and how long it takes to pull away and to stop (0: as any other)
     public int Group = -1;           // its slider in the fine balance, -1: none
 }
@@ -74,7 +75,7 @@ public sealed class SoundBook
             b._index[p.Name] = b.Sounds.Count;
             b.Sounds.Add(new SoundDef
             {
-                Id = p.Name, Bus = bus, Loop = loop, Gain = Mathf.DbToLinear(Num(e, "db", 0)), Jitter = Num(e, "jitter", 0), GapS = Num(e, "gap_s", 0), LeadS = Num(e, "lead_s", 0), SlowPitch = Num(e, "slow_pitch", 1), SwingS = Num(e, "swing_s", 0),
+                Id = p.Name, Bus = bus, Loop = loop, Gain = Mathf.DbToLinear(Num(e, "db", 0)), Jitter = Num(e, "jitter", 0), GapS = Num(e, "gap_s", 0), LeadS = Num(e, "lead_s", 0), Pitch = Num(e, "pitch", 1), SlowPitch = Num(e, "slow_pitch", 1), SwingS = Num(e, "swing_s", 0),
                 Streams = e.GetProperty("files").EnumerateArray().Select(f => Stream(Path.Combine(soundDir, f.GetString()!), loop)).ToArray(),
             });
         }

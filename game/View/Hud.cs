@@ -122,7 +122,6 @@ public sealed partial class Hud : CanvasLayer
         root.AddChild(Dismantle);
         root.AddChild(Confirm);   // last: over everything
         GetViewport().SizeChanged += PlaceMore;
-        _deck.HeightChanged += PlaceMore;
     }
 
     void PlaceMore()

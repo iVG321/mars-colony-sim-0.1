@@ -16,7 +16,7 @@ SR = 44100
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "game", "sound"))
 D1, A1, D2, A2, D3, A3, D4, FS4, A4, D5, FS5, A5, D6 = 36.71, 55.0, 73.42, 110.0, 146.83, 220.0, 293.66, 369.99, 440.0, 587.33, 739.99, 880.0, 1174.66
 SOUNDS = {}
-WAV = {"room": 2, "reactor": 2, "rover": 2}      # pure tones show the tiny step Ogg leaves at a loop's ends: these stay WAV, at half the rate
+WAV = {"room": 2, "reactor": 2, "rover": 2, "key_a": 1, "key_b": 1, "key_c": 1}      # pure tones show the tiny step Ogg leaves at a loop's ends: these stay WAV, at half the rate
 rng = np.random.default_rng(1)
 
 
@@ -460,6 +460,28 @@ def lever(up):
 
 sound("pause", -11)(lambda: lever(False))
 sound("run", -11)(lambda: lever(True))
+
+
+# ---- the console's rubber keys: a dull thunk as the pad goes in, then a small metal click as it locks, LOCK_S later (game/View/Console/RubberKey.cs moves to it)
+LOCK_S = 0.070
+
+
+def rubber_key(low, thump, hush, lock, ring, knock):
+    """low: the thump's pitch. thump, hush, lock, knock: how much of the thump, the rubber's rub, the metal click and the body behind it. ring: how long the metal rings."""
+    x = np.zeros(int(0.30 * SR)); n = int(0.2 * SR); t = np.arange(n) / SR
+    fall = np.cumsum(low * (1 + 0.9 * np.exp(-t / 0.012))) / SR
+    add(x, np.sin(2 * np.pi * fall) * decay(n, 0.030, 0.0025), 0, thump)
+    add(x, noise(n, band(90, 420, -0.6)) * decay(n, 0.013, 0.0015), 0, 0.34 * thump)
+    m = int(0.075 * SR); add(x, noise(m, band(260, 900, -0.7)) * np.sin(np.pi * np.arange(m) / m) ** 2, 0.004, 0.09 * hush)
+    add(x, strike([1830, 2790, 4120, 5630], [ring, ring * 0.7, ring * 0.45, ring * 0.3], [1, 0.7, 0.45, 0.2], 0.12, 0.0002), LOCK_S, 0.26 * lock)
+    add(x, noise(int(0.02 * SR), band(1500, 6000, -0.5)) * decay(int(0.02 * SR), 0.0012, 0.0001), LOCK_S, 0.13 * lock)
+    add(x, strike([low * 2.1, 330], [0.020, 0.010], [1, 0.6], 0.1, 0.0008), LOCK_S, 0.42 * knock)
+    return fade(x, 0.0005, 0.06)
+
+
+sound("key_a", -7)(lambda: rubber_key(98, 1.0, 1.3, 0.45, 0.004, 0.5))
+sound("key_b", -6)(lambda: rubber_key(82, 1.0, 1.0, 0.85, 0.007, 0.9))
+sound("key_c", -6)(lambda: rubber_key(64, 1.15, 0.8, 1.1, 0.016, 1.3))
 
 
 # ---- writing and measuring
