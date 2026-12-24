@@ -30,9 +30,9 @@
     "_stages": "The same for boots: prints, prints over one another, a scuffed strip, a path, then the same width with more wear. passes: walks over it. half_m: half the strip's width. dark: how much darker than the bare ground. deep_m: the shallow hollow, no banks. walks: how many of the last walks still show their single prints; their lines lie aside_m off the middle and from the third stage on along the strip's edges. The newest is crisp, the older the softer. scuff: how rough the trodden dust in it is.",
     "stages": [
       { "name": "first walk", "passes": 1, "half_m": 0.05, "dark": 0.02, "deep_m": 0.001, "walks": 1, "aside_m": 0.02, "scuff": 0 },
-      { "name": "a few walks", "passes": 7, "half_m": 0.15, "dark": 0.10, "deep_m": 0.004, "walks": 4, "aside_m": 0.09, "scuff": 0.8 },
-      { "name": "daily route", "passes": 45, "half_m": 0.27, "dark": 0.19, "deep_m": 0.010, "walks": 6, "aside_m": 0.11, "scuff": 1 },
-      { "name": "footpath", "passes": 300, "half_m": 0.40, "dark": 0.23, "deep_m": 0.018, "walks": 4, "aside_m": 0.09, "scuff": 0.45 },
+      { "name": "a few walks", "passes": 7, "half_m": 0.15, "dark": 0.10, "deep_m": 0.004, "walks": 9, "aside_m": 0.09, "scuff": 0.8 },
+      { "name": "daily route", "passes": 45, "half_m": 0.27, "dark": 0.19, "deep_m": 0.010, "walks": 10, "aside_m": 0.11, "scuff": 1 },
+      { "name": "footpath", "passes": 300, "half_m": 0.40, "dark": 0.23, "deep_m": 0.018, "walks": 6, "aside_m": 0.09, "scuff": 0.45 },
       { "name": "trodden path", "passes": 1500, "half_m": 0.42, "dark": 0.27, "deep_m": 0.024, "walks": 2, "aside_m": 0.05, "scuff": 0.12 },
       { "name": "worn path", "passes": 6000, "half_m": 0.42, "dark": 0.28, "deep_m": 0.030, "walks": 1, "aside_m": 0.05, "scuff": 0.05 },
       { "name": "old path", "passes": 20000, "half_m": 0.42, "dark": 0.27, "deep_m": 0.034, "walks": 0.6, "aside_m": 0.05, "scuff": 0 }

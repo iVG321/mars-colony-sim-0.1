@@ -256,22 +256,22 @@ sealed class WearBake
             int lie = 0, ci = (int)Math.Floor(s.X / RealM), cj = (int)Math.Floor(s.Y / RealM);
             for (int j = cj - 1; j <= cj + 1; j++) for (int i = ci - 1; i <= ci + 1; i++) lie += real.GetValueOrDefault((i, j));
             var b = _q.Boots.Mid(stage);
-            double walks = b.Walks - lie / RealSteps, edge = Math.Clamp(stage - 2, 0, 1);
+            double walks = b.Walks - lie / RealSteps, edge = Math.Clamp(stage - 2, 0, 1), old = Math.Clamp((stage - 4) / 2, 0, 1);   // on an old path they are faint, and nearer its middle
             // a way's spots may point either way along it: the feet and the lines must not jump from one to the next
             double h = s.H, bend = s.Bend; if (Math.Cos(h) * 0.8 + Math.Sin(h) * 0.6 < 0) { h += Math.PI; bend = -bend; }
             double hx = Math.Cos(h), hy = Math.Sin(h);
             for (int w = 0; w < walks; w++)
             {
                 float Of(int salt) => Hash(w * 7 + salt, 911);
-                // where this one goes: about the middle on young ground, by turns along the two edges of a strip
-                double line = b.AsideM * 1.6 * (2 * Of(1) - 1) * (w == 0 && edge == 0 ? 0 : 1), by = (w % 2 == 0 ? 1 : -1) * (b.HalfM - 0.04 + b.AsideM * (1.5 * Of(2) - 0.3));
-                int way = Of(3) < 0.5f ? -1 : 1, first = Of(4) < 0.5f ? -1 : 1;
+                // they come in twos, one each way, there and back. Where this one goes: about the middle on young ground, by turns along the two edges of a strip
+                double line = b.AsideM * 1.6 * (2 * Of(1) - 1) * (w == 0 && edge == 0 ? 0 : 1), by = (w % 2 == 0 ? 1 : -1) * (b.HalfM * (1 - 0.6 * old) - 0.04 + b.AsideM * (1.5 * Of(2) - 0.3));
+                int way = w % 2 == 0 ? -1 : 1, first = Of(4) < 0.5f ? -1 : 1;
                 for (int foot = -1; foot <= 1; foot += 2)
                 {
                     double a = foot * step / 4 + (Of(5) - 0.5) * step / 2, px = s.X + hx * a, py = s.Y + hy * a, along = px * 0.8 + py * 0.6;
-                    // seen for a stretch; the first walk of all from end to end
-                    double seen = Math.Clamp((Smooth(along / _q.Boots.StretchM + 17.3 * w, w) - 0.36) / 0.16, 0, 1) * Math.Min(1, walks - w);
-                    if (stage < 1.5 && w == 0) seen = Math.Min(1, walks);
+                    // seen for a stretch; the newest from end to end while the path is young
+                    double seen = Math.Clamp((Smooth(along / _q.Boots.StretchM + 17.3 * (w / 2), w / 2) - 0.36) / 0.16, 0, 1) * Math.Min(1, walks - w) * (1 - 0.75 * old);
+                    if (w == 0) seen = Math.Max(seen, Math.Min(1, walks) * (1 - Math.Clamp(stage - 4, 0, 1)));
                     if (seen < 0.1) continue;
                     uint q = (uint)(int)MathF.Round((float)px * 8) * 374761393u + (uint)(int)MathF.Round((float)py * 8) * 668265263u + (uint)w;
                     float R() { q += 2654435769u; uint z = q; z = (z ^ z >> 15) * 2246822519u; z = (z ^ z >> 13) * 3266489917u; return ((z ^ z >> 16) & 0xFFFFFF) / 16777216f; }
@@ -281,7 +281,7 @@ sealed class WearBake
                     a += 0.035 * N(); off += bend * a * a / 2;
                     double t = h + bend * a + (way < 0 ? Math.PI : 0) + 0.07 * N() - side * way * -0.10;
                     var m = PrintLayer.Lie(s.X + hx * a - hy * off, s.Y + hy * a + hx * off, Math.Cos(t), Math.Sin(t)); var g = m.Basis; var o = m.Origin;
-                    float crisp = (w == 0 ? 0.9f : 0.62f / w + 0.12f) * shows;
+                    float crisp = (0.1f + 0.85f * MathF.Pow(0.72f, w)) * shows * (1 - 0.6f * (float)old);
                     all.AddRange([g.X.X, g.Y.X, g.Z.X, o.X, g.X.Y, g.Y.Y, g.Z.Y, o.Y, g.X.Z, g.Y.Z, g.Z.Z, o.Z, kept, crisp, 0, (float)(shows * seen)]);
                 }
             }

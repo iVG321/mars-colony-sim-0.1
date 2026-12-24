@@ -17,7 +17,14 @@ Target: `docs/art-target/ground-wear-seven-stages.png`. Pictures: `docs/shots/re
 - Stones and gravel go as a whole where the ground is worn (`worn_at`, `pebble.gdshader`).
 - Pressed ground has its own grain, lit by the soft light (`crumbs`). It must be taken about its mean where it goes into the height: a step at the edge draws black dots there.
 - Lanes end within `edge_m`; the old bell-shaped tail made every road's edge a smear.
-- Old haul road and old path: whole plates of crust, dust over the rims (`crust_m`, `path_crust_m`).
+
+## Last touches (24 Dec, night)
+Ivo on the cracks: "it reads more mojave desert floor than martian cracks". Mud = even cells with bright rims; rock = straight breaks, sharp corners, flat slabs at slightly different heights.
+- `bedrock` / `slabs` in `ground.gdshader`: long kinked breaks that run one way and die out, short slanted ones snapping off between them, a three times finer copy where the rock is shattered, a height a slab. The sand has a level, so a low slab goes under and a high one stands clear. Same rock on the haul road and in the path (`crust_m`, `path_crust_m`, `crust_high_m`). `cell_edge` (cells) is no longer used for it.
+- The three stray prints Ivo circled were drawn, not walked: each spot of a path laid its first print on the left, toe forward, so a spot with one print made a one-sided row. Drawn prints are walks now (`WearBake.Prints`): left and right foot at a stride, in twos (one each way), fainter with the path's age.
+- Where people's real steps still lie (`PrintLayer`, the last 6,000) they take the place of the drawn walks (`RealSteps`).
+- Prints soften with age: the real ones by their place in the ring (`crisp_n`, `worn_n`), the drawn ones by which walk they belong to. Uneven depth, bars and edges in prints and in the wheels' tread.
+- Frame times of this: **not measured** (a game was running on the PC). The rock is worked out three times a pixel close in, only where it is bare: time a screen full of old haul road too.
 
 ## Choices made without Ivo
 - "Several vehicles share it" is three different vehicles. A route of fewer stops at the road.
