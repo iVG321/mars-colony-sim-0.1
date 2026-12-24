@@ -57,7 +57,8 @@ Ivo saw people inside each other and under solar panels, a site at 92% with nobo
   a walk on open ground there; `game/View/Stands.cs` then gives each person their own bit of it, past the foot of a soil bank, or of the free floor
   indoors. Builders keep to where the work is and to the sides the starting camera sees; from 95% they finish a room from inside, if a hatch is open.
 - **In the sim:** a spot inside a neighbouring building moved to open ground, and `work_side` (header) has people wipe and build a solar tile from its
-  low edge. The rest is view only. No save change.
+  low edge. Each spot also has to lie on the same open side as the middle one, where all walks there end: two haulers used to cut through a docked room.
+  The rest is view only. No save change.
 - **Walking together:** each holds back up to 2.6 m and keeps up to 0.3 m to a side (motions.json `behind_m`, `lane_m`), and still arrives on time.
 - **Speeds** are 1, 2, 5, 10 (clock.json). From 2x the walks have a `fast` line: a step of 3.9 m outside, the extra length spent in the air.
 - **Cost, 1000 colonists, cloud machine:** the crew part of a frame 0.97 ms against main's 0.90, with other work running.
