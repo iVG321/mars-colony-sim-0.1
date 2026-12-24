@@ -147,7 +147,7 @@ public static partial class Models
     // ---- power ------------------------------------------------------------------------------------------------------------------------------------
 
     /// <summary>The kilopower reactor (docs/art-target/kilopower.png): the core in a footed drum, heat pipes standing round it, the umbrella that sheds what the
-    /// engines leave over (24 m² of it, the data's radiator), and at the pad's east edge its control cabinet and the cable out.</summary>
+    /// engines leave over (25 m² of it, the data's radiator), and at the pad's east edge its control cabinet and the cable out.</summary>
     private static void Kilopower(KitParts p, float w, float d, float h)
     {
         ReactorDrum(p, 1.75f, 3.6f);

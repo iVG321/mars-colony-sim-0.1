@@ -135,6 +135,8 @@ internal sealed class Model
     // stores (finite stores and the gas columns of air volumes)
     public readonly int[] SBuilding, SRes, SNet;
     public readonly double[] SCap, SChargeW, SDischargeW, SVolume, SLeakPerS;
+    /// <summary>Per store: the share of its capacity a battery built during play holds when it stands up (its own arrival_charge, or the spine's); 0 for anything else.</summary>
+    public readonly double[] SArrives;
     public readonly bool[] SAir;
     public int StoreCount => SNet.Length;
 
@@ -272,7 +274,7 @@ internal sealed class Model
     public readonly double CrewO2, CrewWater, CrewFood, CrewCo2FromFood, CrewMetabolicWater, CrewSolids;
 
     /// <param name="keepVents">The vent labels of the model this one replaces, kept first and in order: the ledger's columns outlive the converters.</param>
-    public Model(GameData data, SitePlan plan, IReadOnlyList<LayoutEntry> layout, IReadOnlyList<string>? keepVents = null, double[]? oldPads = null, IReadOnlyList<string>? upgrades = null)
+    public Model(GameData data, SitePlan plan, IReadOnlyList<LayoutEntry> layout, IReadOnlyList<string>? keepVents = null, double[]? oldPads = null, IReadOnlyList<string>? upgrades = null, int joined = int.MaxValue)
     {
         UpgradesAll = upgrades ?? Array.Empty<string>();
         Data = data; Spine = data.Spine; Bands = Spine.Bands.Length; Sites = plan;
@@ -378,7 +380,7 @@ internal sealed class Model
         var sKey = new List<string>(); var gKey = new List<string>(); var cInVent = new List<int>();
         var gRad = new List<double>(); var gHub = new List<double>(); var gCp = new List<double>(); var gCi = new List<double>(); var gRt = new List<double>(); var gCo = new List<double>();
         var sB = new List<int>(); var sR = new List<int>(); var sN = new List<int>(); var sCap = new List<double>();
-        var sCh = new List<double>(); var sDis = new List<double>(); var sVol = new List<double>(); var sLeak = new List<double>(); var sAir = new List<bool>();
+        var sArr = new Dictionary<int, double>(); var sCh = new List<double>(); var sDis = new List<double>(); var sVol = new List<double>(); var sLeak = new List<double>(); var sAir = new List<bool>();
         var netEff = new double[N]; var netEffSet = new bool[N];
         var cB = new List<int>(); var cName = new List<string>(); var cMin = new List<double>();
         var cGround = new List<int>(); var cGroundRate = new List<double>();
@@ -410,7 +412,7 @@ internal sealed class Model
             var pb = layout[entry];
             {
                 int s = pb.Site;
-                var def = data.Building(pb.Kind, pb.FitList, UpgradesAll);   // with its upgrades on (Data/Upgrades.cs)
+                var def = data.Building(pb.Kind, pb.FitList, UpgradesAll).AsOf(joined);   // with its upgrades on (Data/Upgrades.cs)
                 int b = bId.Count;
                 bool field = def.OwnGrid || pb.Field.Length > 0, own = field && pb.State == LayoutEntry.Standing;
                 int NetOf(int r) => own ? ownNet[(GroupOf(pb), r)] : SiteNet[s, r];
@@ -536,6 +538,7 @@ internal sealed class Model
                                 double eff = Math.Sqrt(rt);
                                 if (netEffSet[n] && Math.Abs(netEff[n] - eff) > 1e-12) throw new DataException($"{def.Id}: batteries on one net must share a round trip (M1)");
                                 netEff[n] = eff; netEffSet[n] = true;
+                                sArr[si] = Math.Clamp(part.Get("arrival_charge", data.Spine.BatteryArrivalCharge), 0, 1);
                                 if (pb.Start != null && pb.Start.TryGetValue("power_frac", out var f)) startLevels.Add((si, f * cap));
                             }
                             else
@@ -816,6 +819,7 @@ internal sealed class Model
         (CareGain, CareFadeS, CareCall, CareStay) = (24 / data.Spine.Work.CareShiftH, data.Spine.Work.CareFadeSols * SolS, data.Spine.Work.CareCall, data.Spine.Work.CareStay);
         OWork = oWork.ToArray(); BOperate = bOp.ToArray(); COperate = cOp.ToArray(); OConvStart = oC0.ToArray(); OConvEnd = oC1.ToArray();
         SBuilding = sB.ToArray(); SRes = sR.ToArray(); SNet = sN.ToArray(); SCap = sCap.ToArray(); SChargeW = sCh.ToArray();
+        SArrives = new double[sN.Count]; foreach (var (si, share) in sArr) SArrives[si] = share;
         SDischargeW = sDis.ToArray(); SVolume = sVol.ToArray(); SLeakPerS = sLeak.ToArray(); SAir = sAir.ToArray();
         CBuilding = cB.ToArray(); CName = cName.ToArray(); CMinLoad = cMin.ToArray();
         CGround = cGround.ToArray(); CGroundRate = cGroundRate.ToArray();
@@ -1227,6 +1231,12 @@ internal sealed class Model
     }
 
     NavMap? _nav, _navBefore;
+    /// <summary>Where people stand round building b to work on it (Data/StandRing.cs): made the first time somebody goes there. A pure function of the
+    /// layout, so it does not matter which thread makes it.</summary>
+    public StandRing Ring(int b) => _rings[b] ??= new StandRing(BBox[b], BBox, Data.Crew.Need("stand_out_m"), Data.Crew.Need("stand_clear_m"), Land.WalkBlocked);
+    StandRing?[] _rings => LazyInitializer.EnsureInitialized(ref _ringsMade, () => new StandRing?[BBox.Length]);
+    StandRing?[]? _ringsMade;
+
     /// <summary>Walking routes on this layout (made on first use, shared by every copy that shares the model).</summary>
     public NavMap Nav => LazyInitializer.EnsureInitialized(ref _nav, () => { var n = new NavMap(this, _navBefore); _navBefore = null; return n; });
     /// <summary>A relayout: the sites whose footprints did not change keep their walking grids and fields from the model before.</summary>

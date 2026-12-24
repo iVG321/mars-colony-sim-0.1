@@ -45,9 +45,13 @@ public sealed class Acting
     /// <summary>How somebody walks who is outside or not, with something in their hands or not.</summary>
     public static WalkStyle Style(bool outside, bool carrying)
     {
-        foreach (var w in Book.Walks) if ((w.Outside ?? outside) == outside && (w.Carrying ?? carrying) == carrying) return w;
-        return Book.Walks[^1];
+        var own = Book.Walks[^1];
+        foreach (var w in Book.Walks) if ((w.Outside ?? outside) == outside && (w.Carrying ?? carrying) == carrying) { own = w; break; }
+        return Fast ? own.Fast ?? own : own;
     }
+
+    /// <summary>The game runs fast: they take the walks' long steps.</summary>
+    public static bool Fast;
 
     static bool Seated(IndoorSpot? s) => s is IndoorSpot.Chair or IndoorSpot.Desk;
 
@@ -76,6 +80,7 @@ public sealed class Acting
     {
         if ((uint)c.Index >= (uint)_players.Length) return;
         ref var p = ref _players[c.Index];
+        dt *= 1 + Book.PaceSpread * (2 * (c.Index * 0.618034f % 1) - 1);   // no two people work at quite the same pace (a walk goes by the ground covered)
         bool fresh = p.To == null;
         Clip want; float fade = Book.FadeS;
         if (walk != null || must != null) { want = walk?.Clip ?? must!; p.Rule = null; }
@@ -103,7 +108,7 @@ public sealed class Acting
         if (fresh)
         {
             // somebody we have not seen before is in the middle of it, not at its start
-            p.From = p.To = want; p.Over = 1; p.ToS = want.Once && want.Name != "dead" ? 0 : want.LongS * (want.Once ? 1 : Roll(ref p.Dice));
+            p.From = p.To = want; p.Over = 1; p.ToS = want.Name == "dead" ? want.LongS : want.Once ? Mathf.Max(0, want.LongS - fade - p.LeftS) : want.LongS * Roll(ref p.Dice);
         }
         else if (want != p.To && p.Over >= 1)
         {

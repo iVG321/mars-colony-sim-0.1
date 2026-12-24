@@ -164,7 +164,7 @@ public static partial class Deck
 
         // bunks for a crew ship ahead
         if (e != null && e.Ships.Where(x => x.State == ShipState.Flying && x.Seats > 0).OrderBy(x => x.LandSol).FirstOrDefault() is { } ship
-            && ship.LandSol - s.Sol <= h.BunksLeadSols && e.BunksFree < ship.Seats
+            && ship.LandSol - s.Sol <= h.BunksLeadSols && e.BunksFree < ship.Seats && !ShutHomeBeds(s, ship)   // a closed home is opened in time (OpenHome)
             && f?.CrowdedShip != ship.Label)   // a crowded landing ahead for this ship: its row speaks for it (one row, one sol)
         {
             double inSols = ship.LandSol - s.Sol;
@@ -173,6 +173,7 @@ public static partial class Deck
         }
 
         // babies: on the way, born, grown up; and one due soon with no bunk
+        if (OpenHome(s, data) is { } reopen) Add(reopen);
         foreach (var n in BirthNeeds(s, f, data, st)) Add(n);
 
         // the next goal that is a building: put it in the hand

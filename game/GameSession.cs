@@ -37,7 +37,8 @@ public partial class GameSession : Node3D
     public event Action<string>? Said;
 
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-    static readonly double[] Ladder = { 0, 1, 3, 6, 10 };
+    /// <summary>The speeds by key: 0 stands still, the rest are data/clock.json's.</summary>
+    public static double[] Ladder { get; private set; } = { 0, 1, 1, 1, 1 };
     const double HudEveryS = 0.25;         // the console's words refresh this often (the clock every snapshot)
 
     readonly ColonyHost _host;
@@ -82,6 +83,8 @@ public partial class GameSession : Node3D
     PlaceCheck _placeCheck;
     (double X, double Y) _placeAt;
     string? _placeWords;
+    (string, long, ForecastSnapshot?) _nightOf;   // what the night says of the kind in the hand (Deck.NightWords), asked again when either changes
+    string _nightWords = "";
     CameraRig _rig = null!;
     Hud _hud = null!;
     Node3D _marker = null!;
@@ -228,6 +231,7 @@ public partial class GameSession : Node3D
         var args = _args;
         var host = _host;
         _data = host.Data;
+        Ladder = _data.Clock.Speeds.Prepend(0).ToArray();
         // --tick-rate R: ticks a second at 1x, for pictures on a slow machine: things move and raise dust, the light stays where it was
         _live = new LiveColony(host, args.TryGetValue("tick-rate", out var tr1) ? double.Parse(tr1, Inv) : null, autosavePath: _autosavePath);
         if (args.TryGetValue("place", out var places))
@@ -280,7 +284,7 @@ public partial class GameSession : Node3D
         _rect = Bounds(s);
         _world = new WorldLayer { LatitudeDeg = (float)_data.Law("latitude"), Posed = _backdrop ? MenuSun : null };
         AddChild(_world);
-        OnLand.Clear(); CrewLayer.Clear(); Rooms.Clear();
+        OnLand.Clear(); CrewLayer.Clear(); Rooms.Clear(); Stands.Clear();
         OnLand.Take(s, _host.World);
         AddChild(_devils);
         _devils.Build(_host.World, _data.Clock.GameSPerRealS);
@@ -683,6 +687,16 @@ public partial class GameSession : Node3D
                 else if (id.StartsWith("album:", StringComparison.Ordinal)) AlbumOpen(id[6..]);
                 else if (id.StartsWith("tech:", StringComparison.Ordinal)) { _hud.Tech.Show(id[5..]); _hudDirty = true; }
                 else if (id.StartsWith("switch:", StringComparison.Ordinal)) { if (s.Buildings.FirstOrDefault(x => x.Id == id[7..]) is { Switchable: true } sb) _live.Order(new SwitchOrder(sb.Id, sb.Off)); _hudDirty = true; }   // HALE-9's row: a home nobody needs shut down, or back on
+                else if (id.StartsWith("room:", StringComparison.Ordinal))
+                {
+                    if (s.Buildings.FirstOrDefault(x => x.Id == id[5..]) is { } rb && Deck.RoomLever(rb) is { } rl)
+                    {
+                        Said?.Invoke(Deck.RoomToast(rb));
+                        if (rl.Can) _live.Order(new StoreRoomOrder(rb.Id, rb.Room!.Stage is RoomStage.InUse or RoomStage.Opening));
+                        _hudDirty = true;
+                    }
+                }
+                else if (id.StartsWith("bump:", StringComparison.Ordinal)) { _live.Order(new BumpOrder(id[5..], +1)); _hudDirty = true; }
                 else if (id.StartsWith("dismantle:", StringComparison.Ordinal))
                 {
                     // HALE-9's row: the building is picked and its card comes up; nothing happens before a yes
@@ -829,6 +843,9 @@ public partial class GameSession : Node3D
             var spot = (def.Id, x, y, rot, s.LayoutVersion);
             if (_viewSpot != spot) { _viewSpot = spot; _viewWords = ColonyHost.ViewTaken(_data, s, def.Id, x, y, rot) is { } v ? string.Format(Inv, "\nblocks some of the {0}'s view ({1:0}% to {2:0}%): people like their windows", v.Home, v.Now * 100, v.Then * 100) : ""; }
             words += _viewWords;
+            var night = (def.Id, s.LayoutVersion, _live.Forecast);
+            if (_nightOf != night) { _nightOf = night; _nightWords = Deck.NightWords(s, _live.Forecast, _data, def.Id) is { Length: > 0 } n ? "\n" + n : ""; }
+            words += _nightWords;
         }
         if (!carried && Why.FarPlace(def, x, y, _placeCheck, s, _data) is { Length: > 0 } far) words += ". " + far;
         if (words != _placeWords) { _placeWords = words; _hudDirty = true; }
@@ -978,7 +995,7 @@ public partial class GameSession : Node3D
         var (s, now) = _live.Now;   // the snapshot and its clock read together: one frame never pairs one snapshot's walks with another's time
         double pace = _live.Pace;   // the picked speed, and more in the small hours
         // the legs' drawn stride changes once, half way through the ease: following the pace through it would jump every walker's legs at each step of it
-        if (pace > 0) CrewLayer.SetSpeed((int)Math.Round(_live.Speed * (_live.Night > (1 + _data.Clock.NightTimes) / 2 ? _data.Clock.NightTimes : 1)));
+        if (pace > 0) CrewLayer.SetSpeed(_live.Speed * (_live.Night > (1 + _data.Clock.NightTimes) / 2 ? _data.Clock.NightTimes : 1));
         _hud.Pace(pace, _live.Night, _live.NightHeld);
         if (!ReferenceEquals(s, _shown))
         {
@@ -1193,7 +1210,7 @@ public partial class GameSession : Node3D
     }
 
     /// <summary>Auto-slow (a setting, on by default, the old game's rule): a warning or critical row in Needs you that was not
-    /// there before drops 6x and 10x to 1x, and 3x in the small hours, when it runs as fast. Rows are known by their building, or their strip cell and tone.</summary>
+    /// there before drops the two fast speeds to 1x, and the second in the small hours, when it runs as fast. Rows are known by their building, or their strip cell and tone.</summary>
     void AutoSlow(IReadOnlyList<Need> needs)
     {
         var now = new HashSet<string>(StringComparer.Ordinal);

@@ -295,7 +295,7 @@ public sealed partial class MenuScreen : CanvasLayer
             Refresh();
         }, "The size of the console, the strip and the menus");
         slow = Button("", () => { GameSettings.SetAutoSlow(!GameSettings.AutoSlow); Refresh(); },
-            "On: a new warning or critical row in Needs you drops 6x and 10x to 1x, and 3x at night");
+            "On: a new warning or critical row in Needs you drops 5x and 10x to 1x, and 2x at night");
         vsync = Button("", () => { GameSettings.SetVsync(!GameSettings.Vsync); Refresh(); },
             "On: a frame waits for the monitor, so nothing tears and the graphics card rests. Off: as many frames as it can make");
         lessons = Button("", () => { GameSettings.SetLessons(!GameSettings.Lessons); Refresh(); },

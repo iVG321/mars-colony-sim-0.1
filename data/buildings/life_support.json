@@ -42,6 +42,8 @@
       { "part": "store", "resource": "n2_bottled", "capacity_kg": 120 },
       { "part": "store", "resource": "o2_bottled", "capacity_kg": 40, "note": "The colony's O2 reserve tank: what the grow module, smelter and polymer plant bottle fills it (one net with their own tanks); the O2 feed draws it into the cabin. About 12 sols of four crew at 0.84 kg a crew-sol. Placeholder size" },
       { "part": "store", "resource": "waste", "capacity_kg": 500 },
+      { "part": "store", "resource": "power", "capacity_kwh": 10, "charge_kw": 2, "discharge_kw": 2, "round_trip": 0.9, "joined": 1,
+        "note": "The base's own pack: 10 kWh, Claude's pick (lever, not sourced); in and out at the battery bank's fifth of its size an hour. The bigger base keeps the same one" },
 
       { "part": "wear", "of": "CO2 scrubber rack", "life_run_h": 1000, "spares_kg": 40, "repair_h": 4,
         "note": "Placeholder: about 40 sols of running to failure at the 4-crew load (85%). ISS CDRA beds and valves needed unplanned work every few months. One spare (old repair_spare: 40 kg, assumed), 4 h (old events.failure.repair_time)" },
@@ -214,6 +216,16 @@
           "part": "store",
           "resource": "waste",
           "capacity_kg": 1000
+        },
+        {
+          "part": "store",
+          "resource": "power",
+          "capacity_kwh": 10,
+          "charge_kw": 2,
+          "discharge_kw": 2,
+          "round_trip": 0.9,
+          "joined": 1,
+          "note": "The T1 base's pack (placeholder)"
         },
         {
           "part": "wear",
@@ -419,6 +431,16 @@
           "part": "store",
           "resource": "waste",
           "capacity_kg": 1500
+        },
+        {
+          "part": "store",
+          "resource": "power",
+          "capacity_kwh": 10,
+          "charge_kw": 2,
+          "discharge_kw": 2,
+          "round_trip": 0.9,
+          "joined": 1,
+          "note": "The T1 base's pack (placeholder)"
         },
         {
           "part": "wear",

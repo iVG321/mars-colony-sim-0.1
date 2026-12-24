@@ -104,7 +104,8 @@ public sealed partial class BuildingLayer : Node3D
             set.Buildings.Add(i);
         }
         Rooms.Build(_kinds.Values.SelectMany(set => set.Buildings.Select(i => (s.Buildings[i].Id, set.Model, WorldOf(s.Buildings[i])))));
-        Rooms.Yards(s); Acting.Kinds(s);
+        Stands.Build(s, data, _kinds.Values.SelectMany(set => set.Buildings.Select(i => (s.Buildings[i].Id, set.Model, WorldOf(s.Buildings[i])))), HeightOfKind);
+        Acting.Kinds(s);
         foreach (var set in _kinds.Values)
         {
             int n = set.Buildings.Count;
@@ -266,7 +267,7 @@ public sealed partial class BuildingLayer : Node3D
                 float r = stopped ? 0f : !powered ? 0.12f : !b.Indoor || _awake.Contains(b.Id) ? 1f : 0.32f;
                 int o = k * 4;
                 float rise = Rise(b);
-                if (set.Site) Rooms.Work(b.Id, rise);
+                if (set.Site) Stands.Work(b.Id, rise);
                 if (set.State[o] != r || set.State[o + 1] != g || set.State[o + 2] != cut || set.State[o + 3] != rise)
                 {
                     set.State[o] = r; set.State[o + 1] = g; set.State[o + 2] = cut; set.State[o + 3] = rise;
@@ -416,7 +417,10 @@ public sealed partial class BuildingLayer : Node3D
     public void Labels(ColonySnapshot s, IReadOnlyDictionary<string, MarsColony.Advice.MapTag> tags)
     {
         int i = 0;
+        _atWork.Clear();
         if (s.Buildings.Count <= 60)
+        {
+            foreach (var c in s.Colonists) if (c.Doing == CrewDoing.Building && c.AtId != null) _atWork[c.AtId] = _atWork.GetValueOrDefault(c.AtId) + 1;
             foreach (var b in s.Buildings)
             {
                 if (!tags.TryGetValue(b.Id, out var tag)) continue;
@@ -432,10 +436,15 @@ public sealed partial class BuildingLayer : Node3D
                 lab.Modulate = MetalPaint.ToneInk(tag.Tone, MetalPaint.Ink);
                 var def = Mathf.Max((float)b.HalfX, (float)b.HalfY);
                 lab.Position = new Vector3((float)b.X, (float)b.Z + HeightOfKind(b.Kind) + (tag.Chip ? 0 : 1.2f + def * 0.05f), (float)-b.Y);
+                lab.People = tag.Chip ? 0 : Math.Min(_atWork.GetValueOrDefault(b.Id), MostFigures);
                 lab.Visible = true;
             }
+        }
         for (; i < _labels.Count; i++) _labels[i].Visible = false;
     }
+
+    readonly Dictionary<string, int> _atWork = new(StringComparer.Ordinal);   // who builds where, for the figures on a site's tag
+    const int MostFigures = 6;
 
     readonly Dictionary<string, float> _heights = new(StringComparer.Ordinal);
     public float HeightOfKind(string kind) => _heights.TryGetValue(kind, out var h) ? h : 3f;

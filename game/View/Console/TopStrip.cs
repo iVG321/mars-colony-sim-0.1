@@ -50,7 +50,7 @@ public sealed partial class TopStrip : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
         OffsetBottom = StripH;
-        string[] labels = { "❚❚", "1×", "3×", "6×", "10×" }, letters = { "␣", "1", "2", "3", "4" };
+        string[] labels = GameSession.Ladder.Select(x => x == 0 ? "❚❚" : $"{x:0.#}×").ToArray(), letters = { "␣", "1", "2", "3", "4" };
         for (int i = 0; i < labels.Length; i++)
         {
             int idx = i;

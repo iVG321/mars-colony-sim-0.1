@@ -177,7 +177,8 @@ public static partial class Deck
         return new Want("power", LeadAtDepot(s, data, st, k => data.Buildings[k].IsPowerSource), s.Sol)
         {
             Say = _ => One(PowerOffer(s, data, st) is { Press: not null } po
-                ? po.On(new Need("The nights run short of power", string.Format(Inv, "the battery hits the homes floor on {0} of the next {1} nights", f.NearShortNights, f.NearNights), Tone.Warning, "battery", null) { Of = "power" }) : null),
+                ? po.On(new Need("The nights run short of power", string.Format(Inv, "the battery hits the homes floor on {0} of the next {1} nights", f.NearShortNights, f.NearNights), Tone.Warning, "battery", null) { Of = "power" }) : null)
+                .Concat(One(CloseHome(s, f, data) is { } close ? close with { Of = "power" } : null)),
         };
     }
 
@@ -425,7 +426,7 @@ public static partial class Deck
         if (s.Earth is not { } e) return null;
         var h = data.Hints;
         double Beds(string kind) => data.Buildings.TryGetValue(kind, out var d) ? d.Parts.Where(p => p.Serves == "sleep").Sum(p => p.Get("seats", 0)) : 0;
-        double free = e.BunksFree + BunksFilling(s);
+        double free = e.BunksFree + BunksFilling(s) + ClosedHomes(s).Sum(b => b.Beds);   // one closed up opens in hours
         foreach (var d in e.Drops) if (!d.Down && d.Item.StartsWith("kit:", StringComparison.Ordinal) && h.HomeKinds.Contains(d.Item[4..])) free += Beds(d.Item[4..]);
         foreach (var b in s.Buildings) if (SureHome(b, data)) free += Beds(b.Kind);
         foreach (var kind in h.HomeKinds) if (data.Buildings[kind].Cost.Local.Count == 0) free += KitsWaiting(s, data, st, kind) * Beds(kind);

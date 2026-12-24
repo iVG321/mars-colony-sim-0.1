@@ -83,7 +83,7 @@ public sealed class LiveColony : IDisposable
     /// the order shows, not on its next routine refresh.</summary>
     public long OrdersInLatest => _latest.Orders;
 
-    /// <summary>What the player picked: 0 = paused; 1, 3, 6, 10 = the speed ladder.</summary>
+    /// <summary>What the player picked: 0 = paused; else one of the speeds of data/clock.json.</summary>
     public double Speed { get => Volatile.Read(ref _speed); set => Volatile.Write(ref _speed, Math.Max(0, value)); }
 
     double _night = 1, _ranAt = 1;
