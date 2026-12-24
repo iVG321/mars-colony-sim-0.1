@@ -149,8 +149,14 @@ public sealed partial class Colony
     bool HeldThin(int b, int band) => FlareHold && M.BIndoor[b] && band > M.FoodBand && M.BFlareShare[b] > M.Data.Events.Flares!.WorkShare;
 
     /// <summary>Does the work at b go on in a flare, by the rules that decide it: null where no crew work.</summary>
-    bool? WorkInFlare(int b) => M.Data.Events.Flares is not { } d || M.BOperate[b] < 0 ? null
-        : PlantBand(M.BOperate[b]) is var band && !M.BIndoor[b] ? band <= 0 : band <= M.FoodBand || M.BFlareShare[b] <= d.WorkShare;
+    bool? WorkInFlare(int b)
+    {
+        if (M.Data.Events.Flares is not { } d || M.BOperate[b] is var o && o < 0) return null;
+        // the band as the next tick will have it: _dBand is empty till the first one after a load
+        int band = M.OConvStart[o] < M.OConvEnd[o] ? M.ConvBand[M.OConvStart[o]] : M.BBand[b];
+        if (band > 0) band = Math.Clamp(band + Plan.BumpOf(M.BId[b]), 1, M.Spine.Bands.Length - 1);
+        return !M.BIndoor[b] ? band <= 0 : band <= M.FoodBand || M.BFlareShare[b] <= d.WorkShare;
+    }
 
     /// <summary>The flare is on and colonist i stands inside a room that works on, no worse covered than their home: they stay till it is over.</summary>
     bool SitsTight(int i) => _flPhase == FlareOn && _cPhase[i] == AtPlace && !_cOut[i] && WorksOn(_cAt[i]) && !Holed(_cAt[i]) && !Chilled(i) && M.BFlareShare[HomeOf(i)] >= M.BFlareShare[_cAt[i]];

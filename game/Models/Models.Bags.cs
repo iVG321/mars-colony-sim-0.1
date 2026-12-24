@@ -14,7 +14,7 @@ public static partial class Models
     const float BagLong = 0.78f, BagHigh = 0.235f, BagThick = 0.29f, RibM = 0.17f, HatchHalfM = 0.92f, HatchHighM = 2.1f, LeastBagM = 0.3f;
     static readonly Color BagTan = new(0.66f, 0.53f, 0.41f), BagRust = new(0.56f, 0.36f, 0.24f), BagPale = new(0.74f, 0.65f, 0.54f);
 
-    sealed class BagStack(Func<Model> host, float rim)
+    sealed class BagStack(Func<Model> host)
     {
         readonly record struct Bag(Vector3 At, Basis Face, float Long, float High, Vector2 Way, bool Roof, float Turn);
         readonly List<Bag> _bags = new();
@@ -112,7 +112,7 @@ public static partial class Models
                 var b = _bags[k];
                 float fat = 0.90f + 0.18f * _rng.NextSingle(), sag = 0.03f * (_rng.NextSingle() - 0.5f), tilt = 0.05f * (_rng.NextSingle() - 0.5f);
                 var tone = BagTan.Lerp(_rng.NextSingle() < 0.35f ? BagRust : BagPale, 0.75f * _rng.NextSingle()).Darkened(0.12f * _rng.NextSingle());
-                tone.A = b.Roof ? 1 : rim / 4;
+                tone.A = b.Roof ? 1 : 0;
                 int at = k * 16;
                 for (int j = 0; j < 4; j++)
                     for (int i = 0; i < 4; i++)
@@ -153,7 +153,7 @@ public static partial class Models
     {
         var at = u.Look.On[on.Id];
         float N(string key, float or = 0) => at.TryGetValue(key, out double v) ? (float)v : or;
-        var s = new BagStack(host, N("rim"));
+        var s = new BagStack(host);
         Vector3 up = Vector3.Up, x = Vector3.Right, z = Vector3.Back;
         if (N("barrel_r") is var r and > 0)
         {
@@ -214,10 +214,11 @@ public static partial class Models
                     float y = y0 + (i + 0.5f) * high;
                     // at the corners the faces run into each other
                     const float ex = BagThick * 0.45f, ez = ex;
+                    // a room is cut open at its lowest deck: the sacks round the ones above go with them
                     foreach (float f in Sides)
                     {
-                        s.Course(new Vector3(0, y, f * hz), x * f, up, hx + ex, row, new Vector2(0, f), false, high);
-                        s.Course(new Vector3(f * hx, y, 0), -z * f, up, hz + ez, row, new Vector2(f, 0), false, high);
+                        s.Course(new Vector3(0, y, f * hz), x * f, up, hx + ex, row, new Vector2(0, f), deck > 0, high);
+                        s.Course(new Vector3(f * hx, y, 0), -z * f, up, hz + ez, row, new Vector2(f, 0), deck > 0, high);
                     }
                 }
                 if (!last) continue;

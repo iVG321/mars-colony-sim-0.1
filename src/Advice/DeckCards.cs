@@ -122,10 +122,10 @@ public static partial class Deck
     {
         string gets = double.IsNaN(b.FlareShare) ? "" : string.Format(Inv, b.FlareShare < 0.1 ? "{0:0.#}% gets in" : "{0:0}% gets in", b.FlareShare * 100);
         if (b.WorkInFlare is { } on)
-            return new DeckRow("In a solar flare", on ? "work goes on" : "work stops", on ? Tone.Good : Tone.Notice, gets.Length == 0 ? on ? "Life support work goes on outside, whatever the Sun does" : "It is worked outside: at the warning the crew come in"
+            return new DeckRow("In a flare", on ? "work goes on" : "work stops", on ? Tone.Good : Tone.Notice, gets.Length == 0 ? on ? "Life support work goes on outside, whatever the Sun does" : "It is worked outside: at the warning the crew come in"
                 : on ? $"{Cap(gets)}: the crew inside stay and work" : $"{Cap(gets)}: at the warning the crew leave for the best cover"
                     + (data != null && data.Upgrades.Values.Any(u => u.Covers != null && u.Fits.Contains(b.Kind)) ? ". Bags of regolith over its walls would let them work on" : ""));
-        return gets.Length == 0 ? null : new DeckRow("In a solar flare", gets, b.FlareShare <= data?.Events.Flares?.WorkShare ? Tone.Good : Tone.Calm, "The share of a solar flare's dose that comes through its walls and roof. Only mass stops it: bags of regolith, or soil over it");
+        return gets.Length == 0 ? null : new DeckRow("In a flare", gets, b.FlareShare <= data?.Events.Flares?.WorkShare ? Tone.Good : Tone.Calm, "The share of a solar flare's dose that comes through its walls and roof. Only mass stops it: bags of regolith, or soil over it");
     }
 
     /// <summary>What it holds, the fullest first. Empty shelves are counted in one line: a cargo pad has one for every kit Earth sells.</summary>

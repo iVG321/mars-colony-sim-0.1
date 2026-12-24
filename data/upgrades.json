@@ -277,8 +277,8 @@
           "crew_quarters": { "barrel_r": 2.33, "axis_y": 2.6, "from_x": -3.6, "to_x": 5.55 },
           "habitat_inflatable": { "drum_r": 3.98, "top": 4.6 },
           "base_t1": { "half_x": 5.52, "half_z": 2.52, "corner": 0.5, "lie": 0.5, "brow": 0.62 },
-          "base_t2": { "half_x": 5.52, "half_z": 2.52, "corner": 0.5, "lie": 0.5, "brow": 0.62, "decks": 2, "step": 0.46, "rim": 0.55 },
-          "base_t3": { "half_x": 5.52, "half_z": 2.52, "corner": 0.5, "lie": 0.5, "brow": 0.62, "decks": 3, "step": 0.46, "rim": 0.55 }
+          "base_t2": { "half_x": 5.52, "half_z": 2.52, "corner": 0.5, "lie": 0.5, "brow": 0.62, "decks": 2, "step": 0.46 },
+          "base_t3": { "half_x": 5.52, "half_z": 2.52, "corner": 0.5, "lie": 0.5, "brow": 0.62, "decks": 3, "step": 0.46 }
         }
       }
     }
