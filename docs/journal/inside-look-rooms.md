@@ -63,3 +63,8 @@ From 120 m: 5.4 instead of 4.8 million triangles, 1035 instead of 996 draws.
 - Somebody in a passage right behind a standing end wall is hidden by it, as at the first base; their name still shows.
 - At a cut bank of soil a small dark gap shows at the corner where a standing wall ends.
 - What hung on a wall that is cut away is gone with it, so a wall lamp or a picture only shows from the other side.
+
+## Review (24 Dec)
+
+- The gallery's and the complex's lamps turned down in data/inside.json (12 to 8, 17 to 9): in the review's pictures they burned two white stripes across the beds.
+- Timed on Penka's card (dev_1000crew, roofs off): from 120 m 4.7 ms a frame on main, 5.6 here; the middle from 35 m 4.4 and 5.4.
