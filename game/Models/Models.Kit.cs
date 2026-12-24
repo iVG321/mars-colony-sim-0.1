@@ -38,7 +38,7 @@ public static partial class Models
         {
             // the baked meshes: the body (walls, always shown), its accent, the interior (floor and furniture, shown with the roof off) and the roof
             // (shown with the roof on).
-            var p = new KitParts(accent, variant) { Tier = tier, Look = View.Inside.Book.Rooms.GetValueOrDefault(look == "grow_room" ? variant ?? look : look) };
+            var p = new KitParts(accent, variant) { Tier = tier, Look = View.Inside.Book.Rooms.GetValueOrDefault(look == "grow_room" ? variant ?? look : look == "buried_home" ? BuriedKind(variant) : look) };
             Action<KitParts, float, float, float> build = look switch
             {
                 "suitport_shell" => AirlockLock,   // the airlock (Models.Airlock.cs)

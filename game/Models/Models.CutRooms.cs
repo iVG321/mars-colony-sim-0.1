@@ -19,6 +19,8 @@ public static partial class Models
         /// <summary>The low walls are its only walls (a vault under soil): they stay.</summary>
         public bool LowWalls { get; init; }
         public bool Soil { get; init; }
+        /// <summary>How far the soil over it slides out past its walls (m).</summary>
+        public float Toe { get; init; }
         /// <summary>Nothing in it is cut where a wall sinks: beds and racks with plants on them, which another layer draws.</summary>
         public bool AllWhole { get; init; }
         public Color Deck { get; init; } = new(0.50f, 0.53f, 0.56f); public Color Wall { get; init; } = RoomWall;
@@ -55,7 +57,8 @@ public static partial class Models
                 var box = list[i].Item2 * list[i].Item1.GetAabb();
                 var mid = box.GetCenter() - new Vector3(s.MidX, 0, 0);
                 float outX = Mathf.Abs(mid.X) - box.Size.X / 2 - s.HalfX, outZ = Mathf.Abs(mid.Z) - box.Size.Z / 2 - s.HalfZ;
-                if (Mathf.Max(outX, outZ) > 0.03f && box.End.Y < 1.8f) beside.Add(((list, i), box.Grow(0.02f)));
+                if (Mathf.Max(outX, outZ) > 0.03f && box.End.Y < (s.Toe > 0 ? 0.8f : 1.8f))   // on a bank of soil stand the posts of its way in: those go with the bank
+                    beside.Add(((list, i), box.Grow(0.02f)));
                 else if (box.Position.Y > s.Top - 0.14f || box.End.Y > s.Top + 0.25f && box.Position.Y > s.Knee + 0.02f) up.Add(((list, i), box.Grow(0.02f)));
             }
         foreach (var (piece, box) in Together(up))
@@ -139,6 +142,24 @@ public static partial class Models
         void Low(Vector3 size, Vector3 at) => liner.Add((new BoxMesh { Size = size }, turn * new Transform3D(Basis.Identity, at), RoomFrame));
     }
 
+    /// <summary>The inside of a round room: its wall up to the shoulder, the shoulder, a post every so often, the sill.</summary>
+    private static void DrumLining(List<(Mesh, Transform3D, Color)> liner, CutSpec s)
+    {
+        float r = s.HalfX - s.Into, cap = s.HalfX - s.LieM, rise = s.Top - s.Knee - s.IntoTop;
+        var line = new List<(float R, float Y)> { (r, s.FloorY - 0.04f), (r, s.Knee) };
+        for (int k = 1; k <= 6; k++) { float t = k / 6f * Mathf.Pi / 2; line.Add((cap + (r - cap) * Mathf.Cos(t), s.Knee + rise * Mathf.Sin(t))); }
+        line.Add((0, s.Knee + rise));
+        liner.Add((Flipped(Lathe(line, 0, 360, 48)), Transform3D.Identity, s.Wall));
+        const int around = 40;
+        for (int i = 0; i < around; i++)
+        {
+            float yaw = (i + 0.5f) * 360f / around; var o = Radial(yaw);
+            Bar(liner, Mathf.Tau * s.HalfX / around + 0.02f, 0.245f, s.Into - 0.02f, o.X * (s.HalfX - s.Into / 2), 0.1225f, o.Z * (s.HalfX - s.Into / 2), RoomFrame, yaw);
+            foreach (float y in new[] { 2.72f, s.Knee - 0.03f }) Bar(liner, Mathf.Tau * r / around + 0.01f, 0.09f, 0.06f, o.X * (r - 0.03f), y, o.Z * (r - 0.03f), RoomFrame, yaw);   // the ring its second deck hung on
+        }
+        for (int i = 0; i < 8; i++) { float yaw = 22.5f + i * 45f; var o = Radial(yaw); Bar(liner, 0.09f, s.Knee, 0.09f, o.X * (r - 0.035f), s.Knee / 2, o.Z * (r - 0.035f), RoomFrame, yaw); }
+    }
+
     /// <summary>Makes a cut room of what has been built (nothing, if data/inside.json does not ask for it). dress: what hangs on its walls, and its small lights.</summary>
     private static void CutOpen(KitParts p, CutSpec s, Func<RoomWalls, RoomParts, (Vector3 At, float Reach, Color Colour)[]>? dress = null)
     {
@@ -151,11 +172,18 @@ public static partial class Models
         HullOf(p, r, s.LowWalls ? null : p.Low, s);
         var liner = r.Of(RoleLiner);
         if (s.Shape == CutShape.Box) BoxLining(liner, s.HalfX, s.HalfZ, s.Chamfer, s.Into, s.Knee, s.Knee - 0.04f, s.LieM * 0.8f, 0.8f, s.Top - s.IntoTop);
-        else BarrelLining(liner, s);
+        else if (s.Shape == CutShape.Barrel) BarrelLining(liner, s);
+        else DrumLining(liner, s);
+        if (s.Toe > 0)   // the bank round it, cut as low as the walls
+            foreach (float e in Sides)
+            {
+                Bar(r.Of(RoleHull), 2 * (s.HalfX + s.Toe), 0.14f, s.Toe, 0, 0.07f, e * (s.HalfZ + s.Toe / 2), HullLook.Earthy(SoilCap));
+                Bar(r.Of(RoleHull), s.Toe, 0.14f, 2 * s.HalfZ, e * (s.HalfX + s.Toe / 2), 0.07f, 0, HullLook.Earthy(SoilCap));
+            }
         float leans = s.Curve(y - KitFloorM + 2.18f);
         Hatches(r, ix, iz, s.Into, s.Hatches, s.MidX, y - KitFloorM, s.AlongZ ? new Vector2(leans, 0) : new Vector2(0, leans));
         var things = r.Of(RoleThings);
-        things.Add((new BoxMesh { Size = new Vector3(2 * ix - 0.02f, 0.03f, 2 * iz - 0.02f) }, new Transform3D(Basis.Identity, new Vector3(s.MidX, y - 0.015f, 0)), s.Deck with { A = SurfDeck }));
+        things.Add((s.Shape == CutShape.Drum ? new CylinderMesh { TopRadius = ix - 0.01f, BottomRadius = ix - 0.01f, Height = 0.03f, RadialSegments = 40, Rings = 1 } : new BoxMesh { Size = new Vector3(2 * ix - 0.02f, 0.03f, 2 * iz - 0.02f) }, new Transform3D(Basis.Identity, new Vector3(s.MidX, y - 0.015f, 0)), s.Deck with { A = SurfDeck }));
         for (int i = p.Decks; i < p.Inside.Count; i++)
         {
             var (mesh, at, c) = p.Inside[i];
@@ -167,8 +195,8 @@ public static partial class Models
         RoomWalls walls = new(Wall(0, 0, -1, 0), Wall(1, 0, 0, -90), Wall(0, 0, 1, 180), Wall(-1, 0, 0, 90));
         Fit Wall(float x, float _, float z, float yaw) => new(r.Of(RoleHung, new Vector3(x, 0, z)), new Vector3(x == 0 ? 0 : s.MidX + x * (ix - 0.01f), y, z * (iz - 0.01f)), yaw);
         var strip = new Fit(r.Of(RoleHung, new Vector3(0, 0, -1)), new Vector3(s.MidX, 0, back), 0);
-        float run = 2 * ix * 0.80f;
-        if (!s.AllWhole)   // over beds of plants hang lamps enough
+        float run = 2 * ix * (s.Shape == CutShape.Drum ? 0.5f : 0.80f);
+        if (!s.AllWhole && s.Shape != CutShape.Drum)   // over beds of plants hang lamps enough
         {
             strip.Box(run + 0.1f, 0.05f, 0.07f, 0, stripY + 0.035f, 0.05f, FitGrey); strip.Box(run, 0.03f, 0.045f, 0, stripY, 0.06f, RoomGlow);
         }
@@ -297,6 +325,70 @@ public static partial class Models
         float z = r - 0.55f, fy = 0.42f;
         return [(new(-2.3f, fy + 1.35f, -z), 1.2f, Warm * 0.7f), (new(4.7f, fy + 0.95f, -z), 0.9f, Warm * 0.9f), (new(4.7f, fy + 1.95f, -z), 0.9f, Warm * 0.8f), (new(4.7f, fy + 0.95f, z), 0.9f, Warm * 0.9f), (new(4.7f, fy + 1.95f, z), 0.9f, Warm * 0.8f),
                 (new(1.9f, fy + 2.1f, -z), 1.3f, Warm * 0.6f), (new(-2.3f, fy + 1.1f, z - 0.2f), 0.9f, Cool * 0.8f)];
+    }
+
+    /// <summary>The inflatable: a ring of small lamps, the shelf and the pictures where no bunk stands, a lamp and a shelf over each bed; a landing at each hatch, for its hull stands back from its docks.</summary>
+    private static (Vector3, float, Color)[] DrumDress(RoomParts parts, float r, float dock)
+    {
+        for (int side = 0; side < 4; side++) Bar(parts.Of(RoleLiner), side % 2 == 0 ? 1.5f : dock - r, 0.08f, side % 2 == 0 ? dock - r : 1.5f, side switch { 1 => 1, 3 => -1, _ => 0 } * (dock + r) / 2, 0.04f, side switch { 0 => -1, 2 => 1, _ => 0 } * (dock + r) / 2, RoomSteel);
+        // the wall at an angle, east 0, south 90 (as the bunks are set): flat, so what hangs there stands off it by as much as it curves
+        Fit At(float deg) { float a = Mathf.DegToRad(deg); var o = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); return new(parts.Of(RoleHung, o), new Vector3(0, KitFloorM, 0) + o * (r - 0.01f), 270 - deg); }
+        const int lamps = 36;
+        for (int i = 0; i < lamps; i++) { var f = At(i * 360f / lamps); f.Box(0.04f, 0.055f, 0.04f, 0, 2.44f + i % 2 * 0.03f, 0.05f, RoomGlow); f.Box(Mathf.Tau * r / lamps, 0.010f, 0.010f, 0, 2.50f, 0.04f, FitDark); }
+        foreach (float deg in new[] { 45f, 135f, 225f })
+        {
+            var f = At(deg);
+            foreach (float y in new[] { BunkLowM, BunkHighM })
+            {
+                f.Box(0.44f, 0.02f, 0.13f, 0.25f, y + 0.56f, 0.09f, FitTop); f.Box(0.16f, 0.035f, 0.04f, 0.62f, y + 0.55f, 0.10f, RoomGlow);
+                f.Cyl(0.03f, 0.08f, 0.36f, y + 0.61f, 0.09f, y > 1 ? FitOrange : RoomTeal, seg: 8); f.Box(0.10f, 0.13f, 0.02f, 0.18f, y + 0.635f, 0.08f, FitPaper);
+                f.Box(0.16f, 0.12f, 0.006f, -0.30f, y + 0.46f, 0.02f, y > 1 ? RoomBlue : RoomRed); f.Box(0.12f, 0.15f, 0.006f, -0.06f, y + 0.46f, 0.014f, FitPaper);
+            }
+            for (int i = 0; i < 5; i++) f.Box(0.055f, 2.05f, 0.05f, -1.10f - i * 0.05f, 1.22f, 0.24f + i % 2 * 0.03f, (deg == 135 ? RoomTeal : RoomCloth).Darkened(i % 2 * 0.18f));
+        }
+        var free = At(315f);
+        Shelf(free, 0, 1.15f, 0.95f, 3); Shelf(free, 0, 1.62f, 0.95f, 8);
+        foreach (float deg in new[] { 292f, 338f }) Window(At(deg), 0, 1.66f);
+        Picture(At(250f), 0, 1.66f, 0.46f, 0.36f, new Color(0.10f, 0.13f, 0.22f, HullLook.Matte), new Color(0.24f, 0.44f, 0.66f, HullLook.Matte));
+        Picture(At(200f), 0, 1.60f, 0.40f, 0.52f, new Color(0.66f, 0.30f, 0.16f, HullLook.Matte), new Color(0.86f, 0.56f, 0.34f, HullLook.Matte));
+        Extinguisher(At(16f), 0, 1.45f); Window(At(110f), 0, 1.66f); Window(At(160f), 0, 1.66f);
+        Vector3 Near(float deg, float y, float into) => new(Mathf.Cos(Mathf.DegToRad(deg)) * (r - into), y, Mathf.Sin(Mathf.DegToRad(deg)) * (r - into));
+        return [.. new[] { 45f, 135f, 225f }.SelectMany(a => new[] { (Near(a, 1.0f, 0.5f), 0.9f, Warm * 0.9f), (Near(a, 2.0f, 0.5f), 0.9f, Warm * 0.8f) }), (Near(315f, 2.1f, 0.6f), 1.6f, Warm * 0.7f), (Near(270f, 2.2f, 0.6f), 1.5f, Warm * 0.6f)];
+    }
+
+    /// <summary>A buried home: no window to look out of, so there are lit pictures of somewhere else, shelves and strings of lamps, over and over down its length; pipes at the foot of the walls.</summary>
+    private static (Vector3, float, Color)[] BuriedDress(RoomWalls on, float w, float d, int seats)
+    {
+        Color sky = new(0.34f, 0.60f, 0.86f, SurfLamp), meadow = new(0.30f, 0.52f, 0.22f, SurfLamp);
+        void Along(Fit f, float len, int own)
+        {
+            foreach (float s in Sides)
+            {
+                float room = len / 2 - 0.80f; int n = Math.Max(1, (int)(room / 2.6f)); float bay = room / n;
+                f.Cyl(0.035f, room - 0.2f, s * (0.80f + room / 2), 0.24f, 0.06f, FitSteel, seg: 8, roll: 90); f.Cyl(0.022f, room - 0.2f, s * (0.80f + room / 2), 0.34f, 0.05f, FitOrange, seg: 8, roll: 90);
+                for (int i = 0; i < n; i++)
+                {
+                    float x = s * (0.80f + bay * (i + 0.5f));
+                    switch ((i * 2 + (s > 0 ? 1 : 0) + own) % 4)
+                    {
+                        case 0:   // a window that is a lamp
+                            f.Box(1.04f, 0.62f, 0.05f, x, 1.32f, 0.03f, FitDark); f.Box(0.94f, 0.34f, 0.012f, x, 1.41f, 0.058f, sky); f.Box(0.94f, 0.18f, 0.012f, x, 1.15f, 0.058f, meadow); f.Box(0.03f, 0.54f, 0.03f, x, 1.32f, 0.06f, FitDark);
+                            break;
+                        case 1: Shelf(f, x, 1.12f, 1.10f, i + own); break;
+                        case 2:
+                            Picture(f, x - 0.32f, 1.34f, 0.44f, 0.34f, new Color(0.66f, 0.30f, 0.16f, HullLook.Matte), new Color(0.86f, 0.56f, 0.34f, HullLook.Matte)); Picture(f, x + 0.28f, 1.30f, 0.34f, 0.44f, FitPaper, RoomTeal);
+                            break;
+                        default:
+                            f.Box(0.30f, 0.42f, 0.12f, x, 1.30f, 0.07f, FitShell); f.Box(0.20f, 0.12f, 0.01f, x, 1.39f, 0.136f, FitScreen); Extinguisher(f, x + 0.36f, 1.20f);
+                            break;
+                    }
+                    Festoon(f, x - bay * 0.46f, x + bay * 0.46f, 1.80f, 0.07f);
+                }
+            }
+        }
+        Along(on.N, w, 0); Along(on.E, d, 1); Along(on.S, w, 2); Along(on.W, d, 3);
+        float a = w / 2 - 0.5f, b = d / 2 - 0.5f;
+        return [(new(-w / 4, 1.6f, -b), 2.2f, Warm * 0.6f), (new(w / 4, 1.6f, -b), 2.2f, Warm * 0.6f), (new(a, 1.6f, -d / 4), 2.0f, Warm * 0.6f), (new(a, 1.6f, d / 4), 2.0f, Warm * 0.6f), (new(-w / 4, 1.6f, b), 2.0f, Warm * 0.5f), (new(w / 4, 1.6f, b), 2.0f, Warm * 0.5f)];
     }
 
     /// <summary>The wash station: towels by the showers, the mirror with its lamp over the basin, a frosted window.</summary>

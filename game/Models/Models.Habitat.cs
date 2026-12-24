@@ -35,13 +35,14 @@ public static partial class Models
         m.Add(new CylinderMesh { TopRadius = 0.16f, BottomRadius = 0.16f, Height = 0.05f, RadialSegments = 16 }, s.Dark, new Vector3(-half - 0.08f, y + 0.55f, 0), alongX, roof: true, surface: HullLook.Glass);
         // with the roof off the tube goes with it, or its end hangs in the air like a wheel: the way through shows as a low-walled landing instead
         float deck = y - r + 0.12f, from = -half + 0.05f, tube = shellStart - from;
+        float rim = View.Inside.Book.Rooms.ContainsKey("habitat_h1") ? 0.24f : ViewStyle.CutRimM;   // as low as the sill of the room it leads into
         void Low(float sx, float sy, float sz, float x, float up, float z, Color c) => m.AddCutShell(new BoxMesh { Size = new Vector3(sx, sy, sz) }, c, new Vector3(x, up, z));
         Low(tube, 0.12f, 2.2f, from + tube / 2, deck - 0.06f, 0, ViewStyle.CutDeck);
         foreach (float side in Sides)
         {
-            Low(tube, ViewStyle.CutRimM, 0.12f, from + tube / 2, deck + ViewStyle.CutRimM / 2, side * 1.14f, ViewStyle.CrewWall(accent));
-            Low(tube, 0.06f, 0.16f, from + tube / 2, deck + ViewStyle.CutRimM, side * 1.14f, ViewStyle.CutEdge);
-            Low(0.16f, ViewStyle.CutRimM + 0.1f, 0.5f, from + 0.07f, deck + ViewStyle.CutRimM / 2, side * 0.98f, ViewStyle.HullFrame);
+            Low(tube, rim, 0.12f, from + tube / 2, deck + rim / 2, side * 1.14f, ViewStyle.CrewWall(accent));
+            Low(tube, 0.06f, 0.16f, from + tube / 2, deck + rim, side * 1.14f, ViewStyle.CutEdge);
+            Low(0.16f, rim + 0.1f, 0.5f, from + 0.07f, deck + rim / 2, side * 0.98f, ViewStyle.HullFrame);
         }
         Low(0.10f, 0.02f, 1.4f, from + 0.22f, deck + 0.01f, 0, ViewStyle.Shop.Crane);
         // the power and data junction on the ground, tucked under the shell's front corner

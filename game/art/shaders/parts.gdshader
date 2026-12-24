@@ -138,6 +138,7 @@ vec2 deep_in(vec2 p, float y) {
     if (room_shape.x > 1.5) return vec2(h.x - less - length(q));
     return h - abs(q) - (room_shape.z > 0.5 ? vec2(less, 0.0) : vec2(0.0, less));
 }
+bool under_soil() { return room_half.z > 0.6; }   // walls as thick as that are banks of soil: no post at their corners, the cut goes straight across
 // how high the wall at p stands; where two meet, as high as the higher one, so their post stands too
 float wall_top(vec2 p) {
     p = from_mid(p);
@@ -147,7 +148,7 @@ float wall_top(vec2 p) {
     float t = room_sill.x;
     if (a.x <= run.x + by && a.y > run.y) t = max(t, sinks(vec2(0.0, way.y)));
     if (a.y <= run.y + by && a.x > run.x) t = max(t, sinks(vec2(way.x, 0.0)));
-    if (a.x >= run.x - by && a.y >= run.y - by) t = max(t, sinks(way * 0.7071));
+    if (a.x >= run.x - by && a.y >= run.y - by && !under_soil()) t = max(t, sinks(way * 0.7071));
     return t;
 }
 // how much less than it may the roof at p hides of the walls behind it (m); below 0 it is cut away
@@ -233,7 +234,7 @@ vec3 room_paint(vec3 c, float kind_, vec3 n, float mpp, inout float gloss) {
     }
     if (abs(kind_ - 0.40) < 0.015) {                  // the walls
         vec3 an = abs(n);
-        float u = an.x > an.z ? mpos.z : mpos.x, v = mpos.y - room_floor;
+        float u = room_shape.x > 1.5 ? atan(mpos.z, mpos.x) * room_half.x : an.x > an.z ? mpos.z : mpos.x, v = mpos.y - room_floor;
         bool ceiling_ = an.y > 0.8;
         if (ceiling_) { u = mpos.x; v = mpos.z * 0.9 + 3.0; }
         float wide = 0.98, g = u / wide + 0.5, id = floor(g), e = (0.5 - abs(fract(g) - 0.5)) * wide;
@@ -368,7 +369,9 @@ void fragment() {
         if (!wall && abs(room_shape.x - 1.0) < 0.5) {
             vec2 way = side_of(from_mid(mpos.xz));
             bool along_z = room_shape.z > 0.5;
-            bool end = (along_z ? deep_.y : deep_.x) < 0.24 && (along_z ? deep_.x : deep_.y) > 0.24;
+            float skin = max(room_half.z, 0.22) + 0.02;
+            bool end = (along_z ? deep_.y : deep_.x) < skin && (along_z ? deep_.x : deep_.y) > skin;
+            if (under_soil() && max(deep_.x, deep_.y) < skin && mpos.y > min(sinks(vec2(way.x, 0.0)), sinks(vec2(0.0, way.y)))) discard;
             if (end && mpos.y > sinks(along_z ? vec2(0.0, way.y) : vec2(way.x, 0.0))) discard;
         }
         // a hatch in a wall that curves in stands out from it: it goes with that wall, all of it or none
@@ -376,7 +379,7 @@ void fragment() {
             vec2 q = from_mid(mpos.xz), way = side_of(q), deep0 = deep_in(mpos.xz, 0.0);
             bool along_z = room_shape.z > 0.5;
             float t = sinks(along_z ? vec2(way.x, 0.0) : vec2(0.0, way.y));
-            if (abs(along_z ? q.y : q.x) < 0.75 && (along_z ? deep0.x : deep0.y) > 0.22 && mpos.y < room_floor + 2.25) {
+            if (abs(along_z ? q.y : q.x) < 0.75 && (along_z ? deep0.x : deep0.y) > max(room_half.z, 0.22) && mpos.y < room_floor + 2.25) {
                 top = t;
                 if (mpos.y > t || t < room_up.x) discard;
             }
@@ -384,6 +387,8 @@ void fragment() {
         if (wall ? mpos.y > top : roof_left(mpos.xz, mpos.y) < 0.0) discard;
         if (tag.w == LINER && abs(vsurface - 0.40) < 0.015 && in_hatch(mpos.xz, mpos.y, false)) discard;
         if (tag.w == HULL && in_hatch(mpos.xz, mpos.y, true)) discard;
+        // the way in through a bank of soil goes with the bank, down to its foot
+        if (tag.w == HULL && under_soil() && min(deep_.x, deep_.y) < -0.05 && abs(vsurface - 0.25) > 0.05 && top < room_up.x) discard;
         // the rings of the hull have lids of their own, lying across the room: only the skin counts
         if (tag.w == HULL && mpos.y < room_up.y - 0.03 && min(deep_.x, deep_.y) > 0.16 && deep_.x + deep_.y > room_half.z + 0.24) discard;
         // the dark band along the cut, inside and out
@@ -397,10 +402,11 @@ void fragment() {
     } else if (tag.w == THINGS) {
         // what stands along a cut wall is cut too, lest it hides the room
         vec2 q = from_mid(mpos.xz), way = side_of(q), off = deep_in(mpos.xz, 0.0);
-        if (room_shape.x > 1.5) { if (off.x < 0.95) side_top = sinks(normalize(q)); }
+        float near = 0.95 + (room_shape.x > 0.5 ? max(0.0, room_half.z - 0.18) : 0.0);   // from the outer skin, however thick the wall
+        if (room_shape.x > 1.5) { if (off.x < near) side_top = sinks(normalize(q)); }
         else {
-        if (off.x < 0.95) side_top = min(side_top, sinks(vec2(way.x, 0.0)));
-        if (off.y < 0.95) side_top = min(side_top, sinks(vec2(0.0, way.y)));
+        if (off.x < near) side_top = min(side_top, sinks(vec2(way.x, 0.0)));
+        if (off.y < near) side_top = min(side_top, sinks(vec2(0.0, way.y)));
         }
         side_top = max(side_top, room_sill.z);
         if (mpos.y > side_top) discard;

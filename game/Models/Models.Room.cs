@@ -498,10 +498,11 @@ public static partial class Models
     private static ArrayMesh Flipped(ArrayMesh mesh)
     {
         var a = mesh.SurfaceGetArrays(0);
+        List<Vector2> Uv(Mesh.ArrayType of) => a[(int)of].AsVector2Array() is { Length: > 0 } uv ? uv.ToList() : new Vector2[a[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length].ToList();
         var idx = a[(int)Mesh.ArrayType.Index].AsInt32Array();
         for (int i = 0; i < idx.Length; i += 3) (idx[i + 1], idx[i + 2]) = (idx[i + 2], idx[i + 1]);
         return Baked(a[(int)Mesh.ArrayType.Vertex].AsVector3Array().ToList(), a[(int)Mesh.ArrayType.Normal].AsVector3Array().Select(n => -n).ToList(),
-            a[(int)Mesh.ArrayType.TexUV].AsVector2Array().ToList(), a[(int)Mesh.ArrayType.TexUV2].AsVector2Array().ToList(), idx.ToList());
+            Uv(Mesh.ArrayType.TexUV), Uv(Mesh.ArrayType.TexUV2), idx.ToList());
     }
 
     /// <summary>How much of each lamp every spot of the room sees past the furniture, and how open it lies: soft shadows for the price of one look
