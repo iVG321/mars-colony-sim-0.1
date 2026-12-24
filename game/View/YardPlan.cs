@@ -31,7 +31,7 @@ public static class YardPlan
         public required (double X, double Y)[] Ships;
     }
 
-    const double CellM = 1, BodyM = 0.45, RimM = 1.7, Look = 0.5, PathWorn = 0.6;
+    const double CellM = 1, BodyM = 0.45, RimM = 1.7, Look = 0.5, PathWorn = 0.6, FeetM = 1.2;
     const int MostCells = 6_000_000;
 
     sealed class Grid
@@ -332,7 +332,7 @@ public static class YardPlan
                 for (int k = 0; k < 24; k++)
                 {
                     double t = k * Math.PI / 12, px = x + Math.Cos(t) * off, py = y + Math.Sin(t) * off;
-                    if (!spots.Fits(px, py) || a.Ships.Any(s => Far(s, (px, py)) < 6)) continue;
+                    if (!spots.Fits(px, py, FeetM) || a.Ships.Any(s => Far(s, (px, py)) < 6)) continue;
                     double good = ship ? py : Math.Abs((px - x) - (py - y)) + 0.05 * Order(px, py);   // the ships come down in rows that run on south: north of them is never in the way
                     if (good > most) (most, best) = (good, (px, py));
                 }

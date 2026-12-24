@@ -6,8 +6,8 @@
     "_longest_m": "A building further than this on foot from its airlock gets no lamps: the reactor stands alone in the dark.",
     "fenced_m": 15,
     "_fenced_m": "A building that keeps this much ground clear of everything (a reactor) is no place people walk to every day.",
-    "one_place_m": 4,
-    "_one_place_m": "Buildings this close to each other are one place to walk to (a field of panels), with one way there.",
+    "one_place_m": 0.6,
+    "_one_place_m": "Buildings this close to each other (a row of panels) are one place to walk to, with one way there.",
     "share_the_way": 0.8,
     "_share_the_way": "What walking along a way already lit counts for against new ground (1: every way goes straight; less: they join sooner)."
   },

@@ -22,7 +22,7 @@ varying flat float power;
 void vertex() {
     middle = MODEL_MATRIX[3].xyz;
     lamp = middle + vec3(INSTANCE_CUSTOM.z, high, INSTANCE_CUSTOM.w);
-    power = burning(INSTANCE_CUSTOM.xy) * strength * night;
+    power = burning(INSTANCE_CUSTOM.xy) * strength * night * night;   // squared: in the half dark of dusk or a dust storm there is less to add to
     if (power <= 0.0) POSITION = vec4(2.0, 2.0, 2.0, 1.0);   // out: nothing to draw
     else POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 }

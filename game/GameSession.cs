@@ -1140,11 +1140,11 @@ public partial class GameSession : Node3D
     /// <summary>--frame-times: the frame with everything on, then without one thing at a time.</summary>
     void TimeFrames()
     {
-        if (_args["frame-times"] == "upgrades")   // with --upgrades all: what they cost
+        if (_args["frame-times"] is "upgrades" or "yard")   // with --upgrades all: what they cost; at night: what the yard lights cost
         {
             var fits = new FrameTimes { Rounds = 8 };
             fits.Step("everything on");
-            fits.Hide("no upgrades", _upgradeMarks);
+            if (_args["frame-times"] == "yard") fits.Hide("no yard lights", _yard); else fits.Hide("no upgrades", _upgradeMarks);
             AddChild(fits);
             return;
         }
