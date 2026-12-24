@@ -70,9 +70,6 @@ public sealed partial class YardLights : Node3D
     /// <summary>How many of them burn now, as a share: 0 by day and in a blackout.</summary>
     public float Burning => Math.Max(0, _wave);
 
-    /// <summary>True when they stand as the layout wants them (screenshots wait for it).</summary>
-    public bool Settled => _job == null;
-
     public override void _Ready()
     {
         _markers = Make(_rules.Marker.Lamp, Post((float)_rules.Marker.Lamp.HighM), 0);

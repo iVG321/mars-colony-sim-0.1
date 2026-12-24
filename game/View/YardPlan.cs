@@ -280,7 +280,7 @@ public static class YardPlan
     {
         var m = a.Rules.Marker;
         double apart = m.EveryM * 0.72;   // ways that run close together share their lamps
-        var near = new Dictionary<(int, int), List<(double X, double Y)>>();
+        Dictionary<(int, int), List<(double X, double Y)>> near = new();   // typed: with var the .NET 8 SDK takes it for maybe-null below
         (int, int) Square(double x, double y) => ((int)Math.Floor(x / apart), (int)Math.Floor(y / apart));
         bool Alone(double x, double y)
         {
