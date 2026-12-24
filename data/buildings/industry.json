@@ -47,6 +47,7 @@
       "ports": ["power"],
       "build_cost": { "earth_part": "Smelter core", "kit_kg": 1500, "crates": 8, "regolith_kg": 1500, "crew_hours": 30, "crew": 2, "power_kw": 1.0 },
       "build_note": "Kit: the Earth core, 1,500 kg: the hydrogen loop's electrolyser stack, the furnace's heating elements, the magnetic separator and the controller (old devices.json regolith_smelter mass 3,000 kg, half of it the refractory lining sintered from regolith on site). The lining is that other half: 1,500 kg of regolith from the digger's heap, carried over and rammed in, so the digger comes first. 30 crew-hours (old workshop row: 30 h). Placeholders",
+      "pile": { "resource": "slag", "at": [5, -1.5], "max_r_m": 2, "density_kg_m3": 1500 },
       "menu": "industry",
       "blurb": "Separates the iron-rich grains from the heap, reduces them with hydrogen and casts the iron into steel stock: 0.4 kg/h of steel on 2.7 kW, slag on its heap, the oxygen in its own tank.",
       "unlock": "steel",
@@ -76,6 +77,7 @@
       "ports": ["power"],
       "build_cost": { "parts_kg": 250, "bricks_kg": 1200, "regolith_kg": 4000, "crew_hours": 120, "crew": 4, "power_kw": 3.0 },
       "build_note": "Mars-made, no Earth kit, as the old game built its smelters (old regolith_smelter: built only here): 250 kg of building parts for the frame, the crane and the casting bed, 1,200 kg of bricks for the hearth and 4,000 kg of regolith rammed in as the shaft's lining. At the first smelter's pace the parts are about 35 sols of steel, and it makes them back in ten (lever). 120 crew-hours. Placeholders",
+      "pile": { "resource": "slag", "at": [9.5, -3], "max_r_m": 3, "density_kg_m3": 1500 },
       "menu": "industry",
       "blurb": "Ten smelters in one: 4 kg/h of steel on 20 kW, with six at work in suits. It eats 50 kg/h of regolith, and its conveyor heaps the slag outside. Wants a 40 kW reactor.",
       "unlock": "steel",
@@ -250,13 +252,16 @@
       "footprint": [5, 5],
       "clearance": { "all": 3, "rooms": 6, "row": { "group": "heap", "side": 3, "end": 3 } },
       "ports": [],
+      "marked": true,
+      "pile": { "resource": "slag", "at": [0, 0], "max_r_m": 2.5, "density_kg_m3": 1500 },
       "build_cost": { "bricks_kg": 400, "crew_hours": 6, "crew": 2 },
-      "build_note": "Mars-made only: a brick retaining wall around a levelled patch, 400 kg of bricks (placeholder). Nothing comes from Earth",
+      "build_note": "A marked spot costs nothing (marked). The bricks and hours only finish a walled heap an older save left half built",
       "menu": "industry",
-      "blurb": "A walled patch for slag. Built from bricks, no kit.",
-      "unlock": "reg",
+      "blurb": "Mark where the slag goes. New slag is tipped here and the pile grows. Free, no work.",
+      "card_note": "New slag is tipped here. The pile has no limit.",
+      "unlock": "land",
       "model": "slag_heap",
-      "source": "A heap of slag at its angle of repose inside a low wall; 4 t on 25 m2 is about 1.7 m deep at a bulk density near 1,800 kg/m3 (placeholder, crushed basaltic slag 1,500-2,000 kg/m3)"
+      "source": "A staked spot for slag (Ivo, 12-24: mark spots for heaps that grow). Drawn as a cone at about 35 degrees: 33 t at 1,500 kg/m3 (placeholder, crushed basaltic slag 1,500-2,000) is a radius near 3 m"
     },
     "parts": [
       { "part": "store", "resource": "slag", "note": "The heap" }

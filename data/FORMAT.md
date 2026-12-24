@@ -57,6 +57,8 @@ Header fields for placing and building (all optional except `name`, `footprint`,
 | `build_note` | Where the cost and ring numbers came from. |
 | `menu` | Build-menu group (`food`, `power`, ...). No menu: not in the build menu. |
 | `blurb` | One line for the build menu card. |
+| `marked` | `true`: a spot the player marks, not a building raised (the slag heap): placed and cleared at once, free. A heap of what has no limit goes to the newest one first. |
+| `pile` | `{ "resource", "at": [x, y], "max_r_m", "density_kg_m3" }`: a heap of what it stores, drawn there and growing with the amount up to that radius. |
 | `card_note` | A line its card always says, standing or going up, after what it is doing ("It stands on its own..."). For what looks like a room but docks to nothing. |
 | `unlock` | Its tech map node (`data/tech.json` `nodes`): placed and ordered from Earth only while that node is open; built from Mars-made material (tech.json `mars_made`) only once it is researched. `none`: on no node (stand-ins and kinds with no `menu`). A kind in the build menu must name a node. |
 | `sits_on` | A ground kind from `data/ground.json` (`icy_soil`): the whole footprint must stand inside a patch of it, or the ghost goes red ("must stand on shallow icy ground"). |

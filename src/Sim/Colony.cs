@@ -958,6 +958,7 @@ public sealed partial class Colony
         if (amount <= 0) return;
         int s0 = M.NetStoreStart[n], s1 = M.NetStoreStart[n + 1];
         if (s0 == s1) { _vented[_spillVent] += amount; return; }
+        if (M.NetHeap[n] is var heap and >= 0) { _level[heap] += amount; return; }
         if (M.SAir[M.NetStoreList[s0]])
         {
             double vol = M.NetVolume[n];
@@ -969,6 +970,7 @@ public sealed partial class Colony
 
     void PutInNetByRoom(int n, double amount)
     {
+        if (M.NetHeap[n] is var heap and >= 0) { _level[heap] += amount; return; }
         int s0 = M.NetStoreStart[n], s1 = M.NetStoreStart[n + 1];
         double room = 0;
         for (int k = s0; k < s1; k++) { int i = M.NetStoreList[k]; room += Math.Max(0, M.SCap[i] - _level[i]); }

@@ -92,6 +92,9 @@ public sealed record Clearance(double All, double Homes, double Same)
 /// between rows (their depths, the cleaning path). Where the two are the same the turn does not matter.</summary>
 public sealed record RowGap(string Group, double SideM, double EndM);
 
+/// <summary>Header pile: the resource heaped, where (m from the middle, before turning; x east, y north), the widest it is drawn and its loose density.</summary>
+public sealed record PileDef(string Resource, double X, double Y, double MaxRadiusM, double DensityKgM3);
+
 /// <summary>Header: what building it takes. KitKg: the Earth kit's mass (it arrives in Crates crates on the cargo pad, one carry each);
 /// Local: Mars materials by resource (kg), carried from the store that holds them (steel from the steel rack, bricks from the stack);
 /// CrewHours of work at the site by up to Crew colonists at once, each drawing PowerKw of tools while they work.</summary>
@@ -141,6 +144,11 @@ public sealed class BuildingDef
     public string Unlock { get; init; } = "";
     /// <summary>Header: the one line the build menu shows.</summary>
     public string Blurb { get; init; } = "";
+    /// <summary>Header marked: a spot the player marks on the ground, not a building raised: it stands at once, costs nothing and is cleared at once.
+    /// Its build_cost only finishes a site an older save left half built. A heap of what has no limit goes to the newest one first.</summary>
+    public bool Marked { get; init; }
+    /// <summary>Header pile: where the heap of what it stores is drawn, growing with the amount; null for none.</summary>
+    public PileDef? Pile { get; init; }
     /// <summary>Header card_note: a line its card always says, standing or going up ("stands on its own"), or empty.</summary>
     public string CardNote { get; init; } = "";
     /// <summary>Header: the ground kind (data/ground.json) its whole footprint must stand on (an ice drill on icy ground), or null for anywhere.</summary>
@@ -189,7 +197,7 @@ public sealed class BuildingDef
     internal BuildingDef WithParts(IReadOnlyList<PartDef> parts, SpecialDef? special) => new()
     {
         Id = Id, Family = Family, Name = Name, FootprintW = FootprintW, FootprintD = FootprintD, Model = Model, Clearance = Clearance, Docks = Docks, Cost = Cost, Menu = Menu, Unlock = Unlock,
-        Blurb = Blurb, CardNote = CardNote, SitsOn = SitsOn, WorkSide = WorkSide, OwnGrid = OwnGrid, PowerReachM = PowerReachM, Digs = Digs, SplitWater = SplitWater, SplitRest = SplitRest, Parts = parts, Special = special,
+        Blurb = Blurb, CardNote = CardNote, Marked = Marked, Pile = Pile, SitsOn = SitsOn, WorkSide = WorkSide, OwnGrid = OwnGrid, PowerReachM = PowerReachM, Digs = Digs, SplitWater = SplitWater, SplitRest = SplitRest, Parts = parts, Special = special,
         NearKind = NearKind, NearM = NearM, BendOf = BendOf, Bend = Bend, Upgrades = Upgrades, Slots = Slots, Fit = Fit, Street = Street, Low = Low, IsHome = IsHome, Pressurised = Pressurised,
     };
 

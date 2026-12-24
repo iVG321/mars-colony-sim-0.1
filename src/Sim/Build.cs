@@ -89,7 +89,8 @@ public sealed partial class Colony
                 if (KindLock(p.Kind) != null) return;   // the tech map: its node not open, or a Mars-made kind not researched (Tech.cs)
                 string id;
                 do id = $"{p.Kind}-{++_placed}"; while (layout.Any(e => e.Id == id));
-                layout.Add(new LayoutEntry(p.Kind, id, _sites.Nearest(p.X, p.Y), p.X, p.Y, rot, LayoutEntry.UnderWay, null) { Z = ground.Level.Z, LevelS = ground.Level.WorkS, Field = ground.Field ?? "" });
+                // a marked spot is only marked: nothing to carry, level or build
+                layout.Add(new LayoutEntry(p.Kind, id, _sites.Nearest(p.X, p.Y), p.X, p.Y, rot, def.Marked ? LayoutEntry.Standing : LayoutEntry.UnderWay, null) { Z = ground.Level.Z, LevelS = def.Marked ? 0 : ground.Level.WorkS, Field = ground.Field ?? "" });
                 return;
             }
             case CancelOrder c:
@@ -111,6 +112,7 @@ public sealed partial class Colony
                 if (b < 0) return;
                 if (m.BIndoor[b]) LeaveStored(b);
                 EmptyStores(b);
+                if (data.Buildings[layout[at].Kind].Marked) { layout.RemoveAt(at); return; }   // a spot is cleared at once
                 layout[at] = layout[at] with { State = d.Strip && SalvageDef.HasKit(data, layout[at].Kind) ? LayoutEntry.Stripping : LayoutEntry.ComingDown, Shut = false };
                 return;
             }
