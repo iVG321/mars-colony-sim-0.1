@@ -102,7 +102,7 @@ public static partial class Deck
         public Need Buy(string title, string detail, Tone tone, DepotSnap d, string cell) => new(title, detail, tone, cell, null)
             { Verb = string.Format(Inv, "Buy {0} · {1:0} {2}", d.Label.ToLowerInvariant(), d.Price, S.Earth!.Unit), Press = "depot:" + d.Item };
         public Need Place(string title, string detail, Tone tone, string kind, string cell) => new(title, detail, tone, cell, null)
-            { Verb = "Place " + Name(kind).ToLowerInvariant(), Press = "place:" + kind };
+            { Verb = "Place " + Low(Name(kind)), Press = "place:" + kind };
     }
 
     /// <summary>What Earth will pay by that sol if nobody dies: the open goals that only ask for that, or for the crew who are on their way.</summary>

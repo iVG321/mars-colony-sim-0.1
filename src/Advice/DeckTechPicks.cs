@@ -33,7 +33,7 @@ public static partial class Deck
             string name = at.Name(kind), good = h.LeadWhy.TryGetValue(kind, out var w) ? $"{name}: {w[..1].ToLowerInvariant()}{w[1..]}" : name;
             if (lk.NeedsResearch) { if (t.Node(lk.Node) is { } n && LabTag(n, t) > 0) Add(LabPick(at, t, n, good, kind)); }
             else if (Unlock(at, at.Place(name, "", Tone.Notice, kind, "goals")) is { Press: { } p } step && p.StartsWith("place:", StringComparison.Ordinal) && data.Tech.NodeOf(p[6..]) is var k and >= 0)
-                Add(new TechPick(data.Tech.Nodes[k].Id, $"It is on the way to the {KindWord(data, kind)}", $"Place {at.Name(p[6..]).ToLowerInvariant()}", p, false, kind));
+                Add(new TechPick(data.Tech.Nodes[k].Id, $"It is on the way to the {KindWord(data, kind)}", $"Place {Low(at.Name(p[6..]))}", p, false, kind));
         }
         // nothing for the lab in that: the research a lead waits for further down, so the bench does not stand empty while the crew builds the rest
         if (!picks.Any(p => p.Research) && OnTheWay(at, t) is { } way)

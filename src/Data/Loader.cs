@@ -583,11 +583,11 @@ public static partial class Loader
         {
             BusySols = Val("busy_sols").GetDouble(), WorkHPerSol = Val("work_h_per_sol").GetDouble(), BedsMarginSols = Val("beds_margin_sols").GetDouble(), BedsPowerSols = Val("beds_power_sols").GetDouble(),
             RowAheadSols = Val("row_ahead_sols").GetDouble(), UnwellLevel = Val("unwell_level").GetDouble(), ChillRedLevel = Val("chill_red_level").GetDouble(), DeadSaySols = Val("dead_say_sols").GetDouble(), NewsSols = Val("news_sols").GetDouble(), GoalsAhead = (int)Val("goals_ahead").GetDouble(),
-            Card = Words("card", "goal", "going", "warning", "critical", "news", "calm", "notice", "crew_on_it", "first", "first_made", "beds_wait", "takes", "then", "goal_is", "to_spend", "smaller_one", "smaller_many", "more_one", "more_many", "close", "built", "whole", "go", "nothing", "left", "by", "battery", "lands", "power_first"),
+            Card = Words("card", "goal", "going", "warning", "critical", "news", "calm", "notice", "crew_on_it", "first", "first_made", "beds_wait", "takes", "then", "goal_is", "to_spend", "smaller_one", "smaller_many", "more_one", "more_many", "close", "today", "built", "whole", "go", "nothing", "left", "by", "battery", "lands", "power_first"),
             Calm = Val("calm").EnumerateArray().Select(x => x.GetString()!).ToList(),
             Heads = Words("heads"), Ends = Words("ends"), Remarks = Words("remarks"), Goals = Words("goals"),
             People = Words("people", new[] { "cold", "hot", "breath", "thirst", "hunger", "tired" }.SelectMany(k => new[] { k + "_one", k + "_two", k + "_many" })
-                .Concat(new[] { "in", "room_cold", "room_hot", "heater_soon", "heater_dark", "heater_broken", "heater_small", "heater_off", "goes_home", "on_order", "nowhere", "nowhere_hot", "hours_left", "air_thin", "air_co2", "air_better",
+                .Concat(new[] { "in", "room_cold", "room_hot", "heater_soon", "heater_dark", "heater_broken", "heater_small", "heater_off", "goes_home", "on_order", "nowhere", "own_bed", "nowhere_hot", "hours_left", "air_thin", "air_co2", "air_better",
                     "tank_dry", "tank_left", "days_left", "slow", "slow_stays", "no_bunk", "dark_bunk", "catching_up", "show", "show_next" }).ToArray()),
         };
         if (h.Calm.Count == 0 || h.WorkHPerSol <= 0) throw new DataException("hale.json: calm needs a line, and work_h_per_sol is over 0");

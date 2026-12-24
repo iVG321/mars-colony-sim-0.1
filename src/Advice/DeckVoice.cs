@@ -104,13 +104,13 @@ public static partial class Deck
         if (n.Of == "power" && s.BatteryCapacityJ > 0)
         {
             (left, bar) = (Said(w["battery"], ("pct", (s.BatteryFrac * 100).ToString("0", Inv))), s.BatteryFrac);
-            if (n.Left is { } dead && n.Doom) right = Said(w["left"], ("sols", Sols(dead)));
+            if (n.Left is { } dead && n.Doom) right = Said(w["left"], ("sols", LeftWords(dead)));
         }
         else if (n.Left is { } sols)
         {
             int day = SolDay(s, s.Sol + sols);
-            left = Said(w["left"], ("sols", Sols(Math.Max(0, sols))));
-            right = Said(hale.Ends.GetValueOrDefault(n.Key, w[n.Key == "ship" ? "lands" : "by"]), ("sol", day.ToString(Inv)));
+            left = Said(w["left"], ("sols", LeftWords(sols)));
+            right = day == CalendarSol(s.Sol, s.LocalHour) ? w["today"] : Said(hale.Ends.GetValueOrDefault(n.Key, w[n.Key == "ship" ? "lands" : "by"]), ("sol", day.ToString(Inv)));
             bar = Math.Clamp(sols / Math.Max(1, data.Hints.AlarmWarningWithinSols), 0, 1);
             if (!n.Doom && hale.Heads.TryGetValue(n.Key, out var head)) title = head;   // the clock under it says when
         }
@@ -123,6 +123,9 @@ public static partial class Deck
             ShowVerb = n.Who.Count == 0 ? null : n.Press == null && n.Verb != null ? n.Verb : ShowWord(s, data, n.Who[0]), From = n, GoalId = n.Goal?.Id,
         };
     }
+
+    /// <summary>A clock as the card says it: sols, and hours on its last one.</summary>
+    static string LeftWords(double sols) => sols >= 1 ? Sols(sols) : HoursWords(Math.Max(0, sols) * 24.66);
 
     static string ShowWord(ColonySnapshot s, GameData data, string who)
         => int.TryParse(who.AsSpan(5), out int i) && s.Colonists.FirstOrDefault(c => c.Index == i) is { } c ? Said(data.Hale.People["show"], ("who", Called(s, c))) : "";

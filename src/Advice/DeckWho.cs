@@ -80,12 +80,13 @@ public static partial class Deck
             {
                 double past = stuck.V.TempK < coldHarm ? coldHarm - stuck.V.TempK : stuck.V.TempK - hotHarm;
                 double h = q.Warm * crew.Need("temp_empty_s") * crew.Need("temp_band_k") / Math.Max(0.1, past) / 3600;
-                then = (q.HasOrder && q.HomeId != stuck.V.BuildingId ? w["on_order"] : w[key == "cold" ? "nowhere" : "nowhere_hot"]) + ". " + Said(w["hours_left"], ("hours", HoursWords(h)));
+                bool better = rooms!.Values.Any(r => r.TempK >= coldHarm && r.TempK <= hotHarm);   // a good room stands, and it is not where they sleep
+                then = (q.HasOrder && q.HomeId != stuck.V.BuildingId ? w["on_order"] : better ? w["own_bed"] : w[key == "cold" ? "nowhere" : "nowhere_hot"]) + ". " + Said(w["hours_left"], ("hours", HoursWords(h)));
             }
             else then = w["goes_home"];
             bool dark = key == "cold" && Unheated(v);
             yield return Row(key, l.Select(x => x.C).ToList(), Where(l.Select(x => x.V)), $"{temp}. {then}", red ? Tone.Critical : Tone.Warning, "temp") with
-                { Of = dark ? "power" : l.All(x => x.V.BuildingId == v.BuildingId) ? "room:" + v.BuildingId : null, As = "chilled", N = l.Count };
+                { Of = dark ? "power" : l.All(x => x.V.BuildingId == v.BuildingId) ? "room:" + v.BuildingId : null, As = "chilled", N = l.Count, Now = red };
         }
 
         if (breath.Count > 0)
@@ -99,7 +100,7 @@ public static partial class Deck
             string why = low ? Said(w["air_thin"], ("place", place), ("o2", air!.O2Kpa.ToString("0.0", Inv)), ("line", thin.ToString("0", Inv)))
                 : foul ? Said(w["air_co2"], ("place", place), ("co2", air!.Co2Kpa.ToString("0.0", Inv)), ("line", co2Max.ToString("0", Inv))) : w["air_better"];
             string where = b0 is { Indoor: true } && breath.All(c => c.AtId == breath[0].AtId) ? Said(w["in"], ("place", place)) : "";
-            yield return Row("breath", breath, where, why, low || foul ? Tone.Critical : Tone.Warning, "o2");
+            yield return Row("breath", breath, where, why, low || foul ? Tone.Critical : Tone.Warning, "o2") with { Now = low || foul };
         }
         foreach (var (key, l, res, cell, empty) in new[] { ("thirst", thirst, "water_clean", "water", "water_empty_s"), ("hunger", hunger, "food", "food", "food_empty_s") })
         {

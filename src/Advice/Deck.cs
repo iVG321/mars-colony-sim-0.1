@@ -281,7 +281,7 @@ public static partial class Deck
         // somebody died: who, of what and where, for a sol. After that it is in the log and on the memorial, not something to be done
         if (s.Crew.Dead > 0 && s.Colonists.Where(c => c.Death is { } x && s.Sol - x.Sol < data.Hale.DeadSaySols).OrderByDescending(c => c.Death!.Sol).ToList() is { Count: > 0 } lost)
             needs.Add(new Need(lost.Count == 1 ? $"{lost[0].Name} is dead" : lost.Count <= 3 ? $"{And(lost.Select(c => FirstName(c.Name)).ToList())} are dead" : $"{lost.Count} people are dead",
-                $"{Cause(lost[0].Death!)}{(lost[0].Death!.Place.Length > 0 ? ", in the " + lost[0].Death!.Place.ToLowerInvariant() : "")}", Tone.Critical, "crew", null) { Who = lost.Select(c => "crew:" + c.Index.ToString(Inv)).ToList(), Verb = "Show " + FirstName(lost[0].Name) });
+                $"{Cause(lost[0].Death!)}{(lost[0].Death!.Place.Length > 0 ? ", in the " + Low(lost[0].Death!.Place) : "")}", Tone.Critical, "crew", null) { Who = lost.Select(c => "crew:" + c.Index.ToString(Inv)).ToList(), Verb = "Show " + FirstName(lost[0].Name) });
         // deaths ahead: never silent, as loud as they are near, with their real cause (DeckDoom.cs); a crowded crew ship that leads to them says so
         // on its own row (a ship far out is a plan, not an alarm: Ivo, 2026-12-19)
         if (f is { DeathsAhead: > 0 } && !CrowdedExplains(f)) needs.Add(DoomNeed(s, f, data));
@@ -356,7 +356,7 @@ public static partial class Deck
             var main = cuts[0];
             foreach (var c in cuts) if (main.Reason == CutWhy.InputShort && c.Reason != CutWhy.InputShort) main = c;
             bool power = OfPower(main);
-            if (main.Reason == CutWhy.InputShort && main.LimitResource is { } lacks && data.Resources.TryGetValue(lacks, out var lr) && lr.RunsOut.Length > 0) { dry.TryAdd(lacks, b.Id); continue; }
+            if (main.Reason is CutWhy.InputShort or CutWhy.Short && (main.Reason == CutWhy.InputShort ? main.LimitResource : main.Resource) is { } lacks && data.Resources.TryGetValue(lacks, out var lr) && lr.RunsOut.Length > 0) { dry.TryAdd(lacks, b.Id); continue; }
             // a plant that waits its turn for steel, scrap or a pair of hands is an ordinary day: its card says so, and the plan that needs it does
             if (!power && data.Hints.QuietBands.Contains(b.Band)) continue;
             if (power && b.OperateSeats > 0 && b.Care == null) { if (perBuilding.Count < 6) perBuilding.Add(new Need(b.Name, $"waits for power: {Reason(s.Labels, main.Reason, main.Band, "power")}", BandTone(main.Band), "power", b.Id) { Of = "power", As = "dark" }); }
@@ -382,7 +382,7 @@ public static partial class Deck
             needs.Add(res == "n2_bottled" ? GasOffer(s, data, Stores(s), 1).On(row) : row);
         }
         if (worn > 0) needs.Add(new Need(worn == 1 ? $"{Name(s, firstWorn!)} broken" : $"{worn} buildings broken", "off until repaired", Tone.Warning, "spares", firstWorn));
-        if (off > 0) needs.Add(new Need(off == 1 ? $"{Name(s, firstOff!)} switched off" : $"{off} buildings switched off", "by you. Switch it on again on its card", Tone.Notice, "power", firstOff) { Of = offSources == off ? "power" : null, Joins = true });
+        if (off > 0) needs.Add(new Need(off == 1 ? $"{Name(s, firstOff!)} switched off" : $"{off} buildings switched off", "by you. Switch it on again on its card", offSources == off ? Tone.Notice : Tone.Calm, "power", firstOff) { Of = offSources == off ? "power" : null, Joins = true });
 
         // the forecast's clocks: after what is cut now
         if (f != null)

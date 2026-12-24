@@ -350,9 +350,18 @@ public static partial class Deck
         var chain = new List<string>();
         if (air) chain.Add(string.Format(Inv, "{0} breathe {1} {2:0.0} kg a sol, the machines {3} {4:0.0} flat out", Plural(heads, "colonist"), gas == "o2" ? "in" : "out",
             need * s.SolS, gas == "o2" ? "make" : "scrub", made * s.SolS));
-        if (power) chain.Add($"the battery runs out on {f.ShortNights} of the {f.NightsAhead} nights till then");
+        if (power) chain.Add(f.NightsAhead <= 1 ? "the battery runs out tonight" : $"the battery runs out on {f.ShortNights} of the {f.NightsAhead} nights till then");
         if (spares) chain.Add($"no spares when the {f.BreakPart?.ToLowerInvariant()} breaks {SolOf(f.BreakSols!.Value)}");
         if ((air || power || spares) && end.Length > 0) chain.Add($"then {end}");
+        // the cold or the heat: which room it is, and why (the words of the people rows, DeckWho.cs)
+        VolumeSnap? room = null;
+        if (f.DeathCause is DeathCause.Cold or DeathCause.Heat && s.Volumes.Where(v => s.Colonists.Any(c => c.Alive && c.HomeId == v.BuildingId)).ToList() is { Count: > 0 } slept)
+        {
+            bool cold = f.DeathCause == DeathCause.Cold;
+            room = cold ? slept.MinBy(v => v.TempK)! : slept.MaxBy(v => v.TempK)!;
+            var pw = data.Hale.People;
+            chain.Insert(0, Said(pw[cold ? "room_cold" : "room_hot"], ("temp", Celsius(room.TempK)), ("place", Low(room.Name))) + (cold ? Heater(s, room, pw) : ""));
+        }
         var offer = air ? AirOffer(s, data, st, gas!) : power ? PowerOffer(s, data, st) : spares ? StockOffer(s, "spares")
             : f.DeathCause is DeathCause.Hypoxia or DeathCause.Co2 ? AirOffer(s, data, st, f.DeathCause == DeathCause.Hypoxia ? "o2" : "co2")
             : f.DeathCause == DeathCause.Hunger ? SupplyOffer(s, f, data, st, "food") : f.DeathCause == DeathCause.Thirst ? SupplyOffer(s, f, data, st, "water_clean") : new Offer(null, null, "");
@@ -365,6 +374,6 @@ public static partial class Deck
         var row = sols > data.Hints.DoomWarningWithinSols
             ? new Need(Said(far[job], ("n", heads.ToString(Inv)), ("sol", SolDay(s, f.StartSol + sols).ToString(Inv))), end.Length > 0 ? Said(far["then"], ("end", end)) : string.Join(", ", chain), Tone.Notice, "crew", null)
             : new Need($"{(f.DeathsAhead == 1 ? "1 death" : "First death")} {DeathWhen(s, f)}{(root.Length > 0 ? ": " + root : "")}", string.Join(", ", chain), DoomTone(sols, data), "crew", null);
-        return offer.On(row) with { Doom = true, Left = sols, Of = air ? "air" : power ? "power" : spares ? "spares" : null };
+        return offer.On(row with { BuildingId = room?.BuildingId }) with { Doom = true, Left = sols, Of = air ? "air" : power ? "power" : spares ? "spares" : null };
     }
 }

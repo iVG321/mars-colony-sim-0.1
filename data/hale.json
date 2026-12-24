@@ -21,7 +21,7 @@
     "takes": "It takes {kg} kg of {what}, and there are {have} here.",
     "then": "After that: {goal}", "goal_is": "Then back to: {goal}", "to_spend": "{ms} {unit} to spend",
     "smaller_one": "1 smaller thing", "smaller_many": "{n} smaller things", "more_one": "1 more thing", "more_many": "{n} more things", "close": "Close the list", "whole": "The whole of it", "go": "Show me", "nothing": "Nothing else needs you.",
-    "left": "{sols} left", "built": "{pct}% built", "by": "by sol {sol}", "battery": "Battery at {pct}%", "lands": "lands sol {sol}",
+    "left": "{sols} left", "built": "{pct}% built", "by": "by sol {sol}", "today": "today", "battery": "Battery at {pct}%", "lands": "lands sol {sol}",
     "power_first": "The nights cannot carry another home yet, so power comes first."
   }, "unit": "", "status": "lever", "note": "The card's own words" },
 
@@ -56,7 +56,7 @@
     "heater_soon": ", and the heater needs {hours} yet", "heater_dark": ", and its heater has no power", "heater_broken": ", and its heater is broken", "heater_small": ", and its heater cannot keep up", "heater_off": ", and it is switched off",
     "goes_home": "If you do nothing, they walk home and warm up when it gets bad enough",
     "on_order": "They are there because you said so, and they will stay until you say otherwise",
-    "nowhere": "There is nowhere warmer to go", "nowhere_hot": "There is nowhere cooler to go", "hours_left": "At this rate they have {hours}",
+    "nowhere": "There is nowhere warmer to go", "own_bed": "It is their own home, so they stay in it", "nowhere_hot": "There is nowhere cooler to go", "hours_left": "At this rate they have {hours}",
     "air_thin": "The oxygen in the {place} is at {o2} kPa, and people need {line}", "air_co2": "The CO₂ in the {place} is at {co2} kPa, and {line} is the limit", "air_better": "The air there is good again, and they are getting over it",
     "tank_dry": "The {what} is gone", "tank_left": "There is {what} in store. They get it at their next break", "days_left": "Without it they have {days}",
     "slow": "They work at {pct}% speed: {why}. If you do nothing, they sleep it off", "slow_stays": "They work at {pct}% speed: {why}. Nothing changes until that does",

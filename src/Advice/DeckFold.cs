@@ -236,7 +236,7 @@ public static partial class Deck
         var rn = lk.NeedsResearch ? tm.Node(lk.Node) : null;
         var rover = rn is { Research: LabWhy.Samples } ? SurveyVehicle(s, data) : null;
         return step != null
-            ? n with { Verb = $"Place {at.Name(step).ToLowerInvariant()} (lights {tm.Node(data.Tech.Nodes[data.Tech.NodeOf(step)].Id)?.Label})", Press = "place:" + step }
+            ? n with { Verb = $"Place {Low(at.Name(step))} (lights {tm.Node(data.Tech.Nodes[data.Tech.NodeOf(step)].Id)?.Label})", Press = "place:" + step }
             : rn is { Research: LabWhy.Ok }
             ? n with { Verb = string.Format(Inv, "Research {0} in the lab ({1}{2})", rn.Label, Hours(rn.ResearchS), rn.Samples > 0 ? $", {Plural(rn.Samples, "sample")}" : ""), Press = "lab:node:" + rn.Id }
             : rover != null

@@ -2,7 +2,7 @@
   "_about": "Known sites round the base, seen from orbit: a crewed vehicle drives to one like to any spot, its driver works it on foot, and what they recover counts when the vehicle is home. Work may be split over trips; each site is worked once. Rules and words from the old game's scenario_p0 expeditions (free pass 7); the trip is an ordinary 'drive there'. A site lies at a bearing (degrees clockwise from north) and a distance from the first charging pad. from_sol: when Earth's orbiter shows it. If no way leads there it moves round to the nearest bearing that has one.",
 
   "rules": {
-    "reach_m":     { "value": 20, "unit": "m", "status": "lever", "note": "A vehicle standing this near has its driver at work on the site" },
+    "reach_m":     { "value": 25, "unit": "m", "status": "lever", "note": "A vehicle standing this near has its driver at work on the site. The route planner parks up to 13 m off the spot it is given, stand_off_m short of the site: at 20 a rover could stop at 22 m and wait there all day (seed 2, the outcrop)" },
     "stand_off_m": { "value": 9, "unit": "m", "status": "lever", "note": "It stops this far short of the middle, so it does not park on the wreck" },
     "snap_m":      { "value": 30, "unit": "m", "status": "lever", "note": "A right click this near a site means the site" }
   },

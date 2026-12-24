@@ -124,7 +124,7 @@ public static partial class Deck
             var words = h.FullStoreWords;
             string store = Why.StoreName(s.Labels, res);
             string Say(string key, string kind = "", string what = "") => words[key].Replace("{store}", store).Replace("{maker}", Low(maker.Name))
-                .Replace("{pct}", (fs.Level / fs.Capacity * 100).ToString("0", Inv)).Replace("{kind}", Name(kind).ToLowerInvariant()).Replace("{what}", what);
+                .Replace("{pct}", (fs.Level / fs.Capacity * 100).ToString("0", Inv)).Replace("{kind}", Low(Name(kind))).Replace("{what}", what);
             string title = Cap(Say(full ? "full" : "filling")), then = Say(full ? "full_then" : "filling_then");
             Tone tone = full ? Tone.Warning : Tone.Notice;
             string? offer = null, building = null, shortOf = null;
