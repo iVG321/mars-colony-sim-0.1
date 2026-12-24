@@ -752,6 +752,18 @@ public partial class GameSession : Node3D
                         Select("site:" + known.Id);
                     }
                 }
+                else if (id.StartsWith("crewto:", StringComparison.Ordinal))
+                {
+                    // HALE-9's "send hands": the free ones get the ordinary "do this now" at that site
+                    if (s.Buildings.FirstOrDefault(x => x.Id == id[7..]) is { } up)
+                    {
+                        var hands = Deck.Hands(s, up);
+                        foreach (var who in hands) _live.Order(new CrewOrder(who.Index, up.Id));
+                        Said?.Invoke(Deck.HandsToast(up, hands));
+                        Select(up.Id);
+                    }
+                    _hudDirty = true;
+                }
                 else if (id == "callin:") { foreach (var late in Deck.OutOnOrders(s)) _live.Order(new StopOrder(late.Index)); _hudDirty = true; }
                 else if (id.StartsWith("lab:", StringComparison.Ordinal)) { _live.Order(new LabOrder(id[4..])); _hudDirty = true; }
                 else if (id.StartsWith("survey:", StringComparison.Ordinal))

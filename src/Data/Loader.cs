@@ -648,7 +648,7 @@ public static partial class Loader
         {
             foreach (var key in keys) if (words?.ContainsKey(key) != true) throw new DataException($"hints.json: {where} needs '{key}'");
         }
-        Has("cause_words power", h.CauseWords.GetValueOrDefault("power"), "off", "off_do", "broken", "broken_do", "storm", "storm_do", "ahead", "ahead_do", "short", "short_do", "empty", "empty_do", "quiet", "quiet_do", "all", "storm_too");
+        Has("cause_words power", h.CauseWords.GetValueOrDefault("power"), "off", "off_do", "broken", "broken_do", "storm", "storm_do", "ahead", "ahead_do", "short", "short_do", "empty", "empty_do", "quiet", "quiet_do", "all", "storm_too", "site_waits", "site_on", "site_dark", "site_storm", "site_flare", "site_send", "look");
         Has("power_card_words", h.PowerCardWords, "now_short", "now_until", "now_floor", "now_dry", "tonight_until", "tonight_holds", "tonight_spare", "now", "made", "used", "tonight", "heating", "many", "small", "new", "new_tip", "got", "sun", "floor",
             "site", "site_do", "here", "here_do", "home", "home_few", "home_do", "home_ship", "off", "off_do", "down", "down_do", "earth", "open", "open_do", "place_short", "place_dry", "place_holds");
         Has("cause_words spares", h.CauseWords.GetValueOrDefault("spares"), "title", "after", "dark", "out", "soon", "then", "crate", "way", "made", "building", "off", "broken");
