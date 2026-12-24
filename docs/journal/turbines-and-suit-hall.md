@@ -34,7 +34,11 @@ Serves "Watch the base grow and your design hum" (SOUL.md). Noticed: the first t
 
 - 200 people, one lock, the first 4 sols (dev_200crew, the lock swapped, the pads moved 2 m out to make room), average wait for a free port per trip:
   kit airlock 107 min, Mars-built airlock 14.9 min, suit hall 0.2 min.
-CHECKS
+- 200 people with their old kit airlock build a hall from stores on a home's side hatch (6 sols, `--place-auto suit_hall`): it stands after about
+  three sols, then takes two trips in three; the wait at the old lock falls from 111 minutes a trip to about 5. Nobody dead.
+- Hint bot to sol 300 on both starts: nobody dead. Build check and save check pass. No save format change.
+- In the game: both turbine kinds turning, morning rush at the hall, roofs off, its card, the build menu.
+- Not measured: frame times (Ivo was playing).
 
 ## Open
 

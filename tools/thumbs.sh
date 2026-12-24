@@ -16,7 +16,7 @@ for k, v in json.load(open('data/vehicles.json'))['kinds'].items():
 for m in ('lander', 'site_sky_crane', 'site_backshell', 'site_heat_shield', 'site_meteorite', 'site_outcrop'):
     if not want or m in want: seen[m] = m
 seen.pop('cable', None)   # drawn as a line between two points, it has no model
-close = {'kilopower': ',0,0,3.4,0.9', 'charging_pad': ',0,-11,4.5', 'reactor_radiator': ',0,-6,3.4', 'wind_turbine': ',0,0,14,32', 'wind_spiral': ',0,0,10,20'}
+close = {'kilopower': ',0,0,3.4,0.9', 'charging_pad': ',0,-11,4.5', 'reactor_radiator': ',0,-6,3.4', 'wind_turbine': ',0,0,11.5,31', 'wind_spiral': ',0,0,12.5,18'}
 for m, k in seen.items(): print(k + close.get(m, ''), m)
 P
 steps="wait:6"; first=""
