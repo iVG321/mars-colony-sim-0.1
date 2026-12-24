@@ -14,9 +14,9 @@ public sealed partial class CameraRig : Node3D
     /// <summary>The isometric view looks in from the south-west, so north is away from the player: up in top-down and the minimap, up
     /// and to the left here. The models face that way too (doors and portholes on the south side). This view draws sim y as -z, and
     /// yaw 0 looks from the south. Do not copy the old game's yaw: it drew sim y as +z, which mirrors the map.</summary>
-    public const float IsoYawDeg = -45f;
+    public const float IsoYawDeg = -45f, IsoPitchDeg = 35.264f;
     /// <summary>The old game's two views, same order and key (Tab): isometric (atan(1/√2) elevation) first, then straight down.</summary>
-    static readonly (string Name, float PitchDeg, float YawDeg)[] Presets = { ("isometric", 35.264f, IsoYawDeg), ("top-down", 90f, 0f) };
+    static readonly (string Name, float PitchDeg, float YawDeg)[] Presets = { ("isometric", IsoPitchDeg, IsoYawDeg), ("top-down", 90f, 0f) };
     /// <summary>A building is being placed: Q, E and Ctrl + wheel turn it, not the camera (the old game's keys). Steps are + for clockwise.</summary>
     public Func<bool>? Turning { get; set; }
     public Action<int>? Turn { get; set; }

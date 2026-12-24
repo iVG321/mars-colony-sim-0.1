@@ -25,7 +25,7 @@ public sealed partial class PrintLayer : Node3D
     /// <summary>One boot print: where (sim x, y) and which way the toe points (a unit vector). What the file holds, 16 bytes each.</summary>
     readonly record struct Print(float X, float Y, float Dx, float Dy);
     readonly Print[] _all = new Print[MostPrints];   // the ring, as _mm holds it
-    readonly Dictionary<int, (double T0, int Step)> _last = new();   // per walker: the walk, and the last step stamped on it
+    readonly Dictionary<int, (double T0, int Steps, int Step)> _last = new();   // per walker: the walk, and the last step stamped on it
 
     public override void _Ready()
     {
@@ -41,15 +41,15 @@ public sealed partial class PrintLayer : Node3D
         double len = CrewMemberSnap.Length(c.X0, c.Y0, c.X1, c.Y1, c.Via);
         if (len <= 0) return;
         int steps = CrewLayer.Steps(c), step = (int)Math.Floor(c.Fraction(t) * steps);   // the last foot down, counted from where they set off
-        if (step < 0) { _last[c.Index] = (c.T0, -1); return; }
-        int from = _last.TryGetValue(c.Index, out var was) && was.T0 == c.T0 ? was.Step + 1 : step;
+        if (step < 0) { _last[c.Index] = (c.T0, steps, -1); return; }
+        int from = _last.TryGetValue(c.Index, out var was) && was.T0 == c.T0 && was.Steps == steps ? was.Step + 1 : step;
         if (from > step) return;
-        _last[c.Index] = (c.T0, step);
+        _last[c.Index] = (c.T0, steps, step);
         from = Math.Max(from, step - MostStepsBehind);
         for (int k = from; k <= step && _thisFrame < PerFrame; k++)
         {
             double at = c.T0 + (double)k / steps * (c.T1 - c.T0);
-            var (x, y) = LockLayer.Current is { } locks ? locks.At(c, at) : c.At(at);
+            var (x, y) = CrewLayer.On(c, at);
             var (dx, dy) = c.Heading(at);
             double d = Math.Sqrt(dx * dx + dy * dy);
             if (d < 1e-6) continue;

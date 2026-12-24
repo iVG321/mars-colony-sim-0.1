@@ -5,6 +5,8 @@ namespace MarsColony.Data;
 public sealed class ClockDef
 {
     public double GameSPerRealS { get; init; } = 60;
+    /// <summary>What the player can pick, times 1x, slowest first.</summary>
+    public IReadOnlyList<double> Speeds { get; init; } = new double[] { 1 };
     public double NightFromH { get; init; }
     public double NightToH { get; init; }
     public double NightTimes { get; init; } = 1;
@@ -31,6 +33,9 @@ public sealed class ClockDef
     internal static ClockDef From(IReadOnlyDictionary<string, double> v)
     {
         double Of(string key, double least) => v.TryGetValue(key, out var x) ? x >= least ? x : throw new DataException($"clock.json: {key} {x} is under {least}") : throw new DataException($"clock.json has no {key}");
-        return new ClockDef { GameSPerRealS = Of("game_s_per_real_s", 1), NightFromH = Of("night_from_h", 0), NightToH = Of("night_to_h", 0), NightTimes = Of("night_times", 1), NightEaseS = Of("night_ease_s", 0) };
+        var speeds = new List<double>();
+        while (v.ContainsKey($"speeds#{speeds.Count}")) speeds.Add(Of($"speeds#{speeds.Count}", speeds.Count > 0 ? speeds[^1] : 0.1));
+        if (speeds.Count != 4) throw new DataException($"clock.json: speeds has {speeds.Count} speeds, the console has room for 4");
+        return new ClockDef { Speeds = speeds, GameSPerRealS = Of("game_s_per_real_s", 1), NightFromH = Of("night_from_h", 0), NightToH = Of("night_to_h", 0), NightTimes = Of("night_times", 1), NightEaseS = Of("night_ease_s", 0) };
     }
 }

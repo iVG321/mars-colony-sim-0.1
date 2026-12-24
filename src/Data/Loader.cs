@@ -332,6 +332,11 @@ public static partial class Loader
             Menu = h.TryGetProperty("menu", out var mn) ? mn.GetString() : null,
             Unlock = h.TryGetProperty("unlock", out var ul) ? ul.GetString() ?? "" : "",
             Blurb = h.TryGetProperty("blurb", out var bl) ? bl.GetString() ?? "" : "",
+            WorkSide = !h.TryGetProperty("work_side", out var ws) ? (0, 0) : ws.GetString() switch
+            {
+                "n" => (0, 1), "e" => (1, 0), "s" => (0, -1), "w" => (-1, 0),
+                var other => throw new DataException($"{id}: work_side '{other}' is not n, e, s or w"),
+            },
             SitsOn = h.TryGetProperty("sits_on", out var so) ? so.GetString() : null,
             OwnGrid = h.TryGetProperty("own_grid", out var og) && og.ValueKind == JsonValueKind.True,
             PowerReachM = h.TryGetProperty("power_reach_m", out var prm) ? prm.GetDouble() : 0,

@@ -21,7 +21,7 @@ public static class GameSettings
     public static float UiScale { get; private set; } = 1f;
     /// <summary>On: a new warning or critical row in Needs you drops the speed to SlowTo when it runs faster than SlowAbove.</summary>
     public static bool AutoSlow { get; private set; } = true;
-    public const int SlowAboveIndex = 2, SlowToIndex = 1;   // ladder indices: above 3x, down to 1x (the old game's rule)
+    public const int SlowAboveIndex = 2, SlowToIndex = 1;   // ladder indices: above 2x, down to 1x (the old game's rule)
     /// <summary>R: the roofs off. They are on until the player takes them off.</summary>
     public static bool RoofsOff { get; private set; }
     /// <summary>F3: the frame line on screen.</summary>
