@@ -142,7 +142,7 @@ public sealed partial class SelectionMarks : Node3D
 
     // ---- orders: a flash where an order landed, a line from each selected colonist to their live order, a ring on a "go here" spot
 
-    public static readonly Color OrderGreen = new(0.35f, 0.95f, 0.45f), Refused = new(1f, 0.38f, 0.3f);
+    public static readonly Color OrderGreen = new(0.35f, 0.95f, 0.45f), Refused = new(1f, 0.38f, 0.3f), Warned = new(1f, 0.86f, 0.4f);
     const float PingS = 0.8f;
     readonly List<(MeshInstance3D Node, StandardMaterial3D Mat, double Born, float Radius)> _pings = new();
     readonly MeshInstance3D _lines = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };

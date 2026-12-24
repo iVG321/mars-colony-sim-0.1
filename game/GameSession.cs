@@ -1606,7 +1606,7 @@ public partial class GameSession : Node3D
         if (_intent is { Verb: not OrderVerb.None } it)
         {
             if (_intentLabel.Text != it.Words) _intentLabel.Text = it.Words;
-            _intentLabel.AddThemeColorOverride("font_color", it.Ok && !it.Warns ? SelectionMarks.OrderGreen : SelectionMarks.Refused);
+            _intentLabel.AddThemeColorOverride("font_color", !it.Ok ? SelectionMarks.Refused : it.Warns ? SelectionMarks.Warned : SelectionMarks.OrderGreen);
             // by the pointer, kept on screen: past the right edge it flips to the pointer's left, past the bottom above it
             var size = _intentLabel.GetCombinedMinimumSize();
             var view = GetViewport().GetVisibleRect().Size;

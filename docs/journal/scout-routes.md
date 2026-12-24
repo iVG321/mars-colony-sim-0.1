@@ -23,3 +23,16 @@ exact trajectory, some error is fine".
 - A rover whose last survey was cut short or left points out takes the next hint first, so one bad hint cannot hold it up.
 - 14 sols on 4 maps: 9 to 14 trips, all hints settled, all home, all alive; saved mid-trip and run on, equal.
 - Runner: `--keep-survey SOL,VEHICLE`.
+
+## Step 3: drawing with the mouse (`GameSession.Route.cs`, `VehicleLayer.cs`, `DeckVehicles.cs`)
+- Click puts a point down, drag draws a line. Right click takes the last step back (a click's point, or the last `route_undo_m` of a drag)
+  and never puts the tool away; Esc does. Double click, or a click (or letting go) on the base, sends the rover.
+- "On the base" is within `route_base_m` (12 m) of one of its buildings: 4 m was too hard to hit from high up.
+- The line is red over ground the rover goes round; the pointer says so, with distance, time and battery left.
+- Card: Survey (one click sends it round the nearest hint; a loop it could not be back from in time is only drawn), Draw route, Come home,
+  Follow, Keep surveying. Come home also turns Keep surveying off, or it would be out again within the hour.
+- Cheap: plans run off the frame, a line's mesh is built only when that line changes, and `groundline.gdshader` keeps lines at least 3 px
+  wide from far out without rebuilding them. The rover's leg used to be rebuilt at every snapshot.
+- Script steps: `dclick:TARGET`; card buttons by `deck:survey`, `deck:keepsurvey`.
+- Ivo's two saves of 23 December (format 37) load; the rover stuck on its way home in one of them drives home and parks.
+- Pictures: `docs/shots/scout-routes`.
