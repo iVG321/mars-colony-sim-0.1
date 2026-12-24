@@ -118,6 +118,7 @@
     },
     "parts": [
       { "part": "air_volume", "volume_m3": 20, "leak_per_sol": 0.001 },
+      { "part": "shield", "shell_g_cm2": 10, "note": "No soil over it: its skin, blanket and fittings, about 10 g/cm2 as the base's (old constants radiation.shell_areal, placeholder; until 12-24 laws room_shell_g_cm2 stood in for it). Regolith bags add to it" },
       { "part": "heat", "wall_u": 0.15, "wall_m2": 52, "heat_capacity_mj_k": 0.5, "heater_kw": 1.0,
         "radiator_m2": 18, "emissivity": 0.9, "loop_approach_k": 3, "pump_kw": 0.15,
         "note": "52 m2 of wall under the same 10 cm blanket as the base and the quarters, U 0.15 (balance 50, 12-19: the old workshop's 5 cm blanket at U 0.3 spent 1.3 kW a sol keeping an often empty 20 m3 shop warm, three times the smelter's draw). 0.5 MJ/K. Heater U x A x 130 K = 1.0 kW. Radiator: the machines put up to 5.5 kW into 20 m3; 18 m2 sheds about 5 kW at 24 C with the walls' 0.65 kW (placeholder, as the base's fin row)" },

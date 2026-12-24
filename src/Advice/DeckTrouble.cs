@@ -153,7 +153,7 @@ public static partial class Deck
                 _ => string.Format(Inv, "{0}: {1} mSv an hour outside", kind, Msv(fl.NowMsvH)),
             };
             string who = coming > 0 ? $"{Plural(coming, "colonist")} on the way in" : outside.Count == 0 ? "everyone is in" : "";
-            string what = $"{SolClock(s, fl.StartSol)} to {SolClock(s, fl.EndSol)}, outside work holds{(who.Length > 0 ? ", " + who : "")}. {FlareCover(s, fl)}";
+            string what = $"{SolClock(s, fl.StartSol)} to {SolClock(s, fl.EndSol)}, {HeldWords(s)}{(who.Length > 0 ? ", " + who : "")}. {FlareCover(s, fl)}";
             yield return new Need(title, what, danger ? Tone.Critical : fl.Phase == FlarePhase.Warned || outside.Count > 0 ? Tone.Warning : Tone.Notice, "crew", null) { Event = true };
             if (ordered.Count > 0)
                 yield return new Need($"{Plural(ordered.Count, "colonist")} out in the flare on your order", $"{Names(ordered)}: up to {Msv(ordered.Max(c => c.FlareMsv) + left)} mSv if they stay out to the end",
@@ -168,6 +168,15 @@ public static partial class Deck
             yield return new Need("Solar flare over", string.Format(Inv, "the crew took {0} to {1} mSv; the open ground {2}. A career's limit is {3:0}", Msv(dose.Min()), Msv(dose.Max()), Msv(fl.OpenMsv), data.Law("career_dose_limit_msv")),
                 Tone.Notice, "crew", null) { Event = true, Key = OverKey };
         }
+    }
+
+    /// <summary>What work holds for the flare, and which rooms work on.</summary>
+    static string HeldWords(ColonySnapshot s)
+    {
+        var rooms = s.Buildings.Where(b => b.Work == null && b.Indoor && b.OperateSeats > 0 && !b.Off).ToList();
+        var on = rooms.Where(b => b.WorkInFlare == true).Select(b => Low(b.Name)).Distinct().ToList();
+        string holds = rooms.Any(b => b.WorkInFlare == false) ? "work outside and behind thin walls holds" : "outside work holds";
+        return on.Count == 0 ? holds : on.Count > 2 ? $"{holds}, {on.Count} covered rooms work on" : $"{holds}, the {string.Join(" and the ", on)} {(on.Count > 1 ? "work" : "works")} on";
     }
 
     const double NewsSols = 0.4; // how long the row that sums up an event stays (display only)
@@ -209,6 +218,28 @@ public static partial class Deck
         // to buy: a line of its own on what the money is for
         return d.ShelterKinds.Select(k => s.Earth?.Depot.FirstOrDefault(x => x.Item == "kit:" + k && x.Left > 0)).FirstOrDefault(x => x != null) is { } line
             && !s.Earth!.Drops.Any(x => !x.Down && x.Item == line.Item) ? (row, new Want("shelter", line, s.Sol)) : null;
+    }
+
+    /// <summary>With a flare on its way, or after the first: bags of regolith over the walls (upgrades.json covers), once a digger stands to fill them. The rooms the crew work in come first,
+    /// the smallest before the bigger, for there the work then goes on; the homes while somebody has no good cover anywhere. One at a time, and never a building that is to grow a deck.</summary>
+    static Want? BagsNeed(Look at)
+    {
+        var (s, data) = (at.S, at.Data);
+        if (data.Events.Flares is not { } d || s.Flare is not { } fl || data.Upgrades.Values.FirstOrDefault(x => x.Covers != null) is not { } u) return null;
+        if (s.Buildings.Any(b => data.Buildings[b.Kind].Fit?.Covers != null) || !s.Buildings.Any(b => b.Work == null && !b.Off && MadeKgS(b, u.Covers!.Resource) > 0)) return null;
+        bool grows(string kind) => data.Buildings.Values.Any(x => x.Upgrades == kind && x.Fit == null);
+        var taken = s.Buildings.Where(o => o.Work != null).Select(Spot).ToHashSet();
+        var bare = s.Buildings.Where(b => b.Work == null && b.Hole == null && b.Room == null && Upgrading.Check(data, b.Kind, b.Fits, s.Upgrades, u) == FitWhy.Ok && !grows(b.Kind) && !taken.Contains(Spot(b)))
+            .OrderBy(b => u.CostOn(b.Kind).TotalKg).ThenBy(b => b.Id, StringComparer.Ordinal).ToList();
+        var host = bare.FirstOrDefault(b => b.WorkInFlare == false);
+        if (host == null && CoverOf(s, fl, d.GoodShare).Well < s.Crew.Alive) host = bare.FirstOrDefault(b => b.Beds > 0);
+        if (host == null) return null;
+        string name = Low(host.Name), words = host.WorkInFlare != null ? u.Hale : u.HaleHome;
+        return new Want("shelter", null, s.Sol)
+        {
+            Say = _ => One(new Need($"{u.Label} for the {name}", CoverWords(s, u, host.Kind, words.Replace("{building}", name)), Tone.Notice, "crew", null)
+                { Verb = $"Fit it · {Mats(s, u.CostOn(host.Kind))}", Press = $"fit:{host.Id}:{u.Id}" }),
+        };
     }
 
     /// <summary>A kind of room under soil: the cover that stops a flare.</summary>

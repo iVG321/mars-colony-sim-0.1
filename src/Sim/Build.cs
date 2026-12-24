@@ -325,6 +325,7 @@ public sealed partial class Colony
         var layout = Entries();
         List<(string Id, string Kind)>? brings = null;   // pads that come with a vehicle
         List<string>? rooms = null; List<(int Site, int Res, double Kg)>? air = null;
+        List<(string Site, UpgradeDef Up, string Old)>? again = null;   // coverings that came off a building as it grew
         foreach (int b in finished)
         {
             int at = layout.FindIndex(e => e.Id == m.BId[b]);
@@ -349,7 +350,19 @@ public sealed partial class Colony
                 {
                     // the step up takes the old one's place: its id, so everything kept by id carries over (stores, people, bunks, switches, workers)
                     int was = layout.FindIndex(e => e.Kind == def.Upgrades && Math.Abs(e.X - layout[at].X) < 0.01 && Math.Abs(e.Y - layout[at].Y) < 0.01);
-                    if (was >= 0) { layout[at] = layout[at] with { Id = layout[was].Id, Shut = layout[was].Shut, LevelS = layout[was].LevelS, Fits = FitsCarried(layout[was], def.Id, m.BSite[b]) }; layout.RemoveAt(was); }
+                    if (was >= 0)
+                    {
+                        var off = new List<(string Upgrade, string Old)>();   // what lay over the smaller building's walls
+                        var grown = layout[at] = layout[at] with { Id = layout[was].Id, Shut = layout[was].Shut, LevelS = layout[was].LevelS, Fits = FitsCarried(layout[was], def.Id, m.BSite[b], off) };
+                        layout.RemoveAt(was);
+                        foreach (var (up, old) in off)
+                        {
+                            string id;
+                            do id = $"{up}-{++_placed}"; while (layout.Any(e => e.Id == id));
+                            layout.Add(new LayoutEntry(m.Data.Upgrades[up].JobKind(grown.Kind), id, grown.Site, grown.X, grown.Y, grown.Rot, LayoutEntry.UnderWay, null) { Z = grown.Z, Field = grown.Field });
+                            (again ??= new()).Add((id, m.Data.Upgrades[up], old));
+                        }
+                    }
                 }
                 if (def.Special?.Brings is { } vk) (brings ??= new()).Add((m.BId[b], vk));
             }
@@ -359,7 +372,7 @@ public sealed partial class Colony
                 // down: the kit back on the pad, or cut up, the Mars materials and upgrades back to their stores (Dismantle.cs)
                 _bDone[b] = 0;
                 int s = m.BSite[b];
-                if (def.Fit != null) { GiveBack(def.Fit, s); FitDone(layout, at, def, false); continue; }
+                if (def.Fit != null) { GiveBack(def.Fit, def.Upgrades!, s); FitDone(layout, at, def, false); continue; }
                 PayOut(b, layout[at].FitList);
                 if (layout[at].LevelS > 0) { var p = layout[at].Pad(m.Data); _oldPads = [.. _oldPads, p.X0, p.Y0, p.X1, p.Y1, p.Z]; }   // its ground stays levelled
                 layout.RemoveAt(at);
@@ -367,6 +380,7 @@ public sealed partial class Colony
         }
         Relayout(layout, rooms);
         if (air != null) foreach (var (site, res, kg) in air) PutInNet(M.SiteNet[site, res], kg);
+        if (again != null) foreach (var (site, up, old) in again) LieReady(site, up, old);
         if (brings != null) foreach (var (id, vk) in brings) AddVehicle(vk, Array.IndexOf(M.BId, id));
     }
 

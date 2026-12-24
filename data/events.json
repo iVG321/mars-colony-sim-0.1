@@ -42,6 +42,7 @@
     "shelter_worth_share": { "value": 0.5, "unit": "1", "status": "lever", "note": "People move to another room for a flare only if it lets in at most this share of what their own home does" },
     "shelter_m3": { "value": 7.2, "unit": "m3", "status": "derived", "source": "old storm_bunker: 28.8 m3 for its crew of 4", "note": "Room a person takes in a shelter for a flare's eight hours" },
     "shelter_good_share": { "value": 0.1, "unit": "1", "status": "lever", "note": "HALE-9 suggests a shelter while the crew's cover lets in more than this" },
+    "work_share": { "value": 0.1, "unit": "1", "status": "lever", "note": "Regolith bags (12-24): a crewed room (workshop, lab) that lets in this share of a flare at most works on through it, and whoever is in it stays till the all clear. Above it the crew leave their work at the warning, as they do outside. Food, water and life support work goes on wherever it is done indoors. The same line as shelter_good_share" },
     "shelter_kinds": { "value": ["storm_bunker"], "unit": "", "status": "lever", "note": "What she suggests, first to be had" },
     "sick_msv": { "value": 1000, "unit": "mSv", "status": "lever", "source": "old constants radiation.acute_prodrome_mSv", "note": "One flare's dose from which a colonist is sick. The old game's playtest line, not a clinical one; no flare of this table reaches it" },
     "sick_sols": { "value": 7, "unit": "sol", "status": "lever", "source": "old constants radiation.acute_window_sols", "note": "How long the sick stay in bed" }

@@ -17,6 +17,7 @@
     "parts": [
       { "part": "sensor", "law": "hatch", "note": "Hears a hole in the wall and shuts the room's hatches once everyone is out (events.json hull_strikes)" },
       { "part": "air_volume", "volume_m3": 25, "leak_per_sol": 0.001 },
+      { "part": "shield", "shell_g_cm2": 10, "note": "No soil over it: its skin, blanket and fittings, about 10 g/cm2 as the base's (old constants radiation.shell_areal, placeholder; until 12-24 laws room_shell_g_cm2 stood in for it). Regolith bags add to it" },
       {
         "part": "heat", "wall_u": 0.15, "wall_m2": 67.6, "heat_capacity_mj_k": 0.65, "heater_kw": 1.3,
         "radiator_m2": 6, "emissivity": 0.9, "loop_approach_k": 3, "pump_kw": 0.1,

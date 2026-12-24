@@ -207,6 +207,8 @@ internal sealed class Model
     public readonly int[] RfBuilding, RfStore, RfTankDemand, RfCabinDemand; // per gas (O2, buffer gas) of each shut room: the room, its air store, and what its refill asks of the tanks and of the rooms next door (Hull.cs)
     public readonly int ResPatch;         // the patch kit resource (events.json hull_strikes), -1 with none
     public readonly int[] SiteKitPad, SiteKitDemand; // per site: the building that holds the patch kits, and the ask of whoever fetches one
+    public readonly int FoodBand;           // work in this band and above it goes on in a flare, wherever it is done
+    public readonly IReadOnlyDictionary<string, MarsColony.Snapshot.CoverSnap> Covers;   // per kind a covering (upgrades.json covers) goes on: what it does there
     public readonly double[] BFlareShare; // per building: the share of a solar flare's dose that gets in (1 in the open)
     /// <summary>Each building as it is with its upgrades, those upgrades, and the ones every building of a kind has.</summary>
     public readonly BuildingDef[] BDef;
@@ -1185,6 +1187,8 @@ internal sealed class Model
         OpenDoseMsvYr = Rates.GcrMsvPerYear(data, double.NaN);
         DoseLimitMsv = data.Law("career_dose_limit_msv");
         (RoomO2KgM3, RoomN2KgM3) = (Rates.RoomAirKgM3(data, "o2"), Rates.RoomAirKgM3(data, "n2"));
+        FoodBand = Spine.BandIndex("food");
+        Covers = data.Upgrades.Values.Where(u => u.Covers != null).SelectMany(u => u.Fits.Select(k => (u, k))).ToDictionary(x => x.u.Id + "/" + x.k, x => Rates.CoverOf(data, x.u, x.k), StringComparer.Ordinal);
         BShieldGcm2 = new double[BId.Length]; BDoseMsvYr = new double[BId.Length]; BFlareShare = new double[BId.Length]; BVolumeM3 = new double[BId.Length]; BRoomM3 = new double[BId.Length];
         BHatch = new bool[BId.Length]; BShut = new bool[BId.Length]; BHullM2 = new double[BId.Length]; BCoverM = new double[BId.Length];
         BAirStore = Enumerable.Repeat(-1, BId.Length).ToArray();

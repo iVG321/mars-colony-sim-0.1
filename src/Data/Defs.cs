@@ -196,6 +196,8 @@ public sealed class BuildingDef
     public bool IsHome { get; init; }
     /// <summary>It holds cabin air: it has to dock to another pressurised building, or be the first.</summary>
     public bool Pressurised { get; init; }
+    /// <summary>A room's walls and roof (m2): all its heat part's walls but the floor it stands on.</summary>
+    public double OutsideM2 => Math.Max(0, Parts.Where(p => p.Type == PartType.Heat).Sum(p => p.Get("wall_m2", 0)) - FootprintW * FootprintD);
     /// <summary>The air it holds (m3), 0 for one without a room.</summary>
     public double AirM3 => Parts.Where(p => p.Type == PartType.AirVolume).Sum(p => p.Get("volume_m3", 0));
     /// <summary>The resource its kit is, or null if it has no kit.</summary>
@@ -763,6 +765,8 @@ public sealed record FlareDef(double FirstMinS, double FirstMaxS, double FirstPo
     /// <summary>One flare's dose from which a colonist is sick, and how long they stay in bed.</summary>
     public double SickMsv { get; init; }
     public double SickS { get; init; }
+    /// <summary>A crewed room works on through a flare if it lets in this share of it at most; above it the crew leave their work and take cover.</summary>
+    public double WorkShare { get; init; }
     /// <summary>HALE-9 suggests a shelter while the crew's cover lets in more than this share; the kinds it offers, in order.</summary>
     public double GoodShare { get; init; }
     public IReadOnlyList<string> ShelterKinds { get; init; } = Array.Empty<string>();
