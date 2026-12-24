@@ -59,7 +59,7 @@ public sealed class WearLayer
         m.SetShaderParameter("wear_near", _nearTiles); m.SetShaderParameter("wear_boots", _bootTiles);
         m.SetShaderParameter("boot_edge_m", WearBake.BootEdgeM); m.SetShaderParameter("boot_ragged_m", (float)rules.Boots.RaggedM); m.SetShaderParameter("wear_grain", rules.PressedGrain); m.SetShaderParameter("pressed_high_m", rules.PressedHighM);
         var st = rules.Boots.Stages; m.SetShaderParameter("boot_scuff", Enumerable.Range(0, 9).Select(k => (float)st[Math.Clamp(k - 1, 0, st.Length - 1)].Scuff).ToArray());
-        foreach (var of in new[] { m, terrain.Loose })
+        foreach (var of in terrain.Loose.Append(m))
         {
             of.SetShaderParameter("wear_where", _whereMap); of.SetShaderParameter("wear_origin", new Vector2((float)map.X0, (float)-map.Y1));
             of.SetShaderParameter("wear_tile_m", (float)rules.TileM); of.SetShaderParameter("wear_pixels", (float)rules.Pixels);
@@ -88,7 +88,7 @@ public sealed class WearLayer
         _farFree.Clear();
         for (int k = room - 1; k >= 0; k--) { while (_farHeld.Count <= k) _farHeld.Add(null); if (_farHeld[k] is { } t && _farBytes.TryGetValue(t, out var b)) _farTiles.UpdateLayer(FarImage(b), k); else _farFree.Push(k); }
         _farRoom = room;
-        _terrain.Material.SetShaderParameter("wear_far", _farTiles); _terrain.Loose.SetShaderParameter("wear_far", _farTiles);
+        _terrain.Material.SetShaderParameter("wear_far", _farTiles); foreach (var of in _terrain.Loose) of.SetShaderParameter("wear_far", _farTiles);
     }
     readonly Dictionary<Tile, byte[]> _farBytes = new();
     Image FarImage(byte[] b) { int s = _q.Pixels / 4 + 8; return Image.CreateFromData(s, s, true, Image.Format.Rgba8, b); }
@@ -278,21 +278,25 @@ public sealed class WearLayer
     int _feetShown = -1, _feetAsked = -1;
     Task<(FootSnap Of, Image Image)>? _feetJob;
 
+    IEnumerable<ShaderMaterial> Zoned => _terrain.Loose.Append(_terrain.Material);
+
     /// <summary>The trodden ground round the base, when the sim has a new picture of it.</summary>
     public void Feet(FootSnap? f)
     {
-        var m = _terrain.Material;
         if (_feetJob is { IsCompleted: true } done)
         {
             _feetJob = null;
             var (of, image) = done.Result;
             _feetShown = of.Version;
             if (_feet == null || _feet.GetWidth() != image.GetWidth() || _feet.GetHeight() != image.GetHeight()) _feet = ImageTexture.CreateFromImage(image); else _feet.Update(image);
-            m.SetShaderParameter("wear_zone", _feet);
-            m.SetShaderParameter("zone_origin", new Vector2((float)of.X0, (float)-of.Y1));
-            m.SetShaderParameter("zone_size", new Vector2((float)(of.W * of.CellM), (float)(of.D * of.CellM)));
+            foreach (var look in Zoned)
+            {
+                look.SetShaderParameter("wear_zone", _feet);
+                look.SetShaderParameter("zone_origin", new Vector2((float)of.X0, (float)-of.Y1));
+                look.SetShaderParameter("zone_size", new Vector2((float)(of.W * of.CellM), (float)(of.D * of.CellM)));
+            }
         }
-        if (f == null) { if (_feetShown != -1 && _feetJob == null) { _feetShown = _feetAsked = -1; m.SetShaderParameter("zone_size", new Vector2(1e-4f, 1e-4f)); } return; }
+        if (f == null) { if (_feetShown != -1 && _feetJob == null) { _feetShown = _feetAsked = -1; foreach (var look in Zoned) look.SetShaderParameter("zone_size", new Vector2(1e-4f, 1e-4f)); } return; }
         if (f.Version == _feetAsked || _feetJob != null) return;
         _feetAsked = f.Version;
         _feetJob = Task.Run(() => (f, Pack(f)));

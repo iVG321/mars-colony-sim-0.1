@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://mt58c4li5bhw"
-path.s3tc="res://.godot/imported/ground_regolith_rocky_04.jpg-11a085b352c8cec20e463fe11d494a3c.s3tc.ctex"
+uid="uid://bf2lh7bie3y4u"
+path.s3tc="res://.godot/imported/ground_grain.png-f8a39b8c27fa4671c5f8e95d35c0f332.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://art/world/ground_regolith_rocky_04.jpg"
-dest_files=["res://.godot/imported/ground_regolith_rocky_04.jpg-11a085b352c8cec20e463fe11d494a3c.s3tc.ctex"]
+source_file="res://art/world/ground_grain.png"
+dest_files=["res://.godot/imported/ground_grain.png-f8a39b8c27fa4671c5f8e95d35c0f332.s3tc.ctex"]
 
 [params]
 
