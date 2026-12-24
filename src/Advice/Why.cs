@@ -5,7 +5,7 @@ using MarsColony.Snapshot;
 namespace MarsColony.Advice;
 
 /// <summary>One plain line per building, read from the solver's cut record: "Lab off: battery under research floor".</summary>
-public static class Why
+public static partial class Why
 {
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -54,6 +54,7 @@ public static class Why
         if (b.Wear.FirstOrDefault(w => w.Broken) is { } br)
             return b.WornOut ? $"{b.Name} off: broken, {Repair(br)}" : $"{b.Name} ({br.Part}) off: broken, {Repair(br)}";
         if (b.Off) return $"{b.Name} off: switched off by you";
+        if (Crop(b, cuts) is { } crop) return $"{b.Name}: {crop.Line}";
         if (b.OperateSeats > 0 && b.Care == null) return Plant(b, cuts);
         var machineCuts = cuts?.Where(c => !IsHeatPart(c.Part) || b.Heat == null).ToList();
         if (machineCuts == null || machineCuts.Count == 0)

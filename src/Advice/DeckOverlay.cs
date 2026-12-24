@@ -21,7 +21,7 @@ public static partial class Deck
         var tags = new Dictionary<string, MapTag>(StringComparer.Ordinal);
         if (overlay == "power")
         {
-            var cut = s.Cuts.Where(c => c.Resource == "power").Select(c => c.BuildingId).ToHashSet(StringComparer.Ordinal);
+            var cut = s.Cuts.Where(c => c.Resource == "power" && !c.Spare).Select(c => c.BuildingId).ToHashSet(StringComparer.Ordinal);
             foreach (var b in s.Buildings)
                 if (PowerChip(b, cut.Contains(b.Id)) is var chip && focus.Contains(b.Id)) tags[b.Id] = new MapTag(PowerTag(b), chip?.Tone ?? Tone.Calm);
                 else if (chip is { } c) tags[b.Id] = c;

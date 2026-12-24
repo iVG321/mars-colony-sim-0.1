@@ -553,7 +553,7 @@ public sealed partial class SelectionHead : Control
             DrawCircle(c + new Vector2(0, pic * 0.22f), pic * 0.22f, MetalPaint.InkDim);
             DrawRect(new Rect2(well.Position.X + 4, c.Y + pic * 0.34f, pic - 8, pic * 0.16f - 4), new Color(0.04f, 0.05f, 0.06f, 0.98f));
         }
-        var dot = MetalPaint.ToneInk(_card.StatusTone, MetalPaint.Green);
+        var dot = MetalPaint.ToneInk(_card.StatusTone, MetalPaint.InkDim);   // green is for work done: "Idle" and "Not growing" are neither good nor bad
         int size = Small ? 17 : 19;
         float x = pic + 12, room = Size.X - x - 4;
         size = MetalPaint.FitSize(MetalPaint.Bold, _card.Title, size, 14, room);
