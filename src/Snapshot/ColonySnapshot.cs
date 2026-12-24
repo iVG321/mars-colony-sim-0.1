@@ -110,6 +110,8 @@ public sealed record BuildingSnap(
     public double FlareShare { get; init; } = double.NaN;
     /// <summary>The crew's work there goes on while a solar flare is on; null where no crew work.</summary>
     public bool? WorkInFlare { get; init; }
+    /// <summary>The crew's work there is stopped right now: a solar flare is warned or on and its walls are too thin to work behind.</summary>
+    public bool FlareStopped { get; init; }
     public double DoseMsvYr { get; init; }
     public double OpenDoseMsvYr { get; init; }
     /// <summary>A machine that sheds waste heat (the Kilopower): its radiator. Null for anything else.</summary>

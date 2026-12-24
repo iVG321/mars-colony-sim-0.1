@@ -40,6 +40,11 @@ the wall (ordinary digging hours). The job asks after all other work, so nothing
 - Take the bags out, cancel halfway, strip a bagged workshop, step a bagged base up, save and load halfway through a bagging job, build check.
 - Not timed: frames (Ivo was playing). 130 (workshop) to 1,300 (T3) sacks of 18 triangles, one draw per kind.
 
+## Review, 12-24
+
+- Added: a crewed room that a flare has stopped says so on its line ("stopped for the solar flare: its walls are too thin to work behind"), where it said it was waiting for crew.
+- Seen beside main, same three starts: the first flare now costs 21 to 29 crew-hours off work (main: 0 to 10) for the same dose, since no home is better than a bare workshop. Upgrade goals are met about 60 to 90 sols sooner, because the bags count.
+
 ## How the look works
 
 `game/Models/Models.Bags.cs` lays sacks in courses along the hull given in the data and asks the building's own model whether something is in the way of each; if so it tries two half ones. `bags.gdshader` collapses a sack

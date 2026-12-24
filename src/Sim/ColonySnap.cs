@@ -189,7 +189,7 @@ public sealed partial class Colony
                 Beds = m.BPlace[b] >= 0 ? (int)Math.Round(m.PSeats[m.BPlace[b]]) : 0,
                 BedsTaken = m.BPlace[b] >= 0 && m.BPlace[b] < _placeTaken.Length ? _placeTaken[m.BPlace[b]] : 0,
                 Hole = _hoB.Length > 0 && Array.IndexOf(_hoB, b) is var hole and >= 0 ? (_hoPhase[hole] != HoleBare ? (HolePhase)_hoPhase[hole] : m.BShut[b] ? HolePhase.Shut : HolePhase.Open) : null, ShutDown = ShutDown(b) || StoredAt(b) >= 0,
-                Dismantle = WhyStays(b), HomeBunksLacking = m.BPlace[b] >= 0 && m.BIndoor[b] && StoredAt(b) < 0 ? BunksLackingIn(b, bunksFree) : 0, Fits = m.BFits[b], CoverM = Rates.CoverM(m.BDef[b]), BagsM = Rates.BagsM(m.BDef[b]), FlareShare = m.BIndoor[b] ? m.BFlareShare[b] : double.NaN, WorkInFlare = WorkInFlare(b), ShieldGcm2 = m.BShieldGcm2[b], DoseMsvYr = m.BDoseMsvYr[b], OpenDoseMsvYr = m.OpenDoseMsvYr,
+                Dismantle = WhyStays(b), HomeBunksLacking = m.BPlace[b] >= 0 && m.BIndoor[b] && StoredAt(b) < 0 ? BunksLackingIn(b, bunksFree) : 0, Fits = m.BFits[b], CoverM = Rates.CoverM(m.BDef[b]), BagsM = Rates.BagsM(m.BDef[b]), FlareShare = m.BIndoor[b] ? m.BFlareShare[b] : double.NaN, WorkInFlare = WorkInFlare(b), FlareStopped = FlareHold && m.BIndoor[b] && WorkInFlare(b) == false, ShieldGcm2 = m.BShieldGcm2[b], DoseMsvYr = m.BDoseMsvYr[b], OpenDoseMsvYr = m.OpenDoseMsvYr,
             });
         }
 

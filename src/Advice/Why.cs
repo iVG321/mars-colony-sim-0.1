@@ -54,6 +54,7 @@ public static partial class Why
         if (b.Wear.FirstOrDefault(w => w.Broken) is { } br)
             return b.WornOut ? $"{b.Name} off: broken, {Repair(br)}" : $"{b.Name} ({br.Part}) off: broken, {Repair(br)}";
         if (b.Off) return $"{b.Name} off: switched off by you";
+        if (b.FlareStopped && b.OperateSeats > 0 && b.Operating == 0) return $"{b.Name} stopped for the solar flare: its walls are too thin to work behind";
         if (Crop(b, cuts) is { } crop) return $"{b.Name}: {crop.Line}";
         if (b.OperateSeats > 0 && b.Care == null) return Plant(b, cuts);
         var machineCuts = cuts?.Where(c => !IsHeatPart(c.Part) || b.Heat == null).ToList();
