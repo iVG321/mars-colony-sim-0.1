@@ -171,7 +171,7 @@ public static partial class Models
         var k = ViewStyle.Kit;
         // the deck and its furniture (the cutaway)
         p.Layer = KitParts.Layers.Inside;
-        p.Box(w - 1.1f, KitFloorM, d - 1.1f, 0, KitFloorM / 2, 0, FloorOf(p.Accent));
+        p.Box(w - 1.06f, KitFloorM, d - 1.06f, 0, KitFloorM / 2, 0, FloorOf(p.Accent));
         if (seats > 0)
         {
             var (bunks, galley, cell, alongX) = HomeGrid(seats, w, d);
@@ -308,14 +308,14 @@ public static partial class Models
             p.Layer = KitParts.Layers.Body;
             foreach (float s in Sides)
             {
-                void Rail(float tall, float thick, float y, Color c)
+                void Rail(float tall, float thick, float y, Color c, float shy = 0)   // shy: so much short of the tube's ends
                 {
                     if (Open(s))
-                        foreach (float end in Sides) p.Box((length - SideWayM) / 2, tall, thick, end * (length + SideWayM) / 4, y, s * (span / 2 - 0.20f), c);
-                    else if (alongX) p.Box(length, tall, thick, 0, y, s * (span / 2 - 0.20f), c);
-                    else p.Box(thick, tall, length, s * (span / 2 - 0.20f), y, 0, c);
+                        foreach (float end in Sides) p.Box((length - SideWayM) / 2 - shy, tall, thick, end * (length + SideWayM) / 4, y, s * (span / 2 - 0.20f), c);
+                    else if (alongX) p.Box(length - shy, tall, thick, 0, y, s * (span / 2 - 0.20f), c);
+                    else p.Box(thick, tall, length - shy, s * (span / 2 - 0.20f), y, 0, c);
                 }
-                Rail(0.62f, 0.10f, 0.31f, ViewStyle.CrewWall(p.Accent)); Rail(0.16f, 0.14f, 0.44f, p.Accent); Rail(0.06f, 0.16f, 0.65f, ViewStyle.HullFrame);
+                Rail(0.62f, 0.10f, 0.31f, ViewStyle.CrewWall(p.Accent)); Rail(0.16f, 0.14f, 0.44f, p.Accent, 0.02f); Rail(0.06f, 0.16f, 0.65f, ViewStyle.HullFrame);
             }
             p.Layer = KitParts.Layers.Roof;
             PassageTube(p, length, span, alongX);
