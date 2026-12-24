@@ -74,7 +74,8 @@ public sealed partial class Colony
             if (double.IsNaN(_cSurveyFrom[i])) { _cSurveyFrom[i] = tEnd; continue; }
             if (tEnd - _cSurveyFrom[i] < sc.SurveyTimeS) continue;
             _cSurveyFrom[i] = double.PositiveInfinity;
-            if (sc.Disc(_fogMapped, true, x, y, sc.SurveyRadiusM, c => FindIn(c, i)) > 0) _fogVersion++;
+            int who = i;   // its own variable: the loop's would be kept on the heap for every tick
+            if (sc.Disc(_fogMapped, true, x, y, sc.SurveyRadiusM, c => FindIn(c, who)) > 0) _fogVersion++;
         }
     }
 
