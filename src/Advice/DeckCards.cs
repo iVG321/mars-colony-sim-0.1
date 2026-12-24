@@ -23,7 +23,8 @@ public static partial class Deck
 
     public static DeckCard Building(ColonySnapshot s, BuildingSnap b, GameData? data = null)
     {
-        string note = data != null && data.Buildings.TryGetValue(b.Kind, out var kind) ? kind.CardNote : "";
+        var kind = data?.Buildings.GetValueOrDefault(b.Kind);
+        string note = kind?.CardNote ?? "";
         string Noted(string line) => note.Length == 0 ? line : (line.EndsWith('.') || line.Length == 0 ? line : line + ".") + " " + note;
         if (b.Work != null) { var site = Site(s, b); return site with { Why = Noted(site.Why) }; }
         var cuts = s.Cuts.Where(c => c.BuildingId == b.Id && !c.Spare).ToList();
@@ -40,6 +41,9 @@ public static partial class Deck
             (status, tone, why) = ("Idle", Tone.Notice, "No job set. Pick research or an experiment on the tech map (K).");
 
         if (DishCard(s, b, data) is { } dc && b is { Off: false } && !b.Wear.Any(w => w.Broken)) (status, tone, why) = dc;
+        // a turbine in a dust storm, or with one on its way: the player learns here what it is good for
+        if (tone == Tone.Good && data != null && StormNow(s) is { MoreWind: true } && kind != null && kind.Parts.Any(p => p.Type == PartType.Generator && p.Law == "wind"))
+            why = (why.EndsWith('.') ? why : why + ".") + " " + data.Hale.Card["storm_wind"];
 
         bool marked = data != null && data.Buildings.TryGetValue(b.Kind, out var spot) && spot.Marked;
         if (marked) (status, tone, why) = ("Marked", Tone.Good, "");

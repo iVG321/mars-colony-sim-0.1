@@ -91,17 +91,20 @@ public sealed partial class Colony
         return list;
     }
 
-    /// <summary>What a new one of each kind makes through a night on average (W): a panel nothing, a turbine by the night's wind.</summary>
+    /// <summary>What a new one of each kind makes through a night on average (W): a panel nothing, a turbine by the wind of the night the
+    /// forecast looks at (this one while the sun is down, else the next), a storm it runs into with it.</summary>
     Dictionary<string, double> NightMadeW(List<int> darkHours)
     {
         var d = M.Data;
         var w = new Dictionary<string, double>(StringComparer.Ordinal);
         if (darkHours.Count == 0) return w;
+        double hour = LocalHour, midnight = SunDown && hour < 12 ? -hour : 24 - hour;   // hours from now
+        var wind = darkHours.Select(h => WindMastAt(_time + (midnight + h + 0.5 - (h < 12 ? 0 : 24)) / 24 * M.SolS)).ToList();
         foreach (var def in d.Buildings.Values)
             foreach (var p in def.Parts)
                 if (p.Type == PartType.Generator && p.Law != "solar")
-                    w[def.Id] = w.GetValueOrDefault(def.Id) + (p.Law == "fission" ? p.Get("rated_kw", 0) * 1000 : darkHours.Average(h =>
-                        Laws.Wind.RotorW(Laws.Wind.AtHeight(Rates.WindMast(d, h + 0.5), d.Law("wind_reference_height"), p.Need("hub_height_m"), d.Law("wind_roughness_length")),
+                    w[def.Id] = w.GetValueOrDefault(def.Id) + (p.Law == "fission" ? p.Get("rated_kw", 0) * 1000 : wind.Average(v =>
+                        Laws.Wind.RotorW(Laws.Wind.AtHeight(v, d.Law("wind_reference_height"), p.Need("hub_height_m"), d.Law("wind_roughness_length")),
                             d.Law("air_density"), p.Need("rotor_radius_m"), p.Need("power_coefficient"), p.Need("cut_in_m_s"), p.Need("rated_m_s"), p.Need("cut_out_m_s"))));
         return w;
     }
