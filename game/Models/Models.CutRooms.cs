@@ -218,7 +218,7 @@ public static partial class Models
             Half = new Vector2(s.HalfX, s.HalfZ), Chamfer = s.Chamfer, KneeY = s.Knee, TopY = s.Top, Shape = s.Shape, LieM = s.LieM, MidX = s.MidX, AlongZ = s.AlongZ,
             Section = s.Soil ? new Vector3(0.085f, 0.040f, 0.022f) : new Vector3(0.034f, 0.031f, 0.029f), Stripe = new Vector3(stripe.R, stripe.G, stripe.B),
             Lane = new Vector4(0, ix, iz, 0), Dusty = look.Dusty, AlwaysOpen = s.AlwaysOpen, FloorUp = y - KitFloorM, Look = look, RoofShare = s.Shape == CutShape.Box ? Mathf.Min(1, (s.Top - s.FloorY) / 3.34f) : 1,
-            Light = BakeLight(r.Solid(), from, size, lamps), LightFrom = from, LightSize = size, Lamps = lamps, Spots = spots,
+            Light = BakeLight(r.Solid(), from, size, lamps, cells: 50_000), LightFrom = from, LightSize = size, Lamps = lamps, Spots = spots,
         });
     }
 
