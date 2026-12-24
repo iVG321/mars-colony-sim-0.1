@@ -109,7 +109,7 @@ public static partial class Loader
             foreach (var g in earth.Goals)
                 if (g.Sites > sites.Sites.Count) throw new DataException($"earth.json goal {g.Id}: {g.Sites} sites, but expeditions.json has {sites.Sites.Count}");
             var (lessons, until) = LoadLessons(Path.Combine(dataDir, "lessons.json"), buildings);
-            return new GameData { Hale = hale, Clock = ClockDef.From(LoadValues(Path.Combine(dataDir, "clock.json"))), Upgrades = upgrades, Salvage = SalvageDef.Load(Path.Combine(dataDir, "salvage.json"), buildings, resources), Album = LoadAlbum(Path.Combine(dataDir, "album.json"), buildings, earth), Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
+            return new GameData { Hale = hale, Evening = LoadEvening(Path.Combine(dataDir, "evening.json"), resources), Clock = ClockDef.From(LoadValues(Path.Combine(dataDir, "clock.json"))), Upgrades = upgrades, Salvage = SalvageDef.Load(Path.Combine(dataDir, "salvage.json"), buildings, resources), Album = LoadAlbum(Path.Combine(dataDir, "album.json"), buildings, earth), Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
                 Vehicles = vehicles, VehicleRules = vrules };
         }
         finally { foreach (var d in docs) d.Dispose(); }
@@ -739,6 +739,44 @@ public static partial class Loader
                 { When = when, Verb = e.TryGetProperty("verb", out var vb) ? vb.GetString() : null, Press = e.TryGetProperty("press", out var pr) ? pr.GetString() : null });
         }
         return (list, doc.RootElement.GetProperty("until_sol").GetProperty("value").GetDouble());
+    }
+
+    /// <summary>The facts a line of the evening report can wait for, beside "log:KIND" (src/Advice/DeckEvening.cs).</summary>
+    static readonly string[] EveningFacts = { "bad_day", "up_two", "up_one", "battery", "content", "all_in", "all_runs", "ship", "sky", "goal" };
+
+    static EveningDef LoadEvening(string path, IReadOnlyDictionary<string, ResourceDef> resources)
+    {
+        if (!File.Exists(path)) return new EveningDef();
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var r = doc.RootElement;
+        JsonElement Val(string k) => r.TryGetProperty(k, out var x) && x.TryGetProperty("value", out var v) ? v : throw new DataException($"evening.json: missing {{ \"value\" }} for '{k}'");
+        double Num(string k) => Val(k).GetDouble();
+        int week = (int)Math.Ceiling(Num("week_sols"));
+        var all = new HashSet<string>(StringComparer.Ordinal);
+        // the sol picks the line, so a list longer than a week and no line in two lists is all it takes for nothing to come back within one
+        List<string> Lines(string what, JsonElement e)
+        {
+            var l = e.EnumerateArray().Select(x => x.GetString()!).ToList();
+            if (l.Count <= week) throw new DataException($"evening.json: '{what}' has {l.Count} lines and needs more than {week}, or one comes back within a week");
+            foreach (var x in l) if (!all.Add(x)) throw new DataException($"evening.json: '{what}': this line stands there twice: {x}");
+            return l;
+        }
+        List<EveningLines> Kinds(string k) => r.GetProperty(k).EnumerateArray().Select(e =>
+        {
+            var when = Str(e, "when").Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            foreach (var w in when) if (!w.StartsWith("log:", StringComparison.Ordinal) && !EveningFacts.Contains(w)) throw new DataException($"evening.json {Str(e, "id")}: when '{w}' is not log:KIND or one of {string.Join(", ", EveningFacts)}");
+            return new EveningLines(Str(e, "id"), when, Lines(Str(e, "id"), e.GetProperty("lines")), e.TryGetProperty("plain", out var p) && p.GetBoolean(), e.TryGetProperty("small", out var sm) && sm.GetBoolean());
+        }).ToList();
+        var words = Val("words").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal);
+        foreach (var w in new[] { "note", "title", "next", "show", "morale", "number", "one_of", "today", "tomorrow", "later", "person", "people" }) if (!words.ContainsKey(w)) throw new DataException($"evening.json: words needs '{w}'");
+        var up = Val("up").EnumerateArray().Select(x => x.GetString()!).ToList();
+        foreach (var x in up) if (!resources.ContainsKey(x)) throw new DataException($"evening.json: up: '{x}' is no resource");
+        return new EveningDef
+        {
+            Hour = Num("hour"), TillHour = Num("till_hour"), LateHour = Num("late_hour"), LeastShowS = Num("least_show_s"), MournSols = Num("mourn_sols"), UpLeastKg = Num("up_least_kg"), UpLeastShare = Num("up_least_share"),
+            UpLeastMood = Num("up_least_mood"), BatteryFull = Num("battery_full"), ShipWithinSols = Num("ship_within_sols"), GoalEverySols = Math.Max(1, (int)Num("goal_every_sols")), Words = words, Up = up, Things = Val("things").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.OrdinalIgnoreCase),
+            Events = Kinds("events"), Good = Kinds("good"), Next = Kinds("next"), Worry = Lines("worry", Val("worry")), WorryPeople = Lines("worry_people", Val("worry_people")), Dull = Lines("dull", Val("dull")), After = Lines("after", Val("after")),
+        };
     }
 
     static AlbumDef LoadAlbum(string path, Dictionary<string, BuildingDef> buildings, EarthDef earth)

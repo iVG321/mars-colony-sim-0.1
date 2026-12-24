@@ -5,7 +5,17 @@ namespace MarsColony.View;
 
 /// <summary>Something HALE-9 has to say that is not about the colony's state now: a lesson, a report at the end of the day. It has the card until the
 /// player presses Next (or its own button does it), and gives way to real trouble. Note: small words beside his name ("3 of 10").</summary>
-public sealed record HaleTalk(string Id, string Note, string Title, string Text, string? Verb, string? Press, string Next, string? Skip);
+public sealed record HaleTalk(string Id, string Note, string Title, string Text, string? Verb, string? Press, string Next, string? Skip)
+{
+    /// <summary>In place of one text: short lines, each its own (the evening report), and which of them is the worry the button is for (-1: none).</summary>
+    public IReadOnlyList<string> Lines { get; init; } = Array.Empty<string>();
+    public int Worry { get; init; } = -1;
+    public Color WorryInk { get; init; }
+    /// <summary>With nothing to press: what the button goes and looks at (HaleCard.Picked).</summary>
+    public string? Look { get; init; }
+    /// <summary>It speaks of the very trouble that would take the card from it, with the same button, so it stays.</summary>
+    public bool HasTheTrouble { get; init; }
+}
 
 /// <summary>
 /// HALE-9's one card, top right under the strip: the only thing that floats over Mars, and the only place he speaks. One thing at a time (Deck.CardOf):
@@ -18,6 +28,8 @@ public sealed partial class HaleCard : Control
     public event Action<string>? KeyPressed;
     /// <summary>Something to go and look at: a building's id, or the people a trouble is about ("who:4,7", one more of them with every click).</summary>
     public event Action<string>? Picked;
+    /// <summary>A talk's own button was pressed (after what it does).</summary>
+    public event Action<HaleTalk>? Acted;
     /// <summary>It grew, shrank or opened: what stands beside it moves.</summary>
     public event Action? Moved;
 
@@ -55,7 +67,12 @@ public sealed partial class HaleCard : Control
         _act.AddThemeColorOverride("font_color", MetalPaint.Teal.Lightened(0.2f));
         _act.AddThemeColorOverride("font_hover_color", MetalPaint.Teal.Lightened(0.45f));
         _act.AddThemeFontOverride("font", MetalPaint.Bold);
-        _act.Pressed += () => { if ((Talk != null ? Talk.Press : Card.Press) is { } p) KeyPressed?.Invoke(p); };
+        _act.Pressed += () =>
+        {
+            var told = Talk;
+            if ((told != null ? told.Press : Card.Press) is { } p) KeyPressed?.Invoke(p); else if (told?.Look is { } look) Picked?.Invoke(look);
+            if (told != null) Acted?.Invoke(told);
+        };
         _show.Pressed += Go;
         _next.Pressed += () => KeyPressed?.Invoke("talk:next");
         _skip.Pressed += () => KeyPressed?.Invoke("talk:skip");
@@ -83,7 +100,7 @@ public sealed partial class HaleCard : Control
     {
         _words = data.Hale.Card; _showNext = data.Hale.People["show_next"];
         bool wasTalk = Talk != null;
-        Talk = card.Kind == CardKind.Trouble ? null : talk;
+        Talk = card.Kind == CardKind.Trouble && talk is not { HasTheTrouble: true } ? null : talk;
         bool turned = card.Title != Card.Title && Talk == null || wasTalk != (Talk != null);
         Card = card;
         // the row it speaks for is on the card already: the list goes on with what else to do about it and what follows from it, then the other rows
@@ -107,7 +124,7 @@ public sealed partial class HaleCard : Control
         bool folded = c.Folded && t == null && !ListOpen;
         float w = Mathf.Round(Mathf.Clamp(view.X * 0.2f, 300, 384)) + (ListOpen ? Mathf.Round(Mathf.Min(200, view.X * 0.11f)) : 0);
         int fs = view.Y >= 1000 ? 15 : view.Y < 800 ? 13 : 14;
-        string key = $"{Deck.CardLine(c)}|{c.Bar:0.000}|{t}|{ListOpen}|{w}|{fs}|{_top}|{_bottom}|{_whoSeen}|{c.BuildingId}" + (ListOpen ? "|" + string.Join("|", _rest.Select(n => n.Title + n.Detail + n.Press + n.Under.Count)) : "");
+        string key = $"{Deck.CardLine(c)}|{c.Bar:0.000}|{t}|{(t == null ? "" : string.Join("/", t.Lines))}|{ListOpen}|{w}|{fs}|{_top}|{_bottom}|{_whoSeen}|{c.BuildingId}" + (ListOpen ? "|" + string.Join("|", _rest.Select(n => n.Title + n.Detail + n.Press + n.Under.Count)) : "");
         if (key == _was) return;
         _was = key;
         // the card says the first of it; the whole reason is in its hover
@@ -160,7 +177,10 @@ public sealed partial class HaleCard : Control
             if (c.Bar is { } share) { _bar = new Rect2(x, y, room, 5); _barShare = (float)Math.Clamp(share, 0, 1); y += 5; }
             y += 6;
         }
-        Words(t?.Text ?? c.Why, MetalPaint.Face, fs, MetalPaint.Ink.Darkened(0.08f), t != null ? 12 : 6, 7);
+        if (t is { Lines.Count: > 0 })
+            for (int i = 0; i < t.Lines.Count; i++)
+                Words(t.Lines[i], MetalPaint.Face, fs, i == t.Worry ? t.WorryInk.Lightened(0.35f) : MetalPaint.Ink.Darkened(0.08f), 5, i < t.Lines.Count - 1 ? 7 : 5);
+        else Words(t?.Text ?? c.Why, MetalPaint.Face, fs, MetalPaint.Ink.Darkened(0.08f), t != null ? 12 : 6, 7);
         if (t == null) Words(c.Aside, MetalPaint.Face, fs, MetalPaint.InkDim, 4, 7);
 
         y += 4;   // the words end at a baseline, the key starts at its rim

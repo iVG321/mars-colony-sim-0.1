@@ -166,7 +166,7 @@ public static partial class Deck
         {
             var dose = s.Colonists.Where(c => c.Alive).Select(c => c.FlareMsv).ToList();
             yield return new Need("Solar flare over", string.Format(Inv, "the crew took {0} to {1} mSv; the open ground {2}. A career's limit is {3:0}", Msv(dose.Min()), Msv(dose.Max()), Msv(fl.OpenMsv), data.Law("career_dose_limit_msv")),
-                Tone.Notice, "crew", null) { Event = true };
+                Tone.Notice, "crew", null) { Event = true, Key = OverKey };
         }
     }
 

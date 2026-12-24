@@ -124,6 +124,7 @@ public sealed partial class Colony
             foreach (var (res, kg) in d.Gives) { _landedKg += kg; PutInNet(m.SiteNet[_vSite[v], Array.IndexOf(m.ResId, res)], kg); }
             if (Tk.On) _samples += d.Samples;
             PayIn(d.Pays);
+            NoteBy(LogKind.SiteHome, d.Label, _vDriver[v]);
         }
     }
 

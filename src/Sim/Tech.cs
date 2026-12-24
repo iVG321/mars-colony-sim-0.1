@@ -266,6 +266,9 @@ public sealed partial class Colony
         return Math.Min(want, left / (rate * m.Dt));
     }
 
+    /// <summary>Who sits at a lab bench now, or -1.</summary>
+    int AtBench() { foreach (int cb in M.LabBench) if (AtJob(JobOperate, M.CBuilding[cb]) is var i and >= 0) return i; return -1; }
+
     /// <summary>The share of lab l's bench seats with a colonist at them this tick, by how fast they work.</summary>
     double LabCrewShare(int l)
     {
@@ -307,11 +310,11 @@ public sealed partial class Colony
         if (need <= 0 || _labDoneS < need) return;
         string job = _labJob;
         _labJob = ""; _labDoneS = _labDrawnKg = _labBurnedKg = 0; _labRate = 0;
-        if (job.StartsWith("node:", StringComparison.Ordinal)) { _tDone = _tDone.Append(job[5..]).ToArray(); Note(LogKind.Researched, Tk.Index.TryGetValue(job[5..], out int at) ? Tk.Nodes[at].Label : job[5..]); }
+        if (job.StartsWith("node:", StringComparison.Ordinal)) { _tDone = _tDone.Append(job[5..]).ToArray(); NoteBy(LogKind.Researched, Tk.Index.TryGetValue(job[5..], out int at) ? Tk.Nodes[at].Label : job[5..], AtBench()); }
         else if (Exp(job[4..]) is { } e)
         {
             if (!e.Repeat) _xDone = _xDone.Append(e.Id).ToArray();
-            Note(LogKind.Experiment, e.Label);
+            NoteBy(LogKind.Experiment, e.Label, AtBench());
             ResultDone(e);   // it pays once it is home (Comms.cs)
         }
         SetLabNote($"done:{job}");

@@ -10,9 +10,9 @@ public static partial class Deck
 
     public static IReadOnlyList<DeckColumn> Log(ColonySnapshot s, Func<LogSnap, string?>? photo = null, int prints = -1) => new[]
     {
-        WithAlbum(prints, LogColumn(s, photo, "PEOPLE AND SHIPS", "Nobody has come or gone yet", LogKind.Founded, LogKind.Landed, LogKind.Cargo, LogKind.Birth, LogKind.Death)),
-        LogColumn(s, photo, "BUILT AND LEARNED", "Nothing built yet", LogKind.Built, LogKind.RoomOpen, LogKind.Goal, LogKind.Researched, LogKind.Experiment, LogKind.ResultSent),
-        LogColumn(s, photo, "TROUBLE", "None so far", LogKind.StormOn, LogKind.StormOver, LogKind.FlareWarned, LogKind.FlareOver, LogKind.Hole, LogKind.Mended, LogKind.Broke),
+        WithAlbum(prints, LogColumn(s, photo, "PEOPLE AND SHIPS", "Nobody has come or gone yet", LogKind.Founded, LogKind.Landed, LogKind.Cargo, LogKind.SiteHome, LogKind.Birth, LogKind.Death)),
+        LogColumn(s, photo, "BUILT AND LEARNED", "Nothing built yet", LogKind.Built, LogKind.RoomOpen, LogKind.Goal, LogKind.Researched, LogKind.Found, LogKind.Experiment, LogKind.ResultSent),
+        LogColumn(s, photo, "TROUBLE", "None so far", LogKind.StormOn, LogKind.StormOver, LogKind.FlareWarned, LogKind.FlareOver, LogKind.Hole, LogKind.Patched, LogKind.Mended, LogKind.Broke, LogKind.Repaired),
     }.Concat(s.LastStorm is { } storm ? new[] { StormReport(storm) } : Array.Empty<DeckColumn>()).ToList();
 
     static DeckColumn WithAlbum(int prints, DeckColumn c) => prints < 0 ? c : c with
@@ -58,6 +58,10 @@ public static partial class Deck
         LogKind.Hole => ($"{e.What} holed by a meteoroid", Tone.Critical),
         LogKind.Mended => ($"{e.What} mended", Tone.Calm),
         LogKind.RoomOpen => ($"{e.What} open", Tone.Calm),
+        LogKind.Patched => ($"Hole in {e.What} patched", Tone.Good),
+        LogKind.Repaired => ($"{e.What} repaired", Tone.Good),
+        LogKind.Found => ($"Found: {Low(e.What)}", Tone.Good),
+        LogKind.SiteHome => ($"Brought home: {e.What}", Tone.Good),
         LogKind.Broke => ($"{e.What} broke down", Tone.Warning),
         _ => ("", Tone.Calm),
     };

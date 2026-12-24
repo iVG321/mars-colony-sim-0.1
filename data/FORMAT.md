@@ -178,6 +178,10 @@ the beds hold at the start. Taken down, a building's soil goes back to its site 
 for `soil` (the best bed's share) and `quiet_sols`. `lessons.json` `when`: suitport, lab, compost, soil, black_soil; `verb`, `press`: a
 button on the card and the console key it presses.
 
+**HALE-9's evening report** (`evening.json`): `events`, `good`, `next` are tried in their order; `when` is `log:KIND` (a line of the colony log) or a fact the
+loader names (`bad_day`, `up_two`, `up_one`, `battery`, `content`, `all_in`, `all_runs`, `ship`, `sky`, `goal`). `plain`: nothing light beside it. `small`: ordinary work,
+no news by itself. Every list needs more lines than `week_sols`, and no line may stand twice.
+
 ## Air chain laws and run-out clocks
 
 - A converter with `"law": "co2_electrolysis"` takes `o2_kg_h` and `efficiency`: Mars CO2 in (an intake), bottled O2 out to its
