@@ -21,7 +21,7 @@ Target: `docs/art-target/ground-wear-seven-stages.png`. Pictures: `docs/shots/re
 
 ## Costs
 - 1,000 people: 0.29 ms a tick, main 0.20 (three alternating runs, on the sim's thread). It was 0.60 before the search got a packed index: measure `--bench 1500` on `dev_1000crew` after touching `WearLook`.
-- Frame times at 150, 500 and 1,200 m: NOT measured, Ivo's game was running. To do.
+- Frame times (`--frame-times fair`, 1,000 people, 1920x1080, no vehicles in that colony), branch against main: 150 m 5.6 / 5.8 ms, 500 m 7.8 / 8.3 ms, 1,200 m 7.4 / 8.1 ms. Not measured with many vehicles driving.
 
 ## Known
 - A single pass is only faint from 900 m.
