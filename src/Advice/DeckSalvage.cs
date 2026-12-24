@@ -47,7 +47,7 @@ public static partial class Deck
 
     static DeckRow BackRow(ColonySnapshot s, GameData data, BuildingSnap b, string res, double kg)
     {
-        if (data.Resources[res].IsKit) return new DeckRow("Its kit, whole", Tidy(kg), Tone.Good, "In its crate on the cargo pad, ready to be built again");
+        if (data.Resources[res].IsKit) return new DeckRow($"Its {data.Buildings[res["kit_".Length..]].KitWord}, whole", Tidy(kg), Tone.Good, "In its crate on the cargo pad, ready to be built again");
         var (room, held) = RoomFor(s, res, b);
         double free = Math.Max(0, room - held);
         string name = data.Resources[res].Name;

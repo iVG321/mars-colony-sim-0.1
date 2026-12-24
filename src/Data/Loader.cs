@@ -55,7 +55,7 @@ public static partial class Loader
                 if (cost.KitKg <= 0 || e.GetProperty("header").TryGetProperty("bend_of", out _)) continue;   // a bend is made from the straight one's kit
                 string kit = "kit_" + id;
                 if (resources.ContainsKey(kit)) throw new DataException($"resource '{kit}' clashes with {id}'s kit");
-                resources[kit] = new ResourceDef { Id = kit, Name = Str(e.GetProperty("header"), "name") + " kit", Kind = ResourceKind.Mass, IsKit = true };
+                resources[kit] = new ResourceDef { Id = kit, Name = cost.EarthPart ?? Str(e.GetProperty("header"), "name") + " kit", Kind = ResourceKind.Mass, IsKit = true };
             }
             var buildings = new Dictionary<string, BuildingDef>(StringComparer.Ordinal);
             foreach (var (id, family, e) in raw) buildings[id] = ParseBuilding(id, family, e, resources, day, sol);
@@ -463,7 +463,8 @@ public static partial class Loader
         string? spoilTo = c.TryGetProperty("spoil_to", out var st) ? st.GetString() : null;
         if (dig < 0 || spoil < 0 || spoil > dig) throw new DataException($"{id}: build_cost dig_m3 {dig} and spoil_m3 {spoil}: spoil is part of what is dug");
         if (spoil > 0 && spoilTo == null) throw new DataException($"{id}: build_cost spoil_m3 needs spoil_to (the resource the spoil is, e.g. regolith)");
-        return new BuildCost(Num(c, "kit_kg", 0), crates, Num(c, "crew_hours", 0), crew, Num(c, "power_kw", 0)) { Local = local, PerKm = perKm, DigM3 = dig, SpoilM3 = spoil, SpoilTo = spoilTo };
+        return new BuildCost(Num(c, "kit_kg", 0), crates, Num(c, "crew_hours", 0), crew, Num(c, "power_kw", 0)) { Local = local, PerKm = perKm, DigM3 = dig, SpoilM3 = spoil, SpoilTo = spoilTo,
+            EarthPart = c.TryGetProperty("earth_part", out var ep) && ep.GetString() is { Length: > 0 } part ? part : null };
     }
 
     /// <summary>"co2_kg_d": 4.7 -> Flow(co2, 4.7 / 86400 kg/s). "power_kw": 1 -> Flow(power, 1000 W). "vent_brine_kg_h" -> a vent.</summary>
@@ -551,6 +552,7 @@ public static partial class Loader
             d[p.Name] = new ResourceDef
             {
                 Id = p.Name, Name = name, Kind = kind, MolarMass = mm,
+                From = p.Value.TryGetProperty("from", out var whose) ? whose.GetString() ?? "" : "",
                 Store = p.Value.TryGetProperty("store", out var st) && st.ValueKind == JsonValueKind.String ? st.GetString()! : name + " store",
                 Unit = p.Value.TryGetProperty("unit", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString()! : "kg",
                 Tip = p.Value.TryGetProperty("tip", out var tp) && tp.ValueKind == JsonValueKind.String ? tp.GetString()! : "",
@@ -807,7 +809,7 @@ public static partial class Loader
             {
                 string kind = c.Name[4..];
                 if (!buildings.TryGetValue(kind, out var bd) || bd.KitResource == null) throw new DataException($"earth.json catalogue {c.Name}: no building with a kit '{kind}'");
-                cat[c.Name] = new CatalogueItem(bd.Name + " kit", price, false, bd.KitResource, bd.Cost.KitKg);
+                cat[c.Name] = new CatalogueItem(bd.KitName, price, false, bd.KitResource, bd.Cost.KitKg);
             }
             else if (Num(c.Value, "seat", 0) > 0) cat[c.Name] = new CatalogueItem(Str(c.Value, "label"), price, true, null, 0);
             else

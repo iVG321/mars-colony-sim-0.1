@@ -1,3 +1,5 @@
+using System.IO;
+using System.Runtime.InteropServices;
 using MarsColony.Snapshot;
 
 namespace MarsColony.View;
@@ -6,17 +8,23 @@ namespace MarsColony.View;
 /// Fresh boot prints (free pass 12-22; Ivo on the old game's: "it gave the colony soul"). Every walker outside leaves one a step, left and right,
 /// where the foot came down. View only and capped: a ring of the last MostPrints, the oldest first to go. What lasts, the scuffed yard and the
 /// paths, is the sim's foot map (WearLayer), which takes over as these fade. Nothing is stamped further than NearM from where the camera looks, and at most
-/// PerFrame a frame, so a thousand walkers at 10x cost no more than a hundred.
+/// PerFrame a frame, so a thousand walkers at 10x cost no more than a hundred. A save does not hold them: they are in a small file of the view's
+/// own beside it, and without that file the ground is just clean.
 /// </summary>
 public sealed partial class PrintLayer : Node3D
 {
     const int MostPrints = 6000, PerFrame = 240, MostStepsBehind = 12;
+    const int FadeAhead = MostPrints / 20;
+    static readonly Color Fading = new(1, 1, 1, 0.4f);
     const float NearM = 200, HideBeyondM = 130, HalfStanceM = 0.12f;
 
     readonly MultiMesh _mm = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new PlaneMesh { Size = new Vector2(0.23f, 0.42f) } };
     MultiMeshInstance3D _node = null!;
     Vector3 _focus;
     int _next, _made, _thisFrame;
+    /// <summary>One boot print: where (sim x, y) and which way the toe points (a unit vector). What the file holds, 16 bytes each.</summary>
+    readonly record struct Print(float X, float Y, float Dx, float Dy);
+    readonly Print[] _all = new Print[MostPrints];   // the ring, as _mm holds it
     readonly Dictionary<int, (double T0, int Steps, int Step)> _last = new();   // per walker: the walk, and the last step stamped on it
 
     public override void _Ready()
@@ -63,10 +71,11 @@ public sealed partial class PrintLayer : Node3D
         up = up.Normalized();
         var back = -fwd;   // a plane's -z is the top of its picture: the toe
         _mm.SetInstanceTransform(_next, new Transform3D(new Basis(up.Cross(back).Normalized(), up, back), new Vector3((float)x, h + 0.025f, (float)-y)));
+        _all[_next] = new Print((float)x, (float)y, (float)dx, (float)dy);
         _mm.SetInstanceColor(_next, new Color(1, 1, 1, 1));
         // the ones next in line to go fade out first
-        int fade = (_next + MostPrints / 20) % MostPrints;
-        if (_made >= MostPrints) _mm.SetInstanceColor(fade, new Color(1, 1, 1, 0.4f));
+        int fade = (_next + FadeAhead) % MostPrints;
+        if (_made >= MostPrints) _mm.SetInstanceColor(fade, Fading);
         _next = (_next + 1) % MostPrints;
         _made = Math.Min(MostPrints, _made + 1);
         _thisFrame++;
@@ -81,6 +90,59 @@ public sealed partial class PrintLayer : Node3D
 
     public void EndFrame() => _mm.VisibleInstanceCount = _made;
 
-    /// <summary>Another colony, or a jump in time: nobody walked here.</summary>
-    public void Clear() { _made = _next = 0; _last.Clear(); }
+    // ---- the file beside a save -------------------------------------------------------------------------------------
+
+    static readonly byte[] Mark = "MCPRINT1"u8.ToArray();
+    static readonly object Writing = new();
+    static string FileOf(string save) => Path.ChangeExtension(save, ".prints");
+
+    /// <summary>The prints on the ground now, the oldest first: a plain copy, for a thread that writes them.</summary>
+    public byte[] Copy()
+    {
+        var old = new Print[_made];
+        int first = _made < MostPrints ? 0 : _next;
+        for (int k = 0; k < _made; k++) old[k] = _all[(first + k) % MostPrints];
+        return MemoryMarshal.AsBytes<Print>(old).ToArray();
+    }
+
+    /// <summary>Beside a save that has just been written, on any thread. It names the colony and the save's own moment, so it only ever goes
+    /// with that one. A file that cannot be written loses the prints, never the save.</summary>
+    public static void Write(string save, ulong seed, double sol, byte[] prints)
+    {
+        string file = FileOf(save), fresh = file + ".new";
+        try
+        {
+            lock (Writing)
+            {
+                using (var w = new BinaryWriter(File.Create(fresh))) { w.Write(Mark); w.Write(seed); w.Write(sol); w.Write(prints.Length / Bytes); w.Write(prints); }
+                File.Move(fresh, file, overwrite: true);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.Print("boot prints: not kept: " + e.Message); }
+    }
+    static readonly int Bytes = Marshal.SizeOf<Print>();
+    const double SameSol = 1e-6;
+
+    /// <summary>The prints that were there when this save was made. No file, a broken one or another save's: none.</summary>
+    public void Read(string save, ulong seed, double sol)
+    {
+        try
+        {
+            string file = FileOf(save);
+            if (!File.Exists(file)) return;
+            using var r = new BinaryReader(File.OpenRead(file));
+            if (!r.ReadBytes(Mark.Length).AsSpan().SequenceEqual(Mark) || r.ReadUInt64() != seed || !(Math.Abs(r.ReadDouble() - sol) < SameSol)) return;
+            int n = r.ReadInt32();
+            if (n < 0 || n > MostPrints) return;
+            var raw = r.ReadBytes(n * Bytes);
+            if (raw.Length != n * Bytes) return;
+            var prints = MemoryMarshal.Cast<byte, Print>(raw);
+            foreach (var p in prints) if (!(Math.Abs(p.X) < FarM && Math.Abs(p.Y) < FarM && Math.Abs(p.Dx * p.Dx + p.Dy * p.Dy - 1) < 0.01f)) return;
+            foreach (var p in prints) Stamp(p.X, p.Y, p.Dx, p.Dy);
+            for (int k = 0; _made >= MostPrints && k < FadeAhead; k++) _mm.SetInstanceColor((_next + k) % MostPrints, Fading);
+            _mm.VisibleInstanceCount = _made;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.Print("boot prints: not read: " + e.Message); }
+    }
+    const float FarM = 1e5f;   // further out than any map: a broken file
 }

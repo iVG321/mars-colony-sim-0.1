@@ -17,6 +17,8 @@ public sealed class ResourceDef
     public bool IsKit { get; init; }
     /// <summary>Its store as the words say it ("steel rack", "clean water tank"); "&lt;name&gt; store" when data gives none.</summary>
     public string Store { get; init; } = "";
+    /// <summary>data "from": whose it is, as the build card says it ("your digger"); "" when data gives none.</summary>
+    public string From { get; init; } = "";
     /// <summary>The unit a point store counts in ("MS"); "kg" for the rest.</summary>
     public string Unit { get; init; } = "kg";
     /// <summary>Its row's hover in the Colony tab's Mars chain; a resource with one is in that list.</summary>
@@ -91,6 +93,8 @@ public sealed record RowGap(string Group, double SideM, double EndM);
 public sealed record BuildCost(double KitKg, int Crates, double CrewHours, int Crew, double PowerKw)
 {
     public IReadOnlyDictionary<string, double> Local { get; init; } = new Dictionary<string, double>();
+    /// <summary>data "earth_part": what Earth sells of a building the crew finish with Mars materials ("Solar cell pack"); null: a whole kit.</summary>
+    public string? EarthPart { get; init; }
     /// <summary>Ground dug at the site (m3): crew time at crew.json dig_m3_per_crew_h on top of CrewHours (underground kinds).</summary>
     public double DigM3 { get; init; }
     /// <summary>What is left of the dug ground once the cover is back on (m3): it goes to the site's SpoilTo store as the work goes
@@ -190,6 +194,10 @@ public sealed class BuildingDef
     public double AirM3 => Parts.Where(p => p.Type == PartType.AirVolume).Sum(p => p.Get("volume_m3", 0));
     /// <summary>The resource its kit is, or null if it has no kit.</summary>
     public string? KitResource => Cost.KitKg > 0 ? "kit_" + (BendOf ?? Id) : null;
+    /// <summary>What Earth sells for it, by name: "Ice drill kit", or its own Earth part ("Solar cell pack").</summary>
+    public string KitName => Cost.EarthPart ?? Name + " kit";
+    /// <summary>The same where the building is named already: "kit", or "solar cell pack".</summary>
+    public string KitWord => Cost.EarthPart?.ToLowerInvariant() ?? "kit";
     /// <summary>It can be built (and taken down): it has an Earth kit, Mars materials, or both.</summary>
     public bool Buildable => Cost.KitKg > 0 || Cost.Local.Count > 0;
     /// <summary>What it takes from an own-grid building it stands by it sends home to its site (a converter with to_site): a pipe.</summary>

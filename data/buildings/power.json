@@ -68,7 +68,7 @@
       "footprint": [8, 8],
       "clearance": { "all": 20, "rooms": 100, "row": { "group": "reactor", "side": 3, "end": 3 } },
       "ports": ["power"],
-      "build_cost": { "kit_kg": 6600, "crates": 8, "regolith_kg": 2000, "crew_hours": 30, "crew": 2, "power_kw": 1.0 },
+      "build_cost": { "earth_part": "Surface reactor unit", "kit_kg": 6600, "crates": 8, "regolith_kg": 2000, "crew_hours": 30, "crew": 2, "power_kw": 1.0 },
       "build_note": "Kit 6,600 kg (old devices.json kilopower mass: NASA Fission Surface Power overview, 40 kWe class). 2,000 kg of the digger's regolith banks a berm round the core end (placeholder). 30 crew-hours: the old 16 to connect it plus the berm (placeholder). Kept 100 m from any room: farther than the small unit's 80 m for six times the power, behind a berm (lever, not a dose sum)",
       "menu": "power",
       "blurb": "40 kW day and night, for ten years, six starter reactors in one. Researched here, bought from Earth. Six hours to start; keep it 100 m from every room.",
@@ -90,7 +90,7 @@
       "footprint": [12, 12],
       "clearance": { "all": 20, "rooms": 120, "row": { "group": "reactor", "side": 3, "end": 3 } },
       "ports": ["power"],
-      "build_cost": { "kit_kg": 7000, "crates": 10, "parts_kg": 1000, "crew_hours": 60, "crew": 4, "power_kw": 2.0, "dig_m3": 90, "spoil_m3": 0 },
+      "build_cost": { "earth_part": "Fission core", "kit_kg": 7000, "crates": 10, "parts_kg": 1000, "crew_hours": 60, "crew": 4, "power_kw": 2.0, "dig_m3": 90, "spoil_m3": 0 },
       "build_note": "The core crate is Earth's: 7,000 kg of reactor, drums, engines, power conditioning and first fill (old devices.json fission_plant, after NASA's 1992 crew-built 550 kWe lunar plant, NTRS 19920022864). The piping is 1,000 kg of parts cut from Mars steel. The reactor goes down a hole; the 90 m3 dug is banked round the head as the berm, so none is spoil (hole and hours placeholders)",
       "menu": "power",
       "blurb": "Up to 500 kW day and night, as far as its radiator panels carry it: 63 kW a panel, eight for all of it. A core from Earth, piping and panels from Mars steel. A sol to start.",
@@ -251,7 +251,7 @@
       "ports": [
         "power"
       ],
-      "build_cost": {
+      "build_cost": { "earth_part": "Solar cell pack",
         "kit_kg": 6,
         "crates": 1,
         "regolith_kg": 150,
@@ -297,7 +297,7 @@
       "ports": [
         "power"
       ],
-      "build_cost": {
+      "build_cost": { "earth_part": "Film cell crate",
         "kit_kg": 90,
         "crates": 2,
         "parts_kg": 100,
@@ -393,7 +393,7 @@
       "ports": [
         "power"
       ],
-      "build_cost": {
+      "build_cost": { "earth_part": "Battery cell container",
         "kit_kg": 7000,
         "crates": 8,
         "parts_kg": 800,

@@ -71,8 +71,8 @@ public sealed partial class CameraRig : Node3D
         Place();
     }
 
-    /// <summary>The distance the free lens would need for the same ground width on screen: roofs, haze and labels go by this, so the
-    /// narrow preset lens (which stands further back) takes the roofs off at the same zoom as the free one.</summary>
+    /// <summary>The distance the free lens would need for the same ground width on screen: haze and labels go by this, so the
+    /// narrow preset lens (which stands further back) shows them as the free one does at the same zoom.</summary>
     public float ViewDistance => Camera == null ? Distance : Distance * Mathf.Tan(Mathf.DegToRad(Camera.Fov) / 2) / Mathf.Tan(Mathf.DegToRad(FreeFovDeg) / 2);
 
     /// <summary>Jump to a distance (no easing back to an old wheel target).</summary>
