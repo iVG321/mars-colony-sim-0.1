@@ -69,4 +69,13 @@ The bot that obeys the card played the tight start and sat with an empty battery
    is something to press. In a quiet stretch the card shows the current goal and how far it is; the calm lines are left for when no goal is near.
    Mornings from sol 9 to 30 that said "Quiet", seeds 20261220, 7 and 2 of the normal start: 17, 15 and 11 of 22 before, none now.
 
-Still there: on the tight start the battery is empty for two nights around sol 23, when the crew quarters warm up after the storm (main has the same).
+Still there: on the tight start the battery runs empty each time a new room fills with air and warms up. Nights under 1%, seeds 20261220 and 7:
+
+| sols | main | this branch before | now |
+|---|---|---|---|
+| 0-45 | 3, 3 | 32, 37 | 2, 2 |
+| 46-80 | 0, 1 | 4, 2 | 3, 3 |
+| 81-134 | 9, 17 | 21, 14 | 20, 16 |
+
+The later dips are the rooms for the ships of sol 52 and 120, and the storm of sol 119. The first reactor (sol 123-129) ends them; none after that
+to sol 300. The runs to sol 300 lose nobody.
