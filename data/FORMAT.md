@@ -175,7 +175,8 @@ they hold laws `soil_full_kg_m2`, and every crop part of the building then runs 
 nothing in it to 1 at full. A crop building without one (the grow module) uses no soil. `"start": { "soil_kg": 150 }` on a placed building is what
 the beds hold at the start. Taken down, a building's soil goes back to its site as compost. The composter makes `compost` from `waste`.
 `earth.json`: `seat_brings` is what every colonist lands with (cargo lines and counts); `quiet` is how the "without Earth" number is measured; goals can ask
-for `soil` (the best bed's share) and `quiet_sols`. `lessons.json` `when`: suitport, compost, soil, black_soil.
+for `soil` (the best bed's share) and `quiet_sols`. `lessons.json` `when`: suitport, lab, compost, soil, black_soil; `verb`, `press`: a
+button on the card and the console key it presses.
 
 ## Air chain laws and run-out clocks
 
@@ -190,7 +191,7 @@ for `soil` (the best bed's share) and `quiet_sols`. `lessons.json` `when`: suitp
 ## The tech map: `data/tech.json`
 
 Nodes (`label`, `row` from 1 at the bottom, `slot` across, `chain`, `parents`, `lit_by` kinds, `research` { `lab_hours`, `samples`,
-`for_kits` }, `words`), ordered parents first on load (a cycle or an unknown parent is refused). A node is **open** when its parents are all lit, **lit**
+`for_kits`, `name` (what the lab works on: "Taller wind turbines"), `does` (what the work is) }, `words`), ordered parents first on load (a cycle or an unknown parent is refused). A node is **open** when its parents are all lit, **lit**
 when it is open and a kind whose header `unlock` names it (or a `lit_by` kind) stands, **researched** after its lab job, **made on Mars**
 once a kind of it built from `mars_made` material stands. A node with no kinds and no `lit_by` is drawn as "not in the game yet".
 `for_kits: true` on a node's research: Earth sells and ships that node's kits only once it is researched (the reactors); without it an Earth
@@ -245,7 +246,7 @@ What comes back when a building is stripped instead of packed up. Mars materials
 | `kit_by_kind` | The same for one kind, in place of `kit` |
 | `never` | Kinds that never come down |
 | `dirt` | Materials the card does not warn about when they do not fit |
-| `outgrown` | HALE-9's offer: a small kind in a row's `old` is outgrown when one machine of another kind makes `times` as much of everything in `makes`, `keep` others stay, and stripping gives `from_kg` that fits in the stores. `hale` is the line ({building}, {big}). No big kind is named, so a new plant counts by itself |
+| `outgrown` | HALE-9's offer: a small kind in a row's `old` is outgrown when one machine of another kind makes `times` as much of everything in `makes`, `keep` others stay (`from`: only what is made out of that resource counts; remelted scrap is no new steel), and stripping gives `from_kg` that fits in the stores. `hale` is the line ({building}, {big}). No big kind is named, so a new plant counts by itself |
 
 `src/Data/Salvage.cs` holds the one sum; the sim pays it out and the card quotes it.
 `gone` lists building materials that never come back (a greenhouse's rinse water).

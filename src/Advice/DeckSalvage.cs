@@ -107,7 +107,9 @@ public static partial class Deck
     // ---- outgrown -----------------------------------------------------------------------------------------------------------------
 
     /// <summary>How much of a resource a building deals with flat out (kg/s): CO2 scrubbed, dirty water cleaned, anything else made.</summary>
-    static double DoesKgS(BuildingSnap b, string res) => res is "o2" or "co2" or Dirty ? AirOf(b, res) : MadeKgS(b, res);
+    /// <param name="from">Only what is made out of this counts (scrap melted back into steel is no new steel); null: all of it.</param>
+    static double DoesKgS(BuildingSnap b, string res, string? from = null) => res is "o2" or "co2" or Dirty ? AirOf(b, res)
+        : from == null ? MadeKgS(b, res) : b.Parts.Sum(p => p.In.Any(x => x.Item1 == from) ? p.Out.Sum(o => o.Item1 == res ? o.Item2 : 0) : 0);
 
     /// <summary>An old building that something much bigger has made pointless (salvage.json outgrown), worth its steel and not missed by anyone: one at a time,
     /// and none while the crew are taking something down.</summary>
@@ -130,9 +132,9 @@ public static partial class Deck
             foreach (var kind in row.Old)
             {
                 if (!kinds.TryGetValue(kind, out var olds)) continue;
-                makers ??= kinds.Values.Where(of => row.Makes.All(r => DoesKgS(of[0], r) > 0)).Select(of => of.Where(b => !b.Off && !b.Wear.Any(w => w.Broken)).ToList()).Where(of => of.Count > 0).Select(of => (of[0], of.Count)).ToList();
+                makers ??= kinds.Values.Where(of => row.Makes.All(r => DoesKgS(of[0], r, row.From) > 0)).Select(of => of.Where(b => !b.Off && !b.Wear.Any(w => w.Broken)).ToList()).Where(of => of.Count > 0).Select(of => (of[0], of.Count)).ToList();
                 var one = olds[0];
-                var big = makers.Where(x => row.Makes.All(r => DoesKgS(x.One, r) >= rules.OutgrownTimes * DoesKgS(one, r)) && x.One.Kind != kind).Select(x => x.One).MaxBy(b => DoesKgS(b, row.Makes[0]));
+                var big = makers.Where(x => row.Makes.All(r => DoesKgS(x.One, r, row.From) >= rules.OutgrownTimes * DoesKgS(one, r, row.From)) && x.One.Kind != kind).Select(x => x.One).MaxBy(b => DoesKgS(b, row.Makes[0], row.From));
                 int others = makers.Sum(x => x.Count) - 1 - (makers.Any(x => x.One.Kind == kind) ? 1 : 0);   // besides the big one and the one that goes
                 if (big == null || others < row.Keep || row.Makes.Any(r => !Carries(at, r, one))) continue;
                 // the most worn first

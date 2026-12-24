@@ -95,8 +95,10 @@ public sealed partial class Hud : CanvasLayer
         _keysHelp.CloseWanted += ToggleKeys;
         root.AddChild(_keysHelp);
         root.AddChild(Lesson);
+        Lesson.Pressed += id => KeyPressed?.Invoke(id);
         root.AddChild(Tech);
         Tech.CloseWanted += () => KeyPressed?.Invoke("tech");
+        Tech.Pressed += id => { KeyPressed?.Invoke("tech"); KeyPressed?.Invoke(id); };   // the map makes room: the kit is in the hand, or the route tool is up
         root.AddChild(Dismantle);
         root.AddChild(Confirm);   // last: over everything
         GetViewport().SizeChanged += PlaceMore;
@@ -146,8 +148,8 @@ public sealed partial class Hud : CanvasLayer
         _strip.ShowCells(Deck.Strip(s, f, _data), alarms);
         _strip.ClockTip(Deck.ClockCell(s, _data, _pace, _night, _held));
         var (line, tone, from) = Deck.Hale(needs, f, s, _data);
-        _deck.Hale.Show(line, tone, needs.Count, loudest, Deck.GoalsLine(s), from?.Verb, from?.Press, Deck.LabLine(s));
-        Tech.Refresh(s.Tech, _data);
+        _deck.Hale.Show(line, tone, needs.Count, loudest, Deck.GoalsLine(s), from?.Verb, from?.Press, Deck.LabLine(s, _data));
+        Tech.Refresh(s, f, _data);
 
         // the selection, its levers, and the key grid's first row
         var levers = new List<DeckKey?>();

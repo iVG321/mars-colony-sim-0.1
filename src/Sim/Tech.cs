@@ -206,11 +206,19 @@ public sealed partial class Colony
         return LabWhy.Unknown;
     }
 
-    string JobLabel(string job) => job.StartsWith("node:", StringComparison.Ordinal) && Tk.Index.TryGetValue(job[5..], out int k) ? Tk.Nodes[k].Label
+    string JobLabel(string job) => job.StartsWith("node:", StringComparison.Ordinal) && Tk.Index.TryGetValue(job[5..], out int k) ? Tk.Nodes[k].Research?.Name ?? Tk.Nodes[k].Label
         : job.StartsWith("exp:", StringComparison.Ordinal) && Exp(job[4..]) is { } e ? e.Label : job;
 
     double JobNeedS(string job) => job.StartsWith("node:", StringComparison.Ordinal) && Tk.Index.TryGetValue(job[5..], out int k) ? Tk.Nodes[k].Research?.LabS ?? 0
         : job.StartsWith("exp:", StringComparison.Ordinal) && Exp(job[4..]) is { } e ? e.LabS : 0;
+
+    /// <summary>After a load: a job the map no longer has (a box whose research was taken out, 12-23) would hold the lab for good. It is let go, and the lab says so.</summary>
+    void FreeGoneJob()
+    {
+        if (_labJob.Length == 0 || JobNeedS(_labJob) > 0) return;
+        SetLabNote($"freed:{_labJob}");
+        _labJob = ""; _labDoneS = _labDrawnKg = _labBurnedKg = _labRate = 0;
+    }
 
     void SetLabNote(string text) { _labNote = text; _labNoteSol = _time / M.SolS; }
 
@@ -378,14 +386,14 @@ public sealed partial class Colony
             for (int i = 0; i < Tk.Nodes.Count; i++)
             {
                 var n = Tk.Nodes[i];
-                var stage = !_tOpen[i] ? TechStage.Locked : _tMadeB[i] ? TechStage.MadeOnMars : _tRes[i] ? TechStage.Researched : _tLit[i] ? TechStage.FromEarth : TechStage.Open;
+                var stage = !_tOpen[i] ? TechStage.Locked : _tMadeB[i] ? TechStage.MadeOnMars : _tRes[i] && n.Research != null ? TechStage.Researched : _tLit[i] ? TechStage.FromEarth : TechStage.Open;
                 bool fogged = Tk.FogStepsShown >= 0 && _tSteps[i] > Tk.FogStepsShown;
                 var kinds = n.Kinds.Select(k => new TechKindSnap(k, M.Data.Buildings[k] is { Fit: not null } fit ? fit.Name + " (upgrade)" : M.Data.Buildings[k].Name, _tStanding.Contains(k), Tk.MadeOnMars(M.Data.Buildings[k]), Tk.KitNeedsResearch(M.Data.Buildings[k]))).ToArray();
                 string job = "node:" + n.Id;
                 var why = n.Research == null ? (n.Future ? LabWhy.Future : LabWhy.NothingToResearch) : StartWhy(job, out _);
                 nodes.Add(new TechNodeSnap(n.Id, n.Label, n.Row, n.Slot, n.Chain, n.Parents.ToArray(), n.Words, stage, _tLit[i], fogged, n.Future,
                     n.Research?.LabS ?? 0, n.Research?.Samples ?? 0, kinds, why)
-                { DarkParents = n.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray() });
+                { ResearchName = n.Research?.Name ?? "", ResearchDoes = n.Research?.Does ?? "", DarkParents = n.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray() });
             }
             locks = new Dictionary<string, KindLockSnap>(StringComparer.Ordinal);
             foreach (var def in M.Data.Buildings.Values)

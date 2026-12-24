@@ -1176,6 +1176,7 @@ public partial class GameSession : Node3D
         if (_speedIndex >= 2) l.Saw("fast");
         if (_overlay != null) l.Saw("overlay_" + _overlay);
         if (!Picked || TabOver) l.Saw("tab_" + Tab);
+        if (_hud.Tech.Open) l.Saw("tech");
         l.Refresh(s, _data, _hud.StripBottomY);
     }
 
