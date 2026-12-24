@@ -1,5 +1,8 @@
 namespace MarsColony.View.Models;
 
+/// <summary>What a cut room is like from outside: a box with a brow, a round-backed module, a drum.</summary>
+public enum CutShape { Box, Barrel, Drum }
+
 /// <summary>
 /// A room that is cut open with its roof off (data/inside.json, parts.gdshader ROOM): one mesh with everything in it, its walls and roof too. Each
 /// vertex says what it belongs to (CUSTOM0: a place or a direction, and in w its role), and the shader decides from where the camera looks which of it
@@ -14,12 +17,26 @@ public sealed class CutRoom
     public required (Vector3 A, Vector3 B)[] Lamps;
     /// <summary>Small lights that throw no shadow: where, how far they reach, their colour.</summary>
     public required (Vector3 At, float Reach, Color Colour)[] Spots;
+    /// <summary>Its shape (parts.gdshader, room_shape): how far its roof leans or curves in, which way a barrel lies, where its middle is along x.</summary>
+    public CutShape Shape; public float LieM = 0.5f, MidX; public bool AlongZ;
+    /// <summary>What a cut shows and the stripe round the walls (linear colours).</summary>
+    public Vector3 Section = new(0.034f, 0.031f, 0.029f), Stripe = new(0.055f, 0.20f, 0.21f);
+    /// <summary>Where its deck is walked bare, and where the dust comes in and how much (parts.gdshader, room_lane, room_dusty).</summary>
+    public Vector4 Lane = new(0.18f, 5.0f, 2.2f, 1); public Vector2 Dusty = new(-5.1f, 1);
+    /// <summary>Sides with a way through whatever is docked there (1 north, 2 east, 4 south, 8 west).</summary>
+    public int AlwaysOpen;
+    /// <summary>How much higher than the first base's its deck lies (m).</summary>
+    public float FloorUp;
+    /// <summary>A low room may lose less of its back wall behind what is left of its roof than the first base does.</summary>
+    public float RoofShare = 1;
+    /// <summary>Its entry in data/inside.json; the first base's is the file's own.</summary>
+    public View.Inside.RoomLook? Look;
 }
 
 public static partial class Models
 {
     // what a part of a cut room is (parts.gdshader, ROOM, has the same numbers)
-    private const float RoleHull = 0, RoleGear = 1, RoleLiner = 2, RoleThings = 3, RoleHung = 4, RoleWhole = 5, RoleLeaf = 6, RoleFrame = 7;
+    private const float RoleHull = 0, RoleGear = 1, RoleLiner = 2, RoleThings = 3, RoleHung = 4, RoleWhole = 5, RoleLeaf = 6, RoleFrame = 7, RoleYard = 8;
     // surfaces only such a room has (a vertex colour's alpha)
     private const float SurfDeck = 0.30f, SurfLamp = 0.36f, SurfPaint = 0.40f, SurfPane = 0.44f, SurfView = 0.56f;
 
@@ -59,44 +76,15 @@ public static partial class Models
     {
         const float into = 0.18f, cut = 0.5f;                                      // the hull's thickness; its corners, as CommandHull has them
         float hw = w / 2 + 0.02f, hd = d / 2 + 0.02f, top = Mathf.Max(h, 3.4f), knee = top - 0.62f, ceiling = top - 0.26f;
-        float iw = hw - into, id = hd - into, ic = cut - into * 0.586f, y = KitFloorM;
+        float iw = hw - into, id = hd - into, y = KitFloorM;
         var r = new RoomParts();
 
         // ---- the hull as it is with the roof on, and what stands on it
-        var gear = new Dictionary<(object, int), Vector3>();
-        foreach (var piece in p.Pieces)
-        {
-            Aabb box = default;
-            foreach (var (list, i) in piece) { var b = list[i].Item2 * list[i].Item1.GetAabb(); box = box.Size == Vector3.Zero ? b : box.Merge(b); }
-            var c = box.GetCenter();
-            var at = new Vector3(c.X, Mathf.Max(box.Size.X, box.Size.Z) / 2, c.Z);
-            foreach (var (list, i) in piece) gear[(list, i)] = at;
-        }
-        foreach (var (list, alpha) in new[] { (p.Roof, -1f), (p.RoofLit, -1f), (p.Windows, SurfPane), (p.Lamps, SurfLamp) })
-            for (int i = 0; i < list.Count; i++)
-            {
-                var (mesh, at, c) = list[i];
-                bool stands = gear.TryGetValue((list, i), out var foot);
-                r.Of(stands ? RoleGear : RoleHull, stands ? foot : default).Add((mesh, at, alpha < 0 ? c : c with { A = alpha }));
-            }
+        HullOf(p, r);
 
         // ---- its inner skin, the posts where two walls meet, the sill between the skins, the roof's frame
         var liner = r.Of(RoleLiner);
-        liner.Add((Flipped(CutBox((iw, id, ic, 0.02f), (iw, id, ic, knee - 0.10f), (iw - 0.44f, id - 0.44f, ic * 0.7f, ceiling))), Transform3D.Identity, RoomWall));
-        void Bar(List<(Mesh, Transform3D, Color)> to, float sx, float sy, float sz, float x, float at, float z, Color c, float yaw = 0) =>
-            to.Add((new BoxMesh { Size = new Vector3(sx, sy, sz) }, new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(yaw)), new Vector3(x, at, z)), c));
-        const float sill = 0.245f;
-        foreach (float a in Sides)
-        {
-            Bar(liner, 2 * (hw - cut), sill, into - 0.02f, 0, sill / 2, a * (hd - into / 2), RoomFrame);
-            Bar(liner, into - 0.02f, sill, 2 * (hd - cut), a * (hw - into / 2), sill / 2, 0, RoomFrame);
-            foreach (float b in Sides)
-            {
-                Bar(liner, cut * 1.38f, sill, into - 0.03f, a * (hw - cut / 2 - 0.064f), sill / 2, b * (hd - cut / 2 - 0.064f), RoomFrame, a * b > 0 ? 45 : -45);
-                Bar(liner, 0.10f, knee - 0.04f, into + 0.03f, a * (hw - cut), (knee - 0.04f) / 2, b * (hd - into / 2 - 0.035f), RoomFrame, a * b * 20);
-                Bar(liner, into + 0.03f, knee - 0.04f, 0.10f, a * (hw - into / 2 - 0.035f), (knee - 0.04f) / 2, b * (hd - cut), RoomFrame, a * b * -20);
-            }
-        }
+        BoxLining(liner, hw, hd, cut, into, knee, knee - 0.10f, 0.44f, 0.7f, ceiling);
         float fw = hw - 0.60f, fd = hd - 0.60f, fc = 0.32f, fy = top - 0.14f;
         foreach (float a in Sides)
         {
@@ -109,23 +97,7 @@ public static partial class Models
         foreach (var (x, z) in new[] { (tableX, tableLamp), (loungeX, loungeLamp) }) Bar(r.Of(RoleFrame, new Vector3(0, z, 0)), 0.05f, 0.08f, 2 * fd, x, fy, 0, RoomFrame);   // the arms the lamps hang on
 
         // ---- the four hatches: a frame in the wall, and a shut leaf where nothing is docked (north, east, south, west)
-        for (int side = 0; side < 4; side++)
-        {
-            float yaw = side switch { 0 => 0, 1 => -90, 2 => 180, _ => 90 }, reach = side % 2 == 0 ? id : iw;
-            var foot = -Radial(yaw) * reach;
-            var jamb = new Fit(liner, foot, yaw);
-            foreach (float s in Sides) { jamb.Box(0.10f, 2.10f, into + 0.05f, s * 0.56f, 1.05f, -into / 2 + 0.03f, RoomFrame); jamb.Box(0.05f, 0.24f, 0.012f, s * 0.56f, 1.15f, 0.062f, FitOrange); }
-            jamb.Box(1.22f, 0.12f, into + 0.05f, 0, 2.12f, -into / 2 + 0.03f, RoomFrame);
-            jamb.Box(1.02f, 0.03f, into + 0.04f, 0, 0.055f, -into / 2 + 0.02f, RoomSteel);
-            var leaf = new Fit(r.Of(RoleLeaf, new Vector3(side, 0, 0)), foot, yaw);
-            leaf.Box(1.02f, 2.04f, 0.05f, 0, 1.04f, -0.05f, new Color(0.66f, 0.66f, 0.64f, HullLook.Matte));
-            leaf.Box(0.80f, 0.70f, 0.03f, 0, 0.52f, -0.021f, new Color(0.56f, 0.56f, 0.55f, HullLook.Matte));
-            foreach (float bar in new[] { 0.13f, 0.94f, 1.96f }) leaf.Box(0.98f, 0.05f, 0.03f, 0, bar, -0.018f, RoomSteel);
-            leaf.Cyl(0.19f, 0.05f, 0, 1.45f, -0.02f, RoomFrame, seg: 20, pitch: 90);
-            leaf.Cyl(0.145f, 0.06f, 0, 1.45f, -0.018f, RoomView, seg: 20, pitch: 90);
-            leaf.Box(0.30f, 0.045f, 0.05f, 0.24f, 1.03f, 0.0f, FitOrange);
-            leaf.Box(0.62f, 0.10f, 0.012f, 0, 0.72f, -0.004f, new Color(0.80f, 0.62f, 0.14f, HullLook.Matte));
-        }
+        Hatches(r, iw, id, into);
 
         // ---- the deck
         var things = r.Of(RoleThings);
@@ -292,6 +264,79 @@ public static partial class Models
         return (r.Build(), new CutRoom { Half = new Vector2(hw, hd), Chamfer = cut, KneeY = knee, TopY = top, Light = light, LightFrom = from3, LightSize = size, Lamps = lamps, Spots = spots });
     }
 
+    // ---- what every cut room is made of ---------------------------------------------------------------------------------------------------------
+
+    static void Bar(List<(Mesh, Transform3D, Color)> to, float sx, float sy, float sz, float x, float at, float z, Color c, float yaw = 0) =>
+        to.Add((new BoxMesh { Size = new Vector3(sx, sy, sz) }, new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(yaw)), new Vector3(x, at, z)), c));
+
+    /// <summary>The hull as it is with the roof on, what stands on it (with the roof cut away a piece is there whole or not at all) and, for a room whose
+    /// builder did not say which is which, what stands beside it.</summary>
+    private static void HullOf(KitParts p, RoomParts r, IReadOnlySet<(object, int)>? without = null, CutSpec? told = null)
+    {
+        var gear = new Dictionary<(object, int), Vector3>();
+        foreach (var piece in p.Pieces)
+        {
+            Aabb box = default;
+            foreach (var (list, i) in piece) { var b = list[i].Item2 * list[i].Item1.GetAabb(); box = box.Size == Vector3.Zero ? b : box.Merge(b); }
+            var c = box.GetCenter();
+            var at = new Vector3(c.X, Mathf.Max(box.Size.X, box.Size.Z) / 2, c.Z);
+            foreach (var (list, i) in piece) gear[(list, i)] = at;
+        }
+        var yard = new HashSet<(object, int)>();
+        if (told != null) Sort(p, told, gear, yard);
+        foreach (var (list, alpha) in new[] { (p.Roof, -1f), (p.RoofLit, -1f), (p.Windows, SurfPane), (p.Lamps, SurfLamp) })
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (without != null && without.Contains((list, i))) continue;
+                var (mesh, at, c) = list[i];
+                bool stands = gear.TryGetValue((list, i), out var foot);
+                r.Of(stands ? RoleGear : yard.Contains((list, i)) ? RoleYard : RoleHull, stands ? foot : default).Add((mesh, at, alpha < 0 ? c : c with { A = alpha }));
+            }
+    }
+
+    /// <summary>The inner skin of a box with its corners cut: straight up to a height, then leaning in to its ceiling.</summary>
+    private static void BoxLining(List<(Mesh, Transform3D, Color)> liner, float hw, float hd, float cut, float into, float knee, float up, float lean, float pinch, float ceiling)
+    {
+        float iw = hw - into, id = hd - into, ic = cut - into * 0.586f;
+        liner.Add((Flipped(CutBox((iw, id, ic, 0.02f), (iw, id, ic, up), (iw - lean, id - lean, ic * pinch, ceiling))), Transform3D.Identity, RoomWall));
+        const float sill = 0.245f;
+        foreach (float a in Sides)
+        {
+            Bar(liner, 2 * (hw - cut), sill, into - 0.02f, 0, sill / 2, a * (hd - into / 2), RoomFrame);
+            Bar(liner, into - 0.02f, sill, 2 * (hd - cut), a * (hw - into / 2), sill / 2, 0, RoomFrame);
+            foreach (float b in Sides)
+            {
+                Bar(liner, cut * 1.38f, sill, into - 0.03f, a * (hw - cut / 2 - 0.064f), sill / 2, b * (hd - cut / 2 - 0.064f), RoomFrame, a * b > 0 ? 45 : -45);
+                Bar(liner, 0.10f, knee - 0.04f, into + 0.03f, a * (hw - cut), (knee - 0.04f) / 2, b * (hd - into / 2 - 0.035f), RoomFrame, a * b * 20);
+                Bar(liner, into + 0.03f, knee - 0.04f, 0.10f, a * (hw - into / 2 - 0.035f), (knee - 0.04f) / 2, b * (hd - cut), RoomFrame, a * b * -20);
+            }
+        }
+    }
+
+    /// <summary>The hatches: a frame in the wall, and a shut leaf where nothing is docked (sides: 1 north, 2 east, 4 south, 8 west).</summary>
+    private static void Hatches(RoomParts r, float iw, float id, float into, int sides = 15, float midX = 0, float up = 0, Vector2 curve = default)
+    {
+        var liner = r.Of(RoleLiner);
+        for (int side = 0; side < 4; side++)
+        {
+            if ((sides >> side & 1) == 0) continue;
+            float yaw = side switch { 0 => 0, 1 => -90, 2 => 180, _ => 90 }, proud = side % 2 == 0 ? curve.Y : curve.X, deep = into + proud;   // a wall that curves in: the frame reaches as far
+            var foot = -Radial(yaw) * ((side % 2 == 0 ? id : iw) - proud) + new Vector3(side % 2 == 0 ? 0 : midX, up, 0);
+            var jamb = new Fit(liner, foot, yaw);
+            foreach (float s in Sides) { jamb.Box(0.10f, 2.10f, deep + 0.05f, s * 0.56f, 1.05f, -deep / 2 + 0.03f, RoomFrame); jamb.Box(0.05f, 0.24f, 0.012f, s * 0.56f, 1.15f, 0.062f, FitOrange); }
+            jamb.Box(1.22f, 0.12f, deep + 0.05f, 0, 2.12f, -deep / 2 + 0.03f, RoomFrame);
+            jamb.Box(1.02f, 0.03f, deep + 0.04f, 0, 0.055f, -deep / 2 + 0.02f, RoomSteel);
+            var leaf = new Fit(r.Of(RoleLeaf, new Vector3(side, 0, 0)), foot, yaw);
+            leaf.Box(1.02f, 2.04f, 0.05f, 0, 1.04f, -0.05f, new Color(0.66f, 0.66f, 0.64f, HullLook.Matte));
+            leaf.Box(0.80f, 0.70f, 0.03f, 0, 0.52f, -0.021f, new Color(0.56f, 0.56f, 0.55f, HullLook.Matte));
+            foreach (float bar in new[] { 0.13f, 0.94f, 1.96f }) leaf.Box(0.98f, 0.05f, 0.03f, 0, bar, -0.018f, RoomSteel);
+            leaf.Cyl(0.19f, 0.05f, 0, 1.45f, -0.02f, RoomFrame, seg: 20, pitch: 90);
+            leaf.Cyl(0.145f, 0.06f, 0, 1.45f, -0.018f, RoomView, seg: 20, pitch: 90);
+            leaf.Box(0.30f, 0.045f, 0.05f, 0.24f, 1.03f, 0.0f, FitOrange);
+            leaf.Box(0.62f, 0.10f, 0.012f, 0, 0.72f, -0.004f, new Color(0.80f, 0.62f, 0.14f, HullLook.Matte));
+        }
+    }
+
     // ---- what stands in it ---------------------------------------------------------------------------------------------------------------------
 
     /// <summary>A cabin round a double bunk (its foot at the middle, its head to the east): panels at its ends, a beam with a curtain drawn back, a shelf with its lamp.</summary>
@@ -453,25 +498,57 @@ public static partial class Models
     private static ArrayMesh Flipped(ArrayMesh mesh)
     {
         var a = mesh.SurfaceGetArrays(0);
+        List<Vector2> Uv(Mesh.ArrayType of) => a[(int)of].AsVector2Array() is { Length: > 0 } uv ? uv.ToList() : new Vector2[a[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length].ToList();
         var idx = a[(int)Mesh.ArrayType.Index].AsInt32Array();
         for (int i = 0; i < idx.Length; i += 3) (idx[i + 1], idx[i + 2]) = (idx[i + 2], idx[i + 1]);
         return Baked(a[(int)Mesh.ArrayType.Vertex].AsVector3Array().ToList(), a[(int)Mesh.ArrayType.Normal].AsVector3Array().Select(n => -n).ToList(),
-            a[(int)Mesh.ArrayType.TexUV].AsVector2Array().ToList(), a[(int)Mesh.ArrayType.TexUV2].AsVector2Array().ToList(), idx.ToList());
+            Uv(Mesh.ArrayType.TexUV), Uv(Mesh.ArrayType.TexUV2), idx.ToList());
     }
 
     /// <summary>How much of each lamp every spot of the room sees past the furniture, and how open it lies: soft shadows for the price of one look
-    /// into a small block of numbers. Worked out once a run, on all processors (some 50 ms).</summary>
-    private static ImageTexture3D BakeLight(IEnumerable<(Mesh Mesh, Transform3D At, Color)> solid, Vector3 from, Vector3 size, (Vector3 A, Vector3 B)[] lamps)
+    /// into a small block of numbers. Worked out once a run, one room after the other, beside the game: until it is there (a moment after the room is
+    /// first seen) the lamps throw no shadows. cells: how fine; a big hall gets bigger steps.</summary>
+    private static ImageTexture3D BakeLight(IEnumerable<(Mesh Mesh, Transform3D At, Color)> solid, Vector3 from, Vector3 size, (Vector3 A, Vector3 B)[] lamps, float cells = 200_000)
     {
-        const float cell = 0.10f;
+        var texture = new ImageTexture3D();
+        texture.Create(Image.Format.Rgba8, 1, 1, 1, false, [Image.CreateFromData(1, 1, false, Image.Format.Rgba8, [150, 150, 150, 170])]);
+        var read = new Dictionary<Mesh, (Vector3[] V, int[] Index)>();   // the engine's meshes are read here, the rest needs nothing of it
+        var parts = solid.Select(p =>
+        {
+            if (!read.TryGetValue(p.Mesh, out var m)) { var arrays = p.Mesh.SurfaceGetArrays(0); m = read[p.Mesh] = (arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(), arrays[(int)Mesh.ArrayType.Index].AsInt32Array()); }
+            return (m.V, m.Index, p.At);
+        }).ToList();
+        lock (BakeLock)
+            _baking = _baking.ContinueWith(_ =>
+            {
+                try
+                {
+                    var (nx, ny, nz, slices) = LightOf(parts, from, size, lamps, cells);
+                    Callable.From(() =>
+                    {
+                        var images = new Godot.Collections.Array<Image>();
+                        foreach (var bytes in slices) images.Add(Image.CreateFromData(nx, ny, false, Image.Format.Rgba8, bytes));
+                        texture.Create(Image.Format.Rgba8, nx, ny, nz, false, images);
+                    }).CallDeferred();
+                }
+                catch (Exception e) { GD.PushError($"the light of a room: {e}"); }
+            }, System.Threading.Tasks.TaskScheduler.Default);
+        return texture;
+    }
+
+    private static readonly object BakeLock = new();
+    private static System.Threading.Tasks.Task _baking = System.Threading.Tasks.Task.CompletedTask;
+
+    private static (int X, int Y, int Z, byte[][] Slices) LightOf(List<(Vector3[] V, int[] Index, Transform3D At)> solid, Vector3 from, Vector3 size, (Vector3 A, Vector3 B)[] lamps, float cells)
+    {
+        var some = new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount / 3) };   // the game goes on meanwhile
+        float cell = Mathf.Max(0.10f, Mathf.Pow(size.X * size.Y * size.Z / cells, 1 / 3f));
         int nx = Mathf.CeilToInt(size.X / cell), ny = Mathf.CeilToInt(size.Y / cell), nz = Mathf.CeilToInt(size.Z / cell);
         var step = new Vector3(size.X / nx, size.Y / ny, size.Z / nz);
         var full = new bool[nx * ny * nz];
         int At(int x, int y, int z) => x + nx * (y + ny * z);
-        foreach (var (mesh, at, _) in solid)
+        foreach (var (v, idx, at) in solid)
         {
-            var arrays = mesh.SurfaceGetArrays(0);
-            var v = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var idx = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
             for (int t = 0; t + 2 < idx.Length; t += 3)
             {
                 Vector3 a = at * v[idx[t]], b = at * v[idx[t + 1]] - a, c = at * v[idx[t + 2]] - a;
@@ -504,7 +581,7 @@ public static partial class Models
         for (int i = 0; i < 18; i++) { float up = 1 - 2 * (i + 0.5f) / 18, ring = Mathf.Sqrt(1 - up * up), turn = i * 2.39996f; round.Add(new Vector3(ring * Mathf.Cos(turn), up, ring * Mathf.Sin(turn))); }
         const int samples = 5; const float openM = 0.85f;
         var got = new Vector4[full.Length];
-        System.Threading.Tasks.Parallel.For(0, nz, z =>
+        System.Threading.Tasks.Parallel.For(0, nz, some, z =>
         {
             for (int y = 0; y < ny; y++)
                 for (int x = 0; x < nx; x++)
@@ -526,7 +603,7 @@ public static partial class Models
         });
         // inside a thing: what its open neighbours have, so no dark seeps out through a surface; then once over it all, softly
         var soft = new Vector4[got.Length];
-        System.Threading.Tasks.Parallel.For(0, nz, z =>
+        System.Threading.Tasks.Parallel.For(0, nz, some, z =>
         {
             for (int y = 0; y < ny; y++)
                 for (int x = 0; x < nx; x++)
@@ -542,15 +619,13 @@ public static partial class Models
                     soft[At(x, y, z)] = share > 0 ? sum / share : new Vector4(0, 0, 0, 0.1f);
                 }
         });
-        var slices = new Godot.Collections.Array<Image>();
+        var slices = new byte[nz][];
         for (int z = 0; z < nz; z++)
         {
             var bytes = new byte[nx * ny * 4];
             for (int i = 0; i < nx * ny; i++) for (int k = 0; k < 4; k++) bytes[i * 4 + k] = (byte)Mathf.Clamp((int)(soft[i + nx * ny * z][k] * 255 + 0.5f), 0, 255);
-            slices.Add(Image.CreateFromData(nx, ny, false, Image.Format.Rgba8, bytes));
+            slices[z] = bytes;
         }
-        var texture = new ImageTexture3D();
-        texture.Create(Image.Format.Rgba8, nx, ny, nz, false, slices);
-        return texture;
+        return (nx, ny, nz, slices);
     }
 }

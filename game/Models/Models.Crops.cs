@@ -128,7 +128,7 @@ public static partial class Models
         var clod = new SphereMesh { Radius = 0.5f, Height = 1f, RadialSegments = 5, Rings = 1 };
         foreach (var b in beds)
         {
-            parts.Add((new BoxMesh { Size = new Vector3(b.L - 0.06f, 0.05f, b.D - 0.06f) }, new Transform3D(Basis.Identity, new Vector3(b.X, b.Y + 0.01f, b.Z)), Colors.White));
+            parts.Add((new BoxMesh { Size = new Vector3(b.L - 0.045f, 0.05f, b.D - 0.045f) }, new Transform3D(Basis.Identity, new Vector3(b.X, b.Y + 0.01f, b.Z)), Colors.White));
             foreach (float s in Sides)
             {
                 float z = b.Z + s * b.D * 0.25f;

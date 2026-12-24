@@ -94,6 +94,7 @@ public sealed partial class BuildingLayer : Node3D
         _layout = s.LayoutVersion;
         var open = OpenSides(s, data, (b, def) => def.BendOf == null && def.Model is "passage" or "passage_buried", endsToo: false);
         Dictionary<int, int>? docked = null;
+        var cutKinds = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < s.Buildings.Count; i++)
         {
             var b = s.Buildings[i];
@@ -111,6 +112,7 @@ public sealed partial class BuildingLayer : Node3D
                 var stencil = def.Pressurised && def.Special == null ? new Vector4((float)def.FootprintW / 2, (float)def.FootprintD / 2, Mathf.Min(wall * 0.45f, 1.5f), Mathf.Min(0.8f, wall * 0.26f)) : Vector4.Zero;
                 _kinds[key] = set = new KindSet { Kind = b.Kind, Model = model, Stencil = stencil, Sealed = LockLayer.Shut(def), Site = site };
                 if (def.IsHome && model.FloorY > 0) IndoorFloorY = model.FloorY;
+                if (model.Parts.Any(p => p.Room != null)) cutKinds.Add(b.Kind);
             }
             set.Buildings.Add(i);
         }
@@ -125,15 +127,19 @@ public sealed partial class BuildingLayer : Node3D
             for (int k = 0; k < n; k++) { set.State[k * 4 + 1] = 1; set.State[k * 4 + 3] = Rise(s.Buildings[set.Buildings[k]]); }
             if (set.Model.Parts.Any(p => p.Room != null))
             {
-                docked ??= OpenSides(s, data, (b, def) => def.Model == "command_hub", endsToo: true);
-                set.Docked = set.Buildings.Select(i => docked.GetValueOrDefault(i)).ToArray();
+                docked ??= OpenSides(s, data, (b, def) => cutKinds.Contains(b.Kind), endsToo: true);
+                int always = set.Model.Parts.First(p => p.Room != null).Room!.AlwaysOpen;
+                set.Docked = set.Buildings.Select(i => docked.GetValueOrDefault(i) | always).ToArray();
             }
             var old = OldOf(data.Buildings[set.Kind], data);
             SiteOf? going = set.Site ? SiteOf.Of(set.Model, old) : null;
             foreach (var part in set.Site && old == Vector3.Zero ? set.Model.Parts.Concat(Pad(data.Buildings[set.Kind])) : set.Model.Parts)
             {
+                if (part.OpenSite && !set.Site) continue;
                 var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh };
-                var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = Material(part, stencil: part.Layer is PartLayer.Body or PartLayer.Roof && part.Moves == null ? set.Stencil : Vector4.Zero, site: going) };
+                var look = Material(part, stencil: part.Layer is PartLayer.Body or PartLayer.Roof && part.Moves == null ? set.Stencil : Vector4.Zero, site: going);
+                if (!set.Site && set.Docked.Length > 0 && part.Moves != null && part.Layer == PartLayer.Floor) look = InLitRoom(look);
+                var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = look };
                 if (part.Layer is PartLayer.Window or PartLayer.Lamp or PartLayer.Floor || part.Pad == 1) node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 AddChild(node);
                 var seen = new SeenMesh(mm, part.At);
@@ -213,7 +219,7 @@ public sealed partial class BuildingLayer : Node3D
     /// <summary>What a site draws. While it is open its frame stands at full height with the floor and the furniture in it, whatever the roofs are, but never the low walls
     /// that stand in for the hull when the roofs are off: they would lie in the hull's own place. Once it is closed it is a building like any other.</summary>
     static bool SiteShows(ModelPart part, float rise, bool cut) =>
-        part.Pad != 0 || (rise >= ClosedFrom - 0.001f ? UpgradeLayer.Shows(part, cut) : !part.CutWall);
+        part.Pad != 0 || (rise >= ClosedFrom - 0.001f ? UpgradeLayer.Shows(part, cut) : !part.CutWall && part.Room == null);
 
     public bool Cutaway => _cutaway;
 
@@ -447,7 +453,7 @@ public sealed partial class BuildingLayer : Node3D
                 var xf = world * part.At;
                 int o = k * 16;
                 PutAt(buf, o, xf);
-                buf[o + 12] = part.Moves is { Hot: true } ? 0 : set.State[k * 4]; buf[o + 13] = set.State[k * 4 + 1] + 2 * ((k + 1) % 100); buf[o + 14] = set.Site ? rise : part.Room != null ? set.Docked[k] + Mathf.Min(0.99f, set.State[k * 4 + 2]) : set.State[k * 4 + 2]; buf[o + 15] = set.Ground[k];
+                buf[o + 12] = part.Moves is { Hot: true } ? 0 : set.State[k * 4]; buf[o + 13] = set.State[k * 4 + 1] + 2 * ((k + 1) % 100); buf[o + 14] = part.Room is { } cutOpen && set.Site ? cutOpen.AlwaysOpen : set.Site ? rise : part.Room != null ? set.Docked[k] + Mathf.Min(0.99f, set.State[k * 4 + 2]) : set.State[k * 4 + 2]; buf[o + 15] = set.Ground[k];
             }
             mm.Changed();
         }
@@ -598,12 +604,16 @@ public sealed partial class BuildingLayer : Node3D
         m = new ShaderMaterial { Shader = _roomShader };
         m.SetShaderParameter("vertex_colour", 1f);
         m.SetShaderParameter("room_half", new Vector3(room.Half.X, room.Half.Y, room.Chamfer));
+        m.SetShaderParameter("room_shape", new Vector4((int)room.Shape, room.LieM, room.AlongZ ? 1 : 0, room.MidX));
+        Vector3 Lin(Color c) { var l = c.SrgbToLinear(); return new Vector3(l.R, l.G, l.B); }
+        m.SetShaderParameter("room_section", room.Section); m.SetShaderParameter("room_stripe", room.Stripe);
+        m.SetShaderParameter("room_lane", room.Lane); m.SetShaderParameter("room_dusty", room.Dusty);
         m.SetShaderParameter("room_up", new Vector2(room.KneeY, room.TopY));
-        m.SetShaderParameter("room_hides", look.RoofHidesM);
+        m.SetShaderParameter("room_hides", look.RoofHidesM * room.RoofShare); m.SetShaderParameter("room_fill", room.Look != null ? look.RoomFill : 0f);
         m.SetShaderParameter("room_fittings", look.CeilingFittings);
         m.SetShaderParameter("room_opens", new Vector2(look.OpenFrom, look.OpenAt));
         m.SetShaderParameter("room_turns", new Vector2(look.TurnsFrom, look.TurnsTo));
-        m.SetShaderParameter("room_sill", new Vector3(look.SillM, look.FrameM, look.TallM));
+        m.SetShaderParameter("room_sill", new Vector3(look.SillM + room.FloorUp, look.FrameM, look.TallM + room.FloorUp)); m.SetShaderParameter("room_floor", room.FloorUp);
         m.SetShaderParameter("room_dark", new Vector2(look.Daylight, look.Nightlight));
         m.SetShaderParameter("room_light", room.Light);
         m.SetShaderParameter("room_from", room.LightFrom);
@@ -611,8 +621,8 @@ public sealed partial class BuildingLayer : Node3D
         m.SetShaderParameter("room_bounce", look.Bounce);
         m.SetShaderParameter("lamp_a", room.Lamps.Select(l => l.A).ToArray());
         m.SetShaderParameter("lamp_b", room.Lamps.Select(l => l.B).ToArray());
-        var warm = look.Lamp.SrgbToLinear();
-        m.SetShaderParameter("lamp_colour", room.Lamps.Select((_, i) => new Vector3(warm.R, warm.G, warm.B) * look.Lamps[i]).ToArray());
+        var warm = Lin(room.Look?.Lamp ?? look.Lamp);
+        m.SetShaderParameter("lamp_colour", room.Lamps.Select((_, i) => warm * (room.Look?.Powers ?? look.Lamps)[i]).ToArray());
         m.SetShaderParameter("spot_at", Enumerable.Range(0, 8).Select(i => i < room.Spots.Length ? new Vector4(room.Spots[i].At.X, room.Spots[i].At.Y, room.Spots[i].At.Z, room.Spots[i].Reach) : Vector4.Zero).ToArray());
         m.SetShaderParameter("spot_colour", Enumerable.Range(0, 8).Select(i => i < room.Spots.Length ? new Vector3(room.Spots[i].Colour.R, room.Spots[i].Colour.G, room.Spots[i].Colour.B) * look.Glow : Vector3.Zero).ToArray());
         return RoomMaterials[room] = m;

@@ -38,7 +38,7 @@ public static partial class Models
         {
             // the baked meshes: the body (walls, always shown), its accent, the interior (floor and furniture, shown with the roof off) and the roof
             // (shown with the roof on).
-            var p = new KitParts(accent, variant) { Tier = tier };
+            var p = new KitParts(accent, variant) { Tier = tier, Look = View.Inside.Book.Rooms.GetValueOrDefault(look == "grow_room" ? variant ?? look : look == "buried_home" ? BuriedKind(variant) : look) };
             Action<KitParts, float, float, float> build = look switch
             {
                 "suitport_shell" => AirlockLock,   // the airlock (Models.Airlock.cs)
@@ -98,7 +98,7 @@ public static partial class Models
         var m = new Model();
         m.AddKitMesh(baked.Body, accent, body: true);
         if (baked.Accent is { } accentMesh) m.AddKitMesh(accentMesh, accent, body: false);   // the accent keeps its colour when the body dims, so the category still reads on an idle building
-        if (baked.Inside is { } inside) m.AddKitMesh(inside, accent, body: true, floor: true);   // the floor and furniture: shown with the roof off
+        if (baked.Inside is { } inside) m.AddKitMesh(inside, accent, body: true, floor: true, openSite: baked.Cut != null);   // the floor and furniture: shown with the roof off
         if (baked.Cut is var (cutMesh, room)) m.Parts.Add(new ModelPart(cutMesh, Transform3D.Identity, null, PartLayer.Floor, 0f) { Room = room });
         if (baked.Roof is { } roof) m.AddKitMesh(roof, accent, body: true, roof: true);          // the roof: shown with the roof on, hidden in a cutaway
         if (baked.RoofAccent is { } roofAccent) m.AddKitMesh(roofAccent, accent, body: false, roof: true);   // the roof's accent border: keeps its colour, goes with the roof
@@ -169,6 +169,13 @@ public static partial class Models
         public readonly Color Accent = accent;
         public readonly string? Variant = variant;   // the look's option from data (a greenhouse's view.roof)
         public int Tier = 1;   // the habitats' tier (asset pass 2): the base level, 1 to 3; the other looks are baked at 1
+        /// <summary>Its entry in data/inside.json, for a room that is cut open where the camera looks in.</summary>
+        public View.Inside.RoomLook? Look;
+        /// <summary>Which roof parts are the low walls under the hull, and which pieces of furniture are never cut: beds, or whoever sleeps in one would lie in the air.</summary>
+        public readonly HashSet<(object, int)> Low = new();
+        public readonly HashSet<int> Beds = new();
+        /// <summary>How many of the first inside parts are the plain floor: a cut room lays a deck of its own.</summary>
+        public int Decks;
         public Basis Turn = Basis.Identity;   // turns every part about the root (the wall laid north-south)
 
         /// Which list the next parts go to: the body (walls, always shown), the interior, or the roof.
@@ -202,7 +209,9 @@ public static partial class Models
 
         public void Bunks(Vector3 foot, float yawDeg)
         {
+            int first = Inside.Count;
             DoubleBunk(Inside, foot, yawDeg);
+            for (int i = first; i < Inside.Count; i++) Beds.Add(i);
             Places.Add((IndoorSpot.Bunk, foot + new Vector3(0, BunkLowM, 0), yawDeg));
             Places.Add((IndoorSpot.Bunk, foot + new Vector3(0, BunkHighM, 0), yawDeg));
         }
@@ -255,7 +264,8 @@ public static partial class Models
             var keep = Layer;
             Layer = Layers.Inside;
             Box(w - 2 * t + 0.03f, KitFloorM, d - 2 * t + 0.03f, 0, KitFloorM / 2, 0, floor);   // its edge under the walls
-            PortWalls(w, d, Layers.Body, sideDoors);
+            Decks = Inside.Count;
+            PortWalls(w, d, Look != null ? Layers.Roof : Layers.Body, sideDoors);   // cut open where one looks in, its low walls only stand under the hull (Models.CutRooms.cs)
             Layer = keep;
         }
 
@@ -281,6 +291,7 @@ public static partial class Models
             const float t = KitWallT, post = 0.12f;
             bool door = doorAllowed && len > KitDoorM + 0.6f;
             float piece = door ? (len - KitDoorM) / 2 : len, side = Mathf.Sign(across), line = Mathf.Abs(across) + t / 2;
+            int low0 = Roof.Count, low1 = RoofLit.Count;
             if (door) piece -= corner;   // under a hull whose corners are cut, the two ends stop short of them, or they stick out of it
             foreach (float a in door ? new[] { -(KitDoorM + piece) / 2, (KitDoorM + piece) / 2 } : new[] { 0f })
             {
@@ -291,6 +302,7 @@ public static partial class Models
                 Proud(run, 0f, 0.16f, 0.010f, 0.035f, a, ViewStyle.HullFrame);          // the sill it stands on, and a post at each end of the piece
                 foreach (float s in new[] { -1f, 1f }) Proud(post, 0f, KitWallM + 0.09f, 0.004f, 0.045f, a + s * (piece - post) / 2, ViewStyle.HullFrame);
             }
+            if (Look != null) foreach (var (list, from) in new[] { (Roof, low0), (RoofLit, low1) }) for (int i = from; i < list.Count; i++) Low.Add((list, i));
             if (!door) return;
             // the collar sits above the low wall, so it is a roof part: with the roof off it would float over the door
             var keep = Layer;
@@ -465,6 +477,7 @@ public static partial class Models
         t.Box(0.16f, 0.10f, 0.12f, 0.2f, 0.505f, 0.18f, FitOrange);
         p.Layer = KitParts.Layers.Body;
         WashHull(p, w, d, h);
+        CutOpen(p, CutSpec.Cabin(w, d, h) with { Deck = new Color(0.46f, 0.53f, 0.56f), Wall = new Color(0.76f, 0.80f, 0.79f, SurfPaint) }, (on, _) => WashDress(on, w, d));
         p.Floor = (new Vector3(0, 0, 0.35f), 0.3f);
     }
 
@@ -579,7 +592,7 @@ public static partial class Models
         p.Places.Add((IndoorSpot.Desk, new Vector3(-gx, y, north + 1.0f), 180f));
         Lockers(new Fit(p.Inside, new Vector3(-w / 2 + t + 0.36f, y, south - 0.02f), 180), 0.64f, 1.75f, p.Accent);
         if (!decks) Lockers(new Fit(p.Inside, new Vector3(bedX - 1.55f, y, south - 0.02f), 180), 0.96f, 1.45f, p.Accent);
-        WallRun(new Fit(p.Inside, new Vector3(-(KitDoorM / 2 + 1.2f), y, south), 180), 1.9f, kit: true);
+        if (p.Look == null) WallRun(new Fit(p.Inside, new Vector3(-(KitDoorM / 2 + 1.2f), y, south), 180), 1.9f, kit: true);   // on a wall that is cut away it would hang in the air
         Planter(new Fit(p.Inside, new Vector3(bedX - 1.35f, y, north + 0.34f), 0), 0.5f, 0.7f);
         p.Floor = (new Vector3(0, 0, south - 0.75f), 0.5f);   // the free floor: the south aisle by the door
     }
@@ -621,6 +634,7 @@ public static partial class Models
         p.Floor = (Vector3.Zero, 0.5f);
         p.Layer = KitParts.Layers.Body;
         GymHull(p, w, d, h);
+        CutOpen(p, CutSpec.Strapped(w, d, h) with { Deck = ViewStyle.KitGymMat.Lightened(0.10f) }, (on, _) => GymDress(on, w, d));
     }
 
     /// <summary>The common room (old hub_small): a table for six, a sofa corner, a green wall, and windows all round.</summary>
@@ -654,6 +668,7 @@ public static partial class Models
         p.Floor = (new Vector3(0, 0, 0), 0.5f);
         p.Layer = KitParts.Layers.Body;
         CommonHull(p, w, d, h);
+        CutOpen(p, CutSpec.Cabin(w, d, h, 0.42f, 0.36f), (on, _) => CommonDress(on, w, d));
     }
 
     private static void CorridorRoom(KitParts p, float w, float d, float h)

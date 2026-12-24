@@ -37,6 +37,7 @@ public static partial class Models
         p.Layer = KitParts.Layers.Body;
         GrowHull(p, w, d, h);   // Models.Cabins.cs
         p.Layer = KitParts.Layers.Body;
+        CutOpen(p, CutSpec.Strapped(w, d, h) with { Into = 0.09f, IntoTop = 0.09f, AllWhole = true, Deck = new Color(0.46f, 0.52f, 0.46f) }, (on, _) => GreenDress(on, w, d, ends: true));
         p.Floor = (new Vector3(0, 0, 0), 0.4f);
     }
 

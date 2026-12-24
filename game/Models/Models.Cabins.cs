@@ -278,6 +278,7 @@ public static partial class Models
         p.Cyl(0.13f, 0.52f, hw - 0.22f, 0.27f, hd + 0.28f, clip, seg: 14); p.Cyl(0.05f, 0.12f, hw - 0.22f, 0.58f, hd + 0.28f, k.Steel, seg: 8);
         foreach (float up in new[] { 0.10f, 0.42f }) p.Cyl(0.14f, 0.04f, hw - 0.22f, up, hd + 0.28f, f, seg: 14);
         p.Layer = KitParts.Layers.Body;
+        CutOpen(p, CutSpec.Cabin(w, d, h), (on, _) => WorkshopDress(on, w, d, h));
     }
 
     /// <summary>The science lab (docs/art-target/science_lab.png): the square box again, with the mast and its dish, a weather post, and the table where samples
@@ -306,9 +307,9 @@ public static partial class Models
         // the fume hood in the south-west corner: a cupboard, a lit glass box with a flask on its ring, the duct up
         var hood = new Fit(p.Inside, new Vector3(-w / 2 + t + 0.24f, y, d / 2 - 0.50f), 90);
         hood.Box(0.66f, 0.78f, 0.44f, 0, 0.39f, 0, FitShell); hood.Box(0.60f, 0.03f, 0.02f, 0, 0.60f, 0.23f, FitDark); hood.Box(0.03f, 0.60f, 0.02f, 0, 0.36f, 0.23f, FitDark);
-        hood.Box(0.66f, 0.05f, 0.46f, 0, 0.80f, 0, FitDark); hood.Box(0.66f, 0.62f, 0.05f, 0, 1.12f, -0.20f, FitGrey);
-        foreach (float s in Sides) hood.Box(0.04f, 0.62f, 0.42f, s * 0.31f, 1.12f, 0, FitShell);
-        hood.Box(0.66f, 0.20f, 0.44f, 0, 1.50f, 0, FitShell); hood.Box(0.58f, 0.24f, 0.02f, 0, 1.30f, 0.20f, k.Glass with { A = 0.5f });
+        hood.Box(0.68f, 0.05f, 0.46f, 0, 0.80f, 0, FitDark); hood.Box(0.66f, 0.62f, 0.05f, 0, 1.12f, -0.20f, FitGrey);
+        foreach (float s in Sides) hood.Box(0.04f, 0.62f, 0.42f, s * 0.304f, 1.12f, 0, FitShell);
+        hood.Box(0.67f, 0.20f, 0.44f, 0, 1.50f, 0, FitShell); hood.Box(0.58f, 0.24f, 0.02f, 0, 1.30f, 0.20f, k.Glass with { A = 0.5f });
         hood.Cyl(0.07f, 0.10f, -0.10f, 0.88f, 0.02f, new Color(0.24f, 0.62f, 0.66f), topR: 0.02f, seg: 12); hood.Cyl(0.018f, 0.08f, -0.10f, 0.96f, 0.02f, k.Glass, seg: 8);
         hood.Cyl(0.09f, 0.30f, 0, 1.72f, -0.05f, k.Steel, seg: 12);
         p.Floor = (new Vector3(-w / 4 + 0.25f, 0, d / 2 - 0.9f), 0.45f);
@@ -339,7 +340,7 @@ public static partial class Models
         p.Box(0.86f, 0.08f, 0.36f, rx, 0.04f, hd + 0.28f, f0);
         foreach (float s in Sides) p.Box(0.05f, 1.02f, 0.05f, rx + s * 0.40f, 0.52f, hd + 0.20f, f0);
         foreach (float up in new[] { 0.38f, 0.90f }) p.Box(0.84f, 0.05f, 0.14f, rx, up, hd + 0.24f, f0);
-        for (int i = 0; i < 6; i++) { p.Cyl(0.05f, 1.06f, rx - 0.31f + i * 0.125f, 0.60f, hd + 0.27f, i % 3 == 1 ? white.Darkened(0.1f) : new Color(0.60f, 0.42f, 0.30f), seg: 10); p.Cyl(0.055f, 0.06f, rx - 0.31f + i * 0.125f, 1.10f, hd + 0.27f, i % 2 == 0 ? clip : f0, seg: 10); }
+        for (int i = 0; i < 6; i++) { p.Cyl(0.05f, 1.06f, rx - 0.31f + i * 0.125f, 0.60f, hd + 0.27f, i % 3 == 1 ? white.Darkened(0.1f) : new Color(0.60f, 0.42f, 0.30f), seg: 10); p.Cyl(0.055f, 0.06f, rx - 0.31f + i * 0.125f, 1.112f, hd + 0.27f, i % 2 == 0 ? clip : f0, seg: 10); }
         // the mast: two posts strapped together on a plate, the camera drum on top, the dish on its arm
         float mx = -hw + 1.15f, mz = -0.30f;
         p.Box(0.62f, 0.06f, 0.62f, mx, h + 0.03f, mz, f0);
@@ -361,6 +362,7 @@ public static partial class Models
         p.Pipe(0.03f, clip.Darkened(0.1f), new Vector3(mx + 0.2f, h + 0.05f, mz - 0.2f), new Vector3(mx + 0.2f, h + 0.05f, -hd + 0.62f), new Vector3(px - 0.1f, h + 0.05f, -hd + 0.62f));
         p.Cyl(0.09f, 0.34f, -hw + 0.62f, h + 0.17f, 0.62f, k.Steel, seg: 12); p.Cyl(0.13f, 0.06f, -hw + 0.62f, h + 0.37f, 0.62f, f0, topR: 0.05f, seg: 12);
         p.Layer = KitParts.Layers.Body;
+        CutOpen(p, CutSpec.Cabin(w, d, h, 0.34f, 0.34f) with { Deck = new Color(0.54f, 0.54f, 0.57f) }, (on, _) => LabDress(on, w, d, h));
     }
 
     /// <summary>The wash station from outside: the square box in small, high frosted lights, its warm-water tank strapped down on the roof with the blue

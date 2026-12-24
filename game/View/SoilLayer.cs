@@ -14,6 +14,7 @@ public sealed partial class SoilLayer : Node3D
     {
         public readonly List<int> Buildings = new();   // snapshot indices
         public readonly List<SeenMesh> Crop = new();
+        public readonly List<ShaderMaterial> Looks = new();
         public SeenMesh? Soil;
         public (float Share, float Lit, float Bright)[] Drawn = Array.Empty<(float, float, float)>();
     }
@@ -87,6 +88,7 @@ public sealed partial class SoilLayer : Node3D
             kind.Crop.Add(Drawn(look.Crop, soil: false, look.Soil == null, kind, (0, LeavesToM)));
             kind.Crop.Add(Drawn(look.CropFar, soil: false, look.Soil == null, kind, (LeavesToM, float.MaxValue)));
             if (look.Soil is { } soil) kind.Soil = Drawn(soil, soil: true, false, kind, (0, float.MaxValue));
+            if (Inside.Book.Rooms.ContainsKey(def.Model)) foreach (var mat in kind.Looks) mat.SetShaderParameter("roomlit", 1f);   // no sun comes into a room that is cut open
             kind.Drawn = new (float, float, float)[kind.Buildings.Count];
             for (int k = 0; k < kind.Buildings.Count; k++)
             {
@@ -104,6 +106,7 @@ public sealed partial class SoilLayer : Node3D
     {
         var mat = new ShaderMaterial { Shader = _shader ??= GD.Load<Shader>("res://art/shaders/leaf.gdshader") };
         mat.SetShaderParameter("soil", soil ? 1f : 0f);
+        kind.Looks.Add(mat);
         if (racks) mat.SetShaderParameter("lamp_colour", new Color(1f, 0.80f, 0.95f));   // under their LEDs
         var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = mesh };
         AddChild(new MultiMeshInstance3D { Multimesh = many, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });

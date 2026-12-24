@@ -35,6 +35,9 @@ public static partial class Models
         p.Layer = KitParts.Layers.Body;
         if (tier >= 2 && !tall) p.RegolithBerm(w, d, rows: tier);
         p.CommandHull(w, d, h, tier);
+        // one looks into the lowest deck: the ones over it are away with the roofs, and its own ceiling is where it would be cut
+        float top = Mathf.Max(h, 3.4f), deck = top / Math.Max(1, (int)Mathf.Round(top / 3.25f));
+        CutOpen(p, new CutSpec(Mathf.Max(w, d) / 2 + 0.02f, Mathf.Min(w, d) / 2 + 0.02f, 0.5f, deck - 0.22f, deck, 0.12f) { Into = 0.18f, OneDeck = true }, (on, _) => HubDress(on, w, d));
     }
 
     private sealed partial class KitParts

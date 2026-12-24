@@ -100,14 +100,14 @@ public static partial class Models
     {
         float hgt = SectionM(coverM), t = 0.55f, liner = 0.06f;
         var keep = p.Layer;
-        p.Layer = KitParts.Layers.Body;
+        p.Layer = p.Look != null ? KitParts.Layers.Roof : KitParts.Layers.Body;   // cut open, it goes with the walls that face the camera
         void Slab(float sx, float sz, float x, float z, bool alongX)
         {
             // three strata: deep at the floor, the cap's colour, a light crust on top
             p.Box(sx, hgt * 0.45f, sz, x, hgt * 0.225f, z, HullLook.Earthy(SoilDeep));
             p.Box(sx, hgt * 0.4f, sz, x, hgt * 0.65f, z, HullLook.Earthy(SoilCap));
             p.Box(sx, hgt * 0.15f, sz, x, hgt * 0.925f, z, HullLook.Earthy(SoilLight));
-            p.Box(alongX ? sx : sz, 0.06f, alongX ? sz : sx, x, hgt + 0.03f, z, p.Accent, alongX ? default : new Vector3(0, 90, 0));
+            if (p.Look == null) p.Box(alongX ? sx : sz, 0.06f, alongX ? sz : sx, x, hgt + 0.03f, z, p.Accent, alongX ? default : new Vector3(0, 90, 0));
         }
         foreach (float s in Sides)
             if ((open & (s < 0 ? 1 : 2)) != 0)   // a way through to what is docked at this side
@@ -164,6 +164,9 @@ public static partial class Models
         for (int i = 0; i < 3; i++) radio.Box(0.3f, 0.10f, 0.22f, 0.35f, 0.05f + i * 0.105f, 0, i == 1 ? FitOrange : FitFood);
     }
 
+    /// <summary>Which of the buried rooms it is, for data/inside.json: the bunker has no bunks, the others lie ever deeper.</summary>
+    static string BuriedKind(string? variant) => HomeOf(variant) is var (seats, cover) && seats == 0 ? "storm_bunker" : cover < 4 ? "habitat_vault" : cover < 8 ? "habitat_gallery" : "habitat_complex";
+
     /// <summary>Tier 2 to 4: a buried home. Variant "seats|cover_m".</summary>
     private static void BuriedHome(KitParts p, float w, float d, float h)
     {
@@ -172,6 +175,7 @@ public static partial class Models
         // the deck and its furniture (the cutaway)
         p.Layer = KitParts.Layers.Inside;
         p.Box(w - 1.06f, KitFloorM, d - 1.06f, 0, KitFloorM / 2, 0, FloorOf(p.Accent));
+        p.Decks = p.Inside.Count;
         if (seats > 0)
         {
             var (bunks, galley, cell, alongX) = HomeGrid(seats, w, d);
@@ -188,6 +192,10 @@ public static partial class Models
         p.Layer = KitParts.Layers.Roof;
         BuriedTop(p, w, d, seats, cover);
         p.Layer = KitParts.Layers.Body;
+        // under the soil a vault: its walls straight to over head height, a lining well below the crown
+        bool deep = cover >= 4; float edge = deep ? SectionM(cover) + 0.35f : 2.0f, cap = deep ? edge + 1.3f : 3.0f + Mathf.Min(0.6f, Mathf.Min(w, d) * 0.03f);
+        CutOpen(p, new CutSpec(w / 2, d / 2, 0.66f, deep ? 1.9f : 1.7f, cap, Mathf.Min(2.4f, Mathf.Min(w, d) / 2), CutShape.Barrel) { AlongZ = d > w, Into = 0.62f, IntoTop = 0.5f, Soil = true, Toe = deep ? 1.4f : 0.8f, Deck = new Color(0.50f, 0.48f, 0.46f) },
+            (on, _) => BuriedDress(on, w - 1.24f, d - 1.24f, seats));
     }
 
     /// <summary>Soil heaped over a room: steep banks sliding out past its walls to a ragged toe, over a colonist's head everywhere inside, a rounded,
@@ -247,6 +255,7 @@ public static partial class Models
         // the deck: a round floor, bunks round the wall, the galley table in the middle
         p.Layer = KitParts.Layers.Inside;
         p.Cyl(r - 0.1f, KitFloorM, 0, KitFloorM / 2, 0, FloorOf(p.Accent), seg: 28);
+        p.Decks = p.Inside.Count;
         int pairs = Math.Max(1, (seats + 1) / 2);
         for (int i = 0; i < pairs; i++)
         {
@@ -259,7 +268,7 @@ public static partial class Models
         // the core: the stair and the rigid tunnel up to the second deck
         p.Cyl(0.55f, 1.0f, 1.2f, KitFloorM + 0.5f, 0.8f, k.Steel, seg: 12);
         // the low wall (body): a ring of fabric panels with the category's band
-        p.Layer = KitParts.Layers.Body;
+        p.Layer = p.Look != null ? KitParts.Layers.Roof : KitParts.Layers.Body;
         int seg = 20;
         float t = 0.14f, side = Mathf.Tau * r / seg + 0.02f;
         for (int i = 0; i < seg; i++)
@@ -270,7 +279,9 @@ public static partial class Models
             p.Box(side, KitStripH, t + 0.1f, x, KitStripY, z, p.Accent, new Vector3(0, yaw, 0));
         }
         // the shell (the roof) and what stands round its foot: Models.Painted.cs
-        InflatableShell(p, r, Mathf.Max(h, 4.6f));
+        float top = Mathf.Max(h, 4.6f);
+        InflatableShell(p, r, top);
+        CutOpen(p, new CutSpec(r, r, 0.05f, top, top + 0.52f, r * 0.54f, CutShape.Drum) { Deck = new Color(0.52f, 0.51f, 0.49f), Wall = new Color(0.80f, 0.77f, 0.70f, SurfPaint) }, (on, parts) => DrumDress(parts, r - 0.14f, Mathf.Min(w, d) / 2));
     }
 
     /// <summary>The sides of a straight passage that something is docked to (HomeVariant).</summary>
@@ -315,7 +326,15 @@ public static partial class Models
                     else if (alongX) p.Box(length - shy, tall, thick, 0, y, s * (span / 2 - 0.20f), c);
                     else p.Box(thick, tall, length - shy, s * (span / 2 - 0.20f), y, 0, c);
                 }
-                Rail(0.62f, 0.10f, 0.31f, ViewStyle.CrewWall(p.Accent)); Rail(0.16f, 0.14f, 0.44f, p.Accent, 0.02f); Rail(0.06f, 0.16f, 0.65f, ViewStyle.HullFrame);
+                if (View.Inside.Book.Rooms.Count == 0) { Rail(0.62f, 0.10f, 0.31f, ViewStyle.CrewWall(p.Accent)); Rail(0.16f, 0.14f, 0.44f, p.Accent, 0.02f); Rail(0.06f, 0.16f, 0.65f, ViewStyle.HullFrame); }
+                else
+                {
+                    // as low as the sill of the rooms it runs between; the rest of it goes with the tube
+                    Rail(0.22f, 0.10f, 0.11f, ViewStyle.CrewWall(p.Accent)); Rail(0.05f, 0.094f, 0.245f, ViewStyle.HullFrame, 0.01f);
+                    p.Layer = KitParts.Layers.Roof;
+                    Rail(0.40f, 0.10f, 0.42f, ViewStyle.CrewWall(p.Accent)); Rail(0.16f, 0.14f, 0.44f, p.Accent, 0.02f); Rail(0.06f, 0.16f, 0.65f, ViewStyle.HullFrame);
+                    p.Layer = KitParts.Layers.Body;
+                }
             }
             p.Layer = KitParts.Layers.Roof;
             PassageTube(p, length, span, alongX);

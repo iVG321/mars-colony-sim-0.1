@@ -350,7 +350,7 @@ flare, stops for a dust storm, and picks hauls before the driven ones. `"at_nigh
 
 ## inside.json
 
-How a room looks with its roof off, cut open where the camera looks in and lit by its own lamps (view only; so far the first base). `version` picks one of `versions`, which say how much of the roof stays; the rest is the height of the cut, the dark band along it, and the strength of the lamps. Its own `_` lines explain every key. Read by `game/View/Inside.cs`; a missing key stops the game at the start with a line that says which. `--inside A` draws the other version. `docs/journal/inside-look.md`.
+How a room looks with its roof off, cut open where the camera looks in and lit by its own lamps (view only). `version` picks one of `versions`, which say how much of the roof stays; the rest is the height of the cut, the dark band along it, and the strength of the lamps. `rooms` lists the kinds cut open besides the first base, by model name (the buried homes as `storm_bunker`, `habitat_vault`, `habitat_gallery`, `habitat_complex`): two `lamps` (`x`, `z`, `len` in metres from the room's middle, `power`), `wall` for the strip along its back wall, an optional `colour`, `dust` and `dust_from_x`; a kind without an entry keeps its waist-high walls. `room_fill` is the light these rooms get from the side one looks in at. Its own `_` lines explain every key. Read by `game/View/Inside.cs`; a missing key stops the game at the start with a line that says which. `--inside A` draws the other version. `docs/journal/inside-look.md`, `docs/journal/inside-look-rooms.md`.
 
 ## machines.json
 

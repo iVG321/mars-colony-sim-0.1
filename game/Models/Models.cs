@@ -40,6 +40,8 @@ public sealed record ModelPart(Mesh Mesh, Transform3D At, Color? Colour, PartLay
     public bool CutWall { get; init; }
     /// <summary>Set for a room that is cut open where the camera looks in (Models.Room.cs): this one part is all of it, hull and furniture.</summary>
     public CutRoom? Room { get; init; }
+    /// <summary>The floor and furniture of such a room by themselves: drawn only while it is an open building site.</summary>
+    public bool OpenSite { get; init; }
 }
 
 /// <summary>
@@ -84,11 +86,11 @@ public sealed class Model
     internal void AddFurniture(IReadOnlyList<(Mesh Mesh, Transform3D At, Color Colour)> parts) =>
         Parts.Add(new ModelPart(MeshMerge.Build(parts), Transform3D.Identity, null, PartLayer.Floor, 0f));
 
-    internal void AddKitMesh(Mesh mesh, Color accent, bool body, bool roof = false, bool floor = false, bool window = false, bool lamp = false)
+    internal void AddKitMesh(Mesh mesh, Color accent, bool body, bool roof = false, bool floor = false, bool window = false, bool lamp = false, bool openSite = false)
     {
         if (Models.VentsOf.TryGetValue(mesh, out var vents)) Vents.AddRange(vents);
         var layer = lamp ? PartLayer.Lamp : window ? PartLayer.Window : floor ? PartLayer.Floor : roof ? (body ? PartLayer.Roof : PartLayer.RoofTrim) : body ? PartLayer.Body : PartLayer.Trim;
-        Parts.Add(new ModelPart(mesh, Transform3D.Identity, null, layer, 0f, roof));
+        Parts.Add(new ModelPart(mesh, Transform3D.Identity, null, layer, 0f, roof) { OpenSite = openSite });
     }
 
     internal void AddLoose(Mesh mesh, Hinge hinge, PartLayer layer) => Parts.Add(new ModelPart(mesh, hinge.AtRest, null, layer, 0f, layer == PartLayer.Roof) { Moves = hinge });
@@ -217,9 +219,8 @@ public static partial class Models
         return MeshMerge.Build(parts);
     }
 
-    private static void HabitatInside(Model m, float floorY)
+    private static int HabitatInside(Model m, float floorY, List<(Mesh, Transform3D, Color)> parts)
     {
-        var parts = new List<(Mesh, Transform3D, Color)>();
         foreach (float z in new[] { 1.55f, -1.55f })
         {
             var foot = new Vector3(4.3f, floorY, z);
@@ -227,6 +228,7 @@ public static partial class Models
             m.AddBunk(foot + new Vector3(0, BunkLowM, 0), 90f);
             m.AddBunk(foot + new Vector3(0, BunkHighM, 0), 90f);
         }
+        int beds = parts.Count;
         LongTable(new Fit(parts, new Vector3(0.2f, floorY, 0), 0), 1.4f, 0.8f, 1);
         foreach (float z in new[] { 0.75f, -0.75f })
             foreach (float x in new[] { -0.2f, 0.6f })
@@ -239,8 +241,8 @@ public static partial class Models
         // the galley on the north wall, a work desk on the south one
         GalleyRun(new Fit(parts, new Vector3(-2.3f, floorY, -2.05f), 0), 2.0f);
         WorkDesk(new Fit(parts, new Vector3(-2.3f, floorY, 2.05f), 180), 1.4f);
-        m.AddFurniture(parts);
         m.Interior(floorY, new Vector3(-2.2f, floorY, 0), 0.7f);
+        return beds;
     }
 
     private const float BunkLowM = 0.45f, BunkHighM = 1.45f;
