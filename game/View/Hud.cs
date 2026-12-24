@@ -271,7 +271,7 @@ public sealed partial class Hud : CanvasLayer
             sel.None ? new DeckKey("tech", "Tech map", "K", "What each building needs first, research and experiments") : Short(levers, 2),
             new DeckKey("power", "Power", "P", "Power overlay: what each building makes or draws", true, overlay == "power"),
             new DeckKey("air", "Air", "O", "Air overlay: each room's O₂ and CO₂", true, overlay == "air"),
-            new DeckKey("roofs", "Roofs", "R", "Roofs off to see inside, or on. They stay as you leave them", true, roofsOff),
+            new DeckKey("roofs", "Roofs", "R", "Roofs off to see inside, or on. Every game starts with them on", true, roofsOff),
             new DeckKey("build", "Build", "B", "The build menu: pick a kind, place its site; the crew carry its kit from the cargo pad and build it", true, Tab == "build" && (sel.None || tabOver)),
             new DeckKey("camera", "Camera", "Tab", "Camera: isometric / top-down (the old game's views)"),
             new DeckKey("tab:colony", "Colony", "C", "The colony at a glance (Esc clears the selection)", true, (sel.None || tabOver) && Tab == "colony"),

@@ -190,7 +190,7 @@ public partial class GameSession : Node3D
     double _autosaveSeen = -1;
     double _viewMs, _frameMsAvg, _hudMs;
     Vector2 _pressAt;
-    bool? _roofsHeld;            // --roofs: off or on for this run, whatever the player's own setting
+    bool _roofsOff;   // R: on at every new or loaded game, off only for as long as this one (--roofs sets it for a shot)
     const float PickPx = 30f;   // a click this close to a colonist on screen picks them, before the building they stand at
 
     /// <param name="backdrop">Behind the start menu: no console, no sim thread.</param>
@@ -315,7 +315,7 @@ public partial class GameSession : Node3D
         AddChild(_locks);
         LockLayer.Current = _locks;
         _locks.Build(s, _data);
-        if (args.TryGetValue("roofs", out var roofs)) _roofsHeld = roofs == "off";
+        if (args.TryGetValue("roofs", out var roofs)) _roofsOff = roofs == "off";
         _crew = new CrewLayer();
         CrewLayer.ChildHeight = (float)_data.People.Num("child_height"); CrewLayer.SolS = s.SolS;
         AddChild(_crew);
@@ -602,7 +602,7 @@ public partial class GameSession : Node3D
                 if (SelectedCrew(s).Count > 0) Said?.Invoke(SelectedCrew(s).Count == 1 ? $"{s.Colonists[SelectedCrew(s)[0]].Name}: going inside to rest (your order)" : $"{SelectedCrew(s).Count} colonists: going inside to rest (your order)");
                 break;
             case "power": case "air": _overlay = _overlay == id ? null : id; _shown = null; break;
-            case "roofs": if (_roofsHeld is { } off) _roofsHeld = !off; else GameSettings.SetRoofsOff(!GameSettings.RoofsOff); break;
+            case "roofs": _roofsOff = !_roofsOff; break;
             case "camera": _rig.NextPreset(); break;   // the old game's Tab: isometric, top-down
             case "fit": Frame("colony"); break;
             case "album": AlbumOpen(null); break;
@@ -1065,8 +1065,8 @@ public partial class GameSession : Node3D
         (_base ??= new BaseSheet(_world.Terrain, _tyres.DarkOf)).Apply(s, _buildings);
         _tyres.Draw(s, _world.Fill);
         FrameTimes.Mark("tracks and ground");
-        // the roofs are on until the player takes them off (R), and stay as they leave them, in the next game too
-        bool roofsOff = (_roofsHeld ?? GameSettings.RoofsOff) && _opening is not { RoofsOn: true };
+        // the roofs are on until the player takes them off (R), for this game only
+        bool roofsOff = _roofsOff && _opening is not { RoofsOn: true };
         if (roofsOff != _buildings.Cutaway) _buildings.SetCutaway(roofsOff);
         SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
         _buildings.Move(_backdrop ? delta : _frozen ? 0 : delta * Math.Min(pace, 3));
