@@ -90,6 +90,7 @@ public sealed partial class Colony
     /// <summary>The midday meal comes along to a workplace this far from home: they eat it there and work on (at game pace a walk home for it took half the afternoon).</summary>
     bool LunchAtWork(int i, int key)
     {
+        if (SitsTight(i)) return true;   // a flare is on: any meal comes out of the tins there
         if (key % 3 != 1 || _cJob[i] != JobOperate || _cPhase[i] != AtPlace || _cAt[i] != _cFor[i]) return false;
         int home = HomeOf(i), b = _cFor[i];
         return Math.Abs(M.BX[home] - M.BX[b]) + Math.Abs(M.BY[home] - M.BY[b]) > _lunchHomeM;

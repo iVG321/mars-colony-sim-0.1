@@ -54,7 +54,7 @@ public static partial class Models
         }
     }
 
-    public static void CheckLook(UpgradeDef u) => Builder(u);
+    public static void CheckLook(UpgradeDef u) { if (u.Look.Model != "bags") Builder(u); }
 
     static Action<FitBuild> Builder(UpgradeDef u) => u.Look.Model switch
     {
@@ -77,6 +77,7 @@ public static partial class Models
     public static UpgradeModel Upgrade(UpgradeDef u, BuildingDef on, float h, Func<Model> host)
     {
         var look = u.Look;
+        if (look.Model == "bags") return BagsOn(u, on, h, host);
         var f = new FitBuild(look.On[on.Id], on, h, host);
         Builder(u)(f);
         var m = new UpgradeModel();

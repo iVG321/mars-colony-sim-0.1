@@ -17,6 +17,7 @@ public sealed record UpgradeChange(string Part, IReadOnlyList<string> Of, IReadO
     {
         get
         {
+            if (Says.Contains('{')) return Says;   // its numbers are worked out for the building it is read at (Deck.CoverWords)
             string n = Shift is { } sh ? Pct(sh.Share) : Times.Count > 0 ? Factor(Times.Values.First()) : Shows is { } f ? Factor(f) : Add.Count > 0 ? Signed(Add.Values.First()) : "";
             return n.Length > 0 ? n + " " + Says : Says;
         }
@@ -46,7 +47,15 @@ public sealed class UpgradeDef
     /// <summary>Of the upgrades of one group a building takes one at most (a fast gearbox or a slow one).</summary>
     public string? Group { get; init; }
     public required string Unlock { get; init; }
+    /// <summary>What it takes, the same on every kind it fits; one that is priced by the area it covers (Covers) has a cost of its own on each: CostOn.</summary>
     public required BuildCost Cost { get; init; }
+    /// <summary>Laid over a room's walls and roof, so that a big room takes more of it than a small one; null for all others.</summary>
+    public UpgradeCover? Covers { get; init; }
+    /// <summary>Per kind, for one that Covers: worked out by the loader from the room's own size.</summary>
+    internal readonly Dictionary<string, BuildCost> CostBy = new(StringComparer.Ordinal);
+    public BuildCost CostOn(string hostKind) => CostBy.TryGetValue(hostKind, out var c) ? c : Cost;
+    /// <summary>It takes one of the building's slots (all do but what lies on the outside of it, data "slot": 0).</summary>
+    public bool TakesSlot { get; init; } = true;
     public required IReadOnlyList<UpgradeChange> Gives { get; init; }
     public required IReadOnlyList<UpgradeChange> Costs { get; init; }
     /// <summary>What comes along where the building has such a part, and is left out where it has none: the bigger radiator of a machine that stands indoors.</summary>
@@ -56,8 +65,12 @@ public sealed class UpgradeDef
     public IReadOnlyList<string> NotIn { get; init; } = Array.Empty<string>();
     /// <summary>HALE-9's line when he offers it ({building} is the building's name).</summary>
     public string Hale { get; init; } = "";
+    /// <summary>And his line for a home, where it is one for a workplace (a covering).</summary>
+    public string HaleHome { get; init; } = "";
     /// <summary>What it looks like on the building (the view reads it, the sim never does).</summary>
     public required UpgradeLook Look { get; init; }
+    /// <summary>The family whose band the work on it asks in (data "work_as"); null: its building's own. A long job at a home must not stand before the colony's daily work.</summary>
+    public string? WorkAs { get; init; }
     /// <summary>Its place in the file: what fits are kept in order by.</summary>
     public int Order { get; init; }
 
@@ -69,6 +82,10 @@ public sealed class UpgradeDef
 /// the building runs, and per kind it fits where that stands in the building's own frame (m: x along its width, z toward its front, y up; turn in degrees) and
 /// the sizes the model asks for.</summary>
 public sealed record UpgradeLook(string Model, double PerMin, IReadOnlyDictionary<string, IReadOnlyDictionary<string, double>> On);
+
+/// <summary>Regolith laid over a room (upgrades.json "covers"): how thick (m), what share of it is dug by the digger and carried over (the rest is shovelled up beside the wall), and the
+/// crew time to fill and stack a tonne of it (h).</summary>
+public sealed record UpgradeCover(string Resource, double ThickM, double HeapShare, double CrewHoursPerT);
 
 /// <summary>Why an upgrade cannot be fitted (the building's side of it; materials and the tech map are asked elsewhere).</summary>
 public enum FitWhy { Ok, NotForThis, Fitted, NoSlot, Clash }
@@ -82,12 +99,18 @@ public static class Upgrading
         if (u.Global) return globals.Contains(u.Id) ? FitWhy.Fitted : FitWhy.Ok;
         if (fits.Contains(u.Id)) return FitWhy.Fitted;
         if (u.Group != null && fits.Any(f => data.Upgrades.TryGetValue(f, out var o) && o.Group == u.Group)) return FitWhy.Clash;
-        return fits.Count >= data.Buildings[kind].Slots ? FitWhy.NoSlot : FitWhy.Ok;
+        return u.TakesSlot && SlotsUsed(data, fits) >= data.Buildings[kind].Slots ? FitWhy.NoSlot : FitWhy.Ok;
     }
+
+    /// <summary>How many of a building's slots these fits take.</summary>
+    public static int SlotsUsed(GameData data, IReadOnlyList<string> fits) => fits.Count(f => !data.Upgrades.TryGetValue(f, out var u) || u.TakesSlot);
 
     /// <summary>What of these fits a building of another kind keeps (the next step of its ladder): what goes on it, as many as it has slots.</summary>
     public static List<string> Kept(GameData data, string kind, IReadOnlyList<string> fits)
-        => fits.Where(f => data.Upgrades.TryGetValue(f, out var u) && u.Fits.Contains(kind)).Take(data.Buildings[kind].Slots).ToList();
+    {
+        var on = fits.Where(f => data.Upgrades.TryGetValue(f, out var u) && u.Fits.Contains(kind) && u.Covers == null).ToList();   // what lies over the old walls comes off as they grow (Sim/Upgrades.cs FitsCarried)
+        return on.Where(f => data.Upgrades[f].TakesSlot).Take(data.Buildings[kind].Slots).Concat(on.Where(f => !data.Upgrades[f].TakesSlot)).ToList();
+    }
 
     /// <summary>The building as it is with these upgrades: the same header, the parts changed. The base definition itself when none applies.</summary>
     public static BuildingDef Apply(BuildingDef def, IEnumerable<UpgradeDef> ups)
@@ -95,9 +118,19 @@ public static class Upgrading
         List<PartDef>? parts = null;
         var special = def.Special;
         foreach (var u in ups)
+        {
+            if (u.Covers is { } over)   // soil over its walls: a number of its shield part's own, for the floor stays bare and it is no buried room
+            {
+                parts ??= def.Parts.ToList();
+                int at = parts.FindIndex(p => p.Type == PartType.Shield);
+                if (at < 0) throw new DataException($"upgrade {u.Id}: {def.Id} has no shield part to lay it over");
+                var sh = parts[at];
+                parts[at] = new PartDef { Type = sh.Type, Name = sh.Name, Law = sh.Law, Band = sh.Band, Resource = sh.Resource, Serves = sh.Serves, Work = sh.Work, Of = sh.Of, OfAll = sh.OfAll,
+                    Num = new Dictionary<string, double>(sh.Num, StringComparer.Ordinal) { ["bags_m"] = over.ThickM }, In = sh.In, Out = sh.Out };
+            }
             foreach (var c in u.Gives.Concat(u.Costs).Concat(u.With))
             {
-                if (c.Shows != null) continue;
+                if (c.Shows != null || c.Part.Length == 0 && c.Put == null) continue;
                 parts ??= def.Parts.ToList();
                 if (c.Put != null) { parts.Add(c.Put); continue; }
                 if (c.Part == "special")
@@ -111,6 +144,7 @@ public static class Upgrading
                     if (c.Meets(parts[i])) { parts[i] = Changed(parts[i], c, $"upgrade {u.Id}: {def.Id}'s {c.Part}"); any = true; }
                 if (!any && !u.With.Contains(c)) throw new DataException($"upgrade {u.Id}: {def.Id} has no {c.Part} part '{string.Join("' or '", c.Of)}'");
             }
+        }
         return parts == null ? def : def.WithParts(parts, special);
     }
 
@@ -155,7 +189,7 @@ public static partial class Loader
 {
     /// <summary>data/upgrades.json, checked: each names kinds that are there, a building's own has a give and a cost, a kind's has no cost, none touches air or the order of the
     /// stores, and every kind it fits can be worked out with it on.</summary>
-    static Dictionary<string, UpgradeDef> LoadUpgrades(string path, Dictionary<string, BuildingDef> buildings, IReadOnlyDictionary<string, ResourceDef> res, double day, double sol)
+    static Dictionary<string, UpgradeDef> LoadUpgrades(string path, Dictionary<string, BuildingDef> buildings, IReadOnlyDictionary<string, ResourceDef> res, double day, double sol, double soilKgM3)
     {
         var ups = new Dictionary<string, UpgradeDef>(StringComparer.Ordinal);
         using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
@@ -181,7 +215,7 @@ public static partial class Loader
                         if (ch.Part is "air_volume" or "drive" or "sensor") throw new DataException($"{path}: {id}: an upgrade leaves the {ch.Part} alone");
                         if (put?.Type is PartType.Store or PartType.AirVolume) throw new DataException($"{path}: {id}: an upgrade puts in no store (what it held would have nowhere to go when it comes out)");
                         if (ch.Times.Values.Any(f => f <= 0)) throw new DataException($"{path}: {id}: times is a factor over 0");
-                        if (ch.Part.Length == 0 && put == null && ch.Shows == null) throw new DataException($"{path}: {id}: '{ch.Says}' changes nothing: a part, a put or a shows");
+                        if (ch.Part.Length == 0 && put == null && ch.Shows == null && !ch.Says.Contains('{')) throw new DataException($"{path}: {id}: '{ch.Says}' changes nothing: a part, a put or a shows");
                         list.Add(ch);
                     }
                 return list;
@@ -190,8 +224,10 @@ public static partial class Loader
             {
                 Id = id, Label = Str(e, "label"), Global = Str(e, "scope") switch { "building" => false, "kind" => true, var o => throw new DataException($"{path}: {id}: scope '{o}': building or kind") },
                 Fits = Names(e, "fits"), Blurb = Text("blurb"), Group = e.TryGetProperty("group", out var gr) ? gr.GetString() : null, Unlock = Str(e, "unlock"),
+                TakesSlot = Num(e, "slot", 1) > 0,
+                Covers = e.TryGetProperty("covers", out var cv) ? new UpgradeCover(Str(cv, "with"), Num(cv, "thick_m", 0), Num(cv, "heap_share", 1), Num(cv, "crew_hours_t", 0)) : null,
                 Cost = ParseCost("upgrade " + id, e), Gives = Changes("gives"), Costs = Changes("costs"), With = Changes("with"),
-                Helps = Names(e, "helps"), NotIn = Names(e, "not_in"), Hale = Text("hale"), Order = ups.Count,
+                WorkAs = e.TryGetProperty("work_as", out var wa) ? wa.GetString() : null, Helps = Names(e, "helps"), NotIn = Names(e, "not_in"), Hale = Text("hale"), HaleHome = Text("hale_home"), Order = ups.Count,
                 Look = !e.TryGetProperty("look", out var lo) ? throw new DataException($"{path}: {id} has no look")
                     : new UpgradeLook(Str(lo, "model"), Num(lo, "per_min", 0), lo.GetProperty("on").EnumerateObject().ToDictionary(o => o.Name, o => (IReadOnlyDictionary<string, double>)Numbers(o.Value))),
             };
@@ -199,17 +235,26 @@ public static partial class Loader
             if (u.Fits.Count == 0 || u.Gives.Count == 0) throw new DataException($"{path}: {id}: needs fits and gives");
             if (u.Global == u.Costs.Count > 0) throw new DataException($"{path}: {id}: " + (u.Global ? "one for a kind is only better: no costs" : "one for a building is a trade: it needs costs"));
             if (u.Helps.Concat(u.NotIn).FirstOrDefault(h => !HintsDef.Troubles.Contains(h)) is { } odd) throw new DataException($"{path}: {id}: '{odd}' is no trouble HALE-9 knows ({string.Join(", ", HintsDef.Troubles)})");
-            if (u.Cost.KitKg > 0 || u.Cost.Local.Count == 0) throw new DataException($"{path}: {id}: an upgrade is made on Mars: its build_cost is Mars materials");
+            if (u.Covers is { } lay && (lay.ThickM <= 0 || lay.HeapShare is <= 0 or > 1 || lay.CrewHoursPerT <= 0)) throw new DataException($"{path}: {id}: covers needs thick_m, crew_hours_t and heap_share (over 0, up to 1)");
+            if (u.Cost.KitKg > 0 || u.Cost.Local.Count == 0 && u.Covers == null) throw new DataException($"{path}: {id}: an upgrade is made on Mars: its build_cost is Mars materials");
             foreach (var k in u.Fits)
             {
                 if (!buildings.TryGetValue(k, out var b)) throw new DataException($"{path}: {id}: fits '{k}', which is no building");
-                if (!u.Global && b.Slots < 1) throw new DataException($"{path}: {id}: {k} has no slots (header slots)");
+                if (!u.Global && u.TakesSlot && b.Slots < 1) throw new DataException($"{path}: {id}: {k} has no slots (header slots)");
                 Upgrading.Apply(b, new[] { u });
+                if (u.Covers is { } over)
+                {
+                    double m3 = b.OutsideM2 * over.ThickM, t = m3 * soilKgM3 / 1000;
+                    if (t <= 0) throw new DataException($"{path}: {id}: {k} has no walls to cover (its heat part's wall_m2)");
+                    // the ledger counts what comes off the heap, as it does for every building; what is shovelled up beside the wall is crew time (dig_m3), as for the homes under the ground
+                    u.CostBy[k] = u.Cost with { CrewHours = Math.Round(u.Cost.CrewHours + t * over.CrewHoursPerT), DigM3 = m3 * (1 - over.HeapShare),
+                        Local = new Dictionary<string, double>(u.Cost.Local, StringComparer.Ordinal) { [over.Resource] = Math.Round(t * over.HeapShare * 10) * 100 } };
+                }
                 string job = u.JobKind(k);
                 buildings[job] = new BuildingDef
                 {
-                    Id = job, Family = b.Family, Name = u.Label, FootprintW = b.FootprintW, FootprintD = b.FootprintD, Model = b.Model, Clearance = b.Clearance, Docks = b.Docks,
-                    Cost = u.Cost, Unlock = u.Unlock, Blurb = u.Blurb, Parts = Array.Empty<PartDef>(), Pressurised = b.Pressurised, Low = b.Low, Upgrades = k, Fit = u,
+                    Id = job, Family = u.WorkAs ?? b.Family, Name = u.Label, FootprintW = b.FootprintW, FootprintD = b.FootprintD, Model = b.Model, Clearance = b.Clearance, Docks = b.Docks,
+                    Cost = u.CostOn(k), Unlock = u.Unlock, Blurb = u.Blurb, Parts = Array.Empty<PartDef>(), Pressurised = b.Pressurised, Low = b.Low, Upgrades = k, Fit = u,
                 };
             }
             ups[id] = u;

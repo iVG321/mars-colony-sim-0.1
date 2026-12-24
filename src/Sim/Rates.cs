@@ -196,9 +196,16 @@ public static class Rates
     public static double MachineRadiatorW(GameData d, PartDef heat) =>
         Laws.Heat.RadiatorW(heat.Need("emissivity"), d.Law("stefan_boltzmann"), heat.Need("radiator_m2"), heat.Need("loop_k"), d.Law("radiator_sink_k"));
 
-    /// <summary>A room's walls: U x A (W/K) with its regolith cover in series (the building's shield part's cover_m).</summary>
-    public static double WallUA(GameData d, BuildingDef def, PartDef heat) =>
-        Laws.Heat.CoveredU(heat.Need("wall_u"), CoverM(def), d.Law("regolith_conductivity")) * heat.Need("wall_m2");
+    /// <summary>A room's walls: U x A (W/K) with its regolith cover in series (the building's shield part's cover_m). Bags (bags_m, an upgrade) lie on its walls and roof
+    /// and not under its floor.</summary>
+    public static double WallUA(GameData d, BuildingDef def, PartDef heat)
+    {
+        double k = d.Law("regolith_conductivity"), u = heat.Need("wall_u"), all = heat.Need("wall_m2"), bags = BagsM(def), cover = CoverM(def), bagged = bags > 0 ? Math.Min(all, def.OutsideM2) : 0;
+        return Laws.Heat.CoveredU(u, cover, k) * (all - bagged) + Laws.Heat.CoveredU(u, cover + bags, k) * bagged;
+    }
+
+    /// <summary>Bagged regolith stacked over a room's walls and roof (m): its shield part's bags_m, 0 with none (data/upgrades.json, covers).</summary>
+    public static double BagsM(BuildingDef def) => def.Parts.FirstOrDefault(p => p.Type == PartType.Shield)?.Get("bags_m", 0) ?? 0;
 
     /// <summary>Soil over a building (m): its shield part's cover_m, 0 with none (habitats, 12-21: an underground kind's overburden).</summary>
     public static double CoverM(BuildingDef def) => def.Parts.FirstOrDefault(p => p.Type == PartType.Shield)?.Get("cover_m", 0) ?? 0;
@@ -208,7 +215,15 @@ public static class Rates
     public static double ShieldGcm2(GameData d, BuildingDef def)
     {
         var sh = def.Parts.FirstOrDefault(p => p.Type == PartType.Shield);
-        return sh == null ? double.NaN : Laws.Radiation.ArealGcm2(sh.Get("cover_m", 0), d.Law("regolith_bulk_density"), sh.Get("shell_g_cm2", 0));
+        return sh == null ? double.NaN : Laws.Radiation.ArealGcm2(sh.Get("cover_m", 0) + sh.Get("bags_m", 0), d.Law("regolith_bulk_density"), sh.Get("shell_g_cm2", 0));
+    }
+
+    /// <summary>What an upgrade that covers a room does for it, for the cards: the same rules a room with it on runs by.</summary>
+    public static MarsColony.Snapshot.CoverSnap CoverOf(GameData d, UpgradeDef u, string kind)
+    {
+        BuildingDef now = d.Buildings[kind], then = d.Building(kind, new[] { u.Id }, Array.Empty<string>());
+        double UA(BuildingDef b) => b.Parts.Where(p => p.Type == PartType.Heat).Sum(p => WallUA(d, b, p));
+        return new(FlareShare(d, ShieldGcm2(d, now)), FlareShare(d, ShieldGcm2(d, then)), GcrMsvPerYear(d, ShieldGcm2(d, now)), GcrMsvPerYear(d, ShieldGcm2(d, then)), 1 - UA(then) / UA(now), u.Covers!.ThickM);
     }
 
     /// <summary>The galactic cosmic ray dose (mSv a year) under so much cover (g/cm2), laws gcr_curve_*; NaN cover = the open ground.</summary>

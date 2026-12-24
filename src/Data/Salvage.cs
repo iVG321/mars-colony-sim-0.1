@@ -40,7 +40,7 @@ public sealed class SalvageDef
         var back = new Dictionary<string, double>(StringComparer.Ordinal);
         double junk = 0, parts = strip ? wear.Sum(w => w.SparesKg * Math.Clamp(w.Condition, 0, 1)) * rules.SparesShare : 0;
         void Put(string res, double kg) { if (kg > 0) back[res] = back.GetValueOrDefault(res) + kg; }
-        foreach (var f in fits) foreach (var (res, kg) in data.Upgrades[f].Cost.Local) Put(res, kg);
+        foreach (var f in fits) foreach (var (res, kg) in data.Upgrades[f].CostOn(kind).Local) Put(res, kg);
         for (var d = data.Buildings[kind]; d != null; d = d.Upgrades != null ? data.Buildings[d.Upgrades] : null)
         {
             var cost = d.Cost.At(km);

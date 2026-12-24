@@ -17,7 +17,7 @@ public static partial class Deck
     static string Mats(ColonySnapshot s, BuildCost c) => string.Join(", ", c.Local.Select(l => string.Format(Inv, "{0:0} kg {1}", l.Value, Why.Res(s.Labels, l.Key))));
 
     /// <summary>The slots of a building in words ("1 of 2 used"), or "" for one that takes no upgrades of its own.</summary>
-    public static string SlotWords(GameData data, BuildingSnap b) => data.Buildings[b.Kind].Slots is var n and > 0 ? $"{b.Fits.Count} of {n} used" : "";
+    public static string SlotWords(GameData data, BuildingSnap b) => data.Buildings[b.Kind].Slots is var n and > 0 ? $"{Upgrading.SlotsUsed(data, b.Fits)} of {n} used" : "";
 
     /// <summary>The card's column: its slots, and each upgrade on it with what it gives and costs in the hover. Null for a building that takes none.</summary>
     static DeckColumn? UpgradeColumn(ColonySnapshot s, GameData data, BuildingSnap b)
@@ -43,8 +43,9 @@ public static partial class Deck
         {
             if (!u.Fits.Contains(b.Kind)) continue;
             bool on = (u.Global ? s.Upgrades : b.Fits).Contains(u.Id), here = job != null && data.Buildings[job.Kind].Fit == u;
-            string takes = string.Join(", ", u.Cost.Local.Select(l => string.Format(Inv, "{0:0} kg {1}", l.Value, Why.Res(s.Labels, l.Key))
-                + (!on && !here && s.Stores.Where(x => x.Resource == l.Key).Sum(x => x.Level) is var have && have < l.Value - 1e-6 ? string.Format(Inv, " ({0:0} here)", have) : ""))) + string.Format(Inv, "; {0:0} crew-hours", u.Cost.CrewHours);
+            var cost = u.CostOn(b.Kind);
+            string takes = string.Join(", ", cost.Local.Select(l => string.Format(Inv, "{0:0} kg {1}", l.Value, Why.Res(s.Labels, l.Key))
+                + (!on && !here && s.Stores.Where(x => x.Resource == l.Key).Sum(x => x.Level) is var have && have < l.Value - 1e-6 && u.Covers == null ? string.Format(Inv, " ({0:0} here)", have) : ""))) + string.Format(Inv, "; {0:0} crew-hours", cost.CrewHours);
             string? no = here ? (job!.Work!.Down ? "The crew are taking it out" : "The crew are fitting it") : busy ? "The crew are at this building already" : null;
             string? press = null, verb = null;
             if (here) { if (!job!.Work!.Down) (press, verb) = ("cancel:" + job.Id, "Call it off"); }
@@ -54,10 +55,19 @@ public static partial class Deck
                 (press, verb) = ($"fit:{b.Id}:{u.Id}", u.Global ? "Fit it for all" : "Fit it");
                 no ??= FitNo(s, data, b, u);
             }
-            rows.Add(new UpgradeRow(u, on, u.Gives.Select(g => g.Words).ToList(), u.Costs.Select(g => g.Words).ToList(), takes, press, verb, no, here));
+            rows.Add(new UpgradeRow(u, on, u.Gives.Select(g => CoverWords(s, u, b.Kind, g.Words)).ToList(), u.Costs.Select(g => CoverWords(s, u, b.Kind, g.Words)).ToList(), takes, press, verb, no, here));
         }
         return rows.OrderByDescending(r => r.Fitted || r.Job).ThenBy(r => r.Def.Global).ThenBy(r => r.Def.Order).ToList();
     }
+
+    /// <summary>The words of a covering with its numbers for this kind of room put in (data/FORMAT.md, upgrades, covers).</summary>
+    static string CoverWords(ColonySnapshot s, UpgradeDef u, string kind, string words)
+        => !words.Contains('{') || !s.Covers.TryGetValue(u.Id + "/" + kind, out var c) ? words : words
+            .Replace("{flare_now}", Pct(c.FlareNow)).Replace("{flare_then}", Pct(c.FlareThen)).Replace("{flare_times}", string.Format(Inv, "{0:0.#}", c.FlareNow / c.FlareThen))
+            .Replace("{dose_now}", string.Format(Inv, "{0:0}", c.DoseNow)).Replace("{dose_then}", string.Format(Inv, "{0:0}", c.DoseThen))
+            .Replace("{heat_kept}", string.Format(Inv, "{0:0}%", c.HeatKept * 100)).Replace("{thick_cm}", string.Format(Inv, "{0:0}", c.ThickM * 100));
+
+    static string Pct(double share) => string.Format(Inv, share < 0.1 ? "{0:0.#}%" : "{0:0}%", share * 100);
 
     /// <summary>Why this upgrade cannot go on this building now, or null.</summary>
     static string? FitNo(ColonySnapshot s, GameData data, BuildingSnap b, UpgradeDef u)
@@ -150,7 +160,7 @@ public static partial class Deck
     static Want? UpgradeNeed(Look at)
     {
         var (s, data) = (at.S, at.Data);
-        if (s.Sol < data.Hints.UpgradeFromSol || data.Upgrades.Count == 0 || s.Buildings.Any(b => data.Buildings[b.Kind].Fit != null)) return null;
+        if (s.Sol < data.Hints.UpgradeFromSol || data.Upgrades.Count == 0 || s.Buildings.Any(b => data.Buildings[b.Kind].Fit is { Covers: null })) return null;
         return new Want("upgrade", null, s.Sol) { Say = purse => One(UpgradeRowNow(at, purse)) };
     }
 
@@ -171,6 +181,7 @@ public static partial class Deck
         });
         foreach (var u in data.Upgrades.Values)
         {
+            if (u.Covers != null) continue;   // he has a row of its own for those (BagsHint)
             bool helps = u.Helps.Any(troubles.Contains) && !u.NotIn.Any(x => x != "slow" && troubles.Contains(x));   // "slow" goes by the plant, below
             helps &= !fitted.Contains(u.Id);   // he names an upgrade once: with one at work the player knows it, and where else it goes is theirs to pick
             if (!helps && !goal) continue;
@@ -199,9 +210,9 @@ public static partial class Deck
             if (!helps) continue;
             // it ends the longest wait of all: then it may have what lies here, even what the sites lack too (of the good they wait for only if much is still to come)
             string held = ends != null ? string.Format(Inv, "The {0} waits on {1:0} kg {2}. ", ends.Site, ends.Kg, Why.Res(s.Labels, ends.Good)) : "";
-            if (u.Cost.Local.Any(l => ends != null && ends == slow[0] ? at.Has(l.Key) < l.Value || l.Key == ends.Good && ends.Kg < 3 * l.Value : purse.Spare("upgrade", l.Key) < l.Value)) continue;
+            if (u.CostOn(host.Kind).Local.Any(l => ends != null && ends == slow[0] ? at.Has(l.Key) < l.Value || l.Key == ends.Good && ends.Kg < 3 * l.Value : purse.Spare("upgrade", l.Key) < l.Value)) continue;
             return new Need($"{u.Label} for {(u.Global ? "the whole colony" : "the " + name)}", held + u.Hale.Replace("{building}", name), Tone.Notice, "industry", null)
-                { Verb = $"Fit it · {Mats(s, u.Cost)}", Press = $"fit:{host.Id}:{u.Id}" };
+                { Verb = $"Fit it · {Mats(s, u.CostOn(host.Kind))}", Press = $"fit:{host.Id}:{u.Id}" };
         }
         return null;
     }

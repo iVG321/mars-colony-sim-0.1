@@ -285,6 +285,12 @@ public sealed partial class Colony
         }
 
         if (_flPhase != FlareNone && _cCarry[i] <= 0 && !Ordered(i)) TakeShelter(i, t); // nothing to do out there after all: in
+        if (!cut && StaysIn(i))
+        {
+            if (_cTask[i] >= 0) DropTask(i);
+            else if (_cJob[i] == JobOperate && _cFor[i] >= 0 && m.BOperate[_cFor[i]] >= 0) _oCrew[m.BOperate[_cFor[i]]]--;
+            _cJob[i] = JobNone; _cFor[i] = -1; _cMat[i] = -1; _cGoal[i] = _cAt[i]; _cStay[i] = t + _rethinkS;
+        }
         // how to get there: a leg, or the airlock first
         int goal = _cGoal[i];
         bool goalOut = !m.BIndoor[goal] || _cJob[i] == JobPatch; // a hole is patched from outside
@@ -358,7 +364,7 @@ public sealed partial class Colony
             {
                 case JobBuild: if (w >= 0 && SiteHeld(f)) return false; break;
                 case JobHaul: if (_cCarry[i] <= 0 && w >= 0 && (SiteHeld(f) || (_cMat[i] >= 0 && SiteHeld(m.MSource[_cMat[i]])))) return false; break;
-                case JobOperate: if (m.BOperate[f] >= 0 && (SeatOf(i) != f || FlareHold) && HeldOutside(f, PlantBand(m.BOperate[f]))) return false; break;
+                case JobOperate: if (m.BOperate[f] >= 0 && (SeatOf(i) != f || FlareHold) && !(m.BIndoor[f] && Ordered(i)) && HeldOutside(f, PlantBand(m.BOperate[f]))) return false; break;
                 case JobSpares: case JobRepair: if (_cTask[i] >= 0 && _cCarry[i] <= 0 && JobHeldOutside(_cTask[i])) return false; break;
             }
         switch (_cJob[i])
@@ -465,7 +471,7 @@ public sealed partial class Colony
     internal const int ViaMax = 32;
 
     /// <summary>Bedtime for colonist i at t: at night (or tired out, Rest.cs), with nothing in their hands, unless a one-off order of the player's keeps them up.</summary>
-    bool NightFor(int i, double t) => (_cNap[i] || OwnNight(i, t) || Sick(i)) && _cCarry[i] <= 0 && _cJob[i] is not (JobShelter or JobPatch) && (_cByYou[i] < 0 || _cJob[i] == JobRest || _cOrderFor[i] >= 0);
+    bool NightFor(int i, double t) => (_cNap[i] || OwnNight(i, t) || Sick(i)) && _cCarry[i] <= 0 && _cJob[i] is not (JobShelter or JobPatch) && !SitsTight(i) && (_cByYou[i] < 0 || _cJob[i] == JobRest || _cOrderFor[i] >= 0);
 
     bool IsNight(double hour) => _sleepFrom > _sleepTo ? hour >= _sleepFrom || hour < _sleepTo : hour >= _sleepFrom && hour < _sleepTo;
 

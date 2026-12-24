@@ -36,6 +36,8 @@ public sealed record ModelPart(Mesh Mesh, Transform3D At, Color? Colour, PartLay
     public Hinge? Moves { get; init; }
     /// <summary>What lies on a building site before its building does (parts.gdshader): 1 the pad, 2 stakes and strings; 0 for every part of a model.</summary>
     public int Pad { get; init; }
+    /// <summary>Bags of regolith stacked over a building (Models.Bags.cs): bags.gdshader draws them, and takes them down with the walls when the roofs are off.</summary>
+    public bool Bags { get; init; }
     /// <summary>What is left of a hull with the roof off, drawn in its place: never together with the hull.</summary>
     public bool CutWall { get; init; }
     /// <summary>Set for a room that is cut open where the camera looks in (Models.Room.cs): this one part is all of it, hull and furniture.</summary>

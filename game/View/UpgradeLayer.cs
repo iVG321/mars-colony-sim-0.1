@@ -83,7 +83,7 @@ public sealed partial class UpgradeLayer : Node3D
                 int o = k * 3;
                 if (set.State[o] == r && set.State[o + 1] == g && set.State[o + 2] == c) continue;
                 set.State[o] = r; set.State[o + 1] = g; set.State[o + 2] = c;
-                foreach (var (mesh, _, _) in set.Parts) { var a = mesh.All; int at = k * 16 + 12; a[at] = r; a[at + 1] = g; a[at + 2] = c; }
+                foreach (var (mesh, _, part) in set.Parts) { var a = mesh.All; int at = k * 16 + 12; if (!part.Bags) a[at] = r; a[at + 1] = g; a[at + 2] = c; }
                 dirty = true;
             }
             if (dirty) foreach (var (mesh, _, _) in set.Parts) mesh.Changed();
@@ -137,7 +137,7 @@ public sealed partial class UpgradeLayer : Node3D
                 AddChild(node);
                 var seen = new SeenMesh(mm, part.At);
                 seen.Resize(n);
-                for (int k = 0; k < n; k++) { PutAt(seen.All, k, set.Worlds[k] * part.At); seen.All[k * 16 + 15] = (float)s.Buildings[set.At[k].Host].Z; }
+                for (int k = 0; k < n; k++) { PutAt(seen.All, k, set.Worlds[k] * part.At); seen.All[k * 16 + 15] = (float)s.Buildings[set.At[k].Host].Z; if (part.Bags) seen.All[k * 16 + 12] = Docked(s, data, set.At[k].Host); }
                 set.Parts.Add((seen, node, part));
             }
             for (int k = 0; k < n; k++)
@@ -148,6 +148,28 @@ public sealed partial class UpgradeLayer : Node3D
             set.Ids = set.At.Select(a => (s.Buildings[a.Host].Id, upgrade)).ToArray();
         }
         _cut = null;
+    }
+
+    /// <summary>How wide the room or passage at each side of a building is (its +x, +z, -x and -z side), half of it in quarter metres, five bits a side: bags.gdshader keeps out of it with the roofs off.</summary>
+    static float Docked(ColonySnapshot s, GameData data, int host)
+    {
+        var h = s.Buildings[host]; var hd = data.Buildings[h.Kind];
+        var from = BuildingLayer.WorldOf(h).AffineInverse();
+        float hx = (float)hd.FootprintW / 2, hz = (float)hd.FootprintD / 2;
+        var sides = new int[4];
+        for (int i = 0; i < s.Buildings.Count; i++)
+        {
+            var o = s.Buildings[i];
+            if (i == host || Math.Abs(o.X - h.X) + Math.Abs(o.Y - h.Y) > 40 || !data.Buildings.TryGetValue(o.Kind, out var od) || !od.Pressurised || od.Fit != null) continue;
+            var to = from * BuildingLayer.WorldOf(o);
+            float ow = (float)od.FootprintW / 2, dp = (float)od.FootprintD / 2;
+            float x = Mathf.Abs(to.Basis.Column0.X) * ow + Mathf.Abs(to.Basis.Column2.X) * dp, z = Mathf.Abs(to.Basis.Column0.Z) * ow + Mathf.Abs(to.Basis.Column2.Z) * dp;
+            const float near = 0.7f;
+            int side = Mathf.Abs(Mathf.Abs(to.Origin.X) - hx - x) < near && Mathf.Abs(to.Origin.Z) < z ? to.Origin.X > 0 ? 0 : 2
+                : Mathf.Abs(Mathf.Abs(to.Origin.Z) - hz - z) < near && Mathf.Abs(to.Origin.X) < x ? to.Origin.Z > 0 ? 1 : 3 : -1;
+            if (side >= 0) sides[side] = Math.Max(sides[side], Math.Min(31, (int)Mathf.Round((side % 2 == 0 ? z : x) * 4)));
+        }
+        return sides[0] + 32 * (sides[1] + 32 * (sides[2] + 32 * sides[3]));
     }
 
     /// <summary>Every building drawn with all it can take (--upgrades all): for pictures and for timing, the game itself knows nothing of it.</summary>
@@ -169,6 +191,7 @@ public sealed partial class UpgradeLayer : Node3D
         if (_cut != cutaway)
         {
             _cut = cutaway;
+            BuildingLayer.CutBags(cutaway);
             foreach (var set in _sets.Values)
                 foreach (var (_, node, part) in set.Parts)
                     node.Visible = Shows(part, cutaway && !set.Sealed);
@@ -217,6 +240,7 @@ public sealed partial class UpgradeLayer : Node3D
     /// <summary>One building's upgrades beside its lone model, for a picture (--thumb KIND[!]+UPGRADE+UPGRADE[@built percent]); cut: with its roof off.</summary>
     public static void Lone(Node3D root, string kind, IEnumerable<string> upgrades, GameData data, float built, bool cut)
     {
+        BuildingLayer.CutBags(cut);
         foreach (var id in upgrades)
         {
             var look = LookOf(data.Upgrades[id], kind, data);
@@ -229,7 +253,7 @@ public sealed partial class UpgradeLayer : Node3D
                 if (!Shows(part, cut)) continue;
                 var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh, InstanceCount = 1 };
                 mm.SetInstanceTransform(0, move < 0 ? part.At : pose[move]);
-                mm.SetInstanceCustomData(0, new Color(1, 1, built < 1 ? built : 0, 0));
+                mm.SetInstanceCustomData(0, new Color(part.Bags ? 0 : 1, 1, built < 1 ? built : 0, 0));
                 root.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = BuildingLayer.FitMaterial(part, look.Still, built < 1, false) });
             }
         }
