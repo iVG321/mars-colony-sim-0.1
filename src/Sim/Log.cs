@@ -9,7 +9,7 @@ namespace MarsColony.Sim;
 /// </summary>
 public sealed partial class Colony
 {
-    const int LogMost = 300;   // lines kept (a buffer size)
+    const int LogMost = 500;   // lines kept (a buffer size)
 
     // ---- state (saved; replaced whole on a new line, so a copy shares them)
     double[] _logT = Array.Empty<double>();
@@ -24,6 +24,16 @@ public sealed partial class Colony
 
     /// <summary>A line about something somebody did: its number is them (index + 1), 0 when nobody was there. HALE-9's evening report names them.</summary>
     void NoteBy(LogKind kind, string what, int who) { if (!_sealed) Note(kind, what, who + 1); }
+
+    /// <summary>One small thing somebody did, at most one line a sol of them all: a part serviced, a panel swept, a rover brought home. Ordinary work would
+    /// push everything worth keeping out of the log.</summary>
+    void NoteSmall(LogKind kind, string what, int who)
+    {
+        if (_sealed || who < 0) return;
+        for (int k = _logT.Length - 1; k >= 0 && _logT[k] > _time - M.SolS; k--) if ((LogKind)_logKind[k] is LogKind.Tended or LogKind.Cleaned or LogKind.Drove) return;
+        NoteBy(kind, what, who);
+    }
+    void NoteSmall(LogKind kind, string what, byte job, int b) { if (!_sealed) NoteSmall(kind, what, AtJob(job, b)); }
 
     /// <summary>Who is at that job at building b this moment, or -1. Of several a different one each time, so that it is not always the first on the roll.</summary>
     int AtJob(byte job, int b)

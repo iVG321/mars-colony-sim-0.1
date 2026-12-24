@@ -48,6 +48,8 @@ public sealed partial class Hud : CanvasLayer
     public int PrintCount = -1;
     /// <summary>HALE-9's first lessons (a new game only): they speak on his card.</summary>
     public LessonCard Lesson { get; } = new();
+    /// <summary>And at 22:00 his report of the sol (EveningCard.cs).</summary>
+    public EveningCard Evening { get; } = new();
     /// <summary>His one card, top right.</summary>
     public HaleCard Hale { get; } = new();
     string _whoIds = ""; int _whoAt = -1;
@@ -108,7 +110,8 @@ public sealed partial class Hud : CanvasLayer
         root.AddChild(_keysHelp);
         root.AddChild(Hale);
         root.MoveChild(Hale, _deck.GetIndex() + 1);   // under every window that opens over the world
-        Hale.KeyPressed += id => { if (id.StartsWith("talk:", StringComparison.Ordinal)) Lesson.Press(id); else KeyPressed?.Invoke(id); };
+        Hale.KeyPressed += id => { if (!id.StartsWith("talk:", StringComparison.Ordinal)) KeyPressed?.Invoke(id); else if (EveningCard.Is(Hale.Talk)) Evening.Done(); else Lesson.Press(id); };
+        Hale.Acted += t => { if (EveningCard.Is(t)) Evening.Done(); };
         Hale.Picked += PickNeed;
         Hale.Moved += PlaceMore;
         root.AddChild(Tech);
@@ -164,8 +167,9 @@ public sealed partial class Hud : CanvasLayer
         }
         _strip.ShowCells(Deck.Strip(s, f, _data), alarms);
         _strip.ClockTip(Deck.ClockCell(s, _data, _pace, _night, _held));
-        Hale.Show(voice.Card, needs, Lesson.Now, _data, StripBottomY, DeckTopY);
-        Lesson.Visible = Hale.Talk != null;
+        Evening.Refresh(s, _data, voice, EveningCard.Is(Hale.Talk) && Visible);
+        Hale.Show(voice.Card, needs, Evening.Now ?? Lesson.Now, _data, StripBottomY, DeckTopY);
+        Lesson.Visible = Hale.Talk != null && !EveningCard.Is(Hale.Talk);
         _deck.Body.Chips(Deck.GoalsLine(s), Deck.LabLine(s, _data));
         Tech.Refresh(s, f, _data);
 

@@ -650,6 +650,7 @@ public sealed partial class Colony
             else { _vMode[v] = VParked; _vAt[v] = ""; }
             if (_vWhy[v] == 0) _vWhy[v] = (byte)(_vLPoints[v] && path.Missed > 0 ? 5 : 3);
             _vTrip[v] = TripNone; _vRouteN[v] = 0;
+            if (_vAboard[v] && _vDriver[v] >= 0) NoteSmall(LogKind.Drove, KindOf(v).Name, _vDriver[v]);
             SitesBroughtHome(v);
             GetOff(v, tEnd);
             return;

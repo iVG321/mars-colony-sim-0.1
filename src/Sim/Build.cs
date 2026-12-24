@@ -243,6 +243,8 @@ public sealed partial class Colony
     /// <summary>What one trip of material k should bring: a full cart, or what the site still lacks if less.</summary>
     double Load(int k) => Math.Min(M.MCrate[k], Math.Max(0, M.MCap[k] - _mHave[k]));
 
+    [NotSaved] readonly Dictionary<int, int> _doneBy = new();   // who finished each work of this tick, till Finish
+
     /// <summary>Room left in a material's store at its site after what is already on its way.</summary>
     double MatRoom(int k) => Math.Max(0, M.MCap[k] - _mHave[k] - _mInflight[k]);
 
@@ -250,6 +252,7 @@ public sealed partial class Colony
     /// seats (as fast as the crew at them and the share of tool power they got). Returns the works that finished.</summary>
     List<int>? Work(double dt)
     {
+        _doneBy.Clear();
         var m = M;
         for (int k = 0; k < m.MatCount; k++) if (m.MAir[k] >= 0) PipeAir(k, _r.Grant[m.MPickup[k]]);
         // a kit for a far site goes into the trailer at the pad (nobody walks there: the whole grant is the vehicle's)
@@ -282,7 +285,7 @@ public sealed partial class Colony
                 _bDone[b] = Math.Min(cap, _bDone[b] + _wSpeed[w] * dt * share);
                 if (m.WSpoilKg[w] > 0 && _bDone[b] > was) Spoil(w, m.WSpoilKg[w] * (_bDone[b] - was) / m.WNeedS[w]);
             }
-            if (_bDone[b] >= m.WNeedS[w] - 1e-6 && (m.WDown[w] ? !(BroughtBy(b) is var bv and >= 0 && !HomeToPack(bv)) : MatsIn(w))) (done ??= new List<int>()).Add(b);
+            if (_bDone[b] >= m.WNeedS[w] - 1e-6 && (m.WDown[w] ? !(BroughtBy(b) is var bv and >= 0 && !HomeToPack(bv)) : MatsIn(w))) { (done ??= new List<int>()).Add(b); _doneBy[b] = AtJob(JobBuild, b); }   // who, now: they walk off before the tick is over
         }
         return done;
     }
@@ -337,7 +340,7 @@ public sealed partial class Colony
                 }
                 _bDone[b] = 0;
                 TechBuilt(def.Id);
-                NoteBy(LogKind.Built, def.Name, AtJob(JobBuild, b));
+                NoteBy(LogKind.Built, def.Name, _doneBy.GetValueOrDefault(b, -1));
                 if (def.Fit != null) { FitDone(layout, at, def, true); continue; }
                 layout[at] = layout[at] with { State = LayoutEntry.Standing };
                 // a new room stands empty behind shut hatches, and opens once the tanks have filled it (Mothball.cs)

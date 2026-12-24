@@ -468,6 +468,8 @@ public sealed class GameData
     public HintsDef Hints { get; init; } = new();
     /// <summary>HALE-9's voice on his one card (data/hale.json): words, and when he speaks of what.</summary>
     public HaleDef Hale { get; init; } = new();
+    /// <summary>His evening report (data/evening.json): when, about what, and its words.</summary>
+    public EveningDef Evening { get; init; } = new();
     /// <summary>Ground kinds (data/ground.json) by id.</summary>
     public IReadOnlyDictionary<string, GroundDef> Ground { get; init; } = new Dictionary<string, GroundDef>();
     /// <summary>The map's data (data/world.json) as text: the World layer reads it (its generators keep the old game's dotted-path reader);

@@ -312,11 +312,12 @@ public sealed partial class Colony
             if (m.JWear[j] >= 0)
             {
                 if (_wear[m.JWear[j]] <= 0) NoteBy(LogKind.Repaired, m.BName[m.JBuilding[j]], AtJob(JobRepair, m.JBuilding[j]));   // only what had stopped: the rest is routine
+                else NoteSmall(LogKind.Tended, m.BName[m.JBuilding[j]], JobRepair, m.JBuilding[j]);
                 _wear[m.JWear[j]] = 1;
                 Scrap(m.JSite[j], _jSpares[j]); // the new part goes in, the worn one out to the scrap bin
                 _jSpares[j] = 0;
             }
-            else _dust[m.JGen[j]] = 1;
+            else { _dust[m.JGen[j]] = 1; NoteSmall(LogKind.Cleaned, m.BName[m.JBuilding[j]], JobRepair, m.JBuilding[j]); }
         }
     }
 }

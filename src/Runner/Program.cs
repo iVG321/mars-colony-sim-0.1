@@ -69,6 +69,7 @@ public static class Program
                 case "--outpost": Outpost = true; break; // a player who opens the ice outpost: well, hauls, worn track, driverless hauler (OutpostBot.cs; scenario dev_outpost)
                 case "--scout": Scouts = int.Parse(args[++i], Inv); break; // N colonists survey the orbital hints on foot by day (ScoutBot.cs)
                 case "--save-for": SaveFor.AddRange(args[++i].Split(',')); followHints = true; break; // item[,item...]: the hint player saves for these depot lines and buys each the moment the account holds its price
+                case "--evenings": Evenings = true; break; // HALE-9's evening report of every sol, and at the end which line came back within a week
                 case "--follow-hints": followHints = true; break; // a player who presses HALE-9's hint buttons: every 6 sim hours, the most pressing hint's button
                 case "--place-auto": // kind[,kind...]: sites placed at the start where Spots.Find puts them (a free dock, else rings round the base)
                     foreach (var k in args[++i].Split(',')) places.Add(new PlaceOrder(k, double.NaN, double.NaN, 0));
@@ -243,6 +244,20 @@ public static class Program
         static void Print(string mark, Need n) => Console.WriteLine($"    {mark}[{n.Tone}] {n.Title} | {n.Detail}{(n.Goal != null ? $" (+{n.Goal.Pays:0})" : "")}{(n.Verb != null ? $"  -> {n.Verb}" : "")}");
     }
 
+    static bool Evenings;
+
+    /// <summary>What HALE-9 says of this sol at 22:00, as the card shows it.</summary>
+    static EveningMarks PrintEvening(ColonyHost host, EveningMarks? was)
+    {
+        var s = host.Snapshot();
+        var voice = Deck.Speak(s, host.Forecast(host.Data.Spine.ForecastSols(s.Crew.Alive)), host.Data);
+        long t0 = Stopwatch.GetTimestamp();
+        var r = Deck.Evening(s, host.Data, voice, was);
+        double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+        Console.WriteLine(string.Format(Inv, "  EVENING {0} ({1:0.00} ms){2}: ", r.Title, ms, Deck.EveningFits(r, voice.Card) ? "" : ", waits: " + voice.Card.Title) + string.Join(" / ", r.Lines) + (r.Row is { } n ? $" => {voice.Card.Verb ?? n.Verb ?? "Show"} [{n.Tone}]" : ""));
+        return Deck.EveningNow(s, host.Data);
+    }
+
     /// <summary>Tick budget: build the colony, warm up a sol, then time ticks.</summary>
     static int Bench(string dataDir, string scenario, int crew, int ticks, List<Order> places)
     {
@@ -311,7 +326,7 @@ public static class Program
         }
         long total = (long)Math.Ceiling(sols * host.SolS / host.TickS);
         Console.WriteLine($"{host.Scenario.Name}: {host.CrewCount} colonists, {host.BuildingCount} buildings, {sols} sols, tick {host.TickS} s");
-        int nextReportSol = 0;
+        int nextReportSol = 0, evening = int.MinValue; EveningMarks? marks = null;
         double lastHour = host.Snapshot().LocalHour;
         LogSnap? lastLine = null;
         var sw = Stopwatch.StartNew();
@@ -419,6 +434,7 @@ public static class Program
                 string doing = string.Join(" ", ts.Colonists.Select(c => $"{c.Doing}{(c.CarryKg > 0 ? $"[{c.CarryKg:0}kg]" : "")}"));
                 if (ts.Buildings.Any(b => b.Work != null) || ts.Colonists.Any(c => c.Doing == Snapshot.CrewDoing.Tending)) Console.WriteLine($"    crew: {doing}");
             }
+            if (Evenings && Deck.IsEvening(tickSnap, host.Data) && Deck.EveningDay(tickSnap, host.Data) != evening) { evening = Deck.EveningDay(tickSnap, host.Data); marks = PrintEvening(host, marks); }
             bool crossed = lastHour < reportHour && snapHour >= reportHour || lastHour > snapHour && snapHour >= reportHour;
             lastHour = snapHour;
             if (crossed && host.TimeS / host.SolS >= nextReportSol)
