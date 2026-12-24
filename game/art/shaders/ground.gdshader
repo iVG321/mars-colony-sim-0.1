@@ -1,6 +1,5 @@
 // The ground (terrain slice 2, 2026-12-08): the game's first shader file. One material draws the whole 4 km plain: the regolith
-// textures, the crater rims and ejecta blended into the dust, and the worn ground the sim keeps (prints, compacted track, road
-// with the loose dust pushed to its edges) read from two small wear maps the view uploads now and then (WearView).
+// textures, the crater rims and ejecta blended into the dust, and the ground worn where wheels and boots really went (WearLayer's tiles).
 // No extra meshes: the wear is a look of the ground itself. Loaded by TerrainView; the skirt past the map edge uses it too.
 shader_type spatial;
 render_mode cull_disabled;
@@ -17,15 +16,29 @@ uniform vec3 ground_ref;          // plain ground's vertex colour (ViewStyle.Gro
 uniform float tile_m = 7.0;       // metres a texture repeat covers
 uniform float tex_gain = 1.0;     // brightness of the textured ground
 uniform float tex_on = 1.0;       // 0: the old untextured look
-// the worn ground: R = the wear level / 3 (0 bare, 1/3 prints, 2/3 compacted track, 1 road), G = the highest level a few cells round,
-// B = the soft level (widened a cell and blurred by WearView), read bicubic so a path's edge is a smooth curve, never the grid's staircase
-uniform sampler2D wear_zone : filter_linear, repeat_disable;   // the build zone, one texel per walking cell (the sim's wear, WearView)
+// the trodden cells round the base: R = the wear level / 3, G = the highest level a few cells round, B = the soft level, read bicubic
+uniform sampler2D wear_zone : filter_linear, repeat_disable;
 uniform vec2 zone_origin = vec2(0.0);                          // its north-west corner in the scene
 uniform vec2 zone_size = vec2(0.0001);                         // the zone in metres (FootSnap: where the crew walk, 1 m texels)
-uniform sampler2D wear_map : filter_linear, repeat_disable;    // the whole map, 4 m texels (the same wear, coarser, for the roads past the zone)
-uniform vec2 map_origin = vec2(-1500.0);                       // the map's corner in zone metres
-uniform vec2 map_size = vec2(4000.0);
-uniform float wear_on = 0.0;
+// the worn ways (WearLayer, WearBake): wear_where says for each tile of the map which layers hold it (r, g the coarse one, b, a the fine one, 0 none). A layer: r how
+// dark, g the height (0.5 flat), b how clean of the wind's dust, a how far past a road it is
+uniform sampler2D wear_where : filter_nearest, repeat_disable, hint_default_transparent;
+uniform sampler2DArray wear_near : filter_linear_mipmap, repeat_disable;
+uniform sampler2DArray wear_far : filter_linear_mipmap, repeat_disable;
+uniform vec2 wear_origin = vec2(0.0);
+uniform float wear_tile_m = 16.0;
+uniform float wear_pixels = 128.0;
+uniform float wear_on = 1.0;
+uniform float wear_dark = 0.45;
+uniform float wear_high_m = 0.16;
+uniform float wear_dust = 0.0;         // how thick the wind's dust lies: 0.95 after a storm
+uniform vec3 dust_colour = vec3(0.05, 0.09, 0.13);
+uniform float dust_grain = 0.1;
+uniform float wear_soft_light = 0.45;
+uniform float wear_relief = 1.0;
+uniform float wear_crust = 0.7;
+uniform float wear_crust_m = 0.42;
+global uniform vec3 sky_sun;
 // the ice map (2026-12-10): the survey's ground ice over the whole map (map_origin, map_size), one texel per 10 m: r the water share on a log
 // ramp (1% to 90%), g surveyed, b a deposit. ice_on: the faint frost tint of mapped deposits, always; ice_full: the Ice overlay's heatmap
 uniform sampler2D ice_map : filter_linear, repeat_disable;
@@ -165,6 +178,13 @@ float fine(vec2 q, float px) {
     return k >= 1.0 ? 0.5 : mix(noise(q), 0.5, k);
 }
 
+// the worn ground at q (0 to 1 across its tile) as a pixel mpx metres wide needs it. The fine picture's third size is the coarse one's first
+vec4 worn(vec2 q, float near, float far_, float lod) {
+    if (near >= 0.0 && lod < 2.0) return textureLod(wear_near, vec3((q * wear_pixels + 4.0) / (wear_pixels + 8.0), near), lod);
+    float px = wear_pixels * 0.25;
+    return textureLod(wear_far, vec3((q * px + 4.0) / (px + 8.0), far_), clamp(lod - 2.0, 0.0, 2.0));
+}
+
 void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     pattern = UV2;
@@ -272,56 +292,35 @@ void fragment() {
         c = (c - glum) + glum * mix(1.0, smoothstep(0.02, 0.42, glum) * 1.5 + 0.3, 0.35);
     }
 
-    // the worn ground (terrain slice 2; path polish 2026-12-09). The soft level is read bicubic through a slow meander and a small wobble, so a
-    // path is a smooth band a few metres wide with a soft dusty edge. Scuffing takes the bright dust off: the more traffic, the darker the ground
-    // (rover tracks read dark from orbit), a track flattens it, a road packs it greyer and pushes the loose dust into pale windrows at its edges
-    float road = 0.0, track = 0.0, berm = 0.0, frost_cover = 0.0;
+    // the yard: a broad, soft scuffing wherever people work about, the bright dust kicked off, and their scattered marks where it is thin. What took a way
+    // over the ground, wheels or boots, is drawn from the ways themselves, below
+    float road = 0.0, track = 0.0, frost_cover = 0.0;
     vec2 buv = (p - base_origin) / base_size;
     vec4 base = buv.x > 0.0 && buv.y > 0.0 && buv.x < 1.0 && buv.y < 1.0 ? texture(base_map, buv) : vec4(0.0);
     {
-        vec2 wq = p, fq = p;
-        if (mpx < 1.2) {   // the meanders are a metre or two: under a pixel further up
-            float bend = 1.0 - smoothstep(0.6, 1.2, mpx);
-            wq += ((vec2(noise(p * 0.045 + 1.0), noise(p * 0.045 + 6.1)) - 0.5) * 2.6 + (vec2(noise(p * 0.21), noise(p * 0.21 + 7.3)) - 0.5) * 0.9) * bend;
-            fq += (vec2(noise(p * 0.31 + 2.0), noise(p * 0.31 + 8.3)) - 0.5) * 1.1 * bend;   // feet keep closer to their line than wheels
-        }
+        vec2 fq = p;
+        if (mpx < 1.2) fq += (vec2(noise(p * 0.31 + 2.0), noise(p * 0.31 + 8.3)) - 0.5) * 1.1 * (1.0 - smoothstep(0.6, 1.2, mpx));
         vec2 zuv = (fq - zone_origin) / zone_size;
         bool in_zone = zuv.x >= 0.0 && zuv.y >= 0.0 && zuv.x <= 1.0 && zuv.y <= 1.0;
-        vec2 muv = (wq - map_origin) / map_size;
-        float wheels = wear_on > 0.5 ? texture(wear_map, muv).g * 3.0 : 0.0, feet = in_zone ? texture(wear_zone, zuv).g * 3.0 : 0.0;
+        float feet = in_zone ? texture(wear_zone, zuv).g * 3.0 : 0.0;
         float yard = base.b * 1.15;   // round the buildings the ground was never left alone: crates dragged, legs levelled, boots
-        float nearby = max(max(wheels, feet), yard);
-        if (nearby > 0.01) {
+        if (max(feet, yard) > 0.01) {
             float lvl = yard;
-            if (wheels > 0.01) lvl = max(lvl, texture_bicubic(wear_map, muv).b * 3.0);
-            if (feet > 0.01) lvl = max(lvl, texture_bicubic(wear_zone, zuv).b * 3.0);
+            if (feet > 0.01) lvl = max(lvl, min(texture_bicubic(wear_zone, zuv).b * 3.0, 1.5));
+            lvl *= 1.0 - 0.75 * smoothstep(0.35, 0.95, wear_dust);
             float wn = 0.6 * noise(p * 0.8 + 3.0) + 0.4 * noise(p * 2.7);
             float s = lvl + (wn - 0.5) * 0.45;
-            // scuffed: a broad, soft darkening wherever feet and wheels went, the bright dust kicked off; a little browner, not black
-            float scuff = smoothstep(0.25, 1.9, s);
-            c *= mix(vec3(1.0), vec3(0.70, 0.655, 0.64), scuff);
-            // prints: scattered dark boot and wheel marks over the faint stage, gone once the ground is trodden flat
+            c *= mix(vec3(1.0), vec3(0.70, 0.655, 0.64), smoothstep(0.25, 1.9, s));
             float prints = smoothstep(0.1, 0.8, s) * (1.0 - smoothstep(1.2, 1.8, s));
-            // one mark at a random spot in some of the 0.22 m cells (a thresholded value noise peaked on its lattice: the marks stood in rows)
+            // one mark at a random spot in some of the 0.22 m cells, each a boot long and half as wide, turned its own way
             vec2 pc = p * 4.6, pi = floor(pc);
-            // each a boot long and half as wide, turned its own way
             vec2 mq = fract(pc) - 0.3 - 0.4 * hash2(pi + 5.0);
             float ma = hash(pi + 23.0) * 3.14159;
             mq = vec2(cos(ma) * mq.x + sin(ma) * mq.y, (cos(ma) * mq.y - sin(ma) * mq.x) * 2.3);
             float mark = step(1.0 - 0.6 * prints, hash(pi + 11.0)) * (1.0 - smoothstep(0.18, 0.34, length(mq)));
-            float speck = mark * prints * (1.0 - smoothstep(0.08, 0.5, mpx));
-            c *= 1.0 - 0.42 * speck;
-            // compacted track: trodden flat and darker still
+            float shown = 1.0 - smoothstep(0.08, 0.5, mpx);
+            c *= 1.0 - 0.42 * prints * mix(0.06, mark, shown);   // far off their average tone stays
             track = smoothstep(1.15, 1.45, s);
-            c = mix(c, c * vec3(0.76, 0.72, 0.72), track);
-            // road: a smooth, packed, greyer surface, its grain pressed flat (less contrast)
-            road = smoothstep(2.2, 2.45, s);
-            float lum = dot(c, vec3(0.3, 0.55, 0.15));
-            vec3 packed_c = mix(vec3(lum) * vec3(1.06, 0.86, 0.74), c, 0.55) * (0.84 + 0.08 * noise(p * 0.7));
-            c = mix(c, packed_c, road);
-            // the windrows: the road's shoulder, where the soft level falls away but a road lies within a few metres
-            berm = smoothstep(2.0, 2.6, nearby) * smoothstep(0.9, 1.5, s) * (1.0 - smoothstep(1.9, 2.25, s)) * (0.55 + 0.45 * wn);
-            c = mix(c, c * vec3(1.22, 1.14, 1.05) + vec3(0.02, 0.01, 0.0), berm * 0.8);
         }
     }
 
@@ -336,6 +335,70 @@ void fragment() {
         float pass = sin(p.y * 9.0 + 0.6 * noise(p * 0.8)) * (1.0 - smoothstep(0.03, 0.14, mpx));
         c = mix(c, rolled * (0.96 + 0.05 * pass + 0.08 * noise(p * 0.7)), 0.85 * pad);
         c = mix(c, c * vec3(0.8, 0.74, 0.72), 0.8 * loose);
+    }
+
+    // the ways wheels and boots took (real tracks, 24 Dec; docs/art-target/ground-wear-seven-stages.png): pressed into the same ground, one soft light, soft edges into the
+    // grain. The wind's dust lies over it by wear_dust, thinner where something has gone by since; under it the hollows stay, softened
+    vec2 worn_slope = vec2(0.0);
+    vec2 wt = (p - wear_origin) / wear_tile_m;
+    ivec2 wcell = ivec2(floor(wt));
+    if (wear_on > 0.5 && wt.x > 0.0 && wt.y > 0.0 && all(lessThan(wcell, textureSize(wear_where, 0)))) {
+        vec4 code = floor(texelFetch(wear_where, wcell, 0) * 255.0 + 0.5);
+        float wfar = code.r + code.g * 256.0 - 1.0, wnear = code.b + code.a * 256.0 - 1.0;
+        if (wfar >= 0.0) {
+            float texel = wear_tile_m / wear_pixels;
+            float lod = max(0.0, log2(max(mpx * 0.6, 1e-4) / texel));
+            vec2 q = wt - vec2(wcell);
+            float crisp = 1.0 - smoothstep(0.05, 0.2, mpx);
+            if (crisp > 0.0) q += (vec2(noise(p * 9.0), noise(p * 9.0 + 31.0)) - 0.5) * (0.09 / wear_tile_m) * crisp;   // the edges crumble into the grain
+            vec4 w0 = worn(q, wnear, wfar, lod);
+            float lies = smoothstep(0.01, 0.10, w0.r + abs(w0.g - 0.5));
+            if (lies > 0.0) {
+                float dust = wear_dust * (1.0 - w0.b), late = w0.a, dark = w0.r * wear_dark * (1.0 + 0.2 * smoothstep(0.1, 0.8, mpx));
+                float relief = 1.0 - smoothstep(0.35, 1.1, mpx);
+                if (relief > 0.0) {
+                    float e = max(texel, mpx) * 0.5 / wear_tile_m;
+                    vec4 dx = worn(q + vec2(e, 0.0), wnear, wfar, lod) - worn(q - vec2(e, 0.0), wnear, wfar, lod);
+                    vec4 dy = worn(q + vec2(0.0, e), wnear, wfar, lod) - worn(q - vec2(0.0, e), wnear, wfar, lod);
+                    float per = 1.0 / (2.0 * e * wear_tile_m);
+                    worn_slope = vec2(dx.g, dy.g) * wear_high_m * per;
+                    if (wear_dust > 0.35) {
+                        // under the dust only the softened hollow; what went by since cut its own sharp edge into the dust
+                        float e2 = 0.5 / wear_tile_m;
+                        vec2 soft = vec2(worn(q + vec2(e2, 0.0), -1.0, wfar, 2.0).g - worn(q - vec2(e2, 0.0), -1.0, wfar, 2.0).g, worn(q + vec2(0.0, e2), -1.0, wfar, 2.0).g - worn(q - vec2(0.0, e2), -1.0, wfar, 2.0).g) * wear_high_m;
+                        float k = smoothstep(0.35, 0.9, wear_dust);
+                        worn_slope = mix(worn_slope, soft * 1.5, dust * k) - vec2(dx.b, dy.b) * 0.03 * per * k;
+                    }
+                    worn_slope *= relief;
+                }
+                vec3 bare = c;
+                c *= 1.0 - vec3(0.9, 1.0, 1.05) * dark * (1.0 - dust);
+                // the dust: its own sharp grain, a shade paler than the ground
+                float grain = (noise(p * 31.0) + noise(p * 14.0 + 7.0) - 1.0) * (1.0 - smoothstep(0.02, 0.09, mpx));
+                c *= 1.0 + (dust_colour + dust_grain * grain) * dust * lies;
+                if (late > 0.01) {
+                    // past a road: fine dust drifts over the bed, and at the end the old hard crust shows, worn bare in patches
+                    float drift2 = 0.6 * noise(p * 0.55 + 3.0) + 0.4 * noise(p * 1.7 + 9.0);
+                    float lie = smoothstep(0.42, 0.75, drift2 + 0.12 * late) * late * (1.0 - dust);
+                    c = mix(c, bare * vec3(0.90, 0.95, 0.99) * (1.0 + 0.6 * dust_grain * grain), 0.42 * lie);
+                    float show = smoothstep(0.52, 0.85, late) * smoothstep(0.50, 0.60, 0.7 * noise(p * vec2(0.42, 0.42) + 57.0) + 0.3 * noise(p * 2.1 + 23.0) + 0.12 * late - 0.04) * (1.0 - dust);
+                    if (show > 0.0) {
+                        vec2 cq = p / wear_crust_m + 0.8 * vec2(noise(p * 2.3), noise(p * 2.3 + 17.0)) + 0.2 * vec2(noise(p * 9.0), noise(p * 9.0 + 5.0));
+                        vec2 plate = cell_edge(cq);
+                        float wide = 0.035 + 0.05 * noise(p * 1.3), cpx = mpx / wear_crust_m;
+                        float split = (1.0 - smoothstep(wide, wide + 0.05 + cpx, plate.x)) * wide / max(wide, cpx);
+                        float bl = dot(bare, vec3(0.3, 0.55, 0.15));
+                        vec3 rock = mix(bare, vec3(bl) * vec3(1.22, 1.0, 0.82), 0.5) * (0.90 + 0.12 * (plate.y - 0.5));
+                        c = mix(c, rock * (0.95 + 0.1 * noise(p * 17.0)), wear_crust * 0.72 * show);
+                        c *= 1.0 - 0.42 * split * show * wear_crust;
+                    }
+                }
+                // the sheet's one soft light, from where the sun stands: at noon the sun itself throws no relief
+                float al = length(sky_sun.xz);
+                if (al > 1e-3) c *= clamp(1.0 - dot(worn_slope, sky_sun.xz / al) * wear_soft_light * (1.0 - night), 0.6, 1.4);
+                road = max(road, smoothstep(0.30, 0.70, w0.r) * (1.0 - 0.6 * dust));
+            }
+        }
     }
 
     // patterned ground (polygon troughs over ground ice): wobbly, soft, broken troughs with a little mound in each polygon, never a paving of
@@ -383,9 +446,8 @@ void fragment() {
     float h = ripple > 0.0 ? 0.05 * noise(p * 0.9 + 2.0) * ripple : 0.0;
     h += 0.03 * tex_lum * tex_on * (1.0 - smoothstep(0.015, 0.12, mpx)) * flat_road;   // the texture's stones stand up a little close in
     h += 0.09 * ripples;
-    h += 0.06 * berm * (0.6 + 0.4 * noise(p * 2.3)) * (1.0 - smoothstep(0.1, 0.5, mpx));   // the windrows stand up along the road
     h += (0.04 * smoothstep(0.0, 0.4, poly.x) - 0.05 * trough) * poly_w * (1.0 - smoothstep(0.1, 0.5, mpx));   // polygons mound, troughs sag
-    vec2 dome = vec2(0.0);   // the stones' own slope, worked out exactly: read from neighbouring pixels it came out in steps
+    vec2 dome = worn_slope * wear_relief;   // the stones' own slope, worked out exactly: read from neighbouring pixels it came out in steps
     // loose stones, far too many to be meshes: one or none in each cell, grey or brown, gathered in uneven clusters. Three sizes; each is gone
     // before a pixel is as wide as it is, so none of it is worked out from further up and nothing shimmers
     if (flat_road > 0.0 && mpx < 0.6) {

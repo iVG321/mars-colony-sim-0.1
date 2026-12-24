@@ -1,6 +1,90 @@
 {
-  "_about": "Tyre marks in front of every pad a vehicle parks on (view only: no rule reads this, nothing is saved). Ivo, 24 Dec 2026: \"I meant the rover charging pad to have some tyre marks decals Infront of it so we don't rely solely on the shader to make the area darker\", with some depth faked on them. game/View/TyreMarks.cs presses the tread below into one small texture and lays it along the ways; art/shaders/tyre.gdshader lights it with the sun. docs/journal/tyre-marks.md.",
-
+  "_about": "How the ground looks where wheels and boots went (view only: no rule reads this). What the ground remembers is the sim's (Sim/WornGround.cs, data/vehicles.json look_ and dust_ numbers); here is how that is drawn. Target: docs/art-target/ground-wear-seven-stages.png, pinned by Ivo on 24 Dec 2026. game/View/WearLayer.cs bakes the ways into small ground tiles that art/shaders/ground.gdshader reads; game/View/TyreMarks.cs lays the last trips' tread on top of them. docs/journal/real-tracks.md.",
+  "wheels": {
+    "_stages": "The seven stages of the sheet, creeping from one to the next. passes: how often a vehicle went by (a round trip is two). load: what the sheet pressed for it; aside_m: how far the lines stray. From the fifth on it is one bed, no lanes: half_m its half width, deep and bank in the sheet's units.",
+    "stages": [
+      { "name": "first drive", "passes": 1, "load": 1, "aside_m": 0 },
+      { "name": "a few trips", "passes": 34, "load": 6, "aside_m": 0.13 },
+      { "name": "regular route", "passes": 600, "load": 40, "aside_m": 0.27 },
+      { "name": "road", "passes": 2600, "load": 250, "aside_m": 0.5 },
+      { "name": "worn road", "passes": 4600, "half_m": 2.42, "deep": 1.5, "bank": 0.55 },
+      { "name": "main road", "passes": 12600, "half_m": 2.8, "deep": 2.6, "bank": 0.95 },
+      { "name": "old haul road", "passes": 42600, "half_m": 3.25, "deep": 3.9, "bank": 1.35 }
+    ],
+    "_shared": "Ivo, 24 Dec: one round trip a sol gives clear ruts after two to three weeks, a rough middle still at sol 300, a full road after about 1,300 sols. The last three stages only where this many vehicles go: fewer stop at the road.",
+    "shared": 3,
+    "unit_m": 0.018,
+    "_unit_m": "The sheet's unit of height in metres.",
+    "dark": 1.0,
+    "_dark": "How dark against the sheet.",
+    "tyre_half_m": 0.19,
+    "soft_m": 0.05,
+    "ridge_at_m": 0.27,
+    "ridge_m": 0.07,
+    "streaks": 0.35,
+    "_streaks": "How uneven a lane is across: single lines of tyres still show in it."
+  },
+  "boots": {
+    "_stages": "The same for boots. A path never gets wider than about a metre: the last three stages wear it, they do not widen it.",
+    "stages": [
+      { "name": "first walk", "passes": 1, "load": 1, "aside_m": 0 },
+      { "name": "a few walks", "passes": 7, "load": 8, "aside_m": 0.1 },
+      { "name": "daily route", "passes": 45, "load": 60, "aside_m": 0.17 },
+      { "name": "footpath", "passes": 300, "load": 400, "aside_m": 0.27 },
+      { "name": "trodden path", "passes": 1500, "half_m": 0.48, "deep": 1.0, "bank": 0 },
+      { "name": "worn path", "passes": 6000, "half_m": 0.5, "deep": 1.8, "bank": 0 },
+      { "name": "old path", "passes": 20000, "half_m": 0.5, "deep": 2.2, "bank": 0 }
+    ],
+    "shared": 0,
+    "unit_m": 0.01,
+    "dark": 0.72,
+    "tyre_half_m": 0.06,
+    "soft_m": 0.04,
+    "ridge_at_m": 0.13,
+    "ridge_m": 0.05,
+    "streaks": 0.35,
+    "stance_m": 0.12
+  },
+  "layers": {
+    "_slump": "What is left of the ruts' depth when nobody has driven for years.",
+    "slump": 0.45,
+    "cut_load": 0.8,
+    "_cut_load": "How soon passes cut through the dust: this much load goes two thirds of the way.",
+    "cut_most": 0.9,
+    "dust_colour": [0.05, 0.09, 0.13],
+    "_dust_colour": "The wind's dust is this much brighter than the bare ground (red, green, blue).",
+    "soft_light": 0.45,
+    "_soft_light": "The sheet's one soft light, from where the sun stands: at noon the real sun throws no relief.",
+    "relief": 1.0,
+    "dust_grain": 0.1,
+    "crust": 0.72,
+    "crust_m": 0.42
+  },
+  "tiles": {
+    "_about": "The wear is baked into tiles of tile_m where somebody went: pixels across for close in (near_tiles of them, those nearest the camera) and a quarter of that for every one.",
+    "tile_m": 16,
+    "pixels": 128,
+    "near_tiles": 320,
+    "near_m": 300,
+    "most_tiles": 2000,
+    "uploads": 4,
+    "_uploads": "Tiles sent to the card a frame.",
+    "batch": 16
+  },
+  "fresh": {
+    "_about": "The last trips' own tread, on the line each wheel took. It dies away between these sols, sooner in a storm.",
+    "hold_sols": 0.7,
+    "gone_sols": 6,
+    "seen_m": 200,
+    "most_batches": 160,
+    "marks_a_batch": 48,
+    "piece_m": 0.5,
+    "lift_m": 0.03,
+    "sharp_mpx": 0.02,
+    "_sharp_mpx": "Metres a pixel: the tread is all there up to this, and has handed over to the ground's own tone at gone_mpx.",
+    "gone_mpx": 0.14,
+    "strength": 0.9
+  },
   "tread": {
     "tyre_m": 0.34,
     "_tyre_m": "How wide the print is: the rovers' own wheel (Models.Rovers WheelWideM).",
@@ -25,7 +109,6 @@
     "pale": 0.24,
     "_pale": "How much lighter the smooth pressed dust is than the loose ground."
   },
-
   "light": {
     "relief": 1.0,
     "_relief": "How strongly the sun picks out the shape: 1 as deep as it is.",
@@ -33,43 +116,10 @@
     "brightest": 1.55,
     "_brightest": "Against the bare ground beside it. With the sun on the horizon a slope facing it would shine many times brighter."
   },
-
-  "worn": {
-    "fresh_share": 0.7,
-    "_fresh_share": "The share of the ways there from the first day: whoever brought the rovers drove them onto their pads.",
-    "all_after_km": 6,
-    "_all_after_km": "All of them once the vehicle that lives here has driven this far.",
-    "broken_m": 0.55,
-    "_broken_m": "The size of the patches where a print has crumbled away.",
-    "broken": 0.85,
-    "_broken": "How far the prints are gone in those patches: 0 nowhere, 1 all of it."
-  },
-
+  "broken_m": 0.55,
+  "_broken_m": "The size of the patches where a print has crumbled away.",
+  "broken": 0.85,
+  "_broken": "How far the prints are gone in those patches: 0 nowhere, 1 all of it.",
   "lane_dark": 0.05,
-  "_lane_dark": "What is left of the shade and the scuffed ground every building stands in, on these pads and their lanes (1: as round the others). It drew a dark rectangle; the marks show the use instead.",
-  "keep_off_m": 0.5,
-  "_keep_off_m": "No marks this near another building or a rock.",
-  "seen_m": 320,
-  "_seen_m": "Not drawn from further off than this.",
-  "piece_m": 0.5,
-  "lift_m": 0.03,
-
-  "_ways": "The ways the vehicles took, the newest first: it lies on top. In the pad's own frame: straight out from the edge of the bay for straight_m, aside_m to the right of the middle, then round a bend of radius_m (no vehicle turns tighter than 16 m) through turn_deg (left is plus), then straight on for on_m. fade_m: the last metres, where it dies away. Every pad turns the list its own way round and shifts it a little.",
-  "ways": [
-    { "tread": "chevron", "half_gauge_m": 1.07, "aside_m": 0.10, "straight_m": 15, "radius_m": 17, "turn_deg": 78, "on_m": 6, "fade_m": 16, "strength": 1.0 },
-    { "tread": "chevron", "half_gauge_m": 1.07, "aside_m": -0.22, "straight_m": 17, "radius_m": 18, "turn_deg": -64, "on_m": 4, "fade_m": 15, "strength": 1.0 },
-    { "tread": "block", "half_gauge_m": 0.92, "aside_m": 0.05, "straight_m": 20, "radius_m": 22, "turn_deg": 38, "on_m": 8, "fade_m": 14, "strength": 0.95 },
-    { "tread": "chevron", "half_gauge_m": 1.07, "aside_m": 0.34, "straight_m": 13, "radius_m": 24, "turn_deg": -40, "on_m": 6, "fade_m": 14, "strength": 0.9 },
-    { "tread": "chevron", "half_gauge_m": 1.07, "aside_m": -0.42, "straight_m": 23, "radius_m": 17, "turn_deg": 95, "on_m": 0, "fade_m": 18, "strength": 0.9 },
-    { "tread": "block", "half_gauge_m": 1.12, "aside_m": 0.55, "straight_m": 19, "radius_m": 19, "turn_deg": -88, "on_m": 0, "fade_m": 16, "strength": 0.85 },
-    { "tread": "chevron", "half_gauge_m": 1.07, "aside_m": -0.05, "straight_m": 28, "radius_m": 30, "turn_deg": 14, "on_m": 6, "fade_m": 16, "strength": 0.85 },
-    { "tread": "chevron", "half_gauge_m": 1.07, "aside_m": 0.65, "straight_m": 14, "radius_m": 20, "turn_deg": 55, "on_m": 4, "fade_m": 16, "strength": 0.8 },
-    { "tread": "block", "half_gauge_m": 1.00, "aside_m": -0.62, "straight_m": 16, "radius_m": 20, "turn_deg": -30, "on_m": 10, "fade_m": 14, "strength": 0.8 },
-    { "tread": "chevron", "half_gauge_m": 1.07, "aside_m": 0.22, "straight_m": 24, "radius_m": 17, "turn_deg": -100, "on_m": 0, "fade_m": 18, "strength": 0.75 }
-  ],
-  "wander_m": 0.12,
-  "_wander_m": "How far a driver strays from their line on the straight.",
-  "shift_m": 0.15,
-  "bend_share": 0.35,
-  "_shift_m": "How far a pad shifts each way (and by what share it bends it more or less), so no two pads look the same."
+  "_lane_dark": "What is left of the shade and the scuffed ground every building stands in, on these pads and their lanes (1: as round the others). It drew a dark rectangle; the marks show the use instead."
 }

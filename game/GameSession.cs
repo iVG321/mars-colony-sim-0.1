@@ -66,6 +66,7 @@ public partial class GameSession : Node3D
     readonly PowerLines _power = new();
     YardLights _yard = null!;
     TyreMarks _tyres = null!;
+    WearRules _wearRules = null!;
     readonly SiteLayer _siteMarks = new();
     WearLayer? _wear;
     // a survey route being drawn for the picked vehicle: its points (a new list on every change), and the route card's answer for it
@@ -337,7 +338,7 @@ public partial class GameSession : Node3D
         AddChild(_fx);
         AddChild(_pipes);
         AddChild(_power);
-        AddChild(_tyres = new TyreMarks(MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://")), _data));
+        AddChild(_tyres = new TyreMarks(_wearRules = new WearRules(MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://"))), _data));
         AddChild(_yard = new YardLights(MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://")), _data));
         AddChild(_siteMarks);
         _ghost = new Ghost();
@@ -1060,10 +1061,10 @@ public partial class GameSession : Node3D
         _devils.Show(now, s.SolS, s.LocalHour + (now - s.TimeS) / s.SolS * 24, _world.Storm, _world.Night);
         if (s.Scout is { } fog) _scout.Apply(fog, delta);
         // every frame, not only with a new snapshot: a sheet baked on a worker must land while the game is paused too
-        (_wear ??= new WearLayer(_world.Terrain)).Apply(s.Roads);
+        (_wear ??= new WearLayer(_world.Terrain, _host.World, _wearRules, _data)).Draw(s.Worn, _rig.Focus, _rig.ViewDistance);
         _wear.Feet(s.Feet);
         (_base ??= new BaseSheet(_world.Terrain, _tyres.DarkOf)).Apply(s, _buildings);
-        _tyres.Draw(s, _world.Fill);
+        _tyres.Draw(s, now, _world.Fill, _rig.Focus, _rig.ViewDistance);
         FrameTimes.Mark("tracks and ground");
         // the roofs are on until the player takes them off (R), for this game only
         bool roofsOff = _roofsOff && _opening is not { RoofsOn: true };

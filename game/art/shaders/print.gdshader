@@ -1,5 +1,5 @@
 // A boot print: the sole pressed into the dust (free pass 12-22). COLOR.a: how fresh (1 just made, 0 gone). uv.y runs from heel to toe.
-// It darkens the ground under it, as a wheel's track does (track.gdshader), so it is as bright as its spot is: in sun, in shadow, under a
+// It darkens the ground under it, as a wheel's tread does (tyre.gdshader), so it is as bright as its spot is: in sun, in shadow, under a
 // lamp. Each spot darkens once (the stencil, its own number), so a busy yard does not turn black.
 shader_type spatial;
 render_mode unshaded, blend_mul, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
