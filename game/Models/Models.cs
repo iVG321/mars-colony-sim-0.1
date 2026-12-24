@@ -40,6 +40,8 @@ public sealed record ModelPart(Mesh Mesh, Transform3D At, Color? Colour, PartLay
     public bool CutWall { get; init; }
     /// <summary>Set for a room that is cut open where the camera looks in (Models.Room.cs): this one part is all of it, hull and furniture.</summary>
     public CutRoom? Room { get; init; }
+    /// <summary>The floor and furniture of such a room by themselves: drawn only while it is an open building site.</summary>
+    public bool OpenSite { get; init; }
 }
 
 /// <summary>
@@ -84,11 +86,11 @@ public sealed class Model
     internal void AddFurniture(IReadOnlyList<(Mesh Mesh, Transform3D At, Color Colour)> parts) =>
         Parts.Add(new ModelPart(MeshMerge.Build(parts), Transform3D.Identity, null, PartLayer.Floor, 0f));
 
-    internal void AddKitMesh(Mesh mesh, Color accent, bool body, bool roof = false, bool floor = false, bool window = false, bool lamp = false)
+    internal void AddKitMesh(Mesh mesh, Color accent, bool body, bool roof = false, bool floor = false, bool window = false, bool lamp = false, bool openSite = false)
     {
         if (Models.VentsOf.TryGetValue(mesh, out var vents)) Vents.AddRange(vents);
         var layer = lamp ? PartLayer.Lamp : window ? PartLayer.Window : floor ? PartLayer.Floor : roof ? (body ? PartLayer.Roof : PartLayer.RoofTrim) : body ? PartLayer.Body : PartLayer.Trim;
-        Parts.Add(new ModelPart(mesh, Transform3D.Identity, null, layer, 0f, roof));
+        Parts.Add(new ModelPart(mesh, Transform3D.Identity, null, layer, 0f, roof) { OpenSite = openSite });
     }
 
     internal void AddLoose(Mesh mesh, Hinge hinge, PartLayer layer) => Parts.Add(new ModelPart(mesh, hinge.AtRest, null, layer, 0f, layer == PartLayer.Roof) { Moves = hinge });

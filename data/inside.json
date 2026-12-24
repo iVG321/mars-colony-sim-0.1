@@ -1,5 +1,5 @@
 {
-  "_about": "How a room looks with its roof off (view only: no rule reads this). So far the first base (base_t1). The walls that face the camera are cut down to the sill, the others stand; the cut follows the camera as it turns and tilts. Read by game/View/Inside.cs, drawn by the ROOM part of game/art/shaders/parts.gdshader. docs/journal/inside-look.md.",
+  "_about": "How a room looks with its roof off (view only: no rule reads this). The first base (base_t1) and every kind with an entry under rooms. The walls that face the camera are cut down to the sill, the others stand; the cut follows the camera as it turns and tilts. Read by game/View/Inside.cs, drawn by the ROOM part of game/art/shaders/parts.gdshader. docs/journal/inside-look.md.",
   "version": "B",
   "_version": "Which of the two below is drawn. Ivo picks (24 Dec 2026): A, the whole roof stays and only the walls facing us are gone, as in the painting; B, the roof stays along the back and as a frame round the edge.",
   "versions": {
@@ -18,6 +18,10 @@
   "_tall_things_m": "Lockers and racks along a wall that is cut are cut at this height, so they do not hide the room.",
   "lamps": { "colour": [1.0, 0.86, 0.68], "table": 6.0, "lounge": 5.2, "wall": 2.5 },
   "_lamps": "The room's own light (it lights nothing outside): the lamp over the table, the one over the couch, the strip along the back wall.",
+  "rooms": {
+    "_about": "By model name: the rooms that are cut open like the first base; one without an entry keeps its waist-high walls. lamps: two, hung at x (east), z (south) metres from the room's middle, len metres long, how bright (power 0: not there). wall: the strip along the back wall. colour: its light, if not the lamps' above. dust, dust_from_x: how much of the plain comes in on people's boots, and from where along x.",
+    "common_room": { "lamps": [ { "x": 0, "z": 0, "len": 1.2, "power": 6.0 }, { "x": -1.3, "z": -1.3, "len": 0.6, "power": 1.2 } ], "wall": 1.6, "dust_from_x": -2.5, "dust": 0.25 }
+  },
   "bounce": 0.33,
   "_bounce": "The light that has been round the room: what is in the lamps' shadow gets this, less in corners and under furniture.",
   "glow": 1.0,

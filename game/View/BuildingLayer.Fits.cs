@@ -12,8 +12,12 @@ public sealed partial class BuildingLayer
     internal static ShaderMaterial FitMaterial(ModelPart part, Model model, bool site, bool litRoom)
     {
         var m = Material(part, site: site ? SiteOf.Of(model, Vector3.Zero) : null);
-        if (!litRoom || part.Layer != PartLayer.Floor) return m;
-        // it stands in a room with lamps of its own, where no light falls from outside (Models.Room.cs)
+        return litRoom && part.Layer == PartLayer.Floor ? InLitRoom(m) : m;
+    }
+
+    /// <summary>The same for what stands in a room with lamps of its own, where no light falls from outside (Models.Room.cs).</summary>
+    static ShaderMaterial InLitRoom(ShaderMaterial m)
+    {
         if (InLitRooms.TryGetValue(m, out var lit)) return lit;
         lit = (ShaderMaterial)m.Duplicate();
         lit.SetShaderParameter("roomlit", 1f);

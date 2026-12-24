@@ -424,7 +424,7 @@ public static class Stands
         var full = new bool[nx * nz];
         foreach (var part in model.Parts)
         {
-            if (part.InRoof || part.Moves != null || part.Layer is PartLayer.Roof or PartLayer.RoofTrim) continue;
+            if (part.InRoof || part.Moves != null || part.Layer is PartLayer.Roof or PartLayer.RoofTrim || part.Room != null && model.Parts.Any(p => p.OpenSite)) continue;   // the furniture on its own says it better than the room with its hull
             for (int k = 0; k < part.Mesh.GetSurfaceCount(); k++)
             {
                 var arrays = part.Mesh.SurfaceGetArrays(k);

@@ -196,7 +196,7 @@ public sealed partial class UpgradeLayer : Node3D
     }
 
     /// <summary>Is a part of a standing building drawn with its roof on, or (cut) off?</summary>
-    internal static bool Shows(ModelPart part, bool cut) => part.Layer == PartLayer.Floor ? cut : !(cut && (part.InRoof || part.Layer is PartLayer.Roof or PartLayer.RoofTrim));
+    internal static bool Shows(ModelPart part, bool cut) => !part.OpenSite && (part.Layer == PartLayer.Floor ? cut : !(cut && (part.InRoof || part.Layer is PartLayer.Roof or PartLayer.RoofTrim)));
 
     static void Turn(Fitted set, int k, float own)
     {

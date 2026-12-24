@@ -19,6 +19,12 @@ public sealed class Inside
     /// <summary>By lamp: over the table, over the couch, along the back wall.</summary>
     public readonly float[] Lamps;
 
+    /// <summary>What a room's own entry says: where its two lamps hang (x, z, how long they are along x) and how bright they and the strip along its back
+    /// wall are; the colour of its light, where it is not the lamps' of every room.</summary>
+    public sealed record RoomLook(Vector3[] At, float[] Powers, Color? Lamp, Vector2 Dusty);
+    /// <summary>By model name. A kind that has no entry keeps its low walls.</summary>
+    public readonly Dictionary<string, RoomLook> Rooms = new(StringComparer.Ordinal);
+
     Inside(string path, string? version)
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(path));
@@ -36,5 +42,13 @@ public sealed class Inside
         var c = Need(lamps, "colour");
         Lamp = new Color(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle());
         Lamps = [F(lamps, "table"), F(lamps, "lounge"), F(lamps, "wall")];
+        foreach (var room in Need(root, "rooms").EnumerateObject())
+        {
+            if (room.Name.StartsWith('_')) continue;
+            var hung = Need(room.Value, "lamps").EnumerateArray().Select(l => (At: new Vector3(F(l, "x"), F(l, "z"), F(l, "len")), Power: F(l, "power"))).ToArray();
+            if (hung.Length != 2) throw new InvalidDataException($"inside.json: rooms: {room.Name}: two lamps, not {hung.Length} (power 0 for one it does not have)");
+            Color? own = room.Value.TryGetProperty("colour", out var o) ? new Color(o[0].GetSingle(), o[1].GetSingle(), o[2].GetSingle()) : null;
+            Rooms[room.Name] = new RoomLook(hung.Select(l => l.At).ToArray(), [hung[0].Power, hung[1].Power, F(room.Value, "wall")], own, new Vector2(F(room.Value, "dust_from_x"), F(room.Value, "dust")));
+        }
     }
 }
