@@ -26,7 +26,7 @@ Serves "Watch the base grow and your design hum" (SOUL.md). Noticed: the first t
 - Cost, size and the box on the map are Claude's choice (levers).
 - Sim: one change, in `Walk.Spot`: at a bank of more than six ports people walk to its whole width instead of the middle metre. Smaller locks as before.
 - View: `"waiting_room": 1` in the special makes a lock a hall: people wait inside it, and its roof comes off like any room's. LockLayer's changes are
-  small because task/night-lights touches that file too (it adds one method, `Doors`, right before `Build`; so does this branch, `Hang`: keep both).
+  small because task/night-lights touches that file too; the two branches merge without a conflict.
 - Quick seals fit it too.
 - The menu pictures of all three locks now have suits on their ports (LockLayer.Hang).
 

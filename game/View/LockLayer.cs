@@ -130,25 +130,6 @@ public sealed partial class LockLayer : Node3D
         _byArrival = (a, b) => _t1[a] != _t1[b] ? _t1[a].CompareTo(_t1[b]) : a.CompareTo(b);
     }
 
-    /// <summary>For a card's picture: a suit on every port of an airlock that stands by itself (its outer end is the model's west).</summary>
-    public static void Hang(Node3D on, BuildingDef def)
-    {
-        if (Current is not { } me || def.Special is not { Kind: "airlock" } sp) return;
-        int n = (int)sp.Need("suitports");
-        var figure = Models.Models.CrewFigure(suit: true, detail: true);
-        foreach (bool suit in new[] { false, true })
-        {
-            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = suit ? figure : me._ring, InstanceCount = n };
-            for (int k = 0; k < n; k++)
-            {
-                var at = new Vector3(-(float)def.FootprintW / 2 - 0.1f, PortY, (k - (n - 1) / 2f) * Models.Models.PortStep(n, (float)def.FootprintD));
-                mm.SetInstanceTransform(k, new Transform3D(new Basis(Vector3.Up, -Mathf.Pi / 2), suit ? at + new Vector3(-0.22f, -1.08f, 0) : at));
-                mm.SetInstanceCustomData(k, suit ? CrewLayer.HangsEmpty(k * 0.618f % 1) : new Color(0, 1, 0, 0));
-            }
-            on.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = suit ? CrewLayer.Figure(suit: true, detail: true) : BuildingLayer.VertexMaterial() });
-        }
-    }
-
     /// <summary>On a layout change: where each lock, its ports, its suits and its pad are.</summary>
     public void Build(ColonySnapshot s, GameData data)
     {
@@ -551,5 +532,24 @@ public sealed partial class LockLayer : Node3D
             }
         }
         return (x, y);
+    }
+
+    /// <summary>For a card's picture: a suit on every port of an airlock that stands by itself (its outer end is the model's west).</summary>
+    public static void Hang(Node3D on, BuildingDef def)
+    {
+        if (Current is not { } me || def.Special is not { Kind: "airlock" } sp) return;
+        int n = (int)sp.Need("suitports");
+        var figure = Models.Models.CrewFigure(suit: true, detail: true);
+        foreach (bool suit in new[] { false, true })
+        {
+            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = suit ? figure : me._ring, InstanceCount = n };
+            for (int k = 0; k < n; k++)
+            {
+                var at = new Vector3(-(float)def.FootprintW / 2 - 0.1f, PortY, (k - (n - 1) / 2f) * Models.Models.PortStep(n, (float)def.FootprintD));
+                mm.SetInstanceTransform(k, new Transform3D(new Basis(Vector3.Up, -Mathf.Pi / 2), suit ? at + new Vector3(-0.22f, -1.08f, 0) : at));
+                mm.SetInstanceCustomData(k, suit ? CrewLayer.HangsEmpty(k * 0.618f % 1) : new Color(0, 1, 0, 0));
+            }
+            on.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = suit ? CrewLayer.Figure(suit: true, detail: true) : BuildingLayer.VertexMaterial() });
+        }
     }
 }
