@@ -483,7 +483,9 @@ public static partial class Deck
         {
             if (!st.TryGetValue(id, out var x) || x.Capacity <= 0) continue;
             bool full = x.Level >= x.Capacity * 0.995;   // a store eases off just short of full
-            rows.Add(new DeckRow(x.Name, string.Format(Inv, x.Capacity >= 2000 ? "{0:0.0} / {1:0.0} t" : "{0:0} / {1:0} kg", x.Capacity >= 2000 ? x.Level / 1000 : x.Level, x.Capacity >= 2000 ? x.Capacity / 1000 : x.Capacity),
+            string held = double.IsPositiveInfinity(x.Capacity) ? Mass(x.Level)
+                : string.Format(Inv, x.Capacity >= 2000 ? "{0:0.0} / {1:0.0} t" : "{0:0} / {1:0} kg", x.Capacity >= 2000 ? x.Level / 1000 : x.Level, x.Capacity >= 2000 ? x.Capacity / 1000 : x.Capacity);
+            rows.Add(new DeckRow(x.Name, held,
                 full ? Tone.Notice : Tone.Calm, tip + (full ? " (full)" : "")));
         }
         return rows;
