@@ -327,7 +327,14 @@ public static partial class Models
                     else p.Box(thick, tall, length - shy, s * (span / 2 - 0.20f), y, 0, c);
                 }
                 if (View.Inside.Book.Rooms.Count == 0) { Rail(0.62f, 0.10f, 0.31f, ViewStyle.CrewWall(p.Accent)); Rail(0.16f, 0.14f, 0.44f, p.Accent, 0.02f); Rail(0.06f, 0.16f, 0.65f, ViewStyle.HullFrame); }
-                else { Rail(0.22f, 0.10f, 0.11f, ViewStyle.CrewWall(p.Accent)); Rail(0.06f, 0.16f, 0.25f, ViewStyle.HullFrame); }   // as low as the sill of the rooms it runs between
+                else
+                {
+                    // as low as the sill of the rooms it runs between; the rest of it goes with the tube
+                    Rail(0.22f, 0.10f, 0.11f, ViewStyle.CrewWall(p.Accent)); Rail(0.05f, 0.094f, 0.245f, ViewStyle.HullFrame, 0.01f);
+                    p.Layer = KitParts.Layers.Roof;
+                    Rail(0.40f, 0.10f, 0.42f, ViewStyle.CrewWall(p.Accent)); Rail(0.16f, 0.14f, 0.44f, p.Accent, 0.02f); Rail(0.06f, 0.16f, 0.65f, ViewStyle.HullFrame);
+                    p.Layer = KitParts.Layers.Body;
+                }
             }
             p.Layer = KitParts.Layers.Roof;
             PassageTube(p, length, span, alongX);
