@@ -28,6 +28,8 @@
     "habitat_vault": { "lamps": [ { "x": -7.0, "z": 0, "len": 9.0, "power": 8.5 }, { "x": 7.0, "z": 0, "len": 9.0, "power": 8.5 } ], "wall": 4.0, "dust_from_x": -13.8, "dust": 0.4 },
     "habitat_gallery": { "lamps": [ { "x": -8.0, "z": 0, "len": 11.0, "power": 12.0 }, { "x": 8.0, "z": 0, "len": 11.0, "power": 12.0 } ], "wall": 5.0, "dust_from_x": -17.0, "dust": 0.4 },
     "habitat_complex": { "lamps": [ { "x": 0, "z": -8.0, "len": 30.0, "power": 17.0 }, { "x": 0, "z": 8.0, "len": 30.0, "power": 17.0 } ], "wall": 6.0, "dust_from_x": -22.0, "dust": 0.4 },
+    "command_hub_2": { "lamps": [ { "x": -2.7, "z": 0, "len": 0.7, "power": 6.0 }, { "x": 2.4, "z": 0, "len": 1.4, "power": 4.6 } ], "wall": 2.4, "dust_from_x": -5.1, "dust": 0.9 },
+    "command_hub_3": { "lamps": [ { "x": -2.7, "z": 0, "len": 0.7, "power": 6.0 }, { "x": 2.4, "z": 0, "len": 1.4, "power": 4.6 } ], "wall": 2.4, "dust_from_x": -5.1, "dust": 0.9 },
     "common_room": { "lamps": [ { "x": 0, "z": 0, "len": 1.2, "power": 6.0 }, { "x": -1.3, "z": -1.3, "len": 0.6, "power": 1.2 } ], "wall": 2.2, "dust_from_x": -2.5, "dust": 0.25 },
     "wash_booth": { "lamps": [ { "x": 0, "z": 0.2, "len": 0.8, "power": 4.2 }, { "x": 0, "z": -0.8, "len": 1.6, "power": 1.6 } ], "wall": 1.0, "colour": [1.0, 0.91, 0.79], "dust_from_x": -1.5, "dust": 0.1 },
     "gym_room": { "lamps": [ { "x": -0.9, "z": 0, "len": 0.9, "power": 3.8 }, { "x": 0.9, "z": 0, "len": 0.9, "power": 3.8 } ], "wall": 1.6, "dust_from_x": -2.0, "dust": 0.2 },

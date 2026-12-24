@@ -107,7 +107,7 @@ public static partial class Models
             p.Box(sx, hgt * 0.45f, sz, x, hgt * 0.225f, z, HullLook.Earthy(SoilDeep));
             p.Box(sx, hgt * 0.4f, sz, x, hgt * 0.65f, z, HullLook.Earthy(SoilCap));
             p.Box(sx, hgt * 0.15f, sz, x, hgt * 0.925f, z, HullLook.Earthy(SoilLight));
-            p.Box(alongX ? sx : sz, 0.06f, alongX ? sz : sx, x, hgt + 0.03f, z, p.Accent, alongX ? default : new Vector3(0, 90, 0));
+            if (p.Look == null) p.Box(alongX ? sx : sz, 0.06f, alongX ? sz : sx, x, hgt + 0.03f, z, p.Accent, alongX ? default : new Vector3(0, 90, 0));
         }
         foreach (float s in Sides)
             if ((open & (s < 0 ? 1 : 2)) != 0)   // a way through to what is docked at this side
@@ -194,7 +194,7 @@ public static partial class Models
         p.Layer = KitParts.Layers.Body;
         // under the soil a vault: its walls straight to over head height, a lining well below the crown
         bool deep = cover >= 4; float edge = deep ? SectionM(cover) + 0.35f : 2.0f, cap = deep ? edge + 1.3f : 3.0f + Mathf.Min(0.6f, Mathf.Min(w, d) * 0.03f);
-        CutOpen(p, new CutSpec(w / 2, d / 2, 0.66f, deep ? 1.9f : 1.7f, cap, Mathf.Min(2.4f, Mathf.Min(w, d) / 2), CutShape.Barrel) { AlongZ = d > w, Into = 0.62f, IntoTop = 0.5f, Soil = true, Toe = deep ? 1.7f : 1.1f, Deck = new Color(0.50f, 0.48f, 0.46f) },
+        CutOpen(p, new CutSpec(w / 2, d / 2, 0.66f, deep ? 1.9f : 1.7f, cap, Mathf.Min(2.4f, Mathf.Min(w, d) / 2), CutShape.Barrel) { AlongZ = d > w, Into = 0.62f, IntoTop = 0.5f, Soil = true, Toe = deep ? 1.4f : 0.8f, Deck = new Color(0.50f, 0.48f, 0.46f) },
             (on, _) => BuriedDress(on, w - 1.24f, d - 1.24f, seats));
     }
 

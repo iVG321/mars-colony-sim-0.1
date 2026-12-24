@@ -73,7 +73,7 @@ public static partial class Models
         {
             string key = $"{tier}|{accent.ToHtml()}";
             if (!H1Cut.TryGetValue(key, out var cut))
-                H1Cut[key] = cut = CutQuarters(look, accent, m.Parts.Take(hull).Where(q => q.InRoof && q.At.Origin.X > shellStart && q.Mesh is not BoxMesh { Size.X: 0.9f }), made.Parts, furniture, beds, floorY + 0.005f, (shellStart + half) / 2, shell / 2, r, y);
+                H1Cut[key] = cut = CutQuarters(look, accent, m.Parts.Take(hull).Where(q => q.InRoof && q.At.Origin.X > shellStart && q.At.Origin.X < half - 0.001f && q.At.Origin.Y > 1), made.Parts, furniture, beds, floorY + 0.005f, (shellStart + half) / 2, shell / 2, r, y);
             m.Parts.Add(new ModelPart(cut.Mesh, Transform3D.Identity, null, PartLayer.Floor, 0f) { Room = cut.Room });
             m.AddKitMesh(MeshMerge.Build([.. furniture, (new BoxMesh { Size = new Vector3(shell - 0.02f, 0.12f, 2 * r - 0.3f) }, new Transform3D(Basis.Identity, new Vector3(shellStart + shell / 2, floorY - 0.06f, 0)), ViewStyle.CutDeck)]), accent, body: true, floor: true, openSite: true);
             return m;
