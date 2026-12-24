@@ -372,7 +372,7 @@ public sealed partial class Colony
     /// <summary>Compiles the model for a new layout and carries every piece of state across by key: stores and generators by their
     /// building's id and place among its parts, buildings and airlocks by id, vents by label, the colonists' places by building id.
     /// A store that disappears must be empty by now (the order that removed it moved its contents), else the ledger would break.</summary>
-    void Relayout(List<LayoutEntry> layout, List<string>? newRooms = null)
+    void Relayout(List<LayoutEntry> layout, List<string>? newRooms = null, double newPacks = double.NaN)
     {
         var old = M;
         var m = new Model(old.Data, _sites, layout, old.VentLabels, _oldPads, _upAll);
@@ -394,11 +394,12 @@ public sealed partial class Colony
             level[i] = m.SCap[i];
         }
         // a battery built during play stands up holding the charge it shipped with: energy that came with the kit, so the energy
-        // ledger's starting store grows by it (an empty bank joined to the net dropped the battery's share under the industry floor)
+        // ledger's starting store grows by it (an empty bank joined to the net dropped the battery's share under the industry floor).
+        // newPacks: the share the packs of an older save come with instead (Save.cs)
         for (int i = 0; i < m.StoreCount; i++)
         {
             if (m.ResKind[m.SRes[i]] != ResourceKind.Energy || sOld.ContainsKey(m.SKey[i])) continue;
-            double charge = m.Spine.BatteryArrivalCharge * m.SCap[i];
+            double charge = (double.IsNaN(newPacks) ? m.SArrives[i] : newPacks) * m.SCap[i];
             level[i] = charge; _stored0 += charge;
         }
 

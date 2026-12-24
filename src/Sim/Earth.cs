@@ -453,6 +453,9 @@ public sealed partial class Colony
         return false;
     }
 
+    /// <summary>How many buildings a goal asks for: the scenario's own number, or the goal's.</summary>
+    int GoalCount(GoalDef d) => (int)_sites.GoalCounts.GetValueOrDefault(d.Id, d.Count);
+
     void CheckGoals(double t)
     {
         var m = M;
@@ -467,7 +470,7 @@ public sealed partial class Colony
             var d = goals[g];
             bool met;
             if (d.Built != null)
-                met = StandingOf(d.Built) >= d.Count;
+                met = StandingOf(d.Built) >= GoalCount(d);
             else if (d.Made != null) { int r = Array.IndexOf(m.ResId, d.Made); met = r >= 0 && _made[r] >= d.Kg; }
             else if (d.Found != null) met = Found(d.Found);
             else if (d.Sites > 0) met = SitesHome() >= d.Sites;
@@ -513,7 +516,7 @@ public sealed partial class Colony
             double have, need; string unit;
             if (d.Built != null)
             {
-                have = StandingOf(d.Built); need = d.Count; unit = "";
+                have = StandingOf(d.Built); need = GoalCount(d); unit = "";
             }
             else if (d.Made != null) { int r = Array.IndexOf(m.ResId, d.Made); have = r >= 0 ? _made[r] : 0; need = d.Kg; unit = "kg"; }
             else if (d.Found != null) { have = Found(d.Found) ? 1 : 0; need = 1; unit = "found"; }

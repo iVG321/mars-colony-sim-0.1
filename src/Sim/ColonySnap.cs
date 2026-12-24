@@ -290,10 +290,10 @@ public sealed partial class Colony
             MsEarned = _msIn, MsSpent = _msOut, MsHeld = MsNow(), MsError = MsError(),
         };
 
-        var (homeNightW, nightH) = HomeNights();
+        var (homeNightW, nightWallW, nightMadeW, nightH) = HomeNights();
         return new ColonySnapshot
         {
-            Upgrades = m.UpgradesAll, HomeNightW = homeNightW, NightH = nightH,
+            Upgrades = m.UpgradesAll, HomeNightW = homeNightW, NightH = nightH, NightWallW = nightWallW, NightMadeW = nightMadeW, PowerDraws = PowerDraws(), PowerCutSince = CutSinceSol(),
             Log = LogSnapshot(), LastStorm = StormReportSnapshot(), WaterStandard = Plan.StandardOf("water"), FoodStandard = Plan.StandardOf("food"), TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour, DoseLimitMsv = m.DoseLimitMsv,
             Bands = m.Spine.Bands,
             Buildings = buildings, Ground = _sites.Ground, OldPads = _oldPads.Length == 0 ? Array.Empty<LevelPad>() : _oldPads.Chunk(5).Select(p => new LevelPad(p[0], p[1], p[2], p[3], p[4])).ToArray(), Scout = ScoutPicture(), Vehicles = VehicleSnaps(), Sites = ExpeditionSnaps(), Roads = Roads(), Feet = Feet(), Tracks = TracksPicture(), Cuts = cuts, Stores = stores, Air = air,
@@ -542,22 +542,26 @@ public sealed partial class Colony
 
     /// <summary>What one more empty home of each kind draws through a night (W): its walls at the comfort floor against the mean cold of the
     /// hours without sun, and how many hours those are.</summary>
-    (Dictionary<string, double> W, double NightH) HomeNights()
+    (Dictionary<string, double> W, Dictionary<string, double> Walls, Dictionary<string, double> Made, double NightH) HomeNights()
     {
         var m = M; var d = m.Data;
-        double sols = _time / m.SolS, ls = Rates.Ls(d, sols), cold = 0; int dark = 0;
+        double sols = _time / m.SolS, ls = Rates.Ls(d, sols), cold = 0; int dark = 0; var hours = new List<int>();
         for (int h = 0; h < 24; h++)
         {
             if (Solar.CosZenith(d.Law("latitude"), ls, d.Law("obliquity"), h + 0.5) > 0) continue;
-            cold += Rates.OutsideK(d, sols, h + 0.5); dark++;
+            cold += Rates.OutsideK(d, sols, h + 0.5); dark++; hours.Add(h);
         }
-        var w = new Dictionary<string, double>(StringComparer.Ordinal);
-        if (dark == 0) return (w, 0);
+        var w = new Dictionary<string, double>(StringComparer.Ordinal); var walls = new Dictionary<string, double>(StringComparer.Ordinal);
+        var made = NightMadeW(hours);
+        if (dark == 0) return (w, walls, made, 0);
         cold /= dark;
         foreach (var def in m.Data.Buildings.Values)
-            if (def.IsHome && def.Parts.FirstOrDefault(p => p.Type == PartType.Heat) is { } heat)
-                w[def.Id] = Math.Max(0, Rates.WallUA(d, def, heat) * (m.Spine.Heat.ComfortFloorK - Rates.WallsSeeK(cold, m.GroundMeanK, Rates.CoverDamping(d, Rates.CoverM(def)))));
-        return (w, dark);
+            if (def.Parts.FirstOrDefault(p => p.Type == PartType.Heat) is { } heat && heat.Get("wall_m2", 0) > 0)
+            {
+                walls[def.Id] = Math.Max(0, Rates.WallUA(d, def, heat) * (m.Spine.Heat.ComfortFloorK - Rates.WallsSeeK(cold, m.GroundMeanK, Rates.CoverDamping(d, Rates.CoverM(def)))));
+                if (def.IsHome) w[def.Id] = walls[def.Id];
+            }
+        return (w, walls, made, dark);
     }
 
     /// <summary>For a what-if forecast on a copy only: switch a building off (as the player's Switch off), to see what its loss leads to.</summary>
