@@ -11,6 +11,14 @@ Target: `docs/art-target/ground-wear-seven-stages.png`. Pictures: `docs/shots/re
 - The view bakes the spots into 32 m tiles off the main thread (`game/View/WearBake.cs`, `WearLayer.cs`), read by `ground.gdshader`. Only where somebody went. The last trips' tread lies on top (`TyreMarks.cs`), boot prints too (`PrintLayer.cs`).
 - Numbers: `data/vehicles.json` (`look_`, `dust_`: what the ground remembers) and `data/marks.json` (how it is drawn).
 
+## The second pass (24 Dec, evening)
+- Paths have rules of their own (`boots` in `data/marks.json`: width, tone, depth, prints, scuff by stage) and a picture of their own for the tiles near the camera, so `ground.gdshader` cuts their edge ragged close in. No banks anywhere, also not under a storm's dust.
+- The lasting single prints are laid by `WearBake.Prints` and drawn with `PrintLayer`'s material. They must hang under PrintLayer: the ground's own node stands 2 km off.
+- Stones and gravel go as a whole where the ground is worn (`worn_at`, `pebble.gdshader`).
+- Pressed ground has its own grain, lit by the soft light (`crumbs`). It must be taken about its mean where it goes into the height: a step at the edge draws black dots there.
+- Lanes end within `edge_m`; the old bell-shaped tail made every road's edge a smear.
+- Old haul road and old path: whole plates of crust, dust over the rims (`crust_m`, `path_crust_m`).
+
 ## Choices made without Ivo
 - "Several vehicles share it" is three different vehicles. A route of fewer stops at the road.
 - The save format stays 37. The new fields are optional, so older saves load and get their ways from the tracks and cells they have. A save made by this build is not promised to open in an older build.
@@ -21,9 +29,9 @@ Target: `docs/art-target/ground-wear-seven-stages.png`. Pictures: `docs/shots/re
 
 ## Costs
 - 1,000 people: 0.29 ms a tick, main 0.20 (three alternating runs, on the sim's thread). It was 0.60 before the search got a packed index: measure `--bench 1500` on `dev_1000crew` after touching `WearLook`.
-- Frame times (`--frame-times fair`, 1,000 people, 1920x1080, no vehicles in that colony), branch against main: 150 m 5.6 / 5.8 ms, 500 m 7.8 / 8.3 ms, 1,200 m 7.4 / 8.1 ms. Not measured with many vehicles driving.
+- Frame times after the second pass (1,000 people, 1920x1080, no vehicles in that colony, ms a frame, middle of 3 to 7 rounds), main / first pass / second pass: 150 m 5.8 / 5.7 / 6.2, 500 m 8.4 / 7.8 (measured earlier) / 8.5, 1,200 m 8.0 / 7.4 / 8.2; close in on a driven route (30 m) 3.3 / - / 3.3. **So the second pass is 2 to 7% slower than main, and the brief wants it no slower.** Not solved: cutting the crumbs' slope, the path block, the stones' look-up and the cracks' slope out of the shader, one by one and all together, won nothing at 1,200 m. Try next: the first pass's `ground.gdshader` on today's code, on a PC with nothing else running (another game was on when that was tried, so those numbers do not count). Not measured with many vehicles driving.
 
 ## Known
 - A single pass is only faint from 900 m.
-- The outpost bot (`dev_outpost --outpost`) lets its crew run out of air on sol 186, so real pictures stop before that; sol 300 and later have made-up counts.
+- The outpost bot (`dev_outpost --outpost --seed 7`) lets its crew run out of air on sol 186 (plain main at 7bda126 does the same: 32 deaths of hypoxia, the first at sol 186.42), so real pictures stop before that; sol 300 and later have made-up counts.
 - Godot prints an AccessViolation when it quits after a screenshot now and then. Main does too.

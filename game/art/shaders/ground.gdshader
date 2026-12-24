@@ -422,7 +422,7 @@ void fragment() {
                         float k = smoothstep(0.35, 0.9, wear_dust);
                         // boots only scuff it aside: no wall of dust stands beside a path
                         float feet = smoothstep(0.02, 0.2, b_in);
-                        worn_slope = mix(worn_slope, soft * mix(3.0, 1.3, feet), dust * k) - vec2(dx.b, dy.b) * mix(0.03, 0.006, feet) * per * k;
+                        worn_slope = mix(worn_slope, soft * mix(3.0, 2.3, feet), dust * k) - vec2(dx.b, dy.b) * mix(0.03, 0.013, feet) * per * k;
                     }
                     worn_slope *= relief * min(1.0, 0.3 / max(length(worn_slope), 1e-4)) * mix(1.0, 0.55, smoothstep(0.02, 0.10, mpx));   // no edge in dust stands steeper
                 }
