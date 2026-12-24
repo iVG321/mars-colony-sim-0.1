@@ -38,4 +38,11 @@ Ivo: "Can you keep the flat rectangular rubber button look from the original mor
 - Clicks filmed at 60 frames a second, ordinary and fast: no jump, the light travels, the metal stays still.
 - Pictures, clips and the three clunks: `docs/shots/build-keys/`. `key_b` is the one in the game; change it in `data/sounds.json`.
 
-Open: at 1280 wide a long lab job name is cut with dots. While a lab job runs, the hint gives up its place at 1280 and 1600 wide. Interface scale other than 100% not tried. Frame times not measured.
+## Review (24 Dec)
+- With the interface scaled up in a small window (125% at 1280x720, 150% at 1600x900) the one height filled the whole screen. It now stops at 45% of the window (`ConsoleDeck.Relayout`) and the rest scrolls. Sizes at 100% did not change.
+- There the keys squeeze too (`KeyRow.Lay`): signs go first, then the letters shrink; the goals and lab keys stand aside when they would cover a tab.
+- Hints and the gold "still selected" key no longer cut their words at 1280 with the lab key beside them. The whole gold sentence is in the hover.
+- `wheel:` in a --press script lets the wheel go again; before, no click after it arrived.
+- Console refresh with 1,000 people: no slower than main.
+
+Open: at 1280 wide a long lab job name is cut with dots. While a lab job runs, the hint gives up its place at 1280 and 1600 wide. Three scripted runs on a cloud machine crashed while closing, after the last picture; it could not be repeated on purpose.

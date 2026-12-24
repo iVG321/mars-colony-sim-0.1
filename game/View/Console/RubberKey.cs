@@ -59,7 +59,8 @@ public sealed partial class RubberKey : Button
     /// <summary>The word is in <see cref="Print"/> too, not only what stands beside or under it.</summary>
     public bool PrintWord { get; set; }
     public int FontPx { get; set; } = 14;
-    public float SignPx { get; set; } = 18;
+    public float SignPx { get; set; } = 18;     // 0: no room for one
+    bool HasSign => Sign != null && SignPx > 0;
     /// <summary>From the word's sign to the word, and from the word to its count.</summary>
     public float Space { get; set; } = 7;
     /// <summary>How bright the lamp burns now, over 1 in its flash; the strip round the key asks to light its metal.</summary>
@@ -94,7 +95,7 @@ public sealed partial class RubberKey : Button
     }
 
     /// <summary>What it needs beside the rubber's own edges to show all it says.</summary>
-    public float Inner => (Sign != null ? SignPx + Space : 0) + Mathf.Max(MetalPaint.Width(MetalPaint.Bold, Word, FontPx), Under == null ? 0 : MetalPaint.Width(MetalPaint.Bold, Under, FontPx - 1)) + (Count != null ? Space + 2 + CountW : 0);
+    public float Inner => (HasSign ? SignPx + Space : 0) + Mathf.Max(MetalPaint.Width(MetalPaint.Bold, Word, FontPx), Under == null ? 0 : MetalPaint.Width(MetalPaint.Bold, Under, FontPx - 1)) + (Count != null ? Space + 2 + CountW : 0);
     float CountW => MetalPaint.Width(MetalPaint.Bold, Count!, FontPx);
 
     /// <summary>Down for good, or let up again. <paramref name="heard"/>: the player did this, so it thunks.</summary>
@@ -200,9 +201,9 @@ public sealed partial class RubberKey : Button
         if (PrintWord && Print is { } all) rest = all.Lerp(Colors.White, 0.25f * h);
         if (Disabled) rest = rest with { A = 0.45f };
         float x = Mathf.Round((well.Size.X - Inner) / 2);
-        if (Sign != null)
+        if (HasSign)
         {
-            Signs.Draw(this, Sign, new Vector2(x, SignTop(mid)), SignPx, (Print is { } p ? p.Lerp(Colors.White, 0.2f * h) : rest).Lerp(lit, on));
+            Signs.Draw(this, Sign!, new Vector2(x, SignTop(mid)), SignPx, (Print is { } p ? p.Lerp(Colors.White, 0.2f * h) : rest).Lerp(lit, on));
             x += SignPx + Space;
         }
         if (Under != null)

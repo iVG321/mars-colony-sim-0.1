@@ -146,7 +146,6 @@ public sealed partial class KeyRow : MetalStrip
     readonly List<RubberKey> _keys = new();
     IReadOnlyList<KeyFace> _faces = Array.Empty<KeyFace>();
     string? _held;
-    RowLook _look = new(52, 5, 4, 15, 21, 11, 8);
 
     /// <summary>Where the last key's metal ends.</summary>
     public float KeysEnd { get; private set; }
@@ -177,18 +176,28 @@ public sealed partial class KeyRow : MetalStrip
         for (int i = 0; i < _faces.Count; i++) _keys[i].Latch(_faces[i].Id == id, heard);
     }
 
-    /// <summary>Lays the keys out from the left, squeezing the rubber beside the words if they would pass <paramref name="most"/>; returns the width taken.
-    /// <paramref name="more"/>: the wells of whatever else stands in the strip, right of the keys.</summary>
-    public float Lay(RowLook look, float most, IEnumerable<Rect2>? more = null)
+    /// <summary>Lays the keys out from the left, squeezing them if they would pass <paramref name="most"/>: the rubber beside the words, then the signs go, then the letters shrink; returns the width taken.
+    /// <paramref name="more"/>: the wells of whatever else stands in the strip, right of the keys. <paramref name="shrink"/> off: only the rubber gives way.</summary>
+    public float Lay(RowLook look, float most, IEnumerable<Rect2>? more = null, bool shrink = true)
     {
-        (_look, Rail, Frame) = (look, look.Rail, look.Frame);
-        float inner = 0;
-        for (int i = 0; i < _faces.Count; i++)
+        (Rail, Frame) = (look.Rail, look.Frame);
+        float metal = 2 * Cap + _faces.Count * (2 * look.Frame + 1), inner = Fit(look.Font, look.Sign);
+        // no room even with the least rubber beside the words: the signs go first, then the letters shrink
+        bool Over(float side) => metal + inner + 2 * side * _faces.Count > most;
+        bool tight = shrink && Over(5);
+        if (tight) inner = Fit(look.Font, 0);
+        for (int font = look.Font - 1; tight && font >= 9 && Over(3); font--) inner = Fit(font, 0);
+        float pad = Mathf.Clamp(Mathf.Floor((most - metal - inner) / (2 * Math.Max(1, _faces.Count))), tight ? 3 : 5, look.Pad), x = Cap;
+        float Fit(int font, float sign)
         {
-            (_keys[i].FontPx, _keys[i].SignPx, _keys[i].Space) = (look.Font, look.Sign, look.Space);
-            inner += Mathf.Ceil(_keys[i].Inner);
+            float sum = 0;
+            foreach (var k in _keys.Take(_faces.Count))
+            {
+                (k.FontPx, k.SignPx, k.Space) = (font, sign, look.Space);
+                sum += Mathf.Ceil(k.Inner);
+            }
+            return sum;
         }
-        float metal = 2 * Cap + _faces.Count * (2 * look.Frame + 1), pad = Mathf.Clamp(Mathf.Floor((most - metal - inner) / (2 * Math.Max(1, _faces.Count))), 5, look.Pad), x = Cap;
         for (int i = 0; i < _faces.Count; i++)
         {
             float w = Mathf.Ceil(_keys[i].Inner) + 2 * pad;

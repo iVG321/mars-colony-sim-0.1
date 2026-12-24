@@ -95,7 +95,8 @@ public sealed partial class ConsoleDeck : Control
         _rightW = 3 * keyW + 2 * 4 + 26;
         _leftW = Mathf.Round(shoulderH * (small ? 1.2f : 1.32f));
         float cx = _leftW + 6, cw = view.X - _leftW - _rightW - 12;
-        DeckH = Mathf.Max(baseH, BodyY + DeckBody.HighFor(cw - 20) + Foot);
+        // a small window with the interface scaled up has no room for all of that: there the map keeps its half, and the console scrolls
+        DeckH = Mathf.Max(baseH, Mathf.Min(BodyY + DeckBody.HighFor(cw - 20) + Foot, Mathf.Round(view.Y * 0.45f)));
         AnchorLeft = 0; AnchorRight = 1; AnchorTop = 1; AnchorBottom = 1;
         OffsetLeft = 0; OffsetRight = 0; OffsetTop = -DeckH; OffsetBottom = 0;
         _leftShoulder.Position = new Vector2(0, DeckH - baseH - Rise);

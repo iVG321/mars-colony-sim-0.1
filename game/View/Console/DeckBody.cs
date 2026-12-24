@@ -124,8 +124,13 @@ public sealed partial class DeckBody : Control
         }
         foreach (var k in new[] { _goals, _lab, _back }) k.FontPx = look.Font - 2;
         _lab.Visible = false;
-        Put(_goals, Mathf.Max(Mathf.Ceil(_goals.Inner), MetalPaint.Width(MetalPaint.Bold, "GOALS 00 OF 00", look.Font - 2)) + 2 * look.Pad);
-        if (_labSaid.Length > 0) Put(_lab, Mathf.Clamp(Mathf.Ceil(_lab.Inner) + 2 * look.Pad, 56, Small ? 120 : 190));
+        float goals = Mathf.Max(Mathf.Ceil(_goals.Inner), MetalPaint.Width(MetalPaint.Bold, "GOALS 00 OF 00", look.Font - 2)) + 2 * look.Pad;
+        // a small window with the interface scaled up: the tabs come first, what stands beside them only where there is room
+        _goals.Visible = false;
+        bool Room(float width) => right - width - 2 * look.Frame >= tabs - _tabs.Cap;
+        if (Room(goals)) Put(_goals, goals);
+        float lab = Mathf.Clamp(Mathf.Ceil(_lab.Inner) + 2 * look.Pad, 56, Small ? 120 : 190);
+        if (_labSaid.Length > 0 && Room(lab)) Put(_lab, lab);
         // the display takes what is left, whatever it says, so nothing beside it moves when the words change
         float left = Mathf.Min(360, right - tabs + _tabs.Cap - 2 * look.Frame - (Small ? 1 : 12));
         bool room = left >= 100;
@@ -201,9 +206,9 @@ public sealed partial class DeckBody : Control
             "earth" => "Click buys. On the next launch, right click takes one off.",
             "build" => placing != null ? "" : "Click one, then click the ground. The crew do the rest.",
             "power" => "Click a building for its card: there it moves up or down.",
-            "workers" => "Set how many work where. The colony picks who, and they stay.",
-            "log" => "What happened here, newest first. A line with a photo opens it.",
-            "jobs" => "Click a word to change it. Click a heading to change everyone.",
+            "workers" => "Set how many work where. The colony picks who.",
+            "log" => "Newest first. A line with a photo opens it.",
+            "jobs" => "Click a word to change it, a heading for everyone.",
             _ => "Hover the numbers up top for more.",
         });
         if (_tab == "build") _build.Show(build, placing);
@@ -239,7 +244,10 @@ public sealed partial class DeckBody : Control
     {
         if (!_hintGold) { _hint.Say(_hintText); return; }
         // a whole sentence on a key: over two lines
-        var lines = MetalPaint.Wrap(MetalPaint.Bold, _hintText, _back.FontPx - 1, Mathf.Max(40, _back.Size.X - 14), 2);
+        float room = Mathf.Max(40, _back.Size.X - 14);
+        IReadOnlyList<string> lines = MetalPaint.Wrap(MetalPaint.Bold, _hintText, _back.FontPx, room, 9);
+        if (lines.Count > 2 && _hintText.IndexOf(" still selected", StringComparison.Ordinal) is > 0 and var at)     // too long: what is picked and what a click does; all of it is in the hover
+            lines = new[] { _hintText[..at] + " selected", "Click for the card" };
         var gold = new Color(1f, 0.82f, 0.28f);
         _back.Show(lines.Count > 0 ? lines[0] : "", null, null, gold, gold, MetalPaint.Tip(_hintText), lines.Count > 1 ? lines[1] : null);
     }
@@ -483,9 +491,6 @@ public sealed partial class SelectionHead : Control
             AddChild(b);
         }
     }
-
-    /// <summary>The height for the name, what it is, its state and this many levers.</summary>
-    public float WantFor(int levers) => (Small ? 60 : 66) + (Math.Min(levers, LeverPool) + 1) / 2 * ((Small ? 21 : 23) + 3) + 2;
 
     public void Show(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> levers, Texture2D? face = null)
     {

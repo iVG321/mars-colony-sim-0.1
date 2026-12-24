@@ -190,7 +190,8 @@ public sealed partial class BuildMenu : Control
             _tabs.Show(_groups.Select(g => new KeyFace(g.Group, (g.Group == ReadyGroup ? "Ready now" : g.Group).ToUpperInvariant(), g.Group, g.Ready.ToString(), Swatch(g.Group), Swatch(g.Group),
                 g.Group == ReadyGroup ? "Everything whose kit and materials are here now" : $"{Capital(g.Group)}: {g.Ready} of {g.Total} can go up now")).ToList());
             _tabs.Hold(_group, false);
-            float wide = _tabs.Lay(look, GridW);
+            float wide = _tabs.Lay(look, GridW, shrink: false);
+            if (wide > GridW) wide = _tabs.Lay(look, Size.X);     // no room beside the detail pane: over the whole width, and the pane starts below
             _tabs.Size = new Vector2(wide, look.High);
             _paneTop = wide > GridW ? Top : 0;
         }

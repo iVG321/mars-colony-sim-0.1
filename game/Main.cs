@@ -326,7 +326,8 @@ public partial class Main : Node3D
             int n = int.Parse(want[0], Inv);
             var at = want.Length == 3 ? new Vector2(float.Parse(want[1], Inv), float.Parse(want[2], Inv)) : GetViewport().GetVisibleRect().Size / 2;
             for (int i = 0; i < Math.Abs(n); i++)
-                Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, Pressed = true, Factor = 1 });
+                foreach (bool down in new[] { true, false })     // let go again, as a real wheel does: else the console keeps the mouse and takes no more clicks
+                    Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, Pressed = down, Factor = 1 });
             GD.Print($"press: {step}");
             return;
         }
