@@ -40,3 +40,6 @@ the middle view first. If it is slower: `reach_m` and `per_m2` of chips and ston
 - No boxwork ridges standing up: the slabs are flat, as asked; height is only drawn, up to 5 cm.
 - Under a long low shadow, or right at the camera, the chips are plainly low-poly, as the big rocks are.
 - Cobbles and slabs are a look only: people and rovers walk through them.
+
+## Checked
+`tools/gate.ps1`: passes; both starts reach sol 300 with 0 deaths, build check and save check fine. `dev_1000crew` opens and draws without errors.
