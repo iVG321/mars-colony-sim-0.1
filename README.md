@@ -49,12 +49,13 @@ colonists on copied sites, to check the tick budget.
   (a new warning or critical row in Needs you drops 5x and 10x to 1x; on by default), volume (a placeholder: no sounds yet).
 
 The screen is the mission control console from the old game: a top strip of real amounts with their forecast clocks, and a metal
-console along the bottom (minimap, HALE-9's line, the selection card or the Colony / Needs you / Power / Goals tabs, the hotkey grid).
+console along the bottom (minimap, the selection card or the Colony / Power / Goals / Earth tabs, the hotkey grid). Top right is HALE-9's one card:
+the worst trouble, else the current goal with its pay, else one calm line, with the button that does it; N opens the rest of his list under it.
 Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a snapshot.
 
 - Speed: the keycaps top left, or Space (pause) and 1-4 (1x, 2x, 5x, 10x: `speeds` in data/clock.json). 1x is 90 game seconds a real second and the small hours (00:00 to 06:00) run twice as fast on top of the picked speed, eased in and out (a moon and
   "2×" under the time): a sol lasts about 14.4 minutes at 1x. All of it is in `data/clock.json`; an alarm that slows the game holds the faster night off.
-- **Tech map** (K, or the LAB chip on HALE-9's line, which shows the lab's job and its time left): the nodes of `data/tech.json`, lit
+- **Tech map** (K, or the LAB chip at the right of the tabs, which shows the lab's job and its time left): the nodes of `data/tech.json`, lit
   (amber, from Earth), open (teal), researched (green), dark (dim); click a node for its buildings, its research and the Research button;
   the experiments with Start. Build menu chips the map still holds back are dim with "needs X lit" / "needs X researched"; a click opens
   the map on that node. The science lab runs one job at a time; experiments burn clean water (never under the floor) and pay points, as
@@ -72,7 +73,7 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
   solver still decides what the job gets. I: go inside and rest. F: the camera follows them. J: the Jobs tab, every colonist's level for
   build, haul, operate, repair and dig (1 first, 2 normal, 3 last, – never; click steps, right click steps back, a column's head steps the
   whole column).
-- Nothing selected: C Colony (power, air, stores, crew), N Needs you (most urgent first; a click goes to the building; each row lights its number in the strip; "Battery at the homes floor 02:10: cuts ..." before a floor is hit), Power (the bands top first, each with its battery floor from spine.json, the forecast's first hit of it and whom it cuts, the buildings drawing in it; a click opens the building's card for Band up / down), G Goals (what Earth pays for, each goal's progress, the Mission Support account), L Earth (the next launch's manifest and the fleet).
+- Nothing selected: C Colony (power, air, stores, crew), N HALE-9's list on his card (most urgent first; a click goes to the building, or to the people it is about one after another; each row lights its number in the strip; "Battery at the homes floor 02:10: cuts ..." before a floor is hit), Power (the bands top first, each with its battery floor from spine.json, the forecast's first hit of it and whom it cuts, the buildings drawing in it; a click opens the building's card for Band up / down), G Goals (what Earth pays for, each goal's progress, the Mission Support account), L Earth (the next launch's manifest and the fleet).
 - Overlays: P power (what each building makes or draws), O air (each room's temperature, O2 and CO2). F1 lists every key.
 - **Vehicles** (`data/vehicles.json`): the scout rover starts on its charging pad. Click it: its card shows battery, driver and reach.
   T draws a survey route (click or drag points out from the base; the card shows distance, hours, battery left and back by dark, the

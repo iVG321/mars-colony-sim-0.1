@@ -110,6 +110,9 @@ public sealed partial class HaleCard : Control
         string key = $"{Deck.CardLine(c)}|{c.Bar:0.000}|{t}|{ListOpen}|{w}|{fs}|{_top}|{_bottom}|{_whoSeen}|{c.BuildingId}" + (ListOpen ? "|" + string.Join("|", _rest.Select(n => n.Title + n.Detail + n.Press + n.Under.Count)) : "");
         if (key == _was) return;
         _was = key;
+        // the card says the first of it; the whole reason is in its hover
+        string whole = t == null && c.From?.Detail is { } d && d.Length > c.Why.Length ? d : "";
+        TooltipText = whole.Length > 0 ? string.Join("\n", MetalPaint.Wrap(MetalPaint.Face, whole, 14, 420, 12)) : "";
         _tone = t != null ? MetalPaint.Teal : c.Tone >= Tone.Warning ? MetalPaint.ToneInk(c.Tone, MetalPaint.Green) : c.Kind is CardKind.Goal or CardKind.News ? MetalPaint.Teal : c.Kind == CardKind.Todo ? MetalPaint.ToneInk(Tone.Notice, MetalPaint.Teal) : MetalPaint.Green;
         _runs.Clear(); _barShare = -1;
         float x = Rim + Pad, room = w - 2 * x, line = fs + 4;
