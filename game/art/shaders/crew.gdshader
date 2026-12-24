@@ -16,6 +16,7 @@ uniform float suit = 0.0;       // 1: a suit outside: helmet lamps, the plain's 
 uniform float far = 0.0;        // 1: the figure in few triangles
 uniform vec3 room_warm = vec3(1.0);   // the light of a room that has its own (data/inside.json)
 uniform vec2 room_dark = vec2(0.0);   // what comes in through its windows, by day and at night
+uniform float studio = 0.0;     // 1: for the picture on their card: no light but its own lamps, and nobody blinks
 uniform int skins = 1;
 uniform int hairs = 1;
 uniform float hair_styles = 5.0;
@@ -132,7 +133,7 @@ void fragment() {
         c = mix(c, c * 0.35, 0.8 * ink(abs(p.y - 1.578 - 2.0 * p.x * p.x) - 0.0012, w) * ink(q.x - 0.019, w) * front * close);
         float brow = ink(length((q - vec2(0.032, 1.676 - 0.10 * abs(q.x - 0.030))) * vec2(1.0, 4.2)) - 0.020, w);
         c = mix(c, hair * 0.8, 0.9 * brow * front);
-        float shut = step(0.985, fract(clock * 0.21 + own.x * 9.0));
+        float shut = step(0.985, fract(clock * 0.21 + own.x * 9.0)) * (1.0 - studio);
         vec2 e = (q - vec2(0.031, 1.651)) * vec2(1.0, mix(1.5, 7.0, shut));
         float eye = ink(length(e) - 0.0125, w) * front;
         c = mix(c, vec3(0.62, 0.60, 0.57), eye * (1.0 - shut));
@@ -200,7 +201,7 @@ void fragment() {
     ROUGHNESS = rough;
     METALLIC = shine;
     EMISSION = vec3(1.0, 0.93, 0.8) * lamp * (9.0 * night + 1.6) * (1.0 - limp) + vec3(1.0, 0.72, 0.42) * visor * 0.22 * night * (1.0 - limp)
-        + c * vec3(1.0, 0.84, 0.64) * (1.0 - suit) * night * 1.1 * step(room, -0.001);   // indoors: the room's lights are on them
+        + c * vec3(1.0, 0.84, 0.64) * (1.0 - suit) * night * 1.1 * step(room, -0.001) * (1.0 - studio);   // indoors: the room's lights are on them
     if (room > -0.001) {   // lamps over their heads, and what the walls give back; nothing from outside
         vec3 n = (INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).xyz, eye = INV_VIEW_MATRIX[2].xyz;
         float falls = 0.42 + 0.40 * max(0.0, n.y) + 0.30 * max(0.0, dot(n, normalize(eye + vec3(0.0, 0.6, 0.0))));

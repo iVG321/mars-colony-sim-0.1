@@ -253,7 +253,7 @@ public sealed partial class DeckBody : Control
         for (int i = 0; i < _tabs.Count; i++) _tabs[i].SetPressedNoSignal(pressed && TabIds[i] == _tab);
     }
 
-    public void ShowSelection(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> levers, string hint)
+    public void ShowSelection(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> levers, string hint, Texture2D? face = null)
     {
         if (_nothing) { _nothing = false; Arrange(); }
         TabLabels(false);
@@ -264,7 +264,7 @@ public sealed partial class DeckBody : Control
         float tabH = Small ? 21 : 23, whyH = MetalPaint.Wrap(MetalPaint.Face, card.Why, 14, _columns.Size.X, 2).Count > 1 ? 38 : Small ? 19 : 21;
         if (whyH != _whyH) { _whyH = whyH; Arrange(); }
         Want(tabH + 6 + Math.Max(_head.WantFor(levers.Count(k => k != null)), whyH + 3 + _columns.WantFor(card.Columns, _columns.Size.X)));
-        _head.Show(card, thumb, levers);
+        _head.Show(card, thumb, levers, face);
         if (_why.Text != card.Why) { _why.Text = card.Why; _why.TooltipText = MetalPaint.Tip(card.Why); }
         _why.AddThemeColorOverride("font_color", card.StatusTone >= Tone.Notice ? MetalPaint.ToneInk(card.StatusTone, MetalPaint.Ink) : MetalPaint.Ink);
         _columns.Show(card.Columns);
@@ -474,7 +474,7 @@ public sealed partial class SelectionHead : Control
     public event Action<string>? KeyPressed;
     public bool Small { get; set; }
     DeckCard? _card;
-    Texture2D? _thumb;
+    Texture2D? _thumb, _face;   // _face: a person's own picture (Portraits)
     string? _thumbPath;
     public const int LeverPool = 8;   // a room can ask for seven: priority two, switch, take down, details, next tier, upgrades
     readonly List<Button> _levers = new();
@@ -497,9 +497,10 @@ public sealed partial class SelectionHead : Control
     /// <summary>The height for the name, what it is, its state and this many levers.</summary>
     public float WantFor(int levers) => (Small ? 60 : 66) + (Math.Min(levers, LeverPool) + 1) / 2 * ((Small ? 21 : 23) + 3) + 2;
 
-    public void Show(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> levers)
+    public void Show(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> levers, Texture2D? face = null)
     {
         _card = card;
+        _face = face;
         if (thumb != _thumbPath)
         {
             _thumbPath = thumb;
@@ -537,7 +538,8 @@ public sealed partial class SelectionHead : Control
         float pic = Pic;
         var well = new Rect2(0, 2, pic, pic);
         MetalPaint.Inset(this, well, new Color(0.04f, 0.05f, 0.06f, 0.98f), null, 4f);
-        if (_thumb != null)
+        if (_face != null) DrawTextureRect(_face, well.Grow(-3), false);
+        else if (_thumb != null)
         {
             var ts = _thumb.GetSize();
             float s = Mathf.Min((pic - 8) / ts.X, (pic - 8) / ts.Y);
