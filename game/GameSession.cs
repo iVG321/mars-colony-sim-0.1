@@ -1071,6 +1071,7 @@ public partial class GameSession : Node3D
         _buildings.Move(_backdrop ? delta : _frozen ? 0 : delta * Math.Min(pace, 3));
         _locks.Move(now, _clock);
         _yard.Draw(_frozen ? 0 : delta, _world.Lamps);
+        _crates.Lit(_yard.Burning);
         FrameTimes.Mark("machines moving");
         _buildings.See(); _locks.See();
         FrameTimes.Mark("what is in view");

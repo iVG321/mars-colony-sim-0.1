@@ -27,14 +27,30 @@ void vertex() {
     else POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 }
 
+// What is seen at a place on the screen, from the camera (m).
+vec3 seen(vec2 uv, mat4 back) {
+    vec4 v = back * vec4(uv * 2.0 - 1.0, texture(depth, uv).r, 1.0);
+    return v.xyz / v.w;
+}
+
+// Of the steps to the pixels either side the one that stays on the same surface: at an edge the other one jumps.
+vec3 along(vec3 before, vec3 at, vec3 after) {
+    vec3 a = at - before, b = after - at;
+    return dot(a, a) < dot(b, b) ? a : b;
+}
+
 void fragment() {
-    vec4 seen = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depth, SCREEN_UV).r, 1.0);
-    vec3 p = (INV_VIEW_MATRIX * vec4(seen.xyz / seen.w, 1.0)).xyz;
-    vec3 n = normalize(cross(dFdy(p), dFdx(p)));
+    vec2 px = 1.0 / VIEWPORT_SIZE;
+    vec3 v = seen(SCREEN_UV, INV_PROJECTION_MATRIX);
+    vec3 p = (INV_VIEW_MATRIX * vec4(v, 1.0)).xyz;
     vec2 out_ = (p.xz - middle.xz) / reach;
     float edge = clamp(1.0 - dot(out_, out_), 0.0, 1.0);
+    if (edge <= 0.0) discard;
     vec3 to = lamp - p;
     float d = length(to);
+    vec3 right = along(seen(SCREEN_UV - vec2(px.x, 0.0), INV_PROJECTION_MATRIX), v, seen(SCREEN_UV + vec2(px.x, 0.0), INV_PROJECTION_MATRIX));
+    vec3 down = along(seen(SCREEN_UV - vec2(0.0, px.y), INV_PROJECTION_MATRIX), v, seen(SCREEN_UV + vec2(0.0, px.y), INV_PROJECTION_MATRIX));
+    vec3 n = normalize(mat3(INV_VIEW_MATRIX) * cross(down, right));
     to /= max(d, 0.001);
     float fade = 1.0 / (1.0 + d * d / (soft * soft));
     float faces = mix(0.25, 1.0, clamp(dot(n, to), 0.0, 1.0));

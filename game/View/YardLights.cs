@@ -67,6 +67,9 @@ public sealed partial class YardLights : Node3D
 
     public YardLights(string dataDir, GameData data) { _data = data; _rules = new YardRules(dataDir, data); }
 
+    /// <summary>How many of them burn now, as a share: 0 by day and in a blackout.</summary>
+    public float Burning => Math.Max(0, _wave);
+
     /// <summary>True when they stand as the layout wants them (screenshots wait for it).</summary>
     public bool Settled => _job == null;
 
