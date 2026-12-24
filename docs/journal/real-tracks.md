@@ -21,10 +21,21 @@ Target: `docs/art-target/ground-wear-seven-stages.png`. Pictures: `docs/shots/re
 ## Last touches (24 Dec, night)
 Ivo on the cracks: "it reads more mojave desert floor than martian cracks". Mud = even cells with bright rims; rock = straight breaks, sharp corners, flat slabs at slightly different heights.
 - `bedrock` / `slabs` in `ground.gdshader`: long kinked breaks that run one way and die out, short slanted ones snapping off between them, a three times finer copy where the rock is shattered, a height a slab. The sand has a level, so a low slab goes under and a high one stands clear. Same rock on the haul road and in the path (`crust_m`, `path_crust_m`, `crust_high_m`). `cell_edge` (cells) is no longer used for it.
-- The three stray prints Ivo circled were drawn, not walked: each spot of a path laid its first print on the left, toe forward, so a spot with one print made a one-sided row. Drawn prints are walks now (`WearBake.Prints`): left and right foot at a stride, in twos (one each way), fainter with the path's age.
+- The three stray prints Ivo circled were drawn, not walked: each spot of a path laid its first print on the left, toe forward, so a spot with one print made a one-sided row. Drawn prints are walks now (`WearBake.Prints`): left and right foot at a stride.
 - Where people's real steps still lie (`PrintLayer`, the last 6,000) they take the place of the drawn walks (`RealSteps`).
 - Prints soften with age: the real ones by their place in the ring (`crisp_n`, `worn_n`), the drawn ones by which walk they belong to. Uneven depth, bars and edges in prints and in the wheels' tread.
 - Frame times of this: **not measured** (a game was running on the PC). The rock is worked out three times a pixel close in, only where it is bare: time a screen full of old haul road too.
+
+## Last look (24 Dec, late)
+Ivo on the old path: "its 90% there, the rock should be visible in long broken out patches more with sand in the ridges", and on the prints "there are still some singular steps".
+- **Rock in an old path**: every boot spot says how wide the rock lies open there and how far off the middle (`WearBake.RockOf`, slow noise over the ground), and the spots between them make long patches that taper out. Baked into the near picture's "late" channel, 0.5 at the patch's edge. Numbers: `boots.rock_*` in `data/marks.json`.
+- **The breaks run along the path**: each tile keeps which way its paths run, in 16 parts of a half turn, in the four upper bits of `wear_where`'s g (`WearLayer.Runs`). So a coarse tile's number is `r + mod(g, 16) * 256`, also in `pebble.gdshader`. One direction a tile: where paths cross, the busier one's.
+- **Sand** (road and path, one formula): it lies by the hollows: whole cover, then drifts along the breaks, then grains in the cracks; it stays in most cracks on open rock too. A hard edge is left only where a slab stands higher than `crust_thins`. `crust_sand` and `crust_thins` in `layers`.
+- **Newest drawn walk** goes down the middle, crisp, left and right; older ones are soft and lie along both edges, out of step with it.
+- **Stages 5 to 7 have no drawn prints** (`walks` 0). They fade out between 300 and 1,500 passes.
+- **Real steps** are kept with their sol: whole for `print.hold_sols` (0.7), gone by `print.gone_sols` (4). The `.prints` file is `MCPRINT2`; an older one is not read, so a save from before starts without single steps.
+- Checked with a made-up `.prints` file beside a save: three walks by an old path, 0, 2.5 and 5 sols old: crisp, faint, gone.
+- Frame times: **still to do** (Dota was running).
 
 ## Choices made without Ivo
 - "Several vehicles share it" is three different vehicles. A route of fewer stops at the road.

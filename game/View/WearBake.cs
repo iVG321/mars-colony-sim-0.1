@@ -298,7 +298,7 @@ sealed class WearBake
                     float R() { q += 2654435769u; uint z = q; z = (z ^ z >> 15) * 2246822519u; z = (z ^ z >> 13) * 3266489917u; return ((z ^ z >> 16) & 0xFFFFFF) / 16777216f; }
                     float N() => (R() + R() + R() - 1.5f) * 1.6f;
                     int side = foot * first;   // left and right in the direction of the way
-                    double off = line + (by - line) * edge + _q.Boots.WanderM * (2 * Smooth(along / 2.3 + 5.1 * w, w + 50) - 1) * (stage < 1.5 || w == 0 ? 0.6 : 1.4) + side * (_q.Boots.StanceM * (w == 0 ? 1 : 0.85) + 0.012 * N());
+                    double off = line + (by - line) * edge + _q.Boots.WanderM * (2 * Smooth(along / 2.3 + 5.1 * w, w + 50) - 1) * (w == 0 ? 0.3 : stage < 1.5 ? 0.6 : 1.4) + side * (_q.Boots.StanceM * (w == 0 ? 1 : 0.85) + 0.012 * N());
                     a += 0.035 * N(); off += bend * a * a / 2;
                     double t = h + bend * a + (way < 0 ? Math.PI : 0) + 0.07 * N() - side * way * -0.10;
                     var m = PrintLayer.Lie(s.X + hx * a - hy * off, s.Y + hy * a + hx * off, Math.Cos(t), Math.Sin(t)); var g = m.Basis; var o = m.Origin;
