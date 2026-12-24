@@ -3,7 +3,7 @@ using MarsColony.Advice;
 namespace MarsColony.View;
 
 /// <summary>
-/// The console's centre body: with nothing selected the tabs Colony / Needs you / Goals; with a selection its head (picture, name, state, the
+/// The console's centre body: with nothing selected the tabs (Colony, Power, Goals, Earth...); with a selection its head (picture, name, state, the
 /// lever buttons) and its why line over three columns. A fixed pool of labels and buttons: a refresh sets words, it never builds rows.
 /// </summary>
 public sealed partial class DeckBody : Control
@@ -24,7 +24,7 @@ public sealed partial class DeckBody : Control
 
     readonly List<Button> _tabs = new();
     readonly Label _tabHint = Hint("");
-    readonly NeedsList _needs = new();
+    readonly Button _goalsChip = Chip("Earth's goals (G), and what there is to spend"), _labChip = Chip("The science lab's job and its time left: click for the tech map (K)");
     readonly BuildMenu _build = new();
     readonly EarthList _catalogue = new();
     readonly DeckColumns _manifest = new();
@@ -38,14 +38,14 @@ public sealed partial class DeckBody : Control
     string _tab = "colony";
     bool _nothing = true;
     bool _hintGold;
-    static readonly string[] TabIds = { "colony", "needs", "power", "goals", "earth", "build", "workers", "jobs", "log" };
+    static readonly string[] TabIds = { "colony", "power", "goals", "earth", "build", "workers", "jobs", "log" };
 
     public string Tab => _tab;
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Pass;
-        foreach (var (id, label) in new[] { ("colony", "Colony"), ("needs", "Needs you"), ("power", "Power"), ("goals", "Goals"), ("earth", "Earth"), ("build", "Build"), ("workers", "Workers"), ("jobs", "Jobs"), ("log", "Log") })
+        foreach (var (id, label) in new[] { ("colony", "Colony"), ("power", "Power"), ("goals", "Goals"), ("earth", "Earth"), ("build", "Build"), ("workers", "Workers"), ("jobs", "Jobs"), ("log", "Log") })
         {
             var b = new Button { Text = label, ToggleMode = true, FocusMode = FocusModeEnum.None };
             string tab = id;
@@ -57,8 +57,11 @@ public sealed partial class DeckBody : Control
         // gold (a tab over a selection): a click on the line brings the picked thing's card back
         _tabHint.GuiInput += e => { if (_hintGold && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { KeyPressed?.Invoke("card"); _tabHint.AcceptEvent(); } };
         AddChild(_tabHint);
-        AddChild(_needs);
-        _needs.NeedPressed += id => NeedPressed?.Invoke(id);
+        _goalsChip.Pressed += () => TabPressed?.Invoke("goals");
+        _labChip.Pressed += () => KeyPressed?.Invoke("tech");
+        _labChip.AddThemeColorOverride("font_color", MetalPaint.Amber);
+        AddChild(_goalsChip);
+        AddChild(_labChip);
         AddChild(_build);
         _build.KindPressed += kind => KeyPressed?.Invoke("place:" + kind);
         AddChild(_catalogue);
@@ -80,6 +83,21 @@ public sealed partial class DeckBody : Control
         _why.AddThemeConstantOverride("line_spacing", -1);
         AddChild(_why);
         Resized += Arrange;
+    }
+
+    static Button Chip(string tip)
+    {
+        var b = new Button { FocusMode = FocusModeEnum.None, TooltipText = tip };
+        b.AddThemeFontSizeOverride("font_size", 13);
+        return b;
+    }
+
+    /// <summary>The right end of the tab row: the goals met with the money in the account, and the lab's job.</summary>
+    public void Chips(string goals, string? lab)
+    {
+        if (_goalsChip.Text == goals && (_labChip.Visible ? _labChip.Text : null) == lab) return;
+        (_goalsChip.Text, _labChip.Text, _labChip.Visible) = (goals, lab ?? "", lab != null);
+        Arrange();
     }
 
     static Label Hint(string text)
@@ -104,18 +122,26 @@ public sealed partial class DeckBody : Control
             t.Size = new Vector2(tw, tabH);
             x += tw + 4;
         }
+        float right = w;
+        foreach (var chip in new[] { _goalsChip, _labChip })
+        {
+            if (!chip.Visible) continue;
+            float cw = MetalPaint.Width(MetalPaint.Face, chip.Text, 13) + 18;
+            right -= cw;
+            chip.Position = new Vector2(right, 0);
+            chip.Size = new Vector2(cw, tabH);
+            right -= 4;
+        }
+        float hintW = Mathf.Max(0, right - x - 16);
+        _tabHint.Visible = hintW >= 120;   // half a sentence helps nobody
         _tabHint.Position = new Vector2(x + 10, 2);
-        _tabHint.Size = new Vector2(Mathf.Max(0, w - x - 10), tabH - 2);
+        _tabHint.Size = new Vector2(hintW, tabH - 2);
         float top = tabH + 6;
         float headW = _nothing ? 0 : Mathf.Clamp(w * 0.31f, 240, 360);
         _head.Visible = !_nothing;
         _head.Position = new Vector2(0, top);
         _head.Size = new Vector2(headW, h - top);
         _head.Small = Small;
-        _needs.Visible = _nothing && _tab == "needs";
-        _needs.Position = new Vector2(0, top);
-        _needs.Size = new Vector2(w, h - top);
-        _needs.Small = Small;
         _build.Visible = _nothing && _tab == "build";
         _build.Position = new Vector2(0, top);
         _build.Size = new Vector2(w, h - top);
@@ -139,7 +165,7 @@ public sealed partial class DeckBody : Control
         _power.Small = Small;
         _power.Position = new Vector2(0, top);
         _power.Size = new Vector2(w, h - top);
-        _columns.Visible = !_power.Visible && !_needs.Visible && !_build.Visible && !earth && !_jobs.Visible && !_staff.Visible;
+        _columns.Visible = !_power.Visible && !_build.Visible && !earth && !_jobs.Visible && !_staff.Visible;
         float cx = _nothing ? 0 : headW + 16;
         float whyH = _nothing ? 0 : _whyH;
         _why.Visible = !_nothing;
@@ -168,11 +194,11 @@ public sealed partial class DeckBody : Control
         Arrange();
     }
 
-    public void ShowNothing(IReadOnlyList<Need> needs, IReadOnlyList<DeckColumn> colony, IReadOnlyList<DeckColumn> goals, IReadOnlyList<BuildChip> build,
+    public void ShowNothing(IReadOnlyList<DeckColumn> colony, IReadOnlyList<DeckColumn> goals, IReadOnlyList<BuildChip> build,
         IReadOnlyList<ManifestChip> catalogue, IReadOnlyList<DeckColumn> manifest, PlacingNow? placing, IReadOnlyList<JobRow> jobs, IReadOnlyList<WorkRow> work, (string, Tone) hands, string? overHint = null, PowerCard? power = null)
     {
         if (!_nothing) { _nothing = true; Arrange(); }
-        TabLabels(needs.Count, true);
+        TabLabels(true);
         // the selection-gold hint when a tab sits over a selection, so it reads as "still picked", not as the tab's help
         if ((overHint != null) != _hintGold) { _hintGold = overHint != null; _tabHint.AddThemeColorOverride("font_color", _hintGold ? new Color(1f, 0.82f, 0.28f) : MetalPaint.InkFaint);
             _tabHint.MouseFilter = _hintGold ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
@@ -180,8 +206,7 @@ public sealed partial class DeckBody : Control
         SetHint(_tab switch
         {
             _ when overHint != null => overHint,
-            "needs" => "Most urgent first. Click a row to deal with it.",
-            "goals" => "What Earth pays for. Each goal pays once.",
+            "goals" => "What Earth pays for, one at a time. Each pays once.",
             "earth" => "Click buys. On the next launch, right click takes one off.",
             "build" => placing != null ? "" : "Click one, then click the ground. The crew do the rest.",
             "power" => "Click a building for its card: there it moves up or down.",
@@ -191,8 +216,7 @@ public sealed partial class DeckBody : Control
             _ => "Hover the numbers up top for more.",
         });
         float w = Size.X, tabTop = (Small ? 21 : 23) + 6;
-        if (_tab == "needs") _needs.Show(needs);
-        else if (_tab == "build") _build.Show(build, placing);
+        if (_tab == "build") _build.Show(build, placing);
         else if (_tab == "earth") { _catalogue.Show(catalogue); _manifest.Show(manifest); }
         else if (_tab == "jobs") _jobs.Show(jobs);
         else if (_tab == "workers") _staff.Show(work, hands);
@@ -200,7 +224,6 @@ public sealed partial class DeckBody : Control
         else _columns.Show(_tab == "goals" ? goals : colony);
         float room = MaxH - tabTop, want = _tab switch
         {
-            "needs" => _needs.WantFor(needs, w, room),
             "build" => _build.WantFor(w, room),
             "earth" => Math.Max(_catalogue.WantFor(Mathf.Floor(w * EarthShare)), _manifest.WantFor(manifest, w - Mathf.Floor(w * EarthShare) - 16)),
             "jobs" => _jobs.WantFor(jobs.Count),
@@ -224,21 +247,15 @@ public sealed partial class DeckBody : Control
         _tabHint.TooltipText = text;
     }
 
-    // the tabs stay up with a selection too, so their count is kept current either way
-    void TabLabels(int needCount, bool pressed)
+    void TabLabels(bool pressed)
     {
-        for (int i = 0; i < _tabs.Count; i++)
-        {
-            _tabs[i].SetPressedNoSignal(pressed && TabIds[i] == _tab);
-            string text = TabIds[i] switch { "needs" => needCount > 0 ? $"Needs you · {needCount}" : "Needs you", _ => _tabs[i].Text };
-            if (_tabs[i].Text != text) { _tabs[i].Text = text; Arrange(); }
-        }
+        for (int i = 0; i < _tabs.Count; i++) _tabs[i].SetPressedNoSignal(pressed && TabIds[i] == _tab);
     }
 
-    public void ShowSelection(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> levers, int needCount, string hint)
+    public void ShowSelection(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> levers, string hint)
     {
         if (_nothing) { _nothing = false; Arrange(); }
-        TabLabels(needCount, false);
+        TabLabels(false);
         _wantFor = "";
         if (_hintGold) { _hintGold = false; _tabHint.AddThemeColorOverride("font_color", MetalPaint.InkFaint); _tabHint.MouseDefaultCursorShape = CursorShape.Arrow; }
         SetHint(hint);

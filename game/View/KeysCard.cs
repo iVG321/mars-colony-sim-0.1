@@ -15,7 +15,7 @@ public sealed partial class KeysCard : Control
         ("BUILDINGS", [("Click", "Its card"), ("PgUp PgDn", "Priority up or down"), ("X", "Switch it off or on"), ("Del", "Dismantle it"), ("M", "Full details")]),
         ("COLONISTS", [("Click", "Pick one; drag a box for more"), ("Right click", "Do this now: build, carry, work here, go there"), ("I", "Go inside and rest"), ("F", "Follow them"), ("X", "Stop the order")]),
         ("VEHICLES", [("Right click", "Drive there"), ("T", "Draw a route; Enter sends it"), ("H", "Come home")]),
-        ("OPEN", [("B", "Build"), ("C  N  G", "Colony, Needs you, Goals"), ("L  U", "Earth, Workers"), ("J  K", "Jobs, tech map"), ("Y  F2", "The log, the photo album"), ("P  O", "Power and air over the base")]),
+        ("OPEN", [("B", "Build"), ("N", "HALE-9's list: all that needs you"), ("C  G", "Colony, Goals"), ("L  U", "Earth, Workers"), ("J  K", "Jobs, tech map"), ("Y  F2", "The log, the photo album"), ("P  O", "Power and air over the base")]),
     ];
     const float Row = 24, Head = 30, ColW = 430, DoesX = 108;
 

@@ -6,7 +6,7 @@ namespace MarsColony.View;
 
 /// <summary>
 /// The screen: the mission control console carried over from the old game. Top: the strip of real amounts and forecast clocks with the speed
-/// keycaps. Bottom: the console (minimap, HALE-9's line, the selection card or the Colony / Needs you / Goals tabs, the hotkey grid). Every word
+/// keycaps. Bottom: the console (minimap, the selection card or the tabs, the hotkey grid). Top right: HALE-9's one card. Every word
 /// comes from Advice, every number from a snapshot; this class only places them. It refreshes a few times a second, not per tick.
 /// </summary>
 public sealed partial class Hud : CanvasLayer
@@ -34,7 +34,7 @@ public sealed partial class Hud : CanvasLayer
 
     public void Setup(GameData data) => _data = data;
 
-    /// <summary>The Needs you rows of the last refresh (auto-slow reads them).</summary>
+    /// <summary>What needs the player, as of the last refresh (auto-slow reads it).</summary>
     public IReadOnlyList<Need> Needs { get; private set; } = Array.Empty<Need>();
 
     /// <summary>The one confirm card (taking down or switching off a power source).</summary>
@@ -46,8 +46,21 @@ public sealed partial class Hud : CanvasLayer
     /// <summary>The album's print of a log line as a press id, and how many it holds (-1: no album): for the Log tab.</summary>
     public Func<LogSnap, string?>? PhotoOf;
     public int PrintCount = -1;
-    /// <summary>HALE-9's first lessons (a new game only).</summary>
+    /// <summary>HALE-9's first lessons (a new game only): they speak on his card.</summary>
     public LessonCard Lesson { get; } = new();
+    /// <summary>His one card, top right.</summary>
+    public HaleCard Hale { get; } = new();
+    string _whoIds = ""; int _whoAt = -1;
+
+    /// <summary>A row was clicked: its building, or the next of the people it is about ("who:4,7").</summary>
+    void PickNeed(string id)
+    {
+        if (!id.StartsWith("who:", StringComparison.Ordinal)) { NeedPicked?.Invoke(id); return; }
+        var who = id[4..].Split(',');
+        _whoAt = id == _whoIds ? (_whoAt + 1) % who.Length : 0;
+        _whoIds = id;
+        NeedPicked?.Invoke("crew:" + who[_whoAt]);
+    }
 
     public override void _Ready()
     {
@@ -65,8 +78,7 @@ public sealed partial class Hud : CanvasLayer
         root.AddChild(_deck);
         _deck.KeyPressed += id => KeyPressed?.Invoke(id);
         _deck.TabPressed += t => KeyPressed?.Invoke("tab:" + t);
-        // a need row: a hint's button presses its verb; any other row goes to its building
-        _deck.NeedPressed += id => { if (id.StartsWith("press:", StringComparison.Ordinal)) KeyPressed?.Invoke(id[6..]); else NeedPicked?.Invoke(id); };
+        _deck.NeedPressed += PickNeed;   // a row that names a building goes to it
         _deck.MapPressed += xy => MapPicked?.Invoke(xy);
 
         // the full details card: every part and flow, over the world above the console's right side
@@ -94,8 +106,11 @@ public sealed partial class Hud : CanvasLayer
         _keysHelp.CloseTip = "Close (F1)";
         _keysHelp.CloseWanted += ToggleKeys;
         root.AddChild(_keysHelp);
-        root.AddChild(Lesson);
-        Lesson.Pressed += id => KeyPressed?.Invoke(id);
+        root.AddChild(Hale);
+        root.MoveChild(Hale, _deck.GetIndex() + 1);   // under every window that opens over the world
+        Hale.KeyPressed += id => { if (id.StartsWith("talk:", StringComparison.Ordinal)) Lesson.Press(id); else KeyPressed?.Invoke(id); };
+        Hale.Picked += PickNeed;
+        Hale.Moved += PlaceMore;
         root.AddChild(Tech);
         Tech.CloseWanted += () => KeyPressed?.Invoke("tech");
         Tech.Pressed += id => { KeyPressed?.Invoke("tech"); KeyPressed?.Invoke(id); };   // the map makes room: the kit is in the hand, or the route tool is up
@@ -109,9 +124,12 @@ public sealed partial class Hud : CanvasLayer
     {
         var view = GetViewport().GetVisibleRect().Size;
         _perf.Position = new Vector2(12, StripBottomY + 8);
-        _more.OffsetRight = -14;
+        // a tall window over the console's right end stands beside HALE-9's card, not on it
+        float free = view.Y - _deck.TotalH - 20 - (Hale.Position.Y + Hale.Size.Y);
+        float Right(Control w) => w.GetCombinedMinimumSize().Y > free ? -(Hale.Size.X + 24) : -14;
+        _more.OffsetRight = Right(_more);
         _more.OffsetBottom = -(_deck.TotalH + 10);
-        _upgrades.OffsetRight = -14; _upgrades.OffsetBottom = -(_deck.TotalH + 10);
+        _upgrades.OffsetRight = Right(_upgrades); _upgrades.OffsetBottom = -(_deck.TotalH + 10);
         _keysHelp.Size = _keysHelp.GetCombinedMinimumSize();
         _keysHelp.Position = (view - _keysHelp.Size) / 2;
     }
@@ -137,18 +155,18 @@ public sealed partial class Hud : CanvasLayer
     public void Refresh(ColonySnapshot s, ForecastSnapshot? f, Selection sel, string? overlay, bool roofsOff, Vector2[] cameraGround, double timeNowS,
         string? placing = null, string? placeWords = null, bool placeFits = false, IReadOnlySet<int>? jobsLit = null, bool tabOver = false)
     {
-        var needs = Needs = Deck.Needs(s, f, _data);
+        var voice = Deck.Speak(s, f, _data);
+        var needs = Needs = voice.Needs;
         var alarms = new Dictionary<string, Tone>(StringComparer.Ordinal);
-        Tone loudest = Tone.Calm;
         foreach (var n in Deck.Flat(needs))   // what is folded under a cause still lights its own cell
         {
-            if (n.Tone > loudest) loudest = n.Tone;
             if (n.Tone >= Tone.Warning && (!alarms.TryGetValue(n.Cell, out var t) || n.Tone > t)) alarms[n.Cell] = n.Tone;
         }
         _strip.ShowCells(Deck.Strip(s, f, _data), alarms);
         _strip.ClockTip(Deck.ClockCell(s, _data, _pace, _night, _held));
-        var (line, tone, from) = Deck.Hale(needs, f, s, _data);
-        _deck.Hale.Show(line, tone, needs.Count, loudest, Deck.GoalsLine(s), from?.Verb, from?.Press, Deck.LabLine(s, _data));
+        Hale.Show(voice.Card, needs, Lesson.Now, _data, StripBottomY, DeckTopY);
+        Lesson.Visible = Hale.Talk != null;
+        _deck.Body.Chips(Deck.GoalsLine(s), Deck.LabLine(s, _data));
         Tech.Refresh(s, f, _data);
 
         // the selection, its levers, and the key grid's first row
@@ -173,7 +191,7 @@ public sealed partial class Hud : CanvasLayer
             if (b.Work == null && _data.Upgrades.Values.Any(u => u.Fits.Contains(b.Kind)))
                 levers.Add(new DeckKey("upgrades", "Upgrades", "", Deck.SlotWords(_data, b) is { Length: > 0 } sw ? $"Mars-made parts for this building: slots {sw}" : "Mars-made parts for every building of its kind", true, UpgradesOpen));
             string? thumb = _data.Buildings.TryGetValue(b.Kind, out var def) ? Thumb(def) : null;
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Building(s, b, _data), thumb, levers, needs.Count, "");
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Building(s, b, _data), thumb, levers, "");
         }
         else if (sel.Colonist is { } c)
         {
@@ -183,7 +201,7 @@ public sealed partial class Hud : CanvasLayer
             levers.Add(new DeckKey("follow", "Follow", "F", "The camera follows them until you pan (WASD or middle drag)"));
             levers.Add(new DeckKey("tab:jobs", "Jobs", "J", "Their work priorities: build, haul, operate, repair, dig"));
             levers.Add(new DeckKey("more", sel.MoreOpen ? "Close details" : "Full details", "M", "Everything about them, with the numbers", true, sel.MoreOpen));
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Colonist(s, c), null, levers, needs.Count, "Right click a building, a site or the pad: they do that now.");
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Colonist(s, c), null, levers, "Right click a building, a site or the pad: they do that now.");
         }
         else if (sel.Group is { Count: > 0 } g)
         {
@@ -191,7 +209,7 @@ public sealed partial class Hud : CanvasLayer
             levers.Add(new DeckKey("stop", "Stop orders", "X", "Stop the orders they are on: back to their own day", g.Any(c => c.Alive && c.HasOrder)));
             levers.Add(new DeckKey("tab:jobs", "Jobs", "J", "Their work priorities"));
             levers.Add(null);
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Group(s, g), null, levers, needs.Count, "Right click a building, a site or the pad: they all go.");
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Group(s, g), null, levers, "Right click a building, a site or the pad: they all go.");
         }
         else if (sel.Vehicle is { } veh)
         {
@@ -200,13 +218,13 @@ public sealed partial class Hud : CanvasLayer
             levers.Add(sel.Drawing ? new DeckKey("routecancel", "Cancel", "Esc", "Stop drawing; nothing is sent") : new DeckKey("home", "Come home", "H", "Drive home now (its own pad, else a free one)", !veh.Docked));
             levers.Add(new DeckKey("follow", "Follow", "F", "The camera follows it until you pan"));
             levers.Add(sel.Drawing ? new DeckKey("routeundo", "Undo point", "⌫", "Take the last point off", sel.RoutePoints > 0) : null);
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Vehicle(s, veh, sel.Route, sel.RoutePoints), Thumb(veh.Model), levers, needs.Count,
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Vehicle(s, veh, sel.Route, sel.RoutePoints), Thumb(veh.Model), levers,
                 sel.Drawing ? "Click or drag to add points. Enter sends it, Esc cancels." : "Right click the ground: it drives there.");
         }
         else if (sel.Ship is { } ship)
         {
             levers.Add(null); levers.Add(null); levers.Add(null);
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Ship(s, ship), Thumb("lander"), levers, needs.Count, "");
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Ship(s, ship), Thumb("lander"), levers, "");
         }
         else if (sel.Site is { } site)
         {
@@ -214,7 +232,7 @@ public sealed partial class Hud : CanvasLayer
             levers.Add(new DeckKey("site:" + site.Id, "Send a rover", "", no ?? "A crew member drives there, works the site on foot and brings home what it holds", no == null));
             levers.Add(site.VehicleId is { } sv ? new DeckKey("veh:" + sv, "The rover", "", "Pick the rover that is on this trip") : null);
             levers.Add(null);
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Site(s, _data, site), Thumb("site_" + site.Model), levers, needs.Count, no != null && site.State == SiteState.Open ? no : "");
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Site(s, _data, site), Thumb("site_" + site.Model), levers, no != null && site.State == SiteState.Open ? no : "");
         }
         // a tab opened over the selection: the tab shows, and its hint says what is still picked
         string? overHint = !tabOver ? null
@@ -224,8 +242,8 @@ public sealed partial class Hud : CanvasLayer
             : sel.Vehicle is { } ov ? $"{ov.Name} still selected: right click drives it there. Click here for its card."
             : sel.Site is { } os ? $"{os.Label} still selected. Click here for its card, Esc clears."
             : "The lander still selected. Click here for its card, Esc clears.";
-        var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s, from?.Press) : new List<BuildChip>();
-        if (sel.None || tabOver) _deck.Body.ShowNothing(needs, Tab == "log" ? Deck.Log(s, PhotoOf, PrintCount) : Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s) : Array.Empty<DeckColumn>(), chips,
+        var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s, voice.Card.Press) : new List<BuildChip>();
+        if (sel.None || tabOver) _deck.Body.ShowNothing(Tab == "log" ? Deck.Log(s, PhotoOf, PrintCount) : Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s, _data, voice.Goals, voice.Card.GoalId) : Array.Empty<DeckColumn>(), chips,
             Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
             chips.FirstOrDefault(c => c.Kind == placing) is { } pc ? new PlacingNow(pc, placeWords ?? "", placeFits) : null,
             Tab == "jobs" ? JobRows(s, jobsLit) : Array.Empty<JobRow>(),
