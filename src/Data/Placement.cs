@@ -191,10 +191,16 @@ public static class Placement
     /// before the turn; the yard is as wide as the pad.</summary>
     static bool InYard(BuildingDef d, double x, double y, double rot, in TurnedBox o)
     {
+        return YardOf(d, x, y, rot) is { } yard && yard.GapTo(o).Overlap;
+    }
+
+    /// <summary>The ground a pad of kind d standing at (x, y, rot) needs clear before its mouth; null for anything else.</summary>
+    public static TurnedBox? YardOf(BuildingDef d, double x, double y, double rot)
+    {
         double yard = YardM(d);
-        if (yard <= 0) return false;
+        if (yard <= 0) return null;
         var (cx, cy) = Turn(0, -(d.FootprintD + yard) / 2, rot);
-        return TurnedBox.Of(x + cx, y + cy, d.FootprintW / 2, yard / 2, rot).GapTo(o).Overlap;
+        return TurnedBox.Of(x + cx, y + cy, d.FootprintW / 2, yard / 2, rot);
     }
 
     static bool SameTurn(double a, double b) => Math.Abs(Math.IEEERemainder(a - b, 360)) < 0.01;
