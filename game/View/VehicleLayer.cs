@@ -27,10 +27,11 @@ public sealed partial class VehicleLayer : Node3D
     (string Id, DrivePath Path, bool Taken)? _sent;   // a route just sent: its way shows till the vehicle drives it
     (string Id, double R, bool Batt, double X, double Y)? _ringShown;
     object? _draftShown, _planShown, _bandShown, _groundShown;
+    bool _bandStale;
 
     static readonly Color LegColour = new(1f, 1f, 1f, 0.55f), BattRing = new(0.45f, 0.85f, 1f, 0.8f), DarkRing = new(1f, 0.72f, 0.25f, 0.85f);
     static readonly Color DraftColour = new(1f, 0.85f, 0.3f, 0.95f), PlanGood = new(0.55f, 1f, 0.6f, 0.8f), PlanBad = new(1f, 0.35f, 0.3f, 0.85f);
-    static readonly Color BandColour = new(1f, 0.85f, 0.3f, 0.6f), Shut = new(1f, 0.22f, 0.16f, 0.95f);
+    static readonly Color BandColour = new(1f, 0.85f, 0.3f, 0.6f), Shut = new(0.95f, 0.01f, 0.015f, 1f);
 
     public override void _Ready()
     {
@@ -291,7 +292,8 @@ public sealed partial class VehicleLayer : Node3D
     {
         if (!ReferenceEquals(draft, _draftShown) || !ReferenceEquals(open, _groundShown))
         {
-            _draftShown = draft; _groundShown = open; _bandShown = null;
+            if (!ReferenceEquals(open, _groundShown)) _bandStale = true;
+            _draftShown = draft; _groundShown = open;
             if (draft is { Count: > 0 } && v != null)
             {
                 var xs = new double[draft.Count + 1]; var ys = new double[draft.Count + 1];
@@ -313,14 +315,15 @@ public sealed partial class VehicleLayer : Node3D
     /// <summary>The line to the mouse, red over ground the vehicle has to go round.</summary>
     void DrawBand(double[]? band, Func<double, double, bool>? open)
     {
-        if (ReferenceEquals(band, _bandShown)) return;
-        _bandShown = band;
+        if (ReferenceEquals(band, _bandShown) && !_bandStale) return;
+        _bandShown = band; _bandStale = false;
         _bandLine.Mesh = band != null ? Ribbon(new[] { band[0], band[2] }, new[] { band[1], band[3] }, 0.9f, BandColour, dashed: true, dash: 6, open: open) : null;
     }
 
     const double RibbonStepM = 4;   // half a cell of the driving grid: the land's shape and the red both show
+    const double ShutWide = 1.8;    // the red stands out from the line it is part of
     const int RibbonMost = 4000;    // pieces of one line at most: a long one is drawn in longer pieces
-    static StandardMaterial3D? s_ribbon;
+    static ShaderMaterial? s_ribbon;
 
     /// <summary>A flat strip along a polyline (sim metres) laid on the ground, width w; dashed: gaps every dash metres; posts: a small square at
     /// each corner; open: red where this says the ground is shut.</summary>
@@ -330,15 +333,15 @@ public sealed partial class VehicleLayer : Node3D
         double all = 0;
         for (int i = 0; i + 1 < n; i++) all += Math.Sqrt((xs[i + 1] - xs[i]) * (xs[i + 1] - xs[i]) + (ys[i + 1] - ys[i]) * (ys[i + 1] - ys[i]));
         double piece = Math.Max(RibbonStepM, all / RibbonMost);
-        var at = new List<Vector3>(); var ink = new List<Color>();
-        void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color k) { at.Add(a); at.Add(c); at.Add(b); at.Add(b); at.Add(c); at.Add(d); for (int q = 0; q < 6; q++) ink.Add(k); }
-        Vector3 P(double x, double y) => new((float)x, Ground(x, y) + lift, (float)-y);
+        var at = new List<Vector3>(); var side = new List<Vector2>(); var ink = new List<Color>();
+        // a corner: its middle point and its step sideways (the shader widens that step far away)
+        void Corner(double x, double y, double sx, double sy, Color k) { at.Add(new((float)(x + sx), Ground(x + sx, y + sy) + lift, (float)-(y + sy))); side.Add(new((float)sx, (float)-sy)); ink.Add(k); }
         double run = 0;
         for (int i = 0; i + 1 < n; i++)
         {
             double dx = xs[i + 1] - xs[i], dy = ys[i + 1] - ys[i], len = Math.Sqrt(dx * dx + dy * dy);
             if (len < 1e-6) continue;
-            double nx = -dy / len * w / 2, ny = dx / len * w / 2;
+            double ux = -dy / len * w / 2, uy = dx / len * w / 2;
             int cuts = Math.Max(1, (int)Math.Ceiling(len / piece));
             for (int c = 0; c < cuts; c++)
             {
@@ -346,7 +349,10 @@ public sealed partial class VehicleLayer : Node3D
                 bool shut = open != null && !open(xs[i] + dx * (f0 + f1) / 2, ys[i] + dy * (f0 + f1) / 2);
                 if (dashed && !shut && (int)(from / dash) % 2 == 1) continue;
                 double x0 = xs[i] + dx * f0, y0 = ys[i] + dy * f0, x1 = xs[i] + dx * f1, y1 = ys[i] + dy * f1;
-                Quad(P(x0 + nx, y0 + ny), P(x0 - nx, y0 - ny), P(x1 + nx, y1 + ny), P(x1 - nx, y1 - ny), shut ? Shut : colour);
+                var k = shut ? Shut : colour;
+                double nx = shut ? ux * ShutWide : ux, ny = shut ? uy * ShutWide : uy;
+                Corner(x0, y0, nx, ny, k); Corner(x1, y1, nx, ny, k); Corner(x0, y0, -nx, -ny, k);
+                Corner(x0, y0, -nx, -ny, k); Corner(x1, y1, nx, ny, k); Corner(x1, y1, -nx, -ny, k);
             }
             run += len;
         }
@@ -354,19 +360,18 @@ public sealed partial class VehicleLayer : Node3D
             for (int i = 1; i < n; i++)
             {
                 double r = w * 1.6;
-                Quad(P(xs[i] - r, ys[i] + r), P(xs[i] - r, ys[i] - r), P(xs[i] + r, ys[i] + r), P(xs[i] + r, ys[i] - r), open != null && !open(xs[i], ys[i]) ? Shut : colour);
+                var k = open != null && !open(xs[i], ys[i]) ? Shut : colour;
+                Corner(xs[i], ys[i], -r, r, k); Corner(xs[i], ys[i], r, r, k); Corner(xs[i], ys[i], -r, -r, k);
+                Corner(xs[i], ys[i], -r, -r, k); Corner(xs[i], ys[i], r, r, k); Corner(xs[i], ys[i], r, -r, k);
             }
         var mesh = new ArrayMesh();
         if (at.Count == 0) return mesh;
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = at.ToArray(); arrays[(int)Mesh.ArrayType.Color] = ink.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV] = side.ToArray();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        mesh.SurfaceSetMaterial(0, s_ribbon ??= new StandardMaterial3D
-        {
-            VertexColorUseAsAlbedo = true, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled, NoDepthTest = false,
-        });
+        mesh.SurfaceSetMaterial(0, s_ribbon ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/groundline.gdshader") });
         return mesh;
     }
 }
