@@ -334,7 +334,7 @@ public sealed partial class Colony
         DepotRestock(_shWave[s]);
     }
 
-    /// <summary>Where a ship would set down now: the first spot of the landing zone with nothing built on it.</summary>
+    /// <summary>Where a ship would set down now: the first spot of the landing zone with nothing built on it and no big rock.</summary>
     (double X, double Y) LandingSpotFor(int s, int site)
     {
         var m = M;
@@ -356,6 +356,10 @@ public sealed partial class Colony
                 if (Math.Abs(m.BX[b] - x) < m.BHalfX[b] + half && Math.Abs(m.BY[b] - y) < m.BHalfY[b] + half) return false;
             for (int o = 0; o < _shCargoDown.Length; o++)
                 if (o != s && _shCargoDown[o] && Math.Abs(_shX[o] - x) < half && Math.Abs(_shY[o] - y) < half) return false;
+            // nor on a rock that would tip it, on natural ground (each cell of the map it would stand on)
+            for (double v = -half + 1; v < half; v += 2)
+                for (double u = -half + 1; u < half; u += 2)
+                    if (m.Land.WalkBlocked(x + u, y + v)) return false;
             return true;
         }
     }

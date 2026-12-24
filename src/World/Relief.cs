@@ -52,7 +52,7 @@ public sealed class Relief
     private readonly float[] _craterFree;   // 1 on the plain, 0 in and on a crater: the scarps fade out there (same 8 m grid)
     private readonly int _cw, _cd;
 
-    public Relief(ReliefParams p, ulong seed, (double X, double Y) anchor, WorldParams world, IEnumerable<(double X, double Y, double RadiusM)> craters)
+    public Relief(ReliefParams p, ulong seed, (double X, double Y) anchor, WorldParams world, IEnumerable<(double X, double Y, double RadiusM)> craters, StartLand? start = null)
     {
         (_p, _seed) = (p, seed);
         _cw = (int)Math.Ceiling(world.WidthM / ClearCellM) + 1;
@@ -63,7 +63,7 @@ public sealed class Relief
         Parallel.For(0, _cd, j =>
         {
             for (int i = 0; i < cw; i++)
-                dist[i + j * cw] = (float)Math.Min(far, world.DistanceToZone(i * ClearCellM, j * ClearCellM));
+                dist[i + j * cw] = (float)Math.Min(far, start?.Away(i * ClearCellM, j * ClearCellM) ?? world.DistanceToZone(i * ClearCellM, j * ClearCellM));
         });
         _keepDist = dist;
         // the craters overprint the scarps: no step, talus or rock field runs through a crater or across its rim (a step cut through a bowl

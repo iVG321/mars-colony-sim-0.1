@@ -126,7 +126,7 @@ public sealed class Ground
     /// guaranteed crater), or null when the data asks for none or no spot was free.
     public GroundCrater? IceCrater { get; }
 
-    public Ground(WorldParams world, GroundParams p, ulong seed, (double X, double Y) anchor, double windX, double windY, Func<double, double, double, bool> busy)
+    public Ground(WorldParams world, GroundParams p, ulong seed, (double X, double Y) anchor, double windX, double windY, Func<double, double, double, bool> busy, StartLand? start = null)
     {
         (World, Params) = (world, p);
         double wl = Math.Sqrt(windX * windX + windY * windY);
@@ -309,6 +309,12 @@ public sealed class Ground
                 if (busy(x, y, 2)) continue;
                 Boulder(x, y, Size(p.LooseMaxM));
             }
+        }
+        if (p.Enabled && start != null)   // the rocks among the starting buildings, on the ground all the above kept off
+        {
+            var (rocks, knobs) = start.Rocks(p.BoulderMinM);
+            boulders.AddRange(rocks);
+            outcrops.AddRange(knobs);
         }
         Craters = craters;
         Boulders = boulders;

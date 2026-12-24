@@ -106,7 +106,7 @@ public static class ViewStyle
     public static readonly int[] TerrainPadCells = [250, 125];     // near and middle level of a chunk with levelled ground on it: 1 m and 2 m, so a pad's edges and banks hold
     public static readonly Color TerrainLevelled = new(0.47f, 0.31f, 0.22f);    // ground cut and filled: darker fines from under the bright dust
     public const float TerrainPadRangeM = 450f;
-    public const float PebbleRangeM = 650f, GritRangeM = 400f, BoulderRangeM = 1400f, RubbleM = 0.9f;
+    public const float PebbleRangeM = 650f, GritRangeM = 400f, BoulderRangeM = 1400f, RubbleM = 0.9f, BigRockM = 2.4f;
     public const float TerrainBoxHalfHeightM = 80f;
     public const float TerrainSkirtM = 400f;
     public const float TerrainRingM = 4 * TerrainSkirtM;

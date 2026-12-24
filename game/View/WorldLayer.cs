@@ -207,23 +207,50 @@ public sealed partial class WorldLayer : Node3D
         return (new Vector3((float)(y / dist), (float)(up / dist), (float)(-north / dist)), (float)Math.Atan(diameterKm / 2 / dist));
     }
 
-    readonly Node3D _rims = new() { Visible = false };
+    readonly MeshInstance3D _rims = new() { Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        MaterialOverride = new StandardMaterial3D { AlbedoColor = ViewStyle.IcyGroundRim, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, CullMode = BaseMaterial3D.CullModeEnum.Disabled } };
+    IReadOnlyList<MarsColony.Data.GroundPatch> _patches = Array.Empty<MarsColony.Data.GroundPatch>();
 
-    /// <summary>The ice fields' straight edges, for placing what must stand on one; the ground itself shows only the ice (BaseSheet).</summary>
-    public bool FieldEdges { set => _rims.Visible = value; }
+    /// <summary>The ice fields' straight edges, for placing what must stand on one; the ground itself shows only the ice (BaseSheet).
+    /// Laid over the ground as it lies when they come up.</summary>
+    public bool FieldEdges
+    {
+        set
+        {
+            if (value && !_rims.Visible && _patches.Count > 0) _rims.Mesh = Rims();
+            _rims.Visible = value;
+        }
+    }
 
     public void Ground(IReadOnlyList<MarsColony.Data.GroundPatch> patches)
     {
-        if (patches.Count == 0) return;
+        _patches = patches;
         AddChild(_rims);
-        var rim = new StandardMaterial3D { AlbedoColor = ViewStyle.IcyGroundRim, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
-        foreach (var g in patches)
+    }
+
+    /// <summary>A thin strip just inside each field's edge, a piece a metre or so, each corner on the ground under it.</summary>
+    ArrayMesh Rims()
+    {
+        const float t = 0.35f, up = 0.06f;
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        Vector3 On(double x, double y) => new((float)x, OnLand.At(x, y) + up, -(float)y);
+        foreach (var g in _patches)
         {
-            float w = (float)g.W, d = (float)g.D, x = (float)g.X, z = -(float)g.Y;
-            const float t = 0.35f;   // the rim: four thin strips just inside the edge
-            foreach (var (sx, sz, ox, oz) in new[] { (w, t, 0f, d / 2 - t / 2), (w, t, 0f, -d / 2 + t / 2), (t, d, w / 2 - t / 2, 0f), (t, d, -w / 2 + t / 2, 0f) })
-                _rims.AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(sx, sz) }, MaterialOverride = rim, Position = new Vector3(x + ox, 0.03f, z + oz),
-                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            double x0 = g.X - g.W / 2, x1 = g.X + g.W / 2, y0 = g.Y - g.D / 2, y1 = g.Y + g.D / 2;
+            Strip(x0, y0, x1, y0, 0, t); Strip(x0, y1, x1, y1, 0, -t); Strip(x0, y0, x0, y1, t, 0); Strip(x1, y0, x1, y1, -t, 0);
+        }
+        return st.Commit();
+
+        void Strip(double ax, double ay, double bx, double by, double inX, double inY)
+        {
+            int n = Math.Max(1, (int)Math.Ceiling(Math.Abs(bx - ax) + Math.Abs(by - ay)));
+            for (int k = 0; k < n; k++)
+            {
+                double px = ax + (bx - ax) * k / n, py = ay + (by - ay) * k / n, qx = ax + (bx - ax) * (k + 1) / n, qy = ay + (by - ay) * (k + 1) / n;
+                Vector3 a = On(px, py), b = On(qx, qy), c = On(qx + inX, qy + inY), d = On(px + inX, py + inY);
+                foreach (var v in new[] { a, b, c, a, c, d }) st.AddVertex(v);
+            }
         }
     }
 }
