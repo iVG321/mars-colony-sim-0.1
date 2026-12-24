@@ -8,7 +8,12 @@ public enum CutWhy { None, Short, BatteryFloor, StoreRate, MinLoad, InputShort }
 /// <summary>One cut this tick. Rates are per second (W or kg/s).</summary>
 public sealed record CutSnap(
     string BuildingId, string Part, string Resource, string Band,
-    double AskedPerS, double GotPerS, CutWhy Reason, CutWhy Cause, string? LimitResource);
+    double AskedPerS, double GotPerS, CutWhy Reason, CutWhy Cause, string? LimitResource)
+{
+    /// <summary>An extra its building does not count on: a crop's fill lights sit in a lower band than the building, for power nobody else wants. Going
+    /// without that power is their ordinary night, no shortage.</summary>
+    public bool Spare { get; init; }
+}
 
 public sealed record BuildingSnap(
     string Id, string Kind, string Name, string Site, string Band, int Bump,
@@ -491,6 +496,8 @@ public sealed record PartRunSnap(string Name, double Run, double Want)
     public HeldWhy Held { get; init; }
     /// <summary>Run by its building's operate seat (a plant's recipe), not a valve that runs on its own.</summary>
     public bool Operated { get; init; }
+    /// <summary>It grows a crop (data law "crop"): beds under the sun or racks under lamps.</summary>
+    public bool Crop { get; init; }
     public string? HeldResource { get; init; }
     /// <summary>Its inputs and outputs at full run (per second; power in W), by resource id; vents and intakes carry their label.</summary>
     public IReadOnlyList<(string Resource, double PerS)> In { get; init; } = Array.Empty<(string, double)>();

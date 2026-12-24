@@ -445,7 +445,7 @@ public static partial class Models
             f.Box(0.12f, 0.05f, 0.05f, 0.18f, 1.0f, 0.06f, FitSteel);
             f.Box(0.86f, 0.025f, 0.025f, 0, 1.93f, 0.84f, FitSteel);                  // the rail, the curtain drawn back
             for (int i = 0; i < 4; i++) f.Box(0.045f, 1.6f, 0.05f, side * (0.38f - i * 0.05f), 1.12f, 0.84f + (i % 2) * 0.03f, side > 0 ? FitCushion : FitMug);
-            p.Station(new Vector3(x, y + 0.06f, back + 0.42f), 0);
+            p.Station(new Vector3(x, y + 0.06f, back + 0.84f - ShowerFrontM), 0);   // the curtain before them: Models.Covers.cs
         }
         // the basin: a top, the bowl, the tap, the mirror over it
         var b = new Fit(p.Inside, new Vector3(-w / 2 + KitWallT + 0.45f, y, d / 2 - KitWallT - 0.02f), 180);

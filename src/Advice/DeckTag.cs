@@ -14,7 +14,7 @@ public static partial class Deck
     public static Dictionary<string, MapTag> Tags(ColonySnapshot s, GameData data, IReadOnlyCollection<string> focus)
     {
         var tags = new Dictionary<string, MapTag>(StringComparer.Ordinal);
-        var cuts = s.Cuts.ToLookup(x => x.BuildingId, StringComparer.Ordinal);
+        var cuts = s.Cuts.Where(x => !x.Spare).ToLookup(x => x.BuildingId, StringComparer.Ordinal);
         var crowds = new Dictionary<(string Site, string Why), List<BuildingSnap>>();
         foreach (var b in s.Buildings)
         {

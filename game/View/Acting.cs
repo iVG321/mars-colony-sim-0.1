@@ -136,6 +136,14 @@ public sealed class Acting
     const float HurryFade = 4;
     const float MostLookTurns = 0.11f, LookTurnsS = 0.45f;   // shares of a whole turn
 
+    /// <summary>How colonist i lies, for the blanket over them: 0 on their back, 1 or -1 on one side or the other, and between them while they turn over.</summary>
+    public float Side(int i)
+    {
+        if ((uint)i >= (uint)_players.Length || _players[i].To is not { } to) return 0;
+        ref var p = ref _players[i];
+        return Mathf.Lerp(-Mathf.Sign(p.From!.Turn), -Mathf.Sign(to.Turn), Mathf.SmoothStep(0, 1, p.Over));
+    }
+
     /// <summary>What the shader wants for colonist i: the two rows, how far over, and the tool and the look in one number.</summary>
     public void Write(int i, float[] buf, int o)
     {

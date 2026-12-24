@@ -24,12 +24,14 @@ public static partial class Deck
     public static DeckCard Building(ColonySnapshot s, BuildingSnap b, GameData? data = null)
     {
         if (b.Work != null) return Site(s, b);
-        var cuts = s.Cuts.Where(c => c.BuildingId == b.Id).ToList();
+        var cuts = s.Cuts.Where(c => c.BuildingId == b.Id && !c.Spare).ToList();
         string why = Why.PlantShort(b, cuts) ?? Why.Line(b, cuts);
         bool lone = b.Name.Length > 0 && why.StartsWith(b.Name, StringComparison.Ordinal);   // the name stands right beside the line: say it once
         if (lone) why = Sentence(why[b.Name.Length..].TrimStart(' ', ':'));
         if (cuts.Count == 0 && why.StartsWith("Running (", StringComparison.Ordinal)) why = "Running. Each machine takes only what is needed right now.";   // each one's share is in the hover below
         if (b.Lock != null && cuts.Count == 0 && why == "Running") why = "Running. The crew climb into the suits from indoors, so the dust stays out and the air stays in.";
+        if (lone && why.StartsWith('(') && why.IndexOf(") ", StringComparison.Ordinal) is var end and > 0) why = why[1..end] + why[(end + 1)..];   // "(Spirulina panels) at 27%"
+        if (why.Contains(". ", StringComparison.Ordinal) && !why.EndsWith('.')) why += ".";
         var (status, tone) = BuildingState(b, cuts);
         // the lab's bench makes nothing by itself: with no job set it has nothing to do
         if (s.Tech is { Job: null } && tone == Tone.Good && b.OperateSeats > 0 && b.Parts.Any(p => p.Operated && p.Out.Count == 0) && b.Parts.All(p => !p.Operated || p.Out.Count == 0))
@@ -67,8 +69,9 @@ public static partial class Deck
             : b.ShutDown ? ("Shut down", Tone.Notice) : b.Off ? (b.Beds > 0 ? "Off, heat stays on" : "Switched off", Tone.Notice)
             : Why.WarmingUp(b) ? ("Warming up", Tone.Good)
             : b.Heat is { } hv && (hv.TempK < hv.LifeSupportFloorK - 0.5 || hv.TempK > hv.CoolAboveK + 2) ? (hv.TempK < hv.LifeSupportFloorK ? "Cold" : "Hot", Tone.Warning)
-            : cuts.Count > 0 ? (cuts.Any(c => c.GotPerS <= 1e-12) && b.Parts.All(p => p.Run <= 0) ? "Stopped" : "Running short", Tone.Warning)
-            : b.Parts.Count > 0 && b.Parts.All(p => p.Run <= 0) ? ("Idle", Tone.Calm) : ("Running", Tone.Good);
+            : Why.Crop(b, cuts) is { } crop ? (crop.Status, crop.Tone)
+            : cuts.Count > 0 ? (cuts.Any(c => c.GotPerS <= 1e-12) && !Why.Makes(b) ? "Stopped" : "Running short", Tone.Warning)
+            : b.Parts.Count > 0 && !Why.Makes(b) ? ("Idle", Tone.Calm) : ("Running", Tone.Good);
 
     /// <summary>What goes in (sign -1) or comes out (+1), summed per resource, power first; gas let out to Mars goes in the hover. Null when nothing does.</summary>
     static DeckColumn? FlowColumn(string head, BuildingSnap b, int sign)
@@ -293,7 +296,7 @@ public static partial class Deck
             new("Made", Kw1(s.GenerationW)),
             new("Used", Kw1(s.LoadW)),
         };
-        int shortOf = s.Cuts.Where(c => c.Resource == "power").Select(c => c.BuildingId).Distinct().Count();
+        int shortOf = s.Cuts.Where(c => c.Resource == "power" && !c.Spare).Select(c => c.BuildingId).Distinct().Count();
         power.Add(shortOf > 0 ? new DeckRow("Short of power", Plural(shortOf, "building"), Tone.Warning, "The Power tab says which, and why") : new DeckRow("Everything has power", "", Tone.Good));
 
         DeckRow Store(StoreSnap x, string tip = "") => new(x.Name, Mass(x.Level), x.Level >= x.Capacity * 0.995 && x.Capacity > 0 && tip.Length > 0 ? Tone.Notice : Tone.Calm,

@@ -22,6 +22,9 @@ public static partial class Models
         ["water_tank"] = WaterTankFarm,
         ["algae_tanks"] = AlgaeTubes,
         ["lander"] = LanderShip,
+        ["drop_capsule"] = DropCapsuleLook,   // Models.Drop.cs
+        ["drop_canopy"] = DropCanopyLook,
+        ["drop_cloth"] = DropClothLook,
         ["cargo_pad"] = CargoPad,
         ["charging_pad"] = ChargingPad,
         ["water_works"] = WaterWorks,         // Models.Plants.cs

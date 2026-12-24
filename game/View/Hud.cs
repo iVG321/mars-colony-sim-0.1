@@ -18,6 +18,7 @@ public sealed partial class Hud : CanvasLayer
 
     TopStrip _strip = null!;
     ConsoleDeck _deck = null!;
+    readonly Portraits _faces = new();
     ConsoleWindow _more = null!;
     Label _moreWhy = null!;
     VBoxContainer _moreLines = null!;
@@ -69,6 +70,7 @@ public sealed partial class Hud : CanvasLayer
         var root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = MetalPaint.ConsoleTheme(14) };
         root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(root);
+        AddChild(_faces);
 
         _strip = new TopStrip();
         root.AddChild(_strip);
@@ -173,6 +175,8 @@ public sealed partial class Hud : CanvasLayer
         _deck.Body.Chips(Deck.GoalsLine(s), Deck.LabLine(s, _data));
         Tech.Refresh(s, f, _data);
 
+        if (_faces.Empty && s.Colonists.Count > 0) _faces.Of(s.Colonists[0]);   // the first picture sets up the room and its shaders: not at the first click
+
         // the selection, its levers, and the key grid's first row
         var levers = new List<DeckKey?>();
         const string caption = "F1  ALL KEYS";
@@ -205,7 +209,7 @@ public sealed partial class Hud : CanvasLayer
             levers.Add(new DeckKey("follow", "Follow", "F", "The camera follows them until you pan (WASD or middle drag)"));
             levers.Add(new DeckKey("tab:jobs", "Jobs", "J", "Their work priorities: build, haul, operate, repair, dig"));
             levers.Add(new DeckKey("more", sel.MoreOpen ? "Close details" : "Full details", "M", "Everything about them, with the numbers", true, sel.MoreOpen));
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Colonist(s, c), null, levers, "Right click a building, a site or the pad: they do that now.");
+            if (!tabOver) _deck.Body.ShowSelection(Deck.Colonist(s, c), null, levers, "Right click a building, a site or the pad: they do that now.", _faces.Of(c));
         }
         else if (sel.Group is { Count: > 0 } g)
         {
@@ -401,7 +405,7 @@ public sealed partial class Hud : CanvasLayer
     {
         var map = _deck.Map;
         var cut = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var c in s.Cuts) cut.Add(c.BuildingId);
+        foreach (var c in s.Cuts) if (!c.Spare) cut.Add(c.BuildingId);
         Dictionary<string, AirSnap>? air = null;
         if (overlay == "air")
         {

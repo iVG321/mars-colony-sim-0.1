@@ -25,6 +25,11 @@ public sealed partial class CrewLayer : Node3D
     MultiMeshInstance3D _poolNode = null!;
     const int MostPools = 400;
 
+    /// <summary>The blanket over whoever sleeps and the curtain before whoever washes.</summary>
+    readonly CoverLayer _covers = new();
+    /// <summary>Where the hot water runs this frame (over their heads): FxLayer lets steam rise there.</summary>
+    public readonly List<Vector3> Steam = new();
+
     /// <summary>The boot prints the walkers leave.</summary>
     public readonly PrintLayer Prints = new();
 
@@ -50,10 +55,12 @@ public sealed partial class CrewLayer : Node3D
         _poolNode = new MultiMeshInstance3D { Multimesh = _pools, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/pool.gdshader") } };
         AddChild(_poolNode);
         AddChild(Prints);
+        AddChild(_covers);
     }
 
     /// <summary>What the shader wants of somebody who is in one clip and no other (a rider, a picture), and of a suit that hangs empty.</summary>
     public static Color InClip(Clip clip, float s, float own) => Acting.Row(clip, s) is var row ? new Color(row, row, 1, own) : default;
+    const int UndressedAt = 32;   // over the room's light in the custom data: crew.gdshader draws them in what they wear under the overall
     public static Color HangsEmpty(float own) => new(-1 - Motions.Book.Hang.Row, 0, 0, own);
 
     /// <summary>The figure's material: a suit, or what they wear indoors.</summary>
@@ -396,6 +403,8 @@ public sealed partial class CrewLayer : Node3D
                 }
         }
         Array.Clear(_used);
+        Steam.Clear();
+        _covers.BeginFrame();
         int pools = 0;
         float reach = Mathf.Max(60, viewM * 2);   // what the screen can show, about
         Prints.BeginFrame(focus, viewM);
@@ -453,6 +462,18 @@ public sealed partial class CrewLayer : Node3D
             {
                 var b = xf.Basis;
                 bool near = xf.Origin.DistanceSquaredTo(eyeAt) < nearM * nearM;
+                bool light = false;   // out of the overall: asleep in their bed, or under the shower
+                int room = BuildingLayer.RoomLight(c.AtId);
+                if (!outside && c.Alive && !walking && Rooms.Of(c.Index) is { } mine)
+                {
+                    if (mine.Spot == IndoorSpot.Bunk && c.Doing == CrewDoing.Sleeping)
+                    {
+                        light = lies;
+                        // pulled up as they settle; the blanket starts at their feet and is as long as they are
+                        if (lies && bed.Left < 0.5f) _covers.Blanket(new Transform3D(mine.At.Basis.Scaled(Vector3.One * b.Y.Length()), mine.At * new Vector3(0, 0, -0.86f)), 1 - 2 * Mathf.Max(0, bed.Left), _acting.Side(c.Index), c.Index, room);
+                    }
+                    else if (mine.Spot == IndoorSpot.Station && c.Doing == CrewDoing.Washing) { light = true; _covers.Curtain(mine.At, room); Steam.Add(mine.At * new Vector3(0, 1.75f, 0)); }
+                }
                 for (int p = 0; p < _parts.Count; p++)
                 {
                     if (_parts[p].Suit != outside || _parts[p].Role == Role.Far == near) continue;
@@ -462,7 +483,7 @@ public sealed partial class CrewLayer : Node3D
                     buf[o + 0] = b.Column0.X; buf[o + 1] = b.Column1.X; buf[o + 2] = b.Column2.X; buf[o + 3] = xf.Origin.X;
                     buf[o + 4] = b.Column0.Y; buf[o + 5] = b.Column1.Y; buf[o + 6] = b.Column2.Y; buf[o + 7] = xf.Origin.Y;
                     buf[o + 8] = b.Column0.Z; buf[o + 9] = b.Column1.Z; buf[o + 10] = b.Column2.Z; buf[o + 11] = xf.Origin.Z;
-                    buf[o + 12] = own.R; buf[o + 13] = own.G; buf[o + 14] = own.B; buf[o + 19] = outside ? own.A : own.A + BuildingLayer.RoomLight(c.AtId);
+                    buf[o + 12] = own.R; buf[o + 13] = own.G; buf[o + 14] = own.B; buf[o + 19] = outside ? own.A : own.A + room + (light ? UndressedAt : 0);
                     _acting.Write(c.Index, buf, o);
                     if (onRing && awake < 1) { buf[o + 16] = -1 - Motions.Book.Hang.Row; buf[o + 18] = awake; }   // the suit wakes
                 }
@@ -484,5 +505,6 @@ public sealed partial class CrewLayer : Node3D
         _pools.VisibleInstanceCount = pools;
         _poolNode.Visible = pools > 0;
         Prints.EndFrame();
+        _covers.EndFrame();
     }
 }

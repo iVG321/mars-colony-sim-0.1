@@ -26,6 +26,11 @@ public static class ViewStyle
 
     /// <summary>The colonists' own colours, one each by who they are: the bands and pack lid of the suit outside, the coverall inside.</summary>
     public static readonly Color[] SuitBand = [new(0.95f, 0.42f, 0.10f), new(0.10f, 0.50f, 0.72f), new(0.93f, 0.72f, 0.12f), new(0.20f, 0.58f, 0.36f), new(0.80f, 0.16f, 0.16f), new(0.46f, 0.32f, 0.70f), new(0.10f, 0.62f, 0.62f), new(0.86f, 0.40f, 0.58f)];
+    // the blankets, the beds' own colours (Models.Furniture.cs MadeBed), and the shower's curtain (View/CoverLayer.cs)
+    public static readonly Color[] Blanket = [new(0.62f, 0.30f, 0.14f), new(0.16f, 0.30f, 0.38f), new(0.30f, 0.36f, 0.24f), new(0.42f, 0.40f, 0.38f)];
+    public static readonly Color ShowerCurtain = new(0.84f, 0.85f, 0.82f);
+    // the picture on a colonist's card (View/Portraits.cs): the wall behind them, and the lamps
+    public static readonly Color PortraitWall = new(0.19f, 0.23f, 0.26f), PortraitKey = new(1.0f, 0.90f, 0.78f), PortraitFill = new(0.62f, 0.72f, 0.85f), PortraitRim = new(1.0f, 0.72f, 0.48f);
     public static readonly Color[] Coverall = [new(0.70f, 0.38f, 0.20f), new(0.22f, 0.36f, 0.52f), new(0.66f, 0.56f, 0.30f), new(0.30f, 0.46f, 0.36f), new(0.56f, 0.26f, 0.24f), new(0.40f, 0.36f, 0.52f), new(0.24f, 0.46f, 0.50f), new(0.52f, 0.54f, 0.56f)];
     /// <summary>The helmet lamps' and a rover's headlights' light on the ground at night.</summary>
     public static readonly Color EngineGlow = new(1f, 0.80f, 0.62f);

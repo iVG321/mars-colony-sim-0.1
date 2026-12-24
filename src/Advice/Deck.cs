@@ -336,6 +336,7 @@ public static partial class Deck
         var cutsBy = new Dictionary<string, List<CutSnap>>(StringComparer.Ordinal);
         foreach (var c in s.Cuts)
         {
+            if (c.Spare) continue;
             if (!cutsBy.TryGetValue(c.BuildingId, out var l)) cutsBy[c.BuildingId] = l = new List<CutSnap>();
             l.Add(c);
         }

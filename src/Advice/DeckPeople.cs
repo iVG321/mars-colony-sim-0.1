@@ -85,10 +85,11 @@ public static partial class Deck
 
     static string AliveWords(CrewSnap c) => c.Alive.ToString(Inv) + (c.Children > 0 ? $" ({c.Children} {(c.Children == 1 ? "child" : "children")})" : "");
 
-    /// <summary>Whether anyone would have a child now, and what is missing if not.</summary>
-    static DeckRow? BabyRow(ColonySnapshot s) => s.Crew.Alive == 0 || s.Crew.BirthHold == BirthHold.Off ? null : new DeckRow("Babies", s.Crew.BirthHold switch
+    /// <summary>Whether anyone would have a child now, and what is missing if not. Not a word of it before a second crew has landed: the first few
+    /// people on Mars have other things to read about. The words fit beside the label in the narrowest console.</summary>
+    static DeckRow? BabyRow(ColonySnapshot s) => s.Crew.Alive == 0 || s.Crew.BirthHold == BirthHold.Off || !s.Colonists.Any(c => c.LandedSol > 0) ? null : new DeckRow("Babies", s.Crew.BirthHold switch
         {
-            BirthHold.Mood => "when the crew are happier", BirthHold.Share => "enough children for now", BirthHold.Bunk => "when a bunk is spare", BirthHold.Room => "not yet", _ => "there is room for one",
+            BirthHold.Mood => "crew too low", BirthHold.Share => "enough for now", BirthHold.Bunk => "no spare bunk", BirthHold.Room => "not yet", _ => "room for one",
         }, Tone.Calm, "A couple may have a child while the crew are content, a bunk is spare (crew ships on the way have theirs kept) and the air, food and water would carry one more. " + (s.Crew.BirthWhy.Length > 0 ? Cap(s.Crew.BirthWhy) + ". " : "") + "A child eats, drinks and breathes, and starts to work when grown");
 
     /// <summary>Babies, in what needs you: somebody expecting, a birth, a child grown up (a few sols each), and a baby due soon with no bunk to come to.</summary>

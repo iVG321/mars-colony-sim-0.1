@@ -5,7 +5,7 @@
 // The instance's colour is the person's own (suit bands, coverall); alpha: 1 + the tool in their hand + where they look (a share of a turn).
 // Its custom data: r the row of the clip they come from (less than 0: -1 - row, a suit with nobody in it), g the row of the one they go to,
 // b how far they are over (0 to 1), a their own number (0 to 1), which also picks their skin, hair and build, and in whole numbers over it the
-// light of the room they are in (CrewLayer): 0 none of its own, 1 dark to 16 full.
+// light of the room they are in (CrewLayer): 0 none of its own, 1 dark to 16 full; 32 more: they have taken the overall off (bed, shower).
 shader_type spatial;
 
 global uniform float night;
@@ -16,6 +16,7 @@ uniform float suit = 0.0;       // 1: a suit outside: helmet lamps, the plain's 
 uniform float far = 0.0;        // 1: the figure in few triangles
 uniform vec3 room_warm = vec3(1.0);   // the light of a room that has its own (data/inside.json)
 uniform vec2 room_dark = vec2(0.0);   // what comes in through its windows, by day and at night
+uniform float studio = 0.0;     // 1: for the picture on their card: no light but its own lamps, and nobody blinks
 uniform int skins = 1;
 uniform int hairs = 1;
 uniform float hair_styles = 5.0;
@@ -31,6 +32,7 @@ varying flat vec3 hair;
 varying flat vec3 own;          // three numbers of their own
 varying flat float kind;        // what the vertex is made of (Models.Skin)
 varying flat float part;        // the limb
+varying flat float light;        // 1: in a T-shirt and shorts
 varying flat float room;        // how brightly the room they are in is lit, with a light of its own; below 0: it has none
 
 const float PLAIN = 0.0, OWN = 1.0, BARE = 2.0, HAIR = 3.0, VISOR = 4.0, LAMP = 5.0, FACE = 6.0;
@@ -59,7 +61,8 @@ void joint(float row, float j, float share, vec2 px, inout vec4 x, inout vec4 y,
 
 void vertex() {
     float who = fract(INSTANCE_CUSTOM.a), over = INSTANCE_CUSTOM.b, from = INSTANCE_CUSTOM.r;
-    room = (floor(INSTANCE_CUSTOM.a) - 1.0) / 15.0;
+    light = step(32.0, INSTANCE_CUSTOM.a);
+    room = (floor(INSTANCE_CUSTOM.a) - 32.0 * light - 1.0) / 15.0;
     vec3 v = VERTEX;
     mpos = v;
     kind = floor(CUSTOM0.a * 255.0 / 32.0 + 0.5);
@@ -132,7 +135,7 @@ void fragment() {
         c = mix(c, c * 0.35, 0.8 * ink(abs(p.y - 1.578 - 2.0 * p.x * p.x) - 0.0012, w) * ink(q.x - 0.019, w) * front * close);
         float brow = ink(length((q - vec2(0.032, 1.676 - 0.10 * abs(q.x - 0.030))) * vec2(1.0, 4.2)) - 0.020, w);
         c = mix(c, hair * 0.8, 0.9 * brow * front);
-        float shut = step(0.985, fract(clock * 0.21 + own.x * 9.0));
+        float shut = step(0.985, fract(clock * 0.21 + own.x * 9.0)) * (1.0 - studio);
         vec2 e = (q - vec2(0.031, 1.651)) * vec2(1.0, mix(1.5, 7.0, shut));
         float eye = ink(length(e) - 0.0125, w) * front;
         c = mix(c, vec3(0.62, 0.60, 0.57), eye * (1.0 - shut));
@@ -144,6 +147,15 @@ void fragment() {
         float strand = noise(vec2(atan(p.x, p.z) * 26.0, p.y * 14.0));
         c *= 0.72 + 0.6 * strand * close + 0.3 * (1.0 - close);
         rough = 0.55;
+    } else if (light > 0.5 && part < 2.5) {
+        // under the overall: a T-shirt, shorts, bare feet
+        float neck = 1.42 + 0.9 * p.x * p.x - 0.03 * step(0.0, p.z);
+        float top = part < 0.5 ? ink(p.y - neck, w) : part < 1.5 ? ink(1.225 - p.y, w) : 0.0;
+        float shorts = part < 0.5 ? ink(p.y - 0.985, w) : part > 1.5 ? ink(0.60 - p.y, w) : 0.0;
+        c = mix(skin, vec3(0.42, 0.41, 0.38), top);
+        c = mix(c, vec3(0.055, 0.075, 0.105), shorts);
+        c *= 0.90 + 0.18 * noise(p.xy * 30.0 + p.z * 21.0);
+        rough = 0.75;
     } else if (kind == OWN && suit < 0.5) {
         // the coverall: a yoke and side panels a shade darker, a zip, two chest pockets, a name tape, a patch on the arm, creases at the joints
         float front = step(0.0, p.z);
@@ -200,7 +212,7 @@ void fragment() {
     ROUGHNESS = rough;
     METALLIC = shine;
     EMISSION = vec3(1.0, 0.93, 0.8) * lamp * (9.0 * night + 1.6) * (1.0 - limp) + vec3(1.0, 0.72, 0.42) * visor * 0.22 * night * (1.0 - limp)
-        + c * vec3(1.0, 0.84, 0.64) * (1.0 - suit) * night * 1.1 * step(room, -0.001);   // indoors: the room's lights are on them
+        + c * vec3(1.0, 0.84, 0.64) * (1.0 - suit) * night * 1.1 * step(room, -0.001) * (1.0 - studio);   // indoors: the room's lights are on them
     if (room > -0.001) {   // lamps over their heads, and what the walls give back; nothing from outside
         vec3 n = (INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).xyz, eye = INV_VIEW_MATRIX[2].xyz;
         float falls = 0.42 + 0.40 * max(0.0, n.y) + 0.30 * max(0.0, dot(n, normalize(eye + vec3(0.0, 0.6, 0.0))));

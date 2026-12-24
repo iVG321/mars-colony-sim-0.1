@@ -46,49 +46,70 @@ public sealed partial class ShipLayer : Node3D
             _parts.Add((mm, part.At));
             AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = BuildingLayer.PartMaterial(part) });
         }
+        _falling = new(this, Models.Models.DropCapsule(open: false)); _landed = new(this, Models.Models.DropCapsule(open: true)); _canopies = new(this, Models.Models.DropCanopy()); _cloths = new(this, Models.Models.DropCloth());
     }
 
-    // the depot's drop capsules: a few, so a small pool of plain meshes (a cone body and its parachute)
-    readonly List<(Node3D Body, MeshInstance3D Chute)> _capsules = new();
+    // the depot's drop capsules (Models.Drop.cs): the capsule, its parachute in the air, and the same cloth on the ground once it is down
+    Swarm _falling = null!, _landed = null!, _canopies = null!, _cloths = null!;
 
-    Node3D NewCapsule()
+    /// <summary>One model, many times over: a MultiMesh a part.</summary>
+    sealed class Swarm
     {
-        var body = new Node3D();
-        var shell = new StandardMaterial3D { AlbedoColor = new Color(0.86f, 0.84f, 0.80f), Roughness = 0.6f };
-        var heat = new StandardMaterial3D { AlbedoColor = new Color(0.22f, 0.18f, 0.16f), Roughness = 0.9f };
-        body.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.35f, BottomRadius = 1.1f, Height = 1.5f }, Position = new Vector3(0, 0.95f, 0), MaterialOverride = shell });
-        body.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 1.1f, BottomRadius = 1.0f, Height = 0.2f }, Position = new Vector3(0, 0.1f, 0), MaterialOverride = heat });
-        var chute = new MeshInstance3D
+        readonly List<(MultiMesh Mesh, Transform3D At)> _parts = new();
+        readonly List<Transform3D> _at = new();
+        public Swarm(Node3D parent, Models.Model model)
         {
-            Mesh = new SphereMesh { Radius = 5f, Height = 5f, IsHemisphere = true },
-            Position = new Vector3(0, 16f, 0),
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.95f, 0.45f, 0.18f), CullMode = BaseMaterial3D.CullModeEnum.Disabled, Roughness = 0.8f },
-        };
-        body.AddChild(chute);
-        AddChild(body);
-        _capsules.Add((body, chute));
-        return body;
+            foreach (var part in model.Parts)
+            {
+                var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh, InstanceCount = 0 };
+                _parts.Add((mm, part.At));
+                parent.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = BuildingLayer.PartMaterial(part) });
+            }
+        }
+        public void Add(Transform3D at) => _at.Add(at);
+        /// <summary>Everything added since the last time is what there is now.</summary>
+        public void Lay()
+        {
+            foreach (var (mm, part) in _parts)
+            {
+                if (mm.InstanceCount != _at.Count) mm.InstanceCount = _at.Count;
+                for (int i = 0; i < _at.Count; i++) { mm.SetInstanceTransform(i, _at[i] * part); mm.SetInstanceCustomData(i, new Color(0, 1, 0, 0)); }
+            }
+            _at.Clear();
+        }
     }
+
+    const float DropFromM = 600, SwingDeg = 5;   // a look only; slower and slower toward the ground
 
     /// <summary>The drop capsules: each falls under its parachute over the last few minutes before touchdown (data descent_min), then
-    /// stands by the pad for a sol, its crates on the pad. Drawn from the drop's landing time and the clock now: nothing to step.</summary>
+    /// stands by the pad for a sol with the cloth beside it, its crates on the pad. Drawn from the drop's landing time and the clock now: nothing to step.</summary>
     public void DrawDrops(ColonySnapshot s, double nowS)
     {
         if (s.Earth is not { } e) return;
-        double sol = s.SolS, now = nowS / sol;
-        int k = 0;
-        foreach (var d in e.Drops)
+        double now = nowS / s.SolS;
+        for (int k = 0; k < e.Drops.Count; k++)
         {
+            var d = e.Drops[k];
             double toGo = d.LandSol - now;
             if (toGo > e.DescentSols || now - d.LandSol > 1) continue;
-            if (k >= _capsules.Count) NewCapsule();
-            var (body, chute) = _capsules[k++];
-            body.Visible = true;
-            float h = toGo > 0 ? (float)(600 * toGo / Math.Max(1e-9, e.DescentSols)) : 0;
-            body.Position = new Vector3((float)d.X, OnLand.At(d.X, d.Y) + h, (float)-d.Y);
-            chute.Visible = toGo > 0;
+            var foot = new Vector3((float)d.X, OnLand.At(d.X, d.Y), (float)-d.Y);
+            var turn = new Basis(Vector3.Up, k * 0.7f % 1.2f - 0.6f);   // the hatch more or less to the south, no two alike
+            if (toGo > 0)
+            {
+                float left = (float)(toGo / Math.Max(1e-9, e.DescentSols));
+                float swing = Mathf.DegToRad(SwingDeg) * Mathf.Sin(left * 60) * Mathf.Min(1, left * 20);   // it hangs still by the time it is down
+                var at = new Transform3D(new Basis(Vector3.Back, swing) * turn, foot + Vector3.Up * (DropFromM * Mathf.Pow(left, 1.6f)));
+                _falling.Add(at); _canopies.Add(at);
+            }
+            else
+            {
+                _landed.Add(new Transform3D(turn, foot));
+                // the cloth on the side away from the pad and from where the next ones come down
+                double cx = d.X - 1.6, cy = d.Y - 3.4;
+                _cloths.Add(new Transform3D(new Basis(Vector3.Up, k * 0.9f % 0.8f - 0.4f), new Vector3((float)cx, OnLand.At(cx, cy), (float)-cy)));
+            }
         }
-        for (int i = k; i < _capsules.Count; i++) _capsules[i].Body.Visible = false;
+        _falling.Lay(); _landed.Lay(); _canopies.Lay(); _cloths.Lay();
     }
 
     /// <summary>The landers down now, redrawn only when the count changes (a lander never moves), and the ones on their way down, every frame.
