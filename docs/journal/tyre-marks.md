@@ -33,7 +33,7 @@ View only: no rule reads them, nothing is saved (format stays 37). All numbers a
 
 - Pictures: `docs/shots/tyre-marks/` (left before, right after; top close up, bottom from the normal camera), and a colony after 25 sols of driving.
 - Also looked at: night, a pad turned 40 degrees, four pads side by side, a building in the way of the curves, 1,000 people (that colony has no pads).
-- CHECKS
+- Hint bot to sol 300 on both starts: nobody dead, ledgers balanced. Build check and save check pass.
 
 ## Open
 
