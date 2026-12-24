@@ -14,6 +14,8 @@ public sealed class Clip
     public float Rate = 1, LongS;
     /// <summary>A walk: how far a step carries the figure (suit first) if the foot on the ground is not to slide (m). --clips prints it, for step_m.</summary>
     public readonly float[] StepM = new float[2];
+    /// <summary>A walk: the share of a step one foot is on the ground past the middle of it (suit first). Under a half they float between two steps.</summary>
+    public readonly float[] Down = new float[2];
     public bool Walk, Once, Seat, Look, Sparks;
     public Tool Tool;
     /// <summary>Between the hands, per figure (suit first) and row: what they carry sits there, sparks fly there.</summary>
@@ -21,7 +23,25 @@ public sealed class Clip
 }
 
 /// <summary>A way to get about, and one thing out of what they do where they are (data/motions.json).</summary>
-public sealed record WalkStyle(bool? Outside, bool? Carrying, Clip Clip, double StepM, float RiseM);
+public sealed record WalkStyle(bool? Outside, bool? Carrying, Clip Clip, double StepM, float RiseM)
+{
+    /// <summary>How they do it while the game runs fast.</summary>
+    public WalkStyle? Fast { get; init; }
+
+    /// <summary>A step u of the way over the ground (0 to 1, from the moment the legs pass to the next): how far the clip is through it, and how high
+    /// they are (m). While a foot is down it goes back under them as fast as they go forward, whatever the length of the step; what is
+    /// left over is the float between two steps, and only there do they rise.</summary>
+    public (float Clip, float Rise) Step(float u, bool suit)
+    {
+        float down = Clip.Down[suit ? 0 : 1], own = Clip.StepM[suit ? 0 : 1];
+        if (down is <= 0 or >= 0.46f || own <= 0) return (u, 4 * u * (1 - u) * RiseM);
+        float over = Mathf.Clamp((float)StepM / own, 0.7f, 2.2f), off = Mathf.Min(down / over, 0.47f);
+        if (u < off) return (u / off * down, 0);
+        if (u > 1 - off) return (1 - (1 - u) / off * down, 0);
+        float air = (u - off) / (1 - 2 * off);
+        return (Mathf.Lerp(down, 1 - down, air), 4 * air * (1 - air) * RiseM);
+    }
+}
 public readonly record struct Act(Clip Clip, float FromS, float ToS, float Weight, float FadeS);
 public sealed record ActRule(HashSet<CrewDoing>? Doing, bool? Seated, IndoorSpot? Spot, bool? Outside, bool? Carrying, HashSet<string>? At, Act[] Do);
 
@@ -38,8 +58,11 @@ public sealed class Motions
     public readonly Dictionary<string, Clip> Clips = new(StringComparer.Ordinal);
     public readonly List<WalkStyle> Walks = new();
     public readonly List<ActRule> Acts = new();
-    public WalkStyle Stroll = null!;
+    public WalkStyle Stroll = null!, Careful = null!;
     public float FadeS;
+    /// <summary>From how many times 1x the walks' fast half is used, how much one person's pace differs from the next one's, from how far built they finish a
+    /// room from inside, and how far along it a builder goes to be in sight (m).</summary>
+    public float FastFrom, PaceSpread, InsideFrom, InSightM, BehindM, LaneM, TogetherM;
     public Clip Hang = null!, Portrait = null!, Stand = null!, Drive = null!, Sit = null!;
     public readonly ImageTexture[] Poses = new ImageTexture[2];   // a suit, indoors
 
@@ -100,9 +123,12 @@ public sealed class Motions
             Poses[k] = ImageTexture.CreateFromImage(Image.CreateFromData(wide, rows[k].Count / 4 / wide, false, Image.Format.Rgbaf, bytes));
         }
         Hang = ClipOf("hang"); Portrait = ClipOf("portrait"); Stand = ClipOf("stand"); Drive = ClipOf("drive"); Sit = ClipOf("sit");
-        WalkStyle Walk(JsonElement e) => new(Is(e, "outside"), Is(e, "carrying"), ClipOf(e.GetProperty("clip").GetString()!), e.GetProperty("step_m").GetDouble(), Num(e, "rise_m", 0));
+        WalkStyle Walk(JsonElement e) => new(Is(e, "outside"), Is(e, "carrying"), ClipOf(e.GetProperty("clip").GetString()!), e.GetProperty("step_m").GetDouble(), Num(e, "rise_m", 0)) { Fast = e.TryGetProperty("fast", out var f) ? Walk(f) : null };
         foreach (var e in root.GetProperty("walks").EnumerateArray()) Walks.Add(Walk(e));
-        Stroll = Walk(root.GetProperty("stroll"));
+        Stroll = Walk(root.GetProperty("stroll")); Careful = Walk(root.GetProperty("careful"));
+        FastFrom = root.GetProperty("fast_from").GetSingle(); PaceSpread = root.GetProperty("pace_spread").GetSingle();
+        BehindM = root.GetProperty("behind_m").GetSingle(); LaneM = root.GetProperty("lane_m").GetSingle(); TogetherM = root.GetProperty("together_m").GetSingle();
+        InsideFrom = root.GetProperty("inside_from").GetSingle(); InSightM = root.GetProperty("in_sight_m").GetSingle();
         foreach (var e in root.GetProperty("acts").EnumerateArray())
             Acts.Add(new ActRule(
                 e.TryGetProperty("doing", out var d) ? d.EnumerateArray().Select(x => Enum.TryParse<CrewDoing>(x.GetString(), out var v) ? v : throw new InvalidDataException($"motions.json: nobody does '{x}'")).ToHashSet() : null,
@@ -252,7 +278,7 @@ public sealed class Motions
                     rows[k].Add(m.Column0.Z); rows[k].Add(m.Column1.Z); rows[k].Add(m.Column2.Z); rows[k].Add(o.Z);
                 }
                 Vector3 left = at[FingerL].Lerp(at[6], 0.4f), right = at[FingerR].Lerp(at[9], 0.4f);
-                if (planted > 0) clip.StepM[k] = behind / planted * (frames.Count - 1) / 2;
+                if (planted > 0) { clip.StepM[k] = behind / planted * (frames.Count - 1) / 2; clip.Down[k] = (float)planted / (2 * (frames.Count - 1)); }
                 clip.Grip[k][f] = turn * (clip.Tool is Tool.None ? (left + right) / 2 : right) + shift;
             }
         }

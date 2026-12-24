@@ -58,6 +58,7 @@ public sealed partial class LockLayer : Node3D
     readonly Comparison<int> _byArrival;
 
     const double PadOutM = 0.4, PadDeepM = 1.3, CabinInM = 1.2, QueueStepM = 0.7;
+    const double LineM = 0.9, LineOutM = 0.45;   // in line outside: from one to the next, and the first row past the pad's middle: whoever comes out steps down before them
     const float PortY = 1.4f;
     const int MaxShownPorts = 6;
     const float PadW = 1f;   // the pad mesh is a metre wide, stretched to the lock's width per instance
@@ -254,7 +255,7 @@ public sealed partial class LockLayer : Node3D
     }
 
     // ---- a trip through a suitport. Per colonist: the lock and ring they use, when it began, which way; and which side they were on last
-    readonly record struct Trip(int Lock, int Ring, double FromS, bool Out, bool WasOutside);
+    readonly record struct Trip(int Lock, int Ring, double FromS, bool Out, bool WasOutside, Vector3 From = default, float Yaw = 0);
     Trip[] _trips = Array.Empty<Trip>();
 
     /// <summary>Per snapshot: colonist i takes a ring when their cycle starts, and leaves it as they found it, less or plus a suit.</summary>
@@ -282,9 +283,37 @@ public sealed partial class LockLayer : Node3D
             var L = _locks[_lockOf[i]];
             int k = FreeRing(L, withSuit: !c.Outside, i);
             if (k < 0) k = FreeRing(L, withSuit: c.Outside, i);   // no ring as they would like it: a suit handed through from inside, or a spare moved over
-            if (k >= 0) { L.Taken[k] = i; trip = new Trip(_lockOf[i], k, now, !c.Outside, c.Outside); }
+            if (k >= 0) { L.Taken[k] = i; trip = new Trip(_lockOf[i], k, now, !c.Outside, c.Outside, StandsAt(L, k, i, out float yaw), yaw); }
         }
         _trips[i] = trip with { WasOutside = c.Outside };
+    }
+
+    /// <summary>Where somebody stands who is about to step back to ring k, and the way they look: as they were drawn last, or on the pad before it.</summary>
+    Vector3 StandsAt(Lock L, int k, int i, out float yaw)
+    {
+        var hung = _portSuit[L.PortStart + k];
+        yaw = Mathf.Atan2(-hung.Basis.Z.X, -hung.Basis.Z.Z);
+        var feet = CrewLayer.FeetNow;
+        var pad = hung.Origin + hung.Basis.Z * StepOutM;
+        return i < feet.Length && new Vector2(feet[i].X - pad.X, feet[i].Z - pad.Z).Length() < 3 ? feet[i] : pad;
+    }
+    const float StepOutM = (float)(PadOutM + PadDeepM / 2 - 0.12);
+
+    /// <summary>How far a trip is through its cycle at time t, 0 to 1. Those who start together are a moment apart.</summary>
+    static double Gone(in Trip trip, Lock L, int who, double t)
+    {
+        if (L.CycleS <= 0) return 1;
+        double late = Machines.Book.PortSpread * (who * 0.618034 % 1);
+        return Math.Clamp(((t - trip.FromS) / L.CycleS - late) / (1 - Machines.Book.PortSpread), 0, 1);
+    }
+
+    /// <summary>The way somebody in line at a lock looks: at its door. Null for anybody else.</summary>
+    public float? Faces(CrewMemberSnap c)
+    {
+        if (c.Index >= _rank.Length || _rank[c.Index] < 0 || _lockOf[c.Index] < 0) return null;
+        var L = _locks[_lockOf[c.Index]];
+        double s = c.Outside ? -1 : 1;
+        return Mathf.Atan2((float)(s * L.OutX), (float)(-s * L.OutY));
     }
 
     static int FreeRing(Lock L, bool withSuit, int i)
@@ -298,8 +327,9 @@ public sealed partial class LockLayer : Node3D
     }
 
     // the trip as shares of its cycle: they climb in through the back and the suit wakes, a moment to check it over, then off the ring and down
-    // to the pad. Coming in runs the same way backwards: a turn, back up to the ring, and out through the pack
-    const double WakeFrom = 0.10, WakeTo = 0.40, StepFrom = 0.60;
+    // to the pad. Coming in: a turn, their back to the ring, a few careful steps back to it, then they stand still while they climb out through the pack.
+    // When the steps fall is data/machines.json's
+    const double WakeFrom = 0.10, WakeTo = 0.40;
 
     /// <summary>Colonist c in a running cycle at time t: where their suit is, its walk's phase, and how awake it is (0 hangs empty, 1 somebody is in it).</summary>
     public bool Suited(CrewMemberSnap c, double t, out Transform3D at, out float phase, out bool walking, out float awake)
@@ -308,19 +338,27 @@ public sealed partial class LockLayer : Node3D
         if (!Hidden(c) || c.Index >= _trips.Length || _trips[c.Index] is not { Ring: >= 0 } trip || trip.Lock >= _locks.Count) return false;
         var L = _locks[trip.Lock];
         if (trip.Ring >= L.Drawn) return false;
-        double u = L.CycleS > 0 ? Math.Clamp((t - trip.FromS) / L.CycleS, 0, 1) : 1;
-        if (!trip.Out) u = 1 - u;
+        double gone = Gone(trip, L, c.Index, t), u = trip.Out ? gone : 1 - gone;
         awake = (float)Math.Clamp((u - WakeFrom) / (WakeTo - WakeFrom), 0, 1);
         var hung = _portSuit[L.PortStart + trip.Ring];
-        float off = (float)Math.Clamp((u - StepFrom) / (1 - StepFrom), 0, 1);
-        walking = off > 0 && off < 1;
-        phase = off * 2 * Mathf.Pi;   // two steps; coming in they back up, and the legs run backwards with them
-        var pad = hung.Origin + hung.Basis.Z * (float)(PadOutM + PadDeepM / 2 - 0.12);
-        if (!trip.Out && c.Index * 8 + 3 < _ends.Length) pad = new Vector3((float)_ends[c.Index * 8 + 2], 0, (float)-_ends[c.Index * 8 + 3]);   // from where they stood
+        var book = Machines.Book;
+        var pad = trip.Out ? hung.Origin + hung.Basis.Z * StepOutM : trip.From;
         pad.Y = OnLand.At(pad.X, -pad.Z) + 0.06f;
+        var (from, to) = trip.Out ? book.StepOut : book.StepBack;
+        float part = Mathf.SmoothStep(from, to, (float)gone), off = trip.Out ? part : 1 - part;   // 0 on the ring, 1 at the pad
+        walking = part > 0 && part < 1;
+        var careful = Motions.Book.Careful;
+        float far = new Vector2(pad.X - hung.Origin.X, pad.Z - hung.Origin.Z).Length();
+        phase = Mathf.PosMod(off * Mathf.Max(2, Mathf.Round(far / (float)careful.StepM)) * Mathf.Pi, Mathf.Tau);   // stepping back, the legs go back with them
         var p = hung.Origin.Lerp(pad, off);
-        p.Y = Mathf.Lerp(hung.Origin.Y, pad.Y, Mathf.SmoothStep(0, 0.5f, off));   // down first, then away
-        at = new Transform3D(hung.Basis, p);
+        p.Y = Mathf.Lerp(hung.Origin.Y, pad.Y, Mathf.SmoothStep(0, 0.4f, off));   // a step down from the ring, a step up to it
+        var turned = hung.Basis;
+        if (!trip.Out)
+        {
+            float ring = Mathf.Atan2(hung.Basis.Z.X, hung.Basis.Z.Z), u1 = Mathf.SmoothStep(book.TurnRound.From, book.TurnRound.To, (float)gone);
+            turned = new Basis(Vector3.Up, Mathf.LerpAngle(trip.Yaw, ring, u1));
+        }
+        at = new Transform3D(turned, p);
         return true;
     }
 
@@ -369,7 +407,7 @@ public sealed partial class LockLayer : Node3D
                 int lamp = L.Suit[k] ? 0 : 3;
                 if (who >= 0 && who < _trips.Length && _trips[who] is { Ring: >= 0 } trip)
                 {
-                    float u = L.CycleS > 0 ? (float)Math.Clamp((t - trip.FromS) / L.CycleS, 0, 1) : 1;
+                    float u = (float)Gone(trip, L, who, t);
                     if (!trip.Out) u = 1 - u;
                     open = Mathf.Max(open, book.RoomDoor[u]);
                     down = book.PortCover[u];
@@ -438,9 +476,9 @@ public sealed partial class LockLayer : Node3D
         {
             var L = _locks[_lockOf[i]];
             int r = _rank[i];
-            if (c.Outside)   // on the pad, three abreast, rows back from the hull
+            if (c.Outside)   // at the pad, three abreast, rows back from the hull
             {
-                double a = ((r % 3) - 1) * 0.6, out_ = (r / 3) * 0.6 - 0.2;
+                double a = ((r % 3) - 1) * LineM, out_ = LineOutM + (r / 3) * LineM;
                 return (L.PadX + L.PadAx * a + L.PadNx * out_, L.PadY + L.PadAy * a + L.PadNy * out_);
             }
             double along = L.Reach + CabinInM + (r / 2) * QueueStepM, side = ((r % 2) - 0.5) * QueueStepM;

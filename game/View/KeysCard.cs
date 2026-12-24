@@ -5,7 +5,7 @@ public sealed partial class KeysCard : Control
 {
     static readonly (string Head, (string Key, string Does)[] Rows)[] Left =
     [
-        ("TIME", [("Space", "Pause, or run on"), ("1 to 4", "Speed 1×, 3×, 6×, 10×")]),
+        ("TIME", [("Space", "Pause, or run on"), ("1 to 4", "Speed " + string.Join(", ", GameSession.Ladder.Skip(1).Select(x => $"{x:0.#}×")))]),
         ("CAMERA", [("W A S D", "Move (or drag with the middle button)"), ("Q  E", "Turn"), ("Wheel", "Zoom to the mouse"), ("Alt + wheel", "Tilt"), ("Tab", "From above, or at an angle"), ("Z", "Watch a ship come down"), ("R", "Roofs off or on"), ("V", "Ice under the surveyed ground")]),
         ("PLACING", [("Click", "Place it; with Shift, one more after it"), ("Q  E", "Turn it a little; bend a passage"), ("Ctrl + wheel", "The same with the mouse"), ("R", "Turn it a quarter; on a hatch, the next way that fits"), ("Ctrl", "Hold: no lining up with its neighbours"), ("Right click", "Put it away")]),
         ("GAME", [("F1", "This window"), ("F3", "Frame rate, and what a frame costs"), ("Esc", "Close, drop the selection, then the menu")]),

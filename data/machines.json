@@ -10,7 +10,11 @@
   "most_turns_s": { "value": 0.8, "unit": "1/s", "status": "lever", "note": "No rotor turns faster on screen: quicker flickers" },
 
   "airlock": {
-    "_note": "A trip out through a suitport, as shares of the sim's own cycle; coming in is the same backwards. The suit's own part of it (it wakes, lets go at 0.6, steps down) is LockLayer.Suited.",
+    "_note": "A trip out through a suitport, as shares of the sim's own cycle; for the door and the cover coming in is the same backwards. step_out: from the ring down to the pad. turn_round, step_back: coming in they turn their back to the ring and take a few careful steps back to it (motions.json, careful), then stand still. spread: those who start together start up to this much apart.",
+    "step_out": [0.60, 0.95],
+    "turn_round": [0.0, 0.10],
+    "step_back": [0.10, 0.42],
+    "spread": 0.06,
     "room_door": [[0, 0], [0.07, 1], [0.17, 1], [0.27, 0], [1, 0]],
     "port_cover": [[0, 0], [0.74, 0], [0.92, 1], [1, 1]],
     "cover_up_deg": 168,
