@@ -177,10 +177,7 @@ public sealed partial class HaleCard : Control
         }
         if (t is { Lines.Count: > 0 })
             for (int i = 0; i < t.Lines.Count; i++)
-            {
-                if (i == t.Worry) _runs.Add((new Vector2(Rim + 5, y + fs + 4), MetalPaint.Bold, fs, "!", t.WorryInk));
                 Words(t.Lines[i], MetalPaint.Face, fs, i == t.Worry ? t.WorryInk.Lightened(0.35f) : MetalPaint.Ink.Darkened(0.08f), 5, i < t.Lines.Count - 1 ? 7 : 5);
-            }
         else Words(t?.Text ?? c.Why, MetalPaint.Face, fs, MetalPaint.Ink.Darkened(0.08f), t != null ? 12 : 6, 7);
         if (t == null) Words(c.Aside, MetalPaint.Face, fs, MetalPaint.InkDim, 4, 7);
 
@@ -269,6 +266,7 @@ public sealed partial class HaleCard : Control
 
     public override void _Draw()
     {
+        if (Size.Y < Head) return;   // not laid out yet
         var all = new Rect2(Vector2.Zero, Size);
         for (int i = 1; i <= 3; i++) DrawRect(all.Grow(i * 3), new Color(0, 0, 0, 0.10f));
         MetalPaint.Plate(this, MetalPaint.Chamfer(all, 8), MetalPaint.SteelDark.Lightened(0.06f));
