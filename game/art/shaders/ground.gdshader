@@ -354,6 +354,7 @@ void fragment() {
             mat2 lie_so = mat2(vec2(0.94, 0.34), vec2(-0.34, 0.94));
             vec2 bq = lie_so * p / bed_slab_m; float bpx = mpx / bed_slab_m;
             vec3 rk = bedrock(bq, bpx, bed_whole);
+            rk.x = mix(smoothstep(0.35, 0.95, rk.x), rk.x, smoothstep(0.01, 0.04, bpx));   // close in only the crack's middle is open: a hairline, not a drawn line
             // the sand's level against the rock's: near the edge only the high slabs stand out of it
             float over = (lies - 0.55) * 3.2 + 1.9 * rk.y;
             float hollow = bed_sand * rk.z * (0.35 + 1.1 * noise(p * 0.8 + 5.0)) + 0.35 * (fine(p * 9.0, mpx * 9.0) - 0.4) + 0.3 * (fine(p * 41.0, mpx * 41.0) - 0.5);
@@ -371,16 +372,16 @@ void fragment() {
             if (close > 0.0) {
                 float st = 0.012 + mpx;
                 vec3 ax = bedrock(lie_so * (p + vec2(st, 0.0)) / bed_slab_m, bpx, bed_whole), ay = bedrock(lie_so * (p + vec2(0.0, st)) / bed_slab_m, bpx, bed_whole);
-                bed_slope = clamp((vec2(ax.y, ay.y) - rk.y) * bed_high_m / st, -0.45, 0.45) * close * (1.0 - rk.x);
+                bed_slope = clamp((vec2(ax.y, ay.y) - rk.y) * bed_high_m / st, -0.2, 0.2) * close * (1.0 - rk.x) * smoothstep(0.10, 0.45, abs(length(vec2(ax.y, ay.y) - rk.y)) * bed_high_m / st);   // only where it snaps, not where two slabs run into one
                 float al = length(sky_sun.xz);
-                if (al > 1e-3) c *= clamp(1.0 - dot(bed_slope, sky_sun.xz / al) * wear_soft_light * (1.0 - night), 0.6, 1.4);
+                if (al > 1e-3) c *= clamp(1.0 - dot(bed_slope, sky_sun.xz / al) * wear_soft_light * (1.0 - night), 0.78, 1.10);
             }
             // the shadow a slab throws on what lies lower beside it, sand or rock
             float al2 = length(sky_sun.xz), crisp = 1.0 - smoothstep(0.04, 0.09, mpx);
             if (crisp > 0.0 && sky_sun.y > 0.05 && al2 > 1e-3) {
                 float far_ = min(bed_high_m * 1.3 * al2 / sky_sun.y, 0.30);
                 float up_ = bedrock(lie_so * (p + sky_sun.xz / al2 * far_) / bed_slab_m, bpx, bed_whole).y, stands = smoothstep(0.0, 0.12, (lies - 0.55) * 3.2 + 1.9 * up_ - 0.25);
-                c *= 1.0 - 0.50 * crisp * (1.0 - night) * smoothstep(0.10, 0.30, (up_ + 0.35) * stands - (rk.y + 0.35) * bed_open);
+                c *= 1.0 - 0.30 * crisp * (1.0 - night) * smoothstep(0.10, 0.30, (up_ + 0.35) * stands - (rk.y + 0.35) * bed_open);
             }
             grit_slope *= 1.0 - 0.7 * bed_open;
         }

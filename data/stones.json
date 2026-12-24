@@ -1,19 +1,19 @@
 {
   "_about": "The loose stones on the plain (view only: no rule reads this; rocks that block building and walking are the map's own, data/world.json). game/View/LooseStones.cs lays them as real sharp-edged chips, each its own place, turn and proportions, drawn from the map's seed, in patches round the camera. After Curiosity's and Perseverance's pictures: many small, few big, in drifts and round broken blocks with bare dust between. docs/journal/ground-pass-2.md.",
   "sizes": [
-    { "name": "grit", "patch_m": 25, "radius_m": [0.013, 0.042], "steep": 2.0, "per_m2": 34, "bare": 0.025, "corners": 3, "reach_m": 80, "shapes": 5 },
-    { "name": "chips", "patch_m": 50, "radius_m": [0.042, 0.115], "steep": 2.4, "per_m2": 8, "bare": 0.018, "corners": 4, "reach_m": 240, "shapes": 6 },
-    { "name": "stones", "patch_m": 125, "radius_m": [0.115, 0.21], "steep": 2.0, "per_m2": 1.0, "bare": 0.02, "corners": 5, "reach_m": 540, "shapes": 6 },
-    { "name": "cobbles", "patch_m": 250, "radius_m": [0.21, 0.45], "steep": 2.2, "per_m2": 0.13, "bare": 0.04, "corners": 6, "reach_m": 900, "shapes": 6 }
+    { "name": "grit", "patch_m": 25, "radius_m": [0.013, 0.042], "steep": 2.0, "per_m2": 34, "bare": 0.025, "corners": 3, "reach_m": 65, "shapes": 5 },
+    { "name": "chips", "patch_m": 50, "radius_m": [0.042, 0.115], "steep": 2.4, "per_m2": 8, "bare": 0.018, "corners": 4, "reach_m": 140, "shapes": 6 },
+    { "name": "stones", "patch_m": 125, "radius_m": [0.115, 0.21], "steep": 2.0, "per_m2": 1.5, "bare": 0.02, "corners": 5, "reach_m": 380, "shapes": 6 },
+    { "name": "cobbles", "patch_m": 250, "radius_m": [0.21, 0.45], "steep": 2.8, "per_m2": 0.3, "bare": 0.03, "corners": 6, "reach_m": 700, "shapes": 6 }
   ],
   "_sizes": "From small to big. patch_m: laid and dropped in squares of this size (250 must be a whole number of them). radius_m from and to, steep: how much rarer the big ones are (1 even). per_m2: how many in the thick of a drift; bare: the share of that on open dust. corners: of the chip's outline. reach_m: none further from the camera than this; they thin out on the way, the small ones first.",
   "drifts": { "long_m": 58, "wide_m": 17, "clump_m": 6.5, "fleck_m": 1.7, "drift": 0.50, "clump": 0.34, "fleck": 0.16, "from": 0.48, "to": 0.80 },
   "_drifts": "Where they lie thick: drifts along the wind, clumps in them, flecks in those, each with its share; under from bare dust, over to the thick of it.",
-  "broken": { "every_m": 34, "share": 0.55, "radius_m": [0.8, 3.6], "thick": 0.95, "round_rocks": 1.5, "round_from_m": 0.55 },
+  "broken": { "every_m": 27, "share": 0.6, "radius_m": [0.8, 3.6], "thick": 0.95, "round_rocks": 1.5, "round_from_m": 0.55 },
   "_broken": "Blocks that fell to pieces: about one in every square of every_m by share, its bits thick in the middle and gone past radius_m. The map's own rocks from round_from_m across have such a skirt too, round_rocks times as wide as they are.",
   "lie": { "tall": [0.4, 0.85], "narrow": [0.5, 1.0], "skew": 0.35, "lean_deg": 20, "sunk": [-0.05, 0.22] },
   "_lie": "Against its radius: how tall, how narrow, how skewed; how it leans; how deep it is sunk in the dust.",
-  "bedrock": { "per_km2": 11, "size_m": [9, 27], "narrow": [0.45, 0.85], "apron": 1.5, "steepest_deg": 7, "soft": 0.9, "slab_m": 1.7, "whole": 0.0, "high_m": 0.07, "colour": [1.27, 1.40, 1.44], "sand": 0.6, "grime": 0.9, "skirt": 0.95 },
+  "bedrock": { "per_km2": 11, "size_m": [9, 27], "narrow": [0.45, 0.85], "apron": 1.5, "steepest_deg": 7, "soft": 0.9, "slab_m": 1.7, "whole": 0.0, "high_m": 0.05, "colour": [1.27, 1.40, 1.44], "sand": 0.6, "grime": 0.9, "skirt": 0.95 },
   "_bedrock": "Flat pale rock lying open here and there (game/View/Bedrock.cs, a look only; its cracks are the old haul road's). per_km2: tries, those on craters and slopes fall away; size_m: half their length; narrow: how wide against that; apron: how far it reaches round the map's own rock knobs, in their radii. soft: over what share of its size the edge thins out. slab_m, whole, high_m: the slabs' size, how few are shattered, how high they stand against one another. colour: against the ground's; sand: how much lies on it; grime: how dark the cracks are; skirt: how thick the loose stones lie along its edge.",
   "colours": [
     { "share": 0.34, "rgb": [0.54, 0.41, 0.315] },
