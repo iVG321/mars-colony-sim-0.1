@@ -246,7 +246,7 @@ What comes back when a building is stripped instead of packed up. Mars materials
 | `kit_by_kind` | The same for one kind, in place of `kit` |
 | `never` | Kinds that never come down |
 | `dirt` | Materials the card does not warn about when they do not fit |
-| `outgrown` | HALE-9's offer: a small kind in a row's `old` is outgrown when one machine of another kind makes `times` as much of everything in `makes`, `keep` others stay, and stripping gives `from_kg` that fits in the stores. `hale` is the line ({building}, {big}). No big kind is named, so a new plant counts by itself |
+| `outgrown` | HALE-9's offer: a small kind in a row's `old` is outgrown when one machine of another kind makes `times` as much of everything in `makes`, `keep` others stay (`from`: only what is made out of that resource counts; remelted scrap is no new steel), and stripping gives `from_kg` that fits in the stores. `hale` is the line ({building}, {big}). No big kind is named, so a new plant counts by itself |
 
 `src/Data/Salvage.cs` holds the one sum; the sim pays it out and the card quotes it.
 `gone` lists building materials that never come back (a greenhouse's rinse water).

@@ -79,7 +79,6 @@
     { "id": "steelworks", "label": "Raise a steelworks", "built": "steelworks", "count": 1, "pays": 20, "note": "Bigger plants (12-23). Lever. At the end of the list: a save keeps its goals by their place in it" },
     { "id": "steel_20000", "label": "Make 20 tonnes of Mars steel", "made": "steel", "kg": 20000, "place": "steelworks", "pays": 30, "note": "Bigger plants (12-23): most of a Mars year of one steelworks on day shifts. Lever" }
   ],
-  "goal_news_sols": { "value": 0.25, "unit": "sol", "status": "lever", "note": "A goal just met is HALE-9's line this long (unless a warning or worse is up); the toast says it once" },
   "goals_note": "Earth's checklist: sols 0-60 (early loop, Ivo 2026-12-19), then the power ladder's, thinning out to a whole Mars year (12-21), in the order the console shows it: the first open goals are the 'next'. A goal is met once and pays once, into the account. No deadlines: a goal is missed only if someone dies (the alive goals). Checks: built (standing buildings of a kind), made (kg a converter made of a resource since sol 0), alive_at_sol (no deaths by that sol), alive_through (an event of events.json over with no deaths), crew_at_least (living colonists), soil (the best greenhouse bed gives this share of black soil's harvest), quiet_sols (food and water would last this long if Earth sent nothing more). place: the building the goal's hint puts in your hand (a made goal's maker). Pays are levers; the goals up to the steel pay for two or three depot drops (placeholder)",
 
   "link": {

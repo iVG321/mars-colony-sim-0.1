@@ -135,4 +135,9 @@ The Penka review said merge, with three catches. Fixed:
   the lab on load and says so (`Colony.FreeGoneJob`); save format stays 37.
 - `research.name` says what the lab works on ("Taller wind turbines"), `does` what the work is. The experiments have short names from the
   old science-module spec.
+- When neither marks research, he marks the first box right under a lead that the lab can take ("on the way to the greenhouse"), so the bench does
+  not stand empty: with the 8 kW reactor a sol 11 colony had no trouble left for the lab to answer.
+- **Found on the way: the smelter was called outgrown too early.** The metal shop's scrap furnace makes 1.2 kg/h of steel, three times the smelter's
+  0.4, but only out of scrap. HALE-9 had the smelter stripped while the steelworks was still a site: no steel, no parts to finish it, no spares, and at
+  sol 240 the scrubbers were worn out and 12 people died. `salvage.json` rows now have `from`: only steel made out of regolith counts.
 - Not done: no research queue (one job at a time is Ivo's rule of 10-10); the lessons do not show in a loaded game, the idle row does.
