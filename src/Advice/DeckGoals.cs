@@ -79,7 +79,7 @@ public static partial class Deck
         if (d.Sites > 0)
             return Row(n => n.Press!.StartsWith("site:", StringComparison.Ordinal)) is { } trip ? Do(trip, trip.Title)
                 : Is(s.Sites.Any(x => x.State is SiteState.OnTheWay or SiteState.Working or SiteState.Aboard) ? GoalStep.Going : GoalStep.Wait);
-        if (d.Fitted > 0) return Row(n => n.Press!.StartsWith("fit:", StringComparison.Ordinal)) is { } fit ? Do(fit, fit.Title) : Is(s.Sol < h.UpgradeFromSol ? GoalStep.Later : GoalStep.Wait);
+        if (d.Fitted > 0) return Row(n => n.Press!.StartsWith("fit:", StringComparison.Ordinal) && data.Upgrades.GetValueOrDefault(n.Press!.Split(':')[^1]) is { Covers: null }) is { } fit ? Do(fit, fit.Title) : Is(s.Sol < h.UpgradeFromSol ? GoalStep.Later : GoalStep.Wait);
         if ((d.Place ?? d.Built) is not { } kind || !data.Buildings.TryGetValue(kind, out var def)) return Is(GoalStep.Wait);
 
         // made: a maker that stands gets on with it, whichever it is (the steelworks for the smelter it outgrew)

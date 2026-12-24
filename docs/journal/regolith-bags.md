@@ -43,7 +43,7 @@ the wall (ordinary digging hours). The job asks after all other work, so nothing
 ## Review, 12-24
 
 - Added: a crewed room that a flare has stopped says so on its line ("stopped for the solar flare: its walls are too thin to work behind"), where it said it was waiting for crew.
-- Seen beside main, same three starts: the first flare now costs 21 to 29 crew-hours off work (main: 0 to 10) for the same dose, since no home is better than a bare workshop. Upgrade goals are met about 60 to 90 sols sooner, because the bags count.
+- Seen beside main, same three starts: the first flare now costs 21 to 29 crew-hours off work (main: 0 to 10) for the same dose, since no home is better than a bare workshop. Upgrade goals are met about 60 to 90 sols sooner, because the bags count. Changed in review: bags no longer count (`FittedCount`).
 
 ## How the look works
 
@@ -53,7 +53,6 @@ to its middle when it is not laid yet, or when its wall is cut away with the roo
 ## Open
 
 - The workshop and the lab are mostly door, windows and kit, so a good part of their walls shows between the sacks. The physics counts the whole room as covered.
-- Fitting bags counts towards Earth's two upgrade goals ("Fit an upgrade to a building", 10 MS). Left so; one line to change if it is too easy.
 - The card's little portrait shows the building without its bags (as with every upgrade).
 - Only these seven kinds. A metal shop, food works or a gym needs `fits`, a `shield` part and its hull numbers.
 

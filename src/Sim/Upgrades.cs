@@ -94,8 +94,8 @@ public sealed partial class Colony
     /// <summary>Every upgrade at work in the colony, once each.</summary>
     IEnumerable<UpgradeDef> FittedNow() => _upAll.Concat(_lFit.Where(f => f.Length > 0).SelectMany(f => f.Split(';'))).Distinct().Select(f => M.Data.Upgrades[f]);
 
-    /// <summary>How many are fitted: one for each building's own, one for each of a whole kind (goals, earth.json "fitted").</summary>
-    int FittedCount() => _upAll.Length + _lFit.Sum(f => f.Length == 0 ? 0 : f.Split(';').Length);
+    /// <summary>How many are fitted: one for each building's own, one for each of a whole kind (goals, earth.json "fitted"). A covering (regolith bags) is not one: it is shelter, not equipment, and Earth pays nothing for it.</summary>
+    int FittedCount() => _upAll.Length + _lFit.Sum(f => f.Length == 0 ? 0 : f.Split(';').Count(u => M.Data.Upgrades[u].Covers == null));
 
     /// <summary>No set of upgrades may make an oven of a room: with everything in it running and everyone in it, its radiator sheds the heat at the top of the setpoints, or at least no
     /// smaller a share of it than the building did as it came. (A hard-driven workshop did not: two people died of the heat at sol 397.)</summary>
