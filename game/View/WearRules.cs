@@ -29,8 +29,8 @@ public sealed class WearRules
     }
 
     /// <summary>A stage of a path: how wide, dark, deep and rough the strip is, and the single prints about it.</summary>
-    public sealed record BootStage(double Passes, double HalfM, double Dark, double DeepM, double PrintsM, double AsideM, double Scuff);
-    public sealed record BootKind(BootStage[] Stages, double StanceM, double RaggedM, double PrintsGone)
+    public sealed record BootStage(double Passes, double HalfM, double Dark, double DeepM, double Walks, double AsideM, double Scuff);
+    public sealed record BootKind(BootStage[] Stages, double StanceM, double RaggedM, double PrintsGone, double WanderM, double StretchM)
     {
         public double At(double passes)
         {
@@ -44,7 +44,7 @@ public sealed class WearRules
         {
             int a = Math.Clamp((int)Math.Floor(s), 1, Stages.Length); var x = Stages[a - 1]; var y = Stages[Math.Min(a, Stages.Length - 1)]; double f = Math.Clamp(s - a, 0, 1), few = Math.Min(1, s);
             double M(double p, double q) => p + (q - p) * f;
-            return new(0, M(x.HalfM, y.HalfM), M(x.Dark, y.Dark) * few, M(x.DeepM, y.DeepM) * few, M(x.PrintsM, y.PrintsM) * few, M(x.AsideM, y.AsideM), M(x.Scuff, y.Scuff));
+            return new(0, M(x.HalfM, y.HalfM), M(x.Dark, y.Dark) * few, M(x.DeepM, y.DeepM) * few, M(x.Walks, y.Walks) * few, M(x.AsideM, y.AsideM), M(x.Scuff, y.Scuff));
         }
     }
 
@@ -54,10 +54,10 @@ public sealed class WearRules
     public readonly float Relief, Darkest, Brightest, BrokenM, Broken, LaneDark;
     public readonly double Slump, CutLoad, CutMost, TileM, NearM;
     public readonly Vector3 DustColour;
-    public readonly float SoftLight, WearRelief, DustGrain, Crust, CrustM, PathCrustM, PressedGrain, PressedHighM;
+    public readonly float SoftLight, WearRelief, DustGrain, Crust, CrustM, PathCrustM, CrustHighM, PressedGrain, PressedHighM;
     public readonly int Pixels, NearTiles, BootTiles, MostTiles, Uploads, Batch;
     public readonly float HoldSols, GoneSols, SeenM, SharpMpx, GoneMpx, Strength;
-    public readonly float PrintDeepM, PrintSharpMpx, PrintGoneMpx, PrintBuried;
+    public readonly float PrintDeepM, PrintSharpMpx, PrintGoneMpx, PrintBuried, PrintCrispN, PrintWornN;
     public readonly int MostBatches, MarksABatch;
     public readonly double PieceM, LiftM;
 
@@ -76,14 +76,14 @@ public sealed class WearRules
         Relief = F(light, "relief"); Darkest = F(light, "darkest"); Brightest = F(light, "brightest");
         BrokenM = F(all, "broken_m"); Broken = F(all, "broken"); LaneDark = F(all, "lane_dark");
         Wheels = K(Need(all, "wheels")); var b = Need(all, "boots");
-        Boots = new(Need(b, "stages").EnumerateArray().Select(s => new BootStage(D(s, "passes"), D(s, "half_m"), D(s, "dark"), D(s, "deep_m"), D(s, "prints_m"), D(s, "aside_m"), D(s, "scuff"))).ToArray(), D(b, "stance_m"), D(b, "ragged_m"), D(b, "prints_gone"));
+        Boots = new(Need(b, "stages").EnumerateArray().Select(s => new BootStage(D(s, "passes"), D(s, "half_m"), D(s, "dark"), D(s, "deep_m"), D(s, "walks"), D(s, "aside_m"), D(s, "scuff"))).ToArray(), D(b, "stance_m"), D(b, "ragged_m"), D(b, "prints_gone"), D(b, "wander_m"), D(b, "stretch_m"));
         Slump = D(layers, "slump"); CutLoad = D(layers, "cut_load"); CutMost = D(layers, "cut_most");
         var c = Need(layers, "dust_colour").EnumerateArray().Select(x => x.GetSingle()).ToArray(); DustColour = new(c[0], c[1], c[2]);
-        SoftLight = F(layers, "soft_light"); WearRelief = F(layers, "relief"); DustGrain = F(layers, "dust_grain"); PressedGrain = F(layers, "pressed_grain"); PressedHighM = F(layers, "pressed_high_m"); Crust = F(layers, "crust"); CrustM = F(layers, "crust_m"); PathCrustM = F(layers, "path_crust_m");
+        SoftLight = F(layers, "soft_light"); WearRelief = F(layers, "relief"); DustGrain = F(layers, "dust_grain"); PressedGrain = F(layers, "pressed_grain"); PressedHighM = F(layers, "pressed_high_m"); Crust = F(layers, "crust"); CrustM = F(layers, "crust_m"); PathCrustM = F(layers, "path_crust_m"); CrustHighM = F(layers, "crust_high_m");
         TileM = D(tiles, "tile_m"); Pixels = I(tiles, "pixels"); NearTiles = I(tiles, "near_tiles"); BootTiles = I(tiles, "boot_tiles"); NearM = D(tiles, "near_m"); MostTiles = I(tiles, "most_tiles"); Uploads = I(tiles, "uploads"); Batch = I(tiles, "batch");
         HoldSols = F(fresh, "hold_sols"); GoneSols = F(fresh, "gone_sols"); SeenM = F(fresh, "seen_m"); SharpMpx = F(fresh, "sharp_mpx"); GoneMpx = F(fresh, "gone_mpx"); Strength = F(fresh, "strength");
         MostBatches = I(fresh, "most_batches"); MarksABatch = I(fresh, "marks_a_batch"); PieceM = D(fresh, "piece_m"); LiftM = D(fresh, "lift_m");
-        var print = Need(all, "print"); PrintDeepM = F(print, "deep_m"); PrintSharpMpx = F(print, "sharp_mpx"); PrintGoneMpx = F(print, "gone_mpx"); PrintBuried = F(print, "buried");
+        var print = Need(all, "print"); PrintDeepM = F(print, "deep_m"); PrintSharpMpx = F(print, "sharp_mpx"); PrintGoneMpx = F(print, "gone_mpx"); PrintBuried = F(print, "buried"); PrintCrispN = F(print, "crisp_n"); PrintWornN = F(print, "worn_n");
         if (NearTiles > 254 || BootTiles > 254) throw new InvalidDataException("marks.json: at most 254 near_tiles and boot_tiles");
         if (Pixels % 4 != 0) throw new InvalidDataException("marks.json: tiles.pixels must be a multiple of 4");
     }

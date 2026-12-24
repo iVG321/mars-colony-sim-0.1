@@ -27,18 +27,21 @@
     "_streaks": "How uneven a lane is across: single lines of tyres still show in it."
   },
   "boots": {
-    "_stages": "The same for boots: prints, prints over one another, a scuffed strip, a path, then the same width with more wear. passes: walks over it. half_m: half the strip's width. dark: how much darker than the bare ground. deep_m: the shallow hollow, no banks. prints_m: single prints a metre of way, lying aside_m off the walk's line and from the third stage on along the strip's edges. scuff: how rough the trodden dust in it is.",
+    "_stages": "The same for boots: prints, prints over one another, a scuffed strip, a path, then the same width with more wear. passes: walks over it. half_m: half the strip's width. dark: how much darker than the bare ground. deep_m: the shallow hollow, no banks. walks: how many of the last walks still show their single prints; their lines lie aside_m off the middle and from the third stage on along the strip's edges. The newest is crisp, the older the softer. scuff: how rough the trodden dust in it is.",
     "stages": [
-      { "name": "first walk", "passes": 1, "half_m": 0.05, "dark": 0.02, "deep_m": 0.001, "prints_m": 1.6, "aside_m": 0.02, "scuff": 0 },
-      { "name": "a few walks", "passes": 7, "half_m": 0.15, "dark": 0.10, "deep_m": 0.004, "prints_m": 7, "aside_m": 0.09, "scuff": 0.8 },
-      { "name": "daily route", "passes": 45, "half_m": 0.27, "dark": 0.19, "deep_m": 0.010, "prints_m": 8, "aside_m": 0.11, "scuff": 1 },
-      { "name": "footpath", "passes": 300, "half_m": 0.40, "dark": 0.23, "deep_m": 0.018, "prints_m": 4, "aside_m": 0.09, "scuff": 0.45 },
-      { "name": "trodden path", "passes": 1500, "half_m": 0.42, "dark": 0.27, "deep_m": 0.024, "prints_m": 1.2, "aside_m": 0.05, "scuff": 0.12 },
-      { "name": "worn path", "passes": 6000, "half_m": 0.42, "dark": 0.28, "deep_m": 0.030, "prints_m": 0.5, "aside_m": 0.05, "scuff": 0.05 },
-      { "name": "old path", "passes": 20000, "half_m": 0.42, "dark": 0.27, "deep_m": 0.034, "prints_m": 0.3, "aside_m": 0.05, "scuff": 0 }
+      { "name": "first walk", "passes": 1, "half_m": 0.05, "dark": 0.02, "deep_m": 0.001, "walks": 1, "aside_m": 0.02, "scuff": 0 },
+      { "name": "a few walks", "passes": 7, "half_m": 0.15, "dark": 0.10, "deep_m": 0.004, "walks": 4, "aside_m": 0.09, "scuff": 0.8 },
+      { "name": "daily route", "passes": 45, "half_m": 0.27, "dark": 0.19, "deep_m": 0.010, "walks": 6, "aside_m": 0.11, "scuff": 1 },
+      { "name": "footpath", "passes": 300, "half_m": 0.40, "dark": 0.23, "deep_m": 0.018, "walks": 4, "aside_m": 0.09, "scuff": 0.45 },
+      { "name": "trodden path", "passes": 1500, "half_m": 0.42, "dark": 0.27, "deep_m": 0.024, "walks": 2, "aside_m": 0.05, "scuff": 0.12 },
+      { "name": "worn path", "passes": 6000, "half_m": 0.42, "dark": 0.28, "deep_m": 0.030, "walks": 1, "aside_m": 0.05, "scuff": 0.05 },
+      { "name": "old path", "passes": 20000, "half_m": 0.42, "dark": 0.27, "deep_m": 0.034, "walks": 0.6, "aside_m": 0.05, "scuff": 0 }
     ],
     "stance_m": 0.12,
     "ragged_m": 0.13,
+    "wander_m": 0.07,
+    "stretch_m": 5,
+    "_stretch_m": "The drawn prints are walks, left and right foot at a stride: each strays wander_m off its line and is to be seen for about this far, then trodden or blown over.",
     "_ragged_m": "How far soles bite in and out of a path's edge.",
     "prints_gone": 0.6,
     "_prints_gone": "The single prints lie in the loose dust: with this many of the last weeks' walks two thirds of them show."
@@ -59,9 +62,10 @@
     "pressed_high_m": 0.024,
     "_pressed_grain": "Ground pressed flat has a fine grain of its own, close in: how strong in tone, and how high its crumbs stand.",
     "crust": 0.9,
-    "crust_m": 0.5,
-    "path_crust_m": 0.19,
-    "_crust_m": "How big the plates of bare crust are on an old haul road, and in an old footpath."
+    "crust_m": 0.65,
+    "path_crust_m": 0.26,
+    "crust_high_m": 0.014,
+    "_crust_m": "How far apart the long breaks in the bedrock run on an old haul road, and in an old footpath; crust_high_m: how far one slab lies above the next (half of it in a path)."
   },
   "tiles": {
     "_about": "The wear is baked into tiles of tile_m where somebody went: pixels across for close in (near_tiles of them, those nearest the camera) and a quarter of that for every one.",
@@ -92,7 +96,10 @@
   },
   "print": {
     "_about": "A single boot print (game/View/PrintLayer.cs), lit by the sun as the tread is.",
-    "deep_m": 0.016,
+    "deep_m": 0.018,
+    "crisp_n": 60,
+    "worn_n": 1500,
+    "_crisp_n": "This many of the last steps in the colony are crisp; from there to worn_n they slump and fill with dust.",
     "sharp_mpx": 0.02,
     "gone_mpx": 0.09,
     "buried": 0.1,

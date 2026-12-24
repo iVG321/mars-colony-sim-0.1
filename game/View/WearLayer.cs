@@ -66,7 +66,7 @@ public sealed class WearLayer
         }
         m.SetShaderParameter("wear_dark", WearBake.DarkMost); m.SetShaderParameter("wear_high_m", WearBake.HighM);
         m.SetShaderParameter("dust_colour", rules.DustColour); m.SetShaderParameter("wear_soft_light", rules.SoftLight); m.SetShaderParameter("wear_relief", rules.WearRelief);
-        m.SetShaderParameter("dust_grain", rules.DustGrain); m.SetShaderParameter("wear_crust", rules.Crust); m.SetShaderParameter("wear_crust_m", rules.CrustM); m.SetShaderParameter("path_crust_m", rules.PathCrustM);
+        m.SetShaderParameter("dust_grain", rules.DustGrain); m.SetShaderParameter("wear_crust", rules.Crust); m.SetShaderParameter("wear_crust_m", rules.CrustM); m.SetShaderParameter("path_crust_m", rules.PathCrustM); m.SetShaderParameter("crust_high_m", rules.CrustHighM);
     }
 
     static Texture2DArray Blank(int side, int layers)
@@ -115,10 +115,10 @@ public sealed class WearLayer
         if (_left == 0 && !moved && ReferenceEquals(s, _binned) && (!near || ReferenceEquals(_land, OnLand.Now))) return;
         if (moved || near) _bakedAt = at;
         _left = Math.Max(1, _left);
-        _land = OnLand.Now;
+        _land = OnLand.Now; var steps = near ? _soles.Copy() : Array.Empty<byte>();
         _job = Task.Run(() =>
         {
-            try { _done.Enqueue(Bake(s, at, near)); }
+            try { _done.Enqueue(Bake(s, at, near, PrintLayer.Lying(steps, WearBake.RealM))); }
             catch (Exception e) { GD.PrintErr($"worn ground: {e}"); _done.Enqueue((new(), 0, new())); }
         });
     }
@@ -127,7 +127,7 @@ public sealed class WearLayer
 
     // ---- on the worker
 
-    (List<Ready>, int, List<Tile>) Bake(WornSnap s, Vector2 at, bool near)
+    (List<Ready>, int, List<Tile>) Bake(WornSnap s, Vector2 at, bool near, Dictionary<(int, int), int> steps)
     {
         var gone = new List<Tile>();
         if (_crowded && at.DistanceTo(_binnedAt) > _q.NearM / 2 || !ReferenceEquals(s, _binned)) { Bin(s, at, gone); _binned = s; _binnedAt = at; }
@@ -141,7 +141,7 @@ public sealed class WearLayer
         {
             double x0 = _map.X0 + t.I * _q.TileM, y1 = _map.Y1 - t.J * _q.TileM; bool now = close.Contains(t);
             var (n, b, f) = _bake.Bake(x0, y1, t.Spots, s.Spots, _stepWheel, _stepBoot);
-            var prints = now && b.Length > 0 ? _bake.Prints(x0, y1, t.Spots, s.Spots, _stepBoot) : Array.Empty<float>(); t.On = _land;
+            var prints = now && b.Length > 0 ? _bake.Prints(x0, y1, t.Spots, s.Spots, _stepBoot, steps) : Array.Empty<float>(); t.On = _land;
             baked.Add(new Ready(t, now ? n : Array.Empty<byte>(), now ? b : Array.Empty<byte>(), prints, t.FarDue ? f : Array.Empty<byte>(), t.Key));
             t.FarDue = false; if (now) t.NearDue = false;
         }

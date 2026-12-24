@@ -16,9 +16,27 @@ uniform float gone_mpx = 0.10;
 
 uniform float wear_dust = 0.0;         // the wind's dust now (WornSnap.Dust): it hides a print by COLOR.r, 1 not at all
 
+uniform int newest = 0;                // the ring of real steps (PrintLayer): the last one made, how many it holds, and from which to which they soften
+uniform int ring = 6000;
+uniform float crisp_n = 60.0;
+uniform float worn_n = 1500.0;
+
+varying float crisp;                   // 1 just made: sharp and empty; 0 slumped and nearly full of dust
+varying vec3 odd;                      // this one's own: how deep, how it leans fore and aft and sideways
 varying vec3 wpos;
 varying vec3 flat_n;
 varying vec4 mark;     // rgb how it looks with no sun on it, a how much of the print is here
+
+float hash(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
 
 // how far inside the sole's edge, in widths: a heel and a ball, joined by the waist
 float inside(vec2 p) {
@@ -26,26 +44,38 @@ float inside(vec2 p) {
     return max(w, 0.24 * step(0.18, p.y) * step(p.y, 0.68)) - abs(p.x);
 }
 // the ground's height in a print, 1 the depth of the sole: its floor with the bars of the tread, and the low rim it pushed up
-float height(vec2 p) {
-    float d = inside(p), in_ = smoothstep(-0.05, 0.05, d);
-    float bars = 0.35 * smoothstep(0.25, 0.75, abs(fract(p.y * 8.0) * 2.0 - 1.0));
-    return -in_ * (1.0 - bars) + 0.25 * smoothstep(-0.14, -0.04, d) * (1.0 - in_);
+float height(vec2 p, vec2 at) {
+    // the edge crumbles, the older the more; the bars are thin and uneven, some half gone
+    float d = inside(p) + (0.05 + 0.05 * (1.0 - crisp)) * (noise(at * 34.0) + 0.6 * noise(at * 83.0) - 0.8), e = mix(0.13, 0.05, crisp), in_ = smoothstep(-e, e, d);
+    float bars = 0.42 * smoothstep(0.35, 0.80, abs(fract(p.y * 8.0 + 0.35 * (noise(at * 21.0) - 0.5)) * 2.0 - 1.0)) * smoothstep(0.12, 0.62, noise(at * 15.0 + 9.0)) * crisp;
+    float floor_ = (1.0 - bars) * (odd.x + odd.y * (p.y - 0.5) + odd.z * p.x) + 0.16 * (noise(at * 60.0) - 0.5);
+    float fill = (1.0 - crisp) * clamp(0.15 + 1.1 * noise(at * 11.0 + 31.0), 0.0, 1.0);   // dust lies in it in drifts
+    return -in_ * floor_ * (1.0 - 0.75 * fill) + 0.22 * crisp * smoothstep(-0.14, -0.04, d) * (1.0 - in_) * noise(at * 28.0 + 3.0) * 1.6;
 }
 
-void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void vertex() {
+    wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    int age = newest - INSTANCE_ID; if (age < 0) age += ring;
+    crisp = COLOR.b > 0.5 ? 1.0 - 0.9 * smoothstep(crisp_n, worn_n, float(age)) : COLOR.g;
+    vec2 own = MODEL_MATRIX[3].xz;
+    odd = vec3(0.70 + 0.45 * hash(own * 7.0), 0.9 * (hash(own * 7.0 + 3.0) - 0.5), 0.8 * (hash(own * 7.0 + 8.0) - 0.5));
+}
 
 void fragment() {
     vec2 p = vec2(UV.x - 0.5, 1.0 - UV.y);
     float seen = 1.0 - smoothstep(sharp_mpx, gone_mpx, length(fwidth(wpos.xz)));
-    float d = inside(p), here = smoothstep(-0.14, -0.04, d) * step(0.02, p.y) * step(p.y, 0.99) * COLOR.a * (1.0 - wear_dust * (1.0 - COLOR.r)) * seen;
+    vec2 at = wpos.xz;
+    float d = inside(p), here = smoothstep(-0.20, -0.05, d) * step(0.02, p.y) * step(p.y, 0.99) * COLOR.a * (1.0 - wear_dust * (1.0 - COLOR.r)) * seen;
     if (here < 0.04) discard;
     const float e = 0.012;
-    vec2 slope = vec2(height(p + vec2(e, 0.0)) - height(p - vec2(e, 0.0)), height(p + vec2(0.0, e)) - height(p - vec2(0.0, e))) / (2.0 * e * size_m) * deep_m;
+    vec3 rx = (INV_VIEW_MATRIX * vec4(normalize(TANGENT), 0.0)).xyz, ry = (INV_VIEW_MATRIX * vec4(cross(normalize(NORMAL), normalize(TANGENT)), 0.0)).xyz;
+    vec2 ex = rx.xz * e * size_m.x, ey = ry.xz * e * size_m.y;   // the same step over the ground
+    vec2 slope = vec2(height(p + vec2(e, 0.0), at + ex) - height(p - vec2(e, 0.0), at - ex), height(p + vec2(0.0, e), at + ey) - height(p - vec2(0.0, e), at - ey)) / (2.0 * e * size_m) * deep_m;
     vec3 n = normalize(NORMAL), across = normalize(TANGENT), along = normalize(cross(n, across));
     // the toe is the plane's -z: seen from above, the way across turned a quarter to the left
     flat_n = n;
     NORMAL = normalize(n - across * slope.x - along * slope.y);
-    mark = vec4(vec3(1.0 + 0.24 * min(0.25, height(p))), here);
+    mark = vec4(vec3(1.0 + (0.14 + 0.12 * crisp) * min(0.25, height(p, at))), here);
     ALBEDO = vec3(1.0);
     ROUGHNESS = 1.0;
     SPECULAR = 0.0;

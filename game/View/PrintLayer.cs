@@ -106,6 +106,7 @@ public sealed partial class PrintLayer : Node3D
     {
         _buried = r.PrintBuried;
         _look.SetShaderParameter("deep_m", r.PrintDeepM); _look.SetShaderParameter("darkest", r.Darkest); _look.SetShaderParameter("brightest", r.Brightest);
+        _look.SetShaderParameter("ring", MostPrints); _look.SetShaderParameter("crisp_n", r.PrintCrispN); _look.SetShaderParameter("worn_n", r.PrintWornN);
         _look.SetShaderParameter("sharp_mpx", r.PrintSharpMpx); _look.SetShaderParameter("gone_mpx", r.PrintGoneMpx);
     }
 
@@ -132,7 +133,20 @@ public sealed partial class PrintLayer : Node3D
         _node.Visible = _made > 0 && viewM < HideBeyondM;
     }
 
-    public void EndFrame() => _mm.VisibleInstanceCount = _made;
+    public void EndFrame()
+    {
+        _mm.VisibleInstanceCount = _made;
+        if (_next != _toldNext) { _toldNext = _next; _look.SetShaderParameter("newest", _next - 1); }   // the shader knows a print's age by its place in the ring
+    }
+    int _toldNext = -1;
+
+    /// <summary>How many of the steps in a Copy lie in each cell of this many metres.</summary>
+    public static Dictionary<(int, int), int> Lying(byte[] copy, float cellM)
+    {
+        var n = new Dictionary<(int, int), int>();
+        foreach (var p in MemoryMarshal.Cast<byte, Print>(copy)) { var at = ((int)MathF.Floor(p.X / cellM), (int)MathF.Floor(p.Y / cellM)); n[at] = n.GetValueOrDefault(at) + 1; }
+        return n;
+    }
 
     // ---- the file beside a save -------------------------------------------------------------------------------------
 

@@ -63,10 +63,15 @@ void fragment() {
     here *= seen * smoothstep(0.0, 0.35, fresh);
     if (here < 0.02) discard;
     vec3 n = normalize(NORMAL), across = normalize(TANGENT), along = normalize(BINORMAL);
-    vec2 slope = (t.rg * 2.0 - 1.0) * slope_most * relief;
+    // no bar is like the next: some deep, some half gone, broken by clods
+    float even = 0.45 + 0.85 * smoothstep(0.25, 0.75, 0.6 * noise(wpos.xz * 7.0 + COLOR.r * 31.0) + 0.4 * noise(wpos.xz * 19.0));
+    vec2 slope = (t.rg * 2.0 - 1.0) * slope_most * relief * even;
+    vec2 g = wpos.xz * 42.0; float clod = noise(g);
+    slope += vec2(dot(vec2(noise(g + vec2(0.5, 0.0)) - clod, noise(g + vec2(0.0, 0.5)) - clod), (INV_VIEW_MATRIX * vec4(across, 0.0)).xz),
+                  dot(vec2(noise(g + vec2(0.5, 0.0)) - clod, noise(g + vec2(0.0, 0.5)) - clod), (INV_VIEW_MATRIX * vec4(along, 0.0)).xz)) * 0.8 * relief;
     flat_n = n;
     NORMAL = normalize(n - across * slope.x - along * slope.y);
-    float shade = t.b * shade_most;
+    float shade = mix(1.0, t.b * shade_most, 0.35 + 0.65 * min(1.0, even));
     mark = vec4(vec3(shade), here);
     ALBEDO = vec3(1.0);
     ROUGHNESS = 1.0;

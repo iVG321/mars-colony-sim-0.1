@@ -240,9 +240,11 @@ sealed class WearBake
         return _cuts[(boots, l, gauge)] = c;
     }
 
-    /// <summary>The single prints of a tile's paths, for a MultiMesh (a transform and a colour each): along the walk's line, or about the edges of the strip it has become.
-    /// The same spot always gives the same ones. They lie in the loose dust, so they go as it settles; colour r: how much of one a storm's dust leaves.</summary>
-    public float[] Prints(double x0, double y1, IReadOnlyList<int> which, WornSpot[] spots, double step)
+    /// <summary>The single prints of a tile's paths, for a MultiMesh (a transform and a colour each). They are walks: a few people who went along the way, one or the other
+    /// direction, left foot and right foot at a stride, on the walk's line or by the edges of the strip it has become; each shows for a stretch and is trodden over beyond it.
+    /// Where the real steps still lie (`real`: how many in a cell of RealM, PrintLayer's) those are the ones to see and none are drawn. The same way always gives the same ones.
+    /// They lie in the loose dust, so they go as it settles. Colour r: how much of one a storm's dust leaves, g how crisp it is, b 0 (PrintLayer's own have 1).</summary>
+    public float[] Prints(double x0, double y1, IReadOnlyList<int> which, WornSpot[] spots, double step, Dictionary<(int, int), int> real)
     {
         var all = new List<float>();
         foreach (int k in which)
@@ -251,25 +253,46 @@ sealed class WearBake
             if (s.WideM > 0 || s.X < x0 || s.X >= x0 + _q.TileM || s.Y > y1 || s.Y <= y1 - _q.TileM) continue;   // each in the one tile it stands in
             float stage = StageOf(s) / 24f, shows = 1 - MathF.Exp(-s.Loose / (float)_q.Boots.PrintsGone), kept = 1 - MathF.Exp(-s.Loose / (float)_q.CutLoad);
             if (shows < 0.08f) continue;
+            int lie = 0, ci = (int)Math.Floor(s.X / RealM), cj = (int)Math.Floor(s.Y / RealM);
+            for (int j = cj - 1; j <= cj + 1; j++) for (int i = ci - 1; i <= ci + 1; i++) lie += real.GetValueOrDefault((i, j));
             var b = _q.Boots.Mid(stage);
-            uint h = (uint)(int)MathF.Round(s.X * 4) * 374761393u + (uint)(int)MathF.Round(s.Y * 4) * 668265263u;
-            float R() { h += 2654435769u; uint z = h; z = (z ^ z >> 15) * 2246822519u; z = (z ^ z >> 13) * 3266489917u; return ((z ^ z >> 16) & 0xFFFFFF) / 16777216f; }
-            float N() => (R() + R() + R() - 1.5f) * 1.6f;
-            int n = (int)(b.PrintsM * step + R()); float edge = Math.Clamp(stage - 2, 0, 1), loose = Math.Clamp(stage - 1, 0, 1), first = R();
-            double hx = Math.Cos(s.H), hy = Math.Sin(s.H);
-            for (int q = 0; q < n; q++)
+            double walks = b.Walks - lie / RealSteps, edge = Math.Clamp(stage - 2, 0, 1);
+            // a way's spots may point either way along it: the feet and the lines must not jump from one to the next
+            double h = s.H, bend = s.Bend; if (Math.Cos(h) * 0.8 + Math.Sin(h) * 0.6 < 0) { h += Math.PI; bend = -bend; }
+            double hx = Math.Cos(h), hy = Math.Sin(h);
+            for (int w = 0; w < walks; w++)
             {
-                int side = (q & 1) == 0 ? 1 : -1; int way = R() < 0.5f * loose ? -1 : 1;
-                double a = ((q + first * loose + (1 - loose) * 0.5 + loose * 0.8 * N()) / n - 0.5) * step;
-                double off = R() < edge ? side * (b.HalfM + b.AsideM * (N() + 0.3)) : side * _q.Boots.StanceM + b.AsideM * N();
-                off += s.Bend * a * a / 2;
-                double t = s.H + s.Bend * a + (way < 0 ? Math.PI : 0) + 0.10 * N() - side * way * 0.10;
-                var m = PrintLayer.Lie(s.X + hx * a - hy * off, s.Y + hy * a + hx * off, Math.Cos(t), Math.Sin(t)); var g = m.Basis; var o = m.Origin;
-                all.AddRange([g.X.X, g.Y.X, g.Z.X, o.X, g.X.Y, g.Y.Y, g.Z.Y, o.Y, g.X.Z, g.Y.Z, g.Z.Z, o.Z, kept, 1, 1, shows * (1 - 0.35f * R() * loose)]);
+                float Of(int salt) => Hash(w * 7 + salt, 911);
+                // where this one goes: about the middle on young ground, by turns along the two edges of a strip
+                double line = b.AsideM * 1.6 * (2 * Of(1) - 1) * (w == 0 && edge == 0 ? 0 : 1), by = (w % 2 == 0 ? 1 : -1) * (b.HalfM - 0.04 + b.AsideM * (1.5 * Of(2) - 0.3));
+                int way = Of(3) < 0.5f ? -1 : 1, first = Of(4) < 0.5f ? -1 : 1;
+                for (int foot = -1; foot <= 1; foot += 2)
+                {
+                    double a = foot * step / 4 + (Of(5) - 0.5) * step / 2, px = s.X + hx * a, py = s.Y + hy * a, along = px * 0.8 + py * 0.6;
+                    // seen for a stretch; the first walk of all from end to end
+                    double seen = Math.Clamp((Smooth(along / _q.Boots.StretchM + 17.3 * w, w) - 0.36) / 0.16, 0, 1) * Math.Min(1, walks - w);
+                    if (stage < 1.5 && w == 0) seen = Math.Min(1, walks);
+                    if (seen < 0.1) continue;
+                    uint q = (uint)(int)MathF.Round((float)px * 8) * 374761393u + (uint)(int)MathF.Round((float)py * 8) * 668265263u + (uint)w;
+                    float R() { q += 2654435769u; uint z = q; z = (z ^ z >> 15) * 2246822519u; z = (z ^ z >> 13) * 3266489917u; return ((z ^ z >> 16) & 0xFFFFFF) / 16777216f; }
+                    float N() => (R() + R() + R() - 1.5f) * 1.6f;
+                    int side = foot * first;   // left and right in the direction of the way
+                    double off = line + (by - line) * edge + _q.Boots.WanderM * (2 * Smooth(along / 2.3 + 5.1 * w, w + 50) - 1) * (stage < 1.5 ? 0.6 : 1.4) + side * (_q.Boots.StanceM * 0.85 + 0.012 * N());
+                    a += 0.035 * N(); off += bend * a * a / 2;
+                    double t = h + bend * a + (way < 0 ? Math.PI : 0) + 0.07 * N() - side * way * -0.10;
+                    var m = PrintLayer.Lie(s.X + hx * a - hy * off, s.Y + hy * a + hx * off, Math.Cos(t), Math.Sin(t)); var g = m.Basis; var o = m.Origin;
+                    float crisp = (w == 0 ? 0.9f : 0.62f / w + 0.12f) * shows;
+                    all.AddRange([g.X.X, g.Y.X, g.Z.X, o.X, g.X.Y, g.Y.Y, g.Z.Y, o.Y, g.X.Z, g.Y.Z, g.Z.Z, o.Z, kept, crisp, 0, (float)(shows * seen)]);
+                }
             }
         }
         return all.ToArray();
     }
+    public const float RealM = 1.5f;
+    const double RealSteps = 6;   // so many real steps about a spot stand for one drawn walk
+
+    static float Hash(int i, int seed) { uint h = (uint)i * 374761393u + (uint)seed * 668265263u; h = (h ^ h >> 13) * 1274126177u; return ((h ^ h >> 16) & 0xFFFF) / 65535f; }
+    static double Smooth(double x, int seed) { int i = (int)Math.Floor(x); double f = x - i; f = f * f * (3 - 2 * f); return Hash(i, seed) * (1 - f) + Hash(i + 1, seed) * f; }
 
     static float[] Half(float[] a, int w)
     {

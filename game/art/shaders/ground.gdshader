@@ -46,6 +46,7 @@ uniform float wear_relief = 1.0;
 uniform float wear_crust = 0.7;
 uniform float wear_crust_m = 0.42;
 uniform float path_crust_m = 0.2;
+uniform float crust_high_m = 0.012;    // how far one slab lies above the next
 global uniform vec3 sky_sun;
 // the ice map (2026-12-10): the survey's ground ice over the whole map (map_origin, map_size), one texel per 10 m: r the water share on a log
 // ramp (1% to 90%), g surveyed, b a deposit. ice_on: the faint frost tint of mapped deposits, always; ice_full: the Ice overlay's heatmap
@@ -128,6 +129,47 @@ vec2 cell_edge(vec2 p) {
             if (d < f1) { f2 = f1; f1 = d; near_cell = i + g; } else if (d < f2) { f2 = d; }
         }
     return vec2(f2 - f1, hash(near_cell + 2.7));
+}
+
+// a line that runs straight, kinks, and runs straight again
+float kinked(float x, float seed) { float i = floor(x); return mix(hash(vec2(i, seed)), hash(vec2(i + 1.0, seed)), x - i); }
+// the i-th of the long breaks at u along them, and how much of it there is: many die out on the way
+float long_break(float i, float u) { return i + 0.42 * (hash(vec2(i, 3.1)) - 0.5) + 0.50 * (kinked(u * 0.55, i * 7.3 + 1.0) - 0.5) + 0.10 * (kinked(u * 3.1, i * 5.9 + 2.0) - 0.5); }
+float runs_on(float i, float u) { return smoothstep(0.30, 0.50, kinked(u * 0.33, i * 11.7 + 40.0)); }
+// slabs of broken rock: long breaks that run roughly one way, shorter ones snapping off between them at a slant, unevenly far apart. x how much crack is here, y how high this
+// slab lies (-0.5 to 0.5; it eases to 0 where a break dies out, as the two are one there), z how near a broken edge
+vec3 slabs(vec2 q, float px, float seed, float amount) {
+    q += seed * 13.7;
+    float k = floor(q.y), a = long_break(k, q.x);
+    if (q.y < a) { k -= 1.0; a = long_break(k, q.x); }
+    float b = long_break(k + 1.0, q.x);
+    if (q.y >= b) { k += 1.0; a = b; b = long_break(k + 1.0, q.x); }
+    float up = q.y - a, down = b - q.y;
+    // across it: every band has its own slant and its own pieces, some slabs four times as long as others
+    float r = hash(vec2(k, seed + 21.0)), long_ = mix(0.7, 3.4, r * r);
+    float u = (q.x + (hash(vec2(k, 9.7)) - 0.5) * 2.4 * q.y + 0.16 * (kinked(q.y * 2.7, k + 60.0) - 0.5)) / long_, j = floor(u);
+    float l = j + 0.75 * (hash(vec2(j, k + 0.3)) - 0.5);
+    if (u < l) { j -= 1.0; l = j + 0.75 * (hash(vec2(j, k + 0.3)) - 0.5); }
+    float h = j + 1.0 + 0.75 * (hash(vec2(j + 1.0, k + 0.3)) - 0.5);
+    if (u >= h) { j += 1.0; l = h; h = j + 1.0 + 0.75 * (hash(vec2(j + 1.0, k + 0.3)) - 0.5); }
+    vec4 d = vec4(up, down, (u - l) * long_, (h - u) * long_);
+    // a short break starts at one of the long ones and may not reach the other
+    float s0 = hash(vec2(j, k + 7.7)), s1 = hash(vec2(j + 1.0, k + 7.7)), t = up / max(up + down, 0.01);
+    float t0 = fract(s0 * 17.0) < 0.5 ? t : 1.0 - t, t1 = fract(s1 * 17.0) < 0.5 ? t : 1.0 - t;
+    vec4 there = amount * vec4(runs_on(k, q.x), runs_on(k + 1.0, q.x), 1.0 - smoothstep(s0 * 1.7 - 0.25, s0 * 1.7, t0), 1.0 - smoothstep(s1 * 1.7 - 0.25, s1 * 1.7, t1));
+    vec4 wide = (0.009 + 0.026 * noise(q * 2.3 + 40.0) * noise(q * 6.1)) * there;
+    vec4 cut = (1.0 - smoothstep(wide, wide + 0.010 + px, d)) * there * min(vec4(1.0), wide / max(px, 0.001) + 0.25);
+    vec4 ease = mix(there, vec4(1.0), smoothstep(vec4(0.0), vec4(0.16), d)), edge = (1.0 - smoothstep(vec4(0.05), vec4(0.22), d)) * there;
+    float high = (hash(vec2(j + 0.5, k * 3.0 + seed)) - 0.5) * ease.x * ease.y * ease.z * ease.w;
+    return vec3(max(max(cut.x, cut.y), max(cut.z, cut.w)), high, max(max(edge.x, edge.y), max(edge.z, edge.w)));
+}
+// the same again three times smaller where the rock has gone to pieces, mostly along the big slabs' edges
+vec3 bedrock(vec2 q, float px) {
+    vec3 big = slabs(q, px, 0.0, 1.0);
+    float shattered = smoothstep(0.52, 0.66, 0.70 * noise(q * 0.7 + 7.0) + 0.24 * noise(q * 2.1) + 0.22 * big.z) * (1.0 - smoothstep(0.06, 0.15, px));
+    if (shattered <= 0.0) return big;
+    vec3 small = slabs(mat2(vec2(0.80, 0.60), vec2(-0.60, 0.80)) * q * 3.3, px * 3.3, 1.0, shattered);
+    return vec3(max(big.x, 0.8 * small.x), big.y + 0.7 * small.y * shattered, max(big.z, 0.8 * small.z));
 }
 
 // a B-spline bicubic read from four bilinear taps: the wear texels are 2 to 4 m, and a bilinear read draws their squares as kinks
@@ -448,32 +490,44 @@ void fragment() {
                     float drift2 = 0.6 * noise(p * 0.55 + 3.0) + 0.4 * noise(p * 1.7 + 9.0);
                     float lie = smoothstep(0.42, 0.75, drift2 + 0.12 * late) * late * (1.0 - dust);
                     c = mix(c, bare * vec3(0.90, 0.95, 0.99) * (1.0 + 0.6 * dust_grain * grain), 0.42 * lie);
-                    // whole plates of it at a time, so a patch ends on a plate's own edge, pale and grey against the dark bed, the dust creeping over the rims. In a path it is
-                    // the one line everybody treads
+                    // bedrock (Ivo, 24 Dec: broken rock, not dried mud): flat slabs snapped apart, a hair higher or lower than one another, the sand lying in the gaps and
+                    // creeping over whole parts of them. In a path it is finer and only along the line everybody treads
                     float open = smoothstep(0.40, 0.90, late) * (1.0 - dust);
                     if (open > 0.0) {
-                        float crust_m = b_in > 0.02 ? path_crust_m : wear_crust_m;   // smaller plates in a path
-                        vec2 bend = 0.5 * vec2(noise(p * 1.7), noise(p * 1.7 + 17.0)) + 0.10 * wear_crust_m / crust_m * vec2(noise(p * 7.0), noise(p * 7.0 + 5.0)) + 0.05 * vec2(noise(p * 23.0), noise(p * 23.0 + 5.0));
-                        vec2 cq = p / crust_m + bend;
-                        vec2 plate = cell_edge(cq);
-                        float where_ = 0.65 * noise(p * 0.45 + 57.0) + 0.35 * noise(p * 1.4 + 23.0) + 0.16 * (plate.y - 0.5) + 0.16 * late
-                            + (b_in > 0.02 ? mix(-0.35, mix(-0.14, 0.03, smoothstep(0.5, 1.0, late)), smoothstep(0.72, 0.98, b_in)) : -0.03);
-                        float cpx = mpx / crust_m, show = open * smoothstep(0.55, 0.62, where_);
-                        if (show > 0.0) {
-                            float wide = 0.006 + 0.045 * noise(p * 2.9 + 40.0) * noise(p * 1.3), soft = 0.03 + cpx;
-                            float split = (1.0 - smoothstep(wide, wide + soft, plate.x)) * wide / max(wide, cpx);
-                            float film = smoothstep(0.42, 0.72, 0.6 * noise(p * 1.1 + 5.0) + 0.4 * noise(p * 4.3)) * 0.75 + 0.5 * smoothstep(0.70, 0.55, where_);
-                            // in a path the dust the boots shuffle about lies over most of it, in drifts along the way
-                            if (b_in > 0.02) film = max(0.7 * film, smoothstep(0.40, 0.62, 0.55 * noise(p * 1.9 + 61.0) + 0.45 * noise(p * 5.3 + 3.0)) + 0.35 * noise(p * 13.0) - 0.1);
-                            film = clamp(film, 0.0, 0.85);
-                            vec3 rock = bare * vec3(0.98, 1.10, 1.24) * (0.98 + 0.22 * (plate.y - 0.5) + 0.12 * (noise(p * 17.0) - 0.5) + 0.10 * (noise(p * 41.0) - 0.5));
-                            crumb_slope *= 1.0 - 0.7 * show * (1.0 - film);
-                            c = mix(c, rock, wear_crust * show * (1.0 - 0.75 * film));
-                            c *= 1.0 - 0.55 * split * show * wear_crust * (1.0 - 0.6 * film);
-                            if (mpx < 0.05) {   // the cracks are cut into it: their edges take the light
-                                float s = 0.012 + mpx;
-                                vec2 ex = vec2(cell_edge(cq + vec2(s / crust_m, 0.0)).x, cell_edge(cq + vec2(0.0, s / crust_m)).x);
-                                worn_slope += (smoothstep(vec2(0.0), vec2(wide + soft), ex) - smoothstep(0.0, wide + soft, plate.x)) * 0.004 / s * show * (1.0 - film) * (1.0 - smoothstep(0.025, 0.05, mpx));
+                        bool in_path = b_in > 0.02;
+                        float crust_m = in_path ? path_crust_m : wear_crust_m, cpx = mpx / crust_m, high_m = crust_high_m * (in_path ? 0.5 : 1.0);
+                        float where_ = 0.60 * noise(p * 0.45 + 57.0) + 0.28 * noise(p * 1.4 + 23.0) + 0.12 * noise(p * 5.0 + 3.0) + 0.16 * late
+                            + (in_path ? mix(-0.35, mix(-0.14, 0.03, smoothstep(0.5, 1.0, late)), smoothstep(0.72, 0.98, b_in)) : -0.03);
+                        if (where_ > 0.50) {
+                            mat2 lies_so = mat2(vec2(0.88, 0.47), vec2(-0.47, 0.88));
+                            vec2 cq = lies_so * p / crust_m;
+                            vec3 rk = bedrock(cq, cpx);
+                            // the sand's level against the rock's own: a high slab stands clear where its neighbour is under
+                            float bare_ = open * smoothstep(-0.05, 0.05, (where_ - 0.585) * 5.0 + 1.1 * rk.y + 0.22 * (fine(p * 9.0, mpx * 9.0) - 0.5) + 0.10 * (fine(p * 40.0, mpx * 40.0) - 0.5));
+                            float fill = smoothstep(0.38, 0.58, 0.6 * noise(p * 1.3 / crust_m + 5.0) + 0.4 * noise(p * 3.1 / crust_m));   // cracks sand has filled
+                            float film = 0.55 * smoothstep(0.40, 0.75, 0.6 * noise(p * 1.1 + 5.0) + 0.4 * noise(p * 4.3)) + (in_path ? 0.25 : 0.0);
+                            vec3 rock = bare * vec3(1.04, 1.16, 1.29) * (0.98 + 0.46 * rk.y + 0.12 * (fine(p * 17.0, mpx * 17.0) - 0.5) + 0.12 * (fine(p * 53.0, mpx * 53.0) - 0.5));
+                            crumb_slope *= 1.0 - 0.75 * bare_;
+                            c = mix(c, rock, wear_crust * bare_ * (1.0 - 0.7 * film));
+                            c = mix(c, c * vec3(0.42, 0.37, 0.35), rk.x * bare_ * (1.0 - 0.85 * fill));
+                            c *= 1.0 - 0.9 * bare_ * (1.0 - bare_);   // the thin shade where the sand meets the rock
+                            if (mpx < 0.05) {
+                                // one edge catches the light, the next throws a thin shadow
+                                float st = 0.008 + mpx, close = bare_ * (1.0 - smoothstep(0.025, 0.05, mpx));
+                                vec3 ax = bedrock(lies_so * (p + vec2(st, 0.0)) / crust_m, cpx), ay = bedrock(lies_so * (p + vec2(0.0, st)) / crust_m, cpx);
+                                worn_slope += clamp((vec2(ax.y, ay.y) - rk.y) * high_m / st, -0.28, 0.28) * close;
+                                // chips off the broken edges, lying in the sand and on the rock beside them
+                                vec2 g = p / (0.16 * crust_m), gi = floor(g), gf = fract(g) - 0.5; vec2 r2 = hash2(gi + 5.0);
+                                if (hash(gi + 1.7) < 0.45 * rk.z * smoothstep(0.50, 0.56, where_)) {
+                                    vec2 o = turn(r2.x) * (gf - 0.45 * (r2 - 0.5)); float big = 0.10 + 0.26 * r2.y * r2.y;
+                                    float e = max(max(abs(o.x) * 1.25, abs(o.y) * 1.9), abs(o.x * 0.8 + o.y)) - big, fuzz = 0.04 + mpx / (0.16 * crust_m);
+                                    float on = (1.0 - smoothstep(-fuzz, fuzz, e)) * close, facet = sign(o.x * 0.6 + o.y);
+                                    c = mix(c, rock * (1.02 + 0.30 * facet * sign(dot(turn(r2.x) * -sky_sun.xz, vec2(0.6, 1.0)))), on);
+                                    vec2 os = turn(r2.x) * (gf + normalize(sky_sun.xz + 1e-4) * 0.10 - 0.45 * (r2 - 0.5));   // its shadow: the chip again, a little away from the sun
+                                    float es = max(max(abs(os.x) * 1.25, abs(os.y) * 1.9), abs(os.x * 0.8 + os.y)) - big;
+                                    c *= 1.0 - 0.45 * (1.0 - smoothstep(-fuzz, fuzz * 2.0, es)) * (1.0 - on) * close;
+                                    crumb_slope *= 1.0 - on; worn_slope *= 1.0 - 0.8 * on;
+                                }
                             }
                         }
                     }
