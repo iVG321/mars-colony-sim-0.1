@@ -590,7 +590,7 @@ public static partial class Models
         p.Places.Add((IndoorSpot.Desk, new Vector3(-gx, y, north + 1.0f), 180f));
         Lockers(new Fit(p.Inside, new Vector3(-w / 2 + t + 0.36f, y, south - 0.02f), 180), 0.64f, 1.75f, p.Accent);
         if (!decks) Lockers(new Fit(p.Inside, new Vector3(bedX - 1.55f, y, south - 0.02f), 180), 0.96f, 1.45f, p.Accent);
-        WallRun(new Fit(p.Inside, new Vector3(-(KitDoorM / 2 + 1.2f), y, south), 180), 1.9f, kit: true);
+        if (p.Look == null) WallRun(new Fit(p.Inside, new Vector3(-(KitDoorM / 2 + 1.2f), y, south), 180), 1.9f, kit: true);   // on a wall that is cut away it would hang in the air
         Planter(new Fit(p.Inside, new Vector3(bedX - 1.35f, y, north + 0.34f), 0), 0.5f, 0.7f);
         p.Floor = (new Vector3(0, 0, south - 0.75f), 0.5f);   // the free floor: the south aisle by the door
     }

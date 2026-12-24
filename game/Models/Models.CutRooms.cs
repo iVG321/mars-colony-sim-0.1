@@ -19,6 +19,8 @@ public static partial class Models
         /// <summary>The low walls are its only walls (a vault under soil): they stay.</summary>
         public bool LowWalls { get; init; }
         public bool Soil { get; init; }
+        /// <summary>There are more decks over it: they are no part of the cut room.</summary>
+        public bool OneDeck { get; init; }
         /// <summary>How far the soil over it slides out past its walls (m).</summary>
         public float Toe { get; init; }
         /// <summary>Nothing in it is cut where a wall sinks: beds and racks with plants on them, which another layer draws.</summary>
@@ -169,7 +171,11 @@ public static partial class Models
         if (p.Parts.Count == 0) p.Box(2 * ix - 0.2f, 0.02f, 2 * iz - 0.2f, s.MidX, y - 0.048f, 0, ViewStyle.HullFrame);   // under the deck: a building always has a body
         p.Layer = keep;
         var r = new RoomParts();
-        HullOf(p, r, s.LowWalls ? null : p.Low, s);
+        var without = new HashSet<(object, int)>(s.LowWalls ? [] : p.Low);
+        if (s.OneDeck)
+            foreach (var list in new[] { p.Roof, p.RoofLit, p.Windows, p.Lamps })
+                for (int i = 0; i < list.Count; i++) if ((list[i].Item2 * list[i].Item1.GetAabb()).End.Y > s.Top + 0.06f) without.Add((list, i));
+        HullOf(p, r, without, s);
         var liner = r.Of(RoleLiner);
         if (s.Shape == CutShape.Box) BoxLining(liner, s.HalfX, s.HalfZ, s.Chamfer, s.Into, s.Knee, s.Knee - 0.04f, s.LieM * 0.8f, 0.8f, s.Top - s.IntoTop);
         else if (s.Shape == CutShape.Barrel) BarrelLining(liner, s);
@@ -389,6 +395,25 @@ public static partial class Models
         Along(on.N, w, 0); Along(on.E, d, 1); Along(on.S, w, 2); Along(on.W, d, 3);
         float a = w / 2 - 0.5f, b = d / 2 - 0.5f;
         return [(new(-w / 4, 1.6f, -b), 2.2f, Warm * 0.6f), (new(w / 4, 1.6f, -b), 2.2f, Warm * 0.6f), (new(a, 1.6f, -d / 4), 2.0f, Warm * 0.6f), (new(a, 1.6f, d / 4), 2.0f, Warm * 0.6f), (new(-w / 4, 1.6f, b), 2.0f, Warm * 0.5f), (new(w / 4, 1.6f, b), 2.0f, Warm * 0.5f)];
+    }
+
+    /// <summary>A base with more decks: the view over the galley and the desk, lamps and shelves at the bunks, the plan of the colony by the way in.</summary>
+    private static (Vector3, float, Color)[] HubDress(RoomWalls on, float w, float d)
+    {
+        float a = w / 2 - 1.3f, b = d / 2 - 1.25f, bed = w / 2 - KitWallT - 1.08f;
+        Window(on.N, -1.70f, 1.72f); Window(on.N, 1.70f, 1.86f); Festoon(on.N, -a - 0.4f, -0.66f, 2.40f, 0.09f); Festoon(on.N, 0.66f, a + 0.4f, 2.40f, 0.09f);
+        Festoon(on.S, -a - 0.4f, -0.66f, 2.40f, 0.09f); Festoon(on.S, 0.66f, a + 0.4f, 2.40f, 0.09f); Festoon(on.E, -b - 0.5f, -0.66f, 2.40f, 0.08f); Festoon(on.E, 0.66f, b + 0.5f, 2.40f, 0.08f);
+        Shelf(on.N, -a + 0.1f, 1.50f, 0.90f, 4); Window(on.S, a - 0.2f, 1.66f); Extinguisher(on.S, 0.95f, 1.45f);
+        on.W.Box(1.10f, 0.72f, 0.03f, b, 1.62f, 0.016f, FitDark); on.W.Box(1.02f, 0.64f, 0.01f, b, 1.62f, 0.036f, FitScreen); Picture(on.W, -b, 1.66f, 0.52f, 0.38f, new Color(0.66f, 0.30f, 0.16f, HullLook.Matte), new Color(0.86f, 0.56f, 0.34f, HullLook.Matte));
+        Picture(on.E, -b, 1.70f, 0.40f, 0.52f, new Color(0.10f, 0.13f, 0.22f, HullLook.Matte), new Color(0.24f, 0.44f, 0.66f, HullLook.Matte)); Picture(on.E, b, 1.70f, 0.46f, 0.36f, FitPaper, RoomTeal);
+        foreach (var (f, to) in new[] { (on.N, 1f), (on.S, -1f) })
+            foreach (float y in new[] { BunkLowM, BunkHighM })
+            {
+                f.Box(0.40f, 0.02f, 0.12f, to * (bed + 0.2f), y + 0.55f, 0.07f, FitTop); f.Box(0.15f, 0.035f, 0.04f, to * (bed + 0.6f), y + 0.55f, 0.05f, RoomGlow);
+                f.Cyl(0.03f, 0.08f, to * (bed + 0.3f), y + 0.60f, 0.07f, y > 1 ? FitOrange : RoomTeal, seg: 8); f.Box(0.16f, 0.12f, 0.006f, to * (bed - 0.4f), y + 0.46f, 0.012f, y > 1 ? RoomBlue : RoomRed); f.Box(0.12f, 0.15f, 0.006f, to * (bed - 0.16f), y + 0.48f, 0.012f, FitPaper);
+            }
+        float z = d / 2 - 0.65f;
+        return [(new(-1.7f, 1.75f, -z), 1.2f, Warm * 0.7f), (new(1.7f, 1.2f, -z + 0.2f), 1.1f, Cool * 0.9f), (new(bed + 0.5f, 1.0f, -z), 0.9f, Warm * 0.9f), (new(bed + 0.5f, 2.0f, -z), 0.9f, Warm * 0.8f), (new(bed + 0.5f, 1.0f, z), 0.9f, Warm * 0.9f), (new(bed + 0.5f, 2.0f, z), 0.9f, Warm * 0.8f)];
     }
 
     /// <summary>The wash station: towels by the showers, the mirror with its lamp over the basin, a frosted window.</summary>
