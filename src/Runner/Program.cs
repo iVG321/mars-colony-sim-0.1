@@ -225,7 +225,7 @@ public static class Program
         long f0 = Stopwatch.GetTimestamp();
         var f = host.Forecast(host.Data.Spine.ForecastSols(s.Crew.Alive));
         Console.WriteLine(string.Format(Inv, "  forecast: {0:0} sols ahead for {1} crew in {2:0.0} s", f.HorizonSols, s.Crew.Alive, Stopwatch.GetElapsedTime(f0).TotalSeconds));
-        var voice = Deck.Speak(s, f, host.Data);
+        var voice = Deck.Speak(s, f, host.Data, everyGoal: true);
         var needs = voice.Needs;
         Console.WriteLine($"  needs sol {s.Sol:0.00}: HALE-9 ({voice.Card.Tone}) {Deck.CardLine(voice.Card)}");
         Console.WriteLine("    goals: " + string.Join("; ", voice.Goals.Where(g => g.Step != GoalStep.Later || g.Goal.Id == voice.Card.GoalId).Take(8).Select(g => $"{(g.Goal.Id == voice.Card.GoalId ? "*" : "")}{g.Goal.Id} {g.Step} {Deck.GoalMeasure(g.Goal, host.Data)}")));

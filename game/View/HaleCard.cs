@@ -246,6 +246,7 @@ public sealed partial class HaleCard : Control
 
     public override void _Draw()
     {
+        if (Size.X < 24 || Size.Y < 24) return;   // not laid out yet: a plate this small has no shape
         var all = new Rect2(Vector2.Zero, Size);
         for (int i = 1; i <= 3; i++) DrawRect(all.Grow(i * 3), new Color(0, 0, 0, 0.10f));
         MetalPaint.Plate(this, MetalPaint.Chamfer(all, 8), MetalPaint.SteelDark.Lightened(0.06f));

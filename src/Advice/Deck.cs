@@ -274,7 +274,7 @@ public static partial class Deck
     public static IReadOnlyList<Need> Needs(ColonySnapshot s, ForecastSnapshot? f, GameData data) => Speak(s, f, data).Needs;
 
     /// <summary>Everything HALE-9 has to say now, from one look: the rows of what needs you, the goals as they stand, and the one card (DeckVoice.cs).</summary>
-    public static Voice Speak(ColonySnapshot s, ForecastSnapshot? f, GameData data)
+    public static Voice Speak(ColonySnapshot s, ForecastSnapshot? f, GameData data, bool everyGoal = false)
     {
         var needs = new List<Need>();
         double hypoxia = data.Crew.Need("hypoxia_kpa"), co2Danger = data.Crew.Need("co2_danger_kpa");
@@ -444,7 +444,7 @@ public static partial class Deck
         needs.AddRange(TroubleHints(s, data));
         var sorted = Fold(needs, s, f, data).OrderByDescending(n => n.Tone).ToList();   // a stable sort: same tone keeps its order
         LiftRow(sorted, data.Hints);
-        var board = Board(at, purse, sorted);
+        var board = Board(at, purse, sorted, everyGoal);
         PutGoal(sorted, board, data);
         var rows = sorted.Take(MaxNeeds).Select(Said).ToList();
         return new Voice(rows, CardOf(s, f, data, rows, board), board.Open);

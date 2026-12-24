@@ -155,7 +155,7 @@ public sealed partial class Hud : CanvasLayer
     public void Refresh(ColonySnapshot s, ForecastSnapshot? f, Selection sel, string? overlay, bool roofsOff, Vector2[] cameraGround, double timeNowS,
         string? placing = null, string? placeWords = null, bool placeFits = false, IReadOnlySet<int>? jobsLit = null, bool tabOver = false)
     {
-        var voice = Deck.Speak(s, f, _data);
+        var voice = Deck.Speak(s, f, _data, Tab == "goals");
         var needs = Needs = voice.Needs;
         var alarms = new Dictionary<string, Tone>(StringComparer.Ordinal);
         foreach (var n in Deck.Flat(needs))   // what is folded under a cause still lights its own cell

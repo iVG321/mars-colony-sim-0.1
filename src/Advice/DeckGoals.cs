@@ -10,7 +10,7 @@ public enum GoalStep : byte { Do, Going, Wait, Later }
 /// <summary>An open goal and what there is to do about it now: Row carries the button (Do), BuildingId what it is happening at (Going, Wait).</summary>
 public sealed record GoalNow(GoalSnap Goal, GoalStep Step, string Why, Need? Row, string? BuildingId);
 
-/// <summary>The open goals in Earth's order, the one that counts now, the one after it, and whether the crew have their hands full.</summary>
+/// <summary>The open goals in Earth's order (all of them only when asked for: the Goals tab), the one that counts now, the one after it, and whether the crew have their hands full.</summary>
 sealed record GoalBoard(IReadOnlyList<GoalNow> Open, GoalNow? Now, GoalNow? Then, bool Busy)
 {
     /// <summary>The goal is something to do, or the thing the whole crew are busy with: it stands in what needs you.</summary>
@@ -26,19 +26,27 @@ public static partial class Deck
 {
     static bool Pressable(Need n) => n.Press is { } p && n.Verb != null && !p.StartsWith("tab:", StringComparison.Ordinal) && !p.StartsWith("tech:", StringComparison.Ordinal);
 
-    static GoalBoard Board(Look at, Purse purse, IReadOnlyList<Need> rows)
+    static GoalBoard Board(Look at, Purse purse, IReadOnlyList<Need> rows, bool every)
     {
         var (s, data) = (at.S, at.Data);
         var open = new List<GoalNow>();
         if (s.Earth is not { } e) return new GoalBoard(open, null, null, false);
+        bool sitesBusy = Busy(s, data);
+        int toDo = 0; bool going = false;
         foreach (var g in e.Goals)
         {
             if (g.State != GoalState.Open || data.Earth.Goals.FirstOrDefault(x => x.Id == g.Id) is not { } def) continue;
             var judged = Judge(at, purse, g, def, rows);
-            open.Add(judged.Step == GoalStep.Do && open.Count >= data.Hale.GoalsAhead ? judged with { Step = GoalStep.Later, Row = null } : judged);
+            if (judged.Step == GoalStep.Do && open.Count >= data.Hale.GoalsAhead) judged = judged with { Step = GoalStep.Later, Row = null };
+            open.Add(judged);
+            if (judged.Step == GoalStep.Do) toDo++;
+            going |= judged.Step == GoalStep.Going;
+            // the goal that counts and the one after it are settled: the rest is only for the Goals tab, and judging it all costs
+            // a big colony several frames
+            if (!every && (sitesBusy ? going && toDo >= 1 : toDo >= 2)) break;
         }
         GoalNow? First(GoalStep step) => open.FirstOrDefault(g => g.Step == step);
-        bool busy = Busy(s, data) && First(GoalStep.Going) != null;
+        bool busy = sitesBusy && First(GoalStep.Going) != null;
         var now = (busy ? First(GoalStep.Going) : null) ?? First(GoalStep.Do) ?? First(GoalStep.Going) ?? First(GoalStep.Wait) ?? open.FirstOrDefault();
         var then = open.FirstOrDefault(g => g != now && g.Step == GoalStep.Do) ?? open.FirstOrDefault(g => g != now && g.Step != GoalStep.Later) ?? open.FirstOrDefault(g => g != now);
         return new GoalBoard(open, now, then, busy);
