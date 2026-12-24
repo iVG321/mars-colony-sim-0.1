@@ -599,15 +599,16 @@ public sealed partial class TerrainLayer : Node3D
         AddBand(skirt, (a, u) => new Vector2(-u, a), 0, d, 20, skirtDepths, SkirtFade);
         AddBand(skirt, (a, u) => new Vector2(w + u, a), 0, d, 20, skirtDepths, SkirtFade);
         int steps = (int)Math.Round(r / ViewStyle.TerrainRingCellM);
-        var ringDepths = Enumerable.Range(0, steps + 1).Select(k => s + r * k / steps).ToArray();
+        float far = ViewStyle.TerrainFarM;
+        var ringDepths = Enumerable.Range(0, steps + 1).Select(k => s + r * k / steps).Concat(new[] { s + 2 * r, s + 4 * r, s + far }).ToArray();
         float RingFade(float u)
         {
             float t = Math.Clamp((u - s) / r, 0f, 1f);
             return f + (1 - f) * t * t * t;
         }
         float ringCell = ViewStyle.TerrainRingCellM;
-        AddBand(ring, (a, u) => new Vector2(a, -u), -s - r, w + s + r, ringCell, ringDepths, RingFade);
-        AddBand(ring, (a, u) => new Vector2(a, d + u), -s - r, w + s + r, ringCell, ringDepths, RingFade);
+        AddBand(ring, (a, u) => new Vector2(a, -u), -s - far, w + s + far, ringCell, ringDepths, RingFade);
+        AddBand(ring, (a, u) => new Vector2(a, d + u), -s - far, w + s + far, ringCell, ringDepths, RingFade);
         AddBand(ring, (a, u) => new Vector2(-u, a), -s, d + s, ringCell, ringDepths, RingFade);
         AddBand(ring, (a, u) => new Vector2(w + u, a), -s, d + s, ringCell, ringDepths, RingFade);
         FaceUp(skirt);

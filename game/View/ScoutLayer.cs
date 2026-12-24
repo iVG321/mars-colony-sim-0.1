@@ -1,4 +1,5 @@
 using MarsColony.Snapshot;
+using MarsColony.View.Models;
 using MarsColony.World;
 
 namespace MarsColony.View;
@@ -76,10 +77,13 @@ public sealed partial class ScoutLayer : Node3D
         material.SetShaderParameter("map_size", new Vector2(w, d));
         material.SetShaderParameter("darkest", DarkestAlpha);
         material.SetShaderParameter("ground_y", 0f);
+        // the sheet runs on over the land past the map (the shader reads the edge cells out there), or the edge would show as a
+        // lighter square round the unexplored map
+        float past = 2 * (ViewStyle.TerrainSkirtM + ViewStyle.TerrainFarM);
         AddChild(new MeshInstance3D
         {
             Name = "Fog",
-            Mesh = new PlaneMesh { Size = new Vector2(w, d) },
+            Mesh = new PlaneMesh { Size = new Vector2(w + past, d + past) },
             Position = new Vector3(w / 2, SheetM, d / 2),
             MaterialOverride = material,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
