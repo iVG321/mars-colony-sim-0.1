@@ -583,6 +583,12 @@ public sealed class HaleDef
     /// <summary>Warmth (0 to 1) worth a word, and warmth that is red whatever else is true.</summary>
     public double UnwellLevel { get; init; } = 0.75;
     public double ChillRedLevel { get; init; } = 0.35;
+    /// <summary>How long a death stands in what needs you.</summary>
+    public double DeadSaySols { get; init; } = 1;
+    /// <summary>How far down Earth's list of open goals the current one may stand.</summary>
+    public int GoalsAhead { get; init; } = 14;
+    /// <summary>How long a goal just paid has the card.</summary>
+    public double NewsSols { get; init; } = 0.06;
     public IReadOnlyDictionary<string, string> Card { get; init; } = None;
     public IReadOnlyList<string> Calm { get; init; } = new[] { "All quiet." };
     /// <summary>By what a trouble is about: the card's title, what stands at the end of its clock, and his aside.</summary>

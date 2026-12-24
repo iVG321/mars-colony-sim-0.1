@@ -134,7 +134,7 @@ public static partial class Deck
         all.Add(SteelNeed(at) ?? PartsNeed(at));
         all.Add(LinkNeed(at));
         // what makes life better waits until nothing threatens it
-        bool calm = !at.ShortNights && air?.Save == null && f is not { DeathsAhead: > 0 };
+        bool calm = !at.ShortNights && air?.Save == null && !DoomAhead(f);
         all.Add(ComfortNeed(at, calm));
         all.Add(GlacierNeed(at, calm));
         all.Add(UpgradeNeed(at));
@@ -191,7 +191,7 @@ public static partial class Deck
         {
             Say = purse =>
             {
-                if (bunks.BySol > s.Sol) return One(null);
+                if (bunks.BySol > s.Sol || !BedsDue(s, f, at.Data, at.Stock, far)) return One(null);
                 string title = string.Format(Inv, bunks.Short < far.Seats ? "{0} of the {1} crew of sol {2:0} have no bunk" : "The {1} crew of sol {2:0} have no bunks", bunks.Short, far.Seats, far.LandSol);
                 if (bunks.Line is { } home && DepotRefusal(s.Earth!, home) == null && purse.MayBuy("bunks", home.Price))
                     return One(at.Buy(title, "nothing here or in flight adds one in time", Tone.Notice, home, "crew"));
@@ -236,8 +236,8 @@ public static partial class Deck
                     && SurveyVehicle(s, data) is { } v)
                     yield return new Need($"{node.Label}: {tl.Samples} of {Plural(node.Samples, "sample")}",
                         "a rover brings one home per hint it scans, a hauler one per dig load", Tone.Notice, "goals", null)
-                        { Verb = $"Send {v.Name.ToLowerInvariant()} to survey", Press = "survey:" + v.Id };
-                yield return at.Place($"{ld.Name}: {LockShort(tl, lk)}", "on the tech map (K)", Tone.Notice, kind, "goals") with { Of = "lead:" + kind };
+                        { Verb = $"Send {v.Name.ToLowerInvariant()} to survey", Press = "survey:" + v.Id, Of = "lead:" + kind, Far = true };
+                yield return at.Place($"{ld.Name}: {LockShort(tl, lk)}", "on the tech map (K)", Tone.Notice, kind, "goals") with { Of = "lead:" + kind, Far = true };
             }
             else if (h.LeadBuilds.Contains(kind) && at.Placed.GetValueOrDefault(kind) == 0)
             {
@@ -249,7 +249,7 @@ public static partial class Deck
                     var maker = ld.Cost.Local.Where(l => at.Has(l.Key) < l.Value && !at.Placed.Keys.Any(k => Makes(data.Buildings[k], l.Key)))
                         .Select(l => (Res: l.Key, Kg: l.Value, Kind: data.Buildings.Keys.FirstOrDefault(k => Makes(data.Buildings[k], l.Key) && at.KitWaits(k)))).FirstOrDefault(x => x.Kind != null);
                     if (maker.Kind != null)
-                        yield return at.Place($"{ld.Name}: nothing makes {Why.Res(s.Labels, maker.Res)} yet", string.Format(Inv, "it takes {0:0} kg; {1} waits on the pad", maker.Kg, AKit(data, maker.Kind)), Tone.Notice, maker.Kind, "goals");
+                        yield return at.Place($"{ld.Name}: nothing makes {Why.Res(s.Labels, maker.Res)} yet", string.Format(Inv, "it takes {0:0} kg; {1} waits on the pad", maker.Kg, AKit(data, maker.Kind)), Tone.Notice, maker.Kind, "goals") with { Of = "lead:" + kind, Far = true };
                     if (NoMaker(s, data, st, ld) != null) continue;   // its site would wait for good, and hold up what its kit cost
                     double all = ld.Cost.Local.Sum(l => l.Value), have = ld.Cost.Local.Sum(l => Math.Min(l.Value, at.Has(l.Key)));
                     if (have < h.LeadReadyShare * all) continue;

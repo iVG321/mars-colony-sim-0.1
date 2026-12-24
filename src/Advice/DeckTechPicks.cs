@@ -82,7 +82,7 @@ public static partial class Deck
                     { Verb = p.Press!.StartsWith("lab:", StringComparison.Ordinal) ? $"Research {n.Label}{p.Verb["Research it".Length..]}" : p.Verb, Press = p.Press, Of = p.Lead != null ? "lead:" + p.Lead : null };
             yield break;
         }
-        if (s.Sol < data.Hints.LabFromSol || at.ShortNights || f is { DeathsAhead: > 0 }) yield break;
+        if (s.Sol < data.Hints.LabFromSol || at.ShortNights || DoomAhead(f)) yield break;
         var kind = data.Buildings.Values.FirstOrDefault(d => d.Buildable && d.Menu != null && d.Parts.Any(x => x.Law == "lab_bench"))?.Id;
         if (kind != null && at.Placed.GetValueOrDefault(kind) == 0 && at.KitWaits(kind))
             yield return at.Place("No science lab yet", "Its kit waits on the pad. The bigger reactor, the greenhouse and everything built here need one first", Tone.Notice, kind, "goals");

@@ -45,15 +45,14 @@ public static partial class Deck
     }
 
     /// <summary>The hints now, most pressing first: a storm the battery will not carry, spares running out, bunks for a crew ship ahead,
-    /// the next goal's building, Mission Support to spend. Each press appears once.</summary>
-    public static IReadOnlyList<Need> Hints(ColonySnapshot s, ForecastSnapshot? f, GameData data)
+    /// the tech map's leads, Mission Support to spend. Each press appears once. Earth's goals speak in DeckGoals.cs.</summary>
+    static IReadOnlyList<Need> Hints(Look at, Purse purse)
     {
+        var (s, f, data) = (at.S, at.F, at.Data);
         var e = s.Earth;
         var h = data.Hints;
         var list = new List<Need>();
         var pressed = new HashSet<string>(StringComparer.Ordinal);
-        var at = new Look(s, f, data);
-        var purse = NeedList(at);
         var (st, placed, raising, shortNights) = (at.Stock, at.Placed, at.Raising, at.ShortNights);
         void Add(Need n)
         {
@@ -61,6 +60,8 @@ public static partial class Deck
             // a kind the tech map still locks: the button opens the way to it instead
             if (Unlock(at, n) is { } step) n = step;
             else if (WithAir(s, data, st, purse, n) is { } withAir) n = Unlock(at, withAir) ?? withAir; else return;     // a room fills from the tanks (DeckGas.cs), and what makes the gas may be locked too
+            // nothing to do about it but look at the tech map: it says so there and in the Build tab, and comes back here as the next step
+            if (n.Press?.StartsWith("tech:", StringComparison.Ordinal) == true) return;
             // the nights run short already: a goal's or a lead's building that draws power waits until there is more of it
             if (shortNights && n.Cell == "goals" && n.Press is { } gp && gp.StartsWith("place:", StringComparison.Ordinal) && data.Buildings.TryGetValue(gp[6..], out var gb)
                 && !gb.IsHome && !gb.IsPowerSource && gb.DrawsPower) return;
@@ -165,50 +166,17 @@ public static partial class Deck
         // bunks for a crew ship ahead
         if (e != null && e.Ships.Where(x => x.State == ShipState.Flying && x.Seats > 0).OrderBy(x => x.LandSol).FirstOrDefault() is { } ship
             && ship.LandSol - s.Sol <= h.BunksLeadSols && e.BunksFree < ship.Seats && !ShutHomeBeds(s, ship)   // a closed home is opened in time (OpenHome)
+            && (ship.LandSol - s.Sol <= h.BunksLeadSols / 4 || BedsDue(s, f, data, st, ship))
             && f?.CrowdedShip != ship.Label)   // a crowded landing ahead for this ship: its row speaks for it (one row, one sol)
         {
             double inSols = ship.LandSol - s.Sol;
             Add(HomeOffer(s, f, data, st, livesHang: true).On(new Need(string.Format(Inv, "{0} lands {1} crew sol {2:0}", ship.Label, ship.Seats, ship.LandSol),
-                $"{Plural(e.BunksFree, "free bunk")}: it parks in orbit until there is room", inSols <= h.BunksLeadSols / 4 ? Tone.Warning : Tone.Notice, "crew", null) { Of = "bunks" }));
+                $"{Plural(e.BunksFree, "free bunk")}: it parks in orbit until there is room", inSols <= h.BunksLeadSols / 4 ? Tone.Warning : Tone.Notice, "crew", null) { Of = "bunks", Left = inSols, Key = "ship" }));
         }
 
         // babies: on the way, born, grown up; and one due soon with no bunk
         if (OpenHome(s, data) is { } reopen) Add(reopen);
         foreach (var n in BirthNeeds(s, f, data, st)) Add(n);
-
-        // the next goal that is a building: put it in the hand
-        if (e != null)
-            foreach (var g in e.Goals)
-            {
-                if (g.State != GoalState.Open) continue;
-                var def = data.Earth.Goals.FirstOrDefault(x => x.Id == g.Id);
-                // a deposit to find: a radar vehicle out round the next orbital hint, once the goals before it that build something are met
-                if (def?.Found != null && SurveyVehicle(s, data) is { } sv && !s.Vehicles.Any(v => v.Radar > 0 && v.Trip == VehicleTrip.Survey))
-                {
-                    Add(new Need(string.Format(Inv, "Next goal: {0} (+{1:0} {2})", g.Label, g.Pays, e.Unit), "each orbital hint its radar goes round is ice or not", Tone.Notice, "goals", null)
-                        { Verb = $"Send {sv.Name.ToLowerInvariant()} to survey", Press = "survey:" + sv.Id });
-                    break;
-                }
-                if (def == null || (def.Place ?? def.Built) is not { } kind || placed.GetValueOrDefault(kind) >= (def.Built == kind ? def.Count : 1)) continue;
-                // something bigger makes it already (the smelter the steelworks outgrew stays gone)
-                if (def.Made is { } made && placed.Any(p => p.Value > 0 && data.Buildings.TryGetValue(p.Key, out var pd) && pd.Parts.Any(x => x.Type == PartType.Converter && x.Out.Any(o => o.Resource == made)))) continue;
-                string from = KitWaits(kind) ? (KitsWaiting(kind) > 1 ? $"{Plural(KitsWaiting(kind), data.Buildings[kind].KitWord)} wait on the pad" : $"its {data.Buildings[kind].KitWord} waits on the pad")
-                    : data.Buildings.TryGetValue(kind, out var bd) && bd.Cost.Local.Count > 0 && bd.Cost.KitKg <= 0 ? "built from Mars materials" : "";
-                if (data.Buildings.TryGetValue(kind, out var gd) && gd.IsHome && SinksBattery(s, f, data, kind)) continue;   // a home the nights cannot pay for waits
-                if (gd != null && !PowerFor(at, gd)) continue;   // a big plant waits for the reactor that carries it
-                if (from.Length == 0) continue;   // nothing to build it from yet: no verb, no hint
-                if (gd != null && gd.Cost.Local.Count > 0)   // nothing here makes one of its materials: a site would hold the others for good. The maker's kit first, if one waits
-                {
-                    if (NoMaker(s, data, st, gd) is { } lacks)
-                    {
-                        if (data.Buildings.Keys.FirstOrDefault(k => Makes(data.Buildings[k], lacks) && KitWaits(k)) is not { } maker) continue;
-                        Add(Place(string.Format(Inv, "Next goal: {0} (+{1:0} {2})", g.Label, g.Pays, e.Unit), $"nothing makes {Why.Res(s.Labels, lacks)} yet; {AKit(data, maker)} waits on the pad", Tone.Notice, maker, "goals"));
-                        break;
-                    }
-                }
-                Add(Place(string.Format(Inv, "Next goal: {0} (+{1:0} {2})", g.Label, g.Pays, e.Unit), from, Tone.Notice, kind, "goals"));
-                break;
-            }
 
         foreach (var n in LabRows(at)) Add(n);
         Tell("leads");
@@ -231,8 +199,9 @@ public static partial class Deck
                     exp.ResultGb > 0 && s.Link != null ? string.Format(Inv, "it pays once its {0} GB are home", Gb(exp.ResultGb)) : string.Format(Inv, "{0:0} kg of clean water used up", exp.LostKg)), Tone.Notice, "ms", null)
                 { Verb = EarnVerb(exp), Press = "lab:exp:" + exp.Id });
         Tell("bunks");
-        // the first of the rest that is not paid for, or that a ship has yet to bring to the depot (air, water and bunks have their own rows)
-        if (purse.Wants.FirstOrDefault(w => w.For is not ("air" or "water" or "bunks" or "shelter" or "comfort") && w.Line is { } x && (x.Price > e!.MsHeld || x.Left <= 0)) is { Line: { } sf })
+        // the first of the rest that is not paid for, or that a ship is about to bring to the depot (air, water and bunks have their own rows)
+        if (purse.Wants.FirstOrDefault(w => w.For is not ("air" or "water" or "bunks" or "shelter" or "comfort") && w.Line is { } x && (x.Price > e!.MsHeld || x.Left <= 0)) is { Line: { } sf }
+            && (sf.Left > 0 || sf.NextSol - s.Sol <= data.Hale.RowAheadSols))
             Add(new Need(string.Format(Inv, e!.MsHeld >= sf.Price ? "{0}: {2:0} {3} ready" : "{0}: {1:0} of {2:0} {3} saved", sf.Label, e.MsHeld, sf.Price, e.Unit),
                 e.MsHeld >= sf.Price && sf.Left <= 0 ? string.Format(Inv, "the ship of sol {0:0} brings it to the depot: keep the money for it", sf.NextSol)
                 : sf.Left > 0 ? "it waits at the depot; goals met pay for it" : string.Format(Inv, "the ship of sol {0:0} brings it to the depot; goals met pay for it", sf.NextSol), Tone.Notice, "ms", null)

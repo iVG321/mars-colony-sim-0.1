@@ -362,6 +362,6 @@ public static partial class Deck
         var row = sols > data.Hints.DoomWarningWithinSols
             ? new Need(Said(far[job], ("n", heads.ToString(Inv)), ("sol", SolDay(s, f.StartSol + sols).ToString(Inv))), end.Length > 0 ? Said(far["then"], ("end", end)) : string.Join(", ", chain), Tone.Notice, "crew", null)
             : new Need($"{Plural(f.DeathsAhead, "death")} {DeathWhen(s, f)}{(root.Length > 0 ? ": " + root : "")}", string.Join(", ", chain), DoomTone(sols, data), "crew", null);
-        return offer.On(row) with { Doom = true, Of = air ? "air" : power ? "power" : spares ? "spares" : null };
+        return offer.On(row) with { Doom = true, Left = sols, Of = air ? "air" : power ? "power" : spares ? "spares" : null };
     }
 }

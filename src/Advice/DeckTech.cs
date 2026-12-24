@@ -36,11 +36,12 @@ public static partial class Deck
     }
 
     /// <summary>A vehicle HALE-9 may send out for samples: a ground radar, at home on its pad with nothing to do, daylight enough left
-    /// (hints.json survey_min_daylight_h). Null when none is.</summary>
+    /// (hints.json survey_min_daylight_h) for the nearest hint. Null when none is.</summary>
     public static VehicleSnap? SurveyVehicle(ColonySnapshot s, GameData data)
     {
         foreach (var v in s.Vehicles)
-            if (v.Radar > 0 && v.Docked && !v.Moving && v.Trip == VehicleTrip.None && v.ToDarkS >= data.Hints.SurveyMinDaylightH * 3600) return v;
+            if (v.Radar > 0 && v.Docked && !v.Moving && v.Trip == VehicleTrip.None && v.ToDarkS >= data.Hints.SurveyMinDaylightH * 3600
+                && v.OpenHintM <= Math.Min(v.ReachBatteryM, v.ReachDarkM) * data.Hints.SurveyReachShare) return v;   // and a hint left it can go round and be home by dark
         return null;
     }
 

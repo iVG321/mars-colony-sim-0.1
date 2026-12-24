@@ -82,7 +82,7 @@ public static partial class Deck
     /// <summary>HALE-9's offer: the nearest open site a rover could work today. Not while a storm is on its way or somebody's life hangs on the crew's time.</summary>
     static Need? SiteOffer(ColonySnapshot s, ForecastSnapshot? f, GameData data)
     {
-        if (s.Sol < data.Hints.SiteFromSol || f is not { DeathsAhead: 0 } || StormNow(s) != null || s.Flare is { Active: true }) return null;
+        if (s.Sol < data.Hints.SiteFromSol || f == null || DoomAhead(f) || StormNow(s) != null || s.Flare is { Active: true }) return null;
         foreach (var x in s.Sites.Where(x => x.State == SiteState.Open).OrderByDescending(x => x.DoneS > 0).ThenBy(x => SiteFar(s, x)))
             if (SiteVehicle(s, data, x) is { } go)
                 return new Need(x.DoneS > 0 ? $"{x.Label}: half done" : $"{x.Label}, {SiteFar(s, x) / 1000:0.0} km out", $"brings {SiteBrings(s, x)}; {Hours(go.WorkS)} of work today", Tone.Notice, "goals", null)

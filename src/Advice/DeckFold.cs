@@ -79,7 +79,12 @@ public static partial class Deck
         steps.RemoveAll(x => x.Press != null && x.Press == head.Press);
         foreach (var n in all) if (n.As == "step" && n.Press == null) steps.Add(n);
         var under = all.Where(n => n.Title.Length > 0 && n.Title != head.Title && !steps.Contains(n)).Select(n => n.Press != null ? n with { Press = null, Verb = null } : n).OrderByDescending(n => n.Tone).ToList();
-        return head with { Tone = all.Count > 0 ? all.Max(n => n.Tone) : head.Tone, Steps = steps, Under = under, Follows = Counted(under, data) };
+        return head with
+        {
+            Tone = all.Count > 0 ? all.Max(n => n.Tone) : head.Tone, Steps = steps, Under = under, Follows = Counted(under, data),
+            Who = head.Who.Count > 0 ? head.Who : under.Where(n => n.Tone >= Tone.Warning).SelectMany(n => n.Who).Distinct().ToList(),
+            Left = head.Left ?? all.FirstOrDefault(n => n.Left != null)?.Left, Key = head.Key.Length > 0 ? head.Key : all.FirstOrDefault(n => n.Left != null)?.Key ?? "",
+        };
     }
 
     /// <summary>What follows from it, on one line: "3 cold rooms, 8 buildings waiting, no line to Earth" (hints.json follows).</summary>
@@ -87,7 +92,8 @@ public static partial class Deck
     {
         var words = new List<string>();
         foreach (var (key, (one, many)) in data.Hints.Follows)
-            if (under.Where(n => n.As == key).Sum(n => n.N) is > 0 and var count) words.Add(count == 1 ? one : string.Format(Inv, many, count));
+            if (under.Where(n => n.As == key).Sum(n => n.N) is > 0 and var count)
+                words.Add(count <= 2 && under.FirstOrDefault(n => n.As == key) is { Who.Count: > 0 } who ? who.Title : count == 1 ? one : string.Format(Inv, many, count));   // one or two people: by name
         // nothing to count: its titles, while they are few enough to read
         if (words.Count == 0) words.AddRange(under.Take(2).Select(n => n.Title));
         return string.Join(", ", words);
