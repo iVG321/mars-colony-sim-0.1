@@ -36,3 +36,9 @@ exact trajectory, some error is fine".
 - Script steps: `dclick:TARGET`; card buttons by `deck:survey`, `deck:keepsurvey`.
 - Ivo's two saves of 23 December (format 37) load; the rover stuck on its way home in one of them drives home and parks.
 - Pictures: `docs/shots/scout-routes`.
+
+## Checks at the end
+- Hint bot to sol 300, both starts, with and without Keep surveying: 0 deaths, ledgers balanced. Build check and save check pass.
+- Not from this job, seen on main too: the plain normal start runs out of spare parts late in the run, and a scrubber then stays broken
+  (CO2 up to 3.7 kPa on main, 2.9 here). Nobody dies, but a player could meet it.
+- Not measured: frame times in a big colony with a route on screen.
