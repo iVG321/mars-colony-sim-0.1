@@ -29,7 +29,7 @@
   "light": {
     "relief": 1.0,
     "_relief": "How strongly the sun picks out the shape: 1 as deep as it is.",
-    "darkest": 0.30,
+    "darkest": 0.42,
     "brightest": 1.55,
     "_brightest": "Against the bare ground beside it. With the sun on the horizon a slope facing it would shine many times brighter."
   },
@@ -41,8 +41,8 @@
     "_all_after_km": "All of them once the vehicle that lives here has driven this far.",
     "broken_m": 0.55,
     "_broken_m": "The size of the patches where a print has crumbled away.",
-    "broken": 0.68,
-    "_broken": "How much of a print at full strength is gone: 0 none."
+    "broken": 0.85,
+    "_broken": "How far the prints are gone in those patches: 0 nowhere, 1 all of it."
   },
 
   "lane_dark": 0.05,
@@ -70,5 +70,6 @@
   "wander_m": 0.12,
   "_wander_m": "How far a driver strays from their line on the straight.",
   "shift_m": 0.15,
-  "_shift_m": "How far a pad shifts each way, so no two pads look the same."
+  "bend_share": 0.35,
+  "_shift_m": "How far a pad shifts each way (and by what share it bends it more or less), so no two pads look the same."
 }

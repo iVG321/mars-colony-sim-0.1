@@ -20,7 +20,7 @@ public sealed class MarkRules
     public readonly TreadRule Tread;
     public readonly Way[] Ways;
     public readonly float Relief, Darkest, Brightest, BrokenM, Broken, LaneDark, SeenM;
-    public readonly double FreshShare, AllAfterM, KeepOffM, PieceM, LiftM, WanderM, ShiftM;
+    public readonly double FreshShare, AllAfterM, KeepOffM, PieceM, LiftM, WanderM, ShiftM, BendShare;
 
     public MarkRules(string dataDir)
     {
@@ -32,7 +32,7 @@ public sealed class MarkRules
         Tread = new(D(t, "tyre_m"), D(t, "ridge_m"), D(t, "pitch_m"), Need(t, "lugs").GetInt32(), D(t, "pixels_a_m"), D(t, "bed_deep_m"), D(t, "lug_deep_m"), D(t, "ridge_high_m"), D(t, "crumbs_m"), D(t, "shade"), D(t, "shade_at_m"), D(t, "churned"), D(t, "pale"));
         Relief = F(light, "relief"); Darkest = F(light, "darkest"); Brightest = F(light, "brightest");
         FreshShare = D(worn, "fresh_share"); AllAfterM = D(worn, "all_after_km") * 1000; BrokenM = F(worn, "broken_m"); Broken = F(worn, "broken");
-        LaneDark = F(all, "lane_dark"); KeepOffM = D(all, "keep_off_m"); SeenM = F(all, "seen_m"); PieceM = D(all, "piece_m"); LiftM = D(all, "lift_m"); WanderM = D(all, "wander_m"); ShiftM = D(all, "shift_m");
+        LaneDark = F(all, "lane_dark"); KeepOffM = D(all, "keep_off_m"); SeenM = F(all, "seen_m"); PieceM = D(all, "piece_m"); LiftM = D(all, "lift_m"); WanderM = D(all, "wander_m"); ShiftM = D(all, "shift_m"); BendShare = D(all, "bend_share");
         Ways = Need(all, "ways").EnumerateArray().Select(w =>
         {
             string name = Need(w, "tread").GetString()!;
@@ -142,8 +142,8 @@ public sealed partial class TyreMarks : Node3D
         var (rx, ry) = Placement.Turn(-1, 0, pad.RotDeg);
         var (mx, my) = Placement.Turn(0, pad.MouthM, pad.RotDeg);
         mx += pad.X; my += pad.Y;
-        var dice = new Random((int)(pad.X * 73.1 + pad.Y * 191.7 + 4096));
-        double mirror = dice.Next(2) == 0 ? 1 : -1, reach = q.Ways.Max(w => w.StraightM + Math.Abs(w.TurnRad) * w.RadiusM + w.OnM) + 4;
+        var dice = new Random((int)Math.Round(pad.X * 10) * 7919 + (int)Math.Round(pad.Y * 10) * 104729);
+        double mirror = dice.Next(2) == 0 ? 1 : -1, reach = q.Ways.Max(w => w.StraightM + Math.Abs(w.TurnRad) * (1 + q.BendShare) * w.RadiusM + w.OnM) + 4;
         var near = walls.Where(w => w.Id != pad.Id && Math.Abs(w.Box.X - mx) < reach + w.Box.Hx + w.Box.Hy && Math.Abs(w.Box.Y - my) < reach + w.Box.Hx + w.Box.Hy).Select(w => w.Box).ToArray();
         var rocks = OnLand.RocksIn(mx - reach, my - reach, mx + reach, my + reach).ToArray();
         bool Shut(double x, double y)
@@ -160,9 +160,9 @@ public sealed partial class TyreMarks : Node3D
         for (int k = 0; k < q.Ways.Length; k++)
         {
             var w = q.Ways[k];
-            double shift = (dice.NextDouble() * 2 - 1) * q.ShiftM, longer = dice.NextDouble() * 3, phase = dice.NextDouble() * Math.Tau, seed = dice.NextDouble(), roll = dice.NextDouble();
+            double shift = (dice.NextDouble() * 2 - 1) * q.ShiftM, longer = dice.NextDouble() * 3, phase = dice.NextDouble() * Math.Tau, seed = dice.NextDouble(), roll = dice.NextDouble(), more = 1 + (dice.NextDouble() * 2 - 1) * q.BendShare;
             if (k >= pad.Ways) continue;
-            double straight = w.StraightM + longer, turn = Math.Abs(w.TurnRad), bend = turn * w.RadiusM, whole = straight + bend + w.OnM, way = Math.Sign(w.TurnRad) * mirror;
+            double straight = w.StraightM + longer, turn = Math.Abs(w.TurnRad) * more, bend = turn * w.RadiusM, whole = straight + bend + w.OnM, way = Math.Sign(w.TurnRad) * mirror;
             int n = (int)Math.Ceiling(whole / q.PieceM);
             foreach (int side in new[] { -1, 1 })
             {

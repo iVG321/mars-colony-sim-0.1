@@ -40,7 +40,7 @@ void fragment() {
     // crumbled away here and there, more of it the weaker the print; each way in its own places
     vec2 q = wpos.xz / broken_m + COLOR.r * 97.0;
     float gone = 0.5 * noise(q) + 0.3 * noise(q * 2.7) + 0.2 * noise(q * 7.1);
-    float held = COLOR.a * (1.0 + 0.9 * (1.0 - broken)) - gone - 0.05;
+    float held = COLOR.a - broken * smoothstep(0.42, 0.68, gone);
     // the crumbly sides go first
     held -= 0.35 * (1.0 - smoothstep(0.2, 0.9, t.a)) * (0.4 + noise(q * 4.3 + 31.0));
     float here = t.a * smoothstep(0.0, 0.22, held);
