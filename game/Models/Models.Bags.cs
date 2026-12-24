@@ -243,11 +243,11 @@ public static partial class Models
                     RoofStack.Row(half, row, (px, len) => s.Edge(new Vector3(mid + px, high, side * (zz + q.WideM * 0.36f)), x * side, z * side, new Vector3(mid + px, high, side * zz), new Vector3(0, Mathf.Sin(ang), side * Mathf.Cos(ang)), len, turn));
                 }
             }
-            float left = Mathf.Pi - 2 * a + 0.16f; int over = Math.Max(1, (int)Mathf.Round(left * r / (q.WideM * 0.92f)));
+            float left = Mathf.Pi - 2 * a + 0.30f; int over = Math.Max(1, (int)Mathf.Round(left * r / (q.WideM * 0.92f)));
             for (int i = 0; i < over; i++)
             {
                 float b = Mathf.Pi / 2 - left / 2 + (i + 0.5f) / over * left; var o = new Vector3(0, Mathf.Sin(b), Mathf.Cos(b));
-                float turn = row + 4 - Mathf.Abs(i - (over - 1) / 2f) * 0.3f, under = 0.05f + 0.10f * Mathf.Abs(Mathf.Cos(b));
+                float turn = row + 4 - Mathf.Abs(i - (over - 1) / 2f) * 0.3f, under = 0.05f + 0.14f * Mathf.Abs(Mathf.Cos(b));
                 RoofStack.Row(half, i, (px, len) => s.Put(new Vector3(mid + px, axis + r * o.Y, r * o.Z), x, o, len, left * r / over, under, turn, 1 / r));
             }
         }

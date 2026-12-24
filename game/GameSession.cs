@@ -334,7 +334,7 @@ public partial class GameSession : Node3D
         _upgradeMarks = new UpgradeLayer();
         AddChild(_upgradeMarks);
         AddChild(_banks = new Banks(_data, _world.Terrain, _world.Terrain.StoneBook));
-        _banks.Cut(false);
+        _banks.Cut(_buildings.Cutaway);
         _ships = new ShipLayer();
         AddChild(_ships);
         _vehicles = new VehicleLayer();
