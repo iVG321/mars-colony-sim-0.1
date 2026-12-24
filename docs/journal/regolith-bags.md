@@ -2,7 +2,7 @@
 
 Ivo, 2026-12-24: regolith should be needed by a lot more than the smelter; bags for radiation as an upgrade to buildings, so that people can work on through a solar storm.
 
-Built on `task/inside-look-rooms` (the roofs-off look), merged in up to b814ed0, and origin/main dd31b2a: merge that branch first. Save format stays 37.
+Built on `task/inside-look-rooms` (the roofs-off look), merged in up to e28ac06, and origin/main 39fe387: merge that branch first. Save format stays 37.
 
 ## What it does
 
