@@ -226,7 +226,8 @@ public static partial class Deck
         if (s.Earth is not { } e) yield break;
         var st = Stores(s);
         // a crowded landing ahead is never silent: when, how crowded, what it leads to, and the fix
-        if (f?.CrowdedSols is { } cs)
+        // (unless a home here that is closed up beds them: OpenHome says when to open it)
+        if (f?.CrowdedSols is { } cs && !e.Ships.Any(x => x.Label == f.CrowdedShip && x.State == ShipState.Flying && ShutHomeBeds(s, x)))
         {
             string then = f.CrowdedThenSols is { } ct ? string.Format(Inv, "{0} sol {1:0}", f.CrowdedThenWhat, SolDay(s, f.StartSol + ct)) : "";
             // the ship's arrival sol is the one the Earth tab shows (the same ship record); the crowded landing is later, when its orbit supplies end

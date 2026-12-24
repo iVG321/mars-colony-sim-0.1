@@ -173,6 +173,16 @@ public static partial class Deck
     static IEnumerable<BuildingSnap> ClosedHomes(ColonySnapshot s)
         => s.Buildings.Where(b => b.Work == null && !b.Off && b.Beds > 0 && b.Room is { Stage: RoomStage.Leaving or RoomStage.Pumping or RoomStage.Closed, Then: ComingApart.No });
 
+    /// <summary>Bunks on their way: homes filling for the first time and closed ones being opened again.</summary>
+    static int BunksComing(ColonySnapshot s) => BunksFilling(s) + s.Buildings.Where(b => b.Room is { Stage: RoomStage.Opening, New: false }).Sum(b => b.Beds);
+
+    /// <summary>Is a home here, closed up or filling with air, that beds this ship's crew and those landing before it? Then no new home is asked for.</summary>
+    static bool ShutHomeBeds(ColonySnapshot s, ShipSnap ship)
+    {
+        int shut = ClosedHomes(s).Sum(b => b.Beds) + BunksComing(s);
+        return shut > 0 && s.Earth is { } e && e.BunksFree + shut >= e.Ships.Where(x => x.State != ShipState.Down && x.LandSol <= ship.LandSol).Sum(x => x.Seats);
+    }
+
     /// <summary>The home nobody needs now (SpareHome), what closing it up saves, and the ship it has to be open again for. Null: none.</summary>
     static Need? CloseHome(ColonySnapshot s, ForecastSnapshot? f, GameData data)
     {
@@ -193,7 +203,7 @@ public static partial class Deck
     {
         if (s.Earth is not { } e || ClosedHomes(s).MaxBy(b => b.Beds) is not { } home) return null;
         var ship = e.Ships.Where(x => x.Seats > 0 && (x.State == ShipState.Parked || x.State == ShipState.Flying && x.LandSol - s.Sol <= data.Hints.OpenHomeSols)).OrderBy(x => x.LandSol).FirstOrDefault();
-        if (ship == null || e.BunksFree + BunksFilling(s) + s.Buildings.Where(b => b.Room is { Stage: RoomStage.Opening, New: false }).Sum(b => b.Beds) >= ship.Seats) return null;
+        if (ship == null || e.BunksFree + BunksComing(s) >= ship.Seats) return null;
         var w = data.Hints.PowerCardWords; string kind = home.Name.ToLowerInvariant();
         return new Need(Said(w["open"], ("ship", ship.Label.ToLowerInvariant()), ("seats", ship.Seats.ToString(Inv)), ("sol", ship.LandSol.ToString("0", Inv)), ("kind", kind)), w["open_do"], Tone.Warning, "crew", null)
             { Verb = "Open up the " + kind, Press = "room:" + home.Id, Of = "bunks" };

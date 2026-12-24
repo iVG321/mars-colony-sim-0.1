@@ -84,10 +84,10 @@
   "power_card_least_kw": { "value": 0.05, "unit": "kW", "status": "lever", "note": "The least shortage worth a word on the Power card and the top strip" },
   "power_card_words": { "value": {
     "now_short": "The base wants {wants} kW and makes {makes}.",
-    "now_until": "The battery covered the rest until {until}. Now it keeps its last {pct}% for life support, and {bands} go short. I have told them it builds character.",
-    "now_floor": "The battery is down to the {pct}% it keeps for life support, so {bands} go short. I have told them it builds character.",
+    "now_until": "The battery covered the rest until {until}. Now it saves its last {pct}% for what matters more, and {bands} must do without. I have told them it builds character.",
+    "now_floor": "The battery is down to {pct}% and saves that for what matters more, so {bands} must do without. I have told them it builds character.",
     "now_dry": "The battery is flat. Life support gets what there is, and it is not enough. Please hurry.",
-    "tonight_until": "Tonight the base wants {wants} kW and makes {makes}. The battery covers the rest until {until}. After that {bands} go without. I only mention it.",
+    "tonight_until": "Tonight the base wants {wants} kW and makes {makes}. The battery covers the rest until {until}. After that {bands} must do without. I only mention it.",
     "tonight_holds": "Tonight the base wants {wants} kW and makes {makes}. The battery covers the rest and still has {pct}% when the sun is back.",
     "tonight_spare": "Tonight the base wants {wants} kW and makes {makes}. Nobody will notice, which is how you know it works.",
     "now": "The base wants {wants} kW and makes {makes} right now. I am still working out the night.",

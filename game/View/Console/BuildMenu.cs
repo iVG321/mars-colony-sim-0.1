@@ -372,7 +372,16 @@ public sealed partial class BuildMenu : Control
         var ink = off ? MetalPaint.InkDim : p.Fits ? MetalPaint.Green : MetalPaint.Red.Lightened(0.15f);
         string words = off ? "Move the mouse over the ground to pick a spot." : p.Fits ? $"{Capital(p.Words)}." : $"Not here: {p.Words}.";
         DrawCircle(new Vector2(x + 4, y - 5), 4f, ink);
-        foreach (var line in MetalPaint.Wrap(MetalPaint.Face, words, 15, room - 16, 2)) { MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + 14, y), line, 15, ink); y += 18; }
+        // what follows on a line of its own (the view it blocks, a night too long for the battery) warns: amber, on the same line while it fits
+        var said = words.Split('\n', 2);
+        float end = x + 14;
+        foreach (var line in MetalPaint.Wrap(MetalPaint.Face, said.Length > 1 ? said[0] + "." : said[0], 15, room - 16, 2)) { end = MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + 14, y), line, 15, ink); y += 18; }
+        if (said.Length > 1)
+        {
+            string more = string.Join(". ", said[1].Split('\n').Select(Capital));
+            bool same = end + 8 + MetalPaint.Width(MetalPaint.Face, more, 15) <= x + room;
+            foreach (var line in MetalPaint.Wrap(MetalPaint.Face, more, 15, room - 16, 2)) { MetalPaint.Text(this, MetalPaint.Face, new Vector2(same ? end + 8 : x + 14, same ? y - 18 : y), line, 15, MetalPaint.Amber); y += 18; }
+        }
         // the keys, along the bottom
         float kx = x, ky = Mathf.Min(Size.Y - 8, pic - 4);
         foreach (var (key, what) in p.Chip.Bends

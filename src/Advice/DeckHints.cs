@@ -164,7 +164,7 @@ public static partial class Deck
 
         // bunks for a crew ship ahead
         if (e != null && e.Ships.Where(x => x.State == ShipState.Flying && x.Seats > 0).OrderBy(x => x.LandSol).FirstOrDefault() is { } ship
-            && ship.LandSol - s.Sol <= h.BunksLeadSols && e.BunksFree < ship.Seats && e.BunksFree + ClosedHomes(s).Sum(b => b.Beds) < ship.Seats   // a closed home is opened in time (OpenHome)
+            && ship.LandSol - s.Sol <= h.BunksLeadSols && e.BunksFree < ship.Seats && !ShutHomeBeds(s, ship)   // a closed home is opened in time (OpenHome)
             && f?.CrowdedShip != ship.Label)   // a crowded landing ahead for this ship: its row speaks for it (one row, one sol)
         {
             double inSols = ship.LandSol - s.Sol;
