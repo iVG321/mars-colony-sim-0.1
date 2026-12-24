@@ -604,7 +604,7 @@ public sealed partial class Colony
             int d2 = (int)Math.Min(int.MaxValue - 1, (m.BX[lb] - bx) * (m.BX[lb] - bx) + (m.BY[lb] - by) * (m.BY[lb] - by));
             if (d2 < near) { near = d2; a = m.SiteLockList[k]; }
         }
-        if (a >= 0) { var o = Spot(i, m.ABuilding[a], true, slotAs >= 0 ? slotAs : -1); ox = o.X; oy = o.Y; }
+        if (a >= 0) { var o = Spot(i, m.ABuilding[a], true, SeedSlot); ox = o.X; oy = o.Y; }
         if (m.BDef[b].WorkSide is var ws && ws != (0, 0)) // people work on this one from a side of its own
         {
             var (sx, sy) = Placement.Turn(ws.X * (hx + hy), ws.Y * (hx + hy), m.BRot[b]);
@@ -612,16 +612,23 @@ public sealed partial class Colony
         }
         var (lx, ly) = box.Local(ox, oy);
         double ex = Math.Clamp(lx, -hx, hx), ey = Math.Clamp(ly, -hy, hy);
-        double spread = ((slot % 5) - 2) * 0.6, step = _standOutM;
-        var (wx, wy) = Math.Abs(ex / Math.Max(hx, 1e-9)) >= Math.Abs(ey / Math.Max(hy, 1e-9))
+        double step = _standOutM;
+        bool sideways = Math.Abs(ex / Math.Max(hx, 1e-9)) >= Math.Abs(ey / Math.Max(hy, 1e-9));
+        (double X, double Y) Beside(double spread) => sideways
             ? box.World(Math.Sign(ex == 0 ? 1 : ex) * (hx + step), Math.Clamp(ey + spread, -hy, hy))
             : box.World(Math.Clamp(ex + spread, -hx, hx), Math.Sign(ey == 0 ? -1 : ey) * (hy + step));
-        // another building stands there (a room docked on, the next panel of the row): the nearest open ground round it
+        var mid = Beside(0);   // everybody's walk ends round this one (SeedSlot), so nobody's own spot may lie round a corner of something from it
         var ring = m.Ring(b);
-        double s = ring.Of(wx, wy);
-        if (ring.Open(s) && ring.Off(wx, wy) < step) return (wx, wy);
+        double s = ring.Of(mid.X, mid.Y);
+        if (ring.Open(s) && ring.Off(mid.X, mid.Y) < step)
+        {
+            var own = Beside(((slot % 5) - 2) * 0.6);
+            double there = ring.Of(own.X, own.Y);
+            return ring.Open(there) && Math.Abs(ring.Way(s, there)) <= 2 * _standApartM ? own : mid;
+        }
+        // another building stands there (a room docked on, the next panel of the row): the nearest open ground round it
         double free = ring.OpenNear(s);
-        if (double.IsNaN(free)) return (wx, wy);
+        if (double.IsNaN(free)) return mid;
         double aside = (slot % 5 - 2) * _standApartM;   // SeedSlot's is 0
         for (double way = Math.Abs(aside); way > 0; way -= _standApartM)   // to either side of it, as far as that is open
             foreach (double go in new[] { Math.Sign(aside) * way, -Math.Sign(aside) * way })
