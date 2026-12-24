@@ -26,7 +26,7 @@ View only: no rule reads them, nothing is saved (format stays 37), nobody builds
 ## Checked
 
 - How well the ways match the feet: share of the planned ways on ground the crew really trod: 85 % at sol 40, 95 % at sol 60 (saves of the hint bot).
-- Night at 1,000 people, 1920x1080: 6.18 ms a frame with them, 6.09 without (measured with 31 lamps; it has 74 since each row of panels got its own way).
+- Night at 1,000 people, 1920x1080: about 5.6 ms a frame with them, 5.45 without (74 lights, first base in view).
 - The plan at 1,000 people: 23 ms on the worker (950 before the search went toward the place), 13 ms at 24 people.
 - Hint bot to sol 300 on both starts: nobody dead. Build check and save check pass.
 
