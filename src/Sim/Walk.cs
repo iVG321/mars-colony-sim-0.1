@@ -553,7 +553,8 @@ public sealed partial class Colony
         {
             double dx = m.AOutX[m.BAirlock[b]], dy = m.AOutY[m.BAirlock[b]];
             double reach = box.Wall(dx, dy);
-            double side = ((slot % 3) - 1) * 0.5;
+            int lanes = Math.Max(3, m.APorts[m.BAirlock[b]] / 2);   // a wide bank is walked to over its whole width
+            double side = slotAs == SeedSlot ? 0 : (slot % lanes - (lanes - 1) / 2.0) * Math.Max(0.5, (2 * box.Wall(-dy, dx) - 1.5) / lanes);
             return outside
                 ? (bx + dx * (reach + 1.2) - dy * side, by + dy * (reach + 1.2) + dx * side)
                 : (bx - dx * reach * 0.3 - dy * side * 0.5, by - dy * reach * 0.3 + dx * side * 0.5);

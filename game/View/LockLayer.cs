@@ -25,6 +25,7 @@ public sealed partial class LockLayer : Node3D
         public required string Id;
         public double Cx, Cy;          // centre (sim metres)
         public double OutX, OutY;      // the way out: away from the room it docks on (as the sim's Model.AOutX/Y)
+        public bool Hall;              // they wait inside it
         public double Reach, Across;   // half length along the way out, half width across it
         public double PadX, PadY;      // the pad's middle (sim metres), and its across axis
         public double PadAx, PadAy;
@@ -60,7 +61,12 @@ public sealed partial class LockLayer : Node3D
     const double PadOutM = 0.4, PadDeepM = 1.3, CabinInM = 1.2, QueueStepM = 0.7;
     const double LineM = 0.9, LineOutM = 0.45;   // in line outside: from one to the next, and the first row past the pad's middle: whoever comes out steps down before them
     const float PortY = 1.4f;
-    const int MaxShownPorts = 6;
+    const int MaxShownPorts = 16;
+    readonly Mesh _ring;
+    const float HallDoorDownM = DoorFootM - 0.06f;   // a hall's floor lies on the ground
+
+    /// <summary>A small sealed vessel, shut whatever the roofs are: people wait for it in the room it docks on. A hall (data: waiting_room) is a room like any other.</summary>
+    public static bool Shut(BuildingDef def) => def.Special is { Kind: "airlock" } sp && sp.Num.GetValueOrDefault("waiting_room") == 0;
     const float PadW = 1f;   // the pad mesh is a metre wide, stretched to the lock's width per instance
 
     public LockLayer()
@@ -89,7 +95,7 @@ public sealed partial class LockLayer : Node3D
             AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat });
             return new SeenMesh(mm, Transform3D.Identity);
         }
-        _pads = Many(padMesh); _rings = Many(ringMesh);
+        _pads = Many(padMesh); _rings = Many(ringMesh); _ring = ringMesh;
         // the door to the room, facing +z: a frame with a dark way through and two leaves that slide apart over it
         const float dh = DoorH, foot = DoorFootM;
         var steel = ViewStyle.HullFrame;
@@ -124,6 +130,9 @@ public sealed partial class LockLayer : Node3D
         _byArrival = (a, b) => _t1[a] != _t1[b] ? _t1[a].CompareTo(_t1[b]) : a.CompareTo(b);
     }
 
+    /// <summary>Where a walk outside begins and ends at each airlock: before its outer door (sim metres).</summary>
+    public IEnumerable<(double X, double Y)> Doors() => _locks.Select(l => (l.Cx + l.OutX * (l.Reach + 1.2), l.Cy + l.OutY * (l.Reach + 1.2)));
+
     /// <summary>On a layout change: where each lock, its ports, its suits and its pad are.</summary>
     public void Build(ColonySnapshot s, GameData data)
     {
@@ -138,7 +147,7 @@ public sealed partial class LockLayer : Node3D
         {
             var b = s.Buildings[bi];
             if (b.Lock is not { } ls || !data.Buildings.TryGetValue(b.Kind, out var def)) continue;
-            var L = new Lock { Id = b.Id, Cx = b.X, Cy = b.Y, Ports = ls.Ports, PortStart = suits.Count, BIndex = bi };
+            var L = new Lock { Id = b.Id, Cx = b.X, Cy = b.Y, Ports = ls.Ports, PortStart = suits.Count, BIndex = bi, Hall = !Shut(def) };
             // the way out, as the sim finds it: away from the nearest room of its site, along the axis the two do not overlap on
             BuildingSnap? room = null; double best = double.PositiveInfinity;
             foreach (var r in s.Buildings)
@@ -168,7 +177,7 @@ public sealed partial class LockLayer : Node3D
                 L.Suit = Enumerable.Range(0, n).Select(k => k < n - out_).ToArray();
                 L.Taken = Enumerable.Repeat(-1, n).ToArray();
             }
-            float half = Mathf.Max(0.3f, (float)L.Across - 0.4f), step = n > 1 ? Mathf.Min(0.7f, 2 * half / (n - 1)) : 0;
+            float step = Models.Models.PortStep(n, 2 * (float)L.Across);
             var suitBasis = new Basis(Vector3.Up.Cross(outW), Vector3.Up, outW);   // a figure faces +z: out, its back to the hull
             for (int k = 0; k < n; k++)
             {
@@ -176,7 +185,7 @@ public sealed partial class LockLayer : Node3D
                 suits.Add(new Transform3D(suitBasis, at + outW * 0.22f + new Vector3(0, PortY - 1.08f, 0)));
                 rings.Add(new Transform3D(suitBasis, at + new Vector3(0, PortY, 0)));
             }
-            L.RoomDoor = new Transform3D(new Basis(Vector3.Up.Cross(-outW), Vector3.Up, -outW), new Vector3((float)b.X, (float)b.Z, (float)-b.Y) - outW * (float)(L.Reach - 0.02));
+            L.RoomDoor = new Transform3D(new Basis(Vector3.Up.Cross(-outW), Vector3.Up, -outW), new Vector3((float)b.X, (float)b.Z, (float)-b.Y) - outW * (float)(L.Reach - 0.02) - new Vector3(0, L.Hall ? HallDoorDownM : 0, 0));
             float padW = 2 * (float)L.Across, padAt = (float)(PadOutM + PadDeepM / 2);
             var padBasis = new Basis(acrossW, Vector3.Up, outW);
             var padMid = faceW + outW * padAt;
@@ -476,10 +485,20 @@ public sealed partial class LockLayer : Node3D
         {
             var L = _locks[_lockOf[i]];
             int r = _rank[i];
-            if (c.Outside)   // at the pad, three abreast, rows back from the hull
+            int abreast = Math.Max(3, L.Drawn / 2);
+            double a = (r % abreast - (abreast - 1) / 2.0) * LineM;
+            if (c.Outside)   // at the pad, three abreast (more at a wide bank), rows back from the hull
             {
-                double a = ((r % 3) - 1) * LineM, out_ = LineOutM + (r / 3) * LineM;
+                double out_ = LineOutM + (r / abreast) * LineM;
                 return (L.PadX + L.PadAx * a + L.PadNx * out_, L.PadY + L.PadAy * a + L.PadNy * out_);
+            }
+            if (L.Hall)      // the same inside, rows back from the ports
+            {
+                int row = r / abreast;
+                if (row >= 3) row++;   // not on the benches
+                if (row >= 6) row += 2;   // full: on in the room it docks on, past the wall between them
+                double in_ = L.Reach - 1.25 - row * QueueStepM;
+                return (L.Cx + L.OutX * in_ - L.OutY * a, L.Cy + L.OutY * in_ + L.OutX * a);
             }
             double along = L.Reach + CabinInM + (r / 2) * QueueStepM, side = ((r % 2) - 0.5) * QueueStepM;
             return (L.Cx - L.OutX * along - L.OutY * side, L.Cy - L.OutY * along + L.OutX * side);
@@ -504,17 +523,36 @@ public sealed partial class LockLayer : Node3D
             double rx = x - L.Cx, ry = y - L.Cy;
             double along = rx * L.OutX + ry * L.OutY, side = -rx * L.OutY + ry * L.OutX;
             if (Math.Abs(side) > L.Across + 1.5) continue;
-            if (!outside && Math.Abs(along) <= L.Reach + 0.05 && Math.Abs(side) <= L.Across + 0.05)
+            if (!outside && !L.Hall && Math.Abs(along) <= L.Reach + 0.05 && Math.Abs(side) <= L.Across + 0.05)
             {
                 double a = L.Reach + CabinInM;
                 return (L.Cx - L.OutX * a - L.OutY * side, L.Cy - L.OutY * a + L.OutX * side);
             }
             if (outside && along > L.Reach - 0.1 && along < L.Reach + 2.0)
             {
-                double s = Math.Clamp(side, -0.6, 0.6);
+                double w = L.Across - 0.9, s = Math.Clamp(side, -w, w);
                 return (L.PadX + L.PadAx * s, L.PadY + L.PadAy * s);
             }
         }
         return (x, y);
+    }
+
+    /// <summary>For a card's picture: a suit on every port of an airlock that stands by itself (its outer end is the model's west).</summary>
+    public static void Hang(Node3D on, BuildingDef def)
+    {
+        if (Current is not { } me || def.Special is not { Kind: "airlock" } sp) return;
+        int n = (int)sp.Need("suitports");
+        var figure = Models.Models.CrewFigure(suit: true, detail: true);
+        foreach (bool suit in new[] { false, true })
+        {
+            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = suit ? figure : me._ring, InstanceCount = n };
+            for (int k = 0; k < n; k++)
+            {
+                var at = new Vector3(-(float)def.FootprintW / 2 - 0.1f, PortY, (k - (n - 1) / 2f) * Models.Models.PortStep(n, (float)def.FootprintD));
+                mm.SetInstanceTransform(k, new Transform3D(new Basis(Vector3.Up, -Mathf.Pi / 2), suit ? at + new Vector3(-0.22f, -1.08f, 0) : at));
+                mm.SetInstanceCustomData(k, suit ? CrewLayer.HangsEmpty(k * 0.618f % 1) : new Color(0, 1, 0, 0));
+            }
+            on.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = suit ? CrewLayer.Figure(suit: true, detail: true) : BuildingLayer.VertexMaterial() });
+        }
     }
 }

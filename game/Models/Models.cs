@@ -116,7 +116,7 @@ public static partial class Models
         "habitat_inflatable" => KitModel("inflatable", w, d, h, accent, variant),   // the habitat ladder (Models.Homes.cs)
         "habitat_vault" or "habitat_gallery" or "habitat_complex" => KitModel("buried_home", w, d, h, accent, variant),
         "passage" or "passage_buried" => KitModel("tube", w, d, h, accent, variant),
-        "command_hub" or "command_hub_2" or "command_hub_3" or "grow_module" or "wind_turbine" or "comms_mast" or "laser_link" or "cargo_pad" or "charging_pad" => KitModel(model, w, d, h, accent, variant),
+        "command_hub" or "command_hub_2" or "command_hub_3" or "grow_module" or "wind_turbine" or "wind_spiral" or "comms_mast" or "laser_link" or "cargo_pad" or "charging_pad" => KitModel(model, w, d, h, accent, variant),
         "digger" or "smelter" or "workshop" or "metal_shop" or "supply_works" or "steelworks" or "gas_plant" or "storage_yard" or "hamster_wheel" or "polymer_plant" or "slag_heap" or "press" => KitModel(model, w, d, Math.Max(h, 2.6f), accent, variant),   // Models.Industry.cs
         "ice_drill" or "ice_melter" or "water_recycler" or "water_tank" or "dig_site" or "soil_oven" or "ice_well" or "ice_pipeline" => KitModel(model, w, d, h, accent, variant),   // Models.Water.cs
         "oxygen_unit" or "oxygen_unit_twin" => AirModel(model, w, d, accent),   // Models.Air.cs
@@ -125,6 +125,7 @@ public static partial class Models
         "wash_booth" or "gym_room" or "common_room" or "science_lab" => KitModel(model, w, d, h, accent, variant),   // rooms people use in their own time (Models.Kit.cs)
         "airlock" => KitModel("suitport_shell", w, d, 3.3f, accent, null, 1),
         "airlock_mars" => KitModel("suitport_shell", w, d, 3.3f, accent, null, 3),   // the Mars-built lock: the vessel's T3 look (brick berm, Mars steel)
+        "suit_hall" => KitModel(model, w, d, h, accent, variant),   // Models.SuitHall.cs
         "composter" => KitModel(model, w, d, h, accent),   // Models.Soil.cs
         "solar_tile" => SolarModel(w, d),
         "battery_bank" or "battery_hall" => KitModel(model, w, d, h, ViewStyle.PowerAmber),

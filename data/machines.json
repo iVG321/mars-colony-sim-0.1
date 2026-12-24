@@ -39,6 +39,10 @@
     "wind_turbine": [
       { "by": "wind", "start_s": 6, "stop_s": 10, "parts": { "rotor": { "turn": [0, 0, 1] } } }
     ],
+    "wind_spiral": [
+      { "by": "wind", "start_s": 8, "stop_s": 12, "parts": { "rotor": { "turn": [0, 0.6, 0] } },
+        "_note": "Upright, so it turns about y. Slower than a disc that sweeps as much: its sails run at little over twice the wind, not five times, on a smaller circle" }
+    ],
     "air_plant": [
       { "start_s": 3, "stop_s": 6, "parts": { "fan": { "turn": [0, 0, 0.8] } } }
     ],

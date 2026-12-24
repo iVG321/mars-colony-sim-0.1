@@ -334,6 +334,7 @@ public static partial class Loader
             Menu = h.TryGetProperty("menu", out var mn) ? mn.GetString() : null,
             Unlock = h.TryGetProperty("unlock", out var ul) ? ul.GetString() ?? "" : "",
             Blurb = h.TryGetProperty("blurb", out var bl) ? bl.GetString() ?? "" : "",
+            CardNote = h.TryGetProperty("card_note", out var cn) ? cn.GetString() ?? "" : "",
             WorkSide = !h.TryGetProperty("work_side", out var ws) ? (0, 0) : ws.GetString() switch
             {
                 "n" => (0, 1), "e" => (1, 0), "s" => (0, -1), "w" => (-1, 0),
@@ -556,6 +557,7 @@ public static partial class Loader
             {
                 Id = p.Name, Name = name, Kind = kind, MolarMass = mm,
                 From = p.Value.TryGetProperty("from", out var whose) ? whose.GetString() ?? "" : "",
+                NoLimit = p.Value.TryGetProperty("no_limit", out var nl) && nl.ValueKind == JsonValueKind.True,
                 Store = p.Value.TryGetProperty("store", out var st) && st.ValueKind == JsonValueKind.String ? st.GetString()! : name + " store",
                 Unit = p.Value.TryGetProperty("unit", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString()! : "kg",
                 Tip = p.Value.TryGetProperty("tip", out var tp) && tp.ValueKind == JsonValueKind.String ? tp.GetString()! : "",

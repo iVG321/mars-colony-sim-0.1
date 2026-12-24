@@ -14,15 +14,17 @@ public sealed class BaseSheet
     const int MostTexels = 1024;
 
     readonly TerrainLayer _terrain;
+    readonly Func<string, float> _darkOf;
     int _layout = -1;
     float[] _light = Array.Empty<float>();
     ImageTexture? _texture;
     Task<(Image Image, Rect2 Area)>? _job;
     double _at = double.NegativeInfinity;
 
-    public BaseSheet(TerrainLayer terrain) => _terrain = terrain;
+    /// <param name="darkOf">How much of the shade and the scuffed yard a kind of building has: 1, less for a vehicle's pad, which is mostly open lane (TyreMarks).</param>
+    public BaseSheet(TerrainLayer terrain, Func<string, float> darkOf) => (_terrain, _darkOf) = (terrain, darkOf);
 
-    readonly record struct Block(float X, float Z, float Hx, float Hz, float Shade, float Light, bool Yard, float C = 1, float S = 0)
+    readonly record struct Block(float X, float Z, float Hx, float Hz, float Shade, float Light, float Yard, float C = 1, float S = 0)
     {
         public float Ex => C * Hx + Math.Abs(S) * Hz;
         public float Ez => Math.Abs(S) * Hx + C * Hz;
@@ -55,13 +57,13 @@ public sealed class BaseSheet
             bool stands = b.Work is not { Levelling: true };
             float h = buildings.HeightOfKind(b.Kind);
             // a pad lies on the ground, a panel stands on legs, a hull sits in the dust
-            float shade = !stands || h < 1.45f ? 0f : b.Indoor ? 1f : 0.7f;
-            blocks[i] = new Block((float)b.X, (float)-b.Y, (float)b.Box.Hx, (float)b.Box.Hy, shade, 0, stands, (float)b.Box.C, (float)b.Box.S);
+            float dark = _darkOf(b.Kind), shade = !stands || h < 1.45f ? 0f : (b.Indoor ? 1f : 0.7f) * dark;
+            blocks[i] = new Block((float)b.X, (float)-b.Y, (float)b.Box.Hx, (float)b.Box.Hy, shade, 0, stands ? dark : 0, (float)b.Box.C, (float)b.Box.S);
             // a lit hull shines all round; a yard lamp shines from where it stands, not from all of a long pad
             var lit = buildings.LampsOf(b) is { } l ? blocks[i] with { X = l.X, Z = l.Z, Hx = l.Hx, Hz = l.Hz, C = 1, S = 0 } : blocks[i];
-            lamps[i] = lit with { Shade = 0, Light = light[i], Yard = false };
+            lamps[i] = lit with { Shade = 0, Light = light[i], Yard = 0 };
         }
-        var ice = s.Ground.Select(g => new Block((float)g.X, (float)-g.Y, (float)g.W / 2, (float)g.D / 2, 0, 0, false)).ToArray();
+        var ice = s.Ground.Select(g => new Block((float)g.X, (float)-g.Y, (float)g.W / 2, (float)g.D / 2, 0, 0, 0)).ToArray();
         _job = Task.Run(() => Bake(blocks, lamps, ice));
     }
 
@@ -94,7 +96,7 @@ public sealed class BaseSheet
         foreach (var b in blocks)
         {
             if (b.Shade > 0) Near(b, 3, (at, m) => shade[at] = Math.Max(shade[at], b.Shade * (m < 0 ? 1 : MathF.Exp(-m / 0.7f))));
-            if (b.Yard) Near(b, YardM, (at, m) => yard[at] = Math.Max(yard[at], Mathf.SmoothStep(YardM, 0, m)));
+            if (b.Yard > 0) Near(b, YardM, (at, m) => yard[at] = Math.Max(yard[at], b.Yard * Mathf.SmoothStep(YardM, 0, m)));
         }
         foreach (var b in lamps)
             if (b.Light > 0) Near(b, LightReachM, (at, m) => { float f = Math.Clamp(1 - Math.Max(m, 0) / LightReachM, 0, 1); light[at] = 1 - (1 - light[at]) * (1 - 0.8f * b.Light * f * f * f); });

@@ -57,6 +57,7 @@ Header fields for placing and building (all optional except `name`, `footprint`,
 | `build_note` | Where the cost and ring numbers came from. |
 | `menu` | Build-menu group (`food`, `power`, ...). No menu: not in the build menu. |
 | `blurb` | One line for the build menu card. |
+| `card_note` | A line its card always says, standing or going up, after what it is doing ("It stands on its own..."). For what looks like a room but docks to nothing. |
 | `unlock` | Its tech map node (`data/tech.json` `nodes`): placed and ordered from Earth only while that node is open; built from Mars-made material (tech.json `mars_made`) only once it is researched. `none`: on no node (stand-ins and kinds with no `menu`). A kind in the build menu must name a node. |
 | `sits_on` | A ground kind from `data/ground.json` (`icy_soil`): the whole footprint must stand inside a patch of it, or the ghost goes red ("must stand on shallow icy ground"). |
 | `own_grid` | `true`: the building stands alone in the field. Each of its resources gets a net of its own (its own solar, battery and stores), so it never joins the base's nets and the base never feeds it. Its crew (if any) walk the far-walk grid. |
@@ -256,6 +257,9 @@ What comes back when a building is stripped instead of packed up. Mars materials
 `gone` lists building materials that never come back (a greenhouse's rinse water).
 
 ## The line to Earth (comms)
+`"no_limit": true` on a mass resource (slag): it is heaped on open ground, so no store of it is ever full. Its store parts give no `capacity_kg`,
+and the snapshot shows the capacity as infinite.
+
 A resource of `"kind": "data"` (`airtime`) counts gigabytes: a store of it is `capacity_gb`, a rate `airtime_gb_sol`. It weighs nothing and is
 in no ledger. A dish is a building (`data/buildings/comms.json`; the base's roof dish in `life_support.json`) with two converters and a small
 airtime store: one of law `receiver` (`min_load` 1: while it runs the dish hears Earth) and one of law `radio` or `laser` (power in, airtime
@@ -274,7 +278,8 @@ A building's `"special": { "kind": "airlock", ... }` makes it a lock: `suitports
 for the whole cycle while that port cycles), `cycle_min`, `vestibule_m3` and `pump_down_kpa` (each finished cycle loses the vestibule's
 gas left at that pressure). A colonist going in or out takes the lock of their site that gets them there soonest (the walk to it, the
 whole cycles queued ahead of them over its ports, the walk on); one already standing at a lock uses it. A pressurised kind docks on a
-free hatch (`docks`), so a new lock goes on the end or side hatch of a room.
+free hatch (`docks`), so a new lock goes on the end or side hatch of a room. `"waiting_room": 1` (view only): the lock is a hall people wait
+in, and its roof comes off with the others; without it the queue is drawn in the room it docks on.
 
 
 ## Vehicles: `data/vehicles.json` (vehicles design step 3)

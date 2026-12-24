@@ -259,7 +259,8 @@
       },
       "build_note": "Mars-made, no Earth kit (old water_works: 2,700 kg, 'Earth sends no kit'): 1,200 kg of building parts for the distillers, columns, dryers and the clean tank, 60 kg of polymer for seals and bags, 1,500 kg of bricks for the hall. The split and 60 crew-hours are placeholders, as the oxygen works'",
       "menu": "water",
-      "blurb": "One plant that cleans what 24 water recyclers would, on two thirds of their power, and dries the brine too: 99.4% of the water comes back. Built from Mars parts, bricks and polymer.",
+      "blurb": "Stands on its own, worked in suits. One plant that cleans what 24 water recyclers would, on two thirds of their power: 99.4% of the water comes back.",
+      "card_note": "It stands on its own, worked in suits: nothing to connect.",
       "unlock": "im2",
       "model": "water_works",
       "source": "old devices.json water_works: 81.6 kg/h, 24 of the 3.4 kg/h recovery units. 93.5% back in the first stage (ISS before its brine processor, NASA via Space.com 2023), then dryers take 90% of the brine's water (ISS Brine Processor Assembly, 80 to 93%, ICES-2026-193, NTRS 20260005926): 0.935 + 0.065 x 0.90 = 99.35%. Power 9 kW for the stills and 3.4 kW for the dryers, about 150 Wh a kg (old tier staircase, derived; Earth's vapour-compression stills run on 7 to 13 Wh a kg)"

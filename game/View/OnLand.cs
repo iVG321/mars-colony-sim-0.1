@@ -31,13 +31,18 @@ public static class OnLand
             if (land.Map.SimX(o.X) is var x && land.Map.SimY(o.Y) is var y && x + o.RadiusM > x0 && x - o.RadiusM < x1 && y + o.RadiusM > y0 && y - o.RadiusM < y1) yield return (x, y, 1.1 * o.RadiusM);
     }
 
-    public static void Clear() { Now = null; _map = null; _layout = -1; _levelling = false; _pads = new(StringComparer.Ordinal); }
+    /// <summary>The vehicles' pads with their lanes; a new array when the layout changes, never written after.</summary>
+    public static TurnedBox[] Lanes { get; private set; } = [];
+
+    public static void Clear() { Now = null; Lanes = []; _map = null; _layout = -1; _levelling = false; _pads = new(StringComparer.Ordinal); }
 
     /// <summary>Takes a snapshot's pads; the boxes of the ones that changed (sim metres), or null when the ground is as it was.</summary>
-    public static List<LevelPad>? Take(ColonySnapshot s, WorldMap map)
+    /// <param name="lane">Is this kind of building mostly open lane (a vehicle's pad)? Its ground is only shown as turned where soil was really moved.</param>
+    public static List<LevelPad>? Take(ColonySnapshot s, WorldMap map, Func<string, bool> lane)
     {
         if (map == _map && s.LayoutVersion == _layout && !_levelling) return null;
         (_map, _layout, _levelling) = (map, s.LayoutVersion, false);
+        Lanes = s.Buildings.Where(b => lane(b.Kind)).Select(b => b.Box).ToArray();
         var pads = new Dictionary<string, LevelPad>(StringComparer.Ordinal);
         var f = map.Flat;
         foreach (var b in s.Buildings)

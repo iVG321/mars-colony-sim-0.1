@@ -63,6 +63,8 @@ public partial class GameSession : Node3D
     VehicleLayer _vehicles = null!;
     readonly PipeLayer _pipes = new();
     readonly PowerLines _power = new();
+    YardLights _yard = null!;
+    TyreMarks _tyres = null!;
     readonly SiteLayer _siteMarks = new();
     WearLayer? _wear;
     // a survey route being drawn for the picked vehicle: its points (a new list on every change), and the route card's answer for it
@@ -285,7 +287,7 @@ public partial class GameSession : Node3D
         _world = new WorldLayer { LatitudeDeg = (float)_data.Law("latitude"), Posed = _backdrop ? MenuSun : null };
         AddChild(_world);
         OnLand.Clear(); CrewLayer.Clear(); Rooms.Clear(); Stands.Clear();
-        OnLand.Take(s, _host.World);
+        OnLand.Take(s, _host.World, k => TyreMarks.IsPad(_data, k));
         AddChild(_devils);
         _devils.Build(_host.World, _data.Clock.GameSPerRealS);
         _world.Build(_host.World, OnLand.Now!, s.Buildings.Select(b =>
@@ -331,6 +333,8 @@ public partial class GameSession : Node3D
         AddChild(_fx);
         AddChild(_pipes);
         AddChild(_power);
+        AddChild(_tyres = new TyreMarks(MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://")), _data));
+        AddChild(_yard = new YardLights(MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://")), _data));
         AddChild(_siteMarks);
         _ghost = new Ghost();
         AddChild(_ghost);
@@ -1007,12 +1011,13 @@ public partial class GameSession : Node3D
         if (!ReferenceEquals(s, _shown))
         {
             _shown = s;
-            if (OnLand.Take(s, _host.World) is { } shaped) _world.Terrain.Reshape(OnLand.Now!, shaped);
+            if (OnLand.Take(s, _host.World, k => TyreMarks.IsPad(_data, k)) is { } shaped) _world.Terrain.Reshape(OnLand.Now!, shaped);
             if (_buildings.NeedsBuild(s)) { _buildings.Build(s, _data); _buildings.SetCutaway(_buildings.Cutaway); _locks.Build(s, _data); _hudDirty = true; }
             _locks.Apply(s);
             _world.Apply(s);
             _pipes.Apply(s);
             _power.Apply(s, _data);
+            _yard.Apply(s, _locks, _power);
             _holes.Apply(s);
             _soil.Apply(s, _data, _buildings);
             _buildings.Apply(s);
@@ -1030,11 +1035,13 @@ public partial class GameSession : Node3D
         // the first snapshot that shows an order just given: the card's words now, the same frame (not up to HudEveryS later)
         if (ordersIn != _ordersShown) { _ordersShown = ordersIn; _hudDirty = true; }
         if (_backdrop && _menuDistance > 0) _rig.Glide(MenuFocus, _menuDistance, MenuYawDeg + MenuSwingDeg * Mathf.Sin((float)_clock * 0.035f), MenuPitchDeg);
-        if (_opening is { Playing: true })
+        if (_opening != null)
         {
-            _opening.Move(delta, (float)s.SunElevationDeg, (float)s.SunAzimuthDeg);
+            _opening.Move(delta, (float)s.SunElevationDeg, (float)s.SunAzimuthDeg);   // does nothing once it has ended
             _world.Apply(s);   // its sun climbs every frame, not once a tick
-            _scout.Visible = _siteMarks.Visible = _labels.Visible = !_opening.Playing;   // no rings or names in the first shot
+            // no fog, rings or names in the first shot; a key or click ends it between frames, so this still runs once after it
+            _scout.Visible = _siteMarks.Visible = _labels.Visible = !_opening.Playing;
+            if (!_opening.Playing) { _opening.QueueFree(); _opening = null; }
         }
         AlbumFly(delta);
         _world.Haze(_rig.ViewDistance);
@@ -1048,7 +1055,8 @@ public partial class GameSession : Node3D
         // every frame, not only with a new snapshot: a sheet baked on a worker must land while the game is paused too
         (_wear ??= new WearLayer(_world.Terrain)).Apply(s.Roads);
         _wear.Feet(s.Feet);
-        (_base ??= new BaseSheet(_world.Terrain)).Apply(s, _buildings);
+        (_base ??= new BaseSheet(_world.Terrain, _tyres.DarkOf)).Apply(s, _buildings);
+        _tyres.Draw(s, _world.Fill);
         FrameTimes.Mark("tracks and ground");
         // the roofs are on until the player takes them off (R), and stay as they leave them, in the next game too
         bool roofsOff = (_roofsHeld ?? GameSettings.RoofsOff) && _opening is not { RoofsOn: true };
@@ -1056,6 +1064,8 @@ public partial class GameSession : Node3D
         SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
         _buildings.Move(_backdrop ? delta : _frozen ? 0 : delta * Math.Min(pace, 3));
         _locks.Move(now, _clock);
+        _yard.Draw(_frozen ? 0 : delta, _world.Lamps);
+        _crates.Lit(_yard.Burning);
         FrameTimes.Mark("machines moving");
         _buildings.See(); _locks.See();
         FrameTimes.Mark("what is in view");
@@ -1125,11 +1135,11 @@ public partial class GameSession : Node3D
     /// <summary>--frame-times: the frame with everything on, then without one thing at a time.</summary>
     void TimeFrames()
     {
-        if (_args["frame-times"] == "upgrades")   // with --upgrades all: what they cost
+        if (_args["frame-times"] is "upgrades" or "yard")   // with --upgrades all: what they cost; at night: what the yard lights cost
         {
             var fits = new FrameTimes { Rounds = 8 };
             fits.Step("everything on");
-            fits.Hide("no upgrades", _upgradeMarks);
+            if (_args["frame-times"] == "yard") fits.Hide("no yard lights", _yard); else fits.Hide("no upgrades", _upgradeMarks);
             AddChild(fits);
             return;
         }
@@ -1160,6 +1170,8 @@ public partial class GameSession : Node3D
         t.Hide("no buildings", _buildings);
         t.Hide("no airlock parts", _locks);
         t.Hide("no pipes", _pipes);
+        t.Hide("no yard lights", _yard);
+        t.Hide("no tyre marks", _tyres);
         t.Hide("no dust and steam", _fx);
         t.Hide("no crates", _crates);
         t.Hide("no rovers", _vehicles);

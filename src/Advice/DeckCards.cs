@@ -23,7 +23,9 @@ public static partial class Deck
 
     public static DeckCard Building(ColonySnapshot s, BuildingSnap b, GameData? data = null)
     {
-        if (b.Work != null) return Site(s, b);
+        string note = data != null && data.Buildings.TryGetValue(b.Kind, out var kind) ? kind.CardNote : "";
+        string Noted(string line) => note.Length == 0 ? line : (line.EndsWith('.') || line.Length == 0 ? line : line + ".") + " " + note;
+        if (b.Work != null) { var site = Site(s, b); return site with { Why = Noted(site.Why) }; }
         var cuts = s.Cuts.Where(c => c.BuildingId == b.Id && !c.Spare).ToList();
         string why = Why.PlantShort(b, cuts) ?? Why.Line(b, cuts);
         bool lone = b.Name.Length > 0 && why.StartsWith(b.Name, StringComparison.Ordinal);   // the name stands right beside the line: say it once
@@ -59,7 +61,7 @@ public static partial class Deck
         var state = RoomRows(s, b);
         state.AddRange(StateRows(b, cuts));
         if (state.Count > 0) cols.Add(new DeckColumn("CONDITION", state));
-        return new DeckCard(b.Name, PriorityWords(b.BumpedBand, b.Bump), status, tone, why, b.Kind, cols);
+        return new DeckCard(b.Name, PriorityWords(b.BumpedBand, b.Bump), status, tone, Noted(why), b.Kind, cols);
     }
 
     static (string, Tone) BuildingState(BuildingSnap b, List<CutSnap> cuts)
@@ -120,12 +122,13 @@ public static partial class Deck
     static List<DeckRow> HoldRows(ColonySnapshot s, BuildingSnap b)
     {
         string Amount(StoreSnap st) => st.Resource == "power" ? string.Format(Inv, "{0:0} of {1:0} kWh", st.Level / 3.6e6, st.Capacity / 3.6e6)
+            : double.IsPositiveInfinity(st.Capacity) ? Mass(st.Level) + ", no limit"
             : st.Capacity >= 10000 ? $"{Mass(st.Level)} of {Mass(st.Capacity)}" : string.Format(Inv, "{0:0} of {1:0} kg", st.Level, st.Capacity);
         var rows = new List<DeckRow>();
         bool pad = b.Stores.Count > 8;
         foreach (var st in b.Stores.Where(x => !pad || x.Level >= 0.5).OrderByDescending(x => pad ? x.Level : 0))
         {
-            rows.Add(new DeckRow(st.Name, st.Resource == "power" ? string.Format(Inv, "{0:0} kWh", st.Level / 3.6e6) : Kg1(st.Level), Tone.Calm, $"{st.Name}: {Amount(st)}") { Bar = pad || st.Capacity <= 0 ? null : Math.Clamp(st.Level / st.Capacity, 0, 1) });
+            rows.Add(new DeckRow(st.Name, st.Resource == "power" ? string.Format(Inv, "{0:0} kWh", st.Level / 3.6e6) : Kg1(st.Level), Tone.Calm, $"{st.Name}: {Amount(st)}") { Bar = pad || st.Capacity <= 0 || double.IsPositiveInfinity(st.Capacity) ? null : Math.Clamp(st.Level / st.Capacity, 0, 1) });
             // its own tank is one of several on the same pipe: the colony's total is the number that matters
             if (b.Stores.Count <= 3 && st.Resource != "power" && !b.OwnGrid && b.FieldOf == null && s.Stores.FirstOrDefault(x => x.Resource == st.Resource) is { } all && all.Capacity > st.Capacity * 1.001)
                 rows.Add(new DeckRow("Colony total", Kg1(all.Level), Tone.Calm, $"{st.Name}: {Kg1(all.Level)} of {Mass(all.Capacity)}, in every tank together. They share one pipe and fill where there is most space, so this one can stand near empty while the others fill") { Bar = Math.Clamp(all.Level / all.Capacity, 0, 1) });
