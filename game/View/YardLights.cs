@@ -59,7 +59,7 @@ public sealed partial class YardLights : Node3D
     readonly GameData _data;
     readonly YardRules _rules;
     Kind _markers = null!, _masts = null!;
-    (int Layout, int Ships, int Day, MarsColony.World.Land? Land) _asked = (-1, -1, -1, null);
+    (int Layout, int Ships, int Day, int Banks, MarsColony.World.Land? Land) _asked = (-1, -1, -1, -1, null);
     Task<List<YardPlan.Light>>? _job;
     List<YardPlan.Light> _lights = new();
     bool _powered = true;
@@ -147,13 +147,14 @@ public sealed partial class YardLights : Node3D
     {
         _powered = !s.PowerCutSince.ContainsKey(_rules.Band);
         var ships = _rules.Mast.Ships && s.Earth is { } e ? e.Ships.Where(h => h.State == ShipState.Down || h.CargoDown || h.ComingDown).ToArray() : Array.Empty<ShipSnap>();
-        var now = (s.LayoutVersion, ships.Length, (int)Math.Floor(s.Sol), OnLand.Now);
+        var now = (s.LayoutVersion, ships.Length, (int)Math.Floor(s.Sol), Banks.Boxes.Length, OnLand.Now);
         if (now == _asked || _job != null) return;
         _asked = now;
 
         var mine = s.Buildings.Where(b => !b.OwnGrid && b.FieldOf == null).ToList();
         var clear = new List<TurnedBox>();
         foreach (var b in s.Buildings) if (Placement.YardOf(_data.Buildings[b.Kind], b.X, b.Y, b.RotDeg) is { } yard) clear.Add(yard);
+        clear.AddRange(Banks.Boxes);
         var off = new List<(double, double, double)>();
         foreach (var (x, y) in cables.Along) off.Add((x, y, CableKeepM));
         foreach (var b in mine.Where(b => b.PipeKm > 0))

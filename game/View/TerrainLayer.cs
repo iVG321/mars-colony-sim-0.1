@@ -47,6 +47,7 @@ public sealed partial class TerrainLayer : Node3D
     StandardMaterial3D _rockMaterial = null!;
     ShaderMaterial _rockLook = null!;
     /// <summary>What lies loose on the ground: it leaves the ways wheels and boots wear (WearLayer and BaseSheet set their maps on these).</summary>
+    public StoneRules StoneBook { get; private set; } = null!;
     public ShaderMaterial[] Loose { get; private set; } = Array.Empty<ShaderMaterial>();
     LooseStones _stones = null!;
     Bedrock _bed = null!;
@@ -69,7 +70,7 @@ public sealed partial class TerrainLayer : Node3D
         // footprints from sim metres (x east, y north; Rect2 position = min corner) to map metres
         _keepClear = footprintsSim.Select(r => new Rect2((float)map.MapX(r.Position.X), (float)map.MapY(r.End.Y), r.Size)).ToList();
         Position = new Vector3((float)map.X0, 0, -(float)map.Y1);
-        var rules = new StoneRules(MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://")));
+        var rules = StoneBook = new StoneRules(MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://")));
         _material = new ShaderMaterial { Shader = GD.Load<Shader>(GroundShaderPath) };
         _skirtMaterial = new ShaderMaterial { Shader = new Shader { Code = GD.Load<Shader>(GroundShaderPath).Code.Replace("render_mode cull_disabled;", "render_mode cull_disabled, shadows_disabled;") } };
         foreach (var m in new[] { _material, _skirtMaterial })

@@ -3,22 +3,109 @@ using MarsColony.Data;
 namespace MarsColony.View.Models;
 
 /// <summary>
-/// Regolith bags (data/upgrades.json, look "bags"): sacks stacked up a room's walls and laid over its roof, course on course, every joint over the middle of the sack below. The hull they
-/// follow is in the data: a box (half_x, half_z, lie, brow; decks and step for one that has grown), a barrel along x (barrel_r, axis_y, from_x, to_x) or a drum (drum_r, top). What they leave
-/// free is seen from the building's own model: no sack lies over a window, over anything that stands out of the hull further than a rib, or in a hatch. So a room that is given
-/// another window keeps it clear by itself.
-/// Every sack carries its place, its turn in the stacking and the side it is on: bags.gdshader puts them up one by one, and with the roofs off takes them down with the wall they stand against.
+/// The sacks of regolith bags (data/upgrades.json, look "bags"; sizes and cloth in data/bags.json): heavy flat sacks on a room's roof, a few courses of them on each other round its edge.
+/// None on the walls: there the dug soil lies against them (View/Banks.cs). The roof they follow is in the data: a box (half_x, half_z, lie: how far the roof lies in from the
+/// wall; decks and step for one that has grown), a barrel along x (barrel_r, axis_y, from_x, to_x, sacks_from: the height they start at) or a drum (drum_r, top, cap: how much higher its
+/// middle is). What they leave free is seen from the building's own model: no sack lies over a window or on anything that stands out of the roof further than a rib.
+/// Every sack carries its place and its turn in the laying: bags.gdshader puts them down one by one. They go with the roof.
 /// </summary>
 public static partial class Models
 {
-    const float BagLong = 0.78f, BagHigh = 0.235f, BagThick = 0.29f, RibM = 0.17f, HatchHalfM = 0.92f, HatchHighM = 2.1f, LeastBagM = 0.3f;
-    static readonly Color BagTan = new(0.66f, 0.53f, 0.41f), BagRust = new(0.56f, 0.36f, 0.24f), BagPale = new(0.74f, 0.65f, 0.54f);
+    const float RibM = 0.17f, LeastBagM = 0.3f;
 
-    sealed class BagStack(Func<Model> host)
+    /// <summary>Sacks sewn into one mesh, close by or plain for further off. Used for a roof and for the few at a bank's foot.</summary>
+    public sealed class SackPile(int seed)
     {
-        readonly record struct Bag(Vector3 At, Basis Face, float Long, float High, Vector2 Way, bool Roof, float Turn);
-        readonly List<Bag> _bags = new();
-        readonly Random _rng = new(24);
+        /// <summary>At: its middle. Face: x along it, y up out of the pile, z across. Curve: one over the radius of what it is draped over, across it; Hang: how far its +z side sags.</summary>
+        public readonly record struct Sack(Vector3 At, Basis Face, float Long, float Wide, float High, float Curve, float Hang, float Turn);
+        public readonly List<Sack> Sacks = new();
+        readonly Random _rng = new(seed);
+        float Off(float by) => 1 + by * (2 * _rng.NextSingle() - 1);
+
+        /// <summary>One sack, a little bigger or smaller and a little askew.</summary>
+        public void Lay(Vector3 at, Vector3 along, Vector3 up, float len, float wide, float turn, float curve = 0, float hang = 0)
+        {
+            var q = BagRules.Book.Sack;
+            var face = new Basis(along, up, along.Cross(up).Normalized());
+            face = new Basis(up, q.Turn * (2 * _rng.NextSingle() - 1)) * new Basis(face.Z, 0.05f * (2 * _rng.NextSingle() - 1)) * face;
+            Sacks.Add(new Sack(at, face, len * 1.05f * Off(0.6f * q.Uneven), wide * 1.08f * Off(q.Uneven), q.HighM * Off(q.Uneven), curve, hang * Off(0.5f), turn + 0.12f * _rng.NextSingle()));
+        }
+
+        // a sack from its foot to its top: how wide, how high (of half its height), how much light gets there; close by and plain
+        static readonly (float Wide, float Up, float Lit)[] Close = [(0.80f, -1.02f, 0.18f), (1.00f, -0.30f, 0.55f), (0.97f, 0.28f, 0.90f), (0.74f, 0.80f, 1), (0.36f, 0.98f, 1)], Plain = [(0.92f, -1.0f, 0.3f), (1.0f, 0.15f, 0.8f), (0.70f, 0.9f, 1)];
+
+        public ArrayMesh Sew(bool detail)
+        {
+            var q = BagRules.Book;
+            var rings = detail ? Close : Plain; int round = detail ? 14 : 4, own_ = rings.Length * round + 1;
+            var sacks = Sacks.OrderBy(s => s.Turn).ToArray();
+            var rng = new Random(seed + 7);
+            int count = sacks.Length * own_, e = 0;
+            var pos = new Vector3[count]; var nrm = new Vector3[count]; var col = new Color[count]; var uv = new Vector2[count]; var own = new float[count * 4];
+            var idx = new int[sacks.Length * 3 * (2 * round * (rings.Length - 1) + round)];
+            float whole = q.Cloth.Sum(c => c.Share);
+            for (int k = 0; k < sacks.Length; k++)
+            {
+                var s = sacks[k];
+                float pick = rng.NextSingle() * whole; var tone = q.Cloth[^1].Rgb;
+                foreach (var (share, rgb) in q.Cloth) { if (pick < share) { tone = rgb; break; } pick -= share; }
+                tone = tone.Lerp(q.Cloth[0].Rgb, 0.4f * rng.NextSingle()).Darkened(0.14f * rng.NextSingle());
+                int first = k * own_; float bulge = rng.NextSingle() * Mathf.Tau, skew = 0.10f * (rng.NextSingle() - 0.5f);
+                void Point(int at, float u, float v, float up, float lit)
+                {
+                    // thin at the sewn ends, thickest off its middle; it hangs over what it lies on, and its free side sags
+                    float end = Mathf.Abs(u), thin = 1 - 0.50f * end * end * end * end, side = Mathf.Max(0, v);
+                    float x = u * s.Long / 2, z = (v + skew * u) * s.Wide / 2;
+                    float y = up * s.High / 2 * thin + 0.012f * Mathf.Sin(3.1f * u + 2.3f * v + bulge) * Mathf.Max(0, up);
+                    y -= 0.5f * z * z * s.Curve + s.Hang * side * side + 0.25f * s.Hang * end * end;
+                    pos[at] = s.At + s.Face * new Vector3(x, y, z);
+                    uv[at] = new Vector2(x / s.Long, z);
+                    col[at] = tone with { A = lit };
+                    own[at * 4] = s.At.X; own[at * 4 + 1] = s.At.Y; own[at * 4 + 2] = s.At.Z; own[at * 4 + 3] = (k + 0.5f) / sacks.Length;
+                }
+                for (int r = 0; r < rings.Length; r++)
+                    for (int i = 0; i < round; i++)
+                    {
+                        float a = Mathf.Tau * (i + 0.5f) / round, c = Mathf.Cos(a), n = Mathf.Sin(a);
+                        // four corners that stick out like ears, ends drawn in between them, long sides that belly
+                        float pow = detail ? 0.42f : 0.3f, u = Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), pow), v = Mathf.Sign(n) * Mathf.Pow(Mathf.Abs(n), pow);
+                        if (detail) { u *= 0.95f + 0.07f * v * v * v * v; v *= 0.93f + 0.09f * (1 - u * u); }
+                        float w = rings[r].Wide, end = Mathf.Lerp(1, w, 0.6f);
+                        Point(first + r * round + i, u * end, v * w, rings[r].Up, rings[r].Lit);
+                    }
+                Point(first + own_ - 1, 0, 0, 1.0f, 1);
+                void Tri(int x, int y, int z)
+                {
+                    idx[e++] = x; idx[e++] = y; idx[e++] = z;
+                    var n = (pos[z] - pos[x]).Cross(pos[y] - pos[x]);
+                    nrm[x] += n; nrm[y] += n; nrm[z] += n;
+                }
+                for (int i = 0; i < round; i++)
+                {
+                    int j = (i + 1) % round;
+                    for (int r = 0; r + 1 < rings.Length; r++)
+                    {
+                        int a = first + r * round + i, b = first + r * round + j, c = a + round, d = b + round;
+                        Tri(a, b, c); Tri(b, d, c);
+                    }
+                    Tri(first + (rings.Length - 1) * round + i, first + (rings.Length - 1) * round + j, first + own_ - 1);
+                }
+            }
+            for (int i = 0; i < count; i++) nrm[i] = nrm[i].Normalized();
+            var arrays = new Godot.Collections.Array();
+            arrays.Resize((int)Godot.Mesh.ArrayType.Max);
+            arrays[(int)Godot.Mesh.ArrayType.Vertex] = pos; arrays[(int)Godot.Mesh.ArrayType.Normal] = nrm; arrays[(int)Godot.Mesh.ArrayType.Color] = col; arrays[(int)Godot.Mesh.ArrayType.TexUV] = uv;
+            arrays[(int)Godot.Mesh.ArrayType.Custom0] = own; arrays[(int)Godot.Mesh.ArrayType.Index] = idx;
+            var mesh = new ArrayMesh();
+            mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays, flags: (Godot.Mesh.ArrayFormat)((long)Godot.Mesh.ArrayCustomFormat.RgbaFloat << (int)Godot.Mesh.ArrayFormat.FormatCustom0Shift));
+            return mesh;
+        }
+    }
+
+    /// <summary>The sacks of one roof, kept clear of what stands on it.</summary>
+    sealed class RoofStack(Func<Model> host)
+    {
+        public readonly SackPile Pile = new(24);
         // the building's own triangles by where they are, in cubes of CellM, so a sack only looks at what is around it
         const float CellM = 0.8f;
         Dictionary<Vector3I, List<(Vector3 A, Vector3 B, Vector3 C, bool Window)>>? _tris;
@@ -53,193 +140,163 @@ public static partial class Models
             return _tris;
         }
 
-        /// <summary>A sack with its middle on the hull at a place; where something is in its way, a short one either side of it, if there is room. along, up: how it lies; way: the side of the room it is on.</summary>
-        public void Put(Vector3 at, Vector3 along, Vector3 up, Vector2 way, bool roof, float len = BagLong, float high = BagHigh)
+        /// <summary>Is there room on the hull at a place, its outside looking along o, for something this long, wide and thick, from this high over it?</summary>
+        bool Clear(Vector3 at, Vector3 along, Vector3 o, float len, float wide, float over, float thick)
         {
-            if (Clear(at, along, up, len, high)) _bags.Add(new Bag(at, new Basis(along, up, along.Cross(up).Normalized()), len, high, way, roof, (roof ? 100 : 0) + at.Y + 0.12f * _rng.NextSingle()));
-            else if (len >= 2 * LeastBagM) foreach (float f in Sides) Put(at + along * f * len / 4, along, up, way, roof, len / 2, high);
-        }
-
-        bool Clear(Vector3 at, Vector3 along, Vector3 up, float len, float high)
-        {
-            var o = along.Cross(up).Normalized();
-            if (at.Y < HatchHighM && (Mathf.Abs(at.X) < HatchHalfM + len * 0.3f * Mathf.Abs(along.X) && Mathf.Abs(o.Z) > 0.6f || Mathf.Abs(at.Z) < HatchHalfM + len * 0.3f * Mathf.Abs(along.Z) && Mathf.Abs(o.X) > 0.6f)) return false;
+            var across = along.Cross(o).Normalized();
             var hull = Hull();
-            // half a metre in (a window sits in its wall) to the sack's face
-            Vector3 mid = at - o * 0.1f, reach = along.Abs() * len * 0.46f + up.Abs() * high * 0.45f + o.Abs() * 0.4f;
+            Vector3 mid = at + o * (over + thick) / 2, reach = along.Abs() * len * 0.46f + across.Abs() * wide * 0.45f + o.Abs() * ((over + thick) / 2 + 0.5f);
             Vector3I lo = Cell(mid - reach), hi = Cell(mid + reach);
+            float least = Mathf.Max(RibM, over);
             for (int x = lo.X; x <= hi.X; x++) for (int y = lo.Y; y <= hi.Y; y++) for (int z = lo.Z; z <= hi.Z; z++)
             if (hull.TryGetValue(new Vector3I(x, y, z), out var near)) foreach (var (a, b, c, window) in near)
             {
                 Vector3 p = a - at, q = b - at, r = c - at;
                 float w0 = Mathf.Min(p.Dot(o), Mathf.Min(q.Dot(o), r.Dot(o))), w1 = Mathf.Max(p.Dot(o), Mathf.Max(q.Dot(o), r.Dot(o)));
-                if (window ? w1 < -0.5f || w0 > BagThick : w1 < RibM || w0 > BagThick - 0.03f) continue;
+                if (window ? w1 < -0.4f || w0 > over + thick : w1 < least || w0 > over + thick - 0.03f) continue;
                 float u0 = Mathf.Min(p.Dot(along), Mathf.Min(q.Dot(along), r.Dot(along))), u1 = Mathf.Max(p.Dot(along), Mathf.Max(q.Dot(along), r.Dot(along)));
                 if (u1 < -len * 0.46f || u0 > len * 0.46f) continue;
-                float v0 = Mathf.Min(p.Dot(up), Mathf.Min(q.Dot(up), r.Dot(up))), v1 = Mathf.Max(p.Dot(up), Mathf.Max(q.Dot(up), r.Dot(up)));
-                if (v1 < -high * 0.45f || v0 > high * 0.45f) continue;
+                float v0 = Mathf.Min(p.Dot(across), Mathf.Min(q.Dot(across), r.Dot(across))), v1 = Mathf.Max(p.Dot(across), Mathf.Max(q.Dot(across), r.Dot(across)));
+                if (v1 < -wide * 0.45f || v0 > wide * 0.45f) continue;
                 return false;
             }
             return true;
         }
 
-        /// <summary>One course from one end to the other: whole sacks, and a short one where the joints have to step.</summary>
-        public void Course(Vector3 middle, Vector3 along, Vector3 up, float half, int row, Vector2 way, bool roof, float high = BagHigh)
+        /// <summary>A sack lying on the hull at a place, over so much of others; where something is in its way, a short one either side of it, if there is room. Did any fit?</summary>
+        public bool Put(Vector3 at, Vector3 along, Vector3 o, float len, float wide, float over, float turn, float curve = 0)
+        {
+            float high = BagRules.Book.Sack.HighM;
+            if (Clear(at, along, o, len, wide, over, high)) { Pile.Lay(at + o * (over + high * 0.45f), along, o, len, wide, turn, curve); return true; }
+            if (len < 2 * LeastBagM) return false;
+            bool any = false;
+            foreach (float f in Sides) any |= Put(at + along * f * len / 4, along, o, len / 2, wide, over, turn, curve);
+            return any;
+        }
+
+        /// <summary>One row from one end to the other: whole sacks, and a half one at the ends of every other row, so that no joint lies over a joint. lay: a sack at its middle (from the row's), so long.</summary>
+        public static void Row(float half, int row, Action<float, float> lay)
         {
             if (half < 0.2f) return;
-            int n = Math.Max(1, (int)Mathf.Round(2 * half / BagLong)); float len = 2 * half / n;
-            if (row % 2 == 0) for (int i = 0; i < n; i++) Put(middle + along * (-half + (i + 0.5f) * len), along, up, way, roof, len, high);
+            int n = Math.Max(1, (int)Mathf.Round(2 * half / BagRules.Book.Sack.LongM)); float len = 2 * half / n;
+            if (row % 2 == 0) for (int i = 0; i < n; i++) lay(-half + (i + 0.5f) * len, len);
             else
             {
-                Put(middle - along * (half - len / 4), along, up, way, roof, len / 2, high);
-                for (int i = 0; i + 1 < n; i++) Put(middle + along * (-half + (i + 1) * len), along, up, way, roof, len, high);
-                Put(middle + along * (half - len / 4), along, up, way, roof, len / 2, high);
+                lay(-(half - len / 4), len / 2);
+                for (int i = 0; i + 1 < n; i++) lay(-half + (i + 1) * len, len);
+                lay(half - len / 4, len / 2);
             }
         }
 
-        public int Count => _bags.Count;
-
-        /// <summary>All of them as one mesh.</summary>
-        public ArrayMesh Sew()
+        /// <summary>A sack in a course at the roof's edge: flat on the one under it, its outer side free. out: the way out, hull: the hull there and the way it looks, for what is in its way.</summary>
+        public void Edge(Vector3 at, Vector3 along, Vector3 out_, Vector3 hull, Vector3 looks, float len, float turn)
         {
-            _bags.Sort((a, b) => a.Turn.CompareTo(b.Turn));
-            float[] us = [-1, -0.74f, 0.74f, 1], vs = [-1, -0.50f, 0.50f, 1];
-            int count = _bags.Count * 16;
-            var pos = new Vector3[count]; var nrm = new Vector3[count]; var col = new Color[count]; var uv = new Vector2[count]; var side = new Vector2[count]; var own = new float[count * 4];
-            var idx = new int[_bags.Count * 54]; int e = 0;
-            for (int k = 0; k < _bags.Count; k++)
-            {
-                var b = _bags[k];
-                float fat = 0.90f + 0.18f * _rng.NextSingle(), sag = 0.03f * (_rng.NextSingle() - 0.5f), tilt = 0.05f * (_rng.NextSingle() - 0.5f);
-                var tone = BagTan.Lerp(_rng.NextSingle() < 0.35f ? BagRust : BagPale, 0.75f * _rng.NextSingle()).Darkened(0.12f * _rng.NextSingle());
-                tone.A = b.Roof ? 1 : 0;
-                int at = k * 16;
-                for (int j = 0; j < 4; j++)
-                    for (int i = 0; i < 4; i++)
-                    {
-                        bool eu = i is 0 or 3, ev = j is 0 or 3;
-                        float deep = eu && ev ? 0.10f : eu ? 0.42f : ev ? 0.50f : 1;
-                        float u = us[i] * b.Long / 2 * (ev ? 0.96f : 1), v = vs[j] * b.High / 2 * (eu ? 0.80f : 1.04f) + sag * (1 - us[i] * us[i]) + tilt * u;
-                        int q = at + j * 4 + i;
-                        pos[q] = b.At + b.Face * new Vector3(u, v, BagThick * fat * deep - 0.02f);
-                        col[q] = tone; uv[q] = new Vector2(u, v); side[q] = b.Way;
-                        own[q * 4] = b.At.X; own[q * 4 + 1] = b.At.Y; own[q * 4 + 2] = b.At.Z; own[q * 4 + 3] = (k + 0.5f) / _bags.Count;
-                    }
-                for (int j = 0; j < 3; j++)
-                    for (int i = 0; i < 3; i++)
-                    {
-                        int q = at + j * 4 + i;
-                        foreach (var (x, y, z) in new[] { (q, q + 4, q + 1), (q + 1, q + 4, q + 5) })
-                        {
-                            idx[e++] = x; idx[e++] = y; idx[e++] = z;
-                            var n = (pos[z] - pos[x]).Cross(pos[y] - pos[x]);
-                            nrm[x] += n; nrm[y] += n; nrm[z] += n;
-                        }
-                    }
-            }
-            for (int i = 0; i < count; i++) nrm[i] = nrm[i].Normalized();
-            var arrays = new Godot.Collections.Array();
-            arrays.Resize((int)Godot.Mesh.ArrayType.Max);
-            arrays[(int)Godot.Mesh.ArrayType.Vertex] = pos; arrays[(int)Godot.Mesh.ArrayType.Normal] = nrm; arrays[(int)Godot.Mesh.ArrayType.Color] = col; arrays[(int)Godot.Mesh.ArrayType.TexUV] = uv;
-            arrays[(int)Godot.Mesh.ArrayType.TexUV2] = side; arrays[(int)Godot.Mesh.ArrayType.Custom0] = own; arrays[(int)Godot.Mesh.ArrayType.Index] = idx;
-            var mesh = new ArrayMesh();
-            mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays, flags: (Godot.Mesh.ArrayFormat)((long)Godot.Mesh.ArrayCustomFormat.RgbaFloat << (int)Godot.Mesh.ArrayFormat.FormatCustom0Shift));
-            return mesh;
+            var q = BagRules.Book.Sack;
+            if (Clear(hull, along, looks, len, q.HighM, 0, q.WideM * 0.7f)) Pile.Lay(at, along, Vector3.Up, len, q.WideM, turn, 0, q.SagM);
+            else if (len >= 2 * LeastBagM) foreach (float f in Sides) Edge(at + along * f * len / 4, along, out_, hull + along * f * len / 4, looks, len / 2, turn);
         }
     }
 
-    /// <summary>The bags on this kind of building.</summary>
+    /// <summary>The bags on this kind of building's roof.</summary>
     static UpgradeModel BagsOn(UpgradeDef u, BuildingDef on, float h, Func<Model> host)
     {
         var at = u.Look.On[on.Id];
         float N(string key, float or = 0) => at.TryGetValue(key, out double v) ? (float)v : or;
-        var s = new BagStack(host);
+        var q = BagRules.Book.Sack;
+        float step = q.HighM * (1 - q.Squash);
+        var s = new RoofStack(host);
         Vector3 up = Vector3.Up, x = Vector3.Right, z = Vector3.Back;
         if (N("barrel_r") is var r and > 0)
         {
-            float axis = N("axis_y"), from = N("from_x"), to = N("to_x"), mid = (from + to) / 2, half = (to - from) / 2;
-            int row = 0;
-            // plumb up to the barrel's waist, then over it with the curve
-            for (float y = BagHigh / 2; y < axis; y += BagHigh, row++)
-                foreach (float f in Sides) s.Course(new Vector3(mid, y, f * r), x * f, up, half, row, new Vector2(0, f), false);
-            int over = (int)Mathf.Round(r * Mathf.Pi / 2 / BagHigh / 1.35f);
-            for (int i = 0; i < over; i++, row++)
+            // laid flat course on course against the barrel, each further in as it curves away; where that leaves more than half a sack open, rows over the top
+            float axis = N("axis_y"), from = N("from_x"), to = N("to_x"), mid = (from + to) / 2, half = (to - from) / 2, y = N("sacks_from") + q.HighM / 2, a = 0; int row = 0;
+            for (; ; y += step, row++)
             {
-                float a = (i + 0.5f) / over * Mathf.Pi / 2;
-                foreach (float f in Sides) s.Course(new Vector3(mid, axis + r * Mathf.Sin(a), f * r * Mathf.Cos(a)), x * f, new Vector3(0, Mathf.Cos(a), -f * Mathf.Sin(a)), half, row, new Vector2(0, f), a > 0.6f, BagHigh * 1.35f);
+                a = Mathf.Asin(Mathf.Clamp((y - axis) / r, 0, 1));
+                float zz = r * Mathf.Cos(a);
+                if (step * Mathf.Tan(a) > 0.55f * q.WideM) break;
+                foreach (float f in Sides)
+                {
+                    float side = f, high = y, ang = a; int turn = row;
+                    RoofStack.Row(half, row, (px, len) => s.Edge(new Vector3(mid + px, high, side * (zz + q.WideM * 0.36f)), x * side, z * side, new Vector3(mid + px, high, side * zz), new Vector3(0, Mathf.Sin(ang), side * Mathf.Cos(ang)), len, turn));
+                }
             }
-            // the ends, stacked as high as the barrel is there
-            row = 0;
-            for (float y = BagHigh / 2; y < axis + r - 0.1f; y += BagHigh, row++)
+            float left = Mathf.Pi - 2 * a + 0.16f; int over = Math.Max(1, (int)Mathf.Round(left * r / (q.WideM * 0.92f)));
+            for (int i = 0; i < over; i++)
             {
-                float wide = y < axis ? r : Mathf.Sqrt(Mathf.Max(0, r * r - (y - axis) * (y - axis)));
-                s.Course(new Vector3(to + N("end"), y, 0), -z, up, wide + 0.12f, row, new Vector2(1, 0), y > axis + r * 0.56f);
-                s.Course(new Vector3(from, y, 0), z, up, wide + 0.12f, row, new Vector2(-1, 0), y > axis + r * 0.56f);
+                float b = Mathf.Pi / 2 - left / 2 + (i + 0.5f) / over * left; var o = new Vector3(0, Mathf.Sin(b), Mathf.Cos(b));
+                float turn = row + 4 - Mathf.Abs(i - (over - 1) / 2f) * 0.3f, under = 0.05f + 0.10f * Mathf.Abs(Mathf.Cos(b));
+                RoofStack.Row(half, i, (px, len) => s.Put(new Vector3(mid + px, axis + r * o.Y, r * o.Z), x, o, len, left * r / over, under, turn, 1 / r));
             }
         }
         else if (N("drum_r") is var dr and > 0)
         {
-            float top = Mathf.Max(h, N("top")), cap = dr * 0.46f; int row = 0;
-            void Ring(float rad, float y, Vector3 tilt, bool roof, float high)
+            float top = Mathf.Max(h, N("top")), cap = N("cap"), mid = dr * 0.46f;
+            void Ring(float rad, int row, Action<Vector3, Vector3, float> lay)
             {
-                int n = Math.Max(6, (int)Mathf.Round(Mathf.Tau * rad / BagLong)); float len = Mathf.Tau * rad / n;
-                for (int i = 0; i < n; i++)
-                {
-                    float a = Mathf.Tau * (i + (row % 2) * 0.5f) / n;
-                    Vector3 o = new(Mathf.Cos(a), 0, Mathf.Sin(a)), along = up.Cross(o);
-                    s.Put(o * rad + up * y, along, (o * tilt.X + up * tilt.Y).Normalized(), new Vector2(o.X, o.Z), roof, len * 1.02f, high);
-                }
-                row++;
+                int n = Math.Max(5, (int)Mathf.Round(Mathf.Tau * rad / q.LongM)); float len = Mathf.Tau * rad / n;
+                for (int i = 0; i < n; i++) { float b = Mathf.Tau * (i + (row % 2) * 0.5f) / n; Vector3 o = new(Mathf.Cos(b), 0, Mathf.Sin(b)); lay(o, o.Cross(up), len); }
             }
-            for (float y = BagHigh / 2; y < top; y += BagHigh) Ring(dr, y, new Vector3(0, 1, 0), false, BagHigh);
-            // over the shoulder to the hard cap
-            for (int i = 0; i < 9; i++)
+            float Dome(float rad) => rad < mid ? top + cap : top + cap * Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Pow((rad - mid) / (dr - mid), 2)));
+            for (int k = 0; k < q.Edge; k++)
             {
-                float a = (i + 0.5f) / 9 * Mathf.Pi / 2, c = Mathf.Cos(a), q = Mathf.Sin(a), run = dr - cap;
-                Ring(cap + run * c, top + 0.52f * q, new Vector3(-run * q, 0.52f * c, 0).Normalized(), true, BagHigh * 1.25f);
+                float rad = dr - q.WideM * 0.40f - 0.07f * k, high = top + 0.10f + step * k; int turn = k;
+                Ring(rad, k, (o, along, len) => s.Edge(o * rad + up * high, along, o, o * (rad + 0.05f) + up * high, (o + up * 0.6f).Normalized(), len, turn));
             }
-            for (float q = cap - 0.15f; q > 0.3f; q -= 0.36f) Ring(q, top + 0.62f, new Vector3(-1, 0, 0), true, 0.40f);
+            int row = q.Edge;
+            for (float rad = dr - q.WideM * 1.15f; rad > 0.25f; rad -= q.WideM * 0.9f, row++)
+            {
+                float slope = (Dome(rad + 0.1f) - Dome(rad - 0.1f)) / 0.2f, high = Dome(rad), rr = rad; int turn = row;
+                Ring(rad, row, (o, along, len) => s.Put(o * rr + up * high, along, (up - o * slope).Normalized(), len, q.WideM, 0.06f, turn, -slope > 0.2f ? 0.3f : 0));
+            }
         }
         else
         {
-            float hx = N("half_x"), hz = N("half_z"), lie = N("lie"), brow = N("brow"), step = N("step"), top = h; int decks = Math.Max(1, (int)N("decks", 1));
-            top = Mathf.Max(top, N("top"));
-            float tall = top / decks, y0 = 0;
-            for (int deck = 0; deck < decks; deck++, hx -= step, hz -= step, y0 += tall)
+            int decks = Math.Max(1, (int)N("decks", 1));
+            float top = Mathf.Max(h, N("top")), inX = N("half_x") - N("lie") - (decks - 1) * N("step"), inZ = N("half_z") - N("lie") - (decks - 1) * N("step");
+            for (int k = 0; k < q.Edge; k++)
             {
-                bool last = deck == decks - 1; float knee = y0 + tall - (last ? brow : 0.12f); int row = 0;
-                int rows = (int)((knee - y0) / BagHigh); float high = (knee - y0) / rows;
-                for (int i = 0; i < rows; i++, row++)
+                // a low wall of sacks round the edge, each course a hand further in
+                float hx = inX - q.WideM * 0.36f - 0.05f * k, hz = inZ - q.WideM * 0.36f - 0.05f * k, over = step * k; int turn = k;
+                foreach (float f in Sides)
                 {
-                    float y = y0 + (i + 0.5f) * high;
-                    // at the corners the faces run into each other
-                    const float ex = BagThick * 0.45f, ez = ex;
-                    // a room is cut open at its lowest deck: the sacks round the ones above go with them
-                    foreach (float f in Sides)
-                    {
-                        s.Course(new Vector3(0, y, f * hz), x * f, up, hx + ex, row, new Vector2(0, f), deck > 0, high);
-                        s.Course(new Vector3(f * hx, y, 0), -z * f, up, hz + ez, row, new Vector2(f, 0), deck > 0, high);
-                    }
+                    float side = f;
+                    RoofStack.Row(hx + q.WideM / 2, k, (px, len) => Flat(new Vector3(px, top, side * hz), x * side, len, over, turn));
+                    RoofStack.Row(hz - q.WideM / 2, k + 1, (pz, len) => Flat(new Vector3(side * hx, top, pz), -z * side, len, over, turn));
                 }
-                if (!last) continue;
-                // the brow that leans in, then the roof
-                float slope = Mathf.Sqrt(lie * lie + brow * brow); int lean = Math.Max(1, (int)Mathf.Round(slope / BagHigh));
-                for (int i = 0; i < lean; i++, row++)
+            }
+            void Flat(Vector3 to, Vector3 along, float len, float over, int turn)
+            {
+                int had = s.Pile.Sacks.Count;
+                s.Put(to, along, up, len, q.WideM, over, turn);
+                for (int i = had; i < s.Pile.Sacks.Count; i++) s.Pile.Sacks[i] = s.Pile.Sacks[i] with { Hang = q.SagM };
+            }
+            // within it two layers over the whole roof; of the lower one only what shows
+            float rx = inX - q.WideM * 1.0f, rz = inZ - q.WideM * 1.0f; int across = Math.Max(1, (int)Mathf.Round(2 * rz / (q.WideM * 0.92f)));
+            var upper = new List<(Vector2 At, float Half)>();
+            int first = s.Pile.Sacks.Count;
+            for (int i = 0; i < across; i++)
+            {
+                float pz = rz - (i + 0.5f) * 2 * rz / across; int turn = q.Edge + 2;
+                RoofStack.Row(rx, i, (px, len) => s.Put(new Vector3(px, top, pz), x, up, len, 2 * rz / across, step, turn));
+            }
+            for (int i = first; i < s.Pile.Sacks.Count; i++) { var b = s.Pile.Sacks[i]; upper.Add((new Vector2(b.At.X, b.At.Z), b.Long / 2)); }
+            bool Covered(Vector2 p) => upper.Exists(b => Mathf.Abs(b.At.Y - p.Y) < q.WideM * 0.55f && Mathf.Abs(b.At.X - p.X) < b.Half);
+            for (int i = 0; i < across; i++)
+            {
+                float pz = rz - (i + 0.5f) * 2 * rz / across;
+                RoofStack.Row(rx, i + 1, (px, len) =>
                 {
-                    float q = (i + 0.5f) / lean;
-                    foreach (float f in Sides)
-                    {
-                        s.Course(new Vector3(0, knee + brow * q, f * (hz - lie * q)), x * f, new Vector3(0, brow, -f * lie) / slope, hx - lie * q, row, new Vector2(0, f), true, slope / lean);
-                        s.Course(new Vector3(f * (hx - lie * q), knee + brow * q, 0), -z * f, new Vector3(-f * lie, brow, 0) / slope, hz - lie * q, row, new Vector2(f, 0), true, slope / lean);
-                    }
-                }
-                float rz = hz - lie; int across = Math.Max(1, (int)Mathf.Round(2 * rz / 0.42f));
-                for (int i = 0; i < across; i++) s.Course(new Vector3(0, top, rz - (i + 0.5f) * 2 * rz / across), x, -z, hx - lie, i, Vector2.Zero, true, 2 * rz / across);
+                    bool shows = false;
+                    for (int k = -2; k <= 2 && !shows; k++) foreach (float f in Sides) shows |= !Covered(new Vector2(px + k * len / 4, pz + f * q.WideM * 0.6f));
+                    if (shows) s.Put(new Vector3(px, top, pz), x, up, len, 2 * rz / across, 0, q.Edge);
+                });
             }
         }
         var m = new UpgradeModel();
-        if (OS.IsStdOutVerbose()) GD.Print($"bags on {on.Id}: {s.Count}");
-        m.Still.Parts.Add(new ModelPart(s.Sew(), Transform3D.Identity, null, PartLayer.Body, 0f) { Bags = true });
+        if (OS.IsStdOutVerbose()) GD.Print($"bags on {on.Id}: {s.Pile.Sacks.Count}");
+        m.Still.Parts.Add(new ModelPart(s.Pile.Sew(true), Transform3D.Identity, null, PartLayer.Roof, 0f, true) { Bags = true, Range = (0, q.DetailToM) });
+        m.Still.Parts.Add(new ModelPart(s.Pile.Sew(false), Transform3D.Identity, null, PartLayer.Roof, 0f, true) { Bags = true, Range = (q.DetailToM, float.MaxValue) });
         var box = m.Still.Parts[0].Mesh.GetAabb();
         for (int i = 0; i < 8; i++) m.ReachM = Mathf.Max(m.ReachM, (box.GetEndpoint(i) with { Y = 0 }).Length());
         m.ReachM += 1;

@@ -53,6 +53,7 @@ public partial class Main : Node3D
 
         Motions.Open(_dataDir);
         Machines.Open(_dataDir);
+        BagRules.Open(_dataDir);
         Inside.Open(_dataDir, _args.GetValueOrDefault("inside"));
         Machines.Book.AllRun = _args.TryGetValue("machines", out var mach) && mach == "run";
         if (_args.TryGetValue("clips", out var sheets)) { AddChild(new ClipSheet(sheets)); return; }
@@ -385,7 +386,7 @@ public partial class Main : Node3D
             return;
         }
         if (step.StartsWith("thumb:", StringComparison.Ordinal)) { _session?.ShowThumb(step[6..]); _pressAt = _frames + 5; return; }   // thumb:KIND the next card picture (started with --thumb KIND)
-        if (step.StartsWith("look:", StringComparison.Ordinal)) { _session?.LookAt(step[5..]); GD.Print($"press: {step}"); return; }   // look:TARGET[,DIST] the camera on it
+        if (step.StartsWith("look:", StringComparison.Ordinal)) { _session?.LookAt(step[5..]); GD.Print($"press: {step}"); return; }   // look:TARGET[,DIST] the camera on it; look:X,Y,DIST,YAW,PITCH
         if (step.StartsWith("shot:", StringComparison.Ordinal))  // shot:NAME a screenshot into the --shots folder, the run goes on
         {
             string dir = _args.TryGetValue("shots", out var d) ? d : ProjectSettings.GlobalizePath("user://shots");

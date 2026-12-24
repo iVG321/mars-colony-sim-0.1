@@ -23,6 +23,8 @@ public sealed partial class PowerLines : Node3D
     (int Layout, MarsColony.World.Land? Land) _shown = (-1, null);
     /// <summary>A point every metre along the cables (sim metres): nothing stands on them.</summary>
     public readonly List<(double X, double Y)> Along = new();
+    /// <summary>The cabinets where they come home.</summary>
+    public readonly List<(double X, double Y)> Home = new();
 
     static MultiMeshInstance3D Many(Mesh mesh, Color c) => new()
     {
@@ -39,7 +41,7 @@ public sealed partial class PowerLines : Node3D
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         bool any = false;
-        Along.Clear();
+        Along.Clear(); Home.Clear();
         var homes = new List<Transform3D>();
         foreach (var site in s.Buildings.Where(b => b.Work == null && b.FieldOf == null && !b.OwnGrid).GroupBy(b => b.Site))
         {
@@ -60,6 +62,7 @@ public sealed partial class PowerLines : Node3D
                 for (int i = 0; i < left.Count; i++) if (Gap(left[i], b) is var g && g < best[i].Gap) best[i] = (b, g);
             }
         }
+        Home.AddRange(homes.Select(h => ((double)h.Origin.X, (double)-h.Origin.Z)));
         if (any) st.GenerateNormals();
         _cables.Mesh = any ? st.Commit() : null;
         Fill(_boxes, homes.ConvertAll(h => h.TranslatedLocal(new Vector3(0, 0.62f, 0.24f))));

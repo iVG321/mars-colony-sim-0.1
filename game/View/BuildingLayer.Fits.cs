@@ -27,17 +27,13 @@ public sealed partial class BuildingLayer
     static readonly Dictionary<ShaderMaterial, ShaderMaterial> InLitRooms = new();
 
     static readonly ShaderMaterial?[] s_bags = new ShaderMaterial?[2];
-    static ShaderMaterial BagsMaterial(bool site)
+    internal static ShaderMaterial BagsMaterial(bool site)
     {
         if (s_bags[site ? 1 : 0] is { } made) return made;
         var m = s_bags[site ? 1 : 0] = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/bags.gdshader") };
-        var look = Inside.Book;
-        m.SetShaderParameter("site", site ? 1f : 0f); m.SetShaderParameter("sill", look.SillM); m.SetShaderParameter("turns", new Vector2(look.TurnsFrom, look.TurnsTo));
+        m.SetShaderParameter("site", site ? 1f : 0f); m.SetShaderParameter("bank_first", BagRules.Book.BankFirst);
         return m;
     }
-
-    /// <summary>The bags on the walls stand with the walls: roofs on, or off.</summary>
-    internal static void CutBags(bool cut) { foreach (bool site in new[] { false, true }) BagsMaterial(site).SetShaderParameter("cut", cut ? 1f : 0f); }
 
     /// <summary>Three numbers a building of the snapshot: its lights, its brightness and how short it is of what it asked (as Apply left them).</summary>
     internal void CopyState(ref float[] into, ColonySnapshot s)

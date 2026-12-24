@@ -1,0 +1,15 @@
+{
+  "_about": "How regolith bags look on a building (view only: no rule, cost or number of the game reads this). Heavy sacks lie on the roof, dug soil is banked up against the walls to just under the windows. Read by game/View/BagRules.cs; the sacks are laid by game/Models/Models.Bags.cs, the bank by game/View/Banks.cs. Where each kind's roof and walls are stands in upgrades.json, regolith_bags, look. docs/journal/bags-look.md.",
+  "sack": { "long_m": 0.80, "wide_m": 0.52, "high_m": 0.22, "uneven": 0.14, "turn_deg": 7, "squash": 0.16, "sag_m": 0.05, "edge": 3, "detail_to_m": 75 },
+  "_sack": "uneven: how much one differs from the next in size; turn_deg: how far off the row it may lie; squash: how much of its height the ones above press out of it; sag_m: how far its free side hangs. edge: how many courses lie on each other round the edge of a roof. detail_to_m: from here on a plain shape is drawn.",
+  "cloth": [ { "share": 0.5, "rgb": [0.62, 0.475, 0.31] }, { "share": 0.3, "rgb": [0.55, 0.41, 0.26] }, { "share": 0.2, "rgb": [0.68, 0.55, 0.39] } ],
+  "bank": {
+    "reach_m": 1.35, "reach_least": 0.74, "top_least": 0.60, "wave_m": 2.9, "steep": 1.15, "runs_out": 0.85, "lump_m": 0.055,
+    "walk_m": 1.0, "off_rooms_m": 0.12, "off_cables_m": 0.55, "off_doors_m": 2.2, "hatch_low": 0.62, "hatch_half_m": 0.75, "boots_m": 0.3,
+    "cut_m": 0.24, "near_to_m": 85, "seen_to_m": 700, "sacks_every_m": 5.0,
+    "stones_per_m2": 34, "stone_m": [0.022, 0.135], "stone_steep": 3.0, "stones_to_m": 90
+  },
+  "_bank": "reach_m: how far its foot is from the wall at the most (every building keeps 3 m from the next, a rover 1.5 m from any wall); reach_least, top_least: the share of its reach and height it has at its lowest; wave_m: how far from one hump to the next. steep: height against width at the most. runs_out: how fast it thins out beside what it stops at. walk_m: left free between it and the next building; off_*: what it keeps from docked rooms, cables and airlock doors. hatch_low: the share of its height it has before a free hatch. boots_m: people are drawn this far off its foot. cut_m: what is left of it before a wall that is cut open. sacks_every_m: a few sacks lie at its foot this far apart. stones: how thick, how big, how much rarer the big ones are.",
+  "bank_first": 0.5,
+  "_bank_first": "While the crew are at it: the bank is up at this share of the work, the sacks go on after."
+}

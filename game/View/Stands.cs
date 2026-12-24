@@ -124,9 +124,9 @@ public static class Stands
     /// <summary>How much further out than elsewhere they stand on a site's south side: its crates leave them that room (CrateLayer).</summary>
     public static float FurtherSouth(BuildingSnap b)
     {
-        if (GroundOf(b.Id) is not { Further: { } further } g) return 0;
+        if (GroundOf(b.Id) is not { Further: { } further } g) return Banks.SouthOf(b);
         var (x, y) = g.Of.Box.World(0, -g.Of.Box.Hy);
-        return further[g.Ring.Sample(g.Ring.Of(x, y))];
+        return Math.Max(further[g.Ring.Sample(g.Ring.Of(x, y))], Banks.SouthOf(b));
     }
     const float BootsM = 0.35f, StepRoomM = 0.45f;   // how near the foot of a wall they stand; what may stick out of one before it is in their way
 
@@ -359,6 +359,7 @@ public static class Stands
         {
             var p = st.Spot;
             bool room = s_buildings.TryGetValue(st.Id, out var b) && b.Indoor && b.Box.Holds(p.X, -p.Z);
+            if (!room) { var (ax, ay) = Banks.Aside(p.X, -p.Z); p = new Vector3((float)ax, p.Y, (float)-ay); }
             return (new Vector3(p.X, OnLand.At(p.X, -p.Z) + (room ? indoorY : 0), p.Z), float.NaN);
         }
         if (st.Way is { } w && st.Deep > 0)
@@ -376,6 +377,7 @@ public static class Stands
             double m = Mathf.Lerp((double)f[g.Ring.Sample(whole * g.Ring.Step)], f[g.Ring.Sample((whole + 1) * g.Ring.Step)], at - whole);
             x += nx * m; y += ny * m;
         }
+        (x, y) = Banks.Aside(x, y);
         return (new Vector3((float)x, OnLand.At(x, y), (float)-y), float.IsNaN(st.Yaw) ? Mathf.Atan2((float)-nx, (float)ny) : st.Yaw);
     }
 

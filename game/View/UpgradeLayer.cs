@@ -31,6 +31,9 @@ public sealed partial class UpgradeLayer : Node3D
     readonly Dictionary<(string Upgrade, string Kind, bool Site), Fitted> _sets = new();
     readonly Dictionary<(string Building, string Upgrade), (float Speed, float Turned)> _kept = new();
     float[] _state = Array.Empty<float>();
+    /// <summary>The buildings with bags of regolith on them (snapshot indices), and the job that lays them (-1: they are laid). Another list when it changed: Version.</summary>
+    public readonly List<(int Host, int Job, UpgradeDef Fit)> Covered = new();
+    public int Version { get; private set; }
     int _shown;
     const float WindUpS = 2.5f, SeenHighM = 6;
 
@@ -63,7 +66,7 @@ public sealed partial class UpgradeLayer : Node3D
     public void Draw(ColonySnapshot s, GameData data, BuildingLayer buildings)
     {
         int now = Signature(s, data);
-        if (now != _shown) { _shown = now; Build(s, data); }
+        if (now != _shown) { _shown = now; Version++; Build(s, data); }
         if (_sets.Count == 0) return;
         buildings.CopyState(ref _state, s);
         foreach (var set in _sets.Values)
@@ -83,7 +86,7 @@ public sealed partial class UpgradeLayer : Node3D
                 int o = k * 3;
                 if (set.State[o] == r && set.State[o + 1] == g && set.State[o + 2] == c) continue;
                 set.State[o] = r; set.State[o + 1] = g; set.State[o + 2] = c;
-                foreach (var (mesh, _, part) in set.Parts) { var a = mesh.All; int at = k * 16 + 12; if (!part.Bags) a[at] = r; a[at + 1] = g; a[at + 2] = c; }
+                foreach (var (mesh, _, part) in set.Parts) { var a = mesh.All; int at = k * 16 + 12; a[at] = r; a[at + 1] = g; a[at + 2] = c; }
                 dirty = true;
             }
             if (dirty) foreach (var (mesh, _, _) in set.Parts) mesh.Changed();
@@ -103,6 +106,7 @@ public sealed partial class UpgradeLayer : Node3D
             if (s.Buildings[i] is { Work: { } w } j && data.Buildings[j.Kind].Fit is { } fit)
                 for (int k = 0; k < s.Buildings.Count; k++)
                     if (s.Buildings[k] is { Work: null } o && Math.Abs(o.X - j.X) < 0.01 && Math.Abs(o.Y - j.Y) < 0.01) { jobs.Add((i, k, fit, w.Down)); break; }
+        Covered.Clear();
         foreach (var (job, host, fit, _) in jobs) Put(fit, host, job);
         for (int i = 0; i < s.Buildings.Count; i++)
         {
@@ -110,7 +114,7 @@ public sealed partial class UpgradeLayer : Node3D
             if (b.Work != null) continue;
             foreach (var f in All ? Every(data, b.Kind) : b.Fits)
                 if (data.Upgrades.TryGetValue(f, out var u) && !jobs.Any(x => x.Host == i && x.Fit == u)) Put(u, i, -1);
-            foreach (var g in All ? data.Upgrades.Values.Where(x => x.Global).Select(x => x.Id) : s.Upgrades)
+            foreach (var g in All ? data.Upgrades.Values.Where(x => x.Global && Only == null).Select(x => x.Id) : s.Upgrades)
                 if (data.Upgrades.TryGetValue(g, out var u) && u.Fits.Contains(b.Kind)) Put(u, i, -1);
         }
         void Put(UpgradeDef u, int host, int job)
@@ -120,6 +124,7 @@ public sealed partial class UpgradeLayer : Node3D
             if (!_sets.TryGetValue(key, out var set))
                 _sets[key] = set = new Fitted { Look = LookOf(u, kind, data), PerS = (float)u.Look.PerMin / 60, Site = job >= 0, Sealed = LockLayer.Shut(data.Buildings[kind]) };
             set.At.Add((host, job));
+            if (u.Covers != null) Covered.Add((host, job, u));
         }
         foreach (var ((upgrade, kind, site), set) in _sets)
         {
@@ -135,9 +140,9 @@ public sealed partial class UpgradeLayer : Node3D
                 var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = BuildingLayer.FitMaterial(part, set.Look.Still, site, litRoom) };
                 if (part.Layer is PartLayer.Window or PartLayer.Lamp or PartLayer.Floor) node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 AddChild(node);
-                var seen = new SeenMesh(mm, part.At);
+                var seen = new SeenMesh(mm, part.At) { Range = part.Range };
                 seen.Resize(n);
-                for (int k = 0; k < n; k++) { PutAt(seen.All, k, set.Worlds[k] * part.At); seen.All[k * 16 + 15] = (float)s.Buildings[set.At[k].Host].Z; if (part.Bags) seen.All[k * 16 + 12] = Docked(s, data, set.At[k].Host); }
+                for (int k = 0; k < n; k++) { PutAt(seen.All, k, set.Worlds[k] * part.At); seen.All[k * 16 + 15] = (float)s.Buildings[set.At[k].Host].Z; }
                 set.Parts.Add((seen, node, part));
             }
             for (int k = 0; k < n; k++)
@@ -150,36 +155,16 @@ public sealed partial class UpgradeLayer : Node3D
         _cut = null;
     }
 
-    /// <summary>How wide the room or passage at each side of a building is (its +x, +z, -x and -z side), half of it in quarter metres, five bits a side: bags.gdshader keeps out of it with the roofs off.</summary>
-    static float Docked(ColonySnapshot s, GameData data, int host)
-    {
-        var h = s.Buildings[host]; var hd = data.Buildings[h.Kind];
-        var from = BuildingLayer.WorldOf(h).AffineInverse();
-        float hx = (float)hd.FootprintW / 2, hz = (float)hd.FootprintD / 2;
-        var sides = new int[4];
-        for (int i = 0; i < s.Buildings.Count; i++)
-        {
-            var o = s.Buildings[i];
-            if (i == host || Math.Abs(o.X - h.X) + Math.Abs(o.Y - h.Y) > 40 || !data.Buildings.TryGetValue(o.Kind, out var od) || !od.Pressurised || od.Fit != null) continue;
-            var to = from * BuildingLayer.WorldOf(o);
-            float ow = (float)od.FootprintW / 2, dp = (float)od.FootprintD / 2;
-            float x = Mathf.Abs(to.Basis.Column0.X) * ow + Mathf.Abs(to.Basis.Column2.X) * dp, z = Mathf.Abs(to.Basis.Column0.Z) * ow + Mathf.Abs(to.Basis.Column2.Z) * dp;
-            const float near = 0.7f;
-            int side = Mathf.Abs(Mathf.Abs(to.Origin.X) - hx - x) < near && Mathf.Abs(to.Origin.Z) < z ? to.Origin.X > 0 ? 0 : 2
-                : Mathf.Abs(Mathf.Abs(to.Origin.Z) - hz - z) < near && Mathf.Abs(to.Origin.X) < x ? to.Origin.Z > 0 ? 1 : 3 : -1;
-            if (side >= 0) sides[side] = Math.Max(sides[side], Math.Min(31, (int)Mathf.Round((side % 2 == 0 ? z : x) * 4)));
-        }
-        return sides[0] + 32 * (sides[1] + 32 * (sides[2] + 32 * sides[3]));
-    }
-
     /// <summary>Every building drawn with all it can take (--upgrades all): for pictures and for timing, the game itself knows nothing of it.</summary>
     public static bool All;
+    /// <summary>Only this one of them (--upgrades ID).</summary>
+    public static string? Only;
 
     static List<string> Every(GameData data, string kind)
     {
         var on = new List<string>();
         foreach (var u in data.Upgrades.Values)
-            if (!u.Global && Upgrading.Check(data, kind, on, Array.Empty<string>(), u) == FitWhy.Ok) on.Add(u.Id);
+            if (!u.Global && (Only == null || Only == u.Id) && Upgrading.Check(data, kind, on, Array.Empty<string>(), u) == FitWhy.Ok) on.Add(u.Id);
         return on;
     }
 
@@ -191,7 +176,6 @@ public sealed partial class UpgradeLayer : Node3D
         if (_cut != cutaway)
         {
             _cut = cutaway;
-            BuildingLayer.CutBags(cutaway);
             foreach (var set in _sets.Values)
                 foreach (var (_, node, part) in set.Parts)
                     node.Visible = Shows(part, cutaway && !set.Sealed);
@@ -240,7 +224,6 @@ public sealed partial class UpgradeLayer : Node3D
     /// <summary>One building's upgrades beside its lone model, for a picture (--thumb KIND[!]+UPGRADE+UPGRADE[@built percent]); cut: with its roof off.</summary>
     public static void Lone(Node3D root, string kind, IEnumerable<string> upgrades, GameData data, float built, bool cut)
     {
-        BuildingLayer.CutBags(cut);
         foreach (var id in upgrades)
         {
             var look = LookOf(data.Upgrades[id], kind, data);
@@ -250,10 +233,10 @@ public sealed partial class UpgradeLayer : Node3D
             foreach (var part in look.Still.Parts.Concat(look.Moves.Select(m => m.Part)))
             {
                 int move = i++ - look.Still.Parts.Count;
-                if (!Shows(part, cut)) continue;
+                if (!Shows(part, cut) || part.Range.FromM > 0) continue;
                 var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh, InstanceCount = 1 };
                 mm.SetInstanceTransform(0, move < 0 ? part.At : pose[move]);
-                mm.SetInstanceCustomData(0, new Color(part.Bags ? 0 : 1, 1, built < 1 ? built : 0, 0));
+                mm.SetInstanceCustomData(0, new Color(1, 1, built < 1 ? built : 0, 0));
                 root.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = BuildingLayer.FitMaterial(part, look.Still, built < 1, false) });
             }
         }

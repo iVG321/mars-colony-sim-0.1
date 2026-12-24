@@ -257,7 +257,7 @@
     "regolith_bags": {
       "label": "Regolith bags", "scope": "building", "slot": 0, "unlock": "land", "work_as": "research",
       "fits": ["workshop", "science_lab", "crew_quarters", "habitat_inflatable", "base_t1", "base_t2", "base_t3"],
-      "blurb": "Sacks of raw regolith, stacked thick up the walls and over the roof. They are for solar storms. Against the radiation of every day only metres of soil help: that is what homes under the ground are for.",
+      "blurb": "Sacks of raw regolith laid thick over the roof, and dirt banked up the sides. They are for solar storms. Against the radiation of every day only metres of soil help: that is what homes under the ground are for.",
       "covers": { "with": "regolith", "thick_m": 0.3, "heap_share": 0.25, "crew_hours_t": 0.8 },
       "build_cost": { "crew_hours": 2, "crew": 4, "power_kw": 0.3 },
       "gives": [
@@ -272,13 +272,13 @@
       "look": {
         "model": "bags",
         "on": {
-          "workshop": { "half_x": 2.02, "half_z": 1.52, "corner": 0.34, "lie": 0.285, "brow": 0.30 },
-          "science_lab": { "half_x": 2.52, "half_z": 1.52, "corner": 0.34, "lie": 0.323, "brow": 0.34 },
-          "crew_quarters": { "barrel_r": 2.33, "axis_y": 2.6, "from_x": -3.6, "to_x": 5.55 },
-          "habitat_inflatable": { "drum_r": 3.98, "top": 4.6 },
-          "base_t1": { "half_x": 5.52, "half_z": 2.52, "corner": 0.5, "lie": 0.5, "brow": 0.62 },
-          "base_t2": { "half_x": 5.52, "half_z": 2.52, "corner": 0.5, "lie": 0.5, "brow": 0.62, "decks": 2, "step": 0.46 },
-          "base_t3": { "half_x": 5.52, "half_z": 2.52, "corner": 0.5, "lie": 0.5, "brow": 0.62, "decks": 3, "step": 0.46 }
+          "workshop": { "half_x": 2.02, "half_z": 1.52, "lie": 0.285, "bank": 0.95, "clear_x": 0.2, "clear_z": 1.9, "clear_r": 1.35 },
+          "science_lab": { "half_x": 2.52, "half_z": 1.52, "lie": 0.323, "bank": 0.95 },
+          "crew_quarters": { "barrel_r": 2.33, "axis_y": 2.6, "from_x": -3.6, "to_x": 5.45, "sacks_from": 3.58, "bank": 1.75, "bank_z": 1.95 },
+          "habitat_inflatable": { "drum_r": 3.98, "top": 4.6, "cap": 0.52, "bank": 1.05, "clear_x": 0.0, "clear_z": 4.6, "clear_r": 0.9 },
+          "base_t1": { "half_x": 5.52, "half_z": 2.52, "lie": 0.5, "bank": 0.95 },
+          "base_t2": { "half_x": 5.52, "half_z": 2.52, "lie": 0.5, "decks": 2, "step": 0.46, "bank": 0.95 },
+          "base_t3": { "half_x": 5.52, "half_z": 2.52, "lie": 0.5, "decks": 3, "step": 0.46, "bank": 0.95 }
         }
       }
     }
