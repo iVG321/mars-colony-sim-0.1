@@ -57,7 +57,8 @@
       },
       "build_note": "Kit 2,500 kg and 12 crew-hours for two colonists (old devices.json grow_module mass, old scenario build_time: buildings.md S1); placeholders",
       "menu": "food",
-      "blurb": "30 m2 of potatoes on racks under 2.2 kW of LEDs, on its own Mars air: food for about one colonist. No soil, so no waiting for it. Tended in suits.",
+      "blurb": "Stands on its own, tended in suits. 30 m2 of potatoes on racks under 2.2 kW of LEDs, in Mars air: food for about one colonist. No soil, so no waiting.",
+      "card_note": "It stands on its own, tended in suits: nothing to connect.",
       "unlock": "gr",
       "model": "grow_module",
       "source": "Racks of potatoes on Mars air (the old tier 2 greenhouse's way: its own 10 kPa canopy of compressed Mars CO2, tended in suits), so the cabin air does not carry it. 30 m2 of canopy (two tiers in the 8 x 4 m module). Light: 400 umol/m2/s for 12 h of each 24 (NASA Biomass Production Chamber potato runs, Wheeler et al.), so 200 umol/m2/s on average, from LEDs at 2.7 umol/J: 2.2 kW on average (laws: crop). Growth: 1.2 g of dry biomass per mol of PAR (old constants greenhouse.rue, Ivo 2026-11-15: inside Wheeler's 1.6 ceiling), harvest index 0.7 (potato tubers, Wheeler et al. BPC): about 0.44 kg of food a sol, the residue to the waste bin. Photosynthesis (CH2O): Mars CO2 through its intake, the O2 into its own tank first, and a relief valve vents only what is over the tank's top. Transpired water is condensed back, so it nets out. Food ladder (12-21): was a fixed 0.54 kg/d; now the same crop law as the greenhouses, so the whole ladder moves with one RUE"
@@ -185,7 +186,8 @@
       },
       "build_note": "Its soil is dug on the spot, and Mars soil is poisonous: 5.0 kW while it goes up bakes the perchlorate out (about 100 kWh a tonne of soil), and 150 kg of clean water rinses the last of it down the drain (food and soil, 12-23; placeholders). Kit 1,800 kg: the collector glazing (double polycarbonate, about 10 kg a m2), frame, beds, pumps and fill lights (old devices.json grow_module_large.mass, greenhouse loop 2026-11-28). The berm is 400 kg of the digger's regolith, bagged and heaped on site (old game: 200 kg of bricks; bagged regolith so a 4-crew start can build it before the brick press runs, play check 12-21; placeholder). 30 crew-hours, placeholder",
       "menu": "food",
-      "blurb": "40 m2 of potatoes and wheat in Mars soil, lit by the sun through collector glass. Bare dirt gives a fifth of a harvest. Compost and years make it black soil, and then it gives all of it.",
+      "blurb": "Stands on its own, tended in suits. 40 m2 of potatoes and wheat in Mars soil, lit by the sun. Bare dirt gives a fifth of a harvest; compost and years make it give all.",
+      "card_note": "It stands on its own, tended in suits: nothing to connect.",
       "unlock": "gh",
       "model": "greenhouse",
       "source": "Old tier 2 greenhouse (reference/old-data/devices.json grow_module_large, greenhouse round 2, 2026-11-28): 40 m2 of potatoes and wheat on its own 10 kPa Mars air in a shielded 8 x 5 m vault, lit by sun collectors, LEDs filling in on spare power. RUE 1.2 g/mol (old greenhouse.rue), harvest index 0.6 for the potato and wheat mix (old: derived). Keep-alive 300 W: pumps, fans, condensing coil and the vault's night heat (old keep_alive, about 7.5 W a m2). A clear noon puts about 500 umol/m2/s on the canopy; a sol of sun alone grows about 0.4 kg of food, about two thirds of a colonist"
@@ -296,7 +298,8 @@
       },
       "build_note": "Its soil is dug on the spot, and Mars soil is poisonous: 7.0 kW while it goes up bakes the perchlorate out (about 100 kWh a tonne of soil), and 220 kg of clean water rinses the last of it down the drain (food and soil, 12-23; placeholders). Kit 3,000 kg: the bay's glass vault, frame, beds, pumps and fill lights (old devices.json grow_bay.mass, greenhouse loop 2026-11-28). The berm is 600 kg of the digger's regolith, bagged on site (old game: 300 kg of bricks; regolith so it comes before the brick press, placeholder). 50 crew-hours, placeholder",
       "menu": "food",
-      "blurb": "60 m2 of staple crops in Mars soil under a shielded vault with sun collectors. Starts at a fifth of its harvest like every bed here, and needs more compost to get past it.",
+      "blurb": "Stands on its own, tended in suits. 60 m2 of staple crops in Mars soil under a shielded vault. Starts at a fifth of its harvest, and needs more compost to get past it.",
+      "card_note": "It stands on its own, tended in suits: nothing to connect.",
       "unlock": "gh",
       "model": "grow_bay",
       "source": "Old tier 3 greenhouse (reference/old-data/devices.json grow_bay): 60 m2 of staple crops in rotation, an 8 x 9 m shielded vault on its own 10 kPa Mars air, sun collectors, LEDs filling in on spare power. RUE 1.2 g/mol, harvest index 0.6 (wheat, potato and soy mix). Keep-alive 450 W (old: about 7.5 W a m2). A sol of sun alone grows about 0.6 kg of food, about one colonist"
@@ -409,7 +412,8 @@
       },
       "build_note": "Its soil is dug on the spot, and Mars soil is poisonous: 20.0 kW while it goes up bakes the perchlorate out (about 100 kWh a tonne of soil), and 1200 kg of clean water rinses the last of it down the drain (food and soil, 12-23; placeholders). Made on Mars (old farm_hall: 15 t, no Earth catalogue line). The Earth core is 600 kg: pump and fan drives, the gantry's controllers and the LED drivers (placeholder). 2,500 kg of building parts for the frame, racks and gantry, 4,000 kg of bricks for the vault's walls and berm footing, 80 kg of polymer for the seals and drip lines (old farm_hall kit row: 80 kg polymer). 200 crew-hours for four, placeholder",
       "menu": "food",
-      "blurb": "400 m2 of staple crops in a buried vault made on Mars: on black soil about six colonists' food in the sun alone, many more with its LEDs. A very big hungry bed: it takes a town's compost.",
+      "blurb": "Stands on its own, tended in suits. 400 m2 of staple crops in a buried vault: six colonists' food from the sun on black soil, many more with its LEDs. It takes a town's compost.",
+      "card_note": "It stands on its own, tended in suits: nothing to connect.",
       "unlock": "gh",
       "model": "farm_hall",
       "source": "Old tier 4 greenhouse (reference/old-data/devices.json farm_hall): 400 m2 of canopy on a 480 m2 floor (80 m2 of aisles, BVAD's low access share with a tending gantry), a low regolith-covered vault with collector glazing along its crown, its own 10 kPa Mars air. Keep-alive 1.2 kW (old: 3 W a m2, one plant serves the floor). RUE 1.2 g/mol, harvest index 0.6. A sol of sun alone grows about 4 kg of food"
@@ -595,7 +599,8 @@
       },
       "build_note": "Kit 3,500 kg: a 19 kW electrolyser, two pressure fermenters, the fat reactor, compressor and dryer (old devices.json protein_plant.mass). 40 crew-hours, placeholder",
       "menu": "food",
-      "blurb": "Bacterial protein and fat from power, water and Mars air: about 19 colonists' food a sol for 19 kW. No sun, no soil. Bland.",
+      "blurb": "Stands on its own, tended in suits. Bacterial protein and fat from power, water and Mars air: about 19 colonists' food a sol for 19 kW. No sun, no soil. Bland.",
+      "card_note": "It stands on its own, tended in suits: nothing to connect.",
       "unlock": "alg",
       "model": "protein_plant",
       "source": "Old gas-fed protein plant (reference/old-data/devices.json protein_plant, food wall reality check 2026-12-04): hydrogen-oxidising bacteria fed electrolyser hydrogen and Mars CO2 (Solar Foods' Solein: about 1.85 kg CO2 a kg, electrolysis about 18-30 kWh a kg of biomass), plus a Fischer-Tropsch fat line. 0.25 kg/h of protein at 40 kWh/kg and 0.25 kg/h of fat: 19.25 kW for 0.5 kg/h of food (12 kg a sol). Protein line 1.85 kg CO2 + 0.11 kg N2 a kg, fat line 3.14 kg CO2 a kg; water 0.66 and 1.28 kg a kg; spare O2 1.62 and 3.42 kg a kg. Mass in = mass out. Its heat leaves through its radiators to Mars"
@@ -676,7 +681,8 @@
       },
       "build_note": "Made on Mars from steel (old MakeItem food_works: 8 Earth spares, 2,500 kg steel, 100 kg polymer, 160 h). The Earth core is 800 kg: the electrolyser stacks' membranes, the fermenters' sterile valves and probes (placeholder). 2,500 kg of building parts for the hall, fermenter shells and radiators, 1,500 kg of bricks for the floor and berm, 100 kg of polymer for seals and liners",
       "menu": "food",
-      "blurb": "The protein plant at factory scale, built on Mars: about 190 colonists' food a sol for 138 kW. No sun. Bland.",
+      "blurb": "Stands on its own, tended in suits. The protein plant at factory scale: about 190 colonists' food a sol for 138 kW. No sun. Bland.",
+      "card_note": "It stands on its own, tended in suits: nothing to connect.",
       "unlock": "fw",
       "model": "food_works",
       "source": "Old food works (reference/old-data/devices.json food_works, tier staircase 2026-12-13): ten protein plants' food from one high-temperature electrolyser hall: 2.5 kg/h of protein at 27 kWh/kg and 2.5 kg/h of fat at 28 kWh/kg, 137.5 kW for 5 kg/h of food (120 kg a sol). Same recipe per kg as the protein plant. Mass in = mass out"

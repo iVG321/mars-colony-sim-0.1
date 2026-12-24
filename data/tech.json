@@ -80,7 +80,7 @@
     "air": { "label": "Air plant", "row": 7, "slot": 2, "chain": "air", "parents": ["poly", "steel"], "research": { "name": "Plant-scale CO2 scrubbing", "lab_hours": 10, "samples": 2 },
       "words": "Plant-scale CO2 scrubbing: Mars parts, bricks and polymer" },
     "ms": { "label": "Metal shop", "row": 7, "slot": 3, "chain": "ind", "parents": ["steel"], "research": { "name": "Metal shop and deep homes", "lab_hours": 10, "samples": 3 },
-      "words": "Plate and fittings from Mars steel." },
+      "words": "Plate and fittings from Mars steel: deep homes, a suit hall with twelve suitports." },
     "tune": { "label": "Machine upgrades", "row": 7, "slot": 4, "chain": "ind", "parents": ["steel"], "research": { "name": "Upgrades for machines", "lab_hours": 12, "samples": 2 },
       "words": "Gears, hoods, arms, liners: Mars-made parts for buildings that stand already, each a trade. Fitted from a building's card", "note": "Lab hours and samples are Claude's suggestion. The parts: data/upgrades.json" },
     "fine": { "label": "Fine engineering", "row": 8, "slot": 4, "chain": "ind", "parents": ["tune"], "research": { "name": "Fine films and seals", "lab_hours": 20, "samples": 3 },

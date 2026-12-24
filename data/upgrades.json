@@ -238,7 +238,7 @@
     },
     "quick_seals": {
       "label": "Quick seals", "scope": "kind", "unlock": "fine",
-      "fits": ["airlock", "airlock_mars"],
+      "fits": ["airlock", "airlock_mars", "suit_hall"],
       "blurb": "Seals that close the first time: every trip through every airlock is shorter.",
       "build_cost": { "parts_kg": 50, "polymer_kg": 20, "crew_hours": 12, "crew": 2, "power_kw": 0.3 },
       "gives": [ { "part": "special", "times": { "cycle_min": 0.6 }, "says": "time in the lock" } ],
@@ -249,7 +249,8 @@
         "model": "seals",
         "on": {
           "airlock": { "face": -2.13, "port_y": 1.4, "hatch_y": 1.55, "hatch_z": 1.3 },
-          "airlock_mars": { "face": -2.13, "port_y": 1.4, "hatch_y": 1.3, "hatch_z": 2.03 }
+          "airlock_mars": { "face": -2.13, "port_y": 1.4, "hatch_y": 1.3, "hatch_z": 2.03 },
+          "suit_hall": { "face": -3.13, "port_y": 1.4 }
         }
       }
     },

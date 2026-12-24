@@ -1,0 +1,75 @@
+{
+  "_about": "Tyre marks in front of every pad a vehicle parks on (view only: no rule reads this, nothing is saved). Ivo, 24 Dec 2026: \"I meant the rover charging pad to have some tyre marks decals Infront of it so we don't rely solely on the shader to make the area darker\", with some depth faked on them. game/View/TyreMarks.cs presses the tread below into one small texture and lays it along the ways; art/shaders/tyre.gdshader lights it with the sun. docs/journal/tyre-marks.md.",
+
+  "tread": {
+    "tyre_m": 0.34,
+    "_tyre_m": "How wide the print is: the rovers' own wheel (Models.Rovers WheelWideM).",
+    "ridge_m": 0.17,
+    "_ridge_m": "Room beside the tyre for the dust it pushed aside.",
+    "pitch_m": 0.17,
+    "_pitch_m": "From one lug to the next: 15 a side round a wheel of 0.4 m, as the model has them.",
+    "lugs": 8,
+    "_lugs": "Lugs in the picture before it repeats.",
+    "pixels_a_m": 300,
+    "bed_deep_m": 0.018,
+    "lug_deep_m": 0.013,
+    "ridge_high_m": 0.014,
+    "_ridge_high_m": "Low: light buggies on dry dust, not trucks in mud.",
+    "crumbs_m": 0.006,
+    "shade": 0.85,
+    "_shade": "The baked shadow at the bottom of the grooves, for noon when the sun throws none: 0 none, 1 black.",
+    "shade_at_m": 0.009,
+    "_shade_at_m": "How deep under what lies about it a spot has to be to get all of that.",
+    "churned": 0.32,
+    "_churned": "How much darker the loose dust is that it threw up beside the print: the bright dust is off it, as wherever ground is turned. From far off this is what shows.",
+    "pale": 0.24,
+    "_pale": "How much lighter the smooth pressed dust is than the loose ground."
+  },
+
+  "light": {
+    "relief": 1.0,
+    "_relief": "How strongly the sun picks out the shape: 1 as deep as it is.",
+    "darkest": 0.42,
+    "brightest": 1.55,
+    "_brightest": "Against the bare ground beside it. With the sun on the horizon a slope facing it would shine many times brighter."
+  },
+
+  "worn": {
+    "fresh_share": 0.7,
+    "_fresh_share": "The share of the ways there from the first day: whoever brought the rovers drove them onto their pads.",
+    "all_after_km": 6,
+    "_all_after_km": "All of them once the vehicle that lives here has driven this far.",
+    "broken_m": 0.55,
+    "_broken_m": "The size of the patches where a print has crumbled away.",
+    "broken": 0.85,
+    "_broken": "How far the prints are gone in those patches: 0 nowhere, 1 all of it."
+  },
+
+  "lane_dark": 0.05,
+  "_lane_dark": "What is left of the shade and the scuffed ground every building stands in, on these pads and their lanes (1: as round the others). It drew a dark rectangle; the marks show the use instead.",
+  "keep_off_m": 0.5,
+  "_keep_off_m": "No marks this near another building or a rock.",
+  "seen_m": 320,
+  "_seen_m": "Not drawn from further off than this.",
+  "piece_m": 0.5,
+  "lift_m": 0.03,
+
+  "_ways": "The ways the vehicles took, the newest first: it lies on top. In the pad's own frame: straight out from the edge of the bay for straight_m, aside_m to the right of the middle, then round a bend of radius_m (no vehicle turns tighter than 16 m) through turn_deg (left is plus), then straight on for on_m. fade_m: the last metres, where it dies away. Every pad turns the list its own way round and shifts it a little.",
+  "ways": [
+    { "tread": "chevron", "half_gauge_m": 1.07, "aside_m": 0.10, "straight_m": 15, "radius_m": 17, "turn_deg": 78, "on_m": 6, "fade_m": 16, "strength": 1.0 },
+    { "tread": "chevron", "half_gauge_m": 1.07, "aside_m": -0.22, "straight_m": 17, "radius_m": 18, "turn_deg": -64, "on_m": 4, "fade_m": 15, "strength": 1.0 },
+    { "tread": "block", "half_gauge_m": 0.92, "aside_m": 0.05, "straight_m": 20, "radius_m": 22, "turn_deg": 38, "on_m": 8, "fade_m": 14, "strength": 0.95 },
+    { "tread": "chevron", "half_gauge_m": 1.07, "aside_m": 0.34, "straight_m": 13, "radius_m": 24, "turn_deg": -40, "on_m": 6, "fade_m": 14, "strength": 0.9 },
+    { "tread": "chevron", "half_gauge_m": 1.07, "aside_m": -0.42, "straight_m": 23, "radius_m": 17, "turn_deg": 95, "on_m": 0, "fade_m": 18, "strength": 0.9 },
+    { "tread": "block", "half_gauge_m": 1.12, "aside_m": 0.55, "straight_m": 19, "radius_m": 19, "turn_deg": -88, "on_m": 0, "fade_m": 16, "strength": 0.85 },
+    { "tread": "chevron", "half_gauge_m": 1.07, "aside_m": -0.05, "straight_m": 28, "radius_m": 30, "turn_deg": 14, "on_m": 6, "fade_m": 16, "strength": 0.85 },
+    { "tread": "chevron", "half_gauge_m": 1.07, "aside_m": 0.65, "straight_m": 14, "radius_m": 20, "turn_deg": 55, "on_m": 4, "fade_m": 16, "strength": 0.8 },
+    { "tread": "block", "half_gauge_m": 1.00, "aside_m": -0.62, "straight_m": 16, "radius_m": 20, "turn_deg": -30, "on_m": 10, "fade_m": 14, "strength": 0.8 },
+    { "tread": "chevron", "half_gauge_m": 1.07, "aside_m": 0.22, "straight_m": 24, "radius_m": 17, "turn_deg": -100, "on_m": 0, "fade_m": 18, "strength": 0.75 }
+  ],
+  "wander_m": 0.12,
+  "_wander_m": "How far a driver strays from their line on the straight.",
+  "shift_m": 0.15,
+  "bend_share": 0.35,
+  "_shift_m": "How far a pad shifts each way (and by what share it bends it more or less), so no two pads look the same."
+}

@@ -539,5 +539,34 @@
     ],
     "special": { "kind": "airlock", "suitports": 6, "pump_kw": 0.1, "cycle_min": 7.5, "vestibule_m3": 0.15, "pump_down_kpa": 10,
       "note": "As the kit airlock's suitports (pump_kw per port, derived there), six of them" }
+  },
+
+  "suit_hall": {
+    "header": {
+      "name": "Suit hall",
+      "footprint": [6, 9],
+      "clearance": { "all": 3 },
+      "docks": ["e"],
+      "ports": ["power", "air"],
+      "build_cost": { "parts_kg": 1000, "polymer_kg": 100, "bricks_kg": 2000, "crew_hours": 50, "crew": 4, "power_kw": 2.0 },
+      "build_note": "Mars-made, no Earth kit: 1,000 kg of building parts for the shell and the twelve suitport rings (Mars steel), 100 kg of polymer for the seals, 2,000 kg of bricks for the plinth. Per suitport a little less of everything than the Mars-built airlock (83 kg of parts against 100, 4.2 crew-hours against 5): the next tier pays, but only if all twelve ports are needed. Placeholders",
+      "menu": "habitat",
+      "blurb": "A hall with twelve suitports in a row: twelve crew through at once, 7.5 minutes a cycle. Lockers and benches inside, so nobody queues in the corridor. For a base of 40 people and up. Built from Mars steel; docks on a free hatch.",
+      "unlock": "ms",
+      "model": "suit_hall",
+      "source": "Ivo 12-24: 'Something for the progression list - bigger suitports.' Ports, vestibules and pumps as the Mars-built airlock's. Twelve side by side at 0.7 m (a suit is 0.6 m across the shoulders) make a wall 9 m long; a room 6 m deep behind it holds lockers and those who wait. Size is a lever"
+    },
+    "parts": [
+      { "part": "air_volume", "volume_m3": 115, "leak_per_sol": 0.0,
+        "note": "Inside the hull and its cut corners: 5.6 x 8.6 m, 2.4 m high on average. Its first fill takes the gas any new room of this size does" },
+      { "part": "heat", "wall_u": 0.15, "wall_m2": 185, "heat_capacity_mj_k": 1.6, "heater_kw": 3.6,
+        "radiator_m2": 3, "emissivity": 0.9, "loop_approach_k": 3, "pump_kw": 0.04,
+        "note": "Floor, roof and four walls of a 6 x 9 x 3 m room, U as the other rooms. Heater U x A x 130 K = 3.6 kW. Twelve pumps and the electronics put in 1.4 kW at most, less than the walls lose on a usual day (2 kW), so the radiator is a small one for a warm noon with every port busy. Placeholder" },
+      { "part": "converter", "name": "Lock electronics", "law": "fixed", "min_load": 1,
+        "in": { "power_kw": 0.2 }, "out": {} },
+      { "part": "wear", "of": "Lock electronics", "life_run_h": 8000, "spares_kg": 80, "repair_h": 3, "note": "Placeholder: about a year, as the airlocks; more seals to change" }
+    ],
+    "special": { "kind": "airlock", "suitports": 12, "pump_kw": 0.1, "cycle_min": 7.5, "vestibule_m3": 0.15, "pump_down_kpa": 10, "waiting_room": 1,
+      "note": "As the kit airlock's suitports (pump_kw per port, derived there), twelve of them. waiting_room 1: people wait for a port inside it, not in the room it docks on, and its roof comes off like any other room's (view only)" }
   }
 }

@@ -139,6 +139,8 @@ public sealed class BuildingDef
     public string Unlock { get; init; } = "";
     /// <summary>Header: the one line the build menu shows.</summary>
     public string Blurb { get; init; } = "";
+    /// <summary>Header card_note: a line its card always says, standing or going up ("stands on its own"), or empty.</summary>
+    public string CardNote { get; init; } = "";
     /// <summary>Header: the ground kind (data/ground.json) its whole footprint must stand on (an ice drill on icy ground), or null for anywhere.</summary>
     public string? SitsOn { get; init; }
     /// <summary>Header work_side: the side (n, e, s or w, before turning) people work on it from outside: a solar tile's low edge, where they reach the glass
@@ -185,7 +187,7 @@ public sealed class BuildingDef
     internal BuildingDef WithParts(IReadOnlyList<PartDef> parts, SpecialDef? special) => new()
     {
         Id = Id, Family = Family, Name = Name, FootprintW = FootprintW, FootprintD = FootprintD, Model = Model, Clearance = Clearance, Docks = Docks, Cost = Cost, Menu = Menu, Unlock = Unlock,
-        Blurb = Blurb, SitsOn = SitsOn, WorkSide = WorkSide, OwnGrid = OwnGrid, PowerReachM = PowerReachM, Digs = Digs, SplitWater = SplitWater, SplitRest = SplitRest, Parts = parts, Special = special,
+        Blurb = Blurb, CardNote = CardNote, SitsOn = SitsOn, WorkSide = WorkSide, OwnGrid = OwnGrid, PowerReachM = PowerReachM, Digs = Digs, SplitWater = SplitWater, SplitRest = SplitRest, Parts = parts, Special = special,
         NearKind = NearKind, NearM = NearM, BendOf = BendOf, Bend = Bend, Upgrades = Upgrades, Slots = Slots, Fit = Fit, Street = Street, Low = Low, IsHome = IsHome, Pressurised = Pressurised,
     };
 
