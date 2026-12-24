@@ -293,7 +293,7 @@ void fragment() {
         c = (c - glum) + glum * mix(1.0, smoothstep(0.02, 0.42, glum) * 1.5 + 0.3, 0.35);
     }
 
-    // the yard: a broad, soft scuffing wherever people work about, the bright dust kicked off, and their scattered marks where it is thin. What took a way
+    // the yard: a broad, soft scuffing wherever people work about, the bright dust kicked off. What took a way
     // over the ground, wheels or boots, is drawn from the ways themselves, below
     float road = 0.0, track = 0.0, frost_cover = 0.0;
     vec2 buv = (p - base_origin) / base_size;
@@ -313,14 +313,7 @@ void fragment() {
             float s = lvl + (wn - 0.5) * 0.45;
             c *= mix(vec3(1.0), vec3(0.70, 0.655, 0.64), smoothstep(0.25, 1.9, s));
             float prints = smoothstep(0.1, 0.8, s) * (1.0 - smoothstep(1.2, 1.8, s));
-            // one mark at a random spot in some of the 0.22 m cells, each a boot long and half as wide, turned its own way
-            vec2 pc = p * 4.6, pi = floor(pc);
-            vec2 mq = fract(pc) - 0.3 - 0.4 * hash2(pi + 5.0);
-            float ma = hash(pi + 23.0) * 3.14159;
-            mq = vec2(cos(ma) * mq.x + sin(ma) * mq.y, (cos(ma) * mq.y - sin(ma) * mq.x) * 2.3);
-            float mark = step(1.0 - 0.6 * prints, hash(pi + 11.0)) * (1.0 - smoothstep(0.18, 0.34, length(mq)));
-            float shown = 1.0 - smoothstep(0.08, 0.5, mpx);
-            c *= 1.0 - 0.42 * prints * mix(0.06, mark, shown);   // far off their average tone stays
+            c *= 1.0 - 0.025 * prints;   // the prints themselves are where people really stepped: the ways' and PrintLayer's
             track = smoothstep(1.15, 1.45, s);
         }
     }

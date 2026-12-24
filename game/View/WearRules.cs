@@ -36,6 +36,7 @@ public sealed class WearRules
     public readonly float SoftLight, WearRelief, DustGrain, Crust, CrustM;
     public readonly int Pixels, NearTiles, MostTiles, Uploads, Batch;
     public readonly float HoldSols, GoneSols, SeenM, SharpMpx, GoneMpx, Strength;
+    public readonly float PrintDeepM, PrintSharpMpx, PrintGoneMpx, PrintBuried;
     public readonly int MostBatches, MarksABatch;
     public readonly double PieceM, LiftM;
 
@@ -60,6 +61,7 @@ public sealed class WearRules
         TileM = D(tiles, "tile_m"); Pixels = I(tiles, "pixels"); NearTiles = I(tiles, "near_tiles"); NearM = D(tiles, "near_m"); MostTiles = I(tiles, "most_tiles"); Uploads = I(tiles, "uploads"); Batch = I(tiles, "batch");
         HoldSols = F(fresh, "hold_sols"); GoneSols = F(fresh, "gone_sols"); SeenM = F(fresh, "seen_m"); SharpMpx = F(fresh, "sharp_mpx"); GoneMpx = F(fresh, "gone_mpx"); Strength = F(fresh, "strength");
         MostBatches = I(fresh, "most_batches"); MarksABatch = I(fresh, "marks_a_batch"); PieceM = D(fresh, "piece_m"); LiftM = D(fresh, "lift_m");
+        var print = Need(all, "print"); PrintDeepM = F(print, "deep_m"); PrintSharpMpx = F(print, "sharp_mpx"); PrintGoneMpx = F(print, "gone_mpx"); PrintBuried = F(print, "buried");
         if (Pixels % 4 != 0) throw new InvalidDataException("marks.json: tiles.pixels must be a multiple of 4");
     }
 }

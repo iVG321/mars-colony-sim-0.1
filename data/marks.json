@@ -85,6 +85,14 @@
     "gone_mpx": 0.14,
     "strength": 0.9
   },
+  "print": {
+    "_about": "A single boot print (game/View/PrintLayer.cs), lit by the sun as the tread is.",
+    "deep_m": 0.016,
+    "sharp_mpx": 0.02,
+    "gone_mpx": 0.09,
+    "buried": 0.1,
+    "_buried": "Less than this of it to see under a storm's dust, and a save's file no longer keeps it."
+  },
   "tread": {
     "tyre_m": 0.34,
     "_tyre_m": "How wide the print is: the rovers' own wheel (Models.Rovers WheelWideM).",

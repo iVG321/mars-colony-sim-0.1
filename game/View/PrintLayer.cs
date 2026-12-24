@@ -15,10 +15,13 @@ public sealed partial class PrintLayer : Node3D
 {
     const int MostPrints = 6000, PerFrame = 240, MostStepsBehind = 12;
     const int FadeAhead = MostPrints / 20;
-    const float FadingTo = 0.4f, DustStep = 0.02f, Buried = 0.1f;
+    const float FadingTo = 0.4f, DustStep = 0.02f;
+    static readonly Vector2 SoleM = new(0.23f, 0.42f);
+    float _buried;
     const float NearM = 200, HideBeyondM = 130, HalfStanceM = 0.12f;
 
-    readonly MultiMesh _mm = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new PlaneMesh { Size = new Vector2(0.23f, 0.42f) } };
+    readonly MultiMesh _mm = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new PlaneMesh { Size = SoleM } };
+    readonly ShaderMaterial _look = new() { Shader = GD.Load<Shader>("res://art/shaders/print.gdshader"), RenderPriority = -1 };
     MultiMeshInstance3D _node = null!;
     Vector3 _focus;
     int _next, _made, _thisFrame;
@@ -33,7 +36,8 @@ public sealed partial class PrintLayer : Node3D
     {
         _mm.InstanceCount = MostPrints;
         _mm.VisibleInstanceCount = 0;
-        _node = new MultiMeshInstance3D { Multimesh = _mm, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/print.gdshader"), RenderPriority = -1 } };
+        _look.SetShaderParameter("size_m", SoleM);
+        _node = new MultiMeshInstance3D { Multimesh = _mm, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = _look };
         AddChild(_node);
     }
 
@@ -85,6 +89,17 @@ public sealed partial class PrintLayer : Node3D
 
     void Tint(int k, float most) => _mm.SetInstanceColor(k, new Color(1, 1, 1, Math.Min(_shows[k], most)));
 
+    /// <summary>How deep a sole goes and how it is lit (data/marks.json), once a colony.</summary>
+    public void Rules(WearRules r)
+    {
+        _buried = r.PrintBuried;
+        _look.SetShaderParameter("deep_m", r.PrintDeepM); _look.SetShaderParameter("darkest", r.Darkest); _look.SetShaderParameter("brightest", r.Brightest);
+        _look.SetShaderParameter("sharp_mpx", r.PrintSharpMpx); _look.SetShaderParameter("gone_mpx", r.PrintGoneMpx);
+    }
+
+    /// <summary>The light from the sky (WorldLayer.Fill), linear.</summary>
+    public void Fill(Vector3 fill) => _look.SetShaderParameter("sky_fill", fill);
+
     /// <summary>The dust on the ground now (WornSnap.Dust): what falls lies on the prints that are there, for good. Those made after it are in it, and fresh.</summary>
     public void DustFalls(float dust)
     {
@@ -117,7 +132,7 @@ public sealed partial class PrintLayer : Node3D
     {
         var old = new Print[_made];
         int first = _made < MostPrints ? 0 : _next, n = 0;
-        for (int k = 0; k < _made; k++) { int at = (first + k) % MostPrints; if (_shows[at] > Buried) old[n++] = _all[at]; }
+        for (int k = 0; k < _made; k++) { int at = (first + k) % MostPrints; if (_shows[at] > _buried) old[n++] = _all[at]; }
         return MemoryMarshal.AsBytes(old.AsSpan(0, n)).ToArray();
     }
 
