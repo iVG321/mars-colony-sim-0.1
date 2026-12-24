@@ -14,11 +14,23 @@ uniform vec3 soil_dusty = vec3(0.311, 0.081, 0.029);
 uniform vec3 soil_sparse = vec3(0.312, 0.082, 0.029);
 uniform vec3 soil_gravel = vec3(0.275, 0.074, 0.030);
 uniform vec3 soil_rocky = vec3(0.386, 0.097, 0.034);
-uniform float grain_tone = 0.5;   // how much the grain darkens and lightens
-uniform float grain_broad = 0.4;
-uniform float grain_high_m = 0.02;
+uniform vec3 grit_tile_m = vec3(5.0, 13.0, 34.0);   // the grit is laid three times, each size where it is a few pixels big
+uniform vec2 grit_much = vec2(0.3, 1.0);      // how many of its crumbs lie on bare dust and in a stony drift
+uniform float grit_tone = 1.0;
+uniform float grit_stands = 0.8;
+uniform float grit_shade = 0.5;
+uniform vec2 dip_m = vec2(0.75, 0.23);        // shallow ups and downs of two sizes
+uniform vec2 dip_high_m = vec2(0.045, 0.012);
+uniform float fine_ripple_m = 0.34;
+uniform float fine_ripple_high_m = 0.016;
+uniform vec2 fine_ripple_from = vec2(0.52, 0.74);
+// where the loose stones lie thick (LooseStones, data/stones.json drifts)
+uniform sampler2D drift_numbers : filter_linear, repeat_enable;
+uniform vec2 map_corner = vec2(0.0);          // the map's north-west corner in the scene
+uniform vec4 drift_m = vec4(58.0, 17.0, 6.5, 9.0);
+uniform vec3 drift_share = vec3(0.5, 0.34, 0.08);
+uniform vec2 drift_from = vec2(0.48, 0.80);
 uniform vec3 ground_ref;          // plain ground's vertex colour (ViewStyle.Ground, raw): the features tint the texture by their ratio to it
-uniform float tile_m = 7.0;       // metres a texture repeat covers
 uniform float tex_gain = 1.0;     // brightness of the textured ground
 uniform float tex_on = 1.0;       // 0: the old untextured look
 // the trodden cells round the base: R = the wear level / 3, G = the highest level a few cells round, B = the soft level, read bicubic
@@ -196,15 +208,39 @@ mat2 turn(float r) {
     return mat2(vec2(co, si), vec2(-si, co));
 }
 
-// the grain without its repeat: a slow noise picks one of eight random turns and offsets of it, and the bands between neighbours blend. v: that noise times 8
-float grain_at(vec2 p, float v) {
-    vec2 uv = p / tile_m;
-    vec2 dx = dFdx(uv), dy = dFdy(uv);   // one gradient for both taps: the offsets jump, and the mip level must not
-    float ia = floor(v), k = smoothstep(0.3, 0.7, v - ia);
-    mat2 ra = turn(hash(vec2(ia, 8.3))), rb = turn(hash(vec2(ia + 1.0, 8.3)));
-    float a = k < 1.0 ? textureGrad(tex_grain, ra * uv + hash2(vec2(ia, 3.7)), ra * dx, ra * dy).r - 0.5 : 0.0;
-    float b = k > 0.0 ? textureGrad(tex_grain, rb * uv + hash2(vec2(ia + 1.0, 3.7)), rb * dx, rb * dy).r - 0.5 : 0.0;
-    return mix(a, b, k) / sqrt(k * k + (1.0 - k) * (1.0 - k));   // the blend keeps its contrast
+// noise with its slope: x the value, yz how it rises
+vec3 noise_up(vec2 p) {
+    vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
+    float a = hash(i), b = hash(i + vec2(1.0, 0.0)), c = hash(i + vec2(0.0, 1.0)), d = hash(i + vec2(1.0, 1.0));
+    return vec3(mix(mix(a, b, u.x), mix(c, d, u.x), u.y), du * vec2(mix(b - a, d - c, u.y), mix(c - a, d - b, u.x)));
+}
+// smooth noise from the numbers the loose stones are strewn by (LooseStones.Field): the same places come out thick
+float field(vec2 q) { vec2 i = floor(q), f = q - i; return textureLod(drift_numbers, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r; }
+// how thick the stones lie, 0 to 1 (LooseStones.Thick, without the skirts round broken blocks)
+float stony(vec2 p) {
+    vec2 m = p - map_corner, wd = normalize(storm_wind);
+    float d = drift_share.x * field(vec2(dot(m, wd), dot(m, vec2(-wd.y, wd.x)) + drift_m.w * field(m / 40.0)) / drift_m.xy) + drift_share.y * field(vec2(m.x + 0.4 * m.y, m.y - 0.4 * m.x) / drift_m.z);
+    return smoothstep(drift_from.x, drift_from.y, d + drift_share.z);
+}
+// the grit's picture without its repeat: a slow noise (v) cuts the ground into patches, each with a turn and an offset of its own. slope: how it rises there
+vec4 grit_at(vec2 p, float v, float tile, vec2 dx, vec2 dy, out vec2 slope) {
+    float i = floor(v); mat2 r = turn(hash(vec2(i, 8.3)));
+    vec4 t = textureGrad(tex_grain, r * p / tile + hash2(vec2(i, 3.7)), r * dx / tile, r * dy / tile);
+    slope = (t.rg - 0.5) * 3.0 * r;
+    return t;
+}
+// a layer of grit laid on the ground: g its tone, taken on the way. much: how many of its crumbs lie here
+vec2 grit(vec2 p, float v, float tile, float much, vec2 dx, vec2 dy, float vis, inout float tone) {
+    vec2 slope, no; float level = 1.0 - 0.75 * much;
+    vec4 t = grit_at(p, v, tile, dx, dy, slope);
+    float on = smoothstep(level - 0.10, level + 0.02, t.a), dust = 1.0 - smoothstep(0.0, 0.2, t.a), show = max(on, dust);   // a crumb left out leaves flat dust
+    tone *= 1.0 + vis * grit_tone * 2.0 * (t.b - 0.5) * show;
+    float al = length(sky_sun.xz);
+    if (sky_sun.y > 0.05 && al > 1e-3) {   // the shadows of the bigger ones
+        float off = tile * 0.0045 * min(al / sky_sun.y, 2.5);
+        tone *= 1.0 - vis * grit_shade * (1.0 - night) * smoothstep(level - 0.05, level + 0.05, grit_at(p + sky_sun.xz / al * off, v, tile, dx, dy, no).a) * (1.0 - on);
+    }
+    return slope * show * vis * grit_stands;
 }
 
 // noise that is only worth its price while its own size covers a few pixels: past that it is its mean
@@ -255,10 +291,7 @@ void fragment() {
     float slope0 = 1.0 - normalize(up0).y;
     float tex_lum = 0.5, tex_mean = 0.5; vec2 grit_slope = vec2(0.0); float grained = 1.0;   // what the grain did to the tone: bare rock takes it back
     if (tex_on > 0.5) {
-        // regolith: dusty everywhere, sparse and gravel in patches tens of metres across, rocky on rock, rims and slopes. The grain lies in drifts a few metres across with smoother
-        // dust between, and is gone before it could shimmer
-        float gritty = 1.0 - smoothstep(0.10, 0.40, mpx);
-        if (gritty > 0.0) gritty *= mix(0.45, 1.0, smoothstep(0.32, 0.60, 0.7 * noise(p * 0.27 + 71.0) + 0.3 * noise(p * 0.9 + 13.0)));
+        // regolith: dusty everywhere, sparse and gravel in patches tens of metres across, rocky on rock, rims and slopes
         float ws = 0.4, wg = 0.2, wr = 0.15;
         if (far < 1.0) {
             ws = mix(smoothstep(0.42, 0.68, noise(w * 0.017 + 31.0)), 0.4, far);
@@ -267,15 +300,30 @@ void fragment() {
         }
         wr = max(wr * 0.8, smoothstep(0.04, 0.2, slope0));
         vec3 g = mix(mix(mix(soil_dusty, soil_sparse, ws), soil_gravel, wg * 0.85), soil_rocky, wr);
-        if (gritty > 0.0) {
-            float v = noise(p * 0.12) * 8.0, grit = grain_at(p, v), rough = gritty * (1.0 + 0.5 * wg + 0.4 * wr);
-            grained = max(0.3, 1.0 + 2.0 * grain_tone * rough * grit); g *= grained;
-            float stands = 1.0 - smoothstep(0.012, 0.05, mpx);   // it stands up a little close in
-            if (stands > 0.0) { float e = max(0.006, mpx); grit_slope = (vec2(grain_at(p + vec2(e, 0.0), v), grain_at(p + vec2(0.0, e), v)) - grit) * grain_high_m * rough * stands / e; }
+        // the grit: crumbs of all sizes and rough dust between, thick where the stones are, and shallow dips and small wind ripples under it
+        float near = 1.0 - smoothstep(0.15, 0.50, mpx);
+        if (near > 0.0) {
+            vec2 gx = dFdx(p), gy = dFdy(p); float thick = stony(p), lie = noise(p * 0.9 + 13.0);
+            float much = mix(grit_much.x, grit_much.y, clamp(thick + 0.35 * wg + 0.5 * wr + 0.9 * (lie - 0.5) + 0.7 * (noise(p * 2.7 + 41.0) - 0.5), 0.0, 1.0));
+            // small ripples, where the dust lies smooth
+            float r_on = smoothstep(fine_ripple_from.x, fine_ripple_from.y, noise(p * 0.13 + 37.0) + 0.55 * (lie - 0.5) + 0.3 * (noise(p * 2.1 + 5.0) - 0.5) - 0.3 * thick) * (1.0 - smoothstep(0.03, 0.09, mpx));
+            if (r_on > 0.0) {
+                float phase = 6.2832 * dot(wind_p, vec2(1.0, 0.12)) / fine_ripple_m + 13.0 * noise(p * 0.45 + 3.0) + 4.5 * noise(p * 1.7);
+                grit_slope += wd * (cos(phase) - 0.35 * sin(2.0 * phase)) * 3.1416 * fine_ripple_high_m / fine_ripple_m * r_on;
+                grained *= 1.0 + 0.10 * r_on * sin(phase);
+                much *= 1.0 - 0.6 * r_on * (0.5 + 0.5 * sin(phase));   // crumbs gather in the troughs
+            }
+            vec3 d1 = noise_up(p / dip_m.x), d2 = noise_up(p / dip_m.y + 9.0);
+            grit_slope += d1.yz * dip_high_m.x / dip_m.x * (1.0 - smoothstep(0.06, 0.22, mpx)) + d2.yz * dip_high_m.y / dip_m.y * (1.0 - smoothstep(0.03, 0.1, mpx));
+            float f_vis = 1.0 - smoothstep(0.018, 0.05, mpx), v = noise(p * 0.21) * 8.0, m_vis = 0.8 * smoothstep(0.018, 0.055, mpx) * near;
+            float rough = mix(0.4, 1.0, smoothstep(0.30, 0.62, 0.55 * noise(p * 0.19 + 71.0) + 0.45 * lie + 0.25 * thick));   // smoother dust lies in drifts between
+            if (f_vis > 0.0) grit_slope += grit(p, v, grit_tile_m.x, much, gx, gy, f_vis * rough, grained);
+            grit_slope += grit(p, v + 0.5, grit_tile_m.y, much * 0.8, gx, gy, rough * (1.0 - smoothstep(0.04, 0.16, mpx)), grained);
+            if (m_vis > 0.0) grit_slope += grit(p, v * 0.5 + 0.3, grit_tile_m.z, much * 0.75, gx, gy, m_vis * rough, grained);
+            float al = length(sky_sun.xz);   // the sheet's soft light, as on the worn ways: at noon the sun itself shows no relief
+            if (al > 1e-3) grained *= clamp(1.0 - dot(grit_slope, sky_sun.xz / al) * wear_soft_light * (1.0 - night), 0.5, 1.45);
+            g *= grained;
         }
-        // the same once more, four times as big, for the zooms the fine one is too small for: rough ground, not a smooth sheet
-        float broad = smoothstep(0.012, 0.05, mpx) * (1.0 - smoothstep(0.25, 0.8, mpx));
-        if (broad > 0.0) { float k = 1.0 + 2.0 * grain_broad * broad * (0.6 + 0.8 * wg) * (texture(tex_grain, mat2(vec2(0.87, 0.49), vec2(-0.49, 0.87)) * p / (4.3 * tile_m)).r - 0.5); g *= k; grained *= k; }
         tex_lum = dot(g, vec3(0.3, 0.55, 0.15));
         tex_mean = dot(soil_dusty, vec3(0.3, 0.55, 0.15));
         // crater floors darker, rims lighter, ejecta a shade off the plain (vertex colours are raw sRGB). The vertex colours change only

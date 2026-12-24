@@ -43,3 +43,11 @@ the middle view first. If it is slower: `reach_m` and `per_m2` of chips and ston
 
 ## Checked
 `tools/gate.ps1`: passes; both starts reach sol 300 with 0 deaths, build check and save check fine. `dev_1000crew` opens and draws without errors.
+
+# Second look round (25 Dec, after Ivo saw the pictures: "yeah grit back please!")
+Pictures side by side, before left: `docs/shots/ground-pass-2/look2-*.jpg`.
+
+1. **Grit.** `ground_grain.png` is now a picture of slopes, tone and crumbs (every crumb has a number; the shader shows only those above a level that changes from place to place, so one picture
+   is thick here, bare there and never the same heap twice). Laid at 5, 13 and 34 m a side, each where its crumbs are a few pixels big, so the ground stays rough to about 150 m. Under it shallow
+   dips of two sizes and small wind ripples in smooth dust. Levers: `grain` in `data/stones.json`. The drifts the stones lie in now come from a 256 x 256 table of random numbers the shader
+   reads as well (`LooseStones.Field`, `field()`/`stony()` in the shader; change both together): the grit is thickest where the stones are. So the drifts lie elsewhere than in the first pictures.

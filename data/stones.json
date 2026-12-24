@@ -7,7 +7,7 @@
     { "name": "cobbles", "patch_m": 250, "radius_m": [0.21, 0.45], "steep": 2.8, "per_m2": 0.3, "bare": 0.03, "corners": 6, "reach_m": 700, "shapes": 6 }
   ],
   "_sizes": "From small to big. patch_m: laid and dropped in squares of this size (250 must be a whole number of them). radius_m from and to, steep: how much rarer the big ones are (1 even). per_m2: how many in the thick of a drift; bare: the share of that on open dust. corners: of the chip's outline. reach_m: none further from the camera than this; they thin out on the way, the small ones first.",
-  "drifts": { "long_m": 58, "wide_m": 17, "clump_m": 6.5, "fleck_m": 1.7, "drift": 0.50, "clump": 0.34, "fleck": 0.16, "from": 0.48, "to": 0.80 },
+  "drifts": { "long_m": 58, "wide_m": 17, "bend_m": 9, "clump_m": 6.5, "fleck_m": 1.7, "drift": 0.50, "clump": 0.34, "fleck": 0.16, "from": 0.48, "to": 0.80 },
   "_drifts": "Where they lie thick: drifts along the wind, clumps in them, flecks in those, each with its share; under from bare dust, over to the thick of it.",
   "broken": { "every_m": 27, "share": 0.6, "radius_m": [0.8, 3.6], "thick": 0.95, "round_rocks": 1.5, "round_from_m": 0.55 },
   "_broken": "Blocks that fell to pieces: about one in every square of every_m by share, its bits thick in the middle and gone past radius_m. The map's own rocks from round_from_m across have such a skirt too, round_rocks times as wide as they are.",
@@ -24,8 +24,8 @@
   "lighter": 0.16,
   "look": { "gone_px": 0.45, "whole_px": 0.9, "swept_from": 0.12, "swept_to": 0.32, "yard_from": 0.15, "yard_to": 1.1, "shade": 1.0, "shade_lift_m": 0.001, "longest": 5.0, "shade_reach": 0.6 },
   "_look": "gone_px, whole_px: a stone with a radius of fewer pixels shrinks away. swept: worn ground (ground.gdshader's wear) from where they go to where none is left; yard: the same for the scuffed ground of the base. shade: how dark their shadow is against a real one; shade_reach: past this share of their reach they have none, it would be smaller than a pixel. longest: a shadow is at most this many times as long as the stone is high.",
-  "grain": { "tile_m": 5, "tone": 0.42, "broad": 0.5, "high_m": 0.007, "dusty": [0.3107, 0.0812, 0.0290], "sparse": [0.3119, 0.0816, 0.0294], "gravel": [0.2752, 0.0743, 0.0298], "rocky": [0.3863, 0.0974, 0.0341] },
-  "_grain": "The grit of the ground itself (game/art/world/ground_grain.png, tools/ground/grain.py): how far one picture of it reaches, how much it darkens and lightens the ground (broad: the same picture four times as big, further out), how high it stands. The four colours are linear: the means of the four ground pictures that were here before, so the plain keeps its brown.",
+  "grain": { "tiles_m": [5, 13, 34], "much": [0.22, 0.72], "tone": 0.85, "stands": 0.65, "shade": 0.5, "dip_m": [0.75, 0.23], "dip_high_m": [0.045, 0.012], "ripple_m": 0.34, "ripple_high_m": 0.010, "ripple_from": [0.64, 0.86], "dusty": [0.3107, 0.0812, 0.0290], "sparse": [0.3119, 0.0816, 0.0294], "gravel": [0.2752, 0.0743, 0.0298], "rocky": [0.3863, 0.0974, 0.0341] },
+  "_grain": "The grit of the ground itself (game/art/world/ground_grain.png, tools/ground/grain.py), seen from close by. tiles_m: how far one picture of it reaches, laid three times: as crumbs of half a cm to 3, to 8 and to 20 cm, each seen from where it is a few pixels big. much: how many of its crumbs lie on bare dust and in the thick of a stony drift; tone, stands, shade: how strongly their colour, their height and their shadow show. dip_m, dip_high_m: the ground's shallow ups and downs of two sizes. ripple: small wind ripples where the dust lies smooth, crest to crest and how high; ripple_from: how much of the plain has them (0 to 1, higher is less). The four colours are linear: the means of the four ground pictures that were here before, so the plain keeps its brown.",
   "uploads": 6,
   "workers": 3
 }
