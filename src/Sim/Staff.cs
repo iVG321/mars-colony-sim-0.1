@@ -152,7 +152,7 @@ public sealed partial class Colony
         }
     }
 
-    /// <summary>Can colonist i work at b now: it stands on, is whole, and no flare or storm keeps them in (the player's own seat goes out in a storm).</summary>
+    /// <summary>Can colonist i work at b now: it stands on, is whole, no flare or storm keeps them in and it is warm enough (the player's own seat goes out in a storm, and into the cold).</summary>
     bool PlaceOpenTo(int i, int b, bool named)
-        => !_bOff[b] && M.BSite[b] == _home[i] && !Holed(b) && (M.BIndoor[b] || !FlareHold) && (named || !HeldOutside(b, PlantBand(M.BOperate[b])));
+        => !_bOff[b] && M.BSite[b] == _home[i] && !Holed(b) && (M.BIndoor[b] || !FlareHold) && (named || !HeldOutside(b, PlantBand(M.BOperate[b])) && !HeldCold(b, PlantBand(M.BOperate[b])));
 }

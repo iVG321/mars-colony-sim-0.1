@@ -94,7 +94,7 @@ public sealed partial class Colony
             if ((mask & 1 << m.OWork[o]) == 0 || crew >= m.OSeats[o] || !PlantReady(o)) continue;
             if (_oStaff[o] >= 0) continue; // the player set its number: its people are posted to it (Staff.cs)
             int band = PlantBand(o);
-            if (HeldOutside(m.OBuilding[o], band)) continue;
+            if (HeldOutside(m.OBuilding[o], band) || HeldCold(m.OBuilding[o], band)) continue;
             if (LookedAfter(o) && !CareCalls(o, o == ownO)) band = m.Bands; // well looked after: only for hands with nothing else to do
             double fill = (double)crew / m.OSeats[o];
             if (band > bestBand) continue;
@@ -102,6 +102,21 @@ public sealed partial class Colony
             best = o; bestBand = band; bestFill = fill;
         }
         return best;
+    }
+
+    /// <summary>A room under the cold harm line takes nobody in for work that can wait till it is warm again. Life support cannot, nor can the bench the spares
+    /// come from while there is not a repair's worth left (its heater may want them); repairs never ask here, and the player's own seat goes in anyway.</summary>
+    bool HeldCold(int b, int band)
+    {
+        var m = M;
+        int v = m.BVolume[b];
+        if (v < 0 || band <= 0 || _volT[v] >= _coldHarmK) return false;
+        int o = m.BOperate[b];
+        if (o >= 0 && NetLevelNow(m.SiteNet[m.BSite[b], m.ResSpares]) < m.CommonRepairKg)
+            for (int c = m.OConvStart[o]; c < m.OConvEnd[o]; c++)
+                for (int k = 0; k < m.COutCount[c]; k++)
+                    if (m.COutNet[m.COutStart[c] + k] is >= 0 and var n && m.NetRes[n] == m.ResSpares) return false;
+        return true;
     }
 
     /// <summary>The band a plant's crew work in: its first converter's, after the bump.</summary>
