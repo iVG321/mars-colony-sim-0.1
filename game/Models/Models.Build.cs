@@ -32,8 +32,8 @@ public static partial class Models
                     p.Box(half - 0.06f, 0.03f, 0.54f, x, y + by + 0.005f, z, FoodSoil);        // the root bed (the potatoes on it: Models.Crops.cs)
                     foreach (float px in new[] { x - half / 2 + 0.03f, x + half / 2 - 0.03f })
                         p.Box(0.05f, 0.84f, 0.05f, px, y + by - 0.06f, z - 0.27f, c.Frame);     // the rack's posts
-                    p.Box(half, 0.06f, 0.6f, x, y + by + 0.72f, z, k.Dark);                     // the LED hood
-                    p.Box(half - 0.1f, 0.015f, 0.5f, x, y + by + 0.685f, z, FoodLed);          // its light
+                    p.Box(half - 0.02f, 0.06f, 0.58f, x, y + by + 0.69f, z, k.Dark);             // the LED hood, under the next tray
+                    p.Box(half - 0.1f, 0.015f, 0.5f, x, y + by + 0.655f, z, FoodLed);          // its light
                 }
         p.Layer = KitParts.Layers.Body;
         GrowHull(p, w, d, h);   // Models.Cabins.cs

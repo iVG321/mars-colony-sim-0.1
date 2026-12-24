@@ -18,7 +18,7 @@ public static partial class Models
         void Ring(float x, float wide, float proud, Color c, bool tints) =>
             m.Add(new CylinderMesh { TopRadius = r + proud, BottomRadius = r + proud, Height = wide, RadialSegments = 32, Rings = 1 }, c, new Vector3(x, y, 0), alongX, body: tints, roof: true);
         Ring(0.9f, 0.34f, 0.04f, accent, false);
-        foreach (float x in new[] { 0.68f, 1.12f, shellStart + 0.1f, half - 0.08f }) Ring(x, x is > 0 and < 2 ? 0.09f : 0.16f, 0.06f, ViewStyle.HullFrame, true);
+        foreach (float x in new[] { 0.68f, 1.12f, shellStart + 0.1f, half - 0.10f }) Ring(x, x is > 0 and < 2 ? 0.09f : 0.16f, 0.06f, ViewStyle.HullFrame, true);   // the last one stops short of the shell's end: their two discs in one plane showed through the dome of a site as dark wedges
         ShellStrip(m, accent, r, y, shellStart + shell / 2, shell, alongX: true);
         foreach (float x in new[] { -1.6f, 3.0f })
             m.Add(new CylinderMesh { TopRadius = r + 0.03f, BottomRadius = r + 0.03f, Height = 0.12f, RadialSegments = 32, Rings = 1 }, ViewStyle.CrewRoof(accent).Darkened(0.1f), new Vector3(x, y, 0), alongX, body: true, roof: true);
@@ -40,7 +40,7 @@ public static partial class Models
         {
             Low(tube, ViewStyle.CutRimM, 0.12f, from + tube / 2, deck + ViewStyle.CutRimM / 2, side * 1.14f, ViewStyle.CrewWall(accent));
             Low(tube, 0.06f, 0.16f, from + tube / 2, deck + ViewStyle.CutRimM, side * 1.14f, ViewStyle.CutEdge);
-            Low(0.16f, ViewStyle.CutRimM + 0.1f, 0.5f, from + 0.08f, deck + ViewStyle.CutRimM / 2, side * 0.98f, ViewStyle.HullFrame);
+            Low(0.16f, ViewStyle.CutRimM + 0.1f, 0.5f, from + 0.07f, deck + ViewStyle.CutRimM / 2, side * 0.98f, ViewStyle.HullFrame);
         }
         Low(0.10f, 0.02f, 1.4f, from + 0.22f, deck + 0.01f, 0, ViewStyle.Shop.Crane);
         // the power and data junction on the ground, tucked under the shell's front corner
@@ -62,7 +62,7 @@ public static partial class Models
         if (kit.Windows is { } windows) m.AddKitMesh(windows, accent, body: false, roof: true, window: true);
         if (kit.Lamps is { } lamps) m.AddKitMesh(lamps, accent, body: false, roof: true, lamp: true);
         // the floor plate on the shell's bottom, shown in a cutaway
-        m.AddFloor(new BoxMesh { Size = new Vector3(shell, 0.12f, 2 * r - 0.3f) }, ViewStyle.WorldTextures ? ViewStyle.CutDeck : s.Dark, new Vector3(shellStart + shell / 2, y - r + 0.06f, 0));
+        m.AddFloor(new BoxMesh { Size = new Vector3(shell - 0.02f, 0.12f, 2 * r - 0.3f) }, ViewStyle.WorldTextures ? ViewStyle.CutDeck : s.Dark, new Vector3(shellStart + shell / 2, y - r + 0.06f, 0));
         if (ViewStyle.WorldTextures)   // the lower hull stays in a cutaway, cut ViewStyle.CutRimM above the floor
             m.AddCutShell(CutHull(shell, r - 0.15f, ViewStyle.CutRimM), ViewStyle.CrewWall(accent), new Vector3(shellStart + shell / 2, y - r + 0.12f, 0));
         HabitatInside(m, y - r + 0.12f);
@@ -244,7 +244,7 @@ public static partial class Models
                 Box(x1 - x0, 0.16f, 0.16f, (x0 + x1) / 2, railY, s * railZ, k.Dark.Lightened(0.1f));
                 foreach (float x in new[] { x0 + 0.3f, x1 - 0.3f })
                 {
-                    Box(0.18f, railY, 0.18f, x, railY / 2, s * railZ, k.Dark.Lightened(0.1f));
+                    Box(0.18f, railY - 0.02f, 0.18f, x, railY / 2 - 0.01f, s * railZ, k.Dark.Lightened(0.1f));
                     Box(0.55f, 0.07f, 0.55f, x, 0.035f, s * railZ, k.Dark);
                     for (int i = 0; i < 3; i++) Box(0.11f, 0.075f, 0.56f, x - 0.18f + i * 0.18f, 0.04f, s * railZ, new Color(0.95f, 0.75f, 0.12f));   // hazard stripes
                 }

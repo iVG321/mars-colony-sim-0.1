@@ -4,7 +4,8 @@
 // How the joints stand is a picture: a row per frame of every clip, three pixels per joint (View/Motions.cs).
 // The instance's colour is the person's own (suit bands, coverall); alpha: 1 + the tool in their hand + where they look (a share of a turn).
 // Its custom data: r the row of the clip they come from (less than 0: -1 - row, a suit with nobody in it), g the row of the one they go to,
-// b how far they are over (0 to 1), a their own number (0 to 1), which also picks their skin, hair and build.
+// b how far they are over (0 to 1), a their own number (0 to 1), which also picks their skin, hair and build, and in whole numbers over it the
+// light of the room they are in (CrewLayer): 0 none of its own, 1 dark to 16 full.
 shader_type spatial;
 
 global uniform float night;
@@ -13,6 +14,8 @@ global uniform float clock;
 uniform sampler2D poses : filter_linear, repeat_disable;
 uniform float suit = 0.0;       // 1: a suit outside: helmet lamps, the plain's dust
 uniform float far = 0.0;        // 1: the figure in few triangles
+uniform vec3 room_warm = vec3(1.0);   // the light of a room that has its own (data/inside.json)
+uniform vec2 room_dark = vec2(0.0);   // what comes in through its windows, by day and at night
 uniform int skins = 1;
 uniform int hairs = 1;
 uniform float hair_styles = 5.0;
@@ -28,6 +31,7 @@ varying flat vec3 hair;
 varying flat vec3 own;          // three numbers of their own
 varying flat float kind;        // what the vertex is made of (Models.Skin)
 varying flat float part;        // the limb
+varying flat float room;        // how brightly the room they are in is lit, with a light of its own; below 0: it has none
 
 const float PLAIN = 0.0, OWN = 1.0, BARE = 2.0, HAIR = 3.0, VISOR = 4.0, LAMP = 5.0, FACE = 6.0;
 
@@ -54,7 +58,8 @@ void joint(float row, float j, float share, vec2 px, inout vec4 x, inout vec4 y,
 }
 
 void vertex() {
-    float who = INSTANCE_CUSTOM.a, over = INSTANCE_CUSTOM.b, from = INSTANCE_CUSTOM.r;
+    float who = fract(INSTANCE_CUSTOM.a), over = INSTANCE_CUSTOM.b, from = INSTANCE_CUSTOM.r;
+    room = (floor(INSTANCE_CUSTOM.a) - 1.0) / 15.0;
     vec3 v = VERTEX;
     mpos = v;
     kind = floor(CUSTOM0.a * 255.0 / 32.0 + 0.5);
@@ -195,5 +200,11 @@ void fragment() {
     ROUGHNESS = rough;
     METALLIC = shine;
     EMISSION = vec3(1.0, 0.93, 0.8) * lamp * (9.0 * night + 1.6) * (1.0 - limp) + vec3(1.0, 0.72, 0.42) * visor * 0.22 * night * (1.0 - limp)
-        + c * vec3(1.0, 0.84, 0.64) * (1.0 - suit) * night * 1.1;   // indoors: the room's lights are on them
+        + c * vec3(1.0, 0.84, 0.64) * (1.0 - suit) * night * 1.1 * step(room, -0.001);   // indoors: the room's lights are on them
+    if (room > -0.001) {   // lamps over their heads, and what the walls give back; nothing from outside
+        vec3 n = (INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).xyz, eye = INV_VIEW_MATRIX[2].xyz;
+        float falls = 0.42 + 0.40 * max(0.0, n.y) + 0.30 * max(0.0, dot(n, normalize(eye + vec3(0.0, 0.6, 0.0))));
+        EMISSION = c * room_warm * falls * room + c * (room_dark.x * 0.9 * (1.0 - night) + vec3(0.55, 0.70, 1.0) * room_dark.y * 1.3 * night);
+        ALBEDO = vec3(0.0); SPECULAR = 0.0; AO = 0.0; AO_LIGHT_AFFECT = 1.0;
+    }
 }

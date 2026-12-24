@@ -41,6 +41,34 @@ varying flat float built;
 varying vec3 bpos;
 varying vec3 bnrm;
 #endif
+uniform float roomlit = 0.0;         // 1: stands in a room with light of its own (ROOM), with no share in it but this
+#ifdef ROOM
+// A room with its roof off, cut open from where the camera looks (Models.Room.cs, data/inside.json): one mesh, hull and furniture. A wall sinks to
+// its sill as it comes to face the camera; of the roof stays what hides no more than room_hides of the walls behind. All of it follows the view's
+// direction alone, so nothing changes while one pans or zooms, and a building may stand at any angle. What is cut shows its dark section: the
+// skins are hollow, and the inside of one is drawn as solid. The room takes no light from outside; its lamps are worked out below.
+const float HULL = 0.0, GEAR = 1.0, LINER = 2.0, THINGS = 3.0, HUNG = 4.0, WHOLE = 5.0, LEAF = 6.0, FRAME = 7.0;   // CUSTOM0.w, Models.Room.cs has the same
+uniform vec3 room_half;              // half its length and depth, and how much its corners are cut
+uniform vec2 room_up;                // where its walls end, where its roof is
+uniform float room_hides;
+uniform float room_fittings;         // 0: nothing hangs under the roof, for the roof that would hold it is cut away
+uniform vec2 room_opens;             // sine of the camera's tilt: from here the last of the roof goes, to here
+uniform vec2 room_turns;             // cosine between the way a wall looks and the way to the camera: from here it sinks, to here
+uniform vec3 room_sill;              // the sill, the dark band's width, how high things at a cut wall may stand
+uniform vec2 room_dark;              // what comes in through the windows, by day and at night
+uniform sampler3D room_light : filter_linear, repeat_disable;
+uniform vec3 room_from;
+uniform vec3 room_size;
+uniform vec3 lamp_a[3];
+uniform vec3 lamp_b[3];
+uniform vec3 lamp_colour[3];
+uniform vec4 spot_at[8];             // and how far it reaches
+uniform vec3 spot_colour[8];
+uniform float room_bounce;
+varying flat vec4 tag;
+varying flat vec3 look;              // to the camera, in the room's own frame
+varying flat float docked;           // the sides something is docked at: 1 north, 2 east, 4 south, 8 west
+#endif
 uniform float detail = 1.0;          // panel seams and dust
 uniform vec3 cut_colour : source_color = vec3(1.0, 0.45, 0.15);
 uniform vec3 dust_colour : source_color = vec3(0.66, 0.47, 0.36);
@@ -86,6 +114,128 @@ float two_digits(vec2 q, float n) {   // q: 0..1 over both, right and down
     return max(digit(vec2(q.x / 0.44, q.y), v / 10), digit(vec2((q.x - 0.56) / 0.44, q.y), v % 10));
 }
 
+#ifdef ROOM
+float sinks(vec2 way) { return mix(room_up.y + 0.2, room_sill.x, smoothstep(room_turns.x, room_turns.y, dot(way, look.xz))); }
+// how high the wall at p stands; where two meet, as high as the higher one, so their post stands too
+float wall_top(vec2 p) {
+    const float by = 0.09;
+    vec2 a = abs(p), way = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0), run = room_half.xy - room_half.z;
+    float t = room_sill.x;
+    if (a.x <= run.x + by && a.y > run.y) t = max(t, sinks(vec2(0.0, way.y)));
+    if (a.y <= run.y + by && a.x > run.x) t = max(t, sinks(vec2(way.x, 0.0)));
+    if (a.x >= run.x - by && a.y >= run.y - by) t = max(t, sinks(way * 0.7071));
+    return t;
+}
+// how much less than it may the roof at p hides of the walls behind it (m); below 0 it is cut away
+float roof_left(vec2 p, float y) {
+    float flat_ = max(length(look.xz), 1e-3);
+    vec2 d = -look.xz / flat_;
+    vec2 behind = max(mix(p + room_half.xy, room_half.xy - p, step(vec2(0.0), d)), vec2(0.0)) / max(abs(d), vec2(1e-3));
+    return room_hides * (1.0 - smoothstep(room_opens.x, room_opens.y, look.y)) - min(behind.x, behind.y) * look.y / flat_ + y - room_up.y;
+}
+bool in_hatch(vec2 p, float y, bool shut_counts) {
+    if (y > 2.06) return false;
+    float side = abs(p.x) < 0.51 && abs(p.y) > 1.0 ? (p.y < 0.0 ? 1.0 : 4.0) : abs(p.y) < 0.51 && abs(p.x) > room_half.x - 1.0 ? (p.x > 0.0 ? 2.0 : 8.0) : 0.0;
+    return side > 0.0 && (!shut_counts || mod(floor(docked / side), 2.0) > 0.5);
+}
+// the room's own light on a spot of it: rgb what falls on it, and what of it glints back to the eye
+vec3 lamplight(vec3 p, vec3 n, vec3 eye, float gloss, out vec3 glint) {
+    vec4 seen = texture(room_light, (p + n * 0.09 - room_from) / room_size);
+    vec3 got = vec3(0.0);
+    glint = vec3(0.0);
+    for (int i = 0; i < 3; i++) {
+        vec3 along = lamp_b[i] - lamp_a[i];
+        vec3 to = lamp_a[i] + along * clamp(dot(p - lamp_a[i], along) / dot(along, along), 0.0, 1.0) - p;
+        float d2 = dot(to, to);
+        to /= sqrt(d2);
+        float falls = clamp((dot(n, to) + 0.18) / 1.18, 0.0, 1.0) / (0.55 + d2 * 0.55) * seen[i];
+        got += lamp_colour[i] * falls;
+        glint += lamp_colour[i] * pow(max(dot(n, normalize(to + eye)), 0.0), 46.0) * gloss * seen[i] / (0.6 + 0.4 * d2);
+    }
+    for (int i = 0; i < 8; i++) {
+        vec3 to = spot_at[i].xyz - p;
+        float d = length(to), near = max(0.0, 1.0 - d / max(spot_at[i].w, 1e-3));
+        got += spot_colour[i] * near * near * (0.35 + 0.65 * max(0.0, dot(n, to / max(d, 1e-3))));
+    }
+    float open_ = 0.16 + 0.84 * (seen.a * seen.a * 0.6 + seen.a * 0.4);
+    got += (lamp_colour[0] + lamp_colour[1] + lamp_colour[2]) * room_bounce * 0.22 * open_ * (0.82 + 0.18 * n.y) * vec3(1.0, 0.97, 0.94);
+    got *= lit;
+    glint *= lit;
+    got += vec3(0.95, 0.78, 0.66) * room_dark.x * (1.0 - night) * open_ + vec3(0.55, 0.70, 1.0) * room_dark.y * night * open_;
+    return got;
+}
+// what the room is made of, close up: worn deck plates, painted wall panels, everything else in its own colour with its edges worn
+vec3 room_paint(vec3 c, float kind_, vec3 n, float mpp, inout float gloss) {
+    float close_ = 1.0 - smoothstep(0.006, 0.02, mpp);
+    if (abs(kind_ - 0.30) < 0.015) {                  // the deck
+        vec2 q = mpos.xz, size = vec2(1.52, 1.10);
+        vec2 g = q / size + vec2(0.5, 0.5);
+        vec2 cell = floor(g), f = (0.5 - abs(fract(g) - 0.5)) * size;
+        float e = min(f.x, f.y), w = max(0.009, 0.6 * mpp), own = hash(cell + 3.0);
+        c *= 0.90 + 0.14 * own;
+        // an inner line round each plate, where its frame is
+        c *= 1.0 - 0.22 * (1.0 - smoothstep(0.004, 0.004 + max(0.004, mpp), abs(e - 0.07))) * min(1.0, 0.014 / mpp);
+        // the tread: small raised bars, one way and the other
+        vec2 t = q / 0.052; float odd = mod(floor(t.x) + floor(t.y), 2.0);
+        vec2 tt = fract(t) - 0.5; tt = odd > 0.5 ? tt : tt.yx;
+        float bar = (1.0 - smoothstep(0.10, 0.17, abs(tt.x))) * (1.0 - smoothstep(0.32, 0.42, abs(tt.y)));
+        float tread = step(0.075, e);
+        c *= 1.0 + (0.30 * bar - 0.09) * close_ * tread;
+        // where people walk the paint is gone and the metal shines through; elsewhere it is scuffed here and there
+        float lane = min(abs(q.y + 0.18) + max(0.0, abs(q.x) - 5.0), min(abs(q.x) + max(0.0, abs(q.y) - 2.2) * 0.5, length((q - vec2(-2.4, -1.25)) * vec2(0.45, 1.3))));
+        float ragged = noise(q * 2.3 + 7.0) * 0.55 + noise(q * 9.0) * 0.45;
+        float walked = exp(-lane * lane * 4.5) * smoothstep(0.25, 0.75, ragged + 0.18);
+        c = mix(c, vec3(0.44, 0.45, 0.46) * (0.84 + 0.28 * noise(q * vec2(5.0, 40.0))), 0.55 * walked);
+        gloss += 0.7 * walked;
+        vec2 s = q * mat2(vec2(0.88, 0.47), vec2(-0.47, 0.88));
+        float scratch = smoothstep(0.80, 0.92, noise(vec2(s.x * 2.0, s.y * 46.0))) * smoothstep(0.5, 0.8, noise(q * 1.7 + 20.0));
+        c *= 1.0 + 0.30 * scratch * close_;
+        c *= 1.0 - 0.18 * smoothstep(0.55, 0.85, noise(q * 1.3 + 40.0));   // stains
+        // red dust off the boots, thick by the airlock, thinner along the way in
+        float dusty = exp(-max(0.0, q.x + 5.1) * 0.75) * (0.35 + 0.65 * noise(q * 5.0 + 3.0)) * exp(-q.y * q.y * 0.7);
+        c = mix(c, vec3(0.30, 0.135, 0.065), clamp(dusty * 0.85, 0.0, 0.75));
+        c = mix(c, vec3(0.045), 0.85 * (1.0 - smoothstep(w * 0.5, w * 1.6, e)) * min(1.0, 0.016 / mpp));
+        c *= 1.0 + 0.22 * (1.0 - smoothstep(w * 0.5, w * 1.5, abs(e - 0.016))) * close_;
+        float bolt = length(f - vec2(0.055));
+        c = mix(c, vec3(0.05), (1.0 - smoothstep(0.012, 0.012 + max(0.004, mpp), bolt)) * close_);
+        gloss += 0.35;
+        return c;
+    }
+    if (abs(kind_ - 0.40) < 0.015) {                  // the walls
+        vec3 an = abs(n);
+        float u = an.x > an.z ? mpos.z : mpos.x, v = mpos.y;
+        bool ceiling_ = an.y > 0.8;
+        if (ceiling_) { u = mpos.x; v = mpos.z * 0.9 + 3.0; }
+        float wide = 0.98, g = u / wide + 0.5, id = floor(g), e = (0.5 - abs(fract(g) - 0.5)) * wide;
+        float w = max(0.006, 0.6 * mpp), thin = min(1.0, 0.016 / mpp);
+        c *= 0.90 + 0.14 * hash(vec2(id, 5.0 + floor(v / 0.98)));
+        float rows = min(abs(v - 0.98), abs(v - 2.12));
+        c = mix(c, c * vec3(0.66, 0.70, 0.73), step(v, 0.98) * float(!ceiling_));                       // the kick panels, darker
+        c = mix(c, vec3(0.055, 0.20, 0.21), (1.0 - smoothstep(0.030, 0.030 + mpp, abs(v - 1.035))) * float(!ceiling_));   // the base's stripe
+        float seam = max(1.0 - smoothstep(w * 0.5, w * 1.6, e), 1.0 - smoothstep(w * 0.5, w * 1.6, rows));
+        c = mix(c, vec3(0.06), 0.75 * seam * thin);
+        c *= 1.0 + 0.12 * (1.0 - smoothstep(w * 0.5, w * 1.5, abs(e - 0.014))) * close_;
+        float bolt = length(vec2(e - 0.05, fract(v / 0.38) * 0.38 - 0.19));
+        c = mix(c, vec3(0.16), 0.7 * (1.0 - smoothstep(0.009, 0.009 + max(0.004, mpp), bolt)) * close_);
+        c *= 0.84 + 0.22 * noise(vec2(u, v) * 1.4 + 11.0);                                              // hands, shoulders, years
+        c = mix(c, vec3(0.20, 0.14, 0.09), 0.20 * smoothstep(0.55, 0.9, noise(vec2(u * 6.0, v * 0.8 + 9.0))) * float(!ceiling_));
+        c = mix(c, vec3(0.13, 0.10, 0.08), 0.45 * smoothstep(0.45, 0.05, v) * noise(vec2(u * 3.0, v * 4.0)) * float(!ceiling_));
+        gloss += 0.10;
+        return c;
+    }
+    // things: no two of a colour quite alike, a little worn along the edges, grubby low down
+    vec2 half_ = abs(fhalf);
+    c *= 0.90 + 0.20 * noise(mpos.xz * 2.1 + mpos.y * 3.0);
+    if (fhalf.y > 0.0 && min(half_.x, half_.y) > 0.05) {
+        vec2 d = half_ - abs(fuv);
+        float rim = min(d.x, d.y), worn = (1.0 - smoothstep(0.004, 0.016 + mpp, rim)) * smoothstep(0.35, 0.7, noise(mpos.xy * 14.0 + mpos.z * 11.0));
+        c = mix(c, c * 1.5 + 0.03, 0.45 * worn * close_);
+        c *= 1.0 - 0.14 * smoothstep(0.55, 0.85, noise(fuv * 6.0 + half_ * 9.0));
+    }
+    return c;
+}
+#endif
+
 void vertex() {
     number = floor(INSTANCE_CUSTOM.g * 0.5) * stateful;
     float bright = INSTANCE_CUSTOM.g - 2.0 * number;
@@ -103,6 +253,19 @@ void vertex() {
     bpos = (part_at * vec4(VERTEX, 1.0)).xyz;
     bnrm = mat3(part_at) * NORMAL;
     if (old.y > 0.0) VERTEX += NORMAL * 0.04;       // new sheets go over the old ones
+    // with panels still missing one sees what lies back to back in there, two sheets in one plane: each colour of them stands out a millimetre or so of its own
+    VERTEX += NORMAL * (0.001 + 0.005 * hash(vcol.rg * 37.0 + vcol.b * 11.0));
+#endif
+#ifdef ROOM
+    tag = CUSTOM0;
+    docked = floor(INSTANCE_CUSTOM.b);
+    tint = vec3(bright);
+    if (tag.w == HULL || tag.w == GEAR) tint = mix(vec3(bright), cut_colour * bright, fract(INSTANCE_CUSTOM.b));
+    look = normalize(transpose(mat3(MODEL_MATRIX)) * INV_VIEW_MATRIX[2].xyz);
+    if (tag.w == GEAR) {               // a piece on the roof shrinks onto its foot as the roof under it goes
+        VERTEX = mix(vec3(tag.x, room_up.y - 0.02, tag.z), VERTEX, smoothstep(-0.25, 0.05, roof_left(tag.xz, room_up.y) - tag.y * 0.35));
+    }
+    if (tag.w == LEAF && mod(floor(docked / exp2(tag.x)), 2.0) > 0.5) VERTEX = vec3(0.0, 0.01, 0.0);   // something is docked there: no leaf
 #endif
     fuv = UV;
     fhalf = UV2;
@@ -162,6 +325,52 @@ void fragment() {
     float up = clamp(n.y, 0.0, 1.0);
     vec3 dpos = loose > 0.5 ? mpos + vec3(seed * 40.0) : wpos;   // where its dirt is worked out
     float mpp = length(fwidth(wpos));   // metres a pixel: the fine detail fades before it can shimmer
+    float shines = lamp, pane = window;
+#ifdef ROOM
+    // ---- is it there?
+    bool section = false, own_light = tag.w > 1.5;
+    float side_top = 99.0;
+    if (tag.w == HULL || tag.w == LINER || tag.w == LEAF) {
+        float top = wall_top(mpos.xz);
+        bool wall = mpos.y < room_up.x;
+        if (wall ? mpos.y > top : roof_left(mpos.xz, mpos.y) < 0.0) discard;
+        if (tag.w == LINER && abs(vsurface - 0.40) < 0.015 && in_hatch(mpos.xz, mpos.y, false)) discard;
+        if (tag.w == HULL && in_hatch(mpos.xz, mpos.y, true)) discard;
+        // the rings of the hull have lids of their own, lying across the room: only the skin counts
+        vec2 deep_ = room_half.xy - abs(mpos.xz) - 0.5 * clamp((mpos.y - room_up.x) / (room_up.y - room_up.x), 0.0, 1.0);
+        if (tag.w == HULL && mpos.y < room_up.y - 0.03 && min(deep_.x, deep_.y) > 0.16 && deep_.x + deep_.y > room_half.z + 0.24) discard;
+        // the dark band along the cut, inside and out
+        float band = room_sill.y;
+        if (top < room_up.x) section = wall ? mpos.y > top - band * 0.6 : mpos.y < room_up.x + band;
+        if (wall && !section && mpos.y > room_up.x - band) section = roof_left(mpos.xz, room_up.x + 0.02) < 0.0;
+        if (!wall && !section) section = roof_left(mpos.xz, mpos.y) < band * max(look.y / max(length(look.xz), 1e-3), 0.35);
+    } else if (tag.w == HUNG) {
+        side_top = sinks(tag.xz);
+        if (mpos.y > max(side_top, room_sill.x)) discard;
+    } else if (tag.w == THINGS) {
+        // what stands along a cut wall is cut too, lest it hides the room
+        vec2 way = vec2(mpos.x < 0.0 ? -1.0 : 1.0, mpos.z < 0.0 ? -1.0 : 1.0), off = room_half.xy - abs(mpos.xz);
+        if (off.x < 0.95) side_top = min(side_top, sinks(vec2(way.x, 0.0)));
+        if (off.y < 0.95) side_top = min(side_top, sinks(vec2(0.0, way.y)));
+        side_top = max(side_top, room_sill.z);
+        if (mpos.y > side_top) discard;
+        section = mpos.y > side_top - 0.025;
+    }
+    else if (tag.w == FRAME) {
+        if (room_fittings < 0.5) discard;
+        // the frame of the roof stays with the walls that stand, and an arm reaches as far as its lamp
+        float flat_ = dot(tag.xz, tag.xz);
+        if (abs(mpos.x) > room_half.x * (1.0 - smoothstep(room_opens.x, room_opens.y, look.y))) discard;   // from above they would lie across the plan
+        if (flat_ > 0.5 ? sinks(tag.xz) < room_up.y : (mpos.z - tag.y) * sign(look.z) > 0.12 + 5.0 * (1.0 - smoothstep(0.02, 0.25, abs(look.z)))) discard;
+    }
+    if (!FRONT_FACING) section = true;
+    if (section) own_light = true;
+    if (tag.w == GEAR || tag.w == HULL) {
+        shines = step(abs(vsurface - 0.36), 0.015);
+        pane = step(abs(vsurface - 0.44), 0.015);
+        if (shines > 0.5) own_light = false;
+    }
+#endif
 
 #ifdef SITE
     bool bare = false;               // the frame, before its panel is on
@@ -197,6 +406,13 @@ void fragment() {
     }
 #endif
     bool display = abs(vsurface - 0.12) < 0.03;
+#ifdef ROOM
+    float gloss = 0.05 + 0.5 * metal + 0.9 * glass;
+    if (section) { c = vec3(0.034, 0.031, 0.029) * (0.8 + 0.4 * noise(vec2(mpos.x + mpos.z, mpos.y) * 5.0)); display = false; }
+    else if (own_light && !display) c = room_paint(c, vsurface, n, mpp, gloss);
+    if (own_light && !display) {}
+    else
+#endif
     if (display) {
         // only the face of it is glass: the edges stay dark
         bool face = min(abs(fhalf.x), abs(fhalf.y)) > 0.012;
@@ -337,17 +553,37 @@ void fragment() {
     // ---- the light it makes
     vec3 warm = glow_colour;
     float on = lit * night;
-    vec3 glow = warm * glow_energy * window * on * (0.75 + 0.5 * hash(floor(mpos.xz * 1.3) + seed));   // no two windows quite the same
+    vec3 glow = warm * glow_energy * pane * on * (0.75 + 0.5 * hash(floor(mpos.xz * 1.3) + seed));   // no two windows quite the same
     // a lamp shines in its own colour: a red beacon flashes, an amber one pulses, the rest burn steady
     float red = step(0.6, vcol.r) * step(vcol.g, 0.25), amber = step(0.6, vcol.r) * step(0.2, vcol.g) * step(vcol.g, 0.55) * step(vcol.b, 0.2);
     float t = clock + seed * 7.0;
     float beat = mix(1.0, 0.08 + 1.4 * smoothstep(0.86, 0.9, fract(t * 0.55)), red);
     beat = mix(beat, 0.45 + 0.55 * sin(t * 2.2), amber);
-    glow += vcol * lamp * running * beat * mix(1.6, 7.0, night);
+    glow += vcol * shines * running * beat * mix(1.6, 7.0, night);
     // a room lit from its ceiling, seen with the roof off; and floodlit walls, brightest at the foot where the lamps stand
     glow += c * vec3(1.0, 0.84, 0.64) * inside * on * 2.6;
-    glow += c * warm * (1.0 - inside) * (1.0 - window) * on * (1.0 - 0.75 * up) * (0.2 + 0.85 * exp(-max(height - 0.3, 0.0) * 0.55));
+    glow += c * warm * (1.0 - inside) * (1.0 - pane) * on * (1.0 - 0.75 * up) * (0.2 + 0.85 * exp(-max(height - 0.3, 0.0) * 0.55));
+    glow += c * vec3(1.0, 0.86, 0.68) * roomlit * lit * (1.0 - night) * 0.9;
     if (display) glow = c * mix(1.0, 1.7, night) * step(0.05, lit);
     if (hot > 0.5) glow = mix(vec3(0.55, 0.02, 0.0), mix(vcol, vec3(1.0, 0.72, 0.30), heat * heat * 0.6), heat) * heat * heat * mix(4.5, 8.0, night);
     EMISSION = glow;
+#ifdef ROOM
+    if (own_light) {
+        vec3 rn = normalize(mnrm);
+        ALBEDO = vec3(0.0); METALLIC = 0.0; SPECULAR = 0.0; ROUGHNESS = 1.0;
+        if (abs(vsurface - 0.36) < 0.015 && !section) EMISSION = vcol * (0.05 + 3.2 * lit);
+        else if (abs(vsurface - 0.56) < 0.015 && !section) {
+            // the plain through a window: haze over a dark line of hills; at night the dark, and the room in the glass
+            float up_ = fuv.y / max(abs(fhalf.y), 0.1);
+            vec3 day_ = mix(mix(vec3(0.62, 0.34, 0.18), vec3(0.80, 0.55, 0.36), smoothstep(0.0, 1.0, up_)), vec3(0.36, 0.15, 0.07), smoothstep(0.02, -0.03, up_ - 0.10 * noise(vec2(mpos.x + mpos.z, 1.0) * 5.0) + 0.02));
+            EMISSION = day_ * (1.0 - night) + vec3(0.012, 0.014, 0.022) * night + vec3(0.05, 0.035, 0.02) * lit * night;
+        } else if (display) EMISSION = c * 1.5 * step(0.05, lit);
+        else {
+            vec3 glint, eye = normalize(look);
+            vec3 fell = lamplight(mpos, rn, eye, gloss, glint);
+            EMISSION = section ? c * mix(0.95, 0.30 + 0.25 * lit, night) : c * fell + glint * 0.35;
+        }
+        AO = 0.0; AO_LIGHT_AFFECT = 1.0;
+    }
+#endif
 }

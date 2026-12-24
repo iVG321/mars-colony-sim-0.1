@@ -53,6 +53,7 @@ public partial class Main : Node3D
 
         Motions.Open(_dataDir);
         Machines.Open(_dataDir);
+        Inside.Open(_dataDir, _args.GetValueOrDefault("inside"));
         Machines.Book.AllRun = _args.TryGetValue("machines", out var mach) && mach == "run";
         if (_args.TryGetValue("clips", out var sheets)) { AddChild(new ClipSheet(sheets)); return; }
         SoundDesk.Open(this, _dataDir, _args);

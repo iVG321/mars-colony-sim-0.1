@@ -4,7 +4,7 @@ namespace MarsColony.View.Models;
 /// frames, rails) costs one scene node instead of one per part.
 public static class MeshMerge
 {
-    public static ArrayMesh Build(IReadOnlyList<(Mesh Mesh, Transform3D At, Color Colour)> parts, bool groundShade = false)
+    public static ArrayMesh Build(IReadOnlyList<(Mesh Mesh, Transform3D At, Color Colour)> parts, bool groundShade = false, IReadOnlyList<Vector4>? tags = null)
     {
         var verts = new List<Vector3>();
         var normals = new List<Vector3>();
@@ -12,13 +12,17 @@ public static class MeshMerge
         var indices = new List<int>();
         var uvs = new List<Vector2>();
         var halves = new List<Vector2>();
+        var custom = new List<float>();   // a part's tag on each of its vertices (CUSTOM0)
+        int part = -1;
         foreach (var (mesh, at, colour) in parts)
         {
+            part++;
             var (v, n, uv, half, idx) = Faces(mesh, new Vector3(at.Basis.Column0.Length(), at.Basis.Column1.Length(), at.Basis.Column2.Length()));
             uvs.AddRange(uv);
             halves.AddRange(half);
             int baseIndex = verts.Count;
             var normalBasis = at.Basis.Inverse().Transposed();
+            if (tags != null) for (int i = 0; i < v.Length; i++) { var t = tags[part]; custom.Add(t.X); custom.Add(t.Y); custom.Add(t.Z); custom.Add(t.W); }
             for (int i = 0; i < v.Length; i++)
             {
                 var p = at * v[i];
@@ -36,8 +40,9 @@ public static class MeshMerge
         merged[(int)Mesh.ArrayType.TexUV] = uvs.ToArray();
         merged[(int)Mesh.ArrayType.TexUV2] = halves.ToArray();
         merged[(int)Mesh.ArrayType.Index] = indices.ToArray();
+        if (tags != null) merged[(int)Mesh.ArrayType.Custom0] = custom.ToArray();
         var result = new ArrayMesh();
-        result.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, merged);
+        result.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, merged, flags: tags == null ? 0 : (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift));
         return result;
     }
 
