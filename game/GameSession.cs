@@ -64,6 +64,7 @@ public partial class GameSession : Node3D
     readonly PipeLayer _pipes = new();
     readonly PowerLines _power = new();
     YardLights _yard = null!;
+    TyreMarks _tyres = null!;
     readonly SiteLayer _siteMarks = new();
     WearLayer? _wear;
     // a survey route being drawn for the picked vehicle: its points (a new list on every change), and the route card's answer for it
@@ -332,6 +333,7 @@ public partial class GameSession : Node3D
         AddChild(_fx);
         AddChild(_pipes);
         AddChild(_power);
+        AddChild(_tyres = new TyreMarks(MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://")), _data));
         AddChild(_yard = new YardLights(MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://")), _data));
         AddChild(_siteMarks);
         _ghost = new Ghost();
@@ -1051,7 +1053,8 @@ public partial class GameSession : Node3D
         // every frame, not only with a new snapshot: a sheet baked on a worker must land while the game is paused too
         (_wear ??= new WearLayer(_world.Terrain)).Apply(s.Roads);
         _wear.Feet(s.Feet);
-        (_base ??= new BaseSheet(_world.Terrain)).Apply(s, _buildings);
+        (_base ??= new BaseSheet(_world.Terrain, _tyres.DarkOf)).Apply(s, _buildings);
+        _tyres.Draw(s, _world.Fill);
         FrameTimes.Mark("tracks and ground");
         // the roofs are on until the player takes them off (R), and stay as they leave them, in the next game too
         bool roofsOff = (_roofsHeld ?? GameSettings.RoofsOff) && _opening is not { RoofsOn: true };
@@ -1166,6 +1169,7 @@ public partial class GameSession : Node3D
         t.Hide("no airlock parts", _locks);
         t.Hide("no pipes", _pipes);
         t.Hide("no yard lights", _yard);
+        t.Hide("no tyre marks", _tyres);
         t.Hide("no dust and steam", _fx);
         t.Hide("no crates", _crates);
         t.Hide("no rovers", _vehicles);
