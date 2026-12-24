@@ -1,7 +1,7 @@
 namespace MarsColony.View.Models;
 
 /// A place for somebody in a room: a bed, a seat, a seat at a desk, a machine they stand at.
-public enum IndoorSpot { Bunk, Chair, Desk, Station, Saddle, Site }   // Saddle: an exercise bike;  Site: outdoors, at the part of a building that is going up (Rooms)
+public enum IndoorSpot { Bunk, Chair, Desk, Station, Saddle }   // Saddle: an exercise bike
 
 /// The kit models (placeholder-models brief, 2026-11-16): simple primitive shapes for the kinds that drew as grey boxes.
 public static partial class Models
