@@ -31,7 +31,7 @@ the wall (ordinary digging hours). The job asks after all other work, so nothing
 ## Checked
 
 - To sol 300 with nobody dead and every ledger balanced: normal start, tight start, seeds 3, 11 and 5. The hint bot bags the workshop, the lab and the crew quarters by itself.
-- First 20 sols of the tight start: the run prints the same, line for line, as without the branch.
+- First 20 sols of the tight start: the run prints the same as without the branch, but for the count of locked kinds (112, was 110).
 - The same flare (sol 70, normal start) with and without bags: 33 crew-hours off work instead of 44, and the worst dose 0.33 mSv instead of 1.58.
 - One flare followed person by person (four people, workshop and lab bagged): at the warning the two outside come in, all four take benches in the workshop and the lab and work till it is over, then go home to bed.
   Someone ordered to a spot outside at its height goes, comes back and takes a bench again.
