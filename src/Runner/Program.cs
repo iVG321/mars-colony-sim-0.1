@@ -136,6 +136,12 @@ public static class Program
                     manifest.Add((double.Parse(a[0], Inv), new FitOrder(a[1], a[2], a.Length < 4 || a[3] != "off")));
                     break;
                 }
+                case "--keep-survey": // sol,vehicle id: that vehicle goes on surveying by itself from that sol
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new KeepSurveyOrder(a[1], true, double.NaN)));
+                    break;
+                }
                 case "--lab": // sol,job: give the science lab a job at that sol (node:<id> researches a tech map node, exp:<id> runs an experiment, "" cancels)
                 {
                     var a = args[++i].Split(',');
@@ -341,6 +347,7 @@ public static class Program
             {
                 Console.WriteLine($"  sol {host.TimeS / host.SolS:0.0}: {manifest[nextLine].Order}");
                 var due = manifest[nextLine++].Order;
+                if (due is KeepSurveyOrder ks) due = KeepSurveyOrder.For(host.Data, ks.VehicleId, ks.On, host.SolS);
                 if (due is PlaceOrder { X: double.NaN } at)
                 {
                     if (Spots.Find(host.Data, host.Snapshot(), at.Kind, host.World) is not { } spot) { Console.WriteLine($"  place {at.Kind}: no spot found"); continue; }

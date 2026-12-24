@@ -374,7 +374,6 @@ public readonly record struct DockTarget(Pose Bay, double MouthX, double MouthY)
 /// </summary>
 public static class RoutePlanner
 {
-    public static int CS, CF, CL, CLn; public static double MsSearch, MsLane, MsWay, MsFollow;
     /// <summary>The bay pose of a dock building at (x, y) turned rot (deg clockwise): the bay is the north bay_m of its footprint before the turn,
     /// the lane the rest; a vehicle stands in the bay facing north before the turn.</summary>
     public static DockTarget DockOf(BuildingDef pad, double x, double y, double rot)
@@ -391,7 +390,7 @@ public static class RoutePlanner
     public sealed class Car
     {
         public double Speed, ReverseSpeed, R, HalfW, LookAhead, MassKg, Crr, Eff, AuxW, G;
-        public double Step, Pursuit, Arrive, MaxLeg, StuckM, ShuntAhead, ShuntBack, BackCost, GearM, DockLook; public int Arcs, Replans, ShuntStates, LegStates;
+        public double Step, Pursuit, Arrive, MaxLeg, StuckM, ShuntAhead, ShuntBack, BackCost, GearM, DockLook, CurveM, Slack; public int Arcs, Replans, ShuntStates, LegStates;
         /// <summary>Passing this near a route point counts as having been there: its radar's strip, or rules.route_pass_m without one.</summary>
         public double Pass;
         /// <summary>A route point this near ground the leg has driven already needs no going back to (rules.route_pass_m).</summary>
@@ -418,6 +417,7 @@ public static class RoutePlanner
             StuckM = rules.Need("stuck_m"); Replans = (int)rules.Need("stuck_replans");
             ShuntAhead = rules.Need("shunt_ahead_m"); ShuntStates = (int)rules.Need("shunt_states"); LegStates = (int)rules.Need("shunt_leg_states"); ShuntBack = rules.Need("shunt_back_m");
             BackCost = rules.Need("back_cost"); GearM = rules.Need("gear_change_m"); DockLook = rules.Need("dock_look_m");
+            CurveM = rules.Need("curve_m"); Slack = rules.Need("line_slack_m");
             RingM = 2 * Math.PI * R * rules.Need("ring_factor"); Seen = rules.Need("route_pass_m"); Pass = v.Sensor("ground_radar") is { } radar ? radar.Need("strip_m") : Seen;
             RoadGain = rules.Need("road_gain"); TrackStage = (int)rules.Need("track_stage");
             if (v.KeepsToTracks) OffTrack = rules.Need("offtrack_cost");
@@ -473,8 +473,14 @@ public static class RoutePlanner
         {
             int n = (int)Math.Ceiling(reverseFirst / car.Step);
             double cx = Math.Cos(start.H), cy = Math.Sin(start.H);
-            for (int k = 1; k <= n; k++) b.Add(start.X - cx * reverseFirst * k / n, start.Y - cy * reverseFirst * k / n, start.H, true);
-            b.Off = n;
+            for (int k = 1; k <= n; k++)
+            {
+                double x = start.X - cx * reverseFirst * k / n, y = start.Y - cy * reverseFirst * k / n;
+                // past the lane the ground is anybody's: it stops short of a rock there (it backed onto one, and never left the pad again)
+                if (dock is { } own && Dist(x, y, start.X, start.Y) > Dist(own.MouthX, own.MouthY, own.Bay.X, own.Bay.Y) && BodyBlocked(map, x, y, start.H, car.HalfW)) break;
+                b.Add(x, y, start.H, true);
+            }
+            b.Off = b.X.Count - 1;
         }
         else Leave(map, car, b);
         // a point nobody can stand on is moved to the open ground beside it; with none that near it is passed by
@@ -497,6 +503,7 @@ public static class RoutePlanner
         Array.Fill(passed, -1);
         bool there = Line(map, car, b, stops, passed, dock);
         bool docks = there && dock != null;
+        b = Ease(map, car, b, start);
         if (docks)
         {
             // from the lane's mouth, lined up, straight in
@@ -518,6 +525,111 @@ public static class RoutePlanner
             X = b.X.ToArray(), Y = b.Y.ToArray(), H = b.H.ToArray(), T = b.T.ToArray(), E = b.E.ToArray(),
             Reached = reached, PassedAt = passed, Through = dock != null ? docks : points.Count == 0 || there, Docks = docks, Length = b.Len,
         };
+    }
+
+    /// <summary>
+    /// The line as a driver would take it: every forward stretch of the route eased into long curves, off the planned line by up to
+    /// rules.line_slack_m (Ivo: "the rover doesn't need to follow 100% exact trajectory, some error is fine"). A smoothing spline: the least
+    /// bending for the least straying, rules.curve_m saying how long a bend it looks for, solved in one pass. Where that would touch a rock,
+    /// turn tighter than the vehicle can or stray too far, the line is held closer to the plan and solved again; at the last the stretch
+    /// stays as planned, which is always drivable. Backing, and both ends of a stretch with their headings, stay as they are.
+    /// </summary>
+    static Builder Ease(DriveMap map, Car car, Builder b, Pose start)
+    {
+        if (car.CurveM <= 0 || car.Slack <= 0) return b;
+        double[] x = b.X.ToArray(), y = b.Y.ToArray(), h = b.H.ToArray();
+        int n = x.Length;
+        for (int from = Math.Max(0, b.Off), to; from < n - 1; from = to)
+        {
+            to = from + 1;
+            bool back = b.Back(to);
+            while (to < n - 1 && b.Back(to + 1) == back) to++;
+            if (!back && to - from >= 8) EaseStretch(map, car, b, x, y, h, from, to);
+        }
+        var eased = new Builder(car, map.Land, start, b.Roads) { Off = b.Off, Looked = b.Looked };
+        for (int k = 1; k < n; k++) eased.Add(x[k], y[k], h[k], b.Back(k));
+        return eased;
+    }
+
+    const int EaseRounds = 14;
+    const double Held = 1e7;   // a point held this hard lies where it was planned
+
+    static void EaseStretch(DriveMap map, Car car, Builder b, double[] x, double[] y, double[] h, int from, int to)
+    {
+        int n = to - from + 1;
+        double bend = Math.Pow(car.CurveM / car.Step, 4);
+        var hold = new double[n];
+        var most = new double[n];
+        for (int i = 0; i < n; i++)
+        {
+            // worn ground is left where it is: a vehicle that keeps to tracks not at all, another only a wheel's width
+            bool worn = b.Roads != null && b.Roads.StageAt(x[from + i], y[from + i]) >= car.TrackStage;
+            most[i] = worn ? car.OffTrack > 1 ? 0 : Math.Min(car.Slack, car.HalfW) : car.Slack;
+            hold[i] = i < 2 || i >= n - 2 || most[i] <= 0 ? Held : 1;
+        }
+        double[] ex = new double[n], ey = new double[n], eh = new double[n];
+        var press = new bool[n];
+        for (int round = 0; round < EaseRounds; round++)
+        {
+            Spline(x, from, hold, bend, ex); Spline(y, from, hold, bend, ey);
+            Array.Clear(press);
+            bool good = true;
+            for (int i = 0; i < n; i++)
+            {
+                int p = Math.Max(0, i - 1), q = Math.Min(n - 1, i + 1);
+                eh[i] = i == 0 || i == n - 1 ? h[from + i] : Math.Atan2(ey[q] - ey[p], ex[q] - ex[p]);
+            }
+            for (int i = 1; i < n; i++)
+            {
+                double ds = Dist(ex[i], ey[i], ex[i - 1], ey[i - 1]), turn = Math.Abs(Math.IEEERemainder(eh[i] - eh[i - 1], 2 * Math.PI));
+                bool ok = Dist(ex[i], ey[i], x[from + i], y[from + i]) <= most[i] + 0.05 && turn * car.R <= ds * 1.05 + 0.02 && !BodyBlocked(map, ex[i], ey[i], eh[i], car.HalfW);
+                if (ok || hold[i] >= Held) continue;
+                good = false; press[i] = true;
+            }
+            if (good)
+            {
+                for (int i = 1; i < n - 1; i++) (x[from + i], y[from + i], h[from + i]) = (ex[i], ey[i], eh[i]);
+                return;
+            }
+            // held closer where it went wrong and a little to both sides, so it leaves the plan again gently
+            int reach = Math.Max(2, (int)(car.CurveM / car.Step / 2));
+            for (int i = 0, last = -1000; i < n; i++)
+            {
+                if (press[i]) last = i;
+                int next = -1;
+                for (int k = i; k < Math.Min(n, i + reach); k++) if (press[k]) { next = k; break; }
+                if (i - last < reach || next >= 0) hold[i] = Math.Min(Held, hold[i] * 5);
+            }
+        }
+    }
+
+    /// <summary>The spline through at[from..] with the least of bend x (second differences squared) + hold x (distance from the points squared):
+    /// a five-wide band, solved in one sweep there and back.</summary>
+    static void Spline(double[] at, int from, double[] hold, double bend, double[] into)
+    {
+        int n = hold.Length;
+        // the system for the shift away from the points: (hold + bend D'D) shift = -bend D'D at
+        var d = new double[n]; var e = new double[n]; var f = new double[n];
+        for (int i = 0; i < n; i++) { d[i] = hold[i]; into[i] = 0; }
+        for (int i = 1; i < n - 1; i++)
+        {
+            double second = at[from + i - 1] - 2 * at[from + i] + at[from + i + 1];
+            d[i - 1] += bend; d[i] += 4 * bend; d[i + 1] += bend;
+            e[i - 1] -= 2 * bend; e[i] -= 2 * bend; f[i - 1] += bend;
+            into[i - 1] -= bend * second; into[i] += 2 * bend * second; into[i + 1] -= bend * second;
+        }
+        for (int i = 0; i < n; i++)
+        {
+            if (i + 1 < n) { double l = e[i] / d[i]; d[i + 1] -= l * e[i]; if (i + 2 < n) e[i + 1] -= l * f[i]; into[i + 1] -= l * into[i]; e[i] = l; }
+            if (i + 2 < n) { double l = f[i] / d[i]; d[i + 2] -= l * f[i]; into[i + 2] -= l * into[i]; f[i] = l; }
+        }
+        for (int i = n - 1; i >= 0; i--)
+        {
+            into[i] /= d[i];
+            if (i + 1 < n) into[i] -= e[i] * into[i + 1];
+            if (i + 2 < n) into[i] -= f[i] * into[i + 2];
+        }
+        for (int i = 0; i < n; i++) into[i] += at[from + i];
     }
 
     /// <summary>Something was built on the vehicle, or closer than the berth a route keeps: it leaves that berth first, the shortest way over
@@ -615,8 +727,8 @@ public static class RoutePlanner
             {
                 var s = stops[k];
                 var p = k == at ? (b.Last.X, b.Last.Y) : (stops[k - 1].X, stops[k - 1].Y);
-                var _w=System.Diagnostics.Stopwatch.StartNew(); var way = k == at ? Way(map, car, b.Roads, p.X, p.Y, s.X, s.Y, s.Point < 0, closed) : s.Way ??= Way(map, car, b.Roads, p.X, p.Y, s.X, s.Y, s.Point < 0, null);
-                MsWay+=_w.Elapsed.TotalMilliseconds; if (way == null)
+                var way = k == at ? Way(map, car, b.Roads, p.X, p.Y, s.X, s.Y, s.Point < 0, closed) : s.Way ??= Way(map, car, b.Roads, p.X, p.Y, s.X, s.Y, s.Point < 0, null);
+                if (way == null)
                 {
                     // no way to it at all: the line goes on without it (what comes after is asked for again from the stop before)
                     if (k == stops.Count - 1 && s.Point < 0) break;
@@ -633,7 +745,7 @@ public static class RoutePlanner
                 stops.RemoveAt(at); stops[at].Way = null; Stretch(at, from);
                 continue;
             }
-            CF++; var end = Follow(map, car, b, guide, stops, dock, (stop, index) => { been.Push((from, stops[stop].Point)); passed[stops[stop].Point] = index; Stretch(stop + 1, index); });
+            var end = Follow(map, car, b, guide, stops, dock, (stop, index) => { been.Push((from, stops[stop].Point)); passed[stops[stop].Point] = index; Stretch(stop + 1, index); });
             if (end.Ok) return true;
             if (end.Ring >= 0 && passed.Any(k => k > end.Ring))
             {
@@ -757,7 +869,7 @@ public static class RoutePlanner
                 {
                     // home: onto the lane as soon as a clear way in without going round shows, at the latest from the staging point
                     bool stage = dg <= car.R;
-                    if (stage || step % 4 == 0 && Dist(p.X, p.Y, d.MouthX, d.MouthY) <= car.DockLook) { var _l=System.Diagnostics.Stopwatch.StartNew(); bool okk=LaneIn(map, car, b, d, start, stage); MsLane+=_l.Elapsed.TotalMilliseconds; CL++; if(stage)CLn++; if(okk) return (true,0,-1); }
+                    if (stage || step % 4 == 0 && Dist(p.X, p.Y, d.MouthX, d.MouthY) <= car.DockLook) { if (LaneIn(map, car, b, d, start, stage)) return (true, 0, -1); }
                     if (stage) return (false, b.X.Count - 1, -1);
                 }
                 else
@@ -830,10 +942,10 @@ public static class RoutePlanner
     /// quarters of a circle of steering) only when it must; then backing round is tried first.</summary>
     static bool LaneIn(DriveMap map, Car car, Builder b, DockTarget d, int from, bool must)
     {
-        var mouth = new Pose(d.MouthX, d.MouthY, d.Bay.H);
-        bool Take(bool round)
+        Pose In(double share) => new(d.MouthX + (d.Bay.X - d.MouthX) * share, d.MouthY + (d.Bay.Y - d.MouthY) * share, d.Bay.H);
+        bool Take(bool round, double share = 0)
         {
-            foreach (var cand in Dubins.All(b.Last, mouth, car.R, car.Step))
+            foreach (var cand in Dubins.All(b.Last, In(share), car.R, car.Step))
             {
                 if (!round && Turning(cand) > 1.5 * Math.PI || !Clear(map, cand, car.HalfW, d)) continue;
                 foreach (var q in cand.Skip(1)) b.Add(q.X, q.Y, q.H, false);
@@ -844,6 +956,14 @@ public static class RoutePlanner
         if (Take(false)) return true;
         if (!must) return false;
         int at = b.X.Count - 1;
+        // a boulder before the mouth: it comes onto the lane from the side, further in (maps where it never left its pad: no way home)
+        if (map.Spot(d.MouthX - Math.Cos(d.Bay.H) * car.R / 2, d.MouthY - Math.Sin(d.Bay.H) * car.R / 2, 0) == null)
+            foreach (double share in LaneShares)
+            {
+                if (Take(false, share)) return true;
+                var into = In(share);
+                if (Search(map, car, b, at, into.X, into.Y, into.H, 0, d)) return true;
+            }
         // seen in time (from up to dock_look_m before) it swings wide and needs no backing; else from here
         for (int back = Math.Max(from, at - (int)(car.DockLook / car.Step)); ; back = at)
         {
@@ -852,6 +972,8 @@ public static class RoutePlanner
         }
         return Take(true);
     }
+
+    static readonly double[] LaneShares = { 0.25, 0.5 };
 
     static double Turning(List<Pose> path)
     {
@@ -890,7 +1012,6 @@ public static class RoutePlanner
     static bool Search(DriveMap map, Car car, Builder b, int at, double tx, double ty, double? th, double near, DockTarget? dock = null)
     {
         if (b.Looked >= (dock == null ? car.LegStates : 2 * car.LegStates)) return false;
-        var _sw=System.Diagnostics.Stopwatch.StartNew(); CS++;
         var from = new Pose(b.X[at], b.Y[at], b.H[at]);
         var w = map.World;
         double cell = w.CellM;
@@ -962,7 +1083,7 @@ public static class RoutePlanner
                 open2.Enqueue(nodes.Count - 1, g + Left(nc, h));
             }
         }
-        b.Looked += done.Count; MsSearch+=_sw.Elapsed.TotalMilliseconds;
+        b.Looked += done.Count;
         if (found < 0 && tail == null) return false;
         if (found < 0) found = tailFrom; else tail = null;
         var way = new List<int>();

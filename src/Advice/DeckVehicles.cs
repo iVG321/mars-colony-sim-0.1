@@ -46,6 +46,9 @@ public static partial class Deck
             var other = s.Vehicles.FirstOrDefault(x => x.Radar > 0);
             state.Add(new DeckRow("Surveys", other != null ? $"no, take the {other.Name}" : "no, no radar", Tone.Notice, "It has no ground radar, so driving it maps nothing"));
         }
+        if (v.KeepSurvey)
+            state.Add(new DeckRow("By itself", v.Trip == VehicleTrip.Survey ? "surveying" : double.IsInfinity(v.OpenHintM) && v.Docked ? "every hint scanned" : v.ToDarkS <= 0 ? "goes on at first light" : "goes on when it can",
+                v.Trip != VehicleTrip.Survey && double.IsInfinity(v.OpenHintM) && v.Docked ? Tone.Notice : Tone.Good, "Keep surveying is on: by day it goes round the orbital hints one after the other, whenever it has the charge and the daylight to be back in time"));
         if (v.Cabin) state.Add(new DeckRow("In a flare", string.Format(Inv, "{0:0}% gets in", v.CabinFlareShare * 100), Tone.Calm, "The share of a solar flare's dose that reaches the people inside while it drives. The hull is thin: it still heads home"));
         bool night = v.DrivesAtNight;   // the dark does not stop it
         bool battLimit = night || v.ReachBatteryM <= v.ReachDarkM;
@@ -76,6 +79,26 @@ public static partial class Deck
         }
         return new DeckCard(v.Name, v.Radar > 0 ? "Looks for ice as it drives" : v.CargoCapKg > 0 ? "Carries loads to the base" : "Vehicle", Sentence(status), tone, why, "Vehicle", cols);
     }
+
+    /// <summary>What goes by the pointer while a route is drawn: what the line so far costs, and what a click there does.</summary>
+    public static OrderIntent RouteWords(VehicleSnap v, RouteCostSnap? route, int points, bool overBase, bool open)
+    {
+        if (points == 0) return overBase ? new(OrderVerb.Route, "Drag out from here, or click where it should go", true)
+            : open ? new(OrderVerb.Route, "Click: drive here", true) : new(OrderVerb.Route, "Rough ground: it keeps beside it", true) { Warns = true };
+        bool warns = route is { Ok: true } && !(route.BeforeDark && route.KeepsReserve && route.Through);
+        string cost = route is { Ok: true } ? RouteCostWords(route) : "";
+        string does = overBase ? "Click: send it" : !open ? "Rough ground: it keeps beside it" : points <= 2 ? "Double click, or click the base: send it" : "";
+        return new(OrderVerb.Route, cost.Length > 0 && does.Length > 0 ? cost + "\n" + does : cost + does, true) { Warns = warns || !open && !overBase };
+    }
+
+    static string RouteCostWords(RouteCostSnap r)
+        => string.Format(Inv, "{0:0.0} km · {1} · {2:0}% battery left", r.LengthM / 1000, Hours(r.DurationS), Math.Max(0, r.BatteryLeftFrac) * 100)
+            + (!r.Through ? " · NO WAY THROUGH" : !r.KeepsReserve ? " · too far for one charge" : !r.BeforeDark ? " · NOT back by dark" : "");
+
+    /// <summary>The toast when a route or a survey is sent.</summary>
+    public static string RouteSent(VehicleSnap v, RouteCostSnap? route, bool survey)
+        => $"{v.Name}: {(survey ? "off to survey the nearest orbital hint" : v.Radar > 0 ? "survey route sent" : "route sent")}"
+            + (route is { Ok: true } ? " · " + RouteCostWords(route) : "") + (v.HasSeat && !v.Aboard ? " · a driver walks out" : "");
 
     static string Hours(double seconds)
     {

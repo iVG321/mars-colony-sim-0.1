@@ -193,7 +193,7 @@ public sealed class ColonyHost
     /// <summary>The route card: what a drawn route would cost vehicleId from where it stands now (length, time, battery left, back before dark).</summary>
     public RouteCostSnap RouteCost(string vehicleId, IReadOnlyList<(double X, double Y)> points) => RouteCost(Data, World, Snapshot(), vehicleId, points);
 
-    /// <summary>The survey loop HALE-9's samples button sends vehicleId on (the view draws it on the route tool first): three points round the
+    /// <summary>The survey loop HALE-9's samples button and the Survey button send vehicleId on: three points round the
     /// nearest orbital hint not yet settled, within hints.json survey_reach_share of the vehicle's reach now. Null: none in reach. Off the
     /// sim tick, a pure function of a snapshot, the map and data.</summary>
     public static List<(double X, double Y)>? SurveyLoop(GameData data, WorldMap world, ColonySnapshot s, string vehicleId)
@@ -203,6 +203,16 @@ public sealed class ColonyHost
         var found = new HashSet<int>(fog.Found.Select(f => f.Index));
         return world.Scout.SurveyLoop(fog.Surveyed, fog.Radar, found, v.X, v.Y, Math.Min(v.ReachBatteryM, v.ReachDarkM) * h.SurveyReachShare, h.SurveyDoneShare, h.SurveyRadarDoneShare);
     }
+
+    /// <summary>The Survey button: the loop vehicleId would go round now and what it would cost, or null with none in reach. For a worker thread: it plans the drive.</summary>
+    public static (List<(double X, double Y)> Loop, RouteCostSnap Cost)? Survey(GameData data, WorldMap world, ColonySnapshot s, string vehicleId)
+        => SurveyLoop(data, world, s, vehicleId) is { } loop ? (loop, RouteCost(data, world, s, vehicleId, loop)) : null;
+
+    /// <summary>Where vehicleId can drive, for the route tool's line: ground open to it at (x, y), or rocks, a rim, a slope or a building. For a worker thread
+    /// the first time for a layout (it makes the driving map); the answer itself is one look in a grid.</summary>
+    public static Func<double, double, bool>? CanDrive(GameData data, WorldMap world, ColonySnapshot s, string vehicleId)
+        => s.Vehicles.FirstOrDefault(x => x.Id == vehicleId) is { } v && data.Vehicles.TryGetValue(v.Kind, out var def)
+            && RouteMap(data, world, s, def.Drive.Need("max_slope_deg")) is var map ? (x, y) => map.CoarseOpen(map.CoarseCell(x, y)) : null;
 
     /// <summary>Why no survey loop is on offer: what is left out there and what else brings samples, so the words agree with the map's hints.</summary>
     public static string NoSurveyWords(GameData data, WorldMap world, ColonySnapshot s, string vehicleId)
@@ -226,7 +236,11 @@ public sealed class ColonyHost
     {
         var vs = s.Vehicles.FirstOrDefault(x => x.Id == vehicleId);
         if (vs == null || !data.Vehicles.TryGetValue(vs.Kind, out var def)) return RouteCostSnap.None;
-        double slope = def.Drive.Need("max_slope_deg");
+        return Colony.RouteCost(data, LandOf(s, world), s, vehicleId, points, RouteMap(data, world, s, def.Drive.Need("max_slope_deg")));
+    }
+
+    static DriveMap RouteMap(GameData data, WorldMap world, ColonySnapshot s, double slope)
+    {
         DriveMap map;
         lock (_routeMaps)
         {
@@ -239,7 +253,7 @@ public sealed class ColonyHost
                 _routeMaps[key] = map = Colony.DriveMapFor(data, LandOf(s, world), s, slope, before);
             }
         }
-        return Colony.RouteCost(data, LandOf(s, world), s, vehicleId, points, map);
+        return map;
     }
     static readonly Dictionary<(int, double), DriveMap> _routeMaps = new();
     static WorldMap? _routeMapsWorld;

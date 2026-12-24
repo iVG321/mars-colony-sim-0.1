@@ -95,6 +95,8 @@ public sealed record VehicleSnap(string Id, string Kind, string Name, double X, 
     public double Radar { get; init; }
     /// <summary>At home with a radar: how far it would have to reach for the nearest orbital hint nobody has settled (m), infinity with none left.</summary>
     public double OpenHintM { get; init; } = double.PositiveInfinity;
+    /// <summary>It goes on surveying by itself (the plan's standing order).</summary>
+    public bool KeepSurvey { get; init; }
     public double[] Route { get; init; } = Array.Empty<double>();
     public VehicleTrip Trip { get; init; }
     public bool Moving { get; init; }

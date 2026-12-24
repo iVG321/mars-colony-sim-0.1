@@ -4,13 +4,15 @@ using MarsColony.Snapshot;
 namespace MarsColony.Advice;
 
 /// <summary>What a right click with crew selected would do over a target: the order the view sends, and the words by the pointer.</summary>
-public enum OrderVerb : byte { None, GoSpot, Go, Build, Haul, TakeDown, Work, Fix, Rest, Refused }
+public enum OrderVerb : byte { None, GoSpot, Go, Build, Haul, TakeDown, Work, Fix, Rest, Route, Refused }
 
 /// <summary>An order's preview: its verb, the words ("Work at Regolith smelter", "Can't: no kit here or on the pad") and whether it can go.</summary>
 public sealed record OrderIntent(OrderVerb Verb, string Words, bool Ok)
 {
     /// <summary>How many of the picked colonists the order is for (the first ones), 0 for all: a plant with fewer free seats than them.</summary>
     public int Take { get; init; }
+    /// <summary>It can go, but the words are a warning (red).</summary>
+    public bool Warns { get; init; }
 }
 
 public static partial class Deck
