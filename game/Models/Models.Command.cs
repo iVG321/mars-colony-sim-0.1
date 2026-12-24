@@ -22,7 +22,7 @@ public static partial class Models
         if (tier == 1)   // the first base is cut open where the camera looks in, not at waist height (Models.Room.cs)
         {
             p.Box(w - 0.4f, 0.02f, d - 0.4f, 0, 0.012f, 0, ViewStyle.HullFrame);   // under the deck: a building always has a body
-            p.PortWalls(w, d, KitParts.Layers.Roof);   // its hatches and corner posts, with the roof on
+            p.PortWalls(w, d, KitParts.Layers.Roof, corner: 0.5f);   // its hatches, with the roof on
             p.CommandHull(w, d, h, 1);
             p.Cut = FirstBase(p, w, d, h);
             return;
@@ -136,7 +136,7 @@ public static partial class Models
             Piece(() =>
             {
                 Cyl(0.44f, 0.10f, hx, top + 0.05f, 0.35f, f, seg: 20); Cyl(0.36f, 0.14f, hx, top + 0.08f, 0.35f, white, seg: 20); Cyl(0.12f, 0.05f, hx, top + 0.17f, 0.35f, steel, seg: 10); Box(0.40f, 0.03f, 0.04f, hx, top + 0.19f, 0.35f, steel);
-                Lamp(0.07f, hx + 0.58f, top + 0.09f, 0.5f, cmd.Ops);
+                Cyl(0.03f, 0.05f, hx + 0.58f, top + 0.025f, 0.5f, steel, seg: 8); Lamp(0.07f, hx + 0.58f, top + 0.09f, 0.5f, cmd.Ops);
             });
             Piece(() => AirUnit(hx, top, -0.62f, 0.68f));
             Piece(() => Skylight(hx + 1.45f, top, 0.30f, 1.0f, 0.70f));

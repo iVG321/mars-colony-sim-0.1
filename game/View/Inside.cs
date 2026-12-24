@@ -14,7 +14,7 @@ public sealed class Inside
     /// <summary>Reads the file once; version (--inside A) picks another of its versions than the file does, for pictures.</summary>
     public static void Open(string dataDir, string? version = null) => Book ??= new Inside(Path.Combine(dataDir, "inside.json"), version);
 
-    public readonly float RoofHidesM, OpenFrom, OpenAt, SillM, FrameM, TurnsFrom, TurnsTo, TallM, Bounce, Glow, Daylight, Nightlight, Crew;
+    public readonly float RoofHidesM, CeilingFittings, OpenFrom, OpenAt, SillM, FrameM, TurnsFrom, TurnsTo, TallM, Bounce, Glow, Daylight, Nightlight, Crew;
     public readonly Color Lamp;
     /// <summary>By lamp: over the table, over the couch, along the back wall.</summary>
     public readonly float[] Lamps;
@@ -27,6 +27,7 @@ public sealed class Inside
         float F(JsonElement of, string key) => Need(of, key).GetSingle();
         var v = Need(Need(root, "versions"), version ?? Need(root, "version").GetString()!);
         RoofHidesM = F(v, "roof_hides_m");
+        CeilingFittings = F(v, "ceiling_fittings");
         (OpenFrom, OpenAt) = (Mathf.Sin(Mathf.DegToRad(F(v, "open_from_deg"))), Mathf.Sin(Mathf.DegToRad(F(v, "open_at_deg"))));
         SillM = F(root, "sill_m"); FrameM = F(root, "frame_m"); TallM = F(root, "tall_things_m");
         TurnsFrom = F(root, "wall_turns_from"); TurnsTo = F(root, "wall_turns_to");

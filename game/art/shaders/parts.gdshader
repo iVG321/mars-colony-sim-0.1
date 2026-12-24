@@ -51,6 +51,7 @@ const float HULL = 0.0, GEAR = 1.0, LINER = 2.0, THINGS = 3.0, HUNG = 4.0, WHOLE
 uniform vec3 room_half;              // half its length and depth, and how much its corners are cut
 uniform vec2 room_up;                // where its walls end, where its roof is
 uniform float room_hides;
+uniform float room_fittings;         // 0: nothing hangs under the roof, for the roof that would hold it is cut away
 uniform vec2 room_opens;             // sine of the camera's tilt: from here the last of the roof goes, to here
 uniform vec2 room_turns;             // cosine between the way a wall looks and the way to the camera: from here it sinks, to here
 uniform vec3 room_sill;              // the sill, the dark band's width, how high things at a cut wall may stand
@@ -356,6 +357,7 @@ void fragment() {
         section = mpos.y > side_top - 0.025;
     }
     else if (tag.w == FRAME) {
+        if (room_fittings < 0.5) discard;
         // the frame of the roof stays with the walls that stand, and an arm reaches as far as its lamp
         float flat_ = dot(tag.xz, tag.xz);
         if (abs(mpos.x) > room_half.x * (1.0 - smoothstep(room_opens.x, room_opens.y, look.y))) discard;   // from above they would lie across the plan

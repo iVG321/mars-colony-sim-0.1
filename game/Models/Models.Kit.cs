@@ -258,27 +258,28 @@ public static partial class Models
         }
 
         /// <summary>The four sides of a room at waist height, and the round hatch in each that has a way out. They stand inside the hull too, where the hatches and the corner posts show.</summary>
-        public void PortWalls(float w, float d, Layers on, bool sideDoors = true)
+        public void PortWalls(float w, float d, Layers on, bool sideDoors = true, float corner = 0)
         {
             const float t = KitWallT;
             var keep = Layer;
             Layer = on;
-            Face(w, -d / 2 + t / 2, alongX: true, sideDoors);
-            Face(w, d / 2 - t / 2, alongX: true, sideDoors);
-            Face(d - 2 * t, -w / 2 + t / 2, alongX: false);
-            Face(d - 2 * t, w / 2 - t / 2, alongX: false);
+            Face(w, -d / 2 + t / 2, alongX: true, sideDoors, corner);
+            Face(w, d / 2 - t / 2, alongX: true, sideDoors, corner);
+            Face(d - 2 * t, -w / 2 + t / 2, alongX: false, corner: corner);
+            Face(d - 2 * t, w / 2 - t / 2, alongX: false, corner: corner);
             Layer = keep;
         }
 
         /// <summary>A side of a room as it stands with the roof off. Each face of it belongs to one part, or two of them fight over the same pixels: the posts
         /// at both ends of a piece stand proud of all the rest and close it off, and the wall, its cap, stripe and sill run between them, each a
         /// little further out than the last. Nothing goes over the footprint's line, where the room docked there has a wall of its own.</summary>
-        private void Face(float len, float across, bool alongX, bool doorAllowed = true)
+        private void Face(float len, float across, bool alongX, bool doorAllowed = true, float corner = 0)
         {
             var k = ViewStyle.Kit;
             const float t = KitWallT, post = 0.12f;
             bool door = doorAllowed && len > KitDoorM + 0.6f;
             float piece = door ? (len - KitDoorM) / 2 : len, side = Mathf.Sign(across), line = Mathf.Abs(across) + t / 2;
+            if (door) piece -= corner;   // under a hull whose corners are cut, the two ends stop short of them, or they stick out of it
             foreach (float a in door ? new[] { -(KitDoorM + piece) / 2, (KitDoorM + piece) / 2 } : new[] { 0f })
             {
                 float run = piece - 2 * post;

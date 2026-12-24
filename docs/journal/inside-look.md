@@ -62,3 +62,13 @@ to where the racks are now); base tiers 2 and 3 look as before.
 and 3.95 ms a frame; the base filling the screen (16 m) 3.26 ms and 3.90 ms. Draw calls and triangles are the same.
 
 **Runs** (Runner, hint bot): start_4crew and start_tight to sol 300, 0 deaths, ledgers balanced; build check and save check pass.
+
+## Review fixes (24 Dec)
+
+- Zoomed in under B, the lamp arms, roof frame and hanging lamps floated over the open room. B now leaves them out and keeps their light
+  (`ceiling_fittings` in `data/inside.json`; A still draws them, its roof is there to hang them from).
+- The four dark posts at the base's corners (roofs on) are gone: the low walls under the hull stop short of its cut corners. The round hatches stay.
+- The amber lamp on the base's roof got a stem.
+- The two missing `.uid` files are in.
+- Known and left: people walk in straight lines through furniture, as before (6.5% of walking samples in the base inside something, 7.2% on main,
+  rough boxes); a faint dotted light line on one dark cut edge at the airlock end, seen only close up.

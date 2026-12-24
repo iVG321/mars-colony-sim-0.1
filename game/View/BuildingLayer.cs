@@ -588,6 +588,7 @@ public sealed partial class BuildingLayer : Node3D
         m.SetShaderParameter("room_half", new Vector3(room.Half.X, room.Half.Y, room.Chamfer));
         m.SetShaderParameter("room_up", new Vector2(room.KneeY, room.TopY));
         m.SetShaderParameter("room_hides", look.RoofHidesM);
+        m.SetShaderParameter("room_fittings", look.CeilingFittings);
         m.SetShaderParameter("room_opens", new Vector2(look.OpenFrom, look.OpenAt));
         m.SetShaderParameter("room_turns", new Vector2(look.TurnsFrom, look.TurnsTo));
         m.SetShaderParameter("room_sill", new Vector3(look.SillM, look.FrameM, look.TallM));
