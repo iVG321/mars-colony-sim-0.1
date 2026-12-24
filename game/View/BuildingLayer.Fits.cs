@@ -11,6 +11,7 @@ public sealed partial class BuildingLayer
     /// <summary>The material of an upgrade's part; site: while the crew fit it, it goes up like a building does (frame, panels, lamps).</summary>
     internal static ShaderMaterial FitMaterial(ModelPart part, Model model, bool site, bool litRoom)
     {
+        if (part.Bags) return BagsMaterial(site);
         var m = Material(part, site: site ? SiteOf.Of(model, Vector3.Zero) : null);
         return litRoom && part.Layer == PartLayer.Floor ? InLitRoom(m) : m;
     }
@@ -24,6 +25,19 @@ public sealed partial class BuildingLayer
         return InLitRooms[m] = lit;
     }
     static readonly Dictionary<ShaderMaterial, ShaderMaterial> InLitRooms = new();
+
+    static readonly ShaderMaterial?[] s_bags = new ShaderMaterial?[2];
+    static ShaderMaterial BagsMaterial(bool site)
+    {
+        if (s_bags[site ? 1 : 0] is { } made) return made;
+        var m = s_bags[site ? 1 : 0] = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/bags.gdshader") };
+        var look = Inside.Book;
+        m.SetShaderParameter("site", site ? 1f : 0f); m.SetShaderParameter("sill", look.SillM); m.SetShaderParameter("turns", new Vector2(look.TurnsFrom, look.TurnsTo));
+        return m;
+    }
+
+    /// <summary>The bags on the walls stand with the walls: roofs on, or off.</summary>
+    internal static void CutBags(bool cut) { foreach (bool site in new[] { false, true }) BagsMaterial(site).SetShaderParameter("cut", cut ? 1f : 0f); }
 
     /// <summary>Three numbers a building of the snapshot: its lights, its brightness and how short it is of what it asked (as Apply left them).</summary>
     internal void CopyState(ref float[] into, ColonySnapshot s)

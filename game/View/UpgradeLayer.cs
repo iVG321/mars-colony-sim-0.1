@@ -169,6 +169,7 @@ public sealed partial class UpgradeLayer : Node3D
         if (_cut != cutaway)
         {
             _cut = cutaway;
+            BuildingLayer.CutBags(cutaway);
             foreach (var set in _sets.Values)
                 foreach (var (_, node, part) in set.Parts)
                     node.Visible = Shows(part, cutaway && !set.Sealed);
@@ -217,6 +218,7 @@ public sealed partial class UpgradeLayer : Node3D
     /// <summary>One building's upgrades beside its lone model, for a picture (--thumb KIND[!]+UPGRADE+UPGRADE[@built percent]); cut: with its roof off.</summary>
     public static void Lone(Node3D root, string kind, IEnumerable<string> upgrades, GameData data, float built, bool cut)
     {
+        BuildingLayer.CutBags(cut);
         foreach (var id in upgrades)
         {
             var look = LookOf(data.Upgrades[id], kind, data);
