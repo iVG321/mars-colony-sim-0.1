@@ -23,7 +23,7 @@
   "rooms": {
     "_about": "By model name: the rooms that are cut open like the first base; one without an entry keeps its waist-high walls. lamps: two, hung at x (east), z (south) metres from the room's middle, len metres long, how bright (power 0: not there). wall: the strip along the back wall. colour: its light, if not the lamps' above. dust, dust_from_x: how much of the plain comes in on people's boots, and from where along x.",
     "habitat_h1": { "lamps": [ { "x": 0.2, "z": 0, "len": 1.4, "power": 6.0 }, { "x": 3.6, "z": 0, "len": 0.8, "power": 2.6 } ], "wall": 2.4, "dust_from_x": -3.6, "dust": 0.6 },
-    "inflatable": { "lamps": [ { "x": -0.6, "z": -0.3, "len": 0.5, "power": 4.2 }, { "x": 1.2, "z": 1.4, "len": 0.8, "power": 2.6 } ], "wall": 2.6, "dust_from_x": -3.8, "dust": 0.3 },
+    "inflatable": { "lamps": [ { "x": -0.6, "z": -0.3, "len": 0.5, "power": 2.8 }, { "x": 1.2, "z": 1.2, "len": 0.8, "power": 3.2 } ], "wall": 2.6, "dust_from_x": -3.8, "dust": 0.3 },
     "storm_bunker": { "lamps": [ { "x": -1.6, "z": 0, "len": 1.0, "power": 4.6 }, { "x": 1.6, "z": 0, "len": 1.0, "power": 4.6 } ], "wall": 2.0, "colour": [1.0, 0.82, 0.62], "dust_from_x": -3.4, "dust": 0.6 },
     "habitat_vault": { "lamps": [ { "x": -7.0, "z": 0, "len": 9.0, "power": 8.5 }, { "x": 7.0, "z": 0, "len": 9.0, "power": 8.5 } ], "wall": 4.0, "dust_from_x": -13.8, "dust": 0.4 },
     "habitat_gallery": { "lamps": [ { "x": -8.0, "z": 0, "len": 11.0, "power": 12.0 }, { "x": 8.0, "z": 0, "len": 11.0, "power": 12.0 } ], "wall": 5.0, "dust_from_x": -17.0, "dust": 0.4 },

@@ -136,8 +136,8 @@ public static partial class Models
         const float sill = 0.245f;
         foreach (float e in Sides)
         {
-            Low(new Vector3(2 * along - 0.02f, sill, s.Into - 0.02f), new Vector3(0, s.FloorY - KitFloorM + sill / 2, e * (half - s.Into / 2)));
-            Low(new Vector3(s.Into - 0.03f, sill, 2 * (half - s.Into) + 0.02f), new Vector3(e * (along - s.Into / 2), s.FloorY - KitFloorM + sill / 2, 0));
+            Low(new Vector3(2 * along - 0.08f, sill, s.Into - 0.05f), new Vector3(0, s.FloorY - KitFloorM + sill / 2, e * (half - s.Into / 2 - 0.015f)));   // clear of the wall plates outside it
+            Low(new Vector3(s.Into - 0.06f, sill, 2 * (half - s.Into) + 0.02f), new Vector3(e * (along - s.Into / 2 - 0.015f), s.FloorY - KitFloorM + sill / 2, 0));
         }
         void Low(Vector3 size, Vector3 at) => liner.Add((new BoxMesh { Size = size }, turn * new Transform3D(Basis.Identity, at), RoomFrame));
     }
