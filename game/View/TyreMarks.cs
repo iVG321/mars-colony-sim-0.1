@@ -57,6 +57,7 @@ public sealed partial class TyreMarks : Node3D
     readonly MarkRules _rules;
     readonly ShaderMaterial _look;
     readonly Dictionary<string, MeshInstance3D> _pads = new(StringComparer.Ordinal);
+    readonly Dictionary<string, Strips> _laid = new(StringComparer.Ordinal);   // what each pad's mesh was made from
     (int Layout, Land? Land, int Worn) _asked = (-1, null, -1);
     Task<List<(string Id, Strips Strips)>>? _job;
 
@@ -111,13 +112,16 @@ public sealed partial class TyreMarks : Node3D
 
     void Lay(List<(string Id, Strips Strips)> all)
     {
-        foreach (string gone in _pads.Keys.Except(all.Select(a => a.Id)).ToArray()) { _pads[gone].QueueFree(); _pads.Remove(gone); }
+        foreach (string gone in _pads.Keys.Except(all.Select(a => a.Id)).ToArray()) { _pads[gone].QueueFree(); _pads.Remove(gone); _laid.Remove(gone); }
         foreach (var (id, m) in all)
         {
             if (!_pads.TryGetValue(id, out var node))
             {
                 AddChild(_pads[id] = node = new MeshInstance3D { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = _look, VisibilityRangeEnd = _rules.SeenM });
             }
+            // most changes to a colony are nowhere near this pad: its mesh stays, so a big yard of pads costs no hitch
+            if (_laid.TryGetValue(id, out var had) && had.At.AsSpan().SequenceEqual(m.At) && had.Ink.AsSpan().SequenceEqual(m.Ink) && had.Up.AsSpan().SequenceEqual(m.Up)) continue;
+            _laid[id] = m;
             if (m.At.Length == 0) { node.Mesh = null; continue; }
             var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
             arrays[(int)Mesh.ArrayType.Vertex] = m.At; arrays[(int)Mesh.ArrayType.Normal] = m.Up; arrays[(int)Mesh.ArrayType.Tangent] = m.Across;
