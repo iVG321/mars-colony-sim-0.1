@@ -184,7 +184,7 @@ internal sealed class Model
     public readonly int[] LabBench, LabDraw, LabBurn, LabSeats;
     /// <summary>Soil beds (Soil.cs), one per building with a "soil" converter: its building, its beds (m2), what they hold at the start (kg). CSoil: per converter, the beds it
     /// digs into or grows in, -1 none; CDigsIn: it digs compost in. BedsVent: the vent label that stands for the beds, -1 with none.</summary>
-    public readonly int[] SoBuilding, CSoil; public readonly double[] SoAreaM2, SoStartKg; public readonly bool[] CDigsIn; public readonly int BedsVent;
+    public readonly int[] SoBuilding, CSoil; public readonly bool[] CCrop; public readonly double[] SoAreaM2, SoStartKg; public readonly bool[] CDigsIn; public readonly int BedsVent;
     public readonly double SoilRawShare, SoilFullKgM2, SoilScaleKgM2;
     public readonly byte[] CLight; public readonly double[] CLightK; // a crop's light term (Rates.CropLight: 0 none, 1 sunlit, 2 LED fill) and its share of full run per W/m2 of sun
     public readonly double[] GArea, GEff, GDustPerSol, GRatedW, GFadePerYear, GRampS, GLifeYears;
@@ -402,7 +402,7 @@ internal sealed class Model
         int construction = Spine.BandIndex(Spine.BandOf.TryGetValue("construction", out var bc) ? bc : "industry");
         var hsS = new List<int>(); var hsB = new List<int>();
         var plB = new List<int>(); var plJ = new List<double>(); var plW = new List<double>(); var plM = new List<double>(); var plS = new List<double>();
-        var soB = new List<int>(); var soA = new List<double>(); var soK = new List<double>(); var cSoil = new List<int>(); var cDigs = new List<bool>();
+        var soB = new List<int>(); var soA = new List<double>(); var soK = new List<double>(); var cSoil = new List<int>(); var cDigs = new List<bool>(); var cCrop = new List<bool>();
         (SoilRawShare, SoilFullKgM2, SoilScaleKgM2) = (data.Law("soil_raw_share"), data.Law("soil_full_kg_m2"), data.Law("soil_scale_kg_m2"));
         var cPool = new List<int>(); var cKeeps = new List<bool>();
         int groundN = plan.Ground.Length;
@@ -629,7 +629,7 @@ internal sealed class Model
                             cHeat.Add(heatShare);
                             var (lk, lper) = Rates.CropLight(data, part);
                             cLight.Add(lk); cLightK.Add(lper);
-                            cSoil.Add(bed != null && part.Law is ("crop" or Rates.Soil) ? soB.Count - 1 : -1); cDigs.Add(part.Law == Rates.Soil);
+                            cSoil.Add(bed != null && part.Law is ("crop" or Rates.Soil) ? soB.Count - 1 : -1); cDigs.Add(part.Law == Rates.Soil); cCrop.Add(part.Law == "crop");
                             // a lab part counts only on a kind the tech map knows (a dummy stand-in with unlock none runs no lab jobs)
                             cLab.Add(data.Tech.NodeOf(def.Id) >= 0 ? Rates.LabRole(part.Law) : (byte)0);
                             cLink.Add(Rates.LinkRole(part.Law));
@@ -830,7 +830,7 @@ internal sealed class Model
             .Concat(plan.World.Scout.Deposits.Select(d => d.Family == MarsColony.World.Scouting.IcyRegolith && d.WaterFraction > 0 ? d.WaterKg / d.WaterFraction : d.Family == MarsColony.World.Scouting.BuriedGlacier ? d.WaterKg : double.PositiveInfinity)).ToArray();
         GroundPatchCount = plan.Ground.Length;
         PlBuilding = plB.ToArray(); PlFullJ = plJ.ToArray(); PlLossW = plW.ToArray(); PlKgPerM = plM.ToArray(); PlScaleM = plS.ToArray();
-        SoBuilding = soB.ToArray(); SoAreaM2 = soA.ToArray(); SoStartKg = soK.ToArray(); CSoil = cSoil.ToArray(); CDigsIn = cDigs.ToArray(); BedsVent = vents.IndexOf(Rates.Beds);
+        SoBuilding = soB.ToArray(); SoAreaM2 = soA.ToArray(); SoStartKg = soK.ToArray(); CSoil = cSoil.ToArray(); CDigsIn = cDigs.ToArray(); CCrop = cCrop.ToArray(); BedsVent = vents.IndexOf(Rates.Beds);
         CPool = cPool.ToArray(); CKeeps = cKeeps.ToArray(); PlConv = Enumerable.Range(0, CPool.Length).Where(c => CPool[c] >= 0).ToArray();
         BField = bField.ToArray(); BFieldOf = bFieldOf.ToArray();
         HsStore = hsS.ToArray(); HsBuilding = hsB.ToArray();

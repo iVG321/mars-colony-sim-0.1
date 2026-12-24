@@ -279,6 +279,7 @@ public sealed partial class BuildingLayer : Node3D
         var anyCut = new HashSet<string>(StringComparer.Ordinal);
         foreach (var c in s.Cuts)
         {
+            if (c.Spare) continue;
             anyCut.Add(c.BuildingId);
             if (c.Resource == "power") missingW[c.BuildingId] = missingW.GetValueOrDefault(c.BuildingId) + Math.Max(0, c.AskedPerS - c.GotPerS);
         }

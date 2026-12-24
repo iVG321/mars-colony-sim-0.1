@@ -70,7 +70,7 @@ public sealed partial class Colony
             {
                 Held = _posed ? (HeldWhy)_cHeld[c] : HeldWhy.None,
                 HeldResource = _posed && _cHeldNet[c] >= 0 ? m.ResId[m.NetRes[_cHeldNet[c]]] : null,
-                In = ins, Out = outs, Operated = m.COperate[c] is var cop and >= 0 && !LookedAfter(cop),
+                Crop = m.CCrop[c], In = ins, Out = outs, Operated = m.COperate[c] is var cop and >= 0 && !LookedAfter(cop),
             });
         }
         var groundOf = new GroundSnap?[m.BuildingCount];
@@ -235,7 +235,9 @@ public sealed partial class Colony
             var c = _r.Cuts[k];
             if (m.ResKind[m.NetRes[c.Net]] == ResourceKind.Data) continue;   // calls and results wait their turn: LinkSnap tells it
             cuts.Add(new CutSnap(m.BId[c.Owner], m.DPart[c.Demand], m.ResId[m.NetRes[c.Net]], m.Spine.Bands[c.Band],
-                c.Asked / dt, c.Got / dt, Map(c.Reason), Map(c.Cause), c.LimitNet >= 0 ? m.ResId[m.NetRes[c.LimitNet]] : null));
+                c.Asked / dt, c.Got / dt, Map(c.Reason), Map(c.Cause), c.LimitNet >= 0 ? m.ResId[m.NetRes[c.LimitNet]] : null)
+                { Spare = m.DKind[c.Demand] == 0 && m.DConv[c.Demand] is var lamp && m.CCrop[lamp] && m.ConvBand[lamp] > m.BBand[c.Owner]
+                    && m.NetRes[c.LimitNet >= 0 && Map(c.Reason) == CutWhy.InputShort ? c.LimitNet : c.Net] == m.ResPower });
         }
 
         var stores = new List<StoreSnap>();

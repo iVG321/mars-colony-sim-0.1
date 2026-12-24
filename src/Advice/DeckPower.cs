@@ -67,7 +67,7 @@ public static partial class Deck
         double capKwh = s.BatteryCapacityJ / 3.6e6;
         var cutPower = new Dictionary<string, CutSnap>(StringComparer.Ordinal);
         foreach (var c in s.Cuts)
-            if (c.Resource == "power" && !cutPower.ContainsKey(c.BuildingId)) cutPower[c.BuildingId] = c;
+            if (c.Resource == "power" && !c.Spare && !cutPower.ContainsKey(c.BuildingId)) cutPower[c.BuildingId] = c;
         var byId = new Dictionary<string, BuildingSnap>(StringComparer.Ordinal);
         foreach (var b in s.Buildings) byId[b.Id] = b;
         double most = Math.Max(1, s.Buildings.Max(b => b.PowerW));   // the bars are against the hungriest building

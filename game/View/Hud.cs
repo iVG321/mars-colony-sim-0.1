@@ -397,7 +397,7 @@ public sealed partial class Hud : CanvasLayer
     {
         var map = _deck.Map;
         var cut = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var c in s.Cuts) cut.Add(c.BuildingId);
+        foreach (var c in s.Cuts) if (!c.Spare) cut.Add(c.BuildingId);
         Dictionary<string, AirSnap>? air = null;
         if (overlay == "air")
         {
