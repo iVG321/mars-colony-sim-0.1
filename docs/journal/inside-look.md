@@ -22,3 +22,38 @@ Two causes. The round end of the crew quarters had two discs in one plane (Model
 roofs-off walls together. Now a site is open until 95 % (`BuildingLayer.ClosedFrom`: frame, hull and what stands inside, never the cut walls) and
 follows the roofs switch from there on, like a finished building. `--sites-at 0.97` draws every site that far, for pictures.
 Crew quarters and workshop at 50, 90 and 97 %, roofs on and off, 12 to 90 m: no fighting.
+
+(24 Dec, later) The same check found the last few on the first base: the leaf of a closed hatch against the sill, the scrubber rack's foot
+against its posts, two cables where they cross, the yellow edge of the pad under the suits. All gone.
+
+## Step 3: the first base cut open where the camera looks in
+
+Pictures: `docs/shots/inside-look/` (before, A, B, a close-up, sleepers at night, beside the painting; one camera, 1600x900).
+
+**How.** `Models.FirstBase` (Models.Room.cs) makes one mesh of the whole room: a copy of the hull, an inner skin, furniture, lamps. Every vertex
+says which part it belongs to and which way its wall looks (CUSTOM0). The ROOM variant of parts.gdshader throws away what stands between the
+camera and the room, by the camera's direction in the building's own frame, so any turn of the building or the camera works and nothing pops:
+a wall sinks to its sill while it comes to face us. Cut edges are drawn as a dark band. With the roofs on the old parts are drawn as before.
+The hull still throws its whole shadow, so no sun falls in; the light is the room's own: three lamps whose shadows are baked once into a small
+3D texture, eight small spots, a little day through the windows. It dims with the building's power. People inside are lit by the same lamps
+(crew.gdshader: the whole part of their own number is the light of their room).
+
+**Settings**: `data/inside.json` (described in data/FORMAT.md). `version` is A or B; `--inside A` shows the other one for a picture.
+
+**What I chose, for Ivo to change**
+- B is the one finished and switched on. A (the whole roof stays) hides the galley, the racks and both cabins at the default camera: one sees
+  the table and the couch, and sleepers never.
+- B has no roof rim over the walls that are cut: it lay across the view and looked like it floated.
+- The second water rack is a low brine still by the airlock. As a tall rack it hid the table.
+- Two double bunks as cabins, four seats at the table, one at the desk; the couch seats two more, for the looks of it as well as the sim's.
+- With the power off at night a faint blue light stays, or one could not find the people.
+
+**Roofs on**: compared pixel by pixel with main. The one change is that the thin dark line round the hull at waist height is gone; it was the low
+inside walls fighting with the hull. The four dark corner posts that stick out of the hull's corners were there before and are still there. They
+look like a mistake; taking `p.PortWalls` out of `CommandHub` removes them, but the round hatches go with it.
+
+**Checked**: camera all round in 20 degree steps and tilts from 15 degrees to straight down; a base turned by 345 degrees with passages docked;
+power off by day and night; clicking people at the table, from behind and asleep in the bunks; `--upgrades all` (the still and the beds moved
+to where the racks are now); base tiers 2 and 3 look as before.
+
+**Left**: the other rooms still have their waist-high walls. The method is not tied to the base: a room needs a function like `FirstBase`.
