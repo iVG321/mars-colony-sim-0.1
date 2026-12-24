@@ -35,7 +35,23 @@ public static partial class Deck
             else if (Unlock(at, at.Place(name, "", Tone.Notice, kind, "goals")) is { Press: { } p } step && p.StartsWith("place:", StringComparison.Ordinal) && data.Tech.NodeOf(p[6..]) is var k and >= 0)
                 Add(new TechPick(data.Tech.Nodes[k].Id, $"It is on the way to the {KindWord(data, kind)}", $"Place {at.Name(p[6..]).ToLowerInvariant()}", p, false, kind));
         }
+        // nothing for the lab in that: the research a lead waits for further down, so the bench does not stand empty while the crew builds the rest
+        if (!picks.Any(p => p.Research) && OnTheWay(at, t) is { } way)
+        {
+            if (picks.Count >= PicksMost) picks.RemoveAt(picks.Count - 1);
+            picks.Add(way);
+        }
         return picks;
+    }
+
+    /// <summary>The first dark box right under a lead that the lab can take now, or null.</summary>
+    static TechPick? OnTheWay(Look at, TechSnap t)
+    {
+        foreach (var kind in at.Data.Hints.UnlockLeads)
+            if (t.Locks.TryGetValue(kind, out var lk) && !lk.NeedsResearch && LeadDue(at, kind)
+                && lk.DarkParents.Select(t.Node).FirstOrDefault(n => n != null && LabTag(n, t) > 0 && HasUse(at, n)) is { } n)
+                return LabPick(at, t, n, $"It is on the way to the {KindWord(at.Data, kind)}", kind);
+        return null;
     }
 
     /// <summary>Research as a pick: start it, fetch the samples it lacks, or what it waits for.</summary>

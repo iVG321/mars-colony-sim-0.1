@@ -4,7 +4,7 @@ namespace MarsColony.Data;
 
 /// <summary>A small machine a bigger one outgrows (data/salvage.json outgrown.rows): what the big one must make so much more of, how many other
 /// machines of that work stay, and HALE-9's line.</summary>
-public sealed record OutgrownRow(IReadOnlyList<string> Old, IReadOnlyList<string> Makes, int Keep, string Hale);
+public sealed record OutgrownRow(IReadOnlyList<string> Old, IReadOnlyList<string> Makes, int Keep, string Hale, string? From = null);
 
 /// <summary>What comes back from a building taken apart (kg by resource, its kit among them when that is kept), and what is junk.</summary>
 public sealed record Dismantled(IReadOnlyDictionary<string, double> Back, double JunkKg)
@@ -95,7 +95,8 @@ public sealed class SalvageDef
             Gone = Names(r.GetProperty("gone"), "value").Select(x => resources.ContainsKey(x) ? x : throw Bad($"gone: '{x}' is not a resource")).ToHashSet(StringComparer.Ordinal),
             OutgrownTimes = Num(og, "times"), OutgrownFromKg = Num(og, "from_kg"), HomesHale = og.GetProperty("homes_hale").GetString()!,
             Outgrown = og.GetProperty("rows").EnumerateArray().Select(x => new OutgrownRow(Names(x, "old").Select(Kind).ToList(),
-                Names(x, "makes").Select(m => resources.ContainsKey(m) ? m : throw Bad($"outgrown: '{m}' is not a resource")).ToList(), x.GetProperty("keep").GetInt32(), x.GetProperty("hale").GetString()!)).ToList(),
+                Names(x, "makes").Select(m => resources.ContainsKey(m) ? m : throw Bad($"outgrown: '{m}' is not a resource")).ToList(), x.GetProperty("keep").GetInt32(), x.GetProperty("hale").GetString()!,
+                x.TryGetProperty("from", out var fr) ? resources.ContainsKey(fr.GetString()!) ? fr.GetString() : throw Bad($"outgrown: '{fr.GetString()}' is not a resource") : null)).ToList(),
         };
     }
 }
