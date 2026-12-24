@@ -1227,6 +1227,12 @@ internal sealed class Model
     }
 
     NavMap? _nav, _navBefore;
+    /// <summary>Where people stand round building b to work on it (Data/StandRing.cs): made the first time somebody goes there. A pure function of the
+    /// layout, so it does not matter which thread makes it.</summary>
+    public StandRing Ring(int b) => _rings[b] ??= new StandRing(BBox[b], BBox, Data.Crew.Need("stand_out_m"), Data.Crew.Need("stand_clear_m"), Land.WalkBlocked);
+    StandRing?[] _rings => LazyInitializer.EnsureInitialized(ref _ringsMade, () => new StandRing?[BBox.Length]);
+    StandRing?[]? _ringsMade;
+
     /// <summary>Walking routes on this layout (made on first use, shared by every copy that shares the model).</summary>
     public NavMap Nav => LazyInitializer.EnsureInitialized(ref _nav, () => { var n = new NavMap(this, _navBefore); _navBefore = null; return n; });
     /// <summary>A relayout: the sites whose footprints did not change keep their walking grids and fields from the model before.</summary>

@@ -37,7 +37,8 @@ public partial class GameSession : Node3D
     public event Action<string>? Said;
 
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-    static readonly double[] Ladder = { 0, 1, 3, 6, 10 };
+    /// <summary>The speeds by key: 0 stands still, the rest are data/clock.json's.</summary>
+    public static double[] Ladder { get; private set; } = { 0, 1, 1, 1, 1 };
     const double HudEveryS = 0.25;         // the console's words refresh this often (the clock every snapshot)
 
     readonly ColonyHost _host;
@@ -208,6 +209,7 @@ public partial class GameSession : Node3D
         var args = _args;
         var host = _host;
         _data = host.Data;
+        Ladder = _data.Clock.Speeds.Prepend(0).ToArray();
         // --tick-rate R: ticks a second at 1x, for pictures on a slow machine: things move and raise dust, the light stays where it was
         _live = new LiveColony(host, args.TryGetValue("tick-rate", out var tr1) ? double.Parse(tr1, Inv) : null, autosavePath: _autosavePath);
         if (args.TryGetValue("place", out var places))
@@ -260,7 +262,7 @@ public partial class GameSession : Node3D
         _rect = Bounds(s);
         _world = new WorldLayer { LatitudeDeg = (float)_data.Law("latitude"), Posed = _backdrop ? MenuSun : null };
         AddChild(_world);
-        OnLand.Clear(); CrewLayer.Clear(); Rooms.Clear();
+        OnLand.Clear(); CrewLayer.Clear(); Rooms.Clear(); Stands.Clear();
         OnLand.Take(s, _host.World);
         AddChild(_devils);
         _devils.Build(_host.World, _data.Clock.GameSPerRealS);
@@ -954,7 +956,7 @@ public partial class GameSession : Node3D
         var (s, now) = _live.Now;   // the snapshot and its clock read together: one frame never pairs one snapshot's walks with another's time
         double pace = _live.Pace;   // the picked speed, and more in the small hours
         // the legs' drawn stride changes once, half way through the ease: following the pace through it would jump every walker's legs at each step of it
-        if (pace > 0) CrewLayer.SetSpeed((int)Math.Round(_live.Speed * (_live.Night > (1 + _data.Clock.NightTimes) / 2 ? _data.Clock.NightTimes : 1)));
+        if (pace > 0) CrewLayer.SetSpeed(_live.Speed * (_live.Night > (1 + _data.Clock.NightTimes) / 2 ? _data.Clock.NightTimes : 1));
         _hud.Pace(pace, _live.Night, _live.NightHeld);
         if (!ReferenceEquals(s, _shown))
         {
@@ -1170,7 +1172,7 @@ public partial class GameSession : Node3D
     }
 
     /// <summary>Auto-slow (a setting, on by default, the old game's rule): a warning or critical row in Needs you that was not
-    /// there before drops 6x and 10x to 1x, and 3x in the small hours, when it runs as fast. Rows are known by their building, or their strip cell and tone.</summary>
+    /// there before drops the two fast speeds to 1x, and the second in the small hours, when it runs as fast. Rows are known by their building, or their strip cell and tone.</summary>
     void AutoSlow(IReadOnlyList<Need> needs)
     {
         var now = new HashSet<string>(StringComparer.Ordinal);

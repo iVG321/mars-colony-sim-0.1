@@ -36,7 +36,7 @@ public sealed partial class Colony
     ulong _crewRng;
 
     // ---- numbers (from crew.json)
-    [NotSaved] double _walkSpeed, _rethinkS, _insideStayS, _choreShare, _choreS, _tendShare, _loadS, _bunkGridSeats;
+    [NotSaved] double _walkSpeed, _rethinkS, _insideStayS, _choreShare, _choreS, _tendShare, _loadS, _bunkGridSeats, _standOutM, _standApartM;
 
     void InitWalk(CrewDef crew)
     {
@@ -48,6 +48,7 @@ public sealed partial class Colony
         _tendShare = crew.Need("tend_share");
         _loadS = crew.Need("crate_load_min") * 60;
         _bunkGridSeats = crew.Need("bunk_grid_seats");
+        _standOutM = crew.Need("stand_out_m"); _standApartM = crew.Need("stand_apart_m");
         _cPhase = new byte[n]; _cAt = new int[n]; _cGoal = new int[n]; _cOut = new bool[n];
         _cX0 = new double[n]; _cY0 = new double[n]; _cT0 = new double[n]; _cX1 = new double[n]; _cY1 = new double[n]; _cT1 = new double[n];
         _cNext = new double[n]; _cStay = new double[n]; _cTicket = new long[n];
@@ -80,7 +81,7 @@ public sealed partial class Colony
         _lockDone = (long[])o._lockDone.Clone();
         _cVia = (double[])o._cVia.Clone(); _cViaN = (byte[])o._cViaN.Clone();
         _crewRng = o._crewRng;
-        _walkSpeed = o._walkSpeed; _rethinkS = o._rethinkS; _insideStayS = o._insideStayS; _choreShare = o._choreShare; _choreS = o._choreS; _tendShare = o._tendShare; _loadS = o._loadS; _bunkGridSeats = o._bunkGridSeats;
+        _walkSpeed = o._walkSpeed; _rethinkS = o._rethinkS; _insideStayS = o._insideStayS; _choreShare = o._choreShare; _choreS = o._choreS; _tendShare = o._tendShare; _loadS = o._loadS; _bunkGridSeats = o._bunkGridSeats; _standOutM = o._standOutM; _standApartM = o._standApartM;
     }
 
     /// <summary>The apply phase's last step: every colonist whose think time has come thinks, at that time, in index order.</summary>
@@ -604,12 +605,29 @@ public sealed partial class Colony
             if (d2 < near) { near = d2; a = m.SiteLockList[k]; }
         }
         if (a >= 0) { var o = Spot(i, m.ABuilding[a], true, slotAs >= 0 ? slotAs : -1); ox = o.X; oy = o.Y; }
+        if (m.BDef[b].WorkSide is var ws && ws != (0, 0)) // people work on this one from a side of its own
+        {
+            var (sx, sy) = Placement.Turn(ws.X * (hx + hy), ws.Y * (hx + hy), m.BRot[b]);
+            (ox, oy) = (bx + sx, by + sy);
+        }
         var (lx, ly) = box.Local(ox, oy);
         double ex = Math.Clamp(lx, -hx, hx), ey = Math.Clamp(ly, -hy, hy);
-        double spread = ((slot % 5) - 2) * 0.6;
-        if (Math.Abs(ex / Math.Max(hx, 1e-9)) >= Math.Abs(ey / Math.Max(hy, 1e-9)))
-            return box.World(Math.Sign(ex == 0 ? 1 : ex) * (hx + 0.8), Math.Clamp(ey + spread, -hy, hy));
-        return box.World(Math.Clamp(ex + spread, -hx, hx), Math.Sign(ey == 0 ? -1 : ey) * (hy + 0.8));
+        double spread = ((slot % 5) - 2) * 0.6, step = _standOutM;
+        var (wx, wy) = Math.Abs(ex / Math.Max(hx, 1e-9)) >= Math.Abs(ey / Math.Max(hy, 1e-9))
+            ? box.World(Math.Sign(ex == 0 ? 1 : ex) * (hx + step), Math.Clamp(ey + spread, -hy, hy))
+            : box.World(Math.Clamp(ex + spread, -hx, hx), Math.Sign(ey == 0 ? -1 : ey) * (hy + step));
+        // another building stands there (a room docked on, the next panel of the row): the nearest open ground round it
+        var ring = m.Ring(b);
+        double s = ring.Of(wx, wy);
+        if (ring.Open(s) && ring.Off(wx, wy) < step) return (wx, wy);
+        double free = ring.OpenNear(s);
+        if (double.IsNaN(free)) return (wx, wy);
+        double aside = (slot % 5 - 2) * _standApartM;   // SeedSlot's is 0
+        for (double way = Math.Abs(aside); way > 0; way -= _standApartM)   // to either side of it, as far as that is open
+            foreach (double go in new[] { Math.Sign(aside) * way, -Math.Sign(aside) * way })
+                if (ring.Open(free + go) && Math.Abs(ring.Way(free, free + go) - go) < 1e-6) { free += go; way = 0; break; }
+        var at = ring.At(free);
+        return (at.X, at.Y);
     }
 
     /// <summary>SplitMix64: the colonists' own stream.</summary>

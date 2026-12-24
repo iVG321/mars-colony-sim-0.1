@@ -7,6 +7,7 @@
     "walk":        { "from": "Walk_Loop", "walk": true, "mix": { "with": "Jog_Fwd_Loop", "share": 0.35 } },
     "stroll":      { "from": "Walk_Loop", "walk": true },
     "carry":       { "from": "Walk_Carry_Loop", "walk": true, "mix": { "with": "Jog_Fwd_Loop", "share": 0.4, "legs_only": true } },
+    "carry_fast":  { "from": "Walk_Carry_Loop", "walk": true, "mix": { "with": "Jog_Fwd_Loop", "share": 0.9, "legs_only": true } },
     "hold":        { "from": "Walk_Carry_Loop", "still": 0.5, "legs": "Idle_Loop" },
 
     "stand":       { "from": "Idle_Loop", "rate": 0.8, "look": true },
@@ -52,15 +53,32 @@
   "fade_s": 0.28,
   "_closer": "The library stands with its legs apart; every standing clip has each leg this many degrees further in (a clip can say its own).",
   "closer_deg": 8,
-  "_walks": "How they get about, the first line that fits. step_m: a step's length, so also how often they step at the pace the game shows (crew.json walk_speed_m_s, 3.6 m of screen a second at 1x); near the clip's own (--clips prints it), or the feet slide. rise_m: how far they float up between two steps, on top of the clip (a third of a gravity).",
+  "_walks": "How they get about, the first line that fits. step_m: a step's length, so also how often they step at the pace the game shows (crew.json walk_speed_m_s, 3.6 m of screen a second at 1x); near the clip's own (--clips prints it), or the feet slide. rise_m: how far they float up between two steps, on top of the clip (a third of a gravity). A step longer than the clip's own is spent in the air: the foot on the ground still goes back under them as fast as they go forward. fast: the same from fast_from times 1x on (the small hours' own speed-up counts), where they cover twice the ground a second: longer steps instead of quicker ones.",
+  "fast_from": 2,
   "walks": [
-    { "outside": true,  "carrying": true, "clip": "carry", "step_m": 1.35, "rise_m": 0.05 },
-    { "outside": true,  "clip": "lope", "step_m": 2.2, "rise_m": 0.13 },
-    { "carrying": true, "clip": "carry", "step_m": 1.3, "rise_m": 0 },
-    { "clip": "walk", "step_m": 1.4, "rise_m": 0 }
+    { "outside": true,  "carrying": true, "clip": "carry", "step_m": 1.35, "rise_m": 0.05,
+      "fast": { "clip": "carry_fast", "step_m": 3.0, "rise_m": 0.12 } },
+    { "outside": true,  "clip": "lope", "step_m": 2.2, "rise_m": 0.13,
+      "fast": { "clip": "lope", "step_m": 3.9, "rise_m": 0.24 } },
+    { "carrying": true, "clip": "carry", "step_m": 1.3, "rise_m": 0,
+      "fast": { "clip": "carry_fast", "step_m": 2.6, "rise_m": 0.06 } },
+    { "clip": "walk", "step_m": 1.4, "rise_m": 0,
+      "fast": { "clip": "lope", "step_m": 2.9, "rise_m": 0.09 } }
   ],
   "_stroll": "The few metres in a room to their own chair or bed (CrewLayer), at a stroll.",
   "stroll": { "clip": "stroll", "step_m": 0.6, "rise_m": 0 },
+
+  "_careful": "Down from a suitport's ring and back up to it (LockLayer).",
+  "careful": { "clip": "stroll", "step_m": 0.6, "rise_m": 0 },
+
+  "_places": "Where they stand (Stands.cs; how far from a wall and from each other is crew.json's stand_ lines). pace_spread: how much quicker or slower than the clip one person works than the next (0.12: 12% either way), so no two move as one; walks go by the ground covered. inside_from: from how far built a room is finished from inside (its walls are closed by 0.95). in_sight_m: how much further along a site a builder goes to be where the camera sees them as a game starts.",
+  "pace_spread": 0.12,
+  "_together": "People who set off together and go the same way do not walk inside each other: each holds back by a length of their own, up to behind_m, and keeps to a side of the way, up to lane_m off its middle (less than the clearance a walk keeps, crew.json nav_body_m). They fall back over together_m and make it up before the end, so they arrive when the sim says.",
+  "behind_m": 2.6,
+  "lane_m": 0.3,
+  "together_m": 7,
+  "inside_from": 0.95,
+  "in_sight_m": 14,
 
   "_acts": "What they do where they are, the first line that fits: doing (Snapshot CrewDoing), seated, spot (their place in the room, IndoorSpot), outside, at (the building's kind), carrying. do: one after another, drawn by weight, never the same twice running if there is another. s: how long it lasts, drawn between the two (a clip played once lasts as long as it is). fade_s: how slowly it comes in.",
   "acts": [

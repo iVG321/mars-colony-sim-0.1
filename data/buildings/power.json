@@ -5,6 +5,8 @@
       "footprint": [2, 5],
       "clearance": { "all": 4, "rooms": 20, "row": { "group": "solar", "side": 0.5, "end": 3 } },
       "ports": ["power"],
+      "work_side": "s",
+      "work_note": "Its low edge: whoever wipes or builds it reaches the glass from there, and stands in the open instead of behind it",
       "build_cost": { "kit_kg": 30, "crates": 1, "crew_hours": 1, "crew": 1, "power_kw": 0 },
       "build_note": "Kit 30 kg per 10 m2 tile (old devices.json solar_tile mass, placeholder); 1 crew-hour to carry it out and clip it down (old scenario build.solar_tile build_time, placeholder). Tiles stand half a metre apart in a row, rows 3 m apart to walk between and clean them (lever)",
       "menu": "power",

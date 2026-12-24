@@ -11,6 +11,8 @@ public sealed partial class WorldTag : Node3D
     public bool Stem;
     /// <summary>A small plate lying on the thing itself, with a dot of its colour (the dot alone when crowded): a quiet word where nothing is wrong.</summary>
     public bool Chip;
+    /// <summary>This many small figures after the words: who is at work there.</summary>
+    public int People;
     internal static readonly List<WorldTag> All = new();
     public override void _EnterTree() => All.Add(this);
     public override void _ExitTree() => All.Remove(this);
@@ -27,13 +29,14 @@ public sealed partial class WorldText : CanvasLayer
     const float DotPx = 5;        // a chip with no room for its words: its dot and a dark rim (radius)
     const int OutlinePx = 5;
     const float GapPx = 2;
+    const float FigurePx = 10;    // a figure's room after the words
 
     static readonly StyleBoxFlat ChipPlate = new() { BgColor = new Color(0.055f, 0.07f, 0.085f, 0.66f), CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8, CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8 };
 
     readonly Control _sheet = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     readonly List<WorldTag> _shown = new();
     readonly List<Rect2> _taken = new();
-    readonly List<(string Text, Color Colour, Rect2 Box, Vector2? Foot, bool Chip)> _placed = new();
+    readonly List<(string Text, Color Colour, Rect2 Box, Vector2? Foot, bool Chip, int People)> _placed = new();
 
     public WorldText()
     {
@@ -65,7 +68,7 @@ public sealed partial class WorldText : CanvasLayer
                 var at = cam.UnprojectPosition(t.GlobalPosition);
                 var size = MetalPaint.Face.GetMultilineStringSize(t.Text, HorizontalAlignment.Left, -1, t.Chip ? ChipPx : FontPx);
                 var box = new Rect2(at.X - size.X / 2, at.Y - size.Y, size.X, size.Y);
-                if (t.Stem) box = new Rect2(box.Position.X - 7, box.Position.Y - 16, box.Size.X + 14, box.Size.Y + 4);
+                if (t.Stem) box = new Rect2(box.Position.X - 7, box.Position.Y - 16, box.Size.X + 14 + (t.People > 0 ? t.People * FigurePx + 4 : 0), box.Size.Y + 4);
                 if (t.Chip) box = new Rect2(at.X - (size.X + ChipDotPx + 10) / 2, at.Y - size.Y / 2 - 1, size.X + ChipDotPx + 10, size.Y + 2);
                 if (!screen.Intersects(box)) continue;
                 string text = t.Text;
@@ -81,11 +84,14 @@ public sealed partial class WorldText : CanvasLayer
                     i = -1;   // the new spot may touch an earlier one
                 }
                 _taken.Add(box);
-                _placed.Add((text, t.Modulate, box, t.Stem ? at : null, t.Chip));
+                _placed.Add((text, t.Modulate, box, t.Stem ? at : null, t.Chip, t.People));
             }
         }
         _sheet.QueueRedraw();
     }
+
+    readonly Dictionary<Color, StyleBoxFlat> _bodies = new();
+    StyleBoxFlat Body(Color c) => _bodies.TryGetValue(c, out var b) ? b : _bodies[c] = new StyleBoxFlat { BgColor = c, CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3 };
 
     bool Covers(Rect2 box)
     {
@@ -96,9 +102,9 @@ public sealed partial class WorldText : CanvasLayer
     void Paint()
     {
         var ink = new Color(0, 0, 0, 0.85f);
-        foreach (var (_, colour, box, foot, _) in _placed)
+        foreach (var (_, colour, box, foot, _, _) in _placed)
             if (foot is { } ft) _sheet.DrawLine(new Vector2(ft.X, box.End.Y), ft, colour with { A = 0.6f }, 1.5f);
-        foreach (var (text, colour, box, foot, chip) in _placed)
+        foreach (var (text, colour, box, foot, chip, people) in _placed)
         {
             if (chip && text.Length == 0)
             {
@@ -118,6 +124,13 @@ public sealed partial class WorldText : CanvasLayer
                 _sheet.DrawRect(box, new Color(0.055f, 0.07f, 0.085f, 0.82f));
                 _sheet.DrawRect(new Rect2(box.Position.X, box.Position.Y, 3, box.Size.Y), colour);
                 MetalPaint.Text(_sheet, MetalPaint.Face, box.Position + new Vector2(8, MetalPaint.Face.GetAscent(FontPx) + 2), text, FontPx, colour);
+                for (int k = 0; k < people; k++)
+                {
+                    // a head and shoulders, in the ink of the words
+                    var at = new Vector2(box.End.X - 3 - (people - k - 0.5f) * FigurePx, box.GetCenter().Y);
+                    _sheet.DrawCircle(at + new Vector2(0, -4), 2.6f, colour, antialiased: true);
+                    _sheet.DrawStyleBox(Body(colour), new Rect2(at + new Vector2(-3.7f, -0.6f), 7.4f, 6.6f));
+                }
                 continue;
             }
             var baseline = box.Position + new Vector2(0, MetalPaint.Face.GetAscent(FontPx));

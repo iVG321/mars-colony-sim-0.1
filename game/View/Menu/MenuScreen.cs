@@ -295,7 +295,7 @@ public sealed partial class MenuScreen : CanvasLayer
             Refresh();
         }, "The size of the console, the strip and the menus");
         slow = Button("", () => { GameSettings.SetAutoSlow(!GameSettings.AutoSlow); Refresh(); },
-            "On: a new warning or critical row in Needs you drops 6x and 10x to 1x, and 3x at night");
+            "On: a new warning or critical row in Needs you drops 5x and 10x to 1x, and 2x at night");
         lessons = Button("", () => { GameSettings.SetLessons(!GameSettings.Lessons); Refresh(); },
             "On: HALE-9 explains the first things in a new game, one at a time, from the first one again");
         volume = Button("", ShowSound, "How loud: the world, HALE-9's signals, the console");

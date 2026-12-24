@@ -126,11 +126,12 @@ public sealed partial class CrateLayer : Node3D
         if (n <= 0) return;
         int per = Math.Max(1, (int)((2 * b.Box.Hx) / Pitch));
         n = Math.Min(n, per * 2 * MaxPerStack);
+        double off = b.Box.Hy + 1.8 + Stands.FurtherSouth(b);   // the builders work between them and the wall
         for (int k = 0; k < n; k++)
         {
             int layer = k / (per * 2), cell = k % (per * 2), r = cell / per, col = cell % per;
             float x = (float)(-(per - 1) * Pitch / 2 + col * Pitch);
-            float z = (float)(b.Box.Hy + 1.8 + r * Pitch);   // the builders work between them and the wall
+            float z = (float)(off + r * Pitch);
             var (px, py) = b.Box.World(x, -z);
             _at.Add(new Transform3D(new Basis(Vector3.Up, (float)Math.Atan2(-b.Box.S, b.Box.C)), new Vector3((float)px, OnLand.At(px, py) + layer * 0.76f, (float)-py)));
         }
