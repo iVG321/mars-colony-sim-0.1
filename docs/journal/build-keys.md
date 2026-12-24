@@ -17,3 +17,10 @@ Ivo: "Can you keep the flat rectangular rubber button look from the original mor
 
 ## Looking at it
 - `--write-movie DIR/f.png --fixed-fps 60` saves every frame and the sound; `gap:N` in a --press script puts N frames between steps (fast clicks).
+
+## One height (Ivo, 24 Dec)
+"Make sure the height of the bottom strip doesn't jump up and down between buttons like it does now."
+- `DeckBody.HighFor(width)` is the only thing that sets the height: the tabs, the build groups and the kits a normal start has on its pad (`BuildMenu.StartKits`), nothing that is on screen. 283 px at 1280x720, 327 at 1600x900, 287 at 1920x1080 (Build was 318, 331 and 286).
+- Everything longer scrolls: `ScrollBox` round what is laid out whole (columns, Power, the shop's list of ships, the build detail), `DeckBar` beside what counts rows (Jobs, Workers, Earth, build cards). Wheel, drag or a click on the track.
+- Build cards take the tallest size that fits, so few kinds get bigger pictures instead of an empty strip.
+- While placing, the console stays as high as it is; it used to shrink.

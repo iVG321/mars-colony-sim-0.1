@@ -29,8 +29,6 @@ public sealed partial class ConsoleDeck : Control
     Vector2 _laidFor;
 
     public float DeckH { get; private set; } = 182;
-    /// <summary>The deck grew or shrank (a card asked for more room): whatever sits above it moves with it.</summary>
-    public event Action? HeightChanged;
     public float Rise { get; private set; } = 14;
     public float TotalH => DeckH + Rise;
     float _leftW, _rightW;
@@ -62,7 +60,6 @@ public sealed partial class ConsoleDeck : Control
         _body.TabPressed += t => TabPressed?.Invoke(t);
         _body.NeedPressed += id => NeedPressed?.Invoke(id);
         _body.KeyPressed += id => KeyPressed?.Invoke(id);
-        _body.WantChanged += () => { _laidFor = default; Relayout(); HeightChanged?.Invoke(); };
         for (int i = 0; i < Keys; i++)
         {
             var k = new KeyCap();
@@ -78,10 +75,10 @@ public sealed partial class ConsoleDeck : Control
         Relayout();
     }
 
-    /// <summary>The deck's height for a window: under a sixth of it, 132 px at 720 and 154 at 900. The rest is Mars.</summary>
+    /// <summary>The shoulders' height for a window: under a sixth of it, 132 px at 720 and 154 at 900. The rest is Mars.</summary>
     public static float HeightFor(Vector2 view) => Mathf.Clamp(Mathf.Round(view.Y * 0.17f) + 1, 132, 186);
 
-    const float BodyY = 11;   // under the hazard trim
+    const float BodyY = 11, Foot = 6;   // under the hazard trim, over the rivets
 
     void Relayout()
     {
@@ -90,15 +87,15 @@ public sealed partial class ConsoleDeck : Control
         _laidFor = view;
         Rise = view.Y < 800 ? 10 : 14;
         bool small = view.X < 1500;
-        // the shoulders keep the deck's own height; the centre plate rises to show all of a card or a tab (to 42% of the window, 45% of a small one)
-        float baseH = HeightFor(view), chrome = BodyY + 7, most = Mathf.Round(view.Y * (small ? 0.45f : 0.42f));
-        _body.MaxH = most - chrome;
-        DeckH = Mathf.Max(baseH, Mathf.Min(most, _body.WantH + chrome));
+        // the shoulders are lower than the centre plate, whose height never changes: the tabs stay where they are whatever is open (Ivo, 24 Dec)
+        float baseH = HeightFor(view);
         float shoulderH = baseH + Rise;
         float keyH = Mathf.Floor((shoulderH - 26 - 2 * 4) / 3f);
         float keyW = Mathf.Floor(keyH * (small ? 1.22f : 1.3f));
         _rightW = 3 * keyW + 2 * 4 + 26;
         _leftW = Mathf.Round(shoulderH * (small ? 1.2f : 1.32f));
+        float cx = _leftW + 6, cw = view.X - _leftW - _rightW - 12;
+        DeckH = Mathf.Max(baseH, BodyY + DeckBody.HighFor(cw - 20) + Foot);
         AnchorLeft = 0; AnchorRight = 1; AnchorTop = 1; AnchorBottom = 1;
         OffsetLeft = 0; OffsetRight = 0; OffsetTop = -DeckH; OffsetBottom = 0;
         _leftShoulder.Position = new Vector2(0, DeckH - baseH - Rise);
@@ -118,9 +115,8 @@ public sealed partial class ConsoleDeck : Control
         }
         _caption.Position = new Vector2(8, shoulderH - 14);
         _caption.Size = new Vector2(_rightW - 30, 12);
-        float cx = _leftW + 6, cw = view.X - _leftW - _rightW - 12;
         _body.Position = new Vector2(cx + 10, BodyY);
-        _body.Size = new Vector2(cw - 20, DeckH - chrome);
+        _body.Size = new Vector2(cw - 20, DeckH - BodyY - Foot);
         _body.Small = small;
         _body.Arrange();
         QueueRedraw();

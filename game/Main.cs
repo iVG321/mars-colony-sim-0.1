@@ -320,10 +320,11 @@ public partial class Main : Node3D
             GD.Print($"press: {step}");
             return;
         }
-        if (step.StartsWith("wheel:", StringComparison.Ordinal))   // wheel:N  N wheel notches at the window's centre (+ in, - out)
+        if (step.StartsWith("wheel:", StringComparison.Ordinal))   // wheel:N  N wheel notches at the window's centre (+ in, - out); wheel:N,X,Y at that window spot
         {
-            int n = int.Parse(step[6..], Inv);
-            var at = GetViewport().GetVisibleRect().Size / 2;
+            var want = step[6..].Split(',');
+            int n = int.Parse(want[0], Inv);
+            var at = want.Length == 3 ? new Vector2(float.Parse(want[1], Inv), float.Parse(want[2], Inv)) : GetViewport().GetVisibleRect().Size / 2;
             for (int i = 0; i < Math.Abs(n); i++)
                 Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, Pressed = true, Factor = 1 });
             GD.Print($"press: {step}");

@@ -12,6 +12,7 @@ public sealed partial class StaffList : Control
     IReadOnlyList<WorkRow> _rows = Array.Empty<WorkRow>();
     (string Text, Tone Tone) _hands = ("", Tone.Calm);
     int _scroll;
+    readonly DeckBar _bar = new();
     Vector2 _mouse = new(-1, -1);
     readonly List<(Rect2 Rect, RowKey Key)> _keys = new();
     const float RowH = 23, HeadH = 40;
@@ -19,6 +20,8 @@ public sealed partial class StaffList : Control
     public StaffList()
     {
         MouseFilter = MouseFilterEnum.Stop; ClipContents = true; TooltipText = " ";
+        AddChild(_bar);
+        _bar.Moved += at => { _scroll = Mathf.RoundToInt(at); QueueRedraw(); };
         MouseExited += () => { _mouse = new Vector2(-1, -1); QueueRedraw(); };
     }
 
@@ -28,8 +31,6 @@ public sealed partial class StaffList : Control
         _scroll = Math.Clamp(_scroll, 0, Math.Max(0, rows.Count - RowsShown()));
         QueueRedraw();
     }
-
-    public float WantFor(int rows) => HeadH + Math.Max(1, rows) * RowH + 2;
 
     int RowsShown() => Math.Max(1, (int)((Size.Y - HeadH) / RowH));
     float NameW => Mathf.Clamp(Size.X * 0.24f, 140, 230);
@@ -75,13 +76,13 @@ public sealed partial class StaffList : Control
         {
             var row = _rows[_scroll + k];
             float y = HeadH + k * RowH;
-            var band = new Rect2(0, y, Size.X - 8, RowH - 1);
+            var band = new Rect2(0, y, Size.X - 12, RowH - 1);
             if (band.HasPoint(_mouse)) DrawRect(band, new Color(1, 1, 1, 0.06f));
             else if (k % 2 == 1) DrawRect(band, new Color(1, 1, 1, 0.03f));
             MetalPaint.Text(this, MetalPaint.Face, new Vector2(4, y + 16), MetalPaint.Fit(MetalPaint.Face, row.Name, 14, NameW - 10), 14, MetalPaint.Ink);
             RowKeys.Draw(this, row.Keys, NameW + RowKeys.Width, y + 1, RowH - 3, _mouse, _keys);
             MetalPaint.Text(this, MetalPaint.Face, new Vector2(HereX, y + 16), row.Here, 13, MetalPaint.InkDim);
-            float room = Size.X - StateX - 12;
+            float room = Size.X - StateX - 18;
             MetalPaint.Text(this, MetalPaint.Face, new Vector2(StateX, y + 16), MetalPaint.Fit(MetalPaint.Face, row.State, 13, room), 13, MetalPaint.ToneInk(row.Tone, MetalPaint.InkDim));
             if (row.Bar is { } bar)
             {
@@ -89,11 +90,7 @@ public sealed partial class StaffList : Control
                 DrawRect(new Rect2(StateX, y + RowH - 4, room * (float)Math.Clamp(bar, 0, 1), 2), (row.Tone == Tone.Calm ? MetalPaint.Teal : MetalPaint.ToneInk(row.Tone, MetalPaint.Ink)) with { A = 0.7f });
             }
         }
-        if (_rows.Count > RowsShown())
-        {
-            float h = Size.Y - HeadH, bar = Mathf.Max(12, h * RowsShown() / _rows.Count);
-            DrawRect(new Rect2(Size.X - 5, HeadH + (h - bar) * _scroll / Math.Max(1, _rows.Count - RowsShown()), 3, bar), new Color(1, 1, 1, 0.25f));
-        }
+        _bar.Set(new Rect2(0, HeadH, Size.X, Size.Y - HeadH), _scroll, RowsShown(), _rows.Count);
     }
 }
 

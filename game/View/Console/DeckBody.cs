@@ -11,15 +11,6 @@ public sealed partial class DeckBody : Control
     public event Action<string>? TabPressed;
     public event Action<string>? NeedPressed;
     public event Action<string>? KeyPressed;
-    /// <summary>The height the content asks for changed (a card with more rows or levers): the deck sizes itself to it.</summary>
-    public event Action? WantChanged;
-
-    /// <summary>The body height the shown content needs to show all of it; 0 for the Colony tab, which stays low: it is the one left open.</summary>
-    public float WantH { get; private set; }
-    /// <summary>The tallest the deck lets the body get in this window.</summary>
-    public float MaxH { get; set; } = 200;
-    string _wantFor = "";   // the tab WantH was asked for: while it stays open the deck only grows, so a row that comes and goes never makes it jump
-
     public bool Small { get; set; }
 
     readonly KeyRow _tabs = new() { Heavy = true };
@@ -32,6 +23,8 @@ public sealed partial class DeckBody : Control
     readonly StaffList _staff = new();
     readonly PowerPanel _power = new();
     readonly DeckColumns _columns = new();
+    readonly ScrollBox _columnsBox, _powerBox, _manifestBox;     // whatever is longer than the console is high scrolls: the console itself never changes
+    string _columnsOf = "";     // what the columns show: something else starts at its top
     readonly SelectionHead _head = new();
     readonly Label _why = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart, MaxLinesVisible = 2, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Stop };
     float _whyH = 21;   // the why line's height: one line or two
@@ -42,9 +35,15 @@ public sealed partial class DeckBody : Control
     static readonly Color TabLamp = new(1.0f, 0.63f, 0.20f);   // a warm amber bulb
 
     /// <summary>The tab keys, by the room there is.</summary>
-    static RowLook TabLook(float width) => width < 1000 ? new(40, 4, 3, 13, 15, 8, 5) : width < 1300 ? new(46, 5, 3, 14, 18, 11, 7) : new(52, 5, 4, 15, 21, 14, 8);
+    static RowLook TabLook(float width) => width < 1000 ? new(40, 4, 3, 13, 15, 8, 5) : width < 1300 ? new(46, 5, 3, 14, 18, 11, 7) : new(50, 5, 4, 15, 21, 14, 8);
+    const float Under = 3;
     /// <summary>From the top of the body to the content under the tab keys.</summary>
-    float TabTop => TabLook(Size.X).High + 4;
+    float TabTop => TabLook(Size.X).High + Under;
+
+    /// <summary>The one height the body has at a width, whatever it shows: what the Build tab needs for the kits a colony starts with.</summary>
+    public static float HighFor(float width) => TabLook(width).High + Under + BuildMenu.HighFor(width);
+
+    public DeckBody() => (_columnsBox, _powerBox, _manifestBox) = (new ScrollBox(_columns), new ScrollBox(_power), new ScrollBox(_manifest));
 
     public string Tab => _tab;
 
@@ -67,15 +66,15 @@ public sealed partial class DeckBody : Control
         _build.KindPressed += kind => KeyPressed?.Invoke("place:" + kind);
         AddChild(_catalogue);
         _catalogue.ItemPressed += id => KeyPressed?.Invoke("manifest:" + id);
-        AddChild(_manifest);
+        AddChild(_manifestBox);
         AddChild(_jobs);
         _jobs.Pressed += id => KeyPressed?.Invoke(id);
         AddChild(_staff);
         _staff.Pressed += id => KeyPressed?.Invoke(id);
-        AddChild(_power);
+        AddChild(_powerBox);
         _power.Picked += id => NeedPressed?.Invoke(id);
         _power.KeyPressed += id => KeyPressed?.Invoke(id);
-        AddChild(_columns);
+        AddChild(_columnsBox);
         _columns.Picked += id => NeedPressed?.Invoke(id);
         _columns.KeyPressed += id => KeyPressed?.Invoke(id);
         AddChild(_head);
@@ -146,9 +145,9 @@ public sealed partial class DeckBody : Control
         _catalogue.Visible = earth;
         _catalogue.Position = new Vector2(0, top);
         _catalogue.Size = new Vector2(catW, h - top);
-        _manifest.Visible = earth;
-        _manifest.Position = new Vector2(catW + 16, top);
-        _manifest.Size = new Vector2(Mathf.Max(0, w - catW - 16), h - top);
+        _manifestBox.Visible = earth;
+        _manifestBox.Position = new Vector2(catW + 16, top);
+        _manifestBox.Size = new Vector2(Mathf.Max(0, w - catW - 16), h - top);
         _manifest.Small = true;
         _manifest.QueueRedraw();
         _jobs.Visible = _nothing && _tab == "jobs";
@@ -157,31 +156,23 @@ public sealed partial class DeckBody : Control
         _staff.Visible = _nothing && _tab == "workers";
         _staff.Position = new Vector2(0, top);
         _staff.Size = new Vector2(w, h - top);
-        _power.Visible = _nothing && _tab == "power";
+        _powerBox.Visible = _nothing && _tab == "power";
         _power.Small = Small;
-        _power.Position = new Vector2(0, top);
-        _power.Size = new Vector2(w, h - top);
-        _columns.Visible = !_power.Visible && !_build.Visible && !earth && !_jobs.Visible && !_staff.Visible;
+        _powerBox.Position = new Vector2(0, top);
+        _powerBox.Size = new Vector2(w, h - top);
+        _columnsBox.Visible = !_powerBox.Visible && !_build.Visible && !earth && !_jobs.Visible && !_staff.Visible;
         float cx = _nothing ? 0 : headW + 16;
         float whyH = _nothing ? 0 : _whyH;
         _why.Visible = !_nothing;
         _why.Position = new Vector2(cx, top);
         _why.Size = new Vector2(Mathf.Max(0, w - cx), whyH);
-        _columns.Position = new Vector2(cx, top + whyH + (_nothing ? 0 : 3));
-        _columns.Size = new Vector2(w - cx, h - top - whyH - (_nothing ? 0 : 3));
+        _columnsBox.Position = new Vector2(cx, top + whyH + (_nothing ? 0 : 3));
+        _columnsBox.Size = new Vector2(w - cx, h - top - whyH - (_nothing ? 0 : 3));
         _columns.Small = Small;
         _columns.QueueRedraw();
     }
 
     const float EarthShare = 0.58f;
-
-    void Want(float h)
-    {
-        h = Mathf.Ceil(h);
-        if (Mathf.Abs(h - WantH) < 1) return;
-        WantH = h;
-        WantChanged?.Invoke();
-    }
 
     public void SetTab(string tab)
     {
@@ -212,29 +203,19 @@ public sealed partial class DeckBody : Control
             "jobs" => "Click a word to change it. Click a heading to change everyone.",
             _ => "Hover the numbers up top for more.",
         });
-        float w = Size.X, tabTop = TabTop;
         if (_tab == "build") _build.Show(build, placing);
-        else if (_tab == "earth") { _catalogue.Show(catalogue); _manifest.Show(manifest); }
+        else if (_tab == "earth") { _catalogue.Show(catalogue); _manifest.Show(manifest); _manifestBox.Fit(w => _manifest.WantFor(manifest, w)); }
         else if (_tab == "jobs") _jobs.Show(jobs);
         else if (_tab == "workers") _staff.Show(work, hands);
-        else if (_tab == "power" && power != null) _power.Show(power);
-        else _columns.Show(_tab == "goals" ? goals : colony);
-        float room = MaxH - tabTop, want = _tab switch
-        {
-            "build" => _build.WantFor(w, room),
-            "earth" => Math.Max(_catalogue.WantFor(Mathf.Floor(w * EarthShare)), _manifest.WantFor(manifest, w - Mathf.Floor(w * EarthShare) - 16)),
-            "jobs" => _jobs.WantFor(jobs.Count),
-            "workers" => _staff.WantFor(work.Count),
-            "goals" => _columns.WantFor(goals, w),
-            "power" => power != null ? _power.WantFor(power, w, room) : 0,
-            "log" => _columns.WantFor(colony, w),
-            _ => Small ? _columns.WantFor(new[] { new DeckColumn("", Enumerable.Repeat(new DeckRow("x", "0"), 4).ToList()) }, w) : 0,   // a small window: four rows of the colony, not three
-        };
-        want = want <= 0 ? 0 : Math.Min(want, room) + tabTop;
-        string key = _tab + (placing != null ? ":placing" : "") + (_tab == "earth" ? _catalogue.Shelf : "") + (int)w;
-        if (key == _wantFor) want = Math.Max(want, Math.Min(WantH, MaxH));
-        _wantFor = key;
-        Want(want);
+        else if (_tab == "power" && power != null) { _powerBox.Fit(w => _power.WantFor(power, w)); _power.Show(power); }
+        else ShowColumns(_tab == "goals" ? goals : colony, _tab);
+    }
+
+    void ShowColumns(IReadOnlyList<DeckColumn> cols, string of)
+    {
+        _columns.Show(cols);
+        _columnsBox.Fit(w => _columns.WantFor(cols, w));
+        if (of != _columnsOf) { _columnsOf = of; _columnsBox.ToTop(); }
     }
 
     void SetHint(string text)
@@ -250,17 +231,14 @@ public sealed partial class DeckBody : Control
     {
         if (_nothing) { _nothing = false; Arrange(); }
         TabLabels(false);
-        _wantFor = "";
         if (_hintGold) { _hintGold = false; _tabHint.AddThemeColorOverride("font_color", MetalPaint.InkFaint); _tabHint.MouseDefaultCursorShape = CursorShape.Arrow; }
         SetHint(hint);
-        // all of the card: the head's name and levers, or the why line over the longest column, whichever is taller
-        float whyH = MetalPaint.Wrap(MetalPaint.Face, card.Why, 14, _columns.Size.X, 2).Count > 1 ? 38 : Small ? 19 : 21;
+        float whyH = MetalPaint.Wrap(MetalPaint.Face, card.Why, 14, _columnsBox.Size.X, 2).Count > 1 ? 38 : Small ? 19 : 21;
         if (whyH != _whyH) { _whyH = whyH; Arrange(); }
-        Want(TabTop + Math.Max(_head.WantFor(levers.Count(k => k != null)), whyH + 3 + _columns.WantFor(card.Columns, _columns.Size.X)));
         _head.Show(card, thumb, levers, face);
         if (_why.Text != card.Why) { _why.Text = card.Why; _why.TooltipText = MetalPaint.Tip(card.Why); }
         _why.AddThemeColorOverride("font_color", card.StatusTone >= Tone.Notice ? MetalPaint.ToneInk(card.StatusTone, MetalPaint.Ink) : MetalPaint.Ink);
-        _columns.Show(card.Columns);
+        ShowColumns(card.Columns, card.Kind + ":" + card.Title);
     }
 }
 

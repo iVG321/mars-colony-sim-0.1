@@ -17,12 +17,18 @@ public sealed partial class WorkGrid : Control
     public event Action<string>? Pressed;
     IReadOnlyList<JobRow> _rows = Array.Empty<JobRow>();
     int _scroll;
+    readonly DeckBar _bar = new();
     const float RowH = 19, HeadH = 18;
     readonly Dictionary<int, byte[]> _was = new();               // per colonist: the levels last shown, to see which changed
     readonly Dictionary<(int Colonist, int Work), ulong> _flash = new(); // a cell whose level just changed: when (ms), for the flash
     const ulong FlashMs = 1100;
 
-    public WorkGrid() { MouseFilter = MouseFilterEnum.Stop; ClipContents = true; }
+    public WorkGrid()
+    {
+        MouseFilter = MouseFilterEnum.Stop; ClipContents = true;
+        AddChild(_bar);
+        _bar.Moved += at => { _scroll = Mathf.RoundToInt(at); QueueRedraw(); };
+    }
 
     public void Show(IReadOnlyList<JobRow> rows)
     {
@@ -47,8 +53,6 @@ public sealed partial class WorkGrid : Control
         if (_flash.Count == 0) SetProcess(false);
         QueueRedraw();
     }
-
-    public float WantFor(int rows) => HeadH + rows * RowH + 2;
 
     int RowsShown() => Math.Max(1, (int)((Size.Y - HeadH) / RowH));
 
@@ -113,12 +117,7 @@ public sealed partial class WorkGrid : Control
                 }
             }
         }
-        if (_rows.Count > RowsShown())
-        {
-            float h = Size.Y - HeadH, bar = Mathf.Max(12, h * RowsShown() / _rows.Count);
-            float at = HeadH + (h - bar) * _scroll / Math.Max(1, _rows.Count - RowsShown());
-            DrawRect(new Rect2(Size.X - 5, at, 3, bar), new Color(1, 1, 1, 0.25f));
-        }
+        _bar.Set(new Rect2(0, HeadH, Size.X, Size.Y - HeadH), _scroll, RowsShown(), _rows.Count);
     }
 
     static string Fit(string s, float w, int size)
