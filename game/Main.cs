@@ -105,9 +105,9 @@ public partial class Main : Node3D
     }
     bool _lastTight; int _lastCrew;   // the start the end screen's Restart starts again
 
-    void Play(ColonyHost host, Dictionary<string, string> args, int speed)
+    void Play(ColonyHost host, Dictionary<string, string> args, int speed, string? from = null)
     {
-        Replace(new GameSession(host, args, _slots.PathOf(SaveSlots.Autosave), speed));
+        Replace(new GameSession(host, args, _slots.PathOf(SaveSlots.Autosave), speed, loadedFrom: from));
         _inGame = true;
         _menu.Close();
     }
@@ -185,7 +185,7 @@ public partial class Main : Node3D
             _menu.ShowMessage($"{SaveSlots.NameOf(slot)} cannot be loaded", e.Message);
             return;
         }
-        Play(host, _args, speed: _shot != null && _args.TryGetValue("speed", out var sp) ? Math.Clamp(int.Parse(sp, Inv), 0, 4) : 0);   // the command line's view switches (--look, --shot, --speed for a shot) apply to a loaded game too
+        Play(host, _args, speed: _shot != null && _args.TryGetValue("speed", out var sp) ? Math.Clamp(int.Parse(sp, Inv), 0, 4) : 0, from: _slots.PathOf(slot));   // the command line's view switches (--look, --shot, --speed for a shot) apply to a loaded game too
         _menu.Toast($"Loaded {SaveSlots.NameOf(slot)}: {_slots.Line(slot).Detail}. Space to run", 5);
     }
 
@@ -193,7 +193,7 @@ public partial class Main : Node3D
     {
         if (_session == null || !_inGame) return;
         string name = SaveSlots.NameOf(slot);
-        _session.Live.Save(_slots.PathOf(slot)).ContinueWith(t => Callable.From(() =>
+        _session.Save(_slots.PathOf(slot)).ContinueWith(t => Callable.From(() =>
         {
             if (t.IsFaulted) _menu.ShowMessage("The save failed", t.Exception!.GetBaseException().Message);
             else

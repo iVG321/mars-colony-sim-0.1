@@ -13,17 +13,15 @@ uniform vec3 night_zenith : source_color;
 uniform vec3 glow_colour : source_color;
 uniform vec3 sun_colour : source_color;
 uniform vec3 moon_colour : source_color;
-uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
+global uniform vec3 sky_sun;      // these four move every frame (WorldLayer.Turn); the reflections do not read them
+global uniform mat3 sky_stars;
+global uniform vec4 sky_phobos;   // w: its radius
+global uniform vec4 sky_deimos;
 uniform float sun_radius = 0.003;
 uniform float sun_visible = 1.0;
 uniform float lit = 1.0;
 uniform float low = 0.0;
 uniform float storm = 0.0;
-uniform mat3 star_turn = mat3(1.0);
-uniform vec3 phobos_dir = vec3(0.0, -1.0, 0.0);
-uniform float phobos_radius = 0.002;
-uniform vec3 deimos_dir = vec3(0.0, -1.0, 0.0);
-uniform float deimos_radius = 0.0005;
 
 float hash(vec3 p) {
     p = fract(p * vec3(443.897, 441.423, 437.195));
@@ -40,7 +38,7 @@ vec3 moon(vec3 d, vec3 dir, float radius, float px) {
     vec3 off = (d - dir * dot(d, dir)) / max(radius, 1e-6);
     float rr = min(dot(off, off), 1.0);
     vec3 n = normalize(-dir * sqrt(1.0 - rr) + off);
-    float light = max(dot(n, sun_dir), 0.0) * 0.9 + 0.06;
+    float light = max(dot(n, sky_sun), 0.0) * 0.9 + 0.06;
     return moon_colour * light * edge;
 }
 
@@ -56,9 +54,9 @@ void sky() {
     vec3 col = mix(night_sky, day_sky, lit);
 
     if (!AT_CUBEMAP_PASS) {
-    float cos_sun = dot(d, sun_dir);
+    float cos_sun = dot(d, sky_sun);
     float ang = acos(clamp(cos_sun, -1.0, 1.0));
-    float s = sun_dir.y;
+    float s = sky_sun.y;
 
     // Blue glow around the sun when it is near the horizon: the fine dust scatters blue light forwards
     float near_horizon = smoothstep(-0.28, -0.02, s) * (1.0 - smoothstep(0.10, 0.40, s));
@@ -75,7 +73,7 @@ void sky() {
     // Night: stars, Phobos and Deimos, all hidden by daylight and dust; nothing below the horizon
     float dark = (1.0 - lit) * (1.0 - lit) * (1.0 - storm) * smoothstep(0.0, 0.015, d.y);
     if (dark > 0.001) {
-        vec3 sd = star_turn * d * 260.0;
+        vec3 sd = sky_stars * d * 260.0;
         vec3 cell = floor(sd);
         float r = hash(cell);
         if (r > 0.991) {
@@ -88,7 +86,7 @@ void sky() {
         }
     }
     float moons = max(1.0 - lit * 0.8, 0.0) * (1.0 - storm) * smoothstep(-0.002, 0.004, d.y);
-    col += (moon(d, phobos_dir, phobos_radius, px) + moon(d, deimos_dir, deimos_radius, px) * 1.4) * moons;
+    col += (moon(d, sky_phobos.xyz, sky_phobos.w, px) + moon(d, sky_deimos.xyz, sky_deimos.w, px) * 1.4) * moons;
     }
 
     COLOR = col;

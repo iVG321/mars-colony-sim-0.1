@@ -313,7 +313,7 @@ public static class Why
         var mats = b.Work!.Materials.Where(x => x.NeedKg > 0).ToList();
         var lacking = mats.Where(x => x.NeedKg - x.HaveKg - x.CarriedKg > 1e-6).ToList();
         if (!b.Work.Down && lacking.Count > 0 && lacking.All(x => x.SourceKg < 1e-6) && b.Work.Built >= mats.Min(x => x.HaveKg / x.NeedKg) - 1e-6)
-            return $"waiting: short of {string.Join(" and ", lacking.Select(x => string.Format(Inv, "{0} ({1:0} of {2:0} kg there)", x.IsKit ? "kit" : x.Name.ToLowerInvariant(), x.HaveKg, x.NeedKg)))}, none in store to take out ({done})";
+            return $"waiting: short of {string.Join(" and ", lacking.Select(x => string.Format(Inv, "{0} ({1:0} of {2:0} kg there)", x.Word, x.HaveKg, x.NeedKg)))}, none in store to take out ({done})";
         if (drivers.FirstOrDefault(v => v.Waits != null) is { } w) return $"waiting: too far to walk; {w.Waits} ({done})";
         return $"waiting: too far to walk, a driver takes the kit out by rover in the morning ({done})";
     }
@@ -342,15 +342,15 @@ public static class Why
             return $"waiting: built, its bigger room is filling with air ({string.Join(", ", air.Select(x => string.Format(Inv, "{0:0} of {1:0} kg {2}", x.HaveKg, x.NeedKg, x.Resource == "n2_bottled" ? "buffer gas" : "oxygen")))})";
         if (kitWall)
         {
-            string what = wall!.IsKit ? "kit" : wall.Name.ToLowerInvariant();
+            string what = wall!.Word;
             // the work goes only as far as the kit here lets it: say both, so 1400 of 2500 kg is not read as the progress
             string here = string.Format(Inv, "{0:0} of {1:0} kg here, {2} built", wall.HaveKg, wall.NeedKg, pct);
             var cut = cuts?.FirstOrDefault(c => c.Part == (wall.IsKit ? "Kit" : wall.Name) && c.GotPerS < c.AskedPerS * 0.999);
             if (cut != null) return $"waiting: {what} ({here})";
             if (wall.Haulers + wall.Waiting > 0 || wall.CarriedKg > 0) return $"crew carrying the {what} ({here})";
             if (!wall.HasSource) return $"waiting: {what} (no {StoreName(b.Labels, wall.Resource)} at this site; {here})";
-            if (wall.KitClaimed) return $"waiting: kit (the one on the pad goes to an older site first; {here})";
-            if (wall.SourceKg < 1e-6) return wall.IsKit ? $"waiting: kit (none on the pad; {here})" : $"waiting: {what} ({StoreName(b.Labels, wall.Resource)} empty; {here})";
+            if (wall.KitClaimed) return $"waiting: {what} (the one on the pad goes to an older site first; {here})";
+            if (wall.SourceKg < 1e-6) return wall.IsKit ? $"waiting: {what} (none on the pad; {here})" : $"waiting: {what} ({StoreName(b.Labels, wall.Resource)} empty; {here})";
             if (wall.SourceKg < wall.LoadKg - 1e-6)
                 return string.Format(Inv, "waiting: {0} ({1:0} kg in the {2}, a load is {3:0} kg; {4})", what, wall.SourceKg, StoreName(b.Labels, wall.Resource), wall.LoadKg, here);
         }

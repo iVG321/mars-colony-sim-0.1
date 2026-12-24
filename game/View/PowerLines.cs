@@ -11,14 +11,14 @@ namespace MarsColony.View;
 public sealed partial class PowerLines : Node3D
 {
     const double FencedM = 15, PostEveryM = 14, CableStepM = 1, CableHalfM = 0.10, PostInsideM = 1;
-    static readonly Color Cable = new(0.19f, 0.14f, 0.12f), Post = new(0.80f, 0.78f, 0.74f), Sign = new(0.95f, 0.72f, 0.08f), Mark = new(0.08f, 0.07f, 0.07f);
+    const float PostM = 0.05f, PostTallM = 1.85f, SignMidM = 1.36f, PlateScale = 0.44f;
+    static readonly Color Cable = new(0.19f, 0.14f, 0.12f), Post = new(0.52f, 0.50f, 0.48f);
 
     readonly MeshInstance3D _cables = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new StandardMaterial3D { AlbedoColor = Cable, Roughness = 0.8f } };
-    readonly MultiMeshInstance3D _posts = Many(new BoxMesh { Size = new Vector3(0.12f, 1.5f, 0.12f) }, Post),
-        _signs = Many(new BoxMesh { Size = new Vector3(0.75f, 0.55f, 0.05f) }, Sign), _marks = Many(new PrismMesh { Size = new Vector3(0.36f, 0.32f, 0.07f) }, Mark);
+    readonly MultiMeshInstance3D _posts = Many(new CylinderMesh { TopRadius = PostM / 2, BottomRadius = PostM / 2, Height = PostTallM, RadialSegments = 6, Rings = 1 }, Post);
+    readonly SignBoards _signs = new();
     // where a cable comes home: a cabinet against the wall with a warning plate, so the line has somewhere to go
-    readonly MultiMeshInstance3D _boxes = Many(new BoxMesh { Size = new Vector3(0.95f, 1.15f, 0.42f) }, Box), _lids = Many(new BoxMesh { Size = new Vector3(1.05f, 0.08f, 0.52f) }, Lid),
-        _plates = Many(new BoxMesh { Size = new Vector3(0.30f, 0.30f, 0.03f) }, Sign);
+    readonly MultiMeshInstance3D _boxes = Many(new BoxMesh { Size = new Vector3(0.95f, 1.15f, 0.42f) }, Box), _lids = Many(new BoxMesh { Size = new Vector3(1.05f, 0.08f, 0.52f) }, Lid);
     static readonly Color Box = new(0.62f, 0.60f, 0.57f), Lid = new(0.30f, 0.29f, 0.28f);
     (int Layout, MarsColony.World.Land? Land) _shown = (-1, null);
 
@@ -28,7 +28,7 @@ public sealed partial class PowerLines : Node3D
         MaterialOverride = new StandardMaterial3D { AlbedoColor = c, Roughness = 0.9f },
     };
 
-    public override void _Ready() { AddChild(_cables); AddChild(_posts); AddChild(_signs); AddChild(_marks); AddChild(_boxes); AddChild(_lids); AddChild(_plates); }
+    public override void _Ready() { AddChild(_cables); AddChild(_posts); AddChild(_signs); AddChild(_boxes); AddChild(_lids); }
 
     public void Apply(ColonySnapshot s, GameData data)
     {
@@ -61,8 +61,9 @@ public sealed partial class PowerLines : Node3D
         _cables.Mesh = any ? st.Commit() : null;
         Fill(_boxes, homes.ConvertAll(h => h.TranslatedLocal(new Vector3(0, 0.62f, 0.24f))));
         Fill(_lids, homes.ConvertAll(h => h.TranslatedLocal(new Vector3(0, 1.22f, 0.26f))));
-        Fill(_plates, homes.ConvertAll(h => h.TranslatedLocal(new Vector3(0, 0.78f, 0.46f))));
-        Fence(s, data);
+        var signs = homes.ConvertAll(h => (h.TranslatedLocal(new Vector3(0, 0.72f, 0.46f)).ScaledLocal(Vector3.One * PlateScale), new SignFace(SignKind.Electric)));
+        Fence(s, data, signs);
+        _signs.Set(signs);
     }
 
     /// <summary>A spot on a building's outer wall, its back to the wall (sim x, y on the footprint's edge).</summary>
@@ -137,23 +138,30 @@ public sealed partial class PowerLines : Node3D
         return (bx, by);
     }
 
-    /// <summary>Posts round the ground a reactor keeps for itself; where two of those meet, one fence round both.</summary>
-    void Fence(ColonySnapshot s, GameData data)
+    /// <summary>Posts round the ground a reactor keeps for itself; where two of those meet, one fence round both. Each reactor has one sign
+    /// that warns of something else (Ivo, 2026-12-23: "BEWARE TRIANGLE!").</summary>
+    void Fence(ColonySnapshot s, GameData data, List<(Transform3D, SignFace)> signs)
     {
         var fenced = s.Buildings.Where(b => data.Buildings[b.Kind] is { IsPowerSource: true } d && d.Clearance.Row != null && d.Clearance.All >= FencedM)
             .Select(b => (B: b, Ring: data.Buildings[b.Kind].Clearance.All - PostInsideM)).ToList();
-        var posts = new List<Transform3D>(); var signs = new List<Transform3D>(); var marks = new List<Transform3D>();
+        var posts = new List<Transform3D>();
         foreach (var (b, ring) in fenced)
+        {
+            var own = new List<(Transform3D At, double Seen)>();
             foreach (var (x, y, nx, ny) in Round(b.Box, ring, PostEveryM))
             {
                 if (fenced.Any(o => o.B != b && o.B.Box.Away(x, y) < o.Ring - 0.1)) continue;
                 if (s.Buildings.Any(o => o.Box.Holds(x, y, 0.5))) continue;
                 var at = new Transform3D(new Basis(Vector3.Up, (float)Math.Atan2(nx, -ny)), new Vector3((float)x, OnLand.At(x, y), (float)-y));
-                posts.Add(at.TranslatedLocal(new Vector3(0, 0.75f, 0)));
-                signs.Add(at.TranslatedLocal(new Vector3(0, 1.3f, 0.09f)));
-                marks.Add(at.TranslatedLocal(new Vector3(0, 1.3f, 0.09f)));
+                posts.Add(at.TranslatedLocal(new Vector3(0, PostTallM / 2, 0)));
+                own.Add((at.TranslatedLocal(new Vector3(0, SignMidM, (PostM + SignBoards.Thick) / 2)), -nx - ny));
             }
-        Fill(_posts, posts); Fill(_signs, signs); Fill(_marks, marks);
+            // the odd one out: next to the sign that looks most squarely at the usual view (from the south-west), to be found rather than met first
+            int odd = own.Count < 2 ? -1 : Enumerable.Range(0, own.Count).OrderByDescending(i => own[i].Seen).ElementAt(1);
+            var keepOut = new SignFace(SignKind.Reactor, (int)Math.Round(data.Buildings[b.Kind].Clearance.All));
+            for (int i = 0; i < own.Count; i++) signs.Add((own[i].At, i == odd ? new SignFace(SignKind.Triangle) : keepOut));
+        }
+        Fill(_posts, posts);
     }
 
     static void Fill(MultiMeshInstance3D to, List<Transform3D> at)

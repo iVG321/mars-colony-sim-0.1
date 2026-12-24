@@ -203,6 +203,8 @@ public sealed record WorkSnap(
 public sealed record MaterialSnap(string Resource, string Name, bool IsKit, double HaveKg, double NeedKg, double SourceKg, bool HasSource, string? SourceName,
     int Haulers, int Waiting, double CarriedKg)
 {
+    /// <summary>It in the middle of a sentence about its building: "kit", "solar cell pack" (a kit with a name of its own), "bricks".</summary>
+    public string Word => IsKit && Name.EndsWith(" kit", StringComparison.Ordinal) ? "kit" : Name.ToLowerInvariant();
     /// <summary>A trip's load (kg): a full cart, or what the site still lacks. The crew walk for it only once the source holds that much.</summary>
     public double LoadKg { get; init; }
     /// <summary>An upgraded room's extra air: piped in, nobody carries it; it holds up the opening, not the work. SourceKg is what it may draw on.</summary>
@@ -457,6 +459,8 @@ public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOu
 /// run (else the run's trend carried on), and its kg now.</summary>
 /// <summary>Which way a clocked stock goes over the run ahead (kg a sol, + fills), and when it is empty at that rate (sols; null: not within twice the horizon).</summary>
 public sealed record StockTrendSnap(string Resource, double KgSol, double? OutSols);
+/// <summary>What the sol ahead makes and uses of a resource (kg).</summary>
+public sealed record SolFlowSnap(double MadeKg, double UsedKg);
 
 public sealed record StockOutSnap(string What, string Then, string Cell, double Sols, bool InHorizon, double NowKg)
 {
@@ -802,6 +806,11 @@ public sealed class ForecastSnapshot
     public double? FoodSols { get; init; }
     public double? BatteryEmptySols { get; init; }
     public required double BatteryMinFrac { get; init; }
+    /// <summary>The lowest the battery falls in the coming night (or what is left of this one), up to sunrise; null when no sunrise is inside the run.</summary>
+    public double? NightMinBatteryFrac { get; init; }
+    /// <summary>What the sol ahead makes and uses, by resource (spare parts: a mean sol of the whole run); and the O₂ the crew breathe in it (kg).</summary>
+    public IReadOnlyDictionary<string, SolFlowSnap> SolFlows { get; init; } = new Dictionary<string, SolFlowSnap>();
+    public double BreathedKgSol { get; init; }
     public required int DeathsAhead { get; init; }
     /// <summary>When the first of them dies (sols from the forecast's start), null when nobody does.</summary>
     public double? DeathSols { get; init; }
