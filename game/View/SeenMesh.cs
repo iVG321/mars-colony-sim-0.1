@@ -10,7 +10,7 @@ public sealed class SeenMesh
     // where the camera looks, once a frame for all of them
     static Plane[] s_planes = Array.Empty<Plane>();
     static Transform3D s_at;
-    static float s_fov, s_shadowPerM;
+    static float s_fov, s_shadowPerM, s_lens = 1;
     static int s_version;
     const float MarginM = 4;   // the camera moves on after this is asked
 
@@ -20,6 +20,7 @@ public sealed class SeenMesh
         shadowPerM = Mathf.Ceil(shadowPerM * 2) / 2;   // in steps, so a moving sun does not rewrite the lists every frame
         if (camera.GlobalTransform == s_at && camera.Fov == s_fov && shadowPerM == s_shadowPerM) return;
         s_at = camera.GlobalTransform; s_fov = camera.Fov; s_shadowPerM = shadowPerM;
+        s_lens = Mathf.Tan(Mathf.DegToRad(s_fov) / 2) / Mathf.Tan(Mathf.DegToRad(CameraRig.FreeFovDeg) / 2);
         s_planes = camera.GetFrustum().ToArray();
         s_version++;
     }
@@ -32,6 +33,9 @@ public sealed class SeenMesh
         return true;
     }
 
+    /// <summary>How far off a thing this big looks (m to its near side, through the free camera's lens: a long lens brings it closer).</summary>
+    static float Away(Vector3 at, float radius) => Mathf.Max(0, at.DistanceTo(s_at.Origin) - radius) * s_lens;
+
     readonly MultiMesh _mesh;
     readonly int _stride;   // floats a copy: 12 for the place, 4 more with a colour, 4 more with custom data
     readonly float _radius, _height;
@@ -39,6 +43,9 @@ public sealed class SeenMesh
     int[] _shown = Array.Empty<int>();
     int _count = -1, _seenAt = -1;
     bool _dirty;
+
+    /// <summary>Only the copies that look this far off are drawn: a mesh made with detail for close by, and a plain one for the rest.</summary>
+    public (float FromM, float ToM) Range { get; init; } = (0, float.MaxValue);
 
     /// <summary>Every copy's floats, as MultiMesh.Buffer has them. Write here, then Changed().</summary>
     public float[] All { get; private set; } = Array.Empty<float>();
@@ -72,7 +79,9 @@ public sealed class SeenMesh
         for (int i = 0; i < _shown.Length; i++)
         {
             int o = i * _stride;
-            if (!Sees(new Vector3(All[o + 3], All[o + 7], All[o + 11]), _radius, _height)) continue;
+            var at = new Vector3(All[o + 3], All[o + 7], All[o + 11]);
+            if (!Sees(at, _radius, _height)) continue;
+            if (Range.ToM < float.MaxValue || Range.FromM > 0) { float away = Away(at, _radius); if (away < Range.FromM || away >= Range.ToM) continue; }
             if (same && (n >= _count || _shown[n] != i)) same = false;
             _shown[n++] = i;
         }

@@ -140,6 +140,22 @@ public static partial class Deck
         d.Label, d.Kg > 0 ? string.Format(Inv, "{0:0} kg, ", d.Kg) : "", d.Price, e.Unit, e.DropSols, d.Left,
         d.NextSol >= 0 ? string.Format(Inv, "; {0} more with the ship of sol {1:0}", d.NextCount, d.NextSol) : "", d.Left > 0 ? "\nClick buys one now." : "");
 
+    /// <summary>What a building of two halves takes, in one go: "Needs a solar cell pack from Earth (2 MS) and 150 kg of regolith from your digger."
+    /// Price: what that half costs now, or null when nobody sells it.</summary>
+    public static string BothHalves(GameData data, BuildingDef def, double? price, string unit)
+    {
+        var mars = def.Cost.Local.ToList();
+        var needs = mars.Select(l => string.Format(Inv, "{0:#,0} kg of {1}", l.Value, data.Resources[l.Key].Name.ToLowerInvariant())
+            + (mars.Count == 1 && data.Resources[l.Key].From is { Length: > 0 } from ? " from " + from : "")).ToList();
+        needs.Insert(0, $"{AKit(data, def.Id)} from Earth" + (price is { } p ? string.Format(Inv, " ({0:0} {1})", p, unit) : ""));
+        return $"Needs {string.Join(", ", needs.SkipLast(1))} and {needs[^1]}" + (mars.Count > 1 ? ", all made here" : "") + ".";
+    }
+
+    /// <summary>Which building an Earth part with a name of its own is for: the Earth tab's hover, after the line's own words. "" for the rest.</summary>
+    public static string PartFor(GameData data, string item)
+        => item.StartsWith("kit:", StringComparison.Ordinal) && data.Buildings.TryGetValue(item[4..], out var d) && d.Cost.EarthPart != null
+            ? $"\nThe Earth half of a {d.Name.ToLowerInvariant()}: the crew make the rest here." : "";
+
     /// <summary>Why a drop of this line cannot be bought now, or null: the toast says it and nothing is sent.</summary>
     public static string? DepotRefusal(EarthSnap e, DepotSnap d) =>
         e.CutOff ? "Earth cannot hear an order now"

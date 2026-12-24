@@ -300,7 +300,17 @@ public static partial class Deck
             $"{x.Name}: {Mass(x.Level)} of {Mass(x.Capacity)}" + (tip.Length > 0 ? ". " + tip : "")) { Bar = x.Capacity > 0 ? Math.Clamp(x.Level / x.Capacity, 0, 1) : null };
         var stores = new List<DeckRow>();
         foreach (var l in s.Labels.Values.Where(l => l.Cell is "water" or "food" or "stores").OrderBy(l => l.Cell == "stores").ThenBy(l => l.Order))   // what the crew eat and drink first
-            if (st.TryGetValue(l.Id, out var x) && x.Capacity > 0) stores.Add(Store(x));
+        {
+            if (!st.TryGetValue(l.Id, out var x) || x.Capacity <= 0) continue;
+            // the water cell's two share a row, so the column's five lines reach the tanks and the waste bin
+            if (l.Cell == "water" && InCell(s, l.Cell) is { Count: 2 } two && st.TryGetValue(two[1].Id, out var dirty) && dirty.Capacity > 0)
+            {
+                if (l.Id == two[0].Id) stores.Add(Store(x) with { Left = "Water (dirty)", Right = x.Level < 10000 && dirty.Level < 10000 ? string.Format(Inv, "{0:0} ({1:0}) kg", x.Level, dirty.Level) : $"{Mass(x.Level)} ({Mass(dirty.Level)})",
+                    Tip = $"{Store(x).Tip}\n{Store(dirty).Tip}" });
+                continue;
+            }
+            stores.Add(Store(x));
+        }
         var plants = new List<DeckRow>();
         foreach (var l in s.Labels.Values.Where(l => l.Tip.Length > 0))
             if (st.TryGetValue(l.Id, out var x) && x.Capacity > 0) plants.Add(Store(x, l.Tip));

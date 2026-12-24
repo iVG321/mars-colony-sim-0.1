@@ -20,7 +20,7 @@ public sealed partial class Opening : CanvasLayer
     float _t;
 
     public bool Playing { get; private set; } = true;
-    /// <summary>The roofs stay on till the camera is nearly there; then they come off and the crew are at work inside.</summary>
+    /// <summary>For a player who keeps the roofs off: they stay on till the camera is nearly there.</summary>
     public bool RoofsOn => Playing && _t < LastsS * RoofsOffAt;
 
     public Opening(CameraRig rig, Hud hud, WorldLayer world, (Vector3 Focus, float DistanceM, float YawDeg, float PitchDeg) from, string[] crew)

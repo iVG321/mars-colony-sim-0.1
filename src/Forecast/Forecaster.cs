@@ -108,6 +108,9 @@ public static class Forecaster
         // really about: a colony that cannot pay for its nights dies of whatever gives out first)
         int soles = (int)Math.Ceiling(horizonSols) + 1, homeBand = copy.HomesBand;
         var shortNight = new bool[soles]; var nightMin = new double[soles]; Array.Fill(nightMin, 1.0);
+        double tonight = 1; bool dark = false, dawned = false;   // the first night of the run, up to its sunrise
+        var made = new double[copy.ResourceIds.Count]; var used = new double[made.Length]; double breathed = 0, tallied = 0;   // the first sol's flows
+        double sparesUsed = 0, sparesMade0 = copy.SparesMadeKg;   // repairs come one at a time: their mean over the whole run
         double lowJ = 0, lowS = 0;   // the energy the bands under the homes take in the near nights and days (what a home could take from them)
         int darkMask = (1 << (homeBand + 1)) - 1;
         bool stormSeen = false; double stMinBat = 1, stMinBatAt = 0, stMinO2 = double.NaN, stMaxCo2 = double.NaN, stMinK = double.NaN; int stFloor = 0, stDead = 0;
@@ -135,6 +138,13 @@ public static class Forecaster
             if (food == null && p.MinFoodKg <= copy.CrewDaysKg("food_kg_d", outDays)) food = sols;
             if (battery == null && p.MinBatteryFrac <= 1e-9) battery = sols;
             minBat = Math.Min(minBat, p.MinBatteryFrac);
+            if (sols <= 1 + 1e-9) { copy.Tally(made, used, ref breathed); tallied = sols; }
+            sparesUsed += copy.SparesFetchedKg;
+            if (!dawned)
+            {
+                if (!copy.SunUp) { dark = true; tonight = Math.Min(tonight, p.MinBatteryFrac); }
+                else dawned = dark;
+            }
             if (sols <= nearSols) { lowJ += copy.PowerUnderBand(homeBand) * copy.TickS; lowS += copy.TickS; }
             int solAt = Math.Min(soles - 1, (int)sols);
             nightMin[solAt] = Math.Min(nightMin[solAt], p.MinBatteryFrac);
@@ -225,7 +235,11 @@ public static class Forecaster
             HorizonSols = horizonSols,
             AirSols = air, AirWhat = airWhat, AirCell = airCell, WaterSols = water, FoodSols = food,
             WaterEndKg = pEnd.MinCleanWaterKg, WaterFallKgSol = (p0.MinCleanWaterKg - pEnd.MinCleanWaterKg) / horizonSols, FoodEndKg = pEnd.MinFoodKg, FoodFallKgSol = (p0.MinFoodKg - pEnd.MinFoodKg) / horizonSols, BatteryEmptySols = battery,
-            BatteryMinFrac = minBat, DeathCause = copy.Dead > dead0 ? copy.MainDeathCause(start) : DeathCause.None, NightsAhead = nights, ShortNights = shortNights,
+            BatteryMinFrac = minBat, NightMinBatteryFrac = dawned ? tonight : null,
+            SolFlows = copy.ResourceIds.Select((id, r) => (id, r)).ToDictionary(x => x.id, x => x.id == copy.SparesId
+                ? new SolFlowSnap((copy.SparesMadeKg - sparesMade0) / horizonSols, sparesUsed / horizonSols) : new SolFlowSnap(made[x.r] / Math.Max(tallied, 1e-9), used[x.r] / Math.Max(tallied, 1e-9)), StringComparer.Ordinal),
+            BreathedKgSol = breathed / Math.Max(tallied, 1e-9),
+            DeathCause = copy.Dead > dead0 ? copy.MainDeathCause(start) : DeathCause.None, NightsAhead = nights, ShortNights = shortNights,
             NearNights = near, NearLowBandsW = lowS > 0 ? lowJ / lowS : 0, NearShortNights = shortNight.Take(near).Count(x => x), NearMinBatteryFrac = nightMin.Take(near).Min(), DeathsAhead = copy.Dead - dead0, DeathSols = death,
             TempSols = temp, TempWhat = tempWhat, MinHomeK = minK, MaxHomeK = maxK,
             BreakSols = brk, BreakPart = brkPart, BreakBuildingId = brkId, BreakNoSpares = brkNoSpares,

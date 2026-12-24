@@ -385,14 +385,14 @@ public sealed partial class BuildMenu : Control
         // the keys, along the bottom
         float kx = x, ky = Mathf.Min(Size.Y - 8, pic - 4);
         foreach (var (key, what) in p.Chip.Bends
-            ? new[] { ("Click", "place it"), ("Drag", "lay a street, round curves too"), ("Q  E", "bend it left or right"), ("R", "turn it"), ("Shift + click", "place more"), ("Right click", "back to the menu") }
-            : new[] { ("Click", "place it"), ("R", "quarter turn"), ("Q  E", "turn a little"), ("Ctrl", "no lining up"), ("Shift + click", "place more"), ("Right click", "back to the menu") })
+            ? new[] { ("Click", "place it"), ("Drag", "lay a street, round curves too"), ("Q  E", "or"), ("Ctrl + wheel", "bend it left or right"), ("R", "turn it"), ("Shift + click", "place more"), ("Right click", "back to the menu") }
+            : new[] { ("Click", "place it"), ("Q  E", "or"), ("Ctrl + wheel", "turn it"), ("R", "quarter turn"), ("Ctrl", "no lining up"), ("Shift + click", "place more"), ("Right click", "back to the menu") })
         {
             float kw = MetalPaint.Width(MetalPaint.Bold, key, 12) + 12, tw = MetalPaint.Width(MetalPaint.Face, what, 13);
             if (kx + kw + 6 + tw > Size.X) break;
             MetalPaint.Key(this, new Rect2(kx, ky - 14, kw, 19), false, false);
             MetalPaint.Text(this, MetalPaint.Bold, new Vector2(kx + 6, ky - 1), key, 12, MetalPaint.Amber);
-            kx = MetalPaint.Text(this, MetalPaint.Face, new Vector2(kx + kw + 6, ky - 1), what, 13, MetalPaint.InkDim) + 18;
+            kx = MetalPaint.Text(this, MetalPaint.Face, new Vector2(kx + kw + 6, ky - 1), what, 13, MetalPaint.InkDim) + (what == "or" ? 8 : 18);
         }
     }
 

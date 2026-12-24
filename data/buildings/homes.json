@@ -294,7 +294,7 @@
         "power",
         "air"
       ],
-      "build_cost": {
+      "build_cost": { "earth_part": "Shelter pod",
         "kit_kg": 6600,
         "crates": 12,
         "crew_hours": 24,
@@ -353,7 +353,7 @@
         "power",
         "air"
       ],
-      "build_cost": {
+      "build_cost": { "earth_part": "Vault air pack",
         "kit_kg": 400,
         "crates": 2,
         "parts_kg": 560,
@@ -484,7 +484,7 @@
         "power",
         "air"
       ],
-      "build_cost": {
+      "build_cost": { "earth_part": "Gallery air pack",
         "kit_kg": 600,
         "crates": 3,
         "parts_kg": 2500,
@@ -615,7 +615,7 @@
         "power",
         "air"
       ],
-      "build_cost": {
+      "build_cost": { "earth_part": "Complex air pack",
         "kit_kg": 900,
         "crates": 4,
         "parts_kg": 4000,

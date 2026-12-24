@@ -51,7 +51,11 @@ public sealed record Need(string Title, string Detail, Tone Tone, string Cell, s
 }
 
 /// <summary>One top strip cell: a small-caps label, the amount and its unit, an optional second amount, and the forecast words beside it.</summary>
-public sealed record StripCell(string Id, string Label, string Value, string Unit, string Value2, string Unit2, string Aux, Tone AuxTone, IReadOnlyList<DeckRow> Tip);
+public sealed record StripCell(string Id, string Label, string Value, string Unit, string Value2, string Unit2, string Aux, Tone AuxTone, IReadOnlyList<DeckRow> Tip)
+{
+    /// <summary>A plain sentence under the hover's rows.</summary>
+    public DeckRow? Note { get; init; }
+}
 
 /// <summary>
 /// The words of the console (the mission control HUD): read from a snapshot and the forecast, never from anything that writes.
@@ -116,11 +120,10 @@ public static partial class Deck
         }));
 
         double kwh = s.BatteryFrac * s.BatteryCapacityJ / 3.6e6, capKwh = s.BatteryCapacityJ / 3.6e6;
-        string batAux = f == null ? "" : f.BatteryEmptySols is { } be ? InStorm(s, f, be) != null ? $"storm empties it sol {SolDay(s, f.StartSol + be)}" : $"empty in {Sols(be)}" : string.Format(Inv, "lowest {0:0}%", f.BatteryMinFrac * 100);
-        cells.Add(new StripCell("battery", "BATTERY", Num(kwh, "0.0"), string.Format(Inv, "of {0:0} kWh", capKwh), "", "", batAux,
+        string batAux = f == null ? "" : f.BatteryEmptySols is { } be ? InStorm(s, f, be) != null ? $"storm empties it sol {SolDay(s, f.StartSol + be)}" : $"empty in {Sols(be)}" : f.NightMinBatteryFrac is { } night and < 0.995 ? string.Format(Inv, "{0:0}% by dawn", night * 100) : "";
+        cells.Add(new StripCell("battery", "BATTERY", capKwh > 0 ? string.Format(Inv, "{0:0}%", s.BatteryFrac * 100) : "–", "", "", "", batAux,
             f?.BatteryEmptySols != null ? Tone.Warning : Tone.Calm, new[]
             {
-                new DeckRow("Charge", string.Format(Inv, "{0:0}%", s.BatteryFrac * 100)),
                 new DeckRow("Holds", string.Format(Inv, "{0:0.0} of {1:0.0} kWh", kwh, capKwh)),
                 new DeckRow("Forecast lowest", f == null ? "running…" : string.Format(Inv, "{0:0}%", f.BatteryMinFrac * 100)),
                 new DeckRow("Forecast empty", f == null ? "running…" : f.BatteryEmptySols is { } e ? $"in {Sols(e)}" : $"not within {f.HorizonSols:0} sols", ClockTone(f?.BatteryEmptySols)),
@@ -135,7 +138,7 @@ public static partial class Deck
             new DeckRow("Cabin pressure", total is { } p ? string.Format(Inv, "{0:0.0} kPa", p) : "–"),
             new DeckRow("Pressurised rooms", rooms.ToString(Inv)),
             new DeckRow("Air clock", f == null ? "running…" : airO2 && f.AirSols is { } av ? $"{Sols(av)}: {f.AirWhat}" : $"clear for {f.HorizonSols:0} sols", airO2 ? ClockTone(f?.AirSols) : Tone.Calm),
-        }.Concat(ToppedUpRows(s, f, data)).ToList()));
+        }.Concat(O2Rows(s, f, st)).Concat(ToppedUpRows(s, f, data)).ToList()) { Note = O2Note(s, f, st) });
         cells.Add(new StripCell("co2", Up(InCell(s, "co2"), 0, "CABIN CO₂"), co2 is { } c ? Num(c, "0.00") : "–", "kPa", "", "", airCo2 ? Clock(f?.AirSols, "over the line") : "", airCo2 ? ClockTone(f?.AirSols) : Tone.Calm, new[]
         {
             new DeckRow("Highest room CO₂", co2 is { } hi ? string.Format(Inv, "{0:0.00} kPa", hi) : "no rooms"),
@@ -166,7 +169,8 @@ public static partial class Deck
             cells.Add(new StripCell("spares", Up(spares, 0, "SPARES"), Num(s.SparesKg, "0"), "kg", "", "", spAux,
                 s.PartsBroken > 0 ? Tone.Warning : f?.BreakSols is { } fb ? ClockTone(fb) : repairs == 0 ? Tone.Notice : Tone.Calm,
                 [
-                    new DeckRow($"{NameOf(spares, 0)} on the pads", string.Format(Inv, "{0:0} kg", s.SparesKg)),
+                    new DeckRow($"{NameOf(spares, 0)} on the pads", st.GetValueOrDefault("spares") is { Capacity: > 0 } shelf ? string.Format(Inv, "{0:0} of {1:0} kg", s.SparesKg, shelf.Capacity) : string.Format(Inv, "{0:0} kg", s.SparesKg)),
+                    .. FlowRows(f, "spares", "Used"),
                     new DeckRow("Repairs that leaves", string.Format(Inv, "{0} (at {1:0} kg each)", repairs, s.SparesPerRepairKg), repairs == 0 ? Tone.Warning : Tone.Calm),
                     new DeckRow("Worn parts waiting", s.RepairsOpen.ToString(Inv), s.RepairsOpen > 0 ? Tone.Notice : Tone.Calm),
                     new DeckRow("Broken parts", s.PartsBroken.ToString(Inv), s.PartsBroken > 0 ? Tone.Warning : Tone.Calm),
@@ -246,6 +250,7 @@ public static partial class Deck
             new("Holds", store != null ? string.Format(Inv, "{0:0.0} of {1:0} kg", store.Level, store.Capacity) : "no store"),
         };
         if (second != null) tip.Add(new DeckRow(secondName, string.Format(Inv, "{0:0.0} of {1:0} kg", second.Level, second.Capacity)));
+        if (store != null) tip.AddRange(FlowRows(f, store.Resource, store.Resource == "food" ? "Eaten" : "Used"));
         tip.Add(new DeckRow("Forecast", f == null ? "running…" : clock is { } v ? $"runs out in {Sols(v)}" : $"lasts past {f.HorizonSols:0} sols", auxTone,
             "The copy run ahead lands the ships on the way, so their cargo is in this clock"));
         if (store != null) tip.AddRange(ShipsBringing(s, store.Resource));
@@ -514,15 +519,15 @@ public static partial class Deck
                         + string.Format(Inv, ". The work goes on meanwhile, but it opens only with its air in. {0:0} kg to draw on now", mt.SourceKg)));
                     continue;
                 }
-                string label = mt.IsKit ? "Kit here" : $"{mt.Name} here";
+                string label = Cap(mt.Word) + " here";
                 string src = mt.IsKit ? "on the cargo pad" : mt.HasSource ? $"in the {Why.StoreName(b.Labels, mt.Resource)} ({mt.SourceName})" : $"none: no {Why.StoreName(b.Labels, mt.Resource)} at this site";
                 kit.Add(new DeckRow(label, string.Format(Inv, "{0:0} / {1:0} kg", mt.HaveKg, mt.NeedKg), mt.HaveKg < mt.NeedKg - 1e-6 ? Tone.Calm : Tone.Good,
-                    (mt.IsKit ? "The site's store for its Earth kit, carried crate by crate from the cargo pad"
+                    (mt.IsKit ? "The site's store for what Earth sends, carried crate by crate from the cargo pad"
                               : $"The site's store for its {mt.Name.ToLowerInvariant()}, made on Mars and carried from the {Why.StoreName(b.Labels, mt.Resource)}") +
                     string.Format(Inv, ". The work goes only as far as the scarcest material here lets it. {0:0} kg {1}; {2:0} kg a trip", mt.SourceKg, src, w.CrateKg)));
                 if (mt.HaveKg < mt.NeedKg - 1e-6)
                     kit.Add(new DeckRow(mt.IsKit ? "On the pad" : $"In the {Why.StoreName(b.Labels, mt.Resource)}", mt.HasSource ? string.Format(Inv, "{0:0} kg", mt.SourceKg) : "none here",
-                        mt.SourceKg <= 0 ? Tone.Warning : Tone.Calm, mt.IsKit ? "This kind's kit still on the cargo pad" : $"{mt.Name} at this site the crew can carry over"));
+                        mt.SourceKg <= 0 ? Tone.Warning : Tone.Calm, mt.IsKit ? $"{mt.Name}: how much is still on the cargo pad" : $"{mt.Name} at this site the crew can carry over"));
             }
         kit.Add(new DeckRow(w.Down ? "Taken down" : "Built", string.Format(Inv, "{0:0}%", Math.Floor((w.Down ? w.Done : w.Built) * 100)), Tone.Calm,
             string.Format(Inv, "{0:0.0} of {1:0.0} crew-hours", Math.Max(0, w.DoneS - w.LevelS) / 3600, (w.NeedS - w.LevelS) / 3600)));
@@ -710,8 +715,40 @@ public static partial class Deck
         var t = f?.StockTrends.FirstOrDefault(y => y.Resource == x.Resource);
         Tone tone = t?.OutSols is { } at ? (Tone)Math.Min((int)Tone.Warning, (int)LeadTone(at, data)) : Tone.Calm;
         yield return new DeckRow($"{x.Name} in tanks", string.Format(Inv, "{0} of {1}", Kg1(x.Level), Mass(x.Capacity)), tone);
-        yield return new DeckRow($"{x.Name} trend", t == null ? "running…" : t.OutSols is <= 1e-9 ? "none left" : t.OutSols is { } left ? $"runs out in {Sols(left)}"
+        yield return new DeckRow($"{x.Name} trend, ships too", t == null ? "running…" : t.OutSols is <= 1e-9 ? "none left" : t.OutSols is { } left ? $"runs out in {Sols(left)}"
             : Math.Abs(t.KgSol) < 0.05 ? "steady" : string.Format(Inv, "{0:+0.0;−0.0} kg a sol", t.KgSol), tone);
+        yield return new DeckRow($"{x.Name} made, used", f?.SolFlows.GetValueOrDefault(x.Resource) is { } w ? string.Format(Inv, "{0:0.0}, {1:0.0} kg a sol", w.MadeKg, w.UsedKg) : "running…");
+    }
+
+    /// <summary>What the sol ahead makes and uses of a stored thing, for its cell's hover.</summary>
+    static IEnumerable<DeckRow> FlowRows(ForecastSnapshot? f, string resource, string used)
+    {
+        var w = f?.SolFlows.GetValueOrDefault(resource);
+        yield return new DeckRow("Made", w == null ? "running…" : KgSol(w.MadeKg));
+        yield return new DeckRow(used, w == null ? "running…" : KgSol(w.UsedKg));
+    }
+    static string KgSol(double kg) => string.Format(Inv, kg < 100 ? "{0:0.0} kg a sol" : "{0:0} kg a sol", kg);
+
+    // the O₂ the crew live on: the tanks (o2_bottled) and what is made, into the tanks or straight into the cabin air (o2)
+    static double O2Made(ForecastSnapshot f) => (f.SolFlows.GetValueOrDefault("o2")?.MadeKg ?? 0) + (f.SolFlows.GetValueOrDefault(O2Tank)?.MadeKg ?? 0);
+    const string O2Tank = "o2_bottled";
+
+    static IEnumerable<DeckRow> O2Rows(ColonySnapshot s, ForecastSnapshot? f, Dictionary<string, StoreSnap> st)
+    {
+        if (st.TryGetValue(O2Tank, out var x) && x.Capacity > 0) yield return new DeckRow(x.Name, string.Format(Inv, "{0} of {1}", Kg1(x.Level), Mass(x.Capacity)));
+        yield return new DeckRow("O₂ made", f == null ? "running…" : KgSol(O2Made(f)));
+        yield return new DeckRow("O₂ breathed", f == null ? "running…" : KgSol(f.BreathedKgSol));
+    }
+
+    /// <summary>What those numbers come to: empty tanks are no trouble while the machines keep up, and when they do not, how long the air lasts.</summary>
+    static DeckRow? O2Note(ColonySnapshot s, ForecastSnapshot? f, Dictionary<string, StoreSnap> st)
+    {
+        if (f == null || s.Crew.Alive == 0) return null;
+        if (f.AirCell == "o2" && f.AirSols is { } at) return new DeckRow($"{(O2Made(f) < f.BreathedKgSol ? "The crew breathe more than is made" : "Enough is made today, but not for long")}:\nthe air lasts {Sols(at)}.", "", Tone.Warning);
+        bool empty = !st.TryGetValue(O2Tank, out var x) || x.Level < 0.5;   // reads as 0 kg
+        if (O2Made(f) >= f.BreathedKgSol * 0.98) return empty ? new DeckRow("Empty is normal: the generators\nmake what the crew breathe.", "", Tone.Good) : null;
+        // a CO₂ clock says nothing about how long the O₂ lasts: the CO₂ cell carries it
+        return new DeckRow($"The crew breathe more than is made now{(empty ? "" : ",\nthe tanks give the rest")}{(f.AirSols == null ? $": the air lasts\npast {f.HorizonSols:0} sols." : ":\nCO₂ runs out of room before O₂ does.")}", "");
     }
 
     static Dictionary<string, StoreSnap> Stores(ColonySnapshot s)

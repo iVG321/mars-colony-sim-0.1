@@ -2,50 +2,10 @@ using Godot;
 
 namespace MarsColony.View.Models;
 
-/// <summary>Food and soil (12-23): the composter, and the beds of a greenhouse as they change: the soil's top and the crop on it, each one mesh a look
-/// and size, coloured and grown by SoilLayer.</summary>
+/// <summary>Food and soil (12-23): the composter. What grows in the beds is in Models.Crops.cs.</summary>
 public static partial class Models
 {
     static readonly Color CompostDark = new(0.075f, 0.05f, 0.035f, HullLook.Soil);
-    private static readonly Dictionary<string, (Mesh Soil, Mesh Crop, float Y)> SoilBedMeshes = new();
-
-    /// <summary>A greenhouse's beds in its own space: the soil's top, and its crop with the stems' feet at 0 (scale it up from there), both to stand at Y.</summary>
-    public static (Mesh Soil, Mesh Crop, float Y) SoilBeds(string model, float w, float d)
-    {
-        string key = $"{model}|{w}|{d}";
-        if (SoilBedMeshes.TryGetValue(key, out var made)) return made;
-        var beds = GreenBeds(GreenFormOf(model), w, d);
-        var soil = new List<(Mesh, Transform3D, Color)>(); var crop = new List<(Mesh, Transform3D, Color)>();
-        var rng = new RandomNumberGenerator { Seed = 7 };
-        var leaf = new SphereMesh { Radius = 0.5f, Height = 1f, RadialSegments = 6, Rings = 3 };
-        var clod = new SphereMesh { Radius = 0.5f, Height = 1f, RadialSegments = 5, Rings = 2 };
-        foreach (var b in beds)
-        {
-            soil.Add((new BoxMesh { Size = new Vector3(b.L - 0.06f, 0.05f, b.D - 0.06f) }, new Transform3D(Basis.Identity, new Vector3(b.X, 0.01f, b.Z)), Colors.White));
-            // two ridges along the bed with clods on them, a plant every 45 cm on each
-            foreach (float z in new[] { -b.D * 0.24f, b.D * 0.24f })
-            {
-                soil.Add((new CylinderMesh { TopRadius = 0.11f, BottomRadius = 0.11f, Height = b.L - 0.12f, RadialSegments = 8, Rings = 1 },
-                    new Transform3D(new Basis(Vector3.Forward, Mathf.Pi / 2).Scaled(new Vector3(1, 0.6f, 1)), new Vector3(b.X, 0.03f, b.Z + z)), Colors.White));
-                int n = Math.Max(1, (int)((b.L - 0.3f) / 0.45f));
-                for (int i = 0; i < n; i++)
-                {
-                    float x = b.X - b.L / 2 + 0.15f + (i + 0.5f) * (b.L - 0.3f) / n + rng.RandfRange(-0.06f, 0.06f);
-                    float s = rng.RandfRange(0.04f, 0.09f), shade = rng.RandfRange(0.75f, 1.2f);
-                    soil.Add((clod, new Transform3D(Basis.FromScale(new Vector3(s * 1.4f, s, s)), new Vector3(x + 0.2f, 0.09f, b.Z + z + rng.RandfRange(-0.08f, 0.08f))), new Color(shade, shade, shade)));
-                    float tall = rng.RandfRange(0.30f, 0.48f), g = rng.RandfRange(0.8f, 1.15f), turn = rng.RandfRange(0, Mathf.Tau);
-                    crop.Add((new CylinderMesh { TopRadius = 0.012f, BottomRadius = 0.02f, Height = tall, RadialSegments = 4, Rings = 1 }, new Transform3D(Basis.Identity, new Vector3(x, tall / 2, b.Z + z)), new Color(0.7f, 0.8f, 0.6f)));
-                    for (int k = 0; k < 5; k++)
-                    {
-                        float a = turn + k * Mathf.Tau / 5, up = tall * (0.45f + 0.13f * k);
-                        var tilt = new Basis(Vector3.Up, -a) * new Basis(Vector3.Forward, -0.5f) * Basis.FromScale(new Vector3(0.24f, 0.035f, 0.14f));
-                        crop.Add((leaf, new Transform3D(tilt, new Vector3(x + Mathf.Cos(a) * 0.10f, up, b.Z + z + Mathf.Sin(a) * 0.10f)), new Color(g, g, g * 0.9f)));
-                    }
-                }
-            }
-        }
-        return SoilBedMeshes[key] = (MeshMerge.Build(soil), MeshMerge.Build(crop), KitFloorM + beds[0].Y + 0.02f);
-    }
 
     /// <summary>The composter: two insulated drums on rollers with their drive between them, a hopper that feeds them, a blower with its carbon filter,
     /// and the heap in its bin along the south side.</summary>
