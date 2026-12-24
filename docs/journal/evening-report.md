@@ -33,3 +33,17 @@ SOUL lines it serves: "a bit proud of my little base" and "the screen speaks hum
 - Old saves do not know who built what: those lines are left out, never "somebody".
 
 ## Checked
+
+- **Sol 300, nobody dead**: start_4crew (seeds 20261220, 7 and 2) and start_tight (seeds 20261220 and 7). The two main starts ran once more on the finished report code, also with 0 deaths. After that only one line in Survey.cs changed, for speed.
+- **No line came back within a week** in 1,500 printed evenings of those five runs. They were made before the last wording edits; the loader check holds for any wording. (The Runner's `--evenings` prints them.)
+- **1000 people**: 0.143 ms a tick before and 0.148 after (means of three alternating runs of 20,000 ticks each on a quiet machine), and 0.140 for both on another seed over 40,000 ticks. Any difference is about the size of the spread between runs. The report itself is worked out once a sol: 0.3 ms at 1000 people, about 5 ms the first time.
+- **Saves**: same format. Save and load at sol 2 gives the same colony. `--check-build` passes.
+- **On screen** (1920x1080 and 1280x720): the busy, dull and worried evenings, "Good night", the worry's button, the list under the report, a hole in the hull taking the card, a lesson waiting its turn, and the report gone by the next morning if nobody reads it.
+- **The evening after a death** was staged (one person starved on purpose, in a scratch copy) to see the card: ![After a death](evening-report/after-a-death.jpg)
+
+## Known limits
+
+- The log in older saves does not say who did things, so the first evening after loading one may name nobody.
+- One dry line is all there is on 30% to 67% of evenings, most on the calmest runs. That is the brief, but it may feel like a lot. The wording and most of the thresholds are in `data/evening.json`.
+- "Everybody is content" is the most common good line on a calm run. The words change; the news does not.
+- While red trouble holds the card, the report waits. If the trouble lasts until morning, that evening has no report.
