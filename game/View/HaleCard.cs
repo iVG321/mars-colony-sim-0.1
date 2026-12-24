@@ -119,6 +119,8 @@ public sealed partial class HaleCard : Control
 
         // his name, what kind of thing it is, and folded his one calm line in between
         float nameW = MetalPaint.Width(MetalPaint.Bold, "HALE-9", 15);
+        if (folded)   // one line, and the whole of it: his calm lines are longer than the card is wide on a small window
+            w = Mathf.Clamp(Mathf.Ceil(28 + nameW + 10 + MetalPaint.Width(MetalPaint.Face, c.Title, fs) + 14 + (c.More > 0 ? MetalPaint.Width(MetalPaint.Bold, $"+{c.More}", 13) + 8 : 0)), w, Mathf.Max(w, view.X * 0.4f));
         _runs.Add((new Vector2(28, 21), MetalPaint.Bold, 15, "HALE-9", MetalPaint.Teal));
         _eye.Position = new Vector2(8, 5); _eye.Size = new Vector2(20, 22);
         _eye.Look(_tone, c.Tone == Tone.Critical && t == null ? 0.55f : c.Tone == Tone.Warning && t == null ? 1.1f : 2.6f);

@@ -424,7 +424,7 @@ public static partial class Deck
                     : Show(so.Sols) ? new Need($"{what} in {Sols(so.Sols)}", string.Format(Inv, "sol {0}{1}", SolDay(s, f.StartSol + so.Sols), so.Then.Length > 0 ? ": " + so.Then : ""), Clock(so.Sols), so.Cell, null) { Left = so.Sols } : null;
                 if (row != null) needs.Add(so.Resource == "n2_bottled" ? GasOffer(s, data, Stores(s), 1).On(row) : row);
             }
-            if (f.TempSols is { } ts && Show(ts)) needs.Add(new Need($"{(f.TempWhat?.Contains("cold") == true ? "Cold" : "Heat")} harm in {Sols(ts)}", f.TempWhat ?? "", Clock(ts), "temp", null) { Of = f.TempWhat?.Contains("cold") == true && unpowered > 0 ? "power" : null });
+            if (f.TempSols is { } ts && Show(ts)) needs.Add(new Need($"{(f.TempWhat?.Contains("cold") == true ? "Cold" : "Heat")} harm {(ts < 0.05 ? "now" : "in " + Sols(ts))}", f.TempWhat ?? "", Clock(ts), "temp", null) { Of = f.TempWhat?.Contains("cold") == true && unpowered > 0 ? "power" : null, Key = "harm" });
             if (f.BreakSols is { } bk && Near(bk, data))
             {
                 // "CO2 scrubber rack breaks in 26.0 sols: no spares -> CO2 over the danger line sol 41"
@@ -434,6 +434,7 @@ public static partial class Deck
         }
 
         needs.AddRange(PeopleNeeds(s, f, data));   // by name, where they are (DeckWho.cs)
+        if (needs.Any(n => n.As == "chilled")) needs.RemoveAll(n => n.Key == "harm");   // the people it warns of are in it already, by name
         needs.AddRange(MoodNeeds(s, data));
         needs.AddRange(EarthNeeds(s, f, data));
         needs.AddRange(StormNeeds(s, f, data));
