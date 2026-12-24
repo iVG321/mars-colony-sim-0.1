@@ -40,7 +40,7 @@ public static partial class Deck
     public static VehicleSnap? SurveyVehicle(ColonySnapshot s, GameData data)
     {
         foreach (var v in s.Vehicles)
-            if (v.Radar > 0 && v.Docked && !v.Moving && v.Trip == VehicleTrip.None && v.ToDarkS >= data.Hints.SurveyMinDaylightH * 3600
+            if (v.Radar > 0 && !v.KeepSurvey && v.Docked && !v.Moving && v.Trip == VehicleTrip.None && v.ToDarkS >= data.Hints.SurveyMinDaylightH * 3600
                 && v.OpenHintM <= Math.Min(v.ReachBatteryM, v.ReachDarkM) * data.Hints.SurveyReachShare) return v;   // and a hint left it can go round and be home by dark
         return null;
     }

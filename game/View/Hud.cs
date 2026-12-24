@@ -221,13 +221,19 @@ public sealed partial class Hud : CanvasLayer
         }
         else if (sel.Vehicle is { } veh)
         {
+            bool surveys = veh.Radar > 0 && !veh.KeepsToTracks && !sel.Drawing;
+            if (surveys)
+                levers.Add(new DeckKey("survey", "Survey", "I", veh.Trip == VehicleTrip.Survey ? "It is out on a survey already"
+                    : "Off round the nearest orbital hint nobody has looked at yet, and home again. A colonist who does drive work takes the seat", veh.Trip != VehicleTrip.Survey));
             levers.Add(new DeckKey("route", sel.Drawing ? (sel.RoutePoints > 0 ? "Send route" : "Drawing…") : "Draw route", sel.Drawing ? "Enter" : "T",
-                sel.Drawing ? "Send the route you drew: a crew member who does drive work takes the seat and drives it, then home to a pad" : (veh.Radar > 0 ? "Draw a survey route out from the base: its radar maps ice along the way." : "Draw a route for it to drive (no radar: it maps nothing).") + " Click or drag points; the card shows the cost as you go", !sel.Drawing || sel.RoutePoints > 0));
+                sel.Drawing ? "Send the route you drew: a crew member who does drive work takes the seat and drives it, then home to a pad" : (veh.Radar > 0 ? "Draw a survey route out from the base: its radar maps ice along the way." : "Draw a route for it to drive (no radar: it maps nothing).") + " Click or drag; a right click takes the last step back; a double click, or a click on the base, sends it", !sel.Drawing || sel.RoutePoints > 0));
             levers.Add(sel.Drawing ? new DeckKey("routecancel", "Cancel", "Esc", "Stop drawing; nothing is sent") : new DeckKey("home", "Come home", "H", "Drive home now (its own pad, else a free one)", !veh.Docked));
             levers.Add(new DeckKey("follow", "Follow", "F", "The camera follows it until you pan"));
-            levers.Add(sel.Drawing ? new DeckKey("routeundo", "Undo point", "⌫", "Take the last point off", sel.RoutePoints > 0) : null);
+            levers.Add(sel.Drawing ? new DeckKey("routeundo", "Undo", "⌫", "Take the last step back (a right click does it too)", sel.RoutePoints > 0) : null);
+            if (surveys) levers.Add(new DeckKey("keepsurvey", "Keep surveying", "", veh.KeepSurvey ? "On: by day it goes round the orbital hints one after the other. Press to stop that"
+                : "Let it go round the orbital hints by itself, one after the other, by day, home between them", true, veh.KeepSurvey));
             if (!tabOver) _deck.Body.ShowSelection(Deck.Vehicle(s, veh, sel.Route, sel.RoutePoints), Thumb(veh.Model), levers,
-                sel.Drawing ? "Click or drag to add points. Enter sends it, Esc cancels." : "Right click the ground: it drives there.");
+                sel.Drawing ? "Right click: one step back. Double click or the base: send it." : "Right click the ground: it drives there.");
         }
         else if (sel.Ship is { } ship)
         {

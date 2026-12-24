@@ -310,6 +310,15 @@ public partial class Main : Node3D
             GD.Print(string.Format(Inv, "press: {0} at {1:0},{2:0}", step, at.X, at.Y));
             return;
         }
+        if (step.StartsWith("dclick:", StringComparison.Ordinal))   // dclick:TARGET a double click there (real input)
+        {
+            if (_session?.ScreenOf(step[7..]) is not { } at) { GD.Print($"press: {step} NOT ON SCREEN"); return; }
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+            for (int i = 0; i < 4; i++)
+                Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, ButtonMask = i % 2 == 0 ? MouseButtonMask.Left : 0, Pressed = i % 2 == 0, DoubleClick = i == 2 });
+            GD.Print($"press: {step}");
+            return;
+        }
         if (step.StartsWith("wheel:", StringComparison.Ordinal))   // wheel:N  N wheel notches at the window's centre (+ in, - out)
         {
             int n = int.Parse(step[6..], Inv);
