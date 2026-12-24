@@ -78,6 +78,8 @@ public static partial class Deck
         var kinds = h.PowerKinds.Concat(rest).ToList();
         if (!kinds.Any(k => CanRaise(s, data, st, k)) && CloseHome(s, null, data) is { } spare)   // before paying for more: a home nobody needs
             return new Offer(spare.Press, spare.Verb, spare.Title.ToLowerInvariant() + ". " + spare.Detail);
+        // what is half built comes before what could be bought: another crate on the pad does not end a night
+        if (!kinds.Any(k => CanRaise(s, data, st, k)) && PowerSite(s, data) is { } raising) return SiteHands(s, data, raising);
         // a reactor HALE-9 leads to is at the depot or near it: the money is for that, not for one more tile that does not carry the night
         if (big != null && s.Earth is { } e && !kinds.Any(k => CanRaise(s, data, st, k) || e.Drops.Any(x => !x.Down && x.Item == "kit:" + k)))
             return DepotRefusal(e, big) == null && s.Tech?.Locks.ContainsKey(big.Item[4..]) != true
@@ -92,6 +94,34 @@ public static partial class Deck
         return KindOffer(s, data, st, kinds)
             ?? new Offer(null, null, "no power source is to be had now: switch a building off or bump it down on its card");
     }
+
+    /// <summary>The power source being raised here that has all it is made of, the one furthest along; null: none.</summary>
+    static BuildingSnap? PowerSite(ColonySnapshot s, GameData data)
+        => s.Buildings.Where(b => b.Work is { Down: false } w && !b.OwnGrid && b.FieldOf == null && data.Buildings.TryGetValue(b.Kind, out var d) && d.IsPowerSource && Supplied(w)).MaxBy(b => b.Work!.Done);
+
+    /// <summary>What an unfinished power source waits for, and the button that sends the free hands to it ("crewto:SITE") while there are any.</summary>
+    static Offer SiteHands(ColonySnapshot s, GameData data, BuildingSnap site)
+    {
+        var w = data.Hints.CauseWords["power"]; var at = site.Work!;
+        Offer Say(string key, params (string, string)[] more) => new(null, null, Said(Said(w[key], more), ("kind", KindWord(data, site.Kind)), ("pct", (at.Built * 100).ToString("0", Inv))));
+        if (at.Crew > 0) return Say(at.ToolsGotW < at.ToolsAskedW * 0.999 ? "site_dark" : "site_on");
+        if (StormNow(s) is { OutsideHold: true } storm) return Say("site_storm", ("clear", SolClock(s, storm.EndSol)));
+        if (s.Flare is { Active: true }) return Say("site_flare");
+        if (Hands(s, site).Count == 0) return Say(s.Colonists.Any(c => c.Alive && c.JobFor == site.Id) ? "site_on" : "site_waits");
+        return Say("site_waits") with { Press = "crewto:" + site.Id, Verb = Said(w["site_send"], ("kind", KindWord(data, site.Kind))) };
+    }
+
+    /// <summary>Who could go and work at a site this minute: awake, well, and on nothing the player gave them. As many as it has seats, less those already on it.</summary>
+    public static IReadOnlyList<CrewMemberSnap> Hands(ColonySnapshot s, BuildingSnap site)
+    {
+        if (site.Work is not { Down: false, Ride: false } w) return Array.Empty<CrewMemberSnap>();
+        int on = s.Colonists.Count(c => c.Alive && c.JobFor == site.Id);
+        return s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick && !c.HasOrder && c.JobFor != site.Id && c.Doing is not (CrewDoing.Sleeping or CrewDoing.Driving)).Take(Math.Max(0, w.Seats - on)).ToList();
+    }
+
+    /// <summary>What the player reads after sending them.</summary>
+    public static string HandsToast(BuildingSnap site, IReadOnlyList<CrewMemberSnap> hands)
+        => hands.Count == 0 ? $"Nobody is free for the {Low(site.Name)} now" : $"{And(hands.Select(c => FirstName(c.Name)).ToList())}: off to the {Low(site.Name)}";
 
     /// <summary>The experiment an idle lab could start now that pays best for its hours (each pays once: tech.json), or null.</summary>
     static ExperimentSnap? Earns(ColonySnapshot s) => s.Tech is { PointsToMs: > 0 } t

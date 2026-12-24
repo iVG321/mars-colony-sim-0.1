@@ -144,13 +144,21 @@ public static partial class Deck
         if (doom != null && doom.Tone >= Tone.Warning) head = head with { Doom = true };
 
         // what to do: the first row with a button; with none and trouble now, whatever more power there is to be had
-        if (doom == null && head.Press == null && !g.Any(n => n.Press != null && n.Verb != null) && (loud || stormOn))
+        bool trouble = loud || stormOn || g.Any(n => n.Tone >= Tone.Warning);
+        if (doom == null && head.Press == null && !g.Any(n => n.Press != null && n.Verb != null) && trouble)
         {
             var offer = PowerOffer(s, data, Stores(s));
-            head = offer.On(head);
+            // the way out first: the card has room for two or three lines, and why it is dark is the lesser half
+            head = head with { Detail = offer.Words.Length > 0 ? Cap(offer.Words) + ". " + Cap(head.Detail) : head.Detail, Press = offer.Press, Verb = offer.Verb };
         }
         if (storm is { Phase: StormPhase.Warned } && loud) head = head with { Detail = head.Detail + ". " + Said(w["storm_too"], ("storm", storm.Label.ToLowerInvariant()), ("when", when)) };
         var row = Bind(head, g, data);
+        // the button came from a row under it: what it is about is said with it
+        if (row.Press?.StartsWith("crewto:", StringComparison.Ordinal) == true && PowerSite(s, data) is { } half && SiteHands(s, data, half).Words is var words && !row.Detail.Contains(words, StringComparison.OrdinalIgnoreCase))
+            row = row with { Detail = $"{Cap(words)}. {Cap(row.Detail)}" };
+        // nothing to press: the site it all waits for to look at, or the Power tab, which lists what can go without
+        if (row.Press == null && trouble)
+            row = PowerSite(s, data) is { } up ? row with { BuildingId = up.Id } : row with { Press = "tab:power", Verb = w["look"] };
         // the plants wait for the sun most nights, and there is nothing to press: it is there to read, under everything that is there to do
         return quiet && row.Press == null && !bands.Contains(Why.Band("homes")) ? row with { Tone = Tone.Calm } : row;
     }

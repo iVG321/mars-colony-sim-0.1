@@ -143,7 +143,7 @@ public static partial class Deck
             if (fl.Phase == FlarePhase.Early)
             {
                 yield return new Need(string.Format(Inv, "{0} in {1:0.0} h", kind, minutes / 60), string.Format(Inv, "Earth's solar watch saw it leave the Sun. Rovers turn for home and none set out; other work outside goes on till {0:0} min before it. {1}", d.WarnS / 60, FlareCover(s, fl)),
-                    riders.Count > 0 ? Tone.Warning : Tone.Notice, "crew", null);
+                    riders.Count > 0 ? Tone.Warning : Tone.Notice, "crew", null) { Event = true };
                 yield break;
             }
             string title = fl.Phase switch
@@ -154,7 +154,7 @@ public static partial class Deck
             };
             string who = coming > 0 ? $"{Plural(coming, "colonist")} on the way in" : outside.Count == 0 ? "everyone is in" : "";
             string what = $"{SolClock(s, fl.StartSol)} to {SolClock(s, fl.EndSol)}, outside work holds{(who.Length > 0 ? ", " + who : "")}. {FlareCover(s, fl)}";
-            yield return new Need(title, what, danger ? Tone.Critical : fl.Phase == FlarePhase.Warned || outside.Count > 0 ? Tone.Warning : Tone.Notice, "crew", null);
+            yield return new Need(title, what, danger ? Tone.Critical : fl.Phase == FlarePhase.Warned || outside.Count > 0 ? Tone.Warning : Tone.Notice, "crew", null) { Event = true };
             if (ordered.Count > 0)
                 yield return new Need($"{Plural(ordered.Count, "colonist")} out in the flare on your order", $"{Names(ordered)}: up to {Msv(ordered.Max(c => c.FlareMsv) + left)} mSv if they stay out to the end",
                     danger ? Tone.Critical : Tone.Warning, "crew", null) { Verb = "Call them in", Press = "callin:" };
@@ -166,7 +166,7 @@ public static partial class Deck
         {
             var dose = s.Colonists.Where(c => c.Alive).Select(c => c.FlareMsv).ToList();
             yield return new Need("Solar flare over", string.Format(Inv, "the crew took {0} to {1} mSv; the open ground {2}. A career's limit is {3:0}", Msv(dose.Min()), Msv(dose.Max()), Msv(fl.OpenMsv), data.Law("career_dose_limit_msv")),
-                Tone.Notice, "crew", null);
+                Tone.Notice, "crew", null) { Event = true };
         }
     }
 

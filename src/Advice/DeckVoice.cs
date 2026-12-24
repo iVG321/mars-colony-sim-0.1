@@ -37,7 +37,7 @@ public sealed record OneCard(CardKind Kind, Tone Tone, string State, string Titl
 }
 
 /// <summary>What the card says (words: data/hale.json). One thing at a time, the most pressing one: real trouble, then a goal just paid, then the
-/// first thing to do (the current goal, when nothing is wrong), then the goal that is under way, else one calm line.</summary>
+/// first thing to do (the current goal, when nothing is wrong), then a storm or a flare, then the goal that is under way or only wants time, else one calm line.</summary>
 public static partial class Deck
 {
     static OneCard CardOf(ColonySnapshot s, ForecastSnapshot? f, GameData data, IReadOnlyList<Need> needs, GoalBoard board)
@@ -63,17 +63,25 @@ public static partial class Deck
                 After = board.Now is { } next ? Said(w["then"], ("goal", next.Goal.Label)) : "", GoalId = board.Now?.Goal.Id,
             });
 
+        // the sky: a storm or a flare is what the player sees out of the window. It has the card when there is nothing to press, and the line under the button when there is
+        var sky = needs.FirstOrDefault(n => n.Event || n.Under.Any(u => u.Event));
+        if (sky != null) after = sky.Event ? sky.Title : sky.Under.First(u => u.Event).Title;
+
         // the goal first in what needs you, or another thing to do
-        if (needs.FirstOrDefault(n => n.Goal != null || Pressable(n)) is { } row)
+        if (needs.FirstOrDefault(n => n.Goal != null && (n.Press != null || sky == null) || Pressable(n)) is { } row)
         {
             if (row.Goal is { } g && board.Now is { } now && now.Goal.Id == g.Id) return Rest(GoalCard(s, data, now, row, after));
             return Rest(new OneCard(CardKind.Todo, row.Tone, w["notice"], row.Title)
             {
                 Why = Brief(row.Detail), Verb = row.Verb, Press = row.Press, BuildingId = row.BuildingId, Who = row.Who, From = row,
-                After = board.Now is { } cur ? Said(w["goal_is"], ("goal", cur.Goal.Label)) : "", GoalId = board.Now?.Goal.Id,
+                After = sky != null ? after : board.Now is { } cur ? Said(w["goal_is"], ("goal", cur.Goal.Label)) : "", GoalId = board.Now?.Goal.Id,
             });
         }
-        if (board.Now is { Step: GoalStep.Going } going) return Rest(GoalCard(s, data, going, null, after));
+        if (sky != null)
+            return Rest(new OneCard(CardKind.Todo, sky.Tone, w["sky"], sky.Title) { Why = Brief(sky.Detail), BuildingId = sky.BuildingId, Who = sky.Who, From = sky,
+                After = board.Now is { } back ? Said(w["goal_is"], ("goal", back.Goal.Label)) : "", GoalId = board.Now?.Goal.Id });
+        // a quiet stretch: the goal that time or the machines bring, and how far it is
+        if (board.Now is { Step: GoalStep.Going or GoalStep.Wait } slow) return Rest(GoalCard(s, data, slow, null, after));
 
         var calm = data.Hale.Calm;
         return Rest(new OneCard(CardKind.Calm, Tone.Calm, w["calm"], calm[(int)Math.Max(0, Math.Floor(s.Sol)) % calm.Count]) { Folded = true, GoalId = board.Now?.Goal.Id });
@@ -87,7 +95,7 @@ public static partial class Deck
         var (have, need) = GoalCount(g, data);
         var site = need - have <= 1 ? s.Buildings.FirstOrDefault(b => b.Id == now.BuildingId)?.Work : null;
         if (site is { Down: true }) site = null;
-        return new OneCard(CardKind.Goal, Tone.Good, w[now.Step == GoalStep.Going ? "going" : "goal"], g.Label)
+        return new OneCard(CardKind.Goal, Tone.Good, w[now.Step switch { GoalStep.Going => "going", GoalStep.Wait => "wait", _ => "goal" }], g.Label)
         {
             Left = site != null ? Said(w["built"], ("pct", Math.Floor(site.Done * 100).ToString("0", Inv))) : GoalMeasure(g, data), Right = string.Format(Inv, "+{0:0} {1}", g.Pays, s.Earth!.Unit), Bar = site?.Done ?? GoalShare(g, data),
             Why = now.Why.Length > 0 ? Brief(now.Why) : voice, Aside = now.Why.Length > 0 ? voice : "",

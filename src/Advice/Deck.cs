@@ -38,6 +38,8 @@ public sealed record Need(string Title, string Detail, Tone Tone, string Cell, s
     public bool Doom { get; init; }
     /// <summary>It is happening this minute (a hole in the hull): of the loudest rows HALE-9 speaks of this before anything with a clock.</summary>
     public bool Now { get; init; }
+    /// <summary>A storm or a flare, on its way or on: with nothing louder to say HALE-9 speaks of it, button or not.</summary>
+    public bool Event { get; init; }
     /// <summary>The trouble it comes from ("power", "spares", "bunks", "lead:KIND"): the rows of one trouble become one (DeckFold.cs). Null: it stands alone.</summary>
     public string? Of { get; init; }
     /// <summary>What kind of consequence it is (hints.json follows: "cold", "dark"...) and of how many; "" is not counted out loud.</summary>

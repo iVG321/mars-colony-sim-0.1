@@ -52,3 +52,30 @@ support band, a seat the player gave somebody, and the spares bench while there 
 - An "of the state" row without a button must still say who, where, why. Stage the disaster and read the card: `--trouble`, a switched-off base,
   thinner walls in a scratch copy of the data.
 - The runner in a scratch folder needs `data/` beside it, and must be copied after the build, not before.
+
+## Play findings, 24 December
+The bot that obeys the card played the tight start and sat with an empty battery from sol 5 to 38. Three things were changed.
+
+1. **The empty battery.** The turbine that would have filled it stood unfinished, with all four crew beside it: "tools 0 of 1500 W". The tools at the site of a power
+   source now ask in the life support band (`spine.json` `band_of.power_construction`), and the crew take that site first. Lamps over a crop and
+   electrolysis count as drawing power (`DrawsPower`): the grow module slipped past every "not while the nights are short" rule. Nights under 1% to sol 45, seeds
+   20261220 and 7: 32 and 37 before, 2 and 2 now, main 3 and 3.
+   Tried and not kept: saving for a battery bank instead of tiles (still 32 nights: nothing got built, bought or not); holding every goal that draws
+   power while a power site stands (no better); the crew quarters only just before their ship (moves the last dip from sol 22 to 46 and makes it longer).
+2. **The card in that crisis.** It names the unfinished power source, how far it is and what it waits for, and its button sends the free hands there
+   (`crewto:SITE`, the ordinary "do this now"). Nothing more is bought while one waits. With no such site the button opens the Power tab, which lists
+   what can go without. Not offered: switching off the lab. Tried in the crisis, it saved nothing: the lab is cut already, and its heating stays on.
+3. **The storm.** `Need.Event`: a storm or a flare, from its warning to its end, has the card before any quiet line, and stands under the button when there
+   is something to press. In a quiet stretch the card shows the current goal and how far it is; the calm lines are left for when no goal is near.
+   Mornings from sol 9 to 30 that said "Quiet", seeds 20261220, 7 and 2 of the normal start: 17, 15 and 11 of 22 before, none now.
+
+Still there: on the tight start the battery runs empty each time a new room fills with air and warms up. Nights under 1%, seeds 20261220 and 7:
+
+| sols | main | this branch before | now |
+|---|---|---|---|
+| 0-45 | 3, 3 | 32, 37 | 2, 2 |
+| 46-80 | 0, 1 | 4, 2 | 3, 3 |
+| 81-134 | 9, 17 | 21, 14 | 20, 16 |
+
+The later dips are the rooms for the ships of sol 52 and 120, and the storm of sol 119. The first reactor (sol 123-129) ends them; none after that
+to sol 300. The runs to sol 300 lose nobody.

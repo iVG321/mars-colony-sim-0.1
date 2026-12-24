@@ -188,6 +188,7 @@ public static class Program
                 if (Deck.SiteVehicle(s, host.Data, site) is not { } go) continue;
                 host.Order(new VehicleGoOrder(go.Vehicle.Id, site.X, site.Y));
             }
+            else if (press.StartsWith("crewto:", StringComparison.Ordinal)) { var up = s.Buildings.First(b => b.Id == press[7..]); foreach (var c in Deck.Hands(s, up)) host.Order(new CrewOrder(c.Index, up.Id)); }
             else if (press == "callin:") foreach (var c in Deck.OutOnOrders(s)) host.Order(new StopOrder(c.Index));
             else if (press.StartsWith("lab:", StringComparison.Ordinal)) host.Order(new LabOrder(press[4..]));
             else if (press.StartsWith("survey:", StringComparison.Ordinal))

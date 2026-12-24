@@ -35,6 +35,7 @@
       "short": "The base is short of power", "short_do": "The battery keeps its last for life support, so {bands} must do without for now",
       "empty": "The base is out of power", "empty_do": "The battery is flat, and life support runs on whatever comes in",
       "quiet": "The battery runs low at night", "quiet_do": "{bands} must wait for the sun. Life support does not", "all": "everything else",
+      "site_waits": "The {kind} is {pct}% built, and nobody is at it", "site_on": "The {kind} is {pct}% built, and the crew are on it", "site_dark": "The crew are at the {kind}, {pct}% built, and there is no power for their tools", "site_storm": "The {kind} is {pct}% built. Nobody works outside till {clear}", "site_flare": "The {kind} is {pct}% built. Nobody works outside in a flare", "site_send": "Send hands to the {kind}", "look": "See who uses it",
       "storm_too": "The {storm} {when} will not help"
     },
     "spares": {
