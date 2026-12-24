@@ -21,6 +21,8 @@ public sealed partial class PowerLines : Node3D
     readonly MultiMeshInstance3D _boxes = Many(new BoxMesh { Size = new Vector3(0.95f, 1.15f, 0.42f) }, Box), _lids = Many(new BoxMesh { Size = new Vector3(1.05f, 0.08f, 0.52f) }, Lid);
     static readonly Color Box = new(0.62f, 0.60f, 0.57f), Lid = new(0.30f, 0.29f, 0.28f);
     (int Layout, MarsColony.World.Land? Land) _shown = (-1, null);
+    /// <summary>A point every metre along the cables (sim metres): nothing stands on them.</summary>
+    public readonly List<(double X, double Y)> Along = new();
 
     static MultiMeshInstance3D Many(Mesh mesh, Color c) => new()
     {
@@ -37,6 +39,7 @@ public sealed partial class PowerLines : Node3D
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         bool any = false;
+        Along.Clear();
         var homes = new List<Transform3D>();
         foreach (var site in s.Buildings.Where(b => b.Work == null && b.FieldOf == null && !b.OwnGrid).GroupBy(b => b.Site))
         {
@@ -82,7 +85,7 @@ public sealed partial class PowerLines : Node3D
     static double Gap(BuildingSnap a, BuildingSnap b) => a.Box.GapTo(b.Box).Gap;
 
     /// <summary>One cable between the walls that face each other, a little slack in it. Where it ends.</summary>
-    static (double X, double Y) Lay(SurfaceTool st, BuildingSnap a, BuildingSnap b)
+    (double X, double Y) Lay(SurfaceTool st, BuildingSnap a, BuildingSnap b)
     {
         // where the two overlap along an axis it runs straight across; else from the near corners
         static (double, double) Ends(double a, double ha, double b, double hb)
@@ -126,6 +129,7 @@ public sealed partial class PowerLines : Node3D
         for (int k = 0; k < n; k++)
         {
             var (p, q) = (At(k), At(k + 1));
+            Along.Add(p);
             // a low ridge: up one side, down the other
             foreach (double side in new[] { 1.0, -1.0 })
             {

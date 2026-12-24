@@ -21,6 +21,8 @@ public sealed partial class WorldLayer : Node3D
 
     /// <summary>0 by day, 1 at night: for lit windows.</summary>
     public float Night { get; private set; }
+    /// <summary>The same for everything that shines (the shaders' night): up before the sun is down, and in the dark of a dust storm.</summary>
+    public float Lamps { get; private set; }
     /// <summary>How deep a dust storm is now: 0 clear.</summary>
     public float Storm => _dust;
 
@@ -112,7 +114,8 @@ public sealed partial class WorldLayer : Node3D
         foreach (var st in s.Storms) ins = Mathf.Min(ins, (float)st.Insolation);
         _dust = 1f - ins;
         _high = (1f - low) * (1f - Mathf.SmoothStep(0f, 0.5f, _dust));   // gone long before a storm is at its peak
-        RenderingServer.GlobalShaderParameterSet("night", Mathf.Max(1f - Mathf.SmoothStep(-4f, 13f, el), 0.55f * Mathf.SmoothStep(0.25f, 0.7f, _dust)));   // the lamps: on before the sun is down, and in the dark of a dust storm
+        Lamps = Mathf.Max(1f - Mathf.SmoothStep(-4f, 13f, el), 0.55f * Mathf.SmoothStep(0.25f, 0.7f, _dust));
+        RenderingServer.GlobalShaderParameterSet("night", Lamps);   // the lamps: on before the sun is down, and in the dark of a dust storm
         Terrain.SetStorm(_dust);
 
         // the light: the sun by day; by night a faint blue sky light from high up so the base still reads (Turn points it)
