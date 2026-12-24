@@ -35,6 +35,7 @@ public static partial class Deck
     static bool Now(string moment, ColonySnapshot s) => moment switch
     {
         "suitport" => s.Buildings.Any(b => b.Lock is { Cycling: > 0 }) && s.Colonists.Any(c => c.Doing == CrewDoing.WaitingLock && !c.Outside),
+        "lab" => s.Tech is { AllOpen: false, Labs: > 0 },
         "compost" => s.Stores.Any(x => x.Resource == "compost" && x.Level > 0.5),
         "soil" => s.Buildings.Any(b => b.Soil != null && b.Work == null),
         "black_soil" => s.Buildings.Any(b => b.Soil is { Share: >= BlackSoil }),

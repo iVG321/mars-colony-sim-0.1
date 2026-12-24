@@ -519,6 +519,9 @@ public sealed record LessonDef(string Id, string Title, string Text, IReadOnlyLi
 {
     /// <summary>The moment it waits for ("suitport"), told once whenever that comes; null: one of the row of first lessons.</summary>
     public string? When { get; init; }
+    /// <summary>A button on its card: the word on it and the console key it presses ("tech"). Null: none.</summary>
+    public string? Verb { get; init; }
+    public string? Press { get; init; }
 }
 
 /// <summary>The known sites and their rules. Empty: none.</summary>
@@ -616,6 +619,12 @@ public sealed class HintsDef
     /// (place the parent's kit, research the node, fetch samples). LeadBuilds: those it also puts in the hand (or buys) once open.</summary>
     public IReadOnlyList<string> UnlockLeads { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> LeadBuilds { get; init; } = Array.Empty<string>();
+    /// <summary>What a lead is good for, by kind; by trouble (Troubles) the tech map nodes whose research answers it, and the reason in words; and the sol from which
+    /// HALE-9 brings up a science lab where there is none.</summary>
+    public IReadOnlyDictionary<string, string> LeadWhy { get; init; } = new Dictionary<string, string>();
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> ResearchFor { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
+    public IReadOnlyDictionary<string, string> ResearchWhy { get; init; } = new Dictionary<string, string>();
+    public double LabFromSol { get; init; }
     /// <summary>A lead built from Mars materials is offered once this share of them lies ready.</summary>
     public double LeadReadyShare { get; init; }
     public double HomeSavingSols { get; init; }
@@ -793,7 +802,12 @@ public static class WorkKind
 
 /// <summary>A tech map node's research (data/tech.json nodes.&lt;id&gt;.research): bench time at the science lab (s) and the rover samples it
 /// uses up when it starts. ForKits: Earth sends this node's kits only once it is done (the reactors); without it only Mars-made kinds wait.</summary>
-public sealed record TechResearchDef(double LabS, int Samples, bool ForKits = false);
+public sealed record TechResearchDef(double LabS, int Samples, bool ForKits = false)
+{
+    /// <summary>What the lab works on, in words ("Taller wind turbines"; the node's label when the data names none), and what the work is ("" for none).</summary>
+    public string Name { get; init; } = "";
+    public string Does { get; init; } = "";
+}
 
 /// <summary>One node of the tech map (data/tech.json): a capability, its parents, the kinds that light it (Kinds from the building headers'
 /// unlock, LitBy from the node), its research, and where it sits on the map (Row 1 at the bottom, Slot 0 to 8 across).</summary>

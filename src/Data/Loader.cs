@@ -201,7 +201,8 @@ public static partial class Loader
                 var e = n.Value;
                 TechResearchDef? research = null;
                 if (e.TryGetProperty("research", out var re))
-                    research = new TechResearchDef(Num(re, "lab_hours", 0) * 3600, (int)Num(re, "samples", 0), re.TryGetProperty("for_kits", out var fk) && fk.ValueKind == JsonValueKind.True);
+                    research = new TechResearchDef(Num(re, "lab_hours", 0) * 3600, (int)Num(re, "samples", 0), re.TryGetProperty("for_kits", out var fk) && fk.ValueKind == JsonValueKind.True)
+                        { Name = re.TryGetProperty("name", out var rn) ? rn.GetString() ?? "" : Str(e, "label"), Does = re.TryGetProperty("does", out var rd) ? rd.GetString() ?? "" : "" };
                 raw.Add(new TechNodeDef
                 {
                     Id = n.Name, Label = Str(e, "label"), Row = (int)Num(e, "row", 1), Slot = Num(e, "slot", 0), Chain = e.TryGetProperty("chain", out var ch) ? ch.GetString() ?? "" : "",
@@ -591,6 +592,8 @@ public static partial class Loader
             SparesRoute = Val("spares_route").EnumerateArray().Select(x => (x.GetProperty("kind").GetString()!, x.GetProperty("does").GetString()!,
                 (IReadOnlyList<string>)(x.TryGetProperty("or", out var or) ? or.EnumerateArray().Select(k => k.GetString()!).ToList() : new List<string>()))).ToList(),
             AlarmWarningWithinSols = Val("alarm_warning_within_sols").GetDouble(), AlarmCriticalWithinSols = Val("alarm_critical_within_sols").GetDouble(),
+            LeadWhy = Words(Val("lead_why")), ResearchWhy = Words(Val("research_why")), LabFromSol = Val("lab_from_sol").GetDouble(),
+            ResearchFor = Val("research_for").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
             UnlockLeads = List("unlock_leads"), LeadBuilds = List("lead_builds"), LeadReadyShare = Val("lead_ready_share").GetDouble(), HomeSavingSols = Val("home_saving_sols").GetDouble(),
             UpgradeFromSol = Val("upgrade_from_sol").GetDouble(), OftenWornSols = Val("often_worn_sols").GetDouble(), SlowSols = Val("slow_sols").GetDouble(), HandsShare = Val("hands_share").GetDouble(), QueueWaitMin = Val("queue_wait_min").GetDouble(),
             SurveyMinDaylightH = Val("survey_min_daylight_h").GetDouble(), SurveyReachShare = Val("survey_reach_share").GetDouble(),
@@ -615,6 +618,8 @@ public static partial class Loader
             if (!earth.Depot.Any(d => d.Item == item)) throw new DataException($"hints.json: '{item}' is not a line of earth.json depot");
         foreach (var kind in h.StormPlace.Concat(h.HomeKinds).Concat(h.LinkKinds).Concat(h.PowerKinds).Concat(h.UnlockLeads).Concat(h.LeadBuilds).Concat(h.MetalKinds).Concat(h.PartsKinds).Concat(h.GasKinds).Concat(h.AirKinds.Values.SelectMany(x => x)).Concat(h.StockKinds.Values.SelectMany(x => x)).Concat(h.FullStore.Values.SelectMany(x => x)).Concat(h.SparesRoute.SelectMany(x => x.Or.Append(x.Kind))))
             if (!buildings.ContainsKey(kind)) throw new DataException($"hints.json: '{kind}' is not a building kind");
+        foreach (var (what, _) in h.ResearchFor)
+            if (!HintsDef.Troubles.Contains(what) || !h.ResearchWhy.ContainsKey(what)) throw new DataException($"hints.json: research_for '{what}' is no trouble HALE-9 knows, or has no words in research_why");
         return h;
     }
 
@@ -689,8 +694,9 @@ public static partial class Loader
                 if (!a.StartsWith("view:", StringComparison.Ordinal) && !(a.StartsWith("placed:", StringComparison.Ordinal) && buildings.ContainsKey(a[7..])))
                     throw new DataException($"lessons.json {Str(e, "id")}: '{a}' is not view:<fact> or placed:<building kind>");
             string? when = e.TryGetProperty("when", out var w) ? w.GetString() : null;
-            if (when is not (null or "suitport" or "compost" or "soil" or "black_soil")) throw new DataException($"lessons.json {Str(e, "id")}: when '{when}' is not a moment the game knows (suitport, compost, soil, black_soil)");
-            list.Add(new LessonDef(Str(e, "id"), Str(e, "title"), Str(e, "text"), done) { When = when });
+            if (when is not (null or "suitport" or "compost" or "soil" or "black_soil" or "lab")) throw new DataException($"lessons.json {Str(e, "id")}: when '{when}' is not a moment the game knows (suitport, compost, soil, black_soil, lab)");
+            list.Add(new LessonDef(Str(e, "id"), Str(e, "title"), Str(e, "text"), done)
+                { When = when, Verb = e.TryGetProperty("verb", out var vb) ? vb.GetString() : null, Press = e.TryGetProperty("press", out var pr) ? pr.GetString() : null });
         }
         return (list, doc.RootElement.GetProperty("until_sol").GetProperty("value").GetDouble());
     }

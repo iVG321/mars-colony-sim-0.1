@@ -12,7 +12,10 @@ public sealed partial class LessonCard : Control
 {
     readonly ConsoleWindow _win = new("HALE-9", closes: false, padding: 12);
     readonly Label _head = new(), _body = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-    readonly Button _next = new() { Text = "Next", FocusMode = FocusModeEnum.None }, _skip = new() { Text = "Skip all", FocusMode = FocusModeEnum.None };
+    readonly Button _next = new() { Text = "Next", FocusMode = FocusModeEnum.None }, _skip = new() { Text = "Skip all", FocusMode = FocusModeEnum.None }, _do = new() { FocusMode = FocusModeEnum.None };
+    string? _press;
+    /// <summary>The lesson's own button: a console key's id.</summary>
+    public event Action<string>? Pressed;
     readonly HashSet<string> _seen = new(StringComparer.Ordinal);
     Dictionary<string, int>? _before;
     string? _id;
@@ -39,9 +42,11 @@ public sealed partial class LessonCard : Control
         row.AddThemeConstantOverride("separation", 8);
         _skip.TooltipText = "No more lessons. The menu's settings bring them back";
         _skip.CustomMinimumSize = new Vector2(84, 28); _next.CustomMinimumSize = new Vector2(84, 28);
-        row.AddChild(_skip); row.AddChild(_next);
+        _do.CustomMinimumSize = new Vector2(84, 28);
+        row.AddChild(_skip); row.AddChild(_do); row.AddChild(_next);
         box.AddChild(row);
         _next.Pressed += () => { if (_id != null) Learn(_id); };
+        _do.Pressed += () => { if (_press != null) Pressed?.Invoke(_press); };
         _skip.Pressed += () => { GameSettings.SetLessons(false); Visible = false; };
     }
 
@@ -68,6 +73,7 @@ public sealed partial class LessonCard : Control
             _win.Note = n > 0 ? $"{n} of {row}" : "";
             _next.Text = n == 0 || n == row ? "Good" : "Next";
             _skip.Visible = n > 0;
+            (_press, _do.Text, _do.Visible) = (l.Press, l.Verb ?? "", l.Press != null && l.Verb != null);
         }
         if (_doneAt < 0 && Deck.LessonDone(l, s, _seen, _before)) { _doneAt = now; _next.Text = "Done"; }
         _win.Size = _win.GetCombinedMinimumSize();

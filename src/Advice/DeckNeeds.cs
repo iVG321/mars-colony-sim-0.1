@@ -226,12 +226,8 @@ public static partial class Deck
         if (s.Tech is not { AllOpen: false } tl) yield break;
         foreach (var kind in h.UnlockLeads)
         {
-            if (!data.Buildings.TryGetValue(kind, out var ld)) continue;
-            // a kit Earth sends only once researched: no lead while none is at the depot or near it
-            if (!PowerFor(at, ld)) continue;
-            var line = e?.Depot.FirstOrDefault(d => d.Item == "kit:" + kind);
-            if (data.Tech.KitNeedsResearch(ld) && !(line != null && InReach(s, data, line))) continue;
-            if (line is { Left: 0, NextSol: >= 0 } && !InReach(s, data, line) && !at.KitWaits(kind)) continue;   // a ship far off brings the first: later
+            if (!LeadDue(at, kind)) continue;
+            var ld = data.Buildings[kind];
             if (tl.Locks.TryGetValue(kind, out var lk))
             {
                 var node = tl.Node(lk.Node);
@@ -262,6 +258,17 @@ public static partial class Deck
                 else if (at.Buyable(new[] { "kit:" + kind }) is { } d && purse.MayBuy(purse.Wants.FirstOrDefault(w => w.Line == d)?.For ?? "leads", d.Price)) yield return at.Buy($"{ld.Name} is open", "the orbital depot sells its kit", Tone.Notice, d, "goals");
             }
         }
+    }
+
+    /// <summary>A lead's time has come: the reactors carry it, and its kit is here or near.</summary>
+    static bool LeadDue(Look at, string kind)
+    {
+        var (s, data) = (at.S, at.Data);
+        if (!data.Buildings.TryGetValue(kind, out var ld) || !PowerFor(at, ld)) return false;
+        // a kit Earth sends only once researched: no lead while none is at the depot or near it
+        var line = s.Earth?.Depot.FirstOrDefault(d => d.Item == "kit:" + kind);
+        if (data.Tech.KitNeedsResearch(ld) && !(line != null && InReach(s, data, line))) return false;
+        return !(line is { Left: 0, NextSol: >= 0 } && !InReach(s, data, line) && !at.KitWaits(kind));   // a ship far off brings the first: later
     }
 
     /// <summary>The reactors here carry this plant (hints.json lead_power_share). Homes and power sources ask elsewhere.</summary>

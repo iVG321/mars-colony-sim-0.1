@@ -502,7 +502,7 @@
       "build_note": "Mars-made, no Earth kit: 600 kg of building parts for the shell, the hatches and the six suitport rings (Mars steel), 60 kg of polymer for the door and suit seals, 1,200 kg of bricks for the footing and a berm over the north side. 30 crew-hours. Placeholders",
       "menu": "habitat",
       "blurb": "The same lock built from Mars steel, polymer seals and a brick berm, with six suitports along both sides: six crew through at once, 7.5 minutes a cycle. No Earth kit; docks on a free hatch like the kit airlock.",
-      "unlock": "land",
+      "unlock": "steel",
       "model": "airlock_mars",
       "source": "As the kit airlock (old devices.json airlock: 12 m3 room, 100 W lock electronics, 0.15 m3 vestibules to 10 kPa, 5 min a cycle), with suitports on both long sides of the 3.2 m vessel: six at about a metre apart (the old bank's four on one side; assumption). A later-colony shell like the old game's Mars-made tiers ('made here, never crated'): the pressure vessel from metal-shop steel, as the oxygen works' frames. Placeholder"
     },

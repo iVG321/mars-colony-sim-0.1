@@ -45,31 +45,52 @@ public static partial class Deck
     }
 
     /// <summary>The HUD's lab line: "LAB · Steel · 3.2 h left", "LAB · E-3 · paused (no crew at the bench)", "LAB · idle"; null with no tech map.</summary>
-    public static string? LabLine(ColonySnapshot s)
+    public static string? LabLine(ColonySnapshot s, GameData data)
     {
         if (s.Tech is not { } t || t.AllOpen && t.Job == null) return null;
         if (t.Labs == 0 && t.Job == null) return null;
         if (t.Job is not { } j) return "LAB · idle";
-        string left = double.IsNaN(j.LeftS) ? "paused · " + LabHeldShort(j.Held) : Hours(j.LeftS) + " left";
+        string left = double.IsNaN(j.LeftS) ? "paused · " + LabHeldShort(s, data, j) : Hours(j.LeftS) + " left";
         return string.Format(Inv, "LAB · {0} · {1:0}% · {2}", j.Label, j.NeedS > 0 ? Math.Min(1, j.DoneS / j.NeedS) * 100 : 0, left);
     }
 
-    /// <summary>Why a job is paused (or runs short), in a few words.</summary>
-    public static string LabHeldShort(LabHeld h) => h switch
+    /// <summary>Why a job is paused, in a few words.</summary>
+    static string LabHeldShort(ColonySnapshot s, GameData data, LabJobSnap j) => j.Held switch
     {
-        LabHeld.NoCrew => "nobody at the bench",
+        LabHeld.NoCrew => MostAsleep(s) ? "the crew are asleep" : "nobody at the bench",
         LabHeld.Power => "not enough power",
         LabHeld.Water => "clean water is low",
-        _ => "",
+        _ => "about to start",
     };
 
-    /// <summary>Why a job is paused, the whole of it.</summary>
-    public static string LabHeldWords(LabJobSnap j) => j.Held switch
+    static bool MostAsleep(ColonySnapshot s) => s.Crew.Alive > 0 && s.Colonists.Count(c => c.Alive && c.Doing == CrewDoing.Sleeping) * 2 > s.Crew.Alive;
+
+    /// <summary>Why a job is paused and when it goes on: the lab's own trouble first, then where everybody is.</summary>
+    public static string LabHeldWords(ColonySnapshot s, GameData data, LabJobSnap j)
     {
-        LabHeld.NoCrew => "paused: nobody at the bench",
-        LabHeld.Power => "paused: the bench is short of power (research gets power last)",
-        LabHeld.Water => "paused: clean water is low, so the crew drink first",
-        _ => "paused",
+        if (j.Held == LabHeld.Power) return "Paused: the bench is short of power. Research gets power last, so it goes on when there is some to spare";
+        if (j.Held == LabHeld.Water) return "Paused: clean water is low, and the crew drink first. It goes on when the tank is fuller";
+        if (j.Held != LabHeld.NoCrew) return "Starts when the clock runs";
+        var labs = s.Buildings.Where(b => b.Work == null && b.OperateSeats > 0 && data.Buildings[b.Kind].Parts.Any(p => p.Law == "lab_bench")).ToList();
+        if (labs.Count > 0 && labs.All(b => b.Off)) return "Paused: the lab is switched off";
+        if (labs.Count > 0 && labs.All(b => b.WornOut)) return "Paused: the bench is broken. It goes on once it is mended";
+        if (labs.Any(b => b.OperateComing > 0)) return "Paused: somebody is on their way to the bench";
+        if (labs.Count > 0 && labs.All(b => b.Staff == 0)) return "Paused: the lab is set to 0 workers. Raise the number on its card, or put it on Auto";
+        if (MostAsleep(s)) return $"Paused: the crew are asleep. It goes on in the morning, after {Cards.Clock(data.Crew.Need("sleep_to_h"))}";
+        // what the grown-ups are at, the most common first
+        var at = s.Colonists.Where(c => c.Alive && !c.Child).GroupBy(LabElsewhere).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Take(3)
+            .Select(g => string.Format(Inv, "{0} {1}", g.Count(), g.Key));
+        return $"Paused: nobody at the bench ({string.Join(", ", at)}). It goes on when somebody is free: more urgent work comes first. To keep one there, set a worker on the lab's card";
+    }
+
+    static string LabElsewhere(CrewMemberSnap c) => c.Doing switch
+    {
+        CrewDoing.Sleeping => "asleep", CrewDoing.Eating => "eating", CrewDoing.Driving => "driving", CrewDoing.Resting or CrewDoing.Washing or CrewDoing.Exercising or CrewDoing.Meeting => "off work",
+        _ => c.Job switch
+        {
+            CrewJob.Build => "building", CrewJob.Haul => "hauling", CrewJob.Repair or CrewJob.Spares or CrewJob.Patch => "on repairs", CrewJob.Operate => "at other machines",
+            CrewJob.Tend => "with the plants", CrewJob.Eat => "eating", CrewJob.Drive => "driving", CrewJob.Go => "on your orders", CrewJob.Shelter => "taking shelter", _ => "off work",
+        },
     };
 
     /// <summary>A job's state in words: what it costs and why it cannot start now ("" when it can).</summary>
@@ -82,15 +103,18 @@ public static partial class Deck
         LabWhy.Done => "done",
         LabWhy.Locked => $"needs {string.Join(" and ", missing.Select(p => NodeLabel(t, p)))} first",
         LabWhy.Samples => $"not enough rock samples: {t.Samples} here{(t.SamplesAboard > 0 ? $", {t.SamplesAboard} on the rover" : "")}. Send the scout rover on a survey",
-        LabWhy.NoGain => "nothing to research here: its buildings are already open to you",
-        LabWhy.Missing => $"needs {string.Join(" and ", missing.Select(q => t.Node(q) is { } n ? n.Label : KindName(data, q) + " standing"))}",
+        LabWhy.NoGain => "nothing to research here: you can build all of it already",
+        LabWhy.Missing => $"needs {string.Join(" and ", missing.Select(q => t.Node(q) is { } n ? n.Label : "a " + KindName(data, q).ToLowerInvariant()))} first",
         LabWhy.Floor => string.Format(Inv, "not enough spare clean water: the lab always leaves {0:0} kg for the crew ({1:0} kg now)", t.FloorKg, t.CleanWaterKg),
         LabWhy.Sending => "its last result is still on its way to Earth",
         LabWhy.Hidden => "not in the game yet",
-        LabWhy.NothingToResearch => "nothing to research: build one of its buildings",
+        LabWhy.NothingToResearch => "nothing to research here: you can build all of it already",
         LabWhy.Future => "not in the game yet",
         _ => "unknown job",
     };
+
+    /// <summary>With a full stop at its end, and one only.</summary>
+    public static string Stop(string s) => s.Length == 0 || s[^1] is '.' or '!' or '?' ? s : s + ".";
 
     /// <summary>The first letter up: a reason that stands as its own line.</summary>
     public static string Sentence(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
@@ -98,30 +122,75 @@ public static partial class Deck
     /// <summary>A chain's lane heading on the tech map.</summary>
     public static string ChainWord(string chain) => chain switch { "ind" => "industry", "lab" => "science", _ => chain };
 
-    /// <summary>The stage in words.</summary>
-    public static string StageWord(TechStage st) => st switch
+    /// <summary>The kinds a node's research opens, in words: "Tall wind turbine and Wind plant".</summary>
+    static string ResearchGives(TechNodeSnap n)
     {
-        TechStage.Locked => "Locked",
-        TechStage.Open => "Open",
-        TechStage.FromEarth => "From Earth",
-        TechStage.Researched => "Researched",
-        TechStage.MadeOnMars => "Made on Mars",
-        _ => "",
+        var names = n.Kinds.Where(WaitsForLab).Select(k => k.Name).ToList();
+        return names.Count switch { 0 => "Its buildings", 1 => names[0], _ => string.Join(", ", names.SkipLast(1)) + " and " + names[^1] };
+    }
+
+    /// <summary>A kind nobody may build before its node is researched: made of Mars materials, or a kit Earth holds back till then.</summary>
+    public static bool WaitsForLab(TechKindSnap k) => k.MarsMade || k.KitWaits;
+
+    /// <summary>How a box of the map stands: what its line says, its colour, and its line in the legend. In the legend's order.</summary>
+    public enum NodeLook { InLab, NeedsLab, NotBuilt, InUse, Done, Locked, Future }
+
+    public static NodeLook LookOf(TechNodeSnap n, TechSnap t) => n.Future ? NodeLook.Future
+        : t.Job is { IsNode: true } j && j.Job == "node:" + n.Id ? NodeLook.InLab
+        : n.Stage switch
+        {
+            TechStage.Locked => NodeLook.Locked,
+            TechStage.FromEarth => NodeLook.InUse,
+            TechStage.Researched or TechStage.MadeOnMars => NodeLook.Done,
+            _ => n.Kinds.Count > 0 && n.Kinds.All(WaitsForLab) ? NodeLook.NeedsLab : NodeLook.NotBuilt,
+        };
+
+    /// <summary>The box's line.</summary>
+    public static string LookWord(TechNodeSnap n, TechSnap t) => LookOf(n, t) switch
+    {
+        NodeLook.InLab => string.Format(Inv, "In the lab, {0:0}%", Math.Min(1, t.Job!.DoneS / t.Job.NeedS) * 100),
+        NodeLook.NeedsLab => "Research first", NodeLook.NotBuilt => "Not built yet", NodeLook.InUse => "In use",
+        NodeLook.Done => n.Stage == TechStage.MadeOnMars ? "Made on Mars" : "Researched", NodeLook.Locked => "Locked", _ => "Not in the game yet",
     };
+
+    /// <summary>The same in the legend: the very words of the boxes.</summary>
+    public static string LegendWord(NodeLook l) => l switch
+    {
+        NodeLook.InLab => "In the lab", NodeLook.NeedsLab => "Research first", NodeLook.NotBuilt => "Not built yet", NodeLook.InUse => "In use",
+        NodeLook.Done => "Researched, or made on Mars", NodeLook.Locked => "Locked", _ => "Not in the game yet",
+    };
+
+    /// <summary>The box's LAB tag: 0 none (nothing to research, or not yet), 1 the lab can take it (now, or once it is free), 2 it wants more rock samples first.</summary>
+    public static int LabTag(TechNodeSnap n, TechSnap t) => n.Research is not (LabWhy.Ok or LabWhy.Busy or LabWhy.Samples or LabWhy.NoLab) ? 0 : n.Samples > t.Samples ? 2 : 1;
+
+    public static string LabTagWord(int tag, TechSnap t) => tag == 2 ? "Research needs rock samples first" : t.Labs == 0 ? "Research, once there is a lab" : t.Job != null ? "Can be researched next" : "Can be researched now";
+
+    /// <summary>What opens a locked box: one line per box that leads to it and stands empty.</summary>
+    public static IEnumerable<string> OpensBy(TechNodeSnap n, TechSnap t)
+    {
+        foreach (var p in n.DarkParents.Select(t.Node))
+        {
+            if (p == null) continue;
+            var kinds = p.Kinds.Where(k => !WaitsForLab(k) || p.Stage is TechStage.Researched or TechStage.MadeOnMars).Select(k => k.Name.ToLowerInvariant()).ToList();
+            yield return p.Future ? $"{p.Label}: not in the game yet" : p.Stage == TechStage.Locked ? $"{p.Label}: locked too, open that first"
+                : kinds.Count == 0 ? $"{p.Label}: research it, then build one of its buildings" : $"{p.Label}: build a {string.Join(" or a ", kinds.Take(3))}";
+        }
+    }
 
     /// <summary>The lab's last note in words ("Steel researched: ...", "E-3 paid 15 points"), or "".</summary>
     public static string LabNoteWords(TechSnap t, GameData data)
     {
         var parts = t.Note.Split(':');
         if (parts.Length < 3) return "";
-        string what = parts[1] == "node" ? NodeLabel(t, parts[2]) : parts[2];
+        string what = parts[1] == "node" ? t.Node(parts[2]) is { ResearchName.Length: > 0 } rn ? rn.ResearchName : NodeLabel(t, parts[2]) : t.Experiments.FirstOrDefault(e => e.Id == parts[2])?.Label ?? parts[2];
         return parts[0] switch
         {
-            "done" when parts[1] == "node" => $"{what} researched: its buildings can be made here now",
+            "done" when parts[1] == "node" => $"{what}: done. {(t.Node(parts[2]) is { } dn ? ResearchGives(dn) : "Its buildings")} can be built now",
             "done" => t.Experiments.FirstOrDefault(e => e.Id == parts[2]) is { } e
                 ? string.Format(Inv, "{0} done, it paid {1:0} Mission Support", what, e.Points * t.PointsToMs) : $"{what} done",
             "started" => $"{what} started",
             "cancelled" => $"{what} cancelled",
+            "freed" => $"{what} needs no research any more: everything there is yours to build. The lab is free",
             "refused" when parts.Length > 3 && Enum.TryParse<LabWhy>(parts[3], out var w) => $"{what} refused: {LabWhyWords(w, Array.Empty<string>(), t, data)}",
             _ => "",
         };

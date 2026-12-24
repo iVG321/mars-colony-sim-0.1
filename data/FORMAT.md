@@ -169,7 +169,8 @@ they hold laws `soil_full_kg_m2`, and every crop part of the building then runs 
 nothing in it to 1 at full. A crop building without one (the grow module) uses no soil. `"start": { "soil_kg": 150 }` on a placed building is what
 the beds hold at the start. Taken down, a building's soil goes back to its site as compost. The composter makes `compost` from `waste`.
 `earth.json`: `seat_brings` is what every colonist lands with (cargo lines and counts); `quiet` is how the "without Earth" number is measured; goals can ask
-for `soil` (the best bed's share) and `quiet_sols`. `lessons.json` `when`: suitport, compost, soil, black_soil.
+for `soil` (the best bed's share) and `quiet_sols`. `lessons.json` `when`: suitport, lab, compost, soil, black_soil; `verb`, `press`: a
+button on the card and the console key it presses.
 
 ## Air chain laws and run-out clocks
 
@@ -183,7 +184,7 @@ for `soil` (the best bed's share) and `quiet_sols`. `lessons.json` `when`: suitp
 ## The tech map: `data/tech.json`
 
 Nodes (`label`, `row` from 1 at the bottom, `slot` across, `chain`, `parents`, `lit_by` kinds, `research` { `lab_hours`, `samples`,
-`for_kits` }, `words`), ordered parents first on load (a cycle or an unknown parent is refused). A node is **open** when its parents are all lit, **lit**
+`for_kits`, `name` (what the lab works on: "Taller wind turbines"), `does` (what the work is) }, `words`), ordered parents first on load (a cycle or an unknown parent is refused). A node is **open** when its parents are all lit, **lit**
 when it is open and a kind whose header `unlock` names it (or a `lit_by` kind) stands, **researched** after its lab job, **made on Mars**
 once a kind of it built from `mars_made` material stands. A node with no kinds and no `lit_by` is drawn as "not in the game yet".
 `for_kits: true` on a node's research: Earth sells and ships that node's kits only once it is researched (the reactors); without it an Earth
