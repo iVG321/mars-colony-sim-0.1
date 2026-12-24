@@ -38,7 +38,10 @@ View only: no rule reads them, nothing is saved (format stays 37). All numbers a
 ## Open
 
 - Stones of the ground still show through the prints close up: only `ground.gdshader` could press them flat.
-- Frame times were not measured (Ivo was playing). `--frame-times` has a step "no tyre marks" for it.
+- Frame times on a real card were not measured. `--frame-times` has a step "no tyre marks" for it.
+- Cost with 100 pads in the 1,000-colonist colony (cloud, software drawing, 24 Dec): laid on a worker in 0.44 s, about 2,550 triangles a pad,
+  one draw a pad, 22 ms to hand the meshes to the card the first time. A pad whose strips did not change now keeps its mesh, so a later change
+  to the colony costs 1.6 ms there instead of those 22.
 
 ## Recipes
 
