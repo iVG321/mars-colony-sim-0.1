@@ -74,8 +74,9 @@ public sealed partial class BuildingLayer : Node3D
     public static Model ModelOf(BuildingDef def, GameData data, int open = 0)
     {
         string? variant = null;
-        if (def.Model == "wind_turbine" && def.Parts.FirstOrDefault(p => p.Type == PartType.Generator) is { } g)
+        if (def.Model is "wind_turbine" or "wind_spiral" && def.Parts.FirstOrDefault(p => p.Type == PartType.Generator) is { } g)
             variant = Models.Models.TurbineVariant(g.Get("rotor_radius_m", 10), g.Get("hub_height_m", 20));
+        if (def.Model == "suit_hall") variant = ((int)def.Special!.Need("suitports")).ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (def.Model is "habitat_inflatable" or "habitat_vault" or "habitat_gallery" or "habitat_complex" or "passage" or "passage_buried")
             variant = Models.Models.HomeVariant(def.Parts.FirstOrDefault(p => p.Type == PartType.Place)?.Get("seats", 0) ?? 0,
                 def.Parts.FirstOrDefault(p => p.Type == PartType.Shield)?.Get("cover_m", 0) ?? 0, def.BendOf != null ? def.Docks[1] : null, open);   // the habitats: the bunk grid and the section band from data
@@ -108,7 +109,7 @@ public sealed partial class BuildingLayer : Node3D
                 float wall = HeightOf(def.Model);
                 // a pressurised hull carries its number: 1 is the first of its kind that was built
                 var stencil = def.Pressurised && def.Special == null ? new Vector4((float)def.FootprintW / 2, (float)def.FootprintD / 2, Mathf.Min(wall * 0.45f, 1.5f), Mathf.Min(0.8f, wall * 0.26f)) : Vector4.Zero;
-                _kinds[key] = set = new KindSet { Kind = b.Kind, Model = model, Stencil = stencil, Sealed = def.Special?.Kind == "airlock", Site = site };
+                _kinds[key] = set = new KindSet { Kind = b.Kind, Model = model, Stencil = stencil, Sealed = LockLayer.Shut(def), Site = site };
                 if (def.IsHome && model.FloorY > 0) IndoorFloorY = model.FloorY;
             }
             set.Buildings.Add(i);
@@ -517,8 +518,8 @@ public sealed partial class BuildingLayer : Node3D
     /// <summary>Model heights (m), from the old view data's heights for these models.</summary>
     public static float HeightOf(string model) => model switch
     {
-        "habitat_h1" => 4.9f, "airlock" => 3.3f, "airlock_mars" => 3.3f, "solar_tile" => 2.6f, "battery_bank" => 1.9f, "battery_hall" => 3.2f, "solar_array" => 1.8f, "water_works" => 4f, "supply_works" => 5f, "steelworks" => 7.5f, "gas_plant" => 7.8f, "storage_yard" => 1.8f, "hamster_wheel" => 2.4f, "regolith_panel" => 2.6f, "radiator_field" => 3.0f, "kilopower" => 5.6f, "surface_reactor" => 7.6f, "fission_plant" => 5.6f, "reactor_radiator" => 3.0f,
-        "command_hub" => 3.4f, "command_hub_2" => 6.7f, "command_hub_3" => 9.8f, "common_room" => 3.0f, "grow_module" => 2.8f, "wind_turbine" => 22f, "comms_mast" => 11.6f, "laser_link" => 3.5f, "cargo_pad" => 1.2f, "charging_pad" => 1.4f,
+        "habitat_h1" => 4.9f, "airlock" => 3.3f, "airlock_mars" => 3.3f, "suit_hall" => 3.2f, "solar_tile" => 2.6f, "battery_bank" => 1.9f, "battery_hall" => 3.2f, "solar_array" => 1.8f, "water_works" => 4f, "supply_works" => 5f, "steelworks" => 7.5f, "gas_plant" => 7.8f, "storage_yard" => 1.8f, "hamster_wheel" => 2.4f, "regolith_panel" => 2.6f, "radiator_field" => 3.0f, "kilopower" => 5.6f, "surface_reactor" => 7.6f, "fission_plant" => 5.6f, "reactor_radiator" => 3.0f,
+        "command_hub" => 3.4f, "command_hub_2" => 6.7f, "command_hub_3" => 9.8f, "common_room" => 3.0f, "grow_module" => 2.8f, "wind_turbine" or "wind_spiral" => 22f, "comms_mast" => 11.6f, "laser_link" => 3.5f, "cargo_pad" => 1.2f, "charging_pad" => 1.4f,
         "ice_drill" => 3.9f, "ice_melter" => 1.8f, "water_recycler" => 2.0f, "water_tank" => 1.9f, "ice_well" => 5.2f, "ice_pipeline" => 2.2f,
         "oxygen_unit" => 2.1f, "oxygen_unit_twin" => 2.5f, "oxygen_works" => 5.0f, "stack_skid" => 2.2f, "gas_works" => 6.5f, "air_plant" => 7.0f,
         "amine_scrubber" => 3.0f, "gas_tanks" => 2.0f,   // old devices.json view.height of each (the air pass)
@@ -619,7 +620,13 @@ public sealed partial class BuildingLayer : Node3D
 
     /// <summary>A shared parts material for a plain colour (the colonists' layer uses it too).</summary>
     /// <summary>One model standing alone at a spot, full height and fully powered (the --thumb switch: card pictures are renders of the real model).</summary>
-    public static Node3D Lone(BuildingDef def, GameData data, Vector3 at, float built = 1) => built >= 1 ? Lone(ModelOf(def, data), at, moves: Machines.Book.Of(def.Model)) : Lone(ModelOf(def, data), at, def, data, built);
+    public static Node3D Lone(BuildingDef def, GameData data, Vector3 at, float built = 1)
+    {
+        if (built < 1) return Lone(ModelOf(def, data), at, def, data, built);
+        var node = Lone(ModelOf(def, data), at, moves: Machines.Book.Of(def.Model));
+        LockLayer.Hang(node, def);
+        return node;
+    }
 
     public static Node3D Lone(Models.Model model, Vector3 at, BuildingDef? def = null, GameData? data = null, float built = 1, Machines.Group[]? moves = null, bool open = false)
     {

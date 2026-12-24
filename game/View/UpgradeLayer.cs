@@ -118,7 +118,7 @@ public sealed partial class UpgradeLayer : Node3D
             string kind = s.Buildings[host].Kind;
             var key = (u.Id, kind, job >= 0);
             if (!_sets.TryGetValue(key, out var set))
-                _sets[key] = set = new Fitted { Look = LookOf(u, kind, data), PerS = (float)u.Look.PerMin / 60, Site = job >= 0, Sealed = data.Buildings[kind].Special?.Kind == "airlock" };
+                _sets[key] = set = new Fitted { Look = LookOf(u, kind, data), PerS = (float)u.Look.PerMin / 60, Site = job >= 0, Sealed = LockLayer.Shut(data.Buildings[kind]) };
             set.At.Add((host, job));
         }
         foreach (var ((upgrade, kind, site), set) in _sets)
