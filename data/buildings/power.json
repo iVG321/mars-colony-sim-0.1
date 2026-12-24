@@ -208,7 +208,7 @@
       "build_cost": { "kit_kg": 600, "crates": 3, "crew_hours": 6, "crew": 3, "power_kw": 0.5 },
       "build_note": "Kit 600 kg and 6 crew-hours (old devices.json wind_turbine mass, old scenario build_time; placeholders). Rings: the 20 m rotor sweeps 10 m from the mast, so 8 m past the 6 m footprint against anything; its wake wants 3 to 5 rotor diameters, so 80 m (4 D) from another turbine and 60 m (3 D) from homes (rotor noise, blade throw). Ring numbers are levers",
       "menu": "power",
-      "blurb": "Three broad sails wound round an upright shaft, for air this thin: about 1 kW on a usual night, a fifth of that at noon. Its wake wants 80 m to the next one.",
+      "blurb": "Three broad sails wound round an upright shaft, for air this thin: about 1 kW on a usual night, a fifth of that at noon. Its wake wants 80 m to the next one. It makes more in a dust storm.",
       "unlock": "wind",
       "model": "wind_spiral",
       "model_note": "Ivo 12-24: a rotor drawn for Mars, not for Earth. The upright rotor sweeps as much air as the disc of rotor_radius_m the numbers below came with (14 m wide, 26 m tall, its middle at hub_height_m), so nothing it makes has changed",
@@ -229,7 +229,7 @@
       "build_cost": { "kit_kg": 0, "crates": 1, "parts_kg": 300, "crew_hours": 16, "crew": 3, "power_kw": 0.5 },
       "build_note": "300 kg of parts cut from Mars steel: lattice tower, blade spars, hub. The old refit was 900 kg on Earth's kit; a wind turbine sized for Mars air alone wants about 60 W/kg (Lichter and Viterna, NASA), so 300 kg for this one is still heavy (assumption). Rings as the small turbine's: 11 m past the footprint clears the 14 m blades, 4 rotor diameters to the next turbine, 3 to homes",
       "menu": "power",
-      "blurb": "Six broad blades, 28 m across, on a 30 m lattice tower, all Mars steel: about 3 kW on a usual night, half a kilowatt at noon. No kit from Earth.",
+      "blurb": "Six broad blades, 28 m across, on a 30 m lattice tower, all Mars steel: about 3 kW on a usual night, half a kilowatt at noon. No kit from Earth. It makes more in a dust storm. Somebody has to.",
       "unlock": "wind",
       "model": "wind_turbine",
       "source": "old devices.json wind_turbine_mk2 (wind tiers 2026-12-09): rotor radius 14 m, hub 30 m, power coefficient 0.4 (assumptions); the wind itself is laws.json wind_*"
