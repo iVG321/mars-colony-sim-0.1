@@ -15,6 +15,7 @@ uniform sampler2D poses : filter_linear, repeat_disable;
 uniform float suit = 0.0;       // 1: a suit outside: helmet lamps, the plain's dust
 uniform float far = 0.0;        // 1: the figure in few triangles
 uniform vec3 room_warm = vec3(1.0);   // the light of a room that has its own (data/inside.json)
+uniform vec2 room_dark = vec2(0.0);   // what comes in through its windows, by day and at night
 uniform int skins = 1;
 uniform int hairs = 1;
 uniform float hair_styles = 5.0;
@@ -203,7 +204,7 @@ void fragment() {
     if (room > -0.001) {   // lamps over their heads, and what the walls give back; nothing from outside
         vec3 n = (INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).xyz, eye = INV_VIEW_MATRIX[2].xyz;
         float falls = 0.42 + 0.40 * max(0.0, n.y) + 0.30 * max(0.0, dot(n, normalize(eye + vec3(0.0, 0.6, 0.0))));
-        EMISSION = c * room_warm * falls * room + c * (0.09 * (1.0 - night) + 0.012);
+        EMISSION = c * room_warm * falls * room + c * (room_dark.x * 0.9 * (1.0 - night) + vec3(0.55, 0.70, 1.0) * room_dark.y * 1.3 * night);
         ALBEDO = vec3(0.0); SPECULAR = 0.0; AO = 0.0; AO_LIGHT_AFFECT = 1.0;
     }
 }

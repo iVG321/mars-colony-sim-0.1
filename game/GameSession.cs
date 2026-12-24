@@ -19,7 +19,8 @@ namespace MarsColony.View;
 /// -1 (down),off:ID, --cam base|wide|top|colony|block, --roofs on|off, --overlay power|air, --tab colony|needs|goals|build|earth, --manifest ITEM,COUNT;... (bought after --skip-to),
 /// --trouble storm|flare|puncture[,SOLS];... (one on its way, after --skip-to or --load), --more, --perf on|off,
 /// --place KIND,X,Y[,ROT];... (sites placed before --skip-to runs), --ghost KIND,X,Y[,ROT] (placing, the ghost held there, not at the mouse),
-/// --look X,Y,DIST (the camera on that spot), --sites-at 0.97 (every building site drawn that far).
+/// --look X,Y,DIST (the camera on that spot), --sites-at 0.97 (every building site drawn that far),
+/// --inside A|B (which version of data/inside.json is drawn with the roofs off).
 /// </summary>
 public partial class GameSession : Node3D
 {

@@ -53,7 +53,8 @@ uniform vec2 room_up;                // where its walls end, where its roof is
 uniform float room_hides;
 uniform vec2 room_opens;             // sine of the camera's tilt: from here the last of the roof goes, to here
 uniform vec2 room_turns;             // cosine between the way a wall looks and the way to the camera: from here it sinks, to here
-uniform vec4 room_sill;              // the sill, the dark band's width, how high things at a cut wall may stand, daylight
+uniform vec3 room_sill;              // the sill, the dark band's width, how high things at a cut wall may stand
+uniform vec2 room_dark;              // what comes in through the windows, by day and at night
 uniform sampler3D room_light : filter_linear, repeat_disable;
 uniform vec3 room_from;
 uniform vec3 room_size;
@@ -159,7 +160,7 @@ vec3 lamplight(vec3 p, vec3 n, vec3 eye, float gloss, out vec3 glint) {
     got += (lamp_colour[0] + lamp_colour[1] + lamp_colour[2]) * room_bounce * 0.22 * open_ * (0.82 + 0.18 * n.y) * vec3(1.0, 0.97, 0.94);
     got *= lit;
     glint *= lit;
-    got += vec3(0.95, 0.78, 0.66) * room_sill.w * (1.0 - night) * open_ + vec3(0.010, 0.012, 0.018) * night * open_;
+    got += vec3(0.95, 0.78, 0.66) * room_dark.x * (1.0 - night) * open_ + vec3(0.55, 0.70, 1.0) * room_dark.y * night * open_;
     return got;
 }
 // what the room is made of, close up: worn deck plates, painted wall panels, everything else in its own colour with its edges worn

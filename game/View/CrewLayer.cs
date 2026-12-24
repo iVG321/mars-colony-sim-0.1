@@ -64,6 +64,7 @@ public sealed partial class CrewLayer : Node3D
         mat.SetShaderParameter("suit", suit ? 1f : 0f);
         var warm = Inside.Book.Lamp.SrgbToLinear();
         mat.SetShaderParameter("room_warm", new Vector3(warm.R, warm.G, warm.B) * Inside.Book.Crew);
+        mat.SetShaderParameter("room_dark", new Vector2(Inside.Book.Daylight, Inside.Book.Nightlight));
         mat.SetShaderParameter("far", detail ? 0f : 1f);
         mat.SetShaderParameter("poses", Motions.Book.Poses[suit ? 0 : 1]);
         mat.SetShaderParameter("skins", ViewStyle.Skin.Length);

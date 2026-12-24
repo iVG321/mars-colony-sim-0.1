@@ -22,8 +22,9 @@
   "_bounce": "The light that has been round the room: what is in the lamps' shadow gets this, less in corners and under furniture.",
   "glow": 1.0,
   "_glow": "The small lights: under the galley's shelf, the reading lamps in the bunks, the screens.",
-  "daylight": 0.10,
-  "_daylight": "What comes in through the windows by day; all there is with the power off.",
+  "daylight": 0.30,
+  "nightlight": 0.26,
+  "_daylight": "What comes in through the windows, by day and at night: all there is with the power off, so it is dark then, but one still finds the people.",
   "crew": 1.15,
   "_crew": "How brightly the room's light falls on the people in it."
 }

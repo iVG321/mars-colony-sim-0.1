@@ -14,7 +14,7 @@ public sealed class Inside
     /// <summary>Reads the file once; version (--inside A) picks another of its versions than the file does, for pictures.</summary>
     public static void Open(string dataDir, string? version = null) => Book ??= new Inside(Path.Combine(dataDir, "inside.json"), version);
 
-    public readonly float RoofHidesM, OpenFrom, OpenAt, SillM, FrameM, TurnsFrom, TurnsTo, TallM, Bounce, Glow, Daylight, Crew;
+    public readonly float RoofHidesM, OpenFrom, OpenAt, SillM, FrameM, TurnsFrom, TurnsTo, TallM, Bounce, Glow, Daylight, Nightlight, Crew;
     public readonly Color Lamp;
     /// <summary>By lamp: over the table, over the couch, along the back wall.</summary>
     public readonly float[] Lamps;
@@ -30,7 +30,7 @@ public sealed class Inside
         (OpenFrom, OpenAt) = (Mathf.Sin(Mathf.DegToRad(F(v, "open_from_deg"))), Mathf.Sin(Mathf.DegToRad(F(v, "open_at_deg"))));
         SillM = F(root, "sill_m"); FrameM = F(root, "frame_m"); TallM = F(root, "tall_things_m");
         TurnsFrom = F(root, "wall_turns_from"); TurnsTo = F(root, "wall_turns_to");
-        Bounce = F(root, "bounce"); Glow = F(root, "glow"); Daylight = F(root, "daylight"); Crew = F(root, "crew");
+        Bounce = F(root, "bounce"); Glow = F(root, "glow"); Daylight = F(root, "daylight"); Nightlight = F(root, "nightlight"); Crew = F(root, "crew");
         var lamps = Need(root, "lamps");
         var c = Need(lamps, "colour");
         Lamp = new Color(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle());
