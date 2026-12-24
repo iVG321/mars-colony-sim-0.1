@@ -499,6 +499,37 @@ public sealed partial class Colony
     /// <summary>How many nights ahead count as near (hints.json near_nights_sols), for the forecast.</summary>
     public double NearNightsSols => M.Data.Hints.NearNightsSols;
 
+    /// <summary>Adds what the last tick made and used of each resource (kg, J), by its index in <see cref="ResourceIds"/>: a regulator that hands tank gas to
+    /// the cabin makes nothing. breathed: the O₂ the crew took. For the forecast's first sol.</summary>
+    public void Tally(double[] made, double[] used, ref double breathed)
+    {
+        var m = M;
+        for (int d = 0; d < m.DemandCount; d++)
+        {
+            int res = m.NetRes[m.DNet[d]];
+            used[res] += _r.Grant[d];
+            if (m.DKind[d] == 2 && res == m.ResO2) breathed += _r.Grant[d];
+        }
+        for (int c = 0; c < m.ConvCount; c++)
+        {
+            double run = _r.ConvRun[c] * Yield(c) * m.Dt;
+            if (run <= 0) continue;
+            bool handsOn = false;   // tank gas let into the cabin
+            for (int k = 0; k < m.CInCount[c] && !handsOn; k++) handsOn = m.CInRes[m.CInStart[c] + k] is var r and >= 0 && m.ResId[r].EndsWith("_bottled", StringComparison.Ordinal);
+            for (int k = 0; k < m.COutCount[c] && !handsOn; k++)
+                if (m.COutNet[m.COutStart[c] + k] is var n and >= 0) made[m.NetRes[n]] += run * m.COutRate[m.COutStart[c] + k];
+        }
+    }
+    public IReadOnlyList<string> ResourceIds => M.ResId;
+
+    /// <summary>The spare parts repairs fetched last tick (kg), and all the workshops ever made: seldom enough that one sol says nothing.</summary>
+    public double SparesFetchedKg { get { double kg = 0; foreach (int d in M.SiteSparesDemand) if (d >= 0) kg += _r.Grant[d]; return kg; } }
+    public double SparesMadeKg => _made[M.ResSpares];
+    public string SparesId => M.ResId[M.ResSpares];
+
+    /// <summary>The sun is over the horizon, for the forecast's first night.</summary>
+    public bool SunUp => Rates.SunElevationDeg(M.Data, _time / M.SolS, LocalHour) > 0;
+
     /// <summary>What most of the colonists who died after a moment died of. For the forecast's end.</summary>
     public DeathCause MainDeathCause(double afterS)
     {

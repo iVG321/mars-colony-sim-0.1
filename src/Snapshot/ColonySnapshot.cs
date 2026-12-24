@@ -459,6 +459,8 @@ public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOu
 /// run (else the run's trend carried on), and its kg now.</summary>
 /// <summary>Which way a clocked stock goes over the run ahead (kg a sol, + fills), and when it is empty at that rate (sols; null: not within twice the horizon).</summary>
 public sealed record StockTrendSnap(string Resource, double KgSol, double? OutSols);
+/// <summary>What the sol ahead makes and uses of a resource (kg).</summary>
+public sealed record SolFlowSnap(double MadeKg, double UsedKg);
 
 public sealed record StockOutSnap(string What, string Then, string Cell, double Sols, bool InHorizon, double NowKg)
 {
@@ -804,6 +806,11 @@ public sealed class ForecastSnapshot
     public double? FoodSols { get; init; }
     public double? BatteryEmptySols { get; init; }
     public required double BatteryMinFrac { get; init; }
+    /// <summary>The lowest the battery falls in the coming night (or what is left of this one), up to sunrise; null when no sunrise is inside the run.</summary>
+    public double? NightMinBatteryFrac { get; init; }
+    /// <summary>What the sol ahead makes and uses, by resource (spare parts: a mean sol of the whole run); and the O₂ the crew breathe in it (kg).</summary>
+    public IReadOnlyDictionary<string, SolFlowSnap> SolFlows { get; init; } = new Dictionary<string, SolFlowSnap>();
+    public double BreathedKgSol { get; init; }
     public required int DeathsAhead { get; init; }
     /// <summary>When the first of them dies (sols from the forecast's start), null when nobody does.</summary>
     public double? DeathSols { get; init; }
