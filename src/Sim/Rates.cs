@@ -159,7 +159,7 @@ public static class Rates
 
     public static double Ls(GameData d, double sols) => Solar.Ls(sols, d.Law("start_ls"), d.Law("sols_per_year"), d.Law("eccentricity"), d.Law("ls_perihelion"));
 
-    /// <summary>Wind at the mast (m/s) at a local hour.</summary>
+    /// <summary>Wind at the mast (m/s) at a local hour in clear air (a storm's share: Storm.cs WindMastAt).</summary>
     public static double WindMast(GameData d, double hour) => Laws.Wind.MastSpeed(d.Law("wind_mean_speed"), d.Law("wind_night_gain"), d.Law("wind_peak_hour"), hour);
 
     /// <summary>Outside air (K) at a time since landing and a local hour.</summary>

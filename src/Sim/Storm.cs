@@ -6,8 +6,8 @@ namespace MarsColony.Sim;
 /// <summary>
 /// Dust storms from the event table (data/events.json). Each storm's start is drawn once, at the start, from the events' own SplitMix64
 /// stream; after that a storm is a pure function of time. It changes inputs only: one global insolation scalar the inputs phase multiplies
-/// into sunlight before the solver runs (the solver does all the cutting), an outside-work hold for the crew's own choices, and more dust
-/// on the panels. Nothing here is per colonist: one number a tick.
+/// into sunlight before the solver runs (the solver does all the cutting), one on the wind, an outside-work hold for the crew's own choices,
+/// and more dust on the panels. Nothing here is per colonist: one number a tick.
 /// </summary>
 public sealed partial class Colony
 {
@@ -80,19 +80,33 @@ public sealed partial class Colony
     /// <summary>The storm drawn last is a repeat nobody has been told of yet.</summary>
     bool StormSecret => _stPeak.Length > 0 && _time < _stStartS[^1] - Storms()[^1].WarnS;
 
-    /// <summary>A storm's insolation scalar at a time: 1 outside it, down to its peak share and back, linear legs.</summary>
-    double StormInsolation(int k, double t)
+    /// <summary>How deep a storm is at a time: 0 outside it, up to 1 at its peak and back, linear legs.</summary>
+    double StormDepth(int k, double t)
     {
         var d = Storms()[k];
         double x = t - _stStartS[k];
-        if (x <= 0) return 1;
-        if (x < d.RampS) return 1 - (1 - d.PeakInsolation) * x / d.RampS;
-        x -= d.RampS;
-        if (x < d.HoldS) return d.PeakInsolation;
-        x -= d.HoldS;
-        if (x < d.DecayS) return d.PeakInsolation + (1 - d.PeakInsolation) * x / d.DecayS;
-        return 1;
+        if (x <= 0) return 0;
+        if (x < d.RampS) return x / d.RampS;
+        x -= d.RampS + d.HoldS;
+        return x < 0 ? 1 : x < d.DecayS ? 1 - x / d.DecayS : 0;
     }
+
+    /// <summary>A storm's insolation scalar at a time: 1 outside it, down to its peak share and back.</summary>
+    double StormInsolation(int k, double t) => 1 - (1 - Storms()[k].PeakInsolation) * StormDepth(k, t);
+
+    /// <summary>What the storms make of the wind at a time (1: clear air), of those anybody has been told of.</summary>
+    double StormWind(double t)
+    {
+        var storms = Storms();
+        int known = storms.Length - (StormSecret ? 1 : 0);
+        double f = 1;
+        for (int k = 0; k < known; k++)
+            f = Math.Max(f, 1 + (storms[k].PeakWind - 1) * StormDepth(k, t));
+        return f;
+    }
+
+    /// <summary>Wind at the mast (m/s) at a time: the hour's, and what a storm makes of it. The tick, the forecast's copy and the Power card all ask here.</summary>
+    double WindMastAt(double t) => Rates.WindMast(M.Data, LocalHourAt(t)) * StormWind(t);
 
     double StormEndS(int k)
     {
@@ -127,10 +141,7 @@ public sealed partial class Colony
         double f = 1;
         for (int k = 0; k < storms.Length; k++)
         {
-            var d = storms[k];
-            if (d.PeakInsolation >= 1) continue;
-            double depth = (1 - StormInsolation(k, _time)) / (1 - d.PeakInsolation);
-            f = Math.Max(f, 1 + d.PanelDustGain * depth);
+            f = Math.Max(f, 1 + storms[k].PanelDustGain * StormDepth(k, _time));
         }
         return f;
     }
@@ -170,7 +181,7 @@ public sealed partial class Colony
             var phase = _time < s0 - d.WarnS ? StormPhase.Unseen : _time < s0 ? StormPhase.Warned : _time < s0 + d.RampS ? StormPhase.Rising
                 : _time < s0 + d.RampS + d.HoldS ? StormPhase.Peak : _time < StormEndS(k) ? StormPhase.Clearing : StormPhase.Over;
             list.Add(new StormSnap(d.Label, phase, (s0 - d.WarnS) / sol, s0 / sol, (s0 + d.RampS) / sol, (s0 + d.RampS + d.HoldS) / sol, StormEndS(k) / sol,
-                d.PeakInsolation, v, v < d.OutsideHoldBelow && v < 1));
+                d.PeakInsolation, v, v < d.OutsideHoldBelow && v < 1) { MoreWind = d.PeakWind > 1 });
         }
         return list;
     }
