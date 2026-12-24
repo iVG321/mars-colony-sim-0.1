@@ -803,7 +803,7 @@ public sealed partial class Colony
     /// <summary>The radar's tonnage guess for deposit k: off by up to rules.radar_tonnage_error, drawn from the map seed and the deposit (fixed per game).</summary>
     double RadarGuessKg(int k)
     {
-        ulong z = _worldSeed + (ulong)(k + 1) * 0x9E3779B97F4A7C15UL;
+        ulong z = WorldSeed + (ulong)(k + 1) * 0x9E3779B97F4A7C15UL;
         z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL; z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL; z ^= z >> 31;
         double u = (z >> 11) * (1.0 / 9007199254740992.0);
         return Scout.Deposits[k].WaterKg * (1 + VR.Need("radar_tonnage_error") * (2 * u - 1));

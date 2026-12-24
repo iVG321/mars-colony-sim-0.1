@@ -45,7 +45,8 @@ public sealed class Land
     public WorldMap Map { get; }
     public IReadOnlyList<LevelPad> Pads => _pads;
     readonly LevelPad[] _pads;
-    readonly Dictionary<(int, int), int[]> _near = new();
+    readonly int[]?[] _near = Array.Empty<int[]?>();   // per 16 m square of the box round all pads: the pads that can shape it (every walk uphill asks, so no hashing)
+    readonly int _bi, _bj, _bw, _bh;
     readonly double _shoulder, _bank;
 
     public Land(WorldMap map, IEnumerable<LevelPad> pads)
@@ -54,23 +55,29 @@ public sealed class Land
         (_shoulder, _bank) = (map.Slopes.ShoulderM, map.Slopes.BankTan);
         var f = map.Flat;
         _pads = pads.Where(p => p.Z != 0 || p.X0 < f.X0 || p.Y0 < f.Y0 || p.X1 > f.X1 || p.Y1 > f.Y1).ToArray();
-        var lists = new Dictionary<(int, int), List<int>>();
+        if (_pads.Length == 0) return;
+        (_bi, _bj) = (_pads.Min(p => B(p.X0 - ReachM)), _pads.Min(p => B(p.Y0 - ReachM)));
+        (_bw, _bh) = (_pads.Max(p => B(p.X1 + ReachM)) - _bi + 1, _pads.Max(p => B(p.Y1 + ReachM)) - _bj + 1);
+        var lists = new List<int>?[_bw * _bh];
         for (int k = 0; k < _pads.Length; k++)
         {
             var p = _pads[k];
             for (int j = B(p.Y0 - ReachM); j <= B(p.Y1 + ReachM); j++)
                 for (int i = B(p.X0 - ReachM); i <= B(p.X1 + ReachM); i++)
                 {
-                    if (!lists.TryGetValue((i, j), out var l)) lists[(i, j)] = l = new();
-                    l.Add(k);
+                    (lists[i - _bi + (j - _bj) * _bw] ??= new()).Add(k);
                 }
         }
-        foreach (var (key, l) in lists) _near[key] = l.ToArray();
+        _near = Array.ConvertAll(lists, l => l?.ToArray());
     }
 
     static int B(double v) => (int)Math.Floor(v / BucketM);
 
-    int[]? Near(double x, double y) => _near.Count == 0 ? null : _near.GetValueOrDefault((B(x), B(y)));
+    int[]? Near(double x, double y)
+    {
+        int i = B(x) - _bi, j = B(y) - _bj;
+        return i < 0 || j < 0 || i >= _bw || j >= _bh ? null : _near[i + j * _bw];
+    }
 
     static double Away(in LevelPad p, double x, double y)
     {
@@ -102,7 +109,7 @@ public sealed class Land
     }
 
     /// <summary>The same in map metres (the view's chunks work in them).</summary>
-    public float HeightAtMap(double mx, double my) => _near.Count == 0 ? Map.HeightAtMap(mx, my) : (float)HeightAt(Map.SimX(mx), Map.SimY(my));
+    public float HeightAtMap(double mx, double my) => _pads.Length == 0 ? Map.HeightAtMap(mx, my) : (float)HeightAt(Map.SimX(mx), Map.SimY(my));
 
     /// <summary>Levelled ground: under a pad or on its shoulder. Its rocks are gone and it is flat.</summary>
     public bool Levelled(double x, double y) => LevelledShare(x, y) > 0;

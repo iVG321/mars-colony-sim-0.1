@@ -106,6 +106,8 @@ public sealed record GroundSetup(GroundParams Params, ulong Seed, (double X, dou
     /// Terrain slice 3: the land's relief (scenario <c>terrain.relief</c>) and its own seed, or null for the flat land of before.
     public ReliefParams? Relief { get; init; }
     public ulong ReliefSeed { get; init; }
+    /// The natural ground a new colony starts on, or null for the flat zone of the colonies before it.
+    public StartLand? Start { get; init; }
 }
 
 /// The generated terrain (V2 Spec 2): deterministic from the seed, world data that later prototypes can use; no
@@ -116,6 +118,7 @@ public sealed class Terrain
     private const int MaxTries = 10_000;
 
     private readonly ulong _longSeed, _shortSeed, _roughSeed, _duneSeed;
+    private readonly double _level;   // on natural land: what its heights are counted from (LevelOfStart)
     private readonly int[][] _buckets; // crater indices whose ejecta reach each 100 m cell
     private readonly (double X0, double Y0, double X1, double Y1)[] _ridgeBoxes;
     private readonly int _bucketsX, _bucketsY;
@@ -134,10 +137,14 @@ public sealed class Terrain
     /// The land's relief (terrain slice 3): the rolling plain, the scarps and the rubble, or null on the flat land of before.
     public Relief? Relief { get; }
 
+    /// The natural ground the colony starts on, or null where the flat zone is.
+    public StartLand? Start { get; }
+
     public Terrain(WorldParams world, TerrainParams p, ulong seed, GroundSetup g)
     {
         World = world;
         Params = p;
+        Start = g.Start;
         var rng = new SplitMix64(seed);
         _longSeed = rng.NextU64();
         _shortSeed = rng.NextU64();
@@ -164,10 +171,21 @@ public sealed class Terrain
         _buckets = buckets.Select(b => b.ToArray()).ToArray();
         _ridgeBoxes = Ridges.Select(r => (Math.Min(r.X0, r.X1) - r.HalfWidthM, Math.Min(r.Y0, r.Y1) - r.HalfWidthM,
             Math.Max(r.X0, r.X1) + r.HalfWidthM, Math.Max(r.Y0, r.Y1) + r.HalfWidthM)).ToArray();
-        Ground = new Ground(world, g.Params, g.Seed, g.Anchor, p.WindX, p.WindY, Busy);
+        Ground = new Ground(world, g.Params, g.Seed, g.Anchor, p.WindX, p.WindY, Busy, g.Start);
         if (g.Relief is { } rp)
             Relief = new Relief(rp, g.ReliefSeed, g.Anchor, world,
-                Craters.Select(c => (c.X, c.Y, c.RadiusM)).Concat(Ground.Craters.Select(c => (c.X, c.Y, c.DiameterM / 2))));
+                Craters.Select(c => (c.X, c.Y, c.RadiusM)).Concat(Ground.Craters.Select(c => (c.X, c.Y, c.DiameterM / 2))), g.Start);
+        if (Start != null) _level = LevelOfStart();
+    }
+
+    /// The mean height of the land inside the zone, which heights are counted from on natural land: the base stands about 0, and its land
+    /// goes both up and down from it.
+    private double LevelOfStart()
+    {
+        double sum = 0; int n = 0;
+        for (double y = World.ZoneYM; y < World.ZoneY1M; y += 8)
+            for (double x = World.ZoneXM; x < World.ZoneX1M; x += 8) { sum += Plains(x, y) + (Relief?.Height(x, y) ?? 0); n++; }
+        return sum / n;
     }
 
     /// True where the older relief features (V2 Spec 2) already stand within r: the obstacle layer keeps off them.
@@ -210,19 +228,20 @@ public sealed class Terrain
             {
                 double x = (cx + 0.5) * cellM, y = (cy + 0.5) * cellM;
                 double h = Ground.HeightAt(x, y);
-                double zw = ZoneWeight(x, y);
-                if (zw > 0) h += zw * (Plains(x, y) + CraterHeight(x, y) + RidgeHeight(x, y) + DuneHeight(x, y));
+                double zw = ZoneWeight(x, y), land = 0;
+                if (Start != null) { h += CraterHeight(x, y) + RidgeHeight(x, y) + DuneHeight(x, y); land = Plains(x, y) - _level; }
+                else if (zw > 0) h += zw * (Plains(x, y) + CraterHeight(x, y) + RidgeHeight(x, y) + DuneHeight(x, y));
                 if (r != null)
                 {
                     double fx = Math.Min(x / cc, cw - 1.001), fy = Math.Min(y / cc, cd - 1.001);
                     int i = (int)fx, j = (int)fy, k = i + j * cw;
                     double tx = fx - i, ty = fy - j;
                     double a = coarse[k] + (coarse[k + 1] - coarse[k]) * tx, b = coarse[k + cw] + (coarse[k + cw + 1] - coarse[k + cw]) * tx;
-                    h += a + (b - a) * ty;
+                    land += a + (b - a) * ty;
                     double sa = side[k] + (side[k + 1] - side[k]) * tx, sb = side[k + cw] + (side[k + cw + 1] - side[k + cw]) * tx;
                     rubble[cx + cy * w] = r.RubbleAt(x, y, sa + (sb - sa) * ty);
                 }
-                heights[cx + cy * w] = (float)h;
+                heights[cx + cy * w] = (float)(h + (Start != null ? Start.Gentle(x, y) * land : land));
             }
         });
         return (heights, rubble);
@@ -232,6 +251,8 @@ public sealed class Terrain
 
     public double Height(double x, double y)
     {
+        if (Start != null)
+            return Ground.HeightAt(x, y) + CraterHeight(x, y) + RidgeHeight(x, y) + DuneHeight(x, y) + Start.Gentle(x, y) * (Plains(x, y) + (Relief?.Height(x, y) ?? 0) - _level);
         double g = Ground.HeightAt(x, y);   // the obstacles' relief, also on the flat pad (terrain slice 1)
         if (Relief != null) g += Relief.Height(x, y);   // the land's own rolling relief and scarps, everywhere (terrain slice 3)
         double w = ZoneWeight(x, y);

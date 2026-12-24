@@ -102,7 +102,10 @@ public partial class GameSession : Node3D
     /// pictures come from here (tools/thumbs.sh), so a card shows what stands on the plain.</summary>
     public bool ShowThumb(string kind)
     {
-        var spot = new Vector3(_rect.End.X + 38, 0, -(_rect.Position.Y - 38));   // on the flat zone
+        var spot = new Vector3(_rect.End.X + 38, 0, -(_rect.Position.Y - 38));
+        const float yard = 45;   // the picture's own ground, level and swept of rocks
+        var pad = new LevelPad(spot.X - yard, -spot.Z - yard, spot.X + yard, -spot.Z + yard, 0);
+        _world.Terrain.Reshape(new World.Land(_host.World, new[] { pad }), new[] { pad });
         Node3D node;
         var built = kind.Split('@');   // KIND@25: a quarter built, as its site looks then
         var fitted = built[0].Split('+');   // KIND+UPGRADE+UPGRADE: with those fitted to it; KIND!: with its roof off

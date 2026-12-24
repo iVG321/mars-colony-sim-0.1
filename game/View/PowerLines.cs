@@ -10,7 +10,7 @@ namespace MarsColony.View;
 /// </summary>
 public sealed partial class PowerLines : Node3D
 {
-    const double FencedM = 15, PostEveryM = 14, CableStepM = 2, CableHalfM = 0.10, PostInsideM = 1;
+    const double FencedM = 15, PostEveryM = 14, CableStepM = 1, CableHalfM = 0.10, PostInsideM = 1;
     static readonly Color Cable = new(0.19f, 0.14f, 0.12f), Post = new(0.80f, 0.78f, 0.74f), Sign = new(0.95f, 0.72f, 0.08f), Mark = new(0.08f, 0.07f, 0.07f);
 
     readonly MeshInstance3D _cables = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new StandardMaterial3D { AlbedoColor = Cable, Roughness = 0.8f } };
@@ -104,9 +104,21 @@ public sealed partial class PowerLines : Node3D
         if (len < 0.1) return (bx, by);
         double nx = -dy / len, ny = dx / len, slack = Math.Min(1.2, len * 0.03);
         int n = Math.Max(1, (int)Math.Ceiling(len / CableStepM));
+        // round the rocks in its way, on the side it already passes them: how far along each lies, how far out it has to go, over what stretch
+        var rocks = new List<(double Along, double Out, double Half)>();
+        foreach (var (rx, ry, r) in OnLand.RocksIn(Math.Min(ax, bx) - 9, Math.Min(ay, by) - 9, Math.Max(ax, bx) + 9, Math.Max(ay, by) + 9))
+        {
+            if (r < 0.3) continue;   // it lies over a small stone
+            double along = (rx - ax) * dx / len + (ry - ay) * dy / len, side = (rx - ax) * nx + (ry - ay) * ny - Slack(along / len), room = r + 0.5;
+            if (along > 0 && along < len && Math.Abs(side) < room) rocks.Add((along, side > 0 ? side - room : side + room, 2.5 * room));
+        }
+        double Slack(double t) => slack * Math.Sin(t * Math.PI) * Math.Sin(t * len / 9 + ax);
         (double X, double Y) At(int k)
         {
-            double t = k / (double)n, off = slack * Math.Sin(t * Math.PI) * Math.Sin(t * len / 9 + ax);
+            double t = k / (double)n, off = Slack(t), most = 0;
+            foreach (var (along, way, half) in rocks)
+                if (Math.Abs(t * len - along) / half is var u && u < 1 && way * Math.Pow(1 - u * u, 2) is var push && Math.Abs(push) > Math.Abs(most)) most = push;
+            off += most * Math.Min(1, Math.Min(t, 1 - t) * len);   // it still ends at the walls
             return (ax + dx * t + nx * off, ay + dy * t + ny * off);
         }
         static Vector3 On((double X, double Y) p, double ox, double oy, float up) => new((float)(p.X + ox), OnLand.At(p.X + ox, p.Y + oy) + up, (float)-(p.Y + oy));

@@ -78,6 +78,117 @@
       "note": "The map seed when none is given: the headless runner, the bench and the 1000-colonist check use it so their runs repeat. A new game from the menu draws a random seed (Ivo 2026-12-20: random seed per start)"
     }
   },
+  "start": {
+    "_about": "The ground a new colony starts on (World/StartLand.cs, Ivo 2026-12-23: \"the terrain should be kind of in the way as well. Boulders, cliffs, rocks\"). Natural land runs through the base with its hills made low there, the starting buildings stand on levelled pads, boulders and small outcrops lie among them. Colonies saved before it keep the flat square zone (world.flat_margin, terrain.zone_margin). A save draws its map again from these numbers: changing one moves the ground under every colony that stands on it.",
+    "gentle_share": {
+      "value": 0.3,
+      "unit": "1",
+      "status": "lever",
+      "note": "Share of the land's own height left at the base. Higher: hillier, more digging for the first rooms"
+    },
+    "gentle_fade": {
+      "value": 170,
+      "unit": "m",
+      "status": "lever",
+      "note": "The hills come back to their full height over this distance from the ragged oval round the starting buildings"
+    },
+    "wobble": {
+      "value": 35,
+      "unit": "m",
+      "status": "lever",
+      "note": "How far that oval's edge wanders in and out"
+    },
+    "wobble_wavelength": {
+      "value": 110,
+      "unit": "m",
+      "status": "lever",
+      "note": "Size of its lobes"
+    },
+    "rocks_per_area": {
+      "value": 5000,
+      "unit": "per km2",
+      "status": "lever",
+      "note": "Loose rocks on the start's ground. The open plain has 2,500 (terrain.ground.boulders.loose_per_area)"
+    },
+    "rock_max": {
+      "value": 2.2,
+      "unit": "m",
+      "status": "lever",
+      "note": "The biggest of the ordinary ones: the crew can break them up (terrain.slopes.clear_max), at a cost in hours"
+    },
+    "big_share": {
+      "value": 0.07,
+      "unit": "1",
+      "status": "lever",
+      "note": "This share of them are big boulders, which nobody clears: build round them, or bend a passage"
+    },
+    "big_min": {
+      "value": 2.6,
+      "unit": "m",
+      "status": "lever",
+      "note": "Diameter. Over terrain.slopes.clear_max"
+    },
+    "big_max": {
+      "value": 4.5,
+      "unit": "m",
+      "status": "lever",
+      "note": "Diameter"
+    },
+    "outcrops_per_area": {
+      "value": 90,
+      "unit": "per km2",
+      "status": "lever",
+      "note": "Small rock outcrops on the start's ground, about three or four round one base"
+    },
+    "outcrop_radius_min": {
+      "value": 3,
+      "unit": "m",
+      "status": "lever",
+      "note": "Lever"
+    },
+    "outcrop_radius_max": {
+      "value": 8,
+      "unit": "m",
+      "status": "lever",
+      "note": "Lever"
+    },
+    "outcrop_height_min": {
+      "value": 1.2,
+      "unit": "m",
+      "status": "lever",
+      "note": "Lever"
+    },
+    "outcrop_height_max": {
+      "value": 3.2,
+      "unit": "m",
+      "status": "lever",
+      "note": "Lever"
+    },
+    "talus_per_m": {
+      "value": 0.6,
+      "unit": "1",
+      "status": "lever",
+      "note": "Broken rock round an outcrop, blocks a metre of its edge"
+    },
+    "rock_clear": {
+      "value": 3,
+      "unit": "m",
+      "status": "lever",
+      "note": "No loose rock this near a starting building or ground patch"
+    },
+    "big_clear": {
+      "value": 11,
+      "unit": "m",
+      "status": "lever",
+      "note": "Nor a big boulder this near: the first kits have easy spots by the base"
+    },
+    "outcrop_clear": {
+      "value": 14,
+      "unit": "m",
+      "status": "lever",
+      "note": "Nor an outcrop"
+    }
+  },
   "rng_offsets": {
     "_about": "Each generator's own stream: seed + offset (SplitMix64), so changing one generator's numbers leaves the others' draws as they were.",
     "terrain": {
@@ -121,6 +232,12 @@
       "unit": "1",
       "status": "lever",
       "source": "0.1: each hint's signal strength draw"
+    },
+    "start": {
+      "value": 20,
+      "unit": "1",
+      "status": "lever",
+      "source": "0.1: the rocks and the ragged edge of the start's ground"
     }
   },
   "terrain": {

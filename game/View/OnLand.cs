@@ -22,6 +22,15 @@ public static class OnLand
     /// <summary>The ground's height under a sim point (m); 0 with no map.</summary>
     public static float At(double x, double y) => Now == null ? 0 : (float)Now.HeightAt(x, y);
 
+    /// <summary>The boulders and outcrops still standing in a box of sim metres: (x, y, radius).</summary>
+    public static IEnumerable<(double X, double Y, double R)> RocksIn(double x0, double y0, double x1, double y1)
+    {
+        if (Now is not { } land) yield break;
+        foreach (var (x, y, d) in land.Map.RocksIn(x0, y0, x1, y1)) if (!land.Levelled(x, y)) yield return (x, y, d / 2);
+        foreach (var o in land.Map.Terrain.Ground.Outcrops)
+            if (land.Map.SimX(o.X) is var x && land.Map.SimY(o.Y) is var y && x + o.RadiusM > x0 && x - o.RadiusM < x1 && y + o.RadiusM > y0 && y - o.RadiusM < y1) yield return (x, y, 1.1 * o.RadiusM);
+    }
+
     public static void Clear() { Now = null; _map = null; _layout = -1; _levelling = false; _pads = new(StringComparer.Ordinal); }
 
     /// <summary>Takes a snapshot's pads; the boxes of the ones that changed (sim metres), or null when the ground is as it was.</summary>

@@ -38,7 +38,7 @@ public sealed partial class Colony
     // ---- state (copied by Clone)
     long _tick;
     double _time;
-    ulong _worldSeed;      // the map's seed (World layer): the map itself is drawn again from it on load, never saved
+    ulong _worldSeed;      // the map's seed (World layer), and WorldMap.NaturalStart: the map itself is drawn again from it on load, never saved
     double[] _level;       // per store, J or kg
     // the layout: what stands where (Layout.cs). Changes when a building is placed, finished or torn down; the model is compiled from it
     string[] _lKind = null!, _lId = null!; // set by SetLayout in every constructor
@@ -109,7 +109,9 @@ public sealed partial class Colony
     {
         var (sites, entries) = SitePlan.From(scenario, crewTarget);
         ulong worldSeed = seed ?? MarsColony.World.WorldMap.DefaultSeed(new MarsColony.World.DataSet("world.json", data.WorldJson));
+        worldSeed |= MarsColony.World.WorldMap.NaturalStart;   // the save keeps the bit: a colony from before it loads with the land it was built on
         sites.Bake(data, worldSeed, entries);
+        sites.Settle(data, entries);
         var problem = Placement.CheckLayout(data, entries.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)).ToList(), sites.Ground);
         if (problem != null) throw new DataException($"{scenario.Name}: the starting layout breaks the clearance rule: {problem}");
         var c = new Colony(new Model(data, sites, entries), sites, entries) { _worldSeed = worldSeed };
@@ -336,7 +338,7 @@ public sealed partial class Colony
 
     /// <summary>The map this colony stands on (World layer): baked once from the seed, shared by every copy, never changed.</summary>
     public MarsColony.World.WorldMap World => _sites.World;
-    public ulong WorldSeed => _worldSeed;
+    public ulong WorldSeed => _worldSeed & ~MarsColony.World.WorldMap.NaturalStart;
 
     /// <summary>A full copy of the state sharing the immutable model: what the forecast runs ahead on.</summary>
     public Colony Clone() => new(this);

@@ -19,6 +19,11 @@ public readonly record struct SiteBox(double X0, double Y0, double X1, double Y1
 /// </summary>
 public sealed class WorldMap
 {
+    /// <summary>A bit of the colony's seed, not of the draws: this colony stands on natural land (<see cref="StartLand"/>). Every new colony's
+    /// seed carries it. Colonies saved before it have it clear, and keep the flat square start zone they were built on. Player seeds are
+    /// drawn below it (Main.cs), so no old seed has it by chance.</summary>
+    public const ulong NaturalStart = 1UL << 63;
+
     public ulong Seed { get; }
     public Terrain Terrain { get; }
     public WorldParams Params => Terrain.World;
@@ -40,7 +45,8 @@ public sealed class WorldMap
     /// <summary>Per cell: the relief's rubble (talus and rock fields), which the view strews with rocks. Blocked like a boulder in Kind.</summary>
     public bool[] Rubble { get; }
 
-    /// <summary>The flat build zone in sim metres: nothing generated on it, height 0.</summary>
+    /// <summary>The flat build zone in sim metres: nothing generated on it, height 0. On natural land (<see cref="NaturalStart"/>) there is
+    /// none: an empty box at the sites' middle.</summary>
     public SiteBox Flat { get; }
 
     public double WalkMaxDeg { get; }
@@ -64,9 +70,12 @@ public sealed class WorldMap
         (WalkMaxDeg, Slopes, BakeMs) = (walk, slopes, ms);
     }
 
-    /// <summary>Draws and bakes the map for a seed round the colony's sites (each a box in sim metres; the first holds the base).</summary>
-    public static WorldMap Bake(DataSet d, ulong seed, IReadOnlyList<SiteBox> sites)
+    /// <summary>Draws and bakes the map for a colony's seed round its sites (each a box in sim metres; the first holds the base).
+    /// things: the starting buildings and ground patches one by one, which the rocks near the base keep clear of.</summary>
+    public static WorldMap Bake(DataSet d, ulong seed, IReadOnlyList<SiteBox> sites, IReadOnlyList<SiteBox> things)
     {
+        bool natural = (seed & NaturalStart) != 0;
+        seed &= ~NaturalStart;
         var sw = Stopwatch.StartNew();
         if (sites.Count == 0) throw new DataException($"{d.File}: a map needs a site to sit round.");
         double margin = d.Number("world.flat_margin", "m"), edge = d.Number("world.edge_min", "m"), cell = d.Number("world.cell", "m");
@@ -85,32 +94,18 @@ public sealed class WorldMap
         {
             Relief = ReliefParams.FromData(d),
             ReliefSeed = seed + d.Get("rng_offsets.relief").UInt64(),
+            Start = natural ? new StartLand(StartParams.From(d), seed + d.Get("rng_offsets.start").UInt64(), world, sites.Select(OnMap).ToArray(), things.Select(OnMap).ToArray(),
+                d.Number("terrain.relief.scarps.clear", "m")) : null,
         };
+        SiteBox OnMap(SiteBox s) => new(s.X0 - x0, y1 - s.Y1, s.X1 - x0, y1 - s.Y0);
         var terrain = new Terrain(world, tp, seed + d.Get("rng_offsets.terrain").UInt64(), setup);
 
-        // heights and rubble (the old bake, parallel and per cell, so the threads never change a result); then the flat zone pressed flat
+        // heights and rubble (the old bake, parallel and per cell, so the threads never change a result)
         var (h, rubble) = terrain.Bake(w, dd, cell);
         var kind = terrain.Ground.Rasterize(w, dd, cell);
-        // the flat zone lies at the height of the land round it, so that land goes both up and down from it and the base does not sit in a
-        // bowl or on a table: every height is counted from the mean along the zone's fading edge
-        double edgeSum = 0; long edgeN = 0;
-        for (int j = Math.Max(0, (int)((y1 - fy1 - tp.ZoneMarginM) / cell)); j < Math.Min(dd, (int)((y1 - fy0 + tp.ZoneMarginM) / cell)); j++)
-            for (int i = Math.Max(0, (int)((fx0 - x0 - tp.ZoneMarginM) / cell)); i < Math.Min(w, (int)((fx1 - x0 + tp.ZoneMarginM) / cell)); i++)
-                if (terrain.ZoneWeight((i + 0.5) * cell, (j + 0.5) * cell) is > 0.5 and < 1) { edgeSum += h[i + j * w]; edgeN++; }
-        double level = edgeN > 0 ? edgeSum / edgeN : 0;
-        Parallel.For(0, dd, j =>
-        {
-            for (int i = 0; i < w; i++)
-            {
-                int c = i + j * w;
-                double mx = (i + 0.5) * cell, my = (j + 0.5) * cell;
-                double zw = terrain.ZoneWeight(mx, my);
-                h[c] = (float)((h[c] - level) * zw);
-                if (zw < 1) rubble[c] = false;   // no rubble where the flat zone fades out
-                if (zw <= 0) { kind[c] = (byte)GroundKind.Open; continue; }
-                if (rubble[c] && kind[c] < (byte)GroundKind.Boulder) kind[c] = (byte)GroundKind.Boulder;   // talus and rock fields block as boulders do
-            }
-        });
+        if (!natural) PressFlat(terrain, h, rubble, kind, w, dd, cell);
+        for (int c = 0; c < kind.Length; c++)
+            if (rubble[c] && kind[c] < (byte)GroundKind.Boulder) kind[c] = (byte)GroundKind.Boulder;   // talus and rock fields block as boulders do
         var slope = new byte[w * dd];
         Parallel.For(0, dd, j =>
         {
@@ -123,12 +118,36 @@ public sealed class WorldMap
                 slope[i + j * w] = (byte)Math.Clamp(Math.Round(deg * 4), 0, 255);
             }
         });
-        var map = new WorldMap(seed, terrain, x0, y1, cell, w, dd, h, kind, slope, rubble, new SiteBox(fx0, fy0, fx1, fy1),
+        var map = new WorldMap(seed, terrain, x0, y1, cell, w, dd, h, kind, slope, rubble, natural ? new SiteBox((fx0 + fx1) / 2, (fy0 + fy1) / 2, (fx0 + fx1) / 2, (fy0 + fy1) / 2) : new SiteBox(fx0, fy0, fx1, fy1),
             d.Number("terrain.slopes.walk_max", "deg"), SlopeRules.From(d), 0) { Turns = TurnRules.From(d) };
         // the hidden deposits and orbital hints (step 2), from the same seed and the terrain just drawn
         map.Scout = new Scouting(d, map, terrain, (first.X0 + first.X1) / 2, (first.Y0 + first.Y1) / 2, seed);
         map.BakeMs = sw.Elapsed.TotalMilliseconds;
         return map;
+    }
+
+    /// <summary>The flat start zone of the colonies before natural land: its ground pressed to height 0, the land round it fading in.</summary>
+    static void PressFlat(Terrain terrain, float[] h, bool[] rubble, byte[] kind, int w, int dd, double cell)
+    {
+        var z = terrain.World; double margin = terrain.Params.ZoneMarginM;
+        // the flat zone lies at the height of the land round it, so that land goes both up and down from it and the base does not sit in a
+        // bowl or on a table: every height is counted from the mean along the zone's fading edge
+        double edgeSum = 0; long edgeN = 0;
+        for (int j = Math.Max(0, (int)((z.ZoneYM - margin) / cell)); j < Math.Min(dd, (int)((z.ZoneY1M + margin) / cell)); j++)
+            for (int i = Math.Max(0, (int)((z.ZoneXM - margin) / cell)); i < Math.Min(w, (int)((z.ZoneX1M + margin) / cell)); i++)
+                if (terrain.ZoneWeight((i + 0.5) * cell, (j + 0.5) * cell) is > 0.5 and < 1) { edgeSum += h[i + j * w]; edgeN++; }
+        double level = edgeN > 0 ? edgeSum / edgeN : 0;
+        Parallel.For(0, dd, j =>
+        {
+            for (int i = 0; i < w; i++)
+            {
+                int c = i + j * w;
+                double zw = terrain.ZoneWeight((i + 0.5) * cell, (j + 0.5) * cell);
+                h[c] = (float)((h[c] - level) * zw);
+                if (zw < 1) rubble[c] = false;   // no rubble where the flat zone fades out
+                if (zw <= 0) kind[c] = (byte)GroundKind.Open;
+            }
+        });
     }
 
     // ---- frames
