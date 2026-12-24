@@ -24,3 +24,8 @@ Ivo: "Can you keep the flat rectangular rubber button look from the original mor
 - Everything longer scrolls: `ScrollBox` round what is laid out whole (columns, Power, the shop's list of ships, the build detail), `DeckBar` beside what counts rows (Jobs, Workers, Earth, build cards). Wheel, drag or a click on the track.
 - Build cards take the tallest size that fits, so few kinds get bigger pictures instead of an empty strip.
 - While placing, the console stays as high as it is; it used to shrink.
+
+## Metal to the right edge
+- The tabs' strip is as wide as the console. `KeyRow.Lay(..., more)` takes the wells of whatever else stands in it; `DeckBody.Arrange` puts the goals, the lab and the hint there.
+- Can be pressed: a rubber key that comes up again (Goals, LAB, and "... still selected", in gold). Only tells: `SunkDisplay`. The display keeps its width whatever it says, so nothing beside it moves.
+- Two lines where one does not fit; what is cut is in the hover.

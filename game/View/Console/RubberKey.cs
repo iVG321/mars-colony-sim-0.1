@@ -50,10 +50,14 @@ public sealed partial class RubberKey : Button
     public string Word { get; private set; } = "";
     public string? Sign { get; private set; }
     public string? Count { get; private set; }
+    /// <summary>A second, smaller line under the word, in <see cref="Print"/>.</summary>
+    public string? Under { get; private set; }
     /// <summary>The lamp's colour.</summary>
     public Color Lamp { get; private set; } = MetalPaint.Amber;
     /// <summary>What the sign and the count are printed in while unlit; null: as the word.</summary>
     public Color? Print { get; private set; }
+    /// <summary>The word is in <see cref="Print"/> too, not only what stands beside or under it.</summary>
+    public bool PrintWord { get; set; }
     public int FontPx { get; set; } = 14;
     public float SignPx { get; set; } = 18;
     /// <summary>From the word's sign to the word, and from the word to its count.</summary>
@@ -82,15 +86,15 @@ public sealed partial class RubberKey : Button
         Pressed += () => { if (!Latches) Down(true); };
     }
 
-    public void Show(string word, string? sign, string? count, Color lamp, Color? print, string tip)
+    public void Show(string word, string? sign, string? count, Color lamp, Color? print, string tip, string? under = null)
     {
-        if (word == Word && sign == Sign && count == Count && lamp == Lamp && print == Print && tip == TooltipText) return;
-        (Word, Sign, Count, Lamp, Print, TooltipText) = (word, sign, count, lamp, print, tip);
+        if (under == Under && word == Word && sign == Sign && count == Count && lamp == Lamp && print == Print && tip == TooltipText) return;
+        (Word, Sign, Count, Lamp, Print, TooltipText, Under) = (word, sign, count, lamp, print, tip, under);
         QueueRedraw();
     }
 
     /// <summary>What it needs beside the rubber's own edges to show all it says.</summary>
-    public float Inner => (Sign != null ? SignPx + Space : 0) + MetalPaint.Width(MetalPaint.Bold, Word, FontPx) + (Count != null ? Space + 2 + CountW : 0);
+    public float Inner => (Sign != null ? SignPx + Space : 0) + Mathf.Max(MetalPaint.Width(MetalPaint.Bold, Word, FontPx), Under == null ? 0 : MetalPaint.Width(MetalPaint.Bold, Under, FontPx - 1)) + (Count != null ? Space + 2 + CountW : 0);
     float CountW => MetalPaint.Width(MetalPaint.Bold, Count!, FontPx);
 
     /// <summary>Down for good, or let up again. <paramref name="heard"/>: the player did this, so it thunks.</summary>
@@ -193,12 +197,25 @@ public sealed partial class RubberKey : Button
         var rest = new Color(0.80f, 0.775f, 0.74f).Lerp(Colors.White, 0.35f * h);
         var lit = glow.Lerp(Colors.White, 0.42f + 0.3f * _flash);
         float on = Mathf.Min(1, burn);
+        if (PrintWord && Print is { } all) rest = all.Lerp(Colors.White, 0.25f * h);
         if (Disabled) rest = rest with { A = 0.45f };
         float x = Mathf.Round((well.Size.X - Inner) / 2);
         if (Sign != null)
         {
             Signs.Draw(this, Sign, new Vector2(x, SignTop(mid)), SignPx, (Print is { } p ? p.Lerp(Colors.White, 0.2f * h) : rest).Lerp(lit, on));
             x += SignPx + Space;
+        }
+        if (Under != null)
+        {
+            // two lines, in the middle, cut to the pad if they must be
+            float most = well.Size.X - 12, first = mid - 1, second = mid + FontPx + 0.5f;
+            if (s is 0 or 1) (first, second) = (Mathf.Round(first), Mathf.Round(second));
+            foreach (var (text, size, y, ink) in new[] { (Word, FontPx, first, rest), (Under, FontPx - 1, second, Print ?? rest) })
+            {
+                string t = MetalPaint.Fit(MetalPaint.Bold, text, size, most);
+                MetalPaint.Text(this, MetalPaint.Bold, new Vector2(Mathf.Round((well.Size.X - MetalPaint.Width(MetalPaint.Bold, t, size)) / 2), y), t, size, ink.Lerp(lit, on));
+            }
+            return;
         }
         float line = mid + FontPx * 0.355f;
         if (s is 0 or 1) line = Mathf.Round(line);

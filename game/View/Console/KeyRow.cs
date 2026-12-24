@@ -148,7 +148,7 @@ public sealed partial class KeyRow : MetalStrip
     string? _held;
     RowLook _look = new(52, 5, 4, 15, 21, 11, 8);
 
-    /// <summary>The row's own width with nothing squeezed, and where its last key ends as it is laid out.</summary>
+    /// <summary>Where the last key's metal ends.</summary>
     public float KeysEnd { get; private set; }
 
     public void Show(IReadOnlyList<KeyFace> faces)
@@ -177,8 +177,9 @@ public sealed partial class KeyRow : MetalStrip
         for (int i = 0; i < _faces.Count; i++) _keys[i].Latch(_faces[i].Id == id, heard);
     }
 
-    /// <summary>Lays the keys out from the left, squeezing the rubber beside the words if they would pass <paramref name="most"/>; returns the width taken.</summary>
-    public float Lay(RowLook look, float most)
+    /// <summary>Lays the keys out from the left, squeezing the rubber beside the words if they would pass <paramref name="most"/>; returns the width taken.
+    /// <paramref name="more"/>: the wells of whatever else stands in the strip, right of the keys.</summary>
+    public float Lay(RowLook look, float most, IEnumerable<Rect2>? more = null)
     {
         (_look, Rail, Frame) = (look, look.Rail, look.Frame);
         float inner = 0;
@@ -197,7 +198,7 @@ public sealed partial class KeyRow : MetalStrip
             x += w + 2 * look.Frame + 1;
         }
         KeysEnd = x - 1;
-        Wells(_keys.Take(_faces.Count).Select(k => new Rect2(k.Position, k.Size)));
+        Wells(_keys.Take(_faces.Count).Select(k => new Rect2(k.Position, k.Size)).Concat(more ?? Array.Empty<Rect2>()));
         return KeysEnd + Cap;
     }
 }
