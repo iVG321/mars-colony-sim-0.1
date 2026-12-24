@@ -235,7 +235,7 @@ public static partial class Models
             const float t = KitWallT;
             var keep = Layer;
             Layer = Layers.Inside;
-            Box(w - 2 * t, KitFloorM, d - 2 * t, 0, KitFloorM / 2, 0, floor);
+            Box(w - 2 * t + 0.03f, KitFloorM, d - 2 * t + 0.03f, 0, KitFloorM / 2, 0, floor);   // its edge under the walls
             Layer = Layers.Body;
             Face(w, -d / 2 + t / 2, alongX: true, sideDoors);
             Face(w, d / 2 - t / 2, alongX: true, sideDoors);
@@ -244,19 +244,23 @@ public static partial class Models
             Layer = keep;
         }
 
+        /// <summary>A side of a room as it stands with the roof off. Each face of it belongs to one part, or two of them fight over the same pixels: the posts
+        /// at both ends of a piece stand proud of all the rest and close it off, and the wall, its cap, stripe and sill run between them, each a
+        /// little further out than the last. Nothing goes over the footprint's line, where the room docked there has a wall of its own.</summary>
         private void Face(float len, float across, bool alongX, bool doorAllowed = true)
         {
             var k = ViewStyle.Kit;
-            const float t = KitWallT;
+            const float t = KitWallT, post = 0.12f;
             bool door = doorAllowed && len > KitDoorM + 0.6f;
-            float piece = door ? (len - KitDoorM) / 2 : len;
+            float piece = door ? (len - KitDoorM) / 2 : len, side = Mathf.Sign(across), line = Mathf.Abs(across) + t / 2;
             foreach (float a in door ? new[] { -(KitDoorM + piece) / 2, (KitDoorM + piece) / 2 } : new[] { 0f })
             {
-                Piece(piece, KitWallM, t, a, KitWallM / 2, ViewStyle.CrewWall(Accent));   // the wall, tinted by the category
-                Piece(piece, 0.08f, t + 0.04f, a, KitWallM + 0.04f, ViewStyle.WorldTextures ? ViewStyle.CutEdge : Accent);   // the cap: dark, where the wall is cut to look in (the category is in the strip)
-                Piece(piece - 0.03f, KitStripH, t + 0.05f, a, KitStripY, Accent);       // the category's stripe, proud of the wall on both faces
-                Piece(piece, 0.16f, t + 0.07f, a, 0.08f, ViewStyle.HullFrame);          // the sill it stands on, and a post at each end of the piece
-                foreach (float s in new[] { -1f, 1f }) Piece(0.12f, KitWallM, t + 0.07f, a + s * (piece / 2 - 0.06f), KitWallM / 2, ViewStyle.HullFrame);
+                float run = piece - 2 * post;
+                Proud(run, 0.16f, KitWallM, 0.035f, 0f, a, ViewStyle.CrewWall(Accent));   // the wall, tinted by the category
+                Proud(run, KitWallM, KitWallM + 0.08f, 0.020f, 0.030f, a, ViewStyle.WorldTextures ? ViewStyle.CutEdge : Accent);   // the cap: dark, where the wall is cut to look in (the category is in the strip)
+                Proud(run, KitStripY - KitStripH / 2, KitStripY + KitStripH / 2, 0.015f, 0.025f, a, Accent);       // the category's stripe, proud of the wall on both faces
+                Proud(run, 0f, 0.16f, 0.010f, 0.035f, a, ViewStyle.HullFrame);          // the sill it stands on, and a post at each end of the piece
+                foreach (float s in new[] { -1f, 1f }) Proud(post, 0f, KitWallM + 0.09f, 0.004f, 0.045f, a + s * (piece - post) / 2, ViewStyle.HullFrame);
             }
             if (!door) return;
             // the collar sits above the low wall, so it is a roof part: with the roof off it would float over the door
@@ -279,6 +283,14 @@ public static partial class Models
             Piece(KitDoorM, KitWallM, t * 0.5f, 0, KitWallM / 2, k.Pale.Darkened(0.12f));
             foreach (float y in new[] { 0.22f, 0.86f }) Piece(KitDoorM, 0.09f, t * 0.5f + 0.06f, 0, y, ViewStyle.HullFrame);
             Layer = keep;
+
+            // from y0 to y1, its outer face so far inside the footprint's line and its inner one so far into the room
+            void Proud(float l, float y0, float y1, float back, float into, float a, Color c)
+            {
+                float thick = t + into - back, mid = side * (line - back - thick / 2);
+                if (alongX) Box(l, y1 - y0, thick, a, (y0 + y1) / 2, mid, c);
+                else Box(thick, y1 - y0, l, mid, (y0 + y1) / 2, a, c);
+            }
 
             void Piece(float l, float h, float thick, float a, float y, Color c)
             {

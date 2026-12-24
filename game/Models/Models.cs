@@ -36,6 +36,8 @@ public sealed record ModelPart(Mesh Mesh, Transform3D At, Color? Colour, PartLay
     public Hinge? Moves { get; init; }
     /// <summary>What lies on a building site before its building does (parts.gdshader): 1 the pad, 2 stakes and strings; 0 for every part of a model.</summary>
     public int Pad { get; init; }
+    /// <summary>What is left of a hull with the roof off, drawn in its place: never together with the hull.</summary>
+    public bool CutWall { get; init; }
 }
 
 /// <summary>
@@ -73,7 +75,7 @@ public sealed class Model
         node.QueueFree();
     }
 
-    internal void AddCutShell(Mesh mesh, Color colour, Vector3 position) => Parts.Add(new ModelPart(MeshMerge.Edged(mesh), new Transform3D(Basis.Identity, position), colour, PartLayer.Floor, 0f));
+    internal void AddCutShell(Mesh mesh, Color colour, Vector3 position) => Parts.Add(new ModelPart(MeshMerge.Edged(mesh), new Transform3D(Basis.Identity, position), colour, PartLayer.Floor, 0f) { CutWall = true });
 
     internal void AddFloor(Mesh mesh, Color colour, Vector3 position) => Parts.Add(new ModelPart(MeshMerge.Edged(mesh), new Transform3D(Basis.Identity, position), colour, PartLayer.Floor, 0f));
 

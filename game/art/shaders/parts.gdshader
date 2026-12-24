@@ -103,6 +103,8 @@ void vertex() {
     bpos = (part_at * vec4(VERTEX, 1.0)).xyz;
     bnrm = mat3(part_at) * NORMAL;
     if (old.y > 0.0) VERTEX += NORMAL * 0.04;       // new sheets go over the old ones
+    // with panels still missing one sees what lies back to back in there, two sheets in one plane: each colour of them stands out a millimetre or so of its own
+    VERTEX += NORMAL * (0.001 + 0.005 * hash(vcol.rg * 37.0 + vcol.b * 11.0));
 #endif
     fuv = UV;
     fhalf = UV2;

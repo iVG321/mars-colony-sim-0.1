@@ -19,7 +19,7 @@ namespace MarsColony.View;
 /// -1 (down),off:ID, --cam base|wide|top|colony|block, --roofs on|off, --overlay power|air, --tab colony|needs|goals|build|earth, --manifest ITEM,COUNT;... (bought after --skip-to),
 /// --trouble storm|flare|puncture[,SOLS];... (one on its way, after --skip-to or --load), --more, --perf on|off,
 /// --place KIND,X,Y[,ROT];... (sites placed before --skip-to runs), --ghost KIND,X,Y[,ROT] (placing, the ghost held there, not at the mouse),
-/// --look X,Y,DIST (the camera on that spot).
+/// --look X,Y,DIST (the camera on that spot), --sites-at 0.97 (every building site drawn that far).
 /// </summary>
 public partial class GameSession : Node3D
 {
@@ -323,6 +323,7 @@ public partial class GameSession : Node3D
         _crates.Setup(_data);
         AddChild(_crates);
         UpgradeLayer.Check(_data);
+        BuildingLayer.SitesAt = args.TryGetValue("sites-at", out var sitesAt) ? float.Parse(sitesAt, Inv) : null;
         UpgradeLayer.All = args.TryGetValue("upgrades", out var all) && all == "all";
         _upgradeMarks = new UpgradeLayer();
         AddChild(_upgradeMarks);

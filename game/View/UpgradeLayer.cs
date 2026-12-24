@@ -170,7 +170,7 @@ public sealed partial class UpgradeLayer : Node3D
             _cut = cutaway;
             foreach (var set in _sets.Values)
                 foreach (var (_, node, part) in set.Parts)
-                    node.Visible = Shows(part, cutaway && !set.Sealed, set.Site);
+                    node.Visible = Shows(part, cutaway && !set.Sealed);
         }
         foreach (var set in _sets.Values)
         {
@@ -194,7 +194,8 @@ public sealed partial class UpgradeLayer : Node3D
         }
     }
 
-    internal static bool Shows(ModelPart part, bool cut, bool site) => site || (part.Layer == PartLayer.Floor ? cut : !(cut && (part.InRoof || part.Layer is PartLayer.Roof or PartLayer.RoofTrim)));
+    /// <summary>Is a part of a standing building drawn with its roof on, or (cut) off?</summary>
+    internal static bool Shows(ModelPart part, bool cut) => part.Layer == PartLayer.Floor ? cut : !(cut && (part.InRoof || part.Layer is PartLayer.Roof or PartLayer.RoofTrim));
 
     static void Turn(Fitted set, int k, float own)
     {
@@ -224,7 +225,7 @@ public sealed partial class UpgradeLayer : Node3D
             foreach (var part in look.Still.Parts.Concat(look.Moves.Select(m => m.Part)))
             {
                 int move = i++ - look.Still.Parts.Count;
-                if (!Shows(part, cut, false)) continue;
+                if (!Shows(part, cut)) continue;
                 var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh, InstanceCount = 1 };
                 mm.SetInstanceTransform(0, move < 0 ? part.At : pose[move]);
                 mm.SetInstanceCustomData(0, new Color(1, 1, built < 1 ? built : 0, 0));

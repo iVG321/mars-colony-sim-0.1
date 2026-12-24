@@ -36,7 +36,8 @@ public sealed partial class BuildingLayer : Node3D
         public Machines.Joint[] Joints = Array.Empty<Machines.Joint>();
         public int[] JointPart = Array.Empty<int>();      // each joint's place in Parts
         public Machines.Running[] Running = Array.Empty<Machines.Running>();   // per building
-        public Transform3D[] Worlds = Array.Empty<Transform3D>();
+        /// <summary>Per building: its place, and the level its ground was made to.</summary>
+        public Transform3D[] Worlds = Array.Empty<Transform3D>(); public float[] Ground = Array.Empty<float>();
         public float ReachM, HighM, SweptM;
     }
 
@@ -110,6 +111,7 @@ public sealed partial class BuildingLayer : Node3D
         {
             int n = set.Buildings.Count;
             set.State = new float[n * 4];
+            set.Worlds = set.Buildings.Select(i => WorldOf(s.Buildings[i])).ToArray(); set.Ground = set.Buildings.Select(i => (float)s.Buildings[i].Z).ToArray();
             for (int k = 0; k < n; k++) { set.State[k * 4 + 1] = 1; set.State[k * 4 + 3] = Rise(s.Buildings[set.Buildings[k]]); }
             var old = OldOf(data.Buildings[set.Kind], data);
             SiteOf? going = set.Site ? SiteOf.Of(set.Model, old) : null;
@@ -124,7 +126,7 @@ public sealed partial class BuildingLayer : Node3D
                 set.Parts.Add((seen, node, part));
             }
             Loosen(s, set, data.Buildings[set.Kind]);
-            WriteBuffers(s, set);
+            WriteBuffers(set);
         }
         foreach (var gone in _running.Keys.Where(id => !_moving.Contains(id)).ToList()) _running.Remove(gone);
         Vents.Clear();
@@ -177,12 +179,19 @@ public sealed partial class BuildingLayer : Node3D
         _cutaway = on;
         foreach (var set in _kinds.Values)
         {
+            if (set.Site) { WriteBuffers(set); continue; }   // each copy by how far it is (SiteShows)
             bool cut = on && !set.Sealed;
-            foreach (var (_, node, part) in set.Parts)
-                node.Visible = set.Site ||   // a site is open anyway: its frame stands at full height
-                    (part.Layer == PartLayer.Floor ? cut : !(cut && (part.InRoof || part.Layer is PartLayer.Roof or PartLayer.RoofTrim)));
+            foreach (var (_, node, part) in set.Parts) node.Visible = UpgradeLayer.Shows(part, cut);
         }
     }
+
+    /// <summary>From here on a site has its last panel on (parts.gdshader, CLOSED).</summary>
+    const float ClosedFrom = 0.95f;
+
+    /// <summary>What a site draws. While it is open its frame stands at full height with the floor and the furniture in it, whatever the roofs are, but never the low walls
+    /// that stand in for the hull when the roofs are off: they would lie in the hull's own place. Once it is closed it is a building like any other.</summary>
+    static bool SiteShows(ModelPart part, float rise, bool cut) =>
+        part.Pad != 0 || (rise >= ClosedFrom - 0.001f ? UpgradeLayer.Shows(part, cut) : !part.CutWall);
 
     public bool Cutaway => _cutaway;
 
@@ -216,10 +225,14 @@ public sealed partial class BuildingLayer : Node3D
     }
     const float PadM = 0.08f;
 
+    /// <summary>Every site drawn this far (--sites-at 0.97), for pictures: the game itself knows nothing of it.</summary>
+    public static float? SitesAt;
+
     /// <summary>How far a building is: 1 standing; a site by its work done; one coming down goes the other way.</summary>
     static float Rise(BuildingSnap b)
     {
         if (b.Work is not { } w) return 1f;
+        if (SitesAt is { } held) return held;
         if (w.Levelling) return 0f;   // the ground first: stakes mark it (CrateLayer), nothing stands till it is level
         float done = Mathf.Round((float)(w.Down ? w.Done : w.Built) * 200) / 200;   // quantised: a buffer rewrite every half percent, not every tick
         return Mathf.Clamp(w.Down ? 1 - done : done, 0.001f, 1);
@@ -274,7 +287,7 @@ public sealed partial class BuildingLayer : Node3D
                     set.Dirty = true;
                 }
             }
-            if (set.Dirty) WriteBuffers(s, set);
+            if (set.Dirty) WriteBuffers(set);
             if (set.Groups is { } groups)
                 for (int k = 0; k < set.Buildings.Count; k++)
                     for (int g = 0; g < groups.Length; g++) set.Running[k].Want[g] = Machines.Book.Speed(groups[g], s.Buildings[set.Buildings[k]], set.SweptM);
@@ -297,7 +310,6 @@ public sealed partial class BuildingLayer : Node3D
         set.Groups = groups;
         set.SweptM = (float)(def.Parts.FirstOrDefault(p => p.Type == PartType.Generator && p.Law == "wind")?.Get("rotor_radius_m", 0) ?? 0);
         set.ReachM = new Vector2((float)def.FootprintW, (float)def.FootprintD).Length() / 2 + set.SweptM; set.HighM = HeightOfKind(set.Kind) + set.SweptM;
-        set.Worlds = set.Buildings.Select(i => WorldOf(s.Buildings[i])).ToArray();
         set.Running = set.Buildings.Select(i =>
         {
             string id = s.Buildings[i].Id;
@@ -387,7 +399,7 @@ public sealed partial class BuildingLayer : Node3D
         return null;
     }
 
-    void WriteBuffers(ColonySnapshot s, KindSet set)
+    void WriteBuffers(KindSet set)
     {
         int n = set.Buildings.Count;
         foreach (var (mm, _, part) in set.Parts)
@@ -396,12 +408,12 @@ public sealed partial class BuildingLayer : Node3D
             for (int k = 0; k < n; k++)
             {
                 float rise = set.State[k * 4 + 3];
-                var world = WorldOf(s.Buildings[set.Buildings[k]]);
-                if (rise <= 0) world = world * new Transform3D(Basis.FromScale(Vector3.Zero), Vector3.Zero);   // its ground is not level yet
+                var world = set.Worlds[k];
+                if (rise <= 0 || set.Site && !SiteShows(part, rise, _cutaway && !set.Sealed)) world = world * new Transform3D(Basis.FromScale(Vector3.Zero), Vector3.Zero);   // its ground is not level yet, or it is not for how the site stands now
                 var xf = world * part.At;
                 int o = k * 16;
                 PutAt(buf, o, xf);
-                buf[o + 12] = part.Moves is { Hot: true } ? 0 : set.State[k * 4]; buf[o + 13] = set.State[k * 4 + 1] + 2 * ((k + 1) % 100); buf[o + 14] = set.Site ? rise : set.State[k * 4 + 2]; buf[o + 15] = (float)s.Buildings[set.Buildings[k]].Z;
+                buf[o + 12] = part.Moves is { Hot: true } ? 0 : set.State[k * 4]; buf[o + 13] = set.State[k * 4 + 1] + 2 * ((k + 1) % 100); buf[o + 14] = set.Site ? rise : set.State[k * 4 + 2]; buf[o + 15] = set.Ground[k];
             }
             mm.Changed();
         }
