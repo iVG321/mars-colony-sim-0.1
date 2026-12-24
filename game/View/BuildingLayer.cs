@@ -74,7 +74,7 @@ public sealed partial class BuildingLayer : Node3D
     public static Model ModelOf(BuildingDef def, GameData data, int open = 0)
     {
         string? variant = null;
-        if (def.Model == "wind_turbine" && def.Parts.FirstOrDefault(p => p.Type == PartType.Generator) is { } g)
+        if (def.Model is "wind_turbine" or "wind_spiral" && def.Parts.FirstOrDefault(p => p.Type == PartType.Generator) is { } g)
             variant = Models.Models.TurbineVariant(g.Get("rotor_radius_m", 10), g.Get("hub_height_m", 20));
         if (def.Model is "habitat_inflatable" or "habitat_vault" or "habitat_gallery" or "habitat_complex" or "passage" or "passage_buried")
             variant = Models.Models.HomeVariant(def.Parts.FirstOrDefault(p => p.Type == PartType.Place)?.Get("seats", 0) ?? 0,
@@ -518,7 +518,7 @@ public sealed partial class BuildingLayer : Node3D
     public static float HeightOf(string model) => model switch
     {
         "habitat_h1" => 4.9f, "airlock" => 3.3f, "airlock_mars" => 3.3f, "solar_tile" => 2.6f, "battery_bank" => 1.9f, "battery_hall" => 3.2f, "solar_array" => 1.8f, "water_works" => 4f, "supply_works" => 5f, "steelworks" => 7.5f, "gas_plant" => 7.8f, "storage_yard" => 1.8f, "hamster_wheel" => 2.4f, "regolith_panel" => 2.6f, "radiator_field" => 3.0f, "kilopower" => 5.6f, "surface_reactor" => 7.6f, "fission_plant" => 5.6f, "reactor_radiator" => 3.0f,
-        "command_hub" => 3.4f, "command_hub_2" => 6.7f, "command_hub_3" => 9.8f, "common_room" => 3.0f, "grow_module" => 2.8f, "wind_turbine" => 22f, "comms_mast" => 11.6f, "laser_link" => 3.5f, "cargo_pad" => 1.2f, "charging_pad" => 1.4f,
+        "command_hub" => 3.4f, "command_hub_2" => 6.7f, "command_hub_3" => 9.8f, "common_room" => 3.0f, "grow_module" => 2.8f, "wind_turbine" or "wind_spiral" => 22f, "comms_mast" => 11.6f, "laser_link" => 3.5f, "cargo_pad" => 1.2f, "charging_pad" => 1.4f,
         "ice_drill" => 3.9f, "ice_melter" => 1.8f, "water_recycler" => 2.0f, "water_tank" => 1.9f, "ice_well" => 5.2f, "ice_pipeline" => 2.2f,
         "oxygen_unit" => 2.1f, "oxygen_unit_twin" => 2.5f, "oxygen_works" => 5.0f, "stack_skid" => 2.2f, "gas_works" => 6.5f, "air_plant" => 7.0f,
         "amine_scrubber" => 3.0f, "gas_tanks" => 2.0f,   // old devices.json view.height of each (the air pass)

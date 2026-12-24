@@ -45,7 +45,8 @@ public static partial class Models
                 "command_hub" => CommandHub,       // the colony base (Models.Command.cs)
                 "grow_module" => GrowModule,       // Models.Build.cs
                 "grow_room" => GrowRoom,           // the greenhouses, grow bay and farm hall (Models.Food.cs)
-                "wind_turbine" => WindTurbine,
+                "wind_turbine" => WindTurbine,      // Models.Wind.cs
+                "wind_spiral" => WindSpiral,
                 "comms_mast" => CommsMast,         // the dishes to Earth (Models.Comms.cs)
                 "laser_link" => LaserLink,
                 "digger" => Digger,                // the industry chain (Models.Industry.cs)
