@@ -28,10 +28,21 @@ public sealed partial class CrateLayer : Node3D
             if (!it.Seat && it.Resource != null && !it.Resource.StartsWith("kit_", StringComparison.Ordinal) && it.Kg > 0) _cargoCrateKg[it.Resource] = it.Kg;
     }
 
+    readonly ShaderMaterial _look = (ShaderMaterial)BuildingLayer.VertexMaterial().Duplicate();   // its own: the pad's floods go out
+    float _lit = -1;
+
+    /// <summary>How far the floods over the pads burn (0 to 1): what they throw on the crates.</summary>
+    public void Lit(float share)
+    {
+        if (share == _lit) return;
+        _lit = share;
+        _look.SetShaderParameter("floodlit", share);
+    }
+
     public override void _Ready()
     {
         _mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Models.Models.Crate() };
-        AddChild(new MultiMeshInstance3D { Multimesh = _mm, MaterialOverride = BuildingLayer.VertexMaterial() });
+        AddChild(new MultiMeshInstance3D { Multimesh = _mm, MaterialOverride = _look });
         // surveyor's stakes round ground being levelled: a thin pale post, an orange flag at its top
         _posts = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new BoxMesh { Size = new Vector3(0.07f, 1.2f, 0.07f) } };
         _flags = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new BoxMesh { Size = new Vector3(0.34f, 0.22f, 0.03f) } };

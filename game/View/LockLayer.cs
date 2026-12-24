@@ -130,6 +130,9 @@ public sealed partial class LockLayer : Node3D
         _byArrival = (a, b) => _t1[a] != _t1[b] ? _t1[a].CompareTo(_t1[b]) : a.CompareTo(b);
     }
 
+    /// <summary>Where a walk outside begins and ends at each airlock: before its outer door (sim metres).</summary>
+    public IEnumerable<(double X, double Y)> Doors() => _locks.Select(l => (l.Cx + l.OutX * (l.Reach + 1.2), l.Cy + l.OutY * (l.Reach + 1.2)));
+
     /// <summary>On a layout change: where each lock, its ports, its suits and its pad are.</summary>
     public void Build(ColonySnapshot s, GameData data)
     {
