@@ -135,7 +135,7 @@ public sealed partial class Colony
     void FadeWorn(double tEnd)
     {
         if (_sealed) return;
-        if (!_gwBegun) { _gwBegun = true; SeedWorn(); _gwVersion++; }
+        BeginWorn();
         double dt = M.Dt / M.SolS, storm = VR.Need("dust_storm"), calm = VR.Need("dust_calm");
         if (_insolation < 1)
         {
@@ -179,8 +179,12 @@ public sealed partial class Colony
         if (keepN != _gwN) { Array.Clear(_gwSpot, keepN, _gwN - keepN); _gwN = keepN; _gwFirst = null; }
     }
 
+    /// <summary>An older save knows no ways yet: before its first tick or its first picture, whichever comes first (it may open paused), they come from what it has.</summary>
+    void BeginWorn() { if (!_gwBegun) { _gwBegun = true; SeedWorn(); _gwVersion++; } }
+
     WornSnap? WornPicture()
     {
+        if (!_sealed) BeginWorn();
         if (_gwVersion == 0) return null;
         if (_gwSnap is { } s && s.Version == _gwVersion) return s;
         return _gwSnap = new WornSnap(_gwVersion, _gwSpot.AsSpan(0, _gwN).ToArray(), (float)_gwDust, _gwStormSol);

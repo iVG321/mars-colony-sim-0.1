@@ -15,7 +15,7 @@ public sealed partial class PrintLayer : Node3D
 {
     const int MostPrints = 6000, PerFrame = 240, MostStepsBehind = 12;
     const int FadeAhead = MostPrints / 20;
-    static readonly Color Fading = new(1, 1, 1, 0.4f);
+    const float FadingTo = 0.4f, DustStep = 0.02f, Buried = 0.1f;
     const float NearM = 200, HideBeyondM = 130, HalfStanceM = 0.12f;
 
     readonly MultiMesh _mm = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new PlaneMesh { Size = new Vector2(0.23f, 0.42f) } };
@@ -25,6 +25,8 @@ public sealed partial class PrintLayer : Node3D
     /// <summary>One boot print: where (sim x, y) and which way the toe points (a unit vector). What the file holds, 16 bytes each.</summary>
     readonly record struct Print(float X, float Y, float Dx, float Dy);
     readonly Print[] _all = new Print[MostPrints];   // the ring, as _mm holds it
+    readonly float[] _shows = new float[MostPrints];  // how much of each a storm's dust has left to see
+    float _dust = -1;
     readonly Dictionary<int, (double T0, int Steps, int Step)> _last = new();   // per walker: the walk, and the last step stamped on it
 
     public override void _Ready()
@@ -72,13 +74,27 @@ public sealed partial class PrintLayer : Node3D
         var back = -fwd;   // a plane's -z is the top of its picture: the toe
         _mm.SetInstanceTransform(_next, new Transform3D(new Basis(up.Cross(back).Normalized(), up, back), new Vector3((float)x, h + 0.025f, (float)-y)));
         _all[_next] = new Print((float)x, (float)y, (float)dx, (float)dy);
-        _mm.SetInstanceColor(_next, new Color(1, 1, 1, 1));
+        _shows[_next] = 1; Tint(_next, 1);
         // the ones next in line to go fade out first
         int fade = (_next + FadeAhead) % MostPrints;
-        if (_made >= MostPrints) _mm.SetInstanceColor(fade, Fading);
+        if (_made >= MostPrints) Tint(fade, FadingTo);
         _next = (_next + 1) % MostPrints;
         _made = Math.Min(MostPrints, _made + 1);
         _thisFrame++;
+    }
+
+    void Tint(int k, float most) => _mm.SetInstanceColor(k, new Color(1, 1, 1, Math.Min(_shows[k], most)));
+
+    /// <summary>The dust on the ground now (WornSnap.Dust): what falls lies on the prints that are there, for good. Those made after it are in it, and fresh.</summary>
+    public void DustFalls(float dust)
+    {
+        if (_dust >= 0 && dust > _dust && dust < _dust + DustStep) return;   // a little at a time: no need to go through them every frame
+        if (_dust >= 0 && dust > _dust)
+        {
+            float left = (1 - dust) / Math.Max(0.01f, 1 - _dust);
+            for (int k = 0; k < _made; k++) { _shows[k] *= left; Tint(k, 1); }
+        }
+        _dust = dust;
     }
 
     /// <summary>Where the camera looks and how far off it stands: prints are stamped near there, and drawn while a boot is still a pixel.</summary>
@@ -100,9 +116,9 @@ public sealed partial class PrintLayer : Node3D
     public byte[] Copy()
     {
         var old = new Print[_made];
-        int first = _made < MostPrints ? 0 : _next;
-        for (int k = 0; k < _made; k++) old[k] = _all[(first + k) % MostPrints];
-        return MemoryMarshal.AsBytes<Print>(old).ToArray();
+        int first = _made < MostPrints ? 0 : _next, n = 0;
+        for (int k = 0; k < _made; k++) { int at = (first + k) % MostPrints; if (_shows[at] > Buried) old[n++] = _all[at]; }
+        return MemoryMarshal.AsBytes(old.AsSpan(0, n)).ToArray();
     }
 
     /// <summary>Beside a save that has just been written, on any thread. It names the colony and the save's own moment, so it only ever goes
@@ -139,7 +155,7 @@ public sealed partial class PrintLayer : Node3D
             var prints = MemoryMarshal.Cast<byte, Print>(raw);
             foreach (var p in prints) if (!(Math.Abs(p.X) < FarM && Math.Abs(p.Y) < FarM && Math.Abs(p.Dx * p.Dx + p.Dy * p.Dy - 1) < 0.01f)) return;
             foreach (var p in prints) Stamp(p.X, p.Y, p.Dx, p.Dy);
-            for (int k = 0; _made >= MostPrints && k < FadeAhead; k++) _mm.SetInstanceColor((_next + k) % MostPrints, Fading);
+            for (int k = 0; _made >= MostPrints && k < FadeAhead; k++) Tint((_next + k) % MostPrints, FadingTo);
             _mm.VisibleInstanceCount = _made;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.Print("boot prints: not read: " + e.Message); }

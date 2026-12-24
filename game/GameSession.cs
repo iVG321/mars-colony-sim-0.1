@@ -1061,6 +1061,7 @@ public partial class GameSession : Node3D
         _devils.Show(now, s.SolS, s.LocalHour + (now - s.TimeS) / s.SolS * 24, _world.Storm, _world.Night);
         if (s.Scout is { } fog) _scout.Apply(fog, delta);
         // every frame, not only with a new snapshot: a sheet baked on a worker must land while the game is paused too
+        if (s.Worn is { } worn) _crew.Prints.DustFalls(worn.Dust);
         (_wear ??= new WearLayer(_world.Terrain, _host.World, _wearRules, _data)).Draw(s.Worn, _rig.Focus, _rig.ViewDistance);
         _wear.Feet(s.Feet);
         (_base ??= new BaseSheet(_world.Terrain, _tyres.DarkOf)).Apply(s, _buildings);
