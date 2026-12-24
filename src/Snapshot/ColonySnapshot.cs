@@ -510,6 +510,7 @@ public sealed record PartRunSnap(string Name, double Run, double Want)
     public IReadOnlyList<(string Resource, double PerS)> Out { get; init; } = Array.Empty<(string, double)>();
 }
 
+/// <summary>Capacity is infinite for what has no limit (a slag heap).</summary>
 public sealed record StoreSnap(string Resource, string Name, double Level, double Capacity);
 
 /// <summary>A resource as the player reads it (data/resources.json): its name ("Clean water"), the word mid-sentence ("clean water"),

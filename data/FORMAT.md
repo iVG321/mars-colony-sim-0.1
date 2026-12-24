@@ -264,6 +264,9 @@ What comes back when a building is stripped instead of packed up. Mars materials
 `gone` lists building materials that never come back (a greenhouse's rinse water).
 
 ## The line to Earth (comms)
+`"no_limit": true` on a mass resource (slag): it is heaped on open ground, so no store of it is ever full. Its store parts give no `capacity_kg`,
+and the snapshot shows the capacity as infinite.
+
 A resource of `"kind": "data"` (`airtime`) counts gigabytes: a store of it is `capacity_gb`, a rate `airtime_gb_sol`. It weighs nothing and is
 in no ledger. A dish is a building (`data/buildings/comms.json`; the base's roof dish in `life_support.json`) with two converters and a small
 airtime store: one of law `receiver` (`min_load` 1: while it runs the dish hears Earth) and one of law `radio` or `laser` (power in, airtime

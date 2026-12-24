@@ -51,7 +51,7 @@
       "blurb": "Separates the iron-rich grains from the heap, reduces them with hydrogen and casts the iron into steel stock: 0.4 kg/h of steel on 2.7 kW, slag on its heap, the oxygen in its own tank.",
       "unlock": "steel",
       "model": "smelter",
-      "source": "A pilot unit of the old regolith smelter (old devices.json regolith_smelter, at 0.4 of its 1 kg/h): 12.5 kg of regolith per kg of iron (yield 0.08: the soil's about 14% iron as FeO-equivalent 18 wt% at Gale and Meridiani, about 60% of it got out; assumption, lever), O2 0.2865 kg per kg of iron (half a mol of O2 per mol of Fe from FeO: 15.999 / 55.845), slag the rest (mass in = mass out). Power: 5.85 kWh per kg of iron to separate, heat and reduce (balance 50, 12-19, assumption, lever: the old smelter's 10 kWh/kg at efficiency 0.43 made the first metal shop cost more than a third of the reactor's first 50 sols; Earth hydrogen DRI runs about 3.5-4 MWh per tonne of iron with the hydrogen made, a Mars pilot from 14% iron soil a bit over that) plus the old metal shop's 0.9 kWh per kg to melt and cast it (efficiency 0.3), so 6.75 kWh per kg of steel: 2.7 kW at 0.4 kg/h. Iron to steel is taken as 1:1 (the old metal shop's mass rule). Furnace min_load 0.4: it holds its heat or goes cold. Stores: steel rack 1 t, slag heap 2 t (placeholder: about 60 sols of smelting at 12 h a sol), O2 tank 30 kg (old o2_store 30 kg)"
+      "source": "A pilot unit of the old regolith smelter (old devices.json regolith_smelter, at 0.4 of its 1 kg/h): 12.5 kg of regolith per kg of iron (yield 0.08: the soil's about 14% iron as FeO-equivalent 18 wt% at Gale and Meridiani, about 60% of it got out; assumption, lever), O2 0.2865 kg per kg of iron (half a mol of O2 per mol of Fe from FeO: 15.999 / 55.845), slag the rest (mass in = mass out). Power: 5.85 kWh per kg of iron to separate, heat and reduce (balance 50, 12-19, assumption, lever: the old smelter's 10 kWh/kg at efficiency 0.43 made the first metal shop cost more than a third of the reactor's first 50 sols; Earth hydrogen DRI runs about 3.5-4 MWh per tonne of iron with the hydrogen made, a Mars pilot from 14% iron soil a bit over that) plus the old metal shop's 0.9 kWh per kg to melt and cast it (efficiency 0.3), so 6.75 kWh per kg of steel: 2.7 kW at 0.4 kg/h. Iron to steel is taken as 1:1 (the old metal shop's mass rule). Furnace min_load 0.4: it holds its heat or goes cold. Stores: steel rack 1 t, slag heap with no limit, O2 tank 30 kg (old o2_store 30 kg)"
     },
     "parts": [
       { "part": "converter", "name": "Furnace", "law": "fixed", "min_load": 0.4,
@@ -61,7 +61,7 @@
         "in": { "o2_bottled_kg_h": 0.5 }, "out": { "vent_o2_kg_h": 0.5 },
         "note": "Vents the tank's top (spine store_targets o2_bottled drain_to_frac), so a full tank never stops the furnace. No power, no crew" },
       { "part": "store", "resource": "steel", "capacity_kg": 1000, "note": "The steel rack" },
-      { "part": "store", "resource": "slag", "capacity_kg": 2000, "note": "The slag heap: full, the furnace waits" },
+      { "part": "store", "resource": "slag", "note": "The slag heap: open ground, no limit (resources.json)" },
       { "part": "store", "resource": "o2_bottled", "capacity_kg": 30, "note": "Its O2 tank (old o2_store 30 kg, about four sols of the old smelter's O2)" },
       { "part": "work_seat", "serves": "operate", "of": "Furnace", "seats": 2, "note": "One feeds the separator, one taps the casts; the furnace runs only while someone is there" },
       { "part": "wear", "of": "Furnace", "life_run_h": 2000, "spares_kg": 40, "repair_h": 6, "note": "Heating elements and the electrolyser stack: about 160 sols at 12 h a sol. Placeholder" }
@@ -77,7 +77,7 @@
       "build_cost": { "parts_kg": 250, "bricks_kg": 1200, "regolith_kg": 4000, "crew_hours": 120, "crew": 4, "power_kw": 3.0 },
       "build_note": "Mars-made, no Earth kit, as the old game built its smelters (old regolith_smelter: built only here): 250 kg of building parts for the frame, the crane and the casting bed, 1,200 kg of bricks for the hearth and 4,000 kg of regolith rammed in as the shaft's lining. At the first smelter's pace the parts are about 35 sols of steel, and it makes them back in ten (lever). 120 crew-hours. Placeholders",
       "menu": "industry",
-      "blurb": "Ten smelters in one: 4 kg/h of steel on 20 kW, with six at work in suits. It eats 50 kg/h of regolith, and its own conveyor tips the slag nobody wants back into the pit. Wants a 40 kW reactor.",
+      "blurb": "Ten smelters in one: 4 kg/h of steel on 20 kW, with six at work in suits. It eats 50 kg/h of regolith, and its conveyor heaps the slag outside. Wants a 40 kW reactor.",
       "unlock": "steel",
       "model": "steelworks",
       "source": "Tier 2 of the smelter. The old game had none: its answer was a row of 1 kg/h smelters (old devices.json regolith_smelter). Ten times the smelter's 0.4 kg/h for three times its crew (tier step as polymer plant to polymer works). Mass as the smelter's: 12.5 kg of regolith and 0.2865 kg of O2 per kg of iron, the rest is waste. Three fifths of the feed is thrown back dry by the magnetic separator before the furnace (assumption), so it never costs heat. Power 5 kWh per kg of steel against the smelter's 6.75: Earth's hydrogen reduction with an arc furnace takes 3.5 to 4 MWh a tonne from rich ore, a Mars plant on 14% iron soil a bit over that (assumption, lever)"
@@ -89,11 +89,11 @@
         "note": "min_load 0.25: one of six at work is enough to keep it lit" },
       { "part": "converter", "name": "Slag conveyor", "law": "fixed",
         "in": { "slag_kg_h": 30.0 }, "out": { "vent_slag_kg_h": 30.0 },
-        "note": "Tips what stands on the colony's slag heaps over spine store_targets slag drain_to_frac back into the digger's pit, so slag never stops the steel. Its power is in the furnace's" },
+        "note": "Tips what stands on the colony's slag heaps over spine store_targets slag drain_to_frac back into the digger's pit, which, with heaps of no limit, is never reached: kept so saves keep their shape. Its power is in the furnace's" },
       { "part": "converter", "name": "O2 relief valve", "law": "fixed",
         "in": { "o2_bottled_kg_h": 5.0 }, "out": { "vent_o2_kg_h": 5.0 } },
       { "part": "store", "resource": "steel", "capacity_kg": 6000, "note": "The stock yard. Placeholder" },
-      { "part": "store", "resource": "slag", "capacity_kg": 3000, "note": "Its heap at the conveyor's foot. Placeholder" },
+      { "part": "store", "resource": "slag", "note": "Its heap at the conveyor's foot, no limit" },
       { "part": "store", "resource": "regolith", "capacity_kg": 5000, "note": "The feed bunker: four sols of one shift's feed. Placeholder" },
       { "part": "store", "resource": "o2_bottled", "capacity_kg": 100, "note": "Its O2 tank. Placeholder" },
       { "part": "work_seat", "serves": "operate", "of": "Shaft and arc furnace", "seats": 6, "note": "Two on the separator and the charge, two at the taps, one on the caster, one on the crane" },
@@ -254,13 +254,13 @@
       "build_cost": { "bricks_kg": 400, "crew_hours": 6, "crew": 2 },
       "build_note": "Mars-made only: a brick retaining wall around a levelled patch, 400 kg of bricks (placeholder). Nothing comes from Earth",
       "menu": "industry",
-      "blurb": "A walled patch for 4 t more slag: the smelter waits when its own heap is full. Built from bricks, no kit.",
+      "blurb": "A walled patch for slag. Built from bricks, no kit.",
       "unlock": "reg",
       "model": "slag_heap",
       "source": "A heap of slag at its angle of repose inside a low wall; 4 t on 25 m2 is about 1.7 m deep at a bulk density near 1,800 kg/m3 (placeholder, crushed basaltic slag 1,500-2,000 kg/m3)"
     },
     "parts": [
-      { "part": "store", "resource": "slag", "capacity_kg": 4000, "note": "The heap" }
+      { "part": "store", "resource": "slag", "note": "The heap" }
     ]
   },
 

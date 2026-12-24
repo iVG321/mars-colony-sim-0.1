@@ -121,6 +121,8 @@ internal sealed class Model
     public readonly int[] NetOwner;
     public readonly double[] NetVolume;      // m3 of air (gas nets)
     public readonly double[] NetCap;         // finite store capacity
+    /// <summary>The room of a store of a resource with no limit (a heap on open ground): finite so the sums stay plain numbers, never reached.</summary>
+    public const double NoLimitKg = 1e12;
     public readonly bool[] NetFinite;
     public readonly double[] NetEffIn, NetEffOut;
     public readonly double[] NetFillKg, NetDrainKg; // NaN = no target
@@ -545,7 +547,8 @@ internal sealed class Model
                             }
                             else
                             {
-                                double cap = part.Need(ResKind[r] switch { ResourceKind.Points => "capacity", ResourceKind.Data => "capacity_gb", _ => "capacity_kg" });
+                                double cap = data.Resources[ResId[r]].NoLimit ? NoLimitKg
+                                    : part.Need(ResKind[r] switch { ResourceKind.Points => "capacity", ResourceKind.Data => "capacity_gb", _ => "capacity_kg" });
                                 sCap.Add(cap); sCh.Add(double.PositiveInfinity); sDis.Add(double.PositiveInfinity);
                                 if (pb.Start != null && pb.Start.TryGetValue(ResId[r] + "_kg", out var kg))
                                 {

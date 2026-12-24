@@ -7,6 +7,9 @@ namespace MarsColony.Sim;
 
 public sealed partial class Colony
 {
+    /// <summary>A store of something with no limit shows no room to run out of.</summary>
+    static double Shown(double cap) => cap >= Model.NoLimitKg ? double.PositiveInfinity : cap;
+
     static CutWhy Map(CutReason r) => r switch
     {
         CutReason.Short => CutWhy.Short,
@@ -94,7 +97,7 @@ public sealed partial class Colony
         {
             if (m.SAir[i] || m.ResKind[m.SRes[i]] == ResourceKind.Data) continue;   // airtime: the link card speaks for it (Comms.cs)
             string r = m.ResId[m.SRes[i]];
-            (own[m.SBuilding[i]] ??= new List<StoreSnap>()).Add(new StoreSnap(r, m.Data.Resources[r].Name, _level[i], m.SCap[i]));
+            (own[m.SBuilding[i]] ??= new List<StoreSnap>()).Add(new StoreSnap(r, m.Data.Resources[r].Name, _level[i], Shown(m.SCap[i])));
         }
         // the band a bump moves: the first part of the building outside life support (nothing bumps into or out of it)
         var bumpBase = BumpBase();
@@ -255,7 +258,7 @@ public sealed partial class Colony
                 if (m.NetOwner[m.SNet[i]] >= 0) continue;
                 level += _level[i]; if (!m.SAir[i]) cap += m.SCap[i];
             }
-            if (any) stores.Add(new StoreSnap(m.ResId[r], m.Data.Resources[m.ResId[r]].Name, level, cap));
+            if (any) stores.Add(new StoreSnap(m.ResId[r], m.Data.Resources[m.ResId[r]].Name, level, Shown(cap)));
         }
 
         var air = new List<AirSnap>();

@@ -19,6 +19,8 @@ public sealed class ResourceDef
     public string Store { get; init; } = "";
     /// <summary>data "from": whose it is, as the build card says it ("your digger"); "" when data gives none.</summary>
     public string From { get; init; } = "";
+    /// <summary>data "no_limit": heaped on open ground, so no store of it is ever full (slag).</summary>
+    public bool NoLimit { get; init; }
     /// <summary>The unit a point store counts in ("MS"); "kg" for the rest.</summary>
     public string Unit { get; init; } = "kg";
     /// <summary>Its row's hover in the Colony tab's Mars chain; a resource with one is in that list.</summary>
