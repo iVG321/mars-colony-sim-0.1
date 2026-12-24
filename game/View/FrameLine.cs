@@ -195,7 +195,7 @@ public sealed partial class FrameLine : Control
             float ms = _past[(_head - i + Columns) % Columns].Ms, x = r.End.X - (i + 1) * ColumnW;
             var ink = Ink(ms);
             float h = ink == Steady ? r.Size.Y : Mathf.Max(3, (float)(r.Size.Y * Math.Min(1, 1000 / ms / _hz)));
-            if (ink != Steady) DrawRect(new Rect2(x, r.Position.Y, ColumnW, r.Size.Y), ink with { A = 0.28f });
+            if (ink != Steady) DrawRect(new Rect2(x, r.Position.Y, ColumnW, r.Size.Y), ink with { A = ink == MetalPaint.Red ? 0.6f : 0.3f });
             DrawRect(new Rect2(x, r.End.Y - h, ColumnW, h), ink);
         }
         DrawLine(new Vector2(r.Position.X, r.Position.Y + r.Size.Y / 2), new Vector2(r.End.X, r.Position.Y + r.Size.Y / 2), new Color(1, 1, 1, 0.3f), 1);
