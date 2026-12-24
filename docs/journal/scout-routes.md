@@ -14,3 +14,12 @@ exact trajectory, some error is fine".
 - Found on the way: on map seed 21 the rover never left its pad (0 of 8 directions, on main too). A boulder lies at the mouth of the pad's
   lane, so there was no way home and every trip was given up. It now stops backing before a rock, and may join the lane further in.
 - The timing counters left in `RoutePlanner` by the loop fix are gone.
+
+## Step 2: keep surveying (`ColonyPlan.cs` KeepSurveyOrder, `Vehicles.cs` SurveyDue)
+- A standing order in the plan, looked at every `survey_look_h`: a radar rover home with nothing to do goes round the nearest orbital hint
+  not yet settled, the same loop HALE-9's button takes (410 loops on 30 maps: all through, home by dark with the reserve).
+- **No save change**: the plan already saves its standing orders by name, so format 37 stays, old saves load, and this repo's older
+  builds ignore the line.
+- A rover whose last survey was cut short or left points out takes the next hint first, so one bad hint cannot hold it up.
+- 14 sols on 4 maps: 9 to 14 trips, all hints settled, all home, all alive; saved mid-trip and run on, equal.
+- Runner: `--keep-survey SOL,VEHICLE`.

@@ -394,6 +394,7 @@ public sealed partial class Colony
             if (o is VerdictOrder vo) VerdictTaken(vo);
             if (o is CrewOrder or RestOrder or GoOrder or StopOrder) CrewOrderTaken(o);
             if (o is VehicleRouteOrder or VehicleGoOrder or VehicleHomeOrder) VehicleOrderTaken(o);
+            if (o is SurveyDueOrder due) SurveyDue(due.VehicleId);
             if (o is LabOrder lo) LabOrderTaken(lo);
             if (o is TroubleOrder tr) TroubleOrderTaken(tr);
         }

@@ -211,6 +211,7 @@ public sealed partial class Colony
         }
         SitesBroughtHome(v); // what a known site gave is unloaded first (Expeditions.cs)
         _vELoss += _vCharge[v]; _vCharge[v] = 0;
+        Plan.Give(new KeepSurveyOrder(_vId[v], false, 0));   // the next one to bear its name starts afresh
         var keep = Enumerable.Range(0, VehicleCount).Where(u => u != v).ToList();
         VehicleRows(keep, 0);
     }
@@ -307,6 +308,33 @@ public sealed partial class Colony
         }
         // already moving or out with its driver: the new trip starts from where it is, now
         if (_vAboard[v] || KindOf(v).Seat == null) StartLeg(v, _time);
+    }
+
+    /// <summary>Keep surveying: a radar vehicle home with nothing to do goes round the nearest orbital hint nobody has settled, if it can be back with its
+    /// reserve and before dark. One whose last survey was cut short or left points out takes the next hint first, so a hint it cannot get to never
+    /// holds it up for good.</summary>
+    void SurveyDue(string id)
+    {
+        int v = Array.IndexOf(_vId, id);
+        if (v < 0 || _tripsHold || !IdleAtHome(v) || KindOf(v).Sensor("ground_radar") == null || KindOf(v).KeepsToTracks) return;
+        var fog = ScoutPicture();
+        var h = M.Data.Hints;
+        var (battery, dark) = ReachOf(v, ToDarkS());
+        if (Scout.SurveyLoop(fog.Surveyed, fog.Radar, new HashSet<int>(fog.Found.Select(f => f.Index)), _vX[v], _vY[v], Math.Min(battery, dark) * h.SurveyReachShare,
+            h.SurveyDoneShare, h.SurveyRadarDoneShare, _vWhy[v] is 1 or 2 or 5 ? 1 : 0) is { } loop)
+            VehicleOrderTaken(new VehicleRouteOrder(id, VehicleRouteOrder.Encode(loop)));
+    }
+
+    /// <summary>Seconds till dark (rules.dark_sun_deg).</summary>
+    double ToDarkS() => Rates.HoursToDark(M.Data, _time / M.SolS, LocalHour, VR.Need("dark_sun_deg")) / 24 * M.SolS;
+
+    /// <summary>How far out vehicle v gets and back again (m): on its charge, keeping the reserve, and before dark.</summary>
+    (double Battery, double Dark) ReachOf(int v, double toDarkS)
+    {
+        var def = KindOf(v);
+        var car = CarOf(v);
+        double usable = Math.Max(0, _vCharge[v] - VR.Need("reserve_frac") * BatteryJ(def));
+        return (def.Battery != null ? usable / (car.FlatJPerM / Eta(def)) / 2 : double.PositiveInfinity, Math.Max(0, toDarkS - VR.Need("dark_margin_h") / 24 * M.SolS) * car.Speed / 2);
     }
 
     bool NearHome(int v)
@@ -886,28 +914,23 @@ public sealed partial class Colony
         if (nv == 0) return Array.Empty<VehicleSnap>();
         var m = M;
         var list = new List<VehicleSnap>(nv);
-        double sols = _time / m.SolS, hour = LocalHour;
-        double toDarkS = Rates.HoursToDark(m.Data, sols, hour, VR.Need("dark_sun_deg")) / 24 * m.SolS;
+        double toDarkS = ToDarkS();
         int max = RouteMax;
         for (int v = 0; v < nv; v++)
         {
             var def = KindOf(v);
-            var car = CarOf(v);
             double cap = BatteryJ(def);
             DrivePath? path = _vMode[v] == VDriving ? PathIfReady(v) : null;
             var route = new double[_vRouteN[v] * 2];
             Array.Copy(_vRoute, v * max * 2, route, 0, route.Length);
-            // one-charge reach, out and back, keeping the reserve; and how far it gets out and back before dark from now
-            double perM = car.FlatJPerM / Eta(def);
-            double usable = Math.Max(0, _vCharge[v] - VR.Need("reserve_frac") * cap);
-            double battReach = def.Battery != null ? usable / perM / 2 : double.PositiveInfinity;
-            double darkReach = Math.Max(0, toDarkS - VR.Need("dark_margin_h") / 24 * m.SolS) * car.Speed / 2;
+            var (battReach, darkReach) = ReachOf(v, toDarkS);
             int dr = _vDriver[v];
             int home = Array.IndexOf(m.BId, _vHome[v]);
             list.Add(new VehicleSnap(_vId[v], _vKind[v], def.Name, _vX[v], _vY[v], _vH[v], VehicleStatus(v), _vCharge[v], cap)
             {
                 DriverIndex = dr, DriverName = dr >= 0 ? _name[dr] : null, Aboard = _vAboard[v], HasSeat = def.Seat != null, Seats = def.Seats, Blade = def.Blade != null, Cabin = def.HasCabin, CabinFlareShare = def.HasCabin ? Rates.FlareShare(m.Data, def.CabinGcm2) : 1,
                 Riders = Enumerable.Range(0, MateMax).Select(q => MateAboard(v, q)).Where(i => i >= 0).ToArray(), RiderNames = Enumerable.Range(0, MateMax).Select(q => MateAboard(v, q)).Where(i => i >= 0).Select(i => _name[i]).ToArray(),
+                KeepSurvey = Plan.KeepsSurveying(_vId[v]),
                 Radar = def.Sensor("ground_radar") is { } rd ? rd.Need("strip_m") : 0, OpenHintM = _vMode[v] == VDocked && def.Sensor("ground_radar") != null ? OpenHintReach(v) : double.PositiveInfinity,
                 Route = route, Trip = (VehicleTrip)_vTrip[v], Moving = _vMode[v] == VDriving, Docked = _vMode[v] == VDocked, PadId = _vAt[v].Length > 0 ? _vAt[v] : null,
                 Path = path, PathStartS = _vLt[v], ArriveS = path != null ? _vLt[v] + path.Duration : double.NaN,

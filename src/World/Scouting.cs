@@ -198,19 +198,21 @@ public sealed class Scouting
         return best;
     }
 
-    /// <summary>The survey loop HALE-9's samples button and the route tool suggest for a vehicle at (vx, vy): three points round the nearest
+    /// <summary>The survey loop the Survey button, HALE-9's samples button and a vehicle that keeps surveying take for a vehicle at (vx, vy): three points round the nearest
     /// orbital hint not yet settled (its deposit found, doneShare of its circle surveyed on foot, or radarDoneShare under a radar strip),
-    /// with its whole circle within reachM. Null when no hint is left in reach. Off the sim tick: called on a button press only.</summary>
-    public List<(double X, double Y)>? SurveyLoop(ulong[] surveyed, ulong[] radar, ISet<int> foundDeposits, double vx, double vy, double reachM, double doneShare, double radarDoneShare)
+    /// with its whole circle within reachM. Null when no hint is left in reach. A few sums a hint: on a button press, or every survey_look_h for a vehicle that keeps surveying.</summary>
+    /// <param name="past">Pass over the nearest this many.</param>
+    public List<(double X, double Y)>? SurveyLoop(ulong[] surveyed, ulong[] radar, ISet<int> foundDeposits, double vx, double vy, double reachM, double doneShare, double radarDoneShare, int past = 0)
     {
         HintSpot? best = null; double bd = double.MaxValue;
-        foreach (var h in Hints)
+        foreach (var h in past == 0 ? Hints : (IEnumerable<HintSpot>)Hints.OrderBy(h => (h.X - vx) * (h.X - vx) + (h.Y - vy) * (h.Y - vy)))
         {
             double d = Math.Sqrt((h.X - vx) * (h.X - vx) + (h.Y - vy) * (h.Y - vy));
             if (d + h.RadiusM > reachM || d >= bd) continue;
             if (h.DepositIndex >= 0 && foundDeposits.Contains(h.DepositIndex)) continue;
             if (HintSurveyed(surveyed, h) >= doneShare) continue;
             if (radar.Length > 0 && HintSurveyed(radar, h) >= radarDoneShare) continue;
+            if (past-- > 0) continue;
             bd = d; best = h;
         }
         if (best is not { } hint) return null;

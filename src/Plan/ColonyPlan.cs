@@ -74,6 +74,14 @@ public sealed record VehicleRouteOrder(string VehicleId, string Route) : Order
 }
 /// <summary>Right click with a vehicle selected: it drives to the spot (X, Y) metres and waits there with its driver; home at their bedtime.</summary>
 public sealed record VehicleGoOrder(string VehicleId, double X, double Y) : Order;
+/// <summary>Keep surveying, on or off: while it is on, a vehicle with a ground radar standing at home with nothing to do goes round the next orbital
+/// hint by itself. It stands in the plan as a standing order looked at every EverySols; off takes it away.</summary>
+public sealed record KeepSurveyOrder(string VehicleId, bool On, double EverySols) : Order
+{
+    public static KeepSurveyOrder For(MarsColony.Data.GameData data, string vehicleId, bool on, double solS) => new(vehicleId, on, data.VehicleRules!.Need("survey_look_h") * 3600 / solS);
+}
+/// <summary>The standing order's call (never given by hand, never waiting in the plan): vehicle VehicleId goes on its next survey if it is free.</summary>
+public sealed record SurveyDueOrder(string VehicleId) : Order;
 /// <summary>The vehicle comes home now (its own pad, else a free one, else it parks beside them).</summary>
 public sealed record VehicleHomeOrder(string VehicleId) : Order;
 /// <summary>The science lab's job (one at a time for the colony): "node:&lt;id&gt;" researches a tech map node, "exp:&lt;id&gt;" runs an experiment,
@@ -173,6 +181,12 @@ public sealed class ColonyPlan
             Version++;
             return;
         }
+        if (order is KeepSurveyOrder ks)
+        {
+            _standing.RemoveAll(s => s.Order == SurveyWord && s.Target == ks.VehicleId);
+            if (ks.On) _standing.Add(new Standing(SurveyWord, ks.VehicleId, ks.EverySols, 0));
+            return;
+        }
         if (order is StopOrder st && _seat.Remove(st.Colonist)) Version++;
         _pending.Add(order);
     }
@@ -201,6 +215,10 @@ public sealed class ColonyPlan
         if (line.EverySols > 0) _standing.Add(new Standing(line.Order, line.Target, line.EverySols, line.EverySols));
     }
 
+    const string SurveyWord = "survey";
+    /// <summary>Does the vehicle go on surveying by itself (KeepSurveyOrder)?</summary>
+    public bool KeepsSurveying(string vehicleId) => _standing.Exists(s => s.Order == SurveyWord && s.Target == vehicleId);
+
     public int BumpOf(string buildingId) => _bump.TryGetValue(buildingId, out var v) ? v : 0;
 
     public bool IsOff(string buildingId) => _off.Contains(buildingId);
@@ -220,8 +238,9 @@ public sealed class ColonyPlan
         foreach (var s in _standing)
         {
             if (sol < s.NextSol) continue;
-            s.NextSol += s.EverySols;
+            s.NextSol = Math.Max(s.NextSol + s.EverySols, sol);   // one given late does not catch up on the sols before it
             if (s.Order == "eva") { into.Add(new EvaOrder(s.Target)); n++; }
+            else if (s.Order == SurveyWord) { into.Add(new SurveyDueOrder(s.Target)); n++; }
         }
         return n;
     }
