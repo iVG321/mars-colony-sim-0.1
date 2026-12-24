@@ -274,7 +274,8 @@ A building's `"special": { "kind": "airlock", ... }` makes it a lock: `suitports
 for the whole cycle while that port cycles), `cycle_min`, `vestibule_m3` and `pump_down_kpa` (each finished cycle loses the vestibule's
 gas left at that pressure). A colonist going in or out takes the lock of their site that gets them there soonest (the walk to it, the
 whole cycles queued ahead of them over its ports, the walk on); one already standing at a lock uses it. A pressurised kind docks on a
-free hatch (`docks`), so a new lock goes on the end or side hatch of a room.
+free hatch (`docks`), so a new lock goes on the end or side hatch of a room. `"waiting_room": 1` (view only): the lock is a hall people wait
+in, and its roof comes off with the others; without it the queue is drawn in the room it docks on.
 
 
 ## Vehicles: `data/vehicles.json` (vehicles design step 3)

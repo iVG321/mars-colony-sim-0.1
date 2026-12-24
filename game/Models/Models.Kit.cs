@@ -42,6 +42,7 @@ public static partial class Models
             Action<KitParts, float, float, float> build = look switch
             {
                 "suitport_shell" => AirlockLock,   // the airlock (Models.Airlock.cs)
+                "suit_hall" => SuitHall,           // Models.SuitHall.cs
                 "command_hub" => CommandHub,       // the colony base (Models.Command.cs)
                 "grow_module" => GrowModule,       // Models.Build.cs
                 "grow_room" => GrowRoom,           // the greenhouses, grow bay and farm hall (Models.Food.cs)
@@ -294,7 +295,7 @@ public static partial class Models
             // the collar sits above the low wall, so it is a roof part: with the roof off it would float over the door
             var keep = Layer;
             Layer = Layers.Roof;
-            if (OwnSouth && alongX && across > 0) { Layer = keep; return; }   // a roller door of the room's own (Models.Cabins.cs)
+            if (OwnDoor || OwnSouth && alongX && across > 0) { Layer = keep; return; }   // a roller door of the room's own (Models.Cabins.cs)
             float outward = Mathf.Sign(across) * (t / 2 + 0.15f);
             // a steel collar, the pale door in it and its porthole
             void Round(float r, float thick, float y, Color c)

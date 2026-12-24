@@ -45,6 +45,8 @@ public static partial class Models
     {
         /// The south side carries something of its own where its round hatch would be (PortRoom).
         public bool OwnSouth;
+        /// The door to the next room is drawn by somebody else (LockLayer).
+        public bool OwnDoor;
 
         /// A place on a wall: x along it, y up, z out of it. yaw 0 looks south.
         public readonly struct Wall(KitParts p, float yawDeg, float reach, Vector3 at = default)
