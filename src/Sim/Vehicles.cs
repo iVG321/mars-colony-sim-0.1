@@ -353,6 +353,7 @@ public sealed partial class Colony
 
     void Vehicles(double tEnd)
     {
+        FadeWorn(tEnd);   // boots wear the ground without a single vehicle too
         int nv = VehicleCount;
         if (nv == 0) return;
         var m = M;
@@ -375,7 +376,6 @@ public sealed partial class Colony
         RidersFit();
         GradeRoads(tEnd);
         FadeFeet(tEnd);
-        FadeWorn(tEnd);
         HaulStep(tEnd);
         for (int v = 0; v < nv; v++)
         {

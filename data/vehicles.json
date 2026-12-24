@@ -77,7 +77,7 @@
     "look_wheel_aside_m":    { "value": 0.7, "unit": "m", "status": "lever", "note": "A pass this near a way's line is one more on it; further off it makes a way of its own" },
     "look_wheel_aside_worn_m": { "value": 2.0, "unit": "m", "status": "lever", "note": "The more a way is used the further it reaches, up to this: trips over the same route never take quite the same line, and they wear one road, not a braid of tracks" },
     "look_wheel_aside_passes": { "value": 20, "unit": "1", "status": "lever", "note": "Passes until it reaches that far; by then vehicles of other widths are in the same ruts too" },
-    "look_boot_m":           { "value": 1, "unit": "m", "status": "lever", "note": "The same for walks: a spot every this many metres" },
+    "look_boot_m":           { "value": 1.5, "unit": "m", "status": "lever", "note": "The same for walks: a spot every this many metres" },
     "look_boot_aside_m":     { "value": 0.45, "unit": "m", "status": "lever", "note": "The same for walks: about as wide as a path gets" },
     "look_old_passes":       { "value": 30, "unit": "1", "status": "lever", "note": "Unused ground fades at wear_fade_per_sol (boots: foot_fade_per_sol); one with this many passes goes half as fast, ten times as many eleven times slower: an old road outlives its colony" },
     "look_most_spots":       { "value": 50000, "unit": "1", "status": "lever", "note": "Spots kept at most (100 km of wheels, 2.4 MB in a save): past it the faintest and oldest are let go" },

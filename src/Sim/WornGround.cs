@@ -24,11 +24,16 @@ public sealed partial class Colony
     [SaveMayLack] int _tmN;
 
     [NotSaved] Dictionary<int, int>? _gwFirst;                    // cell to its first spot
-    [NotSaved] int[] _gwNext = Array.Empty<int>();                // spot to the next in its cell
+    /// <summary>What the search needs of a spot, packed: where, which way (cos, sin) and the next in its cell. Kept as the spot moves.</summary>
+    struct WornLine { public float X, Y, Dx, Dy; public int Next; public bool Boots; }
+    [NotSaved] WornLine[] _gwLine = Array.Empty<WornLine>();
     [NotSaved] WornSnap? _gwSnap;
     [NotSaved] TrackMark[]? _gwMarks;
     [NotSaved] double _gwMarksS = double.NegativeInfinity;
 
+    /// <summary>The rules a pass needs, read once: a thousand people take a hundred steps a second.</summary>
+    sealed record WornReach(float BootM, float BootAsideM, float WheelM, float WheelAsideM, float WheelWornM, float Full);
+    [NotSaved] WornReach? _gwReach;
     const float GwCellM = 2;
 
     void CopyWorn(Colony o)
@@ -42,26 +47,33 @@ public sealed partial class Colony
     void WearLook(double x, double y, double h, double bend, double wide, ulong who, float n)
     {
         bool boots = wide <= 0;
-        float step = (float)VR.Need(boots ? "look_boot_m" : "look_wheel_m"), aside = (float)VR.Need(boots ? "look_boot_aside_m" : "look_wheel_aside_m");
-        const float SameWay = 0.9f, SameWide = 0.15f, MostUsed = 0.3f;
+        var r = _gwReach ??= new WornReach((float)VR.Need("look_boot_m"), (float)VR.Need("look_boot_aside_m"), (float)VR.Need("look_wheel_m"), (float)VR.Need("look_wheel_aside_m"),
+            (float)VR.Need("look_wheel_aside_worn_m"), MathF.Log(1 + (float)VR.Need("look_wheel_aside_passes")));
+        float step = boots ? r.BootM : r.WheelM, aside = boots ? r.BootAsideM : r.WheelAsideM;
+        const float SameWay = 0.9f, SameWide = 0.15f, MostUsed = 0.3f, MovedM = 0.7f;
         if (_gwFirst == null) IndexWorn();
         int ci = (int)Math.Floor(x / GwCellM), cj = (int)Math.Floor(y / GwCellM);
         float hx = (float)Math.Cos(h), hy = (float)Math.Sin(h);
         // the more a way is used the further it reaches: up to `far` aside, whatever the width. Of the ways in reach the pass goes to the most used
-        float far = boots ? aside : (float)VR.Need("look_wheel_aside_worn_m"), full = MathF.Log(1 + (float)VR.Need("look_wheel_aside_passes")), most = 0;
+        float far = boots ? aside : r.WheelWornM, full = r.Full, most = 0, reach = MathF.Sqrt(step * step + far * far), fx = (float)x, fy = (float)y;
+        int Cell(double at) => (int)Math.Floor(at / GwCellM);
+        // a spot moves with its mean line but stays filed where it began, so look a little further than it reaches
+        double look = reach + (boots ? 0 : MovedM);
         Span<(int K, float S)> near = stackalloc (int, float)[64]; int nears = 0;
         int back = -1, on = -1; float backS = -step, onS = step;
-        for (int j = cj - 1; j <= cj + 1; j++)
-            for (int i = ci - 1; i <= ci + 1; i++)
+        for (int j = Cell(y - look); j <= Cell(y + look); j++)
+            for (int i = Cell(x - look); i <= Cell(x + look); i++)
             {
                 if (!_gwFirst!.TryGetValue(GwKey(i, j), out int k)) continue;
-                for (; k >= 0; k = _gwNext[k])
+                for (; k >= 0; k = _gwLine[k].Next)
                 {
-                    ref var q = ref _gwSpot[k];
-                    if (q.WideM <= 0 != boots) continue;
-                    float qx = MathF.Cos(q.H), qy = MathF.Sin(q.H), way = qx * hx + qy * hy;
+                    ref var l = ref _gwLine[k];
+                    float dx = fx - l.X, dy = fy - l.Y;
+                    if (dx * dx + dy * dy > reach * reach || l.Boots != boots) continue;
+                    float qx = l.Dx, qy = l.Dy, way = qx * hx + qy * hy;
                     if (Math.Abs(way) < SameWay) continue;
-                    float dx = (float)x - q.X, dy = (float)y - q.Y, s = dx * qx + dy * qy, off = dy * qx - dx * qy - q.Bend * s * s / 2;
+                    ref var q = ref _gwSpot[k];
+                    float s = dx * qx + dy * qy, off = dy * qx - dx * qy - q.Bend * s * s / 2;
                     float used = boots ? 0 : Math.Min(1, MathF.Log(Math.Max(1, q.Passes)) / full);
                     if (Math.Abs(off) > aside + (far - aside) * used || Math.Abs(s) >= step) continue;
                     if (who != 0) { q.Who |= who; who |= q.Who; }   // a route is shared by whoever drives it, wide or narrow
@@ -80,15 +92,15 @@ public sealed partial class Colony
         int one = on >= 0 ? on : back;
         if (one >= 0) { float w = 1 - (on >= 0 ? onS : -backS) / step; Add(one, w * n); left = (1 - w) * n; if (w > 0.5f) return; }
         if (_gwN == _gwSpot.Length) Array.Resize(ref _gwSpot, Math.Max(1024, _gwN * 3 / 2));
-        if (_gwNext.Length < _gwSpot.Length) Array.Resize(ref _gwNext, _gwSpot.Length);
+        if (_gwLine.Length < _gwSpot.Length) Array.Resize(ref _gwLine, _gwSpot.Length);
         int at = _gwN++, key = GwKey(ci, cj);
         _gwSpot[at] = new WornSpot { X = (float)x, Y = (float)y, H = (float)h, Bend = (float)bend, WideM = (float)Math.Max(0, wide), Passes = left, Ruts = left, Loose = left, UsedSol = GwSol, Cell = key, Who = who };
-        _gwNext[at] = _gwFirst!.TryGetValue(key, out int was) ? was : -1; _gwFirst[key] = at;
+        _gwLine[at] = LineOf(_gwSpot[at], _gwFirst!.TryGetValue(key, out int was) ? was : -1); _gwFirst[key] = at;
 
         void Add(int k, float w)
         {
             ref var q = ref _gwSpot[k];
-            float qx = MathF.Cos(q.H), qy = MathF.Sin(q.H), way = qx * hx + qy * hy;
+            float qx = _gwLine[k].Dx, qy = _gwLine[k].Dy, way = qx * hx + qy * hy;
             float s = ((float)x - q.X) * qx + ((float)y - q.Y) * qy, off = ((float)y - q.Y) * qx - ((float)x - q.X) * qy - q.Bend * s * s / 2;
             float share = w / (Math.Min(q.Passes, 60) + w);       // an old way hardly moves
             float turn = (qx * hy - qy * hx) * Math.Sign(way) - q.Bend * s;
@@ -96,6 +108,7 @@ public sealed partial class Colony
             q.H += turn * share; q.Bend += ((float)bend * Math.Sign(way) - q.Bend) * share;
             if (!boots) q.WideM += ((float)wide - q.WideM) * share;
             q.Passes += w; q.Ruts += w; q.Loose += w; q.UsedSol = GwSol;
+            _gwLine[k] = LineOf(q, _gwLine[k].Next);
         }
     }
 
@@ -105,9 +118,10 @@ public sealed partial class Colony
     void IndexWorn()
     {
         _gwFirst = new Dictionary<int, int>(_gwN);
-        if (_gwNext.Length < _gwSpot.Length) _gwNext = new int[_gwSpot.Length];
-        for (int k = 0; k < _gwN; k++) { int key = _gwSpot[k].Cell; _gwNext[k] = _gwFirst.TryGetValue(key, out int was) ? was : -1; _gwFirst[key] = k; }
+        if (_gwLine.Length < _gwSpot.Length) _gwLine = new WornLine[_gwSpot.Length];
+        for (int k = 0; k < _gwN; k++) { int key = _gwSpot[k].Cell; _gwLine[k] = LineOf(_gwSpot[k], _gwFirst.TryGetValue(key, out int was) ? was : -1); _gwFirst[key] = k; }
     }
+    static WornLine LineOf(in WornSpot q, int next) => new() { X = q.X, Y = q.Y, Dx = MathF.Cos(q.H), Dy = MathF.Sin(q.H), Next = next, Boots = q.WideM <= 0 };
 
     /// <summary>Vehicle v goes by here: a spot every look_wheel_m, with the bend it is in.</summary>
     void WearLookBy(int v, double x, double y, double h)
