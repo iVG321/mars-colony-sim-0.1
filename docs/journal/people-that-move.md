@@ -48,3 +48,16 @@ screen a second Ivo chose, that is a floating lope of 2.2 m outside (was 1.6) an
 - Hammer blows are not timed to the sound of them.
 - People still cross tables and chairs on their way through a room: the sim's indoor walks are straight lines. It shows more now that they walk well.
 - No stairs or ladder for the upper bunk: they swing over in 0.9 s.
+
+## A place of their own (12-23)
+
+Ivo saw people inside each other and under solar panels, a site at 92% with nobody at it, everybody moving in time, and a suitport entered backwards.
+
+- **Where they stand.** `src/Data/StandRing.cs` is the line 0.8 m out round a footprint and which of it is open (no other building near). The sim ends
+  a walk on open ground there; `game/View/Stands.cs` then gives each person their own bit of it, past the foot of a soil bank, or of the free floor
+  indoors. Builders keep to where the work is and to the sides the starting camera sees; from 95% they finish a room from inside, if a hatch is open.
+- **In the sim:** a spot inside a neighbouring building moved to open ground, and `work_side` (header) has people wipe and build a solar tile from its
+  low edge. The rest is view only. No save change.
+- **Walking together:** each holds back up to 2.6 m and keeps up to 0.3 m to a side (motions.json `behind_m`, `lane_m`), and still arrives on time.
+- **Speeds** are 1, 2, 5, 10 (clock.json). From 2x the walks have a `fast` line: a step of 3.9 m outside, the extra length spent in the air.
+- **Cost, 1000 colonists, cloud machine:** the crew part of a frame 0.97 ms against main's 0.90, with other work running.
