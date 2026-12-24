@@ -506,18 +506,49 @@ public static partial class Models
     }
 
     /// <summary>How much of each lamp every spot of the room sees past the furniture, and how open it lies: soft shadows for the price of one look
-    /// into a small block of numbers. Worked out once a run, on all processors (some 50 ms).</summary>
-    private static ImageTexture3D BakeLight(IEnumerable<(Mesh Mesh, Transform3D At, Color)> solid, Vector3 from, Vector3 size, (Vector3 A, Vector3 B)[] lamps)
+    /// into a small block of numbers. Worked out once a run, one room after the other, beside the game: until it is there (a moment after the room is
+    /// first seen) the lamps throw no shadows. cells: how fine; a big hall gets bigger steps.</summary>
+    private static ImageTexture3D BakeLight(IEnumerable<(Mesh Mesh, Transform3D At, Color)> solid, Vector3 from, Vector3 size, (Vector3 A, Vector3 B)[] lamps, float cells = 200_000)
     {
-        float cell = Mathf.Max(0.10f, Mathf.Pow(size.X * size.Y * size.Z / 200_000f, 1 / 3f));   // a big hall in bigger steps
+        var texture = new ImageTexture3D();
+        texture.Create(Image.Format.Rgba8, 1, 1, 1, false, [Image.CreateFromData(1, 1, false, Image.Format.Rgba8, [150, 150, 150, 170])]);
+        var read = new Dictionary<Mesh, (Vector3[] V, int[] Index)>();   // the engine's meshes are read here, the rest needs nothing of it
+        var parts = solid.Select(p =>
+        {
+            if (!read.TryGetValue(p.Mesh, out var m)) { var arrays = p.Mesh.SurfaceGetArrays(0); m = read[p.Mesh] = (arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(), arrays[(int)Mesh.ArrayType.Index].AsInt32Array()); }
+            return (m.V, m.Index, p.At);
+        }).ToList();
+        lock (BakeLock)
+            _baking = _baking.ContinueWith(_ =>
+            {
+                try
+                {
+                    var (nx, ny, nz, slices) = LightOf(parts, from, size, lamps, cells);
+                    Callable.From(() =>
+                    {
+                        var images = new Godot.Collections.Array<Image>();
+                        foreach (var bytes in slices) images.Add(Image.CreateFromData(nx, ny, false, Image.Format.Rgba8, bytes));
+                        texture.Create(Image.Format.Rgba8, nx, ny, nz, false, images);
+                    }).CallDeferred();
+                }
+                catch (Exception e) { GD.PushError($"the light of a room: {e}"); }
+            }, System.Threading.Tasks.TaskScheduler.Default);
+        return texture;
+    }
+
+    private static readonly object BakeLock = new();
+    private static System.Threading.Tasks.Task _baking = System.Threading.Tasks.Task.CompletedTask;
+
+    private static (int X, int Y, int Z, byte[][] Slices) LightOf(List<(Vector3[] V, int[] Index, Transform3D At)> solid, Vector3 from, Vector3 size, (Vector3 A, Vector3 B)[] lamps, float cells)
+    {
+        var some = new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount / 3) };   // the game goes on meanwhile
+        float cell = Mathf.Max(0.10f, Mathf.Pow(size.X * size.Y * size.Z / cells, 1 / 3f));
         int nx = Mathf.CeilToInt(size.X / cell), ny = Mathf.CeilToInt(size.Y / cell), nz = Mathf.CeilToInt(size.Z / cell);
         var step = new Vector3(size.X / nx, size.Y / ny, size.Z / nz);
         var full = new bool[nx * ny * nz];
         int At(int x, int y, int z) => x + nx * (y + ny * z);
-        foreach (var (mesh, at, _) in solid)
+        foreach (var (v, idx, at) in solid)
         {
-            var arrays = mesh.SurfaceGetArrays(0);
-            var v = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var idx = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
             for (int t = 0; t + 2 < idx.Length; t += 3)
             {
                 Vector3 a = at * v[idx[t]], b = at * v[idx[t + 1]] - a, c = at * v[idx[t + 2]] - a;
@@ -550,7 +581,7 @@ public static partial class Models
         for (int i = 0; i < 18; i++) { float up = 1 - 2 * (i + 0.5f) / 18, ring = Mathf.Sqrt(1 - up * up), turn = i * 2.39996f; round.Add(new Vector3(ring * Mathf.Cos(turn), up, ring * Mathf.Sin(turn))); }
         const int samples = 5; const float openM = 0.85f;
         var got = new Vector4[full.Length];
-        System.Threading.Tasks.Parallel.For(0, nz, z =>
+        System.Threading.Tasks.Parallel.For(0, nz, some, z =>
         {
             for (int y = 0; y < ny; y++)
                 for (int x = 0; x < nx; x++)
@@ -572,7 +603,7 @@ public static partial class Models
         });
         // inside a thing: what its open neighbours have, so no dark seeps out through a surface; then once over it all, softly
         var soft = new Vector4[got.Length];
-        System.Threading.Tasks.Parallel.For(0, nz, z =>
+        System.Threading.Tasks.Parallel.For(0, nz, some, z =>
         {
             for (int y = 0; y < ny; y++)
                 for (int x = 0; x < nx; x++)
@@ -588,15 +619,13 @@ public static partial class Models
                     soft[At(x, y, z)] = share > 0 ? sum / share : new Vector4(0, 0, 0, 0.1f);
                 }
         });
-        var slices = new Godot.Collections.Array<Image>();
+        var slices = new byte[nz][];
         for (int z = 0; z < nz; z++)
         {
             var bytes = new byte[nx * ny * 4];
             for (int i = 0; i < nx * ny; i++) for (int k = 0; k < 4; k++) bytes[i * 4 + k] = (byte)Mathf.Clamp((int)(soft[i + nx * ny * z][k] * 255 + 0.5f), 0, 255);
-            slices.Add(Image.CreateFromData(nx, ny, false, Image.Format.Rgba8, bytes));
+            slices[z] = bytes;
         }
-        var texture = new ImageTexture3D();
-        texture.Create(Image.Format.Rgba8, nx, ny, nz, false, slices);
-        return texture;
+        return (nx, ny, nz, slices);
     }
 }
