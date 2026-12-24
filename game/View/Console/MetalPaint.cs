@@ -309,6 +309,39 @@ public static class MetalPaint
     }
 
     /// A small padlock, drawn (an emoji comes out in the system's own colours).
+    static readonly StyleBoxFlat _pill = new() { AntiAliasing = true };
+
+    /// <summary>A capsule: fully round ends, a rim if one is given.</summary>
+    public static void Pill(CanvasItem ci, Rect2 r, Color face, Color? rim)
+    {
+        _pill.BgColor = face;
+        _pill.SetCornerRadiusAll((int)(r.Size.Y / 2));
+        _pill.SetBorderWidthAll(rim == null ? 0 : 1);
+        _pill.BorderColor = rim ?? Colors.Transparent;
+        ci.DrawStyleBox(_pill, r);
+    }
+
+    /// <summary>A painted tag that has been out on Mars: a few chips in the enamel along its edges and red dust settled at the bottom.
+    /// The same tag always wears the same marks.</summary>
+    public static void Weather(CanvasItem ci, Rect2 r, int seed, float strength)
+    {
+        float inset = r.Size.Y / 2, run = Math.Max(1, r.Size.X - 2 * inset);
+        var dust = new Color(0.62f, 0.30f, 0.16f);
+        uint h = (uint)(seed + 1) * 2654435761u;
+        float Next() { h = h * 1103515245u + 12345u; return (h >> 16 & 1023) / 1023f; }
+        // dust in little heaps along the bottom, thicker here and there, never a straight line
+        for (float x = r.Position.X + inset * 0.6f; x < r.End.X - inset * 0.6f; x += 3)
+        {
+            float tall = 1 + Next() * Next() * 4;
+            ci.DrawRect(new Rect2(x, r.End.Y - 1 - tall, 3, tall), dust with { A = (0.16f + 0.2f * Next()) * strength });
+        }
+        // specks of it higher up, and chips where the enamel has gone down to the metal
+        for (int i = 0; i < 7; i++)
+            ci.DrawRect(new Rect2(r.Position.X + inset + Next() * run, r.Position.Y + 4 + Next() * (r.Size.Y - 9), 1, 1), dust with { A = 0.55f * strength });
+        for (int i = 0; i < 3; i++)
+            ci.DrawRect(new Rect2(r.Position.X + inset + Next() * run, r.Position.Y + 1, 2 + Next() * 3, 1 + Next()), new Color(0.55f, 0.55f, 0.57f, 0.55f * strength));
+    }
+
     public static void Padlock(CanvasItem ci, Vector2 c, Color ink)
     {
         ci.DrawArc(c + new Vector2(0, -1), 2.6f, Mathf.Pi, Mathf.Tau, 8, ink, 1.4f);
