@@ -52,8 +52,12 @@ public sealed class WearLayer
         _nearTiles = Blank(rules.Pixels + 8, rules.NearTiles);
         _whereMap = ImageTexture.CreateFromImage(Image.CreateFromData(_across, _down, false, Image.Format.Rgba8, _where));
         var m = terrain.Material;
-        m.SetShaderParameter("wear_where", _whereMap); m.SetShaderParameter("wear_near", _nearTiles);
-        m.SetShaderParameter("wear_origin", new Vector2((float)map.X0, (float)-map.Y1)); m.SetShaderParameter("wear_tile_m", (float)rules.TileM); m.SetShaderParameter("wear_pixels", (float)rules.Pixels);
+        m.SetShaderParameter("wear_near", _nearTiles);
+        foreach (var of in new[] { m, terrain.Loose })
+        {
+            of.SetShaderParameter("wear_where", _whereMap); of.SetShaderParameter("wear_origin", new Vector2((float)map.X0, (float)-map.Y1));
+            of.SetShaderParameter("wear_tile_m", (float)rules.TileM); of.SetShaderParameter("wear_pixels", (float)rules.Pixels);
+        }
         m.SetShaderParameter("wear_dark", WearBake.DarkMost); m.SetShaderParameter("wear_high_m", WearBake.HighM);
         m.SetShaderParameter("dust_colour", rules.DustColour); m.SetShaderParameter("wear_soft_light", rules.SoftLight); m.SetShaderParameter("wear_relief", rules.WearRelief);
         m.SetShaderParameter("dust_grain", rules.DustGrain); m.SetShaderParameter("wear_crust", rules.Crust); m.SetShaderParameter("wear_crust_m", rules.CrustM);
@@ -77,7 +81,7 @@ public sealed class WearLayer
         _farFree.Clear();
         for (int k = room - 1; k >= 0; k--) { while (_farHeld.Count <= k) _farHeld.Add(null); if (_farHeld[k] is { } t && _farBytes.TryGetValue(t, out var b)) _farTiles.UpdateLayer(FarImage(b), k); else _farFree.Push(k); }
         _farRoom = room;
-        _terrain.Material.SetShaderParameter("wear_far", _farTiles);
+        _terrain.Material.SetShaderParameter("wear_far", _farTiles); _terrain.Loose.SetShaderParameter("wear_far", _farTiles);
     }
     readonly Dictionary<Tile, byte[]> _farBytes = new();
     Image FarImage(byte[] b) { int s = _q.Pixels / 4 + 8; return Image.CreateFromData(s, s, true, Image.Format.Rgba8, b); }

@@ -3,8 +3,8 @@
   "wheels": {
     "_stages": "The seven stages of the sheet, creeping from one to the next. passes: how often a vehicle went by (a round trip is two). load: what the sheet pressed for it; aside_m: how far the lines stray. From the fifth on it is one bed, no lanes: half_m its half width, deep and bank in the sheet's units.",
     "stages": [
-      { "name": "first drive", "passes": 1, "load": 1, "aside_m": 0 },
-      { "name": "a few trips", "passes": 34, "load": 6, "aside_m": 0.13 },
+      { "name": "first drive", "passes": 1, "load": 1.7, "aside_m": 0 },
+      { "name": "a few trips", "passes": 34, "load": 7, "aside_m": 0.13 },
       { "name": "regular route", "passes": 600, "load": 40, "aside_m": 0.27 },
       { "name": "road", "passes": 2600, "load": 250, "aside_m": 0.5 },
       { "name": "worn road", "passes": 4600, "half_m": 2.42, "deep": 1.5, "bank": 0.55 },
@@ -27,7 +27,7 @@
   "boots": {
     "_stages": "The same for boots. A path never gets wider than about a metre: the last three stages wear it, they do not widen it.",
     "stages": [
-      { "name": "first walk", "passes": 1, "load": 1, "aside_m": 0 },
+      { "name": "first walk", "passes": 1, "load": 1.3, "aside_m": 0 },
       { "name": "a few walks", "passes": 7, "load": 8, "aside_m": 0.1 },
       { "name": "daily route", "passes": 45, "load": 60, "aside_m": 0.17 },
       { "name": "footpath", "passes": 300, "load": 400, "aside_m": 0.27 },
@@ -53,9 +53,9 @@
     "cut_most": 0.9,
     "dust_colour": [0.05, 0.09, 0.13],
     "_dust_colour": "The wind's dust is this much brighter than the bare ground (red, green, blue).",
-    "soft_light": 0.45,
+    "soft_light": 1.1,
     "_soft_light": "The sheet's one soft light, from where the sun stands: at noon the real sun throws no relief.",
-    "relief": 1.0,
+    "relief": 1.6,
     "dust_grain": 0.1,
     "crust": 0.72,
     "crust_m": 0.42

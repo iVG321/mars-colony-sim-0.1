@@ -46,6 +46,8 @@ public sealed partial class TerrainLayer : Node3D
     int _chunksX, _chunksY;
     ShaderMaterial _material = null!, _skirtMaterial = null!, _ringMaterial = null!;
     StandardMaterial3D _rockMaterial = null!;
+    /// <summary>The loose stones': they leave the ways wheels and boots wear (WearLayer sets its tiles on it).</summary>
+    public ShaderMaterial Loose { get; private set; } = null!;
     readonly Mesh[] _pebbleMeshes = new Mesh[4], _rubbleMeshes = new Mesh[4], _rockMeshes = new Mesh[4], _bigMeshes = new Mesh[4];   // each chunk takes one of the four: turned, tilted and stretched, no two stones on it look alike
     List<Rect2> _keepClear = new();   // map metres: building footprints, no pebbles on them
     readonly ConcurrentQueue<Built> _done = new();
@@ -77,6 +79,7 @@ public sealed partial class TerrainLayer : Node3D
         _ringMaterial = new ShaderMaterial { Shader = new Shader { Code = RingShader } };
         _ringMaterial.SetShaderParameter("haze_colour", ViewStyle.DaySkyHorizon);
         _rockMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1f };
+        Loose = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/pebble.gdshader") };
         for (int i = 0; i < _pebbleMeshes.Length; i++) _pebbleMeshes[i] = Stones.Make(ViewStyle.PebbleSeed + (ulong)i, 1f, 0, 3);
         for (int i = 0; i < _rubbleMeshes.Length; i++) _rubbleMeshes[i] = Stones.Make(ViewStyle.PebbleSeed + (ulong)i, 0.5f, 0, 3);
         for (int i = 0; i < _rockMeshes.Length; i++) _rockMeshes[i] = Stones.Make(ViewStyle.PebbleSeed ^ (ulong)(i + 1), 0.5f, 1, 7);
@@ -681,7 +684,7 @@ public sealed partial class TerrainLayer : Node3D
         }
         return new MultiMeshInstance3D
         {
-            Multimesh = multi, MaterialOverride = _rockMaterial, Position = position,
+            Multimesh = multi, MaterialOverride = Loose, Position = position,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = rangeM, VisibilityRangeEndMargin = 20,
         };
     }

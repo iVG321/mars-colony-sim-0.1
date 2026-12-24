@@ -205,7 +205,7 @@ void fragment() {
     vec2 w = p + 45.0 * vec2(noise(p * 0.004 + 3.1), noise(p * 0.004 + 7.7)) - 22.5;
     vec3 up0 = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
     float slope0 = 1.0 - normalize(up0).y;
-    float tex_lum = 0.5;
+    float tex_lum = 0.5, tex_mean = 0.5;
     if (tex_on > 0.5) {
         // regolith: dusty everywhere, sparse and gravel in patches tens of metres across, rocky on rock, rims and slopes
         // the textures give way to their mean colours. Most of the way early: from the middle zoom a tile's own pale specks showed up as the
@@ -226,6 +226,7 @@ void fragment() {
         wr = max(wr * 0.8, smoothstep(0.04, 0.2, slope0));
         if (wr > 0.01) g = mix(g, layer(tex_rocky, p, 3.0, tv, flat_k), wr);
         tex_lum = dot(g, vec3(0.3, 0.55, 0.15));
+        tex_mean = dot(textureLod(tex_dusty, vec2(0.5), 12.0).rgb, vec3(0.3, 0.55, 0.15));
         // crater floors darker, rims lighter, ejecta a shade off the plain (vertex colours are raw sRGB). The vertex colours change only
         // every few metres, so the feature's strength is frayed by noise: rims and ejecta break into the dust instead of a smooth smear
         float fray = 0.55 * noise(w * 0.05 + 61.0) + 0.3 * fine(p * 0.45 + 5.0, mpx * 0.45) + 0.15 * fine(p * 2.1, mpx * 2.1);
@@ -369,8 +370,10 @@ void fragment() {
                         float k = smoothstep(0.35, 0.9, wear_dust);
                         worn_slope = mix(worn_slope, soft * 1.5, dust * k) - vec2(dx.b, dy.b) * 0.03 * per * k;
                     }
-                    worn_slope *= relief;
+                    worn_slope *= relief * min(1.0, 0.45 / max(length(worn_slope), 1e-4));   // no edge in dust stands steeper
                 }
+                float packed = smoothstep(0.12, 0.5, w0.r) * (1.0 - dust);
+                c *= mix(1.0, clamp(tex_mean / max(tex_lum, 0.02), 0.6, 1.7), 0.75 * packed * tex_on);   // ground pressed flat shows less of its grain
                 vec3 bare = c;
                 c *= 1.0 - vec3(0.9, 1.0, 1.05) * dark * (1.0 - dust);
                 // the dust: its own sharp grain, a shade paler than the ground
@@ -396,7 +399,7 @@ void fragment() {
                 // the sheet's one soft light, from where the sun stands: at noon the sun itself throws no relief
                 float al = length(sky_sun.xz);
                 if (al > 1e-3) c *= clamp(1.0 - dot(worn_slope, sky_sun.xz / al) * wear_soft_light * (1.0 - night), 0.6, 1.4);
-                road = max(road, smoothstep(0.30, 0.70, w0.r) * (1.0 - 0.6 * dust));
+                road = max(road, smoothstep(0.10, 0.36, w0.r) * (1.0 - 0.5 * dust));
             }
         }
     }
