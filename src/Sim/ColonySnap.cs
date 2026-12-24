@@ -189,7 +189,7 @@ public sealed partial class Colony
                 Beds = m.BPlace[b] >= 0 ? (int)Math.Round(m.PSeats[m.BPlace[b]]) : 0,
                 BedsTaken = m.BPlace[b] >= 0 && m.BPlace[b] < _placeTaken.Length ? _placeTaken[m.BPlace[b]] : 0,
                 Hole = _hoB.Length > 0 && Array.IndexOf(_hoB, b) is var hole and >= 0 ? (_hoPhase[hole] != HoleBare ? (HolePhase)_hoPhase[hole] : m.BShut[b] ? HolePhase.Shut : HolePhase.Open) : null, ShutDown = ShutDown(b) || StoredAt(b) >= 0,
-                Dismantle = WhyStays(b), HomeBunksLacking = m.BPlace[b] >= 0 && m.BIndoor[b] && StoredAt(b) < 0 ? BunksLackingIn(b, bunksFree) : 0, Fits = m.BFits[b], CoverM = Rates.CoverM(m.BDef[b]), ShieldGcm2 = m.BShieldGcm2[b], DoseMsvYr = m.BDoseMsvYr[b], OpenDoseMsvYr = m.OpenDoseMsvYr,
+                Dismantle = WhyStays(b), HomeBunksLacking = m.BPlace[b] >= 0 && m.BIndoor[b] && StoredAt(b) < 0 ? BunksLackingIn(b, bunksFree) : 0, Fits = m.BFits[b], CoverM = Rates.CoverM(m.BDef[b]), BagsM = Rates.BagsM(m.BDef[b]), FlareShare = m.BIndoor[b] ? m.BFlareShare[b] : double.NaN, WorkInFlare = WorkInFlare(b), FlareStopped = FlareHold && m.BIndoor[b] && WorkInFlare(b) == false, ShieldGcm2 = m.BShieldGcm2[b], DoseMsvYr = m.BDoseMsvYr[b], OpenDoseMsvYr = m.OpenDoseMsvYr,
             });
         }
 
@@ -300,7 +300,7 @@ public sealed partial class Colony
         var (homeNightW, nightWallW, nightMadeW, nightH) = HomeNights();
         return new ColonySnapshot
         {
-            Upgrades = m.UpgradesAll, HomeNightW = homeNightW, NightH = nightH, NightWallW = nightWallW, NightMadeW = nightMadeW, PowerDraws = PowerDraws(), PowerCutSince = CutSinceSol(),
+            Upgrades = m.UpgradesAll, Covers = m.Covers, HomeNightW = homeNightW, NightH = nightH, NightWallW = nightWallW, NightMadeW = nightMadeW, PowerDraws = PowerDraws(), PowerCutSince = CutSinceSol(),
             Log = LogSnapshot(), LastStorm = StormReportSnapshot(), WaterStandard = Plan.StandardOf("water"), FoodStandard = Plan.StandardOf("food"), TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour, DoseLimitMsv = m.DoseLimitMsv,
             Bands = m.Spine.Bands,
             Buildings = buildings, Ground = _sites.Ground, OldPads = _oldPads.Length == 0 ? Array.Empty<LevelPad>() : _oldPads.Chunk(5).Select(p => new LevelPad(p[0], p[1], p[2], p[3], p[4])).ToArray(), Scout = ScoutPicture(), Vehicles = VehicleSnaps(), Sites = ExpeditionSnaps(), Roads = Roads(), Feet = Feet(), Tracks = TracksPicture(), Cuts = cuts, Stores = stores, Air = air,

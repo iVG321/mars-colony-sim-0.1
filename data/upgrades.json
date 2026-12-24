@@ -253,6 +253,34 @@
           "suit_hall": { "face": -3.13, "port_y": 1.4 }
         }
       }
+    },
+    "regolith_bags": {
+      "label": "Regolith bags", "scope": "building", "slot": 0, "unlock": "land", "work_as": "research",
+      "fits": ["workshop", "science_lab", "crew_quarters", "habitat_inflatable", "base_t1", "base_t2", "base_t3"],
+      "blurb": "Sacks of raw regolith, stacked thick up the walls and over the roof. They are for solar storms. Against the radiation of every day only metres of soil help: that is what homes under the ground are for.",
+      "covers": { "with": "regolith", "thick_m": 0.3, "heap_share": 0.25, "crew_hours_t": 0.8 },
+      "build_cost": { "crew_hours": 2, "crew": 4, "power_kw": 0.3 },
+      "gives": [
+        { "says": "{flare_then} of a solar flare gets in, not {flare_now}" },
+        { "says": "{heat_kept} less heat lost through the walls" }
+      ],
+      "costs": [ { "says": "no help against cosmic rays: {dose_then} mSv a year inside, {dose_now} without" } ],
+      "helps": [], "not_in": [],
+      "hale": "At the next flare the crew will leave the {building} and go and look at a wall. I have a plan involving dirt, which this planet has in stock. Behind {thick_cm} cm of it they can stay and work.",
+      "hale_home": "The {building} lets in {flare_now} of a flare. Stack dirt round it and that is {flare_then}. It will look like a trench. It will also work like one.",
+      "status": "derived", "note": "Ivo, 2026-12-24: regolith bags for radiation, as an upgrade to buildings, so that people can work on through a solar storm. thick_m 0.3 (Claude's project) at laws regolith_bulk_density 1,500 kg/m3 is 45 g/cm2 on top of the room's own shell: flare_curve_* gives about 6%, gcr_curve_* a hair more than without. Tonnage: the room's walls and roof (heat wall_m2 less its floor) x thick_m: a T1 base 72 t, crew quarters 43 t, a workshop 18 t. heap_share (LEVER): the quarter of it that the digger digs and the crew carry over. One digger with one shift leaves about 0.6 t a sol for it (measured): all of it from the heap was 120 sols for a T1 base, a third 40, a quarter 30. The rest is shovelled up beside the wall (crew.json dig_m3_per_crew_h). crew_hours_t: filling, lifting and laying a tonne, placeholder. The warmth: regolith_conductivity in series with the blanket on walls and roof, not under the floor",
+      "look": {
+        "model": "bags",
+        "on": {
+          "workshop": { "half_x": 2.02, "half_z": 1.52, "corner": 0.34, "lie": 0.285, "brow": 0.30 },
+          "science_lab": { "half_x": 2.52, "half_z": 1.52, "corner": 0.34, "lie": 0.323, "brow": 0.34 },
+          "crew_quarters": { "barrel_r": 2.33, "axis_y": 2.6, "from_x": -3.6, "to_x": 5.55 },
+          "habitat_inflatable": { "drum_r": 3.98, "top": 4.6 },
+          "base_t1": { "half_x": 5.52, "half_z": 2.52, "corner": 0.5, "lie": 0.5, "brow": 0.62 },
+          "base_t2": { "half_x": 5.52, "half_z": 2.52, "corner": 0.5, "lie": 0.5, "brow": 0.62, "decks": 2, "step": 0.46 },
+          "base_t3": { "half_x": 5.52, "half_z": 2.52, "corner": 0.5, "lie": 0.5, "brow": 0.62, "decks": 3, "step": 0.46 }
+        }
+      }
     }
   }
 }

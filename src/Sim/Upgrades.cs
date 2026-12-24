@@ -55,25 +55,47 @@ public sealed partial class Colony
     }
 
     /// <summary>An upgrade's parts back in the stores, out of the mass that stands as buildings.</summary>
-    void GiveBack(UpgradeDef u, int site)
+    void GiveBack(UpgradeDef u, string hostKind, int site)
     {
-        _builtKg -= u.Cost.TotalKg;
-        foreach (var (res, kg) in u.Cost.Local) PutInNet(M.SiteNet[site, Array.IndexOf(M.ResId, res)], kg);
+        var cost = u.CostOn(hostKind);
+        _builtKg -= cost.TotalKg;
+        foreach (var (res, kg) in cost.Local) PutInNet(M.SiteNet[site, Array.IndexOf(M.ResId, res)], kg);
     }
 
-    /// <summary>The upgrades a building keeps when it is made into the next of its ladder; the parts of the rest go back to the stores.</summary>
-    string FitsCarried(LayoutEntry was, string kind, int site)
+    /// <summary>The upgrades a building keeps when it is made into the next of its ladder; the parts of the rest go back to the stores. What lies over its walls came off as
+    /// they grew: it waits beside the building in a fitting job of its own (again), and the crew lay it on once more, with what the bigger walls take besides.</summary>
+    string FitsCarried(LayoutEntry was, string kind, int site, List<(string Upgrade, string Old)> again)
     {
         var kept = Upgrading.Kept(M.Data, kind, was.FitList);
-        foreach (var f in was.FitList) if (!kept.Contains(f)) GiveBack(M.Data.Upgrades[f], site);
+        foreach (var f in was.FitList)
+        {
+            if (kept.Contains(f)) continue;
+            var u = M.Data.Upgrades[f];
+            if (u.Covers != null && u.Fits.Contains(kind)) again.Add((f, was.Kind)); else GiveBack(u, was.Kind, site);
+        }
         return string.Join(';', kept);
+    }
+
+    /// <summary>The site a covering is laid on again at, once the layout has it: what came off the smaller building lies there already.</summary>
+    void LieReady(string siteId, UpgradeDef u, string oldKind)
+    {
+        int b = Array.IndexOf(M.BId, siteId), w = M.BWork[b];
+        var cost = u.CostOn(oldKind);
+        _builtKg -= cost.TotalKg;
+        foreach (var (res, kg) in cost.Local)
+        {
+            double left = kg;
+            for (int k = M.WMatStart[w]; k < M.WMatEnd[w]; k++)
+                if (M.ResId[M.MRes[k]] == res) { double put = Math.Min(left, M.MCap[k]); _mHave[k] += put; left -= put; }
+            PutInNet(M.SiteNet[M.BSite[b], Array.IndexOf(M.ResId, res)], left);
+        }
     }
 
     /// <summary>Every upgrade at work in the colony, once each.</summary>
     IEnumerable<UpgradeDef> FittedNow() => _upAll.Concat(_lFit.Where(f => f.Length > 0).SelectMany(f => f.Split(';'))).Distinct().Select(f => M.Data.Upgrades[f]);
 
-    /// <summary>How many are fitted: one for each building's own, one for each of a whole kind (goals, earth.json "fitted").</summary>
-    int FittedCount() => _upAll.Length + _lFit.Sum(f => f.Length == 0 ? 0 : f.Split(';').Length);
+    /// <summary>How many are fitted: one for each building's own, one for each of a whole kind (goals, earth.json "fitted"). A covering (regolith bags) is not one: it is shelter, not equipment, and Earth pays nothing for it.</summary>
+    int FittedCount() => _upAll.Length + _lFit.Sum(f => f.Length == 0 ? 0 : f.Split(';').Count(u => M.Data.Upgrades[u].Covers == null));
 
     /// <summary>No set of upgrades may make an oven of a room: with everything in it running and everyone in it, its radiator sheds the heat at the top of the setpoints, or at least no
     /// smaller a share of it than the building did as it came. (A hard-driven workshop did not: two people died of the heat at sol 397.)</summary>
@@ -100,7 +122,7 @@ public sealed partial class Colony
             for (int set = 1; set < 1 << ups.Count; set++)
             {
                 var on = ups.Where((_, i) => (set >> i & 1) != 0).ToList();
-                if (on.Count(u => !u.Global) > def.Slots || on.Where(u => u.Group != null).GroupBy(u => u.Group).Any(g => g.Count() > 1)) continue;
+                if (on.Count(u => !u.Global && u.TakesSlot) > def.Slots || on.Where(u => u.Group != null).GroupBy(u => u.Group).Any(g => g.Count() > 1)) continue;
                 double load = Load(Upgrading.Apply(def, on));
                 if (load > most + 1e-9) throw new DataException($"upgrades.json: {def.Id} with {string.Join(" and ", on.Select(u => u.Id))} makes {load:0.00} times the heat its radiator sheds: give the upgrade a bigger one (with)");
             }

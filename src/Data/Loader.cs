@@ -71,7 +71,7 @@ public static partial class Loader
                     throw new DataException($"{b.Id}: an upgrade of {from.Id} keeps its footprint, its docks and its stores in their order");
             }
             string upgradesPath = Path.Combine(dataDir, "upgrades.json");
-            var upgrades = File.Exists(upgradesPath) ? LoadUpgrades(upgradesPath, buildings, resources, day, sol) : new Dictionary<string, UpgradeDef>();
+            var upgrades = File.Exists(upgradesPath) ? LoadUpgrades(upgradesPath, buildings, resources, day, sol, laws["regolith_bulk_density"]) : new Dictionary<string, UpgradeDef>();
             foreach (var b in buildings.Values)
                 foreach (var r in b.Cost.Local.Keys)
                     if (!resources.TryGetValue(r, out var rd) || rd.Kind != ResourceKind.Mass || rd.IsKit)
@@ -709,7 +709,7 @@ public static partial class Loader
                 V(fl, "hold_h") * 3600, V(fl, "decay_h") * 3600, V(fl, "rate_gain"), V(fl, "large_power"), V(fl, "large_chance"))
             {
                 WorthShare = V(fl, "shelter_worth_share"), RoomM3 = V(fl, "shelter_m3"), SickMsv = V(fl, "sick_msv"), SickS = V(fl, "sick_sols") * sol,
-                GoodShare = V(fl, "shelter_good_share"), ShelterKinds = Val(fl, "shelter_kinds").EnumerateArray().Select(x => x.GetString()!).ToList(),
+                GoodShare = V(fl, "shelter_good_share"), WorkShare = V(fl, "work_share"), ShelterKinds = Val(fl, "shelter_kinds").EnumerateArray().Select(x => x.GetString()!).ToList(),
             };
             if (flares.GapMinS < flares.WarnS || flares.RoomM3 <= 0) throw new DataException("events.json solar_flares: gap_min_sols must leave room for the warning, and shelter_m3 is over 0");
         }

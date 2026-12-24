@@ -104,6 +104,14 @@ public sealed record BuildingSnap(
     public double ViewOpen { get; init; } = double.NaN;
     public double CoverM { get; init; }
     public double ShieldGcm2 { get; init; } = double.NaN;
+    /// <summary>Bagged regolith over its walls and roof (m), 0 with none.</summary>
+    public double BagsM { get; init; }
+    /// <summary>The share of a solar flare's dose that gets into the room; NaN for what is no room.</summary>
+    public double FlareShare { get; init; } = double.NaN;
+    /// <summary>The crew's work there goes on while a solar flare is on; null where no crew work.</summary>
+    public bool? WorkInFlare { get; init; }
+    /// <summary>The crew's work there is stopped right now: a solar flare is warned or on and its walls are too thin to work behind.</summary>
+    public bool FlareStopped { get; init; }
     public double DoseMsvYr { get; init; }
     public double OpenDoseMsvYr { get; init; }
     /// <summary>A machine that sheds waste heat (the Kilopower): its radiator. Null for anything else.</summary>
@@ -687,6 +695,8 @@ public sealed class ColonySnapshot
     public IReadOnlyList<LogSnap> Log { get; init; } = Array.Empty<LogSnap>();
     /// <summary>The upgrades every building of their kinds has (data/upgrades.json ids).</summary>
     public IReadOnlyList<string> Upgrades { get; init; } = Array.Empty<string>();
+    /// <summary>What a covering would do for a kind of building, by "UPGRADE/KIND".</summary>
+    public IReadOnlyDictionary<string, CoverSnap> Covers { get; init; } = new Dictionary<string, CoverSnap>();
     /// <summary>The last storm that has cleared (null: none yet).</summary>
     public StormReportSnap? LastStorm { get; init; }
     /// <summary>How generously the colony lives: washing and meals, 0 sparing, 1 normal, 2 generous.</summary>
@@ -909,3 +919,7 @@ public sealed class ForecastSnapshot
         return c;
     }
 }
+
+/// <summary>What a covering of bagged regolith (upgrades.json covers) does for a room: the share of a solar flare that gets in and the cosmic ray dose (mSv a year), as it is and with it on;
+/// the share of the heat through its walls that stays in; how thick it lies (m).</summary>
+public sealed record CoverSnap(double FlareNow, double FlareThen, double DoseNow, double DoseThen, double HeatKept, double ThickM);

@@ -130,6 +130,7 @@ public static partial class Deck
         all.Add(SparesNeed(at));
         all.Add(BunksNeed(at));
         all.Add(ShelterNeed(at));
+        all.Add(BagsNeed(at));
         all.AddRange(LeadNeeds(at));
         all.Add(SteelNeed(at) ?? PartsNeed(at));
         all.Add(LinkNeed(at));

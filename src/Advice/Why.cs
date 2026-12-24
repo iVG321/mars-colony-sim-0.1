@@ -54,6 +54,7 @@ public static partial class Why
         if (b.Wear.FirstOrDefault(w => w.Broken) is { } br)
             return b.WornOut ? $"{b.Name} off: broken, {Repair(br)}" : $"{b.Name} ({br.Part}) off: broken, {Repair(br)}";
         if (b.Off) return $"{b.Name} off: switched off by you";
+        if (b.FlareStopped && b.OperateSeats > 0 && b.Operating == 0) return $"{b.Name} stopped for the solar flare: its walls are too thin to work behind";
         if (Crop(b, cuts) is { } crop) return $"{b.Name}: {crop.Line}";
         if (b.OperateSeats > 0 && b.Care == null) return Plant(b, cuts);
         var machineCuts = cuts?.Where(c => !IsHeatPart(c.Part) || b.Heat == null).ToList();
@@ -147,7 +148,7 @@ public static partial class Why
     /// <summary>A plant of several recipes, said short: "Scrap crucible running. Waiting for steel: Spares lathe, Parts bench." Null for any other line.</summary>
     public static string? PlantShort(BuildingSnap b, IReadOnlyList<CutSnap>? cuts)
     {
-        if (b.OperateSeats <= 0 || b.Care != null || b.Off || b.WornOut) return null;
+        if (b.OperateSeats <= 0 || b.Care != null || b.Off || b.WornOut || b.FlareStopped && b.Operating == 0) return null;   // a flare that stopped the room is the one reason: Line says it
         var states = b.Parts.Where(p => p.Operated).Select(p => (p.Name, State: PartState(b, p, cuts))).ToList();
         if (states.Count < 2) return null;
         static string Short(string st) => st.IndexOf(" (", StringComparison.Ordinal) is var k && k > 0 ? st[..k] : st;
