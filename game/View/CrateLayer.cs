@@ -12,7 +12,7 @@ public sealed partial class CrateLayer : Node3D
 {
     MultiMesh _mm = null!;
     GameData _data = null!;
-    double _carryKg;
+    double _carryKg, _fullPad;
     readonly Dictionary<string, double> _cargoCrateKg = new(StringComparer.Ordinal);   // what Earth crates (data/earth.json): food pallets, water tanks, spares
     readonly List<Transform3D> _at = new();
     const float Pitch = 1.05f;   // crate spacing on the ground (m)
@@ -23,6 +23,7 @@ public sealed partial class CrateLayer : Node3D
     {
         _data = data;
         _carryKg = data.Crew.Need("carry_kg");
+        _fullPad = data.Crew.Need("pad_stack_crates");
         foreach (var it in data.Earth.Catalogue.Values)
             if (!it.Seat && it.Resource != null && !it.Resource.StartsWith("kit_", StringComparison.Ordinal) && it.Kg > 0) _cargoCrateKg[it.Resource] = it.Kg;
     }
@@ -104,13 +105,14 @@ public sealed partial class CrateLayer : Node3D
         }
     }
 
-    /// <summary>Crates on a pad: rows across its footprint, two high when it fills.</summary>
+    /// <summary>Crates on a pad: rows across its footprint, two high when it fills. A landing is far more crates than there is room to draw, so the stack
+    /// is a share: full at pad_stack_crates (data/crew.json), and lower as they are carried off. The last crate there is always drawn.</summary>
     void Grid(Transform3D world, BuildingSnap b, int n)
     {
         var (hx, hy) = MarsColony.Data.Placement.Turned(b.RotDeg) ? (b.Box.Hy, b.Box.Hx) : (b.Box.Hx, b.Box.Hy);   // its own width and depth
         int cols = Math.Max(1, (int)((2 * hx - 0.8) / Pitch)), rows = Math.Max(1, (int)((2 * hy - 0.8) / Pitch));
         int cap = cols * rows * MaxPerStack;
-        n = Math.Min(n, cap);
+        n = Math.Min(cap, (int)Math.Ceiling(n / _fullPad * cap - 1e-6));
         for (int k = 0; k < n; k++)
         {
             int layer = k / (cols * rows), cell = k % (cols * rows), r = cell / cols, col = cell % cols;
