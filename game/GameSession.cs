@@ -44,6 +44,7 @@ public partial class GameSession : Node3D
     readonly Dictionary<string, string> _args;
     readonly string? _autosavePath;
     readonly bool _backdrop;
+    readonly string? _loadedFrom;   // the save file it came from
     WorldText _labels = null!;
     Opening? _opening;           // the first shot of a new colony
     LiveColony _live = null!;
@@ -160,6 +161,7 @@ public partial class GameSession : Node3D
     BoxMarquee _box = null!;
     bool _boxing;
     Vector2 _rPressAt;
+    readonly TurnHint _turnHint = new();   // the turning keys, by the pointer while a building is in hand
     Label _intentLabel = null!;     // what a right click would do now, by the pointer (crew selected)
     OrderIntent? _intent;
     Input.CursorShape _cursor = Input.CursorShape.Arrow;
@@ -182,18 +184,36 @@ public partial class GameSession : Node3D
     double _autosaveSeen = -1;
     double _viewMs, _frameMsAvg, _hudMs;
     Vector2 _pressAt;
-    bool _roofsPinned;
-    const float RoofsOffBelowM = 60f;
+    bool? _roofsHeld;            // --roofs: off or on for this run, whatever the player's own setting
     const float PickPx = 30f;   // a click this close to a colonist on screen picks them, before the building they stand at
 
     /// <param name="backdrop">Behind the start menu: no console, no sim thread.</param>
-    public GameSession(ColonyHost host, Dictionary<string, string> args, string? autosavePath, int speedIndex, bool backdrop = false)
+    public GameSession(ColonyHost host, Dictionary<string, string> args, string? autosavePath, int speedIndex, bool backdrop = false, string? loadedFrom = null)
     {
+        _loadedFrom = loadedFrom;
         _host = host; _args = args; _autosavePath = autosavePath; _speedIndex = speedIndex; _backdrop = backdrop;
         _lastRunning = Math.Max(1, speedIndex);
     }
 
     public LiveColony Live => _live;
+
+    /// <summary>Saves the colony (LiveColony.Save) and, once that file is there, the boot prints beside it.</summary>
+    public Task<SaveCost> Save(string path)
+    {
+        var save = _live.Save(path);
+        KeepPrints(path, save);
+        return save;
+    }
+
+    /// <summary>The prints copied now and written on another thread, after the save they go with (a save that fails leaves the old ones).</summary>
+    void KeepPrints(string path, Task save)
+    {
+        var prints = _crew.Prints.Copy();
+        ulong seed = _host.WorldSeed;
+        _printsKept = Task.WhenAll(_printsKept, save.ContinueWith(t => { if (t.IsCompletedSuccessfully && ColonyHost.ReadInfo(path) is { CanLoad: true } info) PrintLayer.Write(path, seed, info.Sol, prints); }, TaskScheduler.Default));
+    }
+    Task _printsKept = Task.CompletedTask;
+    const int PrintsWaitMs = 2000;   // leaving the game waits this long for a file being written
     public int SpeedIndex => _speedIndex;
 
     /// <summary>Under a menu: hears no keys or clicks, the camera holds still.</summary>
@@ -287,10 +307,11 @@ public partial class GameSession : Node3D
         AddChild(_locks);
         LockLayer.Current = _locks;
         _locks.Build(s, _data);
-        if (args.TryGetValue("roofs", out var roofs)) { _roofsPinned = true; _buildings.SetCutaway(roofs == "off"); }
+        if (args.TryGetValue("roofs", out var roofs)) _roofsHeld = roofs == "off";
         _crew = new CrewLayer();
         CrewLayer.ChildHeight = (float)_data.People.Num("child_height"); CrewLayer.SolS = s.SolS;
         AddChild(_crew);
+        if (_loadedFrom != null) _crew.Prints.Read(_loadedFrom, host.WorldSeed, s.Sol);
         _crates = new CrateLayer();
         _crates.Setup(_data);
         AddChild(_crates);
@@ -347,6 +368,7 @@ public partial class GameSession : Node3D
         _intentLabel.AddThemeConstantOverride("outline_size", 6);
         _intentLabel.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.9f));
         boxLayer.AddChild(_intentLabel);
+        boxLayer.AddChild(_turnHint);
         _nameTag = SelectionMarks.Tag(new Color(1, 0.92f, 0.6f), 5);
         AddChild(_nameTag);
         AddChild(_labels = new WorldText());
@@ -361,7 +383,8 @@ public partial class GameSession : Node3D
         endLayer.AddChild(_end);
         _end.RestartPressed += () => RestartWanted?.Invoke();
         _end.MenuPressed += () => MainMenuWanted?.Invoke();
-        _hud.PerfShown = args.TryGetValue("perf", out var perf) && perf != "off";   // F3 shows it in play
+        _hud.PerfShown = args.TryGetValue("perf", out var perf) ? perf != "off" : GameSettings.FrameLine && !_backdrop;   // F3 in play, kept for the next start
+        _hud.PerfSim = PerfSim;
         if (args.TryGetValue("tab", out var tab) && tab is "colony" or "needs" or "power" or "goals" or "build" or "earth" or "workers" or "jobs" or "log") _hud.SetTab(tab);
         if (args.TryGetValue("ghost", out var gh))
         {
@@ -561,7 +584,7 @@ public partial class GameSession : Node3D
                 if (SelectedCrew(s).Count > 0) Said?.Invoke(SelectedCrew(s).Count == 1 ? $"{s.Colonists[SelectedCrew(s)[0]].Name}: going inside to rest (your order)" : $"{SelectedCrew(s).Count} colonists: going inside to rest (your order)");
                 break;
             case "power": case "air": _overlay = _overlay == id ? null : id; _shown = null; break;
-            case "roofs": _roofsPinned = true; _buildings.SetCutaway(!_buildings.Cutaway); break;
+            case "roofs": if (_roofsHeld is { } off) _roofsHeld = !off; else GameSettings.SetRoofsOff(!GameSettings.RoofsOff); break;
             case "camera": _rig.NextPreset(); break;   // the old game's Tab: isometric, top-down
             case "fit": Frame("colony"); break;
             case "album": AlbumOpen(null); break;
@@ -994,6 +1017,7 @@ public partial class GameSession : Node3D
         // the clock the moving parts run on (rotors, beacons): quicker with the game's speed but never a blur, and still while it is paused
         if (!_frozen || _backdrop) _clock = (_clock + delta * (_backdrop ? 1 : Math.Min(pace, 3))) % ClockWrapS;
         RenderingServer.GlobalShaderParameterSet("clock", (float)_clock);
+        _world.Turn(now);
         _world.ShadowReach(_rig.ViewDistance);
         _devils.Show(now, s.SolS, s.LocalHour + (now - s.TimeS) / s.SolS * 24, _world.Storm, _world.Night);
         if (s.Scout is { } fog) _scout.Apply(fog, delta);
@@ -1002,9 +1026,9 @@ public partial class GameSession : Node3D
         _wear.Feet(s.Feet);
         (_base ??= new BaseSheet(_world.Terrain)).Apply(s, _buildings);
         FrameTimes.Mark("tracks and ground");
-        // roofs come off when the camera is close (to see the crew inside), until R pins them
-        bool roofsOff = _rig.ViewDistance < RoofsOffBelowM && _opening is not { RoofsOn: true };
-        if (!_roofsPinned && roofsOff != _buildings.Cutaway) _buildings.SetCutaway(roofsOff);
+        // the roofs are on until the player takes them off (R), and stay as they leave them, in the next game too
+        bool roofsOff = (_roofsHeld ?? GameSettings.RoofsOff) && _opening is not { RoofsOn: true };
+        if (roofsOff != _buildings.Cutaway) _buildings.SetCutaway(roofsOff);
         SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
         _buildings.Move(_backdrop ? delta : _frozen ? 0 : delta * Math.Min(pace, 3));
         _locks.Move(now, _clock);
@@ -1035,6 +1059,8 @@ public partial class GameSession : Node3D
         _vehicles.Draw(s, now, _frozen ? 0 : delta * Math.Min(pace, 3), PickedVehicle, _route, _routeCost);
         _siteMarks.Draw(s, _selected != null && _selected.StartsWith("site:", StringComparison.Ordinal) ? _selected[5..] : null);
         PlaceGhost(s);
+        if (_ghost.Visible && _placing != null && _street == null && _ghostPinned == null && !_frozen && _hud.Visible) _turnHint.Show(_mouse, _hud.StripBottomY, _hud.DeckTopY, _hatch != null, _data.Buildings[_placing].Bend != null);
+        else _turnHint.Visible = false;
         PlaceMarker(s, now);
         FrameTimes.Mark("crates, ships, rovers");
         _sound?.Hear(s, now, _rig.Focus, _rig.ViewDistance, _rig.Camera.GlobalBasis.X, _world.Storm, _speedIndex, _frozen);
@@ -1059,22 +1085,17 @@ public partial class GameSession : Node3D
             _autosaveSeen = auto.Sol;
             GD.Print(auto.Error != null ? $"autosave at sol {auto.Sol:0.00} failed: {auto.Error}"
                 : string.Format(Inv, "autosave at sol {0:0.00}: {1:0} KB, sim thread {2:0.00} ms (copy), write {3:0.0} ms (pool thread)", auto.Sol, auto.Cost.Bytes / 1024.0, auto.Cost.CopyMs, auto.Cost.WriteMs));
+            if (auto.Error == null && _autosavePath != null) KeepPrints(_autosavePath, Task.CompletedTask);
             if (auto.Error != null) Said?.Invoke("Autosave failed: " + auto.Error);
         }
         _watchdog?.Beat("drawn");
         _viewMs = _viewMs * 0.95 + (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency * 0.05;
         _frameMsAvg = _frameMsAvg * 0.95 + delta * 1000 * 0.05;
-        if (Engine.GetFramesDrawn() % 10 == 0)
-        {
-            double fps = Engine.GetFramesPerSecond();
-            double simPerFrame = fps > 0 ? _live.BusyMsPerSecond / fps : 0;
-            _hud.Perf(string.Format(Inv,
-                "Sim thread: {0:0.000} ms/tick, {1:0.0} ticks/s, snapshot {2:0.00} ms, busy {3:0.0} ms/s = {4:0.00} ms per frame   forecast {5:0.0} s for {6:0} sols\n" +
-                "View: {7:0} fps, frame {8:0.0} ms, view work {9:0.00} ms (console refresh {10:0.00} ms, 4 a second)   {11} colonists, {12} buildings",
-                _live.MsPerTick, _live.TicksPerSecond, _live.MsPerSnapshot, _live.BusyMsPerSecond, simPerFrame, _live.ForecastSeconds, _live.Forecast?.HorizonSols ?? 0,
-                fps, _frameMsAvg, _viewMs, _hudMs, s.Colonists.Count, s.Buildings.Count));
-        }
     }
+
+    /// <summary>The colony's side of the F3 line.</summary>
+    (double, string) PerfSim() => (_live.MsPerTick, string.Format(Inv, "{0:0} ticks a second   snapshot {1:0.00}   console {2:0.0}   forecast {3:0.0} s   {4} colonists, {5} buildings",
+        _live.TicksPerSecond, _live.MsPerSnapshot, _hudMs, _live.ForecastSeconds, _shown?.Colonists.Count ?? 0, _shown?.Buildings.Count ?? 0));
 
     /// <summary>--frame-times: the frame with everything on, then without one thing at a time.</summary>
     void TimeFrames()
@@ -1401,7 +1422,7 @@ public partial class GameSession : Node3D
                 case Key.K: Press("tech"); break;
                 case Key.F2: Press("album"); break;
                 case Key.F1: _hud.ToggleKeys(); break;
-                case Key.F3: _hud.PerfShown = !_hud.PerfShown; break;
+                case Key.F3: GameSettings.SetFrameLine(_hud.PerfShown = !_hud.PerfShown); break;
                 case Key.Escape:
                     if (_hud.Confirm.Open || _hud.Dismantle.Open) CloseAsk();
                     else if (_hud.Tech.Open) { _hud.Tech.Close(); _hudDirty = true; }
@@ -1973,5 +1994,5 @@ public partial class GameSession : Node3D
         return new Rect2(x0, y0, x1 - x0, y1 - y0);
     }
 
-    public override void _ExitTree() { _watchdog?.Dispose(); _live?.Dispose(); if (ReferenceEquals(LockLayer.Current, _locks)) LockLayer.Current = null; }
+    public override void _ExitTree() { _watchdog?.Dispose(); _live?.Dispose(); _printsKept.Wait(PrintsWaitMs); if (ReferenceEquals(LockLayer.Current, _locks)) LockLayer.Current = null; }
 }

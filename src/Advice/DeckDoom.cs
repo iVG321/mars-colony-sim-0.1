@@ -18,6 +18,9 @@ public static partial class Deck
     }
 
     static string KindWord(GameData data, string kind) => data.Buildings.TryGetValue(kind, out var d) ? d.Name.ToLowerInvariant() : kind;
+    /// <summary>What Earth sells for a kind, with its article: "an ice drill kit", "a solar cell pack".</summary>
+    static string AKit(GameData data, string kind) => data.Buildings.TryGetValue(kind, out var d) ? A(d.KitName.ToLowerInvariant()) : "a kit";
+    static string A(string word) => ("aeiou".Contains(word[0]) ? "an " : "a ") + word;
 
     /// <summary>Kits of a kind on hand nobody has placed yet: what is in the stores (pad and sites) less one per site still being raised.</summary>
     static int KitsWaiting(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st, string kind)
@@ -42,10 +45,10 @@ public static partial class Deck
         foreach (var kind in kinds)
             if (CanRaise(s, data, st, kind))
                 return new Offer("place:" + kind, "Place " + KindWord(data, kind),
-                    data.Buildings[kind].Cost.KitKg > 0 ? $"the {KindWord(data, kind)} kit is here" : $"the materials for a {KindWord(data, kind)} are here");
+                    data.Buildings[kind].Cost.KitKg > 0 ? $"the {data.Buildings[kind].KitName.ToLowerInvariant()} is here" : $"the materials for a {KindWord(data, kind)} are here");
         if (s.Earth is not { } e) return null;
         var drop = e.Drops.FirstOrDefault(x => !x.Down && kinds.Contains(KitOf(x.Item)));
-        if (drop != null) return new Offer(null, null, $"a drop with a {KindWord(data, KitOf(drop.Item))} kit lands {SolClock(s, drop.LandSol)}");
+        if (drop != null) return new Offer(null, null, $"a drop with {AKit(data, KitOf(drop.Item))} lands {SolClock(s, drop.LandSol)}");
         // the depot sells whole kits: only of a kind whose Mars materials are here too (a core alone builds nothing)
         var lines = kinds.Where(k => s.Tech?.Locks.ContainsKey(k) != true && data.Buildings.TryGetValue(k, out var bd) && bd.Cost.Local.All(l => st.TryGetValue(l.Key, out var x) && x.Level >= l.Value))
             .Select(k => e.Depot.FirstOrDefault(d => d.Item == "kit:" + k && d.Left > 0)).Where(d => d != null).Select(d => d!).ToList();
@@ -58,7 +61,7 @@ public static partial class Deck
                 : string.Format(Inv, "the depot sells the {0} for {1:0} {2} (you have {3:0})", dear.Label.ToLowerInvariant(), dear.Price, e.Unit, e.MsHeld));
         var ship = e.Ships.Where(x => x.State == ShipState.Flying && !x.CargoDown && x.Cargo.Any(c => kinds.Contains(KitOf(c.Item)))).OrderBy(x => x.LandSol).FirstOrDefault();
         if (ship != null)
-            words.Add(string.Format(Inv, "the {0} brings a {1} sol {2:0}", ship.Label.ToLowerInvariant(), KindWord(data, KitOf(ship.Cargo.First(c => kinds.Contains(KitOf(c.Item))).Item)), ship.LandSol));
+            words.Add(string.Format(Inv, "the {0} brings {1} sol {2:0}", ship.Label.ToLowerInvariant(), AKit(data, KitOf(ship.Cargo.First(c => kinds.Contains(KitOf(c.Item))).Item)), ship.LandSol));
         return words.Count > 0 ? new Offer(null, null, string.Join("; ", words)) : null;
 
         static string KitOf(string item) => item.StartsWith("kit:", StringComparison.Ordinal) ? item[4..] : "";
@@ -271,7 +274,7 @@ public static partial class Deck
         // no money for a second one: a ship lands with a home no later than the crew that need it
         if (home.Press?.StartsWith("place:", StringComparison.Ordinal) != true && !s.Earth!.Drops.Any(x => !x.Down && data.Hints.HomeKinds.Any(k => x.Item == "kit:" + k)) && !(BunksWanted(s, data, st) is { Line: not null } w && w.BySol <= s.Sol)
             && s.Earth.Ships.Where(x => x.State == ShipState.Flying && !x.CargoDown).OrderBy(x => x.LandSol).Select(x => (Ship: x, Kind: data.Hints.HomeKinds.FirstOrDefault(k => x.Cargo.Any(c => c.Item == "kit:" + k)))).FirstOrDefault(x => x.Kind != null) is { Kind: { } hk } by)
-            return new Offer(null, null, string.Format(Inv, "the {0} brings a {1} kit sol {2:0}: raise it then", by.Ship.Label.ToLowerInvariant(), KindWord(data, hk), by.Ship.LandSol));
+            return new Offer(null, null, string.Format(Inv, "the {0} brings {1} sol {2:0}: raise it then", by.Ship.Label.ToLowerInvariant(), AKit(data, hk), by.Ship.LandSol));
         if (home.Press == null) return home;
         string kind = home.Press.StartsWith("place:", StringComparison.Ordinal) ? home.Press[6..] : home.Press["depot:kit:".Length..];
         if (!SinksBattery(s, f, data, kind)) return home;
