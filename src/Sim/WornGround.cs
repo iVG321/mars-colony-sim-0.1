@@ -7,7 +7,7 @@ namespace MarsColony.Sim;
 /// line it really took. A picture only, as the footpaths are: grades, speeds and the planner stay with Roads.cs, which counts tonnes and is capped.
 ///
 /// A way is a string of spots. A pass that goes by a spot, the same way round or back, within a stride of its line, is added to it: the spot moves to the mean line
-/// and counts one more. A pass further off makes a way of its own. So a regular route is a few hundred spots however often it is driven, and years fit in a small save.
+/// and counts one more. A pass further off makes a way of its own; a way much used reaches further, so trips that never take quite the same line wear one road. So a regular route is a few hundred spots however often it is driven, and years fit in a small save.
 /// Four layers at their own pace: passes (packed ground, years: the more, the slower it goes), ruts (months), loose dust (weeks), and the wind's dust over all of it, one
 /// number for the colony, which a storm raises to rules.dust_storm. The last trips' own marks are a short list with their times (MarkTrack).
 /// Every field may be missing from a save (the format stays): it then starts from the tracks, the graded cells and the trodden cells the save has.
@@ -43,10 +43,13 @@ public sealed partial class Colony
     {
         bool boots = wide <= 0;
         float step = (float)VR.Need(boots ? "look_boot_m" : "look_wheel_m"), aside = (float)VR.Need(boots ? "look_boot_aside_m" : "look_wheel_aside_m");
-        const float SameWay = 0.9f, SameWide = 0.15f;
+        const float SameWay = 0.9f, SameWide = 0.15f, MostUsed = 0.3f;
         if (_gwFirst == null) IndexWorn();
         int ci = (int)Math.Floor(x / GwCellM), cj = (int)Math.Floor(y / GwCellM);
         float hx = (float)Math.Cos(h), hy = (float)Math.Sin(h);
+        // the more a way is used the further it reaches: up to `far` aside, whatever the width. Of the ways in reach the pass goes to the most used
+        float far = boots ? aside : (float)VR.Need("look_wheel_aside_worn_m"), full = MathF.Log(1 + (float)VR.Need("look_wheel_aside_passes")), most = 0;
+        Span<(int K, float S)> near = stackalloc (int, float)[64]; int nears = 0;
         int back = -1, on = -1; float backS = -step, onS = step;
         for (int j = cj - 1; j <= cj + 1; j++)
             for (int i = ci - 1; i <= ci + 1; i++)
@@ -59,14 +62,19 @@ public sealed partial class Colony
                     float qx = MathF.Cos(q.H), qy = MathF.Sin(q.H), way = qx * hx + qy * hy;
                     if (Math.Abs(way) < SameWay) continue;
                     float dx = (float)x - q.X, dy = (float)y - q.Y, s = dx * qx + dy * qy, off = dy * qx - dx * qy - q.Bend * s * s / 2;
-                    if (Math.Abs(off) > aside || Math.Abs(s) >= step) continue;
+                    float used = boots ? 0 : Math.Min(1, MathF.Log(Math.Max(1, q.Passes)) / full);
+                    if (Math.Abs(off) > aside + (far - aside) * used || Math.Abs(s) >= step) continue;
                     if (who != 0) { q.Who |= who; who |= q.Who; }   // a route is shared by whoever drives it, wide or narrow
-                    if (Math.Abs(q.WideM - wide) > SameWide) continue;
-                    if (way < 0) s = -s;
-                    if (s >= 0 && s < onS) { on = k; onS = s; }          // the pass is past it
-                    if (s < 0 && s > backS) { back = k; backS = s; }
+                    if (Math.Abs(q.WideM - wide) > SameWide + used * wide) continue;
+                    if (nears < near.Length) { near[nears++] = (k, way < 0 ? -s : s); most = Math.Max(most, q.Passes); }
                 }
             }
+        foreach (var (k, s) in near[..nears])
+        {
+            if (_gwSpot[k].Passes < most * MostUsed) continue;
+            if (s >= 0 && s < onS) { on = k; onS = s; }          // the pass is past it
+            if (s < 0 && s > backS) { back = k; backS = s; }
+        }
         float left = n;
         if (on >= 0 && back >= 0) { float w = -backS / (onS - backS); Add(on, w * n); Add(back, (1 - w) * n); return; }
         int one = on >= 0 ? on : back;
@@ -86,6 +94,7 @@ public sealed partial class Colony
             float turn = (qx * hy - qy * hx) * Math.Sign(way) - q.Bend * s;
             q.X -= qy * off * share; q.Y += qx * off * share;
             q.H += turn * share; q.Bend += ((float)bend * Math.Sign(way) - q.Bend) * share;
+            if (!boots) q.WideM += ((float)wide - q.WideM) * share;
             q.Passes += w; q.Ruts += w; q.Loose += w; q.UsedSol = GwSol;
         }
     }

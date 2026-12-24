@@ -75,6 +75,8 @@
     "wear_fade_per_sol":     { "value": 0.977, "unit": "1", "status": "lever", "source": "Geissler et al. 2010, JGR 115, E00F11 (wind erased the Mars rovers' tracks within months to a Mars year); the number is the old wear.fade_per_sol", "note": "What an unused cell keeps each sol past the grace: half gone in about 30 sols" },
     "look_wheel_m":          { "value": 2, "unit": "m", "status": "lever", "note": "How worn ground looks (Sim/WornGround.cs), nothing else: a driven way is kept as a spot every this many metres, on its real line" },
     "look_wheel_aside_m":    { "value": 0.7, "unit": "m", "status": "lever", "note": "A pass this near a way's line is one more on it; further off it makes a way of its own" },
+    "look_wheel_aside_worn_m": { "value": 2.0, "unit": "m", "status": "lever", "note": "The more a way is used the further it reaches, up to this: trips over the same route never take quite the same line, and they wear one road, not a braid of tracks" },
+    "look_wheel_aside_passes": { "value": 20, "unit": "1", "status": "lever", "note": "Passes until it reaches that far; by then vehicles of other widths are in the same ruts too" },
     "look_boot_m":           { "value": 1, "unit": "m", "status": "lever", "note": "The same for walks: a spot every this many metres" },
     "look_boot_aside_m":     { "value": 0.45, "unit": "m", "status": "lever", "note": "The same for walks: about as wide as a path gets" },
     "look_old_passes":       { "value": 30, "unit": "1", "status": "lever", "note": "Unused ground fades at wear_fade_per_sol (boots: foot_fade_per_sol); one with this many passes goes half as fast, ten times as many eleven times slower: an old road outlives its colony" },
