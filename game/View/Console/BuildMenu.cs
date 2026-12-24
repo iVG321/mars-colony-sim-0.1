@@ -106,7 +106,7 @@ public sealed partial class BuildMenu : Control
     static Sheet Plated(List<(string Group, int Ready)> groups, float gridW, bool small, float cardH)
     {
         // ready cards may be a little narrower than a group's own: more columns, fewer rows, a lower console
-        int cols = Math.Max(1, (int)((gridW - 2 * PlateRim - BarW + PlateGap) / (138 + PlateGap))), n = groups.Count;
+        int cols = Math.Max(1, (int)((gridW - 2 * PlateRim - BarW + PlateGap) / (142 + PlateGap))), n = groups.Count;
         var sheet = new Sheet { CardH = cardH, CardW = Mathf.Floor((gridW - 2 * PlateRim - BarW - (cols - 1) * PlateGap) / cols) };
         float rowH = cardH + Gap, shelfH = HeadH + 2 * PlateRim;
         // best[i]: the least height for the groups from i on; cut[i]: that shelf's rows and the group the next one starts with
@@ -384,9 +384,12 @@ public sealed partial class BuildMenu : Control
         foreach (var row in c.Costs)
         {
             Say(MetalPaint.Face, new Vector2(x, y), row.Left, 13, MetalPaint.InkDim);
-            string right = MetalPaint.Fit(MetalPaint.Bold, row.Right, 13, room - MetalPaint.Width(MetalPaint.Face, row.Left, 13) - 10);
-            Say(MetalPaint.Bold, new Vector2(x + room - MetalPaint.Width(MetalPaint.Bold, right, 13), y), right, 13, MetalPaint.ToneInk(row.Tone, MetalPaint.Ink));
-            y += 16;
+            // a long one runs on to a second line, so nothing is lost beside the picture
+            foreach (var right in MetalPaint.Wrap(MetalPaint.Bold, row.Right, 13, room - MetalPaint.Width(MetalPaint.Face, row.Left, 13) - 10, 2))
+            {
+                Say(MetalPaint.Bold, new Vector2(x + room - MetalPaint.Width(MetalPaint.Bold, right, 13), y), right, 13, MetalPaint.ToneInk(row.Tone, MetalPaint.Ink));
+                y += 16;
+            }
         }
         if (wide) { x = r.Position.X + pad; room = r.Size.X - 2 * pad; y = Mathf.Max(y, well.End.Y + 14); }
         y += 4;

@@ -327,16 +327,19 @@ public static class MetalPaint
     {
         float inset = r.Size.Y / 2, run = Math.Max(1, r.Size.X - 2 * inset);
         var dust = new Color(0.62f, 0.30f, 0.16f);
-        ci.DrawLine(new Vector2(r.Position.X + inset, r.End.Y - 2f), new Vector2(r.End.X - inset, r.End.Y - 2f), dust with { A = 0.45f * strength }, 2f);
         uint h = (uint)(seed + 1) * 2654435761u;
         float Next() { h = h * 1103515245u + 12345u; return (h >> 16 & 1023) / 1023f; }
-        for (int i = 0; i < 9; i++)
+        // dust in little heaps along the bottom, thicker here and there, never a straight line
+        for (float x = r.Position.X + inset * 0.6f; x < r.End.X - inset * 0.6f; x += 3)
         {
-            float x = r.Position.X + inset + Next() * run, deep = Next();
-            float y = i < 5 ? r.End.Y - 3 - deep * 3 : r.Position.Y + 1;
-            if (i < 5) ci.DrawRect(new Rect2(x, y, 1 + Next() * 2.5f, 1), dust with { A = (0.25f + 0.3f * Next()) * strength });
-            else ci.DrawRect(new Rect2(x, y, 1 + Next() * 2f, 1 + Next()), new Color(0.08f, 0.07f, 0.06f, 0.45f * strength));
+            float tall = 1 + Next() * Next() * 4;
+            ci.DrawRect(new Rect2(x, r.End.Y - 1 - tall, 3, tall), dust with { A = (0.16f + 0.2f * Next()) * strength });
         }
+        // specks of it higher up, and chips where the enamel has gone down to the metal
+        for (int i = 0; i < 7; i++)
+            ci.DrawRect(new Rect2(r.Position.X + inset + Next() * run, r.Position.Y + 4 + Next() * (r.Size.Y - 9), 1, 1), dust with { A = 0.55f * strength });
+        for (int i = 0; i < 3; i++)
+            ci.DrawRect(new Rect2(r.Position.X + inset + Next() * run, r.Position.Y + 1, 2 + Next() * 3, 1 + Next()), new Color(0.55f, 0.55f, 0.57f, 0.55f * strength));
     }
 
     public static void Padlock(CanvasItem ci, Vector2 c, Color ink)
