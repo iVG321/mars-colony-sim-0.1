@@ -742,7 +742,7 @@ public static partial class Loader
     }
 
     /// <summary>The facts a line of the evening report can wait for, beside "log:KIND" (src/Advice/DeckEvening.cs).</summary>
-    static readonly string[] EveningFacts = { "bad_day", "up_two", "up_one", "battery", "content", "ship", "goal" };
+    static readonly string[] EveningFacts = { "bad_day", "up_two", "up_one", "battery", "content", "all_in", "all_runs", "ship", "sky", "goal" };
 
     static EveningDef LoadEvening(string path, IReadOnlyDictionary<string, ResourceDef> resources)
     {
@@ -768,14 +768,14 @@ public static partial class Loader
             return new EveningLines(Str(e, "id"), when, Lines(Str(e, "id"), e.GetProperty("lines")), e.TryGetProperty("plain", out var p) && p.GetBoolean(), e.TryGetProperty("small", out var sm) && sm.GetBoolean());
         }).ToList();
         var words = Val("words").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal);
-        foreach (var w in new[] { "note", "title", "next", "show", "morale", "number", "today", "tomorrow", "later", "person", "people" }) if (!words.ContainsKey(w)) throw new DataException($"evening.json: words needs '{w}'");
+        foreach (var w in new[] { "note", "title", "next", "show", "morale", "number", "one_of", "today", "tomorrow", "later", "person", "people" }) if (!words.ContainsKey(w)) throw new DataException($"evening.json: words needs '{w}'");
         var up = Val("up").EnumerateArray().Select(x => x.GetString()!).ToList();
         foreach (var x in up) if (!resources.ContainsKey(x)) throw new DataException($"evening.json: up: '{x}' is no resource");
         return new EveningDef
         {
             Hour = Num("hour"), TillHour = Num("till_hour"), LateHour = Num("late_hour"), LeastShowS = Num("least_show_s"), MournSols = Num("mourn_sols"), UpLeastKg = Num("up_least_kg"), UpLeastShare = Num("up_least_share"),
             UpLeastMood = Num("up_least_mood"), BatteryFull = Num("battery_full"), ShipWithinSols = Num("ship_within_sols"), Words = words, Up = up, Things = Val("things").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.OrdinalIgnoreCase),
-            Events = Kinds("events"), Good = Kinds("good"), Next = Kinds("next"), Worry = Lines("worry", Val("worry")), Dull = Lines("dull", Val("dull")), After = Lines("after", Val("after")),
+            Events = Kinds("events"), Good = Kinds("good"), Next = Kinds("next"), Worry = Lines("worry", Val("worry")), WorryPeople = Lines("worry_people", Val("worry_people")), Dull = Lines("dull", Val("dull")), After = Lines("after", Val("after")),
         };
     }
 

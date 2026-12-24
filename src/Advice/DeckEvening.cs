@@ -5,7 +5,11 @@ namespace MarsColony.Advice;
 
 /// <summary>HALE-9's report of one sol, made at 22:00 and then left as it is. Lines: four at most, a dull sol one. Worry: which of them is the worry, or -1,
 /// and Row the row of what needs you it speaks for, whose button it carries.</summary>
-public sealed record EveningReport(int Day, string Note, string Title, IReadOnlyList<string> Lines, int Worry, Need? Row);
+public sealed record EveningReport(int Day, string Note, string Title, IReadOnlyList<string> Lines, int Worry, Need? Row)
+{
+    /// <summary>It is about somebody who died.</summary>
+    public bool Lost { get; init; }
+}
 
 /// <summary>What the report compares with: the stores and the mood as they were the evening before.</summary>
 public sealed record EveningMarks(double Sol, IReadOnlyDictionary<string, double> Kg, double Mood);
@@ -29,14 +33,19 @@ public static partial class Deck
     public static EveningMarks EveningNow(ColonySnapshot s, GameData data)
         => new(s.Sol, data.Evening.Up.ToDictionary(r => r, r => s.Stores.Where(x => x.Resource == r).Sum(x => x.Level), StringComparer.Ordinal), s.Crew.Mood);
 
-    /// <summary>The card has something that cannot wait for a report: it is happening this minute, or it is red.</summary>
-    public static bool Urgent(OneCard c) => c.Kind == CardKind.Trouble && (c.Tone >= Tone.Critical || c.From?.Now == true);
+    /// <summary>What a row is about, where the report has to know: somebody who died, and something in the sky that is over.</summary>
+    const string LostKey = "lost", OverKey = "over";
+
+    /// <summary>There is something that cannot wait for a report: it is happening this minute, or it is red. That somebody died is red too, but nothing
+    /// can be done about it any more: the report is where he says so.</summary>
+    public static bool Urgent(Voice v) => v.Needs.Any(n => (n.Tone >= Tone.Critical || n.Now) && n.Key != LostKey);
 
     /// <summary>The same row of what needs you, a moment later (its words move with its clock).</summary>
     public static bool SameRow(Need a, Need b) => a.Cell == b.Cell && a.Key == b.Key && a.Of == b.Of && (a.Of != null || a.Key.Length > 0 || a.Title == b.Title);
 
     /// <summary>May the report have the card, with this on it? Not over real trouble; over the one trouble it speaks of itself, with the same button, it may.</summary>
-    public static bool EveningFits(EveningReport r, OneCard c) => c.Kind != CardKind.Trouble || !Urgent(c) && r.Row != null && c.From != null && SameRow(r.Row, c.From);
+    public static bool EveningFits(EveningReport r, Voice v)
+        => v.Card.Kind != CardKind.Trouble || !Urgent(v) && v.Card.From is { } on && (on.Key == LostKey ? r.Lost : r.Row != null && SameRow(r.Row, on));
 
     public static EveningReport Evening(ColonySnapshot s, GameData data, Voice voice, EveningMarks? was)
     {
@@ -53,6 +62,7 @@ public static partial class Deck
 
         var lines = new List<string>(4);
         Need? row = null;   // the worry
+        var sky = Flat(voice.Needs).FirstOrDefault(n => n.Event && n.Key != OverKey);   // a storm or a flare, coming or on: no quiet sol
         void Say(string line, params (string Key, string Value)[] fill)
         {
             foreach (var (k, v) in fill) if (v.Length > 0) line = line.Replace("{" + char.ToUpperInvariant(k[0]) + k[1..] + "}", char.ToUpperInvariant(v[0]) + v[1..]);
@@ -72,9 +82,9 @@ public static partial class Deck
         }
 
         // the worry: what the card speaks of if that is trouble, else the first thing on the list that is more than an offer
-        row = voice.Card.Kind == CardKind.Trouble ? voice.Card.From : voice.Needs.FirstOrDefault(n => n.Tone >= Tone.Warning && !n.Event && (Pressable(n) || n.Who.Count > 0 || n.BuildingId != null));
+        row = voice.Card.Kind == CardKind.Trouble && voice.Card.From?.Key != LostKey ? voice.Card.From : voice.Needs.FirstOrDefault(n => n.Key != LostKey && n.Tone >= Tone.Warning && !n.Event && (Pressable(n) || n.Who.Count > 0 || n.BuildingId != null));
 
-        bool dull = (lines.Count == 0 || small) && row == null && !today.Any(x => x.Kind is not (LogKind.Cargo or LogKind.Founded or LogKind.FlareWarned or LogKind.Tended or LogKind.Cleaned or LogKind.Drove));
+        bool dull = sky == null && (lines.Count == 0 || small) && row == null && !today.Any(x => x.Kind is not (LogKind.Cargo or LogKind.Founded or LogKind.FlareWarned or LogKind.Tended or LogKind.Cleaned or LogKind.Drove));
         if (dull) lines.Clear();
         if (dull && mourning) Say(Pick(e.After));
         if (!plain && !mourning)
@@ -92,14 +102,14 @@ public static partial class Deck
         }
 
         int worry = -1;
-        if (row != null) { worry = lines.Count; Say(Pick(e.Worry), ("row", row.Title.TrimEnd('.'))); }
+        if (row != null) { worry = lines.Count; Say(Pick(row.Who.Count > 0 || row.Doom || mourning ? e.WorryPeople : e.Worry), ("row", row.Title.TrimEnd('.'))); }
 
         if (!dull && !plain)
             foreach (var k in e.Next)
                 if (Happened(k) is { } fill) { Say(Pick(k.Lines), fill); break; }
 
         string title = Said(w["title"], ("sol", day.ToString(Inv)), ("time", string.Format(Inv, "{0:00}:{1:00}", Math.Floor(e.Hour), Math.Floor(e.Hour % 1 * 60))));
-        return new EveningReport(day, w["note"], title, lines, worry, row);
+        return new EveningReport(day, w["note"], title, lines, worry, row) { Lost = today.Any(x => x.Kind == LogKind.Death) };
 
         // the store that rose, or a log line: not merely a state of things
         static bool IsNews(EveningLines k) => k.When.Any(a => a.StartsWith("log:", StringComparison.Ordinal) || a == "up_two");
@@ -120,7 +130,9 @@ public static partial class Deck
                 if (x.Kind.ToString() != kind) continue;
                 switch (x.Kind)
                 {
-                    case LogKind.Death: return new[] { ("who", x.What) };
+                    case LogKind.Death:
+                        var gone = today.Where(d => d.Kind == LogKind.Death).Select(d => d.What).ToList();
+                        return new[] { ("who", gone.Count <= 3 ? And(gone) : People(gone.Count)) };
                     case LogKind.Birth: return new[] { ("what", FirstName(x.What)) };
                     case LogKind.Landed:
                         var new1 = s.Colonists.FirstOrDefault(c => c.Alive && Math.Abs(c.LandedSol - x.Sol) < 0.05);
@@ -131,7 +143,8 @@ public static partial class Deck
                         // somebody did it: their name or nothing (an older save's log does not know them)
                         if (x.N < 1 || x.N > s.Colonists.Count || !s.Colonists[x.N - 1].Alive) continue;
                         int nth = x.Kind == LogKind.Built ? s.Buildings.Count(b => b.Work == null && b.Name.StartsWith(x.What, StringComparison.Ordinal)) : 1;
-                        return new[] { ("who", Called(s, s.Colonists[x.N - 1])), ("what", x.What), ("the", e.Things.TryGetValue(x.What, out var called) ? called : nth > 1 ? Said(w["number"], ("what", Low(x.What)), ("n", nth.ToString(Inv))) : "the " + Low(x.What)) };
+                        return new[] { ("who", Called(s, s.Colonists[x.N - 1])), ("what", x.What), ("the", e.Things.TryGetValue(x.What, out var called) ? called
+                            : x.Kind != LogKind.Built && s.Buildings.Count(b => b.Work == null && b.Name == x.What) > 1 ? Said(w["one_of"], ("what", Low(x.What))) : nth > 1 ? Said(w["number"], ("what", Low(x.What)), ("n", nth.ToString(Inv))) : "the " + Low(x.What)) };
                     default: return new[] { ("what", x.What) };
                 }
             }
@@ -148,11 +161,14 @@ public static partial class Deck
                     return a == "up_two" ? up.Count > 1 ? new[] { ("a", up[0]), ("b", up[1]) } : null : up.Count > 0 ? new[] { ("a", up[0]) } : null;
                 case "battery": return row is not { Of: "power" } && row is not { Cell: "battery" } && s.BatteryCapacityJ > 0 && s.BatteryFrac >= e.BatteryFull ? new[] { ("n", Math.Floor(s.BatteryFrac * 100).ToString("0", Inv)) } : null;
                 case "content": return s.Crew.Feeling >= MoodWord.Content && s.Crew.LowMoods == 0 ? new[] { ("n", s.Crew.Alive.ToString(Inv)) } : null;
+                case "all_in": return s.Colonists.All(c => !c.Alive || !c.Outside) && s.Crew.Alive > 1 ? new[] { ("n", s.Crew.Alive.ToString(Inv)) } : null;
+                case "all_runs": return s.PartsBroken == 0 && s.RepairsOpen == 0 ? new[] { ("n", s.Crew.Alive.ToString(Inv)) } : null;
                 case "ship":
                     var ship = s.Earth?.Ships.Where(x => x.State == ShipState.Flying && x.Seats > 0 && x.LandSol - s.Sol <= e.ShipWithinSols).MinBy(x => x.LandSol);
                     if (ship == null) return null;
                     int off = SolDay(s, ship.LandSol) - day;
                     return new[] { ("ship", "the " + Low(ship.Label)), ("people", People(ship.Seats)), ("when", w[off <= 0 ? "today" : off == 1 ? "tomorrow" : "later"]) };
+                case "sky": return sky == null || row != null && (row.Event || row.Under.Any(u => u.Event)) ? null : new[] { ("row", sky.Title) };
                 case "goal": return (voice.Goals.FirstOrDefault(g => g.Goal.Id == voice.Card.GoalId) ?? voice.Goals.Where(g => g.Step != GoalStep.Later).MinBy(g => g.Step)) is { } goal ? new[] { ("goal", goal.Goal.Label) } : null;
                 default: return null;
             }

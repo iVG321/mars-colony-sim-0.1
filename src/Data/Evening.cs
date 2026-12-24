@@ -26,6 +26,7 @@ public sealed class EveningDef
     public IReadOnlyList<EveningLines> Good { get; init; } = Array.Empty<EveningLines>();
     public IReadOnlyList<EveningLines> Next { get; init; } = Array.Empty<EveningLines>();
     public IReadOnlyList<string> Worry { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<string> WorryPeople { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> Dull { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> After { get; init; } = Array.Empty<string>();
     /// <summary>No data file, no report.</summary>

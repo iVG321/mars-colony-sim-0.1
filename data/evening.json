@@ -14,7 +14,7 @@
   "battery_full": { "value": 0.9, "unit": "1", "status": "lever", "note": "Claude's suggestion: a battery this full at 22:00 is a good thing" },
   "ship_within_sols": { "value": 2, "unit": "sol", "status": "lever", "note": "Claude's suggestion: a ship this near is what comes next, before any goal" },
 
-  "words": { "value": { "note": "Evening report", "title": "Sol {sol}, {time}", "next": "Good night", "show": "Show me", "morale": "morale", "number": "{what} number {n}", "today": "tonight", "tomorrow": "tomorrow", "later": "in two sols", "person": "1 person", "people": "{n} people" }, "unit": "", "status": "lever", "note": "The card's own words" },
+  "words": { "value": { "note": "Evening report", "title": "Sol {sol}, {time}", "next": "Good night", "show": "Show me", "morale": "morale", "number": "{what} number {n}", "one_of": "one {what}", "today": "tonight", "tomorrow": "tomorrow", "later": "in two sols", "person": "1 person", "people": "{n} people" }, "unit": "", "status": "lever", "note": "The card's own words" },
 
   "things": { "value": { "icy regolith": "icy regolith", "buried glacier": "a buried glacier", "ice sheet": "the great ice sheet" }, "unit": "", "status": "lever", "note": "What {the} is for a name that cannot take 'the' or a number" },
 
@@ -22,15 +22,15 @@
 
   "events": [
     { "id": "death", "when": "log:Death", "plain": true, "lines": [
-      "{who} died today. I have nothing to add.",
-      "We lost {who}. I have kept their place on the list.",
-      "{who} is gone. The lights in the common room are still on. I left them on.",
+      "We lost {who} today. I have nothing to add.",
+      "We lost {who}. The place at the table stays set.",
+      "{who} died today. The lights in the common room are still on. I left them on.",
       "{who} died today. I have gone through it all again. I will go through it once more.",
-      "We were one more this morning. Good night, {who}.",
-      "{who} is not coming in tonight. I have told the airlock.",
-      "Today was the day we lost {who}. I will remember it for everyone.",
-      "{who}. That is the report.",
-      "I have closed the log for {who}. It is a good log."
+      "There were more of us this morning. Good night, {who}.",
+      "We go into the night without {who}. I have told the airlock not to wait.",
+      "Today we lost {who}. I will remember it for everyone.",
+      "The day we lost {who}. That is the report.",
+      "I have closed the log for {who}. There is a lot of good in it."
     ] },
     { "id": "birth", "when": "log:Birth", "lines": [
       "{what} was born today. No luggage, no training, and already in charge.",
@@ -240,7 +240,33 @@
       "The crew are happy tonight. I put it down to me and, to a lesser degree, dinner.",
       "They are humming in the corridors. It is not even the same tune.",
       "Nobody complained today. I asked twice, to be fair to them.",
-      "The mood is good. Please carry on with whatever it was."
+      "The mood is good. Please carry on with whatever it was.",
+      "Somebody told a joke about me at dinner. It was accurate. They are fine.",
+      "Spirits are high. I have looked for a reason and found several. I will not list you.",
+      "They stayed at the table for an hour after supper. Nobody made them.",
+      "No sighing on the intercom today. I notice these things.",
+      "The crew are cheerful, and it is not even somebody's birthday. I checked all of them."
+    ] },
+    { "id": "all_in", "when": "all_in", "lines": [
+      "All {n} are in for the night. I counted. Then again, for pleasure.",
+      "Everybody is indoors and the hatches are shut. You could learn to like that sound.",
+      "{n} went out or did not, and {n} are home. That is my favourite sum.",
+      "Nobody is outside. Mars has the evening to itself.",
+      "Every suit is back on its hook. One of them is still warm.",
+      "All {n} are inside, where I can hear them. I am told not to put it like that.",
+      "The airlock is closed and nobody is on the wrong side of it.",
+      "Everyone made it back for the night. I had saved everyone a seat.",
+      "{n} people, one roof or so, no gaps. Good."
+    ] },
+    { "id": "all_runs", "when": "all_runs", "lines": [
+      "Every machine we own is running. I listened to each of them.",
+      "Nothing here is broken. I would like to thank the nothing.",
+      "All the machines work tonight. They hum in B flat. It could be worse.",
+      "There is not one broken part on the list. It is a beautiful, empty list.",
+      "Everything that should turn is turning. Everything that should not is not.",
+      "The machines have no complaints. I passed on ours.",
+      "No repairs are waiting. The spanners look lost.",
+      "Every light on my board is green. I had to look up what to do with that."
     ] }
   ],
 
@@ -255,8 +281,25 @@
     "{row}. Nobody has asked me about it yet. I have an answer ready.",
     "{row}. I can worry about it alone, but it goes better with two.",
     "{row}. Otherwise I would call it a perfect evening. I am not calling it that.",
-    "{row}. You have solved harder. I have a list."
+    "{row}. You have solved harder. I have a list.",
+    "{row}. The good news is that I noticed. The better news is that you will fix it.",
+    "{row}. I have put it at the top of your list. I have also put it in the middle.",
+    "{row}. I say it softly, because people are trying to sleep.",
+    "{row}. It will not fix itself. I asked it.",
+    "{row}. Consider it a hobby.",
+    "{row}. If anyone can sort that out before noon, it is you. I looked at the others."
   ], "unit": "", "status": "lever", "note": "The worry: a row of what needs you, in its own words, and what he adds. Its button is the row's" },
+
+  "worry_people": { "value": [
+    "{row}. Please go and see.",
+    "{row}. I am watching. I would rather not be the only one.",
+    "{row}. That comes first tonight.",
+    "{row}. Everything else on my list can wait.",
+    "{row}. I have the lights on for them.",
+    "{row}. It can be put right tonight.",
+    "{row}. I will wake whoever you tell me to.",
+    "{row}. The rest of the evening was fine. This is not."
+  ], "unit": "", "status": "lever", "note": "The same when somebody is in trouble, or could be: no jokes about it" },
 
   "next": [
     { "id": "ship", "when": "ship", "lines": [
@@ -268,6 +311,16 @@
       "{ship} is nearly here, with {people}. I will do the talking until {when}.",
       "{people} are due {when}. They have been in a can for months. Be gentle.",
       "{When}: {ship}. {people} who have never met you. It will be fine."
+    ] },
+    { "id": "sky", "when": "sky", "lines": [
+      "As for the weather: {row}. We have cards, and one of us cheats.",
+      "Outside: {row}. Inside: soup. I would choose inside.",
+      "{row}. The window will be boring. I have prepared some facts.",
+      "The sky has plans: {row}. So do I. Mine are tidier.",
+      "Tomorrow's forecast: {row}. Dress for indoors.",
+      "{row}. I have asked it to be brief.",
+      "Still overhead: {row}. Do not take it personally. I have tried that.",
+      "One for the diary: {row}. I keep the diary."
     ] },
     { "id": "goal", "when": "goal", "lines": [
       "Next: {goal}. No hurry. I am only standing here.",

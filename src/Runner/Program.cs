@@ -254,7 +254,7 @@ public static class Program
         long t0 = Stopwatch.GetTimestamp();
         var r = Deck.Evening(s, host.Data, voice, was);
         double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
-        Console.WriteLine(string.Format(Inv, "  EVENING {0} ({1:0.00} ms){2}: ", r.Title, ms, Deck.EveningFits(r, voice.Card) ? "" : ", waits: " + voice.Card.Title) + string.Join(" / ", r.Lines) + (r.Row is { } n ? $" => {voice.Card.Verb ?? n.Verb ?? "Show"} [{n.Tone}]" : ""));
+        Console.WriteLine(string.Format(Inv, "  EVENING {0} ({1:0.00} ms){2}: ", r.Title, ms, Deck.EveningFits(r, voice) ? "" : ", waits: " + voice.Card.Title) + string.Join(" / ", r.Lines) + (r.Row is { } n ? $" => {voice.Card.Verb ?? n.Verb ?? "Show"} [{n.Tone}]" : ""));
         return Deck.EveningNow(s, host.Data);
     }
 

@@ -283,7 +283,7 @@ public static partial class Deck
         // somebody died: who, of what and where, for a sol. After that it is in the log and on the memorial, not something to be done
         if (s.Crew.Dead > 0 && s.Colonists.Where(c => c.Death is { } x && s.Sol - x.Sol < data.Hale.DeadSaySols).OrderByDescending(c => c.Death!.Sol).ToList() is { Count: > 0 } lost)
             needs.Add(new Need(lost.Count == 1 ? $"{lost[0].Name} is dead" : lost.Count <= 3 ? $"{And(lost.Select(c => FirstName(c.Name)).ToList())} are dead" : $"{lost.Count} people are dead",
-                $"{Cause(lost[0].Death!)}{(lost[0].Death!.Place.Length > 0 ? ", in the " + Low(lost[0].Death!.Place) : "")}", Tone.Critical, "crew", null) { Who = lost.Select(c => "crew:" + c.Index.ToString(Inv)).ToList(), Verb = "Show " + FirstName(lost[0].Name) });
+                $"{Cause(lost[0].Death!)}{(lost[0].Death!.Place.Length > 0 ? ", in the " + Low(lost[0].Death!.Place) : "")}", Tone.Critical, "crew", null) { Key = LostKey, Who = lost.Select(c => "crew:" + c.Index.ToString(Inv)).ToList(), Verb = "Show " + FirstName(lost[0].Name) });
         // deaths ahead: never silent, as loud as they are near, with their real cause (DeckDoom.cs); a crowded crew ship that leads to them says so
         // on its own row (a ship far out is a plan, not an alarm: Ivo, 2026-12-19)
         if (f is { DeathsAhead: > 0 } && !CrowdedExplains(f)) needs.Add(DoomNeed(s, f, data));

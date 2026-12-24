@@ -34,7 +34,7 @@ public sealed class EveningCard
         _seenAt = wall;
         _marks ??= Deck.EveningNow(s, data);
         bool evening = Deck.IsEvening(s, data);
-        if (evening && Deck.EveningDay(s, data) is var day && day != _told && !Deck.Urgent(voice.Card))
+        if (evening && Deck.EveningDay(s, data) is var day && day != _told && !Deck.Urgent(voice))
         {
             _report = Deck.Evening(s, data, voice, _marks);
             _marks = Deck.EveningNow(s, data);
@@ -47,7 +47,7 @@ public sealed class EveningCard
         string? look = row == null || row.Press != null ? null : row.Who.Count > 0 ? "who:" + string.Join(",", row.Who.Select(w => w[5..])) : row.BuildingId;
         Now = new HaleTalk(Id + r.Day, r.Note, r.Title, "", row?.Press != null ? row.Verb : look != null ? e.Words["show"] : null, row?.Press, e.Words["next"], null)
         {
-            Lines = r.Lines, Worry = r.Worry, WorryInk = MetalPaint.ToneInk(r.Row?.Tone ?? Tone.Calm, MetalPaint.Green), Look = look, HasTheTrouble = Deck.EveningFits(r, voice.Card),
+            Lines = r.Lines, Worry = r.Worry, WorryInk = MetalPaint.ToneInk(r.Row?.Tone ?? Tone.Calm, MetalPaint.Green), Look = look, HasTheTrouble = Deck.EveningFits(r, voice),
         };
     }
 }
