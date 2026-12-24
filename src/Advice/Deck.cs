@@ -375,10 +375,10 @@ public static partial class Deck
         else
             foreach (var ((band, why, power), (count, first, res)) in folded.OrderBy(k => Array.IndexOf(s.Bands, k.Key.Band)))
                 needs.Add(new Need($"{Plural(count, "building")} short: {Why.Band(band)}", Reason(s.Labels, why, band, res), BandTone(band), CellOf(s, res), first) { Of = power ? "power" : null, As = "dark", N = count });
-        foreach (var (res, at) in dry)
+        foreach (var (res, dryAt) in dry)
         {
             if (f?.StockOuts.Any(o => o.Resource == res && Near(o.Sols, data)) == true) continue;   // its clock says it below
-            var row = new Need($"{data.Resources[res].Name}: none left", data.Resources[res].RunsOutThen, Tone.Warning, data.Resources[res].RunsOutCell is { Length: > 0 } dc ? dc : CellOf(s, res), at);
+            var row = new Need($"{data.Resources[res].Name}: none left", data.Resources[res].RunsOutThen, Tone.Warning, data.Resources[res].RunsOutCell is { Length: > 0 } dc ? dc : CellOf(s, res), dryAt);
             needs.Add(res == "n2_bottled" ? GasOffer(s, data, Stores(s), 1).On(row) : row);
         }
         if (worn > 0) needs.Add(new Need(worn == 1 ? $"{Name(s, firstWorn!)} broken" : $"{worn} buildings broken", "off until repaired", Tone.Warning, "spares", firstWorn));
