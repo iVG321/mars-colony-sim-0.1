@@ -56,7 +56,9 @@
     "pressed_grain": 0.35,
     "_pressed_grain": "Ground pressed flat has a fine grain of its own, close in.",
     "crust": 0.9,
-    "crust_m": 0.5
+    "crust_m": 0.5,
+    "path_crust_m": 0.19,
+    "_crust_m": "How big the plates of bare crust are on an old haul road, and in an old footpath."
   },
   "tiles": {
     "_about": "The wear is baked into tiles of tile_m where somebody went: pixels across for close in (near_tiles of them, those nearest the camera) and a quarter of that for every one.",

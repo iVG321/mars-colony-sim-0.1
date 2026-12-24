@@ -44,6 +44,7 @@ uniform float wear_soft_light = 0.45;
 uniform float wear_relief = 1.0;
 uniform float wear_crust = 0.7;
 uniform float wear_crust_m = 0.42;
+uniform float path_crust_m = 0.2;
 global uniform vec3 sky_sun;
 // the ice map (2026-12-10): the survey's ground ice over the whole map (map_origin, map_size), one texel per 10 m: r the water share on a log
 // ramp (1% to 90%), g surveyed, b a deposit. ice_on: the faint frost tint of mapped deposits, always; ice_full: the Ice overlay's heatmap
@@ -395,7 +396,7 @@ void fragment() {
                     vec2 px = p + vec2(s, 0.0), py = p + vec2(0.0, s);
                     float ix = boot_in(px, b0.r + to.x * s, mpx) * cut_in, iy = boot_in(py, b0.r + to.y * s, mpx) * cut_in;
                     path_slope = vec2(-0.006 * ix + 0.014 * rough * ix * scuffed(px), -0.006 * iy + 0.014 * rough * iy * scuffed(py)) - there;
-                    path_slope *= min(1.0, dot(vec2(min(1.0, stage - 1.0)), vec2(0.5))) / s;
+                    path_slope *= clamp(stage - 1.0, 0.0, 1.0) * smoothstep(0.04, 0.12, whole) / s;   // no edge where there is no trodden ground to end
                 }
             }
             float lies = smoothstep(0.01, 0.10, w0.r + abs(w0.g - 0.5));
@@ -437,7 +438,7 @@ void fragment() {
                     // the one line everybody treads
                     float open = smoothstep(0.40, 0.90, late) * (1.0 - dust);
                     if (open > 0.0) {
-                        float crust_m = b_in > 0.02 ? 0.55 * wear_crust_m : wear_crust_m;   // smaller plates in a path
+                        float crust_m = b_in > 0.02 ? path_crust_m : wear_crust_m;   // smaller plates in a path
                         vec2 bend = 0.5 * vec2(noise(p * 1.7), noise(p * 1.7 + 17.0)) + 0.10 * wear_crust_m / crust_m * vec2(noise(p * 7.0), noise(p * 7.0 + 5.0)) + 0.05 * vec2(noise(p * 23.0), noise(p * 23.0 + 5.0));
                         vec2 cq = p / crust_m + bend;
                         vec2 plate = cell_edge(cq);
@@ -448,6 +449,8 @@ void fragment() {
                             float wide = 0.006 + 0.045 * noise(p * 2.9 + 40.0) * noise(p * 1.3), soft = 0.03 + cpx;
                             float split = (1.0 - smoothstep(wide, wide + soft, plate.x)) * wide / max(wide, cpx);
                             float film = smoothstep(0.42, 0.72, 0.6 * noise(p * 1.1 + 5.0) + 0.4 * noise(p * 4.3)) * 0.75 + 0.5 * smoothstep(0.70, 0.55, where_);
+                            // in a path the dust the boots shuffle about lies over most of it, in drifts along the way
+                            if (b_in > 0.02) film = max(0.7 * film, smoothstep(0.40, 0.62, 0.55 * noise(p * 1.9 + 61.0) + 0.45 * noise(p * 5.3 + 3.0)) + 0.35 * noise(p * 13.0) - 0.1);
                             film = clamp(film, 0.0, 0.85);
                             vec3 rock = bare * vec3(0.98, 1.10, 1.24) * (0.98 + 0.22 * (plate.y - 0.5) + 0.12 * (noise(p * 17.0) - 0.5) + 0.10 * (noise(p * 41.0) - 0.5));
                             c = mix(c, rock, wear_crust * show * (1.0 - 0.75 * film));
