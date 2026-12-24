@@ -9,7 +9,17 @@ namespace MarsColony.View;
 public sealed partial class BuildingLayer
 {
     /// <summary>The material of an upgrade's part; site: while the crew fit it, it goes up like a building does (frame, panels, lamps).</summary>
-    internal static ShaderMaterial FitMaterial(ModelPart part, Model model, bool site) => Material(part, site: site ? SiteOf.Of(model, Vector3.Zero) : null);
+    internal static ShaderMaterial FitMaterial(ModelPart part, Model model, bool site, bool litRoom)
+    {
+        var m = Material(part, site: site ? SiteOf.Of(model, Vector3.Zero) : null);
+        if (!litRoom || part.Layer != PartLayer.Floor) return m;
+        // it stands in a room with lamps of its own, where no light falls from outside (Models.Room.cs)
+        if (InLitRooms.TryGetValue(m, out var lit)) return lit;
+        lit = (ShaderMaterial)m.Duplicate();
+        lit.SetShaderParameter("roomlit", 1f);
+        return InLitRooms[m] = lit;
+    }
+    static readonly Dictionary<ShaderMaterial, ShaderMaterial> InLitRooms = new();
 
     /// <summary>Three numbers a building of the snapshot: its lights, its brightness and how short it is of what it asked (as Apply left them).</summary>
     internal void CopyState(ref float[] into, ColonySnapshot s)
@@ -25,7 +35,7 @@ public sealed partial class BuildingLayer
     {
         var model = ModelOf(def, data);
         var root = Lone(model, at, open: true);   // with its floor: one child a part
-        for (int i = 0; i < model.Parts.Count; i++) if (!UpgradeLayer.Shows(model.Parts[i], true, false)) root.GetChild<Node3D>(i).Visible = false;
+        for (int i = 0; i < model.Parts.Count; i++) if (!UpgradeLayer.Shows(model.Parts[i], true)) root.GetChild<Node3D>(i).Visible = false;
         return root;
     }
 }

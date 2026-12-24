@@ -89,7 +89,7 @@ public static partial class Models
                 // the rack's posts and each tier's LED hood (dark housing; its light is in the glow node)
                 foreach (float x in new[] { b.X - b.L / 2 + 0.03f, b.X + b.L / 2 - 0.03f })
                     p.Box(0.05f, 0.84f, 0.05f, x, y + b.Y + 0.36f - 0.42f, b.Z - b.D / 2 + 0.03f, c.Frame);
-                p.Box(b.L, 0.06f, b.D, b.X, y + b.Y + 0.72f, b.Z, k.Dark);
+                p.Box(b.L - 0.02f, 0.06f, b.D - 0.02f, b.X, y + b.Y + 0.69f, b.Z, k.Dark);   // under the next tray
             }
             else
             {
