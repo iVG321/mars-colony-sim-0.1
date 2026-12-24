@@ -26,7 +26,7 @@ public sealed partial class BuildMenu : Control
     static readonly string[] Order = { "air", "water", "power", "food", "habitat", "industry", "research" };
 
     readonly List<Button> _cards = new();
-    readonly List<Button> _tabs = new();
+    readonly KeyRow _tabs = new();
     readonly Dictionary<string, Texture2D?> _thumbs = new(StringComparer.Ordinal);
     IReadOnlyList<BuildChip> _all = Array.Empty<BuildChip>();
     List<BuildChip> _shown = new();
@@ -37,7 +37,12 @@ public sealed partial class BuildMenu : Control
     int _scroll;        // rows scrolled off the top
     Sheet _sheet = new();
 
-    const float TabH = 26, Gap = 5, BarW = 8, Top = TabH + 6;
+    const float Gap = 5, BarW = 8;
+    /// <summary>The group keys, by the room there is: a size under the tabs above them.</summary>
+    static RowLook GroupLook(float width) => width < 1000 ? new(28, 0, 3, 12, 14, 9, 5) : width < 1300 ? new(31, 0, 3, 12, 15, 8, 5) : new(34, 0, 4, 13, 17, 10, 6);
+    static float TopFor(float width) => GroupLook(width).High + 4;
+    float Top => TopFor(Size.X);
+    float _paneTop;     // the detail pane stands beside the group keys, or under them where they need the whole width
     const float HeadH = 19, PlateGap = 12, PlateRim = 4;   // "Ready now": a group's name, the space between columns, the plate's edge round its cards
     const float TallCard = 50, LowCard = 44, SlimCard = 25;   // slim: one line, for a crowded "Ready now"
     bool Small => Size.X < 950;
@@ -46,7 +51,13 @@ public sealed partial class BuildMenu : Control
     const float WideDetail = 390;   // from here the detail pane puts what it takes beside the picture, so it stays low
     float GridW => Size.X - DetailW - 16;
 
-    public BuildMenu() { MouseFilter = MouseFilterEnum.Stop; ClipContents = true; }
+    public BuildMenu()
+    {
+        MouseFilter = MouseFilterEnum.Stop;
+        ClipContents = true;
+        AddChild(_tabs);
+        _tabs.Picked += Pick;
+    }
 
     /// <summary>The height "Ready now" needs at this width, or the longest detail pane's if that is more; while placing, just the one kind's.
     /// The other groups fit themselves into it with flatter cards, so the console never moves while one looks around the tab.</summary>
@@ -56,8 +67,8 @@ public sealed partial class BuildMenu : Control
         bool small = width < 950;
         float detailW = DetailFor(width), gridW = width - detailW - 16, card = small ? SlimCard : LowCard;
         var counts = _groups.Skip(1).Where(g => g.Ready > 0).Select(g => (g.Group, g.Ready)).ToList();
-        float want = Top + Math.Max(2 * (card + Gap), counts.Count == 0 ? 0 : Plated(counts, gridW, small, card).Height);
-        foreach (var c in _all) want = Math.Max(want, Detail(c, new Rect2(0, 0, detailW, 0), small, false) + 8);
+        float want = TopFor(width) + Math.Max(2 * (card + Gap), counts.Count == 0 ? 0 : Plated(counts, gridW, small, card).Height);
+        foreach (var c in _all) want = Math.Max(want, Detail(c, new Rect2(0, 0, detailW, 0), small, false) + _paneTop + 8);
         return Math.Min(want, room);
     }
 
@@ -168,24 +179,16 @@ public sealed partial class BuildMenu : Control
     void Lay()
     {
         bool list = _placing == null;
-        // the group buttons, squeezed evenly if the window is narrow
-        float x = 0, want = 0;
-        int fs = Small ? 12 : 13;
-        var widths = _groups.Select(g => MetalPaint.Width(MetalPaint.Bold, TabText(g), fs) + BadgeW(g.Ready, fs) + (Small ? 19 : 25)).ToList();
-        want = widths.Sum() + 5 * (widths.Count - 1);
-        float squeeze = want > GridW ? (GridW - 5 * (widths.Count - 1)) / widths.Sum() : 1;
-        for (int i = 0; i < Math.Max(_groups.Count, _tabs.Count); i++)
+        _tabs.Visible = list;
+        if (list)
         {
-            if (i >= _tabs.Count) _tabs.Add(NewButton(_tabs.Count, DrawTab, idx => { if (idx < _groups.Count) Pick(_groups[idx].Group); }, null));
-            var b = _tabs[i];
-            b.Visible = list && i < _groups.Count;
-            if (!b.Visible) continue;
-            float w = Mathf.Floor(widths[i] * squeeze);
-            b.Position = new Vector2(x, 0);
-            b.Size = new Vector2(w, TabH);
-            b.TooltipText = _groups[i].Group == ReadyGroup ? "Everything whose kit and materials are here now" : $"{Capital(_groups[i].Group)}: {_groups[i].Ready} of {_groups[i].Total} can go up now";
-            x += w + 5;
-            b.QueueRedraw();
+            var look = GroupLook(Size.X);
+            _tabs.Show(_groups.Select(g => new KeyFace(g.Group, (g.Group == ReadyGroup ? "Ready now" : g.Group).ToUpperInvariant(), g.Group, g.Ready.ToString(), Swatch(g.Group), Swatch(g.Group),
+                g.Group == ReadyGroup ? "Everything whose kit and materials are here now" : $"{Capital(g.Group)}: {g.Ready} of {g.Total} can go up now")).ToList());
+            _tabs.Hold(_group, false);
+            float wide = _tabs.Lay(look, GridW);
+            _tabs.Size = new Vector2(wide, look.High);
+            _paneTop = wide > GridW ? Top : 0;
         }
         _shown = list ? Members(_group).ToList() : new List<BuildChip>();
         float view = Size.Y - Top;
@@ -224,6 +227,7 @@ public sealed partial class BuildMenu : Control
     /// <summary>Show a group (its first card in the detail pane).</summary>
     public void Pick(string group)
     {
+        _tabs.Hold(group, true);
         _group = group;
         _look = null;
         _scroll = 0;
@@ -245,40 +249,7 @@ public sealed partial class BuildMenu : Control
         return tex;
     }
 
-    static string TabText((string Group, int Ready, int Total) g)
-        => g.Group == ReadyGroup ? "Ready now" : Capital(g.Group);
-
-    /// <summary>The count's own bubble at a pill's end: how many can go up now.</summary>
-    static float BadgeW(int ready, int fs) => Math.Max(20, MetalPaint.Width(MetalPaint.Bold, ready.ToString(), fs - 1) + 10);
-
     // ---- drawing ------------------------------------------------------------------------------------------------------
-
-    /// <summary>A group's pill: an enamel tag in the group's colour, faded and dusty as anything on Mars, the open one painted right in.</summary>
-    void DrawTab(Button b, int i)
-    {
-        if (i >= _groups.Count) return;
-        var g = _groups[i];
-        bool on = g.Group == _group, none = g.Ready == 0;
-        var r = new Rect2(Vector2.Zero, b.Size);
-        // the pigment: the group's colour gone a little ochre with dust
-        var paint = Swatch(g.Group).Lerp(new Color(0.66f, 0.44f, 0.30f), 0.2f);
-        var steel = new Color(0.15f, 0.15f, 0.16f);
-        var face = on ? paint.Darkened(0.04f) : steel.Lerp(paint, b.IsHovered() ? 0.36f : none ? 0.10f : 0.24f);
-        MetalPaint.Pill(b, r, face, on ? paint.Lightened(0.25f) : paint with { A = none ? 0.25f : 0.55f });
-        MetalPaint.Weather(b, r, i, on ? 1f : 0.7f);
-        string text = TabText(g), count = g.Ready.ToString();
-        int fs = Small ? 12 : 13;
-        float bw = BadgeW(g.Ready, fs);
-        fs = MetalPaint.FitSize(MetalPaint.Bold, text, fs, 9, r.Size.X - bw - 13);
-        var ink = on ? new Color(0.07f, 0.055f, 0.045f) : none ? MetalPaint.InkFaint : MetalPaint.Ink;
-        float w = MetalPaint.Width(MetalPaint.Bold, text, fs), tx = Mathf.Max(7, (r.Size.X - bw - 3 - w) / 2 + 1);
-        MetalPaint.Text(b, MetalPaint.Bold, new Vector2(tx, r.Size.Y / 2 + fs * 0.36f), text, fs, ink);
-        var badge = new Rect2(r.Size.X - bw - 4, 4, bw, r.Size.Y - 8);
-        MetalPaint.Pill(b, badge, on ? new Color(0.10f, 0.085f, 0.075f) : none ? steel.Lerp(paint, 0.3f) : paint, null);
-        float cw = MetalPaint.Width(MetalPaint.Bold, count, fs);
-        MetalPaint.Text(b, MetalPaint.Bold, new Vector2(badge.Position.X + (bw - cw) / 2, r.Size.Y / 2 + fs * 0.36f), count, fs,
-            on ? paint.Lightened(0.2f) : none ? MetalPaint.InkFaint : new Color(0.07f, 0.055f, 0.045f));
-    }
 
     void DrawCard(Button b, int i)
     {
@@ -343,9 +314,9 @@ public sealed partial class BuildMenu : Control
             DrawRect(new Rect2(GridW - 4, Top + (h - bar) * Mathf.Min(1, Scrolled / (_sheet.Height - view)), 4, bar), MetalPaint.InkDim);
         }
         if (_shown.Count == 0)
-            MetalPaint.Text(this, MetalPaint.Face, new Vector2(2, TabH + 28), "No kit on the pad right now. The groups show what each building still needs.", 14, MetalPaint.InkDim);
+            MetalPaint.Text(this, MetalPaint.Face, new Vector2(2, Top + 22), "No kit on the pad right now. The groups show what each building still needs.", 14, MetalPaint.InkDim);
         var look = _shown.FirstOrDefault(c => c.Kind == _look) ?? _shown.FirstOrDefault(c => c.Hinted) ?? _shown.FirstOrDefault();
-        if (look != null) Detail(look, new Rect2(GridW + 16, 0, DetailW, Size.Y - 2), Small, true);
+        if (look != null) Detail(look, new Rect2(GridW + 16, _paneTop, DetailW, Size.Y - 2 - _paneTop), Small, true);
     }
 
     /// <summary>The detail pane: picture, name and whether it can go up; what it takes against what is here; what it is. With width to spare,

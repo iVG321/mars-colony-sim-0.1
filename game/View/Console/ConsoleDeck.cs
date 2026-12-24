@@ -81,6 +81,8 @@ public sealed partial class ConsoleDeck : Control
     /// <summary>The deck's height for a window: under a sixth of it, 132 px at 720 and 154 at 900. The rest is Mars.</summary>
     public static float HeightFor(Vector2 view) => Mathf.Clamp(Mathf.Round(view.Y * 0.17f) + 1, 132, 186);
 
+    const float BodyY = 11;   // under the hazard trim
+
     void Relayout()
     {
         var view = GetViewportRect().Size;
@@ -89,7 +91,7 @@ public sealed partial class ConsoleDeck : Control
         Rise = view.Y < 800 ? 10 : 14;
         bool small = view.X < 1500;
         // the shoulders keep the deck's own height; the centre plate rises to show all of a card or a tab (to 42% of the window, 45% of a small one)
-        float baseH = HeightFor(view), chrome = 14 + 9, most = Mathf.Round(view.Y * (small ? 0.45f : 0.42f));
+        float baseH = HeightFor(view), chrome = BodyY + 7, most = Mathf.Round(view.Y * (small ? 0.45f : 0.42f));
         _body.MaxH = most - chrome;
         DeckH = Mathf.Max(baseH, Mathf.Min(most, _body.WantH + chrome));
         float shoulderH = baseH + Rise;
@@ -117,7 +119,7 @@ public sealed partial class ConsoleDeck : Control
         _caption.Position = new Vector2(8, shoulderH - 14);
         _caption.Size = new Vector2(_rightW - 30, 12);
         float cx = _leftW + 6, cw = view.X - _leftW - _rightW - 12;
-        _body.Position = new Vector2(cx + 10, 14);
+        _body.Position = new Vector2(cx + 10, BodyY);
         _body.Size = new Vector2(cw - 20, DeckH - chrome);
         _body.Small = small;
         _body.Arrange();
@@ -133,7 +135,7 @@ public sealed partial class ConsoleDeck : Control
         var plate = new Rect2(cx, 0, cw, DeckH);
         MetalPaint.Plate(this, MetalPaint.Chamfer(plate, 0), MetalPaint.Steel, 2f);
         MetalPaint.Hazard(this, new Rect2(cx + 14, 2, cw - 28, 6), 9f, 0.75f);
-        var bay = new Rect2(_body.Position.X - 5, _body.Position.Y - 3, _body.Size.X + 10, DeckH - _body.Position.Y - 4);
+        var bay = new Rect2(_body.Position.X - 5, _body.Position.Y - 2, _body.Size.X + 10, DeckH - _body.Position.Y - 3);
         MetalPaint.Inset(this, bay, new Color(0.07f, 0.085f, 0.10f, 0.98f), MetalPaint.GlassEdge with { A = 0.35f }, 5f);
         for (float x = cx + 30; x < cx + cw - 20; x += 120) MetalPaint.Rivet(this, new Vector2(x, DeckH - 3), 1.8f);
     }

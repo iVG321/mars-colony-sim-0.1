@@ -31,7 +31,7 @@ public partial class Main : Node3D
     string? _shot;
     int _shotFrames = 90, _frames;
     readonly Queue<string> _press = new();
-    int _pressAt = 30;
+    int _pressAt = 30, _pressGap = 20;
     Vector2 _held;
     double _worstFrameMs;
 
@@ -257,7 +257,8 @@ public partial class Main : Node3D
     /// <summary>One step of a --press script: a button by its first words, Esc (through the real input), or a wait.</summary>
     void Press(string step)
     {
-        _pressAt = _frames + 20;
+        _pressAt = _frames + _pressGap;
+        if (step.StartsWith("gap:", StringComparison.Ordinal)) { _pressGap = int.Parse(step[4..], Inv); _pressAt = _frames; return; }   // gap:N from here on N frames from one step to the next (fast clicks)
         if (step.StartsWith("wait:", StringComparison.Ordinal)) { _pressAt = _frames + int.Parse(step[5..], Inv); return; }
         if (step.StartsWith("click:", StringComparison.Ordinal))   // click:X,Y a left click at that window spot, through the real input (the OS cursor stays put)
         {

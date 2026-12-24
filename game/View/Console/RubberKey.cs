@@ -1,0 +1,276 @@
+namespace MarsColony.View;
+
+/// <summary>A value on its way somewhere: it leaves with the speed it has and arrives at rest on time, so a change of mind halfway never jumps.</summary>
+public struct Glide
+{
+    float _from, _to, _push, _t, _over;
+    public float X { get; private set; }
+    public readonly float To => _to;
+    public readonly bool Moving => _t < _over;
+
+    public void Snap(float x) { X = _from = _to = x; _push = _t = _over = 0; }
+
+    /// <summary>Head for <paramref name="to"/>; the whole way takes <paramref name="seconds"/>, a part of it less.</summary>
+    public void Go(float to, float seconds)
+    {
+        if (to == _to) return;
+        float speed = 0, u = Moving ? _t / _over : 1;
+        if (Moving) speed = ((6 * u * u - 6 * u) * (_from - _to) + (3 * u * u - 4 * u + 1) * _push) / _over;
+        _from = X; _to = to; _t = 0;
+        _over = seconds * Mathf.Clamp(Mathf.Abs(to - X), 0.45f, 1);
+        _push = Mathf.Clamp(speed * _over, -3 * Mathf.Abs(to - X), 3 * Mathf.Abs(to - X));
+    }
+
+    public void Step(float dt)
+    {
+        if (!Moving) return;
+        _t = Mathf.Min(_over, _t + dt);
+        float u = _t / _over, h = u * u * (3 - 2 * u);
+        X = _t >= _over ? _to : _from + (_to - _from) * h + _push * u * (1 - u) * (1 - u);
+    }
+}
+
+/// <summary>
+/// A matte rubber pad in a metal well, with a lamp round it. Any panel can use one: it fills its rectangle (the well), and whoever owns the metal
+/// round it draws that (<see cref="MetalStrip"/> does, and lets the lamp spill onto it). A latching key goes down and stays down until it is let
+/// up (<see cref="Latch"/>); any other goes down with the mouse and comes up again. It acts the moment it is pressed, the motion only follows,
+/// on real time. It redraws only while something on it moves.
+/// </summary>
+public sealed partial class RubberKey : Button
+{
+    // the feel, in seconds: back up, the lamp swelling, the lamp cooling like a warm bulb, the flash at the lock
+    const float UpS = 0.120f, SwellS = 0.085f, CoolS = 0.260f, HoverS = 0.09f, FlashInS = 0.016f, FlashOutS = 0.062f;
+
+    /// <summary>The way down, to the very moment the lock clicks in the sound (0.070 s at the pitch each kind is played at, data/sounds.json).</summary>
+    float DownS => Heavy ? 0.073f : 0.060f;
+
+    /// <summary>The bigger, heavier kind: it sinks deeper and sounds lower.</summary>
+    public bool Heavy { get; set; }
+    public bool Latches { get; set; } = true;
+    public string Word { get; private set; } = "";
+    public string? Sign { get; private set; }
+    public string? Count { get; private set; }
+    /// <summary>The lamp's colour.</summary>
+    public Color Lamp { get; private set; } = MetalPaint.Amber;
+    /// <summary>What the sign and the count are printed in while unlit; null: as the word.</summary>
+    public Color? Print { get; private set; }
+    public int FontPx { get; set; } = 14;
+    public float SignPx { get; set; } = 18;
+    /// <summary>From the word's sign to the word, and from the word to its count.</summary>
+    public float Space { get; set; } = 7;
+    /// <summary>How bright the lamp burns now, over 1 in its flash; the strip round the key asks to light its metal.</summary>
+    public float Glow => Burn * (1 + 0.55f * _flash);
+    public Color GlowInk => Burning;
+    public event Action? GlowChanged;
+
+    Glide _sink, _lamp, _hover;
+    float _warm;               // how red the bulb goes as it dims: eased in and out, a key caught halfway keeps its colour
+    float _spark, _flash;      // the flash: a spark struck at the lock, and the lamp following it
+    bool _down, _primed;
+
+    public RubberKey()
+    {
+        FocusMode = FocusModeEnum.None;
+        ActionMode = ActionModeEnum.Press;
+        ProcessMode = ProcessModeEnum.Always;
+        MouseDefaultCursorShape = CursorShape.PointingHand;
+        ClipText = true;
+        foreach (var s in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" }) AddThemeStyleboxOverride(s, new StyleBoxEmpty());
+        SetProcess(false);
+        MouseEntered += () => Wake(ref _hover, 1, HoverS);
+        MouseExited += () => Wake(ref _hover, 0, HoverS * 2);
+        Pressed += () => { if (!Latches) Down(true); };
+    }
+
+    public void Show(string word, string? sign, string? count, Color lamp, Color? print, string tip)
+    {
+        if (word == Word && sign == Sign && count == Count && lamp == Lamp && print == Print && tip == TooltipText) return;
+        (Word, Sign, Count, Lamp, Print, TooltipText) = (word, sign, count, lamp, print, tip);
+        QueueRedraw();
+    }
+
+    /// <summary>What it needs beside the rubber's own edges to show all it says.</summary>
+    public float Inner => (Sign != null ? SignPx + Space : 0) + MetalPaint.Width(MetalPaint.Bold, Word, FontPx) + (Count != null ? Space + 2 + CountW : 0);
+    float CountW => MetalPaint.Width(MetalPaint.Bold, Count!, FontPx);
+
+    /// <summary>Down for good, or let up again. <paramref name="heard"/>: the player did this, so it thunks.</summary>
+    public void Latch(bool down, bool heard)
+    {
+        if (!_primed || !IsVisibleInTree())
+        {
+            // nobody saw it move
+            if (_primed && down == _down) return;
+            _primed = true; _down = down; _spark = _flash = 0;
+            _sink.Snap(down ? 1 : 0); _lamp.Snap(down ? 1 : 0);
+            QueueRedraw(); GlowChanged?.Invoke();
+            if (down && heard) Thunk(1);
+            return;
+        }
+        if (down == _down) { if (down && heard) Thunk(0.4f); return; }     // it is down already: the finger only meets rubber
+        if (down) { Down(heard); return; }
+        Up();
+    }
+
+    void Down(bool heard)
+    {
+        _primed = true; _down = true;
+        Wake(ref _sink, 1, DownS);
+        if (heard) Thunk(1);
+    }
+
+    void Up()
+    {
+        _down = false; _spark = 0;
+        Wake(ref _sink, 0, UpS);
+        Wake(ref _lamp, 0, CoolS);
+    }
+
+    void Thunk(float gain) => SoundDesk.Current?.Ui(Heavy ? "key_heavy" : "key_light", gain);
+
+    void Wake(ref Glide g, float to, float seconds)
+    {
+        g.Go(to, seconds);
+        SetProcess(true);
+    }
+
+    public override void _Process(double delta)
+    {
+        float dt = Mathf.Min((float)delta, 0.034f);     // a frame that hung must not swallow the motion
+        bool falling = _sink.Moving && _down;
+        float glow = Glow;
+        _sink.Step(dt); _lamp.Step(dt); _hover.Step(dt);
+        if (_down && _sink.X > 0.5f) _lamp.Go(1, SwellS);     // the contact closes on the way down
+        if (falling && !_sink.Moving) _spark = 1;              // locked
+        _flash += (_spark - _flash) * (1 - Mathf.Exp(-dt / FlashInS));
+        _spark *= Mathf.Exp(-dt / FlashOutS);
+        _warm = Mathf.MoveToward(_warm, _down ? 0 : 0.45f, dt / 0.15f);
+        if (_spark < 0.004f && _flash < 0.004f) _spark = _flash = 0;
+        if (_down && !Latches && !_sink.Moving && !IsPressed()) Up();
+        QueueRedraw();
+        if (glow != Glow) GlowChanged?.Invoke();
+        if (!_sink.Moving && !_lamp.Moving && !_hover.Moving && _spark == 0 && _flash == 0 && (Latches || !_down)) SetProcess(false);
+    }
+
+    float Burn => Mathf.Pow(Mathf.Max(0, _lamp.X), 1.7f);
+    /// <summary>The lamp's colour now: a bulb going out turns redder before it is gone.</summary>
+    Color Burning
+    {
+        get
+        {
+            float warm = _warm * (1 - _lamp.X);
+            return new Color(Lamp.R, Lamp.G * (1 - warm * 0.55f), Lamp.B * (1 - warm)).Lerp(Colors.White, 0.35f * _flash);
+        }
+    }
+
+    public override void _Draw()
+    {
+        var well = new Rect2(Vector2.Zero, Size);
+        float s = Mathf.Clamp(_sink.X, 0, 1), burn = Burn, travel = Heavy ? 3 : 2, h = _hover.X;
+        var glow = Burning;
+        DrawRect(well, new Color(0.012f, 0.012f, 0.014f));
+        // the lamp sits at the bottom of the well: its light stands in the gap round the pad
+        if (burn > 0.01f)
+        {
+            RubberPaint.Ring(this, well, glow with { A = Mathf.Min(1, burn) });
+            if (_flash > 0.01f) RubberPaint.Ring(this, well, Colors.White with { A = 0.5f * _flash * burn });
+        }
+        // up, the pad stands proud on its own thickness and throws a shadow below; down, it is level with the metal and the shadow has closed
+        float gap = Heavy ? 3 : 2.5f;
+        var pad = new Rect2(gap, gap - 1.5f + s * (travel - 0.5f), well.Size.X - 2 * gap, well.Size.Y - 2 * gap + 1.5f - travel + 0.5f);
+        if (s < 1)
+        {
+            RubberPaint.Pad(this, new Rect2(pad.Position + new Vector2(-1, (1 - s) * (travel + 1)), pad.Size + new Vector2(2, 1)), new Color(0, 0, 0, 0.75f * (1 - s)));
+            RubberPaint.Pad(this, new Rect2(pad.Position + new Vector2(0, (1 - s) * travel), pad.Size), new Color(0.58f, 0.57f, 0.56f));
+        }
+        var face = new Color(1, 1, 1).Darkened(0.10f * s).Lerp(new Color(1.28f, 1.27f, 1.25f), h * (1 - burn));
+        face = face.Lerp(new Color(0.75f + 1.15f * glow.R, 0.75f + 1.15f * glow.G, 0.75f + 1.15f * glow.B), 0.62f * Mathf.Min(1.5f, burn * (1 + 0.5f * _flash)));
+        RubberPaint.Pad(this, pad, face with { A = 1 });
+        RubberPaint.Grain(this, pad.Grow(-2));
+        if (burn > 0.01f) RubberPaint.Inside(this, pad, glow with { A = Mathf.Min(1, burn * (0.30f + 0.3f * _flash)) });
+
+        // what is printed on it moves with it; at rest it stands on whole pixels
+        float down = s * travel - (travel - 1), mid = well.Size.Y / 2 + (s is 0 or 1 ? Mathf.Round(down) : down);
+        var rest = new Color(0.80f, 0.775f, 0.74f).Lerp(Colors.White, 0.35f * h);
+        var lit = glow.Lerp(Colors.White, 0.42f + 0.3f * _flash);
+        float on = Mathf.Min(1, burn);
+        if (Disabled) rest = rest with { A = 0.45f };
+        float x = Mathf.Round((well.Size.X - Inner) / 2);
+        if (Sign != null)
+        {
+            Signs.Draw(this, Sign, new Vector2(x, SignTop(mid)), SignPx, (Print is { } p ? p.Lerp(Colors.White, 0.2f * h) : rest).Lerp(lit, on));
+            x += SignPx + Space;
+        }
+        float line = mid + FontPx * 0.355f;
+        if (s is 0 or 1) line = Mathf.Round(line);
+        float after = MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, line), Word, FontPx, rest.Lerp(lit, on));
+        if (Count != null)
+            MetalPaint.Text(this, MetalPaint.Bold, new Vector2(after + Space + 2, line), Count, FontPx, (Print is { } q ? Count == "0" ? q.Lerp(new Color(0.4f, 0.4f, 0.4f), 0.4f) : q : rest).Lerp(lit, on));
+        float SignTop(float m) => s is 0 or 1 ? Mathf.Round(m - SignPx / 2) : m - SignPx / 2;
+    }
+}
+
+/// <summary>The rubber and the light: a few small textures, made once, stretched over their middle only, so edges and corners stay as they are.</summary>
+public static class RubberPaint
+{
+    static StyleBoxTexture? _pad, _ring, _spill, _inside;
+    static ImageTexture? _grain;
+
+    /// <summary>How far a lamp's light reaches past the well.</summary>
+    public const int Reach = 15;
+
+    /// <summary>A nine-patch from a picture of (how deep inside the rounded edge, how far down): positive inside.</summary>
+    static StyleBoxTexture Make(int margin, float outside, float corner, Func<float, float, Color> ink)
+    {
+        int n = margin * 2 + 4;
+        var img = Image.CreateEmpty(n, n, false, Image.Format.Rgba8);
+        float half = n / 2f - outside;
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float qx = Mathf.Abs(x + 0.5f - n / 2f) - half + corner, qy = Mathf.Abs(y + 0.5f - n / 2f) - half + corner;
+                float d = -(new Vector2(Mathf.Max(qx, 0), Mathf.Max(qy, 0)).Length() + Mathf.Min(Mathf.Max(qx, qy), 0) - corner);
+                img.SetPixel(x, y, ink(d, (y + 0.5f) / n));
+            }
+        var box = new StyleBoxTexture { Texture = ImageTexture.CreateFromImage(img) };
+        box.SetTextureMarginAll(margin);
+        return box;
+    }
+
+    static void Draw(CanvasItem ci, StyleBoxTexture box, Rect2 r, Color ink)
+    {
+        box.ModulateColor = ink;
+        ci.DrawStyleBox(box, r);
+    }
+
+    /// <summary>The pad: charcoal, its rim rounded off, catching a little light above.</summary>
+    public static void Pad(CanvasItem ci, Rect2 r, Color ink) => Draw(ci, _pad ??= Make(8, 0, 3.2f, (d, down) =>
+    {
+        float rim = Mathf.Clamp(1 - Mathf.Abs(d - 1.2f) / 1.3f, 0, 1), v = 0.178f - 0.022f * down + rim * Mathf.Lerp(0.115f, 0.02f, down);
+        return new Color(v, v * 0.985f, v * 0.965f, Mathf.Clamp(d + 0.5f, 0, 1));
+    }), r, ink);
+
+    /// <summary>The line of light in the gap round the pad, and its soft inner glow.</summary>
+    public static void Ring(CanvasItem ci, Rect2 r, Color ink) => Draw(ci, _ring ??= Make(9, 0, 2.5f, (d, _) =>
+        new Color(1, 1, 1, Mathf.Clamp(Mathf.Clamp(1.4f - Mathf.Abs(d - 1.3f), 0, 1) + 0.4f * Mathf.Exp(-Mathf.Max(0, d - 1.5f) / 2), 0, 1))), r, ink);
+
+    /// <summary>Lamp light falling on the pad from its rim inward.</summary>
+    public static void Inside(CanvasItem ci, Rect2 r, Color ink) => Draw(ci, _inside ??= Make(9, 0, 3.2f, (d, _) =>
+        new Color(1, 1, 1, Mathf.Clamp(d + 0.5f, 0, 1) * Mathf.Exp(-Mathf.Max(0, d) / 3.2f))), r, ink);
+
+    /// <summary>What the lamp throws on the metal round a well, for a layer that adds light. The well itself stays clear.</summary>
+    public static void Spill(CanvasItem ci, Rect2 well, Color ink) => Draw(ci, _spill ??= Make(Reach + 9, Reach, 3, (d, _) =>
+        d >= 0 ? new Color(1, 1, 1, 0) : new Color(1, 1, 1, Mathf.Pow(Mathf.Clamp(1 + d / Reach, 0, 1), 2) * (0.55f + 0.45f * Mathf.Exp(d / 3)))), well.Grow(Reach), ink);
+
+    /// <summary>The fine tooth of rubber.</summary>
+    public static void Grain(CanvasItem ci, Rect2 r)
+    {
+        if (_grain == null)
+        {
+            var img = Image.CreateEmpty(128, 64, false, Image.Format.Rgba8);
+            var rnd = new Random(77);
+            for (int y = 0; y < 64; y++) for (int x = 0; x < 128; x++) { double v = rnd.NextDouble() - 0.5; img.SetPixel(x, y, v > 0 ? new Color(1, 1, 1, (float)v * 0.065f) : new Color(0, 0, 0, (float)-v * 0.17f)); }
+            _grain = ImageTexture.CreateFromImage(img);
+        }
+        ci.DrawTextureRect(_grain, new Rect2(r.Position.Round(), r.Size.Round()), true);
+    }
+}

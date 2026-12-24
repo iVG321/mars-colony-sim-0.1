@@ -22,7 +22,7 @@ public sealed partial class DeckBody : Control
 
     public bool Small { get; set; }
 
-    readonly List<Button> _tabs = new();
+    readonly KeyRow _tabs = new() { Heavy = true };
     readonly Label _tabHint = Hint("");
     readonly Button _goalsChip = Chip("Earth's goals (G), and what there is to spend"), _labChip = Chip("The science lab's job and its time left: click for the tech map (K)");
     readonly BuildMenu _build = new();
@@ -38,30 +38,22 @@ public sealed partial class DeckBody : Control
     string _tab = "colony";
     bool _nothing = true;
     bool _hintGold;
-    static readonly string[] TabIds = { "colony", "power", "goals", "earth", "build", "workers", "jobs", "log" };
+    static readonly (string Id, string Word)[] Tabs = { ("colony", "Colony"), ("power", "Power"), ("goals", "Goals"), ("earth", "Earth"), ("build", "Build"), ("workers", "Workers"), ("jobs", "Jobs"), ("log", "Log") };
+    static readonly Color TabLamp = new(1.0f, 0.63f, 0.20f);   // a warm amber bulb
+
+    /// <summary>The tab keys, by the room there is.</summary>
+    static RowLook TabLook(float width) => width < 1000 ? new(40, 4, 3, 13, 15, 8, 5) : width < 1300 ? new(46, 5, 3, 14, 18, 11, 7) : new(52, 5, 4, 15, 21, 14, 8);
+    /// <summary>From the top of the body to the content under the tab keys.</summary>
+    float TabTop => TabLook(Size.X).High + 4;
 
     public string Tab => _tab;
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Pass;
-        foreach (var (id, label) in new[] { ("colony", "Colony"), ("power", "Power"), ("goals", "Goals"), ("earth", "Earth"), ("build", "Build"), ("workers", "Workers"), ("jobs", "Jobs"), ("log", "Log") })
-        {
-            var b = new Button { Text = label, ToggleMode = true, FocusMode = FocusModeEnum.None };
-            string tab = id;
-            b.Pressed += () => TabPressed?.Invoke(tab);
-            foreach (var (state, fill) in new[] { ("normal", Colors.Transparent), ("disabled", Colors.Transparent), ("focus", Colors.Transparent),
-                ("hover", new Color(1, 1, 1, 0.07f)), ("pressed", new Color(0.12f, 0.34f, 0.36f)), ("hover_pressed", new Color(0.14f, 0.39f, 0.41f)) })
-            {
-                var box = new StyleBoxFlat { BgColor = fill, AntiAliasing = true };
-                box.SetCornerRadiusAll(12);
-                b.AddThemeStyleboxOverride(state, box);
-            }
-            b.AddThemeColorOverride("font_color", MetalPaint.InkDim);
-            b.AddThemeColorOverride("font_pressed_color", Colors.White);
-            _tabs.Add(b);
-            AddChild(b);
-        }
+        _tabs.Show(Tabs.Select(t => new KeyFace(t.Id, t.Word.ToUpperInvariant(), "tab_" + t.Id, null, TabLamp, null, "")).ToList());
+        _tabs.Picked += tab => TabPressed?.Invoke(tab);
+        AddChild(_tabs);
         _tabHint.HorizontalAlignment = HorizontalAlignment.Right;
         // gold (a tab over a selection): a click on the line brings the picked thing's card back
         _tabHint.GuiInput += e => { if (_hintGold && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { KeyPressed?.Invoke("card"); _tabHint.AcceptEvent(); } };
@@ -123,32 +115,24 @@ public sealed partial class DeckBody : Control
     public void Arrange()
     {
         float w = Size.X, h = Size.Y;
-        float tabH = Small ? 21 : 23, x = 0;
-        foreach (var t in _tabs)
-        {
-            t.Visible = true; // the tabs stay up with a selection: one click back to the colony, the build menu or the jobs
-            float tw = MetalPaint.Width(MetalPaint.Face, t.Text, 13) + 22;
-            t.Position = new Vector2(x, 0);
-            t.Size = new Vector2(tw, tabH);
-            x += tw + 1;
-        }
-        _trackW = x - 1;
-        QueueRedraw();
+        var look = TabLook(w);
+        float x = _tabs.Lay(look, w), tabH = Small ? 21 : 23, lineY = Mathf.Round((look.High - tabH) / 2);
+        _tabs.Size = new Vector2(x, look.High);
         float right = w;
         foreach (var chip in new[] { _goalsChip, _labChip })
         {
             if (!chip.Visible) continue;
             float cw = Mathf.Min(MetalPaint.Width(MetalPaint.Face, chip.Text, 13) + 18, Mathf.Max(60, right - x - 6));   // a long lab job in a small window ends in dots
             right -= cw;
-            chip.Position = new Vector2(right, 0);
+            chip.Position = new Vector2(right, lineY);
             chip.Size = new Vector2(cw, tabH);
             right -= 4;
         }
         float hintW = Mathf.Max(0, right - x - 16);
         _tabHint.Visible = hintW >= 120;   // half a sentence helps nobody
-        _tabHint.Position = new Vector2(x + 10, 2);
+        _tabHint.Position = new Vector2(x + 10, lineY + 2);
         _tabHint.Size = new Vector2(hintW, tabH - 2);
-        float top = tabH + 6;
+        float top = TabTop;
         float headW = _nothing ? 0 : Mathf.Clamp(w * 0.31f, 240, 360);
         _head.Visible = !_nothing;
         _head.Position = new Vector2(0, top);
@@ -190,14 +174,6 @@ public sealed partial class DeckBody : Control
     }
 
     const float EarthShare = 0.58f;
-    float _trackW;
-
-    /// <summary>The groove the tabs sit in.</summary>
-    public override void _Draw()
-    {
-        float tabH = Small ? 21 : 23;
-        MetalPaint.Pill(this, new Rect2(-2, -2, _trackW + 4, tabH + 4), new Color(0.025f, 0.03f, 0.038f), new Color(1, 1, 1, 0.10f));
-    }
 
     void Want(float h)
     {
@@ -209,6 +185,7 @@ public sealed partial class DeckBody : Control
 
     public void SetTab(string tab)
     {
+        _tabs.Hold(tab, true);
         if (tab == _tab) return;
         _tab = tab;
         Arrange();
@@ -235,7 +212,7 @@ public sealed partial class DeckBody : Control
             "jobs" => "Click a word to change it. Click a heading to change everyone.",
             _ => "Hover the numbers up top for more.",
         });
-        float w = Size.X, tabTop = (Small ? 21 : 23) + 6;
+        float w = Size.X, tabTop = TabTop;
         if (_tab == "build") _build.Show(build, placing);
         else if (_tab == "earth") { _catalogue.Show(catalogue); _manifest.Show(manifest); }
         else if (_tab == "jobs") _jobs.Show(jobs);
@@ -267,10 +244,7 @@ public sealed partial class DeckBody : Control
         _tabHint.TooltipText = text;
     }
 
-    void TabLabels(bool pressed)
-    {
-        for (int i = 0; i < _tabs.Count; i++) _tabs[i].SetPressedNoSignal(pressed && TabIds[i] == _tab);
-    }
+    void TabLabels(bool pressed) => _tabs.Hold(pressed ? _tab : null, false);
 
     public void ShowSelection(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> levers, string hint, Texture2D? face = null)
     {
@@ -280,9 +254,9 @@ public sealed partial class DeckBody : Control
         if (_hintGold) { _hintGold = false; _tabHint.AddThemeColorOverride("font_color", MetalPaint.InkFaint); _tabHint.MouseDefaultCursorShape = CursorShape.Arrow; }
         SetHint(hint);
         // all of the card: the head's name and levers, or the why line over the longest column, whichever is taller
-        float tabH = Small ? 21 : 23, whyH = MetalPaint.Wrap(MetalPaint.Face, card.Why, 14, _columns.Size.X, 2).Count > 1 ? 38 : Small ? 19 : 21;
+        float whyH = MetalPaint.Wrap(MetalPaint.Face, card.Why, 14, _columns.Size.X, 2).Count > 1 ? 38 : Small ? 19 : 21;
         if (whyH != _whyH) { _whyH = whyH; Arrange(); }
-        Want(tabH + 6 + Math.Max(_head.WantFor(levers.Count(k => k != null)), whyH + 3 + _columns.WantFor(card.Columns, _columns.Size.X)));
+        Want(TabTop + Math.Max(_head.WantFor(levers.Count(k => k != null)), whyH + 3 + _columns.WantFor(card.Columns, _columns.Size.X)));
         _head.Show(card, thumb, levers, face);
         if (_why.Text != card.Why) { _why.Text = card.Why; _why.TooltipText = MetalPaint.Tip(card.Why); }
         _why.AddThemeColorOverride("font_color", card.StatusTone >= Tone.Notice ? MetalPaint.ToneInk(card.StatusTone, MetalPaint.Ink) : MetalPaint.Ink);

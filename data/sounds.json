@@ -13,7 +13,7 @@
 
   "beds": { "wind": "wind", "storm": "storm", "room": "room" },
 
-  "_sounds": "files: one is drawn each time, never the last one again. bus: world, signals or interface. db: its level. loop: runs on. jitter: how far the pitch wanders per play. gap_s: the least time between two plays. slow_pitch, swing_s: a vehicle's loop runs at this share of its pitch at a standstill and at its own at full_m_s (mix); it takes swing_s to pull away and to come to rest. lead_s: how long before the moment it belongs to it starts (a ship is heard coming down).",
+  "_sounds": "files: one is drawn each time, never the last one again. bus: world, signals or interface. db: its level. loop: runs on. jitter: how far the pitch wanders per play. gap_s: the least time between two plays. pitch: played this much faster and higher. slow_pitch, swing_s: a vehicle's loop runs at this share of its pitch at a standstill and at its own at full_m_s (mix); it takes swing_s to pull away and to come to rest. lead_s: how long before the moment it belongs to it starts (a ship is heard coming down). key_heavy, key_light: the console's rubber keys, the top row and the one under it. There are three recordings to choose from, change files in both lines: key_a.wav (soft, mostly rubber), key_b.wav (sturdy), key_c.wav (heavy, the lock rings a little). The lock clicks 0.070 s into each; pitch moves that with the pad's own travel (RubberKey).",
   "sounds": {
     "wind":       { "files": ["wind.ogg"], "bus": "world", "db": -24, "loop": true },
     "storm":      { "files": ["storm.ogg"], "bus": "world", "db": -6.4, "loop": true },
@@ -60,6 +60,8 @@
     "death":      { "files": ["death.ogg"], "bus": "signals", "db": -27.1, "gap_s": 5 },
 
     "click":      { "files": ["click_1.ogg", "click_2.ogg", "click_3.ogg", "click_4.ogg"], "bus": "interface", "db": -8, "jitter": 0.04, "gap_s": 0.04 },
+    "key_heavy":  { "files": ["key_b.wav"], "bus": "interface", "db": -5, "pitch": 0.96, "jitter": 0.015, "gap_s": 0.03 },
+    "key_light":  { "files": ["key_b.wav"], "bus": "interface", "db": -9, "pitch": 1.16, "jitter": 0.02, "gap_s": 0.03 },
     "place":      { "files": ["place_1.ogg", "place_2.ogg", "place_3.ogg", "place_4.ogg", "place_5.ogg"], "bus": "interface", "db": -10.9, "jitter": 0.05, "gap_s": 0.05 },
     "refuse":     { "files": ["refuse.ogg"], "bus": "interface", "db": -8, "gap_s": 0.2 },
     "pause":      { "files": ["pause.ogg"], "bus": "interface", "db": -7, "gap_s": 0.1 },

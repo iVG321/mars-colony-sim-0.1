@@ -125,7 +125,7 @@ public sealed partial class SoundDesk : Node
     void Hook(Node n)
     {
         var click = new Callable(this, MethodName.Click);
-        if (n is BaseButton && !n.IsConnected(BaseButton.SignalName.Pressed, click)) n.Connect(BaseButton.SignalName.Pressed, click);      // (a node moved in the tree is added twice)
+        if (n is BaseButton and not RubberKey && !n.IsConnected(BaseButton.SignalName.Pressed, click)) n.Connect(BaseButton.SignalName.Pressed, click);      // (a node moved in the tree is added twice; a rubber key has its own thunk)
     }
     void Click() => Ui("click");
 
@@ -202,7 +202,7 @@ public sealed partial class SoundDesk : Node
         Node player;
         int f = _random.Next(d.Streams.Length);
         if (f == _lastFile[sound] && d.Streams.Length > 1) f = (f + 1) % d.Streams.Length;
-        float pitch = 1 + d.Jitter * (2 * _random.NextSingle() - 1), volume = Mathf.LinearToDb(gain);
+        float pitch = d.Pitch * (1 + d.Jitter * (2 * _random.NextSingle() - 1)), volume = Mathf.LinearToDb(gain);
         if (d.Bus == "world")
         {
             var p = _shots.Find(x => !x.Playing);
