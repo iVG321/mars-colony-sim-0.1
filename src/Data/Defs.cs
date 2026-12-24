@@ -466,6 +466,8 @@ public sealed class GameData
     public EventsDef Events { get; init; } = new();
     /// <summary>HALE-9's hint levers (data/hints.json): when a hint fires and what its button offers. Advice reads them; the sim never does.</summary>
     public HintsDef Hints { get; init; } = new();
+    /// <summary>HALE-9's voice on his one card (data/hale.json): words, and when he speaks of what.</summary>
+    public HaleDef Hale { get; init; } = new();
     /// <summary>Ground kinds (data/ground.json) by id.</summary>
     public IReadOnlyDictionary<string, GroundDef> Ground { get; init; } = new Dictionary<string, GroundDef>();
     /// <summary>The map's data (data/world.json) as text: the World layer reads it (its generators keep the old game's dotted-path reader);
@@ -510,6 +512,8 @@ public sealed record GoalDef(string Id, string Label, double Pays, string? Built
 {
     /// <summary>alive_through: an event's id (a dust storm of data/events.json): met when it is over and nobody has died.</summary>
     public string? AliveThrough { get; init; }
+    /// <summary>fresh: how many of its building it asks for besides those that stand at the start: the card counts these ("0 of 4"). 0: all of them.</summary>
+    public int Fresh { get; init; }
     /// <summary>place: the building HALE-9's hint for this goal puts in the hand (a made goal's maker); a built goal's own kind if unset.</summary>
     public string? Place { get; init; }
     /// <summary>found: a deposit family or type ("buried glacier", "ice sheet"): met when a radar or a survey has found one.</summary>
@@ -563,6 +567,32 @@ public sealed record CatalogueItem(string Label, double Price, bool Seat, string
 /// Insolation is the share of clear-sky sunlight that reaches the ground (the one scalar the sim multiplies into sunlight). SI: seconds.</summary>
 public sealed record StormDef(string Id, string Label, double StartMinS, double StartMaxS, double WarnS, double RampS, double HoldS, double DecayS,
     double PeakInsolation, double OutsideHoldBelow, double PanelDustGain);
+
+/// <summary>HALE-9's voice (data/hale.json). Words by key, with {} filled in; and the levers of when something is worth his card.</summary>
+public sealed class HaleDef
+{
+    static readonly IReadOnlyDictionary<string, string> None = new Dictionary<string, string>();
+    /// <summary>The building sites hold this many sols of work (WorkHPerSol a head): he asks for nothing new.</summary>
+    public double BusySols { get; init; } = 1.5;
+    public double WorkHPerSol { get; init; } = 6;
+    /// <summary>Beds for a crew ship come up this long before they would have to be started, and this much sooner when the nights cannot carry them.</summary>
+    public double BedsMarginSols { get; init; } = 8;
+    public double BedsPowerSols { get; init; } = 25;
+    /// <summary>A kit still on its way to the depot is worth a row from this near on.</summary>
+    public double RowAheadSols { get; init; } = 15;
+    /// <summary>Warmth (0 to 1) worth a word, and warmth that is red whatever else is true.</summary>
+    public double UnwellLevel { get; init; } = 0.75;
+    public double ChillRedLevel { get; init; } = 0.35;
+    public IReadOnlyDictionary<string, string> Card { get; init; } = None;
+    public IReadOnlyList<string> Calm { get; init; } = new[] { "All quiet." };
+    /// <summary>By what a trouble is about: the card's title, what stands at the end of its clock, and his aside.</summary>
+    public IReadOnlyDictionary<string, string> Heads { get; init; } = None;
+    public IReadOnlyDictionary<string, string> Ends { get; init; } = None;
+    public IReadOnlyDictionary<string, string> Remarks { get; init; } = None;
+    public IReadOnlyDictionary<string, string> People { get; init; } = None;
+    /// <summary>By the id of a goal of data/earth.json.</summary>
+    public IReadOnlyDictionary<string, string> Goals { get; init; } = None;
+}
 
 /// <summary>HALE-9's hint levers (data/hints.json).</summary>
 public sealed class HintsDef

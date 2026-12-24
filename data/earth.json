@@ -7,7 +7,7 @@
   },
 
   "goals": [
-    { "id": "tiles", "label": "Stand up the four solar tiles from the pad", "built": "solar_tile", "count": 10, "pays": 6,
+    { "id": "tiles", "label": "Stand up the four solar tiles from the pad", "built": "solar_tile", "count": 10, "fresh": 4, "pays": 6,
       "note": "Sol 0-1, the first night: the four kits on the pad, an hour's work each. The normal start counts to 16 (its own goal_counts: twelve stand already)" },
     { "id": "first_night", "label": "Everyone through the first night", "alive_at_sol": 1, "pays": 4 },
     { "id": "dig", "label": "Dig the first regolith", "made": "regolith", "kg": 500, "place": "regolith_digger", "pays": 6,

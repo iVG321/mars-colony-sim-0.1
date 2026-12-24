@@ -92,6 +92,7 @@ public static partial class Loader
                 if (g.Place != null && !buildings.ContainsKey(g.Place)) throw new DataException($"earth.json goal {g.Id}: place '{g.Place}' is not a building kind");
             string hintsPath = Path.Combine(dataDir, "hints.json");
             var hints = File.Exists(hintsPath) ? LoadHints(hintsPath, buildings, earth) : new HintsDef();
+            var hale = LoadHale(Path.Combine(dataDir, "hale.json"), earth);
             string worldPath = Path.Combine(dataDir, "world.json");
             string world = File.Exists(worldPath) ? File.ReadAllText(worldPath) : throw new DataException($"no {worldPath}: the map's data (World layer)");
             string vehiclesPath = Path.Combine(dataDir, "vehicles.json");
@@ -108,7 +109,7 @@ public static partial class Loader
             foreach (var g in earth.Goals)
                 if (g.Sites > sites.Sites.Count) throw new DataException($"earth.json goal {g.Id}: {g.Sites} sites, but expeditions.json has {sites.Sites.Count}");
             var (lessons, until) = LoadLessons(Path.Combine(dataDir, "lessons.json"), buildings);
-            return new GameData { Clock = ClockDef.From(LoadValues(Path.Combine(dataDir, "clock.json"))), Upgrades = upgrades, Salvage = SalvageDef.Load(Path.Combine(dataDir, "salvage.json"), buildings, resources), Album = LoadAlbum(Path.Combine(dataDir, "album.json"), buildings, earth), Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
+            return new GameData { Hale = hale, Clock = ClockDef.From(LoadValues(Path.Combine(dataDir, "clock.json"))), Upgrades = upgrades, Salvage = SalvageDef.Load(Path.Combine(dataDir, "salvage.json"), buildings, resources), Album = LoadAlbum(Path.Combine(dataDir, "album.json"), buildings, earth), Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
                 Vehicles = vehicles, VehicleRules = vrules };
         }
         finally { foreach (var d in docs) d.Dispose(); }
@@ -567,6 +568,33 @@ public static partial class Loader
         return d;
     }
 
+    static HaleDef LoadHale(string path, EarthDef earth)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var r = doc.RootElement;
+        JsonElement Val(string k) => r.TryGetProperty(k, out var x) && x.TryGetProperty("value", out var v) ? v : throw new DataException($"hale.json: missing {{ \"value\" }} for '{k}'");
+        IReadOnlyDictionary<string, string> Words(string k, params string[] keys)
+        {
+            var d = Val(k).EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal);
+            foreach (var key in keys) if (!d.ContainsKey(key)) throw new DataException($"hale.json: {k} needs '{key}'");
+            return d;
+        }
+        var h = new HaleDef
+        {
+            BusySols = Val("busy_sols").GetDouble(), WorkHPerSol = Val("work_h_per_sol").GetDouble(), BedsMarginSols = Val("beds_margin_sols").GetDouble(), BedsPowerSols = Val("beds_power_sols").GetDouble(),
+            RowAheadSols = Val("row_ahead_sols").GetDouble(), UnwellLevel = Val("unwell_level").GetDouble(), ChillRedLevel = Val("chill_red_level").GetDouble(),
+            Card = Words("card", "goal", "going", "warning", "critical", "news", "calm", "notice", "crew_on_it", "first", "first_made", "waits", "then", "smaller_one", "smaller_many", "more_one", "more_many", "close", "left", "by", "battery", "lands", "power_first"),
+            Calm = Val("calm").EnumerateArray().Select(x => x.GetString()!).ToList(),
+            Heads = Words("heads"), Ends = Words("ends"), Remarks = Words("remarks"), Goals = Words("goals"),
+            People = Words("people", new[] { "cold", "hot", "breath", "thirst", "hunger", "tired" }.SelectMany(k => new[] { k + "_one", k + "_two", k + "_many" })
+                .Concat(new[] { "in", "room_cold", "room_hot", "heater_soon", "heater_dark", "heater_broken", "heater_small", "heater_off", "goes_home", "on_order", "nowhere", "nowhere_hot", "hours_left", "air_thin", "air_co2", "air_better",
+                    "tank_dry", "tank_left", "days_left", "slow", "slow_stays", "no_bunk", "dark_bunk", "catching_up", "show", "show_next" }).ToArray()),
+        };
+        if (h.Calm.Count == 0 || h.WorkHPerSol <= 0) throw new DataException("hale.json: calm needs a line, and work_h_per_sol is over 0");
+        foreach (var id in h.Goals.Keys) if (!earth.Goals.Any(g => g.Id == id)) throw new DataException($"hale.json goals: earth.json has no goal '{id}'");
+        return h;
+    }
+
     static HintsDef LoadHints(string path, IReadOnlyDictionary<string, BuildingDef> buildings, EarthDef earth)
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
@@ -806,7 +834,7 @@ public static partial class Loader
             if (built != null && !buildings.ContainsKey(built)) throw new DataException($"earth.json goal {Str(g, "id")}: no building '{built}'");
             if (made != null && !resources.ContainsKey(made)) throw new DataException($"earth.json goal {Str(g, "id")}: no resource '{made}'");
             goals.Add(new GoalDef(Str(g, "id"), Str(g, "label"), Num(g, "pays", 0), built, (int)Num(g, "count", 1), made, Num(g, "kg", 0), Num(g, "alive_at_sol", 0), (int)Num(g, "crew_at_least", 0))
-                { AliveThrough = g.TryGetProperty("alive_through", out var at) ? at.GetString() : null, Place = g.TryGetProperty("place", out var pl) ? pl.GetString() : null,
+                { AliveThrough = g.TryGetProperty("alive_through", out var at) ? at.GetString() : null, Fresh = (int)Num(g, "fresh", 0), Place = g.TryGetProperty("place", out var pl) ? pl.GetString() : null,
                   Found = g.TryGetProperty("found", out var fd) ? fd.GetString() : null, Sites = (int)Num(g, "sites", 0), Born = (int)Num(g, "born", 0), Fitted = (int)Num(g, "fitted", 0), Soil = Num(g, "soil", 0), QuietSols = Num(g, "quiet_sols", 0) });
         }
         var cat = new Dictionary<string, CatalogueItem>(StringComparer.Ordinal);
