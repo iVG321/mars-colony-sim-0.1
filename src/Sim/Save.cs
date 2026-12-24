@@ -12,6 +12,10 @@ public sealed class SaveException(string message) : Exception(message);
 [AttributeUsage(AttributeTargets.Field)]
 public sealed class NotSavedAttribute : Attribute;
 
+/// <summary>Part of a save, but one from before the field was there loads without it: only for what the colony can live without knowing.</summary>
+[AttributeUsage(AttributeTargets.Field)]
+public sealed class SaveMayLackAttribute : Attribute;
+
 /// <summary>
 /// Generic saves (ARCHITECTURE.md section 5): the colony's plain arrays, the plan, the colonists and the clock, written by
 /// field name. There is no per-building or per-part save code: a field is saved unless it is [NotSaved]. The model
@@ -230,7 +234,13 @@ public sealed partial class Colony
                 if (site[i] < 0 || site[i] >= sites.Id.Length) throw new SaveException("The file is damaged (a building on a site that is not there).");
                 entries.Add(new LayoutEntry(kinds[i], ids[i], site[i], x[i], y[i], rot[i], state[i], null) { Shut = shut[i], Z = z[i], LevelS = levelS[i], Field = field[i], Fits = fits[i] });
             }
-            var c = new Colony(new Model(data, sites, entries, Strings(saved, "_ventLabels"), oldPads, upAll), sites, entries);
+            Colony Shaped(int joined) => new(new Model(data, sites, entries, Strings(saved, "_ventLabels"), oldPads, upAll, joined), sites, entries);
+            var c = Shaped(int.MaxValue);
+            // made before some buildings got the parts data marks "joined": read it as it was then, and give it the parts below
+            bool later = false;
+            if (c.Shape != info.Shape)
+                foreach (int round in data.Buildings.Values.SelectMany(d => d.Parts).Select(p => p.Joined).Where(j => j > 0).Distinct().OrderDescending())
+                    if (Shaped(round - 1) is var was && was.Shape == info.Shape) { c = was; later = true; break; }
             if (c.Shape != info.Shape)
                 throw new SaveException($"This colony was saved before new buildings or materials joined the game, and it cannot be carried over. Start a new one, or load it with the version it was made with (the save: {info.Shape}; the game now: {c.Shape}).");
             c.Plan = plan;
@@ -239,6 +249,9 @@ public sealed partial class Colony
             var extra = saved.Keys.Where(k => !used.Contains(k)).ToList();
             if (extra.Count > 0)
                 throw new SaveException($"Made by a different build of the game: it holds {string.Join(", ", extra.Take(4))} that this game does not have (same save format {SaveFormat}).");
+            if (!saved.ContainsKey(nameof(_cutSince))) c.PowerPictureUnknown();
+            // the packs come charged as the site's battery is now, so nothing jumps under or over its floor
+            if (later) c.Relayout(entries, newPacks: c.BatteryFrac());
             return c; // the saved question and answer are the picture: no preview, so the load equals the save field for field
         }
         catch (EndOfStreamException) { throw new SaveException("The file is cut short or damaged."); }
@@ -261,7 +274,8 @@ public sealed partial class Colony
         {
             string name = prefix + f.Name;
             if (IsPlainObject(f.FieldType)) { Pour(f.GetValue(owner)!, name + ".", saved, used); continue; }
-            if (!saved.TryGetValue(name, out var s))
+            if (!saved.TryGetValue(name, out var s) && f.IsDefined(typeof(SaveMayLackAttribute), false)) continue;
+            if (s.Value == null)
                 throw new SaveException($"Made by a different build of the game: it has no {name} (same save format {SaveFormat}).");
             used.Add(name);
             var t = f.FieldType;

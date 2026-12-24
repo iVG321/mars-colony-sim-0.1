@@ -172,6 +172,7 @@ public static partial class Loader
             Name = Path.GetFileNameWithoutExtension(path),
             CrewPerSite = (int)Num(r, "crew_per_site", 4),
             RunningS = Num(r, "running_h", 0) * 3600,
+            GoalCounts = r.TryGetProperty("goal_counts", out var gc) ? Numbers(gc) : new Dictionary<string, double>(),
             Found = r.TryGetProperty("found", out var fnd) ? fnd.EnumerateArray().Select(x => x.GetString()!).ToArray() : Array.Empty<string>(),
             TechOpen = r.TryGetProperty("tech", out var tk) && tk.ValueKind == JsonValueKind.String && tk.GetString() == "open",
             Sites = sites, Links = links, Script = script, Scale = scale,
@@ -594,6 +595,8 @@ public static partial class Loader
                 (IReadOnlyList<string>)(x.TryGetProperty("or", out var or) ? or.EnumerateArray().Select(k => k.GetString()!).ToList() : new List<string>()))).ToList(),
             AlarmWarningWithinSols = Val("alarm_warning_within_sols").GetDouble(), AlarmCriticalWithinSols = Val("alarm_critical_within_sols").GetDouble(),
             UnlockLeads = List("unlock_leads"), LeadBuilds = List("lead_builds"), LeadReadyShare = Val("lead_ready_share").GetDouble(), HomeSavingSols = Val("home_saving_sols").GetDouble(),
+            CloseHomeSols = Val("close_home_sols").GetDouble(), OpenHomeSols = Val("open_home_sols").GetDouble(),
+            PowerCardRows = (int)Val("power_card_rows").GetDouble(), PowerCardLeastW = Val("power_card_least_kw").GetDouble() * 1000, PowerCardWords = Words(Val("power_card_words")),
             UpgradeFromSol = Val("upgrade_from_sol").GetDouble(), OftenWornSols = Val("often_worn_sols").GetDouble(), SlowSols = Val("slow_sols").GetDouble(), HandsShare = Val("hands_share").GetDouble(), QueueWaitMin = Val("queue_wait_min").GetDouble(),
             SurveyMinDaylightH = Val("survey_min_daylight_h").GetDouble(), SurveyReachShare = Val("survey_reach_share").GetDouble(),
             SurveyDoneShare = Val("survey_done_share").GetDouble(), SurveyRadarDoneShare = Val("survey_radar_done_share").GetDouble(),
@@ -610,6 +613,8 @@ public static partial class Loader
             foreach (var key in keys) if (words?.ContainsKey(key) != true) throw new DataException($"hints.json: {where} needs '{key}'");
         }
         Has("cause_words power", h.CauseWords.GetValueOrDefault("power"), "off", "off_do", "broken", "broken_do", "storm", "storm_do", "ahead", "ahead_do", "short", "short_do", "empty", "empty_do", "quiet", "quiet_do", "all", "storm_too");
+        Has("power_card_words", h.PowerCardWords, "now_short", "now_until", "now_floor", "now_dry", "tonight_until", "tonight_holds", "tonight_spare", "now", "made", "used", "tonight", "heating", "many", "small", "new", "new_tip", "got", "sun", "floor",
+            "site", "site_do", "here", "here_do", "home", "home_few", "home_do", "home_ship", "off", "off_do", "down", "down_do", "earth", "open", "open_do", "place_short", "place_dry", "place_holds");
         Has("cause_words spares", h.CauseWords.GetValueOrDefault("spares"), "title", "after", "dark", "out", "soon", "then", "crate", "way", "made", "building", "off", "broken");
         Has("doom_far", h.DoomFar, "o2", "co2", "power", "spares", "food", "water", "cold", "heat", "other", "then");
         Has("tag_words", h.TagWords, "power", "dust");

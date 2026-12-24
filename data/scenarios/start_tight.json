@@ -1,5 +1,5 @@
 {
-  "_about": "Tight-power start: the 4-crew start on half a reactor (3 kW Kilopower against 6.7), half the solar tiles and half the spares, so the solver has to cut and every kilowatt is a choice. Hard, but it can be won: since 12-21 it lands with the chain that keeps people alive (crew quarters, workshop, digger, smelter, press) in place of the three stand-in loads (dummy_grow, dummy_workshop, dummy_lab), which ate power and gave nothing, and with three wind turbines (lever: the old scenario's start had two). The base's east hatch and the row beside it are left free for homes, a bermed vault too (the battery stood a metre too close).",
+  "_about": "Tight-power start: the 4-crew start on a small reactor (3 kW Kilopower against 8), half the solar tiles and half the spares, so the solver has to cut and every kilowatt is a choice. Hard, but it can be won: since 12-21 it lands with the chain that keeps people alive (crew quarters, workshop, digger, smelter, press) in place of the three stand-in loads (dummy_grow, dummy_workshop, dummy_lab), which ate power and gave nothing, and with three wind turbines (lever: the old scenario's start had two). The base's east hatch and the row beside it are left free for homes, a bermed vault too (the battery stood a metre too close).",
 
   "crew_per_site": 4,
 
@@ -12,7 +12,7 @@
           "note": "Shallow icy ground north-east of the base (data/ground.json icy_soil), as in start_4crew: where an ice drill may stand, clear of the homes' east line" }
       ],
       "buildings": [
-        { "kind": "base_t1", "id": "base", "x": 0, "y": 0, "start": { "water_clean_kg": 600, "water_dirty_kg": 65, "food_kg": 330, "n2_bottled_kg": 75, "o2_bottled_kg": 40 } },
+        { "kind": "base_t1", "id": "base", "x": 0, "y": 0, "start": { "power_frac": 1.0, "water_clean_kg": 600, "water_dirty_kg": 65, "food_kg": 330, "n2_bottled_kg": 75, "o2_bottled_kg": 40 } },
         { "kind": "airlock", "id": "airlock", "x": -7.5, "y": 0 },
         { "kind": "cargo_pad", "id": "pad", "x": -20, "y": -8, "start": { "food_kg": 580, "spares_kg": 80 }, "start_note": "Food for a year a head (Ivo 12-23): 330 kg in the base and 580 kg of pallets here, 910 kg for four at 0.617 kg a day. Two spare parts (the normal start has four): the tight start runs short of spares as of power", "kits": { "science_lab": 1, "crew_quarters": 1, "workshop": 1, "regolith_digger": 1, "smelter": 1, "brick_press": 1, "atmosphere_processor": 1, "solar_tile": 4, "battery_bank": 1, "grow_module": 1, "composter": 1, "wind_turbine": 3, "dig_site": 1, "soil_oven": 1 },
           "kits_note": "The landing cargo, crated on the pad: four solar tiles, a battery bank, three wind turbines, crew quarters, the grow module (the first fresh food; the landed food lasts a year), the lab, the steel chain and the dig chain (old scenario build.*.kits: 4 tiles, 1 bank, 1 grow module, 2 turbines)" },

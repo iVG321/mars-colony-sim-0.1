@@ -142,7 +142,7 @@
         "note": "keeps: it puts back the heat the pool loses, before the pump gets any power, and melts the pool through again after it froze. Its band is homes so a battery keeps its last share for it" },
       { "part": "converter", "name": "Drill heater and pump", "law": "fixed",
         "in": { "power_kw": 6.3, "intake_buried_glacier_kg_h": 10 }, "out": { "water_clean_kg_h": 10 },
-        "note": "0.63 kWh per kg at up to 10 kg/h, as far as the power beside it reaches. A tenth of the old well's 100 kg/h and 63 kW (lever: one 6.7 kW reactor runs it round the clock, fourteen solar tiles and a battery about half of that; a bigger colony places more wells)" },
+        "note": "0.63 kWh per kg at up to 10 kg/h, as far as the power beside it reaches. A tenth of the old well's 100 kg/h and 63 kW (lever: one 8 kW reactor runs it round the clock, fourteen solar tiles and a battery about half of that; a bigger colony places more wells)" },
       { "part": "store", "resource": "water_clean", "capacity_kg": 5000, "haul_out": 1,
         "note": "The insulated tank: five trailers, or one load of the driverless hauler (placeholder). Rovers load from here; full, the well waits and keeps its pool warm" },
       { "part": "wear", "of": "Drill heater and pump", "life_run_h": 8000, "spares_kg": 40, "repair_h": 3,
