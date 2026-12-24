@@ -2,13 +2,12 @@ namespace MarsColony.View.Models;
 
 /// <summary>
 /// The buildings the M1 build menu adds: the grow module (the old game's Module greenhouse, asset pass 9, Models.Food.cs: racks of beds under
-/// LED hoods in a white module hull), the wind turbine (the old T1 tilt-up tube tower, asset pass 12, Models.Outpost.cs, at this kind's real
-/// rotor and hub height) and the cargo pad with its crates (old Models.Cargo.cs: the white ribbed crate with the orange band).
+/// LED hoods in a white module hull) and the cargo pad with its crates (old Models.Cargo.cs: the white ribbed crate with the orange band).
 /// </summary>
 public static partial class Models
 {
     private static readonly Color FoodSoil = new(0.24f, 0.18f, 0.14f), FoodLed = new(0.92f, 0.30f, 0.78f);
-    private static readonly Color OutBlade = new(0.93f, 0.93f, 0.91f), OutOrange = new(0.95f, 0.53f, 0.14f);
+    private static readonly Color OutOrange = new(0.95f, 0.53f, 0.14f);
     private static readonly Color CgWhite = new(0.88f, 0.87f, 0.84f), CgRib = new(0.78f, 0.77f, 0.74f), CgFrame = new(0.3f, 0.31f, 0.33f),
         CgOrange = new(0.93f, 0.48f, 0.14f), CgLabel = new(0.95f, 0.95f, 0.93f), CgSteel = new(0.56f, 0.56f, 0.55f);
 
@@ -39,58 +38,6 @@ public static partial class Models
         GrowHull(p, w, d, h);   // Models.Cabins.cs
         p.Layer = KitParts.Layers.Body;
         p.Floor = (new Vector3(0, 0, 0), 0.4f);
-    }
-
-    // ---- the wind turbine -----------------------------------------------------------------------------------------------------------------
-
-    /// <summary>The variant carries the rotor: "r10h20" is a 10 m blade on a 20 m hub (from the kind's generator part in data).</summary>
-    public static string TurbineVariant(double rotorM, double hubM) => FormattableString.Invariant($"r{rotorM:0.##}h{hubM:0.##}");
-
-    private static void WindTurbine(KitParts p, float w, float d, float h)
-    {
-        var s = ViewStyle.AirLook;
-        var k = ViewStyle.Kit;
-        float r = 10f, hubY = 20f;
-        if (p.Variant is { } v && v.StartsWith('r') && v.IndexOf('h') is int at and > 1)
-        {
-            r = float.Parse(v[1..at], System.Globalization.CultureInfo.InvariantCulture);
-            hubY = float.Parse(v[(at + 1)..], System.Globalization.CultureInfo.InvariantCulture);
-        }
-        float girth = Mathf.Max(1f, hubY / 12f);
-        // the tower: a tapered tube on its hinge plate (tilt-up), guyed to the footprint's corners
-        p.Box(0.9f * girth, 0.12f, 0.9f * girth, 0, 0.06f, 0, s.Skid);
-        p.Box(0.1f, 0.3f, 0.36f, 0, 0.27f, 0, s.Dark);
-        p.Cyl(0.17f * girth, hubY - 0.3f, 0, 0.12f + (hubY - 0.3f) / 2, 0, s.Shell, topR: 0.17f * girth * 0.6f, seg: 12);
-        foreach (var (ax, az) in new[] { (-w / 2 + 0.3f, -d / 2 + 0.2f), (w / 2 - 0.3f, -d / 2 + 0.2f), (-w / 2 + 0.3f, d / 2 - 0.2f), (w / 2 - 0.3f, d / 2 - 0.2f) })
-        {
-            p.Strut(new Vector3(0, hubY * 0.66f, 0), new Vector3(ax, 0.1f, az), 0.025f, s.Dark);
-            p.Box(0.22f, 0.12f, 0.22f, ax, 0.06f, az, s.Dark);
-        }
-        // the nacelle and its ring generator, facing south (the default camera)
-        float n = Mathf.Max(1f, r / 5f);
-        p.Cyl(0.16f * n, 0.35f * n, 0, hubY - 0.22f * n, 0.05f * n, s.Dark, seg: 12);
-        p.Box(0.36f * n, 0.34f * n, 0.9f * n, 0, hubY, -0.05f * n, s.Shell);
-        p.Cyl(0.46f * n, 0.32f * n, 0, hubY, 0.36f * n, s.Shell, new Vector3(90, 0, 0), seg: 24);
-        p.Cyl(0.47f * n, 0.05f * n, 0, hubY, 0.36f * n, OutOrange, new Vector3(90, 0, 0), seg: 24);
-        // the rotor: three blades and the spinner, turning while the turbine runs
-        p.Moving("rotor", new Vector3(0, hubY, 0.6f * n), () =>
-        {
-            p.Ball(0.3f * n, 0, 0, 0, OutBlade);
-            for (int i = 0; i < 3; i++)
-            {
-                float a = i * 120f + 15f;
-                var dir = new Vector3(Mathf.Sin(Mathf.DegToRad(a)), Mathf.Cos(Mathf.DegToRad(a)), 0);
-                var mid = dir * (r * 0.5f + 0.15f * n);
-                p.Box(0.5f * n * 0.8f, r, 0.08f * n, mid.X, mid.Y, 0, OutBlade, new Vector3(0, 8, -a));
-                p.Box(0.08f, r * 0.08f, 0.09f * n, mid.X + dir.X * r * 0.44f, mid.Y + dir.Y * r * 0.44f, 0, OutOrange, new Vector3(0, 0, -a));   // the tip mark
-            }
-        });
-        // the converter cabinet at the foot, and the cable to it
-        float cx = w / 2 - 0.75f;
-        p.Strut(new Vector3(0.12f, 0.25f, 0.1f), new Vector3(cx - 0.3f, 0.2f, 0.25f), 0.03f, s.Dark);
-        p.Box(0.7f, 1.0f, 0.5f, cx, 0.5f, 0.25f, k.Pale);
-        p.Box(0.72f, 0.06f, 0.52f, cx, 1.03f, 0.25f, p.Accent);
-        p.Lamp(0.12f, 0, hubY + 0.25f * n, -0.4f * n, ViewStyle.Command.Beacon);
     }
 
     private static ArrayMesh? _crate;

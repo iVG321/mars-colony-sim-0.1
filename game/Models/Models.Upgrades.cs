@@ -518,8 +518,9 @@ public static partial class Models
         var p = f.P; var k = ViewStyle.Kit;
         void Ring(float r, float thick, Vector3 at, Vector3 rot) => p.Mesh(new TorusMesh { InnerRadius = r - thick, OuterRadius = r + thick, Rings = 28, RingSegments = 8 }, new Transform3D(Basis.FromEuler(rot * (Mathf.Pi / 180f)), at), UpSeal);
         int ports = (int)f.On.Special!.Num.GetValueOrDefault("suitports", 1);   // side by side as LockLayer hangs its suits
-        float face = f.N("face"), py = f.N("port_y"), step = ports > 1 ? Mathf.Min(0.7f, 2 * ((float)f.On.FootprintD / 2 - 0.4f) / (ports - 1)) : 0;
+        float face = f.N("face"), py = f.N("port_y"), step = PortStep(ports, (float)f.On.FootprintD);
         for (int i = 0; i < ports; i++) Ring(Mathf.Min(0.31f, step * 0.42f), 0.05f, new Vector3(face, py, (i - (ports - 1) / 2f) * step), new Vector3(0, 0, 90));
+        if (f.On.Model == "suit_hall") return;   // a room: it has no joint and no outer hatch
         // the clamps round the bulkhead joint, over the top and down both sides
         for (int i = 0; i < 9; i++)
         {
