@@ -14,7 +14,10 @@ public sealed class StoneRules
     public sealed record BrokenRule(float EveryM, float Share, float MinM, float MaxM, float Thick, float RoundRocks, float RoundFromM);
     public sealed record LieRule(float LowM, float TallM, float NarrowM, float WideM, float Skew, float Lean, float SunkFrom, float SunkTo);
 
+    public sealed record BedRule(float PerKm2, float MinM, float MaxM, float NarrowFrom, float NarrowTo, float Apron, float SteepestDeg, float Soft, float SlabM, float Whole, float HighM, Vector3 Colour, float Sand, float Grime, float Skirt);
+
     public readonly Size[] Sizes;
+    public readonly BedRule Bed;
     public readonly DriftRule Drifts;
     public readonly BrokenRule Broken;
     public readonly LieRule Lie;
@@ -39,6 +42,9 @@ public sealed class StoneRules
         Drifts = new(F(d, "long_m"), F(d, "wide_m"), F(d, "clump_m"), F(d, "fleck_m"), F(d, "drift"), F(d, "clump"), F(d, "fleck"), F(d, "from"), F(d, "to"));
         Broken = new(F(b, "every_m"), F(b, "share"), Two(b, "radius_m").A, Two(b, "radius_m").B, F(b, "thick"), F(b, "round_rocks"), F(b, "round_from_m"));
         Lie = new(Two(l, "tall").A, Two(l, "tall").B, Two(l, "narrow").A, Two(l, "narrow").B, F(l, "skew"), Mathf.DegToRad(F(l, "lean_deg")), Two(l, "sunk").A, Two(l, "sunk").B);
+        var bed = Need(all, "bedrock"); var tint = Need(bed, "colour");
+        Bed = new(F(bed, "per_km2"), Two(bed, "size_m").A, Two(bed, "size_m").B, Two(bed, "narrow").A, Two(bed, "narrow").B, F(bed, "apron"), F(bed, "steepest_deg"), F(bed, "soft"), F(bed, "slab_m"), F(bed, "whole"), F(bed, "high_m"),
+            new Vector3(tint[0].GetSingle(), tint[1].GetSingle(), tint[2].GetSingle()), F(bed, "sand"), F(bed, "grime"), F(bed, "skirt"));
         Colours = Need(all, "colours").EnumerateArray().Select(c => { var v = Need(c, "rgb"); return (F(c, "share"), new Color(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle())); }).ToArray();
         Lighter = F(all, "lighter"); Uploads = Need(all, "uploads").GetInt32(); Workers = Need(all, "workers").GetInt32();
         GonePx = F(k, "gone_px"); WholePx = F(k, "whole_px"); SweptFrom = F(k, "swept_from"); SweptTo = F(k, "swept_to"); YardFrom = F(k, "yard_from"); YardTo = F(k, "yard_to");
@@ -57,7 +63,7 @@ public sealed class StoneRules
 public sealed partial class LooseStones : Node3D
 {
     /// <summary>What a patch needs to know of the ground: the land as it is now and the rocks standing about it (map metres, x, z, across).</summary>
-    public sealed record Under(Land Land, Func<Rect2, IEnumerable<(float X, float Z, float D)>> Rocks, Func<int, int, bool> FineChunk, IReadOnlyList<Rect2> KeepClear);
+    public sealed record Under(Land Land, Func<Rect2, IEnumerable<(float X, float Z, float D)>> Rocks, Func<int, int, bool> FineChunk, IReadOnlyList<Rect2> KeepClear, Bedrock Bed);
 
     sealed class Patch { public MultiMeshInstance3D? Stones, Shades; public float[] Own = []; public int Shown; public int Gen; public bool Asked; }
     sealed record Heap(int Size, (int, int) At, int Gen, float[] Buffer, float[] Own);
@@ -235,6 +241,15 @@ public sealed partial class LooseStones : Node3D
             }
         foreach (var (x, z, across) in under.Rocks(box.Grow(4)))
             if (across >= b.RoundFromM) Skirt(x, z, 0.3f + 0.5f * b.RoundRocks * across, b.Thick * 0.8f);
+        // along the edge of open bedrock, where it breaks up; on the slabs themselves only a few
+        for (int j = 0; j < n; j++)
+            for (int i = 0; i < n; i++)
+                if (under.Bed.At(box.Position.X + i * step, box.Position.Y + j * step) is var bed and > 0)
+                {
+                    float edge = 1 - Math.Min(1, Math.Abs(bed - 0.42f) / 0.34f);
+                    skirts[j * n + i] = Math.Max(skirts[j * n + i], _q.Bed.Skirt * edge * edge * (3 - 2 * edge) * Noise(_seed + 6, (box.Position.X + i * step) / 3.1f, (box.Position.Y + j * step) / 3.1f) * 1.7f);
+                    t[j * n + i] *= 1 - 0.6f * Mathf.SmoothStep(0.5f, 0.8f, bed);
+                }
         return (t, skirts);
     }
 

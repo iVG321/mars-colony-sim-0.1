@@ -49,6 +49,7 @@ public sealed partial class TerrainLayer : Node3D
     /// <summary>What lies loose on the ground: it leaves the ways wheels and boots wear (WearLayer and BaseSheet set their maps on these).</summary>
     public ShaderMaterial[] Loose { get; private set; } = Array.Empty<ShaderMaterial>();
     LooseStones _stones = null!;
+    Bedrock _bed = null!;
     readonly Mesh[] _rubbleMeshes = new Mesh[4], _rockMeshes = new Mesh[4], _bigMeshes = new Mesh[4];   // each chunk takes one of the four: turned, tilted and stretched, no two stones on it look alike
     List<Rect2> _keepClear = new();   // map metres: building footprints, no pebbles on them
     readonly ConcurrentQueue<Built> _done = new();
@@ -88,6 +89,7 @@ public sealed partial class TerrainLayer : Node3D
         for (int i = 0; i < _rockMeshes.Length; i++) _rockMeshes[i] = Stones.Make(ViewStyle.PebbleSeed ^ (ulong)(i + 1), 0.5f, 1, 7);
         for (int i = 0; i < _bigMeshes.Length; i++) _bigMeshes[i] = Stones.Make(ViewStyle.PebbleSeed ^ (ulong)(i + 11), 0.5f, 3, 14);
 
+        _bed = new Bedrock(rules, map);
         _chunksX = (int)Math.Ceiling(map.WidthM / ViewStyle.TerrainChunkM);
         _chunksY = (int)Math.Ceiling(map.DepthM / ViewStyle.TerrainChunkM);
         _chunks = new Chunk[_chunksX * _chunksY];
@@ -162,6 +164,7 @@ public sealed partial class TerrainLayer : Node3D
         m.SetShaderParameter("tex_grain", GD.Load<Texture2D>("res://art/world/ground_grain.png"));
         foreach (var (name, rgb) in q.Regolith) m.SetShaderParameter(name, rgb);
         m.SetShaderParameter("grain_tone", q.GrainTone); m.SetShaderParameter("grain_broad", q.GrainBroad); m.SetShaderParameter("grain_high_m", q.GrainHighM);
+        m.SetShaderParameter("bed_slab_m", q.Bed.SlabM); m.SetShaderParameter("bed_whole", q.Bed.Whole); m.SetShaderParameter("bed_high_m", q.Bed.HighM); m.SetShaderParameter("bed_colour", q.Bed.Colour); m.SetShaderParameter("bed_sand", q.Bed.Sand); m.SetShaderParameter("bed_grime", q.Bed.Grime);
         m.SetShaderParameter("ground_ref", new Vector3(ViewStyle.Ground.R, ViewStyle.Ground.G, ViewStyle.Ground.B));
         m.SetShaderParameter("tile_m", q.GrainTileM);
         m.SetShaderParameter("tex_gain", ViewStyle.RegolithGain);
@@ -365,7 +368,7 @@ public sealed partial class TerrainLayer : Node3D
         var verts = new Vector3[n * n + 4 * n];
         var normals = new Vector3[verts.Length];
         var colours = new Color[verts.Length];
-        var uv = new Vector2[verts.Length];   // x: the haze past the map's edge (none here); y: how freshly graded the ground is
+        var uv = new Vector2[verts.Length];   // x: how far inside open bedrock, below 0 (above 0 the haze past the map's edge, none here); y: how freshly graded the ground is
         var uv2 = new Vector2[verts.Length];
         for (int j = 0; j < n; j++)
             for (int i = 0; i < n; i++)
@@ -382,7 +385,7 @@ public sealed partial class TerrainLayer : Node3D
                 float moved = Math.Abs(H(i, j) - _map.HeightAtMap(mx, my));
                 float turned = graded > 0 || land.Pads.Count == 0 ? graded * Math.Min(1f, (OnLane(sx, sy) ? 0f : 0.3f) + 1.6f * moved) : Math.Min(0.45f, 1.5f * moved);   // the banks: loose soil
                 colours[v] = SurfaceColour(s).Lerp(ViewStyle.TerrainLevelled, 0.7f * turned) with { A = no ? 0f : 1f };
-                uv[v] = new Vector2(0, turned);
+                uv[v] = new Vector2(-_bed.At((float)mx, (float)my) * (1 - Math.Min(1, 2 * turned)), turned);
                 uv2[v] = new Vector2((float)s.Patterned * (1 - graded), (float)(s.PatternCellM > 0 ? s.PatternCellM : 10));
             }
         var idx = new List<int>(cells * cells * 6 + 4 * cells * 6);
@@ -433,7 +436,7 @@ public sealed partial class TerrainLayer : Node3D
     }
 
     /// <summary>The ground as the loose stones are laid on it now.</summary>
-    LooseStones.Under UnderStones() => _under is { } u && u.Land == _land ? u : _under = new LooseStones.Under(_land, RocksIn, PadsOn(_land), _keepClear);
+    LooseStones.Under UnderStones() => _under is { } u && u.Land == _land ? u : _under = new LooseStones.Under(_land, RocksIn, PadsOn(_land), _keepClear, _bed);
     LooseStones.Under? _under;
     Func<int, int, bool> PadsOn(Land land) => (i, j) => HasPads(land, i, j);
 

@@ -14,6 +14,14 @@ are sharp, take the sun as the big rocks do and cost nothing where the ground is
 - Swept: a stone goes as a whole where the ground is worn (`wear_far`), and thins out in the scuffed yard (`base_map`, `wear_zone`). `stones.gdshaderinc` is shared by stone and shadow.
 - Cheap far off: the stones of a patch are sorted by how long they last, so `VisibleInstanceCount` leaves out those too far to see.
 
+## Bedrock
+- `game/View/Bedrock.cs`: a few flat slabs per square km on open level ground, and an apron round each of the map's own rock knobs, which are now cracked rock themselves instead of smooth mounds. From the
+  map's seed, a look only: nothing in placement, walking or height knows of it.
+- Carried by the ground mesh: UV.x below 0 is how far inside a slab a corner is (above 0 it was the skirt's haze already). Plain ground pays one comparison, no texture read.
+- Drawn with the haul road's own `bedrock()`: 1.7 m slabs, dark grime in the cracks, sand by the hollows, whole slabs standing out at the edge, thin beds along the long breaks. No bright rims on the
+  cracks: a crack is dark, a slab's height is what catches the light, and it throws a thin shadow on what lies lower.
+- Loose stones lie thick along a slab's edge and thin on it. A levelled pad covers it.
+
 ## The repeat Ivo circled
 It was in the four ground pictures: pebbles painted into them, the same heaps every 7 m. They are gone; their mean colours stay (so the brown is the same), with one generated grain over them
 (`tools/ground/grain.py`, no crumb stands out), once fine and once four times as big for the middle zoom. The ground needs 1 to 5 texture reads for this now, it was up to 12.
