@@ -18,7 +18,7 @@ public sealed partial class Colony
     /// <summary>Number k of event n of a kind: uniform in [0, 1), the same whenever it is asked.</summary>
     double Draw(ulong kind, int n, ulong k)
     {
-        ulong s = _worldSeed ^ kind << 56;
+        ulong s = WorldSeed ^ kind << 56;
         Next01(ref s);
         s ^= M.Data.Events.Seed + (ulong)n * 0xD1342543DE82EF95UL + k * 0xAF251AF3B0F025B5UL;
         Next01(ref s);

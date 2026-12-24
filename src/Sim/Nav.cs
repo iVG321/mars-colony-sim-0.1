@@ -282,14 +282,18 @@ internal sealed class NavMap
                 c = best;
                 _path.Add(c);
             }
-            // the corners: from each kept point, the furthest point on the path still in plain sight
+            // the corners: from each kept point, a far point on the path still in plain sight
             int count = 0;
             double ax = x0, ay = y0;
             int i = -1, last = _path.Count; // points: path cells 0..last-1, then the goal (index last); i = -1 is the start
             while (true)
             {
                 int j = i + 1; // the next point is taken even out of sight (a start inside a grown footprint steps out to its free cell)
-                while (j < last && SeeFrom(g, ax, ay, j + 1, x1, y1)) j++;
+                // looked for in doubling strides, then halving ones: a line past a rock is long, and asking cell by cell walked it dozens of times
+                int stride = 1;
+                while (j < last && SeeFrom(g, ax, ay, Math.Min(last, j + stride), x1, y1)) { j = Math.Min(last, j + stride); stride *= 2; }
+                for (stride /= 2; stride > 0 && j < last; stride /= 2)
+                    if (j + stride <= last && SeeFrom(g, ax, ay, j + stride, x1, y1)) j += stride;
                 if (j >= last) break;
                 if (2 * count + 2 > via.Length) break; // too many corners: the rest of the way is straight
                 var (px, py) = Centre(g, _path[j]);
@@ -489,13 +493,17 @@ internal sealed class NavMap
         double len = Math.Sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
         int n = (int)Math.Ceiling(len / (0.5 * g.Cell));
         int first = CellX(g, ax) + CellY(g, ay) * g.W, last = CellX(g, bx) + CellY(g, by) * g.W;
+        // in cells from the grid's corner, a step at a time: with rocks round the base every walk asks this, many times over
+        int w = g.W, h = g.H;
+        double x = (ax - g.X0) / g.Cell, y = (ay - g.Y0) / g.Cell, sx = (bx - ax) / g.Cell / n, sy = (by - ay) / g.Cell / n;
         for (int k = 1; k < n; k++)
         {
-            double t = k / (double)n;
-            int cx = CellX(g, ax + (bx - ax) * t), cy = CellY(g, ay + (by - ay) * t);
-            if (cx < 0 || cy < 0 || cx >= g.W || cy >= g.H) continue;
-            int c = cx + cy * g.W;
-            if (c != first && c != last && rough[c]) return false;
+            x += sx; y += sy;
+            if (x < 0 || y < 0) continue;
+            int cx = (int)x, cy = (int)y;
+            if (cx >= w || cy >= h) continue;
+            int c = cx + cy * w;
+            if (rough[c] && c != first && c != last) return false;
         }
         return true;
     }

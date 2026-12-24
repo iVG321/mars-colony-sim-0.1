@@ -28,17 +28,64 @@ internal sealed class SitePlan
         var boxes = new SiteBox[Id.Length];
         for (int s = 0; s < Id.Length; s++) boxes[s] = new SiteBox(X[s], Y[s], X[s], Y[s]);
         static SiteBox Grow(SiteBox b, double x0, double y0, double x1, double y1) => new(Math.Min(b.X0, x0), Math.Min(b.Y0, y0), Math.Max(b.X1, x1), Math.Max(b.Y1, y1));
+        var things = new List<SiteBox>(entries.Count + Ground.Length);
         foreach (var e in entries)
         {
             var (hx, hy) = Placement.Half(data.Buildings[e.Kind], e.Rot);
+            things.Add(new SiteBox(e.X - hx, e.Y - hy, e.X + hx, e.Y + hy));
             boxes[e.Site] = Grow(boxes[e.Site], e.X - hx, e.Y - hy, e.X + hx, e.Y + hy);
         }
         foreach (var g in Ground)
         {
             int s = Nearest(g.X, g.Y);
+            things.Add(new SiteBox(g.X - g.W / 2, g.Y - g.D / 2, g.X + g.W / 2, g.Y + g.D / 2));
             boxes[s] = Grow(boxes[s], g.X - g.W / 2, g.Y - g.D / 2, g.X + g.W / 2, g.Y + g.D / 2);
         }
-        World = WorldMap.Bake(new DataSet("world.json", data.WorldJson), seed, boxes);
+        World = WorldMap.Bake(new DataSet("world.json", data.WorldJson), seed, boxes, things);
+    }
+
+    /// <summary>
+    /// The levels a new colony's starting buildings stand at on natural land: each on a pad at the mean height of its ground, rooms that dock
+    /// together all on one floor, and a neighbour's level taken when it is within a small step (rows of tiles make one terrace), as when a
+    /// player builds. The work was done before the crew came.
+    /// </summary>
+    public void Settle(GameData data, List<LayoutEntry> entries)
+    {
+        var rules = World.Slopes;
+        var boxes = entries.Select(e => TurnedBox.Of(data.Buildings[e.Kind], e.X, e.Y, e.Rot)).ToArray();
+        var z = new double[entries.Count];
+        var bySite = Enumerable.Range(0, entries.Count).GroupBy(k => entries[k].Site).Select(g => g.ToArray());
+        foreach (var here in bySite)
+        {
+            var at = here.ToDictionary(k => entries[k].Id);
+            var prints = here.Select(k => new Footprint(entries[k].Id, entries[k].Kind, entries[k].X, entries[k].Y, entries[k].Rot)).ToArray();
+            var done = new List<int>();
+            var seen = new HashSet<int>();
+            foreach (int first in here)
+            {
+                if (!seen.Add(first)) continue;
+                var floor = new List<int> { first };
+                for (int n = 0; n < floor.Count; n++)
+                {
+                    var e = entries[floor[n]];
+                    foreach (var o in Placement.DockedTo(data, e.Kind, e.X, e.Y, e.Rot, prints)) if (seen.Add(at[o.Id])) floor.Add(at[o.Id]);
+                }
+                double area = floor.Sum(k => boxes[k].Hx * boxes[k].Hy), mean = floor.Sum(k => boxes[k].Hx * boxes[k].Hy * Mean(boxes[k])) / area, level = mean, best = rules.TerraceStepM;
+                foreach (int o in done)
+                    if (Math.Abs(z[o] - mean) is var step && step < best && floor.Any(k => boxes[k].GapTo(boxes[o]).Gap <= rules.TerraceGapM)) (best, level) = (step, z[o]);
+                foreach (int k in floor) { z[k] = level; done.Add(k); }
+            }
+        }
+        for (int k = 0; k < z.Length; k++) entries[k] = entries[k] with { Z = z[k] };
+
+        double Mean(in TurnedBox b)
+        {
+            const int n = 5;
+            double sum = 0;
+            for (int j = 0; j < n; j++)
+                for (int i = 0; i < n; i++) { var (x, y) = b.World(((i + 0.5) / n * 2 - 1) * b.Hx, ((j + 0.5) / n * 2 - 1) * b.Hy); sum += World.HeightAt(x, y); }
+            return sum / (n * n);
+        }
     }
 
     /// <summary>The sites, and the scenario's buildings on them in world metres (the first layout).</summary>
