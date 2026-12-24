@@ -56,7 +56,7 @@ public static partial class Deck
         if (FillColumn(s, b) is { } fill) cols.Add(fill);
         if (data != null && UpgradeColumn(s, data, b) is { } ups) cols.Add(ups);
         if (HoldRows(s, b) is { Count: > 0 } holds) cols.Add(new DeckColumn("HOLDS", holds));
-        var state = RoomRows(s, b);
+        var state = RoomRows(s, b, data);
         state.AddRange(StateRows(b, cuts));
         if (state.Count > 0) cols.Add(new DeckColumn("CONDITION", state));
         return new DeckCard(b.Name, PriorityWords(b.BumpedBand, b.Bump), status, tone, why, b.Kind, cols);
@@ -92,7 +92,7 @@ public static partial class Deck
         return rows.Count == 0 ? null : new DeckColumn(head, rows);
     }
 
-    static List<DeckRow> RoomRows(ColonySnapshot s, BuildingSnap b)
+    static List<DeckRow> RoomRows(ColonySnapshot s, BuildingSnap b, GameData? data)
     {
         var rows = new List<DeckRow>();
         if (b.Beds > 0)
@@ -111,18 +111,19 @@ public static partial class Deck
             rows.Add(new DeckRow("Cosmic rays", string.Format(Inv, "{0:0} mSv", b.DoseMsvYr), b.DoseMsvYr > b.OpenDoseMsvYr * 0.5 ? Tone.Notice : Tone.Good,
                 (b.CoverM > 0 ? string.Format(Inv, "A year inside, under {0:0.#} m of soil", b.CoverM) : b.BagsM > 0 ? "A year inside. The bags are for storms: against this only metres of soil help" : "A year inside. No soil over it, so little is stopped")
                 + string.Format(Inv, ". On the open ground it is {0:0} mSv a year (Curiosity measured it). The career limit is {1:0} mSv", b.OpenDoseMsvYr, s.DoseLimitMsv)));
-        if (FlareRow(b) is { } fr) rows.Add(fr);
+        if (FlareRow(b, data) is { } fr) rows.Add(fr);
         return rows;
     }
 
     /// <summary>One line on what a solar flare means for this place: does the work there go on, and how much of it gets in.</summary>
-    static DeckRow? FlareRow(BuildingSnap b)
+    static DeckRow? FlareRow(BuildingSnap b, GameData? data)
     {
         string gets = double.IsNaN(b.FlareShare) ? "" : string.Format(Inv, b.FlareShare < 0.1 ? "{0:0.#}% gets in" : "{0:0}% gets in", b.FlareShare * 100);
         if (b.WorkInFlare is { } on)
             return new DeckRow("In a solar flare", on ? "work goes on" : "work stops", on ? Tone.Good : Tone.Notice, gets.Length == 0 ? on ? "Life support work goes on outside, whatever the Sun does" : "It is worked outside: at the warning the crew come in"
-                : on ? $"{Cap(gets)}: the crew inside stay and work" : $"{Cap(gets)}: at the warning the crew leave for the best cover. Bags of regolith over its walls would let them work on");
-        return gets.Length == 0 ? null : new DeckRow("In a solar flare", gets, b.FlareShare <= 0.1 ? Tone.Good : Tone.Calm, "The share of a solar flare's dose that comes through its walls and roof. Mass stops it: bags of regolith, or soil over it");
+                : on ? $"{Cap(gets)}: the crew inside stay and work" : $"{Cap(gets)}: at the warning the crew leave for the best cover"
+                    + (data != null && data.Upgrades.Values.Any(u => u.Covers != null && u.Fits.Contains(b.Kind)) ? ". Bags of regolith over its walls would let them work on" : ""));
+        return gets.Length == 0 ? null : new DeckRow("In a solar flare", gets, b.FlareShare <= data?.Events.Flares?.WorkShare ? Tone.Good : Tone.Calm, "The share of a solar flare's dose that comes through its walls and roof. Only mass stops it: bags of regolith, or soil over it");
     }
 
     /// <summary>What it holds, the fullest first. Empty shelves are counted in one line: a cargo pad has one for every kit Earth sells.</summary>
