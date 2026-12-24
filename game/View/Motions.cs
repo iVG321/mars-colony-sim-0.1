@@ -12,6 +12,8 @@ public sealed class Clip
     public required string Name;
     public int Row, Frames;
     public float Rate = 1, LongS;
+    /// <summary>How far the whole figure is turned about its own length (degrees): whoever lies on their side.</summary>
+    public float Turn;
     /// <summary>A walk: how far a step carries the figure (suit first) if the foot on the ground is not to slide (m). --clips prints it, for step_m.</summary>
     public readonly float[] StepM = new float[2];
     /// <summary>A walk: the share of a step one foot is on the ground past the middle of it (suit first). Under a half they float between two steps.</summary>
@@ -158,6 +160,7 @@ public sealed class Motions
         bool Flag(string key) => Is(e, key) == true;
         var clip = new Clip
         {
+            Turn = Num(e, "turn", 0),
             Name = name, Rate = Num(e, "rate", 1), Walk = Flag("walk"), Once = Flag("once"), Seat = Flag("seat"), Look = Flag("look"), Sparks = Flag("sparks"),
             Tool = Word(e, "tool") is not { } w ? Tool.None : Enum.TryParse<Tool>(w, ignoreCase: true, out var tool) ? tool : throw new InvalidDataException($"motions.json: {name} holds a '{w}'"),
             Row = rows[0].Count / 4 / (Drawn.Length * 3),

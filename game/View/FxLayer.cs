@@ -10,7 +10,7 @@ namespace MarsColony.View;
 /// </summary>
 public sealed partial class FxLayer : Node3D
 {
-    enum What : byte { Dust, Vapour, Spark }
+    enum What : byte { Dust, Vapour, Spark, Steam }
 
     struct Puff { public Vector3 At, Go; public float Age, Life, Size, Grow, Thick, Seed, Turn; public What Kind; }
 
@@ -24,7 +24,7 @@ public sealed partial class FxLayer : Node3D
     int _next;
     bool _any;
     readonly RandomNumberGenerator _rng = new() { Seed = 5 };
-    double _ventDue, _sparkDue;
+    double _ventDue, _sparkDue, _steamDue;
 
     public override void _Ready()
     {
@@ -101,6 +101,14 @@ public sealed partial class FxLayer : Node3D
                     else Add(What.Spark, at, new Vector3(R(-1.3f, 1.3f), R(0.4f, 2.2f), R(-1.3f, 1.3f)), R(0.35f, 0.9f), R(0.014f, 0.03f), 0, 1f);
                 }
             }
+            // over a shower that runs: slow and warm, it hangs under the roof
+            _steamDue -= dt;
+            if (_steamDue <= 0)
+            {
+                _steamDue = 0.11;
+                foreach (var at in crew.Steam)
+                    if (at.DistanceSquaredTo(focus) < reach2 * 0.4f) Add(What.Steam, at + new Vector3(R(-0.26f, 0.26f), R(-0.55f, 0.15f), R(-0.26f, 0.26f)), new Vector3(R(-0.07f, 0.07f), R(0.16f, 0.34f), R(-0.07f, 0.07f)), R(1.6f, 2.8f), R(0.10f, 0.18f), R(0.08f, 0.15f), R(0.34f, 0.52f));
+            }
             _sparkDue -= dt;
             if (_sparkDue <= 0)
             {
@@ -133,13 +141,13 @@ public sealed partial class FxLayer : Node3D
             else if (p.Kind == What.Dust) { p.Go.Y -= 0.55f * d; p.Go *= 1 - 0.9f * d; }
             else p.Go *= 1 - 0.55f * d;
             float size = p.Size + p.Grow * p.Age;
-            var c = p.Kind switch { What.Dust => ViewStyle.DustPuff, What.Vapour => ViewStyle.VapourPuff, _ => ViewStyle.WeldSpark };
+            var c = p.Kind switch { What.Dust => ViewStyle.DustPuff, What.Vapour or What.Steam => ViewStyle.VapourPuff, _ => ViewStyle.WeldSpark };
             float thick = p.Kind == What.Spark ? 1 - f * f : p.Thick * Mathf.Min(1, f * 7) * (1 - f) * (1 - f * 0.4f);
             _buf[o] = size; _buf[o + 1] = 0; _buf[o + 2] = 0; _buf[o + 3] = p.At.X;
             _buf[o + 4] = 0; _buf[o + 5] = size; _buf[o + 6] = 0; _buf[o + 7] = p.At.Y;
             _buf[o + 8] = 0; _buf[o + 9] = 0; _buf[o + 10] = size; _buf[o + 11] = p.At.Z;
             _buf[o + 12] = c.R; _buf[o + 13] = c.G; _buf[o + 14] = c.B; _buf[o + 15] = thick;
-            _buf[o + 16] = p.Kind == What.Spark ? 1 : 0; _buf[o + 17] = p.Seed; _buf[o + 18] = p.Turn + p.Age * 0.2f;
+            _buf[o + 16] = p.Kind switch { What.Spark => 1, What.Steam => -1, _ => 0 }; _buf[o + 17] = p.Seed; _buf[o + 18] = p.Turn + p.Age * 0.2f;
         }
         _mm.Buffer = _buf;
     }
