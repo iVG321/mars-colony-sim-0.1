@@ -57,6 +57,7 @@ Header fields for placing and building (all optional except `name`, `footprint`,
 | `build_note` | Where the cost and ring numbers came from. |
 | `menu` | Build-menu group (`food`, `power`, ...). No menu: not in the build menu. |
 | `blurb` | One line for the build menu card. |
+| `card_note` | A line its card always says, standing or going up, after what it is doing ("It stands on its own..."). For what looks like a room but docks to nothing. |
 | `unlock` | Its tech map node (`data/tech.json` `nodes`): placed and ordered from Earth only while that node is open; built from Mars-made material (tech.json `mars_made`) only once it is researched. `none`: on no node (stand-ins and kinds with no `menu`). A kind in the build menu must name a node. |
 | `sits_on` | A ground kind from `data/ground.json` (`icy_soil`): the whole footprint must stand inside a patch of it, or the ghost goes red ("must stand on shallow icy ground"). |
 | `own_grid` | `true`: the building stands alone in the field. Each of its resources gets a net of its own (its own solar, battery and stores), so it never joins the base's nets and the base never feeds it. Its crew (if any) walk the far-walk grid. |

@@ -1033,11 +1033,13 @@ public partial class GameSession : Node3D
         // the first snapshot that shows an order just given: the card's words now, the same frame (not up to HudEveryS later)
         if (ordersIn != _ordersShown) { _ordersShown = ordersIn; _hudDirty = true; }
         if (_backdrop && _menuDistance > 0) _rig.Glide(MenuFocus, _menuDistance, MenuYawDeg + MenuSwingDeg * Mathf.Sin((float)_clock * 0.035f), MenuPitchDeg);
-        if (_opening is { Playing: true })
+        if (_opening != null)
         {
-            _opening.Move(delta, (float)s.SunElevationDeg, (float)s.SunAzimuthDeg);
+            _opening.Move(delta, (float)s.SunElevationDeg, (float)s.SunAzimuthDeg);   // does nothing once it has ended
             _world.Apply(s);   // its sun climbs every frame, not once a tick
-            _scout.Visible = _siteMarks.Visible = _labels.Visible = !_opening.Playing;   // no rings or names in the first shot
+            // no fog, rings or names in the first shot; a key or click ends it between frames, so this still runs once after it
+            _scout.Visible = _siteMarks.Visible = _labels.Visible = !_opening.Playing;
+            if (!_opening.Playing) { _opening.QueueFree(); _opening = null; }
         }
         AlbumFly(delta);
         _world.Haze(_rig.ViewDistance);
