@@ -287,7 +287,7 @@ public partial class GameSession : Node3D
         _world = new WorldLayer { LatitudeDeg = (float)_data.Law("latitude"), Posed = _backdrop ? MenuSun : null };
         AddChild(_world);
         OnLand.Clear(); CrewLayer.Clear(); Rooms.Clear(); Stands.Clear();
-        OnLand.Take(s, _host.World);
+        OnLand.Take(s, _host.World, k => TyreMarks.IsPad(_data, k));
         AddChild(_devils);
         _devils.Build(_host.World, _data.Clock.GameSPerRealS);
         _world.Build(_host.World, OnLand.Now!, s.Buildings.Select(b =>
@@ -1011,7 +1011,7 @@ public partial class GameSession : Node3D
         if (!ReferenceEquals(s, _shown))
         {
             _shown = s;
-            if (OnLand.Take(s, _host.World) is { } shaped) _world.Terrain.Reshape(OnLand.Now!, shaped);
+            if (OnLand.Take(s, _host.World, k => TyreMarks.IsPad(_data, k)) is { } shaped) _world.Terrain.Reshape(OnLand.Now!, shaped);
             if (_buildings.NeedsBuild(s)) { _buildings.Build(s, _data); _buildings.SetCutaway(_buildings.Cutaway); _locks.Build(s, _data); _hudDirty = true; }
             _locks.Apply(s);
             _world.Apply(s);

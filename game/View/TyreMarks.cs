@@ -73,10 +73,11 @@ public sealed partial class TyreMarks : Node3D
         _look.SetShaderParameter("broken_m", _rules.BrokenM); _look.SetShaderParameter("broken", _rules.Broken);
     }
 
-    bool IsPad(string kind) => _data.Buildings.TryGetValue(kind, out var d) && d.Special is { Kind: "vehicle_dock" };
+    /// <summary>Is this a pad a vehicle parks on, with its lane?</summary>
+    public static bool IsPad(GameData data, string kind) => data.Buildings.TryGetValue(kind, out var d) && d.Special is { Kind: "vehicle_dock" };
 
     /// <summary>How much of the dark ground under and round a building of this kind is drawn (BaseSheet).</summary>
-    public float DarkOf(string kind) => IsPad(kind) ? _rules.LaneDark : 1;
+    public float DarkOf(string kind) => IsPad(_data, kind) ? _rules.LaneDark : 1;
 
     /// <summary>True when every pad has its marks (screenshots wait for it).</summary>
     public bool Settled => _job == null;
@@ -99,7 +100,7 @@ public sealed partial class TyreMarks : Node3D
         var pads = new List<Pad>();
         foreach (var b in s.Buildings)
         {
-            if (b.Work is { Down: false } || !IsPad(b.Kind)) continue;
+            if (b.Work is { Down: false } || !IsPad(_data, b.Kind)) continue;
             var def = _data.Buildings[b.Kind];
             double driven = 0;
             foreach (var v in s.Vehicles) if (v.HomePad == b.Id) driven = Math.Max(driven, v.OdometerM);
