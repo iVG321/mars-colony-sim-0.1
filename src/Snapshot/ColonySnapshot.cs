@@ -203,6 +203,8 @@ public sealed record WorkSnap(
 public sealed record MaterialSnap(string Resource, string Name, bool IsKit, double HaveKg, double NeedKg, double SourceKg, bool HasSource, string? SourceName,
     int Haulers, int Waiting, double CarriedKg)
 {
+    /// <summary>It in the middle of a sentence about its building: "kit", "solar cell pack" (a kit with a name of its own), "bricks".</summary>
+    public string Word => IsKit && Name.EndsWith(" kit", StringComparison.Ordinal) ? "kit" : Name.ToLowerInvariant();
     /// <summary>A trip's load (kg): a full cart, or what the site still lacks. The crew walk for it only once the source holds that much.</summary>
     public double LoadKg { get; init; }
     /// <summary>An upgraded room's extra air: piped in, nobody carries it; it holds up the opening, not the work. SourceKg is what it may draw on.</summary>
