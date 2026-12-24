@@ -620,7 +620,13 @@ public sealed partial class BuildingLayer : Node3D
 
     /// <summary>A shared parts material for a plain colour (the colonists' layer uses it too).</summary>
     /// <summary>One model standing alone at a spot, full height and fully powered (the --thumb switch: card pictures are renders of the real model).</summary>
-    public static Node3D Lone(BuildingDef def, GameData data, Vector3 at, float built = 1) => built >= 1 ? Lone(ModelOf(def, data), at, moves: Machines.Book.Of(def.Model)) : Lone(ModelOf(def, data), at, def, data, built);
+    public static Node3D Lone(BuildingDef def, GameData data, Vector3 at, float built = 1)
+    {
+        if (built < 1) return Lone(ModelOf(def, data), at, def, data, built);
+        var node = Lone(ModelOf(def, data), at, moves: Machines.Book.Of(def.Model));
+        LockLayer.Hang(node, def);
+        return node;
+    }
 
     public static Node3D Lone(Models.Model model, Vector3 at, BuildingDef? def = null, GameData? data = null, float built = 1, Machines.Group[]? moves = null, bool open = false)
     {
