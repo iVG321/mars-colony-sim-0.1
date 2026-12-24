@@ -293,6 +293,7 @@ public partial class GameSession : Node3D
         }));
         _world.Ground(s.Ground);
         AddChild(_holes);
+        SoilLayer.Prewarm(_data);
         AddChild(_soil);
         _scout = new ScoutLayer { ScannedShare = _data.Hints.SurveyRadarDoneShare };
         AddChild(_scout);
@@ -991,7 +992,7 @@ public partial class GameSession : Node3D
             _pipes.Apply(s);
             _power.Apply(s, _data);
             _holes.Apply(s);
-            _soil.Apply(s, _data, _buildings.Cutaway);
+            _soil.Apply(s, _data, _buildings);
             _buildings.Apply(s);
             _upgradeMarks.Draw(s, _data, _buildings);
             ShowTags(s);

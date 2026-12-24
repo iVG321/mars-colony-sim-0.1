@@ -7,8 +7,7 @@ namespace MarsColony.View.Models;
 /// </summary>
 public static partial class Models
 {
-    private static readonly Color FoodSoil = new(0.24f, 0.18f, 0.14f), FoodLeaf = new(0.26f, 0.52f, 0.20f), FoodLeafYoung = new(0.45f, 0.68f, 0.30f),
-        FoodLed = new(0.92f, 0.30f, 0.78f);
+    private static readonly Color FoodSoil = new(0.24f, 0.18f, 0.14f), FoodLed = new(0.92f, 0.30f, 0.78f);
     private static readonly Color OutBlade = new(0.93f, 0.93f, 0.91f), OutOrange = new(0.95f, 0.53f, 0.14f);
     private static readonly Color CgWhite = new(0.88f, 0.87f, 0.84f), CgRib = new(0.78f, 0.77f, 0.74f), CgFrame = new(0.3f, 0.31f, 0.33f),
         CgOrange = new(0.93f, 0.48f, 0.14f), CgLabel = new(0.95f, 0.95f, 0.93f), CgSteel = new(0.56f, 0.56f, 0.55f);
@@ -30,9 +29,7 @@ public static partial class Models
                 foreach (float by in new[] { 0.48f, 1.32f })
                 {
                     p.Box(half, 0.12f, 0.6f, x, y + by - 0.06f, z, c.Tray);                    // the tray
-                    p.Box(half - 0.06f, 0.03f, 0.54f, x, y + by + 0.005f, z, FoodSoil);        // the root bed
-                    for (float lx = x - half / 2 + 0.2f; lx < x + half / 2 - 0.1f; lx += 0.32f)   // the crop: potato haulm in rows
-                        p.Box(0.26f, 0.22f, 0.44f, lx, y + by + 0.13f, z, ((int)(lx * 7) & 1) == 0 ? FoodLeaf : FoodLeafYoung);
+                    p.Box(half - 0.06f, 0.03f, 0.54f, x, y + by + 0.005f, z, FoodSoil);        // the root bed (the potatoes on it: Models.Crops.cs)
                     foreach (float px in new[] { x - half / 2 + 0.03f, x + half / 2 - 0.03f })
                         p.Box(0.05f, 0.84f, 0.05f, px, y + by - 0.06f, z - 0.27f, c.Frame);     // the rack's posts
                     p.Box(half, 0.06f, 0.6f, x, y + by + 0.72f, z, k.Dark);                     // the LED hood
