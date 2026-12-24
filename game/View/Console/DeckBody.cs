@@ -50,6 +50,15 @@ public sealed partial class DeckBody : Control
             var b = new Button { Text = label, ToggleMode = true, FocusMode = FocusModeEnum.None };
             string tab = id;
             b.Pressed += () => TabPressed?.Invoke(tab);
+            foreach (var (state, fill) in new[] { ("normal", Colors.Transparent), ("disabled", Colors.Transparent), ("focus", Colors.Transparent),
+                ("hover", new Color(1, 1, 1, 0.07f)), ("pressed", new Color(0.12f, 0.34f, 0.36f)), ("hover_pressed", new Color(0.14f, 0.39f, 0.41f)) })
+            {
+                var box = new StyleBoxFlat { BgColor = fill, AntiAliasing = true };
+                box.SetCornerRadiusAll(12);
+                b.AddThemeStyleboxOverride(state, box);
+            }
+            b.AddThemeColorOverride("font_color", MetalPaint.InkDim);
+            b.AddThemeColorOverride("font_pressed_color", Colors.White);
             _tabs.Add(b);
             AddChild(b);
         }
@@ -121,8 +130,10 @@ public sealed partial class DeckBody : Control
             float tw = MetalPaint.Width(MetalPaint.Face, t.Text, 13) + 22;
             t.Position = new Vector2(x, 0);
             t.Size = new Vector2(tw, tabH);
-            x += tw + 4;
+            x += tw + 1;
         }
+        _trackW = x - 1;
+        QueueRedraw();
         float right = w;
         foreach (var chip in new[] { _goalsChip, _labChip })
         {
@@ -179,6 +190,14 @@ public sealed partial class DeckBody : Control
     }
 
     const float EarthShare = 0.58f;
+    float _trackW;
+
+    /// <summary>The groove the tabs sit in.</summary>
+    public override void _Draw()
+    {
+        float tabH = Small ? 21 : 23;
+        MetalPaint.Pill(this, new Rect2(-2, -2, _trackW + 4, tabH + 4), new Color(0.025f, 0.03f, 0.038f), new Color(1, 1, 1, 0.10f));
+    }
 
     void Want(float h)
     {

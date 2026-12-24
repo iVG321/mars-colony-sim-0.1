@@ -37,24 +37,28 @@ public sealed partial class BuildMenu : Control
     int _scroll;        // rows scrolled off the top
     Sheet _sheet = new();
 
-    const float TabH = 24, Gap = 5, BarW = 8, Top = TabH + 6;
+    const float TabH = 26, Gap = 5, BarW = 8, Top = TabH + 6;
     const float HeadH = 19, PlateGap = 12, PlateRim = 4;   // "Ready now": a group's name, the space between columns, the plate's edge round its cards
-    const float TallCard = 54, LowCard = 44, SlimCard = 25;   // slim: one line, for a crowded "Ready now"
+    const float TallCard = 50, LowCard = 44, SlimCard = 25;   // slim: one line, for a crowded "Ready now"
     bool Small => Size.X < 950;
-    float DetailW => Mathf.Clamp(Size.X * 0.32f, 270, 400);
+    float DetailW => DetailFor(Size.X);
+    static float DetailFor(float width) => Mathf.Clamp(width * 0.29f, 270, 400);
+    const float WideDetail = 390;   // from here the detail pane puts what it takes beside the picture, so it stays low
     float GridW => Size.X - DetailW - 16;
 
     public BuildMenu() { MouseFilter = MouseFilterEnum.Stop; ClipContents = true; }
 
-    /// <summary>The height that shows the largest group whole at this width (room: the most there is); while placing, just the one kind's.</summary>
+    /// <summary>The height "Ready now" needs at this width, or the longest detail pane's if that is more; while placing, just the one kind's.
+    /// The other groups fit themselves into it with flatter cards, so the console never moves while one looks around the tab.</summary>
     public float WantFor(float width, float room)
     {
         if (_placing != null) return 0;
         bool small = width < 950;
-        float gridW = width - Mathf.Clamp(width * 0.32f, 270, 400) - 16;
-        float most = 3 * ((small ? LowCard : TallCard) + Gap);
-        foreach (var g in _groups) most = Math.Max(most, SheetFor(g.Group, gridW, small, room - Top).Height);
-        return Top + most;
+        float detailW = DetailFor(width), gridW = width - detailW - 16, card = small ? SlimCard : LowCard;
+        var counts = _groups.Skip(1).Where(g => g.Ready > 0).Select(g => (g.Group, g.Ready)).ToList();
+        float want = Top + Math.Max(2 * (card + Gap), counts.Count == 0 ? 0 : Plated(counts, gridW, small, card).Height);
+        foreach (var c in _all) want = Math.Max(want, Detail(c, new Rect2(0, 0, detailW, 0), small, false) + 8);
+        return Math.Min(want, room);
     }
 
     /// <summary>Where a group's cards go, before scrolling: Spots in the order of Members, Plates (Ready now only) with their name, Steps the
@@ -69,10 +73,16 @@ public sealed partial class BuildMenu : Control
 
     Sheet SheetFor(string group, float gridW, bool small, float room)
     {
-        if (group != ReadyGroup) return Lined(_all.Count(c => c.Group == group), gridW, small);
         // the tallest cards that all fit; if none do, the slim ones, and the wheel
+        if (group != ReadyGroup)
+        {
+            int count = _all.Count(c => c.Group == group);
+            foreach (float h in small ? new[] { LowCard } : new[] { TallCard, LowCard })
+                if (Lined(count, gridW, small, h) is var lined && lined.Height <= room + Gap) return lined;
+            return Lined(count, gridW, small, SlimCard);
+        }
         var counts = _groups.Skip(1).Where(g => g.Ready > 0).Select(g => (g.Group, g.Ready)).ToList();
-        foreach (float h in small ? new[] { LowCard } : new[] { TallCard, LowCard })
+        foreach (float h in new[] { LowCard })
             if (Plated(counts, gridW, small, h) is var sheet && sheet.Height <= room + Gap) return sheet;
         return Plated(counts, gridW, small, SlimCard);
     }
@@ -80,10 +90,10 @@ public sealed partial class BuildMenu : Control
     static int Columns(float gridW, bool small, float gap) => Math.Max(1, (int)((gridW - BarW + gap) / ((small ? 148 : 166) + gap)));
 
     /// <summary>One group: its cards row by row.</summary>
-    static Sheet Lined(int count, float gridW, bool small)
+    static Sheet Lined(int count, float gridW, bool small, float cardH)
     {
         int cols = Columns(gridW, small, Gap);
-        var sheet = new Sheet { CardH = small ? LowCard : TallCard, CardW = Mathf.Floor((gridW - BarW - (cols - 1) * Gap) / cols) };
+        var sheet = new Sheet { CardH = cardH, CardW = Mathf.Floor((gridW - BarW - (cols - 1) * Gap) / cols) };
         for (int i = 0; i < count; i++) sheet.Spots.Add(new Vector2(i % cols * (sheet.CardW + Gap), i / cols * (sheet.CardH + Gap)));
         int rows = (count + cols - 1) / cols;
         for (int i = 0; i < rows; i++) sheet.Steps.Add(i * (sheet.CardH + Gap));
@@ -95,7 +105,8 @@ public sealed partial class BuildMenu : Control
     /// of all the ways to cut the order into shelves, the lowest one.</summary>
     static Sheet Plated(List<(string Group, int Ready)> groups, float gridW, bool small, float cardH)
     {
-        int cols = Columns(gridW - 2 * PlateRim, small, PlateGap), n = groups.Count;
+        // ready cards may be a little narrower than a group's own: more columns, fewer rows, a lower console
+        int cols = Math.Max(1, (int)((gridW - 2 * PlateRim - BarW + PlateGap) / (138 + PlateGap))), n = groups.Count;
         var sheet = new Sheet { CardH = cardH, CardW = Mathf.Floor((gridW - 2 * PlateRim - BarW - (cols - 1) * PlateGap) / cols) };
         float rowH = cardH + Gap, shelfH = HeadH + 2 * PlateRim;
         // best[i]: the least height for the groups from i on; cut[i]: that shelf's rows and the group the next one starts with
@@ -160,9 +171,9 @@ public sealed partial class BuildMenu : Control
         // the group buttons, squeezed evenly if the window is narrow
         float x = 0, want = 0;
         int fs = Small ? 12 : 13;
-        var widths = _groups.Select(g => MetalPaint.Width(MetalPaint.Face, TabText(g), fs) + (Small ? 22 : 30)).ToList();
-        want = widths.Sum() + 4 * (widths.Count - 1);
-        float squeeze = want > GridW ? (GridW - 4 * (widths.Count - 1)) / widths.Sum() : 1;
+        var widths = _groups.Select(g => MetalPaint.Width(MetalPaint.Bold, TabText(g), fs) + BadgeW(g.Ready, fs) + (Small ? 19 : 25)).ToList();
+        want = widths.Sum() + 5 * (widths.Count - 1);
+        float squeeze = want > GridW ? (GridW - 5 * (widths.Count - 1)) / widths.Sum() : 1;
         for (int i = 0; i < Math.Max(_groups.Count, _tabs.Count); i++)
         {
             if (i >= _tabs.Count) _tabs.Add(NewButton(_tabs.Count, DrawTab, idx => { if (idx < _groups.Count) Pick(_groups[idx].Group); }, null));
@@ -172,8 +183,8 @@ public sealed partial class BuildMenu : Control
             float w = Mathf.Floor(widths[i] * squeeze);
             b.Position = new Vector2(x, 0);
             b.Size = new Vector2(w, TabH);
-            b.TooltipText = _groups[i].Group == ReadyGroup ? "Everything whose kit and materials are here now" : $"{_groups[i].Ready} of {_groups[i].Total} can go up now";
-            x += w + 4;
+            b.TooltipText = _groups[i].Group == ReadyGroup ? "Everything whose kit and materials are here now" : $"{Capital(_groups[i].Group)}: {_groups[i].Ready} of {_groups[i].Total} can go up now";
+            x += w + 5;
             b.QueueRedraw();
         }
         _shown = list ? Members(_group).ToList() : new List<BuildChip>();
@@ -235,24 +246,38 @@ public sealed partial class BuildMenu : Control
     }
 
     static string TabText((string Group, int Ready, int Total) g)
-        => g.Group == ReadyGroup ? $"Ready now  {g.Ready}" : $"{Capital(g.Group)}  {g.Ready}/{g.Total}";
+        => g.Group == ReadyGroup ? "Ready now" : Capital(g.Group);
+
+    /// <summary>The count's own bubble at a pill's end: how many can go up now.</summary>
+    static float BadgeW(int ready, int fs) => Math.Max(20, MetalPaint.Width(MetalPaint.Bold, ready.ToString(), fs - 1) + 10);
 
     // ---- drawing ------------------------------------------------------------------------------------------------------
 
+    /// <summary>A group's pill: an enamel tag in the group's colour, faded and dusty as anything on Mars, the open one painted right in.</summary>
     void DrawTab(Button b, int i)
     {
         if (i >= _groups.Count) return;
         var g = _groups[i];
-        bool on = g.Group == _group;
+        bool on = g.Group == _group, none = g.Ready == 0;
         var r = new Rect2(Vector2.Zero, b.Size);
-        var tint = Swatch(g.Group);
-        MetalPaint.Key(b, r, on, b.IsHovered());
-        b.DrawRect(new Rect2(2, r.Size.Y - 4, r.Size.X - 4, 2), tint with { A = on ? 1f : 0.55f });
-        string text = TabText(g);
-        int fs = MetalPaint.FitSize(MetalPaint.Face, text, Small ? 12 : 13, 9, r.Size.X - 8);
-        float w = MetalPaint.Width(MetalPaint.Face, text, fs);
-        MetalPaint.Text(b, MetalPaint.Face, new Vector2((r.Size.X - w) / 2, r.Size.Y / 2 + fs * 0.36f - 1), text, fs,
-            on ? Colors.White : g.Ready > 0 ? MetalPaint.Ink : MetalPaint.InkDim);
+        // the pigment: the group's colour gone a little ochre with dust
+        var paint = Swatch(g.Group).Lerp(new Color(0.66f, 0.44f, 0.30f), 0.2f);
+        var steel = new Color(0.15f, 0.15f, 0.16f);
+        var face = on ? paint.Darkened(0.04f) : steel.Lerp(paint, b.IsHovered() ? 0.36f : none ? 0.10f : 0.24f);
+        MetalPaint.Pill(b, r, face, on ? paint.Lightened(0.25f) : paint with { A = none ? 0.25f : 0.55f });
+        MetalPaint.Weather(b, r, i, on ? 1f : 0.7f);
+        string text = TabText(g), count = g.Ready.ToString();
+        int fs = Small ? 12 : 13;
+        float bw = BadgeW(g.Ready, fs);
+        fs = MetalPaint.FitSize(MetalPaint.Bold, text, fs, 9, r.Size.X - bw - 13);
+        var ink = on ? new Color(0.07f, 0.055f, 0.045f) : none ? MetalPaint.InkFaint : MetalPaint.Ink;
+        float w = MetalPaint.Width(MetalPaint.Bold, text, fs), tx = Mathf.Max(7, (r.Size.X - bw - 3 - w) / 2 + 1);
+        MetalPaint.Text(b, MetalPaint.Bold, new Vector2(tx, r.Size.Y / 2 + fs * 0.36f), text, fs, ink);
+        var badge = new Rect2(r.Size.X - bw - 4, 4, bw, r.Size.Y - 8);
+        MetalPaint.Pill(b, badge, on ? new Color(0.10f, 0.085f, 0.075f) : none ? steel.Lerp(paint, 0.3f) : paint, null);
+        float cw = MetalPaint.Width(MetalPaint.Bold, count, fs);
+        MetalPaint.Text(b, MetalPaint.Bold, new Vector2(badge.Position.X + (bw - cw) / 2, r.Size.Y / 2 + fs * 0.36f), count, fs,
+            on ? paint.Lightened(0.2f) : none ? MetalPaint.InkFaint : new Color(0.07f, 0.055f, 0.045f));
     }
 
     void DrawCard(Button b, int i)
@@ -320,42 +345,55 @@ public sealed partial class BuildMenu : Control
         if (_shown.Count == 0)
             MetalPaint.Text(this, MetalPaint.Face, new Vector2(2, TabH + 28), "No kit on the pad right now. The groups show what each building still needs.", 14, MetalPaint.InkDim);
         var look = _shown.FirstOrDefault(c => c.Kind == _look) ?? _shown.FirstOrDefault(c => c.Hinted) ?? _shown.FirstOrDefault();
-        if (look != null) DrawDetail(look, new Rect2(GridW + 16, 0, DetailW, Size.Y - 2));
+        if (look != null) Detail(look, new Rect2(GridW + 16, 0, DetailW, Size.Y - 2), Small, true);
     }
 
-    /// <summary>The detail pane: picture, name and whether it can go up; what it takes against what is here; what it is.</summary>
-    void DrawDetail(BuildChip c, Rect2 r)
+    /// <summary>The detail pane: picture, name and whether it can go up; what it takes against what is here; what it is. With width to spare,
+    /// all of that but the last stands beside the picture, so the pane stays low. Returns the height it takes (draw off: only that).</summary>
+    float Detail(BuildChip c, Rect2 r, bool small, bool draw)
     {
-        MetalPaint.Inset(this, r, new Color(0.045f, 0.055f, 0.068f, 0.98f), Swatch(c.Group) with { A = 0.45f }, 5f);
-        float pic = Small ? 58 : 76, pad = 9;
+        if (draw) MetalPaint.Inset(this, r, new Color(0.045f, 0.055f, 0.068f, 0.98f), Swatch(c.Group) with { A = 0.45f }, 5f);
+        bool wide = r.Size.X >= WideDetail;
+        float pic = small ? 58 : wide ? 92 : 76, pad = 9;
         var well = new Rect2(r.Position + new Vector2(pad, pad), new Vector2(pic, pic));
-        DrawRect(well, new Color(0.03f, 0.035f, 0.04f));
-        if (Thumb(c.Thumb) is { } tex) DrawTextureRect(tex, well, false, c.State == BuildState.Locked ? new Color(0.7f, 0.7f, 0.75f, 0.8f) : Colors.White);
-        DrawRect(well, new Color(1, 1, 1, 0.12f), false, 1f);
-        float x = well.End.X + 10, room = r.End.X - x - pad, y = r.Position.Y + 22;
-        foreach (var line in MetalPaint.Wrap(MetalPaint.Bold, c.Name, 16, room, 2)) { MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, y), line, 16, MetalPaint.Ink); y += 18; }
+        if (draw)
+        {
+            DrawRect(well, new Color(0.03f, 0.035f, 0.04f));
+            if (Thumb(c.Thumb) is { } tex) DrawTextureRect(tex, well, false, c.State == BuildState.Locked ? new Color(0.7f, 0.7f, 0.75f, 0.8f) : Colors.White);
+            DrawRect(well, new Color(1, 1, 1, 0.12f), false, 1f);
+        }
+        void Say(Font font, Vector2 at, string text, int size, Color ink) { if (draw) MetalPaint.Text(this, font, at, text, size, ink); }
+        float x = well.End.X + 10, room = r.End.X - x - pad, y = r.Position.Y + (wide ? 20 : 22);
+        foreach (var line in MetalPaint.Wrap(MetalPaint.Bold, c.Name, 16, room, 2)) { Say(MetalPaint.Bold, new Vector2(x, y), line, 16, MetalPaint.Ink); y += 18; }
         y -= 1;
         foreach (var line in MetalPaint.Wrap(MetalPaint.Face, c.Says, 13, room, 4))
         {
-            MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y), line, 13, c.State == BuildState.Locked ? new Color(0.56f, 0.74f, 0.92f) : StateInk(c.State));
+            Say(MetalPaint.Face, new Vector2(x, y), line, 13, c.State == BuildState.Locked ? new Color(0.56f, 0.74f, 0.92f) : StateInk(c.State));
             y += 15;
         }
-        if (c.Hinted) { Pointer(this, new Vector2(x, y - 4)); MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + 11, y), "HALE-9 asks for this one next.", 13, MetalPaint.Teal); y += 15; }
-        x = r.Position.X + pad; room = r.Size.X - 2 * pad;
-        y = Mathf.Max(y - 8, well.End.Y + 4);
-        DrawLine(new Vector2(x, y + 2), new Vector2(x + room, y + 2), new Color(1, 1, 1, 0.09f), 1f);
+        if (c.Hinted)
+        {
+            if (draw) Pointer(this, new Vector2(x, y - 4));
+            Say(MetalPaint.Face, new Vector2(x + 11, y), MetalPaint.Fit(MetalPaint.Face, "HALE-9 asks for this one next.", 13, room - 11), 13, MetalPaint.Teal);
+            y += 15;
+        }
+        if (!wide) { x = r.Position.X + pad; room = r.Size.X - 2 * pad; y = Mathf.Max(y - 8, well.End.Y + 4); }
+        else y -= 10;
+        if (draw) DrawLine(new Vector2(x, y + 2), new Vector2(x + room, y + 2), new Color(1, 1, 1, 0.09f), 1f);
         y += 17;
         foreach (var row in c.Costs)
         {
-            MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y), row.Left, 13, MetalPaint.InkDim);
+            Say(MetalPaint.Face, new Vector2(x, y), row.Left, 13, MetalPaint.InkDim);
             string right = MetalPaint.Fit(MetalPaint.Bold, row.Right, 13, room - MetalPaint.Width(MetalPaint.Face, row.Left, 13) - 10);
-            MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + room - MetalPaint.Width(MetalPaint.Bold, right, 13), y), right, 13, MetalPaint.ToneInk(row.Tone, MetalPaint.Ink));
+            Say(MetalPaint.Bold, new Vector2(x + room - MetalPaint.Width(MetalPaint.Bold, right, 13), y), right, 13, MetalPaint.ToneInk(row.Tone, MetalPaint.Ink));
             y += 16;
         }
+        if (wide) { x = r.Position.X + pad; room = r.Size.X - 2 * pad; y = Mathf.Max(y, well.End.Y + 14); }
         y += 4;
-        int lines = (int)((r.End.Y - 6 - y) / 15) + 1;
+        int lines = draw ? (int)((r.End.Y - 6 - y) / 15) + 1 : 6;
         if (lines > 0)
-            foreach (var line in MetalPaint.Wrap(MetalPaint.Face, c.Blurb, 13, room, lines)) { MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y), line, 13, MetalPaint.InkDim); y += 15; }
+            foreach (var line in MetalPaint.Wrap(MetalPaint.Face, c.Blurb, 13, room, lines)) { Say(MetalPaint.Face, new Vector2(x, y), line, 13, MetalPaint.InkDim); y += 15; }
+        return y - 15 + 5 - r.Position.Y;
     }
 
     /// <summary>While placing: the kind, what the ghost says about the spot, and the keys that matter now.</summary>

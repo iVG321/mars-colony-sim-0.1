@@ -309,6 +309,36 @@ public static class MetalPaint
     }
 
     /// A small padlock, drawn (an emoji comes out in the system's own colours).
+    static readonly StyleBoxFlat _pill = new() { AntiAliasing = true };
+
+    /// <summary>A capsule: fully round ends, a rim if one is given.</summary>
+    public static void Pill(CanvasItem ci, Rect2 r, Color face, Color? rim)
+    {
+        _pill.BgColor = face;
+        _pill.SetCornerRadiusAll((int)(r.Size.Y / 2));
+        _pill.SetBorderWidthAll(rim == null ? 0 : 1);
+        _pill.BorderColor = rim ?? Colors.Transparent;
+        ci.DrawStyleBox(_pill, r);
+    }
+
+    /// <summary>A painted tag that has been out on Mars: a few chips in the enamel along its edges and red dust settled at the bottom.
+    /// The same tag always wears the same marks.</summary>
+    public static void Weather(CanvasItem ci, Rect2 r, int seed, float strength)
+    {
+        float inset = r.Size.Y / 2, run = Math.Max(1, r.Size.X - 2 * inset);
+        var dust = new Color(0.62f, 0.30f, 0.16f);
+        ci.DrawLine(new Vector2(r.Position.X + inset, r.End.Y - 2f), new Vector2(r.End.X - inset, r.End.Y - 2f), dust with { A = 0.45f * strength }, 2f);
+        uint h = (uint)(seed + 1) * 2654435761u;
+        float Next() { h = h * 1103515245u + 12345u; return (h >> 16 & 1023) / 1023f; }
+        for (int i = 0; i < 9; i++)
+        {
+            float x = r.Position.X + inset + Next() * run, deep = Next();
+            float y = i < 5 ? r.End.Y - 3 - deep * 3 : r.Position.Y + 1;
+            if (i < 5) ci.DrawRect(new Rect2(x, y, 1 + Next() * 2.5f, 1), dust with { A = (0.25f + 0.3f * Next()) * strength });
+            else ci.DrawRect(new Rect2(x, y, 1 + Next() * 2f, 1 + Next()), new Color(0.08f, 0.07f, 0.06f, 0.45f * strength));
+        }
+    }
+
     public static void Padlock(CanvasItem ci, Vector2 c, Color ink)
     {
         ci.DrawArc(c + new Vector2(0, -1), 2.6f, Mathf.Pi, Mathf.Tau, 8, ink, 1.4f);
