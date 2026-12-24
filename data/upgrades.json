@@ -106,7 +106,7 @@
         "model": "still",
         "on": {
           "water_recycler": { "x": 1.75, "z": 0.1, "turn": 90 },
-          "base_t1": { "x": 0.95, "y": 3.4, "z": 0.6, "size": 0.9, "roof": 1, "in_x": -5.06, "in_y": 1.96, "in_z": -1.18, "in_turn": 90, "in_size": 0.6 },
+          "base_t1": { "x": 0.95, "y": 3.4, "z": 0.6, "size": 0.9, "roof": 1, "in_x": -1.98, "in_y": 1.96, "in_z": -2.0, "in_size": 0.6 },
           "base_t2": { "x": 0.95, "y": 6.7, "z": 0.6, "size": 0.9, "roof": 1, "in_x": -5.06, "in_y": 1.96, "in_z": -1.18, "in_turn": 90, "in_size": 0.6 },
           "base_t3": { "x": 1.9, "y": 9.8, "z": 1.2, "size": 0.9, "roof": 1, "in_x": -5.06, "in_y": 1.96, "in_z": -1.18, "in_turn": 90, "in_size": 0.6 }
         }
@@ -223,7 +223,7 @@
       "look": {
         "model": "beds",
         "on": {
-          "base_t1": { "x": 2.1, "z": -0.4, "y": 3.4, "size": 0.8, "roof": 1, "in_x": -4.23, "in_y": 1.96, "in_z": 2.05, "in_size": 0.6 },
+          "base_t1": { "x": 2.1, "z": -0.4, "y": 3.4, "size": 0.8, "roof": 1, "in_x": -1.13, "in_y": 1.96, "in_z": -1.98, "in_size": 0.6 },
           "base_t2": { "x": 2.1, "z": -0.4, "y": 6.7, "size": 0.8, "roof": 1, "in_x": -4.23, "in_y": 1.96, "in_z": 2.05, "in_size": 0.6 },
           "base_t3": { "x": 1.9, "z": -0.3, "y": 9.8, "size": 0.8, "roof": 1, "in_x": -4.23, "in_y": 1.96, "in_z": 2.05, "in_size": 0.6 },
           "crew_quarters": { "x": -4.45, "y": 3.85, "size": 0.8, "roof": 1, "in_x": 1.6, "in_y": 0.42, "in_z": -1.8, "in_size": 0.7 },
