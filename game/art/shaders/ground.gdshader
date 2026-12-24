@@ -20,11 +20,17 @@ uniform float tex_on = 1.0;       // 0: the old untextured look
 uniform sampler2D wear_zone : filter_linear, repeat_disable;
 uniform vec2 zone_origin = vec2(0.0);                          // its north-west corner in the scene
 uniform vec2 zone_size = vec2(0.0001);                         // the zone in metres (FootSnap: where the crew walk, 1 m texels)
-// the worn ways (WearLayer, WearBake): wear_where says for each tile of the map which layers hold it (r, g the coarse one, b, a the fine one, 0 none). A layer: r how
+// the worn ways (WearLayer, WearBake): wear_where says for each tile of the map which layers hold it (r, g the coarse one, b the fine one, a its paths, 0 none). A layer: r how
 // dark, g the height (0.5 flat), b how clean of the wind's dust, a how far past a road it is
 uniform sampler2D wear_where : filter_nearest, repeat_disable, hint_default_transparent;
 uniform sampler2DArray wear_near : filter_linear_mipmap, repeat_disable;
 uniform sampler2DArray wear_far : filter_linear_mipmap, repeat_disable;
+// the paths alone, for the tiles near the camera that have one (WearBake.Bake): r how far inside (0.5 its edge), g how far along the stages, b how dark and a how high the path makes the ground
+uniform sampler2DArray wear_boots : filter_linear_mipmap, repeat_disable;
+uniform float boot_edge_m = 0.25;
+uniform float boot_ragged_m = 0.13;
+uniform float boot_scuff[9];           // how rough the dust in a path is, by stage
+uniform float wear_grain = 0.3;        // pressed ground's own fine grain
 uniform vec2 wear_origin = vec2(0.0);
 uniform float wear_tile_m = 16.0;
 uniform float wear_pixels = 128.0;
@@ -176,6 +182,26 @@ vec3 layer(sampler2D t, vec2 p, float seed, float v, float k) {
 float fine(vec2 q, float px) {
     float k = smoothstep(0.35, 0.8, px);
     return k >= 1.0 ? 0.5 : mix(noise(q), 0.5, k);
+}
+
+// how far inside a path p is, its edge bitten by soles: r as wear_boots has it
+float boot_in(vec2 p, float r, float mpx) {
+    float bite = 0.62 * noise(p * vec2(5.2, 4.4)) + 0.38 * noise(p * 11.0 + 7.0) - 0.5;
+    float w = max(0.045, mpx) / boot_edge_m * 0.5;
+    return smoothstep(0.5 - w, 0.5 + w, r + bite * boot_ragged_m / boot_edge_m);
+}
+// the trodden dust in it: heels, scuffs, crumbs
+float scuffed(vec2 p) { return 0.5 * noise(p * 7.0 + 3.0) + 0.32 * noise(p * 17.0) + 0.18 * noise(p * 37.0 + 5.0); }
+
+// how worn the ground is about p, read coarse: for a stone, which stays or goes as a whole
+float worn_at(vec2 p) {
+    vec2 t = (p - wear_origin) / wear_tile_m; ivec2 cell = ivec2(floor(t));
+    if (t.x <= 0.0 || t.y <= 0.0 || any(greaterThanEqual(cell, textureSize(wear_where, 0)))) return 0.0;
+    vec4 code = floor(texelFetch(wear_where, cell, 0) * 255.0 + 0.5);
+    if (code.r + code.g < 0.5) return 0.0;
+    vec2 q = t - vec2(cell); float px = wear_pixels;
+    if (code.b > 0.5) return textureLod(wear_near, vec3((q * px + 4.0) / (px + 8.0), code.b - 1.0), 0.0).r;
+    px *= 0.25; return textureLod(wear_far, vec3((q * px + 4.0) / (px + 8.0), code.r + code.g * 256.0 - 1.0), 0.0).r;
 }
 
 // the worn ground at q (0 to 1 across its tile) as a pixel mpx metres wide needs it. The fine picture's third size is the coarse one's first
@@ -334,11 +360,12 @@ void fragment() {
     // the ways wheels and boots took (real tracks, 24 Dec; docs/art-target/ground-wear-seven-stages.png): pressed into the same ground, one soft light, soft edges into the
     // grain. The wind's dust lies over it by wear_dust, thinner where something has gone by since; under it the hollows stay, softened
     vec2 worn_slope = vec2(0.0);
+    float pressed = 0.0;   // ground pressed flat close in: it has its own fine grain
     vec2 wt = (p - wear_origin) / wear_tile_m;
     ivec2 wcell = ivec2(floor(wt));
     if (wear_on > 0.5 && wt.x > 0.0 && wt.y > 0.0 && all(lessThan(wcell, textureSize(wear_where, 0)))) {
         vec4 code = floor(texelFetch(wear_where, wcell, 0) * 255.0 + 0.5);
-        float wfar = code.r + code.g * 256.0 - 1.0, wnear = code.b + code.a * 256.0 - 1.0;
+        float wfar = code.r + code.g * 256.0 - 1.0, wnear = code.b - 1.0, wboot = code.a - 1.0;
         if (wfar >= 0.0) {
             float texel = wear_tile_m / wear_pixels;
             float lod = max(0.0, log2(max(mpx * 0.6, 1e-4) / texel));
@@ -346,6 +373,31 @@ void fragment() {
             float crisp = 1.0 - smoothstep(0.05, 0.2, mpx);
             if (crisp > 0.0) q += (vec2(noise(p * 9.0), noise(p * 9.0 + 31.0)) - 0.5) * (0.09 / wear_tile_m) * crisp;   // the edges crumble into the grain
             vec4 w0 = worn(q, wnear, wfar, lod);
+            // a path close in: its edge cut sharp and ragged by the soles, its dust scuffed; further out the baked one is as good
+            float path = 0.0, b_in = 0.0; vec2 path_slope = vec2(0.0);
+            float cut_in = wboot >= 0.0 ? 1.0 - smoothstep(0.05, 0.11, mpx) : 0.0;
+            if (cut_in > 0.0) {
+                vec2 bq = ((wt - vec2(wcell)) * wear_pixels + 4.0) / (wear_pixels + 8.0);
+                vec4 b0 = textureLod(wear_boots, vec3(bq, wboot), lod);
+                b_in = b0.r;
+                if (b0.r > 0.02) {
+                    float e = texel, be = e / wear_tile_m * wear_pixels / (wear_pixels + 8.0);
+                    vec2 to = vec2(textureLod(wear_boots, vec3(bq + vec2(be, 0.0), wboot), lod).r - b0.r, textureLod(wear_boots, vec3(bq + vec2(0.0, be), wboot), lod).r - b0.r) / e;
+                    float stage = b0.g * 7.0; int st = int(stage);
+                    float rough = mix(boot_scuff[st], boot_scuff[st + 1], fract(stage)) * cut_in;
+                    path = boot_in(p, b0.r, mpx) * cut_in;
+                    float alone = b0.b * wear_dark, whole = min(0.32, alone / max(0.12, 1.0 / (1.0 + exp(-(b0.r - 0.5) * 2.0 * boot_edge_m / 0.04))));
+                    float sc = scuffed(p);
+                    float mine = mix(alone, whole * boot_in(p, b0.r, mpx) * (1.0 + 1.1 * rough * (0.5 - sc)), cut_in);
+                    w0.r = (1.0 - (1.0 - w0.r * wear_dark) / max(0.5, 1.0 - alone) * (1.0 - mine)) / wear_dark;
+                    float s = max(0.008, mpx);
+                    float there = -0.006 * path + 0.014 * rough * path * sc;
+                    vec2 px = p + vec2(s, 0.0), py = p + vec2(0.0, s);
+                    float ix = boot_in(px, b0.r + to.x * s, mpx) * cut_in, iy = boot_in(py, b0.r + to.y * s, mpx) * cut_in;
+                    path_slope = vec2(-0.006 * ix + 0.014 * rough * ix * scuffed(px), -0.006 * iy + 0.014 * rough * iy * scuffed(py)) - there;
+                    path_slope *= min(1.0, dot(vec2(min(1.0, stage - 1.0)), vec2(0.5))) / s;
+                }
+            }
             float lies = smoothstep(0.01, 0.10, w0.r + abs(w0.g - 0.5));
             if (lies > 0.0) {
                 float dust = wear_dust * (1.0 - w0.b), late = w0.a, dark = w0.r * wear_dark * (1.0 + 0.6 * smoothstep(0.15, 1.0, mpx));
@@ -355,7 +407,7 @@ void fragment() {
                     vec4 dx = worn(q + vec2(e, 0.0), wnear, wfar, lod) - worn(q - vec2(e, 0.0), wnear, wfar, lod);
                     vec4 dy = worn(q + vec2(0.0, e), wnear, wfar, lod) - worn(q - vec2(0.0, e), wnear, wfar, lod);
                     float per = 1.0 / (2.0 * e * wear_tile_m);
-                    worn_slope = vec2(dx.g, dy.g) * wear_high_m * per;
+                    worn_slope = vec2(dx.g, dy.g) * wear_high_m * per + path_slope;
                     if (wear_dust > 0.35) {
                         // under the dust only the softened hollow; what went by since cut its own sharp edge into the dust
                         float e2 = 0.5 / wear_tile_m;
@@ -366,7 +418,9 @@ void fragment() {
                     worn_slope *= relief * min(1.0, 0.3 / max(length(worn_slope), 1e-4)) * mix(1.0, 0.55, smoothstep(0.02, 0.10, mpx));   // no edge in dust stands steeper
                 }
                 float packed = smoothstep(0.12, 0.5, w0.r) * (1.0 - dust);
-                c *= mix(1.0, clamp(tex_mean / max(tex_lum, 0.02), 0.6, 1.7), 0.75 * packed * tex_on);   // ground pressed flat shows less of its grain
+                c *= mix(1.0, clamp(tex_mean / max(tex_lum, 0.02), 0.6, 1.7), 0.55 * packed * tex_on);   // ground pressed flat shows less of the loose stones
+                pressed = smoothstep(0.03, 0.2, w0.r) * (1.0 - smoothstep(0.015, 0.06, mpx));
+                if (pressed > 0.0) c *= 1.0 + wear_grain * pressed * (0.45 * noise(p * 19.0 + 3.0) + 0.55 * noise(p * 47.0) - 0.5);
                 vec3 bare = c;
                 c *= 1.0 - vec3(0.9, 1.0, 1.05) * dark * (1.0 - dust);
                 // the dust: its own sharp grain, a shade paler than the ground
@@ -379,16 +433,31 @@ void fragment() {
                     float drift2 = 0.6 * noise(p * 0.55 + 3.0) + 0.4 * noise(p * 1.7 + 9.0);
                     float lie = smoothstep(0.42, 0.75, drift2 + 0.12 * late) * late * (1.0 - dust);
                     c = mix(c, bare * vec3(0.90, 0.95, 0.99) * (1.0 + 0.6 * dust_grain * grain), 0.42 * lie);
-                    float show = smoothstep(0.52, 0.85, late) * smoothstep(0.50, 0.60, 0.7 * noise(p * vec2(0.42, 0.42) + 57.0) + 0.3 * noise(p * 2.1 + 23.0) + 0.12 * late - 0.04) * (1.0 - dust);
-                    if (show > 0.0) {
-                        vec2 cq = p / wear_crust_m + 0.8 * vec2(noise(p * 2.3), noise(p * 2.3 + 17.0)) + 0.2 * vec2(noise(p * 9.0), noise(p * 9.0 + 5.0));
+                    // whole plates of it at a time, so a patch ends on a plate's own edge, pale and grey against the dark bed, the dust creeping over the rims. In a path it is
+                    // the one line everybody treads
+                    float open = smoothstep(0.40, 0.90, late) * (1.0 - dust);
+                    if (open > 0.0) {
+                        float crust_m = b_in > 0.02 ? 0.55 * wear_crust_m : wear_crust_m;   // smaller plates in a path
+                        vec2 bend = 0.5 * vec2(noise(p * 1.7), noise(p * 1.7 + 17.0)) + 0.10 * wear_crust_m / crust_m * vec2(noise(p * 7.0), noise(p * 7.0 + 5.0)) + 0.05 * vec2(noise(p * 23.0), noise(p * 23.0 + 5.0));
+                        vec2 cq = p / crust_m + bend;
                         vec2 plate = cell_edge(cq);
-                        float wide = 0.035 + 0.05 * noise(p * 1.3), cpx = mpx / wear_crust_m;
-                        float split = (1.0 - smoothstep(wide, wide + 0.05 + cpx, plate.x)) * wide / max(wide, cpx);
-                        float bl = dot(bare, vec3(0.3, 0.55, 0.15));
-                        vec3 rock = mix(bare, vec3(bl) * vec3(1.22, 1.0, 0.82), 0.5) * (0.90 + 0.12 * (plate.y - 0.5));
-                        c = mix(c, rock * (0.95 + 0.1 * noise(p * 17.0)), wear_crust * 0.72 * show);
-                        c *= 1.0 - 0.42 * split * show * wear_crust;
+                        float where_ = 0.65 * noise(p * 0.45 + 57.0) + 0.35 * noise(p * 1.4 + 23.0) + 0.16 * (plate.y - 0.5) + 0.16 * late
+                            + (b_in > 0.02 ? mix(-0.35, mix(-0.14, 0.03, smoothstep(0.5, 1.0, late)), smoothstep(0.72, 0.98, b_in)) : -0.03);
+                        float cpx = mpx / crust_m, show = open * smoothstep(0.55, 0.62, where_);
+                        if (show > 0.0) {
+                            float wide = 0.006 + 0.045 * noise(p * 2.9 + 40.0) * noise(p * 1.3), soft = 0.03 + cpx;
+                            float split = (1.0 - smoothstep(wide, wide + soft, plate.x)) * wide / max(wide, cpx);
+                            float film = smoothstep(0.42, 0.72, 0.6 * noise(p * 1.1 + 5.0) + 0.4 * noise(p * 4.3)) * 0.75 + 0.5 * smoothstep(0.70, 0.55, where_);
+                            film = clamp(film, 0.0, 0.85);
+                            vec3 rock = bare * vec3(0.98, 1.10, 1.24) * (0.98 + 0.22 * (plate.y - 0.5) + 0.12 * (noise(p * 17.0) - 0.5) + 0.10 * (noise(p * 41.0) - 0.5));
+                            c = mix(c, rock, wear_crust * show * (1.0 - 0.75 * film));
+                            c *= 1.0 - 0.55 * split * show * wear_crust * (1.0 - 0.6 * film);
+                            if (mpx < 0.05) {   // the cracks are cut into it: their edges take the light
+                                float s = 0.012 + mpx;
+                                vec2 ex = vec2(cell_edge(cq + vec2(s / crust_m, 0.0)).x, cell_edge(cq + vec2(0.0, s / crust_m)).x);
+                                worn_slope += (smoothstep(vec2(0.0), vec2(wide + soft), ex) - smoothstep(0.0, wide + soft, plate.x)) * 0.004 / s * show * (1.0 - film) * (1.0 - smoothstep(0.025, 0.05, mpx));
+                            }
+                        }
                     }
                 }
                 // the sheet's one soft light, from where the sun stands: at noon the sun itself throws no relief
@@ -439,7 +508,7 @@ void fragment() {
     }
 
     // relief the mesh is too coarse for (metres): ripples, then grit and gravel close in, each fading by the pixel's size
-    float flat_road = flat_wear;   // a track is trodden flat, a road graded smooth
+    float flat_road = 1.0 - max(0.6 * track, 0.9 * pad), worn_here = road;   // a track is trodden flat, a road graded smooth
     // (what a way's edge does to it is in the last step: a height that stops short at a line would stand there as a step)
     float flat_h = 1.0 - max(0.6 * track, 0.9 * pad);
     float ripple = (1.0 - smoothstep(0.08, 0.3, mpx)) * flat_h;
@@ -467,6 +536,10 @@ void fragment() {
             float ang = atan(off.y, off.x);
             float lump = 1.0 + 0.2 * sin(2.0 * ang + rnd.y * 6.3) + 0.16 * sin(3.0 * ang + rnd.x * 19.0) + 0.09 * sin(5.0 * ang + rnd.y * 31.0);
             float d = length(off) * lump / rad, soft = mpx / (cell * rad);
+            if (d > 1.7) continue;
+            // pushed aside once wheels or boots have worn its place: the whole stone, one lying at the edge stays whole
+            vec2 mid = p - (off * mat2(vec2(0.82, 0.57), vec2(-0.57, 0.82))) * cell;
+            if (wear_on > 0.5) seen *= 1.0 - smoothstep(0.17, 0.36, worn_at(mid));
             float px = 2.0 * rad * cell / mpx;   // the stone's width on screen: under a few pixels it was a black dot, so it goes
             float show = seen * smoothstep(1.2, 3.5, px);
             float stone = 1.0 - smoothstep(1.0 - soft, 1.0 + soft, d);
@@ -478,7 +551,8 @@ void fragment() {
             dome += (off * lump * lump / rad) * mat2(vec2(0.82, 0.57), vec2(-0.57, 0.82)) * (-1.35 * smoothstep(0.3, 0.7, d) * stone * show * smoothstep(3.0, 7.0, px));
         }
     }
-    float near = (1.0 - smoothstep(0.012, 0.045, mpx)) * flat_road;
+    if (pressed > 0.0) h += 0.010 * pressed * (0.5 * noise(p * 19.0 + 3.0) + 0.5 * noise(p * 47.0));
+    float near = (1.0 - smoothstep(0.012, 0.045, mpx)) * flat_road * (1.0 - worn_here);
     if (near > 0.0) {
         vec2 stone = gravel(p);
         c = mix(c, c * mix(0.62, 1.05, stone.y) * vec3(0.95, 0.93, 0.95), stone.x * near);

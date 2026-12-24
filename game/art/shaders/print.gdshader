@@ -14,6 +14,8 @@ uniform float brightest = 1.4;
 uniform float sharp_mpx = 0.02;        // metres a pixel: past this it hands over to the ground's own worn tone
 uniform float gone_mpx = 0.10;
 
+uniform float wear_dust = 0.0;         // the wind's dust now (WornSnap.Dust): it hides a print by COLOR.r, 1 not at all
+
 varying vec3 wpos;
 varying vec3 flat_n;
 varying vec4 mark;     // rgb how it looks with no sun on it, a how much of the print is here
@@ -35,7 +37,7 @@ void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
     vec2 p = vec2(UV.x - 0.5, 1.0 - UV.y);
     float seen = 1.0 - smoothstep(sharp_mpx, gone_mpx, length(fwidth(wpos.xz)));
-    float d = inside(p), here = smoothstep(-0.14, -0.04, d) * step(0.02, p.y) * step(p.y, 0.99) * COLOR.a * seen;
+    float d = inside(p), here = smoothstep(-0.14, -0.04, d) * step(0.02, p.y) * step(p.y, 0.99) * COLOR.a * (1.0 - wear_dust * (1.0 - COLOR.r)) * seen;
     if (here < 0.04) discard;
     const float e = 0.012;
     vec2 slope = vec2(height(p + vec2(e, 0.0)) - height(p - vec2(e, 0.0)), height(p + vec2(0.0, e)) - height(p - vec2(0.0, e))) / (2.0 * e * size_m) * deep_m;

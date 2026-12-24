@@ -20,8 +20,8 @@ public sealed class WearLayer
     readonly WorldMap _map;
     readonly int _across, _down;
 
-    sealed class Tile { public int I, J, Far = -1, Near = -1; public int Key; public bool FarDue = true, NearDue = true; public List<int> Spots = new(); public double Off; }
-    sealed record Ready(Tile Tile, byte[] Near, byte[] Far, int Key);
+    sealed class Tile { public int I, J, Far = -1, Near = -1, Boot = -1; public MultiMeshInstance3D? Prints; public Land? On; public int Key; public bool FarDue = true, NearDue = true; public List<int> Spots = new(); public double Off; }
+    sealed record Ready(Tile Tile, byte[] Near, byte[] Boots, float[] Prints, byte[] Far, int Key);
 
     // the worker's own (one job at a time)
     readonly Dictionary<int, Tile> _tiles = new();
@@ -33,26 +33,32 @@ public sealed class WearLayer
     int _left = 1;
     float _dust = -1;
     Vector2 _bakedAt = new(float.MaxValue, 0);
-    Texture2DArray _farTiles = null!, _nearTiles = null!;
-    readonly Tile?[] _nearHeld;
+    Texture2DArray _farTiles = null!, _nearTiles = null!, _bootTiles = null!;
+    readonly Node3D _prints = new() { Name = "WornPrints" };
+    readonly PrintLayer _soles;
+    readonly Mesh _sole = PrintLayer.NewSole();
+    readonly Tile?[] _nearHeld, _bootHeld;
     readonly Stack<int> _farFree = new();
     readonly byte[] _where;
     ImageTexture _whereMap = null!;
     bool _whereNew;
 
-    public WearLayer(TerrainLayer terrain, WorldMap map, WearRules rules, MarsColony.Data.GameData data)
+    public WearLayer(TerrainLayer terrain, WorldMap map, WearRules rules, MarsColony.Data.GameData data, PrintLayer soles)
     {
+        _soles = soles; soles.AddChild(_prints);
         _terrain = terrain; _map = map; _q = rules; _bake = new WearBake(rules);
         var vr = data.VehicleRules;
         _stepWheel = vr?.Need("look_wheel_m") ?? 2; _stepBoot = vr?.Need("look_boot_m") ?? 1;
         _across = (int)Math.Ceiling(map.WidthM / rules.TileM); _down = (int)Math.Ceiling(map.DepthM / rules.TileM);
         _where = new byte[_across * _down * 4];
-        _nearHeld = new Tile?[rules.NearTiles];
+        _nearHeld = new Tile?[rules.NearTiles]; _bootHeld = new Tile?[rules.BootTiles];
         Grow(64);
-        _nearTiles = Blank(rules.Pixels + 8, rules.NearTiles);
+        _nearTiles = Blank(rules.Pixels + 8, rules.NearTiles); _bootTiles = Blank(rules.Pixels + 8, rules.BootTiles);
         _whereMap = ImageTexture.CreateFromImage(Image.CreateFromData(_across, _down, false, Image.Format.Rgba8, _where));
         var m = terrain.Material;
-        m.SetShaderParameter("wear_near", _nearTiles);
+        m.SetShaderParameter("wear_near", _nearTiles); m.SetShaderParameter("wear_boots", _bootTiles);
+        m.SetShaderParameter("boot_edge_m", WearBake.BootEdgeM); m.SetShaderParameter("boot_ragged_m", (float)rules.Boots.RaggedM); m.SetShaderParameter("wear_grain", rules.PressedGrain);
+        var st = rules.Boots.Stages; m.SetShaderParameter("boot_scuff", Enumerable.Range(0, 9).Select(k => (float)st[Math.Clamp(k - 1, 0, st.Length - 1)].Scuff).ToArray());
         foreach (var of in new[] { m, terrain.Loose })
         {
             of.SetShaderParameter("wear_where", _whereMap); of.SetShaderParameter("wear_origin", new Vector2((float)map.X0, (float)-map.Y1));
@@ -93,6 +99,7 @@ public sealed class WearLayer
     public void Draw(WornSnap? s, Vector3 focus, float viewM)
     {
         if (s == null) { _left = 0; return; }
+        _prints.Visible = viewM < PrintLayer.HideBeyondM;
         while (_done.TryDequeue(out var lot))
         {
             foreach (var t in lot.Gone) Free(t);
@@ -105,15 +112,18 @@ public sealed class WearLayer
         if (_job != null || _send.Count > 0) return;
         var at = new Vector2((float)(focus.X - _map.X0), (float)(focus.Z + _map.Y1));
         bool near = viewM < _q.NearM, moved = (near || _crowded) && at.DistanceTo(_bakedAt) > _q.TileM;
-        if (_left == 0 && !moved && ReferenceEquals(s, _binned)) return;
+        if (_left == 0 && !moved && ReferenceEquals(s, _binned) && (!near || ReferenceEquals(_land, OnLand.Now))) return;
         if (moved || near) _bakedAt = at;
         _left = Math.Max(1, _left);
+        _land = OnLand.Now;
         _job = Task.Run(() =>
         {
             try { _done.Enqueue(Bake(s, at, near)); }
             catch (Exception e) { GD.PrintErr($"worn ground: {e}"); _done.Enqueue((new(), 0, new())); }
         });
     }
+
+    Land? _land;   // the ground the last job laid prints on: levelled for a new building, they are laid again
 
     // ---- on the worker
 
@@ -124,13 +134,16 @@ public sealed class WearLayer
         foreach (var t in _tiles.Values) t.Off = Off(t, at);
         // the fine pictures: the tiles nearest the camera that the card has room for
         var close = near ? _tiles.Values.Where(t => t.Off < _q.NearM * _q.NearM).OrderBy(t => t.Off).Take(_q.NearTiles).ToHashSet() : new HashSet<Tile>();
+        foreach (var t in close) if (t.Boot >= 0 && !ReferenceEquals(t.On, _land)) t.NearDue = true;
         var due = _tiles.Values.Where(t => t.FarDue || t.NearDue && close.Contains(t)).OrderBy(t => t.Off).ToList();
         var baked = new List<Ready>();
         foreach (var t in due.Take(_q.Batch))
         {
-            var (n, f) = _bake.Bake(_map.X0 + t.I * _q.TileM, _map.Y1 - t.J * _q.TileM, t.Spots, s.Spots, _stepWheel, _stepBoot);
-            baked.Add(new Ready(t, close.Contains(t) ? n : Array.Empty<byte>(), t.FarDue ? f : Array.Empty<byte>(), t.Key));
-            t.FarDue = false; if (close.Contains(t)) t.NearDue = false;
+            double x0 = _map.X0 + t.I * _q.TileM, y1 = _map.Y1 - t.J * _q.TileM; bool now = close.Contains(t);
+            var (n, b, f) = _bake.Bake(x0, y1, t.Spots, s.Spots, _stepWheel, _stepBoot);
+            var prints = now && b.Length > 0 ? _bake.Prints(x0, y1, t.Spots, s.Spots, _stepBoot) : Array.Empty<float>(); t.On = _land;
+            baked.Add(new Ready(t, now ? n : Array.Empty<byte>(), now ? b : Array.Empty<byte>(), prints, t.FarDue ? f : Array.Empty<byte>(), t.Key));
+            t.FarDue = false; if (now) t.NearDue = false;
         }
         return (baked, Math.Max(0, due.Count - _q.Batch), gone);
     }
@@ -202,11 +215,36 @@ public sealed class WearLayer
             }
             int side = _q.Pixels + 8;
             _nearTiles.UpdateLayer(Image.CreateFromData(side, side, true, Image.Format.Rgba8, r.Near), t.Near);
+            if (r.Boots.Length == 0) Barefoot(t);
+            else
+            {
+                if (t.Boot < 0)
+                {
+                    int at = Array.IndexOf(_bootHeld, null);
+                    if (at < 0) { double most = -1; for (int k = 0; k < _bootHeld.Length; k++) if (_bootHeld[k]!.Off > most) { most = _bootHeld[k]!.Off; at = k; } if (most > t.Off) { var off = _bootHeld[at]!; Barefoot(off); Say(off); } else at = -1; }
+                    if (at >= 0) { t.Boot = at; _bootHeld[at] = t; }
+                }
+                if (t.Boot >= 0) { _bootTiles.UpdateLayer(Image.CreateFromData(side, side, true, Image.Format.Rgba8, r.Boots), t.Boot); Lay(t, r.Prints); }
+            }
         }
         Say(t);
     }
 
-    void Unhold(Tile t) { _nearHeld[t.Near] = null; t.Near = -1; t.NearDue = true; Say(t); }
+    /// <summary>The single prints along this tile's paths.</summary>
+    void Lay(Tile t, float[] buffer)
+    {
+        if (buffer.Length == 0) { t.Prints?.QueueFree(); t.Prints = null; return; }
+        if (t.Prints == null) _prints.AddChild(t.Prints = new MultiMeshInstance3D { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = _soles.Look });
+        // a buffer set whole does not tell Godot where the copies are: the box is ours to give
+        Vector3 lo = new(float.MaxValue, float.MaxValue, float.MaxValue), hi = -lo;
+        for (int k = 0; k < buffer.Length; k += 16) { var at = new Vector3(buffer[k + 3], buffer[k + 7], buffer[k + 11]); lo = lo.Min(at); hi = hi.Max(at); }
+        t.Prints.Multimesh = new MultiMesh { CustomAabb = new Aabb(lo, hi - lo).Grow(1), TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = _sole, InstanceCount = buffer.Length / 16, Buffer = buffer };
+    }
+
+    /// <summary>No room or no more paths: the tile's own picture still has them, only softer.</summary>
+    void Barefoot(Tile t) { if (t.Boot >= 0) { _bootHeld[t.Boot] = null; t.Boot = -1; } t.Prints?.QueueFree(); t.Prints = null; }
+
+    void Unhold(Tile t) { Barefoot(t); _nearHeld[t.Near] = null; t.Near = -1; t.NearDue = true; Say(t); }
 
     void Free(Tile t)
     {
@@ -218,8 +256,8 @@ public sealed class WearLayer
 
     void Say(Tile t)
     {
-        int at = 4 * (t.I + t.J * _across), f = t.Far + 1, n = t.Near + 1;
-        _where[at] = (byte)f; _where[at + 1] = (byte)(f >> 8); _where[at + 2] = (byte)n; _where[at + 3] = (byte)(n >> 8);
+        int at = 4 * (t.I + t.J * _across), f = t.Far + 1, n = t.Near + 1, b = t.Boot + 1;
+        _where[at] = (byte)f; _where[at + 1] = (byte)(f >> 8); _where[at + 2] = (byte)n; _where[at + 3] = (byte)b;
         _whereNew = true;
     }
 

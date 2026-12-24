@@ -1064,7 +1064,7 @@ public partial class GameSession : Node3D
         // every frame, not only with a new snapshot: a sheet baked on a worker must land while the game is paused too
         _crew.Prints.Fill(_world.Fill);
         if (s.Worn is { } worn) _crew.Prints.DustFalls(worn.Dust);
-        (_wear ??= new WearLayer(_world.Terrain, _host.World, _wearRules, _data)).Draw(s.Worn, _rig.Focus, _rig.ViewDistance);
+        (_wear ??= new WearLayer(_world.Terrain, _host.World, _wearRules, _data, _crew.Prints)).Draw(s.Worn, _rig.Focus, _rig.ViewDistance);
         _wear.Feet(s.Feet);
         (_base ??= new BaseSheet(_world.Terrain, _tyres.DarkOf)).Apply(s, _buildings);
         _tyres.Draw(s, now, _world.Fill, _rig.Focus, _rig.ViewDistance);

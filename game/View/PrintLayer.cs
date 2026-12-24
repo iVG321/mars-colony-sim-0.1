@@ -18,7 +18,9 @@ public sealed partial class PrintLayer : Node3D
     const float FadingTo = 0.4f, DustStep = 0.02f;
     static readonly Vector2 SoleM = new(0.23f, 0.42f);
     float _buried;
-    const float NearM = 200, HideBeyondM = 130, HalfStanceM = 0.12f;
+    const float NearM = 200;
+    public const float HideBeyondM = 130;
+    const float HalfStanceM = 0.12f;
 
     readonly MultiMesh _mm = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new PlaneMesh { Size = SoleM } };
     readonly ShaderMaterial _look = new() { Shader = GD.Load<Shader>("res://art/shaders/print.gdshader"), RenderPriority = -1 };
@@ -68,7 +70,12 @@ public sealed partial class PrintLayer : Node3D
         }
     }
 
-    void Stamp(double x, double y, double dx, double dy)
+    /// <summary>How a print is drawn: also the lasting ones' along the paths (WearLayer).</summary>
+    public ShaderMaterial Look => _look;
+    public static Mesh NewSole() => new PlaneMesh { Size = SoleM };
+
+    /// <summary>A sole flat on the ground at (x, y), its toe towards (dx, dy), a unit vector.</summary>
+    public static Transform3D Lie(double x, double y, double dx, double dy)
     {
         float h = OnLand.At(x, y), hf = OnLand.At(x + dx * 0.3, y + dy * 0.3), hs = OnLand.At(x - dy * 0.3, y + dx * 0.3);
         var fwd = new Vector3((float)dx, (hf - h) / 0.3f, (float)-dy).Normalized();
@@ -76,7 +83,12 @@ public sealed partial class PrintLayer : Node3D
         var up = left.Cross(fwd); if (up.Y < 0) up = -up;
         up = up.Normalized();
         var back = -fwd;   // a plane's -z is the top of its picture: the toe
-        _mm.SetInstanceTransform(_next, new Transform3D(new Basis(up.Cross(back).Normalized(), up, back), new Vector3((float)x, h + 0.025f, (float)-y)));
+        return new Transform3D(new Basis(up.Cross(back).Normalized(), up, back), new Vector3((float)x, h + 0.025f, (float)-y));
+    }
+
+    void Stamp(double x, double y, double dx, double dy)
+    {
+        _mm.SetInstanceTransform(_next, Lie(x, y, dx, dy));
         _all[_next] = new Print((float)x, (float)y, (float)dx, (float)dy);
         _shows[_next] = 1; Tint(_next, 1);
         // the ones next in line to go fade out first
@@ -103,6 +115,7 @@ public sealed partial class PrintLayer : Node3D
     /// <summary>The dust on the ground now (WornSnap.Dust): what falls lies on the prints that are there, for good. Those made after it are in it, and fresh.</summary>
     public void DustFalls(float dust)
     {
+        if (dust != _dust) _look.SetShaderParameter("wear_dust", dust);
         if (_dust >= 0 && dust > _dust && dust < _dust + DustStep) return;   // a little at a time: no need to go through them every frame
         if (_dust >= 0 && dust > _dust)
         {
