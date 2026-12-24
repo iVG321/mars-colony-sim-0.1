@@ -75,7 +75,7 @@ public sealed partial class LockLayer : Node3D
         var padMesh = MeshMerge.Build(new List<(Mesh, Transform3D, Color)>
         {
             (new BoxMesh { Size = new Vector3(PadW, 0.06f, (float)PadDeepM) }, new Transform3D(Basis.Identity, new Vector3(0, 0.03f, 0)), lk.Grate),
-            (new BoxMesh { Size = new Vector3(PadW, 0.05f, 0.08f) }, new Transform3D(Basis.Identity, new Vector3(0, 0.035f, (float)(PadDeepM / 2))), lk.Hazard),
+            (new BoxMesh { Size = new Vector3(PadW, 0.05f, 0.08f) }, new Transform3D(Basis.Identity, new Vector3(0, 0.041f, (float)(PadDeepM / 2))), lk.Hazard),
         });
         var axisZ = new Basis(Vector3.Right, Mathf.Pi / 2);   // a cylinder's axis is y: lay it along z
         var ringMesh = MeshMerge.Build(new List<(Mesh, Transform3D, Color)>

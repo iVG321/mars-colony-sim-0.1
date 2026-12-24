@@ -278,7 +278,7 @@ public static partial class Models
         // the frame: two posts, a back panel, a top and a foot; open in front so the beds show
         p.Box(CdraW, CdraH, 0.04f, r.X, r.Y + CdraH / 2, r.Z + CdraD / 2 - 0.02f, WaterRack);
         foreach (float f in new[] { -1f, 1f }) p.Box(0.05f, CdraH, CdraD, r.X + f * (CdraW / 2 - 0.025f), r.Y + CdraH / 2, r.Z, WaterRack.Darkened(0.08f));
-        p.Box(CdraW, 0.08f, CdraD, r.X, r.Y + 0.04f, r.Z, k.Dark);
+        p.Box(CdraW - 0.10f, 0.08f, CdraD, r.X, r.Y + 0.04f, r.Z, k.Dark);   // between the posts
         p.Box(CdraW + 0.02f, 0.05f, CdraD + 0.02f, r.X, r.Y + CdraH - 0.015f, r.Z, p.Accent);
         p.Box(CdraW - 0.05f, 0.02f, CdraD - 0.05f, r.X, r.Y + CdraH + 0.012f, r.Z, FitDark);
         for (int i = 0; i < 5; i++) p.Box(0.36f, 0.02f, 0.03f, r.X + 0.22f, r.Y + CdraH + 0.028f, r.Z - 0.16f + i * 0.08f, FitGrey);

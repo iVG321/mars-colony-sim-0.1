@@ -119,7 +119,7 @@ public static partial class Models
             jamb.Box(1.02f, 0.03f, into + 0.04f, 0, 0.055f, -into / 2 + 0.02f, RoomSteel);
             var leaf = new Fit(r.Of(RoleLeaf, new Vector3(side, 0, 0)), foot, yaw);
             leaf.Box(1.02f, 2.04f, 0.05f, 0, 1.04f, -0.05f, new Color(0.66f, 0.66f, 0.64f, HullLook.Matte));
-            leaf.Box(0.80f, 0.70f, 0.02f, 0, 0.52f, -0.02f, new Color(0.56f, 0.56f, 0.55f, HullLook.Matte));
+            leaf.Box(0.80f, 0.70f, 0.03f, 0, 0.52f, -0.021f, new Color(0.56f, 0.56f, 0.55f, HullLook.Matte));
             foreach (float bar in new[] { 0.13f, 0.94f, 1.96f }) leaf.Box(0.98f, 0.05f, 0.03f, 0, bar, -0.018f, RoomSteel);
             leaf.Cyl(0.19f, 0.05f, 0, 1.45f, -0.02f, RoomFrame, seg: 20, pitch: 90);
             leaf.Cyl(0.145f, 0.06f, 0, 1.45f, -0.018f, RoomView, seg: 20, pitch: 90);
@@ -136,17 +136,17 @@ public static partial class Models
         f.Box(0.62f, 0.008f, 0.62f, 0.95f, 0.004f, 0.0f, RoomSteel, yaw: 0);             // a hatch in the deck
         foreach (float s in Sides) f.Box(0.12f, 0.012f, 0.03f, 0.95f + s * 0.2f, 0.010f, 0, FitDark);
         // cables taped along the deck: from the racks to the desk, and across to the bench
-        void Cable(Color c, params Vector2[] way)
+        void Cable(Color c, float thick, params Vector2[] way)
         {
             for (int i = 0; i + 1 < way.Length; i++)
             {
                 var step = way[i + 1] - way[i]; var mid = (way[i] + way[i + 1]) / 2;
-                f.Box(step.Length() + 0.03f, 0.022f, 0.03f, mid.X, 0.011f, mid.Y, c, yaw: -Mathf.RadToDeg(Mathf.Atan2(step.Y, step.X)));
+                f.Box(step.Length() + 0.03f, thick, 0.03f, mid.X, thick / 2, mid.Y, c, yaw: -Mathf.RadToDeg(Mathf.Atan2(step.Y, step.X)));
             }
         }
-        Cable(FitDark, new(-0.75f, -1.62f), new(-0.62f, -1.16f), new(0.72f, -1.12f), new(4.15f, -1.12f), new(4.72f, -0.72f), new(4.80f, 0.66f));
-        Cable(FitOrange, new(-0.70f, -1.62f), new(-0.55f, -1.10f), new(0.66f, -1.05f), new(0.74f, 1.05f), new(0.95f, 1.72f));
-        foreach (float x in new[] { 0.1f, 1.7f, 3.3f }) f.Box(0.07f, 0.026f, 0.16f, x, 0.013f, -1.10f, new Color(0.72f, 0.56f, 0.14f, HullLook.Matte));
+        Cable(FitDark, 0.022f, new(-0.75f, -1.62f), new(-0.62f, -1.16f), new(0.72f, -1.12f), new(4.15f, -1.12f), new(4.72f, -0.72f), new(4.80f, 0.66f));
+        Cable(FitOrange, 0.030f, new(-0.70f, -1.62f), new(-0.55f, -1.10f), new(0.66f, -1.05f), new(0.74f, 1.05f), new(0.95f, 1.72f));
+        foreach (float x in new[] { 0.1f, 1.7f, 3.3f }) f.Box(0.07f, 0.036f, 0.16f, x, 0.018f, -1.10f, new Color(0.72f, 0.56f, 0.14f, HullLook.Matte));
 
         float back = -id + 0.02f;
         // ---- the north wall, west to east: suits, galley, life support, the hatch, a locker, two cabins
