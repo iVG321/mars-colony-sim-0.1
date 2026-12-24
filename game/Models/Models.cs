@@ -38,6 +38,8 @@ public sealed record ModelPart(Mesh Mesh, Transform3D At, Color? Colour, PartLay
     public int Pad { get; init; }
     /// <summary>What is left of a hull with the roof off, drawn in its place: never together with the hull.</summary>
     public bool CutWall { get; init; }
+    /// <summary>Set for a room that is cut open where the camera looks in (Models.Room.cs): this one part is all of it, hull and furniture.</summary>
+    public CutRoom? Room { get; init; }
 }
 
 /// <summary>

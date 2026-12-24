@@ -23,6 +23,7 @@ public static partial class Models
         public List<(Hinge Hinge, ArrayMesh Mesh, PartLayer Layer)> Loose = new();
         public required List<(IndoorSpot Spot, Vector3 At, float YawDeg)> Places;
         public (Vector3 Centre, float RingM)? Floor;
+        public (ArrayMesh Mesh, CutRoom Room)? Cut;
         public float FloorY = KitFloorM;   // the crew's floor height (the airlock's is up in its vessel)
     }
 
@@ -87,7 +88,7 @@ public static partial class Models
                 Windows = p.Windows.Count > 0 ? MeshMerge.Build(p.Windows) : null,
                 Lamps = p.Lamps.Count > 0 ? MeshMerge.Build(p.Lamps) : null,
                 Loose = p.Loose.Select(l => (l.Hinge, MeshMerge.Build(l.Parts), l.Layer)).ToList(),
-                Places = p.Places, Floor = p.Floor, FloorY = p.FloorY,
+                Places = p.Places, Floor = p.Floor, FloorY = p.FloorY, Cut = p.Cut,
             };
             if (p.Vents.Count > 0) VentsOf[baked.Body] = p.Vents;
             KitMeshes[key] = baked;
@@ -96,6 +97,7 @@ public static partial class Models
         m.AddKitMesh(baked.Body, accent, body: true);
         if (baked.Accent is { } accentMesh) m.AddKitMesh(accentMesh, accent, body: false);   // the accent keeps its colour when the body dims, so the category still reads on an idle building
         if (baked.Inside is { } inside) m.AddKitMesh(inside, accent, body: true, floor: true);   // the floor and furniture: shown with the roof off
+        if (baked.Cut is var (cutMesh, room)) m.Parts.Add(new ModelPart(cutMesh, Transform3D.Identity, null, PartLayer.Floor, 0f) { Room = room });
         if (baked.Roof is { } roof) m.AddKitMesh(roof, accent, body: true, roof: true);          // the roof: shown with the roof on, hidden in a cutaway
         if (baked.RoofAccent is { } roofAccent) m.AddKitMesh(roofAccent, accent, body: false, roof: true);   // the roof's accent border: keeps its colour, goes with the roof
         if (baked.Windows is { } windows) m.AddKitMesh(windows, accent, body: false, roof: true, window: true);   // the hull's windows: one shared glass material, lit at night
@@ -203,9 +205,24 @@ public static partial class Models
             Places.Add((IndoorSpot.Bunk, foot + new Vector3(0, BunkHighM, 0), yawDeg));
         }
 
-        public void Seat(Vector3 seat, float yawDeg)
+        /// <summary>A room that is cut open from where the camera looks: its mesh and what the shader has to know of it (Models.Room.cs).</summary>
+        public (ArrayMesh Mesh, CutRoom Room)? Cut;
+
+        /// <summary>What stands on the roof, piece by piece: with the roof cut away a piece is there whole or not at all.</summary>
+        public readonly List<List<(List<(Mesh, Transform3D, Color)> In, int At)>> Pieces = new();
+        public void Piece(Action draw)
         {
-            Chair(Inside, seat, yawDeg);
+            List<(Mesh, Transform3D, Color)>[] lists = [Roof, RoofLit, Windows, Lamps];
+            var from = lists.Select(l => l.Count).ToArray();
+            draw();
+            Pieces.Add(lists.SelectMany((l, k) => Enumerable.Range(from[k], l.Count - from[k]).Select(i => (l, i))).ToList());
+        }
+
+        public void Seat(Vector3 seat, float yawDeg) => Seated(Inside, seat, yawDeg);
+
+        public void Seated(List<(Mesh, Transform3D, Color)> into, Vector3 seat, float yawDeg)
+        {
+            Chair(into, seat, yawDeg);
             Places.Add((IndoorSpot.Chair, seat, yawDeg));
         }
 
