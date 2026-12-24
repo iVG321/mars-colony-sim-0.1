@@ -22,6 +22,7 @@ uniform float hot = 0.0;             // 1: glows with its own heat, custom.r, an
 uniform float hoisted = 0.0;         // SITE: comes last, once what carries it stands
 uniform vec3 glow_colour : source_color = vec3(1.0, 0.74, 0.44);
 uniform float glow_energy = 5.0;
+uniform float floodlit = 1.0;        // with no building behind it (stateful 0): how far the lamps round it burn (the crates on a pad: YardLights)
 uniform float body = 0.0;            // 1: tints with the building's state
 uniform vec4 stencil = vec4(0.0);    // a hull's number: half its width, half its depth, its wall's middle height, the wall number's height (0: none)
 #ifdef SITE
@@ -270,7 +271,7 @@ vec3 room_paint(vec3 c, float kind_, vec3 n, float mpp, inout float gloss) {
 void vertex() {
     number = floor(INSTANCE_CUSTOM.g * 0.5) * stateful;
     float bright = INSTANCE_CUSTOM.g - 2.0 * number;
-    lit = mix(1.0, INSTANCE_CUSTOM.r, stateful);
+    lit = mix(floodlit, INSTANCE_CUSTOM.r, stateful);
     running = mix(1.0, step(0.9, bright), stateful);
     vcol = vertex_colour > 0.5 ? to_linear(COLOR.rgb) : base_colour.rgb;
     vsurface = vertex_colour > 0.5 ? COLOR.a : surface;

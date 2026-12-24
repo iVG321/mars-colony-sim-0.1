@@ -63,6 +63,7 @@ public partial class GameSession : Node3D
     VehicleLayer _vehicles = null!;
     readonly PipeLayer _pipes = new();
     readonly PowerLines _power = new();
+    YardLights _yard = null!;
     readonly SiteLayer _siteMarks = new();
     WearLayer? _wear;
     // a survey route being drawn for the picked vehicle: its points (a new list on every change), and the route card's answer for it
@@ -331,6 +332,7 @@ public partial class GameSession : Node3D
         AddChild(_fx);
         AddChild(_pipes);
         AddChild(_power);
+        AddChild(_yard = new YardLights(MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://")), _data));
         AddChild(_siteMarks);
         _ghost = new Ghost();
         AddChild(_ghost);
@@ -1013,6 +1015,7 @@ public partial class GameSession : Node3D
             _world.Apply(s);
             _pipes.Apply(s);
             _power.Apply(s, _data);
+            _yard.Apply(s, _locks, _power);
             _holes.Apply(s);
             _soil.Apply(s, _data, _buildings);
             _buildings.Apply(s);
@@ -1056,6 +1059,8 @@ public partial class GameSession : Node3D
         SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
         _buildings.Move(_backdrop ? delta : _frozen ? 0 : delta * Math.Min(pace, 3));
         _locks.Move(now, _clock);
+        _yard.Draw(_frozen ? 0 : delta, _world.Lamps);
+        _crates.Lit(_yard.Burning);
         FrameTimes.Mark("machines moving");
         _buildings.See(); _locks.See();
         FrameTimes.Mark("what is in view");
@@ -1125,11 +1130,11 @@ public partial class GameSession : Node3D
     /// <summary>--frame-times: the frame with everything on, then without one thing at a time.</summary>
     void TimeFrames()
     {
-        if (_args["frame-times"] == "upgrades")   // with --upgrades all: what they cost
+        if (_args["frame-times"] is "upgrades" or "yard")   // with --upgrades all: what they cost; at night: what the yard lights cost
         {
             var fits = new FrameTimes { Rounds = 8 };
             fits.Step("everything on");
-            fits.Hide("no upgrades", _upgradeMarks);
+            if (_args["frame-times"] == "yard") fits.Hide("no yard lights", _yard); else fits.Hide("no upgrades", _upgradeMarks);
             AddChild(fits);
             return;
         }
@@ -1160,6 +1165,7 @@ public partial class GameSession : Node3D
         t.Hide("no buildings", _buildings);
         t.Hide("no airlock parts", _locks);
         t.Hide("no pipes", _pipes);
+        t.Hide("no yard lights", _yard);
         t.Hide("no dust and steam", _fx);
         t.Hide("no crates", _crates);
         t.Hide("no rovers", _vehicles);
