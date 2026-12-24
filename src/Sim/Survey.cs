@@ -74,12 +74,12 @@ public sealed partial class Colony
             if (double.IsNaN(_cSurveyFrom[i])) { _cSurveyFrom[i] = tEnd; continue; }
             if (tEnd - _cSurveyFrom[i] < sc.SurveyTimeS) continue;
             _cSurveyFrom[i] = double.PositiveInfinity;
-            if (sc.Disc(_fogMapped, true, x, y, sc.SurveyRadiusM, c => FindIn(c)) > 0) _fogVersion++;
+            if (sc.Disc(_fogMapped, true, x, y, sc.SurveyRadiusM, c => FindIn(c, i)) > 0) _fogVersion++;
         }
     }
 
     /// <summary>A newly surveyed cell: any deposit whose shape shows there is found.</summary>
-    void FindIn(int c)
+    void FindIn(int c, int who = -1)
     {
         var sc = Scout;
         var (x, y) = sc.SurveyedCentre(c);
@@ -90,7 +90,7 @@ public sealed partial class Colony
             if ((d.X - x) * (d.X - x) + (d.Y - y) * (d.Y - y) > d.RadiusM * d.RadiusM) continue;
             if (!sc.DepositInCell(k, c)) continue;
             _depFound[k] = true; _depFoundSol[k] = _time / M.SolS;
-            if (_time > 0) SamplesFromSurvey();   // the crew bring its cores in (Tech.cs); the start's mapped disc is no find of theirs
+            if (_time > 0) { SamplesFromSurvey(); NoteBy(LogKind.Found, d.Family, who); }   // the crew bring its cores in (Tech.cs); the start's mapped disc is no find of theirs
         }
     }
 

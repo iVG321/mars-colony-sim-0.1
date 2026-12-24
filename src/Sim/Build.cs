@@ -337,7 +337,7 @@ public sealed partial class Colony
                 }
                 _bDone[b] = 0;
                 TechBuilt(def.Id);
-                Note(LogKind.Built, def.Name);
+                NoteBy(LogKind.Built, def.Name, AtJob(JobBuild, b));
                 if (def.Fit != null) { FitDone(layout, at, def, true); continue; }
                 layout[at] = layout[at] with { State = LayoutEntry.Standing };
                 // a new room stands empty behind shut hatches, and opens once the tanks have filled it (Mothball.cs)

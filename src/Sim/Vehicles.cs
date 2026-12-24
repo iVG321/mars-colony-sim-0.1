@@ -784,6 +784,7 @@ public sealed partial class Colony
     {
         _depRadar[k] = true; _depRadarSol[k] = _time / M.SolS;
         SamplesFromRadar(v, k);   // its samples ride aboard to the pad (Tech.cs)
+        NoteBy(LogKind.Found, Scout.Deposits[k].Family, _vAboard[v] ? _vDriver[v] : -1);
     }
 
     /// <summary>A hint the radar has been round is settled, ice or no ice: a deposit whose edge the strip itself just missed is found too

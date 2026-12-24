@@ -311,6 +311,7 @@ public sealed partial class Colony
             _jDone[j] = 0;
             if (m.JWear[j] >= 0)
             {
+                if (_wear[m.JWear[j]] <= 0) NoteBy(LogKind.Repaired, m.BName[m.JBuilding[j]], AtJob(JobRepair, m.JBuilding[j]));   // only what had stopped: the rest is routine
                 _wear[m.JWear[j]] = 1;
                 Scrap(m.JSite[j], _jSpares[j]); // the new part goes in, the worn one out to the scrap bin
                 _jSpares[j] = 0;

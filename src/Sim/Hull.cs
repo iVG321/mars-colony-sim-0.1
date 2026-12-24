@@ -338,6 +338,7 @@ public sealed partial class Colony
                 if (_hoDone[h] >= d.WorkS - 1e-6)
                 {
                     _builtKg += _cCarry[who]; _cCarry[who] = 0;   // the kit is part of the wall now
+                    NoteBy(LogKind.Patched, m.BName[b], who);
                     if (_cByYou[who] >= 0) EndOrder(who, b, OrderEndWhy.Done, JobPatch);
                     _cJob[who] = JobNone; _cFor[who] = -1; _cGoal[who] = HomeOf(who); _cStay[who] = _time; _cNext[who] = _time + dt;
                     _hoBy[h] = -1; _hoPhase[h] = HoleCuring; _hoT[h] = _time + dt;
