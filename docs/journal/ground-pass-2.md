@@ -29,3 +29,14 @@ It was in the four ground pictures: pebbles painted into them, the same heaps ev
 ## Traps
 - `PROJECTION_MATRIX[1][1]` is negative in the vertex shader: `abs()`.
 - A shadow's foot must lie on the ground too, else its triangles dive under it and nothing shows.
+
+## Cost
+Triangles seen at 1600x900 in the start base (a count, not a time). Before: 0.93M close, 0.87M middle, 1.17M at 300 m. Now: 1.42M close, 1.92M middle, 2.04M default, 1.85M at 300 m, 0.98M far. So up to about twice
+the triangles near the ground, against fewer texture reads and no stone work per pixel. **Frame times are still to do**: Ivo was gaming, so nothing was timed and "no slower than main" is not shown yet. Measure
+the middle view first. If it is slower: `reach_m` and `per_m2` of chips and stones in `data/stones.json` are the levers.
+
+## Choices and known differences
+- The yard round the base is swept, so the default view has fewer stones by the buildings than before.
+- No boxwork ridges standing up: the slabs are flat, as asked; height is only drawn, up to 5 cm.
+- Under a long low shadow, or right at the camera, the chips are plainly low-poly, as the big rocks are.
+- Cobbles and slabs are a look only: people and rovers walk through them.
