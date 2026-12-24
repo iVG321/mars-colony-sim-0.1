@@ -119,3 +119,25 @@ The Penka review said merge, with three catches. Fixed:
   03 the research hint, 04 the map's samples line, 05 a label-only node greyed.
 - Not done: no samples hint for colonies without a radar vehicle (foot surveys still bring samples, the map says so). Leads stop at the
   unlock for the vault (mid game, Ivo 12-21); nothing yet leads past Steel to Metal shop (3 samples).
+
+## Made to make sense (12-24, Ivo 12-23: "im confused here", "nothing really prompt me to open this card at all so far after 11 sols. Also researching landing sounds a bit off")
+- **Two signals a box.** Its line says how it stands (In the lab, Research first, Not built yet, In use, Researched, Made on Mars, Locked);
+  a LAB tag says whether the lab can take it, full, or hollow while rock samples are short. The tag stays while the lab is busy. The legend
+  shows only what is on the map, in the boxes' own words (`Deck.LookOf`, `LabTag`, `LegendWord`).
+- **The card** leads with what research gives (each building, and what it takes that nothing here makes yet), its bench hours and samples,
+  then what is there without it. A locked box says what to build to open it. A paused job says where everybody is and when it goes on.
+- **HALE-9's marks** (`src/Advice/DeckTechPicks.cs`): at most two boxes. First what answers a trouble the colony has now (hints.json
+  `research_for`, `research_why`; the same troubles as the upgrades), then what his leads (`unlock_leads`) wait for, with `lead_why`.
+- **What brings the player here**: a lesson when the first lab stands (lessons.json `lab`, with a button), a calm row "The lab is idle" with
+  the research as its button, and "No science lab yet" from `lab_from_sol` on when the nights hold and the kit is here.
+- **Nothing to research on the boxes you land with** (Land, Life support, Ice, Power, Waterworks, Early solar, Science lab), nor on Algae +
+  protein: all their kinds are kits. The Mars-built airlock moved from Land to Steel. A save whose lab runs a job the map no longer has frees
+  the lab on load and says so (`Colony.FreeGoneJob`); save format stays 37.
+- `research.name` says what the lab works on ("Taller wind turbines"), `does` what the work is. The experiments have short names from the
+  old science-module spec.
+- When neither marks research, he marks the first box right under a lead that the lab can take ("on the way to the greenhouse"), so the bench does
+  not stand empty: with the 8 kW reactor a sol 11 colony had no trouble left for the lab to answer.
+- **Found on the way: the smelter was called outgrown too early.** The metal shop's scrap furnace makes 1.2 kg/h of steel, three times the smelter's
+  0.4, but only out of scrap. HALE-9 had the smelter stripped while the steelworks was still a site: no steel, no parts to finish it, no spares, and at
+  sol 240 the scrubbers were worn out and 12 people died. `salvage.json` rows now have `from`: only steel made out of regolith counts.
+- Not done: no research queue (one job at a time is Ivo's rule of 10-10); the lessons do not show in a loaded game, the idle row does.

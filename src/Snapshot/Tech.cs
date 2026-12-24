@@ -18,6 +18,9 @@ public sealed record TechKindSnap(string Kind, string Name, bool Standing, bool 
 public sealed record TechNodeSnap(string Id, string Label, int Row, double Slot, string Chain, string[] Parents, string Words, TechStage Stage, bool Lit,
     bool Fogged, bool Future, double ResearchS, int Samples, IReadOnlyList<TechKindSnap> Kinds, LabWhy Research)
 {
+    /// <summary>What the lab works on here, in words, and what the work is ("" for none).</summary>
+    public string ResearchName { get; init; } = "";
+    public string ResearchDoes { get; init; } = "";
     /// <summary>Its parents not lit yet.</summary>
     public string[] DarkParents { get; init; } = Array.Empty<string>();
 }
@@ -70,7 +73,7 @@ public sealed class TechSnap
     /// <summary>The clean water an experiment may not take the tanks under, and the clean water now (kg).</summary>
     public double FloorKg { get; init; }
     public double CleanWaterKg { get; init; }
-    /// <summary>The lab's last word, coded ("done:node:steel", "refused:exp:E-3:Floor", "started:...", "cancelled:...").</summary>
+    /// <summary>The lab's last word, coded ("done:node:steel", "refused:exp:E-3:Floor", "started:...", "cancelled:...", "freed:...": the job a save came with is gone from the map).</summary>
     public string Note { get; init; } = "";
     /// <summary>The scenario opened every node (the dev colonies).</summary>
     public bool AllOpen { get; init; }
