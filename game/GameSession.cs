@@ -1129,7 +1129,7 @@ public partial class GameSession : Node3D
     }
 
     /// <summary>The colony's side of the F3 line.</summary>
-    (double, string) PerfSim() => (_live.MsPerTick, string.Format(Inv, "{0:0} ticks a second   snapshot {1:0.00}   console {2:0.0}   forecast {3:0.0} s   {4} colonists, {5} buildings",
+    (double, string) PerfSim() => (_live.MsPerTick, string.Format(Inv, "{0:0} ticks a second   snapshot {1:0.00}   console {2:0.0}\nforecast {3:0.0} s   {4} colonists, {5} buildings",
         _live.TicksPerSecond, _live.MsPerSnapshot, _hudMs, _live.ForecastSeconds, _shown?.Colonists.Count ?? 0, _shown?.Buildings.Count ?? 0));
 
     /// <summary>--frame-times: the frame with everything on, then without one thing at a time.</summary>
