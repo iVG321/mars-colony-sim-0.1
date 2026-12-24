@@ -79,9 +79,6 @@ public sealed partial class TyreMarks : Node3D
     /// <summary>How much of the dark ground under and round a building of this kind is drawn (BaseSheet).</summary>
     public float DarkOf(string kind) => IsPad(_data, kind) ? _rules.LaneDark : 1;
 
-    /// <summary>True when every pad has its marks (screenshots wait for it).</summary>
-    public bool Settled => _job == null;
-
     /// <param name="fill">The light from the sky, linear.</param>
     public void Draw(ColonySnapshot s, Vector3 fill)
     {
