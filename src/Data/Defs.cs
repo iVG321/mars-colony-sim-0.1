@@ -208,8 +208,8 @@ public sealed class BuildingDef
     public bool Buildable => Cost.KitKg > 0 || Cost.Local.Count > 0;
     /// <summary>What it takes from an own-grid building it stands by it sends home to its site (a converter with to_site): a pipe.</summary>
     public bool PipesHome => Parts.Any(p => p.Get("to_site", 0) > 0);
-    /// <summary>It takes power to run: a machine, a heater or a powered seat.</summary>
-    public bool DrawsPower => Parts.Any(p => p.In.Any(f => f.Resource == "power") || p.Get("heater_kw", 0) > 0 || p.Get("power_kw", 0) > 0);
+    /// <summary>It takes power to run: a machine, a heater, a powered seat, or a law that works out the power itself (lamps over a crop, splitting water or CO₂).</summary>
+    public bool DrawsPower => Parts.Any(p => p.In.Any(f => f.Resource == "power") || p.Get("heater_kw", 0) > 0 || p.Get("power_kw", 0) > 0 || p.Get("led_efficacy_umol_j", 0) > 0 || p.Law is "electrolysis" or "co2_electrolysis");
     /// <summary>It is there to feed the power net: a generator part, or a store of power (a battery). Taking it down or switching it off asks first.
     /// A home with a panel and a pack on its roof is a home, not a power source.</summary>
     public bool IsPowerSource => !IsHome && Parts.Any(p => p.Type == PartType.Generator || (p.Type == PartType.Store && p.Resource == "power"));

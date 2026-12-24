@@ -1042,12 +1042,14 @@ internal sealed class Model
             HsDemand[h] = dNet.Count;
             dNet.Add(SNet[HsStore[h]]); dConv.Add(-1); dOwner.Add(HsBuilding[h]); dBand.Add(BBand[HsBuilding[h]]); dKind.Add(11); dIdx.Add(h); dPart.Add("Loading");
         }
+        // tools ask in the construction band; those that raise a power source in band_of.power_construction, or an empty battery holds up its own cure
+        int powerTools = Spine.BandOf.TryGetValue("power_construction", out var bpc) ? Spine.BandIndex(bpc) : construction;
         WToolDemand = new int[WBuilding.Length];
         for (int w = 0; w < WBuilding.Length; w++)
         {
             int owner = WBuilding[w];
             WToolDemand[w] = dNet.Count;
-            dNet.Add(SiteNet[WSite[w], ResPower]); dConv.Add(-1); dOwner.Add(owner); dBand.Add(construction); dKind.Add(4); dIdx.Add(w); dPart.Add("Tools");
+            dNet.Add(SiteNet[WSite[w], ResPower]); dConv.Add(-1); dOwner.Add(owner); dBand.Add(!WDown[w] && data.Buildings[BKind[owner]].IsPowerSource ? powerTools : construction); dKind.Add(4); dIdx.Add(w); dPart.Add("Tools");
         }
         // each material's pickup: the crew waiting at its source ask for a cart load, in the construction band
         MPickup = new int[MWork.Length];
