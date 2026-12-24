@@ -29,3 +29,13 @@ Ivo: "Can you keep the flat rectangular rubber button look from the original mor
 - The tabs' strip is as wide as the console. `KeyRow.Lay(..., more)` takes the wells of whatever else stands in it; `DeckBody.Arrange` puts the goals, the lab and the hint there.
 - Can be pressed: a rubber key that comes up again (Goals, LAB, and "... still selected", in gold). Only tells: `SunkDisplay`. The display keeps its width whatever it says, so nothing beside it moves.
 - Two lines where one does not fit; what is cut is in the hover.
+
+## Final checks (24 Dec)
+
+- `tools/gate.ps1` passes (exit 0). This repo has no core test suite; the gate's build check and save check stand in for it.
+- One height, final code: real clicks through 8 tabs and 8 groups, two hovers, then the base, an airlock, a colonist, a rover, placing and after placing. 24 pictures at each size. Console top and height never change: 283 px at 1280x720, 327 at 1600x900, 287 at 1920 wide (that test window is 1061 px tall inside).
+- The first 1920 run of this check was worthless: the scripted clicks missed the keys. The script now fails when two pictures show the same screen.
+- Clicks filmed at 60 frames a second, ordinary and fast: no jump, the light travels, the metal stays still.
+- Pictures, clips and the three clunks: `docs/shots/build-keys/`. `key_b` is the one in the game; change it in `data/sounds.json`.
+
+Open: at 1280 wide a long lab job name is cut with dots. While a lab job runs, the hint gives up its place at 1280 and 1600 wide. Interface scale other than 100% not tried. Frame times not measured.
