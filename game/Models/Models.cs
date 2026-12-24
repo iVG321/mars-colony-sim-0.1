@@ -218,9 +218,8 @@ public static partial class Models
         return MeshMerge.Build(parts);
     }
 
-    private static void HabitatInside(Model m, float floorY)
+    private static int HabitatInside(Model m, float floorY, List<(Mesh, Transform3D, Color)> parts)
     {
-        var parts = new List<(Mesh, Transform3D, Color)>();
         foreach (float z in new[] { 1.55f, -1.55f })
         {
             var foot = new Vector3(4.3f, floorY, z);
@@ -228,6 +227,7 @@ public static partial class Models
             m.AddBunk(foot + new Vector3(0, BunkLowM, 0), 90f);
             m.AddBunk(foot + new Vector3(0, BunkHighM, 0), 90f);
         }
+        int beds = parts.Count;
         LongTable(new Fit(parts, new Vector3(0.2f, floorY, 0), 0), 1.4f, 0.8f, 1);
         foreach (float z in new[] { 0.75f, -0.75f })
             foreach (float x in new[] { -0.2f, 0.6f })
@@ -240,8 +240,8 @@ public static partial class Models
         // the galley on the north wall, a work desk on the south one
         GalleyRun(new Fit(parts, new Vector3(-2.3f, floorY, -2.05f), 0), 2.0f);
         WorkDesk(new Fit(parts, new Vector3(-2.3f, floorY, 2.05f), 180), 1.4f);
-        m.AddFurniture(parts);
         m.Interior(floorY, new Vector3(-2.2f, floorY, 0), 0.7f);
+        return beds;
     }
 
     private const float BunkLowM = 0.45f, BunkHighM = 1.45f;

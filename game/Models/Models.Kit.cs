@@ -475,6 +475,7 @@ public static partial class Models
         t.Box(0.16f, 0.10f, 0.12f, 0.2f, 0.505f, 0.18f, FitOrange);
         p.Layer = KitParts.Layers.Body;
         WashHull(p, w, d, h);
+        CutOpen(p, CutSpec.Cabin(w, d, h) with { Deck = new Color(0.46f, 0.53f, 0.56f), Wall = new Color(0.76f, 0.80f, 0.79f, SurfPaint) }, (on, _) => WashDress(on, w, d));
         p.Floor = (new Vector3(0, 0, 0.35f), 0.3f);
     }
 
@@ -631,6 +632,7 @@ public static partial class Models
         p.Floor = (Vector3.Zero, 0.5f);
         p.Layer = KitParts.Layers.Body;
         GymHull(p, w, d, h);
+        CutOpen(p, CutSpec.Strapped(w, d, h) with { Deck = ViewStyle.KitGymMat.Lightened(0.10f) }, (on, _) => GymDress(on, w, d));
     }
 
     /// <summary>The common room (old hub_small): a table for six, a sofa corner, a green wall, and windows all round.</summary>

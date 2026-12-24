@@ -4,7 +4,8 @@ namespace MarsColony.View.Models;
 /// module (<c>habitat_room</c>, habitat_8) and the habitat pod (<c>pod_room</c>, habitat_probe).
 public static partial class Models
 {
-    private static readonly Dictionary<int, KitBake> H1Kit = new();
+    private static readonly Dictionary<int, (KitBake Baked, KitParts Parts)> H1Kit = new();
+    private static readonly Dictionary<string, (ArrayMesh Mesh, CutRoom Room)> H1Cut = new(StringComparer.Ordinal);
 
     private static Model Habitat(Color accent, int tier)
     {
@@ -44,28 +45,42 @@ public static partial class Models
         }
         Low(0.10f, 0.02f, 1.4f, from + 0.22f, deck + 0.01f, 0, ViewStyle.Shop.Crane);
         // the power and data junction on the ground, tucked under the shell's front corner
-        m.Add(new BoxMesh { Size = new Vector3(0.9f, 0.7f, 0.7f) }, s.Junction, new Vector3(4.7f, 0.35f, 2.0f));
+        m.Add(new BoxMesh { Size = new Vector3(0.9f, 0.7f, 0.7f) }, s.Junction, new Vector3(4.7f, 0.35f, 2.0f), roof: true);
         // the tier's kit, baked once per tier
-        if (!H1Kit.TryGetValue(tier, out var kit))
+        if (!H1Kit.TryGetValue(tier, out var made))
         {
             var p = new KitParts(accent) { Tier = tier };
             p.H1Kit(y, r, shellStart, half, tier);
-            kit = H1Kit[tier] = new KitBake
+            made = H1Kit[tier] = (new KitBake
             {
                 Body = MeshMerge.Build(p.Parts, groundShade: ViewStyle.WorldTextures), Roof = p.Roof.Count > 0 ? MeshMerge.Build(p.Roof) : null,
                 Windows = p.Windows.Count > 0 ? MeshMerge.Build(p.Windows) : null, Lamps = p.Lamps.Count > 0 ? MeshMerge.Build(p.Lamps) : null,
                 Places = new(),
-            };
+            }, p);
         }
+        var kit = made.Baked;
+        int hull = m.Parts.Count;
         m.AddKitMesh(kit.Body, accent, body: true);
         if (kit.Roof is { } roof) m.AddKitMesh(roof, accent, body: true, roof: true);
         if (kit.Windows is { } windows) m.AddKitMesh(windows, accent, body: false, roof: true, window: true);
         if (kit.Lamps is { } lamps) m.AddKitMesh(lamps, accent, body: false, roof: true, lamp: true);
         // the floor plate on the shell's bottom, shown in a cutaway
+        float floorY = y - r + 0.12f;
+        var furniture = new List<(Mesh, Transform3D, Color)>();
+        int beds = HabitatInside(m, floorY, furniture);
+        if (View.Inside.Book.Rooms.GetValueOrDefault("habitat_h1") is { } look)
+        {
+            string key = $"{tier}|{accent.ToHtml()}";
+            if (!H1Cut.TryGetValue(key, out var cut))
+                H1Cut[key] = cut = CutQuarters(look, accent, m.Parts.Take(hull).Where(q => q.InRoof && q.At.Origin.X > shellStart && q.Mesh is not BoxMesh { Size.X: 0.9f }), made.Parts, furniture, beds, floorY + 0.005f, (shellStart + half) / 2, shell / 2, r, y);
+            m.Parts.Add(new ModelPart(cut.Mesh, Transform3D.Identity, null, PartLayer.Floor, 0f) { Room = cut.Room });
+            m.AddKitMesh(MeshMerge.Build([.. furniture, (new BoxMesh { Size = new Vector3(shell - 0.02f, 0.12f, 2 * r - 0.3f) }, new Transform3D(Basis.Identity, new Vector3(shellStart + shell / 2, floorY - 0.06f, 0)), ViewStyle.CutDeck)]), accent, body: true, floor: true, openSite: true);
+            return m;
+        }
+        m.AddFurniture(furniture);
         m.AddFloor(new BoxMesh { Size = new Vector3(shell - 0.02f, 0.12f, 2 * r - 0.3f) }, ViewStyle.WorldTextures ? ViewStyle.CutDeck : s.Dark, new Vector3(shellStart + shell / 2, y - r + 0.06f, 0));
         if (ViewStyle.WorldTextures)   // the lower hull stays in a cutaway, cut ViewStyle.CutRimM above the floor
             m.AddCutShell(CutHull(shell, r - 0.15f, ViewStyle.CutRimM), ViewStyle.CrewWall(accent), new Vector3(shellStart + shell / 2, y - r + 0.12f, 0));
-        HabitatInside(m, y - r + 0.12f);
         return m;
     }
 
@@ -237,7 +252,7 @@ public static partial class Models
             var hab = ViewStyle.Hab;
             Layer = Layers.Body;
             // the skid: two rails under the shell, cross members, saddles up to the hull, four legs on striped pads
-            const float railZ = 1.35f, railY = 0.42f;
+            const float railZ = 1.35f, railY = 0.28f;   // clear of the deck
             float x0 = shellStart + 0.4f, x1 = half - 0.6f;
             foreach (float s in new[] { -1f, 1f })
             {
@@ -248,8 +263,10 @@ public static partial class Models
                     Box(0.55f, 0.07f, 0.55f, x, 0.035f, s * railZ, k.Dark);
                     for (int i = 0; i < 3; i++) Box(0.11f, 0.075f, 0.56f, x - 0.18f + i * 0.18f, 0.04f, s * railZ, new Color(0.95f, 0.75f, 0.12f));   // hazard stripes
                 }
+                Layer = Layers.Roof;
                 foreach (float x in new[] { -1.9f, 0.9f, 3.6f })
-                    Box(0.35f, 0.32f, 0.2f, x, railY + 0.2f, s * (railZ - 0.08f), k.Dark.Lightened(0.2f));   // the saddles under the hull
+                    Box(0.35f, 0.46f, 0.2f, x, railY + 0.27f, s * (railZ - 0.08f), k.Dark.Lightened(0.2f));   // the saddles under the hull go with it, or they stand up through the deck
+                Layer = Layers.Body;
             }
             foreach (float x in new[] { x0 + 0.3f, (x0 + x1) / 2, x1 - 0.3f }) Box(0.12f, 0.12f, 2 * railZ, x, railY, 0, k.Dark.Lightened(0.1f));
             if (tier >= 2) Paving(2 * half, 2 * r + 0.4f, rows: 2);

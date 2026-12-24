@@ -130,9 +130,13 @@ public static partial class Models
                 break;
             case GreenForm.Vault:
                 BermVault(p, w, d, h);
+                CutOpen(p, new CutSpec(w / 2, d / 2, 0.05f, KitWallM + 0.08f, h + 0.7f, Mathf.Min(w, d) / 2, CutShape.Barrel) { AlongZ = d > w, Into = 0.18f, IntoTop = 0.35f, LowWalls = true, Soil = true, AllWhole = true, Deck = new Color(0.46f, 0.52f, 0.46f) },
+                    (on, _) => GreenDress(on, w, d, ends: true));
                 break;
             default:
                 LowVault(p, w, d, h);
+                CutOpen(p, new CutSpec(w / 2, d / 2, 0.05f, KitWallM + 0.08f, h, -HallVault(w, d, h).Radius, CutShape.Barrel) { AlongZ = d > w, Into = 0.18f, IntoTop = 0.35f, LowWalls = true, Soil = true, AllWhole = true, Deck = new Color(0.46f, 0.52f, 0.46f) },
+                    (on, _) => GreenDress(on, w, d, ends: true));
                 break;
         }
         p.Layer = KitParts.Layers.Body;

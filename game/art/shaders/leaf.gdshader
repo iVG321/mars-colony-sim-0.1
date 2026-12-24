@@ -6,6 +6,7 @@ render_mode cull_disabled;
 
 global uniform float night;
 uniform float soil = 0.0;            // 1: the beds themselves, which do not grow
+uniform float roomlit = 0.0;         // 1: it grows in a room with light of its own, by day too (data/inside.json)
 uniform vec3 lamp_colour : source_color = vec3(1.0, 0.88, 0.70);
 
 varying vec3 tint;
@@ -62,5 +63,5 @@ void fragment() {
         SPECULAR = 0.1;
     }
     ALBEDO = c;
-    EMISSION = c * lamp_colour * lit * night * 2.6;   // the same light the rest of the room gets from its lamps (parts.gdshader, inside)
+    EMISSION = c * lamp_colour * lit * max(night, roomlit * 0.62) * mix(2.6, 1.7, soil * roomlit);   // the same light the rest of the room gets from its lamps (parts.gdshader, inside)
 }

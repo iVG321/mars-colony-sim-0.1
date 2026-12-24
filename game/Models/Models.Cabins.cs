@@ -276,6 +276,7 @@ public static partial class Models
         p.Cyl(0.13f, 0.52f, hw - 0.22f, 0.27f, hd + 0.28f, clip, seg: 14); p.Cyl(0.05f, 0.12f, hw - 0.22f, 0.58f, hd + 0.28f, k.Steel, seg: 8);
         foreach (float up in new[] { 0.10f, 0.42f }) p.Cyl(0.14f, 0.04f, hw - 0.22f, up, hd + 0.28f, f, seg: 14);
         p.Layer = KitParts.Layers.Body;
+        CutOpen(p, CutSpec.Cabin(w, d, h), (on, _) => WorkshopDress(on, w, d, h));
     }
 
     /// <summary>The science lab (docs/art-target/science_lab.png): the square box again, with the mast and its dish, a weather post, and the table where samples
@@ -359,6 +360,7 @@ public static partial class Models
         p.Pipe(0.03f, clip.Darkened(0.1f), new Vector3(mx + 0.2f, h + 0.05f, mz - 0.2f), new Vector3(mx + 0.2f, h + 0.05f, -hd + 0.62f), new Vector3(px - 0.1f, h + 0.05f, -hd + 0.62f));
         p.Cyl(0.09f, 0.34f, -hw + 0.62f, h + 0.17f, 0.62f, k.Steel, seg: 12); p.Cyl(0.13f, 0.06f, -hw + 0.62f, h + 0.37f, 0.62f, f0, topR: 0.05f, seg: 12);
         p.Layer = KitParts.Layers.Body;
+        CutOpen(p, CutSpec.Cabin(w, d, h, 0.34f, 0.34f) with { Deck = new Color(0.54f, 0.54f, 0.57f) }, (on, _) => LabDress(on, w, d, h));
     }
 
     /// <summary>The wash station from outside: the square box in small, high frosted lights, its warm-water tank strapped down on the roof with the blue

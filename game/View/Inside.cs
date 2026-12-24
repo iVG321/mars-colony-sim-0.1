@@ -18,6 +18,8 @@ public sealed class Inside
     public readonly Color Lamp;
     /// <summary>By lamp: over the table, over the couch, along the back wall.</summary>
     public readonly float[] Lamps;
+    /// <summary>For the rooms with an entry of their own: the light that comes in from the side one looks in at.</summary>
+    public readonly float RoomFill;
 
     /// <summary>What a room's own entry says: where its two lamps hang (x, z, how long they are along x) and how bright they and the strip along its back
     /// wall are; the colour of its light, where it is not the lamps' of every room.</summary>
@@ -42,6 +44,7 @@ public sealed class Inside
         var c = Need(lamps, "colour");
         Lamp = new Color(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle());
         Lamps = [F(lamps, "table"), F(lamps, "lounge"), F(lamps, "wall")];
+        RoomFill = F(root, "room_fill");
         foreach (var room in Need(root, "rooms").EnumerateObject())
         {
             if (room.Name.StartsWith('_')) continue;

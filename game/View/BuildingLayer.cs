@@ -608,11 +608,11 @@ public sealed partial class BuildingLayer : Node3D
         m.SetShaderParameter("room_section", room.Section); m.SetShaderParameter("room_stripe", room.Stripe);
         m.SetShaderParameter("room_lane", room.Lane); m.SetShaderParameter("room_dusty", room.Dusty);
         m.SetShaderParameter("room_up", new Vector2(room.KneeY, room.TopY));
-        m.SetShaderParameter("room_hides", look.RoofHidesM);
+        m.SetShaderParameter("room_hides", look.RoofHidesM * room.RoofShare); m.SetShaderParameter("room_fill", room.Look != null ? look.RoomFill : 0f);
         m.SetShaderParameter("room_fittings", look.CeilingFittings);
         m.SetShaderParameter("room_opens", new Vector2(look.OpenFrom, look.OpenAt));
         m.SetShaderParameter("room_turns", new Vector2(look.TurnsFrom, look.TurnsTo));
-        m.SetShaderParameter("room_sill", new Vector3(look.SillM, look.FrameM, look.TallM));
+        m.SetShaderParameter("room_sill", new Vector3(look.SillM + room.FloorUp, look.FrameM, look.TallM + room.FloorUp)); m.SetShaderParameter("room_floor", room.FloorUp);
         m.SetShaderParameter("room_dark", new Vector2(look.Daylight, look.Nightlight));
         m.SetShaderParameter("room_light", room.Light);
         m.SetShaderParameter("room_from", room.LightFrom);

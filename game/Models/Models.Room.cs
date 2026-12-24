@@ -25,6 +25,10 @@ public sealed class CutRoom
     public Vector4 Lane = new(0.18f, 5.0f, 2.2f, 1); public Vector2 Dusty = new(-5.1f, 1);
     /// <summary>Sides with a way through whatever is docked there (1 north, 2 east, 4 south, 8 west).</summary>
     public int AlwaysOpen;
+    /// <summary>How much higher than the first base's its deck lies (m).</summary>
+    public float FloorUp;
+    /// <summary>A low room may lose less of its back wall behind what is left of its roof than the first base does.</summary>
+    public float RoofShare = 1;
     /// <summary>Its entry in data/inside.json; the first base's is the file's own.</summary>
     public View.Inside.RoomLook? Look;
 }
@@ -310,18 +314,18 @@ public static partial class Models
     }
 
     /// <summary>The hatches: a frame in the wall, and a shut leaf where nothing is docked (sides: 1 north, 2 east, 4 south, 8 west).</summary>
-    private static void Hatches(RoomParts r, float iw, float id, float into, int sides = 15, float midX = 0, float up = 0)
+    private static void Hatches(RoomParts r, float iw, float id, float into, int sides = 15, float midX = 0, float up = 0, Vector2 curve = default)
     {
         var liner = r.Of(RoleLiner);
         for (int side = 0; side < 4; side++)
         {
             if ((sides >> side & 1) == 0) continue;
-            float yaw = side switch { 0 => 0, 1 => -90, 2 => 180, _ => 90 }, reach = side % 2 == 0 ? id : iw;
-            var foot = -Radial(yaw) * reach + new Vector3(side % 2 == 0 ? 0 : midX, up, 0);
+            float yaw = side switch { 0 => 0, 1 => -90, 2 => 180, _ => 90 }, proud = side % 2 == 0 ? curve.Y : curve.X, deep = into + proud;   // a wall that curves in: the frame reaches as far
+            var foot = -Radial(yaw) * ((side % 2 == 0 ? id : iw) - proud) + new Vector3(side % 2 == 0 ? 0 : midX, up, 0);
             var jamb = new Fit(liner, foot, yaw);
-            foreach (float s in Sides) { jamb.Box(0.10f, 2.10f, into + 0.05f, s * 0.56f, 1.05f, -into / 2 + 0.03f, RoomFrame); jamb.Box(0.05f, 0.24f, 0.012f, s * 0.56f, 1.15f, 0.062f, FitOrange); }
-            jamb.Box(1.22f, 0.12f, into + 0.05f, 0, 2.12f, -into / 2 + 0.03f, RoomFrame);
-            jamb.Box(1.02f, 0.03f, into + 0.04f, 0, 0.055f, -into / 2 + 0.02f, RoomSteel);
+            foreach (float s in Sides) { jamb.Box(0.10f, 2.10f, deep + 0.05f, s * 0.56f, 1.05f, -deep / 2 + 0.03f, RoomFrame); jamb.Box(0.05f, 0.24f, 0.012f, s * 0.56f, 1.15f, 0.062f, FitOrange); }
+            jamb.Box(1.22f, 0.12f, deep + 0.05f, 0, 2.12f, -deep / 2 + 0.03f, RoomFrame);
+            jamb.Box(1.02f, 0.03f, deep + 0.04f, 0, 0.055f, -deep / 2 + 0.02f, RoomSteel);
             var leaf = new Fit(r.Of(RoleLeaf, new Vector3(side, 0, 0)), foot, yaw);
             leaf.Box(1.02f, 2.04f, 0.05f, 0, 1.04f, -0.05f, new Color(0.66f, 0.66f, 0.64f, HullLook.Matte));
             leaf.Box(0.80f, 0.70f, 0.03f, 0, 0.52f, -0.021f, new Color(0.56f, 0.56f, 0.55f, HullLook.Matte));

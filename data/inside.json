@@ -18,9 +18,20 @@
   "_tall_things_m": "Lockers and racks along a wall that is cut are cut at this height, so they do not hide the room.",
   "lamps": { "colour": [1.0, 0.86, 0.68], "table": 6.0, "lounge": 5.2, "wall": 2.5 },
   "_lamps": "The room's own light (it lights nothing outside): the lamp over the table, the one over the couch, the strip along the back wall.",
+  "room_fill": 0.30,
+  "_room_fill": "Rooms with an entry below: a soft light from the side one looks in at, so what turns its back to the lamps is not black.",
   "rooms": {
     "_about": "By model name: the rooms that are cut open like the first base; one without an entry keeps its waist-high walls. lamps: two, hung at x (east), z (south) metres from the room's middle, len metres long, how bright (power 0: not there). wall: the strip along the back wall. colour: its light, if not the lamps' above. dust, dust_from_x: how much of the plain comes in on people's boots, and from where along x.",
-    "common_room": { "lamps": [ { "x": 0, "z": 0, "len": 1.2, "power": 6.0 }, { "x": -1.3, "z": -1.3, "len": 0.6, "power": 1.2 } ], "wall": 1.6, "dust_from_x": -2.5, "dust": 0.25 }
+    "habitat_h1": { "lamps": [ { "x": 0.2, "z": 0, "len": 1.4, "power": 6.0 }, { "x": 3.6, "z": 0, "len": 0.8, "power": 2.6 } ], "wall": 2.4, "dust_from_x": -3.6, "dust": 0.6 },
+    "common_room": { "lamps": [ { "x": 0, "z": 0, "len": 1.2, "power": 6.0 }, { "x": -1.3, "z": -1.3, "len": 0.6, "power": 1.2 } ], "wall": 2.2, "dust_from_x": -2.5, "dust": 0.25 },
+    "wash_booth": { "lamps": [ { "x": 0, "z": 0.2, "len": 0.8, "power": 4.2 }, { "x": 0, "z": -0.8, "len": 1.6, "power": 1.6 } ], "wall": 1.0, "colour": [1.0, 0.91, 0.79], "dust_from_x": -1.5, "dust": 0.1 },
+    "gym_room": { "lamps": [ { "x": -0.9, "z": 0, "len": 0.9, "power": 3.8 }, { "x": 0.9, "z": 0, "len": 0.9, "power": 3.8 } ], "wall": 1.6, "dust_from_x": -2.0, "dust": 0.2 },
+    "workshop": { "lamps": [ { "x": -0.9, "z": 0.1, "len": 0.9, "power": 3.4 }, { "x": 0.9, "z": 0.1, "len": 0.9, "power": 3.4 } ], "wall": 1.8, "dust_from_x": -2.0, "dust": 0.5 },
+    "science_lab": { "lamps": [ { "x": -1.2, "z": 0, "len": 1.0, "power": 3.6 }, { "x": 1.2, "z": 0, "len": 1.0, "power": 3.6 } ], "wall": 1.8, "colour": [1.0, 0.90, 0.76], "dust_from_x": -2.5, "dust": 0.25 },
+    "grow_module": { "lamps": [ { "x": -2.0, "z": 0, "len": 2.8, "power": 4.6 }, { "x": 2.0, "z": 0, "len": 2.8, "power": 4.6 } ], "wall": 1.6, "colour": [1.0, 0.80, 0.86], "dust_from_x": -4.0, "dust": 0.2 },
+    "greenhouse": { "lamps": [ { "x": -2.0, "z": -0.6, "len": 2.8, "power": 5.0 }, { "x": 2.0, "z": -0.6, "len": 2.8, "power": 5.0 } ], "wall": 2.0, "colour": [1.0, 0.86, 0.74], "dust_from_x": -4.0, "dust": 0.35 },
+    "grow_bay": { "lamps": [ { "x": -1.8, "z": -0.6, "len": 3.0, "power": 6.5 }, { "x": 1.8, "z": -0.6, "len": 3.0, "power": 6.5 } ], "wall": 2.0, "colour": [1.0, 0.86, 0.74], "dust_from_x": -4.0, "dust": 0.35 },
+    "farm_hall": { "lamps": [ { "x": -6.0, "z": 0, "len": 10.0, "power": 16.0 }, { "x": 6.0, "z": 0, "len": 10.0, "power": 16.0 } ], "wall": 4.0, "colour": [1.0, 0.86, 0.74], "dust_from_x": -12.0, "dust": 0.35 }
   },
   "bounce": 0.33,
   "_bounce": "The light that has been round the room: what is in the lamps' shadow gets this, less in corners and under furniture.",
