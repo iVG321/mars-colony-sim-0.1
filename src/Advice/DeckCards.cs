@@ -41,6 +41,9 @@ public static partial class Deck
 
         if (DishCard(s, b, data) is { } dc && b is { Off: false } && !b.Wear.Any(w => w.Broken)) (status, tone, why) = dc;
 
+        bool marked = data != null && data.Buildings.TryGetValue(b.Kind, out var spot) && spot.Marked;
+        if (marked) (status, tone, why) = ("Marked", Tone.Good, "");
+
         var cols = new List<DeckColumn>();
         if (s.Link is { } link && link.Dishes.Any(d => d.Id == b.Id) && !b.Indoor) cols.Add(new DeckColumn("LINK TO EARTH", LinkRows(s, link)));
         if (WorkersAt(s, b) is { } who) cols.Add(who);
@@ -61,7 +64,7 @@ public static partial class Deck
         var state = RoomRows(s, b);
         state.AddRange(StateRows(b, cuts));
         if (state.Count > 0) cols.Add(new DeckColumn("CONDITION", state));
-        return new DeckCard(b.Name, PriorityWords(b.BumpedBand, b.Bump), status, tone, Noted(why), b.Kind, cols);
+        return new DeckCard(b.Name, marked ? "A spot on the ground" : PriorityWords(b.BumpedBand, b.Bump), status, tone, Noted(why), b.Kind, cols);
     }
 
     static (string, Tone) BuildingState(BuildingSnap b, List<CutSnap> cuts)

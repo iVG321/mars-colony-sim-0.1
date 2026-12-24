@@ -123,6 +123,7 @@ internal sealed class Model
     public readonly double[] NetCap;         // finite store capacity
     /// <summary>The room of a store of a resource with no limit (a heap on open ground): finite so the sums stay plain numbers, never reached.</summary>
     public const double NoLimitKg = 1e12;
+    public readonly int[] NetHeap;           // the store what comes into this net goes to first: the newest marked heap spot (-1: none)
     public readonly bool[] NetFinite;
     public readonly double[] NetEffIn, NetEffOut;
     public readonly double[] NetFillKg, NetDrainKg; // NaN = no target
@@ -872,6 +873,9 @@ internal sealed class Model
 
         // ---- nets: stores, volumes, capacity, efficiency, targets
         NetVolume = new double[N]; NetCap = new double[N]; NetFinite = new bool[N];
+        NetHeap = new int[N]; Array.Fill(NetHeap, -1);
+        for (int i = 0; i < SNet.Length; i++)
+            if (data.Buildings[BKind[SBuilding[i]]].Marked && data.Resources[ResId[SRes[i]]].NoLimit) NetHeap[SNet[i]] = i;
         NetEffIn = new double[N]; NetEffOut = new double[N]; NetFillKg = new double[N]; NetDrainKg = new double[N]; NetDrainVentsOnly = new bool[N];
         var counts = new int[N + 1];
         for (int i = 0; i < SNet.Length; i++) counts[SNet[i] + 1]++;

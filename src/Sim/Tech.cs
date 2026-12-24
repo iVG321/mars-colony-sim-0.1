@@ -108,7 +108,7 @@ public sealed partial class Colony
     {
         if (!Tk.On || _techAll) return null;
         int at = Tk.NodeOf(kind);
-        if (at < 0) return null;
+        if (at < 0 || M.Data.Buildings.TryGetValue(kind, out var mark) && mark.Marked) return null;   // nothing to research about a spot on the ground
         TechRefresh();
         var node = Tk.Nodes[at];
         if (!_tOpen[at])

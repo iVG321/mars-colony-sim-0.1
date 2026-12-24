@@ -334,6 +334,9 @@ public static partial class Loader
             Menu = h.TryGetProperty("menu", out var mn) ? mn.GetString() : null,
             Unlock = h.TryGetProperty("unlock", out var ul) ? ul.GetString() ?? "" : "",
             Blurb = h.TryGetProperty("blurb", out var bl) ? bl.GetString() ?? "" : "",
+            Marked = h.TryGetProperty("marked", out var mk) && mk.ValueKind == JsonValueKind.True,
+            Pile = !h.TryGetProperty("pile", out var pl) ? null : new PileDef(Str(pl, "resource"), pl.GetProperty("at")[0].GetDouble(), pl.GetProperty("at")[1].GetDouble(),
+                pl.GetProperty("max_r_m").GetDouble(), pl.GetProperty("density_kg_m3").GetDouble()),
             CardNote = h.TryGetProperty("card_note", out var cn) ? cn.GetString() ?? "" : "",
             WorkSide = !h.TryGetProperty("work_side", out var ws) ? (0, 0) : ws.GetString() switch
             {

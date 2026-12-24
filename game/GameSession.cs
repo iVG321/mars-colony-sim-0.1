@@ -58,6 +58,7 @@ public partial class GameSession : Node3D
     CrewLayer _crew = null!;
     LockLayer _locks = null!;
     CrateLayer _crates = null!;
+    readonly HeapLayer _heaps = new();
     UpgradeLayer _upgradeMarks = null!;
     ShipLayer _ships = null!;
     VehicleLayer _vehicles = null!;
@@ -118,6 +119,7 @@ public partial class GameSession : Node3D
         {
             node = open ? BuildingLayer.Open(def, _data, spot) : BuildingLayer.Lone(def, _data, spot, fitted.Length > 1 ? 1 : share);
             UpgradeLayer.Lone(node, kind, fitted[1..], _data, share, open);
+            if (def is { Marked: true, Pile: { } heap }) node.AddChild(HeapLayer.Lone((float)heap.MaxRadiusM * 0.7f));   // a spot alone says little: its card shows it in use
         }
         else if (kind == "lander") node = BuildingLayer.Lone(Models.Models.Lander(), spot);
         else if (_data.Vehicles.TryGetValue(kind, out var rover)) { node = _vehicles.Portrait(rover); node.Transform = new Transform3D(new Basis(Vector3.Up, 0.5f + Mathf.Pi), spot); }
@@ -321,6 +323,8 @@ public partial class GameSession : Node3D
         _crates = new CrateLayer();
         _crates.Setup(_data);
         AddChild(_crates);
+        _heaps.Setup(_data);
+        AddChild(_heaps);
         UpgradeLayer.Check(_data);
         BuildingLayer.SitesAt = args.TryGetValue("sites-at", out var sitesAt) ? float.Parse(sitesAt, Inv) : null;
         UpgradeLayer.All = args.TryGetValue("upgrades", out var all) && all == "all";
@@ -512,6 +516,7 @@ public partial class GameSession : Node3D
     {
         var s = _live.Latest;
         if (Deck.DismantleNo(s, b) is { } no) { Said?.Invoke($"{b.Name}: {no}"); return; }
+        if (_data.Buildings[b.Kind].Marked) { _live.Order(new DismantleOrder(b.Id, false)); Said?.Invoke($"{b.Name}: spot cleared"); return; }   // nothing to keep or strip: no card
         CloseAsk();
         _hud.Dismantle.Show(Deck.Dismantle(s, _data, b, _live.Forecast, null));
         AskWithout(b);
@@ -1086,6 +1091,7 @@ public partial class GameSession : Node3D
         _marks.Lit(s.Colonists, _boxing ? _boxLit : NoCrew, now, _buildings.IndoorFloorY);
         FrameTimes.Mark("hover and marks");
         _crates.Draw(s, now, _buildings.IndoorFloorY, _crew);
+        _heaps.Draw(s);
         _ships.Draw(s, now, _frozen ? 0 : delta * Math.Min(pace, 3), _world.Night, _fx);
         ShipComing(s, delta);
         _ships.DrawDrops(s, now);
