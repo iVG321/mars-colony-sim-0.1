@@ -276,9 +276,10 @@ public sealed record OrderEndSnap(OrderEndWhy Why, string BuildingName, double S
 /// <summary>What a colonist died of: the need that ran out, and for air and warmth which side of the line.</summary>
 /// <summary>What a colonist died of: the need that ran out, and for air and warmth which side of the line.</summary>
 /// <summary>What a line of the colony's log is about (the words are Advice/DeckLog.cs).</summary>
-public enum LogKind : byte { Founded, Landed, Cargo, Death, Birth, Built, Goal, Researched, Experiment, Hole, Mended, StormOn, StormOver, FlareWarned, FlareOver, Broke, ResultSent, RoomOpen }
+public enum LogKind : byte { Founded, Landed, Cargo, Death, Birth, Built, Goal, Researched, Experiment, Hole, Mended, StormOn, StormOver, FlareWarned, FlareOver, Broke, ResultSent, RoomOpen, Repaired, Patched, SiteHome, Found, Tended, Cleaned, Drove }
 
-/// <summary>One line of the colony's log: when (sols), what, whose or which (a name; empty if none), and its number (crew landed, a DeathCause).</summary>
+/// <summary>One line of the colony's log: when (sols), what, whose or which (a name; empty if none), and its number (crew landed, a DeathCause, what a goal paid;
+/// for what somebody did, who: their index + 1, 0 if nobody knows).</summary>
 public sealed record LogSnap(double Sol, LogKind Kind, string What, int N);
 
 /// <summary>What the last dust storm cost: from and to (sols), the battery's share before, at its lowest and after, a few stores before and after, and who died in it.</summary>

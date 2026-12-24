@@ -650,6 +650,7 @@ public sealed partial class Colony
             else { _vMode[v] = VParked; _vAt[v] = ""; }
             if (_vWhy[v] == 0) _vWhy[v] = (byte)(_vLPoints[v] && path.Missed > 0 ? 5 : 3);
             _vTrip[v] = TripNone; _vRouteN[v] = 0;
+            if (_vAboard[v] && _vDriver[v] >= 0) NoteSmall(LogKind.Drove, KindOf(v).Name, _vDriver[v]);
             SitesBroughtHome(v);
             GetOff(v, tEnd);
             return;
@@ -784,6 +785,7 @@ public sealed partial class Colony
     {
         _depRadar[k] = true; _depRadarSol[k] = _time / M.SolS;
         SamplesFromRadar(v, k);   // its samples ride aboard to the pad (Tech.cs)
+        NoteBy(LogKind.Found, Scout.Deposits[k].Family, _vAboard[v] ? _vDriver[v] : -1);
     }
 
     /// <summary>A hint the radar has been round is settled, ice or no ice: a deposit whose edge the strip itself just missed is found too
