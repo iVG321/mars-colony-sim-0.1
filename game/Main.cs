@@ -273,6 +273,14 @@ public partial class Main : Node3D
             GD.Print($"press: {step}");
             return;
         }
+        if (step.StartsWith("hold:", StringComparison.Ordinal) || step == "letgo")   // hold:X,Y the left button down at that window spot and kept down (move: steps drag it on); letgo: up again where it is
+        {
+            bool down = step != "letgo";
+            if (down) { var xy = step[5..].Split(','); _held = new Vector2(float.Parse(xy[0], Inv), float.Parse(xy[1], Inv)); }
+            Input.ParseInputEvent(new InputEventMouseButton { Position = _held, GlobalPosition = _held, ButtonIndex = MouseButton.Left, ButtonMask = down ? MouseButtonMask.Left : 0, Pressed = down });
+            GD.Print($"press: {step}");
+            return;
+        }
         if (step.StartsWith("type:", StringComparison.Ordinal))   // type:WORDS letter by letter, as from the keyboard (a text field has to be open)
         {
             foreach (char ch in step[5..]) Input.ParseInputEvent(new InputEventKey { Unicode = ch, Keycode = (Key)char.ToUpperInvariant(ch), Pressed = true });
@@ -284,6 +292,7 @@ public partial class Main : Node3D
             var xy = step[5..].Split(',');
             var at = new Vector2(float.Parse(xy[0], Inv), float.Parse(xy[1], Inv));
             Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+            _held = at;
             GD.Print($"press: {step}");
             return;
         }

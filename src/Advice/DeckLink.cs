@@ -113,7 +113,7 @@ public static partial class Deck
     {
         if (s.Link is not { Down: false } l || l.Dishes.Any(d => d.Why == DishWhy.Quiet) || s.Buildings.Any(b => b.Work is { Down: false } && data.Hints.LinkKinds.Contains(b.Kind))) return null;   // a better one is going up, or it is power that lacks
         if (l.Results.Count > 0 && l.WaitSols > data.Hints.LinkWaitSols)
-            return (string.Format(Inv, l.Results.Count == 1 ? "{0} takes {1:0} sols to get home" : "{0} take {1:0} sols to get home", Results(l), l.WaitSols), string.Format(Inv, "{0} GB at {1} GB a sol, and it pays {2:0} when it is there", Gb(l.WaitingGb), Gb(l.GbSol), l.WaitingMs));
+            return (InSols(l.Results.Count == 1 ? "{0} takes {1:0} sols to get home" : "{0} take {1:0} sols to get home", Results(l), l.WaitSols), string.Format(Inv, "{0} GB at {1} GB a sol, and it pays {2:0} when it is there", Gb(l.WaitingGb), Gb(l.GbSol), l.WaitingMs));
         if (l.CallsShare < data.Hints.LinkCallsShare && l.CallsAskGbSol > l.GbSol * data.Hints.LinkCallsShare)
             return (string.Format(Inv, "The crew get {0:0}% of their calls home", l.CallsShare * 100), string.Format(Inv, "everybody calling takes {0} GB a sol and we send {1}", Gb(l.CallsAskGbSol), Gb(l.GbSol)));
         return null;

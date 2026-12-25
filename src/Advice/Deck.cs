@@ -229,7 +229,7 @@ public static partial class Deck
                     .. (spares.Count > 0 ? ShipsBringing(s, spares[0].Id) : Array.Empty<DeckRow>()),
                     new DeckRow("No spares", f == null ? "running…" : outAt is { } oq ? (f.SparesOutSols != null ? $"in {Sols(oq)}" : $"in about {Sols(oq)} at this rate") : f.SparesGrowing ? "never, at this rate" : $"none used in {f.HorizonSols:0} sols",
                         outAt is { } o3 && o3 < f!.HorizonSols ? Tone.Warning : outAt != null ? Tone.Notice : Tone.Good,
-                        f == null ? "" : string.Format(Inv, "The run ahead: {0:0} kg now, {1:0} kg in {2:0} sols, repairs and the workshop's spares lathe included. ", f.SparesStartKg, f.SparesEndKg, f.HorizonSols) +
+                        f == null ? "" : InSols("The run ahead: {0:0} kg now, {1:0} kg in {2:0} sols, repairs and the workshop's spares lathe included. ", f.SparesStartKg, f.SparesEndKg, f.HorizonSols) +
                         (f.SparesOutSols != null ? "Under one repair's worth inside the forecast"
                             : outAt != null ? "Past the forecast: its net loss carried on" : f.SparesGrowing ? "The stock grows: the chain makes more than the wear takes" : "No repair falls due in the forecast")),
                     new DeckRow("Forecast first break", f == null ? "running…" : f.BreakSols is { } b2 ? $"{f.BreakPart} in {Sols(b2)}{(f.BreakNoSpares ? ", no spares" : "")}" : $"none in {f.HorizonSols:0} sols", f?.BreakSols != null ? Tone.Warning : Tone.Calm,
@@ -515,7 +515,7 @@ public static partial class Deck
 
     /// <summary>A wear part's sols to its break at the run it has now, in words; null when it stands or barely turns (a clock past any
     /// colony's life says nothing: an idling lathe read 86954408264700 sols).</summary>
-    public static string? WearLeft(WearSnap w, string words) => w.SolsToBreak is { } t && t <= LongestClockSols ? string.Format(Inv, words, t) : null;
+    public static string? WearLeft(WearSnap w, string words) => w.SolsToBreak is { } t && t <= LongestClockSols ? InSols(words, t) : null;
     const double LongestClockSols = 2000;   // three Mars years: the words' limit, not the sim's
 
     /// <summary>A site (or a building coming down): what it waits on, its kit, its work, who is on it.</summary>
@@ -826,6 +826,11 @@ public static partial class Deck
     /// <summary>" -> CO2 over the danger line sol 41": what a forecast break leads to, by the sol it happens; empty when nothing follows in the horizon.</summary>
     public static string BreakThen(ForecastSnapshot f)
         => f.BreakThenSols is { } t ? string.Format(Inv, " → {0} sol {1:0}", f.BreakThenWhat, Math.Floor(f.StartSol + t)) : "";
+
+    /// <summary>string.Format for words with whole sols in them: "1 sol", never "1 sols".</summary>
+    internal static string InSols(string words, params object?[] with) => OneSol().Replace(string.Format(Inv, words, with), "1 sol");
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?<![\d.,])1 sols\b")]
+    private static partial System.Text.RegularExpressions.Regex OneSol();
 
     static string Plural(int n, string word) => n == 1 ? $"1 {word}" : $"{n} {word}s";
 

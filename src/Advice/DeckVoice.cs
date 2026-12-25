@@ -176,7 +176,7 @@ public static partial class Deck
             "site" => string.Format(Inv, "{0:0} of {1:0} brought home", have, need),
             "born" => string.Format(Inv, "{0:0} of {1:0} born", have, need),
             "%" => string.Format(Inv, "{0:0}% of {1:0}%", have, need),
-            "quiet" => string.Format(Inv, "{0:0} of {1:0} sols", have, need),
+            "quiet" => InSols("{0:0} of {1:0} sols", have, need),
             "crew" => string.Format(Inv, "{0:0} of {1:0} people", have, need),
             _ => string.Format(Inv, "{0:0} of {1:0}", have, need),
         };

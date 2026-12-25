@@ -24,7 +24,7 @@ public static partial class Deck
             new("Compost", string.Format(Inv, "{0:0} kg", soil.Kg), Tone.Calm, string.Format(Inv, "In the beds now. Black soil here takes {0:0} kg; past that more does nothing for the harvest. Take the greenhouse down and what is in its beds goes back on the heap, for the next one", soil.FullKg)),
         };
         if (lacks > 0) rows.Add(new("A sol", string.Format(Inv, "+{0:0.0} kg", soil.GainKgSol), soil.GainKgSol > 0.01 ? Tone.Good : Tone.Notice,
-            soil.GainKgSol > 0.01 ? string.Format(Inv, "What went in last sol, the crop's own roots and leaves too. {0:0} kg to go: about {1:0} sols at this pace", lacks, lacks / soil.GainKgSol) : "Nothing went in last sol. The composter makes it from the crew's waste"));
+            soil.GainKgSol > 0.01 ? InSols("What went in last sol, the crop's own roots and leaves too. {0:0} kg to go: about {1:0} sols at this pace", lacks, lacks / soil.GainKgSol) : "Nothing went in last sol. The composter makes it from the crew's waste"));
         rows.Add(new("Heap", heap == null ? "none" : string.Format(Inv, "{0:0} kg", heap.Level), heap == null && lacks > 0 ? Tone.Notice : Tone.Calm, heap == null ? "No composter stands: raise one" : "Compost that waits to be dug in"));
         return rows;
     }
@@ -34,8 +34,8 @@ public static partial class Deck
     {
         if (s.Earth is not { } e || s.Crew.Alive == 0) return null;
         bool ever = double.IsInfinity(e.QuietSols);
-        return new DeckRow("Without Earth", ever ? "for good" : string.Format(Inv, "{0:0} sols", e.QuietSols), ever ? Tone.Good : e.QuietSols < data.Hints.QuietLowSols ? Tone.Notice : Tone.Calm,
-            $"If Earth went quiet, you would last {(ever ? "for good" : string.Format(Inv, "{0:0} sols, and {1} would run out first", e.QuietSols, QuietFirst(s, e)))}. No ship, no drop: what is in the stores, against what is eaten and what is grown and melted here. "
+        return new DeckRow("Without Earth", ever ? "for good" : InSols("{0:0} sols", e.QuietSols), ever ? Tone.Good : e.QuietSols < data.Hints.QuietLowSols ? Tone.Notice : Tone.Calm,
+            $"If Earth went quiet, you would last {(ever ? "for good" : InSols("{0:0} sols, and {1} would run out first", e.QuietSols, QuietFirst(s, e)))}. No ship, no drop: what is in the stores, against what is eaten and what is grown and melted here. "
             + "Food and clean water only: spares, air and power have their own numbers");
     }
 
@@ -45,6 +45,6 @@ public static partial class Deck
     static IEnumerable<Need> QuietNeeds(ColonySnapshot s, GameData data)
     {
         if (s.Earth is not { } e || s.Crew.Alive == 0 || e.QuietSols >= data.Hints.QuietLowSols) yield break;
-        yield return new Need(string.Format(Inv, "Without Earth we last {0:0} sols", e.QuietSols), $"if no ship came, {QuietFirst(s, e)} would run out first. Grow it or make it here, and that number goes up", Tone.Notice, "colony", null);
+        yield return new Need(InSols("Without Earth we last {0:0} sols", e.QuietSols), $"if no ship came, {QuietFirst(s, e)} would run out first. Grow it or make it here, and that number goes up", Tone.Notice, "colony", null);
     }
 }

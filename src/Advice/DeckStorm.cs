@@ -65,7 +65,7 @@ public static partial class Deck
     static string Lead(ColonySnapshot s, double sol)
     {
         double sols = Math.Max(0, sol - s.Sol), h = sols * s.SolS / 3600;
-        return sols >= 9.95 ? string.Format(Inv, "{0:0} sols", sols) : sols >= 1 ? string.Format(Inv, "{0:0.#} sol{1}", sols, sols < 1.05 ? "" : "s")
+        return sols >= 9.95 ? InSols("{0:0} sols", sols) : sols >= 1 ? string.Format(Inv, "{0:0.#} sol{1}", sols, sols < 1.05 ? "" : "s")
             : h >= 1 ? string.Format(Inv, "{0:0} h", h) : string.Format(Inv, "{0:0} min", Math.Max(1, h * 60));
     }
 

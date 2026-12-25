@@ -79,13 +79,13 @@
         { "name": "DRIVE",  "who": ["Driving", "/Drive"] },
         { "name": "DIG",    "who": ["dig"] }
       ] },
-      { "id": "off",  "name": "OFF DUTY", "ink": "969CA0", "dim": "A4A9AE", "weight": 0.9, "rows": [
+      { "id": "off",  "name": "OFF DUTY", "ink": "B9BEC2", "dim": "BEC3C8", "weight": 0.9, "rows": [
         { "name": "EAT",  "who": ["Eating"] },
         { "name": "WASH", "who": ["Washing"] },
         { "name": "FREE", "who": ["*"] },
         { "name": "WALK", "who": ["Walking", "WaitingLock"] }
       ] },
-      { "id": "bed",  "name": "ASLEEP",   "ink": "969CA0", "dim": "7686B8", "weight": 0.8, "who": ["Sleeping"] }
+      { "id": "bed",  "name": "ASLEEP",   "ink": "B9BEC2", "dim": "8A9ACC", "weight": 0.8, "who": ["Sleeping"] }
     ],
     "_drawers": "A person goes where their trouble puts them, else to the first row that fits what they do: ASLEEP, then dig, then the rows in this order. who: 'Building' what they are at right now, '/Build' the job they are on whatever they do for it (the walk there, the airlock), 'dig' running a machine that digs, '*' whoever fits nowhere else. A drawer without rows holds its people in one crowd. ink: the number in its header; light: the line of light under a face; dim: what the faces are tinted with. weight: how much of the room that is left a head in it asks for.",
     "troubles": [

@@ -43,7 +43,7 @@ public sealed partial class CrewDrawers : Control
     sealed class Flight
     {
         public int Who;
-        public Vector2 At, Speed;
+        public Vector2 At, Off, Speed;           // where it is; how far that is from its place, which may itself be moving
         public float Wait, Left = 1, From = 1;   // seconds till it sets off, how much of the way is left, how plain to see it was where it left
         public Color FromTint, FromLight;
     }
@@ -326,7 +326,7 @@ public sealed partial class CrewDrawers : Control
         if (over > 0.5f && heads > 0) for (int i = 0; i < want.Length; i++) want[i] += over * Spare(open[i]) / heads;
         else if (over > 0.5f) want[^1] += over;
         // a head more or less does not make the whole row shuffle
-        bool same = !_fresh && open.All(t => t.ToW > 0) && open.Select((t, i) => Mathf.Abs(want[i] - t.ToW)).Max() < _face + 6 && Mathf.Abs(open.Sum(t => t.ToW) - all) < 2;
+        bool same = !_fresh && open.All(t => t.ToW > 0) && open.Select((t, i) => Mathf.Abs(want[i] - t.ToW)).Max() < _face + 6 && !open.Where((t, i) => Need(t) > t.ToW + 0.5f && want[i] > t.ToW + 2).Any() && Mathf.Abs(open.Sum(t => t.ToW) - all) < 2;
         if (same) return;
         float left = 0;
         for (int i = 0; i < want.Length; i++) { float w = i == want.Length - 1 ? all - left : Mathf.Round(want[i]); open[i].ToW = w; left += w; }
@@ -382,6 +382,7 @@ public sealed partial class CrewDrawers : Control
                     bool stays = was.Drawer == now.Drawer && was.Row == now.Row && was.At == now.At;
                     Vector2 from = f?.At ?? (was.Drawer < 0 ? FaceAt(_trays[d], now) : stays && !was.Seen ? FaceAt(_trays[d], now) : stays ? FaceAt(_trays[d], was) : FaceAt(_trays[was.Drawer], was));
                     if (f == null) { f = new Flight { Who = who }; off.Add(f); }
+                    f.Off = from - FaceAt(_trays[d], now);
                     (f.At, f.From, f.FromTint, f.FromLight) = (from, f.Left < 1 && was.Seen ? 1 : was.Seen ? 1 : 0, TintOf(was), LightOf(was));
                     f.Left = 1;
                 }
@@ -449,17 +450,18 @@ public sealed partial class CrewDrawers : Control
         for (int i = _flying.Count - 1; i >= 0; i--)
         {
             var f = _flying[i];
-            if (f.Wait > 0) { f.Wait -= dt; continue; }
             var p = _spots[f.Who];
             var t = _trays[p.Drawer];
             var to = FaceAt(t, p);
+            if (f.Wait > 0) { f.Wait -= dt; f.Off = f.At - to; continue; }
             for (int k = 0; k < 2; k++)
             {
-                Spring(ref f.At.X, ref f.Speed.X, to.X, dt / 2 * _pace, CrewRules.Glide, 1);
-                Spring(ref f.At.Y, ref f.Speed.Y, to.Y, dt / 2 * _pace, CrewRules.Glide, 1);
+                Spring(ref f.Off.X, ref f.Speed.X, 0, dt / 2 * _pace, CrewRules.Glide, 1);
+                Spring(ref f.Off.Y, ref f.Speed.Y, 0, dt / 2 * _pace, CrewRules.Glide, 1);
             }
+            f.At = to + f.Off;
             f.Left = Mathf.Max(0, f.Left - dt * _pace * 0.85f);
-            if (f.Left > 0 || f.At.DistanceSquaredTo(to) > 0.8f) continue;
+            if (f.Left > 0 || f.Off.LengthSquared() > 0.8f) continue;
             Land(f.Who);
             t.Faces.QueueRedraw();
         }
