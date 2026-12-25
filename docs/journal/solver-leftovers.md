@@ -1,6 +1,6 @@
 # Solver leftovers (12-25)
 
-Branch `task/solver-leftovers`, from main 7ba7882. Part 1 below, part 2 (trying to break it) at the end. One open question, at the very end.
+Branch `task/solver-leftovers`, from main 7ba7882. Part 1 below, then part 2 (trying to break it), the older twin, and the gate. No open questions.
 
 **The bug.** A converter's run could only fall from pass to pass. What a converter held back by another input gave back never reached
 those already cut in the first pass, so power stood unused beside machines short of it.
@@ -12,7 +12,7 @@ read off the final shares. No save format change.
 
 **min_load.** Who ends furthest under its min_load goes off first, and the rest share again; before, all who were under went off at once.
 Then those switched off are asked once more, and come back when what is left would run them. Among machines as far under, the one that
-throttles least goes first, then the one that wants most, then the largest. Only true twins go off together (see "For Ivo" below).
+throttles least goes first, then the one that wants most, then the largest, then the youngest (see "The older one wins" below).
 
 ## The cases (throwaway program, not in the repo)
 
@@ -115,12 +115,23 @@ Hint bot, 300 sols, 443,877 ticks. "Left" is after everybody's final share, for 
 | Scrap crucible | 2,327 | 0 | 3,241 | 0 |
 | Crew quarters | 28 | 0 | 726 | 222 |
 
-The Scrap crucible's other ticks (57,314 and 51,811 on main) are right: some scrap was left, less than its min_load needs.
+(Before the older twin rule: with it the 222 are 0.) The Scrap crucible's other ticks (57,314 and 51,811 on main) are right: some scrap was left, less than its min_load needs.
 
-## For Ivo
+## The older one wins
 
-The 222 are two identical crew quarters with power for only one: both stay dark. Choosing one needs a rule, "the older one first" say.
-Until then nothing but the order of the list could choose, and the order may not decide.
+The 222 were two identical crew quarters with power for only one: both stayed dark. Ivo: "Older one wins i guess. At least one will be
+working". Now 0 wrongly cut ticks on both starts (hint bot, 300 sols), and in 219 ticks of the tight start one quarters runs while another
+does not.
+
+- **Age is read off the building's id** (`Model.CAge`), so it needs nothing new in the save and is the same after a load and in any list
+  order. What the start brought is oldest; all of that is one age, so the scenario's order decides. Then the count at the end of a placed
+  building's id: it is saved, only goes up, and now also skips the names the start used, so no id comes twice. That is the order they were
+  *placed* in, not finished in. A building made bigger keeps its id, so its age. Two alike machines inside one building: as data/ lists them.
+- Only twins: same want, same min_load, as large. Between machines that differ, the old rules decide first.
+- Both solver calls get the same ages. The check has the rule too: the older twin never runs worse than the younger, and nobody at all is
+  off any more while what is left would run it. It fails on a solver that prefers the younger or sends twins off together.
+- **1,000 people.** One twin at a time meant 750 share-outs and 40 ms in the worst tick (`--crew 1000`, no reactors, empty batteries).
+  Halving finds how many must go, and those that fit come back together: 1.6 ms. Rough figures, a game was open.
 
 `--check-saves` on the tight start ends with one FAIL ("refused when a building's parts change"): that check edits the 8 kW reactor, and the
 tight start has the small one. The saves themselves pass there, saved at sol 90 in a storm. The gate uses the normal start.
