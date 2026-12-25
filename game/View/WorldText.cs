@@ -45,7 +45,7 @@ public sealed partial class WorldText : CanvasLayer
 
     public WorldText()
     {
-        Layer = 0;                // under the console (layer 1)
+        Layer = -1;               // under the console (layer 1) and the line of news (layer 0)
         ProcessPriority = 1000;   // after the camera and the tags have moved this frame
     }
 
