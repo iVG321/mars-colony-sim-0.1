@@ -85,7 +85,7 @@ public sealed partial class TerrainLayer : Node3D
         _rockLook = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/pebble.gdshader") };
         AddChild(_stones = new LooseStones(rules, map, UnderStones));
         foreach (var m in new[] { _material, _skirtMaterial }) { m.SetShaderParameter("drift_numbers", _stones.DriftNumbers); m.SetShaderParameter("map_corner", new Vector2(Position.X, Position.Z)); }
-        Loose = [_rockLook, _stones.Stone, _stones.Shade];
+        Loose = [_rockLook, _stones.Stone, _stones.Slabs, _stones.Shade];
         for (int i = 0; i < _rubbleMeshes.Length; i++) _rubbleMeshes[i] = Stones.Make(ViewStyle.PebbleSeed + (ulong)i, 0.5f, 0, 3);
         for (int i = 0; i < _rockMeshes.Length; i++) _rockMeshes[i] = Stones.Make(ViewStyle.PebbleSeed ^ (ulong)(i + 1), 0.5f, 1, 7);
         for (int i = 0; i < _bigMeshes.Length; i++) _bigMeshes[i] = Stones.Make(ViewStyle.PebbleSeed ^ (ulong)(i + 11), 0.5f, 3, 14);

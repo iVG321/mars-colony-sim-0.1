@@ -304,16 +304,16 @@ vec3 lay_rock(vec2 p, mat2 so, float slab_m, float high_m, float whole, float le
         vec2 bs = noise_up(q * 3.1 + 5.0).yz + 0.9 * noise_up(q * vec2(6.0, 11.0)).yz + 0.7 * noise_up(q * vec2(17.0, 25.0)).yz;
         slope += (0.45 * rs + 0.17 * bs * so) * bare * (1.0 - 0.7 * film) * close;
     }
-    c = mix(c, plain * (1.03 + 0.10 * (fine(p * 23.0, mpx * 23.0) - 0.5) + 0.08 * (noise(p * 2.3) - 0.5)), 0.8 * smooth_);
+    c = mix(c, plain * (0.95 + 0.10 * (fine(p * 23.0, mpx * 23.0) - 0.5) + 0.08 * (noise(p * 2.3) - 0.5)), 0.8 * smooth_);
     c = mix(c, rock, bare * (1.0 - film));
     c *= 1.0 - 0.50 * bare * smoothstep(0.35, 1.0, rk.x);                     // an empty crack is dark
     float al = length(sky_sun.xz);
     if (close > 0.0) {
         float st = 0.010 + 0.7 * mpx;
         float hx = max(rock_high(rock_at(p + vec2(st, 0.0), so, slab_m, px, whole)), level), hy = max(rock_high(rock_at(p + vec2(0.0, st), so, slab_m, px, whole)), level);
-        slope += clamp((vec2(hx, hy) - top) * high_m / st, -0.7, 0.7) * close;
+        slope += clamp((vec2(hx, hy) - top) * high_m / st, -0.45, 0.45) * close;
         if (al > 1e-3) {
-            c *= clamp(1.0 - dot(slope, sky_sun.xz / al) * wear_soft_light * (1.0 - night), 0.55, 1.16);
+            c *= clamp(1.0 - dot(slope, sky_sun.xz / al) * wear_soft_light * (1.0 - night), 0.55, 1.08);
             if (sky_sun.y > 0.05) {
                 // the shadow what stands higher throws, felt for at two distances towards the sun
                 float rise = sky_sun.y / al, reach = min(high_m * 0.9 / rise, 0.45), lit = 1.0;
@@ -323,6 +323,20 @@ vec3 lay_rock(vec2 p, mat2 so, float slab_m, float high_m, float whole, float le
                 }
                 c *= 1.0 - 0.55 * (1.0 - lit) * close * (1.0 - night);
             }
+        }
+    }
+    // chips broken off the edges, lying in the dust and on the rock beside them
+    float chips = 1.0 - smoothstep(0.02, 0.06, mpx);
+    if (chips > 0.0) {
+        float m = 0.16 * slab_m; vec2 g = p / m, gi = floor(g), gf = fract(g) - 0.5, r2 = hash2(gi + 5.0);
+        if (deep < 0.9 && hash(gi + 1.7) < 0.10 + 0.55 * rk.z) {
+            mat2 lies = turn(r2.x); vec2 o = lies * (gf - 0.45 * (r2 - 0.5)); float big = 0.08 + 0.26 * r2.y * r2.y, fuzz = 0.03 + mpx / m;
+            float on = (1.0 - smoothstep(-fuzz, fuzz, max(max(abs(o.x) * 1.25, abs(o.y) * 1.9), abs(o.x * 0.8 + o.y)) - big)) * chips, facet = sign(o.x * 0.6 + o.y);
+            vec2 os = lies * (gf + normalize(sky_sun.xz + 1e-4) * 0.10 - 0.45 * (r2 - 0.5));   // its shadow: the chip again, a little away from the sun
+            float es = max(max(abs(os.x) * 1.25, abs(os.y) * 1.9), abs(os.x * 0.8 + os.y)) - big;
+            c *= 1.0 - 0.5 * (1.0 - smoothstep(-fuzz, fuzz * 2.0, es)) * (1.0 - on) * chips * (1.0 - night);
+            c = mix(c, plain * tint * (0.96 + 0.12 * (r2.x - 0.5) + 0.26 * facet * sign(dot(lies * -sky_sun.xz, vec2(0.6, 1.0)))), on);
+            slope *= 1.0 - 0.8 * on;
         }
     }
     return vec3(bare, smooth_, rk.z);
@@ -608,25 +622,10 @@ void fragment() {
                             float level = -(where_ - 0.585) * 4.5 + crust_sand - 0.75 + 0.5 * (noise(p * 0.9 / crust_m + 5.0) - 0.5) + 0.3 * (noise(p * 2.6 / crust_m) - 0.5);
                             vec3 was = c, plain = bare / grained; vec2 sl;
                             vec3 l = lay_rock(p, lies_so, crust_m, high_m, torn, level, plain, vec3(1.04, 1.16, 1.29), mpx, c, sl);
-                            float bare_ = open * l.x; vec3 rock = plain * vec3(1.04, 1.16, 1.29);
+                            float bare_ = open * l.x;
                             c = mix(was, c, open * max(l.x, l.y) * wear_crust);
                             crumb_slope *= 1.0 - 0.75 * bare_;
                             bed_slope = sl * open; grit_slope *= 1.0 - open * max(l.x, 0.85 * l.y);
-                            if (mpx < 0.05) {
-                                float close = open * (1.0 - smoothstep(0.025, 0.05, mpx));
-                                // chips off the broken edges, lying in the sand and on the rock beside them
-                                vec2 g = p / (0.16 * crust_m), gi = floor(g), gf = fract(g) - 0.5; vec2 r2 = hash2(gi + 5.0);
-                                if (hash(gi + 1.7) < 0.45 * l.z * smoothstep(0.50, 0.56, where_)) {
-                                    vec2 o = turn(r2.x) * (gf - 0.45 * (r2 - 0.5)); float big = 0.10 + 0.26 * r2.y * r2.y;
-                                    float e = max(max(abs(o.x) * 1.25, abs(o.y) * 1.9), abs(o.x * 0.8 + o.y)) - big, fuzz = 0.04 + mpx / (0.16 * crust_m);
-                                    float on = (1.0 - smoothstep(-fuzz, fuzz, e)) * close, facet = sign(o.x * 0.6 + o.y);
-                                    c = mix(c, rock * (1.02 + 0.30 * facet * sign(dot(turn(r2.x) * -sky_sun.xz, vec2(0.6, 1.0)))), on);
-                                    vec2 os = turn(r2.x) * (gf + normalize(sky_sun.xz + 1e-4) * 0.10 - 0.45 * (r2 - 0.5));   // its shadow: the chip again, a little away from the sun
-                                    float es = max(max(abs(os.x) * 1.25, abs(os.y) * 1.9), abs(os.x * 0.8 + os.y)) - big;
-                                    c *= 1.0 - 0.45 * (1.0 - smoothstep(-fuzz, fuzz * 2.0, es)) * (1.0 - on) * close;
-                                    crumb_slope *= 1.0 - on; worn_slope *= 1.0 - 0.8 * on;
-                                }
-                            }
                         }
                     }
                 }

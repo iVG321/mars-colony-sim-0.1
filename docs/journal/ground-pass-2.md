@@ -56,3 +56,8 @@ Pictures side by side, before left: `docs/shots/ground-pass-2/look2-*.jpg`.
    rough bare rock with a step, and throws a shadow away from the sun. The level wanders, so one crack is full here, half full there. No crack is painted any more. The haul road changed with
    it, for the better: its slabs have height and shade now, and the footpaths' patches a clean edge. Levers: `bedrock` in `data/stones.json` (`sand`, `high_m`), `crust_sand`, `crust_high_m` in
    `data/marks.json`.
+3. **Bedrock** no longer reads as concrete: cracks a hairline here and a hand wide there, whole slabs under or half under the dust, ledges flaked off their tops, chips along the broken edges, a
+   tone close to the ground around it. Loose slab meshes on the flat rock were tried: they look like tiles somebody laid there, so there are none (`flat` 0).
+4. **The knob** has a real broken outline: a fifth size of loose stone, `slabs` in `data/stones.json` (`Stones.Slab`, `LooseStones.Slab`, `slab.gdshader`), lies only on open bedrock where it is
+   steep, nearly level and all the same way round, so a slope breaks into ledges with real sides and the sun's own shadows. Height, walking and building know nothing of it. 19 triangles
+   a slab. (In the shadow pass `VIEW_MATRIX` is the sun's: the slabs shrink by the distance to `MAIN_CAM_INV_VIEW_MATRIX`.)
