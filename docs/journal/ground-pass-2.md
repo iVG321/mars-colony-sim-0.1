@@ -83,3 +83,15 @@ Checked (25 Dec): `tools/gate.ps1` passes, both starts reach sol 300 with 0 deat
   (`bedrock.seen_m_a_pixel` in `data/stones.json`); only rock pixels pay. Close up nothing changed. Roads and paths keep the old fade: their rock is in the plain's shader.
 - **Rock in roads and paths** stands higher (`crust_high_m` 0.03 to 0.05 m, a look only): shaded breaks and ledges, clean edges, no pixel steps.
 - Pictures, before left: `docs/shots/ground-pass-2/cheap-*.jpg`.
+
+Frame times, `dev_1000crew` save (1,000 people), 1920x1080, nothing else running, main 1f4f10e and this branch (4cd05c6) run in turn twice, middles in ms (the
+same camera on both):
+
+| camera | main | this branch before (c484e25) | this branch now |
+|---|---|---|---|
+| 150 m | 8.04 / 8.10 | 8.3 | 7.78 / 7.76 |
+| 500 m | 8.13 / 8.14 | 8.5 | 7.64 / 7.65 |
+| 1,200 m | 9.76 / 9.77 | 10.90 | 9.64 / 9.62 |
+
+Known: rock in roads and paths still loses its shade from the middle zoom on (25 m: fine; 60 m: a pale strip a few pixels wide).
+Checked: `tools/gate.ps1` on 4cd05c6 passes, both starts reach sol 300 with 0 deaths, build and save check fine. There is no separate core suite in this repo; the gate is the check.
