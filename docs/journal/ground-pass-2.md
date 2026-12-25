@@ -69,3 +69,6 @@ Pictures side by side, before left: `docs/shots/ground-pass-2/look2-*.jpg`.
    shadow read in `grit()`, `reach_m`.
 
 The numbers in the first part of this file (reaches, `tone`, `broad`, `grime`, triangle counts, "no boxwork") are the first pass's; `data/stones.json` is what counts.
+
+Checked (25 Dec): `tools/gate.ps1` passes, both starts reach sol 300 with 0 deaths, build and save check fine; `dev_1000crew` opens and draws, no shader errors. When a picture run quits early
+`Models.BakeLight` can still crash on the way out: older code, seen on the first pass's build too.
