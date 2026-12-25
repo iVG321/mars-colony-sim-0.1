@@ -641,7 +641,7 @@ void fragment() {
         vec2 grain = vec2(mpos.x + mpos.z, mpos.y + mpos.z * 0.6);
         float feather = mix(0.55, noise(grain * vec2(9.0, 26.0) + noise(grain * 7.0) * 3.0), 1.0 - smoothstep(0.03, 0.12, mpp)) * 0.65 + noise(grain * 1.9 + 7.0) * 0.35;
         c *= 1.0 - 0.45 * smoothstep(0.0, 0.35, rime) * (1.0 - smoothstep(0.35, 0.8, rime));   // wet, right at its edge
-        c = mix(c, mix(vec3(0.36, 0.60, 0.80), vec3(0.72, 0.87, 0.97), smoothstep(0.15, 0.75, feather)), smoothstep(0.25, 0.8, rime) * 0.94);
+        c = mix(c, mix(vec3(0.24, 0.50, 0.76), vec3(0.58, 0.79, 0.95), smoothstep(0.15, 0.75, feather)), smoothstep(0.25, 0.8, rime) * 0.94);
         rough = mix(rough, 0.75, rime); metal *= 1.0 - rime; glass *= 1.0 - rime;
     }
 #endif
