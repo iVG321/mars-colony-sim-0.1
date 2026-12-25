@@ -76,7 +76,7 @@ public sealed partial class BuildingLayer : Node3D
         string? variant = null;
         if (def.Model is "wind_turbine" or "wind_spiral" && def.Parts.FirstOrDefault(p => p.Type == PartType.Generator) is { } g)
             variant = Models.Models.TurbineVariant(g.Get("rotor_radius_m", 10), g.Get("hub_height_m", 20));
-        if (def.Model == "suit_hall") variant = ((int)def.Special!.Need("suitports")).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (def.Model is "suit_hall" or "airlock" or "airlock_mars") variant = ((int)def.Special!.Need("suitports")).ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (def.Model is "habitat_inflatable" or "habitat_vault" or "habitat_gallery" or "habitat_complex" or "passage" or "passage_buried")
             variant = Models.Models.HomeVariant(def.Parts.FirstOrDefault(p => p.Type == PartType.Place)?.Get("seats", 0) ?? 0,
                 def.Parts.FirstOrDefault(p => p.Type == PartType.Shield)?.Get("cover_m", 0) ?? 0, def.BendOf != null ? def.Docks[1] : null, open);   // the habitats: the bunk grid and the section band from data
@@ -110,7 +110,7 @@ public sealed partial class BuildingLayer : Node3D
                 float wall = HeightOf(def.Model);
                 // a pressurised hull carries its number: 1 is the first of its kind that was built
                 var stencil = def.Pressurised && def.Special == null ? new Vector4((float)def.FootprintW / 2, (float)def.FootprintD / 2, Mathf.Min(wall * 0.45f, 1.5f), Mathf.Min(0.8f, wall * 0.26f)) : Vector4.Zero;
-                _kinds[key] = set = new KindSet { Kind = b.Kind, Model = model, Stencil = stencil, Sealed = LockLayer.Shut(def), Site = site };
+                _kinds[key] = set = new KindSet { Kind = b.Kind, Model = model, Stencil = stencil, Sealed = LockLayer.Sealed(def, model), Site = site };
                 if (def.IsHome && model.FloorY > 0) IndoorFloorY = model.FloorY;
                 if (model.Parts.Any(p => p.Room != null)) cutKinds.Add(b.Kind);
             }
@@ -613,7 +613,8 @@ public sealed partial class BuildingLayer : Node3D
         m.SetShaderParameter("room_fittings", look.CeilingFittings);
         m.SetShaderParameter("room_opens", new Vector2(look.OpenFrom, look.OpenAt));
         m.SetShaderParameter("room_turns", new Vector2(look.TurnsFrom, look.TurnsTo));
-        m.SetShaderParameter("room_sill", new Vector3(look.SillM + room.FloorUp, look.FrameM, look.TallM + room.FloorUp)); m.SetShaderParameter("room_floor", room.FloorUp);
+        m.SetShaderParameter("room_sill", new Vector3(look.SillM + room.FloorUp, look.FrameM, look.TallM + room.FloorUp)); m.SetShaderParameter("room_floor", room.FloorUp); m.SetShaderParameter("room_line", look.SillLineM);
+        m.SetShaderParameter("room_west", room.WestTop > 0 ? room.WestTop : look.SillM + room.FloorUp); m.SetShaderParameter("room_ways", (float)room.Ways); m.SetShaderParameter("room_neck", room.Neck);
         m.SetShaderParameter("room_dark", new Vector2(look.Daylight, look.Nightlight));
         m.SetShaderParameter("room_light", room.Light);
         m.SetShaderParameter("room_from", room.LightFrom);

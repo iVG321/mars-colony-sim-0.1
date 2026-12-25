@@ -194,7 +194,7 @@ public static partial class Models
         p.Layer = KitParts.Layers.Body;
         // under the soil a vault: its walls straight to over head height, a lining well below the crown
         bool deep = cover >= 4; float edge = deep ? SectionM(cover) + 0.35f : 2.0f, cap = deep ? edge + 1.3f : 3.0f + Mathf.Min(0.6f, Mathf.Min(w, d) * 0.03f);
-        CutOpen(p, new CutSpec(w / 2, d / 2, 0.66f, deep ? 1.9f : 1.7f, cap, Mathf.Min(2.4f, Mathf.Min(w, d) / 2), CutShape.Barrel) { AlongZ = d > w, Into = 0.62f, IntoTop = 0.5f, Soil = true, Toe = deep ? 1.4f : 0.8f, Deck = new Color(0.50f, 0.48f, 0.46f) },
+        CutOpen(p, new CutSpec(w / 2, d / 2, 0.66f, deep ? 1.9f : 1.7f, cap, Mathf.Min(2.4f, Mathf.Min(w, d) / 2), CutShape.Barrel) { AlongZ = d > w, Into = 0.62f, IntoTop = 0.5f, Soil = true, Bank = (x, z) => SoilHigh(w, d, cap, edge, deep ? 2.0f : 1.3f, x, z), Deck = new Color(0.50f, 0.48f, 0.46f) },
             (on, _) => BuriedDress(on, w - 1.24f, d - 1.24f, seats));
     }
 
@@ -329,10 +329,15 @@ public static partial class Models
                 if (View.Inside.Book.Rooms.Count == 0) { Rail(0.62f, 0.10f, 0.31f, ViewStyle.CrewWall(p.Accent)); Rail(0.16f, 0.14f, 0.44f, p.Accent, 0.02f); Rail(0.06f, 0.16f, 0.65f, ViewStyle.HullFrame); }
                 else
                 {
-                    // as low as the sill of the rooms it runs between; the rest of it goes with the tube
-                    Rail(0.22f, 0.10f, 0.11f, ViewStyle.CrewWall(p.Accent)); Rail(0.05f, 0.094f, 0.245f, ViewStyle.HullFrame, 0.01f);
+                    // as low as the cut walls of the rooms it runs between; the rest of its rail (0.68 m) goes with the tube
+                    const float full = 0.68f, cap = 0.04f, stripe = 0.16f, stripeY = 0.44f;
+                    float low = Mathf.Min(View.Inside.Book.SillM, full), wall = low - cap;
+                    bool striped = wall > stripeY + stripe / 2;
+                    Rail(wall, 0.10f, wall / 2, ViewStyle.CrewWall(p.Accent)); Rail(cap, 0.16f, low - cap / 2, ViewStyle.HullFrame);
+                    if (!striped) p.Layer = KitParts.Layers.Roof;
+                    Rail(stripe, 0.14f, stripeY, p.Accent, 0.02f);
                     p.Layer = KitParts.Layers.Roof;
-                    Rail(0.40f, 0.10f, 0.42f, ViewStyle.CrewWall(p.Accent)); Rail(0.16f, 0.14f, 0.44f, p.Accent, 0.02f); Rail(0.06f, 0.16f, 0.65f, ViewStyle.HullFrame);
+                    if (full - low > 0.005f) Rail(full - low, 0.16f, (full + low) / 2, ViewStyle.HullFrame);
                     p.Layer = KitParts.Layers.Body;
                 }
             }

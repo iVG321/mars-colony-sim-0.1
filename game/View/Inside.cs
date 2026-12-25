@@ -14,7 +14,9 @@ public sealed class Inside
     /// <summary>Reads the file once; version (--inside A) picks another of its versions than the file does, for pictures.</summary>
     public static void Open(string dataDir, string? version = null) => Book ??= new Inside(Path.Combine(dataDir, "inside.json"), version);
 
-    public readonly float RoofHidesM, CeilingFittings, OpenFrom, OpenAt, SillM, FrameM, TurnsFrom, TurnsTo, TallM, Bounce, Glow, Daylight, Nightlight, Crew;
+    public readonly float RoofHidesM, CeilingFittings, OpenFrom, OpenAt, SillM, SillLineM, FrameM, TurnsFrom, TurnsTo, TallM, Bounce, Glow, Daylight, Nightlight, Crew;
+    /// <summary>The channel the walls of a cut room stand in.</summary>
+    public readonly (float High, float Out, float Lip, float BoltEvery) Foot;
     public readonly Color Lamp;
     /// <summary>By lamp: over the table, over the couch, along the back wall.</summary>
     public readonly float[] Lamps;
@@ -37,7 +39,10 @@ public sealed class Inside
         RoofHidesM = F(v, "roof_hides_m");
         CeilingFittings = F(v, "ceiling_fittings");
         (OpenFrom, OpenAt) = (Mathf.Sin(Mathf.DegToRad(F(v, "open_from_deg"))), Mathf.Sin(Mathf.DegToRad(F(v, "open_at_deg"))));
-        SillM = F(root, "sill_m"); FrameM = F(root, "frame_m"); TallM = F(root, "tall_things_m");
+        SillM = F(root, "sill_m"); SillLineM = F(root, "sill_line_m");
+        var foot = Need(root, "foot");
+        Foot = (F(foot, "high_m"), F(foot, "out_m"), F(foot, "lip_m"), F(foot, "bolt_every_m"));
+        FrameM = F(root, "frame_m"); TallM = F(root, "tall_things_m");
         TurnsFrom = F(root, "wall_turns_from"); TurnsTo = F(root, "wall_turns_to");
         Bounce = F(root, "bounce"); Glow = F(root, "glow"); Daylight = F(root, "daylight"); Nightlight = F(root, "nightlight"); Crew = F(root, "crew");
         var lamps = Need(root, "lamps");

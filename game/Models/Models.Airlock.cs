@@ -34,14 +34,17 @@ public static partial class Models
     {
         p.Turn = w >= d ? Basis.Identity : new Basis(Vector3.Up, Mathf.Pi / 2);
         p.FloorY = LockFloorY;
+        int ports = p.Variant is { } n ? int.Parse(n, System.Globalization.CultureInfo.InvariantCulture) : 4;
         p.LockInside();
         p.Layer = KitParts.Layers.Body;
         p.LockSkid();
         if (p.Tier >= 2) p.Paving(Mathf.Max(w, d), Mathf.Min(w, d), rows: 2);
+        if (p.Look != null) p.Layer = KitParts.Layers.Roof;   // cut open with the roof off (Models.LockRoom.cs): the housing of its hatch goes with that wall
         p.LockHatch(p.Tier);
         // the suitports, their hanging suits and the pad are the view's (LockLayer): on the outer end, a suit on each free port
         p.Layer = KitParts.Layers.Roof;
         p.LockVessel(p.Tier);
+        LockOpen(p, ports);
         p.Layer = KitParts.Layers.Body;
         p.Turn = Basis.Identity;
     }
@@ -264,6 +267,14 @@ public static partial class Models
             var keep = Layer;
             Layer = Layers.Inside;
             float y = LockFloorY;
+            if (Look != null)
+            {
+                LockGoods(this);
+                Station(new Vector3(-0.42f, y, -0.25f), 180f); Station(new Vector3(-0.42f, y, 0.25f), 0f);
+                Floor = (new Vector3(-0.3f, y, 0f), 0.45f);
+                Layer = keep;
+                return;
+            }
             float halfEq = Mathf.Sqrt(LockR * LockR - (LockAxisY - y) * (LockAxisY - y)) - 0.08f;
             float halfCrew = Mathf.Sqrt(CrewR * CrewR - (CrewAxisY - y) * (CrewAxisY - y)) - 0.06f;
             var deck = FloorOf(Accent);

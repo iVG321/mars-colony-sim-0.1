@@ -67,6 +67,8 @@ public sealed partial class LockLayer : Node3D
 
     /// <summary>A small sealed vessel, shut whatever the roofs are: people wait for it in the room it docks on. A hall (data: waiting_room) is a room like any other.</summary>
     public static bool Shut(BuildingDef def) => def.Special is { Kind: "airlock" } sp && sp.Num.GetValueOrDefault("waiting_room") == 0;
+    /// <summary>Does it stay closed with the roofs off? Not if data/inside.json has its inside.</summary>
+    public static bool Sealed(BuildingDef def, Models.Model model) => Shut(def) && !model.Parts.Any(p => p.Room != null);
     const float PadW = 1f;   // the pad mesh is a metre wide, stretched to the lock's width per instance
 
     public LockLayer()
