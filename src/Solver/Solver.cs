@@ -210,8 +210,9 @@ public sealed class BandSolver
             double byRate = Math.Max(0, p.StoreOut[n] - drawn);
             double pool = Math.Max(0, p.Free[n] - _used[n]) + Math.Min(byLevel, byRate);
             // what a band above drew to the last drop leaves rounding behind, not a supply
-            double dust = Dust * (p.Free[n] + Math.Min(p.StoreOut[n], level * effOut));
-            if (pool >= ask - dust) continue;
+            double all = p.Free[n] + Math.Min(p.StoreOut[n], level * effOut), dust = Dust * all;
+            // and the grain the bands above took too much counts here too: all bands together get one, so a net never gives more than it has
+            if (pool >= ask - dust + Math.Max(0, _used[n] - all)) continue;
             if (pool <= dust) pool = 0;
 
             int k = _shortCount++;
