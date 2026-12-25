@@ -30,5 +30,5 @@ the save format stays as it was. Pictures: `docs/shots/ui-1-console`.
 
 ## Known
 
-- 1280x720 at 150 % is 853x480: the card leaves its picture out there and long names are cut (the hover has them).
+- A bigger interface scale is held back where the window is too small for it (`data/console.json` window.least, 1280x660): 1280x720 stays at 100 %, 1600x900 goes to 125 % at most. 1920x1080 takes 150 %.
 - The tech map has no key of its own on the console before a science lab stands: K, or a locked kind in Build.

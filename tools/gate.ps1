@@ -15,7 +15,7 @@ New-Item -ItemType Directory -Force $logs | Out-Null
 # What cannot move a run. A file not on this list means 300 sols: add a new view-only data file here. All of src/ is off it, the hints
 # too: the bot presses their buttons. So is data/hale.json: beside the words it has the numbers that pick the next goal.
 $everyday = '^(game|docs|art|reference|tools)/', '\.(md|bat)$',
-    '^data/(album|bags|camera|clock|evening|inside|lessons|lights|machines|marks|motions|room_opening|sounds|stones)\.json$'
+    '^data/(album|bags|camera|clock|console|evening|inside|lessons|lights|machines|marks|motions|room_opening|sounds|stones)\.json$'
 $solver = '^src/Solver/', '(^|/)SolverCheck[^/]*$'
 
 # The files changed since the branch left origin/main, committed or not. Throws when git cannot say.

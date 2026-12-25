@@ -1,6 +1,11 @@
 {
   "_about": "How the console is cut (view only: no rule reads this, nothing is saved). Ivo, 25 Dec 2026: one console, nothing in it moves when a value or an alarm changes. Heights and widths go by the size of the window in the interface's own pixels ([window, size] pairs, straight lines between them). Read by game/View/Console/ConsoleLook.cs. docs/journal/ui-1-console.md.",
 
+  "window": {
+    "least": [1280, 660],
+    "_least": "An interface scale above 100% is held back so the window keeps at least this much room in the interface's own pixels. Under it displays fell off the top strip and the cards cut their words."
+  },
+
   "strip": {
     "high": [[480, 44], [720, 48], [900, 54], [1080, 60]],
     "_high": "The top strip with its hazard trim, by the window's height.",
@@ -29,8 +34,8 @@
       { "value": 13, "label": 8, "unit": 9, "pad": 2, "speed": 20, "gap": 0, "part_units": false, "sky_stacked": true }
     ],
     "_looks": "From roomy to tight: the first that fits the window. part_units: kPa stands after each of the three gases, else after the last. sky_stacked: how long a storm or flare has left stands over its word instead of after it.",
-    "leave_out": ["temp", "industry", "spares", "battery", "crew", "food", "water"],
-    "_leave_out": "A window too narrow for the tightest look (a small one with the interface scaled up) goes without these, in this order. By the window's size only, never by a value. The weather is not in it: it always stands, with the temperature outside."
+    "leave_out": ["temp", "industry", "spares", "crew", "food", "water"],
+    "_leave_out": "A window too narrow for the tightest look (a small one with the interface scaled up) goes without these, in this order. By the window's size only, never by a value. The battery is never one of them, and neither is the weather: it always stands, with the temperature outside."
   },
 
   "weather": {
