@@ -16,6 +16,9 @@ public static class ConsoleLook
         return doc.RootElement.Clone();
     }
 
+    /// <summary>The smallest window, in the interface's own pixels, a bigger interface scale may leave.</summary>
+    public static readonly Vector2 LeastWindow = new(Root.GetProperty("window").GetProperty("least")[0].GetSingle(), Root.GetProperty("window").GetProperty("least")[1].GetSingle());
+
     static readonly Vector2[] _stripHigh = Points("strip", "high"), _haleWide = Points("hale", "wide"), _haleHigh = Points("hale", "high"), _deckHigh = Points("deck", "high");
     static Vector2[] Points(string part, string key) => Root.GetProperty(part).GetProperty(key).EnumerateArray().Select(p => new Vector2(p[0].GetSingle(), p[1].GetSingle())).ToArray();
 

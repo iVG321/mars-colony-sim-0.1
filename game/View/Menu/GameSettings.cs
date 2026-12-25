@@ -100,7 +100,7 @@ public static class GameSettings
 
     public static string WindowText => Window switch { WindowMode.Windowed => "Window", WindowMode.Maximized => "Maximized window", _ => "Fullscreen" };
     public static string SizeText => $"{Size.X} × {Size.Y}";
-    public static string ScaleText => string.Format(Inv, "{0:0}%", UiScale * 100);
+    public static string ScaleText => ShownScale < UiScale - 0.005f ? string.Format(Inv, "{0:0}% (this window fits {1:0}%)", UiScale * 100, ShownScale * 100) : string.Format(Inv, "{0:0}%", UiScale * 100);
     public static string VolumeText => Muted ? "off" : string.Format(Inv, "{0:0}%", Volume * 100);
 
     /// <summary>Run inside the Godot editor's Game tab: the editor owns the window's size and place (under its game bar).
@@ -134,7 +134,17 @@ public static class GameSettings
         }
     }
 
-    static void ApplyScale(Window root) => root.ContentScaleFactor = UiScale;
+    /// <summary>The scale in use: the player's, held back where the window is too small for the console at it (data/console.json "window").</summary>
+    public static float ShownScale { get; private set; } = 1f;
+    static bool _watching;
+    static void ApplyScale(Window root)
+    {
+        if (!_watching) { _watching = true; root.SizeChanged += () => ApplyScale(root); }
+        var least = ConsoleLook.LeastWindow;
+        float fits = Mathf.Max(1, Mathf.Min(root.Size.X / least.X, root.Size.Y / least.Y));   // never held under 100%
+        ShownScale = Mathf.Min(UiScale, fits);
+        root.ContentScaleFactor = ShownScale;
+    }
 
     static void Save()
     {

@@ -19,7 +19,7 @@ public static class Signs
     /// <summary>The sign in a square of <paramref name="px"/>, its top left corner at <paramref name="at"/>.</summary>
     public static void Draw(CanvasItem ci, string name, Vector2 at, float px, Color ink)
     {
-        int real = Mathf.RoundToInt(px * GameSettings.UiScale);
+        int real = Mathf.RoundToInt(px * GameSettings.ShownScale);
         if (!_made.TryGetValue((name, real), out var tex))
         {
             var img = new Image();
