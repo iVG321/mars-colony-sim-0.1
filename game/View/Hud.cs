@@ -6,7 +6,7 @@ namespace MarsColony.View;
 
 /// <summary>
 /// The screen: the mission control console carried over from the old game. Top: the strip of real amounts and forecast clocks with the speed
-/// keycaps. Bottom: the console (minimap, the selection card or the tabs, the hotkey grid). Top right: HALE-9's one card. Every word
+/// keycaps. Bottom: the console (minimap, the selection card or the tabs, the hotkey grid). Top right: HALE-9's corner. Every word
 /// comes from Advice, every number from a snapshot; this class only places them. It refreshes a few times a second, not per tick.
 /// </summary>
 public sealed partial class Hud : CanvasLayer
@@ -73,6 +73,7 @@ public sealed partial class Hud : CanvasLayer
         AddChild(_faces);
 
         _strip = new TopStrip();
+        _strip.RightTaken = HaleCard.WideFor(GetViewport().GetVisibleRect().Size);
         root.AddChild(_strip);
         root.AddChild(_perf);
         _perf.Position = new Vector2(12, StripBottomY + 8);
@@ -120,7 +121,8 @@ public sealed partial class Hud : CanvasLayer
         Tech.CloseWanted += () => KeyPressed?.Invoke("tech");
         Tech.Pressed += id => { KeyPressed?.Invoke("tech"); KeyPressed?.Invoke(id); };   // the map makes room: the kit is in the hand, or the route tool is up
         root.AddChild(Dismantle);
-        root.AddChild(Confirm);   // last: over everything
+        root.AddChild(Confirm);
+        root.AddChild(_strip.Tip);   // last: a hover card is over everything (Ivo, 25 Dec)
         GetViewport().SizeChanged += PlaceMore;
     }
 
@@ -128,9 +130,10 @@ public sealed partial class Hud : CanvasLayer
     {
         var view = GetViewport().GetVisibleRect().Size;
         _perf.Position = new Vector2(12, StripBottomY + 8);
-        // a tall window over the console's right end stands beside HALE-9's card, not on it
-        float free = view.Y - _deck.TotalH - 20 - (Hale.Position.Y + Hale.Size.Y);
-        float Right(Control w) => w.GetCombinedMinimumSize().Y > free ? -(Hale.Size.X + 24) : -14;
+        _strip.RightTaken = HaleCard.WideFor(view);
+        // a tall window over the console's right end stands beside HALE-9's corner, not on it
+        float free = view.Y - _deck.TotalH - 20 - Hale.Reach.Y;
+        float Right(Control w) => w.GetCombinedMinimumSize().Y > free ? -(Hale.Reach.X + 14) : -14;
         _more.OffsetRight = Right(_more);
         _more.OffsetBottom = -(_deck.TotalH + 10);
         _upgrades.OffsetRight = Right(_upgrades); _upgrades.OffsetBottom = -(_deck.TotalH + 10);
@@ -169,7 +172,7 @@ public sealed partial class Hud : CanvasLayer
         _strip.ShowCells(Deck.Strip(s, f, _data), alarms);
         _strip.ClockTip(Deck.ClockCell(s, _data, _pace, _night, _held));
         Evening.Refresh(s, _data, voice, EveningCard.Is(Hale.Talk) && Visible, f != null);
-        Hale.Show(voice.Card, needs, Evening.Now ?? Lesson.Now, _data, StripBottomY, DeckTopY);
+        Hale.Show(voice.Card, needs, Evening.Now ?? Lesson.Now, _data, DeckTopY);
         Lesson.Visible = Hale.Talk != null && !EveningCard.Is(Hale.Talk);
         _deck.Body.Chips(Deck.GoalsLine(s), Deck.LabLine(s, _data));
         Tech.Refresh(s, f, _data);
@@ -256,7 +259,7 @@ public sealed partial class Hud : CanvasLayer
             : sel.Site is { } os ? $"{os.Label} still selected. Click here for its card, Esc clears."
             : "The lander still selected. Click here for its card, Esc clears.";
         var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s, voice.Card.Press) : new List<BuildChip>();
-        if (sel.None || tabOver) _deck.Body.ShowNothing(Tab == "log" ? Deck.Log(s, PhotoOf, PrintCount) : Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s, _data, voice.Goals, voice.Card.GoalId) : Array.Empty<DeckColumn>(), chips,
+        if (sel.None || tabOver) _deck.Body.ShowNothing(Tab == "log" ? Deck.Log(s, PhotoOf, PrintCount) : Deck.Colony(s, f, _data), Tab == "goals" ? Deck.Goals(s, _data, voice.Goals, voice.Card.GoalId) : Array.Empty<DeckColumn>(), chips,
             Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
             chips.FirstOrDefault(c => c.Kind == placing) is { } pc ? new PlacingNow(pc, placeWords ?? "", placeFits) : null,
             Tab == "jobs" ? JobRows(s, jobsLit) : Array.Empty<JobRow>(),

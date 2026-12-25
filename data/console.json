@@ -1,0 +1,50 @@
+{
+  "_about": "How the console is cut (view only: no rule reads this, nothing is saved). Ivo, 25 Dec 2026: one console, nothing in it moves when a value or an alarm changes. Heights and widths go by the size of the window in the interface's own pixels ([window, size] pairs, straight lines between them). Read by game/View/Console/ConsoleLook.cs. docs/journal/ui-1-console.md.",
+
+  "strip": {
+    "high": [[480, 44], [720, 48], [900, 54], [1080, 60]],
+    "_high": "The top strip with its hazard trim, by the window's height.",
+    "cells": {
+      "clock":    { "widest": "Sol 888", "unit": "88:88" },
+      "power":    { "widest": "+888.8", "unit": "kW" },
+      "battery":  { "widest": "100", "unit": "%" },
+      "o2":       { "widest": "88.8", "unit": "kPa" },
+      "co2":      { "widest": "8.88", "unit": "kPa" },
+      "n2":       { "widest": "88.8", "unit": "kPa" },
+      "water":    { "widest": "88,888", "unit": "kg" },
+      "food":     { "widest": "88,888", "unit": "kg" },
+      "industry": { "widest": "88,888", "unit": "kg" },
+      "spares":   { "widest": "8,888", "unit": "kg" },
+      "crew":     { "widest": "8,888", "unit": "" },
+      "temp":     { "widest": "−88", "unit": "°C" },
+      "sun":      { "widest": "Night", "unit": "W/m²" }
+    },
+    "_cells": "Each display is made for its widest reading and keeps that width; a longer one is set in smaller letters.",
+    "looks": [
+      { "value": 20, "label": 11, "unit": 13, "pad": 9, "speed": 38, "gap": 1, "part_units": true },
+      { "value": 17, "label": 10, "unit": 12, "pad": 7, "speed": 36, "gap": 1, "part_units": true },
+      { "value": 16, "label": 10, "unit": 11, "pad": 5, "speed": 32, "gap": 0, "part_units": true },
+      { "value": 15, "label": 9, "unit": 10, "pad": 5, "speed": 28, "gap": 0, "part_units": false },
+      { "value": 14, "label": 9, "unit": 9, "pad": 3, "speed": 26, "gap": 0, "part_units": false },
+      { "value": 13, "label": 8, "unit": 9, "pad": 2, "speed": 24, "gap": 0, "part_units": false }
+    ],
+    "_looks": "From roomy to tight: the first that fits the window. part_units: kPa stands after each of the three gases, else after the last.",
+    "leave_out": ["sun", "temp", "industry", "spares", "battery", "crew"],
+    "_leave_out": "A window too narrow for the tightest look (a small one with the interface scaled up) goes without these, in this order. By the window's size only, never by a value."
+  },
+
+  "hale": {
+    "wide": [[850, 236], [1280, 300], [1600, 342], [1920, 396]],
+    "high": [[480, 146], [720, 156], [900, 172], [1080, 190]],
+    "_about": "HALE-9's corner: as wide and as high as this; a long word of his (a lesson, the evening report, his list) grows it downward."
+  },
+
+  "deck": {
+    "high": [[480, 138], [720, 152], [900, 168], [1080, 187]],
+    "_high": "The bottom strip, one height for every tab, by the window's height. What is longer scrolls."
+  },
+
+  "search": {
+    "solar_tile": "panel solar electricity energy power sun"
+  }
+}

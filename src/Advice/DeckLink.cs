@@ -3,7 +3,7 @@ using MarsColony.Snapshot;
 
 namespace MarsColony.Advice;
 
-/// <summary>The line to Earth in words (Sim/Comms.cs): one number (gigabytes a sol) in the strip, one column on a dish's card, one row on the Earth tab,
+/// <summary>The line to Earth in words (Sim/Comms.cs): one row on the Colony tab, one column on a dish's card, one row on the Earth tab,
 /// and HALE-9's rows: the Sun in the way weeks ahead, the line down and what to do, results or calls that wait for a better dish.</summary>
 public static partial class Deck
 {
@@ -15,20 +15,7 @@ public static partial class Deck
 
     static string SunDays(ColonySnapshot s, LinkSnap l) => $"sol {SolDay(s, l.SunFromSol)} to {SolDay(s, l.SunToSol)}";
 
-    /// <summary>The strip's cell: what the dishes that hear Earth send in a sol, and the one thing to know about it. Null with no line in the data.</summary>
-    static StripCell? LinkCell(ColonySnapshot s)
-    {
-        if (s.Link is not { } l) return null;
-        var (aux, tone) = l.SunBetween ? ($"Sun in the way till sol {SolDay(s, l.SunToSol)}", Tone.Notice)
-            : l.Down ? ("no line to Earth", Tone.Warning)
-            : l.GbSol < 0.05 ? ("listening only", Tone.Notice)
-            : l.SunFromSol - s.Sol <= l.SunWarnSols ? (string.Format(Inv, "silent in {0}", Sols(l.SunFromSol - s.Sol)), l.SunFromSol - s.Sol <= l.SunLoudSols ? Tone.Warning : Tone.Notice)
-            : l.Results.Count > 0 ? ($"{Plural(l.Results.Count, "result")} going home", Tone.Calm)
-            : (string.Format(Inv, "calls home {0:0}%", l.CallsShare * 100), Tone.Calm);
-        return new StripCell("link", "EARTH LINK", l.Down ? "0" : Gb(l.GbSol), "GB a sol", "", "", aux, tone, LinkRows(s, l));
-    }
-
-    /// <summary>The line's numbers, one a row: the dish card's column, and the hover of the strip cell and of the Earth tab's row.</summary>
+    /// <summary>The line's numbers, one a row: the dish card's column, and the hover of the Colony tab's and the Earth tab's row.</summary>
     static List<DeckRow> LinkRows(ColonySnapshot s, LinkSnap l)
     {
         var rows = new List<DeckRow>

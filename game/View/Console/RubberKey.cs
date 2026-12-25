@@ -67,6 +67,28 @@ public sealed partial class RubberKey : Button
     public float Glow => Burn * (1 + 0.55f * _flash);
     public Color GlowInk => Burning;
     public event Action? GlowChanged;
+    /// <summary>The keyboard's key for it, small and amber in the corner.</summary>
+    public string Letter { get => _letter; set { if (_letter == value) return; _letter = value; QueueRedraw(); } }
+    string _letter = "";
+    /// <summary>Both lines of a two-line word in one size (a key of the pad: "SWITCH / OFF").</summary>
+    public bool Even { get; set; }
+    /// <summary>The lamp burns with the key up: the one thing to press now, or something that is on.</summary>
+    public bool Lit
+    {
+        get => _lit;
+        set
+        {
+            if (_lit == value) return;
+            _lit = value;
+            if (!IsVisibleInTree()) { if (!_down) { _lamp.Snap(value ? 1 : 0); _warm = 0; QueueRedraw(); GlowChanged?.Invoke(); } }
+            else if (!_down) Wake(ref _lamp, value ? 1 : 0, value ? SwellS * 2 : CoolS);
+        }
+    }
+    bool _lit;
+    /// <summary>A card on the key: a picture at the left, the name on up to two lines beside it, its state under that.</summary>
+    public sealed record Face(Texture2D? Picture, string State, Color StateInk, bool Locked);
+    public Face? Card { get => _card; set { if (_card == value) return; _card = value; QueueRedraw(); } }
+    Face? _card;
 
     Glide _sink, _lamp, _hover;
     float _warm;               // how red the bulb goes as it dims: eased in and out, a key caught halfway keeps its colour
@@ -127,7 +149,7 @@ public sealed partial class RubberKey : Button
     {
         _down = false; _spark = 0;
         Wake(ref _sink, 0, UpS);
-        Wake(ref _lamp, 0, CoolS);
+        Wake(ref _lamp, _lit ? 1 : 0, CoolS);
     }
 
     void Thunk(float gain) => SoundDesk.Current?.Ui(Heavy ? "key_heavy" : "key_light", gain);
@@ -148,7 +170,7 @@ public sealed partial class RubberKey : Button
         if (falling && !_sink.Moving) _spark = 1;              // locked
         _flash += (_spark - _flash) * (1 - Mathf.Exp(-dt / FlashInS));
         _spark *= Mathf.Exp(-dt / FlashOutS);
-        _warm = Mathf.MoveToward(_warm, _down ? 0 : 0.45f, dt / 0.15f);
+        _warm = Mathf.MoveToward(_warm, _down || _lit ? 0 : 0.45f, dt / 0.15f);
         if (_spark < 0.004f && _flash < 0.004f) _spark = _flash = 0;
         if (_down && !Latches && !_sink.Moving && !IsPressed()) Up();
         QueueRedraw();
@@ -200,6 +222,13 @@ public sealed partial class RubberKey : Button
         float on = Mathf.Min(1, burn);
         if (PrintWord && Print is { } all) rest = all.Lerp(Colors.White, 0.25f * h);
         if (Disabled) rest = rest with { A = 0.45f };
+        if (_card is { } card) { DrawCard(card, pad, down - 1, rest.Lerp(lit, on)); return; }
+        if (_letter.Length > 0)
+        {
+            int px = Math.Max(9, FontPx - 2);
+            MetalPaint.Text(this, MetalPaint.Bold, new Vector2(pad.End.X - 5 - MetalPaint.Width(MetalPaint.Bold, _letter, px), pad.Position.Y + px + 1), _letter, px, MetalPaint.Amber with { A = Disabled ? 0.35f : 0.9f });
+            mid += Mathf.Round(Mathf.Min(px * 0.55f, well.Size.Y * 0.14f));
+        }
         float x = Mathf.Round((well.Size.X - Inner) / 2);
         if (HasSign)
         {
@@ -209,9 +238,10 @@ public sealed partial class RubberKey : Button
         if (Under != null)
         {
             // two lines, in the middle, cut to the pad if they must be
-            float most = well.Size.X - 12, first = mid - 1, second = mid + FontPx + 0.5f;
+            float most = well.Size.X - (Even ? 8 : 12), first = mid - 1, second = mid + FontPx + 0.5f;
+            int px2 = Even ? FontPx : FontPx - 1;
             if (s is 0 or 1) (first, second) = (Mathf.Round(first), Mathf.Round(second));
-            foreach (var (text, size, y, ink) in new[] { (Word, FontPx, first, rest), (Under, FontPx - 1, second, Print ?? rest) })
+            foreach (var (text, size, y, ink) in new[] { (Word, FontPx, first, rest), (Under, px2, second, Print ?? rest) })
             {
                 string t = MetalPaint.Fit(MetalPaint.Bold, text, size, most);
                 MetalPaint.Text(this, MetalPaint.Bold, new Vector2(Mathf.Round((well.Size.X - MetalPaint.Width(MetalPaint.Bold, t, size)) / 2), y), t, size, ink.Lerp(lit, on));
@@ -224,6 +254,21 @@ public sealed partial class RubberKey : Button
         if (Count != null)
             MetalPaint.Text(this, MetalPaint.Bold, new Vector2(after + Space + 2, line), Count, FontPx, (Print is { } q ? Count == "0" ? q.Lerp(new Color(0.4f, 0.4f, 0.4f), 0.4f) : q : rest).Lerp(lit, on));
         float SignTop(float m) => s is 0 or 1 ? Mathf.Round(m - SignPx / 2) : m - SignPx / 2;
+    }
+
+    void DrawCard(Face card, Rect2 pad, float down, Color ink)
+    {
+        float edge = Mathf.Round(Mathf.Clamp(pad.Size.Y * 0.09f, 4, 8)), pic = pad.Size.Y - 2 * edge;
+        var well = new Rect2(new Vector2(pad.Position.X + edge, pad.Position.Y + edge).Round(), new Vector2(pic, pic).Round());
+        DrawRect(well.Grow(1), new Color(0, 0, 0, 0.55f));
+        if (card.Picture is { } tex) DrawTextureRect(tex, well, false, card.Locked ? new Color(0.5f, 0.5f, 0.55f, 0.7f) : Colors.White);
+        float x = well.End.X + 9, room = pad.End.X - x - 6;
+        int name = MetalPaint.Wrap(MetalPaint.Bold, Word, FontPx, room, 9).Count > 2 ? FontPx - 1 : FontPx, small = FontPx - 1;
+        var lines = MetalPaint.Wrap(MetalPaint.Bold, Word, name, room, 2);
+        float pitch = name + 3, high = lines.Count * pitch + small + 1, y = Mathf.Round(pad.Position.Y + (pad.Size.Y - high) / 2 + name - 1);
+        foreach (var line in lines) { MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, y), line, name, card.Locked ? ink with { A = 0.6f } : ink); y += pitch; }
+        if (card.Locked) { MetalPaint.Padlock(this, new Vector2(x + 4, y - 5), card.StateInk); x += 13; room -= 13; }
+        MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, y), MetalPaint.Fit(MetalPaint.Bold, card.State, small, room), small, card.StateInk);
     }
 }
 

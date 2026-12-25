@@ -63,12 +63,19 @@ public sealed record Need(string Title, string Detail, Tone Tone, string Cell, s
     public string Key { get; init; } = "";
 }
 
-/// <summary>One top strip cell: a small-caps label, the amount and its unit, an optional second amount, and the forecast words beside it.</summary>
-public sealed record StripCell(string Id, string Label, string Value, string Unit, string Value2, string Unit2, string Aux, Tone AuxTone, IReadOnlyList<DeckRow> Tip)
+/// <summary>One top strip cell: a small-caps label, the amount and its unit, and its hover: a row a line.</summary>
+public sealed record StripCell(string Id, string Label, string Value, string Unit, IReadOnlyList<DeckRow> Tip)
 {
     /// <summary>A plain sentence under the hover's rows.</summary>
     public DeckRow? Note { get; init; }
+    /// <summary>The label is news (a storm over the sun display), not a name.</summary>
+    public bool LabelLit { get; init; }
+    /// <summary>Several amounts side by side in one display (cabin air: O₂, CO₂, N₂). A need that names one of them lights that one.</summary>
+    public IReadOnlyList<StripPart> Parts { get; init; } = Array.Empty<StripPart>();
 }
+
+/// <summary>One of the amounts of a cell that shows several.</summary>
+public sealed record StripPart(string Id, string Sign, string Value, string Unit);
 
 /// <summary>
 /// The words of the console (the mission control HUD): read from a snapshot and the forecast, never from anything that writes.
@@ -108,8 +115,10 @@ public static partial class Deck
         var rows = new List<DeckRow> { new("Runs now at", pace > 0 ? string.Format(Inv, "{0:0.#}×", pace) : "stopped") };
         if (c.NightTimes > 1) rows.Add(new DeckRow($"{Cards.Clock(c.NightFromH)} to {Cards.Clock(c.NightToH)}", held ? "off since the alarm" : string.Format(Inv, "{0:0.#}× your speed", c.NightTimes), night > 1 ? Tone.Good : Tone.Calm));
         rows.Add(new DeckRow("A sol at 1×", string.Format(Inv, "{0:0} minutes", c.SolRealS(s.SolS) / 60)));
-        return new StripCell("clock", "CLOCK", "", "", "", "", "", Tone.Calm, rows);
+        return new StripCell("clock", "CLOCK", "", "", rows);
     }
+
+    static readonly string[] StripOrder = { "power", "battery", "air", "water", "food", "industry", "spares", "crew", "temp", "sun" };
 
     public static IReadOnlyList<StripCell> Strip(ColonySnapshot s, ForecastSnapshot? f, GameData data)
     {
@@ -117,14 +126,13 @@ public static partial class Deck
         var st = Stores(s);
         // the cells' resources and words come from data/resources.json ("cell", "name", "store")
         var water = InCell(s, "water"); var food = InCell(s, "food"); var spares = InCell(s, "spares"); var industry = InCell(s, "industry");
-        string Clock(double? sols, string what) => f == null ? "" : sols is { } v ? string.Format(Inv, "{0} in {1}", what, Sols(v)) : string.Format(Inv, "> {0:0} sols", f.HorizonSols);
         // a clock far ahead is a plan, not an alarm (a far one at Warning read as "ALERT" from sol 0)
         Tone ClockTone(double? sols) => f == null ? Tone.Calm : sols != null ? (Tone)Math.Min((int)Tone.Warning, (int)LeadTone(sols, data)) : Tone.Good;
 
         // what somebody goes without counts as used: with buildings dark the grid balances, and that is no "0.0 spare"
         double lack = PowerLackW(s), net = s.GenerationW - s.LoadW - lack;
         bool shortNow = ShortNow(s, data);
-        cells.Add(new StripCell("power", "POWER", Signed(net / 1000, "0.0"), "kW", "", "", shortNow ? "short" : net >= 0 ? "spare" : "from battery", net >= 0 ? Tone.Calm : Tone.Warning, new[]
+        cells.Add(new StripCell("power", "POWER", Signed(net / 1000, "0.0"), "kW", new[]
         {
             new DeckRow("Generating", Kw(s.GenerationW)),
             new DeckRow("Using", Kw(s.LoadW)),
@@ -133,30 +141,31 @@ public static partial class Deck
         }));
 
         double kwh = s.BatteryFrac * s.BatteryCapacityJ / 3.6e6, capKwh = s.BatteryCapacityJ / 3.6e6;
-        string batAux = f == null ? "" : f.BatteryEmptySols is { } be ? InStorm(s, f, be) != null ? $"storm empties it sol {SolDay(s, f.StartSol + be)}" : $"empty in {Sols(be)}" : f.NightMinBatteryFrac is { } night and < 0.995 ? string.Format(Inv, "{0:0}% by dawn", night * 100) : "";
-        cells.Add(new StripCell("battery", "BATTERY", capKwh > 0 ? string.Format(Inv, "{0:0}%", s.BatteryFrac * 100) : "–", "", "", "", batAux,
-            f?.BatteryEmptySols != null ? Tone.Warning : Tone.Calm, new[]
+        cells.Add(new StripCell("battery", "BATTERY", capKwh > 0 ? string.Format(Inv, "{0:0}%", s.BatteryFrac * 100) : "–", "", new[]
             {
                 new DeckRow("Holds", string.Format(Inv, "{0:0.0} of {1:0.0} kWh", kwh, capKwh)),
                 new DeckRow("Forecast lowest", f == null ? "running…" : string.Format(Inv, "{0:0}%", f.BatteryMinFrac * 100)),
-                new DeckRow("Forecast empty", f == null ? "running…" : f.BatteryEmptySols is { } e ? $"in {Sols(e)}" : $"not within {f.HorizonSols:0} sols", ClockTone(f?.BatteryEmptySols)),
+                new DeckRow("Forecast empty", f == null ? "running…" : f.BatteryEmptySols is { } e ? $"in {Sols(e)}" : $"not within {f.HorizonSols:0} sols", ClockTone(f?.BatteryEmptySols), f?.BatteryEmptySols is { } be && InStorm(s, f, be) != null ? "The storm empties it" : ""),
+                new DeckRow("By dawn", f?.NightMinBatteryFrac is { } night ? string.Format(Inv, "{0:0}%", night * 100) : f == null ? "running…" : "–"),
             }));
 
         var (o2, co2, total, rooms) = Air(s);
-        bool airO2 = f?.AirCell != "co2", airCo2 = f?.AirCell == "co2";   // the clock sits on the cell that tripped it
-        string airAux = airO2 ? Clock(f?.AirSols, "out") : "";
-        cells.Add(new StripCell("o2", Up(InCell(s, "o2"), 0, "CABIN O₂"), o2 is { } a ? Num(a, "0.0") : "–", "kPa", "", "", airAux, airO2 ? ClockTone(f?.AirSols) : Tone.Calm, new List<DeckRow>
+        double? n2 = null;
+        foreach (var a in s.Air) if (a.VolumeM3 > 0 && (n2 == null || a.N2Kpa < n2)) n2 = a.N2Kpa;
+        bool airCo2 = f?.AirCell == "co2";
+        cells.Add(new StripCell("air", "CABIN AIR", "", "kPa", new List<DeckRow>
         {
             new DeckRow("Lowest room O₂", o2 is { } lo ? string.Format(Inv, "{0:0.0} kPa", lo) : "no rooms"),
+            new DeckRow("Highest room CO₂", co2 is { } hi ? string.Format(Inv, "{0:0.00} kPa", hi) : "no rooms"),
+            new DeckRow("Lowest room N₂", n2 is { } nl ? string.Format(Inv, "{0:0.0} kPa", nl) : "no rooms"),
             new DeckRow("Cabin pressure", total is { } p ? string.Format(Inv, "{0:0.0} kPa", p) : "–"),
             new DeckRow("Pressurised rooms", rooms.ToString(Inv)),
-            new DeckRow("Air clock", f == null ? "running…" : airO2 && f.AirSols is { } av ? $"{Sols(av)}: {f.AirWhat}" : $"clear for {f.HorizonSols:0} sols", airO2 ? ClockTone(f?.AirSols) : Tone.Calm),
-        }.Concat(O2Rows(s, f, st)).Concat(ToppedUpRows(s, f, data)).ToList()) { Note = O2Note(s, f, st) });
-        cells.Add(new StripCell("co2", Up(InCell(s, "co2"), 0, "CABIN CO₂"), co2 is { } c ? Num(c, "0.00") : "–", "kPa", "", "", airCo2 ? Clock(f?.AirSols, "over the line") : "", airCo2 ? ClockTone(f?.AirSols) : Tone.Calm, new[]
+            new DeckRow(airCo2 ? "CO₂ clock" : "Air clock", f == null ? "running…" : f.AirSols is { } av ? $"{Sols(av)}: {f.AirWhat}" : $"clear for {f.HorizonSols:0} sols", ClockTone(f?.AirSols)),
+        }.Concat(O2Rows(s, f, st)).Concat(ToppedUpRows(s, f, data)).ToList())
         {
-            new DeckRow("Highest room CO₂", co2 is { } hi ? string.Format(Inv, "{0:0.00} kPa", hi) : "no rooms"),
-            new DeckRow("CO₂ clock", f == null ? "running…" : airCo2 && f.AirSols is { } cv ? $"{Sols(cv)}: {f.AirWhat}" : $"clear for {f.HorizonSols:0} sols", airCo2 ? ClockTone(f?.AirSols) : Tone.Calm),
-        }));
+            Note = O2Note(s, f, st),
+            Parts = new StripPart[] { new("o2", "O₂", o2 is { } a2 ? Num(a2, "0.0") : "–", "kPa"), new("co2", "CO₂", co2 is { } c2 ? Num(c2, "0.00") : "–", "kPa"), new("n2", "N₂", n2 is { } n3 ? Num(n3, "0.0") : "–", "kPa") },
+        });
 
         // every room's own temperature: the coldest in the cell, all of them in its tip (never an average)
         if (s.Volumes.Count > 0)
@@ -165,22 +174,18 @@ public static partial class Deck
             var shut = s.Buildings.Where(b => b.ShutDown || (b.Beds > 0 && b.BedsTaken == 0)).Select(b => b.Id).ToHashSet();
             var cold = s.Volumes.Where(v => !shut.Contains(v.BuildingId)).DefaultIfEmpty(s.Volumes[0]).MinBy(v => v.TempK)!;
             var hot = s.Volumes.MaxBy(v => v.TempK)!;
-            string tempAux = f?.TempSols is { } ts ? (ts < 0.05 ? "harm now" : $"harm in {Sols(ts)}") : cold.Name;
             var tip = new List<DeckRow> { new("Outside air", Cdeg(s.OutsideK)) };
+            if (f?.TempSols is { } ts) tip.Insert(0, new DeckRow("Cold or heat harms somebody", ts < 0.05 ? "now" : $"in {Sols(ts)}", Tone.Warning));
             foreach (var v in s.Volumes.OrderBy(v => v.TempK).Take(8)) tip.Add(new DeckRow(v.Name + (s.Volumes.Count(x => x.Name == v.Name) > 1 ? $" ({v.Site})" : ""), Cdeg(v.TempK), TempTone(v.TempK, null)));
             if (s.Volumes.Count > 8) tip.Add(new DeckRow($"… and {s.Volumes.Count - 8} more rooms; hottest {hot.Name}", Cdeg(hot.TempK), TempTone(hot.TempK, null)));
             if (f != null) tip.Add(new DeckRow("Forecast homes", double.IsNaN(f.MinHomeK) ? "–" : $"{Cdeg(f.MinHomeK)} to {Cdeg(f.MaxHomeK)}", f.TempSols != null ? Tone.Warning : Tone.Calm));
-            cells.Add(new StripCell("temp", "COLDEST ROOM", Num(cold.TempK - 273.15, "0"), "°C", "", "",
-                tempAux, f?.TempSols != null ? Tone.Warning : Tone.Calm, tip));
+            cells.Add(new StripCell("temp", "COLDEST ROOM", Num(cold.TempK - 273.15, "0"), "°C", tip));
         }
         if (s.SparesPerRepairKg > 0)
         {
             int repairs = (int)Math.Floor(s.SparesKg / s.SparesPerRepairKg + 1e-9);
             double? outAt = f?.SparesOutAtRateSols;
-            string spAux = f?.BreakSols is { } bs ? $"break in {Sols(bs)}" : s.PartsBroken > 0 ? $"{s.PartsBroken} broken"
-                : f == null ? Plural(repairs, "repair") : outAt is { } oa ? (f.SparesOutSols != null ? $"out in {Sols(oa)}" : string.Format(Inv, "lasts {0:0} sols", oa)) : f.SparesGrowing ? "never out" : $"holds {f.HorizonSols:0} sols";
-            cells.Add(new StripCell("spares", Up(spares, 0, "SPARES"), Num(s.SparesKg, "0"), "kg", "", "", spAux,
-                s.PartsBroken > 0 ? Tone.Warning : f?.BreakSols is { } fb ? ClockTone(fb) : repairs == 0 ? Tone.Notice : Tone.Calm,
+            cells.Add(new StripCell("spares", "SPARES", Num(s.SparesKg, "#,0"), "kg",
                 [
                     new DeckRow($"{NameOf(spares, 0)} on the pads", st.GetValueOrDefault("spares") is { Capacity: > 0 } shelf ? string.Format(Inv, "{0:0} of {1:0} kg", s.SparesKg, shelf.Capacity) : string.Format(Inv, "{0:0} kg", s.SparesKg)),
                     .. FlowRows(f, "spares", "Used"),
@@ -199,13 +204,10 @@ public static partial class Deck
                 ]));
         }
 
+        StripCell? steel = null;
         if (IndustryRows(s, st) is { Count: > 0 } ind)
         {
-            // the chain's wall, if any: a heap or stack full, or the steel the workshop waits on
-            string indAux = ""; Tone indTone = Tone.Calm;
-            foreach (var l in s.Labels.Values.Where(l => l.Tip.Length > 0).OrderBy(l => l.Order))
-                if (st.TryGetValue(l.Id, out var full) && full.Capacity > 0 && full.Level >= full.Capacity * 0.995) { indAux = $"{l.Store} full"; indTone = Tone.Notice; break; }
-
+            // the rack in the cell; the rate, and the chain's wall if any (a heap or stack full), in its hover
             StoreSnap? stl = industry.Count > 0 ? st.GetValueOrDefault(industry[0].Id) : null;
             string made = industry.Count > 0 ? industry[0].Id : "";
             // steel being made this tick (kg a sol): the workshop takes it as it comes, so the rate says more than the rack
@@ -213,23 +215,16 @@ public static partial class Deck
             var tip = new List<DeckRow> { new($"{NameOf(industry, 0)} being made now", string.Format(Inv, "{0:0.0} kg a sol", steelKgSol), steelKgSol > 0 ? Tone.Good : Tone.Calm,
                 $"What the plants made this tick, as a sol's worth") };
             tip.AddRange(ind);
-            cells.Add(new StripCell("industry", Up(industry, 0, "INDUSTRY"), Num(steelKgSol, "0"), "kg a sol", "", "",
-                indAux.Length > 0 ? indAux : string.Format(Inv, "{0:0} kg in the racks", stl?.Level ?? 0), indTone, tip));
+            foreach (var l in s.Labels.Values.Where(l => l.Tip.Length > 0).OrderBy(l => l.Order))
+                if (st.TryGetValue(l.Id, out var full) && full.Capacity > 0 && full.Level >= full.Capacity * 0.995) { tip.Add(new DeckRow($"{Cap(l.Store)} full", "", Tone.Notice)); break; }
+            steel = new StripCell("industry", "STEEL", Num(stl?.Level ?? 0, "#,0"), "kg", tip);
         }
 
-        cells.Add(StoreCell(s, "water", Up(water, 0, "WATER"), water.Count > 0 ? st.GetValueOrDefault(water[0].Id) : null, water.Count > 1 ? st.GetValueOrDefault(water[1].Id) : null, NameOf(water, 1), Clock(f?.WaterSols, "dry"), ClockTone(f?.WaterSols), f, f?.WaterSols));
-        cells.Add(StoreCell(s, "food", Up(food, 0, "FOOD"), food.Count > 0 ? st.GetValueOrDefault(food[0].Id) : null, null, "", Clock(f?.FoodSols, "gone"), ClockTone(f?.FoodSols), f, f?.FoodSols));
-
-        if (QuietCell(s) is { } quiet) cells.Add(quiet);
+        cells.Add(StoreCell(s, "water", "WATER", water.Count > 0 ? st.GetValueOrDefault(water[0].Id) : null, water.Count > 1 ? st.GetValueOrDefault(water[1].Id) : null, NameOf(water, 1), ClockTone(f?.WaterSols), f, f?.WaterSols));
+        cells.Add(StoreCell(s, "food", "FOOD", food.Count > 0 ? st.GetValueOrDefault(food[0].Id) : null, null, "", ClockTone(f?.FoodSols), f, f?.FoodSols));
 
         var crew = s.Crew;
-        // deaths far off read as how long everyone is safe for (the tip still counts them); near, the count and when
-        double? deathAt = f is { DeathsAhead: > 0 } ? f.DeathSols ?? f.HorizonSols : null;
-        bool deathNear = deathAt is { } dn && Near(dn, data);
-        string crewAux = f == null ? "" : deathNear ? $"{(f.DeathsAhead == 1 ? "1 death" : "first death")} {DeathWhen(s, f)}"
-            : deathAt is { } df ? string.Format(Inv, "safe {0:0} sols", Math.Floor(df)) : "safe";
-        cells.Add(new StripCell("crew", "CREW", crew.Alive.ToString(Inv), crew.Dead > 0 ? "alive" : "", crew.Dead > 0 ? crew.Dead.ToString(Inv) : "", crew.Dead > 0 ? "dead" : "",
-            crewAux, f == null ? Tone.Calm : deathNear ? LeadTone(deathAt, data) : Tone.Good, new[]
+        cells.Add(new StripCell("crew", "CREW", crew.Alive.ToString("#,0", Inv), "", new[]
             {
                 new DeckRow("Alive", AliveWords(crew)),
                 new DeckRow("Dead", crew.Dead.ToString(Inv), crew.Dead > 0 ? Tone.Critical : Tone.Calm),
@@ -241,22 +236,17 @@ public static partial class Deck
             }));
 
         bool day = s.SunElevationDeg > 0;
-        var (stormAux, stormTone) = StormAux(s);
-        cells.Add(new StripCell("sun", "SUN", day ? Num(s.SunlightWm2, "0") : "Night", day ? "W/m²" : "", "", "", stormAux, stormTone, new[]
+        cells.Add(new StripCell("sun", SunHead(s) ?? "SUN", day ? Num(s.SunlightWm2, "0") : "Night", day ? "W/m²" : "", new[]
         {
             new DeckRow("Sunlight on flat ground", string.Format(Inv, "{0:0} W/m²", s.SunlightWm2)),
             new DeckRow("Sun elevation", string.Format(Inv, "{0:0.0}°", s.SunElevationDeg)),
-        }.Concat(StormTip(s, f)).ToList()));
-        if (LinkCell(s) is { } link) cells.Add(link);
-        cells.Add(new StripCell("forecast", "FORECAST", f == null ? "…" : f.HorizonSols.ToString("0", Inv), f == null ? "running" : "sols ahead", "", "", "", Tone.Calm, new[]
-        {
-            new DeckRow("The game played ahead on a copy, as things stand", ""),
-            new DeckRow("Looks ahead", f == null ? "running…" : $"{f.HorizonSols:0} sols"),
-        }));
-        return cells;
+        }.Concat(StormTip(s, f)).ToList()) { LabelLit = SunHead(s) != null });
+        // the player's order, the same at every size (Ivo, 25 Dec)
+        if (steel != null) cells.Add(steel);
+        return cells.OrderBy(x => Array.IndexOf(StripOrder, x.Id)).ToList();
     }
 
-    static StripCell StoreCell(ColonySnapshot s, string id, string label, StoreSnap? store, StoreSnap? second, string secondName, string aux, Tone auxTone, ForecastSnapshot? f, double? clock)
+    static StripCell StoreCell(ColonySnapshot s, string id, string label, StoreSnap? store, StoreSnap? second, string secondName, Tone auxTone, ForecastSnapshot? f, double? clock)
     {
         var tip = new List<DeckRow>
         {
@@ -267,7 +257,7 @@ public static partial class Deck
         tip.Add(new DeckRow("Forecast", f == null ? "running…" : clock is { } v ? $"runs out in {Sols(v)}" : $"lasts past {f.HorizonSols:0} sols", auxTone,
             "The copy run ahead lands the ships on the way, so their cargo is in this clock"));
         if (store != null) tip.AddRange(ShipsBringing(s, store.Resource));
-        return new StripCell(id, label, store != null ? Num(store.Level, "0") : "–", "kg", "", "", aux, auxTone, tip);
+        return new StripCell(id, label, store != null ? Num(store.Level, "#,0") : "–", "kg", tip);
     }
 
     // ---- what needs you -----------------------------------------------------------------------------------------
@@ -442,6 +432,7 @@ public static partial class Deck
         needs.AddRange(EarthNeeds(s, f, data));
         needs.AddRange(StormNeeds(s, f, data));
         needs.AddRange(LinkNeeds(s));
+        needs.AddRange(QuietNeeds(s, data));
         var at = new Look(s, f, data);
         var purse = NeedList(at);
         needs.AddRange(Hints(at, purse));

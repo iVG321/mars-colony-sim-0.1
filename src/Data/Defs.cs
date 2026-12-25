@@ -647,6 +647,8 @@ public sealed class HintsDef
     public IReadOnlyList<string> LinkKinds { get; init; } = Array.Empty<string>();
     public double LinkWaitSols { get; init; } = 4;
     public double LinkCallsShare { get; init; } = 0.7;
+    /// <summary>Under this many sols without Earth HALE-9 says so.</summary>
+    public double QuietLowSols { get; init; } = 8;
     /// <summary>How often one person washes, a sol, with a wash station here.</summary>
     public double WashesPerSol { get; init; } = 1;
     public IReadOnlyList<string> DepotPickStorm { get; init; } = Array.Empty<string>();

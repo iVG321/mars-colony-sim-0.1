@@ -287,7 +287,7 @@ public static partial class Deck
     // ---- the Colony tab -------------------------------------------------------------------------------------------
 
     /// <summary>The colony at a glance: people first, then what the strip above does not say (each store's fill, the plants' racks).</summary>
-    public static IReadOnlyList<DeckColumn> Colony(ColonySnapshot s, ForecastSnapshot? f)
+    public static IReadOnlyList<DeckColumn> Colony(ColonySnapshot s, ForecastSnapshot? f, GameData data)
     {
         var st = Stores(s);
         int working = 0, asleep = 0, outside = 0;
@@ -343,6 +343,12 @@ public static partial class Deck
             if (st.TryGetValue(l.Id, out var x) && x.Capacity > 0) plants.Add(Store(x, l.Tip));
 
         var cols = new List<DeckColumn> { new("CREW", crew), Standards(s), new("POWER", power), new("STORES", stores) };
+        // what stood in the top strip till 25 Dec: how long without Earth, the line to it, how far the forecast looks
+        var earth = new List<DeckRow>();
+        if (QuietRow(s, data) is { } quiet) earth.Add(quiet);
+        earth.AddRange(LinkLine(s));
+        earth.Add(new DeckRow("Forecast", f == null ? "running…" : $"{f.HorizonSols:0} sols ahead", Tone.Calm, "The game played ahead on a copy, as things stand"));
+        cols.Add(new DeckColumn("EARTH AND AHEAD", earth));
         if (plants.Count > 0) cols.Add(new DeckColumn("MARS-MADE", plants));
         var closed = s.Buildings.Where(b => b.Room is { Stage: not RoomStage.InUse }).Select(b => b.Name).ToHashSet(StringComparer.Ordinal);
         if (StormColumn(s, f) is { } storm) cols.Add(storm);

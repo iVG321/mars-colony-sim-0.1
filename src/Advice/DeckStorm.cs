@@ -51,10 +51,9 @@ public static partial class Deck
     static StormSnap? InStorm(ColonySnapshot s, ForecastSnapshot f, double sols)
         => StormNow(s) is { Phase: StormPhase.Warned } st && f.StartSol + sols >= st.StartSol && f.StartSol + sols <= st.EndSol + 1 ? st : null;
 
-    /// <summary>The sun cell's small word during a storm or its warning.</summary>
-    static (string Aux, Tone Tone) StormAux(ColonySnapshot s) => FlareAux(s) is { } fa ? fa : StormNow(s) is { } st
-        ? (st.Phase == StormPhase.Warned ? $"storm sol {SolDay(s, st.StartSol)}" : string.Format(Inv, "storm {0:0}%", st.Insolation * 100), Tone.Notice)
-        : ("", Tone.Calm);
+    /// <summary>What stands over the sun display while a storm or a flare is on or warned, in place of its name: "STORM 43%", "STORM SOL 14".</summary>
+    static string? SunHead(ColonySnapshot s) => FlareAux(s) is { } fa ? fa.Aux.ToUpperInvariant() : StormNow(s) is { } st
+        ? st.Phase == StormPhase.Warned ? $"STORM SOL {SolDay(s, st.StartSol)}" : string.Format(Inv, "STORM {0:0}%", st.Insolation * 100) : null;
 
     /// <summary>The sun cell's hover rows for a storm.</summary>
     static IEnumerable<DeckRow> StormTip(ColonySnapshot s, ForecastSnapshot? f)

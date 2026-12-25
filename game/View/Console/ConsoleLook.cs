@@ -1,0 +1,48 @@
+using System.Text.Json;
+
+namespace MarsColony.View;
+
+/// <summary>The console's own measures, from data/console.json: how high and wide its parts are at a window's size, the widest reading each display
+/// is made for, and the everyday words the Build tab's search knows.</summary>
+public static class ConsoleLook
+{
+    public sealed record StripLook(int Value, int Label, int Unit, float Pad, float Speed, float Gap, bool PartUnits);
+
+    static readonly JsonElement Root = Read();
+    static JsonElement Read()
+    {
+        string dir = MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://"));
+        using var doc = JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "console.json")));
+        return doc.RootElement.Clone();
+    }
+
+    static readonly Vector2[] _stripHigh = Points("strip", "high"), _haleWide = Points("hale", "wide"), _haleHigh = Points("hale", "high"), _deckHigh = Points("deck", "high");
+    static Vector2[] Points(string part, string key) => Root.GetProperty(part).GetProperty(key).EnumerateArray().Select(p => new Vector2(p[0].GetSingle(), p[1].GetSingle())).ToArray();
+
+    /// <summary>On the straight lines between the points, held at both ends.</summary>
+    static float At(Vector2[] points, float x)
+    {
+        for (int i = 1; i < points.Length; i++)
+            if (x <= points[i].X) return Mathf.Round(Mathf.Lerp(points[i - 1].Y, points[i].Y, Mathf.Clamp(Mathf.InverseLerp(points[i - 1].X, points[i].X, x), 0, 1)));
+        return points[^1].Y;
+    }
+
+    public static float StripHigh(Vector2 view) => At(_stripHigh, view.Y);
+    public static float HaleWide(Vector2 view) => At(_haleWide, view.X);
+    public static float HaleHigh(Vector2 view) => At(_haleHigh, view.Y);
+    public static float DeckHigh(Vector2 view) => At(_deckHigh, view.Y);
+
+    /// <summary>The widest reading a display is made for, and its unit.</summary>
+    public static readonly IReadOnlyDictionary<string, (string Value, string Unit)> Widest = Root.GetProperty("strip").GetProperty("cells").EnumerateObject()
+        .ToDictionary(p => p.Name, p => (p.Value.GetProperty("widest").GetString()!, p.Value.GetProperty("unit").GetString()!), StringComparer.Ordinal);
+
+    public static readonly IReadOnlyList<StripLook> StripLooks = Root.GetProperty("strip").GetProperty("looks").EnumerateArray().Select(l => new StripLook(
+        l.GetProperty("value").GetInt32(), l.GetProperty("label").GetInt32(), l.GetProperty("unit").GetInt32(), l.GetProperty("pad").GetSingle(), l.GetProperty("speed").GetSingle(),
+        l.GetProperty("gap").GetSingle(), l.GetProperty("part_units").GetBoolean())).ToList();
+
+    public static readonly IReadOnlyList<string> StripLeaveOut = Root.GetProperty("strip").GetProperty("leave_out").EnumerateArray().Select(x => x.GetString()!).ToList();
+
+    /// <summary>What a player may call a kind of building, by kind.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Everyday = Root.GetProperty("search").EnumerateObject().Where(p => p.Name[0] != '_')
+        .ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal);
+}
