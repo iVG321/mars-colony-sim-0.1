@@ -1,8 +1,8 @@
 {
   "_about": "How regolith bags look on a building (view only: no rule, cost or number of the game reads this). Heavy sacks lie on the roof, dug soil is banked up against the walls to just under the windows. Read by game/View/BagRules.cs; the sacks are laid by game/Models/Models.Bags.cs, the bank by game/View/Banks.cs. Where each kind's roof and walls are stands in upgrades.json, regolith_bags, look. docs/journal/bags-look.md.",
-  "sack": { "long_m": 0.80, "wide_m": 0.56, "high_m": 0.21, "uneven": 0.05, "turn_deg": 1.5, "squash": 0.12, "sag_m": 0.02, "edge": 2, "side": 3, "set_in_m": 0.045, "detail_to_m": 75 },
+  "sack": { "long_m": 0.80, "wide_m": 0.60, "high_m": 0.26, "uneven": 0.05, "turn_deg": 1.5, "squash": 0.12, "sag_m": 0.02, "edge": 2, "side": 3, "set_in_m": 0.045, "detail_to_m": 75 },
   "_sack": "uneven: how much one differs from the next in size; turn_deg: how far off the row it may lie; squash: how much of its height the ones above press out of it; sag_m: how far its free side hangs. edge: how many courses lie on a flat roof and round the edge of a domed one; side: how many stand along each side of a barrel, under the rows that go over it; set_in_m: how much further in each course lies than the one under it. detail_to_m: from here on a plain shape is drawn.",
-  "cloth": [ { "share": 0.5, "rgb": [0.60, 0.50, 0.375] }, { "share": 0.3, "rgb": [0.53, 0.43, 0.315] }, { "share": 0.2, "rgb": [0.67, 0.575, 0.45] } ],
+  "cloth": [ { "share": 0.5, "rgb": [0.625, 0.52, 0.41] }, { "share": 0.3, "rgb": [0.585, 0.485, 0.38] }, { "share": 0.2, "rgb": [0.66, 0.555, 0.445] } ],
   "bank": {
     "reach_m": 1.35, "reach_least": 0.74, "top_least": 0.60, "wave_m": 2.9, "steep": 1.15, "runs_out": 0.85, "lump_m": 0.055,
     "walk_m": 1.0, "off_rooms_m": 0.12, "off_cables_m": 0.55, "off_doors_m": 2.2, "hatch_low": 0.62, "hatch_half_m": 0.75, "boots_m": 0.3,

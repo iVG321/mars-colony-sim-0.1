@@ -27,11 +27,10 @@ void vertex() {
 
 // the cloth's own shape: gathers that run in from the sewn ends, creases fanning out of the corners, dents where it settled
 float folds(vec2 q, float from_end) {
-    vec2 c = vec2(from_end, 0.27 - abs(q.y));
-    float gathers = noise(vec2(q.y * 34.0 + own * 50.0, q.x * 4.0)) + 0.5 * noise(vec2(q.y * 71.0 + own * 20.0, q.x * 6.0)) - 0.75;
-    float fan = noise(vec2(atan(c.y + 0.02, c.x + 0.02) * 7.0 + own * 30.0 + step(0.0, q.x) * 9.0 + step(0.0, q.y) * 5.0, 2.0 + 3.0 * length(c))) - 0.5;
-    float dents = noise(q * vec2(5.0, 7.0) + own * 90.0) - 0.5, creased = noise(q * vec2(15.0, 11.0) + 3.0 * dents + own * 40.0);
-    return exp(-from_end * 11.0) * gathers * 0.030 + exp(-dot(c, c) * 22.0) * fan * 0.040 + dents * 0.030 + abs(creased - 0.5) * 0.020;
+    vec2 c = vec2(from_end, 0.29 - abs(q.y));
+    float gathers = noise(vec2(q.y * 30.0 + own * 50.0, q.x * 4.0)) - 0.5;
+    float fan = noise(vec2(atan(c.y + 0.03, c.x + 0.03) * 5.0 + own * 30.0 + step(0.0, q.x) * 9.0 + step(0.0, q.y) * 5.0, 2.0 + 2.0 * length(c))) - 0.5;
+    return exp(-from_end * 13.0) * gathers * 0.020 + exp(-dot(c, c) * 26.0) * fan * 0.022 + (noise(q * vec2(5.0, 7.0) + own * 90.0) - 0.5) * 0.030 + (noise(q * vec2(12.0, 17.0) + own * 40.0) - 0.5) * 0.010;
 }
 
 void fragment() {
@@ -40,14 +39,14 @@ void fragment() {
     vec2 w = q / 0.011;
     float fine = 1.0 - smoothstep(0.003, 0.009, px);
     vec3 c = cloth * (1.0 + 0.09 * sin(w.x * 6.2832) * sin(w.y * 6.2832) * fine);
-    c *= 0.80 + 0.36 * noise(q * vec2(4.0, 6.0) + own * 60.0);
+    c *= 0.84 + 0.24 * noise(q * vec2(4.0, 6.0) + own * 60.0) + 0.10 * noise(q * 45.0);
     // the seam a finger from each end, stitch by stitch
     float seam = 1.0 - smoothstep(0.004, 0.009 + px, abs(from_end - 0.045)), near = 1.0 - smoothstep(0.008, 0.025, px);
     c *= 1.0 - 0.42 * seam * near * (0.6 + 0.4 * step(0.4, fract(q.y / 0.03)));
     vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-    float dust = clamp(0.10 + 0.22 * max(n.y, 0.0), 0.0, 1.0) * (0.3 + 1.3 * noise(spot.xz * 2.1 + spot.y * 1.7)) + 0.35 * (1.0 - lit);
+    float dust = clamp(0.05 + 0.13 * max(n.y, 0.0), 0.0, 1.0) * (0.3 + 1.3 * noise(spot.xz * 2.1 + spot.y * 1.7)) + 0.35 * (1.0 - lit);
     c = mix(c, vec3(0.33, 0.145, 0.066), clamp(dust, 0.0, 0.7));
-    float relief = 1.0 - smoothstep(0.012, 0.035, px);
+    float relief = 1.0 - smoothstep(0.012, 0.036, px);
     if (relief > 0.0) {
         float h = folds(q, from_end) * relief;
         vec3 dx = dFdx(VERTEX), dy = dFdy(VERTEX), r1 = cross(dy, NORMAL), r2 = cross(NORMAL, dx);

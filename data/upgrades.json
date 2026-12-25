@@ -274,7 +274,7 @@
         "on": {
           "workshop": { "half_x": 2.02, "half_z": 1.52, "lie": 0.285, "top": 2.6, "bank": 0.95, "clear_x": 0.2, "clear_z": 1.9, "clear_r": 1.35 },
           "science_lab": { "half_x": 2.52, "half_z": 1.52, "lie": 0.323, "bank": 0.95 },
-          "crew_quarters": { "barrel_r": 2.33, "axis_y": 2.6, "from_x": -3.6, "to_x": 5.45, "sacks_from": 3.58, "bank": 1.75, "bank_z": 1.95 },
+          "crew_quarters": { "barrel_r": 2.33, "axis_y": 2.6, "from_x": -3.6, "to_x": 5.45, "sacks_from": 3.66, "bank": 1.75, "bank_z": 1.95 },
           "habitat_inflatable": { "drum_r": 3.98, "top": 4.6, "cap": 0.52, "bank": 1.05, "clear_x": 0.0, "clear_z": 4.6, "clear_r": 0.9 },
           "base_t1": { "half_x": 5.52, "half_z": 2.52, "lie": 0.5, "bank": 0.95 },
           "base_t2": { "half_x": 5.52, "half_z": 2.52, "lie": 0.5, "decks": 2, "step": 0.46, "bank": 0.95 },

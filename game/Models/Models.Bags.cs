@@ -45,9 +45,9 @@ public static partial class Models
             foreach (float v in vs) foreach (float u in us)
             {
                 bool rim = Mathf.Abs(u) == 1 || Mathf.Abs(v) == 1;
-                float end = Mathf.Sqrt(1 - u * u * u * u), side = Mathf.Pow(1 - Mathf.Abs(v * v * v * v * v), 0.4f);
-                // the ends are drawn in between two ears, the sides belly out between the ends
-                at.Add((u * (0.965f + 0.035f * v * v), v * (1 - 0.06f * Mathf.Pow(u, 6)), rim ? 0 : end * side, rim ? 0.42f : 0.62f + 0.38f * end * side));
+                float end = Mathf.Sqrt(1 - Mathf.Pow(Mathf.Abs(u), 3.2f)), side = Mathf.Sqrt(1 - v * v * v * v), low = -0.45f * Mathf.Pow(u, 6);
+                // the ends are drawn in between two ears and hang a little, the sides belly out between them
+                at.Add((u * (0.965f + 0.035f * v * v), v * (1 - 0.06f * Mathf.Pow(u, 6)), rim ? low : Mathf.Max(low, end * side + 0.5f * low), rim ? 0.36f : 0.55f + 0.45f * end * side));
             }
             void Quad(int a, int b, int c, int d) => tris.AddRange([a, b, c, b, d, c]);
             for (int v = 0; v + 1 < nv; v++) for (int u = 0; u + 1 < nu; u++) Quad(v * nu + u, v * nu + u + 1, (v + 1) * nu + u, (v + 1) * nu + u + 1);
@@ -58,7 +58,7 @@ public static partial class Models
             for (int u = nu - 2; u >= 0; u--) rim_.Add((nv - 1) * nu + u);
             for (int v = nv - 2; v > 0; v--) rim_.Add(v * nu);
             int foot = at.Count;
-            foreach (int r in rim_) { var (u, v, _, _) = at[r]; at.Add((u * 0.93f, v * 0.88f, Mathf.Abs(u) > 0.94f ? -0.55f : -0.95f, 0.12f)); }
+            foreach (int r in rim_) { var (u, v, _, _) = at[r]; at.Add((u * 0.93f, v * 0.88f, Mathf.Abs(u) > 0.94f ? -0.80f : -0.98f, 0.12f)); }
             for (int i = 0; i < rim_.Count; i++) { int j = (i + 1) % rim_.Count; Quad(foot + i, foot + j, rim_[i], rim_[j]); }
             return new Shape(at.ToArray(), tris.ToArray());
         }
