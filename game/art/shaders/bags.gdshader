@@ -25,10 +25,13 @@ void vertex() {
     own = hash(CUSTOM0.xz * 7.0 + CUSTOM0.y * 3.0);
 }
 
-// the cloth's own shape: folds that run in from the sewn ends, dents where it settled
+// the cloth's own shape: gathers that run in from the sewn ends, creases fanning out of the corners, dents where it settled
 float folds(vec2 q, float from_end) {
-    float pulled = exp(-from_end * 9.0);
-    return pulled * (noise(vec2(q.y * 26.0 + own * 50.0, q.x * 3.0)) - 0.5) * 0.055 + (noise(q * vec2(6.0, 8.0) + own * 90.0) - 0.5) * 0.040;
+    vec2 c = vec2(from_end, 0.27 - abs(q.y));
+    float gathers = noise(vec2(q.y * 34.0 + own * 50.0, q.x * 4.0)) + 0.5 * noise(vec2(q.y * 71.0 + own * 20.0, q.x * 6.0)) - 0.75;
+    float fan = noise(vec2(atan(c.y + 0.02, c.x + 0.02) * 7.0 + own * 30.0 + step(0.0, q.x) * 9.0 + step(0.0, q.y) * 5.0, 2.0 + 3.0 * length(c))) - 0.5;
+    float dents = noise(q * vec2(5.0, 7.0) + own * 90.0) - 0.5, creased = noise(q * vec2(15.0, 11.0) + 3.0 * dents + own * 40.0);
+    return exp(-from_end * 11.0) * gathers * 0.030 + exp(-dot(c, c) * 22.0) * fan * 0.040 + dents * 0.030 + abs(creased - 0.5) * 0.020;
 }
 
 void fragment() {
