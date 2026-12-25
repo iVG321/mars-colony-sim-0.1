@@ -19,6 +19,8 @@ public sealed class Inside
     public readonly (float High, float Out, float Lip, float BoltEvery) Foot;
     /// <summary>The grating before the suitports: how much dust lies on it, how many prints.</summary>
     public readonly Vector2 PadDust;
+    /// <summary>What that platform stands on.</summary>
+    public readonly FootingRule Footing;
     public readonly Color Lamp;
     /// <summary>By lamp: over the table, over the couch, along the back wall.</summary>
     public readonly float[] Lamps;
@@ -53,6 +55,9 @@ public sealed class Inside
         Lamps = [F(lamps, "table"), F(lamps, "lounge"), F(lamps, "wall")];
         RoomFill = F(root, "room_fill");
         var pad = Need(root, "suitport_pad"); PadDust = new Vector2(F(pad, "dust"), F(pad, "prints"));
+        var feet = Need(pad, "footing");
+        Footing = new(F(feet, "leg_m"), F(feet, "plate_m"), F(feet, "sink_m"), F(feet, "brace_from_m"), F(feet, "step_from_m"), F(feet, "step_rise_m"), F(feet, "step_run_m"), F(feet, "step_wide_m"),
+            F(feet, "sand_m"), F(feet, "sand_out_m"), F(feet, "sand_patch_m"), F(feet, "sand_share"), new Vector2(Need(feet, "sand_steepest")[0].GetSingle(), Need(feet, "sand_steepest")[1].GetSingle()), F(feet, "mound_m"), F(feet, "mound_wide_m"), F(feet, "shade"), F(feet, "shade_out_m"), F(feet, "shade_high_m"), F(feet, "seen_m"));
         foreach (var room in Need(root, "rooms").EnumerateObject())
         {
             if (room.Name.StartsWith('_')) continue;

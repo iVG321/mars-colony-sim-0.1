@@ -83,7 +83,7 @@ public static partial class Models
             float t = (i % 7 + 0.5f) / 7f * 2 - 1, size = 0.12f + 0.10f * ((i * 0.37f) % 1f);
             var at = (i / 7) switch { 0 => new Vector2(t * x, -z), 1 => new Vector2(x, t * z), 2 => new Vector2(t * x, z), _ => new Vector2(-x, t * z) };
             if (Mathf.Abs(t) > 0.8f) continue;
-            p.Box(size * 1.5f, size * 0.7f, size * 1.2f, at.X, size * 0.3f, at.Y, stone.Darkened(0.06f * (i % 4)), new Vector3(9 * (i % 3), 47 * i, 7 * (i % 5)));
+            p.Stone(i, size * 0.9f, new Vector3(at.X, 0, at.Y), stone.Darkened(0.06f * (i % 4)));
         }
     }
 

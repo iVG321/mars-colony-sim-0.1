@@ -823,8 +823,9 @@ void fragment() {
         // dug soil: lumps and crumbs, the hollows between them darker
         vec2 q = p;
         float lumps = 0.55 * fine(q * 5.5, mpx * 5.5) + 0.30 * fine(q * 13.0 + 4.0, mpx * 13.0) + 0.15 * fine(q * 31.0 + 9.0, mpx * 31.0);
-        h += 0.075 * lumps * (1.0 - smoothstep(0.03, 0.10, mpx));
-        c *= vec3(1.10, 0.98, 0.88) * (0.66 + 0.68 * lumps);
+        float dug = min(1.0, length(UV2));   // 0: not dug at all, dust the wind left there (LockLayer's platforms)
+        h += mix(0.014, 0.075, dug) * lumps * (1.0 - smoothstep(0.03, 0.10, mpx));
+        c *= mix(vec3(0.80 + 0.14 * lumps), vec3(1.10, 0.98, 0.88) * (0.66 + 0.68 * lumps), dug);
     }
 #endif
     // against a building the ground is in its shade

@@ -27,15 +27,16 @@
     "_streaks": "How uneven a lane is across: single lines of tyres still show in it."
   },
   "boots": {
+    "_pace": "Ivo, 25 Dec 2026: maxing out should take a lot longer than six weeks. The busiest path of 1,000 people gets about 420 walks a sol: a path at once, trodden after two weeks, the first bare rock after four months, the last stage after about 710 sols (a Mars year is 669). A first base of 4 to 8 walks its busiest path about 10 to 25 times a sol: a footpath after some 25 sols, 1,000 walks by sol 60, trodden by about sol 220 (docs/journal/ground-polish.md). Between two stages it goes by the logarithm: ten times the walks are not ten times the wear.",
     "_stages": "The same for boots: prints, prints over one another, a scuffed strip, a path, then the same width with more wear. passes: walks over it. half_m: half the strip's width. dark: how much darker than the bare ground. deep_m: the shallow hollow, no banks. walks: how many of the last walks still show their single prints; their lines lie aside_m off the middle and from the third stage on along the strip's edges. The newest goes down the middle, left foot and right, and is crisp; the older the softer. None from the fifth stage on: a print beside an old path is somebody's who was just there (print, below). scuff: how rough the trodden dust in it is. rock: how far the bedrock is out, 0 none, 0.7 a few small patches, 1 rather more than half.",
     "stages": [
       { "name": "first walk", "passes": 1, "half_m": 0.05, "dark": 0.02, "deep_m": 0.001, "walks": 1, "aside_m": 0.02, "scuff": 0, "rock": 0 },
       { "name": "a few walks", "passes": 7, "half_m": 0.15, "dark": 0.10, "deep_m": 0.004, "walks": 9, "aside_m": 0.09, "scuff": 0.8, "rock": 0 },
       { "name": "daily route", "passes": 45, "half_m": 0.27, "dark": 0.19, "deep_m": 0.010, "walks": 10, "aside_m": 0.11, "scuff": 1, "rock": 0 },
       { "name": "footpath", "passes": 300, "half_m": 0.40, "dark": 0.23, "deep_m": 0.018, "walks": 6, "aside_m": 0.09, "scuff": 0.45, "rock": 0 },
-      { "name": "trodden path", "passes": 1500, "half_m": 0.42, "dark": 0.27, "deep_m": 0.024, "walks": 0, "aside_m": 0.05, "scuff": 0.12, "rock": 0 },
-      { "name": "worn path", "passes": 6000, "half_m": 0.42, "dark": 0.28, "deep_m": 0.030, "walks": 0, "aside_m": 0.05, "scuff": 0.05, "rock": 0.73 },
-      { "name": "old path", "passes": 20000, "half_m": 0.42, "dark": 0.27, "deep_m": 0.034, "walks": 0, "aside_m": 0.05, "scuff": 0, "rock": 0.95 }
+      { "name": "trodden path", "passes": 5000, "half_m": 0.42, "dark": 0.27, "deep_m": 0.024, "walks": 0, "aside_m": 0.05, "scuff": 0.12, "rock": 0 },
+      { "name": "worn path", "passes": 50000, "half_m": 0.42, "dark": 0.28, "deep_m": 0.030, "walks": 0, "aside_m": 0.05, "scuff": 0.05, "rock": 0.73 },
+      { "name": "old path", "passes": 300000, "half_m": 0.42, "dark": 0.27, "deep_m": 0.034, "walks": 0, "aside_m": 0.05, "scuff": 0, "rock": 0.95 }
     ],
     "stance_m": 0.12,
     "ragged_m": 0.13,
