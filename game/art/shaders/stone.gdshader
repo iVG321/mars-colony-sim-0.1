@@ -27,7 +27,7 @@ void vertex() {
 void fragment() {
     vec3 c = mix(pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), COLOR.rgb / 12.92, lessThan(COLOR.rgb, vec3(0.04045))), n = normalize(face_w);
     float r = is.x, up = off_w.y + is.y - dot(slope, off_w.xz);
-    float lie = skin_noise(vec3(off_w.xz * 4.0 / r, is.z * 50.0)).x, line = r * mix(sand.x, sand.y, lie);
+    float lie = is.w < 0.15 * r ? skin_noise(vec3(off_w.xz * 4.0 / r, is.z * 50.0)).x : 0.5, line = r * mix(sand.x, sand.y, lie);
     if (up < line) discard;
     float side = 1.0 - smoothstep(0.25, 0.75, n.y), over = (up - line) / r;
     rock_skin(c, n, off_w, beds_w, r, is.w, is.z);
