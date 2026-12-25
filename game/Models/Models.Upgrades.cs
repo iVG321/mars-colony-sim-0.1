@@ -522,6 +522,7 @@ public static partial class Models
         float face = f.N("face"), py = f.N("port_y"), step = PortStep(ports, (float)f.On.FootprintD);
         for (int i = 0; i < ports; i++) Ring(Mathf.Min(0.31f, step * 0.42f), 0.05f, new Vector3(face, py, (i - (ports - 1) / 2f) * step), new Vector3(0, 0, 90));
         if (f.On.Model == "suit_hall") return;   // a room: it has no joint and no outer hatch
+        p.Layer = KitParts.Layers.Roof;   // these go with the hull they sit on, when the lock is cut open
         // the clamps round the bulkhead joint, over the top and down both sides
         for (int i = 0; i < 9; i++)
         {
