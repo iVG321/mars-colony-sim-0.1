@@ -291,8 +291,9 @@ public sealed class BandSolver
             for (int i = s; i < e; i++)
             {
                 int d = _order[i], t = _taker[d];
+                if (_base[d] <= 0) continue;   // an input of nothing ties its converter to no net: it is settled where it does ask
                 _stopped[t] = _off[t]; _share[t] = _off[t] ? 0 : 1;
-                if (!_off[t] && _base[d] > 0) { _risers[k]++; _rising[k] += _base[d]; }
+                if (!_off[t]) { _risers[k]++; _rising[k] += _base[d]; }
             }
         }
         double level = 0;
