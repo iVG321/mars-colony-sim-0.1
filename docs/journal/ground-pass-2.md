@@ -72,3 +72,10 @@ The numbers in the first part of this file (reaches, `tone`, `broad`, `grime`, t
 
 Checked (25 Dec): `tools/gate.ps1` passes, both starts reach sol 300 with 0 deaths, build and save check fine; `dev_1000crew` opens and draws, no shader errors. When a picture run quits early
 `Models.BakeLight` can still crash on the way out: older code, seen on the first pass's build too.
+
+# Bedrock made cheap (25 Dec, second job)
+
+- **What cost:** not the rock's pixels (about 1% of the plain, 0.26 ms at 1,200 m) but its lines in the ground's shader. With the rock switched off by a condition no pixel meets the frame was still 0.9 ms
+  slower than with the lines cut out: the card sets every pixel of the plain up for the longest path. Leaving out single parts of the rock (its shade, its chips, its shattered bits) won nothing.
+- **What was done:** the triangles with open rock are a surface of their own in each ground chunk (`TerrainLayer.Parted`), drawn with the same `ground.gdshader` and `BEDROCK` defined. Whatever is set on
+  the ground's material goes to all of `TerrainLayer.Soils`. The pictures are the same pixel for pixel.

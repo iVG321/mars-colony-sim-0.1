@@ -471,6 +471,7 @@ void fragment() {
     // open bedrock: flat pale slabs snapped apart, dark grime down the cracks, sand creeping over it from the edge in tongues and lying in the hollows
     vec2 bed_slope = vec2(0.0);
     float bed_open = 0.0;
+#ifdef BEDROCK   // TerrainLayer draws the triangles that have any with this defined
     if (skirt < -0.02) {
         float fray = 0.46 * (noise(p * 0.21 + 91.0) - 0.5) + 0.34 * (noise(p * 0.63 + 17.0) - 0.5) + 0.16 * (fine(p * 2.3 + 5.0, mpx * 2.3) - 0.5);
         float lies = -skirt + fray;
@@ -484,6 +485,7 @@ void fragment() {
             grit_slope *= 1.0 - bed_open;
         }
     }
+#endif
 
     // the yard: a broad, soft scuffing wherever people work about, the bright dust kicked off. What took a way
     // over the ground, wheels or boots, is drawn from the ways themselves, below
