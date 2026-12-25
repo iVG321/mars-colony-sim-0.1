@@ -57,7 +57,7 @@ public sealed class Inside
         var pad = Need(root, "suitport_pad"); PadDust = new Vector2(F(pad, "dust"), F(pad, "prints"));
         var feet = Need(pad, "footing");
         Footing = new(F(feet, "leg_m"), F(feet, "plate_m"), F(feet, "sink_m"), F(feet, "brace_from_m"), F(feet, "step_from_m"), F(feet, "step_rise_m"), F(feet, "step_run_m"), F(feet, "step_wide_m"),
-            F(feet, "sand_m"), F(feet, "sand_out_m"), F(feet, "sand_patch_m"), F(feet, "sand_share"), F(feet, "mound_m"), F(feet, "mound_wide_m"), F(feet, "shade"), F(feet, "shade_out_m"), F(feet, "shade_high_m"), F(feet, "seen_m"));
+            F(feet, "sand_m"), F(feet, "sand_out_m"), F(feet, "sand_patch_m"), F(feet, "sand_share"), new Vector2(Need(feet, "sand_steepest")[0].GetSingle(), Need(feet, "sand_steepest")[1].GetSingle()), F(feet, "mound_m"), F(feet, "mound_wide_m"), F(feet, "shade"), F(feet, "shade_out_m"), F(feet, "shade_high_m"), F(feet, "seen_m"));
         foreach (var room in Need(root, "rooms").EnumerateObject())
         {
             if (room.Name.StartsWith('_')) continue;

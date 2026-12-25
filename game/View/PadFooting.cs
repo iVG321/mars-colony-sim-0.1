@@ -5,7 +5,7 @@ namespace MarsColony.View;
 
 /// <summary>data/inside.json suitport_pad footing: what the platform before the suitports stands on.</summary>
 public readonly record struct FootingRule(float LegM, float PlateM, float SinkM, float BraceFromM, float StepFromM, float StepRiseM, float StepRunM, float StepWideM,
-    float SandM, float SandOutM, float SandPatchM, float SandShare, float MoundM, float MoundWideM, float Shade, float ShadeOutM, float ShadeHighM, float SeenM);
+    float SandM, float SandOutM, float SandPatchM, float SandShare, Vector2 SandSteepest, float MoundM, float MoundWideM, float Shade, float ShadeOutM, float ShadeHighM, float SeenM);
 
 /// <summary>
 /// What the platforms stand on (Ivo 12-25: "fix ... the floating platform"). The deck is level and the ground is not, so each gets its own footing, made once per layout for the
@@ -131,13 +131,14 @@ public sealed partial class LockLayer
                 float ax = Mathf.Abs(x) - wide / 2, az = Mathf.Abs(z) - deep / 2, off = ax > 0 && az > 0 ? Mathf.Sqrt(ax * ax + az * az) : Math.Max(ax, az), gap = Math.Max(0, -g);
                 float patch = Wavy(x / q.SandPatchM + own, z / q.SandPatchM), rough = Wavy(x / 0.17f + own, z / 0.17f + 40);
                 float lies = Mathf.SmoothStep(1 - q.SandShare - 0.18f, 1 - q.SandShare + 0.18f, patch);
+                float steep = new Vector2(Down(at, x + 0.2f, z) - Down(at, x - 0.2f, z), Down(at, x, z + 0.2f) - Down(at, x, z - 0.2f)).Length() / 0.4f, rests = 1 - Mathf.SmoothStep(q.SandSteepest.X, q.SandSteepest.Y, steep);
                 // a drift along the edge: as high as its side where it is low, a tongue under it where it is high; away from it it thins out
-                float high = Math.Min(q.SandM, gap + PadTopM * 0.8f) * lies * (0.7f + 0.6f * rough), far = off > 0 ? off / q.SandOutM : -off / (q.SandOutM * 1.6f);
+                float high = Math.Min(q.SandM, gap + PadTopM * 0.8f) * lies * rests * (0.7f + 0.6f * rough), far = off > 0 ? off / q.SandOutM : -off / (q.SandOutM * 1.6f);
                 h = Math.Max(h, high * Mathf.Exp(-far * far) - 0.012f);
                 foreach (var f in feet)
                 {
                     float d = ((new Vector2(x, z) - f).Length() - q.PlateM * 0.75f) / q.MoundWideM;
-                    h = Math.Max(h, q.MoundM * (0.5f + rough) * Mathf.Exp(-d * d) - 0.012f);
+                    h = Math.Max(h, q.MoundM * rests * (0.5f + rough) * Mathf.Exp(-d * d) - 0.012f);
                 }
                 if (off < -0.05f) h = Math.Min(h, gap - 0.03f);   // never up through the grating
                 ground[k] = g; sand[k] = h;
