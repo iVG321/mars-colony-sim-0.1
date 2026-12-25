@@ -23,8 +23,31 @@ public sealed partial class Banks : Node3D
         public required float[] Out, Top;    // how far it reaches from there, how high it is
         public float ReachM;                 // from the building's middle
         public required TurnedBox Box;
-        public readonly List<MeshInstance3D> Nodes = new();
+        public float Grown;
+        public MeshInstance3D? Far;                    // the coarse soil, always there
+        public readonly List<MeshInstance3D> Close = new();   // fine soil, stones, sacks: only while the camera is near
     }
+
+    /// <summary>Points and buildings of the map by square, so that each bank asks only about its own neighbourhood.</summary>
+    sealed class Grid<T>
+    {
+        const double CellM = 16;
+        readonly Dictionary<(int, int), List<T>> _cells = new();
+        static int At(double v) => (int)Math.Floor(v / CellM);
+        public void Put(double x, double y, T what) => (_cells.TryGetValue((At(x), At(y)), out var l) ? l : _cells[(At(x), At(y))] = new()).Add(what);
+        public IEnumerable<T> Within(double x, double y, double r)
+        {
+            for (int j = At(y - r); j <= At(y + r); j++)
+                for (int i = At(x - r); i <= At(x + r); i++)
+                    if (_cells.TryGetValue((i, j), out var l))
+                        foreach (var t in l) yield return t;
+        }
+    }
+
+    /// <summary>What a bank may run into, sorted once a change.</summary>
+    sealed record Around(Grid<int> Buildings, double Widest, Grid<(double X, double Y, double R)> Spots, List<BuildingSnap> Piped);
+    /// <summary>How far past its range the fine part is made ready, and how far past that it is kept.</summary>
+    const float ReadyM = 15, KeptM = 40;
 
     const float StepM = 0.22f, CornerM = 0.35f, LookM = 0.08f, InsideM = 0.55f;
     const int Rows = 11, GrowSteps = 10, Shapes = 8;
@@ -35,13 +58,16 @@ public sealed partial class Banks : Node3D
     readonly ShaderMaterial _stone = new() { Shader = GD.Load<Shader>("res://art/shaders/bank_stone.gdshader") };
     readonly (Vector3[] V, Vector3[] N, Color[] C)[] _chips;
     readonly Dictionary<string, Bank> _banks = new(StringComparer.Ordinal);
-    (int, int, Land?) _shown = (-1, -1, null);
+    (int, Land?) _shown = (-1, null);
+    int _going;
 
     /// <summary>All of them now, for who walks there.</summary>
     static Bank[] s_all = [];
+    static Grid<Bank> s_near = new();
+    static float s_widest;   // the furthest any of them reaches from its building's middle
     /// <summary>The ground they take up, for whatever else looks for a place there (map).</summary>
     public static TurnedBox[] Boxes { get; private set; } = [];
-    public static void Clear() { s_all = []; Boxes = []; }
+    public static void Clear() { s_all = []; s_near = new(); Boxes = []; }
 
     public Banks(GameData data, TerrainLayer terrain, StoneRules stones)
     {
@@ -66,7 +92,7 @@ public sealed partial class Banks : Node3D
     /// <summary>A spot out of doors (map) as it is drawn: out of a bank, a boot's width off its foot; as it is where there is none.</summary>
     public static (double X, double Y) Aside(double x, double y)
     {
-        foreach (var b in s_all)
+        foreach (var b in s_near.Within(x, y, s_widest))
         {
             double dx = x - b.Box.X, dy = y - b.Box.Y;
             if (dx * dx + dy * dy > b.ReachM * b.ReachM) continue;
@@ -103,30 +129,70 @@ public sealed partial class Banks : Node3D
     {
         int going = 0;
         foreach (var (_, job, _) in fits.Covered) if (job >= 0) going = going * 31 + StepOf(s, job);
-        var now = (fits.Version, going, OnLand.Now);
-        if (now == _shown) return;
-        _shown = now;
+        var now = (fits.Version, OnLand.Now);
+        if (now == _shown)
+        {
+            // only a job went on: its own banks grow, nothing round them moved
+            if (going == _going) return;
+            _going = going;
+            foreach (var (host, job, _) in fits.Covered)
+                if (job >= 0 && _banks.TryGetValue(s.Buildings[host].Id, out var grows) && grows.Step != StepOf(s, job)) { grows.Step = StepOf(s, job); Heap(grows, grows.Step / (float)GrowSteps); }
+            return;
+        }
+        _shown = now; _going = going;
         var covered = fits.Covered.Where(c => c.Fit.Look.On.TryGetValue(s.Buildings[c.Host].Kind, out var on) && on.ContainsKey("bank")).ToList();
         var bagged = covered.Select(c => c.Host).ToHashSet();
         var keep = new HashSet<string>(StringComparer.Ordinal);
-        var doors = locks.Doors().ToList();
+        var around = Sorted(s, cables, locks);
         foreach (var (host, job, fit) in covered)
         {
             var b = s.Buildings[host];
             if (!keep.Add(b.Id)) continue;
-            var near = Near(s, host, bagged, cables, doors);
+            var near = Near(s, host, bagged, around);
             int key = near.Key, step = job < 0 ? GrowSteps : StepOf(s, job);
             if (!_banks.TryGetValue(b.Id, out var bank) || bank.Key != key)
             {
-                if (bank != null) foreach (var node in bank.Nodes) node.QueueFree();
+                if (bank != null) Drop(bank);
                 _banks[b.Id] = bank = Shape(b, fit.Look.On[b.Kind], near);
                 bank.Key = key;
             }
             if (bank.Step != step) { bank.Step = step; Heap(bank, step / (float)GrowSteps); }
         }
-        foreach (var id in _banks.Keys.Where(id => !keep.Contains(id)).ToList()) { foreach (var node in _banks[id].Nodes) node.QueueFree(); _banks.Remove(id); }
+        foreach (var id in _banks.Keys.Where(id => !keep.Contains(id)).ToList()) { Drop(_banks[id]); _banks.Remove(id); }
         s_all = _banks.Values.ToArray();
+        s_near = new(); s_widest = s_all.Length == 0 ? 0 : s_all.Max(b => b.ReachM);
+        foreach (var b in s_all) s_near.Put(b.Box.X, b.Box.Y, b);
         Boxes = s_all.Select(b => b.Box.Grow(_q.ReachM + _q.BootsM)).ToArray();
+    }
+
+    /// <summary>Once a frame: the fine part (its stones alone are tens of thousands of corners) is made for the banks near the camera, one a frame, the nearest first, and dropped far off.</summary>
+    public void Follow(Vector3 eye)
+    {
+        Bank? next = null; float least = _q.NearToM + ReadyM;
+        foreach (var b in s_all)
+        {
+            float d = eye.DistanceTo(b.World.Origin);
+            if (b.Close.Count > 0) { if (d > _q.NearToM + ReadyM + KeptM) Thin(b); }
+            else if (d < least && b.Far != null) (next, least) = (b, d);
+        }
+        if (next != null) Fine(next);
+    }
+
+    Around Sorted(ColonySnapshot s, PowerLines cables, LockLayer locks)
+    {
+        var buildings = new Grid<int>(); var spots = new Grid<(double, double, double)>(); double widest = 0;
+        for (int i = 0; i < s.Buildings.Count; i++)
+        {
+            var o = s.Buildings[i];
+            if (_data.Buildings[o.Kind].Fit != null) continue;
+            buildings.Put(o.X, o.Y, i);
+            widest = Math.Max(widest, Math.Max(o.Box.Ex, o.Box.Ey));
+        }
+        void Spot(double x, double y, double r) => spots.Put(x, y, (x, y, r));
+        foreach (var (x, y) in cables.Along) Spot(x, y, _q.OffCablesM);
+        foreach (var (x, y) in cables.Home) Spot(x, y, _q.OffCablesM + 0.35);   // the cabinet on the wall
+        foreach (var (x, y) in locks.Doors()) Spot(x, y, _q.OffDoorsM);
+        return new Around(buildings, widest, spots, s.Buildings.Where(o => o.PipeKm > 0).ToList());
     }
 
     /// <summary>How far the bank is while the crew are at it, in steps: it is up first, the sacks come after.</summary>
@@ -135,25 +201,23 @@ public sealed partial class Banks : Node3D
     /// <summary>What it may not lie on round one building: boxes (map) with what it keeps from each, and round spots.</summary>
     sealed record Round(List<(TurnedBox Box, double Off)> Boxes, List<(double X, double Y, double R)> Spots, int Key);
 
-    Round Near(ColonySnapshot s, int host, HashSet<int> bagged, PowerLines cables, List<(double X, double Y)> doors)
+    Round Near(ColonySnapshot s, int host, HashSet<int> bagged, Around all)
     {
         var h = s.Buildings[host]; var box = h.Box;
         double reach = Math.Sqrt(box.Hx * box.Hx + box.Hy * box.Hy) + _q.ReachM + 3;
         var boxes = new List<(TurnedBox, double)>(); var spots = new List<(double, double, double)>();
-        for (int i = 0; i < s.Buildings.Count; i++)
+        foreach (int i in all.Buildings.Within(h.X, h.Y, reach + all.Widest))
         {
             var o = s.Buildings[i];
-            if (i == host || Math.Abs(o.X - h.X) > reach + o.Box.Ex || Math.Abs(o.Y - h.Y) > reach + o.Box.Ey || _data.Buildings[o.Kind].Fit != null) continue;
+            if (i == host || Math.Abs(o.X - h.X) > reach + o.Box.Ex || Math.Abs(o.Y - h.Y) > reach + o.Box.Ey) continue;
             var (gap, over) = o.Box.GapTo(box);
             // a room docked to it: close up; another building: a way stays free between them, half way if that one has a bank too
             boxes.Add((o.Box, over || gap < 0.7 ? _q.OffRoomsM : bagged.Contains(i) ? (gap + _q.WalkM) / 2 : _q.WalkM));
             if (Placement.YardOf(_data.Buildings[o.Kind], o.X, o.Y, o.RotDeg) is { } yard) boxes.Add((yard, _q.OffRoomsM));
         }
         void Spot(double x, double y, double r) { if (Math.Abs(x - h.X) < reach && Math.Abs(y - h.Y) < reach) spots.Add((x, y, r)); }
-        foreach (var (x, y) in cables.Along) Spot(x, y, _q.OffCablesM);
-        foreach (var (x, y) in cables.Home) Spot(x, y, _q.OffCablesM + 0.35);   // the cabinet on the wall
-        foreach (var (x, y) in doors) Spot(x, y, _q.OffDoorsM);
-        foreach (var o in s.Buildings.Where(o => o.PipeKm > 0))
+        foreach (var (x, y, r) in all.Spots.Within(h.X, h.Y, reach)) Spot(x, y, r);
+        foreach (var o in all.Piped)
         {
             double dx = o.PipeX - o.X, dy = o.PipeY - o.Y, len = Math.Max(0.1, Math.Sqrt(dx * dx + dy * dy)), mid = ((h.X - o.X) * dx + (h.Y - o.Y) * dy) / len;
             for (double t = Math.Max(0, mid - reach); t < Math.Min(len, mid + reach); t += 0.5) Spot(o.X + dx * t / len, o.Y + dy * t / len, _q.OffCablesM);
@@ -268,23 +332,43 @@ public sealed partial class Banks : Node3D
         return (w, high);
     }
 
+    void Drop(Bank b) { Thin(b); b.Far?.QueueFree(); b.Far = null; }
+
+    /// <summary>Back to the coarse soil alone.</summary>
+    void Thin(Bank b)
+    {
+        foreach (var node in b.Close) node.QueueFree();
+        b.Close.Clear();
+        if (b.Far != null) b.Far.VisibilityRangeBegin = 0;
+    }
+
     void Heap(Bank b, float grown)
     {
-        foreach (var node in b.Nodes) node.QueueFree();
-        b.Nodes.Clear();
+        Drop(b);
+        b.Grown = grown;
         if (grown <= 0 || b.Out.Max() < 0.2f) return;
+        b.Far = Add(b, Soil(b, grown, b.World.Origin, 3, 4), _terrain.BankMaterial, false, 0, _q.SeenToM);
+    }
+
+    void Fine(Bank b)
+    {
         var origin = b.World.Origin;
-        Add(Soil(b, grown, origin, 1, Rows), _terrain.BankMaterial, true, 0, _q.NearToM);
-        Add(Soil(b, grown, origin, 3, 4), _terrain.BankMaterial, false, _q.NearToM, _q.SeenToM);
-        if (grown < 1) return;
-        Add(Strew(b, origin), _stone, false, 0, _q.StonesToM);
-        Add(Left(b, origin), BuildingLayer.BagsMaterial(false), true, 0, _q.NearToM);
-        void Add(ArrayMesh? mesh, Material look, bool shadow, float from, float to)
+        void Near(ArrayMesh? mesh, Material look, bool shadow, float to) { if (Add(b, mesh, look, shadow, 0, to) is { } node) b.Close.Add(node); }
+        Near(Soil(b, b.Grown, origin, 1, Rows), _terrain.BankMaterial, true, _q.NearToM);
+        if (b.Grown >= 1)
         {
-            if (mesh == null) return;
-            var node = new MeshInstance3D { Mesh = mesh, MaterialOverride = look, Position = origin, CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeBegin = from, VisibilityRangeEnd = to };
-            AddChild(node); b.Nodes.Add(node);
+            Near(Strew(b, origin), _stone, false, _q.StonesToM);
+            Near(Left(b, origin), BuildingLayer.BagsMaterial(false), true, _q.NearToM);
         }
+        b.Far!.VisibilityRangeBegin = _q.NearToM;
+    }
+
+    MeshInstance3D? Add(Bank b, ArrayMesh? mesh, Material look, bool shadow, float from, float to)
+    {
+        if (mesh == null) return null;
+        var node = new MeshInstance3D { Mesh = mesh, MaterialOverride = look, Position = b.World.Origin, CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeBegin = from, VisibilityRangeEnd = to };
+        AddChild(node);
+        return node;
     }
 
     static ArrayMesh Made(Vector3[] v, Vector3[] n, Color[] c, Vector2[] uv, Vector2[] uv2, int[]? idx)

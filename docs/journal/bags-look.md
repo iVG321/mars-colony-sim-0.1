@@ -69,3 +69,9 @@ Frame times, 1,000 people (no bags), 1920x1080, nothing else running, run in tur
 | 1,200 m | 9.82 / 9.82 | 10.9 | 9.62 / 9.69 |
 
 Bags on every building were not timed again. The gate's result on this commit is in the job's report.
+
+# Banks at 1,000 people (review, 25 Dec)
+
+With bags on all 250 homes of a `--crew 1000` colony every bank was made in full at once (stones and all): 12.8 s and 2.8 GB of garbage on the cloud machine, and every change to the base asked every bank
+about every building and cable again (0.34 s). Now only the coarse soil is made for every bank; the fine soil, stones and sacks are made for those near the camera, one a frame (`Banks.Follow`), and
+`Near` asks a square grid. A bagging job's step only re-heaps its own bank. Measured there after: 0.5 s and 170 MB. Close up the picture is the same.
