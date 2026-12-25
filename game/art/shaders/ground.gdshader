@@ -77,6 +77,7 @@ uniform float bed_whole = 0.04;
 uniform float bed_high_m = 0.045;
 uniform vec3 bed_colour = vec3(1.16, 1.34, 1.5);
 uniform float bed_sand = 0.62;
+uniform vec2 bed_seen = vec2(0.18, 0.5);   // metres a pixel: from where to where its height and shade fade
 global uniform vec3 sky_sun;
 // the ice map (2026-12-10): the survey's ground ice over the whole map (map_origin, map_size), one texel per 10 m: r the water share on a log
 // ramp (1% to 90%), g surveyed, b a deposit. ice_on: the faint frost tint of mapped deposits, always; ice_full: the Ice overlay's heatmap
@@ -296,8 +297,8 @@ vec3 rock_at(vec2 p, mat2 so, float slab_m, float px, float whole) {
 }
 // open rock with the wind's dust lying in it, level as water: level is how high it stands, in the same measure as rock_high. What lies lower is a smooth floor of dust, what stands out is
 // rough bare rock with a step and a shadow at its edge. c: the ground there, plain: it without its grit; slope: how the surface rises. Gives how much bare rock is here (x), how smooth
-// the dust (y), the shattered edge (z)
-vec3 lay_rock(vec2 p, mat2 so, float slab_m, float high_m, float whole, float level, vec3 plain, vec3 tint, float mpx, inout vec3 c, out vec2 slope) {
+// the dust (y), the shattered edge (z). seen: metres a pixel, from where to where its height and shade fade; its skin goes sooner
+vec3 lay_rock(vec2 p, mat2 so, float slab_m, float high_m, float whole, float level, vec3 plain, vec3 tint, float mpx, vec2 seen, inout vec3 c, out vec2 slope) {
     float px = mpx / slab_m; slope = vec2(0.0);
     vec3 rk = rock_at(p, so, slab_m, px, whole);
     float h = rock_high(rk), deep = level - h, top = max(h, level);
@@ -318,11 +319,11 @@ vec3 lay_rock(vec2 p, mat2 so, float slab_m, float high_m, float whole, float le
     c = mix(c, plain * (0.95 + 0.10 * (fine(p * 23.0, mpx * 23.0) - 0.5) + 0.08 * (noise(p * 2.3) - 0.5)), 0.8 * smooth_);
     c = mix(c, rock, bare * (1.0 - film));
     c *= 1.0 - 0.50 * bare * smoothstep(0.35, 1.0, rk.x);                     // an empty crack is dark
-    float al = length(sky_sun.xz);
-    if (close > 0.0) {
+    float al = length(sky_sun.xz), stands = 1.0 - smoothstep(seen.x, seen.y, mpx);
+    if (stands > 0.0) {
         float st = 0.010 + 0.7 * mpx;
         float hx = max(rock_high(rock_at(p + vec2(st, 0.0), so, slab_m, px, whole)), level), hy = max(rock_high(rock_at(p + vec2(0.0, st), so, slab_m, px, whole)), level);
-        slope += clamp((vec2(hx, hy) - top) * high_m / st, -0.45, 0.45) * close;
+        slope += clamp((vec2(hx, hy) - top) * high_m / st, -0.45, 0.45) * stands;
         if (al > 1e-3) {
             c *= clamp(1.0 - dot(slope, sky_sun.xz / al) * wear_soft_light * (1.0 - night), 0.55, 1.08);
             if (sky_sun.y > 0.05) {
@@ -332,7 +333,7 @@ vec3 lay_rock(vec2 p, mat2 so, float slab_m, float high_m, float whole, float le
                     float off = reach * (i == 1 ? 0.35 : 0.85);
                     lit = min(lit, 1.0 - smoothstep(0.03, 0.22, rock_high(rock_at(p + sky_sun.xz / al * off, so, slab_m, px, whole)) - top - off * rise / high_m));
                 }
-                c *= 1.0 - 0.55 * (1.0 - lit) * close * (1.0 - night);
+                c *= 1.0 - 0.55 * (1.0 - lit) * stands * (1.0 - night);
             }
         }
     }
@@ -489,6 +490,7 @@ void fragment() {
     // open bedrock: flat pale slabs snapped apart, dark grime down the cracks, sand creeping over it from the edge in tongues and lying in the hollows
     vec2 bed_slope = vec2(0.0);
     float bed_open = 0.0;
+#ifdef BEDROCK   // TerrainLayer draws the triangles that have any with this defined
     if (skirt < -0.02) {
         float fray = 0.46 * (noise(p * 0.21 + 91.0) - 0.5) + 0.34 * (noise(p * 0.63 + 17.0) - 0.5) + 0.16 * (fine(p * 2.3 + 5.0, mpx * 2.3) - 0.5);
         float lies = -skirt + fray;
@@ -496,12 +498,13 @@ void fragment() {
             mat2 lie_so = mat2(vec2(0.94, 0.34), vec2(-0.34, 0.94));
             // the dust's level: over all of it past the edge, further in it lies in the cracks and over the low and leaning slabs, here more, there less
             float level = max(bed_sand - 1.0 - (lies - 0.55) * 2.6, bed_sand - 1.0) + 1.1 * (noise(p * 0.37 + 5.0) - 0.5) + 0.5 * (noise(p * 1.3 + 9.0) - 0.5);
-            vec3 l = lay_rock(p, lie_so, bed_slab_m, bed_high_m, bed_whole, level, c / grained, bed_colour, mpx, c, bed_slope);
+            vec3 l = lay_rock(p, lie_so, bed_slab_m, bed_high_m, bed_whole, level, c / grained, bed_colour, mpx, bed_seen, c, bed_slope);
             bed_open = l.x;
             grit_slope *= 1.0 - 0.75 * l.y;
             grit_slope *= 1.0 - bed_open;
         }
     }
+#endif
 
     // the yard: a broad, soft scuffing wherever people work about, the bright dust kicked off. What took a way
     // over the ground, wheels or boots, is drawn from the ways themselves, below
@@ -658,7 +661,7 @@ void fragment() {
                             mat2 lies_so = in_path ? mat2(vec2(cos(lie_at), -sin(lie_at)), vec2(sin(lie_at), cos(lie_at))) : mat2(vec2(0.88, 0.47), vec2(-0.47, 0.88));
                             float level = -(where_ - 0.585) * 4.5 + crust_sand - 0.75 + 0.5 * (noise(p * 0.9 / crust_m + 5.0) - 0.5) + 0.3 * (noise(p * 2.6 / crust_m) - 0.5);
                             vec3 was = c, plain = bare / grained; vec2 sl;
-                            vec3 l = lay_rock(p, lies_so, crust_m, high_m, torn, level, plain, vec3(1.04, 1.16, 1.29), mpx, c, sl);
+                            vec3 l = lay_rock(p, lies_so, crust_m, high_m, torn, level, plain, vec3(1.04, 1.16, 1.29), mpx, vec2(0.05, 0.15), c, sl);
                             float bare_ = open * l.x;
                             c = mix(was, c, open * max(l.x, l.y) * wear_crust);
                             crumb_slope *= 1.0 - 0.75 * bare_;

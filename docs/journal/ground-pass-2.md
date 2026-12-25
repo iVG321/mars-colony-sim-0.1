@@ -72,3 +72,26 @@ The numbers in the first part of this file (reaches, `tone`, `broad`, `grime`, t
 
 Checked (25 Dec): `tools/gate.ps1` passes, both starts reach sol 300 with 0 deaths, build and save check fine; `dev_1000crew` opens and draws, no shader errors. When a picture run quits early
 `Models.BakeLight` can still crash on the way out: older code, seen on the first pass's build too.
+
+# Bedrock made cheap (25 Dec, second job)
+
+- **What cost:** not the rock's pixels (about 1% of the plain, 0.26 ms at 1,200 m) but its lines in the ground's shader. With the rock switched off by a condition no pixel meets the frame was still 0.9 ms
+  slower than with the lines cut out: the card sets every pixel of the plain up for the longest path. Leaving out single parts of the rock (its shade, its chips, its shattered bits) won nothing.
+- **What was done:** the triangles with open rock are a surface of their own in each ground chunk (`TerrainLayer.Parted`), drawn with the same `ground.gdshader` and `BEDROCK` defined. Whatever is set on
+  the ground's material goes to all of `TerrainLayer.Soils`. The pictures are the same pixel for pixel.
+- **Default zoom:** the rock's height and shade faded where a pixel is 5 to 15 cm, which is just where the default camera stands, so only pale flat patches were left. Open rock keeps them to 18 to 50 cm now
+  (`bedrock.seen_m_a_pixel` in `data/stones.json`); only rock pixels pay. Close up nothing changed. Roads and paths keep the old fade: their rock is in the plain's shader.
+- **Rock in roads and paths** stands higher (`crust_high_m` 0.03 to 0.05 m, a look only): shaded breaks and ledges, clean edges, no pixel steps.
+- Pictures, before left: `docs/shots/ground-pass-2/cheap-*.jpg`.
+
+Frame times, `dev_1000crew` save (1,000 people), 1920x1080, nothing else running, main 1f4f10e and this branch (4cd05c6) run in turn twice, middles in ms (the
+same camera on both):
+
+| camera | main | this branch before (c484e25) | this branch now |
+|---|---|---|---|
+| 150 m | 8.04 / 8.10 | 8.3 | 7.78 / 7.76 |
+| 500 m | 8.13 / 8.14 | 8.5 | 7.64 / 7.65 |
+| 1,200 m | 9.76 / 9.77 | 10.90 | 9.64 / 9.62 |
+
+Known: rock in roads and paths still loses its shade from the middle zoom on (25 m: fine; 60 m: a pale strip a few pixels wide).
+Checked: `tools/gate.ps1` on 4cd05c6 passes, both starts reach sol 300 with 0 deaths, build and save check fine. There is no separate core suite in this repo; the gate is the check.

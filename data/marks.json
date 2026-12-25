@@ -73,7 +73,7 @@
     "path_crust_turn_deg": 62,
     "path_whole": 0.17,
     "_path_crust": "A footpath shows the haul road's own rock, a little smaller. path_crust_turn_deg: its long breaks cross the path at this slant, so none runs down the middle; path_whole: how much less of it has gone to pieces (0: as on the road).",
-    "crust_high_m": 0.030,
+    "crust_high_m": 0.050,
     "crust_sand": 0.55,
     "_crust_sand": "Sand on the bedrock. crust_sand: how far it fills the cracks and the ridges along them, 0 to 1. It lies level, as water would: the low slabs go under first, the high ones stand out bare.",
     "_crust_m": "How far apart the long breaks in the bedrock run on an old haul road, and in an old footpath; crust_high_m: how far one slab lies above the next (half of it in a path)."

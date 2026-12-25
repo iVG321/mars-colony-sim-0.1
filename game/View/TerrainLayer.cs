@@ -31,7 +31,8 @@ public sealed partial class TerrainLayer : Node3D
         public bool Pads;
     }
 
-    sealed record MeshData(Vector3[] Vertices, Vector3[] Normals, Color[] Colours, Vector2[] Uv, Vector2[] Uv2, int[] Indices);
+    /// <summary>Rock: the triangles with open bedrock in them, drawn with a shader of their own.</summary>
+    sealed record MeshData(Vector3[] Vertices, Vector3[] Normals, Color[] Colours, Vector2[] Uv, Vector2[] Uv2, int[] Indices, MeshData? Rock = null);
     /// <summary>A chunk's meshes from a worker: the near level when the camera is close, the others and the rocks when its ground changed.</summary>
     sealed record Built(Chunk Chunk, MeshData? Near, MeshData? Mid, MeshData? Far, (Transform3D, Color, bool)[]? Rocks, int Gen);
     /// <summary>A rock: its place in its chunk, how far it stands off the ground, when it goes as its ground is levelled (0 to 1),
@@ -43,7 +44,7 @@ public sealed partial class TerrainLayer : Node3D
     Terrain _terrain = null!;
     Chunk[] _chunks = Array.Empty<Chunk>();
     int _chunksX, _chunksY;
-    ShaderMaterial _material = null!, _skirtMaterial = null!, _bankMaterial = null!, _ringMaterial = null!;
+    ShaderMaterial _material = null!, _skirtMaterial = null!, _bankMaterial = null!, _bedMaterial = null!, _ringMaterial = null!;
     StandardMaterial3D _rockMaterial = null!;
     ShaderMaterial _rockLook = null!;
     /// <summary>What lies loose on the ground: it leaves the ways wheels and boots wear (WearLayer and BaseSheet set their maps on these).</summary>
@@ -62,7 +63,8 @@ public sealed partial class TerrainLayer : Node3D
     public ShaderMaterial Material => _material;
     /// <summary>The same ground heaped up (Banks): its own shader, as the plain would pay for the banks' few lines on every pixel, with no bank about.</summary>
     public ShaderMaterial BankMaterial => _bankMaterial;
-    /// <summary>Both of them: what the light, the weather and the overlays do to the ground they do to a bank too.</summary>
+    /// <summary>The same ground where bedrock lies open: its own shader, drawn on the triangles that have some. In the plain's shader its lines cost every pixel of the plain close to a
+    /// millisecond, with no rock about. Soils is all three: what the light, the weather and the overlays do to the plain they do to open rock and banks too.</summary>
     public ShaderMaterial[] Soils { get; private set; } = Array.Empty<ShaderMaterial>();
 
     public void Build(WorldMap map, Land land, IEnumerable<Rect2> footprintsSim)
@@ -78,8 +80,9 @@ public sealed partial class TerrainLayer : Node3D
         _material = new ShaderMaterial { Shader = GD.Load<Shader>(GroundShaderPath) };
         _skirtMaterial = new ShaderMaterial { Shader = new Shader { Code = GD.Load<Shader>(GroundShaderPath).Code.Replace("render_mode cull_disabled;", "render_mode cull_disabled, shadows_disabled;") } };
         _bankMaterial = new ShaderMaterial { Shader = new Shader { Code = GD.Load<Shader>(GroundShaderPath).Code.Replace("render_mode cull_disabled;", "render_mode cull_disabled;\n#define BANK") } };
-        Soils = [_material, _bankMaterial];
-        foreach (var m in new[] { _material, _skirtMaterial, _bankMaterial })
+        _bedMaterial = new ShaderMaterial { Shader = new Shader { Code = GD.Load<Shader>(GroundShaderPath).Code.Replace("render_mode cull_disabled;", "render_mode cull_disabled;\n#define BEDROCK") } };
+        Soils = [_material, _bedMaterial, _bankMaterial];
+        foreach (var m in Soils.Append(_skirtMaterial))
         {
             m.SetShaderParameter("rock_colour", ViewStyle.TerrainRock);
             m.SetShaderParameter("haze_colour", ViewStyle.DaySkyHorizon);
@@ -91,7 +94,7 @@ public sealed partial class TerrainLayer : Node3D
         _rockMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1f };
         _rockLook = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/pebble.gdshader") };
         AddChild(_stones = new LooseStones(rules, map, UnderStones));
-        foreach (var m in new[] { _material, _skirtMaterial, _bankMaterial }) { m.SetShaderParameter("drift_numbers", _stones.DriftNumbers); m.SetShaderParameter("map_corner", new Vector2(Position.X, Position.Z)); }
+        foreach (var m in Soils.Append(_skirtMaterial)) { m.SetShaderParameter("drift_numbers", _stones.DriftNumbers); m.SetShaderParameter("map_corner", new Vector2(Position.X, Position.Z)); }
         Loose = [_rockLook, _stones.Stone, _stones.Slabs, _stones.Shade];
         for (int i = 0; i < _rubbleMeshes.Length; i++) _rubbleMeshes[i] = Stones.Make(ViewStyle.PebbleSeed + (ulong)i, 0.5f, 0, 3);
         for (int i = 0; i < _rockMeshes.Length; i++) _rockMeshes[i] = Stones.Make(ViewStyle.PebbleSeed ^ (ulong)(i + 1), 0.5f, 1, 7);
@@ -145,12 +148,12 @@ public sealed partial class TerrainLayer : Node3D
         Meshes("no ground mesh", n => n.Visible = false, n => n.Visible = true);
         Meshes("ground: no shadow", n => n.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, n => n.CastShadow = GeometryInstance3D.ShadowCastingSetting.On);
         var plain = new StandardMaterial3D { AlbedoColor = ViewStyle.Ground, Roughness = 1 };
-        Meshes("ground: plain colour", n => n.MaterialOverride = plain, n => n.MaterialOverride = _material);
+        Meshes("ground: plain colour", n => n.MaterialOverride = plain, n => n.MaterialOverride = null);
         Each("ground: middle level", c => c.Lod0, n => n.Visible = false, n => n.Visible = true);   // with the next line, the middle level alone
         foreach (var (name, uniform, off) in new[] { ("ground: no wheel tracks", "wear_on", (Variant)0f), ("ground: no footprints", "zone_size", new Vector2(1e-4f, 1e-4f)), ("ground: no yards", "base_size", new Vector2(1e-4f, 1e-4f)) })
         {
             Variant was = default;
-            t.Step(name, () => { was = _material.GetShaderParameter(uniform); _material.SetShaderParameter(uniform, off); }, () => _material.SetShaderParameter(uniform, was));
+            t.Step(name, () => { was = _material.GetShaderParameter(uniform); foreach (var m in Soils) m.SetShaderParameter(uniform, off); }, () => { foreach (var m in Soils) m.SetShaderParameter(uniform, was); });
         }
         t.Step("everything on, last");
     }
@@ -162,7 +165,7 @@ public sealed partial class TerrainLayer : Node3D
         void Middle(Action<MeshInstance3D> a) { foreach (var c in _chunks) if (c.Lod0 != null) a(c.Lod1!); }
         var plain = new StandardMaterial3D { AlbedoColor = ViewStyle.Ground, Roughness = 1 };
         t.Step("middle level instead", () => { Near(n => n.Visible = false); Middle(n => n.VisibilityRangeBegin = 0); }, () => { Near(n => n.Visible = true); foreach (var c in _chunks) Ranges(c); });
-        t.Step("plain colour", () => Near(n => n.MaterialOverride = plain), () => Near(n => n.MaterialOverride = _material));
+        t.Step("plain colour", () => Near(n => n.MaterialOverride = plain), () => Near(n => n.MaterialOverride = null));
         t.Step("no loose stones", () => _stones.Show(false, false), () => _stones.Show(true, true));
         t.Step("stones: no shadow", () => _stones.Show(true, false), () => _stones.Show(true, true));
     }
@@ -172,7 +175,7 @@ public sealed partial class TerrainLayer : Node3D
         m.SetShaderParameter("tex_grain", GD.Load<Texture2D>("res://art/world/ground_grain.png"));
         foreach (var (name, rgb) in q.Regolith) m.SetShaderParameter(name, rgb);
         foreach (var (name, value) in q.Ground) m.SetShaderParameter(name, value);
-        m.SetShaderParameter("bed_slab_m", q.Bed.SlabM); m.SetShaderParameter("bed_whole", q.Bed.Whole); m.SetShaderParameter("bed_high_m", q.Bed.HighM); m.SetShaderParameter("bed_colour", q.Bed.Colour); m.SetShaderParameter("bed_sand", q.Bed.Sand);
+        m.SetShaderParameter("bed_slab_m", q.Bed.SlabM); m.SetShaderParameter("bed_whole", q.Bed.Whole); m.SetShaderParameter("bed_high_m", q.Bed.HighM); m.SetShaderParameter("bed_colour", q.Bed.Colour); m.SetShaderParameter("bed_sand", q.Bed.Sand); m.SetShaderParameter("bed_seen", q.Bed.Seen);
         m.SetShaderParameter("ground_ref", new Vector3(ViewStyle.Ground.R, ViewStyle.Ground.G, ViewStyle.Ground.B));
         m.SetShaderParameter("tex_gain", ViewStyle.RegolithGain);
         m.SetShaderParameter("tex_on", ViewStyle.WorldTextures ? 1f : 0f);
@@ -188,7 +191,7 @@ public sealed partial class TerrainLayer : Node3D
     {
         if (Mathf.Abs(storm - _storm) < 0.002f) return;
         _storm = storm;
-        foreach (var m in new[] { _material, _skirtMaterial, _bankMaterial }) m.SetShaderParameter("storm", storm);
+        foreach (var m in Soils.Append(_skirtMaterial)) m.SetShaderParameter("storm", storm);
     }
 
     /// <summary>True when every chunk near the camera has its near level (screenshots wait for it).</summary>
@@ -324,20 +327,12 @@ public sealed partial class TerrainLayer : Node3D
 
     MeshInstance3D AddMesh(Chunk c, MeshData m, float begin, float end)
     {
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = m.Vertices;
-        arrays[(int)Mesh.ArrayType.Normal] = m.Normals;
-        arrays[(int)Mesh.ArrayType.Color] = m.Colours;
-        arrays[(int)Mesh.ArrayType.TexUV] = m.Uv;
-        arrays[(int)Mesh.ArrayType.TexUV2] = m.Uv2;
-        arrays[(int)Mesh.ArrayType.Index] = m.Indices;
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        Lay(mesh, m, _material);
+        if (m.Rock != null) Lay(mesh, m.Rock, _bedMaterial);
         var node = new MeshInstance3D
         {
             Mesh = mesh,
-            MaterialOverride = _material,
             Position = new Vector3(c.I * ViewStyle.TerrainChunkM, 0, c.J * ViewStyle.TerrainChunkM),
             CustomAabb = new Aabb(new Vector3(0, -ViewStyle.TerrainBoxHalfHeightM, 0),
                 new Vector3(ViewStyle.TerrainChunkM, 2 * ViewStyle.TerrainBoxHalfHeightM, ViewStyle.TerrainChunkM)),
@@ -426,7 +421,42 @@ public sealed partial class TerrainLayer : Node3D
                 idx.AddRange(new[] { a, b, c, b, d, c });
             }
         }
-        return new MeshData(verts, normals, colours, uv, uv2, idx.ToArray());
+        return Parted(new MeshData(verts, normals, colours, uv, uv2, idx.ToArray()));
+    }
+
+    static void Lay(ArrayMesh mesh, MeshData m, ShaderMaterial look)
+    {
+        if (m.Indices.Length == 0) return;
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = m.Vertices;
+        arrays[(int)Mesh.ArrayType.Normal] = m.Normals;
+        arrays[(int)Mesh.ArrayType.Color] = m.Colours;
+        arrays[(int)Mesh.ArrayType.TexUV] = m.Uv;
+        arrays[(int)Mesh.ArrayType.TexUV2] = m.Uv2;
+        arrays[(int)Mesh.ArrayType.Index] = m.Indices;
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, look);
+    }
+
+    /// <summary>The triangles with open bedrock at a corner go to a mesh of their own (Rock), with only the corners they need.</summary>
+    static MeshData Parted(MeshData m)
+    {
+        if (!Array.Exists(m.Uv, q => q.X < 0)) return m;
+        var plain = new List<int>(m.Indices.Length); var rock = new List<int>(); var from = new List<int>();
+        var to = new Dictionary<int, int>();
+        for (int k = 0; k < m.Indices.Length; k += 3)
+        {
+            var three = m.Indices.AsSpan(k, 3);
+            if (m.Uv[three[0]].X >= 0 && m.Uv[three[1]].X >= 0 && m.Uv[three[2]].X >= 0) { plain.AddRange(three); continue; }
+            foreach (int v in three)
+            {
+                if (!to.TryGetValue(v, out int own)) { to[v] = own = from.Count; from.Add(v); }
+                rock.Add(own);
+            }
+        }
+        T[] Some<T>(T[] all) => from.ConvertAll(v => all[v]).ToArray();
+        return m with { Indices = plain.ToArray(), Rock = new MeshData(Some(m.Vertices), Some(m.Normals), Some(m.Colours), Some(m.Uv), Some(m.Uv2), rock.ToArray()) };
     }
 
     static Color SurfaceColour(TerrainSurface s)
