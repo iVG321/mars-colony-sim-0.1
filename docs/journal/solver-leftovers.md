@@ -124,3 +124,14 @@ Until then nothing but the order of the list could choose, and the order may not
 
 `--check-saves` on the tight start ends with one FAIL ("refused when a building's parts change"): that check edits the 8 kW reactor, and the
 tight start has the small one. The saves themselves pass there, saved at sol 90 in a storm. The gate uses the normal start.
+
+# The gate picks its own length (12-25)
+
+Ivo: the solver check only when the solver code is touched; 100 sols for graphics, UI and everyday jobs, 300 when the solver, the sim rules
+or the balance numbers change. `tools/gate.ps1` looks at what changed since the branch left origin/main, uncommitted and new files too,
+and prints its choice and why. `-Sols N` wins. When git cannot say, it runs everything at 300.
+
+- 100 sols is a list of what cannot move a run: `game/`, `docs/`, `art/`, `reference/`, `tools/`, notes, and the view-only data files by name.
+  Everything else is 300, so a new view-only data file has to be added to the list to count as one.
+- All of `src/` is 300, the cards and hints in `src/Advice` too: the bot presses the hints' buttons. So is `data/hale.json`, which has the
+  numbers that pick the next goal beside the words.
