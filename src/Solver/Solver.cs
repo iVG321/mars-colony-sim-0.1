@@ -90,7 +90,7 @@ public sealed class Result
     public double[] Curtailed = Array.Empty<double>();
     public Cut[] Cuts = Array.Empty<Cut>();
     public int CutCount;
-    /// <summary>How often a band's shares were worked out (0: nothing was short).</summary>
+    /// <summary>How often shares were worked out this tick (0: nothing was short).</summary>
     public int Passes;
 }
 
@@ -117,12 +117,18 @@ public sealed class BandSolver
     /// <summary>Per taker: min_load has it switched off; the round that did so (0: none, or before any); its net ran dry, so its share stands.</summary>
     bool[] _off = Array.Empty<bool>(), _stopped = Array.Empty<bool>();
     int[] _round = Array.Empty<int>();
-    // the nets that run dry in the band being filled
+    /// <summary>The demands of each converter, one after the other (only worked out in a tick that is short of something).</summary>
+    int[] _inputStart = Array.Empty<int>(), _input = Array.Empty<int>();
+    bool _inputsKnown;
+    // The nets that are short in the band being shared out: which net, what it has for the band, why it is no more. Nets linked by
+    // a converter on both are one group, a chain from its first: groups cannot touch each other, so each is shared out by itself.
     int _shortCount;
-    int[] _short = Array.Empty<int>();
-    double[] _pool = Array.Empty<double>(), _dryAt = Array.Empty<double>();
-    bool[] _dry = Array.Empty<bool>();
+    int[] _short = Array.Empty<int>(), _shortOf = Array.Empty<int>(), _root = Array.Empty<int>(), _next = Array.Empty<int>(), _last = Array.Empty<int>();
+    double[] _pool = Array.Empty<double>();
     CutReason[] _why = Array.Empty<CutReason>();
+    // and while shares rise on them: what those still rising ask, what those stopped took, the share it runs dry at
+    int[] _risers = Array.Empty<int>(), _seenOn = Array.Empty<int>();
+    double[] _rising = Array.Empty<double>(), _taken = Array.Empty<double>(), _dryAt = Array.Empty<double>();
 
     public void Solve(Problem p, Result r)
     {
@@ -131,9 +137,11 @@ public sealed class BandSolver
         Problem.Grow(ref r.ConvRun, C);
         Problem.Grow(ref r.FromFree, N); Problem.Grow(ref r.FromStore, N); Problem.Grow(ref r.ToStore, N); Problem.Grow(ref r.Curtailed, N);
         Problem.Grow(ref _base, D); Problem.Grow(ref _order, D); Problem.Grow(ref _taker, D);
-        Problem.Grow(ref _share, T); Problem.Grow(ref _limNet, T); Problem.Grow(ref _limWhy, T); Problem.Grow(ref _off, T); Problem.Grow(ref _round, T); Problem.Grow(ref _stopped, T);
+        Problem.Grow(ref _share, T); Problem.Grow(ref _limNet, T); Problem.Grow(ref _limWhy, T); Problem.Grow(ref _off, T); Problem.Grow(ref _round, T); Problem.Grow(ref _stopped, T); Problem.Grow(ref _seenOn, T);
         Problem.Grow(ref _used, N);
-        Problem.Grow(ref _short, N); Problem.Grow(ref _pool, N); Problem.Grow(ref _dryAt, N); Problem.Grow(ref _dry, N); Problem.Grow(ref _why, N);
+        Problem.Grow(ref _inputStart, C + 1); Problem.Grow(ref _input, D);
+        Problem.Grow(ref _short, N); Problem.Grow(ref _shortOf, N); Problem.Grow(ref _root, N); Problem.Grow(ref _next, N); Problem.Grow(ref _last, N); Problem.Grow(ref _pool, N); Problem.Grow(ref _why, N);
+        Problem.Grow(ref _risers, N); Problem.Grow(ref _rising, N); Problem.Grow(ref _taken, N); Problem.Grow(ref _dryAt, N);
 
         // Group demands by (band, net): counting sort. Order inside a group never decides who wins.
         int keys = B * N;
@@ -145,7 +153,7 @@ public sealed class BandSolver
         for (int d = 0; d < D; d++) _order[_cursor[p.DBand[d] * N + p.DNet[d]]++] = d;
 
         for (int c = 0; c < C; c++) r.ConvRun[c] = Math.Clamp(p.ConvWant[c], 0, 1);
-        for (int t = 0; t < T; t++) { _share[t] = 1; _limNet[t] = -1; _off[t] = false; _round[t] = 0; }
+        for (int t = 0; t < T; t++) { _share[t] = 1; _limNet[t] = -1; _off[t] = false; _round[t] = 0; _seenOn[t] = -1; }
         for (int d = 0; d < D; d++)
         {
             int c = p.DConv[d];
@@ -155,10 +163,12 @@ public sealed class BandSolver
         for (int n = 0; n < N; n++) _used[n] = 0;
 
         r.Passes = 0;
+        _inputsKnown = false;
         for (int b = 0; b < B; b++)
         {
             FindShort(p, b);
-            if (_shortCount > 0) ShareBand(p, r, b);
+            if (_shortCount > 0) { ListInputs(p); LinkShort(p, b); }
+            for (int k = 0; k < _shortCount; k++) if (_root[k] == k) Share(p, r, b, k);
             for (int n = 0; n < N; n++)
                 for (int i = _start[b * N + n]; i < _start[b * N + n + 1]; i++) { int d = _order[i]; _used[n] += _base[d] * _share[_taker[d]]; }
         }
@@ -177,6 +187,7 @@ public sealed class BandSolver
         _shortCount = 0;
         for (int n = 0; n < N; n++)
         {
+            _shortOf[n] = -1;
             int s = _start[b * N + n], e = _start[b * N + n + 1];
             if (s == e) continue;
             double ask = 0;
@@ -190,89 +201,130 @@ public sealed class BandSolver
             if (pool >= ask) continue;
 
             int k = _shortCount++;
-            _short[k] = n; _pool[k] = pool;
+            _short[k] = n; _shortOf[n] = k; _pool[k] = pool;
             _why[k] = byRate < byLevel ? CutReason.StoreRate
                 : Math.Max(0, level * effOut - drawn) > byLevel + Eps * Math.Max(1, cap) ? CutReason.BatteryFloor
                 : CutReason.Short;
         }
     }
 
-    /// <summary>
-    /// Shares out a band that is short of something, min_load and all. Whoever ends under its min_load is switched off, the one
-    /// furthest under first (equals together), and the rest share again. Then those switched off are asked once more, last one
-    /// first: what others gave back since may be enough for them.
-    /// </summary>
-    void ShareBand(Problem p, Result r, int b)
+    void ListInputs(Problem p)
     {
-        SwitchOffHopeless(p, b);
-        Rise(p, r, b);
+        if (_inputsKnown) return;
+        _inputsKnown = true;
+        int C = p.ConvCount, D = p.DemandCount;
+        Array.Clear(_inputStart, 0, C + 1);
+        for (int d = 0; d < D; d++) if (p.DConv[d] >= 0) _inputStart[p.DConv[d]]++;
+        for (int c = 0, at = 0; c <= C; c++) { at += _inputStart[c]; _inputStart[c] = at; }
+        for (int d = D - 1; d >= 0; d--) if (p.DConv[d] >= 0) _input[--_inputStart[p.DConv[d]]] = d;
+    }
+
+    /// <summary>Chains the short nets that share a converter into groups. A group is known by its first net.</summary>
+    void LinkShort(Problem p, int b)
+    {
+        for (int k = 0; k < _shortCount; k++) _root[k] = k;
+        for (int k = 0; k < _shortCount; k++)
+        {
+            var (s, e) = On(p, b, k);
+            for (int i = s; i < e; i++)
+            {
+                int d = _order[i], t = _taker[d];
+                if (_base[d] <= 0) continue;
+                if (_seenOn[t] < 0) { _seenOn[t] = k; continue; }
+                int x = Root(_seenOn[t]), y = Root(k);
+                _root[Math.Max(x, y)] = Math.Min(x, y);
+            }
+        }
+        for (int k = 0; k < _shortCount; k++)
+        {
+            int root = _root[k] = Root(k);   // never after k: the first of a group is its root
+            _next[k] = -1;
+            if (root != k) _next[_last[root]] = k;
+            _last[root] = k;
+        }
+    }
+
+    int Root(int k) { while (_root[k] != k) k = _root[k] = _root[_root[k]]; return k; }
+
+    /// <summary>
+    /// Shares out one group of short nets, min_load and all. Whoever ends under its min_load is switched off, the one furthest
+    /// under first (equals together), and the rest share again. Then those switched off are asked once more, last one first:
+    /// what others gave back since may be enough for them.
+    /// </summary>
+    void Share(Problem p, Result r, int b, int first)
+    {
+        SwitchOffHopeless(p, b, first);
+        Rise(p, r, b, first);
         int rounds = 0;
-        while (SwitchOffWorst(p, b, rounds + 1)) { rounds++; Rise(p, r, b); }
+        while (SwitchOffWorst(p, b, first, rounds + 1)) { rounds++; Rise(p, r, b, first); }
         for (bool more = rounds > 1; more;)
         {
             more = false;
             for (int round = rounds; round > 0; round--)
             {
-                if (!Switch(p, b, round, off: false, round)) continue;
-                Rise(p, r, b);
-                if (Furthest(p, b) <= Eps) { Switch(p, b, round, off: false, 0); more = true; continue; }   // enough for all of them: they stay on
-                Switch(p, b, round, off: true, round);
-                Rise(p, r, b);
+                if (!Switch(p, b, first, round, off: false, round)) continue;
+                Rise(p, r, b, first);
+                if (Furthest(p, b, first) <= Eps) { Switch(p, b, first, round, off: false, 0); more = true; continue; }   // enough for all of them: they stay on
+                Switch(p, b, first, round, off: true, round);
+                Rise(p, r, b, first);
             }
         }
     }
 
     /// <summary>Everyone's share rises together from nothing. A net that runs dry stops all who use it; the rest rise on, up to all they asked.</summary>
-    void Rise(Problem p, Result r, int b)
+    void Rise(Problem p, Result r, int b, int first)
     {
         r.Passes++;
-        for (int k = 0; k < _shortCount; k++)
+        for (int k = first; k >= 0; k = _next[k])
         {
-            _dry[k] = false;
-            var (s, e) = Group(p, b, k);
-            for (int i = s; i < e; i++) { int t = _taker[_order[i]]; _stopped[t] = false; _share[t] = _off[t] ? 0 : 1; }
+            _risers[k] = 0; _rising[k] = 0; _taken[k] = 0;
+            var (s, e) = On(p, b, k);
+            for (int i = s; i < e; i++)
+            {
+                int d = _order[i], t = _taker[d];
+                _stopped[t] = _off[t]; _share[t] = _off[t] ? 0 : 1;
+                if (!_off[t] && _base[d] > 0) { _risers[k]++; _rising[k] += _base[d]; }
+            }
         }
         double level = 0;
         while (true)
         {
             double next = 1;
-            for (int k = 0; k < _shortCount; k++)
+            for (int k = first; k >= 0; k = _next[k])
             {
-                if (_dry[k]) continue;
-                var (s, e) = Group(p, b, k);
-                double taken = 0, rising = 0;
-                for (int i = s; i < e; i++)
-                {
-                    int d = _order[i], t = _taker[d];
-                    if (_off[t]) continue;
-                    if (_stopped[t]) taken += _base[d] * _share[t]; else rising += _base[d];
-                }
-                _dryAt[k] = rising > 0 ? Math.Max(level, (_pool[k] - taken) / rising) : 1;
+                if (_risers[k] == 0) continue;
+                _dryAt[k] = Math.Max(level, (_pool[k] - _taken[k]) / _rising[k]);
                 next = Math.Min(next, _dryAt[k]);
             }
             if (next >= 1) return;
             level = next;
-            for (int k = 0; k < _shortCount; k++)
+            for (int k = first; k >= 0; k = _next[k])
             {
-                if (_dry[k] || _dryAt[k] > level + Eps) continue;   // two that run dry together (but for rounding) stop everyone on them at once
-                _dry[k] = true;
-                var (s, e) = Group(p, b, k);
-                for (int i = s; i < e; i++)
-                {
-                    int d = _order[i], t = _taker[d];
-                    if (_off[t] || _stopped[t] || _base[d] <= 0) continue;
-                    _stopped[t] = true; _share[t] = level; _limNet[t] = _short[k]; _limWhy[t] = _why[k];
-                }
+                if (_risers[k] == 0 || _dryAt[k] > level + Eps) continue;   // two that run dry together (but for rounding) stop everyone on them at once
+                var (s, e) = On(p, b, k);
+                for (int i = s; i < e; i++) { int d = _order[i]; if (!_stopped[_taker[d]] && _base[d] > 0) Stop(p, d, k, level); }
             }
         }
     }
 
-    /// <summary>Who could not reach its min_load even with a net's whole pool to itself is off before anyone shares.</summary>
-    void SwitchOffHopeless(Problem p, int b)
+    /// <summary>A demand's net ran dry: its taker's share stands, on every input it has.</summary>
+    void Stop(Problem p, int d, int k, double level)
     {
-        for (int k = 0; k < _shortCount; k++)
+        int t = _taker[d], c = p.DConv[d];
+        _stopped[t] = true; _share[t] = level; _limNet[t] = _short[k]; _limWhy[t] = _why[k];
+        if (c < 0) { Leave(k, d); return; }
+        for (int i = _inputStart[c]; i < _inputStart[c + 1]; i++)
+            if (_shortOf[p.DNet[_input[i]]] is var j and >= 0 && _base[_input[i]] > 0) Leave(j, _input[i]);
+
+        void Leave(int net, int input) { _risers[net]--; _rising[net] -= _base[input]; _taken[net] += _base[input] * level; }
+    }
+
+    /// <summary>Who could not reach its min_load even with a net's whole pool to itself is off before anyone shares.</summary>
+    void SwitchOffHopeless(Problem p, int b, int first)
+    {
+        for (int k = first; k >= 0; k = _next[k])
         {
-            var (s, e) = Group(p, b, k);
+            var (s, e) = On(p, b, k);
             for (int i = s; i < e; i++)
             {
                 int d = _order[i], t = _taker[d];
@@ -288,24 +340,24 @@ public sealed class BandSolver
     double Under(Problem p, int d, double share) => share >= 1 ? 0 : p.DMin[d] - share * _base[d] / p.DFull[d];
 
     /// <summary>The furthest anyone who runs is under its min_load; 0 when nobody is.</summary>
-    double Furthest(Problem p, int b)
+    double Furthest(Problem p, int b, int first)
     {
         double worst = 0;
-        for (int k = 0; k < _shortCount; k++)
+        for (int k = first; k >= 0; k = _next[k])
         {
-            var (s, e) = Group(p, b, k);
+            var (s, e) = On(p, b, k);
             for (int i = s; i < e; i++) { int d = _order[i], t = _taker[d]; if (!_off[t] && _base[d] > 0) worst = Math.Max(worst, Under(p, d, _share[t])); }
         }
         return worst;
     }
 
-    bool SwitchOffWorst(Problem p, int b, int round)
+    bool SwitchOffWorst(Problem p, int b, int first, int round)
     {
-        double worst = Furthest(p, b);
+        double worst = Furthest(p, b, first);
         if (worst <= Eps) return false;
-        for (int k = 0; k < _shortCount; k++)
+        for (int k = first; k >= 0; k = _next[k])
         {
-            var (s, e) = Group(p, b, k);
+            var (s, e) = On(p, b, k);
             for (int i = s; i < e; i++)
             {
                 int d = _order[i], t = _taker[d];
@@ -316,18 +368,18 @@ public sealed class BandSolver
     }
 
     /// <summary>Switches everyone a round switched off on or off again, and files them under another round (0: on for good). False: nobody.</summary>
-    bool Switch(Problem p, int b, int round, bool off, int file)
+    bool Switch(Problem p, int b, int first, int round, bool off, int file)
     {
         bool any = false;
-        for (int k = 0; k < _shortCount; k++)
+        for (int k = first; k >= 0; k = _next[k])
         {
-            var (s, e) = Group(p, b, k);
+            var (s, e) = On(p, b, k);
             for (int i = s; i < e; i++) { int t = _taker[_order[i]]; if (_round[t] == round) { _off[t] = off; _round[t] = file; any = true; } }
         }
         return any;
     }
 
-    (int S, int E) Group(Problem p, int b, int k) { int key = b * p.NetCount + _short[k]; return (_start[key], _start[key + 1]); }
+    (int S, int E) On(Problem p, int b, int k) { int key = b * p.NetCount + _short[k]; return (_start[key], _start[key + 1]); }
 
     /// <summary>Per net: what was really used comes from free supply first, then the store; spare free supply charges the store.</summary>
     void Settle(Problem p, Result r)
