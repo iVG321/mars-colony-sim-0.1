@@ -194,6 +194,7 @@ public sealed partial class BuildMenu : Control
             Put(k, wide);
         }
         if (more) { _on.Disabled = _first + all >= _shown.Count; x = Size.X - cap - _row.Frame - StepWide; Put(_on, StepWide); }
+        _row.Blanks = wells.Count == 0 && Searching ? new[] { new Rect2(cap, 0, Size.X - 2 * cap, high) } : Array.Empty<Rect2>();   // nothing found: a blank plate, no hole
         _row.Wells(wells);
         Look();
     }

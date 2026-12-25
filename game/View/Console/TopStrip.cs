@@ -302,7 +302,7 @@ public sealed partial class StripTip : PanelContainer
     public StripTip()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        var style = new StyleBoxFlat { BgColor = new Color(0.06f, 0.07f, 0.09f, 0.97f), ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 9, ContentMarginBottom = 9 };
+        var style = new StyleBoxFlat { BgColor = new Color(0.06f, 0.07f, 0.09f, 1f), ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 9, ContentMarginBottom = 9 };
         style.SetBorderWidthAll(1);
         style.BorderColor = MetalPaint.GlassEdge;
         style.SetCornerRadiusAll(3);
