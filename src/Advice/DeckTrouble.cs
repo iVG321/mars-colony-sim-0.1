@@ -88,7 +88,7 @@ public static partial class Deck
             new("Filled", string.Format(Inv, "{0:0}%", FillShare(r) * 100), Tone.Calm, string.Format(Inv, "{0:0} of {1:0} kPa. Its hatches open once it matches the rooms next door", r.RoomKpa, r.SiteKpa)) { Bar = FillShare(r) },
         };
         if (r.Kg < 0.05) return new DeckColumn("AIR GOING IN", rows);
-        rows.Add(new("Time left", FillHours(r) is { } h ? string.Format(Inv, "about {0:0.0} h", h) : r.KgH > 0.01 ? "days" : "waiting", r.KgH > 0.01 ? Tone.Calm : Tone.Warning, cost));
+        if (r.AirDone < 1) rows.Add(new("Opens at", string.Format(Inv, "{0:0}%, {1}", r.OpenShare * 100, r.OpenInH is { } h ? InHours(h) : "waiting"), r.KgH > 0.01 ? Tone.Calm : Tone.Warning, cost));
         void Gas(string res, double kg, double tank)
         {
             if (kg < 0.05) return;
@@ -101,8 +101,6 @@ public static partial class Deck
     }
 
     static double FillShare(RefillSnap r) => r.SiteKpa > 0 ? Math.Clamp(r.RoomKpa / r.SiteKpa, 0, 1) : 0;
-
-    static string FillPct(RefillSnap? r) => r == null ? "Filling with air" : string.Format(Inv, "Filling with air, {0:0}%", FillShare(r) * 100);
 
     /// <summary>Patch kits running low, from a little before the first hole can come.</summary>
     static Need? KitHint(ColonySnapshot s, GameData data)

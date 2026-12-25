@@ -255,6 +255,11 @@ public sealed record RefillSnap(double RoomKpa, double SiteKpa, double O2Kg, dou
     /// <summary>A new room, filling for the first time: its buffer gas comes from the tanks alone, what they hold past their reserve. Queued: an older one fills first.</summary>
     public bool New { get; init; }
     public bool Queued { get; init; }
+    /// <summary>Its hatches open at this share of the pressure next door.</summary>
+    public double OpenShare { get; init; } = 1;
+    /// <summary>How far its air is on the way to that (1: enough to open), and the hours it still takes at the rate it goes in now (null: none goes in).</summary>
+    public double AirDone => SiteKpa > 0 ? Math.Clamp(RoomKpa / (SiteKpa * OpenShare), 0, 1) : 1;
+    public double? OpenInH => AirDone >= 1 ? 0 : KgH > 0 ? Kg * (SiteKpa * OpenShare - RoomKpa) / (SiteKpa - RoomKpa) / KgH : null;
     public double Kg => O2Kg + BufferKg;
     public double TankKg => O2TankKg + BufferTankKg;
 }

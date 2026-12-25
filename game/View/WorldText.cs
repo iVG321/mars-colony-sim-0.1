@@ -38,6 +38,11 @@ public sealed partial class WorldText : CanvasLayer
     readonly List<Rect2> _taken = new();
     readonly List<(string Text, Color Colour, Rect2 Box, Vector2? Foot, bool Chip, int People)> _placed = new();
 
+    /// <summary>The dials over rooms that are opening: placed first, the words keep off them.</summary>
+    public HatchDials? Dials;
+    /// <summary>How far the camera looks from (m).</summary>
+    public float ViewM;
+
     public WorldText()
     {
         Layer = 0;                // under the console (layer 1)
@@ -59,6 +64,7 @@ public sealed partial class WorldText : CanvasLayer
         var cam = view.GetCamera3D();
         if (cam != null)
         {
+            Dials?.Place(cam, view.GetVisibleRect(), ViewM, delta, _taken);
             foreach (var t in WorldTag.All)
                 if (t.GetViewport() == view && t.Text.Length > 0 && t.IsVisibleInTree() && !cam.IsPositionBehind(t.GlobalPosition)) _shown.Add(t);
             _shown.Sort((a, b) => b.Priority.CompareTo(a.Priority));
@@ -102,6 +108,7 @@ public sealed partial class WorldText : CanvasLayer
     void Paint()
     {
         var ink = new Color(0, 0, 0, 0.85f);
+        Dials?.Paint(_sheet);
         foreach (var (_, colour, box, foot, _, _) in _placed)
             if (foot is { } ft) _sheet.DrawLine(new Vector2(ft.X, box.End.Y), ft, colour with { A = 0.6f }, 1.5f);
         foreach (var (text, colour, box, foot, chip, people) in _placed)

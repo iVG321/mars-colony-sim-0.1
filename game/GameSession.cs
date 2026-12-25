@@ -48,6 +48,7 @@ public partial class GameSession : Node3D
     readonly bool _backdrop;
     readonly string? _loadedFrom;   // the save file it came from
     WorldText _labels = null!;
+    OpeningRules _openingRules = null!;
     Opening? _opening;           // the first shot of a new colony
     LiveColony _live = null!;
     FrameWatchdog? _watchdog;
@@ -338,6 +339,7 @@ public partial class GameSession : Node3D
         AddChild(_pipes);
         AddChild(_power);
         AddChild(_tyres = new TyreMarks(MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://")), _data));
+        _buildings.Rules = _openingRules = new OpeningRules(MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://")));
         AddChild(_yard = new YardLights(MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://")), _data));
         AddChild(_siteMarks);
         _ghost = new Ghost();
@@ -387,6 +389,7 @@ public partial class GameSession : Node3D
         _nameTag = SelectionMarks.Tag(new Color(1, 0.92f, 0.6f), 5);
         AddChild(_nameTag);
         AddChild(_labels = new WorldText());
+        if (!_args.ContainsKey("no-hud") && !_backdrop) _labels.Dials = new HatchDials(_openingRules, _data);
 
         if (SoundDesk.Current is { } desk) _sound = new SoundScene(desk);
         _hud = new Hud();
@@ -1027,6 +1030,7 @@ public partial class GameSession : Node3D
             _yard.Apply(s, _locks, _power);
             _holes.Apply(s);
             _soil.Apply(s, _data, _buildings);
+            if (_labels.Dials?.Apply(s, _buildings.HeightOfKind) is { } opened) foreach (string id in opened) _buildings.LightUp(id);
             _buildings.Apply(s);
             _upgradeMarks.Draw(s, _data, _buildings);
             ShowTags(s);
@@ -1052,6 +1056,7 @@ public partial class GameSession : Node3D
         }
         AlbumFly(delta);
         _world.Haze(_rig.ViewDistance);
+        _labels.ViewM = _rig.ViewDistance;
         // the clock the moving parts run on (rotors, beacons): quicker with the game's speed but never a blur, and still while it is paused
         if (!_frozen || _backdrop) _clock = (_clock + delta * (_backdrop ? 1 : Math.Min(pace, 3))) % ClockWrapS;
         RenderingServer.GlobalShaderParameterSet("clock", (float)_clock);
