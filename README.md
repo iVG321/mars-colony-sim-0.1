@@ -164,6 +164,7 @@ The run exits non-zero on a death; a broken ledger or a negative stock throws.
 
 ```
 dotnet run -c Release --project src/Runner -- --check-saves 20 --sols 100   # save at sol 20, load, run both to 100: equal state, ledgers, bad files refused
+dotnet run -c Release --project src/Runner -- --check-solver 100000   # the solver's rules on random problems; other ones with --seed 5000000, one again with its own seed and 1
 dotnet run -c Release --project src/Runner -- --save-bench --crew 1000       # save file size, ms on the sim thread, write and load ms
 ```
 

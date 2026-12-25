@@ -37,7 +37,7 @@ public static class Program
         string dataDir = Loader.FindDataDir(AppContext.BaseDirectory);
         string scenario = Path.Combine(dataDir, "scenarios", "start_4crew.json");
         double sols = 100; int crew = 0; int benchTicks = 0; int printEvery = 10; double horizon = 30; double reportHour = 3;
-        double? checkSavesAt = null; bool saveBench = false; double? flowsFrom = null;
+        double? checkSavesAt = null; int solverCases = 0; bool saveBench = false; double? flowsFrom = null;
         var places = new List<Order>(); bool traceSites = false, buildRun = false, followHints = false;
         var manifest = new List<(double Sol, Order Order)>();
         var needsAt = new List<double>();
@@ -56,6 +56,7 @@ public static class Program
                 case "--check-saves": checkSavesAt = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? double.Parse(args[++i], Inv) : 20; break;
                 case "--save-bench": saveBench = true; break;
                 case "--flows": flowsFrom = double.Parse(args[++i], Inv); break; // from that sol on: every building's flows, averaged a sol (the economy view's check)
+                case "--check-solver": solverCases = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? int.Parse(args[++i], Inv) : 30000; break; // [N]: the solver's rules on N random problems, from --seed on (1 when not given)
                 case "--check-build": return BuildChecks.Run(dataDir, scenario);
                 case "--build-run": buildRun = true; break; // the --place sites tick by tick: when each stands, pad waits, plant seats (BuildRun.cs)
                 case "--trace-sites": traceSites = true; break; // every sim hour while a site stands: kit, work, crew, the why
@@ -151,6 +152,7 @@ public static class Program
                 default: Console.Error.WriteLine($"unknown argument {args[i]}"); return 2;
             }
         }
+        if (solverCases > 0) return ColonyHost.CheckSolver(MapSeed ?? 1, solverCases, Console.WriteLine) ? 0 : 1;
         if (buildRun) return BuildRun.Run(dataDir, scenario, sols, places);
         if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols, places, manifest.Where(x => x.Order is TroubleOrder or FitOrder or DismantleOrder && x.Sol < at).OrderBy(x => x.Sol).ToList());
         if (saveBench) return SaveChecks.Bench(dataDir, scenario, crew);
@@ -468,6 +470,7 @@ public static class Program
         var end = host.Snapshot();
         if (SaveTo != null) { host.Save(SaveTo); Console.WriteLine($"saved to {SaveTo}"); }
         Console.WriteLine(end.Crew.Dead == 0 ? "DONE: 0 deaths, ledgers balanced every tick, no negative stock" : $"FAILED: {end.Crew.Dead} deaths");
+        if (host.OddAmounts > 0) Console.WriteLine($"FAILED: the solver was handed {host.OddAmounts} numbers that are no amounts");
         if (driveBot != null)
         {
             Console.WriteLine(string.Format(Inv, "drive bot: worst tick {0:0.0} ms over {1} paced ticks after routes were sent; {2:0.0} ms worst elsewhere", worstPaced, pacedTicks, worstUnpaced));
@@ -477,7 +480,7 @@ public static class Program
         outpostBot?.Total(end.Sol);
         if (outpostBot != null) Console.WriteLine($"outpost bot: saves {(outpostBot.SavesOk ? "load back equal" : "FAILED")}");
         if (haulBot != null) Console.WriteLine($"haul bot: {haulBot.Hauls} loads tipped; mid-haul saves {(haulBot.SavesOk ? "load back equal" : "FAILED")}");
-        return end.Crew.Dead == 0 && driveOk && (haulBot?.SavesOk ?? true) && (outpostBot?.SavesOk ?? true) ? 0 : 1;
+        return end.Crew.Dead == 0 && host.OddAmounts == 0 && driveOk && (haulBot?.SavesOk ?? true) && (outpostBot?.SavesOk ?? true) ? 0 : 1;
     }
 
     static void Report(ColonyHost host, double horizon, bool whyAll)

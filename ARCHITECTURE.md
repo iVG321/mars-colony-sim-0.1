@@ -41,6 +41,7 @@ Converter, Generator, Store, Conduit (the solver's edges: cables, pipes, tubes),
 - The player can bump one building up or down **one** band. Priority is per part; the bump moves the whole building.
 - **Safety trips beat everything**, life support included. A sensor only cuts its host and raises an alarm. It never asks for power.
 - Each converter has `min_load`: 0 throttles fully, 0.4 runs at 40-100% or is off, 1 is all or nothing.
+- When machines alike in everything cannot all run, the older building's does (Ivo, 2026-12-25). Age comes from the building's id, never from the order of a list.
 - The battery is one Store with a reserve floor per band. Emergency packs are not part of it.
 - Old "keep lines" become plain store targets, filled by priority.
 - Rover charging is life support, spares are industry, research is at the bottom.

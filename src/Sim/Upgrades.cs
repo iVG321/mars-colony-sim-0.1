@@ -33,8 +33,7 @@ public sealed partial class Colony
             if (u.Global && layout.Any(e => data.Buildings[e.Kind].Fit == u)) return;   // on its way at another one
         }
         else if (u.Global || !host.FitList.Contains(u.Id)) return;
-        string id;
-        do id = $"{u.Id}-{++_placed}"; while (layout.Any(e => e.Id == id));
+        string id = NewId(u.Id, layout);
         layout.Add(new LayoutEntry(u.JobKind(host.Kind), id, host.Site, host.X, host.Y, host.Rot, o.On ? LayoutEntry.UnderWay : LayoutEntry.ComingDown, null) { Z = host.Z, Field = host.Field });
     }
 
