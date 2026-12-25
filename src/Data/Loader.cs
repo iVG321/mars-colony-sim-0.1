@@ -134,6 +134,8 @@ public static partial class Loader
                 {
                     Kind = Str(b, "kind"), Id = Str(b, "id"), Start = start,
                     X = Num(b, "x", 0), Y = Num(b, "y", 0), Rot = Num(b, "rot", 0),
+                    Built = b.TryGetProperty("built", out var bt) ? bt.GetDouble() : null, Condition = b.TryGetProperty("condition", out var cd) ? cd.GetDouble() : null,
+                    Fits = Words(b, "fits"),
                 });
             }
             var ground = new List<GroundPatch>();
@@ -177,6 +179,25 @@ public static partial class Loader
             Found = r.TryGetProperty("found", out var fnd) ? fnd.EnumerateArray().Select(x => x.GetString()!).ToArray() : Array.Empty<string>(),
             TechOpen = r.TryGetProperty("tech", out var tk) && tk.ValueKind == JsonValueKind.String && tk.GetString() == "open",
             Sites = sites, Links = links, Script = script, Scale = scale,
+            Seed = r.TryGetProperty("seed", out var sd2) ? sd2.GetUInt64() : null,
+            Underway = r.TryGetProperty("underway", out var uw) ? LoadUnderway(uw) : null,
+        };
+    }
+
+    static string[] Words(JsonElement e, string k) => e.TryGetProperty(k, out var x) ? x.EnumerateArray().Select(a => a.GetString()!).ToArray() : Array.Empty<string>();
+
+    static UnderwayDef LoadUnderway(JsonElement u)
+    {
+        static (double, double) Range(JsonElement a) => (a[0].GetDouble(), a[1].GetDouble());
+        return new UnderwayDef
+        {
+            Sol = Num(u, "sol", 0), Researched = Words(u, "researched"), Experiments = Words(u, "experiments"), Samples = (int)Num(u, "samples", 0),
+            Made = u.TryGetProperty("made_kg", out var mk) ? Numbers(mk) : new Dictionary<string, double>(),
+            GoalsMet = Words(u, "goals_met"), SitesDone = Words(u, "sites_done"),
+            People = u.TryGetProperty("people", out var pe) ? pe.EnumerateObject().Where(p => !p.Name.StartsWith('_')).Select(p => (p.Name, Range(p.Value))).ToArray() : Array.Empty<(string, (double, double))>(),
+            Worn = u.TryGetProperty("worn", out var wo) ? Range(wo) : null, Dust = u.TryGetProperty("dust", out var du) ? Range(du) : null,
+            LandedUntil = Num(u, "landed_until", 0.95), LandedCurve = Num(u, "landed_curve", 1), Walked = (int)Num(u, "walked", 0),
+            Orders = u.TryGetProperty("orders", out var os) ? os.EnumerateArray().Select(o => (Str(o, "order"), Str(o, "target"))).ToArray() : Array.Empty<(string, string)>(),
         };
     }
 

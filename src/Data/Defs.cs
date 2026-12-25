@@ -349,6 +349,39 @@ public sealed class PlacedBuilding
     public double X { get; init; }
     public double Y { get; init; }
     public double Rot { get; init; }
+    /// <summary>"built" in the scenario: a site under way, this share of it delivered and worked. Null: it stands.</summary>
+    public double? Built { get; init; }
+    /// <summary>"condition": how far its parts are from worn out (1 new, 0 broken), in place of the start's own spread.</summary>
+    public double? Condition { get; init; }
+    /// <summary>"fits": the upgrades fitted to it (data/upgrades.json ids).</summary>
+    public IReadOnlyList<string> Fits { get; init; } = Array.Empty<string>();
+}
+
+/// <summary>"underway" in the scenario: the colony opens part way through (Sim/Underway.cs, data/FORMAT.md). Everything here is written into the
+/// state once, when the colony is made.</summary>
+public sealed class UnderwayDef
+{
+    /// <summary>The sol it opens on.</summary>
+    public double Sol { get; init; }
+    public IReadOnlyList<string> Researched { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<string> Experiments { get; init; } = Array.Empty<string>();
+    public int Samples { get; init; }
+    /// <summary>Kilograms made on Mars so far, by resource (the goals that count what was made).</summary>
+    public IReadOnlyDictionary<string, double> Made { get; init; } = new Dictionary<string, double>();
+    /// <summary>Goals met that cannot be read off the colony as it stands; those that can are met by themselves.</summary>
+    public IReadOnlyList<string> GoalsMet { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<string> SitesDone { get; init; } = Array.Empty<string>();
+    /// <summary>Per need (food, water, rest, comfort, company, clean, fit, mood): everyone somewhere between the two.</summary>
+    public IReadOnlyList<(string Need, (double From, double To) Range)> People { get; init; } = Array.Empty<(string, (double, double))>();
+    public (double From, double To)? Worn { get; init; }
+    public (double From, double To)? Dust { get; init; }
+    /// <summary>The crew landed over the sols before: the last of them at this share of the way, and 1 for evenly, over 1 for few at first and most of them late.</summary>
+    public double LandedUntil { get; init; } = 0.95;
+    public double LandedCurve { get; init; } = 1;
+    /// <summary>How often each way from a lock to a building outside has been walked.</summary>
+    public int Walked { get; init; }
+    /// <summary>The player's standing orders by now: "night" (a night shift at that building), "survey" (that vehicle goes on surveying).</summary>
+    public IReadOnlyList<(string What, string Id)> Orders { get; init; } = Array.Empty<(string, string)>();
 }
 
 public sealed class SiteDef
@@ -455,6 +488,10 @@ public sealed class ScenarioDef
     public IReadOnlyDictionary<string, double> GoalCounts { get; init; } = new Dictionary<string, double>();
     /// <summary>"tech": "open" in the scenario: every tech map node open and researched from the start (the dev colonies).</summary>
     public bool TechOpen { get; set; }
+    /// <summary>"underway" in the scenario: it opens part way through. Null: at the landing.</summary>
+    public UnderwayDef? Underway { get; init; }
+    /// <summary>"seed" in the scenario: the map it is laid out for (its dig sites stand on that map's deposits), whatever seed a new game draws. Null: any map.</summary>
+    public ulong? Seed { get; init; }
 }
 
 /// <summary>Everything loaded from data/.</summary>

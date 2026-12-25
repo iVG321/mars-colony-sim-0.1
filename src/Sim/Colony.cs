@@ -108,34 +108,36 @@ public sealed partial class Colony
     public static Colony Create(GameData data, ScenarioDef scenario, int crewTarget = 0, ulong? seed = null)
     {
         var (sites, entries) = SitePlan.From(scenario, crewTarget);
-        ulong worldSeed = seed ?? MarsColony.World.WorldMap.DefaultSeed(new MarsColony.World.DataSet("world.json", data.WorldJson));
+        ulong worldSeed = scenario.Seed ?? seed ?? MarsColony.World.WorldMap.DefaultSeed(new MarsColony.World.DataSet("world.json", data.WorldJson));
         worldSeed |= MarsColony.World.WorldMap.NaturalStart;   // the save keeps the bit: a colony from before it loads with the land it was built on
         sites.Bake(data, worldSeed, entries);
         sites.Settle(data, entries);
         var problem = Placement.CheckLayout(data, entries.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)).ToList(), sites.Ground);
         if (problem != null) throw new DataException($"{scenario.Name}: the starting layout breaks the clearance rule: {problem}");
-        var c = new Colony(new Model(data, sites, entries), sites, entries) { _worldSeed = worldSeed };
+        var c = new Colony(new Model(data, sites, entries), sites, entries, startS: (scenario.Underway?.Sol ?? 0) * data.Law("sol_length")) { _worldSeed = worldSeed };
         Array.Fill(c._genAge, scenario.RunningS);   // a colony that has run a while: its reactors are past their ramp
         c.InitVehicles(scenario);
         for (int k = 0; k < c._depFound.Length; k++) if (scenario.Found.Contains(c.Scout.Deposits[k].Family)) { c._depFound[k] = true; c._depFoundSol[k] = 0; }
         c.DrawTraits(0);   // from the map's seed, set just above
         c.InitTech(scenario.TechOpen);
         c.InitExpeditions();
+        c.OpenUnderway(scenario);
         c.WarmDriveMaps();
         foreach (var line in scenario.Script) c.Plan.Schedule(line);
         c.Preview();
         return c;
     }
 
-    Colony(Model m, SitePlan sites, IReadOnlyList<LayoutEntry> entries)
+    Colony(Model m, SitePlan sites, IReadOnlyList<LayoutEntry> entries, double startS = 0)
     {
         M = m;
+        _tick = (long)Math.Round(startS / m.Dt); _time = _tick * m.Dt;   // over 0 only for a start that opens part way through (Underway.cs)
         _sites = sites;
         Plan = new ColonyPlan(m.Spine);
         SetLayout(entries);
         _ventLabels = m.VentLabels;
         _mHave = new double[m.MatCount]; _bDone = new double[m.BuildingCount];
-        foreach (var e in entries) if (e.State == LayoutEntry.Standing) _builtKg += m.Data.Buildings[e.Kind].Cost.At(Model.PipeKm(m.Data.Buildings[e.Kind], e.X, e.Y, m.SiteX[e.Site], m.SiteY[e.Site])).TotalKg;
+        foreach (var e in entries) if (e.State == LayoutEntry.Standing) _builtKg += m.Data.Buildings[e.Kind].Cost.At(Model.PipeKm(m.Data.Buildings[e.Kind], e.X, e.Y, m.SiteX[e.Site], m.SiteY[e.Site])).TotalKg + e.FitList.Sum(f => m.Data.Upgrades[f].CostOn(e.Kind).TotalKg);
         _level = new double[m.StoreCount];
         _dust = Enumerable.Repeat(1.0, m.GBuilding.Length).ToArray();
         _genAge = new double[m.GBuilding.Length];
