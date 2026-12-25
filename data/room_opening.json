@@ -29,8 +29,8 @@
 
   "still": {
     "beat_s": 2.8,
-    "low": 0.22,
-    "high": 0.62,
+    "low": 0.30,
+    "high": 0.70,
     "_about": "A slice that stands still (no power, the tanks are short) is dimmed and beats slowly between these shares of its colour."
   },
 

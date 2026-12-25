@@ -83,7 +83,7 @@ public sealed class HatchDials
                     d.Stuck = now.Slices.Select(x => x.Still ? 1f : 0f).ToArray();
                 }
                 d.Slices = now.Slices as DialSlice[] ?? now.Slices.ToArray();
-                (d.Holds, d.OpenFor, d.Seen) = (now.Holds, -1, true);
+                (d.Holds, d.OpenFor, d.Seen) = (now.Holds >= 0 ? now.Holds : Math.Min(d.Holds, now.Slices.Count - 1), -1, true);   // all full, the hatches not yet open: the last sign stays
             }
             else if (_dials.TryGetValue(b.Id, out var was) && was.OpenFor < 0 && b.Work == null && b.Hole == null && b.Room is null or { Stage: RoomStage.InUse })
             {

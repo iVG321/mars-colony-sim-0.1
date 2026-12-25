@@ -660,7 +660,7 @@ void fragment() {
     // ---- the light it makes
     vec3 warm = glow_colour;
     float on = lit * night;
-    vec3 glow = warm * glow_energy * pane * max(on, opened) * (0.75 + 0.5 * hash(floor(mpos.xz * 1.3) + seed));   // no two windows quite the same
+    vec3 glow = warm * pane * max(glow_energy * on, opened * 2.0) * mix(vec3(1.0), vec3(1.0, 0.80, 0.55), opened * (1.0 - night)) * (0.75 + 0.5 * hash(floor(mpos.xz * 1.3) + seed));   // no two windows quite the same
     // a lamp shines in its own colour: a red beacon flashes, an amber one pulses, the rest burn steady
     float red = step(0.6, vcol.r) * step(vcol.g, 0.25), amber = step(0.6, vcol.r) * step(0.2, vcol.g) * step(vcol.g, 0.55) * step(vcol.b, 0.2);
     float t = clock + seed * 7.0;
