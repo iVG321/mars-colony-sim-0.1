@@ -54,3 +54,18 @@ sacks round it. `turned-quarters.jpg` and `base_t3.jpg` still show the old sacks
 While a roof is being covered a sack fills out where it lies; let down from above it came through the solar panel (`stage-1` to `stage-3`: a real job at sol 6, 8 and 10).
 
 Checked: `tools/gate.ps1`, all four ok, both starts to sol 300 with nobody dead. No file under `src` changed, save format 37.
+
+# The cheap bedrock merged in (25 Dec)
+
+`task/ground-pass-2` (217cd83) is merged: the plain, open rock (`BEDROCK`) and the banks (`BANK`) each have their own build of `ground.gdshader`; `TerrainLayer.Soils` is all three. The rock's pictures are the
+same pixel for pixel as on `task/ground-pass-2`; quarters, workshop, tall bases and the inflatable looked at, sacks and banks unchanged.
+
+Frame times, 1,000 people (no bags), 1920x1080, nothing else running, run in turn twice, ms:
+
+| camera | main 1f4f10e | this branch before (3d8a8fe) | this branch now |
+|---|---|---|---|
+| 150 m | 8.30 / 8.25 | 8.3 | 7.84 / 7.87 |
+| 500 m | 8.13 / 8.14 | 8.5 | 7.65 / 7.66 |
+| 1,200 m | 9.82 / 9.82 | 10.9 | 9.62 / 9.69 |
+
+Bags on every building were not timed again. The gate's result on this commit is in the job's report.
