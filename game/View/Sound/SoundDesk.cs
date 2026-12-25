@@ -202,7 +202,7 @@ public sealed partial class SoundDesk : Node
         Node player;
         int f = _random.Next(d.Streams.Length);
         if (f == _lastFile[sound] && d.Streams.Length > 1) f = (f + 1) % d.Streams.Length;
-        float pitch = d.Pitch * (1 + d.Jitter * (2 * _random.NextSingle() - 1)), volume = Mathf.LinearToDb(gain);
+        float pitch = d.Pitch * (1 + d.Jitter * (2 * _random.NextSingle() - 1)), volume = Mathf.LinearToDb(gain * (1 - d.Softer * _random.NextSingle()));
         if (d.Bus == "world")
         {
             var p = _shots.Find(x => !x.Playing);

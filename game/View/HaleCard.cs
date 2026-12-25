@@ -53,6 +53,7 @@ public sealed partial class HaleCard : Control
     float _bottom = 600;
     // the words where Lay put them
     readonly List<(Vector2 At, Font Font, int Size, string Text, Color Ink)> _runs = new();
+    readonly LedMemory _leds = new();
     Rect2 _bar; float _barShare = -1; Color _tone = MetalPaint.Green;
 
     static RubberKey Key() => new() { Latches = false, Visible = false };
@@ -158,7 +159,7 @@ public sealed partial class HaleCard : Control
             _runs.Add((new Vector2(x, y), MetalPaint.Bold, fs, MetalPaint.Fit(MetalPaint.Bold, c.Left, fs, room - rightW - 8), ink));
             _runs.Add((new Vector2(x + room - rightW, y), MetalPaint.Bold, fs, c.Right, c.Kind is CardKind.Goal or CardKind.News ? MetalPaint.Amber : dim));
             y += 4;
-            if (c.Bar is { } share) { _bar = new Rect2(x, y, room, 3); _barShare = (float)Math.Clamp(share, 0, 1); y += 4; }
+            if (c.Bar is { } share) { _bar = new Rect2(x, y - 1, room, 9); _barShare = (float)Math.Clamp(share, 0, 1); y += 8; }
         }
         string tip = "";
         if (t is { Lines.Count: > 0 })
@@ -273,8 +274,8 @@ public sealed partial class HaleCard : Control
         DrawLine(new Vector2(glass.Position.X + 6, _ruleY + 0.5f), new Vector2(glass.End.X - 6, _ruleY + 0.5f), new Color(1, 1, 1, 0.14f), 1f);
         foreach (var (at, font, size, text, ink) in _runs) MetalPaint.Text(this, font, at, text, size, ink);
         if (_barShare < 0) return;
-        DrawRect(_bar, new Color(1, 1, 1, 0.12f));
-        DrawRect(new Rect2(_bar.Position, new Vector2(_bar.Size.X * _barShare, _bar.Size.Y)), _tone);
+        // his measure is progress, or how long there is left: one colour, and his alarm's when there is one
+        Led.Along(this, _bar, _leds.Read("bar", _barShare, Meter.Progress, Card.Tone >= Tone.Warning ? Card.Tone : Tone.Calm, Led.LightsAlong(_bar.Size.X)));
     }
 
     /// <summary>The plate the list hangs on, under the corner.</summary>

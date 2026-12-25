@@ -48,10 +48,18 @@ public static class ConsoleLook
     /// <summary>How the weather display shows a sky.</summary>
     public sealed record SkyLook(string Word, string Sign, Color Ink);
     static readonly JsonElement Weather = Root.GetProperty("weather");
-    public static readonly string SkySmall = Weather.GetProperty("widest_small").GetString()!;
+    public static readonly string[] SkySmall = Weather.GetProperty("widest_small").EnumerateArray().Select(x => x.GetString()!).ToArray();
     public static readonly float SkySign = Weather.GetProperty("sign").GetSingle();
     public static readonly IReadOnlyDictionary<string, SkyLook> Skies = Weather.GetProperty("states").EnumerateObject()
         .ToDictionary(p => p.Name, p => new SkyLook(p.Value.GetProperty("word").GetString()!, p.Value.GetProperty("sign").GetString()!, new Color(p.Value.GetProperty("ink").GetString()!)), StringComparer.Ordinal);
+
+    // the meters' lights (LedMeter.cs) and the light behind the dark displays (SunkDisplay.cs)
+    static readonly JsonElement LedData = Root.GetProperty("led"), Behind = Root.GetProperty("backlight");
+    static (double Low, double Bad, double Slack) LedLines(string run) => (LedData.GetProperty(run).GetProperty("amber").GetDouble(), LedData.GetProperty(run).GetProperty("red").GetDouble(), LedData.GetProperty("slack").GetDouble());
+    public static readonly (double Low, double Bad, double Slack) LedLevel = LedLines("level"), LedLoad = LedLines("load");
+    public static readonly Color[] LedInks = new[] { "calm", "good", "low", "bad" }.Select(k => new Color(LedData.GetProperty("inks").GetProperty(k).GetString()!)).ToArray();
+    public static readonly Color Backlight = new(Behind.GetProperty("ink").GetString()!);
+    public static readonly float BacklightStrength = Behind.GetProperty("strength").GetSingle();
 
     // the ice tags on the map
     static readonly JsonElement Ice = Root.GetProperty("ice");

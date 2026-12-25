@@ -134,7 +134,9 @@ public sealed partial class TechMap : Control
         {
             string left = _held.Length > 0 ? _held : H(j.LeftS) + " left";
             _side.AddChild(Pair(j.Label, $"{Math.Min(1, j.DoneS / j.NeedS) * 100:0}%", MetalPaint.Amber));
-            _side.AddChild(new ProgressBar { MinValue = 0, MaxValue = 1, Value = Math.Min(1, j.DoneS / j.NeedS), ShowPercentage = false, CustomMinimumSize = new Vector2(0, 8) });
+            var led = new LedMeter { CustomMinimumSize = new Vector2(0, 11) };
+            led.Set(j.DoneS / j.NeedS);
+            _side.AddChild(led);
             _side.AddChild(Line(Deck.Sentence(left), double.IsNaN(j.LeftS) ? MetalPaint.Amber : MetalPaint.InkDim, 13));
             _side.AddChild(Act("Cancel", "", true, j.IsNode ? "Stop it: the samples stay spent" : "Stop it: the water drawn stays used"));
         }

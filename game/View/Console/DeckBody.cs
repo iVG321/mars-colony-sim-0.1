@@ -327,6 +327,51 @@ public sealed partial class DeckColumns : Control
         return lines;
     }
 
+    // ---- the meters ----
+
+    readonly LedMemory _leds = new();
+
+    /// <summary>A row with lights and a number beside its name.</summary>
+    static bool Metered(DeckRow row) => row.Bar != null && row.Right.Length > 0 && row.Keys == null && row.Mid.Length == 0;
+
+    /// <summary>Where a column's meters stand between its names and its numbers, all of them in one line under each other; null: no room, they lie under the words.</summary>
+    (float X, float Wide)? MeterAt(DeckColumn col, float w)
+    {
+        float left = 0, right = 0;
+        foreach (var r in col.Rows)
+            if (Metered(r)) (left, right) = (Mathf.Max(left, MetalPaint.Width(MetalPaint.Face, r.Left, FontSize)), Mathf.Max(right, MetalPaint.Width(MetalPaint.Bold, r.Right, FontSize)));
+        float room = w - left - right - 20;
+        return left == 0 || room < LedLeast ? null : (Mathf.Round(left + 10), Mathf.Floor(Mathf.Min(room, LedMost)));
+    }
+    const float LedLeast = 40, LedMost = 150, StandWide = 38;
+
+    /// <summary>Its meters stand up: every row has one, and there is room for all of them side by side.</summary>
+    static bool Stands(DeckColumn col, float w) => col.Standing && col.Rows.Count > 0 && w / col.Rows.Count >= StandWide && col.Rows.All(r => r.Bar != null);
+
+    /// <summary>The meters standing side by side: the number at the top right of each, its name under it.</summary>
+    void DrawStanding(DeckColumn col, float x, float w, float high)
+    {
+        float each = Mathf.Floor(w / col.Rows.Count), top = HeadH + 5, foot = high - 21, wide = Mathf.Clamp(each * 0.28f, 13, 17);
+        int size = FontSize;
+        for (int i = 0; i < col.Rows.Count; i++)
+        {
+            var row = col.Rows[i];
+            float at = x + 2 + i * each;
+            var slot = new Rect2(Mathf.Round(at), top, Mathf.Round(wide), foot - top);
+            var now = _leds.Read(col.Head + row.Left, row.Bar!.Value, row.Meter, row.Tone, Led.LightsUp(slot.Size.Y));
+            Led.Up(this, slot, now);
+            var ink = Led.WordInk(now.Hue) ?? MetalPaint.Ink;
+            // "74%" is 74 here; a unit that is no percent stands small under its number
+            var says = row.Right.TrimEnd('%').Split(' ', 2);
+            float right = slot.End.X + 5, room = at + each - right - 2;
+            MetalPaint.Text(this, MetalPaint.Bold, new Vector2(right, top + size - 1), MetalPaint.Fit(MetalPaint.Bold, says[0], size, room + 4), size, ink);
+            if (says.Length > 1) MetalPaint.Text(this, MetalPaint.Face, new Vector2(right, top + 2 * size), MetalPaint.Fit(MetalPaint.Face, says[1], size - 2, room + 4), size - 2, MetalPaint.InkDim);
+            int name = MetalPaint.FitSize(MetalPaint.Face, row.Left, size, 9, each - 3);
+            MetalPaint.Text(this, MetalPaint.Face, new Vector2(at, high - 5), MetalPaint.Fit(MetalPaint.Face, row.Left, name, each - 3), name, ink);
+            _tips.Add((new Rect2(at - 2, HeadH, each, high - HeadH), $"{row.Left}: {row.Right}" + (row.Tip.Length > 0 ? "\n" + row.Tip : "")));
+        }
+    }
+
     int LinesOf(DeckRow row, float w) => w < 40 || row.Mid.Length > 0 ? 1 : row.Keys != null ? NamedAbove(row, w) ? 2 : 1 : Lay(row, w).Count;
 
     /// <summary>A keyed row with a name and no room for it beside its keys: the name takes the line above them.</summary>
@@ -335,7 +380,8 @@ public sealed partial class DeckColumns : Control
     int LinesOf(Strip st, float w)
     {
         int n = 0;
-        for (int k = st.From; k < st.To; k++) n += LinesOf(st.Col.Rows[k], w);
+        bool beside = MeterAt(st.Col, w) != null;
+        for (int k = st.From; k < st.To; k++) n += beside && Metered(st.Col.Rows[k]) ? 1 : LinesOf(st.Col.Rows[k], w);
         return Math.Max(1, n);
     }
 
@@ -348,7 +394,7 @@ public sealed partial class DeckColumns : Control
             int at = 0;
             for (int i = 1; i < list.Count; i++) if (list[i].To - list[i].From > list[at].To - list[at].From) at = i;
             int rows = list[at].To - list[at].From, next = list.Where((_, i) => i != at).Select(x => x.To - x.From).DefaultIfEmpty(0).Max();
-            if (rows <= SplitOver || rows <= next + 2 || list[at].Col.Mid.Length > 0) break;
+            if (rows <= SplitOver || rows <= next + 2 || list[at].Col.Mid.Length > 0 || Stands(list[at].Col, (width - Gap * (list.Count - 1)) / list.Count)) break;
             int mid = list[at].From + (rows + 1) / 2;
             var tail = new Strip(list[at].Col, mid, list[at].To, true);
             list[at] = list[at] with { To = mid };
@@ -385,7 +431,7 @@ public sealed partial class DeckColumns : Control
         var strips = Strips(cols, width);
         if (strips.Count == 0) return 0;
         var ws = Widths(strips, width);
-        return HeadH + strips.Select((st, i) => LinesOf(st, ws[i])).Max() * Line + 3;
+        return HeadH + strips.Select((st, i) => Stands(st.Col, ws[i]) ? 3 : LinesOf(st, ws[i])).Max() * Line + 3;
     }
 
     public override void _Draw()
@@ -431,6 +477,8 @@ public sealed partial class DeckColumns : Control
                 string note = col.Mid.Length > 0 ? col.Note : MetalPaint.Fit(MetalPaint.Face, col.Note, 12, next ? w : w - MetalPaint.Width(MetalPaint.Caps, col.Head, 11) - 14);
                 MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + w - MetalPaint.Width(MetalPaint.Face, note, 12), 12), note, 12, col.Mid.Length > 0 ? MetalPaint.InkFaint : MetalPaint.InkDim.Lightened(0.2f));
             }
+            if (Stands(col, w)) { DrawStanding(col, x, w, high); continue; }
+            var meter = MeterAt(col, w);
             float midEnd = x + Mathf.Round(w * 0.68f);
             if (col.Mid.Length > 0) MetalPaint.Text(this, MetalPaint.Face, new Vector2(midEnd - MetalPaint.Width(MetalPaint.Face, col.Mid, 12), 12), col.Mid, 12, MetalPaint.InkFaint);
             if (col.Rows.Count == 0) MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, HeadH + line - 4), "nothing", size, MetalPaint.InkFaint);
@@ -465,6 +513,20 @@ public sealed partial class DeckColumns : Control
                     used++;
                     continue;
                 }
+                if (meter is { } m && Metered(row))
+                {
+                    // the name, its lights, the number
+                    var now = _leds.Read(col.Head + row.Left, row.Bar!.Value, row.Meter, row.Tone, Led.LightsAlong(m.Wide));
+                    var word = Led.WordInk(now.Hue);
+                    MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y - 4), row.Left, size, word ?? MetalPaint.InkDim.Lerp(ink, row.Tone == Tone.Calm ? 0.25f : 0.6f));
+                    MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + w - MetalPaint.Width(MetalPaint.Bold, row.Right, size), y - 4), row.Right, size, word ?? ink);
+                    Led.Along(this, new Rect2(x + m.X, y - line + 4, m.Wide, line - 7), now);
+                    var hit = new Rect2(x, y - line, w, line);
+                    if (row.Tip.Length > 0) _tips.Add((hit, row.Tip));
+                    if (row.Pick != null) _picks.Add((hit, row.Pick));
+                    used++;
+                    continue;
+                }
                 bool plain = row.Right.Length == 0;
                 var laid = Lay(row, w);
                 if (!plain && laid.Count > 1 && (spare -= laid.Count - 1) < 0)
@@ -486,8 +548,7 @@ public sealed partial class DeckColumns : Control
                 if (row.Bar is { } bar)
                 {
                     float by = y + (lines - 1) * line - 1.5f;
-                    DrawRect(new Rect2(x, by, w, 2.5f), new Color(1, 1, 1, 0.10f));
-                    DrawRect(new Rect2(x, by, w * (float)Math.Clamp(bar, 0, 1), 2.5f), (row.Tone == Tone.Calm ? MetalPaint.Teal : ink) with { A = 0.75f });
+                    Led.Under(this, new Rect2(x, by + 1, w, 3), _leds.Read(col.Head + row.Left, bar, row.Meter, row.Tone, Led.LightsAlong(w)));
                 }
                 var r = new Rect2(x, y - line, w, line * lines);
                 string whole = plain ? row.Left : $"{row.Left}: {row.Right}";

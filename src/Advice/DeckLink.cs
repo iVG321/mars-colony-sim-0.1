@@ -29,7 +29,7 @@ public static partial class Deck
                 + (!double.IsFinite(l.WaitSols) ? "" : string.Format(Inv, "\nAll home in about {0}", Sols(l.WaitSols)))) { Bar = 1 - Math.Clamp(l.WaitingGb / Math.Max(1e-9, l.Results.Sum(r => r.SizeGb)), 0, 1) });
         else rows.Add(new("Lab results waiting", "none", Tone.Calm, "The lab's experiments pay when their results are home. None waits now"));
         rows.Add(new("Calls home", string.Format(Inv, "{0:0}%", l.CallsShare * 100), l.CallsShare < 0.5 ? Tone.Notice : Tone.Calm,
-            string.Format(Inv, "The share of their calls the crew have been getting. Everybody calling every sol takes {0} GB. Few calls pull moods down, the homesick most", Gb(l.CallsAskGbSol))) { Bar = l.CallsShare });
+            string.Format(Inv, "The share of their calls the crew have been getting. Everybody calling every sol takes {0} GB. Few calls pull moods down, the homesick most", Gb(l.CallsAskGbSol))) { Bar = l.CallsShare, Meter = Meter.Level });
         rows.Add(new("A message takes", string.Format(Inv, "{0:0} min", l.DelayMin), Tone.Calm, "One way, at the speed of light. It is 4 to 21 minutes as the planets go round, and no dish makes it shorter"));
         if (l.FlareNoticeH > 0)
             rows.Add(new("Flare warning", string.Format(Inv, "{0:0.#} h ahead", l.FlareNoticeH), l.FlareNoticeH > 1.01 ? Tone.Good : Tone.Calm,

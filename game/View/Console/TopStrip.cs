@@ -164,7 +164,7 @@ public sealed partial class TopStrip : Control
     /// <summary>The sky's part of the weather display: the sign, the longest word there is, the longest count beside it.</summary>
     static float SkyWidth(ConsoleLook.StripLook l)
     {
-        float word = ConsoleLook.Skies.Values.Max(k => W(MetalPaint.Bold, k.Word, l.Value)), small = W(MetalPaint.Face, ConsoleLook.SkySmall, l.Unit);
+        float word = ConsoleLook.Skies.Values.Max(k => W(MetalPaint.Bold, k.Word, l.Value)), small = ConsoleLook.SkySmall.Max(k => W(MetalPaint.Face, k, l.Unit));
         return SkySign(l) + SkyGap(l) + (l.SkyStacked ? Mathf.Max(word, small) : word + SignGap + small);
     }
     static float SkySign(ConsoleLook.StripLook l) => Mathf.Round((l.Value + l.Label + 4) * ConsoleLook.SkySign);

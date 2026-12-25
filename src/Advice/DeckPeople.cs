@@ -57,7 +57,7 @@ public static partial class Deck
             + (c.WorkSpeed < 1 - 1e-9 ? "Tired as well: the slower of the two counts, not both. " : "") + "Repairs and life support never slow down for a mood";
         var rows = new List<DeckRow>
         {
-            new(MoodName(c.Feeling) + way, string.Format(Inv, "{0:0}%", c.Mood * 100), MoodTone(c.Feeling), string.Format(Inv, "Heading for {0:0}% as things stand: a mood takes a few sols to follow. ", c.MoodTo * 100) + speed) { Bar = Math.Clamp(c.Mood, 0, 1) },
+            new(MoodName(c.Feeling) + way, string.Format(Inv, "{0:0}%", c.Mood * 100), MoodTone(c.Feeling), string.Format(Inv, "Heading for {0:0}% as things stand: a mood takes a few sols to follow. ", c.MoodTo * 100) + speed) { Bar = Math.Clamp(c.Mood, 0, 1), Meter = Meter.Level },
         };
         rows.InsertRange(1, BadDayRows(s, c));
         if (!double.IsNaN(c.DueSol)) rows.Insert(1, new DeckRow("Expecting", "due " + SolClock(s, c.DueSol), Tone.Good, "They work as before. The colony keeps a bunk for the baby from some sols ahead"));

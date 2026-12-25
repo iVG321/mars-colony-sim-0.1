@@ -7,11 +7,15 @@ namespace MarsColony.Advice;
 /// <summary>How loud a word is: the console colours by it (calm ink, notice blue, warning amber, critical red).</summary>
 public enum Tone { Calm, Good, Notice, Warning, Critical }
 
+/// <summary>How a row's meter is read. Progress (and any plain amount): one calm colour. Level: a low one is bad. Load: a high one is.</summary>
+public enum Meter { Progress, Level, Load }
+
 /// <summary>One line of a console column: what, how much, its tone, and its hover.</summary>
 public sealed record DeckRow(string Left, string Right, Tone Tone = Tone.Calm, string Tip = "", string? Pick = null)
 {
-    /// <summary>How full it is, 0 to 1: drawn as a thin bar under the line. Null: no bar.</summary>
+    /// <summary>How full it is, 0 to 1: the lights of its meter. Null: no meter.</summary>
     public double? Bar { get; init; }
+    public Meter Meter { get; init; }
     /// <summary>Small keys at the row's right end, in place of its number (the worker number: − 3 of 8 + Auto). Null: none.</summary>
     public IReadOnlyList<RowKey>? Keys { get; init; }
     /// <summary>In a column with a middle one (what it takes and what it makes): the amount there.</summary>
@@ -23,6 +27,8 @@ public sealed record DeckColumn(string Head, IReadOnlyList<DeckRow> Rows)
 {
     /// <summary>A few words at the right end of the head.</summary>
     public string Note { get; init; } = "";
+    /// <summary>Its meters stand up side by side, each with its number beside it and its name under it, where the panel has the room.</summary>
+    public bool Standing { get; init; }
     /// <summary>The head of a middle column of amounts (DeckRow.Mid); empty: there is none.</summary>
     public string Mid { get; init; } = "";
 }

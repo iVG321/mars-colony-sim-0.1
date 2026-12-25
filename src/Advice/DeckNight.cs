@@ -84,7 +84,7 @@ public static partial class Deck
             .Select(g => new DeckRow(New(g, fresh, w) + g.Name, g.Want > 1 ? Kw0(g.Want) : w["sun"], Tone.Calm, NewTip(g, fresh, w), g.Pick)).ToList();
         if (s.BatteryCapacityJ > 0)
             rows.Add(new DeckRow(w["floor"], string.Format(Inv, "{0:0} of {1:0} kWh", s.BatteryFrac * s.BatteryCapacityJ / 3.6e6, s.BatteryCapacityJ / 3.6e6), s.BatteryFrac <= data.Spine.ReserveFloor[data.Spine.BandIndex("homes")] + 1e-3 ? Tone.Warning : Tone.Calm,
-                "Everything stored, in every building with a battery") { Bar = s.BatteryFrac });
+                "Everything stored, in every building with a battery") { Bar = s.BatteryFrac, Meter = Meter.Level });
         return rows;
     }
 

@@ -40,7 +40,7 @@
 
   "weather": {
     "_about": "The weather display: a sign, the sky's word, how long till or left, and the temperature outside. Made for its longest word and longest count, so it is one width in every state.",
-    "widest_small": "8.8 sols left",
+    "widest_small": ["8.8 sols left", "88 sols left", "in 88 sols", "88 min left"],
     "sign": 0.8,
     "_sign": "The sign's size, as a share of the display's height.",
     "states": {
@@ -62,7 +62,7 @@
   },
 
   "deck": {
-    "high": [[480, 138], [720, 152], [900, 168], [1080, 187]],
+    "high": [[480, 156], [720, 172], [900, 190], [1080, 212]],
     "_high": "The bottom strip, one height for every tab, by the window's height. What is longer scrolls."
   },
 
@@ -76,6 +76,20 @@
     "_row_wide": "The list stands in as many columns as each can be this wide.",
     "marks": { "danger": "F24D42", "unhappy": "FAB840", "getting_by": "6BDBDB", "content": "73DB80" },
     "_marks": "In danger (short of air, water or food, freezing, sick), unhappy or short of something, getting by, content."
+  },
+
+  "led": {
+    "_about": "The meters: a ladder of lights in a sunk slot (LedMeter.cs). The whole of it turns amber, then red. level: a low one is bad (a need, the battery, a part's condition); load: a high one is (the rays somebody has had). Anything else, progress or a plain amount, stays calm. slack: how far past the line a value must go before the colour turns back.",
+    "level": { "amber": 0.45, "red": 0.25 },
+    "load": { "amber": 0.6, "red": 0.9 },
+    "slack": 0.02,
+    "inks": { "calm": "6CC4CC", "good": "7FEB8B", "low": "FFC24A", "bad": "FF6350" }
+  },
+
+  "backlight": {
+    "_about": "The faint warm light behind every dark display, as in an old car stereo: brightest along its bottom edge. One colour, one strength (0 none).",
+    "ink": "FF8C2C",
+    "strength": 0.075
   },
 
   "ice": {

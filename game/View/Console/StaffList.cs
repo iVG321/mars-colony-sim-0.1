@@ -64,6 +64,8 @@ public sealed partial class StaffList : Control
         return RowAt(at) is var i and >= 0 ? MetalPaint.Tip(_rows[i].Tip) : "";
     }
 
+    readonly LedMemory _leds = new();
+
     public override void _Draw()
     {
         _keys.Clear();
@@ -86,8 +88,8 @@ public sealed partial class StaffList : Control
             MetalPaint.Text(this, MetalPaint.Face, new Vector2(StateX, y + 16), MetalPaint.Fit(MetalPaint.Face, row.State, 13, room), 13, MetalPaint.ToneInk(row.Tone, MetalPaint.InkDim));
             if (row.Bar is { } bar)
             {
-                DrawRect(new Rect2(StateX, y + RowH - 4, room, 2), new Color(1, 1, 1, 0.08f));
-                DrawRect(new Rect2(StateX, y + RowH - 4, room * (float)Math.Clamp(bar, 0, 1), 2), (row.Tone == Tone.Calm ? MetalPaint.Teal : MetalPaint.ToneInk(row.Tone, MetalPaint.Ink)) with { A = 0.7f });
+                float wide = Mathf.Min(room, 220);
+                Led.Under(this, new Rect2(StateX, y + RowH - 4.5f, wide, 3), _leds.Read(row.Id, bar, Meter.Level, row.Tone, Led.LightsAlong(wide)));
             }
         }
         _bar.Set(new Rect2(0, HeadH, Size.X, Size.Y - HeadH), _scroll, RowsShown(), _rows.Count);

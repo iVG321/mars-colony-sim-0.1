@@ -50,7 +50,7 @@ public sealed partial class BuildMenu : Control
     /// <summary>The group keys, by the room there is: a size under the tabs above them.</summary>
     static RowLook GroupLook(float width) => width < 1000 ? new(26, 0, 3, 11, 13, 7, 4) : width < 1300 ? new(29, 0, 3, 12, 15, 8, 5) : new(32, 0, 3, 13, 17, 11, 6);
     float Top => GroupLook(Size.X).High + 3;
-    float KeyWide => Size.X < 1000 ? 146 : Size.X < 1300 ? 160 : 176;
+    float KeyWide => Size.X < 1000 ? 156 : Size.X < 1300 ? 172 : 190;
     const float StepWide = 20;
 
     public BuildMenu()

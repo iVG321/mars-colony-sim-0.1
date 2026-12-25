@@ -41,8 +41,8 @@ public sealed partial class RubberKey : Button
     // the feel, in seconds: back up, the lamp swelling, the lamp cooling like a warm bulb, the flash at the lock
     const float UpS = 0.120f, SwellS = 0.085f, CoolS = 0.260f, HoverS = 0.09f, FlashInS = 0.016f, FlashOutS = 0.062f;
 
-    /// <summary>The way down, to the very moment the lock clicks in the sound (0.070 s at the pitch each kind is played at, data/sounds.json).</summary>
-    float DownS => Heavy ? 0.073f : 0.060f;
+    /// <summary>The way down. The small switch in the sound (data/sounds.json) locks 0.012 to 0.045 s after the press: the pad is down as its last click falls.</summary>
+    float DownS => Heavy ? 0.050f : 0.045f;
 
     /// <summary>The bigger, heavier kind: it sinks deeper and sounds lower.</summary>
     public bool Heavy { get; set; }
@@ -335,6 +335,9 @@ public static class RubberPaint
     /// <summary>What the lamp throws on the metal round a well, for a layer that adds light. The well itself stays clear.</summary>
     public static void Spill(CanvasItem ci, Rect2 well, Color ink) => Draw(ci, _spill ??= Make(Reach + 9, Reach, 3, (d, _) =>
         d >= 0 ? new Color(1, 1, 1, 0) : new Color(1, 1, 1, Mathf.Pow(Mathf.Clamp(1 + d / Reach, 0, 1), 2) * (0.55f + 0.45f * Mathf.Exp(d / 3)))), well.Grow(Reach), ink);
+
+    /// <summary>A soft light all round something, for the meters: a box of its own, so a caller may keep its colour.</summary>
+    public static StyleBoxTexture Soft() => Make(9, 5, 2, (d, _) => new Color(1, 1, 1, d >= 0 ? 1 : Mathf.Pow(Mathf.Clamp(1 + d / 5, 0, 1), 1.8f)));
 
     /// <summary>The fine tooth of rubber.</summary>
     public static void Grain(CanvasItem ci, Rect2 r)

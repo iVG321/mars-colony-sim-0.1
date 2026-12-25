@@ -121,7 +121,7 @@ public static partial class Deck
         }
         if (!double.IsNaN(b.ViewOpen))
             rows.Add(new DeckRow("View outside", string.Format(Inv, "{0:0}% open", b.ViewOpen * 100), b.ViewOpen < 0.6 ? Tone.Notice : Tone.Calm,
-                "What its windows look onto. Under 60% open the crew living here feel shut in, and their mood pays a little. Leave gaps between tall buildings, or let rooms branch out") { Bar = b.ViewOpen });
+                "What its windows look onto. Under 60% open the crew living here feel shut in, and their mood pays a little. Leave gaps between tall buildings, or let rooms branch out") { Bar = b.ViewOpen, Meter = Meter.Level });
         if (!double.IsNaN(b.ShieldGcm2))
             rows.Add(new DeckRow("Cosmic rays", string.Format(Inv, "{0:0} mSv", b.DoseMsvYr), b.DoseMsvYr > b.OpenDoseMsvYr * 0.5 ? Tone.Notice : Tone.Good,
                 (b.CoverM > 0 ? string.Format(Inv, "A year inside, under {0:0.#} m of soil", b.CoverM) : b.BagsM > 0 ? "A year inside. The bags are for storms: against this only metres of soil help" : "A year inside. No soil over it, so little is stopped")
@@ -153,7 +153,7 @@ public static partial class Deck
         bool pad = b.Stores.Count > 8;
         foreach (var st in b.Stores.Where(x => !pad || x.Level >= 0.5).OrderByDescending(x => pad ? x.Level : 0))
         {
-            rows.Add(new DeckRow(st.Name, st.Resource == "power" ? string.Format(Inv, "{0:0} kWh", st.Level / 3.6e6) : Kg1(st.Level), Tone.Calm, $"{st.Name}: {Amount(st)}") { Bar = pad || st.Capacity <= 0 || double.IsPositiveInfinity(st.Capacity) ? null : Math.Clamp(st.Level / st.Capacity, 0, 1) });
+            rows.Add(new DeckRow(st.Name, st.Resource == "power" ? string.Format(Inv, "{0:0} kWh", st.Level / 3.6e6) : Kg1(st.Level), Tone.Calm, $"{st.Name}: {Amount(st)}") { Bar = pad || st.Capacity <= 0 || double.IsPositiveInfinity(st.Capacity) ? null : Math.Clamp(st.Level / st.Capacity, 0, 1), Meter = st.Resource == "power" ? Meter.Level : Meter.Progress });
             // its own tank is one of several on the same pipe: the colony's total is the number that matters
             if (b.Stores.Count <= 3 && st.Resource != "power" && !b.OwnGrid && b.FieldOf == null && s.Stores.FirstOrDefault(x => x.Resource == st.Resource) is { } all && all.Capacity > st.Capacity * 1.001)
                 rows.Add(new DeckRow("Colony total", Kg1(all.Level), Tone.Calm, $"{st.Name}: {Kg1(all.Level)} of {Mass(all.Capacity)}, in every tank together. They share one pipe and fill where there is most space, so this one can stand near empty while the others fill") { Bar = Math.Clamp(all.Level / all.Capacity, 0, 1) });
@@ -183,11 +183,11 @@ public static partial class Deck
             var w = b.Wear.MinBy(x => x.Condition)!;
             string tip = string.Join("\n", b.Wear.OrderBy(x => x.Condition).Select(x => string.Format(Inv, "{0}: {1}{2}", x.Part, x.Broken ? "broken" : string.Format(Inv, "{0:0}%", x.Condition * 100),
                 x.Repair != null ? ", " + Why.Repair(x) : WearLeft(x, ", breaks in {0:0} sols") ?? "")));
-            rows.Add(new DeckRow(b.Wear.Count > 1 ? "Most worn part" : "Condition", w.Broken ? "broken" : string.Format(Inv, "{0:0}%", w.Condition * 100), w.Broken ? Tone.Critical : w.Worn ? Tone.Warning : Tone.Calm, tip) { Bar = Math.Clamp(w.Condition, 0, 1) });
+            rows.Add(new DeckRow(b.Wear.Count > 1 ? "Most worn part" : "Condition", w.Broken ? "broken" : string.Format(Inv, "{0:0}%", w.Condition * 100), w.Broken ? Tone.Critical : w.Worn ? Tone.Warning : Tone.Calm, tip) { Bar = Math.Clamp(w.Condition, 0, 1), Meter = Meter.Level });
             if (w.Repair != null) rows.Add(new DeckRow(Sentence(Why.Repair(w)), "", Tone.Notice));
         }
         if (b.Cleaning != null || b.Dust < 0.995)
-            rows.Add(new DeckRow("Clear of dust", string.Format(Inv, "{0:0}%", b.Dust * 100), b.Cleaning != null ? Tone.Notice : Tone.Calm, b.Cleaning != null ? Sentence(Why.Clean(b.Cleaning)) : "The crew wipe it when a tenth of its output is gone") { Bar = Math.Clamp(b.Dust, 0, 1) });
+            rows.Add(new DeckRow("Clear of dust", string.Format(Inv, "{0:0}%", b.Dust * 100), b.Cleaning != null ? Tone.Notice : Tone.Calm, b.Cleaning != null ? Sentence(Why.Clean(b.Cleaning)) : "The crew wipe it when a tenth of its output is gone") { Bar = Math.Clamp(b.Dust, 0, 1), Meter = Meter.Level });
         if (b.Ground is { } gr)
             rows.Add(new DeckRow(b.Pool != null ? "Ice left" : "Left in the ground", b.Pool != null ? string.Format(Inv, "{0:#,0} t", gr.LeftKg / 1000) : Mass(gr.LeftKg), gr.LeftKg <= 0 ? Tone.Warning : gr.LeftKg < gr.CapKg * 0.2 ? Tone.Notice : Tone.Calm,
                 $"{gr.Name} held {Mass(gr.CapKg)} of {Why.Res(b.Labels, gr.Yield)} at the start; every digger on it shares what is left") { Bar = gr.CapKg > 0 ? Math.Clamp(gr.LeftKg / gr.CapKg, 0, 1) : null });
@@ -195,7 +195,7 @@ public static partial class Deck
         {
             if (rad.PanelsFull > 0)
                 rows.Add(new DeckRow("Radiator panels", $"{rad.Panels} of {rad.PanelsFull}", rad.Panels < rad.PanelsFull ? Tone.Notice : Tone.Calm,
-                    string.Format(Inv, "They let it run up to {0:0} of {1:0} kW. Each one more, close by, lets it run harder", rad.AllowedW / 1000, rad.RatedW / 1000)) { Bar = Math.Clamp(rad.Panels / (double)rad.PanelsFull, 0, 1) });
+                    string.Format(Inv, "They let it run up to {0:0} of {1:0} kW. Each one more, close by, lets it run harder", rad.AllowedW / 1000, rad.RatedW / 1000)) { Bar = Math.Clamp(rad.Panels / (double)rad.PanelsFull, 0, 1), Meter = Meter.Level });
             else if (rad.Capped) rows.Add(new DeckRow("Held back by its heat", string.Format(Inv, "{0:0.0} kW", rad.CapacityW / 1000), Tone.Warning, "Its radiator can shed no more, so the output is held to that"));
         }
         return rows;
@@ -236,7 +236,7 @@ public static partial class Deck
     {
         var card = Cards.Colonist(s, c);   // the why line and where they are come from the one card
         Tone T(double v) => v < 0.25 ? Tone.Critical : v < 0.5 ? Tone.Warning : Tone.Calm;
-        DeckRow Need(string name, double v, Tone tone, string tip = "") => new(name, string.Format(Inv, "{0:0}%", v * 100), tone, tip) { Bar = Math.Clamp(v, 0, 1) };
+        DeckRow Need(string name, double v, Tone tone, string tip = "") => new(name, string.Format(Inv, "{0:0}%", v * 100), tone, tip) { Bar = Math.Clamp(v, 0, 1), Meter = Meter.Level };
         var body = new List<DeckRow>
         {
             Need("Air", c.O2, T(c.O2)), Need("Water", c.Water, T(c.Water)), Need("Food", c.Food, T(c.Food)),
@@ -254,8 +254,8 @@ public static partial class Deck
         {
             string home = s.Buildings.FirstOrDefault(b => b.Id == c.HomeId)?.Name ?? c.HomeId;
             bunk = new DeckRow("Home", c.HasBed ? home : "no bunk", c.HasBed ? Tone.Calm : Tone.Notice, c.HasBed ? "Their own bunk: they sleep here and eat at its galley" : $"No free bunk when they landed: they sleep crowded in {home} until one frees");
-            life.Add(new DeckRow("Cosmic rays", string.Format(Inv, "{0:0} mSv", c.DoseMsv), c.DoseMsv > s.DoseLimitMsv ? Tone.Warning : Tone.Calm,
-                string.Format(Inv, "Since they landed. {0:0.#} mSv a year where they are now; the career limit is {1:0} mSv", c.DoseRateMsvYr, s.DoseLimitMsv)));
+            life.Add(new DeckRow("Rays", string.Format(Inv, "{0:0} mSv", c.DoseMsv), c.DoseMsv > s.DoseLimitMsv ? Tone.Warning : Tone.Calm,
+                string.Format(Inv, "Cosmic rays since they landed. {0:0.#} mSv a year where they are now; the career limit is {1:0} mSv", c.DoseRateMsvYr, s.DoseLimitMsv)) { Bar = s.DoseLimitMsv > 0 ? Math.Clamp(c.DoseMsv / s.DoseLimitMsv, 0, 1) : null, Meter = Meter.Load });
         }
         Tone tone = !c.Alive ? Tone.Critical : card.Why.StartsWith("Low", StringComparison.Ordinal) || card.Why.StartsWith("Stuck", StringComparison.Ordinal) ? Tone.Warning
             : c.ByYou || !double.IsNaN(c.BadDayEndS) ? Tone.Notice : Tone.Good;
@@ -280,8 +280,8 @@ public static partial class Deck
         var mood = c.Alive ? MoodColumn(s, c) : null;
         if (mood != null) mood = mood with { Rows = mood.Rows.Take(1).Select(r => r with { Left = "Mood" }).Concat(life.Where(r => r.Left is "Company" or "Comfort")).Concat(mood.Rows.Skip(1)).ToList(), Note = mood.Rows[0].Left };
         body.AddRange(life.Where(r => r.Left is not ("Company" or "Comfort")));
-        if (work.Any(r => r.Right == "never")) body.Add(new DeckRow("Work", $"{work.Count(r => r.Right != "never")} of {work.Count} kinds", Tone.Calm, string.Join("\n", work.Select(r => $"{r.Left}: {r.Right}")) + "\nSet it in the Job order (J)"));
-        var panels = new List<DeckPanel> { new(new[] { new DeckColumn("NOW AND NEXT", now) }), new(new[] { new DeckColumn("BODY", body) }, 1.45) };
+        if (work.Any(r => r.Right == "never")) now.Add(new DeckRow("Work", $"{work.Count(r => r.Right != "never")} of {work.Count} kinds", Tone.Calm, string.Join("\n", work.Select(r => $"{r.Left}: {r.Right}")) + "\nSet it in the Job order (J)"));
+        var panels = new List<DeckPanel> { new(new[] { new DeckColumn("NOW AND NEXT", now) }), new(new[] { new DeckColumn("BODY", body) { Standing = true } }, 1.45) };
         if (mood != null) panels.Add(new DeckPanel(new[] { mood }, 1.45));
         string who = c.Traits.Count > 0 ? string.Join(", ", c.Traits.Select(t => t.Label)) : "Colonist";
         if (c.Child) who = string.Format(Inv, "Child, {0} old · {1}", Sols(s.Sol - c.BornSol), who); else if (!double.IsNaN(c.BornSol)) who = "Mars-born · " + who;
@@ -313,7 +313,7 @@ public static partial class Deck
         if (s.Crew.Alive > 0)
         {
             var mood = ColonyMoodRow(s);
-            crew.Insert(0, new DeckRow("Mood", MoodName(s.Crew.Feeling), mood.Tone, mood.Right + ". " + mood.Tip) { Bar = Math.Clamp(s.Crew.Mood, 0, 1) });
+            crew.Insert(0, new DeckRow("Mood", MoodName(s.Crew.Feeling), mood.Tone, mood.Right + ". " + mood.Tip) { Bar = Math.Clamp(s.Crew.Mood, 0, 1), Meter = Meter.Level });
             if (ColonyCause(s) is { Length: > 0 } cause) crew.Insert(1, new DeckRow("On their minds: " + cause, "", Tone.Calm, mood.Tip));
         }
         if (s.Crew.Dead > 0) crew.Add(new DeckRow("Dead", s.Crew.Dead.ToString(Inv), Tone.Critical));
@@ -323,7 +323,7 @@ public static partial class Deck
 
         var power = new List<DeckRow>
         {
-            new("Battery", string.Format(Inv, "{0:0}%", s.BatteryFrac * 100), Tone.Calm, string.Format(Inv, "{0:0.0} of {1:0.0} kWh", s.BatteryFrac * s.BatteryCapacityJ / 3.6e6, s.BatteryCapacityJ / 3.6e6)) { Bar = Math.Clamp(s.BatteryFrac, 0, 1) },
+            new("Battery", string.Format(Inv, "{0:0}%", s.BatteryFrac * 100), Tone.Calm, string.Format(Inv, "{0:0.0} of {1:0.0} kWh", s.BatteryFrac * s.BatteryCapacityJ / 3.6e6, s.BatteryCapacityJ / 3.6e6)) { Bar = Math.Clamp(s.BatteryFrac, 0, 1), Meter = Meter.Level },
             new("Made", Kw1(s.GenerationW)),
             new("Used", Kw1(s.LoadW)),
         };
