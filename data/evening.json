@@ -18,7 +18,7 @@
 
   "words": { "value": { "note": "Evening report", "title": "Sol {sol}, {time}", "next": "Good night", "show": "Show me", "morale": "morale", "number": "{what} number {n}", "one_of": "one {what}", "today": "tonight", "tomorrow": "tomorrow", "later": "in two sols", "person": "1 person", "people": "{n} people" }, "unit": "", "status": "lever", "note": "The card's own words" },
 
-  "things": { "value": { "icy regolith": "icy regolith", "buried glacier": "a buried glacier", "ice sheet": "the great ice sheet" }, "unit": "", "status": "lever", "note": "What {the} is for a name that cannot take 'the' or a number" },
+  "things": { "value": { "icy regolith": "icy regolith", "buried glacier": "a buried glacier", "ice sheet": "the rich deposit" }, "unit": "", "status": "lever", "note": "What {the} is for a name that cannot take 'the' or a number" },
 
   "up": { "value": ["steel", "water_clean", "food", "polymer"], "unit": "resource", "status": "lever", "note": "Stores worth saying are up, the best news first; only words that take 'is' (steel, not bricks). Morale is added to them by itself" },
 

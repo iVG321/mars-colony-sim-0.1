@@ -304,7 +304,7 @@ public partial class GameSession : Node3D
         AddChild(_holes);
         SoilLayer.Prewarm(_data);
         AddChild(_soil);
-        _scout = new ScoutLayer { ScannedShare = _data.Hints.SurveyRadarDoneShare };
+        _scout = new ScoutLayer { ScannedShare = _data.Hints.SurveyRadarDoneShare, Data = _data };
         AddChild(_scout);
         _scout.Build(_host.World, _world.Terrain, s);
         if (args.ContainsKey("ice")) _scout.SetIceView(true);   // --ice: start on the ice view (shots)
@@ -395,7 +395,7 @@ public partial class GameSession : Node3D
         _nameTag = SelectionMarks.Tag(new Color(1, 0.92f, 0.6f), 5);
         AddChild(_nameTag);
         AddChild(_labels = new WorldText());
-        if (!_args.ContainsKey("no-hud") && !_backdrop) _labels.Dials = new HatchDials(_openingRules, _data);
+        if (!_args.ContainsKey("no-hud") && !_backdrop) (_labels.Dials, _labels.Ice) = (new HatchDials(_openingRules, _data), _scout.Tags);
 
         if (SoundDesk.Current is { } desk) _sound = new SoundScene(desk);
         _hud = new Hud();
@@ -1064,6 +1064,7 @@ public partial class GameSession : Node3D
             _soil.Apply(s, _data, _buildings);
             if (_labels.Dials?.Apply(s, _buildings.HeightOfKind) is { } opened) foreach (string id in opened) _buildings.LightUp(id);
             _buildings.Apply(s);
+            _scout.Tags.Stands(s, _data, _buildings.HeightOfKind);
             _upgradeMarks.Draw(s, _data, _buildings);
             _banks.Apply(s, _upgradeMarks, _power, _locks);
             _yard.Apply(s, _locks, _power);
@@ -1098,6 +1099,7 @@ public partial class GameSession : Node3D
         _world.ShadowReach(_rig.ViewDistance);
         _devils.Show(now, s.SolS, s.LocalHour + (now - s.TimeS) / s.SolS * 24, _world.Storm, _world.Night);
         if (s.Scout is { } fog) _scout.Apply(fog, delta);
+        IceLook(s);
         // every frame, not only with a new snapshot: a sheet baked on a worker must land while the game is paused too
         _crew.Prints.Fill(_world.Fill); _world.Terrain.Fill(_world.Fill);
         _crew.Prints.Age((float)s.Sol);
@@ -1730,6 +1732,17 @@ public partial class GameSession : Node3D
             _intent = Deck.Intent(s, crew.Select(i => s.Colonists[i]).ToList(), _hoverBuilding != null ? s.Buildings.FirstOrDefault(x => x.Id == _hoverBuilding) : null);
     }
 
+    /// <summary>The ice tags' room on the screen, and the ground of the spots a survey could go to: all of them with the route tool open, with crew
+    /// picked the one under the pointer.</summary>
+    void IceLook(ColonySnapshot s)
+    {
+        var view = GetViewport().GetVisibleRect().Size;
+        bool onMap = _hud.Visible && !_boxing && _mouse.X >= 0 && _mouse.Y > _hud.StripBottomY && _mouse.Y < _hud.DeckTopY && GetViewport().GuiGetHoveredControl() is not { MouseFilter: Control.MouseFilterEnum.Stop };
+        var free = _hud.Visible ? new Rect2(0, _hud.StripBottomY, view.X, _hud.DeckTopY - _hud.StripBottomY) : new Rect2(Vector2.Zero, view);
+        _labels.IceRoom = (free, _hud.Visible && _hud.Hale.Visible ? _hud.Hale.GetGlobalRect() : default, onMap ? _mouse : null);
+        _scout.Sending(_route != null, onMap && _route == null && SelectedCrew(s).Count > 0 ? GroundAt(_mouse) : null);
+    }
+
     /// <summary>The intent words by the pointer, green when the order can go, red with the reason when it cannot; the cursor to match.</summary>
     void ShowIntent()
     {
@@ -1807,11 +1820,11 @@ public partial class GameSession : Node3D
         if (_tellScouting && !_hud.Lesson.Visible && Time.GetTicksMsec() > _tellFrom)   // after HALE-9's lessons, not over them
         {
             _tellScouting = false;
-            Said?.Invoke($"The yellow rings: {_host.World.Scout.Hints.Count} spots that might hold ice. Right-click a colonist onto one and they survey it");
+            Said?.Invoke($"The amber tags: {_host.World.Scout.Hints.Count} spots that might hold ice. Right-click a colonist onto one and they survey it");
         }
         foreach (var f in fog.Found)
             if (_findsSeen.Add(f.Index))
-                Said?.Invoke($"Ice found: {f.Family}, {f.WaterFraction * 100:0}% ice {f.DepthM:0.#} m down, about {f.WaterKg / 1000:#,0} t of water");
+                Said?.Invoke(Deck.IceNews(f, _scout.RichName(f.Index)));
     }
     HashSet<int>? _findsSeen;
     bool _tellScouting;

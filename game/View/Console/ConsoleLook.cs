@@ -50,6 +50,14 @@ public static class ConsoleLook
     public static readonly IReadOnlyDictionary<string, SkyLook> Skies = Weather.GetProperty("states").EnumerateObject()
         .ToDictionary(p => p.Name, p => new SkyLook(p.Value.GetProperty("word").GetString()!, p.Value.GetProperty("sign").GetString()!, new Color(p.Value.GetProperty("ink").GetString()!)), StringComparer.Ordinal);
 
+    // the ice tags on the map
+    static readonly JsonElement Ice = Root.GetProperty("ice");
+    public static readonly int IcePx = Ice.GetProperty("px").GetInt32(), IceRichPx = Ice.GetProperty("rich_px").GetInt32();
+    public static readonly float IceStem = Ice.GetProperty("stem").GetSingle(), IceRichStem = Ice.GetProperty("rich_stem").GetSingle(), IceStemMost = Ice.GetProperty("stem_most").GetSingle(),
+        IceAreaAlpha = Ice.GetProperty("area_alpha").GetSingle();
+    public static readonly Color IceInk = new(Ice.GetProperty("ink").GetString()!), IceMaybeInk = new(Ice.GetProperty("maybe").GetString()!);
+    public static readonly string IceRichName = Ice.GetProperty("rich_name").GetString()!;
+
     // the Crew tab's People page
     static readonly JsonElement Crew = Root.GetProperty("crew");
     public static readonly int PlatesMost = Crew.GetProperty("plates_most").GetInt32();

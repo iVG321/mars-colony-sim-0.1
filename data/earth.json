@@ -30,7 +30,7 @@
       "note": "The food ladder's first rung (old goal first_harvest: 5 kg by sol 60). Four people eat about 2.5 kg a sol" },
     { "id": "compost", "label": "Make 25 kg of compost", "made": "compost", "kg": 25, "place": "composter", "pays": 8,
       "note": "Food and soil (12-23): the toilets' first gift to the farm, about 60 sols of a small crew. Pays are Claude's suggestion, here and on the soil goals below" },
-    { "id": "glacier", "label": "Find the great ice sheet", "found": "ice sheet", "pays": 12,
+    { "id": "glacier", "label": "Find the rich ice deposit", "found": "ice sheet", "pays": 12,
       "note": "One rich sheet a map, about 1.1 km out, a million tonnes: what the scout rover is for once the near ice is known, and where an ice outpost will stand" },
     { "id": "storm_2", "label": "Everyone alive through the second dust storm", "alive_through": "storm_2", "pays": 15,
       "note": "The repeat storms (trouble, 12-22): getting ready for one costs a battery bank and a tile or two at the depot (about 16 MS), so coming through it pays that back. Its sol shows once HALE-9 has announced it" },

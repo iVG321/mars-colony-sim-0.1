@@ -73,6 +73,15 @@
     "_marks": "In danger (short of air, water or food, freezing, sick), unhappy or short of something, getting by, content."
   },
 
+  "ice": {
+    "_about": "The ice tags on the map: letter size and stem in pixels, their colours. stem_most: a tag goes this far up or down to be clear of the base and of the others, then only its dot stands. rich_name: what the one great ice sheet is called everywhere it is shown (Ivo, 25 Dec 2026: no tonnes).",
+    "px": 14, "stem": 26, "rich_px": 18, "rich_stem": 38, "stem_most": 150,
+    "ink": "8FD0EE", "maybe": "FFBA4D",
+    "area_alpha": 0.12,
+    "_area_alpha": "How strong the shade is over the ground of a spot nobody has looked at yet.",
+    "rich_name": "Rich deposit"
+  },
+
   "search": {
     "_about": "What people call a building besides its name: the build menu's search finds it by these too. Its group and its description count anyway.",
     "oxygen_unit": "o2 oxygen breathe air maker electrolysis",
