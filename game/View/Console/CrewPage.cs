@@ -25,7 +25,6 @@ public sealed partial class CrewPage : Control
     public WorkGrid Grid { get; } = new();
     public StaffList Staff { get; } = new();
 
-    readonly CrewBoard? _board = CrewBoard.Asked();   // a layout for many people that is being tried out (--crew-layout A, B or C)
     string _page = People, _filter = "all";
     ColonySnapshot? _s;
     GameData _data = null!;
@@ -62,7 +61,6 @@ public sealed partial class CrewPage : Control
         _plates.AddKey(_back); _plates.AddKey(_on);
         AddChild(_list);
         _list.Picked += i => Pressed?.Invoke("person:" + i);
-        if (_board != null) { AddChild(_board); _board.Picked += i => Pressed?.Invoke("person:" + i); }
         AddChild(Grid); AddChild(Staff);
         Grid.Pressed += id => Pressed?.Invoke(id);
         Staff.Pressed += id => Pressed?.Invoke(id);
@@ -76,7 +74,7 @@ public sealed partial class CrewPage : Control
     public void Show(ColonySnapshot s, GameData data, Portraits faces, int picked)
     {
         (_s, _data, _faces, _picked) = (s, data, faces, picked);
-        _all = CrewBoard.Mixed(Deck.People(s, data));
+        _all = Deck.People(s, data);
         _workplaces = s.Buildings.Count(b => b.Work == null && b.OperateSeats > 0);
         if (_page == People) _byId = s.Buildings.ToDictionary(b => b.Id, StringComparer.Ordinal);
         Lay();
@@ -157,12 +155,6 @@ public sealed partial class CrewPage : Control
         bool plates = people && alive <= ConsoleLook.PlatesMost;
         _plates.Visible = plates && _shown.Count > 0;
         _list.Visible = people && !plates;
-        if (_board != null)
-        {
-            if (_board.Visible = people && !Searching && _filter == "all") _plates.Visible = _list.Visible = false;
-            (_board.Position, _board.Size) = (new Vector2(0, Top), new Vector2(Size.X, Size.Y - Top));
-            _board.Show(_s, _all, p => Deck.Words(_s, _data, p, _byId), _faces, _picked, _byId);
-        }
         if (_plates.Visible) LayPlates();
         if (_list.Visible)
         {

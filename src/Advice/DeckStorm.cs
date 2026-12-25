@@ -4,7 +4,7 @@ using MarsColony.Snapshot;
 namespace MarsColony.Advice;
 
 /// <summary>A dust storm in the console: its row in what needs you (a notice: it has no verb of its own; the hints carry the doable
-/// steps), the sun cell's word, and the Power tab's outlook through it. Every number from the snapshot's storm and the forecast's copy.</summary>
+/// steps), the weather display, and the Power tab's outlook through it. Every number from the snapshot's storm and the forecast's copy.</summary>
 public static partial class Deck
 {
     /// <summary>The storm that matters now: one on, else the next one warned. Null when none is.</summary>
@@ -40,7 +40,7 @@ public static partial class Deck
         };
         string what = string.Format(Inv, "{0} to {1}, sunlight down to {2:0}%, outside work holds{3}. Forecast: {4}",
             SolClock(s, st.StartSol), SolClock(s, st.EndSol), st.PeakInsolation * 100, st.OutsideHold ? " now" : "", StormOutlook(s, f));
-        yield return new Need(title, what, f is { StormDeaths: > 0 } ? Tone.Critical : Tone.Notice, "sun", null)
+        yield return new Need(title, what, f is { StormDeaths: > 0 } ? Tone.Critical : Tone.Notice, "weather", null)
             { Event = true, Of = f != null && StormBites(f, data) ? "power" : null, Joins = f is not { StormDeaths: > 0 } };
     }
 
@@ -51,18 +51,52 @@ public static partial class Deck
     static StormSnap? InStorm(ColonySnapshot s, ForecastSnapshot f, double sols)
         => StormNow(s) is { Phase: StormPhase.Warned } st && f.StartSol + sols >= st.StartSol && f.StartSol + sols <= st.EndSol + 1 ? st : null;
 
-    /// <summary>What stands over the sun display while a storm or a flare is on or warned, in place of its name: "STORM 43%", "STORM SOL 14".</summary>
-    static string? SunHead(ColonySnapshot s) => FlareAux(s) is { } fa ? fa.Aux.ToUpperInvariant() : StormNow(s) is { } st
-        ? st.Phase == StormPhase.Warned ? $"STORM SOL {SolDay(s, st.StartSol)}" : string.Format(Inv, "STORM {0:0}%", st.Insolation * 100) : null;
-
-    /// <summary>The sun cell's hover rows for a storm.</summary>
-    static IEnumerable<DeckRow> StormTip(ColonySnapshot s, ForecastSnapshot? f)
+    /// <summary>The sky now, for the weather display. A flare first (it is the one people run from), then the storm that is on or warned, then the hour.</summary>
+    static SkyWords Sky(ColonySnapshot s)
     {
-        if (StormNow(s) is not { } st) yield break;
-        yield return new DeckRow(st.Label, $"{SolClock(s, st.StartSol)} to {SolClock(s, st.EndSol)}", Tone.Notice);
-        yield return new DeckRow("Sunlight at its peak", string.Format(Inv, "{0:0}% of clear sky", st.PeakInsolation * 100));
-        yield return new DeckRow("Sunlight now", string.Format(Inv, "{0:0}% of clear sky", st.Insolation * 100));
-        yield return new DeckRow("Through it", StormOutlook(s, f));
+        if (s.Flare is { Active: true } fl)
+            return new SkyWords("flare", fl.Phase is FlarePhase.Early or FlarePhase.Warned ? "in " + Lead(s, fl.StartSol) : Lead(s, fl.EndSol) + " left");
+        if (StormNow(s) is { } st)
+            return st.Phase == StormPhase.Warned ? new SkyWords("storm_coming", "in " + Lead(s, st.StartSol)) : new SkyWords("storm", Lead(s, st.EndSol) + " left");
+        return new SkyWords(s.SunElevationDeg > 0 ? "clear_day" : "clear_night", "");
+    }
+
+    /// <summary>How long until a sol, as short as it can be said: "2.8 sols", "12 sols", "6 h", "40 min".</summary>
+    static string Lead(ColonySnapshot s, double sol)
+    {
+        double sols = Math.Max(0, sol - s.Sol), h = sols * s.SolS / 3600;
+        return sols >= 9.95 ? string.Format(Inv, "{0:0} sols", sols) : sols >= 1 ? string.Format(Inv, "{0:0.#} sol{1}", sols, sols < 1.05 ? "" : "s")
+            : h >= 1 ? string.Format(Inv, "{0:0} h", h) : string.Format(Inv, "{0:0} min", Math.Max(1, h * 60));
+    }
+
+    /// <summary>A whole number with a real minus, never "−0".</summary>
+    static string Whole(double v) => Math.Round(v) is var r && r < 0 ? "−" + (-r).ToString("0", Inv) : Math.Abs(Math.Round(v)).ToString("0", Inv);
+
+    /// <summary>The weather display's hover: what is coming or on, from when to when, the light now and at its worst, whether the battery carries it.</summary>
+    static List<DeckRow> WeatherTip(ColonySnapshot s, ForecastSnapshot? f)
+    {
+        var rows = new List<DeckRow>();
+        if (s.Flare is { Active: true } fl)
+        {
+            rows.Add(new DeckRow("Solar flare", $"{SolClock(s, fl.StartSol)} to {SolClock(s, fl.EndSol)}", Tone.Critical));
+            if (fl.NowMsvH > 0) rows.Add(new DeckRow("Radiation outside now", string.Format(Inv, "{0:0.#} mSv an hour", fl.NowMsvH), Tone.Critical));
+        }
+        if (StormNow(s) is { } st)
+        {
+            rows.Add(new DeckRow(st.Label, $"{SolClock(s, st.StartSol)} to {SolClock(s, st.EndSol)}", st.Phase == StormPhase.Warned ? Tone.Notice : Tone.Warning));
+            rows.Add(new DeckRow("Sunlight at its worst", string.Format(Inv, "{0:0}% of a clear sky", st.PeakInsolation * 100)));
+            rows.Add(new DeckRow("Sunlight now", string.Format(Inv, "{0:0}% of a clear sky, {1:0} W/m²", st.Insolation * 100, s.SunlightWm2)));
+            bool seen = f is { StormSeen: true };
+            rows.Add(new DeckRow("Will the battery last?", !seen ? StormOutlook(s, f) : f!.StormMinBatteryFrac < 0.005 ? $"no, empty {ClockAt(s, f, f.StormMinBatterySols)}"
+                : f.StormMinBatteryFrac >= 0.995 ? "yes, it stays full" : string.Format(Inv, "yes, {0:0}% at its lowest ({1})", f.StormMinBatteryFrac * 100, ClockAt(s, f, f.StormMinBatterySols)),
+                !seen ? Tone.Calm : f!.StormMinBatteryFrac < 0.005 ? Tone.Critical : Tone.Good));
+            if (f is { StormSeen: true } && f.StormFloorBands.Count > 0) rows.Add(new DeckRow("Switched down to save power", Cap(string.Join(", ", f.StormFloorBands.Select(Why.Band))), Tone.Warning));
+            if (f is { StormSeen: true, StormDeaths: > 0 }) rows.Add(new DeckRow("Deaths in it", f.StormDeaths.ToString(Inv), Tone.Critical));
+        }
+        else rows.Add(new DeckRow("Sunlight now", string.Format(Inv, "{0:0} W/m²", s.SunlightWm2)));
+        rows.Add(new DeckRow("Sun", s.SunElevationDeg > 0 ? string.Format(Inv, "{0:0}° up", s.SunElevationDeg) : "below the horizon"));
+        rows.Add(new DeckRow("Outside", Cdeg(s.OutsideK)));
+        return rows;
     }
 
     /// <summary>The Power tab's life support column: the storm's outlook on the battery, at its top.</summary>

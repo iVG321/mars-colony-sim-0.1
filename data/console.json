@@ -17,7 +17,7 @@
       "spares":   { "widest": "8,888", "unit": "kg" },
       "crew":     { "widest": "8,888", "unit": "" },
       "temp":     { "widest": "−88", "unit": "°C" },
-      "sun":      { "widest": "Night", "unit": "W/m²" }
+      "weather":  { "widest": "−88", "unit": "°C" }
     },
     "_cells": "Each display is made for its widest reading and keeps that width; a longer one is set in smaller letters.",
     "looks": [
@@ -26,11 +26,28 @@
       { "value": 16, "label": 10, "unit": 11, "pad": 5, "speed": 32, "gap": 0, "part_units": true },
       { "value": 15, "label": 9, "unit": 10, "pad": 5, "speed": 28, "gap": 0, "part_units": false },
       { "value": 14, "label": 9, "unit": 9, "pad": 3, "speed": 26, "gap": 0, "part_units": false },
-      { "value": 13, "label": 8, "unit": 9, "pad": 2, "speed": 24, "gap": 0, "part_units": false }
+      { "value": 13, "label": 8, "unit": 9, "pad": 2, "speed": 20, "gap": 0, "part_units": false, "sky_stacked": true }
     ],
-    "_looks": "From roomy to tight: the first that fits the window. part_units: kPa stands after each of the three gases, else after the last.",
-    "leave_out": ["sun", "temp", "industry", "spares", "battery", "crew"],
-    "_leave_out": "A window too narrow for the tightest look (a small one with the interface scaled up) goes without these, in this order. By the window's size only, never by a value."
+    "_looks": "From roomy to tight: the first that fits the window. part_units: kPa stands after each of the three gases, else after the last. sky_stacked: how long a storm or flare has left stands over its word instead of after it.",
+    "leave_out": ["temp", "industry", "spares", "battery", "crew", "food", "water"],
+    "_leave_out": "A window too narrow for the tightest look (a small one with the interface scaled up) goes without these, in this order. By the window's size only, never by a value. The weather is not in it: it always stands, with the temperature outside."
+  },
+
+  "weather": {
+    "_about": "The weather display: a sign, the sky's word, how long till or left, and the temperature outside. Made for its longest word and longest count, so it is one width in every state.",
+    "widest_small": "8.8 sols left",
+    "sign": 0.8,
+    "_sign": "The sign's size, as a share of the display's height.",
+    "states": {
+      "clear_day":    { "word": "Clear",  "sign": "sky_sun",   "ink": "96DB96" },
+      "clear_night":  { "word": "Clear",  "sign": "sky_moon",  "ink": "96DB96" },
+      "hazy":         { "word": "Hazy",   "sign": "sky_haze",  "ink": "E6C88F" },
+      "cloudy":       { "word": "Cloudy", "sign": "sky_cloud", "ink": "A9CCE3" },
+      "storm_coming": { "word": "STORM",  "sign": "sky_wind",  "ink": "FFBA4D" },
+      "storm":        { "word": "STORM",  "sign": "sky_wind",  "ink": "FF8C38" },
+      "flare":        { "word": "FLARE",  "sign": "sky_flare", "ink": "FF6152" }
+    },
+    "_states": "hazy and cloudy wait for the day the simulation has haze and clouds: nothing shows them yet."
   },
 
   "hale": {

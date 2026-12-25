@@ -91,11 +91,15 @@ public sealed record StripCell(string Id, string Label, string Value, string Uni
 {
     /// <summary>A plain sentence under the hover's rows.</summary>
     public DeckRow? Note { get; init; }
-    /// <summary>The label is news (a storm over the sun display), not a name.</summary>
-    public bool LabelLit { get; init; }
+    /// <summary>The weather display's left part: the sky now.</summary>
+    public SkyWords? Sky { get; init; }
     /// <summary>Several amounts side by side in one display (cabin air: O₂, CO₂, N₂). A need that names one of them lights that one.</summary>
     public IReadOnlyList<StripPart> Parts { get; init; } = Array.Empty<StripPart>();
 }
+
+/// <summary>The sky now: its state (data/console.json weather.states has the word, the sign and the colour of each) and how long till or
+/// how long left, empty when there is nothing to count.</summary>
+public sealed record SkyWords(string State, string Small);
 
 /// <summary>One of the amounts of a cell that shows several.</summary>
 public sealed record StripPart(string Id, string Sign, string Value, string Unit);
@@ -141,7 +145,7 @@ public static partial class Deck
         return new StripCell("clock", "CLOCK", "", "", rows);
     }
 
-    static readonly string[] StripOrder = { "power", "battery", "air", "water", "food", "industry", "spares", "crew", "temp", "sun" };
+    static readonly string[] StripOrder = { "power", "battery", "air", "water", "food", "industry", "spares", "crew", "temp", "weather" };
 
     public static IReadOnlyList<StripCell> Strip(ColonySnapshot s, ForecastSnapshot? f, GameData data)
     {
@@ -258,12 +262,7 @@ public static partial class Deck
                     f?.DeathsAhead > 0 ? LeadTone(f.DeathSols ?? f.HorizonSols, data) : Tone.Calm),
             }));
 
-        bool day = s.SunElevationDeg > 0;
-        cells.Add(new StripCell("sun", SunHead(s) ?? "SUN", day ? Num(s.SunlightWm2, "0") : "Night", day ? "W/m²" : "", new[]
-        {
-            new DeckRow("Sunlight on flat ground", string.Format(Inv, "{0:0} W/m²", s.SunlightWm2)),
-            new DeckRow("Sun elevation", string.Format(Inv, "{0:0.0}°", s.SunElevationDeg)),
-        }.Concat(StormTip(s, f)).ToList()) { LabelLit = SunHead(s) != null });
+        cells.Add(new StripCell("weather", "WEATHER", Whole(s.OutsideK - 273.15), "°C", WeatherTip(s, f)) { Sky = Sky(s) });
         // the player's order, the same at every size (Ivo, 25 Dec)
         if (steel != null) cells.Add(steel);
         return cells.OrderBy(x => Array.IndexOf(StripOrder, x.Id)).ToList();

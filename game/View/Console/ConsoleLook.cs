@@ -6,7 +6,7 @@ namespace MarsColony.View;
 /// is made for, and the everyday words the Build tab's search knows.</summary>
 public static class ConsoleLook
 {
-    public sealed record StripLook(int Value, int Label, int Unit, float Pad, float Speed, float Gap, bool PartUnits);
+    public sealed record StripLook(int Value, int Label, int Unit, float Pad, float Speed, float Gap, bool PartUnits, bool SkyStacked);
 
     static readonly JsonElement Root = Read();
     static JsonElement Read()
@@ -38,9 +38,17 @@ public static class ConsoleLook
 
     public static readonly IReadOnlyList<StripLook> StripLooks = Root.GetProperty("strip").GetProperty("looks").EnumerateArray().Select(l => new StripLook(
         l.GetProperty("value").GetInt32(), l.GetProperty("label").GetInt32(), l.GetProperty("unit").GetInt32(), l.GetProperty("pad").GetSingle(), l.GetProperty("speed").GetSingle(),
-        l.GetProperty("gap").GetSingle(), l.GetProperty("part_units").GetBoolean())).ToList();
+        l.GetProperty("gap").GetSingle(), l.GetProperty("part_units").GetBoolean(), l.TryGetProperty("sky_stacked", out var ss) && ss.GetBoolean())).ToList();
 
     public static readonly IReadOnlyList<string> StripLeaveOut = Root.GetProperty("strip").GetProperty("leave_out").EnumerateArray().Select(x => x.GetString()!).ToList();
+
+    /// <summary>How the weather display shows a sky.</summary>
+    public sealed record SkyLook(string Word, string Sign, Color Ink);
+    static readonly JsonElement Weather = Root.GetProperty("weather");
+    public static readonly string SkySmall = Weather.GetProperty("widest_small").GetString()!;
+    public static readonly float SkySign = Weather.GetProperty("sign").GetSingle();
+    public static readonly IReadOnlyDictionary<string, SkyLook> Skies = Weather.GetProperty("states").EnumerateObject()
+        .ToDictionary(p => p.Name, p => new SkyLook(p.Value.GetProperty("word").GetString()!, p.Value.GetProperty("sign").GetString()!, new Color(p.Value.GetProperty("ink").GetString()!)), StringComparer.Ordinal);
 
     // the Crew tab's People page
     static readonly JsonElement Crew = Root.GetProperty("crew");
