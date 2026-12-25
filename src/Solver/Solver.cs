@@ -109,7 +109,7 @@ public sealed class BandSolver
 
     // scratch. A taker is what gets one share: a converter (0..ConvCount), or a demand that stands alone (ConvCount + demand).
     int[] _order = Array.Empty<int>(), _start = Array.Empty<int>(), _cursor = Array.Empty<int>(), _taker = Array.Empty<int>();
-    double[] _base = Array.Empty<double>(), _used = Array.Empty<double>();
+    double[] _base = Array.Empty<double>(), _used = Array.Empty<double>(), _bandAsk = Array.Empty<double>();
     /// <summary>Per taker: its share of what it asked, 0..1; the net that held it back (-1: none) and why that net was short.</summary>
     double[] _share = Array.Empty<double>();
     int[] _limNet = Array.Empty<int>();
@@ -117,9 +117,9 @@ public sealed class BandSolver
     /// <summary>Per taker: min_load has it switched off; the round that did so (0: none, or before any); its net ran dry, so its share stands.</summary>
     bool[] _off = Array.Empty<bool>(), _stopped = Array.Empty<bool>();
     int[] _round = Array.Empty<int>();
-    /// <summary>The demands of each converter, one after the other (only worked out in a tick that is short of something).</summary>
+    /// <summary>The demands of each converter, one after the other (only listed in a tick that is short of something).</summary>
     int[] _inputStart = Array.Empty<int>(), _input = Array.Empty<int>();
-    bool _inputsKnown;
+    bool _ready;
     // The nets that are short in the band being shared out: which net, what it has for the band, why it is no more. Nets linked by
     // a converter on both are one group, a chain from its first: groups cannot touch each other, so each is shared out by itself.
     int _shortCount;
@@ -138,7 +138,7 @@ public sealed class BandSolver
         Problem.Grow(ref r.FromFree, N); Problem.Grow(ref r.FromStore, N); Problem.Grow(ref r.ToStore, N); Problem.Grow(ref r.Curtailed, N);
         Problem.Grow(ref _base, D); Problem.Grow(ref _order, D); Problem.Grow(ref _taker, D);
         Problem.Grow(ref _share, T); Problem.Grow(ref _limNet, T); Problem.Grow(ref _limWhy, T); Problem.Grow(ref _off, T); Problem.Grow(ref _round, T); Problem.Grow(ref _stopped, T); Problem.Grow(ref _seenOn, T);
-        Problem.Grow(ref _used, N);
+        Problem.Grow(ref _used, N); Problem.Grow(ref _bandAsk, N);
         Problem.Grow(ref _inputStart, C + 1); Problem.Grow(ref _input, D);
         Problem.Grow(ref _short, N); Problem.Grow(ref _shortOf, N); Problem.Grow(ref _root, N); Problem.Grow(ref _next, N); Problem.Grow(ref _last, N); Problem.Grow(ref _pool, N); Problem.Grow(ref _why, N);
         Problem.Grow(ref _risers, N); Problem.Grow(ref _rising, N); Problem.Grow(ref _taken, N); Problem.Grow(ref _dryAt, N);
@@ -153,7 +153,7 @@ public sealed class BandSolver
         for (int d = 0; d < D; d++) _order[_cursor[p.DBand[d] * N + p.DNet[d]]++] = d;
 
         for (int c = 0; c < C; c++) r.ConvRun[c] = Math.Clamp(p.ConvWant[c], 0, 1);
-        for (int t = 0; t < T; t++) { _share[t] = 1; _limNet[t] = -1; _off[t] = false; _round[t] = 0; _seenOn[t] = -1; }
+        Array.Fill(_share, 1, 0, T);
         for (int d = 0; d < D; d++)
         {
             int c = p.DConv[d];
@@ -163,11 +163,17 @@ public sealed class BandSolver
         for (int n = 0; n < N; n++) _used[n] = 0;
 
         r.Passes = 0;
-        _inputsKnown = false;
+        _ready = false;
         for (int b = 0; b < B; b++)
         {
             FindShort(p, b);
-            if (_shortCount > 0) { ListInputs(p); LinkShort(p, b); }
+            if (_shortCount == 0)
+            {
+                for (int n = 0; n < N; n++) _used[n] += _bandAsk[n];   // enough of everything: the band gets all it asked
+                continue;
+            }
+            GetReady(p);
+            LinkShort(p, b);
             for (int k = 0; k < _shortCount; k++) if (_root[k] == k) Share(p, r, b, k);
             for (int n = 0; n < N; n++)
                 for (int i = _start[b * N + n]; i < _start[b * N + n + 1]; i++) { int d = _order[i]; _used[n] += _base[d] * _share[_taker[d]]; }
@@ -187,11 +193,12 @@ public sealed class BandSolver
         _shortCount = 0;
         for (int n = 0; n < N; n++)
         {
-            _shortOf[n] = -1;
+            _shortOf[n] = -1; _bandAsk[n] = 0;
             int s = _start[b * N + n], e = _start[b * N + n + 1];
             if (s == e) continue;
             double ask = 0;
             for (int i = s; i < e; i++) ask += _base[_order[i]];
+            _bandAsk[n] = ask;
 
             double level = p.StoreLevel[n], cap = p.StoreCap[n], effOut = p.EffOut[n];
             double drawn = Math.Max(0, _used[n] - p.Free[n]);
@@ -208,11 +215,13 @@ public sealed class BandSolver
         }
     }
 
-    void ListInputs(Problem p)
+    /// <summary>The first time a tick is short of something: clean takers, and each converter's inputs in a row. A tick with enough of everything skips it.</summary>
+    void GetReady(Problem p)
     {
-        if (_inputsKnown) return;
-        _inputsKnown = true;
+        if (_ready) return;
+        _ready = true;
         int C = p.ConvCount, D = p.DemandCount;
+        for (int t = 0; t < C + D; t++) { _limNet[t] = -1; _off[t] = false; _round[t] = 0; _seenOn[t] = -1; }
         Array.Clear(_inputStart, 0, C + 1);
         for (int d = 0; d < D; d++) if (p.DConv[d] >= 0) _inputStart[p.DConv[d]]++;
         for (int c = 0, at = 0; c <= C; c++) { at += _inputStart[c]; _inputStart[c] = at; }
