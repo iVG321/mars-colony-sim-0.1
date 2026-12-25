@@ -56,35 +56,44 @@ static class Stones
     }
 
     /// <summary>
-    /// A chip of about radius 1, half in the ground: an outline of a few uneven corners, a top broken off at a slant, some sides steep and some shallow, no underside. 7 triangles for three
-    /// corners, 10 for four, 13 for five.
+    /// A flake of broken bedrock, about radius 1 and 1 high before it is pressed flat: a ragged outline with corners bitten in and out, a top nearly level that drops away at one or two
+    /// broken corners, no underside. Its edges are worn: each corner's light leans a little to its neighbours'. 3 triangles a corner.
     /// </summary>
-    public static ArrayMesh Chip(ulong seed, int corners)
+    public static ArrayMesh Flake(ulong seed, int corners)
     {
         var rng = new SplitMix64(seed);
         var foot = new Vector3[corners]; var top = new Vector3[corners];
-        float slant = (float)rng.Uniform(0, Mathf.Tau), steep = (float)rng.Uniform(0.1, 0.5), to = (float)rng.Uniform(0, Mathf.Tau), off = (float)rng.Uniform(0, 0.22);
+        float slant = (float)rng.Uniform(0, Mathf.Tau), steep = (float)rng.Uniform(0.05, 0.3);
+        int low = (int)rng.Uniform(0, corners);
         for (int k = 0; k < corners; k++)
         {
-            float a = (k + (float)rng.Uniform(-0.3, 0.3)) * Mathf.Tau / corners, r = (float)rng.Uniform(0.72, 1.12), inset = (float)rng.Uniform(0.25, 0.92);
+            float a = (k + (float)rng.Uniform(-0.36, 0.36)) * Mathf.Tau / corners, r = (float)(corners > 4 && k % 2 == 1 ? rng.Uniform(0.55, 0.95) : rng.Uniform(0.8, 1.15));
             var p = new Vector3(r * Mathf.Cos(a), 0, r * Mathf.Sin(a));
-            foot[k] = p * 1.1f + Vector3.Down * 0.5f;
-            var t = p * inset + new Vector3(off * Mathf.Cos(to), 0, off * Mathf.Sin(to));
-            top[k] = t with { Y = 0.72f + steep * (t.X * Mathf.Cos(slant) + t.Z * Mathf.Sin(slant)) + (float)rng.Uniform(-0.16, 0.16) };
+            foot[k] = p * (float)rng.Uniform(1.0, 1.15) + Vector3.Down * 0.6f;
+            var t = p * (float)rng.Uniform(0.68, 0.98);
+            top[k] = t with { Y = 0.9f + steep * (t.X * Mathf.Cos(slant) + t.Z * Mathf.Sin(slant)) + (float)rng.Uniform(-0.12, 0.10) - (k == low ? (float)rng.Uniform(0.1, 0.4) : 0) };
         }
-        var points = new List<Vector3>(); var normals = new List<Vector3>(); var colours = new List<Color>();
+        var faces = new List<(Vector3 A, Vector3 B, Vector3 C, Vector3 N)>();
+        var worn = new Dictionary<Vector3, Vector3>();
         void Face(Vector3 a, Vector3 b, Vector3 c)
         {
             var n = (b - a).Cross(c - a).Normalized();
             if (n.Dot(a + b + c + Vector3.Up * 0.3f) < 0) { n = -n; (b, c) = (c, b); }
-            var shade = ViewStyle.StoneSide.Lerp(Colors.White, 0.35f + 0.65f * Mathf.SmoothStep(0.3f, 0.85f, n.Y)).Darkened((float)rng.Uniform(0, 0.12));
-            foreach (var p in new[] { a, c, b }) { points.Add(p); normals.Add(n); colours.Add(shade); }   // Godot's front faces wind clockwise
+            faces.Add((a, b, c, n));
+            foreach (var p in new[] { a, b, c }) worn[p] = worn.GetValueOrDefault(p) + n;
         }
+        var middle = top.Aggregate(Vector3.Zero, (sum, t) => sum + t) / corners + new Vector3((float)rng.Uniform(-0.2, 0.2), (float)rng.Uniform(0.02, 0.14), (float)rng.Uniform(-0.2, 0.2));
         for (int k = 0; k < corners; k++)
         {
             int m = (k + 1) % corners;
             Face(foot[k], foot[m], top[k]); Face(top[k], foot[m], top[m]);
-            if (k > 0 && m > 0) Face(top[0], top[k], top[m]);
+            Face(middle, top[k], top[m]);
+        }
+        var points = new List<Vector3>(); var normals = new List<Vector3>(); var colours = new List<Color>();
+        foreach (var (a, b, c, n) in faces)
+        {
+            var shade = ViewStyle.StoneSide.Lerp(Colors.White, 0.45f + 0.55f * Mathf.SmoothStep(0.3f, 0.85f, n.Y)).Darkened((float)rng.Uniform(0, 0.06));
+            foreach (var p in new[] { a, c, b }) { points.Add(p); normals.Add(n.Lerp(worn[p].Normalized(), 0.35f).Normalized()); colours.Add(shade); }   // Godot's front faces wind clockwise
         }
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);

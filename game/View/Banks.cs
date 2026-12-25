@@ -74,7 +74,7 @@ public sealed partial class Banks : Node3D
         Name = "Banks"; _data = data; _terrain = terrain; _stoneColours = stones.Colours;
         _chips = Enumerable.Range(0, Shapes).Select(i =>
         {
-            var a = Stones.Chip(ViewStyle.PebbleSeed + 900 + (ulong)i, 3 + i % 3).SurfaceGetArrays(0);
+            var a = Stones.Flake(ViewStyle.PebbleSeed + 900 + (ulong)i, 4 + i % 3).SurfaceGetArrays(0);
             return (a[(int)Mesh.ArrayType.Vertex].AsVector3Array(), a[(int)Mesh.ArrayType.Normal].AsVector3Array(), a[(int)Mesh.ArrayType.Color].AsColorArray());
         }).ToArray();
         foreach (var m in new[] { _stone, terrain.BankMaterial })

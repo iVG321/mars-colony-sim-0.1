@@ -1,10 +1,10 @@
 {
   "_about": "The loose stones on the plain (view only: no rule reads this; rocks that block building and walking are the map's own, data/world.json). game/View/LooseStones.cs lays them as real sharp-edged chips, each its own place, turn and proportions, drawn from the map's seed, in patches round the camera. After Curiosity's and Perseverance's pictures: many small, few big, in drifts and round broken blocks with bare dust between. docs/journal/ground-pass-2.md.",
   "sizes": [
-    { "name": "grit", "patch_m": 12.5, "radius_m": [0.013, 0.042], "steep": 2.0, "per_m2": 24, "bare": 0.025, "corners": 3, "reach_m": 36, "shapes": 5 },
-    { "name": "chips", "patch_m": 25, "radius_m": [0.042, 0.115], "steep": 2.4, "per_m2": 8, "bare": 0.018, "corners": 4, "reach_m": 65, "shapes": 6 },
-    { "name": "stones", "patch_m": 50, "radius_m": [0.115, 0.21], "steep": 2.0, "per_m2": 1.5, "bare": 0.02, "corners": 5, "reach_m": 135, "shapes": 6 },
-    { "name": "cobbles", "patch_m": 125, "radius_m": [0.21, 0.45], "steep": 2.8, "per_m2": 0.3, "bare": 0.03, "corners": 6, "reach_m": 260, "shapes": 6 },
+    { "name": "grit", "patch_m": 12.5, "radius_m": [0.013, 0.042], "steep": 2.0, "per_m2": 60, "bare": 0.05, "corners": 4, "reach_m": 24, "shapes": 5 },
+    { "name": "chips", "patch_m": 25, "radius_m": [0.042, 0.115], "steep": 2.8, "per_m2": 20, "bare": 0.03, "corners": 5, "reach_m": 45, "shapes": 6 },
+    { "name": "stones", "patch_m": 50, "radius_m": [0.115, 0.21], "steep": 2.4, "per_m2": 0.8, "bare": 0.02, "corners": 7, "reach_m": 125, "shapes": 6 },
+    { "name": "cobbles", "patch_m": 125, "radius_m": [0.21, 0.45], "steep": 2.8, "per_m2": 0.08, "bare": 0.03, "corners": 9, "reach_m": 260, "shapes": 6 },
     { "name": "slabs", "patch_m": 50, "radius_m": [0.30, 1.7], "steep": 2.2, "per_m2": 1.6, "bare": 0.0, "corners": 7, "reach_m": 380, "shapes": 8, "rock": { "clump_m": 4.5, "flat": 0.0, "steep": 2.0, "high_m": [0.04, 0.20], "face_m": 0.5, "along": 0.4, "lean_deg": 4, "rgb": [0.475, 0.40, 0.335], "dust": [0.475, 0.37, 0.285] } }
   ],
   "_sizes": "From small to big. patch_m: laid and dropped in squares of this size (250 must be a whole number of them). radius_m from and to, steep: how much rarer the big ones are (1 even). per_m2: how many in the thick of a drift; bare: the share of that on open dust. corners: of the chip's outline. rock: broken slabs that lie only on open bedrock, level, not along the slope, so on the side of a knob they make its ledges. flat, steep: how many of them on flat rock (none: they looked laid on) and more by the slope; clump_m: in heaps of this size; high_m: how far their top stands above the ground under their middle; face_m: no ledge on a slope is higher; along: how much they lean with it (0 level). rgb, dust: their colour and that of the dust on them. reach_m: none further from the camera than this; they thin out on the way, the small ones first.",
@@ -12,17 +12,20 @@
   "_drifts": "Where they lie thick: drifts along the wind, clumps in them, flecks in those, each with its share; under from bare dust, over to the thick of it.",
   "broken": { "every_m": 27, "share": 0.6, "radius_m": [0.8, 3.6], "thick": 0.95, "round_rocks": 1.5, "round_from_m": 0.55 },
   "_broken": "Blocks that fell to pieces: about one in every square of every_m by share, its bits thick in the middle and gone past radius_m. The map's own rocks from round_from_m across have such a skirt too, round_rocks times as wide as they are.",
-  "lie": { "tall": [0.4, 0.85], "narrow": [0.5, 1.0], "skew": 0.35, "lean_deg": 20, "sunk": [-0.05, 0.22] },
-  "_lie": "Against its radius: how tall, how narrow, how skewed; how it leans; how deep it is sunk in the dust.",
+  "crumbs": { "every_m": 1.9, "share": 0.75, "bare": 0.14, "radius_m": [0.115, 0.42], "steep": 2.8, "reach": 1.6, "thick": 1.0 },
+  "_crumbs": "Bigger stones among crumbs of their own, as they break up where they lie: one in every square of every_m by share (bare: that much of it out on open dust); radius_m, steep: as the sizes; its crumbs lie thick beside it and thin out over reach of its radii.",
+  "lie": { "tall": [0.30, 0.95], "tall_steep": 1.6, "narrow": [0.5, 1.0], "skew": 0.35, "lean_deg": 9, "sunk": [0.0, 0.42] },
+  "_lie": "Against its radius: how tall (tall_steep: how much rarer the tall ones are; most are flat flakes, wider than high), how narrow, how skewed; how it leans off the ground's own slope; how much of its height is sunk in the dust.",
+  "skin": { "dust": [0.60, 0.43, 0.32], "dusty": 0.45, "beds": 2.6, "faces": [0.55, 0.40], "cracks": 0.3, "grain": 0.25, "sand": [0.02, 0.14] },
+  "_skin": "The rock's surface close in (art/shaders/rock_skin.gdshaderinc), the loose stones' and the map's rocks'. dust: the colour of what lies on them, dusty: how much of it; beds: how much finer the rock breaks across its layers than along them; faces: how far its broken faces lean, the big ones and the chips on them (0: smooth); cracks: how dark the edges between them are; grain: how rough close in; sand: how high the sand stands against a stone's foot, from and to, in its radii.",
   "bedrock": { "per_km2": 11, "size_m": [9, 27], "narrow": [0.45, 0.85], "apron": 1.5, "steepest_deg": 7, "soft": 0.9, "slab_m": 1.7, "whole": 0.0, "high_m": 0.09, "colour": [1.10, 1.20, 1.24], "sand": 0.55, "skirt": 0.95, "seen_m_a_pixel": [0.18, 0.5] },
   "_bedrock": "Flat pale rock lying open here and there (game/View/Bedrock.cs, a look only; its cracks are the old haul road's). per_km2: tries, those on craters and slopes fall away; size_m: half their length; narrow: how wide against that; apron: how far it reaches round the map's own rock knobs, in their radii. soft: over what share of its size the edge thins out. slab_m, whole, high_m: the slabs' size, how few are shattered, how high they stand against one another. colour: against the ground's; sand: how high the dust stands in it, level as water (0: only in the deepest cracks, 1: over most slabs); skirt: how thick the loose stones lie along its edge. seen_m_a_pixel: where a pixel is this many metres wide (from, to) its height and shade fade; the default view has about 0.1 to 0.2.",
   "colours": [
-    { "share": 0.34, "rgb": [0.54, 0.41, 0.315] },
-    { "share": 0.30, "rgb": [0.47, 0.385, 0.325] },
-    { "share": 0.20, "rgb": [0.40, 0.36, 0.33] },
-    { "share": 0.16, "rgb": [0.31, 0.285, 0.27] }
+    { "share": 0.42, "rgb": [0.63, 0.505, 0.425] },
+    { "share": 0.34, "rgb": [0.58, 0.47, 0.40] },
+    { "share": 0.24, "rgb": [0.52, 0.42, 0.36] }
   ],
-  "lighter": 0.16,
+  "lighter": 0.08,
   "look": { "gone_px": 0.45, "whole_px": 0.9, "swept_from": 0.12, "swept_to": 0.32, "yard_from": 0.15, "yard_to": 1.1, "shade": 1.0, "shade_lift_m": 0.001, "longest": 5.0, "shade_reach": 0.55 },
   "_look": "gone_px, whole_px: a stone with a radius of fewer pixels shrinks away. swept: worn ground (ground.gdshader's wear) from where they go to where none is left; yard: the same for the scuffed ground of the base. shade: how dark their shadow is against a real one; shade_reach: past this share of their reach they have none, it would be smaller than a pixel. longest: a shadow is at most this many times as long as the stone is high.",
   "from_afar": { "from_m_a_pixel": [0.02, 0.08], "thick": [0.76, 0.785, 0.84], "bare": [1.06, 1.045, 1.02] },
