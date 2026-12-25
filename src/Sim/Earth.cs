@@ -54,8 +54,10 @@ public sealed partial class Colony
         _e = m.Data.Earth;
         _goalState = new byte[_e.Goals.Count]; _goalSol = new double[_e.Goals.Count];
         _made = new double[m.ResId.Length];
+        while (LaunchS(_window) <= _time) _window++;
         for (int j = 0; j < _e.Founding.Count; j++)
         {
+            if (WindowStartS(0) + _e.LandsSol[j] * m.SolS <= _time) continue;   // down long ago (a start part way through)
             int s = AddShip(0, j);
             _shSeats[s] = _e.Founding[j].Seats;
             foreach (var (item, count) in _e.Founding[j].Cargo) AddCargo(s, item, count);
@@ -460,41 +462,34 @@ public sealed partial class Colony
     /// <summary>How many buildings a goal asks for: the scenario's own number, or the goal's.</summary>
     int GoalCount(GoalDef d) => (int)_sites.GoalCounts.GetValueOrDefault(d.Id, d.Count);
 
+    /// <summary>What a goal asks for is there at time t (nobody dead counts elsewhere).</summary>
+    bool GoalMetNow(GoalDef d, double t)
+    {
+        if (d.Built != null) return StandingOf(d.Built) >= GoalCount(d);
+        if (d.Made != null) return Array.IndexOf(M.ResId, d.Made) is var r and >= 0 && _made[r] >= d.Kg;
+        if (d.Found != null) return Found(d.Found);
+        if (d.Sites > 0) return SitesHome() >= d.Sites;
+        if (d.Born > 0) return _bornN >= d.Born;
+        if (d.Fitted > 0) return FittedCount() >= d.Fitted;
+        if (d.Soil > 0) return BestSoil() >= d.Soil;
+        if (d.QuietSols > 0) return Quiet().Sols >= d.QuietSols;
+        if (d.AliveThrough != null) return EventEndOf(d.AliveThrough) is var end and >= 0 && t >= end;
+        if (d.AliveAtSol > 0) return t / M.SolS >= d.AliveAtSol;
+        return d.CrewAtLeast > 0 && AliveCount >= d.CrewAtLeast;
+    }
+
     void CheckGoals(double t)
     {
         var m = M;
         var goals = _e.Goals;
-        int alive = 0;
-        foreach (bool a in _alive) if (a) alive++;
         double sol = t / m.SolS;
         if (_goalState.Length < goals.Count) { _goalSol = Grow(_goalSol, goals.Count - _goalSol.Length, 0.0); _goalState = Grow(_goalState, goals.Count - _goalState.Length, GoalOpen); }   // data grew since the save
         for (int g = 0; g < goals.Count; g++)
         {
             if (_goalState[g] != GoalOpen) continue;
             var d = goals[g];
-            bool met;
-            if (d.Built != null)
-                met = StandingOf(d.Built) >= GoalCount(d);
-            else if (d.Made != null) { int r = Array.IndexOf(m.ResId, d.Made); met = r >= 0 && _made[r] >= d.Kg; }
-            else if (d.Found != null) met = Found(d.Found);
-            else if (d.Sites > 0) met = SitesHome() >= d.Sites;
-            else if (d.Born > 0) met = _bornN >= d.Born;
-            else if (d.Fitted > 0) met = FittedCount() >= d.Fitted;
-            else if (d.Soil > 0) met = BestSoil() >= d.Soil;
-            else if (d.QuietSols > 0) met = Quiet().Sols >= d.QuietSols;
-            else if (d.AliveThrough != null)
-            {
-                if (_dead > 0) { _goalState[g] = GoalMissed; _goalSol[g] = sol; continue; }
-                double end = EventEndOf(d.AliveThrough);
-                met = end >= 0 && t >= end;
-            }
-            else if (d.AliveAtSol > 0)
-            {
-                if (_dead > 0) { _goalState[g] = GoalMissed; _goalSol[g] = sol; continue; }
-                met = sol >= d.AliveAtSol;
-            }
-            else met = d.CrewAtLeast > 0 && alive >= d.CrewAtLeast;
-            if (!met) continue;
+            if (_dead > 0 && (d.AliveThrough != null || d.AliveAtSol > 0)) { _goalState[g] = GoalMissed; _goalSol[g] = sol; continue; }
+            if (!GoalMetNow(d, t)) continue;
             _goalState[g] = GoalMet; _goalSol[g] = sol;
             Note(LogKind.Goal, d.Label, (int)d.Pays);
             PayIn(d.Pays); // into the account: the ledger's earned column

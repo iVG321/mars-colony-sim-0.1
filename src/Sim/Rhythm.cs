@@ -34,7 +34,7 @@ public sealed partial class Colony
         _cNight = new bool[_alive.Length];
         // the start counts as after any meal already past today: nobody walks to breakfast at 08:00 on landing day
         _cMeal = new int[_alive.Length];
-        for (int i = 0; i < _cMeal.Length; i++) _cMeal[i] = LastMealBefore(i, 0);
+        for (int i = 0; i < _cMeal.Length; i++) _cMeal[i] = LastMealBefore(i, _time);
     }
 
     void CopyRhythm(Colony o)
