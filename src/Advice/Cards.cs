@@ -222,7 +222,7 @@ public static class Cards
         return string.Join(" · ", parts);
     }
 
-    static string MealName(double h) => h < 10 ? "breakfast" : h < 15 ? "lunch" : "dinner";
+    internal static string MealName(double h) => h < 10 ? "breakfast" : h < 15 ? "lunch" : "dinner";
     public static string Clock(double h) => string.Format(Inv, "{0:00}:{1:00}", Math.Floor(h % 24), Math.Floor(h % 1 * 60));
 
     static string BumpText(int bump) => bump == 0 ? "" : bump < 0 ? $" (bumped up {-bump})" : $" (bumped down {bump})";

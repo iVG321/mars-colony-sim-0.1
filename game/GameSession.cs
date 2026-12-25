@@ -409,7 +409,7 @@ public partial class GameSession : Node3D
         _end.MenuPressed += () => MainMenuWanted?.Invoke();
         _hud.PerfShown = args.TryGetValue("perf", out var perf) ? perf != "off" : GameSettings.FrameLine && !_backdrop;   // F3 in play, kept for the next start
         _hud.PerfSim = PerfSim;
-        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "power" or "goals" or "build" or "earth" or "crew" or "workers" or "jobs" or "log") _hud.SetTab(tab);
+        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "power" or "goals" or "build" or "earth" or "crew" or "people" or "workers" or "jobs" or "log") _hud.SetTab(tab);
         if (args.TryGetValue("ghost", out var gh))
         {
             var a = gh.Split(',');
@@ -571,6 +571,7 @@ public partial class GameSession : Node3D
                 Said?.Invoke(_scout.IceView ? "Ice view: the ground your crew have surveyed, dry slate to icy cyan to white ice" : "Ice view off");
                 break;
             case "search":
+                if (Tab == CrewPage.People && (!Picked || TabOver)) { _hud.Search(); break; }
                 _moreOpen = false; StopPlacing(); _hud.SetTab("build"); OpenTabOver();
                 _hud.Search();
                 break;
@@ -707,6 +708,12 @@ public partial class GameSession : Node3D
                     _live.Order(new StandardOrder(p[1], level)); Said?.Invoke(Deck.StandardToast(p[1], level)); _hudDirty = true;
                 }
                 else if (id.StartsWith("pick:", StringComparison.Ordinal)) { Select(id[5..]); }
+                else if (id.StartsWith("person:", StringComparison.Ordinal))
+                {
+                    // the Crew tab: a click picks them and the page stays, a second one sends the camera there
+                    string who = "crew:" + id[7..];
+                    if (_selected == who && TabOver) LookAt(who); else { Select(who); OpenTabOver(); }
+                }
                 else if (id.StartsWith("manifest:+depot:", StringComparison.Ordinal) || id.StartsWith("depot:", StringComparison.Ordinal))
                 {
                     // a depot chip, or a hint's button: one drop capsule, paid now; the words come back with the snapshot

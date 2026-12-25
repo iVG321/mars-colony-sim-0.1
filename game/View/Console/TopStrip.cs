@@ -11,6 +11,8 @@ namespace MarsColony.View;
 public sealed partial class TopStrip : Control
 {
     public event Action<int>? SpeedPressed;   // 0 pause, 1-4 the ladder
+    /// <summary>A display was clicked: its id (the crew's opens the Crew tab).</summary>
+    public event Action<string>? CellPressed;
 
     sealed class Cell
     {
@@ -269,6 +271,7 @@ public sealed partial class TopStrip : Control
 
     public override void _GuiInput(InputEvent e)
     {
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb && _cells.FirstOrDefault(c => !c.Hidden && c.Rect.HasPoint(mb.Position)) is { } hit) { CellPressed?.Invoke(hit.Words.Id); AcceptEvent(); return; }
         if (e is InputEventMouseMotion m) Hover(_clockCell.Words != null && _clockCell.Rect.HasPoint(m.Position) ? _clockCell : _cells.FirstOrDefault(c => !c.Hidden && c.Rect.HasPoint(m.Position)));
     }
 
@@ -281,6 +284,7 @@ public sealed partial class TopStrip : Control
     {
         if (ReferenceEquals(c, _hover)) return;
         _hover = c;
+        MouseDefaultCursorShape = c?.Words?.Id == "crew" ? CursorShape.PointingHand : CursorShape.Arrow;
         _face.QueueRedraw();
         if (c == null || c.Words.Tip.Count == 0) { Tip.Visible = false; return; }
         Tip.Show(c.Words);

@@ -79,6 +79,7 @@ public sealed partial class Hud : CanvasLayer
         root.AddChild(_perf);
         _perf.Position = new Vector2(12, StripBottomY + 8);
         _strip.SpeedPressed += i => SpeedPicked?.Invoke(i);
+        _strip.CellPressed += id => { if (id == "crew") KeyPressed?.Invoke("tab:crew"); };
 
         _deck = new ConsoleDeck();
         root.AddChild(_deck);
@@ -215,6 +216,8 @@ public sealed partial class Hud : CanvasLayer
             chips.FirstOrDefault(c => c.Kind == placing) is { } pc ? new PlacingNow(pc, placeWords ?? "", placeFits) : null,
             Tab == "jobs" ? JobRows(s, jobsLit) : Array.Empty<JobRow>(),
             Tab == "workers" ? Deck.WorkRows(s) : Array.Empty<WorkRow>(), Tab == "workers" ? Deck.HandsLine(s) : ("", Tone.Calm), overHint, Tab == "power" ? Deck.PowerNow(s, f, _data) : null);
+
+        if (CrewPage.Is(Tab) && (sel.None || tabOver)) _deck.Body.Crew.Show(s, _data, _faces, sel.Colonist?.Index ?? -1);
 
         _deck.ShowKeys(Enumerable.Range(0, KeyPad.Fixed).Select(i => i < padKeys.Length ? padKeys[i] : null).Concat(LookKeys(roofsOff, iceView)).ToList());
         _deck.ShowOverlay(overlay);

@@ -44,6 +44,18 @@
     "_high": "The bottom strip, one height for every tab, by the window's height. What is longer scrolls."
   },
 
+  "crew": {
+    "_about": "The Crew tab's People page. Up to plates_most people everybody has a plate of their own; past that a list, one thin row a person.",
+    "plates_most": 24,
+    "plate_wide": [[560, 176], [900, 196], [1420, 236]],
+    "_plate_wide": "The narrowest a plate gets, by the page's width; they share what is left over. In one row while all of them fit, else in two where the strip is high enough.",
+    "plate_two_rows": 82,
+    "row_wide": 460,
+    "_row_wide": "The list stands in as many columns as each can be this wide.",
+    "marks": { "danger": "F24D42", "unhappy": "FAB840", "getting_by": "6BDBDB", "content": "73DB80" },
+    "_marks": "In danger (short of air, water or food, freezing, sick), unhappy or short of something, getting by, content."
+  },
+
   "search": {
     "_about": "What people call a building besides its name: the build menu's search finds it by these too. Its group and its description count anyway.",
     "oxygen_unit": "o2 oxygen breathe air maker electrolysis",

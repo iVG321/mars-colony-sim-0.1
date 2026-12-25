@@ -42,6 +42,15 @@ public static class ConsoleLook
 
     public static readonly IReadOnlyList<string> StripLeaveOut = Root.GetProperty("strip").GetProperty("leave_out").EnumerateArray().Select(x => x.GetString()!).ToList();
 
+    // the Crew tab's People page
+    static readonly JsonElement Crew = Root.GetProperty("crew");
+    public static readonly int PlatesMost = Crew.GetProperty("plates_most").GetInt32();
+    static readonly Vector2[] _plateWide = Points("crew", "plate_wide");
+    public static float PlateWide(float room) => At(_plateWide, room);
+    public static readonly float PlateTwoRows = Crew.GetProperty("plate_two_rows").GetSingle(), RowWide = Crew.GetProperty("row_wide").GetSingle();
+    static readonly Color[] _marks = new[] { "danger", "unhappy", "getting_by", "content" }.Select(k => new Color(Crew.GetProperty("marks").GetProperty(k).GetString()!)).ToArray();
+    public static Color MarkInk(MarsColony.Advice.CrewMark m) => _marks[(int)m];
+
     /// <summary>What a player may call a kind of building, by kind.</summary>
     public static readonly IReadOnlyDictionary<string, string> Everyday = Root.GetProperty("search").EnumerateObject().Where(p => p.Name[0] != '_')
         .ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal);

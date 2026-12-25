@@ -23,11 +23,7 @@ public sealed partial class DeckBody : Control
     readonly EarthList _catalogue = new();
     readonly DeckColumns _manifest = new();
     readonly BuildCard _buildCard = new();
-    readonly MetalStrip _pageStrip = new() { Frame = 3 }, _pageStrip2 = new() { Frame = 3 };
-    readonly RubberKey _pageWork = new(), _pageJobs = new();      // the Crew tab's two pages
-    string _page = "workers";
-    readonly WorkGrid _jobs = new();
-    readonly StaffList _staff = new();
+    readonly CrewPage _crew = new();
     readonly PowerPanel _power = new();
     readonly DeckColumns _columns = new();
     readonly ScrollBox _columnsBox, _powerBox, _manifestBox;     // whatever is longer than the console is high scrolls: the console itself never changes
@@ -44,8 +40,8 @@ public sealed partial class DeckBody : Control
     const float Under = 4;
     /// <summary>From the top of the body to the content under the tab keys.</summary>
     float TabTop => TabLook(Size.X).High + Under;
-    /// <summary>The key that is down: the Crew tab's two pages are one tab.</summary>
-    string TabKey => _tab is "workers" or "jobs" ? "crew" : _tab;
+    /// <summary>The key that is down: the Crew tab's three pages are one tab.</summary>
+    string TabKey => CrewPage.Is(_tab) ? "crew" : _tab;
 
     public DeckBody() => (_columnsBox, _powerBox, _manifestBox) = (new ScrollBox(_columns), new ScrollBox(_power), new ScrollBox(_manifest));
 
@@ -70,17 +66,8 @@ public sealed partial class DeckBody : Control
         AddChild(_manifestBox);
         _build.Looks += (chip, x) => _buildCard.Show(chip, new Vector2(_build.Position.X + x, 0), Size.X);
         AddChild(_buildCard);
-        foreach (var (strip, key, word, id, tip) in new[] { (_pageStrip, _pageWork, "WORKPLACES", "workers", "How many work where (U)"), (_pageStrip2, _pageJobs, "JOB ORDER", "jobs", "Who does which work first (J)") })
-        {
-            key.Show(word, null, null, TabLamp, null, tip);
-            key.Pressed += () => TabPressed?.Invoke(id);
-            strip.AddKey(key);
-            AddChild(strip);
-        }
-        AddChild(_jobs);
-        _jobs.Pressed += id => KeyPressed?.Invoke(id);
-        AddChild(_staff);
-        _staff.Pressed += id => KeyPressed?.Invoke(id);
+        AddChild(_crew);
+        _crew.Pressed += id => { if (id.StartsWith("tab:", StringComparison.Ordinal)) TabPressed?.Invoke(id[4..]); else KeyPressed?.Invoke(id); };
         AddChild(_powerBox);
         _power.Picked += id => NeedPressed?.Invoke(id);
         _power.KeyPressed += id => KeyPressed?.Invoke(id);
@@ -163,24 +150,8 @@ public sealed partial class DeckBody : Control
         _manifestBox.Size = new Vector2(Mathf.Max(0, w - catW - 16), h - top);
         _manifest.Small = true;
         _manifest.QueueRedraw();
-        // the crew's two pages: their keys stand at the left, one over the other
         bool crew = _nothing && TabKey == "crew";
-        float pageW = Mathf.Clamp(Mathf.Round(w * 0.11f), 96, 150), pageH = Mathf.Min(44, Mathf.Floor((h - top - 3) / 2));
-        foreach (var (strip, key, at, on) in new[] { (_pageStrip, _pageWork, 0, _tab == "workers"), (_pageStrip2, _pageJobs, 1, _tab == "jobs") })
-        {
-            strip.Visible = crew;
-            (strip.Position, strip.Size) = (new Vector2(0, top + at * (pageH + 3)), new Vector2(pageW, pageH));
-            (key.Position, key.Size) = (new Vector2(strip.Cap + 3, 3), new Vector2(pageW - 2 * strip.Cap - 6, pageH - 6));
-            key.FontPx = MetalPaint.FitSize(MetalPaint.Bold, "WORKPLACES", 13, 10, key.Size.X - 10);
-            key.Latch(on, false);
-            strip.Wells(new[] { new Rect2(key.Position, key.Size) });
-        }
-        foreach (Control c in new Control[] { _jobs, _staff })
-        {
-            c.Visible = crew && (c == _jobs) == (_tab == "jobs");
-            c.Position = new Vector2(pageW + 12, top);
-            c.Size = new Vector2(w - pageW - 12, h - top);
-        }
+        Whole(_crew, crew);
         _power.Small = Small;
         Whole(_powerBox, _nothing && _tab == "power");
         Whole(_columnsBox, _nothing && !_powerBox.Visible && !_build.Visible && !earth && !crew);
@@ -193,10 +164,10 @@ public sealed partial class DeckBody : Control
 
     public void SetTab(string tab)
     {
-        if (tab == "crew") tab = _page;       // the page it was left on
+        if (tab == "crew") tab = CrewPage.People;
         bool same = tab == _tab;
         _tab = tab;
-        if (TabKey == "crew") _page = tab;
+        if (TabKey == "crew") _crew.Page(tab);
         _tabs.Hold(TabKey, true);
         if (same) return;
         Arrange();
@@ -216,6 +187,7 @@ public sealed partial class DeckBody : Control
             "earth" => "Click buys. On the next launch, right click takes one off.",
             "build" => placing != null ? "" : "Click one, then click the ground. / searches.",
             "power" => "Click a building for its card: there it moves up or down.",
+            "people" => "Click somebody to pick them, again to go there.",
             "workers" => "Set how many work where. The colony picks who.",
             "log" => "Newest first. A line with a photo opens it.",
             "jobs" => "Click a word to change it, a heading for everyone.",
@@ -223,8 +195,8 @@ public sealed partial class DeckBody : Control
         });
         if (_tab == "build") _build.Show(build, placing);
         else if (_tab == "earth") { _catalogue.Show(catalogue); _manifest.Show(manifest); _manifestBox.Fit(w => _manifest.WantFor(manifest, w)); }
-        else if (_tab == "jobs") _jobs.Show(jobs);
-        else if (_tab == "workers") _staff.Show(work, hands);
+        else if (_tab == "jobs") _crew.Grid.Show(jobs);
+        else if (_tab == "workers") _crew.Staff.Show(work, hands);
         else if (_tab == "power" && power != null) { _powerBox.Fit(w => _power.WantFor(power, w)); _power.Show(power); }
         else ShowColumns(_tab == "goals" ? goals : colony, _tab);
     }
@@ -273,10 +245,13 @@ public sealed partial class DeckBody : Control
         _card.Show(card, thumb, keys, face);
     }
 
-    /// <summary>The Build tab's search field opens (/).</summary>
-    public void Search() => _build.Search(true);
+    /// <summary>The Crew tab's people, from a snapshot (every page shows its counts).</summary>
+    public CrewPage Crew => _crew;
+
+    /// <summary>The search field opens (/): the Crew tab's while its people show, else the Build tab's.</summary>
+    public void Search() { if (_tab == CrewPage.People && _nothing) _crew.Search(true); else _build.Search(true); }
     /// <summary>It is open, and takes the keys: letters typed into it are no orders.</summary>
-    public bool Searching => _build.Visible && _build.Searching;
+    public bool Searching => _build.Visible && _build.Searching || _crew.Visible && _crew.Searching;
 }
 
 /// <summary>Columns of label and number rows, each under a small head. A long column splits in two where there is width for it, and a line of
